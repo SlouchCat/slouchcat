@@ -1,6 +1,6 @@
 # Konzept 28 · Änderungen an bestehenden Dokumenten
 
-Stand: 29. November 2026 · Fassung 2 · Status: Entwurf, nicht freigegeben
+Stand: 29. November 2026 · Fassung 3 · Status: Entwurf, nicht freigegeben
 
 > **Kurz gesagt.** Marcos Auftrag verlangt in Abschnitt 4, dass alle betroffenen Spezifikationen,
 > Architekturentscheide, Pläne, Glossare und Ausschlusslisten widerspruchsfrei an «Live-TV wird ein eigener
@@ -24,6 +24,8 @@ Diese Änderungen betreffen nur Markdown-Dokumente. Kein Code, keine Migration, 
   - **«Konzept freigegeben»:** Marco nimmt das Konzept an (Nachtrag zu Frage 37). Das erlaubt noch keinen Bau.
   - **«Baufreigabe einer Stufe»:** Marco gibt den Bau einer bestimmten Stufe ausdrücklich frei. Erst dann darf
     für diese Stufe Code entstehen; ADR 0046 wird mit Stufe 0 «angenommen».
+- **Seit dem 28. November 2026 überholt, siehe Abschnitt 6:** Marco hat alle 69 Fragen beantwortet; die
+  Auslegungen unten sind bestätigt oder ersetzt (Fire TV bleibt Nicht-Ziel und wird nicht betrachtet).
 - **Marcos Entscheide und Auslegungen getrennt** (RG-08): Marcos Wort sind nur die 21 Grundsatzentscheide und
   E-1 bis E-4. Fire TV «berücksichtigt», Plattform-Streams, kein Download von Aufnahmen, Safari/iPhone/iPad und
   «kein eigener Dienst im Internet» sind Auslegungen des Koordinators; Spec-Nachtrag, Frage 37 und ADR 0046
@@ -141,3 +143,26 @@ Namen der Seerr-Schnittstelle in Konzept 25; `timeShiftSeconds` des Webradios in
 **Noch offen, ausserhalb dieser Datei:** `02-grundsatzentscheide.md` Abschnitt 4 bekommt A-10 bis A-13 und die
 Einzelziele für A-3 (RT-09; Frage 37, ADR 0046 und Spec-Nachtrag nennen sie schon). Bis dahin gelten für deren
 Grenzen `12-sicherheit.md` Abschnitt 1.1 und `05` Abschnitt 2.6.
+
+## 6. Nachzug der Antworten vom 28. November 2026
+
+Marco hat am 28. November 2026 alle 69 Fragen des Konzepts beantwortet (`20-offene-entscheidungen.md`, Abschnitt
+«Deine Antworten vom 28. November 2026»). Das ist **nicht** «Konzept freigegeben» und keine Baufreigabe; der
+Wortlaut zum Stand aus der Lesart gilt unverändert. Geändert wurde danach:
+
+| Dokument | Änderung |
+|---|---|
+| `CLAUDE.md` Regel 11 | Fire TV bleibt Nicht-Ziel (Antwort E-28-60), die Frage dazu entfällt. Beim Verbot «Verbindungslimits je Anbieter» der Zusatz, dass der Schalter «Vorladen für Sender dieser Quelle» (E-28-02) kein Limit ist und es keine Zahl je Quelle gibt. Verweis auf die Antworten in `20` |
+| `docs/spec/01-anforderungen-v1.md`, Nachtrag vom 28. November 2026 | Der Absatz «Auslegungen des Koordinators» ist ersetzt durch «Marcos Antworten vom 28. November 2026» mit den fünf Abweichungen vom Wortlaut des Auftrags. Ausnahme A-13 entfällt (E-28-04). Programmsuche nur im Live-TV-Bereich (E-28-23). Hauptprofil: A-12 und lesende Planungen (E-28-42, E-28-43). Derselbe Zusatz zum Schalter wie in Regel 11 |
+| `docs/planning/03-plan-v1.md`, Abschnitt 1 | Zusatz zum Schalter und Verweis auf die Antworten |
+| `docs/planning/04-entscheidungen.md` | Neue Zeile «Nachtrag zu Frage 37» mit den Antworten, die von der Vorgabe abweichen; die Zeile zu Frage 37 verweist darauf |
+| `docs/adr/0046-live-tv-als-eigener-bereich.md` (Status weiter «vorgeschlagen») | Auslegungen als «von Marco bestätigt (E-28-59)», neuer Punkt 7 mit den fünf Abweichungen vom Auftrag, A-12 gilt, A-13 entfällt, A-3 gilt auch für EPG-Quellen |
+| `docs/dev/CURRENT_STATUS.md` | Stand des Konzepts mit den Antworten und dem Nachzug |
+| `docs/planning/28-live-tv/` | Alle Papiere `02` bis `19` in neuer Fassung, `20` Fassung 4, `22` neu erzeugt (Fassung 3), `23` Abschnitt 7, zwei neue Prüfberichte in `anhang/reviews/` |
+| `docs/planning/mockups/28-live-tv/` | Mockups auf die Antworten nachgezogen (`19` Fassung 4) |
+
+Nicht geändert: Vision und `HANDOVER.md` (ihr Wortlaut zum Stand gilt weiter), alle übrigen Nicht-Ziele, Code,
+Migrationen, Vertrag, Übersetzungen, Betriebsdateien.
+
+**Wo der Nachzug mehr festlegen musste, als Marco gesagt hat**, steht das in den Papieren als «Festlegung des
+Koordinators beim Nachzug, von Marco zu bestätigen» und gesammelt in `20` (NF-1 bis NF-8).

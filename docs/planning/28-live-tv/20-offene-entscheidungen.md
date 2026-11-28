@@ -1,7 +1,8 @@
 # Konzept 28 · Offene Entscheidungen
 
-Stand: 28. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben; Marcos Antworten
-zu allen 69 Fragen eingetragen, Nachzug in den übrigen Papieren steht aus
+Stand: 29. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben; Marcos Antworten zu allen 69 Fragen
+eingetragen und in allen Papieren und Mockups nachgezogen (Review 8); acht Festlegungen des Koordinators warten
+auf Bestätigung
 
 > **Kurz gesagt.** Diese Liste sammelt alles, was du für Live-TV entscheiden sollst, aus den Papieren 02 bis 19,
 > den sechs Reviews und der Nachprüfung der Quellen. Es sind **69 Fragen** (`E-28-01` bis `E-28-69`):
@@ -9,6 +10,10 @@ zu allen 69 Fragen eingetragen, Nachzug in den übrigen Papieren steht aus
 > Seite «Das Wichtigste zuerst» kennen; alle Feinschliff-Fragen können bis zu ihrer Stufe warten. Dazu kommen
 > 68 offene technische Punkte für die Entwicklung (Teil B), die Messungen vor dem Bau (Teil C), die Risiken
 > (Teil D) und die Unstimmigkeiten, die zwischen den Papieren noch bestehen (Teil E). Nichts davon ist gebaut.
+>
+> **Stand 29. November 2026:** Du hast alle 69 Fragen beantwortet; die Antworten stehen im Abschnitt «Deine
+> Antworten vom 28. November 2026» und sind überall nachgezogen. Offen für dich sind nur noch die acht
+> «Festlegungen des Koordinators beim Nachzug» (NF-1 bis NF-8) im selben Abschnitt.
 
 ## So liest du diese Liste
 
@@ -46,10 +51,17 @@ Du hast alle 69 Fragen beantwortet: 59 einzeln, die letzten zehn mit dem Satz «
 vorgeschlagenen Wert» (in der Tabelle als «Sammelantwort» vermerkt; gemeint ist die Empfehlung). **Das ist noch
 nicht «Konzept freigegeben» und keine Baufreigabe**; beide Schritte stehen weiter aus.
 
-**Stand der Papiere:** Die Antworten stehen bisher nur hier. Wo eine Antwort von der Vorgabe abweicht (19 Fragen,
-in der Tabelle fett), beschreiben die Papiere `02` bis `19`, die Mockups, ADR 0046 und Regel 11 noch die Vorgabe.
-Dieser Nachzug steht aus. Bis dahin gilt bei Widerspruch diese Tabelle. Die Abschnitte «Das Wichtigste zuerst»,
-«Kurzübersicht» und Teil A zeigen die Fragen im Stand vor deinen Antworten.
+**Stand der Papiere:** Die Antworten sind nachgezogen: in den Papieren `02` bis `19`, den Mockups, ADR 0046,
+Regel 11, dem Spec-Nachtrag, dem Plan und dem Entscheidungsprotokoll (Nachtrag zu Frage 37); `22` ist neu erzeugt.
+Zwei unabhängige Prüfungen haben den Nachzug kontrolliert (`anhang/reviews/review-8-nachzug-antworten.md` und
+`review-8-mockups-nachzug.md`); ihre Befunde sind behoben. 19 Antworten weichen von der Vorgabe ab (in der
+Tabelle fett). Die Abschnitte «Das Wichtigste zuerst», «Kurzübersicht» und Teil A weiter unten zeigen die Fragen
+im Stand **vor** deinen Antworten; sie bleiben als Nachweis stehen, was zur Wahl stand.
+
+**Fünf Antworten weichen vom Wortlaut deines Auftrags ab, auf dein Wort** (`02` 3.2, AW-1 bis AW-5): der Schalter
+je Quelle (LTV-017; E-28-02, E-28-29), der Zuschauer vor dem ungeschauten Dauersender (LTV-002; E-28-30), der
+Startpuffer nur im Arbeitsspeicher (LTV-019; E-28-10), Fire TV nicht betrachtet (LTV-014; E-28-60) und die
+laufende Aufnahme, die über das Kontingent hinaus zu Ende läuft (Auftrag 15.1; E-28-46).
 
 | Kennung | Thema | Deine Antwort | Zur Vorgabe |
 |---|---|---|---|
@@ -123,17 +135,30 @@ Dieser Nachzug steht aus. Bis dahin gilt bei Widerspruch diese Tabelle. Die Absc
 | E-28-68 | Übrige FFmpeg-Aufrufe schützen | **(b) kleine Umgebung für alle, in Stufe 0** | weicht ab; wie empfohlen |
 | E-28-69 | Verhalten des Anbieters merken | (a) nicht merken | gleich |
 
-**Was die Antworten nach sich ziehen (Nachzug, noch nicht gemacht):**
+### Festlegungen des Koordinators beim Nachzug: bitte bestätigen
 
-- **E-28-01 (c):** Jede Stufe umfasst auch die Handy-App; Umfang und Dauer jeder Stufe in `18` wachsen, Messungen
-  am Pixel werden vor Stufe 1a Pflicht.
-- **E-28-02 (b), E-28-29 (b), E-28-30 (a):** `04`, `05`, `06`, `13`, `07`, `08`, `15` und die Mockups beschreiben
-  heute «nichts je Quelle» und «Dauersender bleibt». Dazu der Wortlaut der beiden Abweichungen von LTV-017 und
-  LTV-002 in `02` und ADR 0046.
-- **E-28-10 (b):** Die Ortswahl für den Startpuffer entfällt in `04`, `07`, `15`; Abweichung von LTV-019 in `02`.
-- **E-28-60 (b):** Der Hinweis auf die offene Frage in Regel 11 und im Spec-Nachtrag entfällt; `16` streicht Fire TV.
-- **E-28-39, -42, -43, -44, -46, -49, -53, -63, -68, -16, -20, -21, -25:** je eine Stelle in den Fachpapieren, in
-  `17` (Abnahmekriterien) und in den Mockups.
+Beim Einarbeiten deiner Antworten musste an acht Stellen mehr festgelegt werden, als du gesagt hast. Das ist
+**nicht dein Wort**. In den Papieren steht dort «Festlegung des Koordinators beim Nachzug, von Marco zu
+bestätigen». Bis du etwas anderes sagst, gilt die Spalte «Festlegung». Keine davon ist dringend; alle müssen vor
+der Baufreigabe der genannten Stufe geklärt sein.
+
+| Nr. | Thema | Festlegung | Andere Wahl | Vor Stufe |
+|---|---|---|---|---|
+| NF-1 | Wofür der Schalter je Quelle gilt (zu E-28-02) | Für allen vorsorglichen Empfang ohne Zuschauer: Vorladen der Nachbarsender und «automatisch». Nicht für «dauerhaft» und «zeitgesteuert» (die stellst du je Sender ein), nicht für Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung | nur für das Vorladen der Nachbarsender; oder auch für Prüfungen | 3 |
+| NF-2 | Sender mit Strömen aus mehreren Quellen (zu E-28-02) | Vorladen nutzt nur Ströme aus Quellen mit eingeschaltetem Schalter, den ersten solchen in der Reihenfolge des Senders; gibt es keinen, wird der Sender nicht vorgeladen | es zählt nur die Quelle des ersten Stroms | 3 |
+| NF-3 | Reihenfolge, in der etwas weicht (zu E-28-30) | Wie `04` 8.2: zuerst Ströme in Karenz, dann Vorgeladenes, «automatisch», Prüfungen und Hintergrundarbeit, zuletzt ein Dauersender ohne Zuschauer (der zuletzt gestartete zuerst). Einem Vorladen weicht ein Dauersender nie | andere Reihenfolge | 3 |
+| NF-4 | Zugang mit nur einer Verbindung (zu E-28-30) | Auch dort weicht ein Dauersender ohne Zuschauer einem Zuschauer oder einer Aufnahme. Der Fragetext hatte für diesen Fall in beiden Varianten «wer hat, behält» genannt; unter Zuschauern und Aufnahmen gilt das weiter | der Dauersender behält die Verbindung, der Zuschauer bekommt «Quelle lehnt eine weitere Verbindung ab» | 3 |
+| NF-5 | Was beim PIN-Ersatz endet (zu E-28-63) | Es endet die Profilwahl, nicht die Anmeldung: Überall, wo das Profil gewählt war, kommt die Profilauswahl und verlangt die neue PIN. Handy und Fernseher bleiben angemeldet. Gilt für «ersetzt oder entfernt», nicht für das erstmalige Setzen einer PIN | die Geräte des Profils werden abgemeldet; auch das erstmalige Setzen meldet sich | 5 |
+| NF-6 | App-Ausgaben und Server-Release (zu E-28-01) | Die Ausgaben der TV-App und der Handy-App dürfen kurz nach dem Server-Release folgen; sie gehören zur Abnahme der Stufe | alle drei erscheinen am selben Tag | 1a |
+| NF-7 | Navigation (zu E-28-16) | Der obere Eintrag «Live-TV» hängt nur am Recht. Blendest du Live-TV im Band «Meine Medien» aus (LA-26), bleibt der obere Eintrag. Diese Regel steht bisher nur hier, nicht in `14` | das Ausblenden im Band blendet auch den oberen Eintrag aus | 1a |
+| NF-8 | EPG-Quellen im Heimnetz (zu E-28-25) | In Stufe 2 steht die Form fest (Feld und Tabelle sind beschrieben); angelegt und gebaut werden sie in Stufe H. Bis dahin lehnt der Server Heimnetz-Adressen für EPG-Quellen ab | Feld und Tabelle schon in Stufe 2 anlegen | 2 |
+
+**Zwei technische Punkte, die der Nachzug offengelegt hat** (für die Entwicklung, Stufe 5; `18` RP-22):
+
+- Die Handy-App und die TV-App kehren heute nur in der Wiedergabe sauber zur Profilauswahl zurück, wenn der Server
+  «kein Profil gewählt» meldet. Für NF-5 braucht es das überall.
+- Ob der Server beim PIN-Ersatz auch eine laufende Wiedergabe von Filmen oder Radio dieses Profils beendet, ist
+  nicht festgelegt; für Live-TV ist es geregelt.
 
 ## Das Wichtigste zuerst
 
@@ -1475,6 +1500,10 @@ in `04`, `16`, `18`, Untertitel «nicht erfüllt bis E» in `04` 7.4 und `16` (D
 ---
 
 ## Änderungen gegenüber der vorigen Fassung
+
+Fassung 3 → 4 (29. November 2026): Der Nachzug der Antworten ist gemacht und geprüft (Review 8). Neu: die fünfte
+Abweichung vom Auftrag (E-28-46), die Tabelle «Festlegungen des Koordinators beim Nachzug» (NF-1 bis NF-8) und
+zwei technische Punkte zum PIN-Ersatz. Die Tabelle der Antworten ist unverändert.
 
 Fassung 2 → 3 (28. November 2026): neuer Abschnitt «Deine Antworten vom 28. November 2026» mit Marcos Antworten zu
 allen 69 Fragen und der Liste des ausstehenden Nachzugs. Die übrigen Abschnitte sind unverändert und zeigen den

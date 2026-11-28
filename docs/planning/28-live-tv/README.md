@@ -1,6 +1,7 @@
 # Konzept 28 · Live-TV
 
-Stand: 29. November 2026 · Fassung 1 · Status: **Entwurf, nicht freigegeben. Nichts ist gebaut.**
+Stand: 29. November 2026 · Fassung 2 · Status: **Entwurf, nicht freigegeben. Nichts ist gebaut.** Marcos
+Antworten auf alle 69 Fragen (28. November 2026) sind eingearbeitet.
 
 Slouchcat soll einen eigenen Bereich für Internetfernsehen bekommen: IPTV-Quellen, Sender, Programmzeitschrift,
 schnelles Umschalten, persönliches Timeshift und Aufnahmen. Dieses Konzept ist die Antwort auf Marcos Auftrag vom
@@ -17,13 +18,16 @@ je Stufe den Bau erlauben («Baufreigabe»). Bis dahin entsteht kein Code, keine
 1. **Mockups ausprobieren:** `docs/planning/mockups/28-live-tv/index.html` doppelklicken (kein Server nötig).
    Vier Einstiege: Web-App, Verwaltung, Fernseher mit Fernbedienung, Handy und Tablet. Oben in jedem Mockup
    schaltet «Zustände» Profil, Rechte und Störungen um. Rundgang und Grenzen: [`19-mockups.md`](19-mockups.md).
-2. **Fragen beantworten:** [`20-offene-entscheidungen.md`](20-offene-entscheidungen.md). Die Kurzübersicht am
-   Anfang zeigt alle Fragen mit Empfehlung. **Solange du eine Frage nicht beantwortest, gilt, was dein Auftrag
-   wörtlich sagt**, nicht die Empfehlung. Zuerst wichtig sind die Fragen, die vor Stufe 0 und 1a fällig sind,
-   und Teil C.3 «Was du beisteuern musst» (echte Quellen für Messungen, Zeit auf der Testinstanz).
+2. **Deine Antworten gegenlesen:** [`20-offene-entscheidungen.md`](20-offene-entscheidungen.md), Abschnitt
+   «Deine Antworten vom 28. November 2026». Alle 69 Fragen sind beantwortet und in den Papieren und Mockups
+   nachgezogen. **Neu für dich:** die Tabelle «Festlegungen des Koordinators beim Nachzug» (NF-1 bis NF-8):
+   acht Stellen, an denen mehr festgelegt werden musste, als du gesagt hast. Bitte bestätigen oder ändern.
+   Weiter wichtig ist Teil C.3 «Was du beisteuern musst» (echte Quellen für Messungen, Zeit auf der Testinstanz,
+   Messungen am Pixel und am Fernseher).
 3. **Was wo vom Auftrag abweicht:** [`02-grundsatzentscheide.md`](02-grundsatzentscheide.md): deine 21 Entscheide,
-   deine vier Antworten vom 28. November, was am Auftrag nicht zum Repo passte (er war für das alte Repo
-   geschrieben), und die benannten Ausnahmen von bestehenden Regeln.
+   deine Antworten, was am Auftrag nicht zum Repo passte (er war für das alte Repo geschrieben), die **fünf
+   Abweichungen vom Wortlaut deines Auftrags auf dein Wort** (Abschnitt 3.2) und die benannten Ausnahmen von
+   bestehenden Regeln.
 4. **In welchen Schritten gebaut würde:** [`18-umsetzungsplan.md`](18-umsetzungsplan.md).
 5. **Wie geprüft wurde und was die Prüfer fanden:**
    [`23-agent-einsatz-und-reviews.md`](23-agent-einsatz-und-reviews.md).
@@ -39,7 +43,10 @@ je Stufe den Bau erlauben («Baufreigabe»). Bis dahin entsteht kein Code, keine
 - **Einige Punkte des Auftrags kommen spät oder hängen an Messungen:** DASH und HLS mit fMP4, RTSP und RTMP,
   UDP/Multicast (braucht eine Netzänderung am Container), Untertitel im Browser, Erkennung eingefrorener
   Bilder. Jede dieser Stellen ist eine Frage in `20`.
-- **Safari, iPhone und iPad sind ungeprüft**, weil kein Gerät da ist.
+- **Safari, iPhone und iPad werden gebaut, aber nicht geprüft und nicht zugesagt** (deine Antwort E-28-12), weil
+  kein Gerät da ist. **Fire TV** bleibt Nicht-Ziel (E-28-60).
+- **Jede Stufe liefert Web-App, TV-App und Handy-App** (deine Antwort E-28-01). Dadurch wird jede Stufe grösser
+  und dauert länger.
 - **Sicherheit:** Fremde Live-Daten werden nur umgewandelt, wenn die Abschottung von FFmpeg auf dem Server
   wirkt. Ob sie auf der Testinstanz wirkt, ist vor dem Bau zu messen.
 
@@ -72,7 +79,7 @@ je Stufe den Bau erlauben («Baufreigabe»). Bis dahin entsteht kein Code, keine
 | [`23-agent-einsatz-und-reviews.md`](23-agent-einsatz-und-reviews.md) | Welche Agents mit welchem Modell, was geprüft wurde, was gefunden und behoben |
 | [`24-recherche-und-quellen.md`](24-recherche-und-quellen.md) | Recherche, Vergleichssysteme, Bibliotheken, Quellen und ihre Verlässlichkeit |
 | `anhang/auftrag-2026-11-28.md` | Der Auftrag im Wortlaut |
-| `anhang/reviews/` | Die sieben unabhängigen Reviews im Wortlaut |
+| `anhang/reviews/` | Die unabhängigen Reviews im Wortlaut (1 bis 7 zum Entwurf, zwei Berichte «Review 8» zum Nachzug der Antworten) |
 | `anhang/nachpruefung-quellen.md` | Nachprüfung der Rechercheaussagen an Primärquellen |
 
 Ausserhalb dieses Ordners: Frage 37 in `docs/planning/04-entscheidungen.md`, ADR 0046 (vorgeschlagen) in

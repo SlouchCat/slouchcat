@@ -1,6 +1,6 @@
 # Konzept 28 · Agent-Einsatz und unabhängige Reviews
 
-Stand: 29. November 2026 · Fassung 2 · Status: Entwurf, nicht freigegeben
+Stand: 29. November 2026 · Fassung 3 · Status: Entwurf, nicht freigegeben
 
 Dieses Dokument hält fest, wie das Konzept entstanden ist: welche Agents mit welchem Modell welche Aufgabe
 hatten, was unabhängig geprüft wurde, was die Prüfer fanden und wie es behoben wurde. Geschrieben hat es der
@@ -170,3 +170,54 @@ andere steht als Frage an den Auftraggeber in `20`.
 Kein Agent hat Produktivcode, Migrationen, den API-Vertrag, Übersetzungen oder die Betriebsdateien verändert.
 Geändert wurden nur Dokumente unter `docs/`, `CLAUDE.md` (Regel 11) und die Mockups unter
 `docs/planning/mockups/28-live-tv/`. Die Liste steht in `21-aenderungen-an-dokumenten.md`.
+
+## 7. Nachzug der Antworten vom 28. November 2026
+
+Nach dem Pull Request hat der Koordinator Marco alle 69 Fragen aus `20` gestellt (in Gruppen von vier, je mit der
+empfohlenen und der ohne Antwort geltenden Variante). Marco hat 59 einzeln beantwortet und für die letzten zehn
+«den vorgeschlagenen Wert» übernommen. Auf sein Wort «Ja, nachziehen» wurden die Antworten eingearbeitet.
+
+**Wer was gemacht hat.** Jeder Agent hatte eigene Dateien; der gemeinsame Auftrag mit den Festlegungen des
+Koordinators lag als Arbeitsdatei vor (nicht im Repo).
+
+| Bereich | Dateien | Agent (OMC-Typ) | Modell |
+|---|---|---|---|
+| Architektur, Streaming, Abläufe, Ressourcen | `04`, `05`, `06`, `13`, ADR 0046 | `executor` | Fable |
+| Grundsatzentscheide, Fachkonzept, Sicherheit | `02`, `03`, `12` | `executor` | Opus |
+| Datenmodell, API, EPG, Timeshift, DVR | `07` bis `11` | `executor` | Opus |
+| Oberfläche, Verwaltung, Client-Matrix | `14`, `15`, `16` | `executor` | Opus |
+| Test- und Umsetzungsplan | `17`, `18` | `executor` | Opus |
+| Mockups und `19` | `docs/planning/mockups/28-live-tv/` | `executor` | Sonnet |
+| Anforderungsmatrix `22` (Skript neu gelaufen) | `22` | `executor` | Sonnet |
+| Regel 11, Spec-Nachtrag, Plan, Entscheidungsprotokoll, `20`, `21`, `23`, README, Stand | – | Koordinator | – |
+
+**Unabhängig geprüft** (kein Prüfer hat mitgeschrieben):
+
+| Nr. | Gegenstand | Agent | Modell | Bericht |
+|---|---|---|---|---|
+| 8 | Nachzug in den Papieren: Vollständigkeit, Reste des alten Stands, Widersprüche, Treue zu Marcos Wort | `critic` | Opus | `anhang/reviews/review-8-nachzug-antworten.md` |
+| 8 | Nachzug in den Mockups, im Browser (Chrome for Testing, alle 121 Seiten, auch über `file://`) | `design-qa` | geerbt | `anhang/reviews/review-8-mockups-nachzug.md` |
+
+**Was die Prüfungen fanden.** In den Papieren kein kritischer und kein hoher Befund, sechs mittlere und acht
+niedrige: an einigen Stellen standen Festlegungen des Koordinators als Marcos Wort; die Reihenfolge des Weichens
+und die Stufe der EPG-Ziele waren uneinheitlich; zwei Lücken (Sender mit Strömen aus mehreren Quellen; was beim
+PIN-Ersatz endet); die Antwort E-28-46 war nicht als Abweichung vom Auftrag benannt. In den Mockups ein hoher
+Befund (in der Web-App erreichte das Hauptprofil bei «Konto ohne Live-TV» die Aufnahmeliste nicht), drei mittlere
+und acht niedrige. Die Matrix meldete zwei Kriterien, die noch die entfallene Fire-TV-Anforderung zitierten, und
+einige unpassende Stufenangaben.
+
+**Wie es behoben wurde.** Ein weiterer Agent (`executor`, Opus) hat die Befunde der Papiere eingearbeitet; für den
+PIN-Ersatz hat er den bestehenden Code der Anmeldung gelesen (nichts geändert). Der Mockup-Agent hat seine Befunde
+behoben. Festlegungen, die über Marcos Wort hinausgehen, sind jetzt gekennzeichnet und stehen gesammelt in `20`
+(NF-1 bis NF-8).
+
+**Was danach nicht mehr unabhängig geprüft wurde:** die Behebung der Befunde aus Review 8. Der Koordinator hat
+die Zählungen mit dem Matrix-Skript nachgerechnet (934 Anforderungen, 370 Abnahmekriterien, 595 mit Test oder
+Messung, keine ohne Kriterium) und den hohen Mockup-Befund im Browser nachgeprüft. Weiter gilt aus Abschnitt 5:
+nichts ist gemessen, keine Prüfung in Firefox oder Safari, auf echten Geräten oder mit Bildschirmlesern.
+
+**Abweichungen in diesem Abschnitt der Arbeit:** Der Auftrag des Koordinators an die Agents nannte den
+Startpuffer mit «Länge und Byte-Budget» einstellbar; richtig ist nur das Byte-Budget (`04` T-7), das wurde
+korrigiert. Die verkürzte Reihenfolge des Weichens im selben Auftrag wich von `04` 8.2 ab und wurde nach Review 8
+angeglichen. Während der Arbeit kamen zwei Änderungen aus `main` dazu (je ein Konflikt in
+`docs/dev/CURRENT_STATUS.md` und `docs/planning/04-entscheidungen.md`, beide Seiten behalten).
