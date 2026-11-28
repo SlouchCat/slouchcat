@@ -333,7 +333,7 @@
     now: [
       { ch: 'zdfinfo', severity: 'bad', text: 'seit 20:12 · alle Quellen fehlgeschlagen · nächster Versuch 20:43' },
       { ch: 'arte', severity: 'warn', text: 'Bild eingefroren seit 20:38' },
-      { ch: '3sat', severity: 'warn', text: 'kein Ton seit 20:30' },
+      { ch: 'phoenix', severity: 'warn', text: 'kein Ton seit 20:30' },
     ],
     week: { outages: 14, reconnects: 38, switches: 6 },
     /* outages per hour (0..23) for the last 7 days, oldest first */
@@ -343,7 +343,7 @@
       [at(0, '20:12') + 0.07, 'zdfinfo', 'outage', 'Quelle «Kabelanbieter Schweiz» liefert keine Daten (Zeitüberschreitung) · Wiederverbindung 1 von 5'],
       [at(0, '20:13') + 0.5, 'zdfinfo', 'switch', 'Wechsel auf Ersatzquelle 2 «Xtream»'],
       [at(0, '20:14') + 0.03, 'zdfinfo', 'error', 'Ersatzquelle 2: Anmeldung abgelehnt (403) · Host xtream.example.com'],
-      [at(0, '20:30'), '3sat', 'warn', 'kein Ton erkannt'],
+      [at(0, '20:30'), 'phoenix', 'warn', 'kein Ton erkannt'],
       [at(0, '20:38'), 'arte', 'warn', 'Bild eingefroren'],
       [at(0, '20:39'), 'zdfinfo', 'reconnect', 'Wiederverbindung 3 von 5'],
       [at(0, '19:02'), 'srfzwei', 'info', 'Eingang gestartet (Zuschauer)'],

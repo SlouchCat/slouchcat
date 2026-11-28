@@ -1,6 +1,6 @@
 # Konzept 28 · Baukasten der Live-TV-Mockups
 
-Stand: 28. November 2026 · Fassung 2 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
 
 Endstand nach dem Kern-Durchgang: Alle Seiten sind gebaut; die sechs Seitenagenten arbeiten nicht mehr.
 Wer etwas ändert, hält sich trotzdem an diesen Vertrag. Rundgang und Abdeckung: `docs/planning/28-live-tv/19-mockups.md`.

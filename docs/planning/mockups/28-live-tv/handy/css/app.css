@@ -155,8 +155,8 @@ body.full #edge { display: none; }
 .hint { font-size: 13px; color: var(--tx3); }
 .sw { position: relative; width: 52px; height: 32px; border-radius: 16px; border: 2px solid var(--ctl); flex: none; transition: background 0.15s; }
 .sw::after { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--tx3); transition: transform 0.15s, background 0.15s; }
-.sw[aria-checked='true'] { background: var(--accent); border-color: var(--accent); }
-.sw[aria-checked='true']::after { transform: translateX(20px) scale(1.4); background: var(--on-accent); }
+.sw[aria-checked='true'], [aria-checked='true'] > .sw { background: var(--accent); border-color: var(--accent); }
+.sw[aria-checked='true']::after, [aria-checked='true'] > .sw::after { transform: translateX(20px) scale(1.4); background: var(--on-accent); }
 
 /* ---------- lists ---------- */
 .sec { padding: 18px var(--gut) 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx3); }

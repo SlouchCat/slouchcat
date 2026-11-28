@@ -151,7 +151,7 @@ route('/live', () => {
         : `<section class="va-row"><div class="va-rowhead"><h2>Meine Sender</h2></div>${emptyState('Noch keine Lieblingssender', 'Tippe in der Senderliste aufs Herz.', '<a class="btn secondary" href="#/live/channels" data-fid="ls01:tochan">Zu den Sendern</a>')}</section>`;
       if (!noEpg) {
         const gs = SIM.genresSoon(3).sort((a, b) => (VA_GENRE_ORDER.indexOf(a.genre) + 99) % 99 - (VA_GENRE_ORDER.indexOf(b.genre) + 99) % 99 || a.genre.localeCompare(b.genre, 'de')).slice(0, 12);
-        if (gs.length) h += `<section class="va-row" aria-labelledby="vh-genre"><div class="va-rowhead"><h2 id="vh-genre">Nach Genre</h2><span class="va-rmeta">in den nächsten 3 Stunden</span></div><div class="pills va-genres" role="list">${gs.map((g) => `<a class="pill" role="listitem" href="#/live/guide/search?genre=${encodeURIComponent(g.genre)}&when=now" data-fid="ls01:g:${esc(g.genre)}">${esc(g.genre)}</a>`).join('')}</div></section>`;
+        if (gs.length) h += `<section class="va-row" aria-labelledby="vh-genre"><div class="va-rowhead"><h2 id="vh-genre">Nach Genre</h2><span class="va-rmeta">in den nächsten 3 Stunden</span></div><div class="pills va-genres">${gs.map((g) => `<a class="pill" href="#/live/guide/search?genre=${encodeURIComponent(g.genre)}&when=now" data-fid="ls01:g:${esc(g.genre)}">${esc(g.genre)}</a>`).join('')}</div></section>`;
       }
       const running = r.recordings ? SIM.recordings().filter((x) => x.state === 'running').length : 0;
       const links = [vaLink('#/live/guide', 'calendar', 'Programmzeitschrift', 'Alle Sender, Tag und Uhrzeit', 'ls01:l:guide')];

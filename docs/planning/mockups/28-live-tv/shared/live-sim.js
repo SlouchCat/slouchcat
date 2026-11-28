@@ -309,8 +309,10 @@
   /** storage of the account as the active profile sees it; «Kontingent voll» of the mockup fills it */
   function quota() {
     const total = L.account.quotaGB; const u = usage(); const mine = u.byProfile[st.profileId] || 0;
-    const used = st.quotaFull ? total : Math.min(total, u.usedGB);
-    return { totalGB: total, usedGB: used, mineGB: mine, othersGB: r1(used - mine), freeGB: r1(total - used), pct: Math.round(used / total * 100), full: used >= total };
+    /* «Kontingent voll» = over the quota: a running recording grew past it and ran to the end (E-28-46 (a)); 1 GB over in the mockup */
+    const used = st.quotaFull ? total + 1 : Math.min(total, u.usedGB);
+    const inQ = Math.min(used, total);
+    return { totalGB: total, usedGB: used, mineGB: Math.min(mine, inQ), othersGB: r1(Math.max(0, inQ - mine)), freeGB: r1(Math.max(0, total - used)), pct: Math.min(100, Math.round(used / total * 100)), full: used >= total, overGB: Math.max(0, r1(used - total)) };
   }
   /** «abgelehnt bei vollem Kontingent»: a planned recording does not start; it appears under «Nicht aufgenommen»
       and the profile and the primary profile get a message. occ = an entry of upcoming() or { ch, title, sub, start, end, program } */
@@ -324,7 +326,7 @@
     if (main && main.id !== st.profileId) notify(main.id, 'recRejected', `${profile().name}: ${text}`, '#/live/recordings/profiles');
     emit('change'); return r;
   }
-  function notify(pid, kind, text, href) { st.notices.unshift({ profile: pid, kind, text, href: href || null, at: now() }); }
+  function notify(pid, kind, text, href) { st.notices.unshift({ profile: pid, kind, text, href: href || null, at: now() }); emit('change'); }
   const notices = (pid) => st.notices.filter((n) => n.profile === (pid || st.profileId));
 
   /* ---------- player and timeshift ---------- */
@@ -357,7 +359,7 @@
 
   /* the account of the mockup in the administration lists (LA-16, LA-22) and LIVE.account show the same
      storage as the viewers: computed from the recordings, never a fixed number */
-  const accUsed = () => (st.quotaFull ? L.account.quotaGB : usage().usedGB);
+  const accUsed = () => (st.quotaFull ? L.account.quotaGB + 1 : usage().usedGB);
   [L.account, (L.accounts || []).find((a) => a.email === L.account.email)].filter(Boolean).forEach((a) => {
     Object.defineProperty(a, 'usedGB', { configurable: true, enumerable: true, get: accUsed, set: () => {} });
     if ('count' in a) Object.defineProperty(a, 'count', { configurable: true, enumerable: true, get: () => usage().count, set: () => {} });

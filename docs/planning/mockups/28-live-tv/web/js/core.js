@@ -462,7 +462,7 @@ function popMenu(id, label, items, o) {
   o = o || {};
   const open = ui.menu && ui.menu.id === id;
   const attrs = (d) => Object.entries(d || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
-  return `<span class="lmenu-w"><button type="button" class="btn ${o.cls || 'ghost icon sm'}" data-act="menu" data-id="${esc(id)}" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(o.aria || 'Weitere Aktionen')}" data-fid="menu:${esc(id)}">${label}</button>${open ? `<span class="lmenu" role="menu">${items.map((it, k) => it.href
+  return `<span class="lmenu-w"><button type="button" class="btn ${o.cls || 'ghost icon sm'}" data-act="menu" data-id="${esc(id)}" aria-haspopup="menu" aria-expanded="${!!open}" aria-label="${esc(o.aria || 'Weitere Aktionen')}" data-fid="menu:${esc(id)}">${label}</button>${open ? `<span class="lmenu" role="menu">${items.map((it, k) => it.href
     ? `<a role="menuitem" href="${esc(it.href)}" class="${it.danger ? 'dg' : ''}" data-fid="mi:${esc(id)}:${k}" data-act="menuClose">${it.icon ? icon(it.icon, 16) : ''}${esc(it.label)}</a>`
     : `<button type="button" role="menuitem" class="${it.danger ? 'dg' : ''}" data-act="menuItem" data-do="${esc(it.act)}" ${attrs(it.data)} data-fid="mi:${esc(id)}:${k}">${it.icon ? icon(it.icon, 16) : ''}${esc(it.label)}</button>`).join('')}</span>` : ''}</span>`;
 }

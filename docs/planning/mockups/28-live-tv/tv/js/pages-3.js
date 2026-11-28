@@ -24,7 +24,7 @@ function tvStore() {
   return `<div class="tvp-store" role="group" aria-label="Speicher des Kontos"><p><b>Speicher des Kontos:</b> ${fmt.gb(q.usedGB)} von ${fmt.gb(q.totalGB)} belegt</p>
     <span class="tvp-meter" role="img" aria-label="${esc(`Du ${q.mineGB} GB, übrige Profile ${q.othersGB} GB, frei ${q.freeGB} GB`)}"><i class="me" style="width:${w(q.mineGB)}%"></i><i class="ot" style="width:${w(q.othersGB)}%"></i></span>
     <p class="tvp-ml"><span><i class="me"></i>Du ${fmt.gb(q.mineGB)}</span><span><i class="ot"></i>Übrige Profile ${fmt.gb(q.othersGB)}</span><span><i></i>Frei ${fmt.gb(q.freeGB)}</span></p>
-    ${q.freeGB <= 0 ? tvNote('alert', 'Der Speicher des Kontos ist voll.', 'Kontingent überschritten, neue Aufnahmen werden abgelehnt. Eine laufende Aufnahme läuft zu Ende, auch über das Kontingent. Lösche Aufnahmen, um Platz zu schaffen.', 'bad') : q.pct >= 90 ? tvNote('alert', 'Der Speicher des Kontos ist fast voll.', 'Neue Aufnahmen können abgelehnt werden.', 'warn') : ''}</div>`;
+    ${q.freeGB <= 0 ? tvNote('alert', `Der Speicher des Kontos ist voll (${fmt.gb(q.usedGB)} von ${fmt.gb(q.totalGB)}).`, 'Kontingent überschritten. Die laufende Aufnahme wurde fertig aufgenommen. Neue Aufnahmen werden abgelehnt, bis wieder Platz frei ist.', 'bad') : q.pct >= 90 ? tvNote('alert', 'Der Speicher des Kontos ist fast voll.', 'Neue Aufnahmen können abgelehnt werden.', 'warn') : ''}</div>`;
 }
 /* «Kontingent voll»: mockup bar «Zustände» → Aufnahmen (LIVE_SIM.flags().quotaFull) */
 const tvMockQuota = () => '';
@@ -445,7 +445,7 @@ ACT.tvdWarnPick = (d) => {
 registerLiveDialog('LD-08', (props) => {
   const today = Math.floor(SIM.now() / 1440); const days = []; for (let d = today; d < LIVE.EPG_END / 1440; d++) days.push(d);
   tvT8 = props;
-  return { dialog: false, html: `<h2>Tag wählen</h2><div class="mlist">${days.map((d, i) => `<button type="button" class="mi" role="menuitemradio" aria-checked="${d === (props.day != null ? props.day : today)}" data-act="tvdDay" data-day="${d}" data-f="td-${d}"${d === (props.day != null ? props.day : today) ? ' data-default' : ''}><span class="mi-tx"><b>${d === today ? 'Heute' : d === today + 1 ? 'Morgen' : fmt.day(d * 1440)}</b><small>${esc(fmt.dayLong(d * 1440))}</small></span>${d === (props.day != null ? props.day : today) ? icon('check', 34) : ''}</button>`).join('')}</div>` };
+  return { dialog: false, html: `<h2>Tag wählen</h2><div class="mlist" role="menu" aria-label="Tag">${days.map((d, i) => `<button type="button" class="mi" role="menuitemradio" aria-checked="${d === (props.day != null ? props.day : today)}" data-act="tvdDay" data-day="${d}" data-f="td-${d}"${d === (props.day != null ? props.day : today) ? ' data-default' : ''}><span class="mi-tx"><b>${d === today ? 'Heute' : d === today + 1 ? 'Morgen' : fmt.day(d * 1440)}</b><small>${esc(fmt.dayLong(d * 1440))}</small></span>${d === (props.day != null ? props.day : today) ? icon('check', 34) : ''}</button>`).join('')}</div>` };
 });
 let tvT8 = {};
 ACT.tvdDay = (d) => {
@@ -502,7 +502,7 @@ route('/notifications', () => {
   const r = SIM.rights(); const items = [];
   if (r.liveTv) SIM.reminders().forEach((m) => { const p = SIM.program(m.program); items.push({ ic: 'reminder', t: `${p.title} beginnt ${m.lead ? `in ${m.lead} Min.` : 'jetzt'} auf ${SIM.channel(p.ch).name}`, s: fmt.when(p.start - m.lead), to: p.start <= SIM.now() ? '#/live/watch/' + p.ch : '#/live/programs/' + p.id }); });
   if (r.recordings) SIM.recordings().forEach((x) => { if (x.state === 'done' && x.id === 'rec-arena') items.push({ ic: 'record', t: `Aufnahme fertig: ${x.title}`, s: fmt.ago(x.end), to: '#/live/recordings/' + x.id }); if (x.state === 'incomplete') items.push({ ic: 'record', t: `Aufnahme unvollständig: ${x.title}`, s: fmt.ago(x.end), to: '#/live/recordings/' + x.id }); if (x.state === 'failed') items.push({ ic: 'alert', t: `Aufnahme fehlgeschlagen: ${x.title}`, s: fmt.ago(x.end), to: '#/live/recordings/' + x.id }); if (x.state === 'rejected') items.push({ ic: 'alert', t: `Aufnahme nicht möglich: ${x.title} (Speicher des Kontos voll)`, s: fmt.ago(x.end), to: '#/live/recordings/' + x.id }); });
-  SIM.notices().filter((n) => n.kind === 'recDeletedByMain' || n.kind === 'pinChanged').forEach((n) => items.unshift({ ic: 'alert', t: n.text, s: n.kind === 'pinChanged' ? 'Deine Sitzungen auf anderen Geräten sind beendet.' : 'Vom Hauptprofil gelöscht', to: n.href || '#/notifications' }));
+  SIM.notices().filter((n) => n.kind === 'recDeletedByMain' || n.kind === 'pinChanged').forEach((n) => items.unshift({ ic: 'alert', t: n.text, s: n.kind === 'pinChanged' ? 'Wähle dein Profil neu und gib die neue PIN ein.' : 'Vom Hauptprofil gelöscht', to: n.href || '#/notifications' }));
   return { nav: '', html: `<div class="page"><div class="ltv-h"><h1>Benachrichtigungen</h1></div><div class="tvp-res">${items.length ? items.map((n, i) => `<div class="tvp-prw"><a class="tvp-pr" href="${n.to}" data-f="nt-${i}"${i === 0 ? ' data-default' : ''}><span class="tvp-pc">${icon(n.ic, 44)}</span><span class="tvp-px wide"><b>${esc(n.t)}</b><small>${esc(n.s)}</small></span></a></div>`).join('') : tvNote('info', 'Keine Benachrichtigungen.', '')}</div><p class="ltv-sample">${esc(LU.TX.sample)}</p></div>`, key: tvKeyGuard };
 });
 route('/search', (pm, query) => {

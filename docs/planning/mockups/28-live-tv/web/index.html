@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slouchcat · Live-TV (Mockup) · Web-App</title>
 <link rel="stylesheet" href="css/app.css">
@@ -16,7 +17,7 @@
 <link rel="stylesheet" href="css/admin-b.css">
 </head>
 <body>
-<header id="tools" aria-label="Mockup-Leiste">
+<div id="tools" role="region" aria-label="Mockup-Leiste">
   <span class="mk">Mockup</span>
   <strong>Slouchcat · Web-App</strong>
   <div class="seg" role="group" aria-label="Breite">
@@ -29,7 +30,7 @@
   <span id="lvm"></span>
   <label class="jump">Seite <select id="jump" aria-label="Zu einer Seite springen"></select></label>
   <a class="tbtn" href="../index.html">Alle Einstiege</a>
-</header>
+</div>
 <div id="stage" data-view="desktop"><div id="device"><div id="scroll" tabindex="-1"></div><div id="overlays"></div></div></div>
 <script src="../shared/live-data.js"></script>
 <script src="../shared/live-sim.js"></script>

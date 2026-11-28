@@ -408,7 +408,7 @@ function aaUpdFields(d) {
 }
 function aaTakeFields(d) {
   return `<div class="srow"><div class="st"><b>Gruppen der Quelle übernehmen</b></div><div class="sc">${sw('ui.draft.src.takeGroups', 'Gruppen der Quelle übernehmen')}<span>${d.takeGroups ? 'an' : 'aus'}</span></div></div>
-    <div class="srow"><div class="st"><b>Kanalnummern der Quelle übernehmen</b><span>Nur für neue Sender.</span></div><div class="sc">${sw('ui.draft.src.takeNumbers', 'Kanalnummern übernehmen')}<span>${d.takeNumbers ? 'an' : 'aus'}</span></div></div>
+    <div class="srow"><div class="st"><b>Kanalnummern der Quelle übernehmen</b><span>Nur für neue Sender.</span></div><div class="sc">${sw('ui.draft.src.takeNumbers', 'Kanalnummern der Quelle übernehmen')}<span>${d.takeNumbers ? 'an' : 'aus'}</span></div></div>
     <div class="srow"><div class="st"><b>Verschwundene Sender</b><span>Sofort für Zuschauer ausgeblendet. Favoriten, Nummer, Gruppen, Zuordnung und Planungen bleiben gespeichert und wirken wieder, wenn der Sender zurückkommt. Slouchcat löscht nie von selbst.</span></div><div class="sc"><span class="muted">keine Wahl</span></div></div>
     <div class="srow"><div class="st"><b>Schutz vor unvollständigen Listen</b><span>Fehlt mehr als ein Drittel der bisherigen Sender, hält Slouchcat die Liste zurück und markiert nichts als verschwunden.</span></div><div class="sc"><span class="muted">immer an</span></div></div>`;
 }

@@ -87,8 +87,8 @@ Geräterahmen (Handy und Tablet, hoch und quer). Ordner: `docs/planning/mockups/
     Kontos ausschalten: Anna erreicht LS-14 weiter, ohne «Abspielen» (E-28-42).
 13. **Kontingent voll:** Unter «Zustände» → Aufnahmen «Kontingent voll» einschalten; LD-04 lehnt ab, unter
     «Aktionen» startet «Start einer geplanten Aufnahme» einen Termin, der abgelehnt und gemeldet wird. Die
-    Speicherleiste sagt «Kontingent überschritten, neue Aufnahmen werden abgelehnt» und dass eine laufende Aufnahme
-    zu Ende läuft (E-28-46). Werkswert ist 20 GB je Konto, rund 5.5 Stunden HD (E-28-39); das Konto Keller hat der
+    Speicherleiste zeigt «201 von 200 GB» und sagt, dass die laufende Aufnahme fertig aufgenommen wurde und neue
+    abgelehnt werden (E-28-46). Werkswert ist 20 GB je Konto, rund 5.5 Stunden HD (E-28-39); das Konto Keller hat der
     Administrator auf 200 GB erhöht.
 14. **Recht entzogen:** Im Player unter «Zustände» «Recht entzogen während der Wiedergabe» einschalten.
 
@@ -170,7 +170,7 @@ darstellt und kein Zustand ist.
 | Ohne EPG | kein Sender hat Programmdaten; Fernsehen geht trotzdem |
 | Sender gestört: zusätzlich SRF 1 | SRF 1 «Gerade nicht erreichbar» (ZDFinfo ist immer gestört) |
 | Viele Sender | 2'000 Testsender im Programmraster (Web und TV) |
-| Kontingent voll | Speicher des Kontos voll (Konto Keller 200 von 200 GB); «Kontingent überschritten, neue Aufnahmen werden abgelehnt»; eine laufende Aufnahme läuft zu Ende, auch über das Kontingent (E-28-46); Abgelehnte werden gemeldet |
+| Kontingent voll | Speicher des Kontos über dem Kontingent (Konto Keller 201 von 200 GB, 1 GB darüber): «Die laufende Aufnahme wurde fertig aufgenommen. Neue Aufnahmen werden abgelehnt, bis wieder Platz frei ist.» (E-28-46, 14 5.1); Abgelehnte werden gemeldet |
 | Player: Sender nicht erreichbar, Ersatzquelle aktiv, Grenze erreicht, Strom stockt, Langsamer Start, Nicht abspielbar, Server ausgelastet | die Fehler- und Ladebilder aus 14 Abschnitt 4.11 und 4.12. «Server ausgelastet» sieht der Zuschauer («Der Server ist gerade ausgelastet …», ohne Ursache, 14 4.12) nur, wenn auch kein ungeschauter Dauersender mehr weichen kann; sonst weicht dieser (Abweichung vom Auftrag auf Marcos Wort, E-28-30 (a), 28. November 2026). Der frühere Zustand «Dauerempfang belegt die Kapazität» entfällt |
 | Konto ohne Live-TV (Deckel «Live-TV» aus, unter Rechte) | Das Hauptprofil erreicht über «Profile verwalten» weiter Liste, Belegung und Löschen der Aufnahmen seiner Profile (LS-14), ohne «Abspielen»; der frühere Schalter «Variante E-28-42 (a)» entfällt, entschieden am 28. November 2026 |
 | Eindämmung nicht verfügbar | Umwandlung für Live-TV aus (`04` T-27, `12` F-1): ZDF (braucht in den Beispieldaten eine Umwandlung) zeigt im Player «Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.»; die Verwaltung warnt in LA-01, den Einstellungen und der Seitenleiste |
@@ -327,6 +327,11 @@ jetzt dem Mockup; «Mockup nachgezogen» heisst: das Mockup folgt jetzt 14/15.
 - Die Meldung «PIN geändert» kommt als Aktion für das gerade gewählte Profil: Das Beispielkonto hat neben dem
   Hauptprofil kein Profil ohne Altersgrenze. Im Produkt trifft sie nur ein solches Profil.
 - Im Web zeigt der Aufnahme-Player den Hinweis auf getrennte Spuren nur in den Aufnahme-Details, nicht im Menü.
+- Die Zuschauer-Belegung zeigt nur das Konto Keller (200 GB, vom Administrator erhöht); ein Konto mit dem Werkswert 20 GB gibt es nur in der Verwaltung (LA-16, LA-22).
+- Kopfzeile der Web-App (Vorlage Mockup 25): axe meldet `label-content-name-mismatch` (sichtbarer Text «Suche», zugänglicher Name «Suche öffnen» u. a.) auf vielen Seiten, ebenso in der TV- und Handy-Kopfzeile. Bewusst gelassen: Das ist die übernommene Vorlage, nicht Live-TV; die Namen bleiben länger als der sichtbare Text.
+- Fokus nach Escape auf einer Direktadresse eines Dialogs (`#/live/dialog/LD-02`) landet auf dem Dokument, weil es dort keinen Auslöser gibt. Bewusst gelassen: reine Vorschauadresse des Mockups.
+- Wortlaut des Grunds bei «zurückgestellt»: Die Mockups sagen «Platz für einen Zuschauer» und «Platz für eine Aufnahme», `15-administration.md` sagt «ein Abnehmer braucht den Platz». Abweichung im Wortlaut, bewusst gelassen: Der Wortlaut der Mockups ist genauer.
+- Beim PIN-Ersatz durch das Hauptprofil endet die Profilwahl, nicht die Anmeldung des Geräts: Die Meldung sagt «Wähle dein Profil neu und gib die neue PIN ein.»
 - Spracheingabe am TV, Push-Mitteilungen und echte Tastenkürzel des Betriebssystems sind nicht gespielt.
 - Im Mockup-Ordner liegt ein Laufzeit-Ordner `.omc/` (Statusdateien der Agenten, git-ignoriert, nicht im Repo).
   Vor dem Weitergeben des Ordners löschen; ich habe ihn nicht gelöscht, weil das Löschen Marco überlassen ist.
@@ -394,6 +399,14 @@ den Schalter je Quelle (LA-02, LA-03), die Zustände «zurückgestellt» (LA-01,
 neuen Meldungen der Glocke.
 
 ## 9. Änderungen gegenüber der vorigen Fassung
+
+**Nach Review 8** (`anhang/reviews/review-8-mockups-nachzug.md`, Fassung bleibt 4, 29. November 2026):
+
+- **RQ-01:** Web-LS-14 und LS-21 sind im Zustand «Konto ohne Live-TV» für das Hauptprofil erreichbar (Liste, Belegung, Löschen, kein Abspielen), auch die Aufnahme-Details; der Filter auf die Aufnahmerechte der Profile ist entfernt. Durchgeklickt: Liste, Löschdialog, Details ohne Abspielen, `/play` zeigt «Nicht gefunden».
+- **RQ-02:** `popMenu` setzt `aria-expanded` auf «true» oder «false». **RQ-03:** Bei «Kontingent voll» liegt die Belegung 1 GB über dem Kontingent («201 von 200 GB»), mit dem Satz aus 14 in Web, TV und Handy. **RQ-04:** `aria-pressed` aus den Radiopillen (LD-05, LD-08, Stil über `aria-checked`), Gruppe für TV-LD-08, `aria-checked` nicht mehr auf dem Schaltersymbol der Handy-App, keine Listenrollen mehr bei den Genre-Chips und Reihen (Web und Handy LS-01).
+- **RQ-05:** Einleitung von LA-15 und LA-16 nennt keine «drei Speicherorte» mehr. **RQ-06:** «kein Ton» steht bei phoenix statt 3sat. **RQ-07:** «bekommen». **RQ-08:** Entscheidvermerke aus dem Produkttext der Seiten entfernt (bleiben in Leiste, Register und diesem Papier). **RQ-09:** gleicher Wortlaut «Das Hauptprofil hat die Aufnahme … gelöscht» in Bestätigung und Glocke; neue Meldungen erscheinen sofort. **RQ-10:** Wochentage mit vollem Namen für Bildschirmleser, Beschriftung «Wochentage» in allen drei Clients gleich. **RQ-11:** LA-03 «Kanalnummern der Quelle übernehmen» passend beschriftet, Mockup-Leiste ist eine Region statt eines zweiten Kopfbereichs, Favicon leer eingebunden. **RQ-12:** README und BAUKASTEN auf Fassung 4.
+- Bewusst gelassen: siehe Abschnitt 7 (Kopfzeile der Vorlage, Fokus auf Direktadresse, Wortlaut «zurückgestellt»).
+- Geprüft: `node --check`, 33 Adressen und der Rundgang in Playwright-Chromium ohne Fehler; axe auf elf Seiten (Verstösse ohne `label-content-name-mismatch`): vorher 52, nachher 0.
 
 Fassung 3 → 4 (Nachzug der Antworten Marcos vom 28. November 2026, `20` E-28-01 bis E-28-69; die Zahl der
 Seiten und Dialoge bleibt 121, neu sind nur Zustände, Dialoginhalte und ein Verwaltungsdialog):

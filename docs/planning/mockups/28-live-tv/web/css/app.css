@@ -109,7 +109,7 @@ img { display: block; max-width: 100%; }
 .seg button[aria-pressed='true'] { background: var(--s3); color: var(--tx); }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .pill { height: 44px; padding: 0 16px; border-radius: 9999px; background: var(--s1); border: 1px solid var(--ctl); color: var(--tx2); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
-.pill[aria-pressed='true'] { background: var(--tx); color: var(--bg); border-color: transparent; }
+.pill[aria-pressed='true'], .pill[aria-checked='true'] { background: var(--tx); color: var(--bg); border-color: transparent; }
 .pill .n { font-size: 12px; opacity: 0.8; }
 
 /* ---------- notice ---------- */

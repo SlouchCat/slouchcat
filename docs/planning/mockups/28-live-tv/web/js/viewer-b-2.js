@@ -9,7 +9,7 @@ function vbRecAccess(id) {
   const r = SIM.recording(id); if (!r || liveMode() === 'empty') return null; /* «Leer»: no recording exists */
   const me = SIM.profile();
   if (r.profile === me.id) return { r, own: true, prof: me };
-  if (me.primary && SIM.childProfiles().some((p) => p.id === r.profile) && SIM.rights(r.profile).recordings) return { r, own: false, prof: SIM.profiles().find((p) => p.id === r.profile) };
+  if (me.primary && SIM.childProfiles().some((p) => p.id === r.profile)) return { r, own: false, prof: SIM.profiles().find((p) => p.id === r.profile) };
   return null;
 }
 const vbRecPic = (r) => ({ ch: r.ch, title: r.title, img: r.img || ((r.program && SIM.program(r.program)) || {}).img || null });
@@ -24,6 +24,7 @@ const vbStateWord = (r) => LU.REC_STATE[r.state] || r.state;
 const vbKeepKey = (k) => (!k || k.mode === 'forever' ? 'forever' : String(k.days));
 function vbKeepFrom(key, start) { if (key === 'std' || key === 'forever' || !key) return { mode: 'forever' }; const days = Number(key); return { mode: 'days', days, until: start + days * 1440 }; }
 const vbWdNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const vbWdFull = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 function vbWdText(w) { if (!w || !w.length) return 'jeden Tag'; const s = [...w].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)); if (s.length === 7) return 'täglich'; if (s.join() === '1,2,3,4,5') return 'Mo–Fr'; if (s.join() === '6,0') return 'Sa–So'; return s.map((d) => vbWdNames[d]).join(', '); }
 /** time bar of a recording: pre/post padding lighter, gaps hatched (LiveSeekBar, variant recording) */
 function vbRecModel(r) {
@@ -45,7 +46,7 @@ ACT.vbNewRec = () => LiveDlg.manualRecording({});
 /* ---------- storage meter (StorageMeter): no names and no titles of other profiles ---------- */
 function vbMeter() {
   const q = vbQuota(); const pc = (x) => Math.max(0, Math.min(100, x / q.totalGB * 100)).toFixed(1) + '%';
-  const warn = VB.quotaFull ? notice('bad', 'Der Speicher des Kontos ist voll.', 'Kontingent überschritten, neue Aufnahmen werden abgelehnt, bis wieder Platz frei ist. Eine laufende Aufnahme läuft zu Ende, auch über das Kontingent. Du und das Hauptprofil bekommt dann eine Meldung.', `<a class="btn secondary sm" href="#/live/recordings?sort=size" data-fid="vbm:size">Nach Grösse sortieren</a>`)
+  const warn = VB.quotaFull ? notice('bad', `Der Speicher des Kontos ist voll (${fmt.gb(q.usedGB)} von ${fmt.gb(q.totalGB)}).`, 'Kontingent überschritten. Die laufende Aufnahme wurde fertig aufgenommen. Neue Aufnahmen werden abgelehnt, bis wieder Platz frei ist. Du und das Hauptprofil bekommen dann eine Meldung.', `<a class="btn secondary sm" href="#/live/recordings?sort=size" data-fid="vbm:size">Nach Grösse sortieren</a>`)
     : q.pct >= 90 ? notice('warn', 'Der Speicher des Kontos ist fast voll.', 'Neue Aufnahmen können abgelehnt werden.') : '';
   return `<section class="vb-meter" aria-label="Speicher des Kontos"><p><b>Speicher des Kontos: ${fmt.gb(q.usedGB)} von ${fmt.gb(q.totalGB)} belegt</b> <span class="muted">(${q.pct} %)</span></p>
     <div class="vb-bar" role="img" aria-label="Du ${fmt.gb(q.mineGB)}, übrige Profile ${fmt.gb(q.othersGB)}, frei ${fmt.gb(q.freeGB)}"><span class="me" style="width:${pc(q.mineGB)}"></span><span class="ot" style="width:${pc(q.othersGB)}"></span></div>
@@ -96,7 +97,7 @@ route('/live/recordings', (pm, q) => {
   const selOn = !!ui.vbSelOn;
   const nUp = vbUpcoming().length;
   const acts = `<a class="btn secondary" href="#/live/scheduled" data-fid="vbr:sched">${icon('calendar', 18)}Geplant (${nUp})</a><button type="button" class="btn primary" data-act="vbNewRec" data-fid="vbr:new">${icon('plus', 18)}Neue Aufnahme</button>`;
-  const kids = me.primary ? SIM.childProfiles().filter((p) => SIM.rights(p.id).recordings) : [];
+  const kids = me.primary ? SIM.childProfiles() : [];
   const link = kids.length ? `<a class="vb-link" href="#/live/recordings/profiles" data-fid="vbr:kids">${icon('users', 20)}<span class="grow"><b>Aufnahmen meiner Profile</b><span class="muted"> · ${esc(kids.map((k) => k.name).join(', '))}</span></span>${icon('chevR', 18)}</a>` : '';
   const counts = { '': mine.length, running: mine.filter((r) => r.state === 'running').length, done: mine.filter((r) => r.state === 'done').length, incomplete: mine.filter((r) => r.state === 'incomplete').length, failed: mine.filter(vbFailed).length };
   const tools = `<div class="vbr-tools"><div class="seg vb-seg" role="group" aria-label="Zustand">${VBR_FILTERS.map(([k, l]) => `<button type="button" aria-pressed="${stf === k}" data-act="vbGo" data-href="${vbRecHref(q, { state: k })}" data-fid="vbrf:${k || 'all'}">${l} <span class="n">${counts[k]}</span></button>`).join('')}</div>
@@ -162,7 +163,7 @@ function vbKidPlan(p) {
   return `<div class="vbk-plan"><h3 class="la02-h3">Geplant</h3>${k.dates.length ? `<ul>${k.dates.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="muted">Keine Termine.</p>'}<h3 class="la02-h3">Regeln</h3>${k.rules.length ? `<ul>${k.rules.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="muted">Keine Regeln.</p>'}<p class="muted vb-small">${esc(LU.KID_PLAN_NOTE)}</p></div>`;
 }
 route('/live/recordings/profiles', () => {
-  const kids = SIM.childProfiles().filter((p) => SIM.rights(p.id).recordings); const canPlay = SIM.rights().liveTv;
+  const kids = SIM.childProfiles(); const canPlay = SIM.rights().liveTv;
   if (!kids.length) return notFoundView();
   const mode = liveMode();
   let body;
@@ -447,7 +448,7 @@ route('/live/scheduled', (pm, q) => {
 const VB_WKIND = { quota: 'Kontingent', quotaFull: 'Kontingent voll', serverStorage: 'Speicher des Servers', overlap: 'Überschneidung', duplicate: 'Doppelt', channelGone: 'Sender weg', programGone: 'Sendung verschwunden', timeChanged: 'Zeit geändert', dst: 'Sommer-/Winterzeit' };
 function vbAllWarnings() {
   const list = SIM.warnings().slice(); /* the count is vaWarnCount() (viewer-a.js): keep both rules the same */
-  if (VB.quotaFull) { const up = vbUpcoming().filter((u) => SIM.chState(u.ch) !== 'gone'); if (up.length) list.unshift({ id: 'w-quotafull', kind: 'quotaFull', severity: 'bad', rules: [...new Set(up.map((u) => u.rule.id))], text: `Im Speicher des Kontos ist kein Platz frei (${fmt.gb(vbQuota().usedGB)} von ${fmt.gb(vbQuota().totalGB)}). Ist das beim Start noch so, lehnt der Server die Aufnahme ab, und du und das Hauptprofil bekommt eine Meldung.` }); }
+  if (VB.quotaFull) { const up = vbUpcoming().filter((u) => SIM.chState(u.ch) !== 'gone'); if (up.length) list.unshift({ id: 'w-quotafull', kind: 'quotaFull', severity: 'bad', rules: [...new Set(up.map((u) => u.rule.id))], text: `Im Speicher des Kontos ist kein Platz frei (${fmt.gb(vbQuota().usedGB)} von ${fmt.gb(vbQuota().totalGB)}). Ist das beim Start noch so, lehnt der Server die Aufnahme ab, und du und das Hauptprofil bekommen eine Meldung.` }); }
   return list;
 }
 function vbWarnActions(w, inDlg) {
@@ -519,7 +520,7 @@ const vbNoRight = () => ({ title: 'Nicht möglich', body: `<p class="lead">Aufna
 function vbOverlaps(chId, a, b, skipRule) { return vbUpcoming().filter((u) => (!skipRule || u.rule.id !== skipRule) && u.start < b && u.end > a && !(u.ch === chId && Math.abs(u.start - a) < 30)); }
 function vbQuotaNotes(est) {
   const q = vbQuota();
-  if (VB.quotaFull || q.freeGB <= 0) return notice('bad', 'Im Speicher deines Kontos ist kein Platz frei', `${fmt.gb(q.usedGB)} von ${fmt.gb(q.totalGB)} belegt. Ist das beim Start noch so, lehnt der Server die Aufnahme ab. Du und das Hauptprofil bekommt eine Meldung.`, `<a class="btn secondary sm" href="#/live/recordings?sort=size" data-act="close" data-fid="vbq:clean">Aufnahmen aufräumen</a>`);
+  if (VB.quotaFull || q.freeGB <= 0) return notice('bad', 'Im Speicher deines Kontos ist kein Platz frei', `${fmt.gb(q.usedGB)} von ${fmt.gb(q.totalGB)} belegt. Ist das beim Start noch so, lehnt der Server die Aufnahme ab. Du und das Hauptprofil bekommen eine Meldung.`, `<a class="btn secondary sm" href="#/live/recordings?sort=size" data-act="close" data-fid="vbq:clean">Aufnahmen aufräumen</a>`);
   if (est != null && est > q.freeGB) return notice('warn', esc('Für diese Aufnahme fehlt voraussichtlich Platz im Speicher des Kontos.'), `Frei ${fmt.gb(q.freeGB)}, nötig etwa ${fmt.gb(est)}.`);
   return '';
 }
@@ -595,14 +596,14 @@ registerLiveDialog('LD-02', (pr) => {
   const name = p.seriesName || (rule && rule.title) || p.title;
   const fut = progs.filter((x) => x.start >= now && (d.chans === 'all' || x.ch === d.ch) && (!d.onlyNew || !knowsRepeat || !x.repeat) && (!d.wd.length || d.wd.includes(vbWd(x.start))) && (d.win !== 'win' || (() => { const m = x.start % 1440; return m >= LIVE.hm(d.from) && m <= LIVE.hm(d.to); })())).sort((a, b) => a.start - b.start);
   const seen = new Set(); const prev = fut.slice(0, 6).map((x) => { const dup = knowsEp && x.sub && seen.has(x.sub); if (x.sub) seen.add(x.sub); const done = knowsEp && x.sub && SIM.recordings().some((r) => r.sub === x.sub && r.title === x.title); return `<li${dup || done ? ' class="skip"' : ''}>${fmt.day(x.start)} ${fmt.time(x.start)} ${esc((SIM.channel(x.ch) || { name: x.ch }).name)}${x.sub ? ` · «${esc(x.sub)}»` : ''}${x.repeat ? ' · Wiederholung' : ''}${dup ? ' (gleiche Folge, wird übersprungen)' : done ? ' (schon aufgenommen, wird übersprungen)' : ''}</li>`; }).join('');
-  const wdp = `<div class="vb-wd" role="group" aria-label="Wochentage (ohne Auswahl: alle)">${[1, 2, 3, 4, 5, 6, 0].map((n) => `<button type="button" class="pill vb-pill" aria-pressed="${d.wd.includes(n)}" data-act="vbWd" data-n="${n}" data-fid="vbwd:${n}">${vbWdNames[n]}</button>`).join('')}</div>`;
+  const wdp = `<div class="vb-wd" role="group" aria-label="Wochentage (ohne Auswahl: alle)">${[1, 2, 3, 4, 5, 6, 0].map((n) => `<button type="button" class="pill vb-pill" aria-pressed="${d.wd.includes(n)}" aria-label="${vbWdFull[n]}" data-act="vbWd" data-n="${n}" data-fid="vbwd:${n}">${vbWdNames[n]}</button>`).join('')}</div>`;
   const body = `<div class="vb-dh">${LU.logo(SIM.channel(p.ch))}<div><b>${esc(name)}</b><span class="muted">Ausgehend von ${esc(p.title)}${p.sub ? ` · «${esc(p.sub)}»` : ''}, ${fmt.when(p.start)}</span></div></div>
     <p class="vb-small">Slouchcat nimmt jede Sendung mit dem Titel ‹${esc(name)}› auf.</p>
     ${vbRadios('chans', 'Sender', [['one', `nur der Sender dieser Sendung (${esc((SIM.channel(d.ch) || { name: d.ch }).name)})`], ['all', `alle Sender, die du sehen kannst (gefunden: ${esc(chNames.join(', '))})`]], d.chans).replace(/(<input[^>]*checked)/, '$1 data-autofocus')}
     <div class="fld"><span class="lbl">Folgen</span><p class="vb-small">${knowsEp ? 'Folgen werden erkannt (Staffel und Folge). Schon aufgenommene Folgen werden übersprungen.' : 'Folgen nicht identifizierbar: Wiederholungen werden mit aufgenommen.'}</p></div>
     <div class="vb-grid3">${vbSel('keepLast', 'Behalten', [['all', 'alle Folgen'], ...[1, 2, 3, 5, 10, 20].map((n) => [String(n), `die letzten ${n}`])], d.keepLast)}${vbSel('pb', 'Vorlauf', vbPadOpts(VB_PB, dvr.padBefore), d.pb)}${vbSel('pa', 'Nachlauf', vbPadOpts(VB_PA, dvr.padAfter), d.pa)}${vbSel('keep', 'Aufbewahren', vbKeepOpts(vbStdKeepText()), d.keep)}</div>
     ${d.keepLast !== 'all' ? '<p class="hint">Ist eine neue Folge fertig, löscht Slouchcat die älteste (nach Sendebeginn). Fehlgeschlagene zählen nicht.</p>' : ''}
-    <fieldset class="vb-fs"><legend>Einschränkungen der Serienregel</legend><p class="muted vb-small">Zeitfenster, Wochentage und «nur Erstausstrahlungen» (entschieden am 28. November 2026, E-28-53).</p>
+    <fieldset class="vb-fs"><legend>Einschränkungen der Serienregel</legend><p class="muted vb-small">Zeitfenster, Wochentage und «nur Erstausstrahlungen» der Serienregel.</p>
     ${vbRadios('win', 'Zeitfenster', [['any', 'jederzeit'], ['win', 'nur zu bestimmten Zeiten']], d.win)}${d.win === 'win' ? `<div class="vb-grid3"><div class="fld"><label for="vbf-from">Zwischen</label><input class="inp" type="time" step="900" id="vbf-from" value="${esc(d.from)}" data-bind="${vbDP('from')}" data-rerender data-fid="vbf:from"></div><div class="fld"><label for="vbf-to">und</label><input class="inp" type="time" step="900" id="vbf-to" value="${esc(d.to)}" data-bind="${vbDP('to')}" data-rerender data-fid="vbf:to"></div></div>` : ''}
     <div class="fld"><span class="lbl">Wochentage (freiwillig)</span>${wdp}</div>
     ${vbChk('onlyNew', 'Nur Erstausstrahlungen', d.onlyNew && knowsRepeat, { dis: !knowsRepeat, hint: knowsRepeat ? 'Wo die Programmdaten es angeben.' : 'Das Programm kennzeichnet Wiederholungen bei diesem Sender nicht.' })}</fieldset>
@@ -648,7 +649,7 @@ registerLiveDialog('LD-03', (pr) => {
   const body = (d.gone ? notice('bad', `${esc((SIM.channel(d.gone) || { name: d.gone }).name)} ist nicht mehr im Angebot.`, 'Wähle einen anderen Sender. Die Zeit bleibt.') : '')
     + `<div class="vb-grid2"><div class="fld"><label for="vbf-q">Sender suchen</label><input class="inp" id="vbf-q" type="search" placeholder="Nummer oder Name" value="${esc(d.q)}" data-bind="${vbDP('q')}" data-live data-fid="vbf:q" data-autofocus></div>${vbSel('ch', 'Sender', [['', chans.length ? 'Sender wählen …' : 'Kein Sender passt'], ...chans.map((x) => [x.id, `${x.no} ${x.name}${SIM.epgOf(x) === 'none' ? ' (ohne Programmdaten)' : ''}`])].concat(c && !chans.includes(c) ? [[c.id, `${c.no} ${c.name}`]] : []), d.ch)}</div>
     ${vbRadios('rep', 'Wiederholen', [['once', 'einmal'], ['daily', 'täglich'], ['weekdays', 'Mo–Fr'], ['weekly', 'an Wochentagen …']], d.rep)}
-    ${d.rep === 'weekly' ? `<div class="vb-wd" role="group" aria-label="Wochentage">${[1, 2, 3, 4, 5, 6, 0].map((n) => `<button type="button" class="pill vb-pill" aria-pressed="${d.wd.includes(n)}" data-act="vbWd" data-n="${n}" data-fid="vbwd:${n}">${vbWdNames[n]}</button>`).join('')}</div>` : ''}
+    ${d.rep === 'weekly' ? `<div class="vb-wd" role="group" aria-label="Wochentage">${[1, 2, 3, 4, 5, 6, 0].map((n) => `<button type="button" class="pill vb-pill" aria-pressed="${d.wd.includes(n)}" aria-label="${vbWdFull[n]}" data-act="vbWd" data-n="${n}" data-fid="vbwd:${n}">${vbWdNames[n]}</button>`).join('')}</div>` : ''}
     <div class="vb-grid3">${d.rep === 'once' ? vbSel('day', 'Datum', days, d.day) : ''}<div class="fld"><label for="vbf-from">Beginn</label><input class="inp" type="time" id="vbf-from" step="300" value="${esc(d.from)}" data-bind="${vbDP('from')}" data-rerender data-fid="vbf:from"></div>${d.rep === 'once' ? `<div class="fld"><label for="vbf-to">Ende</label><input class="inp" type="time" id="vbf-to" step="300" value="${esc(d.to)}" data-bind="${vbDP('to')}" data-rerender data-fid="vbf:to">${next ? '<span class="hint">endet am Folgetag</span>' : ''}</div>` : `<div class="fld"><label for="vbf-dur">Dauer in Minuten</label><input class="inp" type="number" min="5" max="1440" step="5" id="vbf-dur" value="${esc(d.dur)}" data-bind="${vbDP('dur')}" data-rerender data-fid="vbf:dur"><span class="hint">bis ${fmt.time(b)}${b >= (day + 1) * 1440 ? ', am Folgetag' : ''}</span></div>`}</div>
     <p class="muted vb-small">Vor- und Nachlauf: 0 Minuten. Die Zeiten wählst du hier selbst.</p>
     ${d.rep !== 'once' ? `<p class="vb-small">Eine wiederkehrende Aufnahme läuft, bis du sie beendest. Termine entstehen 14 Tage im Voraus.</p><p class="muted vb-small">Ein Ende der Wiederholung (an einem Datum oder nach einer Anzahl Aufnahmen) gibt es nicht. Beende die Aufnahme von Hand.</p>` : ''}
@@ -715,7 +716,7 @@ registerLiveDialog('LD-05', (pr) => {
   if (!pr._d) pr._d = { lead: ex ? ex.lead : 5 };
   const d = pr._d; const leads = VB_LEADS.filter((l) => p.start - l > now || l === 0);
   const body = `<p class="lead">Erinnern an ‹${esc(p.title)}${p.sub ? ': ' + esc(p.sub) : ''}› · ${fmt.day(p.start)}, ${fmt.time(p.start)} · ${esc(c.name)}</p>
-    <div class="fld"><span class="lbl" id="ld05-l">Zeitpunkt</span><div class="pills" role="radiogroup" aria-labelledby="ld05-l">${leads.map((l, i) => `<button type="button" class="pill" role="radio" aria-checked="${d.lead === l}" aria-pressed="${d.lead === l}" data-act="vbLead" data-l="${l}" data-fid="ld05:${l}"${(d.lead === l) || (!leads.includes(d.lead) && i === 0) ? ' data-autofocus' : ''}>${l ? `${l} Min. vorher` : 'zum Beginn'}</button>`).join('')}</div></div>
+    <div class="fld"><span class="lbl" id="ld05-l">Zeitpunkt</span><div class="pills" role="radiogroup" aria-labelledby="ld05-l">${leads.map((l, i) => `<button type="button" class="pill" role="radio" aria-checked="${d.lead === l}" data-act="vbLead" data-l="${l}" data-fid="ld05:${l}"${(d.lead === l) || (!leads.includes(d.lead) && i === 0) ? ' data-autofocus' : ''}>${l ? `${l} Min. vorher` : 'zum Beginn'}</button>`).join('')}</div></div>
     <p class="vb-sum">Erinnerung um <b>${fmt.time(p.start - d.lead)}</b></p><p class="muted">Du bekommst die Erinnerung in Slouchcat und über die Meldewege deines Kontos.</p>`;
   return { title: ex ? 'Erinnerung ändern' : 'Erinnern', body, actions: `${ex ? `<button type="button" class="btn danger vb-left" data-act="vbLd05Del" data-fid="ld05:del">Erinnerung entfernen</button>` : ''}<button type="button" class="btn secondary" data-act="close" data-fid="ld05:x">Abbrechen</button><button type="button" class="btn primary" data-act="vbLd05Save" data-fid="ld05:ok">${ex ? 'Speichern' : 'Erinnern'}</button>` };
 });
@@ -771,7 +772,7 @@ ACT.vbLd06Do = (dd) => {
   if (kind === 'recording' || kind === 'childRecording' || kind === 'running') {
     const a = vbRecAccess(ids[0]); const r = a && a.r;
     if (r && dd.mode === 'stop') { SIM.stopRecording(r.id); msg = `Aufnahme gestoppt. ${fmt.gb(r.sizeGB)} bleiben.`; }
-    else if (r) { const t = vbRecTitle(r); if (r.state === 'running') SIM.stopRecording(r.id); SIM.deleteRecordings([r.id]); msg = a.own ? `«${esc(t)}» ${vbFailed(r) ? 'entfernt' : 'gelöscht'}.` : `«${esc(t)}» gelöscht. ${esc(a.prof.name)} sieht in der Glocke: «${esc(me.name)} hat ‹${esc(t)}› gelöscht.»`; if (parseHash().path.startsWith('/live/recordings/' + r.id)) setTimeout(() => go(a.own ? '#/live/recordings' : '#/live/recordings/profiles'), 0); }
+    else if (r) { const t = vbRecTitle(r); if (r.state === 'running') SIM.stopRecording(r.id); SIM.deleteRecordings([r.id]); msg = a.own ? `«${esc(t)}» ${vbFailed(r) ? 'entfernt' : 'gelöscht'}.` : `«${esc(t)}» gelöscht. ${esc(a.prof.name)} sieht in der Glocke: «Das Hauptprofil hat die Aufnahme ${esc(t)} gelöscht.»`; if (parseHash().path.startsWith('/live/recordings/' + r.id)) setTimeout(() => go(a.own ? '#/live/recordings' : '#/live/recordings/profiles'), 0); }
   } else if (kind === 'recordings') { ids.forEach((id) => { const r = SIM.recording(id); if (r && r.state === 'running') SIM.stopRecording(id); }); SIM.deleteRecordings(ids); msg = `${ids.length} Aufnahmen gelöscht.`; }
   else if (kind === 'occurrence') {
     const u = vbUpcoming().find((o) => o.id === ids[0]);
@@ -799,7 +800,7 @@ registerLiveDialog('LD-08', (pr) => {
   const today = vbToday();
   if (!pr._d) { const t = pr.time != null ? Number(pr.time) : SIM.now(); const m = Math.floor(((t % 1440) + 1440) % 1440); const day = pr.day != null ? Math.max(today, Number(pr.day)) : Math.max(today, Math.floor(t / 1440)); pr._d = { day: String(day), h: String(Math.floor(m / 60)), m: String(Math.floor((m % 60) / 15) * 15) }; }
   const d = pr._d; const days = []; for (let x = today; x <= vbMaxDay(); x++) days.push(x);
-  const body = `<div class="fld"><span class="lbl" id="ld08-d">Tag</span><div class="pills" role="radiogroup" aria-labelledby="ld08-d">${days.map((x) => `<button type="button" class="pill" role="radio" aria-checked="${String(x) === d.day}" aria-pressed="${String(x) === d.day}" data-act="vbPickDay" data-day="${x}" data-fid="ld08:d${x}"${String(x) === d.day ? ' data-autofocus' : ''}>${x === today ? 'Heute' : x === today + 1 ? 'Morgen' : fmt.day(x * 1440)}</button>`).join('')}</div></div>
+  const body = `<div class="fld"><span class="lbl" id="ld08-d">Tag</span><div class="pills" role="radiogroup" aria-labelledby="ld08-d">${days.map((x) => `<button type="button" class="pill" role="radio" aria-checked="${String(x) === d.day}" data-act="vbPickDay" data-day="${x}" data-fid="ld08:d${x}"${String(x) === d.day ? ' data-autofocus' : ''}>${x === today ? 'Heute' : x === today + 1 ? 'Morgen' : fmt.day(x * 1440)}</button>`).join('')}</div></div>
     <div class="vb-grid3">${vbSel('h', 'Stunde', Array.from({ length: 24 }, (_, i) => [String(i), String(i).padStart(2, '0')]), d.h)}${vbSel('m', 'Minute', [0, 15, 30, 45].map((n) => [String(n), String(n).padStart(2, '0')]), d.m)}</div>
     <p class="vb-sum">Springt zu <b>${fmt.dayRel(Number(d.day) * 1440)}, ${String(d.h).padStart(2, '0')}:${String(d.m).padStart(2, '0')}</b></p>`;
   return { title: 'Tag und Uhrzeit', body, actions: `<button type="button" class="btn secondary" data-act="close" data-fid="ld08:x">Abbrechen</button><button type="button" class="btn primary" data-act="vbLd08Go" data-fid="ld08:ok">Springen</button>` };
