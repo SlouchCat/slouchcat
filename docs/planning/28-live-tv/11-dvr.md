@@ -1,15 +1,18 @@
 # Konzept 28 · Aufnahmen (DVR)
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
 
 Dieses Dokument legt fest, wie Slouchcat Fernsehsendungen aufnimmt, plant, speichert, abspielt, schützt und
 wieder löscht. Es baut auf den tragenden Entscheiden aus `04-architektur.md` (T-1 bis T-29, Fassung 4) und
 `05-streaming-und-fast-zapping.md` (Fassung 4) auf; wo `12-sicherheit.md` (Fassung 3) strenger ist, gilt `12`. Besonders tragend sind T-1 (Planer im Dienst), T-6 (Zeitabschnitt),
 T-8 (Rückstau), T-9 (Live-Sitzung), T-16 (Aufnahme am Verteiler), T-17 (Haltegründe), T-19 (Zulassung),
 T-25 (Speicherorte) und T-29 (Deaktivieren beendet nichts Laufendes, Entfernen einer Quelle beendet ihre
-Empfänger). Das Dokument weicht von keinem ab. **Solange du eine Frage nicht beantwortet hast, gilt die wortlauttreue
-Vorgabe**, bei Sicherheitsfragen die sichere; eine Empfehlung gilt erst mit deiner Antwort. «Konzept
-freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte. **Alle Zahlen
+Empfänger). Das Dokument weicht von keinem ab. **Du hast alle Fragen am 28. November 2026 beantwortet** (`20`,
+Abschnitt «Deine Antworten vom 28. November 2026»); beschrieben ist die gewählte Variante. Eine Antwort weicht
+vom Wortlaut des Auftrags ab: E-28-30 (ein ungeschauter Dauersender weicht einem Abnehmer, LTV-002; 3.3a). Dazu
+kommt ein Abstrich an LTV-020 auf dein Wort, bis Variante (b) gebaut ist: E-28-44 (Spuren ausserhalb des TS;
+5.1). «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte; beide stehen weiter
+aus. **Alle Zahlen
 stammen aus `04` Abschnitt 14 «Massgebliche Werte».** Schema und Schnittstellen legen allein
 `07-datenmodell.md` und `08-api.md` fest; Spalten- und Zustandsnamen hier folgen `07` Abschnitt 3.9.
 Programmverweise, verschobene Sendungen und Folgenerkennung kommen aus `09-epg.md` Abschnitte 6 und 7 und
@@ -32,7 +35,7 @@ verspätete oder verfrühte Sendung ganz drauf ist.
 
 | Art | Wer legt an | Zeiten | Vor-/Nachlauf | ohne EPG | Stufe |
 |---|---|---|---|---|---|
-| **Sofortaufnahme** (LTV-008.01) | Profil im Player oder in der Senderübersicht | Beginn: **jetzt**, an der Live-Kante (auch bei zeitversetzter Wiedergabe, `10` F-1). Ende: mit EPG das Ende der laufenden Sendung plus Nachlauf; ohne EPG oder auf Wunsch «bis ich stoppe», höchstens 4 Stunden (einstellbar 1 bis 12; nicht vom Auftrag verlangt, als Schutz, `04` 14.12) | kein Vorlauf (es gibt nichts davor); Nachlauf nur bei «Ende der Sendung» | ja, als «bis ich stoppe» | 5 |
+| **Sofortaufnahme** (LTV-008.01) | Profil im Player oder in der Senderübersicht | Beginn: **jetzt**, an der Live-Kante (auch bei zeitversetzter Wiedergabe, E-28-37 (a)). Ende: mit EPG das Ende der laufenden Sendung plus Nachlauf; ohne EPG oder auf Wunsch «bis ich stoppe», höchstens 4 Stunden (einstellbar 1 bis 12; nicht vom Auftrag verlangt, als Schutz, `04` 14.12) | kein Vorlauf (es gibt nichts davor); Nachlauf nur bei «Ende der Sendung» | ja, als «bis ich stoppe» | 5 |
 | **Einzelaufnahme aus dem EPG** (LTV-008.02, .03) | Profil auf der Sendungsseite oder im Raster | aus dem Programmverweis (`09` Abschnitt 6.2) | ja | nein | 5 |
 | **Manuelle Aufnahme** (LTV-008.04) | Profil mit Sender, Datum, Beginn und Ende in Ortszeit | fest, beim Anlegen in UTC umgerechnet | ja (Vorgabe 0, weil die Zeiten schon gewählt sind; Empfehlung) | ja | 5 |
 | **Serienaufnahme** (LTV-008.05) | Profil aus einer gewählten Sendung (nie aus einem Suchwort, `09` Abschnitt 7.3) | Termine aus dem EPG (Abschnitt 2) | ja, je Regel | nein | 6 |
@@ -60,7 +63,7 @@ Aufnahmen sind sofort ein Termin; Regeln erzeugen Termine.
 
 | Regel | Erzeugt Termine für | Schlüssel gegen Doppelte | Horizont |
 |---|---|---|---|
-| Serie | jede Sendung mit gleichem normalisiertem Titel auf dem gewählten Sender oder, wenn das Profil es wählt, auf allen für es sichtbaren Sendern (`09` Abschnitt 7.3), soweit keine Folgenregel sie ausschliesst (2.4) | Regel, Sender, Beginn laut EPG, Prüfsumme des Titels (wie `programmeRef`, `09` Abschnitt 6.2) | so weit wie die Programmdaten (Vorschauzeitraum, `09` Abschnitt 2.6) |
+| Serie | jede Sendung mit gleichem normalisiertem Titel auf dem gewählten Sender oder, wenn das Profil es wählt, auf allen für es sichtbaren Sendern (`09` Abschnitt 7.3), soweit keine Folgenregel sie ausschliesst (2.4) und sie in die Filter der Regel passt: Zeitfenster des Beginns, Wochentage, «nur Erstausstrahlungen» (unten) | Regel, Sender, Beginn laut EPG, Prüfsumme des Titels (wie `programmeRef`, `09` Abschnitt 6.2) | so weit wie die Programmdaten (Vorschauzeitraum, `09` Abschnitt 2.6) |
 | Wiederkehrend | jeden gewählten Wochentag zur lokalen Beginnzeit mit der Dauer | Regel, lokales Datum | 14 Tage (Annahme) |
 
 **Neu berechnet wird** (`04` Abschnitt 10.1: Job nach jedem EPG-Import und beim Ändern einer Regel direkt):
@@ -87,6 +90,14 @@ derselben Transaktion** auf den neuen Beginn; dasselbe gilt beim Zusammenführen
 Kennung). Sonst rechnete der nächste `livetv.dvr.expand` einen zweiten Termin für dieselbe Sendung aus, und ein
 ausgelassener Termin käme nach einer Verschiebung zurück. Prüfung: «Sendung um 5 Minuten verschoben ergibt
 keinen zweiten Termin» (`17`).
+
+**Filter einer Serie (LTV-008.28; entschieden am 28. November 2026, E-28-53 (B); `07` 3.9):** Das Profil kann eine
+Serienregel auf ein **Zeitfenster** («nur zwischen 20:00 und 22:30», über Mitternacht möglich) und auf
+**Wochentage** einschränken; beide rechnen in der Zeitzone der Regel (3.5). **«Nur Erstausstrahlungen»** lässt
+Sendungen weg, die die Programmdaten als Wiederholung kennzeichnen (XMLTV `previously-shown`, `09` Abschnitt 4);
+eine Sendung ohne diese Angabe wird aufgenommen, weil Slouchcat nie «Wiederholung» annimmt. Kennzeichnet ein
+Sender Wiederholungen nie, ist der Schalter gesperrt (`14` LD-02). Ein Ende der Wiederholung und ein Schalter
+«Folgen nicht doppelt» gibt es nicht (Variante (C) verworfen; 14.1a).
 
 **Höchstzahl:** je Regel höchstens 50 geplante Termine (Annahme; Vorbild TVHeadend «Autorec maximum
 schedules», R5 Abschnitt 5.1). Wird sie erreicht, zeigt die Regel «weitere Termine folgen, wenn diese vorbei
@@ -136,7 +147,7 @@ einschaltet. Verglichen wird nur mit den eigenen Aufnahmen des Profils (`03` DR-
 | Folge zuverlässig erkannt und im **Folgengedächtnis** der Regel | kein Termin; in «Geplante Aufnahmen» «übersprungen: Folge schon aufgenommen (S2 F5)» (`09` Abschnitt 7.2) |
 | Folge zuverlässig erkannt, schon als Termin derselben Regel geplant | nur die früheste Ausstrahlung bekommt einen Termin |
 | Termin dieser Folge endet «fehlgeschlagen» oder «unvollständig» | Folge kommt nicht ins Gedächtnis; eine spätere Ausstrahlung wird geplant (Vorbild TVHeadend «re-record on errors», R5 E-10; Empfehlung) |
-| Folge nicht identifizierbar | **`03` F-8** (→ `20` E-28-52); Vorgabe bis zu deiner Antwort (a): jede passende Ausstrahlung wird aufgenommen, die Regel zeigt «Folgen nicht erkennbar, Wiederholungen werden mit aufgenommen». `09` Abschnitt 7.2 nennt «höchstens eine je Tag» als Wahl; das ist `03` F-8 (b) und gilt nur, wenn du es wählst. |
+| Folge nicht identifizierbar | entschieden am 28. November 2026 (E-28-52 (a), `03` F-8): jede passende Ausstrahlung wird aufgenommen, die Regel zeigt «Folgen nicht erkennbar, Wiederholungen werden mit aufgenommen». «Höchstens eine je Tag» (`03` F-8 (b)) ist verworfen. Gegen Wiederholungen hilft «nur Erstausstrahlungen» (2.1), wo die Programmdaten es angeben. |
 
 **Folgengedächtnis (Empfehlung):** Jede Regel merkt sich die Folgenmerkmale ihrer fertigen Aufnahmen, auch
 wenn die Aufnahme später gelöscht wird (vom Profil, durch die Aufbewahrungsfrist oder durch «behalte N»).
@@ -222,16 +233,18 @@ die lange Leiter für dauerhafte Haltegründe).
 
 ### 3.3a Wenn der Strom nicht für die Aufnahme starten kann
 
-| Lage | Verhalten (Vorgabe bis zu deiner Antwort) | Herkunft |
+| Lage | Verhalten (entschieden am 28. November 2026) | Herkunft |
 |---|---|---|
 | Der Sender läuft schon (Zuschauer, Dauersender, andere Aufnahme) | Die Aufnahme hängt am selben Strom; nichts weicht, nichts scheitert (LTV-008.24). | T-2 |
-| Obergrenze der Eingangsströme erreicht | Zuerst weichen Ströme in Karenz, Vorgeladenes, «automatisch» Gehaltenes und Prüfungen (`04` 8.2). Ein **laufender Dauersender weicht nicht** (`04` F-4, Vorgabe (b), wortlauttreu zu LTV-002), und eine laufende Wiedergabe wird nie beendet (`04` F-5, Vorgabe (a): Platz ab 2 Minuten vor Beginn reserviert). Reicht es nicht, scheitert die Aufnahme: «fehlgeschlagen», Grund «Server ausgelastet» (`server_busy`). | `04` 8.2, F-4 (→ `20` E-28-30), F-5 (→ `20` E-28-40) |
-| Die Quelle lehnt eine weitere Verbindung ab (Muster A) | Der Server gibt bei dieser Quelle frei, was im Rang unter der Aufnahme steht (Vorgeladenes, Prüfungen, «automatisch»), und versucht nach 1 und 2 Sekunden neu (höchstens drei Versuche in 5 Sekunden). Nie beendet er dafür einen Zuschauer, eine andere Aufnahme oder einen laufenden Dauersender. Scheitern alle Versuche: Lücke «Quelle nicht erreichbar» und Wiederverbindung nach der Leiter; am Ende ohne Daten «fehlgeschlagen». | `04` 5.3 |
-| **Ein-Strom-Betrieb** der Quelle (Muster B: der Anbieter trennt die ältere Verbindung) | **Wer einen Auftrag erfüllt und die Verbindung schon hat, behält sie.** Schaut ein Zuschauer gerade einen **anderen** Sender derselben Quelle, oder läuft dort ein Dauersender oder eine andere Aufnahme, bekommt die fällige Aufnahme **keine** Verbindung: Sie wartet als «wartet auf Empfang» und verbindet, sobald der bisherige Strom endet («erst freigeben, dann verbinden»); die Zeit bis dahin ist eine Lücke «Quelle nicht erreichbar». Kommt bis zum Ende keine Verbindung, «fehlgeschlagen» mit dem Grund «Quelle lehnt eine weitere Verbindung ab». Unter Gleichzeitigen (nach einem Neustart, nach dem Ende des bisherigen Stroms) geht die Aufnahme vor Zuschauer, Dauersender und Vorsorglichem. Ob eine beginnende Aufnahme einen laufenden Zuschauer oder Dauersender verdrängen darf, sind `04` F-5 und F-4; bis zu deiner Antwort: nein. | `04` 5.3, RB-03 |
+| Obergrenze der Eingangsströme erreicht | Zuerst weichen Vorgeladenes, «automatisch» Gehaltenes, Ströme in Karenz und Prüfungen (`04` 8.2), **dann ein Dauersender ohne Abnehmer** (dauerhaft oder Zeitplan in seinem Fenster, kein Zuschauer, keine Aufnahme; der zuletzt gestartete zuerst): Er wird «zurückgestellt» (`12` SM-58), die Verwaltung zeigt das mit Grund, und er kommt von selbst wieder, sobald Platz ist (E-28-30 (a); **Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)** zu LTV-002: der Dauerempfang ist nicht mehr lückenlos). Die Aufnahme reserviert ihren Platz ab 2 Minuten vor Beginn (E-28-40 (a)) und bekommt so den Platz eines ungeschauten Dauersenders. Ein Dauersender **mit** Abnehmer weicht nie; eine laufende Wiedergabe und eine laufende Aufnahme werden nie beendet. Reicht es dann nicht, scheitert die Aufnahme: «fehlgeschlagen», Grund «Server ausgelastet» (`server_busy`). | `04` 8.2, F-4 (E-28-30 (a)), F-5 (E-28-40 (a)) |
+| Die Quelle lehnt eine weitere Verbindung ab (Muster A) | Der Server gibt bei dieser Quelle frei, was im Rang unter der Aufnahme steht (Vorgeladenes, Prüfungen, «automatisch», dann ein Dauersender dieser Quelle ohne Abnehmer, E-28-30 (a)), und versucht nach 1 und 2 Sekunden neu (höchstens drei Versuche in 5 Sekunden). Nie beendet er dafür einen Zuschauer, eine andere Aufnahme oder einen Dauersender mit Abnehmer. Scheitern alle Versuche: Lücke «Quelle nicht erreichbar» und Wiederverbindung nach der Leiter; am Ende ohne Daten «fehlgeschlagen». | `04` 5.3 |
+| **Ein-Strom-Betrieb** der Quelle (Muster B: der Anbieter trennt die ältere Verbindung) | **Wer einen Auftrag erfüllt und die Verbindung schon hat, behält sie** («wer hat, behält» unter Abnehmern). Schaut ein Zuschauer gerade einen **anderen** Sender derselben Quelle, oder läuft dort eine andere Aufnahme, bekommt die fällige Aufnahme **keine** Verbindung: Sie wartet als «wartet auf Empfang» und verbindet, sobald der bisherige Strom endet («erst freigeben, dann verbinden»); die Zeit bis dahin ist eine Lücke «Quelle nicht erreichbar». Kommt bis zum Ende keine Verbindung, «fehlgeschlagen» mit dem Grund «Quelle lehnt eine weitere Verbindung ab». Ein **Dauersender ohne Abnehmer** auf dieser Quelle weicht dagegen der Aufnahme und wird «zurückgestellt» (E-28-30 (a)). Unter Gleichzeitigen (nach einem Neustart, nach dem Ende des bisherigen Stroms) geht die Aufnahme vor Zuschauer, Dauersender und Vorsorglichem. Einen laufenden Zuschauer verdrängt eine beginnende Aufnahme nie (entschieden: E-28-40 (a)). | `04` 5.3, RB-03 |
 | Gleicher Sender wie der Zuschauer im Ein-Strom-Betrieb | kein Konflikt: Die Aufnahme hängt am Strom des Zuschauers. Schaltet er danach um, behält die **Aufnahme** die Verbindung (sie erfüllt einen Auftrag und hat sie); der Zuschauer bekommt für den neuen Sender «Quelle lehnt eine weitere Verbindung ab». | `04` 5.3 |
 
 Der Ein-Strom-Betrieb ist ein beobachteter Zustand im Arbeitsspeicher (30 Minuten, bei Wiederholung 6 und
-24 Stunden, `04` 14.1), keine Einstellung und keine Zahl je Quelle (LTV-017). Ein Neustart vergisst ihn.
+24 Stunden, `04` 14.1), keine Einstellung und keine Zahl je Quelle (LTV-017). Ein Neustart vergisst ihn
+(entschieden am 28. November 2026, E-28-69 (a)). Der Schalter «Vorladen für Sender dieser Quelle» (E-28-02 (b))
+betrifft Aufnahmen nicht: Eine Aufnahme ist ein Abnehmer, kein vorsorglicher Empfang.
 
 ### 3.4 Überlappende Aufnahmen desselben Senders
 
@@ -260,7 +273,7 @@ die Regeln oben lassen sich nur mit gesetzter Zeitzone prüfen (M-7).
 | Zustand | Bedeutung | Wert in der Datenbank |
 |---|---|---|
 | geplant | Termin in der Zukunft | `scheduled` |
-| ruht | Recht entzogen; nur, wenn du `03` F-7 (a) wählst | `suspended` |
+| ruht | Recht entzogen (entschieden am 28. November 2026, E-28-41 (a)) | `suspended` |
 | wartet auf Empfang | Zeit ist da, aber noch kein Keyframe | `waiting` |
 | läuft | schreibt | `recording` |
 | läuft mit Lücke | schreibt nicht, wartet auf Quelle oder Speicherort | `recording_gap` |
@@ -285,7 +298,7 @@ stateDiagram-v2
 
     [*] --> Geplant: anlegen (Regel, EPG, manuell)
     [*] --> Laeuft: Sofortaufnahme
-    Geplant --> Ruht: Recht entzogen (03 F-7 a)
+    Geplant --> Ruht: Recht entzogen (E-28-41 a)
     Ruht --> Geplant: Recht zurück
     Geplant --> Fehl: Start abgelehnt (Kontingent, Server, Sender, Speicher)
     Geplant --> Wartet: Beginn des Vorlaufs, noch kein Keyframe
@@ -333,19 +346,20 @@ gilt nur für dauerhaften und zeitgesteuerten Empfang (`04` 5.3, 14.1, Rückmeld
 
 ### 4.1 Was ein Konflikt ist
 
-Es gibt keine Tuner und **kein Verbindungslimit je Anbieter** (LTV-017; ob das so bleibt, ist `04` F-3).
+Es gibt keine Tuner und **kein Verbindungslimit je Anbieter** (LTV-017; entschieden am 28. November 2026,
+E-28-02 (b): je Quelle gibt es nur den Schalter für das Vorladen, keine Zahl).
 Zwei Aufnahmen zur selben Zeit sind kein Konflikt. Ein Konflikt (LTV-008.13, `03` DR-11) ist:
 
 | Nr. | Konflikt | Prüfung | Folge beim Start, wenn er dann noch besteht |
 |---|---|---|---|
 | K-1 | **Kontingent** des Kontos reicht voraussichtlich nicht | belegt + erwartete Grösse aller künftigen und laufenden Aufnahmen des Kontos bis zu diesem Termin + erwartete Grösse dieses Termins > Kontingent | abgelehnt und gemeldet (E-4); Zustand «fehlgeschlagen», Grund «Kontingent voll» |
 | K-2 | **Platz** am Speicherort reicht voraussichtlich nicht über der Mindestreserve | frei − Mindestreserve − erwartete Grösse der früher beginnenden Aufnahmen < erwartete Grösse | nur Warnung; gestartet wird, solange der Platz **jetzt** über der Reserve liegt. Unterschreitet er sie später: Lücke «Speicher voll» (Abschnitt 5.4) |
-| K-3 | **Serverdeckel** (T-19): die Obergrenze der Eingangsströme wäre allein durch Aufnahmen **und laufende Dauersender** überschritten | Zahl verschiedener Sender aller Aufnahmen im Zeitraum (über alle Profile; ohne Titel) plus die Dauersender und Zeitplan-Sender, die dann empfangen werden | nach 3.3a: kein laufender Dauersender weicht (`04` F-4 (b)), keine laufende Wiedergabe endet (`04` F-5 (a), Platz ab 2 Minuten vor Beginn reserviert); reicht es nicht, «fehlgeschlagen», Grund «Server ausgelastet». Eine Höchstzahl gleichzeitiger Aufnahmen gibt es in der Vorgabe nicht (`15` F-21 → `20` E-28-49: wortlauttreu (A) «keine Grenze»; die Einstellung käme nur mit deiner Antwort (B)). |
+| K-3 | **Serverdeckel** (T-19): die Obergrenze der Eingangsströme wäre allein durch Aufnahmen überschritten, **oder** die eingestellte **Höchstzahl gleichzeitiger Aufnahmen** wäre überschritten | Zahl verschiedener Sender aller Aufnahmen im Zeitraum (über alle Profile; ohne Titel) gegen die Obergrenze der Eingangsströme; Zahl aller Aufnahmen im Zeitraum gegen die Höchstzahl (`live_config.dvr_max_concurrent`, ab Werk «keine Grenze»; entschieden am 28. November 2026, E-28-49 (B)). Dauersender zählen nicht als Hindernis, solange sie keinen Abnehmer haben, weil sie weichen (E-28-30 (a)) | nach 3.3a: ein Dauersender ohne Abnehmer wird zurückgestellt, keine laufende Wiedergabe endet (E-28-40 (a), Platz ab 2 Minuten vor Beginn reserviert); reicht es nicht oder ist die Höchstzahl erreicht, «fehlgeschlagen», Grund «Server ausgelastet». Ein Dauersender mit Zuschauer zählt wie ein Zuschauer. |
 | K-4 | **Sender** deaktiviert oder verschwunden | Zustand des Senders | Ein Termin, der danach **beginnen** soll: «fehlgeschlagen», Grund «Sender nicht verfügbar»; nicht verschoben (`03` DR-16). Eine **laufende** Aufnahme läuft bis zu ihrem geplanten Ende weiter, eine Sofortaufnahme höchstens bis zu ihrer Höchstdauer (T-29); nur der Befehl «sofort beenden» stoppt sie. |
 | K-4a | **Quelle** des Senders entfernt oder geändert, Ziel entzogen | Regelstand der Quelle | Die Empfänger der Quelle enden innert 5 Sekunden (T-29, `12`). Eine laufende Aufnahme bekommt eine Lücke «Quelle entfernt»; hat der Sender eine Ersatzquelle aus einer **anderen** Quelle, nimmt sie dort mit neuem Teil weiter auf, sonst endet sie als «unvollständig» mit diesem Grund. Ein künftiger Termin ohne verbleibende Quelle schlägt bei Fälligkeit fehl («Sender nicht verfügbar»). |
 | K-5 | **kein EPG mehr** für einen Termin aus dem EPG | Verweis `missing` oder Zuordnung gelöst | läuft zur alten Zeit (2.3) |
-| K-6 | **Recht entzogen** («Live-TV» oder «Aufnahmen») | wirksames Recht | nach `03` F-7 (→ `20` E-28-41); Vorgabe bis zur Antwort: Planungen ruhen, eine laufende endet |
-| K-7 | **Ein-Strom-Betrieb** der Quelle (beobachtet, 3.3a) | Die Quelle steht zur Planzeit im Ein-Strom-Betrieb **und** zur selben Zeit liegt ein Termin auf einem **anderen** Sender derselben Quelle, oder ein Dauersender dieser Quelle läuft | nur Warnung: «Diese Quelle lässt gerade nur eine Verbindung zu. Läuft zur Zeit der Aufnahme ein anderer Sender dieser Quelle, wird nicht aufgenommen.» Beim Start nach 3.3a. Zuschauer zur Planzeit kann der Server nicht vorhersagen. |
+| K-6 | **Recht entzogen** («Live-TV» oder «Aufnahmen») | wirksames Recht | entschieden am 28. November 2026 (E-28-41 (a), `03` F-7): Planungen ruhen, eine laufende endet |
+| K-7 | **Ein-Strom-Betrieb** der Quelle (beobachtet, 3.3a) | Die Quelle steht zur Planzeit im Ein-Strom-Betrieb **und** zur selben Zeit liegt ein Termin auf einem **anderen** Sender derselben Quelle (ein Dauersender ohne Abnehmer weicht, E-28-30 (a)) | nur Warnung: «Diese Quelle lässt gerade nur eine Verbindung zu. Läuft zur Zeit der Aufnahme ein anderer Sender dieser Quelle, wird nicht aufgenommen.» Beim Start nach 3.3a. Zuschauer zur Planzeit kann der Server nicht vorhersagen. |
 
 Was der Server **nicht** vorhersagt: Live-Zuschauer zur Zeit des Termins, und ob der Anbieter eine weitere
 Verbindung annimmt, solange er kein Muster beobachtet hat (K-7). Eine Aufnahme kann deshalb an einer Ablehnung der Quelle scheitern; dann gelten die Regeln
@@ -410,10 +424,12 @@ Untertitel einschliesslich Teletext, Daten-PIDs, Referenzuhr, Programmtabellen, 
   höchste, `05` O-14);
 - Spuren, die eine HLS- oder DASH-Quelle **ausserhalb** des TS liefert (eigene Liste für WebVTT-Untertitel
   oder für eine getrennte Tonspur) gehen **nicht in den TS**, weil WebVTT oder TTML dort nicht unverändert
-  hineinpassen. Das ist der Fall aus LTV-020.21: F-1. **Vorgabe bis zu deiner Antwort (wortlauttreu, F-1 (b)):**
-  Der Empfänger liest diese Spuren mit und schreibt sie als **Begleitdatei** je Teil (Untertitel als WebVTT,
-  Tonspur als eigene Datei); die Wiedergabe führt sie zusammen. Damit bleiben alle empfangenen Spuren erhalten;
-  der Preis ist ein zweites Format und eigener Code im Empfänger;
+  hineinpassen. Das ist der Fall aus LTV-020.21: F-1, **entschieden am 28. November 2026 (E-28-44 (a), bedingt
+  (b)):** In Stufe 5 werden diese Spuren **nicht aufgenommen**; Senderverwaltung, Player und Aufnahme zeigen
+  ehrlich, dass sie fehlen («liefert Untertitel ausserhalb des Stroms: nicht in Aufnahmen»). Sobald V-1 (`05` M-2)
+  zeigt, dass deine Quellen solche Spuren haben, kommt Variante (b): der Empfänger schreibt sie als
+  **Begleitdatei** je Teil (Untertitel als WebVTT, Tonspur als eigene Datei), die Wiedergabe führt sie zusammen.
+  Bis (b) gebaut ist, ist das ein **Abstrich an LTV-020 auf Marcos Wort (E-28-44, 28. November 2026)**;
 - verschlüsselte Inhalte (DRM ausgeschlossen; der Empfänger lehnt solche Quellen ab, `05` Abschnitt 2.5).
 
 **Umpacken** (LTV-020.09): Bei Quellen des Wegs W (DASH, HLS mit fMP4) packt FFmpeg vor dem Verteiler nach TS
@@ -525,14 +541,14 @@ Fortschritt an `items` (gebaut: Tabelle `progress` mit Fremdschlüssel auf `item
 | Liste einer fertigen Aufnahme | abgeschlossen (`EXT-X-PLAYLIST-TYPE:VOD`, `EXT-X-ENDLIST`). Segmente aus den Indizes aller Teile: im Direktweg an Keyframes, mindestens 2 Sekunden, ohne Obergrenze, weil eine Bildgruppe nie geteilt wird (wie `05` Abschnitt 4.4; Zieldauer der Liste aus der grössten Segmentdauer), nie über eine Teilgrenze. Jedes Segment ist ein Byte-Bereich eines Teils; der Server setzt PAT und PMT davor. |
 | Teilgrenze, Lücke, Überlauf, Diskontinuität | `EXT-X-DISCONTINUITY` und `EXT-X-PROGRAM-DATE-TIME`. Eine Lücke hat keine Segmente: Die Zeitleiste springt über sie, die Oberfläche zeigt sie aus der Liste der Lücken (API) als markierte Stelle. |
 | Beginn | Beim ersten Abspielen beginnt die Wiedergabe am **Kern** (Beginn der Sendung), nicht am Anfang des Vorlaufs (Startpunkt in der Liste); danach am gespeicherten Fortschritt. |
-| Direktweg oder Umwandlung | Entscheid je Sitzung und je Zeitabschnitt mit der Funktion aus T-14, aus den Streamparametern **des Teils** (gespeichert beim Schreiben) und den Fähigkeiten des Geräts (LTV-020.22). Eine Aufnahme ist eine Fremdquelle wie der Live-Strom: Die Umwandlung ist ein **Live-FFmpeg** und startet nur mit wirksamer Sperre (`04` T-27, `12` F-1, sichere Vorgabe → `20` E-28-04). Fehlt sie auf dem Host, spielt eine Aufnahme nur im Direktweg; braucht das Gerät eine Umwandlung, zeigt die Aufnahme «auf diesem Gerät gerade nicht abspielbar (Eindämmung nicht verfügbar)». Die Aufnahme selbst bleibt unverändert erhalten. |
+| Direktweg oder Umwandlung | Entscheid je Sitzung und je Zeitabschnitt mit der Funktion aus T-14, aus den Streamparametern **des Teils** (gespeichert beim Schreiben) und den Fähigkeiten des Geräts (LTV-020.22). Eine Aufnahme ist eine Fremdquelle wie der Live-Strom: Die Umwandlung ist ein **Live-FFmpeg** und startet nur mit wirksamer Sperre (`04` T-27, `12` F-1; entschieden am 28. November 2026, E-28-04 (b)). Fehlt sie auf dem Host, spielt eine Aufnahme nur im Direktweg; braucht das Gerät eine Umwandlung, zeigt die Aufnahme «auf diesem Gerät gerade nicht abspielbar (Eindämmung nicht verfügbar)». Die Aufnahme selbst bleibt unverändert erhalten. |
 | Spulen | Direktweg: Sprung im Player. Umwandlung: Suchmodell wie beim Zeitversatz (`05` Abschnitt 4.5): FFmpeg startet an der Rastergrenze neu, Eingang aus dem Teil ab dem Keyframe davor, höchstens zwei Neustarts in 10 Sekunden; Rückfall nach `05` M-9. |
 | Lange Aufnahmen | Kein FFmpeg-Lauf dauert länger als 24 Stunden und keiner geht über einen Überlauf der Quellzeit (Eintrag «Überlauf» im Index) oder über eine Teilgrenze: Go startet den Prozess dort neu, als neue Ausgabe-Generation (`04` 7.5, 14.7). Bei einer Sofortaufnahme von höchstens 4 Stunden und den üblichen Sendungen greift meist nur die Regel zum Überlauf. |
 | Ton- und Untertitelwahl | wie bei Live (T-12, `04` Abschnitt 7.3, 7.4), weil alle Spuren im Teil liegen |
 | Laufende Aufnahme | Liste ohne `EXT-X-ENDLIST`, sie wächst: Segmente bis zum letzten vollständigen Segment, das der Schreiber geschrieben hat (der Schreiber meldet es im Arbeitsspeicher; gelesen wird aus der Datei, auch vor `fdatasync`). Am Ende der Aufnahme kommt `EXT-X-ENDLIST` dazu. Wer an der Spitze schaut, schaut fast live; das ist kein Timeshift und braucht keinen Sitzungspuffer. |
 | Grenzen | Die Wiedergabe einer Aufnahme ist ein Strom und zählt zu Stream-, Bandbreiten- und Auflösungsgrenze und zur Schauzeit (`03` DR-12, T-26). Die Schauzeit zählt die Dauer jedes **ausgelieferten** Segments, gleich was der Herzschlag meldet (`04` 10.3, `12` 10.3, RT-04). |
 | Sitzungsende | Der Herzschlag prüft höchstens 30 Sekunden alt Recht, Anmeldung **und** die Zugriffsregel der Aufnahme, weil der Player eine abgeschlossene Liste nur einmal lädt; scheitert die Prüfung, endet die Sitzung (410). Wird die Aufnahme gelöscht (`deleting`), enden Sitzungen auf ihr sofort (RT-10, `12` 9.2). Eine Pause beendet eine Aufnahme-Wiedergabe nicht nach 60 Sekunden (die Aufnahme ist ihr eigener Puffer); holt sie 15 Minuten kein Segment, endet sie, und das Profil setzt am Fortschritt fort (Annahme in Anlehnung an `04` 10.3, O-8). App im Hintergrund: Ende nach 30 Sekunden (`04` 10.3). |
-| Recht | Abspielen setzt für das Profil «Live-TV» und «Aufnahmen» wirksam voraus; ohne: 404 (`03` Abschnitt 2.2, 2.4). Das Hauptprofil braucht für das Abspielen der Aufnahmen seiner Profile «Live-TV» bei sich selbst (`03` DR-03); ohne eigenes Recht gilt Abschnitt 7 (A-12, E-28-42). |
+| Recht | Abspielen setzt für das Profil «Live-TV» und «Aufnahmen» wirksam voraus; ohne: 404 (`03` Abschnitt 2.2, 2.4). Das Hauptprofil braucht für das Abspielen der Aufnahmen seiner Profile «Live-TV» bei sich selbst (`03` DR-03); ohne eigenes Recht erreicht es nur Liste, Belegung und Löschen (Ausnahme A-12, E-28-42 (a), Abschnitt 7). |
 
 ### 6.3 Fortschritt je Profil
 
@@ -549,33 +565,40 @@ Fortschritt an `items` (gebaut: Tabelle `progress` mit Fremdschlüssel auf `item
 | Wer | Darf | Herkunft |
 |---|---|---|
 | Profil, dem die Aufnahme gehört | sehen, abspielen, löschen, planen, ändern | LTV-009.01 bis .06 |
-| Hauptprofil desselben Kontos, wenn das besitzende Profil eine **Altersgrenze** hat | sehen, abspielen, löschen; im eigenen Bereich «Aufnahmen meiner Profile», nicht vermischt mit den eigenen; Fortschritt bleibt beim Profil | E-3, `02` A-6, `03` DR-02, DR-21 |
+| Hauptprofil desselben Kontos, wenn das besitzende Profil eine **Altersgrenze** hat | Aufnahmen sehen, abspielen, löschen; dazu geplante Termine und Regeln **nur lesend** (E-28-43 (B)); im eigenen Bereich «Aufnahmen meiner Profile», nicht vermischt mit den eigenen; Fortschritt bleibt beim Profil. Löscht es eine Aufnahme, bekommt das Profil eine Meldung in seiner Glocke | E-3, `02` A-6, `03` DR-02, DR-21, E-28-43 (B) |
 | Hauptprofil, Profil ohne Altersgrenze | nichts | E-3 |
 | andere Profile desselben Kontos | nichts: 404 | LTV-009.07 |
 | andere Konten | nichts: 404 | LTV-009.08 |
-| Hauptprofil **ohne** eigenes wirksames «Live-TV» | Vorgabe bis zu deiner Antwort (wortlauttreu «ohne Recht unsichtbar»): nichts, auch nicht die Aufnahmen seiner Profile mit Altersgrenze (`08` F-1 → `20` E-28-42, Vorgabe (b)). Mit Variante (a) verwaltet es sie weiter (Liste und Löschen, nicht Abspielen); das ist die benannte Ausnahme **A-12** (`12` Abschnitt 1.1, in `02` nachzutragen). | `03` DR-03, `12`, E-28-42 |
-| Administrator | nur Belegung je Konto (Grösse, Zahl, Prognose), technische Zustände und Fehler je Konto und Speicherort; je Eingang laufende Aufnahmen **nur als Zahl**, ohne Konto, Profil, Titel oder Kennung, und in «Aktive Wiedergaben» für das Abspielen einer Aufnahme nur grobe Technik (Direktweg oder Umwandlung, Zielqualität), keine Quellparameter; **nie** Titel, Sender oder Zeiten fremder Aufnahmen | E-3, LTV-009.11, `03` DR-17, `12` (RD-06, RT-19) |
+| Hauptprofil **ohne** eigenes wirksames «Live-TV» | entschieden am 28. November 2026 (E-28-42 (a), `08` F-1): Es verwaltet die Aufnahmen seiner Profile mit Altersgrenze weiter: Liste, Belegung und Löschen, **nicht** Abspielen; Termine und Regeln sieht es dann nicht. Das ist die benannte Ausnahme **A-12** (`12` Abschnitt 1.1, `02`). So bleiben keine Aufnahmen zurück, die niemand löschen kann. | `03` DR-03, `12`, E-28-42 (a) |
+| Administrator | nur Belegung je Konto (Grösse, Zahl, Prognose), technische Zustände und Fehler je Konto und Speicherort; je Eingang laufende Aufnahmen **nur als Zahl**, ohne Konto, Profil, Titel oder Kennung, und in «Aktive Wiedergaben» für das Abspielen einer Aufnahme nur grobe Technik (Direktweg oder Umwandlung, Zielqualität), keine Quellparameter; **nie** Titel, Sender oder Zeiten fremder Aufnahmen; er löscht nie fremde Aufnahmen, er senkt nur Kontingente und benachrichtigt (entschieden am 28. November 2026, E-28-45 (A)) | E-3, LTV-009.11, `03` DR-17, `12` (RD-06, RT-19) |
 
 **Durchsetzung im Server:** Die Zugriffsregel ist **eine** Abfrage in `liveq` mit allen Bedingungen (`04`
 Abschnitt 10.3): Aufnahme gehört dem Profil der Sitzung, **oder** das Profil der Sitzung ist das Hauptprofil
 desselben Kontos und die Aufnahme ist als «Profil mit Altersgrenze» gekennzeichnet. Jede Operation und jeder
 Stream-Handler nutzt sie; eine nicht sichtbare Aufnahme ist 404, nie 403. Kennungen sind zufällig (ULID, T-21).
+Für Termine des Profils liefert dieselbe Abfrage die Zeile, der Dienst gibt aber keine Aktion frei (nur lesend);
+für Regeln gibt es die gleich gebaute Abfrage auf die Regeln (`07` 4.3).
 
-**Altersgrenze nachträglich gesetzt oder entfernt** (`04` F-10, `07` F-1 → `20` E-28-07). Vorgabe bis zu deiner
-Antwort: Teil A (b), **beides verlangen**: Die Aufnahme entstand mit Altersgrenze (`owner_age_limited`, beim
+**Altersgrenze nachträglich gesetzt oder entfernt** (`04` F-10, `07` F-1; entschieden am 28. November 2026,
+E-28-07): Teil A (b), **beides verlangen**: Die Aufnahme entstand mit Altersgrenze (`owner_age_limited`, beim
 Anlegen gesetzt, `07` 3.9) **und** das Profil hat heute noch eine Grenze unter 18. Wer die Grenze verliert, wird
 für alle seine Aufnahmen privat; eine nachträglich gesetzte Grenze öffnet keine älteren Aufnahmen. Teil B (a):
 Es zählt die wirksame Grenze aus Profil und Konto. Liste und Einzelabruf nutzen dieselbe Bedingung (RD-18).
 
-**Was das Hauptprofil ausser den Aufnahmen sieht** (`14` F-4 → `20` E-28-43): Vorgabe bis zu deiner Antwort
-(wortlauttreu zu E-3, das nur Aufnahmen nennt): **nur die Aufnahmen** (Variante A). Geplante Termine und Regeln
-eines Profils (`scheduled`, `suspended`, `waiting`) sind für das Hauptprofil 404 und erscheinen auch nicht als
-Zahl (RG-04).
+**Was das Hauptprofil ausser den Aufnahmen sieht** (`14` F-4; entschieden am 28. November 2026, E-28-43 (B)):
+Geplante Termine (`scheduled`, `suspended`, `waiting`) und Regeln eines Profils mit Altersgrenze sieht das
+Hauptprofil **nur lesend** (LTV-009.13), mit Titel, Sender und Zeit; ändern, absagen, pausieren und löschen kann sie nur das
+Profil. Löscht das Hauptprofil eine **Aufnahme** dieses Profils, bekommt das Profil eine Meldung in seiner Glocke
+(`live_recording_deleted`, Abschnitt 11; LTV-009.14). Verworfen sind (A) «nur die Aufnahmen» und (C) «auch ändern».
 
 **Grenze, offen gesagt:** Das Hauptprofil kann heute die PIN jedes Profils seines Kontos ersetzen (gebaut,
 `server/internal/auth/profiles.go:464-497`) und so auch ein Profil ohne Altersgrenze öffnen. «Aufnahmen
 erwachsener Profile bleiben privat» gilt damit nur gegen das Hauptprofil **als Hauptprofil**, nicht gegen
-jemanden, der die PIN ersetzt. Konzept 28 ändert das nicht; die Frage steht in `12` F-5 (RT-07).
+jemanden, der die PIN ersetzt. Seit deiner Antwort (E-28-63 (b), `12` F-5, RT-07) geschieht das nicht mehr
+unbemerkt: Ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen
+Sitzungen, und das Profil bekommt in seiner Glocke «Deine PIN wurde vom Hauptprofil geändert» (LTV-009.15,
+`12` SM-57). Das ist eine
+kleine Änderung am Bestand der Anmeldung, gebaut in Stufe 5 (`07` 10.6).
 
 **Profil oder Konto gelöscht** (`03` DR-04, Review 2 RD-01). Ein Aufnahmeschreiber, der seinen Teil schliesst,
 schreibt selbst in die Datenbank; der Haken beim Löschen des Profils läuft aber **in** der Löschtransaktion und
@@ -599,9 +622,9 @@ Aufnahmen. Das ist Löschen auf Befehl, keine automatische Löschung im Sinn von
 Löschen eines Profils mit laufender Aufnahme unter `-race` mit Zeitgrenze (`17`).
 
 **Recht entzogen** (`03` Abschnitt 2.4, `03` F-7): Vorhandene Aufnahmen sind für das Profil 404 und bleiben
-gespeichert und im Kontingent. Planungen und laufende Aufnahmen nach `03` F-7 (→ `20` E-28-41); Vorgabe bis zur Antwort (a):
+gespeichert und im Kontingent. Planungen und laufende Aufnahmen: entschieden am 28. November 2026 (E-28-41 (a)):
 Planungen ruhen, eine laufende Aufnahme endet sofort und bleibt als «abgebrochen (Recht entzogen)». Das
-Hauptprofil kann Aufnahmen von Profilen mit Altersgrenze weiter löschen (`03` DR-03).
+Hauptprofil kann Aufnahmen von Profilen mit Altersgrenze weiter löschen (`03` DR-03, A-12).
 
 ## 8. Kontingent und Aufbewahrung (E-4)
 
@@ -610,13 +633,13 @@ Hauptprofil kann Aufnahmen von Profilen mit Altersgrenze weiter löschen (`03` D
 | Punkt | Festlegung | Herkunft |
 |---|---|---|
 | Geltung | je Konto; Summe aller Aufnahmen aller Profile des Kontos | LTV-009.09, `03` DR-06 |
-| Vorgabe | `03` F-2 (Empfehlung 100 GB) | offen |
+| Werkszustand | **20 GB je Konto**, der Administrator ändert es je Konto. Bei 8 Mbit/s (3.6 GB je Stunde) sind das rund 5.5 Stunden HD, zum Beispiel drei Sendungen von 90 Minuten mit Vor- und Nachlauf (je 6.4 GB, 4.2) | entschieden am 28. November 2026 (E-28-39; `03` F-2), abweichend von der früheren Vorgabe 100 GB |
 | Belegt | **eine** benannte Abfrage in `liveq` für alle Stellen (Start, Planer, Vorschau, Verwaltung, API), über alle Aufnahmen des Kontos ausser `scheduled`, `suspended`, `cancelled`: fehlende Dateien zählen 0, laufende (`waiting`, `recording`, `recording_gap`) das Grössere aus geschrieben und erwartet, alle übrigen (auch `deleting`, bis die Dateien weg sind) die geschriebenen Bytes. Kein laufend geführter Zähler, damit nichts auseinanderläuft (Review 2 RD-14). | spezifiziert |
 | Laufende Aufnahme | zählt mit dem Grösseren aus geschrieben und erwartet (4.2), damit eine lange Sendung nicht erst am Ende scheitert | `03` DR-06 |
 | Prüfung beim Planen | Konflikt K-1 (Warnung, Speichern geht) | E-4 |
 | Prüfung beim Start | belegt + erwartete Grösse > Kontingent: **abgelehnt und gemeldet** an das Profil **und** das Hauptprofil (Abschnitt 11, ohne Titel bei Profilen ohne Altersgrenze); Zustand «fehlgeschlagen», Grund «Kontingent voll». Nichts wird deshalb gelöscht. | E-4 |
 | Zwei Starts zugleich | Starten zwei Aufnahmen desselben Kontos gleichzeitig (zwei Serien um 20:15), dürfen nicht beide «noch» hineinpassen. Prüfung und Übergang nach `recording` sind **ein** Schritt in derselben Schreibtransaktion: die Bedingung «Belegung + erwartete Grösse ≤ Kontingent» steht im bedingten `UPDATE … SET state = 'recording'`. Die eine Schreibverbindung reiht die beiden nacheinander; die zweite sieht die erste schon mitgezählt (Review 2 RD-14, `07` 8.1, 8.3). | spezifiziert |
-| Während der Aufnahme | Wächst sie über das Kontingent (höhere Bitrate, Verlängerung): **`03` F-9** (→ `20` E-28-46); Vorgabe bis zur Antwort (b): sie stoppt beim Erreichen des Kontingents und gilt als unvollständig (Meldung an Profil und Hauptprofil); neue Aufnahmen werden abgelehnt, bis Platz frei ist | offen `03` F-9 |
+| Während der Aufnahme | Wächst sie über das Kontingent (höhere Bitrate, Verlängerung): **die laufende Aufnahme läuft zu Ende**; das Konto liegt danach um höchstens diese eine Aufnahme über dem Kontingent, und neue Aufnahmen werden abgelehnt (Prüfung beim Start, oben), bis Platz frei ist. Beispiel: 18 GB belegt, eine Aufnahme mit erwarteten 1.8 GB startet und wird 3 GB gross: danach 21 GB von 20 GB, die nächste Aufnahme wird abgelehnt. | entschieden am 28. November 2026 (E-28-46 (a), `03` F-9); verworfen ist (b) «stoppt beim Erreichen» |
 | Kontingent nachträglich verkleinert | nichts wird gelöscht; neue Aufnahmen werden abgelehnt, bis die Belegung darunter liegt | Empfehlung |
 
 ### 8.2 Automatisches Löschen: nur, was das Profil gewählt hat
@@ -625,7 +648,7 @@ Die einzige automatische Löschung von Aufnahmen (`02` A-4, eine benannte Ausnah
 
 | Mittel | Wer wählt | Wirkung |
 |---|---|---|
-| **Aufbewahrungsfrist** | das Profil je Planung oder Regel: 7, 14, 30, 90 Tage oder «bis ich lösche» (`15` LA-14). Der Standard des Administrators ist nur ein **Vorschlag**, den der Planer vorbelegt (`03` F-10 (a)); ab Werk «bis ich lösche» (`03` DR-18) | Die Aufnahme wird gelöscht, wenn die Frist ab ihrem Ende abgelaufen ist (LTV-008.11, LTV-019.14). Die Frist steht sichtbar an der Aufnahme. |
+| **Aufbewahrungsfrist** | das Profil je Planung oder Regel: 7, 14, 30, 90 Tage oder «bis ich lösche» (`15` LA-14). Der Standard des Administrators ist nur ein **Vorschlag**, den der Planer vorbelegt (entschieden am 28. November 2026, E-28-47 (a)); ab Werk «bis ich lösche» (`03` DR-18) | Die Aufnahme wird gelöscht, wenn die Frist ab ihrem Ende abgelaufen ist (LTV-008.11, LTV-019.14). Die Frist steht sichtbar an der Aufnahme. |
 | **«Behalte die letzten N Folgen»** | das Profil je Serienregel oder wiederkehrender Regel | Sobald eine neue Aufnahme der Regel fertig oder unvollständig ist und die Regel mehr als N solche hat, werden die **ältesten** (nach Beginn der Sendung) bis auf N gelöscht (Wortlaut E-4: «die letzten N»). Fehlgeschlagene zählen nicht. |
 
 **Schutz** (LTV-019.18, `03` DR-18): Nie automatisch gelöscht werden: eine laufende Aufnahme, eine Aufnahme, die
@@ -645,7 +668,7 @@ automatisches Löschen bei vollem Kontingent und keines bei vollem Speicherort (
 | Aufnahmen insgesamt höchstens (je Speicherort) | ohne Grenze (`15` LA-16) | wie Mindestreserve: keine neuen Teile darüber |
 | Mindestreserve am Speicherort «Aufnahmen» | der grössere Wert aus 20 GB und 5 % (`04` 14.6, Vorgabe) | darunter: keine neuen Aufnahmen und keine neuen Teile; laufende bekommen eine Lücke «Speicher voll» (`04` Abschnitt 8.3) |
 | Warnen ab | Mindestreserve + 10 % (`15` LA-16) | Meldung an den Administrator (LTV-019.16) |
-| Gleichzeitige Aufnahmen | keine eigene Grenze (Vorgabe, wortlauttreu: `15` F-21 → `20` E-28-49 (A)); eine Einstellung käme nur mit Variante (B) | Konflikt K-3 |
+| Gleichzeitige Aufnahmen (LTV-008.27) | einstellbare Höchstzahl auf dem Server, ab Werk **«keine Grenze»** (entschieden am 28. November 2026, E-28-49 (B), `15` F-21; `07` 3.1 `dvr_max_concurrent`), als Schutz der Hardware | Konflikt K-3: ist sie erreicht, scheitert eine weitere Aufnahme beim Start mit «Server ausgelastet»; eine laufende endet nie deswegen |
 
 ## 9. Deduplizierung (Entscheidungsvorlage)
 
@@ -665,10 +688,11 @@ ausgeschlossenen «gemeinsam sichtbaren Aufnahmebibliotheken» (Auftrag 16), auc
 Die rechtliche Seite ist nicht geprüft (R5 Abschnitt 7.2, Annahme). Der Nutzen hängt davon ab, wie oft zwei
 Profile dieselbe Sendung aufnehmen; das ist unbekannt (M-6).
 
-**Empfehlung für Stufe 5: D0.** Teile hängen über eine eigene Tabelle an der Aufnahme (nicht als Pfad in der
-Aufnahme); das braucht D0 ohnehin für mehrere Teile. Etwas Weiteres wird nicht vorbereitet. D3 wäre die
-einzige Variante ohne fachlichen Nachteil, wirkt aber nur auf manchen Dateisystemen; sie bleibt eine spätere,
-eigene Frage, wenn M-6 einen Nutzen zeigt. Frage F-2.
+**Entschieden am 28. November 2026: D0** (E-28-50, F-2). Teile hängen über eine eigene Tabelle an der Aufnahme
+(nicht als Pfad in der Aufnahme); das braucht D0 ohnehin für mehrere Teile. Etwas Weiteres wird nicht
+vorbereitet. D3 wäre die einzige Variante ohne fachlichen Nachteil, wirkt aber nur auf manchen Dateisystemen; sie
+käme nur als neue Frage, wenn M-6 einen Nutzen zeigt. Bei 20 GB je Konto (E-28-39) belegt eine Stunde HD je
+Profil 3.6 GB, also 18 % des Kontingents, auch wenn ein anderes Profil dieselbe Sendung aufnimmt.
 
 ## 10. Speicherort für Aufnahmen (LTV-019)
 
@@ -723,7 +747,7 @@ Administrator, Wiederaufnahme mit neuem Teil, sobald alle Prüfungen wieder best
 ### 10.5 Wechsel des Speicherorts
 
 Neue Aufnahmen gehen ab dem Wechsel an den neuen Ort; eine laufende Aufnahme schreibt ihre Teile bis zum Ende am
-alten (`15` LA-16 Schritt 4). Bestehende Aufnahmen: `15` F-17 (→ `20` E-28-51); Vorgabe bis zur Antwort (A): Sie bleiben am
+alten (`15` LA-16 Schritt 4). Bestehende Aufnahmen: entschieden am 28. November 2026 (E-28-51 (A), `15` F-17): Sie bleiben am
 alten Ort abspielbar, der alte Ort bleibt als «nur lesen» registriert, bis er leer ist. Deshalb speichert jeder
 **Teil** seinen Speicherort, nicht die Aufnahme. Kein automatisches Verschieben (LTV-019.X-03).
 
@@ -752,8 +776,8 @@ Namensmuster entsprechen, fasst der Server nie an.
 
 Es gibt das bestehende Meldesystem mit Ereignisarten (gebaut: `server/internal/model/notify.go:43-56`), den
 Posteingang (Glocke) je Profil und die externen Kanäle (E-Mail, Push, Telegram) **je Konto**. Welche Kanäle
-Aufnahmemeldungen nutzen, ist `03` F-3 (→ `20` E-28-22); Vorgabe bis zur Antwort (a): Glocke des Profils und die Kanäle des
-Kontos mit dem Profilnamen vorn, ein Schalter je Ereignisart in den Kontoeinstellungen.
+Aufnahmemeldungen nutzen, ist entschieden am 28. November 2026 (E-28-22 (a), `03` F-3): Glocke des Profils und die
+Kanäle des Kontos mit dem Profilnamen vorn, ein Schalter je Ereignisart in den Kontoeinstellungen.
 
 Die Namen der Einträge folgen `07` 3.11 (Glocke: `notifications.kind`) und `08` (Ereignisse der externen
 Kanäle: `live_recording_done`, `live_recording_failed`).
@@ -764,7 +788,9 @@ Kanäle: `live_recording_done`, `live_recording_failed`).
 | Aufnahme unvollständig (mit Lücken) | Profil | Glocke und Kanäle | `live_recording_incomplete` / `live_recording_failed` |
 | Aufnahme fehlgeschlagen (mit Grund) | Profil | Glocke und Kanäle | `live_recording_failed` / `live_recording_failed` |
 | Aufnahme abgelehnt, Kontingent voll | Profil | Glocke und Kanäle | `live_recording_rejected` / `live_recording_failed` |
-| dieselbe Ablehnung, für das **Hauptprofil** (E-4) | Hauptprofil des Kontos | Glocke und Kanäle | **eigene Art** (Vorschlag aus Review 2 RD-07: `live_quota_rejected_profile`, in `07` nachzutragen) / `live_recording_failed` |
+| dieselbe Ablehnung, für das **Hauptprofil** (E-4) | Hauptprofil des Kontos | Glocke und Kanäle | **eigene Art** `live_quota_rejected_profile` (Review 2 RD-07, `07` 3.11) / `live_recording_failed` |
+| Hauptprofil hat eine Aufnahme eines Profils mit Altersgrenze gelöscht (LTV-009.14, E-28-43 (B)) | dieses Profil | nur Glocke | `live_recording_deleted` / – |
+| Hauptprofil hat die PIN eines Profils ohne Altersgrenze ersetzt oder entfernt (LTV-009.15, E-28-63 (b)), Ereignisart «PIN geändert» | dieses Profil | nur Glocke | `profile_pin_changed` / – |
 | Termin verschoben, nicht eindeutig, nicht mehr im Programm | Profil | nur Glocke (`09` Abschnitt 6.3) | `live_schedule_moved`, `live_schedule_unclear` |
 | Termin gerät in einen Konflikt | Profil | nur Glocke (4.3) | `live_schedule_conflict` |
 | Speicherort voll, fehlt, Reserve unterschritten | Administratoren | bestehendes Ereignis «Fehler» mit Entprellung (`04` Abschnitt 10.2) | – |
@@ -791,7 +817,7 @@ an das Hauptprofil für ein erwachsenes Profil enthält keinen Titel (Bytesuche,
 | Lage | Verhalten | Herkunft |
 |---|---|---|
 | **Serverneustart** | Abschnitt 3.7 und 5.7; Planer baut seine Liste aus der Datenbank neu auf | `04` Abschnitt 5.3 |
-| **Update bei laufender Aufnahme** | Vor dem Auslösen fragt die Verwaltung `live`, ob Aufnahmen laufen oder in den nächsten **15 Minuten** beginnen (`04` 14.8); dann Warnung mit Bestätigung (Empfehlung in `04` F-6). Nach dem Update: wie Neustart, mit Lücke. | `04` Abschnitt 9, F-6 |
+| **Update bei laufender Aufnahme** | Vor dem Auslösen fragt die Verwaltung `live`, ob Aufnahmen laufen oder in den nächsten **15 Minuten** beginnen (`04` 14.8); dann Warnung mit Bestätigung (entschieden am 28. November 2026, E-28-48 (a)). Nach dem Update: wie Neustart, mit Lücke. | `04` Abschnitt 9, F-6 |
 | **Quelle entfernt oder geändert** | Ihre Empfänger enden innert 5 Sekunden, auch mit laufender Aufnahme; Lücke «Quelle entfernt», Ersatzquelle einer anderen Quelle oder «unvollständig» (K-4a). Die Verwaltung nennt vor der Bestätigung die Zahl laufender Aufnahmen ohne Profil und Titel. | T-29, `12` |
 | **Sender deaktiviert** | Laufende Aufnahmen laufen bis zum geplanten Ende weiter, eine Sofortaufnahme höchstens bis zu ihrer Höchstdauer (T-29); neue Termine schlagen fehl (K-4). Die Verwaltung zeigt beim Deaktivieren die Zahl laufender Aufnahmen ohne Profil und Titel und bietet «sofort beenden» an. | T-29 |
 | **Pause von Jobarten** | hält nie eine Aufnahme an: Planer und Schreiber laufen im Dienst, nicht im Jobsystem. Pausiert sind höchstens Termine berechnen, Aufbewahrung, Dateien entfernen, Prüfung auf verwaiste Dateien. | T-1, `04` Abschnitt 10.1 |
@@ -929,7 +955,10 @@ Das Schema steht allein in `07-datenmodell.md` Abschnitt 3.9 (`live_recording_ru
 (`accounts.live_quota_bytes`, `notifications`) und Abschnitt 10 (Löschvorgänge). Die Tabelle aus Fassung 1 ist
 entfallen. Dieses Dokument verwendet die Namen und Zustände von `07`.
 
-Bedarf aus dieser Fassung, den `07` noch nicht hat (zum Nachtragen in `07`):
+Bedarf aus Fassung 2, den `07` inzwischen übernommen hat (Liste bleibt als Herleitung); aus Fassung 4 kommen die
+Filter der Serie (`window_from_minute`, `window_to_minute`, `first_run_only`, `weekdays` auch für Serien,
+`epg_programmes.is_rerun`), `live_config.dvr_max_concurrent`, `default_quota_bytes` 20 GB und die Glocke-Arten
+`live_recording_deleted` und `profile_pin_changed` dazu; `07` Fassung 4 führt sie:
 
 | Bedarf | Grund | Stelle hier |
 |---|---|---|
@@ -943,17 +972,18 @@ Bedarf aus dieser Fassung, den `07` noch nicht hat (zum Nachtragen in `07`):
 
 ### 14.1a Abgleich mit `14` LD-02 und LD-03
 
-Die Dialoge in `14` zeigen Felder, die dieses Dokument nicht festlegt und `07` nicht modelliert (`07` W-10,
-W-11, O-3). Vorschlag zur Klärung mit `14` (nichts davon ist verbindlicher Umfang des Auftrags):
+Die Dialoge in `14` zeigen Felder, die Fassung 3 nicht festlegte (`07` W-10, W-11, O-3). Entschieden am
+28. November 2026 (E-28-53 (B)): Zeitfenster, Wochentage und «nur Erstausstrahlungen» einer Serie kommen (2.1,
+`07` 3.9); der Rest nicht:
 
 | Feld in `14` | Lage | Vorschlag |
 |---|---|---|
 | LD-02 Erkennung «nach Titel», Satz «Ähnliche Titel können mitkommen» | widerspricht `09` 7.3 (nur vollständige Titelgleichheit) | `14` passt an: kein «ähnlich»; der Satz entfällt |
 | LD-02 «Angesehene zuerst» beim Behalten | widerspricht E-4 («die letzten N») und 8.2 (älteste nach Beginn) | `14` passt an: «löscht die älteste» |
-| LD-02 «Folgen nicht doppelt aufnehmen» an/aus | 2.4 erkennt Folgen immer, wenn zuverlässig | Schalter ist ohne Schaden möglich (aus = jede Ausstrahlung); bis zur Klärung nicht modelliert (O-6) |
-| LD-02 Zeitfenster und Wochentage einer Serie | in 2.1 nicht vorgesehen; ein vom Profil gewählter Filter, kein Suchwort | spätere Ergänzung; bis zur Klärung nicht modelliert (O-6) |
-| LD-02 «Nur Erstausstrahlungen» | XMLTV kennt `new` und `previously-shown`, beide optional (Nachprüfung Nr. 40) | spätere Ergänzung, nur wenn die Quelle es liefert; bis zur Klärung nicht modelliert (O-6) |
-| LD-03 «Wiederholung endet nie / am Datum / nach N» | in 2.1 nicht vorgesehen | spätere Ergänzung; bis zur Klärung nicht modelliert (O-6) |
+| LD-02 «Folgen nicht doppelt aufnehmen» an/aus | 2.4 erkennt Folgen immer, wenn zuverlässig | nicht Teil von E-28-53 (B): nicht modelliert; `14` streicht den Schalter |
+| LD-02 Zeitfenster und Wochentage einer Serie | ein vom Profil gewählter Filter, kein Suchwort | **modelliert** (E-28-53 (B), 2.1, `07` 3.9) |
+| LD-02 «Nur Erstausstrahlungen» | XMLTV kennt `new` und `previously-shown`, beide optional (Nachprüfung Nr. 40) | **modelliert**, wirkt nur, wo die Quelle `previously-shown` liefert (E-28-53 (B), 2.1) |
+| LD-03 «Wiederholung endet nie / am Datum / nach N» | in 2.1 nicht vorgesehen | Variante (C) von E-28-53 ist verworfen: nicht modelliert; `14` streicht das Feld |
 | LD-03 «Name» | `07` hat `name` an der Regel | übernommen |
 
 ### 14.2 Messpunkte (zu messen)
@@ -963,9 +993,9 @@ W-11, O-3). Vorschlag zur Klärung mit `14` (nichts davon ist verbindlicher Umfa
 | M-1 | `fdatasync`, Sichern des Ordners und `fallocate` auf SSD, HDD, SMB und NFS im Container; Treffsicherheit der Prognose (4.2) gegen die wirkliche Grösse | CT 190, NAS | Baufreigabe Stufe 5 |
 | M-2 | Netzspeicher fällt während eines offenen Teils weg (`umount -l`, Netz getrennt, NFS hart eingehängt): Fehler statt Schreiben ins leere Verzeichnis? Hält ein hängender Schreibaufruf das Herunterfahren auf? | CT 190, NAS | Baufreigabe Stufe 5 |
 | M-3 | Pünktlichkeit des Planers: Abstand zwischen geplantem und erstem geschriebenem Keyframe, mit ruhendem und mit laufendem Sender; Zeitumstellung mit gestellter Uhr | Testquellen, CT 190 | Abnahme Stufe 5 |
-| M-4 | Wiedergabe einer Aufnahme mit mehreren Teilen, Lücken, Überlauf und als laufende Aufnahme in hls.js und Media3 (Safari ungeprüft, kein Gerät, `04` 12.1) | Testquellen | Abnahme Stufe 5 |
+| M-4 | Wiedergabe einer Aufnahme mit mehreren Teilen, Lücken, Überlauf und als laufende Aufnahme in hls.js und Media3 (Safari, iPhone, iPad: gebaut, nicht geprüft und nicht zugesagt, Hinweis im Release-Text, E-28-12 (b); `04` 12.1) | Testquellen | Abnahme Stufe 5 |
 | M-5 | Zeit für den Neuaufbau eines Index je GB nach einem harten Abbruch | CT 190 | Bau Stufe 5 |
-| M-6 | Wie oft zwei Profile dieselbe Sendung aufnehmen (Anlass für F-2) | Zählung im Testbetrieb, ohne Titel | nach Stufe 5 |
+| M-6 | Wie oft zwei Profile dieselbe Sendung aufnehmen (Anlass für eine neue Frage nach D3; F-2 ist mit D0 entschieden) | Zählung im Testbetrieb, ohne Titel | nach Stufe 5 |
 | M-7 | Zonendaten im Image und Verhalten mit `TZ` unter UTC (CT 190) | Image | Bau Stufe 6 |
 
 Dazu gelten aus `05`: M-2 (Bitraten deiner Sender, Grundlage der Prognose), M-9 (Spulen mit Umwandlung),
@@ -983,20 +1013,24 @@ Stufe 5 (`18`).
 | O-3 | Untertitel als Teletext und DVB-Untertitel in der Wiedergabe von Aufnahmen: dieselben Grenzen wie bei Live (`04` Abschnitt 7.4, O-5) | `16` |
 | O-4 | Schwelle «gesehen» für Aufnahmen aus `playback` übernehmen | Bau |
 | O-5 | Höchstzahl 50 Termine je Regel und Horizont 14 Tage für wiederkehrende Regeln bestätigen | `15` |
-| O-6 | Felder aus `14` LD-02 und LD-03, die dieses Dokument nicht festlegt (Abschnitt 14.1a): aufnehmen oder aus den Mockups streichen | `14`, `07` |
+| O-6 | **entschieden** am 28. November 2026 (E-28-53 (B)): Zeitfenster, Wochentage und «nur Erstausstrahlungen» aufgenommen; «Folgen nicht doppelt» und Ende der Wiederholung streicht `14` (14.1a) | `14` |
 | O-7 | Wartefrist beim Löschen eines Profils mit laufender Aufnahme (Vorschlag 10 Sekunden, Abschnitt 7) | `07`, Bau |
 | O-8 | Ende einer **Aufnahme-Wiedergabe** ohne Segmentabruf: `04` 10.3 regelt Live-Sitzungen (60 Sekunden nach Pause ohne Sitzungspuffer, 15 Minuten ohne Segmentabruf); für Aufnahmen setzt 6.2 15 Minuten ohne die 60-Sekunden-Regel an. In `04` und `08` zu bestätigen. | `04`, `08` |
-| O-9 | Gründe, die `07` noch nicht kennt: Lücke «Quelle entfernt» (K-4a) und Fehlgrund «Quelle lehnt eine weitere Verbindung ab» (3.3a); bis dahin `source_unreachable`. | `07` |
-| O-10 | Ob die Reservierung ab 2 Minuten vor Beginn (`04` F-5 (a)) im Ein-Strom-Betrieb auch einen **neuen** Zuschauer auf einem anderen Sender derselben Quelle abweist; `04` 5.3 sagt nur «wer hat, behält». | `04` |
+| O-9 | **erledigt:** `07` 3.9 kennt die Lücke `source_removed` (K-4a) und den Fehlgrund `source_rejected` (3.3a). | – |
+| O-10 | Ob die Reservierung ab 2 Minuten vor Beginn (E-28-40 (a)) im Ein-Strom-Betrieb auch einen **neuen** Zuschauer auf einem anderen Sender derselben Quelle abweist; `04` 5.3 sagt nur «wer hat, behält». Technische Frage, keine an dich. | `04` |
 
 ### 14.4 Fragen an dich
 
-Schon gefragt und hier nur angewandt: `03` F-2 (Kontingent), F-3 (Kanäle), F-4 und `04` F-5 (Vorrang),
-`03` F-7 (Entzug), F-8 (Folgen nicht erkennbar), F-9 (über das Kontingent), F-10 (Frist des Administrators),
-`04` F-3 (Quellen mit wenigen Verbindungen), F-4 (Dauerempfang), F-6 (Update), F-10 (Altersgrenze), `08` F-1
-(Hauptprofil ohne Live-TV), `10` F-1 (Sofortaufnahme bei Zeitversatz), `12` F-1 (Umwandlung ohne Sperre),
-F-5 (PIN-Ersatz), `14` F-4 (was das Hauptprofil sieht), `15` F-17 (Wechsel des Speicherorts), F-21
-(gleichzeitige Aufnahmen). Für jede gilt bis zur Antwort die wortlauttreue Vorgabe aus `20`.
+Alle Fragen sind entschieden am 28. November 2026 (`20`, Abschnitt «Deine Antworten vom 28. November 2026») und
+hier angewandt: `03` F-2 (Kontingent, E-28-39: 20 GB), F-3 (Kanäle, E-28-22 (a)), F-4 und `04` F-5 (Vorrang,
+E-28-40 (a)), `03` F-7 (Entzug, E-28-41 (a)), F-8 (Folgen nicht erkennbar, E-28-52 (a)), F-9 (über das
+Kontingent, E-28-46 (a)), F-10 (Frist des Administrators, E-28-47 (a)), `04` F-3 (Quellen mit wenigen
+Verbindungen, E-28-02 (b)), F-4 (Dauerempfang, E-28-30 (a)), F-6 (Update, E-28-48 (a)), F-10 (Altersgrenze,
+E-28-07), `08` F-1 (Hauptprofil ohne Live-TV, E-28-42 (a)), `10` F-1 (Sofortaufnahme bei Zeitversatz,
+E-28-37 (a)), `12` F-1 (Umwandlung ohne Sperre, E-28-04 (b)), F-5 (PIN-Ersatz, E-28-63 (b)), `14` F-4 (was das
+Hauptprofil sieht, E-28-43 (B)), `14` F-23 (Felder der Serienregel, E-28-53 (B)), `15` F-17 (Wechsel des
+Speicherorts, E-28-51 (A)), F-18 (Notfall-Löschen, E-28-45 (A)), F-21 (gleichzeitige Aufnahmen, E-28-49 (B)). Die
+eigenen Fragen F-1 und F-2 stehen unten mit ihrer Antwort.
 
 **F-1 · Spuren, die eine Quelle ausserhalb des TS liefert (LTV-020.21).** → `20` E-28-44
 Manche HLS-Quellen liefern Untertitel als eigene WebVTT-Liste oder eine Tonspur als eigene Liste; DASH liefert
@@ -1011,17 +1045,18 @@ unverändert in TS. Diese Spuren fehlen dann in der Aufnahme (und auch in der Li
 - **(c) Später mit Weg W.** Erst wenn Weg W (FFmpeg liest DASH und HLS mit fMP4, `04` T-3) gebaut ist, und
   nur, soweit FFmpeg die Spur verlustfrei nach TS packen kann (für WebVTT nicht).
 
-**Vorgabe bis zu deiner Antwort: (b)**, wortlauttreu zu LTV-020 («alle empfangenen verfügbaren
-Untertitelspuren»). **Empfehlung: (a)** für Stufe 5, und (b) erst, wenn `05` M-2 zeigt, dass deine Quellen
-solche Spuren haben; (a) ist eine Abweichung von LTV-020.06 und gilt nur mit deiner Antwort.
+**Entschieden am 28. November 2026: (a), bedingt (b)** (E-28-44), wie empfohlen und abweichend von der früheren
+Vorgabe (b): In Stufe 5 werden diese Spuren nicht aufgenommen; Player und Aufnahme zeigen ehrlich, dass sie fehlen.
+Die Begleitdatei (b) kommt, sobald V-1 (`05` M-2) zeigt, dass deine Quellen solche Spuren haben; das ist eine
+bedingte Entscheidung, kein offener Punkt. Bis (b) gebaut ist, ist das ein **Abstrich an LTV-020 auf Marcos Wort
+(E-28-44, 28. November 2026)**. (c) ist verworfen.
 
 **F-2 · Gleiche Sendung, zwei Profile: getrennte Dateien?** → `20` E-28-50
 Abschnitt 9. Varianten D0 (getrennt), D1 (Hardlinks), D2 (Zählung in der Datenbank), D3 (Reflink, nur auf
 manchen Dateisystemen).
 
-Vorgabe bis zu deiner Antwort: **D0** (der Auftrag verlangt keine Deduplizierung, LTV-009.12). Empfehlung:
-**D0** für Stufe 5, ohne Vorbereitung für D1 bis D3; nach M-6 neu fragen, falls doppelte
-Aufnahmen häufig sind.
+**Entschieden am 28. November 2026: D0** (E-28-50; der Auftrag verlangt keine Deduplizierung, LTV-009.12), ohne
+Vorbereitung für D1 bis D3. Zeigt M-6, dass doppelte Aufnahmen häufig sind, kommt das als neue Frage.
 
 ## 15. Abdeckung
 
@@ -1029,18 +1064,18 @@ Aufnahmen häufig sind.
 
 | ID | Anforderung (kurz) | Wo | Stand |
 |---|---|---|---|
-| LTV-008.01 | Sofortaufnahme | 1 | spezifiziert; Beginn bei Zeitversatz `10` F-1 |
+| LTV-008.01 | Sofortaufnahme | 1 | spezifiziert; Beginn bei Zeitversatz E-28-37 (a) |
 | LTV-008.02 | Einzelaufnahme planen | 1, 2 | spezifiziert |
 | LTV-008.03 | aus dem EPG planen | 1, 2.2 | spezifiziert |
 | LTV-008.04 | manuell mit Start und Ende | 1, 3.5 | spezifiziert |
-| LTV-008.05 | Serienaufnahme | 1, 2.1, 2.4 | spezifiziert (Stufe 6) |
+| LTV-008.05 | Serienaufnahme | 1, 2.1, 2.4 | spezifiziert (Stufe 6); Filter nach E-28-53 (B) |
 | LTV-008.06 | wiederkehrend | 1, 2.1, 3.5 | spezifiziert (Stufe 6) |
 | LTV-008.07 | Vorlauf | 1 | spezifiziert |
 | LTV-008.08 | Nachlauf | 1 | spezifiziert |
-| LTV-008.09 | schon aufgenommene Folgen | 2.4 | spezifiziert; ohne Kennung `03` F-8 |
+| LTV-008.09 | schon aufgenommene Folgen | 2.4 | spezifiziert; ohne Kennung E-28-52 (a) |
 | LTV-008.10 | verschiedene Sender gleichzeitig | 3.4, 4.1 | spezifiziert |
-| LTV-008.11 | Aufbewahrungsfrist | 8.2 | spezifiziert; `03` F-10 |
-| LTV-008.12 | Kontingent je Konto | 8.1 | spezifiziert; Vorgabe `03` F-2 |
+| LTV-008.11 | Aufbewahrungsfrist | 8.2 | spezifiziert; E-28-47 (a) |
+| LTV-008.12 | Kontingent je Konto | 8.1 | spezifiziert; 20 GB ab Werk (E-28-39), Überlauf E-28-46 (a) |
 | LTV-008.13 | Konflikte vor der Ausführung | 4 | spezifiziert |
 | LTV-008.14 | Anpassung an EPG-Zeiten | 2.3 | spezifiziert; O-1 |
 | LTV-008.15 | ohne Anmeldung | 3.2 | spezifiziert |
@@ -1052,6 +1087,8 @@ Aufnahmen häufig sind.
 | LTV-008.24 | bestehender Eingangsstrom | 3.4, 13.2 | spezifiziert |
 | LTV-008.25 | unabhängig vom Schauen | 3.2, 13.2 | spezifiziert |
 | LTV-008.26 | Neustart, Strom, Netz, Speicher | 3.7, 5.4, 5.7, 12, 13.3, 13.4 | spezifiziert |
+| LTV-008.27 | Höchstzahl gleichzeitiger Aufnahmen | 4.1 K-3, 8.3 | spezifiziert (E-28-49 (B)) |
+| LTV-008.28 | Felder der Serienregel | 2.1, 14.1a | spezifiziert (E-28-53 (B), Stufe 6) |
 | LTV-008.X-01 bis X-04 | keine Werbeerkennung, keine KI, keine Suchwort-, Personen- oder Mannschaftsaufnahmen | 2.1 (Serie nur aus gewählter Sendung) | nicht vorgesehen |
 | LTV-008.X-05 | keine Übernahme in die Bibliothek | 6.1 | nicht vorgesehen |
 
@@ -1062,12 +1099,15 @@ Aufnahmen häufig sind.
 | LTV-009.01 bis .04 eigene Aufnahmen, Planungen, Serien | 7, 14.1 | spezifiziert |
 | LTV-009.05 eigener Fortschritt | 6.3 | spezifiziert |
 | LTV-009.06 selbst löschen | 7 | spezifiziert |
-| LTV-009.07 andere Profile nicht (Ausnahme E-3) | 7 | spezifiziert; `04` F-10 |
+| LTV-009.07 andere Profile nicht (Ausnahme E-3) | 7 | spezifiziert; E-28-07, E-28-43 (B), E-28-63 (b) |
 | LTV-009.08 andere Konten nicht | 7 | spezifiziert |
 | LTV-009.09 Kontingent je Konto | 8.1 | spezifiziert |
 | LTV-009.10 Privatsphäre des Profilmodells | 7, 10.2, 11 | spezifiziert |
 | LTV-009.11 Administrator nur technisch | 4.3, 7, 11 | spezifiziert |
-| LTV-009.12 Deduplizierung untersucht | 9 | Entscheidungsvorlage F-2 |
+| LTV-009.12 Deduplizierung untersucht | 9 | untersucht; D0 entschieden (E-28-50) |
+| LTV-009.13 Hauptprofil sieht Planungen nur lesend | 7 | spezifiziert (E-28-43 (B)) |
+| LTV-009.14 Meldung ans Profil beim Löschen durch das Hauptprofil | 7, 11 | spezifiziert (E-28-43 (B)) |
+| LTV-009.15 Meldung bei PIN-Ersatz | 7, 11 | spezifiziert (E-28-63 (b), Stufe 5) |
 
 ### 15.3 LTV-019, Teile zu Aufnahmen
 
@@ -1096,8 +1136,8 @@ Aufnahmen häufig sind.
 | LTV-020.01 nur Originalqualität | 5.1, 5.2 | spezifiziert |
 | LTV-020.02 nichts neu rechnen | 5.2 | spezifiziert (T-16) |
 | LTV-020.03, .04 Bild und Ton erhalten | 5.1, 5.2 | spezifiziert |
-| LTV-020.05, .17 alle Tonspuren | 5.1 | spezifiziert; getrennte Tonlisten F-1 |
-| LTV-020.06, .16 alle Untertitelspuren | 5.1 | spezifiziert; Untertitel ausserhalb des TS F-1 |
+| LTV-020.05, .17 alle Tonspuren | 5.1 | spezifiziert; getrennte Tonlisten nach E-28-44 (a), bedingt (b): Abstrich auf Marcos Wort, bis (b) gebaut ist |
+| LTV-020.06, .16 alle Untertitelspuren | 5.1 | spezifiziert; Untertitel ausserhalb des TS nach E-28-44 (a), bedingt (b): Abstrich auf Marcos Wort, bis (b) gebaut ist |
 | LTV-020.07 keine nachträgliche Komprimierung | 5.8 | spezifiziert |
 | LTV-020.08 keine reduzierte Qualität | 1, 5 (es gibt keine Wahl) | spezifiziert |
 | LTV-020.09 verlustfreies Umpacken | 5.1 | spezifiziert |
@@ -1110,7 +1150,7 @@ Aufnahmen häufig sind.
 | LTV-020.18 Zeitstempel, spulbar | 5.2, 5.5, 6.2 | spezifiziert; M-4 |
 | LTV-020.19 Bild und Ton synchron | 5.5 | spezifiziert |
 | LTV-020.20 unvollständige abspielbar | 5.7, 6.2 | spezifiziert |
-| LTV-020.21 nicht erhaltbare Spuren | 5.1 | Frage F-1 |
+| LTV-020.21 nicht erhaltbare Spuren | 5.1 | spezifiziert; ehrlich angezeigt (E-28-44 (a)) |
 | LTV-020.22 Umwandlung bei der Wiedergabe | 6.2 | spezifiziert |
 
 ## 16. Änderungen gegenüber der vorigen Fassung
@@ -1180,3 +1220,25 @@ Fassung 2 → 3 (Schlussbereinigung nach den Reviews 4, 5 und 6; Grundlage `04` 
   Titel über externe Kanäle (SM-46).
 - 14.3: O-8 bis O-10 neu.
 - Letzte Angleichung: Kontingent während der Aufnahme nach `03` F-9 Vorgabe (b) (`20` E-28-46).
+
+Fassung 3 → 4 (28. November 2026, Nachzug der Antworten E-28-02, -04, -07, -12, -22, -30, -37, -39, -40, -41,
+-42, -43, -44, -45, -46, -47, -48, -49, -50, -51, -52, -53, -63 und -69; «Konzept freigegeben» und «Baufreigabe»
+stehen weiter aus):
+
+- Kopf: Fassung 4; beschrieben ist die gewählte Variante; Abweichung vom Auftrag auf Marcos Wort (E-28-30) und
+  Abstrich an LTV-020 (E-28-44) benannt.
+- 2.1, 2.4, 14.1a: Filter der Serie mit Zeitfenster, Wochentagen und «nur Erstausstrahlungen» (E-28-53 (B));
+  «Folgen nicht erkennbar» nach E-28-52 (a); O-6 entschieden.
+- 3.3a, 4.1 K-3, K-7: ein Dauersender ohne Abnehmer weicht einer beginnenden Aufnahme und wird zurückgestellt
+  (E-28-30 (a) mit E-28-40 (a)); Höchstzahl gleichzeitiger Aufnahmen als Teil von K-3 (E-28-49 (B)); Ein-Strom-
+  Betrieb nicht über einen Neustart gemerkt (E-28-69 (a)).
+- 3.6, 4.1 K-6, 7: Planungen ruhen bei Entzug (E-28-41 (a)).
+- 5.1, 14.4, 15.4: F-1 entschieden (E-28-44 (a), bedingt (b)).
+- 6.2, 7: Ausnahme A-12 (E-28-42 (a)); Termine und Regeln lesend, Meldung beim Löschen (E-28-43 (B));
+  PIN-Ersatz mit Meldung und Ende der Sitzungen (E-28-63 (b)); Administrator löscht nie fremde Aufnahmen
+  (E-28-45 (A)).
+- 8.1: Kontingent 20 GB mit neuer Beispielrechnung (E-28-39); laufende Aufnahme läuft über das Kontingent zu Ende
+  (E-28-46 (a)).
+- 8.2, 8.3, 9, 10.5, 11, 12: E-28-47 (a), E-28-49 (B), E-28-50 (D0), E-28-51 (A), E-28-22 (a), E-28-48 (a);
+  zwei neue Meldungen in Abschnitt 11 (`live_recording_deleted`, `profile_pin_changed`).
+- 14.2: M-4 mit Safari nach E-28-12 (b); 14.3: O-9 erledigt; 14.1: Verweis auf `07` Fassung 4.

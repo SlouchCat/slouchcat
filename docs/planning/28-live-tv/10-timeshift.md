@@ -1,16 +1,16 @@
 # Konzept 28 · Persönliches Timeshift
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
 
 Dieses Dokument legt fest, wie der persönliche Zeitversatz (Timeshift) eines Zuschauers gebaut wird: was
 der Sitzungspuffer ist, wie er entsteht, wächst, gekürzt und gelöscht wird, wie er mit der Umwandlung und
 mit Aufnahmen zusammenspielt, wie viel Platz er braucht und wo er liegt. Es baut auf den tragenden
 Entscheiden aus `04-architektur.md` (T-1 bis T-29, Fassung 4) und `05-streaming-und-fast-zapping.md`
 (Fassung 4) auf und weicht von keinem ab; wo `12-sicherheit.md` (Fassung 3) strenger ist, gilt `12`. **Alle Zahlen stammen aus `04` Abschnitt 14 «Massgebliche Werte»**;
-nennt dieses Dokument eine Zahl, steht dort derselbe Wert. Wo dort eine Frage an dich offen ist, steht hier nur
-der Verweis («`04` F-7»), keine neue Frage. **Solange du eine Frage nicht beantwortet hast, gilt die
-wortlauttreue Vorgabe**, bei Sicherheitsfragen die sichere; eine Empfehlung gilt erst mit deiner Antwort.
-«Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte.
+nennt dieses Dokument eine Zahl, steht dort derselbe Wert. **Du hast alle Fragen am 28. November 2026
+beantwortet** (`20`, Abschnitt «Deine Antworten vom 28. November 2026»); dieses Dokument beschreibt die gewählten
+Varianten, für Timeshift E-28-35 (a), E-28-36 (a), E-28-37 (a) und E-28-38 (B). «Konzept freigegeben» und
+«Baufreigabe einer Stufe» sind zwei verschiedene Schritte; beide stehen weiter aus.
 
 Alles hier ist **spezifiziert**, nichts ist gebaut. «Gebaut» mit Datei und Zeile bezieht sich auf den
 Stand des Arbeitsbaums (Server 1.44.1). Kennungen dieses Dokuments: `F-n` Fragen an dich, `O-n` offene
@@ -22,13 +22,13 @@ dieses Dokuments).
 
 | Begriff | Bedeutung |
 |---|---|
-| **Ring** (technischer Startpuffer) | Der Speicher des Verteilers eines Senders (T-6, T-7): die letzten 15 Sekunden des Senders als TS-Pakete, bei Sendern mit langen Segmenten das Vierfache der Segmentdauer, nie mehr als 30 Sekunden (T-7, `04` 14.3), für alle Abnehmer gemeinsam. Er gehört **keinem** Zuschauer. Sein einziger Zweck ist der schnelle Start. |
+| **Ring** (technischer Startpuffer) | Der Speicher des Verteilers eines Senders (T-6, T-7): die letzten 15 Sekunden des Senders als TS-Pakete, bei Sendern mit langen Segmenten das Vierfache der Segmentdauer, nie mehr als 30 Sekunden (T-7, `04` 14.3), für alle Abnehmer gemeinsam. Er gehört **keinem** Zuschauer. Sein einziger Zweck ist der schnelle Start. Er liegt **immer im Arbeitsspeicher**; einstellbar ist nur seine Grösse (Byte-Budget), nicht sein Ort (entschieden am 28. November 2026, E-28-10 (b); Abweichung vom Auftrag auf Marcos Wort zu LTV-019 Punkt 1). Wählbar bleibt der Ort des Sitzungspuffers (Abschnitt 10). |
 | **Anlauf** | Der Anfang jeder Wiedergabe: die letzte vollständige Bildgruppe aus dem Ring und der Anfang der laufenden, also Bilder von bis zu zwei Bildgruppen **vor** dem Tastendruck (`05` Abschnitt 3.7). Ohne Anlauf gäbe es kein sofortiges Bild, weil ein Decoder mit einem Keyframe beginnen muss. |
 | **Sitzungspuffer** (persönlicher Timeshift-Puffer) | Eine eigene Kopie des Quell-TS **einer** Live-Sitzung ab dem Einstellen, als Stückdateien auf dem Speicherort «Timeshift» (T-10). Nur mit wirksamem Recht «Timeshift». |
 | **Stück** | Eine Datei des Sitzungspuffers mit rund 60 Sekunden Quell-TS, an einem Keyframe begonnen (Abschnitt 3). Kleinste Einheit, die gelöscht wird. |
 | **Verzeichnis** | Die Liste der Keyframes und Segmente des Sitzungspuffers mit Stück, Byte-Position, Zeit und Uhrzeit. Liegt nur im Arbeitsspeicher (T-22). |
 | **Fenster** | Der Bereich, den eine Sitzung abrufen kann: von der Rückspulgrenze bis zum neuesten vollständigen Segment (`05` Abschnitt 4.4). |
-| **Rückspulgrenze** | Die untere Grenze des Fensters. Vorgabe: der Zeitpunkt des Einschaltens (`04` F-7). |
+| **Rückspulgrenze** | Die untere Grenze des Fensters: der Zeitpunkt des Einschaltens (entschieden am 28. November 2026, E-28-35 (a), `04` F-7). |
 | **Live-Kante** | Das neueste **vollständige** Segment. In das noch wachsende Segment springt niemand. |
 | **Höchstdauer** | Die längste Zeitspanne, die ein Sitzungspuffer hält; stellt der Administrator ein (LTV-007.10). |
 | **Deckel** | Die Obergrenze in Byte für alle Sitzungspuffer zusammen auf dem Speicherort «Timeshift» (`04` Abschnitt 10.10). |
@@ -67,7 +67,7 @@ Sitzung mit laufender Nummer. Ein Sitzungspuffer gehört genau **einem Einstelle
 | **Vor** | Der Player springt nach vorn, höchstens bis zur Live-Kante; die Liste enthält nichts dahinter. | LTV-007.06 |
 | **Live** | Der Player springt an die Live-Kante (bei hls.js über den Startpunkt, den der Server nennt, `05` Abschnitt 5.3). | LTV-007.07 |
 | **Ende des Fensters** (Höchstdauer erreicht) | Das älteste Stück wird gelöscht (Abschnitt 3.3). | LTV-007.10 |
-| **Umschalten** | Der alte Sitzungspuffer wird **sofort** gelöscht (Leser abmelden, Stücke Datei für Datei löschen, Ordner löschen), dann beginnt für den neuen Sender ein neuer. Der alte Eingangsstrom endet ohne Karenz, wenn ihn niemand sonst hält (T-17). | LTV-007.08 |
+| **Umschalten** | Der alte Sitzungspuffer wird **sofort** gelöscht (Leser abmelden, Stücke Datei für Datei löschen, Ordner löschen), dann beginnt für den neuen Sender ein neuer. Der alte Eingangsstrom endet ohne Karenz, wenn ihn niemand sonst hält (T-17). Vorher fragt die Oberfläche nach, wenn der Zuschauer mindestens 60 Sekunden hinter Live liegt oder pausiert, mit «Nicht mehr fragen» (entschieden am 28. November 2026, E-28-38 (B); `14`). | LTV-007.08 |
 | **Ende der Sitzung** (Stopp, Abmelden, 60 Sekunden ohne Herzschlag, Entzug, Laufzeit des Tokens von 12 Stunden ohne Erneuerung) | Sitzungspuffer **sofort** gelöscht wie beim Umschalten. Die Karenz von 30 Sekunden nach einem Sitzungsende durch den Zuschauer (T-17, `04` 14.1) betrifft nur den Eingangsstrom, nie den Sitzungspuffer; ein Wiedereinstieg in der Karenz beginnt einen neuen Puffer. Nach einem Entzug gibt es keine Karenz. | LTV-007.09, T-21 |
 | **Sender wird deaktiviert** | nichts endet von selbst (T-29): Die Sitzung schaut weiter, ihr Puffer bleibt, bis der Zuschauer umschaltet oder geht, **spätestens bis das Token abläuft** (12 Stunden; für einen deaktivierten Sender wird es nicht erneuert). Zurück auf diesen Sender umschalten geht nicht (404). Der Befehl «sofort beenden» des Administrators beendet die Sitzung sofort; dann wird der Puffer gelöscht. | T-29 |
 | **Quelle des Senders entfernt oder geändert** (Adresse, Zugangsdaten, Ursprünge, feste Ziele, Ziel entzogen) | Die Empfänger der Quelle enden innert 5 Sekunden; es gibt keine Ersatzquelle derselben Quelle mehr. Hat der Sender eine Ersatzquelle aus einer anderen Quelle, wechselt der Eingangsstrom dorthin (neuer Zeitabschnitt, der Puffer bleibt mit einer Diskontinuität); sonst endet der Strom, und die Sitzung bekommt «Quelle weg». | T-29, `04` 5.3 |
@@ -98,7 +98,7 @@ Zeitabschnitts (T-6) und nach einer Lücke des Schreibers.
 | Grösse | Wert | Einordnung |
 |---|---|---|
 | Dauer eines Stücks | rund 60 s, endet am ersten Keyframe danach | `04` 14.5, Annahme, M-1 |
-| Stück 0 | nur der Anlauf (bis zu zwei Bildgruppen; abrufbar höchstens eine Ringlänge, also 15, bei langen Segmenten bis 30 Sekunden) | `04` 14.3, `05` 3.7 (passt zu `04` F-7 (a)) |
+| Stück 0 | nur der Anlauf (bis zu zwei Bildgruppen; abrufbar höchstens eine Ringlänge, also 15, bei langen Segmenten bis 30 Sekunden) | `04` 14.3, `05` 3.7 (folgt aus E-28-35 (a)) |
 | Dateien je Stunde und Sitzung | rund 60 | Rechnung |
 | Name | `<nummer>.ts` (sechsstellig), im Ordner `<sitzung>-<einstellnummer>` | spezifiziert, T-25 |
 | Rechte | Ordner 0700, Dateien 0600 | `04` 14.6, T-25 |
@@ -146,8 +146,10 @@ anzupassen (O-1 erledigt).
 
 ## 4. Rückspulgrenze
 
-**Vorgabe (wortlauttreu, `04` F-7 (a)):** Ein Zuschauer kann nie vor den Zeitpunkt seines Einschaltens
-zurückspulen (LTV-007.11). Der Anlauf wird einmal gezeigt und ist danach nicht mehr abrufbar.
+**Entschieden am 28. November 2026 (E-28-35 (a), `04` F-7), wortlauttreu:** Ein Zuschauer kann nie vor den
+Zeitpunkt seines Einschaltens zurückspulen (LTV-007.11). Der Anlauf wird einmal gezeigt und ist danach nicht mehr
+abrufbar. Der Anlauf kommt aus dem Ring im Arbeitsspeicher (E-28-10 (b)); Stück 0 ist seine Kopie im
+Sitzungspuffer.
 
 Umsetzung im Sitzungspuffer:
 
@@ -161,8 +163,8 @@ Umsetzung im Sitzungspuffer:
 4. Die Zeitleiste der Oberfläche beginnt beim Tastendruck.
 
 Was der Server nicht verhindern kann: In den ersten Sekunden hat der Player den Anlauf in seinem eigenen
-Speicher (`04` F-7). Entscheidest du `04` F-7 (b), bleibt Stück 0 Teil des Fensters und wird wie jedes
-andere Stück erst am Ende des Fensters gelöscht; sonst ändert sich nichts.
+Speicher (`04` F-7). Verworfen ist Variante (b) (Grenze am ersten gezeigten Bild); mit ihr wäre Stück 0 Teil
+des Fensters geblieben.
 
 Ein Qualitäts- oder Spurwechsel ändert die Rückspulgrenze nicht. Ein Umschalten setzt sie neu, weil der
 Puffer neu beginnt.
@@ -188,7 +190,7 @@ Pipes hinein und heraus (T-13); Entscheid nach T-14. Für Timeshift gilt:
 
 | Lage | Verhalten | Herkunft |
 |---|---|---|
-| **Ohne wirksame Sperre von FFmpeg** | Jede Umwandlung ist ein Live-FFmpeg und startet nur mit hart gesetzter Sperre (Landlock und Filter für Systemaufrufe). Fehlt sie auf dem Host, gibt es **nur den Direktweg**: Spulen, Pause und Live gehen im Zeitversatz weiter, aber Sender, die eine Umwandlung brauchen, sind nicht abspielbar; die Verwaltung zeigt «Eindämmung nicht verfügbar» mit dieser Folge. Das ist die sichere Vorgabe bis zu deiner Antwort auf `12` F-1. | `04` T-27, 10.8; `12` F-1 (→ `20` E-28-04) |
+| **Ohne wirksame Sperre von FFmpeg** | Jede Umwandlung ist ein Live-FFmpeg und startet nur mit hart gesetzter Sperre (Landlock und Filter für Systemaufrufe). Fehlt sie auf dem Host, gibt es **nur den Direktweg**: Spulen, Pause und Live gehen im Zeitversatz weiter, aber Sender, die eine Umwandlung brauchen, sind nicht abspielbar; die Verwaltung zeigt «Eindämmung nicht verfügbar» mit dieser Folge. Entschieden am 28. November 2026 (E-28-04 (b), `12` F-1): nur mit Sperre. | `04` T-27, 10.8; `12` F-1, E-28-04 (b) |
 | **Direktweg** (Original) | Segmente sind Byte-Bereiche der Stücke. Spulen, Pause, Live sind Sprünge des Players; kein Prozess. | T-12, `05` Abschnitt 4.5 |
 | **Umwandlung, Spulen** | Eine Anfrage nach einem Segment, das nicht erzeugt ist und nicht kurz bevorsteht, beendet FFmpeg und startet es an dieser Rastergrenze neu, mit dem Sitzungspuffer ab dem Keyframe davor als Eingang. Höchstens zwei Neustarts je Sitzung in 10 Sekunden. Ob die Segmente verschiedener Läufe nahtlos passen, misst `05` M-9; sonst gilt der Rückfall «spiele ab Uhrzeit» mit `EXT-X-DISCONTINUITY` (`05` Abschnitt 4.5). | `04` Abschnitt 7.5, 8.5 |
 | **Umwandlung, Qualitäts- oder Tonspurwechsel** | Neue Ausgabe-Generation an der aktuellen Stelle; der Sitzungspuffer bleibt. Weil der Puffer die Quelle hält, gilt die neue Qualität oder Tonspur auch für jede Stelle, an die der Zuschauer danach zurückspult. | `04` Abschnitt 7.5 |
@@ -219,9 +221,9 @@ Rechtlich und fachlich bleiben (b) und (c) innerhalb des eigenen Puffers (nichts
 LTV-007.11). Technisch brechen sie T-16 und brauchen eine Kopie von bis zu der Höchstdauer beim Tastendruck
 (bei 8 Mbit/s und 60 Minuten 3.6 GB), während der Puffer weiter beschrieben und gekürzt wird.
 
-Frage F-1. **Vorgabe bis zu deiner Antwort: (a).** Der Auftrag sagt nichts zum Beginn einer Sofortaufnahme bei
-Zeitversatz; (a) ist die Variante, die T-16 und Auftrag 8.1 (keine Aufnahme über eine Zuschauersitzung) wörtlich
-einhält. Empfehlung ebenfalls (a). Für die Aufnahme selbst gilt `11-dvr.md`
+Frage F-1, **entschieden am 28. November 2026: (a)** (E-28-37 (a)). Der Auftrag sagt nichts zum Beginn einer
+Sofortaufnahme bei Zeitversatz; (a) ist die Variante, die T-16 und Auftrag 8.1 (keine Aufnahme über eine
+Zuschauersitzung) wörtlich einhält. (b) und (c) sind verworfen. Für die Aufnahme selbst gilt `11-dvr.md`
 Abschnitt 1 (Sofortaufnahme).
 
 Weitere Regeln:
@@ -236,7 +238,8 @@ Weitere Regeln:
 
 Rechenweg: Bitrate in Mbit/s ÷ 8 = MB je Sekunde; × 3'600 = MB je Stunde. Dezimale Einheiten; der
 TS-Überbau ist in der Bitrate der Quelle enthalten (Annahme, R5 Abschnitt 1.3). Alle Zuschauer haben das Recht
-«Timeshift», ihre Puffer sind voll, die Speicherform ist die eigene Kopie je Sitzung (Vorgabe nach `04` F-8).
+«Timeshift», ihre Puffer sind voll, die Speicherform ist die eigene Kopie je Sitzung (entschieden am
+28. November 2026, E-28-36 (a), `04` F-8).
 Ob sie denselben oder verschiedene Sender schauen, ändert an dieser Form nichts.
 
 **Platz bei vollen Puffern:**
@@ -275,7 +278,7 @@ der Grund für den Deckel. Die wirklichen Bitraten deiner Sender misst `05` M-2,
 | **global: Deckel** | Summe aller Sitzungspuffer und Ausgabestücke auf dem Speicherort «Timeshift». Ab Werk der kleinere Wert aus 20 % des beim Einrichten freien Platzes und 50 GB; einstellbar (LTV-019.10). | `04` 14.6, Annahme (M-14) |
 | **global: Mindestreserve** | der grössere Wert aus 5 GB und 5 %; unter der Reserve entsteht kein neues Stück (LTV-019.13). | `04` 14.6, Vorgabe |
 | **global: Live-Sitzungen** | Serverdeckel 20, einstellbar 1 bis 200 (`04` Abschnitt 8.5) | spezifiziert in `04` |
-| **global: Sitzungen mit Zeitversatz** | nur falls du `04` F-8 (c) wählst | offen, `04` F-8 |
+| **global: Sitzungen mit Zeitversatz** | keine eigene Obergrenze: Variante (c) von `04` F-8 ist verworfen | entschieden, E-28-36 (a) |
 
 **Deckel erreicht** (Reihenfolge):
 
@@ -346,7 +349,7 @@ Was die Player daraus machen, ist **Annahme**, bis die Messpunkte vorliegen:
 | Player | Erwartetes Verhalten | Messpunkt |
 |---|---|---|
 | hls.js (Web) | Das Fenster der Liste ist der spulbare Bereich; Pause und Rücksprung im Fenster ohne Neuladen; der Startpunkt kommt ausdrücklich vom Server. Mit Zeitversatz bleibt `liveMaxLatencyDurationCount` auf dem Standard (unbegrenzt): hls.js springt ab Werk nie von selbst an die Live-Kante (belegt, Nachprüfung Nr. 10). Fällt das Segment unter der Abspielstelle heraus, setzt der **Client** selbst am Fensteranfang fort; wie hls.js dort reagiert, misst `05` M-3. Ohne Zeitversatz gilt `liveMaxLatencyDurationCount` 4 (`04` 14.10). | `05` M-3 |
-| Safari, iPhone (nativ) | Zeigt bei einem ausreichend langen Live-Fenster eine Zeitleiste zum Spulen; die Startregel (drei Zieldauern vor dem Ende, belegt) betrifft nur den Start. Vorgesehen, aber ungeprüft, weil kein Gerät vorhanden ist (`20` E-28-12) (`04` 12.1). | `05` M-5 |
+| Safari, iPhone, iPad (nativ) | Zeigt bei einem ausreichend langen Live-Fenster eine Zeitleiste zum Spulen; die Startregel (drei Zieldauern vor dem Ende, belegt) betrifft nur den Start. **Gebaut wie die übrigen Browser, nicht geprüft und nicht zugesagt**; der Release-Text sagt das (entschieden am 28. November 2026, E-28-12 (b); `04` 12.1). V-3 ist keine Voraussetzung und wird nachgeholt, wenn ein Gerät da ist. | `05` M-5 (nachgeholt) |
 | Media3 (Handy, TV) | Live-Fenster mit Spulen, `EXT-X-PROGRAM-DATE-TIME` als Uhrzeit. Fällt die Stelle hinter das Fenster, meldet Media3 den Fehler `ERROR_CODE_BEHIND_LIVE_WINDOW` (belegt, Nachprüfung Nr. 18); die App fängt ihn ab und setzt am **Fensteranfang** fort, nicht an der Live-Kante (`05` 5.3). | `05` M-4, M-19 |
 
 Die Matrix je Client führt `16-client-kompatibilitaet.md`.
@@ -493,7 +496,8 @@ M-14 (Schreiblast, Rückstau bei Netzspeicher und anlaufender Platte), M-19 (lan
 
 ### 14.3 Fragen an dich
 
-Die Rückspulgrenze (`04` F-7) und die Speicherform (`04` F-8) sind dort gefragt und hier nicht wiederholt.
+Die Rückspulgrenze (`04` F-7, E-28-35 (a)) und die Speicherform (`04` F-8, E-28-36 (a)) sind dort gefragt und
+entschieden. Auch F-1 ist entschieden; der Text bleibt als Herleitung.
 
 **F-1 · Sofortaufnahme während zeitversetzter Wiedergabe: ab wann?** → `20` E-28-37
 Wer 20 Minuten zurückliegt und «Aufnehmen» drückt, sieht eine Stelle, die schon vorbei ist.
@@ -505,8 +509,8 @@ Wer 20 Minuten zurückliegt und «Aufnehmen» drückt, sieht eine Stelle, die sc
   Abweichung von T-16.
 - **(c) Mit dem ganzen Puffer** ab dem Einschalten. Wie (b), noch mehr Kopie.
 
-Vorgabe bis zu deiner Antwort: **(a)** (hält T-16 ein). Empfehlung: **(a)**. (b) und (c) bleiben im eigenen
-Puffer, also nichts vor dem Einschalten; sie kosten aber eigenen Code für einen seltenen Fall.
+**Entschieden am 28. November 2026: (a)** (E-28-37 (a); hält T-16 ein). (b) und (c) sind verworfen: Sie blieben
+im eigenen Puffer, also nichts vor dem Einschalten, kosteten aber eigenen Code für einen seltenen Fall.
 
 ## 15. Abdeckung
 
@@ -516,7 +520,7 @@ Puffer, also nichts vor dem Einschalten; sie kosten aber eigenen Code für einen
 |---|---|---|---|
 | LTV-007.01 | Timeshift je Zuschauer getrennt | 1, 2, 3 | spezifiziert (T-10) |
 | LTV-007.02 | Puffer beginnt beim Einschalten | 2, 4 | spezifiziert |
-| LTV-007.03 | eigener Puffer je Zuschauer | 1.1, 3, 8 | spezifiziert; Speicherform `04` F-8 |
+| LTV-007.03 | eigener Puffer je Zuschauer | 1.1, 3, 8 | spezifiziert; Speicherform E-28-36 (a) |
 | LTV-007.04 | Pause | 2, 6, 12 | spezifiziert |
 | LTV-007.05 | Zurückspulen im Puffer | 2, 6, 12 | spezifiziert; nahtlos mit Umwandlung: `05` M-9 |
 | LTV-007.06 | Vorspulen bis Live, nicht darüber | 2, 11 | spezifiziert |
@@ -525,8 +529,8 @@ Puffer, also nichts vor dem Einschalten; sie kosten aber eigenen Code für einen
 | LTV-007.09 | Beenden räumt temporäre Dateien auf | 2, 13 | spezifiziert |
 | LTV-007.10 | Höchstdauer einstellbar | 3.3, 9 | spezifiziert; Vorgabe O-1 |
 | LTV-007.X-01 | kein gemeinsames Archiv | 1.1 | spezifiziert |
-| LTV-007.11 | kein Zurückspulen vor das Einschalten | 1.1, 4 | spezifiziert; Lage der Grenze `04` F-7 |
-| LTV-007.12 | Startpuffer getrennt | 1, 1.1 | spezifiziert in `05` Abschnitt 3.7 |
+| LTV-007.11 | kein Zurückspulen vor das Einschalten | 1.1, 4 | spezifiziert; Lage der Grenze E-28-35 (a) |
+| LTV-007.12 | Startpuffer getrennt | 1, 1.1 | spezifiziert in `05` Abschnitt 3.7; nur im Arbeitsspeicher (E-28-10 (b)) |
 | LTV-007.13 | Startpuffer kein Archiv | 1.1 | spezifiziert in `05` Abschnitt 3.7 |
 | LTV-007.14 | Timeshift verändert den Eingangsstrom nicht | 2, 6 | spezifiziert (T-8) |
 
@@ -598,3 +602,18 @@ Fassung 2 → 3 (Schlussbereinigung nach den Reviews 4, 5 und 6; Grundlage `04` 
 - Abschnitt 13: Zustände «Startet» (drei Fristen des Starts, RB-02) und «Quelle weg»; Zuordnung zu `08` `state`
   (RB-12); Ende durch Quelle entfernt und Tokenablauf eines deaktivierten Senders.
 - Letzte Angleichung: Safari und iPhone «vorgesehen, aber ungeprüft» (Abschnitt zu den Clients; `20` E-28-12).
+
+Fassung 3 → 4 (28. November 2026, Nachzug der Antworten E-28-04, -10, -12, -35, -36, -37 und -38):
+
+- Kopf: Fassung 4; die Fragen sind beantwortet, beschrieben ist die gewählte Variante; «Konzept freigegeben» und
+  «Baufreigabe» stehen weiter aus.
+- Begriffe, Abschnitt 4: Ring und Anlauf immer im Arbeitsspeicher, nur die Grösse einstellbar (E-28-10 (b),
+  Abweichung vom Auftrag auf Marcos Wort zu LTV-019 Punkt 1); der Ort des Sitzungspuffers bleibt wählbar.
+- Abschnitte 1, 4, 3.1: Rückspulgrenze am Tastendruck entschieden (E-28-35 (a)).
+- Abschnitte 8, 9: eigene Kopie je Sitzung, keine Obergrenze gleichzeitiger Sitzungen mit Zeitversatz
+  (E-28-36 (a)).
+- Abschnitte 7, 14.3: F-1 entschieden (E-28-37 (a)).
+- Abschnitt 2: Rückfrage beim Senderwechsel aus dem Zeitversatz (E-28-38 (B)).
+- Abschnitt 6: Umwandlung nur mit Sperre entschieden (E-28-04 (b)).
+- Abschnitt 11: Safari, iPhone, iPad gebaut, nicht geprüft und nicht zugesagt, Hinweis im Release-Text, V-3
+  nachgeholt (E-28-12 (b)).

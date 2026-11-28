@@ -1,6 +1,6 @@
 # Konzept 28 · EPG und Programmzeitschrift
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
 
 > **Kurz gesagt.** Slouchcat liest Programmdaten aus XMLTV-Dateien (Upload), XMLTV-Adressen und dem
 > `xmltv.php` einer Xtream-Quelle, gepackt oder ungepackt. Jeder Sender hat **genau eine** EPG-Quelle. Der
@@ -9,9 +9,11 @@ Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nich
 > Sender und Zeitfenster in kurzen Transaktionen. Ein Fehler lässt den alten Stand stehen; die Wiedergabe
 > hängt nie an Programmdaten. Fehlende Angaben bleiben leer, Abgeleitetes ist als «abgeleitet» markiert.
 > Aufnahmen und Erinnerungen verweisen nicht auf Datenbankzeilen, sondern speichern die Merkmale der Sendung
-> und finden sie nach jedem Import wieder, aber nur bei genau einem Kandidaten. **Tragende Empfehlung:** Die
-> Programmdaten liegen in einer **eigenen SQLite-Datei**, die nicht gesichert wird (F-1). Drei offene Fragen
-> an Marco (F-1, F-2, F-4; F-3 ist in `03` F-3 aufgegangen), 13 offene Punkte, 12 Messpunkte.
+> und finden sie nach jedem Import wieder, aber nur bei genau einem Kandidaten. **Tragender Entscheid:** Die
+> Programmdaten liegen in einer **eigenen SQLite-Datei**, die nicht gesichert wird (F-1). Die Fragen F-1 bis F-4
+> hast du am 28. November 2026 beantwortet (E-28-24 (a), E-28-26 (a), E-28-22 (a), E-28-25 (a)); EPG-Adressen im
+> Heimnetz sind mit festen Zielen erlaubt. 12 offene Punkte (O-8 entschieden), 12 Messpunkte. «Konzept freigegeben» und
+> «Baufreigabe» stehen weiter aus.
 
 Dieses Dokument ändert keinen Code. Alles hier ist **spezifiziert**, nichts ist gebaut. Das Schema steht
 **nur** in `07-datenmodell.md` (Abschnitt 13 hier verweist darauf); Schnittstellen nur in `08-api.md`; Zahlen
@@ -34,7 +36,8 @@ zu Grenzen nach `04-architektur.md` Abschnitt 14 und `12-sicherheit.md` Abschnit
     4.3: LS-01 «ohne Programmteile»). `getLiveNowNext` und `now=true` kommen mit Stufe 2 (`08` 2).
   - **2:** alles, was unten nicht einer anderen Stufe zugeordnet ist: Quellen, Import, Zuordnung, Raster, jetzt/danach,
     Details, Suche, Bilder, Erinnerungen samt Wiederfinden, eigene Datei `epg.db`.
-  - **H:** EPG-Adressen im Heimnetz mit festen Zielen, nur wenn F-4 (a) gilt.
+  - **H:** EPG-Adressen im Heimnetz mit festen Zielen (F-4 (a), entschieden am 28. November 2026, E-28-25 (a));
+    die Form der Ziele steht vor Stufe 2 fest (`07` 3.2), gebaut wird sie in Stufe H.
   - **5:** Aufnahme aus dem Programm (LTV-005.18) und Anpassung geplanter und laufender Aufnahmen
     (LTV-005.26) über `livetv.epg.reconcile`.
   - **6:** Folgenerkennung für Serienaufnahmen (Abschnitt 7).
@@ -56,7 +59,7 @@ zu Grenzen nach `04-architektur.md` Abschnitt 14 und `12-sicherheit.md` Abschnit
 | Komprimierte XMLTV-Dateien | gzip, zip, bzip2 nach Magic Bytes | 2.2 | 2 |
 | Mehrere EPG-Quellen | beliebig viele Quellen mit Reihenfolge; je Sender genau eine | 2.1, 5 | 2 |
 | Manuelle Senderzuordnung | Administrator wählt EPG-Kanal je Sender | 5.3 | 2 |
-| Automatische Senderzuordnung | nur über Kennungen; Namen nur als Vorschlag (F-2) | 5.1, 5.2 | 2 |
+| Automatische Senderzuordnung | nur über Kennungen; Namen nur als Vorschlag (F-2, E-28-26 (a)) | 5.1, 5.2 | 2 |
 | Automatische Aktualisierung | Zeitplan je Quelle, bedingter Abruf | 2.5, 11 | 2 |
 | Aktuelle Sendungen | «läuft jetzt» je Sender (in 1a/1b ohne Programmfelder) | 8.2 | 2 |
 | Kommende Sendungen | «als Nächstes», Raster, Sendungsliste je Sender | 8.1, 8.2 | 2 |
@@ -64,7 +67,7 @@ zu Grenzen nach `04-architektur.md` Abschnitt 14 und `12-sicherheit.md` Abschnit
 | Sendungsbeschreibungen | `desc`, gekappt | 4, 8.3 | 2 |
 | Verfügbare Sendungsbilder | `icon` der Sendung, nur über den Server | 9 | 2 |
 | Kategorien | Senderkategorien aus LTV-006 (Senderverwaltung) und `category` der Sendung | 8.5 | 2 |
-| Genres | `category` der Sendung, wie geliefert (Auslegung, O-8) | 8.5 | 2 |
+| Genres | `category` der Sendung, wie geliefert (O-8, entschieden mit E-28-18 (a)) | 8.5 | 2 |
 | Senderübergreifende Programmsuche | FTS5 über Titel und Untertitel | 8.4 | 2 |
 | Konfigurierbarer EPG-Vorschauzeitraum | global, Vorgabe 7 Tage | 2.6 | 2 |
 | Elektronische Programmzeitschrift | Raster Sender × Zeit, seitenweise | 8.1 | 2 |
@@ -94,7 +97,8 @@ zu Grenzen nach `04-architektur.md` Abschnitt 14 und `12-sicherheit.md` Abschnit
   Bibliothek, keine Bilder oder Beschreibungen von TMDB/TVDB, keine Anzeige «hast du schon gesehen»
   (LTV-005; Ausschlussliste «Automatische Übernahme in Film- und Serienbibliotheken»).
 - **Kein Altersfilter aus EPG-Daten**: `rating` aus XMLTV wird weder für Sichtbarkeit noch für Sperren
-  verwendet und in Stufe 2 nicht gespeichert (LTV-015, A-2 in `02-grundsatzentscheide.md`).
+  verwendet, in Stufe 2 nicht gespeichert und nie angezeigt (LTV-015, A-2 in `02-grundsatzentscheide.md`;
+  entschieden am 28. November 2026, E-28-28 (A)).
 - **Nichts erfinden**: kein Auffüllen von Lücken, kein geschätztes Ende der letzten Sendung, keine erratene
   Zeitzone, kein Platzhalterbild, keine aus dem Titel erratene Staffel/Folge.
 - **Kein Catch-up**: vergangene Sendungen sind Information, nie abspielbar (LTV-013).
@@ -111,7 +115,7 @@ zu Grenzen nach `04-architektur.md` Abschnitt 14 und `12-sicherheit.md` Abschnit
 | Art | Woher die Daten kommen | Aktualisierung | Netz |
 |---|---|---|---|
 | `file` | Upload einer Datei in der Verwaltung | nur durch neuen Upload | keins |
-| `url` | Adresse, die der Administrator einträgt | Intervall je Quelle | eigener geprüfter Dialer der Quelle (3.2); Heimnetz nur mit festen Zielen nach F-4 (Stufe H) |
+| `url` | Adresse, die der Administrator einträgt | Intervall je Quelle | eigener geprüfter Dialer der Quelle (3.2); Heimnetz nur mit festen Zielen dieser EPG-Quelle (E-28-25 (a), Stufe H) |
 | `xtream` | `xmltv.php` der Xtream-Eingangsquelle, mit deren Zugangsdaten; Adresse nur aus dem vom Administrator eingetragenen Host gebaut (`04` 10.5) | Intervall je Quelle | wie die Xtream-Quelle selbst, mit deren festen Zielen (`04` T-5, `12` 4.3) |
 
 Regeln:
@@ -277,7 +281,8 @@ sequenceDiagram
   `04` T-5 und `12` 4.1 (SM-01): die aufgelöste Adresse wird bei **jeder** Verbindung geprüft, auch nach
   Weiterleitungen und bei DNS-Rebinding (Prüfung gebaut als `RefuseLocal`, `internal/netguard/netguard.go:73-82`);
   öffentliche Adressen sind erlaubt, eine lokale nur, wenn sie in den **festen Zielen dieser EPG-Quelle** liegt
-  (F-4, Stufe H; Tabelle `live_net_targets` in `07` 3.11). Kein Proxy aus der Umgebung; höchstens 5
+  (LTV-Q-10.66, E-28-25 (a), Stufe H; `live_net_targets.epg_source_id` in `07` 3.2). Ändert oder entzieht der Administrator
+  ein Ziel, bricht ein laufender Abruf dieser Quelle ab. Kein Proxy aus der Umgebung; höchstens 5
   Weiterleitungen; nur `http`/`https` (Muster `internal/fetch/fetch.go:46-53`).
 - **Nie der ungeprüfte Client:** `netguard.NewClients` baut neben dem geprüften auch einen Client **ohne**
   Prüfung (`internal/netguard/netguard.go:94-110`), und `Clients.For` gibt ihn bei lokalem Host heraus
@@ -410,7 +415,7 @@ sichtbar (Spalte `flags`, `07` 3.7). Nie aufgefüllt: Lücken, Beschreibungen, B
 | Steuerzeichen, die XML 1.0 verbietet (häufig in Anbieter-Dateien, Annahme) | vor dem Decoder entfernen (ausser Tab, LF, CR), zählen | – |
 | HTML-Entitäten wie `&nbsp;` | feste Tabelle `xml.HTMLEntity` wie beim Podcast-Parser (gebaut `internal/feed/feed.go:95`) | – |
 | Überlange Felder | kappen: Titel/Untertitel 500 Zeichen (wie `feed.MaxTitle`, `internal/feed/feed.go:35`), Beschreibung 4'000 (wie `feed.MaxDescription`, `:29`), Adressen 2'048 Bytes (wie `feed.MaxURL`, `:36`; längere werden verworfen), höchstens 10 Kategorien | – |
-| `previously-shown`, `new` | `new` als «Neu» anzeigen, wenn vorhanden. Fehlen von `previously-shown` heisst **nicht** «neu» (Beleg DTD, R4 §1.1); Slouchcat zeigt nie «Wiederholung», wenn die Quelle es nicht sagt | – |
+| `previously-shown`, `new` | `new` als «Neu» anzeigen, wenn vorhanden (`is_new`); `previously-shown` wird ab Stufe 6 als `is_rerun` gespeichert, für «nur Erstausstrahlungen» einer Serienregel (E-28-53 (B), `07` 3.7, 3.9). Fehlen von `previously-shown` heisst **nicht** «neu» (Beleg DTD, R4 §1.1); Slouchcat zeigt nie «Wiederholung», wenn die Quelle es nicht sagt | – |
 | `date` | ist das Produktionsjahr, nicht das Sendedatum (DTD); nur als «Jahr» anzeigen | – |
 
 Der Importbericht je Lauf zählt jede Regel (verworfen, abgeleitet, Überlappungen, Dubletten, unbekannte
@@ -437,11 +442,12 @@ denselben EPG-Kanal haben (HD und SD desselben Programms). Stufen, erster Treffe
 
 Die Vorschläge der Stufen 3 bis 5 liegen in `epg_suggestions` (`07` 3.7), nach jedem Import neu berechnet.
 
-**Schwelle [Empfehlung]:** Automatisch nur bei einer **Kennung** (Stufe 1, 2), nie bei einem Namen. Begründung:
+**Schwelle [spezifiziert, entschieden am 28. November 2026, E-28-26 (a)]:** Automatisch nur bei einer **Kennung**
+(Stufe 1, 2), nie bei einem Namen. Begründung:
 «keine falschen stillen Treffer». Ein Namenstreffer kann falsch sein, obwohl er eindeutig aussieht (gleicher
 Name in zwei Ländern, «+1»-Sender, Regionalfenster). Damit Namensvorschläge trotzdem wenig Arbeit machen: eine
 Sammelbestätigung «alle eindeutigen Namensvorschläge (Rang 90) übernehmen», nach Sichtprüfung in einer Liste.
-Ob Rang 90 doch automatisch zuordnen soll: F-2.
+Rang 90 ordnet nicht automatisch zu (F-2, entschieden: E-28-26 (a)); die Sammelbestätigung bleibt.
 
 **Normalisierung (nur für den Vergleich; der Anzeigename bleibt) [Empfehlung aus R4 §3.2]:** Unicode NFKD,
 Akzente weg, Kleinschreibung; Klammern und Satzzeichen → Leerzeichen; Qualitätsmarken als eigenes Wort entfernen
@@ -596,9 +602,8 @@ flowchart TD
 - Sendungsseite: «Staffel 2, Folge 5» (Stufe A) oder der `onscreen`-Text; fehlt beides: nichts.
 - Beim Anlegen einer Serienaufnahme: Hat die gewählte Sendung kein zuverlässiges Merkmal (Stufe A/B), steht dort:
   «Slouchcat kann bei dieser Sendung Folgen nicht unterscheiden. Jede passende Ausstrahlung wird aufgenommen.»
-  Das ist die Vorgabe (a) von `03` F-8 (`20` E-28-52); sie gilt bis zu deiner Antwort dort. Eine Zusatzregel «höchstens eine
-  je Tag» bietet dieses Dokument **nicht** an (Fassung 1 tat es; das war Variante (b) von `03` F-8, die der
-  Auftrag nicht nennt). Wählst du dort (b) oder (c), folgt dieser Satz.
+  Das ist Variante (a) von `03` F-8, entschieden am 28. November 2026 (E-28-52 (a)). Eine Zusatzregel «höchstens
+  eine je Tag» gibt es **nicht** (Variante (b), verworfen).
 - In «Geplante Aufnahmen» je erzeugter Aufnahme: «übersprungen: Folge schon aufgenommen (S2 F5)» oder «Folge
   nicht identifizierbar».
 
@@ -609,7 +614,11 @@ Suchwort (Ausschlussliste «suchwortbasierte automatische Aufnahmen»). Sie wäh
 normalisiertem Titel** (vollständige Gleichheit, kein Teilwort, kein ähnlicher Titel) auf dem gewählten Sender
 oder, wenn das Profil es wählt, auf allen seinen Sendern. Das ist die Auswahl, die der Benutzer ausdrücklich
 trifft; eine Titelähnlichkeit als Automatik gibt es nicht. Titelzusätze wie «(Wh.)» verhindern einen Treffer;
-das wird nicht wegnormalisiert (O-10).
+das wird nicht wegnormalisiert (O-10). Zusätzlich kann das Profil die Auswahl einschränken (LTV-008.28; entschieden am
+28. November 2026, E-28-53 (B); `07` 3.9, `11` 2.1): auf ein **Zeitfenster** des Beginns, auf **Wochentage** und
+auf **«nur Erstausstrahlungen»**. Letzteres lässt nur Sendungen weg, die die Quelle als Wiederholung kennzeichnet
+(`previously-shown`, Abschnitt 4); kennzeichnet ein Sender nie, sperrt die Oberfläche den Schalter mit Hinweis.
+Diese Filter sind eine Wahl des Profils, kein Suchwort und keine Ähnlichkeit.
 
 ---
 
@@ -678,11 +687,12 @@ und «Programmdaten vom …». Vergangene Sendung: ohne Abspielen. Nicht mehr au
   und ein Einfügen im Index (R4 §4.4, Beleg FTS5 «delete command»). Anteil verschiedener Titel: Annahme 10 bis
   30 % der Zeilen; zu messen M-6.
 - Die FTS-Tabelle der Bibliothek (`search_docs`, CHECK `kind`) wird **nicht** erweitert; Live-TV taucht in der
-  Bibliothekssuche nie auf (A-2).
+  Bibliothekssuche nie auf (A-2). Die Programmsuche gibt es nur im Live-TV-Bereich (entschieden am 28. November
+  2026, E-28-23 (a)).
 
 ### 8.5 Kategorien und Genres
 
-**[spezifiziert, Auslegung O-8]**
+**[spezifiziert; O-8 entschieden am 28. November 2026, E-28-18 (a)]**
 
 - **Kategorien** im Sinn von LTV-006 sind Senderkategorien der Senderverwaltung (`15-administration.md`).
 - **Genres** einer Sendung sind die `category`-Werte der XMLTV-Datei, **so wie geliefert** (Freitext ohne festes
@@ -690,7 +700,8 @@ und «Programmdaten vom …». Vergangene Sendung: ohne Abspielen. Nicht mehr au
   als Text in der Sendungszeile; angezeigt auf Sendungsseite und Raster.
 - **Filter:** im Raster und in den Suchtreffern über die geladenen Zeilen. Eine eigene Genre-Liste mit
   Übersetzung oder Zusammenfassung («Movie», «Spielfilm», «Film») baut Slouchcat nicht, weil das eine Zuordnung
-  wäre, die die Quelle nicht liefert (O-8).
+  wäre, die die Quelle nicht liefert (O-8). Die Senderkategorien sind dagegen eine feste, übersetzte Liste
+  (E-28-18 (a), `07` 3.3).
 
 ### 8.6 Mengengerüst [Annahme mit Rechenweg]
 
@@ -721,13 +732,13 @@ während des Imports; nach dem Import ein `PRAGMA wal_checkpoint(TRUNCATE)` [Emp
 **XML-Mengen (Download):** R4 §4.1 rechnet 84 MB roh / 8–10 MB gzip für 500 Sender × 7 Tage und bis 3,4 GB roh
 für 10'000 × 14 Tage (Annahme). Die Grenzen in Abschnitt 12 sind darauf ausgelegt.
 
-### 8.7 Tragender Entscheid: eigene SQLite-Datei für Programmdaten (F-1)
+### 8.7 Tragender Entscheid: eigene SQLite-Datei für Programmdaten (F-1, entschieden: E-28-24 (a))
 
 Heute gibt es genau eine Datenbankdatei (gebaut `internal/store/store.go:1-9`). Vor jeder Migration schreibt der
 Server eine Kopie mit `VACUUM INTO` und behält 5 davon (gebaut `internal/store/migrate.go:19`, `:116`); die
 manuelle Sicherung packt die ganze Datei ins Archiv (gebaut `internal/admin/backup.go:33-40`).
 
-| | **A: eigene Datei `epg.db` (Empfehlung)** | B: alles in `slouchcat.db` |
+| | **A: eigene Datei `epg.db` (gewählt)** | B: alles in `slouchcat.db` (verworfen) |
 |---|---|---|
 | Sicherung | EPG nie in Sicherung und `VACUUM INTO`; Archiv und 5 Migrationskopien bleiben klein | 5 Kopien × EPG (bei 600 MB: 3 GB zusätzlich) im Konfigurationsordner; jede Migration und Sicherung dauert länger |
 | Schreiben | eigene Schreibverbindung; der Import hält Fortschritt, Leases, Sitzungen nie auf | teilt die eine Schreibverbindung; Pausen nötig, Risiko für `busy_timeout` |
@@ -738,7 +749,7 @@ manuelle Sicherung packt die ganze Datei ins Archiv (gebaut `internal/admin/back
 | Aufwand im Bau | zweiter Pool in `store`, eigenes sqlc-Paket (`epgq`) mit `depguard`-Riegel wie `certq`/`wishq`, Prüfung «nicht auf Netzlaufwerk», Neuaufbau-Logik | keiner |
 | Nach Wiederherstellung einer Sicherung | Programmdaten fehlen, bis die Quellen neu importiert sind; Uploads müssen neu hochgeladen werden, wenn auch der Cache weg ist | alles da, aber veraltet |
 
-**Empfehlung A.** Programmdaten sind fremde, flüchtige, wiederbeschaffbare Daten, mengenmässig ein Vielfaches
+**Gewählt ist A** (entschieden am 28. November 2026, E-28-24 (a)). Programmdaten sind fremde, flüchtige, wiederbeschaffbare Daten, mengenmässig ein Vielfaches
 der restlichen Datenbank. Sie gehören zum Cache, nicht zu den Daten des Haushalts. Was der Haushalt pflegt
 (Quellen, Zuordnungen, Erinnerungen, Planungen, Einstellungen), bleibt in `slouchcat.db` und damit in der
 Sicherung.
@@ -748,7 +759,8 @@ Sicherung.
   `internal/store/store.go:35`), nimmt Slouchcat `<config>/live-epg.db`. Auch dort ist sie nicht in der
   Sicherung, weil diese nur `slouchcat.db` kopiert (`internal/admin/backup.go:33-40`).
 - **Regel 5** (Migrationen nur vorwärts) gilt weiter für `slouchcat.db`. Für `epg.db` gilt «Neuaufbau statt
-  Migration». Das braucht einen ADR; `18` 4.4 sieht dafür ADR 0049 in Stufe 2 vor (O-12).
+  Migration». Das braucht einen ADR; `18` 4.4 sieht dafür ADR 0049 in Stufe 2 vor (O-12; der Inhalt ist mit
+  E-28-24 (a) entschieden, geschrieben wird der ADR mit dem Bau).
 - **Variante C (verworfen):** je Quelle eine eigene Datei, bei jedem Import neu gebaut und atomar ausgetauscht.
   Sauberer Tausch, aber Rückschau-Daten müssten in jede neue Datei mitkopiert werden, und Raster und Suche
   müssten über viele Dateien laufen. Zu viel für ein Homelab.
@@ -769,7 +781,7 @@ Sicherung.
   `12` O-11); nur ein gültiges Bild geht an die Skalierung. Dem `Content-Type` wird nicht vertraut.
 - **Wann:** beim ersten Aufruf der Sendungsseite, nicht beim Import [Empfehlung]: höchstens 4 Abrufe gleichzeitig,
   gleiche Adresse nur einmal (Prüfsumme der Adresse als Schlüssel). Das Raster zeigt keine Sendungsbilder, nur
-  Senderlogos (LTV-006).
+  Senderlogos (LTV-006; entschieden am 28. November 2026, E-28-27 (A)).
 - **Aufbereitung und Ablage** wie bei den Radio-Logos: skalieren in wenige Breiten, WebP/PNG, unter
   `<cache>/images/live/epg/<prüfsumme>/` (Muster gebaut `internal/radio/logo.go:36-41`). Obergrenze des Ordners
   Vorgabe 2 GiB (Annahme), älteste zuerst weg. Der Aufräumjob löscht Bilder, auf die keine Sendung mehr verweist.
@@ -817,10 +829,10 @@ das ist gestrichen. `14` LD-05 nennt andere Stufen (0, 2, 5, 10, 15); massgeblic
 - **Web-Push und Push an die Handy-App:** über ein neues Ereignis `live_reminder` (CHECK in `deliveries.event`
   neu bauen wie in `00084`); Zustellung als Job `notify.deliver` (gebaut `internal/notify/dispatch.go:68-75`).
   Die Handy-App bekommt Push über den Weiterleitungsdienst wie heute (ADR 0044).
-- **Kanäle nach `03` F-3 (Empfehlung a):** Glocke des Profils **und** die Kanäle des Kontos mit Profilpräfix;
-  je Ereignisart ein Schalter in den bestehenden Kontoeinstellungen (`getMyChannels`, `updateMyChannel`, `08`).
-  Profile mit PIN: externe Meldungen ohne Sendungs- und Sendertitel (`03` DR-05). Vorgabe für neue Konten: Push an, E-Mail
-  und Telegram aus [Empfehlung dieses Dokuments, bis `03` F-3 entschieden ist].
+- **Kanäle (entschieden am 28. November 2026, E-28-22 (a), `03` F-3):** Glocke des Profils **und** die Kanäle des
+  Kontos mit Profilpräfix; je Ereignisart ein Schalter in den bestehenden Kontoeinstellungen (`getMyChannels`,
+  `updateMyChannel`, `08`). Profile mit PIN: externe Meldungen ohne Sendungs- und Sendertitel (`03` DR-05).
+  Werkszustand für neue Konten: Push an, E-Mail und Telegram aus [Empfehlung dieses Dokuments].
 - **Dringlichkeit:** Der Server sendet Web-Push immer mit `UrgencyNormal` (gebaut
   `internal/notify/push/push.go:174`); Android darf solche Meldungen verzögern (ADR 0044). Ob Erinnerungen `high`
   bekommen: O-6, Verzögerung messen M-8.
@@ -835,7 +847,7 @@ mit dem Präfix «[Profilname]» (gebaut `internal/notify/dispatch.go:104-110`).
 
 Folge für Erinnerungen: Die Glocke ist privat je Profil; Push, E-Mail und Telegram sieht jeder, der die Geräte
 oder Postfächer des Kontos sieht, mit Profilname und Sendungstitel (bei PIN-Profilen ohne Titel, `03` DR-05). Die Frage
-dazu steht in `03` F-3; F-3 dieses Dokuments verweist dorthin.
+dazu (`03` F-3, hier F-3) ist entschieden am 28. November 2026 (E-28-22 (a)).
 
 ### 10.5 Verschobene Sendung, Ablauf
 
@@ -898,7 +910,7 @@ gross, weil jeden Tag gleich viel nachkommt; Annahme).
 | Riesige Datei | höchstens 1 GiB gepackt beim Abruf und beim Upload; Upload nur durch Administratoren, eigene Grenze in `largeBodies` (`internal/api/limits.go:33-44`) |
 | Parser-Zeit, Erschöpfung | 30 min je Import über `context`; ein Import zur Zeit (Pool `epg` mit 1 Worker); Speicher O(Stapel), nicht O(Datei) |
 | Unbekannter Zeichensatz | Liste erlaubter Zeichensätze (Abschnitt 4), sonst Abbruch |
-| SSRF (Server fragt im Auftrag einer fremden Adresse im Heimnetz an) | Dialer je Quelle (3.2; `12` 4.1, SM-01): Prüfung der aufgelösten Adresse bei jeder Verbindung und Weiterleitung, kein Proxy aus der Umgebung, nie der ungeprüfte Client von `NewClients`; Heimnetz nur über feste Ziele einer vom Administrator eingetragenen `url`-Quelle (F-4, Stufe H); nie für `url-tvg` aus Listen, nie für Bilder |
+| SSRF (Server fragt im Auftrag einer fremden Adresse im Heimnetz an) | Dialer je Quelle (3.2; `12` 4.1, SM-01): Prüfung der aufgelösten Adresse bei jeder Verbindung und Weiterleitung, kein Proxy aus der Umgebung, nie der ungeprüfte Client von `NewClients`; Heimnetz nur über feste Ziele einer vom Administrator eingetragenen `url`-Quelle (E-28-25 (a), Stufe H); nie für `url-tvg` aus Listen, nie für Bilder |
 | Zugangsdaten in Adressen | Xtream-Adressen tragen Benutzername und Passwort: nie loggen, Fehler nur mit Schema und Host (`netguard.Clean`), Parameter in die Redaction-Liste (Regel 10) |
 | Fremde Bild-Adressen | nur über den Server, Grenzen aus Abschnitt 9, nie Heimnetz, Inhalt muss sich als Bild entschlüsseln lassen |
 | Feldinhalte | gekappt (Abschnitt 4); Beschreibungen sind Text, der Client zeigt sie nie als HTML |
@@ -916,7 +928,7 @@ Entwurfsentscheide, die aus diesem Dokument kommen.
 | EPG-Quellen, Importberichte, Zuordnung Sender ↔ EPG-Kanal (`live_epg_sources`, `live_epg_imports`, `live_channel_epg`) | 3.5 | `slouchcat.db` |
 | Erinnerungen (`live_reminders`) | 3.6 | `slouchcat.db` |
 | Globale Werte Vorschau, Rückschau, Sendungsbilder, «Aufnahmen folgen dem EPG» (`live_config.epg_days`, `epg_lookback_hours`, `epg_images`, `dvr_follow_epg`) | 3.1 | `slouchcat.db` |
-| Feste Ziele im Heimnetz einer EPG-Quelle (`live_net_targets.epg_source_id`, nur nach F-4 (a)) | 3.11 | `slouchcat.db` |
+| Feste Ziele im Heimnetz einer EPG-Quelle (`live_net_targets.epg_source_id`, E-28-25 (a); Tabelle in Stufe H) | 3.2 | `slouchcat.db` |
 | Spaltengruppe «Programmverweis (P)» | 3.10 | `slouchcat.db` |
 | EPG-Kanäle, Sendungen, Titelwörterbuch mit FTS5, Zwischentabelle, Bilderzustand, Zuordnungsvorschläge (`epg_channels`, `epg_programmes`, `epg_titles`, `epg_titles_fts`, `epg_stage`, `epg_images`, `epg_suggestions`) | 3.7 | `epg.db` |
 | Neubau `notifications` (Art `live_reminder`) und `deliveries` (Ereignis `live_reminder`) | 11.2 | `slouchcat.db` |
@@ -982,16 +994,17 @@ einem Generator, Marcos echte Dateien nur lokal.
 | O-5 | XMLTV-Datei aus einem Ordner (WebGrab+Plus auf dem NAS), nur über `paths` (Regel 4) und registrierte Wurzeln | nach Stufe 2 |
 | O-6 | Erinnerungen mit Web-Push-Dringlichkeit `high` (heute immer `UrgencyNormal`) | nach M-8 |
 | O-7 | HD- und SD-Sender auf demselben EPG-Kanal: Serienregel und Doppelaufnahmen | `11-dvr.md` |
-| O-8 | Auslegung «Kategorien» = Senderkategorien, «Genres» = `category` wie geliefert; keine eigene Genre-Liste. Bestätigung durch Marco über `20-offene-entscheidungen.md` | Freigabe Konzept |
+| O-8 | **entschieden** am 28. November 2026 (E-28-18 (a)): «Kategorien» = Senderkategorien aus einer festen, übersetzten Liste, «Genres» = `category` wie geliefert; keine eigene Genre-Liste | – |
 | O-9 | Bedeutung von `tvg-shift` (Stunden, Vorzeichen) bei echten Listen | M-12 |
 | O-10 | Titelzusätze wie «(Wh.)», «- Folge 3» im Titel: verhindern Serientreffer; bewusst nicht wegnormalisiert | nach M-12 |
 | O-11 | Beschreibung in die Programmsuche aufnehmen (Grösse, Nutzen) | nach M-6 |
-| O-12 | ADR 0049 «Programmdaten in eigener, nicht gesicherter Datei; Neuaufbau statt Migration» (`18` 4.4) | mit F-1, Stufe 2 |
+| O-12 | ADR 0049 «Programmdaten in eigener, nicht gesicherter Datei; Neuaufbau statt Migration» (`18` 4.4); Inhalt entschieden (E-28-24 (a)), nur der ADR selbst steht aus | Bau Stufe 2 |
 | O-13 | Anzeige-Zeitzone für E-Mail und Telegram (Server-TZ oder Profil); Geräte zeigen ihre eigene | `14-oberflaeche.md` |
 
 ### 14.3 Fragen an Marco (F-n)
 
-**Grundregel.** Ohne Marcos Antwort auf eine offene Frage gilt die wortlauttreue Vorgabe seines Auftrags, bei Sicherheitsfragen die sichere; die Empfehlung des Konzepts gilt erst mit seiner Antwort.
+**Stand:** Marco hat alle vier Fragen am 28. November 2026 beantwortet (`20`, Abschnitt «Deine Antworten vom
+28. November 2026»). Der Text bleibt als Herleitung stehen; massgeblich ist die Zeile «Entschieden».
 
 **F-1 · Programmdaten in eigener Datei, nicht in der Sicherung?** → `20` E-28-24
 - Problem: Programmdaten können ein Vielfaches der heutigen Datenbank ausmachen (8.6: 5'000 Sender × 7 Tage ≈
@@ -1003,7 +1016,7 @@ einem Generator, Marcos echte Dateien nur lokal.
   ist. Quellen, Zuordnungen, Erinnerungen und Aufnahmeplanungen sind immer gesichert.
 - (b) alles in einer Datei. Einfacher im Bau, nach einer Wiederherstellung sofort (veraltete) Daten. Folge:
   grosse Sicherungen, langsamere Updates, Import teilt sich die Schreibverbindung mit der Wiedergabe.
-- Vorgabe bis zur Antwort: (a) (`20` E-28-24).
+- **Entschieden am 28. November 2026: (a)** (E-28-24 (a)); (b) ist verworfen.
 
 **F-2 · Namensgleiche Sender automatisch zuordnen?** → `20` E-28-26
 - Problem: Viele Listen haben keine passende `tvg-id`; dann bleibt nur der Name. Ein eindeutiger Name kann
@@ -1012,11 +1025,11 @@ einem Generator, Marcos echte Dateien nur lokal.
   eindeutigen Vorschläge nach Durchsicht.
 - (b) eindeutiger Name ordnet automatisch zu, sichtbar markiert «automatisch (Name)». Weniger Arbeit, aber
   falsche Programme fallen erst beim Zuschauen auf.
-- Vorgabe bis zur Antwort: (a) (`20` E-28-26).
+- **Entschieden am 28. November 2026: (a)** (E-28-26 (a)); (b) ist verworfen.
 
 **F-3 · Wohin gehen Erinnerungen? — siehe `03` F-3.** → `20` E-28-22
-Die Frage ist in `03` F-3 aufgegangen (dort zusätzlich für die Meldungen der Aufnahmen). Dieses Dokument folgt
-bis zu deiner Antwort dort der Vorgabe (a) (`20` E-28-22; sie ist zugleich die Empfehlung): Glocke des Profils und Kanäle des Kontos mit Profilpräfix, PIN-Profile
+Die Frage ist in `03` F-3 aufgegangen (dort zusätzlich für die Meldungen der Aufnahmen). **Entschieden am
+28. November 2026: (a)** (E-28-22 (a)): Glocke des Profils und Kanäle des Kontos mit Profilpräfix, PIN-Profile
 ohne Titel (`03` DR-05). Variante (b) aus Fassung 1 (nur Glocke) steht dort als (b); dort (c) ist «eigene
 Kanaleinstellungen je Profil». Die Variante (c) aus Fassung 1 (Push nur an Geräte, deren letzte Anmeldung das
 Profil hatte) entfällt: Geräte kennen kein Profil, und `03` führt sie nicht.
@@ -1025,16 +1038,19 @@ Profil hatte) entfällt: Geräte kennen kein Profil, und `03` führt sie nicht.
 - Problem: Wer Programmdaten selbst erzeugt (zum Beispiel WebGrab+Plus auf dem NAS), stellt sie oft im Heimnetz
   bereit. Der Netzwächter sperrt das heute; A-3 und `04` T-5 erlauben Heimnetz-Ziele bisher nur für
   **Senderquellen**, und zwar als Liste fester Ziele, nicht als Schalter.
-- **(a) ja, mit festen Zielen je EPG-Quelle wie bei Senderquellen (Empfehlung).** Nur vom Administrator
+- **(a) ja, mit festen Zielen je EPG-Quelle wie bei Senderquellen (gewählt).** Nur vom Administrator
   eingetragen; beim Freigeben bestätigt er eine einzelne Adresse und einen einzelnen Port; ein kleines Netz oder ein
   Portbereich nur mit zweiter Bestätigung, höchstens /28 bzw. /124 und 16 Ports (`04` 14.9, `12` 4.5); jede Verbindung der Quelle wird an der wirklich angewählten Adresse geprüft, auch nach
   Weiterleitungen; Loopback, Link-Local, Metadaten-Adressen und die eigenen Adressen des Servers sind nie
-  freigebbar (`04` T-5, 10.9; Tabelle `live_net_targets` in `07` 3.11). Der ungeprüfte Client von
+  freigebbar (`04` T-5, 10.9; Tabelle `live_net_targets` in `07` 3.2). Der ungeprüfte Client von
   `netguard.NewClients` und `Clients.For` (`internal/netguard/netguard.go:94-110`, `:123-128`) wird nie
   verwendet (`12` O-9). Stufe H (`18` 4.6). Fassung 1 schlug einen Schalter je Quelle vor; das ist ersetzt.
-- (b) nein. Selbst erzeugte Programmdaten gehen dann nur über Upload (von Hand, ohne automatische Aktualisierung)
-  oder über eine öffentlich erreichbare Adresse.
-- **Vorgabe bis zur Antwort: (b)**, die sichere Variante (`20` E-28-25); (a) gilt erst mit Marcos Antwort.
+- (b) nein (verworfen). Selbst erzeugte Programmdaten gingen dann nur über Upload (von Hand, ohne automatische
+  Aktualisierung) oder über eine öffentlich erreichbare Adresse.
+- **Entschieden am 28. November 2026: (a)** (E-28-25 (a), Anforderung LTV-Q-10.66), wie empfohlen und abweichend von der früheren Vorgabe
+  (b). Die Ausnahme A-3 (Heimnetz) gilt damit auch für EPG-Quellen; die Form der Ziele steht vor Stufe 2 fest
+  (`07` 3.2: eine Tabelle `live_net_targets` mit Besitzer Senderquelle oder EPG-Quelle), gebaut wird sie in
+  Stufe H. Der Abruf von Sendungsbildern bleibt nur öffentlich (Abschnitt 9).
 
 ---
 
@@ -1115,3 +1131,11 @@ Fassung 2 (Konsolidierung 1, 28. November 2026). Quellen der Rückmeldungen: `RU
 - Restebereinigung nach Konsolidierung 1: Glocke verweist über `live_ref` wie `07` 3.11 (W-31); Fragen mit Verweis auf `20`.
 - Letzte Angleichung: F-4 (a) mit den festen Zielen aus `04` 14.9 und `12` 4.5 (Einzelziel, Netz höchstens /28, 16 Ports).
 - Fassung 3 (Gesamtreview, 29. November 2026): Grundregel und je Frage F-1 bis F-4 die «Vorgabe bis zur Antwort» aus `20`; F-4 baut bis zur Antwort Variante (b) (E-28-25), nicht (a); «gilt die Empfehlung» bei `03` F-8 durch «Vorgabe» ersetzt. Nach der Schlussprüfung (Review 7): Reststelle 5.
+- Fassung 4 (28. November 2026), Nachzug der Antworten E-28-18, -22, -23, -24, -25, -26, -27, -28, -52 und -53:
+  F-1 bis F-4 entschieden (E-28-24 (a), E-28-26 (a), E-28-22 (a), E-28-25 (a)); EPG im Heimnetz mit festen Zielen
+  gilt, Form vor Stufe 2 (`07` 3.2), gebaut in Stufe H, Ausnahme A-3 auf EPG-Quellen erweitert (Lesart, 2.1, 3.2,
+  12, 13, 14.3); O-8 entschieden (E-28-18 (a)), O-12 nur noch der ADR (E-28-24 (a)); Programmsuche nur im
+  Live-TV-Bereich (E-28-23 (a), 8.4); keine Sendungsbilder im Raster (E-28-27 (A), 9); Altersangaben nie angezeigt
+  (E-28-28 (A), 1.2); Serienfilter Zeitfenster, Wochentage, «nur Erstausstrahlungen» mit `previously-shown`
+  (E-28-53 (B), 4, 7.3); «Folgen nicht erkennbar» nach E-28-52 (a) (7.2). Offene Punkte: 12 (vorher 13).
+  «Konzept freigegeben» und «Baufreigabe» stehen weiter aus.

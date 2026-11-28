@@ -1,12 +1,13 @@
 # Konzept 28 · API
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
 
 Fassung 2 arbeitete Review 2 (`anhang/reviews/review-2-datenmodell-api.md`), `04` Fassung 3 und die Stufen aus
 `18-umsetzungsplan.md` ein (Abschnitt 10). Fassung 3 folgt `04` Fassung 4 (Abschnitt 14, Folgeänderungen 15.3),
-`12-sicherheit.md` Fassung 3 (wo strenger) und den Schlussreviews 4, 5 und 6 (Abschnitt 11). **Ohne deine Antwort
-gilt die wortlauttreue Vorgabe**, bei Sicherheitsfragen die sichere; ein Feld, das erst eine andere Variante
-bräuchte, steht nur als Hinweis «käme mit …», nie im Schema.
+`12-sicherheit.md` Fassung 3 (wo strenger) und den Schlussreviews 4, 5 und 6 (Abschnitt 11). Fassung 4 zieht
+deine Antworten vom 28. November 2026 nach (`20`, Abschnitt «Deine Antworten vom 28. November 2026»; Abschnitt 12):
+Beschrieben ist die **gewählte** Variante; eine verworfene steht höchstens als Hinweis, nie im Schema. Das ist noch
+nicht «Konzept freigegeben» und keine Baufreigabe.
 
 Dieses Dokument ist die **einzige Quelle** für die Schnittstellen von Live-TV: welche Operationen es gibt, wer sie
 aufrufen darf, was sie annehmen und liefern, welche Fehler sie melden und wie die Ströme ausgeliefert werden. Die
@@ -91,8 +92,10 @@ von einer Adresse nur Schema und Host (gebaut: `server/internal/netguard/netguar
 Spalten: **Recht** = zusätzlich nötiges Fachrecht (L = «Live-TV» wirksam, A = «Aufnahmen» wirksam, T = «Timeshift»
 wirksam, H = Hauptprofil, Adm = Administrator mit Hauptprofil). **Seite** = Kennung aus `14` (LS-, LD-) und `15`
 (LA-). **St.** = Stufe nach `18` 4.13. **Bin** = `http.Handler`. Alle Zuschauer-Operationen sind `scoped` mit
-`x-clients: [app, tv]`; alle Verwaltungs-Operationen `admin` ohne `x-clients`. In welcher Stufe die Apps die Seiten
-bekommen, regelt `18` Abschnitt 5 (Stufe «Apps»); der Vertrag ist ihnen voraus (`18` D-10).
+`x-clients: [app, tv]`; alle Verwaltungs-Operationen `admin` ohne `x-clients`. Jede Stufe liefert Web-App,
+TV-App und Handy-App (entschieden am 28. November 2026, E-28-01 (c)); die App-Ausgaben dürfen kurz nach dem
+Server-Release folgen, gehören aber zur Abnahme der Stufe. Darum nennt jede Zuschauer-Operation `[app, tv]` ab
+ihrer ersten Stufe, und die Verträglichkeitsregel für `x-clients` gilt ab dann (1.3, 7).
 
 ### 2.1 Sender und Favoriten
 
@@ -138,26 +141,26 @@ bekommen, regelt `18` Abschnitt 5 (Stufe «Apps»); der Vertrag ist ihnen voraus
 
 | Methode | Pfad | `operationId` | Zweck | Recht | Seite | St. |
 |---|---|---|---|---|---|---|
-| GET | `/live/recordings` | `listLiveRecordings` | eigene Aufnahmen (`view=library`) oder kommende Termine (`view=upcoming`), mit `profileId` die eines Profils mit Altersgrenze (LS-14) | L + A (mit `profileId`: H) | LS-08, LS-11 «Termine», «Manuell», LS-14 | 5 |
-| GET | `/live/recordings/usage` | `getLiveRecordingUsage` | Speicher des Kontos: eigenes Profil, übrige Profile, frei | L + A (oder H) | LS-08, LS-14 | 5 |
+| GET | `/live/recordings` | `listLiveRecordings` | eigene Aufnahmen (`view=library`) oder kommende Termine (`view=upcoming`), mit `profileId` die eines Profils mit Altersgrenze (LS-14; Termine nur lesend, E-28-43 (B)) | L + A (mit `profileId`: H; Aufnahmen auch ohne L, A-12) | LS-08, LS-11 «Termine», «Manuell», LS-14 | 5 |
+| GET | `/live/recordings/usage` | `getLiveRecordingUsage` | Speicher des Kontos: eigenes Profil, übrige Profile, frei | L + A (oder H, auch ohne L, A-12) | LS-08, LS-14 | 5 |
 | POST | `/live/recordings/preview` | `previewLiveRecording` | Zeiten, erwartete Grösse, Warnungen vor dem Speichern | L + A | LD-01, LD-03, LD-04, LD-07 | 5 |
 | POST | `/live/recordings` | `createLiveRecording` | Sofort-, Einzel- oder manuelle Aufnahme anlegen (idempotent) | L + A | LD-01, LD-03 (einmal), LD-04 | 5 |
-| GET | `/live/recordings/{recordingId}` | `getLiveRecording` | Detail mit Lücken, Spuren, Herkunft, Aufbewahrung, Aktionen | L + A (oder H) | LS-09 | 5 |
+| GET | `/live/recordings/{recordingId}` | `getLiveRecording` | Detail mit Lücken, Spuren, Herkunft, Aufbewahrung, Aktionen | L + A (oder H; Termine nur lesend) | LS-09 | 5 |
 | PATCH | `/live/recordings/{recordingId}` | `updateLiveRecording` | Vor-/Nachlauf, Zeiten und Sender (manuell), Aufbewahrung, behalten, verlängern, Warnung ausblenden, Kandidat wählen | L + A | LD-01 Ändern, LD-11, LS-07, LS-12 | 5 |
 | POST | `/live/recordings/{recordingId}/stop` | `stopLiveRecording` | laufende Aufnahme stoppen, behalten | L + A | LS-07, LS-09, LD-06 | 5 |
-| DELETE | `/live/recordings/{recordingId}` | `deleteLiveRecording` | löschen oder Termin absagen; `?skip=true` lässt einen Regeltermin aus | L + A (H: Profile mit Altersgrenze) | LD-06, LS-14 | 5 |
+| DELETE | `/live/recordings/{recordingId}` | `deleteLiveRecording` | löschen oder Termin absagen; `?skip=true` lässt einen Regeltermin aus | L + A (H: Aufnahmen der Profile mit Altersgrenze, auch ohne L, A-12; nie deren Termine) | LD-06, LS-14 | 5 |
 | POST | `/live/recordings/delete` | `deleteLiveRecordings` | mehrere löschen | L + A | LS-08 Auswahl | 5 |
 | GET | `/live/warnings` | `listLiveRecordingWarnings` | Konflikte und Warnungen der eigenen Termine | L + A | LS-12, LS-01 Band, LS-11 | 5 |
-| GET | `/live/profile-recordings` | `listProfileLiveRecordings` | Übersicht je Profil mit Altersgrenze (Name, Zahl, Grösse; geplant als Zahl nur bei `20` E-28-43 (B)); die Aufnahmen kommen über `listLiveRecordings?profileId=` (RD-28) | H (3.5) | LS-14, LS-08 Karte | 5 |
+| GET | `/live/profile-recordings` | `listProfileLiveRecordings` | Übersicht je Profil mit Altersgrenze (Name, Zahl, Grösse, Zahl der geplanten Termine, E-28-43 (B)); die Aufnahmen kommen über `listLiveRecordings?profileId=` (RD-28) | H, auch ohne L (A-12, 3.5) | LS-14, LS-08 Karte | 5 |
 
 ### 2.5 Regeln (Serie, wiederkehrend; Stufe 6)
 
 | Methode | Pfad | `operationId` | Zweck | Recht | Seite | St. |
 |---|---|---|---|---|---|---|
-| GET | `/live/rules` | `listLiveRecordingRules` | Regeln mit Zählern und nächstem Termin | L + A | LS-11 «Serien», «Wiederkehrend» | 6 |
+| GET | `/live/rules` | `listLiveRecordingRules` | Regeln mit Zählern und nächstem Termin; mit `profileId` die eines Profils mit Altersgrenze, nur lesend (E-28-43 (B)) | L + A (mit `profileId`: L + H) | LS-11 «Serien», «Wiederkehrend», LS-14 | 6 |
 | POST | `/live/rules/preview` | `previewLiveRecordingRule` | kommende Termine, übersprungene mit Grund, Erkennbarkeit der Folgen | L + A | LD-02, LD-03 | 6 |
 | POST | `/live/rules` | `createLiveRecordingRule` | Serie oder wiederkehrende Aufnahme anlegen (idempotent) | L + A | LD-02, LD-03 | 6 |
-| GET | `/live/rules/{ruleId}` | `getLiveRecordingRule` | Regel mit Terminen und übersprungenen | L + A | LS-11 aufgeklappt | 6 |
+| GET | `/live/rules/{ruleId}` | `getLiveRecordingRule` | Regel mit Terminen und übersprungenen | L + A (H: Regel eines Profils mit Altersgrenze, nur lesend) | LS-11 aufgeklappt, LS-14 | 6 |
 | PATCH | `/live/rules/{ruleId}` | `updateLiveRecordingRule` | Regel ändern | L + A | LD-02, LD-03 | 6 |
 | DELETE | `/live/rules/{ruleId}` | `deleteLiveRecordingRule` | beenden; `?recordings=keep|delete` | L + A | LD-06 | 6 |
 | DELETE | `/live/rules/{ruleId}/episodes` | `clearLiveRuleEpisodes` | Folgengedächtnis leeren (`11` 2.4) | L + A | LS-11 | 6 |
@@ -198,7 +201,7 @@ bekommen, regelt `18` Abschnitt 5 (Stufe «Apps»); der Vertrag ist ihnen voraus
 | GET | `/admin/live/imports/{importId}` | `getLiveSourceImport` | Ergebnis oder Vorschau eines Laufs | LA-04 | 1a |
 | GET | `/admin/live/imports/{importId}/items` | `listLiveSourceImportItems` | Einträge je Gruppe (Lauf oder Vorschau) | LA-04 | 1a |
 | POST | `/admin/live/imports/{importId}/apply` | `applyHeldLiveSourceImport` | zurückgehaltene Liste trotzdem übernehmen | LA-04 | 1b |
-| POST | `/admin/live/net-targets/resolve` | `resolveLiveNetTarget` | Hostname auflösen, Adressen zum Bestätigen zeigen | LA-03 Heimnetz | H |
+| POST | `/admin/live/net-targets/resolve` | `resolveLiveNetTarget` | Hostname auflösen, Adressen zum Bestätigen zeigen (Senderquelle und EPG-Quelle, E-28-25 (a)) | LA-03 Heimnetz, LA-10 | H |
 | PUT (Bin) | `/admin/live/uploads/{kind}` | `uploadLiveFile` | M3U- oder XMLTV-Datei hochladen | LA-03, LA-10 | 1a (XMLTV 2) |
 
 ### 2.9 Verwaltung: Sender, Gruppen, Duplikate
@@ -238,7 +241,7 @@ bekommen, regelt `18` Abschnitt 5 (Stufe «Apps»); der Vertrag ist ihnen voraus
 | GET | `/admin/live/epg/sources` | `listLiveEpgSources` | EPG-Quellen mit Stand | LA-10, LA-01 | 2 |
 | POST | `/admin/live/epg/source-tests` | `testLiveEpgSource` | Quelle testen (neu oder bestehend) | LA-10 | 2 |
 | POST | `/admin/live/epg/sources` | `createLiveEpgSource` | anlegen | LA-10, LA-03 Angebot | 2 |
-| PATCH | `/admin/live/epg/sources/{epgSourceId}` | `updateLiveEpgSource` | ändern | LA-10 | 2 |
+| PATCH | `/admin/live/epg/sources/{epgSourceId}` | `updateLiveEpgSource` | ändern | LA-10 | 2 (feste Ziele H) |
 | DELETE | `/admin/live/epg/sources/{epgSourceId}` | `deleteLiveEpgSource` | entfernen (samt ihrer Kanäle in `epg.db`) | LA-10 | 2 |
 | POST | `/admin/live/epg/sources/{epgSourceId}/refresh` | `refreshLiveEpgSource` | jetzt laden (Job) | LA-10 | 2 |
 | POST | `/admin/live/epg/sources/{epgSourceId}/accept-held` | `acceptHeldLiveEpgImport` | zurückgehaltene Datei trotzdem übernehmen | LA-10 | 2 |
@@ -258,7 +261,8 @@ bekommen, regelt `18` Abschnitt 5 (Stufe «Apps»); der Vertrag ist ihnen voraus
 | POST | `/admin/live/storage/cleanup` | `cleanupLiveStorage` | verwaiste Puffer jetzt aufräumen | LA-16 | 4 |
 | DELETE | `/admin/live/storage/orphans` | `deleteLiveOrphanRecordingFiles` | verwaiste Aufnahmedateien löschen (Rückfrage) | LA-16 | 5 |
 
-Die Rolle `startbuffer` gibt es in den Speicher-Operationen nur bei `04` F-2 (a) (`18` D-3).
+Die Speicher-Operationen kennen die Rollen `timeshift` und `recordings`. Eine Rolle `startbuffer` gibt es nicht:
+Der Startpuffer liegt immer im Arbeitsspeicher (E-28-10 (b), `18` D-3).
 
 ### 2.11 Neue Operation in der Profilverwaltung
 
@@ -275,13 +279,14 @@ Die Rolle `startbuffer` gibt es in den Speicher-Operationen nur bei `04` F-2 (a)
 | `listAccounts`, `updateAccountAccess` | `Account.live`: Schalter je Stufe, `quotaBytes`, `usedBytes`, `recordingsCount`, `overQuota` (5) | LA-22 | 1a, 4, 5 |
 | `listInvitations`, `createInvitation` | dieselben Schalter und `liveQuotaBytes` | LA-22 | 1a, 4, 5 |
 | `listMyMedia`, `getMyMedia`, `setMyMedia` | `MyMediaKey` bekommt `livetv`; `listMyMedia` liefert den Eintrag nur mit Recht | LS-20, LA-26 | 1a |
-| `listNotifications` | neue `NotificationKind`-Werte `live_*` und ein Block `live` (Ziel, Titel, Sender, Zeiten; beim Hauptprofil für erwachsene Profile ohne Titel) | LS-23 | 2 (Aufnahmearten 5) |
+| `listNotifications` | neue `NotificationKind`-Werte `live_*` (darunter `live_recording_deleted`, E-28-43 (B)) und `profile_pin_changed` (E-28-63 (b)), ein Block `live` (Ziel, Titel, Sender, Zeiten; beim Hauptprofil für erwachsene Profile ohne Titel) | LS-23 | 2 (Aufnahmearten und `profile_pin_changed` 5) |
 | `getMyChannels`, `updateMyChannel` | neue Ereignisse `live_reminder`, `live_recording_done`, `live_recording_failed` (W-21 in `07`); Feld `liveTitles` des aktiven Profils (SM-56, 3.10) | LS-22 | 2, 5 |
 | `listStreams`, `stopStream` | `AdminStream.kind` `live` und `live_recording`; für Aufnahmen ohne Titel und Sender und nur mit grober Technik (ohne Auflösung, Bildrate und Bitrate der Quelle; `12` SM-45, RT-19) | LA-21 | 1a (Aufnahme 5) |
 | `getDashboard` | Block `live` (Zustand, Zuschauer, laufende Aufnahmen, gestörte Sender) | LA-20 | 1a |
 | `listJobRuns` | neue Jobarten `livetv.*` in einer neuen Gruppe | LA-23 | 1b, 2, 5, 6 |
 | `getWatchReport` | zählt Live-TV-Schauzeit mit, ohne Sender | – | 1a |
-| `installUpdate` | neuer Parameter `confirmLiveRecordings`; ohne ihn bei laufenden oder in 15 Minuten beginnenden Aufnahmen 409 `live_recordings_running` (`04` F-6 (a), 14.8) | LA-27 | 5 |
+| `setProfilePin`, `removeProfilePin` | ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil bekommt `profile_pin_changed` («PIN geändert») in seiner Glocke (LTV-009.15, `12` SM-57; E-28-63 (b), `07` 3.11, 10.6); Anfrage und Antwort unverändert | LS-21 | 5 |
+| `installUpdate` | neuer Parameter `confirmLiveRecordings`; ohne ihn bei laufenden oder in 15 Minuten beginnenden Aufnahmen 409 `live_recordings_running` (E-28-48 (a), 14.8) | LA-27 | 5 |
 | `PlaybackCapabilities` (Schema) | Videocodec `mpeg2video`, Toncodecs `mp2`, `aac_latm`, Feld `interlacedOk`, Untertitel `dvb_subtitle`, `dvb_teletext` (`04` 7.1) | LS-07 | 1a |
 
 ### 2.13 Zählung
@@ -300,7 +305,7 @@ Die Rolle `startbuffer` gibt es in den Speicher-Operationen nur bei `04` F-2 (a)
 | Verwaltung Empfang, Einstellungen, EPG, Speicher | 28 | 0 |
 | Profilverwaltung | 1 | 0 |
 | **Neu insgesamt** | **115** (Fassung 1: 122) | **7** |
-| Erweiterte bestehende Operationen | 20 (dazu das Schema `PlaybackCapabilities`) | – |
+| Erweiterte bestehende Operationen | 22 (Fassung 3: 20; neu `setProfilePin`, `removeProfilePin` nach E-28-63 (b)), dazu das Schema `PlaybackCapabilities` | – |
 
 Je Stufe (neue Operationen): 1a 45, 1b 13, 2 24, 3 5, H 1, 4 7, 5 13, 6 7. `18` 4.3 bis 4.9 nennt dieselben
 Zahlen (Abschnitt 9.3, W-33 erledigt).
@@ -334,10 +339,10 @@ sind die tragenden Modelle; Antworten ohne eigenen Körper sind `204`.
 | 429 | `live_too_fast` | Drosselung (Abschnitt 8) mit Kopf `Retry-After` | neu (Muster `too_many_attempts`, `api/openapi.yaml:271-276`) |
 | – | `live_source_unreachable`, `live_source_no_picture`, `live_start_timeout`, `live_source_rejected` | Startversuch gescheitert: kein Fehlerstatus der Anfrage, sondern `state: start_failed` mit `startError.code` in Antwort oder Herzschlag; die Sitzung bleibt (3.4, `04` 9) | neu |
 | 503 | `transcode_busy` | Umwandlungsbudget nach 10 s erschöpft | gebaut (`api/openapi.yaml:2252-2258`) |
-| 503 | `live_capacity` | Serverdeckel: Eingangsströme, Sitzungen oder Byte-Budget voll (`04` 8.5), mit `extensions.limit` | neu (W-25) |
+| 503 | `live_capacity` | Serverdeckel: Eingangsströme, Sitzungen oder Byte-Budget voll (`04` 8.5), mit `extensions.limit`; erst wenn auch kein Dauersender ohne Abnehmer mehr zurückgestellt werden kann (E-28-30 (a)) | neu (W-25) |
 | 503 | `live_storage_unavailable` | Speicherort fehlt oder nicht beschreibbar | neu |
 | 503 | `live_epg_rebuilding` | `epg.db` wird nach einem Fassungswechsel neu gebaut (Programm-Operationen; Fernsehen läuft) | neu |
-| 507 | `live_quota_full` | Sofortaufnahme bei vollem Kontingent (`14` LD-04) | neu |
+| 507 | `live_quota_full` | Sofortaufnahme bei vollem Kontingent (`14` LD-04; auch über dem Kontingent nach einer zu Ende gelaufenen Aufnahme, E-28-46 (a)) | neu |
 | 507 | `live_storage_full` | Speicherort unter Mindestreserve (Sofortaufnahme) | neu |
 
 `type` bleibt `about:blank` wie im Bestand; der stabile Bezeichner ist `code` (gebaut: `api/openapi.yaml:13433-13457`).
@@ -349,8 +354,9 @@ fest in dieser Reihenfolge und antwortet mit dem ersten Fehler: (1) Anmeldung (4
 (404), **erst dann** (5) Drosselung, Serverdeckel und Zustände (429, 503, 409, 403 `watch_limit_reached`, 410). Ein
 Profil ohne Recht bekommt so immer 404, auch wenn gedrosselt wird, der Deckel voll ist oder `epg.db` neu gebaut
 wird. Sammelantworten (`deleteLiveRecordings.skipped`) nennen fremde und unbekannte Kennungen mit demselben Grund
-`not_found`. Vorgabe (`20` E-28-42 (b)): keine Ausnahme von (3). Nur wenn Marco Variante (a) wählt, gilt A-12 (3.5):
-Das Hauptprofil sieht und löscht Aufnahmen seiner Profile mit Altersgrenze auch ohne eigenes wirksames «Live-TV».
+`not_found`. **Einzige Ausnahme von (3) ist A-12** (entschieden am 28. November 2026, E-28-42 (a); 3.5): Das
+Hauptprofil erreicht Liste, Belegung und Löschen der Aufnahmen seiner Profile mit Altersgrenze auch ohne eigenes
+wirksames «Live-TV», nicht das Abspielen.
 
 ### 3.2 Sender und Favoriten
 
@@ -406,7 +412,7 @@ LiveFavoriteOrder:
 Sondergruppe), `country`, `language`, `category` (je mehrere), `favorites` (bool), `ids` (bis 200, für Zapliste
 und Banner; ersetzt die frühere Operation `getLiveNowNext`, S-1), `now` (bool: jetzt/danach mitliefern, Stufe 2),
 `sort` (`number` Vorgabe, `name`), `offset` (ab 0),
-`limit` (1 bis 200, Vorgabe 100). Reihenfolge `number`: nach Nummer, ohne Nummer nach Name (`15` F-15). Eine
+`limit` (1 bis 200, Vorgabe 100). Reihenfolge `number`: nach Nummer, ohne Nummer nach Name (E-28-17 (A)). Eine
 Senderliste mit 10'000 Einträgen holt die virtuelle Liste seitenweise (`14` 4.1); `total` zeigt die volle Zahl
 für die Bildlaufleiste. Antwortgrösse je Seite mit `now=true`: rund 100 × 0,5 KB (Annahme).
 
@@ -602,7 +608,7 @@ LiveSession:
         enabled: {type: boolean, description: False without the right, with full cap or missing storage (10 5).}
         reason: {type: string, enum: [no_right, disabled, storage_full, storage_missing]}
         maxMinutes: {type: integer}
-        windowStart: {type: integer, format: int64, description: Program date-time of the rewind limit (tune time, 04 F-7).}
+        windowStart: {type: integer, format: int64, description: Program date-time of the rewind limit (tune time, 20 E-28-35 (a)).}
     tracks:
       type: object
       properties:
@@ -720,8 +726,10 @@ LiveRecordingActions:
   type: object
   description: |
     What the active profile may do with this row; the server decides (rule 12, RD-17). The primary profile on a
-    recording of a profile with an age limit gets play (only with its own Live-TV), delete, never edit or stop
-    (03 DR-03). A recording with filesMissing cannot be played; a running one cannot be deleted before stop.
+    recording of a profile with an age limit gets play (only with its own Live-TV), delete (also without Live-TV,
+    exception A-12, 20 E-28-42 (a)), never edit or stop (03 DR-03). On a scheduled, suspended or waiting row of
+    such a profile all actions are false: read only (20 E-28-43 (B)). A recording with filesMissing cannot be
+    played; a running one cannot be deleted before stop.
   required: [play, resume, delete, stop, extend, edit, retention]
   properties:
     play: {type: boolean}
@@ -806,7 +814,7 @@ LiveRecordingCreate:
     name: {type: string, maxLength: 200, description: manual.}
     preMinutes: {type: integer, minimum: 0, maximum: 30, description: Absent = administrator default at creation (11 1).}
     postMinutes: {type: integer, minimum: 0, maximum: 60}
-    retentionDays: {type: integer, enum: [7, 14, 30, 90], description: Absent = «bis ich lösche» unless the suggestion is taken explicitly (03 F-10 a).}
+    retentionDays: {type: integer, enum: [7, 14, 30, 90], description: Absent = «bis ich lösche» unless the suggestion is taken explicitly (20 E-28-47 (a)).}
 LiveRecordingPreview:
   type: object
   required: [start, end, warnings]
@@ -862,18 +870,21 @@ Filter `ToggleToolbar` von LS-08), `kind` (mehrere: LS-11 Abschnitt «Manuell»,
 sonst 404), `q` (Suche in Titel und Untertitel, `03` DR-13), `sort` (`newest` Vorgabe, `oldest`, `channel`,
 `title`, `size`, `expiring`), `offset`, `limit` (1 bis 100, Vorgabe 50). Antwort `{items: [LiveRecordingBrief],
 total, offset, counts: {all, recording, completed, incomplete, failed}, series: [{ruleId, title, count}]}`. Ohne
-`profileId` sieht ein Hauptprofil hier nur die eigenen (`03` DR-02 «nicht vermischt»); mit `profileId` gibt es
-keine Termine des Kinds (Vorgabe `20` E-28-43 (A), auch keine Zahl).
+`profileId` sieht ein Hauptprofil hier nur die eigenen (`03` DR-02 «nicht vermischt»); mit `profileId` und
+`view=upcoming` sieht es die Termine des Profils, nur lesend (alle `actions` falsch; LTV-009.13, entschieden am
+28. November 2026, E-28-43 (B)). Termine verlangen eigenes wirksames «Live-TV»; ohne es antwortet `view=upcoming` mit
+`profileId` 404, `view=library` nach A-12 weiter.
 
 **`listProfileLiveRecordings` (LS-14):** nur wenn das aktive Profil das Hauptprofil ist und das Konto Profile mit
 Altersgrenze (heute, `07` 4.4) hat; sonst 404. Antwort in der üblichen Form `{items: [{profileId, name, avatar,
-count, bytes}], total, offset}` (RD-28; `scheduled` nur bei `20` E-28-43 (B)); die Aufnahmen eines Profils holt der Client mit
-`listLiveRecordings?profileId=`. Die Operation verlangt **kein** eigenes Recht «Aufnahmen» des Hauptprofils, damit
-es Platz frei machen kann (`03` DR-03); eigenes wirksames «Live-TV» verlangt sie nach der Vorgabe (`20` E-28-42
-(b)): ohne Live-TV ist alles 404 (SM-38 ohne Ausnahme). **Nur bei Variante (a)** (benannte Ausnahme **A-12**,
-`02`, `12` 1.1) antworten `listProfileLiveRecordings`, `listLiveRecordings?profileId=`, `getLiveRecording` und
-`deleteLiveRecording` auf Aufnahmen eines Profils mit Altersgrenze auch ohne eigenes «Live-TV» wie mit Recht;
-**Abspielen** (`createLiveSession` mit `recordingId`) bliebe 404.
+count, bytes, scheduled, rules}], total, offset}` (RD-28; `scheduled` und `rules` sind Zahlen, E-28-43 (B), und
+fehlen ohne eigenes «Live-TV»); die Aufnahmen eines Profils holt der Client mit `listLiveRecordings?profileId=`,
+seine Regeln mit `listLiveRecordingRules?profileId=`. Die Operation verlangt **kein** eigenes Recht «Aufnahmen»
+des Hauptprofils, damit es Platz frei machen kann (`03` DR-03). **Ausnahme A-12** (entschieden am 28. November
+2026, E-28-42 (a); `02`, `12` 1.1): `listProfileLiveRecordings`, `listLiveRecordings?profileId=` mit
+`view=library`, `getLiveRecording` auf eine Aufnahme, `getLiveRecordingUsage` und `deleteLiveRecording` antworten
+auf Aufnahmen eines Profils mit Altersgrenze auch ohne eigenes «Live-TV» wie mit Recht; **Abspielen**
+(`createLiveSession` mit `recordingId`) bleibt 404, ebenso Termine und Regeln.
 
 **`createLiveRecording`:** 201 mit `LiveRecording` und `warnings`; dasselbe noch einmal (gleiche Sendung, gleiche
 manuelle Zeit, laufende Sofortaufnahme auf demselben Sender) ergibt 200 mit der bestehenden Zeile (RD-10).
@@ -881,12 +892,15 @@ Geplante Aufnahmen werden trotz Warnung gespeichert (E-4: der Planer warnt, abge
 **Sofortaufnahme** beginnt sofort; bei
 vollem Kontingent 507 `live_quota_full` (die einzige Ablehnung beim Anlegen, weil Planen und Start zusammenfallen).
 `until: programme_end` ohne Programmdaten: 422 `live_no_epg`. Die Sofortaufnahme bei zeitversetzter Wiedergabe
-beginnt an der Live-Kante (`10` F-1 (a)).
+beginnt an der Live-Kante (entschieden am 28. November 2026, E-28-37 (a), `10` F-1). Eine laufende Aufnahme läuft
+auch über das Kontingent zu Ende; danach lehnt der Server neue ab, bis wieder Platz ist (E-28-46 (a),
+`Account.live.overQuota`).
 
 **`deleteLiveRecording`:** laufende Aufnahme: 409 `live_conflict` mit `reason: running` (erst `stopLiveRecording`,
 LD-06 «Stoppen und löschen» ist im Client zwei Aufrufe); geplanter Einzeltermin: Zeile weg; Regeltermin mit
 `skip=true`: `cancelled/skipped` (`07` W-17); Hauptprofil auf Aufnahme eines Profils mit Altersgrenze: erlaubt
-(`03` DR-03), Meldung an das Profil nach `14` F-4. Antwort 204; Dateien entfernt der Job (`07` 10.5).
+(`03` DR-03), das Profil bekommt `live_recording_deleted` in seiner Glocke (LTV-009.14, E-28-43 (B), `07` 3.11); auf einen
+Termin eines solchen Profils: 404 wie fremd (nur lesend). Antwort 204; Dateien entfernt der Job (`07` 10.5).
 `deleteLiveRecordings`: `{ids: [...]}` bis 200; Antwort `{deleted, skipped: [{id, reason}]}` (laufende werden
 übersprungen).
 
@@ -907,7 +921,10 @@ LiveRuleCreate:
     matchOnscreen: {type: boolean, default: false}
     matchSubtitle: {type: boolean, default: false}
     channelId: {type: integer, format: int64}                       # recurring
-    weekdays: {type: array, items: {type: integer, minimum: 1, maximum: 7}, minItems: 1}
+    weekdays: {type: array, items: {type: integer, minimum: 1, maximum: 7}, minItems: 1, description: Recurring (required) and series (optional filter, 20 E-28-53 (B)).}
+    windowFrom: {type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", description: Series only, with windowTo; start of the programme in local time. windowTo before windowFrom means the next day.}
+    windowTo: {type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
+    firstRunOnly: {type: boolean, default: false, description: Series only; skips airings the programme data mark as previously shown (07 3.9).}
     startLocal: {type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
     durationMinutes: {type: integer, minimum: 1, maximum: 720}
     name: {type: string, maxLength: 200}
@@ -930,7 +947,16 @@ LiveRule:
     kind: {type: string, enum: [series, recurring]}
     name: {type: string}
     state: {type: string, enum: [active, suspended, channel_gone]}
-    episodesDetectable: {type: boolean, description: False: every matching airing is recorded (03 F-8 a).}
+    episodesDetectable: {type: boolean, description: False: every matching airing is recorded (20 E-28-52 (a)).}
+    weekdays: {type: array, items: {type: integer}}
+    windowFrom: {type: string}
+    windowTo: {type: string}
+    firstRunOnly: {type: boolean}
+    firstRunDetectable: {type: boolean, description: False: the programme data of this channel never mark reruns; the client locks «Nur Erstausstrahlungen» with a hint (14 LD-02).}
+    ownedByOtherProfile:
+      type: object
+      description: Only for the primary profile looking at a rule of a profile with an age limit; then all actions are false (read only, 20 E-28-43 (B)).
+      properties: {profileId: {type: integer, format: int64}, profileName: {type: string}}
     counts: {type: object, properties: {scheduled: {type: integer}, recordings: {type: integer}}}
     next: {$ref: "#/components/schemas/LiveRecordingBrief"}
     upcoming: {type: array, items: {$ref: "#/components/schemas/LiveRecordingBrief"}}
@@ -954,13 +980,18 @@ LiveReminder:
     channel: {$ref: "#/components/schemas/LiveChannel"}
 ```
 
-- Die Zeitzone einer wiederkehrenden Regel setzt der Server (Zone des Servers beim Anlegen, `11` 3.5); kein Feld in
-  der Anfrage.
+- Die Zeitzone einer wiederkehrenden Regel und der Filter einer Serie setzt der Server (Zone des Servers beim
+  Anlegen, `11` 3.5); kein Feld in der Anfrage.
 - Serie aus einer Sendung ohne Programmdaten: 422 `live_no_epg`; aus einer Sendung, deren Sender keine Folgen
   kennzeichnet: 201 mit `episodesDetectable: false` (Hinweis aus `09` 7.2).
-- Felder aus `14` LD-02 und LD-03, die `11` nicht kennt (Zeitfenster und Wochentage einer Serie, «nur
-  Erstausstrahlungen», Schalter «Folgen nicht doppelt», Ende einer Wiederholung), gibt es nicht; sie sind eine
-  Frage an dich über `11` O-6 (`07` O-3).
+- **Filter einer Serie (LTV-008.28; entschieden am 28. November 2026, E-28-53 (B)):** `weekdays`, `windowFrom`, `windowTo`
+  und `firstRunOnly`; `windowFrom` ohne `windowTo` (oder umgekehrt) und Filter an einer wiederkehrenden Regel
+  ergeben 422 `validation_failed`. Den Schalter «Folgen nicht doppelt» und ein Ende der Wiederholung gibt es nicht
+  (Variante (C) verworfen; `07` O-3).
+- **Regeln anderer Profile (LTV-009.13, E-28-43 (B)):** `listLiveRecordingRules?profileId=` und `getLiveRecordingRule` zeigen
+  dem Hauptprofil die Regeln eines Profils mit Altersgrenze (Bedingung aus `07` 4.3) mit `ownedByOtherProfile` und
+  ohne Aktion; `updateLiveRecordingRule`, `deleteLiveRecordingRule` und `clearLiveRuleEpisodes` auf eine solche
+  Regel: 404. Ohne eigenes wirksames «Live-TV» sind sie 404 (A-12 gilt nur für Aufnahmen).
 - `createLiveRecordingRule`: dieselbe Serie (gleicher normalisierter Titel und Sender) oder dieselbe wiederkehrende
   Zeit noch einmal: 200 mit der bestehenden Regel (RD-10).
 - `createLiveReminder`: `{programmeRef, leadMinutes}`; vergangene Sendung 422 `live_programme_past`; Sender ohne
@@ -988,7 +1019,12 @@ LiveSource:
     hasCustomUserAgent: {type: boolean, description: The value is encrypted and never returned (RD-19).}
     origins: {type: array, items: {type: string}}
     localTargets: {type: array, items: {$ref: "#/components/schemas/LiveNetTarget"}}   # stage H
-    # no preload or connection setting per source (04 14.2, F-3; LTV-017): a switch would only come with F-3 (b)
+    preloadEnabled:
+      type: boolean
+      description: |
+        «Vorladen für Sender dieser Quelle» (20 E-28-02 (b), 07 3.2): allows precautionary reception without a
+        consumer (preload of neighbours, strategy automatic) for channels of this source. Not for permanent and
+        scheduled channels, viewers, recordings and checks. Default false. No connection count per source. Stage 3.
     listenInterface: {type: string}                                                      # stage H
     refresh: {type: object, properties: {everyMinutes: {type: integer}, atMinute: {type: integer}, next: {type: integer, format: int64}}}
     newChannelsEnabled: {type: boolean}
@@ -1050,6 +1086,7 @@ LiveSourceWrite:
     single: {type: object, description: single, step 4 of LA-03, properties: {newChannel: {type: object, properties: {name: {type: string}, number: {type: integer}, groupId: {type: integer}}}, addToChannelId: {type: integer, format: int64}}}
     origins: {type: array, items: {type: string}}
     localTargets: {type: array, items: {$ref: "#/components/schemas/LiveNetTargetWrite"}}
+    preloadEnabled: {type: boolean, description: Stage 3; absent on create = false.}
     listenInterface: {type: string}
     refreshEveryMinutes: {type: integer, minimum: 60, maximum: 10080, nullable: true}
     refreshAtMinute: {type: integer, minimum: 0, maximum: 1439, nullable: true}
@@ -1075,7 +1112,8 @@ LiveNetTargetWrite:
     Default: one address and one port (04 10.9, 12 4.5). A network (at most /28 or /124) or a port range (at
     most 16) needs wideConfirm with the counts shown; never with the default gateway of the home or container
     network. At most 16 entries per source. Any change raises the rule version of the source and ends its
-    receivers (07 10.3).
+    receivers (07 10.3). The same model serves EPG sources (20 E-28-25 (a), 07 3.2): there a change aborts a
+    running fetch of that EPG source.
   required: [address, portFrom, confirmToken]
   properties:
     address: {type: string}
@@ -1138,6 +1176,11 @@ LiveImportItem:
   'preview'`, `previewImportId`, Einträge in `listLiveSourceImportItems`, S-3). `createLiveSource` mit
   `previewImportId` und dem Formular wendet genau diesen Stand an; `updateLiveSource` ebenso. Test einer lokalen
   Adresse ohne passendes festes Ziel: `result: error`, `error: local_not_allowed` (kein Abruf).
+- **`preloadEnabled`** (LTV-017.04, `12` SM-58; Stufe 3; entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b)): Schalter
+  «Vorladen für Sender dieser Quelle» in LA-02 und LA-03, ab Werk aus. Ändern ist kein Regelstand: keine
+  Bestätigung, kein Ende der Empfänger; vorgeladene und «automatisch» gehaltene Ströme der Quelle enden beim
+  Ausschalten. Das ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-02, E-28-29, 28. November 2026)** zu
+  LTV-017; eine Verbindungszahl je Quelle gibt es nicht.
 - **`uploadLiveFile`** (`PUT`, `kind` = `m3u` oder `xmltv`): Körper roh, höchstens 200 MiB für M3U (`04` 14.9; W-22)
   und 1 GiB für XMLTV (`09` 12), eigene Grenze in `largeBodies` (gebaut: `server/internal/api/limits.go:33-44`).
   Antwort `{uploadId, bytes, sha256}`; die Datei bleibt 1 Stunde, bis eine Quelle sie übernimmt (`07` 9).
@@ -1157,7 +1200,7 @@ LiveImportItem:
   für den letzten Lauf einer Quelle (`07` 3.2, S-9), ältere Läufe nennen nur Zähler.
 - **`resolveLiveNetTarget`:** `{host, port}` → `{addresses: [..], confirmToken, refused: [{address, reason:
   loopback|link_local|own_address|public}]}`; der Token bindet die gezeigte Auflösung, damit ein späterer Wechsel
-  eine neue Rückfrage braucht (`04` 10.9).
+  eine neue Rückfrage braucht (`04` 10.9). Dieselbe Operation dient den festen Zielen einer EPG-Quelle (E-28-25 (a)).
 
 **Fehler der Gruppe:** 404 (unbekannt), 409 (`live_import_running`, `live_conflict`), 413 `body_too_large`
 (gebaut als Muster der Upload-Grenze), 422 (`validation_failed`: Schema nicht erlaubt, Ursprung ausserhalb von
@@ -1324,7 +1367,9 @@ LiveConfig:
   description: |
     One object with a section per page; updateLiveConfig takes any subset (PATCH). Values outside the
     ranges of 07 3.1 answer 422. Sections of a later stage are absent before it. Not settings (constants of
-    04 14): ring length (T-7), parallel checks; no maximum of concurrent recordings (would come with 20 E-28-49 (B)).
+    04 14): ring length (T-7), parallel checks. The start buffer is always in memory; only its size is a setting
+    (ringBudgetMb; 20 E-28-10 (b)). Global preload is on by default and acts only on sources with preloadEnabled
+    (20 E-28-29 (b)).
   properties:
     reception:
       type: object
@@ -1340,7 +1385,6 @@ LiveConfig:
         ringBudgetMb: {type: integer, minimum: 64, maximum: 8192, nullable: true}
         maxSessions: {type: integer, minimum: 1, maximum: 200}
         transcodeSharePct: {type: integer, minimum: 0, maximum: 100}
-        startbufferMode: {type: string, enum: [memory, folder], description: Stage 4 and only with 04 F-2 (a).}
     monitoring:
       type: object
       properties:
@@ -1358,7 +1402,8 @@ LiveConfig:
         instantMaxHours: {type: integer, minimum: 1, maximum: 12}
         followEpg: {type: boolean}
         warmupSeconds: {type: integer, minimum: 10, maximum: 120}
-        defaultQuotaBytes: {type: integer, format: int64, minimum: 0}
+        maxConcurrent: {type: integer, minimum: 1, maximum: 100, nullable: true, description: "Maximum of concurrent recordings on the server; null = no limit (default, LTV-008.27, 20 E-28-49 (B))."}
+        defaultQuotaBytes: {type: integer, format: int64, minimum: 0, description: "Default 20 GB per account (20 E-28-39)."}
         serverTimeZone: {type: string, readOnly: true}
 LiveIngest:
   type: object
@@ -1368,12 +1413,12 @@ LiveIngest:
     channelName: {type: string}
     number: {type: integer}
     source: {type: object, properties: {sourceName: {type: string}, rank: {type: integer}, site: {type: string}}}
-    state: {type: string, enum: [connecting, running, reconnecting, disturbed, grace, deferred], description: deferred = «zurückgestellt», only a permanent or scheduled channel that cannot start (04 5.3, RG-02).}
+    state: {type: string, enum: [connecting, running, reconnecting, disturbed, grace, deferred], description: "deferred = «zurückgestellt»: a permanent or scheduled channel that cannot start, or one without consumer that yielded its place to a viewer or a recording and comes back by itself (20 E-28-30 (a), 04 5.3)."}
     deferred:
       type: object
       description: With state deferred.
       properties:
-        cause: {type: string, enum: [capacity, source_rejected, memory]}
+        cause: {type: string, enum: [capacity, source_rejected, memory, yielded], description: yielded = gave way to a viewer or a recording (20 E-28-30 (a)).}
         since: {type: integer, format: int64}
         attempts: {type: integer}
         nextAttempt: {type: integer, format: int64}
@@ -1400,7 +1445,7 @@ LiveIngest:
 LiveStorage:
   type: object
   properties:
-    locations: {type: array, items: {type: object, properties: {role: {type: string, enum: [startbuffer, timeshift, recordings]}, status: {type: string, enum: [active, read_only]}, path: {type: string}, fsType: {type: string}, health: {type: string, enum: [ready, low, full, missing, unwritable, memory]}, freeBytes: {type: integer, format: int64}, usedBytes: {type: integer, format: int64}, reserveBytes: {type: integer, format: int64}, capBytes: {type: integer, format: int64}}}}
+    locations: {type: array, items: {type: object, properties: {role: {type: string, enum: [timeshift, recordings]}, status: {type: string, enum: [active, read_only]}, path: {type: string}, fsType: {type: string}, health: {type: string, enum: [ready, low, full, missing, unwritable]}, freeBytes: {type: integer, format: int64}, usedBytes: {type: integer, format: int64}, reserveBytes: {type: integer, format: int64}, capBytes: {type: integer, format: int64}}}}
     accounts: {type: array, items: {type: object, properties: {accountId: {type: integer, format: int64}, email: {type: string}, quotaBytes: {type: integer, format: int64}, usedBytes: {type: integer, format: int64}, recordings: {type: integer}, forecast7dBytes: {type: integer, format: int64}, state: {type: string, enum: [ok, high, full]}}}, description: No titles, no profiles, no channels (07 5.1).}
     orphans: {type: object, properties: {timeshiftBytes: {type: integer, format: int64}, recordingFiles: {type: integer}, recordingBytes: {type: integer, format: int64}, lastCleanup: {type: integer, format: int64}}}
 ```
@@ -1416,13 +1461,18 @@ LiveStorage:
   Sender ohne Zuordnung, `15` LA-11). `searchLiveEpgChannels`: `q` (mindestens 2 Zeichen), `limit` bis 50.
   `testLiveEpgSource` liest höchstens die ersten 5 MiB und meldet Format, Kompression, Kanäle, Zeitraum und
   erkannte Zeitzone (`09` 2.4 Vorschau «laut dieser Quelle läuft jetzt …»). EPG-Quellen haben keine eigenen
-  Kopfzeilen (W-27).
+  Kopfzeilen (W-27). **Feste Ziele im Heimnetz** (LTV-Q-10.66; entschieden am 28. November 2026, E-28-25 (a); Stufe H):
+  `listLiveEpgSources` liefert je Quelle `localTargets: [LiveNetTarget]`, `createLiveEpgSource` und
+  `updateLiveEpgSource` nehmen `localTargets: [LiveNetTargetWrite]` an (Auflösung über `resolveLiveNetTarget`);
+  dieselben Regeln wie bei Senderquellen, nie Loopback oder der Server selbst. Eine Adresse im Heimnetz ohne
+  passendes Ziel: `testLiveEpgSource` mit `error: local_not_allowed`.
 - **Speicher:** `validateLiveStorageLocation` `{path}` → `{checks: [{name, ok, detail}]}` (vorhanden und
   beschreibbar, Platz gegen Reserve, Art, eingehängt, nicht Medienordner, nicht derselbe Ort; `15` LA-16);
   `setLiveStorageLocation` nur nach bestandener Prüfung, sonst 422; für `recordings` bleibt der alte Ort
-  `read_only` (`15` F-17 (A)). `path` muss in `listLiveStorageCandidates` stehen (Regel 4: kein freies Tippen).
+  `read_only` (E-28-51 (A)). `path` muss in `listLiveStorageCandidates` stehen (Regel 4: kein freies Tippen).
   `deleteLiveOrphanRecordingFiles` verlangt `?confirm=<Zahl der Dateien aus getLiveStorage>`, sonst 409; der
-  Administrator kann **nie** fremde Aufnahmen mit Zeile löschen (`15` F-18 (A)).
+  Administrator kann **nie** fremde Aufnahmen mit Zeile löschen (E-28-45 (A)). Rollen nur `timeshift` und
+  `recordings`; `startbuffer` ergibt 404 (E-28-10 (b)).
 - **Ströme:** `listLiveIngests` mit `reason` (mehrere) und `state`; `stopLiveIngest` beendet den Eingang,
   Zuschauer bekommen 410 beim nächsten Herzschlag, Aufnahmen eine Lücke `stopped_by_admin` und verbinden neu;
   permanente Sender startet der Server danach neu (`15` LA-12). Laufendes endgültig beenden heisst Sender
@@ -1432,18 +1482,20 @@ LiveStorage:
   name, accessState, accessRetryAt, runtime: LiveSourceRuntime}], days7: {outages, reconnects, switches, heat:
   [[n × 24] × 7]}, perChannel: [...]}`. `sources` zeigt je Quelle «vorsorglicher Empfang ruht» und
   «Ein-Strom-Betrieb» mit seit und bis (`04` 5.3); nach einem Neustart ist der Block leer, die Ereignisse
-  (`precaution_resting`, `single_stream`) bleiben in `listLiveEvents`. Dazu der Hinweis «Zugang mit nur einer
-  Verbindung: Vorladen für alle Quellen ausschalten» als Code `hint: single_connection` (`15`);
+  (`precaution_resting`, `single_stream`) bleiben in `listLiveEvents` (entschieden am 28. November 2026: nicht über
+  einen Neustart gemerkt, E-28-69 (a)). Dazu der Hinweis «Zugang mit nur einer Verbindung: Vorladen für diese
+  Quelle ausschalten» als Code `hint: single_connection` an der Quelle mit `preloadEnabled` (E-28-02 (b), `15`);
   `listLiveEvents` mit `channelId`, `kind` (mehrere), `from`, `to`, `offset`, `limit` (1 bis 500); Texte ohne
   Zugangsdaten, Adressen nur als Host.
 - **Übersicht:** `getLiveOverview` liefert alles von LA-01 in einer Anfrage (Muster gebaut:
   `server/internal/admin/dashboard.go:18-21`), auch `setup: {hasSource, hasChannels, hasEpg, accountsEnabled}`
-  und `resources: {cpuPct, gpuPct, ramBytes}`; nicht lesbare Werte fehlen (Client zeigt «–», `15` F-22). Neu
+  und `resources: {cpuPct, gpuPct, ramBytes}`; nicht lesbare Werte fehlen (Client zeigt «–», E-28-19 (A)). Neu
   `containment: {state: available|unavailable, reason, consequence: original_only}` (RT-01, `04` 10.8, T-27): Ohne
   wirksame Sperre läuft keine Live-Umwandlung, nur der Direktweg; die Verwaltung zeigt «Eindämmung nicht
   verfügbar» mit der Folge «Live-TV nur im Original; Sender, die eine Umwandlung brauchen, sind nicht abspielbar».
-  «Trotzdem erlauben» käme nur mit Variante (c) von `12` F-1 (dann A-13). Dazu `deferredPermanent: {count,
-  overHalf}` (Warnung, wenn Dauersender mehr als die Hälfte der Eingangsströme belegen, `04` 8.2). Der Block
+  «Trotzdem erlauben» gibt es nicht (entschieden am 28. November 2026, E-28-04 (b)). Dazu `deferredPermanent:
+  {count, overHalf}` (zurückgestellte Dauersender und Warnung, wenn Dauersender mehr als die Hälfte der
+  Eingangsströme belegen, `04` 8.2; E-28-30 (a)). Der Block
   `updateImpact: {running, startingWithin15Min}` (Stufe 5) ersetzt die frühere Operation `getLiveUpdateImpact`
   (S-7, W-28; Warnfenster 15 Minuten, `04` 14.8); LA-27 fragt ihn vor dem Update ab.
 
@@ -1495,7 +1547,10 @@ Notification:
       description: |
         For kinds live_*; the target may be gone (then the client shows «nicht mehr vorhanden»). The kind
         live_quota_rejected_profile goes to the primary profile: it carries profileName only, and title,
-        channelName and at only for a profile with an age limit (RD-07, 07 3.11).
+        channelName and at only for a profile with an age limit (RD-07, 07 3.11). live_recording_deleted goes to
+        the owning profile when the primary profile deleted one of its recordings (20 E-28-43 (B)). The kind
+        profile_pin_changed («Deine PIN wurde vom Hauptprofil geändert», 20 E-28-63 (b)) is not a live kind and
+        has no live block.
       properties:
         ref: {type: string}
         title: {type: string}
@@ -1637,6 +1692,8 @@ Der Client implementiert keine Rechte-, Alters- oder Kontingentregel. Er bekommt
 | Wann wird gelöscht und warum? | `LiveRecordingBrief.retention` |
 | Ist ein Sender gestört? | `LiveChannel.state` |
 | Welche Schalter darf das Hauptprofil setzen? | `Profile.liveCapped` |
+| Darf ich an diesem Termin oder dieser Regel eines anderen Profils etwas tun? | `actions` (alle falsch, nur lesend, E-28-43 (B)), `ownedByOtherProfile` |
+| «Nur Erstausstrahlungen» möglich? | `LiveRule.firstRunDetectable` |
 
 Der Client rechnet nur Darstellung: Tagesgrenzen in seiner Zeitzone, Breite der Zellen, Wanduhrzeit der Position.
 
@@ -1655,9 +1712,10 @@ Der Client rechnet nur Darstellung: Tagesgrenzen in seiner Zeitzone, Breite der 
 | Kanaleinstellungen (`getMyChannels`) | ja | ja | – (wie heute `[app]`) |
 | Verwaltung `/admin/live/…` | ja | – | – (Bearer nie `admin`, gebaut: `server/internal/model/model.go:310-334`) |
 
-In welcher Stufe die Apps folgen, ist `03` F-6; der Vertrag nennt `[app, tv]` ab der ersten Stufe, damit eine
-spätere App-Fassung keine Vertragsänderung braucht (eine neue Art in `x-clients` wäre zwar nicht brechend, aber
-ein Umweg).
+Alle drei Clients kommen in jeder Stufe (entschieden am 28. November 2026, E-28-01 (c), `03` F-6); die
+App-Ausgaben dürfen kurz nach dem Server-Release folgen, gehören aber zur Abnahme der Stufe. Der Vertrag nennt
+`[app, tv]` ab der ersten Stufe jeder Operation, und `TestXClientsCompatibility` gilt für diese Operationen ab
+dann (`docs/dev/VERTRAEGLICHKEIT.md`).
 
 ### 7.2 Ältere App-Versionen
 
@@ -1737,7 +1795,7 @@ Die Serverdeckel (Eingänge, Sitzungen, Byte-Budget) sind keine Rate-Limits; sie
 | LS-11 Geplante Aufnahmen | `listLiveRecordings` (`view=upcoming`), `listLiveRecordingRules`, `getLiveRecordingRule` | `updateLiveRecording`, `deleteLiveRecording` (`skip`), `updateLiveRecordingRule`, `deleteLiveRecordingRule`, `clearLiveRuleEpisodes` |
 | LS-12 Konflikte und Warnungen | `listLiveRecordingWarnings` | `updateLiveRecording` (`acknowledge`, `chooseCandidate`), `deleteLiveRecording` |
 | LS-13 Erinnerungen | `listLiveReminders` | `updateLiveReminder`, `deleteLiveReminder`, `createLiveSession` |
-| LS-14 Aufnahmen meiner Profile | `listProfileLiveRecordings` (Übersicht je Profil), `listLiveRecordings` (`profileId`), `getLiveRecordingUsage` | `createLiveSession` (Aufnahme), `deleteLiveRecording` |
+| LS-14 Aufnahmen meiner Profile | `listProfileLiveRecordings` (Übersicht je Profil), `listLiveRecordings` (`profileId`, auch `view=upcoming` nur lesend), `listLiveRecordingRules` (`profileId`, nur lesend), `getLiveRecordingUsage` | `createLiveSession` (Aufnahme), `deleteLiveRecording` |
 | LS-15 Senderprogramm | `getLiveChannel`, `listLiveChannelProgrammes` | `createLiveSession`, `addLiveFavorite`, `createLiveRecording` (manual) |
 | LS-20 Navigation | `getSession` (`live`), `listMyMedia` | – |
 | LS-21 Profilformular | `listProfiles` | `updateProfile`, `createProfile`, `getProfileLiveUsage` (Löschdialog) |
@@ -1773,9 +1831,10 @@ Die Serverdeckel (Eingänge, Sitzungen, Byte-Budget) sind keine Rate-Limits; sie
 | LA-28 Sicherung | – (Text) | – |
 
 **Ohne Operation**, bewusst: LS-25 (nur Client), LA-28 (nur Text), LD-08 und LD-09 (Bedienung im Client).
-**Nicht modelliert**, offen: Zeitfenster, Wochentage, «nur Erstausstrahlungen», Schalter «Folgen nicht doppelt»
-einer Serie und Ende einer Wiederholung (`14` LD-02, LD-03; Frage an dich über `11` O-6, `07` W-10, W-11, O-3),
-Vorladen je Sender (`07` W-23), Kopfzeilen einer EPG-Quelle (W-27).
+**Nicht modelliert**, bewusst: Schalter «Folgen nicht doppelt» einer Serie und Ende einer Wiederholung (`14`
+LD-02, LD-03; E-28-53 (B), Variante (C) verworfen; `07` W-10, W-11, O-3), Vorladen je Sender (`07` W-23; je Quelle
+gibt es `preloadEnabled`), Kopfzeilen einer EPG-Quelle (W-27). Zeitfenster, Wochentage und «nur
+Erstausstrahlungen» einer Serie sind modelliert (3.6).
 
 ### 9.3 Widersprüche (zusätzlich zu `07` 12.3)
 
@@ -1798,8 +1857,8 @@ Vorladen je Sender (`07` W-23), Kopfzeilen einer EPG-Quelle (W-27).
 | O-3 | Kopfzeilen und User-Agent für EPG-Quellen (W-27) | `09` Fassung 2 |
 | O-4 | **erledigt durch `04` 9 und 14.1:** `createLiveSession` und `tuneLiveSession` antworten nach höchstens 3 s (mit `state: starting`, wenn das erste Segment noch fehlt); danach lädt der Client die Liste erst bei `live`; drei Startfristen, zusammen höchstens 90 s, danach `start_failed` (3.4). Ob die erste Liste in der Antwort mitkommt, bleibt `05` O-17 | – |
 | O-5 | Form der `programmeRef` bei Sendungen gleichen Beginns und Titels auf einem Sender (Überlappung mit gleicher Prüfsumme): zweite Unterscheidung nötig? | `09` |
-| O-6 | hängt an F-1 (`20` E-28-42): Vorgabe (b) ohne Ausnahme; nur bei (a) A-12 (Liste, Belegung und Löschen ohne eigenes «Live-TV», Abspielen nicht, 3.5) | – |
-| O-8 | Laufzeitzustand je Quelle über einen Neustart merken (`04` O-32): heute flüchtig, `LiveSourceRuntime` nach dem Neustart leer | `04`, `20` |
+| O-6 | **entschieden** am 28. November 2026 (E-28-42 (a)): A-12 gilt (Liste, Belegung und Löschen ohne eigenes «Live-TV», Abspielen nicht, 3.5) | – |
+| O-8 | **entschieden** am 28. November 2026 (E-28-69 (a), `04` O-32): flüchtig, `LiveSourceRuntime` nach dem Neustart leer | – |
 | O-9 | Wie hls.js, Media3 und Safari auf eine Live-Liste ohne Segment reagieren, obwohl der Client sie erst bei `live` lädt (RB-15) | M-3, M-4 |
 | O-7 | **erledigt durch RD-27:** kein Filter je Client-Kennung (7.2) | – |
 
@@ -1817,8 +1876,8 @@ Aufnahmen bleiben und belegen das Kontingent. `03` DR-03 erlaubt dem Hauptprofil
   das Recht wieder gibt.
 
 Empfehlung: **(a)**, weil sonst Aufnahmen bleiben, die niemand mehr löschen kann (der Administrator sieht keine
-Titel und löscht nicht, `15` F-18 (A)). **Vorgabe bis zu deiner Antwort:** (b), wortlauttreu zu «ohne Recht
-unsichtbar» (`20` E-28-42, `02` A-12, `03` DR-03); A-12 gilt erst mit (a).
+Titel und löscht nicht, E-28-45 (A)). **Entschieden am 28. November 2026 (E-28-42 (a)):** A-12 gilt (3.1, 3.5);
+verworfen ist (b).
 
 ---
 
@@ -1930,3 +1989,34 @@ erweiterte bestehende; `getMyChannels` und `updateMyChannel` waren schon erweite
 
 Letzte Angleichung: F-1 mit Vorgabe (b) nach `20` E-28-42; 3.1, 3.5 und O-6 entsprechend, A-12 nur als Variante (a).
 Letzte Angleichung: LS-14 ohne Zahl der geplanten Termine nach `20` E-28-43 (A) (2.4, 3.5).
+
+---
+
+## 12. Änderungen gegenüber Fassung 3
+
+Nachzug der Antworten E-28-01, -02, -04, -10, -17, -19, -25, -29, -30, -35, -37, -39, -42, -43, -45, -46, -47,
+-48, -49, -51, -52, -53, -63 und -69 (`20`, Abschnitt «Deine Antworten vom 28. November 2026»). «Konzept
+freigegeben» und «Baufreigabe» stehen weiter aus.
+
+| Antwort | Änderung im Vertrag |
+|---|---|
+| Kopf | Fassung 4; beschrieben ist die gewählte Variante |
+| E-28-01 (c) | alle drei Clients in jeder Stufe; Zuschauer-Operationen nennen `[app, tv]` ab ihrer ersten Stufe, die Verträglichkeitsregel gilt ab dann (2, 7.1) |
+| E-28-02 (b), E-28-29 (b) | `LiveSource.preloadEnabled` und `LiveSourceWrite.preloadEnabled` (Stufe 3, ab Werk aus); Abweichung vom Auftrag auf Marcos Wort zu LTV-017; Hinweis `single_connection` an der Quelle; `LiveConfig` nennt den Werkszustand (3.7, 3.9) |
+| E-28-10 (b) | `LiveConfig.reception.startbufferMode` gestrichen; Rolle `startbuffer` und Zustand `memory` aus `LiveStorage` (2.10, 3.9) |
+| E-28-30 (a) | `LiveIngest.state deferred` auch für einen Dauersender ohne Abnehmer, Ursache `yielded`; 503 `live_capacity` erst, wenn nichts mehr weichen kann (3.1, 3.9) |
+| E-28-39 | `defaultQuotaBytes` ab Werk 20 GB (3.9) |
+| E-28-46 (a) | laufende Aufnahme läuft über das Kontingent zu Ende, danach `live_quota_full` und `overQuota` (3.1, 3.5) |
+| E-28-49 (B) | `LiveConfig.recordings.maxConcurrent`, ab Werk `null` = keine Grenze (3.9) |
+| E-28-42 (a) | Ausnahme A-12 gilt für `listProfileLiveRecordings`, `listLiveRecordings?profileId=` (`view=library`), `getLiveRecording`, `getLiveRecordingUsage`, `deleteLiveRecording`; F-1 und O-6 entschieden (2.4, 3.1, 3.5, 9.4, 9.5) |
+| E-28-43 (B) | Termine (`view=upcoming`) und Regeln (`listLiveRecordingRules?profileId=`, `getLiveRecordingRule`) eines Profils mit Altersgrenze für das Hauptprofil nur lesend; `LiveRule.ownedByOtherProfile`; `listProfileLiveRecordings` mit `scheduled` und `rules`; Glocke `live_recording_deleted` (2.4, 2.5, 3.5, 3.6, 3.10, 6, 9.2) |
+| E-28-53 (B) | `LiveRuleCreate` und `LiveRule`: `weekdays` auch für Serien, `windowFrom`, `windowTo`, `firstRunOnly`; `LiveRule.firstRunDetectable` (3.6, 6, 9.2) |
+| E-28-25 (a) | feste Ziele für EPG-Quellen: `localTargets` an `listLiveEpgSources`, `createLiveEpgSource`, `updateLiveEpgSource`; `resolveLiveNetTarget` für beide Arten (2.8, 2.10, 3.7, 3.9) |
+| E-28-63 (b) | `setProfilePin`, `removeProfilePin` erweitert (Sitzungen enden, Glocke `profile_pin_changed`) (2.12, 3.10) |
+| E-28-69 (a) | `LiveSourceRuntime` bleibt flüchtig; O-8 entschieden (3.9, 9.4) |
+| E-28-04, -17, -19, -35, -37, -45, -47, -48, -51, -52 | nur als entschieden gekennzeichnet |
+
+**Zählung:** unverändert **115 neue Operationen** (7 binär), je Stufe wie in 2.13. Erweiterte bestehende
+Operationen: **22** (Fassung 3: 20; neu `setProfilePin` und `removeProfilePin`). Keine neue Operation braucht
+`x-visibility` neu: Die Zuschauer-Operationen bleiben `scoped` mit `x-clients: [app, tv]`, die erweiterten
+PIN-Operationen behalten ihre Stufe und ihre `x-clients` aus dem Bestand.

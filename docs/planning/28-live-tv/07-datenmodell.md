@@ -1,6 +1,6 @@
 # Konzept 28 · Datenmodell
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
 
 Dieses Dokument ist die **einzige Quelle** für Tabellen, Spalten, Schlüssel und Aufräumregeln von Live-TV.
 Die Fachdokumente (`09-epg.md` Abschnitt 13, `11-dvr.md` Abschnitt 14.1, `10-timeshift.md`, `14-oberflaeche.md`,
@@ -8,11 +8,13 @@ Die Fachdokumente (`09-epg.md` Abschnitt 13, `11-dvr.md` Abschnitt 14.1, `10-tim
 der Auftrag und die Leitplanken, dann `04-architektur.md` Fassung 4 (T-1 bis T-29, Abschnitt 14 «Massgebliche
 Werte»), wo es strenger ist `12-sicherheit.md` Fassung 3, dann `03-fachkonzept.md`, für Stufen
 `18-umsetzungsplan.md`; jeder Widerspruch steht in Abschnitt 12.3. Die Schnittstellen stehen in `08-api.md`.
-Fassung 2 arbeitete Review 2 ein (Abschnitt 13), Fassung 3 die Schlussreviews 4, 5 und 6 (Abschnitt 14).
+Fassung 2 arbeitete Review 2 ein (Abschnitt 13), Fassung 3 die Schlussreviews 4, 5 und 6 (Abschnitt 14),
+Fassung 4 deine Antworten vom 28. November 2026 (Abschnitt 15).
 
-**Was ohne deine Antwort gilt:** Solange eine Frage offen ist, beschreibt dieses Dokument die **wortlauttreue
-Vorgabe** des Auftrags, bei Sicherheitsfragen die sichere Variante. Spalten, die erst eine Empfehlung oder eine
-andere Variante bräuchte, stehen nur als Hinweis «käme mit Variante …» im Text, nie im SQL.
+**Deine Antworten:** Du hast am 28. November 2026 alle 69 Fragen beantwortet (`20`, Abschnitt «Deine Antworten
+vom 28. November 2026»). Dieses Dokument beschreibt die **gewählte** Variante; eine verworfene steht höchstens als
+Hinweis im Text, nie im SQL. Das ist noch nicht «Konzept freigegeben» und keine Baufreigabe; beide Schritte stehen
+weiter aus.
 
 **Stufen** heissen wie in `18` 4.13: 1a «Schauen», 1b «Senderverwaltung erweitert», 2 Programm, 3 Empfang und
 Umschalten, H Heimnetz und UDP, 4 Timeshift, 5 Aufnahmen, 6 Serien, L RTSP/RTMP, W DASH/fMP4, E Ergänzungen.
@@ -42,12 +44,12 @@ erraten lässt.
 | Ort | Inhalt | Sicherung | Schema-Pflege | Herkunft |
 |---|---|---|---|---|
 | `slouchcat.db` (bestehende Datei) | alles, was der Haushalt einrichtet oder besitzt: Quellen, Sender, Gruppen, Zuordnungen, Rechte, Favoriten, Erinnerungen, Planungen, Aufnahmen mit Teilen und Lücken, Sitzungszeilen, Einstellungen, Diagnose der letzten 7 Tage | ja, mit dem bestehenden Archiv (gebaut: `server/internal/admin/backup.go:33-40`) | Migrationen nach Vorlage, nur vorwärts (Regel 5, `server/migrations/TEMPLATE.sql.txt`) | spezifiziert |
-| `epg.db` (neue Datei, `<cache>/live/epg.db`) | Programmdaten: EPG-Kanäle, Sendungen, Titelwörterbuch mit Volltextsuche, Zwischentabelle des Imports, Zustand der Sendungsbilder, Zuordnungsvorschläge | **nein** | keine Migration: passt `PRAGMA user_version` nicht, löscht der Server die Datei und importiert neu | Vorgabe von `09` 8.7 bis zur Antwort auf `09` F-1 |
+| `epg.db` (neue Datei, `<cache>/live/epg.db`) | Programmdaten: EPG-Kanäle, Sendungen, Titelwörterbuch mit Volltextsuche, Zwischentabelle des Imports, Zustand der Sendungsbilder, Zuordnungsvorschläge | **nein** | keine Migration: passt `PRAGMA user_version` nicht, löscht der Server die Datei und importiert neu | `09` 8.7; entschieden am 28. November 2026 (E-28-24 (a)) |
 | Arbeitsspeicher | alles Flüchtige (Abschnitt 1.3) | – | – | `04` T-22 |
-| Speicherorte (Dateien) | Ringe (falls Ordner), Sitzungspuffer, Aufnahmeteile mit Index, Zwischenablage von Uploads und Abrufen | nie | – | `04` T-25 |
+| Speicherorte (Dateien) | Sitzungspuffer, Aufnahmeteile mit Index, Zwischenablage von Uploads und Abrufen (der Startpuffer liegt immer im Arbeitsspeicher, E-28-10 (b)) | nie | – | `04` T-25 |
 
-Wählst du bei `09` F-1 die Variante (b) «alles in einer Datei», wandern die Tabellen aus Abschnitt 3.7 unverändert
-in `slouchcat.db`, bekommen eine Migration und landen in der Sicherung; sonst ändert sich nichts an diesem Dokument.
+Die eigene Datei ist entschieden am 28. November 2026 (E-28-24 (a), `09` F-1). Verworfen ist (b) «alles in einer
+Datei»; mit ihr wären die Tabellen aus Abschnitt 3.7 in `slouchcat.db` gewandert und in die Sicherung gekommen.
 
 ### 1.2 Verhältnis zu `items`
 
@@ -71,16 +73,16 @@ noch der Analyzer `itemsaccess` (gebaut: `server/tools/itemsaccess/itemsaccess.g
 
 | Entität (Auftrag 14.1) | Dauerhaft in SQLite | Flüchtig im Arbeitsspeicher | Begründung | Tabelle(n) |
 |---|---|---|---|---|
-| Streamquellen | ja, dazu Versionsnummer des Regelstands und Quarantäne «Zugang prüfen» mit Zeitpunkt des nächsten Versuchs | Transport je Quelle und Regelstand, Muster A und B, «vorsorglicher Empfang ruht bis …», Ein-Strom-Betrieb, Zähler der Ablehnungen | Einrichtung des Administrators; Geheimnisse verschlüsselt (T-28); Laufzeitzustände sind keine Einstellung (unten) | `live_sources`, `live_source_headers`, `live_source_origins`, `live_net_targets`, `live_source_imports`, `live_source_import_items` |
+| Streamquellen | ja, dazu der Schalter «Vorladen für Sender dieser Quelle» (E-28-02 (b)), Versionsnummer des Regelstands und Quarantäne «Zugang prüfen» mit Zeitpunkt des nächsten Versuchs | Transport je Quelle und Regelstand, Muster A und B, «vorsorglicher Empfang ruht bis …», Ein-Strom-Betrieb, Zähler der Ablehnungen | Einrichtung des Administrators; Geheimnisse verschlüsselt (T-28); Laufzeitzustände sind keine Einstellung (unten) | `live_sources`, `live_source_headers`, `live_source_origins`, `live_net_targets`, `live_source_imports`, `live_source_import_items` |
 | Sender | ja | – | stabile Kennung für Favoriten, Planungen, URLs | `live_channels`, `live_channel_locks`, `live_channel_categories` |
 | Alternative Senderquellen | ja | aktive Quelle eines laufenden Stroms | Rangfolge ist Einrichtung; welche gerade speist, ist Zustand des Stroms (T-2) | `live_channel_streams` |
 | Sendergruppen | ja | – | Ordnung für Zuschauer | `live_groups` |
 | Senderzuordnungen | ja | Abbildung `(source_id, xmltv_id)` → Zeile in `epg.db` | Gruppen, EPG, Duplikat-Entscheide | `live_group_channels`, `live_channel_epg`, `live_duplicate_dismissals` |
-| EPG-Quellen | ja | – | Einrichtung | `live_epg_sources`, `live_epg_imports` |
+| EPG-Quellen | ja | – | Einrichtung; feste Ziele im Heimnetz wie bei Senderquellen (E-28-25 (a)) | `live_epg_sources`, `live_epg_imports`, `live_net_targets` |
 | EPG-Programme | **nur in `epg.db`** (wiederbeschaffbar) | Zwischenspeicher «jetzt/als Nächstes» (nur falls `09` M-5 ihn verlangt) | fremde, flüchtige Massendaten (`09` 8.6) | `epg_channels`, `epg_programmes`, `epg_titles`, `epg_titles_fts`, `epg_stage`, `epg_images`, `epg_suggestions` |
 | Empfangsstrategien | ja (Vorgabe und Einstellung je Sender) | Haltegründe, Rangliste «automatisch» | Einrichtung; die Wirkung ist Laufzeit (`04` 5.2) | `live_config`, `live_channels.strategy` |
 | Empfangszeitpläne | ja | Haltegrund «Zeitplan» | Einrichtung | `live_reception_schedules`, `live_reception_windows` |
-| Aktive Eingangsstreams | **nein** | Ring, GOP-Index, Leser, Haltegründe, Automat (`04` 5.1) samt dem Zustand «zurückgestellt» eines Dauersenders, der **nicht starten kann** (Ursache, Zahl der Versuche), Karenz, Messwerte | Neustart beginnt leer; permanente Haltegründe entstehen aus der Strategie (`04` 4.2) | – (nur Zustand je Senderquelle bei Wechsel: `live_channel_streams.state`) |
+| Aktive Eingangsstreams | **nein** | Ring, GOP-Index, Leser, Haltegründe, Automat (`04` 5.1) samt dem Zustand «zurückgestellt» eines Dauersenders, der **nicht starten kann** oder als Dauersender ohne Abnehmer einem Zuschauer oder einer Aufnahme weicht (Ursache, Zahl der Versuche; Abweichung vom Auftrag auf Marcos Wort zu LTV-002, E-28-30, 28. November 2026; `12` SM-58), Karenz, Messwerte | Neustart beginnt leer; permanente Haltegründe entstehen aus der Strategie (`04` 4.2) | – (nur Zustand je Senderquelle bei Wechsel: `live_channel_streams.state`) |
 | Wiedergabesitzungen | Zeile mit Konto, Profil, Gerät, Sender, Beginn, Ende, Grund; ein Eintrag je gezeigtem Sender | Token-Bindung, Einstell-Nummer, Entscheid, Ausgabe-Generation, Abspielstand | Grenzen, Verwaltung, Schauzeit, Rangliste «automatisch» (`04` T-22) | `live_sessions`, `live_session_tunes`, `live_recent_channels`, `live_watch_time` |
 | Timeshift-Sitzungen | **nein** (nur ein Stück-Verzeichnis auf dem Speicherort) | Verzeichnis des Sitzungspuffers, Fenster, Rückspulgrenze | Puffer stirbt mit der Sitzung und beim Start (`04` T-10, `10` 2) | – (Speicherort in `live_storage`) |
 | Aufnahmen | ja | Schreiber, Rückstau | Besitz des Profils | `live_recordings`, `live_recording_parts`, `live_recording_gaps` |
@@ -93,13 +95,14 @@ noch der Analyzer `itemsaccess` (gebaut: `server/tools/itemsaccess/itemsaccess.g
 | Berechtigungen | ja (drei Schalter je Konto, Profil, Einladung; Kontingent je Konto) | – | Muster `can_request` (gebaut: `server/migrations/00067_wishes_rights.sql:22-24`) | Spalten in `accounts`, `profiles`, `invitations` |
 
 **Laufzeitzustände je Quelle: flüchtig.** «Vorsorglicher Empfang ruht bis …» und «Ein-Strom-Betrieb bis …»
-(`04` 5.3, Muster A und B) stehen nur im Arbeitsspeicher des Dienstes `live`, nicht in `live_sources`. Gründe:
-(1) `04` 14.1 legt es so fest («Nur im Arbeitsspeicher»). (2) LTV-017 schliesst jede Verwaltung von Verbindungen je
-Anbieter aus; ein gespeicherter Zustand je Quelle wäre nahe an einer Einstellung je Quelle, die die Vorgabe der
-Frage `04` F-3 (`20` E-28-02) gerade nicht hat. (3) Der Zustand ist billig neu zu lernen: Nach einem Neustart
-wiederholt sich höchstens der erste Vorfall (eine Ablehnung oder ein einmal stockendes Bild), dann ruht der
-vorsorgliche Empfang wieder. Ob er über einen Neustart gemerkt werden soll, ist `04` O-32 (Frage in `20`); bis
-dahin bleibt er flüchtig. Dauerhaft ist dagegen die Quarantäne «Zugang prüfen» (`access_state`,
+(`04` 5.3, Muster A und B) stehen nur im Arbeitsspeicher des Dienstes `live`, nicht in `live_sources`; entschieden
+am 28. November 2026 (E-28-69 (a), `04` O-32). Gründe: (1) `04` 14.1 legt es so fest («Nur im Arbeitsspeicher»).
+(2) LTV-017 schliesst jede Verwaltung von Verbindungen je Anbieter aus. Dauerhaft ist je Quelle nur der eine
+Schalter «Vorladen für Sender dieser Quelle» (`preload_enabled`, 3.2), den der Administrator setzt (E-28-02 (b));
+ein gelernter Zustand gehört nicht dazu. (3) Der Zustand ist billig neu zu lernen: Nach einem Neustart wiederholt
+sich höchstens der erste Vorfall (eine Ablehnung oder ein einmal stockendes Bild), dann ruht der vorsorgliche
+Empfang wieder. Die Laufzeitregel bleibt das Sicherheitsnetz für Quellen mit eingeschaltetem Schalter und für
+gleichzeitige Abnehmer. Dauerhaft ist dagegen die Quarantäne «Zugang prüfen» (`access_state`,
 `access_retry_at`), weil sie den Administrator betrifft und `04` 4 sie als Zustand je Quelle in SQLite führt.
 
 ### 1.4 Konventionen aus dem Bestand
@@ -134,7 +137,7 @@ ein Verweis über Text.
 erDiagram
   live_sources ||--o{ live_source_headers : "Kopfzeilen (geheim)"
   live_sources ||--o{ live_source_origins : "feste Ursprünge"
-  live_sources ||--o{ live_net_targets : "feste Ziele im Heimnetz"
+  live_sources |o--o{ live_net_targets : "feste Ziele im Heimnetz"
   live_sources ||--o{ live_source_imports : "Importläufe"
   live_source_imports ||--o{ live_source_import_items : "Einträge eines Laufs"
   live_sources ||--o{ live_channel_streams : "liefert"
@@ -174,6 +177,7 @@ erDiagram
 ```mermaid
 erDiagram
   live_epg_sources ||--o{ live_epg_imports : "Importläufe"
+  live_epg_sources |o--o{ live_net_targets : "feste Ziele im Heimnetz (E-28-25)"
   live_sources |o--o{ live_epg_sources : "Xtream-EPG (input_source_id)"
   live_channels ||--o| live_channel_epg : "genau eine Zuordnung"
   live_epg_sources |o--o{ live_channel_epg : "Quelle der Zuordnung"
@@ -215,7 +219,7 @@ erDiagram
     TEXT id PK "ULID"
     TEXT kind "instant single manual rule"
     INTEGER profile_id FK
-    INTEGER owner_age_limited "04 F-10 b"
+    INTEGER owner_age_limited "E-28-07 Teil A b"
     TEXT state
     INTEGER core_start
     INTEGER core_end
@@ -281,7 +285,8 @@ im Kommentar mit «Stufe n» markiert; sie kommen dann per `ALTER TABLE … ADD 
 -- Entwurf, keine Migration
 CREATE TABLE live_config (
     id                       INTEGER PRIMARY KEY CHECK (id = 1),
-    -- Empfang (04 6.1-6.3, 8.5; F-9 offen: Vorgaben nach Empfehlung 04 F-9 (b))
+    -- Empfang (04 6.1-6.3, 8.5). Werkszustand entschieden (E-28-29 (b)): global an mit diesen Obergrenzen;
+    -- wirksam nur für Sender einer Quelle mit live_sources.preload_enabled = 1 (3.2)
     default_strategy         TEXT    NOT NULL DEFAULT 'on_demand'
                              CHECK (default_strategy IN ('on_demand', 'permanent', 'automatic', 'scheduled')),
     default_schedule_id      INTEGER REFERENCES live_reception_schedules (id),            -- Stufe 3
@@ -296,14 +301,11 @@ CREATE TABLE live_config (
                              -- Karenz nur, wenn ein Zuschauer von sich aus geht; sonst 0 (04 14.1)
     max_sessions             INTEGER NOT NULL DEFAULT 20 CHECK (max_sessions BETWEEN 1 AND 200),
     transcode_share_pct      INTEGER NOT NULL DEFAULT 50 CHECK (transcode_share_pct BETWEEN 0 AND 100), -- 04 14.7
-    startbuffer_mode         TEXT    NOT NULL DEFAULT 'memory'
-                             CHECK (startbuffer_mode IN ('memory', 'folder')),
-                             -- Stufe 4 und nur bei 04 F-2 (a); bei F-2 (b) entfällt die Spalte (18 D-3)
     -- Überwachung (04 5.3, 10.2, 14.2, 14.8; 15 LA-13)
     idle_check_hours         INTEGER DEFAULT 6 CHECK (idle_check_hours IS NULL OR idle_check_hours IN (6, 24)),
                              -- NULL: aus. Stufe 3
     alert_after_minutes      INTEGER NOT NULL DEFAULT 10 CHECK (alert_after_minutes IN (5, 10, 15, 30, 60)),
-    alert_used_only          INTEGER NOT NULL DEFAULT 1 CHECK (alert_used_only IN (0, 1)),           -- 15 F-19
+    alert_used_only          INTEGER NOT NULL DEFAULT 1 CHECK (alert_used_only IN (0, 1)),           -- E-28-32 (A)
     -- Programmdaten (09 2.6, 2.7, 9). Stufe 2
     epg_days                 INTEGER NOT NULL DEFAULT 7 CHECK (epg_days BETWEEN 1 AND 14),
     epg_lookback_hours       INTEGER NOT NULL DEFAULT 24 CHECK (epg_lookback_hours BETWEEN 6 AND 72),
@@ -318,12 +320,14 @@ CREATE TABLE live_config (
     dvr_post_minutes         INTEGER NOT NULL DEFAULT 10 CHECK (dvr_post_minutes BETWEEN 0 AND 60),
     dvr_retention_suggestion INTEGER CHECK (dvr_retention_suggestion IS NULL
                                             OR dvr_retention_suggestion IN (7, 14, 30, 90)),
-                             -- nur Vorschlag im Planer (03 F-10 a); NULL: «bis ich lösche»
+                             -- nur Vorschlag im Planer (E-28-47 (a)); NULL: «bis ich lösche»
     dvr_instant_max_hours    INTEGER NOT NULL DEFAULT 4 CHECK (dvr_instant_max_hours BETWEEN 1 AND 12),
     dvr_follow_epg           INTEGER NOT NULL DEFAULT 1 CHECK (dvr_follow_epg IN (0, 1)),
     dvr_warmup_seconds       INTEGER NOT NULL DEFAULT 30 CHECK (dvr_warmup_seconds BETWEEN 10 AND 120),
-    default_quota_bytes      INTEGER NOT NULL DEFAULT 100000000000 CHECK (default_quota_bytes >= 0),
-                             -- 100 GB, 03 F-2 (a); Einheit GB = 10^9 (Annahme)
+    dvr_max_concurrent       INTEGER CHECK (dvr_max_concurrent IS NULL OR dvr_max_concurrent BETWEEN 1 AND 100),
+                             -- Höchstzahl gleichzeitiger Aufnahmen; NULL: keine Grenze (ab Werk, E-28-49 (B))
+    default_quota_bytes      INTEGER NOT NULL DEFAULT 20000000000 CHECK (default_quota_bytes >= 0),
+                             -- 20 GB je Konto (E-28-39), rund 5,5 Stunden HD bei 8 Mbit/s; Einheit GB = 10^9 (Annahme)
     updated_at               INTEGER NOT NULL
 ) STRICT;
 INSERT INTO live_config (id, updated_at) VALUES (1, 0);   -- konstante Zeit wie radio_config (00038:183-185)
@@ -332,29 +336,34 @@ INSERT INTO live_config (id, updated_at) VALUES (1, 0);   -- konstante Zeit wie 
 - `default_schedule_id` ohne Löschweitergabe: Ein Zeitplan, der Vorgabe ist, lässt sich nicht löschen (409,
   `08`). Die Regel «Strategie `scheduled` braucht einen Zeitplan» prüft der Dienst für die Vorgabe; für Sender
   prüft sie die Datenbank (`live_channels`).
-- **Was hier nicht steht (Review 4, SC-2, SC-4, RG-14):** Die Länge des Rings ist keine Einstellung mehr (T-7:
+- **Was hier nicht steht (Review 4, SC-4, RG-14):** Die Länge des Rings ist keine Einstellung mehr (T-7:
   15 Sekunden, bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30; `04` 14.3). Die Zahl
-  gleichzeitiger Prüfungen ist eine Konstante (1, `04` 14.2). Eine Höchstzahl gleichzeitiger Aufnahmen verlangt
-  der Auftrag nicht; die Spalte `dvr_max_concurrent` käme nur mit Variante (B) der Frage `20` E-28-49, die
-  wortlauttreue Vorgabe ist «keine Grenze». Kein Vorladen und keine Verbindungszahl je Quelle (3.2).
+  gleichzeitiger Prüfungen ist eine Konstante (1, `04` 14.2). **Kein Ort des Startpuffers:** Der Ring liegt immer
+  im Arbeitsspeicher; einstellbar ist nur seine Grösse (`ring_budget_mb`). Die Spalte `startbuffer_mode` und die
+  zweite Bauform entfallen (E-28-10 (b), `18` D-3). Das ist eine **Abweichung vom Auftrag auf Marcos Wort
+  (E-28-10, 28. November 2026)** zu LTV-019 Punkt 1. Keine Verbindungszahl je Quelle; je Quelle gibt es nur den
+  Schalter `preload_enabled` (3.2).
+- **Höchstzahl gleichzeitiger Aufnahmen (LTV-008.27, E-28-49 (B)):** `dvr_max_concurrent` ist ab Werk leer, also «keine
+  Grenze»; der Administrator kann eine Zahl setzen, als Schutz der Hardware. Ist sie erreicht, gilt eine weitere
+  Aufnahme als Konflikt K-3 (`11` 4.1) und scheitert mit `server_busy`. Erledigt W-33.
 - **Warum die übrigen Einstellungen bleiben:** Jede Spalte hier nennt `04` 14 ausdrücklich als «einstellbar» mit
   Bereich (Eingangsströme, Byte-Budget, Karenz, Sitzungen, Anteil der Umwandlung, Vorladen, «automatisch»,
   Aufwärmzeit, längste Sofortaufnahme) oder der Auftrag verlangt sie als Einstellung (Strategie, Zeitpläne,
   Timeshift-Höchstdauer, Vor- und Nachlauf, Fristen, Speicherorte, Limits, Reserve, Intervalle, EPG-Zeitraum).
-  Ob einige davon feste Werte werden, ist die Feinschliff-Frage aus RG-14 (`20`); jede gestrichene Spalte wird
-  dann eine Konstante mit dem Wert aus `04` 14, ohne Änderung an anderen Tabellen. `dvr_instant_max_hours`
+  Sie bleiben einstellbar wie im Entwurf: entschieden am 28. November 2026 (E-28-67 (a), RG-14). `dvr_instant_max_hours`
   (SC-10) verlangt der Auftrag nicht; es bleibt als Schutz, weil T-29 für eine Sofortaufnahme auf einem
   deaktivierten Sender eine Obergrenze braucht (`04` 14.12).
 
 **`live_storage`** · die Speicherorte (T-25): je Rolle genau einer aktiv; ein alter Aufnahme-Ort bleibt «nur
-lesen», bis er leer ist (`15` F-17 (A)). Stufe 4 (Timeshift und, nur bei `04` F-2 (a), Startpuffer als Ordner;
-`18` D-3), Rolle `recordings` ab Stufe 5.
+lesen», bis er leer ist (entschieden am 28. November 2026, E-28-51 (A), `15` F-17). Stufe 4 (Timeshift), Rolle
+`recordings` ab Stufe 5. Eine Rolle für den Startpuffer gibt es nicht: Er liegt immer im Arbeitsspeicher
+(E-28-10 (b), `18` D-3).
 
 ```sql
 -- Entwurf, keine Migration
 CREATE TABLE live_storage (
     id             INTEGER PRIMARY KEY,
-    role           TEXT    NOT NULL CHECK (role IN ('startbuffer', 'timeshift', 'recordings')),
+    role           TEXT    NOT NULL CHECK (role IN ('timeshift', 'recordings')),
     status         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'read_only')),
     path           TEXT    NOT NULL CHECK (path GLOB '/*' AND length(path) <= 1024),
     marker_id      TEXT    NOT NULL CHECK (length(marker_id) = 26),   -- Inhalt der Markerdatei
@@ -374,7 +383,7 @@ CREATE UNIQUE INDEX live_storage_active ON live_storage (role) WHERE status = 'a
 ```
 
 - Mindestreserve ist der **grössere** Wert aus `reserve_bytes` und `reserve_pct` des Datenträgers: Timeshift 5 GB
-  und 5 %, Aufnahmen 20 GB und 5 %, Ordner des Startpuffers 0 und 10 % (`04` 14.6; erledigt W-9). Vorgabe für
+  und 5 %, Aufnahmen 20 GB und 5 % (`04` 14.6; erledigt W-9). Vorgabe für
   Timeshift ohne Wahl: `<cache>/live/timeshift`, die Zeile legt der Server beim ersten Start der Stufe 4 an.
 - `path` ist zugleich eine registrierte Wurzel des Pakets `paths` (Regel 4); geschrieben wird nur relativ zu
   einem beim Prüfen geöffneten Verzeichnis (`11` 10.3).
@@ -385,11 +394,16 @@ CREATE UNIQUE INDEX live_storage_active ON live_storage (role) WHERE status = 'a
 
 **`live_sources`** · eine Quelle des Administrators (LA-02, LA-03): M3U-Adresse, M3U-Datei, Xtream oder
 Einzelstrom. Stufe 1a; `refresh_minutes`, `refresh_at_minute`, `next_refresh_at`, `guard_incomplete` Stufe 1b
-(automatische Aktualisierung, zurückgehaltene Liste, `18` 4.3); `listen_interface` Stufe H. **Keine Einstellung
-je Quelle für Vorladen oder Verbindungen** (`04` 14.2, F-3; LTV-017): Vorladen und «automatisch» gibt es nur global
-(`live_config`) und je Sender (`live_channels.strategy`). Ein Schalter «Vorladen für Sender dieser Quelle»
-(`preload_enabled`) käme nur mit Variante (b) der Frage `04` F-3 (`20` E-28-02); eine Verbindungszahl je Quelle
-nur mit Variante (c).
+(automatische Aktualisierung, zurückgehaltene Liste, `18` 4.3); `preload_enabled` Stufe 3; `listen_interface`
+Stufe H. **Ein Schalter je Quelle, keine Zahl** (LTV-017.04, `12` SM-58; E-28-02 (b), E-28-29 (b), `04` F-3): `preload_enabled` ist der
+Schalter «Vorladen für Sender dieser Quelle» (LA-02, LA-03). Er gilt für allen vorsorglichen Empfang ohne
+Abnehmer: das Vorladen der Nachbarsender und die Strategie «automatisch». Er gilt **nicht** für «dauerhaft» und
+«zeitgesteuert» (die stellt der Administrator je Sender ein), nicht für Zuschauer, Aufnahmen und Prüfungen der
+Senderüberwachung. Ab Werk ist er aus (0): Eine neue Quelle lädt nicht vor, bevor der Administrator sie dafür
+vorsieht; das globale Vorladen in `live_config` ist ab Werk an. Eine Verbindungszahl oder Reservierung je Quelle
+gibt es nicht (Variante (c) ist verworfen). Das ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-02,
+E-28-29, 28. November 2026)**: Der Schalter berührt LTV-017; im Übrigen gilt LTV-017 weiter, der Administrator
+verantwortet die Verbindungszahl.
 
 ```sql
 -- Entwurf, keine Migration
@@ -416,6 +430,8 @@ CREATE TABLE live_sources (
     take_groups       INTEGER NOT NULL DEFAULT 1 CHECK (take_groups IN (0, 1)),
     take_numbers      INTEGER NOT NULL DEFAULT 1 CHECK (take_numbers IN (0, 1)),
     guard_incomplete  INTEGER NOT NULL DEFAULT 1 CHECK (guard_incomplete IN (0, 1)),
+    preload_enabled   INTEGER NOT NULL DEFAULT 0 CHECK (preload_enabled IN (0, 1)),
+                      -- Stufe 3: «Vorladen für Sender dieser Quelle» (E-28-02 (b)); ab Werk aus
     import_state      TEXT    NOT NULL DEFAULT 'never'
                       CHECK (import_state IN ('never', 'running', 'ok', 'unchanged', 'failed', 'held')),
     import_error      TEXT    CHECK (import_error IS NULL OR import_error NOT GLOB '*[^a-z0-9_]*'),
@@ -454,7 +470,8 @@ CREATE INDEX live_sources_due ON live_sources (next_refresh_at)
   Aktualisierung ändert die Adresse»).
 - **«Zugang prüfen»** ist eine Quarantäne, keine Sperre: `access_retry_at` nennt den nächsten Versuch (5 Minuten,
   30 Minuten, dann stündlich; sofort nach Ändern, Testen oder neuer Liste). Die Muster A und B setzen den Zustand
-  nie; sie stehen nicht in der Datenbank (1.3).
+  nie; sie stehen nicht in der Datenbank (1.3). Auch `preload_enabled` setzen sie nie: Den Schalter ändert nur der
+  Administrator; ein Wechsel ändert `rules_rev` nicht, weil er keine Verbindungsregel ist.
 - Die Datei einer `m3u_file`-Quelle liegt im Cache unter `<cache>/live/sources/source-<id>.bin` (Muster der
   Zwischenablage, `09` 2.3); `file_sha256` erkennt «unverändert».
 - Löschverhalten: hartes Löschen auf Befehl des Administrators (Abschnitt 10.3). Geheimnisse, Kopfzeilen,
@@ -494,15 +511,19 @@ CREATE TABLE live_source_origins (
 
 **`live_net_targets`** · feste Ziele im Heimnetz (T-5, `04` 10.9, `12` 4.5): **ab Werk je Eintrag eine Adresse
 mit einem Port**; ein kleines Netz (höchstens /28 bei IPv4, /124 bei IPv6, also 16 Adressen) oder ein Portbereich
-(höchstens 16 Ports) nur mit zweiter Bestätigung. Höchstens 16 Einträge je Quelle. Stufe H (`18` D-4). Wählst du
-bei `09` F-4 (a) auch EPG-Adressen im Heimnetz, bekommt die Tabelle mit dieser Antwort eine zweite Besitzerspalte
-`epg_source_id`; vorher steht sie nicht im Schema (RD-30).
+(höchstens 16 Ports) nur mit zweiter Bestätigung. Höchstens 16 Einträge je Quelle. Stufe H (`18` D-4). **Auch
+EPG-Quellen** dürfen feste Ziele im Heimnetz haben (LTV-Q-10.66; entschieden am 28. November 2026, E-28-25 (a), `09` F-4): Ein
+Eintrag gehört genau einer Senderquelle (`source_id`) **oder** einer EPG-Quelle (`epg_source_id`); dieselben
+Regeln gelten für beide (Einzeladresse mit Port, nie Loopback oder der Server selbst; Ausnahme A-3 auf EPG-Quellen
+erweitert). Die Form steht vor Stufe 2 fest, damit `live_epg_sources` keinen Neubau braucht; angelegt wird die
+Tabelle mit beiden Besitzerspalten in Stufe H, wo das Heimnetz gebaut wird (RD-30 damit beantwortet).
 
 ```sql
 -- Entwurf, keine Migration
 CREATE TABLE live_net_targets (
     id             INTEGER PRIMARY KEY,
-    source_id      INTEGER NOT NULL REFERENCES live_sources (id) ON DELETE CASCADE,
+    source_id      INTEGER REFERENCES live_sources (id) ON DELETE CASCADE,
+    epg_source_id  INTEGER REFERENCES live_epg_sources (id) ON DELETE CASCADE,   -- E-28-25 (a)
     family         INTEGER NOT NULL CHECK (family IN (4, 6)),
     address        TEXT    NOT NULL CHECK (length(address) BETWEEN 7 AND 39),  -- Netzadresse, normalisiert
     prefix_len     INTEGER NOT NULL,
@@ -512,21 +533,24 @@ CREATE TABLE live_net_targets (
     confirmed_by   INTEGER REFERENCES accounts (id) ON DELETE SET NULL,
     confirmed_at   INTEGER NOT NULL,
     wide_confirmed_at INTEGER,                  -- zweite Bestätigung für Netz oder Portbereich (RT-05)
+    CHECK ((source_id IS NULL) <> (epg_source_id IS NULL)),                     -- genau ein Besitzer
     CHECK ((family = 4 AND prefix_len BETWEEN 28 AND 32) OR (family = 6 AND prefix_len BETWEEN 124 AND 128)),
     CHECK (((family = 4 AND prefix_len < 32) OR (family = 6 AND prefix_len < 128) OR port_to > port_from)
            = (wide_confirmed_at IS NOT NULL))
 ) STRICT;
-CREATE INDEX live_net_targets_source ON live_net_targets (source_id);
+CREATE INDEX live_net_targets_source ON live_net_targets (source_id) WHERE source_id IS NOT NULL;
+CREATE INDEX live_net_targets_epg ON live_net_targets (epg_source_id) WHERE epg_source_id IS NOT NULL;
 CREATE INDEX live_net_targets_confirmed_by ON live_net_targets (confirmed_by) WHERE confirmed_by IS NOT NULL;
 ```
 
 Das Schema hält Form und Grösse: Netz höchstens /28 bzw. /124, Bereich höchstens 16 Ports, und ein Netz oder
 Bereich nur mit `wide_confirmed_at`. Was das Schema nicht prüfen kann, prüft der Dienst beim Speichern und
-`netguard` bei jeder Verbindung: höchstens 16 Einträge je Quelle; nie ein Netz, das das Standard-Gateway des
+`netguard` bei jeder Verbindung: höchstens 16 Einträge je Senderquelle oder EPG-Quelle; nie ein Netz, das das Standard-Gateway des
 Heimnetzes oder des Containers enthält; nie die nie freigebbaren Adressen und die Netze der eigenen
 Container-Schnittstellen (das Gateway des Container-Netzes nur als einzelne Adresse mit einem Port); ein
 Hostname wird beim Freigeben aufgelöst und als Adressen gespeichert (`12` 4.5). Jede Änderung oder jeder Entzug
-erhöht `live_sources.rules_rev`.
+erhöht `live_sources.rules_rev`; bei einem Ziel einer EPG-Quelle bricht der Dienst einen laufenden Abruf dieser
+EPG-Quelle ab und prüft das Ziel beim nächsten neu (`09` 2.3).
 
 **`live_source_imports`** · ein Importlauf einer Quelle (LA-02 «die letzten fünf Läufe», LA-04) und, als Lauf
 mit `outcome = 'preview'`, die Vorschau eines Tests (S-3: kein zweiter Speicher im Arbeitsspeicher). Die letzten 10
@@ -625,7 +649,7 @@ CREATE TABLE live_channels (
 CREATE UNIQUE INDEX live_channels_number ON live_channels (number) WHERE number IS NOT NULL;
                                               -- Zifferneingabe, «Nummer 12 hat schon 3sat»
 CREATE INDEX live_channels_order ON live_channels (number, sort_key) WHERE deleted_at IS NULL;
-                                              -- Senderliste nach Nummer, ohne Nummer nach Name (15 F-15)
+                                              -- Senderliste nach Nummer, ohne Nummer nach Name (E-28-17 (A))
 CREATE INDEX live_channels_norm ON live_channels (name_norm) WHERE deleted_at IS NULL;
                                               -- Suche und Duplikat-Vorschläge
 CREATE INDEX live_channels_strategy ON live_channels (strategy) WHERE strategy IS NOT NULL;
@@ -665,7 +689,8 @@ CREATE TABLE live_channel_locks (
 ) STRICT, WITHOUT ROWID;
 ```
 
-**`live_channel_categories`** · Senderkategorien aus der festen Liste von `15` F-16 (A). Mehrere je Sender
+**`live_channel_categories`** · Senderkategorien aus der festen, übersetzten Liste (entschieden am 28. November
+2026, E-28-18 (a), `15` F-16). Mehrere je Sender
 (LTV-006.15). Stufe 1a.
 
 ```sql
@@ -680,8 +705,7 @@ CREATE TABLE live_channel_categories (
 CREATE INDEX live_channel_categories_category ON live_channel_categories (category, channel_id); -- Filter
 ```
 
-Wählst du bei `15` F-16 (B) frei anlegbare Kategorien, wird daraus eine eigene Tabelle mit Kennung; der Wechsel
-braucht einen Neubau dieser Tabelle.
+Frei anlegbare Kategorien (verworfene Variante von `15` F-16) hätten eine eigene Tabelle mit Kennung gebraucht.
 
 **`live_channel_streams`** · eine Senderquelle (Quellzeile): ein Eintrag einer Liste oder ein Einzelstrom, mit
 Rangfolge je Sender (LTV-003.20, .21; T-2). Trägt die Merkmale der Wiedererkennung (Abschnitt 7), die
@@ -843,7 +867,9 @@ verhindert ein Löschen ohne diesen Schritt; die CHECK-Regel in `live_channels` 
 ### 3.5 EPG in `slouchcat.db`
 
 Übernommen aus `09` 13.1 mit drei Änderungen: Zeiten in Millisekunden (W-12), verschlüsselte Adresse als
-`TEXT` (W-13), Heimnetz über `live_net_targets` statt `allow_local` (W-4). Stufe 2.
+`TEXT` (W-13), Heimnetz über `live_net_targets` statt `allow_local` (W-4). Stufe 2. Feste Ziele im Heimnetz
+einer EPG-Quelle stehen in `live_net_targets.epg_source_id` (3.2; E-28-25 (a)) und kommen in Stufe H; die Tabelle
+hier braucht dafür keine Spalte. Löschen einer EPG-Quelle nimmt ihre Ziele mit.
 
 ```sql
 -- Entwurf, keine Migration
@@ -1058,6 +1084,7 @@ CREATE TABLE epg_programmes (
     episode_onscreen  TEXT,
     ext_prog_id       TEXT,                          -- dd_progid
     is_new            INTEGER NOT NULL DEFAULT 0 CHECK (is_new IN (0, 1)),
+    is_rerun          INTEGER NOT NULL DEFAULT 0 CHECK (is_rerun IN (0, 1)), -- previously-shown; Stufe 6 (E-28-53 (B))
     year              INTEGER,
     icon_url          TEXT,
     CHECK (stop_utc IS NULL OR stop_utc > start_utc)
@@ -1082,6 +1109,7 @@ CREATE TABLE epg_stage (                             -- zu Beginn jedes Imports 
     episode_onscreen  TEXT,
     ext_prog_id       TEXT,
     is_new            INTEGER NOT NULL,
+    is_rerun          INTEGER NOT NULL,
     year              INTEGER,
     icon_url          TEXT
 ) STRICT;
@@ -1220,7 +1248,8 @@ CREATE TABLE live_stream_events (
     kind        TEXT    NOT NULL CHECK (kind <> '' AND kind NOT GLOB '*[^a-z_]*'),
                 -- outage_start, outage_end, reconnect, source_switch, source_rejected, access_check,
                 -- drm_detected, frozen, no_audio, params_changed, check_ok, check_failed, storage_state,
-                -- deferred (Dauersender kann nicht starten, mit Ursache und Versuch), resumed,
+                -- deferred (Dauersender zurückgestellt: kann nicht starten oder weicht einem Abnehmer,
+                -- E-28-30 (a); mit Ursache und Versuch), resumed,
                 -- precaution_resting (vorsorglicher Empfang ruht, mit «bis»), single_stream,
                 -- source_removed, ended_now (T-29 «sofort beenden»)
     code        TEXT    CHECK (code IS NULL OR code NOT GLOB '*[^a-z0-9_]*'),
@@ -1256,11 +1285,15 @@ CREATE TABLE live_recording_rules (
     origin_prog_start  INTEGER,                          -- Ausgangssendung (11 14.1)
     match_onscreen     INTEGER NOT NULL DEFAULT 0 CHECK (match_onscreen IN (0, 1)),  -- Stufe C, 09 7.1
     match_subtitle     INTEGER NOT NULL DEFAULT 0 CHECK (match_subtitle IN (0, 1)),  -- Stufe D
-    -- wiederkehrend (11 3.5)
+    -- wiederkehrend (11 3.5); weekdays und tz auch als Filter einer Serie (E-28-53 (B))
     weekdays           INTEGER CHECK (weekdays IS NULL OR weekdays BETWEEN 1 AND 127),
     start_minute       INTEGER CHECK (start_minute IS NULL OR start_minute BETWEEN 0 AND 1439),
     duration_minutes   INTEGER CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 720),
     tz                 TEXT    CHECK (tz IS NULL OR length(tz) BETWEEN 1 AND 64),
+    -- Filter einer Serie (E-28-53 (B)): Zeitfenster des Beginns in Ortszeit, from > to heisst über Mitternacht
+    window_from_minute INTEGER CHECK (window_from_minute IS NULL OR window_from_minute BETWEEN 0 AND 1439),
+    window_to_minute   INTEGER CHECK (window_to_minute IS NULL OR window_to_minute BETWEEN 0 AND 1439),
+    first_run_only     INTEGER NOT NULL DEFAULT 0 CHECK (first_run_only IN (0, 1)),  -- «nur Erstausstrahlungen»
     -- beide
     pre_minutes        INTEGER NOT NULL CHECK (pre_minutes BETWEEN 0 AND 30),
     post_minutes       INTEGER NOT NULL CHECK (post_minutes BETWEEN 0 AND 60),
@@ -1272,7 +1305,11 @@ CREATE TABLE live_recording_rules (
     CHECK (kind <> 'series' OR (title_norm IS NOT NULL AND ((channel_id IS NOT NULL) <> (all_channels = 1)))),
     CHECK (kind <> 'recurring' OR (channel_id IS NOT NULL AND all_channels = 0 AND weekdays IS NOT NULL
                                    AND start_minute IS NOT NULL AND duration_minutes IS NOT NULL
-                                   AND tz IS NOT NULL AND title_norm IS NULL))
+                                   AND tz IS NOT NULL AND title_norm IS NULL
+                                   AND window_from_minute IS NULL AND first_run_only = 0)),
+    CHECK (kind <> 'series' OR (start_minute IS NULL AND duration_minutes IS NULL)),
+    CHECK ((window_from_minute IS NULL) = (window_to_minute IS NULL)),
+    CHECK ((weekdays IS NULL AND window_from_minute IS NULL) OR tz IS NOT NULL)
 ) STRICT;
 CREATE INDEX live_recording_rules_profile ON live_recording_rules (profile_id, kind);    -- LS-11 Reiter
 CREATE INDEX live_recording_rules_series ON live_recording_rules (title_norm)
@@ -1289,10 +1326,16 @@ CREATE UNIQUE INDEX live_recording_rules_recurring_once
 Ein zweites, gleiches Anlegen (doppelter OK-Druck, Wiederholung der App) trifft eine dieser Eindeutigkeiten; der
 Dienst antwortet dann 200 mit der bestehenden Zeile statt 201 (`08` 3.5, 3.6).
 
-`suspended` ist der Zustand «ruht» nach `03` F-7 (a); `channel_gone`: der Sender der Regel ist gelöscht oder
-zusammengeführt (Abschnitt 10.4). Felder aus `14` LD-02 und LD-03, die `11` nicht kennt (Zeitfenster und
-Wochentage einer Serie, «nur Erstausstrahlungen», Schalter «Folgen nicht doppelt aufnehmen», Ende einer
-Wiederholung), sind **nicht** modelliert; sie sind eine Frage an dich (`11` O-6, hier O-3).
+`suspended` ist der Zustand «ruht» (entschieden am 28. November 2026, E-28-41 (a), `03` F-7); `channel_gone`:
+der Sender der Regel ist gelöscht oder zusammengeführt (Abschnitt 10.4).
+
+**Filter einer Serie (LTV-008.28, E-28-53 (B), `11` 2.1):** Eine Serienregel kann ein Zeitfenster (`window_from_minute`,
+`window_to_minute`), Wochentage (`weekdays`) und «nur Erstausstrahlungen» (`first_run_only`) haben; Zeitfenster und
+Wochentage rechnen in der Zeitzone `tz`. Ohne Filter nimmt die Regel jede passende Ausstrahlung. «Nur
+Erstausstrahlungen» lässt nur Sendungen weg, die die Programmdaten als Wiederholung kennzeichnen
+(`epg_programmes.is_rerun`, XMLTV `previously-shown`); eine Sendung ohne Angabe gilt als passend, weil Slouchcat
+nie «Wiederholung» annimmt, wenn die Quelle es nicht sagt (`09` 4). Nicht modelliert bleiben der Schalter «Folgen
+nicht doppelt aufnehmen» und das Ende einer Wiederholung (Variante (C) ist verworfen; W-10, W-11, O-3).
 
 **`live_rule_episodes`** · Folgengedächtnis einer Regel (`11` 2.4). Stufe 6.
 
@@ -1318,7 +1361,7 @@ CREATE TABLE live_recordings (
     kind                   TEXT    NOT NULL CHECK (kind IN ('instant', 'single', 'manual', 'rule')),
     profile_id             INTEGER REFERENCES profiles (id) ON DELETE SET NULL,  -- leer nur während «deleting»
     account_id             INTEGER REFERENCES accounts (id) ON DELETE SET NULL,
-    owner_age_limited      INTEGER NOT NULL CHECK (owner_age_limited IN (0, 1)), -- 04 F-10 (b), beim Anlegen
+    owner_age_limited      INTEGER NOT NULL CHECK (owner_age_limited IN (0, 1)), -- E-28-07 Teil A (b), beim Anlegen
     channel_id             INTEGER REFERENCES live_channels (id),
     channel_name           TEXT    NOT NULL,                                     -- Kopie beim Anlegen
     channel_number         INTEGER,
@@ -1423,8 +1466,8 @@ CREATE INDEX live_recordings_deleting ON live_recordings (updated_at) WHERE stat
   gesetzt wurde (Abschnitt 10.1); die CHECK-Regel hält das fest.
 - **`owner_age_limited`** setzt der Dienst beim Anlegen nach **der einen** Definition «Profil mit Altersgrenze»
   (Abschnitt 4.4): `min(profiles.max_rating, accounts.max_rating) < 18`. Die Zugriffsregel des Hauptprofils
-  verlangt zusätzlich, dass die Grenze **heute** noch besteht (RD-18, F-3). Wählst du bei `04` F-10 (a) oder (c),
-  fällt die Spalte weg und es zählt nur die heutige Grenze.
+  verlangt zusätzlich, dass die Grenze **heute** noch besteht (RD-18, F-3). Beides ist entschieden am
+  28. November 2026 (E-28-07 Teil A (b), `04` F-10).
 - **Bild (RD-24):** `image_key` zeigt auf ein Bild im Bilderordner von Live-TV (`<cache>/images/live/epg/`). Die
   Prune-Aufgabe des EPG schont jedes Bild, auf das eine Aufnahme zeigt; geht der Cache verloren, zeigt die
   Aufnahme das Senderlogo (Cache ist wiederbeschaffbar, `09` 8.7). Kein Kopieren in den Aufnahmeordner.
@@ -1502,7 +1545,7 @@ Kontingent 5. Die Werkseinstellung läuft je Stufe für den neuen Schalter.
 ALTER TABLE accounts    ADD COLUMN can_live_tv INTEGER NOT NULL DEFAULT 0 CHECK (can_live_tv IN (0, 1));
 ALTER TABLE profiles    ADD COLUMN can_live_tv INTEGER NOT NULL DEFAULT 0 CHECK (can_live_tv IN (0, 1));
 ALTER TABLE invitations ADD COLUMN can_live_tv INTEGER NOT NULL DEFAULT 0 CHECK (can_live_tv IN (0, 1));
--- Werkseinstellung bei Einführung nach 03 F-1 (a), solange du nichts anderes sagst. Ein Profil gilt nur dann
+-- Werkseinstellung bei Einführung nach E-28-09 (a) mit (i), entschieden am 28. November 2026. Ein Profil gilt nur dann
 -- als «ohne Altersgrenze», wenn weder es selbst noch sein Konto eine hat (eine Definition, 4.4; RD-05):
 UPDATE accounts SET can_live_tv = 1 WHERE role = 'admin';
 UPDATE profiles SET can_live_tv = 1
@@ -1515,7 +1558,7 @@ ALTER TABLE invitations ADD COLUMN live_quota_bytes INTEGER CHECK (live_quota_by
 
 **Kein Auslöser** koppelt diese Spalten an `max_rating` (anders als `00086_wishes_rights_follow_rating.sql:86-120`;
 A-5, LTV-015). Ein neues Profil bekommt seine Werte vom Dienst mit derselben Funktion wie die Werkseinstellung:
-mit Altersgrenze (nach 4.4) alles aus (DR-01), ohne nach `03` F-1. Ein Test mit einem Konto `max_rating = 12`
+mit Altersgrenze (nach 4.4) alles aus (DR-01), ohne nach E-28-09. Ein Test mit einem Konto `max_rating = 12`
 prüft, dass dessen Profile aus bleiben.
 
 **`notifications`** (Neubau) · neue Arten der Glocke. Die Tabelle hat eine geschlossene Liste und verlangt
@@ -1546,8 +1589,9 @@ CREATE TABLE notifications_new (
                     'live_reminder', 'live_reminder_dropped',
                     'live_recording_done', 'live_recording_incomplete', 'live_recording_failed',
                     'live_recording_rejected', 'live_quota_rejected_profile', 'live_schedule_moved',
-                    'live_schedule_unclear', 'live_schedule_conflict')),
-                    -- 'live_recording_deleted' nur, wenn 14 F-4 vor dem Neubau mit (a) beantwortet ist (RD-30)
+                    'live_schedule_unclear', 'live_schedule_conflict',
+                    'live_recording_deleted',           -- Hauptprofil hat eine Aufnahme gelöscht (E-28-43 (B))
+                    'profile_pin_changed')),            -- Hauptprofil hat die PIN geändert (E-28-63 (b))
     item_id     TEXT    REFERENCES items(id) ON DELETE CASCADE,
     parent_id   TEXT    REFERENCES items(id) ON DELETE SET NULL,
     wish_id     INTEGER REFERENCES wishes(id) ON DELETE CASCADE,
@@ -1559,21 +1603,33 @@ CREATE TABLE notifications_new (
     UNIQUE (profile_id, dedupe_key),
     CHECK ((kind GLOB 'live_*') = (live_detail IS NOT NULL)),
     CHECK (kind GLOB 'live_*' OR live_ref IS NULL),
-    CHECK (kind = 'new_episode' OR kind GLOB 'live_*' OR wish_id IS NOT NULL),
+    CHECK (kind IN ('new_episode', 'profile_pin_changed') OR kind GLOB 'live_*' OR wish_id IS NOT NULL),
     CHECK (kind <> 'new_episode' OR (item_id IS NOT NULL AND wish_id IS NULL)),
-    CHECK (item_id IS NOT NULL OR wish_id IS NOT NULL OR kind GLOB 'live_*'),
-    CHECK (kind NOT GLOB 'live_*' OR (item_id IS NULL AND parent_id IS NULL AND wish_id IS NULL))   -- RD-25
+    CHECK (item_id IS NOT NULL OR wish_id IS NOT NULL OR kind GLOB 'live_*' OR kind = 'profile_pin_changed'),
+    CHECK ((kind NOT GLOB 'live_*' AND kind <> 'profile_pin_changed')
+           OR (item_id IS NULL AND parent_id IS NULL AND wish_id IS NULL))                         -- RD-25
 ) STRICT;
 -- Indizes wie gebaut (00070:51-55) und neu:
 -- CREATE INDEX notifications_live ON notifications (live_ref) WHERE live_ref IS NOT NULL;
 ```
 
-`live_recording_deleted` (Meldung an das Profil, wenn das Hauptprofil eine Aufnahme löscht) kommt nur in die Liste,
-wenn du `14` F-4 vor dem Bau der Stufe 2 mit der Empfehlung beantwortest; sonst mit einem späteren Neubau (RD-30).
+**Zwei Arten aus deinen Antworten** (beide in der Liste des Neubaus der Stufe 2, geschrieben ab Stufe 5; RD-30
+damit beantwortet):
+
+- `live_recording_deleted` (LTV-009.14, E-28-43 (B), `14` F-4): Löscht das Hauptprofil eine Aufnahme eines Profils mit
+  Altersgrenze, bekommt dieses Profil einen Eintrag in seiner Glocke; `live_ref` ist die Kennung der Aufnahme,
+  `live_detail` nennt Titel, Sender und Zeit (das Profil sieht seine eigenen Titel) und «vom Hauptprofil
+  gelöscht». Nicht über externe Kanäle.
+- `profile_pin_changed` (LTV-009.15, `12` SM-57; E-28-63 (b), `12` F-5), Ereignisart «PIN geändert»: Ersetzt oder entfernt das Hauptprofil die PIN eines Profils
+  **ohne** Altersgrenze, beendet der Server dessen Sitzungen, und das Profil bekommt «Deine PIN wurde vom
+  Hauptprofil geändert». Die Art ist keine Live-Art (sie gilt für alle Profildaten) und trägt weder Titel noch
+  Verweis (`live_ref` und `live_detail` leer); `dedupe_key = 'pin:<Zeitpunkt>'`. Das ist eine kleine Änderung am
+  Bestand der Anmeldung (`auth`, gebaut in Stufe 5; 10.6). Nur Glocke, nicht über externe Kanäle.
+
 Bei Profilen mit PIN tragen die Einträge über externe Kanäle keinen Titel (`03` DR-05); in der Glocke stehen sie,
 weil sie hinter der PIN liegt. `deliveries` muss beim Neubau `device_linked` aus 00084 mitnehmen.
 
-**`deliveries`** (Neubau) · drei neue Ereignisse der externen Kanäle nach `03` F-3 (a): `live_reminder`,
+**`deliveries`** (Neubau) · drei neue Ereignisse der externen Kanäle nach E-28-22 (a) (`03` F-3): `live_reminder`,
 `live_recording_done`, `live_recording_failed` (fehlgeschlagen, unvollständig, abgelehnt; `11` 11). Neubau wie
 gebaut in `00070_wishes_notifications.sql:57-86` und `00084_device_linked_deliveries.sql:16-30`, Stufe 2. Die
 Kanallisten der Konten (`account_channels.events`) ändern sich im Schema nicht; ihr Nachtrag kommt mit dem
@@ -1650,8 +1706,7 @@ WHERE r.id = @recording_id
         r.profile_id = @profile_id
         OR (-- sqlc-Fragment «primary_sees_child», gleich in Liste und Einzelabruf (RD-18)
             r.owner_age_limited = 1
-            AND r.account_id = @account_id
-            AND r.state NOT IN ('scheduled', 'suspended', 'waiting')     -- Termine des Kinds bis 14 F-4: nur Zahl
+            AND r.account_id = @account_id                               -- Termine eingeschlossen, nur lesend (E-28-43 (B))
             AND EXISTS (SELECT 1 FROM profiles AS p
                         WHERE p.id = @profile_id AND p.account_id = r.account_id AND p.is_default = 1)
             AND EXISTS (SELECT 1 FROM profiles AS c JOIN accounts AS a ON a.id = c.account_id
@@ -1661,36 +1716,45 @@ WHERE r.id = @recording_id
 
 - Kein Treffer heisst 404, auch für eine fremde, eine gelöschte und eine unbekannte Kennung (`08` 3).
 - Was das Hauptprofil damit darf, entscheidet der Dienst nach `is_own` und liefert es als `actions` (`08` 3.5):
-  sehen, löschen, abspielen; abspielen nur mit eigenem wirksamem «Live-TV» (`03` DR-03); schreibt keinen
-  Fortschritt (`03` DR-21); ändern und stoppen nie.
-- **Ohne eigenes wirksames «Live-TV»:** Vorgabe (`20` E-28-42 (b)): nichts, SM-38 ohne Ausnahme. Nur bei Variante
-  (a) (A-12, `12` 1.1): Sehen in der Liste und Löschen der Aufnahmen seiner
-  Profile mit Altersgrenze darf das Hauptprofil auch dann, wenn bei ihm «Live-TV» nicht wirkt, auch wenn das
-  Konto den Schalter nicht hat; nur Abspielen verlangt ihn. Die Abfrage oben prüft darum kein Recht; der Dienst
-  lässt für genau diese zwei Wege (`listProfileLiveRecordings`, `listLiveRecordings?profileId=`,
-  `deleteLiveRecording`) die Prüfung «Live-TV» weg. Das ist die benannte Ausnahme A-12 zu SM-38; jede andere
-  Live-Operation bleibt ohne Recht 404. So bleiben keine Aufnahmen zurück, die niemand löschen kann
-  (`08` F-1, `20` E-28-42).
+  bei fertigen und laufenden Aufnahmen sehen, löschen, abspielen; abspielen nur mit eigenem wirksamem «Live-TV»
+  (`03` DR-03); schreibt keinen Fortschritt (`03` DR-21); ändern und stoppen nie. Den Eintrag
+  `live_recording_deleted` beim Profil legt der Dienst in derselben Transaktion an wie `deleting` (3.11).
+- **Termine und Regeln, nur lesend (LTV-009.13; entschieden am 28. November 2026, E-28-43 (B), `14` F-4):** Geplante Termine
+  (`scheduled`, `suspended`, `waiting`) eines Profils mit Altersgrenze sieht das Hauptprofil mit Titel, Sender und
+  Zeit, ohne jede Aktion (`actions` leer). Dasselbe gilt für dessen Regeln: Die Abfrage
+  `ListChildLiveRecordingRules` nutzt dieselben Bedingungen wie das Fragment oben (Hauptprofil desselben Kontos,
+  Profil heute mit Altersgrenze) auf `live_recording_rules`; ändern, pausieren und löschen kann nur das Profil.
+  Eine Regel trägt kein `owner_age_limited`; es zählt allein die Grenze von heute.
+- **Ohne eigenes wirksames «Live-TV» (Ausnahme A-12, entschieden am 28. November 2026, E-28-42 (a), `08` F-1):**
+  Sehen in der Liste, die Belegung und Löschen der Aufnahmen seiner Profile mit Altersgrenze darf das Hauptprofil
+  auch dann, wenn bei ihm «Live-TV» nicht wirkt, auch wenn das Konto den Schalter nicht hat; nur Abspielen
+  verlangt ihn. Die Abfrage oben prüft darum kein Recht; der Dienst lässt für genau diese Wege
+  (`listProfileLiveRecordings`, `listLiveRecordings?profileId=`, `getLiveRecordingUsage`, `deleteLiveRecording`)
+  die Prüfung «Live-TV» weg. Das ist die benannte Ausnahme A-12 zu SM-38; jede andere Live-Operation bleibt ohne
+  Recht 404, auch die Termine und Regeln (sie sind ohne Recht unsichtbar). So bleiben keine Aufnahmen zurück, die
+  niemand löschen kann. Verworfen ist (b) «ohne Recht ist alles unsichtbar».
 - **Abspielen und Entzug (RT-10):** Eine fertige Aufnahme hat eine abgeschlossene Liste; die Zugriffsregel prüft
   darum auch der **Herzschlag**, höchstens 30 Sekunden alt. Scheitert sie (Grenze entfernt, Aufnahme gelöscht oder
   `deleting`), endet die Sitzung (`08` 4.2); Löschen beendet Sitzungen auf der Aufnahme sofort (10.5).
 - Die Übersicht für LS-14 und `listLiveRecordings?profileId=` nutzen **dasselbe Fragment**, damit keine Aufnahme
   per Kennung erreichbar ist, die in keiner Liste steht.
 - Die Bedingung «heute noch» schützt die Gegenrichtung: Entfernt das Hauptprofil die Altersgrenze (das Kind wird
-  volljährig), sieht es die alten Aufnahmen nicht mehr. Ob es so bleiben soll, ist F-3.
+  volljährig), sieht es die alten Aufnahmen nicht mehr (F-3, entschieden am 28. November 2026, E-28-07 Teil A (b)).
 
 ### 4.4 Eine Definition «Profil mit Altersgrenze»
 
 `min(profiles.max_rating, accounts.max_rating) < 18` (Leitplanken 4; RD-05). Dieselbe Funktion im Dienst nutzen
 die Werkseinstellung der Schalter (3.11), die Vorgabe für neue Profile (DR-01), `owner_age_limited` und die
-Zugriffsregel in 4.3. Das ist die Vorgabe (a) von F-1 dieses Dokuments; die Frage bleibt offen, aber es gibt nur
-noch eine Stelle, die sich mit der Antwort ändert.
+Zugriffsregel in 4.3. Das ist Variante (a) von F-1 dieses Dokuments, entschieden am 28. November 2026 (E-28-07
+Teil B (a)).
 
-**Folge, die F-1 nennen muss (RT-07):** Setzt der **Administrator** einem Konto eine Altersgrenze, gilt jedes
+**Folge von F-1 (RT-07):** Setzt der **Administrator** einem Konto eine Altersgrenze, gilt jedes
 Profil dieses Kontos als «Profil mit Altersgrenze», und das Hauptprofil sieht künftig die Aufnahmen aller anderen
 Profile. Damit erweitert ein zweiter Akteur A-6. Unabhängig davon kann das Hauptprofil die PIN jedes Profils
 ersetzen (gebaut, `server/internal/auth/profiles.go:464-497`); gegen das Hauptprofil schützt im Produkt nur eine
-PIN, die es selbst ersetzen kann (`12` R-12, F-5). Konzept 28 ändert das nicht.
+PIN, die es selbst ersetzen kann (`12` R-12). Neu nach E-28-63 (b) (`12` F-5): Ersetzt oder entfernt es die PIN
+eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil erfährt es in seiner Glocke
+(`profile_pin_changed`, 3.11). Das Hauptprofil kann die PIN weiter ersetzen, aber nicht mehr unbemerkt.
 
 ---
 
@@ -1702,7 +1766,7 @@ PIN, die es selbst ersetzen kann (`12` R-12, F-5). Konzept 28 ändert das nicht.
 |---|---|---|
 | Sender, Senderliste, Facetten, Logos, jetzt/danach, Raster, Suche | Recht `live_tv` des Profils | nur über `live_visible_channels`; Programmdaten nur für Sender aus dieser Sicht (Go verbindet beide Dateien, `09` 8) |
 | Favoriten, zuletzt gesehen, Erinnerungen, Regeln, eigene Aufnahmen | Profil der Sitzung | `WHERE profile_id = @profile_id` in jeder Abfrage; die Kennung kommt aus der Sitzung, nie aus der Anfrage |
-| Aufnahmen der Profile mit Altersgrenze | Hauptprofil der Sitzung | Abfrage aus 4.3 |
+| Aufnahmen, Termine und Regeln der Profile mit Altersgrenze | Hauptprofil der Sitzung | Abfrage aus 4.3 und `ListChildLiveRecordingRules`; Termine und Regeln nur lesend (E-28-43 (B)) |
 | Kontingent («Speicher des Kontos») | Konto der Sitzung | Summen je Profil, Namen anderer Profile nie (`14` 3.8) |
 | Live-Sitzung, Token, Segmente | Sitzung, Profil, Einstell-Nummer | Token-Prüfung, dann `live_sessions.profile_id = @profile_id` |
 
@@ -1792,8 +1856,8 @@ Liste darin Zugangsmerkmale tragen kann und T-28 «jede Adresse einer Quelle» s
   den Platzhalter `v0:` (mit `secure_delete`, wie gebaut für die übrigen Geheimnisse:
   `server/internal/admin/backup.go:332-353`), **nicht** durch `NULL`. So bleiben alle CHECK-Regeln gültig, und die
   Bytesuche findet weder Klartext noch Chiffrat. Der Dienst liest `v0:` als «Zugang fehlt, bitte neu eingeben».
-  Ob die Zugangsdaten überhaupt fehlen sollen, entscheidet `12` F-4; ohne diese Variante bleiben die Chiffrate,
-  und ohne `secret.key` gilt dieselbe Anzeige (`04` 10.5).
+  Dass die Zugangsdaten in dieser Sicherung fehlen, ist entschieden am 28. November 2026 (E-28-11 (a), `12` F-4);
+  ohne `secret.key` gilt dieselbe Anzeige (`04` 10.5).
 - Nach einer Wiederherstellung: `epg.db` fehlt oder passt nicht → Neuaufbau (`09` 8.7); Aufnahmen ohne Dateien →
   `files_missing = 1`, mit 0 Byte im Kontingent, nie still entfernt (`11` 10.6); Speicherorte mit anderem Marker
   → `health = 'missing'`.
@@ -1925,7 +1989,7 @@ WHERE id = @id AND state IN ('scheduled', 'waiting') AND rev = @rev
 UPDATE live_recordings SET state = 'deleting', updated_at = @now
 WHERE id = @id AND state IN ('completed', 'incomplete', 'failed', 'cancelled');   -- nie laufende
 UPDATE live_recordings SET state = 'suspended', rev = rev + 1, updated_at = @now
-WHERE profile_id = @profile_id AND state = 'scheduled';                           -- Entzug, 03 F-7 (a)
+WHERE profile_id = @profile_id AND state = 'scheduled';                           -- Entzug, E-28-41 (a)
 UPDATE live_recordings SET core_start = @new_start, prev_core_start = core_start, rule_key = @new_key,
        rev = rev + 1, adjusted_at = @now, updated_at = @now
 WHERE id = @id AND state = 'scheduled';                                           -- reconcile, nie in «waiting»
@@ -2072,8 +2136,10 @@ Quelle oder ein verschwundener (`15` LA-06).
 
 ### 10.5 Aufnahme gelöscht
 
-1. Bedingtes Update auf `deleting` (nie aus laufenden Zuständen; eine laufende wird zuerst gestoppt). Nach dem
-   Commit beendet der Dienst jede Sitzung, die diese Aufnahme abspielt (`ended_by = 'revoked'`, RT-10).
+1. Bedingtes Update auf `deleting` (nie aus laufenden Zuständen; eine laufende wird zuerst gestoppt). Löscht das
+   Hauptprofil die Aufnahme eines anderen Profils, legt dieselbe Transaktion dessen Glocke-Eintrag
+   `live_recording_deleted` an (E-28-43 (B), 3.11). Nach dem Commit beendet der Dienst jede Sitzung, die diese
+   Aufnahme abspielt (`ended_by = 'revoked'`, RT-10).
 2. Belegung zählt weiter, bis die Dateien weg sind (`11` 8.1).
 3. `livetv.dvr.purge`: je Teil `.ts` und `.idx` über `paths.Remove`, dann den Ordner über `paths.RemoveEmptyDir`
    (gebaut: `server/internal/paths/remove.go:9-13`); ein Teil, dessen Speicherort `missing` ist, bleibt, bis der
@@ -2091,6 +2157,7 @@ Live-TV braucht deshalb eine kleine Änderung an `auth` (gehört in `21-aenderun
 | `profileDeletePrepare`, `accountDeletePrepare` | vor der Löschtransaktion, darf warten | `live` (10.1 Schritt 1) | neu; Fehler bricht das Löschen ab |
 | `profileDeleting`, `accountDeleting` | in der Transaktion, nur SQL | `wishes`, dann `live` | geordnete Liste statt eines Felds |
 | Nachlauf | nach dem Commit | `wishes`, dann `live` (Purge-Job einreihen, Sperre lösen) | für `profileDeleting` neu |
+| PIN durch das Hauptprofil ersetzt oder entfernt (E-28-63 (b)) | in der Transaktion der PIN-Änderung, nur bei einem Profil ohne Altersgrenze | `auth` selbst: Sitzungen des Profils beenden, Glocke `profile_pin_changed` (3.11); nach dem Commit `live`: Live-Sitzungen des Profils beenden (`EndProfile`) | neu, Stufe 5 |
 
 ---
 
@@ -2132,11 +2199,11 @@ nichts vorziehen); einzige Ausnahme sind geschlossene Wertelisten in Tabellen, d
 | 1a | `live_config` (Spalten 1a), `live_sources` (ohne Spalten 1b, 3, H), `live_source_headers`, `live_source_origins`, `live_source_imports`, `live_source_import_items`, `live_channels` (ohne `strategy`, `schedule_id`), `live_channel_locks`, `live_channel_categories`, `live_channel_streams`, `live_favorites`, `live_recent_channels`, `live_sessions` (ohne `recording_id`), `live_session_tunes`, `live_watch_time`, `live_stream_events`; Sicht `live_visible_channels` | `accounts`, `profiles`, `invitations`: `can_live_tv`, Werkseinstellung | `my_media` (Schlüssel `livetv`) |
 | 1b | `live_groups`, `live_group_channels`, `live_duplicate_dismissals` | `live_sources.refresh_minutes`, `.refresh_at_minute`, `.next_refresh_at`, `.guard_incomplete` | – |
 | 2 | `live_epg_sources`, `live_epg_imports`, `live_channel_epg`, `live_reminders`; `epg.db` (vom Server angelegt, keine Migration) | `live_config`: EPG-Spalten; `profiles.live_notify_titles` (SM-56) | `notifications`, `deliveries` (alle Live-Arten) |
-| 3 | `live_reception_schedules`, `live_reception_windows` | `live_channels.strategy`, `.schedule_id`; `live_config`: Empfang, Überwachung (keine Spalte je Quelle, 3.2) | – |
-| H | `live_net_targets` | `live_sources.listen_interface` | – |
-| 4 | `live_storage` | `can_live_timeshift` auf `accounts`, `profiles`, `invitations` mit Werkseinstellung; `live_config`: Timeshift, `startbuffer_mode` nur bei `04` F-2 (a) (D-3) | – |
-| 5 | `live_recordings` (ohne `rule_id`, `rule_key`), `live_recording_parts`, `live_recording_gaps` | `can_live_record` auf allen drei mit Werkseinstellung; `accounts.live_quota_bytes`, `invitations.live_quota_bytes`; `live_sessions.recording_id`; `live_config`: Aufnahmen | – |
-| 6 | `live_recording_rules`, `live_rule_episodes` | `live_recordings.rule_id`, `.rule_key` mit Indizes | – |
+| 3 | `live_reception_schedules`, `live_reception_windows` | `live_channels.strategy`, `.schedule_id`; `live_sources.preload_enabled` (E-28-02 (b)); `live_config`: Empfang, Überwachung | – |
+| H | `live_net_targets` (Besitzer Senderquelle oder EPG-Quelle, E-28-25 (a)) | `live_sources.listen_interface` | – |
+| 4 | `live_storage` (Rollen `timeshift`, `recordings`) | `can_live_timeshift` auf `accounts`, `profiles`, `invitations` mit Werkseinstellung; `live_config`: Timeshift (kein Ort des Startpuffers, E-28-10 (b)) | – |
+| 5 | `live_recordings` (ohne `rule_id`, `rule_key`), `live_recording_parts`, `live_recording_gaps` | `can_live_record` auf allen drei mit Werkseinstellung; `accounts.live_quota_bytes`, `invitations.live_quota_bytes`; `live_sessions.recording_id`; `live_config`: Aufnahmen samt `dvr_max_concurrent` (E-28-49 (B)) | – |
+| 6 | `live_recording_rules` (samt Filtern der Serie, E-28-53 (B)), `live_rule_episodes` | `live_recordings.rule_id`, `.rule_key` mit Indizes; in `epg.db` `is_rerun` (neue `user_version`, Neuaufbau ohne Migration) | – |
 | L, W, E, Apps | – (Werte `rtsp`, `rtmp`, `dash` stehen schon in den Listen, 1.4) | – | – |
 
 Hinweise für den Bau:
@@ -2203,7 +2270,7 @@ Hinweise für den Bau:
 | `09` 10.3 Neubau `notifications`, `deliveries` | 3.11 |
 | `09` 2.6, 2.7, 9 Vorschau, Rückschau, Bilder | `live_config.epg_*` |
 | `10` Speicherort, Höchstdauer, Deckel | `live_storage`, `live_config.timeshift_*` |
-| `11` 14.1 `live_recording_rules` | 3.9 (ohne die Felder aus W-10, W-11) |
+| `11` 14.1 `live_recording_rules` | 3.9 (mit Zeitfenster, Wochentagen und «nur Erstausstrahlungen» nach E-28-53 (B); ohne «Folgen nicht doppelt» und Ende einer Wiederholung) |
 | `11` 14.1 `live_recordings` | 3.9 |
 | `11` 14.1 `live_recording_parts`, `live_recording_gaps` | 3.9 |
 | `11` 14.1 `live_rule_episodes` | 3.9 |
@@ -2222,7 +2289,10 @@ Hinweise für den Bau:
 | `15` LA-08 sichtbar, Reihenfolge | `live_groups.visible`, `position` |
 | `15` LA-09 Zeitpläne | `live_reception_schedules`, `live_reception_windows` |
 | `15` LA-13 Protokoll und 7 Tage | `live_stream_events` |
-| `15` LA-16 Speicherorte, Reserve, Standard-Kontingent | `live_storage`, `live_config.default_quota_bytes` |
+| `15` LA-16 Speicherorte, Reserve, Standard-Kontingent | `live_storage`, `live_config.default_quota_bytes` (20 GB, E-28-39) |
+| `15` LA-14 Höchstzahl gleichzeitiger Aufnahmen | `live_config.dvr_max_concurrent` (E-28-49 (B)) |
+| `15` LA-02, LA-03 «Vorladen für Sender dieser Quelle» | `live_sources.preload_enabled` (E-28-02 (b)) |
+| `09` EPG-Quellen im Heimnetz | `live_net_targets.epg_source_id` (E-28-25 (a)) |
 | `15` LA-26 Meine Medien | Neubau `my_media` |
 
 ### 12.3 Widersprüche zwischen den Dokumenten
@@ -2238,8 +2308,8 @@ Hinweise für den Bau:
 | W-7 | Verschwundene Sender | `03` DR-16 «unsichtbar» gegen `15` LA-03 «markieren, nach 7 Tagen abschalten» | sofort unsichtbar; die Wahl aus `15` entfällt |
 | W-8 | Karenz, Meldung, Leiter | `04` 30 s, 10 min, feste Leiter gegen `15` LA-09 60 s, LA-13 15 min und «5 Versuche» als Einstellung | `04`; keine Einstellung der Versuche |
 | W-9 | Reserve «Aufnahmen» | nur `15` LA-16 (20 GB); `04` Fassung 2 nannte nur Timeshift | **erledigt:** `04` 14.6 «der grössere Wert aus 20 GB und 5 %» |
-| W-10 | Felder der Serienregel | `14` LD-02 Zeitfenster, Wochentage, «nur Erstausstrahlungen», «Folgen nicht doppelt» als Schalter, «ähnliche Titel», «Angesehene zuerst löschen» gegen `09` 7.3 (gleicher Titel) und `11` 8.2 (älteste nach Beginn) | `09`/`11`; die übrigen Felder nicht modelliert, Frage an dich über `11` O-6 (O-3) |
-| W-11 | Ende einer Wiederholung | `14` LD-03 «endet am / nach N» fehlt in `11` | nicht modelliert, Frage über `11` O-6 (O-3) |
+| W-10 | Felder der Serienregel | `14` LD-02 Zeitfenster, Wochentage, «nur Erstausstrahlungen», «Folgen nicht doppelt» als Schalter, «ähnliche Titel», «Angesehene zuerst löschen» gegen `09` 7.3 (gleicher Titel) und `11` 8.2 (älteste nach Beginn) | `09`/`11` für die Auswahl; Zeitfenster, Wochentage und «nur Erstausstrahlungen» modelliert (E-28-53 (B)); «Folgen nicht doppelt», «ähnliche Titel» und «Angesehene zuerst» nicht modelliert (O-3) |
+| W-11 | Ende einer Wiederholung | `14` LD-03 «endet am / nach N» fehlt in `11` | nicht modelliert: Variante (C) von E-28-53 ist verworfen (O-3) |
 | W-12 | Zeiteinheit | `09` Sekunden gegen Bestand und `11` Millisekunden | Millisekunden, auch in `epg.db` |
 | W-13 | Form verschlüsselter Werte | `09` `BLOB` gegen Bestand `TEXT v1:` | `TEXT` |
 | W-14 | Intervall der EPG-Quelle | `09` 2.5 24 h gegen `15` LA-10 12 h; `03`/`04` ohne Wert | `09` (Fachdokument zum EPG) |
@@ -2251,12 +2321,12 @@ Hinweise für den Bau:
 | W-20 | Fortschritt, wenn das Hauptprofil abspielt | `14` LS-10 «zählt für das Hauptprofil» gegen `03` DR-21 «ändert nichts» | `03`: kein Fortschritt |
 | W-21 | Ereignisse der externen Kanäle | `03` F-3 drei Arten, `11` 11 drei, `14` LS-22 vier («nicht möglich» extra) | drei; «abgelehnt» unter `live_recording_failed` |
 | W-22 | Upload-Grösse M3U | `05` 2.3 200 MiB gegen `15` LA-03 20 MB | 200 MiB (`08`) |
-| W-23 | Vorladen je Sender | `15` LA-06 Schalter «Darf vorgeladen werden» gegen `04` T-18 «ein Schalter je Quelle» | nicht modelliert |
-| W-24 | Ab Werk an bei Einführung | `03` F-1 (a) Administrator-Konto an gegen `15` LA-22 «für bestehende Konten alles aus» | `03` F-1 (a) |
+| W-23 | Vorladen je Sender | `15` LA-06 Schalter «Darf vorgeladen werden» gegen `04` T-18 «ein Schalter je Quelle» | kein Schalter je Sender; je Quelle `preload_enabled` (E-28-02 (b), 3.2) |
+| W-24 | Ab Werk an bei Einführung | `03` F-1 (a) Administrator-Konto an gegen `15` LA-22 «für bestehende Konten alles aus» | `03` F-1 (a), entschieden (E-28-09 (a) mit (i)) |
 | W-30 | Abnehmer laufender Aufnahmen in LA-12 | `15` LA-12 «Aufnahme · Konto …» gegen `03` DR-17, `15` 4 Zeile LA-01, Leitplanken 4 | nur Zahl je Sender, kein Konto (RD-06); `15` nachziehen |
 | W-31 | Verweis der Glocke auf die Erinnerung | `09` 10.3 Spalte `live_reminder_id` gegen 3.11 `live_ref` ohne Fremdschlüssel | `live_ref` (RD-26); `09` nachziehen |
 | W-32 | Werte aus `04` Abschnitt 14 | Prüfungen gleichzeitig 2 (`15` LA-13) gegen 1; Anteil der Umwandlung 10–100 % (Fassung 1) gegen 0–100 % | `04` 14 (3.1); Ringlänge und Zahl der Prüfungen sind seit Fassung 3 keine Einstellung |
-| W-33 | Höchstzahl gleichzeitiger Aufnahmen | `20` E-28-49 Vorgabe (B) gegen Grundregel «wortlauttreue Vorgabe» (der Auftrag verlangt keine Grenze; Review 4 SC-2) | keine Spalte; `20` prüfen |
+| W-33 | Höchstzahl gleichzeitiger Aufnahmen | `20` E-28-49 Vorgabe (B) gegen Grundregel «wortlauttreue Vorgabe» (der Auftrag verlangt keine Grenze; Review 4 SC-2) | **erledigt:** entschieden (E-28-49 (B)); Spalte `dvr_max_concurrent`, ab Werk «keine Grenze» (3.1) |
 | W-34 | Laufzeitzustand je Quelle | `04` 15.3 «Diagnose einer Quelle» gegen `04` 14.1 «nur im Arbeitsspeicher» | beides: flüchtig, gelesen über `08` (1.3, 3.8) |
 
 ### 12.4 Offene technische Punkte
@@ -2265,16 +2335,18 @@ Hinweise für den Bau:
 |---|---|---|
 | O-1 | Umschlüsseln bestehender `v1`-Werte nach `v2` (Format festgelegt in `12` 5.1) | Bau Stufe 1a, `12` |
 | O-2 | Satzformat des Index je Teil (`11` O-2) | Bau Stufe 5 |
-| O-3 | Felder aus `14` LD-02 und LD-03, die `11` nicht kennt (Zeitfenster und Wochentage einer Serie, «nur Erstausstrahlungen», Schalter «Folgen nicht doppelt», Ende einer Wiederholung; W-10, W-11): **nicht modelliert**, Frage an dich über `11` O-6; kommt mit der Antwort als Spalten in `live_recording_rules` | `11` O-6, `14`, `20` |
+| O-3 | **entschieden** am 28. November 2026 (E-28-53 (B)): Zeitfenster, Wochentage und «nur Erstausstrahlungen» einer Serie sind Spalten in `live_recording_rules` (3.9), «Erstausstrahlung» über `epg_programmes.is_rerun`. Nicht modelliert bleiben der Schalter «Folgen nicht doppelt» und das Ende einer Wiederholung; `14` streicht sie (W-10, W-11) | `11` O-6, `14` |
 | O-4 | Ob `live_stream_events` mit 50'000 Zeilen für 7 Tage reicht (Sender mit Dauerstörung) | `13`, nach Stufe 3 |
 | O-5 | `live_channel_streams.params` als JSON: braucht die Verwaltung Filter nach Codec (LA-05), wird eine Spalte nötig | Bau Stufe 3 |
 | O-6 | erledigt: Die Sicht wird nicht je Stufe neu angelegt (11.2, RD-26) | – |
-| O-7 | Ein «Konto ohne Live-TV» mit Aufnahmen: `admin` zeigt die Belegung als Zahl je Konto (5.1); das Hauptprofil darf nach der Vorgabe (`20` E-28-42 (b)) nichts, bei Variante (a) sehen und löschen (A-12, 4.3; `08` F-1) | `15`, `08` |
-| O-10 | Laufzeitzustände je Quelle über einen Neustart merken (`04` O-32): heute flüchtig (1.3); gespeichert käme eine Spalte je Quelle dazu, nahe an `04` F-3 (b) | `04`, `20` |
+| O-7 | **entschieden** am 28. November 2026 (E-28-42 (a)): Ein «Konto ohne Live-TV» mit Aufnahmen: `admin` zeigt die Belegung als Zahl je Konto (5.1); das Hauptprofil erreicht Liste, Belegung und Löschen der Aufnahmen seiner Profile mit Altersgrenze, nicht das Abspielen (A-12, 4.3; `08` F-1) | `15`, `08` |
+| O-10 | **entschieden** am 28. November 2026 (E-28-69 (a), `04` O-32): Laufzeitzustände je Quelle bleiben flüchtig, keine Spalte (1.3) | – |
 | O-8 | Dauer der einen Import-Transaktion bei 11'000 Senderquellen auf SSD, HDD und Netzspeicher (M-1 dieses Dokuments); über 2 Sekunden: Zwischentabelle und kurze Übernahmetransaktion (7.3) | Bau Stufe 1a, `13` |
 | O-9 | Schematest «jede Kindspalte eines Fremdschlüssels hat einen führenden Index» (1.4) | Bau Stufe 1a |
 
 ### 12.5 Fragen an dich (nur neue)
+
+Alle drei Fragen sind entschieden am 28. November 2026; der Text bleibt als Herleitung stehen.
 
 **F-1 · Was heisst «Profil mit Altersgrenze» für die Aufnahmen, wenn das Konto selbst eine Altersgrenze hat?** → `20` E-28-07
 Ein Konto kann eine Altersgrenze haben (`accounts.max_rating`, gebaut: `00063_minimum_age_accounts.sql:27-44`);
@@ -2288,8 +2360,8 @@ dann gilt sie für alle seine Profile, auch für das Hauptprofil.
 Empfehlung: **(a)**, weil das Konto dann bewusst als Familienkonto mit Grenze eingerichtet ist und die Regel
 dieselbe ist wie beim Wunschrecht. **Folge von (a):** Die Grenze des Kontos setzt der Administrator, nicht das
 Hauptprofil; mit ihr sieht das Hauptprofil die Aufnahmen aller anderen Profile des Kontos (RT-07, 4.4).
-**Vorgabe bis zu deiner Antwort:** (a) in `owner_age_limited`, weil sie die bestehende Definition des Bestands ist
-(ADR 0045) und der Wortlaut «Profil mit Altersgrenze» keine engere nennt.
+**Entschieden am 28. November 2026 (E-28-07 Teil B (a)):** (a) in `owner_age_limited`; sie ist die bestehende
+Definition des Bestands (ADR 0045).
 
 **F-2 · Wer ist bei der Einführung «das Konto des Administrators»?** → `20` E-28-09
 `03` F-1 (a) schaltet bei Einführung «das Konto des Administrators» an. Es kann mehrere Administratoren geben
@@ -2298,9 +2370,8 @@ Hauptprofil; mit ihr sieht das Hauptprofil die Aufnahmen aller anderen Profile d
 - **(a) Alle Konten mit Rolle Administrator.**
 - **(b) Nur der Besitzer** (`is_owner`).
 
-Empfehlung: **(a)**; jeder Administrator richtet Live-TV ein und will es prüfen. **Vorgabe bis zu deiner
-Antwort:** (a) in der Werkseinstellung (3.11), weil «Administrator» im Bestand eine Rolle ist und `03` F-1 (a)
-keinen Besitzer nennt.
+Empfehlung: **(a)**; jeder Administrator richtet Live-TV ein und will es prüfen. **Entschieden am 28. November
+2026 (E-28-09 (a) mit (i)):** (a) in der Werkseinstellung (3.11).
 
 **F-3 · Sieht das Hauptprofil alte Aufnahmen weiter, wenn es die Altersgrenze eines Profils entfernt?** → `20` E-28-07
 Ergänzt `04` F-10 um die Gegenrichtung (RD-18). Wird ein Kind volljährig und entfernt das Hauptprofil die
@@ -2312,7 +2383,7 @@ sagt «Profile ohne Altersgrenze erscheinen hier nie».
 - **(b) Nur das Kennzeichen beim Anlegen:** Was mit Grenze aufgenommen wurde, bleibt für das Hauptprofil sichtbar.
 
 Empfehlung: **(a)**, weil sie Leitplanke 4 («Profile ohne Altersgrenze ganz privat») ohne Ausnahme hält.
-**Vorgabe bis zu deiner Antwort:** (a) in 4.3, weil sie die sichere Variante ist (Privatsphäre).
+**Entschieden am 28. November 2026 (E-28-07 Teil A (b), dort «beides verlangen»):** (a) in 4.3.
 
 ---
 
@@ -2427,3 +2498,33 @@ gestrichen (`ring_seconds`, `idle_check_parallel`, `dvr_max_concurrent`, `preloa
 (`access_retry_at`, `rules_rev`, `disabled_at`, `wide_confirmed_at`, `profiles.live_notify_titles`), `prefix` von
 `live_net_targets` in `family`, `address`, `prefix_len` zerlegt.
 - Letzte Angleichung: 4.3 und O-7: Hauptprofil ohne eigenes «Live-TV» nach `20` E-28-42 Vorgabe (b); A-12 nur bei Variante (a).
+
+---
+
+## 15. Änderungen gegenüber Fassung 3
+
+Nachzug der Antworten E-28-02, -07, -09, -10, -11, -17, -18, -22, -24, -25, -29, -30, -32, -39, -41, -42, -43, -47,
+-49, -51, -53, -63, -67 und -69 (`20`, Abschnitt «Deine Antworten vom 28. November 2026»). «Konzept freigegeben»
+und «Baufreigabe» stehen weiter aus.
+
+| Antwort | Änderung |
+|---|---|
+| Kopf | Fassung 4; ohne Antwort gilt nichts mehr als Vorgabe, beschrieben ist die gewählte Variante |
+| E-28-02 (b), E-28-29 (b) | `live_sources.preload_enabled` (0/1, ab Werk 0, Stufe 3) mit Beschreibung; globales Vorladen ab Werk an; Abweichung vom Auftrag auf Marcos Wort zu LTV-017 (1.3, 3.1, 3.2, 11.2; W-23) |
+| E-28-69 (a) | Laufzeitzustände Muster A und B bleiben flüchtig; O-10 entschieden (1.3) |
+| E-28-30 (a) | «zurückgestellt» auch für einen Dauersender ohne Abnehmer, der einem Zuschauer oder einer Aufnahme weicht; Ereignis `deferred` (1.3, 3.8) |
+| E-28-10 (b) | `live_config.startbuffer_mode` und die Rolle `startbuffer` in `live_storage` entfallen; Grösse bleibt (`ring_budget_mb`); Abweichung vom Auftrag auf Marcos Wort zu LTV-019 Punkt 1 (1.1, 3.1, 11.2) |
+| E-28-39 | `default_quota_bytes` 20 GB statt 100 GB (3.1) |
+| E-28-49 (B) | `live_config.dvr_max_concurrent`, ab Werk leer = «keine Grenze»; W-33 erledigt (3.1) |
+| E-28-53 (B) | `live_recording_rules`: `window_from_minute`, `window_to_minute`, `first_run_only`, `weekdays` und `tz` auch für Serien, mit CHECK; `epg_programmes.is_rerun`, `epg_stage.is_rerun`; O-3, W-10, W-11 (3.7, 3.9) |
+| E-28-25 (a) | `live_net_targets.epg_source_id` als zweiter Besitzer, `source_id` nullbar, CHECK «genau ein Besitzer», Index; Diagramm (2.1, 2.2, 3.2, 3.5) |
+| E-28-07, E-28-09 | F-1 bis F-3 entschieden (4.3, 4.4, 12.5) |
+| E-28-42 (a) | Ausnahme A-12 gilt: Liste, Belegung, Löschen ohne Live-TV-Recht; O-7 entschieden (4.3) |
+| E-28-43 (B) | Zugriffsregel schliesst Termine ein, nur lesend; Regeln lesend über `ListChildLiveRecordingRules`; Glocke-Art `live_recording_deleted` (3.11, 4.3, 5.1, 10.5) |
+| E-28-63 (b) | Glocke-Art `profile_pin_changed`, CHECK-Regeln von `notifications` angepasst; Haken in `auth` (3.11, 4.4, 10.6) |
+| E-28-11, -17, -18, -22, -24, -32, -41, -47, -51, -67 | nur als entschieden gekennzeichnet |
+
+**Zählung:** unverändert 32 Tabellen und 1 Sicht in `slouchcat.db`, 7 in `epg.db`, 3 Neubauten. Spalten: 1
+gestrichen (`startbuffer_mode`), 8 neu (`preload_enabled`, `dvr_max_concurrent`, `live_net_targets.epg_source_id`,
+`window_from_minute`, `window_to_minute`, `first_run_only`, `epg_programmes.is_rerun`, `epg_stage.is_rerun`). Neue
+Werte: zwei Arten in `notifications`; ein Wert weniger in `live_storage.role`.
