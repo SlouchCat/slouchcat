@@ -7,7 +7,7 @@ import { paths } from '@/app/paths';
 import { sessionQuery } from '@/app/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useWideScreen } from '@/lib/useWideScreen';
-import { Logo, Notice, Text } from '@/ui';
+import { Notice, Text } from '@/ui';
 import {
   AdminDensityScope,
   AdminSideNavContent,
@@ -16,6 +16,7 @@ import {
   type AdminSideNavEntry,
 } from '@/ui/aria';
 import { LanguageButton } from '../auth/LoginPage';
+import { InstanceLogo } from '../system/InstanceLogo';
 import {
   deferSetup,
   previousStep,
@@ -122,7 +123,7 @@ export function SetupLayout({ step, intro, footer, error, children }: SetupLayou
         <div className={styles.frame}>
           {wide && (
             <aside className={styles.rail}>
-              <Logo name={t('app.name')} />
+              <InstanceLogo />
               <AdminSideNavContent {...nav} className={styles.steps} />
               {session && (
                 <AriaButton variant="ghost" icon="next" onPress={later}>

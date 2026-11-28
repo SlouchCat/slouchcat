@@ -10,6 +10,7 @@ import { MIN_PASSWORD } from '@/lib/form';
 import { useTransientMutation } from '@/lib/useTransientMutation';
 import { Notice, Text } from '@/ui';
 import { AriaButton, Form, TextField } from '@/ui/aria';
+import { useInstance } from '../../system/useHealth';
 import { accountsQuery } from '../queries';
 import styles from './Accounts.module.css';
 
@@ -72,6 +73,7 @@ export function OwnAccountForm({
   const queryClient = useQueryClient();
   const saveButton = useRef<HTMLButtonElement>(null);
   const [unchanged, setUnchanged] = useState(false);
+  const { sandbox } = useInstance();
   const save = useTransientMutation(
     (body: AccountUpdate): Promise<SessionInfo> => request(api.PUT('/auth/account', { body })),
     async (session) => {
@@ -132,13 +134,15 @@ export function OwnAccountForm({
             name="newPassword"
             type="password"
             label={t('admin.accounts.edit.newPassword')}
-            description={
-              seerrPassword
-                ? `${t('admin.accounts.edit.newPasswordHint')} ${t(
-                    `admin.accounts.edit.seerrPassword.${seerrPassword}`,
-                  )}`
-                : t('admin.accounts.edit.newPasswordHint')
-            }
+            description={[
+              t('admin.accounts.edit.newPasswordHint'),
+              // In sandbox mode Seerr gets no password, whatever its state says (concept 29, 8.1).
+              ...(sandbox
+                ? [t('system.sandbox.password')]
+                : seerrPassword
+                  ? [t(`admin.accounts.edit.seerrPassword.${seerrPassword}`)]
+                  : []),
+            ].join(' ')}
             autoComplete="new-password"
             value={value.newPassword}
             onChange={(next) => set({ newPassword: next })}

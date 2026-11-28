@@ -4,6 +4,7 @@ import { useActiveSession } from '@/app/session';
 import { useWideScreen } from '@/lib/useWideScreen';
 import { PageNav } from '@/ui';
 import { AdminFrame } from '@/ui/aria';
+import { SandboxBand } from '../system/SandboxBand';
 import { AdminShellMenu, useAdminNav } from './AdminShellNav';
 
 /**
@@ -12,7 +13,8 @@ import { AdminShellMenu, useAdminNav } from './AdminShellNav';
  * «Verwaltung › area / page» that opens every page as a sheet. Every AdminPage below gets the
  * frame of the redesign (build plan 2.5, 2.6): its area's tabs and the line over its title.
  * Anyone but an administrator's primary profile gets the pages' own "only for administrators"
- * notice without any of it.
+ * notice without any of it. A server in sandbox mode puts its band «Testbetrieb» over every page
+ * (concept 29, 8.3).
  */
 export function AdminLayout() {
   const session = useActiveSession();
@@ -33,7 +35,15 @@ function AdminFramedOutlet() {
         tabs: nav.tabs && { ...nav.tabs, focusCarry: tabFocus },
       }}
     >
-      <PageNav nav={wide ? null : <AdminShellMenu nav={nav} />}>
+      <PageNav
+        nav={
+          <>
+            {!wide && <AdminShellMenu nav={nav} />}
+            {/* Below the phone's section button, above the page (concept 29, 8.3). */}
+            <SandboxBand />
+          </>
+        }
+      >
         <Outlet />
       </PageNav>
     </AdminFrame>

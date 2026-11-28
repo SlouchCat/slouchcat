@@ -103,3 +103,14 @@ export const Admin: Story = {
 
 /** Second Tab stop in the administration: «Verwaltung» in the breadcrumb. */
 export const AdminCrumbFocused: Story = { args: { ...Admin.args }, tags: ['press:Tab+Tab'] };
+
+/** A copy of the server (concept 29, 9): the instance's name as a badge next to the logo. */
+export const Instance: Story = { args: { instanceName: 'Test' } };
+
+/**
+ * The longest name (20 characters) in the administration's header. At phone width (Storybook's
+ * viewport toolbar) the badge is cut inside the pill before the header's tools move.
+ */
+export const AdminInstance: Story = {
+  args: { ...Admin.args, instanceName: 'Testumgebung Zürich2' },
+};

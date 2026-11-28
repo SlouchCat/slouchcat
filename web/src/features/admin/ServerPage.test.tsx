@@ -261,6 +261,48 @@ describe('System › Server (build plan 4; concept 11, A-3)', () => {
     expect(screen.queryByRole('button', { name: /installieren/ })).not.toBeInTheDocument();
   });
 
+  it('a copy in sandbox mode on the candidate channel says both, and the band stands over the page', async () => {
+    mockApi(
+      routes({
+        'GET /admin/dashboard': () =>
+          json(quiet({ update: { ...quiet().update, channel: 'candidate' } })),
+        'GET /healthz': () =>
+          json({
+            status: 'ok',
+            version: '0.9.0',
+            uptimeSeconds: 60,
+            sandbox: true,
+            instanceName: 'Test',
+          }),
+      }),
+    );
+    renderApp(SERVER);
+    const server = await screen.findByRole('region', { name: 'Serverzustand' });
+    await waitFor(() => expect(termsOf(server)).toContainEqual(['Testbetrieb', 'an']));
+    const updates = screen.getByRole('region', { name: 'Updates & Neustart' });
+    expect(termsOf(updates)).toContainEqual(['Update-Kanal', 'Kandidat']);
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Testbetrieb: Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
+    );
+    // The name stands beside the logo and in front of the tab's title.
+    const badge = screen.getByTitle('Test');
+    expect(badge).toHaveTextContent('Test');
+    expect(badge.closest('header')).toHaveAttribute('data-admin');
+    await waitFor(() => expect(document.title).toBe('[Test] Server · Slouchcat'));
+  });
+
+  it('a production server shows neither fact, no band and no badge', async () => {
+    mockApi(routes({ 'GET /admin/dashboard': () => json(quiet()) }));
+    renderApp(SERVER);
+    const server = await screen.findByRole('region', { name: 'Serverzustand' });
+    await within(server).findByText('0.9.0+abc1234');
+    expect(termsOf(server).map(([term]) => term)).not.toContain('Testbetrieb');
+    const updates = screen.getByRole('region', { name: 'Updates & Neustart' });
+    expect(termsOf(updates).map(([term]) => term)).not.toContain('Update-Kanal');
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(document.title).toBe('Server · Slouchcat');
+  });
+
   it('a profile that is not the main account primary gets the notice and asks nothing', async () => {
     const guest = { ...session, profile: { ...session.profile, isPrimary: false } };
     const { calls } = mockApi({ ...routes(), 'GET /auth/session': () => json(guest) });

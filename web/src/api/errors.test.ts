@@ -1,7 +1,9 @@
 import type { Problem } from '@slouchcat/api-client';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './client';
-import { retryAfterSeconds } from './errors';
+import i18n from '@/i18n';
+import { wishProblemMessage } from '@/features/wishes/state';
+import { problemMessage, retryAfterSeconds } from './errors';
 
 const locked = (extra: Partial<Problem> = {}): Problem => ({
   type: 'about:blank',
@@ -25,5 +27,21 @@ describe('retryAfterSeconds', () => {
   it('is null when the server named no pause or the error is not an API error', () => {
     expect(retryAfterSeconds(new ApiError(429, locked()))).toBeNull();
     expect(retryAfterSeconds(new Error('network'))).toBeNull();
+  });
+});
+
+describe('problemMessage', () => {
+  it('says what sandbox mode refuses (concept 29)', () => {
+    const error = new ApiError(409, {
+      type: 'about:blank',
+      title: 'sandbox',
+      status: 409,
+      code: 'sandbox',
+    });
+    const t = i18n.t.bind(i18n);
+    expect(problemMessage(t, error)).toBe(
+      'Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
+    );
+    expect(wishProblemMessage(t, error)).toBe('Im Testbetrieb werden keine Wünsche gestellt.');
   });
 });

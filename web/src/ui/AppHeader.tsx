@@ -3,6 +3,7 @@ import { AppLink } from './AppLink';
 import styles from './AppHeader.module.css';
 import { SpatialButton } from './Button';
 import { Icon } from './Icon';
+import { InstanceBadge } from './InstanceBadge';
 import { Logo } from './Logo';
 import { NotificationBadge } from './NotificationBadge';
 import { SpatialGroup, useSpatialItem } from './spatial';
@@ -98,6 +99,11 @@ interface AppHeaderProps {
   /** Accessible name of that link ("Switch profile, now Marco"). */
   profileLabel: string;
   notifications?: HeaderNotifications;
+  /**
+   * The name of this instance (concept 29, 9: «Test», «Dev»), shown as a badge next to the logo.
+   * Without one the header is as it always was.
+   */
+  instanceName?: string;
 }
 
 /** Focus key of the menu button: the focus returns to it after the column was hidden. */
@@ -222,10 +228,17 @@ export function AppHeader({
   profileHref,
   profileLabel,
   notifications,
+  instanceName,
 }: AppHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const { ref: homeRef, onFocus: onHomeFocus } = useSpatialItem<HTMLAnchorElement>();
   const { ref: profileRef, onFocus: onProfileFocus } = useSpatialItem<HTMLAnchorElement>();
+
+  const brand = (
+    <AppLink ref={homeRef} onFocus={onHomeFocus} href={homeHref} className={styles.brand}>
+      <Logo name={appName} tagline={admin?.tagline} />
+    </AppLink>
+  );
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 8);
@@ -253,9 +266,16 @@ export function AppHeader({
             onPress={menu.onPress}
           />
         )}
-        <AppLink ref={homeRef} onFocus={onHomeFocus} href={homeHref} className={styles.brand}>
-          <Logo name={appName} tagline={admin?.tagline} />
-        </AppLink>
+        {instanceName ? (
+          // The badge stands beside the link, not in it: the link keeps its name and its one Tab
+          // stop, and on a phone the badge gives way before the logo does.
+          <div className={styles.brandGroup}>
+            {brand}
+            <InstanceBadge name={instanceName} />
+          </div>
+        ) : (
+          brand
+        )}
         {admin && <Breadcrumb label={admin.breadcrumbLabel} crumbs={admin.crumbs} />}
         <div className={styles.account}>
           {admin ? <FinderButton finder={admin.finder} /> : <SearchLink search={search} />}

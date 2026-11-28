@@ -1,0 +1,17 @@
+/* A grid of one column that may shrink to nothing: the pill inside stretches to that column, and
+   the name in it gives way with an ellipsis instead of pushing the header's tools aside. Twenty
+   characters fit whole up to the cap; below it (a phone's header) the pill shrinks. */
+.badge {
+  display: inline-grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, auto);
+  min-width: 0;
+  max-width: calc(3 * var(--sc-space-16));
+}
+
+.name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

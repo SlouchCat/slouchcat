@@ -9,7 +9,6 @@ import { useOnline } from '@/lib/useOnline';
 import {
   ButtonLink,
   Chip,
-  Logo,
   Notice,
   PosterCard,
   ProfileTile,
@@ -28,6 +27,7 @@ import { chooseOfflineProfile, leaveOfflineProfile, useOfflineChoice } from './o
 import { pinRequirement } from './pin';
 import { offlineSupported } from './support';
 import { downloadsForProfile, offlineProfiles } from './sync';
+import { InstanceLogo } from '../system/InstanceLogo';
 import type { StoredDownload, StoredProfile } from './types';
 import { useDeviceAccount, useStoredDownloads, useStoredProfiles } from './useOfflineData';
 import { usePosterUrl } from './usePosterUrl';
@@ -77,7 +77,7 @@ export function OfflineLibraryPage() {
   return (
     <main className={styles.library}>
       <div className={styles.libraryTop}>
-        <Logo name={t('app.name')} />
+        <InstanceLogo />
         {online ? (
           <ButtonLink href={paths.home} variant="secondary">
             {t('offline.library.toApp')}

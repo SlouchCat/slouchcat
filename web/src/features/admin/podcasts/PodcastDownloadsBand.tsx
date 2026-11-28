@@ -14,6 +14,7 @@ import {
   TextField,
   useStatusMessage,
 } from '@/ui/aria';
+import { useInstance } from '../../system/useHealth';
 import { librariesQuery, podcastsQuery } from '../queries';
 import {
   estimatePodcastDownloads,
@@ -235,7 +236,11 @@ export function PodcastDownloadsBand({
   );
 }
 
-/** The folder for new subscriptions with the result of its check (5.4), or why there is none. */
+/**
+ * The folder for new subscriptions with the result of its check (5.4), or why there is none. In
+ * sandbox mode the server skips the check and stores nothing, so the folder reads as read-only;
+ * the line says why, so nobody looks for a mount problem (concept 29, 8.1).
+ */
 function FolderCheck({
   folder,
   pending,
@@ -246,6 +251,7 @@ function FolderCheck({
   language: string;
 }) {
   const { t } = useTranslation();
+  const { sandbox } = useInstance();
   if (pending) return <Text tone="secondary">{t('admin.podcasts.downloads.folder.checking')}</Text>;
   const guide = (
     <TextLink href={PODCAST_FOLDER_GUIDE} external>
@@ -276,6 +282,7 @@ function FolderCheck({
           <span className={styles.problem}>
             {t(`admin.podcasts.downloads.folder.problem.${folder.problem ?? 'read_only'}`)}
           </span>
+          {sandbox && <span>{t('admin.podcasts.downloads.folder.sandbox')}</span>}
           <span>
             {t('admin.podcasts.downloads.folder.locked')} {guide}
           </span>

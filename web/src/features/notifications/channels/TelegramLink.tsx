@@ -15,6 +15,7 @@ import {
   focusLost,
   useStatusMessage,
 } from '@/ui/aria';
+import { useInstance } from '../../system/useHealth';
 import { createTelegramLink, deleteTelegramLink } from '../queries';
 import { LINK_POLL_MS, useRefreshChannels, useStoreChannel, type Ask } from './shared';
 import styles from './channels.module.css';
@@ -35,7 +36,9 @@ interface TelegramLinkProps {
 /**
  * Telegram (BEN-2): the link state, the link code with the instruction for the bot, renew and
  * unlink. Unlinking, and dropping an open code, asks first (concept 12, 11.5 point 5). The code
- * comes from a transient mutation, so it never stays in the mutation cache.
+ * comes from a transient mutation, so it never stays in the mutation cache. A server in sandbox
+ * mode asks the bot for nothing (concept 29, 8.1): there it says that linking is off instead of
+ * offering a code; unlinking stays.
  */
 export function TelegramLink({
   setting,
@@ -53,6 +56,7 @@ export function TelegramLink({
   const [error, setError] = useState<unknown>(null);
   const telegram = setting.telegram;
   const linked = telegram?.linked ?? false;
+  const { sandbox } = useInstance();
   const link = useTransientMutation(createTelegramLink, (next) => {
     store(next);
   });
@@ -75,7 +79,8 @@ export function TelegramLink({
   };
   // Empty when the server could not ask Telegram for the bot's name (getMe failed).
   const bot = telegram?.botUsername ?? '';
-  const code = linked ? undefined : telegram?.linkCode;
+  // A code the copy brought along leads nowhere in sandbox mode: the bot is not asked.
+  const code = linked || sandbox ? undefined : telegram?.linkCode;
 
   const linkedText = telegram?.chatId
     ? t('settings.notifications.telegram.linkedChat', { chat: telegram.chatId })
@@ -122,7 +127,10 @@ export function TelegramLink({
         ) : (
           <Chip tone="outline">{t('settings.notifications.telegram.notLinked')}</Chip>
         )}
-        {!linked && (
+        {!linked && sandbox && (
+          <Text tone="secondary">{t('settings.notifications.telegram.sandbox')}</Text>
+        )}
+        {!linked && !sandbox && (
           <AriaButton
             isPending={link.isPending}
             onPress={() => {
@@ -137,7 +145,7 @@ export function TelegramLink({
               : t('settings.notifications.telegram.link')}
           </AriaButton>
         )}
-        {(linked || code) && (
+        {(linked || telegram?.linkCode) && (
           <AriaButton variant="dangerQuiet" isPending={unlink.isPending} onPress={askUnlink}>
             {t('settings.notifications.telegram.unlink')}
           </AriaButton>

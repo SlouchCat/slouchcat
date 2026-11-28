@@ -15,8 +15,10 @@ import { serviceHref } from './integrations/services';
 import { DASHBOARD_POLL_MS, dashboardQuery, systemQuery } from './queries';
 import { reloadPage } from './restart';
 import { RestartPanel } from './RestartPanel';
+import { useInstance } from '../system/useHealth';
 import {
   ActivityCard,
+  channelFact,
   HintList,
   isInstalling,
   ServerLog,
@@ -31,12 +33,16 @@ import {
 } from './server/parts';
 import styles from './server/Server.module.css';
 
-/** The facts of the server: version, uptime, video encoding and the file watcher. */
+/**
+ * The facts of the server: version, uptime, video encoding and the file watcher; a server in
+ * sandbox mode says so last (concept 29, 8.3).
+ */
 function systemFacts(
   t: TFunction,
   language: string,
   system: SystemInfo,
   now: number,
+  sandbox: boolean,
 ): [string, ReactNode][] {
   const number = (value: number) => new Intl.NumberFormat(intlLocale(language)).format(value);
   return [
@@ -53,6 +59,9 @@ function systemFacts(
           }),
         ]
       : [t('system.inotify.limit'), t('system.inotify.unknown')],
+    ...(sandbox
+      ? [[t('admin.home.server.sandbox'), t('admin.home.server.sandboxOn')] as [string, string]]
+      : []),
   ];
 }
 
@@ -90,6 +99,8 @@ function ServerCards({
   // (update_running) as well.
   const installing = installAt !== null || isInstalling(update.install);
   const updater = updaterFact(t, update);
+  const channel = channelFact(t, update);
+  const { sandbox } = useInstance();
   const at = (place: string) => hints.filter((hint) => hint.place === place);
 
   return (
@@ -98,7 +109,7 @@ function ServerCards({
         <div className={styles.grid}>
           <DashCard icon="server" title={t('admin.server.state')}>
             {system ? (
-              <FactList facts={systemFacts(t, language, system, now)} />
+              <FactList facts={systemFacts(t, language, system, now, sandbox)} />
             ) : systemError ? (
               <Notice tone="danger">{problemMessage(t, systemError)}</Notice>
             ) : (
@@ -138,6 +149,7 @@ function ServerCards({
             <FactList
               facts={[
                 [t('admin.home.server.update'), updateState(t, update)],
+                ...(channel ? [channel] : []),
                 ...(updater ? [updater] : []),
               ]}
             />

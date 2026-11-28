@@ -19,6 +19,7 @@ import type { AdminFinder as AdminFinderType } from '@/features/admin/AdminFinde
 import type { AdminShellNav as AdminShellNavType } from '@/features/admin/AdminShellNav';
 import { currentSection, firstSectionOf } from '@/features/admin/sections';
 import { offlineSupported } from '@/features/offline/support';
+import { useInstance } from '@/features/system/useHealth';
 import { wishCountsQuery } from '@/features/wishes/queries';
 import { useWideScreen } from '@/lib/useWideScreen';
 import {
@@ -137,6 +138,8 @@ export function AppLayout() {
   // active profile (router: _active).
   const inbox = useQuery(notificationsQuery);
   const unread = inbox.data?.unread ?? 0;
+  // A copy of the server names itself next to the logo (concept 29, 9).
+  const instance = useInstance();
   const queryClient = useQueryClient();
   // A new notification (the badge counts up) reaches an open inbox page as well.
   const counted = inbox.data?.unread;
@@ -518,6 +521,7 @@ export function AppLayout() {
             overflowLabel: t('notifications.badgeMax', { max: BADGE_MAX }),
             current: pathname.startsWith(paths.notifications),
           }}
+          instanceName={instance.name}
         />
         {barShown && <SideNav {...sideNav} />}
         {adminShell && wide && (

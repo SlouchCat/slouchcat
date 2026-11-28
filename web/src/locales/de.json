@@ -857,6 +857,14 @@
       "action": "Kopieren",
       "done": "Befehl kopiert.",
       "failed": "Kopieren nicht möglich. Der Befehl ist markiert, kopiere ihn mit Strg+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "band": "Testbetrieb: Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.",
+      "password": "Im Testbetrieb wird das Passwort nicht an Seerr weitergegeben."
     }
   },
   "errors": {
@@ -971,7 +979,8 @@
       "wish_not_pending": "Schon entschieden: Dieser Wunsch wartet in Seerr nicht mehr auf eine Freigabe. Der Abgleich holt den neuen Zustand.",
       "seerr_failed": "Seerr hat mit einem Fehler geantwortet.",
       "seerr_instance_changed": "Eine andere Seerr-Instanz wartet auf deine Entscheidung unter Integrationen › Seerr.",
-      "tag_name_taken": "Ein anderes Profil hat schon diesen Tag-Namen."
+      "tag_name_taken": "Ein anderes Profil hat schon diesen Tag-Namen.",
+      "sandbox": "Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr."
     },
     "field": {
       "required": "Pflichtfeld.",
@@ -3567,7 +3576,8 @@
             "not_mounted": "Ordner ist nicht eingebunden",
             "no_hard_links": "Dateisystem kann keine harten Links",
             "permissions": "neue Dateien bekommen nicht die nötigen Rechte"
-          }
+          },
+          "sandbox": "Im Testbetrieb speichert dieser Server keine Folgen, darum gilt der Ordner als nur lesbar."
         },
         "parallel": {
           "label": "Gleichzeitig laden",
@@ -4425,7 +4435,11 @@
         "checked": "Zuletzt geprüft: {{date}}",
         "lastSuccess": "Zuletzt erfolgreich geprüft: {{date}}",
         "check": "Nach Updates suchen",
-        "checkedNow": "Nach Updates gesucht."
+        "checkedNow": "Nach Updates gesucht.",
+        "sandbox": "Testbetrieb",
+        "sandboxOn": "an",
+        "channel": "Update-Kanal",
+        "channelCandidate": "Kandidat"
       },
       "restart": {
         "action": "Neu starten",
@@ -7612,7 +7626,8 @@
           "title": "Code verwerfen?",
           "body": "Der offene Code gilt sofort nicht mehr. Neu verknüpfen geht jederzeit mit einem neuen Code.",
           "confirm": "Code verwerfen"
-        }
+        },
+        "sandbox": "Im Testbetrieb lässt sich Telegram nicht verknüpfen."
       },
       "push": {
         "devices": "Angemeldete Geräte",
@@ -8215,7 +8230,8 @@
       "episodes_one": "{{done}} von {{count}} Folge da",
       "episodes_other": "{{done}} von {{count}} Folgen da",
       "eta": "noch {{time}}"
-    }
+    },
+    "sandbox": "Im Testbetrieb werden keine Wünsche gestellt."
   },
   "titles": {
     "notFound": {

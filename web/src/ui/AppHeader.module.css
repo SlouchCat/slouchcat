@@ -28,6 +28,15 @@
   padding: 0 var(--page-gutter);
 }
 
+/* The logo with the instance's badge beside it (concept 29, 9); only with an instance name. */
+.brandGroup {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--sc-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
 /* A box of its own instead of a line of text: as high as the logo, so the logo sits on the middle
    line of the header, and never narrower than the logo (the breadcrumb shrinks, not this). Where
    the name is hidden (Logo.module.css, narrow screens) the sign alone is narrower than it is
