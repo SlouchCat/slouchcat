@@ -1,6 +1,7 @@
 # Konzept 28 · Offene Entscheidungen
 
-Stand: 29. November 2026 · Fassung 2 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben; Marcos Antworten
+zu allen 69 Fragen eingetragen, Nachzug in den übrigen Papieren steht aus
 
 > **Kurz gesagt.** Diese Liste sammelt alles, was du für Live-TV entscheiden sollst, aus den Papieren 02 bis 19,
 > den sechs Reviews und der Nachprüfung der Quellen. Es sind **69 Fragen** (`E-28-01` bis `E-28-69`):
@@ -38,6 +39,101 @@ E-28-62).
 | E-2 | Umfang der Mockups | Web, Android TV und Handy-App | `02` 3 |
 | E-3 | Aufnahmen von Profilen mit Altersgrenze | Hauptprofil darf sie sehen, löschen und abspielen; andere bleiben ganz privat | `02` 3 |
 | E-4 | Kontingent voll | neue Aufnahme abgelehnt und gemeldet; automatisch gelöscht nur nach eigener Frist und «behalte N» | `02` 3 |
+
+## Deine Antworten vom 28. November 2026
+
+Du hast alle 69 Fragen beantwortet: 59 einzeln, die letzten zehn mit dem Satz «Übernehme bei den Fragen den
+vorgeschlagenen Wert» (in der Tabelle als «Sammelantwort» vermerkt; gemeint ist die Empfehlung). **Das ist noch
+nicht «Konzept freigegeben» und keine Baufreigabe**; beide Schritte stehen weiter aus.
+
+**Stand der Papiere:** Die Antworten stehen bisher nur hier. Wo eine Antwort von der Vorgabe abweicht (19 Fragen,
+in der Tabelle fett), beschreiben die Papiere `02` bis `19`, die Mockups, ADR 0046 und Regel 11 noch die Vorgabe.
+Dieser Nachzug steht aus. Bis dahin gilt bei Widerspruch diese Tabelle. Die Abschnitte «Das Wichtigste zuerst»,
+«Kurzübersicht» und Teil A zeigen die Fragen im Stand vor deinen Antworten.
+
+| Kennung | Thema | Deine Antwort | Zur Vorgabe |
+|---|---|---|---|
+| E-28-01 | Clients je Stufe | **(c) Web, TV-App und Handy-App in jeder Stufe** | weicht ab (Vorgabe und Empfehlung waren (b)) |
+| E-28-02 | Quellen mit wenigen Verbindungen | **(b) Schalter je Quelle «Vorladen an/aus»** | weicht ab; berührt LTV-017 auf dein Wort |
+| E-28-03 | Härtung der Compose-Datei | (a) für alle, nach Probelauf | gleich |
+| E-28-04 | Umwandlung ohne Sperre | (b) nur mit Sperre | gleich |
+| E-28-05 | Weiterleitung `https` nach `http` | (a) immer abbrechen | gleich |
+| E-28-06 | Zertifikatsprüfung abschaltbar | (a) nie | gleich |
+| E-28-07 | Aufnahmen und Altersgrenze | Teil A (b), Teil B (a) | gleich |
+| E-28-08 | Eigenes Release für Stufe 0 | (a) nein | gleich |
+| E-28-09 | Werkseinstellung der Rechte | (a) mit (i): nur Administrator-Konten an | gleich |
+| E-28-10 | Speicherort des Startpuffers | **(b) nur Arbeitsspeicher** | weicht ab; Abweichung von LTV-019 auf dein Wort |
+| E-28-11 | Zugangsdaten in der Sicherung | (a) leeren | gleich |
+| E-28-12 | Safari, iPhone, iPad | (b) auf die Zusage verzichten, bis ein Gerät da ist | wie empfohlen; die Vorgabe liess es offen |
+| E-28-13 | Schwellen des Benchmarks | (a) | gleich |
+| E-28-14 | Live-TV gegen Filme | (a) kein Borgen | gleich |
+| E-28-15 | Verwaltungsbereich | (C) eigener Bereich, erst mit Quelle | gleich |
+| E-28-16 | Eintrag in der Web-Navigation | **(B) zusätzlich oben neben Start und Suche** | weicht ab (Vorgabe und Empfehlung waren (A)) |
+| E-28-17 | Sortierung der Sender | (A) nach Kanalnummer | gleich |
+| E-28-18 | Kategorien und Genres | (a) feste, übersetzte Liste | gleich |
+| E-28-19 | CPU-, RAM- und GPU-Werte | (A) anzeigen, wo möglich | gleich |
+| E-28-20 | Kamera-Gegenprobe | **(b) nur die Messhaken im Client, keine Kamera** | weicht ab (Vorgabe und Empfehlung waren (a)) |
+| E-28-21 | Blender-Filme im Benchmark | **(b) ja, nur lokal und nach Lizenzprüfung** | weicht ab (Vorgabe und Empfehlung waren (a)) |
+| E-28-22 | Kanäle für Meldungen | (a) Glocke und Kanäle des Kontos | gleich |
+| E-28-23 | Programmsuche | (a) nur im Live-TV-Bereich | gleich |
+| E-28-24 | Programmdaten in eigener Datei | (a) | gleich |
+| E-28-25 | EPG-Adressen im Heimnetz | **(a) ja, feste Ziele, gebaut in Stufe H** | weicht ab; wie empfohlen |
+| E-28-26 | Namensgleiche Sender | (a) nur Vorschlag | gleich |
+| E-28-27 | Sendungsbilder im Raster | (A) keine | gleich |
+| E-28-28 | Altersangaben der Programmdaten | (A) nie anzeigen | gleich |
+| E-28-29 | Werkszustand des Vorladens | **(b) an, nur für Quellen mit eingeschaltetem Schalter** | weicht ab; folgt aus E-28-02 (b) |
+| E-28-30 | Dauerempfang gegen Zuschauer | **(a) der Zuschauer geht vor** | weicht ab; Abweichung von LTV-002 auf dein Wort |
+| E-28-31 | Eingefrorene Bilder | (a) zwei Schritte | gleich |
+| E-28-32 | Gemeldete Ausfälle | (A) | gleich |
+| E-28-33 | Anschlussbandbreite | (a) keine Angabe | gleich |
+| E-28-34 | Multicast | (b) eigenes Netz, sonst (a) | gleich |
+| E-28-35 | Rückspulgrenze | (a) am Tastendruck | gleich |
+| E-28-36 | Timeshift-Puffer | (a) eigene Kopie je Sitzung | gleich |
+| E-28-37 | Sofortaufnahme im Zeitversatz | (a) ab jetzt | gleich |
+| E-28-38 | Rückfrage beim Senderwechsel | (B) | gleich |
+| E-28-39 | Aufnahme-Kontingent ab Werk | **20 GB je Konto** (eigene Angabe, rund 5,5 Stunden HD) | weicht ab (Vorgabe war 100 GB) |
+| E-28-40 | Aufnahme gegen Wiedergaben | (a) Platz reservieren | gleich |
+| E-28-41 | Entzug des Rechts | (a) Planungen ruhen, laufende Aufnahme endet | gleich |
+| E-28-42 | Hauptprofil löscht ohne Live-TV-Recht | **(a) ja, nur Liste, Belegung und Löschen (Ausnahme A-12)** | weicht ab; wie empfohlen |
+| E-28-43 | Was das Hauptprofil sonst sieht | **(B) Planungen lesend, Meldung ans Profil beim Löschen** | weicht ab; wie empfohlen |
+| E-28-44 | Spuren ausserhalb des TS | **(a) ehrlich anzeigen; (b), sobald V-1 solche Spuren zeigt** | weicht ab; wie empfohlen |
+| E-28-45 | Notfall-Löschen | (A) nie | gleich |
+| E-28-46 | Aufnahme wächst über das Kontingent | **(a) läuft zu Ende** | weicht ab; wie empfohlen |
+| E-28-47 | Aufbewahrungsfrist des Administrators | (a) nur Vorschlag | gleich |
+| E-28-48 | Update während einer Aufnahme | (a) warnen und bestätigen | gleich; Sammelantwort |
+| E-28-49 | Höchstzahl gleichzeitiger Aufnahmen | **(B) einstellbare Grenze, ab Werk «keine»** | weicht ab; Sammelantwort |
+| E-28-50 | Gleiche Sendung, zwei Profile | D0 getrennte Dateien | gleich; Sammelantwort |
+| E-28-51 | Wechsel des Speicherorts | (A) | gleich; Sammelantwort |
+| E-28-52 | Serienaufnahme ohne Folgenkennung | (a) | gleich; Sammelantwort |
+| E-28-53 | Felder der Serienregel | **(B) Zeitfenster, Wochentage, «nur Erstausstrahlungen»** | weicht ab; Sammelantwort |
+| E-28-54 | RTSP und RTMP | (a) Go-Bibliotheken, Stufe L | gleich; Sammelantwort |
+| E-28-55 | DASH und HLS mit fMP4 | (a) nur mit Sperre; (b) erst, wenn V-1 solche Quellen zeigt | gleich; Sammelantwort |
+| E-28-56 | Untertitel bis Stufe E | (a) mit (i), dazu (b), falls V-1 vor allem Teletext zeigt | wie empfohlen |
+| E-28-57 | TV-Player mit dem Steuerkreuz | (A) | gleich; Sammelantwort |
+| E-28-58 | Abnahme der TV-App-Ausgaben | (a) volle Prüfliste | gleich; Sammelantwort |
+| E-28-59 | Auslegungen des Koordinators | (a) alle bestätigt (AU-1 bis AU-4, AU-9) | gleich |
+| E-28-60 | Fire TV | **(b) bleibt Nicht-Ziel, wird nicht betrachtet** | weicht ab (Vorgabe und Empfehlung waren (a)) |
+| E-28-61 | Plattform-Streams | (a) nicht eigens unterstützt | gleich |
+| E-28-62 | Download und Offline von Aufnahmen | (a) nicht geplant | gleich |
+| E-28-63 | Hauptprofil ersetzt PIN | **(b) Meldung ans Profil, Sitzungen enden** | weicht ab; wie empfohlen |
+| E-28-64 | Adressfilter für Radio und Podcasts | (a) für alle | gleich |
+| E-28-65 | Live-TV beendet Radio und Hörbuch | (a) | gleich |
+| E-28-66 | Rechte, die es nicht gibt | (a) keine neuen Rechte | gleich |
+| E-28-67 | Einstellungen, die der Auftrag nicht verlangt | (a) einstellbar wie im Entwurf | gleich (die Empfehlung war (b)) |
+| E-28-68 | Übrige FFmpeg-Aufrufe schützen | **(b) kleine Umgebung für alle, in Stufe 0** | weicht ab; wie empfohlen |
+| E-28-69 | Verhalten des Anbieters merken | (a) nicht merken | gleich |
+
+**Was die Antworten nach sich ziehen (Nachzug, noch nicht gemacht):**
+
+- **E-28-01 (c):** Jede Stufe umfasst auch die Handy-App; Umfang und Dauer jeder Stufe in `18` wachsen, Messungen
+  am Pixel werden vor Stufe 1a Pflicht.
+- **E-28-02 (b), E-28-29 (b), E-28-30 (a):** `04`, `05`, `06`, `13`, `07`, `08`, `15` und die Mockups beschreiben
+  heute «nichts je Quelle» und «Dauersender bleibt». Dazu der Wortlaut der beiden Abweichungen von LTV-017 und
+  LTV-002 in `02` und ADR 0046.
+- **E-28-10 (b):** Die Ortswahl für den Startpuffer entfällt in `04`, `07`, `15`; Abweichung von LTV-019 in `02`.
+- **E-28-60 (b):** Der Hinweis auf die offene Frage in Regel 11 und im Spec-Nachtrag entfällt; `16` streicht Fire TV.
+- **E-28-39, -42, -43, -44, -46, -49, -53, -63, -68, -16, -20, -21, -25:** je eine Stelle in den Fachpapieren, in
+  `17` (Abnahmekriterien) und in den Mockups.
 
 ## Das Wichtigste zuerst
 
@@ -1379,6 +1475,10 @@ in `04`, `16`, `18`, Untertitel «nicht erfüllt bis E» in `04` 7.4 und `16` (D
 ---
 
 ## Änderungen gegenüber der vorigen Fassung
+
+Fassung 2 → 3 (28. November 2026): neuer Abschnitt «Deine Antworten vom 28. November 2026» mit Marcos Antworten zu
+allen 69 Fragen und der Liste des ausstehenden Nachzugs. Die übrigen Abschnitte sind unverändert und zeigen den
+Stand vor den Antworten.
 
 Fassung 1 → 2, Grundlage: `review-4-gesamt.md` (RG-01 bis RG-22), `review-5-architektur-zweitpruefung.md`,
 `review-6-sicherheit-zweitpruefung.md`, die Entscheide des Koordinators nach Review 4 und 6, `04`/`05` Fassung 4,

@@ -15,9 +15,13 @@ getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für Live-TV dass
 - **Nachgeführte Dokumente:** Spec, Plan, Vision, Frage 37, ADR 0046, `CLAUDE.md` Regel 11,
   `docs/dev/HANDOVER.md` und dieses Dokument nennen denselben Stand (Übersicht
   `docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md`).
-- **Nächster Schritt:** Marcos Prüfung des Konzepts und der Mockups, seine Entscheide zu den offenen Fragen
-  (`docs/planning/28-live-tv/20-offene-entscheidungen.md`), die Freigabe des Konzepts und danach, als eigener
-  Schritt, die ausdrückliche Baufreigabe je Stufe.
+- **Marcos Antworten (28. November 2026):** alle 69 Fragen beantwortet, eingetragen in
+  `docs/planning/28-live-tv/20-offene-entscheidungen.md`, Abschnitt «Deine Antworten vom 28. November 2026».
+  19 Antworten weichen von der Vorgabe ab (unter anderem Schalter je Quelle, Zuschauer vor Dauersender,
+  Startpuffer nur im Arbeitsspeicher, alle drei Clients je Stufe, Fire TV bleibt Nicht-Ziel, 20 GB Kontingent).
+  **Der Nachzug in den Papieren `02` bis `19`, den Mockups, ADR 0046 und Regel 11 steht aus.**
+- **Nächster Schritt:** der Nachzug der Antworten, Marcos Prüfung des Konzepts und der Mockups, die Freigabe des
+  Konzepts und danach, als eigener Schritt, die ausdrückliche Baufreigabe je Stufe. Pull Request #242 ist offen.
 
 ## CI-Optimierung M9: Pull Requests prüfen nur, was ihre Änderung erreichen kann (28. November 2026, PR #245)
 
