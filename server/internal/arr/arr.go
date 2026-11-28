@@ -38,6 +38,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/ratelimit"
 )
@@ -197,12 +198,35 @@ func (c *Client) GoString() string { return c.String() }
 // Site returns the scheme and host of the instance, for messages and the host confirmation.
 func (c *Client) Site() string { return netguard.Site(c.base) }
 
+// callClass sorts every call that is not a GET by its name (the exported method that sends it):
+// classWrites changes something in Radarr or Sonarr and is refused in sandbox mode («Testbetrieb»,
+// concept 29 table 8.1, ADR 0057), classReadsOnly only looks although it is not a GET (none today).
+// A name in neither class is refused in sandbox mode as well. TestSandboxCallClassCoversEveryCall
+// keeps the table in step with the source.
+var callClass = map[string]callKind{
+	"EnsureTag": classWrites, // POST /tag, only for a missing label; reading the list is a GET
+	"AttachTag": classWrites,
+}
+
+type callKind int
+
+const (
+	classWrites callKind = iota + 1
+	classReadsOnly
+)
+
+// refusedInSandbox reports whether the call name with method is refused in sandbox mode: every
+// call that is not a GET, unless the table says it only reads.
+func refusedInSandbox(name, method string) bool {
+	return method != http.MethodGet && callClass[name] != classReadsOnly
+}
+
 // call sends method path?query with the JSON body in (nil: none) and decodes a 2xx answer into out
-// (nil: ignore it).
-func (c *Client) call(ctx context.Context, method, path string, query url.Values, in, out any) error {
+// (nil: ignore it). name is the exported method that sends the call (callClass).
+func (c *Client) call(ctx context.Context, name, method, path string, query url.Values, in, out any) error {
 	op := method + " " + apiPrefix + path
 	start := time.Now()
-	status, err := c.exchange(ctx, op, method, path, query, in, out)
+	status, err := c.exchange(ctx, name, op, method, path, query, in, out)
 	attrs := []slog.Attr{
 		slog.String("service", string(c.kind)), slog.String("method", method), slog.String("path", apiPrefix+path),
 		slog.Int("status", status), slog.Int64("duration_ms", time.Since(start).Milliseconds()),
@@ -214,7 +238,10 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 	return err
 }
 
-func (c *Client) exchange(ctx context.Context, op, method, path string, query url.Values, in, out any) (int, error) {
+func (c *Client) exchange(ctx context.Context, name, op, method, path string, query url.Values, in, out any) (int, error) {
+	if c.sandbox && refusedInSandbox(name, method) {
+		return 0, c.fail(op, 0, "", []error{model.ErrSandbox}, nil)
+	}
 	u := c.base + apiPrefix + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()

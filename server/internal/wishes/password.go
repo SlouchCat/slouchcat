@@ -39,6 +39,12 @@ const ProvisionEmailTaken = "email_taken"
 // PasswordSeen is the hook of package auth (WithPasswordSeen). It returns at once; the hand-over
 // runs in the background, bound to 10 s, and every failure is only logged with the account id.
 func (s *Service) PasswordSeen(ctx context.Context, accountID int64, email, password, moment string) {
+	if s.sandbox {
+		// Sandbox mode: the change in Slouchcat stands; Seerr keeps its password, email and users,
+		// and the mapping records nothing (concept 29 table 8.1).
+		s.log.DebugContext(ctx, "password not handed to seerr in sandbox mode", "account_id", accountID, "moment", moment)
+		return
+	}
 	s.bg.Add(1)
 	go func() {
 		defer s.bg.Done()

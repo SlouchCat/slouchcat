@@ -41,6 +41,9 @@ func (s *Service) DeclineWish(ctx context.Context, wishID, accountID int64) (mod
 }
 
 func (s *Service) review(ctx context.Context, wishID, accountID int64, approve bool) (model.AdminWish, error) {
+	if s.sandbox { // sandbox mode: nothing is passed on to Seerr (concept 29 table 8.1)
+		return model.AdminWish{}, model.ErrSandbox
+	}
 	w, err := s.read.GetWish(ctx, wishID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.AdminWish{}, model.ErrNotFound

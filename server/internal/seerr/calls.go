@@ -22,7 +22,7 @@ import (
 // back.
 func (s Session) Me(ctx context.Context) (User, error) {
 	var out User
-	err := s.call(ctx, http.MethodGet, "/auth/me", nil, nil, &out)
+	err := s.call(ctx, "Me", http.MethodGet, "/auth/me", nil, nil, &out)
 	return out, err
 }
 
@@ -30,14 +30,14 @@ func (s Session) Me(ctx context.Context) (User, error) {
 // episodes).
 func (s Session) PublicSettings(ctx context.Context) (PublicSettings, error) {
 	var out PublicSettings
-	err := s.call(ctx, http.MethodGet, "/settings/public", nil, nil, &out)
+	err := s.call(ctx, "PublicSettings", http.MethodGet, "/settings/public", nil, nil, &out)
 	return out, err
 }
 
 // MetadataSettings returns GET /settings/metadatas (3.x only; 2.x answers ErrNotFound).
 func (s Session) MetadataSettings(ctx context.Context) (MetadataSettings, error) {
 	var out MetadataSettings
-	err := s.call(ctx, http.MethodGet, "/settings/metadatas", nil, nil, &out)
+	err := s.call(ctx, "MetadataSettings", http.MethodGet, "/settings/metadatas", nil, nil, &out)
 	return out, err
 }
 
@@ -45,14 +45,14 @@ func (s Session) MetadataSettings(ctx context.Context) (MetadataSettings, error)
 // in DVRServer.APIKey, a Secret.
 func (s Session) RadarrServers(ctx context.Context) ([]DVRServer, error) {
 	var out []DVRServer
-	err := s.call(ctx, http.MethodGet, "/settings/radarr", nil, nil, &out)
+	err := s.call(ctx, "RadarrServers", http.MethodGet, "/settings/radarr", nil, nil, &out)
 	return out, err
 }
 
 // SonarrServers returns GET /settings/sonarr, like RadarrServers.
 func (s Session) SonarrServers(ctx context.Context) ([]DVRServer, error) {
 	var out []DVRServer
-	err := s.call(ctx, http.MethodGet, "/settings/sonarr", nil, nil, &out)
+	err := s.call(ctx, "SonarrServers", http.MethodGet, "/settings/sonarr", nil, nil, &out)
 	return out, err
 }
 
@@ -60,7 +60,7 @@ func (s Session) SonarrServers(ctx context.Context) ([]DVRServer, error) {
 // the quota every new user gets (appendix I, I-7). Administrator only.
 func (s Session) MainSettings(ctx context.Context) (MainSettings, error) {
 	var out MainSettings
-	err := s.call(ctx, http.MethodGet, "/settings/main", nil, nil, &out)
+	err := s.call(ctx, "MainSettings", http.MethodGet, "/settings/main", nil, nil, &out)
 	return out, err
 }
 
@@ -92,7 +92,7 @@ func (s Session) ExplainRefusal(ctx context.Context, err error) error {
 // ErrUnexpectedAnswer, never «protection off» (review, open question): Seerr then accepted the
 // empty body.
 func (s Session) CSRFProtection(ctx context.Context) (bool, error) {
-	err := s.call(ctx, http.MethodPost, "/request", nil, struct{}{}, nil)
+	err := s.call(ctx, "CSRFProtection", http.MethodPost, "/request", nil, struct{}{}, nil)
 	switch {
 	case errors.Is(err, ErrCSRF):
 		return true, nil
@@ -124,14 +124,14 @@ func (s Session) Users(ctx context.Context, q UserQuery) (UserPage, error) {
 	setString(v, "q", q.Q)
 	setString(v, "sort", q.Sort)
 	var out UserPage
-	err := s.call(ctx, http.MethodGet, "/user", v, nil, &out)
+	err := s.call(ctx, "Users", http.MethodGet, "/user", v, nil, &out)
 	return out, err
 }
 
 // User returns GET /user/{id}.
 func (s Session) User(ctx context.Context, id int) (User, error) {
 	var out User
-	err := s.call(ctx, http.MethodGet, "/user/"+pathID(id), nil, nil, &out)
+	err := s.call(ctx, "User", http.MethodGet, "/user/"+pathID(id), nil, nil, &out)
 	return out, err
 }
 
@@ -149,7 +149,7 @@ func (s Session) CreateUser(ctx context.Context, u NewUser) (User, error) {
 		Password string `json:"password"`
 	}{u.Email, u.Username, u.Password}
 	var out User
-	err := s.call(ctx, http.MethodPost, "/user", nil, body, &out, u.Password)
+	err := s.call(ctx, "CreateUser", http.MethodPost, "/user", nil, body, &out, u.Password)
 	return out, err
 }
 
@@ -164,7 +164,7 @@ func (s Session) SetPassword(ctx context.Context, id int, newPassword string) er
 	body := struct {
 		NewPassword string `json:"newPassword"`
 	}{newPassword}
-	return s.call(ctx, http.MethodPost, "/user/"+pathID(id)+"/settings/password", nil, body, nil, newPassword)
+	return s.call(ctx, "SetPassword", http.MethodPost, "/user/"+pathID(id)+"/settings/password", nil, body, nil, newPassword)
 }
 
 // SetPermissions sets the permission mask with POST /user/{id}/settings/permissions.
@@ -172,7 +172,7 @@ func (s Session) SetPermissions(ctx context.Context, id int, p Permission) error
 	body := struct {
 		Permissions Permission `json:"permissions"`
 	}{p}
-	return s.call(ctx, http.MethodPost, "/user/"+pathID(id)+"/settings/permissions", nil, body, nil)
+	return s.call(ctx, "SetPermissions", http.MethodPost, "/user/"+pathID(id)+"/settings/permissions", nil, body, nil)
 }
 
 // UserSettings is GET /user/{id}/settings/main. Seerr's POST of the same route writes every field
@@ -246,7 +246,7 @@ func (u UserSettings) MarshalJSON() ([]byte, error) {
 // UserSettings returns GET /user/{id}/settings/main.
 func (s Session) UserSettings(ctx context.Context, id int) (UserSettings, error) {
 	var out UserSettings
-	err := s.call(ctx, http.MethodGet, "/user/"+pathID(id)+"/settings/main", nil, nil, &out)
+	err := s.call(ctx, "UserSettings", http.MethodGet, "/user/"+pathID(id)+"/settings/main", nil, nil, &out)
 	return out, err
 }
 
@@ -259,13 +259,13 @@ func (s Session) SetUserSettings(ctx context.Context, id int, set UserSettings) 
 	if set.fields == nil {
 		return fmt.Errorf("%w: read the user settings before writing them", ErrInvalid)
 	}
-	return s.call(ctx, http.MethodPost, "/user/"+pathID(id)+"/settings/main", nil, set, nil)
+	return s.call(ctx, "SetUserSettings", http.MethodPost, "/user/"+pathID(id)+"/settings/main", nil, set, nil)
 }
 
 // Quota returns GET /user/{id}/quota (needs MANAGE_USERS and MANAGE_REQUESTS for another user).
 func (s Session) Quota(ctx context.Context, id int) (Quota, error) {
 	var out Quota
-	err := s.call(ctx, http.MethodGet, "/user/"+pathID(id)+"/quota", nil, nil, &out)
+	err := s.call(ctx, "Quota", http.MethodGet, "/user/"+pathID(id)+"/quota", nil, nil, &out)
 	return out, err
 }
 
@@ -297,7 +297,7 @@ func (s Session) CreateRequest(ctx context.Context, r NewRequest) (Request, erro
 		Is4K      bool   `json:"is4k"`
 	}{r.MediaType, r.TMDBID, r.TVDBID, r.Seasons, r.Is4K}
 	var out Request
-	status, err := s.send(ctx, http.MethodPost, "/request", nil, body, &out)
+	status, err := s.send(ctx, "CreateRequest", http.MethodPost, "/request", nil, body, &out)
 	if err != nil {
 		return Request{}, err
 	}
@@ -310,7 +310,7 @@ func (s Session) CreateRequest(ctx context.Context, r NewRequest) (Request, erro
 // Request returns GET /request/{id}; a deleted request is ErrNotFound.
 func (s Session) Request(ctx context.Context, id int) (Request, error) {
 	var out Request
-	err := s.call(ctx, http.MethodGet, "/request/"+pathID(id), nil, nil, &out)
+	err := s.call(ctx, "Request", http.MethodGet, "/request/"+pathID(id), nil, nil, &out)
 	return out, err
 }
 
@@ -336,27 +336,27 @@ func (s Session) Requests(ctx context.Context, q RequestQuery) (RequestPage, err
 	setInt(v, "requestedBy", q.RequestedBy)
 	setString(v, "mediaType", q.MediaType)
 	var out RequestPage
-	err := s.call(ctx, http.MethodGet, "/request", v, nil, &out)
+	err := s.call(ctx, "Requests", http.MethodGet, "/request", v, nil, &out)
 	return out, err
 }
 
 // DeleteRequest deletes a request with DELETE /request/{id}. Seerr allows it for an own PENDING
 // request or with MANAGE_REQUESTS; otherwise it answers 401, which is ErrNoPermission.
 func (s Session) DeleteRequest(ctx context.Context, id int) error {
-	return s.call(ctx, http.MethodDelete, "/request/"+pathID(id), nil, nil, nil)
+	return s.call(ctx, "DeleteRequest", http.MethodDelete, "/request/"+pathID(id), nil, nil, nil)
 }
 
 // ApproveRequest approves a PENDING request (MANAGE_REQUESTS); another status is ErrConflict.
 func (s Session) ApproveRequest(ctx context.Context, id int) (Request, error) {
 	var out Request
-	err := s.call(ctx, http.MethodPost, "/request/"+pathID(id)+"/approve", nil, nil, &out)
+	err := s.call(ctx, "ApproveRequest", http.MethodPost, "/request/"+pathID(id)+"/approve", nil, nil, &out)
 	return out, err
 }
 
 // DeclineRequest declines a PENDING request (MANAGE_REQUESTS); Seerr keeps no reason.
 func (s Session) DeclineRequest(ctx context.Context, id int) (Request, error) {
 	var out Request
-	err := s.call(ctx, http.MethodPost, "/request/"+pathID(id)+"/decline", nil, nil, &out)
+	err := s.call(ctx, "DeclineRequest", http.MethodPost, "/request/"+pathID(id)+"/decline", nil, nil, &out)
 	return out, err
 }
 
@@ -365,7 +365,7 @@ func (s Session) DeclineRequest(ctx context.Context, id int) (Request, error) {
 // real instance.
 func (s Session) RetryRequest(ctx context.Context, id int) (Request, error) {
 	var out Request
-	err := s.call(ctx, http.MethodPost, "/request/"+pathID(id)+"/retry", nil, nil, &out)
+	err := s.call(ctx, "RetryRequest", http.MethodPost, "/request/"+pathID(id)+"/retry", nil, nil, &out)
 	return out, err
 }
 
@@ -374,14 +374,14 @@ func (s Session) RetryRequest(ctx context.Context, id int) (Request, error) {
 // Movie returns GET /movie/{tmdbId} with mediaInfo and its requests.
 func (s Session) Movie(ctx context.Context, tmdbID int) (MovieDetails, error) {
 	var out MovieDetails
-	err := s.call(ctx, http.MethodGet, "/movie/"+pathID(tmdbID), nil, nil, &out)
+	err := s.call(ctx, "Movie", http.MethodGet, "/movie/"+pathID(tmdbID), nil, nil, &out)
 	return out, err
 }
 
 // TV returns GET /tv/{tmdbId} with the seasons Seerr can request and mediaInfo.
 func (s Session) TV(ctx context.Context, tmdbID int) (TVDetails, error) {
 	var out TVDetails
-	err := s.call(ctx, http.MethodGet, "/tv/"+pathID(tmdbID), nil, nil, &out)
+	err := s.call(ctx, "TV", http.MethodGet, "/tv/"+pathID(tmdbID), nil, nil, &out)
 	return out, err
 }
 
@@ -696,7 +696,7 @@ func (s Session) discover(ctx context.Context, route, path string, v url.Values)
 		return DiscoverPage{}, err
 	}
 	var out DiscoverPage
-	err := s.call(ctx, http.MethodGet, path, v, nil, &out)
+	err := s.call(ctx, "discover", http.MethodGet, path, v, nil, &out)
 	out.TotalPages = min(out.TotalPages, MaxPage)
 	return out, err
 }
@@ -707,7 +707,7 @@ func (s Session) genres(ctx context.Context, route, language string, out any) er
 	if err := s.checkQuery(route, v); err != nil {
 		return err
 	}
-	return s.call(ctx, http.MethodGet, route, v, nil, out)
+	return s.call(ctx, "genres", http.MethodGet, route, v, nil, out)
 }
 
 func setInt(v url.Values, key string, n int) {

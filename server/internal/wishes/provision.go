@@ -73,6 +73,9 @@ type provisionPayload struct {
 // handleProvision runs one seerr.provision job. A run that cannot reach Seerr fails, so the queue
 // tries again; an account that is gone or a connection that is not set up ends it quietly.
 func (s *Service) handleProvision(ctx context.Context, j *jobs.Job) error {
+	if s.sandbox { // sandbox mode: the job ends skipped, the account stays as it is (concept 29 table 8.1)
+		return fmt.Errorf("%s: %w", JobProvision, model.ErrSandbox)
+	}
 	var p provisionPayload
 	if err := json.Unmarshal(j.Payload, &p); err != nil {
 		return fmt.Errorf("%s payload: %w", JobProvision, err)
@@ -100,6 +103,12 @@ func (s *Service) handleProvision(ctx context.Context, j *jobs.Job) error {
 // user, or closed user) is enough. Open and retry have keys of their own (review Minor 4): a
 // waiting retry never swallows «Alle eröffnen», nor the other way round.
 func (s *Service) queueProvision(ctx context.Context, p provisionPayload, prio int) error {
+	if s.sandbox {
+		// Sandbox mode: the job would only end skipped. The local change stays; nothing waits for
+		// Seerr (concept 29 section 8.1).
+		s.log.DebugContext(ctx, "seerr provisioning not queued in sandbox mode", "account_id", p.AccountID)
+		return nil
+	}
 	if s.queue == nil {
 		return errors.New("wishes: no job queue")
 	}
@@ -193,6 +202,9 @@ func (s *Service) syncAccount(ctx context.Context, accountID int64, seerrUser in
 // by the email keeps its password (password state off, F-24, N-103). model.ErrNotFound,
 // model.ErrProvisionDisabled («Neue Konten in Seerr eröffnen» off), model.ErrSeerrNotConfigured.
 func (s *Service) ProvisionAccount(ctx context.Context, accountID, by int64, allowPrivileged bool) (model.WishAccountMapping, error) {
+	if s.sandbox {
+		return model.WishAccountMapping{}, model.ErrSandbox
+	}
 	if err := s.provisionAllowed(ctx); err != nil {
 		return model.WishAccountMapping{}, err
 	}
@@ -223,6 +235,9 @@ func (s *Service) ProvisionAccount(ctx context.Context, accountID, by int64, all
 // user (security review M-1): the jobs never link one, and the accounts that wait already because
 // their user is taken or privileged are left out (counted in manual). Errors as ProvisionAccount.
 func (s *Service) ProvisionAll(ctx context.Context, by int64) (link, create, manual int, err error) {
+	if s.sandbox {
+		return 0, 0, 0, model.ErrSandbox
+	}
 	if err := s.provisionAllowed(ctx); err != nil {
 		return 0, 0, 0, err
 	}
