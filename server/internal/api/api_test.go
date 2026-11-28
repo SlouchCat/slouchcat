@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -71,6 +72,11 @@ func TestGetHealth(t *testing.T) {
 	if contract == "" {
 		t.Fatal("api/openapi.yaml has no info.version")
 	}
+	// Since contract 1.45.0 sandbox is always sent and instanceName only when set (concept 29).
+	if got.Sandbox == nil || *got.Sandbox || got.InstanceName != nil {
+		t.Fatalf("health sandbox %v, instanceName %v; want false and absent", got.Sandbox, got.InstanceName)
+	}
+	got.Sandbox = nil
 	if want := (gen.Health{Status: gen.HealthStatusOk, Version: "0.1.0+test", ContractVersion: contract, UptimeSeconds: 90}); got != want {
 		t.Fatalf("health = %+v, want %+v", got, want)
 	}
@@ -155,5 +161,19 @@ func TestRequestIDPropagation(t *testing.T) {
 		if (got == incoming) != keep || got == "" {
 			t.Errorf("incoming %q -> %q, keep = %v", incoming, got, keep)
 		}
+	}
+}
+
+// Concept 29 sections 8.3 and 9: getHealth reports sandbox mode and the name of the instance.
+func TestGetHealthSandboxAndInstanceName(t *testing.T) {
+	t.Parallel()
+	h := NewHandler(Options{Version: "0.1.0+test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Web: http.NotFoundHandler(), Sandbox: true, InstanceName: "test"})
+	rec := do(h, http.MethodGet, "/api/v1/healthz")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, `"sandbox":true`) || !strings.Contains(body, `"instanceName":"test"`) {
+		t.Fatalf("health = %s, want sandbox true and instanceName test", body)
 	}
 }

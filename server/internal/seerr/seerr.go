@@ -64,6 +64,9 @@ type Client struct {
 	log     *slog.Logger
 	agent   string
 	observe func(context.Context, Call)
+	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1, ADR 0057):
+	// in it the client changes nothing in Seerr (WithSandbox).
+	sandbox bool
 }
 
 // Call describes one finished call for an observer (WithObserver): method, path without query,
@@ -111,6 +114,12 @@ func WithLogger(l *slog.Logger) Option {
 // call log). It runs on the caller's goroutine after the answer was read.
 func WithObserver(fn func(context.Context, Call)) Option {
 	return func(c *Client) { c.observe = fn }
+}
+
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on for the client: it changes nothing in Seerr.
+func WithSandbox(on bool) Option {
+	return func(c *Client) { c.sandbox = on }
 }
 
 // WithUserAgent sets the User-Agent ("Slouchcat/<version>"); "" keeps "Slouchcat".

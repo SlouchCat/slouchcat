@@ -11,7 +11,10 @@
 //
 //	SLOUCHCAT_DEPLOY_DIR           host path of deploy/, mounted at the same path (required)
 //	PUID, PGID                     owner of deploy/updater/ and its files (default 1000)
-//	SLOUCHCAT_UPDATE_MANIFEST_URL  release manifest, https only (default config.DefaultUpdateManifestURL)
+//	SLOUCHCAT_UPDATE_CHANNEL       release channel: stable (default) or candidate, the same value as
+//	                               the server's (concept 29 section 7); picks one of two fixed manifests
+//	SLOUCHCAT_UPDATE_MANIFEST_URL  release manifest for mirrors and tests, https only (default: the
+//	                               manifest of the channel); never together with the channel
 //	SLOUCHCAT_CONTAINER            container name of the server (default slouchcat)
 //	SLOUCHCAT_UPDATER_CONTAINER    container name of the updater itself (default slouchcat-updater)
 //	SLOUCHCAT_LOG_FORMAT           json (default) or text
@@ -109,7 +112,8 @@ func run() int {
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	log.Info("updater: listening", "addr", updater.ListenAddr, "version", version, "deploy_dir", cfg.deployDir, "container", cfg.container)
+	log.Info("updater: listening", "addr", updater.ListenAddr, "version", version, "deploy_dir", cfg.deployDir, "container", cfg.container,
+		"update_channel", cfg.channel)
 	select {
 	case err := <-errc:
 		log.Error("updater: listen", "err", err)
@@ -132,7 +136,9 @@ type settings struct {
 	deployDir   string
 	uid, gid    int
 	manifestURL string
-	container   string
+	// channel is the release channel (config.UpdateChannelStable or config.UpdateChannelCandidate).
+	channel   string
+	container string
 	// updaterContainer is the updater's own container, which a self-update recreates.
 	updaterContainer string
 	// tz is TZ, passed on to the helper container of a self-update.
@@ -153,8 +159,18 @@ func loadConfig(getenv func(string) string) (settings, error) {
 		updaterContainer: strings.TrimSpace(getenv("SLOUCHCAT_UPDATER_CONTAINER")),
 		tz:               strings.TrimSpace(getenv("TZ")),
 	}
+	rawChannel := getenv("SLOUCHCAT_UPDATE_CHANNEL")
+	channel, err := config.ParseUpdateChannel(rawChannel)
+	if err != nil {
+		return c, err
+	}
+	c.channel = channel
+	// Both set would let the server read one manifest and the updater another (concept 29 section 7).
+	if rawChannel != "" && c.manifestURL != "" {
+		return c, errors.New("SLOUCHCAT_UPDATE_CHANNEL and SLOUCHCAT_UPDATE_MANIFEST_URL are both set: set only one")
+	}
 	if c.manifestURL == "" {
-		c.manifestURL = config.DefaultUpdateManifestURL // the manifest the server's update check reads
+		c.manifestURL = config.ChannelManifestURL(c.channel) // the manifest the server's update check reads
 	}
 	if c.container == "" {
 		c.container = service

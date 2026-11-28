@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/notify/email"
@@ -135,6 +137,109 @@ type Config struct {
 	// SLOUCHCAT_TEST_WISH_CREATE_PER_HOUR, validated and honoured in development mode only
 	// (WishCreatePerHour) like TestSpotlightRefreshGap. Empty = the default.
 	TestWishCreatePerHour string
+	// UpdateChannel is the release channel of the update check and the updater companion
+	// (SLOUCHCAT_UPDATE_CHANNEL, concept 29 section 7, ADR 0056): UpdateChannelStable or
+	// UpdateChannelCandidate. A choice between two fixed manifests (ChannelManifestURL), never a
+	// free address.
+	UpdateChannel string
+	// Sandbox is the sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8,
+	// ADR 0057): the server sends no e-mail, push or Telegram message, changes nothing in Seerr,
+	// Radarr and Sonarr, stores no podcast episodes and deletes no library files. It comes from the
+	// environment only: never from the database, never from the administration, so a copied
+	// database can neither switch it on nor off.
+	Sandbox bool
+	// InstanceName is the name of this instance (SLOUCHCAT_INSTANCE_NAME, concept 29 section 9),
+	// shown as a badge so that copies of one server can be told apart; empty = no name. At most
+	// InstanceNameMaxLen printable characters.
+	InstanceName string
+}
+
+// Release channels of SLOUCHCAT_UPDATE_CHANNEL (concept 29 section 7).
+const (
+	UpdateChannelStable    = "stable"
+	UpdateChannelCandidate = "candidate"
+)
+
+// CandidateUpdateManifestURL is the manifest of the candidate channel: the release that the
+// pointer "candidate" names (concept 29 section 6.3).
+const CandidateUpdateManifestURL = "https://github.com/SlouchCat/slouchcat/releases/download/candidate/manifest.json"
+
+// InstanceNameMaxLen is the longest SLOUCHCAT_INSTANCE_NAME in characters (runes).
+const InstanceNameMaxLen = 20
+
+// SandboxMarkerFile is the marker of a copy in the config directory: with it the server starts only
+// in sandbox mode (concept 29 section 8, CheckSandboxMarker).
+const SandboxMarkerFile = "sandbox-required"
+
+// ParseUpdateChannel validates SLOUCHCAT_UPDATE_CHANNEL: empty or "stable" is UpdateChannelStable,
+// "candidate" is UpdateChannelCandidate, anything else is an error.
+func ParseUpdateChannel(value string) (string, error) {
+	switch value {
+	case "", UpdateChannelStable:
+		return UpdateChannelStable, nil
+	case UpdateChannelCandidate:
+		return UpdateChannelCandidate, nil
+	}
+	return "", fmt.Errorf("%sUPDATE_CHANNEL %q: want stable or candidate", EnvPrefix, value)
+}
+
+// ChannelManifestURL returns the fixed manifest of a release channel: CandidateUpdateManifestURL
+// for UpdateChannelCandidate, DefaultUpdateManifestURL for every other value.
+func ChannelManifestURL(channel string) string {
+	if channel == UpdateChannelCandidate {
+		return CandidateUpdateManifestURL
+	}
+	return DefaultUpdateManifestURL
+}
+
+// CheckSandboxMarker refuses a start without sandbox mode when the config directory carries the
+// marker of a copy (SandboxMarkerFile). Any file type counts, a directory or a symlink too; an error
+// other than "does not exist" while looking for it is returned as well (fail closed).
+func (c Config) CheckSandboxMarker() error {
+	if c.Sandbox {
+		return nil
+	}
+	marker := filepath.Join(c.ConfigDir, SandboxMarkerFile)
+	_, err := os.Lstat(marker)
+	switch {
+	case err == nil:
+		return fmt.Errorf("the config directory carries the marker of a copy (%s): the server starts only with %sSANDBOX=on",
+			marker, EnvPrefix)
+	case errors.Is(err, os.ErrNotExist):
+		return nil
+	default:
+		return fmt.Errorf("check the marker of a copy %s: %w", marker, err)
+	}
+}
+
+// parseSandbox validates SLOUCHCAT_SANDBOX: exactly "on" or exactly "off" or empty. No trimming and
+// no case folding: a typo must never mean off.
+func parseSandbox(value string) (bool, error) {
+	switch value {
+	case "on":
+		return true, nil
+	case "", "off":
+		return false, nil
+	}
+	return false, fmt.Errorf("%sSANDBOX %q: want on or off", EnvPrefix, value)
+}
+
+// parseInstanceName validates SLOUCHCAT_INSTANCE_NAME: surrounding spaces are trimmed; the rest is
+// valid UTF-8 of at most InstanceNameMaxLen printable characters.
+func parseInstanceName(value string) (string, error) {
+	if !utf8.ValidString(value) {
+		return "", fmt.Errorf("%sINSTANCE_NAME: not valid UTF-8", EnvPrefix)
+	}
+	name := strings.TrimSpace(value)
+	if n := utf8.RuneCountInString(name); n > InstanceNameMaxLen {
+		return "", fmt.Errorf("%sINSTANCE_NAME %q: %d characters, at most %d", EnvPrefix, name, n, InstanceNameMaxLen)
+	}
+	for _, r := range name {
+		if !unicode.IsPrint(r) {
+			return "", fmt.Errorf("%sINSTANCE_NAME %q: only printable characters", EnvPrefix, name)
+		}
+	}
+	return name, nil
 }
 
 // DefaultUpdateManifestURL is the release manifest the update check reads (M8, A-5).
@@ -149,13 +254,14 @@ func (c Config) TelegramAPIBase() string {
 	return c.TelegramBaseURL
 }
 
-// ManifestURL returns the release manifest the update check reads: UpdateManifestURL in development
-// mode, else DefaultUpdateManifestURL.
+// ManifestURL returns the release manifest the update check reads: in development mode an
+// explicitly set UpdateManifestURL (mocks, the e2e suite), else the fixed manifest of UpdateChannel
+// (ChannelManifestURL). Outside development mode UpdateManifestURL is ignored.
 func (c Config) ManifestURL() string {
-	if !c.Dev || c.UpdateManifestURL == "" {
-		return DefaultUpdateManifestURL
+	if c.Dev && c.UpdateManifestURL != "" && c.UpdateManifestURL != DefaultUpdateManifestURL {
+		return c.UpdateManifestURL
 	}
-	return c.UpdateManifestURL
+	return ChannelManifestURL(c.UpdateChannel)
 }
 
 // UpdaterDir returns the shared folder of the updater companion (token, state.json, server.json):
@@ -333,6 +439,15 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if err := loadNotifyConfig(&cfg, env); err != nil {
 		return Config{}, err
 	}
+	if cfg.UpdateChannel, err = ParseUpdateChannel(getenv(EnvPrefix + "UPDATE_CHANNEL")); err != nil {
+		return Config{}, err
+	}
+	if cfg.Sandbox, err = parseSandbox(getenv(EnvPrefix + "SANDBOX")); err != nil {
+		return Config{}, err
+	}
+	if cfg.InstanceName, err = parseInstanceName(getenv(EnvPrefix + "INSTANCE_NAME")); err != nil {
+		return Config{}, err
+	}
 	cfg.TrailerAI = strings.ToLower(strings.TrimSpace(*trailerAI))
 	if cfg.TrailerAI == "" {
 		cfg.TrailerAI = "off"
@@ -414,6 +529,9 @@ func (c Config) LogValue() slog.Value {
 		slog.String("public_url", c.PublicURL),
 		slog.String("push_relay", c.PushRelay),
 		slog.Bool("update_manifest_default", c.ManifestURL() == DefaultUpdateManifestURL),
+		slog.String("update_channel", c.UpdateChannel),
+		slog.Bool("sandbox", c.Sandbox),
+		slog.String("instance_name", c.InstanceName),
 		slog.String("updater_url", c.UpdaterURL),
 		slog.String("updater_dir", c.UpdaterDir()),
 		slog.Int("hero_start", c.HeroStart),

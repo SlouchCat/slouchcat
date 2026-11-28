@@ -74,6 +74,9 @@ type Client struct {
 	limiter *ratelimit.Limiter
 	log     *slog.Logger
 	agent   string
+	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1, ADR 0057):
+	// in it the client changes nothing in Radarr or Sonarr (WithSandbox).
+	sandbox bool
 }
 
 // Option configures New.
@@ -105,6 +108,12 @@ func WithLogger(l *slog.Logger) Option {
 			c.log = l
 		}
 	}
+}
+
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on for the client: it changes nothing in Radarr or Sonarr.
+func WithSandbox(on bool) Option {
+	return func(c *Client) { c.sandbox = on }
 }
 
 // WithUserAgent sets the User-Agent ("Slouchcat/<version>"); "" keeps "Slouchcat".

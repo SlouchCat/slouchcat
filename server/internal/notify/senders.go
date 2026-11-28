@@ -98,6 +98,12 @@ func (smtpMailer) Mail(ctx context.Context, cfg model.SMTPConfig, to, subject, t
 		Send(ctx, to, subject, text, html)
 }
 
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on: no e-mail, push or Telegram message leaves the server.
+func WithSandbox(on bool) Option {
+	return func(s *Service) { s.sandbox = on }
+}
+
 // WithPushRelay sets the origin of the push relay (config SLOUCHCAT_PUSH_RELAY, concept 27 7.3):
 // its endpoints get the smaller record and the shorter text, and only 410 deletes them. Empty
 // treats every endpoint as a browser's. Without the option it is push.DefaultRelayOrigin.

@@ -611,6 +611,9 @@ func nonNil(ids []int64) []int64 {
 func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 	var verr *model.ValidationError
 	switch {
+	// First: a refusal of sandbox mode may wrap a Seerr or wish error and must never read as one.
+	case errors.Is(err, model.ErrSandbox):
+		p.write(w, r, http.StatusConflict, "sandbox", "The server runs in sandbox mode: this action is switched off.")
 	case errors.Is(err, model.ErrNotFound):
 		p.write(w, r, http.StatusNotFound, "not_found", "")
 	case errors.Is(err, model.ErrWebhookToken):

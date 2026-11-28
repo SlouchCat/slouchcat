@@ -91,6 +91,7 @@ const dashboard = (overrides: Partial<Dashboard> = {}): Dashboard =>
       { at: '2026-10-21T09:00:00Z', source: 'trakt', message: 'trakt refresh: HTTP 503' },
     ],
     update: {
+      channel: 'stable',
       enabled: true,
       currentVersion: '0.9.0',
       latestVersion: '0.9.1',
@@ -122,6 +123,7 @@ const quiet = (overrides: Partial<Dashboard> = {}): Dashboard =>
     webhooks: { total: 0, eventsLast24h: 0, silent: [] },
     errors: [],
     update: {
+      channel: 'stable',
       enabled: true,
       currentVersion: '0.9.0',
       development: false,
@@ -237,6 +239,7 @@ describe('System › Server (build plan 4; concept 11, A-3)', () => {
           json(
             quiet({
               update: {
+                channel: 'stable',
                 enabled: true,
                 currentVersion: 'spotlight-marker-f92c09f',
                 latestVersion: '1.1.0',
@@ -602,6 +605,7 @@ describe('System › Server (build plan 4; concept 11, A-3)', () => {
 
 /** The update state of a newer release 0.9.1 the server can install through the companion. */
 const installable = (overrides: Partial<Dashboard['update']> = {}): Dashboard['update'] => ({
+  channel: 'stable',
   enabled: true,
   currentVersion: '0.9.0',
   latestVersion: '0.9.1',

@@ -6625,6 +6625,19 @@ export interface components {
              * @description Seconds since the process started.
              */
             uptimeSeconds: number;
+            /**
+             * @description Since contract 1.45.0. True when the server runs in sandbox mode («Testbetrieb», concept 29,
+             *     ADR 0057): it sends no e-mail, push or Telegram message, changes nothing in Seerr, Radarr and
+             *     Sonarr, stores no podcast episodes and deletes no library files. The server always sends it;
+             *     an older server leaves it out, which means false.
+             */
+            sandbox?: boolean;
+            /**
+             * @description Since contract 1.45.0. Name of this instance from `SLOUCHCAT_INSTANCE_NAME` (concept 29), shown
+             *     as a badge so that copies of one server can be told apart. Absent when not set.
+             * @example test
+             */
+            instanceName?: string;
         };
         /** @description RFC 9457 problem details with a stable `code`. */
         Problem: {
@@ -6647,6 +6660,8 @@ export interface components {
             instance?: string;
             /**
              * @description Stable machine-readable identifier, for example `not_found`, `validation_failed`, `not_ready`.
+             *     Since contract 1.45.0 `sandbox` (409): the server runs in sandbox mode («Testbetrieb», ADR 0057)
+             *     and refuses an action that would send or change something outside it.
              * @example not_found
              */
             code: string;
@@ -11680,6 +11695,13 @@ export interface components {
             jobType?: string;
         };
         UpdateState: {
+            /**
+             * @description Since contract 1.45.0. Release channel of the update check and the updater companion
+             *     (`SLOUCHCAT_UPDATE_CHANNEL`, concept 29): `stable` reads the latest release, `candidate` the
+             *     release candidate of a test instance.
+             * @enum {string}
+             */
+            channel: "stable" | "candidate";
             /** @description The daily update check is on. */
             enabled: boolean;
             /**
@@ -18309,6 +18331,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The server runs in sandbox mode and stores no podcast episodes (`sandbox`, since contract 1.45.0). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listAdminPodcastEpisodes: {
@@ -18627,6 +18658,7 @@ export interface operations {
              * @description A profile plays one of the titles (`playing`, `playingProfiles` names them), a scan of the
              *     library runs (`scan_running`), or the files changed since the preview (`changed`: they are
              *     not the ones `expectedFiles` names; read the preview again). Nothing was deleted.
+             *     Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode, which refuses a delete with files.
              */
             409: {
                 headers: {
@@ -21838,6 +21870,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+            /** @description The server runs in sandbox mode and sends no e-mail (`sandbox`, since contract 1.45.0). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description No e-mail server configured (`email_not_configured`) or `validation_failed` (`to` `invalid_email`). */
             422: {
                 headers: {
@@ -23096,6 +23137,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The server runs in sandbox mode and sends no message (`sandbox`, since contract 1.45.0). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /**
              * @description `channel_unavailable` (not configured on the server), `channel_disabled` (switched off, not
              *     linked or without subscription).
@@ -23153,6 +23203,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["PrimaryProfileRequired"];
+            /** @description The server runs in sandbox mode, in which Telegram cannot be linked (`sandbox`, since contract 1.45.0). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description No Telegram bot configured (`channel_unavailable`). */
             422: {
                 headers: {
@@ -23918,7 +23977,10 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description «Neue Konten in Seerr eröffnen» is off (`provision_disabled`). */
+            /**
+             * @description «Neue Konten in Seerr eröffnen» is off (`provision_disabled`).
+             *     Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24013,7 +24075,10 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            /** @description «Neue Konten in Seerr eröffnen» is off (`provision_disabled`). */
+            /**
+             * @description «Neue Konten in Seerr eröffnen» is off (`provision_disabled`).
+             *     Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24210,7 +24275,10 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The wish cannot be retried (`wish_not_retryable`). */
+            /**
+             * @description The wish cannot be retried (`wish_not_retryable`).
+             *     Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24276,6 +24344,7 @@ export interface operations {
             /**
              * @description The wish is not pending, or Seerr says none of its requests is pending any more
              *     (`wish_not_pending`); or another Seerr instance waits for a decision (`seerr_instance_changed`).
+             *     Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
              */
             409: {
                 headers: {
@@ -24348,6 +24417,7 @@ export interface operations {
             /**
              * @description The wish is not pending, or Seerr says none of its requests is pending any more
              *     (`wish_not_pending`); or another Seerr instance waits for a decision (`seerr_instance_changed`).
+             *     Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
              */
             409: {
                 headers: {
@@ -25230,6 +25300,7 @@ export interface operations {
             /**
              * @description `already_available` (in the library and visible, with `item`) or `quota_exceeded` (with `quota`
              *     and `needed`).
+             *     Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode; no wish is stored.
              */
             409: {
                 headers: {

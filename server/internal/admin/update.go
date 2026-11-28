@@ -90,8 +90,11 @@ type manifest struct {
 // updateCheck is the update part of the service.
 type updateCheck struct {
 	manifest string
-	client   *http.Client
-	running  sync.Mutex // one check at a time
+	// channel is the release channel the manifest belongs to (config.UpdateChannel, concept 29
+	// section 7); empty reads as stable.
+	channel string
+	client  *http.Client
+	running sync.Mutex // one check at a time
 
 	mu     sync.Mutex // guards loaded and notice, the cache of UpdateAvailable
 	loaded bool
@@ -106,6 +109,22 @@ func (s *Service) WithUpdateCheck(manifestURL string, client *http.Client) *Serv
 	}
 	s.ops.update.manifest, s.ops.update.client = manifestURL, client
 	return s
+}
+
+// WithUpdateChannel sets the release channel of the update check, "stable" or "candidate"
+// (config.UpdateChannel, concept 29 section 7), which UpdateState reports; the manifest itself
+// comes with WithUpdateCheck. It returns the receiver.
+func (s *Service) WithUpdateChannel(channel string) *Service {
+	s.ops.update.channel = channel
+	return s
+}
+
+// updateChannel is the release channel UpdateState reports: stable unless set.
+func (s *Service) updateChannel() string {
+	if s.ops.update.channel == "" {
+		return "stable"
+	}
+	return s.ops.update.channel
 }
 
 // RegisterTypes registers the job types of the administration on r (concept 09, ADR 0017):
@@ -206,7 +225,7 @@ func (s *Service) checkState(ctx context.Context) (model.UpdateState, error) {
 	if err != nil {
 		return model.UpdateState{}, err
 	}
-	out := model.UpdateState{Enabled: on, CurrentVersion: s.version()}
+	out := model.UpdateState{Enabled: on, CurrentVersion: s.version(), Channel: s.updateChannel()}
 	out.Development = !isRelease(out.CurrentVersion)
 	if !on {
 		return out, nil

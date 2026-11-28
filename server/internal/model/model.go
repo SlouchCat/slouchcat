@@ -44,6 +44,11 @@ var (
 	ErrProviderNotConfigured = errors.New("provider not configured")
 )
 
+// ErrSandbox is the one error of a call that sandbox mode refuses («Testbetrieb», concept 29
+// section 8.1, ADR 0057): the server sends nothing and changes nothing outside itself. A job whose
+// handler returns it ends skipped (no failure, no retry); an API call answers 409 sandbox.
+var ErrSandbox = errors.New("sandbox mode: nothing leaves this server")
+
 // Audio errors (M6).
 var (
 	ErrFeedExists           = errors.New("feed already subscribed")      // 409 feed_exists

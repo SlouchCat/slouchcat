@@ -225,7 +225,7 @@ func (s *Service) arrClient(ctx context.Context, kind arr.Kind, confirm bool) (*
 	if a.client != nil && a.clientOf == t.base+"\x00"+creds.Key.Reveal() {
 		return a.client, t, nil
 	}
-	opts := append([]arr.Option{arr.WithLogger(s.log)}, s.arr.opts...)
+	opts := append([]arr.Option{arr.WithLogger(s.log), arr.WithSandbox(s.sandbox)}, s.arr.opts...)
 	c, err := arr.New(kind, t.base, creds.Key, opts...)
 	if err != nil {
 		return nil, t, err

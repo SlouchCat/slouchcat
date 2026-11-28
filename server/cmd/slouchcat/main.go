@@ -176,6 +176,11 @@ func serve(cfg config.Config) int {
 		return 2
 	}
 	log.Info("starting slouchcat", "version", version, "config", cfg)
+	// Before anything opens the database, records a start for the updater or touches the queue: a
+	// copy carries its marker and must not run outside sandbox mode (concept 29 section 8).
+	if !checkSandbox(cfg, log) {
+		return 2
+	}
 	if w := cfg.TrustedProxyWarning(); w != "" {
 		log.Warn(w)
 	}
@@ -198,6 +203,20 @@ func serve(cfg config.Config) int {
 		log.Info("server stopped")
 	}
 	return code
+}
+
+// checkSandbox refuses the start when the config directory carries the marker of a copy without
+// SLOUCHCAT_SANDBOX=on, and writes the WARN line of sandbox mode (concept 29 section 8.3, ADR 0057).
+func checkSandbox(cfg config.Config, log *slog.Logger) bool {
+	if err := cfg.CheckSandboxMarker(); err != nil {
+		log.Error("refusing to start", "err", err)
+		return false
+	}
+	if cfg.Sandbox {
+		log.Warn("sandbox mode: nothing leaves this server (no e-mail, push or Telegram message, no change in Seerr, Radarr or Sonarr, no podcast download, no deleted library file)",
+			"sandbox", "on")
+	}
+	return true
 }
 
 // afterStop decides how serve ends once the server stopped with err: it runs the binary again
@@ -289,6 +308,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		log.Warn("SLOUCHCAT_TELEGRAM_BASE_URL is ignored without --dev")
 	}
 	notifySvc := notify.New(db, visibility.New(db, log), log, notify.WithQueue(queue), notify.WithDevPush(cfg.Dev),
+		notify.WithSandbox(cfg.Sandbox),
 		notify.WithPushRelay(cfg.PushRelay),
 		notify.WithSenders(notify.Senders{Telegram: &telegram.Client{BaseURL: cfg.TelegramAPIBase()}}),
 		notify.WithAttemptLimit(authSvc.AllowAttempt))
@@ -358,7 +378,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		metadata.WithAudioSeriesRelink(library.RelinkAudioSeries), metadata.WithAuthorDisplay(authorDisplay),
 		metadata.WithPodcastFetched(podcastFetched), metadata.WithPodcastChecked(podcastChecked),
 		metadata.WithPodcastSettingHooks(podcastSavable, podcastChanged),
-		metadata.WithPodcastStates(podcastStates)}
+		metadata.WithPodcastStates(podcastStates), metadata.WithSandbox(cfg.Sandbox)}
 	if cfg.Dev && cfg.TestBooksBaseURL != "" {
 		metaOpts = append(metaOpts, metadata.WithTestBookSources(cfg.TestBooksBaseURL))
 	} else if cfg.TestBooksBaseURL != "" {
@@ -371,7 +391,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if mgr != nil {
 		load = mgr
 	}
-	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load),
+	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
 		library.WithImageCheck(metaSvc.QueueIncompleteImages),
 		library.WithMetadataCheck(metaSvc.QueuePendingMetadata),
 		library.WithNewEpisodes(notifySvc.NewEpisodes), library.WithScanAborted(notifySvc.ScanAborted),
@@ -398,7 +418,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// administration, which asks the service before «Wünsche aktiv» goes on (T-1).
 	wishSvc = wishes.New(db, adminSvc, queue, log, wishes.WithClientOptions(seerr.WithUserAgent("Slouchcat/"+version)),
 		wishes.WithLibrary(visibility.New(db, log)), wishes.WithTitles(metaSvc), wishes.WithNotifier(wishes.NotifyAdapter(notifySvc)),
-		wishes.WithCreatePerHour(cfg.WishCreatePerHour())) // 0 outside --dev: createPerHour holds
+		wishes.WithCreatePerHour(cfg.WishCreatePerHour()), // 0 outside --dev: createPerHour holds
+		wishes.WithSandbox(cfg.Sandbox))
 	adminSvc.WithSeerr(wishSvc)
 	// The match of a film or series reconciles the wishes of the title with the library (concept 25).
 	metaSvc.WithMatched(wishSvc.TitleMatched)
@@ -580,6 +601,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	srv := &http.Server{
 		Handler: api.NewHandler(api.Options{
 			Version: version, Started: started, Logger: log, Web: webassets.Handler(), Dev: cfg.Dev,
+			Sandbox: cfg.Sandbox, InstanceName: cfg.InstanceName,
 			Auth: authSvc, Profiles: authSvc, Access: authSvc, Pairing: authSvc, Admin: adminSvc, TrustedProxies: cfg.TrustedProxies,
 			// -1 draws (concept 08, F-2); the row «Meine Sender» reads the radio (concept 16, 10.2).
 			Catalog: discover.New(db, cfg.CacheDir, log, discover.WithHeroStart(cfg.HeroStart), discover.WithRadio(radioSvc),
@@ -671,7 +693,7 @@ func shutdown(srv *http.Server, timeout time.Duration, restarting bool, log *slo
 func wireAdmin(a *admin.Service, cfg config.Config, queue *jobs.Queue, errRing *logging.ErrorRing, lib *library.Service,
 	caps transcode.Capabilities, hw hwStart, zoneName string, started time.Time,
 ) {
-	a.WithJobs(queue).WithErrors(errRing).WithUpdateCheck(cfg.ManifestURL(), nil).
+	a.WithJobs(queue).WithErrors(errRing).WithUpdateCheck(cfg.ManifestURL(), nil).WithUpdateChannel(cfg.UpdateChannel).
 		WithSpotlightRefreshGap(cfg.SpotlightRefreshGap()). // 0 outside --dev: the minute holds
 		WithSystem(admin.SystemSource{
 			Version: version, StartedAt: started, ConfigDir: cfg.ConfigDir, CacheDir: cfg.CacheDir, Caps: caps,
