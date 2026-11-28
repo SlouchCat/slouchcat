@@ -1,6 +1,6 @@
 # Konzept 28 · Technische Architektur
 
-Stand: 29. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview und Zweitprüfung, nicht freigegeben
+Stand: 28. November 2026 · Fassung 5 · Status: Entwurf, nicht freigegeben (nach Gesamtreview und Zweitprüfung; deine Antworten vom 28. November 2026 sind nachgezogen)
 
 Dieses Dokument legt fest, wie Live-TV im bestehenden Go-Server gebaut wird: welche Bausteine es gibt,
 wer wofür zuständig ist, wie die Daten fliessen und was bei Mangel und Fehlern geschieht. Die Einzelheiten
@@ -24,11 +24,21 @@ Alles, was sie nicht prüfen konnte, bleibt Annahme.
 **Fassung 4** arbeitet drei Schlussreviews ein: das Gesamtreview (`anhang/reviews/review-4-gesamt.md`, RG-01
 bis RG-22), die Zweitprüfung der Architektur (`anhang/reviews/review-5-architektur-zweitpruefung.md`, RB-01 bis
 RB-21) und die Zweitprüfung der Sicherheit (`anhang/reviews/review-6-sicherheit-zweitpruefung.md`, RT-01 bis
-RT-21), je nach den Entscheiden des Koordinators dazu. Die wichtigste Regel daraus: **Solange du eine Frage
-nicht beantwortet hast, gilt die wortlauttreue Vorgabe,** also das, was dein Auftrag wörtlich verlangt. Meine
-Empfehlung gilt erst mit deiner Antwort. Gibst du das Konzept ohne Einzelantworten frei, treten die Vorgaben in
-Kraft, nicht die Empfehlungen. Was sich geändert hat, steht in Abschnitt 13.5; was andere Dokumente deshalb
+RT-21), je nach den Entscheiden des Koordinators dazu. Die wichtigste Regel daraus galt, bis du am 28. November
+2026 geantwortet hast: Ohne deine Antwort galt die wortlauttreue Vorgabe, also das, was dein Auftrag wörtlich
+verlangt, und nicht meine Empfehlung. Was sich in Fassung 4 geändert hat, steht in Abschnitt 13.5; was andere Dokumente deshalb
 nachziehen müssen, in Abschnitt 15.3.
+
+**Fassung 5** zieht deine Antworten vom 28. November 2026 nach. Du hast alle 69 Fragen `E-28-01` bis `E-28-69`
+beantwortet (`20`, Abschnitt «Deine Antworten vom 28. November 2026»); die Regel «ohne Antwort gilt die
+Vorgabe» hat damit keinen Anwendungsfall mehr. Wo du anders entschieden hast als die Vorgabe, beschreibt dieses
+Dokument jetzt deine Wahl als geltend; wo du die Vorgabe bestätigt hast, steht «entschieden am 28. November
+2026 (E-28-nn)». Vier Antworten weichen vom Wortlaut des Auftrags ab und heissen darum **«Abweichung vom
+Auftrag auf Marcos Wort»**, nie Auslegung: der Schalter je Quelle (E-28-02 und E-28-29, zu LTV-017), der
+Vorrang von Zuschauern und Aufnahmen vor einem ungeschauten Dauersender (E-28-30, zu LTV-002), der Startpuffer
+nur im Arbeitsspeicher (E-28-10, zu LTV-019) und Fire TV, das nicht betrachtet wird (E-28-60, zu LTV-014).
+**Nicht gesagt hast du «Konzept freigegeben» und «Baufreigabe»; beide stehen weiter aus, und nichts ist
+gebaut.** Was sich geändert hat, steht in Abschnitt 13.6.
 
 Zwei Begriffe hält dieses Dokument auseinander. **«Konzept freigegeben»** heisst: Du hast das Konzept
 angenommen. **«Baufreigabe einer Stufe»** heisst: Du hast den Bau dieser Stufe ausdrücklich beauftragt (Regel 11
@@ -36,8 +46,9 @@ in `CLAUDE.md`); vorher entsteht kein Code. Messpunkte, die «vor der Baufreigab
 sind Bedingungen für diesen zweiten Schritt. «Freigeben» ohne Zusatz meint in den Abschnitten 5 und 8 etwas
 Technisches: einen Strom beenden und seinen Platz zurückgeben.
 
-Kennungen: `T-n` tragende Entscheide (Abschnitt 2), `F-n` Fragen an dich (Abschnitt 12.3; fortlaufend über
-`04` und `05`, andere Dateien zählen eigen und werden mit Dateinummer genannt, etwa «`03` F-4»), `O-n` offene
+Kennungen: `T-n` tragende Entscheide (Abschnitt 2), `F-n` Fragen an dich (Abschnitt 12.3, alle am 28. November
+2026 entschieden; fortlaufend über `04` und `05`, andere Dateien zählen eigen und werden mit Dateinummer
+genannt, etwa «`03` F-4»), `O-n` offene
 technische Punkte (Abschnitt 12.2), `M-n` Messpunkte (Liste in `05`, Abschnitt 10). Stufen nach
 `18-umsetzungsplan.md` (V Messversuche, 0 Regeln, 1a und 1b Sender schauen, 2 Programmzeitschrift, 3 Empfang
 und Umschalten, H Heimnetz-Quellen, 4 Timeshift, 5 Aufnahmen, 6 Serien, L, W, E); «Stufe 1» ohne Buchstaben
@@ -70,25 +81,27 @@ Keyframe bis vor den nächsten heissen **Bildgruppe** (GOP). **HLS** ist das Abs
 schon nutzt: eine Wiedergabeliste mit kurzen Stücken (Segmenten), die der Player nacheinander holt.
 **Umwandlung** (Transcoding) heisst neu kodieren; **Umpacken** (Remux) heisst nur die Verpackung wechseln.
 
-### 2.1 Vorgaben, die auf deine Antwort warten
+### 2.1 Was du zu den Wortlaut-Fragen entschieden hast
 
-Wo dieses Konzept einen verbindlichen Entscheid auslegt, stuft oder von seinem Wortlaut abweichen möchte, steht
-die **wortlauttreue** Variante als geltende Vorgabe; meine Empfehlung ist eine Frage an dich und gilt erst mit
-deiner Antwort.
+Fassung 4 führte hier die Stellen, an denen das Konzept einen verbindlichen Entscheid auslegt, stuft oder von
+seinem Wortlaut abweichen wollte, je mit der wortlauttreuen Vorgabe. Du hast sie alle am 28. November 2026
+entschieden. Die Tabelle nennt, was jetzt gilt. Wo deine Antwort vom Wortlaut des Auftrags abweicht, steht es
+dabei.
 
-| Thema | Geltende Vorgabe bis zu deiner Antwort (wortlauttreu) | Frage |
+| Thema | Was gilt (entschieden am 28. November 2026) | Antwort |
 |---|---|---|
-| Rückspulgrenze (LTV-007) | Kein Zurückspulen vor den Zeitpunkt des Einschaltens. Das erste Bild darf älter sein (es stammt aus dem Startpuffer), bleibt aber nicht abrufbar. | F-7 |
-| Form des Zeitversatz-Puffers (LTV-007, Auftrag 16) | Jede Sitzung hat ihre eigene Kopie. | F-8 |
-| Speicherort des technischen Startpuffers (LTV-019) | wählbar: Arbeitsspeicher des Servers, RAM-Disk oder ein anderer Ordner. | F-2 |
-| Verbindungen je Anbieter (LTV-017) | **Keine Zahl und kein Schalter je Quelle.** Vorladen, «automatisch» und Prüfungen sind nur global und je Sender einstellbar. Gegen Zugänge mit nur einer Verbindung schützt eine Laufzeitregel ohne Einstellung (Abschnitt 5.3). | F-3 |
-| Dauerempfang (LTV-002) | Ein laufender Dauersender weicht keinem neuen Zuschauer, keiner neuen Aufnahme und keinem Vorladen. Reicht die Kapazität nicht, wird die **neue** Anfrage abgelehnt. | F-4 |
-| Werkszustand des Vorladens (LTV-002, LTV-010) | Die Funktion ist vorhanden und ab Werk **an**, mit vorsichtigen Obergrenzen. | F-9 |
-| Untertitel (LTV-004) | Untertitelauswahl gehört auf allen Clients zum Umfang. Erfüllt ist das erst mit Stufe E; vorher fehlt sie im Browser ganz und für Teletext-Untertitel überall (Abschnitt 7.4). | F-15 |
-| Erkennung eingefrorener Streams (LTV-011) | gehört zum Umfang; mit Stufe 3 nur teilweise erfüllt, ganz erst mit der Stichprobe in Stufe E. | F-14 |
-| Eindämmung von FFmpeg (Auftrag Abschnitt 10) | Ohne wirksame Sperre startet kein Live-FFmpeg; der Direktweg bleibt (Abschnitt 10.8). | `12` F-1 (`20` E-28-04) |
-| Safari, iPhone, iPad (LTV-014) | vorgesehen wie die übrigen Browser; **ungeprüft, solange kein Gerät da ist**. | `20` E-28-12 |
-| Fire TV (LTV-014 «berücksichtige») | wird berücksichtigt: Das Konzept sagt, was die TV-App auf Fire OS bräuchte (`05`, Abschnitt 4.3). Kein eigener Client, keine Zusage. | `20` (Auslegungen des Koordinators) |
+| Rückspulgrenze (LTV-007) | Kein Zurückspulen vor den Zeitpunkt des Einschaltens. Das erste Bild darf älter sein (es stammt aus dem Startpuffer), bleibt aber nicht abrufbar. | E-28-35 (a); F-7 |
+| Form des Zeitversatz-Puffers (LTV-007, Auftrag 16) | Jede Sitzung hat ihre eigene Kopie. | E-28-36 (a); F-8 |
+| Speicherort des technischen Startpuffers (LTV-019) | **Nur der Arbeitsspeicher des Servers.** Einstellbar ist die Grösse, nicht der Ort; eine RAM-Disk oder ein Ordner sind für den Startpuffer nicht wählbar. Die Speicherorte für Timeshift und Aufnahmen bleiben wählbar. **Abweichung vom Auftrag auf Marcos Wort (E-28-10, 28. November 2026)** zu LTV-019 Punkt 1. | E-28-10 (b); F-2 |
+| Verbindungen je Anbieter (LTV-017) | **Ein Schalter je Quelle: «Vorladen für Sender dieser Quelle»** (an oder aus). Er gilt für allen vorsorglichen Empfang ohne Abnehmer: das Vorladen der Nachbarsender und die Strategie «automatisch». **Eine Zahl je Quelle gibt es nicht:** kein Verbindungslimit, keine Reservierung. Die Laufzeitregel (Abschnitt 5.3) bleibt als Sicherheitsnetz. **Abweichung vom Auftrag auf Marcos Wort (E-28-02, 28. November 2026)** zu LTV-017; im Übrigen gilt LTV-017 weiter: Der Administrator verantwortet die Verbindungszahl. | E-28-02 (b); F-3 |
+| Dauerempfang (LTV-002) | Ein laufender Dauersender **ohne Abnehmer** wird zurückgestellt, wenn ein Zuschauer oder eine Aufnahme sonst keinen Platz bekäme. Er kommt von selbst wieder, sobald Platz ist. Ein Dauersender mit Abnehmer weicht nie; einem Vorladen weicht ein Dauersender nie. **Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos. | E-28-30 (a); F-4 |
+| Werkszustand des Vorladens (LTV-002, LTV-010) | Global ist das Vorladen ab Werk **an**, mit vorsichtigen Obergrenzen (1 Sender davor, 1 danach, höchstens 4; «automatisch» 3 Sender). Je Quelle ist der Schalter ab Werk **aus**, bis der Administrator ihn einschaltet. Eine neue Quelle lädt also nicht vor, bevor der Administrator sie dafür vorsieht. | E-28-29 (b); F-9 |
+| Untertitel (LTV-004) | Untertitelauswahl gehört auf allen Clients zum Umfang. Erfüllt ist das erst mit Stufe E; vorher fehlt sie im Browser ganz und für Teletext-Untertitel überall (Abschnitt 7.4). Der Browser zeigt WebVTT über eine eigene Textspur im Player neben hls.js. **Bedingt entschieden:** Zeigt V-1, dass deine Sender Untertitel vor allem als Teletext führen, kommt Teletext nach WebVTT schon vor dem Release von Stufe 1a. | E-28-56 (a) mit (i), bedingt (b); F-15 |
+| Erkennung eingefrorener Streams (LTV-011) | gehört zum Umfang; mit Stufe 3 nur teilweise erfüllt, ganz erst mit der Stichprobe in Stufe E. | E-28-31 (a); F-14 |
+| Eindämmung von FFmpeg (Auftrag Abschnitt 10) | Ohne wirksame Sperre startet kein Live-FFmpeg; der Direktweg bleibt (Abschnitt 10.8). Die Wahl «trotzdem erlauben» (Ausnahme A-13) ist nicht gewählt und entfällt. Dazu bekommt in Stufe 0 **jeder** FFmpeg-Aufruf, auch der für Filme, Untertitel und Bilder, eine kleine Umgebung ohne Geheimnisse. | E-28-04 (b), E-28-68 (b); `12` F-1 |
+| Safari, iPhone, iPad (LTV-014) | gebaut wie die übrigen Browser, **nicht geprüft, nicht zugesagt**; Hinweis im Release-Text. Die Prüfung (V-3, M-5) ist keine Voraussetzung mehr und wird nachgeholt, wenn ein Gerät da ist. | E-28-12 (b) |
+| Fire TV (LTV-014 «berücksichtige») | bleibt Nicht-Ziel und wird im Konzept nicht betrachtet: keine Prüfung auf Fire OS, kein eigener Client, keine Zusage. **Abweichung vom Auftrag auf Marcos Wort (E-28-60, 28. November 2026)** zu LTV-014. | E-28-60 (b) |
+| Clients je Stufe (LTV-014, LTV-021) | Jede Stufe mit sichtbarer Funktion liefert Web-App, Android-TV-App und Handy-App. Die App-Ausgaben dürfen kurz nach dem Server-Release folgen, gehören aber zur Abnahme der Stufe. | E-28-01 (c) |
 
 ### 2.2 Tabelle der Entscheide
 
@@ -96,32 +109,32 @@ deiner Antwort.
 |---|---|---|---|---|
 | **T-1** | **Ein Dienst im Prozess.** Empfang, Verteilung, Sitzungen, Aufnahmen und der Aufnahme-Planer laufen als Dienst `live` im Serverprozess mit eigener Laufschleife, wie das Radio (`server/cmd/slouchcat/main.go:459-483`, `:569`). Das Jobsystem bekommt nur Stapelarbeit: Listen- und EPG-Import, Logos, Prüfungen ruhender Sender, Aufräumen. | Das Jobsystem tickt im Minutentakt, arbeitet mit Leases von 5 Minuten und bricht bei Pause ab (A3, Abschnitt 4): für sekundengenaue Starts und stundenlange Läufe ungeeignet. | Aufnahme als Job; eigener Prozess oder Container für Live-TV. | – |
 | **T-2** | **Identität eines Eingangsstroms ist der Sender.** Je Sender läuft höchstens ein Eingangsstrom. Welche Quelle (Adresse, Zugangsdaten, Kopfzeilen) ihn gerade speist, ist ein Zustand dieses Stroms, kein Teil der Identität. | Erfüllt «einmal empfangen» (LTV-004) unabhängig vom Zugang; verhindert eine zweite Verbindung beim Wechsel auf eine Ersatzquelle. Gleiche Sender aus zwei Listen werden in der Senderverwaltung zusammengeführt (LTV-006). | Identität aus der normalisierten Adresse. | – |
-| **T-3** | **Wer die Quelle holt: drei Wege.** **Weg G** (Go liest selbst): HTTP-TS, HLS mit TS-Segmenten, Xtream-Live (Stufe 1); UDP, RTP, Multicast (Stufe H). **Weg L** (Go-Bibliothek): RTSP und RTMP, Stufe L, vorbehaltlich F-1. **Weg W** (FFmpeg liest über den Go-Weiterleiter): DASH, HLS mit fMP4-Segmenten oder getrennter Tonspur. **Weg W gehört zu keiner der Stufen 1 bis 3.** Er kommt in der eigenen Stufe W (zuletzt) und nur, wenn M-10 ihn als dicht belegt (T-4). | Go behält Wiederverbindung, Ersatzquellen, Fehlermeldungen und den Netzschutz in der Hand. Weg G deckt die üblichen IPTV-Quellen ab und braucht keinen Prozess. Berichtete Langlauf-Schwächen von FFmpeg (Speicher, Zeitüberlauf) sind eine **Annahme** aus R1 und nicht für 7.1.4 geprüft (M-12); der Entscheid trägt auch ohne sie. | Alles über FFmpeg (R3 H5): ein Dauerprozess je Sender, Adresse und Zugangsdaten in der Argumentliste, kein Netzschutz. Alles in Go (auch DASH): viel eigener Protokollcode; bleibt die Alternative zu Weg W. | M-10, M-11, M-12, M-23 |
+| **T-3** | **Wer die Quelle holt: drei Wege.** **Weg G** (Go liest selbst): HTTP-TS, HLS mit TS-Segmenten, Xtream-Live (Stufe 1); UDP, RTP, Multicast (Stufe H). **Weg L** (Go-Bibliothek): RTSP und RTMP, Stufe L (entschieden am 28. November 2026, E-28-54 (a); F-1). **Weg W** (FFmpeg liest über den Go-Weiterleiter): DASH, HLS mit fMP4-Segmenten oder getrennter Tonspur. **Weg W gehört zu keiner der Stufen 1 bis 3.** Er kommt in der eigenen Stufe W (zuletzt) und nur, wenn M-10 ihn als dicht belegt (T-4). | Go behält Wiederverbindung, Ersatzquellen, Fehlermeldungen und den Netzschutz in der Hand. Weg G deckt die üblichen IPTV-Quellen ab und braucht keinen Prozess. Berichtete Langlauf-Schwächen von FFmpeg (Speicher, Zeitüberlauf) sind eine **Annahme** aus R1 und nicht für 7.1.4 geprüft (M-12); der Entscheid trägt auch ohne sie. | Alles über FFmpeg (R3 H5): ein Dauerprozess je Sender, Adresse und Zugangsdaten in der Argumentliste, kein Netzschutz. Alles in Go (auch DASH): viel eigener Protokollcode; bleibt die Alternative zu Weg W. | M-10, M-11, M-12, M-23 |
 | **T-4** | **Die Regel «FFmpeg sieht keine Adresse» (ADR 0025) gilt für Live-TV fort:** FFmpeg bekommt nie eine Anbieter-Adresse, nie Zugangsdaten und nie eine Kopfzeile, weder in der Argumentliste noch in Daten, die es liest. Regelfall wie heute: nur `pipe:0` und `pipe:1`, festes Eingangsformat, `-protocol_whitelist pipe` (gebaut für das Radio, `server/internal/transcode/radio.go:75-82`). **Eine benannte Ausnahme (Weg W):** FFmpeg spricht ausschliesslich unverschlüsseltes HTTP mit dem Go-Weiterleiter auf `127.0.0.1`, über Adressen, die **direkt** auf den Weiterleiter zeigen (Ersatzpfad; keine Proxy-Einstellung nötig). Kein Tunnel. Go schreibt jede Adresse in Listen und Manifesten darauf um und beendet jedes TLS selbst. Der Prozess läuft in einer Sperre des Kernels. **Ehrlich gesagt, was die Sperre leistet:** Sie verbietet UDP und rohe Sockets und lässt TCP nur zu **einem Port** zu, aber zu **jeder Adresse** mit diesem Port: Die Netzregeln von Landlock kennen nur Ports, keine Adressen (belegt, Nachprüfung Nr. 34). UDP regelt Landlock erst in einer neueren Fassung seiner Schnittstelle; **immer zusätzlich**, auch auf neueren Kernen, verbietet ein Filter für Systemaufrufe (Seccomp) UDP und rohe Sockets (`12` 4.8, M-25). «FFmpeg erreicht nur den Weiterleiter» ist damit eng eingegrenzt und getestet (M-10), nicht bewiesen; das Restrisiko steht in `05` Abschnitt 2.6 und `12` R-3. **Die Sperre wird hart gesetzt:** Kann der Kernel sie nicht vollständig setzen, startet der Empfänger nicht; ein stilles Weiterlaufen ohne Sperre gibt es nicht. Ohne den Beleg M-10 wird Weg W nicht gebaut. | Regel 10 und Auftrag 10.3 («auch indirekt abgerufene Adressen dürfen den Schutz nicht umgehen»). Einzelheiten und Alternativen in `05`, Abschnitt 2.6. | FFmpeg öffnet die Quelle selbst mit `-protocol_whitelist`; Tunnel (`CONNECT`) durch den Weiterleiter (Fassung 1); Erreichen des Weiterleiters über eine Proxy-Einstellung (Fassung 2: hinge daran, dass FFmpeg sie in jeder Unteranfrage beachtet). | M-10, M-25 |
-| **T-5** | **Netzschutz je Quelle mit festen Zielen.** Jede ausgehende Verbindung des Live-TV läuft über einen Go-Dialer, der die Adresse nach der Namensauflösung prüft (gebaut: `server/internal/netguard/netguard.go:73-82`). Öffentliche Adressen sind erlaubt. Eine lokale Adresse nur, wenn sie in den **festen Zielen dieser Quelle** liegt: einer Liste, die der Administrator beim Freigeben bestätigt. **Vorgabe ist je Eintrag eine einzelne Adresse mit einem einzelnen Port;** ein Netz oder ein Portbereich geht nur in engen Grenzen und mit zweiter Bestätigung (Abschnitt 10.9). Wird ein Ziel entzogen oder die Quelle entfernt oder geändert, enden ihre Verbindungen innert 5 Sekunden (T-29). Loopback, Link-Local, die Metadaten-Adressen und die eigenen Adressen des Servers sind **nie** freigebbar. Die Prüfung gilt für jede Verbindung der Quelle, auch Weiterleitungen, Unterlisten, Segmente und Schlüssel. Der bestehende ungeschützte Client (`netguard.go:118-128`) wird für Live-TV nicht verwendet. Abschnitt 10.9, `05` Abschnitt 2.3. | Der Administrator vertraut einem Gerät, nicht jeder Adresse in dessen Listen. Ein Ja-Nein-Schalter je Quelle (Fassung 1) hätte blinde Abrufe ins ganze Heimnetz erlaubt (RS-01, RA-19). | Globale Freigabe; Ja-Nein je Quelle; Freigabe durch Konten. | M-16 |
+| **T-5** | **Netzschutz je Quelle mit festen Zielen.** Jede ausgehende Verbindung des Live-TV läuft über einen Go-Dialer, der die Adresse nach der Namensauflösung prüft (gebaut: `server/internal/netguard/netguard.go:73-82`). Öffentliche Adressen sind erlaubt. Eine lokale Adresse nur, wenn sie in den **festen Zielen dieser Quelle** liegt: einer Liste, die der Administrator beim Freigeben bestätigt. **Regel ist (von Marco bestätigt, E-28-59) je Eintrag eine einzelne Adresse mit einem einzelnen Port;** ein Netz oder ein Portbereich geht nur in engen Grenzen und mit zweiter Bestätigung (Abschnitt 10.9). Wird ein Ziel entzogen oder die Quelle entfernt oder geändert, enden ihre Verbindungen innert 5 Sekunden (T-29). Loopback, Link-Local, die Metadaten-Adressen und die eigenen Adressen des Servers sind **nie** freigebbar. Die Prüfung gilt für jede Verbindung der Quelle, auch Weiterleitungen, Unterlisten, Segmente und Schlüssel. Der bestehende ungeschützte Client (`netguard.go:118-128`) wird für Live-TV nicht verwendet. **Dasselbe gilt für EPG-Quellen im Heimnetz** (entschieden am 28. November 2026, E-28-25 (a)): feste Ziele je EPG-Quelle wie bei Senderquellen; das Schema kommt in Stufe 2, gebaut wird in Stufe H. Abschnitt 10.9, `05` Abschnitt 2.3. | Der Administrator vertraut einem Gerät, nicht jeder Adresse in dessen Listen. Ein Ja-Nein-Schalter je Quelle (Fassung 1) hätte blinde Abrufe ins ganze Heimnetz erlaubt (RS-01, RA-19). | Globale Freigabe; Ja-Nein je Quelle; Freigabe durch Konten. | M-16 |
 | **T-6** | **Internes Verteilformat ist unveränderter MPEG-TS.** Je empfangenem Sender hält ein **Verteiler** einen Ring aus TS-Paketen mit einem Verzeichnis der Keyframes (GOP-Index), den zuletzt gesehenen Programmtabellen (PAT/PMT) und einer fortlaufenden 64-Bit-Zeit. Es gibt keinen gemeinsamen Segmentvorrat. Ein **Zeitabschnitt** (neuer Aufnahmeteil, Neustart laufender Umwandlungen) beginnt nur bei geänderten Spuren, Codecs oder Bildparametern und bei Quellwechsel; ein blosser Zeitsprung der Quelle ist eine **Diskontinuität** ohne neuen Abschnitt. | TS ist das Format fast aller IPTV-Quellen, erhält alle Spuren (LTV-020), ist ohne Abschluss lesbar und lässt sich an Paketgrenzen schneiden. Enger gefasste Zeitabschnitte vermeiden Dutzende Aufnahmeteile bei Sendern mit Werbeeinblendungen (RA-15). | Gemeinsamer HLS-Segmentierer je Sender; fMP4 intern. | M-9, M-13 |
-| **T-7** | **Der technische Startpuffer ist dieser Ring und nichts sonst.** Der Ring hält **15 Sekunden** Inhalt, bei Sendern mit langen Segmenten mehr: das Vierfache der Segmentdauer des Senders, **nie mehr als 30 Sekunden** (Konstante im Code) und nie mehr als 96 MiB. Die Länge ist **keine Einstellung**. Grund für die zweite Bedingung: In den Stufen 1 bis 3 und für jede Sitzung ohne Sitzungspuffer kommen die Segmente der Zuschauer aus dem Ring (T-10); er muss drei vollständige Segmente und das laufende fassen. Bis zu Segmenten von 7,5 Sekunden tut er das; darüber nicht mehr voll, über 10 Sekunden gar nicht (Rechnung und Folge in `05`, Abschnitt 3.6). Reserviert wird beim Start nach dem Muster des Radios: gespeicherte Bitrate × Ringlänge × 1,03 (`server/internal/radio/buffer.go:67-70`); die gespeicherte Bitrate ist der höchste gleitende Mittelwert über eine Ringlänge, und der Ring wird neu reserviert, wenn die Messung die Reservierung um mehr als 20 % übersteigt. Ein Ring wächst nie an Ort. Speicherort nach T-25 (Vorgabe wählbar, F-2). Ein neuer Abnehmer beginnt an der letzten **vollständigen** Bildgruppe; passt keine vollständige in den Ring, am neuesten Keyframe (dann ohne schnellen Start). Lesen kann man den Ring nur vorwärts; eine Leseschnittstelle nach Uhrzeit gibt es nicht. **Die Rückspulgrenze einer Sitzung ist der Zeitpunkt des Einschaltens** (Vorgabe, F-7); sie ist eine Regel des Fensters der Sitzung, nicht der Länge des Rings. | Erzwingt, was LTV-007 und LTV-013 verlangen: kein Archiv, kein Zurückspulen vor das Einschalten. Der Auftrag verlangt «kurzfristig» und «kein Archiv», aber keine Zahl; 15 Sekunden für alle Sender (Fassung 2 und 3) trugen das Fenster von drei Segmenten bei langen Bildgruppen nicht (RB-01). | Startpuffer über Minuten; zweite Konstante in Byte als Grenze des Inhalts; Start an bis zu drei Bildgruppen; Ringlänge als Einstellung nach unten (Fassung 3: bei 4 oder 6 Sekunden bricht die Wiedergabe ohne Sitzungspuffer). | M-1, M-2, M-3, M-13 |
+| **T-7** | **Der technische Startpuffer ist dieser Ring und nichts sonst.** Der Ring hält **15 Sekunden** Inhalt, bei Sendern mit langen Segmenten mehr: das Vierfache der Segmentdauer des Senders, **nie mehr als 30 Sekunden** (Konstante im Code) und nie mehr als 96 MiB. Die Länge ist **keine Einstellung**. Grund für die zweite Bedingung: In den Stufen 1 bis 3 und für jede Sitzung ohne Sitzungspuffer kommen die Segmente der Zuschauer aus dem Ring (T-10); er muss drei vollständige Segmente und das laufende fassen. Bis zu Segmenten von 7,5 Sekunden tut er das; darüber nicht mehr voll, über 10 Sekunden gar nicht (Rechnung und Folge in `05`, Abschnitt 3.6). Reserviert wird beim Start nach dem Muster des Radios: gespeicherte Bitrate × Ringlänge × 1,03 (`server/internal/radio/buffer.go:67-70`); die gespeicherte Bitrate ist der höchste gleitende Mittelwert über eine Ringlänge, und der Ring wird neu reserviert, wenn die Messung die Reservierung um mehr als 20 % übersteigt. Ein Ring wächst nie an Ort. **Der Ring liegt immer im Arbeitsspeicher des Servers** (entschieden am 28. November 2026, E-28-10 (b); F-2; T-25): Einen wählbaren Ort und eine zweite Bauform als Datei gibt es nicht. Das ist eine Abweichung vom Auftrag auf Marcos Wort (E-28-10, 28. November 2026) zu LTV-019 Punkt 1. Ein neuer Abnehmer beginnt an der letzten **vollständigen** Bildgruppe; passt keine vollständige in den Ring, am neuesten Keyframe (dann ohne schnellen Start). Lesen kann man den Ring nur vorwärts; eine Leseschnittstelle nach Uhrzeit gibt es nicht. **Die Rückspulgrenze einer Sitzung ist der Zeitpunkt des Einschaltens** (entschieden am 28. November 2026, E-28-35 (a); F-7); sie ist eine Regel des Fensters der Sitzung, nicht der Länge des Rings. | Erzwingt, was LTV-007 und LTV-013 verlangen: kein Archiv, kein Zurückspulen vor das Einschalten. Der Auftrag verlangt «kurzfristig» und «kein Archiv», aber keine Zahl; 15 Sekunden für alle Sender (Fassung 2 und 3) trugen das Fenster von drei Segmenten bei langen Bildgruppen nicht (RB-01). | Startpuffer über Minuten; zweite Konstante in Byte als Grenze des Inhalts; Start an bis zu drei Bildgruppen; Ringlänge als Einstellung nach unten (Fassung 3: bei 4 oder 6 Sekunden bricht die Wiedergabe ohne Sitzungspuffer); wählbarer Ort für den Ring (RAM-Disk oder Ordner) mit zweiter Bauform als Datei (Vorgabe der Fassung 4; nicht gewählt, E-28-10 (b)). | M-1, M-2, M-3, M-13 |
 | **T-8** | **Niemand kann den Empfang aufhalten.** Der Schreiber des Rings wartet nie. Jeder Leser kopiert seinen Bereich und prüft danach, ob der Bereich inzwischen überschrieben wurde; wenn ja, verwirft er die Kopie, bekommt eine Lücke und setzt am nächsten Keyframe fort. Leser sind: Schreiber von Sitzungspuffern und Aufnahmen (jeder mit eigenem, begrenztem Rückstau im Arbeitsspeicher, damit ein kurz stockender Datenträger keine Lücke reisst), Zuführer einer Umwandlung, und Segmentabrufe von Sitzungen ohne Zeitversatz (in Blöcken von 256 KiB, nie ein ganzes Segment im Speicher). Der Rückstau der Schreiber zählt gegen das Byte-Budget erst, wenn er gebraucht wird; jede Aufnahme hat darin einen Mindestteil, und die Puffer einer Umwandlung sind schon bei deren Zulassung reserviert (T-19). | Ein langsamer Client, ein langsamer Datenträger oder ein langsamer FFmpeg trifft nur sich selbst (LTV-004 «Backpressure»). Der Rückstau trennt die Grenze gegen ein Archiv (den Ring) von der Toleranz gegen Stockungen (RA-07). Er ist endlich: Stocken viele Aufnahmen auf demselben Netzspeicher zugleich, gibt es Lücken (Abschnitt 8.1; RB-08). | Push an Clients aus dem Ring; Sperre im Schreibpfad. | M-14 |
 | **T-9** | **Eigener Sitzungstyp «Live-Sitzung».** Getrennt von `playback_sessions` (dort ist `item_id` Pflicht und zeigt auf `items`, A2 Abschnitt 1.3) und vom Radio. Eine Live-Sitzung gehört zu Anmeldung, Profil und Gerät; **Umschalten ist ein Vorgang innerhalb der Sitzung** («Einstellen» mit laufender Nummer), keine neue Sitzung. Dieselbe Sitzungsart spielt auch fertige Aufnahmen ab. Sitzungen, Aufnahmen, Planungen und Erinnerungen tragen zufällige Kennungen (ULID). | Keine Eingriffe in die Dateiwiedergabe; schnelles Umschalten ohne Neuanlage; Aufnahmen bleiben ausserhalb von `items` (Regel 2). | Sender als `items`; Wiederverwendung von `playback.Session`. | – |
-| **T-10** | **Der persönliche Zeitversatz-Puffer liegt vor der Umwandlung und gehört einer Sitzung.** Mit wirksamem Recht «Timeshift» hat die Sitzung einen **Sitzungspuffer**: eine eigene Kopie des Quell-TS ab dem Einstellen, in Stückdateien mit Verzeichnis, auf dem Speicherort «Timeshift» (Vorgabe: eigene Kopie, F-8). Er wird beim Umschalten, beim Sitzungsende und beim Serverstart gelöscht. **Ohne wirksames Recht gibt es keinen Sitzungspuffer und kein rückwärts lesbares Fenster:** Die Sitzung bekommt nur die drei neuesten Segmente, direkt aus dem Ring; ältere Segmente beantwortet der Server mit 404. Der Ring ist dafür bemessen (T-7). Bei Sendern mit Segmenten über 10 Sekunden reicht er nicht: Dort läuft eine Sitzung ohne Sitzungspuffer über eine Umwandlung (`05`, Abschnitt 3.6). Der Sitzungspuffer auf Datenträger kommt mit Stufe 4. | Spulen, Qualitäts- und Tonspurwechsel wirken auf die ganze Vergangenheit; die Umwandlung läuft nur für das, was jemand ansieht. Das Recht wird im Server durchgesetzt, nicht nur in der Oberfläche (Regel 12, Auftrag 10.6, `03` DR-22; RA-08). | Puffer nach der Umwandlung; Fenster von 60 Sekunden ohne Recht (Fassung 1: im Player pausier- und rückspulbar); Puffer erst ab der ersten Pause (widerspricht LTV-007). | M-14 |
-| **T-11** | **Auslieferung als HLS je Sitzung mit TS-Segmenten; die Wiedergabeliste baut Go.** Die Zieldauer einer Liste ist die aufgerundete grösste Segmentdauer des Senders und ändert sich innerhalb einer Liste nie (`05`, Abschnitt 4.4). Kein LL-HLS, kein DASH, kein fortlaufender Strom in der ersten Stufe. Das ist eine **Empfehlung unter Vorbehalt**: M-2 und M-3 müssen **vor der Baufreigabe der Stufe 1** vorliegen; M-4 vor der Baufreigabe der Stufe, in der die Apps Live-TV bekommen (`05` M-4, `18` D-7; bei E-28-01 (b) ist das 1a). **Für Safari, iPhone und iPad ist der Entscheid nicht gesichert:** Apples Vorgaben für HLS verlangen in einer Live-Liste mindestens sechs Segmente, einen Keyframe am Anfang jedes Segments und für HEVC das Segmentformat fMP4 (belegt, Nachprüfung Nr. 6 bis 8). Kurze Listen sind dort eine **bewusste Abweichung**, die M-5 messen müsste, sobald ein Apple-Gerät da ist (bedingt, Entscheid 2); HEVC-Sender brauchen dort die Umwandlung oder ein zweites Segmentformat (O-3). Für diese Clients gibt es zudem kein Testgerät (Abschnitt 12.1); sie sind vorgesehen wie die übrigen Browser, aber ungeprüft, solange kein Gerät da ist (`20` E-28-12). Der Segmentierer ist die eine Stelle, an der ein zweites Segmentformat (fMP4) anschliesst. | HLS spielen alle drei Clients; nur segmentbasierte Verfahren tragen Zeitversatz im Player (R2 Abschnitt 6). Vergleich in `05`, Abschnitt 4. | Ein Format fMP4 für alle; fortlaufender TS-Strom. | M-1 bis M-5 |
+| **T-10** | **Der persönliche Zeitversatz-Puffer liegt vor der Umwandlung und gehört einer Sitzung.** Mit wirksamem Recht «Timeshift» hat die Sitzung einen **Sitzungspuffer**: eine eigene Kopie des Quell-TS ab dem Einstellen, in Stückdateien mit Verzeichnis, auf dem Speicherort «Timeshift» (eigene Kopie; entschieden am 28. November 2026, E-28-36 (a); F-8). Er wird beim Umschalten, beim Sitzungsende und beim Serverstart gelöscht. **Ohne wirksames Recht gibt es keinen Sitzungspuffer und kein rückwärts lesbares Fenster:** Die Sitzung bekommt nur die drei neuesten Segmente, direkt aus dem Ring; ältere Segmente beantwortet der Server mit 404. Der Ring ist dafür bemessen (T-7). Bei Sendern mit Segmenten über 10 Sekunden reicht er nicht: Dort läuft eine Sitzung ohne Sitzungspuffer über eine Umwandlung (`05`, Abschnitt 3.6). Der Sitzungspuffer auf Datenträger kommt mit Stufe 4. | Spulen, Qualitäts- und Tonspurwechsel wirken auf die ganze Vergangenheit; die Umwandlung läuft nur für das, was jemand ansieht. Das Recht wird im Server durchgesetzt, nicht nur in der Oberfläche (Regel 12, Auftrag 10.6, `03` DR-22; RA-08). | Puffer nach der Umwandlung; Fenster von 60 Sekunden ohne Recht (Fassung 1: im Player pausier- und rückspulbar); Puffer erst ab der ersten Pause (widerspricht LTV-007). | M-14 |
+| **T-11** | **Auslieferung als HLS je Sitzung mit TS-Segmenten; die Wiedergabeliste baut Go.** Die Zieldauer einer Liste ist die aufgerundete grösste Segmentdauer des Senders und ändert sich innerhalb einer Liste nie (`05`, Abschnitt 4.4). Kein LL-HLS, kein DASH, kein fortlaufender Strom in der ersten Stufe. Das ist eine **Empfehlung unter Vorbehalt**: M-2 und M-3 müssen **vor der Baufreigabe der Stufe 1** vorliegen; M-4 ebenfalls vor der Baufreigabe der Stufe 1a, weil nach E-28-01 (c) jede Stufe auch die TV-App und die Handy-App liefert (`05` M-4, `18` D-7). **Für Safari, iPhone und iPad ist der Entscheid nicht gesichert:** Apples Vorgaben für HLS verlangen in einer Live-Liste mindestens sechs Segmente, einen Keyframe am Anfang jedes Segments und für HEVC das Segmentformat fMP4 (belegt, Nachprüfung Nr. 6 bis 8). Kurze Listen sind dort eine **bewusste Abweichung**, die M-5 messen müsste, sobald ein Apple-Gerät da ist (bedingt, Entscheid 2); HEVC-Sender brauchen dort die Umwandlung oder ein zweites Segmentformat (O-3). Für diese Clients gibt es zudem kein Testgerät (Abschnitt 12.1); sie werden gebaut wie die übrigen Browser, sind aber nicht geprüft und nicht zugesagt, bis ein Gerät da ist (entschieden am 28. November 2026, E-28-12 (b)). Der Segmentierer ist die eine Stelle, an der ein zweites Segmentformat (fMP4) anschliesst. | HLS spielen alle drei Clients; nur segmentbasierte Verfahren tragen Zeitversatz im Player (R2 Abschnitt 6). Vergleich in `05`, Abschnitt 4. | Ein Format fMP4 für alle; fortlaufender TS-Strom. | M-1 bis M-5 |
 | **T-12** | **Direktweg ohne FFmpeg, wo der Strom zum Gerät passt.** Go schneidet die Segmente an Keyframes und setzt die Programmtabellen davor. Die Tonspurwahl geschieht durch Weglassen der anderen Ton-PIDs (PID: Kennung eines Teilstroms im TS) samt angepasster Tabelle, ausser das Gerät wählt Spuren selbst (`selectsTracks`, ADR 0041). **Für wen der Direktweg real ist, steht in Abschnitt 7.6.** Im Browser ist er eng: Der schlanke Bau von hls.js, den die App heute lädt, spielt in TS-Segmenten nur H.264 mit AAC (und MP2 oder MP3, wenn der Browser es meldet); HEVC und AC-3 liest erst der volle Bau, E-AC-3 und AAC-LATM liest keiner von beiden (belegt, Nachprüfung Nr. 11 und 13). **Vorgabe: Live-TV lädt den vollen Bau nicht;** diese Fälle gehen in die Ton- oder Bild-Umwandlung (O-22). Auf Geräten mit Media3 reicht der Direktweg deutlich weiter. | Keine unnötige Neukodierung (LTV-004), kein Prozessstart beim Umschalten. Wie oft der Direktweg bei deinen Sendern greift, zeigt erst M-2; davon hängt die Kapazität ab. | Umpacken je Zuschauer durch FFmpeg als Regelfall; voller Bau von hls.js für alle Seiten. | M-2, M-3 |
 | **T-13** | **Umwandlung je Sitzung durch genau einen FFmpeg, TS hinein, TS heraus, nur über Pipes.** Eingang ist der Sitzungspuffer (mit Zeitversatz) oder ein Zuführer am Ring (ohne). Die Ausgabe schneidet derselbe Go-Segmentierer. Wiederverwendet werden Hardware-Erkennung (`server/internal/transcode/backend.go:140-223`), Videoketten je Backend (`pipeline.go:398`), Tonregeln (ADR 0041), Start und Beenden (`session.go:660-683`). Das Budget bekommt eine **neue Schnittstelle** (reservieren, umbuchen, freigeben): Die Reservierung gehört der **Live-Sitzung**, nicht dem Prozess, und wird beim Umschalten nur umgebucht. Die bestehende Regel «eine Umwandlung, die allein das Budget übersteigt, läuft, wenn sonst nichts Einheiten hält» (`manager.go:201-205`) gilt auch für Live und für den Anteil von Live (Abschnitt 7.6). `playback.Decide`, `transcode.Plan`, `transcode.Session` und `ffmpegArgs` bleiben **im Verhalten unverändert**, belegt durch die bestehenden Tests (Vergleich der Argumentlisten, Tests des Managers). | Kein zweites Umwandlungssystem. Der heutige Einstieg des Managers verlangt einen Plan mit Segmenten (`manager.go:180-182`) und taugt für Live nicht. Eine Reservierung je Prozess würde schnelles Umschalten mit sterbenden Prozessen blockieren (RA-12). | Live-Zweig in `transcode.Session`; gemeinsame Umwandlung je Sender. | M-8, M-9 |
 | **T-14** | **Der Server entscheidet je Sitzung zwischen Original, Ton-Umwandlung und Bild-Umwandlung** mit einer eigenen Funktion im Paket `live`, aus den gemeldeten Gerätefähigkeiten (ADR 0041, additiv erweitert), den Grenzen des Profils und den **gespeicherten Streamparametern** des Senders. Die Parameter kommen aus den Programmtabellen (Go) und einer Probe mit `ffprobe` über eine Pipe aus dem Ring. **Die Fähigkeiten für Live-TV sind eine eigene Angabe:** Ein Client meldet, was sein Player **in TS-Segmenten** abspielt, nicht was der Browser grundsätzlich dekodiert. Aus den Angaben für die Dateiwiedergabe (dort fMP4) darf der Server nichts ableiten; sonst hielte er HEVC oder AC-3 im Browser für direkt spielbar, obwohl der Player sie in TS nicht liest. | Regel 12; `playback.Decide` wird durch Vergleich ganzer Entscheide getestet (`decide.go:318-326`). Gespeicherte Parameter sparen die Probe beim Umschalten. | Erweiterung von `playback.Decide`; Entscheid im Client. | M-7, M-8 |
 | **T-15** | **Zeilensprung-Entfernung (Deinterlacing) ist ein neuer, abschaltbarer Baustein der Videokette**, nur von Live-TV eingeschaltet. Vorgabe: Der Server entfernt den Zeilensprung, ausser das Gerät meldet, dass es ihn sauber darstellt. **Ein Browser kann das nie melden; dort greift die Vorgabe immer**, bis M-6 etwas anderes belegt. | Im Server gibt es heute keinen solchen Filter (A2 Abschnitt 1.1), im Image sind sie vorhanden (M1). Folge für die Kapazität: Abschnitt 7.6. | Immer durchreichen. | M-6, M-8 |
 | **T-16** | **Die Aufnahme zweigt am Verteiler ab,** mit eigenem Leser und eigenem Rückstau (T-8), unabhängig von jeder Sitzung. Laufende Aufnahmen sind vor Verdrängung geschützt; gegen ein gleichzeitiges Stocken des Speicherorts hilft nur der Rückstau, und der ist endlich (Abschnitt 8.1, 8.3). Go schreibt den Quell-TS des einen Programms unverändert in Teilstücke mit Verzeichnis auf den Speicherort «Aufnahmen». Ein neuer Teil beginnt nur mit einem neuen Zeitabschnitt (T-6), nach einem Neustart und nach einer Lücke des Speicherorts. Kein FFmpeg, kein Umwandlungsbudget. | LTV-008 und LTV-020. TS überlebt einen harten Abbruch (R5 Abschnitt 3). | Aufnahme aus einer Zuschauersitzung; über FFmpeg `-c copy`; als `items`. | M-14 |
-| **T-17** | **Lebenszyklus über benannte Haltegründe.** Ein Eingangsstrom lebt, solange mindestens ein Haltegrund eingetragen ist. Jeder Haltegrund ist ein Eintrag mit Art und Besitzer. **Karenz gibt es nur, wenn ein Zuschauer von sich aus geht** (Sitzungsende durch den Client oder durch ausbleibenden Herzschlag); nicht beim Umschalten, nicht nach dem Ende einer Aufnahme, eines Zeitfensters oder einer Strategie, nicht nach einem Entzug. Ein Strom ohne Haltegrund belegt keinen Platz; vor jedem Verbindungsaufbau enden die Ströme derselben Quelle, die niemand mehr hält. **Ein laufender Dauersender (dauerhaft, oder Zeitplan in seinem Fenster) weicht keinem neuen Zuschauer, keiner neuen Aufnahme und keinem Vorladen** (Vorgabe, wortlauttreu zu LTV-002; F-4): Reicht die Kapazität nicht, wird die neue Anfrage abgelehnt. «Zurückgestellt» wird ein Dauersender nur, wenn er nicht starten kann (Mangel beim Start, oder die Quelle gibt ihm keine Verbindung); das wird gemeldet. **Für Quellen gibt es keine Einstellung zu Verbindungen** (LTV-017; F-3). Stattdessen reagiert der Server auf zwei beobachtete Muster: Lehnt eine Quelle eine weitere Verbindung ab oder trennt sie beim Aufbau einer zweiten die ältere, ruht vorsorglicher Empfang (Vorladen, automatisch, Prüfung) für diese Quelle von selbst für eine Frist. Trennt sie, öffnet der Server dort für diese Frist keine zweite Verbindung, und es gilt: Wer einen Auftrag erfüllt (Aufnahme, Zuschauer, Dauersender) und die Verbindung hat, behält sie; unter Gleichzeitigen gilt die Rangfolge Aufnahme, Zuschauer, Dauersender, automatisch, Vorladen; Vorsorgliches weicht immer. Eine Ablehnung in dieser Lage sperrt nichts; «Zugang prüfen» ist eine Quarantäne mit Wiederversuch. Die Wartezeit-Leiter wird erst nach 60 Sekunden gesundem Lauf zurückgesetzt. Abschnitt 5. | Fassung 1 hätte bei Zugängen mit einer einzigen erlaubten Verbindung beim Umschalten die Quelle gesperrt (RA-01). Fassung 3 löste das mit einem Schalter je Quelle; der ist nach dem Gesamtreview eine Verbindungsverwaltung je Anbieter und damit gegen LTV-017 (RG-03). Der zurückgestellte Dauerempfang war eine nicht ausgewiesene Abweichung von LTV-002 (RG-02). Bei Anbietern, die die ältere Verbindung trennen, hätten sich zwei gehaltene Ströme ohne Ende abgerissen (RB-03). Die Regel ist Fehlerbehandlung aus Beobachtung, keine Limitverwaltung. | Reiner Referenzzähler; Karenz nach jedem Verlassen; Vorgeladenes vor jedem Aufbau beenden; Schalter je Quelle (Fassung 3, jetzt nur Variante von F-3); Dauersender weicht Abnehmern (Fassung 3, jetzt nur Variante von F-4); Leiter beim ersten Keyframe zurücksetzen. | M-12, M-15, M-17, M-26 |
-| **T-18** | **Empfangsstrategie: vier Arten und Vorladen, alle verbindlich und vollständig beschrieben** (Abschnitt 6): dauerhaft, zeitgesteuert, automatisch, bei Bedarf; dazu Vorladen der Nachbarsender. Gesteuert wird **global** (an oder aus, Obergrenzen) und **je Sender** über die Strategie. **Je Quelle gibt es keinen Schalter und keine Zahl** (Vorgabe, F-3). Vorladen ist ab Werk an, mit vorsichtigen Obergrenzen (Vorgabe, F-9). | LTV-002, LTV-010. Jeder vorsorgliche Empfang ist eine weitere Verbindung zum Anbieter, dessen Limit Slouchcat nicht kennt; dagegen steht die Laufzeitregel aus T-17. | Zwei Schalter je Quelle (Fassung 1); ein Schalter je Quelle (Fassung 3, jetzt Variante (b) von F-3); Werkszustand als Entscheid statt als Frage (RA-18). | M-17, M-26 |
-| **T-19** | **Ein Zulassungsort, vier Grössen.** Die Stromverwaltung entscheidet über jeden Empfang, Sitzungspuffer und jede Aufnahme gegen: Zahl der Eingangsströme, Byte-Budget im Arbeitsspeicher, Platz auf den Speicherorten, Umwandlungseinheiten (bestehendes Budget, T-13). **Im Byte-Budget sind die Ringe beim Start reserviert** (höchstens drei Viertel des Budgets) **und die Puffer einer Umwandlung bei deren Zulassung;** der Rückstau der Schreiber zählt erst bei Gebrauch, mit einem Mindestteil je Aufnahme. **Ein laufender Dauersender weicht nach der Vorgabe keiner neuen Anforderung** (F-4). **Eine Aufnahme wird nie wegen des Rückstaus abgelehnt.** Dazu feste Serverdeckel unabhängig von den Grenzen der Konten und eine Drosselung des Umschaltens (Abschnitt 8.5). Rangfolge in Abschnitt 8.2; die Kapazität je Installationsgrösse steht in Abschnitt 7.6 und 8.1. | Ein einziges Zahlenbudget für Netz, Speicher und Encoder wäre falsch: es sind verschiedene Engpässe. Mit voll reserviertem Rückstau hätten zehn HD-Aufnahmen auf keiner Grösse ins Budget ab Werk gepasst (`13` H-1). Die Stream-Grenze eines Kontos ist ab Werk leer, also unbegrenzt (RS-10); der Server braucht eigene Deckel. | Eigenes Budget für Live-Umwandlungen; Rückstau beim Start reservieren (Fassung 2, unausgesprochen); kein Schutz der Dateiwiedergabe. | M-8, M-13, M-14 |
+| **T-17** | **Lebenszyklus über benannte Haltegründe.** Ein Eingangsstrom lebt, solange mindestens ein Haltegrund eingetragen ist. Jeder Haltegrund ist ein Eintrag mit Art und Besitzer. **Karenz gibt es nur, wenn ein Zuschauer von sich aus geht** (Sitzungsende durch den Client oder durch ausbleibenden Herzschlag); nicht beim Umschalten, nicht nach dem Ende einer Aufnahme, eines Zeitfensters oder einer Strategie, nicht nach einem Entzug. Ein Strom ohne Haltegrund belegt keinen Platz; vor jedem Verbindungsaufbau enden die Ströme derselben Quelle, die niemand mehr hält. **Ein laufender Dauersender (dauerhaft, oder Zeitplan in seinem Fenster) ohne Abnehmer wird zurückgestellt, wenn ein Zuschauer oder eine Aufnahme sonst keinen Platz bekäme** (entschieden am 28. November 2026, E-28-30 (a); F-4). Er kommt von selbst wieder, sobald Platz ist. Vor ihm weicht alles Vorsorgliche und jeder Strom in Karenz (Rangfolge in Abschnitt 8.2); unter den Dauersendern ohne Abnehmer weicht der zuletzt gestartete zuerst. Ein Dauersender **mit** Abnehmer weicht nie, und einem Vorladen weicht ein Dauersender nie; eine laufende Wiedergabe und eine laufende Aufnahme werden nie beendet. Das ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos. «Zurückgestellt» wird ein Dauersender ausserdem, wenn er nicht starten kann (Mangel beim Start, oder die Quelle gibt ihm keine Verbindung). Die Verwaltung zeigt «zurückgestellt» mit Grund; gemeldet wird nach E-28-32 (A). **Je Quelle gibt es einen Schalter «Vorladen für Sender dieser Quelle»** (an oder aus, ab Werk aus; entschieden am 28. November 2026, E-28-02 (b); F-3): Vorsorglichen Empfang ohne Abnehmer (Vorladen, «automatisch») gibt es nur für Sender einer Quelle, deren Schalter an ist (T-18). Eine Zahl je Quelle gibt es nicht: kein Verbindungslimit, keine Reservierung. Der Schalter ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-02, 28. November 2026)** zu LTV-017; im Übrigen gilt LTV-017 weiter: Der Administrator verantwortet die Verbindungszahl. Als Sicherheitsnetz für Quellen mit eingeschaltetem Schalter und für gleichzeitige Abnehmer bleibt die **Laufzeitregel**; sie reagiert auf zwei beobachtete Muster: Lehnt eine Quelle eine weitere Verbindung ab oder trennt sie beim Aufbau einer zweiten die ältere, ruht vorsorglicher Empfang (Vorladen, automatisch, Prüfung) für diese Quelle von selbst für eine Frist. Trennt sie, öffnet der Server dort für diese Frist keine zweite Verbindung, und es gilt: Unter Abnehmern (Aufnahme, Zuschauer) behält die Verbindung, wer sie hat; ein Dauersender ohne Abnehmer weicht auch dort einem Abnehmer; unter Gleichzeitigen gilt die Rangfolge Aufnahme, Zuschauer, Dauersender, automatisch, Vorladen; Vorsorgliches weicht immer. Über einen Neustart merkt sich der Server die Muster nicht (entschieden, E-28-69 (a)). Eine Ablehnung in dieser Lage sperrt nichts; «Zugang prüfen» ist eine Quarantäne mit Wiederversuch. Die Wartezeit-Leiter wird erst nach 60 Sekunden gesundem Lauf zurückgesetzt. Abschnitt 5. | Fassung 1 hätte bei Zugängen mit einer einzigen erlaubten Verbindung beim Umschalten die Quelle gesperrt (RA-01). Fassung 3 löste das mit einem Schalter je Quelle; das Gesamtreview wertete ihn als Verbindungsverwaltung je Anbieter, die LTV-017 berührt (RG-03), und den zurückgestellten Dauerempfang als nicht ausgewiesene Abweichung von LTV-002 (RG-02). Fassung 4 führte beides darum nur als Variante. Du hast am 28. November 2026 beides gewählt (E-28-02 (b), E-28-30 (a)); beides ist jetzt eine ausgewiesene Abweichung vom Auftrag auf Marcos Wort. Bei Anbietern, die die ältere Verbindung trennen, hätten sich zwei gehaltene Ströme ohne Ende abgerissen (RB-03). Die Laufzeitregel ist Fehlerbehandlung aus Beobachtung, keine Limitverwaltung. | Reiner Referenzzähler; Karenz nach jedem Verlassen; Vorgeladenes vor jedem Aufbau beenden; nichts je Quelle (Vorgabe der Fassung 4; E-28-02 (a)); Verbindungszahl je Quelle (E-28-02 (c)); ein laufender Dauersender weicht niemandem (Vorgabe der Fassung 4; E-28-30 (b)); Leiter beim ersten Keyframe zurücksetzen. | M-12, M-15, M-17, M-26 |
+| **T-18** | **Empfangsstrategie: vier Arten und Vorladen, alle verbindlich und vollständig beschrieben** (Abschnitt 6): dauerhaft, zeitgesteuert, automatisch, bei Bedarf; dazu Vorladen der Nachbarsender. Gesteuert wird **global** (an oder aus, Obergrenzen), **je Sender** über die Strategie und **je Quelle** über den einen Schalter «Vorladen für Sender dieser Quelle» (entschieden am 28. November 2026, E-28-02 (b); F-3). Der Schalter gilt für allen vorsorglichen Empfang ohne Abnehmer: das Vorladen der Nachbarsender und die Strategie «automatisch». Er gilt **nicht** für «dauerhaft» und «zeitgesteuert» (die stellt der Administrator je Sender ausdrücklich ein), nicht für Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung. Eine Zahl je Quelle gibt es nicht. **Werkszustand** (entschieden am 28. November 2026, E-28-29 (b); F-9): Global ist das Vorladen an, mit vorsichtigen Obergrenzen; je Quelle ist der Schalter aus, bis der Administrator ihn einschaltet. | LTV-002, LTV-010. Jeder vorsorgliche Empfang ist eine weitere Verbindung zum Anbieter, dessen Limit Slouchcat nicht kennt; darum lädt eine neue Quelle erst vor, wenn der Administrator sie dafür vorsieht, und die Laufzeitregel aus T-17 bleibt als Sicherheitsnetz. Der Schalter ist eine Abweichung vom Auftrag auf Marcos Wort (E-28-02 und E-28-29, 28. November 2026) zu LTV-017. | Zwei Schalter je Quelle (Fassung 1); nichts je Quelle (Vorgabe der Fassung 4; E-28-02 (a)); Verbindungszahl je Quelle (E-28-02 (c)); alles ab Werk aus (E-28-29 (a)); Werkszustand als Entscheid statt als Frage (RA-18; die Frage ist seit dem 28. November 2026 beantwortet). | M-17, M-26 |
+| **T-19** | **Ein Zulassungsort, vier Grössen.** Die Stromverwaltung entscheidet über jeden Empfang, Sitzungspuffer und jede Aufnahme gegen: Zahl der Eingangsströme, Byte-Budget im Arbeitsspeicher, Platz auf den Speicherorten, Umwandlungseinheiten (bestehendes Budget, T-13). **Im Byte-Budget sind die Ringe beim Start reserviert** (höchstens drei Viertel des Budgets) **und die Puffer einer Umwandlung bei deren Zulassung;** der Rückstau der Schreiber zählt erst bei Gebrauch, mit einem Mindestteil je Aufnahme. **Ein laufender Dauersender ohne Abnehmer weicht einem Zuschauer und einer Aufnahme, sonst niemandem** (E-28-30 (a); T-17). **Eine Aufnahme wird nie wegen des Rückstaus abgelehnt.** Dazu feste Serverdeckel unabhängig von den Grenzen der Konten und eine Drosselung des Umschaltens (Abschnitt 8.5). Rangfolge in Abschnitt 8.2; die Kapazität je Installationsgrösse steht in Abschnitt 7.6 und 8.1. | Ein einziges Zahlenbudget für Netz, Speicher und Encoder wäre falsch: es sind verschiedene Engpässe. Mit voll reserviertem Rückstau hätten zehn HD-Aufnahmen auf keiner Grösse ins Budget ab Werk gepasst (`13` H-1). Die Stream-Grenze eines Kontos ist ab Werk leer, also unbegrenzt (RS-10); der Server braucht eigene Deckel. | Eigenes Budget für Live-Umwandlungen; Rückstau beim Start reservieren (Fassung 2, unausgesprochen); kein Schutz der Dateiwiedergabe. | M-8, M-13, M-14 |
 | **T-20** | **Empfang und Aufnahme laufen im Serverprozess, nicht in FFmpeg,** und sind damit von `nice 10` und `oom_score_adj 500` (gebaut: `server/internal/transcode/session.go:702-712`) nicht betroffen. FFmpeg-Empfänger des Wegs W starten in einer neuen Klasse «Empfang» ohne Zurückstufung. Umwandlungen für Zuschauer behalten die heutige Klasse. | Heute würde gerade der Empfänger unter Last zuerst Pakete verlieren und bei Speichermangel zuerst sterben (A2 Abschnitt 2.1). | Alle FFmpeg gleich behandeln. | M-12 |
 | **T-21** | **Stream-Endpunkte tragen ein Token `lt`,** gebunden an Live-Sitzung und Einstell-Nummer (HMAC wie beim Radio, `server/internal/radio/token.go:11-30`; Schlüssel aus `secrets.Keyring.Derive("live-token")`). **Am Leben hält eine Sitzung nur ihr Herzschlag,** eine angemeldete Operation derselben Anmeldung; Segmentabrufe verlängern nichts. Der Herzschlag meldet «spielt» oder «Pause» und die Abspielstelle; diese Angabe dient nur der Anzeige. **Die Schauzeit zählt, was der Server ausliefert,** nie, was der Client meldet (Regel 12). Eine Sitzung, die längere Zeit keine Segmente holt, endet (Abschnitt 10.3). Jede Listenanfrage prüft, höchstens 30 Sekunden alt, das Recht und die Gültigkeit der Anmeldung. Ein ungültiges, fremdes oder abgelaufenes Token ergibt dieselbe 404-Antwort wie «kein Recht». Abschnitt 10.3. | Bestehende Token-Architektur (`st`, `rt`, `dt`). Ein erbeutetes Token darf eine Sitzung nicht unbegrenzt halten (RS-08); beim Radio verlängert jede Anfrage (`server/internal/radio/listen.go:561-571`). | Cookie-Prüfung an Segmenten; Verlängerung durch Segmentabruf. | M-5 |
 | **T-22** | **Flüchtiges lebt im Arbeitsspeicher, Dauerhaftes in SQLite.** Flüchtig: Ringe, Verzeichnisse, Leser, Haltegründe, Wartezeit-Zähler, Messwerte, Einstell-Nummern. In SQLite: Quellen, Sender, Strategie, gespeicherte Streamparameter, Zustand je Quelle (nur bei Wechsel geschrieben), Sitzungszeilen (Anlage, Ende, Berührung höchstens einmal je Minute), Aufnahmen mit Teilen und Lücken. Die Nutzung je Sender für «automatisch» wird aus den Sitzungszeilen gerechnet, nicht eigens gespeichert. Abschnitt 4.2. | SQLite hat genau einen Schreiber (A3 Abschnitt 3). | Zustand je Segment in der Datenbank; Redis; eigene Nutzungstabelle (Fassung 1, RA-26). | – |
 | **T-23** | **Statusänderungen kommen über Abfragen, nicht über einen neuen Push-Kanal.** Der Herzschlag der Sitzung (alle 10 Sekunden) liefert den Zustand zurück; der Player sieht Störungen ausserdem direkt an Liste und Segmenten. Kein SSE, kein WebSocket in der ersten Stufe. | Es gibt heute keinen Push-Kanal (A3 Abschnitt 6). | SSE je Sitzung; WebSocket. | – |
 | **T-24** | **Paketzuschnitt** nach Abschnitt 3.2: neues Paket `internal/live` mit Unterpaketen, eigenes sqlc-Paket `liveq` mit depguard-Riegel, alle Prozessstarts in `internal/transcode`, alle Dateizugriffe über `paths`, Stream-Endpunkte als `http.Handler`. Kein Live-Paket fasst `items`, `media_files` oder `tracks` an. | Regeln 2, 3, 4, 6 und das Muster `wishq` (`server/.golangci.yml`, Regel `wishq`). | Live-TV im Paket `radio` oder `playback`. | – |
-| **T-25** | **Drei Speicherorte, jeder vom Administrator gewählt.** Startpuffer: Arbeitsspeicher des Servers (ab Werk) oder ein Ordner (RAM-Disk empfohlen). Timeshift: ein Ordner, ab Werk `<cache>/live/timeshift`. Aufnahmen: eine eigens eingehängte, schreibbare Wurzel (Muster ADR 0029). Jeder Ordner trägt eine Markerdatei, hat einen Zustand und eine Mindestreserve (Abschnitt 14). Der Server schreibt nur relativ zu einer geprüften, geöffneten Wurzel und **nie an einen Ort, den der Administrator nicht gewählt hat**. Namen von Dateien und Ordnern bestehen nur aus Kennungen; Rechte 0700 und 0600; gelöscht wird Datei für Datei über `paths`. Abschnitt 10.10. | LTV-019; ein nicht eingehängtes Netzlaufwerk darf nie zu Schreiben auf die lokale Platte führen (gebaut für Podcasts, A2 Abschnitt 7.4). | Aufnahmen im Cache; stiller Ausweichordner (Fassung 1, RS-22). | M-14 |
-| **T-26** | **Live-TV zählt zu den bestehenden Grenzen:** gleichzeitige Streams, Bitrate und Höhe je Konto und Profil sowie die tägliche Schauzeit (`03` DR-12). Dafür braucht es eine Kopplung in **beide** Richtungen zwischen `playback` und `live`, über gesetzte Rückrufe wie beim Radio (`main.go:471`): `playback` fragt `live` nach den aktiven Live-Sitzungen je Profil und Konto, `live` reserviert seinen Platz unter derselben Startsperre (`server/internal/playback/limits.go:147-201`). Das Radio zählt heute nur zur Schauzeit, nicht zu den Streams; das Muster trifft also nur zur Hälfte. | Kein zweites Limit-System; `playback` darf `liveq` wegen des depguard-Riegels nicht lesen (RA-22). | Getrennte Zählung für Live-TV. | – |
-| **T-27** | **FFmpeg wird eingedämmt, und kein Paket der Quelle kann den Server beenden.** Jeder Live-FFmpeg und jede Probe startet über eine **Hülle** (ein Unterbefehl des Servers, der alles setzt und erst dann FFmpeg ausführt, sodass FFmpeg keinen Augenblick ohne Grenzen läuft) mit eigener, kleiner Umgebung (keine `SLOUCHCAT_*`-Variablen), festem Eingangsformat, Ressourcengrenzen und Argumenten, die nur Zahlen und Werte aus festen Listen enthalten. FFmpeg läuft in einer Sperre ohne Lesezugriff auf `/config` und ohne Netz: Landlock, hart gesetzt, und ein Filter für Systemaufrufe (Seccomp). **Vorgabe: Ohne wirksame Sperre startet kein Live-FFmpeg.** Fehlt sie auf dem Host, bleibt der Direktweg; Umwandlung und Probe über FFmpeg sind für Live-TV aus, und die Verwaltung zeigt «Eindämmung nicht verfügbar» mit dieser Folge. «Trotzdem erlauben» ist nur die ausdrückliche Wahl des Betreibers und eine Variante der Frage `12` F-1 (`20` E-28-04). Die Hülle bleibt von ihrem ersten Schritt bis zum Ersetzen durch FFmpeg an einen Betriebssystem-Faden gebunden, damit die Sperre sicher für FFmpeg gilt. Eine Betriebsart «so gut es geht», die ohne Kernel-Unterstützung unbemerkt nichts beschränkt, wird nicht verwendet. Jede Go-Routine des Live-Dienstes fängt Programmfehler an ihrer Wurzel ab und macht daraus einen Fehler der Quelle; alle Parser bekommen Fuzz-Tests. Abschnitt 10.8. | Live-TV gibt FFmpeg erstmals Video, Untertitel und Manifeste aus beliebigen Fremdquellen; heute erbt FFmpeg die ganze Umgebung und kann `secret.key` lesen (`session.go:662-683`, RS-03). Ein Indexfehler in einer Go-Routine ausserhalb des HTTP-Servers beendet den ganzen Prozess (RS-04). | Wie heute starten. | M-25 |
-| **T-28** | **Jede Adresse einer Quelle und jede Stream-Adresse eines Senders ist ein Geheimnis.** Sie wird ganz verschlüsselt gespeichert; im Klartext steht daneben nur Schema, Host und Port. Zugangsdaten und Kopfzeilen einer Quelle gehen nur an eine **feste Menge von Ursprüngen** (ab Werk der Ursprung der eingetragenen Adresse: Schema, Host und Port), und keine API-Antwort gibt Adressen oder Kopfzeilen-Werte zurück, auch nicht maskiert. Eine Weiterleitung von `https` nach `http` bricht **immer** ab, auch bei Quellen ohne Zugangsdaten (`12` F-2); Geheimnisse einer `https`-Quelle gehen auch sonst nie an einen `http`-Ursprung. Wird eine Quelle entfernt oder geändert, verwirft der Empfänger die entschlüsselten Werte (T-29). Abschnitt 10.5. | Eine Erkennung «Adresse mit Zugangsdaten» nach Muster versagt bei unbekannten Namen und bei Xtream-Pfaden; Klartext landete in jeder Sicherung (RS-05). Ohne feste Ursprünge erntet ein gekaperter Listen-Host die Kopfzeilen (RS-06). | Nur erkannte Zugangsdaten verschlüsseln; Maskierung in der Oberfläche. | – |
+| **T-25** | **Zwei Speicherorte wählt der Administrator; der Startpuffer liegt immer im Arbeitsspeicher.** Startpuffer: nur der Arbeitsspeicher des Servers; einstellbar ist seine Grösse, nicht sein Ort (entschieden am 28. November 2026, E-28-10 (b); Abweichung vom Auftrag auf Marcos Wort zu LTV-019 Punkt 1). Timeshift: ein Ordner, ab Werk `<cache>/live/timeshift`. Aufnahmen: eine eigens eingehängte, schreibbare Wurzel (Muster ADR 0029). Jeder Ordner trägt eine Markerdatei, hat einen Zustand und eine Mindestreserve (Abschnitt 14). Der Server schreibt nur relativ zu einer geprüften, geöffneten Wurzel und **nie an einen Ort, den der Administrator nicht gewählt hat**. Namen von Dateien und Ordnern bestehen nur aus Kennungen; Rechte 0700 und 0600; gelöscht wird Datei für Datei über `paths`. Abschnitt 10.10. | LTV-019; ein nicht eingehängtes Netzlaufwerk darf nie zu Schreiben auf die lokale Platte führen (gebaut für Podcasts, A2 Abschnitt 7.4). | Aufnahmen im Cache; stiller Ausweichordner (Fassung 1, RS-22); wählbarer Ort für den Startpuffer (Vorgabe der Fassung 4; nicht gewählt, E-28-10 (b)). | M-14 |
+| **T-26** | **Live-TV zählt zu den bestehenden Grenzen** (von Marco bestätigt, E-28-59)**:** gleichzeitige Streams, Bitrate und Höhe je Konto und Profil sowie die tägliche Schauzeit (`03` DR-12). Dafür braucht es eine Kopplung in **beide** Richtungen zwischen `playback` und `live`, über gesetzte Rückrufe wie beim Radio (`main.go:471`): `playback` fragt `live` nach den aktiven Live-Sitzungen je Profil und Konto, `live` reserviert seinen Platz unter derselben Startsperre (`server/internal/playback/limits.go:147-201`). Das Radio zählt heute nur zur Schauzeit, nicht zu den Streams; das Muster trifft also nur zur Hälfte. | Kein zweites Limit-System; `playback` darf `liveq` wegen des depguard-Riegels nicht lesen (RA-22). | Getrennte Zählung für Live-TV. | – |
+| **T-27** | **FFmpeg wird eingedämmt, und kein Paket der Quelle kann den Server beenden.** Jeder Live-FFmpeg und jede Probe startet über eine **Hülle** (ein Unterbefehl des Servers, der alles setzt und erst dann FFmpeg ausführt, sodass FFmpeg keinen Augenblick ohne Grenzen läuft) mit eigener, kleiner Umgebung (keine `SLOUCHCAT_*`-Variablen), festem Eingangsformat, Ressourcengrenzen und Argumenten, die nur Zahlen und Werte aus festen Listen enthalten. FFmpeg läuft in einer Sperre ohne Lesezugriff auf `/config` und ohne Netz: Landlock, hart gesetzt, und ein Filter für Systemaufrufe (Seccomp). **Ohne wirksame Sperre startet kein Live-FFmpeg** (entschieden am 28. November 2026, E-28-04 (b)). Fehlt sie auf dem Host, bleibt der Direktweg; Umwandlung und Probe über FFmpeg sind für Live-TV aus, und die Verwaltung zeigt «Eindämmung nicht verfügbar» mit dieser Folge. Die Wahl «trotzdem erlauben» (Variante (c) von `12` F-1, Ausnahme A-13) ist nicht gewählt und wird nicht gebaut. **Alle übrigen FFmpeg-Aufrufe** (Filme, Untertitel, Bilder) bekommen in Stufe 0 dieselbe kleine Umgebung ohne Geheimnisse und keine Speicherabbilder (`RLIMIT_CORE 0`); das Verhalten der Dateiwiedergabe ändert sich nicht, und die volle Hülle mit Dateisperre bleibt Live-TV vorbehalten (entschieden am 28. November 2026, E-28-68 (b)). Die Hülle bleibt von ihrem ersten Schritt bis zum Ersetzen durch FFmpeg an einen Betriebssystem-Faden gebunden, damit die Sperre sicher für FFmpeg gilt. Eine Betriebsart «so gut es geht», die ohne Kernel-Unterstützung unbemerkt nichts beschränkt, wird nicht verwendet. Jede Go-Routine des Live-Dienstes fängt Programmfehler an ihrer Wurzel ab und macht daraus einen Fehler der Quelle; alle Parser bekommen Fuzz-Tests. Abschnitt 10.8. | Live-TV gibt FFmpeg erstmals Video, Untertitel und Manifeste aus beliebigen Fremdquellen; heute erbt FFmpeg die ganze Umgebung und kann `secret.key` lesen (`session.go:662-683`, RS-03). Ein Indexfehler in einer Go-Routine ausserhalb des HTTP-Servers beendet den ganzen Prozess (RS-04). | Wie heute starten. | M-25 |
+| **T-28** | **Jede Adresse einer Quelle und jede Stream-Adresse eines Senders ist ein Geheimnis.** Sie wird ganz verschlüsselt gespeichert; im Klartext steht daneben nur Schema, Host und Port. Zugangsdaten und Kopfzeilen einer Quelle gehen nur an eine **feste Menge von Ursprüngen** (ab Werk der Ursprung der eingetragenen Adresse: Schema, Host und Port), und keine API-Antwort gibt Adressen oder Kopfzeilen-Werte zurück, auch nicht maskiert. Eine Weiterleitung von `https` nach `http` bricht **immer** ab, auch bei Quellen ohne Zugangsdaten (entschieden am 28. November 2026, E-28-05 (a); `12` F-2); Geheimnisse einer `https`-Quelle gehen auch sonst nie an einen `http`-Ursprung. Wird eine Quelle entfernt oder geändert, verwirft der Empfänger die entschlüsselten Werte (T-29). Abschnitt 10.5. | Eine Erkennung «Adresse mit Zugangsdaten» nach Muster versagt bei unbekannten Namen und bei Xtream-Pfaden; Klartext landete in jeder Sicherung (RS-05). Ohne feste Ursprünge erntet ein gekaperter Listen-Host die Kopfzeilen (RS-06). | Nur erkannte Zugangsdaten verschlüsseln; Maskierung in der Oberfläche. | – |
 | **T-29** | **Deaktivieren oder Verschwinden eines Senders beendet nichts Laufendes von selbst; Entfernen oder Ändern einer Quelle beendet ihre Empfänger.** Ein deaktivierter Sender ist sofort für alles Neue unsichtbar (404: kein Einstellen, kein Umschalten dorthin, keine neue Aufnahme, kein Vorladen, keine Prüfung). Laufende Aufnahmen laufen bis zu ihrem Ende (eine Sofortaufnahme höchstens bis zu ihrer Höchstdauer), laufende Wiedergaben, bis der Zuschauer geht, **spätestens bis das Token abläuft** (12 Stunden; für einen deaktivierten Sender wird es nicht erneuert). Wer Laufendes sofort beenden will, gibt in der Verwaltung den ausdrücklichen Befehl «sofort beenden», mit der Zahl der betroffenen Zuschauer und Aufnahmen und einer Bestätigung; eine so beendete Aufnahme ist «unvollständig, Sender deaktiviert». **Für die Quelle gilt das nicht:** Wird eine Quelle entfernt, werden ihre Adresse, Zugangsdaten, Ursprünge oder festen Ziele geändert oder wird ein Ziel entzogen, enden alle ihre Empfänger innert 5 Sekunden nach der Bestätigung; ein Empfänger verbindet nie mit einem Regelstand, der nicht mehr gilt. Ein Rechteentzug beendet die Wiedergabe innert 10 Sekunden. Abschnitt 5.3. | LTV-002.10 und .11 schützen laufende Wiedergaben und laufende Aufnahmen; Fassung 2 liess den Strom sofort enden (06 O-7, `07` 12.3). Einen einzelnen Stream beenden kann der Administrator schon heute (`server/internal/admin/streams.go:21-29`). Bewusste Abweichung vom Radio, das beim Ausblenden eines Senders auch laufende Hörer beendet (`server/internal/radio/listen.go:875-893`): Dort gibt es keine Aufnahmen. Die Ausnahme für die Quelle ist Sicherheit: Eine Quelle entfernt man, wenn ihr Zugang offengelegt oder ihre Liste gekapert ist; dann darf nichts weiterlaufen (RB-05, RT-06). Deaktivieren ist kein Sicherheitsmittel. | Strom endet sofort (Fassung 2); Deaktivieren wirkt erst nach dem Ende des Laufenden; auch Ströme einer entfernten Quelle laufen weiter (Fassung 3, unausgesprochen). | – |
 
 ## 3. Komponenten
@@ -186,8 +199,8 @@ Bausteine Overengineering.
 **Eigene Bibliothek oder `mediacommon`?** Die Bibliothek `bluenviron/mediacommon` (Kandidat aus R1) liest TS
 in dekodierte Zugriffseinheiten (Annahme, nicht am Quelltext geprüft). Slouchcat braucht das Gegenteil:
 unveränderte Pakete mit Positionen. Deshalb eine eigene, kleine Bibliothek für die Paket-, Tabellen- und
-PID-Ebene. Kommt mit F-1 (a) `mediacommon` ohnehin ins Projekt, wird für die Erkennung der Bildparameter
-(Punkte 2 und 3) geprüft, ob deren Codec-Helfer die eigene Erkennung ersetzen (O-21).
+PID-Ebene. `mediacommon` kommt mit Stufe L ohnehin ins Projekt (E-28-54 (a); F-1); für die Erkennung der
+Bildparameter (Punkte 2 und 3) wird dann geprüft, ob deren Codec-Helfer die eigene Erkennung ersetzen (O-21).
 
 Abhängigkeitsregeln, die der Bau als Lint oder Test festhält: `mpegts` und `hub` kennen weder Netz noch
 Datenbank; `os/exec` bleibt in `transcode` (Regel 3); `live` importiert `systemq` nicht.
@@ -300,22 +313,22 @@ liegt **vor** der Umwandlung (6). Das ist der Entscheid T-10.
 |---|---|---|---|---|---|
 | 1 Externe Quelle | HTTP-TS, HLS, DASH, RTSP, RTMP, UDP, RTP, Multicast | Anbieter oder Gerät im Heimnetz | – | – | feste Ziele je Quelle (T-5); Verbindungslimit des Anbieters, das Slouchcat nicht kennt (LTV-017) |
 | 2 Zentraler Empfang | TS-Bytestrom, ein Programm | `live/ingest`, je Sender einer | solange der Eingangsstrom lebt (T-17) | Arbeitsspeicher (Lesepuffer) | Obergrenze gleichzeitiger Eingangsströme; Stillstandsfrist; Grössen von Listen und Segmenten |
-| 3 Technischer Startpuffer | TS-Pakete im Ring, GOP-Index, letzte Programmtabellen | Verteiler des Senders, **keinem Zuschauer** zugeordnet | wie Ebene 2; Inhalt höchstens eine Ringlänge alt (15, bei langen Segmenten bis 30 Sekunden) | nach T-25: Arbeitsspeicher oder gewählter Ordner (F-2) | 15 s hart; Byte-Budget über alle Ringe |
+| 3 Technischer Startpuffer | TS-Pakete im Ring, GOP-Index, letzte Programmtabellen | Verteiler des Senders, **keinem Zuschauer** zugeordnet | wie Ebene 2; Inhalt höchstens eine Ringlänge alt (15, bei langen Segmenten bis 30 Sekunden) | immer der Arbeitsspeicher des Servers (T-25; E-28-10 (b)) | 15 s hart; Byte-Budget über alle Ringe |
 | 4 Interne Verteilung | Leser am Ring, nur vorwärts, kopieren und nachprüfen | Verteiler; je Abnehmer ein Leser | wie der Abnehmer | Arbeitsspeicher | überrundeter Leser setzt am nächsten Keyframe fort |
 | 5 Wiedergabesitzung | Sitzungszeile, Token, Einstell-Nummer, Entscheid | `live` (Sitzungen), gehört Profil und Gerät | bis Stopp, Abmelden, Entzug, 60 s ohne Herzschlag, Höchstdauer oder Neustart | Arbeitsspeicher, Zeile in SQLite | Stream-Grenzen und Schauzeit (T-26); Serverdeckel (Abschnitt 8.5) |
 | 6 Umwandlung je Zuschauer | TS hinein, TS heraus | die Sitzung; ein FFmpeg-Prozess | nur solange Segmente geholt werden; endet 60 s nach der letzten Anfrage (Vorbild `server/internal/transcode/manager.go:22`) | Pipes; Ausgabestücke mit Zeitversatz neben dem Sitzungspuffer (höchstens 5 Minuten), ohne Zeitversatz im Arbeitsspeicher (höchstens 8 MiB) | Umwandlungseinheiten (T-19); nie ohne Zuschauer |
-| 7 Persönlicher Zeitversatz | Stückdateien mit Quell-TS und Verzeichnis | die Sitzung, ein Profil; nur mit Recht «Timeshift» | vom Einstellen bis zum Umschalten oder Sitzungsende; gelöscht beim Serverstart | Speicherort «Timeshift» (T-25) | Höchstdauer der Verwaltung (`03` DR-07: Vorgabe 60 Minuten); Deckel über alle Sitzungspuffer; Rückspulgrenze am Einschaltzeitpunkt (F-7) |
+| 7 Persönlicher Zeitversatz | Stückdateien mit Quell-TS und Verzeichnis | die Sitzung, ein Profil; nur mit Recht «Timeshift» | vom Einstellen bis zum Umschalten oder Sitzungsende; gelöscht beim Serverstart | Speicherort «Timeshift» (T-25) | Höchstdauer der Verwaltung (`03` DR-07: Vorgabe 60 Minuten); Deckel über alle Sitzungspuffer; Rückspulgrenze am Einschaltzeitpunkt (E-28-35 (a); F-7) |
 | 8 Aufnahme | Teilstücke mit Quell-TS des einen Programms, Verzeichnis je Teil | `live/dvr`, gehört einem Profil | bis das Profil löscht oder die Aufbewahrung greift | Speicherort «Aufnahmen» (T-25) | Kontingent je Konto, Mindestreserve, Obergrenze gleichzeitiger Eingangsströme |
 
 ### 4.2 Flüchtig oder dauerhaft
 
 | Zustand | Wo | Bemerkung |
 |---|---|---|
-| Ringe, GOP-Index, Leser, Messwerte der Streamgüte | Arbeitsspeicher (Ring nach T-25 auch als Datei) | nach Neustart leer |
+| Ringe, GOP-Index, Leser, Messwerte der Streamgüte | Arbeitsspeicher (auch der Ring, immer; T-25) | nach Neustart leer |
 | Haltegründe, Zustand des Automaten, Wartezeit-Zähler, Quarantäne einer Quelle | Arbeitsspeicher | dauerhafte Haltegründe entstehen beim Start neu aus der Strategie |
 | Live-Sitzung: Token-Bindung, Einstell-Nummer, Abspielstand, Verzeichnis des Sitzungspuffers | Arbeitsspeicher | Sitzungen überleben keinen Neustart (wie Radio, `server/internal/radio/listen.go:62-72`) |
 | Live-Sitzung: Zeile mit Konto, Profil, Gerät, Sender, Beginn, Ende, Grund des Endes | SQLite | für Grenzen, Verwaltung, Schauzeit und die Nutzung für «automatisch»; Berührung höchstens einmal je Minute |
-| Quellen, feste Ziele, Ursprünge, Sender, Rangfolge, Strategie, Zeitpläne | SQLite | `07-datenmodell.md`; Adressen verschlüsselt (T-28) |
+| Quellen, feste Ziele, Ursprünge, Sender, Rangfolge, Strategie, Zeitpläne; je Quelle der Schalter «Vorladen für Sender dieser Quelle» (`live_sources.preload_enabled`) | SQLite | `07-datenmodell.md`; Adressen verschlüsselt (T-28) |
 | Gespeicherte Streamparameter je Sender und Quelle | SQLite | geschrieben bei Probe und bei geänderter Tabelle, nie fortlaufend |
 | Zustand je Quelle (in Ordnung, gestört seit, Zugang prüfen, DRM) | SQLite | nur bei Wechsel geschrieben |
 | Aufnahmen, Teile, Lücken, Regeln, Termine | SQLite | Fortschritt eines Teils alle 10 Sekunden (R5 Abschnitt 4.3) |
@@ -327,7 +340,8 @@ Regel für alle Schreiber: nie eine lange Transaktion. Importe schreiben in Stap
 
 Begriff für diesen Abschnitt: **Dauersender** heisst ein Sender mit der Strategie «dauerhaft» und ein Sender mit
 Zeitplan, solange sein Zeitfenster läuft. **Abnehmer** sind Zuschauer und Aufnahmen. **Vorsorglich** heissen
-Vorladen, «automatisch» und Prüfungen.
+Vorladen, «automatisch» und Prüfungen. Für Vorladen und «automatisch» gilt zusätzlich der Schalter der Quelle
+«Vorladen für Sender dieser Quelle» (5.3, 6.1); Prüfungen hängen nicht an ihm.
 
 ### 5.1 Zustandsautomat
 
@@ -354,6 +368,7 @@ stateDiagram-v2
   Verbindet --> Zurueck: Dauersender, Quelle lehnt weiter ab
   Laeuft --> Wartet: Abbruch oder Stillstand
   Laeuft --> Verbindet: Verdrängung durch die Quelle, dieser Strom behält die Verbindung
+  Laeuft --> Zurueck: Dauersender ohne Abnehmer weicht einem Zuschauer oder einer Aufnahme
   Wartet --> Verbindet: Wartezeit um, oder neuer Abnehmer
   Wartet --> Gestoert: Leiter erschöpft
   Gestoert --> Verbindet: langsamer Wiederversuch, oder neuer Abnehmer
@@ -384,7 +399,9 @@ Zellen, die das Bild nicht eindeutig zeigt:
 | Zustand | Ereignis | Folge |
 |---|---|---|
 | Verbindet, Wartet, Gestört, Läuft | Mangel, und nur vorsorgliche Haltegründe halten | Haltegründe enden, «Endet» (Rangfolge 8.2, Stufen 1 bis 3) |
-| Verbindet, Wartet, Gestört, Läuft | Mangel, und ein Dauersender hält | nichts: Ein Dauersender weicht nach der Vorgabe nicht (F-4). Nur bei F-4 (a): «zurückgestellt», ein laufender Verbindungsversuch wird abgebrochen. |
+| Verbindet, Wartet, Gestört, Läuft | Mangel für einen **Zuschauer oder eine Aufnahme**, und den Strom hält nur ein Dauersender (kein Abnehmer) | «zurückgestellt» (Rangfolge 8.2, Stufe 5; E-28-30 (a)); ein laufender Verbindungsversuch wird abgebrochen, der Haltegrund bleibt eingetragen |
+| Verbindet, Wartet, Gestört, Läuft | Mangel für Vorsorgliches oder für einen anderen startenden Dauersender, und ein Dauersender hält | nichts: Einem Vorladen, einem «automatisch» gehaltenen Sender, einer Prüfung und einem anderen Dauersender weicht ein Dauersender nie |
+| Verbindet, Wartet, Gestört, Läuft | Mangel, und der Strom eines Dauersenders hat auch einen Abnehmer | nichts: Ein Dauersender mit Abnehmer weicht nie |
 | Wartet, Gestört | neuer Haltegrund Zuschauer oder Aufnahme | **ein Versuch sofort**, höchstens einer je Minute und Sender; danach weiter auf der Leiter |
 | Zurückgestellt | Zulassung beim Wiederanlauf verweigert, oder die Quelle lehnt ab | bleibt «zurückgestellt», nächster Versuch nach 60 Sekunden, 5 Minuten, dann alle 15 Minuten; Zähler in der Verwaltung |
 | Zurückgestellt | Rangfolge der Quellen geändert, Quelle entfernt | Haltegrund bleibt; der Wiederanlauf nimmt die dann ranghöchste Quelle; ohne Quelle «ruht» mit Fehlercode |
@@ -399,10 +416,12 @@ Ring fasst (30 Sekunden): Aufnahmen laufen unverändert; Zuschauer bekommen eine
 Umwandlung oder mit Sitzungspuffer (`05`, Abschnitt 3.6), und die Verwaltung zeigt das an.
 
 **«Zurückgestellt»** heisst: Der Haltegrund eines Dauersenders bleibt eingetragen, aber es gibt keine Verbindung
-und keinen Ring, und der Strom belegt keinen Platz. Nach der Vorgabe entsteht der Zustand nur, wenn ein
-Dauersender **nicht starten kann** (Regel in 5.3); ein laufender Dauersender wird nie zurückgestellt, solange
-seine Quelle besteht. Jeder Eintritt
-geht als Meldung an den Administrator.
+und keinen Ring, und der Strom belegt keinen Platz. Der Zustand entsteht auf zwei Wegen (Regeln in 5.3): Ein
+Dauersender **kann nicht starten**, oder ein laufender Dauersender **ohne Abnehmer weicht** einem Zuschauer
+oder einer Aufnahme (entschieden am 28. November 2026, E-28-30 (a)). Ein Dauersender mit Abnehmer wird nie
+zurückgestellt, solange seine Quelle besteht. Die Verwaltung zeigt jeden Eintritt mit Grund und Zeitpunkt.
+Gemeldet wird nach E-28-32 (A) (Abschnitt 10.2): wenn ein Dauersender länger als 10 Minuten nicht empfangen
+wird, und beim Hochfahren einmal mit der Zahl der zurückgestellten Sender.
 
 ### 5.2 Haltegründe
 
@@ -412,12 +431,12 @@ als Fehler protokolliert (Auftrag Abschnitt 21, Punkt 8).
 
 | Art | Besitzer | Entsteht | Endet | Geschützt bei Mangel |
 |---|---|---|---|---|
-| dauerhaft | der Sender | Strategie «dauerhaft»; beim Serverstart | Strategie geändert, Sender deaktiviert | **ja**, sobald er läuft (Vorgabe, F-4 (b)); bei F-4 (a) weicht er Abnehmern |
-| Zeitplan | der Zeitplan-Eintrag | Beginn des Fensters; beim Serverstart, wenn im Fenster | Ende des Fensters | **ja**, sobald er läuft (Vorgabe, F-4 (b)); bei F-4 (a) weicht er Abnehmern |
+| dauerhaft | der Sender | Strategie «dauerhaft»; beim Serverstart | Strategie geändert, Sender deaktiviert | **ja, solange der Strom einen Abnehmer hat.** Ohne Abnehmer weicht er einem Zuschauer und einer Aufnahme und wird zurückgestellt (E-28-30 (a)); Vorsorglichem und anderen Dauersendern weicht er nie |
+| Zeitplan | der Zeitplan-Eintrag | Beginn des Fensters; beim Serverstart, wenn im Fenster | Ende des Fensters | **ja, solange der Strom einen Abnehmer hat.** Ohne Abnehmer weicht er einem Zuschauer und einer Aufnahme und wird zurückgestellt (E-28-30 (a)); Vorsorglichem und anderen Dauersendern weicht er nie |
 | automatisch | die Regel aus Abschnitt 6.2 | Sender gehört zu den meistgenutzten und jemand schaut gerade Live-TV | 10 Minuten nach der letzten Live-Sitzung im Haushalt | nein |
 | Vorladen | die Live-Sitzung, die umschaltet | Nachbarsender nach Abschnitt 6.3 | 3 Minuten nach dem letzten Umschalten oder Sitzungsende | nein, fällt früh |
 | Zuschauer | die Live-Sitzung | Einstellen | Umschalten, Stopp, Entzug, Ablauf, Startfrist um | **ja** |
-| Aufnahme | die Aufnahme | **Aufwärmzeit vor dem Beginn des Vorlaufs**, also vor dem Schreibbeginn: 30 Sekunden, einstellbar 10 bis 120 (derselbe Bezugspunkt wie `11` Abschnitt 3.3). Für Sender mit langer gespeicherter Bildgruppe verlängert der Server sie von selbst auf Bildgruppe plus 10 Sekunden, höchstens 120. | Ende mit Nachlauf, Absage, Kontingent | **ja** |
+| Aufnahme | die Aufnahme | **Aufwärmzeit vor dem Beginn des Vorlaufs**, also vor dem Schreibbeginn: 30 Sekunden, einstellbar 10 bis 120 (derselbe Bezugspunkt wie `11` Abschnitt 3.3). Für Sender mit langer gespeicherter Bildgruppe verlängert der Server sie von selbst auf Bildgruppe plus 10 Sekunden, höchstens 120. | Ende mit Nachlauf, Absage. Am Kontingent endet eine laufende Aufnahme nicht: Sie läuft zu Ende, danach werden neue abgelehnt (E-28-46 (a)). | **ja** |
 | Prüfung | der Prüfjob | Verfügbarkeitsprüfung eines ruhenden Senders | sobald der Strom «läuft», spätestens mit der Frist bis «läuft» (5.3) | nein |
 
 Ein pausierter Zuschauer **mit** Sitzungspuffer hält den Strom weiter, denn sein Puffer füllt sich (wie beim
@@ -462,12 +481,29 @@ Die Fristen sind Abbruchgrenzen, keine Zielwerte; die Umschaltzeiten bleiben ung
 (Karenz, abgebrochenes Verbinden); der Server wartet deren Verbindungsende ab (höchstens 1 Sekunde).
 «Dieselbe Quelle» heisst derselbe Eintrag in der Quellenverwaltung, also derselbe Zugang. Vorgeladenes,
 automatisch Gehaltenes und Prüfungen enden **nicht** vorsorglich; sie laufen nebeneinander und weichen, sobald
-die Quelle sich wehrt (nächster Absatz), bei Mangel (8.2) oder wenn ihre eigene Frist um ist.
+die Quelle sich wehrt (übernächster Absatz), bei Mangel (8.2) oder wenn ihre eigene Frist um ist. Vorgeladenes
+und automatisch Gehaltenes gibt es nur bei Quellen, deren Schalter an ist (nächster Absatz).
 
-**Quellen, die nur eine Verbindung zulassen.** Slouchcat kennt kein Limit eines Anbieters, zählt keine
-Verbindungen je Quelle und hat dafür **keine Einstellung je Quelle** (LTV-017; Vorgabe, F-3). Es beobachtet
+**Der Schalter je Quelle.** Jede Quelle hat einen Schalter **«Vorladen für Sender dieser Quelle»** (an oder
+aus; entschieden am 28. November 2026, E-28-02 (b); F-3). Ab Werk ist er aus (E-28-29 (b)).
+
+| Schalter der Quelle | Was es bei dieser Quelle an vorsorglichem Empfang ohne Abnehmer gibt |
+|---|---|
+| **aus** (ab Werk) | kein Vorladen und kein «automatisch» für Sender dieser Quelle. Ein Zugang mit nur einer Verbindung wird so gar nicht erst vorsorglich belastet. |
+| **an** | Vorladen und «automatisch» nach den globalen Einstellungen (Abschnitt 6). Mehrere vorgeladene Sender derselben Quelle laufen nebeneinander (zwei Nachbarn derselben Liste kommen meist aus derselben Quelle). |
+
+Der Schalter gilt **nicht** für «dauerhaft» und «zeitgesteuert» (die stellt der Administrator je Sender
+ausdrücklich ein), nicht für Zuschauer und Aufnahmen und nicht für die Prüfungen der Senderüberwachung. Er ist
+keine Zahl: Slouchcat kennt weiter kein Limit eines Anbieters, zählt keine Verbindungen je Quelle und reserviert
+nichts. Er ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-02, 28. November 2026)**, weil er LTV-017
+berührt; im Übrigen gilt LTV-017 weiter: Der Administrator verantwortet die Verbindungszahl. Im Datenmodell ist
+er die Spalte `live_sources.preload_enabled` (0 oder 1, Standard 0; `07`), in der API das Feld `preloadEnabled`
+der Quelle (`08`), in der Verwaltung die Zeile «Vorladen für Sender dieser Quelle» in LA-02 und LA-03 (`15`).
+
+**Quellen, die nur eine Verbindung zulassen: die Laufzeitregel als Sicherheitsnetz.** Sie gilt für Quellen mit
+eingeschaltetem Schalter, für gleichzeitige Abnehmer, für Dauersender und für Prüfungen. Der Server beobachtet
 nur zwei Muster und reagiert darauf. Das ist Laufzeitverhalten: Es steht im Arbeitsspeicher, nicht in der
-Datenbank, und ein Neustart vergisst es.
+Datenbank, und ein Neustart vergisst es (entschieden am 28. November 2026, E-28-69 (a)).
 
 | Muster | Woran erkannt | Was der Server daraus schliesst |
 |---|---|---|
@@ -482,33 +518,39 @@ Die Diagnose der Verwaltung zeigt je Quelle den Zustand, seit wann und bis wann.
 Empfang für Sender dieser Quelle. Laufende vorsorgliche Ströme der Quelle enden sofort.
 
 *Ein-Strom-Betrieb* heisst: Der Server öffnet zu dieser Quelle **keine zweite Verbindung**, weil der Anbieter
-sonst eine laufende trennt. Wer die eine Verbindung hat, entscheidet eine Regel mit zwei Teilen:
+sonst eine laufende trennt. Wer die eine Verbindung hat, entscheidet eine Regel mit drei Teilen:
 
-1. **Wer einen Auftrag erfüllt und die Verbindung schon hat, behält sie.** Aufträge sind: eine laufende
-   Aufnahme, ein Zuschauer, der schaut, ein Dauersender, der läuft. Ein neuer Abnehmer bekommt «Quelle lehnt
-   eine weitere Verbindung ab».
-2. **Unter Gleichzeitigen und gegen Vorsorgliches gilt die Rangfolge** Aufnahme, Zuschauer, Dauersender,
+1. **Unter Abnehmern gilt: Wer die Verbindung schon hat, behält sie.** Abnehmer sind eine laufende Aufnahme
+   und ein Zuschauer, der schaut. Ein neuer Abnehmer bekommt «Quelle lehnt eine weitere Verbindung ab».
+2. **Ein Dauersender ohne Abnehmer weicht auch hier einem Abnehmer** (E-28-30 (a)). Braucht ein Zuschauer oder
+   eine Aufnahme die eine Verbindung, wird der Dauersender zurückgestellt (erst freigeben, dann verbinden) und
+   kommt wieder, sobald die Verbindung frei ist. Einem anderen Dauersender und Vorsorglichem weicht er nicht.
+3. **Unter Gleichzeitigen und gegen Vorsorgliches gilt die Rangfolge** Aufnahme, Zuschauer, Dauersender,
    «automatisch», Prüfung und Vorladen. Sie entscheidet, wer zuerst verbindet, wenn mehrere zugleich warten
    (nach einem Neustart, nach dem Ende des bisherigen Stroms), und sie lässt Vorsorgliches immer weichen.
 
-Ein neuer Zuschauer verdrängt also weder einen Zuschauer noch einen laufenden Dauersender, und ein startender
-Dauersender stört keinen Zuschauer. Ob eine **beginnende Aufnahme** einen laufenden Zuschauer verdrängen darf,
-ist die Frage F-5; ob sie einen laufenden Dauersender verdrängen darf, die Frage F-4. Bis zu deiner Antwort
-gilt bei beiden: nein. Wer verliert, bekommt den Zustand «Quelle lehnt eine weitere Verbindung ab»: ein
+Ein neuer Zuschauer verdrängt also keinen Zuschauer und keine Aufnahme, wohl aber einen Dauersender ohne
+Abnehmer; ein startender Dauersender stört keinen Zuschauer. Eine **beginnende Aufnahme** verdrängt keinen
+laufenden Zuschauer (entschieden am 28. November 2026, E-28-40 (a); F-5), wohl aber einen Dauersender ohne
+Abnehmer (E-28-30 (a); F-4). Wer verliert, bekommt den Zustand «Quelle lehnt eine weitere Verbindung ab»: ein
 Zuschauer als Fehlercode, eine Aufnahme als Grund ihres Scheiterns, ein Dauersender als «zurückgestellt».
 Endet der Strom, der die Verbindung hatte, verbindet der nächste Wartende (erst freigeben, dann verbinden).
 
 Im Augenblick, in dem Muster B zum ersten Mal auftritt, sind zwei Verbindungen im Spiel, und der Anbieter hat
-schon eine getrennt. Der Server stellt dann den Stand nach dieser Regel her: Erfüllte der verdrängte Strom
-einen Auftrag, schliesst der Server die neue Verbindung, und der verdrängte Strom verbindet **einmal sofort**,
-ohne Wartezeit. War der verdrängte Strom vorsorglich, bleibt die neue. Danach gilt der Ein-Strom-Betrieb. So reissen sich zwei gehaltene Ströme
-derselben Quelle nicht gegenseitig ab (Review 5, RB-03): Es gibt höchstens einen Wechsel.
+schon eine getrennt. Der Server stellt dann den Stand nach dieser Regel her: Hatte der verdrängte Strom einen
+Abnehmer, schliesst der Server die neue Verbindung, und der verdrängte Strom verbindet **einmal sofort**,
+ohne Wartezeit. Dasselbe gilt, wenn der verdrängte Strom ein Dauersender war und die neue Verbindung nur
+Vorsorglichem oder einem anderen Dauersender dient. War der verdrängte Strom vorsorglich, bleibt die neue.
+War er ein Dauersender ohne Abnehmer und dient die neue Verbindung einem Zuschauer oder einer Aufnahme, bleibt
+ebenfalls die neue, und der Dauersender wird zurückgestellt. Danach gilt der Ein-Strom-Betrieb. So reissen
+sich zwei gehaltene Ströme derselben Quelle nicht gegenseitig ab (Review 5, RB-03): Es gibt höchstens einen
+Wechsel.
 
 **Ablehnungen der Quelle werden nach der Lage gedeutet:**
 
 | Lage beim Verbindungsversuch | Deutung | Folge |
 |---|---|---|
-| Versuch für einen **Abnehmer oder Dauersender**, Muster A | «Quelle lehnt eine weitere Verbindung ab» | Der Server gibt **bei dieser Quelle** frei, was im Rang unter dem Anfragenden steht: Ströme ohne Haltegrund, Vorgeladenes, Prüfungen, automatisch Gehaltenes. Dann versucht er neu, nach 1 Sekunde und noch einmal nach 2 Sekunden (zusammen höchstens drei Versuche in 5 Sekunden): Manche Anbieter geben einen Platz erst kurz nach dem Schliessen frei. **Nie** beendet er dafür einen Strom mit Zuschauer oder Aufnahme, und nach der Vorgabe auch keinen laufenden Dauersender (F-4). Scheitern alle Versuche: Fehlercode «Quelle lehnt eine weitere Verbindung ab» an den Zuschauer; eine Aufnahme nach F-5; ein Dauersender wird «zurückgestellt». Keine Sperre, kein Zustand «Zugang prüfen». Vorsorglicher Empfang für die Quelle ruht. |
+| Versuch für einen **Abnehmer oder Dauersender**, Muster A | «Quelle lehnt eine weitere Verbindung ab» | Der Server gibt **bei dieser Quelle** frei, was im Rang unter dem Anfragenden steht: Ströme ohne Haltegrund, Vorgeladenes, Prüfungen, automatisch Gehaltenes; bei einem Versuch für einen Zuschauer oder eine Aufnahme zuletzt auch Dauersender ohne Abnehmer (der zuletzt gestartete zuerst; sie werden zurückgestellt, E-28-30 (a)). Dann versucht er neu, nach 1 Sekunde und noch einmal nach 2 Sekunden (zusammen höchstens drei Versuche in 5 Sekunden): Manche Anbieter geben einen Platz erst kurz nach dem Schliessen frei. **Nie** beendet er dafür einen Strom mit Zuschauer oder Aufnahme. Scheitern alle Versuche: Fehlercode «Quelle lehnt eine weitere Verbindung ab» an den Zuschauer; eine Aufnahme scheitert mit diesem Grund (E-28-40 (a); F-5); ein Dauersender wird «zurückgestellt». Keine Sperre, kein Zustand «Zugang prüfen». Vorsorglicher Empfang für die Quelle ruht. |
 | **Vorsorglicher** Versuch (Vorladen, automatisch, Prüfung) wird abgelehnt, gleich mit welchem Code | kein Urteil über den Zugang | Der Versuch entfällt still, ohne Wiederholung. War dabei eine andere Verbindung derselben Quelle offen (Muster A), ruht vorsorglicher Empfang für die Quelle. Ein vorsorglicher Versuch setzt **nie** «Zugang prüfen». |
 | Versuch für einen Abnehmer oder Dauersender, keine andere Verbindung derselben Quelle, Ablehnung 401 oder 403, zweimal in Folge im Abstand von mindestens 10 Sekunden | Zugang stimmt vermutlich nicht, oder der Zugang wird ausserhalb von Slouchcat genutzt | Quelle bekommt «Zugang prüfen» und wird übersprungen. Das ist eine **Quarantäne mit Wiederversuch**, keine Sperre bis zum Eingriff: Der Server versucht es von selbst nach 5 Minuten, nach 30 Minuten, dann stündlich, und sofort, wenn der Administrator die Quelle ändert oder testet oder die Liste sie neu liefert. Bei Xtream prüft er zusätzlich die Anmeldung an der Schnittstelle der Quelle: Gelingt sie, ist der Zugang gültig, und die Ablehnung gilt als Muster A. Von der Antwort liest er nur «angemeldet ja oder nein», nie die Verbindungszahlen darin (LTV-017). |
 | 429 ohne andere Verbindung | zu viele Anfragen | Leiter wie bei einem Abbruch, keine Sperre. |
@@ -516,13 +558,16 @@ derselben Quelle nicht gegenseitig ab (Review 5, RB-03): Es gibt höchstens eine
 Weitere Fehler, die Wiederholen nicht heilt (erkanntes DRM, verschlüsselter Strom), beenden die Versuche für
 diese Quelle mit dem passenden Zustand.
 
-**Was das kostet, ehrlich gesagt.** Ohne Einstellung je Quelle merkt der Server erst am ersten Vorfall, dass
-ein Zugang nur eine Verbindung zulässt. Bei einem Anbieter, der ablehnt, merkt es niemand (ein vorsorglicher
-Versuch scheitert still). Bei einem Anbieter, der die ältere Verbindung trennt, **stockt das Bild eines
-Zuschauers einmal kurz**, beim ersten Vorladen nach dem Start des Servers und danach frühestens nach Ablauf
-der Frist wieder. Wer einen solchen Zugang hat, schaltet das Vorladen **für alle Quellen** aus; die Verwaltung
-sagt das in einem Hinweis, sobald ein Muster erkannt ist. Ob ein Schalter oder eine Zahl je Quelle das besser
-löst, ist die Frage F-3.
+**Was der Schalter löst, und was bleibt.** Mit dem Schalter «aus» (Werkszustand) gibt es an einer Quelle kein
+Vorladen und kein «automatisch»; ein Zugang mit nur einer Verbindung wird davon nie gestört. Die Laufzeitregel
+bleibt für die Fälle, die der Schalter nicht deckt: Der Administrator schaltet das Vorladen für eine Quelle
+ein, deren Zugang doch knapp ist; oder mehrere Abnehmer, Dauersender oder eine Prüfung brauchen zugleich eine
+Verbindung. Dort merkt der Server erst am ersten Vorfall, dass ein Zugang nur eine Verbindung zulässt. Bei
+einem Anbieter, der ablehnt, merkt es niemand (ein vorsorglicher Versuch scheitert still). Bei einem Anbieter,
+der die ältere Verbindung trennt, **stockt das Bild eines Zuschauers einmal kurz**, beim ersten Vorfall nach
+dem Start des Servers und danach frühestens nach Ablauf der Frist wieder. Die Verwaltung sagt bei der Quelle,
+sobald ein Muster erkannt ist, dass ihr Schalter besser aus bleibt. Eine Verbindungszahl je Quelle
+(E-28-02 (c)) ist nicht gewählt.
 
 **Gleichzeitige Anfragen.** Das Verzeichnis der Eingangsströme hat eine Sperre; «suchen oder anlegen» ist ein
 Schritt unter dieser Sperre, mit zweiter Prüfung nach dem Lesen der Quellen. Ein Strom, dem gerade jemand
@@ -575,7 +620,7 @@ Zuschauer von sich aus geht und gleich wiederkommen könnte.**
 | Umschalten innerhalb einer Sitzung | sofort Ende, keine Karenz |
 | Ende einer Sitzung durch den Client oder durch ausbleibenden Herzschlag (Stopp, App geschlossen, App länger als 30 Sekunden im Hintergrund, 60 Sekunden ohne Herzschlag); ebenso das Ende wegen gemeldeter Pause ohne Sitzungspuffer und wegen ausbleibender Segmentabrufe (10.3) | **Karenz:** Vorgabe 30 Sekunden, einstellbar 15 Sekunden bis 5 Minuten. Je Sitzung höchstens ein Strom in Karenz. |
 | Ende einer Sitzung durch den Server: Entzug eines Rechts, Abmelden, Profil oder Konto gelöscht, Tageslimit erreicht, Stopp durch die Verwaltung, Höchstdauer des Tokens ohne Erneuerung | sofort Ende, keine Karenz: Dieser Zuschauer kommt nicht gleich wieder. |
-| Ende einer Aufnahme (Nachlauf um, Absage, Kontingent) | sofort Ende. Folgt auf demselben Sender eine weitere Aufnahme, hält deren Haltegrund den Strom schon (Aufwärmzeit vor ihrem Vorlauf). |
+| Ende einer Aufnahme (Nachlauf um, Absage; nicht mehr das Kontingent, E-28-46 (a)) | sofort Ende. Folgt auf demselben Sender eine weitere Aufnahme, hält deren Haltegrund den Strom schon (Aufwärmzeit vor ihrem Vorlauf). |
 | Ende eines Zeitfensters; Wechsel der Strategie weg von «dauerhaft»; Sender fällt aus der Liste «automatisch»; Frist von Vorladen um; Ende einer Prüfung | sofort Ende |
 | Sender deaktiviert | nichts Laufendes mit Abnehmer endet (T-29); ein Strom in Karenz endet sofort; fällt später der letzte Haltegrund weg, sofort Ende ohne Karenz |
 
@@ -583,14 +628,21 @@ Ein Strom in Karenz endet vorzeitig, sobald irgendetwas den Platz oder eine Verb
 braucht. **Bricht die Quelle während der Karenz ab oder steht sie still, endet der Strom sofort:** keine
 Wiederverbindung, keine Leiter, keine Quarantäne (es schaut niemand zu). Der Abbruch wird protokolliert.
 
-**Zurückgestellt: wann, und wie es weitergeht.** Nach der Vorgabe (F-4 (b)) weicht ein **laufender**
-Dauersender keinem neuen Zuschauer, keiner neuen Aufnahme und keinem Vorladen. «Zurückgestellt» wird ein
-Dauersender nur in diesen Fällen:
+**Zurückgestellt: wann, und wie es weitergeht.** Ein laufender Dauersender **ohne Abnehmer** weicht einem
+Zuschauer und einer Aufnahme (entschieden am 28. November 2026, E-28-30 (a); F-4). «Zurückgestellt» wird ein
+Dauersender in diesen Fällen:
 
 | Ursache | Wann | Wiederanlauf, wenn |
 |---|---|---|
+| **Ein Abnehmer braucht den Platz:** Ein Zuschauer oder eine Aufnahme bekäme sonst keinen Platz (Obergrenze der Eingangsströme, Byte-Budget), und der Strom des Dauersenders hat selbst keinen Abnehmer. Vorher weicht alles aus den Stufen 0 bis 4 der Rangfolge (8.2); unter mehreren Dauersendern ohne Abnehmer weicht der zuletzt gestartete zuerst. | jederzeit, solange der Dauersender keinen Abnehmer hat | die Zulassung **seit 60 Sekunden ununterbrochen** gelänge (geprüft bei jeder Freigabe und mindestens einmal je Minute) |
 | **Mangel beim Start:** Die Zulassung wird verweigert (Obergrenze der Eingangsströme, Byte-Budget), oder das Betriebssystem gibt den Speicher für den Ring nicht her. Typisch beim Hochfahren, wenn mehr Dauersender eingestellt sind, als die Grenzen tragen, und beim Beginn eines Zeitfensters. | beim Start des Dauersenders, nie später | die Zulassung **seit 60 Sekunden ununterbrochen** gelänge (geprüft bei jeder Freigabe und mindestens einmal je Minute) |
-| **Die Quelle gibt die Verbindung nicht:** Ablehnung nach drei Versuchen (Muster A), oder im Ein-Strom-Betrieb hat ein anderer Auftrag die Verbindung (Muster B). | beim Start des Dauersenders; später nur, wenn seine Quelle entfernt oder geändert wird und keine andere bleibt | zu dieser Quelle **seit 60 Sekunden keine andere Verbindung** offen ist |
+| **Die Quelle gibt die Verbindung nicht:** Ablehnung nach drei Versuchen (Muster A), oder im Ein-Strom-Betrieb hat ein Abnehmer oder ein anderer Dauersender die Verbindung oder ein Abnehmer braucht sie (Muster B). | beim Start des Dauersenders; im Ein-Strom-Betrieb jederzeit, sobald ein Abnehmer die Verbindung braucht; sonst nur, wenn seine Quelle entfernt oder geändert wird und keine andere bleibt | zu dieser Quelle **seit 60 Sekunden keine andere Verbindung** offen ist |
+
+Ein Dauersender **mit** Abnehmer wird nie zurückgestellt. Einem Vorladen, einem «automatisch» gehaltenen
+Sender, einer Prüfung und einem anderen startenden Dauersender weicht ein Dauersender nie. Die 60 Sekunden
+verhindern, dass ein Zuschauer beim Durchschalten einen Dauersender im Sekundentakt verdrängt und zurückholt.
+Das ist die **Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)** zu LTV-002: Der
+Dauerempfang hat Lücken, solange Abnehmer den Platz brauchen.
 
 Regeln für den Wiederanlauf, damit er niemanden stört und nicht flattert (Review 5, RB-04):
 
@@ -607,12 +659,10 @@ Regeln für den Wiederanlauf, damit er niemanden stört und nicht flattert (Revi
 
 Folge, die du kennen musst: Sind dauernd mehr Dauersender eingestellt, als die Grenzen tragen, bleiben die
 zuletzt gestarteten dauerhaft zurückgestellt; beim Hochfahren entscheidet die Kanalnummer, wer zuerst startet.
+Brauchen Zuschauer und Aufnahmen dauernd alle Plätze, bleibt ein zurückgestellter Dauersender so lange weg;
+sein Ring ist dann leer, und der erste Wechsel auf ihn startet wie bei einem nicht empfangenen Sender.
 Die Verwaltung meldet das beim Speichern der Strategie und im Betrieb. Automatisch gehaltene und vorgeladene
 Sender werden nie zurückgestellt, sondern enden; sie kommen über ihre eigene Regel wieder.
-
-*Nur bei F-4 (a), nicht in der Vorgabe:* Dann weicht ein laufender Dauersender ohne Abnehmer auch einem neuen
-Zuschauer oder einer Aufnahme und wird «zurückgestellt» (Ursache «Mangel»); die Regeln für den Wiederanlauf
-gelten gleich. `06` und `13` beschreiben diesen Fall nur als Variante.
 
 **Neuer Zeitabschnitt oder höhere Bitrate, und das Byte-Budget deckt den neuen Ring nicht.** Ein neuer
 Zeitabschnitt reserviert den Ring neu (T-7); ebenso die erste Probe eines Senders ohne gespeicherte Bitrate
@@ -675,8 +725,9 @@ Deaktivieren und bietet «sofort beenden» an.
 4. Danach Dauersender, in der Reihenfolge der Kanalnummer, **gestaffelt** mit höchstens zwei Starts je Sekunde
    und nie zwei gleichzeitig bei derselben Quelle. Die Staffelung gilt nur hier. Reichen die Grenzen nicht für
    alle, sind die übrigen «zurückgestellt», und der Administrator bekommt eine Meldung mit ihrer Zahl.
-5. «Automatisch» und «Vorladen» entstehen aus der Nutzung. Die Muster A und B sind vergessen; der Server lernt
-   sie neu.
+5. «Automatisch» und «Vorladen» entstehen aus der Nutzung, nur bei Quellen mit eingeschaltetem Schalter. Die
+   Muster A und B sind vergessen; der Server lernt sie neu (E-28-69 (a)). Der Schalter je Quelle steht in der
+   Datenbank und gilt sofort wieder.
 
 **Herunterfahren.** Heute wartet der Server zuerst bis 10 Sekunden auf offene Anfragen
 (`server/cmd/slouchcat/main.go:68`, `shutdown`) und stoppt erst danach die Dienste (`main.go:569-574`). Eine
@@ -693,7 +744,7 @@ gilt deshalb:
 ## 6. Empfangsstrategie (LTV-002)
 
 Alles in diesem Abschnitt ist verbindlicher Umfang (LTV-002.01 bis .13, LTV-010.04 bis .09) und gehört zu
-Stufe 3, ausser «bei Bedarf» (Stufe 1). Der Werkszustand steht als Vorgabe fest und ist die Frage F-9.
+Stufe 3, ausser «bei Bedarf» (Stufe 1). Der Werkszustand ist entschieden (28. November 2026, E-28-29 (b); F-9).
 
 ### 6.1 Arten und Geltung
 
@@ -709,14 +760,27 @@ Es gibt eine **Vorgabe für alle Sender** und eine **Einstellung je Sender**, di
 
 Dazu kommt das **Vorladen** von Nachbarsendern (6.3), unabhängig von der Art eines Senders.
 
-**Keine Einstellung je Quelle (Vorgabe, F-3).** Vorladen, «automatisch» und die Prüfung ruhender Sender haben
-nur **globale** Einstellungen (an oder aus, Obergrenzen) und folgen der Strategie des einzelnen Senders. Einen
-Schalter oder eine Zahl je Quelle gibt es nicht: LTV-017 schliesst jede Verwaltung von Verbindungen je Anbieter
-aus, und wie viele Verbindungen sein Zugang erlaubt, verantwortet der Administrator selbst. Wer einen Zugang
-mit nur einer Verbindung hat, schaltet das Vorladen global aus und setzt die Zahl der automatisch
-bereitgehaltenen Sender auf 0. Die Verwaltung sagt das in einem Hinweis bei diesen Einstellungen und, sobald
-der Server eines der Muster aus Abschnitt 5.3 erkennt, bei der betroffenen Quelle. Laufende Wiedergaben und
-Aufnahmen schützt der Server auch ohne dieses Zutun (5.3).
+**Ein Schalter je Quelle** (entschieden am 28. November 2026, E-28-02 (b); F-3): **«Vorladen für Sender dieser
+Quelle»**, an oder aus. Er gilt für allen vorsorglichen Empfang ohne Abnehmer: das Vorladen der Nachbarsender
+(6.3) und die Strategie «automatisch» (6.2). Ist er aus, startet der Server für Sender dieser Quelle nichts
+davon. «Dauerhaft» und «zeitgesteuert» sind ausdrückliche Aufträge des Administrators je Sender und hängen
+nicht an ihm; ebenso wenig Zuschauer, Aufnahmen und die Prüfungen der Senderüberwachung. Vorladen und
+«automatisch» haben daneben ihre **globalen** Einstellungen (an oder aus, Obergrenzen) und folgen der Strategie
+des einzelnen Senders. Vorsorglich empfangen wird nur, wo global **und** je Quelle eingeschaltet ist.
+
+**Werkszustand** (entschieden am 28. November 2026, E-28-29 (b); F-9): Global ist das Vorladen **an**, je
+Quelle ist der Schalter **aus**, bis der Administrator ihn einschaltet. Eine neue Quelle lädt also nicht vor,
+bevor der Administrator sie dafür vorsieht. Wer einen Zugang mit nur einer Verbindung hat, lässt den Schalter
+dieser Quelle aus; die anderen Quellen behalten das Vorladen.
+
+Der Schalter ist keine Zahl und keine Verbindungsverwaltung: Slouchcat rechnet keine Verbindungen je Quelle,
+und eine Verbindungszahl je Quelle ist nicht gewählt (E-28-02 (c)). Er ist trotzdem eine **Abweichung vom
+Auftrag auf Marcos Wort (E-28-02, 28. November 2026)**, weil er LTV-017 berührt (keine Verwaltung von
+Verbindungen je Anbieter). LTV-017 gilt im Übrigen weiter: Wie viele Verbindungen sein Zugang erlaubt,
+verantwortet der Administrator selbst. Erkennt der Server bei einer Quelle eines der Muster aus Abschnitt 5.3,
+sagt die Verwaltung es bei dieser Quelle. Laufende Wiedergaben und Aufnahmen schützt der Server auch ohne
+dieses Zutun (5.3). Namen: Spalte `live_sources.preload_enabled` (`07`), Feld `preloadEnabled` (`08`), Zeile
+«Vorladen für Sender dieser Quelle» in LA-02 und LA-03 (`15`).
 
 ### 6.2 Die Regel für «automatisch»
 
@@ -732,7 +796,8 @@ Genau:
 2. Bereitgehalten werden die ersten **N** Sender dieser Liste (N von 0 bis 10).
 3. Der Haltegrund entsteht mit der ersten Live-Sitzung und endet 10 Minuten nach der letzten.
 4. Die Liste wird höchstens einmal je Minute neu berechnet.
-5. Nicht für Sender einer Quelle, für die vorsorglicher Empfang gerade ruht (Abschnitt 5.3).
+5. Nicht für Sender einer Quelle, deren Schalter «Vorladen für Sender dieser Quelle» aus ist (6.1), und nicht
+   für Sender einer Quelle, für die vorsorglicher Empfang gerade ruht (Abschnitt 5.3).
 
 Die Regel läuft nie rund um die Uhr (das ist «dauerhaft») und startet nie eine Umwandlung. Sie erfüllt
 LTV-002.02 und LTV-010.06 («häufig genutzte Sender vorladen»).
@@ -742,8 +807,9 @@ LTV-002.02 und LTV-010.06 («häufig genutzte Sender vorladen»).
 Vorladen heisst: Der Eingangsstrom eines Nachbarsenders läuft in seinen Ring, ohne Sitzungspuffer und ohne
 Umwandlung. Welche Sender und wie lange, steht in `05`, Abschnitt 6. Die Grenzen:
 
-| Grenze | Bereich | Wert ab Werk (Vorgabe; Vorladen und N: F-9) |
+| Grenze | Bereich | Wert ab Werk (Vorladen und N: entschieden, E-28-29 (b)) |
 |---|---|---|
+| Schalter «Vorladen für Sender dieser Quelle» (je Quelle) | an oder aus | aus |
 | Vorladen je Sitzung und Richtung | 0, 1 oder 2 | 1 davor und 1 danach |
 | Vorgeladene Sender insgesamt | 0 bis 16 | 4 |
 | Automatisch bereitgehaltene Sender (N) | 0 bis 10 | 3 |
@@ -751,9 +817,11 @@ Umwandlung. Welche Sender und wie lange, steht in `05`, Abschnitt 6. Die Grenzen
 | Byte-Budget im Arbeitsspeicher (Ringe und Rückstau, Abschnitt 8.1) | 64 MB bis 8 GB | ein Achtel des Arbeitsspeichers, ab Werk höchstens 512 MB |
 | Karenz nach Sitzungsende | 15 Sekunden bis 5 Minuten | 30 Sekunden |
 
-Alle Werte sind **Annahmen** und werden nach M-13 und M-17 festgelegt; `15-administration.md` zeigt dieselben
-Einstellungen. Vorladen ist ab Werk an (geltende Vorgabe; die Frage dazu ist F-9); «automatisch» wirkt nur für
-Sender, denen der Administrator diese Strategie gibt. Vorladen und «automatisch» zählen zur Obergrenze der
+Alle Zahlen sind **Annahmen** und werden nach M-13 und M-17 festgelegt; `15-administration.md` zeigt dieselben
+Einstellungen. Sie bleiben einstellbar wie beschrieben (entschieden am 28. November 2026, E-28-67 (a)).
+Vorladen ist ab Werk global an, wirkt aber nur für Sender von Quellen, deren Schalter der Administrator
+eingeschaltet hat (E-28-29 (b)); «automatisch» wirkt nur für Sender, denen der Administrator diese Strategie
+gibt, und ebenfalls nur bei eingeschaltetem Schalter der Quelle. Vorladen und «automatisch» zählen zur Obergrenze der
 Eingangsströme und weichen bei Mangel früh (Abschnitt 8.2). Vorsorgliche Umwandlung gibt es in keinem Fall
 (LTV-010.X-01).
 
@@ -816,18 +884,22 @@ Eine Aussage je Client und Stufe; `16`, `17` und `20` nennen dieselbe.
 | Client | Stufe 1a bis vor Stufe E | ab Stufe E |
 |---|---|---|
 | Handy- und TV-App (Media3) | **Auswahl der Untertitelspur**, soweit Media3 das Format in HLS mit TS-Segmenten liest. Belegt ist das für Untertitel im Bildstrom (CEA-608/708; Nachprüfung Nr. 17). Für DVB-Untertitel (Bilder) ist es **Annahme** und wird in Stufe 1a gemessen (M-24). Der Server reicht die PID durch, das Gerät zeichnet. | dazu Teletext-Untertitel, die der Server nach WebVTT umsetzt (O-5) |
-| Browser (hls.js, schlanker Bau) | **keine wählbaren Untertitel.** Der schlanke Bau lässt Untertitel-Spuren weg; ob er Untertitel im Bildstrom trotzdem zeigt, ist nicht belegt (M-3). | Teletext-Untertitel als WebVTT. DVB-Untertitel sind Bilder und lassen sich nicht in Text umsetzen; im Browser gäbe es sie nur eingebrannt (Variante der Frage F-15). |
-| Safari, iPhone, iPad (ungeprüft, kein Gerät) | wie Browser; Untertitel im Bildstrom zeigt das System nach Annahme selbst | wie Browser |
+| Browser (hls.js, schlanker Bau) | **keine wählbaren Untertitel.** Der schlanke Bau lässt Untertitel-Spuren weg; ob er Untertitel im Bildstrom trotzdem zeigt, ist nicht belegt (M-3). | Teletext-Untertitel als WebVTT, gezeigt über eine eigene Textspur im Player neben hls.js (E-28-56, Zusatz (i)). DVB-Untertitel sind Bilder und lassen sich nicht in Text umsetzen; im Browser gäbe es sie nur eingebrannt, und das ist nicht gewählt (E-28-56 (c)). |
+| Safari, iPhone, iPad (nicht geprüft, nicht zugesagt; E-28-12 (b)) | wie Browser; Untertitel im Bildstrom zeigt das System nach Annahme selbst | wie Browser |
 | Teletext-Untertitel | **in keinem Client:** Media3 hat keinen Leser dafür (belegt, Nachprüfung Nr. 19), Browser und Safari nach Annahme auch nicht | in allen Clients über WebVTT (`libzvbi` ist im Image, M1) |
 | Aufnahmen | behalten immer alle Spuren (T-16); beim Abspielen gilt dieselbe Tabelle | gleich |
 
 **Was das für LTV-004 heisst.** LTV-004 verlangt «individuelle Untertitelauswahl» ohne Stufe. In den Stufen
 vor E ist das **im Browser nicht erfüllt**, und für Sender, die Untertitel nur als Teletext führen (im
 deutschsprachigen Rundfunk verbreitet; Annahme, M-2), **auf keinem Client**. Fassung 3 nannte die Anforderung
-im Browser «erfüllt, aber teuer», weil sie vom Einbrennen ausging. Das war falsch: Einbrennen wird nach der
-Vorgabe nicht gebaut. Die Lücke ist eine Abweichung in der Zeit, nicht im Umfang, und sie ist die Frage F-15.
+im Browser «erfüllt, aber teuer», weil sie vom Einbrennen ausging. Das war falsch: Einbrennen wird nicht
+gebaut. Die Lücke ist eine Abweichung in der Zeit, nicht im Umfang; du hast sie am 28. November 2026 so
+entschieden (E-28-56 (a) mit (i); F-15). **Bedingt entschieden ist dazu (b):** Zeigt V-1, dass deine Sender
+Untertitel vor allem als Teletext führen, wird die Umsetzung von Teletext nach WebVTT vor das Release von
+Stufe 1a gezogen; die Spalte «ab Stufe E» gilt dann für Teletext schon ab Stufe 1a. Das ist eine Entscheidung
+mit Bedingung, kein offener Punkt.
 
-**Einbrennen** (nur als Variante von F-15) wäre eine Bild-Umwandlung mit der bestehenden Überlagerung
+**Einbrennen** (Variante (c) von F-15, nicht gewählt) wäre eine Bild-Umwandlung mit der bestehenden Überlagerung
 (`pipeline.go:327`): 2 Einheiten je Zuschauer mit Untertiteln, auf der Referenz ab Werk also höchstens zwei
 solche Zuschauer gleichzeitig (Abschnitt 7.6). Die Matrix je Client führt `16-client-kompatibilitaet.md`.
 
@@ -913,13 +985,13 @@ genau **eine** Bild-Umwandlung zur selben Zeit, für Live **oder** für einen Fi
 höchstens zwei Ton-Umwandlungen im Anteil für Live. Ob zwei Kerne eine Bild-Umwandlung mit Zeilensprung in
 Echtzeit schaffen, ist offen (M-8). Allgemein: Der Anteil für Live ist nie kleiner als die Kosten einer
 Umwandlung, solange keine Dateiwiedergabe Einheiten hält. Ungenutzte Einheiten der Dateiwiedergabe **borgt**
-Live darüber hinaus nicht (Vorgabe; `13` führt das als Vorrangfrage P-7).
+Live darüber hinaus nicht (entschieden am 28. November 2026, E-28-14 (a); `13` P-7).
 
 **Der Anteil für Live ist eine Obergrenze, kein Mindestanteil.** Die Dateiwiedergabe darf das ganze Budget
 belegen. Laufen auf der Referenz zwei Filmumwandlungen (4 Einheiten), hat Live noch 4; laufen vier, hat Live
 keine: Eine neue Live-Umwandlung wartet dann 10 Sekunden und meldet «ausgelastet», der Direktweg läuft weiter.
-Das ist gewollt (kein Borgen, kein Verdrängen einer laufenden Wiedergabe) und eine Folge, die du kennen
-solltest (`13` P-7).
+Das ist gewollt (kein Borgen, kein Verdrängen einer laufenden Wiedergabe; E-28-14 (a)) und eine Folge, die du
+kennen solltest (`13` P-7).
 
 **Rückfall «fMP4 je Sitzung»: was er kosten würde (Rechnung als Annahme).** Zeigt M-3, dass hls.js TS-Segmente
 nicht zuverlässig spielt, bleibt als Rückfall ein FFmpeg je Browser-Sitzung, der nur umpackt (TS nach fMP4,
@@ -1004,22 +1076,33 @@ Fehlt eine Grösse, gibt die Stromverwaltung in dieser Reihenfolge frei, bis es 
 3. Laufende Prüfungen ruhender Sender und die Stichprobe mit Dekodieren.
 4. Offline-Downloads, die Umwandlungseinheiten halten (bestehende Verdrängung), und zurückstellbare
    Hintergrundjobs (bestehende Rücksicht auf CPU-Last, `manager.go:371-410`).
-5. Reicht es dann nicht: Die **neue** Anforderung wird abgelehnt. Ein Zuschauer sieht «Der Server ist
-   ausgelastet»; eine Aufnahme scheitert nach F-5; ein Dauersender, der starten will, wird «zurückgestellt»
-   (5.3).
+5. **Dauersender ohne Abnehmer** (dauerhaft, oder Zeitplan in seinem Fenster; der zuletzt gestartete zuerst),
+   aber **nur, wenn die neue Anforderung von einem Zuschauer oder einer Aufnahme kommt.** Sie werden
+   «zurückgestellt» (5.3) und starten von selbst wieder, sobald Platz ist (entschieden am 28. November 2026,
+   E-28-30 (a); F-4).
+6. Reicht es dann nicht: Die **neue** Anforderung wird abgelehnt. Ein Zuschauer sieht «Der Server ist
+   ausgelastet»; eine Aufnahme scheitert mit diesem Grund (E-28-40 (a); F-5); ein Dauersender, der starten
+   will, wird «zurückgestellt» (5.3).
 
-**Nie** freigegeben werden: Eingangsströme mit Zuschauer oder laufender Aufnahme, Umwandlungen einer aktiven
-Sitzung, laufende Aufnahmen (LTV-002.10, .11) und, nach der geltenden Vorgabe, **laufende Dauersender**
-(LTV-002: Empfang «unabhängig davon, ob jemand zuschaut»).
+In einem Satz: Zuerst weichen Ströme in Karenz, Vorgeladenes, «automatisch» Gehaltenes und Prüfungen, dann
+Dauersender ohne Abnehmer.
 
-*Variante F-4 (a), nicht in der Vorgabe:* Zwischen Stufe 4 und 5 stünde dann «Dauersender ohne Abnehmer»: Sie
-würden «zurückgestellt» und kämen wieder, sobald Platz ist. Fassung 3 führte das als Regelfall; das war eine
-nicht ausgewiesene Abweichung von LTV-002 (Review 4, RG-02).
+**Nie** freigegeben werden: Eingangsströme mit Zuschauer oder laufender Aufnahme (auch die eines Dauersenders
+**mit** Abnehmer), Umwandlungen einer aktiven Sitzung und laufende Aufnahmen (LTV-002.10, .11; E-28-40 (a)).
+Für ein Vorladen, für «automatisch», für eine Prüfung und für einen anderen startenden Dauersender weicht ein
+Dauersender nie, auch nicht ohne Abnehmer.
 
-Folge der Vorgabe, die du kennen solltest: Belegen Dauersender alle Eingangsströme (ab Werk 8), kann niemand
-einen weiteren Sender schauen und keine Aufnahme auf einem anderen Sender beginnen, bis der Administrator die
-Obergrenze anhebt oder Sender von «dauerhaft» nimmt. Die Verwaltung warnt beim Einstellen der Strategie, wenn
-die Dauersender mehr als die Hälfte der Obergrenze belegen.
+**Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026).** LTV-002 verlangt den Dauerempfang
+«unabhängig davon, ob jemand zuschaut». Mit Stufe 5 der Rangfolge ist er nicht mehr lückenlos: Ein Dauersender,
+den gerade niemand schaut und niemand aufnimmt, macht einem Zuschauer oder einer Aufnahme Platz. Fassung 3
+führte das als Regelfall, ohne es auszuweisen (Review 4, RG-02); Fassung 4 führte es nur als Variante; jetzt
+gilt es, weil du es so entschieden hast.
+
+Folge, die du kennen solltest: Belegen Dauersender alle Eingangsströme (ab Werk 8), bekommt ein Zuschauer oder
+eine Aufnahme trotzdem Platz. Dafür fehlt der zuletzt gestartete Dauersender ohne Abnehmer, bis 60 Sekunden
+lang wieder Platz ist. Schauen und nehmen gleichzeitig so viele auf, wie die Obergrenze erlaubt, laufen nur
+noch Dauersender mit Abnehmer. Die Verwaltung warnt weiter beim Einstellen der Strategie, wenn die Dauersender
+mehr als die Hälfte der Obergrenze belegen, und zeigt zurückgestellte Sender mit Grund.
 
 ### 8.3 Einzelne Engpässe
 
@@ -1056,6 +1139,7 @@ Deshalb gelten unabhängig davon feste Grenzen des Servers (alle Werte Annahmen)
 |---|---|
 | Einstellen (Umschalten) | je Sitzung und je Profil höchstens 1 je Sekunde, Stoss 5 (bestehendes Paket `ratelimit`); darüber antwortet der Server «zu schnell», der Client wiederholt |
 | Live-Sitzungen insgesamt | Vorgabe 20, einstellbar 1 bis 200 |
+| Gleichzeitige Aufnahmen auf dem Server | einstellbare Höchstzahl, ab Werk «keine Grenze» (entschieden am 28. November 2026, E-28-49 (B)); Einzelheiten in `11` und `15` |
 | Gleichzeitige Segmentabrufe | höchstens 2 je Sitzung; ein dritter wartet |
 | FFmpeg-Empfänger (Weg W) | Vorgabe 2, einstellbar 0 bis 8 |
 | Ströme in Karenz | höchstens einer je Sitzung; weichen als Erste (8.2) |
@@ -1085,7 +1169,8 @@ Prozesse wie vorher. Dazu sechs Prüfungen, die Review 5 verlangt und die `17` a
 6. **Kalter Start bei Bildgruppen von 8 Sekunden mit Umwandlung,** während die Einheiten 8 Sekunden belegt
    sind: Der Start gelingt, statt nach 15 Sekunden abzubrechen.
 
-Offene Prioritätskonflikte, die du entscheiden musst, stehen als F-3, F-4 und F-5 in Abschnitt 12.3.
+Die Prioritätskonflikte F-3, F-4 und F-5 hast du am 28. November 2026 entschieden (E-28-02 (b), E-28-30 (a),
+E-28-40 (a)); Varianten und Folgen stehen in Abschnitt 12.3.
 
 ## 9. Fehlerfälle
 
@@ -1097,7 +1182,8 @@ Offene Prioritätskonflikte, die du entscheiden musst, stehen als F-3, F-4 und F
 | **Wechselnde Streamparameter** | andere Menge der PIDs, anderer Codec, andere Bildgrösse, Zeilensprung; nicht schon eine neue Versionsnummer der Tabelle allein | **Neuer Zeitabschnitt:** Aufnahme beginnt einen neuen Teil, Sitzungen berechnen den Entscheid neu, laufende Umwandlungen starten neu, gespeicherte Parameter werden erneuert. | kurzer Bildsprung |
 | **Start dauert** (Sender noch nicht empfangen, Umwandlung läuft an) | beim Einstellen liegt noch kein vollständiges Segment vor | Die Antwort auf «einstellen» wartet **bis 3 Sekunden** auf das erste Segment. Ist es dann da, kommt die Antwort mit Zustand «läuft»; sonst mit Zustand «startet» und derselben Listenadresse. Der Client holt die Liste erst, wenn Antwort oder Herzschlag «läuft» melden; der Herzschlag nennt bis dahin den Grund. Es gelten die **drei Fristen** aus Abschnitt 5.3 (erstes Byte, «läuft», erstes Segment; mit Umwandlung länger), zusammen höchstens 90 Sekunden. Läuft eine ab, bekommt die Sitzung einen Fehlercode, ihr Haltegrund und ihre Reservierung werden zurückgegeben; die Sitzung selbst bleibt und kann neu einstellen. Ein schon empfangener Sender antwortet sofort. | Zuschauer: Umschaltbild, danach Bild oder Fehlermeldung |
 | **Einstellen wird überholt** (der Zuschauer schaltet weiter, während die Antwort auf das vorige Einstellen noch wartet) | neue Einstell-Nummer derselben Sitzung | Die wartende ältere Antwort endet sofort mit `409 live_superseded`; Haltegrund und Reservierung des älteren Einstellens werden zurückgegeben. Es gibt je Sitzung nie zwei wartende Einstellvorgänge. | niemand; der Client verwirft die überholte Antwort |
-| **Quelle lässt nur eine Verbindung zu** | Muster A (Ablehnung) oder B (Verdrängung) aus Abschnitt 5.3 | Vorsorglicher Empfang für die Quelle ruht für eine Frist; bei Muster B zusätzlich Ein-Strom-Betrieb mit fester Rangfolge. Keine Sperre der Quelle. | Verlierer: «Quelle lehnt eine weitere Verbindung ab»; Verwaltung: Hinweis bei der Quelle |
+| **Quelle lässt nur eine Verbindung zu** | Muster A (Ablehnung) oder B (Verdrängung) aus Abschnitt 5.3 | Vorsorglicher Empfang für die Quelle ruht für eine Frist; bei Muster B zusätzlich Ein-Strom-Betrieb mit fester Rangfolge. Keine Sperre der Quelle. Ist der Schalter der Quelle aus (Werkszustand), gibt es dort ohnehin kein Vorladen und kein «automatisch». Ein Dauersender ohne Abnehmer gibt die Verbindung an einen Zuschauer oder eine Aufnahme ab und wird zurückgestellt. | Verlierer: «Quelle lehnt eine weitere Verbindung ab»; Verwaltung: Hinweis bei der Quelle |
+| **Kein Platz für einen Zuschauer oder eine Aufnahme, während Dauersender ohne Abnehmer laufen** | Zulassung (Abschnitt 8.2) | Nach allem Vorsorglichen wird der zuletzt gestartete Dauersender ohne Abnehmer zurückgestellt. Er kommt von selbst wieder, sobald 60 Sekunden lang Platz ist (5.3; E-28-30 (a)). Ein Dauersender mit Abnehmer bleibt. | Zuschauer und Aufnahme: nichts, sie bekommen den Platz. Verwaltung: «zurückgestellt» mit Grund; Meldung nach 10 Minuten (E-28-32 (A)) |
 | **Langsamer Client** | holt Segmente verspätet | Betrifft nur ihn: Fällt er aus seinem Fenster, antwortet der Server für alte Segmente 404 und der Player springt nach vorn (T-8). | nur dieser Client |
 | **Langsamer Datenträger eines Abnehmers** | Rückstau des Schreibers läuft voll, danach wird der Leser überrundet | Lücke im Sitzungspuffer oder in der Aufnahme, Fortsetzung am nächsten Keyframe, Zähler in der Verwaltung. Der Empfang wartet nicht. | dieser Zuschauer: kurzer Sprung; diese Aufnahme: Lücke |
 | **Ungültige Daten der Quelle lösen einen Programmfehler aus** | Abfangen an der Wurzel der Go-Routine (T-27) | Fehler der Quelle «liefert ungültige Daten», Quarantäne, Eintrag mit Aufrufstapel ohne Inhalt. Der Server und alle anderen Wiedergaben laufen weiter. | Zuschauer dieses Senders: Wiederverbindung oder Ersatzquelle |
@@ -1106,8 +1192,8 @@ Offene Prioritätskonflikte, die du entscheiden musst, stehen als F-3, F-4 und F
 | **Datenträger voll** | Schreibfehler «kein Platz», Mindestreserve unterschritten | Abschnitt 8.3. Jeder Schreibfehler ist ein Zustand des Speicherorts, kein Programmfehler. | Meldung an den Administrator |
 | **Datenträger ausgefallen oder nicht eingehängt** | Marker fehlt oder falsch, Dateisystemtyp anders als beim Einrichten (gebaut als Prüfung für Podcast-Ordner, A2 Abschnitt 7.4), Schreibfehler | Speicherort «fehlt». **Timeshift:** Die betroffenen Sitzungspuffer enden; ihre Stücke werden nicht mehr ausgeliefert und gelöscht, soweit der Ort noch erreichbar ist. Die Sitzungen laufen ohne Zeitversatz aus dem Ring weiter; **eine zeitversetzte oder pausierte Wiedergabe springt an die Live-Kante** (neue Ausgabe-Generation, wie beim Entzug des Rechts «Timeshift»). Der Server weicht **nicht** von selbst auf einen anderen Ordner aus. Ist der Ort **60 Sekunden lang wieder in Ordnung**, beginnt für jede laufende Sitzung mit Recht ein neuer Sitzungspuffer; die Rückspulgrenze ist dieser Zeitpunkt. **Aufnahmen:** Lücke «Speicher fehlt», Wiederaufnahme mit neuem Teil, wenn der Ort zurück ist. Nie schreibt der Server in den leeren Einhängepunkt. | Meldung an den Administrator; Zuschauer: Hinweis «Zeitversatz gerade nicht möglich» über den Herzschlag |
 | **Serverneustart** | – | Abschnitt 5.3. | Zuschauer: Sitzung endet, Client stellt neu ein. Aufnahme: Lücke. |
-| **Update** | Der Updater prüft heute nichts (A3 Abschnitt 9) | Vor dem Update fragt die Verwaltung `live`, ob Aufnahmen laufen oder in den nächsten 15 Minuten beginnen. Wenn ja: Warnung mit ausdrücklicher Bestätigung (F-6). | Administrator |
-| **Entzug eines Rechts während der Wiedergabe** | Haken in `auth` bei Änderung der drei Schalter, beim Abmelden, Löschen, Tageslimit (bestehende Wege `EndSession`, `EndAccount`, `EndProfile`, `server/internal/playback/sessions.go:1121-1187`) | Über den Haken endet die Sitzung sofort (Ziel: innert 10 Sekunden ist die Wiedergabe weg). Als Sicherung prüft jede Listenanfrage Recht und Anmeldung, höchstens 30 Sekunden alt. Danach: Token ungültig, Sitzungspuffer gelöscht, Haltegrund gelöst, jede Anfrage 404. Der Strom endet **ohne Karenz**, wenn ihn sonst niemand hält (5.3). | Zuschauer: Wiedergabe endet. Aufnahmen bei Entzug: `11`, `03` F-7. |
+| **Update** | Der Updater prüft heute nichts (A3 Abschnitt 9) | Vor dem Update fragt die Verwaltung `live`, ob Aufnahmen laufen oder in den nächsten 15 Minuten beginnen. Wenn ja: Warnung mit ausdrücklicher Bestätigung (entschieden am 28. November 2026, E-28-48 (a); F-6). | Administrator |
+| **Entzug eines Rechts während der Wiedergabe** | Haken in `auth` bei Änderung der drei Schalter, beim Abmelden, Löschen, Tageslimit (bestehende Wege `EndSession`, `EndAccount`, `EndProfile`, `server/internal/playback/sessions.go:1121-1187`) | Über den Haken endet die Sitzung sofort (Ziel: innert 10 Sekunden ist die Wiedergabe weg). Als Sicherung prüft jede Listenanfrage Recht und Anmeldung, höchstens 30 Sekunden alt. Danach: Token ungültig, Sitzungspuffer gelöscht, Haltegrund gelöst, jede Anfrage 404. Der Strom endet **ohne Karenz**, wenn ihn sonst niemand hält (5.3). | Zuschauer: Wiedergabe endet. Aufnahmen bei Entzug: Planungen ruhen, eine laufende Aufnahme endet (E-28-41 (a); `11`, `03` F-7). |
 | **Entzug nur des Rechts «Timeshift»** | derselbe Haken | Sitzungspuffer wird gelöscht, die Sitzung läuft ohne Zeitversatz aus dem Ring weiter; eine zeitversetzte Wiedergabe springt an die Live-Kante. | Zuschauer |
 | **Listen-Aktualisierung ändert die Adresse eines aktiven Senders** | Der Import ändert die Quellzeile | Die laufende Verbindung bleibt bestehen, solange sie liefert; die neue Adresse gilt ab der nächsten Verbindung. Liegt die neue Adresse ausserhalb der festen Ziele oder Ursprünge der Quelle, gilt für sie T-5 und T-28 neu. Verschwindet die Zeile eines Senders ganz aus der Liste, gilt T-29 wie beim Deaktivieren: Was einen Abnehmer hat, läuft weiter, solange die Verbindung hält; bricht sie ab, verbindet der Empfänger **nicht** mehr mit der verschwundenen Zeile, sondern mit der nächsten Quelle der Rangfolge, oder der Strom endet. Entfernt oder ändert dagegen der Administrator die **Quelle** selbst, gilt die übernächste Zeile. | niemand, solange die alte Verbindung hält |
 | **Sender wird deaktiviert, während er läuft** | Befehl des Administrators | Für alles Neue sofort unsichtbar (404), auch für Umschalten dorthin. Vorgeladenes, automatisch, dauerhaft und zeitgesteuert Gehaltenes endet sofort. Laufende Aufnahmen laufen bis zu ihrem Ende (Sofortaufnahmen höchstens bis zu ihrer Höchstdauer), laufende Wiedergaben, bis der Zuschauer geht, spätestens bis das Token abläuft (12 Stunden): T-29. Nur der ausdrückliche Befehl «sofort beenden» beendet auch Wiedergaben und Aufnahmen. | ohne «sofort beenden»: niemand; mit: Zuschauer «Sender nicht verfügbar», Aufnahme «unvollständig, Sender deaktiviert» |
@@ -1141,15 +1227,17 @@ Eine Pause der Jobarten hält Importe und Prüfungen an, **nie** Empfang oder Au
 Längere Ausfälle melden sich über das bestehende Ereignis «Fehler» an die Administratoren, mit der Quelle als
 Absender; die bestehende Entprellung (einmal je Absender und Stunde, A3 Abschnitt 5) verhindert Fluten.
 Gemeldet wird: ein dauerhaft oder zeitgesteuert empfangener Sender oder der Sender einer laufenden oder in
-30 Minuten beginnenden Aufnahme ist länger als 10 Minuten gestört; ein Speicherort ist voll oder fehlt. Welche
-Sender eine Meldung auslösen, ist `15` F-19. Neue Ereignisse (Aufnahme fertig, Erinnerung) gehören in `11`
-und `09`.
+30 Minuten beginnenden Aufnahme ist länger als 10 Minuten gestört oder zurückgestellt; ein Speicherort ist voll
+oder fehlt. Welche Sender eine Meldung auslösen, hast du am 28. November 2026 entschieden (E-28-32 (A);
+`15` F-19). Neue Ereignisse (Aufnahme fertig, Erinnerung) gehören in `11` und `09`.
 
 ### 10.3 Rechte, Sichtbarkeit, Token
 
 Die drei Schalter (Live-TV, Aufnahmen, Timeshift) je Konto und Profil prüft der Dienst `live`, nicht die
 Middleware: Die kennt nur Sitzungsstufen (A3 Abschnitt 1). Ohne wirksames Recht antwortet **jede**
-Live-Operation mit 404, auch die Stream-Handler. Sender sind keine Titel: kein Live-Paket liest `items`,
+Live-Operation mit 404, auch die Stream-Handler. Eine benannte Ausnahme gilt (A-12; entschieden am
+28. November 2026, E-28-42 (a)): Hat das Konto kein Live-TV mehr, erreicht das Hauptprofil weiter Liste,
+Belegung und Löschen der Aufnahmen des Kontos nach E-3, nicht das Abspielen. Sender sind keine Titel: kein Live-Paket liest `items`,
 `media_files` oder `tracks`. Aufnahmen sind privat je Profil: Jede Abfrage trägt die Profil-Kennung der
 Sitzung; die Zugriffsregel für Aufnahmen ist **eine** Abfrage in `liveq` mit allen Bedingungen (dazu F-10).
 
@@ -1219,11 +1307,11 @@ Jede Ergänzung steht auch im Test der Schwärzung (Regel 10). Sie gehört zu St
 | Adressen mit `benutzer:passwort@` | werden beim Anlegen in Benutzer und Passwort zerlegt und ohne Benutzerteil gespeichert. |
 | Xtream | Stream- und EPG-Adressen baut der Server im Speicher nur aus dem Host, den der Administrator eingetragen hat. Host und Port aus der Antwort der Anmeldung werden nicht verwendet; weichen sie ab, zeigt die Verwaltung einen Hinweis. Der Import einer Xtream-Liste speichert je Sender nur die Kennung des Stroms. |
 | Ursprünge | Zugangsdaten und Kopfzeilen einer Quelle hängen an einer festen Menge von Ursprüngen (Schema, Host, Port). Ab Werk nur der Ursprung der eingetragenen Adresse; der Administrator kann weitere ausdrücklich hinzufügen. Die Verwaltung schlägt Ursprünge der importierten Sender **einzeln** vor, mit der Zahl der Sender je Ursprung und dem Hinweis, dass die Liste sie nennt; «alle übernehmen» gibt es nicht. Verglichen wird immer Schema, Host **und** Port, nie nur der Host: Geheimnisse einer `https`-Quelle gehen nie an einen `http`-Ursprung, auch nicht an denselben Host (RT-14; Einzelheiten und eine mögliche eigene Bestätigung regelt `12`). Jede Anfrage an einen anderen Ursprung bekommt nur User-Agent und `Accept`. |
-| Weiterleitungen | Eigene Prüfung bei jeder Weiterleitung: Wechselt der Ursprung, fallen alle Kopfzeilen ausser User-Agent, `Accept` und `Range` weg. Führt eine Weiterleitung von `https` nach `http`, bricht der Abruf **immer** ab, auch bei Quellen ohne Zugangsdaten: Eine unverschlüsselte Strecke liesse jeden dazwischen das Bild austauschen. Die Meldung lautet «Quelle leitet auf unverschlüsseltes HTTP um». Eingetragene `http`-Quellen bleiben erlaubt. Das ist strenger als Fassung 2 und folgt `12`; ob es so bleibt, fragt `12` F-2. |
+| Weiterleitungen | Eigene Prüfung bei jeder Weiterleitung: Wechselt der Ursprung, fallen alle Kopfzeilen ausser User-Agent, `Accept` und `Range` weg. Führt eine Weiterleitung von `https` nach `http`, bricht der Abruf **immer** ab, auch bei Quellen ohne Zugangsdaten: Eine unverschlüsselte Strecke liesse jeden dazwischen das Bild austauschen. Die Meldung lautet «Quelle leitet auf unverschlüsseltes HTTP um». Eingetragene `http`-Quellen bleiben erlaubt. Das ist strenger als Fassung 2 und folgt `12`; entschieden am 28. November 2026 (E-28-05 (a); `12` F-2). Die Zertifikatsprüfung ist nie abschaltbar (E-28-06 (a)). |
 | Kopfzeilen aus Listen | Aus M3U-Zusatzzeilen übernimmt der Import nur `User-Agent` und `Referer`, je höchstens 256 Zeichen, ohne Steuerzeichen. Alles andere wird verworfen und gezählt. |
-| Sicherung | Mit der Regel oben enthält eine Sicherung ohne Geheimnisse keine Zugangsdaten mehr. Ohne `secret.key` sind die Adressen nach einer Wiederherstellung unlesbar und müssen neu eingegeben werden. Aufnahmen sind Mediendateien und nicht Teil der Sicherung (ADR 0009). Wie gross das EPG die Sicherung macht: `09` F-1 schlägt eine eigene Datei vor (O-8). |
+| Sicherung | Mit der Regel oben enthält eine Sicherung ohne Geheimnisse keine Zugangsdaten mehr (entschieden am 28. November 2026, E-28-11 (a)). Ohne `secret.key` sind die Adressen nach einer Wiederherstellung unlesbar und müssen neu eingegeben werden. Aufnahmen sind Mediendateien und nicht Teil der Sicherung (ADR 0009). Die Programmdaten liegen in einer eigenen Datei und sind nicht Teil der Sicherung (entschieden am 28. November 2026, E-28-24 (a); `09` F-1, O-8). |
 | Einstellungen | eine Einzeilentabelle für Live-TV nach dem Muster `radio_config`. |
-| Ersteinrichtung | kein neuer Pflichtschritt. Live-TV ist aus, bis der Administrator eine Quelle anlegt und Konten das Recht gibt (`03` F-1). |
+| Ersteinrichtung | kein neuer Pflichtschritt. Live-TV ist aus, bis der Administrator eine Quelle anlegt und Konten das Recht gibt (entschieden am 28. November 2026, E-28-09 (a) mit (i); `03` F-1). |
 | Nachweis | Jede Änderung an Quelle, festen Zielen und Ursprüngen schreibt einen Eintrag ins Protokoll der Verwaltung (wer, wann, was; ohne Geheimnisse). |
 
 ### 10.6 Betrieb
@@ -1236,7 +1324,7 @@ Die Standard-Compose-Datei bleibt im Netz, wie sie ist: Bridge-Netz, Port 8096, 
 | Änderung | Stufe | Zweck |
 |---|---|---|
 | `stop_grace_period: 30s` | 5 | Aufnahmen sauber schliessen (Abschnitt 5.3) |
-| `security_opt: no-new-privileges`, `cap_drop: ALL`, Prozessgrenze (`pids_limit`) | 0, vorbehaltlich F-12 (`18` Schritt 0.6) | Eindämmung (T-27) |
+| `security_opt: no-new-privileges`, `cap_drop: ALL`, Prozessgrenze (`pids_limit`) | 0, für alle Installationen, nach dem Probelauf (entschieden am 28. November 2026, E-28-03 (a); F-12; `18` Schritt 0.6) | Eindämmung (T-27) |
 | höhere Grenze offener Dateien | 0 (`18` Schritt 0.6) | viele Sitzungen und Empfänger |
 
 **Freiwillige Zusatzdateien** nach dem Muster `compose.podcasts.yaml`:
@@ -1247,10 +1335,10 @@ Die Standard-Compose-Datei bleibt im Netz, wie sie ist: Bridge-Netz, Port 8096, 
 | `compose.live-udp.yaml` | veröffentlichte UDP-Ports für Unicast-Quellen | UDP oder RTP an eine feste Adresse des Servers (Stufe H) |
 | `compose.live-hostnet.yaml` | Netzmodus «host» statt Bridge | Multicast: Der Beitritt zu einer Gruppe kommt aus dem Bridge-Netz nicht beim Heimnetz an (R3 Abschnitt 4.3; Stufe H) |
 
-Eine eigene Zusatzdatei für eine RAM-Disk gibt es nicht mehr: Wer Startpuffer oder Zeitversatz im
-Arbeitsspeicher will, hängt selbst eine RAM-Disk ein und wählt den Ordner in der Verwaltung. Für den
-Zeitversatz rechnet die Verwaltung dabei vor, was hineinpasst (Fenster × Bitrate × Zuschauer; bei 8 Mbit/s
-sind das 3,6 GB je Stunde und Zuschauer).
+Eine eigene Zusatzdatei für eine RAM-Disk gibt es nicht: Der Startpuffer liegt ohnehin immer im Arbeitsspeicher
+des Servers (E-28-10 (b)). Wer den Zeitversatz im Arbeitsspeicher will, hängt selbst eine RAM-Disk ein und
+wählt den Ordner als Speicherort «Timeshift» in der Verwaltung. Die Verwaltung rechnet dabei vor, was
+hineinpasst (Fenster × Bitrate × Zuschauer; bei 8 Mbit/s sind das 3,6 GB je Stunde und Zuschauer).
 
 **Der Netzmodus «host» und veröffentlichte UDP-Ports sind benannte Lockerungen, keine blosse Betriebswahl.**
 Sie brauchen eine neue Ausnahme in `02-grundsatzentscheide.md` (dort ist A-9 frei) mit diesen Folgen im
@@ -1265,8 +1353,9 @@ Wortlaut:
 
 Im Netzmodus «host» gilt zusätzlich: Weg W ist gesperrt; `netguard` verweigert die eigenen Adressen des Hosts
 (beim Start aus den Schnittstellen gelesen); die Zeile `ports:` der Compose-Datei ist dort wirkungslos (belegt,
-Nachprüfung Nr. 41), die Zusatzdatei darf also keine Port-Abbildung erwarten. Ob Multicast statt über «host»
-über ein eigenes Netz des Containers angeboten wird, ist F-11; dafür gilt: Der Host erreicht einen solchen
+Nachprüfung Nr. 41), die Zusatzdatei darf also keine Port-Abbildung erwarten. Multicast wird über ein
+eigenes Netz des Containers angeboten, wenn M-16 es bestätigt, sonst über «host» (entschieden am 28. November
+2026, E-28-34; F-11). Für das eigene Netz gilt: Der Host erreicht einen solchen
 Container nicht direkt, und der Switch muss mehrere Hardware-Adressen an einem Anschluss dulden (belegt, Nr. 41).
 
 **Dass Multicast im Bridge-Netz nicht ankommt, ist eine Annahme:** Die Dokumentation von Docker sagt dazu
@@ -1277,7 +1366,7 @@ Die Verwaltung zeigt bei einer Multicast-Quelle, die 10 Sekunden lang kein Paket
 
 ### 10.7 Updater
 
-Siehe Abschnitt 9 «Update» und F-6. Die Prüfung ist eine Frage der Verwaltung an `live` vor dem Auslösen;
+Siehe Abschnitt 9 «Update» und F-6 (entschieden, E-28-48 (a)). Die Prüfung ist eine Frage der Verwaltung an `live` vor dem Auslösen;
 der Updater-Begleiter selbst (ADR 0024) bleibt unverändert.
 
 ### 10.8 Eindämmung von FFmpeg und Schutz der Parser (T-27)
@@ -1290,12 +1379,13 @@ Daten beliebiger Fremdquellen.
 | Massnahme | Geht im heutigen Container? | Stufe |
 |---|---|---|
 | Eigene, kleine Umgebung für jeden Live-FFmpeg und jede Probe: `PATH`, Sprache, die Variablen der Hardware; keine `SLOUCHCAT_*` | ja, nur Code | 1 |
+| Dieselbe kleine Umgebung (keine `SLOUCHCAT_*`, keine Geheimnisse) und keine Speicherabbilder (`RLIMIT_CORE 0`) für **jeden anderen** FFmpeg- und `ffprobe`-Aufruf des Servers: Filme, Untertitel, Bilder, Probe der Bibliothek (entschieden am 28. November 2026, E-28-68 (b)). Argumente, Eingang und Ausgabe bleiben, wie sie sind; das Verhalten der Dateiwiedergabe ändert sich nicht, belegt durch den Vergleich der Argumentlisten und die bestehenden Tests. Keine Dateisperre und kein Filter für Systemaufrufe: Die volle Hülle bleibt Live-TV vorbehalten. | ja, nur Code | 0 |
 | Festes Eingangsformat (`-f mpegts`) und `-protocol_whitelist pipe`, auch für `ffprobe` | ja, nur Code | 1 |
 | Argumente nur aus Ganzzahlen (PIDs, Indizes, Bitraten, Grössen) und Werten aus festen Listen (Codec, Filter, Backend). Kein Text aus Quelle, EPG oder Profil, auch nicht in einem Filter. Ein Test prüft jede erzeugte Argumentliste gegen erlaubte Muster. | ja, nur Code | 1 |
 | **Hülle vor dem Programmstart:** Der Server startet nicht FFmpeg, sondern einen eigenen Unterbefehl. Der setzt die Umgebung, die Ressourcengrenzen (keine Speicherabbilder, höchstens 256 offene Dateien, Grenze für den Adressraum), «keine neuen Rechte», «stirb mit dem Server» und die Sperre und führt **erst dann** FFmpeg aus. So läuft FFmpeg keinen Augenblick ohne Grenzen. **Drei Bauregeln (RB-17, RT-02):** (1) Der Unterbefehl ist die erste Anweisung des Programms, vor jeder Initialisierung; er lädt weder Konfiguration noch `secret.key`. (2) Die Hülle bindet sich mit ihrem ersten Schritt an ihren Betriebssystem-Faden und gibt ihn nie mehr frei; alle Schritte und das Ersetzen durch FFmpeg geschehen auf **diesem** Faden. Sonst könnte die Go-Laufzeit die Routine dazwischen auf einen Faden ohne Sperre verschieben, und FFmpeg liefe ungesperrt, obwohl die Hülle «gesetzt» meldet. (3) Vor dem Ersetzen prüft die Hülle am eigenen Faden, dass «keine neuen Rechte» und der Filter für Systemaufrufe wirklich gesetzt sind, und bricht sonst ab. Eine Grenze der Prozesszahl je Benutzer setzt die Hülle **nicht**: Sie zählt alle Fäden der Benutzerkennung im Container und liesse FFmpeg unter Last scheitern (RT-16); die Fäden von FFmpeg begrenzt `-threads`, die Prozesse die Prozessgrenze des Containers. Ob eine Adressraum-Grenze mit QSV und NVENC verträglich ist, ist offen (M-25); sonst gilt sie nur für das Software-Backend. | ja, nur Code | 1 |
-| `no-new-privileges`, alle Fähigkeiten entzogen, Prozessgrenze des Containers | braucht eine Änderung an `compose.yaml` (10.6, F-12) | 0 |
-| **Sperre des Prozesses** (setzt die Hülle): Landlock ohne Lesezugriff auf `/config`, `/cache` und `/media` und ohne Schreibrecht; für Umwandlung und Probe keine Netzverbindung. Landlock regelt TCP nur nach Port, nicht nach Adresse, und UDP erst ab einer neueren Fassung seiner Schnittstelle (belegt, Nachprüfung Nr. 34). **Immer zusätzlich** ein Filter für Systemaufrufe (Seccomp), gebaut als **Erlaubnisliste**: Was nicht erlaubt ist, beendet den Prozess; die erste Regel prüft die Architektur; Umwandlung und Probe dürfen gar keinen Socket öffnen; Wege um den Filter herum (unter anderem `io_uring` und die 32-Bit-Aufrufe) sind nicht erlaubt (RT-03; die vollständige Liste führt `12` Abschnitt 4.8). **Vorgabe (RT-01): Ohne wirksame Sperre startet kein Live-FFmpeg.** Fehlt Landlock oder ist der Filter nicht setzbar, bricht die Hülle ab. Dann gibt es für Live-TV **den Direktweg, aber keine Umwandlung und keine Probe über FFmpeg**; Sender, die eine Umwandlung bräuchten, melden «auf diesem Server nicht abspielbar: Eindämmung nicht verfügbar». Die Betriebsart «so gut es geht» der Bibliothek `go-landlock` (`BestEffort`) beschränkt ohne Kernel-Unterstützung unbemerkt nichts (belegt, Nr. 35) und wird nicht verwendet. | braucht den Kernel: Dateiregeln nach der Bibliothek ab Linux 5.13 (belegt), Netzregeln nach Annahme ab 6.7 (Versionsnummer nicht nachgelesen). Was der Kernel von CT 190 und das Profil von Docker zulassen, misst M-25 **vor der Baufreigabe der Stufen 0 und 1a** | **Pflicht ab 1a** für jeden Live-FFmpeg (Vorgabe); Pflicht für Weg W in jedem Fall |
-| Anzeige in der Verwaltung, wenn die Sperre fehlt: «Eindämmung nicht verfügbar» mit Grund **und Folge** («Live-TV läuft nur im Original; Sender, die eine Umwandlung brauchen, sind nicht abspielbar»). «Trotzdem erlauben» ist nur die ausdrückliche Wahl des Betreibers mit Bestätigung und Protokolleintrag, ab Werk aus; ob es diese Wahl überhaupt gibt, ist die Frage `12` F-1 (`20` E-28-04). Ohne setzbaren Filter für Systemaufrufe gibt es sie nie. | ja | 1a |
+| `no-new-privileges`, alle Fähigkeiten entzogen, Prozessgrenze des Containers | braucht eine Änderung an `compose.yaml` (10.6; entschieden, E-28-03 (a)) | 0 |
+| **Sperre des Prozesses** (setzt die Hülle): Landlock ohne Lesezugriff auf `/config`, `/cache` und `/media` und ohne Schreibrecht; für Umwandlung und Probe keine Netzverbindung. Landlock regelt TCP nur nach Port, nicht nach Adresse, und UDP erst ab einer neueren Fassung seiner Schnittstelle (belegt, Nachprüfung Nr. 34). **Immer zusätzlich** ein Filter für Systemaufrufe (Seccomp), gebaut als **Erlaubnisliste**: Was nicht erlaubt ist, beendet den Prozess; die erste Regel prüft die Architektur; Umwandlung und Probe dürfen gar keinen Socket öffnen; Wege um den Filter herum (unter anderem `io_uring` und die 32-Bit-Aufrufe) sind nicht erlaubt (RT-03; die vollständige Liste führt `12` Abschnitt 4.8). **Entschieden am 28. November 2026 (E-28-04 (b); RT-01): Ohne wirksame Sperre startet kein Live-FFmpeg.** Fehlt Landlock oder ist der Filter nicht setzbar, bricht die Hülle ab. Dann gibt es für Live-TV **den Direktweg, aber keine Umwandlung und keine Probe über FFmpeg**; Sender, die eine Umwandlung bräuchten, melden «auf diesem Server nicht abspielbar: Eindämmung nicht verfügbar». Die Betriebsart «so gut es geht» der Bibliothek `go-landlock` (`BestEffort`) beschränkt ohne Kernel-Unterstützung unbemerkt nichts (belegt, Nr. 35) und wird nicht verwendet. | braucht den Kernel: Dateiregeln nach der Bibliothek ab Linux 5.13 (belegt), Netzregeln nach Annahme ab 6.7 (Versionsnummer nicht nachgelesen). Was der Kernel von CT 190 und das Profil von Docker zulassen, misst M-25 **vor der Baufreigabe der Stufen 0 und 1a** | **Pflicht ab 1a** für jeden Live-FFmpeg (E-28-04 (b)); Pflicht für Weg W in jedem Fall |
+| Anzeige in der Verwaltung, wenn die Sperre fehlt: «Eindämmung nicht verfügbar» mit Grund **und Folge** («Live-TV läuft nur im Original; Sender, die eine Umwandlung brauchen, sind nicht abspielbar»). Eine Wahl «trotzdem erlauben» gibt es nicht: Variante (c) von `12` F-1 und die Ausnahme A-13 sind nicht gewählt (entschieden am 28. November 2026, E-28-04 (b)). | ja | 1a |
 | Abgleich der FFmpeg-Fassung des Images mit bekannten Lücken bei jedem Release; Prüfung der Go-Abhängigkeiten auf bekannte Lücken in der CI | Betrieb und CI | 1 |
 
 **Wo die Hülle unter Regel 3 liegt.** Regel 3 erlaubt `os/exec` nur im Paket `transcode`. Daran ändert sich
@@ -1316,10 +1406,12 @@ Nr. 25). Die kleine Umgebung der Hülle enthält sie nie; sie werden auch nicht 
 **und schreiben:** Die Grenze der Dateigrösse verhindert nur das Verlängern einer Datei, nicht das
 Überschreiben innerhalb ihrer Grösse (Annahme zur Wirkung der Grenze, RT-01). Ein Angreifer könnte also
 `secret.key` lesen und in der Datenbank den Passwort-Hash des Eigentümers durch einen bekannten ersetzen. Darum
-ist die Vorgabe «kein Live-FFmpeg ohne Sperre», nicht «weiterlaufen und anzeigen». Mit der Sperre bleibt, dass
-FFmpeg rechnen und seine Ausgabe verfälschen kann. Die FFmpeg-Aufrufe der Dateiwiedergabe (Filme,
-Untertitel, Bilder, Probe der Bibliothek) laufen weiter ohne Hülle; das ist Bestand, nicht Teil dieses
-Konzepts, und steht in `12` als Empfehlung an den Bestand (RT-18).
+gilt «kein Live-FFmpeg ohne Sperre» (E-28-04 (b)), nicht «weiterlaufen und anzeigen». Mit der Sperre bleibt,
+dass FFmpeg rechnen und seine Ausgabe verfälschen kann. Die FFmpeg-Aufrufe der Dateiwiedergabe (Filme,
+Untertitel, Bilder, Probe der Bibliothek) laufen weiter ohne Dateisperre. Sie bekommen aber in Stufe 0 die
+kleine Umgebung ohne Geheimnisse und `RLIMIT_CORE 0` (entschieden am 28. November 2026, E-28-68 (b); RT-18):
+Die Umgebung des Servers erben sie dann nicht mehr. Die Datei `secret.key` könnten sie weiter lesen; die Hülle
+mit Dateisperre auch für die Bibliothek (Variante (c)) ist nicht gewählt.
 
 **Go-Parser.** Empfang, Verteilung, Sitzungspuffer und Aufnahme laufen als Go-Routinen im Serverprozess und
 verarbeiten Fremddaten. Heute gibt es ein Abfangen von Programmfehlern nur für HTTP-Anfragen und Jobs
@@ -1340,22 +1432,23 @@ verarbeiten Fremddaten. Heute gibt es ein Abfangen von Programmfehlern nur für 
 
 | Punkt | Festlegung |
 |---|---|
-| Form der Freigabe | je Quelle eine **Liste fester Ziele**. **Vorgabe: je Eintrag eine einzelne Adresse und ein einzelner Port.** Ein kleines Netz oder ein Portbereich geht nur mit einer zweiten Bestätigung, die ausschreibt, was es umfasst («14 Adressen, 4 Ports»), höchstens 16 Adressen (IPv4 /28, IPv6 /124) und 16 Ports, und **nie**, wenn das Netz das Standard-Gateway des Heimnetzes oder des Containers enthält (RT-05; soweit `12` nichts Strengeres festlegt). Fassung 3 erlaubte /24 und 64 Ports; das hätte in einem üblichen Heimnetz wieder jedes Gerät geöffnet. Ein Hostname wird beim Freigeben aufgelöst; die Adressen werden angezeigt, bestätigt und gespeichert. Ändert sich die Auflösung, ist das eine neue Freigabe mit Rückfrage. Kommt die Liste der Quelle nicht selbst von einem festen Ziel, sagt die Bestätigung wörtlich, dass der Anbieter der Liste diese Ziele ansprechen lassen kann. |
+| Form der Freigabe | je Quelle eine **Liste fester Ziele**. **Regel (von Marco bestätigt, E-28-59): je Eintrag eine einzelne Adresse und ein einzelner Port.** Ein kleines Netz oder ein Portbereich geht nur mit einer zweiten Bestätigung, die ausschreibt, was es umfasst («14 Adressen, 4 Ports»), höchstens 16 Adressen (IPv4 /28, IPv6 /124) und 16 Ports, und **nie**, wenn das Netz das Standard-Gateway des Heimnetzes oder des Containers enthält (RT-05; soweit `12` nichts Strengeres festlegt). Fassung 3 erlaubte /24 und 64 Ports; das hätte in einem üblichen Heimnetz wieder jedes Gerät geöffnet. Ein Hostname wird beim Freigeben aufgelöst; die Adressen werden angezeigt, bestätigt und gespeichert. Ändert sich die Auflösung, ist das eine neue Freigabe mit Rückfrage. Kommt die Liste der Quelle nicht selbst von einem festen Ziel, sagt die Bestätigung wörtlich, dass der Anbieter der Liste diese Ziele ansprechen lassen kann. |
 | Prüfung | im Dialer, für **jede** Verbindung der Quelle (Liste, Sender, Weiterleitung, Unterliste, Segment, Schlüssel): öffentlich geht; lokal nur innerhalb der festen Ziele dieser Quelle. |
 | Entzug eines festen Ziels; Quelle entfernt oder geändert | Laufende Verbindungen der Quelle enden nach Bestätigung des Administrators **innert 5 Sekunden**; eine laufende Aufnahme bekommt eine Lücke mit Grund (`12` SM-47). Das gilt für den Entzug eines Ziels oder Ursprungs ebenso wie für das Entfernen der Quelle und das Ändern ihrer Adresse oder Zugangsdaten (T-29, Abschnitt 5.3). Jede Quelle trägt eine Versionsnummer ihres Regelstands; der Empfänger prüft sie bei jedem Verbindungsaufbau und verbindet nie mit einem Stand, der nicht mehr in der Datenbank steht. |
 | Nie freigebbar | Loopback (`127.0.0.0/8`, `::1`), `0.0.0.0/8`, unspezifiziert, Link-Local (`169.254.0.0/16`, `fe80::/10`, darin die Metadaten-Adressen), die eigenen Adressen des Containers und die Netze seiner Schnittstellen als Ganzes (das Gateway des Container-Netzes nur als einzelnes Ziel mit einzelnem Port und eigener Warnung), im Netzmodus «host» die Adressen des Hosts, der Port des Weiterleiters. Wer einen Dienst auf dem Docker-Host einbindet, gibt dessen Adresse im Heimnetz frei, nicht Loopback. |
 | Sender aus einer Liste | erben die Freigabe nur, wenn ihr Ziel in den festen Zielen liegt. Sonst wird der Eintrag importiert, als «Ziel im Heimnetz nicht freigegeben» markiert und nie verbunden; der Import probiert keine Adresse aus. |
 | Verbindungsvorrat | ein eigener HTTP-Transport je Quelle und Regelstand; bei geänderter Regel wird er geschlossen. Kein gemeinsamer Vorrat zwischen Quellen, sonst nutzt eine Quelle «nur öffentlich» eine offene Verbindung einer freigegebenen. Das gebaute Muster trennt aus diesem Grund zwei Transporte (`netguard.go:93-111`). |
 | Bestehender ungeschützter Client | `netguard.Clients.For` (`netguard.go:118-128`) entscheidet mit einer eigenen Namensauflösung, getrennt von der Verbindung, und gibt einen Client ganz ohne Prüfung zurück. Für Live-TV wird er **nicht** verwendet. |
-| Adressfilter | `netguard` bekommt weitere nie öffentliche Präfixe (lokales NAT64, Teredo, `192.0.0.0/24`, `240.0.0.0/4`, die IPv4-übersetzte Form). Das wirkt auch für Radio und Podcasts und ist eine Verschärfung. Bekannte Restlücken bleiben benannt: weltweite IPv6-Adressen im Heimnetz, die öffentliche Adresse des eigenen Anschlusses. |
+| Adressfilter | `netguard` bekommt weitere nie öffentliche Präfixe (lokales NAT64, Teredo, `192.0.0.0/24`, `240.0.0.0/4`, die IPv4-übersetzte Form). Das wirkt auch für Radio und Podcasts und ist eine Verschärfung (entschieden am 28. November 2026, E-28-64 (a): für alle, mit Hinweis im Release-Text). Bekannte Restlücken bleiben benannt: weltweite IPv6-Adressen im Heimnetz, die öffentliche Adresse des eigenen Anschlusses. |
 | UDP, RTP, Multicast | immer lokale Quellen; das feste Ziel ist die Lausch-Adresse mit Port (und die Gruppe). `05`, Abschnitt 2.3. |
 | Logos, EPG-Bilder | immer nur öffentlich, nie über eine Freigabe (`09`, Abschnitt 9). |
+| EPG-Quellen im Heimnetz | erlaubt (entschieden am 28. November 2026, E-28-25 (a)): feste Ziele je EPG-Quelle wie bei Senderquellen, also je Eintrag eine einzelne Adresse mit Port, nie Loopback und nie der Server selbst. Es gelten dieselbe Prüfung im Dialer und dieselben nie freigebbaren Adressen. Das Schema der EPG-Quellen kommt in Stufe 2, gebaut wird die Freigabe in Stufe H. Die Ausnahme A-3 ist dafür auf EPG-Quellen erweitert (`02`, ADR 0046). |
 
 **Abgleich mit `02-grundsatzentscheide.md`:** Die Ausnahme A-3 sagt heute, die Freigabe gelte «nur für die
 eingetragene Quelle, nicht für Adressen, auf die sie weiterleitet oder verweist». Wörtlich genommen bräche
 das jede lokale HLS-Quelle (ihre Segmente sind «verwiesen»). Die festen Ziele lösen den Widerspruch: Ein
 Verweis ist erlaubt, wenn er **innerhalb** der bestätigten Ziele liegt, sonst nicht. A-3 ist entsprechend zu
-präzisieren.
+präzisieren und nach E-28-25 (a) auf EPG-Quellen zu erweitern.
 
 ### 10.10 Speicherorte (T-25)
 
@@ -1363,20 +1456,20 @@ präzisieren.
 |---|---|
 | Deckel über alle Sitzungspuffer | ab Werk der kleinere Wert aus 20 % des beim Einrichten freien Platzes und 50 GB (Annahme); einstellbar. |
 | Kürzen am Deckel | Ist der Deckel erreicht, kürzt der Server den grössten Puffer von hinten, aber keinen unter 5 Minuten (Annahme, `10` O-2). Reicht das nicht, bekommen neue Sitzungen keinen Puffer. |
-| Mindestreserve | je Speicherort, einstellbar. Ab Werk: Timeshift der grössere Wert aus 5 GB und 5 % des Datenträgers; Aufnahmen der grössere Wert aus 20 GB und 5 %; Ordner des Startpuffers 10 %. Unter der Reserve entstehen keine neuen Stücke und keine neuen Teile. |
+| Mindestreserve | je Speicherort, einstellbar. Ab Werk: Timeshift der grössere Wert aus 5 GB und 5 % des Datenträgers; Aufnahmen der grössere Wert aus 20 GB und 5 %. Für den Startpuffer gibt es keinen Ordner und keine Reserve (E-28-10 (b)). Unter der Reserve entstehen keine neuen Stücke und keine neuen Teile. |
 | Kein stilles Ausweichen | Fehlt ein Speicherort, schreibt der Server nirgends sonst hin. Sitzungen laufen ohne Zeitversatz weiter, Aufnahmen bekommen eine Lücke. |
 | Namen | Ordner und Dateien heissen nur nach Kennungen (ULID, Zahlen), nie nach Sender- oder Sendungstiteln. |
 | Rechte | Ordner 0700, Dateien 0600. |
 | Löschen | Datei für Datei über `paths.Remove` und leere Ordner über `paths.RemoveEmptyDir`: Diese beiden sind der einzige erlaubte Weg, löschen nie rekursiv und folgen keinem Symlink aus der Wurzel (`server/internal/paths/remove.go:9-13`; ein Lint verbietet das rekursive Löschen auf einer Wurzel). Die Namen kennt der Server aus seinem Verzeichnis; beim Start löscht er nur Dateien, deren Name seinem Muster entspricht, unter einer Wurzel mit eigener Markerdatei. Ein Symlink im Ordner bleibt unberührt. |
 | Marker und Art | Markerdatei mit zufälliger Kennung und der beim Einrichten erkannte Dateisystemtyp je Speicherort; geprüft vor jedem neuen Stück. |
-| Startpuffer in einem Ordner | Der Ring ist dann eine Datei fester Grösse je Sender in diesem Ordner. Stockt der Ordner, hat der Sender keinen schnellen Start; der Empfang läuft weiter. Die Verwaltung empfiehlt eine RAM-Disk und warnt bei einem Datenträger. |
+| Startpuffer in einem Ordner | entfällt auf Marcos Wort (E-28-10 (b), 28. November 2026): Der Ring liegt immer im Arbeitsspeicher des Servers. Die zweite Bauform des Rings (eine Datei fester Grösse je Sender) wird nicht gebaut. |
 
 ## 11. Verworfene Architekturen
 
 | Variante | Grund der Ablehnung |
 |---|---|
 | **FFmpeg als Dauerempfänger je Sender** (R3 H5) | Wiederverbindung als Blackbox ohne Rückmeldung; Adresse und Zugangsdaten in der Argumentliste; kein Netzschutz für nachgeladene Adressen; ein Prozess je Sender auch ohne Zuschauer. Dazu berichtete Langlaufprobleme (Annahme, M-12). |
-| **Gemeinsamer HLS-Segmentvorrat je Sender als Verteilung und Zeitversatz** | Der Vorrat reicht so weit zurück wie der älteste Zuschauer: nach dem Wortlaut von Auftrag 16 ein gemeinsamer Puffer; «beim Umschalten löschen» wäre nicht erfüllt. Als Speicherform des Zeitversatzes steht die mildere Variante «einmal geschriebene Stücke mit Referenzliste» als Frage F-8. |
+| **Gemeinsamer HLS-Segmentvorrat je Sender als Verteilung und Zeitversatz** | Der Vorrat reicht so weit zurück wie der älteste Zuschauer: nach dem Wortlaut von Auftrag 16 ein gemeinsamer Puffer; «beim Umschalten löschen» wäre nicht erfüllt. Als Speicherform des Zeitversatzes stand die mildere Variante «einmal geschriebene Stücke mit Referenzliste» zur Wahl (F-8 (b)); du hast die eigene Kopie je Sitzung gewählt (E-28-36 (a)). |
 | **Zeitversatz nach der Umwandlung** | Vergangenheit bleibt in alter Qualität und Tonspur; die Umwandlung müsste in der Pause weiterlaufen. |
 | **Externe Vermittlungssoftware** (Dispatcharr, Threadfin, TVHeadend) | durch Auftrag und Leitplanken ausgeschlossen. |
 | **MediaMTX oder go2rtc im Container** | zweiter Serverprozess; ihr Kernnutzen wird nur für RTSP und RTMP gebraucht, dafür genügen ihre Bibliotheken (F-1). |
@@ -1389,6 +1482,10 @@ präzisieren.
 | **Sitzungspuffer von 60 Sekunden ohne Timeshift-Recht** (Fassung 1) | im Player pausier- und rückspulbar: das Recht wäre nur in der Oberfläche durchgesetzt (RA-08). |
 | **Push-Kanal (SSE, WebSocket) für Zustände** | neuer Mechanismus ohne zwingenden Nutzen in der ersten Stufe (T-23). |
 | **Aufnahme über die Sitzung eines Zuschauers** | vom Auftrag ausgeschlossen (8.1). |
+| **Wählbarer Speicherort für den Startpuffer** (RAM-Disk oder Ordner; Vorgabe der Fassung 4) | nicht gewählt (E-28-10 (b)): zwei Bauformen des Rings, auf einer Platte viel Schreiblast ohne Nutzen. Abweichung vom Auftrag auf Marcos Wort zu LTV-019 Punkt 1. |
+| **Nichts je Quelle** (Vorgabe der Fassung 4) und **Verbindungszahl je Quelle** | nicht gewählt (E-28-02 (b)): Es gilt der eine Schalter «Vorladen für Sender dieser Quelle». |
+| **Ein laufender Dauersender weicht niemandem** (Vorgabe der Fassung 4) | nicht gewählt (E-28-30 (a)): Zuschauer und Aufnahmen gehen einem ungeschauten Dauersender vor. |
+| **Umwandlung ohne Sperre, «trotzdem erlauben»** (Ausnahme A-13) | nicht gewählt (E-28-04 (b)): ohne Sperre keine Live-Umwandlung. |
 
 ## 12. Risiken, offene Punkte, Fragen
 
@@ -1398,21 +1495,21 @@ präzisieren.
 |---|---|---|---|
 | Der Direktweg greift bei deinen Sendern selten (Zeilensprung, MP2, MPEG-2) | wenige gleichzeitige Zuschauer im Browser (Abschnitt 7.6) | M-2 **vor der Baufreigabe der Stufe 1**; Ton-Umwandlung als billiger Weg; nach M-6 Durchreichen des Zeilensprungs als Wahl | M-2, M-6, M-8 |
 | Safari und iPhone: Startregel und Apples Vorgaben für Live-Listen | Ein Player soll nicht näher als drei Zieldauern am Listenende beginnen (belegt, RFC 8216); Apple verlangt mindestens sechs Segmente je Live-Liste (belegt). Kurze Listen sind eine bewusste Abweichung; die Zielwerte der Fälle 1 und 2 sind dort vom Aufbau her gefährdet | M-5 mit Listen von einem, drei und sechs Segmenten; längerer Anlauf und längere Liste für diese Clients; hls.js auf dem iPhone als Ausweg (`05` Abschnitt 4.3) | M-5 |
-| Für Safari, iPhone und iPad gibt es kein Testgerät (Entscheid 2 in `docs/planning/04-entscheidungen.md`, laut `17` H-8) | M-5 kann nicht laufen; alle Aussagen zu diesen Clients bleiben Annahmen oder Belege aus Dokumenten, keine Messung | Diese Clients sind **vorgesehen wie die übrigen Browser, aber ungeprüft, solange kein Gerät da ist.** Ob ein Gerät beschafft wird oder du auf die Zusage verzichtest, ist `20` E-28-12; entschieden ist es nicht. Die Baufreigabe der Stufe 1 hängt für Chrome und Firefox an M-3, nicht an M-5 (`17` O-11). | M-5 |
+| Für Safari, iPhone und iPad gibt es kein Testgerät (Entscheid 2 in `docs/planning/04-entscheidungen.md`, laut `17` H-8) | M-5 kann nicht laufen; alle Aussagen zu diesen Clients bleiben Annahmen oder Belege aus Dokumenten, keine Messung | Diese Clients werden **gebaut wie die übrigen Browser, aber nicht geprüft und nicht zugesagt** (entschieden am 28. November 2026, E-28-12 (b)); der Release-Text sagt es. V-3 und M-5 sind keine Voraussetzung mehr und werden nachgeholt, wenn ein Gerät da ist. Die Baufreigabe der Stufe 1 hängt für Chrome und Firefox an M-3, nicht an M-5 (`17` O-11). | M-5 |
 | Der Direktweg im Browser ist enger als gedacht (schlanker Bau von hls.js) | Sender mit AC-3, E-AC-3, LATM brauchen im Browser immer eine Ton-Umwandlung, Sender mit HEVC eine Bild-Umwandlung | Ton-Umwandlung ist billig (7.6); voller Bau als eigener Teil nur des Live-Players, falls M-2 viele solche Sender zeigt (O-22) | M-2, M-3, M-8 |
 | Quellen kennzeichnen Keyframes nicht oder senden Bildparameter nur selten | kein Start am Keyframe, langes Umschalten | Erkennung in Stufen; Rückfall «Strom normalisieren» über FFmpeg mit Pipes (O-2) | M-2 |
 | Zielwert «noch nicht empfangen unter 3 Sekunden» hängt an der Bildgruppen-Länge der Quelle | bei Quellen mit 4 Sekunden und mehr nicht erreichbar | offen benennen (`05`, Abschnitt 7); Länge je Sender messen und zeigen | M-1, M-2, M-21 |
-| Unbekanntes Verbindungslimit des Anbieters (LTV-017), ohne Einstellung je Quelle | vorsorgliche Verbindungen stören laufende; bei Anbietern, die die ältere Verbindung trennen, stockt ein Bild einmal, bevor der Server es gelernt hat, und nach jedem Neustart wieder | Regeln in 5.3 (Muster A und B, Ruhen des vorsorglichen Empfangs, Ein-Strom-Betrieb, Leiter erst nach 60 Sekunden zurück); Hinweis «Vorladen global ausschalten»; Entscheid F-3 | **M-26 vor der Baufreigabe der Stufe 1**, M-17 |
-| Anbieter verhält sich anders als die drei erwarteten Muster (lehnt ab, trennt die ältere, gibt verzögert frei) | die Regeln aus 5.3 greifen nicht oder zu spät | M-26 misst deine Anbieter in Stufe V; der einzige Rückfall ist F-3 (b) oder (c) | M-26 |
-| Dauersender belegen nach der Vorgabe alle Eingangsströme (F-4 (b)) | niemand kann einen weiteren Sender schauen oder aufnehmen | Warnung beim Einstellen der Strategie; Obergrenze anheben; Entscheid F-4 | M-13 |
+| Unbekanntes Verbindungslimit des Anbieters (LTV-017) | Bei einer Quelle mit eingeschaltetem Schalter stören vorsorgliche Verbindungen laufende; bei Anbietern, die die ältere Verbindung trennen, stockt ein Bild einmal, bevor der Server es gelernt hat, und nach jedem Neustart wieder | Schalter «Vorladen für Sender dieser Quelle», ab Werk aus (E-28-02 (b), E-28-29 (b)); als Sicherheitsnetz die Regeln in 5.3 (Muster A und B, Ruhen des vorsorglichen Empfangs, Ein-Strom-Betrieb, Leiter erst nach 60 Sekunden zurück); Hinweis bei der Quelle | **M-26 vor der Baufreigabe der Stufe 1**, M-17 |
+| Anbieter verhält sich anders als die drei erwarteten Muster (lehnt ab, trennt die ältere, gibt verzögert frei) | die Regeln aus 5.3 greifen nicht oder zu spät | M-26 misst deine Anbieter in Stufe V; der Rückfall ist, den Schalter dieser Quelle aus zu lassen (Werkszustand) | M-26 |
+| Dauersender belegen alle Eingangsströme | Ein Zuschauer oder eine Aufnahme stellt den zuletzt gestarteten Dauersender ohne Abnehmer zurück (E-28-30 (a)): Der Dauerempfang hat Lücken, und der schnelle Wechsel auf diesen Sender fehlt, bis er wiederkommt | Warnung beim Einstellen der Strategie; Obergrenze anheben; Anzeige «zurückgestellt» mit Grund; Meldung nach E-28-32 (A) | M-13 |
 | Sender mit sehr langen Bildgruppen (Segmente über 10 Sekunden) | ohne Sitzungspuffer nur über eine Bild-Umwandlung abspielbar; langsamer Start | Ring bis 30 Sekunden (T-7); Kennzeichnung in der Verwaltung; mit Stufe 4 der Sitzungspuffer | M-2 (Verteilung der Bildgruppen), M-3, M-4 |
-| Untertitel fehlen bis Stufe E im Browser ganz und für Teletext überall | LTV-004 in diesem Punkt bis dahin nicht erfüllt | Stufe E; Varianten in F-15 | M-2, M-24 |
-| Sitzungspuffer schreibt für jeden Zuschauer mit Recht dauernd (LTV-007) | 20 Zuschauer desselben Senders schreiben zwanzigmal dasselbe (Rechnung in F-8) | Deckel und Höchstdauer; ohne Recht kein Plattenpuffer; Entscheid F-8 | M-14 |
-| Ohne Sperre des Prozesses kann Schadcode in FFmpeg die Geheimnisse des Servers lesen und die Datenbank überschreiben | Zugangsdaten aller Anbieter offen; Übernahme des Eigentümer-Kontos möglich (10.8) | T-27: **ohne wirksame Sperre kein Live-FFmpeg** (Vorgabe); dann nur der Direktweg. «Trotzdem erlauben» nur als Variante von `12` F-1 | **M-25 vor der Baufreigabe der Stufen 0 und 1a** |
-| Der Host kann die Sperre nicht (älterer Kernel, Profil des Containers) | keine Umwandlung für Live-TV: Sender mit Zeilensprung, MPEG-2, MP2 oder AC-3 sind im Browser nicht abspielbar | Anzeige mit Folge; Entscheid `12` F-1 | M-25 |
+| Untertitel fehlen bis Stufe E im Browser ganz und für Teletext überall | LTV-004 in diesem Punkt bis dahin nicht erfüllt | Stufe E; Teletext nach WebVTT schon vor Stufe 1a, falls V-1 vor allem Teletext zeigt (E-28-56) | M-2, M-24 |
+| Sitzungspuffer schreibt für jeden Zuschauer mit Recht dauernd (LTV-007) | 20 Zuschauer desselben Senders schreiben zwanzigmal dasselbe (Rechnung in F-8) | Deckel und Höchstdauer; ohne Recht kein Plattenpuffer; die eigene Kopie je Sitzung ist entschieden (E-28-36 (a)) | M-14 |
+| Ohne Sperre des Prozesses kann Schadcode in FFmpeg die Geheimnisse des Servers lesen und die Datenbank überschreiben | Zugangsdaten aller Anbieter offen; Übernahme des Eigentümer-Kontos möglich (10.8) | T-27: **ohne wirksame Sperre kein Live-FFmpeg** (entschieden, E-28-04 (b)); dann nur der Direktweg. «Trotzdem erlauben» ist nicht gewählt | **M-25 vor der Baufreigabe der Stufen 0 und 1a** |
+| Der Host kann die Sperre nicht (älterer Kernel, Profil des Containers) | keine Umwandlung für Live-TV: Sender mit Zeilensprung, MPEG-2, MP2 oder AC-3 sind im Browser nicht abspielbar | Anzeige mit Folge; es bleibt dabei (E-28-04 (b)) | M-25 |
 | TS-Segmente spielen nicht auf allen Clients gleich (HEVC, AC-3, Überlauf, Diskontinuität) | Umwandlung, wo sie nicht nötig wäre, oder Abbrüche | Segmentierer als eine austauschbare Stelle; Rückfall fMP4 über FFmpeg je Sitzung (Kosten in Abschnitt 7.6) | M-3, M-4, M-5 |
 | Nahtloses Spulen mit Umwandlung über mehrere FFmpeg-Läufe gelingt mit TS nicht | sichtbare Sprünge beim Zurückspulen mit Umwandlung | Rückfall in `05`, Abschnitt 4.5 | M-9 |
-| Weg W ist nicht belegbar dicht | DASH und HLS mit fMP4 fehlen (Abstrich an LTV-003) | eigene Stufe W; Alternative «Go liest selbst»; sonst Frage an dich (F-13) | M-10 |
+| Weg W ist nicht belegbar dicht | DASH und HLS mit fMP4 fehlen (Abstrich an LTV-003) | eigene Stufe W, nur mit Sperre (E-28-55 (a)); «Go liest selbst» erst, wenn V-1 solche Quellen zeigt (E-28-55 (b)) | M-10 |
 | Deinterlacing auf der Referenzhardware zu teuer | wenige gleichzeitige Zuschauer bei Sendern mit Zeilensprung | Filter der GPU; Budgetkosten nach Messung | M-6, M-8 |
 | Arbeitsspeicher: viele dauerhafte Sender | 100 HD-Sender brauchen rund 1,5 GB für die Ringe, bei langen Bildgruppen bis zum Doppelten (`05` Abschnitt 3.6) | Byte-Budget mit Reservierung aus dem Arbeitsspeicher abgeleitet; Ablehnung statt Wachstum; Ringe ausserhalb der Speicherverwaltung von Go | M-13 |
 | Der Herzschlag fällt im Hintergrund oder bei Bildübertragung aus | Sitzung endet nach 60 Sekunden | messen; sonst Ausnahme für diese Lage | M-5 |
@@ -1431,33 +1528,33 @@ präzisieren.
 | O-5 | Teletext-Untertitel nach WebVTT. | Stufe E (`18` 4.12) |
 | O-6 | entfällt; ersetzt durch F-8. | – |
 | O-7 | Schnittstelle des Umwandlungs-Managers für Live (reservieren, umbuchen, freigeben; Anteil für Live) ohne Änderung an den Regeln der Dateiwiedergabe; Nachweis über die bestehenden Tests. | Bau |
-| O-8 | Grösse des EPG und Sicherung: `09` F-1. | `07`, `09` |
-| O-9 | Laufende und geplante Aufnahmen beim Entzug des Aufnahme-Rechts: `03` F-7. | `11` |
+| O-8 | Grösse des EPG und Sicherung: entschieden am 28. November 2026 (E-28-24 (a); `09` F-1): eigene Datei, nicht in der Sicherung. | `07`, `09` |
+| O-9 | Laufende und geplante Aufnahmen beim Entzug des Aufnahme-Rechts: entschieden am 28. November 2026 (E-28-41 (a); `03` F-7): Planungen ruhen, eine laufende Aufnahme endet. | `11` |
 | O-10 | Zusatzdatei für den Netzmodus «host»: Zusammenspiel mit dem veröffentlichten Port, den Proxys und der HTTPS-Variante. | `15`, Bau |
 | O-11 | Mehrere Programme in einem Strom (Multicast): je Sender ein eigener Socket auf derselben Gruppe. | `05` |
-| O-12 | Grenze gleichzeitiger Aufnahmen: `15` F-21. | `11`, `13` |
+| O-12 | Grenze gleichzeitiger Aufnahmen: entschieden am 28. November 2026 (E-28-49 (B); `15` F-21): einstellbare Höchstzahl, ab Werk «keine Grenze» (8.5, 14.4). | `11`, `13` |
 | O-13 | Neue ADR (nächste freie Nummer 0046; vergibt der Bau): Ausnahme vom Nicht-Ziel, Empfang und Verteilung, Fortgeltung von ADR 0025 mit Weg W, feste Ziele im Heimnetz, Eindämmung von FFmpeg. | `21` |
-| O-21 | Ersetzen die Codec-Helfer von `mediacommon` die eigene Erkennung der Bildparameter, falls die Bibliothek mit F-1 (a) kommt? | Bau |
-| O-22 | Voller Bau von hls.js für Live-TV. Vorgabe: **nein**; AC-3 und HEVC gehen im Browser in die Umwandlung. Der volle Bau (als eigener Teil, den nur der Live-Player lädt) käme in Frage, wenn M-2 viele Sender mit AC-3 oder HEVC zeigt; er hilft bei E-AC-3 und LATM nicht. Vorher messen: Grösse des zusätzlichen Teils, HEVC und AC-3 in TS je Browser, Untertitel im Bildstrom im schlanken Bau (M-3). | `16` |
+| O-21 | Ersetzen die Codec-Helfer von `mediacommon` die eigene Erkennung der Bildparameter, sobald die Bibliothek mit Stufe L kommt (E-28-54 (a))? | Bau |
+| O-22 | Voller Bau von hls.js für Live-TV. Stand: **nein** (E-28-56 (d) ist nicht gewählt); AC-3 und HEVC gehen im Browser in die Umwandlung. Der volle Bau (als eigener Teil, den nur der Live-Player lädt) käme in Frage, wenn M-2 viele Sender mit AC-3 oder HEVC zeigt; er hilft bei E-AC-3 und LATM nicht. Vorher messen: Grösse des zusätzlichen Teils, HEVC und AC-3 in TS je Browser, Untertitel im Bildstrom im schlanken Bau (M-3). | `16` |
 | O-23 | Einstellung «Zeilensprung im Browser durchreichen» nach M-6. | `13`, `15` |
-| O-24 | Folgeänderungen in anderen Dateien: Präzisierung von A-3 und neue Ausnahme für den Netzmodus «host» in `02-grundsatzentscheide.md`; in `03-fachkonzept.md` DASH aus Stufe 3 in Stufe W; in `15-administration.md` die Freigabe im Heimnetz als feste Ziele statt als Schalter, die Kopfzeilen-Maskierung (LA-03). Der Schalter je Quelle aus Fassung 3 entfällt in der Vorgabe; die vollständige Liste der Folgeänderungen aus Fassung 4 steht in Abschnitt 15.3. | `02`, `03`, `15` |
+| O-24 | Folgeänderungen in anderen Dateien: Präzisierung von A-3 und neue Ausnahme für den Netzmodus «host» in `02-grundsatzentscheide.md`; in `03-fachkonzept.md` DASH aus Stufe 3 in Stufe W; in `15-administration.md` die Freigabe im Heimnetz als feste Ziele statt als Schalter, die Kopfzeilen-Maskierung (LA-03). Der Schalter je Quelle aus Fassung 3 gilt seit dem 28. November 2026 wieder (E-28-02 (b)); die Folgeänderungen aus Fassung 4 stehen in Abschnitt 15.3, die aus Fassung 5 in Abschnitt 15.4. | `02`, `03`, `15` |
 | O-25 | Herzschlag im Browser-Tab im Hintergrund und bei Bildübertragung auf ein anderes Gerät: Regel der 60 Sekunden gilt ohne Ausnahme, bis M-3 und M-5 das Verhalten zeigen (10.3). | `16`, `17` |
 | O-26 | Zusatz zu Regel 3 in `CLAUDE.md`: Die Hülle in `internal/transcode` darf sich durch FFmpeg ersetzen (10.8). | `21` |
 | O-27 | Landlock im Go-Code: über `golang.org/x/sys/unix` (schon Abhängigkeit) oder die Bibliothek `go-landlock` (MIT, belegt). In jedem Fall hart setzen, nie «so gut es geht» (`12` O-2). | Bau |
-| O-29 | Fire TV: Läuft die Android-TV-App auf Fire OS, und was bräuchte sie (`05`, Abschnitt 4.3)? Berücksichtigt, nicht zugesagt; kein Gerät. | `16`, `20` E-28-60 |
+| O-29 | entfällt auf Marcos Wort (E-28-60 (b), 28. November 2026): Fire TV bleibt Nicht-Ziel und wird nicht betrachtet; es gibt keine Prüfung auf Fire OS. | – |
 | O-30 | Prüfung der Anmeldung an der Schnittstelle einer Xtream-Quelle, um «Zugang falsch» von «Verbindung abgelehnt» zu trennen (5.3): welche Antwort als «angemeldet» gilt. Verbindungszahlen der Antwort werden nie gelesen. | Bau, `12` |
 | O-31 | Speichergrenze der Go-Laufzeit (`GOMEMLIMIT`): Wert, Zusammenspiel mit dem Radio und mit einer Grenze, die der Betreiber selbst setzt (8.1). | Bau, `13` |
-| O-32 | Die Muster A und B (5.3) stehen nur im Arbeitsspeicher; nach jedem Neustart lernt der Server sie neu. Ob sie über einen Neustart gemerkt werden sollen, hängt an F-3: Ein gespeicherter Zustand je Quelle wäre nahe an einem verwalteten Limit. | `20` E-28-69 |
+| O-32 | Die Muster A und B (5.3) stehen nur im Arbeitsspeicher; nach jedem Neustart lernt der Server sie neu. Entschieden am 28. November 2026 (E-28-69 (a)): Sie werden nicht über einen Neustart gemerkt. Dauerhaft gespeichert ist je Quelle nur der Schalter «Vorladen für Sender dieser Quelle» (E-28-02 (b)). | – |
 
 (O-14 bis O-20 und O-28 stehen in `05`, Abschnitt 10.2; die Zählung geht hier mit O-29 weiter.)
 
-### 12.3 Fragen an dich
+### 12.3 Fragen an dich (alle entschieden am 28. November 2026)
 
-Nur echte Weichen. Jede nennt Varianten und Folgen und am Ende **getrennt** zwei Dinge: die **geltende Vorgabe**,
-also was ohne deine Antwort gebaut wird (wortlauttreu zu deinem Auftrag, oder mit dem Vermerk, was bis wann
-nicht erfüllt ist), und meine **Empfehlung**, die erst mit deiner Antwort gilt. F-1 bis F-6 stammen aus
-Fassung 1, F-7 bis F-13 aus Fassung 2, F-14 aus Fassung 3, F-15 aus Fassung 4. In Fassung 4 neu gefasst: F-3,
-F-4, F-9. Die Nummern in `20` stehen hinter dem Titel.
+Du hast alle fünfzehn Fragen dieses Abschnitts am 28. November 2026 entschieden. Jede steht hier weiter mit
+ihren Varianten und Folgen, damit nachlesbar bleibt, was zur Wahl stand; am Ende steht **Entschieden** mit
+deiner Antwort und der Nummer in `20`. Eine nicht gewählte Variante bleibt als verworfene Variante stehen.
+F-1 bis F-6 stammen aus Fassung 1, F-7 bis F-13 aus Fassung 2, F-14 aus Fassung 3, F-15 aus Fassung 4. In
+Fassung 4 neu gefasst: F-3, F-4, F-9. Die Nummern in `20` stehen hinter dem Titel.
 
 **F-1 · RTSP und RTMP: mit neuen Go-Bibliotheken oder mit einer Ausnahme für FFmpeg?** → `20` E-28-54
 LTV-003 verlangt beide Protokolle. Go spricht sie nicht von Haus aus.
@@ -1471,13 +1568,13 @@ LTV-003 verlangt beide Protokolle. Go spricht sie nicht von Haus aus.
   FFmpeg an eine Adresse weiterleiten, die Go nicht geprüft hat (widerspricht dem Wortlaut von Auftrag 10.3).
 - **(c) Später.** Bis dahin fehlt dieser Teil von LTV-003.
 
-**Geltende Vorgabe bis zu deiner Antwort:** (a). Sie erfüllt LTV-003 ohne neue Ausnahme von einer bestehenden
-Regel. **Empfehlung:** (a), in der späten Stufe L.
+**Entschieden am 28. November 2026 (E-28-54): (a),** in der späten Stufe L. Sie erfüllt LTV-003 ohne neue
+Ausnahme von einer bestehenden Regel.
 
 **F-2 · Speicherort des technischen Startpuffers.** → `20` E-28-10
 LTV-019 verlangt einen einstellbaren Speicherort auch für den kurzfristigen Streampuffer.
 
-- **(a) Wortlauttreu (Vorgabe in diesem Dokument):** Der Administrator wählt «Arbeitsspeicher des Servers»
+- **(a) Wortlauttreu (Vorgabe der Fassung 4, nicht gewählt):** Der Administrator wählt «Arbeitsspeicher des Servers»
   (ab Werk), eine RAM-Disk oder einen anderen Ordner. Folge: Der Ring braucht zwei Bauformen (Speicher und
   Datei). Auf einer SSD wären das bei 20 dauerhaft empfangenen Sendern rund 1,7 TB Schreiblast je Tag
   (20 × 1 MB/s × 86'400 s) ohne Nutzen; auf einer HDD oder einem Netzspeicher wird das Umschalten langsamer
@@ -1485,13 +1582,15 @@ LTV-019 verlangt einen einstellbaren Speicherort auch für den kurzfristigen Str
 - **(b) Nur Arbeitsspeicher.** Einstellbar ist nur die Grösse. Das ist eine **Abweichung** vom Wortlaut von
   LTV-019 (LTV-019.01, .04). Folge: eine Bauform, kein Fehlgriff möglich.
 
-**Geltende Vorgabe bis zu deiner Antwort (wortlauttreu):** (a). **Empfehlung:** (b). Die Wahl des Speicherorts
-bleibt für Timeshift und Aufnahmen, wo sie etwas bewirkt.
+**Entschieden am 28. November 2026 (E-28-10): (b).** Der Startpuffer liegt immer im Arbeitsspeicher des
+Servers; einstellbar ist seine Grösse. Die Ortswahl und die zweite Bauform des Rings entfallen. Das ist eine
+**Abweichung vom Auftrag auf Marcos Wort (E-28-10, 28. November 2026)** zu LTV-019 Punkt 1. Die Wahl des
+Speicherorts bleibt für Timeshift und Aufnahmen, wo sie etwas bewirkt.
 
 **F-3 · Verbindungen beim Anbieter: bleibt es bei «nichts je Quelle»?** → `20` E-28-02 (dort mit E-28-29 zu einer Frage zusammengeführt)
 LTV-017 schliesst eine Verwaltung von Anbieterlimits aus, und die Leitplanken des Konzepts verbieten auch ein
-vom Administrator eingetragenes Limit als Konfliktregel. Der Entwurf arbeitet deshalb ohne jede Einstellung je
-Quelle: Er beobachtet, ob eine Quelle eine weitere Verbindung ablehnt oder die ältere trennt, lässt dann
+vom Administrator eingetragenes Limit als Konfliktregel. Fassung 4 arbeitete deshalb ohne jede Einstellung je
+Quelle: Der Server beobachtet, ob eine Quelle eine weitere Verbindung ablehnt oder die ältere trennt, lässt dann
 vorsorglichen Empfang für diese Quelle ruhen und hält dort nötigenfalls nur einen Strom (Abschnitt 5.3). Was
 er **nicht** kann: es vor dem ersten Vorfall wissen.
 
@@ -1505,15 +1604,18 @@ er **nicht** kann: es vor dem ersten Vorfall wissen.
   Administrator nimmt eine einzelne knappe Quelle vom vorsorglichen Empfang aus, die anderen behalten ihn; kein
   Stocken beim Lernen. In der Sache unterscheidet der Schalter Zugänge mit einer von Zugängen mit mehreren
   Verbindungen; das Gesamtreview wertet ihn deshalb als Verbindungskontingent je Anbieter (RG-03). Er
-  **berührt LTV-017** und kann nur von dir kommen. Er bräuchte eine Spalte, ein Feld der API und eine Zeile in
-  der Verwaltung.
+  **berührt LTV-017** und konnte nur von dir kommen. Er braucht eine Spalte (`live_sources.preload_enabled`),
+  ein Feld der API (`preloadEnabled`) und eine Zeile in der Verwaltung (LA-02, LA-03).
 - **(c) Zusätzlich eine Verbindungszahl je Quelle** «höchstens N gleichzeitige Empfänge» (leer heisst
   unbegrenzt). Keine Abos, keine Laufzeiten, keine Verteilung auf mehrere Zugänge. Folge: Der Server lehnt
   klar ab, bevor etwas gestört wird, und Aufnahmen können Plätze reservieren. Das **ändert LTV-017**.
 
-**Geltende Vorgabe bis zu deiner Antwort (wortlauttreu):** (a). **Empfehlung:** (b), weil ein Haushalt mit
-einem knappen und einem grosszügigen Zugang sonst für beide auf das Vorladen verzichten muss; (c) nur, wenn dir
-Reservierungen für Aufnahmen wichtig sind.
+**Entschieden am 28. November 2026 (E-28-02): (b).** Je Quelle gibt es den einen Schalter «Vorladen für Sender
+dieser Quelle»; ab Werk ist er aus (F-9). Ein Haushalt mit einem knappen und einem grosszügigen Zugang muss so
+nicht für beide auf das Vorladen verzichten. Das ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-02,
+28. November 2026)** zu LTV-017; im Übrigen gilt LTV-017 weiter. (a) und (c) sind nicht gewählt: Eine Zahl je
+Quelle, ein Verbindungslimit oder eine Reservierung gibt es nicht. Die Laufzeitregel aus 5.3 bleibt als
+Sicherheitsnetz.
 
 **F-4 · Vorrang: Dauerempfang gegen neue Zuschauer und Aufnahmen.** → `20` E-28-30
 LTV-002 verlangt permanenten Empfang «unabhängig davon, ob jemand zuschaut». Die Obergrenze der Eingangsströme
@@ -1533,7 +1635,10 @@ In beiden Varianten gleich: «Zurückgestellt» gibt es für einen Dauersender, 
 (b) behält ein laufender Dauersender seine Verbindung gegen jeden neuen Abnehmer; bei (a) gibt er sie an
 Zuschauer und Aufnahmen ab.
 
-**Geltende Vorgabe bis zu deiner Antwort (wortlauttreu):** (b). **Empfehlung:** (a).
+**Entschieden am 28. November 2026 (E-28-30): (a).** Ein Dauersender ohne Abnehmer wird für einen Zuschauer
+oder eine Aufnahme zurückgestellt und kommt von selbst wieder. Ein Dauersender mit Abnehmer weicht nie; einem
+Vorladen weicht ein Dauersender nie. Das ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-30,
+28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos. (b) ist nicht gewählt.
 
 **F-5 · Vorrang: beginnende Aufnahme gegen Wiedergaben.** → `20` E-28-40
 Verfeinert `03` F-4. Eine geplante Aufnahme beginnt, die Obergrenze der Eingangsströme ist durch Zuschauer auf
@@ -1545,11 +1650,11 @@ anderen Sendern erreicht.
 - **(b) Die Aufnahme verdrängt** die jüngste Wiedergabe auf einem anderen Sender.
 - **(c) Wer zuerst kommt.**
 
-Dazu gehört: Nach der Vorgabe zu F-4 weicht auch ein laufender Dauersender der Aufnahme nicht. Die
-Reservierung hält deshalb nur Plätze frei, die bis zum Beginn frei werden.
+Dazu gehört: Nach deiner Antwort zu F-4 weicht ein laufender Dauersender ohne Abnehmer der Aufnahme. Die
+Reservierung muss deshalb nur gegen weitere Zuschauer auf anderen Sendern einen Platz freihalten.
 
-**Geltende Vorgabe bis zu deiner Antwort (wortlauttreu, LTV-002.10 schützt laufende Wiedergaben):** (a).
-**Empfehlung:** (a) (entspricht `03` F-4 (a), mit Reservierung).
+**Entschieden am 28. November 2026 (E-28-40): (a).** LTV-002.10 schützt laufende Wiedergaben (entspricht `03`
+F-4 (a), mit Reservierung).
 
 **F-6 · Update, während eine Aufnahme läuft.** → `20` E-28-48
 
@@ -1557,8 +1662,8 @@ Reservierung hält deshalb nur Plätze frei, die bis zum Beginn frei werden.
 - **(b) Sperren,** bis keine Aufnahme läuft.
 - **(c) Nichts tun** wie heute.
 
-**Geltende Vorgabe bis zu deiner Antwort:** (a). **Empfehlung:** (a). (b) kann Sicherheitsupdates bei
-Serienaufnahmen über Tage blockieren.
+**Entschieden am 28. November 2026 (E-28-48): (a).** (b) kann Sicherheitsupdates bei Serienaufnahmen über Tage
+blockieren.
 
 **F-7 · Wo liegt die Rückspulgrenze einer Sitzung?** → `20` E-28-35
 LTV-007: «Ein Benutzer kann nicht auf Inhalte zurückspulen, die vor seinem Einschalten ausgestrahlt wurden.»
@@ -1568,7 +1673,7 @@ Tastendruck (bei 2 Sekunden je Bildgruppe bis 4 Sekunden; hart begrenzt durch di
 auf 15 Sekunden, bei Sendern mit langen Bildgruppen auf höchstens 30). Ohne Anlauf gäbe es
 kein sofortiges Bild.
 
-- **(a) Grenze am Tastendruck (Vorgabe in diesem Dokument, wortlauttreu).** Der Anlauf wird einmal gezeigt.
+- **(a) Grenze am Tastendruck (gewählt, wortlauttreu).** Der Anlauf wird einmal gezeigt.
   Sobald die Liste Segmente nach dem Tastendruck enthält, spätestens nach einer Ringlänge (15 bis 30 Sekunden),
   fallen die Segmente des Anlaufs heraus und sind nicht mehr abrufbar; die Zeitleiste beginnt beim Tastendruck. Ehrliche Grenze: In
   diesen ersten Sekunden kann ein Player den Anlauf aus seinem eigenen Speicher noch einmal zeigen; der Server
@@ -1580,7 +1685,7 @@ Dazu gehört: Braucht Safari für einen schnellen Start einen längeren Anlauf (
 älteres erstes Bild, verschiebt aber die Grenze nicht; bei (b) wüchse der rückspulbare Teil vor dem
 Tastendruck.
 
-**Geltende Vorgabe bis zu deiner Antwort (wortlauttreu):** (a). **Empfehlung:** (a).
+**Entschieden am 28. November 2026 (E-28-35): (a).**
 
 **F-8 · Speicherform des persönlichen Zeitversatzes.** → `20` E-28-36
 LTV-007 verlangt «jeder Zuschauer besitzt seinen eigenen Timeshift-Puffer»; Auftrag 16 schliesst «gemeinsame
@@ -1595,7 +1700,7 @@ Timeshift-Puffer» aus. Rechnung bei 8 Mbit/s (1 MB je Sekunde, 3,6 GB je Stunde
 
 Schauen die Zuschauer **verschiedene** Sender, sind beide Formen gleich teuer.
 
-- **(a) Eigene Kopie je Sitzung (Vorgabe in diesem Dokument, wortlauttreu).** Einfach und robust: Jeder Puffer
+- **(a) Eigene Kopie je Sitzung (gewählt, wortlauttreu).** Einfach und robust: Jeder Puffer
   gehört einer Sitzung und wird mit ihr gelöscht. Für einen Haushalt mit bis zu fünf Zuschauern tragbar; für
   zwanzig Zuschauer desselben Senders die zwanzigfache Kopie.
 - **(b) Einmal geschriebene Stücke je Sender, je Sitzung eine Referenzliste.** Jeder Zuschauer sieht nur
@@ -1609,9 +1714,8 @@ Schauen die Zuschauer **verschiedene** Sender, sind beide Formen gleich teuer.
 - **(c) Eigene Kopie, dazu eine Obergrenze gleichzeitiger Sitzungen mit Zeitversatz.** Wer darüber liegt,
   schaut ohne Zeitversatz.
 
-**Geltende Vorgabe bis zu deiner Antwort (wortlauttreu):** (a). **Empfehlung:** (a) für die erste Stufe mit
-Zeitversatz, mit dem Deckel aus Abschnitt 10.10; (c) als einfache Bremse, falls M-14 es verlangt. (b) nur,
-wenn du die Speicherform ausdrücklich zulässt.
+**Entschieden am 28. November 2026 (E-28-36): (a),** mit dem Deckel aus Abschnitt 10.10. (c) bleibt als
+einfache Bremse möglich, falls M-14 es verlangt. (b) ist nicht gewählt.
 
 **F-9 · Was ist ab Werk eingeschaltet: Vorladen, «automatisch», Vorgabe der Strategie?** → `20` E-28-29 (dort: Werkszustand)
 Die Funktionen sind verbindlich (LTV-002, LTV-010), und gebaut wird in jedem Fall alles aus Abschnitt 6. Der
@@ -1621,8 +1725,8 @@ zum Anbieter.
 - **(a) Alles aus, bis der Administrator es einschaltet.** Vorgabe der Strategie «bei Bedarf», Vorladen 0,
   N = 0. Folge: sicher bei knappen Zugängen; den Zielwert «vorgeladen» und die schnellen Umschaltungen gibt es
   erst nach bewusstem Einschalten.
-- **(b) An, aber nur für Quellen, die der Administrator dafür vorsieht.** Setzt den Schalter je Quelle aus
-  F-3 (b) voraus und entfällt ohne ihn.
+- **(b) An, aber nur für Quellen, die der Administrator dafür vorsieht (gewählt).** Setzt den Schalter je
+  Quelle aus F-3 (b) voraus; den hast du gewählt.
 - **(c) Vorladen an, mit vorsichtigen Obergrenzen.** Vorgabe der Strategie «bei Bedarf»; Vorladen 1 davor und
   1 danach, höchstens 4 insgesamt; «automatisch» mit N = 3 für Sender, denen der Administrator diese Strategie
   gibt. Folge: schnelles Umschalten ohne Zutun. Bei Zugängen mit einer Verbindung fangen die Regeln aus 5.3
@@ -1630,8 +1734,11 @@ zum Anbieter.
   Verwaltung zeigt beim Anlegen einer Quelle den Hinweis, das Vorladen bei einem solchen Zugang global
   auszuschalten.
 
-**Geltende Vorgabe bis zu deiner Antwort:** (c). LTV-010 verlangt das Vorladen als Funktion, und nichts im
-Auftrag schaltet sie ab Werk ab. **Empfehlung:** (c), solange F-3 bei (a) bleibt; wählst du F-3 (b), dann (b).
+**Entschieden am 28. November 2026 (E-28-29): (b).** Die Antwort folgt aus deiner Wahl zu F-3. Global ist das
+Vorladen an, mit den vorsichtigen Obergrenzen aus (c): 1 davor und 1 danach, höchstens 4 insgesamt;
+«automatisch» mit N = 3. Je Quelle ist der Schalter aus, bis der Administrator ihn einschaltet. Eine neue
+Quelle lädt also nicht vor, bevor der Administrator sie dafür vorsieht. Die Vorgabe der Strategie bleibt «bei
+Bedarf». (a) und (c) sind nicht gewählt.
 
 **F-10 · Sieht das Hauptprofil Aufnahmen eines Profils, dem es nachträglich eine Altersgrenze setzt?** → `20` E-28-07
 Nach `02` A-6 und `03` DR-02 sieht das Hauptprofil die Aufnahmen seiner Profile **mit Altersgrenze**; Profile
@@ -1646,18 +1753,22 @@ bisherige Aufnahmen. Das Sicherheits-Review nennt das eine stillschweigende Lock
 - **(c) Hinweis an das Profil.** Wie (a), aber das betroffene Profil bekommt beim Setzen der Grenze eine
   Meldung «Das Hauptprofil kann ab jetzt deine Aufnahmen sehen».
 
-**Geltende Vorgabe bis zu deiner Antwort:** (b), mit der Gegenrichtung im nächsten Absatz (so in `07` 4.3).
-**Empfehlung:** (b); sie hält A-6 ohne Lücke. Gehört fachlich zu `03` und `11`; hier steht sie, weil die
+**Entschieden am 28. November 2026 (E-28-07, Teil A (b) und Teil B (a)):** (b), mit der Gegenrichtung im
+übernächsten Absatz (so in `07` 4.3); sie hält A-6 ohne Lücke. Als «Profil mit Altersgrenze» zählt die
+wirksame Grenze aus Profil und Konto (Teil B (a)). Gehört fachlich zu `03` und `11`; hier steht sie, weil die
 Zugriffsregel (eine Abfrage in `liveq`) davon abhängt.
 
 **Grenze dieser Frage, offen gesagt** (Review 6, RT-07): Das Hauptprofil kann heute die PIN jedes Profils
 ersetzen oder entfernen, ohne die alte zu kennen (gebaut, `server/internal/auth/profiles.go:464-497`), und
 danach in das Profil wechseln. «Aufnahmen erwachsener Profile bleiben privat» gilt also nur gegenüber den
-anderen Profilen, nicht gegenüber dem Hauptprofil. Das ist bestehendes Verhalten und wird in Konzept 28 nicht
-geändert; `12` führt es als Restrisiko und `20` als Frage an dich.
+anderen Profilen, nicht gegenüber dem Hauptprofil. Das ist bestehendes Verhalten. Du hast dazu am 28. November
+2026 entschieden (E-28-63 (b)): Ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze,
+enden dessen Sitzungen, und das Profil bekommt die Meldung «Deine PIN wurde vom Hauptprofil geändert». Das ist
+eine Änderung am Bestand der Anmeldung, gebaut in Stufe 5; das Restrisiko R-12 in `12` wird entsprechend
+kleiner.
 
 **Gegenrichtung** (`07` F-3, review-2 RD-18): Entfernt das Hauptprofil die Altersgrenze später wieder (etwa bei
-Volljährigkeit), gilt bis zur Antwort die Vorgabe aus `07` 4.3: Das Hauptprofil sieht eine Aufnahme nur, wenn sie
+Volljährigkeit), gilt (entschieden am 28. November 2026, E-28-07 Teil A (b); `07` 4.3): Das Hauptprofil sieht eine Aufnahme nur, wenn sie
 mit Altersgrenze entstand **und** das Profil heute noch eine hat. Beide Richtungen stehen zusammen in `20` E-28-07.
 
 **F-11 · Multicast: Netzmodus «host» oder eigenes Netz des Containers?** → `20` E-28-34
@@ -1667,8 +1778,8 @@ mit Altersgrenze entstand **und** das Profil heute noch eine hat. Beide Richtung
   Loopback des Hosts bleibt getrennt. Mehr Einrichtung; ob es auf deinem Aufbau (Docker im Proxmox-Container)
   geht, ist zu messen (M-16).
 
-**Geltende Vorgabe bis zu deiner Antwort:** (b), wenn M-16 es auf deinem Aufbau bestätigt, sonst (a). Beide
-erfüllen LTV-003. **Empfehlung:** dieselbe.
+**Entschieden am 28. November 2026 (E-28-34):** (b), wenn M-16 es auf deinem Aufbau bestätigt, sonst (a). Beide
+erfüllen LTV-003.
 
 **F-12 · Härtung der Standard-Compose-Datei für alle?** → `20` E-28-03
 `no-new-privileges`, alle Fähigkeiten entzogen und eine Prozessgrenze ändern nichts an den Funktionen, sind
@@ -1677,8 +1788,8 @@ aber eine Änderung an der Installation jedes Nutzers.
 - **(a) In `compose.yaml` für alle.**
 - **(b) Nur in der Zusatzdatei für Live-TV.**
 
-**Geltende Vorgabe bis zu deiner Antwort:** (a), sobald M-25 und ein Probelauf der ganzen Prüfreihe mit
-diesen Einstellungen grün sind. **Empfehlung:** (a).
+**Entschieden am 28. November 2026 (E-28-03): (a),** sobald M-25 und ein Probelauf der ganzen Prüfreihe mit
+diesen Einstellungen grün sind.
 
 **F-13 · DASH und HLS mit fMP4, falls Weg W nicht dicht zu belegen ist.** → `20` E-28-55
 Weg W wird nur gebaut, wenn die Sperre des Prozesses verfügbar ist und M-10 zeigt, dass FFmpeg keine andere
@@ -1692,12 +1803,12 @@ Verbindung öffnet (`05` Abschnitt 2.6).
   Netzschutz umgeht.
 - **(d) Gar nicht** (Abstrich an LTV-003).
 
-**Geltende Vorgabe bis zu deiner Antwort:** (a). Fehlt die Sperre oder scheitert M-10, gilt (b): (d) widerspräche
-dem Wortlaut von LTV-003, und (c) ist unsicher. **Empfehlung:** (a), und (b) erst, wenn sich zeigt, dass du
-solche Quellen wirklich hast (M-2).
+**Entschieden am 28. November 2026 (E-28-55): (a).** Weg W gibt es nur mit Sperre. (b) kommt erst, wenn V-1
+(M-2) zeigt, dass du solche Quellen wirklich hast. (c) ist unsicher und nicht gewählt; (d) widerspräche dem
+Wortlaut von LTV-003 und ist nicht gewählt.
 
 Die Frage, ob FFmpeg für Live-TV **umwandeln** darf, wenn der Host keine Sperre kann, steht nicht hier, sondern
-in `12` F-1 (`20` E-28-04). Geltende Vorgabe dort und hier (Abschnitt 10.8): nein.
+in `12` F-1 (`20` E-28-04). Entschieden am 28. November 2026 (E-28-04 (b)), dort und hier (Abschnitt 10.8): nein.
 
 **F-14 · «Erkennung eingefrorener Streams» (LTV-011): Was gilt in welcher Stufe als erfüllt?** → `20` E-28-31
 Ein Strom kann auf zwei Arten einfrieren. Erstens steht der Transport: Es kommen keine Daten, die Uhr im Strom
@@ -1706,7 +1817,7 @@ Zweitens steht nur das **Bild**: Die Quelle sendet weiter gültige Daten mit for
 dasselbe Bild (oder Schwarz, oder Stille). Das ist **ohne Dekodieren nicht sicher erkennbar** (`05` Abschnitt
 9.1); der Testplan nennt es eine Lücke (`17` Abschnitt 11).
 
-- **(a) Zwei Schritte (Vorgabe in diesem Dokument).** Stufe 3 erkennt den Stillstand des Transports und zeigt
+- **(a) Zwei Schritte (gewählt).** Stufe 3 erkennt den Stillstand des Transports und zeigt
   für das stehende Bild nur einen Verdacht. Die Stichprobe mit Dekodieren kommt als eigener, späterer Schritt,
   wenn M-20 Filter und Kosten bestätigt. Folge: LTV-011 gilt nach Stufe 3 erst als **teilweise** erfüllt; ein
   Sender mit Standbild wechselt bis dahin nicht von selbst auf die Ersatzquelle.
@@ -1715,9 +1826,9 @@ dasselbe Bild (oder Schwarz, oder Stille). Das ist **ohne Dekodieren nicht siche
 - **(c) Nur der Stillstand des Transports, dauerhaft.** Das wäre ein Abstrich an LTV-011, den nur du
   beschliessen kannst.
 
-**Geltende Vorgabe bis zu deiner Antwort:** (a). Die Anforderung fällt damit nicht weg, sie wird später fertig:
-LTV-011 ist in diesem Punkt bis Stufe E **nicht** erfüllt. Das ist eine Abweichung in der Zeit, die du mit (b)
-aufheben kannst. **Empfehlung:** (a).
+**Entschieden am 28. November 2026 (E-28-31): (a).** Die Anforderung fällt damit nicht weg, sie wird später
+fertig: LTV-011 ist in diesem Punkt bis Stufe E **nicht** erfüllt. Das ist eine Abweichung in der Zeit, die du
+so entschieden hast.
 
 **F-15 · Untertitel: Was gilt, bis Stufe E da ist?** → `20` E-28-56
 LTV-004 verlangt «individuelle Untertitelauswahl», LTV-014 im Player «Untertitelauswahl», beide ohne Stufe.
@@ -1735,14 +1846,18 @@ gar nicht, und für Teletext-Untertitel auf keinem Client (Abschnitt 7.4).
 - **(d) Voller Bau von hls.js für Live-TV** (O-22). Folge: bringt im Browser nur Untertitel im Bildstrom und
   fertige Textspuren, weder DVB- noch Teletext-Untertitel; der Live-Player wird grösser.
 
-**Geltende Vorgabe bis zu deiner Antwort (wortlauttreu):** Untertitelauswahl gehört für alle Clients zum
-Umfang und wird gebaut; der Zeitpunkt ist (a), und bis Stufe E gilt LTV-004 in diesem Punkt als **nicht
-erfüllt**. **Empfehlung:** (a), dazu (b), falls M-2 zeigt, dass deine Sender Untertitel vor allem als Teletext
-führen.
+**Entschieden am 28. November 2026 (E-28-56): (a) mit dem Zusatz (i).** Untertitelauswahl gehört für alle
+Clients zum Umfang und wird gebaut; der Zeitpunkt ist (a), und bis Stufe E gilt LTV-004 in diesem Punkt als
+**nicht erfüllt**. Zusatz (i): Der Browser zeigt WebVTT über eine eigene Textspur im Player neben hls.js.
+**Bedingt entschieden ist (b):** Zeigt V-1 (M-2), dass deine Sender Untertitel vor allem als Teletext führen,
+wird Teletext nach WebVTT vor das Release von Stufe 1a gezogen. Das ist eine Entscheidung mit Bedingung, kein
+offener Punkt. (c) und (d) sind nicht gewählt.
 
 ## 13. Änderungen gegenüber den früheren Fassungen
 
-Jeder Befund beider Reviews, mit dem, was daraus wurde. «05» meint `05-streaming-und-fast-zapping.md`.
+Jeder Befund beider Reviews, mit dem, was daraus wurde. «05» meint `05-streaming-und-fast-zapping.md`. Die
+Abschnitte 13.1 bis 13.5 beschreiben den Stand ihrer Fassung und bleiben als Nachweis unverändert. Wo sie eine
+Vorgabe, eine Variante oder eine Frage an dich nennen, gilt seit dem 28. November 2026 Abschnitt 13.6.
 
 ### 13.1 Review Architektur
 
@@ -1960,13 +2075,48 @@ unverändert; neu sind F-15, O-29 bis O-32 und M-26.
 
 Letzte Angleichung (ohne neue Fassungsnummer): O-29 → `20` E-28-60, O-32 → `20` E-28-69.
 
+### 13.6 Fassung 4 → 5: Nachzug der Antworten E-28-01 bis E-28-69
+
+Grundlage: deine Antworten vom 28. November 2026 in `20`, Abschnitt «Deine Antworten vom 28. November 2026».
+«Konzept freigegeben» und «Baufreigabe» hast du nicht gesagt; beide stehen weiter aus. Die Nummern T-1 bis
+T-29, F-1 bis F-15, O-1 bis O-32 und M-1 bis M-26 sind unverändert; keine Kennung ist neu.
+
+**Antworten, die von der Vorgabe abweichen** (dieses Dokument beschreibt jetzt deine Wahl):
+
+| Antwort | Was sich in 04 ändert | Stellen |
+|---|---|---|
+| E-28-02 (b), E-28-29 (b) · Schalter je Quelle | Je Quelle der eine Schalter «Vorladen für Sender dieser Quelle» für Vorladen und «automatisch»; ab Werk global an, je Quelle aus. Keine Zahl je Quelle. Die Laufzeitregel (Muster A und B) bleibt als Sicherheitsnetz. **Abweichung vom Auftrag auf Marcos Wort** zu LTV-017. | 2.1, T-17, T-18, 4.2, 5 (Einleitung), 5.3, 6.1 bis 6.3, 9, 12.1, O-24, F-3, F-9, 14.2, 15 |
+| E-28-30 (a) · Abnehmer vor ungeschautem Dauersender | Ein laufender Dauersender ohne Abnehmer wird für einen Zuschauer oder eine Aufnahme zurückgestellt (der zuletzt gestartete zuerst) und kommt von selbst wieder. Ein Dauersender mit Abnehmer weicht nie; einem Vorladen weicht ein Dauersender nie. Gemeldet wird nach E-28-32 (A). **Abweichung vom Auftrag auf Marcos Wort** zu LTV-002. | 2.1, T-17, T-19, 5.1 (neuer Übergang «Läuft» nach «Zurückgestellt», drei Zellen), 5.2, 5.3, 8.2 (neue Stufe 5, Ablehnung ist jetzt Stufe 6), 9 (neue Zeile), 10.2, 12.1, F-4, F-5, 14.1 |
+| E-28-10 (b) · Startpuffer nur im Arbeitsspeicher | Der Ring liegt immer im Arbeitsspeicher; die Ortswahl und die zweite Bauform des Rings entfallen. Timeshift und Aufnahmen behalten ihre wählbaren Orte. **Abweichung vom Auftrag auf Marcos Wort** zu LTV-019 Punkt 1. | 2.1, T-7, T-25, 4.1, 4.2, 10.6, 10.10, 11, F-2, 14.3, 14.6 |
+| E-28-60 (b) · Fire TV | Nicht-Ziel, wird nicht betrachtet; O-29 entfällt. **Abweichung vom Auftrag auf Marcos Wort** zu LTV-014. | 2.1, O-29 |
+| E-28-01 (c) · Clients je Stufe | Jede Stufe liefert Web-App, TV-App und Handy-App; M-4 ist vor der Baufreigabe der Stufe 1a fällig. | 2.1, T-11 |
+| E-28-12 (b) · Safari, iPhone, iPad | gebaut wie die übrigen Browser, nicht geprüft, nicht zugesagt; V-3 und M-5 werden nachgeholt. | 2.1, T-11, 7.4, 12.1, 15.1 |
+| E-28-56 (a) mit (i), bedingt (b) · Untertitel | Stufung bleibt; der Browser zeigt WebVTT über eine eigene Textspur; Teletext vor Stufe 1a, falls V-1 vor allem Teletext zeigt. | 2.1, 7.4, 12.1, F-15 |
+| E-28-68 (b) · übrige FFmpeg-Aufrufe | In Stufe 0 bekommt jeder FFmpeg-Aufruf eine kleine Umgebung ohne Geheimnisse und `RLIMIT_CORE 0`; die volle Hülle bleibt Live-TV vorbehalten. | 2.1, T-27, 10.8 |
+| E-28-25 (a) · EPG-Quellen im Heimnetz | erlaubt mit festen Zielen je EPG-Quelle; Schema in Stufe 2, gebaut in Stufe H; A-3 erweitert. | T-5, 10.9, 15.1, 15.2 |
+| E-28-49 (B) · Höchstzahl gleichzeitiger Aufnahmen | einstellbar, ab Werk «keine Grenze». | 8.5, O-12, 14.4 |
+| E-28-39 · Kontingent | 20 GB je Konto ab Werk (rund 5,5 Stunden HD bei 8 Mbit/s). | 14.12, 15.1 |
+| E-28-63 (b) · PIN-Ersatz | Meldung ans Profil, Sitzungen enden; Stufe 5. | F-10 |
+| E-28-21 (b) · Blender-Filme | zusätzliches Testmaterial, nur lokal, nach Lizenzprüfung. | 15.2 |
+
+**Antworten, die die Vorgabe bestätigen** (inhaltlich unverändert, als «entschieden am 28. November 2026»
+gekennzeichnet): E-28-03 (F-12, 10.6, 10.8), E-28-04 (T-27, 10.8, 12.1; die Wahl «trotzdem erlauben» und die
+Ausnahme A-13 entfallen), E-28-05 und E-28-06 (T-28, 10.5), E-28-07 (F-10), E-28-09 (10.5), E-28-11 (10.5),
+E-28-13 (14.11), E-28-14 (7.6), E-28-24 (10.5, O-8), E-28-31 (2.1, F-14), E-28-32 (5.1, 10.2), E-28-34 (10.6,
+F-11), E-28-35 (2.1, T-7, F-7), E-28-36 (2.1, T-10, F-8), E-28-40 (5.3, 8.2, F-5, 14.1), E-28-41 (9, O-9),
+E-28-48 (9, 10.7, F-6, 14.8), E-28-52 (15.2), E-28-54 (T-3, F-1), E-28-55 (12.1, F-13), E-28-59 (10.9),
+E-28-64 (10.9), E-28-67 (6.3) und E-28-69 (T-17, 5.3, O-32).
+
+Die übrigen Antworten berühren dieses Dokument nicht.
+
 ## 14. Massgebliche Werte
 
 Diese Tabelle ist die **eine Quelle** für alle Zahlen des Empfangs, der Verteilung, der Sitzungen und der
 Speicherorte. Nennt ein anderes Dokument einen anderen Wert, gilt dieser hier; die Abweichungen stehen in
 Abschnitt 15. **Status:** *gebaut* = gilt heute schon im Code; *belegt* = an einer Quelle nachgeprüft;
 *Vorgabe* = festgelegt, einstellbar in den genannten Grenzen; *Annahme* = Startwert, den ein Messpunkt
-bestätigen muss; *Frage* = hängt an deiner Antwort.
+bestätigen muss; *entschieden* = von dir am 28. November 2026 beantwortet, mit der Nummer in `20`. Den Status
+«Frage» gibt es seit Fassung 5 nicht mehr.
 
 ### 14.1 Empfang und Lebenszyklus
 
@@ -1989,10 +2139,11 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 | **Karenz nach Sitzungsende durch den Zuschauer** | **30** (einstellbar 15 bis 300) | Sekunden | Vorgabe | 5.3, 6.3; `06`, `08`, `15` |
 | Karenz in allen anderen Fällen | 0 | Sekunden | Vorgabe | 5.3 |
 | Ströme in Karenz je Sitzung | höchstens 1 | Anzahl | Vorgabe | 5.3, 8.5 |
-| Wiederanlauf eines zurückgestellten Dauersenders | Ursache Mangel: Zulassung gelänge seit 60 Sekunden ununterbrochen. Ursache Quelle: seit 60 Sekunden keine andere Verbindung zur Quelle. Nach einem Fehlschlag: 60 Sekunden, 5 Minuten, dann alle 15 Minuten. Der am längsten Zurückgestellte zuerst. | – | Annahme | 5.3; `06`, `13`, `15` |
+| Dauersender ohne Abnehmer weicht einem Zuschauer oder einer Aufnahme | ja, er wird zurückgestellt; unter mehreren der zuletzt gestartete zuerst; nach allem Vorsorglichen und den Strömen in Karenz | – | entschieden (E-28-30 (a); F-4) | T-17, 5.3, 8.2; `06`, `13`, `15` |
+| Wiederanlauf eines zurückgestellten Dauersenders | Ursache Mangel (ein Abnehmer braucht den Platz, oder Mangel beim Start): Zulassung gelänge seit 60 Sekunden ununterbrochen. Ursache Quelle: seit 60 Sekunden keine andere Verbindung zur Quelle. Nach einem Fehlschlag: 60 Sekunden, 5 Minuten, dann alle 15 Minuten. Der am längsten Zurückgestellte zuerst. | – | Annahme | 5.3; `06`, `13`, `15` |
 | Staffelung nach Neustart (nur dauerhaft und Zeitfenster) | höchstens 2, in der Reihenfolge der Kanalnummer | Starts je Sekunde | Annahme | 5.3 |
 | **Aufwärmzeit vor dem Beginn des Vorlaufs einer Aufnahme** | **30** (einstellbar 10 bis 120); wirksam mindestens die gespeicherte Bildgruppe plus 10, höchstens 120 | Sekunden | Vorgabe | 5.2; `11` 3.3, `15` |
-| Reservierung eines Platzes vor einer Aufnahme | 2 | Minuten | Frage (F-5) | 12.3 |
+| Reservierung eines Platzes vor einer Aufnahme | 2 | Minuten | entschieden (E-28-40 (a); F-5) | 12.3 |
 | Abgleich der Haltegründe | 60 | Sekunden | Vorgabe | 5.2 |
 | Rückkehr zur Hauptquelle ohne Abnehmer, frühestens | 10 | Minuten | Annahme | 5.3 |
 | Stillstand: keine Daten oder Uhr steht | 10; bei HLS-Quellen der grössere Wert aus 10 und dem Anderthalbfachen der Zieldauer der Quelle | Sekunden | Annahme (M-15) | 9; `05` 9.2 |
@@ -2008,11 +2159,12 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 
 | Name | Wert | Einheit | Status | Wo verwendet |
 |---|---|---|---|---|
-| Vorgabe der Strategie ab Werk | «bei Bedarf» | – | Vorgabe (F-9) | 6.1 |
-| Vorladen je Sitzung und Richtung | 0, 1 oder 2; **ab Werk 1** (Vorladen ist ab Werk an) | Sender | Vorgabe (F-9) | 6.3; `05` 6; `15` |
+| Vorgabe der Strategie ab Werk | «bei Bedarf» | – | entschieden (E-28-29 (b); F-9) | 6.1 |
+| Vorladen je Sitzung und Richtung | 0, 1 oder 2; **ab Werk 1** (Vorladen ist ab Werk global an und wirkt nur bei Quellen mit eingeschaltetem Schalter) | Sender | entschieden (E-28-29 (b); F-9) | 6.3; `05` 6; `15` |
 | Vorgeladene Sender insgesamt | 4 (0 bis 16) | Anzahl | Annahme (M-17) | 6.3 |
-| Automatisch bereitgehaltene Sender (N) | 0 bis 10; ab Werk 3 (wirkt nur für Sender mit der Strategie «automatisch») | Anzahl | Annahme (F-9) | 6.2, 6.3; `15` |
-| Einstellung je Quelle für Vorladen oder Verbindungen | **keine** | – | Vorgabe (F-3) | T-17, T-18, 6.1; `07`, `08`, `15`, Mockup |
+| Automatisch bereitgehaltene Sender (N) | 0 bis 10; ab Werk 3 (wirkt nur für Sender mit der Strategie «automatisch» und nur bei Quellen mit eingeschaltetem Schalter) | Anzahl | Annahme (M-17); Werkswert entschieden (E-28-29 (b)) | 6.2, 6.3; `15` |
+| **Schalter je Quelle «Vorladen für Sender dieser Quelle»** | **an oder aus; ab Werk aus.** Gilt für Vorladen und «automatisch», nicht für «dauerhaft», «zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen. Spalte `live_sources.preload_enabled`, Feld `preloadEnabled`. | – | entschieden (E-28-02 (b), E-28-29 (b); F-3, F-9) | T-17, T-18, 5.3, 6.1; `07`, `08`, `15`, Mockup |
+| Zahl je Quelle (Verbindungslimit, Reservierung) | **keine** | – | entschieden (E-28-02: (c) nicht gewählt) | T-17, T-18, 6.1 |
 | Zeitraum der Nutzung für «automatisch» | 14 | Tage | Annahme | 6.2 |
 | Mindest-Sehdauer, damit ein Tag zählt | 30 | Sekunden | Annahme | 6.2 |
 | Nachlauf von «automatisch» nach der letzten Live-Sitzung | 10 | Minuten | Annahme | 5.2, 6.2 |
@@ -2027,6 +2179,7 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 | Name | Wert | Einheit | Status | Wo verwendet |
 |---|---|---|---|---|
 | **Inhalt des Rings (technischer Startpuffer)** | **15; bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30.** Keine Einstellung. | Sekunden | Vorgabe, 30 als harte Konstante | T-7; `05` 3.6; `07`, `08`, `10`, `12`, `13`, `15` |
+| Speicherort des Rings | immer der Arbeitsspeicher des Servers; keine Ortswahl, keine Bauform als Datei | – | entschieden (E-28-10 (b); F-2) | T-7, T-25, 10.10; `07`, `15` |
 | Grösse eines Rings | höchstens 96 | MiB | Annahme | T-7; `05` 3.6 |
 | Reservierung eines Rings | gespeicherte Bitrate × Ringlänge × 1,03; die gespeicherte Bitrate ist der höchste gleitende Mittelwert über eine Ringlänge | – | Vorgabe (Faktor gebaut: `radio/buffer.go:25`) | T-7; `05` 3.1 |
 | Reservierung ohne gespeicherte Bitrate | für 8 Mbit/s = 15,45 | MB | Annahme | `05` 3.1 |
@@ -2040,7 +2193,7 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 | Block beim Lesen aus dem Ring | 256 | KiB | Annahme | 8.1; `05` 3.5 |
 | Schwelle für «Zeitsprung» (Diskontinuität) | 2 | Sekunden | Annahme | `05` 3.4 |
 | Anlauf einer Sitzung | letzte vollständige Bildgruppe und die laufende | – | Vorgabe | T-7; `05` 3.7; `10` |
-| Anlauf bleibt abrufbar | höchstens eine Ringlänge: 15, bei langen Segmenten bis 30 | Sekunden | Vorgabe (F-7) | `05` 3.7; `10`, `17` |
+| Anlauf bleibt abrufbar | höchstens eine Ringlänge: 15, bei langen Segmenten bis 30 | Sekunden | entschieden (E-28-35 (a); F-7) | `05` 3.7; `10`, `17` |
 
 ### 14.4 Sitzung, Token, Serverdeckel
 
@@ -2052,6 +2205,7 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 | Ziel: Wiedergabe weg nach einem Entzug | 10 | Sekunden | Annahme | 9 |
 | **Laufzeit eines Tokens je Einstellen** | **12**; neues Token über den Herzschlag ab 11, nur solange der Sender aktiv ist | Stunden | Annahme | 10.3; `08` |
 | Live-Sitzungen insgesamt, ab Werk | 20 (1 bis 200) | Anzahl | Annahme | 8.5; `13` |
+| Gleichzeitige Aufnahmen auf dem Server | einstellbare Höchstzahl; ab Werk keine Grenze | Anzahl | entschieden (E-28-49 (B)) | 8.5; `11`, `13`, `15` |
 | Einstellen (Umschalten) | 1 je Sekunde, Stoss 5, je Sitzung und je Profil | – | Annahme | 8.5; `08` |
 | Gleichzeitige Segmentabrufe je Sitzung | 2 | Anzahl | Annahme | 8.1, 8.5 |
 | Fenster ohne Sitzungspuffer (ohne Recht «Timeshift», und für alle in den Stufen 1 bis 3) | 3 neueste Segmente aus dem Ring. Bei Segmenten über 7,5 Sekunden zeitweise nur 2; über 10 Sekunden nur über eine Umwandlung. Für native Apple-Player bis 6, falls M-5 es verlangt (dann als Frage, `05` O-28). | Segmente | Vorgabe, Annahme für Apple | T-10; `05` 3.6, 4.4; `10`, `16` |
@@ -2083,7 +2237,7 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 | Kleinste Länge, auf die der Deckel einen Puffer kürzt | 5 | Minuten | Annahme (`10` O-2) | 10.10 |
 | **Mindestreserve «Timeshift»** | der grössere Wert aus 5 GB und 5 % | – | Vorgabe | 10.10; `15` |
 | **Mindestreserve «Aufnahmen»** | der grössere Wert aus 20 GB und 5 % | – | Vorgabe | 10.10; `11`, `15` |
-| **Mindestreserve Ordner des Startpuffers** | 10 % | – | Vorgabe | 10.10; `15` |
+| **Mindestreserve Ordner des Startpuffers** | entfällt auf Marcos Wort (E-28-10 (b)): Für den Startpuffer gibt es keinen Ordner | – | entschieden | 10.10; `15` |
 | Neuer Sitzungspuffer nach Rückkehr des Speicherorts | nach 60 in Ordnung | Sekunden | Annahme | 9 |
 | Rechte der Ordner und Dateien | 0700 und 0600 | – | Vorgabe | 10.10 |
 
@@ -2111,7 +2265,7 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 | **Meldeschwelle für einen Ausfall** | **10** | Minuten | Annahme | 5.3, 10.2; `05` 9.2; `15` |
 | Entprellung der Meldung | einmal je Quelle und Stunde | – | gebaut (A3 Abschnitt 5) | 10.2 |
 | Sender einer bald beginnenden Aufnahme zählt für die Meldung | Beginn in den nächsten 30 | Minuten | Annahme | 10.2 |
-| **Warnfenster vor einem Update** | **Aufnahme läuft oder beginnt in den nächsten 15** | Minuten | Vorgabe (F-6) | 9; `15`, `17` |
+| **Warnfenster vor einem Update** | **Aufnahme läuft oder beginnt in den nächsten 15** | Minuten | entschieden (E-28-48 (a); F-6) | 9; `15`, `17` |
 | Stoppfrist des Containers | 30 (ab Stufe 5; heute Vorgabe von Docker: 10) | Sekunden | Vorgabe | 5.3, 10.6; `17` |
 | Eigener Abschluss von `live` beim Herunterfahren | Ziel unter 3 | Sekunden | Annahme | 5.3 |
 | Langlauf des Empfängers | 72 als Tor zur Baufreigabe der Stufe 3; 7 Tage als Abnahme der Stufe 3 | Stunden; Tage | Vorgabe | `05` M-12; `13`, `17` |
@@ -2157,7 +2311,7 @@ bestätigen muss; *Frage* = hängt an deiner Antwort.
 | Verdacht «stehendes Bild» | Bildpakete unter 5 % über 60 | Sekunden | Annahme (M-15) | `05` 9.2 |
 | Verschlüsselungskennzeichen zählt | auf Bild- oder Ton-PID über 5 | Sekunden | Annahme | `05` 9.1 |
 | Benchmark: Umschaltungen je Messreihe | 5 zum Aufwärmen, 50 gewertet | Anzahl | Vorgabe | `05` 8.5; `17` |
-| Benchmark: Abnahme eines Zielwerts | Median darunter, 95. Perzentil höchstens das Doppelte, Fehlerquote höchstens 2 % | – | **Frage** (deine Bestätigung, `17` O-8) | `05` 8.5; `13`, `17` |
+| Benchmark: Abnahme eines Zielwerts | Median darunter, 95. Perzentil höchstens das Doppelte, Fehlerquote höchstens 2 % | – | entschieden (E-28-13 (a); `17` O-8) | `05` 8.5; `13`, `17` |
 
 ### 14.12 Werte aus anderen Dokumenten, hier zur Vollständigkeit
 
@@ -2168,7 +2322,7 @@ anderen Dokumenten; damit Abschnitt 14 die eine Quelle bleibt, stehen sie auch h
 |---|---|---|---|---|
 | Längste Dauer einer Sofortaufnahme | 4 (einstellbar 1 bis 12) | Stunden | Annahme; nicht vom Auftrag verlangt, als Schutz | T-29, 5.3; `07`, `11`, `15` |
 | Vorlauf einer Erinnerung | 0, 5, 15 oder 30 | Minuten | Vorgabe (`03` DR-08) | `03`, `07`, `08`, `09` |
-| Kontingent für Aufnahmen je Konto, ab Werk | 100 | GB | Frage (`20` E-28-39) | `11`, `15`, `20` |
+| Kontingent für Aufnahmen je Konto, ab Werk | 20 (rund 5,5 Stunden HD bei 8 Mbit/s) | GB | entschieden (E-28-39) | `11`, `13`, `15`, `20` |
 
 ## 15. Hinweise an die Konsolidierung
 
@@ -2181,14 +2335,14 @@ nennt, was gilt.
 |---|---|---|
 | `15` LA-15 (3.15), Beispieldaten in `14` | Höchstdauer des Zeitversatzes 2 Stunden; Gesamtgrenze 64 GB; Rechenhilfe «2 Stunden etwa 7,2 GB» | 60 Minuten ab Werk; Deckel der kleinere Wert aus 20 % und 50 GB (14.6). Rechenhilfe: 60 Minuten bei 8 Mbit/s sind 3,6 GB. |
 | `15` Reiter «Strategie» | «Nicht mehr gebrauchten Empfang beenden nach 60 s» | Karenz 30 Sekunden, einstellbar 15 Sekunden bis 5 Minuten, und nur nach Sitzungsende durch den Zuschauer (14.1). |
-| `15` Reiter «Strategie» | Vorladen «1 davor und danach» und «höchstens 3» als Vorgabe ab Werk | Vorladen ab Werk an: 1 davor, 1 danach, höchstens 4 insgesamt (Vorgabe, F-9). **Einen Schalter je Quelle gibt es in der Vorgabe nicht** (F-3); die Zeile aus Fassung 3, die ihn in `15` vermisste, ist überholt (15.3). |
+| `15` Reiter «Strategie» | Vorladen «1 davor und danach» und «höchstens 3» als Vorgabe ab Werk | Vorladen ab Werk global an: 1 davor, 1 danach, höchstens 4 insgesamt (E-28-29 (b)). Dazu gehört in `15` der **eine Schalter je Quelle** «Vorladen für Sender dieser Quelle», ab Werk aus (E-28-02 (b); 6.1, 15.4). |
 | `15` LA-27 | Warnung, wenn eine Aufnahme in den nächsten 30 Minuten beginnt | 15 Minuten (14.8). |
-| `15` LA-03, `09` F-4 | Schalter «Ziele im Heimnetz erlauben» | Liste fester Ziele mit Bestätigung (T-5, 10.9); kein Schalter. |
+| `15` LA-03, `09` F-4 | Schalter «Ziele im Heimnetz erlauben» | Liste fester Ziele mit Bestätigung (T-5, 10.9); kein Schalter. Das gilt nach E-28-25 (a) auch für EPG-Quellen. |
 | `15` LA-03 | Kopfzeilen-Werte maskiert, wenn der Name geheim klingt | Kein Wert geht je an den Client, auch nicht maskiert; nur die Namen (T-28, 10.5; so auch `07`, `08`). |
 | `15` LA-03 | Hochladen einer Senderliste höchstens 20 MB | 200 MiB für Abruf und Hochladen (14.9; löst `12` O-8). |
 | `15` LA-03 Schritt 2 | Meldung nennt die Adresse im Heimnetz | Nur für die selbst eingetippte Adresse; für Einträge einer Liste der eine Zustand «Ziel im Heimnetz nicht freigegeben» (`12` O-10, 10.9). |
-| `15` Speicherorte (3.16) | Startpuffer als RAM-Disk mit eigenem Pfad als Normalfall | Ab Werk «Arbeitsspeicher des Servers»; Ordner wählbar (T-25); ob die Wahl bleibt, ist F-2. |
-| `15` F-20 | «100 GB, etwa 17 Stunden HD bei 8 Mbit/s» | 8 Mbit/s sind 3,6 GB je Stunde: 100 GB sind 27,8 Stunden (`13` H-6). |
+| `15` Speicherorte (3.16) | Startpuffer als RAM-Disk mit eigenem Pfad als Normalfall | Der Startpuffer liegt immer im Arbeitsspeicher des Servers; einen Ordner oder eine RAM-Disk dafür gibt es nicht (T-25; E-28-10 (b)). |
+| `15` F-20 | «100 GB, etwa 17 Stunden HD bei 8 Mbit/s» | Ab Werk 20 GB je Konto (E-28-39). 8 Mbit/s sind 3,6 GB je Stunde: 20 GB sind rund 5,5 Stunden (`13` H-6). |
 | `11` 3.3, `06`, `17` AK-L-012 | Aufwärmzeit | Bezugspunkt ist der Beginn des Vorlaufs (wie `11`); `06` O-10 und `17` H-6 sind damit erledigt. |
 | `06` O-1 bis O-12 und die Stellen «offen in 04» | zwölf offene Punkte | alle entschieden (13.4); `06` ist nachzuführen, auch der Zustand «zurückgestellt» im Automaten und T-29 in Ablauf 16. |
 | `13` 3.4, O-2, P-9 | Rückstau voll reserviert; zehn HD-Aufnahmen passen nicht | Rückstau zählt bei Gebrauch (8.1); die Rechnung in `13` 3.4 ist neu zu fassen, P-9 entfällt als Frage. |
@@ -2204,7 +2358,7 @@ nennt, was gilt.
 | `16` Matrix B und C, Zeilen zu HEVC, AC-3, E-AC-3, LATM im Browser; Zeilen 190, 205 | teils «zu messen (M-3)», «vermutlich nicht im schlanken Bau» | schlanker Bau: kein HEVC, kein AC-3 in TS; E-AC-3 und LATM in keinem Bau (belegt). Untertitel im Bildstrom: nicht belegt, messen. Vorgabe: kein voller Bau (O-22). |
 | `16` Zeile 201 | «hls.js setzt an der Live-Kante fort (belegt)» | ab Werk springt hls.js nicht (Abstand unbegrenzt); Live-TV setzt `liveMaxLatencyDurationCount` für Sitzungen ohne Zeitversatz (14.10); Verhalten am Fensteranfang: M-3. |
 | `16` iPad | «iPhone und iPad» zusammen nativ | iPad folgt der Weiche der App (hls.js, wo die klassische Medienschnittstelle da ist); iPhone nativ (`05` 4.3). |
-| `16` 9, `05` 8.3 gegen `17` H-8 | iPhone als Gerät der Abnahme | kein Gerät vorhanden: Safari, iPhone, iPad sind vorgesehen wie die übrigen Browser, aber ungeprüft, solange kein Gerät da ist (12.1; `20` E-28-12). |
+| `16` 9, `05` 8.3 gegen `17` H-8 | iPhone als Gerät der Abnahme | kein Gerät vorhanden: Safari, iPhone, iPad werden gebaut wie die übrigen Browser, sind aber nicht geprüft und nicht zugesagt (12.1; E-28-12 (b)). |
 | `10` | Verhalten, wenn das Segment unter der Abspielstelle gelöscht ist (`10` O-3) | hls.js: zu messen (M-3), ab Werk kein Sprung; Media3: Fehler «hinter dem Fenster», die App setzt am Fensteranfang fort (belegt, Nachprüfung Nr. 18). |
 | `10` 4 | Anlauf als «Stück 0» | passt zu F-7 (a); Wert «rund 60 Sekunden je Stück» ist in 14.5 bestätigt. |
 | `03` Stufentabelle, `16` | DASH in Stufe 3 | DASH und HLS mit fMP4 in Stufe W (T-3). |
@@ -2217,46 +2371,48 @@ nennt, was gilt.
 
 | Dokument, Stelle | Befund | Massgeblich oder Vorschlag |
 |---|---|---|
-| `09` 3.2, `12` O-9 | EPG-Abruf mit dem bestehenden lokalen Client ohne Prüfung | Für Live-TV nie der ungeprüfte Client; wenn `09` F-4 das Heimnetz erlaubt, dann mit festen Zielen (T-5). |
+| `09` 3.2, `12` O-9 | EPG-Abruf mit dem bestehenden lokalen Client ohne Prüfung | Für Live-TV nie der ungeprüfte Client. Das Heimnetz ist für EPG-Quellen erlaubt, mit festen Zielen (entschieden am 28. November 2026, E-28-25 (a); T-5, 10.9). |
 | `09`, `12`, `17` (Nachprüfung Nr. 32) | Die Tiefengrenze von Go für XML gilt nur für das Einlesen ganzer Elemente, nicht für das Lesen Zeichen für Zeichen | Der EPG-Import braucht in seiner Leseschleife eine eigene Grenze für Tiefe und Menge. |
 | `09`, `11` (Nachprüfung Nr. 40) | `dd_progid` als Teil des XMLTV-Formats | steht nicht in der Formatbeschreibung; als verbreitete Gewohnheit behandeln. |
 | `09` 6.3, `11` O-1 | Abgleich prüft nur künftige Verweise | Für «laufende Aufnahmen verlängern» muss er auch laufende prüfen (`11`). |
 | `09` 6.3 gegen `11` | nicht eindeutiger Termin: aussetzen oder zur alten Zeit laufen | `11` legt fest: läuft zur alten Zeit; `09` nachziehen. |
-| `09` 7.2 gegen `03` F-8 (a) | «höchstens eine je Tag» | widerspricht der Empfehlung in `03`; dort entscheiden. |
+| `09` 7.2 gegen `03` F-8 (a) | «höchstens eine je Tag» | entschieden am 28. November 2026 (E-28-52 (a)): alle passenden Ausstrahlungen, keine Begrenzung je Tag; `09` nachziehen. |
 | `09`, `14` gegen `03` | Vorlauf der Erinnerung; Kennung der Erinnerung als Zahl | `07` und `08` folgen `03` und nehmen eine zufällige Kennung (T-9). |
 | `09` gegen `07` | Zeiten in Sekunden gegen Millisekunden | `07` entscheidet; die bestehenden Tabellen des Servers rechnen in Millisekunden. |
-| `15` gegen `03` | neue Sender ab Werk inaktiv gegen aktiv | fachliche Frage (`15` F-14); nicht Sache dieses Dokuments. |
-| `14` gegen `03` DR-21 | Fortschritt, wenn das Hauptprofil eine Aufnahme eines Profils abspielt | `03` DR-21: keiner; `14` F-5 fragt es noch. |
+| `15` gegen `03` | neue Sender ab Werk inaktiv gegen aktiv | erledigt durch `03` DR-16: neue Sender sind ab Werk aktiv (`20`, Anhang A); nicht Sache dieses Dokuments. |
+| `14` gegen `03` DR-21 | Fortschritt, wenn das Hauptprofil eine Aufnahme eines Profils abspielt | `03` DR-21: keiner; `14` F-5 ist damit erledigt (`20`, Anhang A). |
 | `14` LD-02, LD-03 gegen `11` | Felder, die `11` nicht kennt | `07` modelliert sie nicht; in `14` oder `11` klären. |
 | `07` gegen `11` | abgesagter Serientermin bleibt als «übersprungen» | `07` hat recht; sonst legt `11` ihn neu an. |
-| `12` F-4 | Zugangsdaten der Quellen in einer Sicherung ohne Geheimnisse | offen, Frage an Marco in `12`; 10.5 verweist darauf. |
-| `17` O-2, R3 | Blender-Filme als Testquelle | `05` 8.2 bleibt bei selbst erzeugten Strömen; fremde Filme nie in der CI. |
-| `13` P-7, P-8 | Darf Live ungenutzte Einheiten der Filme borgen? Folge des Vorrangs des Empfangs für Filme auf dem Software-Backend | echte Vorrangfragen für `20`; Vorgabe hier: kein Borgen (7.6), Empfang ohne Zurückstufung (T-20). |
-| `10` F-1, `11` F-1, `11` F-2, `07` F-1, `07` F-2, `08` F-1, `12` F-1 bis F-4 | neue Fragen der Folgeautoren | gehören nach `20`; sie berühren keinen Entscheid dieses Dokuments ausser `11` F-2 (Deduplizierung) mit F-8 und `12` F-2 mit T-28. |
+| `12` F-4 | Zugangsdaten der Quellen in einer Sicherung ohne Geheimnisse | entschieden am 28. November 2026 (E-28-11 (a)): leeren (10.5). |
+| `17` O-2, R3 | Blender-Filme als Testquelle | entschieden am 28. November 2026 (E-28-21 (b)): Blender-Filme als zusätzliches Testmaterial, nur lokal, nach Lizenzprüfung, nie im Repo und nie in der CI (`05` 8.2). |
+| `13` P-7, P-8 | Darf Live ungenutzte Einheiten der Filme borgen? Folge des Vorrangs des Empfangs für Filme auf dem Software-Backend | entschieden am 28. November 2026 (E-28-14 (a)): kein Borgen (7.6), Empfang ohne Zurückstufung (T-20). |
+| `10` F-1, `11` F-1, `11` F-2, `07` F-1, `07` F-2, `08` F-1, `12` F-1 bis F-4 | neue Fragen der Folgeautoren | stehen in `20` und sind am 28. November 2026 entschieden; sie berühren keinen Entscheid dieses Dokuments ausser `11` F-2 (Deduplizierung) mit F-8 und `12` F-2 mit T-28. |
 | alle Dokumente | Nummern `F-n` und `O-n` zählen je Dokument eigen | bei Verweisen immer mit Dateinummer; `20` vergibt die endgültigen Nummern. |
 
 ### 15.3 Fassung 4: was andere Dokumente nachziehen müssen
 
-Arbeitsgrundlage der Schlussbereinigung. Je Zeile: Dokument, Stelle, was jetzt gilt. Zeilenangaben stammen aus
-den Reviews (Stand 28. November 2026, 15:03) und können sich verschoben haben. Wo `12-sicherheit.md` etwas
-strenger regelt als dieses Dokument, gilt `12`.
+Arbeitsgrundlage der Schlussbereinigung nach Fassung 4. Je Zeile: Dokument, Stelle, was jetzt gilt.
+Zeilenangaben stammen aus den Reviews (Stand 28. November 2026, 15:03) und können sich verschoben haben. Wo
+`12-sicherheit.md` etwas strenger regelt als dieses Dokument, gilt `12`. **Stand Fassung 5:** Zeilen, die deine
+Antworten vom 28. November 2026 überholt haben, tragen den Vermerk «Überholt durch Fassung 5» und nennen, was
+jetzt gilt; die Zusammenfassung steht in Abschnitt 15.4.
 
 | Dokument | Stelle | Was jetzt gilt (Quelle in 04 oder 05) |
 |---|---|---|
 | `06` | Zustandsdiagramm 2.1 und Tabelle 2.3 (Zeilen 78 bis 186) | aus 04 5.1 neu ableiten: Zustand «Endet»; die Tabelle der Zellen (Mangel in «Verbindet», neuer Abnehmer auf «Wartet» oder «Gestört», «Zurückgestellt» mit Fehlschlag, Quelle entfernt, Rückkehr zur Hauptquelle). `06` fügt keinen Übergang hinzu. |
-| `06` | Zeilen 139 bis 140, 172, N-7 (Zeile 1656), Diagramme mit «zurückgestellt» | Ein laufender Dauersender weicht bei Mangel **nicht** (Vorgabe F-4 (b)). «Zurückgestellt» nur, wenn er nicht starten kann. «Abnehmer geht vor» nur als Variante (a) zeigen (04 5.3, 8.2). |
-| `06` | alle Abläufe mit dem Schalter je Quelle; Zeilen 542, 571 bis 572 | Schalter entfällt. Stattdessen Muster A und B, Ruhen des vorsorglichen Empfangs, Ein-Strom-Betrieb, drei Versuche in 5 Sekunden (04 5.3). |
+| `06` | Zeilen 139 bis 140, 172, N-7 (Zeile 1656), Diagramme mit «zurückgestellt» | **Überholt durch Fassung 5 (E-28-30 (a)):** Ein laufender Dauersender ohne Abnehmer weicht einem Zuschauer und einer Aufnahme und wird zurückgestellt; «Abnehmer geht vor» ist der Regelfall (04 5.3, 8.2). |
+| `06` | alle Abläufe mit dem Schalter je Quelle; Zeilen 542, 571 bis 572 | **Überholt durch Fassung 5 (E-28-02 (b)):** Der Schalter je Quelle gilt, ab Werk aus. Muster A und B, Ruhen des vorsorglichen Empfangs, Ein-Strom-Betrieb und drei Versuche in 5 Sekunden bleiben als Sicherheitsnetz (04 5.3). |
 | `06` | 3.1 und Zeilen 263 bis 277, 516 bis 553 | drei Startfristen statt 15 Sekunden; der Client lädt die Liste erst bei «läuft»; überholtes Einstellen endet mit `409 live_superseded` (04 5.3, Abschnitt 9). |
 | `06` | Zeilen 161, 177 | neuer Abnehmer auf wartendem oder gestörtem Strom: ein Versuch sofort; Ende des Startversuchs ist ein Fehlercode, nicht «wird wiederhergestellt» (04 5.3). |
 | `06` | Ablauf zum Deaktivieren (16) | Obergrenzen für Laufendes (Token 12 Stunden, Höchstdauer der Sofortaufnahme); neuer Ablauf «Quelle entfernt oder geändert»: Empfänger enden innert 5 Sekunden (T-29, 04 5.3). |
 | `06` | Zeilen 300, 353 bis 354 | «Belegt» durch «gestützt auf» ersetzen; bei Zielwerten «zu prüfen (M-1)» (RB-21). |
-| `07` | `live_sources.preload_enabled` (Zeile 381) | entfällt in der Vorgabe; nur bei F-3 (b). |
+| `07` | `live_sources.preload_enabled` (Zeile 381) | **Überholt durch Fassung 5 (E-28-02 (b)):** gilt; INTEGER 0 oder 1, Standard 0. |
 | `07` | `live_config.ring_seconds` (Zeile 279) | entfällt: Die Ringlänge ist keine Einstellung (T-7). |
 | `07` | 10.3 und 10.4 (Zeilen 1908 bis 1930) | Entfernen einer Quelle beendet ihre Empfänger innert 5 Sekunden; neue Spalte «Versionsnummer des Regelstands» je Quelle, die jede Änderung an Adresse, Zugangsdaten, Ursprüngen und Zielen erhöht (04 5.3, 10.9). |
 | `07` | gespeicherte Streamparameter je Sender | dazu: längste Bildgruppe, grösste Segmentdauer, Bitrate als höchster gleitender Mittelwert über eine Ringlänge (T-7, 04 5.3). |
 | `07` | feste Ziele | Vorgabe einzelne Adresse und einzelner Port; Netz höchstens 16 Adressen, Bereich höchstens 16 Ports (04 10.9, 14.9). |
 | `07` | Zustand je Quelle | «Zugang prüfen» ist eine Quarantäne mit Zeitpunkt des nächsten Versuchs. Die Muster A und B stehen **nicht** in der Datenbank (04 5.3, O-32). |
-| `08` | `preloadEnabled` (Zeile 927) | entfällt in der Vorgabe; nur bei F-3 (b). |
+| `08` | `preloadEnabled` (Zeile 927) | **Überholt durch Fassung 5 (E-28-02 (b)):** gilt; boolean im Modell der Quelle. |
 | `08` | Einstellung «Ring 4 bis 15 s» (Zeile 1216) | entfällt (T-7). |
 | `08` | Zeilen 627 bis 633, 646 bis 647 | Zustand `starting` mit Grund; Ende des Startversuchs: Fehlercode, Haltegrund und Reservierung zurück, Sitzung bleibt; `reconnecting` nur für eine laufende Wiedergabe, deren Quelle abbricht; `409 live_superseded`; Liste erst bei `live` (04 Abschnitt 9). |
 | `08` | `LiveHeartbeatRequest.playing` (Zeilen 602 bis 606) | dient nur der Anzeige. Die Schauzeit zählt jedes ausgelieferte Segment, gleich was der Client meldet (04 10.3). |
@@ -2271,40 +2427,40 @@ strenger regelt als dieses Dokument, gilt `12`.
 | `10` | Zeile 136 (lange Pause) | Eine Sitzung ohne Segmentabruf endet nach der Höchstdauer des Zeitversatzes plus 15 Minuten (04 10.3). |
 | `10` | Zeilen 62, 68 | App im Hintergrund: Sitzungsende nach 30 Sekunden, nicht sofort (04 10.3). |
 | `11` | 3.3 Aufwärmzeit | wirksam mindestens die gespeicherte Bildgruppe plus 10 Sekunden (04 5.2). |
-| `11` | Aufnahme und Dauersender | Nach der Vorgabe F-4 (b) weicht ein laufender Dauersender einer beginnenden Aufnahme nicht; die Aufnahme scheitert mit «ausgelastet» (04 8.2, F-5). |
+| `11` | Aufnahme und Dauersender | **Überholt durch Fassung 5 (E-28-30 (a)):** Ein laufender Dauersender ohne Abnehmer weicht einer beginnenden Aufnahme und wird zurückgestellt (04 8.2, F-5). |
 | `11` | Zeilen 413, 444 | Mindestteil des Rückstaus 16 MiB je Aufnahme; gleichzeitige Stockung eines Netzspeichers gibt Lücken (04 8.1). Aufnahme auf deaktiviertem Sender: bis zum geplanten Ende oder zur Höchstdauer; Quelle entfernt: Lücke, Ersatzquelle, sonst unvollständig (04 5.3). |
-| `12` | 6.3, F-1, R-1 (Zeilen 644 bis 646, 1154, 1190 bis 1200) | Vorgabe: kein Live-FFmpeg ohne wirksame Sperre; Direktweg bleibt; R-1 um das Schreiben ergänzen (T-27, 04 10.8). |
+| `12` | 6.3, F-1, R-1 (Zeilen 644 bis 646, 1154, 1190 bis 1200) | Entschieden (E-28-04 (b)): kein Live-FFmpeg ohne wirksame Sperre; Direktweg bleibt; R-1 um das Schreiben ergänzen (T-27, 04 10.8). |
 | `12` | 6.3, 4.8 | Hülle: erste Anweisung des Programms, Bindung an den Betriebssystem-Faden, Prüfung am eigenen Faden; keine Grenze der Prozesszahl je Benutzer (04 10.8). Die vollständige Liste des Filters für Systemaufrufe bleibt in `12`. |
 | `12` | 4.5 (Zeile 387), SM-01 | feste Ziele: Einzeladresse und Einzelport; Netz höchstens 16 Adressen und 16 Ports, nie mit Gateway (04 10.9). |
 | `12` | SM-47, Zeile 837 | gilt auch für das Entfernen und Ändern einer Quelle; «Sender deaktiviert» bleibt kein Entzug (T-29). |
 | `12` | 4.8 (Ersatzpfade), R-3 | Der Weiterleiter beantwortet nur genau umgeschriebene Adressen (`05` 2.6). |
 | `12` | 9.x | Schauzeit nach Beobachtung des Servers; Reihenfolge der Prüfungen; Sitzungsende ohne Segmentabruf (04 10.3). |
 | `12` | neue Zeile | Die Prüfung der Xtream-Anmeldung liest keine Verbindungszahlen (04 5.3, O-30). Die Laufzeitzustände je Quelle sind kein Geheimnis und keine Einstellung. |
-| `13` | Zeile 258, Zeile 645, M-7 | Dauersender weicht nicht (Vorgabe); «zurückgestellt» nur beim Start; Variante (a) getrennt rechnen. |
+| `13` | Zeile 258, Zeile 645, M-7 | **Überholt durch Fassung 5 (E-28-30 (a)):** Ein Dauersender ohne Abnehmer weicht Zuschauern und Aufnahmen; die Rechnung der Variante (a) ist der Regelfall. |
 | `13` | 1.1, Zeilen 113 bis 116, 461 | Ring 15 bis 30 Sekunden je nach Segmentdauer; 24 HD-Ringe im Budget nur bei kurzen Bildgruppen, bei 30 Sekunden 12 (`05` 3.6). |
 | `13` | 3.4 (Zeilen 366 bis 398) | Byte-Budget: Puffer der Umwandlung bei Zulassung reserviert, Mindestteil je Aufnahme; Rechnung neu (04 8.1). |
-| `13` | 3.5 | dazu: Kosten des Rückfalls «fMP4 je Sitzung»; Bild-Umwandlung bei Segmenten über 10 Sekunden; Einbrennen von Untertiteln nur als Variante (04 7.4, 7.6). |
+| `13` | 3.5 | dazu: Kosten des Rückfalls «fMP4 je Sitzung»; Bild-Umwandlung bei Segmenten über 10 Sekunden; Einbrennen von Untertiteln ist nicht gewählt (E-28-56; 04 7.4, 7.6). |
 | `13` | Messpunkte | M-26 (Verhalten der Anbieter bei einer zweiten Verbindung) in Stufe V; M-2 mit der Verteilung der Bildgruppenlängen; Speichergrenze der Go-Laufzeit in M-13. |
-| `15` | LA-03, LA-09, LA-13 | Schalter je Quelle entfernen. Dafür: Hinweis «Zugang mit nur einer Verbindung: Vorladen für alle Quellen ausschalten», und je Quelle die Diagnose (Muster, seit, bis). |
+| `15` | LA-03, LA-09, LA-13 | **Überholt durch Fassung 5 (E-28-02 (b)):** Zeile «Vorladen für Sender dieser Quelle» in LA-02 und LA-03, ab Werk aus; dazu je Quelle die Diagnose (Muster, seit, bis). |
 | `15` | Einstellungen | Ringlänge entfernen (T-7). |
 | `15` | LA-01, LA-09, LA-12 | «zurückgestellt» mit Ursache und Zahl der Versuche; Warnung, wenn Dauersender mehr als die Hälfte der Eingangsströme belegen (04 8.2). |
 | `15` | Sender deaktivieren, Quelle entfernen | Deaktivieren: Hinweis «kein Sicherheitsmittel, Laufendes läuft bis zu 12 Stunden weiter» und «sofort beenden». Quelle entfernen oder ändern: Bestätigung mit der Zahl der betroffenen Zuschauer und Aufnahmen (04 5.3). |
 | `15` | Schritt 2 und 2a (Zeilen 324, 334 bis 335) | Ursprung ist Schema, Host und Port; Vorschläge einzeln; feste Ziele als Einzeladresse mit Port, Netz nur mit zweiter Bestätigung (04 10.5, 10.9). |
 | `15` | Systemzustand | «Eindämmung nicht verfügbar» mit der Folge «Live-TV nur im Original»; je Sender «nur mit Umwandlung abspielbar» und «lange Bildgruppen» (04 10.8, `05` 3.6). |
 | `16` | Matrix E (Zeilen 213 bis 222), Zeile 241 | Untertitel wie 04 7.4: Apps mit Spurwahl, Browser keine bis Stufe E, Teletext nirgends bis Stufe E; «erfüllt, aber teuer» streichen. |
-| `16` | Zeile 23, Matrix der Clients | Safari, iPhone, iPad: «vorgesehen, ungeprüft ohne Gerät». Fire TV: «berücksichtigt», mit der Aussage aus `05` 4.3. |
+| `16` | Zeile 23, Matrix der Clients | **Überholt durch Fassung 5:** Safari, iPhone, iPad: gebaut wie die übrigen Browser, nicht geprüft, nicht zugesagt (E-28-12 (b)). Fire TV: nur der Vermerk «Nicht-Ziel (E-28-60)». |
 | `16` | Zeilen 236, 243 bis 244 | Fenster und Ring wie `05` 3.6; Wechsel des Tokens ist eine kurze Unterbrechung je 11 Stunden; Hintergrund 30 Sekunden. |
 | `17` | neue Abnahmeprüfungen | die sechs aus 04 8.5; dazu aus Review 6: 1000 Starts über die Hülle, Versuche am Filter für Systemaufrufe vorbei, dauerhaft gemeldete Pause gegen die Schauzeit, Quelle entfernt bei laufender Wiedergabe und Aufnahme, Netz mit Gateway wird abgewiesen. |
-| `17` | AK-L-008, AK-L-083, Prüfungen zu «zurückgestellt bei Mangel», AK-L-012 | Schalter je Quelle entfällt; ein Messergebnis ändert keinen Werkszustand; «zurückgestellt» nur beim Start; Aufwärmzeit mit Untergrenze aus der Bildgruppe. |
+| `17` | AK-L-008, AK-L-083, Prüfungen zu «zurückgestellt bei Mangel», AK-L-012 | **Überholt durch Fassung 5:** Der Schalter je Quelle gilt (E-28-02 (b)); ein Messergebnis ändert keinen Werkszustand; «zurückgestellt» auch, wenn ein Abnehmer den Platz braucht (E-28-30 (a)); Aufwärmzeit mit Untergrenze aus der Bildgruppe. |
 | `17` | Prüfregel zum Anlauf (`05` 3.7) | «kein Segment, das vor dem Anlauf der Sitzung beginnt» statt «nicht älter als Einstellen minus 15 Sekunden». |
 | `18` | Stufe V (2.2) | neuer Versuch M-26; M-2 mit der Verteilung der Bildgruppen; M-25 vor der Baufreigabe der Stufen 0 und 1a. |
-| `18` | 4.5 und Stufentabelle | Spalte und Feld für den Schalter je Quelle nur bei F-3 (b); Lint-Muster für das Ersetzen des Prozesses in Stufe 0; Sperre ist ab Stufe 1a Pflicht für jede Umwandlung. |
-| `20` | E-28-02 und E-28-29 | zu einer Frage zusammenführen (F-3: nichts, Schalter, Zahl je Quelle); Werkszustand getrennt (F-9, Vorgabe «an mit vorsichtigen Obergrenzen»). |
-| `20` | E-28-30 | Vorgabe (b) steht jetzt auch in 04; der Zusatz «die Abläufe zeichnen schon (a)» entfällt, sobald `06` nachgezogen ist. Neue Folge von (a): Reihenfolge der Wiederanläufe. |
-| `20` | E-28-56 | mit F-15: Teletext in allen Clients, Kapazitätsfolge des Einbrennens, vier Varianten. |
-| `20` | E-28-04, E-28-12, E-28-35 | Vorgabe «keine Umwandlung ohne Sperre»; Apple «vorgesehen, ungeprüft»; Anlauf bis 30 Sekunden bei langen Bildgruppen. |
-| `20` | neue Fragen oder Punkte | Verschärfung von `netguard` wirkt auch für Radio und Podcasts (RG-09); Fire TV (O-29); Merken der Muster A und B über einen Neustart (O-32). |
-| Mockup, `19` | Quellenverwaltung, Diagnose | Schalter je Quelle entfernen; Hinweis und Diagnoseanzeige zeigen. «3sat zurückgestellt»: als «kann nicht starten: Obergrenze der Eingangsströme erreicht», nicht als «weicht einem Zuschauer». |
+| `18` | 4.5 und Stufentabelle | Spalte und Feld für den Schalter je Quelle gehören zum Umfang (E-28-02 (b); die Stufe legt `18` fest); Lint-Muster für das Ersetzen des Prozesses in Stufe 0; Sperre ist ab Stufe 1a Pflicht für jede Umwandlung. |
+| `20` | E-28-02 und E-28-29 | erledigt und beantwortet am 28. November 2026: E-28-02 (b), E-28-29 (b). |
+| `20` | E-28-30 | erledigt und beantwortet am 28. November 2026: (a). |
+| `20` | E-28-56 | erledigt und beantwortet am 28. November 2026: (a) mit (i), bedingt (b). |
+| `20` | E-28-04, E-28-12, E-28-35 | erledigt und beantwortet am 28. November 2026: E-28-04 (b), E-28-12 (b), E-28-35 (a). |
+| `20` | neue Fragen oder Punkte | erledigt und beantwortet am 28. November 2026: `netguard` für alle (E-28-64 (a)); Fire TV bleibt Nicht-Ziel (E-28-60 (b)); Muster A und B werden nicht gemerkt (E-28-69 (a)). |
+| Mockup, `19` | Quellenverwaltung, Diagnose | **Überholt durch Fassung 5:** Schalter je Quelle zeigen, ab Werk aus (E-28-02 (b)); Diagnoseanzeige bleibt. «3sat zurückgestellt» darf auch «weicht einem Zuschauer» heissen (E-28-30 (a)). |
 | Mockup, `14` | Player im Browser | keine Untertitelauswahl bis Stufe E; Zustand «startet» mit Grund. |
 | `02`, ADR 0046 | Abschnitt 4 | A-3 mit Einzeladresse und Einzelport; benannte Ausnahmen für Weg W und den Zusatz zu Regel 3 (RT-09). |
 | `03` | LTV-004.17, LTV-014.52; Regeln zum Dauerempfang | Untertitel wie 04 7.4; Dauerempfang wie T-17. |
@@ -2312,3 +2468,19 @@ strenger regelt als dieses Dokument, gilt `12`.
 | `21` | Regel 3 | Zusatz mit den neuen Lint-Mustern (04 10.8, O-26). |
 
 Restebereinigung nach Konsolidierung 1, Nachtrag: Deutung der Ablehnungen heisst «Quelle lehnt eine weitere Verbindung ab» (T-17, 5.3; `20` U-18).
+
+### 15.4 Fassung 5: was andere Dokumente nach deinen Antworten nachziehen müssen
+
+Nur, was aus den Abschnitten dieses Dokuments folgt. Dieses Dokument ändert dort nichts.
+
+| Dokument | Was jetzt gilt (Quelle in 04) |
+|---|---|
+| `02`, ADR 0046 | Vier Abweichungen vom Auftrag auf Marcos Wort: Schalter je Quelle (LTV-017; E-28-02, E-28-29), Abnehmer vor ungeschautem Dauersender (LTV-002; E-28-30), Startpuffer nur im Arbeitsspeicher (LTV-019 Punkt 1; E-28-10), Fire TV nicht betrachtet (LTV-014; E-28-60). A-3 auf EPG-Quellen erweitert (E-28-25 (a); 10.9); A-13 entfällt (E-28-04 (b)). |
+| `03` | Regeln zum Dauerempfang und zum Vorladen wie T-17 und T-18; LTV-019.01 und .04 mit dem Vermerk der Abweichung; LTV-014.82 entfällt. |
+| `06`, `13` | Zustand «zurückgestellt» auch aus «Läuft» (5.1); Rangfolge mit Stufe 5 «Dauersender ohne Abnehmer» (8.2); Schalter je Quelle in den Abläufen zum Vorladen (5.3, 6.1). |
+| `07` | `live_sources.preload_enabled` (INTEGER 0 oder 1, Standard 0); kein Speicherort und keine Reserve für den Startpuffer; Einstellung «Höchstzahl gleichzeitiger Aufnahmen», ab Werk keine Grenze; Kontingent ab Werk 20 GB. |
+| `08` | Feld `preloadEnabled` (boolean) im Modell der Quelle; Diagnose «zurückgestellt» mit der Ursache «ein Abnehmer braucht den Platz». |
+| `15`, Mockups | Zeile «Vorladen für Sender dieser Quelle» in LA-02 und LA-03, ab Werk aus; Speicherorte ohne Ortswahl für den Startpuffer; «zurückgestellt» mit Grund. |
+| `16` | Fire TV nur mit dem Vermerk «Nicht-Ziel (E-28-60)»; Safari, iPhone, iPad «nicht geprüft, nicht zugesagt». |
+| `17` | Prüfungen: Bei ausgeschaltetem Schalter einer Quelle entsteht für ihre Sender kein Vorladen und kein «automatisch»; ein Dauersender ohne Abnehmer wird für einen Zuschauer oder eine Aufnahme zurückgestellt und kommt nach 60 Sekunden freiem Platz wieder; ein Dauersender mit Abnehmer weicht nie; ein Vorladen verdrängt keinen Dauersender. |
+| `18` | Stufe 0: kleine Umgebung für alle FFmpeg-Aufrufe (E-28-68 (b)); M-4 vor der Baufreigabe der Stufe 1a (E-28-01 (c)); V-3 keine Voraussetzung mehr (E-28-12 (b)). |

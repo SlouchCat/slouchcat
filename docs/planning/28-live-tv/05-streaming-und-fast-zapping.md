@@ -1,6 +1,6 @@
 # Konzept 28 · Streaming und schnelles Umschalten
 
-Stand: 29. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview und Zweitprüfung, nicht freigegeben
+Stand: 28. November 2026 · Fassung 5 · Status: Entwurf, nicht freigegeben (nach Gesamtreview und Zweitprüfung; deine Antworten vom 28. November 2026 sind nachgezogen)
 
 Dieses Dokument beschreibt den Weg eines Fernsehsenders von der Quelle bis zum Bild: wie der Server jede Art
 von Quelle empfängt, wie er den Strom intern verteilt, in welcher Form er ihn an Browser, Handy und Fernseher
@@ -10,13 +10,24 @@ eingearbeitet, Fassung 3 die Rückmeldungen der Folgedokumente und die Nachprüf
 (`anhang/nachpruefung-quellen.md`), Fassung 4 das Gesamtreview und die zwei Zweitprüfungen
 (`anhang/reviews/review-4-gesamt.md`, `review-5-architektur-zweitpruefung.md`,
 `review-6-sicherheit-zweitpruefung.md`). Was sich geändert hat, steht in `04`, Abschnitt 13; **alle
-massgeblichen Zahlen stehen in `04`, Abschnitt 14**. Wo hier ein Wert steht, ist es derselbe. Wie in `04` gilt:
-Solange du eine Frage nicht beantwortet hast, gilt die wortlauttreue Vorgabe, nicht meine Empfehlung; und
-«Baufreigabe einer Stufe» meint deinen ausdrücklichen Auftrag zum Bau dieser Stufe, nicht die Freigabe des
-Konzepts.
+massgeblichen Zahlen stehen in `04`, Abschnitt 14**. Wo hier ein Wert steht, ist es derselbe. «Baufreigabe
+einer Stufe» meint deinen ausdrücklichen Auftrag zum Bau dieser Stufe, nicht die Freigabe des Konzepts.
+
+**Fassung 5** zieht deine Antworten vom 28. November 2026 nach (`20`, Abschnitt «Deine Antworten vom
+28. November 2026»; Übersicht in `04`, Abschnitt 13.6). Du hast alle 69 Fragen beantwortet. Dieses Dokument
+berühren vor allem: E-28-02 (b) und E-28-29 (b) (Schalter je Quelle «Vorladen für Sender dieser Quelle»:
+Abschnitte 5.2, 6, 7, 10.1), E-28-10 (b) (Startpuffer nur im Arbeitsspeicher: 3.1), E-28-30 (a) (Abnehmer vor
+ungeschautem Dauersender: 6, 7), E-28-12 (b) (Safari, iPhone, iPad: 4.3, 8.3, 10.1), E-28-60 (b) (Fire TV: 4.3,
+8.3), E-28-01 (c) (Clients je Stufe: 4.3, 8.3, 10.1), E-28-20 (b) (keine Kamera-Gegenprobe: 8.5, 8.6),
+E-28-21 (b) (Blender-Filme: 8.2), E-28-56 (Untertitel: 10.1) und als bestätigte Vorgaben E-28-05, E-28-13,
+E-28-31, E-28-35, E-28-36, E-28-54, E-28-55 und E-28-69. Vier davon sind **Abweichungen vom Auftrag auf Marcos
+Wort**: der Schalter je Quelle (LTV-017), der Vorrang der Abnehmer vor dem Dauerempfang (LTV-002), der
+Startpuffer nur im Arbeitsspeicher (LTV-019) und Fire TV (LTV-014). **«Konzept freigegeben» und «Baufreigabe»
+hast du nicht gesagt; beide stehen weiter aus.**
 
 Einordnung jeder Aussage: **gebaut** (mit Datei und Zeile, Stand `origin/main` 1220769b), **spezifiziert**
-(dieses Konzept), **Empfehlung**, **Annahme**, **offen** (F-n, O-n), **zu messen** (M-n). Nichts hier ist
+(dieses Konzept), **Empfehlung**, **Annahme**, **offen** (O-n; die Fragen F-n sind seit dem 28. November 2026
+entschieden), **zu messen** (M-n). Nichts hier ist
 gebaut. **Kein Zielwert gilt als erreicht**; die vier Zielwerte des Auftrags sind Grössen, die der Benchmark
 in Abschnitt 8 prüft. Angaben aus den Recherche-Berichten, die dort nicht nachgelesen wurden, stehen hier als
 Annahme. Aussagen über das Verhalten von FFmpeg stammen aus der Dokumentation der neuesten Version oder aus
@@ -66,14 +77,14 @@ Aufnahmen hängen am selben Empfang und wissen nichts von Zuschauern.
 |---|---|---|---|---|
 | **G** | Go, über den geschützten Dialer | nein | HTTP-TS, HLS mit TS-Segmenten, Xtream-Live | 1 |
 | **G** | Go, lauschender Socket | nein | UDP, RTP, Multicast | H |
-| **L** | Go mit einer Protokoll-Bibliothek, über den geschützten Dialer | nein | RTSP, RTMP (vorbehaltlich F-1) | L |
+| **L** | Go mit einer Protokoll-Bibliothek, über den geschützten Dialer | nein | RTSP, RTMP (entschieden am 28. November 2026, E-28-54 (a); F-1) | L |
 | **W** | FFmpeg, aber nur unverschlüsseltes HTTP zum Go-Weiterleiter auf `127.0.0.1` | ja, als Empfänger; Ausgabe TS auf `pipe:1` | DASH; HLS mit fMP4-Segmenten oder getrennter Tonspur | **Stufe W (zuletzt), nur nach M-10** |
 
 Alle Wege liefern denselben Rohstoff an den Verteiler: einen TS-Bytestrom mit genau einem Programm.
 
 **Klar gesagt:** DASH und HLS mit fMP4 sind in den Stufen 1 bis 3 **nicht** enthalten. `03-fachkonzept.md`
 führt DASH in Stufe W (`18` D-2). Sie kommen erst, wenn Weg W belegbar dicht
-ist (2.6), sonst gilt F-13.
+ist (2.6), und nur mit Sperre (entschieden am 28. November 2026, E-28-55 (a); F-13).
 
 ### 2.2 Übersicht je Protokoll
 
@@ -137,8 +148,8 @@ Die Regeln stehen als T-28 in `04`, Abschnitt 10.5. Für den Empfang heisst das:
   ausser User-Agent, `Accept` und `Range` weg. **Führt eine Weiterleitung von `https` nach `http`, bricht der
   Abruf immer ab,** auch bei Quellen ohne Zugangsdaten: Auf einer unverschlüsselten Strecke könnte jeder
   dazwischen das Bild austauschen. Eingetragene `http`-Quellen bleiben erlaubt; verboten ist nur der stille
-  Wechsel. Fassung 2 brach nur bei Quellen mit Geheimnissen ab; die strengere Regel folgt `12` (dort Frage
-  F-2).
+  Wechsel. Fassung 2 brach nur bei Quellen mit Geheimnissen ab; die strengere Regel folgt `12` und ist
+  entschieden (28. November 2026, E-28-05 (a); `12` F-2).
 - **Kopfzeilen aus der Liste:** Aus Zusatzzeilen einer Senderliste übernimmt der Import nur `User-Agent` und
   `Referer` (je höchstens 256 Zeichen). Alles andere, auch `Authorization` und `Cookie`, wird verworfen.
 - **User-Agent:** je Quelle einstellbar (kein Geheimnis), Vorgabe `Slouchcat/<Version>`.
@@ -206,7 +217,7 @@ legt fest, wie FFmpeg den Weiterleiter erreicht (Ersatzpfad) und was die Sperre 
 | Prüfung des Inhalts | Der Weiterleiter liest jede Liste und jedes Manifest (DRM-Regel 2.5, Grössengrenzen 2.3). Ein DASH-Manifest mit Dokumenttyp- oder Entitätsangabe wird verworfen, bevor der XML-Leser von FFmpeg es sieht. Segmente mit Transportverschlüsselung entschlüsselt der Weiterleiter selbst und nimmt die Schlüsselzeile aus der Liste. |
 | Argumentliste | Ersatzpfad als Eingang, festes Eingangsformat (`-f hls` oder `-f dash`), `-protocol_whitelist http,tcp`, Auswahl der Spuren nur über Zahlen, `-c copy -f mpegts pipe:1`. Kein `https`, `tls`, `httpproxy`, `crypto`, `data`, `file`. Der HLS-Leser von FFmpeg 7.1.4 nimmt in Listen ohnehin nur `http`, `https`, `file` und `data` an (belegt, Nachprüfung Nr. 27); mit der Liste bleibt davon `http`. |
 | Warum `tcp` in der Liste bleibt | Belegt am Quelltext von FFmpeg 7.1.4 (Nachprüfung Nr. 24): Die untere Schicht von `http` heisst `tcp` und wird gegen dieselbe Liste geprüft; ohne `tcp` scheitert jede HTTP-Verbindung, auch die zum Weiterleiter. Dass `tcp` nicht für anderes taugt, sichert die nächste Zeile, nicht die Liste. |
-| **Sperre des Prozesses** | Der FFmpeg-Empfänger läuft in einer Sperre des Kernels, die die Hülle vor dem Start setzt (`04`, Abschnitt 10.8): kein Lesezugriff auf `/config`, Schreiben nirgends, kein UDP und keine rohen Sockets, TCP nur zu **einem Port**, dem des Weiterleiters. **Was das heisst und was nicht:** Landlock regelt TCP nach Port, nicht nach Adresse (belegt, Nachprüfung Nr. 34). FFmpeg kann damit keine Verbindung zu einem anderen Port öffnen, wohl aber zu einem **anderen Rechner auf demselben Port**. Der Weiterleiter lauscht auf einem zufälligen hohen Port; dass im Heimnetz oder im Internet zufällig etwas Brauchbares auf genau diesem Port antwortet, ist unwahrscheinlich, aber nicht ausgeschlossen (Restrisiko, `12` R-3). **Die Sperre wird hart gesetzt:** Fehlt dem Kernel ein Teil, startet der Empfänger nicht. Ohne diese Sperre bleibt Weg W aus (F-13). |
+| **Sperre des Prozesses** | Der FFmpeg-Empfänger läuft in einer Sperre des Kernels, die die Hülle vor dem Start setzt (`04`, Abschnitt 10.8): kein Lesezugriff auf `/config`, Schreiben nirgends, kein UDP und keine rohen Sockets, TCP nur zu **einem Port**, dem des Weiterleiters. **Was das heisst und was nicht:** Landlock regelt TCP nach Port, nicht nach Adresse (belegt, Nachprüfung Nr. 34). FFmpeg kann damit keine Verbindung zu einem anderen Port öffnen, wohl aber zu einem **anderen Rechner auf demselben Port**. Der Weiterleiter lauscht auf einem zufälligen hohen Port; dass im Heimnetz oder im Internet zufällig etwas Brauchbares auf genau diesem Port antwortet, ist unwahrscheinlich, aber nicht ausgeschlossen (Restrisiko, `12` R-3). **Die Sperre wird hart gesetzt:** Fehlt dem Kernel ein Teil, startet der Empfänger nicht. Ohne diese Sperre bleibt Weg W aus (entschieden am 28. November 2026, E-28-55 (a); F-13). |
 | Zugang zum Weiterleiter | Der Weiterleiter beantwortet **nur die erwarteten Pfade**: genau die Adressen, die er umgeschrieben hat, und Treffer auf ein gemerktes Muster. Ein nicht vergebener Pfad unter einem gültigen Anfang: 404. Die Zieladresse baut er immer aus den gemerkten Teilen (Schema und Host aus seiner Tabelle, geprüfter Pfad), nie durch Zusammensetzen von Text; ein Rest wie `//anderer.host/x` kann so keinen anderen Host ergeben. An FFmpeg gibt er nur Antworten mit dem Inhaltstyp weiter, den der Verweis erwarten lässt (Liste, Manifest, Segment, Kopfstück). Ein Ersatzpfad ist ein zufälliges Geheimnis des einen Empfängers und stirbt mit ihm. `CONNECT` und jede Anfrage in Proxy-Form lehnt er ab. |
 | Netzmodus «host» | Weg W ist dort gesperrt: `127.0.0.1` wäre das Loopback des Docker-Hosts, und Ersatzpfade stünden in dessen Prozessliste. |
 | Fehlerausgabe und Umgebung | Die Fehlerausgabe wird nie roh gespeichert oder protokolliert (`04`, Abschnitt 10.4); sie enthält ohnehin nur Ersatzpfade. Die Umgebung des Prozesses enthält weder `http_proxy` noch `no_proxy`; FFmpeg liest beide sonst selbst (belegt, Nachprüfung Nr. 25). |
@@ -229,14 +240,17 @@ dreifach gesichert, aber nicht bewiesen: (1) FFmpeg kennt nur Adressen des Weite
 Protokoll-Liste lässt nur `http` über `tcp` zu; (3) die Sperre lässt nur einen Port zu. Übrig bleibt ein
 gekaperter FFmpeg, der einen fremden Rechner auf genau diesem Port anwählt. Er hat dabei keine Geheimnisse des
 Servers und keine Zugangsdaten der Quelle, kann aber Daten der Sendung nach aussen tragen oder einen einzelnen
-Port im Heimnetz ansprechen. Wer das nicht tragen will, wählt in F-13 die Variante «Go liest selbst».
+Port im Heimnetz ansprechen. Du hast am 28. November 2026 entschieden, Weg W mit diesem Restrisiko nur mit
+Sperre anzubieten (E-28-55 (a)).
 
 **Alternativen, falls Weg W nicht belegbar dicht ist** (F-13): (a) nur mit Sperre anbieten; (b) Go liest auch
 DASH und HLS mit fMP4 selbst und gibt FFmpeg die Daten über Pipes zum Umpacken, dann gilt ADR 0025 ohne jede
-Ausnahme, zum Preis von deutlich mehr eigenem Protokollcode; (c) gar nicht anbieten, als Abstrich an LTV-003,
-der von dir kommen müsste.
+Ausnahme, zum Preis von deutlich mehr eigenem Protokollcode; (c) gar nicht anbieten, als Abstrich an LTV-003.
+**Entschieden am 28. November 2026 (E-28-55):** (a); (b) erst, wenn V-1 zeigt, dass du solche Quellen wirklich
+hast; (c) ist nicht gewählt.
 
-**RTSP und RTMP** sind kein Teil dieser Ausnahme. Für sie steht die Frage F-1 in `04`, Abschnitt 12.3.
+**RTSP und RTMP** sind kein Teil dieser Ausnahme. Für sie gilt deine Antwort zu F-1 (`04`, Abschnitt 12.3;
+E-28-54 (a)): Go-Bibliotheken, in Stufe L.
 
 ### 2.7 Vom Empfänger zum Verteiler
 
@@ -276,18 +290,18 @@ Je empfangenem Sender gibt es einen Verteiler (T-6). Er besteht aus:
 | **Messwerte** | Bytes je Sekunde, Zählerfehler je PID, letzte Ankunft, Fortschritt der Zeitstempel je PID, Bildgruppen-Länge, Verschlüsselungskennzeichen | fest |
 | **Leser** | je Abnehmer eine Position | fest |
 
-**Wo der Ring liegt** (T-25, F-2): ab Werk im Arbeitsspeicher des Servers, als Bereich ausserhalb der
-Speicherverwaltung von Go (anonyme Speicherabbildung). So zählt er genau gegen das Byte-Budget, und die
-Speicherbereinigung von Go muss ihn weder durchsuchen noch mit Reserve einplanen; der Server setzt heute keine
-Speichergrenze für Go (keine Fundstelle für `GOMEMLIMIT` in `server/` und `deploy/`). Wählt der Administrator
-einen Ordner, ist der Ring eine Datei fester Grösse je Sender in diesem Ordner, mit denselben Regeln; der
-Empfänger schreibt dann über einen kleinen Zwischenspeicher und lässt den Ring aus, wenn der Ordner stockt
-(der Sender hat so lange keinen schnellen Start, der Empfang und die Abnehmer am aktuellen Rand laufen aus dem
-Zwischenspeicher weiter).
+**Wo der Ring liegt** (T-25; entschieden am 28. November 2026, E-28-10 (b); F-2): **immer im Arbeitsspeicher
+des Servers,** als Bereich ausserhalb der Speicherverwaltung von Go (anonyme Speicherabbildung). So zählt er
+genau gegen das Byte-Budget, und die Speicherbereinigung von Go muss ihn weder durchsuchen noch mit Reserve
+einplanen; der Server setzt heute keine Speichergrenze für Go (keine Fundstelle für `GOMEMLIMIT` in `server/`
+und `deploy/`). Einen wählbaren Ordner gibt es für den Ring nicht, und die zweite Bauform (eine Datei fester
+Grösse je Sender) wird nicht gebaut. Einstellbar ist die Grösse über das Byte-Budget. Das ist eine
+**Abweichung vom Auftrag auf Marcos Wort (E-28-10, 28. November 2026)** zu LTV-019 Punkt 1; die Speicherorte
+für Timeshift und Aufnahmen bleiben wählbar.
 
 Der Ring gibt es ab Stufe 1, weil ohne ihn nichts zu verteilen ist. Seine Rolle als **Startpuffer für
-vorgehaltene Sender** (dauerhaft, automatisch, vorgeladen) kommt mit Stufe 3, der wählbare Speicherort (nur bei
-`04` F-2 (a)) mit Stufe 4 (`18` D-3).
+vorgehaltene Sender** (dauerhaft, automatisch, vorgeladen) kommt mit Stufe 3. Der wählbare Speicherort, den
+Fassung 4 für Stufe 4 vorsah, entfällt (`18` D-3).
 
 ### 3.2 Keyframes erkennen
 
@@ -464,7 +478,7 @@ Das erste Bild liegt damit bis zu zwei Bildgruppen **vor** dem Tastendruck (bei 
 auf höchstens 30). Ohne Anlauf gäbe es kein sofortiges Bild. Fassung 1 nannte hier
 «höchstens zwei Bildgruppen» und begann doch an bis zu drei; das ist korrigiert.
 
-**Die Rückspulgrenze (Vorgabe, F-7).** Die Grenze einer Sitzung ist der **Zeitpunkt des Einschaltens**, nicht
+**Die Rückspulgrenze (entschieden am 28. November 2026, E-28-35 (a); F-7).** Die Grenze einer Sitzung ist der **Zeitpunkt des Einschaltens**, nicht
 der Anfang des Anlaufs:
 
 1. Die Segmente des Anlaufs stehen nur so lange in der Liste, bis sie Segmente enthält, die nach dem
@@ -521,21 +535,23 @@ Messpunkte vorliegen.
 ### 4.3 Empfehlung je Client
 
 **Die Empfehlung gilt unter Vorbehalt.** M-2 (deine Quellen), M-3 (hls.js) und M-4 (Media3) müssen **vor der
-Baufreigabe der Stufe** vorliegen, in der der jeweilige Client Live-TV bekommt. Vorher ist T-11 nicht
-freigegeben. **Für Safari, iPhone und iPad gibt es kein Testgerät** (`17` H-8): M-5 kann nicht laufen. Diese
-Clients sind **vorgesehen wie die übrigen Browser, aber ungeprüft, solange kein Gerät da ist**; ob eines
-beschafft wird oder du auf die Zusage verzichtest, ist `20` E-28-12 und nicht entschieden. Was unten zu ihnen steht, ist aus
-Dokumenten belegt oder Annahme, nicht gemessen.
+Baufreigabe der Stufe** vorliegen, in der der jeweilige Client Live-TV bekommt. Nach E-28-01 (c) liefert jede
+Stufe Web-App, Android-TV-App und Handy-App; alle drei Messungen sind darum vor der Baufreigabe der Stufe 1a
+fällig. Vorher ist T-11 nicht freigegeben. **Für Safari, iPhone und iPad gibt es kein Testgerät** (`17` H-8):
+M-5 kann nicht laufen. Diese Clients werden **gebaut wie die übrigen Browser, aber nicht geprüft und nicht
+zugesagt** (entschieden am 28. November 2026, E-28-12 (b)); der Release-Text sagt es, und die Prüfung wird
+nachgeholt, wenn ein Gerät da ist. Was unten zu ihnen steht, ist aus Dokumenten belegt oder Annahme, nicht
+gemessen.
 
 | Client | Empfehlung | Begründung | Alternative, falls Messungen widersprechen | Vor der Baufreigabe zu messen |
 |---|---|---|---|---|
 | **Web: Chrome, Edge, Firefox** (hls.js 1.7.3, heute als `hls.js/light` geladen) | **HLS mit TS-Segmenten** | Direktweg ohne Prozess; Zeitversatz im Player; eine Bibliothek, die schon da ist | HLS-fMP4 über einen FFmpeg je Sitzung | M-1, M-3 |
 | **Safari auf dem Mac** | HLS mit TS-Segmenten, über hls.js wie die anderen Browser | einstellbarer Startpunkt | natives HLS | M-5 |
-| **iPhone** (natives HLS; ungeprüft) | **HLS mit TS-Segmenten** für H.264; HEVC wird umgewandelt | natives HLS spielt H.264 in TS (belegt, Nachprüfung Nr. 8); HEVC dort nur in fMP4 (belegt) | hls.js über die neuere Medienschnittstelle ab iOS 17.1 (belegt, Nr. 15); HLS-fMP4 für HEVC (`04`, O-3) | M-1, M-5 |
-| **iPad** (ungeprüft) | wie die Web-App heute entscheidet: hls.js, wo die klassische Medienschnittstelle vorhanden ist (auf dem iPad nach Annahme der Fall), sonst natives HLS | eine Weiche für alle Seiten der App (`web/src/features/player/capabilities.ts`, laut `16`); Fassung 2 führte das iPad fälschlich mit dem iPhone als «nativ» | natives HLS | M-5 |
+| **iPhone** (natives HLS; nicht geprüft, nicht zugesagt) | **HLS mit TS-Segmenten** für H.264; HEVC wird umgewandelt | natives HLS spielt H.264 in TS (belegt, Nachprüfung Nr. 8); HEVC dort nur in fMP4 (belegt) | hls.js über die neuere Medienschnittstelle ab iOS 17.1 (belegt, Nr. 15); HLS-fMP4 für HEVC (`04`, O-3) | M-1, M-5 |
+| **iPad** (nicht geprüft, nicht zugesagt) | wie die Web-App heute entscheidet: hls.js, wo die klassische Medienschnittstelle vorhanden ist (auf dem iPad nach Annahme der Fall), sonst natives HLS | eine Weiche für alle Seiten der App (`web/src/features/player/capabilities.ts`, laut `16`); Fassung 2 führte das iPad fälschlich mit dem iPhone als «nativ» | natives HLS | M-5 |
 | **Android-Handy** (Media3 1.11.1) | **HLS mit TS-Segmenten** | Media3 liest TS in HLS (Beleg R2); Zeitversatz über das Live-Fenster | fortlaufender TS nur als Schnellstart wäre ein zweiter Weg ohne Zeitversatz: nicht verfolgen, ausser M-1 zeigt einen grossen Abstand | M-1, M-4, M-7 |
 | **Android TV** (Media3 1.11.1) | **HLS mit TS-Segmenten** | wie Handy; Fernseher können oft MPEG-2, MP2 und Zeilensprung selbst (Annahme) | wie Handy | M-1, M-4, M-6, M-7 |
-| **Fire TV** (berücksichtigt nach LTV-014; kein eigener Client, keine Zusage) | dieselbe TV-App wie Android TV, **falls** sie auf Fire OS läuft | Fire OS ist ein Android-Abkömmling ohne Google-Dienste. Die App verlangt mindestens Android 9 (`android/build-logic/src/main/kotlin/com/slouchcat/buildlogic/Conventions.kt:16`); die neueren Fire-OS-Fassungen bauen nach Annahme auf Android 9 und 11 auf. Die Baudatei der TV-App bindet keine Google-Dienste ein; ob ihre Module es tun, ist nicht geprüft. Nötig wären: ein Lauf auf einem Gerät, die Verteilung ausserhalb von Google Play, die Prüfung von Fernbedienung, Einrichtung per Scan und Decodern (M-7). **Alles Annahme, kein Gerät vorhanden** (`04` O-29). | – | – |
+| **Fire TV** | Nicht-Ziel (E-28-60): wird nicht betrachtet | Du hast am 28. November 2026 entschieden, dass Fire TV Nicht-Ziel bleibt (E-28-60 (b)). Es gibt keine Prüfung auf Fire OS, keinen eigenen Client und keine Zusage. Abweichung vom Auftrag auf Marcos Wort (E-28-60, 28. November 2026) zu LTV-014 («Berücksichtige … Fire TV»). | – | – |
 
 **Benanntes Risiko: Startregel und Apples Vorgaben auf Safari und iPhone.** Zwei Dinge sind belegt:
 
@@ -555,7 +571,7 @@ Vorbereitete Auswege:
 
 1. kurze Segmente in der Startphase (eine Bildgruppe je Segment und eine kleine Zieldauer, O-19);
 2. ein längerer Anlauf für diesen Client (mehr Segmente aus dem Ring; zeigt ein älteres erstes Bild, verschiebt
-   aber bei der Vorgabe F-7 (a) die Rückspulgrenze nicht);
+   aber nach F-7 (a) die Rückspulgrenze nicht);
 3. hls.js statt des nativen Players auf dem iPhone ab iOS 17.1, wo es einen einstellbaren Startpunkt hat.
 4. für native Apple-Player bis zu sechs Segmente in der Liste, auch ohne Recht «Timeshift», soweit der Ring sie
    hält (bei kurzen Bildgruppen tut er das); das vergrössert dort das Fenster, in dem der Player zurückspringen
@@ -574,7 +590,7 @@ HEVC und AC-3. E-AC-3 und AAC-LATM liest auch der volle Bau in TS nicht, MPEG-2 
 H.264 mit AAC, dazu MP2 oder MP3, wenn der Browser es meldet. Folgen:
 
 - Die Spurwahl für Ton löst der Server (T-12); dafür braucht Live-TV den vollen Bau nicht.
-- **Vorgabe: Live-TV lädt den vollen Bau nicht.** Sender mit AC-3, E-AC-3 oder LATM bekommen im Browser eine
+- **Live-TV lädt den vollen Bau nicht** (E-28-56: Variante (d) ist nicht gewählt). Sender mit AC-3, E-AC-3 oder LATM bekommen im Browser eine
   Ton-Umwandlung, Sender mit HEVC eine Bild-Umwandlung (`04`, Abschnitt 7.6).
 - Der volle Bau als eigener Teil, den nur der Live-Player lädt, bleibt eine Option, wenn M-2 viele Sender mit
   AC-3 oder HEVC zeigt (`04` O-22). Vorher zu messen: wie viel grösser der Teil ist und ob der Browser HEVC und
@@ -658,7 +674,7 @@ Summe von Fall 1 sinkt auf rund 0,9 s.
 | Fall | Abschnitte | Summe günstig | Summe ungünstig | Zielwert | Hängt vor allem an |
 |---|---|---|---|---|---|
 | **1 · bereits empfangen und kompatibel** | 1, 2, 6, 8, 9, 10 | 5 + 1 + 1 + 160 + 0 + 50 ms ≈ **0,2 s** | 50 + 5 + 10 + 500 + 1000 + 300 ms ≈ **1,9 s** (ohne Wartezeit des Startpuffers ≈ 0,9 s) | unter 1 s | **Netz des Clients** (8) und **Startpuffer des Players** (9). Rechnerisch ist der Zielwert im Heimnetz mit Kabel erreichbar, im WLAN knapp, und auf Media3 nur, wenn das erste Segment mindestens 1 Sekunde Bild trägt: Das begrenzt, wie kurz Segmente in der Startphase sein dürfen (O-19). Gemessen ist nichts davon (M-1, M-4). Auf Apple-Geräten offen (4.3). |
-| **2 · vorgeladen** | wie Fall 1, wenn die Parameter gespeichert sind | ≈ 0,2 s | ≈ 1,9 s | unter 1 s | wie Fall 1; dazu, ob Vorladen eingeschaltet ist (F-9) und für die Quelle nicht gerade ruht (`04`, Abschnitt 5.3) |
+| **2 · vorgeladen** | wie Fall 1, wenn die Parameter gespeichert sind | ≈ 0,2 s | ≈ 1,9 s | unter 1 s | wie Fall 1; dazu, ob Vorladen global und für die Quelle des Senders eingeschaltet ist (Schalter je Quelle, ab Werk aus; E-28-02 (b), E-28-29 (b)) und für die Quelle nicht gerade ruht (`04`, Abschnitt 5.3) |
 | **3 · noch nicht empfangen** | zusätzlich 3, 4, 5 | Fall 1 (0,2 s) plus Verbindung (0,1 bis 0,6 s), Parameter gespeichert. HTTP-TS mit Schub oder HLS-Quelle mit kurzen Segmenten: ≈ **0,3 bis 0,8 s**; HLS-Quelle mit Segmenten von 6 s: plus rund 1 s für das Quellsegment ≈ **1,3 bis 1,8 s**; HTTP-TS ohne Schub, Bildgruppe 2 s: plus 2 bis 4 s (Warten auf den Keyframe, dann eine ganze Bildgruppe) ≈ **2,3 bis 4,8 s** | Summe ungünstig aus Fall 1 plus 0,7 s Verbindung, 1 s Probe und bis zwei Bildgruppen | unter 3 s | **Bildgruppen-Länge und Verhalten der Quelle**, nicht der Server |
 | **4 · neue Umwandlung nötig** | Fall 1 oder 3, zusätzlich 7 | auf empfangenem Sender: 0,2 + 0,6 ≈ **0,8 s** | auf nicht empfangenem Sender, ungünstig: über 6 s | unter 5 s | Backend (GPU oder CPU), Zeilensprung, Fall 3 |
 
@@ -709,23 +725,27 @@ Bildübertragung auf ein anderes Gerät ist offen, ob der Herzschlag weiterläuf
 
 Vorladen ist verbindlicher Umfang (LTV-002.07, LTV-010.05, .08) und gehört zu Stufe 3. Es heisst: Der
 Eingangsstrom eines Senders läuft in seinen Ring, ohne Sitzungspuffer und ohne Umwandlung (LTV-010.X-01).
-Gesteuert wird es **global** (an oder aus, Obergrenzen); einen Schalter oder eine Zahl je Quelle gibt es in der
-Vorgabe nicht (`04`, Abschnitt 6.1; F-3). Ab Werk ist es an, mit vorsichtigen Obergrenzen (geltende Vorgabe;
-die Frage dazu ist F-9). Wer einen Zugang mit nur einer Verbindung hat, schaltet es global aus; die Verwaltung
-sagt das in einem Hinweis.
+Gesteuert wird es **global** (an oder aus, Obergrenzen) und **je Quelle** über den Schalter **«Vorladen für
+Sender dieser Quelle»** (entschieden am 28. November 2026, E-28-02 (b); `04`, Abschnitt 6.1; F-3). Ab Werk ist
+es global an, mit vorsichtigen Obergrenzen, und je Quelle aus, bis der Administrator den Schalter einschaltet
+(E-28-29 (b); F-9). Eine neue Quelle lädt also nicht vor, bevor der Administrator sie dafür vorsieht. Wer einen
+Zugang mit nur einer Verbindung hat, lässt den Schalter dieser Quelle aus; die anderen Quellen behalten das
+Vorladen. Eine Zahl je Quelle gibt es nicht. Der Schalter ist eine **Abweichung vom Auftrag auf Marcos Wort
+(E-28-02, 28. November 2026)** zu LTV-017.
 
 | Frage | Regel (spezifiziert; Zahlen sind Annahmen) |
 |---|---|
+| **Für welche Quellen** | nur für Sender einer Quelle, deren Schalter «Vorladen für Sender dieser Quelle» an ist (ab Werk aus). Ist er aus, entfällt die Vorlade-Anforderung still, und auch «automatisch» hält für Sender dieser Quelle nichts bereit. «Dauerhaft», «zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung hängen nicht am Schalter. |
 | **Welche Sender** | 1. Die Nachbarn in der Liste, in der der Zuschauer gerade umschaltet (alle Sender nach Kanalnummer, eine Gruppe oder seine Favoriten, in deren Reihenfolge); der Client nennt beim Einstellen die Liste, ohne Angabe gilt die Kanalnummer. 2. Richtung zählt: Nach «weiter» zuerst der nächste in dieser Richtung. 3. Der zuvor gesehene Sender («zurück»-Taste). Häufig genutzte Sender und Favoriten der aktiven Zuschauer (LTV-010.06, .07) deckt die Art «automatisch» ab (`04`, Abschnitt 6.2). |
 | **Wie viele** | je Sitzung 0, 1 oder 2 je Richtung; insgesamt höchstens 4 (einstellbar 0 bis 16); immer innerhalb der Obergrenze aller Eingangsströme. |
 | **Mehrere derselben Quelle** | erlaubt und der Normalfall: Zwei Nachbarn einer Liste kommen meist aus derselben Quelle. Vorgeladene Sender derselben Quelle laufen **nebeneinander**; ein neuer Verbindungsaufbau beendet vorher nur Ströme ohne Haltegrund, nie Vorgeladenes (`04`, Abschnitt 5.3). |
 | **Ab wann** | erst wenn der Zuschauer 2 Sekunden auf einem Sender geblieben ist. Wer schnell durchschaltet, löst kein Vorladen für jeden gestreiften Sender aus. |
 | **Wie lange** | Der Haltegrund «Vorladen» endet 3 Minuten nach dem letzten Umschalten dieser Sitzung. Öffnet der Zuschauer die Senderliste oder die Einblendung zum Umschalten, meldet der Client das, und das Vorladen beginnt wieder. |
-| **Wann abgebaut** | wenn der Sender kein Nachbar mehr ist (sofort, ohne Karenz), wenn die 3 Minuten um sind, wenn die Sitzung endet, bei Mangel, und **sobald die Quelle sich wehrt**: wenn sie eine Verbindung ablehnt, die ein Zuschauer, eine Aufnahme oder ein Dauersender braucht, oder wenn ein gehaltener Strom derselben Quelle kurz nach einem Verbindungsaufbau abbricht (`04`, Abschnitt 5.3, Muster A und B). Nicht vorsorglich vor jedem Aufbau. |
+| **Wann abgebaut** | wenn der Sender kein Nachbar mehr ist (sofort, ohne Karenz), wenn die 3 Minuten um sind, wenn die Sitzung endet, wenn der Administrator den Schalter der Quelle ausschaltet (sofort), bei Mangel, und **sobald die Quelle sich wehrt**: wenn sie eine Verbindung ablehnt, die ein Zuschauer, eine Aufnahme oder ein Dauersender braucht, oder wenn ein gehaltener Strom derselben Quelle kurz nach einem Verbindungsaufbau abbricht (`04`, Abschnitt 5.3, Muster A und B). Nicht vorsorglich vor jedem Aufbau. |
 | **Für welche Clients** | für alle gleich. Der Client entscheidet nichts, er meldet nur Liste und Richtung (Regel 12). |
-| **Bei Mangel** | Vorladen weicht nach den Strömen ohne Haltegrund als Erstes (`04`, Abschnitt 8.2). Eine Vorlade-Anforderung, für die kein Platz ist, entfällt still. |
-| **Bei Störung** | Ein vorgeladener Sender, dessen Quelle nicht antwortet oder ablehnt, wird nicht wiederholt versucht; der Versuch entfällt still und setzt nie den Zustand «Zugang prüfen». Erkennt der Server eines der Muster aus `04`, Abschnitt 5.3, **setzt das Vorladen für diese Quelle von selbst aus:** 30 Minuten, bei Wiederholung 6 Stunden, dann 24 Stunden. Die Diagnose der Verwaltung zeigt es je Quelle. Das ist Laufzeitverhalten ohne Einstellung; ein Neustart des Servers vergisst es. |
-| **Was das kostet** | Bei einem Zugang mit nur einer Verbindung, dessen Anbieter beim Aufbau einer zweiten die ältere trennt, **stockt das Bild eines Zuschauers einmal**, wenn zum ersten Mal vorgeladen wird, und danach frühestens nach Ablauf der Frist wieder. Das ist der Preis dafür, dass es keine Einstellung je Quelle gibt (LTV-017). Wer es vermeiden will, schaltet das Vorladen global aus; ob ein Schalter je Quelle besser wäre, ist F-3. Wie sich deine Anbieter bei einer zweiten Verbindung verhalten, misst M-26 in Stufe V. |
+| **Bei Mangel** | Vorladen weicht nach den Strömen ohne Haltegrund als Erstes (`04`, Abschnitt 8.2). Eine Vorlade-Anforderung, für die kein Platz ist, entfällt still. Einem Vorladen weicht nichts: kein Zuschauer, keine Aufnahme und kein Dauersender, auch keiner ohne Abnehmer (E-28-30 (a)). |
+| **Bei Störung** | Ein vorgeladener Sender, dessen Quelle nicht antwortet oder ablehnt, wird nicht wiederholt versucht; der Versuch entfällt still und setzt nie den Zustand «Zugang prüfen». Erkennt der Server eines der Muster aus `04`, Abschnitt 5.3, **setzt das Vorladen für diese Quelle von selbst aus:** 30 Minuten, bei Wiederholung 6 Stunden, dann 24 Stunden. Die Diagnose der Verwaltung zeigt es je Quelle. Das ist Laufzeitverhalten, das Sicherheitsnetz neben dem Schalter; ein Neustart des Servers vergisst es (entschieden, E-28-69 (a)). |
+| **Was das kostet** | Bei ausgeschaltetem Schalter (Werkszustand) belastet Vorladen den Zugang nicht; dafür fehlt für Sender dieser Quelle der schnelle Wechsel auf den Nachbarn. Bei eingeschaltetem Schalter und einem Zugang mit nur einer Verbindung, dessen Anbieter beim Aufbau einer zweiten die ältere trennt, **stockt das Bild eines Zuschauers einmal**, wenn zum ersten Mal vorgeladen wird, und danach frühestens nach Ablauf der Frist wieder. Wer es vermeiden will, lässt den Schalter dieser Quelle aus. Wie sich deine Anbieter bei einer zweiten Verbindung verhalten, misst M-26 in Stufe V. |
 
 Was Vorladen bringt und kostet, zeigt M-17: Median der Umschaltzeit mit und ohne, gegen zusätzliche
 Verbindungen und Bandbreite.
@@ -737,12 +757,12 @@ Verbindungen und Bandbreite.
 | **Umschaltzeit gegen Verzögerung zur Sendung** | Wer sofort ein Bild will, beginnt an einer vergangenen Bildgruppe und liegt ein bis zwei Bildgruppen hinter der Quelle (bei 2 Sekunden: 2 bis 4 Sekunden). Wer näher an die Live-Kante will, wartet länger auf das erste Bild. | Umschaltzeit geht vor. Die Quelle selbst liegt bei IPTV ohnehin Sekunden hinter der Ausstrahlung. Kein Aufholen durch schnelleres Abspielen. |
 | **Umschaltzeit gegen Vorrat im Player** | Ein Anlauf aus nur einer vollständigen Bildgruppe lässt dem Player wenig Vorrat; ein längerer Anlauf zeigt ein älteres erstes Bild. Apples Vorgaben verlangen sechs Segmente je Live-Liste (4.3). | Vorgabe eine vollständige Bildgruppe; die Länge des Anlaufs ist je Client einstellbar und wird nach M-1 und M-5 festgelegt (Fehlerquote und Stockungen mitmessen). |
 | **Umschaltzeit gegen Bildqualität** | Eine neue Umwandlung startet schneller mit kurzem erstem Segment und kurzen Bildgruppen; beides kostet Qualität je Bitrate. | Raster 2 Sekunden als Mittelweg. Im Direktweg kein Konflikt. |
-| **Umschaltzeit gegen Ressourcen** | Schnell ist nur, was schon empfangen wird. Dauerhaft, automatisch und Vorladen kosten Verbindungen, Bandbreite und Arbeitsspeicher. | Der Administrator kauft Geschwindigkeit bewusst ein (F-9). Die Verwaltung zeigt, was es kostet. |
-| **Schnelles Umschalten gegen den Zugang beim Anbieter** | Jede vorsorglich geöffnete Verbindung (Vorladen, «automatisch», Prüfung) kann bei knappen Zugängen eine andere verdrängen. | Keine Karenz beim Umschalten; vor jedem Verbindungsaufbau enden zuerst die Ströme derselben Quelle, die keinen Haltegrund mehr haben. Vorsorglicher Empfang ruht für eine Quelle von selbst, sobald sie sich wehrt; trennt sie die ältere Verbindung, hält der Server dort für eine Frist nur einen Strom (`04`, Abschnitt 5.3). Kostet beim Zurückschalten einen neuen Verbindungsaufbau und beim ersten Vorfall ein kurzes Stocken. |
+| **Umschaltzeit gegen Ressourcen** | Schnell ist nur, was schon empfangen wird. Dauerhaft, automatisch und Vorladen kosten Verbindungen, Bandbreite und Arbeitsspeicher. | Der Administrator kauft Geschwindigkeit bewusst ein: über die Strategie je Sender und den Schalter je Quelle (E-28-29 (b); F-9). Die Verwaltung zeigt, was es kostet. Ein Dauersender ohne Abnehmer macht einem Zuschauer oder einer Aufnahme Platz und kommt von selbst wieder (E-28-30 (a)). |
+| **Schnelles Umschalten gegen den Zugang beim Anbieter** | Jede vorsorglich geöffnete Verbindung (Vorladen, «automatisch», Prüfung) kann bei knappen Zugängen eine andere verdrängen. | Vorladen und «automatisch» gibt es nur für Quellen mit eingeschaltetem Schalter (ab Werk aus; E-28-02 (b)). Keine Karenz beim Umschalten; vor jedem Verbindungsaufbau enden zuerst die Ströme derselben Quelle, die keinen Haltegrund mehr haben. Vorsorglicher Empfang ruht für eine Quelle von selbst, sobald sie sich wehrt; trennt sie die ältere Verbindung, hält der Server dort für eine Frist nur einen Strom (`04`, Abschnitt 5.3). Kostet beim Zurückschalten einen neuen Verbindungsaufbau und beim ersten Vorfall ein kurzes Stocken. |
 | **Kopieren gegen Startpunkt** | Ohne Neukodierung bestimmt die Quelle, wo ein Segment beginnen kann. | hingenommen; Sender mit langen Bildgruppen sind Kandidaten für «dauerhaft» oder «automatisch». |
 | **Startpuffer gegen Archiv** | Lange Bildgruppen brauchen einen längeren Ring; ein langer Ring ist ein Stück Vergangenheit im Speicher. | Ring höchstens 30 Sekunden als Konstante; die Grenze gegen ein Archiv ist das Fenster der Sitzung, nicht die Länge des Rings (3.6, 3.7). Sender mit Segmenten über 10 Sekunden laufen ohne Sitzungspuffer nur über eine Umwandlung. |
-| **Persönlicher Zeitversatz gegen Datenträger** | Jeder Zuschauer mit Recht schreibt seinen eigenen Puffer (LTV-007). | Preis der Vorgabe; Rechnung und Varianten in F-8. |
-| **Netzschutz gegen Protokollbreite** | Volle Kontrolle hat nur Go; FFmpeg kann mehr Protokolle. | Go für das Übliche; FFmpeg nur hinter dem Weiterleiter und nur mit Sperre (2.6); RTSP und RTMP nach F-1. |
+| **Persönlicher Zeitversatz gegen Datenträger** | Jeder Zuschauer mit Recht schreibt seinen eigenen Puffer (LTV-007). | Preis der eigenen Kopie je Sitzung (entschieden am 28. November 2026, E-28-36 (a)); Rechnung in `04` F-8. |
+| **Netzschutz gegen Protokollbreite** | Volle Kontrolle hat nur Go; FFmpeg kann mehr Protokolle. | Go für das Übliche; FFmpeg nur hinter dem Weiterleiter und nur mit Sperre (2.6; E-28-55 (a)); RTSP und RTMP über Go-Bibliotheken in Stufe L (E-28-54 (a); F-1). |
 
 **Was vom Server abhängt und was nicht.** Die vier Zielwerte des Auftrags sind zu prüfende Grössen
 (LTV-010.32):
@@ -778,7 +798,9 @@ notiert.
 
 ### 8.2 Testquellen
 
-Nur selbst erzeugt; keine fremden Senderlisten, keine Anbieterkonten (R3 Abschnitt 8). Ein Testbild mit
+Grundlage sind selbst erzeugte Ströme; keine fremden Senderlisten, keine Anbieterkonten (R3 Abschnitt 8).
+Blender-Filme dürfen als zusätzliches Testmaterial dazukommen, nur lokal, erst nach Prüfung ihrer Lizenz, nie
+im Repo und nie in der CI (entschieden am 28. November 2026, E-28-21 (b)). Ein Testbild mit
 laufender Uhr und Bildzähler im Bild und Ton, als Endlosstrom. Jede Quelle hat eine **festgelegte**
 Bildgruppen-Länge (Szenenwechsel-Erkennung aus).
 
@@ -812,9 +834,11 @@ derselbe Aufbau: Quelle anhalten, Netz kappen, Liste einfrieren, Tonspur weglass
 | Android-TV-App | ein Fernseher oder eine Box mit Android TV; Modell notieren |
 
 **Für Safari, iPhone und iPad gibt es kein Gerät** (Entscheid 2 des Projekts, laut `17` H-8). Die Zeile
-«iPhone» bleibt als Soll stehen: Diese Clients sind vorgesehen wie die übrigen Browser. Bis ein Gerät da ist,
-sind sie ungeprüft, und keine Abnahme kann an ihnen hängen (`20` E-28-12). Fire TV ist berücksichtigt, aber kein
-Gerät der Abnahme (4.3). Welche Clients in welcher Stufe dazukommen, ist `03` F-6.
+«iPhone» bleibt als Soll stehen: Diese Clients werden gebaut wie die übrigen Browser, sind aber nicht geprüft
+und nicht zugesagt (entschieden am 28. November 2026, E-28-12 (b)); keine Abnahme hängt an ihnen, und die
+Messung wird nachgeholt, wenn ein Gerät da ist. Fire TV ist Nicht-Ziel und kein Gerät des Benchmarks
+(E-28-60 (b)). Web-App, Android-TV-App und Handy-App gehören zu jeder Stufe (E-28-01 (c)); die Messungen am
+Pixel und am TV-Gerät sind darum vor Stufe 1a Pflicht (V-5).
 
 ### 8.4 Netzbedingungen
 
@@ -836,12 +860,12 @@ einmal direkt an den Server und einmal über den Reverse-Proxy, den du nutzt (M-
   - Web: der erste Aufruf von `requestVideoFrameCallback` nach dem Wechsel, dessen Bildzeit zur neuen Quelle
     gehört.
   - Android: `onRenderedFirstFrame` von Media3 nach dem Wechsel.
-  - Safari auf dem iPhone: `requestVideoFrameCallback`, wo vorhanden, sonst das Ereignis «spielt» zusammen mit
-    der Gegenprobe unten.
-- **Gegenprobe:** Je Client und Fall wird ein Lauf mit einer Kamera mit hoher Bildrate gefilmt (Tastendruck
-  und Bildschirm im selben Bild). Weicht die Kamera um mehr als 100 ms von der App-Messung ab, gilt die
-  Kamera. Die laufende Uhr im Testbild zeigt zugleich die Verzögerung zur Quelle und, wie weit das erste Bild
-  vor dem Tastendruck liegt.
+  - Safari auf dem iPhone: `requestVideoFrameCallback`, wo vorhanden, sonst das Ereignis «spielt» (ungenauer).
+- **Keine Kamera-Gegenprobe** (entschieden am 28. November 2026, E-28-20 (b)): Gemessen wird nur mit den
+  Messhaken im Client; ein Lauf mit einer Kamera mit hoher Bildrate entfällt. **Benanntes Restrisiko:** Die
+  Messhaken selbst sind ungeprüft. Meldet ein Client das erste Bild zu früh oder zu spät, fällt das nicht auf.
+  Die laufende Uhr im Testbild zeigt weiter die Verzögerung zur Quelle und, wie weit das erste Bild vor dem
+  Tastendruck liegt.
 - **Zerlegung:** Der Server meldet in der Antwort auf «einstellen» seine Teilzeiten im Kopf `Server-Timing`;
   der Client notiert Liste geladen, erstes Segment geladen, erstes Bild. So lässt sich jede Summe den
   Abschnitten aus 5.1 zuordnen.
@@ -853,8 +877,9 @@ einmal direkt an den Server und einmal über den Reverse-Proxy, den du nutzt (M-
   oder Fehlermeldung) und Zahl der Stockungen in den ersten 10 Sekunden nach dem Bild.
 - **Abnahme eines Zielwerts:** Der Zielwert gilt als eingehalten, wenn in N-1 und N-2 der **Median** darunter
   liegt, das **95. Perzentil** höchstens das Doppelte beträgt und die Fehlerquote höchstens 2 % ist. Diese
-  drei Schwellen sind ein **Vorschlag**. `17-test-und-abnahme.md` rechnet mit ihnen; verbindlich werden sie
-  erst mit deiner Bestätigung (`17` O-8).
+  drei Schwellen hast du am 28. November 2026 bestätigt (E-28-13 (a); `17` O-8). Die Zielwerte bleiben
+  Messgrössen, keine Zusagen; wird ein Ziel verfehlt, nennt das Protokoll den Grund, und du entscheidest über
+  die Abnahme.
 
 ### 8.6 Protokollformat
 
@@ -874,7 +899,7 @@ Eine Zeile je Messreihe in `docs/perf/28-live-tv.md`, Rohdaten als CSV daneben:
 | Fehlerquote, Stockungen | in Prozent und Anzahl |
 | Teilzeiten | Mediane der Abschnitte: Server bis erstes Segment bereit, Liste, erstes Segment, erstes Bild |
 | Verzögerung zur Quelle, Alter des ersten Bildes | aus der Uhr im Testbild |
-| Bemerkung | Abweichungen, Kamera-Gegenprobe |
+| Bemerkung | Abweichungen (eine Kamera-Gegenprobe gibt es nicht, E-28-20 (b)) |
 
 ## 9. Überwachung des Stroms (LTV-011)
 
@@ -926,13 +951,13 @@ aber nie liefert.
 ### 9.4 Stichprobe mit Dekodieren: Stufe E
 
 LTV-011 verlangt die «Erkennung eingefrorener Streams». Ein Strom kann auf zwei Arten einfrieren, und nur eine
-davon ist am Strom selbst erkennbar. Dieses Konzept teilt die Anforderung deshalb in zwei Schritte; **ob das
-genügt, ist die Frage F-14 in `04`, Abschnitt 12.3.** Bis zu deiner Antwort gilt:
+davon ist am Strom selbst erkennbar. Dieses Konzept teilt die Anforderung deshalb in zwei Schritte; **du hast
+das am 28. November 2026 so entschieden (E-28-31 (a); F-14 in `04`, Abschnitt 12.3).** Es gilt:
 
 - **Stillstand der Zeit** (keine Daten, Uhr steht, Liste rückt nicht vor): erkannt am Strom, ab der Stufe mit
   der erweiterten Überwachung (Stufe 3).
 - **Stehendes Bild, Schwarzbild oder Stille in einem sonst gültigen Strom:** nur durch Dekodieren sicher
-  erkennbar. Das kommt als **eigener Schritt in Stufe E** (`18` D-5; bei `04` F-14 (b) in Stufe 3) und nur, wenn M-20 zeigt, dass die
+  erkennbar. Das kommt als **eigener Schritt in Stufe E** (`18` D-5) und nur, wenn M-20 zeigt, dass die
   Filter im Image sind und die Kosten tragbar. **Bis dahin erkennt Slouchcat diese Lage nicht sicher**; die
   Verwaltung zeigt nur den Verdacht aus 9.2.
 
@@ -967,8 +992,8 @@ Regeln für ruhende Sender, damit Prüfungen nicht zur Last werden:
 | Empfänger | Weg | Inhalt |
 |---|---|---|
 | Zuschauer | Herzschlag der Sitzung und die Zeichen im Strom | Zustand in Worten: «Verbindung wird wiederhergestellt», «Ersatzquelle», «Sender nicht verfügbar», «Quelle lehnt weitere Verbindung ab», mit stabilem Code |
-| Verwaltung | Abfrage wie heute | je Sender und Quelle: Zustand, seit wann, letzter Fehlercode, Zahl der Wiederverbindungen und Wechsel, Messwerte; Hinweis «Quelle lehnt eine weitere Verbindung ab» |
-| Administrator | bestehende Benachrichtigung «Fehler», entprellt | längere Ausfälle nach 9.2; Speicherorte |
+| Verwaltung | Abfrage wie heute | je Sender und Quelle: Zustand, seit wann, letzter Fehlercode, Zahl der Wiederverbindungen und Wechsel, Messwerte; Hinweis «Quelle lehnt eine weitere Verbindung ab»; bei einem Dauersender «zurückgestellt» mit Grund, auch wenn er einem Zuschauer oder einer Aufnahme gewichen ist (E-28-30 (a)) |
+| Administrator | bestehende Benachrichtigung «Fehler», entprellt | längere Ausfälle nach 9.2, auch ein Dauersender, der länger als 10 Minuten zurückgestellt ist (entschieden am 28. November 2026, E-28-32 (A)); Speicherorte |
 | Protokoll | `slog` über die Schwärzung | technische Fehler mit Sender-Kennung, Quelle nur als Schema und Host |
 
 Eine Bewertung der Güte über die Zeit (Verlauf, Rangliste der Quellen) gibt es nicht; der Auftrag schliesst
@@ -987,8 +1012,8 @@ tragend bestätigt.** Nichts hier ist gemessen.
 | **M-1** | Umschaltzeit je Fall, Client und Netz, mit Fehlerquote und Stockungen | Benchmark Abschnitt 8 | Abnahme jeder Stufe mit Wiedergabe |
 | **M-2** | Deine wirklichen Quellen: Anteil H.264 ohne Zeilensprung mit AAC (also Direktweg im Browser), Zeilensprung, MPEG-2, MP2, AC-3; **Verteilung der Bildgruppen-Längen** (wie viele Sender über 3,75, über 7,5 und über 10 Sekunden) und, bei HLS-Quellen, der Segmentdauern; Bitrate im Mittel und in der Spitze; Art der Untertitel (DVB, Teletext, im Bildstrom); Keyframe-Kennzeichen, Bildparameter je Keyframe, offene Bildgruppen, Schub beim Verbinden. Das Verhalten bei einer zweiten Verbindung misst M-26. Nur Kennzahlen, keine Inhalte und keine Adressen ins Repo. | kleines Messwerkzeug auf Grundlage von `live/mpegts` | **Baufreigabe der Stufe 1** (T-11, T-12) |
 | **M-3** | hls.js 1.7.3 **im schlanken Bau** mit TS-Segmenten: H.264 mit AAC und HE-AAC, MP2 (als MP3-Ton, je Browser); Diskontinuitäten; ausdrücklicher Startpunkt; Listen von drei Segmenten mit `liveSyncDurationCount` 2 und `liveMaxLatencyDurationCount` 4; Verhalten, wenn das Segment unter der Abspielstelle fehlt (404); **Wiedergabe aus dem Ring mit Segmenten von 2, 6 und 10 Sekunden** bei einem Client mit 10 Mbit/s (3.6); feste Zieldauer bei schwankenden Segmenten und neue Ausgabe-Generation bei einem längeren Segment (4.4); Verhalten bei einer Liste ohne Segment; `loadSource` gegen Neuaufbau; Startzeit mit und ohne `startFragPrefetch`; Untertitel im Bildstrom; Herzschlag im Tab im Hintergrund. **Im vollen Bau** zusätzlich HEVC und AC-3 in TS je Browser und die Grösse des zusätzlichen Teils (nur für O-22). **Nicht** zu messen, weil belegt: E-AC-3, AAC-LATM und MPEG-2 liest hls.js in TS nie. | Testquellen 8.2, Chrome und Firefox | **Baufreigabe der Stufe 1** (T-11, T-12) |
-| **M-4** | Media3 1.11.1 mit HLS-TS: Start mit dem Standard-Startpuffer (1000 ms) und mit 500 ms, je mit Stockungen in den ersten 10 Sekunden; Start mit und ohne übergeordnete Liste; Wiederverwendung des Decoders; Verhalten hinter dem Fenster; lange Listen; Wiedergabe aus dem Ring mit Segmenten von 2, 6 und 10 Sekunden; Übernahme des Startpunkts aus der Liste; Liste ohne Segment; DVB-Untertitel (mit M-24) | Pixel und Android-TV-Gerät | **Baufreigabe der Stufe**, in der die Android-Apps Live-TV bekommen (`03` F-6) |
-| **M-5** | Safari (Mac, iPhone, iPad, installierte App) mit HLS-TS: **Zeit bis zum Bild bei einer Liste mit einem, drei und sechs Segmenten** (Startregel und Apples Vorgabe, 4.3); Startpunkt aus der Liste; AC-3 in TS; Diskontinuitäten; Dauer des Umschaltens; welchen Weg die App auf dem iPad wählt; Herzschlag im Hintergrund und bei Bildübertragung. HEVC in TS ist nicht mehr zu messen (belegt: nicht erlaubt). | Testquellen 8.2; **ein Gerät gibt es heute nicht** | Zusage für Safari, iPhone, iPad; bis dahin sind diese Clients ungeprüft. Keine andere Baufreigabe hängt daran. |
+| **M-4** | Media3 1.11.1 mit HLS-TS: Start mit dem Standard-Startpuffer (1000 ms) und mit 500 ms, je mit Stockungen in den ersten 10 Sekunden; Start mit und ohne übergeordnete Liste; Wiederverwendung des Decoders; Verhalten hinter dem Fenster; lange Listen; Wiedergabe aus dem Ring mit Segmenten von 2, 6 und 10 Sekunden; Übernahme des Startpunkts aus der Liste; Liste ohne Segment; DVB-Untertitel (mit M-24) | Pixel und Android-TV-Gerät | **Baufreigabe der Stufe 1a**: Nach E-28-01 (c) liefert jede Stufe auch die Android-Apps (`03` F-6) |
+| **M-5** | Safari (Mac, iPhone, iPad, installierte App) mit HLS-TS: **Zeit bis zum Bild bei einer Liste mit einem, drei und sechs Segmenten** (Startregel und Apples Vorgabe, 4.3); Startpunkt aus der Liste; AC-3 in TS; Diskontinuitäten; Dauer des Umschaltens; welchen Weg die App auf dem iPad wählt; Herzschlag im Hintergrund und bei Bildübertragung. HEVC in TS ist nicht mehr zu messen (belegt: nicht erlaubt). | Testquellen 8.2; **ein Gerät gibt es heute nicht** | Zusage für Safari, iPhone, iPad; bis dahin sind diese Clients nicht geprüft und nicht zugesagt (E-28-12 (b)). Keine Baufreigabe hängt daran; die Messung wird nachgeholt, wenn ein Gerät da ist. |
 | **M-6** | Zeilensprung je Client: Kammartefakte bei 1080i50 und 576i50, auch im Browser | Q-E, Q-F auf allen Clients | Festlegung der Vorgabe in T-15; `04` O-23 |
 | **M-7** | Decoder je Gerät: MPEG-2, MP2, AAC-LATM, HE-AAC, AC-3, E-AC-3, HEVC, AV1 | Abfrage der Gerätefähigkeiten, Gegenprobe mit Testquellen | Festlegung der Fähigkeitsangaben (`04`, O-1) |
 | **M-8** | Live-Umwandlung: Zeit bis zum ersten Segment an der Pipe mit kleinen Analysewerten; je Backend; Filter gegen Zeilensprung je Backend und ihre Kosten; **Kosten der Ton-Umwandlung** (wie viele trägt die Referenz wirklich?) | CT 190 (QSV), Entwicklungsrechner (NVENC), Software | Bau der Stufe mit Umwandlung; Budgetwerte in `04`, Abschnitt 7.6 |
@@ -999,15 +1024,15 @@ tragend bestätigt.** Nichts hier ist gemessen.
 | **M-13** | Ring: Arbeitsspeicher und Rechenzeit je Sender bei 8 und 20 Mbit/s; 5, 20, 50, 100 Sender; Kosten des Kopierens beim Lesen; Ringe von 15 und 30 Sekunden; Speicher der Go-Laufzeit mit gesetzter Speichergrenze neben dem Radio | CT 190 | Festlegung der Vorgaben in `04`, Abschnitt 6.3 |
 | **M-14** | Sitzungspuffer und Aufnahmen: Schreiblast je Zuschauer auf SSD, HDD, RAM-Disk, Netzspeicher; 5 und 20 Zuschauer; Einfluss auf eine gleichzeitige Dateiwiedergabe; **Netzspeicher 30 Sekunden getrennt und anlaufende Platte: reicht der Rückstau?** | CT 190, NAS | Baufreigabe der Stufen 4 und 5; F-8 |
 | **M-15** | Schwellen der Überwachung: Fehlalarme und übersehene Störungen | Fehlerbilder aus 8.2 | Bau der erweiterten Überwachung |
-| **M-16** | UDP und Multicast im Container: **kommt der Beitritt zu einer Gruppe im Bridge-Netz wirklich nicht an?** (bisher nur aus Foren belegt); Bridge mit veröffentlichtem Port, Host-Netz, eigenes Netz des Containers (`macvlan`, `ipvlan`) auf deinem Aufbau; Paketverlust unter Last | CT 190 und Heimnetz | Bau der Stufe H; F-11 |
-| **M-17** | Vorladen: Gewinn an Umschaltzeit gegen zusätzliche Verbindungen und Bandbreite; Verhalten am Testserver «nur eine Verbindung» (ablehnend und verdrängend), Dauer und Häufigkeit des Stockens beim Lernen | Benchmark mit und ohne | Obergrenzen für Vorladen; F-3, F-9. Ein Messergebnis ändert den Werkszustand nicht von selbst; es geht als Frage an dich. |
+| **M-16** | UDP und Multicast im Container: **kommt der Beitritt zu einer Gruppe im Bridge-Netz wirklich nicht an?** (bisher nur aus Foren belegt); Bridge mit veröffentlichtem Port, Host-Netz, eigenes Netz des Containers (`macvlan`, `ipvlan`) auf deinem Aufbau; Paketverlust unter Last | CT 190 und Heimnetz | Bau der Stufe H; F-11 (entschieden, E-28-34) |
+| **M-17** | Vorladen: Gewinn an Umschaltzeit gegen zusätzliche Verbindungen und Bandbreite; Verhalten am Testserver «nur eine Verbindung» (ablehnend und verdrängend), Dauer und Häufigkeit des Stockens beim Lernen | Benchmark mit und ohne | Obergrenzen für Vorladen. Der Werkszustand ist entschieden (E-28-02 (b), E-28-29 (b); F-3, F-9); ein Messergebnis ändert ihn nicht von selbst, sondern nur mit deinem Wort. |
 | **M-18** | Verhalten hinter dem Reverse-Proxy (Nginx Proxy Manager, Caddy): Abruf der Segmente, Zwischenpufferung | dein Aufbau | Abnahme der ersten Stufe |
 | **M-19** | Lange Wiedergabelisten (60 Minuten und mehr): Zeit zum Einlesen auf einem schwachen Fernseher; Wirkung der Delta-Listen | Android-TV-Gerät | Bau des Zeitversatzes |
 | **M-20** | Filter für Bildstillstand, Schwarzbild und Stille im Image und Kosten einer Stichprobe | Image, CT 190 | Bau der Stichprobe 9.4 |
 | **M-21** | Teilstücke unter einer Bildgruppe in der Startphase: verkraften alle drei Player Segmente ohne Keyframe am Anfang? | Q-C, Q-D | nur falls Fall 3 sonst verfehlt wird |
 | **M-22** | Zeitüberlauf nach 26,5 Stunden: Verhalten der Player im Direktweg; Verhalten von FFmpeg 7.1.4 beim ersten und beim zweiten Überlauf (rund 53 Stunden), als Gegenprobe zur Regel «kein Lauf über einen Überlauf» | Testquelle mit vorgestelltem Zeitstempel | Bau der ersten Stufe |
-| **M-23** | RTSP und RTMP nach dem Entscheid zu F-1: verbindet jede Bibliothek nur über den übergebenen Dialer (Test mit einem Dialer, der alles ablehnt)? Stabilität, Umsetzung nach TS | Testserver | Baufreigabe der Stufe L |
-| **M-24** | Untertitel: DVB-Untertitel und Teletext in Media3 über HLS-TS; Umsetzung von Teletext nach WebVTT | Testquelle mit Untertiteln | Stufe 1a (DVB-Untertitel in Media3); Stufe E (WebVTT) |
+| **M-23** | RTSP und RTMP nach dem Entscheid zu F-1 (E-28-54 (a)): verbindet jede Bibliothek nur über den übergebenen Dialer (Test mit einem Dialer, der alles ablehnt)? Stabilität, Umsetzung nach TS | Testserver | Baufreigabe der Stufe L |
+| **M-24** | Untertitel: DVB-Untertitel und Teletext in Media3 über HLS-TS; Umsetzung von Teletext nach WebVTT | Testquelle mit Untertiteln | Stufe 1a (DVB-Untertitel in Media3); Stufe E (WebVTT), oder vor dem Release von Stufe 1a, falls V-1 vor allem Teletext zeigt (E-28-56) |
 | **M-25** | Eindämmung: Welche Fassung der Landlock-Schnittstelle bietet der Kernel von CT 190 (Dateien, TCP nach Port, UDP)? Lässt das Profil von Docker die Aufrufe zu? Greift der Filter für Systemaufrufe gegen UDP und rohe Sockets? Bricht die Hülle ab, wenn ein Teil fehlt? Trägt bei 1000 Starts unter Last **jeder** FFmpeg-Prozess die Sperre (Bindung an den Betriebssystem-Faden)? Scheitern Versuche am Filter vorbei (`io_uring`, 32-Bit-Aufrufe)? Verträgt sich eine Grenze des Adressraums mit QSV und NVENC? Läuft die ganze Prüfreihe mit `no-new-privileges`, entzogenen Fähigkeiten und Prozessgrenze? | CT 190, Entwicklungsrechner | **Baufreigabe der Stufen 0 und 1a** (T-27: ohne wirksame Sperre keine Umwandlung für Live-TV); Baufreigabe von Weg W |
 | **M-26** | **Verhalten deiner Anbieter bei einer zweiten Verbindung** auf demselben Zugang: Lehnt er ab (mit welchem Code), trennt er die ältere, oder gibt er einen Platz erst verzögert frei (nach wie vielen Sekunden)? Dazu am Testserver die drei Fälle gegen die Regeln aus `04`, Abschnitt 5.3: höchstens ein Wechsel, keine Schleife, keine Sperre. Nur Kennzahlen ins Repo, keine Anbieter und keine Adressen. | deine Quellen, mit deinem Einverständnis je Zugang; Testserver | **Baufreigabe der Stufe 1** (T-17): Ohne diese Messung ist die Regel für Zugänge mit einer Verbindung nicht belegt. Stufe V. |
 

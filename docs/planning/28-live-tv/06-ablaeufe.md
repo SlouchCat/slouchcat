@@ -1,27 +1,30 @@
 # Konzept 28 · Abläufe und Sequenzdiagramme
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben (nach Gesamtreview; Marcos Antworten vom 28. November 2026 sind nachgezogen)
 
-Dieses Dokument zeichnet, was `04-architektur.md` und `05-streaming-und-fast-zapping.md` in **Fassung 4**
+Dieses Dokument zeichnet, was `04-architektur.md` und `05-streaming-und-fast-zapping.md` in **Fassung 5**
 festlegen: den Lebenszyklus eines Eingangsstroms, die 18 Situationen aus Auftrag Abschnitt 8.2, vier weitere
 Abläufe und die Stellen, an denen zwei Dinge gleichzeitig geschehen. Es fügt **keine** Regel und keinen
 Übergang hinzu. Jeder Schritt stützt sich auf einen Entscheid `T-n` (T-1 bis T-29) oder einen Abschnitt in
 `04` oder `05`; Zahlen stammen aus `04` Abschnitt 14 «Massgebliche Werte». Wo `12-sicherheit.md` Fassung 3
-strenger ist (feste Ziele, Schauzeit, Grenze von T-29), gilt `12`. **Solange Marco eine Frage nicht
-beantwortet hat, zeichnen die Abläufe die wortlauttreue Vorgabe**, bei Sicherheitsfragen die sichere;
-Empfehlungen und Varianten stehen nur als Variante dabei (Abschnitt 6). Alles hier ist **spezifiziert**,
-nichts ist gebaut. Stufen nach `18-umsetzungsplan.md` (V, 0, 1a, 1b, 2, 3, H, 4 Timeshift, 5 Aufnahmen, 6, L,
+strenger ist (feste Ziele, Schauzeit, Grenze von T-29), gilt `12`. **Marco hat am 28. November 2026 alle 69
+Fragen beantwortet (`20`); die Abläufe zeichnen jetzt seine Antworten** (Abschnitt 6). Drei davon ändern die
+Abläufe und sind Abweichungen vom Auftrag auf Marcos Wort: der Schalter je Quelle «Vorladen für Sender dieser
+Quelle» (E-28-02 und E-28-29, zu LTV-017), der Vorrang von Zuschauern und Aufnahmen vor einem ungeschauten
+Dauersender (E-28-30, zu LTV-002) und der Startpuffer nur im Arbeitsspeicher (E-28-10, zu LTV-019). «Konzept
+freigegeben» und «Baufreigabe» hat Marco nicht gesagt; beide stehen weiter aus. Alles hier ist
+**spezifiziert**, nichts ist gebaut. Stufen nach `18-umsetzungsplan.md` (V, 0, 1a, 1b, 2, 3, H, 4 Timeshift, 5 Aufnahmen, 6, L,
 W, E).
 
-Kennungen wie in `04`: `T-n` tragende Entscheide, `F-n` Fragen an dich aus `04` (fremde Dateien mit
-Dateinummer, etwa «`03` F-7»), `O-n` offene Punkte aus `04` und `05`, `M-n` Messpunkte, `DR-n` Detailregeln
+Kennungen wie in `04`: `T-n` tragende Entscheide, `F-n` Fragen an dich aus `04` (alle am 28. November 2026
+entschieden; fremde Dateien mit Dateinummer, etwa «`03` F-7»), `O-n` offene Punkte aus `04` und `05`, `M-n` Messpunkte, `DR-n` Detailregeln
 aus `03`, `LTV-nnn.mm` Anforderungen aus `03`. Zahlen (Sekunden, Grössen) sind die Annahmen aus `04` und `05`,
 keine Zusagen.
 
 Begriffe, einmal erklärt: Ein **Eingangsstrom** ist der eine Empfang eines Senders von seiner Quelle. Ein
 **Haltegrund** ist ein Eintrag «wer braucht diesen Strom gerade» (Art und Besitzer); solange einer da ist,
 läuft der Strom. **Karenz** ist eine kurze Nachlaufzeit ohne Haltegrund, damit ein Wiedereinstieg sofort Bild
-hat. Der **Ring** ist der technische Startpuffer im Verteiler (15 Sekunden; bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30 Sekunden). Der
+hat. Der **Ring** ist der technische Startpuffer im Verteiler (15 Sekunden; bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30 Sekunden); er liegt immer im Arbeitsspeicher. Der
 **Sitzungspuffer** ist der persönliche Zeitversatz-Puffer einer Sitzung (nur mit Recht «Timeshift»).
 
 ## 1. Teilnehmer
@@ -72,15 +75,18 @@ einer Notiz (für die Ansicht ohne Farbe):
 
 Begriffe wie in `04` 5: **Dauersender** heisst ein Sender mit Strategie «dauerhaft» und ein Sender mit Zeitplan,
 solange sein Fenster läuft. **Abnehmer** sind Zuschauer und Aufnahmen. **Vorsorglich** heissen Vorladen,
-«automatisch» und Prüfungen.
+«automatisch» und Prüfungen. Vorladen und «automatisch» gibt es nur bei Quellen, deren Schalter «Vorladen für
+Sender dieser Quelle» an ist (2.4).
 
 ### 2.1 Zustandsdiagramm
 
-Das Diagramm ist aus `04` 5.1 (Fassung 4) abgeleitet, der vollständigen Quelle der Zustände und Übergänge.
-Dieses Dokument fügt keinen Übergang hinzu. Neu gegenüber Fassung 3 ist der Zustand «Endet» (höchstens
-1 Sekunde: Verbindung schliessen, Ring freigeben, Byte-Budget zurückbuchen). «Zurückgestellt» entsteht nach der
-Vorgabe nur, wenn ein Dauersender **nicht starten kann**; ein laufender Dauersender weicht niemandem (F-4,
-Vorgabe (b)).
+Das Diagramm ist aus `04` 5.1 (Fassung 5) abgeleitet, der vollständigen Quelle der Zustände und Übergänge.
+Dieses Dokument fügt keinen Übergang hinzu. Seit Fassung 3 gibt es den Zustand «Endet» (höchstens
+1 Sekunde: Verbindung schliessen, Ring freigeben, Byte-Budget zurückbuchen). «Zurückgestellt» entsteht auf
+zwei Wegen: Ein Dauersender **kann nicht starten**, oder ein laufender Dauersender **ohne Abnehmer** weicht
+einem Zuschauer oder einer Aufnahme (entschieden am 28. November 2026, E-28-30 (a); F-4). Das zweite ist eine
+Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026) zu LTV-002: Der Dauerempfang ist nicht
+mehr lückenlos. Ein Dauersender mit Abnehmer weicht nie; einem Vorladen weicht ein Dauersender nie.
 
 ```mermaid
 stateDiagram-v2
@@ -102,6 +108,7 @@ stateDiagram-v2
   Verbindet --> Zurueck: Dauersender, Quelle lehnt weiter ab
   Laeuft --> Wartet: Abbruch oder Stillstand
   Laeuft --> Verbindet: Verdrängung durch die Quelle, dieser Strom behält die Verbindung
+  Laeuft --> Zurueck: Dauersender ohne Abnehmer weicht einem Zuschauer oder einer Aufnahme
   Wartet --> Verbindet: Wartezeit um, oder neuer Abnehmer
   Wartet --> Gestoert: Leiter erschöpft
   Gestoert --> Verbindet: langsamer Wiederversuch, oder neuer Abnehmer
@@ -131,9 +138,11 @@ stateDiagram-v2
     weicht als Erstes
   end note
   note left of Zurueck
-    nur Dauersender, die nicht starten können
+    nur Dauersender
+    die nicht starten können
+    oder ohne Abnehmer einem Zuschauer oder einer Aufnahme weichen
     Haltegrund bleibt, keine Verbindung, kein Ring
-    jeder Eintritt wird dem Administrator gemeldet
+    Verwaltung zeigt den Grund, Meldung nach 10 min
   end note
 ```
 
@@ -149,37 +158,39 @@ Ereignisse, die in **jedem** Zustand gelten und deshalb im Bild fehlen (`04` 5.1
 
 | Art | Besitzer | Entsteht | Endet | Danach ohne weiteren Haltegrund | Leiter bei Störung | Bei Mangel |
 |---|---|---|---|---|---|---|
-| dauerhaft | Sender | Strategie «dauerhaft», beim Serverstart | Strategie geändert, Sender deaktiviert (T-29) | sofort Ende | verlängert (dauerhafter Haltegrund) | **geschützt**, sobald er läuft (Vorgabe F-4 (b)); kann er nicht starten: zurückgestellt |
+| dauerhaft | Sender | Strategie «dauerhaft», beim Serverstart | Strategie geändert, Sender deaktiviert (T-29) | sofort Ende | verlängert (dauerhafter Haltegrund) | mit Abnehmer **geschützt**; ohne Abnehmer weicht er einem Zuschauer und einer Aufnahme und wird zurückgestellt (Rangfolge 5; E-28-30 (a)); Vorsorglichem und anderen Dauersendern weicht er nie; kann er nicht starten: zurückgestellt |
 | Zeitplan | Zeitplan-Eintrag | Beginn des Fensters, beim Serverstart im Fenster | Ende des Fensters, Sender deaktiviert | sofort Ende | verlängert | wie dauerhaft |
-| automatisch | Regel `04` 6.2 | Sender mit dieser Strategie unter den ersten N, und jemand schaut Live-TV | 10 min nach der letzten Live-Sitzung im Haushalt, Sender fällt aus der Liste, Sender deaktiviert, vorsorglicher Empfang der Quelle ruht | sofort Ende | nur auf Abruf: endet nach der Leiter | Rangfolge 2: endet |
-| Vorladen | Live-Sitzung, die umschaltet | 2 s Verweilen, Nachbar nach `05` 6; Vorladen global an (Vorgabe, F-9) | 3 min nach letztem Umschalten, Sitzungsende, kein Nachbar mehr, Mangel, vorsorglicher Empfang der Quelle ruht, Sender deaktiviert | sofort Ende | keine: ein Versuch | Rangfolge 1: endet |
+| automatisch | Regel `04` 6.2 | Sender mit dieser Strategie unter den ersten N, jemand schaut Live-TV, und der Schalter der Quelle ist an | 10 min nach der letzten Live-Sitzung im Haushalt, Sender fällt aus der Liste, Sender deaktiviert, vorsorglicher Empfang der Quelle ruht | sofort Ende | nur auf Abruf: endet nach der Leiter | Rangfolge 2: endet |
+| Vorladen | Live-Sitzung, die umschaltet | 2 s Verweilen, Nachbar nach `05` 6; Vorladen global an **und** Schalter der Quelle an (ab Werk global an, je Quelle aus; E-28-29 (b)) | 3 min nach letztem Umschalten, Sitzungsende, kein Nachbar mehr, Mangel, vorsorglicher Empfang der Quelle ruht, Schalter der Quelle ausgeschaltet, Sender deaktiviert | sofort Ende | keine: ein Versuch | Rangfolge 1: endet |
 | Prüfung | Prüfjob | Verfügbarkeitsprüfung eines ruhenden Senders | sobald der Strom «läuft», spätestens mit Frist 2 | sofort Ende | keine: ein Versuch | Rangfolge 3: endet |
 | Zuschauer | Live-Sitzung | Einstellen | Umschalten, Stopp, Entzug, Ablauf, Startfrist um, Stopp durch die Verwaltung | Ende durch den Client, 60 s ohne Herzschlag, 60 s gemeldete Pause ohne Sitzungspuffer, 15 min ohne Segmentabruf: **Karenz**. Umschalten und jedes Ende durch den Server: sofort Ende | nur auf Abruf: endet nach der Leiter mit Fehlercode | **geschützt** |
 | Sitzungspuffer | – (am Haltegrund Zuschauer) | mit dem Einstellen, nur mit Recht «Timeshift»; nach Rückkehr des Speicherorts neu (3.13) | Umschalten, Sitzungsende, Entzug von «Timeshift», Ausfall des Speicherorts, Serverstart | – | – | wird gekürzt, nie der Strom beendet (`04` 8.3) |
-| Aufnahme | Aufnahme | Aufwärmzeit 30 s (10 bis 120) vor dem Beginn des Vorlaufs; bei langer gespeicherter Bildgruppe Bildgruppe plus 10 s, höchstens 120 | Ende mit Nachlauf, Absage, Kontingent, «sofort beenden» | sofort Ende | verlängert | **geschützt** |
+| Aufnahme | Aufnahme | Aufwärmzeit 30 s (10 bis 120) vor dem Beginn des Vorlaufs; bei langer gespeicherter Bildgruppe Bildgruppe plus 10 s, höchstens 120 | Ende mit Nachlauf, Absage, «sofort beenden»; am Kontingent endet eine laufende Aufnahme nicht (E-28-46 (a)) | sofort Ende | verlängert | **geschützt** |
 
 ### 2.3 Zustand × Ereignis
 
 | Zustand | Ereignis | Folgezustand | Regel |
 |---|---|---|---|
 | Ruht | erster Haltegrund, Zulassung erteilt | Verbindet; vorher enden Ströme derselben Quelle **ohne Haltegrund** (höchstens 1 s) | `04` 5.3 «Start», «Vor einem Verbindungsaufbau» |
-| Ruht | erster Haltegrund eines Abnehmers, Zulassung verweigert | Ruht, Anfrage abgelehnt («ausgelastet») | `04` 8.2 Stufe 5 |
-| Ruht | Dauersender will starten, Zulassung verweigert oder Speicher für den Ring fehlt | Zurückgestellt, Meldung an den Administrator | `04` 5.3 «Zurückgestellt» |
+| Ruht | erster Haltegrund eines Abnehmers, Zulassung auch nach der Rangfolge 0 bis 5 verweigert | Ruht, Anfrage abgelehnt («ausgelastet») | `04` 8.2 Stufe 6 |
+| Ruht | Dauersender will starten, Zulassung verweigert oder Speicher für den Ring fehlt | Zurückgestellt; die Verwaltung zeigt den Grund, Meldung nach E-28-32 (A) | `04` 5.3 «Zurückgestellt» |
 | Verbindet | Programmtabellen und erster Keyframe im Ring | Läuft | `04` 5.3 |
 | Verbindet | Frist 1 (15 s bis zum ersten Byte) oder Frist 2 (Bildgruppe plus 5 s, 15 bis 45 s, ohne gespeicherte Bildgruppe 30 s) um | Wartet, Fehlversuch | `04` 5.3 «Fristen des Starts» |
 | Verbindet | Frist 3 einer Sitzung um (Direktweg: Segmentdauer plus 5 s, mindestens 10 s; mit Umwandlung: Warten auf Einheiten plus 10 s) oder Gesamtfrist 90 s | diese Sitzung bekommt einen Fehlercode, ihr Haltegrund und ihre Reservierung gehen zurück; hält sonst niemand: Endet | `04` 5.1, 5.3 |
-| Verbindet | Versuch für einen Abnehmer oder Dauersender wird abgelehnt, Muster A | Verbindet: bei dieser Quelle freigeben, was im Rang darunter steht (ohne Haltegrund, Vorgeladenes, Prüfungen, automatisch), neue Versuche nach 1 s und 2 s (höchstens drei in 5 s); vorsorglicher Empfang der Quelle ruht | `04` 5.3, Tabelle der Ablehnungen |
-| Verbindet | alle drei Versuche scheitern | Zuschauer: Fehlercode «Quelle lehnt eine weitere Verbindung ab»; Aufnahme: scheitert nach F-5; Dauersender: Zurückgestellt | `04` 5.3 |
+| Verbindet | Versuch für einen Abnehmer oder Dauersender wird abgelehnt, Muster A | Verbindet: bei dieser Quelle freigeben, was im Rang darunter steht (ohne Haltegrund, Vorgeladenes, Prüfungen, automatisch; für einen Zuschauer oder eine Aufnahme zuletzt auch Dauersender ohne Abnehmer, die zurückgestellt werden), neue Versuche nach 1 s und 2 s (höchstens drei in 5 s); vorsorglicher Empfang der Quelle ruht | `04` 5.3, Tabelle der Ablehnungen |
+| Verbindet | alle drei Versuche scheitern | Zuschauer: Fehlercode «Quelle lehnt eine weitere Verbindung ab»; Aufnahme: scheitert mit diesem Grund (E-28-40 (a); F-5); Dauersender: Zurückgestellt | `04` 5.3 |
 | Verbindet | vorsorglicher Versuch wird abgelehnt | Endet, Versuch entfällt still; bei Muster A ruht vorsorglicher Empfang der Quelle; nie «Zugang prüfen» | `04` 5.3 |
 | Verbindet | 401 oder 403 ohne andere Verbindung der Quelle, zweimal im Abstand von mindestens 10 s | Wartet; Quelle «Zugang prüfen», Quarantäne mit Wiederversuch nach 5 min, 30 min, dann stündlich | `04` 5.3 |
 | Verbindet | Verbindungsfehler; 429 ohne andere Verbindung | Wartet | `04` 5.3 |
 | Verbindet | DRM oder verschlüsselter Strom erkannt | Wartet, Quelle mit Zustand «DRM» übersprungen | `04` 5.3, `05` 2.5 |
 | Verbindet | letzter Haltegrund weg | Endet | `04` 5.1 |
 | Verbindet, Wartet, Gestört, Läuft | Mangel, nur vorsorgliche Haltegründe | Haltegründe enden, Endet | `04` 5.1, 8.2 Stufen 1 bis 3 |
-| Verbindet, Wartet, Gestört, Läuft | Mangel, ein Dauersender hält | nichts: Ein Dauersender weicht nicht (Vorgabe F-4 (b)). Nur bei Variante F-4 (a): Zurückgestellt | `04` 5.1 |
+| Verbindet, Wartet, Gestört, Läuft | Mangel für einen Zuschauer oder eine Aufnahme, den Strom hält nur ein Dauersender (kein Abnehmer) | Zurückgestellt; ein laufender Verbindungsversuch wird abgebrochen, der Haltegrund bleibt; unter mehreren der zuletzt gestartete zuerst (E-28-30 (a)) | `04` 5.1, 8.2 Stufe 5 |
+| Verbindet, Wartet, Gestört, Läuft | Mangel für Vorsorgliches oder für einen anderen startenden Dauersender, ein Dauersender hält | nichts: Einem Vorladen, «automatisch», einer Prüfung und einem anderen Dauersender weicht ein Dauersender nie | `04` 5.1 |
+| Verbindet, Wartet, Gestört, Läuft | Mangel, der Strom eines Dauersenders hat auch einen Abnehmer | nichts: Ein Dauersender mit Abnehmer weicht nie | `04` 5.1 |
 | Läuft | Abbruch, 10 s keine Daten, Uhr steht 10 s (HLS: der grössere Wert aus 10 s und anderthalb Zieldauern), Liste rückt nicht vor | Wartet | `04` 5.3, 9 |
 | Läuft | Programmfehler beim Lesen der Quelle | Wartet, Quelle in Quarantäne | T-27, `04` 9 |
-| Läuft | Muster B: dieser gehaltene Strom bricht innert 10 s ab, nachdem der Server eine andere Verbindung zur selben Quelle aufgebaut hat | erfüllt er einen Auftrag: Verbindet sofort, der Server schliesst die neue Verbindung; danach Ein-Strom-Betrieb und Ruhen des vorsorglichen Empfangs | `04` 5.3 |
+| Läuft | Muster B: dieser gehaltene Strom bricht innert 10 s ab, nachdem der Server eine andere Verbindung zur selben Quelle aufgebaut hat | hat er einen Abnehmer: Verbindet sofort, der Server schliesst die neue Verbindung. Ist er ein Dauersender ohne Abnehmer und dient die neue Verbindung einem Zuschauer oder einer Aufnahme: Zurückgestellt, die neue bleibt. Danach Ein-Strom-Betrieb und Ruhen des vorsorglichen Empfangs | `04` 5.3 |
 | Läuft | Ersatzquelle aktiv, kein Abnehmer, 10 min um | Verbindet zur Hauptquelle | `04` 5.1, 5.3 |
 | Läuft | Parameter oder Quelle wechseln | Läuft, neuer Zeitabschnitt; reicht das Byte-Budget für den neuen Ring nicht: Rangfolge, sonst bisheriger Ring («Startpuffer verkürzt») | T-6, `04` 5.3 |
 | Läuft | letzter Haltegrund weg: Zuschauer geht von sich aus (Stopp, App zu, App länger als 30 s im Hintergrund, 60 s ohne Herzschlag, 60 s gemeldete Pause ohne Sitzungspuffer, 15 min ohne Segmentabruf) | Karenz | `04` 5.3 «Freigabe», 10.3 |
@@ -195,7 +206,7 @@ Ereignisse, die in **jedem** Zustand gelten und deshalb im Bild fehlen (`04` 5.1
 | Karenz | neuer Haltegrund | Läuft | `04` 5.1 |
 | Karenz | Karenzzeit um (30 s, 15 s bis 5 min), Platz oder Verbindung derselben Quelle gebraucht, Quelle bricht ab, Sender deaktiviert | Endet; bei Abbruch keine Leiter, keine Quarantäne | `04` 5.1, 5.3 |
 | Karenz | Neustart des Servers | nichts, alles flüchtig | `04` 5.1 |
-| Zurückgestellt | Mangel beim Start: Zulassung gelänge seit 60 s ununterbrochen; Quelle gab die Verbindung nicht: seit 60 s keine andere Verbindung zur Quelle | Verbindet als **vorsorglicher** Versuch (gibt nichts frei, wiederholt nicht sofort, keine zweite Verbindung im Ein-Strom-Betrieb); der am längsten Zurückgestellte zuerst, höchstens 2 Starts je Sekunde | `04` 5.3 |
+| Zurückgestellt | Mangel (ein Abnehmer brauchte den Platz, oder Mangel beim Start): Zulassung gelänge seit 60 s ununterbrochen; Quelle gab die Verbindung nicht: seit 60 s keine andere Verbindung zur Quelle | Verbindet als **vorsorglicher** Versuch (gibt nichts frei, wiederholt nicht sofort, keine zweite Verbindung im Ein-Strom-Betrieb); der am längsten Zurückgestellte zuerst, höchstens 2 Starts je Sekunde | `04` 5.3 |
 | Zurückgestellt | ein Zuschauer oder eine Aufnahme braucht genau diesen Sender | Verbindet als gewöhnlicher Start für den Abnehmer | `04` 5.3 |
 | Zurückgestellt | Wiederanlauf scheitert | Zurückgestellt, nächster Versuch nach 60 s, 5 min, dann alle 15 min | `04` 5.1, 5.3 |
 | Zurückgestellt | Rangfolge der Quellen geändert, Quelle entfernt | Haltegrund bleibt, Wiederanlauf nimmt die dann ranghöchste Quelle; ohne Quelle Ruht mit Fehlercode | `04` 5.1 |
@@ -205,19 +216,24 @@ Ereignisse, die in **jedem** Zustand gelten und deshalb im Bild fehlen (`04` 5.1
 
 ### 2.4 Quellen, die nur eine Verbindung zulassen
 
-Es gibt **keine Einstellung und keine Zahl je Quelle** (LTV-017; Vorgabe, F-3). Vorladen, «automatisch» und
-Prüfungen haben nur globale Einstellungen und folgen der Strategie des Senders. Der Server beobachtet zwei
-Muster (`04` 5.3); das ist Laufzeitverhalten im Arbeitsspeicher, ein Neustart vergisst es:
+Je Quelle gibt es **einen Schalter «Vorladen für Sender dieser Quelle»** (an oder aus; entschieden am
+28. November 2026, E-28-02 (b); F-3). Er gilt für Vorladen und «automatisch», nicht für «dauerhaft»,
+«zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen. Ab Werk ist er aus und das Vorladen global an
+(E-28-29 (b)): Eine neue Quelle lädt nicht vor, bevor der Administrator sie dafür vorsieht. **Eine Zahl je
+Quelle gibt es nicht** (kein Verbindungslimit, keine Reservierung). Der Schalter ist eine Abweichung vom
+Auftrag auf Marcos Wort (E-28-02, 28. November 2026) zu LTV-017; im Übrigen gilt LTV-017 weiter. Als
+Sicherheitsnetz für Quellen mit eingeschaltetem Schalter und für gleichzeitige Abnehmer beobachtet der Server
+zwei Muster (`04` 5.3); das ist Laufzeitverhalten im Arbeitsspeicher, ein Neustart vergisst es (E-28-69 (a)):
 
 | Muster | Woran erkannt | Folge |
 |---|---|---|
 | A · Ablehnung | Verbindungsversuch abgelehnt (401, 403, 429 oder Abbruch vor dem ersten Byte), während eine andere Verbindung derselben Quelle offen ist oder vor höchstens 10 s geschlossen wurde | vorsorglicher Empfang der Quelle **ruht**: kein Vorladen, kein «automatisch», keine Prüfung; laufende vorsorgliche Ströme der Quelle enden sofort |
-| B · Verdrängung | ein gehaltener Strom bricht innert 10 s ab, nachdem der Server irgendeine andere Verbindung zur selben Quelle aufgebaut hat | dasselbe und **Ein-Strom-Betrieb**: keine zweite Verbindung zu dieser Quelle; wer einen Auftrag erfüllt und die Verbindung hat, behält sie; unter Gleichzeitigen gilt Aufnahme, Zuschauer, Dauersender, «automatisch», Prüfung, Vorladen |
+| B · Verdrängung | ein gehaltener Strom bricht innert 10 s ab, nachdem der Server irgendeine andere Verbindung zur selben Quelle aufgebaut hat | dasselbe und **Ein-Strom-Betrieb**: keine zweite Verbindung zu dieser Quelle; unter Abnehmern behält die Verbindung, wer sie hat; ein Dauersender ohne Abnehmer gibt sie an einen Abnehmer ab und wird zurückgestellt; unter Gleichzeitigen gilt Aufnahme, Zuschauer, Dauersender, «automatisch», Prüfung, Vorladen |
 
 Die Frist des Ruhens ist 30 Minuten, beim nächsten Auftreten 6 Stunden, dann 24 Stunden; sie fällt auf
 30 Minuten zurück nach 7 Tagen ohne Muster oder wenn der Administrator die Quelle ändert oder testet. Wer
-einen Zugang mit einer Verbindung hat, schaltet das Vorladen **global** aus; die Verwaltung gibt den Hinweis,
-sobald ein Muster erkannt ist.
+einen Zugang mit einer Verbindung hat, lässt den Schalter **dieser Quelle** aus; die Verwaltung gibt den
+Hinweis bei der Quelle, sobald ein Muster erkannt ist.
 
 ## 3. Die 18 Situationen des Auftrags
 
@@ -264,7 +280,7 @@ sequenceDiagram
     SES->>STR: Haltegrund Zuschauer, Besitzer Sitzung S
     STR->>STR: suchen oder anlegen unter Sperre
     STR->>ZUL: Eingangsstrom und Ring zulassen
-    break kein Platz nach Rangfolge 0 bis 4
+    break kein Platz nach Rangfolge 0 bis 5
       ZUL-->>SES: abgelehnt
       SES->>PB: Platz freigeben
       SES-->>CL: Server ist ausgelastet
@@ -366,7 +382,7 @@ sequenceDiagram
   rect rgba(128,128,128,0.16)
     Note over STR,Q: Empfang ohne Abnehmer, Haltegrund dauerhaft, automatisch oder Vorladen
     Q-->>EMP: TS-Daten laufend
-    EMP->>VT: Pakete in den Ring, 15 s; bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30 s
+    EMP->>VT: Pakete in den Ring, 15 s, bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30 s
   end
   rect rgba(66,135,245,0.14)
     Note over CL,SES: Zuschauer, Haltegrund Zuschauer
@@ -398,7 +414,7 @@ sequenceDiagram
 
 **Sichergestellt.** Keine neue Verbindung, keine Probe, kein Warten auf einen Keyframe der Quelle. Der
 Anlauf aus dem Ring ist einmal sichtbar, danach antwortet der Server für seine Segmente mit 404; die
-Rückspulgrenze ist der Tastendruck (Vorgabe F-7 (a)). Ein Strom, der seit einer Stunde dauerhaft läuft, gibt
+Rückspulgrenze ist der Tastendruck (entschieden, E-28-35 (a); F-7). Ein Strom, der seit einer Stunde dauerhaft läuft, gibt
 einem neuen Zuschauer höchstens den Anlauf. **Gestützt auf:** T-6, T-7, T-17, T-22; LTV-004.02, LTV-007.11, .13,
 LTV-013; Zielwerte Fall 1 und 2 (LTV-010, zu prüfen, M-1). **Fehlerzweige:** wie 3.1 bis zum Haltegrund; Strom endet gerade
 (Beitritt wartet auf das Ende und startet neu, 4.1); Bildgruppen über 15 bis 30 s (Start am neuesten Keyframe, kein
@@ -466,7 +482,7 @@ sequenceDiagram
 
 **Sichergestellt.** Ein Eingangsstrom, beliebig viele Haltegründe und Leser; zwanzig Zuschauer ergeben einen
 Empfang. Jede Sitzung hat eigene Liste, eigenes Token, eigenen Entscheid. Zwei Zuschauer teilen nur den Ring,
-nie den Zeitversatz: Jeder Sitzungspuffer ist eine eigene Kopie (Vorgabe F-8 (a)) und wird nie aus einem
+nie den Zeitversatz: Jeder Sitzungspuffer ist eine eigene Kopie (entschieden, E-28-36 (a); F-8) und wird nie aus einem
 anderen gefüllt. Das Ende eines Zuschauers löst nur seinen Haltegrund. **Gestützt auf:** T-2, T-6, T-8, T-9, T-10;
 LTV-004.02 bis .05, .07, .34, .37, LTV-007.01, .03, DR-24. **Fehlerzweige:** Grenze gleichzeitiger Ströme des
 Kontos erreicht (Meldung beim zweiten Profil); Deckel aller Sitzungspuffer erreicht (neue Sitzung läuft ohne
@@ -536,8 +552,8 @@ sequenceDiagram
 
 **Sichergestellt.** Genau ein FFmpeg je Sitzung, nie gemeinsam genutzt, nie vorsorglich, nur über Pipes und
 **nur mit wirksamer Sperre** (Landlock hart, Filter für Systemaufrufe): Fehlt sie auf dem Host, bleibt nur der
-Direktweg, und die Verwaltung zeigt «Eindämmung nicht verfügbar» mit der Folge; «trotzdem erlauben» wäre die
-ausdrückliche Wahl des Betreibers und ist eine Variante der Frage `12` F-1 (T-27, `04` 10.8); die
+Direktweg, und die Verwaltung zeigt «Eindämmung nicht verfügbar» mit der Folge; eine Wahl «trotzdem erlauben»
+gibt es nicht (entschieden am 28. November 2026, E-28-04 (b); T-27, `04` 10.8); die
 Reservierung gehört der Sitzung und übersteht Umschalten, Pause und Neustart von FFmpeg. Die Dateiwiedergabe
 behält mindestens die Hälfte des Budgets. Mit Zeitversatz liegt der Puffer **vor** der Umwandlung, sodass ein
 Qualitätswechsel auf die ganze Vergangenheit wirkt. **Gestützt auf:** T-4, T-10, T-13, T-14, T-15, T-19, T-27;
@@ -622,8 +638,8 @@ sequenceDiagram
 **Sichergestellt.** Umschalten ist ein Vorgang **in** der Sitzung, keine neue Sitzung; Stream-Platz und
 Umwandlungsreservierung bleiben. Beim Umschalten gibt es keine Karenz, und vor der neuen Verbindung schliesst
 die alte derselben Quelle: Der Server bleibt mit Zugängen verträglich, die nur eine Verbindung erlauben, ohne
-ein Limit zu kennen. Vorgeladenes derselben Quelle bleibt dabei stehen; es weicht erst, wenn die Quelle sich wehrt (Muster A
-oder B, 2.4). Eine Einstellung je Quelle gibt es nicht. Der Puffer von A ist gelöscht. **Gestützt auf:** T-9, T-10, T-13, T-17, T-21; LTV-007.08,
+ein Limit zu kennen. Vorgeladenes derselben Quelle (das es nur bei eingeschaltetem Schalter der Quelle gibt, 2.4) bleibt dabei stehen; es weicht erst, wenn die Quelle sich wehrt (Muster A
+oder B, 2.4). Der Puffer von A ist gelöscht. **Gestützt auf:** T-9, T-10, T-13, T-17, T-21; LTV-007.08,
 LTV-002.09, LTV-004.33, LTV-017 (kein Limit verwaltet), Abnahmeprüfung `04` 8.5 (20 Sender in 10 s, höchstens
 zwei Eingangsströme danach). **Fehlerzweige:** zu schnell (Client wiederholt); B lehnt ab, während A noch
 schliesst (Muster A: Rangniedrigeres der Quelle freigeben, bis drei Versuche in 5 s, keine Sperre; scheitern sie:
@@ -766,7 +782,7 @@ sequenceDiagram
 keine zweite Verbindung. Sie schreibt den Quell-TS unverändert mit allen Spuren; kein FFmpeg, kein
 Umwandlungsbudget. **Gestützt auf:** T-1, T-6, T-8, T-16, T-22, T-25; LTV-008.23, .24, .25, LTV-004.06, LTV-020.01,
 .02, .05, LTV-Q-08.26. **Fehlerzweige:** Kontingent voll oder Speicherort unter der Reserve (abgelehnt und
-gemeldet, `03` DR-06); Recht «Aufnahmen» entzogen (`03` F-7); Speicherort fällt aus (3.13); Quelle fällt aus
+gemeldet, `03` DR-06); Recht «Aufnahmen» entzogen (Planungen ruhen, die laufende Aufnahme endet; E-28-41 (a), `03` F-7); Speicherort fällt aus (3.13); Quelle fällt aus
 (3.9); Sender wird deaktiviert (die Aufnahme läuft bis zu ihrem Ende, T-29; nur «sofort beenden» bricht sie
 ab, dann «unvollständig, Sender deaktiviert»). Nach dem Ende ohne weiteren Haltegrund ruht der Strom sofort;
 folgt eine weitere Aufnahme auf demselben Sender, hält deren Haltegrund ihn schon (`04` 5.3).
@@ -795,11 +811,10 @@ sequenceDiagram
   Note over PL,DSK: keine Anmeldung, keine Sitzung, Planer läuft im Serverprozess
   rect rgba(220,53,69,0.14)
     Note over PL,AUF: Aufnahme, Haltegrund Aufnahme
-    opt nur bei F-5 Variante a
-      PL->>ZUL: ab 2 min vor Beginn einen Platz freihalten
-    end
+    PL->>ZUL: ab 2 min vor Beginn einen Platz freihalten
     PL->>PL: Aufwärmzeit, 30 s vor dem Beginn des Vorlaufs
     PL->>ZUL: Recht Aufnahmen, Kontingent, Platz, Eingangsströme
+    Note over ZUL,STR: fehlt ein Platz, weichen Vorsorgliches und zuletzt Dauersender ohne Abnehmer
     break keine Zulassung
       PL->>DB: fehlgeschlagen mit Grund
       PL->>NTF: Meldung an Profil und Hauptprofil
@@ -832,11 +847,13 @@ sequenceDiagram
 **Sichergestellt.** Aufnahmen brauchen weder Anmeldung noch Sitzung noch Client; sie zählen nicht zu den
 Stream-Grenzen des Kontos (`03` DR-12) und laufen unabhängig vom Jobsystem. Der Empfang startet rechtzeitig
 vor dem Beginn. **Gestützt auf:** T-1, T-16, T-17, T-19; LTV-008.15, .25, LTV-002.08, .11, DR-11, DR-12.
-**Fehlerzweige:** Zulassung verweigert (Vorrang offen: F-5 und `03` F-4; Vorgabe nach `04` 8.2 Stufe 5:
-abgelehnt mit Grund, niemand wird verdrängt); Quelle nicht erreichbar (verlängerte Leiter, Lücke); Sender deaktiviert oder fehlt
+**Fehlerzweige:** Zulassung verweigert (entschieden am 28. November 2026, E-28-40 (a) und E-28-30 (a): Die
+Aufnahme reserviert ab 2 Minuten vor Beginn einen Platz. Fehlt er trotzdem, weichen Vorsorgliches und zuletzt
+Dauersender ohne Abnehmer, nie ein Zuschauer und nie eine andere Aufnahme. Reicht auch das nicht, scheitert
+sie mit Grund, `04` 8.2 Stufe 6); Quelle nicht erreichbar (verlängerte Leiter, Lücke); Sender deaktiviert oder fehlt
 (`03` DR-16, «Sender nicht verfügbar»); Quelle lehnt ab, während eine andere Verbindung derselben Quelle
-offen ist (Muster A: Rangniedrigeres der Quelle wird freigegeben, nie ein Zuschauer und kein laufender
-Dauersender, bis drei Versuche in 5 s; scheitern sie, scheitert die Aufnahme nach F-5, `04` 5.3). Die Aufwärmzeit von 30 Sekunden (10 bis 120) zählt vor
+offen ist (Muster A: Rangniedrigeres der Quelle wird freigegeben, zuletzt auch ein Dauersender ohne Abnehmer,
+nie ein Zuschauer, bis drei Versuche in 5 s; scheitern sie, scheitert die Aufnahme mit diesem Grund, `04` 5.3). Die Aufwärmzeit von 30 Sekunden (10 bis 120) zählt vor
 dem Beginn des Vorlaufs (`04` 5.2, 14.1; wie `11` 3.3); bei langer gespeicherter Bildgruppe Bildgruppe plus
 10 Sekunden, höchstens 120.
 
@@ -1117,7 +1134,7 @@ sequenceDiagram
       EMP->>Q: Verbindung
     end
     Note over STR: reichen die Grenzen nicht, sind die übrigen zurückgestellt, Meldung mit ihrer Zahl
-    Note over STR: Schritt 5, automatisch und Vorladen aus der Nutzung, Muster A und B vergessen
+    Note over STR: Schritt 5, automatisch und Vorladen aus der Nutzung, nur bei Quellen mit Schalter an, Muster A und B vergessen
   end
   rect rgba(66,135,245,0.14)
     Note over CL,SES: Zuschauer, alte Sitzung gibt es nicht mehr
@@ -1206,8 +1223,8 @@ auf einen anderen Ordner aus und schreibt nie in einen leeren Einhängepunkt. Be
 enden die Puffer, die Wiedergabe springt an die Live-Kante, und 60 Sekunden nach der Rückkehr des Orts
 beginnt je Sitzung mit Recht ein neuer Puffer mit neuer Rückspulgrenze (`04` 9, 14.6). Der Empfang wartet nicht auf den
 Datenträger (T-8). Ein voller Speicherort verhält sich ähnlich: Timeshift kürzt zuerst den grössten Puffer,
-Aufnahmen schliessen den Teil mit Lücke «Speicher voll», neue Aufnahmen starten nicht (`04` 8.3). Liegt der
-Startpuffer in einem Ordner, der stockt, hat der Sender nur keinen schnellen Start. **Gestützt auf:** T-8, T-16,
+Aufnahmen schliessen den Teil mit Lücke «Speicher voll», neue Aufnahmen starten nicht (`04` 8.3). Der
+Startpuffer liegt immer im Arbeitsspeicher (E-28-10 (b)) und ist vom Ausfall eines Datenträgers nicht betroffen. **Gestützt auf:** T-8, T-16,
 T-25; LTV-019.20, .21, .22, LTV-020.12, LTV-008.26. **Fehlerzweige:** Datenträger nur langsam statt weg
 (Rückstau, dann Lücke oder Diskontinuität, 3.17); Speicherort fehlt schon beim Serverstart (3.12).
 
@@ -1215,8 +1232,9 @@ T-25; LTV-019.20, .21, .22, LTV-020.12, LTV-008.26. **Fehlerzweige:** Datenträg
 
 **Ausgangslage.** Die Obergrenze der Eingangsströme oder das Byte-Budget ist erreicht; ein Profil stellt
 einen weiteren, nicht empfangenen Sender ein. Ein Teil der Plätze belegen Dauersender ohne Zuschauer. **Der
-Benutzer sieht:** entweder Bild wie in 3.1 oder «Der Server ist ausgelastet». Niemand, der schon schaut oder
-aufnimmt, wird unterbrochen, und ein laufender Dauersender weicht nicht.
+Benutzer sieht:** fast immer Bild wie in 3.1, denn ein Dauersender ohne Abnehmer macht ihm Platz; nur wenn
+alle Plätze von Zuschauern und Aufnahmen belegt sind, «Der Server ist ausgelastet». Niemand, der schon schaut
+oder aufnimmt, wird unterbrochen.
 
 ```mermaid
 sequenceDiagram
@@ -1245,19 +1263,24 @@ sequenceDiagram
       ZUL->>STR: Stufe 3, Prüfungen ruhender Sender
     end
     ZUL->>UW: Stufe 4, Offline-Downloads und zurückstellbare Jobs
+    rect rgba(128,128,128,0.16)
+      ZUL->>STR: Stufe 5, Dauersender ohne Abnehmer zurückstellen, zuletzt gestarteter zuerst
+      Note over ZUL,STR: nur für einen Zuschauer oder eine Aufnahme, entschieden E-28-30 a
+    end
   end
   alt Platz reicht
     ZUL-->>STR: zugelassen
     STR-->>SES: weiter wie Ablauf 3.1
-  else reicht nicht, Stufe 5
+  else reicht nicht, Stufe 6
     ZUL-->>SES: neue Anforderung abgelehnt
     SES-->>CL: Der Server ist ausgelastet
   end
   rect rgba(128,128,128,0.16)
-    Note over ZUL,STR: laufende Dauersender ohne Zuschauer weichen nicht, Vorgabe F-4 b
+    Note over ZUL,STR: ein zurückgestellter Dauersender kommt wieder, sobald 60 s lang Platz ist
+    Note over ZUL,STR: einem Vorladen und einem anderen Dauersender weicht ein Dauersender nie
   end
   rect rgba(220,53,69,0.14)
-    Note over ZUL: nie freigegeben, Ströme mit Zuschauer oder Aufnahme, Umwandlungen aktiver Sitzungen, laufende Aufnahmen
+    Note over ZUL: nie freigegeben, Ströme mit Zuschauer oder Aufnahme, auch die eines Dauersenders, Umwandlungen aktiver Sitzungen, laufende Aufnahmen
   end
   rect rgba(128,128,128,0.16)
     opt ein Dauersender will starten, Beginn eines Zeitfensters oder Hochfahren
@@ -1265,7 +1288,7 @@ sequenceDiagram
       alt zugelassen
         ZUL-->>STR: Start wie Ablauf 3.1
       else verweigert
-        ZUL-->>STR: zurückgestellt, Meldung an den Administrator
+        ZUL-->>STR: zurückgestellt, Verwaltung zeigt den Grund
         loop Wiederanlauf als vorsorglicher Versuch
           STR->>ZUL: erst wenn die Zulassung seit 60 s ununterbrochen gelänge
           alt gelingt
@@ -1280,20 +1303,23 @@ sequenceDiagram
 ```
 
 **Sichergestellt.** Es gibt genau einen Ort, der zulässt und freigibt, mit fester Rangfolge: Vorsorgliches
-weicht zuerst, Laufendes nie, auch kein laufender Dauersender (LTV-002: Empfang «unabhängig davon, ob jemand
-zuschaut»). «Zurückgestellt» wird ein Dauersender nur, wenn er nicht starten kann; der Wiederanlauf zählt wie
-ein vorsorglicher Versuch und stört deshalb keinen Zuschauer und keine Aufnahme (`04` 5.3). Der Rückstau der
-Schreiber zählt erst bei Gebrauch; keine Aufnahme und keine Sitzung wird wegen des Rückstaus abgelehnt
-(`04` 8.1). Folge der Vorgabe: Belegen Dauersender alle Eingangsströme (ab Werk 8), kann niemand einen
-weiteren Sender schauen, bis der Administrator die Obergrenze anhebt; die Verwaltung warnt, wenn Dauersender
-mehr als die Hälfte belegen (`04` 8.2). Unabhängig von den Grenzen der Konten gelten Serverdeckel
-(Live-Sitzungen, Drosselung, Neustarts von FFmpeg). Eine fällige Aufnahme bei Mangel scheitert nach F-5; bis
-zur Antwort verdrängt sie niemanden. **Gestützt auf:** T-13, T-17, T-19; LTV-002.01, .02, .10, .11,
+weicht zuerst, dann Dauersender ohne Abnehmer (der zuletzt gestartete zuerst), und die nur für einen Zuschauer
+oder eine Aufnahme (entschieden am 28. November 2026, E-28-30 (a)). Laufendes mit Abnehmer weicht nie: keine
+Wiedergabe, keine Aufnahme, kein Dauersender mit Abnehmer. Das ist eine **Abweichung vom Auftrag auf Marcos
+Wort (E-28-30, 28. November 2026)** zu LTV-002 (Empfang «unabhängig davon, ob jemand zuschaut»): Der
+Dauerempfang ist nicht mehr lückenlos. Ein zurückgestellter Dauersender kommt von selbst wieder, sobald die
+Zulassung 60 Sekunden lang gelänge; der Wiederanlauf zählt wie ein vorsorglicher Versuch und stört deshalb
+keinen Zuschauer und keine Aufnahme (`04` 5.3). «Zurückgestellt» wird ein Dauersender auch, wenn er nicht
+starten kann. Der Rückstau der Schreiber zählt erst bei Gebrauch; keine Aufnahme und keine Sitzung wird wegen
+des Rückstaus abgelehnt (`04` 8.1). Folge: Belegen Dauersender alle Eingangsströme (ab Werk 8), bekommt ein
+Zuschauer trotzdem Platz, und der zuletzt gestartete Dauersender ohne Abnehmer fehlt so lange; die Verwaltung
+zeigt «zurückgestellt» mit Grund und warnt, wenn Dauersender mehr als die Hälfte belegen (`04` 8.2).
+Unabhängig von den Grenzen der Konten gelten Serverdeckel (Live-Sitzungen, Drosselung, Neustarts von FFmpeg).
+Eine fällige Aufnahme bei Mangel verdrängt keinen Zuschauer und keine andere Aufnahme (E-28-40 (a)), wohl aber
+einen Dauersender ohne Abnehmer; reicht es nicht, scheitert sie mit Grund. **Gestützt auf:** T-13, T-17, T-19; LTV-002.01, .02, .10, .11,
 LTV-004.20, LTV-017.01, DR-11. **Fehlerzweige:** Umwandlungseinheiten fehlen (warten bis 10 s, dann
 Ablehnung, 3.4); CPU ausgelastet bei laufenden Umwandlungen («zu langsam» nach 30 s); Arbeitsspeicher knapp
-(Ringe wachsen nicht, das Betriebssystem beendet zuerst FFmpeg-Umwandlungen). *Nur als Variante F-4 (a), nicht
-in der Vorgabe:* Zwischen Stufe 4 und 5 würden Dauersender ohne Abnehmer zurückgestellt und kämen nach den
-Regeln des Wiederanlaufs zurück.
+(Ringe wachsen nicht, das Betriebssystem beendet zuerst FFmpeg-Umwandlungen).
 
 ### 3.15 Eine Benutzerberechtigung wird während der Wiedergabe entzogen
 
@@ -1356,7 +1382,7 @@ sequenceDiagram
     end
   else Aufnahmen entzogen
     rect rgba(220,53,69,0.14)
-      Note over SES,STR: laufende Aufnahmen und Planungen nach 03 F-7, offen
+      Note over SES,STR: Planungen ruhen, eine laufende Aufnahme endet, E-28-41 a
     end
   end
 ```
@@ -1366,8 +1392,10 @@ Sicherung prüft jede Listenanfrage Recht und Anmeldung höchstens 30 Sekunden a
 ergibt bei allen Live-Routen dieselbe 404-Antwort wie «kein Recht». Andere Zuschauer desselben Senders laufen
 weiter. **Gestützt auf:** T-10, T-21, T-26; LTV-012.11, .12, .13, `03` 2.4. **Fehlerzweige:** Segmentanfrage
 zwischen Entzug und Haken (spätestens die nächste Listenanfrage ist 404); Hauptprofil spielt Aufnahme eines
-Profils mit Altersgrenze und verliert selbst «Live-TV» (`03` DR-03); Verlust des Rechts «Aufnahmen» bei
-laufender Aufnahme (`03` F-7, O-9).
+Profils mit Altersgrenze und verliert selbst «Live-TV» (`03` DR-03; Liste, Belegung und Löschen bleiben ihm
+nach Ausnahme A-12, das Abspielen nicht, E-28-42 (a)); Verlust des Rechts «Aufnahmen» bei laufender Aufnahme
+(Planungen ruhen, die laufende Aufnahme endet und bleibt als «abgebrochen (Recht entzogen)»; entschieden,
+E-28-41 (a); `03` F-7, O-9).
 
 ### 3.16 Eine M3U-Aktualisierung ändert die URL eines aktiven Senders
 
@@ -1621,10 +1649,12 @@ verweigert (beide bekommen «ausgelastet»); Verbindung scheitert (beide Haltegr
 ### 4.2 Vorladen eines Nachbarsenders, sein Abbau und das Ruhen bei einer Quelle mit einer Verbindung
 
 **Ausgangslage.** Sitzung S schaltet in der Liste «nach Kanalnummer» von Sender 4 auf 5 und bleibt dort.
-Vorladen ist global eingeschaltet (Vorgabe bis zur Antwort auf F-9: an, mit vorsichtigen Obergrenzen). Eine
-Einstellung je Quelle gibt es nicht. **Der Benutzer sieht:** Beim nächsten Umschalten auf 6 steht das Bild
-sofort (Fall 2). Hat der Zugang nur eine Verbindung, stockt sein Bild beim ersten Vorfall höchstens einmal
-kurz (Muster B).
+Vorladen ist global eingeschaltet (Werkszustand: an, mit vorsichtigen Obergrenzen), und der Administrator hat
+für die Quelle der Sender 4 bis 6 den Schalter «Vorladen für Sender dieser Quelle» eingeschaltet (ab Werk aus;
+entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b)). **Der Benutzer sieht:** Beim nächsten Umschalten
+auf 6 steht das Bild sofort (Fall 2). Hat der Zugang doch nur eine Verbindung, stockt sein Bild beim ersten
+Vorfall höchstens einmal kurz (Muster B). Bei ausgeschaltetem Schalter gibt es weder das Vorladen noch das
+Stocken; der Wechsel auf 6 startet dann wie in 3.1.
 
 ```mermaid
 sequenceDiagram
@@ -1646,10 +1676,11 @@ sequenceDiagram
   rect rgba(255,193,7,0.18)
     Note over STR,VT: Vorladen, Haltegrund Vorladen, Besitzer Sitzung S
     SES->>STR: Nachbarn 6 in Richtung weiter, dazu 4 als zuvor gesehen
-    STR->>STR: Vorladen global an, vorsorglicher Empfang der Quelle ruht nicht, kein Ein-Strom-Betrieb
+    STR->>STR: Vorladen global an, Schalter der Quelle an, vorsorglicher Empfang ruht nicht, kein Ein-Strom-Betrieb
+    Note over STR: bei Schalter aus, dem Werkszustand, entfällt das Vorladen still
     STR->>ZUL: höchstens je Richtung und insgesamt 4, innerhalb der Obergrenze
     alt kein Platz
-      ZUL-->>STR: Vorladen entfällt still
+      ZUL-->>STR: Vorladen entfällt still, kein Dauersender weicht dafür
     else zugelassen
       STR->>STR: nur Ströme derselben Quelle ohne Haltegrund beenden
       Note over STR: Vorgeladenes derselben Quelle, etwa Sender 4, läuft nebeneinander weiter
@@ -1679,27 +1710,28 @@ sequenceDiagram
   else Muster B, die Quelle trennt die ältere Verbindung von Sender 5
     rect rgba(66,135,245,0.14)
       Q--xEMP: Verbindung von Sender 5 abgebrochen innert 10 s
-      STR->>EMP: neue Verbindung von Sender 6 schliessen, der Zuschauer erfüllt einen Auftrag
+      STR->>EMP: neue Verbindung von Sender 6 schliessen, der Zuschauer behält die Verbindung
       STR->>EMP: Sender 5 verbindet einmal sofort ohne Wartezeit
       EMP->>Q: Verbindung Sender 5
     end
     rect rgba(255,193,7,0.18)
       STR->>STR: Ein-Strom-Betrieb und Ruhen des vorsorglichen Empfangs für die Frist
-      Note over STR: Verwaltung zeigt den Hinweis, Vorladen global ausschalten
+      Note over STR: Verwaltung zeigt den Hinweis, Schalter dieser Quelle ausschalten
     end
   end
 ```
 
 **Sichergestellt.** Vorladen ist nur Empfang in den Ring: kein Sitzungspuffer, keine Umwandlung, keine
 Leiter, keine Karenz; wer schnell durchschaltet, löst kein Vorladen aus; der Client meldet nur Liste und
-Richtung, der Server entscheidet. Es gibt keine Einstellung und keine Zahl je Quelle (LTV-017); Vorladen,
-«automatisch» und Prüfungen sind nur global und je Sender gesteuert. Mehrere vorgeladene Sender derselben
+Richtung, der Server entscheidet. Vorladen und «automatisch» gibt es nur bei Quellen, deren Schalter «Vorladen
+für Sender dieser Quelle» an ist (ab Werk aus; E-28-02 (b), Abweichung vom Auftrag auf Marcos Wort zu
+LTV-017); eine Zahl je Quelle gibt es nicht. Mehrere vorgeladene Sender derselben
 Quelle laufen nebeneinander; ein Verbindungsaufbau beendet vorher nur Ströme ohne Haltegrund. Wehrt sich die
 Quelle (Muster A oder B), ruht vorsorglicher Empfang von selbst (30 Minuten, 6 Stunden, 24 Stunden), bei
 Muster B zusätzlich mit Ein-Strom-Betrieb, und es gibt höchstens einen Wechsel (2.4). **Gestützt auf:** T-17,
-T-18, T-19; LTV-002.07, LTV-010.05, .08, LTV-010.X-01, LTV-017. **Fehlerzweige:** Vorladen global aus (kein
-Vorladen); Mangel (Vorladen weicht nach den Strömen ohne Haltegrund als Erstes). Ob es zusätzlich eine
-Einstellung je Quelle geben soll, ist F-3.
+T-18, T-19; LTV-002.07, LTV-010.05, .08, LTV-010.X-01, LTV-017. **Fehlerzweige:** Vorladen global aus oder
+Schalter der Quelle aus (kein Vorladen); Mangel (Vorladen weicht nach den Strömen ohne Haltegrund als Erstes;
+für ein Vorladen weicht kein Dauersender).
 
 ### 4.3 Herunterfahren in 10 Sekunden
 
@@ -1810,8 +1842,8 @@ geänderte Quelle lehnt ab (Leiter, Deutung der Ablehnung, 2.3).
 
 ## 5. Nebenläufigkeit
 
-Stellen, an denen zwei Dinge gleichzeitig geschehen können, und die Regel aus `04` oder `05` (Fassung 4), die
-sie ordnet.
+Stellen, an denen zwei Dinge gleichzeitig geschehen können, und die Regel aus `04` oder `05`, die
+sie ordnet. Stand der Regeln: `04` und `05` Fassung 5.
 
 | Nr. | Was gleichzeitig geschieht | Regel | Stelle |
 |---|---|---|---|
@@ -1820,11 +1852,11 @@ sie ordnet.
 | N-3 | Karenz gegen neuen Haltegrund | neuer Haltegrund beendet die Karenz, Strom läuft weiter | `04` 5.1 |
 | N-4 | Karenz gegen Abbruch der Quelle oder Deaktivieren | Strom endet sofort, keine Leiter, keine Quarantäne | `04` 5.1, 5.3 |
 | N-5 | neue Verbindung gegen Ströme derselben Quelle | vorher enden nur Ströme **ohne Haltegrund** (Ende abwarten höchstens 1 s); Vorgeladenes und automatisch Gehaltenes bleibt | `04` 5.3, `05` 6 |
-| N-6 | zwei Vorladungen derselben Quelle | laufen nebeneinander; es gibt keine Einstellung je Quelle, nur das globale Vorladen | `04` 5.3, 6.1, `05` 6 |
-| N-7 | Ablehnung für einen Abnehmer oder Dauersender (Muster A) gegen vorsorglichen Empfang derselben Quelle | bei dieser Quelle freigeben, was im Rang darunter steht (ohne Haltegrund, Vorgeladenes, Prüfungen, automatisch); neue Versuche nach 1 s und 2 s, höchstens drei in 5 s; nie ein Strom mit Zuschauer oder Aufnahme und nach der Vorgabe kein laufender Dauersender; vorsorglicher Empfang der Quelle ruht | `04` 5.3 |
-| N-8 | gehaltener Strom bricht kurz nach einer anderen Verbindung zur selben Quelle ab (Muster B) | Erfüllte er einen Auftrag, schliesst der Server die neue Verbindung und er verbindet einmal sofort; war er vorsorglich, bleibt die neue; danach Ein-Strom-Betrieb und Ruhen; höchstens ein Wechsel | `04` 5.3 |
-| N-9 | mehrere Wartende im Ein-Strom-Betrieb (nach Neustart, nach Ende des bisherigen Stroms) | Wer die Verbindung hat und einen Auftrag erfüllt, behält sie; unter Gleichzeitigen Rangfolge Aufnahme, Zuschauer, Dauersender, «automatisch», Prüfung, Vorladen; nach dem Ende verbindet der nächste Wartende | `04` 5.3 |
-| N-10 | beginnende Aufnahme gegen laufenden Zuschauer oder laufenden Dauersender derselben Quelle im Ein-Strom-Betrieb | bis zur Antwort auf F-5 und F-4: kein Verdrängen; die Aufnahme scheitert mit «Quelle lehnt eine weitere Verbindung ab» | `04` 5.3, F-4, F-5 |
+| N-6 | zwei Vorladungen derselben Quelle | laufen nebeneinander, wenn der Schalter der Quelle an ist; bei Schalter aus gibt es für diese Quelle keine Vorladung | `04` 5.3, 6.1, `05` 6 |
+| N-7 | Ablehnung für einen Abnehmer oder Dauersender (Muster A) gegen vorsorglichen Empfang derselben Quelle | bei dieser Quelle freigeben, was im Rang darunter steht (ohne Haltegrund, Vorgeladenes, Prüfungen, automatisch; für einen Zuschauer oder eine Aufnahme zuletzt auch Dauersender ohne Abnehmer); neue Versuche nach 1 s und 2 s, höchstens drei in 5 s; nie ein Strom mit Zuschauer oder Aufnahme; vorsorglicher Empfang der Quelle ruht | `04` 5.3 |
+| N-8 | gehaltener Strom bricht kurz nach einer anderen Verbindung zur selben Quelle ab (Muster B) | Hatte er einen Abnehmer, schliesst der Server die neue Verbindung und er verbindet einmal sofort; war er vorsorglich, bleibt die neue; war er ein Dauersender ohne Abnehmer und dient die neue einem Abnehmer, bleibt die neue und er wird zurückgestellt; danach Ein-Strom-Betrieb und Ruhen; höchstens ein Wechsel | `04` 5.3 |
+| N-9 | mehrere Wartende im Ein-Strom-Betrieb (nach Neustart, nach Ende des bisherigen Stroms) | Unter Abnehmern behält die Verbindung, wer sie hat; ein Dauersender ohne Abnehmer gibt sie an einen Abnehmer ab; unter Gleichzeitigen Rangfolge Aufnahme, Zuschauer, Dauersender, «automatisch», Prüfung, Vorladen; nach dem Ende verbindet der nächste Wartende | `04` 5.3 |
+| N-10 | beginnende Aufnahme gegen laufenden Zuschauer oder laufenden Dauersender derselben Quelle im Ein-Strom-Betrieb | gegen einen laufenden Zuschauer: kein Verdrängen, die Aufnahme scheitert mit «Quelle lehnt eine weitere Verbindung ab» (E-28-40 (a)); gegen einen Dauersender ohne Abnehmer: Der Dauersender wird zurückgestellt, die Aufnahme bekommt die Verbindung (E-28-30 (a)) | `04` 5.3, F-4, F-5 |
 | N-11 | Ruhen des vorsorglichen Empfangs gegen neues Auftreten eines Musters | Frist 30 min, dann 6 h, dann 24 h; zurück auf 30 min nach 7 Tagen ohne Muster oder wenn der Administrator die Quelle ändert oder testet | `04` 5.3 |
 | N-12 | neuer Abnehmer gegen wartenden oder gestörten Strom | ein Versuch sofort, höchstens einer je Minute und Sender; danach weiter auf der Leiter | `04` 5.3 |
 | N-13 | kurz liefernde, wieder abreissende Verbindung gegen die Leiter | die Leiter setzt erst nach 60 s Lauf ohne Abbruch zurück | `04` 5.3 |
@@ -1846,27 +1878,29 @@ sie ordnet.
 | N-29 | Deaktivieren eines Senders gegen laufende Wiedergabe und Aufnahme | Laufendes mit Abnehmer läuft weiter, Wiedergabe höchstens bis zum Ablauf des Tokens (12 h), Sofortaufnahme höchstens 4 h; Vorsorgliches und Dauersender dieses Senders enden sofort; «sofort beenden» ist ein eigener, bestätigter Befehl | T-29, `04` 5.3 |
 | N-30 | Entfernen oder Ändern einer Quelle gegen laufende Empfänger | alle Empfänger der Quelle enden innert 5 s; jeder Aufbau prüft die Versionsnummer des Regelstands | `04` 5.1, 5.3, Ablauf 4.4 |
 | N-31 | zurückgestellter Dauersender gegen neuen Abnehmer oder freien Platz | Abnehmer startet ihn sofort; sonst Wiederanlauf als vorsorglicher Versuch erst nach 60 s erfüllter Bedingung, der am längsten Zurückgestellte zuerst | `04` 5.3 |
-| N-32 | Mangel gegen laufenden Dauersender | Dauersender weicht nicht (Vorgabe F-4 (b)); die neue Anfrage wird abgelehnt | `04` 8.2 |
+| N-32 | Mangel gegen laufenden Dauersender | Für einen Zuschauer oder eine Aufnahme wird der zuletzt gestartete Dauersender ohne Abnehmer zurückgestellt (E-28-30 (a)); ein Dauersender mit Abnehmer weicht nie; für Vorsorgliches und für andere Dauersender weicht keiner | `04` 8.2 Stufe 5 |
 | N-33 | Haltegrund gegen verschwundenen Besitzer | Abgleich einmal je Minute, verwaiste Einträge entfernt und protokolliert | `04` 5.2 |
 | N-34 | lange Importe gegen Sitzungs- und Aufnahmezeilen | ein Schreiber in SQLite; Stapel bis 500 Zeilen; Zustände nur bei Wechsel | T-22, `04` 4.2 |
 | N-35 | Herunterfahren gegen offene Anfragen | Abschluss von `live` beginnt gleichzeitig mit dem Warten; neue Sitzungen abgelehnt | `04` 5.3, Ablauf 4.3 |
 | N-36 | Serverstart: weiterzuführende Aufnahmen gegen Dauersender | Aufnahmen zuerst, sofort, ohne Staffelung (verschiedene Quellen gleichzeitig, dieselbe Quelle nacheinander); danach Dauersender nach Kanalnummer gestaffelt, höchstens 2 Starts je Sekunde, nie zwei gleichzeitig bei derselben Quelle; übrige zurückgestellt | `04` 5.3 |
 
-## 6. Was nach `04` Fassung 4 offen bleibt
+## 6. Was Marco entschieden hat, und was technisch offen bleibt
 
-Dieses Dokument trifft keine Entscheide. Wo Marco eine Frage nicht beantwortet hat, zeichnen die Abläufe die
-**wortlauttreue Vorgabe**, bei Sicherheitsfragen die sichere; Varianten stehen nur als Variante dabei.
+Dieses Dokument trifft keine Entscheide. Marco hat am 28. November 2026 alle Fragen beantwortet; die Abläufe
+zeichnen seine Antworten. «Konzept freigegeben» und «Baufreigabe» stehen weiter aus. Die letzten vier Zeilen
+der Tabelle sind technische Punkte, die eine Messung klärt; dort ist der heutige Stand gezeichnet.
 
-| Frage oder Punkt | Gezeichnet ist die Vorgabe | Wo es in den Abläufen auffällt | Stelle |
+| Frage oder Punkt | Gezeichnet ist | Wo es in den Abläufen auffällt | Stelle |
 |---|---|---|---|
-| F-3 Einstellung oder Zahl je Quelle | keine Einstellung je Quelle; Muster A und B, Ruhen, Ein-Strom-Betrieb | 2.4, 3.5, 4.2 | `04` 12.3 (→ `20`) |
-| F-4 Vorrang Zuschauer gegen laufenden Dauersender | (b): ein laufender Dauersender weicht niemandem; (a) nur als Variante | 2.1, 3.14, N-32 | `04` 12.3 (→ `20` E-28-30) |
-| F-5 Vorrang beginnende Aufnahme gegen Wiedergaben | kein Verdrängen; die Aufnahme scheitert mit Grund | 3.8, 3.14, N-10 | `04` 12.3, `03` F-4 |
-| F-7 Rückspulgrenze am Tastendruck | (a) | 3.2, 3.6 | `04` 12.3 |
-| F-8 eigene Kopie des Zeitversatzes je Sitzung | (a) | 3.3 | `04` 12.3 |
-| F-9 Werkszustand des globalen Vorladens und von «automatisch» | Vorladen an mit vorsichtigen Obergrenzen | 4.2 | `04` 12.3 |
-| Umwandlung ohne wirksame Sperre | kein Live-FFmpeg ohne Sperre; nur Direktweg, «Eindämmung nicht verfügbar» | 3.4 | `12` F-1 (→ `20` E-28-04) |
-| Laufende Aufnahmen und Planungen beim Entzug des Rechts «Aufnahmen» | – | 3.15 | `03` F-7, `04` O-9 |
+| F-3 Einstellung oder Zahl je Quelle | entschieden (E-28-02 (b)): ein Schalter je Quelle «Vorladen für Sender dieser Quelle», ab Werk aus; keine Zahl je Quelle; Muster A und B, Ruhen und Ein-Strom-Betrieb als Sicherheitsnetz. Abweichung vom Auftrag auf Marcos Wort zu LTV-017 | 2.4, 3.5, 4.2 | `04` 12.3 (→ `20` E-28-02) |
+| F-4 Vorrang Zuschauer gegen laufenden Dauersender | entschieden (E-28-30 (a)): Ein Dauersender ohne Abnehmer weicht einem Zuschauer und einer Aufnahme und wird zurückgestellt. Abweichung vom Auftrag auf Marcos Wort zu LTV-002 | 2.1, 2.3, 3.8, 3.14, N-10, N-32 | `04` 12.3 (→ `20` E-28-30) |
+| F-5 Vorrang beginnende Aufnahme gegen Wiedergaben | entschieden (E-28-40 (a)): Die Aufnahme reserviert 2 Minuten vorher einen Platz und verdrängt keine Wiedergabe; reicht es nicht, scheitert sie mit Grund | 3.8, 3.14, N-10 | `04` 12.3 (→ `20` E-28-40), `03` F-4 |
+| F-7 Rückspulgrenze am Tastendruck | entschieden (E-28-35 (a)) | 3.2, 3.6 | `04` 12.3 |
+| F-8 eigene Kopie des Zeitversatzes je Sitzung | entschieden (E-28-36 (a)) | 3.3 | `04` 12.3 |
+| F-9 Werkszustand des globalen Vorladens und von «automatisch» | entschieden (E-28-29 (b)): global an mit vorsichtigen Obergrenzen, je Quelle aus, bis der Administrator den Schalter einschaltet | 2.2, 4.2 | `04` 12.3 (→ `20` E-28-29) |
+| F-2 Speicherort des Startpuffers | entschieden (E-28-10 (b)): immer im Arbeitsspeicher. Abweichung vom Auftrag auf Marcos Wort zu LTV-019 | 3.13 | `04` 12.3 (→ `20` E-28-10) |
+| Umwandlung ohne wirksame Sperre | entschieden (E-28-04 (b)): kein Live-FFmpeg ohne Sperre; nur Direktweg, «Eindämmung nicht verfügbar»; keine Wahl «trotzdem erlauben» | 3.4 | `12` F-1 (→ `20` E-28-04) |
+| Laufende Aufnahmen und Planungen beim Entzug des Rechts «Aufnahmen» | entschieden (E-28-41 (a)): Planungen ruhen, eine laufende Aufnahme endet | 3.15 | `03` F-7, `04` O-9 |
 | Herzschlag im Browser-Tab im Hintergrund und bei Bildübertragung | Regel der 60 s ohne Ausnahme | 3.11 | `04` O-25, M-3, M-5 |
 | Bis zu sechs Segmente für native Apple-Player ohne Recht «Timeshift» | drei neueste Segmente | 3.6 | `05` O-28, M-5 |
 | Nahtloses Spulen mit Umwandlung über mehrere FFmpeg-Läufe | Rückfall «spiele ab Uhrzeit» | 3.6 | M-9, `05` 4.5 |
@@ -1874,7 +1908,26 @@ Dieses Dokument trifft keine Entscheide. Wo Marco eine Frage nicht beantwortet h
 
 ## 7. Änderungen gegenüber der vorigen Fassung
 
-### 7.1 Fassung 2 → 3 (Schlussbereinigung, 29. November 2026)
+### 7.1 Fassung 3 → 4 (Nachzug der Antworten, 28. November 2026)
+
+Grundlage: Marcos Antworten vom 28. November 2026 (`20`, Abschnitt «Deine Antworten vom 28. November 2026») und
+`04`/`05` Fassung 5. Die Nummern der Abläufe und N-1 bis N-36 sind unverändert; keine Kennung ist neu.
+
+- **E-28-30 (a), Abweichung vom Auftrag auf Marcos Wort zu LTV-002:** Ein Dauersender ohne Abnehmer weicht
+  einem Zuschauer und einer Aufnahme und wird zurückgestellt. 2.1 (neuer Übergang «Läuft» nach
+  «Zurückgestellt», Notiz), 2.2, 2.3 (drei Zeilen statt einer; Ablehnung ist jetzt Stufe 6 der Rangfolge),
+  2.4, 3.8 (Reservierung ohne Bedingung, Notiz), 3.14 (neue Stufe 5 im Diagramm, Text), N-7 bis N-10, N-32.
+- **E-28-02 (b) und E-28-29 (b), Abweichung vom Auftrag auf Marcos Wort zu LTV-017:** Schalter je Quelle
+  «Vorladen für Sender dieser Quelle», ab Werk aus, global an. 2 (Einleitung), 2.2, 2.4, 3.5, 3.12, 4.2
+  (Ausgangslage, Diagramm, Text), N-6.
+- **E-28-10 (b), Abweichung vom Auftrag auf Marcos Wort zu LTV-019:** Startpuffer nur im Arbeitsspeicher.
+  Einleitung, 3.13.
+- **Als entschieden gekennzeichnet, inhaltlich unverändert:** E-28-04 (3.4), E-28-35 (3.2), E-28-36 (3.3),
+  E-28-40 (2.3, 3.8, 3.14, N-10), E-28-41 (3.7, 3.15), E-28-69 (2.4); dazu E-28-42 (a) in 3.15 und
+  E-28-46 (a) in 2.2.
+- 6: Liste der Fragen mit Marcos Antworten statt der Vorgaben; neue Zeile F-2.
+
+### 7.2 Fassung 2 → 3 (Schlussbereinigung, 29. November 2026)
 
 Grundlage: `04`/`05` Fassung 4 (5.1, 5.3, 8.2, 9, 10.3, 14, 15.3), `12` Fassung 3,
 `.omc/research/live-tv/ENTSCHEIDE-KOORDINATOR-NACH-REVIEW-4.md`, Reviews 4 bis 6.
@@ -1904,7 +1957,7 @@ Grundlage: `04`/`05` Fassung 4 (5.1, 5.3, 8.2, 9, 10.3, 14, 15.3), `12` Fassung 
 - 5: Nebenläufigkeit N-1 bis N-36 neu gefasst.
 - 6: offene Punkte mit der gezeichneten Vorgabe je Frage.
 
-### 7.2 Fassung 1 → 2
+### 7.3 Fassung 1 → 2
 
 Fassung 1 → 2, Grundlage `04` und `05` Fassung 3 (Abschnitt 13.4, 14, 15.1) und
 `.omc/research/live-tv/KONSOLIDIERUNG.md`.

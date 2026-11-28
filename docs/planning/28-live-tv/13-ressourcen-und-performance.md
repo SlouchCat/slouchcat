@@ -1,6 +1,6 @@
 # Konzept 28 · Ressourcen und Performance
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben (nach Gesamtreview; Marcos Antworten vom 28. November 2026 sind nachgezogen)
 
 > **Kurz gesagt.** Dieses Dokument rechnet aus, was Live-TV an Netz, Rechenzeit, Grafikeinheit,
 > Arbeitsspeicher, Plattenplatz, Dateien, Prozessen und Datenbank kostet. **Nichts ist gemessen.** Gemessen
@@ -14,16 +14,22 @@ Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nich
 > gleichzeitige Bild-Umwandlungen; ohne wirksame Sperre für FFmpeg gibt es gar keine Live-Umwandlung, nur den
 > Direktweg. (2) **Dauerempfang kostet vor allem Internet-Bandbreite und Verbindungen zum Anbieter** (ein
 > HD-Sender rund um die Uhr sind 86 GB am Tag); im voreingestellten Byte-Budget haben höchstens 24 HD-Ringe
-> Platz, bei Sendern mit langen Segmenten nur 12. Ein laufender Dauersender weicht niemandem (Vorgabe);
-> reicht der Platz nicht, wird die **neue** Anfrage abgelehnt. (3) **Viele gleichzeitige Aufnahmen starten
+> Platz, bei Sendern mit langen Segmenten nur 12. Ein laufender Dauersender, den niemand schaut und niemand
+> aufnimmt, macht einem Zuschauer oder einer Aufnahme Platz und wird so lange zurückgestellt (Marcos Antwort
+> E-28-30 (a)); abgelehnt wird eine neue Anfrage erst, wenn alle Plätze Zuschauern und Aufnahmen gehören.
+> (3) **Viele gleichzeitige Aufnahmen starten
 > alle**, weil für Aufnahmen nur die Ringe reserviert werden; bei zehn HD-Aufnahmen sinkt aber die Toleranz
 > gegen einen stockenden Datenträger von 60 auf rund 36 Sekunden, mit laufenden Umwandlungen daneben weiter.
 
 Dieses Dokument ändert keinen Code. Es setzt die verbindlichen Entscheide T-1 bis T-29 aus
-`04-architektur.md` (Fassung 4) und die Umschalt-Kette aus `05-streaming-und-fast-zapping.md` (Fassung 4)
-voraus und entscheidet nichts neu. Wo es Vorrang oder Grenzen berührt, verweist es auf die offenen Fragen.
-**Solange Marco eine Frage nicht beantwortet hat, rechnet dieses Dokument mit der wortlauttreuen Vorgabe;**
-Varianten sind ausdrücklich als solche gerechnet.
+`04-architektur.md` (Fassung 5) und die Umschalt-Kette aus `05-streaming-und-fast-zapping.md` (Fassung 5)
+voraus und entscheidet nichts neu. Wo es Vorrang oder Grenzen berührt, nennt es Marcos Antwort vom
+28. November 2026 mit ihrer Nummer `E-28-nn` (`20`). **Marco hat alle 69 Fragen beantwortet; dieses Dokument
+rechnet mit seinen Antworten.** Nicht gewählte Varianten stehen nur noch zum Vergleich da. Drei Antworten, die
+die Rechnungen berühren, sind Abweichungen vom Auftrag auf Marcos Wort: der Schalter je Quelle (E-28-02 und
+E-28-29, zu LTV-017), der Vorrang von Zuschauern und Aufnahmen vor einem ungeschauten Dauersender (E-28-30, zu
+LTV-002) und der Startpuffer nur im Arbeitsspeicher (E-28-10, zu LTV-019). «Konzept freigegeben» und
+«Baufreigabe» hat Marco nicht gesagt; beide stehen weiter aus.
 
 ## Lesart
 
@@ -41,12 +47,15 @@ Varianten sind ausdrücklich als solche gerechnet.
 - **Nummern:** M-1 bis M-25 sind die Messpunkte aus `05` Abschnitt 10.1, «09 M-n» die aus `09`; «13 M-1» bis
   «13 M-7» sind die Last- und Langzeitmessungen dieses Dokuments; V-1 bis V-12 die Messversuche aus `18`
   Abschnitt 2.2. Offene Punkte dieses Dokuments heissen «13 O-n», Vorrangkonflikte «13 P-n». F-n ohne Zusatz
-  sind die Fragen aus `04` Abschnitt 12.3; aus anderen Dateien mit Dateinummer («`03` F-4»).
+  sind die Fragen aus `04` Abschnitt 12.3 (alle am 28. November 2026 entschieden); aus anderen Dateien mit
+  Dateinummer («`03` F-4»).
   `20-offene-entscheidungen.md` vergibt die Gesamtnummern (E-28-nn); M-26 ist neu aus `05` Fassung 4.
 - **Kapazitäts- und Zielwertaussagen** sind durchgehend Rechnungen aus Annahmen («nach dieser Rechnung»), nie
   Zusagen; wo ein Wert gemessen ist, steht [G].
 - **Stufen** nach `18`: V (Messversuche), 0, 1 (1a, 1b), 2, 3, H (Heimnetz, UDP, RTP, Multicast), 4
-  (Timeshift), 5 (Aufnahmen), 6 (Serien), L (RTSP, RTMP), W (DASH, HLS-fMP4), E (Ergänzungen), Apps.
+  (Timeshift), 5 (Aufnahmen), 6 (Serien), L (RTSP, RTMP), W (DASH, HLS-fMP4), E (Ergänzungen). Die
+  Sammelstufe «Apps» entfällt als eigene Stufe (E-28-01 (c)): Jede Stufe liefert Web-App, TV-App und
+  Handy-App; wo unten noch «Apps» steht, ist die Stufe gemeint, zu der die App-Ausgabe gehört.
 - **Keine Kapazitätszusage.** Die Szenarien sind Analysen (Auftrag 11.1), keine zugesicherten Grössen. Die
   Obergrenzen ab Werk sind Schutzwerte, keine Kapazitätsaussage (`04` 6.3).
 
@@ -58,7 +67,7 @@ Der Auftrag verlangt, vier Dinge sauber zu trennen (Auftrag 11.2). Sie kosten Ve
 |---|---|---|---|
 | **Empfangene Sender** | E | Eingangsströme, die gerade laufen, aus jedem Grund: Zuschauer, Aufnahme, dauerhaft, Zeitplan, automatisch, Vorladen, Prüfung, Karenz (`04` Abschnitt 5.2). Jeder Sender höchstens einmal (T-2). | Internet-Bandbreite, je eine Verbindung zum Anbieter, ein Ring im Arbeitsspeicher, etwas Rechenzeit in Go |
 | **Zuschauer** | Z | Live-Sitzungen (T-9). Mehrere Zuschauer desselben Senders brauchen **einen** Eingangsstrom. | Ausgangsbandbreite, Verbindungen zum Client; mit Recht «Timeshift» zusätzlich je ein Sitzungspuffer auf Platte |
-| **Umwandlungen** | U (U_T Ton, U_B Bild) | FFmpeg-Prozesse je Sitzung, nur wenn das Gerät den Strom nicht direkt abspielt (T-13, T-14). Nie geteilt, nie vorsorglich. Ein Lauf dauert höchstens 24 Stunden (`04` 14.7). **Nur mit wirksamer Sperre** des Prozesses (T-27, Vorgabe nach `12` F-1); ohne Sperre ist U = 0. | Umwandlungseinheiten des bestehenden Budgets, CPU oder GPU, Arbeitsspeicher des Prozesses |
+| **Umwandlungen** | U (U_T Ton, U_B Bild) | FFmpeg-Prozesse je Sitzung, nur wenn das Gerät den Strom nicht direkt abspielt (T-13, T-14). Nie geteilt, nie vorsorglich. Ein Lauf dauert höchstens 24 Stunden (`04` 14.7). **Nur mit wirksamer Sperre** des Prozesses (T-27; entschieden am 28. November 2026, E-28-04 (b)); ohne Sperre ist U = 0. | Umwandlungseinheiten des bestehenden Budgets, CPU oder GPU, Arbeitsspeicher des Prozesses |
 | **Aufnahmen** | A | Laufende Aufnahmen (T-16). Zwei Profile, die dieselbe Sendung aufnehmen, sind zwei Aufnahmen auf einem Eingangsstrom. | Platz und Schreiblast auf dem Speicherort «Aufnahmen»; ein Rückstau im Arbeitsspeicher, der nur bei Gebrauch zählt; **keine** Einheiten, **kein** FFmpeg |
 
 Dazu kommt **I**, die Zahl **importierter** Sender. Sie wirkt nur auf Datenbank, Programmdaten und
@@ -97,7 +106,7 @@ für 20 Mbit/s 9,0 GB/h.
 ### 1.2 Was der Browser direkt spielt (für die Szenarien)
 
 Nach `04` 7.6 und der Nachprüfung Nr. 11 und 13 [B]: Die Web-App lädt den **schlanken Bau** von hls.js; der
-volle Bau ist nicht Teil der Vorgabe (`04` O-22).
+volle Bau wird für Live-TV nicht geladen (`04` O-22; E-28-56: Variante (d) ist nicht gewählt).
 
 | Sender liefert | Browser | Media3 (Fernseher, Handy) |
 |---|---|---|
@@ -111,8 +120,8 @@ volle Bau ist nicht Teil der Vorgabe (`04` O-22).
 Jede Zeile mit Umwandlung setzt die wirksame Sperre voraus (T-27). Fehlt sie auf dem Host, sind diese
 Sender im jeweiligen Client «auf diesem Server nicht abspielbar», und es bleibt nur der Direktweg.
 
-Safari, iPhone und iPad sind vorgesehen wie die übrigen Browser, aber ungeprüft, solange kein Gerät da ist
-(`04` 12.1, `05` 4.3).
+Safari, iPhone und iPad werden gebaut wie die übrigen Browser, sind aber nicht geprüft und nicht zugesagt
+(entschieden am 28. November 2026, E-28-12 (b); `04` 12.1, `05` 4.3).
 HEVC in TS ist dort nach Apples Vorgaben nicht erlaubt (Nachprüfung Nr. 8 [B]); er wird umgewandelt (O-3).
 
 ### 1.3 Arbeitsspeicher
@@ -169,11 +178,11 @@ HEVC in TS ist dort nach Apples Vorgaben nicht erlaubt (Nachprüfung Nr. 8 [B]);
 | Kosten Ton-Umwandlung | 0,25 | gebaut `plan.go:123` (Satz für reine Tonarbeit); für Live [A], M-8 |
 | Kosten 2160p-Ausgabe | 5 | gebaut `plan.go:114` |
 | Kosten FFmpeg-Empfänger (Weg W) | 0,5, **innerhalb** des Anteils für Live; höchstens 2 (0 bis 8) | [S] `04` 8.1, 14.7 |
-| Anteil für Live-Umwandlungen | die Hälfte des Budgets (einstellbar 0 bis 100 %); kein Borgen ungenutzter Einheiten der Filme | [S] `04` 7.6, 14.7 |
+| Anteil für Live-Umwandlungen | die Hälfte des Budgets (einstellbar 0 bis 100 %); kein Borgen ungenutzter Einheiten der Filme (entschieden, E-28-14 (a)) | [S] `04` 7.6, 14.7 |
 | Kleines Budget (Software, 2 Kerne) | genau **eine** Bild-Umwandlung zur selben Zeit, für Live oder Film, wenn sonst nichts Einheiten hält; daneben höchstens zwei Ton-Umwandlungen im Live-Anteil | [S] `04` 7.6 |
 | Anteil für Live ist eine Obergrenze, kein Mindestanteil | Filme dürfen das ganze Budget belegen: zwei Filmumwandlungen auf CT 190 lassen Live 4 Einheiten, vier lassen 0 | [S] `04` 7.6; [R] |
-| Sperre des Prozesses (Landlock hart, Filter für Systemaufrufe) | **Pflicht für jeden Live-FFmpeg** (Umwandlung, Probe, Rückfall fMP4, Weg W). Fehlt sie, gibt es für Live-TV nur den Direktweg; die Verwaltung zeigt «Eindämmung nicht verfügbar» | [S] T-27, `04` 10.8; `12` F-1 (Vorgabe) |
-| Einbrennen von Untertiteln | nur als Variante von `04` F-15: 2 Einheiten je Zuschauer mit Untertiteln | [S] `04` 7.4 |
+| Sperre des Prozesses (Landlock hart, Filter für Systemaufrufe) | **Pflicht für jeden Live-FFmpeg** (Umwandlung, Probe, Rückfall fMP4, Weg W). Fehlt sie, gibt es für Live-TV nur den Direktweg; die Verwaltung zeigt «Eindämmung nicht verfügbar» | [S] T-27, `04` 10.8; entschieden (E-28-04 (b); `12` F-1) |
+| Einbrennen von Untertiteln | nicht gewählt (E-28-56 (c)); zum Vergleich: 2 Einheiten je Zuschauer mit Untertiteln | [S] `04` 7.4 |
 | Wartezeit auf Budget | bis 10 s, dann «ausgelastet» | gebaut `manager.go:27-28`; [S] `04` 14.7 |
 | Höchste Laufzeit eines FFmpeg an einem Strom | 24 h, nie über einen Überlauf der Quellzeit; danach neue Ausgabe-Generation | [S] `04` 7.5, 14.7 |
 
@@ -187,7 +196,7 @@ ist ein leichter Ausführungsfaden in Go.
 | Grundlast (Datenbank mit Lese- und Schreibpool, `epg.db`, Lauscher, Protokolle) | 60 bis 100 | 50 bis 150 | [A] |
 | Eingangsstrom HTTP-TS oder UDP | 1 | 2 (Lesen, Überwachung) | [A] |
 | Eingangsstrom HLS | 1 bis 2 (Liste und Segment, mit wiederverwendeter Verbindung) | 3 | [A] |
-| Ring im Arbeitsspeicher / als Datei (F-2 a) | 0 / 1 | 0 | [S] `05` 3.1 (anonyme Speicherabbildung) |
+| Ring im Arbeitsspeicher (immer; E-28-10 (b)) | 0 | 0 | [S] `05` 3.1 (anonyme Speicherabbildung) |
 | Zuschauer (Liste und Segmente über HTTP, höchstens 2 gleichzeitige Abrufe) | 2 | 2 | [A]; [S] `04` 14.4 |
 | Sitzungspuffer (Stückdatei und Verzeichnis) | 2, beim Abruf eines alten Segments kurz 1 mehr | 1 | [A] |
 | Umwandlung (stdin, stdout, stderr) | 3 | 4 (Zuführen, Lesen und Schneiden, Fehlerausgabe, Warten) | [A]; FFmpeg selbst hat eigene, auf 256 begrenzte Deskriptoren [S] `04` 14.7 |
@@ -202,8 +211,8 @@ ist ein leichter Ausführungsfaden in Go.
 | Wer schreibt | Rate | Herkunft |
 |---|---|---|
 | Ring im Arbeitsspeicher | nichts auf Platte | [S] T-7, `05` 3.1 |
-| Ring in einem Ordner (F-2 a) | Bitrate je empfangenem Sender, rund um die Uhr | [S] `04` F-2 |
-| Sitzungspuffer (Recht «Timeshift») | Bitrate je Zuschauer, ab dem Einstellen, auch ohne Pause; Stücke zu rund 60 s, Schreibblock 1 MiB | [S] T-10, F-8 (a), `04` 14.5 |
+| Ring in einem Ordner | entfällt auf Marcos Wort (E-28-10 (b)); die Rechnung dazu steht nur noch zum Vergleich in 5.4 | [S] `04` F-2 |
+| Sitzungspuffer (Recht «Timeshift») | Bitrate je Zuschauer, ab dem Einstellen, auch ohne Pause; Stücke zu rund 60 s, Schreibblock 1 MiB | [S] T-10, F-8 (a) (entschieden, E-28-36 (a)), `04` 14.5 |
 | Aufnahme | Bitrate je Aufnahme, ohne Entdoppelung (siehe `11` F-2) | [S] T-16 |
 | Ausgabestücke einer Umwandlung mit Zeitversatz | Ausgabebitrate, höchstens 5 Minuten liegen | [S] `04` 14.5 |
 | Sichern einer Aufnahme auf den Datenträger | alle 10 s und am Teil-Ende | [S] `04` 14.5 |
@@ -223,7 +232,7 @@ Jede Formel trennt die vier Zähler. Ein Beispiel rechnet sie mit HD-Sendern zu 
 | **Byte-Budget, reserviert** | M_res = Σ_E Ring(R_s) (≤ ¾ × Budget) + 16,8 MB × U_ohne Zeitversatz | 4 Sender, 1 Umwandlung: 4 × 15,45 + 16,8 = **79 MB** |
 | **Byte-Budget, Rückstau bei Gebrauch** | M_rück = Σ der gerade stockenden Schreiber ≤ Budget − M_res; zuerst je Aufnahme der Mindestteil von 16,8 MB, den Rest zu gleichen Teilen | 2 Aufnahmen stocken zugleich: je bis 60 MB, zusammen 120 MB von 433 MB Rest |
 | **Arbeitsspeicher gesamt** | M = Grundlast + M_res + M_rück + Σ_U RSS_FFmpeg + Z × 0,5 MB (Segmentkopien) + Goroutinen | 83 + 79 + 0 + 1 × 200 (Bild) + 5 × 0,5 + 1 ≈ **366 MB** im Normalbetrieb |
-| **Temporärer Speicher** | T = Σ_{U mit Zeitversatz} 300 s × R_aus ÷ 8 (+ Σ_E Ring, wenn F-2 a mit Ordner) | 2 Umwandlungen mit Zeitversatz zu 6 Mbit/s: 2 × 300 × 6 ÷ 8 = **450 MB** |
+| **Temporärer Speicher** | T = Σ_{U mit Zeitversatz} 300 s × R_aus ÷ 8 | 2 Umwandlungen mit Zeitversatz zu 6 Mbit/s: 2 × 300 × 6 ÷ 8 = **450 MB** |
 | **Timeshift-Platz** | S_TS = Σ_{Z mit Recht} min(T_max, t_z) × R_s ÷ 8, gedeckelt durch den Deckel | 3 Zuschauer, je seit über 60 min, T_max 60 min: 3 × 3,6 GB = **10,8 GB** |
 | **Timeshift-Schreiblast** | W_TS = Σ_{Z mit Recht} R_s ÷ 8 | 3 × 1 MB/s = **3 MB/s** = 10,8 GB/h |
 | **Aufnahme-Platz** | S_A = Σ_A (Dauer + Vorlauf + Nachlauf) × R_s ÷ 8 | 60-min-Sendung, Vorlauf 2 und Nachlauf 10 min (`15` 3.14 [S]): 72 min × 1 MB/s = **4,32 GB** |
@@ -274,30 +283,40 @@ Was die Tabelle nicht zeigt, aber zuerst knapp wird:
 1. **Internetanschluss.** 20 HD-Sender brauchen 160 Mbit/s Dauerlast im Download; ein Anschluss mit
    100 Mbit/s trägt nach dieser Rechnung höchstens etwa 10 HD-Sender mit Reserve für den Rest des Haushalts.
 2. **Verbindungen zum Anbieter.** Jeder Sender ist eine eigene Verbindung (T-2, T-17). Ein Zugang mit wenigen
-   erlaubten Verbindungen trägt keinen Dauerempfang mehrerer Sender (F-3, LTV-017).
+   erlaubten Verbindungen trägt keinen Dauerempfang mehrerer Sender (LTV-017). Der Schalter je Quelle
+   (E-28-02 (b)) betrifft nur Vorladen und «automatisch», nicht den Dauerempfang.
 3. **Obergrenze der Eingangsströme.** 8 ab Werk; für 20 Dauersender muss der Administrator sie anheben.
 4. **Datenvolumen.** 52 TB im Monat für 20 Sender ist bei vielen Anschlüssen und Anbietern ausserhalb des
    Üblichen ([A]).
 
-**Ein laufender Dauersender weicht niemandem** (Vorgabe nach LTV-002, `04` 8.2; Frage `04` F-4 → `20`
-E-28-30): Belegen Dauersender die Obergrenze, bekommt ein neuer Zuschauer «Der Server ist ausgelastet», und
-eine Aufnahme auf einem anderen Sender scheitert (F-5). Auf «klein» mit der Obergrenze 8 heisst das: 5
-Dauersender lassen 3 Eingangsströme für alles andere, 8 Dauersender keinen. Die Verwaltung warnt, wenn
-Dauersender mehr als die Hälfte der Obergrenze belegen. **«Zurückgestellt»** wird ein Dauersender nur, wenn er
-**nicht starten kann** (etwa beim Hochfahren, wenn mehr Dauersender eingestellt sind, als Platz ist, oder weil
-die Quelle die Verbindung ablehnt); er startet wieder, wenn die Zulassung 60 Sekunden ununterbrochen gelänge,
-nach einem Fehlschlag nach 60 s, 5 min, dann alle 15 min (`04` 5.3, 14.1).
+**Ein laufender Dauersender ohne Abnehmer weicht einem Zuschauer und einer Aufnahme** (entschieden am
+28. November 2026, E-28-30 (a); `04` 8.2 Stufe 5, F-4). Das ist eine **Abweichung vom Auftrag auf Marcos Wort
+(E-28-30, 28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos. Belegen Dauersender die
+Obergrenze, bekommt ein neuer Zuschauer trotzdem Platz, und eine Aufnahme auf einem anderen Sender startet;
+dafür wird der zuletzt gestartete Dauersender ohne Abnehmer **zurückgestellt**. Er startet wieder, wenn die
+Zulassung 60 Sekunden ununterbrochen gelänge, nach einem Fehlschlag nach 60 s, 5 min, dann alle 15 min (`04`
+5.3, 14.1). Gerechnet für «klein» mit der Obergrenze 8:
 
-*Variante `04` F-4 (a), nicht die Vorgabe:* Ein Dauersender ohne Abnehmer würde einem neuen Zuschauer weichen
-und zurückgestellt. Auf «klein» mit 8 Dauersendern könnten dann bis zu 8 Personen je einen anderen Sender
-schauen (jede verdrängt einen Dauersender); der Dauerempfang dieser Sender fiele so lange aus.
+| Dauersender | freie Eingangsströme | Abnehmer auf anderen Sendern, ohne dass ein Dauersender weicht | Abnehmer, die höchstens Platz bekommen | dann zurückgestellte Dauersender |
+|---|---|---|---|---|
+| 5 | 8 − 5 = 3 | 3 | 8 | 5 |
+| 8 | 0 | 0 | 8 | 8 |
 
-Platte: nichts, solange der Ring im Arbeitsspeicher liegt. Liegt er nach F-2 (a) auf einer SSD, schreiben
-20 Sender 1,73 TB am Tag ohne Nutzen (Abschnitt 5.4).
+Jeder Abnehmer über die freien Ströme hinaus stellt genau einen Dauersender zurück; dessen Ring (15,45 MB)
+wird frei, und der schnelle Wechsel auf diesen Sender fehlt, bis er wiederkommt. «Der Server ist ausgelastet»
+gibt es erst, wenn alle 8 Ströme einem Zuschauer oder einer Aufnahme gehören. Ein Dauersender **mit** Abnehmer
+weicht nie, und für ein Vorladen weicht kein Dauersender. Die Verwaltung warnt, wenn Dauersender mehr als die
+Hälfte der Obergrenze belegen, und zeigt zurückgestellte Sender mit Grund. «Zurückgestellt» wird ein
+Dauersender ausserdem, wenn er **nicht starten kann** (etwa beim Hochfahren, wenn mehr Dauersender eingestellt
+sind, als Platz ist, oder weil die Quelle die Verbindung ablehnt).
+
+Platte: nichts, denn der Ring liegt immer im Arbeitsspeicher (E-28-10 (b)). Auf einer SSD hätten 20 Sender
+1,73 TB am Tag ohne Nutzen geschrieben (Abschnitt 5.4).
 
 **Was heisst das für dich:** Ein paar Dauersender sind billig. Viele Dauersender kosten vor allem
 Internetvolumen und Verbindungen beim Anbieter; ab etwa 20 HD-Sendern (bei langen Bildgruppen schon ab 12)
-musst du das Byte-Budget anheben. Und: Was dauerhaft läuft, gibt seinen Platz nicht her.
+musst du das Byte-Budget anheben. Und: Ein Dauersender, den gerade niemand schaut, macht einem Zuschauer oder
+einer Aufnahme Platz und kommt von selbst wieder.
 
 ### 3.2 Importierte Sender: 500, 5'000, 10'000
 
@@ -382,7 +401,7 @@ Mischung M wären das 65 % der Browser-Zuschauer und 10 % der App-Zuschauer.
 | verschiedene, Bild | 50 | 400 | 300 | 50 B | 100 | über 10 GB | 450 | **nein** |
 | Mischung M (25 Browser: 9 Original, 7 Ton, 9 Bild; 25 Media3: 22 Original, 3 Ton; 30 Sender) | 30 | 240 | 41 × 8 + 9 × 6 = 382 | 10 T, 9 B | 2,5 + 18 = 20,5 | 464 + 319 + 1800 + 400 = 2,98 GB | 317 | **nein**; auch die Grösse «gross» (Abschnitt 4) trägt nach Budget mit ganzem Budget nur 4 der 9 Bild-Umwandlungen |
 
-**Zusatz bei Recht «Timeshift» für alle Zuschauer** (Stufe 4, Vorgabe F-8 (a), Höchstdauer 60 Minuten,
+**Zusatz bei Recht «Timeshift» für alle Zuschauer** (Stufe 4, eigene Kopie je Sitzung nach E-28-36 (a), Höchstdauer 60 Minuten,
 Deckel der kleinere Wert aus 20 % des freien Platzes und 50 GB, `04` 14.6):
 
 | Zuschauer | Schreiblast | Platz bei vollen Puffern | gegen den Deckel von 50 GB | Toleranz, wenn alle Puffer zugleich stocken (Rückstau bis 16,8 MB) |
@@ -431,13 +450,22 @@ Mindestteile der laufenden Aufnahmen frei bleiben ([A], 13 O-8). Folgen nach die
 - **Die Toleranz zählt nur, wenn alle zugleich stocken,** etwa bei einem NAS, das neu verbindet. Ein Neuaufbau
   von SMB dauert nach Annahme 15 bis 60 Sekunden (RA-07); bei zehn Aufnahmen gibt das nach dieser Rechnung
   Lücken, sobald die Störung länger als 22 bis 36 Sekunden dauert (`04` 8.1). Zu messen in V-7 und 13 M-4.
-- **Dauersender:** Ein laufender Dauersender weicht auch einer beginnenden Aufnahme nicht (Vorgabe `04` F-4;
-  F-5 → `20` E-28-40). Belegen Dauersender die Obergrenze, scheitert die Aufnahme mit «ausgelastet».
+- **Dauersender:** Ein laufender Dauersender ohne Abnehmer weicht einer beginnenden Aufnahme und wird
+  zurückgestellt (E-28-30 (a)). Die Aufnahme scheitert mit «ausgelastet» erst, wenn alle Plätze Zuschauern und
+  anderen Aufnahmen gehören; eine laufende Wiedergabe verdrängt sie nie (E-28-40 (a)).
+- **Kontingent:** Ab Werk hat jedes Konto 20 GB (E-28-39), rund 5,5 Stunden HD (20 ÷ 3,6). Zehn gleichzeitige
+  HD-Aufnahmen eines Kontos schreiben 36 GB je Stunde und füllen es in 33 Minuten (20 ÷ 36 × 60), fünf in
+  67 Minuten (20 ÷ 18 × 60). Laufende Aufnahmen laufen trotzdem zu Ende (E-28-46 (a)); danach werden neue
+  abgelehnt, bis gelöscht ist oder der Administrator das Kontingent anhebt. Die Szenarien der Tabelle setzen
+  also mehrere Konten oder ein angehobenes Kontingent voraus.
 - **Schreiblast:** 10 MB/s sind für eine SSD und eine einzelne Festplatte im Dauerbetrieb wenig ([A]); zehn
   verschränkte Schreiber auf einer Festplatte oder einem NAS sind zu messen (V-7).
 - **Rechenzeit:** zehn Leser und zehn Empfänger nach 1.4 [A]: 10 × (0,5 bis 2 %) + 10 × (0,2 bis 0,5 %) = 7 bis
   25 % eines Kerns.
-- **Grenze gleichzeitiger Aufnahmen:** gibt es ab Werk nicht; ob es eine einstellbare gibt, ist `15` F-21.
+- **Grenze gleichzeitiger Aufnahmen:** Es gibt eine einstellbare Höchstzahl auf dem Server, ab Werk «keine
+  Grenze» (entschieden am 28. November 2026, E-28-49 (B); `15` F-21). Die Tabelle rechnet den Werkszustand. Wer
+  auf «klein» die volle Toleranz von 60 Sekunden für jede Aufnahme will, ohne das Byte-Budget anzuheben, setzt
+  die Grenze auf 6, bei langen Bildgruppen auf 5 (Rechnung im ersten Punkt dieser Liste).
 
 **Was heisst das für dich:** Aufnahmen sind billig für Rechner und Grafik. Viele gleichzeitige Aufnahmen
 starten alle; nur ihr Schutz gegen eine kurz stockende Platte wird kleiner, wenn das Byte-Budget nicht
@@ -476,9 +504,10 @@ womöglich nicht für Echtzeit auf 2 Kernen ([A], M-8).
    braucht eine Bild-Umwandlung, auch auf Media3. Auf CT 190 heisst das: höchstens zwei Zuschauer
    gleichzeitig auf solchen Sendern (halbes Budget), gleich auf welchem Gerät. Mit Recht «Timeshift» (Stufe 4)
    laufen sie im Original.
-2. **Einbrennen von Untertiteln** gibt es nur als Variante von `04` F-15 (→ `20`): Dann kostet jeder
+2. **Einbrennen von Untertiteln** ist nicht gewählt (E-28-56 (c); `04` F-15). Zum Vergleich: Dann kostete jeder
    Zuschauer mit Untertiteln im Browser eine Bild-Umwandlung (2 Einheiten), auf CT 190 also höchstens zwei.
-   In der Vorgabe gibt es im Browser bis Stufe E keine wählbaren Untertitel und keine solchen Kosten.
+   Entschieden ist (E-28-56 (a) mit (i)): Im Browser gibt es bis Stufe E keine wählbaren Untertitel und keine
+   solchen Kosten; zeigt V-1 vor allem Teletext, kommt Teletext nach WebVTT vor dem Release von Stufe 1a.
 3. **Rückfall «fMP4 je Sitzung»**, falls M-3 zeigt, dass hls.js TS-Segmente nicht zuverlässig spielt: Dann
    braucht **jeder** Browser-Zuschauer einen FFmpeg, der nur umpackt, auch dort, wo heute der Direktweg gilt.
 
@@ -505,8 +534,9 @@ umgewandelt wird. Ohne Sperre ist es keine.
 
 Annahmen [A]: zwei Fernseher (Media3) im Original auf zwei Sendern; ein Browser auf einem 1080i-Sender (Bild);
 ein Film im Browser mit Umwandlung (Kosten 2); zwei Aufnahmen auf zwei anderen Sendern; Vorladen global an
-(Werkszustand nach der Vorgabe zu F-9: 1 davor und 1 danach, insgesamt höchstens 4) und «automatisch» N = 3;
-die Quelle lehnt keine weitere Verbindung ab; Sperre wirksam.
+(Werkszustand: 1 davor und 1 danach, insgesamt höchstens 4) und «automatisch» N = 3; der Administrator hat
+den Schalter «Vorladen für Sender dieser Quelle» für die Quelle eingeschaltet (ab Werk ist er aus,
+E-28-29 (b)); die Quelle lehnt keine weitere Verbindung ab; Sperre wirksam.
 
 | Grösse | Rechnung | Ergebnis |
 |---|---|---|
@@ -522,7 +552,9 @@ Geht nach dem Film ein Zuschauer, läuft sein Sender 30 Sekunden in Karenz weite
 ihr Sender sofort (`04` 14.1: Karenz nur, wenn der Zuschauer selbst geht). Lehnt die Quelle eine weitere
 Verbindung ab (Muster A) oder trennt sie die ältere (Muster B), ruht der vorsorgliche Empfang dieser Quelle von
 selbst für 30 Minuten (bei Wiederholung 6, dann 24 Stunden); der Abend läuft dann mit 5 statt 8 Eingangsströmen
-weiter (`04` 5.3, 14.1).
+weiter (`04` 5.3, 14.1). **Mit dem Werkszustand des Schalters (aus)** gibt es an dieser Quelle kein Vorladen
+und kein «automatisch»: Der Abend läuft von Anfang an mit 5 Eingangsströmen (5 × 8 = 40 Mbit/s) und
+5 × 15,45 + 16,8 = 94 MB im Byte-Budget; dafür startet jeder Wechsel auf einen anderen Sender wie Fall 3.
 
 **Was heisst das für dich:** Ein normaler Abend mit wenigen Personen passt nach dieser Rechnung gut auf die
 Testinstanz. Knapp wird es, sobald eine weitere Person im Browser einen Sender mit Zeilensprung oder HEVC
@@ -541,16 +573,16 @@ Vorgaben je Backend; eine stärkere Grafikeinheit bekommt ohne eigene Kalibrieru
 | Sperre des Prozesses | zu messen (V-4, M-25); ohne Sperre nur Direktweg | wie klein | wie klein |
 | Byte-Budget ab Werk / davon Ringe | 512 MB / 384 MB (24 HD-Ringe zu 15 s, 12 zu 30 s) | 512 MB / 384 MB (Deckel) | 512 MB / 384 MB (Deckel) |
 | Byte-Budget empfohlen | 512 MB lassen | 1 GB (768 MB für 49 HD-Ringe zu 15 s oder 24 zu 30 s) | 2 bis 4 GB |
-| Sinnvolle Dauersender | 0 bis 5; bei 8 ab Werk möglichen Eingangsströmen lässt jeder Dauersender einen weniger für Zuschauer und Aufnahmen | 10 bis 20 (bei langen Bildgruppen Budget ≥ 824 MB für 20) | 20 bis 50 (ab 50 Budget ≥ 1,1 GB, bei langen Bildgruppen ≥ 2,1 GB); 100 nur mit Anschluss ≥ 1 Gbit/s und Budget ≥ 2,1 bis 4,1 GB |
+| Sinnvolle Dauersender | 0 bis 5; bei 8 ab Werk möglichen Eingangsströmen stellt jeder Zuschauer und jede Aufnahme über die freien Ströme hinaus einen Dauersender ohne Abnehmer zurück (3.1) | 10 bis 20 (bei langen Bildgruppen Budget ≥ 824 MB für 20) | 20 bis 50 (ab 50 Budget ≥ 1,1 GB, bei langen Bildgruppen ≥ 2,1 GB); 100 nur mit Anschluss ≥ 1 Gbit/s und Budget ≥ 2,1 bis 4,1 GB |
 | Zuschauer im Original | bis 5 ohne Bedenken, bis 20 (Obergrenze) zu messen | bis 20 | 20 bis 50 (Obergrenze der Live-Sitzungen anheben) |
 | Bild-Umwandlungen HD gleichzeitig (halb / ganz) | **2** / 4; ohne Grafik **1**, wenn kein Film umgewandelt wird | **2** / 4 | 3 / 6 (Treiber: 8 Sitzungen) |
 | Ton-Umwandlungen | bis 8 (Rechenzeit); ohne Grafik 2 | bis 16 | bis 24 |
 | Aufnahmen gleichzeitig | bis 6 mit voller Toleranz von 60 s (bei langen Bildgruppen 5); mehr starten, mit kleinerer Toleranz | bis 10 mit voller Toleranz (Budget 1 GB) | 10 und mehr (Grenze ist der Datenträger) |
 | Timeshift-Speicher | SSD des Caches, Deckel 10 bis 20 GB; keine RAM-Disk | SSD, Deckel 50 GB (Vorgabe) | SSD oder NVMe, Deckel 100 bis 200 GB |
 | Höchstdauer Timeshift | 30 oder 60 min | 60 min (Vorgabe) | 60 oder 120 min |
-| Vorladen (nur global und je Sender über die Strategie; keine Einstellung je Quelle) | an (Werkszustand nach der Vorgabe zu F-9), Obergrenze klein halten: insgesamt 2; «automatisch» N = 0 bis 2; bei Anschluss unter 50 Mbit/s oder einem Zugang mit nur einer Verbindung global aus | an: 1 und 1, insgesamt 4 (Werkszustand); N = 3 | an: bis 2 und 2, insgesamt 8 bis 16; N bis 10 |
+| Vorladen (global, je Sender über die Strategie und je Quelle über den Schalter, der ab Werk aus ist) | global an (Werkszustand); den Schalter nur für Quellen mit genug Verbindungen einschalten; Obergrenze klein halten: insgesamt 2; «automatisch» N = 0 bis 2; bei Anschluss unter 50 Mbit/s global aus; bei einem Zugang mit nur einer Verbindung den Schalter dieser Quelle aus lassen | an: 1 und 1, insgesamt 4 (Werkszustand); N = 3 | an: bis 2 und 2, insgesamt 8 bis 16; N bis 10 |
 | Obergrenze Eingangsströme | 8 (Vorgabe) | 12 bis 20 | 20 bis 60 |
-| **Was zuerst knapp wird** | (0) ohne wirksame Sperre: jede Umwandlung, also alle Browser-Zuschauer ausser auf H.264 mit AAC; (1) Umwandlungseinheiten für **jeden** Browser-Zuschauer auf einem Sender mit HEVC, Zeilensprung, MPEG-2 oder Segmenten über 10 s; (2) Eingangsströme, wenn Dauersender sie belegen (sie weichen nicht); (3) Arbeitsspeicher: 4 GB tragen Server, Radio-tmpfs, Ringe und zwei bis vier FFmpeg-Prozesse; (4) Rechenzeit auf 2 vCPU bei vielen Ton-Umwandlungen (AC-3, E-AC-3, LATM im Browser); (5) Ringe im Byte-Budget ab rund 20 empfangenen Sendern, bei langen Bildgruppen ab 12 | (1) Umwandlungseinheiten für den Browser, solange das Budget nicht nach Messung angehoben ist; (2) Internetanschluss und Verbindungen zum Anbieter bei Dauerempfang; (3) Ringe im Byte-Budget ab Werk | (1) Internetanschluss und Verbindungen zum Anbieter; (2) Sitzungsgrenze des NVENC-Treibers und Budget für Browser-Zuschauer; (3) Upload für Zuschauer von unterwegs |
+| **Was zuerst knapp wird** | (0) ohne wirksame Sperre: jede Umwandlung, also alle Browser-Zuschauer ausser auf H.264 mit AAC; (1) Umwandlungseinheiten für **jeden** Browser-Zuschauer auf einem Sender mit HEVC, Zeilensprung, MPEG-2 oder Segmenten über 10 s; (2) Eingangsströme, wenn Dauersender sie belegen (ohne Abnehmer weichen sie Zuschauern und Aufnahmen und fehlen dann); (3) Arbeitsspeicher: 4 GB tragen Server, Radio-tmpfs, Ringe und zwei bis vier FFmpeg-Prozesse; (4) Rechenzeit auf 2 vCPU bei vielen Ton-Umwandlungen (AC-3, E-AC-3, LATM im Browser); (5) Ringe im Byte-Budget ab rund 20 empfangenen Sendern, bei langen Bildgruppen ab 12 | (1) Umwandlungseinheiten für den Browser, solange das Budget nicht nach Messung angehoben ist; (2) Internetanschluss und Verbindungen zum Anbieter bei Dauerempfang; (3) Ringe im Byte-Budget ab Werk | (1) Internetanschluss und Verbindungen zum Anbieter; (2) Sitzungsgrenze des NVENC-Treibers und Budget für Browser-Zuschauer; (3) Upload für Zuschauer von unterwegs |
 
 Ausserhalb jeder Grösse gilt: **Zuschauer von unterwegs** hängen am Upload des Heimanschlusses. Bei 40 Mbit/s
 Upload sind das nach dieser Rechnung höchstens fünf HD-Ströme im Original; Profile mit Bitratengrenze lösen
@@ -562,11 +594,15 @@ ein nach Messung angehobenes Budget, oder die TV-App, die die meisten Sender dir
 
 ## 5. Speicherplanung (LTV-019)
 
-### 5.1 Drei Speicherorte und ihre Grössen
+### 5.1 Der Startpuffer und die zwei wählbaren Speicherorte: Grössen
+
+Der Startpuffer liegt immer im Arbeitsspeicher des Servers (entschieden am 28. November 2026, E-28-10 (b);
+Abweichung vom Auftrag auf Marcos Wort zu LTV-019 Punkt 1). Wählbar sind die Speicherorte «Timeshift» und
+«Aufnahmen».
 
 | Speicherort | Grösse je Sender oder Sitzung | je Stunde | je Tag | Beispiel |
 |---|---|---|---|---|
-| Startpuffer (Ring, T-7) | 15,45 MB je HD-Sender, 38,6 MB je UHD-Sender, fest | – (überschreibt sich) | – | 10 Sender: 155 MB |
+| Startpuffer (Ring, T-7; nur Arbeitsspeicher) | 15,45 MB je HD-Sender, 38,6 MB je UHD-Sender, fest | – (überschreibt sich) | – | 10 Sender: 155 MB |
 | Timeshift (T-10) | höchstens T_max × Bitrate ÷ 8 je Sitzung | 3,6 GB je HD-Sitzung | wird beim Umschalten gelöscht; geschrieben werden 3,6 GB je Stunde Schauen | 3 Personen je 4 h am Abend: 43,2 GB geschrieben, höchstens 10,8 GB belegt |
 | Aufnahmen (T-16) | Dauer × Bitrate ÷ 8 | SD 1,8 GB, HD 3,6 GB, UHD 9,0 GB | SD 43 GB, HD 86 GB, UHD 216 GB bei Daueraufnahme | 90-min-Film HD mit 12 min Vor- und Nachlauf: 102 min × 1 MB/s = 6,1 GB |
 
@@ -578,27 +614,36 @@ ein nach Messung angehobenes Budget, oder die TV-App, die die meisten Sender dir
    72 ÷ 60 = 1,2. Aufgenommen werden 10 h × 1,2 = 12 h je Woche.
 2. Platz je Woche: 12 h × 3,6 GB/h = **43,2 GB**.
 3. Bei einer Aufbewahrung von 30 Tagen (4,3 Wochen): 4,3 × 43,2 = **186 GB** im eingeschwungenen Zustand.
-4. Gegen das vorgeschlagene Kontingent von **100 GB je Konto** (`03` F-2 (a), `15` F-20): voll nach
-   100 ÷ 43,2 = 2,3 Wochen, also nach etwa 16 Tagen. Danach lehnt Slouchcat neue Aufnahmen ab und meldet es
-   (Entscheid Marco, LEITPLANKEN 4). Passend wären eine Aufbewahrung von 14 Tagen (2 × 43,2 = 86 GB) oder ein
-   Kontingent von 200 GB.
+4. Gegen das Kontingent ab Werk von **20 GB je Konto** (entschieden am 28. November 2026, E-28-39; `03` F-2,
+   `15` F-20): 20 ÷ 3,6 = 5,6 Stunden HD, also 4,6 Stunden Sendungen mit Vor- und Nachlauf (5,6 ÷ 1,2). Voll
+   nach 20 ÷ 43,2 = 0,46 Wochen, also nach gut 3 Tagen. Danach lehnt Slouchcat neue Aufnahmen ab und meldet es
+   (Entscheid Marco, LEITPLANKEN 4); eine laufende Aufnahme läuft noch zu Ende (E-28-46 (a)). Mit 20 GB passt
+   eine Aufbewahrung von 3 Tagen (3 ÷ 7 × 43,2 = 18,5 GB). Für diese Familie hebt der Administrator das
+   Kontingent des Kontos an: 100 GB tragen eine Aufbewahrung von 14 Tagen (2 × 43,2 = 86 GB), 200 GB eine von
+   30 Tagen (186 GB).
 
-**Variante: jedes der drei Profile 10 Stunden je Woche:** 3 × 43,2 = 130 GB je Woche; 30 Tage: 557 GB.
+**Variante: jedes der drei Profile 10 Stunden je Woche:** 3 × 43,2 = 130 GB je Woche; 30 Tage: 557 GB. Das
+Kontingent ab Werk ist dann nach 20 ÷ 130 × 7 = 1,1 Tagen voll.
 
-**Sportfan, UHD 20 Mbit/s:** ein Spiel 3 h plus 12 min = 3,2 h × 9 GB/h = **28,8 GB**; das Kontingent von 100 GB
-hält drei Spiele.
+**Sportfan, UHD 20 Mbit/s:** ein Spiel 3 h plus 12 min = 3,2 h × 9 GB/h = **28,8 GB**. Das Kontingent ab Werk
+von 20 GB fasst kein ganzes Spiel (20 ÷ 9 = 2,2 Stunden). Das erste Spiel läuft trotzdem zu Ende
+(E-28-46 (a)); das Konto liegt danach mit 28,8 GB über dem Kontingent, und jede weitere Aufnahme wird
+abgelehnt, bis gelöscht ist oder der Administrator das Kontingent anhebt. Drei Spiele brauchen 86,4 GB.
 
 ### 5.3 Eignung der Speicherarten
 
+Der Startpuffer liegt immer im Arbeitsspeicher (E-28-10 (b)). Die Spalte «Startpuffer» zeigt darum nur noch,
+warum die anderen Orte nicht gewählt wurden; einstellen lässt sich dort nichts.
+
 | Speicherart | Startpuffer | Timeshift | Aufnahmen | Begründung |
 |---|---|---|---|---|
-| Arbeitsspeicher des Servers (ab Werk für den Ring) | **geeignet** | nicht vorgesehen (T-25) | nicht vorgesehen | Ring ausserhalb der Speicherverwaltung von Go, genau gezählt [S] `05` 3.1 |
-| RAM-Disk (tmpfs) | geeignet (Mindestreserve 10 %, `04` 14.6) | **nur für kurze Fenster**: 512 MB fassen bei 8 Mbit/s 512 s, also 8,5 min über alle Sitzungen; 4 GB rund 66 min [B] R5 8.3 | ungeeignet (flüchtig) | Inhalt zählt zum Speicher des Containers; Gefahr, dass der Kernel den ganzen Server beendet [A] R5 8.3 |
-| SSD | **nicht empfohlen**: 20 Sender schreiben 1,73 TB am Tag ohne Nutzen (`04` F-2) | **geeignet** (Vorgabe: `<cache>/live/timeshift`) | geeignet | Verschleiss Abschnitt 5.4 |
+| Arbeitsspeicher des Servers (einziger Ort für den Ring) | **immer hier** | nicht vorgesehen (T-25) | nicht vorgesehen | Ring ausserhalb der Speicherverwaltung von Go, genau gezählt [S] `05` 3.1 |
+| RAM-Disk (tmpfs) | nicht wählbar | **nur für kurze Fenster**: 512 MB fassen bei 8 Mbit/s 512 s, also 8,5 min über alle Sitzungen; 4 GB rund 66 min [B] R5 8.3 | ungeeignet (flüchtig) | Inhalt zählt zum Speicher des Containers; Gefahr, dass der Kernel den ganzen Server beendet [A] R5 8.3 |
+| SSD | nicht wählbar; 20 Sender hätten 1,73 TB am Tag ohne Nutzen geschrieben (`04` F-2) | **geeignet** (Vorgabe: `<cache>/live/timeshift`) | geeignet | Verschleiss Abschnitt 5.4 |
 | NVMe | wie SSD | geeignet | geeignet | wie SSD |
-| Festplatte (HDD) | **ungeeignet**: Umschalten langsamer als ohne Puffer (`04` F-2) | bedingt: Anlaufen einer Platte (5 bis 15 s, [A] RA-07) liegt nahe am Rückstau von 16 MiB = 16,8 s bei 8 Mbit/s | **geeignet**, wenn sie nicht schlafen geht; Rückstau bis 60 s fängt das Anlaufen auf | sequenzielles Schreiben von wenigen MB/s ist für eine Festplatte wenig [A] |
-| Netzlaufwerk (SMB, NFS) | ungeeignet | **nicht empfohlen**: ein Neuaufbau von SMB dauert 15 bis 60 s ([A] RA-07), mehr als der Rückstau von 16,8 s | **geeignet mit Prüfung**: Marker, Dateisystemtyp, nie in den leeren Einhängepunkt (T-25); Rückstau bis 60 s deckt kurze Ausfälle, bei vielen gleichzeitigen Aufnahmen weniger (3.4) | V-7 |
-| Bestehendes Linux-Dateisystem | wie SSD oder HDD je nach Gerät | wie dort | wie dort | – |
+| Festplatte (HDD) | nicht wählbar; das Umschalten wäre langsamer gewesen als ohne Puffer (`04` F-2) | bedingt: Anlaufen einer Platte (5 bis 15 s, [A] RA-07) liegt nahe am Rückstau von 16 MiB = 16,8 s bei 8 Mbit/s | **geeignet**, wenn sie nicht schlafen geht; Rückstau bis 60 s fängt das Anlaufen auf | sequenzielles Schreiben von wenigen MB/s ist für eine Festplatte wenig [A] |
+| Netzlaufwerk (SMB, NFS) | nicht wählbar | **nicht empfohlen**: ein Neuaufbau von SMB dauert 15 bis 60 s ([A] RA-07), mehr als der Rückstau von 16,8 s | **geeignet mit Prüfung**: Marker, Dateisystemtyp, nie in den leeren Einhängepunkt (T-25); Rückstau bis 60 s deckt kurze Ausfälle, bei vielen gleichzeitigen Aufnahmen weniger (3.4) | V-7 |
+| Bestehendes Linux-Dateisystem | nicht wählbar | wie SSD oder HDD je nach Gerät | wie dort | – |
 
 ### 5.4 Schreiblast und Verschleiss einer SSD
 
@@ -608,15 +653,15 @@ Garantie).
 | Lage | Schreiblast je Tag | Rechnung | SSD am Ende der Garantie nach |
 |---|---|---|---|
 | Dauerempfang, Ring im Arbeitsspeicher | 0 | – | – |
-| Dauerempfang von 5 Sendern, Ring in einem Ordner auf der SSD (F-2 a) | 432 GB | 5 × 86,4 GB | 600'000 ÷ 432 = 1389 Tage, **3,8 Jahre** |
-| Dauerempfang von 20 Sendern, Ring auf der SSD | 1,73 TB | 20 × 86,4 GB | 600 ÷ 1,73 = 347 Tage, **unter 1 Jahr** |
+| Zum Vergleich, nicht gewählt (F-2 (a)): Dauerempfang von 5 Sendern, Ring in einem Ordner auf der SSD | 432 GB | 5 × 86,4 GB | 600'000 ÷ 432 = 1389 Tage, **3,8 Jahre** |
+| Zum Vergleich, nicht gewählt (F-2 (a)): Dauerempfang von 20 Sendern, Ring auf der SSD | 1,73 TB | 20 × 86,4 GB | 600 ÷ 1,73 = 347 Tage, **unter 1 Jahr** |
 | Timeshift, 3 Personen je 4 h am Tag | 43,2 GB | 3 × 4 × 3,6 GB | 13'889 Tage, **38 Jahre** (wie RA-09) |
 | Timeshift, 20 Personen desselben Senders je 4 h | 288 GB | 20 × 4 × 3,6 GB | 2083 Tage, **5,7 Jahre** |
 | Aufnahmen, 12 h je Woche | 6,2 GB | 43,2 GB ÷ 7 | über 200 Jahre |
 
-Daraus folgt die Empfehlung aus `04` F-2 (b) nach dieser Rechnung: Der Startpuffer gehört in den
+Diese Rechnung stützt Marcos Antwort zu `04` F-2 (E-28-10 (b)): Der Startpuffer liegt immer im
 Arbeitsspeicher. Timeshift kostet nur dann merklich Haltbarkeit, wenn viele Personen täglich lange schauen;
-das ist der Preis von F-8 (a).
+das ist der Preis der eigenen Kopie je Sitzung (entschieden, E-28-36 (a); F-8).
 
 ### 5.5 Mindestreserve
 
@@ -624,7 +669,7 @@ das ist der Preis von F-8 (a).
 |---|---|---|
 | Timeshift | der grössere Wert aus 5 GB und 5 % | Cache von 500 GB: max(5 GB, 25 GB) = **25 GB** |
 | Aufnahmen | der grössere Wert aus 20 GB und 5 % | NAS-Freigabe von 4 TB: max(20 GB, 200 GB) = **200 GB**; Platte von 250 GB: **20 GB**. 20 GB entsprechen bei fünf gleichzeitigen HD-Aufnahmen rund 67 Minuten (20'000 ÷ 5 MB/s = 4000 s) |
-| Ordner des Startpuffers (nur bei F-2 (a)) | 10 % | – |
+| Ordner des Startpuffers | entfällt auf Marcos Wort (E-28-10 (b)) | – |
 | Warnung | Mindestreserve + 10 % (`15` 3.16 [S]) | – |
 
 Zum Vergleich: TVHeadend hält ab Werk 1000 MiB frei [B] R5 6.
@@ -635,7 +680,8 @@ begrenzt (A2 2.5). Die Reserve des Timeshift-Ordners schützt deshalb auch die F
 schreibt Live-TV nichts Neues mehr.
 
 **Was heisst das für dich:** Für Aufnahmen rechnest du mit 3,6 GB je Stunde HD, plus ein Fünftel für Vor- und
-Nachlauf. Ein Kontingent von 100 GB reicht einer Familie mit 10 Stunden je Woche nur gut zwei Wochen.
+Nachlauf. Das Kontingent ab Werk von 20 GB (rund 5,5 Stunden HD, E-28-39) reicht einer Familie mit 10 Stunden
+je Woche nur gut drei Tage; wer regelmässig aufnimmt, braucht ein höheres Kontingent für sein Konto.
 
 ## 6. Datenbank
 
@@ -683,8 +729,8 @@ Die Mengen stehen in `09` 8.6 und sind dort hergeleitet; hier nur die Folge für
 
 | Fall | Folge | Rechnung |
 |---|---|---|
-| Programmdaten in eigener Datei (`09` F-1 (a), Empfehlung) | nicht in der Sicherung, nicht in den Kopien vor Migrationen | `slouchcat.db` wächst durch Live-TV nur um Katalog und Zeilen: 10 bis 20 MB für 10'000 Sender [A], Zeilen der gezeigten Sender rund 0,1 MB je Tag bei 500 Umschaltungen zu 200 B [A], Diagnose der letzten 7 Tage (`07`) |
-| Programmdaten in `slouchcat.db` (`09` F-1 (b)) | jede Migration schreibt 5 Kopien mit `VACUUM INTO` (gebaut laut A3) | 600 MB EPG × 5 = **3 GB** zusätzlich im Konfigurationsordner (`09` 8.7) |
+| Programmdaten in eigener Datei (`09` F-1 (a); entschieden am 28. November 2026, E-28-24 (a)) | nicht in der Sicherung, nicht in den Kopien vor Migrationen | `slouchcat.db` wächst durch Live-TV nur um Katalog und Zeilen: 10 bis 20 MB für 10'000 Sender [A], Zeilen der gezeigten Sender rund 0,1 MB je Tag bei 500 Umschaltungen zu 200 B [A], Diagnose der letzten 7 Tage (`07`) |
+| Zum Vergleich, nicht gewählt: Programmdaten in `slouchcat.db` (`09` F-1 (b)) | jede Migration schreibt 5 Kopien mit `VACUUM INTO` (gebaut laut A3) | 600 MB EPG × 5 = **3 GB** zusätzlich im Konfigurationsordner (`09` 8.7) |
 | Aufnahmen | nie Teil der Sicherung (wie Medien, gebaut laut A2 8) | – |
 
 **Was heisst das für dich:** Live-TV schreibt im laufenden Betrieb wenig in die Datenbank. Gross werden nur die
@@ -724,25 +770,31 @@ flowchart TB
   S1 --> S2["2 · Automatisch gehaltene Sender, hinterster zuerst"]
   S2 --> S3["3 · Prüfungen ruhender Sender, Stichprobe"]
   S3 --> S4["4 · Offline-Downloads, zurückstellbare Hintergrundjobs"]
-  S4 --> S5["5 · Neue Anforderung ablehnen: Zuschauer «ausgelastet»; Aufnahme nach F-5; startender Dauersender zurückgestellt"]
-  S5 -.-> NIE["Nie: Ströme mit Zuschauer oder laufender Aufnahme, Umwandlungen aktiver Sitzungen, laufende Aufnahmen, laufende Dauersender"]
+  S4 --> S5["5 · Dauersender ohne Abnehmer zurückstellen, zuletzt gestarteter zuerst, nur für einen Zuschauer oder eine Aufnahme"]
+  S5 --> S6["6 · Neue Anforderung ablehnen: Zuschauer «ausgelastet», Aufnahme scheitert mit Grund, startender Dauersender zurückgestellt"]
+  S6 -.-> NIE["Nie: Ströme mit Zuschauer oder laufender Aufnahme, auch die eines Dauersenders, Umwandlungen aktiver Sitzungen, laufende Aufnahmen"]
 ```
 
 Regeln aus `04` 5.3, 8.2 und 14.1, die dazugehören:
 
-- **Laufende Dauersender und Zeitplan-Sender in ihrem Fenster weichen nicht** (Vorgabe nach LTV-002; Frage
-  `04` F-4 → `20` E-28-30). *Variante F-4 (a):* zwischen 4 und 5 stünde «Dauersender ohne Abnehmer
-  zurückstellen»; gerechnet in 3.1.
-- **Zurückgestellt** wird ein Dauersender nur, wenn er nicht starten kann (Mangel oder Ablehnung durch die
-  Quelle). Wiederanlauf: Ursache Mangel, wenn die Zulassung 60 s ununterbrochen gelänge; Ursache Quelle, wenn
-  60 s keine andere Verbindung zur Quelle bestand; nach einem Fehlschlag nach 60 s, 5 min, dann alle 15 min; der
-  am längsten Zurückgestellte zuerst. Die Verwaltung meldet es.
+- **Laufende Dauersender und Zeitplan-Sender in ihrem Fenster weichen ohne Abnehmer einem Zuschauer und
+  einer Aufnahme** (Stufe 5; entschieden am 28. November 2026, E-28-30 (a); `04` F-4). Das ist eine Abweichung
+  vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026) zu LTV-002. Mit Abnehmer weichen sie nie; für
+  Vorsorgliches und für andere Dauersender weichen sie nie. Gerechnet in 3.1.
+- **Zurückgestellt** wird ein Dauersender, wenn ein Abnehmer seinen Platz braucht (Stufe 5) oder wenn er nicht
+  starten kann (Mangel oder Ablehnung durch die Quelle). Wiederanlauf: Ursache Mangel, wenn die Zulassung 60 s
+  ununterbrochen gelänge; Ursache Quelle, wenn 60 s keine andere Verbindung zur Quelle bestand; nach einem
+  Fehlschlag nach 60 s, 5 min, dann alle 15 min; der am längsten Zurückgestellte zuerst. Die Verwaltung zeigt
+  es mit Grund; gemeldet wird nach 10 Minuten (E-28-32 (A)).
 - **Karenz** gibt es nur, wenn ein Zuschauer selbst geht (30 Sekunden, einstellbar 15 bis 300); nach dem Ende
   einer Aufnahme, eines Zeitfensters, nach Umschalten oder Rechteentzug ruht der Strom sofort.
-- **Vorsorglicher Empfang ruht von selbst**, wenn eine Quelle eine weitere Verbindung ablehnt (Muster A) oder
-  die ältere trennt (Muster B; dann zusätzlich Ein-Strom-Betrieb): 30 Minuten, bei Wiederholung 6 Stunden, dann
-  24 Stunden. Es gibt dafür **keine Einstellung je Quelle** (Vorgabe nach LTV-017; Frage `04` F-3 → `20`
-  E-28-02); wer einen Zugang mit nur einer Verbindung hat, schaltet das Vorladen global aus.
+- **Vorladen und «automatisch» gibt es nur für Quellen, deren Schalter «Vorladen für Sender dieser Quelle» an
+  ist** (ab Werk aus, global an; entschieden am 28. November 2026, E-28-02 (b) und E-28-29 (b); `04` F-3, F-9).
+  Das ist eine Abweichung vom Auftrag auf Marcos Wort (E-28-02, 28. November 2026) zu LTV-017. Eine Zahl je
+  Quelle gibt es nicht. Wer einen Zugang mit nur einer Verbindung hat, lässt den Schalter dieser Quelle aus.
+- **Als Sicherheitsnetz ruht vorsorglicher Empfang von selbst**, wenn eine Quelle eine weitere Verbindung
+  ablehnt (Muster A) oder die ältere trennt (Muster B; dann zusätzlich Ein-Strom-Betrieb): 30 Minuten, bei
+  Wiederholung 6 Stunden, dann 24 Stunden. Über einen Neustart merkt sich der Server das nicht (E-28-69 (a)).
 
 ### 8.2 Je Engpass
 
@@ -752,49 +804,49 @@ Regeln aus `04` 5.3, 8.2 und 14.1, die dazugehören:
 | **Datenträger Aufnahmen voll** oder Reserve unterschritten | wie oben | 1. laufenden Teil schliessen, Lücke «Speicher voll»; 2. neue Aufnahmen starten nicht; 3. Wiederaufnahme mit neuem Teil, sobald Platz ist (`04` 8.3); automatisch gelöscht wird nur nach Frist und «behalte N» (LEITPLANKEN 4) | Profil und Hauptprofil: Meldung, Aufnahme unvollständig | Meldung, Belegung je Konto ohne Titel |
 | **Cache-Volume voll** (Filme, Downloads, Timeshift gemeinsam) | Reserve des Timeshift-Ordners | Live-TV schreibt unter der Reserve nichts Neues; die Filmumwandlung hat keinen eigenen Umgang mit `ENOSPC` (A2 7.2) | Filmsitzung kann mit Fehler enden | Belegung des Caches (Konzept 12) |
 | **Datenträger stockt oder fehlt** | Rückstau füllt sich; Marker fehlt; anderer Dateisystemtyp (`04` 9) | 1. Rückstau fängt auf (Aufnahme bis 60 s, Timeshift bis 16 MiB); stocken mehrere zugleich, teilen sie den Rest des Byte-Budgets zu gleichen Teilen (`04` 8.1); 2. danach Lücke; 3. kein Ausweichen auf einen anderen Ordner (T-25); Timeshift: Puffer enden, Wiedergabe springt an die Live-Kante, neuer Puffer 60 s nach Rückkehr des Orts (`04` 9, 14.6) | kurzer Sprung; bei Timeshift Rückfall auf live | «Speicher fehlt», Zähler der Lücken |
-| **CPU-Überlast** | **keine direkte Messung im Server** (`15` F-22); indirekt: Umwandlung langsamer als Echtzeit, Rückstand eines Zuführers wächst; bestehende Rücksicht auf rechenintensive Umwandlungen bei Trickplay (`manager.go:371-410`, gebaut) | 1. bis 4. der Rangfolge; 5. neue Umwandlungen warten bis 10 s, dann Ablehnung; 6. laufende zu langsame Umwandlung meldet nach 30 s Rückstand «zu langsam» und schlägt eine tiefere Qualität vor (`04` 8.3, 14.7) | ohne Zeitversatz: Sprünge; mit Zeitversatz: fällt hinter live zurück; Vorschlag tiefere Qualität | Zähler «zu langsam» je Sitzung |
+| **CPU-Überlast** | **keine direkte Messung im Server** (`15` F-22; die Verwaltung zeigt CPU-, RAM- und GPU-Werte, wo das System sie hergibt, E-28-19 (A)); indirekt: Umwandlung langsamer als Echtzeit, Rückstand eines Zuführers wächst; bestehende Rücksicht auf rechenintensive Umwandlungen bei Trickplay (`manager.go:371-410`, gebaut) | 1. bis 4. der Rangfolge; 5. neue Umwandlungen warten bis 10 s, dann Ablehnung; 6. laufende zu langsame Umwandlung meldet nach 30 s Rückstand «zu langsam» und schlägt eine tiefere Qualität vor (`04` 8.3, 14.7) | ohne Zeitversatz: Sprünge; mit Zeitversatz: fällt hinter live zurück; Vorschlag tiefere Qualität | Zähler «zu langsam» je Sitzung |
 | **GPU-Überlast** | keine direkte Messung; nur über das Budget (Einheiten) und «langsamer als Echtzeit» | wie CPU; das Budget verhindert Überbuchung nach Kosten | «Der Server ist ausgelastet» bei neuer Umwandlung | belegte Einheiten, Warteschlange |
-| **Byte-Budget: Ringe** | Reservierung eines neuen Rings passt nicht in drei Viertel des Budgets (T-19) | Rangfolge 0 bis 4, dann neue Anforderung ablehnen; laufende Dauersender weichen nicht; bei einem neuen Zeitabschnitt eines gehaltenen Stroms bleibt der bisherige Ring, nie endet deswegen ein gehaltener Strom (`04` 5.3) | «Der Server ist ausgelastet» | Belegung des Byte-Budgets |
+| **Byte-Budget: Ringe** | Reservierung eines neuen Rings passt nicht in drei Viertel des Budgets (T-19) | Rangfolge 0 bis 4; für einen Zuschauer oder eine Aufnahme danach Stufe 5 (Dauersender ohne Abnehmer zurückstellen); dann neue Anforderung ablehnen; bei einem neuen Zeitabschnitt eines gehaltenen Stroms bleibt der bisherige Ring, nie endet deswegen ein gehaltener Strom (`04` 5.3) | «Der Server ist ausgelastet» | Belegung des Byte-Budgets |
 | **Byte-Budget: Puffer einer Umwandlung** | Reservierung von 16,8 MB passt nicht neben Ringen und Mindestteilen der Aufnahmen | die **Umwandlung** wird abgelehnt, nie eine Aufnahme (`04` 8.1) | «Der Server ist ausgelastet» | Belegung des Byte-Budgets |
 | **Byte-Budget: Rückstau** | Rest des Budgets ausgeschöpft | keine Ablehnung; zuerst bekommen die Aufnahmen ihren Mindestteil von 16 MiB, dann teilen die stockenden Schreiber den Rest; wer seinen Teil ausschöpft, bekommt eine Lücke; reicht es nicht einmal für die Mindestteile: Hinweis «Byte-Budget knapp: Aufnahmen ohne Reserve» (`04` 8.1) | Lücke in Aufnahme oder Zeitversatz | Zähler der Lücken je Ursache; Hinweis |
+| **Kein Platz für einen Zuschauer oder eine Aufnahme, während Dauersender ohne Abnehmer laufen** | Zulassung scheitert nach den Stufen 0 bis 4 der Rangfolge (Eingangsströme, Ringe im Byte-Budget) | Stufe 5: Der zuletzt gestartete Dauersender ohne Abnehmer wird «zurückgestellt»; Wiederanlauf, wenn die Zulassung 60 s ununterbrochen gelänge (`04` 5.3, 8.2; E-28-30 (a)) | Bild wie sonst; der schnelle Wechsel auf den zurückgestellten Sender fehlt, bis er wiederkommt | «zurückgestellt» mit Grund; Meldung nach 10 min (E-28-32 (A)) |
 | **Dauersender kann nicht starten** | Zulassung scheitert beim Start (Hochfahren, mehr Dauersender als Platz) oder die Quelle lehnt ab | Zustand «zurückgestellt»; Wiederanlauf nach 60 s ununterbrochen möglicher Zulassung, nach Fehlschlag 60 s, 5 min, dann alle 15 min; der am längsten Zurückgestellte zuerst (`04` 5.3, 14.1) | nichts (kein Zuschauer) | «zurückgestellt» mit Ursache und Zahl der Versuche; Warnung, wenn Dauersender mehr als die Hälfte der Eingangsströme belegen |
-| **Eindämmung nicht verfügbar** (Sperre lässt sich auf dem Host nicht hart setzen) | Prüfung der Hülle beim Start und je Prozess (T-27) | kein Live-FFmpeg; Direktweg bleibt (Vorgabe nach `12` F-1) | Sender, die eine Umwandlung bräuchten: «auf diesem Server nicht abspielbar» | «Eindämmung nicht verfügbar» mit der Folge «Live-TV nur im Original» |
+| **Eindämmung nicht verfügbar** (Sperre lässt sich auf dem Host nicht hart setzen) | Prüfung der Hülle beim Start und je Prozess (T-27) | kein Live-FFmpeg; Direktweg bleibt (entschieden, E-28-04 (b); `12` F-1) | Sender, die eine Umwandlung bräuchten: «auf diesem Server nicht abspielbar» | «Eindämmung nicht verfügbar» mit der Folge «Live-TV nur im Original» |
 | **Arbeitsspeicher des Systems** | Kernel (OOM) | beendet zuerst FFmpeg (`oom_score_adj 500`, gebaut); Empfang und Aufnahme im Serverprozess bleiben (T-20) | Umwandlung bricht ab, Sitzung meldet Fehler | Fehler der Umwandlung im Protokoll |
 | **Bandbreite Eingang** | Slouchcat kennt den Anschluss nicht; sichtbar nur indirekt: Bitrate eines Stroms bricht ein, Stillstand (`05` 9.2) | Schutz nur über die Obergrenze der Eingangsströme; Rangfolge 1 bis 2 greift nicht von selbst, weil kein Mangel erkannt wird (13 O-4) | Stocken, Wiederverbinden | Summe der gemessenen Bitraten (`04` 8.3) |
 | **Bandbreite Ausgang** | keine Erkennung im Server; der Client holt Segmente zu spät | betrifft nur diesen Client: alte Segmente 404, Player springt nach vorn (T-8, `05` 3.5); Profilgrenzen für Bitrate wirken über Umwandlung (T-26) (13 O-5) | Stocken, Sprung an die Live-Kante | nichts Eigenes |
 | **Zu viele Verbindungen, Deskriptoren** | Obergrenze Live-Sitzungen (20), Eingangsströme (8), höchstens 2 Segmentabrufe je Sitzung, Fehler beim Öffnen | neue Sitzung oder neuer Strom abgelehnt; ein dritter Segmentabruf wartet; Compose hebt die Grenze offener Dateien an (`04` 10.6, `18` Schritt 0.6) | «Der Server ist ausgelastet» | Zähler der Sitzungen und Ströme |
-| **Zu viele FFmpeg-Prozesse** | Einheiten; Neustarts je Sitzung (2 in 10 s); FFmpeg-Empfänger der Stufe W höchstens 2; Prozessgrenze des Containers nach F-12 | weitere Anfragen warten; Neustarts gedrosselt (`04` 8.5); ein FFmpeg endet 60 s nach der letzten Segmentanfrage und spätestens nach 24 h (neue Ausgabe-Generation, `04` 7.5); verwaiste Prozesse werden beendet (`04` 9) | kurze Wartezeit beim Spulen; nach 24 h ein kurzer Sprung | Zahl der Prozesse, verwaiste Prozesse |
+| **Zu viele FFmpeg-Prozesse** | Einheiten; Neustarts je Sitzung (2 in 10 s); FFmpeg-Empfänger der Stufe W höchstens 2; Prozessgrenze des Containers nach F-12 (entschieden, E-28-03 (a)) | weitere Anfragen warten; Neustarts gedrosselt (`04` 8.5); ein FFmpeg endet 60 s nach der letzten Segmentanfrage und spätestens nach 24 h (neue Ausgabe-Generation, `04` 7.5); verwaiste Prozesse werden beendet (`04` 9) | kurze Wartezeit beim Spulen; nach 24 h ein kurzer Sprung | Zahl der Prozesse, verwaiste Prozesse |
 | **Fehlerhafte oder unerreichbare Quelle** | Startfristen (bis erstes Byte 15 s; bis «läuft» Bildgruppe + 5 s, 15 bis 45 s; bis erstes Segment der Sitzung; Gesamtfrist 90 s); Stillstand 10 s (bei HLS mindestens das Anderthalbfache der Zieldauer), Uhr steht, Liste rückt nicht vor, ungültige Daten (`04` 5.3, 14.1; `05` 9.2) | Wiederverbindung nach Leiter (1, 2, 5, 10, 20 s), Ersatzquelle, Quarantäne (30 s, 5 min, 30 min); «Zugang prüfen» als Quarantäne mit Wiederversuch nach 5 min, 30 min, dann stündlich; ein neuer Abnehmer auf gestörtem Strom: ein Versuch sofort, höchstens einer je Minute; bricht die Quelle in der Karenz ab, endet der Strom sofort; kein Einfluss auf andere Sender | «startet» mit Grund; nach Ablauf einer Frist ein Fehlercode; «Verbindung wird wiederhergestellt» nur für eine laufende Wiedergabe | Zustand je Quelle; Meldung nach 10 min bei dauerhaftem Haltegrund |
 | **Quelle entfernt oder geändert**, Ziel oder Ursprung entzogen | Änderung in der Verwaltung | Empfänger der Quelle enden innert 5 s, auch mit Zuschauer oder Aufnahme; nur «Sender deaktivieren» lässt Laufendes weiterlaufen, höchstens 12 h, ohne neue Zuschauer (T-29, `04` 14.1) | Wiedergabe endet; Aufnahme: Lücke, Ersatzquelle, sonst unvollständig | Bestätigung mit der Zahl der Betroffenen (`15`) |
-| **Anbieter lehnt weitere Verbindung ab** (Muster A) oder **trennt die ältere** (Muster B) | Ablehnung (401, 403, 429 oder Abbruch vor dem ersten Byte) neben einer offenen oder vor höchstens 10 s geschlossenen Verbindung derselben Quelle; oder Abbruch eines gehaltenen Stroms innert 10 s nach einer anderen Verbindung zur Quelle (`04` 5.3) | was im Rang darunter steht, endet bei dieser Quelle (Karenz, Vorgeladenes, Prüfungen, «automatisch»); neue Versuche nach 1 und 2 s, höchstens 3 in 5 s; nie endet dafür ein Strom mit Zuschauer, Aufnahme oder ein laufender Dauersender; vorsorglicher Empfang der Quelle ruht 30 min, dann 6 h, dann 24 h; bei Muster B zusätzlich Ein-Strom-Betrieb («wer einen Auftrag erfüllt und die Verbindung hat, behält sie», höchstens ein Wechsel) | «Quelle lehnt eine weitere Verbindung ab» | Diagnose je Quelle: Muster, seit, bis; Hinweis «Zugang mit nur einer Verbindung: Vorladen global ausschalten» |
+| **Anbieter lehnt weitere Verbindung ab** (Muster A) oder **trennt die ältere** (Muster B) | Ablehnung (401, 403, 429 oder Abbruch vor dem ersten Byte) neben einer offenen oder vor höchstens 10 s geschlossenen Verbindung derselben Quelle; oder Abbruch eines gehaltenen Stroms innert 10 s nach einer anderen Verbindung zur Quelle (`04` 5.3) | was im Rang darunter steht, endet bei dieser Quelle (Karenz, Vorgeladenes, Prüfungen, «automatisch»; für einen Zuschauer oder eine Aufnahme zuletzt ein Dauersender ohne Abnehmer, der zurückgestellt wird); neue Versuche nach 1 und 2 s, höchstens 3 in 5 s; nie endet dafür ein Strom mit Zuschauer oder Aufnahme; vorsorglicher Empfang der Quelle ruht 30 min, dann 6 h, dann 24 h; bei Muster B zusätzlich Ein-Strom-Betrieb («unter Abnehmern behält die Verbindung, wer sie hat», höchstens ein Wechsel) | «Quelle lehnt eine weitere Verbindung ab» | Diagnose je Quelle: Muster, seit, bis; Hinweis «Zugang mit nur einer Verbindung: Schalter dieser Quelle aus lassen» |
 
-### 8.3 Offene Prioritätskonflikte
+### 8.3 Prioritätskonflikte (alle entschieden am 28. November 2026)
 
-Diese Konflikte entscheidet dieses Dokument **nicht**. Es nennt sie mit der Stelle, an der die Frage steht.
-Wann die Antwort vorliegen muss, steht in `18` 2.1.
+Diese Konflikte hat nicht dieses Dokument entschieden, sondern Marco mit seinen Antworten vom 28. November
+2026 (`20`). Die Tabelle nennt je Zeile die Antwort und was die Rechnung hier dazu beiträgt. Die Kennungen
+P-1 bis P-9 bleiben.
 
-Bis zu deiner Antwort gilt bei jeder Zeile die wortlauttreue Vorgabe (Spalte «Vorgabe bis zur Antwort»).
-
-| Nr. | Konflikt | Wo gefragt | Vorgabe bis zur Antwort | Was die Rechnung hier beiträgt | Antwort vor (`18` 2.1) |
+| Nr. | Konflikt | Frage | Entschieden am 28. November 2026 | Was die Rechnung hier beiträgt | War fällig vor (`18` 2.1) |
 |---|---|---|---|---|---|
-| P-1 | Neuer Zuschauer gegen dauerhaft oder zeitgesteuert empfangene Sender ohne Abnehmer | `04` F-4 → `20` E-28-30 | **Ein laufender Dauersender weicht nicht;** die neue Anfrage wird abgelehnt (LTV-002) | Auf «klein» belegen 5 Dauersender 5 von 8 Eingangsströmen; für Zuschauer und Aufnahmen bleiben drei. Mit der Variante (a) könnten bis zu 5 weitere Personen schauen, und so viele Dauersender fielen aus (3.1). | Stufe 3 |
-| P-2 | Beginnende Aufnahme gegen laufende Wiedergaben und laufende Dauersender bei voller Obergrenze | `04` F-5, `03` F-4 → `20` E-28-40 | Die Aufnahme verdrängt nichts; sie scheitert mit Grund und Meldung | Die Ringe im Byte-Budget können vor der Obergrenze der Ströme voll sein (3.1), bei langen Bildgruppen schon ab 12 Sendern; dann greift dieselbe Frage. | Stufe 5 |
-| P-3 | Wissen um Verbindungen des Anbieters | `04` F-3 → `20` E-28-02 | **Keine Einstellung und keine Zahl je Quelle** (LTV-017); Laufzeitregel Muster A und B mit Ruhen des vorsorglichen Empfangs; Varianten: Schalter je Quelle, Verbindungszahl je Quelle | Dauerempfang und Vorladen sind nach 3.1 und 3.6 die grössten Verbraucher von Verbindungen; ohne Einstellung merkt der Server ein Limit erst am ersten Vorfall (M-26). | Stufe 0 |
-| P-4 | Timeshift für alle gegen Platte (Kopie je Sitzung) | `04` F-8 → `20` E-28-36 | eigene Kopie je Sitzung | 20 Zuschauer desselben Senders: 72 GB/h geschrieben; Variante (c) wäre die Bremse. | Stufe 4 |
-| P-5 | Was ab Werk vorsorglich empfangen wird | `04` F-9 → `20` E-28-29 | Vorladen global **an**, mit vorsichtigen Obergrenzen (LTV-010) | Vorladen und «automatisch» kosten auf «klein» bis 7 Eingangsströme und 56 Mbit/s. | Stufe 3 |
-| P-6 | Höchstzahl gleichzeitiger Aufnahmen auf dem Server | `15` F-21 → `20` E-28-49 | keine Grenze | 3.4: Ohne Grenze starten alle; die Toleranz gegen Stockungen sinkt. | Stufe 5 |
-| P-7 | Darf Live ungenutzte Einheiten der Filme borgen? | `04` 7.6, 15.2 → `20` E-28-14 | kein Borgen; Live-Anteil ist Obergrenze | 3.3: Im Fall «20 Zuschauer, Mischung» fehlen auf CT 190 genau die Einheiten, die für Filme frei stünden. | Stufe 1a |
-| P-8 | Live-Empfang ohne Zurückstufung gegen Filmumwandlung auf dem Software-Backend | T-20, `04` 15.2 → `20` E-28-14 | Empfang ohne Zurückstufung | Abschnitt 7, Zeile «Rechenzeit»; 13 M-6. | Stufe 1a |
-| P-9 | Rückstau der Aufnahmen gegen Ringe der Zuschauer im selben Byte-Budget | **erledigt durch `04` 8.1** (Ringe und Umwandlungspuffer reserviert, Rückstau bei Gebrauch, Mindestteil je Aufnahme) | – | – | – |
+| P-1 | Neuer Zuschauer gegen dauerhaft oder zeitgesteuert empfangene Sender ohne Abnehmer | `04` F-4 → `20` E-28-30 | **(a): Ein Dauersender ohne Abnehmer weicht** und wird zurückgestellt. Abweichung vom Auftrag auf Marcos Wort zu LTV-002 | Auf «klein» belegen 5 Dauersender 5 von 8 Eingangsströmen; drei bleiben frei. Bis zu 5 weitere Personen können schauen oder aufnehmen, und so viele Dauersender fallen so lange aus (3.1). | Stufe 3 |
+| P-2 | Beginnende Aufnahme gegen laufende Wiedergaben und laufende Dauersender bei voller Obergrenze | `04` F-5, `03` F-4 → `20` E-28-40 | (a): Die Aufnahme reserviert 2 Minuten vorher einen Platz. Sie verdrängt keine Wiedergabe, wohl aber einen Dauersender ohne Abnehmer (E-28-30 (a)); sonst scheitert sie mit Grund und Meldung | Die Ringe im Byte-Budget können vor der Obergrenze der Ströme voll sein (3.1), bei langen Bildgruppen schon ab 12 Sendern; dann gilt dieselbe Regel. | Stufe 5 |
+| P-3 | Wissen um Verbindungen des Anbieters | `04` F-3 → `20` E-28-02 | (b): **ein Schalter je Quelle** «Vorladen für Sender dieser Quelle», ab Werk aus; keine Zahl je Quelle; Laufzeitregel Muster A und B als Sicherheitsnetz. Abweichung vom Auftrag auf Marcos Wort zu LTV-017 | Dauerempfang und Vorladen sind nach 3.1 und 3.6 die grössten Verbraucher von Verbindungen. Bei ausgeschaltetem Schalter kostet eine Quelle keine vorsorgliche Verbindung; bei eingeschaltetem merkt der Server ein Limit erst am ersten Vorfall (M-26). | Stufe 0 |
+| P-4 | Timeshift für alle gegen Platte (Kopie je Sitzung) | `04` F-8 → `20` E-28-36 | (a): eigene Kopie je Sitzung | 20 Zuschauer desselben Senders: 72 GB/h geschrieben; Variante (c) bleibt als Bremse möglich. | Stufe 4 |
+| P-5 | Was ab Werk vorsorglich empfangen wird | `04` F-9 → `20` E-28-29 | (b): Vorladen global **an**, mit vorsichtigen Obergrenzen; je Quelle **aus**, bis der Administrator den Schalter einschaltet | Ab Werk kosten Vorladen und «automatisch» darum keinen Eingangsstrom. Nach dem Einschalten für alle Quellen kosten sie auf «klein» bis 7 Eingangsströme und 56 Mbit/s. | Stufe 3 |
+| P-6 | Höchstzahl gleichzeitiger Aufnahmen auf dem Server | `15` F-21 → `20` E-28-49 | (B): einstellbare Höchstzahl, ab Werk «keine Grenze» | 3.4: Ohne Grenze starten alle; die Toleranz gegen Stockungen sinkt. Eine Grenze von 6 (bei langen Bildgruppen 5) hält auf «klein» die volle Toleranz von 60 Sekunden. | Stufe 5 |
+| P-7 | Darf Live ungenutzte Einheiten der Filme borgen? | `04` 7.6, 15.2 → `20` E-28-14 | (a): kein Borgen; Live-Anteil ist Obergrenze | 3.3: Im Fall «20 Zuschauer, Mischung» fehlen auf CT 190 genau die Einheiten, die für Filme frei stünden. | Stufe 1a |
+| P-8 | Live-Empfang ohne Zurückstufung gegen Filmumwandlung auf dem Software-Backend | T-20, `04` 15.2 → `20` E-28-14 | (a): Empfang ohne Zurückstufung; Grenze: Filmstart höchstens doppelt so lang wie ohne Live, Filmumwandlung mindestens in Echtzeit | Abschnitt 7, Zeile «Rechenzeit»; 13 M-6. | Stufe 1a |
+| P-9 | Rückstau der Aufnahmen gegen Ringe der Zuschauer im selben Byte-Budget | – | **erledigt durch `04` 8.1** (Ringe und Umwandlungspuffer reserviert, Rückstau bei Gebrauch, Mindestteil je Aufnahme) | – | – |
 
-**Was heisst das für dich:** Wenn etwas knapp wird, gibt Slouchcat zuerst das Vorsorgliche auf und lehnt
-dann Neues ab. Es beendet nie, was jemand gerade schaut oder aufnimmt, und keinen laufenden Dauersender. Wer im Zweifel Vorrang hat, entscheidest
-du in den Fragen P-1 bis P-8.
+**Was heisst das für dich:** Wenn etwas knapp wird, gibt Slouchcat zuerst das Vorsorgliche auf, stellt dann
+Dauersender zurück, die gerade niemand schaut, und lehnt erst danach Neues ab. Es beendet nie, was jemand
+gerade schaut oder aufnimmt. Wer im Zweifel Vorrang hat, hast du mit P-1 bis P-8 entschieden.
 
 ## 9. Zielwerte Fast Zapping (LTV-010)
 
 Die vier Zielwerte sind zu prüfende Grössen (LTV-010.32). Die Zerlegung folgt `05` 5.1 (Abschnitte 1 bis 10)
-und 5.2 (Fassung 4); die Bereiche dort sind Annahmen. Hier steht, **welcher Teil wem gehört** und unter welchen
+und 5.2 (Fassung 5); die Bereiche dort sind Annahmen. Hier steht, **welcher Teil wem gehört** und unter welchen
 Bedingungen ein Zielwert nach der Rechnung erreichbar **scheint** oder sicher nicht.
 
 **Player-Werte** (`04` 14.10): hls.js beginnt nach dem ersten Segment (Abschnitt 9 kostet 0). Media3 1.11.1 hat
@@ -803,7 +855,7 @@ in Sendezeit: Liegt ein erstes Segment mit mindestens 1 Sekunde Bild ganz vor, k
 kostet bis zu 1 Sekunde nur, wenn das erste Segment kürzer ist oder die Daten nur in Echtzeit eintreffen (etwa
 nach dem Anlauf einer Umwandlung). Vorgabe: kein eigener Ladepuffer. **Apple-Geräte:** Listen unter sechs
 Segmenten und kurze Segmente sind eine **bewusste Abweichung** von Apples Vorgaben (Nachprüfung Nr. 7 [B]);
-Safari, iPhone und iPad sind vorgesehen, aber ungeprüft, solange kein Gerät da ist; für sie ist kein Zielwert
+Safari, iPhone und iPad werden gebaut, sind aber nicht geprüft und nicht zugesagt (E-28-12 (b)); für sie ist kein Zielwert
 nachgerechnet (`05` 4.3, M-5).
 
 **Drei Startfristen** (`04` 5.3, 14.1) sind **Abbruchgrenzen, keine Zielwerte:** (1) bis zum ersten Byte 15 s
@@ -818,7 +870,7 @@ also verfehlt werden, ohne dass eine Frist abläuft: Bei einer Bildgruppe von 8 
 | Fall, Ziel | Abschnitte (`05` 5.1) | Server | Quelle (Bildgruppe) | Client und Netz | scheint erreichbar, wenn (Annahme) | sicher nicht, wenn | Ressourcen-Vorbedingung | Messung |
 |---|---|---|---|---|---|---|---|---|
 | **1 · bereits empfangen, kompatibel**, unter 1 s | 1, 2, 6, 8, 9, 10 | 2 und 6: 2 bis 15 ms | keine: Anlauf aus dem Ring | 1: 5 bis 150 ms; 8: Segment laden (2 MB bei 100 Mbit/s 0,16 s); 9: hls.js 0, Media3 0 bis 1,0 s; 10: 0,05 bis 0,3 s | Kabel oder WLAN ≥ 30 Mbit/s; hls.js oder Media3 mit Wiederverwendung der Instanz; **für Media3 ein erstes Segment mit mindestens 1 s Bild** (O-19). Summe günstig 0,2 s; ungünstig ohne Wartezeit des Startpuffers 0,9 s (`05` 5.2) | Media3 mit zu kurzem erstem Segment oder Daten in Echtzeit: Summe ungünstig 1,9 s; Client unter etwa 16 Mbit/s (ein 2-MB-Segment allein dauert 1 s); **lange Bildgruppen:** bei 10 s ist das erste Segment 10 MB, 2,7 s bei 30 Mbit/s (`05` 5.2), über 10 s gilt Fall 4; Rückfall «fMP4 je Sitzung» im Browser (+0,3 bis 0,6 s, 3.5); auf Apple-Geräten nicht nachgerechnet | Sender liegt im Ring: Eingangsstrom läuft, Obergrenze nicht erreicht | M-1, M-3, M-4 |
-| **2 · vorgeladen**, unter 1 s | wie Fall 1 | wie Fall 1 | keine | wie Fall 1 | wie Fall 1, dazu Vorladen global an (Werkszustand nach F-9) und für die Quelle nicht gerade ruhend (Muster A oder B, `04` 5.3), Nachbar 2 s vorher stabil (`04` 14.2) | wie Fall 1; Vorladen wurde bei Mangel abgebaut (Rangfolge 1); vorsorglicher Empfang der Quelle ruht oder Ein-Strom-Betrieb (Zugang mit nur einer Verbindung) | Eingangsströme und Ringe frei für den Nachbarn: je Sitzung 2 × 15,45 MB, 2 × 8 Mbit/s | M-1, M-17 |
+| **2 · vorgeladen**, unter 1 s | wie Fall 1 | wie Fall 1 | keine | wie Fall 1 | wie Fall 1, dazu Vorladen global an und Schalter der Quelle an (ab Werk aus; E-28-29 (b)) und für die Quelle nicht gerade ruhend (Muster A oder B, `04` 5.3), Nachbar 2 s vorher stabil (`04` 14.2) | wie Fall 1; Vorladen wurde bei Mangel abgebaut (Rangfolge 1); vorsorglicher Empfang der Quelle ruht oder Ein-Strom-Betrieb (Zugang mit nur einer Verbindung) | Eingangsströme und Ringe frei für den Nachbarn: je Sitzung 2 × 15,45 MB, 2 × 8 Mbit/s | M-1, M-17 |
 | **3 · noch nicht empfangen**, unter 3 s | zusätzlich 3, 4, 5 | 3: Verbindung 0,1 bis 0,6 s, vorher Schliessen der alten bis 0,1 s; 4: 0 s mit gespeicherten Parametern | **5: Warten auf den Keyframe (0 bis 1 Bildgruppe) und bis die Bildgruppe vollständig ist (1 Bildgruppe)**; bei HLS-Quellen das neueste Quellsegment | wie Fall 1 | Bildgruppe ≤ 1 s, oder die Quelle liefert beim Verbinden einen Schub ab Keyframe, oder HLS-Quelle mit kurzen Segmenten; gespeicherte Parameter; Summe 0,3 bis 1,8 s (`05` 5.2) | **Bildgruppe ≥ 4 s ohne Schub** (`05` 7: ohne Vorladen nicht erreichbar); HTTP-TS mit Bildgruppe 2 s ohne Schub: 2,3 bis 4,8 s; HLS-Quelle mit 6-s-Segmenten über einen Anschluss von 10 Mbit/s: das Quellsegment (6 MB) allein dauert 4,8 s; Internetanschluss durch Dauerempfang ausgelastet | freier Platz unter der Obergrenze der Eingangsströme und für einen Ring, sonst zuerst Freigabe nach Rangfolge | M-1, M-2 (V-1), M-21 |
 | **4 · neue Umwandlung nötig**, unter 5 s | Fall 1 oder 3, zusätzlich 7 | **7: Prozessstart und erstes Segment 0,6 bis 1,8 s**; Vergleich gemessen für Dateien: 0,87 s (QSV 1080p) [G] `docs/perf/wiedergabestart.md`; 4 gleichzeitig startende QSV-Ströme ≤ 1,0 s [G] `M1b.md` | bei nicht empfangenem Sender wie Fall 3 | wie Fall 1; auf Media3 kostet der Startpuffer hier eher seine 1000 ms, weil nach dem Anlauf in Echtzeit kodiert wird | Grafikeinheit (QSV, NVENC), freie Einheiten, Sender empfangen: rund 0,8 bis 1,8 s; nicht empfangen und Bildgruppe ≤ 2 s: unter 5 s nach `05` 5.2 | **Sperre fehlt:** keine Live-Umwandlung, Fall 4 gibt es nicht; **Budget voll** (auch durch Filme): Wartezeit bis 10 s, dann «ausgelastet», also kein langsamer Start, sondern keiner; Software-Backend auf 2 Kernen: schon für Dateien 1,5 s allein [G] `M1b.md` 3b, mit Zeilensprung und Fall 3 über 5 s; auf diesem Backend auch, wenn gerade ein Film umgewandelt wird (eine Bild-Umwandlung insgesamt); Fall 3 mit langer Bildgruppe | wirksame Sperre; freie Einheiten im Live-Anteil (3.5) | M-1, M-8, M-25 |
 | **Ton-Umwandlung** (zusätzlicher Fall des Benchmarks; im Browser für AC-3, E-AC-3, LATM und meist MP2 der Normalfall) | Fall 1 plus 7 (nur Ton) | 7: 0,2 bis 0,6 s [A] | wie Fall 1 oder 3 | wie Fall 1 | wie Fall 1 plus 0,2 bis 0,6 s; also unter 1 s nur im günstigen Fall | wie Fall 1 | 0,25 Einheiten | M-1, M-8 |
@@ -849,9 +901,9 @@ Die Abbruchkriterien sind **Vorschläge** dieses Dokuments; die verbindliche Fas
 |---|---|---|
 | V-1 | `05` M-2 (mit der Verteilung der Bildgruppen-Längen) | Baufreigabe Stufe 1a |
 | V-2 | `05` M-3 | Baufreigabe Stufe 1a |
-| V-3 | `05` M-5 | keine Baufreigabe; Prüfung von Safari, iPhone, iPad (vorgesehen, ungeprüft ohne Gerät) |
+| V-3 | `05` M-5 | keine Baufreigabe und keine Voraussetzung mehr (E-28-12 (b)); Safari, iPhone, iPad sind nicht geprüft und nicht zugesagt; wird nachgeholt, wenn ein Gerät da ist |
 | V-4 | `05` M-25 | **Baufreigabe der Stufen 0 und 1a** (ohne wirksame Sperre keine Live-Umwandlung) |
-| V-5 | `05` M-4 | Baufreigabe der Stufe, in der die Apps Live-TV bekommen (`18` 5) |
+| V-5 | `05` M-4 | Baufreigabe Stufe 1a: Nach E-28-01 (c) liefert jede Stufe auch TV-App und Handy-App; die Messungen am Pixel und am TV-Gerät sind vor Stufe 1a Pflicht (`18` 5) |
 | V-6 | `05` M-16 | Baufreigabe Stufe H |
 | V-7 | `05` M-14, `10` M-1, `11` M-1, M-2 | Baufreigabe Stufen 4 und 5 |
 | V-8 | **13 M-1** (72-h-Lauf, Teil von `05` M-12) | Baufreigabe Stufe 3 |
@@ -881,14 +933,14 @@ Die Abbruchkriterien sind **Vorschläge** dieses Dokuments; die verbindliche Fas
 | M-14 | Sitzungspuffer und Aufnahmen auf SSD, HDD, RAM-Disk, Netzspeicher; NAS 30 s getrennt, Platte schläft | Schreiblast, Lücken (V-7) | CT 190, NAS | eine Lücke in einer einzelnen Aufnahme bei Unterbruch ≤ 60 s: Rückstau zu klein; Schreiben ins leere Verzeichnis | Baufreigabe Stufen 4 und 5 (V-7) |
 | M-15 | Schwellen der Überwachung | Fehlerbilder `05` 8.2 | Referenz | Fehlalarm im 24-h-Lauf mit gesunder Quelle | während des Baus Stufe 3 |
 | M-16 | UDP und Multicast im Container | Bridge, Host-Netz, macvlan/ipvlan (V-6) | CT 190, Heimnetz | Multicast kommt in keiner Netzart an; Paketverlust über 0,1 % ohne Last | Baufreigabe Stufe H (V-6) |
-| M-17 | Vorladen: Gewinn gegen Verbindungen und Bandbreite | Benchmark mit und ohne | Referenz, Testserver «nur eine Verbindung» | kein Gewinn im Median: Ergebnis an Marco zu F-9; ein Messergebnis ändert den Werkszustand nicht von selbst | während des Baus Stufe 3 |
+| M-17 | Vorladen: Gewinn gegen Verbindungen und Bandbreite | Benchmark mit und ohne | Referenz, Testserver «nur eine Verbindung» | kein Gewinn im Median: Ergebnis an Marco; der Werkszustand ist entschieden (E-28-29 (b)), und ein Messergebnis ändert ihn nicht von selbst | während des Baus Stufe 3 |
 | M-18 | Reverse-Proxy | Abruf der Segmente, Zwischenpufferung | dein Aufbau | Segment-Verzögerung > 200 ms gegen direkt | Abnahme Stufe 1a |
 | M-19 | Lange Wiedergabelisten | 60 min und mehr | Android-TV-Gerät | Einlesen > 500 ms | während des Baus Stufe 4 |
-| M-20 | Stichprobe mit Dekodieren | Filter im Image, Kosten | Image, CT 190 | Kosten > 10 % eines Kerns je Stichprobe | Stufe E (bei `04` F-14 (b) Stufe 3; `18` D-5) |
+| M-20 | Stichprobe mit Dekodieren | Filter im Image, Kosten | Image, CT 190 | Kosten > 10 % eines Kerns je Stichprobe | Stufe E (entschieden, E-28-31 (a); `18` D-5) |
 | M-21 | Teilstücke unter einer Bildgruppe | Q-C, Q-D | vorhandene Player | Abspielfehler | nur falls Fall 3 sonst verfehlt |
 | M-22 | Zeitüberlauf nach 26,5 h und 53 h | vorgestellter Zeitstempel | Referenz, Player | Abbruch oder Sprung > 1 s im Direktweg; FFmpeg darf keinen Überlauf erleben (Lauf ≤ 24 h) | während des Baus Stufe 1a |
 | M-23 | RTSP und RTMP nur über Dialer | Dialer, der alles ablehnt | Testserver | eine Verbindung am Dialer vorbei | Baufreigabe Stufe L (V-11) |
-| M-24 | Untertitel DVB, Teletext | Testquelle | Media3 | – | Apps, Stufe E |
+| M-24 | Untertitel DVB, Teletext | Testquelle | Media3 | – | Stufe 1a (TV-App und Handy-App), Stufe E; Teletext vor Stufe 1a, falls V-1 vor allem Teletext zeigt (E-28-56) |
 | M-25 | Eindämmung (Landlock-Fassung, Filter für Systemaufrufe, Grenzen, Compose-Härtung) | Prüfreihe mit Einstellungen (V-4) | CT 190, Entwicklungsrechner | Sperre nicht hart setzbar oder Prüfreihe rot: auf diesem Host keine Live-Umwandlung (nur Direktweg) | Baufreigabe der Stufen 0 und 1a (V-4); Baufreigabe Stufe W |
 | M-26 | **Verhalten deiner Anbieter bei einer zweiten Verbindung:** Ablehnung (Code), Trennen der älteren, verzögerte Freigabe; am Testserver die drei Fälle gegen die Regeln aus `04` 5.3 (höchstens ein Wechsel, keine Schleife, keine Sperre) | deine Zugänge mit Einverständnis je Zugang; Testserver «nur eine Verbindung» | CT 190 | eine Schleife oder mehr als ein Wechsel am Testserver; eine Sperre ohne Ursache; an echten Zugängen nur Kennzahlen | Baufreigabe Stufe 1a (Stufe V) |
 
@@ -898,7 +950,7 @@ Die Abbruchkriterien sind **Vorschläge** dieses Dokuments; die verbindliche Fas
 |---|---|---|---|---|---|
 | 09 M-1 | Lesedurchsatz des Parsers | synthetische XMLTV 100 MB und 1 GB | CT 190 | unter 20 MB/s oder Speicher wächst mit der Dateigrösse | während des Baus Stufe 2 |
 | 09 M-2 | Haltezeit je Schreibtransaktion | 120'000 / 1,2 Mio. / 2,4 Mio. Zeilen | CT 190 | über 50 ms | während des Baus Stufe 2 |
-| 09 M-3 | Wirkung des Imports auf Wiedergabe | p95 von Berührung und Stand während Import | CT 190 | Anstieg über 100 ms | während des Baus und zur Abnahme Stufe 2; entscheidet `09` F-1 |
+| 09 M-3 | Wirkung des Imports auf Wiedergabe | p95 von Berührung und Stand während Import | CT 190 | Anstieg über 100 ms | während des Baus und zur Abnahme Stufe 2; prüft die Wahl der eigenen Datei (`09` F-1 (a), E-28-24 (a)) |
 | 09 M-4 | Raster 50 Sender × 3 h | Zeit bei 2,4 Mio. Zeilen | CT 190 | über 50 ms | während des Baus und zur Abnahme Stufe 2 |
 | 09 M-5 | «Läuft jetzt» für 50 bis 5'000 Sender | Zeit je Abfrage | CT 190 | – (entscheidet Zwischenspeicher) | während des Baus Stufe 2 |
 | 09 M-6 | Titelwörterbuch | Anteil verschiedener Titel | CT 190 | – | während des Baus Stufe 2 |
@@ -916,8 +968,8 @@ Die Abbruchkriterien sind **Vorschläge** dieses Dokuments; die verbindliche Fas
 | **13 M-3** | **20 Zuschauer, ein Sender** | 20 Clients (Headless-Browser und `hlsbench`-Muster), Q-B Original, 30 min; Ausgang, Rechenzeit, Prozessspeicher, p95 der Segmentantwort, Stockungen; Wiederholung mit Recht «Timeshift» (Schreiblast, Toleranz) | CT 190, Heimnetz Kabel | p95 Segmentantwort über 500 ms; mehr als eine Stockung je Client und 10 min; Prozessspeicher über Rechnung + 50 % | Abnahme Stufe 1a (ohne Timeshift); Abnahme Stufe 4 (mit Timeshift) |
 | **13 M-4** | **Aufnahme unter Last** | 5, dann 10 Aufnahmen auf verschiedenen Sendern, dazu 5 Zuschauer, ein EPG-Import und eine Filmumwandlung, 2 h; einmal mit NAS-Unterbruch von 30 s; Lücken, Byte-Budget, Schreiblast | CT 190 mit SSD und mit NAS | eine Lücke ohne Ursache der Quelle oder des Speicherorts; bei NAS-Unterbruch von 30 s eine Lücke bei bis zu 6 Aufnahmen ohne Umwandlung daneben (Toleranz nach 3.4); Ablehnung einer Aufnahme wegen des Rückstaus | Baufreigabe Stufe 5 (zusammen mit V-7) |
 | **13 M-5** | **Arbeitsspeicher je FFmpeg-Umwandlung** | Spitzen-RSS je Prozess für Ton, Bild HD, Bild mit Zeilensprung, je Backend, 10 min | CT 190 (QSV), Entwicklungsrechner (NVENC), Software | Abweichung über 50 % von 1.3: Werte in Abschnitt 3 und 4 neu rechnen | während des Baus Stufe 1a, zusammen mit M-8 |
-| **13 M-6** | **Wirkung auf die Dateiwiedergabe** | Filmstart (wie `docs/perf/wiedergabestart.md`) und Echtzeitfaktor einer Filmumwandlung, einmal ohne Live, einmal mit 10 Dauersendern, 2 Bild-Umwandlungen und 2 Aufnahmen; je Backend QSV und Software | CT 190 | Filmstart über das Doppelte von 0,87 s, oder Filmumwandlung unter 1,0-facher Echtzeit: P-7, P-8 entscheiden (`18` U-9) | Abnahme Stufe 1a; erneut Abnahme Stufe 3 und Stufe 5 |
-| **13 M-7** | **Überlast-Übung** | jeden Engpass aus 8.2 einmal auslösen: Speicherort voll bis zur Reserve, Netzlaufwerk getrennt, Ringe des Byte-Budgets voll, Einheiten voll, Obergrenze der Ströme durch Dauersender belegt (neuer Zuschauer wird abgelehnt, kein Dauersender weicht), Dauersender, der beim Start keinen Platz hat (zurückgestellt und wieder angelaufen), Karenz nur nach Gehen des Zuschauers, Quelle weg und Startfristen, Quelle entfernt (Empfänger enden innert 5 s), Muster A und B am Testserver (Ruhen des vorsorglichen Empfangs, Ein-Strom-Betrieb), Sperre fehlt (nur Direktweg), CPU mit Fremdlast gesättigt; Prüfung der Rangfolge und der Meldungen | CT 190 | Abbruch des Servers, Beenden einer laufenden Wiedergabe, Aufnahme oder eines laufenden Dauersenders, oder Reihenfolge anders als `04` 8.2 | Abnahme Stufe 3; Teile für Aufnahmen und Speicherorte zur Abnahme Stufe 5 |
+| **13 M-6** | **Wirkung auf die Dateiwiedergabe** | Filmstart (wie `docs/perf/wiedergabestart.md`) und Echtzeitfaktor einer Filmumwandlung, einmal ohne Live, einmal mit 10 Dauersendern, 2 Bild-Umwandlungen und 2 Aufnahmen; je Backend QSV und Software | CT 190 | Filmstart über das Doppelte von 0,87 s, oder Filmumwandlung unter 1,0-facher Echtzeit: Die Grenze aus E-28-14 (a) ist verletzt (P-7, P-8; `18` U-9) | Abnahme Stufe 1a; erneut Abnahme Stufe 3 und Stufe 5 |
+| **13 M-7** | **Überlast-Übung** | jeden Engpass aus 8.2 einmal auslösen: Speicherort voll bis zur Reserve, Netzlaufwerk getrennt, Ringe des Byte-Budgets voll, Einheiten voll, Obergrenze der Ströme durch Dauersender belegt (ein neuer Zuschauer und eine beginnende Aufnahme bekommen Platz, der zuletzt gestartete Dauersender ohne Abnehmer wird zurückgestellt und läuft nach 60 s freiem Platz wieder an; ein Vorladen verdrängt keinen Dauersender), Obergrenze durch Zuschauer und Aufnahmen belegt (neuer Zuschauer wird abgelehnt), Schalter einer Quelle aus (kein Vorladen und kein «automatisch» für ihre Sender), Dauersender, der beim Start keinen Platz hat (zurückgestellt und wieder angelaufen), Karenz nur nach Gehen des Zuschauers, Quelle weg und Startfristen, Quelle entfernt (Empfänger enden innert 5 s), Muster A und B am Testserver (Ruhen des vorsorglichen Empfangs, Ein-Strom-Betrieb), Sperre fehlt (nur Direktweg), CPU mit Fremdlast gesättigt; Prüfung der Rangfolge und der Meldungen | CT 190 | Abbruch des Servers, Beenden einer laufenden Wiedergabe oder Aufnahme, Zurückstellen eines Dauersenders mit Abnehmer oder für Vorsorgliches, oder Reihenfolge anders als `04` 8.2 | Abnahme Stufe 3; Teile für Aufnahmen und Speicherorte zur Abnahme Stufe 5 |
 
 **Was heisst das für dich:** Vor jeder Stufe steht, was gemessen sein muss. Die Lastmessungen 13 M-1 bis
 13 M-7 zeigen, ob die Rechnungen dieses Dokuments halten; erst danach gelten die Zahlen in Abschnitt 4 als
@@ -930,7 +982,7 @@ Empfehlung mit Beleg.
 | 13 O-1 | Kopien je Segmentabruf ausserhalb des Byte-Budgets | **erledigt durch `04` 8.1**: Blöcke zu 256 KiB, höchstens zwei Abrufe je Sitzung, rund 10 MB bei 20 Sitzungen |
 | 13 O-2 | Rückstau reserviert oder bei Gebrauch gezählt | **erledigt durch `04` 8.1**: Ringe (höchstens drei Viertel) und Puffer der Umwandlungen reserviert, Rückstau bei Gebrauch mit Mindestteil je Aufnahme |
 | 13 O-3 | Software-Backend: Live-Anteil kleiner als eine Bild-Umwandlung | **erledigt durch `04` 7.6**: Ausnahme bei Übergrösse gilt auch für Live, eine Bild-Umwandlung zur selben Zeit |
-| 13 O-4 | Slouchcat kennt den Internetanschluss nicht. Eine Angabe des Administrators («Anschluss hat X Mbit/s») würde erlauben, Vorladen und «automatisch» vor der Sättigung abzubauen. Das wäre neu und gehört als Vorschlag in `15`. | offen → `20` E-28-33 |
+| 13 O-4 | Slouchcat kennt den Internetanschluss nicht. Eine Angabe des Administrators («Anschluss hat X Mbit/s») würde erlauben, Vorladen und «automatisch» vor der Sättigung abzubauen. Das wäre neu und gehört als Vorschlag in `15`. | entschieden am 28. November 2026 (E-28-33 (a)): keine Angabe; Schutz nur über die Obergrenze der Eingangsströme. Nach V-1 und M-17 neu prüfen. |
 | 13 O-5 | Für die Ausgangsbandbreite gibt es keine Erkennung im Server. Ob der Herzschlag des Clients Stockungen meldet und die Verwaltung sie zeigt, ist nicht spezifiziert. | offen (`08`, `15`) |
 | 13 O-6 | Wert der angehobenen Grenze offener Dateien in der Compose-Datei (`04` 10.6, `18` Schritt 0.6). Nach Rechenwert reichen für 50 Zuschauer und 50 Sender rund 500 Deskriptoren; ein Wert von 65'536 liesse grosse Reserve ([A]). | offen (Bau Stufe 0; `20` OT-28-54) |
 | 13 O-8 | Lässt die Zulassung einer Umwandlung die Mindestteile der laufenden Aufnahmen frei (meine Lesart von `04` 8.1, Rechnung in 3.4, Zeile «lange Bildgruppen»)? `04` sagt, eine Umwandlung könne den Mindestteil nicht nehmen, nennt die Prüfung bei der Zulassung aber nicht ausdrücklich. | offen (`04` 8.1) |
@@ -947,7 +999,7 @@ Die Nummern aus Fassung 1 bleiben; Erledigtes steht mit Verweis.
 | H-3 | `05` 3.6 | Ringe ohne Faktor 1,03 | **erledigt** in `05` 3.6 (77, 309, 773, 1545 MB) |
 | H-4 | `05` M-12 | 72 h gegen 7 Tage | **erledigt**: 72 h Tor zur Baufreigabe Stufe 3 (V-8), 7 Tage Abnahme Stufe 3 |
 | H-5 | `04` 8.1 | Weg W ausserhalb des Live-Anteils | **erledigt**: innerhalb (`04` 8.1) |
-| H-6 | `15` F-20 | «100 GB ≈ 17 h HD» falsch (27,8 h) | **erledigt** (`04` 15.1, in `15` nachgeführt; Review 4 RG-18) |
+| H-6 | `15` F-20 | «100 GB ≈ 17 h HD» falsch (27,8 h) | **erledigt** (`04` 15.1, in `15` nachgeführt; Review 4 RG-18). Seit dem 28. November 2026 gilt ab Werk 20 GB (E-28-39): 20 ÷ 3,6 = 5,6 h, also rund 5,5 h HD |
 | H-7 | `15` 3.15 | Höchstdauer 2 h und 64 GB | **erledigt**: massgeblich 60 min und der kleinere Wert aus 20 % und 50 GB (`04` 14.6), in `15` nachgeführt (RG-18) |
 | H-8 | `04` 7.6 | Software-Backend fehlt in der Kapazitätstabelle | **erledigt**: «Kleines Budget» in `04` 7.6 |
 | H-9 | `04` 8.3, Zeile «Arbeitsspeicher knapp» | «Ringe und Rückstau sind reserviert» widersprach `04` 8.1 | **erledigt** in `04` Fassung 4 |
@@ -1002,7 +1054,7 @@ Die Nummern aus Fassung 1 bleiben; Erledigtes steht mit Verweis.
 | 11.3 | zu viele offene Verbindungen | 8.2 |
 | 11.3 | zu viele FFmpeg-Prozesse | 8.2 |
 | 11.3 | fehlerhafte oder nicht erreichbare Quellen | 8.2 (zwei Zeilen) |
-| 11.3 | offene Prioritätskonflikte ausdrücklich | 8.3 (P-1 bis P-8; P-9 erledigt) |
+| 11.3 | offene Prioritätskonflikte ausdrücklich | 8.3 (P-1 bis P-8 entschieden am 28. November 2026; P-9 erledigt) |
 | LTV-010 | Zielwerte, Zerlegung, Bedingungen | 9 |
 | LTV-010 | reproduzierbarer Benchmark | 10.2 (M-1, Verweis `05` 8) |
 | LTV-019 | Speicherorte, Speicherarten, Mindestreserve, Schreiblast | 5 |
@@ -1069,3 +1121,25 @@ Die Nummern aus Fassung 1 bleiben; Erledigtes steht mit Verweis.
 - **Vorrangkonflikte** mit Verweis auf `20` (E-28-02, -14, -29, -30, -33, -36, -40, -49).
 - **Abschnitt 12 (RG-18):** H-6, H-7, H-9, H-10 erledigt; offen nur M-26 als Versuch in `18` 2.2.
 - Letzte Angleichung: P-3 und Abschnitt 8 nur noch auf `20` E-28-02 (Werkszustand des globalen Vorladens ist E-28-29).
+
+### Fassung 3 → 4 (Nachzug der Antworten vom 28. November 2026)
+
+Grundlage: Marcos Antworten in `20`, Abschnitt «Deine Antworten vom 28. November 2026», und `04`/`05`
+Fassung 5. Keine Kennung ist neu; P-1 bis P-9, 13 M-1 bis 13 M-7, 13 O-1 bis O-8 und H-1 bis H-10 bleiben.
+
+- **E-28-30 (a), Abweichung vom Auftrag auf Marcos Wort zu LTV-002:** Ein Dauersender ohne Abnehmer weicht
+  einem Zuschauer und einer Aufnahme. Neu gerechnet: 3.1 (Tabelle für «klein»: 5 und 8 Dauersender), 3.4, 4,
+  8.1 (Rangfolge mit Stufe 5, Ablehnung ist Stufe 6; Diagramm), 8.2 (neue Zeile), 8.3 P-1 und P-2, 13 M-7.
+- **E-28-02 (b) und E-28-29 (b), Abweichung vom Auftrag auf Marcos Wort zu LTV-017:** Schalter je Quelle
+  «Vorladen für Sender dieser Quelle», ab Werk aus. 3.6 (Familienabend mit Schalter an: 8 Ströme; mit
+  Werkszustand: 5 Ströme, 40 Mbit/s, 94 MB), 4, 8.1, 8.2, 8.3 P-3 und P-5, 9 (Fall 2), 13 M-7.
+- **E-28-10 (b), Abweichung vom Auftrag auf Marcos Wort zu LTV-019:** Startpuffer nur im Arbeitsspeicher.
+  1.6, 1.7, 2 (Formel «Temporärer Speicher» ohne Ring), 3.1, 5.1, 5.3, 5.4, 5.5.
+- **E-28-39 (20 GB je Konto) und E-28-46 (a):** 3.4 (neuer Punkt «Kontingent»: 33 und 67 Minuten), 5.2 neu
+  gerechnet (Familie: voll nach gut 3 Tagen statt 16; Aufbewahrung 3 Tage passt; Sportfan: kein ganzes Spiel
+  im Kontingent, die Aufnahme läuft zu Ende), 5.5, H-6.
+- **E-28-49 (B):** einstellbare Höchstzahl gleichzeitiger Aufnahmen, ab Werk keine Grenze: 3.4, P-6.
+- **E-28-01 (c):** Sammelstufe «Apps» entfällt (Lesart); V-5 und M-4 vor Stufe 1a (10.1, 10.2).
+- **E-28-12 (b):** Safari, iPhone, iPad nicht geprüft, nicht zugesagt; V-3 keine Voraussetzung (1.2, 9, 10.1).
+- **Als entschieden gekennzeichnet, inhaltlich unverändert:** E-28-03, E-28-04, E-28-14 (P-7, P-8, 13 M-6),
+  E-28-19, E-28-24, E-28-31, E-28-33 (13 O-4), E-28-36 (P-4), E-28-40 (P-2), E-28-56, E-28-69.
