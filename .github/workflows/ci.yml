@@ -66,6 +66,13 @@ jobs:
       tested: ${{ steps.tested.outputs.tested }}
       tested_run: ${{ steps.tested.outputs.run }}
       tested_note: ${{ steps.tested.outputs.note }}
+      run_server: ${{ steps.affected.outputs.run_server }}
+      run_relay: ${{ steps.affected.outputs.run_relay }}
+      run_android: ${{ steps.affected.outputs.run_android }}
+      run_android_server: ${{ steps.affected.outputs.run_android_server }}
+      run_web: ${{ steps.affected.outputs.run_web }}
+      run_e2e: ${{ steps.affected.outputs.run_e2e }}
+      run_image: ${{ steps.affected.outputs.run_image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,6 +108,40 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "Documentation only: $docs_only"
 
+      # Which job groups the change can turn red (.github/scripts/affected-jobs.sh, M9): on a pull
+      # request from its paths, everything else checks everything. A group that is not affected
+      # skips, and the gate counts that skip as green only with this answer. A merge of such a pull
+      # request is never taken over by main (already-tested.sh: skipped jobs are no proof), so main
+      # checks the merged content in full.
+      # The map holds against the code: a test or build that reads a file across a module
+      # boundary the map does not cover makes this job red, and with it the gate, before a pull
+      # request can skip a job it needs. Bash and git grep only, a few seconds; here rather than in
+      # task ci:workflows alone, because that runs in a job the map may skip. Only on a pull
+      # request: everything else runs every job anyway. What it prints names paths of the pull
+      # request's code, so workflow commands are off meanwhile.
+      - name: The map of affected jobs holds against the code
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          stop=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+          echo "::stop-commands::$stop"
+          status=0
+          .github/scripts/affected-jobs.test.sh || status=$?
+          echo "::$stop::"
+          exit "$status"
+
+      # Everything but a pull request runs every group: affected-jobs.sh answers "all" to no input.
+      - id: affected
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            .github/scripts/affected-jobs.sh < changed.txt | tee -a "$GITHUB_OUTPUT"
+          else
+            .github/scripts/affected-jobs.sh < /dev/null | tee -a "$GITHUB_OUTPUT"
+          fi
+
       - id: tested
         env:
           EVENT: ${{ github.event_name }}
@@ -125,7 +166,7 @@ jobs:
   server-lint:
     name: server (generators, linters)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -168,7 +209,7 @@ jobs:
   server-groups:
     name: server test groups
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -186,7 +227,7 @@ jobs:
   server-test:
     name: server tests (${{ matrix.group }})
     needs: [changes, server-groups]
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -218,17 +259,25 @@ jobs:
       # after a go.sum change compiled -- often a job without -race -- and every group then compiles
       # the race-instrumented packages from scratch ("Cache hit occurred on the primary key ...,
       # not saving cache" in the post step). This cache holds the -race build cache of one group.
-      # The run id in the key gives every save a key of its own; restore-keys hand the newest one to
-      # the next run. Only pushes to main save (step "Save the -race build cache" below): a pull
+      # The day in the key (UTC) gives main one save per day and group; restore-keys hand the newest
+      # one to the next run. It used to be the run id, so every push to main added eight new entries
+      # (about 1.6 GB) and the repository's caches, always at their 10-GB limit, evicted whatever was
+      # least recently used, the apt and setup-go caches among them (28 November 2026; ADR 0013,
+      # addendum wave 3). A cache of the same day compiles only what changed since its save. Only
+      # pushes to main save (step "Save the -race build cache" below): a pull
       # request restores main's cache, which every branch may read, but a cache it saved would be
       # readable by that branch alone, and five groups of them per push would crowd main's caches
       # (and the Playwright browsers) out of the 10-GB budget of the repository.
+      - name: Day of the -race build cache
+        id: day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Restore the -race build cache of this group
         id: race-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/go-build
-          key: go-race-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('server/go.sum') }}-${{ github.run_id }}
+          key: go-race-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('server/go.sum') }}-${{ steps.day.outputs.day }}
           restore-keys: |
             go-race-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('server/go.sum') }}-
             go-race-${{ runner.os }}-${{ matrix.group }}-
@@ -245,7 +294,7 @@ jobs:
 
       # Also after red tests: what was compiled is valid either way.
       - name: Save the -race build cache
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.race-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/go-build
@@ -260,7 +309,7 @@ jobs:
   relay:
     name: relay (build, linters, tests, images)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_relay == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -324,7 +373,7 @@ jobs:
     # On main also when a pull-request run already checked the content: this job saves the Gradle
     # build cache there, and the next pull requests start from it (step "Save the Gradle build
     # cache" below). Skipping it after such a merge would leave the cache behind the sources.
-    if: needs.changes.outputs.docs_only != 'true' && (needs.changes.outputs.tested != 'true' || github.ref == 'refs/heads/main')
+    if: needs.changes.outputs.docs_only != 'true' && (needs.changes.outputs.tested != 'true' || github.ref == 'refs/heads/main') && needs.changes.outputs.run_android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -345,16 +394,27 @@ jobs:
       # The Gradle wrapper's hash, JDK 21 and the SDK packages (.github/actions/android-sdk).
       - uses: ./.github/actions/android-sdk
 
+      # The dependencies, the wrapper and Robolectric's jars. Restored here, saved at the end of the
+      # job by main alone and only when the key missed (step "Save the Gradle dependencies"), with
+      # the build cache taken out first: that has a cache of its own, and the copy inside this one
+      # stayed that of the cache's first run (2.3 GB, 28 November 2026). The path list is the old
+      # one on purpose: the cache version is a hash of it, so the old entry (key gradle-Linux-…) is
+      # still found as a fallback, and the readers in android-contract and android-emulator find
+      # this one. An exclusion pattern would not help: actions/cache hands ~/.gradle/caches to tar
+      # as one directory.
       - name: Gradle caches
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: gradle-deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           # Robolectric keeps the Android framework jars it downloads (about 150 MB) under ~/.m2.
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle.kts') }}
-          restore-keys: gradle-${{ runner.os }}-
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+            gradle-${{ runner.os }}-
 
       # The Gradle build cache: the outputs of compiling, lint, R8 and the tests, keyed by their
       # inputs. The step above keys on the build files alone, so its primary key hits until a
@@ -416,6 +476,23 @@ jobs:
             android/**/build/test-results/
           if-no-files-found: ignore
 
+      # The dependencies cache of step "Gradle caches": main alone, only when its key missed (a
+      # version changed), and without the build cache, which "Save the Gradle build cache" above
+      # kept already. A pull request that changes a build file saves nothing; the merge does.
+      - name: Take the build cache out of the dependencies
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
+        run: rm -rf ~/.gradle/caches/build-cache-1
+
+      - name: Save the Gradle dependencies
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
+
   # ---------------------------------------------------------------------------------------------
   # Android against a real server (concept 27 section 12, «Vertrag»): the contract test of the
   # Kotlin client against bin/slouchcat with fresh data. A job of its own: it needs Go and ffmpeg,
@@ -424,7 +501,7 @@ jobs:
   android-contract:
     name: android-contract (client against a real server)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_android_server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -448,14 +525,28 @@ jobs:
       # The Gradle wrapper's hash, JDK 21 and the SDK packages (.github/actions/android-sdk).
       - uses: ./.github/actions/android-sdk
 
-      - name: Gradle caches
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The Gradle caches of the job "android", read only, as in the emulator job: the
+      # dependencies, and the debug build cache of main. This job used to keep a copy of its own
+      # (gradle-e2e-…, 0.5 GB) in the repository's 10 GB. Path lists and keys are those of the
+      # steps in "android": a cache is found only under exactly the same paths.
+      - name: Gradle caches (those of the job android, read only)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-e2e-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle.kts') }}
-          restore-keys: gradle-e2e-${{ runner.os }}-
+            ~/.m2/repository/org/robolectric
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+            gradle-${{ runner.os }}-
+
+      - name: The debug build cache of main (read only)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ runner.os }}-debug-${{ github.run_id }}
+          restore-keys: gradle-build-${{ runner.os }}-debug-
 
       - run: task android:contract
 
@@ -488,7 +579,7 @@ jobs:
   android-emulator:
     name: android-emulator (flow, informational)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_android_server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     continue-on-error: true
@@ -555,8 +646,19 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle.kts') }}
-          restore-keys: gradle-${{ runner.os }}-
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+            gradle-${{ runner.os }}-
+
+      # The debug build cache of main, read only, over whatever the dependencies cache above
+      # brought: the APKs are the debug variant "android" builds.
+      - name: The debug build cache of main (read only)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-${{ runner.os }}-debug-${{ github.run_id }}
+          restore-keys: gradle-build-${{ runner.os }}-debug-
 
       # The test media (cached under the same key as the server tests, generated on a miss): with
       # them the emulator flow browses a real library (docs/perf/K27-android-ci.md).
@@ -591,7 +693,7 @@ jobs:
   web:
     name: web (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -615,7 +717,7 @@ jobs:
   storybook:
     name: web (Storybook screenshots)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -646,7 +748,7 @@ jobs:
   build:
     name: build (server binary with the web assets)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -689,7 +791,7 @@ jobs:
   e2e:
     name: e2e (shard ${{ matrix.shard }})
     needs: [changes, build]
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -780,7 +882,7 @@ jobs:
   image:
     name: image (amd64, arm64)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' && needs.changes.outputs.run_image == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -939,6 +1041,13 @@ jobs:
           TESTED: ${{ needs.changes.outputs.tested }}
           TESTED_RUN: ${{ needs.changes.outputs.tested_run }}
           TESTED_NOTE: ${{ needs.changes.outputs.tested_note }}
+          RUN_SERVER: ${{ needs.changes.outputs.run_server }}
+          RUN_RELAY: ${{ needs.changes.outputs.run_relay }}
+          RUN_ANDROID: ${{ needs.changes.outputs.run_android }}
+          RUN_ANDROID_SERVER: ${{ needs.changes.outputs.run_android_server }}
+          RUN_WEB: ${{ needs.changes.outputs.run_web }}
+          RUN_E2E: ${{ needs.changes.outputs.run_e2e }}
+          RUN_IMAGE: ${{ needs.changes.outputs.run_image }}
         run: |
           set -eu
           status=0
@@ -963,9 +1072,16 @@ jobs:
               out "Informational jobs of that run: $TESTED_NOTE"
             fi
           fi
+          # check <job> <result> <run flag of its group>. A skip is green when "changes" succeeded
+          # and said documentation only, already checked, or (M9) that the change cannot reach
+          # this job's group; any other skip stays red.
           check() {
             if [ "$2" = skipped ] && [ "$skip_ok" = true ]; then
               out "$(printf '%-16s %s' "$1" "skipped ($reason)")"
+              return
+            fi
+            if [ "$2" = skipped ] && [ "$CHANGES" = success ] && [ "${3:-}" = false ]; then
+              out "$(printf '%-16s %s' "$1" "skipped (not affected by the change)")"
               return
             fi
             out "$(printf '%-16s %s' "$1" "$2")"
@@ -987,16 +1103,16 @@ jobs:
           }
           out "$(printf '%-16s %s (documentation only: %s)' changes "$CHANGES" "${DOCS_ONLY:-?}")"
           [ "$CHANGES" = success ] || status=1
-          check server-lint   '${{ needs.server-lint.result }}'
-          check server-groups '${{ needs.server-groups.result }}'
-          check server-test   '${{ needs.server-test.result }}'
-          check relay         '${{ needs.relay.result }}'
-          check android       '${{ needs.android.result }}'
-          check android-contract '${{ needs.android-contract.result }}'
-          check web           '${{ needs.web.result }}'
-          check storybook     '${{ needs.storybook.result }}'
-          check build         '${{ needs.build.result }}'
-          check e2e           '${{ needs.e2e.result }}'
-          check image         '${{ needs.image.result }}'
+          check server-lint   '${{ needs.server-lint.result }}' "$RUN_SERVER"
+          check server-groups '${{ needs.server-groups.result }}' "$RUN_SERVER"
+          check server-test   '${{ needs.server-test.result }}' "$RUN_SERVER"
+          check relay         '${{ needs.relay.result }}' "$RUN_RELAY"
+          check android       '${{ needs.android.result }}' "$RUN_ANDROID"
+          check android-contract '${{ needs.android-contract.result }}' "$RUN_ANDROID_SERVER"
+          check web           '${{ needs.web.result }}' "$RUN_WEB"
+          check storybook     '${{ needs.storybook.result }}' "$RUN_WEB"
+          check build         '${{ needs.build.result }}' "$RUN_E2E"
+          check e2e           '${{ needs.e2e.result }}' "$RUN_E2E"
+          check image         '${{ needs.image.result }}' "$RUN_IMAGE"
           summary
           exit $status

@@ -19,6 +19,70 @@ getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für Live-TV dass
   (`docs/planning/28-live-tv/20-offene-entscheidungen.md`), die Freigabe des Konzepts und danach, als eigener
   Schritt, die ausdrückliche Baufreigabe je Stufe.
 
+## CI-Optimierung M9: Pull Requests prüfen nur, was ihre Änderung erreichen kann (28. November 2026, PR #245)
+
+PR #245, Zweig `claude/ci-change-detection`. Marcos Auftrag vom 28. November 2026, den Rest des Plans selbständig
+umzusetzen (`docs/perf/ci-optimierungsplan.md`, M9; ADR 0013, Nachtrag M9; Messung `docs/perf/ci.md`,
+Abschnitt 12).
+
+- **Change Detection:** Der Job `changes` ordnet die Pfade eines PR mit `.github/scripts/affected-jobs.sh`
+  sieben Jobgruppen zu (`server`, `relay`, `android`, `android_server`, `web`, `e2e`, `image`). Das
+  Gate zählt «skipped» nur dann als grün, wenn `changes` erfolgreich war und die Gruppe nicht betroffen
+  ist. Unbekannte Pfade, Workflows, Taskfiles, Vertrag, Werkzeugversionen und Lock-Dateien lösen alles
+  aus; main, der Wochenlauf und Läufe von Hand prüfen immer alles, und der Merge eines gefilterten PR
+  läuft auf main voll.
+- **Kartentest:** `affected-jobs.test.sh` läuft auf jedem PR im Job `changes`: 42 Tabellenfälle und
+  164 Lesezugriffe über Modulgrenzen (Go, Kotlin, Gradle, TypeScript, JavaScript, Shell, Taskfiles,
+  `COPY` der Dockerfiles), je mit den Jobgruppen der lesenden Datei, über eine Stufe vererbt, bei
+  gelesenen Ordnern auch gegen jede engere Zeile der Karte; zehn Anker halten die Suche selbst.
+  Mutationen belegen, dass er fehlende Kanten, zu enge Zeilen und eine ausgefallene Suchform meldet.
+  `ciworkflows` prüft zusätzlich, dass Bedingung, Ausgabe von `changes` und Gate-Flag jedes Jobs
+  dieselbe Gruppe nennen.
+- **docs-only enger:** Markdown in `server/`, `relay/`, `android/`, `testdata/`, `scripts/` und `api/`
+  sowie `docs/store/grafiken/` gelten nicht mehr als Doku.
+- **An 30 echten PRs (#206 bis #244):** 13 hätten alles geprüft, 11 nur Android (rund 5 min früher
+  fertig, **geschätzt**), 6 einen Teil. Nachmessen an den nächsten zehn reinen Android-PRs.
+- **M10** bleibt zurückgestellt: `server tests (1)` endete im ersten Lauf nach Welle 2 nach 11,6 min,
+  der e2e-Pfad nach 13,1 min; server-test ist nicht der Pol.
+- **Geprüft:** `task ci` grün auf dem Stand vor den Reviewkorrekturen (server 1133 s, relay 4 s,
+  android 72 s, web 167 s, storybook 128 s, e2e 806 von 806 in 1419 s); danach `task ci:workflows`,
+  `go test ./tools/ciworkflows`, golangci-lint (0 Befunde) und zizmor (dieselben 76 Befunde wie main).
+  Review: drei Blocker (fehlende Kanten Launcher-Icons → web, Mock-Server → android_server,
+  Store-Grafiken → web), drei Warnungen und acht kleine Punkte behoben; die zweite Prüfung gab frei
+  und fand sechs Lücken in der Wache des Kartentests und in `ciworkflows`, alle behoben.
+- **Vorläufig nachgemessen** (n = 4 volle PR-Läufe mit sieben Shards, `docs/perf/ci.md`, Abschnitt 13):
+  Gate im Median 13,8 statt 15,2 min, 169,5 statt 188 Runner-Minuten. Der main-Lauf nach dem Merge von
+  #245 lief voll und grün (12,7 min); der Kartentest wird auf main wie vorgesehen übersprungen.
+- **Beobachtung:** Im main-Lauf 46170173276 nach dem Merge von #244 war der informative Job
+  `android-emulator` rot (ein Instrumentierungstest in `connectedPlayDebugAndroidTest`, Name nur im
+  Artefakt `android-emulator-reports`); im PR-Lauf war er grün, das Gate blieb grün.
+
+## CI-Optimierung Welle 3: Cache-Haushalt, Release-Härtung, zwei Flakes (28. November 2026, PR #244)
+
+PR #244, Zweig `claude/ci-welle3`. Marcos Auftrag vom 28. November 2026, den Rest des Plans selbständig
+umzusetzen (`docs/perf/ci-optimierungsplan.md`, M6, H2, M8; ADR 0013, Nachtrag Welle 3; Messwerte
+`docs/perf/ci.md`, Abschnitt 11).
+
+- **M6 Caches:** Die Verdrängung kam von den vielen Einträgen je Push auf main (acht `go-race`, zwei
+  `gradle-build`, rund 3,3 GiB). `go-race` speichert jetzt einmal am Tag. Den Gradle-Abhängigkeits-Cache
+  speichert nur noch main, ohne den veralteten Build-Cache darin; bisher legte jeder PR mit einer
+  geänderten Build-Datei eine eigene Kopie von 2,5 GiB an. `android-contract` liest die Caches von
+  `android`, statt eine eigene Kopie zu halten.
+- **H2 Releases:** Rechte auf Job-Ebene, kein Token im Checkout, Werte über `env:`, Prüfung «Tag liegt
+  auf main oder `release/*`» in `release.yml` und `release-relay.yml`, Release-Images ohne CI-Cache
+  (gemessen 3,5 bis 4,0 statt 2,3 bis 2,5 min).
+- **M8 Flakes:** `admin-library-delete.spec.ts` (Firefox) und `RadioScreenTest` behoben, belegt mit
+  10 von 10 bzw. 11 von 11 grün nach vorher nachgestelltem Fehler; `hdr.spec.ts`, `AudioServiceTest`,
+  `admin-wishes`/`admin-metadata` waren schon behoben.
+- **Geprüft:** `task ci` grün (server 1055 s, android 105 s, web 164 s, storybook 127 s, e2e 806 von
+  806 in 1481 s), danach `task ci:workflows`; Review: H2 und M8 korrekt, zwei Fehler im Cache-Teil
+  (Ausschlussmuster wirkungslos, Speichern in PRs) und vier kleine behoben.
+- **Für Marco (H1, Einstellungen):** Ruleset `main` steht (mit «up to date»). Offen: Tag-Ruleset für
+  `v*`, `relay-v*`, `app-v*`, `tv-v*`; Freigaberegel und Tag-Bindung für die Umgebung `android-release`
+  (heute ohne Schutz, Admin-Umgehung an); Secret Scanning und Push Protection (aus).
+- **Frage an Marco:** Lädt die Startseite der TV-App spät, nimmt sie auch auf dem Fernseher den Fokus
+  aus der Seitenleiste (Befund aus dem Flake von `RadioScreenTest`).
+
 ## CI-Optimierung Welle 2: sieben e2e-Shards, neue Dauertabelle, Web-Job geteilt (28. November 2026, PR #241)
 
 PR #241, Zweig `claude/ci-welle2`. Marcos Freigabe «Welle 2 freigeben» und seine Wahl «7 Shards» vom
