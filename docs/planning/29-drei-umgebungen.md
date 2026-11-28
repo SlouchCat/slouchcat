@@ -1,10 +1,13 @@
 # Konzept: Drei Umgebungen – dev, test, produktiv; Kandidat und Freigabe
 
-- **Status: Entwurf, Fassung 2 (28. November 2026).** Vier Weichen hat Marco am selben Tag über
-  Rückfragen entschieden (Abschnitt 16.1). Elf kleinere Fragen sind offen, jede mit Empfehlung
-  (Abschnitt 16.2). Fassung 2 arbeitet das Kritiker-Review ein (REVISE, 0 Blocker, 9 Major,
-  16 Minor) und die Nachprüfung der Einarbeitung (ACCEPT, vier kleine Korrekturen; Abschnitt 19).
-  Gebaut wird erst auf Marcos Wort.
+- **Status: Fassung 3 (28. November 2026), alle Fragen beantwortet.** Vier Weichen hat Marco am
+  selben Tag über Rückfragen entschieden (Abschnitt 16.1), danach die elf kleineren Fragen
+  (Abschnitt 16.2). Zwei Antworten kehren die Empfehlung um: keine Firewall als zweiter Gurt
+  (F-3), und CT 190 wird umbenannt (F-5). Eine ist strenger als die Empfehlung: Der Riegel im
+  Netzwerkweg wird nicht gebaut, auch nicht später (F-11). Fassung 2 hatte das Kritiker-Review
+  eingearbeitet (REVISE, 0 Blocker, 9 Major, 16 Minor) und die Nachprüfung der Einarbeitung
+  (ACCEPT, vier kleine Korrekturen); Fassung 3 ist gegengelesen (Abschnitt 19). Gebaut wird erst
+  auf Marcos Wort.
 - **Auslöser:** Marco am 28. November 2026: «Ich möchte drei CT's für slouchcat: 1. Slouchcat
   produktiv (CT190) 2. Slouchcat test (CT191) 3. Slouchcat dev (CT191). Die Idee ist, dass wir die
   änderungen ohne CI Lauf direkt im dev machen. Danach wenn ich es freigebe soll test die update
@@ -199,7 +202,7 @@ Am Release hängen heute nur `manifest.json`, `deploy/compose*.yaml` und der ffm
 | `.env` oder Compose-Dateien ändern | Claude | Claude, mit Ansage | nur auf Marcos Wort |
 | Daten ändern, löschen | frei | frei (geht beim Auffrischen verloren) | nur Marco |
 
-«Ohne Marcos Wort» heisst: Es braucht keine Freigabe im Gespräch (Frage F-9). Schreibende Befehle
+«Ohne Marcos Wort» heisst: Es braucht keine Freigabe im Gespräch (Entscheid F-9). Schreibende Befehle
 auf dem Proxmox-Host und in den Containern laufen wie bisher über das Terminal-Panel
 (`docs/dev/HANDOVER.md`); eine Rückfrage der App dort bleibt möglich.
 
@@ -228,7 +231,7 @@ mehr gleich produktiv erreicht.
 
 Tag und Freigabe-Lauf sind öffentliche Handlungen. Claude führt sie nur auf Marcos ausdrückliches
 Wort für genau dieses Release aus (Freigabe 1, Freigabe 2), oder Marco führt sie selbst aus
-(Frage F-1).
+(Entscheid F-1). Einen zusätzlichen Pflichtklick in GitHub gibt es nicht.
 
 Mehrere Pull Requests lassen sich wie heute sammeln: Sie werden einzeln gemergt, und der Kandidat
 entsteht erst mit dem Tag. Dev kann dafür auch `main` zeigen; `main` zählt dort als Zweig.
@@ -242,7 +245,8 @@ Der Kandidat X.Y.Z hat einen Fehler. Dann:
 2. Test wird wieder aufgefrischt (zurück auf den Stand von produktiv) und geht von dort direkt auf
    X.Y.(Z+1). Das ist der Schritt, den produktiv machen wird.
 3. X.Y.Z wird nie «latest». Der Release-Lauf des Nachfolgers schreibt in den Titel des verdrängten
-   Releases «nicht freigegeben, ersetzt durch X.Y.(Z+1)»; es bleibt Vorabversion (Frage F-6).
+   Releases «nicht freigegeben, ersetzt durch X.Y.(Z+1)»; es bleibt Vorabversion und wird nicht
+   gelöscht (Entscheid F-6).
 
 Folgen: Versionsnummern können Lücken haben (produktiv geht von 1.44.1 auf 1.45.1). Die
 Release-Notizen eines Nachfolgers nennen darum **alles seit dem letzten freigegebenen Release**,
@@ -397,6 +401,9 @@ Niemand, der neu installiert, darf einen Kandidaten erwischen.
 - Handy- und TV-App gegen test prüfen geht im Heimnetz. Die App muss dafür auf die Adresse von
   test umgestellt werden und meldet sich dort neu an. Am einfachsten ist ein zweites Gerät oder
   der Emulator.
+- Name der Instanz und Testbetrieb zeigen die Apps mit ihrer nächsten Version (Entscheid F-10,
+  Abschnitt 9). Beide Felder sind für die App freiwillig: Ein Server ohne sie (jeder vor Stufe 1)
+  liefert nichts, und die App zeigt dann nichts.
 
 ## 7. Update-Kanal im Server und im Updater
 
@@ -520,12 +527,15 @@ Die Sperre ist eine Liste, und eine Liste veraltet. Vier Wächter halten sie akt
 
 - Push, Mail und Wünsche lassen sich auf test **nicht** bis zum Empfänger prüfen. Wer das braucht,
   prüft es vor dem Merge mit den vorhandenen Attrappen oder nach der Freigabe auf produktiv. Eine
-  Ausnahme «nur an dieses eine Konto» ist bewusst nicht Teil dieses Papiers (Frage F-4).
+  Ausnahme «nur an dieses eine Konto» gibt es nicht (Entscheid F-4).
 - Der Testbetrieb schützt die Aussenwelt vor der Kopie. Er schützt nicht die Kopie: Auf test und
   dev liegen die echten Konten und Sitzungen. Darum sind beide nur im Heimnetz erreichbar.
 - Die Sperre greift an benannten Stellen. Ein Riegel im Netzwerkweg aller Clients, der Unbekanntes
   von selbst sperrt, wäre dichter, verlangt aber den Umbau von rund zwanzig Stellen, an denen der
-  Server heute einen HTTP-Client anlegt (Frage F-11).
+  Server heute einen HTTP-Client anlegt. Er wird nicht gebaut (Entscheid F-11). Eine neue Stelle,
+  die nach aussen schreibt, fangen damit allein die Wächter aus Abschnitt 8.4.
+- Einen zweiten Gurt im Netz gibt es nicht (Entscheid F-3, Abschnitt 12.4). Was die Kopie
+  zurückhält, ist der Schalter mit seinen drei Riegeln (Abschnitt 10.2).
 
 ## 9. Name der Instanz
 
@@ -540,7 +550,10 @@ produktiv):
   Sprachdateien.
 - Vertrag, additiv: `Health.instanceName`.
 - Der Name selbst ist Daten, kein Text der Oberfläche (er kommt aus der Umgebung).
-- Die Android-Apps zeigen ihn in dieser Stufe nicht (Frage F-10).
+- Handy- und TV-App zeigen den Namen und den Testbetrieb ebenfalls (Entscheid F-10), aber nicht in
+  den drei Stufen dieses Papiers: Sie lesen `Health.instanceName` und `Health.sandbox` mit der
+  nächsten App-Version, die ohnehin ansteht. Ein eigenes App-Release dafür gibt es nicht. Bis
+  dahin zeigt eine App, die auf test oder dev umgestellt ist, keine Marke (Abschnitt 6.7).
 
 ## 10. Test und dev auffrischen
 
@@ -651,7 +664,7 @@ Zweig (`.omc/ct190-*.sh`) fallen weg.
 
 | | produktiv CT 190 | test CT 191 | dev CT 192 |
 |---|---|---|---|
-| Stand | bleibt, wie er ist | neu | neu |
+| Stand | bleibt; neu nur der Name `slouchcat-prod` (Abschnitt 12.2) | neu | neu |
 | Kerne, Gewicht (`cpuunits`) | 10, 512 | 10, 256 | 6, 128 |
 | RAM | 4 GB | 4 GB | 8 GB (baut Images) |
 | Wurzelplatte | 64 GB | 64 GB | 96 GB (Images und Bau-Cache) |
@@ -671,33 +684,43 @@ lesbar statt einer neuen) und heisst danach nach dem, was es tut.
 
 ### 12.2 Namen und Adressen
 
-- Feste Adressen im Heimnetz und feste Namen im DNS des Routers, zum Beispiel `slouchcat-test` und
-  `slouchcat-dev`. Namen erst anlegen, dann abfragen (der DNS merkt sich «gibt es nicht»).
+- Die drei Container heissen **`slouchcat-prod`** (CT 190), **`slouchcat-test`** (CT 191) und
+  **`slouchcat-dev`** (CT 192). CT 190 heisst heute `slouchcat-nas` und wird umbenannt
+  (Entscheid F-5, Name von Marco am 28. November 2026 gewählt). Seine Adresse bleibt.
+- Feste Adressen im Heimnetz und feste Namen im DNS des Routers. Namen erst anlegen, dann abfragen
+  (der DNS merkt sich «gibt es nicht»).
 - Kein Eintrag bei Cloudflare, kein Eintrag im Nginx Proxy Manager. `server.slouchcat.com` bleibt
   bei CT 190.
+- Umbenennen heisst: Name des Containers in Proxmox, Name im DNS des Routers, die Vorgabe in
+  `scripts/proxmox/create-testserver.sh` und die Anleitung (Abschnitt 13). Frühere Messberichte
+  in `docs/perf/` und der Verlauf in `docs/dev/CURRENT_STATUS.md` nennen den alten Namen und
+  bleiben, wie sie sind. Was sonst am alten Namen hängt, klärt der Bau vorher (Abschnitt 18).
 - Die Web-App ist im Heimnetz über `http://<name>:8096` erreichbar. Handy- und TV-App erlauben
   das (`network_security_config.xml`).
 
 ### 12.3 Sicherung
 
 CT 190 ist im täglichen Auftrag. CT 191 und CT 192 sind Kopien und werden davon ausgenommen
-(Frage F-7).
+(Entscheid F-7). Der Auftrag heisst heute «alle Container auf pve2»; er bekommt die zwei Nummern
+als Ausnahme, sonst sichert er sie mit.
 
-### 12.4 Zweiter Gurt im Netz
+### 12.4 Kein zweiter Gurt im Netz
 
-Die Firewall von Proxmox sperrt CT 191 und CT 192 den Weg zum Mailserver (Host und Port) und zu
-`push.slouchcat.com`. Fällt der Schalter «Testbetrieb» aus, kommen Mail und Push an die Handy-App
-trotzdem nicht an (Frage F-3).
+Fassung 2 schlug vor, CT 191 und CT 192 in der Firewall von Proxmox den Weg zum Mailserver und zu
+`push.slouchcat.com` zu sperren. **Marco hat das abgelehnt (Entscheid F-3).** Es gibt keine
+Firewall-Regel für test und dev.
 
-Gegen Seerr, Radarr und Sonarr hilft die Firewall nicht: Test soll dort lesen (Abschnitt 8.2), und
-eine Firewall kann Lesen und Schreiben nicht trennen. Gegen Web-Push an Browser hilft sie auch
-nicht; diese Meldungen gehen an viele Adressen im Internet, das test für Metadaten braucht.
+Folge: Mail und Push an die Handy-App hält allein der Schalter «Testbetrieb» zurück, mit seinen
+drei Riegeln vor dem ersten Job (Abschnitt 10.2) und den strengen Werten (Abschnitt 8). Für Seerr,
+Radarr, Sonarr und Web-Push an Browser galt das schon in Fassung 2; dort hätte die Firewall
+ohnehin nicht geholfen.
 
 ### 12.5 Aufräumen von CT 190
 
 Einmalig, mit dem Wechsel der Rolle: Zweig-Images, `/root/build-*`, `design-alt.sh`,
 `design-neu.sh` und alte `.env.bak-*` entfernen. `SLOUCHCAT_BROWSE_ROOTS=/` bleibt (Marcos Wunsch
-vom 25. Oktober 2026). Name und Adresse bleiben (Frage F-5).
+vom 25. Oktober 2026). Der Container bekommt den Namen `slouchcat-prod` (Abschnitt 12.2); die
+Adresse bleibt.
 
 ## 13. Änderungen an Regeln und Dokumenten
 
@@ -707,14 +730,15 @@ vom 25. Oktober 2026). Name und Adresse bleiben (Frage F-5).
 | `CLAUDE.md`, Regel 10 | unverändert; die neuen Einstellungen sind keine Geheimnisse. |
 | `docs/dev/SETUP.md`, «Teststufen» | Stufe 4 und die Zuordnung dev = Stufe 1 plus Wächter des Testbetriebs. |
 | `docs/dev/HANDOVER.md`, Release-Abschnitt | Neuer Ablauf (Abschnitt 5), ohne laufende Versionsnummer. Der Satz «Den Tag pusht Marco selbst» wird zu «Tag und Freigabe-Lauf nur auf Marcos ausdrückliches Wort für dieses Release, oder durch Marco selbst». Der Satz «Server-Release bleibt «latest»» wird zu «das zuletzt freigegebene bleibt «latest»». |
-| `docs/dev/TESTSERVER.md` | wird `docs/dev/UMGEBUNGEN.md`: drei Container, Auffrischen, Einspielen auf dev, Wer-darf-was. Der alte Zweck «schwaches NAS zum Messen» bleibt als Abschnitt; Messungen laufen künftig auf test (Frage F-8). |
+| `docs/dev/TESTSERVER.md` | wird `docs/dev/UMGEBUNGEN.md`: drei Container mit den Namen aus Abschnitt 12.2, Auffrischen, Einspielen auf dev, Wer-darf-was. Der alte Zweck «schwaches NAS zum Messen» bleibt als Abschnitt; Messungen für `docs/perf` laufen künftig auf test (Entscheid F-8). |
+| `scripts/proxmox/create-testserver.sh` | Vorgabe des Namens nicht mehr `slouchcat-nas` (Entscheid F-5); Erweiterung nach Abschnitt 12.1. |
 | `docs/INSTALLATION.md`, `deploy/README.md`, `deploy/.env.example` | Dateien von «latest» holen, keine Versionsnummer; die drei neuen Einstellungen, mit dem Satz, dass sie für Testinstanzen sind. |
 | `docs/dev/VERTRAEGLICHKEIT.md` | «Release» heisst «freigegebenes Release»; Einfrieren mit `REF` (Abschnitt 6.5). |
 | `docs/dev/ANDROID-INBETRIEBNAHME.md`, Abschnitt 7 | Verweis auf den Freigabe-Lauf; Regel aus Abschnitt 6.7. |
 | ADR 0024, Nachtrag | Punkt 6 «Nur echte Releases» neu: Tag = Kandidat als Vorabversion, «latest» durch den Freigabe-Lauf; der Kanal als Auswahl aus zwei festen Adressen. |
 | ADR 0056 (neu) | Drei Umgebungen, Kandidat und Freigabe, Zeiger-Release; verworfene Wege aus Abschnitt 17. |
 | ADR 0057 (neu) | Testbetrieb: was gesperrt ist, warum nur aus der Umgebung, Marke der Kopie, die Wächter. |
-| `docs/planning/04-entscheidungen.md` | Frage 38 mit Marcos vier Entscheiden und den Antworten auf F-1 bis F-11. |
+| `docs/planning/04-entscheidungen.md` | Frage 38 mit Marcos vier Entscheiden und den Antworten auf F-1 bis F-11. Steht seit Fassung 3 drin. |
 | `docs/dev/CURRENT_STATUS.md` | je Baustufe. |
 
 Die Nicht-Ziele bleiben unberührt (Regel 11): Der Testbetrieb sperrt Bestehendes, er steuert
@@ -750,7 +774,8 @@ läuft mit der Version von produktiv, und erst ab Stufe 1 kennt diese Version de
 - Voraussetzung: produktiv läuft auf dem Release aus Stufe 1.
 - Inhalt: Abschnitte 10, 11, 12; `docs/dev/UMGEBUNGEN.md`.
 - Was Marco dafür tut: die Befehle auf dem Proxmox-Host und am Router freigeben oder selbst
-  ausführen (Container anlegen, Einhängepunkte, Namen, Firewall, Sicherungsauftrag).
+  ausführen (Container anlegen, Einhängepunkte, Namen samt Umbenennen von CT 190,
+  Sicherungsauftrag).
 - Fertig, wenn auf der ersten Kopie belegt ist:
   - `healthz` von test und dev: Version von produktiv, `sandbox: true`, richtiger Name;
   - eine ausgelöste Testnachricht wird abgelehnt, eine wartende Zustellung aus der kopierten
@@ -764,7 +789,10 @@ läuft mit der Version von produktiv, und erst ab Stufe 1 kennt diese Version de
     `docker compose config` den Schalter nicht ausweist; der Server verweigert den Start, wenn die
     Marke liegt und der Schalter fehlt;
   - ein Zweig-Image läuft auf dev, ein zweiter Zweig verlangt `--replace`, und ein Zweig mit rotem
-    Wächter wird nicht gebaut.
+    Wächter wird nicht gebaut;
+  - CT 190 heisst `slouchcat-prod`, ist unter dem neuen Namen und der alten Adresse erreichbar,
+    und `server.slouchcat.com` antwortet wie vorher;
+  - der Sicherungsauftrag sichert CT 190 und lässt CT 191 und CT 192 aus.
 
 ### Stufe 3 – Kandidat und Freigabe
 
@@ -793,11 +821,11 @@ Stufe 2 und 3 hängen nicht voneinander ab, ausser dass Stufe 3 für ihre Abnahm
 
 | Nr. | Risiko | Gegenmittel |
 |---|---|---|
-| R-1 | Eine Kopie startet ohne Testbetrieb und schickt Push, Mail oder schreibt in Seerr. | Drei Riegel vor dem ersten Job (Abschnitt 10.2): Datei des Ziels, Prüfung vor dem Start, Marke in `config/`. Strenge Werte des Schalters (Abschnitt 8). Firewall gegen Mail und Push-Weiterleitung (12.4). |
+| R-1 | Eine Kopie startet ohne Testbetrieb und schickt Push, Mail oder schreibt in Seerr. | Drei Riegel vor dem ersten Job (Abschnitt 10.2): Datei des Ziels, Prüfung vor dem Start, Marke in `config/`. Strenge Werte des Schalters (Abschnitt 8). Einen Gurt im Netz dahinter gibt es nicht (Entscheid F-3); versagen alle drei Riegel, gehen Mail und Push raus. |
 | R-2 | Eine neue Funktion schreibt nach aussen und kennt den Schalter nicht. | Listentest in der CI und vor jedem Einspielen auf dev (Abschnitt 8.4). |
 | R-3 | Der Zeiger ist eine Datei, die ersetzt wird; während des Ersetzens kann sie kurz fehlen. | Ein 404 beendet nur diese eine Prüfung; die nächste folgt nach 15 Minuten oder auf «Jetzt prüfen». |
 | R-4 | Wer neu installiert, erwischt einen Kandidaten. | Anleitung holt von «latest» (Abschnitt 6.6); Kandidaten sind Vorabversionen. |
-| R-5 | Drei Instanzen lesen dasselbe NAS; neue Dateien werden dreimal untersucht. | Ein Arbeiter auf test und dev; beim Bau messen; sonst Frage F-2. |
+| R-5 | Drei Instanzen lesen dasselbe NAS; neue Dateien werden dreimal untersucht. | Ein Arbeiter auf test und dev; beim Bau messen. Test und dev laufen dauernd (Entscheid F-2); zeigt die Messung spürbare Last, geht das an Marco, angehalten wird nichts ohne sein Wort. |
 | R-6 | Verwechslung der Instanzen. | Name im Kopf und im Seitentitel (Abschnitt 9), Hinweisband (8.3). |
 | R-7 | Produktiv steht versehentlich auf dem Kanal «Kandidat». | Fakt «Update-Kanal» in der Verwaltung; das Auffrischen warnt, wenn die `.env` von produktiv einen Kanal nennt. |
 | R-8 | Lücken in den Versionsnummern verwirren. | Vermerk am nicht freigegebenen Release; Notizen nennen alles seit der letzten Freigabe (Abschnitt 5.2). |
@@ -806,6 +834,7 @@ Stufe 2 und 3 hängen nicht voneinander ab, ausser dass Stufe 3 für ihre Abnahm
 | R-11 | Der alte und der neue Release-Weg vermischen sich während des Umbaus. | Stufe 1 ausdrücklich das letzte Release auf dem alten Weg; Rückweg in Stufe 3. |
 | R-12 | Zwei Tags kurz nacheinander: Der Zeiger zeigt am Ende auf den falschen, oder ein verdrängter Kandidat wird freigegeben. | `concurrency` in beiden Läufen; Regel «nie taggen, solange ein Lauf läuft»; Freigabe nur für die Version des Zeigers (Abschnitt 6.4). |
 | R-13 | GitHub bestimmt «latest» neu und nimmt einen Kandidaten. | Kandidaten sind Vorabversionen (Abschnitt 6.2). |
+| R-14 | Etwas im Heimnetz hängt am alten Namen `slouchcat-nas` und findet CT 190 nach dem Umbenennen nicht mehr. | Die Adresse bleibt; vor dem Umbenennen suchen, was den Namen nutzt (Abschnitt 18); Abnahme in Stufe 2. |
 
 ## 16. Entscheide und Fragen
 
@@ -813,26 +842,29 @@ Stufe 2 und 3 hängen nicht voneinander ab, ausser dass Stufe 3 für ihre Abnahm
 
 | Nr. | Frage | Entscheid |
 |---|---|---|
-| E-1 | Welche Nummern? | **190 produktiv, 191 test, 192 dev.** CT 190 bleibt, wie er ist; 191 und 192 entstehen neu auf pve2. |
+| E-1 | Welche Nummern? | **190 produktiv, 191 test, 192 dev.** CT 190 bleibt, wie er ist; 191 und 192 entstehen neu auf pve2. (Seit F-5 bekommt CT 190 einen neuen Namen, sonst nichts.) |
 | E-2 | Mit welchen Daten läuft test? | **Frische Kopie von produktiv vor jedem Release.** Was auf test angelegt wird, geht beim Auffrischen verloren. |
 | E-3 | Wie wird die Kopie ungefährlich? | **Schalter im Server** («Testbetrieb»), nicht ein Skript, das nach jeder Kopie einzeln abschaltet. |
 | E-4 | Von wo erreichbar? | **Test und dev nur im Heimnetz.** |
 
-### 16.2 Offen, mit Empfehlung
+### 16.2 Beantwortet (Marco, 28. November 2026)
 
-| Nr. | Frage | Empfehlung |
-|---|---|---|
-| F-1 | Wer taggt und wer startet den Freigabe-Lauf: Claude auf Marcos Wort im Gespräch, oder verlangt GitHub zusätzlich einen Klick von Marco (geschützte Umgebung mit Pflichtprüfer)? | Claude auf Marcos ausdrückliches Wort je Release; Marco kann beides auch selbst tun. Der Pflichtklick lässt sich später ohne Umbau einschalten. |
-| F-2 | Laufen test und dev dauernd, oder werden sie zwischen den Einsätzen angehalten? | Dauernd, mit einem Arbeiter. Zeigt die Messung beim Bau spürbare Last auf dem NAS, wird dev angehalten, wenn kein Zweig darauf liegt. |
-| F-3 | Firewall als zweiter Gurt gegen Mail und Push-Weiterleitung (Abschnitt 12.4)? | Ja. |
-| F-4 | Soll der Testbetrieb eine Ausnahme kennen, etwa Push und Mail nur an ein Testkonto? | Nein, nicht jetzt. Erst wenn sich zeigt, dass es fehlt. |
-| F-5 | CT 190 heisst `slouchcat-nas`. Umbenennen? | Nein. Name und Adresse bleiben, nichts hängt um. |
-| F-6 | Was geschieht mit einem Kandidaten, der nicht freigegeben wird? | Release bleibt Vorabversion und bekommt im Titel «nicht freigegeben, ersetzt durch X.Y.Z». Löschen bräche die Regel «Vertrag = Tag». |
-| F-7 | Test und dev aus der täglichen Sicherung nehmen? | Ja, es sind Kopien. |
-| F-8 | Messungen für `docs/perf` künftig auf test statt auf CT 190? | Ja: gleiche Grösse, und niemand schaut dort gerade einen Film. |
-| F-9 | Darf Claude auf dev ohne Marcos Wort einspielen und auffrischen (Abschnitt 4.2)? | Ja. Dafür ist dev da; test und produktiv bleiben an Marcos Wort gebunden. |
-| F-10 | Sollen Handy- und TV-App den Namen der Instanz und den Testbetrieb zeigen? | Später, mit der nächsten App-Version, die ohnehin ansteht. Die Felder im Vertrag gibt es ab Stufe 1. |
-| F-11 | Zusätzlich ein Riegel im Netzwerkweg aller Clients, der im Testbetrieb jeden unbekannten schreibenden Aufruf von selbst sperrt (Abschnitt 8.5)? | Nicht in Stufe 1. Die Stellen, die schreiben, sind wenige und benannt, und zwei Wächter melden eine neue. Als eigener Schritt nachholbar. |
+Die Spalte «Antwort» nennt Marcos Wort in Anführungszeichen und danach, was daraus folgt. Bei F-5
+und F-10 hat eine Rückfrage am selben Tag die Antwort genauer gemacht.
+
+| Nr. | Frage | Empfehlung des Papiers | Antwort |
+|---|---|---|---|
+| F-1 | Wer taggt und wer startet den Freigabe-Lauf: Claude auf Marcos Wort im Gespräch, oder verlangt GitHub zusätzlich einen Klick von Marco (geschützte Umgebung mit Pflichtprüfer)? | Claude auf Marcos ausdrückliches Wort je Release; Marco kann beides auch selbst tun. Der Pflichtklick lässt sich später ohne Umbau einschalten. | **«Claude auf mein Wort».** Kein Pflichtklick in GitHub. |
+| F-2 | Laufen test und dev dauernd, oder werden sie zwischen den Einsätzen angehalten? | Dauernd, mit einem Arbeiter. Zeigt die Messung beim Bau spürbare Last auf dem NAS, wird dev angehalten, wenn kein Zweig darauf liegt. | **«Dauernd».** Mit einem Arbeiter (Abschnitt 10.1). Auslegung, nicht Marcos Wort: Zeigt die Messung Last, geht das an Marco; angehalten wird nichts ohne sein Wort. |
+| F-3 | Firewall als zweiter Gurt gegen Mail und Push-Weiterleitung (Abschnitt 12.4)? | Ja. | **«Nein».** Gegen die Empfehlung. Keine Firewall-Regel; Folge in Abschnitt 12.4 und Risiko R-1. |
+| F-4 | Soll der Testbetrieb eine Ausnahme kennen, etwa Push und Mail nur an ein Testkonto? | Nein, nicht jetzt. Erst wenn sich zeigt, dass es fehlt. | **«Nein».** |
+| F-5 | CT 190 heisst `slouchcat-nas`. Umbenennen? | Nein. Name und Adresse bleiben, nichts hängt um. | **«Ja».** Gegen die Empfehlung. Auf Rückfrage: neuer Name **`slouchcat-prod`**; die Adresse bleibt (Abschnitt 12.2). |
+| F-6 | Was geschieht mit einem Kandidaten, der nicht freigegeben wird? | Release bleibt Vorabversion und bekommt im Titel «nicht freigegeben, ersetzt durch X.Y.Z». Löschen bräche die Regel «Vertrag = Tag». | **«Deine Empfehlung».** |
+| F-7 | Test und dev aus der täglichen Sicherung nehmen? | Ja, es sind Kopien. | **«Ja».** |
+| F-8 | Messungen für `docs/perf` künftig auf test statt auf CT 190? | Ja: gleiche Grösse, und niemand schaut dort gerade einen Film. | **«Ja».** |
+| F-9 | Darf Claude auf dev ohne Marcos Wort einspielen und auffrischen (Abschnitt 4.2)? | Ja. Dafür ist dev da; test und produktiv bleiben an Marcos Wort gebunden. | **«Ja».** |
+| F-10 | Sollen Handy- und TV-App den Namen der Instanz und den Testbetrieb zeigen? | Später, mit der nächsten App-Version, die ohnehin ansteht. Die Felder im Vertrag gibt es ab Stufe 1. | **«Ja».** Auf Rückfrage zum Zeitpunkt: **mit der nächsten App-Version**, kein eigenes App-Release und keine vierte Stufe (Abschnitte 6.7 und 9). |
+| F-11 | Zusätzlich ein Riegel im Netzwerkweg aller Clients, der im Testbetrieb jeden unbekannten schreibenden Aufruf von selbst sperrt (Abschnitt 8.5)? | Nicht in Stufe 1. Die Stellen, die schreiben, sind wenige und benannt, und zwei Wächter melden eine neue. Als eigener Schritt nachholbar. | **«Nein».** Strenger als die Empfehlung: Der Riegel wird nicht gebaut und ist auch nicht als späterer Schritt eingeplant. Es bleibt bei benannten Stellen und den Wächtern (Abschnitt 8.4). |
 
 ## 17. Verworfen
 
@@ -848,6 +880,10 @@ Stufe 2 und 3 hängen nicht voneinander ab, ausser dass Stufe 3 für ihre Abnahm
 | Schalter des Testbetriebs in der `.env` des Ziels | Hinge an der kopierten Compose-Datei, die ihn durchreichen muss. Feste Werte in einer Datei, die dem Ziel gehört, hängen an nichts Kopiertem. |
 | Seerr, Radarr und Sonarr pauschal nach HTTP-Methode sperren | Träfe lesende POST (Verbindungstest von Seerr). |
 | Firewall gegen Seerr, Radarr und Sonarr | Test soll dort lesen; eine Firewall trennt Lesen und Schreiben nicht. |
+| Firewall gegen Mailserver und Push-Weiterleitung als zweiter Gurt | Von Marco verworfen (F-3). |
+| Pflichtklick in GitHub vor Tag und Freigabe-Lauf | Von Marco nicht gewählt (F-1): Sein Wort im Gespräch genügt. |
+| Ausnahme im Testbetrieb für ein Testkonto | Von Marco verworfen (F-4). |
+| Riegel im Netzwerkweg aller Clients | Von Marco verworfen (F-11): Umbau von rund zwanzig Stellen; die Wächter melden eine neue Stelle. |
 | Kopie über Sicherung und Wiederherstellung der Verwaltung | Braucht ein Passwort für die Geheimnisse und eine Anmeldung am Ziel; mehr bewegliche Teile als ein Schnappschuss. Bleibt der Weg für fremde Installationen. |
 | Container klonen (`pct clone`) | Kopiert auch, was dem Ziel gehören muss; eingehängte Host-Ordner lassen sich so nicht klonen. |
 | Produktiv aktualisiert sich nach der Freigabe selbst | Nicht bestellt. Marco klickt weiter selbst (Entscheid vom 9. November 2026). |
@@ -879,6 +915,13 @@ Nicht belegt und vom Bau zuerst zu klären:
     derselbe Fehler.
 13. Was GitHub als «latest» ausliefert, wenn das «latest»-Release fehlt. Aus dem Repository nicht
     belegbar; darum sind Kandidaten Vorabversionen.
+14. Was am Namen `slouchcat-nas` hängt, bevor CT 190 umbenannt wird (Risiko R-14): Einträge im DNS
+    des Routers, feste Zuordnungen der Adresse, SSH-Einstellungen auf dem Entwicklungsrechner,
+    Skripte unter `.omc/`. Nach der Suche am Anker nennen ihn im Repository nur
+    `scripts/proxmox/create-testserver.sh`, `docs/dev/TESTSERVER.md`, frühere Messberichte in
+    `docs/perf/` und der Verlauf in `docs/dev/CURRENT_STATUS.md`; der Bau sucht erneut.
+15. Wie der Sicherungsauftrag «alle Container auf pve2» zwei Nummern ausnimmt, ohne dass ein
+    später angelegter Container aus der Sicherung fällt (Abschnitt 12.3).
 
 ## 19. Kritiker-Review (Fassung 1)
 
@@ -915,3 +958,25 @@ kleine Punkte sind danach eingearbeitet:
 
 Dazu aus M-3: Das Auffrischen prüft, dass der Podcast-Ordner unter der Medien-Einhängung liegt
 (Abschnitt 10.2).
+
+### Fassung 3
+
+Fassung 3 arbeitet Marcos Antworten auf F-1 bis F-11 ein (Abschnitt 16.2). Am Entwurf ändern sich
+drei Dinge:
+
+| Antwort | Änderung | Abschnitte |
+|---|---|---|
+| F-3 «Nein» | Die Firewall gegen Mailserver und Push-Weiterleitung entfällt. Der Befund M-4 hatte sie auf diese zwei Ziele eingegrenzt; jetzt gibt es sie gar nicht. | 8.5, 12.4, 14 (Stufe 2), 15 (R-1), 17 |
+| F-5 «Ja», Name `slouchcat-prod` | CT 190 wird umbenannt, die Adresse bleibt. Neu: Risiko R-14, zwei Punkte für die Prüfung beim Bau, ein Kriterium in Stufe 2. | 12.1, 12.2, 12.5, 13, 14 (Stufe 2), 15, 18 |
+| F-10 «Ja», mit der nächsten App-Version | Die Apps zeigen Name und Testbetrieb, aber ausserhalb der drei Stufen. | 6.7, 9 |
+
+Die übrigen Antworten bestätigen, was Fassung 2 vorschlug; aus «Frage» wurde im Text «Entscheid».
+F-11 streicht dazu den Satz, der Riegel im Netzwerkweg lasse sich später nachholen.
+
+**Gegenlesen von Fassung 3** (getrennter Durchgang, 28. November 2026, nur die geänderten Stellen
+und die Zeile im Entscheidungsprotokoll, gegen Marcos Wortlaut): alle elf Antworten und die zwei
+Rückfragen richtig umgesetzt, keine Reste der alten Fassung. Sechs Befunde, alle eingearbeitet:
+eine gebrochene Zeile in der Tabelle der Risiken (R-5 und R-6), F-11 als «strenger als die
+Empfehlung» gekennzeichnet, und in der Zeile zu Frage 38 Marcos Wort bei F-6, eine vollständigere
+Liste der Auslegungen und zwei zu starke Formulierungen. Diese sechs Korrekturen hat kein zweiter
+Leser mehr gesehen.
