@@ -349,7 +349,12 @@ Vorlage `.env` führt sie auskommentiert.
 - **Wer `candidate` auf einem eigenen Server setzt, bekommt Releases, bevor sie freigegeben sind.** Das
   ist dann seine Wahl.
 - **Die Marke `config/sandbox-required`:** Liegt diese Datei im Ordner `config/`, startet der Server
-  nur mit `SLOUCHCAT_SANDBOX=on`. Auf einer normalen Installation legst du sie nicht an.
+  nur mit `SLOUCHCAT_SANDBOX=on`. Der Server legt sie selbst an, sobald er einmal im Testbetrieb
+  startet; danach läuft dieser Ordner `config/` nie mehr ohne Testbetrieb. Wer eine Kopie eines
+  produktiven Servers anlegt, legt die Datei **vor dem ersten Start** selbst hinein
+  (`touch config/sandbox-required`): Ohne Marke und ohne `on` verhielte sich die Kopie wie das
+  Original. Auf einer normalen Installation legst du sie nicht an. Hast du den Testbetrieb dort
+  versehentlich eingeschaltet, löschst du die Datei wieder, bevor du ohne ihn startest.
 
 ## 6. Von aussen erreichbar machen (HTTPS)
 

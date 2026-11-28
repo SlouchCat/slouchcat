@@ -262,8 +262,9 @@ jobs:
 
       # The written offer for the GPL source of the ffmpeg build travels with every release
       # (ADR 0001, deploy/licenses/FFMPEG-NOTICE.md). So do the compose files, as
-      # releases/download/<tag>/<name>, which the updater fetches.
-      - name: Create the release with the manifest, the compose files and the ffmpeg notice
+      # releases/download/<tag>/<name>, which the updater fetches, and the Caddyfile and the env
+      # example, which the installation guide fetches from the latest release.
+      - name: Create the release with the manifest, the deploy files and the ffmpeg notice
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LATEST: ${{ steps.kind.outputs.latest }}

@@ -7,7 +7,7 @@
   Netzwerkweg wird nicht gebaut, auch nicht später (F-11). Fassung 2 hatte das Kritiker-Review
   eingearbeitet (REVISE, 0 Blocker, 9 Major, 16 Minor) und die Nachprüfung der Einarbeitung
   (ACCEPT, vier kleine Korrekturen); Fassung 3 ist gegengelesen (Abschnitt 19). Gebaut wird erst
-  auf Marcos Wort. **Stufe 1 ist gebaut** (28. November 2026, Zweig
+  auf Marcos Wort. **Stufe 1 ist gebaut** (28. und 29. November 2026, Zweig
   `claude/drei-umgebungen-stufe-1`); was der Bau geklärt und anders gemacht hat, steht in
   Abschnitt 20, und die betroffenen Sätze sind dort nachgeführt, wo sie stehen.
 - **Auslöser:** Marco am 28. November 2026: «Ich möchte drei CT's für slouchcat: 1. Slouchcat
@@ -456,7 +456,8 @@ Neue Einstellung **`SLOUCHCAT_SANDBOX`**. In der Oberfläche heisst sie «Testbe
 - **Marke der Kopie:** Liegt in `config/` die Datei `sandbox-required`, startet der Server nur mit
   `SLOUCHCAT_SANDBOX=on` und bricht sonst mit einer klaren Meldung ab, bevor er die Warteschlange
   anfasst. Das Auffrischen legt die Datei in jede Kopie (Abschnitt 10). Auf produktiv gibt es sie
-  nie; eine Sicherung aus der Verwaltung enthält sie nicht.
+  nie; eine Sicherung aus der Verwaltung enthält sie nicht. Seit dem Bau von Stufe 1 legt der
+  Server die Datei auch selbst, sobald er im Testbetrieb startet (Abschnitt 20, A-11).
 
 ### 8.1 Was gesperrt ist
 
@@ -1008,7 +1009,7 @@ Leser mehr gesehen.
 
 ## 20. Bau von Stufe 1: was geklärt wurde und was anders ist
 
-Stufe 1 wurde am 28. November 2026 auf dem Zweig `claude/drei-umgebungen-stufe-1` gebaut
+Stufe 1 wurde am 28. und 29. November 2026 auf dem Zweig `claude/drei-umgebungen-stufe-1` gebaut
 (Vertrag 1.45.0, keine Migration; ADR 0056, ADR 0057, Nachtrag zu ADR 0024). Die Punkte 1, 5, 6,
 11 und 12 aus Abschnitt 18 sind dort beantwortet. Was der Bau anders gemacht hat als Fassung 3:
 
@@ -1018,24 +1019,46 @@ Stufe 1 wurde am 28. November 2026 auf dem Zweig `claude/drei-umgebungen-stufe-1
 | A-2 | «beide Compose-Dateien reichen die drei Variablen durch» (7, 14) | `compose.yaml` reicht alle drei an den Server, `compose.updater.yaml` nur den Kanal an den Begleiter | Der Begleiter liest nur den Kanal. |
 | A-3 | «Verlauf der Benachrichtigungen nennt den Grund» (8.1) | Der Grund `sandbox` steht in der Tabelle `deliveries` | Eine Seite oder Operation, die diesen Verlauf zeigt, gibt es nicht; eine zu bauen war nicht bestellt. |
 | A-4 | Job `seerr.users` unter den schreibenden Jobs (8.1) | `seerr.users` läuft; was er einreihen würde, wird nicht eingereiht | Der Job liest nur. |
-| A-5 | Listentest mit zwei Klassen (8.4) | vier Klassen: gesperrt, liest nur, bleibt in der Installation, Helfer | Der Auftrag an den Updater-Begleiter und Dateien in `config/` und `cache/` lesen nicht nur, wirken aber nicht nach aussen. Ein Helfer wie `paths.Remove` schreibt dort, wo sein Aufrufer will; beurteilt wird der Aufrufer. |
+| A-5 | Listentest mit zwei Klassen (8.4) | vier Klassen: gesperrt, liest nur, bleibt in der Installation, Helfer; dazu `TestSandboxSwitchIsWired`, der prüft, dass der Schalter jeden Dienst erreicht | Der Auftrag an den Updater-Begleiter und Dateien in `config/` und `cache/` lesen nicht nur, wirken aber nicht nach aussen. Ein Helfer wie `paths.Remove` schreibt dort, wo sein Aufrufer will; beurteilt wird der Aufrufer. Was der Listentest nicht sieht, steht in ADR 0057 unter «Grenzen». |
 | A-6 | keine neue Regel in `CLAUDE.md` für den Testbetrieb (13) | Regel 13 | Ohne sie fände ein Agent, dem der Listentest rot wird, den Weg nicht. |
 | A-7 | Kanal: «ein anderer Wert» ist ein Fehler (7) | genauer Vergleich, ohne Kürzen und Kleinschreiben; der Begleiter lehnt auch `stable` zusammen mit einer Adresse ab | die strengere Lesart |
 | A-8 | Podcast-Ordner «gilt als nur lesbar» (8.1) | der vorhandene Wert `read_only`; die Seite ergänzt den Satz zum Testbetrieb | kein neuer Wert im Vertrag nötig |
 | A-9 | «Passwort ändern: Hinweis» (8.1) | Hinweis am eigenen Passwort und am Seerr-Passwort eines Kontos in der Verwaltung | Ein Formular für das Passwort eines anderen Kontos gibt es in der Web-App nicht. |
 | A-10 | Marke «im Kopf jeder Seite» (9) | dazu neben dem Logo auf Anmeldung, Profilwahl, Ersteinrichtung (breite Ansicht) und der Offline-Seite | Dort gibt es keinen Kopf, aber dieselbe Verwechslung. |
+| A-11 | Die Marke `config/sandbox-required` legt nur das Auffrischen (8, 10.2) | Der Server legt sie zusätzlich selbst, sobald er im Testbetrieb startet; lässt sie sich nicht anlegen, startet er nicht | Befund des Reviews: Ohne das lief ein Ordner, der einmal richtig im Testbetrieb gestartet war, bei einem späteren Start ohne die Variable als produktiv (nur in der Shell gesetzt und vom Updater neu erstellt; von Hand gestartet). Vor dem ersten Start einer Kopie schützt weiter nur das Auffrischen. Wer den Testbetrieb auf einem produktiven Server versehentlich einschaltet, muss die Datei von Hand löschen; die Meldung beim Start nennt den Pfad. |
+| A-12 | Hinweisband als ein Satz «Testbetrieb: Dieser Server …» (8.3) | Titel «Testbetrieb», darunter der Satz | So lesen sich die übrigen Warnhinweise der Verwaltung; der Wortlaut ist derselbe. |
 
 Dazu drei Dinge, die Fassung 3 offen liess und der Bau festgelegt hat:
 
-- **Ablehnen vor allem anderen.** Die abgelehnten Aufrufe prüfen den Testbetrieb zuerst. Eine
-  unbekannte Kennung bekommt darum im Testbetrieb 409 `sandbox` statt 404; das betrifft Aufrufe der
-  Verwaltung und verrät nichts, weil `Health.sandbox` öffentlich ist.
+- **Reihenfolge der Prüfungen.** Rechte und Eingaben werden zuerst geprüft: Ein Profil ohne das
+  Recht bekommt weiter 403, eine ungültige Anfrage weiter 400 oder 422. Danach kommt der
+  Testbetrieb, bevor ein Datensatz gelesen wird. Bei Freigeben, Ablehnen, Erneut versuchen und
+  Löschen mit Dateien bekommt eine unbekannte Kennung darum im Testbetrieb 409 `sandbox` statt
+  404; das sind Aufrufe der Verwaltung, und es verrät nichts, weil `Health.sandbox` öffentlich ist.
+  Die Testmail der Verwaltung prüft vorher noch, ob ein Mailserver eingestellt ist.
+- **«Speichern» für Podcasts lässt sich im Testbetrieb nicht einschalten.** Der Ordner gilt als
+  nur lesbar (8.1); wie an einem nur lesbar eingehängten Ordner lehnt der Server die Einstellung
+  ab (`root_not_writable`).
 - **Nichts einreihen, was nur übersprungen würde.** Wo ein Abgleich mit Seerr, Radarr oder Sonarr
   nur eingereiht würde, reiht der Server im Testbetrieb nichts ein; ebenso plant der Podcast-Planer
   keine Downloads. Jobs aus der kopierten Warteschlange enden übersprungen.
 - **Zweite Schicht bei den Meldungen.** Hinter den benannten Stellen sind die Sender für Mail,
   Push und Telegram selbst gesperrt; ein vergessener Riegel in `notify` verschickt so trotzdem
   nichts.
+
+Aus dem Review von Stufe 1, für Stufe 2 und 3 vorgemerkt:
+
+- **Server und Begleiter können verschiedene Kanäle lesen,** wenn im Ziel eine alte oder selbst
+  geänderte `compose.updater.yaml` liegt, die den Kanal nicht durchreicht: Der Server zeigt dann
+  den Kandidaten an, der Begleiter installiert «latest» oder meldet «nicht neuer». Nach aussen
+  wirkt das nicht, aber test liefe nicht, was angezeigt wird. Gegenmittel für Stufe 2: Das
+  Auffrischen prüft mit `docker compose config`, dass beide Dienste denselben Kanal ausweisen.
+  Gegenmittel im Code (nicht gebaut): Der Begleiter nennt seinen Kanal in seinem Zustand, und der
+  Server lehnt die Installation ab, wenn er abweicht.
+- **Ein Ziel mit Compose-Dateien vor 1.45.0** reicht `SLOUCHCAT_SANDBOX` nicht durch; dort hält
+  allein die Marke. Darum gehört die Marke in jede Kopie, bevor sie zum ersten Mal startet
+  (Abschnitt 10.2, Schritt 6), und die feste Datei `compose.env.yaml` (10.1) setzt den Schalter
+  ohne Umweg über `.env`.
 
 Nicht Teil von Stufe 1 und weiter offen: die Punkte 2 bis 4, 7 bis 10 und 13 bis 15 aus
 Abschnitt 18, die Regeländerungen aus Abschnitt 13 für Stufe 2 und 3, und der Zeiger des Kanals

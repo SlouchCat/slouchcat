@@ -268,8 +268,10 @@ CI prüft weiterhin alles.
 Der Testbetrieb (`SLOUCHCAT_SANDBOX=on`, ADR 0057, `CLAUDE.md` Regel 13) sperrt jede Stelle, die nach
 aussen sendet oder in einem Medienordner schreibt. Drei Wächter halten die Sperre aktuell:
 
-- **Je gesperrte Stelle ein Test `TestSandbox…`** mit falschem Gegenüber, im Paket der Stelle und
-  für Aufrufe aus der Oberfläche in `server/internal/api`.
+- **Je Zeile der Tabelle des Testbetriebs mindestens ein Test `TestSandbox…`** mit falschem
+  Gegenüber (`server/internal/sandboxguard/rows.txt`), im Paket der Stelle und für Aufrufe aus der
+  Oberfläche in `server/internal/api`. Jede gesperrte Stelle der Liste nennt den Test, der sie
+  belegt; mehrere Stellen dürfen sich einen teilen.
 - **Der Listentest** `TestSandboxCoversEveryOutwardSite` (`server/internal/sandboxguard`): Er findet
   jede Stelle im Code und vergleicht sie mit `sites.txt`. Wer eine neue Stelle baut, sperrt sie und
   trägt sie dort mit ihrem Test ein, oder begründet, warum sie nur liest oder in der Installation

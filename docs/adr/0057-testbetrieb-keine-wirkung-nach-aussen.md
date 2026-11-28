@@ -1,7 +1,7 @@
 # ADR 0057: Testbetrieb – keine Wirkung nach aussen
 
-- Status: gebaut auf dem Zweig `claude/drei-umgebungen-stufe-1` (28. November 2026), **angenommen
-  mit dem Merge**.
+- Status: gebaut auf dem Zweig `claude/drei-umgebungen-stufe-1` (28. und 29. November 2026),
+  **angenommen mit dem Merge**.
 - Quelle: Konzept `docs/planning/29-drei-umgebungen.md` Abschnitte 8 und 9 (Fassung 3), **Frage 38**
   in `docs/planning/04-entscheidungen.md`: Marcos Entscheid E-3 («Schalter im Server») und die
   Antworten F-3 (keine Firewall als zweiter Gurt), F-4 (keine Ausnahme für ein Testkonto), F-10
@@ -39,9 +39,15 @@ dieser Schalter.
 3. **Marke der Kopie.** Liegt in `config/` die Datei `sandbox-required`, startet der Server nur
    mit `SLOUCHCAT_SANDBOX=on`. Sonst bricht er mit einer klaren Meldung und dem Code 2 ab, bevor er
    die Datenbank öffnet oder die Warteschlange anfasst (`Config.CheckSandboxMarker`, geprüft in
-   `serve`). Lässt sich die Marke nicht prüfen, startet er ebenfalls nicht. Das Auffrischen
-   (Stufe 2) legt die Datei in jede Kopie. Eine Sicherung aus der Verwaltung enthält sie nie: Das
-   Archiv hat genau drei Einträge (Manifest, Datenbank, bei Bedarf `secret.key`).
+   `serve`). Lässt sich die Marke nicht prüfen, startet er ebenfalls nicht. **Der Server legt die
+   Marke selbst,** sobald er im Testbetrieb startet (`Config.EnsureSandboxMarker`): Ein Ordner
+   `config/`, der einmal im Testbetrieb lief, läuft nie wieder ohne, bis jemand die Datei von Hand
+   löscht. Das fängt den Fall, dass der Schalter beim ersten Start gesetzt war und bei einem
+   späteren fehlt (nur in der Shell gesetzt, dann vom Updater neu erstellt; von Hand ohne die
+   Variable gestartet). Vor dem **ersten** Start einer Kopie schützt nur, wer die Marke vorher
+   legt: Das tut das Auffrischen (Stufe 2). Eine Sicherung aus der Verwaltung enthält die Marke
+   nie: Das Archiv hat genau drei Einträge (Manifest, Datenbank, bei Bedarf `secret.key`); eine
+   Wiederherstellung lässt eine liegende Marke stehen.
 4. **Eine Fehlerklasse:** `model.ErrSandbox`. Ein Job, dessen Auftrag darauf trifft, endet
    **übersprungen** (`done`, `skipped`): kein Fehler, keine Wiederholung, keine Meldung an
    Administratoren (`jobs.Worker`). Ein Aufruf aus der Oberfläche wird mit **409 und der Problemart
@@ -79,13 +85,13 @@ dieser Schalter.
 | Zeile aus Konzept 29, Abschnitt 8.1 | Benannte Stelle | Im Testbetrieb |
 |---|---|---|
 | Zustellung: E-Mail, Web-Push, Push an die Handy-App, Telegram; auch «Einladung angenommen» und «Gerät verbunden» | `notify`: `deliver`, `sendOn`; dahinter die Sender (`sandboxMailer`, `sandboxPusher`, `sandboxTelegram`) | Die Zustellung endet `skipped` mit dem Grund `sandbox`, der Job übersprungen. Gilt auch für wartende und gescheiterte Zeilen einer kopierten Warteschlange. Keine Push-Anmeldung wird gelöscht. |
-| Testnachrichten | `notify.TestChannel`, `notify.SendTestEmail` | abgelehnt, bevor etwas gezählt oder gelesen wird |
+| Testnachrichten | `notify.TestChannel`, `notify.SendTestEmail` | abgelehnt, bevor `notify` etwas zählt oder liest. Davor steht nur, was nichts sendet: bei `testMyChannel` die Prüfung des Hauptprofils, bei der Testmail der Verwaltung deren eigene Prüfungen (Versuchszähler, Adresse, ob ein Mailserver eingestellt ist). |
 | Telegram: Versand, Abruf beim Bot, Bestätigung der Kopplung | `notify.CreateTelegramLink`, `pollTelegramLinks`, `linkChat` | Kopplung abgelehnt, kein `getUpdates`, kein Versand. `getMe` bleibt. |
 | Seerr schreiben: `CreateUser`, `SetPassword`, `SetPermissions`, `SetUserSettings`, `CreateRequest`, `DeleteRequest`, `ApproveRequest`, `DeclineRequest`, `RetryRequest` | `seerr.Session.exchange` mit der Liste `callClass`; in `wishes` die Jobs `seerr.provision`, `wishes.submit`, `wishes.withdraw` und die Aufrufe der Verwaltung (`ApproveWish`, `DeclineWish`, `RetryWish`, `ProvisionAccount`, `ProvisionAll`) | Jobs übersprungen, Aufrufe aus der Verwaltung abgelehnt. Der Job `seerr.users` liest nur und läuft; was er einreihen würde, wird nicht eingereiht. |
 | Wunsch anlegen | `wishes.CreateWish` | abgelehnt, bevor ein Wunsch gespeichert, das Stundenlimit gezählt oder ein Titel geholt wird. Zurückziehen bleibt möglich: Es wirkt in Slouchcat, der Job nach Seerr entfällt. |
 | Passwort eines Kontos ändern | `wishes.PasswordSeen` | Das Passwort in Slouchcat ändert sich; der Abgleich mit Seerr entfällt, ohne Vermerk «beim nächsten Anmelden». Ebenso bei Einladung, Anmeldung und geänderter E-Mail. |
-| Radarr, Sonarr schreiben: `EnsureTag` (anlegen), `AttachTag` | `arr.Client.exchange` mit der Liste `callClass`; in `wishes` der Job `wishes.tag` | übersprungen. Ein vorhandenes Etikett wird weiter gelesen. |
-| Podcast: Folgen laden, Schreibprobe des Ordners | `library`: `handlePodcastDownload`, `syncPodcast`, `CheckPodcastFolder`, `DownloadPodcastEpisodes`, `sweepPodcastLeftovers` | Der Job `podcast.download` endet übersprungen, der Planer reiht keinen Download ein, «Laden» wird abgelehnt. Die Prüfung des Ordners schreibt keine Probedatei und meldet `read_only`; freier Platz wird weiter gelesen. Reste (`.slouchcat-*`) bleiben liegen. |
+| Radarr, Sonarr schreiben: `EnsureTag` (anlegen), `AttachTag` | `arr.Client.exchange` (jeder Aufruf ausser GET ist abgelehnt; `callClass` nennt die zwei schreibenden); in `wishes` der Job `wishes.tag` | Der Job endet übersprungen, bevor er etwas liest, und wird im Testbetrieb gar nicht eingereiht. Der Client selbst lässt das Lesen der Etiketten zu und lehnt nur das Anlegen und Anhängen ab. |
+| Podcast: Folgen laden, Schreibprobe des Ordners | `library`: `handlePodcastDownload`, `podcastDownload`, `syncPodcast`, `CheckPodcastFolder`, `DownloadPodcastEpisodes`, `sweepPodcastLeftovers` | Der Job `podcast.download` endet übersprungen, der Planer reiht keinen Download ein, «Laden» wird abgelehnt. Die Prüfung des Ordners schreibt keine Probedatei und meldet `read_only`; freier Platz wird weiter gelesen. Reste (`.slouchcat-*`) bleiben liegen. Folge: «Speichern» lässt sich für eine Bibliothek oder einen Podcast im Testbetrieb nicht einschalten (`root_not_writable`), wie an einem nur lesbar eingehängten Ordner. |
 | Dateien einer Bibliothek löschen | `library.DeleteItem` mit Dateien; dahinter `removeFile` und `removeEmptyFolders` | abgelehnt, bevor etwas geladen, gesperrt oder entfernt wird. Nur die Zeilen eines Titels zu löschen bleibt erlaubt, ebenso das Löschen einer ganzen Bibliothek (`library.delete`): Beides fasst keine Mediendatei an. |
 | Quellen mit kleinem Tageskontingent: die YouTube-Suche | `metadata.trailerChain` | Der Schritt YouTube entfällt wie ohne Schlüssel: keine Suche, die Zähler des Kontingents bleiben, der Titel wartet nicht auf das Kontingent. TMDB und der Rest der Kette laufen. Die Prüfung des Schlüssels (eine Einheit) bleibt. |
 
@@ -113,6 +119,8 @@ kommt mit Stufe 2:
    Eine Stelle, die nicht in der Liste steht, macht den Test rot, ebenso ein Eintrag ohne Stelle
    oder ohne Test. Das Papier nannte zwei Klassen; `inside` und `helper` sind beim Bau dazugekommen,
    weil «liest nur» für den Begleiter und für Dateien im eigenen Ordner nicht stimmt.
+   `TestSandboxSwitchIsWired` prüft daneben, dass der Schalter jeden Dienst erreicht: Jede Option
+   `WithSandbox` wird aufgerufen, in `cmd/slouchcat` mit dem Wert aus der Umgebung.
 3. **Ein e2e-Test im Testbetrieb** (`web/e2e/sandbox.spec.ts`): ein eigener Server mit
    `SLOUCHCAT_SANDBOX=on`; das Hinweisband ist sichtbar, ein Wunsch und eine Testnachricht werden
    mit Meldung abgelehnt, und die Attrappen haben nichts empfangen.
@@ -147,9 +155,19 @@ kommt mit Stufe 2:
 
 - Die Sperre greift an benannten Stellen. Eine neue Stelle, die nach aussen schreibt, fangen allein
   die Wächter. Ein Riegel im Netzwerkweg aller Clients wird nicht gebaut (F-11).
-- Der Listentest sieht HTTP-Aufrufe, SMTP, Web-Push und Schreibzugriffe auf Dateien. Er sieht keine
-  rohen Netzwerkverbindungen ausserhalb dieser vier Formen und kein Programm, das der Server
-  startet (`os/exec` ist auf `transcode` und den Updater beschränkt, Regel 3).
+- Der Listentest sieht HTTP-Aufrufe, SMTP, Web-Push und Schreibzugriffe auf Dateien. Er sieht
+  nicht: rohe Netzwerkverbindungen ausserhalb dieser vier Formen; was ein Programm schreibt, das
+  der Server startet (ffmpeg schreibt dort, wohin `transcode` es schickt; `os/exec` ist auf
+  `transcode` und den Updater beschränkt, Regel 3); einen Schreibzugriff, der über eine
+  Schnittstelle statt über `os`, `*os.Root` oder `*os.File` läuft; Dateien hinter einem
+  Bau-Schalter, der für diesen Bau nicht gilt; direkte Systemaufrufe (`syscall`, `x/sys/unix`).
+- Zwei Arten von Einträgen der Liste sind Aussagen, die ein Mensch geprüft hat und kein Test
+  nachrechnet: dass ein ganzes Paket mit seinen eigenen Dateizugriffen nie in einen Medienordner
+  schreibt (eine Paketzeile), und dass die Sender in `notify` (SMTP, Web-Push, Telegram) nur über
+  die gesperrten Einstiege und die gesperrten Hüllen erreicht werden. Die Einstiege belegen die
+  Tests der Zeilen. Jede andere gesperrte Stelle prüft den Schalter in ihrem eigenen Rumpf. Ein
+  Helfer, der dort schreibt, wo sein Aufrufer will, hat immer eine eigene Zeile je Aufrufer; eine
+  Paketzeile deckt ihn nicht.
 - Einen zweiten Gurt im Netz gibt es nicht (F-3). Versagen die drei Riegel vor dem ersten Job einer
   Kopie (Datei des Ziels, Prüfung vor dem Start, Marke in `config/`; die ersten zwei kommen mit
   Stufe 2), gehen Mail und Push raus.

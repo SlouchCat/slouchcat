@@ -1,7 +1,7 @@
 # ADR 0056: Drei Umgebungen, Kandidat und Freigabe
 
 - Status: **angenommen** mit Frage 38 (28. November 2026). **Gebaut ist Stufe 1** auf dem Zweig
-  `claude/drei-umgebungen-stufe-1`: der Update-Kanal in Server und Updater-Begleiter, die Anhänge
+  `claude/drei-umgebungen-stufe-1` (28. und 29. November 2026): der Update-Kanal in Server und Updater-Begleiter, die Anhänge
   des Releases und die Anleitung ohne Versionsnummer. **Noch nicht gebaut** sind die Container und
   Skripte (Stufe 2) und der Release-Weg mit Kandidat, Zeiger und Freigabe-Lauf (Stufe 3); jede Stufe
   beginnt auf Marcos Wort.
