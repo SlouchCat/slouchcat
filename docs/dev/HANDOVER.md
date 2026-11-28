@@ -122,8 +122,9 @@ cd /mnt/Nerdcloud/NerdcloudDaten/06_KI/01_Slouchcat && git fetch origin && W=/tm
   Release-Notes, die erste Zeile («Slouchcat X.Y.Z») fällt als Betreff weg. Regel: **jede Anhebung
   von `info.version` in `api/openapi.yaml` wird beim Merge getaggt**, sonst zeigen
   `docs/INSTALLATION.md` und der Update-Hinweis auf einen Stand, den es nicht gibt. Vorher die
-  Versionsstellen prüfen (`deploy/.env.example`, `deploy/compose.yaml`, `deploy/README.md`,
-  `docs/INSTALLATION.md`, dieser Abschnitt). Den Tag pusht Marco selbst (der Auto-Modus einer
+  Versionsstellen prüfen (`deploy/.env.example`, `deploy/compose.yaml`, `deploy/compose.updater.yaml`
+  mit dem Standard-Tag des Updaters, dieser Abschnitt). `deploy/README.md` und `docs/INSTALLATION.md`
+  tragen seit Konzept 29 Stufe 1 keine Fassung mehr, weil sie die Dateien von «latest» holen. Den Tag pusht Marco selbst (der Auto-Modus einer
   Session legt keine öffentliche Oberfläche an).
 - **Übersetzungen nachziehen, vor jedem Release, auch vor einem Patch** (Konzept 22, Abschnitt 4.8;
   `docs/i18n/README.md`): Zwischen zwei Releases dürfen den zwanzig Sprachen ausser `de`, `de-DE` und

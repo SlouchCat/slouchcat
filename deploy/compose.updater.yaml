@@ -50,6 +50,9 @@ services:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Zurich}
+      # Test instances only (concept 29, ADR 0056): the same channel the server reads, so both read
+      # the same manifest. Never together with SLOUCHCAT_UPDATE_MANIFEST_URL: then it does not start.
+      SLOUCHCAT_UPDATE_CHANNEL: ${SLOUCHCAT_UPDATE_CHANNEL:-}
 
   slouchcat:
     depends_on:

@@ -77,6 +77,12 @@ services:
       # Empty = ignore X-Forwarded-For; "private" = RFC 1918, loopback and fc00::/7; or a CIDR list.
       # Set it to "private" when the https profile or another reverse proxy is in front (README).
       SLOUCHCAT_TRUSTED_PROXIES: ${SLOUCHCAT_TRUSTED_PROXIES:-}
+      # Test instances only (concept 29, ADR 0056 and ADR 0057); empty on a normal installation.
+      # Update channel (empty/stable or candidate), sandbox "Testbetrieb" (on, off or empty) and a
+      # name shown in the header. A value outside the allowed ones prevents the start.
+      SLOUCHCAT_UPDATE_CHANNEL: ${SLOUCHCAT_UPDATE_CHANNEL:-}
+      SLOUCHCAT_SANDBOX: ${SLOUCHCAT_SANDBOX:-}
+      SLOUCHCAT_INSTANCE_NAME: ${SLOUCHCAT_INSTANCE_NAME:-}
     # The healthcheck is defined in the image (slouchcat healthcheck).
 
   # Optional HTTPS front end (plan K-8): only started with --profile https.

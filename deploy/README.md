@@ -9,7 +9,7 @@ Slouchcat läuft als ein Container (Plan 3.7, ADR 0001 "Auslieferung"). Dieser O
 | `compose.yaml` | Standardbetrieb ohne GPU |
 | `compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml` | GPU-Overrides |
 | `compose.podcasts.yaml` | Freiwillig: legt nur den Podcast-Ordner schreibbar über `/media` (`PODCAST_DIR`, `PODCAST_TARGET`), damit der Server neue Folgen speichern kann (Konzept 19 Teil A, ADR 0029) |
-| `.env.example` | Vorlage für `.env` (Medienordner, Benutzer, Render-Gruppe, Zeitzone) |
+| `.env.example` | Vorlage für `.env` (Medienordner, Benutzer, Render-Gruppe, Zeitzone); am Release als `env.example` |
 | `licenses/FFMPEG-NOTICE.md` | GPL-Hinweis und schriftliches Quellcode-Angebot für ffmpeg, landet in `/licenses` |
 | `scripts/measure-healthy.sh` | Misst Zeit bis `healthy` und Leerlauf-RSS (DoD M0) |
 | `Taskfile.yml` | `task deploy:build`, `deploy:build:arm64`, `deploy:build:multi`, `deploy:binfmt`, `deploy:up`, `deploy:down`, `deploy:config` (prüft auch `compose.podcasts.yaml` und `demo/compose.yaml`), `deploy:healthy-time`, `deploy:healthy-time:arm64` |
@@ -119,8 +119,20 @@ docker compose ps             # Status "healthy" nach wenigen Sekunden
 ```
 
 Die Web-Oberfläche läuft auf <http://localhost:8096>. `compose.yaml` verweist auf
-`ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION}` (Standard `1.44.1`); das Image entsteht bei jedem
-Release (`.github/workflows/release.yml`, ADR 0001). Die Fassung ist bewusst festgenagelt: eine
+`ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION}` (als Standard die Fassung des Releases, zu dem die
+Datei gehört); das Image entsteht bei jedem Release (`.github/workflows/release.yml`, ADR 0001).
+Ohne Checkout des Repositorys holst du die Dateien vom neuesten Release; die Vorlage heisst dort
+`env.example`, weil GitHub Anhänge mit führendem Punkt umbenennt:
+
+```bash
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.yaml
+curl -fsSL -o .env https://github.com/SlouchCat/slouchcat/releases/latest/download/env.example
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/Caddyfile   # nur für das Profil https
+```
+
+Die übrigen Compose-Dateien (`compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml`,
+`compose.podcasts.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`) liegen unter derselben
+Adresse. Die heruntergeladene `.env` trägt schon die Fassung des Releases in `SLOUCHCAT_VERSION`. Die Fassung ist bewusst festgenagelt: eine
 Aktualisierung ist ein eigener Schritt (`SLOUCHCAT_VERSION` in `.env` ändern, dann
 `docker compose pull && docker compose up -d`), die Update-Prüfung sagt nur, dass es eine gibt.
 Diesen Schritt kann auf Knopfdruck der freiwillige Updater-Begleiter übernehmen (siehe
@@ -192,6 +204,9 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_PUSH_RELAY` | `https://push.slouchcat.com` | Ursprung der Push-Weiterleitung der Android-App (Konzept 27, ADR 0044): nur Schema und Name, beim Umzug mehrere durch Komma getrennt. Push-Adressen dieses Ursprungs bekommen Meldungen mit Satzgrösse 2700 Byte und höchstens 350 Zeichen Text; nur 410 löscht sie, jede andere Antwort wird wiederholt |
 | `SLOUCHCAT_UPDATE_MANIFEST_URL` | Release-Manifest auf GitHub | Quelle der Update-Prüfung (M8); ein anderer Wert gilt nur mit `--dev` (Tests mit Mock) |
 | `SLOUCHCAT_UPDATER_URL` | leer | Adresse des Updater-Begleiters im internen Docker-Netz, z. B. `http://slouchcat-updater:8099` (optional, Konzept 15, ADR 0024); setzt `compose.updater.yaml`. Leer: kein Begleiter, die Karte «Server» zeigt die Schritte für das Update von Hand |
+| `SLOUCHCAT_UPDATE_CHANNEL` | leer | Nur für Testinstanzen (Konzept 29, ADR 0056): leer oder `stable` = Release «latest», `candidate` = Kandidat vor der Freigabe. Lesen Server und Updater-Begleiter; ein anderer Wert verhindert den Start, im Begleiter auch zusammen mit `SLOUCHCAT_UPDATE_MANIFEST_URL` |
+| `SLOUCHCAT_SANDBOX` | leer | Nur für Testinstanzen (Konzept 29, ADR 0057): `on` = «Testbetrieb», nichts nach aussen (E-Mail, Push, Telegram), keine Änderung in Seerr, Radarr, Sonarr, keine Podcast-Downloads, kein Löschen von Dateien der Bibliothek. Nur `on`, `off` oder leer, sonst kein Start; mit `config/sandbox-required` startet der Server nur mit `on` |
+| `SLOUCHCAT_INSTANCE_NAME` | leer | Nur für Testinstanzen (Konzept 29): höchstens 20 Zeichen, als Marke in der Kopfzeile und vor dem Seitentitel |
 | `SLOUCHCAT_TEST_UPDATER_DIR` | leer (`/run/slouchcat-updater`) | Anderer geteilter Ordner des Updaters (`token`, `state.json`, `server.json`); gilt nur mit `--dev` (Tests), sonst Warnung im Log |
 | `SLOUCHCAT_TELEGRAM_BASE_URL` | leer | Basis-URL eines Telegram-Mocks; gilt nur mit `--dev` (Tests) |
 | `SLOUCHCAT_TEST_SPOTLIGHT_REFRESH_GAP` | leer (eine Minute) | Kürzere Sperre zwischen zwei manuellen Spotlight-Abrufen, z. B. `2s`; gilt nur mit `--dev` (e2e-Suite), sonst Warnung im Log und die Minute bleibt |

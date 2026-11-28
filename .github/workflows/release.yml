@@ -272,10 +272,14 @@ jobs:
           flags=(--latest=false)
           if [ "$LATEST" = true ]; then flags=(--latest); fi
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          # GitHub renames assets with a leading period, so .env.example travels as env.example.
+          cp deploy/.env.example env.example
           gh release create "${GITHUB_REF_NAME}" \
             --title "Slouchcat $VERSION" \
             --notes-file release-notes.md \
             "${flags[@]}" \
             manifest.json \
             deploy/compose*.yaml \
+            deploy/Caddyfile \
+            env.example \
             deploy/licenses/FFMPEG-NOTICE.md
