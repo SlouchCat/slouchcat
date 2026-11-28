@@ -29,6 +29,7 @@ function la02Detail(s) {
     <dt>Aktualisieren</dt><dd>${s.interval ? `alle ${s.interval} Stunden` : 'nur von Hand'}</dd>
     <dt>Neue Sender sofort anbieten</dt><dd>${s.offerNew ? 'an' : 'aus (Werksvorgabe an; neue Sender kommen inaktiv mit Filter «Neu»)'}</dd>
     <dt>Gruppen</dt><dd>${s.groups}</dd><dt>Verschwundene Sender</dt><dd>${s.gone}</dd>
+    <dt>Vorladen für Sender dieser Quelle</dt><dd>${s.preloadEnabled ? 'an' : 'aus (Werksvorgabe aus; eine neue Quelle lädt nicht vor, bevor du sie dafür vorsiehst)'}</dd>
     <dt>Feste Ziele im Heimnetz</dt><dd>${la02Targets(s) ? `${la02Targets(s)} (bestätigt, protokolliert)` : 'keine'}</dd></dl>
     <h3 class="la02-h3">Letzte Läufe</h3>
     ${runs.length ? `<ul class="feed">${runs.map(([id, t, r, n, c, g, note]) => `<li><time>${fmt.day(t)} ${fmt.time(t)}</time><span><span class="dot ${res[r][0]}"></span> ${res[r][1]}${r === 'ok' ? ` · ${n} neu · ${c} geändert · ${g} verschwunden` : ''}${note ? ` · ${esc(note)}` : ''} · <a class="lnk" href="#/admin/live/sources/${s.id}/import/${id}" data-fid="la02:run:${id}">Details</a></span></li>`).join('')}</ul>` : '<p class="muted">Noch keine Läufe. Einzelströme werden nicht importiert.</p>'}
@@ -46,9 +47,10 @@ function la02Row(s) {
     <td data-l="Sender">${fmt.num(s.active)} aktiv / ${fmt.num(s.total)}</td>
     <td data-l="Letzte Aktualisierung">${la02Last(s)}</td>
     <td data-l="Nächste">${la02Next(s)}</td>
+    <td data-l="Vorladen"><span class="chip ${s.preloadEnabled ? 'ok' : ''}">${s.preloadEnabled ? 'an' : 'aus'}</span></td>
     <td data-l="Feste Ziele">${la02Targets(s) ? `<span class="chip blue">${icon('home2', 14)}${la02Targets(s)} feste Ziele im Heimnetz</span>` : '<span class="muted">–</span>'}</td>
     <td class="end"><div class="ta">${s.kind === 'single' ? '' : `<button type="button" class="btn quiet" data-act="la02Refresh" data-id="${s.id}" data-fid="la02:ref:${s.id}" ${LA02.busy[s.id] ? 'disabled' : ''}>${icon('refresh', 16)}Jetzt aktualisieren</button>`}<button type="button" class="btn quiet" data-act="la02Test" data-id="${s.id}" data-fid="la02:test:${s.id}">Testen</button>${menu}</div></td></tr>
-    ${open ? `<tr class="sub"><td colspan="7">${la02Detail(s)}</td></tr>` : ''}`;
+    ${open ? `<tr class="sub"><td colspan="8">${la02Detail(s)}</td></tr>` : ''}`;
 }
 
 route('/admin/live/sources', () => {
@@ -63,7 +65,7 @@ route('/admin/live/sources', () => {
   else {
     const failed = list.filter((s) => !s.lastOk);
     html = (failed.length ? notice('warn', `Import «${esc(failed[0].name)}» fehlgeschlagen (${esc(failed[0].lastError)}).`, 'Die bisherige Liste bleibt aktiv. Nächster Versuch ' + la02Next(failed[0]) + '.', `<a class="btn secondary" href="#/admin/live/sources/${failed[0].id}/import/${LIVE.importRuns[failed[0].id][0][0]}" data-fid="la02:failrun">Letzten Import ansehen</a>`) : '')
-      + `<div class="tblw la02"><table class="tbl"><thead><tr><th>Name</th><th>Art</th><th>Sender</th><th>Letzte Aktualisierung</th><th>Nächste</th><th>Feste Ziele</th><th class="end"><span class="vh">Aktionen</span></th></tr></thead><tbody>${list.map(la02Row).join('')}</tbody></table></div>
+      + `<div class="tblw la02"><table class="tbl"><thead><tr><th>Name</th><th>Art</th><th>Sender</th><th>Letzte Aktualisierung</th><th>Nächste</th><th>Vorladen</th><th>Feste Ziele</th><th class="end"><span class="vh">Aktionen</span></th></tr></thead><tbody>${list.map(la02Row).join('')}</tbody></table></div>
       <p class="muted la02-foot">${fmt.num(list.reduce((a, s) => a + s.active, 0))} aktive Sender aus ${list.length} Quellen. Eigene Namen, Logos, Gruppen, Nummern, Favoriten, Zuordnungen und geplante Aufnahmen bleiben bei jeder Aktualisierung erhalten.</p>`;
   }
   return { type: 'admin', area: 'livetv', page: 'sources', title: 'Quellen', intro: 'Senderlisten und Streams, aus denen Slouchcat die Sender bildet. Nur der Server-Admin trägt Quellen ein.',

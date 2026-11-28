@@ -10,10 +10,10 @@
 /* ---------- mockup states: all in the core (LIVE_SIM.flags(), bar «Zustände»); VB only reads them ---------- */
 /** web player: no selectable subtitles until stage E (14 4.10); the button is greyed out (aria-disabled, focusable) */
 const VB_SUB_LATER = LU.SUBS_TX.browser;
-const vbSubBtn = (fid, c) => { const t = c && !(c.subs || []).length ? LU.SUBS_TX.none : c && c.subs.every(LU.isTeletext) ? LU.SUBS_TX.teletext : `${LU.SUBS_TX.later}. ${LU.SUBS_TX.browser}`; return `<button type="button" class="vbp-ib" aria-disabled="true" data-t="${esc(t)}" data-fid="${fid}" aria-label="Untertitel: ${esc(t)}">${icon('vbSub', 22)}<span class="vbp-tip" aria-hidden="true">${esc(t)}</span></button>`; };
+const vbSubBtn = (fid, c) => { const t = (LU.sepNote(c) ? LU.sepNote(c) + ' ' : '') + (c && !(c.subs || []).length ? LU.SUBS_TX.none : c && c.subs.every(LU.isTeletext) ? LU.SUBS_TX.teletext : `${LU.SUBS_TX.later}. ${LU.SUBS_TX.browser}`); return `<button type="button" class="vbp-ib" aria-disabled="true" data-t="${esc(t)}" data-fid="${fid}" aria-label="Untertitel: ${esc(t)}">${icon('vbSub', 22)}<span class="vbp-tip" aria-hidden="true">${esc(t)}</span></button>`; };
 const VB = {
   get quotaFull() { return SIM.quota().full; },
-  get perr() { const f = SIM.flags().fault; return ['limit', 'notPlayable', 'busy', 'busyPerm', 'stall'].includes(f) ? f : ''; },
+  get perr() { const f = SIM.flags().fault; return ['limit', 'notPlayable', 'busy', 'stall'].includes(f) ? f : ''; },
   get fallback() { return SIM.flags().fault === 'fallback'; },
   get slow() { return SIM.flags().fault === 'slow'; },
   get many() { return SIM.flags().many; },
@@ -571,7 +571,6 @@ function vbpErrHtml(kind, c) {
     limit: ['Auf deinem Konto laufen schon 3 Wiedergaben gleichzeitig.', 'Beende eine andere Wiedergabe und versuche es dann nochmals.', ['back']],
     notPlayable: ['Dieser Sender lässt sich auf diesem Gerät nicht abspielen.', '', ['other']],
     busy: ['Der Server ist gerade ausgelastet. Versuche es gleich nochmals.', '', ['retry']],
-    busyPerm: [LU.PLAYER_ERR.busyPerm(c), '', ['retry']],
     noConvert: [LU.PLAYER_ERR.noConvert(c), '', ['other']],
   }[kind];
   const B = { retry: ['vbpRetry', 'Erneut versuchen', 'refresh'], other: ['vbpOther', 'Anderer Sender', 'list'], back: ['vbpLeave', 'Zurück', 'arrowL'] };

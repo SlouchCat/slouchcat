@@ -56,21 +56,23 @@ function admInputs() {
   });
   return LIVE.inputs;
 }
-/** «100 GB ≈ 27.8 h HD»: hours of recordings at a bitrate (Mbit/s; 8 Mbit/s = 3.6 GB per hour) */
+/** «20 GB ≈ 5.5 h HD»: hours of recordings at a bitrate (Mbit/s; 8 Mbit/s = 3.6 GB per hour) */
 const admHours = (gb, mbit) => Math.round(gb / ((mbit || 8) * 3600 / 8 / 1000) * 10) / 10;
 /** reason of a deferred permanent channel without the leading «Konnte nicht starten:» (04 T-17: deferred only when it cannot start) */
 const admDefWhy = (n) => String((n && n.deferredReason) || '').replace(/^Konnte nicht starten:\s*/i, '');
 /** short cause («Obergrenze der Eingangsströme erreicht») and the number of attempts (15 0.1: 2 attempts for 3sat) */
 const admDefCause = (n) => admDefWhy(n).replace(/\s*\(.*$/, '').replace(/\.$/, '') || 'Ursache unbekannt';
+/** E-28-30 (a): a permanent channel without consumer yields to a viewer or a recording («Platz für einen Zuschauer» / «Platz für eine Aufnahme») */
+const admYield = (n) => (n && n.yieldFor ? (n.yieldFor === 'recording' ? 'Platz für eine Aufnahme' : 'Platz für einen Zuschauer') : null);
 const admDefTries = (n) => (n && n.attempts) || 2;
 /** «zurückgestellt: konnte nicht starten: Obergrenze … erreicht (2 Versuche)», same wording on LA-01, LA-09, LA-12, LA-13 */
-const admDefText = (n) => `zurückgestellt: konnte nicht starten: ${admDefCause(n)} (${admDefTries(n)} Versuche)`;
+const admDefText = (n) => (admYield(n) ? `zurückgestellt: ${admYield(n)}` : `zurückgestellt: konnte nicht starten: ${admDefCause(n)} (${admDefTries(n)} Versuche)`);
 /** permanent and scheduled inputs occupy more than half of the inputs (15 3.9, 04 8.2): warning on LA-01, LA-09, LA-12 */
 function admPermLoad() {
   const inp = admInputs().filter((n) => n.state !== 'deferred' && n.reasons.some((r) => r === 'permanent' || r === 'schedule'));
   const max = LIVE.limits.inputs; return inp.length > max / 2 ? { n: inp.length, max } : null;
 }
-const admPermText = (p) => `Dauerhaft und nach Zeitplan empfangene Sender belegen ${p.n} von ${p.max} Eingängen. Neue Zuschauer können abgewiesen werden, weil ein laufender Dauersender nicht weicht.`;
+const admPermText = (p) => `Dauerhaft und nach Zeitplan empfangene Sender belegen ${p.n} von ${p.max} Eingängen. Ein Dauersender ohne Zuschauer und ohne Aufnahme weicht, wenn ein Zuschauer oder eine Aufnahme sonst keinen Platz bekäme; er kommt von selbst wieder.`;
 /* resting precautionary reception per source (04 T-17, 5.3; 15 Grundsatz 3): runtime behaviour, no setting.
    Pattern A: the source refuses a further connection; pattern B: it drops the older one (one-stream mode).
    Periods 30 minutes, 6 hours, 24 hours (n-th time). */
@@ -95,7 +97,7 @@ const ADM_NOCONTAIN = 'Eindämmung nicht verfügbar: Umwandlung für Live-TV aus
 function admNoContain() {
   if (!SIM.flags().noContain) return '';
   const names = LIVE.channels.filter((c) => LU.NEEDS_CONVERT.has(c.id)).map((c) => c.name).join(', ') || 'keine';
-  return notice('bad', ADM_NOCONTAIN, `Der Server kann FFmpeg auf diesem Host nicht in eine Sperre setzen (Landlock und Filter für Systemaufrufe). Deshalb laufen für Live-TV keine Umwandlung und keine Probe über FFmpeg. Der Direktweg bleibt: Sender, die ein Gerät im Original abspielt, laufen weiter. Sender, die eine Umwandlung brauchen (hier: ${esc(names)}), spielen nicht. Einen Schalter «Trotzdem erlauben» gibt es nicht; ob es ihn geben soll, ist die offene Frage F-1 in Kapitel 12 (Sicherheit).`);
+  return notice('bad', ADM_NOCONTAIN, `Der Server kann FFmpeg auf diesem Host nicht in eine Sperre setzen (Landlock und Filter für Systemaufrufe). Deshalb laufen für Live-TV keine Umwandlung und keine Probe über FFmpeg. Der Direktweg bleibt: Sender, die ein Gerät im Original abspielt, laufen weiter. Sender, die eine Umwandlung brauchen (hier: ${esc(names)}), spielen nicht. Einen Schalter «Trotzdem erlauben» gibt es nicht (entschieden am 28. November 2026, E-28-04).`);
 }
 
 /* ---------- mockup states of the administration (bar «Zustände» → Verwaltung) ----------

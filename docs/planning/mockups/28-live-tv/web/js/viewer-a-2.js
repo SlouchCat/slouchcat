@@ -158,8 +158,8 @@ route('/settings/profiles', () => {
     <div class="va-sw"><div class="va-swt"><b id="pf-req-l">Darf Titel anfordern</b><span id="pf-req-h">Wünsche über Seerr stellen.</span></div><button type="button" class="sw" role="switch" aria-checked="${d.v.req}" aria-labelledby="pf-req-l" aria-describedby="pf-req-h" data-act="vaPfTog" data-key="req" data-pid="${sel}" data-fid="pf:${sel}:req"></button></div>
     ${band('va-pf-live:' + sel, 'Live-TV', `<span>${esc(summary)}</span>`, `<div class="va-pflive">${live}</div>`, { viewer: true, icon: 'live' })}
     ${dirty ? `<div class="savebar" role="group" aria-label="Änderungen"><span class="grow">Ungespeicherte Änderungen für ${esc(d.v.name || pr.name)}</span><button type="button" class="btn secondary" data-act="vaPfReset" data-pid="${sel}" data-fid="pf:reset">Verwerfen</button><button type="button" class="btn primary" data-act="vaPfSave" data-pid="${sel}" data-fid="pf:save">${icon('check', 18)}Speichern</button></div>` : ''}</div>`;
-  /* LS-14 is reached from here; without own «Aufnahmen» only in variant E-28-42 (a) (mockup state a12, A-12, 14 3.14) */
-  const kids = SIM.rights().recordings || SIM.flags().a12 ? SIM.childProfiles().filter((k) => SIM.rights(k.id).recordings && SIM.recordings(k.id).length) : [];
+  /* LS-14 is reached from here; the primary profile reaches it without own «Aufnahmen» (decided 28 Nov 2026, E-28-42 (a), A-12, 14 3.14) */
+  const kids = SIM.rights().recordings || SIM.profile().primary ? SIM.childProfiles().filter((k) => SIM.rights(k.id).recordings && SIM.recordings(k.id).length) : [];
   const kidsLink = kids.length ? `<a class="vb-link" href="#/live/recordings/profiles" data-fid="pf:kids">${icon('users', 20)}<span class="grow"><b>Aufnahmen meiner Profile</b><span class="muted"> · ${esc(kids.map((k) => k.name).join(', '))}</span></span>${icon('chevR', 18)}</a>` : '';
   return frame(tabs + form + kidsLink);
 });
@@ -246,6 +246,7 @@ function vaInboxItems() {
       else if (x.state === 'rejected') out.push(Object.assign(base, { id: 'n-' + x.id, t: x.start, ic: 'alert', title: `Aufnahme nicht möglich: ${x.title}`, line: LU.REASON[x.reason] || '' }));
     });
   }
+  SIM.notices().filter((n) => n.kind === 'recDeletedByMain' || n.kind === 'pinChanged').forEach((n, k) => out.push({ id: 'n-msg-' + n.kind + k, t: n.at, ic: n.kind === 'pinChanged' ? 'key' : 'record', unread: true, title: n.text, line: n.kind === 'pinChanged' ? 'Deine Sitzungen auf anderen Geräten sind beendet. Melde dich dort mit der neuen PIN an.' : 'Das Hauptprofil darf Aufnahmen von Profilen mit Altersgrenze löschen.', href: n.href || '#/notifications' }));
   return out.sort((a, b) => b.t - a.t);
 }
 route('/notifications', () => {

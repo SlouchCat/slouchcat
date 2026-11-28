@@ -17,7 +17,7 @@
   /* ---------- account and profiles ---------- */
   const account = {
     id: 'acc-keller', name: 'Familie Keller', email: 'familie.keller@example.ch',
-    quotaGB: 200, usedGB: 142, // start value at 20:41; LIVE_SIM.usage() computes it from the recordings
+    quotaGB: 200, usedGB: 142, // factory default is 20 GB (E-28-39); this account was raised by the server admin to 200 GB. Start value at 20:41; LIVE_SIM.usage() computes it from the recordings
     rights: { liveTv: true, recordings: true, timeshift: true }, // cap set by the server admin (LA-22)
   };
   const profiles = [
@@ -47,13 +47,13 @@
   /* ---------- sources (administration) ---------- */
   const sources = [
     { id: 'src-kabel', name: 'Kabelanbieter Schweiz', kind: 'm3u-url', address: 'https://iptv.example.net/playlist.m3u8?token=••••', host: 'iptv.example.net',
-      active: 398, total: 412, groups: 14, gone: 1, interval: 24, last: at(0, '06:00'), lastOk: true, next: at(1, '06:00'), state: 'ok', localNet: false, offerNew: false },
+      active: 398, total: 412, groups: 14, gone: 1, interval: 24, last: at(0, '06:00'), lastOk: true, next: at(1, '06:00'), state: 'ok', localNet: false, offerNew: false, preloadEnabled: true },
     { id: 'src-xtream', name: 'Xtream Beispielanbieter', kind: 'xtream', address: 'http://xtream.example.com:8080', host: 'xtream.example.com', user: 'demo',
-      active: 120, total: 9874, groups: 212, gone: 0, interval: 12, last: at(0, '05:00'), lastOk: false, lastError: 'Server antwortet 503', next: at(0, '17:00'), state: 'warn', localNet: false, offerNew: false },
+      active: 120, total: 9874, groups: 212, gone: 0, interval: 12, last: at(0, '05:00'), lastOk: false, lastError: 'Server antwortet 503', next: at(0, '17:00'), state: 'warn', localNet: false, offerNew: false, preloadEnabled: false },
     { id: 'src-region', name: 'Senderliste Region', kind: 'm3u-file', file: 'senderliste-region.m3u', fileSize: '1.2 MB', uploaded: at(-8, '14:20'),
-      active: 64, total: 66, groups: 3, gone: 0, interval: 0, last: at(-8, '14:20'), lastOk: true, next: null, state: 'ok', localNet: false, offerNew: false },
+      active: 64, total: 66, groups: 3, gone: 0, interval: 0, last: at(-8, '14:20'), lastOk: true, next: null, state: 'ok', localNet: false, offerNew: false, preloadEnabled: false },
     { id: 'src-mc', name: 'Heimnetz Multicast', kind: 'single', streams: ['udp://@239.10.0.1:5000', 'udp://@239.10.0.2:5000'],
-      active: 2, total: 2, groups: 0, gone: 0, interval: 0, last: null, lastOk: true, next: null, state: 'ok', localNet: true, fixedTargets: 2, offerNew: false },
+      active: 2, total: 2, groups: 0, gone: 0, interval: 0, last: null, lastOk: true, next: null, state: 'ok', localNet: true, fixedTargets: 2, offerNew: false, preloadEnabled: false },
   ];
   /* import runs per source: [runId, at, result, new, changed, gone, note] */
   const importRuns = {
@@ -97,7 +97,7 @@
     ch('rsila1', 5, 'RSI LA 1', 'CH', ['it'], ['ch'], 'Vollprogramm', { audio: ['Italienisch (AAC Stereo)'], epgKey: 'RSILa1.ch' }),
     ch('telezueri', 7, 'TeleZüri', 'CH', ['de'], ['ch', 'regional'], 'Regional', { epg: 'none', epgKey: null, bitrate: 4.0, video: 'H.264 · 1280 × 720 · 50 Bilder/s', sources: [{ source: 'src-region', name: 'TeleZueri', url: 'https://region.example.net/tz/••••.m3u8', state: 'ok' }] }),
     ch('daserste', 10, 'Das Erste', 'DE', ['de'], ['de', 'full'], 'Vollprogramm', { reception: 'schedule', schedule: 'Abends', subs: ['Deutsch (Videotext)'], favCount: 7 }),
-    ch('zdf', 11, 'ZDF', 'DE', ['de'], ['de', 'full'], 'Vollprogramm', { subs: ['Deutsch (DVB)'], sources: [{ source: 'src-kabel', name: 'ZDF HD', url: 'https://iptv.example.net/live/••••/zdf.m3u8', state: 'ok' }, XT('zdf')], favCount: 8 }),
+    ch('zdf', 11, 'ZDF', 'DE', ['de'], ['de', 'full'], 'Vollprogramm', { subs: ['Deutsch (DVB)'], sepTracks: ['Untertitel'], sources: [{ source: 'src-kabel', name: 'ZDF HD', url: 'https://iptv.example.net/live/••••/zdf.m3u8', state: 'ok' }, XT('zdf')], favCount: 8 }),
     ch('3sat', 12, '3sat', 'DE', ['de'], ['de', 'culture'], 'Kultur', { reception: 'permanent' }),
     ch('arte', 13, 'arte', 'DE', ['de', 'fr'], ['de', 'culture'], 'Kultur', { audio: ['Deutsch (AAC Stereo)', 'Französisch (AAC Stereo)'], favCount: 4 }),
     ch('zdfneo', 14, 'ZDFneo', 'DE', ['de'], ['de'], 'Unterhaltung'),
@@ -315,9 +315,10 @@
     { ch: 'zdf', source: 'src-kabel', backup: 0, state: 'running', reasons: ['viewer'], since: at(0, '20:14'), viewers: 1, recordings: 0, bitrate: 8.3, transcode: '1 umgewandelt (Hardware QSV)', buffer: '11 MB', timeshift: '0.9 GB (1 Puffer)', recGB: 0, errors: null },
     { ch: 'srfinfo', source: 'src-kabel', backup: 0, state: 'running', reasons: ['preload'], since: at(0, '20:36'), viewers: 0, recordings: 0, bitrate: 5.2, transcode: '–', buffer: '9 MB', timeshift: '–', recGB: 0, errors: null },
     { ch: 'daserste', source: 'src-kabel', backup: 0, state: 'running', reasons: ['schedule'], schedule: 'Abends', since: at(0, '18:00'), viewers: 0, recordings: 0, bitrate: 8.0, transcode: '–', buffer: '12 MB', timeshift: '–', recGB: 0, errors: null },
-    /* RG-02 (Vorgabe): a running permanent channel never yields to a viewer. «zurückgestellt» only when it cannot
-       start: here the server started at 18:02 with more permanent channels than places (upper limit 8 inputs). */
-    { ch: '3sat', source: 'src-kabel', backup: 0, state: 'deferred', reasons: ['permanent'], since: at(0, '18:02'), viewers: 0, recordings: 0, bitrate: 0, transcode: '–', buffer: '0 MB', timeshift: '–', recGB: 0, errors: null, deferredReason: 'Konnte nicht starten: Obergrenze der Eingangsströme erreicht (beim Hochfahren mehr Dauersender eingestellt als Plätze).' },
+    /* decided 28 Nov 2026 (E-28-30 (a)): a running permanent channel WITHOUT consumer yields when a viewer or a recording would
+       get no place; it comes back by itself. Order of yielding: preloaded, «automatic», in grace period, then permanent without consumer.
+       A permanent channel WITH a consumer never yields. yieldFor: 'viewer' | 'recording'. */
+    { ch: '3sat', source: 'src-kabel', backup: 0, state: 'deferred', yieldFor: 'viewer', reasons: ['permanent'], since: at(0, '20:36'), viewers: 0, recordings: 0, bitrate: 0, transcode: '–', buffer: '0 MB', timeshift: '–', recGB: 0, errors: null, deferredReason: 'Platz für einen Zuschauer' },
     { ch: 'zdfinfo', source: 'src-xtream', backup: 2, state: 'reconnecting', attempt: [3, 5], reasons: ['viewer'], since: at(0, '20:12'), viewers: 0, recordings: 0, bitrate: 0, transcode: '–', buffer: '0 MB', timeshift: '–', recGB: 0, errors: 'alle Quellen fehlgeschlagen' },
   ];
   /* consumers of the inputs (LA-12 expanded): no titles, recordings only with the account */
@@ -360,9 +361,9 @@
   /* accounts for the admin (LA-16, LA-22): no titles, no profiles */
   const accounts = [
     { email: 'familie.keller@example.ch', quotaGB: 200, usedGB: 142, count: 31, plannedGB: 21, rights: { liveTv: true, recordings: true, timeshift: true } },
-    { email: 'grosseltern@example.ch', quotaGB: 100, usedGB: 12, count: 4, plannedGB: 3, rights: { liveTv: true, recordings: true, timeshift: true } },
-    { email: 'wg-langstrasse@example.ch', quotaGB: 100, usedGB: 97, count: 22, plannedGB: 9, rights: { liveTv: true, recordings: true, timeshift: false } },
-    { email: 'admin@example.ch', quotaGB: 100, usedGB: 0, count: 0, plannedGB: 0, rights: { liveTv: true, recordings: true, timeshift: true } },
+    { email: 'grosseltern@example.ch', quotaGB: 20, usedGB: 12, count: 4, plannedGB: 3, rights: { liveTv: true, recordings: true, timeshift: true } },
+    { email: 'wg-langstrasse@example.ch', quotaGB: 20, usedGB: 18.4, count: 4, plannedGB: 3, rights: { liveTv: true, recordings: true, timeshift: false } },
+    { email: 'admin@example.ch', quotaGB: 20, usedGB: 0, count: 0, plannedGB: 0, rights: { liveTv: true, recordings: true, timeshift: true } },
   ];
   /* upper limits of the inputs (15 Fassung 2, `04` 14.1): 8 inputs at once, 4 preloaded */
   const limits = { inputs: 8, preloaded: 4 };
@@ -372,7 +373,7 @@
     reception: { default: 'ondemand', neighbours: 1, keepHot: 3, favourites: true, stopAfterS: 60, recLeadS: 30 },
     schedules: [{ id: 'sch-abends', name: 'Abends', times: 'Mo–Fr 18:00–23:30, Sa–So 10:00–24:00', channels: ['daserste', 'zdf', 'srf1'] }],
     epg: { previewDays: 7 },
-    limits: { recTotal: null, reserveRec: 20, reserveTs: 5, reserveBufPct: 10, defaultQuotaGB: 100 },
+    limits: { recTotal: null, reserveRec: 20, reserveTs: 5, reserveBufPct: 10, defaultQuotaGB: 20 },
   };
   const resources = { cpu: 31, gpu: 12, ramGB: 2.1, bandIn: 38.4, bandOut: 22.1, transcodes: 2, viewers: 4, recRunning: 2, recPlanned24h: 23, recMaxParallel: 4 };
 

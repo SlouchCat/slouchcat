@@ -68,8 +68,8 @@ function aaAttention() {
   LIVE.sources.filter((s) => !s.lastOk).forEach((s) => L.push({ k: 'warn', t: s.last, text: `Import «${esc(s.name)}» fehlgeschlagen (${esc(s.lastError)}). Die bisherige Liste bleibt aktiv.`, href: `#/admin/live/sources/${s.id}/import/${(LIVE.importRuns[s.id] || [[]])[0][0]}`, fid: 'att:src:' + s.id }));
   /* Eindämmung von FFmpeg fehlt (Mockup-Zustand, 04 T-27, 12 F-1) */
   if (SIM.flags().noContain) L.push({ k: 'bad', t: SIM.now(), text: `${ADM_NOCONTAIN}. Sender, die eine Umwandlung brauchen, spielen nicht.`, href: '#/admin/live/diagnostics', fid: 'att:nocontain' });
-  /* zurückgestellte Dauersender (04 T-17): nur, wenn sie nicht starten konnten; ein laufender Dauersender weicht nie */
-  LIVE.inputs.filter((n) => n.state === 'deferred').forEach((n) => { const c = SIM.channel(n.ch); L.push({ k: 'warn', t: n.since, text: `${esc(c.name)} (${aaRecName(c.reception)}) konnte um ${fmt.time(n.since)} nicht starten: ${esc(admDefCause(n))} (${admDefTries(n)} Versuche). Slouchcat startet ihn, sobald die Zulassung 60 Sekunden lang gelänge.`, href: '#/admin/live/streams', fid: 'att:def:' + n.ch }); });
+  /* zurückgestellte Dauersender: weichen einem Abnehmer (E-28-30 (a)) oder konnten nicht starten (04 T-17) */
+  LIVE.inputs.filter((n) => n.state === 'deferred').forEach((n) => { const c = SIM.channel(n.ch); L.push({ k: 'warn', t: n.since, text: admYield(n) ? `${esc(c.name)} (${aaRecName(c.reception)}) ist seit ${fmt.time(n.since)} zurückgestellt: ${esc(admYield(n))}. Niemand schaut ihn und keine Aufnahme läuft darauf. Er kommt von selbst wieder, sobald Platz ist.` : `${esc(c.name)} (${aaRecName(c.reception)}) konnte um ${fmt.time(n.since)} nicht starten: ${esc(admDefCause(n))} (${admDefTries(n)} Versuche). Slouchcat startet ihn, sobald die Zulassung 60 Sekunden lang gelänge.`, href: '#/admin/live/streams', fid: 'att:def:' + n.ch }); });
   /* Dauersender belegen mehr als die Hälfte der Eingänge (15 3.1, 04 8.2) */
   if (!aaEmpty()) { const pl = admPermLoad(); if (pl) L.push({ k: 'warn', t: SIM.now(), text: admPermText(pl), href: '#/admin/live/reception?tab=overrides', fid: 'att:permload' }); }
   /* vorsorglicher Empfang ruht (Laufzeitregel, keine Einstellung) */
@@ -115,7 +115,7 @@ function aaOverview() {
   const dash = '–';
   const stats = `<div class="stats" style="--n:3">${aaStat('Zustand', empty ? 'Keine Quelle' : st[0], empty ? 'Füge eine Quelle hinzu' : st[2], { cls: empty ? 'bad' : st[1], href: '#/admin/live/diagnostics', fid: 'la01:s-state' })}
     ${aaStat('Sender', empty ? dash : fmt.num(c.active) + ' aktiv', empty ? '' : `${fmt.num(c.available)} verfügbar · ${fmt.num(c.unavailable)} nicht verfügbar`, { href: '#/admin/live/channels?tab=channels', fid: 'la01:s-ch', cls: c.unavailable ? '' : '' })}
-    ${aaStat('Eingänge', empty ? dash : `${I.n} von ${I.max}`, empty ? '' : `davon ${I.perm} dauerhaft · ${I.pre} vorgeladen · ${I.sch} nach Zeitplan · ${I.def} zurückgestellt${I.def ? ' (konnte nicht starten)' : ''}`, { href: '#/admin/live/streams', fid: 'la01:s-in' })}
+    ${aaStat('Eingänge', empty ? dash : `${I.n} von ${I.max}`, empty ? '' : `davon ${I.perm} dauerhaft · ${I.pre} vorgeladen · ${I.sch} nach Zeitplan · ${I.def} zurückgestellt${I.def ? ' (weicht einem Abnehmer oder konnte nicht starten)' : ''}`, { href: '#/admin/live/streams', fid: 'la01:s-in' })}
     ${aaStat('Zuschauer', empty ? dash : vs.length, empty ? '' : `Umwandlungen: ${trans}`, { href: '#/admin/live/streams', fid: 'la01:s-vi' })}
     ${aaStat('Aufnahmen', empty ? dash : run + ' laufen', empty ? '' : `${R.recPlanned24h} geplant (nächste 24 h)`, { href: '#/admin/live/storage?tab=dvr', fid: 'la01:s-rec' })}
     ${aaStat('Bandbreite', empty ? dash : `ein ${fmt.dec(R.bandIn, 1, 1)} Mbit/s`, empty ? '' : `aus ${fmt.dec(bandOut, 1, 1)} Mbit/s`, { href: '#/admin/live/streams', fid: 'la01:s-bw' })}
@@ -161,7 +161,11 @@ const AA_OUT = [['auto', 'Automatisch aus den Eingaben'], ['ok', 'Erfolg'], ['au
 const AA_V3 = 'Mit dieser Freigabe darf Slouchcat für diese Quelle genau diese Ziele in deinem Heimnetz aufrufen. Gib nur Geräte frei, die du kennst. Andere Quellen und andere Teile von Slouchcat bleiben vom Heimnetz getrennt.';
 const AA_PORTS = { https: 443, http: 80, rtsp: 554, rtmp: 1935 };
 /* Hinweis V-7 (15 Abschnitt 5) unter den Einstellungen der Quelle, mit Link auf LA-09; eine Einstellung je Quelle gibt es nicht */
-const AA_V7 = '<p class="muted aa-small">Eine Einstellung für Vorladen oder Verbindungen je Quelle gibt es nicht. Zugang mit nur einer Verbindung? Dann schalte das Vorladen in <a class="lnk" href="#/admin/live/reception?tab=strategy" data-fid="la03:v7">«Empfang»</a> aus: Es gilt für alle Quellen. Slouchcat zählt keine Verbindungen und kennt keine Anbieterlimits.</p>';
+const AA_V7 = '<p class="muted aa-small">Eine Zahl oder ein Limit für Verbindungen je Quelle gibt es nicht. Slouchcat zählt keine Verbindungen und kennt keine Anbieterlimits; wie viele dein Anbieter erlaubt, musst du selbst im Blick behalten. Die Obergrenzen für das Vorladen stehen unter <a class="lnk" href="#/admin/live/reception?tab=strategy" data-fid="la03:v7">«Empfang»</a>.</p>';
+/** Schalter je Quelle (entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b)); gilt für Vorladen und «automatisch», nie für «Permanent», «Zeitplan», Zuschauer und Aufnahmen */
+function aaPreloadFields(d) {
+  return `<div class="srow"><div class="st"><b>Vorladen für Sender dieser Quelle</b><span>Ab Werk aus. An: Slouchcat darf Nachbarsender und oft genutzte Sender dieser Quelle vorsorglich öffnen. Zugänge mit nur einer Verbindung lässt du aus. Der Schalter gilt nicht für Sender mit der Empfangsart «Permanent» oder «Zeitplan» und nicht für Zuschauer und Aufnahmen.</span></div><div class="sc">${sw('ui.draft.src.preload', 'Vorladen für Sender dieser Quelle')}<span>${d.preload ? 'an' : 'aus'}</span></div></div>`;
+}
 /** eine Adresse nur als Schema · Host · Port (15 Grundsatz 5): nie Pfad, Abfrage oder Zugangsdaten, auch nicht maskiert */
 function aaSHP(u) {
   const m = String(u || '').trim().match(/^([a-z][a-z0-9+.-]*):\/\/(?:[^@/]*@)?@?(\[[^\]]+\]|[^:/?#]+)(?::(\d+))?/i);
@@ -177,7 +181,7 @@ const aaIsPrivate = (h) => /^(10\.|192\.168\.|127\.|172\.(1[6-9]|2\d|3[01])\.|lo
 const aaTargetsOf = (s) => (s.targets ? aaClone(s.targets) : s.kind === 'single' && s.localNet ? (s.streams || []).map((u) => ({ addr: aaHost(u), port: aaPortOf(u) })) : []);
 function aaSrcNew() {
   return { id: null, kind: '', name: '', address: '', addrSet: false, addrShow: [], addrNew: true, file: '', fileSize: '', user: '', userSet: false, userNew: true, pw: '', pwSet: false, pwNew: true,
-    hdr: [], uaMode: 'std', ua: '', uaSet: false, uaNew: true, origins: [], originAdd: '', targets: [], targetsOk: false, interval: 24, hour: '06:00', offerNew: true, takeGroups: true, takeNumbers: true,
+    hdr: [], uaMode: 'std', ua: '', uaSet: false, uaNew: true, origins: [], originAdd: '', targets: [], targetsOk: false, interval: 24, hour: '06:00', offerNew: true, takeGroups: true, takeNumbers: true, preload: false,
     epgAdd: true, test: null, outcome: 'auto', step: 1, single: { mode: 'new', name: '', no: '', group: 'ch', backup: 'srf1' }, tried: false, err1: false, nextWhy: false };
 }
 function aaSrcFrom(s) {
@@ -185,9 +189,9 @@ function aaSrcFrom(s) {
   return Object.assign(aaSrcNew(), { id: s.id, kind: s.kind, name: s.name, address: '', addrSet: s.kind !== 'm3u-file', addrShow: lines.map(aaSHP), addrNew: false, file: s.file || '', fileSize: s.fileSize || '',
     userSet: !!s.user, userNew: !s.user, pwSet: s.kind === 'xtream', pwNew: s.kind !== 'xtream', hdr: (s.hdr || []).map((h) => ({ k: h.k, v: '', set: !!h.set, edit: false })), uaMode: s.uaMode || 'std', uaSet: s.uaMode === 'own', uaNew: s.uaMode !== 'own',
     origins: aaClone(s.origins || []), targets: aaTargetsOf(s), targetsOk: aaTargetsOf(s).length > 0, interval: s.interval, hour: s.hour || (s.last ? fmt.time(s.last) : '06:00'), offerNew: s.offerNew !== false,
-    takeGroups: s.takeGroups !== false, takeNumbers: s.takeNumbers !== false, step: 0 });
+    takeGroups: s.takeGroups !== false, takeNumbers: s.takeNumbers !== false, preload: !!s.preloadEnabled, step: 0 });
 }
-const aaDraftKey = (d) => JSON.stringify([d.name, d.address, d.addrNew, d.file, d.user, d.userSet, d.pw, d.pwSet, d.hdr, d.uaMode, d.ua, d.uaSet, d.origins, d.targets, d.targetsOk, d.interval, d.hour, d.offerNew, d.takeGroups, d.takeNumbers]);
+const aaDraftKey = (d) => JSON.stringify([d.name, d.address, d.addrNew, d.file, d.user, d.userSet, d.pw, d.pwSet, d.hdr, d.uaMode, d.ua, d.uaSet, d.origins, d.targets, d.targetsOk, d.interval, d.hour, d.offerNew, d.takeGroups, d.takeNumbers, d.preload]);
 /** Hosts der Quelle: eingetippte (typed) oder gespeicherte */
 function aaHostsOf(d) {
   if (d.addrNew) return aaAddrLines(d.address).map((a) => ({ host: aaHost(a), port: aaPortOf(a), typed: true }));
@@ -434,7 +438,7 @@ function aaSrcDone(d) {
   const t = d.test || {}; const sch = AA_INTERVALS.find((x) => x.v === d.interval).t; const kind = AA_KINDS.find((k) => k[0] === d.kind)[1]; const pv = aaPreviewData(d).counts;
   return `<dl class="kv"><dt>Name</dt><dd>${esc(d.name)}</dd><dt>Art</dt><dd>${kind}</dd><dt>Adresse</dt><dd>${d.kind === 'm3u-file' ? `Datei <span class="mono">${esc(d.file)}</span>` : aaAddrLines(d.address).map((a) => `<span class="mono">${esc(aaSHP(a))}</span>`).join('<br>')}</dd>
     <dt>Sender</dt><dd>${d.kind === 'single' ? (d.single.mode === 'new' ? `neuer Sender «${esc(d.single.name || '–')}»` : `Ersatzquelle von ${esc((SIM.channel(d.single.backup) || {}).name || '')}`) : `${fmt.num(pv.new)} neu, ${d.offerNew ? 'gleich aktiv' : 'zunächst inaktiv (Filter «Neu»)'} · ${pv.dup} mögliche Duplikate · ${pv.bad} fehlerhafte Einträge`}</dd>
-    <dt>Aktualisierung</dt><dd>${d.kind === 'single' ? 'entfällt' : sch + (d.interval ? ` um ${esc(d.hour)}` : '')}</dd><dt>Ziele im Heimnetz</dt><dd>${aaTgSum(d)}</dd></dl>
+    <dt>Aktualisierung</dt><dd>${d.kind === 'single' ? 'entfällt' : sch + (d.interval ? ` um ${esc(d.hour)}` : '')}</dd><dt>Ziele im Heimnetz</dt><dd>${aaTgSum(d)}</dd><dt>Vorladen für Sender dieser Quelle</dt><dd>${d.preload ? 'an' : 'aus'}</dd></dl>
     <p class="muted">Mit «Quelle speichern und Sender übernehmen» legt Slouchcat die Quelle an und liest die Liste ein. Das Ergebnis siehst du danach als Import-Ergebnis.</p>`;
 }
 function aaWizard(d, e) {
@@ -448,7 +452,7 @@ function aaWizard(d, e) {
   }
   if (d.step === 3) body = `<p class="lead">Slouchcat ruft die Adresse einmal ab und zeigt, was dort liegt. Es wird nichts übernommen.</p>${aaTestBlock(d)}`;
   if (d.step === 4) body = d.kind === 'single' ? aaSingleStep(d) : `<p class="lead">So würde der erste Import aussehen. Du übernimmst noch nichts.</p>${aaImportView(aaPreviewData(d), { preview: true, key: 'wizard' })}`;
-  if (d.step === 5) body = `<div class="card"><div class="srow-wrap">${d.kind === 'single' ? '<p class="muted">Einzelströme werden nicht importiert und nicht aktualisiert.</p>' : aaUpdFields(d) + aaTakeFields(d)}</div>${AA_V7}</div>`;
+  if (d.step === 5) body = `<div class="card"><div class="srow-wrap">${d.kind === 'single' ? '<p class="muted">Einzelströme werden nicht importiert und nicht aktualisiert.</p>' : aaUpdFields(d) + aaTakeFields(d)}${aaPreloadFields(d)}</div>${AA_V7}</div>`;
   if (d.step === 6) body = aaSrcDone(d);
   const last = d.step === 6; const t = d.test; const blocked = d.step === 3 && !(t && t.ok);
   const why = !blocked ? '' : t && t.run ? 'Der Test läuft noch. Warte auf das Ergebnis.' : t ? `Weiter geht es erst nach einem erfolgreichen Test. Der Test meldet: ${t.title} Korrigiere die Angaben in Schritt 2 und teste noch einmal.` : 'Weiter geht es erst nach einem erfolgreichen Test.';
@@ -474,7 +478,7 @@ ACT.aaFinish = () => {
   const tg = d.targetsOk ? aaClone(d.targets) : [];
   const s = { id, name: d.name.trim(), kind: d.kind, address: d.kind === 'single' ? '' : aaMask(d.address.trim()), host: aaHost(d.address), user: d.kind === 'xtream' ? 'gesetzt' : '', file: d.file, fileSize: d.fileSize, uploaded: now, streams: d.kind === 'single' ? lines.map(aaMask) : undefined,
     active: d.kind === 'single' ? 1 : d.offerNew ? nNew : 0, total: d.kind === 'single' ? 1 : nNew, groups: t.groups || 0, gone: 0, interval: d.kind === 'single' ? 0 : d.interval, last: d.kind === 'single' ? null : now, lastOk: true, next: d.interval && d.kind !== 'single' ? now + d.interval * 60 : null, state: 'ok',
-    targets: tg, localNet: tg.length > 0, offerNew: d.offerNew, origins: aaClone(d.origins),
+    targets: tg, localNet: tg.length > 0, offerNew: d.offerNew, preloadEnabled: d.preload, origins: aaClone(d.origins),
     hdr: d.hdr.filter((h) => h.k.trim()).map((h) => ({ k: h.k.trim(), v: '', set: true })), uaMode: d.uaMode, hour: d.hour, takeGroups: d.takeGroups, takeNumbers: d.takeNumbers };
   LIVE.sources.push(s); ADM.addedImported += s.total; let run = null;
   if (d.kind === 'single') {
@@ -500,6 +504,7 @@ function aaEditView(d, s) {
     + (d.kind === 'm3u-file' ? '' : band('la03:orig', 'Ursprünge', aaOrigSum(d), aaOriginFields(d), { icon: 'link' }))
     + (d.kind === 'single' ? '' : band('la03:upd', 'Aktualisierung', d.interval ? `${sch} um ${esc(d.hour)}` : 'nur von Hand', aaUpdFields(d), { icon: 'refresh' }) + band('la03:take', 'Übernahme', `neue Sender ${d.offerNew ? 'sofort' : 'inaktiv'}, Gruppen ${d.takeGroups ? 'an' : 'aus'}, Nummern ${d.takeNumbers ? 'an' : 'aus'}`, aaTakeFields(d), { icon: 'list' }))
     + (d.kind === 'm3u-file' ? '' : band('la03:net', 'Ziele im Heimnetz', aaTgSum(d), aaTargetFields(d, e), { icon: 'home2', open: eb.net || undefined }))
+    + band('la03:pre', 'Vorladen', `Vorladen für Sender dieser Quelle: ${d.preload ? 'an' : 'aus'}`, `<div class="srow-wrap">${aaPreloadFields(d)}</div>`, { icon: 'zap' })
     + band('la03:rest', 'Vorsorglicher Empfang', rest ? `ruht bis ${admUntil(rest.until)} (Muster ${rest.pattern})` : 'läuft', `<p>${rest ? `Zustand: ${esc(admRestText(rest))}. Slouchcat hat das von selbst so gestellt; nach Ablauf der Frist läuft der vorsorgliche Empfang wieder. <a class="lnk" href="#/admin/live/diagnostics" data-fid="la03:restdg">In der Diagnose ansehen</a>` : 'Zustand: läuft. Vorladen, «automatisch» und Prüfungen dürfen diese Quelle nutzen.'}</p><p class="muted aa-small">Nur Anzeige, keine Einstellung.</p>${AA_V7}`, { icon: 'zap' });
   return `<p class="muted">${kind}. Eigene Namen, Logos, Gruppen, Nummern, Favoriten, Zuordnungen und geplante Aufnahmen bleiben bei jeder Aktualisierung erhalten.</p>${aaVerantwortung('la03:resp')}${bands}
     <div class="aa-danger"><button type="button" class="btn quiet dq" data-act="la02Remove" data-id="${s.id}" data-fid="la03:rm">${icon('trash', 16)}Quelle entfernen</button></div>
@@ -520,7 +525,7 @@ ACT.aaSave = () => {
   const s = LIVE.sources.find((x) => x.id === d.id); const tg = d.targetsOk ? aaClone(d.targets) : [];
   const sec = aaSecKey(d) !== aaSecKey(aaSrcFrom(s)); const run = sec ? la02Running(s.id) : { v: 0, r: 0 };
   if (sec && run.v + run.r && !d.chgOk) { openDialog('aaChgAsk', { id: s.id }); return; }
-  Object.assign(s, { name: d.name.trim(), targets: tg, localNet: tg.length > 0, offerNew: d.offerNew, origins: aaClone(d.origins), interval: d.kind === 'single' ? 0 : d.interval, hour: d.hour, takeGroups: d.takeGroups, takeNumbers: d.takeNumbers, uaMode: d.uaMode,
+  Object.assign(s, { name: d.name.trim(), targets: tg, localNet: tg.length > 0, offerNew: d.offerNew, preloadEnabled: d.preload, origins: aaClone(d.origins), interval: d.kind === 'single' ? 0 : d.interval, hour: d.hour, takeGroups: d.takeGroups, takeNumbers: d.takeNumbers, uaMode: d.uaMode,
     hdr: d.hdr.filter((h) => h.k.trim()).map((h) => ({ k: h.k.trim(), v: '', set: true })) });
   if (d.kind === 'xtream') s.user = d.user ? 'gesetzt' : d.userSet ? s.user : '';
   if (d.addrNew && d.address.trim()) { if (d.kind === 'single') s.streams = aaAddrLines(d.address).map(aaMask); else { s.address = aaMask(d.address.trim()); s.host = aaHost(d.address); } }

@@ -24,12 +24,11 @@
       noEpg: false,            // no channel has programme data
       disturbed: false,        // additionally SRF 1 is disturbed (ZDFinfo is disturbed in the data anyway)
       quotaFull: false,        // account storage full: new recordings are rejected and reported
-      fault: '',               // player: '' | unreachable | fallback | limit | stall | slow | notPlayable | busy | busyPerm
+      fault: '',               // player: '' | unreachable | fallback | limit | stall | slow | notPlayable | busy
       revoked: false,          // the right «Live-TV» was taken away while watching: the player shows the message
       many: false,             // 2'000 extra test channels in the programme grid
       admStorage: '',          // administration: '' | low (Speicher knapp) | full (voll) | unmounted (Netzlaufwerk nicht eingehängt)
       epgFail: false,          // administration: the last EPG import failed (old data stays)
-      a12: false,              // variant E-28-42 (a): primary profile without own Live-TV right manages child recordings (LS-14); default = Vorgabe (b): not reachable
       noContain: false,        // containment (Landlock, Seccomp) not available: conversion for Live-TV is off (T-27, 12 F-1)
       notices: [],             // messages to profiles (bell): { profile, kind, text, at, href }
       favorites: clone(L.favorites),
@@ -80,7 +79,7 @@
   /** «Recht entzogen während der Wiedergabe»: takes the right away; the player shows the message, every other
       Live-TV address answers «Nicht gefunden». Off gives the right back. */
   function setRevoked(on) { st.revoked = !!on; st.profiles[st.profileId].liveTv = !on; emit('change'); }
-  const flags = () => ({ noEpg: st.noEpg, disturbed: st.disturbed, quotaFull: st.quotaFull, fault: st.fault, revoked: st.revoked, many: st.many, admStorage: st.admStorage, epgFail: st.epgFail, noContain: st.noContain, a12: st.a12 });
+  const flags = () => ({ noEpg: st.noEpg, disturbed: st.disturbed, quotaFull: st.quotaFull, fault: st.fault, revoked: st.revoked, many: st.many, admStorage: st.admStorage, epgFail: st.epgFail, noContain: st.noContain });
 
   /* ---------- channels ---------- */
   const allChannels = () => L.channels;
@@ -179,7 +178,8 @@
   }
   const recordings = (pid) => (isEmpty() ? [] : st.recordings).filter((r) => r.profile === (pid || st.profileId)).map(live).sort((a, b) => b.start - a.start);
   const recording = (id) => { const r = st.recordings.find((x) => x.id === id); return r ? live(r) : null; };
-  function deleteRecordings(ids) { ids = [].concat(ids); st.recordings = st.recordings.filter((r) => !ids.includes(r.id)); emit('change'); }
+  /* decided 28 Nov 2026 (E-28-43 (B)): when the primary profile deletes a recording of another profile, that profile gets a message in its bell */
+  function deleteRecordings(ids) { ids = [].concat(ids); const me = profile(); ids.forEach((id) => { const r = st.recordings.find((x) => x.id === id); if (r && me.primary && r.profile !== me.id) notify(r.profile, 'recDeletedByMain', `Das Hauptprofil hat die Aufnahme «${r.title}» gelöscht.`, '#/live/recordings'); }); st.recordings = st.recordings.filter((r) => !ids.includes(r.id)); emit('change'); }
   function stopRecording(id) { const r = recording(id); if (!r || r.state !== 'running') return; r.sizeGB = r.liveGB || r.sizeGB; r.end = now(); r.state = 'done'; emit('change'); }
   function setKeep(id, keep) { const r = recording(id); if (r) { r.keep = keep; emit('change'); } }
   function setWatched(id, pct) { const r = recording(id); if (r) { r.watchedPct = pct; r.watched = pct >= 95; emit('change'); } }
@@ -371,7 +371,7 @@
     channels, channel, channelByNo, chState, epgOf, allChannels, viewerChannel, gridChannels, testChannels,
     program, programsOf, programAt, nowNext, gapsOf, genresSoon, search,
     favorites: () => (isEmpty() ? [] : favs().slice()), isFav, toggleFav, moveFav, recent, clearRecent,
-    recordings, recording, deleteRecordings, stopRecording, setKeep, setWatched, runningOn, childProfiles,
+    notify, recordings, recording, deleteRecordings, stopRecording, setKeep, setWatched, runningOn, childProfiles,
     rules, rule, upcoming, recState, skippedWhy, ruleForProgram, planRecording, planSeries, planManual, updateRule, removeRule, skipOccurrence, startInstant,
     warnings, warningCount, warningsFor, dismissWarning,
     reminders, reminderFor, setReminder, removeReminder,

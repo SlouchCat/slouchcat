@@ -12,7 +12,7 @@ const hpListName = (ids) => { const fav = SIM.favorites(); const all = SIM.chann
 
 /* phases and faults come from the core (LIVE_UI.playerPhase, the same thresholds in all clients; mockup states in
    «Zustände» → Player): start (black, banner) · loading (from 0.5 s) · slow («Dauert länger») · play · error */
-const HP_ERRMAP = { unreachable: 'unreach', notPlayable: 'notplay' }; /* busyPerm, noConvert: same key */
+const HP_ERRMAP = { unreachable: 'unreach', notPlayable: 'notplay' }; /* noConvert: same key */
 function hpPhase(c) {
   const P = HP.p; const el = Date.now() - P.tuneAt;
   if (Date.now() < P.reload) return 'loading';
@@ -25,7 +25,7 @@ function hpPhase(c) {
 }
 /** RM-16: a fault switched in the mockup bar acts on the running channel; unreachable and slow start load
     again, leaving an error loads again, the others (stall, fallback, limit, busy, not playable) show at once */
-const hpFaultRestart = (was, now) => ['unreachable', 'slow'].includes(now) || ['limit', 'busy', 'busyPerm', 'notPlayable', 'unreachable'].includes(was);
+const hpFaultRestart = (was, now) => ['unreachable', 'slow'].includes(now) || ['limit', 'busy', 'notPlayable', 'unreachable'].includes(was);
 const hpErrKind = (c) => { const e = HP.p.coreErr || (SIM.chState(c) === 'gone' ? 'gone' : 'unreach'); return HP_ERRMAP[e] || e; };
 const HP_ERR = {
   unreach: (c) => ({ t: `${c.name} ist gerade nicht erreichbar. Slouchcat versucht es weiter.`, w: true, b: [['hpRetryPl', 'Erneut versuchen'], ['hpOther', 'Anderer Sender']] }),
@@ -35,7 +35,6 @@ const HP_ERR = {
   revoked: () => ({ t: 'Live-TV ist für dieses Profil nicht mehr freigegeben.', b: [['hpHome', 'Zur Startseite']] }),
   notplay: () => ({ t: 'Dieser Sender lässt sich auf diesem Gerät nicht abspielen.', b: [['hpOther', 'Anderer Sender']] }),
   busy: () => ({ t: 'Der Server ist gerade ausgelastet. Versuche es gleich nochmals.', b: [['hpRetryPl', 'Erneut versuchen']] }),
-  busyPerm: (c) => ({ t: LIVE_UI.PLAYER_ERR.busyPerm(c), b: [['hpRetryPl', 'Erneut versuchen']] }),
   noConvert: (c) => ({ t: LIVE_UI.PLAYER_ERR.noConvert(c), b: [['hpOther', 'Anderer Sender']] }),
 };
 const hpRecElapsed = (r) => { const m = Math.max(0, SIM.now() - r.start); return `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`; };
@@ -184,7 +183,7 @@ function hpSetHtml() {
   const pl = SIM.player(); const c = SIM.channel(pl ? pl.ch : 'srf1'); const P = HP.p; const mia = SIM.profile().age === 6;
   const chip = (g, i, t, on, dis) => `<button type="button" class="chip${on ? ' on' : ''}" aria-pressed="${on}" ${dis ? 'disabled aria-disabled="true"' : ''} data-act="hpSetPick" data-g="${g}" data-i="${i}" data-fid="set-${g}-${i}">${esc(t)}</button>`;
   return `<h2>Ton, Untertitel, Qualität</h2><div class="sec">Ton</div><div class="chips lh-wrap">${c.audio.map((a, i) => chip('audio', i, a.replace(/ \(.*\)$/, '') + (/Audiodeskription/.test(a) ? ' (Audiodeskription)' : ''), P.audio === i)).join('')}</div>
-    <div class="sec">Untertitel</div><div class="chips lh-wrap">${chip('subs', -1, 'Aus', P.subs === -1)}${c.subs.map((s, i) => chip('subs', i, s, P.subs === i, LU.isTeletext(s))).join('')}</div>${c.subs.length ? (c.subs.every(LU.isTeletext) ? `<p class="pad hint">${esc(LU.SUBS_TX.teletext)}</p>` : c.subs.some(LU.isTeletext) ? '<p class="pad hint">Untertitel als Videotext zeigt Slouchcat noch nicht an.</p>' : '') : `<p class="pad hint">${esc(LU.SUBS_TX.none)}</p>`}
+    <div class="sec">Untertitel</div><div class="chips lh-wrap">${chip('subs', -1, 'Aus', P.subs === -1)}${c.subs.map((s, i) => chip('subs', i, s, P.subs === i, LU.isTeletext(s))).join('')}</div>${c.subs.length ? (c.subs.every(LU.isTeletext) ? `<p class="pad hint">${esc(LU.SUBS_TX.teletext)}</p>` : c.subs.some(LU.isTeletext) ? '<p class="pad hint">Untertitel als Videotext zeigt Slouchcat noch nicht an.</p>' : '') : `<p class="pad hint">${esc(LU.SUBS_TX.none)}</p>`}${LU.sepNote(c) ? `<p class="pad hint">${esc(LU.sepNote(c))}</p>` : ''}
     <div class="sec">Qualität</div><div class="chips lh-wrap">${chip('q', 'auto', 'Automatisch', P.q === 'auto')}${chip('q', 'orig', 'Original (1080i)', P.q === 'orig', mia)}${chip('q', '720', '720p', P.q === '720')}${chip('q', '480', '480p', P.q === '480')}</div>${mia ? '<p class="pad hint">Höchstens 720p für dieses Profil.</p>' : ''}
     <div class="acts"><button type="button" class="btn primary" data-act="close" data-fid="set-ok">Fertig</button></div>`;
 }
@@ -254,7 +253,7 @@ const hpRecSize = (r) => (r.state === 'running' ? r.liveGB || r.sizeGB : r.sizeG
 function hpMeter() {
   const q = SIM.quota(); const w = (x) => (x / q.totalGB * 100).toFixed(1) + '%';
   return `<div class="card hp-meter"><p><b>${esc(`Speicher des Kontos: ${fmt.gb(q.usedGB)} von ${fmt.gb(q.totalGB)} belegt`)}</b></p><div class="hp-bar" role="img" aria-label="Du ${fmt.gb(q.mineGB)}, übrige Profile ${fmt.gb(q.othersGB)}, frei ${fmt.gb(q.freeGB)}"><i class="a" style="width:${w(q.mineGB)}"></i><i class="b" style="width:${w(q.othersGB)}"></i></div>
-    <p class="hp-legend"><span><i class="a"></i>Du ${fmt.gb(q.mineGB)}</span><span><i class="b"></i>Übrige Profile ${fmt.gb(q.othersGB)}</span><span><i class="c"></i>Frei ${fmt.gb(q.freeGB)}</span></p></div>${q.pct >= 90 ? `<div class="note warn" role="status">${icon('alert', 20)}<div>Der Speicher des Kontos ist fast voll. Neue Aufnahmen können abgelehnt werden.</div></div>` : ''}`;
+    <p class="hp-legend"><span><i class="a"></i>Du ${fmt.gb(q.mineGB)}</span><span><i class="b"></i>Übrige Profile ${fmt.gb(q.othersGB)}</span><span><i class="c"></i>Frei ${fmt.gb(q.freeGB)}</span></p></div>${q.freeGB <= 0 ? `<div class="note warn" role="status">${icon('alert', 20)}<div>Kontingent überschritten, neue Aufnahmen werden abgelehnt. Eine laufende Aufnahme läuft zu Ende, auch über das Kontingent. Lösche Aufnahmen, um Platz zu schaffen.</div></div>` : q.pct >= 90 ? `<div class="note warn" role="status">${icon('alert', 20)}<div>Der Speicher des Kontos ist fast voll. Neue Aufnahmen können abgelehnt werden.</div></div>` : ''}`;
 }
 /* «Kontingent voll» is a mockup state of the core (bar «Zustände» → Aufnahmen); SIM.quota() reports it */
 const hpFullSwitch = () => '';
@@ -370,7 +369,7 @@ route('/live/recordings/:id', (pm) => {
       ${r.state === 'incomplete' ? `<div class="note warn" role="status">${icon('alert', 20)}<div>Unvollständig: ${r.gaps.length} Lücken, zusammen ${Math.round(gapMin)} Minuten. ${r.gaps.map((g, i) => `${i ? 'und ' : 'Der Sender war '}von ${fmt.time(g[0])} bis ${fmt.time(g[1])}`).join(' ')} nicht erreichbar.</div></div>` : ''}
       ${tl}${r.state === 'incomplete' ? '<p class="hint">Schraffiert: Lücken. Heller: Vor- und Nachlauf.</p>' : ''}
       ${r.fallbackAt ? `<div class="note">${icon('info', 20)}<div>Um ${fmt.time(r.fallbackAt)} auf eine Ersatzquelle gewechselt.</div></div>` : ''}
-      ${!bad ? `<p class="hp-lnr"><small>Spuren</small><br>${esc(r.tracks)}</p><p class="hp-lnr"><small>Aufbewahrung</small><br>${esc(hpKeepText(r.keep, r))}</p>` : ''}</div>
+      ${!bad && LU.sepNote(SIM.channel(r.ch)) ? `<div class="note warn">${icon('alert', 20)}<div>${esc(LU.sepNote(SIM.channel(r.ch)))}</div></div>` : ''}${!bad ? `<p class="hp-lnr"><small>Spuren</small><br>${esc(r.tracks)}</p><p class="hp-lnr"><small>Aufbewahrung</small><br>${esc(hpKeepText(r.keep, r))}</p>` : ''}</div>
     <div class="sec">Herkunft</div><div class="pad"><p>${rule && r.origin === 'series' && SIM.rights().recordings ? `<a class="hp-lnk" href="#/live/scheduled?tab=series" data-fid="rd-from">${from}</a>` : from}</p></div>
     <p class="lh-sample">${esc(LU.TX.sample)}</p>`;
   return { nav: '', html };

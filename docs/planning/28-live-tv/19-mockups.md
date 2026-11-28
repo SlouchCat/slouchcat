@@ -1,6 +1,6 @@
 # Konzept 28 · Klickbare Mockups
 
-Stand: 28. November 2026 · Fassung 3 · Status: Entwurf nach Review 4 und 6, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Review 4 und 6, mit den Antworten vom 28. November 2026 nachgezogen, nicht freigegeben
 
 Die Mockups zeigen alle Seiten und Dialoge aus `14-oberflaeche.md` (Zuschauer) und `15-administration.md`
 (Verwaltung) in drei Clients zum Anklicken: **Web-App** (Computer, Tablet, Handy-Browser, dazu die
@@ -58,7 +58,7 @@ Geräterahmen (Handy und Tablet, hoch und quer). Ordner: `docs/planning/mockups/
 
 ### 3.1 Web-App (Zuschauer)
 
-1. Einstieg «Web-App»: In der Seitenleiste unter «Meine Medien» steht neu **Live-TV · 16 Sender** (LS-20).
+1. Einstieg «Web-App»: **Live-TV** steht in der Seitenleiste unter «Meine Medien» (16 Sender) und zusätzlich oben neben Start und Suche; mit ausgeschaltetem Recht fehlt es an beiden Stellen (LS-20, entschieden am 28. November 2026, E-28-16).
 2. **Sender** (LS-02): Gruppe «Schweiz» wählen, nach «zdf» suchen, auf **Kacheln** umschalten, beim Herz
    von RTS 1 einen Lieblingssender setzen und mit «Rückgängig» zurücknehmen. Menü ⋯ einer Zeile öffnen.
 3. **Start** (LS-01): Reihen «Jetzt im Fernsehen», «Gleich», «Zuletzt gesehen», «Meine Sender», «Nach
@@ -80,20 +80,28 @@ Geräterahmen (Handy und Tablet, hoch und quer). Ordner: `docs/planning/mockups/
 11. **Meine Aufnahmen** (LS-08): laufende Aufnahme (wächst mit der Uhr), Tatort als Stapel, unvollständige
     Aufnahme mit Lücken (LS-09), fehlgeschlagene unter dem Aufklapper; eine Aufnahme abspielen (LS-10).
 12. **Kinderprofil:** Unter «Zustände» Luca oder Mia wählen; als Anna «Aufnahmen meiner Profile» (LS-14)
-    öffnen. Unter «Profile» den Block «Live-TV» mit den drei Schaltern ansehen (LS-21).
+    öffnen: Aufnahmen, dazu geplante Termine und Regeln nur lesend, ohne Knöpfe zum Ändern. Eine Aufnahme dort
+    löschen (LD-06); wechsle dann zu Luca oder Mia: In der Glocke steht «Das Hauptprofil hat die Aufnahme … gelöscht»
+    (E-28-43). Unter «Aktionen» zeigt «Meldung in der Glocke: PIN vom Hauptprofil geändert» die Meldung nach
+    E-28-63. Unter «Profile» den Block «Live-TV» mit den drei Schaltern ansehen (LS-21). Deckel «Live-TV» des
+    Kontos ausschalten: Anna erreicht LS-14 weiter, ohne «Abspielen» (E-28-42).
 13. **Kontingent voll:** Unter «Zustände» → Aufnahmen «Kontingent voll» einschalten; LD-04 lehnt ab, unter
-    «Aktionen» startet «Start einer geplanten Aufnahme» einen Termin, der abgelehnt und gemeldet wird.
+    «Aktionen» startet «Start einer geplanten Aufnahme» einen Termin, der abgelehnt und gemeldet wird. Die
+    Speicherleiste sagt «Kontingent überschritten, neue Aufnahmen werden abgelehnt» und dass eine laufende Aufnahme
+    zu Ende läuft (E-28-46). Werkswert ist 20 GB je Konto, rund 5.5 Stunden HD (E-28-39); das Konto Keller hat der
+    Administrator auf 200 GB erhöht.
 14. **Recht entzogen:** Im Player unter «Zustände» «Recht entzogen während der Wiedergabe» einschalten.
 
 ### 3.2 Verwaltung (Web-App)
 
-1. Einstieg «Verwaltung»: Seitenleiste mit dem neuen Bereich **Live-TV** und Pillen «3 gestört», «Fehler»,
+1. Einstieg «Verwaltung»: Seitenleiste mit dem neuen Bereich **Live-TV**, der erst erscheint, wenn eine Quelle besteht (unter «Zustände» «Leer» zeigt die Übersicht nur «Live-TV einrichten», E-28-15), und Pillen «3 gestört», «Fehler»,
    «Speicher knapp» (LA-25); `Strg K` sucht Seiten, Sender und Quellen.
 2. **Übersicht** (LA-01): Zustand «Eingeschränkt», Kennzahlen, «Braucht Aufmerksamkeit».
-3. **Quellen** (LA-02): «Jetzt aktualisieren» bei «Xtream Beispielanbieter» (Fortschritt, danach in
-   Ordnung), «Testen», Zeile aufklappen, Menü ⋯ → «Entfernen» mit Wahl.
+3. **Quellen** (LA-02): Spalte «Vorladen» (an oder aus je Quelle); «Jetzt aktualisieren» bei «Xtream
+   Beispielanbieter» (Fortschritt, danach in Ordnung), «Testen», Zeile aufklappen, Menü ⋯ → «Entfernen» mit Wahl.
 4. **Quelle anlegen** (LA-03): «Quelle hinzufügen», Art wählen (M3U-Datei, M3U-URL, Xtream, Einzelstrom),
-   Adresse, Test (das Ergebnis des Tests lässt sich im Mockup wählen), Vorschau, übernehmen.
+   Adresse, Test (das Ergebnis des Tests lässt sich im Mockup wählen), Vorschau, Schritt 5 mit der Zeile
+   «Vorladen für Sender dieser Quelle» (ab Werk aus; beim Bearbeiten im Aufklapper «Vorladen»), übernehmen.
 5. **Import** (LA-04): Ergebnis von «Kabelanbieter Schweiz»: neu, geändert, verschwunden, Duplikate,
    fehlerhaft.
 6. **Sender** (LA-05): Filter, Suche, Auswahl mehrerer Sender und Massenbearbeitung.
@@ -101,12 +109,14 @@ Geräterahmen (Handy und Tablet, hoch und quer). Ordner: `docs/planning/mockups/
 8. **Sender zusammenführen** (LA-07): Reiter «Duplikate», «SRF1 HD CH (Xtream)» mit SRF 1 zusammenführen.
 9. **Gruppen** (LA-08): eigene Gruppe anlegen und ordnen.
 10. **Empfang** (LA-09): Standard «Permanent» wählen und speichern; die Übersicht LA-01 und Aktive Streams
-    LA-12 zeigen danach dieselben zusätzlichen Eingänge.
-11. **EPG** (LA-10, LA-11): Quelle laden; unter «Zuordnungen» RTS 1 («unsicher») bestätigen oder ändern.
+    LA-12 zeigen danach dieselben zusätzlichen Eingänge. Vorladen ist global an und verweist auf den Schalter je
+    Quelle; 3sat (Dauersender ohne Zuschauer) steht «zurückgestellt: Platz für einen Zuschauer» (E-28-30).
+11. **EPG** (LA-10, LA-11): Quelle laden; im Dialog «EPG-Quelle hinzufügen» feste Ziele im Heimnetz (Adresse mit Port, gebaut in Stufe H); unter «Zuordnungen» RTS 1 («unsicher») bestätigen oder ändern.
 12. **Aktive Streams** (LA-12) und **Diagnose** (LA-13): Abnehmer ohne Titel, ZDFinfo «wiederverbindet»,
     Protokoll ohne Zugangsdaten.
-13. **Aufnahmen und Speicher** (LA-14 bis LA-16): DVR-Vorgaben, Timeshift (Werksvorgabe 1 Stunde, hier
-    2 Stunden eingestellt), drei Speicherorte, Belegung je Konto; unter «Zustände» → Verwaltung «Speicher
+13. **Aufnahmen und Speicher** (LA-14 bis LA-16): DVR-Vorgaben mit Höchstzahl gleichzeitiger Aufnahmen (ab Werk
+    keine Grenze, E-28-49), Timeshift (Werksvorgabe 1 Stunde, hier 2 Stunden eingestellt), drei Speicherorte (der
+    Startpuffer nur mit Grösse, «liegt immer im Arbeitsspeicher», E-28-10), Standard-Kontingent 20 GB, Belegung je Konto; unter «Zustände» → Verwaltung «Speicher
     voll» oder «Netzlaufwerk nicht eingehängt».
 14. Geänderte bestehende Seiten: Konten mit Live-TV-Rechten und Kontingent (LA-22), Aktive Wiedergaben
     (LA-21), Hintergrundjobs (LA-23) und LA-20, LA-24, LA-26 bis LA-28.
@@ -154,18 +164,18 @@ darstellt und kein Zustand ist.
 | Echte Logos und Bilder: automatisch, an, aus | automatisch (ab Werk): eine Probe je Sitzung, Bilder, wenn der Link `shared/img` da ist; an: immer; aus: Initialen und Flächen, keine Anfrage nach Bilddateien |
 | Uhr: Anhalten, +5 Min., +30 Min., +2 Std. | Fortschrittsbalken, laufende Aufnahme, Programm rücken vor |
 | Wer schaut? Anna, Luca, Mia | andere Favoriten, Aufnahmen, Rechte; LS-14 nur für Anna |
-| Rechte des Profils / Deckel des Kontos: Live-TV, Aufnahmen, Timeshift | ohne Live-TV fehlt der Bereich ganz: kein Eintrag, kein Hinweis auf Start, Suche, Benachrichtigungen, Profilseite, Radio, im Menü oder in der Leiste; Adressen «Nicht gefunden»; die neuen Fernbedienungstasten tun nichts. Ohne Aufnahmen fehlen alle Aufnahme-Knöpfe und -Texte; ohne Timeshift fehlen Anhalten, Spulen und ihre Hinweise. Das Hauptprofil sieht in «Profile verwalten» weiter den Block «Live-TV», weil es dort die Rechte setzt |
+| Rechte des Profils / Deckel des Kontos: Live-TV, Aufnahmen, Timeshift | ohne Live-TV fehlt der Bereich ganz: kein Eintrag, kein Hinweis auf Start, Suche, Benachrichtigungen, Profilseite, Radio, im Menü oder in der Leiste; Adressen «Nicht gefunden»; die neuen Fernbedienungstasten tun nichts. Ohne Aufnahmen fehlen alle Aufnahme-Knöpfe und -Texte; ohne Timeshift fehlen Anhalten, Spulen und ihre Hinweise. Das Hauptprofil sieht in «Profile verwalten» weiter den Block «Live-TV», weil es dort die Rechte setzt, und erreicht auch bei fehlendem Live-TV des Kontos weiter LS-14 (ohne Abspielen) |
 | Recht entzogen während der Wiedergabe | der Player zeigt «Live-TV ist für dieses Profil nicht mehr freigegeben.», alle anderen Live-TV-Adressen «Nicht gefunden» |
-| Zustand der Seiten: Normal, Leer, Lädt, Fehler | jede Seite zeigt ihren Leer-, Lade- (Skeleton) und Fehlerzustand mit «Erneut versuchen». «Leer» heisst: keine Sender, keine Aufnahmen, keine Planungen, keine Erinnerungen, keine Favoriten, nichts zuletzt gesehen; so zeigen auch LS-08 bis LS-15 und die Tabellen der Verwaltung ihren eigenen Leerzustand. Einstellungsseiten der Verwaltung (LA-09, LA-14, LA-15) behalten ihre Felder |
+| Zustand der Seiten: Normal, Leer, Lädt, Fehler | jede Seite zeigt ihren Leer-, Lade- (Skeleton) und Fehlerzustand mit «Erneut versuchen». «Leer» heisst: keine Quelle (der Bereich «Live-TV» fehlt in der Seitenleiste der Verwaltung, die Übersicht zeigt «Live-TV einrichten»), keine Sender, keine Aufnahmen, keine Planungen, keine Erinnerungen, keine Favoriten, nichts zuletzt gesehen; so zeigen auch LS-08 bis LS-15 und die Tabellen der Verwaltung ihren eigenen Leerzustand. Einstellungsseiten der Verwaltung (LA-09, LA-14, LA-15) behalten ihre Felder |
 | Ohne EPG | kein Sender hat Programmdaten; Fernsehen geht trotzdem |
 | Sender gestört: zusätzlich SRF 1 | SRF 1 «Gerade nicht erreichbar» (ZDFinfo ist immer gestört) |
 | Viele Sender | 2'000 Testsender im Programmraster (Web und TV) |
-| Kontingent voll | Speicher des Kontos 200 von 200 GB; neue Aufnahmen werden abgelehnt und gemeldet |
-| Player: Sender nicht erreichbar, Ersatzquelle aktiv, Grenze erreicht, Strom stockt, Langsamer Start, Nicht abspielbar, Server ausgelastet, Server ausgelastet: Dauerempfang belegt die Kapazität | die Fehler- und Ladebilder aus 14 Abschnitt 4.11 und 4.12. Beim letzten Zustand sieht der Zuschauer «Der Server ist gerade ausgelastet …» ohne Ursache (14 4.12): Ein laufender Dauersender weicht keinem neuen Zuschauer (Vorgabe nach LTV-002, `20` E-28-30) |
-| Variante E-28-42 (a) (unter Rechte) | Hauptprofil ohne eigenes Live-TV-Recht erreicht «Aufnahmen meiner Profile» über «Profile verwalten», ohne «Abspielen»; aus (ab Werk) = Vorgabe: nicht erreichbar |
+| Kontingent voll | Speicher des Kontos voll (Konto Keller 200 von 200 GB); «Kontingent überschritten, neue Aufnahmen werden abgelehnt»; eine laufende Aufnahme läuft zu Ende, auch über das Kontingent (E-28-46); Abgelehnte werden gemeldet |
+| Player: Sender nicht erreichbar, Ersatzquelle aktiv, Grenze erreicht, Strom stockt, Langsamer Start, Nicht abspielbar, Server ausgelastet | die Fehler- und Ladebilder aus 14 Abschnitt 4.11 und 4.12. «Server ausgelastet» sieht der Zuschauer («Der Server ist gerade ausgelastet …», ohne Ursache, 14 4.12) nur, wenn auch kein ungeschauter Dauersender mehr weichen kann; sonst weicht dieser (Abweichung vom Auftrag auf Marcos Wort, E-28-30 (a), 28. November 2026). Der frühere Zustand «Dauerempfang belegt die Kapazität» entfällt |
+| Konto ohne Live-TV (Deckel «Live-TV» aus, unter Rechte) | Das Hauptprofil erreicht über «Profile verwalten» weiter Liste, Belegung und Löschen der Aufnahmen seiner Profile (LS-14), ohne «Abspielen»; der frühere Schalter «Variante E-28-42 (a)» entfällt, entschieden am 28. November 2026 |
 | Eindämmung nicht verfügbar | Umwandlung für Live-TV aus (`04` T-27, `12` F-1): ZDF (braucht in den Beispieldaten eine Umwandlung) zeigt im Player «Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.»; die Verwaltung warnt in LA-01, den Einstellungen und der Seitenleiste |
 | Verwaltung (nur Web): Speicher knapp, Speicher voll, Netzlaufwerk nicht eingehängt, EPG-Import fehlgeschlagen | Warnungen und Zustände in LA-01, LA-10, LA-12, LA-14 bis LA-16 |
-| Aktionen (je Client) | einmalige Vorführungen, zum Beispiel «Erinnerung jetzt zeigen» in der Web-App, «App 30 s im Hintergrund» in TV- und Handy-App («Neu eingeschaltet», 14 4.5) |
+| Aktionen (je Client) | einmalige Vorführungen, zum Beispiel «Erinnerung jetzt zeigen» in der Web-App, «App 30 s im Hintergrund» in TV- und Handy-App («Neu eingeschaltet», 14 4.5), in allen drei «Meldung in der Glocke: PIN vom Hauptprofil geändert» (E-28-63) |
 
 **Ladezeiten im Player:** Das Konzept schlägt 0,5 s (Ladeanzeige), 3 s («Dauert länger als üblich …») und
 15 s (Fehlerbild) vor (14 Fassung 2, 4.11). Damit man alles in wenigen Sekunden sieht, sind die Werte im Mockup
@@ -270,39 +280,53 @@ jetzt dem Mockup; «Mockup nachgezogen» heisst: das Mockup folgt jetzt 14/15.
 | Web | LS-25, LD-10 nicht-modal, LD-09 Grundform, Bedienleiste blendet nach 4 s aus | wie 14 | entspricht 14 |
 | Web | Programm-Überlagerung zeigt Details künftiger Sendungen als Seitenleiste | Details ohne den Player zu verlassen | in 14 nachgezogen (4.9) |
 | Web | «Recht entzogen» mit eigener Adresse `#/player/revoked`; die Meldung bleibt, bis man den Player verlässt | nur Mockup; im Produkt Fehlerbild im Player, danach 404 | nur Mockup |
-| alle | LS-14: keine Zahl der geplanten Termine eines Kinderprofils | Vorgabe (A) von `20` E-28-43 | Mockup nachgezogen |
-| alle | Hauptprofil ohne eigenes Live-TV-Recht: LS-14 nicht erreichbar (Vorgabe (b) von `20` E-28-42). Die Variante (a) (A-12: über «Profile verwalten» mit Sehen und Löschen, ohne «Abspielen») zeigt ein eigener Schalter unter «Zustände», ab Werk aus | 14 3.14 | Mockup zeigt die Vorgabe |
+| alle | LS-14: Das Hauptprofil sieht bei Profilen mit Altersgrenze auch geplante Termine und Regeln, nur lesend; löscht es eine Aufnahme, steht in der Glocke dieses Profils eine Meldung | entschieden am 28. November 2026 (E-28-43 (B)); die Vorgabe (A) «keine Zahl» ist verworfen | Mockup nachgezogen |
+| alle | Hauptprofil ohne eigenes oder kontoweites Live-TV-Recht: LS-14 bleibt erreichbar (A-12: über «Profile verwalten» mit Sehen und Löschen, ohne «Abspielen») | entschieden am 28. November 2026 (E-28-42 (a)); der Schalter entfällt | Mockup nachgezogen |
 | Web, Handy | LS-22: Schalter «Titel und Sender in Meldungen nach aussen nennen», ab Werk aus, für Profile mit PIN nie | `12` SM-56, 14 13 | Mockup nachgezogen |
 | Web | Player und Aufnahme-Player: Knopf «Untertitel» ausgegraut mit «Untertitel folgen in einer späteren Stufe. Untertitel gibt es im Browser noch nicht. Die Apps zeigen sie.»; TV und Handy: Untertitel wählbar, Teletext (Videotext) nicht wählbar mit Hinweis | 14 4.10, RG-05 | Mockup nachgezogen |
 | Verwaltung | LA-05: Gruppen unter dem Sendernamen | Platz | in 15 nachgezogen |
 | Verwaltung | LA-01: Zustand «Eingeschränkt» | aus den gestörten Sendern berechnet | entspricht 15 |
 | Verwaltung | LA-05, LA-11: Tabellen nur mit Beispielsendern, Köpfe zählen auf 584 | nur Beispielsender im Einzelnen erfasst | nur Mockup |
 | Verwaltung | LA-22, LA-26: nur das Neue gezeigt | der Rest bleibt | entspricht 15 |
-| Verwaltung | LA-03 und LA-09: **kein Schalter je Quelle** und keine Zahl je Quelle. Vorladen und «automatisch» nur global (an/aus, Obergrenzen) und je Sender (Empfangsstrategie); LA-09 mit dem Hinweis «Hat dein Zugang nur eine Verbindung, schalte das Vorladen aus. Slouchcat verwaltet keine Verbindungszahl je Anbieter.»; LA-13 zeigt, wann der vorsorgliche Empfang einer Quelle von selbst ruht (Quelle lehnt eine weitere Verbindung ab; Ein-Strom-Betrieb) | Vorgabe nach LTV-017 (RG-03). Der frühere Schalter «Vorladen für Sender dieser Quelle» ist entfallen; er ist nur noch Variante (b) der Frage `20` E-28-02/E-28-29 | Mockup zeigt die Vorgabe; entspricht 15 Fassung 3 |
+| Verwaltung | LA-02, LA-03 und LA-09: **ein Schalter je Quelle «Vorladen für Sender dieser Quelle»** (ab Werk aus), keine Zahl und kein Limit je Quelle. LA-02 zeigt in einer Spalte, ob er an ist; LA-03 hat die Zeile mit dem Erklärtext «Zugänge mit nur einer Verbindung bleiben aus»; LA-09 hat Vorladen global an und verweist auf den Schalter je Quelle. Der Schalter gilt für Vorladen und «automatisch», nicht für «Permanent» und «Zeitplan». LA-13 zeigt, wann der vorsorgliche Empfang einer Quelle von selbst ruht (Quelle lehnt eine weitere Verbindung ab; Ein-Strom-Betrieb) | Abweichung vom Auftrag auf Marcos Wort (E-28-02 (b), E-28-29 (b), 28. November 2026): berührt LTV-017; der Administrator verantwortet die Verbindungszahl weiter | Mockup nachgezogen |
 | Verwaltung | LA-15: «Werksvorgabe 1 Stunde, eingestellt 2 Stunden» | 04 14 | in 15 nachgezogen |
 | Verwaltung | LA-03: feste Ziele im Heimnetz statt Schalter, Adressen nur Schema · Host · Port, Kopfzeilen nur Name und «gesetzt», Quellentest ohne Hinweis aus dem Heimnetz; LA-10 ohne Heimnetz-Schalter und ohne Kopfzeilen | 15 Fassung 2 | Mockup nachgezogen |
 | Verwaltung | «Deaktivieren» mit Rückfrage «läuft weiter, bis der letzte Zuschauer geht, höchstens 12 Stunden; neue Zuschauer nicht» und eigenem «Sofort beenden» (LA-05, LA-06); «Quelle entfernen» und Ändern einer Quelle nennen die Zahl betroffener Zuschauer und Aufnahmen und beenden sie; laufende Aufnahmen nur als Zahl | `04` T-29, RT-06 | Mockup nachgezogen |
-| Verwaltung | 3sat (Dauersender) «zurückgestellt: konnte nicht starten: Obergrenze der Eingangsströme erreicht» seit dem Hochfahren um 18:02 (LA-01, LA-09, LA-12); ein laufender Dauersender weicht nie einem Zuschauer | Vorgabe nach LTV-002 (RG-02, `20` E-28-30 (b)); die Variante «Zuschauer geht vor» zeigt das Mockup nicht | entspricht 15 Fassung 3 |
+| Verwaltung | 3sat (Dauersender ohne Zuschauer und Aufnahme) «zurückgestellt: Platz für einen Zuschauer» seit 20:36 (LA-01, LA-09, LA-12, LA-13, Meldungen); ein Dauersender mit Abnehmer weicht nie; er kommt von selbst wieder. Der Fall «konnte nicht starten» bleibt als eigener Text | Abweichung vom Auftrag auf Marcos Wort (E-28-30 (a), 28. November 2026): berührt LTV-002, Dauerempfang ist nicht mehr lückenlos | Mockup nachgezogen |
 | Verwaltung | LA-03: feste Ziele im Heimnetz als einzelne Adresse mit Port; ein Netz höchstens /28 nur mit zweiter Bestätigung, nie mit Gateway; Meldungen sagen nicht, was dort antwortet | RT-05, `12` 14.9 | Mockup nachgezogen |
 | Verwaltung | Zustand «Eindämmung nicht verfügbar» (Schalter, Abschnitt 4) | `04` T-27, `12` F-1 (`20` E-28-04) | Mockup nachgezogen |
 | Verwaltung | «Neue Sender sofort anbieten»: Werksvorgabe an; die Beispielquelle «Kabelanbieter Schweiz» hat es auf aus, deshalb bleiben Blue Zoom, Kanal 9 und CNN inaktiv mit Filter «Neu» | so bleibt die Beispielzahl von 16 Sendern für Zuschauer | entspricht 15 (Einstellung bleibt wählbar) |
-| TV | OK zeigt die Bedienleiste, ← die Senderliste | Variante A | hängt an `20` E-28-57 |
+| TV | OK zeigt die Bedienleiste, ← die Senderliste | Steuerkreuz wie gezeigt | entschieden am 28. November 2026 (E-28-57 (A)) |
 | TV | Senderliste im Player folgt der Herkunftsliste; «2 h»-Knöpfe im Raster | | in 14 nachgezogen |
 | TV | kein LD-09; LS-21, LS-23, LS-24, LS-26 minimal | | entspricht 14 |
 | Handy | «Programm» im Player als Blatt; «Details» beendet die Wiedergabe | | in 14 nachgezogen bzw. Grundsatz 6 |
-| alle | LD-02/LD-03 ohne «ähnliche Titel», «Angesehene zuerst» und Schalter gegen doppelte Folgen; Zeitfenster, Wochentage, «nur Erstausstrahlungen», Ende der Wiederholung als «Vorschlag, hängt an Frage F-23» (`20` E-28-53); LD-04 nur «Bis Sendungsende» und «Bis ich stoppe» (bei Zeitversatz «Ab jetzt aufnehmen (live)»); LD-05 Vorlauf 0, 5, 15, 30 Min.; Kinderaufnahme vom Hauptprofil abgespielt ohne Fortschritt | 14 Fassung 2, `03` DR-08, DR-21 | Mockup nachgezogen |
+| alle | LD-02/LD-03 ohne «ähnliche Titel», «Angesehene zuerst» und Schalter gegen doppelte Folgen; LD-02 mit Zeitfenster, Wochentagen und «nur Erstausstrahlungen» (Hinweis «wo die Programmdaten es angeben»), entschieden am 28. November 2026 (E-28-53 (B)); ein Ende der Wiederholung gibt es nicht; LD-04 nur «Bis Sendungsende» und «Bis ich stoppe» (bei Zeitversatz «Ab jetzt aufnehmen (live)»); LD-05 Vorlauf 0, 5, 15, 30 Min.; Kinderaufnahme vom Hauptprofil abgespielt ohne Fortschritt | 14 Fassung 2, `03` DR-08, DR-21 | Mockup nachgezogen |
 | alle | «Zuletzt gesehen» bis 20 Sender, mit «Liste leeren» | 14 3.1, DR-15 | Mockup nachgezogen |
+| Web | Navigation: «Live-TV» in «Meine Medien» und oben neben Start und Suche, nur bei wirksamem Recht | entschieden am 28. November 2026 (E-28-16 (B)) | Mockup nachgezogen |
+| Verwaltung | Der Bereich «Live-TV» erscheint erst, wenn eine Quelle besteht; vorher zeigt die Übersicht nur «Live-TV einrichten» (Zustand «Leer»). Im Bereich bleibt er sichtbar, damit man die erste Quelle anlegen kann | entschieden am 28. November 2026 (E-28-15 (C)) | Mockup nachgezogen |
+| Verwaltung | LA-16: Startpuffer ohne Ortswahl (kein RAM-Disk, kein Ordner), nur die Grösse, «liegt immer im Arbeitsspeicher»; Timeshift und Aufnahmen behalten ihre Ortswahl | Abweichung vom Auftrag auf Marcos Wort (E-28-10 (b), 28. November 2026): berührt LTV-019 Punkt 1 | Mockup nachgezogen |
+| alle | Kontingent ab Werk 20 GB je Konto (rund 5.5 Stunden HD). Das Konto Keller zeigt 142 von 200 GB: Es ist im Mockup vom Administrator erhöht, damit die 31 Beispielaufnahmen (rund 5 GB je Film) Platz haben; die übrigen Konten haben 20 GB | entschieden am 28. November 2026 (E-28-39) | Mockup nachgezogen, Beispieldaten angepasst |
+| alle | Eine laufende Aufnahme läuft zu Ende, auch über das Kontingent; danach «Kontingent überschritten, neue Aufnahmen werden abgelehnt»; kein «gestoppt am Kontingent» | entschieden am 28. November 2026 (E-28-46 (a)) | Mockup nachgezogen |
+| Verwaltung | LA-14: Höchstzahl gleichzeitiger Aufnahmen auf dem Server, ab Werk «keine Grenze» | entschieden am 28. November 2026 (E-28-49 (B)) | Mockup nachgezogen |
+| Verwaltung | LA-10: Dialog der EPG-Quelle mit festen Zielen im Heimnetz (eine Adresse mit Port, nie Loopback), «gebaut in Stufe H» | entschieden am 28. November 2026 (E-28-25 (a)) | Mockup nachgezogen |
+| alle | Spuren ausserhalb des Hauptstroms: Hinweis im Player-Menü (TV, Handy; im Web am Knopf «Untertitel») und in den Aufnahme-Details «fehlt in Bild und Aufnahme» (Beispiel ZDF) | entschieden am 28. November 2026 (E-28-44 (a)) | Mockup nachgezogen |
+| alle | Glocke: Meldung an das Profil, wenn das Hauptprofil eine seiner Aufnahmen löscht; «Deine PIN wurde vom Hauptprofil geändert» (als Aktion in der Leiste, weil das Beispielkonto kein Profil ohne Altersgrenze neben dem Hauptprofil hat) | entschieden am 28. November 2026 (E-28-43 (B), E-28-63 (b)) | Mockup nachgezogen |
+| alle | Safari, iPhone und iPad: nicht geprüft, nicht zugesagt | entschieden am 28. November 2026 (E-28-12 (b)) | – |
 | alle | Ladezeiten verkürzt (Abschnitt 4) | Vorführung | nur Mockup |
 
 ## 7. Bekannte Grenzen
 
-- Die Glocke (LS-23) zeigt feste Beispielmeldungen. Meldungen, die im Mockup entstehen (abgelehnte
-  Aufnahme bei vollem Kontingent), stehen im Zustand (`LIVE_SIM.notices()`), erscheinen aber nur als
-  Meldung auf der Seite, nicht als neuer Eintrag der Glocke.
+- Die Glocke (LS-23) zeigt feste Beispielmeldungen. Neu erscheinen auch die Meldungen «Das Hauptprofil hat die
+  Aufnahme … gelöscht» und «Deine PIN wurde vom Hauptprofil geändert» in der Glocke des betroffenen Profils. Die
+  übrigen Meldungen, die im Mockup entstehen (abgelehnte Aufnahme bei vollem Kontingent), stehen im Zustand
+  (`LIVE_SIM.notices()`), erscheinen aber nur als Meldung auf der Seite, nicht als neuer Eintrag der Glocke.
 - «Viele Sender» wirkt im Raster der Web-App und des Fernsehers, nicht im Raster der Handy-App am Tablet.
 - Die Verwaltung ändert die Beispieldaten direkt; «Alles zurücksetzen» stellt den Zustand der Zuschauer
   wieder her, Änderungen der Verwaltung erst ein Neuladen.
 - Zahlen ohne Bezug zum Mockup-Zustand (Kennzahlen des Servers, Belegung anderer Konten) sind fest.
+- Die Meldung «PIN geändert» kommt als Aktion für das gerade gewählte Profil: Das Beispielkonto hat neben dem
+  Hauptprofil kein Profil ohne Altersgrenze. Im Produkt trifft sie nur ein solches Profil.
+- Im Web zeigt der Aufnahme-Player den Hinweis auf getrennte Spuren nur in den Aufnahme-Details, nicht im Menü.
 - Spracheingabe am TV, Push-Mitteilungen und echte Tastenkürzel des Betriebssystems sind nicht gespielt.
 - Im Mockup-Ordner liegt ein Laufzeit-Ordner `.omc/` (Statusdateien der Agenten, git-ignoriert, nicht im Repo).
   Vor dem Weitergeben des Ordners löschen; ich habe ihn nicht gelöscht, weil das Löschen Marco überlassen ist.
@@ -341,8 +365,8 @@ Alle Läufe mit Chromium ohne Kopf (Playwright aus dem Haupt-Checkout), **ohne D
   Restzeit der laufenden Zeile (Web), Tastenhinweis «Strg K», Rahmen von Karten, Menüs, Dialogen und
   Schalterzeilen am TV und am Handy.
 - **Zustände** (Fassung 3): 23 Seiten mit Player (auch ZDF), Rastern, Aufnahmen und Verwaltung (Web, TV,
-  Handy), je Seite jeder Schalter der Leiste «Zustände» (neu «Dauerempfang belegt die Kapazität»,
-  «Eindämmung nicht verfügbar», Variante E-28-42 (a)) und die vier Seitenzustände ein und aus, zusammen 690
+  Handy), je Seite jeder Schalter der Leiste «Zustände» (damals neu «Dauerempfang belegt die Kapazität»,
+  «Eindämmung nicht verfügbar», Variante E-28-42 (a); beide Schalter gibt es seit Fassung 4 nicht mehr) und die vier Seitenzustände ein und aus, zusammen 690
   Wechsel: 0 Fehler in der Konsole, 0 Mal «undefined» oder «NaN». Mit «Eindämmung nicht verfügbar» zeigt ZDF in
   allen drei Playern das Fehlerbild «… nur mit Umwandlung …».
 - **Verwaltung** (Fassung 3, Skript eines Unter-Agenten): LA-01 bis LA-16 mit und ohne «Eindämmung nicht
@@ -359,9 +383,37 @@ Alle Läufe mit Chromium ohne Kopf (Playwright aus dem Haupt-Checkout), **ohne D
 - **Tastatur in der Verwaltung:** LA-03, LA-05/LA-06, LA-11, LA-16 (Fokus bleibt im Dialog, Esc schliesst,
   Fokus zurück; Tab-Reihenfolge folgt der Seite).
 
-**Nicht geprüft:** Firefox und Safari; echte Geräte (Android-Handy, Android TV); Bildschirmleser.
+**Nicht geprüft:** Firefox; echte Geräte (Android-Handy, Android TV); Bildschirmleser. Safari, iPhone und iPad:
+nicht geprüft und nicht zugesagt (entschieden am 28. November 2026, E-28-12).
+
+**Fassung 4 (Nachzug der Antworten vom 28. November 2026):** Die Prüfungen oben beschreiben Fassung 3. Nach dem
+Nachzug lief nur `node --check` über alle JavaScript-Dateien. Die Änderungen sind **nicht im Browser gesehen**:
+keine Sichtprüfung, kein Lauf der Seitenskripte, keine Messung von Kontrast und Überlauf. Das gilt besonders für
+den Schalter je Quelle (LA-02, LA-03), die Zustände «zurückgestellt» (LA-01, LA-09, LA-12, LA-13), den Dialog
+«Grösse des Startpuffers», den EPG-Dialog mit festen Zielen, die Zeilen «Geplant» und «Regeln» in LS-14 und die
+neuen Meldungen der Glocke.
 
 ## 9. Änderungen gegenüber der vorigen Fassung
+
+Fassung 3 → 4 (Nachzug der Antworten Marcos vom 28. November 2026, `20` E-28-01 bis E-28-69; die Zahl der
+Seiten und Dialoge bleibt 121, neu sind nur Zustände, Dialoginhalte und ein Verwaltungsdialog):
+
+- **E-28-02 (b), E-28-29 (b):** Schalter «Vorladen für Sender dieser Quelle» in LA-02 (Spalte), LA-03, LA-09
+  (Verweis); `preloadEnabled` je Quelle. **E-28-30 (a):** Dauersender ohne Abnehmer weicht («zurückgestellt: Platz
+  für einen Zuschauer»); Zustand «Dauerempfang belegt die Kapazität» entfällt, «Server ausgelastet» nur noch, wenn
+  nichts mehr weichen kann. Beides Abweichung vom Auftrag auf Marcos Wort.
+- **E-28-10 (b):** LA-16 ohne Ortswahl für den Startpuffer, neuer Dialog «Grösse des Startpuffers» (Abweichung vom
+  Auftrag auf Marcos Wort). **E-28-39, E-28-46 (a), E-28-49 (B):** 20 GB je Konto, Überlauf läuft zu Ende,
+  Höchstzahl gleichzeitiger Aufnahmen ab Werk ohne Grenze.
+- **E-28-16 (B):** «Live-TV» auch oben neben Start und Suche. **E-28-15 (C):** Bereich der Verwaltung erst mit
+  Quelle; «Live-TV einrichten» in der Übersicht (Zustand «Leer»).
+- **E-28-53 (B), E-28-43 (B), E-28-42 (a), E-28-63 (b), E-28-44 (a), E-28-25 (a):** Serienregel mit Zeitfenster,
+  Wochentagen und Erstausstrahlungen; LS-14 mit Terminen und Regeln nur lesend; Schalter «Variante E-28-42 (a)»
+  entfällt; Meldungen in der Glocke; Hinweis auf getrennte Spuren; feste Ziele im EPG-Dialog.
+- **E-28-12 (b), E-28-60 (b):** Safari, iPhone und iPad «nicht geprüft, nicht zugesagt»; die Mockups nennen nur die drei gebauten Clients.
+- **Entschieden statt offen:** Hinweise auf `20` E-28-02, -29, -30, -42, -43, -53, -57 sind in «entschieden am
+  28. November 2026» geändert; die Texte «Vorschlag, hängt an Frage F-23» und «offene Frage F-1» sind aus dem
+  Mockup entfernt.
 
 Fassung 2 → 3 (Review 4 und 6, Entscheide des Koordinators, Nachzug nach 14 Abschnitt 13 und 15 Abschnitt 10,
 28. November 2026):

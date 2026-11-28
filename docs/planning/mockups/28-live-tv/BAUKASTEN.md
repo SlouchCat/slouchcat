@@ -1,6 +1,6 @@
 # Konzept 28 · Baukasten der Live-TV-Mockups
 
-Stand: 28. November 2026 · Fassung 1 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 2 · Status: Entwurf, nicht freigegeben
 
 Endstand nach dem Kern-Durchgang: Alle Seiten sind gebaut; die sechs Seitenagenten arbeiten nicht mehr.
 Wer etwas ändert, hält sich trotzdem an diesen Vertrag. Rundgang und Abdeckung: `docs/planning/28-live-tv/19-mockups.md`.
@@ -149,7 +149,7 @@ route('/live/watch/:id', (p) => ({ full: true, rot: 'l', html: '…' }));   // P
 
 | Feld | Inhalt |
 |---|---|
-| `account` | Familie Keller, `quotaGB` 200, `usedGB` (berechnet, 142), `rights` (Deckel) |
+| `account` | Familie Keller, `quotaGB` 200 (Werkswert ist 20 GB je Konto, E-28-39; dieses Konto hat der Administrator erhöht), `usedGB` (berechnet, 142), `rights` (Deckel) |
 | `profiles[]` | `{ id: anna|luca|mia, name, primary, age (null|16|6), accent, rights }` (Belegung über `usageOf`) |
 | `channels[]` | `{ id, no, name, slug, country, langs[], groups[], category, epg ('ok'|'none'|'partial'), epgKey, epgNote, reception, schedule, state ('ok'|'disturbed'), since, bitrate, video, audio[], subs[], sources[{source, name, url (maskiert), state}], favCount, active }`; `goneChannels[]` (TV24) |
 | `groups[]`, `countries`, `languages`, `categories[]` | Gruppen (Herkunft Quelle/eigene), Länder, Sprachen, Kategorien |
@@ -158,10 +158,10 @@ route('/live/watch/:id', (p) => ({ full: true, rot: 'l', html: '…' }));   // P
 | `recordings[]` | `{ id, profile, title, sub, ch, start, end, padBefore, padAfter, sizeGB, state (running|done|incomplete|failed|rejected), reason, gaps[[a,b]], fallbackAt, watchedPct, watched, resumeAt, keep {mode: 'forever'|'days', days, until}, origin (single|series|instant), rule, tracks }` |
 | `rules[]` | Planungen: `kind` single (program, start, end), series (series, channels 'all'|[], onlyNew, noDup, keepLast, skipped[[programId, grund]]), recurring (ch, from, to, weekdays[1..5]), manual (TV24, Warnung «Sender weg») |
 | `warnings[]`, `reminders[]` | Warnungen `{ id, kind, severity, rules[], text }`; Erinnerungen `{ program, lead }` |
-| `sources[]`, `importRuns{}`, `importResult` | Quellen (4) mit `fixedTargets` (Multicast: feste Ziele im Heimnetz, je Adresse mit Port); **keine Einstellung und keine Zahl je Quelle** für Vorladen oder Verbindungen (RG-03, LTV-017), letzte Läufe, Ergebnis des letzten Imports (neu, geändert, verschwunden, Duplikate 3, fehlerhaft) |
+| `sources[]`, `importRuns{}`, `importResult` | Quellen (4) mit `fixedTargets` (Multicast: feste Ziele im Heimnetz, je Adresse mit Port) und `preloadEnabled` (Schalter «Vorladen für Sender dieser Quelle», ab Werk aus; nur «Kabelanbieter Schweiz» an); **keine Zahl und kein Limit je Quelle** für Verbindungen (LTV-017, E-28-02 (b)), letzte Läufe, Ergebnis des letzten Imports (neu, geändert, verschwunden, Duplikate 3, fehlerhaft) |
 | `epgSources[]`, `epgRuns{}`, `mappings[]`, `mappingCounts`, `duplicates[]`, `totals` | EPG und Zuordnungen, Duplikate, Zahlen (584 aktiv von 10'354) |
-| `inputs[]`, `consumers[]`, `diagnostics`, `resources`, `limits` | aktive Eingänge (Zustand `'deferred'` mit `deferredReason`: ein Dauersender, der **nicht starten konnte**, z. B. 3sat beim Hochfahren; ein laufender Dauersender weicht nie, RG-02), Abnehmer (ohne Titel), Diagnose, Kennzahlen; `limits` = `{ inputs: 8, preloaded: 4 }` |
-| `storage[]`, `accounts[]`, `settings` | drei Speicherorte, Belegung je Konto, Einstellungen (DVR, Timeshift, Empfang, Zeitpläne, EPG, Grenzen) |
+| `inputs[]`, `consumers[]`, `diagnostics`, `resources`, `limits` | aktive Eingänge (Zustand `'deferred'`: ein Dauersender **ohne Abnehmer weicht** einem Zuschauer oder einer Aufnahme, `yieldFor` `'viewer'|'recording'`, `deferredReason` «Platz für einen Zuschauer», z. B. 3sat; ohne `yieldFor`: konnte nicht starten; ein Dauersender mit Abnehmer weicht nie, E-28-30 (a)), Abnehmer (ohne Titel), Diagnose, Kennzahlen; `limits` = `{ inputs: 8, preloaded: 4 }` |
+| `storage[]`, `accounts[]`, `settings` | drei Speicherorte (der Startpuffer liegt immer im Arbeitsspeicher, nur seine Grösse ist einstellbar, E-28-10 (b)), Belegung je Konto (Standard-Kontingent 20 GB), Einstellungen (DVR, Timeshift, Empfang, Zeitpläne, EPG, Grenzen) |
 
 Bilder: `shared/img` ist ein Link auf `~/.local/share/slouchcat-design/media/live-tv-2026-11-28` (nie in Git,
 nie in öffentliche Artefakte oder PR-Texte). Nur wenn `LIVE_UI.imagesOn()` wahr ist, fragt ein Mockup eine
@@ -193,8 +193,8 @@ einer gedachten Quelle auf genau diesen Test.
 | Sender gestört: zusätzlich SRF 1 | `disturbed` | `chState('srf1')` = disturbed |
 | Viele Sender | `many` | 2'000 Testsender zusätzlich im Raster (Web: Testzeilen von LS-04, TV: `gridChannels()`) |
 | Kontingent voll | `quotaFull` | `quota().full`, Sofortaufnahme abgelehnt, `rejectForQuota` |
-| Player: Sender nicht erreichbar, Ersatzquelle aktiv, Grenze erreicht, Strom stockt, Langsamer Start, Nicht abspielbar, Server ausgelastet, Server ausgelastet: Dauerempfang belegt die Kapazität | `fault` (`busyPerm` für den letzten; Zuschauertext ohne Ursache) | über `LIVE_UI.playerPhase` in allen drei Playern |
-| Variante E-28-42 (a) | `a12` | Hauptprofil ohne eigenes Live-TV-Recht erreicht LS-14 über «Profile verwalten» (ohne Abspielen); aus = Vorgabe: 404 |
+| Player: Sender nicht erreichbar, Ersatzquelle aktiv, Grenze erreicht, Strom stockt, Langsamer Start, Nicht abspielbar, Server ausgelastet (erst, wenn auch kein ungeschauter Dauersender mehr weichen kann) | `fault` (Zuschauertext ohne Ursache) | über `LIVE_UI.playerPhase` in allen drei Playern |
+| (entfällt) E-28-42 (a), entschieden am 28. November 2026 | – | kein Schalter mehr: Das Hauptprofil erreicht LS-14 immer über «Profile verwalten», ohne Abspielen; der Fall «Konto ohne Live-TV» ist der Schalter «Deckel des Kontos: Live-TV» |
 | Eindämmung nicht verfügbar: Umwandlung für Live-TV aus | `noContain` | Player: Sender in `LIVE_UI.NEEDS_CONVERT` (ZDF) → Fehler `noConvert`; Verwaltung: Warnung LA-01, Einstellungen, Pille der Seitenleiste |
 | Verwaltung (nur Web): Speicher knapp, voll, Netzlaufwerk nicht eingehängt | `admStorage` | LA-01, LA-12, LA-14 bis LA-16 |
 | Verwaltung (nur Web): EPG-Import fehlgeschlagen | `epgFail` | LA-01, LA-10 |
@@ -209,7 +209,7 @@ des Clients.
 
 **Zahlen:** Die Belegung eines Profils ist die Summe seiner Aufnahmen (`usageOf(id)`, `usage()` →
 `{ usedGB, count, byProfile }`); `LIVE.account.usedGB` und der Eintrag des Kontos in `LIVE.accounts` rechnen
-damit (142 GB, 31 Aufnahmen um 20:41). «Geplant · n» kommt immer aus `upcoming()`. Warnungen zählt jeder
+damit (142 GB, 31 Aufnahmen um 20:41; das Konto Keller hat ein vom Administrator auf 200 GB erhöhtes Kontingent, die übrigen Konten den Werkswert 20 GB). «Geplant · n» kommt immer aus `upcoming()`. Warnungen zählt jeder
 Client nur mit `SIM.warningCount()` und schreibt sie mit `LIVE_UI.warnText(n)` («n Warnungen zu geplanten
 Aufnahmen»). Die Verwaltung zählt Sender,
 Zuschauer, laufende Aufnahmen und Eingänge nur über `admCounts()`, `admViewers()`, `admRecRunning()`,
@@ -225,7 +225,7 @@ Zahlen immer im Format de-CH: Dezimalpunkt und Hochkomma (`4.1 GB`, `10'354`) ü
   timeshift }` (wirksam = Konto UND Profil), `rawRights('profile'|'account')`, `setRight(ebene, schlüssel,
   an)`. Ohne Recht gibt der Kern für `/live…` (bzw. Aufnahmeseiten) «Nicht gefunden» zurück; Knöpfe
   «Aufnehmen» und Timeshift lassen die Seiten selbst weg (`rights()` prüfen).
-- Mockup-Zustände: `mode()` → `'normal'|'empty'|'loading'|'error'`, `flags()` → `{ noEpg, disturbed, many, quotaFull, fault, revoked, admStorage, epgFail, noContain, a12 }`.
+- Mockup-Zustände: `mode()` → `'normal'|'empty'|'loading'|'error'`, `flags()` → `{ noEpg, disturbed, many, quotaFull, fault, revoked, admStorage, epgFail, noContain }`.
   **Jede Seite zeigt alle vier Modi.**
 - Sender: `channels({ q, group ('fav' = Meine Sender), country, lang, category })` (sortiert, leer bei
   `empty`), `channel(id)`, `channelByNo(nr)`, `chState(c)` → `'ok'|'disturbed'|'gone'`, `epgOf(c)`.
@@ -246,7 +246,7 @@ Zahlen immer im Format de-CH: Dezimalpunkt und Hochkomma (`4.1 GB`, `10'354`) ü
   end }` oder `{ ok: false, reason: 'quota' }`, `rejectForQuota(termin)` (Termin startet nicht, erscheint unter
   «Nicht aufgenommen», Meldung an Profil und Hauptprofil), `notices(profil?)` (Meldungen für die Glocke).
 - Warnungen und Erinnerungen: `warnings()`, `warningsFor(ruleId)`, `dismissWarning(id)`, `reminders()`,
-  `reminderFor(programId)`, `setReminder(programId, vorlauf)`, `removeReminder(programId)`; `quota()` →
+  `reminderFor(programId)`, `setReminder(programId, vorlauf)`, `removeReminder(programId)`; `notify(profil, art, text, href)` (Meldungen für die Glocke; `deleteRecordings` durch das Hauptprofil meldet dem Profil «recDeletedByMain», die Aktion in der Leiste «pinChanged», E-28-43, E-28-63); `quota()` →
   `{ totalGB, usedGB, mineGB, othersGB, freeGB, pct, full }`; `usage()`, `usageOf(profil)`.
 - Player und Timeshift: `tune(ch, { list })` (Timeshift beginnt neu), `zap(±1)`, `lastChannel()`,
   `pause()`, `resume()`, `seek(minutenZurück)`, `toLive()`, `stop()`, `player()` → `{ ch, joinedAt,
@@ -274,7 +274,7 @@ CSS-Klassen: `.lv-logo`, `.lv-pic`, `.lv-prog`, `.lv-badge`, `.lv-gap` (Schraffu
 | `LiveDlg.warning(warningId)` | LD-07 Konflikt oder Warnung |
 | `LiveDlg.pickTime({ day, time, onPick })` | LD-08 Tag und Uhrzeit |
 | `LiveDlg.filterSheet({ fields, values, onApply })` | LD-09 Filterblatt (Web, Handy) |
-| `LiveDlg.zapConfirm({ to, onConfirm })` | LD-10 Senderwechsel bei Zeitversatz |
+| `LiveDlg.zapConfirm({ to, onConfirm })` | LD-10 Senderwechsel bei Zeitversatz (Rückfrage entschieden am 28. November 2026, E-28-38 (B)) |
 | `LiveDlg.retention(recordingId)` | LD-11 Aufbewahrung ändern |
 
 Jeder Dialog hat zudem eine Vorschauseite `#/live/dialog/LD-xx`, die ihn mit Beispieldaten öffnet.

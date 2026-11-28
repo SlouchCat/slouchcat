@@ -171,14 +171,14 @@
   const LOAD = { spinnerMs: 500, hotReadyMs: 600, coldReadyMs: 1800, slowAfterMs: 2500, slowReadyMs: 4500, giveUpMs: 6000,
     note: 'Im Mockup verkürzt: Ladeanzeige ab 0.5 s, «Dauert länger» ab 2.5 s, Fehlerbild nach 6 s (Konzept 14 Fassung 2: 0.5 / 3 / 15 s).' };
   /** phase of the player elapsedMs after switching to channel c (o.hot: input already received or preloaded).
-      → { k: 'loading'|'slow'|'ok'|'error', spin, why, err ('unreachable'|'limit'|'busy'|'busyPerm'|'notPlayable'|'noConvert'|'revoked'|'gone'), stall, fallback }.
+      → { k: 'loading'|'slow'|'ok'|'error', spin, why, err ('unreachable'|'limit'|'busy'|'notPlayable'|'noConvert'|'revoked'|'gone'), stall, fallback }.
       why: reason of the state «startet» (04 6.3, 14 4.11), shown from «Dauert länger» on.
       Reads the mockup states (LIVE_SIM.flags().fault, .revoked) and the channel state. */
   function playerPhase(elapsedMs, c, o) {
     o = o || {}; c = typeof c === 'string' ? SIM.channel(c) : c; const f = SIM.flags(); const e = elapsedMs;
     if (!c || SIM.chState(c) === 'gone') return { k: 'error', err: 'gone', spin: false };
     if (f.revoked) return { k: 'error', err: 'revoked', spin: false };
-    if (f.fault === 'limit' || f.fault === 'busy' || f.fault === 'busyPerm' || f.fault === 'notPlayable') return { k: 'error', err: f.fault, spin: false };
+    if (f.fault === 'limit' || f.fault === 'busy' || f.fault === 'notPlayable') return { k: 'error', err: f.fault, spin: false };
     if (f.noContain && NEEDS_CONVERT.has(c.id)) return { k: 'error', err: 'noConvert', spin: false };
     const why = e < 1200 ? 'Verbindung zur Quelle wird aufgebaut' : NEEDS_CONVERT.has(c.id) ? 'Umwandlung startet' : 'Warte auf den Bildanfang (lange Bildgruppen)';
     const wait = () => ({ k: e < LOAD.slowAfterMs ? 'loading' : 'slow', spin: e > LOAD.spinnerMs, why });
@@ -194,9 +194,8 @@
     unreachable: (c) => `${c.name} ist gerade nicht erreichbar. Slouchcat versucht es weiter.`,
     limit: () => 'Auf deinem Konto laufen schon 3 Wiedergaben gleichzeitig.',
     revoked: () => 'Live-TV ist für dieses Profil nicht mehr freigegeben.',
+    /* 14 4.12: the player does not name the cause. Shown only when no unwatched permanent channel can yield any more (E-28-30 (a)) */
     busy: () => 'Der Server ist gerade ausgelastet. Versuche es gleich nochmals.',
-    /* 14 4.12: the player does not name the cause; the mockup state is called «Dauerempfang belegt die Kapazität» */
-    busyPerm: () => 'Der Server ist gerade ausgelastet. Versuche es gleich nochmals.',
     noConvert: () => 'Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.',
     gone: () => 'Diesen Sender gibt es nicht mehr.',
     notPlayable: () => 'Dieser Sender lässt sich auf diesem Gerät nicht abspielen.',
@@ -205,6 +204,12 @@
   /* subtitles (14 4.10): browser none until stage E, Teletext in no client */
   const SUBS_TX = { browser: 'Untertitel gibt es im Browser noch nicht. Die Apps zeigen sie.', later: 'Untertitel folgen in einer späteren Stufe', teletext: 'Dieser Sender sendet Untertitel nur als Videotext. Slouchcat zeigt sie noch nicht an.', none: 'Dieser Sender sendet keine Untertitel.' };
   const isTeletext = (s) => /Videotext/.test(s);
-  const UI = { SUBS_TX, isTeletext, NEEDS_CONVERT, warnText, imagesOn, setImages, imageMode, setImageMode, probeResult, LOAD, playerPhase, PLAYER_ERR, img: IMGBASE, esc, fmt, cal, dayOf, initials, logo, logoFail, picture, picFail, progress, pct, nowText, refresh, TX, REC_STATE, REASON, RULE_KIND, RECEPTION, SOURCE_KIND, badge, programBadges, sampleNote, fakeVideo };
+  /* decided 28 Nov 2026 (E-28-44 (a)): tracks outside the main stream (a source that delivers subtitles or a sound track separately) are not recorded and not played; say so */
+  /** read-only view of the planned dates and rules of a profile with an age limit for the primary profile (E-28-43 (B)); texts only */
+  const KID_PLAN_NOTE = 'Nur lesend: Termine und Regeln ändert nur das Profil selbst.';
+  const kidPlan = (pid) => { const S = g.LIVE_SIM; const f = g.LIVE_UI.fmt; return { dates: S.upcoming(pid).slice(0, 5).map((u) => `${u.title}${u.sub ? ' «' + u.sub + '»' : ''} · ${S.channel(u.ch).name} · ${f.when(u.start)}`), rules: S.rules(pid).map((r) => `${r.title} · ${RULE_KIND[r.kind]}`) }; };
+  const SEP_TX = 'Diese Quelle liefert Untertitel getrennt vom Hauptstrom: Sie fehlen in Bild und Aufnahme.';
+  const sepNote = (c) => (c && c.sepTracks && c.sepTracks.length ? SEP_TX : '');
+  const UI = { SUBS_TX, SEP_TX, sepNote, KID_PLAN_NOTE, kidPlan, isTeletext, NEEDS_CONVERT, warnText, imagesOn, setImages, imageMode, setImageMode, probeResult, LOAD, playerPhase, PLAYER_ERR, img: IMGBASE, esc, fmt, cal, dayOf, initials, logo, logoFail, picture, picFail, progress, pct, nowText, refresh, TX, REC_STATE, REASON, RULE_KIND, RECEPTION, SOURCE_KIND, badge, programBadges, sampleNote, fakeVideo };
   g.LIVE_UI = UI;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 # Konzept 28 · Klickbare Mockups «Live-TV»
 
-Stand: 28. November 2026 · Fassung 1 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 2 · Status: Entwurf, nicht freigegeben
 
 Doppelklick auf `index.html` genügt (ohne Server, über `file://`). Wer lieber einen Dateiserver nimmt:
 `python3 -m http.server 8728 --directory docs/planning/mockups/28-live-tv` im Repo starten und
@@ -21,12 +21,13 @@ simulierter Wiedergabe. Rundgang, Abdeckung des Auftrags und Abweichungen: `docs
 
 - **Zustände:** «Echte Logos und Bilder» (automatisch, an, aus), Uhr (anhalten, vorspulen), Profil Anna (Hauptprofil), Luca (ab 16), Mia (ab 6), Rechte des
   Profils und Deckel des Kontos, «Recht entzogen während der Wiedergabe», Seiten leer (auf jeder Seite:
-  keine Sender, Aufnahmen, Planungen, Erinnerungen, Favoriten, nichts zuletzt gesehen), lädt, Fehler, ohne EPG,
+  keine Sender, Aufnahmen, Planungen, Erinnerungen, Favoriten, nichts zuletzt gesehen; in der Verwaltung ohne
+  Quelle: Der Bereich «Live-TV» fehlt in der Seitenleiste, die Übersicht zeigt nur «Live-TV einrichten»), lädt, Fehler, ohne EPG,
   Sender gestört, viele Sender (2'000 im Raster), Kontingent voll, Fehler im Player (nicht erreichbar,
-  Ersatzquelle, Grenze erreicht, Strom stockt, langsamer Start, nicht abspielbar, Server ausgelastet, ausgelastet
-  durch Dauerempfang), Eindämmung nicht verfügbar (Umwandlung für Live-TV aus), in der
+  Ersatzquelle, Grenze erreicht, Strom stockt, langsamer Start, nicht abspielbar, Server ausgelastet: erst, wenn
+  auch kein ungeschauter Dauersender mehr weichen kann), Eindämmung nicht verfügbar (Umwandlung für Live-TV aus), in der
   Web-App zusätzlich Speicher knapp oder voll, Netzlaufwerk nicht eingehängt, EPG-Import fehlgeschlagen.
-  Je Zustand gibt es genau einen Schalter.
+  Je Zustand gibt es genau einen Schalter. Das Konto ohne Live-TV (Deckel «Live-TV» aus) ist der Fall «Rechte des Profils / Deckel des Kontos»: Das Hauptprofil erreicht weiter Liste, Belegung und Löschen der Aufnahmen, aber nicht das Abspielen. Einmalige Vorführungen stehen unter «Aktionen», darunter «Meldung in der Glocke: PIN vom Hauptprofil geändert».
 - **Seite:** Sprungmenü mit allen Seiten des Clients (Kennungen LS-, LD-, LA-).
 
 ## Bilder
@@ -46,4 +47,4 @@ Einmal je Browsersitzung lädt das Mockup zur Probe `shared/img/logos/srf1.png`.
 und Bilder; sonst Initialen auf heller Fläche und ruhige Flächen, und die Probe bleibt die einzige
 fehlgeschlagene Anfrage. «an» und «aus» übersteuern und bleiben gemerkt (`sc28-img-mode`). Zum Prüfen ohne
 Bilder den Link umbenennen, nicht löschen, und danach zurückbenennen.
-Wer Seiten ändert, liest `BAUKASTEN.md`.
+Safari, iPhone und iPad: nicht geprüft, nicht zugesagt (entschieden am 28. November 2026, E-28-12). Wer Seiten ändert, liest `BAUKASTEN.md`.

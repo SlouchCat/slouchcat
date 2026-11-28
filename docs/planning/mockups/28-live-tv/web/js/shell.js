@@ -16,9 +16,11 @@ function viewerNav(nav) {
   const ent = (key, href, ic, label, cnt, hot, isNew) => `<li><a class="ent" href="${href}" ${nav === key ? 'aria-current="page"' : ''} data-fid="nav:${key}">${icon(ic, 16)}<span class="lb">${label}</span>${isNew ? '<span class="newtag">NEU</span>' : ''}${cnt != null && cnt !== '' ? `<span class="cnt ${hot ? 'hot' : ''}">${cnt}</span>` : ''}</a></li>`;
   const pl = SIM.player();
   const live = r.liveTv ? ent('live', '#/live', 'live', 'Live-TV', pl ? 'Live' : `${SIM.channels().length} Sender`, !!pl) : '';
+  /* decided 28 Nov 2026 (E-28-16 (B)): «Live-TV» stands in the band «Meine Medien» and also at the top next to Start and Suche; both only with an effective right */
+  const liveTop = r.liveTv ? ent('live', '#/live', 'live', 'Live-TV', pl ? 'Live' : '', !!pl).replace('data-fid="nav:live"', 'data-fid="nav:live-top"') : '';
   const libs = LIBS.map(([l, ic, c]) => (l === 'Radio' ? ent('radio', '#/radio', ic, l, c) + live : ent('lib:' + l, '#/unchanged/' + encodeURIComponent(l.toLowerCase()), ic, l, c))).join('');
   return `<div class="pcard">${avatarHtml(p)}<span class="pt"><b>${esc(p.name)}</b><span>${roleLabel(p)}</span></span><a class="swi" href="#/unchanged/profilwahl" data-fid="nav:switch">Wechseln</a></div>
-  <ul>${ent('start', '#/', 'home', 'Start')}${ent('search', '#/search', 'search', 'Suche')}${ent('watchlist', '#/unchanged/merkliste', 'bookmark', 'Merkliste')}${ent('watched', '#/unchanged/gesehen', 'check', 'Gesehen')}${ent('wishes', '#/unchanged/wuensche', 'wish', 'Wünsche')}</ul>
+  <ul>${ent('start', '#/', 'home', 'Start')}${ent('search', '#/search', 'search', 'Suche')}${liveTop}${ent('watchlist', '#/unchanged/merkliste', 'bookmark', 'Merkliste')}${ent('watched', '#/unchanged/gesehen', 'check', 'Gesehen')}${ent('wishes', '#/unchanged/wuensche', 'wish', 'Wünsche')}</ul>
   <div class="band">${icon('film', 16)}<span>Meine Medien</span></div>
   <ul>${libs}</ul>
   <div class="band">${icon('settings', 16)}<span>Konto</span></div>
@@ -84,7 +86,9 @@ function livePills() {
 const pill = (x) => (x ? `<span class="apill ${x[1]}" aria-hidden="true">${esc(x[0])}</span>` : '');
 function adminNav(area, page) {
   const pills = livePills();
-  const tree = AREAS.filter((a) => a.key !== 'overview').map((a) => {
+  /* decided 28 Nov 2026 (E-28-15 (C)): the area «Live-TV» appears only once a source exists (until then «Live-TV einrichten» on the overview); inside the area it stays, so the first source can be added */
+  const hasSrc = SIM.mode() !== 'empty' && LIVE.sources.length > 0;
+  const tree = AREAS.filter((a) => a.key !== 'overview' && (a.key !== 'livetv' || hasSrc || area === 'livetv')).map((a) => {
     const open = ui.tree[a.key] ?? (a.key === area);
     const cur = a.key === area;
     const p = a.key === 'livetv' ? pills.area : null;

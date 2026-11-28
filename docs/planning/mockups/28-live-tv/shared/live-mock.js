@@ -9,7 +9,7 @@
   let host = null; let open = false; let opts = {};
   /* client actions (not states): LIVE_MOCK.addAction(label, fn) */
   const actions = [];
-  const FAULTS = [['', 'Normal'], ['unreachable', 'Sender nicht erreichbar'], ['fallback', 'Ersatzquelle aktiv'], ['limit', 'Grenze erreicht'], ['stall', 'Strom stockt'], ['slow', 'Langsamer Start'], ['notPlayable', 'Nicht abspielbar'], ['busy', 'Server ausgelastet'], ['busyPerm', 'Server ausgelastet: Dauerempfang belegt die Kapazität']];
+  const FAULTS = [['', 'Normal'], ['unreachable', 'Sender nicht erreichbar'], ['fallback', 'Ersatzquelle aktiv'], ['limit', 'Grenze erreicht'], ['stall', 'Strom stockt'], ['slow', 'Langsamer Start'], ['notPlayable', 'Nicht abspielbar'], ['busy', 'Server ausgelastet (auch kein ungeschauter Dauersender kann weichen)']];
   const ADM = [['', 'Normal'], ['low', 'Speicher knapp'], ['full', 'Speicher voll'], ['unmounted', 'Netzlaufwerk nicht eingehängt']];
 
   function panel() {
@@ -25,9 +25,10 @@
       <section><h3>Wer schaut?</h3><div class="lvm-row">${SIM.profiles().map((x) => o(`${esc(x.name)}${x.primary ? ' · Hauptprofil' : ''}${x.age ? ' · ab ' + x.age : ''}`, 'profile', x.id, x.id === p.id)).join('')}</div></section>
       <section><h3>Rechte von ${esc(p.name)} (Profil)</h3><div class="lvm-row">${sw('Live-TV', 'rp', 'liveTv', pr.liveTv)}${sw('Aufnahmen', 'rp', 'recordings', pr.recordings)}${sw('Timeshift', 'rp', 'timeshift', pr.timeshift)}</div>
         <h3>Deckel des Kontos «Familie Keller»</h3><div class="lvm-row">${sw('Live-TV', 'ra', 'liveTv', ac.liveTv)}${sw('Aufnahmen', 'ra', 'recordings', ac.recordings)}${sw('Timeshift', 'ra', 'timeshift', ac.timeshift)}</div>
-        <div class="lvm-row" style="margin-top:6px">${sw('Recht entzogen während der Wiedergabe', 'flag', 'revoked', f.revoked)}${sw('Variante E-28-42 (a): Hauptprofil ohne Live-TV erreicht «Aufnahmen meiner Profile» (Vorgabe: nicht)', 'flag', 'a12', f.a12)}</div>
+        <div class="lvm-row" style="margin-top:6px">${sw('Recht entzogen während der Wiedergabe', 'flag', 'revoked', f.revoked)}</div>
+        <p>Konto ohne Live-TV (Deckel «Live-TV» aus): Das Hauptprofil erreicht über «Profile verwalten» weiter Liste, Belegung und Löschen der Aufnahmen seiner Profile, aber nicht das Abspielen (entschieden am 28. November 2026, E-28-42 (a)).</p>
         <p>Wirksam: Live-TV ${r.liveTv ? 'an' : 'aus'} · Aufnahmen ${r.recordings ? 'an' : 'aus'} · Timeshift ${r.timeshift ? 'an' : 'aus'}${r.liveTv ? '' : f.revoked ? ' (der Player zeigt die Meldung, alle anderen Adressen «Nicht gefunden»)' : ' (der Bereich fehlt ganz, Adressen zeigen «Nicht gefunden»)'}</p></section>
-      <section><h3>Zustand der Seiten</h3><div class="lvm-row">${o('Normal', 'mode', 'normal', m === 'normal')}${o('Leer', 'mode', 'empty', m === 'empty', 'Kein Sender im Angebot')}${o('Lädt', 'mode', 'loading', m === 'loading')}${o('Fehler', 'mode', 'error', m === 'error')}</div></section>
+      <section><h3>Zustand der Seiten</h3><div class="lvm-row">${o('Normal', 'mode', 'normal', m === 'normal')}${o('Leer', 'mode', 'empty', m === 'empty', 'Kein Sender im Angebot, keine Quelle: In der Verwaltung fehlt der Bereich «Live-TV» in der Seitenleiste, die Übersicht zeigt nur «Live-TV einrichten»')}${o('Lädt', 'mode', 'loading', m === 'loading')}${o('Fehler', 'mode', 'error', m === 'error')}</div></section>
       <section><h3>Programmdaten und Empfang</h3><div class="lvm-row">${sw('Ohne EPG (kein Sender hat Programmdaten)', 'flag', 'noEpg', f.noEpg)}${sw('Sender gestört: zusätzlich SRF 1', 'flag', 'disturbed', f.disturbed)}${sw('Viele Sender (2\'000 Testsender im Programmraster)', 'flag', 'many', f.many)}</div>
         <p>ZDFinfo ist in den Beispieldaten immer gestört, TeleZüri hat keine Programmdaten, phoenix nur bis 20:00, KiKA endet um 21:00.</p></section>
       <section><h3>Aufnahmen</h3><div class="lvm-row">${sw('Kontingent voll (neue Aufnahmen werden abgelehnt und gemeldet)', 'flag', 'quotaFull', f.quotaFull)}</div></section>
@@ -81,5 +82,7 @@
   const syncJump = (sel) => { if (!sel) return; const h = location.hash; sel.value = [...sel.options].some((o) => o.value === h) ? h : ''; };
   /** a client action in the panel (for example «Erinnerung jetzt zeigen»): not a state, runs once */
   const addAction = (label, fn) => { actions.push({ label, fn }); draw(); };
+  /* E-28-63 (b): the primary profile replaced the PIN of a profile without age limit; that profile gets a message in its bell (example for the active profile) */
+  actions.push({ label: 'Meldung in der Glocke: PIN vom Hauptprofil geändert', fn: () => { SIM.notify(SIM.profile().id, 'pinChanged', 'Deine PIN wurde vom Hauptprofil geändert', '#/notifications'); } });
   g.LIVE_MOCK = { mount, jump, syncJump, redraw: draw, addAction };
 })(typeof window !== 'undefined' ? window : globalThis);

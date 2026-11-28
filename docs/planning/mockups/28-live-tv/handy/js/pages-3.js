@@ -69,8 +69,8 @@ ACT.hpLd1Ser = () => { const st = HPD.st; LiveDlg.seriesRecording(st.pid, st.sr 
 ACT.hpLd1Skip = () => { const st = HPD.st; const u = SIM.upcoming().find((x) => x.program === st.pid); closeSheet(); if (u) { SIM.skipOccurrence(u.id); toast('Dieser Termin wird ausgelassen'); } };
 ACT.hpLd1Cancel = () => { const r = HPD.st.rule; LiveDlg.confirmDelete({ kind: 'occurrence', ids: [r.id] }); };
 
-/* ---------- LD-02 Serienaufnahme (14 Fassung 2, 5.2: gleicher Titel; Zeitfenster, Wochentage, Erstausstrahlungen als Vorschlag F-23) ---------- */
-const HP_F23 = 'Vorschlag, hängt an Frage F-23';
+/* ---------- LD-02 Serienaufnahme (14 Fassung 2, 5.2: gleicher Titel; Zeitfenster, Wochentage, Erstausstrahlungen entschieden am 28. November 2026, E-28-53) ---------- */
+const HP_F23 = 'Wo die Programmdaten es angeben';
 registerLiveDialog('LD-02', (props) => {
   const rule = props.ruleId ? SIM.rule(props.ruleId) : null; const p = SIM.program(props.programId) || (rule && SIM.program(rule.next)) || LIVE.programs.find((x) => rule && x.series === rule.series);
   const series = rule ? rule.series : (p.series || p.title); const title = p ? p.title : (rule ? rule.title : series);
@@ -93,7 +93,7 @@ registerLiveDialog('LD-02', (props) => {
       <div class="sec">Folgen</div><p class="pad hint">${epKnown ? 'Folgen werden erkannt (Staffel und Folge). Schon aufgenommene Folgen werden übersprungen.' : 'Folgen nicht identifizierbar: Wiederholungen werden mit aufgenommen.'}</p>
       <div class="sec">Behalten</div><div class="chips lh-wrap">${['all', '1', '2', '3', '5', '10', '20'].map((v) => hpCh('keepLast', v, v === 'all' ? 'Alle Folgen' : `Die letzten ${v}`, st.keepLast === v)).join('')}</div>${st.keepLast !== 'all' ? '<p class="pad hint">Ist eine neue Folge fertig, löscht Slouchcat die älteste (nach Sendebeginn). Fehlgeschlagene zählen nicht.</p>' : ''}
       ${hpPadsHtml(st, true)}
-      <div class="sec">Zeitfenster und Wochentage</div><p class="pad hint">${HP_F23}.</p><div class="chips lh-wrap">${hpCh('win', 'any', 'Jederzeit', st.win === 'any')}${hpCh('win', 'between', 'Nur zwischen …', st.win === 'between')}</div>
+      <div class="sec">Zeitfenster und Wochentage</div><p class="pad hint">Die Serienregel gilt nur im gewählten Fenster und an den gewählten Tagen.</p><div class="chips lh-wrap">${hpCh('win', 'any', 'Jederzeit', st.win === 'any')}${hpCh('win', 'between', 'Nur zwischen …', st.win === 'between')}</div>
       ${st.win === 'between' ? `<div class="hp-two"><label class="field"><span>Von</span><input class="inp" type="time" step="900" value="${esc(st.from)}" data-hpd="from" data-fid="ld2-from"></label><label class="field"><span>Bis</span><input class="inp" type="time" step="900" value="${esc(st.to)}" data-hpd="to" data-fid="ld2-to"></label></div>` : ''}
       <div class="chips lh-wrap" role="group" aria-label="Wochentage (leer = alle)">${WD.map(([v, t2]) => `<button type="button" class="chip${st.days.includes(v) ? ' on' : ''}" aria-pressed="${st.days.includes(v)}" data-act="hpDDay" data-v="${v}" data-fid="ld2-d${v}">${t2}</button>`).join('')}</div>
       <button type="button" class="li" role="switch" aria-checked="${st.onlyNew}" ${st.tab ? '' : 'aria-disabled="true"'} data-act="${st.tab ? 'hpDToggle' : 'hpDNo'}" data-g="onlyNew" data-msg="Das Programm kennzeichnet Wiederholungen bei diesem Sender nicht." data-fid="ld2-new"><span class="tx"><b>Nur Erstausstrahlungen</b><small>${HP_F23}.${st.tab ? '' : ' Das Programm kennzeichnet Wiederholungen bei diesem Sender nicht.'}</small></span><span class="sw" aria-checked="${st.onlyNew}"></span></button>
@@ -142,7 +142,7 @@ registerLiveDialog('LD-03', (props) => {
       ${rec ? `<div class="sec">Behalten</div><div class="chips lh-wrap">${['all', '1', '2', '3', '5', '10', '20'].map((v) => hpCh('keepLast', v, v === 'all' ? 'Alle' : `Die letzten ${v}`, st.keepLast === v)).join('')}</div>` : ''}
       <div class="sec">Aufbewahren</div><div class="chips lh-wrap">${KP.map((v) => hpCh('keep', v, hpKeepLbl(v), st.keep === v)).join('')}</div>
       ${c ? `<p class="pad hp-dline">${rec ? `${esc(repLbl)} ab ${esc(st.from)}, ${fmt.dur(mins)} · ${hpGBtext(mins, c)} je Termin` : `${fmt.time(day * 1440 + hpMinOf(st.from))} bis ${fmt.time(hpMinOf(st.to))} · ${hpGBtext(mins, c)}`}</p>` : ''}
-      ${rec ? `<p class="pad hint">Die Aufnahme wiederholt sich, bis du sie beendest. Termine entstehen 14 Tage im Voraus. «Ende der Wiederholung» (am Datum, nach N Aufnahmen): ${HP_F23}.</p>` : ''}
+      ${rec ? `<p class="pad hint">Die Aufnahme wiederholt sich, bis du sie beendest. Termine entstehen 14 Tage im Voraus. Ein Ende der Wiederholung gibt es nicht; beende die Aufnahme von Hand.</p>` : ''}
       ${st.rule ? `<p class="pad"><button type="button" class="hp-lnk danger" data-act="hpLd3Del" data-fid="ld3-del">${rec ? 'Aufnahme beenden' : 'Aufnahme abbrechen'}</button></p>` : ''}
       ${hpActs(hpBtn('ghost', 'close', 'Abbrechen', 'ld3-x'), hpBtn('primary', 'hpLd3Save', st.rule ? 'Speichern' : 'Aufnahme planen', 'ld3-ok', st.ch ? '' : 'disabled aria-disabled="true"'))}`;
   });
@@ -410,13 +410,13 @@ function hpProfilesPage() {
   if (!body) {
     const data = kids.map((k) => ({ k, recs: empty ? [] : SIM.recordings(k.id) }));
     const none = data.every((x) => !x.recs.length);
-    body = !kids.length || none ? hpEmptyBox('record', 'Keine Aufnahmen', `Die Profile ${kids.map((k) => k.name).join(' und ')} haben keine Aufnahmen.`) : data.map(({ k, recs }) => {
+    body = !kids.length || (none && kids.every((k) => !SIM.rules(k.id).length)) ? hpEmptyBox('record', 'Keine Aufnahmen', `Die Profile ${kids.map((k) => k.name).join(' und ')} haben keine Aufnahmen.`) : data.map(({ k, recs }) => {
       const o = !!HP.prof.open['k-' + k.id]; const gb = recs.reduce((a, r) => a + hpRecSize(r), 0);
       return `<section class="hp-band"><button type="button" class="hp-band-h" aria-expanded="${o}" data-act="hpProfOpen" data-id="k-${k.id}" data-fid="kp-${k.id}"><span class="avatar" style="background:var(--av-${k.accent})">${esc(k.name[0])}</span><span class="hp-band-t"><b>${esc(k.name)}</b><small>${recs.length} ${recs.length === 1 ? 'Aufnahme' : 'Aufnahmen'} · ${fmt.gb(gb)}</small></span>${icon(o ? 'up' : 'down', 20)}</button>
-        ${o ? `<div class="hp-band-b">${recs.length ? `<ul class="hp-plist">${recs.map((r) => hpRecRow(r, { del: true, noPlay: !canPlay })).join('')}</ul>` : '<p class="pad hint">Keine Aufnahmen.</p>'}</div>` : ''}</section>`;
+        ${o ? `<div class="hp-band-b">${recs.length ? `<ul class="hp-plist">${recs.map((r) => hpRecRow(r, { del: true, noPlay: !canPlay })).join('')}</ul>` : '<p class="pad hint">Keine Aufnahmen.</p>'}${(() => { const q = LU.kidPlan(k.id); return `<div class="sec">Geplant</div><p class="pad hint">${q.dates.length ? q.dates.map(esc).join('<br>') : 'Keine Termine.'}</p><div class="sec">Regeln</div><p class="pad hint">${q.rules.length ? q.rules.map(esc).join('<br>') : 'Keine Regeln.'}</p><p class="pad hint">${esc(LU.KID_PLAN_NOTE)}</p>`; })()}</div>` : ''}</section>`;
     }).join('');
   }
-  return { nav: '', html: `${hpBackBar('Aufnahmen meiner Profile')}<p class="pad hint" style="margin-bottom:10px">Hier siehst du die Aufnahmen der Profile mit Altersgrenze. Aufnahmen von Profilen ohne Altersgrenze bleiben privat. ${canPlay ? 'Beim Abspielen wird kein Fortschritt gespeichert.' : ''}</p>${canPlay ? '' : `<div class="note">${icon('info', 20)}<div>Zum Abspielen braucht dein Profil selbst Live-TV. Sehen und Löschen geht trotzdem, so gibst du Speicher frei.</div></div>`}${body}<p class="lh-sample">${esc(LU.TX.sample)}</p>` };
+  return { nav: '', html: `${hpBackBar('Aufnahmen meiner Profile')}<p class="pad hint" style="margin-bottom:10px">Hier siehst du die Aufnahmen, geplanten Termine und Regeln der Profile mit Altersgrenze. Aufnahmen von Profilen ohne Altersgrenze bleiben privat. ${canPlay ? 'Beim Abspielen wird kein Fortschritt gespeichert.' : ''}</p>${canPlay ? '' : `<div class="note">${icon('info', 20)}<div>Zum Abspielen braucht dein Profil selbst Live-TV. Sehen und Löschen geht trotzdem, so gibst du Speicher frei.</div></div>`}${body}<p class="lh-sample">${esc(LU.TX.sample)}</p>` };
 }
 ACT.hpProfOpen = (d) => { HP.prof.open[d.id] = !HP.prof.open[d.id]; render(); };
 ACT.hpKidDel = (d) => LiveDlg.confirmDelete({ kind: 'childRecording', ids: [d.id] });
@@ -437,7 +437,7 @@ route('/settings/profiles', () => {
       <button type="button" class="hp-band-h" aria-expanded="${o}" data-act="hpProfOpen" data-id="p-${p.id}" data-fid="pb-${p.id}"><span class="hp-band-t"><b>Live-TV</b><small>${esc(sum)}</small></span>${icon(o ? 'up' : 'down', 20)}</button>
       ${o ? `<div class="hp-band-b">${sws}${p.age != null ? `<div class="note" style="margin-top:8px">${icon('info', 20)}<div>${esc(LU.TX.noAgeCheck)}</div></div>` : ''}</div>` : ''}` : ''}</section>`;
   }).join('');
-  const kidsRec = me0.primary && (SIM.rights().recordings || SIM.flags().a12) && SIM.childProfiles().some((k) => SIM.recordings(k.id).length);
+  const kidsRec = me0.primary && SIM.childProfiles().some((k) => SIM.recordings(k.id).length);
   return { nav: '', html: `${bar('Profile verwalten', { back: true })}${me0.primary ? '' : `<div class="note">${icon('info', 20)}<div>Nur das Hauptprofil ändert Profile.</div></div>`}<p class="pad hint" style="margin-bottom:10px">Konto «${esc(LIVE.account.name)}»</p>${list}${kidsRec ? `<ul>${li('users', 'Aufnahmen meiner Profile', SIM.childProfiles().filter((k) => SIM.recordings(k.id).length).map((k) => k.name).join(', '), null, 'href="#/live/recordings/profiles" data-fid="pf-kids"')}</ul>` : ''}<p class="lh-sample">${esc(LU.TX.sample)}</p>` };
 });
 ACT.hpPSw = (d) => {
@@ -486,6 +486,7 @@ route('/notifications', () => {
     });
     if (SIM.profile().primary) SIM.childProfiles().forEach((k) => SIM.recordings(k.id).filter((x) => x.state === 'done').slice(0, 1).forEach((x) => items.push({ ic: 'record', t: `${k.name}: Aufnahme fertig, ${x.title}`, s: `${SIM.channel(x.ch).name} · ${fmt.ago(x.end)}`, h: '#/live/recordings/profiles', at: x.end })));
   }
+  SIM.notices().filter((n) => n.kind === 'recDeletedByMain' || n.kind === 'pinChanged').forEach((n) => items.push({ ic: 'alert', t: n.text, s: n.kind === 'pinChanged' ? 'Deine Sitzungen auf anderen Geräten sind beendet.' : 'Vom Hauptprofil gelöscht', h: n.href || '#/notifications', at: n.at }));
   items.sort((a, b) => b.at - a.at);
   const body = SIM.mode() === 'loading' ? hpState(5, 64) : SIM.mode() === 'error' ? hpState() : !items.length ? hpEmptyBox('bell', 'Keine Meldungen', 'Neue Meldungen erscheinen hier.') : `<ul>${items.map((i, k) => `<li><a class="li" href="${i.h}" data-fid="nt-${k}"><span class="lead">${icon(i.ic, 22)}</span><span class="tx"><b>${esc(i.t)}</b><small>${esc(i.s)}</small></span><span class="end">${icon('right', 18)}</span></a></li>`).join('')}</ul>`;
   return { nav: '', html: `${bar('Benachrichtigungen', { back: true })}${body}<p class="lh-sample">${esc(LU.TX.sample)}</p>` };

@@ -13,10 +13,10 @@ function liveGate(path) {
   const nf = () => ({ html: `${bar('Nicht gefunden', { back: false })}<div class="empty">${icon('alert', 40)}<b>Nicht gefunden</b><p>Diese Seite gibt es nicht.</p><p style="margin-top:16px"><a class="btn ghost" href="#/" data-fid="nf-home">Zur Startseite</a></p></div>` });
   /* right taken away while watching (mockup state «Recht entzogen …»): the player shows the message (14, 4.12) */
   if (SIM.flags().revoked && path.startsWith('/live/watch/')) return null;
-  /* variant E-28-42 (a), mockup state a12 (default off = Vorgabe (b): 404 as before). A-12 (14 3.14): the primary profile keeps LS-14 and the details of its profiles' recordings, reached only
+  /* decided 28 Nov 2026 (E-28-42 (a)), no mockup switch any more. A-12 (14 3.14): the primary profile keeps LS-14 and the details of its profiles' recordings, reached only
      through «Profile verwalten», even without its own right «Live-TV» or «Aufnahmen»; playing needs Live-TV */
   const kid = path.match(/^\/live\/recordings\/([^/]+)(\/play)?$/); const kr = kid && SIM.recording(kid[1]);
-  if (SIM.flags().a12 && SIM.profile().primary && (path === '/live/recordings/profiles' || (kr && SIM.childProfiles().some((p) => p.id === kr.profile) && (!kid[2] || r.liveTv)))) return null;
+  if (SIM.profile().primary && (path === '/live/recordings/profiles' || (kr && SIM.childProfiles().some((p) => p.id === kr.profile) && (!kid[2] || r.liveTv)))) return null;
   if (path.startsWith('/live') && !r.liveTv) return nf();
   if (/^\/live\/(recordings|scheduled)/.test(path) && !r.recordings) return nf();
   if (path === '/live/recordings/profiles' && !SIM.profile().primary) return nf();
