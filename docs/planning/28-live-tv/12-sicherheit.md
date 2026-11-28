@@ -1,6 +1,6 @@
 # Konzept 28 · Sicherheitskonzept und Bedrohungsmodell
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Zweitprüfung, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Zweitprüfung, nicht freigegeben
 
 Dieses Dokument legt fest, wie Live-TV in Slouchcat sicher gebaut wird: welche Werte zu schützen sind, wer
 angreifen kann, auf welchem Weg, und mit welcher Regel jeder Weg geschlossen wird. Es beantwortet Auftrag
@@ -14,7 +14,9 @@ Sicherheit ein (`anhang/reviews/review-6-sicherheit-zweitpruefung.md`, Befunde R
 aus dem Gesamtreview und der Zweitprüfung Architektur, die dieses Dokument betreffen (`review-4-gesamt.md` RG-09,
 `review-5-architektur-zweitpruefung.md` RB-05, RB-17), und die Entscheide des Koordinators nach Review 4 und 6.
 **Grundregel:** Solange du eine Frage nicht beantwortet hast, gilt die wortlauttreue Vorgabe, bei einer
-Sicherheitsfrage die **sichere** Vorgabe; eine Empfehlung gilt erst mit deiner Antwort. Wo dieses Dokument
+Sicherheitsfrage die **sichere** Vorgabe; eine Empfehlung gilt erst mit deiner Antwort. Am 28. November 2026 hast
+du alle 69 Fragen beantwortet (`20` Abschnitt «Deine Antworten vom 28. November 2026»), auch F-1 bis F-5 dieses
+Dokuments; Fassung 4 zieht sie nach. Das Konzept ist weiter nicht freigegeben, und es gibt keine Baufreigabe. Wo dieses Dokument
 strenger ist als `04`, gilt das Strengere, und die Stelle ist in Abschnitt 14 genannt. Zahlen stehen massgeblich in `04`
 Abschnitt 14; nennt dieses Dokument eine Zahl, ist sie von dort übernommen oder als eigene Annahme
 gekennzeichnet. Alles hier ist **spezifiziert**, nichts ist gebaut. Wo eine Regel auf bestehendem Code beruht, steht
@@ -30,7 +32,8 @@ und `F-n` zählen in dieser Datei eigen; aus anderen Dateien werden sie mit der 
 `04`, `M-n` die Messpunkte aus `05` Abschnitt 10.1.
 
 **Einordnung jeder Regel:** **gebaut** (mit Datei:Zeile), **spezifiziert** (dieses Konzept legt fest),
-**Annahme** (Zahl oder Verhalten, das der Bau belegen muss), **offen** (O-n oder F-n), **zu messen** (M-n).
+**Annahme** (Zahl oder Verhalten, das der Bau belegen muss), **offen** (O-n), **entschieden** (F-n und `E-28-nn`,
+am 28. November 2026), **zu messen** (M-n).
 
 **Stufen** nach dem Schnitt von `18-umsetzungsplan.md` (Abschnitt 4): **0** Regeln und Grundlagen, **1a**
 Sender schauen (HTTP, HLS, Xtream, M3U; nur öffentliche Ziele), **1b** Senderverwaltung erweitert, **2**
@@ -65,10 +68,10 @@ Was dort nicht steht, ist nicht erlaubt. Die Ausnahmen werden mit Stufe 0 in Reg
 
 | Nr. | Ausnahme | Genaue Grenze | Wer setzt sie | Wie sie sichtbar ist |
 |---|---|---|---|---|
-| **A-3** (präzisiert, `04` 10.9, O-24; Stufe H) | **Quellen im Heimnetz mit festen Zielen.** Eine Live-Quelle darf Adressen im Heimnetz erreichen. Bis Stufe H gibt es keine Freigabe (nur öffentliche Ziele). | Nur als **Liste fester Ziele je Quelle**: ab Werk je Eintrag **eine** Adresse (/32 bzw. /128) mit **einem** Port. Ein kleines Netz (höchstens /28 bzw. /124) oder ein Portbereich (höchstens 16 Ports) nur mit zweiter Bestätigung, die zählt, was sie umfasst, und nie, wenn das Netz das Standard-Gateway des Heimnetzes oder des Containers enthält (4.5, RT-05; Werte als Annahme, strenger als `04` 14.9). Jede Verbindung der Quelle wird an der wirklich angewählten Adresse geprüft; ein Verweis (Sender, Unterliste, Segment, Schlüssel, Weiterleitung) ist erlaubt, wenn er **innerhalb** der Ziele liegt, sonst nicht. **Nie** freigebbar: Loopback, `0.0.0.0/8`, unspezifiziert, Link-Local mit den Metadaten-Adressen, eigene Adressen des Containers (im Netzmodus «host» die des Hosts), der Port des Weiterleiters, die Netze der eigenen Container-Schnittstellen als Ganzes (das Gateway des Container-Netzes nur als Einzelziel mit Einzelport und eigener Warnung). Logos, EPG-Bilder und `url-tvg` aus Listen nie. Radio, Podcasts und Bilder bleiben unverändert. | **nur der Administrator** (mit Hauptprofil, wie jede Verwaltungsoperation); Konten und Profile tragen keine Quellen ein | LA-02: Abzeichen «Heimnetz: n Ziele» je Quelle; LA-03: Abschnitt «Ziele im Heimnetz» mit den aufgelösten Adressen; LA-01: Zahl der Quellen mit Freigabe; Protokoll der Verwaltung je Änderung (SM-41) |
-| **A-9** (neu, `04` 10.6, F-11; Stufe H) | **Netzmodus «host» oder veröffentlichte UDP-Ports** für UDP, RTP und Multicast. | Nur über die Zusatzdateien `compose.live-udp.yaml` und `compose.live-hostnet.yaml` (oder ein eigenes Netz nach `04` F-11 (b)). Folgen im Wortlaut von `04` 10.6 Punkt 1 bis 4. Im Netzmodus «host» ist Weg W gesperrt und `netguard` verweigert zusätzlich alle Adressen der Schnittstellen des Hosts (SM-11). | **der Betreiber** des Docker-Hosts (wer die Compose-Dateien wählt), nicht die Verwaltung | Die Zusatzdatei setzt `SLOUCHCAT_NETWORK_MODE=host`; der Server prüft beim Start zusätzlich die Schnittstellen (O-4). LA-01 und die Systemseite zeigen dauerhaft «Netzmodus host: Sicherheitsfolgen» mit Link auf den Text. |
-| **ADR 0025, Weg W** (`04` T-4; in `02` als A-10 nachzutragen, RT-09) | **FFmpeg liest selbst über HTTP**, aber nur vom Go-Weiterleiter. | Nur DASH und HLS mit fMP4 oder getrennter Tonspur; nur unverschlüsseltes HTTP an `127.0.0.1`; jede Adresse auf einen Ersatzpfad des Weiterleiters umgeschrieben (`05` 2.6), und der Weiterleiter beantwortet nur diese (SM-51); kein Tunnel, keine Proxy-Einstellung; nur mit der hart gesetzten Sperre des Prozesses (SM-09); nur nach dem Beleg M-10; nie im Netzmodus «host». Ohne Sperre und ohne M-10 wird Weg W **nicht gebaut** (`04` F-13). | **Marco** entscheidet über den Bau (`04` F-13); im Betrieb wählt der Server Weg W je Quelle selbst, aber nur, wenn die Hülle die Sperre beim Start vollständig setzen kann | LA-03 Test: «Diese Quelle liest FFmpeg über den geschützten Weiterleiter»; LA-01: «FFmpeg-Sperre: aktiv» oder «Eindämmung nicht verfügbar (DASH nicht verfügbar)» |
-| **A-6** (`02`, E-3; `04` F-10) | **Hauptprofil sieht, löscht und spielt Aufnahmen seiner Profile mit Altersgrenze.** | Nur das Hauptprofil **desselben** Kontos, nur Aufnahmen von Profilen mit Altersgrenze, Abspielen nur mit bei ihm wirksamem «Live-TV» (`03` DR-03). Vorgabe (b) mit Gegenrichtung nach `07` 4.3: nur Aufnahmen, die entstanden sind, als das Profil eine Altersgrenze hatte, und nur, solange es heute noch eine hat (`04` F-10). Als Altersgrenze zählt auch die **des Kontos**, die der Administrator setzt (`07` 4.4, `07` F-1); damit erweitert ein zweiter Akteur A-6. Profile ohne Altersgrenze sind gegenüber anderen Profilen über die API privat (404); **gegen das Hauptprofil schützt sie nur eine PIN, und das Hauptprofil kann jede PIN ersetzen** (gebaut, `server/internal/auth/profiles.go:464-497`; R-12, F-5). Die Zugriffsregel ist **eine** Abfrage in `liveq` (SM-37). | **Marco** (E-3); im Betrieb folgt sie aus der Altersgrenze, die das Hauptprofil oder der Administrator setzt | Hauptprofil: Bereich «Aufnahmen meiner Profile» (`03` DR-02); Profil mit Altersgrenze: Hinweis in «Meine Aufnahmen» «Dein Hauptprofil kann diese Aufnahmen sehen» (Empfehlung für `14`) |
+| **A-3** (präzisiert, `04` 10.9, O-24; Stufe H) | **Quellen im Heimnetz mit festen Zielen.** Eine Live-Quelle darf Adressen im Heimnetz erreichen. Bis Stufe H gibt es keine Freigabe (nur öffentliche Ziele). | Nur als **Liste fester Ziele je Quelle**: ab Werk je Eintrag **eine** Adresse (/32 bzw. /128) mit **einem** Port. Ein kleines Netz (höchstens /28 bzw. /124) oder ein Portbereich (höchstens 16 Ports) nur mit zweiter Bestätigung, die zählt, was sie umfasst, und nie, wenn das Netz das Standard-Gateway des Heimnetzes oder des Containers enthält (4.5, RT-05; Werte als Annahme, strenger als `04` 14.9). Jede Verbindung der Quelle wird an der wirklich angewählten Adresse geprüft; ein Verweis (Sender, Unterliste, Segment, Schlüssel, Weiterleitung) ist erlaubt, wenn er **innerhalb** der Ziele liegt, sonst nicht. **Nie** freigebbar: Loopback, `0.0.0.0/8`, unspezifiziert, Link-Local mit den Metadaten-Adressen, eigene Adressen des Containers (im Netzmodus «host» die des Hosts), der Port des Weiterleiters, die Netze der eigenen Container-Schnittstellen als Ganzes (das Gateway des Container-Netzes nur als Einzelziel mit Einzelport und eigener Warnung). Logos, EPG-Bilder und `url-tvg` aus Listen nie. **EPG-Quellen (E-28-25 (a)):** Eine EPG-Quelle des Administrators darf im Heimnetz liegen, mit eigener Liste fester Ziele nach denselben Regeln (Einzeladresse mit Port, nie Loopback oder der Server selbst); Schema in Stufe 2, gebaut in Stufe H. Radio, Podcasts und Bilder bleiben unverändert. | **nur der Administrator** (mit Hauptprofil, wie jede Verwaltungsoperation); Konten und Profile tragen keine Quellen ein | LA-02: Abzeichen «Heimnetz: n Ziele» je Quelle; LA-03: Abschnitt «Ziele im Heimnetz» mit den aufgelösten Adressen; LA-01: Zahl der Quellen mit Freigabe; Protokoll der Verwaltung je Änderung (SM-41) |
+| **A-9** (neu, `04` 10.6, `04` F-11, E-28-34; Stufe H) | **Netzmodus «host» oder veröffentlichte UDP-Ports** für UDP, RTP und Multicast. | Nur über die Zusatzdateien `compose.live-udp.yaml` und `compose.live-hostnet.yaml` (oder ein eigenes Netz; entschieden E-28-34: eigenes Netz, wenn V-6 es bestätigt, sonst «host»). Folgen im Wortlaut von `04` 10.6 Punkt 1 bis 4. Im Netzmodus «host» ist Weg W gesperrt und `netguard` verweigert zusätzlich alle Adressen der Schnittstellen des Hosts (SM-11). | **der Betreiber** des Docker-Hosts (wer die Compose-Dateien wählt), nicht die Verwaltung | Die Zusatzdatei setzt `SLOUCHCAT_NETWORK_MODE=host`; der Server prüft beim Start zusätzlich die Schnittstellen (O-4). LA-01 und die Systemseite zeigen dauerhaft «Netzmodus host: Sicherheitsfolgen» mit Link auf den Text. |
+| **ADR 0025, Weg W** (`04` T-4; in `02` als A-10, RT-09) | **FFmpeg liest selbst über HTTP**, aber nur vom Go-Weiterleiter. | Nur DASH und HLS mit fMP4 oder getrennter Tonspur; nur unverschlüsseltes HTTP an `127.0.0.1`; jede Adresse auf einen Ersatzpfad des Weiterleiters umgeschrieben (`05` 2.6), und der Weiterleiter beantwortet nur diese (SM-51); kein Tunnel, keine Proxy-Einstellung; nur mit der hart gesetzten Sperre des Prozesses (SM-09); nur nach dem Beleg M-10; nie im Netzmodus «host». Ohne Sperre und ohne M-10 wird Weg W **nicht gebaut** (entschieden, E-28-55 (a); `04` F-13). | **Marco** hat entschieden (E-28-55 (a)): nur mit Sperre; den eigenen Leser in Go erst, wenn V-1 solche Quellen zeigt; im Betrieb wählt der Server Weg W je Quelle selbst, aber nur, wenn die Hülle die Sperre beim Start vollständig setzen kann | LA-03 Test: «Diese Quelle liest FFmpeg über den geschützten Weiterleiter»; LA-01: «FFmpeg-Sperre: aktiv» oder «Eindämmung nicht verfügbar (DASH nicht verfügbar)» |
+| **A-6** (`02`, E-3; E-28-07, E-28-43, E-28-63) | **Hauptprofil sieht, löscht und spielt Aufnahmen seiner Profile mit Altersgrenze.** | Nur das Hauptprofil **desselben** Kontos, nur Aufnahmen von Profilen mit Altersgrenze, Abspielen nur mit bei ihm wirksamem «Live-TV» (`03` DR-03). Entschieden (E-28-07 Teil A (b)) mit Gegenrichtung nach `07` 4.3: nur Aufnahmen, die entstanden sind, als das Profil eine Altersgrenze hatte, und nur, solange es heute noch eine hat. Als Altersgrenze zählt auch die **des Kontos**, die der Administrator setzt (E-28-07 Teil B (a), `07` 4.4); damit erweitert ein zweiter Akteur A-6. Geplante Termine und Regeln dieser Profile sieht das Hauptprofil nur lesend, und das Profil bekommt eine Meldung, wenn das Hauptprofil eine seiner Aufnahmen löscht (E-28-43 (B)). Ohne eigenes Live-TV erreicht das Hauptprofil nur Liste, Belegung und Löschen (A-12, E-28-42 (a)). Profile ohne Altersgrenze sind gegenüber anderen Profilen über die API privat (404); **gegen das Hauptprofil schützt sie nur eine PIN, und das Hauptprofil kann jede PIN ersetzen** (gebaut, `server/internal/auth/profiles.go:464-497`); nach E-28-63 (b) **meldet sich der Ersatz** beim Profil, und dessen Sitzungen enden (SM-57, R-12, F-5). Die Zugriffsregel ist **eine** Abfrage in `liveq` (SM-37). | **Marco** (E-3); im Betrieb folgt sie aus der Altersgrenze, die das Hauptprofil oder der Administrator setzt | Hauptprofil: Bereich «Aufnahmen meiner Profile» (`03` DR-02); Profil mit Altersgrenze: Hinweis in «Meine Aufnahmen» «Dein Hauptprofil kann diese Aufnahmen sehen» (Empfehlung für `14`) |
 | **A-2, A-5** (LTV-015) | **Live-TV ohne Altersprüfung.** | Nur Live-TV, Programmdaten und Aufnahmen von Fernsehsendern. Filme, Serien, Hörbücher, Podcasts und alle anderen altersgefilterten Bibliotheken bleiben unverändert; Live-Antworten tragen keine `ItemRef` (A-8). Der Deckel des Administrators je Konto bleibt verbindlich. | **Hauptprofil** je Profil (innerhalb des Deckels), **Administrator** je Konto (Deckel) | Profilverwaltung: Schalter «Live-TV» mit Satz «Live-TV hat keine Altersprüfung. Das Profil sieht alle Sender des Kontos.» (Empfehlung für `14`); ab Werk aus für Profile mit Altersgrenze (`03` DR-01) |
 
 **Weitere benannte Ausnahmen ohne engeren Sicherheitsbezug**, hier nur zur Vollständigkeit: A-1 (Nicht-Ziel
@@ -76,33 +79,36 @@ Live-TV aufgehoben, ohne DRM und ohne Plattform-Streams), A-4 (Aufnahmen löscht
 Profil gewählten Frist oder «behalte N»), A-7 (eigene, schreibbare Speicherorte nur für Live-TV), A-8
 (Kinderprofil-Vertragstest zählt Sender nicht als Titel). Ihre Grenzen stehen in `02` Abschnitt 4.
 
-**In `02` und ADR 0046 noch nachzutragen** (RT-09; dieses Dokument ändert dort nichts): **A-10** Weg W mit der
-Grenze wörtlich aus `05` 2.6 (Sperre hart, M-10, nie «host»; ADR 0046 nennt Weg W heute ohne diese Bedingungen);
-**A-11** Zusatz zu Regel 3: `execve` nur in `internal/transcode` für die Hülle (`04` 10.8, O-26); **A-12** das
-Hauptprofil verwaltet Aufnahmen seiner Profile mit Altersgrenze auch ohne eigenes wirksames «Live-TV»
-(`listProfileLiveRecordings`, Löschen nach `03` DR-03), sonst widerspräche es SM-38; oder `08` F-1 so entscheiden,
-dass SM-38 ohne Ausnahme gilt. **A-13** nur, wenn du bei F-1 Variante (c) wählst (Umwandlung ohne Sperre als
-ausdrückliche Wahl des Betreibers). SM-43 prüft A-1 bis A-13.
+**In `02` und ADR 0046 eingetragen** (RT-09; dieses Dokument ändert dort nichts): **A-10** Weg W mit der
+Grenze wörtlich aus `05` 2.6 (Sperre hart, M-10, nie «host»); **A-11** Zusatz zu Regel 3: `execve` nur in
+`internal/transcode` für die Hülle (`04` 10.8, O-26); **A-12** gilt (entschieden am 28. November 2026, E-28-42 (a)):
+Das Hauptprofil erreicht Liste, Belegung und Löschen der Aufnahmen seiner Profile mit Altersgrenze auch ohne eigenes
+wirksames «Live-TV» (`listProfileLiveRecordings`, Löschen nach `03` DR-03), nicht das Abspielen; das ist die einzige
+benannte Ausnahme von SM-38. **A-13** (Umwandlung ohne Sperre als Wahl des Betreibers) ist **nicht gewählt**
+(E-28-04 (b)) und entfällt; die Kennung bleibt in `02` mit Vermerk. SM-43 prüft A-1 bis A-12 und den Vermerk zu A-13.
 
 ### 1.2 Was ausdrücklich keine Lockerung ist
 
 - Die Prozessklasse «Empfang» mit `oom_score_adj 100` (`04` T-20) ändert nur die Reihenfolge bei Speichermangel.
-- Die eigene Datei `epg.db` ohne Sicherung (`09` F-1) verliert im Schadensfall Daten, gibt aber nichts preis.
+- Die eigene Datei `epg.db` ohne Sicherung (entschieden, E-28-24 (a); `09` F-1) verliert im Schadensfall Daten, gibt
+  aber nichts preis.
 - Strengere Regeln als heute sind **Verschärfungen**: die neuen Präfixe im Adressfilter (SM-03, wirken auch für
   Radio und Podcasts), die eigene Umgebung und die Ressourcengrenzen für Live-FFmpeg (SM-22), die
-  Compose-Härtung (SM-23, `04` F-12), «Fehlerausgabe von FFmpeg nie roh» (SM-19).
+  Compose-Härtung (SM-23, entschieden E-28-03 (a)), «Fehlerausgabe von FFmpeg nie roh» (SM-19), die kleine Umgebung
+  für jeden FFmpeg-Aufruf (SM-55, E-28-68 (b)).
 - **Verschärfungen, die Bestehendes ändern, sind keine stillen Änderungen:** Die neuen Präfixe können einen
   bisher spielenden Radiosender oder einen Podcast auf einer solchen Adresse stummschalten. Das ist eine
-  Verhaltensänderung einer bestehenden Funktion und steht als Feinschliff-Frage in `20` (Review 4 RG-09; Vorgabe:
-  Verschärfung mit Hinweis im Release-Text).
-- **Empfehlung an den Bestand (RT-18, O-13):** Die FFmpeg-Aufrufe der Dateiwiedergabe, der Untertitel, Bilder,
+  Verhaltensänderung einer bestehenden Funktion; entschieden am 28. November 2026 (E-28-64 (a), Review 4 RG-09):
+  Der Adressfilter gilt für alle, mit Hinweis im Release-Text.
+- **Änderung am Bestand (RT-18, O-13; entschieden, E-28-68 (b)):** Die FFmpeg-Aufrufe der Dateiwiedergabe, der Untertitel, Bilder,
   Fingerabdrücke und Proben der Bibliothek starten heute ohne eigene Umgebung und ohne Grenzen (gebaut:
   `server/internal/transcode/session.go:649`, `:663`; `backend.go:314`; `subtitles.go:163`, `:221`; `tags.go:84`;
   `fingerprint.go:33`; `probe.go:535`; `images.go:302`). Mit Live-TV schützt `secret.key` zusätzlich alle
-  Anbieter-Zugänge. Empfohlen ist in Stufe 0 eine Funktion in `transcode`, die **jedem** FFmpeg- und
-  `ffprobe`-Aufruf eine kleine Umgebung (ohne `SLOUCHCAT_*`, `http_proxy`, `no_proxy`) und `RLIMIT_CORE 0` gibt;
-  die Hülle mit Dateisperre für die Bibliothek ist ein eigener Schritt nach M-25. Das ist **nicht Teil von Konzept
-  28** und ändert die VOD-Nähte nicht im Verhalten; es ist eine Verschärfung und braucht deine Zustimmung (SM-55).
+  Anbieter-Zugänge. Du hast zugestimmt: In **Stufe 0** gibt eine Funktion in `transcode` **jedem** FFmpeg- und
+  `ffprobe`-Aufruf (auch Filme, Untertitel, Bilder) eine kleine Umgebung (ohne `SLOUCHCAT_*`, `http_proxy`,
+  `no_proxy`) und `RLIMIT_CORE 0`. Das Verhalten der Dateiwiedergabe ändert sich nicht. Die volle Hülle mit
+  Dateisperre bleibt Live-TV vorbehalten (Variante (c), Hülle auch für die Bibliothek, ist nicht gewählt). Es ist
+  eine Verschärfung am Bestand (SM-55).
 
 ---
 
@@ -242,6 +248,7 @@ nach Schaden × Ausnutzbarkeit: hoch, mittel, niedrig. Gegliedert nach den sechs
 | BD-13 | Ein RTSP-Server lenkt den Datenkanal auf eine Adresse im Heimnetz um. | AK-2 | `Transport`-Kopf mit `destination=`, Rückfall auf UDP | SG-1 | mittel | SM-12 | niedrig |
 | BD-14 | Logo- und Bild-Adressen lassen den Server ins Heimnetz greifen oder verraten Clients an fremde Hosts. | AK-1, AK-3, AK-4 | `tvg-logo`, `<icon>` | SG-1 | mittel | SM-13 | niedrig |
 | BD-53 | Ein gekaperter FFmpeg-Empfänger lässt sich vom Weiterleiter beliebige Seiten des Anbieters mit dessen Zugangsdaten holen. | AK-2 (nach BD-24) | Pfad unter einem gültigen Ersatzpfad, `//fremd/x` als Rest | SG-2 | mittel | SM-51 (RT-08) | niedrig |
+| BD-67 | Eine EPG-Quelle im Heimnetz (E-28-25 (a)) wird zum Sprungbrett: Ihre XMLTV-Adresse, eine Weiterleitung oder ein Bild darin zeigt auf andere Geräte im Heimnetz oder auf den Server selbst. | AK-3, AK-10 | XMLTV-Adresse, Weiterleitung, `<icon src>` | SG-1 | hoch | SM-01 (feste Ziele je EPG-Quelle), SM-04, SM-13 (Bilder nur öffentlich), SM-41 | niedrig (R-6 sinngemäss: das freigegebene Gerät selbst bleibt erreichbar) |
 
 ### 3.2 Zugangsdaten (Auftrag 10.2)
 
@@ -262,10 +269,10 @@ nach Schaden × Ausnutzbarkeit: hoch, mittel, niedrig. Gegliedert nach den sechs
 | Nr. | Bedrohung | Akteur | Angriffsweg | Schutzgut | Risiko ohne | Massnahme | Restrisiko |
 |---|---|---|---|---|---|---|---|
 | BD-23 | Ein Wert aus der Quelle (Sprachkennung, Dienstname) gelangt in einen Filter und lässt FFmpeg eine Datei oder Adresse öffnen. | AK-1, AK-2, AK-3 | Argumentliste, Filtergraph, Formatraten an der Pipe | SG-3 | mittel | SM-21 | niedrig |
-| BD-24 | Ein präparierter Strom nutzt eine Speicherlücke in FFmpeg, liest `secret.key`, überschreibt die Datenbank innerhalb ihrer Grösse (etwa den Passwort-Hash des Eigentümers) und übernimmt so das Konto. | AK-1, AK-2, AK-4, AK-9 | Demuxer, Decoder, Untertitel, Teletext | SG-3, SG-1 | hoch | SM-22 (Umwandlung nur mit wirksamer Sperre, RT-01), SM-48, SM-49, SM-23, SM-26; in Weg W SM-09 | niedrig mit Sperre; ohne Sperre gibt es keine Live-Umwandlung (Vorgabe F-1); bei F-1 (c) hoch (R-1) |
+| BD-24 | Ein präparierter Strom nutzt eine Speicherlücke in FFmpeg, liest `secret.key`, überschreibt die Datenbank innerhalb ihrer Grösse (etwa den Passwort-Hash des Eigentümers) und übernimmt so das Konto. | AK-1, AK-2, AK-4, AK-9 | Demuxer, Decoder, Untertitel, Teletext | SG-3, SG-1 | hoch | SM-22 (Umwandlung nur mit wirksamer Sperre, RT-01), SM-48, SM-49, SM-23, SM-26; in Weg W SM-09 | niedrig mit Sperre; ohne Sperre gibt es keine Live-Umwandlung (entschieden, E-28-04 (b), F-1); die Variante «trotzdem erlauben» (F-1 (c)) ist nicht gewählt (R-1) |
 | BD-55 | Die Hülle setzt die Sperre auf einem anderen Betriebssystem-Faden als dem, der FFmpeg startet, und FFmpeg läuft unbemerkt ohne Sperre. | – (Baufehler) | Go-Scheduler zwischen Sperre und `execve` | SG-3 | mittel | SM-48 (RT-02, RB-17) | niedrig |
 | BD-56 | Ein gekaperter FFmpeg umgeht den Filter der Systemaufrufe über `io_uring`, 32-Bit-Aufrufe oder Kennzeichen im Typ eines Sockets. | AK-1, AK-2 (nach BD-24) | `io_uring_setup`, `int 0x80`, `SOCK_DGRAM\|SOCK_NONBLOCK`, `AF_UNIX` | SG-1, SG-3 | mittel | SM-49 (RT-03) | niedrig |
-| BD-57 | Ein FFmpeg der Dateiwiedergabe oder der Bilder liest `secret.key` und damit jetzt auch die Anbieter-Zugänge. | AK-4, Fremde über Bibliotheksmedien | Aufrufe ausserhalb der Hülle | SG-2, SG-3 | mittel | SM-55 (Empfehlung an den Bestand, RT-18), SM-13 (Bildweg für Live über die Hülle, RT-17) | mittel (R-14) |
+| BD-57 | Ein FFmpeg der Dateiwiedergabe oder der Bilder liest `secret.key` und damit jetzt auch die Anbieter-Zugänge. | AK-4, Fremde über Bibliotheksmedien | Aufrufe ausserhalb der Hülle | SG-2, SG-3 | mittel | SM-55 (kleine Umgebung für jeden FFmpeg-Aufruf in Stufe 0, E-28-68 (b), RT-18), SM-13 (Bildweg für Live über die Hülle, RT-17) | mittel (R-14, kleiner: keine Geheimnisse mehr in der Umgebung, keine Speicherabbilder; die Datei `secret.key` bleibt ohne Dateisperre lesbar) |
 | BD-25 | Ein kaputtes Paket bringt einen Go-Parser zum Absturz und beendet den ganzen Server. | AK-1, AK-2, AK-9 | Längenfelder in TS, PSI, PES, RTP; Listen | SG-5 | hoch | SM-25 | niedrig |
 | BD-26 | Viele, hängende oder verwaiste FFmpeg-Prozesse erschöpfen CPU, Speicher und Prozesstabelle. | AK-5 mit Recht, AK-11, AK-2 | Umschalten, Spulen, Segmentabruf ausserhalb des Erzeugten | SG-5 | hoch | SM-24, SM-39, SM-23 | niedrig |
 | BD-27 | Eine bekannte Lücke in FFmpeg oder einer Go-Bibliothek bleibt im Image. | AK-1, AK-2 | veraltete Fassung | SG-3 | mittel | SM-26 | mittel (R-1) |
@@ -299,12 +306,12 @@ nach Schaden × Ausnutzbarkeit: hoch, mittel, niedrig. Gegliedert nach den sechs
 |---|---|---|---|---|---|---|---|
 | BD-39 | Ein Profil ohne Recht ruft Liste, Segment, Logo, Programmdaten oder Aufnahmen direkt auf. | AK-5, AK-8 | direkte API-Aufrufe | SG-4, SG-6 | hoch | SM-38 | niedrig |
 | BD-40 | Ein Profil ändert eine Kennung und bekommt fremde Aufnahmen, Planungen oder Erinnerungen. | AK-6, AK-7 | IDOR | SG-4 | hoch | SM-37 | niedrig |
-| BD-41 | Das Hauptprofil setzt einem erwachsenen Profil kurz eine Altersgrenze und sieht dessen Aufnahmen. | AK-7 | `UpdateProfile` (gebaut, `server/internal/auth/profiles.go:204-225`) | SG-4 | mittel | SM-37 mit `04` F-10 | niedrig bei `04` F-10 (b), sonst benannt (A-6) |
+| BD-41 | Das Hauptprofil setzt einem erwachsenen Profil kurz eine Altersgrenze und sieht dessen Aufnahmen. | AK-7 | `UpdateProfile` (gebaut, `server/internal/auth/profiles.go:204-225`) | SG-4 | mittel | SM-37 mit E-28-07 Teil A (b) | niedrig (entschieden, E-28-07; `04` F-10) |
 | BD-42 | Ein erbeutetes Token hält die Sitzung unbegrenzt am Leben. | AK-11 | Segmentabrufe ohne Herzschlag | SG-4, SG-5 | hoch | SM-35 | niedrig |
 | BD-43 | Nach Abmelden oder Rechteentzug läuft die Wiedergabe weiter. | AK-5, AK-11 | Token ohne Rückprüfung | SG-4 | hoch | SM-36 | niedrig (R-7: Rest im Puffer des Players) |
 | BD-44 | Unterschiedliche Fehlerantworten oder fortlaufende Kennungen verraten, was es gibt. | AK-5, AK-6 | 401 gegen 404, Antwortzeit, Kennungen zählen | SG-4 | niedrig | SM-35, SM-37, SM-38 | niedrig |
 | BD-45 | Eine fremde Webseite stellt im Browser des Opfers um, löscht Aufnahmen oder plant welche. | AK-13 | CSRF | SG-4 | mittel | SM-40 | niedrig |
-| BD-46 | Schnelles Umschalten, Quellentests oder Importe belegen alle Eingänge und Anbieterverbindungen. | AK-5 mit Recht, AK-11, AK-10 | Drosselung fehlt, Konto ohne Stream-Grenze | SG-5, SG-2 | hoch | SM-39, SM-24 | niedrig |
+| BD-46 | Schnelles Umschalten, Quellentests oder Importe belegen alle Eingänge und Anbieterverbindungen. | AK-5 mit Recht, AK-11, AK-10 | Drosselung fehlt, Konto ohne Stream-Grenze | SG-5, SG-2 | hoch | SM-39, SM-24, SM-58 | niedrig |
 | BD-47 | Der Administrator sieht Titel privater Aufnahmen oder externe Meldungen verraten sie. | AK-10, Dritte am Postfach | Verwaltung, E-Mail, Push | SG-4 | mittel | SM-42, SM-45, SM-46 | niedrig |
 | BD-48 | Freigaben und Quellen werden ohne Spur geändert. | AK-10 | Verwaltung | SG-8, SG-1 | mittel | SM-41 | niedrig |
 | BD-49 | Die Verwaltung zeigt, welches Konto gerade welchen Sender aufnimmt, und das öffentliche Programm verrät damit den Titel. | AK-10 | Abnehmerliste eines Eingangs (`08` 3.9, `15` LA-12) | SG-4 | hoch | SM-45 | niedrig |
@@ -312,11 +319,12 @@ nach Schaden × Ausnutzbarkeit: hoch, mittel, niedrig. Gegliedert nach den sechs
 | BD-51 | Ein aus Sicherheitsgründen deaktivierter Sender läuft für laufende Zuschauer weiter. | AK-9, AK-1 | `04` T-29 | SG-7 | mittel | SM-36, SM-47 (Befehl «sofort beenden», Text) | niedrig |
 | BD-60 | Eine entfernte oder geänderte Quelle läuft mit alten Zugangsdaten und gelöschten Zielen weiter. | AK-1, AK-10 | T-29 auf Quellen angewandt; Empfänger mit altem Regelstand | SG-1, SG-2 | mittel | SM-47 (RT-06, RB-05) | niedrig |
 | BD-61 | Ein Client meldet dauernd «Pause», holt Segmente und umgeht die tägliche Schauzeit. | AK-8, AK-5 mit Recht | Angabe `playing` im Herzschlag | SG-6 | mittel | SM-50 (RT-04) | niedrig |
-| BD-62 | Das Hauptprofil ersetzt die PIN eines erwachsenen Profils, wechselt hinein und sieht dessen private Aufnahmen. | AK-7 | `SetProfilePIN`, `RemoveProfilePIN` ohne alte PIN (gebaut) | SG-4 | mittel | keine in Konzept 28; F-5, SM-56 für Meldungen | mittel (R-12) |
+| BD-62 | Das Hauptprofil ersetzt die PIN eines erwachsenen Profils, wechselt hinein und sieht dessen private Aufnahmen. | AK-7 | `SetProfilePIN`, `RemoveProfilePIN` ohne alte PIN (gebaut) | SG-4 | mittel | SM-57 (PIN-Ersatz beendet die Sitzungen des Profils und meldet sich in seiner Glocke, E-28-63 (b), F-5), SM-56 für Meldungen | niedrig bis mittel (R-12: das Hauptprofil kann weiter hineinwechseln, aber nicht mehr unbemerkt) |
 | BD-63 | Eine fertige Aufnahme spielt nach Entzug des Zugriffs weiter, weil ihre Liste nur einmal geladen wird. | AK-7 | VOD-Liste mit `EXT-X-ENDLIST` | SG-4 | niedrig | SM-36 (RT-10) | niedrig |
 | BD-64 | Ein Herzschlag ohne Segmentabruf hält Sitzung, Eingang und Anbieterverbindung ohne Ende. | AK-5 mit Recht, vergessenes Gerät | Pause dauerhaft | SG-5 | niedrig | SM-39 (RT-11) | niedrig |
 | BD-65 | Antworten wie 429, 503, 409 oder 410 vor der Rechteprüfung verraten einem Profil ohne Recht, dass es Live-TV gibt. | AK-5 | Reihenfolge der Prüfungen | SG-4 | niedrig | SM-52 (RT-12) | niedrig |
 | BD-66 | Die Verwaltung ordnet eine private Aufnahme über zwei Seiten zu (Technik der Wiedergabe gleich der eines Eingangs). | AK-10 | LA-21 und LA-12 | SG-4 | niedrig | SM-45 (RT-19) | niedrig |
+| BD-68 | Vorsorglicher Empfang (Vorladen, «automatisch») oder ungeschaute Dauersender belegen die Verbindungen eines knappen Zugangs oder die Eingänge des Servers, und ein Zuschauer oder eine Aufnahme bekommt keine; im schlimmsten Fall sperrt der Anbieter den Zugang. | AK-10 (Fehlbedienung), AK-5 mit Recht | Vorladen beim Umschalten, Strategie «automatisch» oder «dauerhaft», Zugang mit einer Verbindung | SG-5, SG-2 | mittel | SM-58 (Schalter je Quelle ab Werk aus, Laufzeitregel, Zurückstellen ungeschauter Dauersender; E-28-02 (b), E-28-29 (b), E-28-30 (a)), SM-39 | niedrig (bei Muster B stockt ein Bild nach jedem Neustart einmal kurz, E-28-69 (a); mehr gleichzeitige Abnehmer als der Anbieter erlaubt bleiben Sache des Betreibers, LTV-017) |
 
 ---
 
@@ -349,7 +357,7 @@ Präfixe aus `localPrefixes` (`netguard.go:34-54`); gemappte IPv6-Adressen werde
 5. **Kopf der Antwort** höchstens 64 KiB (`Transport.MaxResponseHeaderBytes`, Annahme; Go erlaubt ab Werk deutlich
    mehr), Antwortkopf innert 15 s, Lesestillstand 10 s (`05` 2.3).
 6. **TLS** prüft immer Go mit dem Zertifikatsspeicher des Images. Es gibt keinen Schalter «Zertifikat nicht
-   prüfen» (das wäre eine Lockerung; F-3).
+   prüfen» (das wäre eine Lockerung; entschieden am 28. November 2026, E-28-06 (a), F-3).
 7. Ein Ziel ist eine Adresse, nie ein Name. Der Dialer vergleicht die verbundene Adresse, nicht den Namen in der
    Adresse.
 
@@ -359,8 +367,9 @@ Ein `http.Transport` je Quelle und **Regelstand** (Ziele, Ursprünge). Ändert d
 der alte Transport geschlossen (`CloseIdleConnections`) und nicht wiederverwendet. Kein gemeinsamer Vorrat
 zwischen Quellen: Die Prüfung läuft nur beim Aufbau einer Verbindung, und eine Quelle «nur öffentlich» bekäme
 sonst eine offene Verbindung zu einem freigegebenen Gerät ohne Prüfung (RS-11). Das gebaute Muster trennt aus
-genau diesem Grund zwei Transporte (`netguard.go:93-111`). EPG-Quellen und Logos haben eigene Transporte ohne
-Freigabe.
+genau diesem Grund zwei Transporte (`netguard.go:93-111`). Logos haben eigene Transporte ohne Freigabe.
+EPG-Quellen haben eigene Transporte; ab Stufe H mit ihren eigenen festen Zielen (E-28-25 (a)), nie mit denen einer
+Senderquelle.
 
 **Laufende Verbindungen bei einer engeren Regel oder einer entfernten Quelle (spezifiziert, SM-47; ab 1a für
 Quellen, ab H für Ziele).** `CloseIdleConnections` schliesst nur ruhende Verbindungen. Darum gilt (RT-06, RB-05,
@@ -387,7 +396,7 @@ Entscheid des Koordinators):
 | **Stream-Adresse** eines Senders aus einer Liste | Listen-Host (AK-1) | Dialer derselben Quelle; erbt eine Freigabe (ab H) nur, wenn das Ziel in den festen Zielen liegt (4.5) | 1a, H |
 | **Xtream-Schnittstelle und Stream-Adressen** | Administrator (Host), Anbieter (Kennungen) | Adresse baut der Server im Speicher **nur** aus dem eingetragenen Host (SM-20) | 1a |
 | **Playlist, Unterliste, Segment, Schlüssel** (HLS) | Stream-Host (AK-2) | je eine eigene Anfrage über den Dialer der Quelle; Grenzen 4.7 | 1a |
-| **EPG-Adresse** einer EPG-Quelle | Administrator | eigener Dialer der EPG-Quelle; in 2 nur öffentlich; Heimnetz nur mit festen Zielen ab H, wenn `09` F-4 es zulässt (O-9) | 2, H |
+| **EPG-Adresse** einer EPG-Quelle | Administrator | eigener Dialer der EPG-Quelle; in 2 nur öffentlich (das Schema der festen Ziele kommt schon in 2); Heimnetz nur mit eigenen festen Zielen der EPG-Quelle ab H (entschieden, E-28-25 (a); O-9) | 2, H |
 | **`url-tvg`** aus einer M3U | Listen-Host | nur als Vorschlag, nie still abgerufen; nach Bestätigung **immer nur öffentlich** (gebaut als Muster `FeedOriginFile`, `netguard.go:113-116`; `09` 2.1) | 2 |
 | **Logo** (`tvg-logo`, Xtream `stream_icon`) | Listen-Host | nur öffentlich, nie über eine Freigabe (4.9) | 1a |
 | **EPG-Bild** (`<icon src>`) | EPG-Host | nur öffentlich (4.9) | 2 |
@@ -423,7 +432,8 @@ feste Ziele.
 | eigene Adressen des Hosts (nur Netzmodus «host») | dito, IPv4 und IPv6 | – | **nie freigebbar**, dazu die IPv6-Präfixe dieser Schnittstellen gesperrt (SM-11) |
 | Port des Weiterleiters (Stufe W) | `127.0.0.1:<Port>` | – | **nie freigebbar** (liegt ohnehin auf Loopback) |
 
-Die neuen Präfixe gelten auch für Radio und Podcasts; das ist eine Verschärfung (`04` 10.9). Bekannte
+Die neuen Präfixe gelten auch für Radio und Podcasts; das ist eine Verschärfung (`04` 10.9; entschieden, E-28-64 (a),
+mit Hinweis im Release-Text). Bekannte
 Restlücken (R-4): eine weltweite IPv6-Adresse eines Geräts im Heimnetz ist von einer fremden nicht zu
 unterscheiden (`netguard.go:44-47`), und die öffentliche Adresse des eigenen Anschlusses gilt als öffentlich
 (manche Router zeigen ihre Verwaltung auch dort).
@@ -440,6 +450,7 @@ fester Ziele, ihre Bestätigung und der Sammelhinweis kommen mit Stufe H (`18` 4
 | Hostname | wird **beim Freigeben** aufgelöst; die Adressen werden angezeigt, bestätigt und als Adressen gespeichert. Ändert sich die Auflösung später, ist das eine neue Freigabe mit Rückfrage; bis dahin gelten die gespeicherten Adressen. |
 | Bestätigung | ausdrücklich, mit Text V-3 (`15` Abschnitt 5, Wortlaut in Abschnitt 10), je Quelle. Kommt die Liste der Quelle **nicht** selbst von einem festen Ziel (also aus dem Internet), sagt der Dialog zusätzlich wörtlich: «Der Anbieter dieser Liste kann die freigegebenen Ziele über die Einträge der Liste ansprechen, ohne dass du etwas tust.» |
 | Geltung | für jede Verbindung **dieser** Quelle: Liste, Sender, Weiterleitung, Unterliste, Segment, Schlüssel. Nie für Logos, EPG-Bilder, `url-tvg`. Nie für eine andere Quelle. |
+| EPG-Quellen (E-28-25 (a)) | Eine EPG-Quelle des Administrators bekommt eine **eigene** Liste fester Ziele nach denselben Regeln (Form, Hostname, Bestätigung, nie freigebbar nach 4.4, also nie Loopback oder der Server selbst). Sie gilt für den Abruf ihrer XMLTV-Adresse und deren Weiterleitungen, nie für `<icon>`-Bilder (immer nur öffentlich, 4.9) und nie für eine Senderquelle. Schema in Stufe 2, gebaut in Stufe H. |
 | Weiterleitungen nach ausserhalb | Eine Weiterleitung von einem freigegebenen Ziel auf eine öffentliche Adresse ist ein normaler öffentlicher Abruf; eine Weiterleitung auf ein anderes lokales Ziel ausserhalb der Liste wird abgelehnt. Die Freigabe «wandert» nie mit. |
 | Sender aus Listen | erben die Freigabe nur, wenn ihr Ziel in den festen Zielen liegt. Sonst wird der Eintrag importiert, als «Ziel im Heimnetz nicht freigegeben» markiert und **nie verbunden**. |
 | Listen mit vielen internen Adressen | Der Import probiert **keine** Adresse aus. Die Verwaltung zeigt eine Sammelzeile «n Sender zeigen auf Adressen im Heimnetz ausserhalb der Freigabe» mit den betroffenen **Netzen** (/24 bzw. /64) und Ports, gezählt; einzelne Adressen nennt sie nur für Ziele, die der Administrator selbst eingetragen hat. Ein Klick «Diese Ziele freigeben» führt in dieselbe Bestätigung wie oben. |
@@ -456,7 +467,7 @@ fester Ziele, ihre Bestätigung und der Sammelhinweis kommen mit Stufe H (`18` 4
 | Höchstzahl | 5 Sprünge je Abruf, **zusammen** mit den Ebenen der Unterlisten (gebaut als Muster: `maxHops = 5`, `server/internal/radio/reader.go:32-33`) |
 | Schemata | nur `http` und `https`; alles andere bricht ab |
 | Prüfung | jeder Sprung ist eine neue Verbindung über den Dialer der Quelle, also mit derselben Prüfung der angewählten Adresse |
-| `https` → `http` | **bricht ab**, für jeden Live-Abruf. `05` 2.4 verlangt den Abbruch nur bei Quellen mit Geheimnissen; diese Fassung ist strenger, weil auch ein Bild ohne Zugangsdaten unverschlüsselt verfälscht werden kann (SG-7). Entscheid: F-2. |
+| `https` → `http` | **bricht ab**, für jeden Live-Abruf. `05` 2.4 verlangt den Abbruch nur bei Quellen mit Geheimnissen; diese Fassung ist strenger, weil auch ein Bild ohne Zugangsdaten unverschlüsselt verfälscht werden kann (SG-7). Entschieden am 28. November 2026 (E-28-05 (a), F-2). |
 | Wechsel des Ursprungs | Wechseln Schema, Host oder Port, fallen alle Kopfzeilen ausser `User-Agent`, `Accept` und `Range` weg; Zugangsdaten nur, wenn der neue Ursprung zu den festen Ursprüngen der Quelle gehört (SM-15). |
 | Weg W | Der Weiterleiter folgt Weiterleitungen selbst; FFmpeg bekommt nie eine Antwort 3xx (SM-08). |
 
@@ -549,17 +560,17 @@ gibt es ab ABI 1; dass das Linux 5.13 ist, belegt die README von `go-landlock`; 
 | Senden | Der Empfänger sendet nichts, auch kein RTCP (`05` 2.2). |
 | Flutschutz | höchstens das Doppelte der gemessenen Bitrate in Byte je Sekunde und eine feste Obergrenze von 50 Mbit/s je Quelle (Annahme); Pakete über der Grenze werden verworfen und gezählt. Empfangspuffer des Sockets fest (Annahme 4 MiB). |
 | Inhalt | jedes Paket geht durch denselben TS-Parser mit `recover` (SM-25). RTP: Kopf mit Erweiterungen begrenzt (Tabelle 7.4). |
-| Netzmodus | Bridge mit veröffentlichtem Port oder Netzmodus «host» oder eigenes Netz (A-9, `04` F-11); im Netzmodus «host» gelten SM-11 und R-5. |
+| Netzmodus | Bridge mit veröffentlichtem Port; für Multicast ein eigenes Netz, wenn V-6 es bestätigt, sonst Netzmodus «host» (A-9, entschieden E-28-34; `04` F-11); im Netzmodus «host» gelten SM-11 und R-5. |
 | Text in der Verwaltung | V-3 bekommt für UDP-Quellen den Zusatz: «Eine UDP- oder Multicast-Quelle vertraut jedem Gerät in diesem Netz. Ein Gerät im Heimnetz kann Bild und Ton dieses Senders fälschen; das sehen auch Profile mit Altersgrenze, und es wird aufgenommen. Empfohlen ist ein eigenes Netz (VLAN) für Multicast.» |
 
 ### 4.11 RTSP und RTMP (SM-12; Stufe L)
 
-Nach `04` F-1 (a) über Go-Bibliotheken. Vor dem Bau belegt (M-23): Jede Bibliothek verbindet nur über den
+Nach `04` F-1 (a) über Go-Bibliotheken (entschieden am 28. November 2026, E-28-54 (a)). Vor dem Bau belegt (M-23): Jede Bibliothek verbindet nur über den
 übergebenen Dialer, auch bei Weiterleitungen und Wiederverbindung (Test mit einem Dialer, der alles ablehnt).
 RTSP nur mit `Transport: …/TCP`, kein Rückfall auf UDP; nennt der Server im `Transport`-Kopf eine andere Adresse
 (`source=`, `destination=`) oder einen anderen Port, wird abgelehnt. RTMP: `rtmp` und `rtmps`, nie `rtmpe` oder
-`rtmpte`. Zugangsdaten nur im Speicher und nur an den eingetragenen Ursprung. Gilt `04` F-1 (b) (FFmpeg öffnet
-selbst), ist das eine **zweite** benannte Ausnahme von ADR 0025 und braucht deinen ausdrücklichen Entscheid.
+`rtmpte`. Zugangsdaten nur im Speicher und nur an den eingetragenen Ursprung. Die Variante `04` F-1 (b) (FFmpeg öffnet
+selbst, eine **zweite** benannte Ausnahme von ADR 0025) ist nicht gewählt.
 
 ---
 
@@ -582,7 +593,7 @@ Fassung `v1:` (`:121`, `:136`). Zweckschlüssel leitet `Derive` per HKDF ab (`:1
 | Entschlüsseln | nur in `live/catalog`, kurz vor dem Verbinden, nur im Speicher; nie in eine Struktur, die protokolliert oder an die API gegeben wird (Typ ohne `String()`, der den Wert zeigt; Bau: eigener Typ `secretURL` mit `LogValue()` = `site`). |
 | Schlüssel | derselbe `secret.key`; kein eigener Schlüssel für Live-TV. Das Token `lt` nutzt `Derive("live-token")`, also einen unabhängigen Zweckschlüssel. |
 | `VACUUM INTO` | Die Kopien vor jeder Migration (gebaut, `server/internal/store/migrate.go:110-121`; `CLAUDE.md` Regel 5) liegen neben der Datenbank in `/config` und enthalten die Chiffrate; im Klartext nur `site`. |
-| Sicherung ohne Geheimnisse | **Gebaut** ist: Die Kopie löscht mit `secure_delete` alle `v1:`-Einstellungen, Push-Abos, Telegram-Codes und Sitzungen (`server/internal/admin/backup.go:338-353`); private Podcast-Adressen bleiben dagegen im Klartext (`backup.go:88-91`). Für Live-TV (Vorgabe nach F-4 (a)): Die Kopie überschreibt mit `secure_delete` jeden verschlüsselten Live-Wert mit dem **Platzhalter `v0:`** («Zugang fehlt»), nicht mit `NULL`. So bleiben alle CHECK-Regeln aus `07` gültig (etwa `url_enc GLOB 'v[0-9]*:*'`, Pflichtspalten für Xtream-Benutzer und Kopfzeilen-Werte), und die Kopie enthält weder Klartext noch Chiffrat (RD-08). Der Dienst erkennt `v0:` und zeigt je Quelle «Zugang neu eingeben»; ein `v0:`-Wert wird nie an eine Quelle geschickt. Die Klartextspalten `site`, Namen der Kopfzeilen und der Fingerabdruck `url_fp` (HMAC, `07`) bleiben. `07` 6.3 beschreibt heute noch die Sicherung mit Chiffraten und ist nach dem Entscheid zu F-4 anzugleichen. |
+| Sicherung ohne Geheimnisse | **Gebaut** ist: Die Kopie löscht mit `secure_delete` alle `v1:`-Einstellungen, Push-Abos, Telegram-Codes und Sitzungen (`server/internal/admin/backup.go:338-353`); private Podcast-Adressen bleiben dagegen im Klartext (`backup.go:88-91`). Für Live-TV (entschieden am 28. November 2026, E-28-11 (a), F-4): Die Kopie überschreibt mit `secure_delete` jeden verschlüsselten Live-Wert mit dem **Platzhalter `v0:`** («Zugang fehlt»), nicht mit `NULL`. So bleiben alle CHECK-Regeln aus `07` gültig (etwa `url_enc GLOB 'v[0-9]*:*'`, Pflichtspalten für Xtream-Benutzer und Kopfzeilen-Werte), und die Kopie enthält weder Klartext noch Chiffrat (RD-08). Der Dienst erkennt `v0:` und zeigt je Quelle «Zugang neu eingeben»; ein `v0:`-Wert wird nie an eine Quelle geschickt. Die Klartextspalten `site`, Namen der Kopfzeilen und der Fingerabdruck `url_fp` (HMAC, `07`) bleiben. `07` 6.3 ist an diesen Entscheid anzugleichen, soweit es die Sicherung noch mit Chiffraten beschreibt. |
 | Sicherung mit Geheimnissen | ganz verschlüsselt mit Passphrase (gebaut: age mit scrypt, `backup.go:33-41`); unverändert. |
 
 ### 5.2 Adressen mit eingebetteten Zugangsdaten und Kopfzeilen (SM-15, SM-16)
@@ -695,14 +706,14 @@ Start). Der Code der Hülle liegt in `internal/transcode`; `cmd/slouchcat` ruft 
 
 | Massnahme | Wie | Geht im heutigen Container? | Stufe |
 |---|---|---|---|
-| Umgebung | ausdrücklich: `PATH`, `LANG=C.UTF-8`, `TZ`, die Variablen der Hardware (`LIBVA_DRIVER_NAME`, `LIBVA_DRIVERS_PATH`, `NVIDIA_*`, soweit das Image sie braucht); sonst nichts, keine `SLOUCHCAT_*`, nie `http_proxy` oder `no_proxy` (FFmpeg liest beide selbst, belegt, Nachprüfung Nr. 25) | ja, nur Code | 1a |
+| Umgebung | ausdrücklich: `PATH`, `LANG=C.UTF-8`, `TZ`, die Variablen der Hardware (`LIBVA_DRIVER_NAME`, `LIBVA_DRIVERS_PATH`, `NVIDIA_*`, soweit das Image sie braucht); sonst nichts, keine `SLOUCHCAT_*`, nie `http_proxy` oder `no_proxy` (FFmpeg liest beide selbst, belegt, Nachprüfung Nr. 25). Dieselbe kleine Umgebung und `RLIMIT_CORE 0` bekommt ab Stufe 0 **jeder** FFmpeg- und `ffprobe`-Aufruf, auch der Bibliothek (SM-55, E-28-68 (b)) | ja, nur Code | 0 (alle Aufrufe), 1a (Hülle für Live) |
 | Ressourcengrenzen | `RLIMIT_CORE` 0, `RLIMIT_NOFILE` 256, `RLIMIT_AS` (Richtwert 2 GiB für Umwandlung, nur Software-Backend, bis M-25 die Verträglichkeit mit QSV und NVENC belegt), `RLIMIT_FSIZE` 0 (FFmpeg verlängert keine Datei; **Überschreiben innerhalb der Grösse verhindert es nicht**, das tut nur die Dateisperre). **Kein `RLIMIT_NPROC`:** Es zählt alle Threads der UID im Container, also auch die des Servers, und liesse FFmpeg unter Last scheitern (RT-16, Annahme zu `setrlimit(2)`). Threads begrenzt `-threads` in der Argumentliste, Prozesse `pids_limit` (SM-23). | ja, nur Code | 1a |
 | Rechte | `PR_SET_NO_NEW_PRIVS` setzt die Hülle selbst (Voraussetzung für Seccomp und Landlock ohne Rechte); `PR_SET_PDEATHSIG` = SIGKILL (stirbt der Server, stirbt FFmpeg) | ja, nur Code | 1a |
-| Sperre der Dateien (Landlock) | Lesen nur Programm, Bibliotheken, Gerätedateien der Hardware; kein `/config`, kein `/cache`, kein `/media`, kein `/proc` anderer Prozesse; **Schreiben nirgends** (damit auch kein Überschreiben von `slouchcat.db` oder Aufnahmen); ab ABI 6 `LANDLOCK_SCOPE_SIGNAL` und `LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET` | braucht Landlock ABI 1 (Linux 5.13, belegt über die README von `go-landlock`) und ein Seccomp-Profil von Docker, das die Aufrufe zulässt (M-25) | **Pflicht ab 1a** für jede Live-Umwandlung und Probe (Vorgabe F-1 (b), RT-01); Pflicht für Weg W |
+| Sperre der Dateien (Landlock) | Lesen nur Programm, Bibliotheken, Gerätedateien der Hardware; kein `/config`, kein `/cache`, kein `/media`, kein `/proc` anderer Prozesse; **Schreiben nirgends** (damit auch kein Überschreiben von `slouchcat.db` oder Aufnahmen); ab ABI 6 `LANDLOCK_SCOPE_SIGNAL` und `LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET` | braucht Landlock ABI 1 (Linux 5.13, belegt über die README von `go-landlock`) und ein Seccomp-Profil von Docker, das die Aufrufe zulässt (M-25) | **Pflicht ab 1a** für jede Live-Umwandlung und Probe (entschieden, E-28-04 (b), F-1; RT-01); Pflicht für Weg W |
 | Sperre des Netzes | Umwandlung und Probe: Landlock ohne jede `CONNECT_TCP`- und `BIND_TCP`-Regel, ab ABI 10 auch ohne UDP-Regel; **immer** dazu Seccomp: **kein** `socket()`, auch nicht `AF_UNIX`, solange M-25 keinen Bedarf zeigt (RT-03). Weg W: 4.8 | Landlock-TCP ab ABI 4 (Kernelfassung nicht nachgelesen), UDP ab ABI 10 (belegt, Nachprüfung Nr. 34); Seccomp auf jedem heutigen Kernel | wie oben |
-| Hart, nie still (F-1, RT-01) | Die Hülle prüft die ABI-Fassung und setzt den Regelsatz vollständig. **Seccomp ist ohne Ausnahme Pflicht:** Ist der Filter nicht setzbar, startet **kein** Live-FFmpeg, unabhängig von F-1. **Landlock:** fehlt ein Teil, startet weder der Empfänger von Weg W noch eine Live-Umwandlung oder Probe. Der Server bietet dann nur den **Direktweg** ohne FFmpeg an (`04` T-12); Sender, die ohne Umwandlung nicht spielen, sind «auf diesem Server nur mit Umwandlung abspielbar, die Umwandlung ist aus». LA-01 und das Protokoll zeigen dauernd «Eindämmung nicht verfügbar: Live-Umwandlung aus» mit Grund (Kernel, Docker-Profil, fehlende ABI-Fassung) und Folge. Ohne Probe entscheidet der Server aus den Programmtabellen und der Erkennung in Go (`04` T-14). **«Trotzdem erlauben»** gibt es nur als ausdrückliche Wahl des Betreibers nach F-1 (c): ab Werk aus, Bestätigung mit Protokolleintrag, dauerhafter Hinweis; dann ist es die benannte Lockerung A-13. `BestEffort()` von `go-landlock` wird nie verwendet (Lint). | ja, nur Code | 1a |
+| Hart, nie still (F-1, RT-01) | Die Hülle prüft die ABI-Fassung und setzt den Regelsatz vollständig. **Seccomp ist ohne Ausnahme Pflicht:** Ist der Filter nicht setzbar, startet **kein** Live-FFmpeg, unabhängig von F-1. **Landlock:** fehlt ein Teil, startet weder der Empfänger von Weg W noch eine Live-Umwandlung oder Probe. Der Server bietet dann nur den **Direktweg** ohne FFmpeg an (`04` T-12); Sender, die ohne Umwandlung nicht spielen, sind «auf diesem Server nur mit Umwandlung abspielbar, die Umwandlung ist aus». LA-01 und das Protokoll zeigen dauernd «Eindämmung nicht verfügbar: Live-Umwandlung aus» mit Grund (Kernel, Docker-Profil, fehlende ABI-Fassung) und Folge. Ohne Probe entscheidet der Server aus den Programmtabellen und der Erkennung in Go (`04` T-14). **«Trotzdem erlauben»** gibt es nicht (entschieden am 28. November 2026, E-28-04 (b)); die Variante F-1 (c) mit der Lockerung A-13 ist nicht gewählt. `BestEffort()` von `go-landlock` wird nie verwendet (Lint). | ja, nur Code | 1a |
 | Anzeige | LA-01: «FFmpeg-Sperre: aktiv» oder «Eindämmung nicht verfügbar», mit dem Grund (`04` T-27, 10.8) | ja | 1a |
-| Compose | `security_opt: ["no-new-privileges:true"]`, `cap_drop: [ALL]`, `pids_limit` (Richtwert 512) | **braucht eine Änderung an `compose.yaml`**, `04` 10.6, `04` F-12 | 0 (Planschritt 0.6 in `18`, nach `04` F-12 (a) und V-4); sonst 1a |
+| Compose | `security_opt: ["no-new-privileges:true"]`, `cap_drop: [ALL]`, `pids_limit` (Richtwert 512) | **braucht eine Änderung an `compose.yaml`**, `04` 10.6, `04` F-12 | 0 (Planschritt 0.6 in `18`; entschieden E-28-03 (a): für alle, nach V-4 und einem Probelauf der ganzen Prüfreihe) |
 
 **Was die Compose-Änderung für bestehende Installationen heisst:** Die drei Zeilen härten nur. Der Server läuft
 schon als UID 1000 ohne Fähigkeiten im wirksamen Satz; `cap_drop` entfernt auch die Fähigkeiten, die ein
@@ -710,8 +721,8 @@ setuid-Programm erlangen könnte, `no-new-privileges` verbietet das ganz, `pids_
 Funktionen ändern sich nicht (Annahme; Beleg: ganze Prüfreihe mit diesen Einstellungen, M-25). Wer die Datei nicht
 übernimmt (eigene Compose-Datei, kein Updater), behält die heutige Lage; die Hülle wirkt trotzdem, weil sie
 `no_new_privs` selbst setzt. Der Updater ersetzt `compose.yaml` bei einem Update und legt eine Kopie ab
-(`deploy/compose.yaml:11-13`); eigene Änderungen gehören in eine eigene Zusatzdatei. Kommt die Härtung nur in eine
-Zusatzdatei für Live-TV (`04` F-12 (b)), gilt sie nur für Installationen mit dieser Datei.
+(`deploy/compose.yaml:11-13`); eigene Änderungen gehören in eine eigene Zusatzdatei. Die Variante, die Härtung nur in eine
+Zusatzdatei für Live-TV zu legen (`04` F-12 (b)), ist nicht gewählt (E-28-03 (a)).
 
 **Bau der Hülle (SM-48, RT-02, RB-17).**
 
@@ -747,9 +758,9 @@ einzige gegen jedes Netz. Darum ist er genau festgelegt (Einzelheiten der Aufruf
 **Restrisiko (R-1), offen gesagt:** Ohne Landlock könnte Schadcode in FFmpeg mit der UID des Servers `secret.key` und
 die Datenbank lesen und `slouchcat.db` **innerhalb ihrer Grösse überschreiben**, etwa den Passwort-Hash des
 Eigentümers durch einen bekannten gleicher Länge ersetzen und sich über die öffentliche Adresse des Servers als
-Administrator anmelden (Kontoübernahme, RT-01). Darum gibt es ab Werk keine Live-Umwandlung ohne Sperre (F-1 (b)).
-Mit Sperre bleibt, dass FFmpeg rechnen und seine Ausgabe verfälschen kann. Wählt der Betreiber F-1 (c), gilt R-1 für
-seinen Server in voller Höhe.
+Administrator anmelden (Kontoübernahme, RT-01). Darum gibt es keine Live-Umwandlung ohne Sperre (entschieden am 28. November 2026, E-28-04 (b)).
+Mit Sperre bleibt, dass FFmpeg rechnen und seine Ausgabe verfälschen kann. Eine Wahl «trotzdem erlauben» gibt es
+nicht (F-1 (c) ist nicht gewählt); R-1 in voller Höhe tritt darum für Live-TV nicht ein.
 
 ### 6.4 Bösartige und fehlerhafte Medien
 
@@ -883,7 +894,7 @@ Drosselung je Profil (SM-39). FTS5-Operatoren (`OR`, `NEAR`, `*`, `^`, Spaltenfi
 
 | Punkt | Regel | Einordnung | Massnahme |
 |---|---|---|---|
-| **Unbegrenzte Puffer** | Es gibt keinen: Ring 15 s; bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30 s, beim Start reserviert, wächst nie an Ort (`04` T-7); Ringe im Byte-Budget mit Reservierung, Rückstau bei Gebrauch gezählt (`04` 8.1; Budget ab Werk ein Achtel des Arbeitsspeichers, höchstens 512 MB); Rückstau je Schreiber bis 64 MiB oder 60 s für Aufnahmen, bis 16 MiB für Sitzungspuffer; Deckel über alle Sitzungspuffer ab Werk der kleinere Wert aus 20 % des beim Einrichten freien Platzes und 50 GB, Kürzen nie unter 5 Minuten; Höchstdauer je Puffer 60 min (`03` DR-07); Mindestreserve Timeshift der grössere Wert aus 5 GB und 5 %, Aufnahmen der grössere Wert aus 20 GB und 5 %, Ordner des Startpuffers 10 %. Alle Werte nach `04` Abschnitt 14.3 und 14.6. | spezifiziert | SM-31 |
+| **Unbegrenzte Puffer** | Es gibt keinen: Ring 15 s; bei langen Segmenten das Vierfache der Segmentdauer, höchstens 30 s, beim Start reserviert, wächst nie an Ort (`04` T-7); Ringe im Byte-Budget mit Reservierung, Rückstau bei Gebrauch gezählt (`04` 8.1; Budget ab Werk ein Achtel des Arbeitsspeichers, höchstens 512 MB); Rückstau je Schreiber bis 64 MiB oder 60 s für Aufnahmen, bis 16 MiB für Sitzungspuffer; Deckel über alle Sitzungspuffer ab Werk der kleinere Wert aus 20 % des beim Einrichten freien Platzes und 50 GB, Kürzen nie unter 5 Minuten; Höchstdauer je Puffer 60 min (`03` DR-07); Mindestreserve Timeshift der grössere Wert aus 5 GB und 5 %, Aufnahmen der grössere Wert aus 20 GB und 5 %; einen Ordner des Startpuffers gibt es nicht, er liegt nur im Arbeitsspeicher (E-28-10 (b)). Alle Werte nach `04` Abschnitt 14.3 und 14.6. | spezifiziert | SM-31 |
 | **Path Traversal** | Namen von Ordnern und Dateien bestehen **nur** aus Kennungen (ULID, Zahlen, feste Endungen), nie aus Sender-, Sendungs- oder Profilnamen und nie aus Werten der Quelle. Jeder Zugriff relativ zu einer geprüften, geöffneten Wurzel über `paths` (`os.Root`; Regel 4), `..` und Symlinks aus der Wurzel hinaus werden verworfen. Ein Test prüft, dass ein Titel mit `../` und `/` keinen Pfad ändert. | spezifiziert | SM-32 |
 | **Dateisystemrechte** | Ordner 0700, Dateien 0600, Eigentümer die UID des Servers; das `tmpfs` des Radios hat schon `mode=0700` (gebaut, `deploy/compose.yaml:39-40`). Das Aufnahme-Volume aus `compose.live.yaml` wird mit derselben UID eingehängt. | spezifiziert | SM-32 |
 | **Zugriffsschutz Timeshift** | Stückdateien eines Sitzungspuffers liest nur der Server, und nur für die eigene Live-Sitzung über deren Token `lt` (SM-35). Es gibt keine statische Auslieferung eines Ordners und keine Adresse, die einen Dateinamen enthält; Segmente werden nach Nummer im Verzeichnis der Sitzung gefunden. Ohne Recht «Timeshift» gibt es keinen Sitzungspuffer, und ältere Segmente als die drei neuesten sind 404 (`04` T-10). | spezifiziert | SM-34 |
@@ -986,8 +997,9 @@ gepuffert hat.
 - **Eine Abfrage je Objektart:** Jede Abfrage in `liveq` für Aufnahme, Planung, Serienregel, Erinnerung, Favorit,
   Verlauf, Sitzung und Puffer trägt die Kennung des Profils **und** des Kontos der Sitzung in der `WHERE`-Klausel.
   Für Aufnahmen ist die Zugriffsregel eine einzige Abfrage: eigenes Profil, **oder** Hauptprofil desselben Kontos
-  **und** Aufnahme mit Merkmal «Profil mit Altersgrenze» (`04` F-10) **und** bei «abspielen» Live-TV beim
-  Hauptprofil wirksam (`03` DR-03). Nirgends wird ein Objekt erst geladen und danach in Go geprüft.
+  **und** Aufnahme mit Merkmal «Profil mit Altersgrenze» (E-28-07; `04` F-10) **und** bei «abspielen» Live-TV beim
+  Hauptprofil wirksam (`03` DR-03); ohne dieses Recht nur Liste, Belegung und Löschen (A-12, E-28-42 (a)). Für
+  Planungen und Serienregeln dieser Profile darf das Hauptprofil nur lesen (E-28-43 (B)). Nirgends wird ein Objekt erst geladen und danach in Go geprüft.
 
 **IDOR-Matrix (Pflichttest, SM-37):** Zeilen = Akteur, Spalten = Objekt; jede nicht erlaubte Zelle antwortet 404.
 
@@ -995,8 +1007,8 @@ gepuffert hat.
 |---|---|---|---|---|
 | eigenes Profil | ja | ja | ja | ja |
 | anderes Profil desselben Kontos ohne Hauptprofil-Rolle | 404 | 404 | 404 | 404 |
-| Hauptprofil, Objekt eines Profils **mit** Altersgrenze | sehen, löschen, abspielen (A-6, `04` F-10) | 404 (Empfehlung; `03` DR-02 nennt nur Aufnahmen) | 404 | 404 |
-| Hauptprofil, Objekt eines Profils **ohne** Altersgrenze | 404 (über die API; gegen das Hauptprofil schützt im Produkt nur eine PIN, die es ersetzen kann, R-12, F-5) | 404 | 404 | 404 |
+| Hauptprofil, Objekt eines Profils **mit** Altersgrenze | sehen, löschen, abspielen (A-6, E-28-07); ohne eigenes Live-TV nur sehen und löschen (A-12) | nur lesen; ändern und abbrechen 404 (E-28-43 (B), `03` DR-02) | 404 | 404 |
+| Hauptprofil, Objekt eines Profils **ohne** Altersgrenze | 404 (über die API; gegen das Hauptprofil schützt im Produkt nur eine PIN, die es ersetzen kann; der Ersatz meldet sich, SM-57, R-12) | 404 | 404 | 404 |
 | Profil mit Altersgrenze, Objekt des Hauptprofils | 404 | 404 | 404 | 404 |
 | Profil eines anderen Kontos | 404 | 404 | 404 | 404 |
 | Administrator (als Verwaltung) | nur Belegung und Zahl je Konto, keine Kennung, kein Titel | Zahl | – | technische Angaben nach `03` DR-17 |
@@ -1004,8 +1016,11 @@ gepuffert hat.
 **Was die Matrix nicht schützt (RT-07, R-12):** Profile **ohne** PIN öffnet jeder, der die Anmeldung des Kontos hat;
 die Matrix schützt die API, nicht die Daten vor einer Person mit Kontozugang. Das Hauptprofil kann die PIN jedes
 Profils setzen oder entfernen, ohne die alte zu kennen (gebaut, `server/internal/auth/profiles.go:464-484`,
-`:488-497`), und danach in das Profil wechseln. Das ist bestehendes Verhalten und wird in Konzept 28 nicht geändert
-(Entscheid des Koordinators); es steht als Restrisiko R-12 und als Frage F-5. Innerhalb von Konzept 28 gilt SM-56:
+`:488-497`), und danach in das Profil wechseln. Das ist bestehendes Verhalten. Du hast entschieden (E-28-63 (b), F-5): Ersetzt
+oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden alle Sitzungen dieses Profils, und das
+Profil bekommt in seiner Glocke «Deine PIN wurde vom Hauptprofil geändert» (SM-57; Änderung am Bestand der
+Anmeldung, gebaut in Stufe 5, wirkt für alle Profildaten). Das Hineinwechseln bleibt möglich, aber nicht mehr
+unbemerkt; das kleinere Restrisiko steht als R-12. Zusätzlich gilt SM-56:
 Meldungen über E-Mail, Push und Telegram zu Aufnahmen und Erinnerungen nennen keinen Titel und keinen Sender, ausser
 das Profil hat das ausdrücklich eingeschaltet; die E-Mail geht an die Adresse des Kontos, und Profile haben keine
 eigene (gebaut, `server/migrations/00002_accounts_sessions.sql:25`).
@@ -1014,10 +1029,10 @@ eigene (gebaut, `server/migrations/00002_accounts_sessions.sql:25`).
 
 | Punkt | Regel |
 |---|---|
-| PIN-Profile | Der Live-TV-Bereich liegt hinter dem Profil wie alles andere; der Wechsel in ein PIN-Profil verlangt die PIN wie heute (das Hauptprofil kann sie ersetzen, R-12). Eine Live-Sitzung gehört genau einem Profil; ein Profilwechsel auf dem Gerät beendet die Live-Sitzungen des alten Profils auf diesem Gerät (Muster Radio «revoked», ADR 0025 Punkt 4). Meldungen über E-Mail, Push und Telegram nennen für PIN-Profile keinen Sender- oder Sendungstitel (`03` DR-05). |
-| Was der Administrator sieht | laufende Live-Wiedergaben wie heute Titel: Konto, Profil, Gerät, Sender, Technik (`03` DR-17); Aufnahmen nur als Zahl und Belegung je Konto, nie Titel, Profil, Sender oder Zeit; Protokolle mit Sender, `site` der Quelle und technischer Meldung, ohne Profil und Titel (`15` Abschnitt 4). Er kann fremde Aufnahmen weder abspielen noch löschen (Notfall: `15` F-18). |
+| PIN-Profile | Der Live-TV-Bereich liegt hinter dem Profil wie alles andere; der Wechsel in ein PIN-Profil verlangt die PIN wie heute (das Hauptprofil kann sie ersetzen; der Ersatz meldet sich beim Profil und beendet dessen Sitzungen, SM-57, R-12). Eine Live-Sitzung gehört genau einem Profil; ein Profilwechsel auf dem Gerät beendet die Live-Sitzungen des alten Profils auf diesem Gerät (Muster Radio «revoked», ADR 0025 Punkt 4). Meldungen über E-Mail, Push und Telegram nennen für PIN-Profile keinen Sender- oder Sendungstitel (`03` DR-05). |
+| Was der Administrator sieht | laufende Live-Wiedergaben wie heute Titel: Konto, Profil, Gerät, Sender, Technik (`03` DR-17); Aufnahmen nur als Zahl und Belegung je Konto, nie Titel, Profil, Sender oder Zeit; Protokolle mit Sender, `site` der Quelle und technischer Meldung, ohne Profil und Titel (`15` Abschnitt 4). Er kann fremde Aufnahmen weder abspielen noch löschen; ein Notfall-Löschen gibt es nicht (entschieden, E-28-45 (A); `15` F-18). |
 | **Laufende Aufnahmen in «Aktive Streams» (RD-06, SM-45)** | Ein Eingang ist ein Sender zu einer Zeit; mit dem Konto daneben verriete das öffentliche EPG den Titel der privaten Aufnahme. Darum zeigt die Verwaltung je Eingang laufende Aufnahmen **nur als Zahl**, ohne Konto, Profil, Titel oder Kennung; die Liste der Abnehmer (`LiveIngest.consumers` in `08`) enthält nur Zuschauer. Belegung je Konto zeigt nur LA-16 und LA-22, ohne Sender und ohne Zeit. Fehlersuche an einer Aufnahme geht über ihre Kennung im Protokoll (`15` Abschnitt 4). **Auch nicht über zwei Seiten (RT-19):** Die Kachel einer Wiedergabe einer Aufnahme (`live_recording` in LA-21) zeigt nur grobe Technik (Direktweg oder Umwandlung, Zielqualität), keine Quellparameter (Auflösung, Bildrate, Bitrate der Quelle); die Zahl laufender Aufnahmen je Eingang erscheint erst ab 2, sonst nur «Aufnahmen laufen». `15` LA-12, LA-21 und `08` 3.9 sind anzupassen. |
-| **Meldung «Kontingent voll» an das Hauptprofil (RD-07, SM-46)** | Das Hauptprofil bekommt den Eintrag in einer eigenen Art (Vorschlag `07`/`08`: `live_quota_rejected_profile`) **ohne** Titel, Sender und Zeiten: «Eine Aufnahme von ‹Profilname› wurde abgelehnt: Kontingent voll.» Titel und Sender nur, wenn die Aufnahme zu einem Profil mit Altersgrenze gehört (A-6, Merkmal der Aufnahme nach `04` F-10). Dasselbe gilt für E-Mail, Push und Telegram (`deliveries`); für PIN-Profile gilt zusätzlich `03` DR-05. Das betroffene Profil selbst bekommt die volle Meldung. |
+| **Meldung «Kontingent voll» an das Hauptprofil (RD-07, SM-46)** | Das Hauptprofil bekommt den Eintrag in einer eigenen Art (Vorschlag `07`/`08`: `live_quota_rejected_profile`) **ohne** Titel, Sender und Zeiten: «Eine Aufnahme von ‹Profilname› wurde abgelehnt: Kontingent voll.» Titel und Sender nur, wenn die Aufnahme zu einem Profil mit Altersgrenze gehört (A-6, Merkmal der Aufnahme nach E-28-07). Dasselbe gilt für E-Mail, Push und Telegram (`deliveries`); für PIN-Profile gilt zusätzlich `03` DR-05. Das betroffene Profil selbst bekommt die volle Meldung. |
 | Sitzungsarten der Apps | Jede `account`- und `scoped`-Live-Operation nennt in `x-clients`, ob `app` und `tv` sie rufen dürfen (Regel 7, ADR 0040); Verwaltungsoperationen nie. Die Apps nutzen Bearer, nie das Cookie; Token `lt` für Medien wie im Browser. Für Operationen mit `x-clients` gilt `docs/dev/VERTRAEGLICHKEIT.md`. |
 | CSRF | Einstellen, Beenden, Herzschlag, Qualitäts- und Spurwechsel, Aufnahme anlegen, ändern, löschen, Erinnerung, Favorit sind `POST`, `PUT` oder `DELETE` mit dem CSRF-Kopf (gebaut, `server/internal/api/session.go:278-288`). `GET` hat keine Nebenwirkung ausser dem gedrosselten Neustart einer Umwandlung (6.5). Live-Routen senden keine CORS-Freigabe (gebaut: keine Fundstelle für `Access-Control-Allow-Origin` in `server/internal/api`). |
 | Bestehende Konto-Grenzen | Live-Wiedergaben zählen zu gleichzeitigen Strömen, Bitrate, Höhe und Schauzeit von Profil und Konto (`03` DR-12, `04` T-26). Weil `max_streams` ab Werk leer ist, gelten zusätzlich die Serverdeckel aus `04` 8.5. |
@@ -1033,15 +1048,16 @@ eigene (gebaut, `server/migrations/00002_accounts_sessions.sql:25`).
 | Import von Hand | je Quelle einer zur Zeit, höchstens 1 je Minute; EPG über den Pool mit einem Arbeiter (`09` 12) | «Import läuft schon» |
 | Prüfungen ruhender Sender | 1 zur Zeit, 5 s Pause dazwischen (`04` 14.2; `15` LA-13 nennt 2) | Warteschlange |
 | Segmentabrufe | höchstens 2 gleichzeitig je Sitzung (`04` 14.4) | weitere warten |
-| Eingangsströme insgesamt | ab Werk 8, einstellbar 1 bis 200 (`04` 14.1) | «Server ausgelastet» |
+| Eingangsströme insgesamt | ab Werk 8, einstellbar 1 bis 200 (`04` 14.1) | vorher weichen Vorgeladenes, «automatisch», Karenz und Dauersender ohne Abnehmer (zurückgestellt, E-28-30 (a), SM-58); dann «Server ausgelastet» |
+| Vorsorglicher Empfang je Quelle (SM-58) | nur bei eingeschaltetem Schalter «Vorladen für Sender dieser Quelle» (ab Werk aus; E-28-02 (b), E-28-29 (b)); Laufzeitregel Muster A und B mit Ruhefristen 30 min, 6 h, 24 h und Ein-Strom-Betrieb | eine knappe Quelle wird nicht durch Vorsorge belegt |
 | FFmpeg-Empfänger (Weg W) | höchstens 2 (0 bis 8, `04` 14.7) | Quelle wartet |
 | Programmsuche | je Profil 2 je Sekunde, Stoss 10 | «zu schnell» |
 | Logos und Bilder | 4 Abrufe gleichzeitig (4.9) | Warteschlange |
 
 ### 9.6 Protokoll der Verwaltung (SM-41)
 
-Anlegen, Ändern und Löschen von Quellen, festen Zielen, Ursprüngen, EPG-Quellen, Speicherorten und der drei
-Schalter je Konto schreiben einen Eintrag ins bestehende Protokoll der Verwaltung: wer, wann, was (bei Zielen die
+Anlegen, Ändern und Löschen von Quellen, festen Zielen (auch denen der EPG-Quellen), Ursprüngen, EPG-Quellen,
+Speicherorten, des Schalters «Vorladen für Sender dieser Quelle» und der drei Schalter je Konto schreiben einen Eintrag ins bestehende Protokoll der Verwaltung: wer, wann, was (bei Zielen die
 Adressen und Ports, bei Quellen `site`), nie ein Geheimnis. Das schliesst den Nachweis «explizite Freigabe» (SG-8).
 
 ---
@@ -1080,29 +1096,29 @@ deren Veröffentlichung Massnahme **und** Testfall vorliegen müssen; «empfohle
 
 | Nr. | Massnahme | Schliesst | Pflicht vor | Sicherheitstestfall | Bezug |
 |---|---|---|---|---|---|
-| SM-01 | Dialer je Quelle mit Prüfung jeder Verbindung an der angewählten Adresse; feste Ziele ab Werk als Einzeladresse mit Einzelport, Netz (≤ /28) oder Portbereich (≤ 16) nur mit zweiter Bestätigung, nie mit Gateway des Heimnetzes oder des Containers; Netze der Container-Schnittstellen nie; Liste «nie freigebbar»; kein `Clients.For`, kein `LocalHost` (Lint) | BD-01, BD-02, BD-52; RS-01, SL-1, RT-05 | 1a (Regel mit leerer Liste: nur öffentlich), H (feste Ziele) | In 1a erreicht eine Quelle keine einzige lokale Adresse (weder `192.168.1.20:9981` noch `127.0.0.1:8096`); ab H erreicht eine Quelle mit festem Ziel `192.168.1.20:9981` weder `192.168.1.20:22` noch `192.168.1.1:80`, `127.0.0.1:8096`, `169.254.169.254:80` oder `172.17.0.1:2375`, weder als Sender noch über Weiterleitung, Unterliste, Segment oder Schlüssel; ein Ziel `192.168.1.0/28`, das das Gateway `192.168.1.1` enthält, und ein Ziel `172.17.0.0/16` werden beim Freigeben abgewiesen. | T-5, LTV-003, LTV-Q-10.02–.04, .09, .10 |
+| SM-01 | Dialer je Quelle mit Prüfung jeder Verbindung an der angewählten Adresse; feste Ziele ab Werk als Einzeladresse mit Einzelport, Netz (≤ /28) oder Portbereich (≤ 16) nur mit zweiter Bestätigung, nie mit Gateway des Heimnetzes oder des Containers; Netze der Container-Schnittstellen nie; Liste «nie freigebbar»; kein `Clients.For`, kein `LocalHost` (Lint); dieselben Regeln mit eigener Zielliste für EPG-Quellen (E-28-25 (a)) | BD-01, BD-02, BD-52, BD-67; RS-01, SL-1, RT-05 | 1a (Regel mit leerer Liste: nur öffentlich), 2 (Schema der Ziele für EPG-Quellen), H (feste Ziele, auch für EPG-Quellen) | In 1a erreicht eine Quelle keine einzige lokale Adresse (weder `192.168.1.20:9981` noch `127.0.0.1:8096`); ab H erreicht eine Quelle mit festem Ziel `192.168.1.20:9981` weder `192.168.1.20:22` noch `192.168.1.1:80`, `127.0.0.1:8096`, `169.254.169.254:80` oder `172.17.0.1:2375`, weder als Sender noch über Weiterleitung, Unterliste, Segment oder Schlüssel; ein Ziel `192.168.1.0/28`, das das Gateway `192.168.1.1` enthält, und ein Ziel `172.17.0.0/16` werden beim Freigeben abgewiesen; eine EPG-Quelle mit festem Ziel `192.168.1.30:8080` erreicht weder `192.168.1.20:9981` (Ziel einer Senderquelle) noch `127.0.0.1:8096`, auch nicht über eine Weiterleitung. | T-5, LTV-003, LTV-Q-10.02–.04, .09, .10, .66 |
 | SM-02 | ein HTTP-Transport je Quelle und Regelstand, geschlossen bei Änderung; laufende Verbindungen zu nicht mehr erlaubten Zielen enden nach Bestätigung (4.2) | BD-06; RS-11 | 1a (H für den Fall mit Freigabe) | Nach einem Abruf einer freigegebenen Quelle von `192.168.1.20` scheitert derselbe Abruf über eine Quelle ohne Freigabe mit «Ziel im Heimnetz», auch innerhalb der Leerlaufzeit der Verbindung; nach dem Entzug des Ziels ist eine laufende Verbindung dorthin innert 5 s geschlossen. | T-5 |
 | SM-03 | Präfixe `64:ff9b:1::/48`, `2001::/32`, `::ffff:0:0:0/96`, `192.0.0.0/24`, `240.0.0.0/4` in `netguard`; eigene Adressen des Containers nie freigebbar | BD-05; RS-18 | 1a | Eine Quelle mit `http://[64:ff9b:1::c0a8:101]/` und eine mit `http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/` werden abgewiesen. | `04` 10.9, LTV-Q-10.07, .08 |
-| SM-04 | eigene `CheckRedirect`: höchstens 5 Sprünge mit Unterlisten, nur `http`/`https`, kein `https`→`http`, Kopfzeilen fallen bei Ursprungswechsel | BD-03, BD-16; RS-06 (C) | 1a | Eine Weiterleitung von `https://a.example` auf `http://a.example` bricht ab, und eine auf `https://b.example` empfängt weder `Authorization` noch `Cookie` noch eine eigene Kopfzeile der Quelle. | LTV-Q-10.05, F-2 |
+| SM-04 | eigene `CheckRedirect`: höchstens 5 Sprünge mit Unterlisten, nur `http`/`https`, kein `https`→`http`, Kopfzeilen fallen bei Ursprungswechsel | BD-03, BD-16; RS-06 (C) | 1a | Eine Weiterleitung von `https://a.example` auf `http://a.example` bricht ab, und eine auf `https://b.example` empfängt weder `Authorization` noch `Cookie` noch eine eigene Kopfzeile der Quelle. | LTV-Q-10.05, F-2 (E-28-05) |
 | SM-05 | DNS-Rebinding: keine Entscheidung vor der Verbindung; feste Ziele als Adressen, Rückfrage bei geänderter Auflösung | BD-04 | 1a | Ein Testname, der abwechselnd `203.0.113.5` und `192.168.1.1` liefert, erreicht `192.168.1.1` bei keiner von 100 Verbindungen. | LTV-Q-10.06 |
 | SM-06 | Import ohne Probe; Sender ausserhalb der Ziele markiert, nie verbunden; Sammelhinweis nach Netzen; ein Zustand ohne Verbindungsversuch für nicht freigegebene Ziele | BD-02, BD-07; RS-01 P4 | 1a (Markierung ohne Probe), H (Sammelhinweis, Freigabe) | Eine Liste mit 500 Sendern auf `10.0.0.1–250:1–2` erzeugt null Verbindungsversuche ins Heimnetz und für jede Adresse denselben Zustand, unabhängig davon, ob dort etwas lauscht. | LTV-Q-10.09 |
 | SM-07 | Grenzen für HLS: Takt, Zieldauer, Varianten, Tiefe, Kreise, Grössen | BD-08; RS-14 | 1a | Eine Liste mit Zieldauer 0 und eine Kette A→B→A brechen mit stabilem Fehlercode ab; der Server lädt dabei höchstens einmal je Sekunde nach. | LTV-Q-10.12–.15 |
 | SM-08 | Weg W: Ersatzpfade auf `127.0.0.1` für jede Adresse, keine Proxy-Einstellung, kein `CONNECT`, `http,tcp`, `-f hls`/`-f dash`, keine 3xx, MPD vorab in Go ohne DOCTYPE, gesperrt im Netzmodus «host» | BD-09; RS-02, SL-2 | W | Mit der feindlichen Testmenge aus `05` 2.6 zeigt die Mitschrift aller `connect()`- und `sendto()`-Aufrufe des FFmpeg-Prozesses nur `127.0.0.1:<Port>`. | T-4, M-10, LTV-Q-10.36 |
 | SM-09 | Sperre des FFmpeg-Empfängers, **hart gesetzt**: Landlock (Dateien; TCP nur Port `P`; UDP ab ABI 10), immer Seccomp (nur `AF_UNIX` und TCP über `AF_INET`/`AF_INET6`), kein `/proc` anderer Prozesse; fehlt ein Teil, startet der Empfänger nicht; nie `BestEffort()` | BD-09, BD-24; RS-02 P5, RS-03 | W (Pflicht) | Ein Empfänger in der Sperre kann `/config/secret.key` nicht öffnen, `/proc/1/cmdline` nicht lesen, keinen UDP-, SCTP- oder Multipath-TCP-Socket anlegen und keine Verbindung zu einem anderen Port öffnen; auf einem Kernel ohne Landlock (oder mit einem Docker-Profil, das die Aufrufe sperrt) startet er nicht, und LA-01 zeigt «Eindämmung nicht verfügbar». | T-4, T-27, M-25 |
 | SM-10 | UDP, RTP, Multicast: nur Administrator, Bindung an eine Schnittstelle, Port ≥ 1024, Gruppe geprüft, SSM, nichts senden, Flutgrenze, Text V-3 | BD-10, BD-11; RS-12 | H | Pakete mit gefälschtem Absender werden gezählt und verworfen, sobald sie die Bytegrenze überschreiten; der Socket lauscht nicht auf `0.0.0.0`, und der Empfänger sendet kein Paket. | LTV-Q-10.11 |
-| SM-11 | Netzmodus «host» als A-9; Weg W gesperrt; Adressen und IPv6-Präfixe des Hosts gesperrt; dauerhafter Hinweis | BD-12, BD-05; RS-13, SL-4 | H | Im Netzmodus «host» erreicht keine Quelle `127.0.0.1:<Port>` eines Testdienstes auf dem Host, und eine DASH-Quelle meldet «im Netzmodus host nicht verfügbar». | A-9, `04` F-11 |
-| SM-12 | RTSP/RTMP nur über den übergebenen Dialer, RTSP nur TCP, keine Fremdadresse im `Transport`, kein `rtmpe` | BD-13; RS-24 | L | Eine RTSP-Quelle, deren Server UDP an `192.168.1.1` verlangt, wird abgelehnt; ein Dialer, der alles ablehnt, verhindert jede Verbindung der Bibliothek. | `04` F-1, M-23 |
+| SM-11 | Netzmodus «host» als A-9; Weg W gesperrt; Adressen und IPv6-Präfixe des Hosts gesperrt; dauerhafter Hinweis | BD-12, BD-05; RS-13, SL-4 | H | Im Netzmodus «host» erreicht keine Quelle `127.0.0.1:<Port>` eines Testdienstes auf dem Host, und eine DASH-Quelle meldet «im Netzmodus host nicht verfügbar». | A-9, `04` F-11 (E-28-34) |
+| SM-12 | RTSP/RTMP nur über den übergebenen Dialer, RTSP nur TCP, keine Fremdadresse im `Transport`, kein `rtmpe` | BD-13; RS-24 | L | Eine RTSP-Quelle, deren Server UDP an `192.168.1.1` verlangt, wird abgelehnt; ein Dialer, der alles ablehnt, verhindert jede Verbindung der Bibliothek. | `04` F-1 (E-28-54), M-23 |
 | SM-13 | Logos und EPG-Bilder nur über den Server, nur öffentlich; Go dekodiert und kodiert neu als PNG, FFmpeg bekommt nur diese Bytes über eine Pipe in der Hülle (oder Go skaliert selbst); Grenzen, Takt | BD-14, BD-57; RS-21, RT-17 | 1a (Logos), 2 (EPG-Bilder) | Ein Logo auf `http://192.168.1.1/logo.png` wird nie abgerufen; ein Bild mit gültigem Kopf und kaputtem Inhalt erreicht FFmpeg nicht; das Bild-FFmpeg für Live zeigt in `/proc/<pid>/status` `Seccomp: 2`, hat kein `SLOUCHCAT_*` in der Umgebung und keine Datei als Eingang. | LTV-Q-10.16, .17 |
 | SM-14 | jede Adresse und jeder Kopfzeilen-Wert verschlüsselt, nur `site` im Klartext; Xtream nur `stream_id`; AAD `v2:` mit Tabelle, Spalte, Zeile | BD-15, BD-22; RS-05, RS-20 | 1a | Die Datenbank enthält keinen der Testwerte von Benutzer, Passwort, Token, Pfad und Kopfzeile (Bytesuche), und ein in eine andere Zeile kopierter Wert lässt sich nicht entschlüsseln. | T-28, LTV-Q-10.18, .19 |
 | SM-15 | Geheimnisse nur an feste Ursprünge; aus Listen nur `User-Agent` und `Referer`; `benutzer:passwort@` zerlegt; verbotene Kopfzeilen | BD-16, BD-18; RS-06 | 1a | Ein Sender einer Liste auf einem fremden Host empfängt weder `Authorization` noch `Cookie` noch eine eigene Kopfzeile, und eine Liste mit `#EXTHTTP:{"Cookie":"x"}` setzt kein Cookie. | T-28, LTV-Q-10.20, .21, .26 |
 | SM-16 | API und Oberfläche: Geheimnisse nur schreibbar, nur `site` und Namen, Maskierung im Server; Diagnose und Importergebnis ohne Adresse | BD-20; RS-05 P2, RS-17, SL-3 | 1a | Keine Antwort einer Live-Operation (auch nicht der Verwaltung) enthält einen Testwert von Adresse, Pfad, Passwort oder Kopfzeilen-Wert; für `X-Token: abc` liefert die API nur den Namen. | LTV-Q-10.23, .24 |
 | SM-17 | Schwärzung nach 5.4; nur `netguard.Site` im Protokoll (Lint); `redactAny` für zusammengesetzte Werte; Testfall | BD-19; RS-07 | 0 | Ein Protokoll mit allen Testwerten aus 5.4 in Text, `slog.String`, `slog.Any` und Gruppe enthält keinen davon, und `default=x` bleibt unverändert. | Regel 10, LTV-Q-10.19, .22 |
-| SM-18 | Sicherung ohne Geheimnisse überschreibt jeden verschlüsselten Live-Wert mit `secure_delete` durch den Platzhalter `v0:` («Zugang fehlt»), damit die CHECK-Regeln aus `07` halten (RD-08; F-4) | BD-15; RS-05 P5, RD-08 | 1a | Eine entpackte Sicherung ohne Geheimnisse besteht `PRAGMA integrity_check` und `PRAGMA foreign_key_check`, enthält weder Klartext noch Chiffrat einer Live-Adresse oder eines Passworts (Bytesuche nach Testwert, `v1:` und `v2:` in Live-Spalten), und nach der Wiederherstellung zeigt jede Quelle «Zugang neu eingeben», ohne eine Anfrage an die Quelle zu schicken. | LTV-Q-10.25 |
+| SM-18 | Sicherung ohne Geheimnisse überschreibt jeden verschlüsselten Live-Wert mit `secure_delete` durch den Platzhalter `v0:` («Zugang fehlt»), damit die CHECK-Regeln aus `07` halten (RD-08; F-4, entschieden E-28-11 (a)) | BD-15; RS-05 P5, RD-08 | 1a | Eine entpackte Sicherung ohne Geheimnisse besteht `PRAGMA integrity_check` und `PRAGMA foreign_key_check`, enthält weder Klartext noch Chiffrat einer Live-Adresse oder eines Passworts (Bytesuche nach Testwert, `v1:` und `v2:` in Live-Spalten), und nach der Wiederherstellung zeigt jede Quelle «Zugang neu eingeben», ohne eine Anfrage an die Quelle zu schicken. | LTV-Q-10.25 |
 | SM-19 | keine Zugangsdaten in Argumenten, Umgebung, `ffmpeg.log`; Fehlerausgabe von FFmpeg nie roh | BD-21 | 1a | Während einer Live-Umwandlung enthalten `/proc/<pid>/cmdline` und `/proc/<pid>/environ` keinen Testwert und keine `SLOUCHCAT_*`-Variable, und im Arbeitsordner entsteht keine `ffmpeg.log`. | `05` 2.4, `04` 10.4 |
 | SM-20 | Xtream: Adressen nur aus dem eingetragenen Host, `server_info` nie verwendet, Hinweis bei Abweichung | BD-17; RS-05 P3 | 1a | Eine Xtream-Antwort mit `server_info.url = sammler.example` führt zu keiner einzigen Anfrage an `sammler.example`. | LTV-Q-10.26 |
 | SM-21 | Argumente nur Zahlen und Listenwerte; festes Eingangsformat; `-protocol_whitelist pipe` auch für `ffprobe`; Mustertest | BD-23; RS-16 | 1a | Ein Strom mit Sprachkennung `deu,movie=/etc/passwd` und Dienstname mit `;` und `[` erzeugt Argumentlisten, die den Mustertest bestehen und keinen dieser Werte enthalten. | T-27, LTV-Q-10.27, .28 |
-| SM-22 | Hülle für jeden Live-FFmpeg: Umgebung (ohne `SLOUCHCAT_*`, `http_proxy`, `no_proxy`), rlimits vor `execve` (ohne `RLIMIT_NPROC`; Threads über `-threads`), `no_new_privs`, `PDEATHSIG`; Landlock und Seccomp hart; **Live-Umwandlung und Probe nur mit wirksamer Sperre**, sonst Direktweg und Zustand «Eindämmung nicht verfügbar: Live-Umwandlung aus»; «trotzdem erlauben» nur nach F-1 (c); nie `BestEffort()` (Lint) | BD-21, BD-24, BD-26; RS-03, RT-01, RT-16 | 1a (mit M-25 auf CT 190 vor der Baufreigabe von 0/1a) | `/proc/<pid>/limits` eines Live-FFmpeg zeigt die gesetzten Grenzen und kein `RLIMIT_NPROC`, `/proc/<pid>/status` zeigt `NoNewPrivs: 1` und `Seccomp: 2`, das Öffnen von `/config/secret.key` scheitert, ein Schreibversuch auf `slouchcat.db` scheitert; auf einem Testkernel ohne Landlock startet keine Live-Umwandlung, ein H.264-Sender läuft im Direktweg weiter, LA-01 zeigt «Eindämmung nicht verfügbar: Live-Umwandlung aus», und kein Codepfad ruft `BestEffort()` (Lint grün, Gegentest rot). | T-27, LTV-Q-10.29, .35 |
-| SM-23 | Compose: `no-new-privileges`, `cap_drop: [ALL]`, `pids_limit` | BD-24, BD-26; RS-03 | 0 (nach `04` F-12 (a) und V-4, `18` Planschritt 0.6), sonst 1a | Die ganze Prüfreihe läuft mit diesen Einstellungen grün, und ein Prozess im Container kann keine 600 Kinder anlegen. | `04` 10.6, M-25 |
+| SM-22 | Hülle für jeden Live-FFmpeg: Umgebung (ohne `SLOUCHCAT_*`, `http_proxy`, `no_proxy`), rlimits vor `execve` (ohne `RLIMIT_NPROC`; Threads über `-threads`), `no_new_privs`, `PDEATHSIG`; Landlock und Seccomp hart; **Live-Umwandlung und Probe nur mit wirksamer Sperre**, sonst Direktweg und Zustand «Eindämmung nicht verfügbar: Live-Umwandlung aus»; kein «trotzdem erlauben» (E-28-04 (b)); nie `BestEffort()` (Lint) | BD-21, BD-24, BD-26; RS-03, RT-01, RT-16 | 1a (mit M-25 auf CT 190 vor der Baufreigabe von 0/1a) | `/proc/<pid>/limits` eines Live-FFmpeg zeigt die gesetzten Grenzen und kein `RLIMIT_NPROC`, `/proc/<pid>/status` zeigt `NoNewPrivs: 1` und `Seccomp: 2`, das Öffnen von `/config/secret.key` scheitert, ein Schreibversuch auf `slouchcat.db` scheitert; auf einem Testkernel ohne Landlock startet keine Live-Umwandlung, ein H.264-Sender läuft im Direktweg weiter, LA-01 zeigt «Eindämmung nicht verfügbar: Live-Umwandlung aus», und kein Codepfad ruft `BestEffort()` (Lint grün, Gegentest rot). | T-27, LTV-Q-10.29, .35 |
+| SM-23 | Compose: `no-new-privileges`, `cap_drop: [ALL]`, `pids_limit` | BD-24, BD-26; RS-03 | 0 (für alle nach E-28-03 (a), nach V-4 und Probelauf, `18` Planschritt 0.6) | Die ganze Prüfreihe läuft mit diesen Einstellungen grün, und ein Prozess im Container kann keine 600 Kinder anlegen. | `04` 10.6, M-25 |
 | SM-24 | Prozesslimits, Zeitgrenzen, Beendigung, Waisen, Neustartdrossel | BD-26 | 1a | Nach 1000 Umschaltungen gibt es so viele Go-Routinen, offene Dateien und Prozesse wie vorher, und nach dem harten Abbruch des Servers lebt kein FFmpeg mehr. | LTV-Q-10.31–.35 |
 | SM-25 | `recover` an der Wurzel jeder Live-Go-Routine; keine Allokation aus Längenfeldern; keine Rekursion über eine Tiefe aus der Quelle; `GOMEMLIMIT`; Fuzz-Ziele in der CI, auch mit `-race`; `panic` in Rückrufen von Bibliotheken über die eigene Startfunktion (Stufe L) | BD-25, BD-58; RS-04, RT-15 | 1a (TS, HLS, M3U, Xtream), 2 (XMLTV), H (RTP), W (MPD) | Ein Paket, das im Parser einen Indexfehler auslöst, beendet nur den Empfang dieses Senders mit Quarantäne; ein MPD oder JSON mit Tiefe 100'000 bricht mit stabilem Fehlercode ab, ohne Stapelüberlauf; eine gleichzeitige Filmwiedergabe läuft in beiden Fällen weiter. | T-27, LTV-Q-10.29, .30 |
 | SM-26 | `govulncheck` in der CI; Abgleich der FFmpeg-Fassung bei jedem Release; Release ohne Test-Tags; Live-Testdialer nur über ein Build-Tag | BD-24, BD-27; RS-24 | 0 (Prüfung auf Test-Tags, `18` Planschritt 0.5), 1a (`govulncheck`, FFmpeg-Abgleich) | Die CI scheitert, wenn das Release-Binary mit einem Test-Tag gebaut ist oder `govulncheck` eine erreichbare Lücke meldet. | O-7 |
@@ -1116,13 +1132,13 @@ deren Veröffentlichung Massnahme **und** Testfall vorliegen müssen; «empfohle
 | SM-34 | Timeshift- und Aufnahmedateien nur über Server-Endpunkte der eigenen Sitzung; keine statische Auslieferung | BD-38 | 4 (Aufnahmen 5) | Ein Segment eines fremden Sitzungspuffers ist mit dem eigenen Token und mit jeder geratenen Segmentnummer 404. | T-10, LTV-Q-10.49, .50 |
 | SM-35 | Token `lt` nach `08` 4.2: HMAC zuerst, Bindung an Sitzung und Einstellen, Laufzeit, nur Herzschlag verlängert; jeder Token-Fehler 404 mit gleichem Körper (Bestand mit 401 bleibt unverändert); `no-store`, `no-referrer` | BD-42, BD-44; RS-08, RS-19 | 1a | Ein gefälschtes, ein abgelaufenes, ein fremdes, ein widerrufenes und ein nach dem Umschalten altes Token sowie ein Profil ohne Recht ergeben an Liste und Segment dieselbe 404-Antwort (Status und Körper bytegleich); eine bestehende `st`-Route antwortet für ein falsches Token weiter 401; ein Client, der nur Segmente holt, verliert die Sitzung nach 60 s. | T-21, LTV-Q-10.53, .54, .59 |
 | SM-36 | Widerruf über die Haken in `auth`; Sicherung je Listenanfrage **und Herzschlag** höchstens 30 s alt, bei Aufnahmen mit Zugriffsregel; Löschen einer Aufnahme beendet ihre Sitzungen; Token-Erneuerung nur bei aktivem Sender und aktiver Quelle; App im Hintergrund beendet die Sitzung; Deaktivieren eines Senders entzieht nichts, «sofort beenden» schon (T-29) | BD-43, BD-63; RS-08, RT-10, RB-05 | 1a | Nach dem Abmelden antwortet jede Adresse mit dem alten Token innert 10 s mit 404, nach Ablauf der Anmeldung ohne Haken innert 30 s; nach «Sender deaktivieren» ist Einstellen sofort 404, eine laufende Wiedergabe läuft weiter, nach «sofort beenden» endet sie innert 10 s; entfernt man einem Kind die Altersgrenze, während das Hauptprofil dessen fertige Aufnahme schaut, endet diese Wiedergabe innert 30 s; eine gelöschte Aufnahme liefert sofort kein Segment mehr. | LTV-Q-10.55, .56 |
-| SM-37 | eine Zugriffsabfrage je Objektart mit Profil und Konto; Aufnahmeregel nach A-6 und `04` F-10; ULIDs; IDOR-Matrix | BD-40, BD-41, BD-44; RS-09, SL-5 | 1a (Favoriten, Verlauf, Sitzungen), 2 (Erinnerungen), 5 (Aufnahmen, Planungen), 6 (Serienregeln) | Jede nicht erlaubte Zelle der Matrix in 9.3 antwortet 404 mit gleichem Körper, jede erlaubte liefert genau die eigenen Daten. | LTV-009, LTV-Q-10.57, .58 |
+| SM-37 | eine Zugriffsabfrage je Objektart mit Profil und Konto; Aufnahmeregel nach A-6, A-12 und E-28-07; Planungen der Profile mit Altersgrenze für das Hauptprofil nur lesend (E-28-43 (B)); ULIDs; IDOR-Matrix | BD-40, BD-41, BD-44; RS-09, SL-5 | 1a (Favoriten, Verlauf, Sitzungen), 2 (Erinnerungen), 5 (Aufnahmen, Planungen), 6 (Serienregeln) | Jede nicht erlaubte Zelle der Matrix in 9.3 antwortet 404 mit gleichem Körper, jede erlaubte liefert genau die eigenen Daten. | LTV-009, LTV-Q-10.57, .58 |
 | SM-38 | Vertragstest: jede Live-Operation und Route ohne wirksames Recht 404; `x-visibility`, `x-clients` | BD-39; RS-19 | 1a | Für jede Operation mit Live-Bezug aus `api/openapi.yaml` liefert ein Profil ohne Recht 404 mit identischem Körper, auch für Logo, Bild und Suche, und zwar auch in den Zuständen «gedrosselt», «Deckel voll» und «EPG wird neu gebaut» (SM-52). | LTV-012, LTV-Q-10.61, .62 |
 | SM-39 | Drosselung nach 9.5; Serverdeckel; Karenz weicht zuerst; Sitzung ohne Segmentabruf endet nach dem Fenster ihres Zeitversatzes plus 15 min (ohne Zeitversatz 15 min), pausierte Sitzung weicht bei Mangel vor dem Vorladen; `deviceId` an die Anmeldung gebunden | BD-46, BD-34, BD-26, BD-64; RS-10, RT-11 | 1a (Drosselung, Deckel, Sitzung ohne Segmentabruf wie `04` 8.5 und `17`), 3 (`deviceId`) | Wer in 10 s durch 20 Sender schaltet, hält danach höchstens zwei Eingangsströme, und ein zweites Profil kann sofort einen anderen Sender einstellen; ein Client, der 20 Minuten nur Herzschläge mit «Pause» schickt und kein Segment holt, verliert ohne Zeitversatz nach 15 Minuten die Sitzung und den Eingang. | `04` 8.5, LTV-Q-10.60 |
 | SM-40 | bestehender CSRF-Schutz unverändert für jede schreibende Live-Operation (403 `csrf_header_missing`, gebaut); «404 statt 403» gilt nur für Unsichtbares; keine CORS-Freigabe | BD-45 | 1a | Ein `POST` auf «Einstellen» und ein `DELETE` auf eine Aufnahme ohne CSRF-Kopf werden mit 403 `csrf_header_missing` abgewiesen und ändern nichts, und zwar für ein Profil mit und ohne Recht mit derselben Antwort. | LTV-Q-10.59 |
 | SM-41 | Protokoll der Verwaltung für Quellen, Ziele, Ursprünge, Speicherorte, Schalter | BD-48; RS-01 P6 | 1a (Quellen, Ursprünge, Schalter), H (feste Ziele) | Nach dem Freigeben eines Ziels steht ein Eintrag mit Administrator, Zeit, Adresse und Port im Protokoll, aber kein Passwort und keine volle Adresse. | SG-8 |
 | SM-42 | Administratorsicht ohne private Titel; Meldungen bei PIN-Profilen ohne Titel | BD-47 | 1a (Wiedergaben), 5 (Aufnahmen) | Keine Antwort der Verwaltung enthält den Titel einer Testaufnahme, und eine E-Mail für ein PIN-Profil nennt keinen Sender. | LTV-009, `03` DR-05, DR-17 |
-| SM-43 | benannte Ausnahmen A-1 bis A-13 (A-10 Weg W, A-11 Zusatz zu Regel 3, A-12 Hauptprofil ohne eigenes Live-TV, A-13 nur bei F-1 (c)) in `02`, Regeln, Spec und ADR 0046 mit ihren Grenzen; Hinweise V-1, V-3, V-5 | SL-1 bis SL-5; RT-09 | 0 | Die Prüfung von `02`, Regeln, Spec und ADR 0046 findet jede Ausnahme aus 1.1 mit ihrer Grenze, auch Weg W mit «Sperre hart, M-10, nie host»; keine Live-Regel weicht ohne Eintrag ab. | LTV-Q-10.63, .64 |
+| SM-43 | benannte Ausnahmen A-1 bis A-12 (A-10 Weg W, A-11 Zusatz zu Regel 3, A-12 Hauptprofil ohne eigenes Live-TV, gilt nach E-28-42 (a); A-3 auch für EPG-Quellen nach E-28-25 (a)) in `02`, Regeln, Spec und ADR 0046 mit ihren Grenzen; A-13 mit dem Vermerk «nicht gewählt» (E-28-04 (b)); Hinweise V-1, V-3, V-5 | SL-1 bis SL-5; RT-09 | 0 | Die Prüfung von `02`, Regeln, Spec und ADR 0046 findet jede Ausnahme aus 1.1 mit ihrer Grenze, auch Weg W mit «Sperre hart, M-10, nie host»; keine Live-Regel weicht ohne Eintrag ab. | LTV-Q-10.63, .64 |
 | SM-44 | DRM erkennen und ablehnen (`05` 2.5; Einordnung nach der HLS-Spezifikation ist Annahme); keine Entschlüsselungsoptionen, kein Eingabefeld | – (Rechtliches) | 1a (HLS), W (DASH) | Eine HLS-Liste mit `METHOD=SAMPLE-AES` und eine mit `KEYFORMAT="com.apple.streamingkeydelivery"` erhalten den Zustand «DRM» und werden nie abgespielt. | A-1, LTV-003 |
 
 | SM-45 | Verwaltung zeigt laufende Aufnahmen je Eingang nur als Zahl ab 2, sonst «Aufnahmen laufen»; die Abnehmerliste eines Eingangs enthält nur Zuschauer; nie Konto oder Profil neben einem Sender einer laufenden Aufnahme; Kachel einer Aufnahme-Wiedergabe nur mit grober Technik | BD-49, BD-66; RD-06, RT-19 | 5 | Läuft für Konto X eine Aufnahme auf Sender S, enthält keine Antwort der Verwaltung (Eingänge, Aktive Streams, Übersicht, Protokoll) zugleich S und die Kennung, die E-Mail oder den Namen von X oder eines seiner Profile (Bytesuche je Antwort); schaut X zugleich eine Aufnahme, enthält ihre Kachel weder Auflösung noch Bildrate noch Bitrate der Quelle. | LTV-009, `03` DR-17, A-6 |
@@ -1136,23 +1152,25 @@ deren Veröffentlichung Massnahme **und** Testfall vorliegen müssen; «empfohle
 | SM-52 | Feste Reihenfolge der Prüfungen: Anmeldung, CSRF, Recht, Objekt, erst dann Grenzen und Zustände; 410 nur für eigene Sitzungen; `skipped` mit `not_found` für fremde und unbekannte Kennungen | BD-65; RT-12, RS-19 | 1a | Ein Profil ohne Recht bekommt in den Zuständen «gedrosselt», «Deckel voll» und «EPG wird neu gebaut» auf jede Live-Operation 404; eine fremde beendete Sitzung ergibt 404, nicht 410. | LTV-Q-10.62 |
 | SM-53 | Mengengrenze der Programmdaten (500 Sendungen je Sender und Tag, Gesamtzahl je Import) und Prüfung der Reserve des Cache-Volumes vor dem Import und je Stapel | BD-59; RT-13 | 2 | Eine XMLTV mit 10'000 Sendungen je Sender und Tag schreibt höchstens 500 je Sender und Tag und meldet den Überschuss; ist die Reserve des Volumes unterschritten, bricht der Import ab und der alte Stand bleibt. | LTV-Q-10.45 |
 | SM-54 | Ursprung = Schema, Host und Port; Geheimnisse einer `https`-Quelle nie an `http`, auch nicht an einen Listeneintrag desselben Hosts; Vorschläge einzeln mit Zahl und Hinweis, kein «alle übernehmen»; `site` kürzt einen Hostnamen mit einem Teil über 32 Zeichen auf die registrierbare Domain (Annahme, O-16) | BD-54; RT-14 | 1a | Eine `https`-Quelle mit Kopfzeile `X-Token` und einem Listeneintrag `http://anbieter.example/1.ts` schickt dorthin weder Kopfzeile noch Zugangsdaten; `site` eines Senders `https://abcdef…(40 Zeichen).cdn.example/` enthält den langen Teil nicht. | T-28, LTV-Q-10.26 |
-| SM-55 | **Empfehlung an den Bestand** (kein Teil von Konzept 28, braucht deine Zustimmung): kleine Umgebung und `RLIMIT_CORE 0` für jeden FFmpeg- und `ffprobe`-Aufruf, auch der Bibliothek; Hülle mit Dateisperre für die Bibliothek als eigener Schritt nach M-25 | BD-57; RT-18 | 0 (Empfehlung) | Während einer Dateiwiedergabe enthält `/proc/<pid>/environ` des FFmpeg keine `SLOUCHCAT_*`-Variable, und `/proc/<pid>/limits` zeigt `Max core file size 0`. | O-13 |
+| SM-55 | **Änderung am Bestand** (entschieden am 28. November 2026, E-28-68 (b)): kleine Umgebung ohne Geheimnisse und `RLIMIT_CORE 0` für **jeden** FFmpeg- und `ffprobe`-Aufruf, auch der Bibliothek (Filme, Untertitel, Bilder, Fingerabdruck, Probe), ohne Änderung im Verhalten der Dateiwiedergabe; die volle Hülle mit Dateisperre bleibt Live-TV vorbehalten (Variante (c) nicht gewählt) | BD-57; RT-18 | 0 | Während einer Dateiwiedergabe enthält `/proc/<pid>/environ` des FFmpeg keine `SLOUCHCAT_*`-Variable, und `/proc/<pid>/limits` zeigt `Max core file size 0`; die bestehende Prüfreihe der Dateiwiedergabe bleibt grün. | O-13, E-28-68 |
 | SM-56 | Meldungen über E-Mail, Push und Telegram zu Aufnahmen und Erinnerungen nennen keinen Titel und keinen Sender, ausser das Profil hat es ausdrücklich eingeschaltet (für PIN-Profile nie, `03` DR-05) | BD-62; RT-07 (3) | 2 (Erinnerungen), 5 (Aufnahmen) | Eine E-Mail «Aufnahme fertig» für ein Profil ohne PIN und ohne eigene Wahl enthält weder Titel noch Sender (Bytesuche); nach dem Einschalten durch das Profil enthält sie beides. | LTV-009, `03` DR-05 |
+| SM-57 | **PIN-Ersatz meldet sich** (entschieden am 28. November 2026, E-28-63 (b)): Setzt, ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, beendet der Server alle Sitzungen dieses Profils (auch Live-Sitzungen) und legt in dessen Glocke «Deine PIN wurde vom Hauptprofil geändert»; Änderung am Bestand der Anmeldung, wirkt für alle Profildaten; die Meldung nennt keinen Inhalt | BD-62; RT-07 | 5 | Ersetzt das Hauptprofil die PIN eines erwachsenen Profils, ist jede Sitzung dieses Profils innert 10 s ungültig (auch eine laufende Live-Wiedergabe), und die Glocke des Profils enthält genau den Eintrag «Deine PIN wurde vom Hauptprofil geändert»; ändert ein Profil seine PIN selbst, entsteht kein solcher Eintrag. | LTV-009.15, `03` DR-02, R-12 |
+| SM-58 | **Vorsorglicher Empfang je Quelle und Vorrang der Abnehmer** (E-28-02 (b), E-28-29 (b), E-28-30 (a)): Vorladen und «automatisch» nur für Quellen mit eingeschaltetem Schalter «Vorladen für Sender dieser Quelle» (ab Werk aus); keine Zahl je Quelle; Laufzeitregel Muster A und B mit Ruhefristen und Ein-Strom-Betrieb, nicht über einen Neustart gemerkt (E-28-69 (a)); ein Dauersender ohne Abnehmer wird für einen Zuschauer oder eine Aufnahme zurückgestellt, nie einer mit Abnehmer, nie für ein Vorladen; Schalter im Protokoll der Verwaltung (SM-41) | BD-68, BD-46 | 3 | Eine neue Quelle lädt ohne Einschalten des Schalters keinen Sender vor (null vorsorgliche Verbindungen beim Umschalten); bei voller Obergrenze der Eingänge mit einem ungeschauten Dauersender bekommt ein neuer Zuschauer seinen Sender, der Dauersender heisst «zurückgestellt» mit Grund und läuft wieder, sobald Platz ist; ein Dauersender mit Zuschauer und eine laufende Aufnahme werden dabei nie beendet. | LTV-017.04, `03` DR-28, DR-29, T-17, T-18 |
 
 **Pflicht vor der Baufreigabe von Stufe 0 und 1a** (zusätzlich zu den Massnahmen unten): **M-25 auf CT 190**
 (Landlock-ABI, Seccomp-Profil von Docker, Adressraum-Grenze mit QSV und NVENC, ganze Prüfreihe mit
 `no-new-privileges`, `cap_drop`, `pids_limit`), weil davon abhängt, ob Live-Umwandlung auf deinem Server überhaupt
 läuft (RT-01).
 
-**Pflicht vor Stufe 0:** SM-17, SM-43; dazu SM-23 (nach `04` F-12 (a)), die Prüfung auf Test-Tags aus SM-26 und der
-Lint aus SM-48 (`18` Planschritte 0.5, 0.6); empfohlen SM-55. **Pflicht vor Stufe 1a:** SM-01 (nur öffentlich),
+**Pflicht vor Stufe 0:** SM-17, SM-43; dazu SM-23 (E-28-03 (a)), die Prüfung auf Test-Tags aus SM-26, der Lint aus
+SM-48 (`18` Planschritte 0.5, 0.6) und SM-55 (E-28-68 (b)). **Pflicht vor Stufe 1a:** SM-01 (nur öffentlich),
 SM-02 bis SM-07, SM-13 (Logos), SM-14 bis SM-22, SM-24, SM-25, SM-26, SM-27, SM-35 bis SM-42 (soweit die Objekte in
 1a entstehen), SM-44 (HLS), SM-47 (Quellen, Text beim Deaktivieren), SM-48, SM-49 (Umwandlung, Probe), SM-50,
 SM-52, SM-54. **Stufe 1b** bringt keine neue Pflicht (Logo-Upload nutzt den bestehenden Weg mit `largeBodies`).
 **Stufe 2:** SM-13 (EPG-Bilder), SM-25 (XMLTV), SM-28 bis SM-30, SM-37 (Erinnerungen), SM-53, SM-56 (Erinnerungen).
-**Stufe 3:** SM-39 (`deviceId`; die Sitzung ohne Segmentabruf schon in 1a). **Stufe H:** SM-01 (feste Ziele), SM-06
+**Stufe 3:** SM-39 (`deviceId`; die Sitzung ohne Segmentabruf schon in 1a), SM-58. **Stufe H:** SM-01 (feste Ziele, auch der EPG-Quellen), SM-06
 (Sammelhinweis), SM-10, SM-11, SM-25 (RTP), SM-41 (Ziele), SM-47 (Ziele). **Stufe 4:** SM-31 bis SM-34. **Stufe 5:**
-SM-32 bis SM-34 für Aufnahmen, SM-36 (Aufnahmen), SM-37, SM-42, SM-45, SM-46, SM-56. **Stufe 6:** SM-37
+SM-32 bis SM-34 für Aufnahmen, SM-36 (Aufnahmen), SM-37, SM-42, SM-45, SM-46, SM-56, SM-57. **Stufe 6:** SM-37
 (Serienregeln). **Stufe L:** SM-12, SM-25 (Rückrufe). **Stufe W:** SM-08, SM-09, SM-25 (MPD), SM-44 (DASH), SM-49
 (Empfänger), SM-51.
 
@@ -1160,8 +1178,9 @@ SM-32 bis SM-34 für Aufnahmen, SM-36 (Aufnahmen), SM-37, SM-42, SM-45, SM-46, S
 SM-01 bis SM-44, AK-L-327 und -328 prüfen SM-45 und SM-46. **Neu oder erweitert** sind die Testfälle von SM-01
 (Gateway, Container-Netz), SM-13 (Bild über die Hülle), SM-22 (ohne Landlock keine Umwandlung), SM-25 (Tiefe ohne
 Rekursion), SM-36 (fertige Aufnahme, Löschen), SM-38 (Zustände), SM-39 (Sitzung ohne Segment), SM-43 (A-10 bis
-A-13), SM-45 (zwei Seiten), **SM-47** (laufende Verbindung endet beim Entfernen der Quelle und beim Entzug eines
-Ziels; AK-L-231 prüft heute nur ruhende Verbindungen) und SM-48 bis SM-56. Für SM-48 und SM-49 gehört ein Lauf in die
+A-12, Vermerk zu A-13), SM-45 (zwei Seiten), **SM-47** (laufende Verbindung endet beim Entfernen der Quelle und beim Entzug eines
+Ziels; AK-L-231 prüft heute nur ruhende Verbindungen) und SM-48 bis SM-58 (SM-57 und SM-58 neu mit Fassung 4;
+SM-01 erweitert um EPG-Quellen). Für SM-48 und SM-49 gehört ein Lauf in die
 CI auf einem Runner mit Landlock (O-14), nicht nur ein Lauf auf CT 190.
 
 ---
@@ -1177,7 +1196,7 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 |---|---|---|---|---|---|
 | 1318 | Vollständiges Sicherheitskonzept und Bedrohungsmodell | 1 bis 3 | alle | – | gedeckt |
 | 1324 | SSRF bei Stream-URLs | 4.1, 4.3 | SM-01, SM-02, SM-03, SM-05 | AK-L-230, AK-L-231, AK-L-232, AK-L-234 | gedeckt |
-| 1325 | SSRF bei EPG-URLs | 4.3 | SM-01, SM-04 | AK-L-230, AK-L-233 | gedeckt (Heimnetz nur nach `09` F-4, O-9) |
+| 1325 | SSRF bei EPG-URLs | 4.3, 4.5 | SM-01, SM-04 | AK-L-230, AK-L-233, neu (SM-01 für EPG-Quellen) | gedeckt (Heimnetz mit festen Zielen je EPG-Quelle ab H, E-28-25 (a), O-9) |
 | 1326 | SSRF bei M3U-URLs | 4.3, 4.5 | SM-01, SM-06 | AK-L-230, AK-L-235 | gedeckt |
 | 1327 | Weiterleitungen | 4.6 | SM-04 | AK-L-233 | gedeckt |
 | 1328 | DNS-Rebinding | 4.6 | SM-05 | AK-L-234 | gedeckt |
@@ -1199,17 +1218,17 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 | 1347 | Keine Zugangsdaten in Logs | 5.3, 5.4 | SM-17 | AK-L-246 | gedeckt |
 | 1348 | Keine Zugangsdaten in Client-Antworten | 5.3 | SM-16 | AK-L-245 | gedeckt |
 | 1349 | Keine Zugangsdaten in Fehlermeldungen | 5.3 | SM-16, SM-17 | AK-L-245, AK-L-246 | gedeckt |
-| 1350 | Schutz in Backups | 5.1 | SM-14, SM-18 | AK-L-243, AK-L-247 | gedeckt (Vorgabe F-4 (a) sicher) |
+| 1350 | Schutz in Backups | 5.1 | SM-14, SM-18 | AK-L-243, AK-L-247 | gedeckt (entschieden, E-28-11 (a)) |
 | 1351 | Keine Weitergabe an nicht autorisierte Ziele | 5.5 | SM-04, SM-15, SM-20, SM-51, SM-54 | AK-L-233, AK-L-244, AK-L-249, neu (SM-51), neu (SM-54) | gedeckt |
 | 1355 | Command Injection | 6.1 | SM-21 | AK-L-250 | gedeckt |
 | 1356 | FFmpeg-Protokollbeschränkungen | 6.2 | SM-21, SM-08 | AK-L-250, AK-L-237 | gedeckt |
-| 1357 | Bösartige Medienstreams | 6.3, 6.4 | SM-22, SM-23, SM-25, SM-26, SM-48, SM-49 | AK-L-251, AK-L-252, AK-L-254, AK-L-255, neu (SM-48), neu (SM-49) | gedeckt (RT-01 mit sicherer Vorgabe F-1 (b), RT-02, RT-03 geschlossen); Rest R-1 bei F-1 (c), R-14 Bibliothek |
+| 1357 | Bösartige Medienstreams | 6.3, 6.4 | SM-22, SM-23, SM-25, SM-26, SM-48, SM-49 | AK-L-251, AK-L-252, AK-L-254, AK-L-255, neu (SM-48), neu (SM-49) | gedeckt (RT-01 entschieden mit F-1 (b), E-28-04; RT-02, RT-03 geschlossen); Rest R-14 Bibliothek, kleiner durch SM-55 |
 | 1358 | Fehlerhafte Mediendaten | 6.4 | SM-25 | AK-L-254 | gedeckt (RT-15 geschlossen) |
 | 1359 | Prozesslimits | 6.5 | SM-22, SM-23, SM-24 | AK-L-251, AK-L-252, AK-L-253 | gedeckt (RT-16 geschlossen) |
 | 1360 | Timeouts | 6.5 | SM-24 | AK-L-253 | gedeckt |
 | 1361 | Sichere Prozessbeendigung | 6.5 | SM-24 | AK-L-253 | gedeckt |
 | 1362 | Verwaiste Prozesse | 6.5 | SM-22, SM-24 | AK-L-251, AK-L-253 | gedeckt |
-| 1363 | Ressourcenerschöpfung (Prozesse) | 6.5 | SM-22, SM-24, SM-39 | AK-L-251, AK-L-253, AK-L-268 | gedeckt (RT-11 geschlossen) |
+| 1363 | Ressourcenerschöpfung (Prozesse) | 6.5 | SM-22, SM-24, SM-39, SM-58 | AK-L-251, AK-L-253, AK-L-268, neu (SM-58) | gedeckt (RT-11 geschlossen) |
 | 1365 | Indirekt abgerufene URLs umgehen den SSRF-Schutz nicht | 4.8, 4.11, 6.2 | SM-08, SM-09, SM-12, SM-48, SM-49, SM-51 | AK-L-237, AK-L-238, AK-L-241, neu (SM-48), neu (SM-49), neu (SM-51) | gedeckt in Regel und Bau; Beleg M-10, R-3 |
 | 1369 | XML External Entities | 7.1 | SM-28 | AK-L-257 | gedeckt |
 | 1370 | XML-Bomben | 7.1 | SM-28 | AK-L-257 | gedeckt |
@@ -1231,14 +1250,14 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 | 1392 | Authentifizierung von Segment-Endpunkten | 9.1 | SM-35 | AK-L-264 | gedeckt |
 | 1393 | Berechtigungsprüfungen bei jedem Zugriff | 9.1, 9.2, 9.3 | SM-35, SM-36, SM-38, SM-52 | AK-L-264, AK-L-265, AK-L-267, neu (SM-52) | gedeckt (RT-10, RT-12 geschlossen) |
 | 1394 | Widerruf laufender Wiedergabeberechtigungen | 9.2, 4.2 | SM-36, SM-47 | AK-L-265, neu (SM-47) | gedeckt (RT-06 geschlossen); Testfall SM-47 in `17` nachzutragen |
-| 1395 | Schutz privater Profildaten | 9.3 | SM-37, SM-56 | AK-L-266, neu (SM-56) | **teilweise**: RT-07 (PIN-Ersatz durch das Hauptprofil) bleibt als R-12 und F-5 |
-| 1396 | Schutz privater Aufnahmebibliotheken | 9.3, 9.4, 1.1 (A-6) | SM-37, SM-42, SM-45, SM-46, SM-56 | AK-L-266, AK-L-271, AK-L-327, AK-L-328, neu (SM-56) | **teilweise**: RT-07 wie oben; RT-19 geschlossen |
+| 1395 | Schutz privater Profildaten | 9.3 | SM-37, SM-56, SM-57 | AK-L-266, neu (SM-56), neu (SM-57) | gedeckt mit Rest: RT-07 entschieden (E-28-63 (b)); der PIN-Ersatz meldet sich und beendet die Sitzungen, das Hineinwechseln bleibt möglich (R-12) |
+| 1396 | Schutz privater Aufnahmebibliotheken | 9.3, 9.4, 1.1 (A-6) | SM-37, SM-42, SM-45, SM-46, SM-56, SM-57 | AK-L-266, AK-L-271, AK-L-327, AK-L-328, neu (SM-56), neu (SM-57) | gedeckt mit Rest: RT-07 wie oben (R-12); RT-19 geschlossen |
 | 1397 | Bestehende Session- und Token-Architektur | 9.1, 9.4 | SM-35, SM-40 | AK-L-264, AK-L-269 | gedeckt |
 | 1398 | Bestehende Account-Limits | 9.2, 9.4, 9.5 | SM-39, SM-50 | AK-L-268, neu (SM-50) | gedeckt (RT-04 geschlossen; `04` 10.3, `08` anzupassen) |
 | 1399 | Serverseitige Durchsetzung sämtlicher Freigaben | 9.2, 9.3 | SM-37, SM-38, SM-50 | AK-L-266, AK-L-267, neu (SM-50) | gedeckt (RT-04 geschlossen) |
 | 1400 | Unsichtbares liefert 404 | 9.3 | SM-35, SM-38, SM-52 | AK-L-264, AK-L-267, neu (SM-52) | gedeckt (RT-12 geschlossen) |
-| 1402 | Bestehende Sicherheitsanforderungen bleiben gültig | 1 | SM-43, SM-55 | AK-L-272, neu (SM-55) | gedeckt mit Rest (Bibliothek, R-14; SM-55 nur Empfehlung) |
-| 1404 | Keine stillschweigende Lockerung | 1.1, 1.2, 12.3 | SM-43 | AK-L-272 | gedeckt, sobald `02` und ADR 0046 A-10 bis A-12 nachtragen (RT-09) |
+| 1402 | Bestehende Sicherheitsanforderungen bleiben gültig | 1 | SM-43, SM-55 | AK-L-272, neu (SM-55) | gedeckt mit Rest (Bibliothek, R-14; SM-55 in Stufe 0 nach E-28-68 (b)) |
+| 1404 | Keine stillschweigende Lockerung | 1.1, 1.2, 12.3 | SM-43 | AK-L-272 | gedeckt (A-10 bis A-12 in `02` und ADR 0046; A-13 nicht gewählt; RT-09) |
 | 1406 | Unabhängige OMC Security Reviewer | Review 1, Review 6 | – | – | gedeckt |
 
 ### 12.2 Befunde aus Review 1 (Stand nach Review 6)
@@ -1247,13 +1266,13 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 |---|---|---|---|
 | RS-01 Freigabe lokaler Ziele nicht eng | hoch | teilweise | **geschlossen:** feste Ziele ab Werk als Einzelziel, Netz nur eng und ohne Gateway (RT-05); `04` T-5, 10.9; SM-01, SM-06, SM-41 |
 | RS-02 Weg W nicht dicht | hoch | geschlossen in der Regel | **geschlossen** auch im Bau: SM-08, SM-09, SM-48, SM-49, SM-51 (RT-02, RT-03, RT-08); Beleg M-10, R-3 |
-| RS-03 FFmpeg mit Zugriff auf Geheimnisse | hoch | teilweise | **geschlossen** mit sicherer Vorgabe F-1 (b): keine Live-Umwandlung ohne wirksame Sperre (RT-01); SM-22, SM-23, SM-48, SM-49; offen nur, wenn du F-1 (c) wählst (R-1) |
+| RS-03 FFmpeg mit Zugriff auf Geheimnisse | hoch | teilweise | **geschlossen**, entschieden mit F-1 (b) (E-28-04): keine Live-Umwandlung ohne wirksame Sperre (RT-01); SM-22, SM-23, SM-48, SM-49; für die Bibliothek kleiner durch SM-55 (R-14) |
 | RS-04 Paket beendet den Server | hoch | geschlossen | SM-25, ergänzt um fatale Laufzeitfehler (RT-15) |
-| RS-05 Adressen im Klartext | hoch | geschlossen | SM-14, SM-16, SM-18, SM-20; Sicherung nach F-4 (a) |
+| RS-05 Adressen im Klartext | hoch | geschlossen | SM-14, SM-16, SM-18, SM-20; Sicherung nach F-4 (a), entschieden (E-28-11) |
 | RS-06 Kopfzeilen an fremde Hosts | hoch | geschlossen | SM-04, SM-15, SM-54 (Ursprung mit Schema, RT-14); `15` anzugleichen |
 | RS-07 Schwärzung | mittel | geschlossen | SM-17 |
 | RS-08 Token `lt` | mittel | geschlossen | SM-35, SM-36 (Herzschlag prüft auch Aufnahmen, RT-10) |
-| RS-09 Hauptprofil und Altersgrenze | mittel | teilweise | **offen, weil** das Hauptprofil jede PIN ersetzen kann (RT-07; bestehendes Verhalten, nicht in Konzept 28 zu ändern): R-12, F-5; die Altersgrenze selbst nach `04` F-10 (b) mit Gegenrichtung (`07` 4.3) |
+| RS-09 Hauptprofil und Altersgrenze | mittel | teilweise | **geschlossen mit Rest:** Der PIN-Ersatz meldet sich und beendet die Sitzungen (E-28-63 (b), SM-57); das Hineinwechseln bleibt möglich (R-12). Die Altersgrenze selbst nach E-28-07 Teil A (b) mit Gegenrichtung (`07` 4.3) |
 | RS-10 Umschalten als Hebel | mittel | geschlossen | SM-39 |
 | RS-11 Verbindungsvorrat | mittel | geschlossen | SM-02, SM-47 (Testfall in `17` nachzutragen) |
 | RS-12 UDP, RTP, Multicast | mittel | geschlossen | SM-10; R-2 |
@@ -1278,7 +1297,7 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 | SL-2 Weg W mit Tunnel und weiter Protokoll-Liste | geschlossen (SM-08, SM-51), Restrisiko R-3 benannt |
 | SL-3 Kopfzeilen nur bei bestimmten Namen maskiert | geschlossen (SM-16) |
 | SL-4 Netzmodus «host» als Betriebswahl | als benannte Ausnahme A-9 ausgewiesen (SM-11) |
-| SL-5 Hauptprofil sieht Aufnahmen nach gesetzter Altersgrenze | **teilweise:** Vorgabe (b) mit Gegenrichtung nach `07` 4.3 (nur Aufnahmen aus der Zeit mit Altersgrenze, nur solange sie besteht); offen bleiben der PIN-Weg (RT-07, R-12, F-5) und die Konto-Altersgrenze als zweiter Akteur (in A-6 benannt, `07` F-1) |
+| SL-5 Hauptprofil sieht Aufnahmen nach gesetzter Altersgrenze | **geschlossen mit Rest:** entschieden (E-28-07 Teil A (b)) mit Gegenrichtung nach `07` 4.3 (nur Aufnahmen aus der Zeit mit Altersgrenze, nur solange sie besteht); die Konto-Altersgrenze zählt mit (E-28-07 Teil B (a), in A-6 benannt); der PIN-Weg meldet sich (SM-57), bleibt aber möglich (R-12) |
 | neu: Schauzeit nach Angabe des Clients (`04` 10.3) | wäre eine Lockerung von Regel 12 (Review 6 Abschnitt 7); hier nicht übernommen: SM-50 |
 
 ### 12.4 Befunde aus Review 2, Review 4, Review 5 und der Nachprüfung
@@ -1287,9 +1306,9 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 |---|---|
 | RD-06 Verwaltung sieht Konto und Sender laufender Aufnahmen | SM-45 (9.4); `08` 3.9 und `15` LA-12 sind anzupassen |
 | RD-07 Meldung «Kontingent voll» an das Hauptprofil mit Titel | SM-46 (9.4); eigene Art in `07`/`08` |
-| RD-08 Platzhalter statt `NULL` in der Sicherung ohne Geheimnisse | SM-18 mit `v0:` (5.1); Entscheid F-4 |
+| RD-08 Platzhalter statt `NULL` in der Sicherung ohne Geheimnisse | SM-18 mit `v0:` (5.1); entschieden F-4 (a), E-28-11 |
 | RD-16 404 an `lt`-Routen, Reaktion der Clients | 9.1 «Fehlerantwort»; Client-Regel in `08` und `16` |
-| RG-09 Verschärfung von `netguard` ändert Radio und Podcasts | 1.2; Feinschliff-Frage in `20` |
+| RG-09 Verschärfung von `netguard` ändert Radio und Podcasts | 1.2; entschieden (E-28-64 (a): für alle, mit Hinweis im Release-Text) |
 | RB-05 T-29 hält Ströme einer gelöschten Quelle; Laufzeit ohne Grenze | 4.2, 9.1, 9.2; SM-36, SM-47 |
 | RB-17 Hülle: Lint, Faden, Startreihenfolge | 6.3 «Bau der Hülle»; SM-48 |
 | Nachprüfung Nr. 24, 25, 27 (`tcp` in der Liste, `http_proxy`, HLS-Leser von FFmpeg) | 4.8, 6.3; belegt |
@@ -1301,15 +1320,15 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 
 | Befund | Schwere | Massnahme oder «offen, weil …» |
 |---|---|---|
-| RT-01 Vorgabe bei F-1 unsicher; Kontoübernahme über die Datenbank | hoch | **geschlossen in der Vorgabe:** F-1 (b) «nur mit Sperre» bis zu deiner Antwort; ohne Sperre Direktweg und «Eindämmung nicht verfügbar: Live-Umwandlung aus»; «trotzdem erlauben» nur F-1 (c), dann A-13; Seccomp ohne Ausnahme; R-1 ergänzt; M-25 vor der Baufreigabe von 0/1a (6.3, SM-22) |
+| RT-01 Vorgabe bei F-1 unsicher; Kontoübernahme über die Datenbank | hoch | **geschlossen, entschieden** (E-28-04 (b)): F-1 (b) «nur mit Sperre»; ohne Sperre Direktweg und «Eindämmung nicht verfügbar: Live-Umwandlung aus»; kein «trotzdem erlauben», A-13 nicht gewählt; Seccomp ohne Ausnahme; R-1 ergänzt; M-25 vor der Baufreigabe von 0/1a (6.3, SM-22) |
 | RT-02 Sperre in Go auf dem falschen Faden | mittel | SM-48 (`runtime.LockOSThread`, Selbstprüfung, Testfall 1'000 Starts) |
 | RT-03 Seccomp-Filter nicht festgelegt | mittel | SM-49 (Erlaubnisliste, Architektur, ohne `io_uring`, kein `socket()` für Umwandlung, nicht setzbar = kein Start) |
 | RT-04 Pause umgeht die Schauzeit | mittel | SM-50 (Zählung nach Beobachtung des Servers); `04` 10.3 und `08` anzupassen |
 | RT-05 Freigabe bis /24 öffnet das Heimnetz | mittel | SM-01 (Einzelziel ab Werk, Netz ≤ /28 mit zweiter Bestätigung, nie mit Gateway, Container-Netze nie); `04` 14.9 Fassung 4 nennt dieselben Werte |
 | RT-06 Entfernte Quelle läuft weiter | mittel | SM-47 (Entfernen und Ändern beenden alle Empfänger, Fassungsnummer); T-29 nur für Sender |
-| RT-07 Hauptprofil ersetzt jede PIN | mittel | **offen, weil** bestehendes Verhalten in `auth`, das Konzept 28 nicht ändert (Entscheid des Koordinators): R-12, F-5; in Konzept 28 SM-56 (Meldungen ohne Titel) und der Wortlaut von A-6 |
+| RT-07 Hauptprofil ersetzt jede PIN | mittel | **geschlossen mit Rest, entschieden** (E-28-63 (b), F-5): SM-57 (Sitzungen enden, Meldung in der Glocke des Profils; Änderung am Bestand, Stufe 5); dazu SM-56 und der Wortlaut von A-6; Rest R-12 |
 | RT-08 Weiterleiter als Allzweck-Proxy | mittel | SM-51; R-3 ergänzt |
-| RT-09 Fehlende benannte Ausnahmen | niedrig | 1.1 (A-10 bis A-13 in `02` und ADR 0046 nachzutragen), SM-43 |
+| RT-09 Fehlende benannte Ausnahmen | niedrig | 1.1 (A-10 bis A-12 in `02` und ADR 0046; A-13 nicht gewählt), SM-43 |
 | RT-10 Fertige Aufnahme: Prüfung je Liste greift nicht | niedrig | SM-36 (Herzschlag prüft Zugriffsregel, Löschen beendet Sitzungen) |
 | RT-11 Herzschlag ohne Segmentabruf hält ewig | niedrig | SM-39 (Höchstdauer ohne Segment, `deviceId` an die Anmeldung) |
 | RT-12 Statuscodes vor der Rechteprüfung | niedrig | SM-52 (feste Reihenfolge, 410 nur für eigene Sitzungen) |
@@ -1318,10 +1337,10 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 | RT-15 `recover` fängt nicht alles | niedrig | SM-25 (keine Rekursion über Quellentiefe, `GOMEMLIMIT`, `-race`) |
 | RT-16 `RLIMIT_NPROC` zählt alle Threads der UID | niedrig | 6.3: nicht verwendet; `-threads`, `pids_limit` |
 | RT-17 Bildweg falsch beschrieben, ausserhalb der Hülle | niedrig | 4.9, 6.2, SM-13 |
-| RT-18 Übrige FFmpeg-Aufrufe ungehüllt | mittel | **offen, weil** nicht Teil von Konzept 28: Empfehlung an den Bestand SM-55, O-13, R-14 |
+| RT-18 Übrige FFmpeg-Aufrufe ungehüllt | mittel | **teilweise geschlossen, entschieden** (E-28-68 (b)): kleine Umgebung und `RLIMIT_CORE 0` für jeden FFmpeg-Aufruf in Stufe 0 (SM-55, O-13); ohne Dateisperre bleibt R-14 |
 | RT-19 Zuordnung privater Aufnahmen über zwei Seiten | niedrig | SM-45 (grobe Technik, Zahl erst ab 2) |
 | RT-20 Redaktionelle Widersprüche | niedrig | behoben: Reihenfolge 12.3/12.4 und R-10/R-11, Nummern in 7.1, SL-5, Logos im Service Worker als R-13, Beispiel ohne TVHeadend; `04` 10.5 «Empfehlung» bleibt dort zu ändern (12 legt fest) |
-| RT-21 Testfälle fehlen | niedrig | Testfälle in Abschnitt 11 für SM-47 bis SM-56 und die erweiterten; in `17` nachzutragen (11, «Was `17` nachtragen muss») |
+| RT-21 Testfälle fehlen | niedrig | Testfälle in Abschnitt 11 für SM-47 bis SM-58 und die erweiterten; in `17` nachzutragen (11, «Was `17` nachtragen muss») |
 
 ---
 
@@ -1329,13 +1348,14 @@ SM-46; «neu» heisst: in `17` nachzutragen (11, «Was `17` nachtragen muss»).
 
 ### 13.1 Restrisiken
 
-Bewertung nach allen Pflichtmassnahmen und mit den Vorgaben bis zu deiner Antwort (neu bewertet nach Review 6).
+Bewertung nach allen Pflichtmassnahmen und mit deinen Antworten vom 28. November 2026 (neu bewertet nach Review 6
+und nach den Antworten).
 
 | Nr. | Restrisiko | Warum es bleibt | Bewertung | Wer es trägt, wie es sichtbar ist |
 |---|---|---|---|---|
-| R-1 | Eine Speicherlücke in FFmpeg gibt einem Angreifer Code im Container. **Ohne** Landlock liest er `secret.key`, Datenbank und Sicherungen, **überschreibt `slouchcat.db` innerhalb ihrer Grösse** (etwa den Passwort-Hash des Eigentümers) und übernimmt so über die öffentliche Adresse das Administratorkonto; ebenso überschreibt er Aufnahmen anderer Profile. `RLIMIT_FSIZE 0` verhindert nur das Verlängern. | FFmpeg ist C-Code auf feindlichen Daten und läuft mit der UID des Servers. | **niedrig** mit der Vorgabe F-1 (b) (ohne Sperre keine Live-Umwandlung); **hoch** auf einem Server, dessen Betreiber F-1 (c) wählt; für die Bibliothek siehe R-14 | Betreiber; LA-01 «Eindämmung nicht verfügbar: Live-Umwandlung aus»; F-1 |
+| R-1 | Eine Speicherlücke in FFmpeg gibt einem Angreifer Code im Container. **Ohne** Landlock liest er `secret.key`, Datenbank und Sicherungen, **überschreibt `slouchcat.db` innerhalb ihrer Grösse** (etwa den Passwort-Hash des Eigentümers) und übernimmt so über die öffentliche Adresse das Administratorkonto; ebenso überschreibt er Aufnahmen anderer Profile. `RLIMIT_FSIZE 0` verhindert nur das Verlängern. | FFmpeg ist C-Code auf feindlichen Daten und läuft mit der UID des Servers. | **niedrig**, entschieden mit F-1 (b) (E-28-04: ohne Sperre keine Live-Umwandlung; «trotzdem erlauben» gibt es nicht); für die Bibliothek siehe R-14 | Betreiber; LA-01 «Eindämmung nicht verfügbar: Live-Umwandlung aus»; F-1 |
 | R-2 | Ein Gerät im Heimnetz fälscht Bild und Ton eines UDP- oder Multicast-Senders, auch für Profile mit Altersgrenze und in Aufnahmen. | UDP hat keine Absenderprüfung; LTV-015 verlangt alle Sender ohne Prüfung. | mittel (nur Stufe H) | Betreiber; Text V-3 mit Zusatz (4.10); Empfehlung VLAN |
-| R-3 | Ein gekaperter FFmpeg-Empfänger in Weg W öffnet eine TCP-Verbindung zum Rechner eines Angreifers auf dem Port des Weiterleiters und trägt dorthin den Strom und die Antworten auf die Verweise seines Manifests. | Landlock regelt TCP nur nach Port (belegt, Nachprüfung Nr. 34). Er hat keine Geheimnisse des Servers und bekommt über den Weiterleiter keine beliebigen Seiten des Anbieters (SM-51). | niedrig (nur Stufe W) | Marco über `04` F-13; Weg W nur mit Sperre |
+| R-3 | Ein gekaperter FFmpeg-Empfänger in Weg W öffnet eine TCP-Verbindung zum Rechner eines Angreifers auf dem Port des Weiterleiters und trägt dorthin den Strom und die Antworten auf die Verweise seines Manifests. | Landlock regelt TCP nur nach Port (belegt, Nachprüfung Nr. 34). Er hat keine Geheimnisse des Servers und bekommt über den Weiterleiter keine beliebigen Seiten des Anbieters (SM-51). | niedrig (nur Stufe W) | Marco (entschieden, E-28-55 (a)); Weg W nur mit Sperre |
 | R-4 | Weltweite IPv6-Adressen im Heimnetz und die öffentliche Adresse des eigenen Anschlusses gelten als öffentlich. | nicht von fremden Adressen zu unterscheiden (`netguard.go:44-47`) | niedrig | im Bridge-Netz ohne IPv6 praktisch geschlossen; im Netzmodus «host» teilweise über SM-11 |
 | R-5 | Im Netzmodus «host» liegt jeder Dienst auf dem Loopback des Hosts hinter jeder Lücke der Abwehr. | Folge des Netzmodus selbst | mittel (nur mit A-9) | Betreiber; A-9, dauerhafter Hinweis |
 | R-6 | Ein freigegebenes Ziel bleibt erreichbar, für das Gerät selbst und, wenn die Liste aus dem Internet kommt, auch für den Host der Liste; ein gekapertes Gerät kann den Server mit feindlichen Daten beliefern. | Die Freigabe ist Vertrauen in dieses Ziel. | niedrig (Einzelziele ab Werk, RT-05) | Administrator; V-3 mit Zusatz zur Liste aus dem Internet (4.5) |
@@ -1344,27 +1364,27 @@ Bewertung nach allen Pflichtmassnahmen und mit den Vorgaben bis zu deiner Antwor
 | R-9 | Ein Token `lt` aus Verlauf, Proxy-Protokoll oder von einem Gerät der Bildübertragung ist bis 60 s nach dem letzten Herzschlag des echten Geräts nutzbar. | Bearer-Adressen für native Player (V1 L-2); die Apps beenden die Sitzung im Hintergrund selbst (`04` 10.3), Browser und Bildübertragung sind offen (`04` O-25) | niedrig | Betreiber des Reverse-Proxys; Schwärzung in Slouchcat |
 | R-10 | Die Grenze zwischen Transportverschlüsselung und DRM ist eine Annahme. | Die HLS-Spezifikation ist zu Verschlüsselung und DRM nicht nachgelesen (`05` 2.5) | niedrig | vorsichtige Ablehnung (SM-44) |
 | R-11 | Ein aus Sicherheitsgründen deaktivierter Sender läuft für laufende Zuschauer weiter, wenn der Administrator nicht «sofort beenden» wählt. | `04` T-29 schützt laufende Wiedergaben und Aufnahmen; für Quellen gilt es nicht mehr (SM-47) | niedrig | Administrator; Text im Dialog (9.2) |
-| R-12 | Aufnahmen eines erwachsenen Profils sind gegenüber dem Hauptprofil nur so privat wie seine PIN, und das Hauptprofil kann die PIN ohne Kenntnis ersetzen oder entfernen; Profile ohne PIN öffnet jeder mit Zugang zum Konto. Eine Altersgrenze des Kontos (gesetzt vom Administrator) macht alle Profile zu Profilen mit Altersgrenze im Sinn von A-6. | bestehendes Verhalten (`server/internal/auth/profiles.go:464-497`), in Konzept 28 nicht geändert | mittel | Marco über F-5; Wortlaut von A-6 (1.1) |
+| R-12 | Aufnahmen eines erwachsenen Profils sind gegenüber dem Hauptprofil nur so privat wie seine PIN, und das Hauptprofil kann die PIN ohne Kenntnis ersetzen oder entfernen; **nach E-28-63 (b) aber nicht mehr unbemerkt:** Die Sitzungen des Profils enden, und das Profil bekommt «Deine PIN wurde vom Hauptprofil geändert» (SM-57). Profile ohne PIN öffnet jeder mit Zugang zum Konto. Eine Altersgrenze des Kontos (gesetzt vom Administrator) macht alle Profile zu Profilen mit Altersgrenze im Sinn von A-6 (E-28-07 Teil B (a)). | bestehendes Verhalten (`server/internal/auth/profiles.go:464-497`); Konzept 28 ergänzt nur Meldung und Ende der Sitzungen, nicht eine Bestätigung durch das Profil (Variante (c) nicht gewählt) | niedrig bis mittel | Marco (entschieden, E-28-63 (b), F-5); Wortlaut von A-6 (1.1); Glocke des Profils |
 | R-13 | Senderlogos bleiben nach einem Entzug im Speicher des Service Workers des Geräts sichtbar. | Logos sind nicht privat und dürfen zwischengespeichert werden (4.9); der Server holt sie vom Gerät nicht zurück | niedrig | – (`08` 4.4 verweist hierher) |
-| R-14 | Ein FFmpeg der **Bibliothek** (Dateiwiedergabe, Untertitel, Bilder, Fingerabdruck, Probe) liest mit einer Speicherlücke `secret.key` und damit jetzt auch die Anbieter-Zugänge. | Diese Aufrufe liegen ausserhalb von Konzept 28 und ohne Hülle (RT-18) | mittel (heute schon vorhanden, durch Live-TV schwerer) | Marco über SM-55 und O-13 |
+| R-14 | Ein FFmpeg der **Bibliothek** (Dateiwiedergabe, Untertitel, Bilder, Fingerabdruck, Probe) liest mit einer Speicherlücke `secret.key` und damit jetzt auch die Anbieter-Zugänge. | Ab Stufe 0 bekommen diese Aufrufe eine kleine Umgebung ohne Geheimnisse und `RLIMIT_CORE 0` (SM-55, E-28-68 (b)); die Hülle mit Dateisperre bleibt Live-TV vorbehalten, die Datei `secret.key` ist für sie also weiter lesbar (RT-18) | mittel (heute schon vorhanden, durch Live-TV schwerer; kleiner durch SM-55: keine Geheimnisse in der Umgebung, keine Speicherabbilder) | Marco (entschieden, E-28-68 (b)); O-13 |
 
 ### 13.2 Offene technische Punkte
 
 | Nr. | Punkt | Gehört zu |
 |---|---|---|
 | O-1 | ~~Ort der Hülle und Regel 3~~ **erledigt durch `04` 10.8 und `04` O-26:** Code in `internal/transcode`, `execve` per Lint nur dort, benannter Zusatz zu Regel 3. | – |
-| O-2 | **Landlock und Seccomp im Go-Code:** über `golang.org/x/sys/unix` (schon Abhängigkeit, `server/go.mod:22`) oder `go-landlock` (MIT, v0.11.2, Nachprüfung Nr. 35; dann ohne `BestEffort()`). Welche ABI-Fassung CT 190 und der Entwicklungsrechner melden; ob ABI 10 (UDP) vorhanden ist. Bei teilweiser Unterstützung gilt 4.8 Punkt 4 und 6.3 «Hart, nie still»: keine Live-Umwandlung ohne vollständige Sperre (F-1 (b)). | Bau, M-25 |
+| O-2 | **Landlock und Seccomp im Go-Code:** über `golang.org/x/sys/unix` (schon Abhängigkeit, `server/go.mod:22`) oder `go-landlock` (MIT, v0.11.2, Nachprüfung Nr. 35; dann ohne `BestEffort()`). Welche ABI-Fassung CT 190 und der Entwicklungsrechner melden; ob ABI 10 (UDP) vorhanden ist. Bei teilweiser Unterstützung gilt 4.8 Punkt 4 und 6.3 «Hart, nie still»: keine Live-Umwandlung ohne vollständige Sperre (F-1 (b), E-28-04). | Bau, M-25 |
 | O-3 | **Docker-Seccomp und Landlock:** ob das Standardprofil von Docker die Landlock-Aufrufe auf CT 190 zulässt; sonst ist die Sperre ohne Compose-Änderung nicht verfügbar. | M-25 |
 | O-4 | **Erkennung des Netzmodus «host»:** Umgebungsvariable aus der Zusatzdatei und Prüfung der Schnittstellen beim Start; was gilt, wenn jemand «host» ohne die Zusatzdatei wählt. | Bau, `15` |
 | O-5 | ~~Proxy-Angabe in Weg W~~ **erledigt durch `05` 2.6 Fassung 3:** Ersatzpfade, die direkt auf den Weiterleiter zeigen; keine Proxy-Einstellung. | – |
 | O-6 | **DRM-Grenze nach RFC 8216** belegen (`05` W-11, O-16). | `05`, `24` |
 | O-7 | **Live-Testdialer:** Build-Tag (Muster `radiotest`, `server/internal/radio/dialer.go:1-11`), das nur Loopback zulässt; CI-Schritt, der das Release-Binary auf Test-Tags prüft. | `17` |
 | O-8 | ~~Grösse des M3U-Uploads~~ **erledigt durch `04` 14.9:** 200 MiB für Abruf und Hochladen; `15` ist anzupassen (`04` 15.1). | – |
-| O-9 | **EPG im Heimnetz:** `09` 3.2 nennt `netguard.Clients` (`NewClients`) mit lokalem Client ohne Prüfung; erlaubt `09` F-4 das Heimnetz, gilt SM-01 mit festen Zielen, nie der lokale Client. | `09` |
+| O-9 | **EPG im Heimnetz:** `09` 3.2 nennt `netguard.Clients` (`NewClients`) mit lokalem Client ohne Prüfung. Das Heimnetz ist erlaubt (entschieden, E-28-25 (a)): Es gilt SM-01 mit festen Zielen je EPG-Quelle, nie der lokale Client; `09` ist anzugleichen. | `09` |
 | O-10 | **Meldung mit Adresse im Heimnetz** in `15` LA-03 Schritt 2 nur für die selbst eingetippte Adresse; für Listeneinträge gilt der eine Zustand aus 4.5. | `15` |
 | O-11 | **WebP-Decoder** braucht `golang.org/x/image` (neue Abhängigkeit) oder WebP-Logos gehen ohne Go-Prüfung nicht an FFmpeg. | Bau |
 | O-12 | **Fuzz-Laufzeit in der CI** (Annahme 60 s je Ziel im Volllauf) gegen die Dauer des Gates `ci`. | `17`, ADR 0013 |
-| O-13 | **Empfehlung an den Bestand (RT-18):** kleine Umgebung und `RLIMIT_CORE 0` für jeden FFmpeg- und `ffprobe`-Aufruf der Bibliothek (SM-55), ohne die VOD-Nähte im Verhalten zu ändern; die Hülle mit Dateisperre für die Bibliothek als eigener Schritt nach M-25. Nicht Teil von Konzept 28; braucht deine Zustimmung (→ `20` E-28-68). | `18` Stufe 0, `20` |
+| O-13 | **Änderung am Bestand (RT-18), entschieden (E-28-68 (b)):** kleine Umgebung und `RLIMIT_CORE 0` für jeden FFmpeg- und `ffprobe`-Aufruf der Bibliothek in Stufe 0 (SM-55), ohne die VOD-Nähte im Verhalten zu ändern. Offen bleibt nur der Bau: welche Aufrufstellen (`session.go`, `backend.go`, `subtitles.go`, `tags.go`, `fingerprint.go`, `probe.go`, `images.go`) die gemeinsame Funktion nutzen. Die Hülle mit Dateisperre für die Bibliothek ist nicht gewählt. | `18` Stufe 0 |
 | O-14 | **CI mit Landlock:** ein Lauf von SM-48 und SM-49 auf einem Runner, dessen Kernel Landlock und Seccomp zulässt (Annahme: Kernel der GitHub-Runner ab 6.x); sonst bleiben die Tests nur auf CT 190 (`17` AK-L-251 heute «CT, Landlock nein»). | `17`, CI |
 | O-15 | **`AF_UNIX` und Namensauflösung:** ob FFmpeg für HTTP an eine Zahlenadresse ohne `AF_UNIX` auskommt (glibc, nscd) und ob Umwandlung und Probe ganz ohne `socket()` laufen; Messung in M-10 und M-25. Zeigt sie Bedarf, wird die Erlaubnis einzeln benannt. | M-10, M-25 |
 | O-16 | **Token im Hostnamen:** Kürzen von `site` auf die registrierbare Domain, wenn ein Teil des Hostnamens über 32 Zeichen hat (SM-54); welche Liste der öffentlichen Endungen (Public Suffix List) Go dafür nutzt (`golang.org/x/net/publicsuffix`, schon Abhängigkeit über `x/net`; Annahme). | Bau |
@@ -1372,11 +1392,14 @@ Bewertung nach allen Pflichtmassnahmen und mit den Vorgaben bis zu deiner Antwor
 
 ### 13.3 Fragen an dich
 
-Nur neue, echte Weichen. Aus `04` gelten weiter und werden hier nicht wiederholt: **`04` F-1** (RTSP und RTMP),
-**`04` F-10** (Aufnahmen nach nachträglicher Altersgrenze), **`04` F-11** (Multicast über «host» oder eigenes
-Netz), **`04` F-12** (Härtung der Standard-Compose-Datei), **`04` F-13** (Weg W ohne Sperre). Dazu **`09` F-4**
-(EPG im Heimnetz), **`15` F-18** (Notfall-Löschen durch den Administrator) und **`07` F-1** (zählt die Altersgrenze
-des Kontos; Folge für A-6 und R-12). F-1 bis F-5 tragen den Verweis auf ihre Nummer in `20` (F-5 → E-28-63).
+**Alle Fragen sind entschieden am 28. November 2026** (`20` Abschnitt «Deine Antworten vom 28. November 2026»); die
+Varianten bleiben zur Nachvollziehbarkeit stehen, nicht gewählte heissen «verworfen». Ebenso entschieden sind die
+Fragen anderer Papiere mit Sicherheitsbezug: **`04` F-1** (RTSP und RTMP über Go-Bibliotheken, E-28-54 (a)),
+**`04` F-10** (Aufnahmen nach nachträglicher Altersgrenze, E-28-07 Teil A (b)), **`04` F-11** (eigenes Netz, sonst
+«host», E-28-34), **`04` F-12** (Härtung für alle, E-28-03 (a)), **`04` F-13** (Weg W nur mit Sperre, E-28-55 (a)),
+**`09` F-4** (EPG im Heimnetz mit festen Zielen, E-28-25 (a)), **`15` F-18** (kein Notfall-Löschen, E-28-45 (A)) und
+**`07` F-1** (die Altersgrenze des Kontos zählt, E-28-07 Teil B (a)). F-1 bis F-5 tragen den Verweis auf ihre Nummer
+in `20` (F-5 → E-28-63).
 
 **F-1 · Darf FFmpeg Live-TV umwandeln, wenn der Kernel keine Sperre erlaubt?** → `20` E-28-04
 Die Umwandlung je Zuschauer bekommt Fremddaten über eine Pipe. Ohne Dateisperre (Landlock) könnte eine
@@ -1385,54 +1408,64 @@ Administratorkontos (R-1, RT-01). Ob der Kernel von CT 190 und das Profil von Do
 M-25 **vor** der Baufreigabe von Stufe 0 und 1a. Still weggelassen wird die Sperre nie (`04` T-27); Seccomp ist
 in jeder Variante Pflicht.
 
-- **(a) Ja, mit ausgewiesenem Zustand** «Eindämmung nicht verfügbar» in LA-01 und im Protokoll (Vorgabe von
+- **(a) verworfen. Ja, mit ausgewiesenem Zustand** «Eindämmung nicht verfügbar» in LA-01 und im Protokoll (Vorgabe von
   Fassung 2 dieses Dokuments und von `04` Fassung 3). Folge: Live-TV läuft auf jedem Host mit Umwandlung; R-1 ist
   dort hoch. Nicht mehr empfohlen.
-- **(b) Nur mit Sperre** (**Vorgabe bis zu deiner Antwort**, sichere Variante nach dem Entscheid des Koordinators).
+- **(b) Nur mit Sperre** (sichere Variante; **gewählt**).
   Ohne Sperre gibt es nur den Direktweg ohne FFmpeg (`04` T-12); die Umwandlung für Live-TV ist aus, und die
   Verwaltung sagt es mit der Folge. Folge: Auf Hosts ohne Landlock sehen viele Sender im Browser kein Bild
   (Zeilensprung, MP2, AC-3, HEVC; `04` 7.6).
-- **(c) Nur mit Sperre, «trotzdem erlauben» als ausdrückliche Wahl des Betreibers:** ein Schalter in der Verwaltung
+- **(c) verworfen. Nur mit Sperre, «trotzdem erlauben» als ausdrückliche Wahl des Betreibers:** ein Schalter in der Verwaltung
   (oder eine Umgebungsvariable), ab Werk aus, mit Bestätigung, Protokolleintrag und dauerndem Hinweis. Folge: wie
-  (b), bis jemand die Wahl trifft; danach wie (a). Das ist eine benannte Lockerung und gehört als A-13 nach `02`.
+  (b), bis jemand die Wahl trifft; danach wie (a). Das wäre eine benannte Lockerung als A-13 in `02` gewesen.
 
 Empfehlung: **(b)**; (c) nur, wenn M-25 zeigt, dass CT 190 die Sperre nicht kann, und du das Risiko für deinen
 Server bewusst trägst.
 
+**Entschieden am 28. November 2026 (E-28-04): (b).** Ohne Sperre gibt es nur den Direktweg; die Lockerung A-13 gibt
+es nicht. (a) und (c) sind verworfen.
+
 **F-2 · Weiterleitung von `https` nach `http`: immer abbrechen?** → `20` E-28-05
 Fassung 2 von `05` brach nur bei Quellen mit Zugangsdaten ab. Eine unverschlüsselte Strecke erlaubt aber jedem
 dazwischen, das Bild auszutauschen, auch für Profile mit Altersgrenze. `04` T-28 und `05` 2.4 (Fassung 3) haben
-(a) als Vorgabe übernommen; die Frage bleibt, weil sie Quellen ausschliessen kann.
+(a) als Vorgabe übernommen; die Frage stand, weil sie Quellen ausschliessen kann.
 
-- **(a) Immer abbrechen** (Vorgabe hier und in `04` T-28). Folge: Ein Anbieter, der so weiterleitet, funktioniert
+- **(a) Immer abbrechen** (wie `04` T-28; **gewählt**). Folge: Ein Anbieter, der so weiterleitet, funktioniert
   nicht; die Meldung sagt «Quelle leitet auf unverschlüsseltes HTTP um».
 - **(b) Nur mit Zugangsdaten abbrechen** (wie `05` Fassung 2). Folge: mehr Quellen laufen; Quellen ohne Zugangsdaten bleiben
   verfälschbar.
 
 Empfehlung: **(a)**. Eingetragene `http`-Quellen bleiben erlaubt; verboten ist nur der stille Wechsel.
 
+**Entschieden am 28. November 2026 (E-28-05): (a).** (b) ist verworfen.
+
 **F-3 · Darf der Administrator die Zertifikatsprüfung einer Quelle abschalten?** → `20` E-28-06
 Manche Geräte im Heimnetz und manche Anbieter haben ein selbst ausgestelltes Zertifikat.
 
-- **(a) Nie** (Vorgabe). Folge: Solche Quellen gehen nur über `http` oder mit gültigem Zertifikat.
+- **(a) Nie** (**gewählt**). Folge: Solche Quellen gehen nur über `http` oder mit gültigem Zertifikat.
 - **(b) Je Quelle, nur mit festen Zielen im Heimnetz**, als neue benannte Ausnahme mit Warnung und Protokolleintrag.
 - **(c) Je Quelle für alle Quellen** mit Warnung. Folge: Zugangsdaten an öffentliche Anbieter sind abhörbar.
 
 Empfehlung: **(a)**; (b) nur, wenn M-2 zeigt, dass du so eine Quelle wirklich hast.
 
+**Entschieden am 28. November 2026 (E-28-06): (a).** (b) und (c) sind verworfen; eine neue benannte Ausnahme
+entsteht nicht.
+
 **F-4 · Was geschieht mit den Zugangsdaten der Quellen in einer «Sicherung ohne Geheimnisse»?** → `20` E-28-11
 Heute löscht diese Sicherung verschlüsselte Einstellungen (`server/internal/admin/backup.go:338-353`), behält aber
 private Podcast-Adressen im Klartext (`backup.go:88-91`).
 
-- **(a) Leeren** (Vorgabe in diesem Dokument): Jeder verschlüsselte Live-Wert wird in der Kopie durch den
+- **(a) Leeren** (**gewählt**): Jeder verschlüsselte Live-Wert wird in der Kopie durch den
   Platzhalter `v0:` ersetzt, damit die Regeln der Datenbank gültig bleiben (RD-08). Folge: Die Sicherung enthält
   wörtlich keine Zugangsdaten; nach einer Wiederherstellung, auch auf demselben Server, gibst du die Zugänge neu
   ein.
 - **(b) Als Chiffrat behalten.** Folge: Auf demselben Server (gleicher `secret.key`) laufen die Quellen nach einer
   Wiederherstellung sofort weiter; wer die Sicherung **und** später den Schlüssel bekommt, liest sie.
 
-Empfehlung: **(a)**, weil eine Sicherung oft an Orten liegt, die weniger geschützt sind als `/config`. `04` 10.5 und
-`07` 6.3 beschreiben heute (b) als Folge, ohne es zu entscheiden; nach deiner Antwort sind sie anzugleichen.
+Empfehlung: **(a)**, weil eine Sicherung oft an Orten liegt, die weniger geschützt sind als `/config`.
+
+**Entschieden am 28. November 2026 (E-28-11): (a).** (b) ist verworfen. `04` 10.5 und `07` 6.3 sind anzugleichen,
+soweit sie noch (b) als Folge beschreiben.
 
 **F-5 · Das Hauptprofil kann die PIN jedes Profils ersetzen: was gilt für private Aufnahmen?** → `20` E-28-63 (neu, RT-07)
 LTV-009 sagt: «Andere Profile desselben Accounts dürfen diese Aufnahmen nicht sehen oder abspielen.» Über die API
@@ -1440,23 +1473,47 @@ hält das (404). Das Hauptprofil kann aber heute schon die PIN jedes Profils set
 kennen, und danach in das Profil wechseln (gebaut, `server/internal/auth/profiles.go:464-497`); das Profil merkt es
 erst beim nächsten Wechsel. Profile ohne PIN öffnet jeder, der die Anmeldung des Kontos kennt.
 
-- **(a) Hinnehmen** (**Vorgabe bis zu deiner Antwort**, weil Konzept 28 das bestehende Verhalten von `auth` nicht
-  ändert; Entscheid des Koordinators): A-6 sagt im Wortlaut «Privat gegenüber anderen Profilen des Kontos sind
+- **(a) verworfen. Hinnehmen** (frühere Vorgabe, weil Konzept 28 das bestehende Verhalten von `auth` nicht ohne dein
+  Wort ändert): A-6 sagt im Wortlaut «Privat gegenüber anderen Profilen des Kontos sind
   Aufnahmen nur mit PIN; das Hauptprofil kann eine PIN ersetzen.» Restrisiko R-12. Folge: einfach; die Zusage von
   LTV-009 gilt gegenüber dem Hauptprofil nur so weit wie heute für alle anderen Daten eines Profils.
-- **(b) Der PIN-Ersatz meldet sich beim Profil:** Ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne
+- **(b) Der PIN-Ersatz meldet sich beim Profil** (**gewählt**): Ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne
   Altersgrenze, beendet der Server dessen Sitzungen und legt in dessen Glocke den Eintrag «Deine PIN wurde vom
   Hauptprofil geändert». Folge: kleine Änderung an `auth`, wirkt für alle Profildaten, nicht nur für Live-TV.
-- **(c) Ausserhalb von Konzept 28 ändern** (eigene Idee): etwa PIN-Ersatz nur mit Bestätigung des Profils oder über
+- **(c) verworfen. Ausserhalb von Konzept 28 ändern** (eigene Idee): etwa PIN-Ersatz nur mit Bestätigung des Profils oder über
   die E-Mail des Kontos. Folge: grösserer Eingriff, eigene Abwägung.
 
-Empfehlung: **(b)** als kleinste Änderung, die das Profil nicht im Unklaren lässt; bis zu deiner Antwort gilt (a).
-Unabhängig davon gilt in Konzept 28 SM-56 (externe Meldungen ohne Titel, ausser das Profil wählt es), und die
-Folge der Konto-Altersgrenze für A-6 gehört zur Frage `07` F-1.
+Empfehlung: **(b)** als kleinste Änderung, die das Profil nicht im Unklaren lässt.
+
+**Entschieden am 28. November 2026 (E-28-63): (b).** Umgesetzt als SM-57 und `03` LTV-009.15, gebaut in Stufe 5;
+R-12 wird kleiner. Unabhängig davon gilt SM-56 (externe Meldungen ohne Titel, ausser das Profil wählt es); die
+Konto-Altersgrenze zählt für A-6 mit (E-28-07 Teil B (a), `07` F-1).
 
 ---
 
 ## 14. Änderungen gegenüber der vorigen Fassung
+
+Fassung 3 → 4 (Nachzug der Antworten E-28-02, -03, -04, -05, -06, -07, -10, -11, -24, -25, -29, -30, -34, -42, -43,
+-45, -54, -55, -63, -64, -68, -69 vom 28. November 2026; Konzept weiter nicht freigegeben, keine Baufreigabe):
+
+- **F-1 bis F-5 entschieden** (E-28-04 (b), -05 (a), -06 (a), -11 (a), -63 (b)); Grundregel, Lesart, 13.3; die
+  Fragen anderer Papiere mit Sicherheitsbezug als entschieden genannt.
+- **A-13 nicht gewählt** (E-28-04 (b)): kein «trotzdem erlauben» (6.3, SM-22, SM-43, R-1, BD-24, RT-01, RS-03).
+  **A-12 gilt** (E-28-42 (a)): 1.1, 9.3, IDOR-Matrix, SM-37, SM-43.
+- **R-12 und PIN-Ersatz** (E-28-63 (b)): neue Massnahme **SM-57** (Sitzungen enden, Meldung in der Glocke, Stufe 5);
+  BD-62, 9.3, 9.4, RS-09, SL-5, RT-07, 12.1 Z. 1395/1396 nachgezogen.
+- **SM-55, R-14, O-13, BD-57, RT-18** (E-28-68 (b)): kleine Umgebung und `RLIMIT_CORE 0` für jeden FFmpeg-Aufruf
+  in Stufe 0, nicht mehr «Empfehlung»; volle Hülle nur für Live-TV.
+- **EPG-Quellen im Heimnetz** (E-28-25 (a)): A-3 in 1.1, 4.2, 4.3, neue Zeile in 4.5, SM-01 erweitert (Text,
+  Testfall, Stufe 2 und H), neue Bedrohung **BD-67**, O-9, 9.6, 12.1 Z. 1325.
+- **Schalter je Quelle und Zurückstellen ungeschauter Dauersender** (E-28-02 (b), -29 (b), -30 (a), -69 (a)): neue
+  Massnahme **SM-58** (Stufe 3), neue Bedrohung **BD-68**, BD-46, 9.5, 9.6, 12.1 Z. 1363.
+- **Adressfilter für alle** (E-28-64 (a)): 1.2, 4.4, RG-09. **Startpuffer nur im Arbeitsspeicher** (E-28-10 (b)):
+  Abschnitt 8 ohne Ordner des Startpuffers. Weitere Verweise: A-6 (E-28-07, -43), A-9 und 4.10 (E-28-34), Weg W
+  und R-3 (E-28-55), 4.11 und SM-12 (E-28-54), SM-23 (E-28-03), `epg.db` (E-28-24), 9.4 (E-28-45).
+- **Summen:** Massnahmen jetzt **58** (SM-01 bis SM-58, neu SM-57 und SM-58); Bedrohungen **68** (BD-01 bis BD-68,
+  neu BD-67 und BD-68); Restrisiken unverändert 14; offene Punkte unverändert O-1 bis O-17; Fragen F-1 bis F-5,
+  alle entschieden.
 
 Fassung 1 → 2 (Konsolidierung 1, Grundlage `KONSOLIDIERUNG.md`, `04` und `05` Fassung 3, `18`, `07`, `08`,
 Review 2, Nachprüfung):
