@@ -14,6 +14,8 @@
 # Since 1.18.0 (ADR 0024, addendum of 2026-11-08) it also carries updaterImage (the updater image,
 # pinned by digest, so the updater can follow the server) and deploy (base name -> sha256 of every
 # deploy/compose*.yaml). Those compose files are attached to the release next to manifest.json.
+# Since concept 29 stage 1 (ADR 0056) deploy/Caddyfile and the env example (as env.example) are
+# attached too: docs/INSTALLATION.md fetches every file from the latest release.
 #
 # Only a plain tag `vX.Y.Z` that is the highest of the repository becomes the "latest" release and
 # gets the image tag `:latest`. A backport on an older line gets neither; a tag with a suffix

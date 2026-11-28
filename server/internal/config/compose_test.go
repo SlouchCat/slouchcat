@@ -33,10 +33,12 @@ func readCompose(t *testing.T, path string) composeFile {
 // stage 1 into the containers. A compose file is an allow list: a variable it does not name never
 // reaches the container, whatever .env says.
 func TestComposePassesEnvironmentSettings(t *testing.T) {
-	deploy := filepath.Join("..", "..", "..", "deploy")
+	// Every file is named in full: the map of affected CI jobs reads these paths
+	// (.github/scripts/affected-jobs.test.sh), and a join on the folder alone would stand for all
+	// of deploy/, the relay images included.
 	settings := []string{"SLOUCHCAT_UPDATE_CHANNEL", "SLOUCHCAT_SANDBOX", "SLOUCHCAT_INSTANCE_NAME"}
 
-	mainPath := filepath.Join(deploy, "compose.yaml")
+	mainPath := filepath.Join("..", "..", "..", "deploy", "compose.yaml")
 	server, ok := readCompose(t, mainPath).Services["slouchcat"]
 	if !ok {
 		t.Fatalf("%s: no service slouchcat", mainPath)
@@ -51,7 +53,7 @@ func TestComposePassesEnvironmentSettings(t *testing.T) {
 		}
 	}
 
-	updaterPath := filepath.Join(deploy, "compose.updater.yaml")
+	updaterPath := filepath.Join("..", "..", "..", "deploy", "compose.updater.yaml")
 	updater, ok := readCompose(t, updaterPath).Services["updater"]
 	if !ok {
 		t.Fatalf("%s: no service updater", updaterPath)
@@ -68,7 +70,7 @@ func TestComposePassesEnvironmentSettings(t *testing.T) {
 			updaterPath, channel)
 	}
 
-	envPath := filepath.Join(deploy, ".env.example")
+	envPath := filepath.Join("..", "..", "..", "deploy", ".env.example")
 	raw, err := os.ReadFile(envPath)
 	if err != nil {
 		t.Fatalf("read %s: %v", envPath, err)
