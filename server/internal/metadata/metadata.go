@@ -154,8 +154,9 @@ type Service struct {
 	fanart           *fanartProvider // Fanart.tv, the last image source (fanart.go)
 	now              func() time.Time
 	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
-	// ADR 0057): no podcast episode is stored, and sources with a small daily quota (the YouTube
-	// search of trailer.find) are not asked (WithSandbox).
+	// ADR 0057): sources with a small daily quota (the YouTube search of trailer.find) are not
+	// asked (WithSandbox). The podcast hooks only read feeds and write the database; storing
+	// episodes is the library's job and blocked there.
 	sandbox bool
 
 	anilist    *aniListProvider // AniList, a filler (ADR 0015; anilist.go)
@@ -307,8 +308,8 @@ func WithTrailerAI(mode string) Option {
 }
 
 // WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
-// ADR 0057) on: no podcast episode is stored, and sources with a small daily quota (the YouTube
-// search of trailer.find) are not asked.
+// ADR 0057) on: sources with a small daily quota (the YouTube search of trailer.find) are not
+// asked.
 func WithSandbox(on bool) Option {
 	return func(o *options) { o.sandbox = on }
 }

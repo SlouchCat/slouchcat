@@ -397,7 +397,9 @@ func (s *Service) trailerChain(ctx context.Context, itemID string, recheck bool)
 	}
 
 	quotaBlocked := false
-	if q.Langs = missing(); len(q.Langs) > 0 {
+	// Sandbox mode leaves the YouTube search out, as without a key: its small daily quota belongs
+	// to the production server (concept 29 8.1, ADR 0057).
+	if q.Langs = missing(); len(q.Langs) > 0 && !s.sandbox {
 		found, err := s.trailersYouTube.FindTrailers(ctx, q)
 		hits = append(hits, found...)
 		switch {

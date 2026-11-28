@@ -291,7 +291,12 @@ func (s *Service) deleteWithFiles(ctx context.Context, q *systemq.Queries, t ite
 
 // removeFile is paths.RemoveExpected for a media file (its recorded identity must match; none
 // recorded leaves it as changed, review N3) and paths.Remove for the others, or the test seam.
+// In sandbox mode it removes nothing and returns model.ErrSandbox: the hard stop below
+// DeleteItem's refusal (concept 29 8.1, ADR 0057).
 func (s *Service) removeFile(root paths.Root, rel string, want paths.FileID, media bool) error {
+	if s.sandbox {
+		return fmt.Errorf("remove %s: %w", rel, model.ErrSandbox)
+	}
 	if s.removeFileFn != nil {
 		return s.removeFileFn(root, rel)
 	}
@@ -591,8 +596,12 @@ func (s *Service) knownIdentity(ctx context.Context, q *systemq.Queries, e fs.Di
 
 // removeEmptyFolders is step 4: each folder a file left goes when it is empty, then each empty
 // folder above it up to below the library root. It returns how many entries stay in the folders
-// that stayed (what Slouchcat does not know; nothing is deleted recursively).
+// that stayed (what Slouchcat does not know; nothing is deleted recursively). In sandbox mode it
+// removes no folder (the hard stop below DeleteItem's refusal; concept 29 8.1, ADR 0057).
 func (s *Service) removeEmptyFolders(dirs map[string]fileTarget) int {
+	if s.sandbox {
+		return 0
+	}
 	left := map[string]int{}
 	keys := slices.Sorted(func(yield func(string) bool) {
 		for k := range dirs {
