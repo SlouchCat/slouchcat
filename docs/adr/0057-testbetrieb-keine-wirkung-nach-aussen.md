@@ -1,0 +1,173 @@
+# ADR 0057: Testbetrieb – keine Wirkung nach aussen
+
+- Status: gebaut auf dem Zweig `claude/drei-umgebungen-stufe-1` (28. November 2026), **angenommen
+  mit dem Merge**.
+- Quelle: Konzept `docs/planning/29-drei-umgebungen.md` Abschnitte 8 und 9 (Fassung 3), **Frage 38**
+  in `docs/planning/04-entscheidungen.md`: Marcos Entscheid E-3 («Schalter im Server») und die
+  Antworten F-3 (keine Firewall als zweiter Gurt), F-4 (keine Ausnahme für ein Testkonto), F-10
+  (die Apps zeigen Name und Testbetrieb mit ihrer nächsten Version) und F-11 (kein Riegel im
+  Netzwerkweg aller Clients); ADR 0056 (Drei Umgebungen)
+- Vertrag **1.45.0** (zusätzlich: `Health.sandbox`, `Health.instanceName`, Problemart `sandbox`
+  mit Status 409), keine Migration
+- Harte Regeln: 7 (Vertrag), 9 (Texte und Farben), 10 (keine Geheimnisse in Logs), 11 (keine
+  Nicht-Ziele: der Testbetrieb sperrt Bestehendes, er steuert nichts Neues), 12 (Entscheid im
+  Server), 13 (neu: Wirkung nach aussen nur mit Riegel des Testbetriebs)
+
+## Kontext
+
+Test und dev laufen mit einer frischen Kopie von produktiv (ADR 0056). Wer `config/` kopiert,
+kopiert `secret.key`, die Schlüssel für Web-Push, alle Push-Anmeldungen, die Zugangsdaten zu Seerr
+und die Warteschlange der Jobs. Eine solche Kopie tut nach aussen dasselbe wie produktiv: Dieselben
+Handys bekommen jede Meldung zweimal, wartende Zustellungen gehen sofort raus, die Kopie schreibt
+in dasselbe Seerr, lädt Folgen in denselben Podcast-Ordner und verbraucht das Tageskontingent der
+YouTube-Suche. Einen Schalter «nichts nach aussen» gab es nicht, nur Einzelschalter in der
+Datenbank, also in der Kopie.
+
+Marco hat entschieden: ein Schalter im Server, kein Skript, das nach jeder Kopie einzeln
+abschaltet (E-3). Eine Firewall dahinter gibt es nicht (F-3). Was die Kopie zurückhält, ist allein
+dieser Schalter.
+
+## Entscheid
+
+1. **Eine Einstellung aus der Umgebung:** `SLOUCHCAT_SANDBOX`. In der Oberfläche heisst sie
+   «Testbetrieb». Werte: `on`, `off` oder leer. Jeder andere Wert (`true`, `1`, `On`, ` on`) ist ein
+   Konfigurationsfehler, und der Server startet nicht: Ein Tippfehler darf nicht «aus» bedeuten.
+   Verglichen wird genau, ohne Kürzen und ohne Kleinschreiben. Es gibt keinen Befehlszeilenschalter
+   dafür.
+2. **Nie in der Datenbank, nie in der Verwaltung.** Eine kopierte Datenbank kann den Testbetrieb
+   weder ein- noch ausschalten; er gehört dem Container, nicht den Daten.
+3. **Marke der Kopie.** Liegt in `config/` die Datei `sandbox-required`, startet der Server nur
+   mit `SLOUCHCAT_SANDBOX=on`. Sonst bricht er mit einer klaren Meldung und dem Code 2 ab, bevor er
+   die Datenbank öffnet oder die Warteschlange anfasst (`Config.CheckSandboxMarker`, geprüft in
+   `serve`). Lässt sich die Marke nicht prüfen, startet er ebenfalls nicht. Das Auffrischen
+   (Stufe 2) legt die Datei in jede Kopie. Eine Sicherung aus der Verwaltung enthält sie nie: Das
+   Archiv hat genau drei Einträge (Manifest, Datenbank, bei Bedarf `secret.key`).
+4. **Eine Fehlerklasse:** `model.ErrSandbox`. Ein Job, dessen Auftrag darauf trifft, endet
+   **übersprungen** (`done`, `skipped`): kein Fehler, keine Wiederholung, keine Meldung an
+   Administratoren (`jobs.Worker`). Ein Aufruf aus der Oberfläche wird mit **409 und der Problemart
+   `sandbox`** abgelehnt, und die Seite zeigt den Text dazu.
+5. **Gesperrt wird an benannten Stellen, nicht nach HTTP-Methode.** Die Tabelle unten nennt jede.
+   Seerr und Radarr/Sonarr haben je eine Stelle, durch die alle Aufrufe gehen (`Session.exchange`,
+   `Client.exchange`); dort entscheidet eine Liste der schreibenden Aufrufe. Eine Sperre nach
+   Methode träfe den Verbindungstest von Seerr (`CSRFProtection`), der ein POST ist und nur liest.
+   Ein Aufruf, der kein GET ist und in keiner der beiden Listen steht, wird abgelehnt.
+6. **Was der Benutzer auslöst, wird abgelehnt; was ein Job tut, endet übersprungen; was nur im
+   Server wirkt, geschieht.** Ein Passwort ändert sich in Slouchcat, nur der Abgleich mit Seerr
+   entfällt. Ein Konto lässt sich löschen, nur der Seerr-Benutzer bleibt, wie er ist. Ein
+   ausgelassener Abgleich hinterlässt keinen Fehlerzustand und keine Wiederholung.
+7. **Was bleibt:** alles, was nur liest oder nur im Container wirkt. Update-Prüfung und Updater
+   (dafür ist test da), Metadaten und Bilder, Podcast-Feeds lesen, Seerr, Radarr und Sonarr lesen,
+   eingehende Webhooks, Abspielen, Umwandeln, Scannen, Downloads für offline, die Meldungen in der
+   App (sie liegen in der Datenbank). Ausdrücklich erlaubt, obwohl technisch ein POST: der
+   Prüfaufruf bei Seerr, die Anmeldung bei TVDB, Abfragen bei AniList und Wikidata, bei Telegram die
+   reine Prüfung des Tokens (`getMe`).
+8. **Sichtbar.** `Health.sandbox` (öffentlich, auch vor der Anmeldung); in der Verwaltung ein
+   Hinweisband auf jeder Seite und der Fakt «Testbetrieb: an» unter Server; Seiten, deren Wirkung
+   gesperrt ist, sagen es an der Stelle. Beim Start schreibt der Server eine `WARN`-Zeile mit
+   `sandbox=on`.
+9. **Name der Instanz:** `SLOUCHCAT_INSTANCE_NAME` (freier Text, höchstens 20 Zeichen, druckbar;
+   sonst startet der Server nicht). Die Web-App zeigt ihn als Marke neben dem Logo und stellt ihn
+   dem Seitentitel voran; das Muster des Titels steht in den Sprachdateien, der Name selbst ist
+   Daten. Vertrag: `Health.instanceName`, nur gesendet, wenn gesetzt.
+10. **`Health` ist der richtige Ort für beide Felder** (Papier, Abschnitt 18 Punkt 11). Die Web-App
+    braucht sie vor der Anmeldung (Anmeldeseite, Profilwahl, Ersteinrichtung), und die Apps lesen
+    `getHealth` als Erstes. Beide Felder sind freiwillig: Ein Pflichtfeld bräche eine künftige App
+    an einem älteren Server (`docs/dev/VERTRAEGLICHKEIT.md`).
+
+### Was gesperrt ist
+
+| Zeile aus Konzept 29, Abschnitt 8.1 | Benannte Stelle | Im Testbetrieb |
+|---|---|---|
+| Zustellung: E-Mail, Web-Push, Push an die Handy-App, Telegram; auch «Einladung angenommen» und «Gerät verbunden» | `notify`: `deliver`, `sendOn`; dahinter die Sender (`sandboxMailer`, `sandboxPusher`, `sandboxTelegram`) | Die Zustellung endet `skipped` mit dem Grund `sandbox`, der Job übersprungen. Gilt auch für wartende und gescheiterte Zeilen einer kopierten Warteschlange. Keine Push-Anmeldung wird gelöscht. |
+| Testnachrichten | `notify.TestChannel`, `notify.SendTestEmail` | abgelehnt, bevor etwas gezählt oder gelesen wird |
+| Telegram: Versand, Abruf beim Bot, Bestätigung der Kopplung | `notify.CreateTelegramLink`, `pollTelegramLinks`, `linkChat` | Kopplung abgelehnt, kein `getUpdates`, kein Versand. `getMe` bleibt. |
+| Seerr schreiben: `CreateUser`, `SetPassword`, `SetPermissions`, `SetUserSettings`, `CreateRequest`, `DeleteRequest`, `ApproveRequest`, `DeclineRequest`, `RetryRequest` | `seerr.Session.exchange` mit der Liste `callClass`; in `wishes` die Jobs `seerr.provision`, `wishes.submit`, `wishes.withdraw` und die Aufrufe der Verwaltung (`ApproveWish`, `DeclineWish`, `RetryWish`, `ProvisionAccount`, `ProvisionAll`) | Jobs übersprungen, Aufrufe aus der Verwaltung abgelehnt. Der Job `seerr.users` liest nur und läuft; was er einreihen würde, wird nicht eingereiht. |
+| Wunsch anlegen | `wishes.CreateWish` | abgelehnt, bevor ein Wunsch gespeichert, das Stundenlimit gezählt oder ein Titel geholt wird. Zurückziehen bleibt möglich: Es wirkt in Slouchcat, der Job nach Seerr entfällt. |
+| Passwort eines Kontos ändern | `wishes.PasswordSeen` | Das Passwort in Slouchcat ändert sich; der Abgleich mit Seerr entfällt, ohne Vermerk «beim nächsten Anmelden». Ebenso bei Einladung, Anmeldung und geänderter E-Mail. |
+| Radarr, Sonarr schreiben: `EnsureTag` (anlegen), `AttachTag` | `arr.Client.exchange` mit der Liste `callClass`; in `wishes` der Job `wishes.tag` | übersprungen. Ein vorhandenes Etikett wird weiter gelesen. |
+| Podcast: Folgen laden, Schreibprobe des Ordners | `library`: `handlePodcastDownload`, `syncPodcast`, `CheckPodcastFolder`, `DownloadPodcastEpisodes`, `sweepPodcastLeftovers` | Der Job `podcast.download` endet übersprungen, der Planer reiht keinen Download ein, «Laden» wird abgelehnt. Die Prüfung des Ordners schreibt keine Probedatei und meldet `read_only`; freier Platz wird weiter gelesen. Reste (`.slouchcat-*`) bleiben liegen. |
+| Dateien einer Bibliothek löschen | `library.DeleteItem` mit Dateien; dahinter `removeFile` und `removeEmptyFolders` | abgelehnt, bevor etwas geladen, gesperrt oder entfernt wird. Nur die Zeilen eines Titels zu löschen bleibt erlaubt, ebenso das Löschen einer ganzen Bibliothek (`library.delete`): Beides fasst keine Mediendatei an. |
+| Quellen mit kleinem Tageskontingent: die YouTube-Suche | `metadata.trailerChain` | Der Schritt YouTube entfällt wie ohne Schlüssel: keine Suche, die Zähler des Kontingents bleiben, der Titel wartet nicht auf das Kontingent. TMDB und der Rest der Kette laufen. Die Prüfung des Schlüssels (eine Einheit) bleibt. |
+
+Wo ein Abgleich nur eingereiht würde (`queueProvision`, `queueWish`, `tagsSoon` in `wishes`), reiht
+der Server im Testbetrieb nichts ein. Die Änderung in Slouchcat selbst geschieht: Limit,
+Wunschrecht, Zuordnung, Löschen eines Kontos.
+
+### Die Wächter
+
+Die Sperre ist eine Liste, und eine Liste veraltet. Drei Wächter laufen in der CI, der vierte
+kommt mit Stufe 2:
+
+1. **Je Zeile der Tabelle ein Test mit falschem Gegenüber** (`TestSandbox…`): Im Testbetrieb
+   erreicht kein Aufruf das Gegenüber, der Job endet übersprungen, die Oberfläche bekommt die
+   Problemart; mit ausgeschaltetem Schalter erreicht derselbe Aufruf das Gegenüber, sonst könnte
+   der Test nicht rot werden. `TestSandboxHasATestPerRow` führt die Zeilen mit ihren Tests
+   (`server/internal/sandboxguard/rows.txt`) und schlägt fehl, wenn einer fehlt.
+2. **Der Listentest** `TestSandboxCoversEveryOutwardSite` (`server/internal/sandboxguard`) sucht
+   im typgeprüften Code des Servers jede Stelle, die nach aussen senden kann: jeden HTTP-Aufruf mit
+   anderer Methode als GET und HEAD, jeden Aufruf von SMTP und Web-Push und jeden Schreibzugriff
+   auf Dateien. Jede Stelle steht in `sites.txt` mit Klasse und Grund: `blocked` (im Testbetrieb
+   gesperrt, mit dem Test, der es belegt), `reads` (liest nur, obwohl kein GET), `inside` (bleibt in
+   der Installation: der Auftrag an den Updater-Begleiter, Dateien in `config/` und `cache/`) oder
+   `helper` (schreibt an einem Pfad, den der Aufrufer wählt; dann zählt jeder Aufrufer als Stelle).
+   Eine Stelle, die nicht in der Liste steht, macht den Test rot, ebenso ein Eintrag ohne Stelle
+   oder ohne Test. Das Papier nannte zwei Klassen; `inside` und `helper` sind beim Bau dazugekommen,
+   weil «liest nur» für den Begleiter und für Dateien im eigenen Ordner nicht stimmt.
+3. **Ein e2e-Test im Testbetrieb** (`web/e2e/sandbox.spec.ts`): ein eigener Server mit
+   `SLOUCHCAT_SANDBOX=on`; das Hinweisband ist sichtbar, ein Wunsch und eine Testnachricht werden
+   mit Meldung abgelehnt, und die Attrappen haben nichts empfangen.
+4. **Vor jedem Einspielen auf dev** (Stufe 2) laufen Wächter 1 und 2 für den Zweig:
+   `task server:test:sandbox` (`go test ./... -run '^TestSandbox'`).
+
+## Folgen
+
+- **Test beweist nicht alles.** Push, Mail und Wünsche lassen sich auf einer Kopie nicht bis zum
+  Empfänger prüfen. Wer das braucht, prüft es vor dem Merge mit den Attrappen oder nach der
+  Freigabe auf produktiv. Eine Ausnahme «nur an dieses eine Konto» gibt es nicht (F-4).
+- **Der Testbetrieb schützt die Aussenwelt vor der Kopie, nicht die Kopie.** Auf test und dev
+  liegen die echten Konten und Sitzungen; darum sind beide nur im Heimnetz erreichbar (ADR 0056).
+- **Die Apps** bekommen auf einem Server im Testbetrieb an drei Operationen mit `x-clients` einen
+  Fehler, wo sonst Erfolg käme: `createWish`, `testMyChannel` und `createTelegramLink`. Das trifft
+  nie einen produktiven Server (`docs/dev/VERTRAEGLICHKEIT.md`, «Sonderfall Testbetrieb»). Eine
+  App, die den Code `sandbox` nicht kennt, zeigt ihren allgemeinen Fehlertext; Name und Testbetrieb
+  zeigen Handy- und TV-App mit ihrer nächsten Version (F-10).
+- **Zustellungen:** Im Testbetrieb endet jede Zustellung in der Tabelle `deliveries` als `skipped`
+  mit dem Grund `sandbox`. Eine Seite, die diesen Verlauf zeigt, gibt es nicht; der Grund steht in
+  der Tabelle.
+- **Tageskontingente** (Papier, Abschnitt 18 Punkt 5): Im Code und in der Dokumentation der Dienste
+  hat nur die YouTube-Suche eine Grenze je Tag (100 Suchen). TMDB, TVDB, Fanart, AniList, Trakt,
+  Radio-Browser, Wikidata und die Buchquellen haben Grenzen je Sekunde oder Minute und bleiben
+  erlaubt.
+- **Telegram** (Punkt 6): `getUpdates` bestätigt Nachrichten und nimmt sie damit produktiv weg; es
+  ist gesperrt. `getMe` prüft nur das Token und bleibt. Gegen den echten Dienst ist das nicht
+  geprüft, es folgt aus der Dokumentation der Bot-API.
+- Ein Server ohne `SLOUCHCAT_SANDBOX` verhält sich wie vor diesem Entscheid.
+
+## Grenzen
+
+- Die Sperre greift an benannten Stellen. Eine neue Stelle, die nach aussen schreibt, fangen allein
+  die Wächter. Ein Riegel im Netzwerkweg aller Clients wird nicht gebaut (F-11).
+- Der Listentest sieht HTTP-Aufrufe, SMTP, Web-Push und Schreibzugriffe auf Dateien. Er sieht keine
+  rohen Netzwerkverbindungen ausserhalb dieser vier Formen und kein Programm, das der Server
+  startet (`os/exec` ist auf `transcode` und den Updater beschränkt, Regel 3).
+- Einen zweiten Gurt im Netz gibt es nicht (F-3). Versagen die drei Riegel vor dem ersten Job einer
+  Kopie (Datei des Ziels, Prüfung vor dem Start, Marke in `config/`; die ersten zwei kommen mit
+  Stufe 2), gehen Mail und Push raus.
+
+## Verworfen
+
+- **Skript, das nach jeder Kopie einzeln abschaltet:** von Marco verworfen (E-3). Die Liste läge
+  ausserhalb des Codes und veraltete still.
+- **Seerr, Radarr und Sonarr pauschal nach HTTP-Methode sperren:** träfe lesende POST.
+- **Der Schalter in der Datenbank oder in der Verwaltung:** Die Kopie brächte ihn mit.
+- **«`on`, sonst aus»:** machte aus einem Tippfehler «aus».
+- **Ein eigener Endzustand «übersprungen» für Jobs:** Die Warteschlange kennt `done` mit der Marke
+  `skipped` schon (Konzept 09); ein neuer Zustand verlangte eine Migration und einen neuen Wert im
+  Vertrag.
+- **Ein neuer Wert für den Zustand des Podcast-Ordners:** `read_only` sagt, was gilt; die Seite
+  ergänzt den Satz zum Testbetrieb.
+- **Firewall gegen Mailserver und Push-Weiterleitung als zweiter Gurt:** von Marco verworfen (F-3).
+- **Ausnahme im Testbetrieb für ein Testkonto:** von Marco verworfen (F-4).
+- **Riegel im Netzwerkweg aller Clients:** von Marco verworfen (F-11).
+- **Eine Operation mit Sitzung statt `Health`:** Die Marke fehlte vor der Anmeldung, wo die
+  Verwechslung beginnt.

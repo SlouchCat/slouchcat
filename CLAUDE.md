@@ -90,6 +90,14 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     und Meldungen nur verschlüsselt), YouTube-Downloads). Nichts aus einem späteren Meilenstein vorziehen.
 12. **Entscheid im Server, offline nur Nachschlagen.** Der Client implementiert keine Sichtbarkeits- oder
     Altersregel (Plan 2.1, Prinzip 1).
+13. **Wirkung nach aussen nur mit Riegel des Testbetriebs** (ADR 0057). Jede Stelle im Server, die nach
+    aussen sendet (HTTP mit anderer Methode als GET und HEAD, SMTP, Web-Push) oder in einem Medienordner
+    schreibt oder löscht, ist im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) gesperrt und gibt `model.ErrSandbox`
+    zurück: Ein Job endet damit «übersprungen», ein Aufruf aus der Oberfläche bekommt 409 `sandbox`. Jede
+    solche Stelle steht in `server/internal/sandboxguard/sites.txt`, gesperrt mit ihrem Test
+    `TestSandbox…` (falsches Gegenüber, kein Aufruf kommt an) oder begründet als «liest nur» oder «bleibt
+    in der Installation»; sonst schlägt `TestSandboxCoversEveryOutwardSite` fehl. Der Schalter kommt nur
+    aus der Umgebung, nie aus der Datenbank oder der Verwaltung.
 
 ## Arbeitsweise
 

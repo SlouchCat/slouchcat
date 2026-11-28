@@ -263,6 +263,24 @@ CI prüft weiterhin alles.
   geteilt, nicht übersprungen: eine Zeile je Teil mit Muster, eine Zeile ohne Muster für den Rest.
   `task server:lint` zählt die Teile gegen die Tests des Pakets.
 
+### Wächter des Testbetriebs
+
+Der Testbetrieb (`SLOUCHCAT_SANDBOX=on`, ADR 0057, `CLAUDE.md` Regel 13) sperrt jede Stelle, die nach
+aussen sendet oder in einem Medienordner schreibt. Drei Wächter halten die Sperre aktuell:
+
+- **Je gesperrte Stelle ein Test `TestSandbox…`** mit falschem Gegenüber, im Paket der Stelle und
+  für Aufrufe aus der Oberfläche in `server/internal/api`.
+- **Der Listentest** `TestSandboxCoversEveryOutwardSite` (`server/internal/sandboxguard`): Er findet
+  jede Stelle im Code und vergleicht sie mit `sites.txt`. Wer eine neue Stelle baut, sperrt sie und
+  trägt sie dort mit ihrem Test ein, oder begründet, warum sie nur liest oder in der Installation
+  bleibt; `doc.go` im selben Paket beschreibt das Vorgehen.
+- **Ein e2e-Test** an einem eigenen Server im Testbetrieb (`web/e2e/sandbox.spec.ts`).
+
+`task server:test:sandbox` lässt die ersten zwei in einem Aufruf laufen
+(`go test ./... -run '^TestSandbox'`). Sie laufen in der CI mit der Go-Suite; nach einer Änderung an
+einer sendenden Stelle gehört der Aufruf zu Stufe 1. `task check:fast` allein reicht dafür nicht: Es
+prüft nur geänderte Pakete und kann den Listentest auslassen.
+
 ### Plätze für schwere Läufe
 
 Die ganze Go-Suite unter `-race` (`task server:test`), die e2e-Läufe (`task e2e`,
