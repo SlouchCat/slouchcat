@@ -90,6 +90,11 @@
   color: var(--sc-color-text-muted);
 }
 
+/* The current page keeps its whole width while the parents give way (they shrink, it does not). */
+.crumb:last-child {
+  flex-shrink: 0;
+}
+
 .slash {
   flex: none;
   color: var(--sc-color-text-muted);
@@ -122,13 +127,19 @@
   text-overflow: ellipsis;
 }
 
-/* Too narrow for the path (a long instance name beside the logo at tablet width): the current
-   page alone, cut with an ellipsis if it must be. */
-@container (width < 10rem) {
+/* Too narrow for the whole path (an instance name beside the logo at tablet width): before a
+   parent would be cut to a few letters, the row shows the current page alone, which is cut with an
+   ellipsis only if it must be. 14rem holds the path of the administration's pages with their
+   parents cut by at most a letter or two. */
+@container (width < 14rem) {
   .crumb:not(:last-child),
   .crumb > svg,
   .slash {
     display: none;
+  }
+
+  .crumb:last-child {
+    flex-shrink: 1;
   }
 }
 
