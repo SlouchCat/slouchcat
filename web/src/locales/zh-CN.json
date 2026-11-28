@@ -824,6 +824,15 @@
       "action": "复制",
       "done": "命令已复制。",
       "failed": "无法复制。命令已选中，请按 Ctrl+C 复制。"
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "测试模式",
+      "body": "此服务器是一个副本。它不发送任何内容，也不会更改 Seerr、Radarr 和 Sonarr 中的任何内容。",
+      "password": "在测试模式下，密码不会与 Seerr 同步。"
     }
   },
   "errors": {
@@ -938,7 +947,8 @@
       "wish_not_pending": "已有决定：此心愿在 Seerr 中已不再等待批准。同步会获取新的状态。",
       "seerr_failed": "Seerr 返回了错误。",
       "seerr_instance_changed": "另一个 Seerr 实例正在“集成 › Seerr”中等待你的决定。",
-      "tag_name_taken": "另一个个人资料已在使用此标签名称。"
+      "tag_name_taken": "另一个个人资料已在使用此标签名称。",
+      "sandbox": "此功能在测试模式下已关闭：此服务器不发送任何内容，也不会更改 Seerr、Radarr 和 Sonarr 中的任何内容。"
     },
     "field": {
       "required": "必填。",
@@ -1441,6 +1451,9 @@
       "more": "多",
       "none": "无",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "实例："
     }
   },
   "item": {
@@ -3428,12 +3441,14 @@
             "not_mounted": "文件夹未挂载",
             "no_hard_links": "文件系统不支持硬链接",
             "permissions": "新文件无法获得所需权限"
-          }
+          },
+          "sandbox": "在测试模式下，此服务器不存储单集，因此该文件夹视为只读。"
         },
         "parallel": {
           "label": "同时下载",
           "hint": "对于同一提供方，Slouchcat 每次只下载一集。"
-        }
+        },
+        "sandbox": "在测试模式下不会下载单集。"
       },
       "setting": {
         "saved": "已保存。",
@@ -4255,7 +4270,11 @@
         "checked": "上次检查：{{date}}",
         "lastSuccess": "上次成功检查：{{date}}",
         "check": "检查更新",
-        "checkedNow": "已检查更新。"
+        "checkedNow": "已检查更新。",
+        "sandbox": "测试模式",
+        "sandboxOn": "已开启",
+        "channel": "更新渠道",
+        "channelCandidate": "候选版本"
       },
       "restart": {
         "action": "重启",
@@ -6194,7 +6213,8 @@
         "no_files": "没有记录的文件",
         "changed": "该路径下现在是另一个文件"
       },
-      "changed": "内容在此期间有变化，请重新检查。下方列表已重新读取，未删除任何内容。"
+      "changed": "内容在此期间有变化，请重新检查。下方列表已重新读取，未删除任何内容。",
+      "sandbox": "在测试模式下不会删除文件。"
     },
     "wishes": {
       "title": "心愿",
@@ -7342,7 +7362,8 @@
           "title": "要放弃此代码吗？",
           "body": "待使用的代码将立即失效。你可以随时用新代码重新关联。",
           "confirm": "放弃代码"
-        }
+        },
+        "sandbox": "在测试模式下无法关联 Telegram。"
       },
       "push": {
         "devices": "已注册的设备",
@@ -7915,7 +7936,8 @@
       "percent": "{{percent}}%",
       "episodes_other": "已有 {{done}} / {{count}} 集",
       "eta": "还剩 {{time}}"
-    }
+    },
+    "sandbox": "在测试模式下无法发送心愿。"
   },
   "titles": {
     "notFound": {

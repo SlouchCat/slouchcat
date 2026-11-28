@@ -857,6 +857,15 @@
       "action": "Másolás",
       "done": "A parancs a vágólapra másolva.",
       "failed": "A másolás nem lehetséges. A parancs ki van jelölve, másolja a Ctrl+C billentyűkombinációval."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Tesztmód",
+      "body": "Ez a szerver egy másolat. Semmit nem küld, és semmit nem módosít a Seerrben, a Radarrban és a Sonarrban.",
+      "password": "Tesztmódban a jelszó nem szinkronizálódik a Seerr-rel."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Már eldőlt: ez a kívánság a Seerrben már nem vár jóváhagyásra. A szinkronizálás lekéri az új állapotot.",
       "seerr_failed": "A Seerr hibával válaszolt.",
       "seerr_instance_changed": "Másik Seerr-példány vár az Ön döntésére az Integrációk › Seerr oldalon.",
-      "tag_name_taken": "Egy másik profil már ezt a címkenevet használja."
+      "tag_name_taken": "Egy másik profil már ezt a címkenevet használja.",
+      "sandbox": "Tesztmódban ez ki van kapcsolva: ez a szerver semmit nem küld, és semmit nem módosít a Seerrben, a Radarrban és a Sonarrban."
     },
     "field": {
       "required": "Kötelező.",
@@ -1492,6 +1502,9 @@
       "more": "több",
       "none": "nincs",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Példány:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "a mappa nincs csatlakoztatva",
             "no_hard_links": "a fájlrendszer nem tud hardlinkeket létrehozni",
             "permissions": "az új fájlok nem kapják meg a szükséges jogokat"
-          }
+          },
+          "sandbox": "Tesztmódban ez a szerver nem tárol epizódokat, ezért a mappa csak olvashatónak számít."
         },
         "parallel": {
           "label": "Egyidejű letöltések",
           "hint": "A Slouchcat ugyanattól a gazdagéptől egyszerre csak egy epizódot tölt le."
-        }
+        },
+        "sandbox": "Tesztmódban nem töltődnek le epizódok."
       },
       "setting": {
         "saved": "Mentve.",
@@ -4425,7 +4440,11 @@
         "checked": "Utolsó ellenőrzés: {{date}}",
         "lastSuccess": "Utolsó sikeres ellenőrzés: {{date}}",
         "check": "Frissítések keresése",
-        "checkedNow": "A frissítések keresése megtörtént."
+        "checkedNow": "A frissítések keresése megtörtént.",
+        "sandbox": "Tesztmód",
+        "sandboxOn": "be",
+        "channel": "Frissítési csatorna",
+        "channelCandidate": "Kiadásjelölt"
       },
       "restart": {
         "action": "Újraindítás",
@@ -6430,7 +6449,8 @@
         "no_files": "nincs rögzített fájl",
         "changed": "az útvonalon időközben másik fájl található"
       },
-      "changed": "Időközben valami megváltozott, ellenőrizze újra. Az alábbi lista újra beolvasásra kerül; semmi sem lett törölve."
+      "changed": "Időközben valami megváltozott, ellenőrizze újra. Az alábbi lista újra beolvasásra kerül; semmi sem lett törölve.",
+      "sandbox": "Tesztmódban nem törlődnek fájlok."
     },
     "wishes": {
       "title": "Kívánságok",
@@ -7612,7 +7632,8 @@
           "title": "Elveti a kódot?",
           "body": "A nyitott kód azonnal működésképtelenné válik. Új kóddal bármikor újra összekapcsolhatja.",
           "confirm": "Kód elvetése"
-        }
+        },
+        "sandbox": "Tesztmódban a Telegram nem kapcsolható össze."
       },
       "push": {
         "devices": "Regisztrált eszközök",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{count}} epizódból {{done}} megvan",
       "episodes_other": "{{count}} epizódból {{done}} megvan",
       "eta": "még {{time}}"
-    }
+    },
+    "sandbox": "Tesztmódban nem lehet kívánságot küldeni."
   },
   "titles": {
     "notFound": {

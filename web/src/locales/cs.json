@@ -923,6 +923,15 @@
       "action": "Kopírovat",
       "done": "Příkaz zkopírován.",
       "failed": "Kopírování není možné. Příkaz je označen, zkopírujte ho pomocí Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Testovací režim",
+      "body": "Tento server je kopie. Nic neodesílá a nic nemění v Seerr, Radarr ani Sonarr.",
+      "password": "V testovacím režimu se heslo nesynchronizuje se Seerr."
     }
   },
   "errors": {
@@ -1037,7 +1046,8 @@
       "wish_not_pending": "Už rozhodnuto: toto přání v Seerr už nečeká na schválení. Synchronizace načte nový stav.",
       "seerr_failed": "Seerr odpověděl chybou.",
       "seerr_instance_changed": "Na vaše rozhodnutí čeká jiná instance Seerr v části Integrace › Seerr.",
-      "tag_name_taken": "Jiný profil už tento název štítku má."
+      "tag_name_taken": "Jiný profil už tento název štítku má.",
+      "sandbox": "V testovacím režimu je to vypnuté: tento server nic neodesílá a nic nemění v Seerr, Radarr ani Sonarr."
     },
     "field": {
       "required": "Povinné.",
@@ -1594,6 +1604,9 @@
       "more": "více",
       "none": "žádné",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instance:"
     }
   },
   "item": {
@@ -3845,12 +3858,14 @@
             "not_mounted": "složka není připojena",
             "no_hard_links": "souborový systém neumí tvrdé odkazy",
             "permissions": "nové soubory nedostávají potřebná oprávnění"
-          }
+          },
+          "sandbox": "V testovacím režimu tento server neukládá žádné díly, proto je složka vedena jako jen pro čtení."
         },
         "parallel": {
           "label": "Stahovat najednou",
           "hint": "Slouchcat stahuje od stejného hostitele vždy jen jeden díl."
-        }
+        },
+        "sandbox": "V testovacím režimu se nestahují žádné díly."
       },
       "setting": {
         "saved": "Uloženo.",
@@ -4765,7 +4780,11 @@
         "checked": "Naposledy zkontrolováno: {{date}}",
         "lastSuccess": "Poslední úspěšná kontrola: {{date}}",
         "check": "Zkontrolovat aktualizace",
-        "checkedNow": "Aktualizace zkontrolovány."
+        "checkedNow": "Aktualizace zkontrolovány.",
+        "sandbox": "Testovací režim",
+        "sandboxOn": "zapnuto",
+        "channel": "Kanál aktualizací",
+        "channelCandidate": "Kandidátská verze"
       },
       "restart": {
         "action": "Restartovat",
@@ -6902,7 +6921,8 @@
         "no_files": "nezaznamenán žádný soubor",
         "changed": "na cestě mezitím leží jiný soubor"
       },
-      "changed": "Mezitím se něco změnilo, zkontrolujte to prosím znovu. Seznam níže se načte znovu; nic nebylo smazáno."
+      "changed": "Mezitím se něco změnilo, zkontrolujte to prosím znovu. Seznam níže se načte znovu; nic nebylo smazáno.",
+      "sandbox": "V testovacím režimu se nemažou žádné soubory."
     },
     "wishes": {
       "title": "Přání",
@@ -8152,7 +8172,8 @@
           "title": "Zahodit kód?",
           "body": "Otevřený kód okamžitě přestane platit. Kdykoli můžete propojit znovu pomocí nového kódu.",
           "confirm": "Zahodit kód"
-        }
+        },
+        "sandbox": "V testovacím režimu nelze propojit Telegram."
       },
       "push": {
         "devices": "Registrovaná zařízení",
@@ -8815,7 +8836,8 @@
       "episodes_many": "Dílů k dispozici: {{done}} z {{count}}",
       "episodes_other": "Dílů k dispozici: {{done}} z {{count}}",
       "eta": "zbývá {{time}}"
-    }
+    },
+    "sandbox": "V testovacím režimu nelze odesílat přání."
   },
   "titles": {
     "notFound": {

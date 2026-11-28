@@ -857,6 +857,15 @@
       "action": "Kopiera",
       "done": "Kommandot har kopierats.",
       "failed": "Det går inte att kopiera. Kommandot är markerat, kopiera det med Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Testläge",
+      "body": "Den här servern är en kopia. Den skickar ingenting och ändrar ingenting i Seerr, Radarr och Sonarr.",
+      "password": "I testläge synkroniseras inte lösenordet med Seerr."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Redan avgjort: det här önskemålet väntar inte längre på godkännande i Seerr. Synkroniseringen hämtar den nya statusen.",
       "seerr_failed": "Seerr svarade med ett fel.",
       "seerr_instance_changed": "En annan Seerr-instans väntar på ditt beslut under Integrationer › Seerr.",
-      "tag_name_taken": "En annan profil har redan det här taggnamnet."
+      "tag_name_taken": "En annan profil har redan det här taggnamnet.",
+      "sandbox": "Det här är avstängt i testläge: den här servern skickar ingenting och ändrar ingenting i Seerr, Radarr och Sonarr."
     },
     "field": {
       "required": "Obligatoriskt.",
@@ -1492,6 +1502,9 @@
       "more": "mer",
       "none": "ingen",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instans:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "mappen är inte monterad",
             "no_hard_links": "filsystemet kan inte skapa hårda länkar",
             "permissions": "nya filer får inte de behörigheter som behövs"
-          }
+          },
+          "sandbox": "I testläge lagrar den här servern inga avsnitt, så mappen räknas som skrivskyddad."
         },
         "parallel": {
           "label": "Läs in samtidigt",
           "hint": "Slouchcat läser bara in ett avsnitt i taget från samma värd."
-        }
+        },
+        "sandbox": "Inga avsnitt laddas ned i testläge."
       },
       "setting": {
         "saved": "Sparat.",
@@ -4425,7 +4440,11 @@
         "checked": "Senast kontrollerad: {{date}}",
         "lastSuccess": "Senaste lyckade kontroll: {{date}}",
         "check": "Sök efter uppdateringar",
-        "checkedNow": "Sökte efter uppdateringar."
+        "checkedNow": "Sökte efter uppdateringar.",
+        "sandbox": "Testläge",
+        "sandboxOn": "på",
+        "channel": "Uppdateringskanal",
+        "channelCandidate": "Releasekandidat"
       },
       "restart": {
         "action": "Starta om",
@@ -6430,7 +6449,8 @@
         "no_files": "ingen fil registrerad",
         "changed": "en annan fil ligger nu på sökvägen"
       },
-      "changed": "Något har ändrats under tiden, kontrollera igen. Listan nedan läses in på nytt. Inget har tagits bort."
+      "changed": "Något har ändrats under tiden, kontrollera igen. Listan nedan läses in på nytt. Inget har tagits bort.",
+      "sandbox": "Inga filer tas bort i testläge."
     },
     "wishes": {
       "title": "Önskemål",
@@ -7612,7 +7632,8 @@
           "title": "Kasta koden?",
           "body": "Den öppna koden slutar fungera direkt. Du kan länka igen när som helst med en ny kod.",
           "confirm": "Kasta koden"
-        }
+        },
+        "sandbox": "Telegram kan inte länkas i testläge."
       },
       "push": {
         "devices": "Registrerade enheter",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{done}} av {{count}} avsnitt finns",
       "episodes_other": "{{done}} av {{count}} avsnitt finns",
       "eta": "{{time}} kvar"
-    }
+    },
+    "sandbox": "Inga önskemål kan skickas i testläge."
   },
   "titles": {
     "notFound": {

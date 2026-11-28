@@ -857,6 +857,15 @@
       "action": "Kopiér",
       "done": "Kommandoen er kopieret.",
       "failed": "Kopiering er ikke mulig. Kommandoen er markeret; kopiér den med Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Testtilstand",
+      "body": "Denne server er en kopi. Den sender intet og ændrer intet i Seerr, Radarr og Sonarr.",
+      "password": "I testtilstand synkroniseres adgangskoden ikke med Seerr."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Allerede afgjort: Dette ønske venter ikke længere på godkendelse i Seerr. Synkroniseringen henter den nye status.",
       "seerr_failed": "Seerr svarede med en fejl.",
       "seerr_instance_changed": "En anden Seerr-instans venter på din beslutning under Integrationer › Seerr.",
-      "tag_name_taken": "En anden profil bruger allerede dette tagnavn."
+      "tag_name_taken": "En anden profil bruger allerede dette tagnavn.",
+      "sandbox": "Det er slået fra i testtilstand: denne server sender intet og ændrer intet i Seerr, Radarr og Sonarr."
     },
     "field": {
       "required": "Skal udfyldes.",
@@ -1492,6 +1502,9 @@
       "more": "mere",
       "none": "ingen",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instans:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "mappen er ikke monteret",
             "no_hard_links": "filsystemet kan ikke lave hardlinks",
             "permissions": "nye filer får ikke de nødvendige rettigheder"
-          }
+          },
+          "sandbox": "I testtilstand gemmer denne server ingen afsnit, så mappen regnes som skrivebeskyttet."
         },
         "parallel": {
           "label": "Hent ad gangen",
           "hint": "Hos den samme udbyder henter Slouchcat altid kun ét afsnit ad gangen."
-        }
+        },
+        "sandbox": "Der hentes ingen afsnit i testtilstand."
       },
       "setting": {
         "saved": "Gemt.",
@@ -4425,7 +4440,11 @@
         "checked": "Senest kontrolleret: {{date}}",
         "lastSuccess": "Seneste vellykkede kontrol: {{date}}",
         "check": "Søg efter opdateringer",
-        "checkedNow": "Søgt efter opdateringer."
+        "checkedNow": "Søgt efter opdateringer.",
+        "sandbox": "Testtilstand",
+        "sandboxOn": "til",
+        "channel": "Opdateringskanal",
+        "channelCandidate": "Udgivelseskandidat"
       },
       "restart": {
         "action": "Genstart",
@@ -6430,7 +6449,8 @@
         "no_files": "ingen fil registreret",
         "changed": "der ligger nu en anden fil på stedet"
       },
-      "changed": "Noget er ændret i mellemtiden. Kontrollér igen. Listen nedenfor er indlæst påny; intet blev slettet."
+      "changed": "Noget er ændret i mellemtiden. Kontrollér igen. Listen nedenfor er indlæst påny; intet blev slettet.",
+      "sandbox": "Der slettes ingen filer i testtilstand."
     },
     "wishes": {
       "title": "Ønsker",
@@ -7612,7 +7632,8 @@
           "title": "Kassere koden?",
           "body": "Den åbne kode holder straks op med at gælde. Du kan forbinde igen når som helst med en ny kode.",
           "confirm": "Kassér kode"
-        }
+        },
+        "sandbox": "Telegram kan ikke forbindes i testtilstand."
       },
       "push": {
         "devices": "Tilmeldte enheder",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{done}} af {{count}} afsnit er her",
       "episodes_other": "{{done}} af {{count}} afsnit er her",
       "eta": "{{time}} tilbage"
-    }
+    },
+    "sandbox": "Der kan ikke sendes ønsker i testtilstand."
   },
   "titles": {
     "notFound": {

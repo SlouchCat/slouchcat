@@ -857,6 +857,15 @@
       "action": "Kopioi",
       "done": "Komento kopioitu.",
       "failed": "Kopiointi ei onnistu. Komento on valittuna; kopioi se näppäimillä Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Testitila",
+      "body": "Tämä palvelin on kopio. Se ei lähetä mitään eikä muuta mitään Seerrissä, Radarrissa ja Sonarrissa.",
+      "password": "Testitilassa salasanaa ei synkronoida Seerrin kanssa."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Päätös on jo tehty: tämä toive ei enää odota hyväksyntää Seerrissä. Synkronointi hakee uuden tilan.",
       "seerr_failed": "Seerr vastasi virheellä.",
       "seerr_instance_changed": "Toinen Seerr-instanssi odottaa päätöstäsi kohdassa Integraatiot › Seerr.",
-      "tag_name_taken": "Toisella profiililla on jo tämä tunnisteen nimi."
+      "tag_name_taken": "Toisella profiililla on jo tämä tunnisteen nimi.",
+      "sandbox": "Tämä on poissa käytöstä testitilassa: tämä palvelin ei lähetä mitään eikä muuta mitään Seerrissä, Radarrissa ja Sonarrissa."
     },
     "field": {
       "required": "Pakollinen.",
@@ -1492,6 +1502,9 @@
       "more": "enemmän",
       "none": "ei mitään",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instanssi:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "kansiota ei ole liitetty",
             "no_hard_links": "tiedostojärjestelmä ei tue kovia linkkejä",
             "permissions": "uudet tiedostot eivät saa tarvitsemiaan oikeuksia"
-          }
+          },
+          "sandbox": "Testitilassa tämä palvelin ei tallenna jaksoja, joten kansiota pidetään vain luku -kansiona."
         },
         "parallel": {
           "label": "Lataus yhtä aikaa",
           "hint": "Slouchcat lataa samalta julkaisijalta vain yhden jakson kerrallaan."
-        }
+        },
+        "sandbox": "Testitilassa jaksoja ei ladata."
       },
       "setting": {
         "saved": "Tallennettu.",
@@ -4425,7 +4440,11 @@
         "checked": "Viimeksi tarkistettu: {{date}}",
         "lastSuccess": "Viimeisin onnistunut tarkistus: {{date}}",
         "check": "Tarkista päivitykset",
-        "checkedNow": "Päivitykset tarkistettu."
+        "checkedNow": "Päivitykset tarkistettu.",
+        "sandbox": "Testitila",
+        "sandboxOn": "päällä",
+        "channel": "Päivityskanava",
+        "channelCandidate": "Julkaisuehdokas"
       },
       "restart": {
         "action": "Käynnistä uudelleen",
@@ -6430,7 +6449,8 @@
         "no_files": "tiedostoja ei ole kirjattu",
         "changed": "polussa on sillä välin toinen tiedosto"
       },
-      "changed": "Jokin muuttui sillä välin. Tarkista uudelleen. Alla oleva lista luetaan uudelleen; mitään ei poistettu."
+      "changed": "Jokin muuttui sillä välin. Tarkista uudelleen. Alla oleva lista luetaan uudelleen; mitään ei poistettu.",
+      "sandbox": "Testitilassa tiedostoja ei poisteta."
     },
     "wishes": {
       "title": "Toiveet",
@@ -7612,7 +7632,8 @@
           "title": "Hylätäänkö koodi?",
           "body": "Avoin koodi lakkaa toimimasta heti. Voit yhdistää uudelleen milloin tahansa uudella koodilla.",
           "confirm": "Hylkää koodi"
-        }
+        },
+        "sandbox": "Telegramia ei voi yhdistää testitilassa."
       },
       "push": {
         "devices": "Rekisteröidyt laitteet",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{done}} / {{count}} jaksosta saatavilla",
       "episodes_other": "{{done}} / {{count}} jaksosta saatavilla",
       "eta": "{{time}} jäljellä"
-    }
+    },
+    "sandbox": "Testitilassa toiveita ei voi lähettää."
   },
   "titles": {
     "notFound": {

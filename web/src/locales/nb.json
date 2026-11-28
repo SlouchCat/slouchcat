@@ -857,6 +857,15 @@
       "action": "Kopier",
       "done": "Kommandoen er kopiert.",
       "failed": "Kopiering er ikke mulig. Kommandoen er markert; kopier den med Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Testmodus",
+      "body": "Denne serveren er en kopi. Den sender ingenting og endrer ingenting i Seerr, Radarr og Sonarr.",
+      "password": "I testmodus synkroniseres ikke passordet med Seerr."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Allerede avgjort: Dette ønsket venter ikke lenger på godkjenning i Seerr. Synkroniseringen henter den nye tilstanden.",
       "seerr_failed": "Seerr svarte med en feil.",
       "seerr_instance_changed": "En annen Seerr-instans venter på avgjørelsen din under Integrasjoner › Seerr.",
-      "tag_name_taken": "En annen profil har allerede dette taggnavnet."
+      "tag_name_taken": "En annen profil har allerede dette taggnavnet.",
+      "sandbox": "Dette er slått av i testmodus: denne serveren sender ingenting og endrer ingenting i Seerr, Radarr og Sonarr."
     },
     "field": {
       "required": "Påkrevd.",
@@ -1492,6 +1502,9 @@
       "more": "mer",
       "none": "ingen",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instans:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "mappen er ikke montert",
             "no_hard_links": "filsystemet kan ikke lage harde lenker",
             "permissions": "nye filer får ikke de rettighetene de trenger"
-          }
+          },
+          "sandbox": "I testmodus lagrer denne serveren ingen episoder, så mappen regnes som skrivebeskyttet."
         },
         "parallel": {
           "label": "Last ned samtidig",
           "hint": "Slouchcat laster bare ned én episode om gangen fra samme vert."
-        }
+        },
+        "sandbox": "Ingen episoder lastes ned i testmodus."
       },
       "setting": {
         "saved": "Lagret.",
@@ -4425,7 +4440,11 @@
         "checked": "Sist sjekket: {{date}}",
         "lastSuccess": "Siste vellykkede sjekk: {{date}}",
         "check": "Se etter oppdateringer",
-        "checkedNow": "Sjekket etter oppdateringer."
+        "checkedNow": "Sjekket etter oppdateringer.",
+        "sandbox": "Testmodus",
+        "sandboxOn": "på",
+        "channel": "Oppdateringskanal",
+        "channelCandidate": "Utgivelseskandidat"
       },
       "restart": {
         "action": "Start på nytt",
@@ -6430,7 +6449,8 @@
         "no_files": "ingen fil registrert",
         "changed": "en annen fil ligger nå på stien"
       },
-      "changed": "Noe ble endret i mellomtiden. Sjekk på nytt. Listen nedenfor leses inn på nytt; ingenting ble slettet."
+      "changed": "Noe ble endret i mellomtiden. Sjekk på nytt. Listen nedenfor leses inn på nytt; ingenting ble slettet.",
+      "sandbox": "Ingen filer slettes i testmodus."
     },
     "wishes": {
       "title": "Ønsker",
@@ -7612,7 +7632,8 @@
           "title": "Forkaste koden?",
           "body": "Den åpne koden slutter å fungere med en gang. Du kan koble til igjen når som helst med en ny kode.",
           "confirm": "Forkast koden"
-        }
+        },
+        "sandbox": "Telegram kan ikke kobles til i testmodus."
       },
       "push": {
         "devices": "Registrerte enheter",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{done}} av {{count}} episode er her",
       "episodes_other": "{{done}} av {{count}} episoder er her",
       "eta": "{{time}} igjen"
-    }
+    },
+    "sandbox": "Ingen ønsker kan sendes i testmodus."
   },
   "titles": {
     "notFound": {
