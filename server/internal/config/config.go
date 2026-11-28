@@ -212,6 +212,39 @@ func (c Config) CheckSandboxMarker() error {
 	}
 }
 
+// EnsureSandboxMarker makes the marker a ratchet: in sandbox mode it makes sure the config
+// directory carries SandboxMarkerFile (an empty file, mode 0600), creating the directory first when
+// it is missing. An existing marker of any type (file, directory, symlink) is left as it is. A
+// config directory that ran in sandbox mode once thereby never starts without it again
+// (CheckSandboxMarker) until someone deletes the marker by hand. Without sandbox mode it does
+// nothing. An error names the path; the caller refuses the start.
+func (c Config) EnsureSandboxMarker() error {
+	if !c.Sandbox {
+		return nil
+	}
+	marker := filepath.Join(c.ConfigDir, SandboxMarkerFile)
+	if err := os.MkdirAll(c.ConfigDir, 0o750); err != nil {
+		return fmt.Errorf("create the marker of a copy %s: %w", marker, err)
+	}
+	switch _, err := os.Lstat(marker); {
+	case err == nil:
+		return nil
+	case !errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("check the marker of a copy %s: %w", marker, err)
+	}
+	f, err := os.OpenFile(marker, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: the fixed marker name in the configured config directory
+	if errors.Is(err, os.ErrExist) {
+		return nil // made meanwhile: whatever it is, it stays
+	}
+	if err != nil {
+		return fmt.Errorf("create the marker of a copy %s: %w", marker, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("create the marker of a copy %s: %w", marker, err)
+	}
+	return nil
+}
+
 // parseSandbox validates SLOUCHCAT_SANDBOX: exactly "on" or exactly "off" or empty. No trimming and
 // no case folding: a typo must never mean off.
 func parseSandbox(value string) (bool, error) {

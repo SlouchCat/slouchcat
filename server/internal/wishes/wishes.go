@@ -179,7 +179,9 @@ func (s *Service) connection(ctx context.Context, evenDisabled bool) (model.Seer
 
 // newClient makes a client that logs every call to seerr_log.
 func (s *Service) newClient(base, key string) (*seerr.Client, error) {
-	opts := append([]seerr.Option{seerr.WithLogger(s.log), seerr.WithObserver(s.observe), seerr.WithSandbox(s.sandbox)}, s.opts...)
+	opts := append([]seerr.Option{seerr.WithLogger(s.log), seerr.WithObserver(s.observe)}, s.opts...)
+	// Sandbox mode goes last, so no extra option of the service can switch it off again.
+	opts = append(opts, seerr.WithSandbox(s.sandbox))
 	return seerr.New(base, key, opts...)
 }
 

@@ -190,10 +190,15 @@ func assertCallClass(t *testing.T, table map[string]callKind, senders map[string
 					return true
 				}
 				sel, ok := call.Fun.(*ast.SelectorExpr)
+				pos := fset.Position(call.Pos())
+				if ok && sel.Sel.Name == "exchange" {
+					// Only the senders may reach exchange, so every call is named and checked here.
+					t.Errorf("%s: %s calls exchange directly; send through call or send", pos, fn.Name.Name)
+					return true
+				}
 				if !ok || !senders[sel.Sel.Name] || len(call.Args) < 3 {
 					return true
 				}
-				pos := fset.Position(call.Pos())
 				method, ok := call.Args[2].(*ast.SelectorExpr)
 				if ok {
 					pkg, isIdent := method.X.(*ast.Ident)

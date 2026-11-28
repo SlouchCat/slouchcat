@@ -33,11 +33,11 @@ func readCompose(t *testing.T, path string) composeFile {
 // stage 1 into the containers. A compose file is an allow list: a variable it does not name never
 // reaches the container, whatever .env says.
 func TestComposePassesEnvironmentSettings(t *testing.T) {
-	// Every file is named in full: the map of affected CI jobs reads these paths
-	// (.github/scripts/affected-jobs.test.sh), and a join on the folder alone would stand for all
-	// of deploy/, the relay images included.
 	settings := []string{"SLOUCHCAT_UPDATE_CHANNEL", "SLOUCHCAT_SANDBOX", "SLOUCHCAT_INSTANCE_NAME"}
 
+	// Every file below is named in full: the map of affected CI jobs reads these paths
+	// (.github/scripts/affected-jobs.test.sh), and a join on the folder alone would stand for all
+	// of deploy/, the relay images included.
 	mainPath := filepath.Join("..", "..", "..", "deploy", "compose.yaml")
 	server, ok := readCompose(t, mainPath).Services["slouchcat"]
 	if !ok {

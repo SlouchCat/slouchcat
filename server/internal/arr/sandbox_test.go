@@ -76,13 +76,25 @@ func TestSandboxArrOffSendsWrites(t *testing.T) {
 	}
 }
 
-// A name in neither class is refused in sandbox mode (fail closed); a GET never is.
+// A call that is not a GET is refused in sandbox mode whatever its name (fail closed), also one
+// missing from callClass; a GET never is.
 func TestSandboxArrUnknownWriteFailsClosed(t *testing.T) {
-	if !refusedInSandbox("SomethingNew", http.MethodPost) || !refusedInSandbox("", http.MethodDelete) {
-		t.Error("an unclassified call that is not a GET is not refused")
+	for _, m := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch, "SOMETHING"} {
+		if !refusedInSandbox(m) {
+			t.Errorf("%s is not refused", m)
+		}
 	}
-	if refusedInSandbox("Queue", http.MethodGet) {
+	if refusedInSandbox(http.MethodGet) {
 		t.Error("a GET is refused")
+	}
+	ctx := context.Background()
+	f := arrtest.NewRadarr(t)
+	c := newClient(t, f, WithSandbox(true))
+	if err := c.call(ctx, "SomethingNew", http.MethodPost, "/somethingnew", nil, nil, nil); !errors.Is(err, model.ErrSandbox) {
+		t.Errorf("unclassified POST = %v, want model.ErrSandbox", err)
+	}
+	if n := len(f.CallLog()); n != 0 {
+		t.Errorf("the fake saw %d calls", n)
 	}
 }
 
@@ -114,10 +126,15 @@ func TestSandboxCallClassCoversEveryCall(t *testing.T) {
 					return true
 				}
 				sel, ok := call.Fun.(*ast.SelectorExpr)
+				pos := fset.Position(call.Pos())
+				if ok && sel.Sel.Name == "exchange" {
+					// Only call may send through exchange, so every call is named and checked here.
+					t.Errorf("%s: %s calls exchange directly; send through call", pos, fn.Name.Name)
+					return true
+				}
 				if !ok || sel.Sel.Name != "call" || len(call.Args) < 3 {
 					return true
 				}
-				pos := fset.Position(call.Pos())
 				method, ok := call.Args[2].(*ast.SelectorExpr)
 				if ok {
 					pkg, isIdent := method.X.(*ast.Ident)

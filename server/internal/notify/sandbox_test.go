@@ -284,6 +284,40 @@ func TestSandboxTestMessagesRefused(t *testing.T) {
 	}
 }
 
+// Authorisation comes first (review C-6): a profile other than the primary one gets
+// model.ErrPrimaryProfileRequired for the test message and the Telegram link in sandbox mode too,
+// and the attempt limit is not asked; the primary profile gets model.ErrSandbox.
+func TestSandboxNonManagerKeepsItsError(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	ctx := context.Background()
+	e.cfg.set(func(c *fakeConfig) { c.token = testBotToken })
+	limited := 0
+	e.restart(true, WithAttemptLimit(func(context.Context) error {
+		limited++
+		return nil
+	}))
+	child := session(e.f.Account, e.f.P6)
+	if err := e.svc.TestChannel(ctx, child, model.ChannelEmail); !errors.Is(err, model.ErrPrimaryProfileRequired) {
+		t.Errorf("TestChannel by a child profile: %v, want ErrPrimaryProfileRequired", err)
+	}
+	if _, err := e.svc.CreateTelegramLink(ctx, child); !errors.Is(err, model.ErrPrimaryProfileRequired) {
+		t.Errorf("CreateTelegramLink by a child profile: %v, want ErrPrimaryProfileRequired", err)
+	}
+	if err := e.svc.TestChannel(ctx, e.owner(), model.ChannelEmail); !errors.Is(err, model.ErrSandbox) {
+		t.Errorf("TestChannel by the primary profile: %v, want ErrSandbox", err)
+	}
+	if _, err := e.svc.CreateTelegramLink(ctx, e.owner()); !errors.Is(err, model.ErrSandbox) {
+		t.Errorf("CreateTelegramLink by the primary profile: %v, want ErrSandbox", err)
+	}
+	if limited != 0 || e.sentAnything() != 0 {
+		t.Errorf("attempt limit asked %d times, %d sender calls; want none", limited, e.sentAnything())
+	}
+	if n := e.count(t, `SELECT count(*) FROM telegram_links`); n != 0 {
+		t.Errorf("%d link codes stored", n)
+	}
+}
+
 // Telegram: with an open code and a token one poll round does not ask the bot, links nothing and
 // confirms nothing; expired codes are still dropped; a new code is refused; the token check GetMe
 // still reaches Telegram. With the switch off the round links the chat.
@@ -405,8 +439,8 @@ func TestSandboxSendersRefuse(t *testing.T) {
 		}
 		if tg, ok := s.telegram.(sandboxTelegram); !ok {
 			t.Errorf("telegram sender %T, want sandboxTelegram", s.telegram)
-		} else if _, ok := tg.TelegramAPI.(*telegram.Client); !ok {
-			t.Errorf("GetMe goes to %T, want the Telegram client", tg.TelegramAPI)
+		} else if _, ok := tg.inner.(*telegram.Client); !ok {
+			t.Errorf("GetMe goes to %T, want the Telegram client", tg.inner)
 		}
 	})
 }

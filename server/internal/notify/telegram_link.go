@@ -33,13 +33,14 @@ const (
 // CreateTelegramLink issues a new link code for the session's account; an older open code stops
 // working, a linked chat stays linked until the new code is used. model.ErrChannelUnavailable
 // without a bot token; model.ErrPrimaryProfileRequired (requireManager); model.ErrSandbox in sandbox
-// mode, where no chat can be linked (the poller does not ask the bot).
+// mode, where no chat can be linked (the poller does not ask the bot): after the authorisation, so a
+// profile that may not link gets its own error, and before anything is read or stored.
 func (s *Service) CreateTelegramLink(ctx context.Context, session model.Session) (model.ChannelSetting, error) {
-	if s.sandbox {
-		return model.ChannelSetting{}, model.ErrSandbox
-	}
 	if err := requireManager(session); err != nil {
 		return model.ChannelSetting{}, err
+	}
+	if s.sandbox {
+		return model.ChannelSetting{}, model.ErrSandbox
 	}
 	srv := s.serverState(ctx)
 	if srv.token == "" {

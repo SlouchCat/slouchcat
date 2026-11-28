@@ -124,6 +124,38 @@ func TestSandboxPodcastDownloadWritesNothing(t *testing.T) {
 	}
 }
 
+// The one function through which every write of a download passes refuses on its own: called
+// directly, past the handler's check, it loads nothing and writes nothing into the podcast folder.
+// With the switch off the same call stores the episode.
+func TestSandboxPodcastDownloadAttemptRefused(t *testing.T) {
+	t.Parallel()
+	for _, sandbox := range []bool{false, true} {
+		t.Run(fmt.Sprintf("sandbox=%v", sandbox), func(t *testing.T) {
+			t.Parallel()
+			f := newDownloadFixture(t)
+			ep := f.episode("Folge 12: Der Anfang", "ep12.mp3", time.Date(2026, 11, 9, 18, 0, 0, 0, time.UTC), podcastEpisodeMedia(t, 1))
+			before := allNames(t, f.dir)
+			f.e.svc.sandbox = sandbox
+			err := f.e.svc.podcastDownload(f.e.ctx, &jobs.Job{Type: JobPodcastDownload, Attempts: 1, MaxAttempts: 3},
+				&podcastDownloadPayload{EpisodeID: ep})
+			var requests int
+			f.srv.set(func(s *enclosureServer) { requests = len(s.ranges) })
+			if sandbox {
+				if !errors.Is(err, model.ErrSandbox) || requests != 0 {
+					t.Errorf("sandbox: %v, %d requests to the enclosure; want model.ErrSandbox and none", err, requests)
+				}
+				if after := allNames(t, f.dir); !slices.Equal(after, before) {
+					t.Errorf("podcast folder changed in sandbox mode:\nbefore %q\nafter  %q", before, after)
+				}
+				return
+			}
+			if err != nil || requests == 0 || !exists(t, f.dir, "Testpodcast/Folge 12 - Der Anfang.mp3") {
+				t.Errorf("switch off: %v, %d requests; want the episode stored", err, requests)
+			}
+		})
+	}
+}
+
 // The planner queues no download in sandbox mode: its run ends skipped and nothing piles up.
 func TestSandboxPodcastPlannerQueuesNoDownload(t *testing.T) {
 	t.Parallel()

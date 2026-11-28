@@ -126,7 +126,7 @@ func New(db *store.DB, vis *visibility.Reader, log *slog.Logger, opts ...Option)
 	}
 	if s.sandbox {
 		// After every option, whatever their order: the second layer behind the named guards.
-		s.mailer, s.pusher, s.telegram = sandboxMailer{}, sandboxPusher{}, sandboxTelegram{s.telegram}
+		s.mailer, s.pusher, s.telegram = sandboxMailer{}, sandboxPusher{}, sandboxTelegram{inner: s.telegram}
 	}
 	return s
 }

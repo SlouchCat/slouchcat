@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -162,6 +163,101 @@ func TestCheckSandboxMarker(t *testing.T) {
 			} else if err != nil {
 				t.Errorf("%s, sandbox %v: %v", name, sandbox, err)
 			}
+		}
+	}
+}
+
+// The ratchet: a start in sandbox mode leaves the marker, an empty file of mode 0600, also in a
+// config directory that does not exist yet; without sandbox mode nothing is written.
+func TestSandboxEnsureMarkerCreates(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "config")
+	if err := (Config{ConfigDir: dir}).EnsureSandboxMarker(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("sandbox off: the config directory was touched (%v)", err)
+	}
+	if err := (Config{ConfigDir: dir, Sandbox: true}).EnsureSandboxMarker(); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(dir, SandboxMarkerFile)
+	fi, err := os.Lstat(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fi.Mode().IsRegular() || fi.Size() != 0 || fi.Mode().Perm() != 0o600 {
+		t.Errorf("marker %v, size %d; want an empty regular file of mode 0600", fi.Mode(), fi.Size())
+	}
+	if err := (Config{ConfigDir: dir}).CheckSandboxMarker(); err == nil {
+		t.Error("after a start in sandbox mode a start without it passes the check")
+	}
+	if err := (Config{ConfigDir: dir, Sandbox: true}).EnsureSandboxMarker(); err != nil {
+		t.Errorf("second start in sandbox mode: %v", err)
+	}
+}
+
+// An existing marker of any type is left as it is: not replaced, not followed.
+func TestSandboxEnsureMarkerKeepsExisting(t *testing.T) {
+	for name, setup := range map[string]func(t *testing.T, path string){
+		"file": func(t *testing.T, path string) {
+			if err := os.WriteFile(path, []byte("kept"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"directory": func(t *testing.T, path string) {
+			if err := os.Mkdir(path, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"dangling symlink": func(t *testing.T, path string) {
+			if err := os.Symlink(filepath.Join(filepath.Dir(path), "missing"), path); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		dir := t.TempDir()
+		marker := filepath.Join(dir, SandboxMarkerFile)
+		setup(t, marker)
+		before, err := os.Lstat(marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := (Config{ConfigDir: dir, Sandbox: true}).EnsureSandboxMarker(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		after, err := os.Lstat(marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if after.Mode() != before.Mode() || after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+			t.Errorf("%s: marker changed from %v to %v", name, before.Mode(), after.Mode())
+		}
+		if _, err := os.Lstat(filepath.Join(dir, "missing")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: the symlink's target was created", name)
+		}
+		if b, err := os.ReadFile(marker); name == "file" && (err != nil || string(b) != "kept") {
+			t.Errorf("file: content %q, %v; want it kept", b, err)
+		}
+	}
+}
+
+// A marker that cannot be created is an error naming its path: a config directory that does not
+// take files, and a config path below a regular file.
+func TestSandboxEnsureMarkerUnwritable(t *testing.T) {
+	locked := filepath.Join(t.TempDir(), "config")
+	if err := os.Mkdir(locked, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{locked, filepath.Join(blocker, "config")} {
+		marker := filepath.Join(dir, SandboxMarkerFile)
+		err := (Config{ConfigDir: dir, Sandbox: true}).EnsureSandboxMarker()
+		if err == nil || !strings.Contains(err.Error(), marker) {
+			t.Errorf("%s: err %v, want an error naming %s", dir, err, marker)
 		}
 	}
 }

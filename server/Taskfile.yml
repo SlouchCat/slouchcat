@@ -63,8 +63,8 @@ tasks:
   test:sandbox:
     desc: >-
       The guards of sandbox mode (concept 29 section 8.4, ADR 0057): every TestSandbox test of the
-      module, the guard tests of table 8.1 and the list test of internal/sandboxguard. The dev
-      deployment runs it before it deploys a branch.
+      module, the guard tests of table 8.1 and the list tests of internal/sandboxguard. Started by
+      hand; the full Go suite in task ci runs the same tests too.
     cmds:
       - go test ./... -run '^TestSandbox' -count=1
 

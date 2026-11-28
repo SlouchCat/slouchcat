@@ -16,6 +16,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/ratelimit"
+	"github.com/slouchcat/slouchcat/server/internal/seerr"
 	"github.com/slouchcat/slouchcat/server/internal/seerr/seerrtest"
 )
 
@@ -420,6 +421,67 @@ func TestSandboxLocalChangesSkipTheSync(t *testing.T) {
 			}
 			if logs := f.logs.String(); sandbox && (strings.Contains(logs, `"level":"WARN"`) || strings.Contains(logs, `"level":"ERROR"`)) {
 				t.Errorf("sandbox mode logged a warning or an error:\n%s", logs)
+			}
+		})
+	}
+}
+
+// The clients the service builds itself carry the switch (concept 29 8.4, review S-2): the Seerr
+// session from AdminSession and UserSession and the Radarr client from arrClient refuse a writing
+// call in sandbox mode, past every guard at the top of a service function, and nothing reaches the
+// fakes; with the switch off the same writes arrive. Removing seerr.WithSandbox in newClient or
+// arr.WithSandbox in arrClient fails here, and so does moving it before the service's extra client
+// options: those switch it off here (review S-4).
+func TestSandboxServiceClientsRefuseWrites(t *testing.T) {
+	for _, sandbox := range []bool{false, true} {
+		t.Run(fmt.Sprintf("sandbox=%v", sandbox), func(t *testing.T) {
+			f := newArrFixture(t)
+			f.rebuild(WithClock(f.clock), WithArrOptions(arr.WithLimiter(ratelimit.New("arr-test", 1000, 100)), arr.WithTimeout(time.Second)),
+				WithClientOptions(seerr.WithSandbox(false)), WithArrOptions(arr.WithSandbox(false)), WithSandbox(sandbox))
+			f.fake.ResetCalls()
+			f.radarr.ResetCalls()
+
+			admin, err := f.svc.AdminSession(f.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			user, err := f.svc.UserSession(f.ctx, 3)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, _, err := f.svc.arrClient(f.ctx, arr.Radarr, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			errs := map[string]error{
+				"seerr admin SetPermissions": admin.SetPermissions(f.ctx, 3, seerr.Permission(seerrtest.PermRequest)),
+				"seerr user DeleteRequest":   user.DeleteRequest(f.ctx, 999),
+				"radarr AttachTag":           c.AttachTag(f.ctx, 1, 11),
+			}
+			radarrWrites := 0
+			for _, call := range f.radarr.CallLog() {
+				if !strings.HasPrefix(call.Route, http.MethodGet+" ") {
+					radarrWrites++
+				}
+			}
+			if sandbox {
+				for name, err := range errs {
+					if !errors.Is(err, model.ErrSandbox) {
+						t.Errorf("%s = %v, want model.ErrSandbox", name, err)
+					}
+				}
+				if n := seerrWrites(f.fake); n != 0 || radarrWrites != 0 {
+					t.Errorf("writes reached the fakes: seerr %d (%+v), radarr %d (%+v)", n, f.fake.CallLog(), radarrWrites, f.radarr.CallLog())
+				}
+				return
+			}
+			for name, err := range errs {
+				if errors.Is(err, model.ErrSandbox) {
+					t.Errorf("switch off: %s = %v", name, err)
+				}
+			}
+			if f.fake.Calls("POST /user/{id}/settings/permissions") != 1 || f.fake.Calls("DELETE /request/{id}") != 1 || f.radarr.Calls("PUT /api/v3/movie/editor") != 1 {
+				t.Errorf("switch off: seerr %+v, radarr %+v; want the three writes", f.fake.CallLog(), f.radarr.CallLog())
 			}
 		})
 	}

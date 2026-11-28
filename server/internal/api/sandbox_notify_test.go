@@ -49,6 +49,13 @@ func TestSandboxNotifyRefusedAtTheAPI(t *testing.T) {
 					t.Errorf("%s: %d %s", c.op, rec.Code, rec.Body.String())
 				}
 			}
+			// Authorisation first (review C-6): a profile other than the primary one gets its 403
+			// in sandbox mode too, not 409 sandbox.
+			for _, path := range []string{"/me/channels/email/test", "/me/channels/telegram/link"} {
+				if rec := send(t, h, http.MethodPost, BasePath+path, "p6", "", nil); rec.Code != http.StatusForbidden {
+					t.Errorf("%s by a child profile: %d %s, want 403", path, rec.Code, rec.Body.String())
+				}
+			}
 			want := 2 // the test message and the test mail
 			if sandbox {
 				want = 0

@@ -244,8 +244,13 @@ var errPodcastFolderMissing = errors.New("podcast folder missing")
 // errPodcastEpisodeHasFile: the episode got a media file row meanwhile (the pairing of the planner).
 var errPodcastEpisodeHasFile = errors.New("the episode has a file meanwhile")
 
-// podcastDownload runs one attempt of a download.
+// podcastDownload runs one attempt of a download. Every write of a download into the podcast root
+// passes here, so in sandbox mode it returns model.ErrSandbox before anything is read, opened or
+// written (concept 29 8.1, ADR 0057); handlePodcastDownload refuses first, this is the second layer.
 func (s *Service) podcastDownload(ctx context.Context, j *jobs.Job, p *podcastDownloadPayload) error {
+	if s.sandbox {
+		return fmt.Errorf("%s: %w", JobPodcastDownload, model.ErrSandbox)
+	}
 	ep, set, _, ok, err := s.podcastDownloadWanted(ctx, p.EpisodeID, p.Manual)
 	if err != nil {
 		return err

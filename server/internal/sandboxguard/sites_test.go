@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -29,26 +30,33 @@ const (
 )
 
 // fileFuncs are the functions of package os that create, change or remove something in the file
-// system. rootFuncs are the same-named methods of *os.Root.
+// system. rootFuncs are the same-named methods of *os.Root, fileMethods the methods of *os.File
+// that change the file's metadata or size (writing into an open file is judged where it was
+// opened for writing).
 var (
 	fileFuncs = setOf("Create", "CreateTemp", "OpenFile", "WriteFile", "Mkdir", "MkdirAll", "MkdirTemp",
 		"Remove", "RemoveAll", "Rename", "Link", "Symlink", "Chmod", "Chown", "Lchown", "Chtimes",
 		"Truncate", "CopyFS")
 	rootFuncs = setOf("Create", "OpenFile", "WriteFile", "Mkdir", "MkdirAll", "Remove", "RemoveAll",
 		"Rename", "Link", "Symlink", "Chmod", "Chown", "Lchown", "Chtimes")
-	kinds   = setOf("http", "smtp", "webpush", "file")
-	classes = setOf("blocked", "reads", "inside", "helper")
+	fileMethods = setOf("Chmod", "Chown", "Truncate")
+	kinds       = setOf("http", "smtp", "webpush", "file")
+	classes     = setOf("blocked", "reads", "inside", "helper")
 )
+
+// testHelperPackages are the packages of fakes and fixtures that only tests import, by path below
+// the module. A non-test file of a scanned package that imports one fails the test.
+var testHelperPackages = setOf("internal/arr/arrtest", "internal/radio/radiotest", "internal/seerr/seerrtest",
+	"internal/store/storetest", "internal/visibility/vistest")
 
 // excludedPackage reports why a package (path below the module) is not scanned, or "".
 func excludedPackage(rel string) string {
-	last := rel[strings.LastIndex(rel, "/")+1:]
 	switch {
 	case rel == "tools" || strings.HasPrefix(rel, "tools/"):
 		return "developer tools (linters, CI checks), run by go run and go tool, not part of an image"
 	case rel == "cmd/apicheck":
 		return "developer tool that posts to a server under test; deploy/Dockerfile builds only ./cmd/slouchcat"
-	case strings.HasSuffix(last, "test"):
+	case testHelperPackages[rel]:
 		return "test helper package (fakes and fixtures), imported only by tests"
 	}
 	return ""
@@ -293,6 +301,33 @@ func readMethod(info *types.Info, e ast.Expr) bool {
 	return ok && (m == http.MethodGet || m == http.MethodHead)
 }
 
+// loadedModule holds every package of the server module with type information, without test
+// files; the tests of this package share one load.
+var loadedModule = sync.OnceValues(func() ([]*packages.Package, error) {
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes |
+			packages.NeedTypesInfo,
+		Tests: false,
+	}
+	pkgs, err := packages.Load(cfg, modulePath+"/...")
+	if err != nil {
+		return nil, err
+	}
+	if n := packages.PrintErrors(pkgs); n > 0 {
+		return nil, fmt.Errorf("%d errors loading the server packages", n)
+	}
+	return pkgs, nil
+})
+
+func loadModule(t *testing.T) []*packages.Package {
+	t.Helper()
+	pkgs, err := loadedModule()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pkgs
+}
+
 // use is one place in the code where a site was found; pos points the reader to it.
 type use struct {
 	site
@@ -304,18 +339,7 @@ type use struct {
 // listed as helper; a use of one of them is a file site in the using function.
 func scan(t *testing.T, helpers map[site]bool) (uses []use, excluded map[string]string) {
 	t.Helper()
-	cfg := &packages.Config{
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes |
-			packages.NeedTypesInfo,
-		Tests: false,
-	}
-	pkgs, err := packages.Load(cfg, modulePath+"/...")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := packages.PrintErrors(pkgs); n > 0 {
-		t.Fatalf("%d errors loading the server packages", n)
-	}
+	pkgs := loadModule(t)
 	excluded = map[string]string{}
 	for _, p := range pkgs {
 		rel := relPkg(p.PkgPath)
@@ -325,6 +349,16 @@ func scan(t *testing.T, helpers map[site]bool) (uses []use, excluded map[string]
 		}
 		info := p.TypesInfo
 		for _, file := range p.Syntax {
+			// The excluded packages are not scanned, so nothing that ships may import one.
+			for _, imp := range file.Imports {
+				path, _ := strconv.Unquote(imp.Path.Value)
+				if path == modulePath || strings.HasPrefix(path, modulePath+"/") {
+					if why := excludedPackage(relPkg(path)); why != "" {
+						t.Errorf("%s imports %s, which the list test does not scan (%s); only tests may import it",
+							shortPos(p.Fset.Position(imp.Pos())), relPkg(path), why)
+					}
+				}
+			}
 			if ast.IsGenerated(file) {
 				continue
 			}
@@ -415,7 +449,7 @@ func classify(info *types.Info, fn *types.Func, call *ast.CallExpr, helpers map[
 		return "webpush", site{}
 	case "os":
 		recv := recvNamed(fn, path)
-		if (recv == "" && fileFuncs[name]) || (recv == "Root" && rootFuncs[name]) {
+		if (recv == "" && fileFuncs[name]) || (recv == "Root" && rootFuncs[name]) || (recv == "File" && fileMethods[name]) {
 			if name == "OpenFile" && call != nil && len(call.Args) >= 2 {
 				if tv := info.Types[call.Args[1]]; tv.Value != nil {
 					// Read-only: the access mode is O_RDONLY and nothing creates, truncates or
@@ -466,13 +500,21 @@ func TestSandboxCoversEveryOutwardSite(t *testing.T) {
 	reported := map[site]bool{}
 	for _, u := range uses {
 		e := exact[u.site]
-		if e == nil && u.kind == "file" {
+		// A package line covers the package's own uses of package os only. A use that is a site
+		// because it calls a helper (paths.Remove, fetch.Fetch, …) needs an exact line: the helper
+		// writes wherever its caller points it, a library root too.
+		if e == nil && u.kind == "file" && u.via == (site{}) {
 			e = pkgLine[u.pkg]
 		}
 		if e == nil {
 			if !reported[u.site] {
 				reported[u.site] = true
-				t.Errorf("unlisted outward site %s (first at %s): %s", u.site, shortPos(u.pos), advice)
+				if u.via != (site{}) {
+					t.Errorf("unlisted outward site %s (first at %s, calls helper %s; a package line does not cover it): %s",
+						u.site, shortPos(u.pos), u.via.fn, advice)
+				} else {
+					t.Errorf("unlisted outward site %s (first at %s): %s", u.site, shortPos(u.pos), advice)
+				}
 			}
 			continue
 		}

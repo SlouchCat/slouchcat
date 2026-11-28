@@ -118,7 +118,9 @@ func (s *Service) deliver(ctx context.Context, j *jobs.Job) error {
 	case err == nil:
 		return s.write.DeliverySent(ctx, systemq.DeliverySentParams{Now: sql.NullInt64{Int64: s.now().UnixMilli(), Valid: true}, ID: d.ID})
 	case errors.Is(err, model.ErrSandbox):
-		// The guard of sendOn or a sandboxed sender: never a failed attempt.
+		// A second layer: in sandbox mode the early return after the claim skips the delivery
+		// before anything is sent, so this case is normally unreachable. It stays for a sender that
+		// refuses on its own (sendOn's guard, a sandboxed sender): never a failed attempt.
 		return s.skipSandboxed(ctx, d.ID)
 	case errors.Is(err, errChannelOff), errors.Is(err, errNotConfigured), errors.Is(err, errNoRecipient):
 		return s.write.DeliverySkipped(ctx, systemq.DeliverySkippedParams{Reason: sql.NullString{String: err.Error(), Valid: true}, ID: d.ID})
@@ -351,14 +353,14 @@ func relayPayload(title, body, link string) []byte {
 // (requireManager), model.ErrTooManyAttempts, model.ErrNotFound (unknown channel),
 // model.ErrChannelUnavailable, model.ErrChannelDisabled (switched off, not linked or without
 // subscription), *model.SendError with model.ErrSendFailed and a generic detail (the log has the
-// cause, which may name the mail server). In sandbox mode model.ErrSandbox before anything is
-// counted or read.
+// cause, which may name the mail server). In sandbox mode model.ErrSandbox right after the
+// authorisation (requireManager), before anything is counted or read.
 func (s *Service) TestChannel(ctx context.Context, session model.Session, channel string) error {
-	if s.sandbox {
-		return model.ErrSandbox
-	}
 	if err := requireManager(session); err != nil {
 		return err
+	}
+	if s.sandbox {
+		return model.ErrSandbox
 	}
 	if s.attempt != nil {
 		if err := s.attempt(ctx); err != nil {

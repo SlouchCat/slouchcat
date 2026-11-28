@@ -187,6 +187,11 @@ func serve(cfg config.Config) int {
 	if w := cfg.BrowseRootWarning(); w != "" {
 		log.Warn(w)
 	}
+	if manifestOverridesCandidate(cfg) {
+		// Only that the address is set, not its value.
+		log.Warn("SLOUCHCAT_UPDATE_MANIFEST_URL wins over SLOUCHCAT_UPDATE_CHANNEL=candidate in development mode; the updater companion refuses this combination",
+			"update_channel", cfg.UpdateChannel, "update_manifest_url_set", true)
+	}
 	var restart atomic.Bool
 	err = serveUntilSignal(cfg, log, errRing, started, &restart)
 	again, code := afterStop(err, restart.Load())
@@ -206,9 +211,15 @@ func serve(cfg config.Config) int {
 }
 
 // checkSandbox refuses the start when the config directory carries the marker of a copy without
-// SLOUCHCAT_SANDBOX=on, and writes the WARN line of sandbox mode (concept 29 section 8.3, ADR 0057).
+// SLOUCHCAT_SANDBOX=on; in sandbox mode it makes sure the marker is there (a ratchet: the directory
+// never starts without sandbox mode again) and refuses the start when it cannot be created. Then it
+// writes the WARN line of sandbox mode (concept 29 section 8.3, ADR 0057). Only serve calls it.
 func checkSandbox(cfg config.Config, log *slog.Logger) bool {
 	if err := cfg.CheckSandboxMarker(); err != nil {
+		log.Error("refusing to start", "err", err)
+		return false
+	}
+	if err := cfg.EnsureSandboxMarker(); err != nil {
 		log.Error("refusing to start", "err", err)
 		return false
 	}
@@ -217,6 +228,12 @@ func checkSandbox(cfg config.Config, log *slog.Logger) bool {
 			"sandbox", "on")
 	}
 	return true
+}
+
+// manifestOverridesCandidate reports whether an explicit SLOUCHCAT_UPDATE_MANIFEST_URL (honoured in
+// development mode only, config.ManifestURL) replaces the manifest of the candidate channel.
+func manifestOverridesCandidate(cfg config.Config) bool {
+	return cfg.UpdateChannel == config.UpdateChannelCandidate && cfg.ManifestURL() != config.CandidateUpdateManifestURL
 }
 
 // afterStop decides how serve ends once the server stopped with err: it runs the binary again
