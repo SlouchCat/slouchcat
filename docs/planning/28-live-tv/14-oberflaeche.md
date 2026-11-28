@@ -1660,7 +1660,9 @@ Bilder in breiten Zellen.
 **F-12 Live-TV-Eintrag in der Web-Navigation.** → `20` E-28-16; **entschieden am 28. November 2026: (B)**,
 abweichend von Vorgabe und Empfehlung (A): ein Eintrag im Band «Meine Medien» der Seitenleiste wie Webradio
 **und** zusätzlich ein Eintrag oben neben Start und Suche, beides nur bei wirksamem Recht (`03` DR-23; 1.1,
-LS-20). Verworfen ist (A), der Eintrag nur in «Meine Medien».
+LS-20). Verworfen ist (A), der Eintrag nur in «Meine Medien». **Festlegung des Koordinators beim Nachzug, von Marco zu
+bestätigen (`20` NF-7):** Der obere Eintrag hängt nur am Recht; blendet der Administrator Live-TV im Band «Meine
+Medien» aus (LA-26), bleibt der obere Eintrag stehen.
 
 **F-23 Zusätzliche Felder für Serien- und wiederkehrende Aufnahmen.** → `20` E-28-53; **entschieden am
 28. November 2026: (B)**, abweichend von der früheren Vorgabe (A) (Sammelantwort, wie empfohlen). Der Auftrag
