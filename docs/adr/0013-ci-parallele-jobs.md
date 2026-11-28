@@ -426,3 +426,145 @@ Laufs.
   gegen deren geänderte Schnittstelle übersetzt actionlint nicht.
 - `.github/actions/android-sdk` ersetzt die Wrapper-Prüfung und den JDK-/SDK-Schritt, die drei Jobs
   je einmal trugen. Eingaben und Matrixwerte erreichen die Skripte über `env:`.
+
+## Nachtrag vom 28. November 2026, Welle 2: e2e-Dauern aufgefrischt, Web-Job in zwei Hälften
+
+**Anlass:** `docs/perf/ci-optimierungsplan.md`, Welle 2 (M4, M5), von Marco am 28. November 2026
+freigegeben. Messläufe auf einem Wegwerf-Zweig ohne PR: `docs/perf/ci.md`, Abschnitt 10.
+
+### e2e: Dauertabelle (M4 a)
+
+- `web/e2e/durations.json` stammte aus zwei Läufen vom 3. November (vor der Firefox-Auswahl, den
+  kürzeren Wartezeiten und 34 der 106 heutigen Spec-Dateien). Neu aus drei grünen PR-Läufen seit dem
+  26. November: 806 Tests, sechs Shards planen auf 588 bis 590 s.
+- `task web:e2e:durations` formatiert die Tabelle jetzt mit prettier. Die von `durations.mjs`
+  geschriebene Form hätte `web:lint` rot gemacht (im Messlauf gesehen).
+
+### Sieben e2e-Shards statt sechs (M4 b, Marcos Entscheid vom 28. November 2026)
+
+- Gemessen auf dem Runner mit der neuen Tabelle, 6 bis 9 Shards je viermal (`docs/perf/ci.md`,
+  Abschnitt 10; bei 6 Shards nur drei vollständige Durchgänge). Längster Shard im Median: 6 → 12,5 min,
+  7 → 10,1, 8 → 10,0, 9 → 8,8; Runner-Minuten der e2e-Jobs je Lauf 69, 69, 74, 77.
+- **Entscheid: sieben.** Fast der ganze Gewinn von acht Shards (−2,4 statt −2,5 min) ohne messbar
+  mehr Runner-Minuten (69 wie bei sechs; acht kosten 5 mehr). Neun wären am schnellsten (−3,7 min),
+  kosten aber 8 Runner-Minuten mehr je Lauf; Marco wählte am 28. November 2026 sieben. Die Annahme
+  vom 3. November, ab etwa acht Shards wachse der feste Anteil schneller als der geteilte schrumpfe,
+  bestätigt sich für die Dauer **nicht** (neun sind am schnellsten), wohl aber für die
+  Runner-Minuten: Jeder Shard zahlt rund 2,5 min fest.
+- `ci.yml` (Matrix 1 bis 7) und `CI_E2E_SHARDS` in `web/Taskfile.yml` nennen dieselbe Zahl;
+  `task web:e2e:shards:check` prüft den Plan mit sieben Shards: 806 Tests, jeder in genau einem.
+
+### Web-Job in zwei Hälften (M5)
+
+- Wie `android` seit dem 26. November eine Matrix: `web (generators, linters)` führt
+  `task ci:web:lint` aus, `web (unit tests)` `task ci:web:test`. `task ci:web` ist genau beides, also
+  bleibt `task ci` gleich (dieser ADR: CI ruft nur Teile von `task ci`).
+- Grund: Linter (126 bis 214 s) und Vitest (239 bis 412 s) liefen nacheinander, und ein roter Linter
+  verdeckte das Ergebnis von Vitest. Gemessen getrennt: Lint-Hälfte 3,3 min (zwei vollständige
+  Durchgänge), Test-Hälfte 4,9 bis 7,8 min, bisher der ganze Job im Median 7,8 min. Die Lint-Hälfte
+  ist weiter **ein** Schritt: Ein roter Generator-Abgleich verdeckt dort noch die Linter.
+- `server (generators, linters)` führt `server:gen`, `server:gen:check` und `server:lint` als drei
+  Schritte aus; die zwei späteren laufen auch nach einem roten Vorgänger, aber nicht nach einem roten
+  `server:gen` (halb erzeugter Code gäbe nur Folgefehler).
+
+## Nachtrag vom 28. November 2026, Welle 3: Cache-Haushalt, Release-Härtung
+
+**Anlass:** Marcos Auftrag vom 28. November 2026, den Rest des Plans selbständig umzusetzen
+(`docs/perf/ci-optimierungsplan.md`, M6 und H2). Messwerte: `docs/perf/ci.md`, Abschnitt 11.
+
+### Weniger Cache-Einträge je Push auf main (M6)
+
+- **Befund:** Die Caches des Repos stehen dauernd an der Grenze von 10 GB, und GitHub verdrängt dann,
+  was am längsten nicht benutzt wurde. Jeder Push auf `main` legte acht neue `go-race`-Einträge an
+  (rund 1,6 GB, Schlüssel mit Lauf-ID) und zwei `gradle-build`-Einträge (rund 1,7 GB). Am
+  28. November waren die apt-Caches von `server` und `android-e2e`, zuletzt um 08:56 benutzt, um
+  10:32 weg; jeder Server-Job lud danach 63 MB und installierte 87 Pakete neu, bis ein main-Lauf um
+  15:44 sie wieder speicherte. In PR-Läufen scheitert das Speichern ohnehin am Wettlauf der acht
+  Gruppen («Unable to reserve cache … another job may be creating this»).
+- **Entscheid:** `go-race` hat einen Eintrag **je Tag** und Gruppe (Datum UTC im Schlüssel). Ein
+  Cache desselben Tages übersetzt nur, was seit dem Speichern geändert wurde. `gradle-build` bleibt bei
+  einem Eintrag je Push: Ein veralteter Build-Cache machte die Android-Jobs am 26. November drei- bis
+  viermal langsamer.
+- Der Gradle-Abhängigkeits-Cache (`gradle-deps-…`, vorher `gradle-…`, 2,3 GB) trägt den Build-Cache
+  nicht mehr mit, der darin eine veraltete Kopie seines ersten Laufs war; der Build-Cache hat seinen
+  eigenen Cache. Er wird nur noch auf `main` gespeichert, nur wenn sein Schlüssel fehlte, und vor dem
+  Speichern wird `build-cache-1` gelöscht. Ein Ausschlussmuster (`!…/build-cache-1`) wirkt dafür
+  nicht: `actions/cache` gibt `~/.gradle/caches` als ein Verzeichnis an tar (Review vom 28. November
+  2026). Die Pfadliste bleibt gleich, damit der alte Eintrag als Rückfallebene gefunden wird (die
+  Cache-Version ist ein Hash der Pfadliste). Bisher speicherte jeder PR, der eine Build-Datei änderte,
+  eine eigene Kopie von rund 2,5 GB.
+- `go-race` speichert nur, wenn der Eintrag des Tages fehlte.
+- `android-contract` liest die Caches des Jobs `android` mit (wie der Emulator-Job), statt eine eigene
+  Kopie (`gradle-e2e-…`, 0,5 GB) zu halten; beide lesen zusätzlich den Debug-Build-Cache von `main`.
+
+### Release-Workflows (H2)
+
+- `release.yml`: keine Rechte auf Workflow-Ebene, der Job nennt seine eigenen; der Checkout hinterlegt
+  kein Token; Tag, Version, Image-Namen und Digests erreichen Manifest und `gh release` über `env:`.
+- `release.yml` und `release-relay.yml` prüfen wie `release-android.yml`, dass der getaggte Commit in
+  `main` oder einem Zweig `release/*` liegt (Backports), jeweils im ersten Job. Geprüft: `v1.44.1` besteht, ein Commit ausserhalb
+  jedes Zweigs scheitert. Gegen einen Tag, der nicht sein soll, schützt das Tag-Ruleset (H1, Marco);
+  diese Prüfung fängt das Versehen.
+- **Release-Images ohne Build-Cache** (`no-cache: true`): Code, der in einem CI-Lauf auf `main` läuft
+  (eine Entwicklungsabhängigkeit etwa), könnte Cache-Einträge schreiben, die der Release ins
+  veröffentlichte Image übernähme (Sicherheitsprüfung, B-5). Gemessen auf dem Runner: 3,5 bis 4,0 min
+  statt 2,3 bis 2,5 min je Release.
+
+## Nachtrag vom 28. November 2026: Pull Requests prüfen, was ihre Änderung erreichen kann (M9)
+
+**Anlass:** Marcos Auftrag vom 28. November 2026, den Rest des Plans selbständig umzusetzen
+(`docs/perf/ci-optimierungsplan.md`, M9). Gemessen an 185 gemergten PRs seit dem 29. Oktober: 29 %
+reine Doku (übersprang schon vorher alles), 9 % nur Deploy-Dateien, 6 % nur Android; Server- und
+Web-Änderungen brauchen immer den e2e-Pfad.
+
+- **Entscheid:** Der Job `changes` ordnet die Pfade eines PR mit `.github/scripts/affected-jobs.sh`
+  sieben Jobgruppen zu (`server`, `relay`, `android`, `android_server`, `web`, `e2e`, `image`),
+  transitiv: Generatoren (`api/openapi.yaml`, `web/src/locales`, `packages/design-tokens`), über
+  Modulgrenzen gelesene Testdaten und die Binaries, die die e2e-Suite und die Android-Vertragsjobs
+  starten. Ein Job läuft, wenn seine Gruppe betroffen ist.
+- **Sicherer Ausfall:** Unbekannte Pfade, die Workflows und ihre Skripte, Taskfiles,
+  `.tool-versions` und die Lock-Dateien lösen alles aus. Ein Push auf `main`, der Wochenlauf und ein
+  Lauf von Hand prüfen immer alles.
+- **Gate:** «skipped» ist grün, wenn `changes` erfolgreich war und eine der drei Antworten gab: nur
+  Doku, schon geprüft, oder (neu) «Gruppe nicht betroffen». Jedes andere «skipped» bleibt rot.
+- **Volle Regression:** Der Merge eines gefilterten PR wird nie übernommen, denn `already-tested.sh`
+  nimmt keinen übersprungenen Job als Beleg. `main` prüft den gemergten Inhalt also voll. Ein Bruch
+  über eine Kante, die die Karte nicht kennt, zeigt sich dort, nicht vorher; es gibt keinen
+  automatischen Revert.
+- **Die Karte gegen den Code:** `.github/scripts/affected-jobs.test.sh` hält die Karte in 42 Fällen
+  fest und gegen alle 164 Lesezugriffe über Modulgrenzen, die eine Suche heute findet: relative Pfade
+  aus einem Modul hinaus in Go, Kotlin, Gradle, TypeScript, JavaScript, Shell und den Taskfiles,
+  `filepath.Join("..", …)`, die Muster `$(cd ../x && pwd)/datei` und `go -C ../server tool`,
+  Pfadtexte in Dateien, die die Wurzel des Repos berechnen (`logoMark.test.ts`,
+  `scripts/i18n/lib.ts`, die Gradle-Datei der Texte, `StringsGeneratorTest`), und die Quellen von
+  `COPY` in den Dockerfiles.
+  - Je Fund ordnet der Test der lesenden Datei ihre Jobgruppen zu, auch über eine Stufe: Startet eine
+    Datei eine andere (`scripts/android-helpers.sh` den Radio-Mock), erbt die gestartete deren
+    Gruppen. Eine lesende Datei ohne bekannte Gruppe macht den Test rot.
+  - Liest jemand einen ganzen Ordner (`COPY web/`), prüft der Test auch jede engere Zeile der Karte
+    darunter: Eine neue Zeile `web/src/features/admin/*) add web` ohne `image` fiele auf.
+  - Zehn Anker, je ein bekannter Fund pro Suchform, halten die Suche selbst: Verliert sie eine Form
+    (Tippfehler im Muster, Fehler von `git grep`), wird der Test rot, statt mit weniger Funden grün
+    zu bleiben.
+  - Er läuft auf jedem PR im Job `changes` selbst (Bash und `git grep`, rund fünf Sekunden): Ein PR,
+    der einen neuen Lesezugriff einführt, den die Karte nicht abdeckt, macht das Gate rot, bevor er
+    einen nötigen Job überspringt.
+  - Mutationen belegen es: Fehlt eine der Kanten (Launcher-Icons → web, Mock-Server →
+    android_server, App-Icon → android, LICENSE → relay, relay → android_server, Store-Grafiken →
+    web), kommt eine zu enge Zeile unter einem gelesenen Ordner dazu oder fällt eine Suchform aus,
+    meldet der Test es.
+- **Gate und Bedingung passen zusammen:** `ciworkflows` (`task ci:workflows`) prüft, dass ein Job,
+  der nur für seine Gruppe läuft (`run_<gruppe>` in `if:`), im Gate genau dieselbe Gruppe nennt, dass
+  das Gate die Gruppe aus der gleichnamigen Ausgabe von `changes` liest, dass diese Ausgabe aus der
+  gleichnamigen Antwort des Schritts stammt, dass ein dritter Wert in der Gate-Zeile nur
+  `"$RUN_<GRUPPE>"` sein darf und dass ein Job ohne Gruppe kein Flag trägt.
+- **Doku enger gefasst:** `docs-only.sh` zählt Markdown in `server/`, `relay/`, `android/`,
+  `testdata/`, `scripts/` und `api/` nicht mehr als Doku, ebenso `docs/store/grafiken/` (der
+  Logo-Test liest sie). Release-Notes (`release-notes*.txt`) gelten nur noch auf der obersten Ebene
+  und unter `docs/` als Doku.
+- Restrisiko, benannt: Die Suche sieht keinen Pfad, der aus Variablen in anderer Form zusammengesetzt
+  wird, keinen, den ein Werkzeug aus seiner eigenen Konfiguration liest, und keinen Import zwischen
+  Dateien desselben Moduls (der Seerr-Mock importiert den Arr-Mock; die Karte nimmt deshalb alle
+  `web/e2e/*-server.mjs`). Ein Taskfile hat eine Gruppe, nicht eine je Task. Das deckt nur der volle
+  Lauf auf `main` auf. Wer einen solchen Lesezugriff über Modulgrenzen schreibt, trägt ihn in
+  `affected-jobs.sh` und in die Tabelle des Tests ein.
