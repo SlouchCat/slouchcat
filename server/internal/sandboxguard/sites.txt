@@ -1,0 +1,114 @@
+# The checked list of outward sites (concept 29 section 8.4 guard 2, ADR 0057); see doc.go.
+#
+# <kind>  <package>  <function>  <class>  [<guard tests>]  <reason>
+#
+# Kinds: http (non-GET request), smtp, webpush, file (creates, changes or removes in the file
+# system). Classes: blocked (with the TestSandbox… tests that prove it), reads, inside, helper.
+
+# --- http ------------------------------------------------------------------------------------------
+
+http  internal/seerr  (Session).exchange  blocked  TestSandboxSeerrRefusesWrites,TestSandboxSeerrUnknownWriteFailsClosed,TestSandboxCallClassCoversEveryCall  every Seerr call passes here; refusedInSandbox refuses every non-GET call that callClass does not mark as reading (CSRFProtection is the one reading POST)
+http  internal/arr  (*Client).exchange  blocked  TestSandboxArrRefusesWrites,TestSandboxArrUnknownWriteFailsClosed,TestSandboxCallClassCoversEveryCall  every Radarr and Sonarr call passes here; refusedInSandbox refuses EnsureTag, AttachTag and every unknown non-GET call
+http  internal/notify/telegram  (*Client).call  blocked  TestSandboxSendersRefuse,TestSandboxTelegramNoPollNoLink,TestSandboxDeliveriesSkipped  the one POST of the Bot API client (getMe, sendMessage, getUpdates); notify wraps the client in sandboxTelegram, which refuses SendMessage and GetUpdates, and the named guards refuse first; only the token check getMe passes, it reads (paper 8.1)
+http  internal/metadata  (*tvdbProvider).bearer  reads  TVDB login: POST /login with the key returns a bearer token and changes nothing (paper 8.1, allowed)
+http  internal/metadata  (*aniListProvider).Media  reads  AniList GraphQL query of one title; the query document holds no mutation (paper 8.1, allowed)
+http  internal/radio  (*Service).wikidataPost  reads  Wikidata SPARQL query sent as a POST form because of its length; the query service only reads (paper 8.1, allowed)
+http  internal/admin  (*Service).callUpdater  inside  the request to the updater companion on the internal Docker network (status, install); stays inside the installation (paper 8.2: update and updater remain)
+
+# --- smtp ------------------------------------------------------------------------------------------
+
+smtp  internal/notify/email  (Sender).deliver  blocked  TestSandboxSendersRefuse,TestSandboxDeliveriesSkipped,TestSandboxTestMessagesRefused  the SMTP send; reached only through notify, whose mailer is sandboxMailer in sandbox mode (refuses every mail) behind the guards of deliver, sendOn, TestChannel and SendTestEmail
+smtp  internal/notify/email  (Sender).auth  blocked  TestSandboxSendersRefuse,TestSandboxDeliveriesSkipped,TestSandboxTestMessagesRefused  the SMTP login of deliver; never reached in sandbox mode for the same reason
+
+# --- webpush ---------------------------------------------------------------------------------------
+
+webpush  internal/notify/push  (Sender).Send  blocked  TestSandboxSendersRefuse,TestSandboxDeliveriesSkipped,TestSandboxPushKeepsSubscriptions  the Web Push send to browsers and, through the push relay, to the phone app; reached only through notify, whose pusher is sandboxPusher in sandbox mode behind the guards of deliver and sendOn
+webpush  internal/notify/push  GenerateVAPID  inside  generates the server's VAPID key pair locally; sends nothing
+
+# --- file: helpers (every caller below is a site of its own) ---------------------------------------
+
+file  internal/paths  remove  helper  removes the file rel below the root its caller passes
+file  internal/paths  Remove  helper  removes the file rel below the root its caller passes (through remove)
+file  internal/paths  RemoveExpected  helper  removes the file rel below the root its caller passes when its identity matches (through remove)
+file  internal/paths  RemoveEmptyDir  helper  removes the empty directory rel below the root its caller passes
+file  internal/fetch  Fetch  helper  downloads into the part file below the root its caller passes, then renames it into place
+file  internal/fetch  complete  helper  renames the part file to the final name below the caller's root and drops the validator
+
+# --- file: library (handles library roots, listed function by function) ----------------------------
+
+# The podcast download: reached only from handlePodcastDownload (podcastDownload), which returns
+# model.ErrSandbox first in sandbox mode, so the run ends skipped and nothing is written.
+file  internal/library  (*Service).makePodcastFolder  blocked  TestSandboxPodcastDownloadWritesNothing  creates the podcast's folder in the podcast root; only in the download, guarded in handlePodcastDownload
+file  internal/library  (*Service).writePodcastMetadata  blocked  TestSandboxPodcastDownloadWritesNothing  writes the podcast's metadata file into its folder; only in the download, guarded in handlePodcastDownload
+file  internal/library  (*Service).checkPodcastEpisode  blocked  TestSandboxPodcastDownloadWritesNothing  tagged copy and file mode of a loaded episode in the podcast folder; only in the download, guarded in handlePodcastDownload
+file  internal/library  (*Service).tagPodcastAudio  blocked  TestSandboxPodcastDownloadWritesNothing  writes the tagged copy of an episode into the podcast folder; only in the download, guarded in handlePodcastDownload
+file  internal/library  (*Service).enterPodcastFile  blocked  TestSandboxPodcastDownloadWritesNothing  hard-links a loaded episode under its final name in the podcast folder; only in the download, guarded in handlePodcastDownload
+file  internal/library  (podcastOwnNames).remove  blocked  TestSandboxPodcastDownloadWritesNothing  removes the download's own temporary files in the podcast folder; only in the download, guarded in handlePodcastDownload
+file  internal/library  podcastWriteProbe  blocked  TestSandboxPodcastDownloadWritesNothing  the download's write probe in the podcast folder; only in the download, guarded in handlePodcastDownload
+file  internal/library  (*Service).fetchPodcastCover  blocked  TestSandboxPodcastDownloadWritesNothing  loads the podcast's cover into its folder (fetch.Fetch); only in the download, guarded in handlePodcastDownload
+file  internal/library  (*Service).loadPodcastEpisode  blocked  TestSandboxPodcastDownloadWritesNothing  loads an episode into the podcast folder (fetch.Fetch); only in the download, guarded in handlePodcastDownload
+file  internal/library  (*Service).linkFile  blocked  TestSandboxPodcastDownloadWritesNothing  hard link in a podcast root; called by the download (guarded in handlePodcastDownload) and by podcastWriteTest (guarded in CheckPodcastFolder)
+# The podcast folder check writes its probe only when not in sandbox mode (CheckPodcastFolder).
+file  internal/library  (*Service).podcastWriteTest  blocked  TestSandboxPodcastDownloadWritesNothing,TestSandboxLibraryRefusedAtTheAPI  the write test of the folder check in a podcast root; CheckPodcastFolder returns read_only before it in sandbox mode
+# The leftovers sweep returns before it looks at a root in sandbox mode.
+file  internal/library  (*Service).sweepPodcastLeftovers  blocked  TestSandboxPodcastLeftoversKept  removes old .slouchcat-* files in podcast folders; returns at once in sandbox mode
+# Delete with files (delete_files.go): DeleteItem refuses mode files first in sandbox mode, and
+# the two removing functions are a hard stop of their own.
+file  internal/library  (*Service).removeFile  blocked  TestSandboxDeleteFilesRefused,TestSandboxRemoveHelpersDeleteNothing,TestSandboxLibraryRefusedAtTheAPI  removes a media file or companion in a library root (paths.Remove, paths.RemoveExpected); returns model.ErrSandbox first in sandbox mode
+file  internal/library  (*Service).removeEmptyFolders  blocked  TestSandboxDeleteFilesRefused,TestSandboxRemoveHelpersDeleteNothing,TestSandboxLibraryRefusedAtTheAPI  removes the emptied folders in a library root (paths.RemoveEmptyDir); returns at once in sandbox mode
+# Trickplay and chapter images: below the cache root only (paths.NewRoot(s.cacheDir)).
+file  internal/library  keepTrickplaySession  inside  moves a trickplay set within the cache root (TrickplayDir, TrickplaySessionDir)
+file  internal/library  removeTrickplaySet  inside  removes a trickplay set below the cache root
+file  internal/library  (*Service).sweepTrickplayTemp  inside  removes old temporary trickplay files below the cache root
+file  internal/library  (*trickplayRun).place  inside  places a finished trickplay set below the cache root
+file  internal/library  (*trickplayRun).writeFile  inside  writes a file of a trickplay set below the cache root
+file  internal/library  (*trickplayRun).store  inside  renames a file into a trickplay set below the cache root
+file  internal/library  (*trickplayRun).manifest  inside  removes an incomplete trickplay set below the cache root
+file  internal/library  (*trickplayRun).sheets  inside  replaces an old trickplay set below the cache root
+file  internal/library  (*trickplayRun).sheet  inside  writes and removes a sheet of a trickplay set below the cache root
+file  internal/library  (*Service).handleChapterImages  inside  creates the chapter image folder below the cache root
+file  internal/library  (*Service).grabChapter  inside  writes and removes a chapter image below the cache root
+file  internal/library  (*Service).sweepChapterImages  inside  removes chapter images below the cache root
+
+# --- file: metadata (reads library folders, so listed function by function; writes only the cache)
+
+file  internal/metadata  (*animeLists).ensure  inside  creates the anime lists folder below the cache root
+file  internal/metadata  (*animeLists).download  inside  writes and touches the anime lists file below the cache root
+file  internal/metadata  (*Service).processKind  inside  writes an item's images below <cache>/images
+file  internal/metadata  (*Service).storeDerived  inside  renames scaled images into <cache>/images
+file  internal/metadata  (*Service).dropScaled  inside  removes temporary scaled images below <cache>/images
+file  internal/metadata  (*Service).removeFile  inside  removes a replaced image below <cache>/images
+file  internal/metadata  writeFile  inside  writes a temporary image file below the cache root its callers open (the cache only)
+file  internal/metadata  (*Service).UploadItemImage  inside  stores an uploaded item image below <cache>/images
+file  internal/metadata  (*Service).PurgeEpisodeImagesOnce  inside  removes episode image folders below <cache>/images
+file  internal/metadata  (*Service).removeImageFolder  inside  removes an orphaned image folder below <cache>/images
+file  internal/metadata  (*Service).fetchGenreBackdrop  inside  creates the genre image folder below the cache root
+file  internal/metadata  (*Service).processSubject  inside  removes old people images below the cache root
+file  internal/metadata  (*Service).removeSubjectDir  inside  removes a person's image folder below the cache root
+file  internal/metadata  (*Service).storeSubjectFiles  inside  writes people images below the cache root
+file  internal/metadata  (*Service).scaleExternal  inside  writes images of external titles below the cache root
+file  internal/metadata  (*Service).removeExternalFiles  inside  removes images of external titles below the cache root
+
+# --- file: other packages that handle no library root for writing ----------------------------------
+
+file  internal/admin  (*Service).CreateBackup  inside  creates <config>/backups
+file  internal/admin  (*Service).DeleteBackup  inside  deletes a backup and its key file in <config>/backups
+file  internal/admin  (*Service).restore  inside  cleans <config>/restore before a restore
+file  internal/admin  (*Service).tempDir  inside  creates a temporary directory below <config>/tmp
+file  internal/admin  (*Service).removeAll  inside  removes a temporary directory below <config>/tmp
+file  internal/admin  writeArchive  inside  writes a backup archive into <config>/tmp
+file  internal/admin  writeNewFile  inside  writes an extracted backup file into <config>/restore
+file  internal/playback  writeAtomic  inside  writes converted subtitles below <cache>/subtitles
+file  internal/playback  (*Service).removeSubtitles  inside  removes the cached subtitles of a playback below <cache>/subtitles
+file  cmd/slouchcat  serveUntilSignal  inside  creates the config and cache directories at start
+file  cmd/slouchcat  newBenchEnv  inside  benchmark subcommand scanbench: builds its own environment in a new temporary directory
+file  cmd/slouchcat  (*benchEnv).close  inside  benchmark subcommand scanbench: removes its own temporary directory
+file  cmd/slouchcat  runHLSBench  inside  benchmark subcommand hlsbench: works in a new temporary directory
+file  cmd/slouchcat  runWatchbench  inside  benchmark subcommand watchbench, started by hand by an operator: writes and removes one probe file of its own name in the directory named on its command line; the running server never calls it
+file  internal/store  *  inside  the database, its migration backups (VACUUM INTO), the backup before a library delete and the staged restore, all in the config directory
+file  internal/secrets  *  inside  the secret key file in the config directory
+file  internal/transcode  *  inside  ffmpeg work directories below the cache (sessions, segments, offline downloads, the tag copy's temporary directory) and /proc/<pid>/oom_score_adj; a file in a library root is opened by the caller and handed over as an io.Writer
+file  internal/offline  *  inside  the offline packages below the cache root (copies, trickplay copies, fetched enclosures, removal of evicted packages)
+file  internal/radio  *  inside  radio buffers in the radio directory and logos and covers below <cache>/images/radio
+file  internal/updater  *  inside  the JSON files of the folder shared with the updater companion (paper 8.2)
+file  cmd/updater  *  inside  the updater companion: its token, its deploy folder (.env backups and restores) and its own files (paper 8.2)

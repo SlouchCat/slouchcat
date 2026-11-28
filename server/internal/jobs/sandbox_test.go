@@ -12,7 +12,7 @@ import (
 
 // Concept 29 8.1, ADR 0057: a job that sandbox mode refuses ends skipped, not failed: done, no
 // retry, no error recorded and no failure hook.
-func TestWorkerSandboxErrorSkipsJob(t *testing.T) {
+func TestSandboxWorkerErrorSkipsJob(t *testing.T) {
 	q, _ := newTestQueue(t)
 	w := NewWorker(q, "w1", discard)
 	var calls atomic.Int32
