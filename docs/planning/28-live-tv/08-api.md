@@ -285,7 +285,7 @@ Der Startpuffer liegt immer im Arbeitsspeicher (E-28-10 (b), `18` D-3).
 | `getDashboard` | Block `live` (Zustand, Zuschauer, laufende Aufnahmen, gestörte Sender) | LA-20 | 1a |
 | `listJobRuns` | neue Jobarten `livetv.*` in einer neuen Gruppe | LA-23 | 1b, 2, 5, 6 |
 | `getWatchReport` | zählt Live-TV-Schauzeit mit, ohne Sender | – | 1a |
-| `setProfilePin`, `removeProfilePin` | ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil bekommt `profile_pin_changed` («PIN geändert») in seiner Glocke (LTV-009.15, `12` SM-57; E-28-63 (b), `07` 3.11, 10.6); Anfrage und Antwort unverändert | LS-21 | 5 |
+| `setProfilePin`, `removeProfilePin` | ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung; die nächste `scoped`-Anfrage dieser Sitzungen bekommt das bestehende 403 `profile_required`; Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), und das Profil bekommt `profile_pin_changed` («PIN geändert») in seiner Glocke (LTV-009.15, `12` SM-57; E-28-63 (b), `07` 3.11, 10.6); Anfrage und Antwort unverändert | LS-21 | 5 |
 | `installUpdate` | neuer Parameter `confirmLiveRecordings`; ohne ihn bei laufenden oder in 15 Minuten beginnenden Aufnahmen 409 `live_recordings_running` (E-28-48 (a), 14.8) | LA-27 | 5 |
 | `PlaybackCapabilities` (Schema) | Videocodec `mpeg2video`, Toncodecs `mp2`, `aac_latm`, Feld `interlacedOk`, Untertitel `dvb_subtitle`, `dvb_teletext` (`04` 7.1) | LS-07 | 1a |
 
@@ -1461,7 +1461,9 @@ LiveStorage:
   Sender ohne Zuordnung, `15` LA-11). `searchLiveEpgChannels`: `q` (mindestens 2 Zeichen), `limit` bis 50.
   `testLiveEpgSource` liest höchstens die ersten 5 MiB und meldet Format, Kompression, Kanäle, Zeitraum und
   erkannte Zeitzone (`09` 2.4 Vorschau «laut dieser Quelle läuft jetzt …»). EPG-Quellen haben keine eigenen
-  Kopfzeilen (W-27). **Feste Ziele im Heimnetz** (LTV-Q-10.66; entschieden am 28. November 2026, E-28-25 (a); Stufe H):
+  Kopfzeilen (W-27). **Feste Ziele im Heimnetz** (LTV-Q-10.66; entschieden am 28. November 2026, E-28-25 (a); die Form, also Spalte,
+  API-Feld und Schema, steht in Stufe 2 fest; die Funktion und ihre Abnahme kommen in Stufe H, mit ihr das Feld im
+  Vertrag, nur hinzufügend):
   `listLiveEpgSources` liefert je Quelle `localTargets: [LiveNetTarget]`, `createLiveEpgSource` und
   `updateLiveEpgSource` nehmen `localTargets: [LiveNetTargetWrite]` an (Auflösung über `resolveLiveNetTarget`);
   dieselben Regeln wie bei Senderquellen, nie Loopback oder der Server selbst. Eine Adresse im Heimnetz ohne
@@ -1713,7 +1715,7 @@ Der Client rechnet nur Darstellung: Tagesgrenzen in seiner Zeitzone, Breite der 
 | Verwaltung `/admin/live/…` | ja | – | – (Bearer nie `admin`, gebaut: `server/internal/model/model.go:310-334`) |
 
 Alle drei Clients kommen in jeder Stufe (entschieden am 28. November 2026, E-28-01 (c), `03` F-6); die
-App-Ausgaben dürfen kurz nach dem Server-Release folgen, gehören aber zur Abnahme der Stufe. Der Vertrag nennt
+App-Ausgaben dürfen kurz nach dem Server-Release folgen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), gehören aber zur Abnahme der Stufe. Der Vertrag nennt
 `[app, tv]` ab der ersten Stufe jeder Operation, und `TestXClientsCompatibility` gilt für diese Operationen ab
 dann (`docs/dev/VERTRAEGLICHKEIT.md`).
 
@@ -2012,7 +2014,7 @@ freigegeben» und «Baufreigabe» stehen weiter aus.
 | E-28-43 (B) | Termine (`view=upcoming`) und Regeln (`listLiveRecordingRules?profileId=`, `getLiveRecordingRule`) eines Profils mit Altersgrenze für das Hauptprofil nur lesend; `LiveRule.ownedByOtherProfile`; `listProfileLiveRecordings` mit `scheduled` und `rules`; Glocke `live_recording_deleted` (2.4, 2.5, 3.5, 3.6, 3.10, 6, 9.2) |
 | E-28-53 (B) | `LiveRuleCreate` und `LiveRule`: `weekdays` auch für Serien, `windowFrom`, `windowTo`, `firstRunOnly`; `LiveRule.firstRunDetectable` (3.6, 6, 9.2) |
 | E-28-25 (a) | feste Ziele für EPG-Quellen: `localTargets` an `listLiveEpgSources`, `createLiveEpgSource`, `updateLiveEpgSource`; `resolveLiveNetTarget` für beide Arten (2.8, 2.10, 3.7, 3.9) |
-| E-28-63 (b) | `setProfilePin`, `removeProfilePin` erweitert (Sitzungen enden, Glocke `profile_pin_changed`) (2.12, 3.10) |
+| E-28-63 (b) | `setProfilePin`, `removeProfilePin` erweitert (Sitzungen enden, das heisst nach Review 8 die Profilwahl endet, nicht die Anmeldung; Glocke `profile_pin_changed`) (2.12, 3.10) |
 | E-28-69 (a) | `LiveSourceRuntime` bleibt flüchtig; O-8 entschieden (3.9, 9.4) |
 | E-28-04, -17, -19, -35, -37, -45, -47, -48, -51, -52 | nur als entschieden gekennzeichnet |
 
@@ -2020,3 +2022,8 @@ freigegeben» und «Baufreigabe» stehen weiter aus.
 Operationen: **22** (Fassung 3: 20; neu `setProfilePin` und `removeProfilePin`). Keine neue Operation braucht
 `x-visibility` neu: Die Zuschauer-Operationen bleiben `scoped` mit `x-clients: [app, tv]`, die erweiterten
 PIN-Operationen behalten ihre Stufe und ihre `x-clients` aus dem Bestand.
+
+**Nach Review 8** (`anhang/reviews/review-8-nachzug-antworten.md`): `setProfilePin`, `removeProfilePin`: es endet die Profilwahl,
+nicht die Anmeldung (bestehendes 403 `profile_required`), als «Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen»
+(RN-06); feste Ziele der EPG-Quellen: Form in Stufe 2, Funktion und Feld im Vertrag in Stufe H (RN-03); «App-Ausgaben
+dürfen kurz nach dem Server-Release folgen» als Festlegung gekennzeichnet (RN-10). Zählung unverändert.

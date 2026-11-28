@@ -515,8 +515,9 @@ mit einem Port**; ein kleines Netz (höchstens /28 bei IPv4, /124 bei IPv6, also
 EPG-Quellen** dürfen feste Ziele im Heimnetz haben (LTV-Q-10.66; entschieden am 28. November 2026, E-28-25 (a), `09` F-4): Ein
 Eintrag gehört genau einer Senderquelle (`source_id`) **oder** einer EPG-Quelle (`epg_source_id`); dieselben
 Regeln gelten für beide (Einzeladresse mit Port, nie Loopback oder der Server selbst; Ausnahme A-3 auf EPG-Quellen
-erweitert). Die Form steht vor Stufe 2 fest, damit `live_epg_sources` keinen Neubau braucht; angelegt wird die
-Tabelle mit beiden Besitzerspalten in Stufe H, wo das Heimnetz gebaut wird (RD-30 damit beantwortet).
+erweitert). Die Form (Spalte, API-Feld, Schema) steht in Stufe 2 fest; die Funktion (Abruf einer EPG-Quelle im Heimnetz) und ihre Abnahme kommen in Stufe H (E-28-25 (a)). Festlegen heisst: Stufe 2 baut nichts, was dieser Form widerspricht, und
+`live_epg_sources` braucht später keinen Neubau; angelegt wird die Tabelle mit beiden Besitzerspalten mit der
+Funktion in Stufe H, wo das Heimnetz gebaut wird (RD-30 damit beantwortet).
 
 ```sql
 -- Entwurf, keine Migration
@@ -868,8 +869,9 @@ verhindert ein Löschen ohne diesen Schritt; die CHECK-Regel in `live_channels` 
 
 Übernommen aus `09` 13.1 mit drei Änderungen: Zeiten in Millisekunden (W-12), verschlüsselte Adresse als
 `TEXT` (W-13), Heimnetz über `live_net_targets` statt `allow_local` (W-4). Stufe 2. Feste Ziele im Heimnetz
-einer EPG-Quelle stehen in `live_net_targets.epg_source_id` (3.2; E-28-25 (a)) und kommen in Stufe H; die Tabelle
-hier braucht dafür keine Spalte. Löschen einer EPG-Quelle nimmt ihre Ziele mit.
+einer EPG-Quelle stehen in `live_net_targets.epg_source_id` (3.2; E-28-25 (a)). Ihre Form steht in Stufe 2 fest;
+die Funktion und ihre Abnahme kommen in Stufe H, mit ihr auch die Tabelle (11.2). Die Tabelle hier braucht dafür
+keine Spalte. Löschen einer EPG-Quelle nimmt ihre Ziele mit.
 
 ```sql
 -- Entwurf, keine Migration
@@ -1621,7 +1623,7 @@ damit beantwortet):
   `live_detail` nennt Titel, Sender und Zeit (das Profil sieht seine eigenen Titel) und «vom Hauptprofil
   gelöscht». Nicht über externe Kanäle.
 - `profile_pin_changed` (LTV-009.15, `12` SM-57; E-28-63 (b), `12` F-5), Ereignisart «PIN geändert»: Ersetzt oder entfernt das Hauptprofil die PIN eines Profils
-  **ohne** Altersgrenze, beendet der Server dessen Sitzungen, und das Profil bekommt «Deine PIN wurde vom
+  **ohne** Altersgrenze, beendet der Server dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung: Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen, `12` SM-57), und das Profil bekommt «Deine PIN wurde vom
   Hauptprofil geändert». Die Art ist keine Live-Art (sie gilt für alle Profildaten) und trägt weder Titel noch
   Verweis (`live_ref` und `live_detail` leer); `dedupe_key = 'pin:<Zeitpunkt>'`. Das ist eine kleine Änderung am
   Bestand der Anmeldung (`auth`, gebaut in Stufe 5; 10.6). Nur Glocke, nicht über externe Kanäle.
@@ -1753,7 +1755,7 @@ Profil dieses Kontos als «Profil mit Altersgrenze», und das Hauptprofil sieht 
 Profile. Damit erweitert ein zweiter Akteur A-6. Unabhängig davon kann das Hauptprofil die PIN jedes Profils
 ersetzen (gebaut, `server/internal/auth/profiles.go:464-497`); gegen das Hauptprofil schützt im Produkt nur eine
 PIN, die es selbst ersetzen kann (`12` R-12). Neu nach E-28-63 (b) (`12` F-5): Ersetzt oder entfernt es die PIN
-eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil erfährt es in seiner Glocke
+eines Profils ohne Altersgrenze, enden dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung: Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen, `12` SM-57), und das Profil erfährt es in seiner Glocke
 (`profile_pin_changed`, 3.11). Das Hauptprofil kann die PIN weiter ersetzen, aber nicht mehr unbemerkt.
 
 ---
@@ -2157,7 +2159,7 @@ Live-TV braucht deshalb eine kleine Änderung an `auth` (gehört in `21-aenderun
 | `profileDeletePrepare`, `accountDeletePrepare` | vor der Löschtransaktion, darf warten | `live` (10.1 Schritt 1) | neu; Fehler bricht das Löschen ab |
 | `profileDeleting`, `accountDeleting` | in der Transaktion, nur SQL | `wishes`, dann `live` | geordnete Liste statt eines Felds |
 | Nachlauf | nach dem Commit | `wishes`, dann `live` (Purge-Job einreihen, Sperre lösen) | für `profileDeleting` neu |
-| PIN durch das Hauptprofil ersetzt oder entfernt (E-28-63 (b)) | in der Transaktion der PIN-Änderung, nur bei einem Profil ohne Altersgrenze | `auth` selbst: Sitzungen des Profils beenden, Glocke `profile_pin_changed` (3.11); nach dem Commit `live`: Live-Sitzungen des Profils beenden (`EndProfile`) | neu, Stufe 5 |
+| PIN durch das Hauptprofil ersetzt oder entfernt (E-28-63 (b)) | in der Transaktion der PIN-Änderung, nur bei einem Profil ohne Altersgrenze | `auth` selbst: die Profilwahl jeder Sitzung mit diesem Profil zurücksetzen (Browser-Sitzung, App-Token und Gerätetoken bleiben gültig; dasselbe Mittel wie beim Löschen eines Profils, `ClearSessionsProfile` in `server/queries/app/access.sql:78-80`; Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), Glocke `profile_pin_changed` (3.11); nach dem Commit `live`: Live-Sitzungen des Profils beenden (`EndProfile`) | neu, Stufe 5 |
 
 ---
 
@@ -2200,7 +2202,7 @@ nichts vorziehen); einzige Ausnahme sind geschlossene Wertelisten in Tabellen, d
 | 1b | `live_groups`, `live_group_channels`, `live_duplicate_dismissals` | `live_sources.refresh_minutes`, `.refresh_at_minute`, `.next_refresh_at`, `.guard_incomplete` | – |
 | 2 | `live_epg_sources`, `live_epg_imports`, `live_channel_epg`, `live_reminders`; `epg.db` (vom Server angelegt, keine Migration) | `live_config`: EPG-Spalten; `profiles.live_notify_titles` (SM-56) | `notifications`, `deliveries` (alle Live-Arten) |
 | 3 | `live_reception_schedules`, `live_reception_windows` | `live_channels.strategy`, `.schedule_id`; `live_sources.preload_enabled` (E-28-02 (b)); `live_config`: Empfang, Überwachung | – |
-| H | `live_net_targets` (Besitzer Senderquelle oder EPG-Quelle, E-28-25 (a)) | `live_sources.listen_interface` | – |
+| H | `live_net_targets` (Besitzer Senderquelle oder EPG-Quelle, E-28-25 (a); die Form steht in Stufe 2 fest, 3.2) | `live_sources.listen_interface` | – |
 | 4 | `live_storage` (Rollen `timeshift`, `recordings`) | `can_live_timeshift` auf `accounts`, `profiles`, `invitations` mit Werkseinstellung; `live_config`: Timeshift (kein Ort des Startpuffers, E-28-10 (b)) | – |
 | 5 | `live_recordings` (ohne `rule_id`, `rule_key`), `live_recording_parts`, `live_recording_gaps` | `can_live_record` auf allen drei mit Werkseinstellung; `accounts.live_quota_bytes`, `invitations.live_quota_bytes`; `live_sessions.recording_id`; `live_config`: Aufnahmen samt `dvr_max_concurrent` (E-28-49 (B)) | – |
 | 6 | `live_recording_rules` (samt Filtern der Serie, E-28-53 (B)), `live_rule_episodes` | `live_recordings.rule_id`, `.rule_key` mit Indizes; in `epg.db` `is_rerun` (neue `user_version`, Neuaufbau ohne Migration) | – |
@@ -2528,3 +2530,9 @@ und «Baufreigabe» stehen weiter aus.
 gestrichen (`startbuffer_mode`), 8 neu (`preload_enabled`, `dvr_max_concurrent`, `live_net_targets.epg_source_id`,
 `window_from_minute`, `window_to_minute`, `first_run_only`, `epg_programmes.is_rerun`, `epg_stage.is_rerun`). Neue
 Werte: zwei Arten in `notifications`; ein Wert weniger in `live_storage.role`.
+
+**Nach Review 8** (`anhang/reviews/review-8-nachzug-antworten.md`): 3.2, 3.5, 11.2: Die Form der festen Ziele der
+EPG-Quellen (Spalte, API-Feld, Schema) steht in Stufe 2 fest; die Funktion und ihre Abnahme kommen in Stufe H, mit
+ihr die Tabelle `live_net_targets` (RN-03). 3.11, 10.6 und die Tabelle der Haken: Beim PIN-Ersatz setzt `auth` die
+Profilwahl der Sitzungen zurück, Browser-Sitzung, App-Token und Gerätetoken bleiben gültig, als
+«Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen» (RN-06). Zählung unverändert.

@@ -37,7 +37,8 @@ zu Grenzen nach `04-architektur.md` Abschnitt 14 und `12-sicherheit.md` Abschnit
   - **2:** alles, was unten nicht einer anderen Stufe zugeordnet ist: Quellen, Import, Zuordnung, Raster, jetzt/danach,
     Details, Suche, Bilder, Erinnerungen samt Wiederfinden, eigene Datei `epg.db`.
   - **H:** EPG-Adressen im Heimnetz mit festen Zielen (F-4 (a), entschieden am 28. November 2026, E-28-25 (a));
-    die Form der Ziele steht vor Stufe 2 fest (`07` 3.2), gebaut wird sie in Stufe H.
+    die Form (Spalte, API-Feld, Schema) steht in Stufe 2 fest (`07` 3.2); die Funktion (Abruf einer EPG-Quelle im
+    Heimnetz) und ihre Abnahme kommen in Stufe H. Bis dahin lehnt der Dialer Loopback und Heimnetz-Adressen ab.
   - **5:** Aufnahme aus dem Programm (LTV-005.18) und Anpassung geplanter und laufender Aufnahmen
     (LTV-005.26) über `livetv.epg.reconcile`.
   - **6:** Folgenerkennung für Serienaufnahmen (Abschnitt 7).
@@ -928,7 +929,7 @@ Entwurfsentscheide, die aus diesem Dokument kommen.
 | EPG-Quellen, Importberichte, Zuordnung Sender ↔ EPG-Kanal (`live_epg_sources`, `live_epg_imports`, `live_channel_epg`) | 3.5 | `slouchcat.db` |
 | Erinnerungen (`live_reminders`) | 3.6 | `slouchcat.db` |
 | Globale Werte Vorschau, Rückschau, Sendungsbilder, «Aufnahmen folgen dem EPG» (`live_config.epg_days`, `epg_lookback_hours`, `epg_images`, `dvr_follow_epg`) | 3.1 | `slouchcat.db` |
-| Feste Ziele im Heimnetz einer EPG-Quelle (`live_net_targets.epg_source_id`, E-28-25 (a); Tabelle in Stufe H) | 3.2 | `slouchcat.db` |
+| Feste Ziele im Heimnetz einer EPG-Quelle (`live_net_targets.epg_source_id`, E-28-25 (a); Form in Stufe 2 festgelegt, Funktion und Tabelle in Stufe H) | 3.2 | `slouchcat.db` |
 | Spaltengruppe «Programmverweis (P)» | 3.10 | `slouchcat.db` |
 | EPG-Kanäle, Sendungen, Titelwörterbuch mit FTS5, Zwischentabelle, Bilderzustand, Zuordnungsvorschläge (`epg_channels`, `epg_programmes`, `epg_titles`, `epg_titles_fts`, `epg_stage`, `epg_images`, `epg_suggestions`) | 3.7 | `epg.db` |
 | Neubau `notifications` (Art `live_reminder`) und `deliveries` (Ereignis `live_reminder`) | 11.2 | `slouchcat.db` |
@@ -1138,4 +1139,7 @@ Fassung 2 (Konsolidierung 1, 28. November 2026). Quellen der Rückmeldungen: `RU
   Live-TV-Bereich (E-28-23 (a), 8.4); keine Sendungsbilder im Raster (E-28-27 (A), 9); Altersangaben nie angezeigt
   (E-28-28 (A), 1.2); Serienfilter Zeitfenster, Wochentage, «nur Erstausstrahlungen» mit `previously-shown`
   (E-28-53 (B), 4, 7.3); «Folgen nicht erkennbar» nach E-28-52 (a) (7.2). Offene Punkte: 12 (vorher 13).
+- **Nach Review 8** (`anhang/reviews/review-8-nachzug-antworten.md`): Lesart und 14.3: Die Form der festen Ziele
+  (Spalte, API-Feld, Schema) steht in Stufe 2 fest; die Funktion (Abruf einer EPG-Quelle im Heimnetz) und ihre
+  Abnahme kommen in Stufe H (RN-03).
   «Konzept freigegeben» und «Baufreigabe» stehen weiter aus.

@@ -97,8 +97,8 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     nichts vorbereiten. Auch nach einer Baufreigabe verboten bleiben physische Tuner, SAT>IP, HDHomeRun,
     TVHeadend, DVB, DRM und jede Umgehung, Catch-up und serverweite Archive, gemeinsame Timeshift-Puffer und
     Aufnahmebibliotheken, Xtream-VOD und -Serien, Multi-View und Bild-in-Bild, Verbindungslimits je Anbieter
-    (erlaubt ist allein der Schalter «Vorladen für Sender dieser Quelle», Marcos Antwort E-28-02; keine Zahl
-    je Quelle), Werbeerkennung, KI, Übernahme von Aufnahmen in die Bibliothek und alles Weitere aus der Ausschlussliste
+    (der Schalter «Vorladen für Sender dieser Quelle» nach Marcos Antwort E-28-02 ist kein Limit: er schaltet
+    nur den vorsorglichen Empfang einer Quelle ein oder aus; eine Zahl je Quelle gibt es nicht), Werbeerkennung, KI, Übernahme von Aufnahmen in die Bibliothek und alles Weitere aus der Ausschlussliste
     (`docs/planning/28-live-tv/anhang/auftrag-2026-11-28.md` Abschnitt 16). Webradio bleibt ohne Aufnahmen.
     Fire TV bleibt Nicht-Ziel dieses Repos (Marcos Antwort E-28-60 vom 28. November 2026: wird für Live-TV
     nicht betrachtet). Marcos Antworten auf die 69 Fragen des Konzepts stehen in

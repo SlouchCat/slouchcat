@@ -413,8 +413,9 @@ Nicht-Ziel** (Grundsatz LTV-021): kein Live-TV-Code, keine Migration, keine Vert
 **Ausgeschlossen bleibt** (vollständig: Auftrag Abschnitt 16): physische Tuner, SAT>IP, HDHomeRun, TVHeadend,
 DVB-Empfang, DRM-Streams und jede Umgehung von Kopierschutz, Catch-up TV und serverweite Archive, gemeinsame
 Timeshift-Puffer, gemeinsam sichtbare Aufnahmebibliotheken, Xtream-VOD und -Serien, Multi-View und Bild-in-Bild,
-Verbindungslimits und Abonnementverwaltung je Anbieter (erlaubt ist allein der Schalter «Vorladen für Sender
-dieser Quelle», Marcos Antwort E-28-02; keine Zahl je Quelle), automatische Werbeerkennung, KI-Funktionen, automatische
+Verbindungslimits und Abonnementverwaltung je Anbieter (der Schalter «Vorladen für Sender dieser Quelle» nach
+Marcos Antwort E-28-02 ist kein Limit: er schaltet nur den vorsorglichen Empfang einer Quelle ein oder aus; eine
+Zahl je Quelle gibt es nicht), automatische Werbeerkennung, KI-Funktionen, automatische
 Altersprüfung von Sendungen, Komprimierung und Konvertierung von Aufnahmen, Übernahme von Aufnahmen in Film- und
 Serienbibliotheken, suchwortbasierte Aufnahmen, neue Benutzergruppen, externe Transcoding-Nodes, eigene
 Live-TV-Microservices und Pflicht-Middleware. Webradio bleibt unverändert und ohne Aufnahmen (Frage 23, F-1).
@@ -426,10 +427,11 @@ Fire TV bleibt Nicht-Ziel und wird für Live-TV nicht betrachtet (E-28-60); Plat
 Twitch werden nicht eigens unterstützt, Aufnahmen davon bleiben verboten (E-28-61); Download und Offline von
 Aufnahmen sind nicht geplant (E-28-62); Safari, iPhone und iPad werden gebaut wie die übrigen Browser, aber nicht
 geprüft und nicht zugesagt, solange kein Gerät da ist (E-28-12); kein eigener Dienst von Slouchcat im Internet
-für Live-TV (E-28-59). **Vier Antworten weichen vom Wortlaut des Auftrags ab, auf Marcos Wort:** ein Schalter je
+für Live-TV (E-28-59). **Fünf Antworten weichen vom Wortlaut des Auftrags ab, auf Marcos Wort:** ein Schalter je
 Quelle «Vorladen für Sender dieser Quelle» (LTV-017, E-28-02 und E-28-29); ein Dauersender, den niemand schaut,
 weicht einem Zuschauer oder einer Aufnahme (LTV-002, E-28-30); der Startpuffer liegt nur im Arbeitsspeicher
-(LTV-019, E-28-10); Fire TV wird nicht betrachtet (LTV-014, E-28-60). «Konzept freigegeben» und «Baufreigabe
+(LTV-019, E-28-10); Fire TV wird nicht betrachtet (LTV-014, E-28-60); eine laufende Aufnahme läuft über das
+Kontingent des Kontos hinaus zu Ende (Auftrag 15.1 «Account-Speicherlimits werden eingehalten», E-28-46). «Konzept freigegeben» und «Baufreigabe
 einer Stufe» sind damit nicht gesagt; beide stehen aus.
 
 **Benannte Ausnahmen von bestehenden Kriterien** (je nur für Live-TV, Grenzen in `02-grundsatzentscheide.md`

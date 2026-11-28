@@ -55,7 +55,7 @@ die die App heute lädt. *DRM*: Kopierschutz mit Lizenzserver.
 
 **Alle drei Clients in jeder Stufe** (entschieden am 28. November 2026, E-28-01 (c)): Jede Stufe mit sichtbarer
 Funktion liefert Web-App, Android-TV-App und Handy-App; die App-Ausgaben dürfen kurz nach dem Server-Release
-folgen, gehören aber zur Abnahme der Stufe. Die Matrizen gelten darum ab Stufe 1a für alle Spalten; die
+folgen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), gehören aber zur Abnahme der Stufe. Die Matrizen gelten darum ab Stufe 1a für alle Spalten; die
 Messungen am Pixel und am TV-Gerät (M-4, V-5) sind vor Stufe 1a Pflicht (Abschnitt 9).
 
 **Weiterhin Nicht-Ziele** (`CLAUDE.md`, Regel 11): Apple TV, webOS, Tizen und Fire TV. **Fire TV: Nicht-Ziel
@@ -446,6 +446,8 @@ freigegeben, keine Baufreigabe; nichts gebaut.
 - **Matrix A:** RTSP und RTMP (E-28-54 (a)), DASH und HLS-fMP4 (E-28-55 (a)), Multicast (E-28-34). **Matrix C:**
   Umwandlung nur mit Sperre, keine Ausnahme A-13 (E-28-04 (b)). **Matrix F:** TV-Player (E-28-57 (A)).
 - Kopf: Bezug auf `04` und `05` Fassung 5 und `12` Fassung 4.
+- **Nach Review 8** (`anhang/reviews/review-8-nachzug-antworten.md`): «App-Ausgaben dürfen kurz nach dem
+  Server-Release folgen» als «Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen» gekennzeichnet (Abschnitt 1, RN-10).
 
 ### Fassung 3 (29. November 2026, Schlussbereinigung nach Gesamtreview)
 

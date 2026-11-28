@@ -51,7 +51,10 @@ Ziele** sind Adressen im Heimnetz, die der Administrator für genau eine Quelle 
    API `preloadEnabled`; `03` LTV-017.04, `12` SM-58). Er gilt für allen **vorsorglichen Empfang ohne
    Abnehmer**: das Vorladen der Nachbarsender und die Strategie «automatisch». Er gilt **nicht** für
    «dauerhaft» und «zeitgesteuert» (die stellt der Administrator je Sender ausdrücklich ein, LA-06), nicht für
-   Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung. **Ab Werk** ist das Vorladen global **an**
+   Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung. Marcos Wort ist der Schalter für das Vorladen;
+   dieser Geltungsbereich und die Regel für Sender mit Strömen aus mehreren Quellen (`04` 6.1: der erste Strom,
+   dessen Quelle den Schalter an hat; sonst kein Vorladen) sind eine Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen.
+   **Ab Werk** ist das Vorladen global **an**
    (Obergrenzen wie bisher, LA-09) und der Schalter je Quelle **aus**: Eine neue Quelle lädt nicht vor, bevor
    der Administrator sie dafür vorsieht. **Eine Zahl je Quelle gibt es nicht** (Variante (c) ist nicht
    gewählt): kein Verbindungslimit, keine Reservierung. Der Schalter ist eine **Abweichung vom Auftrag auf
@@ -431,7 +434,7 @@ anlegen» mit Name, Nummer, Gruppe ( ) «Als Ersatzquelle zu einem bestehenden S
 | Neue Sender sofort anbieten | **an** (`03` DR-16, `07` W-6) | aus: neue Sender kommen inaktiv in LA-05 mit Filter «Neu» | 1a |
 | Gruppen der Quelle übernehmen | **an** | aus: keine Gruppen aus der Liste | 1a |
 | Kanalnummern der Quelle übernehmen | **an** (nur für neue Sender) | aus | 1a |
-| Vorladen für Sender dieser Quelle | **aus** (Werkszustand; entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b); `07` `live_sources.preload_enabled`, `08` `preloadEnabled`) | an: Slouchcat darf Sender dieser Quelle vorsorglich empfangen, ohne dass jemand schaut (Vorladen der Nachbarsender, Strategie «automatisch»). «Dauerhaft» und «zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung betrifft der Schalter nicht. Text darunter: «Das ist eine Einstellung des Vorladens, kein Anbieterlimit. Slouchcat zählt keine Verbindungen. Schalte es nur ein, wenn dein Zugang mehrere gleichzeitige Verbindungen erlaubt.» | 3 |
+| Vorladen für Sender dieser Quelle | **aus** (Werkszustand; entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b); `07` `live_sources.preload_enabled`, `08` `preloadEnabled`) | an: Slouchcat darf Sender dieser Quelle vorsorglich empfangen, ohne dass jemand schaut (Vorladen der Nachbarsender, Strategie «automatisch»). «Dauerhaft» und «zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung betrifft der Schalter nicht. Hat ein Sender Ströme aus mehreren Quellen, lädt Slouchcat ihn über den ersten Strom vor, dessen Quelle den Schalter an hat; hat keiner das, wird er nicht vorgeladen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen; `04` 6.1). Text darunter: «Das ist eine Einstellung des Vorladens, kein Anbieterlimit. Slouchcat zählt keine Verbindungen. Schalte es nur ein, wenn dein Zugang mehrere gleichzeitige Verbindungen erlaubt.» | 3 |
 
 Eine **Zahl** je Quelle (Verbindungslimit, Reservierung) gibt es nicht (Grundsatz 3; E-28-02 (c) nicht
 gewählt). Unter der Tabelle steht ab Stufe 3 der Hinweis V-7 mit Link auf LA-09. Jede Änderung des Schalters
@@ -677,13 +680,17 @@ ohne Zuschauer, macht er neuen Zuschauern und Aufnahmen Platz; der Dauerempfang 
 **Abnehmer gehen vor ungeschautem Dauersender** (entschieden am 28. November 2026, E-28-30 (a); `04` 5.1,
 5.3, 8.2): Ein laufender dauerhafter oder Zeitplan-Sender (in seinem Fenster) **ohne Abnehmer** (kein
 Zuschauer, keine Aufnahme) wird **zurückgestellt**, wenn ein Zuschauer oder eine Aufnahme sonst keinen Platz
-bekäme. Er kommt von selbst wieder, sobald Platz ist. Reihenfolge des Weichens: Vorgeladenes, «automatisch»
-gehaltene Ströme, Ströme in Karenz, dann Dauersender ohne Abnehmer (der zuletzt gestartete zuerst). Reicht
+bekäme. Er kommt von selbst wieder, sobald Platz ist. Reihenfolge des Weichens nach der Rangfolge in `04` 8.2:
+zuerst Ströme ohne Haltegrund (Karenz), dann Vorgeladenes, «automatisch» Gehaltenes, Prüfungen, Offline-Downloads
+und zurückstellbare Hintergrundjobs, zuletzt Dauersender ohne Abnehmer (der zuletzt gestartete zuerst). Reicht
 auch das nicht, wird die **neue** Anfrage abgelehnt (Zuschauer sehen «ausgelastet»). Ein Dauersender **mit**
 Abnehmer weicht nie; einem **Vorladen** weicht ein Dauersender nie; eine laufende Wiedergabe und eine laufende
 Aufnahme werden nie beendet (E-28-40 (a)). An einer Quelle im Ein-Strom-Betrieb gilt unter Abnehmern weiter
-«wer hat, behält»; ein Dauersender ohne Abnehmer weicht auch dort einem Abnehmer. Das ist eine **Abweichung
-vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos.
+«wer hat, behält»; ein Dauersender ohne Abnehmer weicht auch dort einem Abnehmer. Dass ein Dauersender ohne
+Abnehmer einem Zuschauer oder einer Aufnahme weicht, ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-30,
+28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos. Die Reihenfolge des Weichens und das
+Weichen im Ein-Strom-Betrieb sind eine Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen (der Fragetext von E-28-30 nannte für den
+Ein-Strom-Betrieb «wer hat, behält» in beiden Varianten).
 **Zurückgestellt** entsteht also auf zwei Wegen: Ein Dauersender **hat einem Abnehmer Platz gemacht**, oder er
 **konnte nicht starten**, entweder aus Mangel (Obergrenze der Eingänge, Byte-Budget, Speicher des
 Betriebssystems; typisch beim Hochfahren oder zu Beginn eines Fensters) oder weil die Quelle die Verbindung
@@ -709,7 +716,9 @@ User-Agent gibt es für EPG-Quellen nicht (`09` 13.1, `08` W-27). **Adressen im 
 28. November 2026, E-28-25 (a), `09` F-4; `03` LTV-Q-10.66; Stufe H): erlaubt, mit **festen Zielen je
 EPG-Quelle** wie bei Senderquellen (LA-03 Schritt 2a: Einzeladresse mit Port, bestätigt und protokolliert; nie
 Loopback oder der Server selbst; nie ein Ja-Nein-Schalter, `04` 15.2). Die Ausnahme A-3 gilt damit auch für
-EPG-Quellen (`12`). Das Feld fehlt, bis Stufe H gebaut ist.
+EPG-Quellen (`12`). Die Form (Spalte, API-Feld, Schema) steht in Stufe 2 fest; die Funktion (Abruf einer
+EPG-Quelle im Heimnetz) und ihre Abnahme kommen in Stufe H. Das Feld fehlt in der Verwaltung, bis Stufe H gebaut
+ist; bis dahin lehnt der Server für EPG-Quellen Loopback und Adressen im Heimnetz ab.
 
 Abschnitt **Einstellungen** (`SettingRow`): **Vorschauzeitraum 7 Tage** (1–14; Vorschlag, `09`), Satz
 «So weit in die Zukunft zeigt das Programm und plant Serienaufnahmen.» Vergangene Sendungen bleiben
@@ -847,7 +856,7 @@ Vorschlag, den der Planer vorfüllt. Gelöscht wird automatisch nur, was ein Pro
 Aufbewahrungsfrist und ‹behalte die letzten N Folgen›. Ist das Kontingent eines Kontos voll, nimmt Slouchcat
 nicht auf und meldet es dem Profil und dem Hauptprofil. Eine laufende Aufnahme läuft zu Ende, auch wenn sie
 dabei über das Kontingent wächst; danach werden neue abgelehnt.» (Marco, 28.11.2026; E-28-47 (a), E-28-46 (a);
-`11` 8.1) · «Aufnahmen laufen
+E-28-46 (a) ist eine Abweichung vom Auftrag auf Marcos Wort zu Auftrag 15.1, `02` AW-5; `11` 8.1) · «Aufnahmen laufen
 auch, wenn niemand angemeldet ist.» · «Der Empfang startet 30 Sekunden vor Beginn des Vorlaufs (LA-09).»
 
 ### 3.15 LA-15 Timeshift (Stufe 4)
@@ -1334,3 +1343,9 @@ freigegeben, keine Baufreigabe; nichts gebaut.
 - **Abschnitt 6** heisst «Gestaltungsfragen (alle entschieden)»; F-13 bis F-22 mit Antwort; E-28-67 (a): alle
   Einstellungen bleiben einstellbar. Abschnitte 7, 8 und 10 nachgezogen. Keine Seite neu, keine Kennung
   umnummeriert.
+- **Nach Review 8** (`anhang/reviews/review-8-nachzug-antworten.md`): Grundsatz 3 und LA-09 verweisen für die
+  Reihenfolge des Weichens auf `04` 8.2 (RN-01); Geltungsbereich des Schalters, Sender mit mehreren Quellen,
+  Reihenfolge des Weichens und Ein-Strom-Betrieb als «Festlegung des Koordinators beim Nachzug, von Marco zu
+  bestätigen» gekennzeichnet (RN-02, RN-04, RN-09); LA-10: Form der festen Ziele in Stufe 2, Funktion in Stufe H
+  (RN-03); LA-14: E-28-46 (a) als Abweichung vom Auftrag benannt (RN-05). Timeshift-Vorgabe 60 Minuten und
+  Warnfenster 15 Minuten stimmen mit `04` 14 und `17` überein.
