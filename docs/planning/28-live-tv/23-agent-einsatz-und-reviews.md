@@ -197,6 +197,7 @@ Koordinators lag als Arbeitsdatei vor (nicht im Repo).
 |---|---|---|---|---|
 | 8 | Nachzug in den Papieren: Vollständigkeit, Reste des alten Stands, Widersprüche, Treue zu Marcos Wort | `critic` | Opus | `anhang/reviews/review-8-nachzug-antworten.md` |
 | 8 | Nachzug in den Mockups, im Browser (Chrome for Testing, alle 121 Seiten, auch über `file://`) | `design-qa` | geerbt | `anhang/reviews/review-8-mockups-nachzug.md` |
+| 9 | Schlussprüfung: sind die Befunde aus Review 8 geschlossen? | `verifier` | Sonnet | `anhang/reviews/review-9-schlusspruefung-nachzug.md` |
 
 **Was die Prüfungen fanden.** In den Papieren kein kritischer und kein hoher Befund, sechs mittlere und acht
 niedrige: an einigen Stellen standen Festlegungen des Koordinators als Marcos Wort; die Reihenfolge des Weichens
@@ -211,9 +212,20 @@ PIN-Ersatz hat er den bestehenden Code der Anmeldung gelesen (nichts geändert).
 behoben. Festlegungen, die über Marcos Wort hinausgehen, sind jetzt gekennzeichnet und stehen gesammelt in `20`
 (NF-1 bis NF-8).
 
-**Was danach nicht mehr unabhängig geprüft wurde:** die Behebung der Befunde aus Review 8. Der Koordinator hat
-die Zählungen mit dem Matrix-Skript nachgerechnet (934 Anforderungen, 370 Abnahmekriterien, 595 mit Test oder
-Messung, keine ohne Kriterium) und den hohen Mockup-Befund im Browser nachgeprüft. Weiter gilt aus Abschnitt 5:
+**Schlussprüfung (Review 9).** Ein weiterer unabhängiger Agent (`verifier`, Sonnet) hat geprüft, ob die 26
+Befunde aus Review 8 geschlossen sind (`anhang/reviews/review-9-schlusspruefung-nachzug.md`): 21 geschlossen,
+5 teilweise, keiner offen; dazu sieben neue niedrige Reststellen. Er hat 934 Anforderungen, 75 Ausschlüsse, 370
+Abnahmekriterien, 595 mit Test oder Messung, 58 Massnahmen, 68 Bedrohungen und 121 Mockup-Seiten selbst
+nachgezählt, 117 Mockup-Adressen im Browser geladen (keine Fehler) und den hohen Mockup-Befund bestätigt
+geschlossen. Die Tabelle NF-1 bis NF-8 stimmt mit den Papieren überein; nirgends steht eine Festlegung als
+Marcos Wort, nirgends eine Freigabe als erteilt.
+
+**Was danach nicht mehr unabhängig geprüft wurde:** die Behebung der sechs niedrigen Reststellen aus Review 9
+durch den Koordinator (Uhrzeiten und ein Sendername in `15`, ein Satz zu LA-26, zwei Stellen in `18`, ein Satz im
+Entscheidungsprotokoll, eine Beschriftung im Web-Mockup, ein Verweis in `05`). Bewusst gelassen sind: die
+Tabellenzeilen mit zwei Spalten im Entscheidungsprotokoll (alt, nicht Teil von Konzept 28) und die axe-Regel
+`label-content-name-mismatch` an der Kopfzeile der Mockups (kommt aus der Vorlage der Mockups 25 bis 27; `19`
+Abschnitt 7). Der Koordinator hat die Zählungen zusätzlich mit dem Matrix-Skript nachgerechnet. Weiter gilt aus Abschnitt 5:
 nichts ist gemessen, keine Prüfung in Firefox oder Safari, auf echten Geräten oder mit Bildschirmlesern.
 
 **Abweichungen in diesem Abschnitt der Arbeit:** Der Auftrag des Koordinators an die Agents nannte den

@@ -54,7 +54,8 @@ nicht «Konzept freigegeben» und keine Baufreigabe**; beide Schritte stehen wei
 **Stand der Papiere:** Die Antworten sind nachgezogen: in den Papieren `02` bis `19`, den Mockups, ADR 0046,
 Regel 11, dem Spec-Nachtrag, dem Plan und dem Entscheidungsprotokoll (Nachtrag zu Frage 37); `22` ist neu erzeugt.
 Zwei unabhängige Prüfungen haben den Nachzug kontrolliert (`anhang/reviews/review-8-nachzug-antworten.md` und
-`review-8-mockups-nachzug.md`); ihre Befunde sind behoben. 19 Antworten weichen von der Vorgabe ab (in der
+`review-8-mockups-nachzug.md`); ihre Befunde sind behoben, eine Schlussprüfung hat das bestätigt
+(`review-9-schlusspruefung-nachzug.md`: kein Befund offen). 19 Antworten weichen von der Vorgabe ab (in der
 Tabelle fett). Die Abschnitte «Das Wichtigste zuerst», «Kurzübersicht» und Teil A weiter unten zeigen die Fragen
 im Stand **vor** deinen Antworten; sie bleiben als Nachweis stehen, was zur Wahl stand.
 

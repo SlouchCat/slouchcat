@@ -117,7 +117,7 @@ gelesen».
 **Aktive Eingänge** (jetzt; Obergrenze 8, `04` 14.1): SRF 1 (dauerhaft, 2 Zuschauer), SRF zwei (1 Zuschauer,
 2 Aufnahmen), ZDF (1 Zuschauer), SRF info (vorgeladen), Das Erste (Zeitplan «Abends»), ZDFinfo
 (wiederverbindet, Ersatzquelle 2 bereit); dazu ein **zurückgestellter** Sender: 3sat (dauerhaft; lief ohne
-Zuschauer und **wich um 20:31 einem neuen Zuschauer**, weil die Obergrenze der Eingangsströme erreicht war;
+Zuschauer und **wich um 20:36 einem neuen Zuschauer**, weil die Obergrenze der Eingangsströme erreicht war;
 kommt von selbst wieder, sobald Platz ist). Ein Dauersender ohne Abnehmer weicht einem Zuschauer oder einer
 Aufnahme, einer mit Abnehmer nie (entschieden am 28. November 2026, E-28-30 (a); `04` 5.1, 5.3).
 
@@ -263,7 +263,7 @@ dem betroffenen Abschnitt). Live-Werte (LA-01, LA-12, LA-13) laden alle 5 s neu 
    - danger «ZDFinfo ist seit 20:12 nicht erreichbar.» → LA-13
    - warning «Import ‹Xtream Beispielanbieter› fehlgeschlagen (Server antwortet 503). Die bisherige
      Liste bleibt aktiv.» → LA-04
-   - warning «3sat (dauerhaft) ist seit 20:31 zurückgestellt: Er lief ohne Zuschauer und hat einem neuen
+   - warning «3sat (dauerhaft) ist seit 20:36 zurückgestellt: Er lief ohne Zuschauer und hat einem neuen
      Zuschauer Platz gemacht (Obergrenze der Eingangsströme erreicht). Slouchcat startet ihn von selbst,
      sobald die Zulassung 60 Sekunden lang gelänge.» → LA-12 (E-28-30 (a); gemeldet nach E-28-32 (A), wenn er
      länger als 10 Minuten nicht empfangen wird, LA-24)
@@ -671,7 +671,7 @@ hängen nicht am Schalter der Quelle (ausdrücklicher Auftrag des Administrators
 verwendeten Zeitplans: «3 Sender nutzen ‹Abends›. Sie fallen auf den Standard zurück.»
 
 **Reiter «Ausnahmen je Sender»:** alle Sender, deren Empfang nicht «Standard» ist: Sender · Strategie ·
-Zeitplan · Zustand («läuft», «zurückgestellt seit 20:31: hat einem Zuschauer Platz gemacht», «zurückgestellt:
+Zeitplan · Zustand («läuft», «zurückgestellt seit 20:36: hat einem Zuschauer Platz gemacht», «zurückgestellt:
 konnte nicht starten, Obergrenze erreicht, 2 Versuche», «gestört») · «Auf Standard zurück». Darüber `StatTile`:
 «Dauerhaft: 2 Sender (belegen dauerhaft 2 von 8 Eingängen)» · «Nach Zeitplan: 3 Sender» · «Zurückgestellt: 1».
 Belegen dauerhafte und Zeitplan-Sender mehr als die Hälfte der Eingänge, warnt die Seite: «Läuft einer davon
@@ -798,7 +798,7 @@ entfernt oder ändert die Quelle (Grundsatz 6).
 
 1. **Jetzt** (`DataTable`, sortiert nach Schwere): nicht erreichbare Sender («ZDFinfo · seit 20:12 ·
    alle Quellen fehlgeschlagen · nächster Versuch 20:43»), fehlerhafte Streams («arte · kein Bild seit
-   20:38», «3sat · kein Ton seit 20:30»; ein stehendes Bild in einem sonst laufenden Strom erst ab Stufe E,
+   20:38», «phoenix · kein Ton seit 20:30»; ein stehendes Bild in einem sonst laufenden Strom erst ab Stufe E,
    `18` 4.12), laufende Wiederverbindungen, «Quelle lehnt eine weitere Verbindung ab», zurückgestellte
    Dauersender mit Ursache («ein Abnehmer braucht den Platz», API `yielded`, E-28-30 (a); «konnte nicht starten») und Versuchen, Quellen mit «Zugang prüfen». Dazu je Quelle, deren vorsorglicher
    Empfang ruht: «Xtream Beispielanbieter · vorsorglicher Empfang ruht bis 20:28 · Muster A (lehnte eine
@@ -1011,7 +1011,9 @@ E-28-32 (A), E-28-30 (a); `04` 5.1, 10.2). Das Ruhen des vorsorglichen Empfangs 
 nicht (nur Anzeige in LA-13).
 
 **LA-26 Meine Medien:** Eintrag «Live-TV» in der Liste zum Ordnen und Ausblenden. Satz: «Ausblenden
-entfernt nur den Eintrag aus der Navigation. Wer Live-TV darf, regeln die Konten.»
+entfernt nur den Eintrag aus der Navigation. Wer Live-TV darf, regeln die Konten.» Das Ausblenden betrifft
+nur das Band «Meine Medien»; der Eintrag oben neben Start und Suche hängt nur am Recht und bleibt (Festlegung
+des Koordinators beim Nachzug, von Marco zu bestätigen; `20` NF-7).
 
 **LA-27 Server › Update** (entschieden am 28. November 2026, E-28-48 (a), `04` F-6; `04` 14.8; `08` `getLiveUpdateImpact`): Vor der Bestätigung: `Notice`
 warning «2 Aufnahmen laufen, 1 beginnt in den nächsten 15 Minuten. Ein Update unterbricht sie (Lücke von

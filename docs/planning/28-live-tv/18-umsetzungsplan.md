@@ -873,7 +873,7 @@ Fassung 2 → 3 (Schlussbereinigung nach den Reviews 4, 5, 6):
 Fassung 3 → 4 (Nachzug der Antworten vom 28. November 2026):
 
 - **Kopf, Kurzfassung, 1.1:** Fassung 4, Stand 28. November 2026; alle 69 Fragen beantwortet; weder «Konzept
-  freigegeben» noch Baufreigabe; die vier Abweichungen vom Auftrag auf Marcos Wort benannt (E-28-02 und -29, -30,
+  freigegeben» noch Baufreigabe; die Abweichungen vom Auftrag auf Marcos Wort benannt (nach Review 8 sind es fünf) (E-28-02 und -29, -30,
   -10, -60); bedingte Antworten E-28-44 (b), E-28-55 (b), E-28-56 (b).
 - **Clients (E-28-01 (c)):** jede Stufe mit sichtbarer Funktion liefert Web-App, TV-App und Handy-App; Abschnitt 5
   entschieden, Varianten (a) und (b) als verworfen; Stufe «Apps» in 4.13 und 6 entfällt als eigene Stufe (Kennung
@@ -884,7 +884,7 @@ Fassung 3 → 4 (Nachzug der Antworten vom 28. November 2026):
   V-1 trägt die bedingten Antworten.
 - **Stufe 0:** neuer Schritt 0.8 kleine Umgebung für jeden FFmpeg-Aufruf (E-28-68 (b), SM-55, O-8); Compose-Härtung
   für alle nach Probelauf (E-28-03 (a)); kein eigenes Release (E-28-08 (a), O-4); Umwandlung nur mit Sperre,
-  A-13 entfällt (E-28-04 (b), U-3, RP-4); ADR 0046 mit A-1 bis A-12 und den vier Abweichungen.
+  A-13 entfällt (E-28-04 (b), U-3, RP-4); ADR 0046 mit A-1 bis A-12 und den Abweichungen vom Auftrag (nach Review 8 fünf).
 - **Stufe 2:** Schema der festen Ziele der EPG-Quellen (E-28-25 (a)); Meldungsarten `live_recording_deleted` und
   `profile_pin_changed`. **Stufe 3:** Schalter je Quelle, Werkszustand des Vorladens (E-28-29 (b)), Zurückstellen
   von Dauersendern (E-28-30 (a)), SM-58, D-13. **Stufe H:** EPG-Quellen im Heimnetz; Multicast nach E-28-34.

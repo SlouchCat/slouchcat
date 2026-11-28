@@ -23,7 +23,8 @@ getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für Live-TV dass
   und Handy-App in jeder Stufe; 20 GB Kontingent ab Werk.
 - **Nachzug (29. November 2026):** Die Antworten sind in den Papieren `02` bis `19`, den Mockups, ADR 0046,
   Regel 11, dem Spec-Nachtrag, dem Plan und dem Entscheidungsprotokoll eingearbeitet und unabhängig geprüft
-  (zwei Berichte «Review 8» in `anhang/reviews/`; kein kritischer Befund, Befunde behoben). Zahlen: 934
+  (zwei Berichte «Review 8» und die Schlussprüfung «Review 9» in `anhang/reviews/`; kein kritischer Befund,
+  kein Befund offen). Zahlen: 934
   Anforderungen, 370 Abnahmekriterien, 58 Sicherheitsmassnahmen, 115 Operationen, 121 Mockup-Seiten.
 - **Nächster Schritt:** Marco bestätigt oder ändert die acht «Festlegungen des Koordinators beim Nachzug»
   (`20`, NF-1 bis NF-8), prüft Konzept und Mockups, gibt das Konzept frei und danach, als eigener Schritt,

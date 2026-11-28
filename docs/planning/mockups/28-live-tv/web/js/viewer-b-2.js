@@ -605,7 +605,7 @@ registerLiveDialog('LD-02', (pr) => {
     ${d.keepLast !== 'all' ? '<p class="hint">Ist eine neue Folge fertig, löscht Slouchcat die älteste (nach Sendebeginn). Fehlgeschlagene zählen nicht.</p>' : ''}
     <fieldset class="vb-fs"><legend>Einschränkungen der Serienregel</legend><p class="muted vb-small">Zeitfenster, Wochentage und «nur Erstausstrahlungen» der Serienregel.</p>
     ${vbRadios('win', 'Zeitfenster', [['any', 'jederzeit'], ['win', 'nur zu bestimmten Zeiten']], d.win)}${d.win === 'win' ? `<div class="vb-grid3"><div class="fld"><label for="vbf-from">Zwischen</label><input class="inp" type="time" step="900" id="vbf-from" value="${esc(d.from)}" data-bind="${vbDP('from')}" data-rerender data-fid="vbf:from"></div><div class="fld"><label for="vbf-to">und</label><input class="inp" type="time" step="900" id="vbf-to" value="${esc(d.to)}" data-bind="${vbDP('to')}" data-rerender data-fid="vbf:to"></div></div>` : ''}
-    <div class="fld"><span class="lbl">Wochentage (freiwillig)</span>${wdp}</div>
+    <div class="fld"><span class="lbl">Wochentage</span>${wdp}</div>
     ${vbChk('onlyNew', 'Nur Erstausstrahlungen', d.onlyNew && knowsRepeat, { dis: !knowsRepeat, hint: knowsRepeat ? 'Wo die Programmdaten es angeben.' : 'Das Programm kennzeichnet Wiederholungen bei diesem Sender nicht.' })}</fieldset>
     <div class="vb-prev"><b>Demnächst</b>${prev ? `<ul>${prev}</ul>` : '<p class="muted">Gerade keine passende Ausstrahlung im Programm. Die Serienaufnahme wartet auf neue Termine.</p>'}</div>
     ${vbQuotaNotes(null)}`;
