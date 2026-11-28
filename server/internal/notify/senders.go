@@ -99,9 +99,35 @@ func (smtpMailer) Mail(ctx context.Context, cfg model.SMTPConfig, to, subject, t
 }
 
 // WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
-// ADR 0057) on: no e-mail, push or Telegram message leaves the server.
+// ADR 0057) on: no e-mail, push or Telegram message leaves the server. The named places refuse
+// (sendOn, deliver, TestChannel, SendTestEmail, CreateTelegramLink, pollTelegramLinks, linkChat),
+// and New wraps the senders, so a caller that forgets the guard still sends nothing.
 func WithSandbox(on bool) Option {
 	return func(s *Service) { s.sandbox = on }
+}
+
+// The senders of sandbox mode: every call that sends or polls returns model.ErrSandbox without
+// reaching the network; the token check GetMe only reads and passes through.
+type (
+	sandboxMailer   struct{}
+	sandboxPusher   struct{}
+	sandboxTelegram struct{ TelegramAPI }
+)
+
+func (sandboxMailer) Mail(context.Context, model.SMTPConfig, string, string, string, string) error {
+	return model.ErrSandbox
+}
+
+func (sandboxPusher) Push(context.Context, push.VAPID, push.Subscription, []byte, time.Duration) error {
+	return model.ErrSandbox
+}
+
+func (sandboxTelegram) SendMessage(context.Context, string, int64, string) error {
+	return model.ErrSandbox
+}
+
+func (sandboxTelegram) GetUpdates(context.Context, string, int64) ([]telegram.Update, error) {
+	return nil, model.ErrSandbox
 }
 
 // WithPushRelay sets the origin of the push relay (config SLOUCHCAT_PUSH_RELAY, concept 27 7.3):

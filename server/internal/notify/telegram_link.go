@@ -32,8 +32,12 @@ const (
 
 // CreateTelegramLink issues a new link code for the session's account; an older open code stops
 // working, a linked chat stays linked until the new code is used. model.ErrChannelUnavailable
-// without a bot token; model.ErrPrimaryProfileRequired (requireManager).
+// without a bot token; model.ErrPrimaryProfileRequired (requireManager); model.ErrSandbox in sandbox
+// mode, where no chat can be linked (the poller does not ask the bot).
 func (s *Service) CreateTelegramLink(ctx context.Context, session model.Session) (model.ChannelSetting, error) {
+	if s.sandbox {
+		return model.ChannelSetting{}, model.ErrSandbox
+	}
 	if err := requireManager(session); err != nil {
 		return model.ChannelSetting{}, err
 	}
@@ -141,11 +145,15 @@ func (s *Service) pruneDeliveries(ctx context.Context, now time.Time) error {
 }
 
 // pollTelegramLinks runs one round: drop expired codes, and with open ones read the bot's messages
-// and link the chats that sent a valid "/start <code>".
+// and link the chats that sent a valid "/start <code>". In sandbox mode it only drops the expired
+// codes and does not ask the bot.
 func (s *Service) pollTelegramLinks(ctx context.Context) error {
 	now := s.now().UnixMilli()
 	if _, err := s.write.TelegramLinksDeleteExpired(ctx, now); err != nil {
 		return fmt.Errorf("delete expired links: %w", err)
+	}
+	if s.sandbox {
+		return nil
 	}
 	open, err := s.write.TelegramLinksOpen(ctx, now)
 	if err != nil || open == 0 || s.cfg == nil {
@@ -189,8 +197,12 @@ func linkCodeIn(text string) (string, bool) {
 }
 
 // linkChat links the chat to the account of an open code, switches the channel on, drops the code
-// and confirms in the chat. An unknown or expired code is ignored.
+// and confirms in the chat. An unknown or expired code is ignored. model.ErrSandbox in sandbox mode,
+// before anything changes.
 func (s *Service) linkChat(ctx context.Context, token, code string, chatID int64) error {
+	if s.sandbox {
+		return model.ErrSandbox
+	}
 	accountID, err := s.write.TelegramLinkByCode(ctx, systemq.TelegramLinkByCodeParams{Code: code, Now: s.now().UnixMilli()})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
