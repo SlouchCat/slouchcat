@@ -96,11 +96,13 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     Marcos ausdrücklicher Baufreigabe dieser Stufe. Bis dahin: keinen Code, keine Migration, keinen Vertrag,
     nichts vorbereiten. Auch nach einer Baufreigabe verboten bleiben physische Tuner, SAT>IP, HDHomeRun,
     TVHeadend, DVB, DRM und jede Umgehung, Catch-up und serverweite Archive, gemeinsame Timeshift-Puffer und
-    Aufnahmebibliotheken, Xtream-VOD und -Serien, Multi-View und Bild-in-Bild, Verbindungslimits je Anbieter,
-    Werbeerkennung, KI, Übernahme von Aufnahmen in die Bibliothek und alles Weitere aus der Ausschlussliste
+    Aufnahmebibliotheken, Xtream-VOD und -Serien, Multi-View und Bild-in-Bild, Verbindungslimits je Anbieter
+    (erlaubt ist allein der Schalter «Vorladen für Sender dieser Quelle», Marcos Antwort E-28-02; keine Zahl
+    je Quelle), Werbeerkennung, KI, Übernahme von Aufnahmen in die Bibliothek und alles Weitere aus der Ausschlussliste
     (`docs/planning/28-live-tv/anhang/auftrag-2026-11-28.md` Abschnitt 16). Webradio bleibt ohne Aufnahmen.
-    Fire TV bleibt Nicht-Ziel dieses Repos; ob Marcos Auftrag (LTV-014 «berücksichtige Fire TV») daran etwas
-    ändert, führt Konzept 28 als offene Frage an Marco. Die übrigen Nicht-Ziele oben gelten unverändert.
+    Fire TV bleibt Nicht-Ziel dieses Repos (Marcos Antwort E-28-60 vom 28. November 2026: wird für Live-TV
+    nicht betrachtet). Marcos Antworten auf die 69 Fragen des Konzepts stehen in
+    `docs/planning/28-live-tv/20-offene-entscheidungen.md`. Die übrigen Nicht-Ziele oben gelten unverändert.
 12. **Entscheid im Server, offline nur Nachschlagen.** Der Client implementiert keine Sichtbarkeits- oder
     Altersregel (Plan 2.1, Prinzip 1).
 

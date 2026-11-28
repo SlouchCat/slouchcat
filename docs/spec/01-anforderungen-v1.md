@@ -413,32 +413,40 @@ Nicht-Ziel** (Grundsatz LTV-021): kein Live-TV-Code, keine Migration, keine Vert
 **Ausgeschlossen bleibt** (vollständig: Auftrag Abschnitt 16): physische Tuner, SAT>IP, HDHomeRun, TVHeadend,
 DVB-Empfang, DRM-Streams und jede Umgehung von Kopierschutz, Catch-up TV und serverweite Archive, gemeinsame
 Timeshift-Puffer, gemeinsam sichtbare Aufnahmebibliotheken, Xtream-VOD und -Serien, Multi-View und Bild-in-Bild,
-Verbindungslimits und Abonnementverwaltung je Anbieter, automatische Werbeerkennung, KI-Funktionen, automatische
+Verbindungslimits und Abonnementverwaltung je Anbieter (erlaubt ist allein der Schalter «Vorladen für Sender
+dieser Quelle», Marcos Antwort E-28-02; keine Zahl je Quelle), automatische Werbeerkennung, KI-Funktionen, automatische
 Altersprüfung von Sendungen, Komprimierung und Konvertierung von Aufnahmen, Übernahme von Aufnahmen in Film- und
 Serienbibliotheken, suchwortbasierte Aufnahmen, neue Benutzergruppen, externe Transcoding-Nodes, eigene
 Live-TV-Microservices und Pflicht-Middleware. Webradio bleibt unverändert und ohne Aufnahmen (Frage 23, F-1).
 Alle übrigen Non-Goals gelten unverändert, auch «TV-Apps (Apple TV, webOS, Tizen, Fire TV)».
 
-**Auslegungen des Koordinators, die Marco noch bestätigen oder ändern kann** (keine Entscheide Marcos; Fragen in
-`docs/planning/28-live-tv/20-offene-entscheidungen.md`): Fire TV (der Auftrag nennt es unter «berücksichtige»;
-Vorgabe: berücksichtigt, aber kein eigener Client und keine Zusage, das Nicht-Ziel bleibt bis zu Marcos Antwort);
-Plattform-Streams wie YouTube oder Twitch (der Auftrag nennt sie nicht; keine IPTV-Quellen im Sinn von LTV-003);
-Download und Offline von Aufnahmen (nicht verlangt, nicht geplant); Safari, iPhone und iPad (vorgesehen wie die
-übrigen Browser, ungeprüft, solange kein Gerät da ist); kein eigener Dienst von Slouchcat im Internet für
-Live-TV.
+**Marcos Antworten vom 28. November 2026** (alle 69 Fragen des Konzepts; Tabelle in
+`docs/planning/28-live-tv/20-offene-entscheidungen.md`, Abschnitt «Deine Antworten vom 28. November 2026»):
+Fire TV bleibt Nicht-Ziel und wird für Live-TV nicht betrachtet (E-28-60); Plattform-Streams wie YouTube oder
+Twitch werden nicht eigens unterstützt, Aufnahmen davon bleiben verboten (E-28-61); Download und Offline von
+Aufnahmen sind nicht geplant (E-28-62); Safari, iPhone und iPad werden gebaut wie die übrigen Browser, aber nicht
+geprüft und nicht zugesagt, solange kein Gerät da ist (E-28-12); kein eigener Dienst von Slouchcat im Internet
+für Live-TV (E-28-59). **Vier Antworten weichen vom Wortlaut des Auftrags ab, auf Marcos Wort:** ein Schalter je
+Quelle «Vorladen für Sender dieser Quelle» (LTV-017, E-28-02 und E-28-29); ein Dauersender, den niemand schaut,
+weicht einem Zuschauer oder einer Aufnahme (LTV-002, E-28-30); der Startpuffer liegt nur im Arbeitsspeicher
+(LTV-019, E-28-10); Fire TV wird nicht betrachtet (LTV-014, E-28-60). «Konzept freigegeben» und «Baufreigabe
+einer Stufe» sind damit nicht gesagt; beide stehen aus.
 
 **Benannte Ausnahmen von bestehenden Kriterien** (je nur für Live-TV, Grenzen in `02-grundsatzentscheide.md`
-Abschnitt 4, A-1 bis A-13; Stand: vorgeschlagen, nicht gebaut):
+Abschnitt 4, A-1 bis A-13; A-13 ist nach Marcos Antwort E-28-04 nicht gewählt und entfällt; Stand:
+vorgeschlagen, nicht gebaut):
 
 - **K-3 und AN-1 (Altersmodell):** gelten für Live-TV nicht. Das Hauptprofil schaltet Live-TV für ein Profil mit
   Altersgrenze frei oder sperrt es; freigegeben sieht es alle Sender des Kontos ohne Prüfung von Sender, Sendung
   oder Programmdaten. Für Filme, Serien, Hörbücher, Podcasts und alle Bibliotheken gilt K-3 unverändert;
   Sender, Sendungen und Aufnahmen erscheinen nie auf der Startseite, in Top Picks, Sammlungen oder Downloads der
-  Bibliothek (ob Sendungen in der allgemeinen Suche erscheinen, ist eine offene Frage, E-28-23).
+  Bibliothek; die Programmsuche gibt es nur im Live-TV-Bereich, nicht in der allgemeinen Suche (E-28-23).
 - **Sichtbarkeit privater Aufnahmen:** Aufnahmen gehören dem Profil. Nur das Hauptprofil desselben Kontos darf
   die Aufnahmen seiner Profile mit Altersgrenze sehen, löschen und abspielen; Profile ohne Altersgrenze bleiben
   ganz privat. Der Administrator sieht keine Titel fremder Aufnahmen, nur Belegung und technische Zustände.
-  Das Hauptprofil verwaltet diese Aufnahmen auch ohne eigenes Recht «Live-TV» (A-12).
+  Das Hauptprofil verwaltet diese Aufnahmen auch ohne eigenes Recht «Live-TV» (A-12, E-28-42): Liste,
+  Belegung und Löschen, nicht das Abspielen. Geplante Aufnahmen und Regeln dieser Profile sieht es nur lesend;
+  löscht es eine Aufnahme, bekommt das Profil eine Meldung (E-28-43).
 - **ADR 0032 und B-1 (nichts löscht automatisch, Medien nur lesend):** Aufnahmen werden nur nach der
   Aufbewahrungsfrist oder «behalte die letzten N Folgen» gelöscht, die das Profil selbst gewählt hat; ein volles
   Kontingent lehnt die neue Aufnahme ab und meldet sie. Aufnahmen und Puffer liegen in eigenen, schreibbaren
