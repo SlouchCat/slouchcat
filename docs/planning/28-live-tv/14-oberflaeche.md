@@ -1,6 +1,6 @@
 # Konzept 28 · Oberfläche für Zuschauer
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben
 
 Dieses Dokument beschreibt jede Seite, jeden Dialog und jeden Zustand des Live-TV-Bereichs für
 Zuschauer in den drei Clients **Web-App** (Computer, Tablet, Handy-Browser), **Handy-App** (Android,
@@ -11,25 +11,28 @@ in `15-administration.md`.
 Alles hier ist **spezifiziert**, nichts ist gebaut. Wo ein bestehendes Bauteil wiederverwendet wird,
 steht sein Ort im Repo dabei (**gebaut**, Datei). Werte wie Schwellen in Sekunden sind **Vorschläge**,
 die das Fachkonzept (`03-fachkonzept.md`) oder Streaming (`05-streaming-und-fast-zapping.md`)
-festlegen; Zielzeiten sind zu prüfende Grössen, keine Zusage. Offene Weichen stehen als **F-n** in
+festlegen; Zielzeiten sind zu prüfende Grössen, keine Zusage. Die Gestaltungsfragen stehen als **F-n** in
 Abschnitt 9. Die Nummern F-1 bis F-12 und F-23 gehören zu diesem Dokument; `15-administration.md`
 führt F-13 bis F-22. `20-offene-entscheidungen.md` übernimmt sie als «`14` F-n».
 
-**Grundregel für offene Fragen** (Entscheid des Koordinators nach Review 4): Solange Marco eine Frage nicht
-beantwortet hat, gilt die **wortlauttreue Vorgabe** aus `20-offene-entscheidungen.md`, bei Sicherheitsfragen die
-sichere; eine Empfehlung gilt erst mit seiner Antwort. Jede Frage hier nennt ihre Nummer in `20` (E-28-nn).
-«Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte.
+**Stand der Fragen:** Marco hat am 28. November 2026 alle Fragen beantwortet (`20`, Abschnitt «Deine Antworten
+vom 28. November 2026»). Jede Frage hier nennt ihre Nummer in `20` (E-28-nn) und die Antwort; nicht gewählte
+Varianten heissen «verworfen». Das ist noch nicht «Konzept freigegeben» und keine Baufreigabe; beide Schritte
+stehen aus, nichts ist gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte.
 
-**Massgeblich** sind für Zahlen `04-architektur.md` (Fassung 4) Abschnitt 14, für Sicherheit `12-sicherheit.md`
-(Fassung 3; wo es strenger ist als `04`, gilt `12`), für fachliche Regeln `03-fachkonzept.md`
+**Massgeblich** sind für Zahlen `04-architektur.md` (Fassung 5) Abschnitt 14, für Sicherheit `12-sicherheit.md`
+(Fassung 4; wo es strenger ist als `04`, gilt `12`), für fachliche Regeln `03-fachkonzept.md`
 (DR-nn), für Aufnahmen `11-dvr.md`, für Timeshift `10-timeshift.md`, für die Stufen `18-umsetzungsplan.md`.
 Die klickbaren Mockups sind gebaut (`19-mockups.md`); wo sie von diesem Dokument abweichen, steht es an der
 Stelle als «Im Mockup anders, weil …» oder ist hier nachgezogen (Abschnitt 11).
 
-**Stufen** (nach `18` 4.3 bis 4.13): Jede Seite nennt ihre Stufe. Die Web-App bekommt jede Stufe zuerst;
-die TV-App folgt nach Empfehlung `03` F-6 (b) je Stufe mit eigenem Tag, die Handy-App gesammelt nach Stufe 5
-oder 6; bis dahin geht Live-TV am Handy über die Web-App im Browser (`18` 5). Bis Marco `03` F-6 beantwortet,
-sind die App-Fassungen dieses Dokuments Vorlage, keine Zusage für eine Stufe.
+**Stufen** (nach `18` 4.3 bis 4.13): Jede Seite nennt ihre Stufe. Entschieden am 28. November 2026
+(E-28-01 (c), `03` F-6): Jede Stufe mit sichtbarer Funktion liefert **Web-App, TV-App und Handy-App**. Die
+App-Ausgaben dürfen kurz nach dem Server-Release folgen, gehören aber zur Abnahme der Stufe. Die Stufe einer
+Seite gilt darum für alle drei Clients, in denen es die Seite gibt (Spalten «Client», «Handy-App», «TV» in 1.2
+und 2); je Seite der Handy-App gehört ein Oberflächentest (`XScreenTest`, Regel 8) in dieselbe Stufe, je Seite
+der TV-App der Tastentest. Verworfen ist die frühere Vorgabe (b) (TV-App je Stufe, Handy-App gesammelt nach
+Stufe 5 oder 6); eine eigene Sammelstufe für die Handy-App gibt es nicht mehr.
 
 Kurz erklärt: **EPG** ist die elektronische Programmzeitschrift, also die Programmdaten der Sender.
 **Timeshift** heisst zeitversetztes Fernsehen: anhalten, zurückspulen, wieder zu «live». **Zappen**
@@ -43,10 +46,11 @@ heisst schnell von Sender zu Sender schalten.
    und Profil es haben), gibt es keinen Eintrag, keine Route, keinen Hinweis. Eine direkt aufgerufene
    Adresse zeigt die bestehende Seite «Nicht gefunden» (Server antwortet 404, nie 403). Dasselbe gilt
    für das Recht «Aufnahmen» (alle Aufnahme-Knöpfe, Seiten LS-08 bis LS-12 und LS-14 fehlen; vorhandene
-   Aufnahmen sind dann 404 und bleiben gespeichert, Planungen ruhen, `03` F-7 (a) bis zu Marcos Antwort)
-   und das Recht «Timeshift» (Anhalten und Zurückspulen fehlen, Abschnitt 4.7). Timeshift und Aufnahmen
-   setzen Live-TV voraus (`03` DR-22). Nur bei Variante (a) von `20` E-28-42 (A-12): Das Hauptprofil sieht
-   und löscht die Aufnahmen seiner Profile mit Altersgrenze auch ohne eigenes Live-TV-Recht (LS-14); Vorgabe (b): nicht. Der Server prüft in
+   Aufnahmen sind dann 404 und bleiben gespeichert, Planungen ruhen; entschieden am 28. November 2026,
+   E-28-41 (a)) und das Recht «Timeshift» (Anhalten und Zurückspulen fehlen, Abschnitt 4.7). Timeshift und
+   Aufnahmen setzen Live-TV voraus (`03` DR-22). Benannte Ausnahme A-12 (entschieden am 28. November 2026,
+   E-28-42 (a)): Das Hauptprofil erreicht die Aufnahmen seiner Profile mit Altersgrenze auch ohne eigenes
+   Live-TV-Recht, aber nur Liste, Belegung und Löschen, nicht das Abspielen (LS-14). Der Server prüft in
    fester Reihenfolge (`12` 9.3): Anmeldung, Recht, Objekt, erst dann Grenzen und Zustände; ein Profil ohne
    Recht sieht darum nie «ausgelastet», «zu schnell» oder «Sehzeit aufgebraucht», sondern nur «Nicht gefunden».
 2. **Kein Altersfilter.** Live-TV zeigt allen freigegebenen Profilen alle Sender des Angebots. Es gibt
@@ -78,7 +82,8 @@ Initialen auf Fläche (`StationLogo`-Rückfall), Bilder aus dem lokalen, nicht e
 
 **Uhrzeit im Mockup:** Samstag, 28. November 2026, 20:41.
 
-**Konto** «Familie Keller» (`familie.keller@example.ch`), Kontingent für Aufnahmen 200 GB, Rechte
+**Konto** «Familie Keller» (`familie.keller@example.ch`), Kontingent für Aufnahmen 200 GB (vom
+Administrator so gesetzt; die Werksvorgabe ist 20 GB je Konto, entschieden am 28. November 2026, E-28-39), Rechte
 Live-TV, Aufnahmen und Timeshift an. Profile: **Anna** (Hauptprofil, ohne Altersgrenze), **Luca**
 (Altersgrenze 16), **Mia** (Altersgrenze 6). Timeshift-Höchstdauer: Werksvorgabe 60 Minuten (`04` 14.6,
 `03` DR-07); **die Beispielinstanz hat 2 Stunden eingestellt** (so auch im Mockup), damit die Beispiele
@@ -163,8 +168,9 @@ Sendung mit der Maus» (behalte 5, 3 Folgen, 2,4 GB). **Luca:** unter anderem «
 ```mermaid
 flowchart LR
   subgraph Web["Web-App"]
+    W0["Hauptnavigation oben<br/>Eintrag «Live-TV» neben Start und Suche"]
     W1["Seitenleiste · Band «Meine Medien»<br/>Eintrag «Live-TV» neben «Radio»"]
-    W2["Handy-Breite: Menü (Schublade)<br/>gleicher Eintrag"]
+    W2["Handy-Breite: Menü (Schublade)<br/>beide Einträge"]
   end
   subgraph App["Handy-App"]
     A1["Menü zum Hereinwischen · Gruppe Medien<br/>MediaEntry «livetv» neben Webradio"]
@@ -174,6 +180,7 @@ flowchart LR
     T1["Leiste links · Abschnitt Medien<br/>RailEntry «livetv» vor Webradio"]
     T2["«Läuft gerade» auch für Live-TV"]
   end
+  W0 --> L
   W1 --> L["Live-TV-Bereich<br/>Reiter: Start · Sender · Programm · Aufnahmen · Erinnerungen"]
   W2 --> L
   A1 --> L
@@ -182,29 +189,28 @@ flowchart LR
 
 | Client | Ort | gebaut als Vorbild | Neu |
 |---|---|---|---|
-| Web Computer und Tablet (ab 768 px) | Seitenleiste, Band «Meine Medien», Eintrag **«Live-TV»** mit Symbol `tv` und Zählertext «16 Sender» bzw. «Live» | Radio-Eintrag in «Meine Medien» (`web/src/app/AppLayout.tsx`, `MyMediaKey` in `api/openapi.yaml`) | neuer Schlüssel `livetv` in `MyMediaKey`; Reihenfolge und Ausblenden über Verwaltung «Meine Medien» (LA-26) |
-| Web Handy (unter 768 px) | dieselbe Liste in der Menü-Schublade hinter dem Menüknopf | `SideNavMenu`, `SideNavDrawer.tsx` | – |
+| Web Computer und Tablet (ab 768 px) | Seitenleiste, Band «Meine Medien», Eintrag **«Live-TV»** mit Symbol `tv` und Zählertext «16 Sender» bzw. «Live»; **dazu** oben in der Hauptnavigation ein Eintrag **«Live-TV»** neben Start und Suche (E-28-16 (B)) | Radio-Eintrag in «Meine Medien» (`web/src/app/AppLayout.tsx`, `MyMediaKey` in `api/openapi.yaml`); Einträge Start und Suche der oberen Gruppe (`AppLayout.tsx`) | neuer Schlüssel `livetv` in `MyMediaKey`; Reihenfolge und Ausblenden über Verwaltung «Meine Medien» (LA-26); neuer Eintrag in der oberen Gruppe |
+| Web Handy (unter 768 px) | dieselbe Liste in der Menü-Schublade hinter dem Menüknopf, mit beiden Einträgen | `SideNavMenu`, `SideNavDrawer.tsx` | – |
 | Handy-App | Menü zum Hereinwischen, Gruppe «Medien», Eintrag **«Live-TV»** direkt nach Webradio (`order = 95`); untere Leiste (Start, Suche, Downloads, Wünsche, Mehr) bleibt; ab 700 dp feste Seitenspalte | `MediaEntry` in `android/app-mobile/.../shell/Registry.kt`, Webradio `audio/AudioFeature.kt` (`order = 90`) | `MediaEntry("livetv", MediaSection.Media, 95, …)` und `LiveTvFeature` in `Features.kt` |
 | TV-App | Leiste links, Abschnitt «Medien», Eintrag **«Live-TV»** vor Webradio (`order = 990`); «Läuft gerade» zeigt auch den laufenden Sender | `RailEntry` in `android/app-tv/.../shell/Registry.kt`, `RADIO_ORDER = 1_000`, `NOW_ORDER = 1_001` | `RailEntry("livetv", RailSection.Media, 990, …)` |
 
-**Ohne Recht** fehlen alle drei Einträge, die Zahl in «Meine Medien» ebenso. Die Zähler-Abfrage
+**Ohne Recht** fehlen alle Einträge, die Zahl in «Meine Medien» ebenso. Die Zähler-Abfrage
 liefert den Eintrag gar nicht erst (der Server entscheidet, Regel 12). Eine App ohne Live-TV-Fassung bekommt
 den Eintrag ebenfalls nicht (`08` 7.2).
 
-`03` DR-23 nennt Live-TV «Eintrag der Hauptnavigation und, wie Webradio, Eintrag in ‹Meine Medien›». Dieses
-Dokument liest das so: Der eine Eintrag steht in der Seitenleiste (der Hauptnavigation) im Band «Meine
-Medien», wie Webradio heute; so ist auch das Mockup gebaut. Ob zusätzlich ein Eintrag in der oberen Gruppe
-(neben Start und Suche) gemeint ist, bleibt F-12. Die Startseite bekommt keine Live-TV-Reihe (DR-23).
+`03` DR-23, entschieden am 28. November 2026 (E-28-16 (B), `14` F-12): Live-TV steht in der Web-App im Band
+«Meine Medien» der Seitenleiste, wie Webradio heute, **und** zusätzlich oben in der Hauptnavigation neben Start
+und Suche; beides nur bei wirksamem Recht. Verworfen ist (A), der Eintrag nur in «Meine Medien»; das Mockup
+zeigt noch (A) und zieht nach (Abschnitt 13). Die Startseite bekommt keine Live-TV-Reihe (DR-23).
 
-**Weitere Clients** (Auslegungen des Koordinators, keine Entscheide Marcos; Fragen in `20`):
+**Weitere Clients** (entschieden am 28. November 2026):
 
-- **Fire TV** wird nach LTV-014 «berücksichtigt»: kein eigener Client und keine Zusage. Die TV-App ist
-  eine Android-TV-App; ob sie auf Fire OS läuft und was dafür nötig wäre (Fernbedienung ohne Kanal- und
-  Zifferntasten, kein Google-TV-Rahmen), prüft `16`. Die TV-Bedienung dieses Dokuments geht ohnehin mit
-  Steuerkreuz, OK und Zurück allein (4.13), passt also auch zu Fire-TV-Fernbedienungen.
-- **Safari, iPhone und iPad** sind Web-Clients und gehören zum Umfang (Smartphone, Tablet): **vorgesehen
-  wie die übrigen Browser, ungeprüft, solange kein Gerät da ist** (`20` E-28-12). Die Seiten dieses
-  Dokuments sind dieselben; Unterschiede zeigt nur der Player (4.10).
+- **Fire TV** ist Nicht-Ziel und wird in diesem Konzept nicht betrachtet (E-28-60 (b)). Das ist eine
+  **Abweichung vom Auftrag auf Marcos Wort (E-28-60, 28. November 2026)**: LTV-014 nennt Fire TV unter
+  «Berücksichtige»; `03` LTV-014.82 entfällt.
+- **Safari, iPhone und iPad** sind Web-Clients (Smartphone, Tablet): **gebaut wie die übrigen Browser, nicht
+  geprüft, nicht zugesagt** (E-28-12 (b)); der Release-Text sagt es. Die Prüfung V-3 wird nachgeholt, wenn ein
+  Gerät da ist. Die Seiten dieses Dokuments sind dieselben; Unterschiede zeigt nur der Player (4.10).
 
 **Innerhalb des Bereichs** führt eine Reiterleiste oben durch die Hauptseiten. Sie erscheint auf allen
 Live-TV-Seiten ausser dem Player:
@@ -225,12 +231,12 @@ oben als fokussierbare Chips; ↑ aus der ersten Inhaltsreihe führt hinein, ↓
 
 | Kennung | Seite | Änderung | Client | Stufe |
 |---|---|---|---|---|
-| LS-20 | Hauptnavigation | Eintrag «Live-TV» (oben 1.1) | alle | 1 |
-| LS-21 | Profile verwalten: Profilformular (`/settings/profiles`, `web/src/features/profiles/ProfileForm.tsx`; Handy-App Einstellungen › Profile; TV «Profile verwalten») | neuer Block «Live-TV» mit drei Schaltern (Abschnitt 1.3); Link «Aufnahmen meiner Profile» (LS-14, `03` DR-02); im Löschdialog eines Profils Zahl und Grösse seiner Aufnahmen (`03` DR-04) | alle | 1 (Schalter «Live-TV»), 4 («Timeshift»), 5 («Aufnahmen», Link, Löschdialog) |
-| LS-22 | Benachrichtigungen einstellen (`/settings/notifications`, `features/notifications/ChannelSettingsPage.tsx`) | drei neue Ereignisarten mit je einem Schalter: «Sendungserinnerung», «Aufnahme fertig», «Aufnahme fehlgeschlagen» (darunter auch «nicht aufgenommen, Kontingent voll»; `07` W-21); Kanäle nach `03` F-3; dazu ein Schalter des Profils «Titel und Sender in Meldungen nach aussen nennen» (ab Werk aus, für Profile mit PIN nie; `12` SM-56, `07` `profiles.live_notify_titles`, `08` `liveTitles`) | Web, Handy-App | 2 (Erinnerung), 5 (Aufnahmen) |
-| LS-23 | Benachrichtigungen (Glocke, `features/discover/NotificationsPage.tsx`, `ui/InboxEntry.tsx`) | neue Einträge mit Symbol `reminder`/`record`, Ziel Sendungsdetails, Player oder Aufnahme; bei Profilen mit PIN über externe Kanäle ohne Titel (`03` DR-05) | alle | 2, 5 |
-| LS-24 | Suche (`/search`, `features/discover/SearchPage.tsx`) | nach `03` F-5 (Empfehlung dort (a): keine Änderung); **nie Aufnahmen** | Web, Handy-App, TV | 2 (nur nach `03` F-5) |
-| LS-25 | Ton-Vorrang (`web/src/app/radio/priority.ts`) und Mini-Player-Dock | Live-TV ist eine dritte Tonquelle: Einschalten von Live-TV beendet Radio und Hörbuch vor dem Umschalten; Verlassen des Live-Players hinterlässt **keinen** Mini-Player (kein Bild-im-Bild) | Web; Handy-App analog | 1 |
+| LS-20 | Hauptnavigation | Eintrag «Live-TV» (oben 1.1); in der Web-App in «Meine Medien» **und** oben neben Start und Suche (E-28-16 (B)) | alle | 1 |
+| LS-21 | Profile verwalten: Profilformular (`/settings/profiles`, `web/src/features/profiles/ProfileForm.tsx`; Handy-App Einstellungen › Profile; TV «Profile verwalten») | neuer Block «Live-TV» mit drei Schaltern (Abschnitt 1.3); Link «Aufnahmen meiner Profile» (LS-14, `03` DR-02); im Löschdialog eines Profils Zahl und Grösse seiner Aufnahmen (`03` DR-04); ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil bekommt in seiner Glocke «Deine PIN wurde vom Hauptprofil geändert» (entschieden am 28. November 2026, E-28-63 (b); `03` LTV-009.15, `12` SM-57; LS-23) | alle | 1 (Schalter «Live-TV»), 4 («Timeshift»), 5 («Aufnahmen», Link, Löschdialog, Meldung beim PIN-Ersatz) |
+| LS-22 | Benachrichtigungen einstellen (`/settings/notifications`, `features/notifications/ChannelSettingsPage.tsx`) | drei neue Ereignisarten mit je einem Schalter: «Sendungserinnerung», «Aufnahme fertig», «Aufnahme fehlgeschlagen» (darunter auch «nicht aufgenommen, Kontingent voll»; `07` W-21); Kanäle: Glocke und Kanäle des Kontos (entschieden am 28. November 2026, E-28-22 (a), `03` F-3); dazu ein Schalter des Profils «Titel und Sender in Meldungen nach aussen nennen» (ab Werk aus, für Profile mit PIN nie; `12` SM-56, `07` `profiles.live_notify_titles`, `08` `liveTitles`) | Web, Handy-App | 2 (Erinnerung), 5 (Aufnahmen) |
+| LS-23 | Benachrichtigungen (Glocke, `features/discover/NotificationsPage.tsx`, `ui/InboxEntry.tsx`) | neue Einträge mit Symbol `reminder`/`record`, Ziel Sendungsdetails, Player oder Aufnahme; bei Profilen mit PIN über externe Kanäle ohne Titel (`03` DR-05). Dazu nur in der Glocke: «Anna hat ‹Checker Tobi› gelöscht.» für ein Profil mit Altersgrenze, dessen Aufnahme das Hauptprofil gelöscht hat (E-28-43 (B), `03` LTV-009.14, `11` 11 `live_recording_deleted`), und «Deine PIN wurde vom Hauptprofil geändert» (E-28-63 (b), `11` 11 `profile_pin_changed`) | alle | 2, 5 |
+| LS-24 | Suche (`/search`, `features/discover/SearchPage.tsx`) | **keine Änderung**: Die Programmsuche gibt es nur im Live-TV-Bereich (LS-05; entschieden am 28. November 2026, E-28-23 (a), `03` F-5); **nie Aufnahmen** | Web, Handy-App, TV | – |
+| LS-25 | Ton-Vorrang (`web/src/app/radio/priority.ts`) und Mini-Player-Dock | Live-TV ist eine dritte Tonquelle: Einschalten von Live-TV beendet Radio und Hörbuch vor dem Umschalten (entschieden am 28. November 2026, E-28-65 (a)); es spielt immer nur ein Ton; Verlassen des Live-Players hinterlässt **keinen** Mini-Player (kein Bild-im-Bild) | Web; Handy-App analog | 1 |
 | LS-26 | Startseite | **keine Änderung** (`03` DR-23); Aufnahmen nie | alle | – |
 
 ### 1.3 Die drei Schalter im Profilformular (LS-21)
@@ -265,8 +271,9 @@ Timeshift: aus».
 - **Abhängigkeit:** «Aufnahmen» und «Timeshift» sind nur wählbar, wenn «Live-TV» an ist; sonst gesperrt
   mit «Zuerst Live-TV einschalten.»
 - **Vorgabe beim Anlegen** eines Profils: Profile mit Altersgrenze haben alle drei Schalter aus
-  (`03` DR-01); die übrigen Werkseinstellungen und der Bestand bei Einführung sind `03` F-1 (Empfehlung
-  dort (a): Profile ohne Altersgrenze an, Konten aus, Konto des Administrators an).
+  (`03` DR-01). Die übrigen Werkseinstellungen und der Bestand bei Einführung sind entschieden am
+  28. November 2026 (E-28-09 (a) mit (i), `03` F-1): Profile ohne Altersgrenze an, Konten aus; bei der
+  Einführung alle Konten mit der Rolle Administrator an; gleich für «Timeshift» und «Aufnahmen».
 - **Keine Kopplung an die Altersgrenze:** Ändert das Hauptprofil später die Altersgrenze, bleiben die
   Schalter, wie sie sind (LTV-015).
 - **TV-App:** gleiche drei Schalter als `SwitchRow`-Zeilen; Bestätigung als `TvDialog`.
@@ -277,7 +284,8 @@ Timeshift: aus».
 
 Routen der Web-App unter `/live`, Pfade als Vorschlag für `web/src/app/paths.ts`. Handy-App: Routen
 `live/...` im Compose-Navigationsgraph. TV: Seiten der TV-App. «Recht» nennt das zusätzlich nötige Recht
-neben «Live-TV». «Stufe» nach `18` (Web zuerst; TV und Handy nach `18` 5).
+neben «Live-TV». «Stufe» nach `18`; sie gilt für Web-App, Handy-App und TV-App gleich (E-28-01 (c)). Die
+App-Ausgaben dürfen kurz nach dem Server-Release folgen und gehören zur Abnahme der Stufe.
 
 | Kennung | Seite | Zweck | Route Web | Handy-App | TV | Recht | LTV | Stufe |
 |---|---|---|---|---|---|---|---|---|
@@ -516,7 +524,10 @@ Siehe Abschnitt 4.5 bis 4.10.
 2. Speicherleiste `StorageMeter` (gebaut): «Speicher des Kontos: 142 von 200 GB belegt» mit Teilen
    «Du 82 GB» · «Übrige Profile 60 GB» · «Frei 58 GB». Keine Namen anderer Profile, keine Titel.
    Bei ≥ 90 %: `Notice` warning «Der Speicher des Kontos ist fast voll. Neue Aufnahmen können
-   abgelehnt werden.»
+   abgelehnt werden.» **Über dem Kontingent** (eine laufende Aufnahme ist darüber hinausgewachsen und
+   läuft zu Ende, entschieden am 28. November 2026, E-28-46 (a), `11` 8.1): Leiste voll, `Notice` danger
+   «Der Speicher des Kontos ist voll (21 von 20 GB). Die laufende Aufnahme wurde fertig aufgenommen. Neue
+   Aufnahmen werden abgelehnt, bis wieder Platz frei ist.»
 3. Hauptprofil mit Profilen mit Altersgrenze, die Aufnahmen haben: `LinkCard` «Aufnahmen meiner Profile
    · Luca, Mia» → LS-14.
 4. Filter `ToggleToolbar` mit Zahlen: Alle 5 · Läuft 1 · Fertig 3 · Unvollständig 1 · Fehlgeschlagen 2;
@@ -560,6 +571,11 @@ Aufnahme **Aufnahme beenden**. Abschnitt **Zustand**:
 - Quelle gewechselt: Info «Um 19:44 auf eine Ersatzquelle gewechselt.» (keine Quellenadresse).
 - Spuren: «Ton: Deutsch, Deutsch (Audiodeskription) · Untertitel: Deutsch (Videotext)» (alle
   empfangenen Spuren bleiben erhalten, LTV-020).
+- Spuren ausserhalb des Hauptstroms (entschieden am 28. November 2026, E-28-44 (a), bedingt (b); `11` 5.1):
+  Liefert die Quelle Untertitel oder eine Tonspur als eigene Liste neben dem Hauptstrom, nimmt Slouchcat sie
+  in Stufe 5 nicht auf und sagt es: Info «Nicht aufgenommen: Untertitel Englisch (eigene Spur der Quelle).»
+  Das ist ein Abstrich an LTV-020 auf Marcos Wort, bis die Begleitdatei (b) gebaut ist; (b) kommt, sobald
+  V-1 solche Spuren bei Marcos Quellen zeigt.
 
 Abschnitt **Herkunft**: «Aus der Serienaufnahme ‹Tatort›» (Link LS-11 Reiter Serien) oder «Einzeln
 geplant am 20.11.» oder «Sofortaufnahme».
@@ -602,8 +618,10 @@ Aufbewahrung, voraussichtliche Grösse, Herkunft, letzte Anpassung an das EPG (�
 20:20 statt 20:15»).
 
 **Reiter «Serien»:** Regeln als Zeilen: «Tatort · alle Sender · behalte 10 · 1 Termin geplant · 6
-Aufnahmen»; ohne zuverlässige Folgenkennung zusätzlich der Satz «Folgen nicht erkennbar, Wiederholungen
-werden mit aufgenommen» (`03` F-8 (a), `11` 2.4). Aktionen «Ändern» (LD-02), «Beenden» (LD-06).
+Aufnahmen»; mit Filtern der Regel zusätzlich «So · 20:00–22:30 · nur Erstausstrahlungen» (LD-02; E-28-53 (B));
+ohne zuverlässige Folgenkennung zusätzlich der Satz «Folgen nicht erkennbar, Wiederholungen
+werden mit aufgenommen» (entschieden am 28. November 2026, E-28-52 (a), `03` F-8; `11` 2.4). Aktionen «Ändern»
+(LD-02), «Beenden» (LD-06).
 Aufgeklappt: die nächsten Termine (höchstens 50 je Regel, sonst «weitere Termine folgen»), übersprungene
 Ausstrahlungen mit Grund («übersprungen: Folge schon aufgenommen (S2 F5)», «gleiche Sendung auf einem anderen
 Sender schon geplant», «vom Profil ausgelassen»), Knopf «Gedächtnis leeren» (`11` 2.4).
@@ -635,11 +653,11 @@ Hinweise, die keine Konflikte sind. Arten:
 |---|---|---|---|---|
 | **Kontingent** | K-1 | warning; danger, wenn schon jetzt voll | «Dein Kontingent reicht voraussichtlich nicht (noch 3,1 GB frei, gebraucht 6,4 GB). Ist beim Start nicht genug frei, wird die Aufnahme nicht gemacht und gemeldet.» | «Aufnahmen aufräumen» (LS-08 nach Grösse), «Trotzdem behalten» (Warnung bleibt sichtbar) |
 | **Speicher des Servers** | K-2 | warning | «Auf dem Server wird der Speicher für Aufnahmen knapp. Aufnahmen können eine Lücke bekommen. Der Server-Admin ist informiert.» | keine (nur Information) |
-| **Server ausgelastet** | K-3 | warning | «Zu dieser Zeit sind auf dem Server schon viele Aufnahmen geplant. Reicht der Platz nicht, wird diese Aufnahme nicht gemacht.» | keine |
+| **Server ausgelastet** | K-3 | warning | «Zu dieser Zeit sind auf dem Server schon viele Aufnahmen geplant. Reicht der Platz nicht, wird diese Aufnahme nicht gemacht.» Gilt auch, wenn die vom Administrator eingestellte Höchstzahl gleichzeitiger Aufnahmen erreicht wäre (ab Werk keine Grenze; entschieden am 28. November 2026, E-28-49 (B), `03` LTV-008.27). Ungeschaute Dauersender zählen nicht als Hindernis, weil sie weichen (E-28-30 (a)) | keine |
 | **Sender nicht verfügbar** | K-4 | danger | «TV24 ist nicht mehr im Angebot. 1 Aufnahme kann nicht starten.» | «Anderen Sender wählen» (LD-03), «Abbrechen» |
 | **Nicht mehr im Programm** | K-5 | warning | «‹Arena› steht nicht mehr im Programm von SRF 1 (Fr 4.12.). Die Aufnahme läuft trotzdem zur alten Zeit.» | «Behalten», «Löschen» |
 | **Nicht eindeutig** | (`11` 2.3) | warning | «Das Programm hat sich geändert, und ‹Arena› ist nicht eindeutig wiederzufinden. Die Aufnahme läuft zur alten Zeit.» | Auswahl der Kandidaten |
-| **Recht fehlt** | K-6 | – | erscheint nicht: ohne Recht fehlt die Seite; Planungen ruhen (`03` F-7) | – |
+| **Recht fehlt** | K-6 | – | erscheint nicht: ohne Recht fehlt die Seite; Planungen ruhen (E-28-41 (a), `03` F-7) | – |
 | Überschneidung | Hinweis | info | «‹Der Marsianer› (bis 00:35) und ‹das aktuelle sportstudio› (ab 23:28) überschneiden sich. Beide werden aufgenommen.» | keine |
 | Doppelt geplant | Hinweis | info | «‹Tatort: Die Stille nach dem Sturm› ist schon über die Serienaufnahme geplant (So 20:05, SRF 1).» | «Einzelaufnahme entfernen» |
 | Zeit geändert | Hinweis | info | «Neue Zeit nach Programmänderung: 20:20–21:50 statt 20:15–21:45. Angepasst.» | «OK» (blendet aus) |
@@ -663,7 +681,7 @@ gerät), legt `11` 4.3 fest.
 
 - Web und Handy-App offen: `toast`-artiges Band oben (bleibt bis Klick, `role=status`): «Tatort beginnt
   in 5 Min. auf SRF 1» [Einschalten] [Schliessen]; dazu Eintrag in der Glocke (LS-23).
-- App zu: über die Kanäle nach `03` F-3 («Tatort beginnt um 20:05 auf SRF 1»; bei Profilen mit PIN nur
+- App zu: über die Kanäle des Kontos (E-28-22 (a), `03` F-3) («Tatort beginnt um 20:05 auf SRF 1»; bei Profilen mit PIN nur
   «Eine Sendung beginnt gleich», `03` DR-05), Antippen öffnet LS-07. Pünktlichkeit über Push ist zu messen
   (`09` M-8).
 - Ist der Sender deaktiviert oder das Recht entzogen, kommt keine Erinnerung (`03` DR-08).
@@ -684,23 +702,30 @@ sehen, abspielen und löschen. Profile ohne Altersgrenze erscheinen hier nie.
 Altersgrenze. Aufnahmen von Profilen ohne Altersgrenze bleiben privat.» Je Profil ein Aufklapper (zu),
 Kopfzeile mit Avatar und Zusammenfassung «Mia · 4 Aufnahmen · 3,3 GB · 2 geplant». Aufgeklappt: Liste
 wie LS-08 (Karten oder Zeilen) mit Abspielen und Löschen, ohne Fortschritt und ohne «Weiter ab»
-(`03` DR-21). Geplante Termine des Profils erscheinen nach der Vorgabe (A) nicht, auch nicht als Zahl
-(`20` E-28-43); ob mehr, ist F-4. Löschen geht auch, wenn das Recht «Aufnahmen» des Profils oder des
+(`03` DR-21). Darunter, entschieden am 28. November 2026 (E-28-43 (B), F-4; `03` LTV-009.13), die **geplanten
+Termine und Regeln** des Profils, **nur lesend**: Titel, Sender, Zeit und Art (Einzeln, Serie,
+Wiederkehrend, Manuell) wie auf LS-11, aber ohne «Ändern», «Abbrechen» und «Beenden»; dazu der Satz «Planungen
+ändert nur Mia selbst.» Löschen geht auch, wenn das Recht «Aufnahmen» des Profils oder des
 Kontos aus ist, damit Platz frei wird; Abspielen setzt «Live-TV» beim Hauptprofil voraus (`03` DR-03).
 
-**Ohne eigenes Live-TV-Recht** des Hauptprofils: Vorgabe (`20` E-28-42 (b)): auch LS-14 fehlt. Nur bei Variante
-(a) (A-12, `12` 1.1): Der Live-TV-Bereich fehlt, aber LS-14 bleibt über die Profilverwaltung erreichbar, mit Sehen und Löschen; «Abspielen» fehlt dann (`03` DR-03),
-mit dem Satz «Zum Abspielen braucht dein Profil selbst Live-TV.» So kann das Hauptprofil Speicher freigeben.
+**Ohne eigenes Live-TV-Recht** des Hauptprofils (zum Beispiel, weil das Konto kein Live-TV mehr hat): Ausnahme
+A-12 (entschieden am 28. November 2026, E-28-42 (a); `12` 1.1, `03` DR-03). Der Live-TV-Bereich fehlt, aber
+LS-14 bleibt über die Profilverwaltung erreichbar, nur mit **Liste, Belegung und Löschen**; «Abspielen» fehlt,
+mit dem Satz «Zum Abspielen braucht dein Profil selbst Live-TV.» Geplante Termine und Regeln erscheinen dann
+nicht (`11` 7). So kann das Hauptprofil Speicher freigeben. Verworfen ist (b) «ohne Recht auch für das
+Hauptprofil alles unsichtbar».
 
 **Erreichbar** aus der Profilverwaltung (LS-21, Link «Aufnahmen meiner Profile», Ort nach `03` DR-02),
 aus LS-08 (Karte) und über die Reiterleiste «Aufnahmen › Profile»; die Aufnahmen stehen nie vermischt mit
-den eigenen. Fehlt ganz, wenn das Konto keine Profile mit Altersgrenze hat, die Aufnahmen haben. Welche
-Aufnahmen als «Profil mit Altersgrenze» gelten, wenn die Grenze später gesetzt wird, entscheidet `04` F-10
-(Empfehlung (b): Kennzeichen beim Anlegen der Aufnahme).
+den eigenen. Fehlt ganz, wenn das Konto keine Profile mit Altersgrenze hat, die Aufnahmen oder Planungen
+haben. Welche Aufnahmen als «Profil mit Altersgrenze» gelten, wenn die Grenze später gesetzt oder entfernt
+wird, ist entschieden am 28. November 2026 (E-28-07, `04` F-10): Teil A (b), die Aufnahme entstand mit
+Altersgrenze **und** das Profil hat heute noch eine; Teil B (a), es zählt die wirksame Grenze aus Profil und
+Konto (`11` 7).
 
 **Löschen** durch das Hauptprofil: LD-06 mit Satz «Mia sieht die Aufnahme danach nicht mehr.» Das
 betroffene Profil bekommt einen Eintrag in seiner Glocke «Anna hat ‹Checker Tobi› gelöscht.»
-(Empfehlung, Teil von F-4).
+(entschieden am 28. November 2026, E-28-43 (B), F-4; `03` LTV-009.14; LS-23).
 
 **Leer:** «Die Profile Luca und Mia haben keine Aufnahmen.»
 
@@ -758,6 +783,7 @@ aus dem Mockup, `19` 6).
    = einschalten; Herz nicht hier.
 4. **Zellen:** Breite proportional zur Dauer, Vorschlag 6 px je Minute (30 Min. = 180 px), Mindestbreite
    24 px; Höhe 64 px. Inhalt: Titel (abgeschnitten mit …), darunter Beginnzeit «20:10» und Kennzeichen.
+   Keine Sendungsbilder in den Zellen (entschieden am 28. November 2026, E-28-27 (A), F-11).
    Sehr schmale Zellen zeigen nur das Kennzeichen und den Titel im Tooltip bzw. Fokus-Vorschau.
 5. **Jetzt-Linie:** senkrecht über alle Zeilen, 2 px `live.now-line`, wandert jede Minute. Sie ist
    Schmuck; die Information «läuft» trägt zusätzlich die Zelle selbst.
@@ -889,7 +915,8 @@ Ein Raster Sender × Zeit ist auf 360–412 px Breite kaum lesbar. Darum zeigt d
   sie liefert (der Server bereinigt, `09-epg.md`); der Client erfindet nichts.
 - Ein EPG-Ausfall stoppt das Fernsehen nicht: `Notice` info über dem Raster «Die Programmdaten
   konnten nicht aktualisiert werden. Angezeigt wird der Stand von heute 06:00.»
-- Das Raster zeigt keine Altersangaben und filtert nichts (LTV-015; F-8 zur Anzeige).
+- Das Raster zeigt keine Altersangaben und filtert nichts (LTV-015; entschieden am 28. November 2026,
+  E-28-28 (A), F-8: Altersangaben der Programmdaten erscheinen nirgends).
 
 ### 4.5 LS-07 Live-Player: Aufbau je Client
 
@@ -985,7 +1012,7 @@ Bauteil `LiveSeekBar` (neu, 6.5; baut auf den Spuren von `SeekBar`, `state.track
   Puffers, nie unter 5 Minuten, `04` 14.6): `toast` «Der Zeitversatz wurde gekürzt: zurück bis 19:52.»
 - **Anfang beim Einschalten:** Die Leiste beginnt an der letzten vollständigen Bildgruppe vor dem
   Einschalten (einige Sekunden, technisch nötig, `04` T-7); sie wird als «seit 20:03» angezeigt. Davor
-  gibt es nichts (`04` F-7, Vorgabe).
+  gibt es nichts (entschieden am 28. November 2026, E-28-35 (a), `04` F-7).
 - **Senderwechsel:** Die Leiste beginnt neu beim neuen Einschaltpunkt (LTV-007). Zurückspulen auf den
   vorigen Sender gibt es nicht.
 - **Spulen:** ←/→ ±10 s, Shift+←/→ ±60 s (Kapitel gibt es live nicht); Ziehen an der Leiste; am TV ←/→
@@ -1013,8 +1040,8 @@ Bauteil `LiveSeekBar` (neu, 6.5; baut auf den Spuren von `SeekBar`, `state.track
 
 | Weg | Web | Handy | TV |
 |---|---|---|---|
-| Nächster/vorheriger Sender | Knöpfe ◂ Sender ▸; Tasten **Bild↑/Bild↓** und **N/P** | Knöpfe in der Bildmitte; Senderliste unter dem Bild | **Kanal +/−**; ohne Kanaltasten ↑/↓ (F-7) |
-| Senderliste über dem Bild | Knopf «Sender», Taste **C** | Liste unter dem Bild bzw. Blatt (quer) | OK bzw. ← öffnet sie links (F-7) |
+| Nächster/vorheriger Sender | Knöpfe ◂ Sender ▸; Tasten **Bild↑/Bild↓** und **N/P** | Knöpfe in der Bildmitte; Senderliste unter dem Bild | **Kanal +/−**; ohne Kanaltasten ↑/↓ (E-28-57 (A), F-7) |
+| Senderliste über dem Bild | Knopf «Sender», Taste **C** | Liste unter dem Bild bzw. Blatt (quer) | OK bzw. ← öffnet sie links (E-28-57 (A), F-7) |
 | Zifferneingabe | **0–9** | – (kein Zifferntastenfeld) | Zifferntasten |
 | Letzter Sender | – | – | Taste LAST_CHANNEL, falls vorhanden |
 | Aus dem Programm | Taste **G** → Überlagerung (4.9) | Knopf «Programm» → LS-04 | GUIDE |
@@ -1072,7 +1099,8 @@ Player). Web: ↑/↓ wandert, Enter schaltet um und schliesst, Esc schliesst; T
 pausiert, fragt der Player vor dem Wechsel: «Du schaust 12 Minuten zeitversetzt. Beim Senderwechsel geht
 das verloren.» [Wechseln] [Bleiben], dazu «Nicht mehr fragen» (gilt für dieses Gerät). Bei Kanal +/−
 und Ziffern genügt am TV und im Web ein **zweiter Druck** innerhalb von 3 s statt eines Klicks auf
-«Wechseln» (Text: «Nochmals drücken zum Wechseln»). Die Schwelle und ob überhaupt gefragt wird: F-9.
+«Wechseln» (Text: «Nochmals drücken zum Wechseln»). Schwelle und Rückfrage sind entschieden am
+28. November 2026 (E-28-38 (B), F-9).
 
 ### 4.9 Programm-Überlagerung im Player
 
@@ -1113,18 +1141,22 @@ Aufnahmen anderer Profile sind nirgends zu sehen.
 Was technisch je Client geht, legt `16-client-kompatibilitaet.md` fest; die Oberfläche zeigt nur, was der
 Server als Spur meldet.
 
-**Untertitel, ehrlich je Client und Stufe** (`16` Matrix E, `04` F-15 → `20` E-28-56). LTV-004 verlangt
+**Untertitel, ehrlich je Client und Stufe** (`16` Matrix E, `04` F-15). LTV-004 verlangt
 «individuelle Untertitelauswahl» ohne Stufe; vor Stufe E ist das im Browser nicht erfüllt und für
-Teletext-Untertitel in keinem Client. Vorgabe bis zur Antwort: Untertitel gehören zum Umfang, im Browser und
-für Teletext ab Stufe E.
+Teletext-Untertitel in keinem Client. Entschieden am 28. November 2026 (E-28-56): Stufung (a) mit (i):
+Untertitel gehören für alle Clients zum Umfang; Teletext-Untertitel kommen als WebVTT ab Stufe E in alle
+Clients, im Browser als eigene Textspur im Player neben hls.js. Zeigt V-1, dass Marcos Sender Untertitel vor
+allem als Teletext führen, wird Teletext nach WebVTT vor das Release von Stufe 1a gezogen (b); dann gilt die
+Spalte «ab Stufe E» schon ab Stufe 1a. Das ist eine bedingte Entscheidung, kein offener Punkt.
 
 | Client | Stufen 1a bis vor E | ab Stufe E |
 |---|---|---|
 | Handy- und TV-App (Media3) | Menü «Untertitel» mit «Aus» und den Spuren, die Media3 liest: Untertitel im Bildstrom (CEA-608/708, belegt), DVB-Untertitel (Annahme, Stufe 1a prüft es), z. B. «Deutsch für Hörgeschädigte» | dazu Teletext-Untertitel als WebVTT, z. B. «Deutsch (Videotext 777)» |
-| Browser (Chrome, Edge, Firefox) | **keine wählbaren Untertitel:** Knopf «Untertitel» ausgegraut (`aria-disabled`, fokussierbar) mit Hinweis «Untertitel gibt es im Browser noch nicht. Die Apps zeigen sie.» Ob Untertitel im Bildstrom trotzdem erscheinen, misst M-3; die Oberfläche verspricht nichts | Menü wie in den Apps, Teletext als WebVTT |
-| Safari, iPhone, iPad (vorgesehen, ungeprüft) | wie Browser | wie Browser |
+| Browser (Chrome, Edge, Firefox) | **keine wählbaren Untertitel:** Knopf «Untertitel» ausgegraut (`aria-disabled`, fokussierbar) mit Hinweis «Untertitel gibt es im Browser noch nicht. Die Apps zeigen sie.» Ob Untertitel im Bildstrom trotzdem erscheinen, misst M-3; die Oberfläche verspricht nichts | Menü wie in den Apps, Teletext als WebVTT in einer eigenen Textspur neben hls.js (E-28-56 (i)) |
+| Safari, iPhone, iPad (gebaut, nicht geprüft, nicht zugesagt; E-28-12 (b)) | wie Browser | wie Browser |
 | Sender hat Untertitel nur als Teletext | in **keinem** Client wählbar; Knopf ausgegraut mit «Dieser Sender sendet Untertitel nur als Videotext. Slouchcat zeigt sie noch nicht an.» | wählbar |
 | Sender ohne Untertitel | Knopf ausgegraut, «Dieser Sender sendet keine Untertitel.» | gleich |
+| Quelle liefert Untertitel oder Ton als eigene Spur neben dem Hauptstrom (E-28-44 (a), `11` 5.1) | diese Spur ist in **keinem** Client wählbar; im Menü ein Hinweis «Diese Quelle liefert Untertitel Englisch als eigene Spur. Slouchcat zeigt sie noch nicht an.» | gleich, bis die Begleitdatei (E-28-44 (b)) gebaut ist |
 
 Aufnahmen behalten alle empfangenen Untertitelspuren (LTV-020); im Aufnahme-Player gilt dieselbe Tabelle.
 
@@ -1135,8 +1167,8 @@ nach der Nachprüfung). Die Oberfläche zeigt das nur an zwei Stellen: im Qualit
 Umschalten über die längere Ladezeit (Zielwert unter 5 Sekunden statt unter 3, LTV-010). Am TV und am Handy
 (Media3) entfällt das meist; die Grenze legt die Fähigkeitsabfrage fest (`16`). Eine Umwandlung gibt es nur,
 wenn das Profil Umwandlung darf (bestehendes Recht) **und** der Server sie für Live-TV anbietet: Die
-Umwandlung für Live-TV läuft nur mit wirksamer Sperre von FFmpeg (`12` SM-22, `04` T-27; Vorgabe bis zur
-Antwort `20` E-28-04 ist die sichere). Fehlt die Sperre auf dem Server, gibt es nur den Direktweg; Sender, die
+Umwandlung für Live-TV läuft nur mit wirksamer Sperre von FFmpeg (`12` SM-22, `04` T-27; entschieden am
+28. November 2026, E-28-04 (b)). Fehlt die Sperre auf dem Server, gibt es nur den Direktweg; Sender, die
 das Gerät nur mit Umwandlung abspielen kann, zeigen dann das Fehlerbild «Umwandlung nicht verfügbar» (4.12).
 Dasselbe gilt für Sender mit sehr langen Bildgruppen ohne Zeitversatz (Segmente über 10 Sekunden, `04` 14.4,
 `05` 3.6): Sie laufen nur über eine Umwandlung und starten langsamer («kein schneller Start»).
@@ -1204,7 +1236,7 @@ Fokus liegt am TV auf dem ersten Knopf.
 | Administrator «sofort beendet», Quelle entfernt oder geändert (Empfänger enden innert 5 s, `04` 14.1) | «Dieser Sender ist nicht mehr verfügbar.» | «Anderer Sender» |
 | Umwandlung nicht verfügbar (Sperre fehlt auf dem Server, `12` SM-22) und das Gerät braucht sie | «Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.» | «Anderer Sender» |
 | Auf diesem Gerät nicht abspielbar (Format, keine Umwandlung erlaubt) | «Dieser Sender lässt sich auf diesem Gerät nicht abspielen.» | «Anderer Sender» |
-| Server ausgelastet (Obergrenze der Eingänge oder Live-Sitzungen, `04` 14.1, 14.4), auch wenn dauerhaft empfangene Sender die Plätze halten: ein laufender Dauersender weicht keinem neuen Zuschauer (Vorgabe nach LTV-002, `20` E-28-30) | «Der Server ist gerade ausgelastet. Versuche es gleich nochmals.» (die Ursache nennt der Player nicht) | «Erneut versuchen» |
+| Server ausgelastet (Obergrenze der Eingänge oder Live-Sitzungen, `04` 14.1, 14.4). Nur noch, wenn auch kein laufender Dauersender **ohne Abnehmer** weichen kann: ein solcher wird für den neuen Zuschauer zurückgestellt (entschieden am 28. November 2026, E-28-30 (a); zu LTV-002 eine Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)). Ein Dauersender mit Zuschauer oder Aufnahme weicht nie; für den Zuschauer, der dadurch seinen Sender bekommt, gibt es kein Fehlerbild | «Der Server ist gerade ausgelastet. Versuche es gleich nochmals.» (die Ursache nennt der Player nicht) | «Erneut versuchen» |
 | Quelle lehnt weitere Verbindung ab (`04` 5.3) | «Für diesen Sender ist gerade keine weitere Verbindung möglich. Versuche einen anderen Sender.» | «Anderer Sender» · «Erneut versuchen» |
 | Sender ohne Ton (vom Admin so gekennzeichnet) | kein Fehler; Info «Dieser Sender hat keinen Ton.» | – |
 | Netz langsam | bestehendes `useSlowConnection` | – |
@@ -1225,11 +1257,11 @@ Fehlermeldungen enthalten nie Adressen, Zugangsdaten oder Anbieternamen.
 
 Heute kennt `android/app-tv/.../ui/TvRemoteKeys.kt` nur Medientasten; die neuen kommen dazu. Viele
 Fernbedienungen (z. B. von Google-TV-Geräten) haben **weder Kanal- noch Zifferntasten**: Darum muss
-alles auch mit Steuerkreuz, OK und Zurück gehen (F-7). Im TV-Mockup kommen die Tasten in einer eigenen
+alles auch mit Steuerkreuz, OK und Zurück gehen (E-28-57 (A), F-7). Im TV-Mockup kommen die Tasten in einer eigenen
 Datei zur Tastenkarte und zur gezeichneten Fernbedienung (Baukasten 26: `core.js` und `index.html` sind
 gesperrt; im Mockup-Bericht nennen).
 
-**TV-Player mit Steuerkreuz (Vorschlag, F-7 Variante A):** ↑/↓ ohne sichtbare Bedienung = Sender
+**TV-Player mit Steuerkreuz (entschieden am 28. November 2026, E-28-57 (A), F-7):** ↑/↓ ohne sichtbare Bedienung = Sender
 ± (wie die bekannten Live-TV-Apps), ← = Senderliste links, → = Info-Banner, OK = Bedienleiste
 (Fokus auf Pause), Wiedergabe/Pause-Taste = Pause, Zurück = Bedienung zu, sonst Player verlassen. Mit
 sichtbarer Bedienleiste gelten die Regeln des Videoplayers (←/→ spulen in der Leiste, ↑/↓ zwischen
@@ -1266,7 +1298,7 @@ Aufnahme von 20:13 bis 21:55 · etwa 6,4 GB
 - Werte «Standard» nennen den Wert aus der Verwaltung in Klammern (LA-14). Der Standard wird beim Speichern
   an der Planung festgehalten; eine spätere Änderung in der Verwaltung ändert die Planung nicht (`11` 1).
 - **Aufbewahren** ist ab Werk «bis du löschst» (`03` DR-18). Eine Standardfrist der Verwaltung füllt das
-  Feld nur vor und gilt erst, wenn das Profil so speichert (`03` F-10 (a)). Die Frist läuft ab dem Ende der
+  Feld nur vor und gilt erst, wenn das Profil so speichert (entschieden am 28. November 2026, E-28-47 (a), `03` F-10). Die Frist läuft ab dem Ende der
   Aufnahme (`11` 8.2).
 - Läuft die Sendung schon: Hinweis «Die Sendung läuft seit 20:15. Die Aufnahme beginnt jetzt.»; Knopf
   heisst «Ab jetzt aufnehmen». Eine Aufnahme ab Sendungsbeginn gibt es nicht (kein Archiv).
@@ -1279,23 +1311,24 @@ Aufnahme von 20:13 bis 21:55 · etwa 6,4 GB
 
 ### 5.2 LD-02 Serienaufnahme
 
-Felder nach `11` 1 und 2 (Vorgaben fett). Was `11` nicht kennt, ist als **Vorschlag, hängt an F-23**
-gekennzeichnet und im Bau erst nach Marcos Antwort dabei.
+Felder nach `11` 1 und 2 (Vorgaben fett). Zeitfenster, Wochentage und «nur Erstausstrahlungen» sind
+entschieden am 28. November 2026 (E-28-53 (B), F-23; `03` LTV-008.28, `11` 2.1, `07` 3.9) und gehören zu Stufe 6.
 
 | Feld | Werte | Hinweis |
 |---|---|---|
 | Serie | «Tatort» (nur Anzeige) | Slouchcat nimmt jede Sendung mit **gleichem Titel** auf (`09` 7.3, vollständige Gleichheit nach Bereinigung, keine «ähnlichen» Titel) |
 | Sender | **nur der Sender dieser Sendung (SRF 1)** · alle Sender, die du sehen kannst | Liste der gefundenen Sender: «SRF 1, Das Erste, ORF 2». Dieselbe Sendung zur selben Zeit auf mehreren Sendern gibt **einen** Termin (`11` 2.1) |
-| Folgen | nur Anzeige: «Folgen werden erkannt (Staffel und Folge). Schon aufgenommene Folgen werden übersprungen.» oder «Folgen nicht identifizierbar: Wiederholungen werden mit aufgenommen.» (`03` DR-10, F-8 (a); `11` 2.4) | Schalter «Auch unsichere Folgenangaben nutzen» (Stufen C und D aus `09` 7.1, ab Werk **aus**), nur sichtbar, wenn die Programmdaten solche Angaben haben |
+| Folgen | nur Anzeige: «Folgen werden erkannt (Staffel und Folge). Schon aufgenommene Folgen werden übersprungen.» oder «Folgen nicht identifizierbar: Wiederholungen werden mit aufgenommen.» (`03` DR-10; E-28-52 (a); `11` 2.4) | Schalter «Auch unsichere Folgenangaben nutzen» (Stufen C und D aus `09` 7.1, ab Werk **aus**), nur sichtbar, wenn die Programmdaten solche Angaben haben |
 | Behalten | **alle Folgen** · die letzten 1 · 2 · 3 · 5 · 10 · 20 | bei Zahl: «Ist eine neue Folge fertig, löscht Slouchcat die älteste (nach Sendebeginn). Fehlgeschlagene zählen nicht.» (benannte Ausnahme: nur das Profil stellt das ein, `11` 8.2) |
 | Vor-/Nachlauf, Aufbewahren | wie LD-01 | |
-| *Nur Erstausstrahlungen* | *an/**aus*** | *Vorschlag, hängt an F-23.* Wirkt nur, wo die Programmdaten «neu» oder «schon gezeigt» angeben; sonst gesperrt mit «Das Programm kennzeichnet Wiederholungen bei diesem Sender nicht.» |
-| *Zeitfenster und Wochentage* | ***jederzeit*** · *nur zwischen [20:00] und [22:30]; Wochentage (`WeekdayPicker` 6.9)* | *Vorschlag, hängt an F-23* |
+| Nur Erstausstrahlungen | an · **aus** | Lässt Sendungen weg, die die Programmdaten als Wiederholung kennzeichnen (XMLTV `previously-shown`, `11` 2.1); eine Sendung ohne diese Angabe wird aufgenommen. Wirkt nur, wo die Programmdaten das angeben; sonst gesperrt mit «Das Programm kennzeichnet Wiederholungen bei diesem Sender nicht.» |
+| Zeitfenster | **jederzeit** · nur zwischen [20:00] und [22:30] (über Mitternacht möglich) | gilt für den Beginn der Sendung, in der Zeitzone der Regel (`11` 2.1, 3.5) |
+| Wochentage | **alle** · Auswahl im `WeekdayPicker` (6.9) | gilt für den Beginn der Sendung |
 
 Gestrichen gegenüber Fassung 1 (`11` 14.1a): die Wahl «nach Serienkennung oder nach Titel» und der Satz
 «Ähnliche Titel können mitkommen» (widerspricht `09`), «Angesehene zuerst» beim Behalten (widerspricht E-4
-«die letzten N»), der Schalter «Folgen nicht doppelt aufnehmen» (die Erkennung wirkt immer, wo sie
-zuverlässig ist).
+«die letzten N»), der Schalter «Folgen nicht doppelt aufnehmen» (nicht Teil von E-28-53 (B); die Erkennung
+schon aufgenommener Folgen wirkt immer, wo sie zuverlässig ist, `11` 2.4).
 
 Vorschau unten: «Demnächst: So 29.11. 20:05 SRF 1 · (20:15 Das Erste: gleiche Folge, wird übersprungen)
 · So 6.12. 20:05 SRF 1». Knöpfe «Abbrechen» · «Serie aufnehmen» bzw. im Ändern-Modus «Speichern» und
@@ -1318,8 +1351,8 @@ Manuell (einmal) gehört zu Stufe 5, wiederkehrend zu Stufe 6 (`11` 1). Felder n
 | Aufbewahren | wie LD-01 |
 
 Eine wiederkehrende Aufnahme läuft, **bis das Profil sie beendet** (LD-06); Termine entstehen 14 Tage im
-Voraus (`11` 2.1). Ein Ende «am Datum» oder «nach N Aufnahmen» kennt `11` nicht; es ist *Vorschlag,
-hängt an F-23*, und das Feld fehlt bis dahin.
+Voraus (`11` 2.1). Ein Ende «am Datum» oder «nach N Aufnahmen» gibt es nicht: Es ist nicht Teil von
+E-28-53 (B), Variante (C) ist verworfen (`11` 14.1a); das Feld entfällt.
 
 Hinweis bei Zeitumstellung (siehe LS-12). Einstiege: LS-11 «Neue Aufnahme», LS-15 «Zeit aufnehmen»,
 LS-12 «Anderen Sender wählen».
@@ -1343,7 +1376,7 @@ Die Aufnahme beginnt jetzt (20:41), nicht am Anfang der Sendung.
 - *Im Mockup anders:* Das Mockup bietet zusätzlich «30 Minuten» und «1 Stunde» an; es entstand vor dem
   Abgleich mit `11`. Die festen Dauern sind nicht Teil des Umfangs und fallen im Mockup weg.
 - Schaut man zeitversetzt: Knopf «Ab jetzt aufnehmen (live)» und Satz «Du schaust zeitversetzt.
-  Aufgenommen wird ab dem Live-Zeitpunkt.» (`10` 7, F-1 dort; bis zu Marcos Antwort Variante (a)).
+  Aufgenommen wird ab dem Live-Zeitpunkt.» (`10` 7; entschieden am 28. November 2026, E-28-37 (a), `10` F-1).
 - Fehler Kontingent: Dialog zeigt statt der Auswahl `Notice` danger «Im Speicher deines Kontos ist kein
   Platz frei (200 von 200 GB). Lösche Aufnahmen, um aufzunehmen.» [Meine Aufnahmen] [Schliessen].
 - TV: `TvDialog` mit den Optionen als Liste, OK wählt und startet.
@@ -1354,7 +1387,7 @@ Die Aufnahme beginnt jetzt (20:41), nicht am Anfang der Sendung.
 
 «Erinnern an ‹Tatort: Die Stille nach dem Sturm› · So 29.11., 20:05 · SRF 1». Zeitpunkt `ChoiceChips`
 nach `03` DR-08: zum Beginn · **5** · 15 · 30 Min. vorher. Satz zum Weg: «Du bekommst die Erinnerung in
-Slouchcat und über die Meldewege deines Kontos.» (Weg nach `03` F-3). Knöpfe «Abbrechen», «Erinnern» bzw.
+Slouchcat und über die Meldewege deines Kontos.» (Weg nach E-28-22 (a), `03` F-3). Knöpfe «Abbrechen», «Erinnern» bzw.
 «Speichern» und «Erinnerung entfernen». Schnellweg im Raster (Taste E auf gesetzter Erinnerung):
 entfernt ohne Dialog, `toast` «Erinnerung entfernt · Rückgängig». Nur für Sendungen aus dem Programm,
 nicht für Sender ohne Programmdaten (`03` DR-09).
@@ -1566,88 +1599,87 @@ Xtream-Bibliotheken.
 
 ---
 
-## 9. Offene Gestaltungsfragen
+## 9. Gestaltungsfragen (alle entschieden)
 
-Erledigte oder in ein anderes Dokument gewanderte Fragen bleiben mit ihrer Nummer stehen.
+Erledigte oder in ein anderes Dokument gewanderte Fragen bleiben mit ihrer Nummer stehen. Alle Fragen sind
+**entschieden am 28. November 2026** (`20`, Abschnitt «Deine Antworten vom 28. November 2026»); die Varianten
+bleiben zur Nachvollziehbarkeit stehen, nicht gewählte heissen «verworfen».
 
-**F-1 Vorgabe der Schalter beim Anlegen eines Profils und beim Start von Live-TV.** → `20` E-28-09; Vorgabe bis zur Antwort: (a) mit (i). Teilweise erledigt
-durch `03` DR-01 (Profile mit Altersgrenze ab Werk aus); der Rest ist **siehe `03` F-1** (Empfehlung dort (a),
-deckt sich mit der früheren Empfehlung hier).
+**F-1 Vorgabe der Schalter beim Anlegen eines Profils und beim Start von Live-TV.** → `20` E-28-09;
+**entschieden am 28. November 2026: (a) mit (i)** (`03` F-1): Profile mit Altersgrenze ab Werk aus (`03`
+DR-01), Profile ohne Altersgrenze an, Konten aus; bei der Einführung alle Konten mit der Rolle Administrator an.
+Umgesetzt in 1.3.
 
 **F-2 Live-TV auf der Startseite der App.** → `20` erledigt (Anhang A). **Erledigt durch `03` DR-23:** keine Live-TV-Reihe auf der
 Startseite (LS-26).
 
-**F-3 Live-TV in der allgemeinen Suche.** → `20` E-28-23; Vorgabe bis zur Antwort: (a). **Siehe `03` F-5** (Empfehlung dort (a): nur im Live-TV-Bereich,
-weil die allgemeine Suche altersgefiltert ist, `02` A-2). Die frühere Empfehlung «nur ein Verweis» ist
-zurückgezogen; wählt Marco `03` F-5 (b), wird LS-24 entsprechend gebaut.
+**F-3 Live-TV in der allgemeinen Suche.** → `20` E-28-23; **entschieden am 28. November 2026: (a)** (`03`
+F-5): Programmsuche nur im Live-TV-Bereich, weil die allgemeine Suche altersgefiltert ist (`02` A-2). LS-24
+bleibt unverändert. Verworfen ist (b), ein eigener Abschnitt in der allgemeinen Suche.
 
-**F-4 Was das Hauptprofil bei Profilen mit Altersgrenze ausser den Aufnahmen sieht.** → `20` E-28-43; Vorgabe bis zur Antwort: (A), auch keine Zahl der geplanten Termine. Festgelegt ist
-«sehen, löschen, abspielen» der Aufnahmen (E-3, `03` DR-02). Offen: (A) nur Aufnahmen; (B) dazu die
-geplanten Termine und Regeln nur lesend; (C) geplante auch abbrechen und ändern. Dazu: Bekommt das Profil
-eine Meldung, wenn das Hauptprofil eine seiner Aufnahmen löscht? **Empfehlung B** mit Meldung an das Profil.
-Bis zur Antwort zeigt LS-14 keine geplanten Termine, auch keine Zahl.
+**F-4 Was das Hauptprofil bei Profilen mit Altersgrenze ausser den Aufnahmen sieht.** → `20` E-28-43;
+**entschieden am 28. November 2026: (B)**, wie empfohlen und abweichend von der früheren Vorgabe (A).
+Festgelegt war schon «sehen, löschen, abspielen» der Aufnahmen (E-3, `03` DR-02). Dazu sieht das Hauptprofil
+die geplanten Termine und Regeln dieser Profile **nur lesend** (`03` LTV-009.13), und das Profil bekommt eine
+Meldung in seiner Glocke, wenn das Hauptprofil eine seiner Aufnahmen löscht (`03` LTV-009.14). Verworfen sind
+(A) nur Aufnahmen und (C) geplante auch abbrechen und ändern. Umgesetzt in LS-14 und LS-23.
 
 **F-5 Wiedergabefortschritt, wenn das Hauptprofil eine Aufnahme eines Profils abspielt.** → `20` erledigt (Anhang A). **Erledigt durch
 `03` DR-21 und `11` 6.3:** kein Fortschritt, weder beim Profil noch beim Hauptprofil (LS-10).
 
-**F-6 Wohin Erinnerungen und Aufnahme-Meldungen gehen.** → `20` E-28-22; Vorgabe bis zur Antwort: (a). **Siehe `03` F-3** (Empfehlung dort (a):
-Posteingang des Profils und Kanäle des Kontos mit Profilpräfix, PIN-Profile ohne Titel nach DR-05). Die
-frühere Empfehlung hier (Erinnerungen nur im Posteingang und auf Geräten des Profils) bleibt als Hinweis
-für Marco: Bei gemeinsamer E-Mail sehen andere Profile, dass eine Erinnerung kam.
+**F-6 Wohin Erinnerungen und Aufnahme-Meldungen gehen.** → `20` E-28-22; **entschieden am 28. November
+2026: (a)** (`03` F-3): Posteingang des Profils (Glocke) und Kanäle des Kontos mit Profilpräfix, PIN-Profile
+ohne Titel nach DR-05. Bei gemeinsamer E-Mail sehen andere Profile, dass eine Erinnerung kam; der Schalter
+«Titel und Sender in Meldungen nach aussen nennen» (LS-22, `12` SM-56) ist ab Werk aus.
 
-**F-7 Bedienung des TV-Players mit Steuerkreuz.** → `20` E-28-57; Vorgabe bis zur Antwort: (A). (A) OK = Bedienleiste, ← = Senderliste links, → =
-Info, ↑/↓ ohne sichtbare Bedienung = Sender ±, Pause über die Pausetaste (wie verbreitete Live-TV-Apps;
-**so ist das TV-Mockup gebaut**); (B) wie der Videoplayer: OK = Pause, ←/→ spulen, ↑ = Bedienung, ↓ =
-Senderliste, Senderwechsel nur über Liste, Kanaltasten und Ziffern. **Empfehlung A:** Schnelles Zappen ist
-Priorität (LTV-010), und viele Fernbedienungen haben keine Kanaltasten. Spulen bleibt in der Bedienleiste
-mit ←/→. Hängt mit `03` F-6 zusammen (wann die TV-App Live-TV bekommt, `18` 5).
+**F-7 Bedienung des TV-Players mit Steuerkreuz.** → `20` E-28-57; **entschieden am 28. November 2026:
+(A)**. OK = Bedienleiste, ← = Senderliste links, → = Info, ↑/↓ ohne sichtbare Bedienung = Sender ±, Pause über
+die Pausetaste (wie verbreitete Live-TV-Apps; **so ist das TV-Mockup gebaut**). Spulen bleibt in der
+Bedienleiste mit ←/→. Verworfen ist (B), die Bedienung wie im Videoplayer (OK = Pause, ←/→ spulen,
+Senderwechsel nur über Liste, Kanaltasten und Ziffern). Mit E-28-01 (c) gilt das ab der ersten Stufe (4.13).
 
-**F-8 Altersangaben der Programmdaten anzeigen?** → `20` E-28-28; Vorgabe bis zur Antwort: (A). (A) nie anzeigen, weil Slouchcat sie nicht prüft und die
-Anzeige Schutz vortäuschen könnte; (B) als reine Information auf der Detailseite mit dem Satz «Angabe des
-Senders, Slouchcat prüft sie nicht». **Empfehlung A.** Gefiltert wird in keiner Variante (LTV-015).
+**F-8 Altersangaben der Programmdaten anzeigen?** → `20` E-28-28; **entschieden am 28. November 2026: (A)**:
+nie anzeigen, weil Slouchcat sie nicht prüft und die Anzeige Schutz vortäuschen könnte. Verworfen ist (B),
+die Anzeige als reine Information. Gefiltert wird nicht (LTV-015).
 
-**F-9 Rückfrage beim Senderwechsel aus dem Zeitversatz.** → `20` E-28-38; Vorgabe bis zur Antwort: (B). (A) immer fragen; (B) erst ab 60 s Abstand zu
-Live oder bei Pause, mit «Nicht mehr fragen»; (C) nie fragen, nur danach `toast` «Zeitversatz verworfen».
-**Empfehlung B.** Stufe 4 (`18` 4.7).
+**F-9 Rückfrage beim Senderwechsel aus dem Zeitversatz.** → `20` E-28-38; **entschieden am 28. November
+2026: (B)**: erst ab 60 s Abstand zu Live oder bei Pause, mit «Nicht mehr fragen» (4.8, LD-10). Verworfen sind
+(A) immer fragen und (C) nie fragen. Stufe 4 (`18` 4.7).
 
-**F-10 Was mit bestehenden Aufnahmen geschieht, wenn das Recht «Aufnahmen» wegfällt.** → `20` E-28-41; Vorgabe bis zur Antwort: (a). **Siehe `03` F-7.**
-Dort gilt in allen Varianten: vorhandene Aufnahmen sind für das Profil 404 und bleiben gespeichert;
-Planungen ruhen nach (a). Die frühere Empfehlung hier (Aufnahmen bleiben sichtbar und löschbar) ist
-zurückgezogen, weil sie «ohne Recht unsichtbar» widerspricht. Freigeben von Speicher geht über das
-Hauptprofil (`03` DR-03) oder nach Rückgabe des Rechts. Ob das Hauptprofil auch löschen darf, wenn das Konto
-gar kein Live-TV mehr hat: `08` F-1.
+**F-10 Was mit bestehenden Aufnahmen geschieht, wenn das Recht «Aufnahmen» wegfällt.** → `20` E-28-41;
+**entschieden am 28. November 2026: (a)** (`03` F-7): Vorhandene Aufnahmen sind für das Profil 404 und
+bleiben gespeichert; Planungen ruhen; eine laufende Aufnahme endet und bleibt als «abgebrochen (Recht
+entzogen)». Freigeben von Speicher geht über das Hauptprofil (`03` DR-03) oder nach Rückgabe des Rechts. Hat
+das Konto gar kein Live-TV mehr, erreicht das Hauptprofil nach Ausnahme A-12 weiter Liste, Belegung und
+Löschen, nicht das Abspielen (entschieden am 28. November 2026, E-28-42 (a), `08` F-1; LS-14).
 
-**F-11 Sendungsbilder im Raster.** → `20` E-28-27; Vorgabe bis zur Antwort: (A). (A) im Raster nie Bilder, nur Text (ruhig, schnell); (B) kleine Bilder
-in breiten Zellen. **Empfehlung A**; Bilder in Fokus-Vorschau, Karten und Detailseite.
+**F-11 Sendungsbilder im Raster.** → `20` E-28-27; **entschieden am 28. November 2026: (A)**: im Raster nie
+Bilder, nur Text (ruhig, schnell); Bilder in Fokus-Vorschau, Karten und Detailseite. Verworfen ist (B), kleine
+Bilder in breiten Zellen.
 
-**F-12 Live-TV-Eintrag in der Web-Navigation.** → `20` E-28-16; Vorgabe bis zur Antwort: (A). Grundsatz durch `03` DR-23 (Annahme) festgelegt: Eintrag in
-der Hauptnavigation und in «Meine Medien». Offen bleibt nur die Auslegung: (A) ein Eintrag im Band «Meine
-Medien» der Seitenleiste wie Webradio (so das Mockup); (B) zusätzlich ein Eintrag in der oberen Gruppe
-neben Start und Suche. **Empfehlung A** (Medienauswahl links, eine Stelle, ordnet und versteckt der
-Administrator).
+**F-12 Live-TV-Eintrag in der Web-Navigation.** → `20` E-28-16; **entschieden am 28. November 2026: (B)**,
+abweichend von Vorgabe und Empfehlung (A): ein Eintrag im Band «Meine Medien» der Seitenleiste wie Webradio
+**und** zusätzlich ein Eintrag oben neben Start und Suche, beides nur bei wirksamem Recht (`03` DR-23; 1.1,
+LS-20). Verworfen ist (A), der Eintrag nur in «Meine Medien».
 
-**F-23 Zusätzliche Felder für Serien- und wiederkehrende Aufnahmen.** → `20` E-28-53; Vorgabe bis zur Antwort: (A); die Felder werden nicht gebaut. Der Auftrag verlangt (LTV-008)
-Serienaufnahmen, wiederkehrende Aufnahmen, Vor- und Nachlauf, Aufbewahrung und das Erkennen schon
-aufgenommener Folgen «sofern zuverlässig identifizierbar». Das deckt `11` ab. Die Mockups und Fassung 1
-dieses Dokuments zeigen darüber hinaus: Zeitfenster und Wochentage als Filter einer **Serienregel**, «nur
-Erstausstrahlungen» und ein Ende einer **wiederkehrenden** Aufnahme («am Datum» oder «nach N»). `11`
-14.1a und `07` (W-10, W-11, O-3) modellieren sie nicht.
-- **(A) Ohne diese Felder, wie `11`.** Eine Serienregel nimmt jede Ausstrahlung mit gleichem Titel auf
-  dem gewählten Sender oder allen Sendern auf; eine wiederkehrende Aufnahme läuft, bis das Profil sie
-  beendet. Folge: am einfachsten; weil die meisten Programmdaten keine Folgenkennung liefern (`09` 7,
-  V-9 in `18`), nimmt eine Serienregel dann auch jede Wiederholung zu jeder Tageszeit auf; «behalte N»
-  mildert den Platzbedarf.
+**F-23 Zusätzliche Felder für Serien- und wiederkehrende Aufnahmen.** → `20` E-28-53; **entschieden am
+28. November 2026: (B)**, abweichend von der früheren Vorgabe (A) (Sammelantwort, wie empfohlen). Der Auftrag
+verlangt (LTV-008) Serienaufnahmen, wiederkehrende Aufnahmen, Vor- und Nachlauf, Aufbewahrung und das
+Erkennen schon aufgenommener Folgen «sofern zuverlässig identifizierbar». Das deckt `11` ab. Dazu kommen nach
+(B) Zeitfenster und Wochentage als Filter einer **Serienregel** und «nur Erstausstrahlungen», das nur wirkt,
+wo die Programmdaten `previously-shown` liefern (`03` LTV-008.28, `11` 2.1, `07` 3.9; LD-02, Stufe 6). Es
+bleibt ein vom Profil gewählter Filter, kein Suchwort (Ausschluss «suchwortbasierte Aufnahmen» bleibt
+unberührt).
+- **(A) Ohne diese Felder, wie `11` Fassung 3** (verworfen). Eine Serienregel nimmt jede Ausstrahlung mit
+  gleichem Titel auf dem gewählten Sender oder allen Sendern auf.
 - **(B) Mit Zeitfenster und Wochentagen für Serien** (und «nur Erstausstrahlungen», nur wo die
-  Programmdaten «neu» oder «schon gezeigt» angeben). Folge: Das Profil kann «Tatort, nur Sonntag 20:00 bis
-  22:30» sagen und so Wiederholungen ohne Folgenkennung ausschliessen; zwei Spalten mehr in der Regel,
-  mehr Prüfung im Planer. Es bleibt ein vom Profil gewählter Filter, kein Suchwort (Ausschluss
-  «suchwortbasierte Aufnahmen» bleibt unberührt).
-- **(C) wie B, dazu ein Ende der wiederkehrenden Aufnahme** («am Datum» oder «nach N Aufnahmen»).
-  Folge: bequemer für befristete Sendeplätze; ohne C beendet das Profil die Regel von Hand.
+  Programmdaten «neu» oder «schon gezeigt» angeben) (**gewählt**). Das Profil kann «Tatort, nur Sonntag 20:00
+  bis 22:30» sagen und so Wiederholungen ohne Folgenkennung ausschliessen.
+- **(C) wie B, dazu ein Ende der wiederkehrenden Aufnahme** («am Datum» oder «nach N Aufnahmen»)
+  (verworfen). Das Profil beendet eine wiederkehrende Aufnahme von Hand (LD-03).
 
-**Empfehlung B** (ohne C): Es ist das wirksamste Mittel gegen Wiederholungen, solange Programmdaten
-selten eine Folgenkennung tragen. Bis zur Antwort gilt A; die Felder stehen in LD-02 und LD-03 als
-«Vorschlag, hängt an F-23» und werden nicht gebaut.
+Der Schalter «Folgen nicht doppelt aufnehmen» ist nicht Teil von (B) und entfällt; die Erkennung schon
+aufgenommener Folgen wirkt immer, wo sie zuverlässig ist (`11` 2.4, 14.1a).
 
 ## 10. Abdeckung des Auftrags
 
@@ -1676,17 +1708,17 @@ selten eine Folgenkennung tragen. Bis zur Antwort gilt A; die Felder stehen in L
 | LTV-014 Meine Aufnahmen: privat, laufend, abgeschlossen, fehlgeschlagen, Fortschritt, Wiedergabe, Löschen, Aufbewahrung | LS-08, LS-09, LS-10, LD-06, LD-11 |
 | LTV-014 Geplante Aufnahmen: Einzel, Serie, wiederkehrend, Bearbeiten, Abbrechen, Konflikte, Vor-/Nachlauf, Zeitpunkt, Zustand | LS-11, LS-12, LD-01–03, LD-06 |
 | LTV-014 Desktop, Smartphone, Tablet, Android TV, Google TV | je Seite «Geräte»; 1.1; 4.2, 4.3, 4.5 |
-| LTV-014 Fire TV | «berücksichtigt», kein eigener Client, keine Zusage (Auslegung des Koordinators, Frage in `20`); 1.1, 4.13 |
-| LTV-014 Smartphone, Tablet mit Safari/iPhone/iPad | vorgesehen, ungeprüft ohne Gerät (`20` E-28-12); 1.1 |
-| LTV-014 und LTV-004 Untertitelauswahl | 4.10 Tabelle je Client und Stufe; Abweichung in der Zeit als Frage `20` E-28-56 |
+| LTV-014 Fire TV | Nicht-Ziel, nicht betrachtet; Abweichung vom Auftrag auf Marcos Wort (E-28-60, 28. November 2026); 1.1 |
+| LTV-014 Smartphone, Tablet mit Safari/iPhone/iPad | gebaut wie die übrigen Browser, nicht geprüft, nicht zugesagt (E-28-12 (b)); V-3 wird nachgeholt, wenn ein Gerät da ist; 1.1 |
+| LTV-014 und LTV-004 Untertitelauswahl | 4.10 Tabelle je Client und Stufe; entschieden (E-28-56 (a) mit (i), bedingt (b)); im Browser und für Teletext erst ab Stufe E erfüllt, ausser (b) zieht Teletext vor Stufe 1a |
 | LTV-014 kein neues Designsystem | Grundsatz 8, Abschnitt 6 |
 | LTV-005 Programmsuche, Erinnerungen, Aufnahme aus EPG, unvollständige Daten ehrlich, Ausfall stoppt TV nicht | LS-05, LS-13, 4.1, 4.4, Grundsatz 4 |
 | LTV-007 Timeshift ab Einschalten, pausieren, zurück, vor, zu Live, Senderwechsel löscht, nicht vor Einschalten | 4.6, 4.7, 4.8, LD-10 |
-| LTV-008 Sofort, geplant, aus EPG, manuell, Serie, wiederkehrend, Vor-/Nachlauf, Episoden erkennen «sofern zuverlässig», Fristen, Konflikte, EPG-Anpassung, Übersichten laufend/geplant/fertig/fehlgeschlagen, Wiedergabe, Löschen, unvollständig verständlich | LD-01–04 (Felder nach `11` 1 und 2, Zusätze F-23), LS-08–12, LD-11 |
-| LTV-009 privat je Profil, eigener Fortschritt, eigene Löschung, Kontingent je Konto | Grundsatz 3, LS-08 Speicherleiste, LS-10 (Fortschritt nach `03` DR-21), LS-14 |
+| LTV-008 Sofort, geplant, aus EPG, manuell, Serie, wiederkehrend, Vor-/Nachlauf, Episoden erkennen «sofern zuverlässig», Fristen, Konflikte, EPG-Anpassung, Übersichten laufend/geplant/fertig/fehlgeschlagen, Wiedergabe, Löschen, unvollständig verständlich | LD-01–04 (Felder nach `11` 1 und 2; Zeitfenster, Wochentage, «nur Erstausstrahlungen» nach E-28-53 (B)), LS-08–12, LD-11; Höchstzahl gleichzeitiger Aufnahmen als K-3 (E-28-49 (B)) |
+| LTV-009 privat je Profil, eigener Fortschritt, eigene Löschung, Kontingent je Konto | Grundsatz 3, LS-08 Speicherleiste (20 GB ab Werk, Überlauf nach E-28-46 (a)), LS-10 (Fortschritt nach `03` DR-21), LS-14 (Planungen lesend, E-28-43 (B)), LS-23 (Meldungen nach LTV-009.14, .15) |
 | LTV-010 Fast Zapping in der Bedienung, Favoriten, Zielzeiten | 4.8 Zapping-Liste und Bremse, 4.11 Ladeschwellen, 4.10 Umwandlung im Browser |
 | LTV-012 Rechte Konto und Profil, nie mehr als das Konto | 1.3 |
-| LTV-015 Freigabe durch Hauptprofil, keine Altersprüfung, unsichtbar ohne Freigabe, Aufnahmen von Kinderprofilen | 1.3 (`03` DR-01), Grundsatz 1–2, LS-14 (`03` DR-02, DR-03), F-4, F-8 |
+| LTV-015 Freigabe durch Hauptprofil, keine Altersprüfung, unsichtbar ohne Freigabe, Aufnahmen von Kinderprofilen | 1.3 (`03` DR-01), Grundsatz 1–2, LS-14 (`03` DR-02, DR-03, A-12), F-4, F-8 |
 | LTV-016 ein Sender je Player; mehrere Geräte im Rahmen der Grenzen | Grundsatz 6, 4.9, 4.5 «Hintergrund», 4.12 Grenzen |
 | 13.1 Startseite, Senderübersicht, Sendergruppen, Favoriten | LS-01, LS-02 (Gruppe), LS-03 |
 | 13.1 Programmzeitschrift, Sendungsdetails | LS-04, LS-06 |
@@ -1699,7 +1731,7 @@ selten eine Folgenkennung tragen. Bis zur Antwort gilt A; die Felder stehen in L
 | 13.3 weitere betroffene Seiten (Zuschauer) | LS-22 bis LS-26 |
 | 13.4 realistische Beispieldaten, erkennbar simuliert | 0.1 (abgeglichen mit dem Mockup) |
 | 13 Abgleich mit den gebauten Mockups | Abschnitt 11 |
-| LTV-021 Stufen | Spalte «Stufe» in 1.2 und 2, Dialogliste |
+| LTV-021 Stufen | Spalte «Stufe» in 1.2 und 2, Dialogliste; jede Stufe in allen drei Clients (E-28-01 (c)) |
 | 16 Ausschlüsse | Abschnitt 8 |
 
 ---
@@ -1715,8 +1747,8 @@ Grundlage: `19-mockups.md` Abschnitt 6. «Nachgezogen» heisst: dieses Dokument 
 | LS-25, LD-10, LD-09, Ausblenden nach 4 s | entspricht diesem Dokument | 1.2, 5.10, 5.9, 4.5 |
 | Programm-Überlagerung zeigt Details künftiger Sendungen als Seitenleiste | nachgezogen | 4.9 |
 | «Recht entzogen» mit eigener Adresse im Mockup | nur Mockup; im Produkt Fehlerbild im Player, danach 404 | 4.12 |
-| LS-14: geplante Termine nur als Zahl | Mockup zieht nach: nach Vorgabe (A) keine Zahl (Abschnitt 13); offen F-4 | 3.14 |
-| TV: OK zeigt die Bedienleiste, ← die Senderliste | bleibt Frage F-7; das Mockup ist Variante A | 4.13, F-7 |
+| LS-14: geplante Termine nur als Zahl | Mockup zieht nach: geplante Termine und Regeln als lesende Liste (E-28-43 (B), F-4; Abschnitt 13) | 3.14 |
+| TV: OK zeigt die Bedienleiste, ← die Senderliste | entspricht diesem Dokument: Variante A ist entschieden (E-28-57 (A), F-7) | 4.13, F-7 |
 | TV: Senderliste folgt der Herkunftsliste, Favoriten nur mit Herz | nachgezogen | 4.5 |
 | TV: «2 h»-Knöpfe im Raster | nachgezogen | 4.3 |
 | TV: kein LD-09; LS-21, LS-23, LS-24, LS-26 minimal | entspricht diesem Dokument | 3.2, 1.2 |
@@ -1724,7 +1756,7 @@ Grundlage: `19-mockups.md` Abschnitt 6. «Nachgezogen» heisst: dieses Dokument 
 | Handy: «Details» im Player beendet die Wiedergabe | entspricht Grundsatz 6 | 4.9 |
 | alle: Ladezeiten verkürzt | nur Mockup | 4.11 |
 | (nicht in `19` 6) LD-04 mit festen Dauern 30 Min./1 Std. | **im Mockup anders**, weil vor dem Abgleich mit `11` gebaut; die Dauern gehören nicht zum Umfang und fallen im Mockup weg | 5.4 |
-| (nicht in `19` 6) LD-02 mit Zeitfenster, «nur Erstausstrahlungen», «nach Titel/ähnlich» | Zeitfenster und Erstausstrahlung als Vorschlag hinter F-23; «ähnlich» und «angesehene zuerst» gestrichen; Mockup nachzuziehen | 5.2 |
+| (nicht in `19` 6) LD-02 mit Zeitfenster, «nur Erstausstrahlungen», «nach Titel/ähnlich» | Zeitfenster, Wochentage und Erstausstrahlung entschieden (E-28-53 (B), F-23); «ähnlich», «angesehene zuerst» und «Folgen nicht doppelt aufnehmen» gestrichen; Mockup nachzuziehen | 5.2 |
 | (nicht in `19` 6) LD-05 mit Stufen 2 und 10 Minuten | im Mockup anzugleichen an `03` DR-08 (0, 5, 15, 30) | 5.5 |
 
 ---
@@ -1774,13 +1806,25 @@ Was sich an den Seiten sichtbar ändert und im Mockup (`19`) nachzuziehen ist:
   Hinweis in allen Clients (4.10).
 - **Player, Ladezustand:** Grund des Zustands «startet» nach 3 s; Fehlerbild erst auf Meldung des Servers
   (4.11).
-- **Neue Fehlerbilder:** «Umwandlung nicht verfügbar»; «ausgelastet» auch bei belegten Plätzen durch
-  Dauersender; deaktivierter Sender läuft weiter (kein Fehlerbild mitten in der Wiedergabe) (4.12).
+- **Neue Fehlerbilder:** «Umwandlung nicht verfügbar»; «ausgelastet» nur noch, wenn auch kein ungeschauter
+  Dauersender weichen kann (E-28-30 (a)); deaktivierter Sender läuft weiter (kein Fehlerbild mitten in der
+  Wiedergabe) (4.12).
 - **Pause:** Hinweis «zu lange angehalten, neu gestartet» nach 15 Minuten ohne Abruf (4.7).
 - **Apps im Hintergrund:** Sitzung endet nach 30 s, `toast` «Neu eingeschaltet» bei der Rückkehr (4.5).
-- **LS-14 ohne eigenes Live-TV-Recht:** nach der Vorgabe (`20` E-28-42 (b)) nicht erreichbar; nur bei Variante (a)
-  über die Profilverwaltung, ohne «Abspielen» (3.14).
-- **LS-14:** keine Zahl der geplanten Termine («2 geplant» entfällt; `20` E-28-43 (A)).
+- **LS-14 ohne eigenes Live-TV-Recht:** über die Profilverwaltung erreichbar, nur Liste, Belegung und Löschen,
+  ohne «Abspielen» (A-12, E-28-42 (a); 3.14).
+- **LS-14:** geplante Termine und Regeln der Profile nur lesend, Zahl «2 geplant» in der Kopfzeile bleibt
+  (E-28-43 (B); 3.14). LS-23 mit den Einträgen «Anna hat ‹…› gelöscht.» und «Deine PIN wurde vom Hauptprofil
+  geändert» (E-28-43 (B), E-28-63 (b)).
+- **Web-Navigation:** zusätzlicher Eintrag «Live-TV» oben neben Start und Suche (E-28-16 (B); 1.1).
+- **LD-02:** Zeitfenster, Wochentage und «nur Erstausstrahlungen» als echte Felder, nicht mehr kursiv als
+  Vorschlag; kein Schalter «Folgen nicht doppelt aufnehmen» (E-28-53 (B); 5.2). **LD-03:** kein Ende der
+  Wiederholung (5.3).
+- **LS-08:** Zustand «über dem Kontingent» nach einer zu Ende gelaufenen Aufnahme (E-28-46 (a); 3.8);
+  Beispielinstanz mit 200 GB, Werksvorgabe 20 GB (E-28-39; 0.1).
+- **LS-09 und Player:** Hinweis auf Spuren der Quelle ausserhalb des Hauptstroms (E-28-44 (a); 3.9, 4.10).
+- **Clients:** jede Seite in Web, Handy-App und TV-App in der Stufe, die sie nennt (E-28-01 (c)); kein Hinweis
+  auf Fire TV (E-28-60 (b)).
 - **LS-22:** Schalter «Titel und Sender in Meldungen nach aussen nennen» (ab Werk aus, für Profile mit PIN nie; `12` SM-56).
 - **Aus der Konsolidierung 1, noch offen im Mockup:** LD-04 ohne feste Dauern, LD-05 mit 0/5/15/30 Minuten,
   LD-02 ohne «ähnliche Titel» und «Angesehene zuerst» (Abschnitt 11).
@@ -1805,3 +1849,34 @@ Fassung 2 → 3 (Schlussbereinigung nach Review 4, 5, 6; 29. November 2026):
 - Abdeckung: Zeilen zu Fire TV, Safari/iPhone/iPad und Untertitel neu.
 - Abschnitt 13 «Mockup zieht nach» neu.
 - Letzte Angleichung: F-4 mit Vorgabe (A) ohne Zahl (`20` E-28-43); A-12 nur als Variante (`20` E-28-42); LS-22 mit dem Schalter «Titel und Sender in Meldungen nach aussen nennen» (`12` SM-56); Abschnitt 13 ergänzt.
+
+## 15. Änderungen gegenüber Fassung 3
+
+Fassung 3 → 4 (28. November 2026): Nachzug der Antworten E-28-01, -04, -07, -09, -12, -16, -22, -23, -27, -28,
+-30, -35, -37, -38, -39, -41, -42, -43, -44, -46, -47, -49, -52, -53, -56, -57, -60, -63, -65. Konzept weiter nicht
+freigegeben, keine Baufreigabe; nichts gebaut.
+
+- Kopf: Grundregel «ohne Antwort gilt die Vorgabe» ersetzt durch den Stand «alle Fragen entschieden»; `04`
+  Fassung 5 und `12` Fassung 4 als massgeblich. Stufen: jede Stufe in Web-App, TV-App und Handy-App
+  (E-28-01 (c)); die Sammelstufe der Handy-App entfällt.
+- Grundsatz 1: Ausnahme A-12 gilt (E-28-42 (a)); Planungen ruhen bei Entzug (E-28-41 (a)).
+- 1.1 und LS-20: Live-TV in «Meine Medien» und oben neben Start und Suche (E-28-16 (B), abweichend von der
+  früheren Vorgabe). Fire TV Nicht-Ziel und nicht betrachtet (E-28-60 (b), Abweichung vom Auftrag auf Marcos
+  Wort). Safari, iPhone, iPad gebaut, nicht geprüft, nicht zugesagt (E-28-12 (b)).
+- 1.2: LS-21 und LS-23 mit der Meldung beim PIN-Ersatz (E-28-63 (b), `03` LTV-009.15, `12` SM-57) und der
+  Meldung beim Löschen durch das Hauptprofil (E-28-43 (B), LTV-009.14); LS-22 Kanäle (E-28-22 (a)); LS-24
+  ohne Änderung (E-28-23 (a)); LS-25 (E-28-65 (a)). 1.3: Werkseinstellung (E-28-09 (a) mit (i)).
+- 0.1: Kontingent der Beispielinstanz 200 GB, Werksvorgabe 20 GB (E-28-39).
+- 3.8: Überlauf des Kontingents (E-28-46 (a)). 3.9 und 4.10: Spuren ausserhalb des Hauptstroms ehrlich
+  angezeigt (E-28-44 (a), bedingt (b)). 3.11: Filter der Serienregel in der Zeile (E-28-53 (B)), E-28-52 (a).
+  3.12: K-3 mit der Höchstzahl gleichzeitiger Aufnahmen (E-28-49 (B), LTV-008.27). 3.14: Planungen lesend und
+  Meldung beim Löschen (E-28-43 (B), LTV-009.13, .14), A-12 (E-28-42 (a)), Altersgrenze (E-28-07).
+- 4.1: keine Bilder im Raster (E-28-27 (A)). 4.4: keine Altersangaben (E-28-28 (A)). 4.7: Rückspulgrenze
+  (E-28-35 (a)). 4.8: Rückfrage (E-28-38 (B)). 4.10: Untertitel (E-28-56 (a) mit (i), bedingt (b)), Umwandlung
+  nur mit Sperre (E-28-04 (b)). 4.12: «ausgelastet» nur noch, wenn auch kein ungeschauter Dauersender weichen
+  kann (E-28-30 (a), Abweichung vom Auftrag auf Marcos Wort zu LTV-002). 4.13: TV-Player (E-28-57 (A)).
+- LD-01 Frist (E-28-47 (a)); LD-02 Zeitfenster, Wochentage, «nur Erstausstrahlungen» als Felder, Schalter
+  «Folgen nicht doppelt aufnehmen» entfällt; LD-03 ohne Ende der Wiederholung (E-28-53 (B)); LD-04 Sofortaufnahme
+  im Zeitversatz ab jetzt (E-28-37 (a)); LD-05 (E-28-22 (a)).
+- Abschnitt 9 heisst «Gestaltungsfragen (alle entschieden)»; F-1 bis F-12 und F-23 mit Antwort. Abschnitte 10,
+  11 und 13 nachgezogen. Keine Seite und kein Dialog neu, keine Kennung umnummeriert.

@@ -1,26 +1,27 @@
 # Konzept 28 · Administration
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben
 
 Dieses Dokument beschreibt die Verwaltung von Live-TV in der Web-App (`/admin`). Die TV-App und die
 Handy-App haben keine Verwaltung (Konzept 26 E-7, Konzept 27); wer verwaltet, nimmt den Browser. Es ist
 die Bauvorlage für das klickbare Verwaltungs-Mockup (`docs/planning/mockups/28-live-tv/`, gebaut, siehe
 `19-mockups.md`) und später für den Bau. Die Zuschauerseiten stehen in `14-oberflaeche.md`.
 
-Alles hier ist **spezifiziert**, nichts gebaut. **Grundregel für offene Fragen** (Koordinator nach
-Review 4): Solange Marco eine Frage nicht beantwortet hat, gilt die **wortlauttreue Vorgabe** aus
-`20-offene-entscheidungen.md`, bei Sicherheitsfragen die sichere; eine Empfehlung gilt erst mit seiner
-Antwort. **Massgeblich** sind für jede Zahl `04-architektur.md` (Fassung 4) Abschnitt 14, für Sicherheit
-`12-sicherheit.md` (Fassung 3; wo es strenger ist als `04`, gilt `12`: feste Ziele, Schauzeit, Grenze von
+Alles hier ist **spezifiziert**, nichts gebaut. **Stand der Fragen:** Marco hat am 28. November 2026 alle
+Fragen beantwortet (`20-offene-entscheidungen.md`, Abschnitt «Deine Antworten vom 28. November 2026»); jede
+Frage hier nennt ihre Nummer (E-28-nn) und die Antwort. Das ist noch nicht «Konzept freigegeben» und keine
+Baufreigabe; beide Schritte stehen aus. **Massgeblich** sind für jede Zahl `04-architektur.md` (Fassung 5) Abschnitt 14, für Sicherheit
+`12-sicherheit.md` (Fassung 4; wo es strenger ist als `04`, gilt `12`: feste Ziele, Schauzeit, Grenze von
 T-29) («Massgebliche Werte»), für fachliche Regeln `03-fachkonzept.md` (DR-nn), für Aufnahmen
 `11-dvr.md`, für Timeshift `10-timeshift.md`, für das EPG `09-epg.md`, für Schema und Schnittstellen `07` und
 `08`, für die Stufen `18-umsetzungsplan.md`. Nennt dieses Dokument eine Zahl, steht die Herkunft dabei; wo
 keine steht, ist es ein Vorschlag der Oberfläche. Die Streaming-Engine legt dieses Dokument nicht fest: Zeigt
 eine Seite einen technischen Wert (Bitrate, Codec, Belegung), heisst das nur, dass der Server ihn liefern
-soll. Offene Weichen stehen als **F-13** bis **F-22** in Abschnitt 6 (Fortsetzung der Nummern aus
-`14-oberflaeche.md`); `20-offene-entscheidungen.md` führt sie als «`15` F-n».
+soll. Die Gestaltungsfragen stehen als **F-13** bis **F-22** in Abschnitt 6 (Fortsetzung der Nummern aus
+`14-oberflaeche.md`; alle entschieden am 28. November 2026); `20-offene-entscheidungen.md` führt sie als «`15` F-n».
 
-**Stufen:** Die Verwaltung gibt es nur in der Web-App. Jede Seite nennt ihre Stufe nach `18` 4.3 bis 4.13
+**Stufen:** Die Verwaltung gibt es nur in der Web-App, auch nach E-28-01 (c) (alle drei Clients in jeder
+Stufe gilt für die Zuschauerseiten, `14`). Jede Seite nennt ihre Stufe nach `18` 4.3 bis 4.13
 (1a, 1b, 2, 3, H, 4, 5, 6, L, W, E).
 
 Kurz erklärt: Eine **Quelle** ist eine Senderliste oder ein einzelner Stream, den der Administrator
@@ -44,17 +45,25 @@ Ziele** sind Adressen im Heimnetz, die der Administrator für genau eine Quelle 
 2. **Marcos Regeln:** Klappbares zu mit Zusammenfassung in der Kopfzeile (Ausnahmen: Sprunglink öffnet
    sein Ziel, eben Angelegtes ist offen, Aufklapper mit Fehler öffnet sich); Rahmen ≥ 3:1, gedämpfter
    Text ≥ 8:1; **Anlegen und Ändern im selben Formular**.
-3. **Kein Anbieterlimit, keine Einstellung je Quelle.** Slouchcat zählt keine Verbindungen je Anbieter,
-   kennt keine Abos und keine Laufzeiten (LTV-017). Es gibt **keinen Schalter und keine Zahl je Quelle**
-   (`04` 14.2, T-17, T-18; Koordinator RG-03). Vorladen, «automatischer» Empfang und Prüfungen ruhender
-   Sender werden nur **global** (an/aus, Obergrenzen, LA-09) und **je Sender** über die Empfangsstrategie
-   (LA-06) gesteuert. Wer einen Zugang mit nur einer Verbindung hat, schaltet das Vorladen global aus; die
-   Verwaltung sagt das in einem Hinweis (V-7). Lehnt eine Quelle eine weitere Verbindung ab (**Muster A**)
-   oder trennt sie eine ältere, sobald eine neue aufgebaut wird (**Muster B**), **ruht der vorsorgliche
-   Empfang dieser Quelle von selbst** für 30 Minuten, bei Wiederholung 6, dann 24 Stunden; bei Muster B gilt
-   für dieselbe Frist der Ein-Strom-Betrieb (`04` 5.3, 14.1). Das ist Laufzeitverhalten, keine Verwaltung
-   eines Limits; die Diagnose zeigt es (LA-13). Ein Schalter oder eine Zahl je Quelle wären Varianten der
-   Frage `20` E-28-02 (Vorgabe bis zur Antwort: keines von beiden).
+3. **Kein Anbieterlimit, ein Schalter je Quelle.** Slouchcat zählt keine Verbindungen je Anbieter,
+   kennt keine Abos und keine Laufzeiten (LTV-017). Entschieden am 28. November 2026 (E-28-02 (b), E-28-29 (b)):
+   Je Quelle gibt es **einen** Schalter **«Vorladen für Sender dieser Quelle»** (an/aus, `live_sources.preload_enabled`,
+   API `preloadEnabled`; `03` LTV-017.04, `12` SM-58). Er gilt für allen **vorsorglichen Empfang ohne
+   Abnehmer**: das Vorladen der Nachbarsender und die Strategie «automatisch». Er gilt **nicht** für
+   «dauerhaft» und «zeitgesteuert» (die stellt der Administrator je Sender ausdrücklich ein, LA-06), nicht für
+   Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung. **Ab Werk** ist das Vorladen global **an**
+   (Obergrenzen wie bisher, LA-09) und der Schalter je Quelle **aus**: Eine neue Quelle lädt nicht vor, bevor
+   der Administrator sie dafür vorsieht. **Eine Zahl je Quelle gibt es nicht** (Variante (c) ist nicht
+   gewählt): kein Verbindungslimit, keine Reservierung. Der Schalter ist eine **Abweichung vom Auftrag auf
+   Marcos Wort (E-28-02, 28. November 2026)**: Er berührt LTV-017 (keine Verwaltung von Verbindungen je
+   Anbieter). LTV-017 gilt im Übrigen weiter: Der Administrator verantwortet die Verbindungszahl. Die
+   Verwaltung sagt das in einem Hinweis (V-7). Als **Sicherheitsnetz** bleibt die Laufzeitregel für Quellen
+   mit eingeschaltetem Schalter und für gleichzeitige Abnehmer: Lehnt eine Quelle eine weitere Verbindung ab
+   (**Muster A**) oder trennt sie eine ältere, sobald eine neue aufgebaut wird (**Muster B**), **ruht der
+   vorsorgliche Empfang dieser Quelle von selbst** für 30 Minuten, bei Wiederholung 6, dann 24 Stunden; bei
+   Muster B gilt für dieselbe Frist der Ein-Strom-Betrieb (`04` 5.3, 14.1). Das ist Laufzeitverhalten, keine
+   Verwaltung eines Limits; es wird über einen Neustart nicht gemerkt (E-28-69 (a)); die Diagnose zeigt es
+   (LA-13).
 4. **Privatsphäre:** Der Administrator sieht nie Titel fremder Aufnahmen und nie, welches Konto gerade
    welchen Sender aufnimmt (Abschnitt 4; `03` DR-17; Review 2 RD-06).
 5. **Geheimnisse gehen nie an den Browser** (`04` T-28, `07`, `08`): Jede Adresse einer Quelle und jede
@@ -84,12 +93,12 @@ Mockup: Samstag, 28. November 2026, 20:41.
 
 **Quellen** (angezeigt wird nur Schema, Host, Port):
 
-| Name | Art | Anzeige der Adresse | Sender (aktiv / gesamt) | Aktualisierung | Zustand | Vorsorglicher Empfang | Feste Ziele |
+| Name | Art | Anzeige der Adresse | Sender (aktiv / gesamt) | Aktualisierung | Zustand | Vorladen für Sender dieser Quelle · vorsorglicher Empfang | Feste Ziele |
 |---|---|---|---|---|---|---|---|
-| Kabelanbieter Schweiz | M3U-URL | `https · iptv.example.net · 443` | 398 / 412 | alle 24 h, zuletzt heute 06:00 | in Ordnung | läuft | – |
-| Xtream Beispielanbieter | Xtream | `http · xtream.example.com · 8080`; Benutzer und Passwort gesetzt | 120 / 9'874 | alle 12 h, zuletzt heute 05:00 **fehlgeschlagen** (Server antwortet 503), bisherige Liste aktiv | Warnung | **ruht bis 20:28** (Muster A: Quelle lehnte um 19:58 eine weitere Verbindung ab) | – |
-| Senderliste Region | M3U-Datei | `senderliste-region.m3u` (1,2 MB, hochgeladen 20.11.) | 64 / 66 | nur von Hand | in Ordnung | läuft | – |
-| Heimnetz Multicast | Einzelströme UDP | `udp · 239.10.0.1 · 5000`, `udp · 239.10.0.2 · 5000` | 2 / 2 | – | in Ordnung | – | **2** (Stufe H) |
+| Kabelanbieter Schweiz | M3U-URL | `https · iptv.example.net · 443` | 398 / 412 | alle 24 h, zuletzt heute 06:00 | in Ordnung | an · läuft | – |
+| Xtream Beispielanbieter | Xtream | `http · xtream.example.com · 8080`; Benutzer und Passwort gesetzt | 120 / 9'874 | alle 12 h, zuletzt heute 05:00 **fehlgeschlagen** (Server antwortet 503), bisherige Liste aktiv | Warnung | an · **ruht bis 20:28** (Muster A: Quelle lehnte um 19:58 eine weitere Verbindung ab) | – |
+| Senderliste Region | M3U-Datei | `senderliste-region.m3u` (1,2 MB, hochgeladen 20.11.) | 64 / 66 | nur von Hand | in Ordnung | aus (Werkszustand) | – |
+| Heimnetz Multicast | Einzelströme UDP | `udp · 239.10.0.1 · 5000`, `udp · 239.10.0.2 · 5000` | 2 / 2 | – | in Ordnung | aus (Werkszustand) | **2** (Stufe H) |
 
 **Sender:** 584 aktiv von 10'354 importierten; 571 verfügbar, 13 nicht verfügbar. Beispiele wie in
 `14-oberflaeche.md` 0.1 (SRF 1, SRF zwei, SRF info, Das Erste, ZDF, ZDFinfo gestört, phoenix,
@@ -104,15 +113,17 @@ gelesen».
 
 **Aktive Eingänge** (jetzt; Obergrenze 8, `04` 14.1): SRF 1 (dauerhaft, 2 Zuschauer), SRF zwei (1 Zuschauer,
 2 Aufnahmen), ZDF (1 Zuschauer), SRF info (vorgeladen), Das Erste (Zeitplan «Abends»), ZDFinfo
-(wiederverbindet, Ersatzquelle 2 bereit); dazu ein **zurückgestellter** Sender: 3sat (dauerhaft; konnte um
-20:31 zu Beginn seines Fensters **nicht starten: Obergrenze der Eingangsströme erreicht**, 2 Versuche). Ein
-laufender Dauersender weicht niemandem (`04` 5.3, RG-02).
+(wiederverbindet, Ersatzquelle 2 bereit); dazu ein **zurückgestellter** Sender: 3sat (dauerhaft; lief ohne
+Zuschauer und **wich um 20:31 einem neuen Zuschauer**, weil die Obergrenze der Eingangsströme erreicht war;
+kommt von selbst wieder, sobald Platz ist). Ein Dauersender ohne Abnehmer weicht einem Zuschauer oder einer
+Aufnahme, einer mit Abnehmer nie (entschieden am 28. November 2026, E-28-30 (a); `04` 5.1, 5.3).
 
-**Konten:** `familie.keller@example.ch` (Kontingent 200 GB, belegt 142 GB, 31 Aufnahmen),
-`grosseltern@example.ch` (100 GB, 12 GB, 4), `wg-langstrasse@example.ch` (100 GB, 97 GB, 22,
-Warnung), `admin@example.ch` (Live-TV an, Kontingent 100 GB, nichts belegt).
+**Konten** (Werksvorgabe des Kontingents 20 GB je Konto, entschieden am 28. November 2026, E-28-39; höhere
+Werte hat der Administrator gesetzt): `familie.keller@example.ch` (Kontingent 200 GB, belegt 142 GB, 31
+Aufnahmen), `grosseltern@example.ch` (20 GB, 12 GB, 4), `wg-langstrasse@example.ch` (100 GB, 97 GB, 22,
+Warnung), `admin@example.ch` (Live-TV an, Kontingent 20 GB, nichts belegt).
 
-**Speicherorte:** Startpuffer im **Arbeitsspeicher des Servers** (ab Werk, `04` T-25; Byte-Budget 512 MB,
+**Speicherorte:** Startpuffer immer im **Arbeitsspeicher des Servers** (`04` T-25; E-28-10 (b); Byte-Budget 512 MB,
 belegt 96 MB); Timeshift `<cache>/live/timeshift` (SSD, 256 GB frei, belegt 18,4 GB; Deckel 50 GB);
 Aufnahmen `/recordings` (Netzlaufwerk NFS, 4 TB, belegt 1,2 TB). Timeshift-Höchstdauer: Werksvorgabe
 60 Minuten, **in der Beispielinstanz auf 2 Stunden gestellt** (so auch im Mockup).
@@ -126,7 +137,9 @@ Aufnahmen `/recordings` (Netzlaufwerk NFS, 4 TB, belegt 1,2 TB). Timeshift-Höch
 Heute hat die Verwaltung fünf Bereiche (`web/src/features/admin/sections.ts`: `media`, `people`,
 `home`, `automation`, `system`). Live-TV wird ein **sechster Bereich** `livetv` mit Symbol `tv`, in der
 Seitenleiste nach «Medien». Begründung: zu viele Seiten für einen Reiter unter «Medien» (Radio hat vier
-Reiter), und der Bereich ist für Server ohne Live-TV überflüssig (F-13).
+Reiter), und der Bereich ist für Server ohne Live-TV überflüssig. Entschieden am 28. November 2026 (E-28-15 (C),
+F-13): Der Bereich erscheint erst, sobald eine Quelle besteht oder der Administrator in der
+Verwaltungsübersicht (LA-20) «Live-TV einrichten» wählt; bis dahin gibt es nur diesen Eintrag.
 
 ```mermaid
 flowchart TD
@@ -175,14 +188,14 @@ Kartenansicht von `DataTable`; Formulare einspaltig; `EditorDialog` als Vollbild
 
 | Kennung | Seite | Änderung | Stufe |
 |---|---|---|---|
-| LA-20 | Verwaltungsübersicht `/admin` (`AdminHomePage.tsx`) | neue `DashCard` «Live-TV»; Live-Zuschauer in «Aktive Wiedergaben»; Live-TV-Fälle in «Braucht Aufmerksamkeit» | 1a |
+| LA-20 | Verwaltungsübersicht `/admin` (`AdminHomePage.tsx`) | neue `DashCard` «Live-TV»; ohne Quelle nur der Eintrag «Live-TV einrichten» (E-28-15 (C)); Live-Zuschauer in «Aktive Wiedergaben»; Live-TV-Fälle in «Braucht Aufmerksamkeit» | 1a |
 | LA-21 | Aktive Wiedergaben `/admin/streams` (`StreamsPage.tsx`) | neue Gruppe «Live-TV» in der `ToggleToolbar`; Kachel je Live-Zuschauer; Bandbreite enthält Live-TV; Kachel «Private Aufnahme» für die Wiedergabe einer Aufnahme | 1a; «Private Aufnahme» 5 |
 | LA-22 | Konten `/admin/accounts` (`AccountsPage.tsx`, `AccountDetail.tsx`, `accounts/AccessForm.tsx`) und Einladungen | Block «Live-TV» mit drei Schaltern und Kontingent; Belegung in der Kontodetailseite; Spalte «Live-TV» in der Liste | 1a (Live-TV), 4 (Timeshift), 5 (Aufnahmen, Kontingent) |
 | LA-23 | Hintergrundjobs `/admin/jobs` (`JobsPage.tsx`) | neue Gruppe «Live-TV» mit den Jobarten `livetv.*` | 1a, je Stufe ergänzt |
 | LA-24 | Benachrichtigungen der Verwaltung `/admin/notifications` | neue Fehlerquellen für Live-TV (Import, Ausfall, EPG, Speicher) | 1a (Import), 2 (EPG), 3 (Ausfall), 4/5 (Speicher) |
 | LA-25 | Seitenleiste und Suchpalette | Bereich und Pillen (1.1) | 1a |
 | LA-26 | Meine Medien `/admin/my-media` (`features/admin/mymedia`) | Eintrag «Live-TV» (`livetv`) ordnen und ausblenden wie «Radio» | 1a |
-| LA-27 | Server › Update (`ServerPage.tsx`, Update-Dialog) | Warnung vor dem Update, wenn Aufnahmen laufen oder in den nächsten **15 Minuten** beginnen (`04` 14.8, `04` F-6 (a)) | 5 |
+| LA-27 | Server › Update (`ServerPage.tsx`, Update-Dialog) | Warnung vor dem Update, wenn Aufnahmen laufen oder in den nächsten **15 Minuten** beginnen (`04` 14.8; E-28-48 (a)) | 5 |
 | LA-28 | Sicherung `/admin/backup` | Hinweise, was Live-TV nicht sichert | 1a; Satz zu Programmdaten 2, zu Aufnahmen 5 |
 | – | Ersteinrichtung | **keine Änderung** (Empfehlung): Live-TV ist freiwillig und wird später in der Verwaltung eingerichtet; die Übersicht LA-01 hat dafür einen eigenen Einstieg | – |
 | – | Statistiken | keine neue Ansicht in Konzept 28; die Sehzeit zählt Live-TV mit, ohne Sender (`03` DR-12) | – |
@@ -233,25 +246,27 @@ dem betroffenen Abschnitt). Live-Werte (LA-01, LA-12, LA-13) laden alle 5 s neu 
      veraltet» (berechnet; kein eigener Hauptschalter, F-13). Im Beispiel «Eingeschränkt» (so das Mockup).
    - **Sender:** 584 aktiv · 571 verfügbar · 13 nicht verfügbar.
    - **Eingänge:** 6 von 8 · davon 1 dauerhaft · 1 vorgeladen · 1 nach Zeitplan · 1 zurückgestellt
-     (konnte nicht starten).
+     (wich einem Zuschauer; E-28-30 (a)).
    - **FFmpeg-Sperre:** «aktiv» oder **«Eindämmung nicht verfügbar: Umwandlung für Live-TV aus»** mit dem
      Grund und der Folge «Live-TV nur im Original; Sender, die ein Gerät nur mit Umwandlung abspielen kann,
-     laufen dort nicht» (`12` SM-22, `04` T-27, 10.8; Vorgabe nach `20` E-28-04: Umwandlung nur mit
-     wirksamer Sperre). Stufe 1a.
+     laufen dort nicht» (`12` SM-22, `04` T-27, 10.8; entschieden am 28. November 2026, E-28-04 (b):
+     Umwandlung nur mit wirksamer Sperre; einen Schalter für «Umwandlung ohne Sperre» gibt es nicht). Stufe 1a.
    - **Zuschauer:** 4 · **Umwandlungen** (Transcodes): 2.
    - **Aufnahmen:** 2 laufen · 23 geplant (nächste 24 h).
    - **Bandbreite:** ein 38,4 Mbit/s · aus 22,1 Mbit/s.
-   - Ab Stufe H: **Feste Ziele im Heimnetz:** 2 bei 1 Quelle; Hinweis, falls das Host-Netz vermutlich fehlt
+   - Ab Stufe H: **Feste Ziele im Heimnetz:** 2 bei 1 Quelle; Hinweis, falls das Netz für Multicast vermutlich fehlt
      (`18` 4.6).
 4. `DashCard` **«Braucht Aufmerksamkeit»** (Fehler zuerst, dann Warnungen; je Zeile Satz, Zeit, Link):
    - danger «ZDFinfo ist seit 20:12 nicht erreichbar.» → LA-13
    - warning «Import ‹Xtream Beispielanbieter› fehlgeschlagen (Server antwortet 503). Die bisherige
      Liste bleibt aktiv.» → LA-04
-   - warning «3sat (dauerhaft) konnte um 20:31 nicht starten: Obergrenze der Eingangsströme erreicht
-     (2 Versuche). Slouchcat startet ihn, sobald die Zulassung 60 Sekunden lang gelänge.» → LA-12
+   - warning «3sat (dauerhaft) ist seit 20:31 zurückgestellt: Er lief ohne Zuschauer und hat einem neuen
+     Zuschauer Platz gemacht (Obergrenze der Eingangsströme erreicht). Slouchcat startet ihn von selbst,
+     sobald die Zulassung 60 Sekunden lang gelänge.» → LA-12 (E-28-30 (a); gemeldet nach E-28-32 (A), wenn er
+     länger als 10 Minuten nicht empfangen wird, LA-24)
    - warning (wenn zutreffend) «Dauerhaft und nach Zeitplan empfangene Sender belegen 5 von 8 Eingängen.
-     Neue Zuschauer können abgewiesen werden, weil ein laufender Dauersender nicht weicht.» (mehr als die
-     Hälfte, `04` 8.2)
+     Läuft einer davon ohne Zuschauer, macht er neuen Zuschauern und Aufnahmen Platz; der Dauerempfang hat
+     dann Lücken.» (mehr als die Hälfte, `04` 8.2)
    - info «Vorsorglicher Empfang für ‹Xtream Beispielanbieter› ruht bis 20:28: Die Quelle hat eine weitere
      Verbindung abgelehnt.» → LA-13
    - warning «Konto wg-langstrasse@example.ch: 97 von 100 GB für Aufnahmen belegt.» → LA-16
@@ -265,7 +280,7 @@ dem betroffenen Abschnitt). Live-Werte (LA-01, LA-12, LA-13) laden alle 5 s neu 
 7. `DashCard` **«Ressourcen»**: CPU 31 % · GPU 12 % · RAM 2,1 GB von Slouchcat · Byte-Budget 96 von
    512 MB · Speicher je Speicherort als `StorageMeter` (Timeshift 18,4 GB von höchstens 50 GB, Aufnahmen
    1,2 von 4 TB). Werte, die der Server nicht lesen kann, zeigen «–» mit Hinweis «Nicht verfügbar auf diesem
-   System» (F-22). Ab Stufe 3 zusätzlich «Vorsorglicher Empfang: 2 Eingänge ohne Zuschauer» (Kosten des
+   System» (E-28-19 (A), F-22). Ab Stufe 3 zusätzlich «Vorsorglicher Empfang: 2 Eingänge ohne Zuschauer» (Kosten des
    Vorladens und Dauerempfangs).
 8. `DashCard` **«Programmdaten»**: «Stand heute 04:10 · reicht bis Sa 5.12. · 2 Quellen · 1 Warnung».
 9. Fusszeile: Verantwortungshinweis (Abschnitt 5, Text V-1).
@@ -286,6 +301,7 @@ als `Notice` info, zuklappbar.
 | Sender | «398 aktiv / 412» |
 | Letzte Aktualisierung | «heute 06:00 · in Ordnung» bzw. «heute 05:00 · fehlgeschlagen» (`StatusDot`) |
 | Nächste | «morgen 06:00» bzw. «nur von Hand» |
+| Vorladen | «an» oder «aus»: Schalter «Vorladen für Sender dieser Quelle» (ab Stufe 3; ab Werk aus; E-28-02 (b), E-28-29 (b)); geändert wird er in LA-03 Schritt 5 oder in LA-09 Abschnitt «Quellen» |
 | Abzeichen | «vorsorglicher Empfang ruht bis 20:28» (ab Stufe 3, nur wenn er ruht), «Ein-Strom-Betrieb» (Muster B), «2 feste Ziele im Heimnetz» (ab Stufe H) |
 | Aktionen | «Jetzt aktualisieren» · «Testen» · Menü ⋯ («Bearbeiten», «Letzter Import», «Entfernen») |
 
@@ -372,8 +388,9 @@ einen Ursprung, enden laufende Verbindungen dorthin innert 5 Sekunden (Rückfrag
 Betroffenen, `04` 14.1). Ändert sich die Auflösung eines Hostnamens später, fragt die Seite neu
 (`!` am Ziel, «Neue Adresse bestätigen»); bis dahin gelten die gespeicherten Adressen. Jede Freigabe und
 jede Änderung steht im Protokoll der Verwaltung. Für UDP und Multicast braucht der Container eine
-Zusatzdatei (`04` 10.6, F-11 dort); fehlt sie vermutlich, zeigt der Schritt «Vermutlich fehlt das Netz des
-Hosts. Siehe Installationsanleitung.»
+Zusatzdatei (`04` 10.6; entschieden am 28. November 2026, E-28-34: eigenes Netz des Containers, wenn V-6 es
+bestätigt, sonst Netzmodus «host»); fehlt sie vermutlich, zeigt der Schritt «Vermutlich fehlt das Netz für
+Multicast. Siehe Installationsanleitung.»
 
 **Schritt 3 · Testen** (Knopf «Testen», auch später in LA-02 und im Ändern-Modus): Slouchcat ruft die
 Adresse einmal ab und zeigt das Ergebnis als `Notice` mit `FactList`:
@@ -391,7 +408,9 @@ Adresse einmal ab und zeigt das Ergebnis als `Notice` mit `FactList`:
 - **Fehler** in Klartext, ohne Passwort und ohne Pfad: «Anmeldung abgelehnt (Benutzername oder Passwort
   falsch).» · «Server nicht erreichbar (Zeitüberschreitung).» · «Antwort ist keine Senderliste (Zeile 1:
   erwartet ‹#EXTM3U›).» · «Kopiergeschützter Stream (DRM). Slouchcat spielt solche Streams nicht ab.» ·
-  «Weiterleitung von https auf http abgelehnt.» (immer, `04` T-28).
+  «Weiterleitung von https auf http abgelehnt.» (immer, `04` T-28; entschieden am 28. November 2026,
+  E-28-05 (a)) · «Zertifikat ungültig oder nicht vertrauenswürdig.» Einen Schalter, die Zertifikatsprüfung
+  einer Quelle abzuschalten, gibt es nicht (entschieden am 28. November 2026, E-28-06 (a); `12`).
 - **Ziele im Heimnetz ohne Orakel** (`12` 4.5 und O-10): Für eine Adresse, die der Administrator **selbst
   eingetippt** hat und die im Heimnetz liegt, nennt der Test die Adresse: «Die Adresse liegt im Heimnetz
   (192.168.1.20). Bestätige sie als festes Ziel dieser Quelle (Stufe H).» Slouchcat verbindet dabei
@@ -412,9 +431,11 @@ anlegen» mit Name, Nummer, Gruppe ( ) «Als Ersatzquelle zu einem bestehenden S
 | Neue Sender sofort anbieten | **an** (`03` DR-16, `07` W-6) | aus: neue Sender kommen inaktiv in LA-05 mit Filter «Neu» | 1a |
 | Gruppen der Quelle übernehmen | **an** | aus: keine Gruppen aus der Liste | 1a |
 | Kanalnummern der Quelle übernehmen | **an** (nur für neue Sender) | aus | 1a |
+| Vorladen für Sender dieser Quelle | **aus** (Werkszustand; entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b); `07` `live_sources.preload_enabled`, `08` `preloadEnabled`) | an: Slouchcat darf Sender dieser Quelle vorsorglich empfangen, ohne dass jemand schaut (Vorladen der Nachbarsender, Strategie «automatisch»). «Dauerhaft» und «zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung betrifft der Schalter nicht. Text darunter: «Das ist eine Einstellung des Vorladens, kein Anbieterlimit. Slouchcat zählt keine Verbindungen. Schalte es nur ein, wenn dein Zugang mehrere gleichzeitige Verbindungen erlaubt.» | 3 |
 
-Eine Einstellung für Vorladen oder Verbindungen **je Quelle gibt es nicht** (Grundsatz 3). Unter der
-Tabelle steht ab Stufe 3 der Hinweis V-7 mit Link auf LA-09.
+Eine **Zahl** je Quelle (Verbindungslimit, Reservierung) gibt es nicht (Grundsatz 3; E-28-02 (c) nicht
+gewählt). Unter der Tabelle steht ab Stufe 3 der Hinweis V-7 mit Link auf LA-09. Jede Änderung des Schalters
+steht im Protokoll der Verwaltung (`12` SM-58, SM-41).
 
 **Quelle ändern:** Wer Adresse, Zugangsdaten, Kopfzeilen, Ursprünge oder feste Ziele einer Quelle ändert, die
 gerade empfangen wird, bekommt vor dem Speichern die Rückfrage «Über diese Quelle laufen gerade 3 Zuschauer
@@ -432,8 +453,8 @@ steht in LA-02 offen aufgeklappt (eben Angelegtes ist offen).
 **Ändern-Modus:** Aufklapper «Adresse und Zugang · Xtream, `http · xtream.example.com · 8080`, Benutzer
 und Passwort gesetzt», «Kopfzeilen und User-Agent · 1 Kopfzeile gesetzt (Referer), Standard-User-Agent»,
 «Ursprünge · 1 Host», «Aktualisierung · alle 12 Stunden um 05:00», «Übernahme · neue Sender sofort, Gruppen
-an, Nummern an», «Ziele im Heimnetz · keine»; ab Stufe 3 als Anzeige ohne Einstellung «Vorsorglicher Empfang ·
-läuft» bzw. «ruht bis 20:28 (Muster A)». Gefahr-Link «Quelle
+an, Nummern an», «Ziele im Heimnetz · keine»; ab Stufe 3 «Vorladen · an, läuft» bzw. «Vorladen · an, ruht bis
+20:28 (Muster A)» bzw. «Vorladen · aus» (Schalter wie in Schritt 5). Gefahr-Link «Quelle
 entfernen» (LA-02).
 
 **Tastatur:** Schritte sind Abschnitte mit Überschrift; «Weiter» und «Zurück» als Knöpfe; Enter im
@@ -513,7 +534,8 @@ ausgewählt ist.
 **Nummern vergeben** (Dialog): «Nummern ab [101] in der aktuellen Sortierung, Schritt [1]; bestehende
 Nummern (•) überschreiben ( ) nur leere füllen». Doppelte Nummern verhindert das Formular mit
 Fehlermeldung je Zeile («Nummer 12 hat schon 3sat»). **Manuelle Sortierung** heisst in Slouchcat:
-Die Kanalnummer bestimmt die Reihenfolge; ohne Nummer folgen die Sender alphabetisch (F-15).
+Die Kanalnummer bestimmt die Reihenfolge; ohne Nummer folgen die Sender alphabetisch (entschieden am
+28. November 2026, E-28-17 (A), F-15).
 
 **Leer:** «Noch keine Sender. Füge zuerst eine Quelle hinzu.»; gefiltert leer «Kein Sender passt».
 
@@ -526,7 +548,7 @@ Zusammenfassung; mit Fehler offen; über einen Sprunglink aus LA-13 öffnet sich
 
 1. **Allgemein · «SRF 1 · Nr. 1 · CH · Deutsch · Vollprogramm»:** Name (Vorgabe aus der Quelle,
    «Zurück zum Namen der Quelle»), Nummer, Land (Liste), **eine** Sprache (Liste; `03` LTV-006.14, `07`
-   W-16), Kategorie (feste Liste, F-16).
+   W-16), Kategorie (feste, übersetzte Liste; entschieden am 28. November 2026, E-28-18 (a), F-16).
 2. **Logo · «aus der Quelle»:** (•) aus der Quelle ( ) eigene Adresse [URL, nur öffentlich] ( ) Datei
    hochladen (1b); Vorschau auf dunklem und hellem Grund, bei einer eigenen Adresse erst nach dem Speichern (nur
    der Server ruft fremde Hosts ab, `08` 3.8); «Zurücksetzen».
@@ -540,8 +562,10 @@ Zusammenfassung; mit Fehler offen; über einen Sprunglink aus LA-13 öffnet sich
    Einzelströme oder andere Sender zusammenführen → LA-07).
 6. **Empfang · «Standard (bei Bedarf)»** (Stufe 3): `RadioGroup` (•) Standard des Servers ( ) Dauerhaft
    ( ) Automatisch ( ) Bei Bedarf ( ) Nach Zeitplan [Zeitplan ▾]. Bei «Dauerhaft» und «Nach Zeitplan»
-   Hinweis V-4. Vorladen regeln die globalen Einstellungen (LA-09); einen Schalter je Quelle gibt es nicht
-   (`04` T-18, 14.2). Ein laufender dauerhafter Sender weicht keinem neuen Zuschauer (`04` 5.3).
+   Hinweis V-4. Vorladen regeln die globalen Einstellungen (LA-09) und der Schalter «Vorladen für Sender
+   dieser Quelle» (LA-03; er gilt für «Automatisch», nicht für «Dauerhaft» und «Nach Zeitplan»; E-28-02 (b)).
+   Ein laufender dauerhafter Sender **ohne Zuschauer und ohne Aufnahme** macht einem neuen Zuschauer oder einer
+   Aufnahme Platz und heisst dann «zurückgestellt»; mit Abnehmer weicht er nie (E-28-30 (a), `04` 5.3).
 7. **Technik · «H.264 1080i · AAC + AC-3 · 8,1 Mbit/s»** (nur lesen, letzte Messung): Bild-Codec,
    Auflösung, Bildrate, Zeilensprung, **lange Bildgruppen** («kein schneller Start»; Segmente über 10 s:
    «ohne Zeitversatz nur mit Umwandlung abspielbar», `04` 14.4, 14.5, `05` 3.6), «nur mit Umwandlung
@@ -595,21 +619,23 @@ meistgenutzten Sender der letzten 14 Tage bereit, und noch 10 Minuten danach.» 
 Bedarf** = Empfang erst, wenn jemand schaut oder eine Aufnahme ihn braucht. **Nach Zeitplan** = Empfang in
 festen Zeiten. Dauerhafter Empfang heisst nicht Aufzeichnung (LTV-013).
 
-**Reiter «Strategie»** (`SettingRow` + `SaveBar`; Bereiche und Werte aus `04` 6.3 und 14.1/14.2. Was ab Werk
-an ist, ist die Frage `04` F-9; Vorgabe bis zur Antwort nach RG-03: **Vorladen ist vorhanden und an**, mit
-vorsichtigen Obergrenzen, weil LTV-010 es verlangt):
+**Reiter «Strategie»** (`SettingRow` + `SaveBar`; Bereiche und Werte aus `04` 6.3 und 14.1/14.2. Werkszustand
+entschieden am 28. November 2026 (E-28-29 (b), `04` F-9): **Vorladen ist global an**, mit vorsichtigen
+Obergrenzen, weil LTV-010 es verlangt, und wirkt **nur für Quellen mit eingeschaltetem Schalter** «Vorladen
+für Sender dieser Quelle» (ab Werk aus; Abschnitt «Quellen» unten, LA-03). Alle Werte bleiben einstellbar wie
+im Entwurf (entschieden am 28. November 2026, E-28-67 (a))):
 
 | Einstellung | Wert im Beispiel | Bereich | Quelle |
 |---|---|---|---|
-| Standard für alle Sender | **Bei Bedarf** | Dauerhaft · Automatisch · Bei Bedarf · Nach Zeitplan | `04` 14.2, F-9 |
-| Vorladen (global) | **an** | an/aus; aus = kein Vorladen und kein «automatisch» für alle Quellen | `04` 14.2, F-9 |
+| Standard für alle Sender | **Bei Bedarf** | Dauerhaft · Automatisch · Bei Bedarf · Nach Zeitplan | `04` 14.2 |
+| Vorladen (global) | **an** | an/aus; aus = kein Vorladen und kein «automatisch» für alle Quellen; an = nur für Quellen mit eingeschaltetem Schalter je Quelle | `04` 14.2, E-28-29 (b) |
 | Benachbarte Sender vorladen | **1 davor und 1 danach** | 0 · 1 · 2 je Richtung | `04` 14.2 |
 | Vorgeladene Sender insgesamt | **4** | 0 bis 16 | `04` 14.2 |
 | Bei «automatisch» bereitgehaltene Sender (N) | **3** | 0 bis 10 | `04` 14.2 |
 | Lieblingssender der schauenden Profile zuerst | **an** | an/aus | `04` 6.2 (LTV-010.07) |
 | Empfang nach dem Weggehen des letzten Zuschauers halten (Karenz) | **30 Sekunden** | 15 Sekunden bis 5 Minuten | `04` 14.1 |
 | Eingangsströme insgesamt | **8** | 1 bis 200 | `04` 14.1 |
-| Arbeitsspeicher für Startpuffer (Byte-Budget) | **ein Achtel des Arbeitsspeichers, höchstens 512 MB** | 64 MB bis 8 GB | `04` 14.3 |
+| Arbeitsspeicher für Startpuffer (Byte-Budget) | **ein Achtel des Arbeitsspeichers, höchstens 512 MB** | 64 MB bis 8 GB; der Startpuffer liegt immer im Arbeitsspeicher, einstellbar ist nur die Grösse (E-28-10 (b)) | `04` 14.3 |
 | Empfang vor einer Aufnahme starten (Aufwärmzeit) | **30 Sekunden vor Beginn des Vorlaufs** (wirksam mindestens die gespeicherte Bildgruppe plus 10 s) | 10 bis 120 Sekunden | `04` 14.1, `11` 3.3 |
 | Übrige ruhende Sender prüfen (global) | **aus**; an: höchstens einmal je Tag und Sender in einem Nachtfenster | an/aus | `05` 9.5 |
 
@@ -618,20 +644,22 @@ Sätze unter den Feldern:
   Nach einem Senderwechsel, dem Ende einer Aufnahme oder eines Zeitfensters endet der Empfang sofort.»
   (`04` T-17)
 - Vorladen und «automatisch»: «Vorladen öffnet nur den Empfang. Eine Umwandlung für ein Gerät startet erst,
-  wenn jemand schaut.» (LTV-010: keine vorsorglichen Umwandlungen) · Hinweis V-7: «Zugang mit nur einer
-  Verbindung? Dann schalte das Vorladen hier aus: Es gilt für alle Quellen.» · «Lehnt eine Quelle eine weitere
-  Verbindung ab, ruht der vorsorgliche Empfang dieser Quelle von selbst (30 Minuten, bei Wiederholung länger);
-  die Diagnose zeigt es.» (`04` 5.3)
+  wenn jemand schaut.» (LTV-010: keine vorsorglichen Umwandlungen) · «Vorladen und ‹automatisch› wirken nur
+  bei Quellen mit ‹Vorladen für Sender dieser Quelle: an› (unten).» · Hinweis V-7 · «Lehnt eine Quelle eine
+  weitere Verbindung ab, ruht der vorsorgliche Empfang dieser Quelle von selbst (30 Minuten, bei Wiederholung
+  länger); die Diagnose zeigt es.» (`04` 5.3)
 - Schutz: «Laufende Wiedergaben und Aufnahmen beendet kein Einstellungswechsel.» · «Nach einem Neustart
   nimmt der Server dauerhaft und nach Zeitplan empfangene Sender von selbst wieder auf, höchstens zwei
   Starts je Sekunde.» (`04` 14.1)
 - Hinweis V-4 als `Notice` info.
 
-**Abschnitt «Quellen»** (im selben Reiter, nur Anzeige, keine Einstellung): je Quelle der Zustand des
-vorsorglichen Empfangs, «läuft» oder «ruht bis 20:28 · Muster A: Quelle lehnte um 19:58 eine weitere
-Verbindung ab» bzw. «ruht bis morgen 02:10 · Muster B: Quelle trennte die ältere Verbindung; Ein-Strom-Betrieb»,
-mit Link auf die Diagnose (LA-13). Die Frist ruht nach Ändern oder Testen der Quelle zurück auf 30 Minuten.
-*Im Mockup anders:* Das Mockup zeigt hier noch einen Schalter je Quelle; er entfällt nach RG-03 (Abschnitt 8).
+**Abschnitt «Quellen»** (im selben Reiter): je Quelle der Schalter **«Vorladen für Sender dieser Quelle:
+an/aus»** (dieselbe Einstellung wie LA-03 Schritt 5, ab Werk aus; E-28-02 (b), E-28-29 (b)), beschriftet mit
+«Einstellung des Vorladens, kein Anbieterlimit», und daneben der Zustand des vorsorglichen Empfangs: «aus»,
+«läuft» oder «ruht bis 20:28 · Muster A: Quelle lehnte um 19:58 eine weitere Verbindung ab» bzw. «ruht bis
+morgen 02:10 · Muster B: Quelle trennte die ältere Verbindung; Ein-Strom-Betrieb», mit Link auf die Diagnose
+(LA-13). Die Frist ruht nach Ändern oder Testen der Quelle zurück auf 30 Minuten. Eine Zahl je Quelle gibt es
+nicht. Das Mockup zeigt hier einen Schalter je Quelle; Beschriftung und Werkszustand sind nachzuziehen (Abschnitt 8).
 
 **Reiter «Zeitpläne»:** `DataTable`: Name · Zeiten («Mo–Fr 18:00–23:30, Sa–So 10:00–24:00») · Sender
 (Zahl) · Aktionen. Anlegen/Ändern im selben Dialog: Name, Zeilen «Wochentage (`WeekdayPicker`) · von ·
@@ -640,23 +668,31 @@ hängen nicht am Schalter der Quelle (ausdrücklicher Auftrag des Administrators
 verwendeten Zeitplans: «3 Sender nutzen ‹Abends›. Sie fallen auf den Standard zurück.»
 
 **Reiter «Ausnahmen je Sender»:** alle Sender, deren Empfang nicht «Standard» ist: Sender · Strategie ·
-Zeitplan · Zustand («läuft», «zurückgestellt: konnte nicht starten, Obergrenze erreicht, 2 Versuche»,
-«gestört») · «Auf Standard zurück». Darüber `StatTile`: «Dauerhaft: 2 Sender (belegen dauerhaft 2 von 8
-Eingängen)» · «Nach Zeitplan: 3 Sender» · «Zurückgestellt: 1». Belegen dauerhafte und Zeitplan-Sender mehr als
-die Hälfte der Eingänge, warnt die Seite: «Neue Zuschauer können abgewiesen werden, weil ein laufender
-Dauersender nicht weicht.» (`04` 8.2)
+Zeitplan · Zustand («läuft», «zurückgestellt seit 20:31: hat einem Zuschauer Platz gemacht», «zurückgestellt:
+konnte nicht starten, Obergrenze erreicht, 2 Versuche», «gestört») · «Auf Standard zurück». Darüber `StatTile`:
+«Dauerhaft: 2 Sender (belegen dauerhaft 2 von 8 Eingängen)» · «Nach Zeitplan: 3 Sender» · «Zurückgestellt: 1».
+Belegen dauerhafte und Zeitplan-Sender mehr als die Hälfte der Eingänge, warnt die Seite: «Läuft einer davon
+ohne Zuschauer, macht er neuen Zuschauern und Aufnahmen Platz; der Dauerempfang hat dann Lücken.» (`04` 8.2)
 
-**Dauerempfang weicht nicht** (`04` 5.3, Vorgabe nach LTV-002, `20` E-28-30; Koordinator RG-02): Ein
-**laufender** dauerhafter oder Zeitplan-Sender weicht keinem neuen Zuschauer, keiner neuen Aufnahme und keinem
-Vorladen. Reicht der Platz nicht, weichen zuerst Vorgeladenes, «automatisch» Gehaltenes und Ströme in Karenz;
-reicht es dann noch nicht, wird die **neue** Anfrage abgelehnt (Zuschauer sehen «ausgelastet»).
-**Zurückgestellt** heisst nur: Ein Dauersender **konnte nicht starten**, entweder aus Mangel (Obergrenze der
-Eingänge, Byte-Budget, Speicher des Betriebssystems; typisch beim Hochfahren oder zu Beginn eines Fensters) oder
-weil die Quelle die Verbindung nicht gibt (Muster A nach drei Versuchen, Muster B im Ein-Strom-Betrieb). Die
-Seiten zeigen «zurückgestellt seit …» mit **Ursache und Zahl der Versuche**; der Sender startet von selbst, wenn
-die Zulassung 60 Sekunden lang gelänge bzw. 60 Sekunden lang keine andere Verbindung zur Quelle offen ist. Der
-Administrator bekommt dafür eine Zeile in «Braucht Aufmerksamkeit» (LA-01) und eine Meldung nach LA-24.
-Die Variante «Zuschauer geht vor Dauerempfang ohne Abnehmer» ist nur Frage `20` E-28-30.
+**Abnehmer gehen vor ungeschautem Dauersender** (entschieden am 28. November 2026, E-28-30 (a); `04` 5.1,
+5.3, 8.2): Ein laufender dauerhafter oder Zeitplan-Sender (in seinem Fenster) **ohne Abnehmer** (kein
+Zuschauer, keine Aufnahme) wird **zurückgestellt**, wenn ein Zuschauer oder eine Aufnahme sonst keinen Platz
+bekäme. Er kommt von selbst wieder, sobald Platz ist. Reihenfolge des Weichens: Vorgeladenes, «automatisch»
+gehaltene Ströme, Ströme in Karenz, dann Dauersender ohne Abnehmer (der zuletzt gestartete zuerst). Reicht
+auch das nicht, wird die **neue** Anfrage abgelehnt (Zuschauer sehen «ausgelastet»). Ein Dauersender **mit**
+Abnehmer weicht nie; einem **Vorladen** weicht ein Dauersender nie; eine laufende Wiedergabe und eine laufende
+Aufnahme werden nie beendet (E-28-40 (a)). An einer Quelle im Ein-Strom-Betrieb gilt unter Abnehmern weiter
+«wer hat, behält»; ein Dauersender ohne Abnehmer weicht auch dort einem Abnehmer. Das ist eine **Abweichung
+vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos.
+**Zurückgestellt** entsteht also auf zwei Wegen: Ein Dauersender **hat einem Abnehmer Platz gemacht**, oder er
+**konnte nicht starten**, entweder aus Mangel (Obergrenze der Eingänge, Byte-Budget, Speicher des
+Betriebssystems; typisch beim Hochfahren oder zu Beginn eines Fensters) oder weil die Quelle die Verbindung
+nicht gibt (Muster A nach drei Versuchen, Muster B im Ein-Strom-Betrieb). Die Seiten zeigen «zurückgestellt
+seit …» mit **Grund** (Platz gemacht, Obergrenze, Quelle lehnt ab) und Zahl der Versuche; der Sender startet von
+selbst, wenn die Zulassung 60 Sekunden lang gelänge bzw. 60 Sekunden lang keine andere Verbindung zur Quelle
+offen ist. Der Administrator bekommt dafür eine Zeile in «Braucht Aufmerksamkeit» (LA-01); gemeldet wird nach
+E-28-32 (A) (LA-24): wenn ein Dauersender länger als 10 Minuten nicht empfangen wird, und beim Hochfahren einmal
+mit der Zahl der zurückgestellten Sender (`04` 5.1, 10.2). Verworfen ist (b) «der Dauersender bleibt».
 
 ### 3.10 LA-10 EPG-Quellen (Stufe 2)
 
@@ -669,14 +705,17 @@ Klartext: «312 Sendungen ohne Zeitzone, als Europe/Zurich gelesen», «41 Sendu
 Formular (anlegen und ändern): Name · Adresse oder Datei (Adresse nur schreibbar, Anzeige Schema, Host,
 Port) · Aktualisieren **alle 24 Stunden** (6 · 12 · 24 · nur von Hand; `09` 2.5, `07` W-14) ·
 Zeitkorrektur **keine** (−12 bis +12 Stunden, für Quellen mit falschen Zeiten; `09`). Kopfzeilen und
-User-Agent gibt es für EPG-Quellen nicht (`09` 13.1, `08` W-27). Adressen im Heimnetz nur nach `09` F-4,
-dann mit festen Zielen wie LA-03 (nie ein Ja-Nein-Schalter, `04` 15.2).
+User-Agent gibt es für EPG-Quellen nicht (`09` 13.1, `08` W-27). **Adressen im Heimnetz** (entschieden am
+28. November 2026, E-28-25 (a), `09` F-4; `03` LTV-Q-10.66; Stufe H): erlaubt, mit **festen Zielen je
+EPG-Quelle** wie bei Senderquellen (LA-03 Schritt 2a: Einzeladresse mit Port, bestätigt und protokolliert; nie
+Loopback oder der Server selbst; nie ein Ja-Nein-Schalter, `04` 15.2). Die Ausnahme A-3 gilt damit auch für
+EPG-Quellen (`12`). Das Feld fehlt, bis Stufe H gebaut ist.
 
 Abschnitt **Einstellungen** (`SettingRow`): **Vorschauzeitraum 7 Tage** (1–14; Vorschlag, `09`), Satz
 «So weit in die Zukunft zeigt das Programm und plant Serienaufnahmen.» Vergangene Sendungen bleiben
 24 Stunden (`03` DR-20). Ein EPG-Ausfall beeinträchtigt das Fernsehen nicht (Satz). Hinweis: «Die
 Programmdaten liegen in einer eigenen Datei und sind nicht Teil der Sicherung; nach einer Wiederherstellung
-lädt Slouchcat sie neu.» (`18` 4.4, `09` F-1)
+lädt Slouchcat sie neu.» (`18` 4.4; entschieden am 28. November 2026, E-28-24 (a), `09` F-1)
 
 **Leer:** «Noch keine Programmdaten. Ohne sie läuft Fernsehen trotzdem, aber Programm, Erinnerungen
 und Serienaufnahmen fehlen.» + «EPG-Quelle hinzufügen».
@@ -718,7 +757,7 @@ Vorgeladen · Automatisch · Zeitplan · Karenz · Zurückgestellt · Gestört. 
 |---|---|
 | Sender | 2 SRF zwei |
 | Aktive Quelle | «Kabelanbieter Schweiz» (Hauptquelle) bzw. «Ersatzquelle 2: Xtream» |
-| Empfangsstatus | Verbindet · Startet (mit Grund: «warte auf Bildanfang») · Läuft · Wartet (Wiederverbindung, nächster Versuch in 10 s) · Gestört · Zugang prüfen (nächster Versuch in 30 Min.) · Karenz (endet in 22 s) · Zurückgestellt: konnte nicht starten (Ursache, Versuche) · Endet (`04` 5.1, `08`) |
+| Empfangsstatus | Verbindet · Startet (mit Grund: «warte auf Bildanfang») · Läuft · Wartet (Wiederverbindung, nächster Versuch in 10 s) · Gestört · Zugang prüfen (nächster Versuch in 30 Min.) · Karenz (endet in 22 s) · Zurückgestellt mit Grund: «ein Abnehmer braucht den Platz» (API-Ursache `yielded`, `08` `LiveIngest`; E-28-30 (a)) oder «konnte nicht starten» (Ursache, Versuche) · Endet (`04` 5.1, `08`) |
 | Grund | Zuschauer · Aufnahme · Dauerhaft · Vorgeladen · Automatisch · Zeitplan «Abends» · Prüfung |
 | Laufzeit | 1 Std. 41 Min. |
 | Zuschauer | 1 |
@@ -752,7 +791,7 @@ entfernt oder ändert die Quelle (Grundsatz 6).
    alle Quellen fehlgeschlagen · nächster Versuch 20:43»), fehlerhafte Streams («arte · kein Bild seit
    20:38», «3sat · kein Ton seit 20:30»; ein stehendes Bild in einem sonst laufenden Strom erst ab Stufe E,
    `18` 4.12), laufende Wiederverbindungen, «Quelle lehnt eine weitere Verbindung ab», zurückgestellte
-   Dauersender mit Ursache und Versuchen, Quellen mit «Zugang prüfen». Dazu je Quelle, deren vorsorglicher
+   Dauersender mit Ursache («ein Abnehmer braucht den Platz», API `yielded`, E-28-30 (a); «konnte nicht starten») und Versuchen, Quellen mit «Zugang prüfen». Dazu je Quelle, deren vorsorglicher
    Empfang ruht: «Xtream Beispielanbieter · vorsorglicher Empfang ruht bis 20:28 · Muster A (lehnte eine
    weitere Verbindung ab), 1. Mal» bzw. «… ruht bis morgen 02:10 · Muster B (trennte die ältere Verbindung),
    Ein-Strom-Betrieb, 3. Mal» (Fristen 30 Minuten, 6 Stunden, 24 Stunden; `04` 14.1). Je Zeile «Prüfen»,
@@ -774,7 +813,7 @@ entfernt oder ändert die Quelle (Grundsatz 6).
    | Wiederverbindung | feste Leiter 1, 2, 5, 10, 20 Sekunden, danach «gestört»; bei dauerhaftem Haltegrund langsamer weiter (60 s, dann 300 s, ab einer Stunde 900 s); nicht einstellbar | `04` 14.1, `07` W-8 |
    | Stillstand | 10 Sekunden ohne Daten; bei HLS-Quellen der grössere Wert aus 10 Sekunden und dem Anderthalbfachen der Zieldauer | `04` 14.1 |
    | Startfristen | bis zum ersten Byte 15 s je Versuch; bis «läuft» gespeicherte Bildgruppe plus 5 s (15 bis 45 s); bis zum ersten Segment einer Sitzung zusätzlich, zusammen höchstens 90 s | `04` 14.1 |
-   | Administrator benachrichtigen | wenn ein dauerhaft oder nach Zeitplan empfangener Sender oder der Sender einer laufenden oder in 30 Minuten beginnenden Aufnahme länger als **10 Minuten** gestört ist; einmal je Quelle und Stunde | `04` 10.2, 14.8; F-19 |
+   | Administrator benachrichtigen | wenn ein dauerhaft oder nach Zeitplan empfangener Sender oder der Sender einer laufenden oder in 30 Minuten beginnenden Aufnahme länger als **10 Minuten** gestört ist; einmal je Quelle und Stunde | `04` 10.2, 14.8; E-28-32 (A), F-19 |
    | Prüfung ruhender Sender | nicht bei Quellen, deren vorsorglicher Empfang gerade ruht; nur Lieblingssender irgendeines Profils, Sender mit Aufnahme in 24 Stunden (und 30 Minuten vor Beginn), Sender mit Zeitplan vor dem Fenster; übrige nur, wenn global eingeschaltet (LA-09), dann einmal je Tag im Nachtfenster; eine Prüfung endet, sobald der Strom läuft, spätestens mit den Startfristen; eine zugleich, 5 Sekunden Pause; nie bei einer Quelle, von der gerade empfangen wird | `05` 9.5, `04` 14.2 |
 
    Satz: «Eine Liste mit 10'000 Sendern wird nicht reihum geprüft.»
@@ -796,17 +835,19 @@ Senders (Protokoll gefiltert).
 |---|---|---|---|
 | Standard-Vorlauf | **2 Minuten** | 0 · 1 · 2 · 5 · 10 · 15 · 30 | `11` 1 |
 | Standard-Nachlauf | **10 Minuten** | 0 · 5 · 10 · 15 · 30 · 60 | `11` 1 |
-| Vorschlag für die Aufbewahrung | **bis das Profil löscht** | 7 · 14 · 30 · 90 Tage · bis das Profil löscht | `03` DR-18, F-10 (a); `11` 8.2 |
+| Vorschlag für die Aufbewahrung | **bis das Profil löscht** | 7 · 14 · 30 · 90 Tage · bis das Profil löscht; nur Vorschlag (entschieden am 28. November 2026, E-28-47 (a), `03` F-10) | `03` DR-18; `11` 8.2 |
 | Längste Sofortaufnahme «bis ich stoppe» | **4 Stunden** | 1–12 | `11` 1 |
 | Geplante Aufnahmen an Programmänderungen anpassen | **an** | an/aus; Satz «Laufende Aufnahmen werden verlängert, nie gekürzt.» | `11` 2.3 |
 | Termine im Voraus planen | Serien: so weit wie die Programmdaten; wiederkehrend: 14 Tage | nur Anzeige | `11` 2.1 |
-| Höchstens gleichzeitige Aufnahmen auf dem Server | **keine Grenze** | Zahl oder keine (Schutz der Hardware, nicht des Anbieters); die Einstellung gibt es nur bei Variante (B), Vorgabe (A): keine Einstellung | F-21, `11` K-3 |
+| Höchstzahl gleichzeitiger Aufnahmen | **keine Grenze** | Zahl 1 bis 100 oder keine (Schutz der Hardware, nicht des Anbieters). Satz: «Ist die Zahl erreicht, startet eine weitere Aufnahme nicht und wird mit ‹Server ausgelastet› gemeldet. Eine laufende Aufnahme endet nie deswegen.» | entschieden am 28. November 2026 (E-28-49 (B), F-21); `03` LTV-008.27, `07` `live_config.dvr_max_concurrent`, `08` `maxConcurrent`, `11` K-3, 8.3 |
 
 Sätze im Kopf: «Aufnahmen speichern das Signal in Originalqualität, ohne Neucodierung. Alle
 empfangenen Ton- und Untertitelspuren bleiben erhalten.» (LTV-020) · «Die Aufbewahrung ist nur ein
 Vorschlag, den der Planer vorfüllt. Gelöscht wird automatisch nur, was ein Profil selbst eingestellt hat:
 Aufbewahrungsfrist und ‹behalte die letzten N Folgen›. Ist das Kontingent eines Kontos voll, nimmt Slouchcat
-nicht auf und meldet es dem Profil und dem Hauptprofil.» (Marco, 28.11.2026; `03` F-10) · «Aufnahmen laufen
+nicht auf und meldet es dem Profil und dem Hauptprofil. Eine laufende Aufnahme läuft zu Ende, auch wenn sie
+dabei über das Kontingent wächst; danach werden neue abgelehnt.» (Marco, 28.11.2026; E-28-47 (a), E-28-46 (a);
+`11` 8.1) · «Aufnahmen laufen
 auch, wenn niemand angemeldet ist.» · «Der Empfang startet 30 Sekunden vor Beginn des Vorlaufs (LA-09).»
 
 ### 3.15 LA-15 Timeshift (Stufe 4)
@@ -831,7 +872,7 @@ Minuten etwa 3,6 GB.» (`04` 15.1). Ob Profile Timeshift dürfen, steht in den K
 
    | Speicherort | Feld | Beispiel | Stufe |
    |---|---|---|---|
-   | Startpuffer | Ort, Byte-Budget | **Arbeitsspeicher des Servers** (ab Werk) · 96 von 512 MB. Ein Ordner (RAM-Disk empfohlen) ist nur wählbar, wenn Marco `04` F-2 (a) wählt (Empfehlung dort (b): nur Arbeitsspeicher); dann mit Warnung vor Schreiblast auf SSD | 1a (nur Arbeitsspeicher); Ordnerwahl 4 nach `04` F-2 |
+   | Startpuffer | Grösse (Byte-Budget, LA-09); **kein Ort** | **Arbeitsspeicher des Servers**, immer · 96 von 512 MB. Eine Ortswahl (Ordner, RAM-Disk) gibt es nicht (entschieden am 28. November 2026, E-28-10 (b), `04` F-2; Abweichung vom Auftrag auf Marcos Wort (E-28-10, 28. November 2026) zu LTV-019 Punkt 1); «Ändern …» öffnet den Dialog «Grösse des Startpuffers» mit dem Byte-Budget (`07` `live_config.ring_budget_mb`, dasselbe Feld wie in LA-09); die Ringlänge ist keine Einstellung (`04` T-7); «Prüfen» fehlt | 1a |
    | Timeshift | Pfad, Art, frei/belegt, Deckel (LA-15) | `<cache>/live/timeshift` · SSD (ext4) · 18,4 GB belegt · 256 GB frei | 4 |
    | Aufnahmen | Pfad, Art, frei/belegt, globale Grenze | `/recordings` · Netzlaufwerk (NFS) · 1,2 TB von 4 TB | 5 |
 
@@ -846,9 +887,8 @@ Minuten etwa 3,6 GB.» (`04` 15.1). Ob Profile Timeshift dürfen, steht in den K
    | Aufnahmen insgesamt höchstens | **ohne Grenze** (oder Zahl in GB/TB) | `11` 8.3 |
    | Mindestens frei lassen: Aufnahmen | **der grössere Wert aus 20 GB und 5 %** | `04` 14.6 |
    | Mindestens frei lassen: Timeshift | **der grössere Wert aus 5 GB und 5 %** | `04` 14.6 |
-   | Mindestens frei lassen: Ordner des Startpuffers (nur nach `04` F-2 (a)) | **10 %** | `04` 14.6 |
    | Warnen, wenn frei weniger als | **Mindestreserve + 10 %** | `11` 8.3 |
-   | Vorgabe-Kontingent für neue Konten | **100 GB** (etwa 27,8 Stunden HD bei 8 Mbit/s) | `03` F-2 (a), `13` H-6 |
+   | Vorgabe-Kontingent für neue Konten | **20 GB** (rund 5,5 Stunden HD bei 8 Mbit/s) | entschieden am 28. November 2026 (E-28-39, F-20; `03` F-2, LTV-008.12, LTV-019.11); `13` H-6 |
 
 3. **Belegung je Konto** (`DataTable`, Stufe 5): Konto (E-Mail) · Kontingent · belegt · Anteil
    (`ProgressBar`) · Anzahl Aufnahmen · geplant in 7 Tagen (Prognose in GB) · Fehlerzustände (Zahl) ·
@@ -873,9 +913,10 @@ Minuten etwa 3,6 GB.» (`04` 15.1). Ob Profile Timeshift dürfen, steht in den K
      Speicherort (Warnung, kein Fehler).
 3. **Bestehende Inhalte:** Timeshift: «Laufende Puffer bleiben am alten Ort, bis sie enden. Neue entstehen
    am neuen Ort.» Aufnahmen: Neue Aufnahmen gehen an den neuen Ort; eine laufende schreibt am alten zu Ende
-   (`11` 10.5). Bestehende Aufnahmen nach F-17; bis zur Antwort gilt dort (A): Sie bleiben am alten Ort
-   abspielbar, der alte Ort bleibt «nur lesen» eingetragen, bis er leer ist. Kein automatisches Verschieben
-   (LTV-019).
+   (`11` 10.5). Bestehende Aufnahmen nach F-17 (entschieden am 28. November 2026, E-28-51 (A)): Sie bleiben
+   am alten Ort abspielbar, der alte Ort bleibt «nur lesen» eingetragen, bis er leer ist. Kein automatisches
+   Verschieben (LTV-019). Den Speicherort des Startpuffers gibt es nicht (E-28-10 (b)); gewechselt werden nur
+   die Orte für Timeshift und Aufnahmen.
 4. **Bestätigen:** «Neue Aufnahmen ab jetzt in `/mnt/aufnahmen-neu`.»
 
 Ein Fehlschlag (✗) sperrt «Weiter» und öffnet den Aufklapper mit der Erklärung.
@@ -903,29 +944,32 @@ Aufnahmen an (200 GB) · Timeshift an»:
 
 ```
 [■] Live-TV          Das Konto darf Live-TV nutzen. Das Hauptprofil entscheidet für seine Profile.
-[■] Aufnahmen        Kontingent [200] GB   (leer = Vorgabe 100 GB)   belegt 142 GB
+[■] Aufnahmen        Kontingent [200] GB   (leer = Vorgabe 20 GB)    belegt 142 GB
 [■] Timeshift        Anhalten und Zurückspulen bis zum eigenen Einschalten.
 ⓘ Live-TV kennt keine Altersprüfung. Profile mit Altersgrenze sehen alle Sender, wenn das
   Hauptprofil sie freigibt.
 ```
 
-- Werkseinstellung nach `03` F-1 (Empfehlung (a)): **neue Konten aus**; bei Einführung das Konto des
-  Administrators an, alle anderen aus (`07` W-24). Profile mit Altersgrenze haben ab Werk alles aus
-  (`03` DR-01); das stellt das Hauptprofil, nicht der Administrator.
+- Werkseinstellung, entschieden am 28. November 2026 (E-28-09 (a) mit (i), `03` F-1): **neue Konten aus**;
+  bei Einführung alle Konten mit der Rolle Administrator an, alle anderen aus (`07` W-24, `07` F-2); dieselbe
+  Werkseinstellung für «Timeshift» und «Aufnahmen». Die frühere Fassung «für bestehende Konten alles aus» ist
+  damit nachgezogen. Profile mit Altersgrenze haben ab Werk alles aus (`03` DR-01); das stellt das
+  Hauptprofil, nicht der Administrator.
 - «Aufnahmen» und «Timeshift» nur wählbar mit «Live-TV» (`03` DR-22).
 - Senkt der Administrator das Kontingent unter die Belegung: Hinweis «Belegt sind 142 GB. Neue
   Aufnahmen werden abgelehnt, bis das Konto Platz freigibt. Es wird nichts gelöscht.» (`11` 8.1)
-- Schaltet er Live-TV oder Aufnahmen aus: Satz nach `03` F-7 (a) bis zu Marcos Antwort: «Laufende
-  Wiedergaben enden. Laufende Aufnahmen enden als ‹abgebrochen›. Geplante Aufnahmen ruhen. Vorhandene
-  Aufnahmen bleiben gespeichert und zählen zum Kontingent, sind für die Profile aber nicht sichtbar, bis das
-  Recht zurückkommt.»
+- Schaltet er Live-TV oder Aufnahmen aus: Satz nach E-28-41 (a) (entschieden am 28. November 2026, `03`
+  F-7): «Laufende Wiedergaben enden. Laufende Aufnahmen enden als ‹abgebrochen›. Geplante Aufnahmen ruhen.
+  Vorhandene Aufnahmen bleiben gespeichert und zählen zum Kontingent, sind für die Profile aber nicht
+  sichtbar, bis das Recht zurückkommt.» Schaltet er Live-TV aus, dazu: «Das Hauptprofil kann die Aufnahmen
+  seiner Profile mit Altersgrenze weiter sehen und löschen, aber nicht abspielen.» (Ausnahme A-12, E-28-42 (a))
 - Bestehende Grenzen (gleichzeitige Streams, Bitrate, Auflösung, Umwandlung) bleiben in `LimitFields`
   und gelten für Live-TV mit; kein eigenes Feld (`03` DR-12).
 - **Kontenliste:** Spalte bzw. `Chip` «Live-TV» (an/aus), Filter «Mit Live-TV».
 - **Kontodetail:** Zeile «Aufnahmen: 142 von 200 GB · 31 Aufnahmen» (keine Titel); im Mockup zeigt das
   Kontodetail nur das Neue (`19` 6).
 - **Einladung:** derselbe Block im Einladungsformular (Rechte und Kontingent gehen auf das neue Konto über).
-- Ob «Konto des Administrators» jedes Administratorkonto oder nur den Besitzer meint: `07` F-2.
+- «Konto des Administrators» heisst jedes Konto mit der Rolle Administrator (Zusatz (i) von E-28-09, `07` F-2).
 
 **LA-23 Hintergrundjobs:** neue Gruppe «Live-TV» mit Zeitplänen und Fortschritt wie bestehende Jobs. Namen
 mit Präfix `livetv.` (`07` W-18); wo `09`, `11` einen Namen festlegen, gilt er, sonst Vorschlag:
@@ -951,21 +995,24 @@ an, nie Empfang oder Aufnahmen.»
 bestehende Ereignis «Fehler» an Administratoren gehen: «Live-TV: Sender länger ausgefallen» (Regel LA-13),
 «Live-TV: Import einer Senderliste fehlgeschlagen», «Live-TV: Programmdaten veraltet», «Live-TV:
 Speicherort voll oder nicht eingehängt». Nicht an den Administrator: abgelehnte Aufnahmen einzelner Konten
-(gehen an Profil und Hauptprofil). Neu: «Live-TV: Dauersender konnte nicht starten (zurückgestellt)», einmal je
-Sender und Stunde (`04` 5.3, RG-02). Das Ruhen des vorsorglichen Empfangs einer Quelle meldet Slouchcat nicht
-(nur Anzeige in LA-13).
+(gehen an Profil und Hauptprofil). Neu: «Live-TV: Dauersender zurückgestellt», wenn ein Dauersender länger als
+10 Minuten nicht empfangen wird (weil er Platz gemacht hat oder nicht starten konnte), einmal je Sender und
+Stunde, und beim Hochfahren einmal mit der Zahl der zurückgestellten Sender (entschieden am 28. November 2026,
+E-28-32 (A), E-28-30 (a); `04` 5.1, 10.2). Das Ruhen des vorsorglichen Empfangs einer Quelle meldet Slouchcat
+nicht (nur Anzeige in LA-13).
 
 **LA-26 Meine Medien:** Eintrag «Live-TV» in der Liste zum Ordnen und Ausblenden. Satz: «Ausblenden
 entfernt nur den Eintrag aus der Navigation. Wer Live-TV darf, regeln die Konten.»
 
-**LA-27 Server › Update** (`04` F-6 (a), 14.8; `08` `getLiveUpdateImpact`): Vor der Bestätigung: `Notice`
+**LA-27 Server › Update** (entschieden am 28. November 2026, E-28-48 (a), `04` F-6; `04` 14.8; `08` `getLiveUpdateImpact`): Vor der Bestätigung: `Notice`
 warning «2 Aufnahmen laufen, 1 beginnt in den nächsten 15 Minuten. Ein Update unterbricht sie (Lücke von
 etwa einer Minute).» [Trotzdem aktualisieren] [Später]. Nur Zahlen, keine Titel, keine Sender, keine Konten.
 
 **LA-28 Sicherung:** Hinweise «Aufnahmen und Puffer sind nicht Teil der Sicherung. Gesichert werden Quellen,
 Sender, Zuordnungen und Planungen.» · ab Stufe 2 «Programmdaten liegen in einer eigenen Datei und werden
-nach einer Wiederherstellung neu geladen.» Ob verschlüsselte Zugangsdaten der Quellen in einer «Sicherung
-ohne Geheimnisse» geleert werden, ist `12` F-4.
+nach einer Wiederherstellung neu geladen.» Verschlüsselte Zugangsdaten der Quellen werden in einer «Sicherung
+ohne Geheimnisse» geleert (entschieden am 28. November 2026, E-28-11 (a), `12` F-4); Satz: «Nach einer
+Wiederherstellung gibst du die Zugänge der Quellen neu ein.»
 
 ---
 
@@ -994,7 +1041,8 @@ Titel verrät.
 Fehlersuche an einer einzelnen Aufnahme (z. B. «warum unvollständig?») geschieht über die Kennung der
 Aufnahme in Protokollzeilen (nur Kennung, Sender, Zeit, Grund; ohne Konto und Profil), nicht über ihren
 Titel. Der Administrator kann fremde Aufnahmen nicht abspielen und nicht löschen; er kann nur das
-Kontingent ändern. Ob er in einer Notlage (Speicher voll) Aufnahmen eines Kontos löschen darf: F-18.
+Kontingent ändern; auch in einer Notlage (Speicher voll) löscht er keine Aufnahmen eines Kontos (entschieden
+am 28. November 2026, E-28-45 (A), F-18).
 
 ---
 
@@ -1011,63 +1059,77 @@ Als `Notice` info, zuklappbar mit Zusammenfassung «Verantwortung für Quellen»
 | V-4 | LA-06 Empfang, LA-09 | «Jeder dauerhaft, vorgeladen oder nach Zeitplan empfangene Sender belegt eine Verbindung zur Quelle, auch ohne Zuschauer.» |
 | V-5 | LA-03 Test bei DRM | «Kopiergeschützte Streams spielt Slouchcat nicht ab und umgeht keinen Schutz.» |
 | V-6 | LA-03 Xtream | «Von Xtream-Zugängen übernimmt Slouchcat nur Live-TV. Filme und Serien des Anbieters werden nicht übernommen.» |
-| V-7 | LA-09 «Vorladen», LA-03 Schritt 5 | «Zugang mit nur einer Verbindung? Dann schalte das Vorladen in ‹Empfang› aus: Es gilt für alle Quellen. Slouchcat zählt keine Verbindungen und kennt keine Anbieterlimits.» |
+| V-7 | LA-09 «Vorladen» und Abschnitt «Quellen», LA-03 Schritt 5 | «Zugang mit nur einer Verbindung? Dann lass ‹Vorladen für Sender dieser Quelle› ausgeschaltet; das ist der Werkszustand. Für Sender dieser Quelle lädt Slouchcat dann nichts vorsorglich. Slouchcat zählt keine Verbindungen und kennt keine Anbieterlimits.» (E-28-02 (b), E-28-29 (b)) |
 
 ---
 
-## 6. Offene Gestaltungsfragen
+## 6. Gestaltungsfragen (alle entschieden)
 
-Erledigte oder in ein anderes Dokument gewanderte Fragen bleiben mit ihrer Nummer stehen.
+Erledigte oder in ein anderes Dokument gewanderte Fragen bleiben mit ihrer Nummer stehen. Alle Fragen sind
+**entschieden am 28. November 2026** (`20`, Abschnitt «Deine Antworten vom 28. November 2026»); die Varianten
+bleiben zur Nachvollziehbarkeit stehen, nicht gewählte heissen «verworfen».
 
-**F-13 Eigener Bereich oder Seite unter «Medien».** → `20` E-28-15; Vorgabe bis zur Antwort: (C). (A) eigener Bereich «Live-TV» mit acht Reitern
-(dieser Entwurf, so das Mockup); (B) eine Seite «Live-TV» unter «Medien» mit Reitern wie Radio; (C) eigener
-Bereich, aber nur sichtbar, sobald eine Quelle besteht oder der Administrator «Live-TV einrichten» wählt.
-**Empfehlung C:** genug Platz für die vielen Seiten, und Server ohne Live-TV sehen nur einen Eintrag
-«Live-TV einrichten» in der Übersicht statt eines leeren Bereichs. Dazu: kein eigener Hauptschalter;
-die Konto-Rechte genügen.
+**F-13 Eigener Bereich oder Seite unter «Medien».** → `20` E-28-15; **entschieden am 28. November 2026: (C)**.
+(A) eigener Bereich «Live-TV» mit acht Reitern, immer sichtbar (verworfen); (B) eine Seite «Live-TV» unter
+«Medien» mit Reitern wie Radio (verworfen); (C) eigener Bereich, aber nur sichtbar, sobald eine Quelle besteht
+oder der Administrator «Live-TV einrichten» wählt (**gewählt**). Genug Platz für die vielen Seiten, und Server
+ohne Live-TV sehen nur einen Eintrag «Live-TV einrichten» in der Übersicht statt eines leeren Bereichs (1.1,
+LA-20). Dazu: kein eigener Hauptschalter; die Konto-Rechte genügen.
 
 **F-14 Neue Sender aus einer Quelle sofort anbieten?** → `20` erledigt (Anhang A) **Erledigt durch `03` DR-16:** ab Werk aktiv,
 einstellbar je Quelle (`07` W-6). Die frühere Empfehlung «ab Werk aus» ist zurückgezogen; der Hinweis
 bleibt, dass Xtream-Listen mit 10'000 Einträgen dann sofort für Zuschauer erscheinen. Wer das nicht will,
 schaltet beim Anlegen «Neue Sender sofort anbieten» aus.
 
-**F-15 Manuelle Sortierung.** → `20` E-28-17; Vorgabe bis zur Antwort: (A). (A) Reihenfolge = Kanalnummer, Sender ohne Nummer alphabetisch danach
-(dieser Entwurf); (B) zusätzlich eine eigene Reihenfolge je Gruppe. **Empfehlung A** (eine Wahrheit,
-Zifferneingabe und Zapping folgen ihr).
+**F-15 Manuelle Sortierung.** → `20` E-28-17; **entschieden am 28. November 2026: (A)**: Reihenfolge =
+Kanalnummer, Sender ohne Nummer alphabetisch danach (eine Wahrheit, Zifferneingabe und Zapping folgen ihr).
+Verworfen ist (B), eine eigene Reihenfolge je Gruppe.
 
-**F-16 Kategorien.** → `20` E-28-18; Vorgabe bis zur Antwort: (a). (A) feste Liste (Vollprogramm, Nachrichten, Sport, Film und Serie, Dokumentation,
-Kinder, Musik, Kultur, Regional, Unterhaltung, Sonstiges), übersetzt; (B) frei vom Administrator
-anlegbar. **Empfehlung A** (übersetzbar, gleich in allen Clients; frei benennbar sind schon die Gruppen).
+**F-16 Kategorien.** → `20` E-28-18; **entschieden am 28. November 2026: (a)**: feste Liste (Vollprogramm,
+Nachrichten, Sport, Film und Serie, Dokumentation, Kinder, Musik, Kultur, Regional, Unterhaltung, Sonstiges),
+übersetzt, gleich in allen Clients; frei benennbar sind schon die Gruppen. Verworfen ist (b), frei vom
+Administrator anlegbare Kategorien.
 
-**F-17 Bestehende Aufnahmen beim Wechsel des Speicherorts.** → `20` E-28-51; Vorgabe bis zur Antwort: (A). LTV-019 schliesst automatisches Verschieben
-älterer Aufnahmen aus. (A) Bestehende Aufnahmen bleiben am alten Ort abspielbar; der alte Ort bleibt
-lesend eingetragen, bis er leer ist; (B) der Wechsel geht nur, wenn der alte Ort leer ist (der
-Administrator verschiebt von Hand); (C) einmaliges Verschieben auf ausdrücklichen Knopfdruck mit
-Fortschritt. **Empfehlung A**; `11` 10.5 hat sie als Zwischenstand übernommen (jeder Teil speichert seinen
-Speicherort).
+**F-17 Bestehende Aufnahmen beim Wechsel des Speicherorts.** → `20` E-28-51; **entschieden am 28. November
+2026: (A)** (Sammelantwort). LTV-019 schliesst automatisches Verschieben älterer Aufnahmen aus. Bestehende
+Aufnahmen bleiben am alten Ort abspielbar; der alte Ort bleibt lesend eingetragen, bis er leer ist (`11` 10.5:
+jeder Teil speichert seinen Speicherort). Verworfen sind (B) Wechsel nur bei leerem altem Ort und (C)
+einmaliges Verschieben auf Knopfdruck.
 
-**F-18 Notfall-Löschen durch den Administrator.** → `20` E-28-45; Vorgabe bis zur Antwort: (A). (A) Der Administrator kann nie fremde Aufnahmen löschen,
-nur Kontingente senken und Profile benachrichtigen; (B) er kann je Konto «älteste Aufnahmen bis X GB
-löschen», ohne Titel zu sehen, mit Meldung an das Konto. **Empfehlung A** (passt zu «privat» und zu
-«nichts löscht automatisch»); der Server lehnt neue Aufnahmen ab, statt alte zu löschen.
+**F-18 Notfall-Löschen durch den Administrator.** → `20` E-28-45; **entschieden am 28. November 2026: (A)**:
+Der Administrator kann nie fremde Aufnahmen löschen, nur Kontingente senken und Profile benachrichtigen; der
+Server lehnt neue Aufnahmen ab, statt alte zu löschen (passt zu «privat» und zu «nichts löscht
+automatisch»). Verworfen ist (B), «älteste Aufnahmen bis X GB löschen».
 
-**F-19 Welche Ausfälle der Administrator gemeldet bekommt.** → `20` E-28-32; Vorgabe bis zur Antwort: (A). `04` 10.2 legt als Vorgabe fest und verweist
-für die Frage hierher: (A) nur dauerhaft oder nach Zeitplan empfangene Sender und Sender einer laufenden
-oder in 30 Minuten beginnenden Aufnahme, nach 10 Minuten Störung (so LA-13); (B) zusätzlich Sender, die
-gerade jemand schaut; (C) jeder aktive Sender, der bei einer Prüfung ausfällt. **Empfehlung A** (keine
-Meldungsflut bei grossen Listen, LTV-011; Zuschauer sehen den Ausfall ohnehin selbst).
+**F-19 Welche Ausfälle der Administrator gemeldet bekommt.** → `20` E-28-32; **entschieden am 28. November
+2026: (A)**: nur dauerhaft oder nach Zeitplan empfangene Sender und Sender einer laufenden oder in 30 Minuten
+beginnenden Aufnahme, nach 10 Minuten Störung (so LA-13); dazu zurückgestellte Dauersender nach derselben Regel
+(LA-24, `04` 5.1). Keine Meldungsflut bei grossen Listen (LTV-011); Zuschauer sehen den Ausfall ohnehin selbst.
+Verworfen sind (B) zusätzlich Sender, die gerade jemand schaut, und (C) jeder aktive Sender.
 
-**F-20 Vorgabe-Kontingent.** → `20` E-28-39; Vorgabe bis zur Antwort: (a), 100 GB. **Siehe `03` F-2** (Empfehlung dort (a): 100 GB). Richtiggestellt: 100 GB
-sind bei 8 Mbit/s etwa **27,8 Stunden** HD (3,6 GB je Stunde, `13` H-6), nicht 17 Stunden wie in Fassung 1.
+**F-20 Vorgabe-Kontingent.** → `20` E-28-39; **entschieden am 28. November 2026: 20 GB je Konto** (eigene
+Angabe Marcos, `03` F-2), abweichend von der früheren Vorgabe 100 GB. Bei 8 Mbit/s (3,6 GB je Stunde, `13`
+H-6) sind das rund **5,5 Stunden** HD. Der Administrator ändert den Wert je Konto (LA-22).
 
-**F-21 Höchstzahl gleichzeitiger Aufnahmen auf dem Server.** → `20` E-28-49; Vorgabe bis zur Antwort: (A). Eine Grenze schützt die Hardware, nicht den
-Anbieter (kein Anbieterlimit, LTV-017). (A) keine Grenze (Aufnahmen kopieren nur und sind billig);
-(B) einstellbare Grenze mit Vorgabe «keine». **Empfehlung B**; `11` K-3 rechnet damit (Konflikt «Server
-ausgelastet»). Vorrang bei Mangel: `03` F-4, `04` F-5.
+**F-21 Höchstzahl gleichzeitiger Aufnahmen auf dem Server.** → `20` E-28-49; **entschieden am 28. November
+2026: (B)** (Sammelantwort), abweichend von der früheren Vorgabe (A): einstellbare Grenze, ab Werk «keine
+Grenze» (LA-14; `03` LTV-008.27). Eine Grenze schützt die Hardware, nicht den Anbieter (kein Anbieterlimit,
+LTV-017). `11` K-3 rechnet damit (Konflikt «Server ausgelastet»). Vorrang bei Mangel: E-28-40 (a). Verworfen
+ist (A), keine Einstellung.
 
-**F-22 CPU-, RAM- und GPU-Werte.** → `20` E-28-19; Vorgabe bis zur Antwort: (A). Der Server liest sie heute nicht. (A) auf LA-01 anzeigen, wo das
-System sie hergibt, sonst «–»; (B) weglassen und auf «Server» verweisen. Auftrag 9.1 verlangt sie;
-**Empfehlung A**. Ob GPU-Last auf allen Plattformen lesbar ist: zu messen (`13`).
+**F-22 CPU-, RAM- und GPU-Werte.** → `20` E-28-19; **entschieden am 28. November 2026: (A)**: auf LA-01
+anzeigen, wo das System sie hergibt, sonst «–». Der Server liest sie heute nicht. Ob GPU-Last auf allen
+Plattformen lesbar ist: zu messen (`13`). Verworfen ist (B), weglassen.
+
+**Weitere Antworten, die diese Seiten betreffen** (entschieden am 28. November 2026): E-28-02 (b) und E-28-29
+(b) Schalter «Vorladen für Sender dieser Quelle», global an (Grundsatz 3, LA-03, LA-09); E-28-04 (b) Umwandlung
+nur mit Sperre, es bleibt der Zustand «Eindämmung nicht verfügbar» (LA-01); E-28-05 (a), E-28-06 (a)
+Weiterleitung und Zertifikat (LA-03); E-28-09 (a) mit (i) Werkseinstellung der Rechte (LA-22); E-28-10 (b)
+Startpuffer nur im Arbeitsspeicher (LA-09, LA-16); E-28-11 (a) Zugangsdaten in der Sicherung (LA-28); E-28-24
+(a), E-28-25 (a) Programmdaten und EPG im Heimnetz (LA-10); E-28-30 (a) Dauersender ohne Abnehmer weicht (LA-09);
+E-28-41 (a), E-28-42 (a) Entzug der Rechte und A-12 (LA-22); E-28-46 (a), E-28-47 (a) Kontingent und Frist
+(LA-14); E-28-48 (a) Update (LA-27); E-28-67 (a): Alle Einstellungen dieses Dokuments bleiben einstellbar wie im
+Entwurf.
 
 ---
 
@@ -1081,7 +1143,7 @@ System sie hergibt, sonst «–»; (B) weglassen und auf «Server» verweisen. A
 | 9.1 Aktive Eingangsstreams, permanent, vorgeladen | LA-01, LA-12 (mit «zurückgestellt») |
 | 9.1 Aktive Zuschauer, Transcodes, laufende und geplante Aufnahmen | LA-01 |
 | 9.1 Ein- und ausgehende Bandbreite | LA-01, LA-12 |
-| 9.1 CPU, GPU, RAM, Speicherverbrauch | LA-01 «Ressourcen», F-22 |
+| 9.1 CPU, GPU, RAM, Speicherverbrauch | LA-01 «Ressourcen», F-22 (E-28-19 (A)) |
 | 9.1 Aktuelle Fehler und Warnungen | LA-01 «Braucht Aufmerksamkeit» |
 | 9.2 Quellen hinzufügen, bearbeiten, entfernen | LA-02, LA-03 |
 | 9.2 M3U-Dateien, M3U-URLs, authentifizierte Quellen, Xtream, einzelne Streams | LA-03 Schritte 1–2 |
@@ -1111,14 +1173,14 @@ System sie hergibt, sonst «–»; (B) weglassen und auf «Server» verweisen. A
 | 13.2 DVR-, Timeshift-Einstellungen, Speicherverwaltung | LA-14, LA-15, LA-16 |
 | 13.3 Benutzerberechtigungen, Serverübersicht, aktive Wiedergaben, weitere betroffene Seiten | LA-22, LA-20, LA-21, LA-23 bis LA-28 |
 | 13 Abgleich mit den gebauten Mockups | Abschnitt 8 |
-| LTV-002 Strategien, global und je Sender, Vorladen, Start für Aufnahmen, Freigabe, Schutz laufender Wiedergaben und Aufnahmen, Wiederherstellung nach Neustart | LA-09 (Vorladen global, Dauerempfang weicht nicht, «zurückgestellt» nur beim Start), LA-06, LA-05 (T-29, 12 h), LA-02 (Quelle entfernen beendet Empfänger) |
+| LTV-002 Strategien, global und je Sender, Vorladen, Start für Aufnahmen, Freigabe, Schutz laufender Wiedergaben und Aufnahmen, Wiederherstellung nach Neustart | LA-09 (Vorladen global an und je Quelle mit Schalter, E-28-02 (b), E-28-29 (b); Dauersender ohne Abnehmer weicht und heisst «zurückgestellt», E-28-30 (a), Abweichung vom Auftrag auf Marcos Wort), LA-06, LA-05 (T-29, 12 h), LA-02 (Quelle entfernen beendet Empfänger) |
 | LTV-003 Protokolle, Header, User-Agent, Authentifizierung, mehrere Quellen, Rangfolge, M3U vs. HLS-Manifest, UDP/RTP/Multicast mit festen Zielen; keine Tuner, kein DRM, kein Xtream-VOD | LA-03 (Stufen je Protokoll), LA-06, V-3, V-5, V-6 |
 | LTV-006 Gruppen aus M3U, eigene, mehrfach, aktiv/inaktiv, umbenennen, Logos, Sortierung, Nummern, Zusammenführen, Rangfolge, Land, Sprache, Kategorie, Massenbearbeitung, Duplikate manuell und automatisch | LA-05 bis LA-08, F-15, F-16 |
 | LTV-011 Prüfungen, Wiederverbindung, eingefroren, ohne Ton/Bild, Bitrate, Auflösung, Codecs, Ersatzquelle, Fehlermeldungen, Protokoll, Benachrichtigung, legitime Sender ohne Ton, keine Flut, keine übermässigen Prüfungen | LA-13 (Regeln nach `05` 9.5, `04` 10.2), LA-06 «Technik», LA-24, F-19 |
 | LTV-012 Rechte je Konto, bestehende Grenzen | LA-22 |
-| LTV-017 keine Anbieterlimits, sichere Zugangsdaten, Verantwortung | Grundsatz 3 und 5, V-1, V-2, V-7, LA-03 |
+| LTV-017 keine Anbieterlimits, sichere Zugangsdaten, Verantwortung | Grundsatz 3 und 5, V-1, V-2, V-7, LA-03; der Schalter je Quelle ist eine Abweichung vom Auftrag auf Marcos Wort (E-28-02, LTV-017.04) |
 | LTV-018 automatisch, Intervall je Quelle, von Hand, neue Sender, verschwundene kennzeichnen, URLs aktualisieren, Erhalt von Namen, Logos, Gruppen, Nummern, Favoriten, Zuordnungen, Planungen, fehlerhafter Import zerstört nichts | LA-03 Schritt 5, LA-04 |
-| LTV-019 drei Speicherorte, Speicherarten, globale und Konto-Grenzen, Timeshift-Dauer, Reserven, Fristen, Bereinigung, Warnungen, Übersicht, Schutz laufender Aufnahmen, verwaiste Dateien, Netzlaufwerk fehlt, Prüfungen | LA-15, LA-16, F-17 |
+| LTV-019 drei Speicherorte, Speicherarten, globale und Konto-Grenzen, Timeshift-Dauer, Reserven, Fristen, Bereinigung, Warnungen, Übersicht, Schutz laufender Aufnahmen, verwaiste Dateien, Netzlaufwerk fehlt, Prüfungen | LA-15, LA-16, F-17; Startpuffer ohne Ortswahl, nur Grösse: Abweichung vom Auftrag auf Marcos Wort (E-28-10, zu LTV-019 Punkt 1) |
 | LTV-020 Originalqualität | LA-14 Kopf |
 | LTV-021 Stufen | Spalte «Stufe» in 1.1, 1.2, 2 |
 | 16 Ausschlüsse (Anbieterlimits, Abos, Xtream-VOD, DRM, gemeinsame Puffer, Tuner) | Grundsatz 3, V-2, V-5, V-6, V-7, LA-15 |
@@ -1135,8 +1197,8 @@ Grundlage: `19-mockups.md` Abschnitt 6, Zeilen «Verwaltung».
 | LA-01: Zustand «Eingeschränkt» | entspricht diesem Dokument | 3.1 |
 | LA-05, LA-11: Tabellen nur mit Beispielsendern, Köpfe zählen auf 584 | nur Mockup | – |
 | LA-22, LA-26: nur das Neue gezeigt | entspricht diesem Dokument (der Rest bleibt unverändert) | 3.17 |
-| LA-09: Schalter je Quelle «vorsorglich zusätzliche Verbindungen öffnen», beschriftet «kein Anbieterlimit» | **im Mockup anders** (Fassung 3): Der Schalter entfällt nach RG-03; LA-09 zeigt je Quelle nur den Zustand des vorsorglichen Empfangs und den Hinweis V-7; Mockup zieht nach | 3.9, 3.3 |
-| «3sat zurückgestellt», weil ein Zuschauer den Platz brauchte | **im Mockup anders**: neu «konnte nicht starten: Obergrenze der Eingangsströme erreicht» (RG-02); Mockup zieht nach | 0.1, 3.1, 3.9 |
+| LA-09: Schalter je Quelle «vorsorglich zusätzliche Verbindungen öffnen», beschriftet «kein Anbieterlimit» | Schalter je Quelle entschieden (E-28-02 (b), E-28-29 (b)); **im Mockup anders** nur in Beschriftung und Werkszustand: er heisst «Vorladen für Sender dieser Quelle», ist ab Werk aus und steht auch in LA-03 Schritt 5 und als Spalte in LA-02; Mockup zieht nach | 3.9, 3.3, 3.2 |
+| «3sat zurückgestellt», weil ein Zuschauer den Platz brauchte | entspricht diesem Dokument (E-28-30 (a)), mit dem Grund «hat einem Zuschauer Platz gemacht»; zeigt das Mockup inzwischen «konnte nicht starten», zieht es zurück | 0.1, 3.1, 3.9 |
 | LA-15: «Werksvorgabe 1 Stunde, eingestellt 2 Stunden» | nachgezogen | 3.15, 0.1 |
 | (nicht in `19` 6) LA-03 mit Schalter «Ziele im Heimnetz erlauben», falls das Mockup ihn noch zeigt | **im Mockup anders**, weil vor `04` Fassung 3 gebaut; massgeblich sind feste Ziele (Schritt 2a); Mockup nachzuziehen | 3.3 |
 | (nicht in `19` 6) maskierte Adressen und Kopfzeilen-Werte, falls das Mockup sie zeigt | dito: nur Schema, Host, Port und Namen der Kopfzeilen | Grundsatz 5 |
@@ -1221,13 +1283,15 @@ Fassung 2 → 3 (Schlussbereinigung nach Review 4, 5, 6; 29. November 2026):
 
 ## 10. Mockup zieht nach
 
-- **LA-03 und LA-09:** Schalter je Quelle entfernen; in LA-09 globaler Schalter «Vorladen», globale «Übrige
-  ruhende Sender prüfen», Hinweis V-7 und je Quelle nur der Zustand «vorsorglicher Empfang läuft / ruht bis …».
+- **LA-02, LA-03 und LA-09:** Schalter je Quelle «Vorladen für Sender dieser Quelle» (ab Werk aus) in LA-03
+  Schritt 5, als Spalte in LA-02 und im Abschnitt «Quellen» von LA-09, mit Zustand «aus / läuft / ruht bis …»;
+  globaler Schalter «Vorladen» an; globale «Übrige ruhende Sender prüfen»; Hinweis V-7 neu (E-28-02 (b),
+  E-28-29 (b)). Die Fassung 3 verlangte hier das Gegenteil (Schalter entfernen); sie gilt nicht mehr.
 - **LA-13:** Zeilen «vorsorglicher Empfang ruht bis … · Muster A/B · n. Mal», zurückgestellte Dauersender mit
   Ursache, Startfristen in den Regeln.
-- **LA-01, LA-09, LA-12:** «3sat» als «konnte nicht starten: Obergrenze der Eingangsströme erreicht (2
-  Versuche)»; Warnung «Dauersender belegen mehr als die Hälfte»; Zustand «FFmpeg-Sperre aktiv / Eindämmung nicht
-  verfügbar».
+- **LA-01, LA-09, LA-12:** «3sat» als «zurückgestellt: hat einem Zuschauer Platz gemacht» (E-28-30 (a));
+  Warnung «Dauersender belegen mehr als die Hälfte» mit neuem Satz; Zustand «FFmpeg-Sperre aktiv / Eindämmung
+  nicht verfügbar» ohne Schalter (E-28-04 (b)).
 - **LA-05, LA-06:** Dialog «Ausblenden» mit 12 Stunden und «kein Sicherheitsmittel».
 - **LA-02, LA-03:** Rückfrage beim Entfernen und Ändern einer Quelle mit der Zahl der Betroffenen und «enden
   innert 5 Sekunden».
@@ -1235,4 +1299,38 @@ Fassung 2 → 3 (Schlussbereinigung nach Review 4, 5, 6; 29. November 2026):
   nur über «Netz statt Adresse …» mit zweiter Bestätigung.
 - **LA-12, LA-21:** Aufnahmen bei genau einer als «Aufnahmen laufen»; Kachel «Private Aufnahme» ohne
   Quellparameter.
-- Letzte Angleichung: F-21 mit Vorgabe (A) nach `20` E-28-49 (Einstellung der Höchstzahl nur bei (B)).
+- **LA-14:** Feld «Höchstzahl gleichzeitiger Aufnahmen», ab Werk «keine Grenze» (E-28-49 (B)).
+- **LA-16 und LA-22:** Vorgabe-Kontingent 20 GB (E-28-39); Startpuffer-Karte ohne Ortswahl, «Ändern …» nur mit dem Dialog «Grösse des Startpuffers»,
+  Zeile «Mindestens frei lassen: Ordner des Startpuffers» entfällt (E-28-10 (b)).
+- **LA-10:** feste Ziele im Heimnetz für EPG-Quellen (Stufe H; E-28-25 (a)).
+- **LA-20 und Seitenleiste:** Bereich «Live-TV» erst mit Quelle, vorher nur «Live-TV einrichten» (E-28-15 (C)).
+- **LA-22:** Satz zu A-12 beim Ausschalten von Live-TV (E-28-42 (a)).
+
+## 11. Änderungen gegenüber Fassung 3
+
+Fassung 3 → 4 (28. November 2026): Nachzug der Antworten E-28-02, -04, -05, -06, -09, -10, -11, -15, -17, -18,
+-19, -24, -25, -29, -30, -32, -39, -41, -42, -45, -46, -47, -48, -49, -51, -67, -69. Konzept weiter nicht
+freigegeben, keine Baufreigabe; nichts gebaut.
+
+- **Kopf:** Grundregel «ohne Antwort gilt die Vorgabe» ersetzt durch den Stand «alle Fragen entschieden»; `04`
+  Fassung 5 und `12` Fassung 4 massgeblich; Verwaltung bleibt nur in der Web-App, auch mit E-28-01 (c).
+- **Grundsatz 3, LA-02, LA-03, LA-09, V-7:** Schalter «Vorladen für Sender dieser Quelle» (an/aus, ab Werk aus;
+  `live_sources.preload_enabled`, `preloadEnabled`; `03` LTV-017.04, `12` SM-58), Spalte in der Quellenliste,
+  Zeile in LA-03 Schritt 5, Abschnitt «Quellen» in LA-09; global an; keine Zahl je Quelle (E-28-02 (b),
+  E-28-29 (b); Abweichung vom Auftrag auf Marcos Wort zu LTV-017). Laufzeitregel als Sicherheitsnetz, nicht über
+  einen Neustart gemerkt (E-28-69 (a)).
+- **Dauersender ohne Abnehmer weicht** (E-28-30 (a); Abweichung vom Auftrag auf Marcos Wort zu LTV-002):
+  Zustand «zurückgestellt» mit Grund «hat Platz gemacht» oder «konnte nicht starten» in LA-01, LA-06, LA-09,
+  LA-12, Beispieldaten; Meldungen nach E-28-32 (A) in LA-24.
+- **Startpuffer nur im Arbeitsspeicher** (E-28-10 (b); Abweichung vom Auftrag auf Marcos Wort zu LTV-019 Punkt
+  1): LA-16 ohne Ortswahl, Zeile «Ordner des Startpuffers» entfällt; LA-09 nur Grösse.
+- **LA-01:** Eindämmung ohne Schalter (E-28-04 (b)). **LA-03:** E-28-05 (a), kein Schalter für die
+  Zertifikatsprüfung (E-28-06 (a)). **LA-10:** EPG im Heimnetz mit festen Zielen, Stufe H (E-28-25 (a),
+  LTV-Q-10.66); E-28-24 (a). **LA-14:** Höchstzahl gleichzeitiger Aufnahmen, ab Werk keine Grenze (E-28-49 (B),
+  LTV-008.27); Frist (E-28-47 (a)), Überlauf (E-28-46 (a)). **LA-16, LA-22, Beispieldaten:** Kontingent ab Werk
+  20 GB (E-28-39). **LA-22:** Werkseinstellung (E-28-09 (a) mit (i)), Entzug (E-28-41 (a)), A-12 (E-28-42 (a)).
+  **LA-27:** E-28-48 (a). **LA-28:** E-28-11 (a). **Abschnitt 4:** E-28-45 (A).
+- **1.1 und LA-20:** Bereich erst mit Quelle (E-28-15 (C)). **LA-05, LA-06:** E-28-17 (A), E-28-18 (a).
+- **Abschnitt 6** heisst «Gestaltungsfragen (alle entschieden)»; F-13 bis F-22 mit Antwort; E-28-67 (a): alle
+  Einstellungen bleiben einstellbar. Abschnitte 7, 8 und 10 nachgezogen. Keine Seite neu, keine Kennung
+  umnummeriert.
