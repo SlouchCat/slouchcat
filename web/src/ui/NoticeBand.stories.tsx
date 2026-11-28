@@ -5,8 +5,9 @@ const meta = {
   title: 'UI/NoticeBand',
   component: NoticeBand,
   args: {
+    title: 'Testbetrieb',
     children:
-      'Testbetrieb: Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
+      'Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
   },
 } satisfies Meta<typeof NoticeBand>;
 
@@ -26,3 +27,6 @@ export const Wrapping: Story = {
     ),
   ],
 };
+
+/** In the administration's compact density, as it stands over its pages. */
+export const AdminCompact: Story = { globals: { density: 'compact' } };

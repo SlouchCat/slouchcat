@@ -4,8 +4,20 @@ import type {
   PodcastDownloadEstimateRequest,
 } from '@slouchcat/api-client';
 import { queryOptions } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useCallback, useRef, useState } from 'react';
-import { api, request } from '@/api/client';
+import { api, isApiError, request } from '@/api/client';
+import { problemMessage } from '@/api/errors';
+
+/**
+ * A failed podcast request in the words of the podcasts: a server in sandbox mode loads no
+ * episodes (`sandbox`, concept 29, 8.1; of these requests only downloadPodcastEpisodes answers
+ * it); every other code as `problemMessage` says it.
+ */
+export function podcastProblemMessage(t: TFunction, error: unknown): string {
+  if (isApiError(error) && error.code === 'sandbox') return t('admin.podcasts.downloads.sandbox');
+  return problemMessage(t, error);
+}
 
 /** The guide to the writable podcast folder (docs/INSTALLATION.md, «Podcast-Folgen speichern»). */
 export const PODCAST_FOLDER_GUIDE =

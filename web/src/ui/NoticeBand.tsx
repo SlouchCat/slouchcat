@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Notice } from './Notice';
 
 interface NoticeBandProps {
+  /** The lead in bold, as the administration's other notices carry one («Testbetrieb»). */
+  title?: string;
   children: ReactNode;
   tone?: 'info' | 'warning';
 }
@@ -12,10 +14,10 @@ interface NoticeBandProps {
  * region, so it is not announced again on every page it stands on (`role="note"`), and it cannot
  * be dismissed. Nothing in it takes the focus.
  */
-export function NoticeBand({ children, tone = 'warning' }: NoticeBandProps) {
+export function NoticeBand({ title, children, tone = 'warning' }: NoticeBandProps) {
   return (
     <div role="note">
-      <Notice tone={tone} live={false}>
+      <Notice title={title} tone={tone} live={false}>
         {children}
       </Notice>
     </div>

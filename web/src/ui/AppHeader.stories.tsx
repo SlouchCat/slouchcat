@@ -114,3 +114,11 @@ export const Instance: Story = { args: { instanceName: 'Test' } };
 export const AdminInstance: Story = {
   args: { ...Admin.args, instanceName: 'Testumgebung Zürich2' },
 };
+
+/** A short name in the administration's header: the badge keeps its width, the breadcrumb gives way. */
+export const AdminInstanceShort: Story = {
+  args: { ...Admin.args, instanceName: 'Test' },
+};
+
+/** The longest name in the viewers' header; on a phone it is cut inside the pill. */
+export const InstanceLongest: Story = { args: { instanceName: 'Testumgebung Zürich2' } };

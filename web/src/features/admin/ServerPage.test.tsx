@@ -281,9 +281,13 @@ describe('System › Server (build plan 4; concept 11, A-3)', () => {
     await waitFor(() => expect(termsOf(server)).toContainEqual(['Testbetrieb', 'an']));
     const updates = screen.getByRole('region', { name: 'Updates & Neustart' });
     expect(termsOf(updates)).toContainEqual(['Update-Kanal', 'Kandidat']);
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'Testbetrieb: Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
-    );
+    const band = screen.getByRole('note');
+    expect(within(band).getByText('Testbetrieb')).toBeVisible();
+    expect(
+      within(band).getByText(
+        'Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
+      ),
+    ).toBeVisible();
     // The name stands beside the logo and in front of the tab's title.
     const badge = screen.getByTitle('Test');
     expect(badge).toHaveTextContent('Test');

@@ -863,8 +863,9 @@
       "pageTitle": "[{{name}}] {{page}} · {{app}}"
     },
     "sandbox": {
-      "band": "Sandbox mode: this server is a copy. It sends nothing and changes nothing in Seerr, Radarr and Sonarr.",
-      "password": "In sandbox mode the password is not passed on to Seerr."
+      "title": "Sandbox mode",
+      "body": "This server is a copy. It sends nothing and changes nothing in Seerr, Radarr and Sonarr.",
+      "password": "In sandbox mode the password is not synced with Seerr."
     }
   },
   "errors": {
@@ -1501,6 +1502,9 @@
       "more": "more",
       "none": "none",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instance:"
     }
   },
   "item": {
@@ -3582,7 +3586,8 @@
         "parallel": {
           "label": "Load at once",
           "hint": "Slouchcat loads only one episode at a time from the same host."
-        }
+        },
+        "sandbox": "No episodes are downloaded in sandbox mode."
       },
       "setting": {
         "saved": "Saved.",
@@ -6444,7 +6449,8 @@
         "no_files": "no file recorded",
         "changed": "another file lies at the path by now"
       },
-      "changed": "Something changed meanwhile, please check again. The list below is read anew; nothing was deleted."
+      "changed": "Something changed meanwhile, please check again. The list below is read anew; nothing was deleted.",
+      "sandbox": "No files are deleted in sandbox mode."
     },
     "wishes": {
       "title": "Wishes",

@@ -2,6 +2,7 @@ import type { Problem } from '@slouchcat/api-client';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './client';
 import i18n from '@/i18n';
+import { podcastProblemMessage } from '@/features/admin/podcasts/downloads';
 import { wishProblemMessage } from '@/features/wishes/state';
 import { problemMessage, retryAfterSeconds } from './errors';
 
@@ -43,5 +44,6 @@ describe('problemMessage', () => {
       'Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
     );
     expect(wishProblemMessage(t, error)).toBe('Im Testbetrieb werden keine Wünsche gestellt.');
+    expect(podcastProblemMessage(t, error)).toBe('Im Testbetrieb werden keine Folgen geladen.');
   });
 });

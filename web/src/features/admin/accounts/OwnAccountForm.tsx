@@ -136,8 +136,9 @@ export function OwnAccountForm({
             label={t('admin.accounts.edit.newPassword')}
             description={[
               t('admin.accounts.edit.newPasswordHint'),
-              // In sandbox mode Seerr gets no password, whatever its state says (concept 29, 8.1).
-              ...(sandbox
+              // Where the password would reach Seerr, sandbox mode says that it does not
+              // (concept 29, 8.1); every other state of the Seerr user stays as it says.
+              ...(sandbox && (seerrPassword === 'synced' || seerrPassword === 'next_login')
                 ? [t('system.sandbox.password')]
                 : seerrPassword
                   ? [t(`admin.accounts.edit.seerrPassword.${seerrPassword}`)]

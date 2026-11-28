@@ -13,7 +13,7 @@ export function SandboxBand() {
   if (!sandbox) return null;
   return (
     <div className={styles.band}>
-      <NoticeBand>{t('system.sandbox.band')}</NoticeBand>
+      <NoticeBand title={t('system.sandbox.title')}>{t('system.sandbox.body')}</NoticeBand>
     </div>
   );
 }

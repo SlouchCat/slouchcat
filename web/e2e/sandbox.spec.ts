@@ -30,7 +30,7 @@ test.describe.configure({ mode: 'serial' });
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const de = JSON.parse(readFileSync(new URL('../src/locales/de.json', import.meta.url), 'utf8')) as {
-  system: { sandbox: { band: string } };
+  system: { sandbox: { title: string; body: string } };
   errors: { code: { sandbox: string } };
   wishes: { sandbox: string; page: { empty: { title: string } } };
   admin: { home: { server: { sandbox: string; sandboxOn: string } } };
@@ -101,7 +101,7 @@ test.afterAll(async () => {
   await server?.stop();
 });
 
-const band = (on: Page) => on.getByRole('note').filter({ hasText: de.system.sandbox.band });
+const band = (on: Page) => on.getByRole('note').filter({ hasText: de.system.sandbox.body });
 const badge = (on: Page) => on.getByTitle(INSTANCE, { exact: true });
 const brand = (on: Page) => on.getByRole('banner').getByRole('link', { name: /^Slouchcat/ });
 
@@ -110,6 +110,9 @@ test('the band on the administration, the badge next to the logo and in the titl
 }) => {
   await page.goto(`${server.url}/admin`);
   await expect(band(page)).toBeVisible();
+  // «Testbetrieb» is the band's title, the sentence its body: both in sight.
+  await expect(band(page).getByText(de.system.sandbox.title, { exact: true })).toBeVisible();
+  await expect(band(page).getByText(de.system.sandbox.body, { exact: true })).toBeVisible();
   await expect(page.getByRole('banner').getByTitle(INSTANCE, { exact: true })).toBeVisible();
   await expect(page).toHaveTitle(/^\[Test\] /);
 

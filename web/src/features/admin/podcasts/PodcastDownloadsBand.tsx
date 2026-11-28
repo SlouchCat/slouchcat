@@ -239,7 +239,8 @@ export function PodcastDownloadsBand({
 /**
  * The folder for new subscriptions with the result of its check (5.4), or why there is none. In
  * sandbox mode the server skips the check and stores nothing, so the folder reads as read-only;
- * the line says why, so nobody looks for a mount problem (concept 29, 8.1).
+ * then the line says only that, without the problem, the lock and the guide, so nobody looks for a
+ * mount problem (concept 29, 8.1). A different problem is a real one and shows as always.
  */
 function FolderCheck({
   folder,
@@ -265,11 +266,16 @@ function FolderCheck({
       </div>
     );
   }
+  // Sandbox mode reports the folder as read-only (`read_only`); any other problem is a real one.
+  const sandboxed = sandbox && !folder.writable && (folder.problem ?? 'read_only') === 'read_only';
   return (
     <div className={styles.folder}>
       <span className={styles.muted}>{t('admin.podcasts.downloads.folder.label')}</span>
       <span className={styles.url}>{folder.path}</span>
-      {folder.writable ? (
+      {sandboxed ? (
+        // Read-only only because the copy stores nothing: no mount problem, nothing to unlock.
+        <span>{t('admin.podcasts.downloads.folder.sandbox')}</span>
+      ) : folder.writable ? (
         <span>
           {folder.freeBytes > 0
             ? t('admin.podcasts.downloads.folder.writable', {
@@ -282,7 +288,6 @@ function FolderCheck({
           <span className={styles.problem}>
             {t(`admin.podcasts.downloads.folder.problem.${folder.problem ?? 'read_only'}`)}
           </span>
-          {sandbox && <span>{t('admin.podcasts.downloads.folder.sandbox')}</span>}
           <span>
             {t('admin.podcasts.downloads.folder.locked')} {guide}
           </span>

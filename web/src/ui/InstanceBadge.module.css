@@ -1,6 +1,7 @@
-/* A grid of one column that may shrink to nothing: the pill inside stretches to that column, and
-   the name in it gives way with an ellipsis instead of pushing the header's tools aside. Twenty
-   characters fit whole up to the cap; below it (a phone's header) the pill shrinks. */
+/* A grid of one column that may shrink to nothing, so the name can give way with an ellipsis
+   inside the pill. Whether it shrinks is the container's decision: beside the header's logo it
+   keeps its whole width (AppHeader .brandGroup) and gives way only on a phone. Twenty characters
+   fit whole up to the cap. */
 .badge {
   display: inline-grid;
   flex: 0 1 auto;
