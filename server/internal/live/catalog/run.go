@@ -296,15 +296,23 @@ func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string)
 		}
 		return run.id, s.failRun(context.WithoutCancel(ctx), run, code, line, nil)
 	}
+	// abort ends the run after an error of the server itself (cache, database): the source must
+	// never stay «running», or no later import would start (07 7.3).
+	abort := func(err error) (int64, error) {
+		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
+	}
 	if src.missing {
 		return fail(&FetchError{Code: codeAccessMissing})
 	}
 	if src.Kind == kindSingle {
-		return run.id, s.endUnchanged(ctx, run, nil, nil)
+		if err := s.endUnchanged(ctx, run, nil, nil); err != nil {
+			return abort(err)
+		}
+		return run.id, nil
 	}
 	sp, err := s.specOf(src)
 	if err != nil {
-		return 0, err
+		return abort(err)
 	}
 	lr, err := s.readList(ctx, sp)
 	if err != nil {
@@ -312,24 +320,27 @@ func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string)
 	}
 	validators := &liveq.SetLiveSourceValidatorsParams{ID: sourceID, Etag: nullString(lr.etag), LastModified: nullString(lr.lm), ContentSha256: nullString(lr.sha)}
 	if lr.unchanged {
-		return run.id, s.endUnchanged(ctx, run, nil, validators)
+		if err := s.endUnchanged(ctx, run, nil, validators); err != nil {
+			return abort(err)
+		}
+		return run.id, nil
 	}
 	s.setProgress(sourceID, 0, len(lr.list.Entries))
 	jobs.Progress(ctx, 0, int64(len(lr.list.Entries)), "")
 	ex, locks, favs, err := s.readState(ctx, sourceID)
 	if err != nil {
-		return 0, err
+		return abort(err)
 	}
 	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
 	pl.hostMis = lr.hostMis
 	if pl.incomplete() {
-		return run.id, s.failRun(ctx, run, codeListIncomplete, 0, pl)
+		return run.id, s.failRun(context.WithoutCancel(ctx), run, codeListIncomplete, 0, pl)
 	}
 	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, validators); err != nil {
 		if ctx.Err() != nil {
 			return fail(ctx.Err())
 		}
-		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
+		return abort(err)
 	}
 	s.setProgress(sourceID, len(lr.list.Entries), len(lr.list.Entries))
 	jobs.Progress(ctx, int64(len(lr.list.Entries)), int64(len(lr.list.Entries)), "")
@@ -614,7 +625,7 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 	lr := &listRead{list: pd.List, base: pd.Base, hostMis: pd.HostMis}
 	ex, locks, favs, err := s.readState(ctx, sourceID)
 	if err != nil {
-		return 0, errors.Join(err, s.failRun(ctx, run, codeInterrupted, 0, nil))
+		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
 	}
 	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
 	pl.hostMis = lr.hostMis
@@ -624,7 +635,7 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 		}
 	}
 	if pl.incomplete() {
-		return run.id, s.failRun(ctx, run, codeListIncomplete, 0, pl)
+		return run.id, s.failRun(context.WithoutCancel(ctx), run, codeListIncomplete, 0, pl)
 	}
 	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, nil); err != nil {
 		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))

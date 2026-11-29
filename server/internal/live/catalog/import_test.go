@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -525,5 +527,36 @@ func TestRefreshIsOneJob(t *testing.T) {
 	}
 	if typ, ok := h.reg.Lookup(JobRefresh); !ok || typ.Group != "livetv" {
 		t.Errorf("job type %+v", typ)
+	}
+}
+
+// An error of the server itself during an import (here the cache directory of the lists cannot
+// be made) ends the run as failed with «interrupted»: the source never stays «running», so the
+// next import starts (review of stage 1a, finding 4).
+func TestImportServerErrorEndsTheRun(t *testing.T) {
+	h := newHarness(t)
+	src := h.createURLSource("Liste", h.put("/l.m3u", m3u(streamBase, 10, nil)))
+	blocked := filepath.Join(h.cache, "live", "sources")
+	if err := os.MkdirAll(filepath.Dir(blocked), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(blocked, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.RunImport(h.ctx, src.ID, "manual"); err == nil {
+		t.Fatal("import without its cache directory succeeded")
+	}
+	s, err := h.svc.Source(h.ctx, src.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ImportState != "failed" || s.ImportError != codeInterrupted {
+		t.Fatalf("source after the error: %s %q, want failed %q", s.ImportState, s.ImportError, codeInterrupted)
+	}
+	if err := os.Remove(blocked); err != nil {
+		t.Fatal(err)
+	}
+	if im := h.runImport(src.ID); im.Outcome != "ok" {
+		t.Fatalf("the next import: %+v", im)
 	}
 }
