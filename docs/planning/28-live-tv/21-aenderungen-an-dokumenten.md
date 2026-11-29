@@ -1,13 +1,13 @@
 # Konzept 28 · Änderungen an bestehenden Dokumenten
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf, nicht freigegeben
+Stand: 29. November 2026 · Fassung 3 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 > **Kurz gesagt.** Marcos Auftrag verlangt in Abschnitt 4, dass alle betroffenen Spezifikationen,
 > Architekturentscheide, Pläne, Glossare und Ausschlusslisten widerspruchsfrei an «Live-TV wird ein eigener
 > Funktionsbereich» angepasst werden. Diese Datei listet jede Änderung, die schon in der Konzeptphase gemacht ist,
 > die Stellen, die bewusst unverändert bleiben, und das, was erst der Bau in Stufe 0 ändert. Überall steht
-> derselbe Wortlaut: **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: konzipiert. «Konzept
-> freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; beide stehen aus. Bis zur Baufreigabe
+> derselbe Wortlaut: **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November
+> 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe
 > gilt für Live-TV dasselbe wie für ein Nicht-Ziel.** Keine Stelle erlaubt einem Agenten, Live-TV jetzt zu bauen.
 
 Diese Änderungen betreffen nur Markdown-Dokumente. Kein Code, keine Migration, kein Vertrag, nichts unter
@@ -16,9 +16,10 @@ Diese Änderungen betreffen nur Markdown-Dokumente. Kein Code, keine Migration, 
 ## Lesart
 
 - **Ein Wortlaut für den Stand** (RG-06; massgeblich ist `CLAUDE.md` Regel 11): «Live-TV ist kein Nicht-Ziel mehr
-  (Frage 37, Konzept 28). Stand: konzipiert. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei
-  getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel.»
-  Der Satz steht wörtlich in Regel 11, ADR 0046, Frage 37, Spec (Non-Goals und Nachtrag), `HANDOVER.md` und
+  (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei
+  getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel.»
+  Der Satz steht wörtlich in Regel 11, ADR 0046, Frage 37 (dort in der
+  Fassung vom 28. November 2026, ergänzt um den Verweis auf den zweiten Nachtrag; Abschnitt 7), Spec (Non-Goals und Nachtrag), `HANDOVER.md` und
   `CURRENT_STATUS.md`; Plan und Vision geben ihn in ihren Satzbau eingepasst wieder, die kurzen Spec-Nachträge
   (Topologie, Assumptions) verweisen auf ihn.
   - **«Konzept freigegeben»:** Marco nimmt das Konzept an (Nachtrag zu Frage 37). Das erlaubt noch keinen Bau.
@@ -126,8 +127,8 @@ Stelle, die nicht geändert ist. Andere Dateien in `docs/dev` und `docs/adr` sin
 ohne `mockups/`.
 
 **Ergebnis:** Keine geltende Stelle nennt Live-TV, IPTV, EPG oder DVR mehr als ausgeschlossen, und alle Stellen
-D-1 bis D-15 nennen denselben Stand («kein Nicht-Ziel mehr, konzipiert, Konzept- und Baufreigabe stehen aus, bis
-zur Baufreigabe wie ein Nicht-Ziel»). Die übrigen Treffer sind die geschichtlichen Stellen aus Abschnitt 2 und
+D-1 bis D-15 nennen denselben Stand («kein Nicht-Ziel mehr, konzipiert, Konzept- und Baufreigabe stehen aus, bis zur Baufreigabe wie ein Nicht-Ziel»; seit dem 29.
+November 2026 «Konzept freigegeben», siehe Abschnitt 7). Die übrigen Treffer sind die geschichtlichen Stellen aus Abschnitt 2 und
 Fremdtreffer ohne Bezug: `depguard` (enthält «epg») in ADR, Plan und Prüfberichten; `DVRServer`, `DVRSettings` als
 Namen der Seerr-Schnittstelle in Konzept 25; `timeShiftSeconds` des Webradios in `CURRENT_STATUS.md`.
 
@@ -147,8 +148,8 @@ Grenzen `12-sicherheit.md` Abschnitt 1.1 und `05` Abschnitt 2.6.
 ## 6. Nachzug der Antworten vom 28. November 2026
 
 Marco hat am 28. November 2026 alle 69 Fragen des Konzepts beantwortet (`20-offene-entscheidungen.md`, Abschnitt
-«Deine Antworten vom 28. November 2026»). Das ist **nicht** «Konzept freigegeben» und keine Baufreigabe; der
-Wortlaut zum Stand aus der Lesart gilt unverändert. Geändert wurde danach:
+«Deine Antworten vom 28. November 2026»). Das war **nicht** «Konzept freigegeben» und keine Baufreigabe; der Wortlaut zum Stand aus der
+Lesart galt danach unverändert (zur Konzeptfreigabe siehe Abschnitt 7). Geändert wurde danach:
 
 | Dokument | Änderung |
 |---|---|
@@ -168,3 +169,30 @@ Migrationen, Vertrag, Übersetzungen, Betriebsdateien.
 Koordinators beim Nachzug» und gesammelt in `20` (NF-1 bis NF-8). Marco hat alle acht am 29. November 2026
 bestätigt; der Vermerk in `02` bis `18` und in ADR 0046 heisst seither «von Marco am 29. November 2026
 bestätigt» (nur der Vermerk geändert, kein Inhalt, keine neue Fassung dieser Papiere).
+
+## 7. Konzeptfreigabe vom 29. November 2026
+
+Marco hat am 29. November 2026 nach der Bestätigung von NF-1 bis NF-8 «Konzept freigegeben» gesagt. Eine
+Baufreigabe ist das nicht, für keine Stufe. Geändert wurde danach nur der Status, kein Inhalt: keine Anforderung,
+keine Zahl, keine Stufe, kein Verhalten der Mockups.
+
+- **Wortlaut für den Stand** (Lesart, D-1 bis D-15) heisst jetzt: «Live-TV ist kein Nicht-Ziel mehr (Frage 37,
+  Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und
+  «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur
+  Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel.» So steht er in `CLAUDE.md` Regel 11, ADR 0046,
+  Spec (Topologie, Constraints, Non-Goals, Nachtrag), `HANDOVER.md` und `CURRENT_STATUS.md`; Plan, Vision und die
+  Spec-Zeile «Assumptions» geben ihn in ihrem Satzbau wieder. Die Tabelle in Abschnitt 1 zeigt den Stand der
+  Konzeptphase und bleibt, wie sie ist.
+- **Entscheidungsprotokoll:** neue Zeile «Zweiter Nachtrag zu Frage 37: Konzept 28 freigegeben». Die Zeile zu
+  Frage 37 und der erste Nachtrag sind nicht umgeschrieben, nur um einen Verweis auf den zweiten Nachtrag ergänzt.
+- **ADR 0046** bleibt «vorgeschlagen»; «angenommen» wird es mit Stufe 0, also mit deren Baufreigabe. Im Kopf und
+  in den zwei Sätzen zum Stand steht die Konzeptfreigabe.
+- **Papiere `01` bis `24`, `README.md` des Konzepts, `README.md` und `BAUKASTEN.md` der Mockups:** Die Kopfzeile
+  trägt den Status «Konzept freigegeben (29. November 2026); Baufreigabe steht aus». Wo ein Kopf oder eine
+  Kurzfassung sagte, beide Schritte stünden aus, steht jetzt die Konzeptfreigabe; Sätze über Marcos Antworten
+  («das ist noch nicht «Konzept freigegeben»») sind in die Vergangenheit gesetzt und ergänzt. Eine neue Fassung
+  haben nur `20` (Fassung 6, mit Änderungseintrag) und `README.md` des Konzepts (Fassung 3); die übrigen Papiere
+  behalten Fassung und Datum. `22` ist erzeugt; dort ist nur die Kopfzeile geändert.
+- **Unverändert:** die Abschnitte «Änderungen gegenüber der vorigen Fassung», der Ordner `anhang/`, datierte
+  Aussagen über einen früheren Stand, die Definitionen der zwei Begriffe und jeder Satz, der sagt, dass nichts
+  gebaut ist oder die Baufreigabe aussteht. Keine `.js`-, `.html`- oder `.css`-Datei der Mockups ist angefasst.

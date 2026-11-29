@@ -1,6 +1,6 @@
 # Konzept 28 · Live-TV
 
-Stand: 29. November 2026 · Fassung 2 · Status: **Entwurf, nicht freigegeben. Nichts ist gebaut.** Marcos
+Stand: 29. November 2026 · Fassung 3 · Status: **Konzept freigegeben (29. November 2026); Baufreigabe steht aus. Nichts ist gebaut.** Marcos
 Antworten auf alle 69 Fragen (28. November 2026) sind eingearbeitet; die acht Festlegungen des Koordinators
 beim Nachzug hat Marco am 29. November 2026 bestätigt.
 
@@ -10,8 +10,8 @@ schnelles Umschalten, persönliches Timeshift und Aufnahmen. Dieses Konzept ist 
 Fach- und Technikkonzept, Sicherheits- und Testkonzept, Umsetzungsplan und klickbare Mockups für Web-App,
 Android TV und Handy-App.
 
-**Zwei Schritte stehen aus, beide brauchen Marcos Wort:** das Konzept annehmen («Konzept freigegeben») und danach
-je Stufe den Bau erlauben («Baufreigabe»). Bis dahin entsteht kein Code, keine Migration und kein Vertrag
+**Zwei Schritte brauchen Marcos Wort:** das Konzept annehmen («Konzept freigegeben») und danach je Stufe den Bau erlauben («Baufreigabe»). Das Konzept hat Marco am 29.
+November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus. Bis dahin entsteht kein Code, keine Migration und kein Vertrag
 (`CLAUDE.md` Regel 11).
 
 ## Für Marco: in dieser Reihenfolge

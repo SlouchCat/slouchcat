@@ -1,14 +1,14 @@
 # Konzept 28 · Grundsatzentscheide
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus
 
 > **Kurz gesagt.** Marcos Auftrag vom 28. November 2026 legt 21 Grundsatzentscheide fest (LTV-001 bis LTV-021).
 > Diese Datei fasst sie in je einem Satz zusammen, zeigt, wo der Auftrag von diesem Repo abweicht (er wurde für
 > das alte Repo geschrieben), hält Marcos vier ersten Antworten (E-1 bis E-4) und seine Antworten auf die 69 Fragen
 > `E-28-01` bis `E-28-69` fest, nennt die Auslegungen des Koordinators, die Marco bestätigt hat, und die
 > Abweichungen vom Auftrag auf Marcos Wort, nennt die Ausnahmen von
-> bestehenden Regeln, die Live-TV braucht, und verweist auf Frage 37 im Entscheidungsprotokoll. Das Konzept ist
-> weiter **nicht freigegeben**, und es gibt **keine Baufreigabe**.
+> bestehenden Regeln, die Live-TV braucht, und verweist auf Frage 37 im Entscheidungsprotokoll. Das Konzept hat Marco
+> am 29. November 2026 **freigegeben**; eine **Baufreigabe** gibt es für keine Stufe.
 > Die einzelnen Anforderungen stehen in `03-fachkonzept.md`.
 
 Dieses Papier ändert keine Zeile Code und keine Regel. Massgeblich bleiben Spec, Entscheidungsprotokoll und ADR;
@@ -90,7 +90,7 @@ letzte ADR 0045, letzte Frage 36.
 | AB-1 | Stack: Node.js, TypeScript, NestJS, Fastify, PostgreSQL, Drizzle, Redis, BullMQ (Z. 289–299) | Go-Server, SQLite mit einer Schreibverbindung (`docs/adr/0001-stack.md:32`), eigene Job-Queue in SQLite (`docs/adr/0001-stack.md:35`, ADR 0002, ADR 0017), ein Container (`docs/planning/03-plan-v1.md:39`); Web-App React, TanStack, hls.js | Es gelten `CLAUDE.md` und die ADR dieses Repos. Der Sinn von Abschnitt 5 bleibt: ein Serverprozess, kein Microservice, kein zweiter Container, keine externe Middleware, kein zweites Benutzer-, Rechte-, Job- oder Transcoding-System, Homelab-Grösse. «PostgreSQL» (Z. 1652) heisst hier SQLite; «Redis-Last» (Z. 1447) entfällt, an ihre Stelle tritt die Last auf der einen Schreibverbindung (siehe `13-ressourcen-und-performance.md`). |
 | AB-2 | Native Linux-Installation als `.deb` (Z. 306, 1501) | Nicht-Ziel: «Kein natives Paket» (`docs/spec/01-anforderungen-v1.md:41`, `:86`); nur Docker (`deploy/Dockerfile`) | bleibt Nicht-Ziel; als «nicht dabei» geführt (`03-fachkonzept.md` Abschnitt 7). Der hiesige «Installer» sind Compose-Dateien und Overrides. |
 | AB-3 | Fire TV als zu berücksichtigender Client (Z. 944) | Nicht-Ziel: «TV-Apps (Apple TV, webOS, Tizen, Fire TV)» (`docs/spec/01-anforderungen-v1.md:58-60`, `CLAUDE.md` Regel 11); Konzept 26 E-1 «Fire TV nicht» (`docs/planning/04-entscheidungen.md:139`) | Der Auftrag verlangt, Fire TV zu **berücksichtigen**; er lässt bestehende Ausschlüsse stehen, «sofern sie nicht ausdrücklich geändert werden» (Z. 281). Marco hat entschieden (E-28-60 (b), 28. November 2026): **Fire TV bleibt Nicht-Ziel und wird im Konzept nicht betrachtet**, auch nicht geprüft. Das ist eine Abweichung vom Auftrag auf Marcos Wort (Abschnitt 3.2); `03` LTV-014.82 entfällt mit Vermerk. Clients sind Web-App (Desktop, Smartphone, Tablet), Android-Handy-App und Android-TV-App (deckt Google TV ab). |
-| AB-4 | DEC-001 schliesst Live-TV, IPTV, EPG und DVR aus und wird geändert (Z. 273–275); `docs/spec/00_Glossar_und_Entscheidungen.md` (Z. 236) | Eine DEC-Nummerierung und diese Datei gibt es nicht. Das Nicht-Ziel steht in `CLAUDE.md` Regel 11 («Live-TV», `CLAUDE.md:75`), in der Spec «Non-Goals» (`docs/spec/01-anforderungen-v1.md:56-57`, auch `:29`, `:44`), im Plan (`docs/planning/03-plan-v1.md:30`) und in Frage 23 («Musikbibliothek, Fotos, Live-TV und DVR bleiben Nicht-Ziele», `docs/planning/04-entscheidungen.md:90`) | Die Aufhebung geschieht wie bei Webradio und den Android-Apps: Frage 37 im Entscheidungsprotokoll (eingetragen mit «Konzept liegt vor, nicht freigegeben», Abschnitt 5), benannte Ausnahme in Regel 11 und Nachträge in Spec, Plan, Vision und Handover sind schon auf dem Konzeptzweig nachgeführt, mit dem Vermerk «konzipiert, Bau erst nach Freigabe je Stufe» (Abschnitt 4); Stufe 0 behält nur, was `21` Abschnitt 3 nennt. Die Liste aller Stellen steht in `21-aenderungen-an-dokumenten.md`. |
+| AB-4 | DEC-001 schliesst Live-TV, IPTV, EPG und DVR aus und wird geändert (Z. 273–275); `docs/spec/00_Glossar_und_Entscheidungen.md` (Z. 236) | Eine DEC-Nummerierung und diese Datei gibt es nicht. Das Nicht-Ziel steht in `CLAUDE.md` Regel 11 («Live-TV», `CLAUDE.md:75`), in der Spec «Non-Goals» (`docs/spec/01-anforderungen-v1.md:56-57`, auch `:29`, `:44`), im Plan (`docs/planning/03-plan-v1.md:30`) und in Frage 23 («Musikbibliothek, Fotos, Live-TV und DVR bleiben Nicht-Ziele», `docs/planning/04-entscheidungen.md:90`) | Die Aufhebung geschieht wie bei Webradio und den Android-Apps: Frage 37 im Entscheidungsprotokoll (eingetragen mit «Konzept liegt vor, nicht freigegeben», Abschnitt 5; seit dem 29. November 2026 mit dem zweiten Nachtrag «Konzept 28 freigegeben»), benannte Ausnahme in Regel 11 und Nachträge in Spec, Plan, Vision und Handover sind schon auf dem Konzeptzweig nachgeführt, mit dem Vermerk «konzipiert, Bau erst nach Freigabe je Stufe» (Abschnitt 4); Stufe 0 behält nur, was `21` Abschnitt 3 nennt. Die Liste aller Stellen steht in `21-aenderungen-an-dokumenten.md`. |
 | AB-5 | Marken [MVP], [1.1], [1.x], [Later] (Z. 1881–1886) | gibt es nicht; Umfang je Konzept in Stufen, jede Stufe ein Release oder von Marco gebündelt (`docs/planning/16-webradio.md:680`, `docs/planning/26-android-tv.md:764`) | Jede Anforderung trägt eine Stufe (Vorschlag) nach dem Schnitt von `18-umsetzungsplan.md`: V, 0, 1a, 1b, 2, 3, H (Heimnetz, UDP, RTP, Multicast), 4, 5, 6, L (RTSP, RTMP), W (DASH, HLS mit fMP4), E (Ergänzungen nach Messung); «Apps» entfällt als eigene Stufe, weil jede Stufe alle drei Clients liefert (E-28-01 (c)). Die bisherige Entwicklungspriorität ändert das nicht. |
 | AB-6 | «Bestehende gleichzeitige Streamlimits» (Z. 808) | gebaut je Konto und je Profil (`server/migrations/00063_minimum_age_accounts.sql:41`, `server/migrations/00061_profiles_open_language.sql:49`, Durchsetzung `server/internal/playback/limits.go:159-197`); gezählt werden nur Wiedergabesitzungen von Titeln (`playback_sessions.item_id NOT NULL`, `server/migrations/00032_playback_prefs.sql:58-63`); Webradio zählt bewusst nicht (K16 F-19) | Live-TV zählt zu den bestehenden Stream-, Bandbreiten- und Auflösungsgrenzen und zur Schauzeit (festgelegte Auslegung). Wie gezählt wird, ist neu (`04-architektur.md`). |
 | AB-7 | «Bestehende Bandbreitenbeschränkungen» (Z. 811) | gebaut (`00063…:39` `max_bitrate_kbps`, `server/internal/playback/decide.go:392`) | übernommen |
@@ -106,7 +106,7 @@ letzte ADR 0045, letzte Frage 36.
 | AB-17 | «Explizite Freigaben lokaler Quellen gemäss bestehender Sicherheitspolitik» (Z. 1332) | Eine solche Freigabe gibt es nicht. Der Netzwächter sperrt Heimnetz, Loopback, Link-local und Multicast (`server/internal/netguard/netguard.go:48-50`); Webradio F-15 «keine Sender im lokalen Netz» (ADR 0025) | neue, eng gefasste Ausnahme nur für Live-TV mit festen Zielen je Quelle (Abschnitt 4, A-3); dazu A-9 für den Netzmodus |
 | AB-18 | «Kinderprofil-Einstellungen» als bestehende Seite (Z. 1578) | keine eigene Seite; Altersgrenze, PIN, Grenzen stehen in der Profilverwaltung des Hauptprofils | Die Live-TV-Schalter erscheinen in der bestehenden Profilverwaltung (`14-oberflaeche.md`). |
 | AB-19 | Mockups mit «echten Senderlogos» (Z. 1601) | öffentliches Repo; keine Senderlogos, Sendungsbilder, echten Senderlisten ins Repo (Leitplanken; Vorbild Konzept 25: Bilder nur lokal) | Im Repo nur neutrale, selbst erzeugte Platzhalter; echte Logos höchstens lokal und ausserhalb von git (`19-mockups.md`). |
-| AB-20 | Commits, Push und Aktualisierung von `CURRENT_STATUS.md` in der Konzeptphase (Z. 2021–2025) | In Konzeptphasen bleibt `docs/dev/CURRENT_STATUS.md` unverändert (Rohbericht A1 7.4; PR #63, #97, #159, #174, #180); er wird mit dem Bau nachgeführt. Für Konzept 28 verlangt der Auftrag (Abschnitt 20) den Eintrag schon jetzt | Der Koordinator committet; `CURRENT_STATUS.md` ist schon auf dem Konzeptzweig nachgeführt («Entwurf, nichts gebaut, nichts freigegeben», `21` D-15); den Stand des Baus trägt erst der Bau nach. |
+| AB-20 | Commits, Push und Aktualisierung von `CURRENT_STATUS.md` in der Konzeptphase (Z. 2021–2025) | In Konzeptphasen bleibt `docs/dev/CURRENT_STATUS.md` unverändert (Rohbericht A1 7.4; PR #63, #97, #159, #174, #180); er wird mit dem Bau nachgeführt. Für Konzept 28 verlangt der Auftrag (Abschnitt 20) den Eintrag schon jetzt | Der Koordinator committet; `CURRENT_STATUS.md` ist schon auf dem Konzeptzweig nachgeführt («Entwurf, nichts gebaut, nichts freigegeben», `21` D-15; seit dem 29. November 2026 «Konzept freigegeben, nichts gebaut», `21` Abschnitt 7); den Stand des Baus trägt erst der Bau nach. |
 
 ---
 
@@ -117,8 +117,8 @@ E-4** vom 28. November 2026 (diese Tabelle) und, ebenfalls am 28. November 2026,
 `E-28-69`** (59 einzeln, die letzten zehn mit der Sammelantwort «Übernehme bei den Fragen den vorgeschlagenen
 Wert»). Die Antworten stehen verbindlich in der Tabelle von `20` Abschnitt «Deine Antworten vom 28. November
 2026»; dieses Papier wiederholt sie nicht. 19 Antworten weichen von der früheren Vorgabe ab; vier davon weichen vom
-Wortlaut des Auftrags ab (Abschnitt 3.2). Das ist **noch nicht «Konzept freigegeben» und keine Baufreigabe**;
-beide Schritte stehen aus.
+Wortlaut des Auftrags ab (Abschnitt 3.2). Das war **noch nicht «Konzept freigegeben» und keine Baufreigabe**; das Konzept hat Marco am 29. November 2026 gesondert
+freigegeben, die Baufreigabe steht für jede Stufe aus.
 
 Wiedergegeben nach den Leitplanken des Koordinators (`LEITPLANKEN.md` Abschnitte 2 bis 4); der genaue Fragetext
 stand im Gespräch mit Marco. Vermerk «gegen die Empfehlung» nur, wo die Leitplanken ihn festhalten oder die
@@ -221,13 +221,13 @@ Konzeptzweig in Regel 11, Spec, Frage 37 und ADR 0046 (vorgeschlagen) eingetrage
 ## 5. Frage 37 im Entscheidungsprotokoll
 
 Frage 37 ist eingetragen: `docs/planning/04-entscheidungen.md`, Zeile vom 28. November 2026 (Tabelle «Weitere
-Entscheide während der Umsetzung»), mit dem Status «Konzept liegt vor, nicht freigegeben. Gebaut wird je Stufe erst
+Entscheide während der Umsetzung»), mit dem damaligen Status «Konzept liegt vor, nicht freigegeben. Gebaut wird je Stufe erst
 nach Marcos ausdrücklicher Baufreigabe». Zwei Freigaben sind zu unterscheiden (Lesart 8): «Konzept freigegeben»
-und «Baufreigabe einer Stufe». Beide stehen aus. Marco hat am 28. November 2026 alle 69 Fragen beantwortet
+und «Baufreigabe einer Stufe». Das Konzept hat Marco am 29. November 2026 freigegeben (zweiter Nachtrag zu Frage 37); die Baufreigabe steht für jede Stufe aus. Marco hat am 28. November 2026 alle 69 Fragen beantwortet
 (Abschnitt 3). Massgeblich ist der Wortlaut dort; er enthält E-1 bis E-4, A-1 bis A-13,
 T-29 und den Verweis auf `20-offene-entscheidungen.md`. Die Antworten vom 28. November 2026, die fünf Abweichungen
 vom Auftrag (3.2), A-12 als geltend, A-13 als entfallen und A-3 für EPG-Quellen kommen als Nachtrag zu Frage 37;
-die Freigabe folgt, wenn Marco sie gibt (`18` Schritt 0.1). Die Liste der nachgeführten Dokumente steht in
+die Konzeptfreigabe vom 29. November 2026 steht dort als zweiter Nachtrag (`18` Schritt 0.1). Die Liste der nachgeführten Dokumente steht in
 `21-aenderungen-an-dokumenten.md`.
 
 ---

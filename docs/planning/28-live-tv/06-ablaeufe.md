@@ -1,6 +1,6 @@
 # Konzept 28 · Abläufe und Sequenzdiagramme
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben (nach Gesamtreview; Marcos Antworten vom 28. November 2026 sind nachgezogen)
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus (nach Gesamtreview; Marcos Antworten vom 28. November 2026 sind nachgezogen)
 
 Dieses Dokument zeichnet, was `04-architektur.md` und `05-streaming-und-fast-zapping.md` in **Fassung 5**
 festlegen: den Lebenszyklus eines Eingangsstroms, die 18 Situationen aus Auftrag Abschnitt 8.2, vier weitere
@@ -11,8 +11,8 @@ strenger ist (feste Ziele, Schauzeit, Grenze von T-29), gilt `12`. **Marco hat a
 Fragen beantwortet (`20`); die Abläufe zeichnen jetzt seine Antworten** (Abschnitt 6). Drei davon ändern die
 Abläufe und sind Abweichungen vom Auftrag auf Marcos Wort: der Schalter je Quelle «Vorladen für Sender dieser
 Quelle» (E-28-02 und E-28-29, zu LTV-017), der Vorrang von Zuschauern und Aufnahmen vor einem ungeschauten
-Dauersender (E-28-30, zu LTV-002) und der Startpuffer nur im Arbeitsspeicher (E-28-10, zu LTV-019). «Konzept
-freigegeben» und «Baufreigabe» hat Marco nicht gesagt; beide stehen weiter aus. Alles hier ist
+Dauersender (E-28-30, zu LTV-002) und der Startpuffer nur im Arbeitsspeicher (E-28-10, zu LTV-019). Das Konzept
+hat Marco am 29. November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus. Alles hier ist
 **spezifiziert**, nichts ist gebaut. Stufen nach `18-umsetzungsplan.md` (V, 0, 1a, 1b, 2, 3, H, 4 Timeshift, 5 Aufnahmen, 6, L,
 W, E).
 
@@ -1889,7 +1889,7 @@ sie ordnet. Stand der Regeln: `04` und `05` Fassung 5.
 ## 6. Was Marco entschieden hat, und was technisch offen bleibt
 
 Dieses Dokument trifft keine Entscheide. Marco hat am 28. November 2026 alle Fragen beantwortet; die Abläufe
-zeichnen seine Antworten. «Konzept freigegeben» und «Baufreigabe» stehen weiter aus. Die letzten vier Zeilen
+zeichnen seine Antworten. Das Konzept hat Marco am 29. November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus. Die letzten vier Zeilen
 der Tabelle sind technische Punkte, die eine Messung klärt; dort ist der heutige Stand gezeichnet.
 
 | Frage oder Punkt | Gezeichnet ist | Wo es in den Abläufen auffällt | Stelle |

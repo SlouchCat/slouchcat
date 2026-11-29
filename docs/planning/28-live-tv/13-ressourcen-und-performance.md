@@ -1,6 +1,6 @@
 # Konzept 28 · Ressourcen und Performance
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben (nach Gesamtreview; Marcos Antworten vom 28. November 2026 sind nachgezogen)
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus (nach Gesamtreview; Marcos Antworten vom 28. November 2026 sind nachgezogen)
 
 > **Kurz gesagt.** Dieses Dokument rechnet aus, was Live-TV an Netz, Rechenzeit, Grafikeinheit,
 > Arbeitsspeicher, Plattenplatz, Dateien, Prozessen und Datenbank kostet. **Nichts ist gemessen.** Gemessen
@@ -28,8 +28,8 @@ voraus und entscheidet nichts neu. Wo es Vorrang oder Grenzen berührt, nennt es
 rechnet mit seinen Antworten.** Nicht gewählte Varianten stehen nur noch zum Vergleich da. Drei Antworten, die
 die Rechnungen berühren, sind Abweichungen vom Auftrag auf Marcos Wort: der Schalter je Quelle (E-28-02 und
 E-28-29, zu LTV-017), der Vorrang von Zuschauern und Aufnahmen vor einem ungeschauten Dauersender (E-28-30, zu
-LTV-002) und der Startpuffer nur im Arbeitsspeicher (E-28-10, zu LTV-019). «Konzept freigegeben» und
-«Baufreigabe» hat Marco nicht gesagt; beide stehen weiter aus.
+LTV-002) und der Startpuffer nur im Arbeitsspeicher (E-28-10, zu LTV-019). Das Konzept hat Marco am 29.
+November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus.
 
 ## Lesart
 

@@ -1,6 +1,6 @@
 # Konzept 28 · Umsetzungsplan
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben; Marcos Antworten
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus; Marcos Antworten
 vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
 
 > **Kurz gesagt.** Dieser Plan ist die Entwicklungsroadmap für Live-TV (Auftrag LTV-021, Abschnitt 18 Punkt 17).
@@ -18,8 +18,8 @@ vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
 > Jede Stufe ist für sich nutzbar, hat eine Abnahme und ist ein Release. Safari, iPhone und iPad sind gebaut wie die
 > übrigen Browser, aber **nicht geprüft und nicht zugesagt**, bis ein Gerät da ist (entschieden, E-28-12 (b)).
 >
-> Fassung 4 trägt deine Antworten auf alle 69 Fragen (`20`, «Deine Antworten vom 28. November 2026») ein. Das ist
-> weder «Konzept freigegeben» noch eine Baufreigabe; beide Schritte stehen weiter aus.
+> Fassung 4 trägt deine Antworten auf alle 69 Fragen (`20`, «Deine Antworten vom 28. November 2026») ein. Das ist weder
+> «Konzept freigegeben» noch eine Baufreigabe; das Konzept hast du am 29. November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus.
 >
 > Fassung 3 ist auf den Stand nach den Schlussreviews 4, 5 und 6 gezogen (`04`/`05` Fassung 4, `12` Fassung 3);
 > dieser Stufenschnitt ist für alle Stufenangaben massgeblich. Was sich geändert hat, steht in Abschnitt 12.
@@ -57,9 +57,9 @@ grün, die Messungen der Stufe liegen vor, und du hast die Prüfliste auf der Te
 
 ### 1.1 Erst Konzept, dann Bau auf dein Wort
 
-- **Heutiger Stand (wie `CLAUDE.md` Regel 11):** Live-TV ist kein Nicht-Ziel mehr, es ist konzipiert, und **der
-  Bau jeder Stufe beginnt erst nach deiner ausdrücklichen Baufreigabe**. Frage 37 steht schon im
-  Entscheidungsprotokoll (Status «Konzept liegt vor, nicht freigegeben»); Regel 11, Spec «Non-Goals», Plan, Vision,
+- **Heutiger Stand (wie `CLAUDE.md` Regel 11):** Live-TV ist kein Nicht-Ziel mehr, das Konzept hast du am 29. November 2026 freigegeben, und
+  **der Bau jeder Stufe beginnt erst nach deiner ausdrücklichen Baufreigabe**; sie steht für jede Stufe aus. Frage 37 steht schon im Entscheidungsprotokoll,
+  mit dem Nachtrag deiner Antworten und dem zweiten Nachtrag «Konzept 28 freigegeben» vom 29. November 2026; Regel 11, Spec «Non-Goals», Plan, Vision,
   `HANDOVER.md` und `CURRENT_STATUS.md` sind auf dem Konzeptzweig darauf nachgeführt (`21` Abschnitt 1). ADR 0046
   steht auf «vorgeschlagen». Darüber hinaus entstehen in der Konzeptphase nur die Papiere in
   `docs/planning/28-live-tv/` und die Mockups; keine Migration, kein Code.
@@ -76,7 +76,7 @@ grün, die Messungen der Stufe liegen vor, und du hast die Prüfliste auf der Te
   Auftrag auf Marcos Wort» (E-28-02 und E-28-29 zu LTV-017, E-28-30 zu LTV-002, E-28-10 zu LTV-019, E-28-60 zu
   LTV-014 «Fire TV», E-28-46 zu Auftrag 15.1 «Account-Speicherlimits werden eingehalten»). Bedingt entschieden sind
   E-28-44 (b), E-28-55 (b) und E-28-56 (b): Sie greifen, wenn V-1 es zeigt; ebenso E-28-34: (b), wenn V-6 es
-  bestätigt, sonst (a). **Die Antworten sind weder «Konzept freigegeben» noch eine Baufreigabe.**
+  bestätigt, sonst (a). **Die Antworten sind weder «Konzept freigegeben» noch eine Baufreigabe.** Die Konzeptfreigabe kam am 29. November 2026 gesondert (zweiter Nachtrag zu Frage 37); die Baufreigabe steht für jede Stufe aus.
 
 ### 1.2 Stufen statt [MVP], [1.1], [1.x], [Later]
 
@@ -221,7 +221,7 @@ der Quellen und ihre Störungen nachstellt.
 
 | Schritt | Commit-Titel (Vorschlag) | Inhalt | Dateien |
 |---|---|---|---|
-| 0.1 | `docs(planning): question 37 addendum, concept 28 approved and answers to the open questions` | Frage 37 steht schon im Protokoll (Status «Konzept liegt vor, nicht freigegeben», `02` Abschnitt 5, `21` D-13); Nachtrag mit der Freigabe und deinen Antworten aus Abschnitt 2.1 | `docs/planning/04-entscheidungen.md`, Konzept-README |
+| 0.1 | `docs(planning): question 37 addendum, concept 28 approved and answers to the open questions` | Frage 37 steht schon im Protokoll (`02` Abschnitt 5, `21` D-13; der Nachtrag mit deinen Antworten und der zweite Nachtrag mit der Konzeptfreigabe vom 29. November 2026 stehen schon dort); Nachtrag mit der Freigabe und deinen Antworten aus Abschnitt 2.1 | `docs/planning/04-entscheidungen.md`, Konzept-README |
 | 0.2 | `docs(rules): rules and spec criteria for building live TV` | Regel 11, Spec «Non-Goals», Plan, Vision, `docs/dev/HANDOVER.md` und `CURRENT_STATUS.md` sind schon auf dem Konzeptzweig nachgeführt («konzipiert, Bau erst nach Freigabe je Stufe», `21` Abschnitt 1). Hier nur, was `21` Abschnitt 3 nennt: neuer Kriterienblock **L-1 ff.** in der Spec (Empfehlung aus A1 3.2); `CLAUDE.md` **Regel 10** (neue Schlüssel und Muster aus `12` 5.4), **Regel 3** mit Zusatz A-11 (Hülle für die Sperre: Ersetzen des Prozesses mit `syscall.Exec`/`unix.Exec` nur im Paket `transcode`, `12` O-1, `04` O-26), **Regel 8** (TV-Tastentest mit Steuerkreuz je Seite der TV-App neben dem Playwright-Tastaturtest und dem `XScreenTest` der Handy-App, weil jede Stufe alle drei Clients liefert, E-28-01 (c); `01` RI-7), Regel 2 um `store/liveq` (nur im Paket `live`) | `docs/spec/`, `CLAUDE.md` |
 | 0.3 | `docs(adr): 0046 live TV exceptions, rights and limits` | ADR 0046 von «vorgeschlagen» (schon auf dem Konzeptzweig, `21` D-14) auf «angenommen», mit allen benannten Ausnahmen **A-1 bis A-12** und ihren Grenzen (`02` Abschnitt 4, `12` 1.1; Beleg `AK-L-272`, SM-43): **A-3** auch für EPG-Quellen im Heimnetz mit festen Zielen (E-28-25 (a)), neu **A-10** Weg W (Sperre hart, erst nach M-10, nie im Netzmodus «host»), **A-11** Zusatz zu Regel 3 (`execve` nur in `internal/transcode` für die Hülle), **A-12** Hauptprofil erreicht ohne Live-TV-Recht des Kontos weiter Liste, Belegung und Löschen der Aufnahmen seiner Profile mit Altersgrenze, nicht das Abspielen (E-28-42 (a)); **A-13 entfällt** (E-28-04 (b): Live-Umwandlung nur mit Sperre). Dazu das Rechte-Modell (drei Schalter, Deckel, keine Altersprüfung), **eine** Definition «Profil mit Altersgrenze» (wirksame Grenze aus Profil und Konto unter 18, RD-05; E-28-07) und deine Antworten E-28-04 bis E-28-07; die **fünf Abweichungen vom Auftrag auf Marcos Wort** stehen mit ihrem Wortlaut darin: Schalter je Quelle (LTV-017; E-28-02 (b), E-28-29 (b)), Abnehmer vor ungeschautem Dauersender (LTV-002; E-28-30 (a)), Startpuffer nur im Arbeitsspeicher (LTV-019; E-28-10 (b)), Fire TV nicht betrachtet (LTV-014; E-28-60 (b)), laufende Aufnahme über das Kontingent (Auftrag 15.1; E-28-46 (a)). Nachträge: ADR 0025 (Regel «FFmpeg sieht keine Adresse» gilt für Live-TV; Weg W als einzige, noch nicht gebaute Ausnahme), ADR 0032 (A-4), ADR 0045 (A-5), ADR 0029 (eigene schreibbare Wurzeln, A-7) | `docs/adr/0046-…md`, Nachträge in `docs/adr/` |
 | 0.4 | `feat(logging): redact live TV source secrets` | neue Abfrageparameter, Endungsregel, Pfadmuster (Benutzerteil, Xtream-Pfade; der Ersatzpfad des Wegs W ist kein Geheimnis, `05` 2.6), Schlüsselnamen und zusammengesetzte Werte nach `12` 5.4, mit Pflicht-Testfall und Gegentest | `server/internal/logging/` |

@@ -1,6 +1,6 @@
 # Konzept 28 · Administration
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus
 
 Dieses Dokument beschreibt die Verwaltung von Live-TV in der Web-App (`/admin`). Die TV-App und die
 Handy-App haben keine Verwaltung (Konzept 26 E-7, Konzept 27); wer verwaltet, nimmt den Browser. Es ist
@@ -9,8 +9,8 @@ die Bauvorlage für das klickbare Verwaltungs-Mockup (`docs/planning/mockups/28-
 
 Alles hier ist **spezifiziert**, nichts gebaut. **Stand der Fragen:** Marco hat am 28. November 2026 alle
 Fragen beantwortet (`20-offene-entscheidungen.md`, Abschnitt «Deine Antworten vom 28. November 2026»); jede
-Frage hier nennt ihre Nummer (E-28-nn) und die Antwort. Das ist noch nicht «Konzept freigegeben» und keine
-Baufreigabe; beide Schritte stehen aus. **Massgeblich** sind für jede Zahl `04-architektur.md` (Fassung 5) Abschnitt 14, für Sicherheit
+Frage hier nennt ihre Nummer (E-28-nn) und die Antwort. Das war noch nicht «Konzept freigegeben» und keine Baufreigabe; das Konzept hat Marco am 29.
+November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus. **Massgeblich** sind für jede Zahl `04-architektur.md` (Fassung 5) Abschnitt 14, für Sicherheit
 `12-sicherheit.md` (Fassung 4; wo es strenger ist als `04`, gilt `12`: feste Ziele, Schauzeit, Grenze von
 T-29) («Massgebliche Werte»), für fachliche Regeln `03-fachkonzept.md` (DR-nn), für Aufnahmen
 `11-dvr.md`, für Timeshift `10-timeshift.md`, für das EPG `09-epg.md`, für Schema und Schnittstellen `07` und

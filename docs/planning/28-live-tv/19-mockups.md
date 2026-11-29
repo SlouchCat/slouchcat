@@ -1,6 +1,6 @@
 # Konzept 28 · Klickbare Mockups
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Review 4 und 6, mit den Antworten vom 28. November 2026 nachgezogen, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Review 4 und 6, mit den Antworten vom 28. November 2026 nachgezogen); Baufreigabe steht aus
 
 Die Mockups zeigen alle Seiten und Dialoge aus `14-oberflaeche.md` (Zuschauer) und `15-administration.md`
 (Verwaltung) in drei Clients zum Anklicken: **Web-App** (Computer, Tablet, Handy-Browser, dazu die

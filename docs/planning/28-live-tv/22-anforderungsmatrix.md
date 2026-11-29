@@ -1,6 +1,6 @@
 # Konzept 28 · Anforderungsmatrix
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf nach Nachzug der Antworten vom 28. November 2026, nicht freigegeben
+Stand: 29. November 2026 · Fassung 3 · Status: Konzept freigegeben (29. November 2026, nach Nachzug der Antworten vom 28. November 2026); Baufreigabe steht aus
 
 > **Kurz gesagt.** Diese Datei ist die Rückverfolgung von Marcos 21 Grundsatzentscheiden (LTV-001 bis LTV-021) und der
 > Querschnittsabschnitte des Auftrags über die einzelnen Anforderungen bis zu Architektur, Datenmodell, API, Sicherheit,

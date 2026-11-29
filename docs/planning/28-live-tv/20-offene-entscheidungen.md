@@ -1,6 +1,6 @@
 # Konzept 28 · Offene Entscheidungen
 
-Stand: 29. November 2026 · Fassung 5 · Status: Entwurf, nicht freigegeben; Marcos Antworten zu allen 69 Fragen
+Stand: 29. November 2026 · Fassung 6 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus; Marcos Antworten zu allen 69 Fragen
 eingetragen und in allen Papieren und Mockups nachgezogen (Review 8); die acht Festlegungen des Koordinators hat
 Marco am 29. November 2026 bestätigt
 
@@ -13,8 +13,8 @@ Marco am 29. November 2026 bestätigt
 >
 > **Stand 29. November 2026:** Du hast alle 69 Fragen beantwortet; die Antworten stehen im Abschnitt «Deine
 > Antworten vom 28. November 2026» und sind überall nachgezogen. Die acht «Festlegungen des Koordinators beim
-> Nachzug» (NF-1 bis NF-8) im selben Abschnitt hast du am 29. November 2026 alle bestätigt. Offen für dich sind
-> damit nur noch «Konzept freigegeben» und später die Baufreigabe je Stufe.
+> Nachzug» (NF-1 bis NF-8) im selben Abschnitt hast du am 29. November 2026 alle bestätigt. Am 29. November 2026 hast du
+> danach das Konzept freigegeben («Konzept freigegeben»). Offen für dich ist damit nur noch die Baufreigabe je Stufe.
 
 ## So liest du diese Liste
 
@@ -49,8 +49,8 @@ E-28-62).
 ## Deine Antworten vom 28. November 2026
 
 Du hast alle 69 Fragen beantwortet: 59 einzeln, die letzten zehn mit dem Satz «Übernehme bei den Fragen den
-vorgeschlagenen Wert» (in der Tabelle als «Sammelantwort» vermerkt; gemeint ist die Empfehlung). **Das ist noch
-nicht «Konzept freigegeben» und keine Baufreigabe**; beide Schritte stehen weiter aus.
+vorgeschlagenen Wert» (in der Tabelle als «Sammelantwort» vermerkt; gemeint ist die Empfehlung). **Das war noch nicht
+«Konzept freigegeben» und keine Baufreigabe**; das Konzept hast du am 29. November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus.
 
 **Stand der Papiere:** Die Antworten sind nachgezogen: in den Papieren `02` bis `19`, den Mockups, ADR 0046,
 Regel 11, dem Spec-Nachtrag, dem Plan und dem Entscheidungsprotokoll (Nachtrag zu Frage 37); `22` ist neu erzeugt.
@@ -1504,6 +1504,11 @@ in `04`, `16`, `18`, Untertitel «nicht erfüllt bis E» in `04` 7.4 und `16` (D
 ---
 
 ## Änderungen gegenüber der vorigen Fassung
+
+Fassung 5 → 6 (29. November 2026): Marco hat «Konzept freigegeben» gesagt. Kopf und Kurzfassung sagen das;
+offen ist nur noch die Baufreigabe je Stufe. Im Abschnitt «Deine Antworten vom 28. November 2026» ist der Satz
+zum Stand ergänzt. Keine Antwort, keine Vorgabe und keine Zählung geändert; die Abschnitte «Das Wichtigste
+zuerst», «Kurzübersicht» und Teil A zeigen weiter den Stand vor den Antworten.
 
 Fassung 4 → 5 (29. November 2026): Marco hat NF-1 bis NF-8 einzeln bestätigt, jede wie festgelegt. Kopf,
 Kurzfassung und der Abschnitt der Festlegungen sagen das; in den Papieren `02` bis `18` und in ADR 0046 heisst

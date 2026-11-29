@@ -1,6 +1,6 @@
 # Konzept 28 · Streaming und schnelles Umschalten
 
-Stand: 28. November 2026 · Fassung 5 · Status: Entwurf, nicht freigegeben (nach Gesamtreview und Zweitprüfung; deine Antworten vom 28. November 2026 sind nachgezogen)
+Stand: 28. November 2026 · Fassung 5 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus (nach Gesamtreview und Zweitprüfung; deine Antworten vom 28. November 2026 sind nachgezogen)
 
 Dieses Dokument beschreibt den Weg eines Fernsehsenders von der Quelle bis zum Bild: wie der Server jede Art
 von Quelle empfängt, wie er den Strom intern verteilt, in welcher Form er ihn an Browser, Handy und Fernseher
@@ -22,8 +22,8 @@ ungeschautem Dauersender: 6, 7), E-28-12 (b) (Safari, iPhone, iPad: 4.3, 8.3, 10
 E-28-21 (b) (Blender-Filme: 8.2), E-28-56 (Untertitel: 10.1) und als bestätigte Vorgaben E-28-05, E-28-13,
 E-28-31, E-28-35, E-28-36, E-28-54, E-28-55 und E-28-69. Vier davon sind **Abweichungen vom Auftrag auf Marcos
 Wort**: der Schalter je Quelle (LTV-017), der Vorrang der Abnehmer vor dem Dauerempfang (LTV-002), der
-Startpuffer nur im Arbeitsspeicher (LTV-019) und Fire TV (LTV-014). **«Konzept freigegeben» und «Baufreigabe»
-hast du nicht gesagt; beide stehen weiter aus.**
+Startpuffer nur im Arbeitsspeicher (LTV-019) und Fire TV (LTV-014). **«Konzept freigegeben» hast du am 29. November
+2026 gesagt; die Baufreigabe steht für jede Stufe aus.**
 
 Einordnung jeder Aussage: **gebaut** (mit Datei und Zeile, Stand `origin/main` 1220769b), **spezifiziert**
 (dieses Konzept), **Empfehlung**, **Annahme**, **offen** (O-n; die Fragen F-n sind seit dem 28. November 2026

@@ -1,6 +1,6 @@
 # Konzept 28 · EPG und Programmzeitschrift
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 > **Kurz gesagt.** Slouchcat liest Programmdaten aus XMLTV-Dateien (Upload), XMLTV-Adressen und dem
 > `xmltv.php` einer Xtream-Quelle, gepackt oder ungepackt. Jeder Sender hat **genau eine** EPG-Quelle. Der
@@ -12,8 +12,8 @@ Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
 > und finden sie nach jedem Import wieder, aber nur bei genau einem Kandidaten. **Tragender Entscheid:** Die
 > Programmdaten liegen in einer **eigenen SQLite-Datei**, die nicht gesichert wird (F-1). Die Fragen F-1 bis F-4
 > hast du am 28. November 2026 beantwortet (E-28-24 (a), E-28-26 (a), E-28-22 (a), E-28-25 (a)); EPG-Adressen im
-> Heimnetz sind mit festen Zielen erlaubt. 12 offene Punkte (O-8 entschieden), 12 Messpunkte. «Konzept freigegeben» und
-> «Baufreigabe» stehen weiter aus.
+> Heimnetz sind mit festen Zielen erlaubt. 12 offene Punkte (O-8 entschieden), 12 Messpunkte. Das Konzept hast du am 29. November 2026
+> freigegeben; die Baufreigabe steht für jede Stufe aus.
 
 Dieses Dokument ändert keinen Code. Alles hier ist **spezifiziert**, nichts ist gebaut. Das Schema steht
 **nur** in `07-datenmodell.md` (Abschnitt 13 hier verweist darauf); Schnittstellen nur in `08-api.md`; Zahlen

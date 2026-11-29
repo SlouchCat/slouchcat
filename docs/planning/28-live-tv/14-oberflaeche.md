@@ -1,6 +1,6 @@
 # Konzept 28 · Oberfläche für Zuschauer
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus
 
 Dieses Dokument beschreibt jede Seite, jeden Dialog und jeden Zustand des Live-TV-Bereichs für
 Zuschauer in den drei Clients **Web-App** (Computer, Tablet, Handy-Browser), **Handy-App** (Android,
@@ -17,8 +17,8 @@ führt F-13 bis F-22. `20-offene-entscheidungen.md` übernimmt sie als «`14` F-
 
 **Stand der Fragen:** Marco hat am 28. November 2026 alle Fragen beantwortet (`20`, Abschnitt «Deine Antworten
 vom 28. November 2026»). Jede Frage hier nennt ihre Nummer in `20` (E-28-nn) und die Antwort; nicht gewählte
-Varianten heissen «verworfen». Das ist noch nicht «Konzept freigegeben» und keine Baufreigabe; beide Schritte
-stehen aus, nichts ist gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte.
+Varianten heissen «verworfen». Das war noch nicht «Konzept freigegeben» und keine Baufreigabe; das Konzept hat Marco am 29. November 2026 gesondert freigegeben, die
+Baufreigabe steht für jede Stufe aus, nichts ist gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte.
 
 **Massgeblich** sind für Zahlen `04-architektur.md` (Fassung 5) Abschnitt 14, für Sicherheit `12-sicherheit.md`
 (Fassung 4; wo es strenger ist als `04`, gilt `12`), für fachliche Regeln `03-fachkonzept.md`

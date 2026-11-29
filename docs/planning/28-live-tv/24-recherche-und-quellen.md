@@ -1,6 +1,6 @@
 # Konzept 28 · Recherche und Quellen
 
-Stand: 29. November 2026 · Fassung 2 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 29. November 2026 · Fassung 2 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus
 
 Diese Übersicht verdichtet fünf Rechercheberichte (R1 bis R5) und eine Messung (M1). Sie enthält keine neuen Befunde und ruft nichts im Netz ab. Die Rohberichte liegen ausserhalb des Repos (`.omc/research/live-tv/`). Alles in Konzept 28 ist «spezifiziert», nichts ist «implementiert»; die tragenden Rechercheaussagen hat ein unabhängiger Agent nachgeprüft (`anhang/nachpruefung-quellen.md`); Empfehlungen aus den Berichten sind Hypothesen, keine Entscheide.
 

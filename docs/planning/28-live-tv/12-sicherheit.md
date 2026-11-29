@@ -1,6 +1,6 @@
 # Konzept 28 · Sicherheitskonzept und Bedrohungsmodell
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Zweitprüfung, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Zweitprüfung); Baufreigabe steht aus
 
 Dieses Dokument legt fest, wie Live-TV in Slouchcat sicher gebaut wird: welche Werte zu schützen sind, wer
 angreifen kann, auf welchem Weg, und mit welcher Regel jeder Weg geschlossen wird. Es beantwortet Auftrag
@@ -16,7 +16,7 @@ aus dem Gesamtreview und der Zweitprüfung Architektur, die dieses Dokument betr
 **Grundregel:** Solange du eine Frage nicht beantwortet hast, gilt die wortlauttreue Vorgabe, bei einer
 Sicherheitsfrage die **sichere** Vorgabe; eine Empfehlung gilt erst mit deiner Antwort. Am 28. November 2026 hast
 du alle 69 Fragen beantwortet (`20` Abschnitt «Deine Antworten vom 28. November 2026»), auch F-1 bis F-5 dieses
-Dokuments; Fassung 4 zieht sie nach. Das Konzept ist weiter nicht freigegeben, und es gibt keine Baufreigabe. Wo dieses Dokument
+Dokuments; Fassung 4 zieht sie nach. Das Konzept hast du am 29. November 2026 freigegeben; eine Baufreigabe gibt es für keine Stufe. Wo dieses Dokument
 strenger ist als `04`, gilt das Strengere, und die Stelle ist in Abschnitt 14 genannt. Zahlen stehen massgeblich in `04`
 Abschnitt 14; nennt dieses Dokument eine Zahl, ist sie von dort übernommen oder als eigene Annahme
 gekennzeichnet. Alles hier ist **spezifiziert**, nichts ist gebaut. Wo eine Regel auf bestehendem Code beruht, steht

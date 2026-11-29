@@ -1,13 +1,13 @@
 # Konzept 28 · Fachkonzept Live-TV
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus
 
 > **Kurz gesagt.** Diese Datei ist die vollständige Fachspezifikation für Live-TV in Slouchcat. Sie macht aus
 > jeder Aufzählungszeile und jedem verbindlichen Satz der Abschnitte 6 bis 17 des Auftrags genau eine prüfbare
 > Anforderung oder einen Ausschluss, ordnet sie einer Baustufe zu und verweist auf das Dokument, das sie
 > technisch ausarbeitet. Dazu kommen Rollen und Rechte, die Detailregeln, die der Auftrag offen lässt, zehn Fragen
 > an Marco (F-1 bis F-10, am 28. November 2026 entschieden) und die Liste dessen, was nicht dazugehört. Das
-> Konzept ist weiter nicht freigegeben, und es gibt keine Baufreigabe.
+> Konzept hat Marco am 29. November 2026 freigegeben; eine Baufreigabe gibt es für keine Stufe.
 
 Dieses Papier ändert keine Zeile Code und keine Regel. **Status jeder Anforderung in dieser Datei:
 «spezifiziert».** Nichts davon ist gebaut. Technische Lösungen legt diese Datei nicht fest; sie verweist auf

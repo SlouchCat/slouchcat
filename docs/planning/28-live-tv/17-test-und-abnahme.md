@@ -1,6 +1,6 @@
 # Konzept 28 · Test- und Abnahmeplan
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben; Marcos Antworten
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus; Marcos Antworten
 vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
 
 > **Kurz gesagt.** Dieses Dokument legt fest, womit und wie Live-TV geprüft wird, bevor eine Stufe als erfüllt
@@ -9,7 +9,7 @@ vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
 > Benchmark für schnelles Umschalten, den Last- und Langzeitplan, die Abnahme je Baustufe und eine
 > Abdeckungstabelle mit den Lücken. **Nichts davon ist gebaut oder gelaufen.** Jedes Kriterium ist eine zu
 > prüfende Grösse, keine Zusage, dass sie erreicht wird. Marcos Antworten vom 28. November 2026 auf alle 69 Fragen
-> (`20`) sind eingearbeitet; das ist weder «Konzept freigegeben» noch eine Baufreigabe. Der Plan umfasst jetzt
+> (`20`) sind eingearbeitet; das war weder «Konzept freigegeben» noch eine Baufreigabe; das Konzept hat Marco am 29. November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus. Der Plan umfasst jetzt
 > **370 Abnahmekriterien** (`AK-L-001` bis `AK-L-370`) und belegt **595 Anforderungen** mit Abnahme T oder M.
 
 Dieses Papier ändert keine Zeile Code, keinen Test und keine Regel des Repos. **Status jeder Anforderung in

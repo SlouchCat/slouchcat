@@ -1,13 +1,13 @@
 # Konzept 28 · API
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 Fassung 2 arbeitete Review 2 (`anhang/reviews/review-2-datenmodell-api.md`), `04` Fassung 3 und die Stufen aus
 `18-umsetzungsplan.md` ein (Abschnitt 10). Fassung 3 folgt `04` Fassung 4 (Abschnitt 14, Folgeänderungen 15.3),
 `12-sicherheit.md` Fassung 3 (wo strenger) und den Schlussreviews 4, 5 und 6 (Abschnitt 11). Fassung 4 zieht
 deine Antworten vom 28. November 2026 nach (`20`, Abschnitt «Deine Antworten vom 28. November 2026»; Abschnitt 12):
-Beschrieben ist die **gewählte** Variante; eine verworfene steht höchstens als Hinweis, nie im Schema. Das ist noch
-nicht «Konzept freigegeben» und keine Baufreigabe.
+Beschrieben ist die **gewählte** Variante; eine verworfene steht höchstens als Hinweis, nie im Schema. Das war noch nicht «Konzept
+freigegeben» und keine Baufreigabe; das Konzept hast du am 29. November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus.
 
 Dieses Dokument ist die **einzige Quelle** für die Schnittstellen von Live-TV: welche Operationen es gibt, wer sie
 aufrufen darf, was sie annehmen und liefern, welche Fehler sie melden und wie die Ströme ausgeliefert werden. Die

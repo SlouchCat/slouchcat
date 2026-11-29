@@ -1,6 +1,6 @@
 # Konzept 28 · Datenmodell
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 Dieses Dokument ist die **einzige Quelle** für Tabellen, Spalten, Schlüssel und Aufräumregeln von Live-TV.
 Die Fachdokumente (`09-epg.md` Abschnitt 13, `11-dvr.md` Abschnitt 14.1, `10-timeshift.md`, `14-oberflaeche.md`,
@@ -13,8 +13,8 @@ Fassung 4 deine Antworten vom 28. November 2026 (Abschnitt 15).
 
 **Deine Antworten:** Du hast am 28. November 2026 alle 69 Fragen beantwortet (`20`, Abschnitt «Deine Antworten
 vom 28. November 2026»). Dieses Dokument beschreibt die **gewählte** Variante; eine verworfene steht höchstens als
-Hinweis im Text, nie im SQL. Das ist noch nicht «Konzept freigegeben» und keine Baufreigabe; beide Schritte stehen
-weiter aus.
+Hinweis im Text, nie im SQL. Das war noch nicht «Konzept freigegeben» und keine Baufreigabe; das Konzept hast du am 29. November 2026 gesondert freigegeben, die Baufreigabe steht
+für jede Stufe aus.
 
 **Stufen** heissen wie in `18` 4.13: 1a «Schauen», 1b «Senderverwaltung erweitert», 2 Programm, 3 Empfang und
 Umschalten, H Heimnetz und UDP, 4 Timeshift, 5 Aufnahmen, 6 Serien, L RTSP/RTMP, W DASH/fMP4, E Ergänzungen.

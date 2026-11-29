@@ -1,6 +1,6 @@
 # Konzept 28 · Bestandsanalyse: was es für Live-TV heute gibt
 
-Stand: 28. November 2026 · Fassung 1 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 1 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 > **Kurz gesagt.** Live-TV, Programmzeitschrift (EPG), Video-Zeitversatz und Aufnahmen gibt es nicht; Live-TV ist
 > Nicht-Ziel. Tragfähig ist viel: Webradio-Relay (ein Empfang, viele Zuhörer, Zeitversatz, Ersatzquellen),

@@ -1,6 +1,6 @@
 # Konzept 28 · Persönliches Timeshift
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 Dieses Dokument legt fest, wie der persönliche Zeitversatz (Timeshift) eines Zuschauers gebaut wird: was
 der Sitzungspuffer ist, wie er entsteht, wächst, gekürzt und gelöscht wird, wie er mit der Umwandlung und
@@ -10,7 +10,7 @@ Entscheiden aus `04-architektur.md` (T-1 bis T-29, Fassung 4) und `05-streaming-
 nennt dieses Dokument eine Zahl, steht dort derselbe Wert. **Du hast alle Fragen am 28. November 2026
 beantwortet** (`20`, Abschnitt «Deine Antworten vom 28. November 2026»); dieses Dokument beschreibt die gewählten
 Varianten, für Timeshift E-28-35 (a), E-28-36 (a), E-28-37 (a) und E-28-38 (B). «Konzept freigegeben» und
-«Baufreigabe einer Stufe» sind zwei verschiedene Schritte; beide stehen weiter aus.
+«Baufreigabe einer Stufe» sind zwei verschiedene Schritte; das Konzept hast du am 29. November 2026 freigegeben, die Baufreigabe steht für jede Stufe aus.
 
 Alles hier ist **spezifiziert**, nichts ist gebaut. «Gebaut» mit Datei und Zeile bezieht sich auf den
 Stand des Arbeitsbaums (Server 1.44.1). Kennungen dieses Dokuments: `F-n` Fragen an dich, `O-n` offene

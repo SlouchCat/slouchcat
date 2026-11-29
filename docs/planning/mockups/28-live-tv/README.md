@@ -1,6 +1,6 @@
 # Konzept 28 · Klickbare Mockups «Live-TV»
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 Doppelklick auf `index.html` genügt (ohne Server, über `file://`). Wer lieber einen Dateiserver nimmt:
 `python3 -m http.server 8728 --directory docs/planning/mockups/28-live-tv` im Repo starten und

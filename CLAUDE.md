@@ -88,8 +88,8 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     das Einrichten eines Fernsehers per Scan und die Push-Weiterleitung an die Handy-App, zwei getrennt
     betriebene Dienste aus dem Modul `relay/`. Sie halten keine Konten und keine Inhalte und sehen Pakete
     und Meldungen nur verschlüsselt), YouTube-Downloads). Nichts aus einem späteren Meilenstein vorziehen.
-    **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: konzipiert. «Konzept freigegeben» und
-    «Baufreigabe einer Stufe» sind zwei getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für
+    **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept
+    freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für
     Live-TV dasselbe wie für ein Nicht-Ziel.** Gemeint ist Internetfernsehen aus IPTV-Quellen mit
     Programmzeitschrift, persönlichem Timeshift und Aufnahmen von Fernsehsendern (`docs/planning/28-live-tv/`,
     ADR 0046 vorgeschlagen). Die Freigabe des Konzepts erlaubt noch keinen Bau; gebaut wird je Stufe erst nach

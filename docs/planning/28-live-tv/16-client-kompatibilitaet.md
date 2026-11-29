@@ -1,6 +1,6 @@
 # Konzept 28 · Client-Kompatibilität
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf nach Gesamtreview, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus
 
 Dieses Dokument beantwortet die Forderung von LTV-003: eine Kompatibilitätsmatrix für Eingangsprotokolle,
 Container, Codecs und unterstützte Clients. Es verdichtet `04-architektur.md` und
@@ -8,8 +8,8 @@ Container, Codecs und unterstützte Clients. Es verdichtet `04-architektur.md` u
 `anhang/nachpruefung-quellen.md` (Nachprüfung an Primärquellen), `24-recherche-und-quellen.md` und die
 Recherche R1 bis R3. Es ändert keinen Entscheid (T-1 bis T-29) und erfindet keinen Befund. Wo R2 und `05`
 sich widersprechen, gilt `05`; der Stand der Widersprüche steht in Abschnitt 10. Marcos Antworten vom
-28. November 2026 (`20`, Abschnitt «Deine Antworten vom 28. November 2026») sind eingearbeitet; das ist noch
-nicht «Konzept freigegeben» und keine Baufreigabe.
+28. November 2026 (`20`, Abschnitt «Deine Antworten vom 28. November 2026») sind eingearbeitet; das war noch nicht «Konzept freigegeben» und keine
+Baufreigabe; das Konzept hat Marco am 29. November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus.
 
 ## 0. So liest du die Tabellen
 

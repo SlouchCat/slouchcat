@@ -1,6 +1,6 @@
 # Konzept 28 · Aufnahmen (DVR)
 
-Stand: 28. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 Dieses Dokument legt fest, wie Slouchcat Fernsehsendungen aufnimmt, plant, speichert, abspielt, schützt und
 wieder löscht. Es baut auf den tragenden Entscheiden aus `04-architektur.md` (T-1 bis T-29, Fassung 4) und
@@ -11,8 +11,8 @@ Empfänger). Das Dokument weicht von keinem ab. **Du hast alle Fragen am 28. Nov
 Abschnitt «Deine Antworten vom 28. November 2026»); beschrieben ist die gewählte Variante. Eine Antwort weicht
 vom Wortlaut des Auftrags ab: E-28-30 (ein ungeschauter Dauersender weicht einem Abnehmer, LTV-002; 3.3a). Dazu
 kommt ein Abstrich an LTV-020 auf dein Wort, bis Variante (b) gebaut ist: E-28-44 (Spuren ausserhalb des TS;
-5.1). «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte; beide stehen weiter
-aus. **Alle Zahlen
+5.1). «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei verschiedene Schritte; das Konzept hast du am 29. November 2026 freigegeben, die Baufreigabe steht für jede
+Stufe aus. **Alle Zahlen
 stammen aus `04` Abschnitt 14 «Massgebliche Werte».** Schema und Schnittstellen legen allein
 `07-datenmodell.md` und `08-api.md` fest; Spalten- und Zustandsnamen hier folgen `07` Abschnitt 3.9.
 Programmverweise, verschobene Sendungen und Folgenerkennung kommen aus `09-epg.md` Abschnitte 6 und 7 und

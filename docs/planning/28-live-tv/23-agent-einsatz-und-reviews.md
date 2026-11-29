@@ -1,6 +1,6 @@
 # Konzept 28 · Agent-Einsatz und unabhängige Reviews
 
-Stand: 29. November 2026 · Fassung 3 · Status: Entwurf, nicht freigegeben
+Stand: 29. November 2026 · Fassung 3 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus
 
 Dieses Dokument hält fest, wie das Konzept entstanden ist: welche Agents mit welchem Modell welche Aufgabe
 hatten, was unabhängig geprüft wurde, was die Prüfer fanden und wie es behoben wurde. Geschrieben hat es der
@@ -222,7 +222,12 @@ Marcos Wort, nirgends eine Freigabe als erteilt.
 
 **Nach den Reviews (29. November 2026).** Marco hat NF-1 bis NF-8 einzeln vorgelegt bekommen und jede bestätigt.
 Der Koordinator hat den Vermerk in den Papieren und in ADR 0046 auf «von Marco am 29. November 2026 bestätigt»
-gesetzt; das ist eine mechanische Ersetzung ohne eigenen Review.
+gesetzt; das ist eine mechanische Ersetzung ohne eigenen Review. Danach hat Marco am 29. November 2026 «Konzept
+freigegeben» gesagt. Den Statuswechsel hat ein Agent (`executor`) in 35 Dokumenten eingetragen, ohne inhaltlichen
+Review der Papiere. Den Diff und den Gesamtstand hat anschliessend ein unabhängiger Agent (`verifier`) gegen
+Marcos Wortlaut gegengeprüft (Statussätze, Abschnitte zur Geschichte, Zahlen und Kennungen unverändert, keine
+Datei ausser Markdown): kein Verstoss, zwei niedrige Anmerkungen, eine davon ist dieser Absatz. Eine vollständige
+Neulesung der Papiere war das nicht.
 
 **Was danach nicht mehr unabhängig geprüft wurde:** die Behebung der sechs niedrigen Reststellen aus Review 9
 durch den Koordinator (Uhrzeiten und ein Sendername in `15`, ein Satz zu LA-26, zwei Stellen in `18`, ein Satz im

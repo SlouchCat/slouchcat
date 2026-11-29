@@ -1,6 +1,6 @@
 # Konzept 28 · Technische Architektur
 
-Stand: 28. November 2026 · Fassung 5 · Status: Entwurf, nicht freigegeben (nach Gesamtreview und Zweitprüfung; deine Antworten vom 28. November 2026 sind nachgezogen)
+Stand: 28. November 2026 · Fassung 5 · Status: Konzept freigegeben (29. November 2026); Baufreigabe steht aus (nach Gesamtreview und Zweitprüfung; deine Antworten vom 28. November 2026 sind nachgezogen)
 
 Dieses Dokument legt fest, wie Live-TV im bestehenden Go-Server gebaut wird: welche Bausteine es gibt,
 wer wofür zuständig ist, wie die Daten fliessen und was bei Mangel und Fehlern geschieht. Die Einzelheiten
@@ -40,7 +40,7 @@ nur im Arbeitsspeicher (E-28-10, zu LTV-019), Fire TV, das nicht betrachtet wird
 laufende Aufnahme, die über das Kontingent zu Ende läuft (E-28-46, zu Auftrag 15.1; `02` AW-5). Was darüber
 hinaus nur der Koordinator beim Nachzug festgelegt hat, heisst «Festlegung des Koordinators beim Nachzug» (nach
 Review 8); Marco hat alle acht am 29. November 2026 bestätigt (`20` NF-1 bis NF-8).
-**Nicht gesagt hast du «Konzept freigegeben» und «Baufreigabe»; beide stehen weiter aus, und nichts ist
+**«Konzept freigegeben» hast du am 29. November 2026 gesagt; die Baufreigabe steht für jede Stufe aus, und nichts ist
 gebaut.** Was sich geändert hat, steht in Abschnitt 13.6.
 
 Zwei Begriffe hält dieses Dokument auseinander. **«Konzept freigegeben»** heisst: Du hast das Konzept
