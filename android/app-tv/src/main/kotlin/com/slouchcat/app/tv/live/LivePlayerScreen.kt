@@ -1,0 +1,601 @@
+package com.slouchcat.app.tv.live
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.tv.material3.Text
+import com.slouchcat.app.tv.browse.IconAction
+import com.slouchcat.app.tv.ui.OnRemoteKey
+import com.slouchcat.app.tv.ui.RemoteKey
+import com.slouchcat.app.tv.ui.StartFocus
+import com.slouchcat.app.tv.ui.TvBusy
+import com.slouchcat.app.tv.ui.TvButton
+import com.slouchcat.app.tv.ui.TvButtonKind
+import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvRemoteKeys
+import com.slouchcat.app.tv.ui.TvType
+import com.slouchcat.app.tv.ui.focusKey
+import com.slouchcat.app.tv.ui.rememberFocusMemory
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.api.generated.models.LiveStartingReason
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatTokens
+import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.player.LiveError
+import com.slouchcat.core.player.LiveLoading
+import com.slouchcat.core.player.LiveRules
+import com.slouchcat.core.player.LiveState
+import com.slouchcat.core.strings.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+
+/** What the live player can be asked to do. */
+interface LivePlayerEvents {
+    /** +1 next, -1 previous channel of the zap list. */
+    fun onZap(direction: Int)
+    fun onSelect(channel: LiveChannel)
+
+    /** LAST_CHANNEL. */
+    fun onLast()
+    fun onRetry()
+
+    /** The next list of the channel list. */
+    fun onCycleList()
+    fun onBack()
+
+    /** «Zur Startseite» (the right was taken away). */
+    fun onHome()
+}
+
+/** Focus keys and test tags of the live player. */
+object LivePlayerKeys {
+    /** The picture: holds the focus while nothing else shows, so the remote's keys arrive. */
+    const val SURFACE = "live-surface"
+    const val PREVIOUS = "live-previous"
+    const val NEXT = "live-next"
+    const val LIST = "live-list"
+    const val INFO = "live-info"
+    const val BANNER = "live-banner"
+    const val CONTROLS = "live-controls"
+    const val PANEL = "live-panel"
+    const val LIST_CHOICE = "live-list-choice"
+    const val LOADING = "live-loading"
+    const val ERROR = "live-error"
+    const val RETRY = "live-retry"
+    const val OTHER = "live-other"
+    const val LEAVE = "live-leave"
+    fun zap(id: Long) = "live-zap-$id"
+}
+
+/**
+ * LS-07 «Live-Player» of the TV (concept 28 `14` 4.5 TV, 4.8, 4.11 to 4.13; mockup `#/live/watch/:id`;
+ * steering cross after E-28-57 (A)): full screen without a bar. ↑/↓ change the channel, ← opens
+ * the channel list on the left, → the info banner, OK the controls (previous, next, channel list,
+ * info); Kanal +/−, digits and LAST_CHANNEL work everywhere. Back closes what is open, then leaves
+ * the player (and ends the session). The banner of the new channel shows at once at every switch;
+ * the old picture is gone at once, the calm loading sign comes after 0.5 s, «Dauert länger als
+ * üblich …» with the server's reason after 3 s. No timeshift and no recording in stage 1a.
+ */
+@Composable
+fun LivePlayerScreen(
+    state: LiveState,
+    ui: LivePlayerUi,
+    server: HttpUrl?,
+    events: LivePlayerEvents,
+    modifier: Modifier = Modifier,
+    remoteKeys: TvRemoteKeys? = null,
+    surface: @Composable () -> Unit = {},
+    autoHide: Boolean = true,
+    now: () -> Long = System::currentTimeMillis,
+) {
+    val c = SlouchcatTheme.colors
+    val focus = rememberFocusMemory()
+    var controls by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(true) }
+    // Every key is a sign of life: the controls and the banner stay a while after the last one.
+    var touched by remember { mutableIntStateOf(0) }
+    val channel = state.channel
+    val error = state.error ?: LiveError.Gone.takeIf { ui.missing }
+    val list = state.list.ifEmpty { ui.zap }
+    val numbers = rememberNumberInput({ ui.all.ifEmpty { list } }) { events.onSelect(it) }
+
+    // The banner of the new channel at every switch (`14` 4.10: 5 s).
+    LaunchedEffect(channel?.id) { info = true }
+    LaunchedEffect(info, panel) {
+        if (!info || panel) return@LaunchedEffect
+        delay(LiveRules.BANNER_MS)
+        info = false
+    }
+    LaunchedEffect(controls, touched, autoHide) {
+        if (!controls || !autoHide) return@LaunchedEffect
+        delay(CONTROLS_MS)
+        controls = false
+        focus.focus(LivePlayerKeys.SURFACE)
+    }
+
+    fun showControls() {
+        controls = true
+        panel = false
+        info = false
+        focus.focus(LivePlayerKeys.LIST)
+    }
+
+    fun hide() {
+        controls = false
+        panel = false
+        focus.focus(LivePlayerKeys.SURFACE)
+    }
+
+    fun openPanel() {
+        panel = true
+        controls = false
+        info = false
+        channel?.let { focus.focus(LivePlayerKeys.zap(it.id)) }
+    }
+
+    if (remoteKeys != null) {
+        OnRemoteKey(remoteKeys) { key ->
+            touched++
+            when (key) {
+                RemoteKey.Next -> events.onZap(1)
+                RemoteKey.Previous -> events.onZap(-1)
+                RemoteKey.Stop -> events.onBack()
+                // No pause and no spooling without timeshift (stage 4).
+                else -> Unit
+            }
+        }
+    }
+    BackHandler(enabled = numbers.active || panel || controls) {
+        when {
+            numbers.active -> numbers.cancel()
+            else -> hide()
+        }
+    }
+
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(c.bg)
+            .onPreviewKeyEvent { event -> playerKey(event, state, error, numbers, controls, panel, events, onTouch = { touched++ }, onControls = ::showControls, onPanel = ::openPanel, onInfo = { info = !info }, onHide = ::hide) },
+    ) {
+        // The picture only with a picture of this tune: never the frozen picture of the channel before.
+        if (state.picture && error == null) surface()
+        Box(
+            Modifier
+                .fillMaxSize()
+                // Only while nothing else shows: a focus on the picture behind a menu would be invisible.
+                .focusProperties { canFocus = error == null && !controls && !panel }
+                .focusKey(focus, LivePlayerKeys.SURFACE)
+                .testTag(LivePlayerKeys.SURFACE)
+                .semantics { contentDescription = channel?.name.orEmpty() }
+                .focusable(),
+        )
+        if (error == null && channel != null) Loading(state, now, Modifier.align(Alignment.Center))
+        if (error != null) {
+            ErrorPicture(channel, error, state.retryInSeconds, server, focus, events, onOther = ::openPanel, modifier = Modifier.align(Alignment.Center))
+        }
+        if (info && error == null && channel != null && !panel) {
+            Banner(channel, server, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
+        }
+        if (controls && error == null) {
+            Controls(focus, events, onPanel = ::openPanel, onInfo = { info = !info }, modifier = Modifier.align(Alignment.BottomCenter))
+        }
+        if (panel) {
+            ZapPanel(list, channel, ui.list, server, focus, events, onClose = ::hide, modifier = Modifier.align(Alignment.CenterStart))
+        }
+        NumberBox(numbers, ui.all.ifEmpty { list }, server, Modifier.align(Alignment.TopEnd).padding(top = TvDimens.safeY, end = TvDimens.safeX).testTag(LiveKeys.NUMBER))
+    }
+    val start = when {
+        error == null -> LivePlayerKeys.SURFACE
+        error in RETRYABLE -> LivePlayerKeys.RETRY
+        error in LIMITS || error == LiveError.RightRevoked -> LivePlayerKeys.LEAVE
+        // Not reachable, other source refused, gone, not playable: «Anderer Sender» first.
+        else -> LivePlayerKeys.OTHER
+    }
+    // A new error picture: its first button, not the button the last picture had.
+    LaunchedEffect(error) { if (error != null) focus.focus(start) }
+    focus.StartFocus(
+        when {
+            error == null -> LivePlayerKeys.SURFACE
+            error in RETRYABLE -> LivePlayerKeys.RETRY
+            error in LIMITS || error == LiveError.RightRevoked -> LivePlayerKeys.LEAVE
+            // Not reachable, other source refused, gone, not playable: «Anderer Sender» first.
+            else -> LivePlayerKeys.OTHER
+        },
+        error,
+    )
+}
+
+/** A key of the player (mockup `tvpKey`): `true` when taken. */
+private fun playerKey(
+    event: KeyEvent,
+    state: LiveState,
+    error: LiveError?,
+    numbers: NumberInput,
+    controls: Boolean,
+    panel: Boolean,
+    events: LivePlayerEvents,
+    onTouch: () -> Unit,
+    onControls: () -> Unit,
+    onPanel: () -> Unit,
+    onInfo: () -> Unit,
+    onHide: () -> Unit,
+): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    onTouch()
+    digitOf(event)?.let { digit ->
+        numbers.digit(digit)
+        return true
+    }
+    when (event.key) {
+        Key.ChannelUp -> {
+            events.onZap(1)
+            return true
+        }
+        Key.ChannelDown -> {
+            events.onZap(-1)
+            return true
+        }
+        Key.LastChannel -> {
+            events.onLast()
+            return true
+        }
+        Key.Info -> {
+            onInfo()
+            return true
+        }
+        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (numbers.active) {
+            numbers.commit()
+            return true
+        }
+        else -> Unit
+    }
+    // With the channel list open: ← and → close it, the rest is its own (↑/↓ through the rows, OK).
+    if (panel) {
+        if (event.key == Key.DirectionLeft || event.key == Key.DirectionRight) {
+            onHide()
+            return true
+        }
+        return false
+    }
+    if (controls || error != null || state.channel == null) return false
+    return when (event.key) {
+        // E-28-57 (A): ↑/↓ without visible controls = channel ±.
+        Key.DirectionUp -> {
+            events.onZap(1)
+            true
+        }
+        Key.DirectionDown -> {
+            events.onZap(-1)
+            true
+        }
+        Key.DirectionLeft -> {
+            onPanel()
+            true
+        }
+        Key.DirectionRight -> {
+            onInfo()
+            true
+        }
+        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+            onControls()
+            true
+        }
+        else -> false
+    }
+}
+
+/** The loading picture of a switch (`14` 4.11) and the stall of a running picture. */
+@Composable
+private fun Loading(state: LiveState, now: () -> Long, modifier: Modifier) {
+    val channel = state.channel ?: return
+    if (state.picture) {
+        if (state.reconnecting) TvBusy(stringResource(R.string.live_player_reconnecting), modifier.testTag(LivePlayerKeys.LOADING))
+        return
+    }
+    val elapsed by produceState(now() - state.since, state.since, state.picture) {
+        while (true) {
+            value = now() - state.since
+            if (value >= LiveRules.SLOW_MS) break
+            delay(TICK_MS)
+        }
+    }
+    when (LiveRules.loading(elapsed)) {
+        LiveLoading.Quiet -> Unit
+        LiveLoading.Spinner -> TvBusy(stringResource(R.string.live_player_loading, channel.name), modifier.testTag(LivePlayerKeys.LOADING))
+        LiveLoading.Slow -> {
+            val reason = state.startingReason?.let { startingText(it) }
+            TvBusy(listOfNotNull(stringResource(R.string.live_player_slow), reason).joinToString(" "), modifier.testTag(LivePlayerKeys.LOADING))
+        }
+    }
+}
+
+@Composable
+private fun startingText(reason: LiveStartingReason): String? = when (reason) {
+    LiveStartingReason.CONNECTING -> stringResource(R.string.live_player_starting_connecting)
+    LiveStartingReason.WAITING_PICTURE -> stringResource(R.string.live_player_starting_waiting_picture)
+    LiveStartingReason.WAITING_TRANSCODE -> stringResource(R.string.live_player_starting_waiting_transcode)
+    LiveStartingReason.FIRST_SEGMENT -> stringResource(R.string.live_player_starting_first_segment)
+    LiveStartingReason.RETRYING -> stringResource(R.string.live_player_starting_retrying)
+    LiveStartingReason.UNKNOWN_DEFAULT_OPEN_API -> null
+}
+
+/** The info banner (`NowNextBanner`, `14` 4.10): number, logo, name, Jetzt and Danach («Keine Programmdaten» in stage 1a). */
+@Composable
+private fun Banner(channel: LiveChannel, server: HttpUrl?, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    Column(
+        modifier
+            .widthIn(max = TvDimens.Browse.ProfileList)
+            .background(SlouchcatTokens.Color.Scrim.Solid, RoundedCornerShape(TvDimens.radiusPanel))
+            .padding(horizontal = TvDimens.l, vertical = TvDimens.m)
+            .testTag(LivePlayerKeys.BANNER)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(TvDimens.s),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+            channel.number?.let { Text(it.toString(), style = TvType.h1, color = c.tx) }
+            ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
+            Text(channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (channel.state == LiveChannelState.DISTURBED) StateLine(channel)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.live_epg_now).uppercase(), style = TvType.section, color = c.tx2)
+            Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
+        }
+        if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = TvType.body, color = c.tx2)
+    }
+}
+
+/** The controls at the bottom (OK, `tvpBarHtml` without timeshift and recording): channel −, LIVE, channel +, list, info. */
+@Composable
+private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(SlouchcatTokens.Tv.Color.ShadeMid)
+            .padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY)
+            .testTag(LivePlayerKeys.CONTROLS)
+            // ↑ and ↓ stay in the row (the picture behind it takes no focus while the controls show).
+            .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() } }
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconAction(SlouchcatIcon.Prev.vector, stringResource(R.string.live_player_previousChannel), onClick = { events.onZap(-1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.PREVIOUS).testTag(LivePlayerKeys.PREVIOUS))
+        IconAction(SlouchcatIcon.Next.vector, stringResource(R.string.live_player_nextChannel), onClick = { events.onZap(1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.NEXT).testTag(LivePlayerKeys.NEXT))
+        Text(
+            stringResource(R.string.live_player_live),
+            style = TvType.label,
+            color = c.tx,
+            modifier = Modifier
+                .background(SlouchcatTokens.Tv.Color.Glass, CircleShape)
+                .padding(horizontal = TvDimens.m, vertical = TvDimens.xs),
+        )
+        Box(Modifier.weight(1f))
+        TvButton(stringResource(R.string.live_player_channelList), onClick = onPanel, icon = SlouchcatIcon.List.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.LIST).testTag(LivePlayerKeys.LIST))
+        TvButton(stringResource(R.string.live_player_info), onClick = onInfo, icon = SlouchcatIcon.Info.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.INFO).testTag(LivePlayerKeys.INFO))
+    }
+}
+
+/** The name of a zap list («Liste: Meine Sender»). */
+@Composable
+private fun listName(list: LiveZapList): String = stringResource(
+    when (list) {
+        LiveZapList.All -> R.string.live_channels_allChannels
+        LiveZapList.Favorites -> R.string.live_channels_myChannels
+        LiveZapList.Recent -> R.string.live_home_recent
+        is LiveZapList.Filtered -> R.string.live_channels_filters_active
+    },
+)
+
+/**
+ * The channel list over the picture (`ChannelZapList`, `14` 6.4 TV: a column on the left): the list
+ * it zaps through with its choice at the top, the current channel marked and focused; OK switches
+ * and closes, ← → and Back close. The picture plays on behind it (one player).
+ */
+@Composable
+private fun ZapPanel(
+    channels: List<LiveChannel>,
+    current: LiveChannel?,
+    list: LiveZapList,
+    server: HttpUrl?,
+    focus: com.slouchcat.app.tv.ui.FocusMemory,
+    events: LivePlayerEvents,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
+    val c = SlouchcatTheme.colors
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = channels.indexOfFirst { it.id == current?.id }.coerceAtLeast(0))
+    val scope = rememberCoroutineScope()
+    val title = stringResource(R.string.live_player_channelList)
+    Column(
+        modifier
+            .width(TvDimens.Menu.Width + TvDimens.Settings.Pane / 2)
+            .fillMaxHeight()
+            .background(c.elev)
+            .padding(start = TvDimens.safeX, end = TvDimens.l, top = TvDimens.safeY)
+            .testTag(LivePlayerKeys.PANEL)
+            .semantics { paneTitle = title }
+            .focusProperties { onExit = { cancelFocusChange() } }
+            .focusGroup()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || (event.key != Key.ChannelUp && event.key != Key.ChannelDown)) return@onPreviewKeyEvent false
+                val index = channels.indexOfFirst { focus.last == LivePlayerKeys.zap(it.id) }
+                val target = channels.getOrNull((index + if (event.key == Key.ChannelDown) PAGE_ROWS else -PAGE_ROWS).coerceIn(0, (channels.size - 1).coerceAtLeast(0)))
+                if (target != null) {
+                    scope.launch {
+                        state.scrollToItem(channels.indexOf(target))
+                        focus.focus(LivePlayerKeys.zap(target.id))
+                    }
+                }
+                true
+            },
+        verticalArrangement = Arrangement.spacedBy(TvDimens.m),
+    ) {
+        Text(title, style = TvType.h2, color = c.tx, modifier = Modifier.semantics { heading() })
+        TvButton(
+            stringResource(R.string.live_player_listOf, listName(list)),
+            onClick = events::onCycleList,
+            icon = SlouchcatIcon.Sort.vector,
+            kind = TvButtonKind.Ghost,
+            small = true,
+            modifier = Modifier.focusKey(focus, LivePlayerKeys.LIST_CHOICE).testTag(LivePlayerKeys.LIST_CHOICE),
+        )
+        if (channels.isEmpty()) {
+            Text(stringResource(R.string.live_player_listEmpty), style = TvType.body, color = c.tx2)
+        } else {
+            LazyColumn(state = state, contentPadding = PaddingValues(bottom = TvDimens.safeY), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
+                itemsIndexed(channels, key = { _, channel -> channel.id }) { _, channel ->
+                    val playing = channel.id == current?.id
+                    val label = listOfNotNull(
+                        channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name),
+                        stringResource(R.string.live_player_current).takeIf { playing },
+                        stringResource(R.string.live_channels_myChannels).takeIf { channel.favorite },
+                    ).joinToString(", ")
+                    ChannelRow(
+                        channel = channel,
+                        server = server,
+                        onClick = {
+                            onClose()
+                            if (!playing) events.onSelect(channel)
+                        },
+                        number = channel.number?.toString(),
+                        held = playing,
+                        label = label,
+                        modifier = Modifier.focusKey(focus, LivePlayerKeys.zap(channel.id)).testTag(LivePlayerKeys.zap(channel.id)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The error pictures (`14` 4.12): logo and name, one sentence, at most two buttons; the focus on the first. */
+@Composable
+private fun ErrorPicture(
+    channel: LiveChannel?,
+    error: LiveError,
+    retryIn: Int?,
+    server: HttpUrl?,
+    focus: com.slouchcat.app.tv.ui.FocusMemory,
+    events: LivePlayerEvents,
+    onOther: () -> Unit,
+    modifier: Modifier,
+) {
+    val c = SlouchcatTheme.colors
+    val name = channel?.name.orEmpty()
+    val text = when (error) {
+        LiveError.Unreachable -> stringResource(R.string.live_errors_unreachable, name)
+        LiveError.SourceRefused -> stringResource(R.string.live_errors_sourceRefused)
+        LiveError.Busy -> stringResource(R.string.live_errors_busy)
+        LiveError.StreamLimit -> stringResource(R.string.player_streamLimit_bodyUnknown)
+        LiveError.WatchLimit -> stringResource(R.string.player_watchLimit_bodyUnknown)
+        LiveError.Gone -> stringResource(if (channel == null) R.string.live_errors_gone else R.string.live_errors_unavailable)
+        LiveError.RightRevoked -> stringResource(R.string.live_errors_rightRevoked)
+        LiveError.NotPlayable -> stringResource(R.string.live_errors_notPlayable)
+        LiveError.Network -> stringResource(R.string.app_state_offline)
+        LiveError.Failed -> stringResource(R.string.live_errors_failed)
+    }
+    Column(
+        modifier
+            .widthIn(max = TvDimens.Browse.ProfileList)
+            .padding(TvDimens.safeX)
+            .testTag(LivePlayerKeys.ERROR)
+            .semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Assertive },
+        verticalArrangement = Arrangement.spacedBy(TvDimens.l),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (channel != null) ChannelLogo(channel, server, TvDimens.Settings.Avatar)
+        if (channel != null) Text(channel.name, style = TvType.h2, color = c.tx, modifier = Modifier.semantics { heading() })
+        val title = when (error) {
+            LiveError.StreamLimit -> stringResource(R.string.player_streamLimit_title)
+            LiveError.WatchLimit -> stringResource(R.string.player_watchLimit_title)
+            else -> null
+        }
+        if (title != null) Text(title, style = TvType.largeStrong, color = c.tx)
+        Text(text, style = TvType.large, color = c.tx2)
+        if (retryIn != null && error == LiveError.Unreachable) Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = TvType.body, color = c.tx2)
+        Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+            val retry = @Composable { primary: Boolean ->
+                TvButton(stringResource(R.string.live_errors_retry), onClick = events::onRetry, icon = SlouchcatIcon.Refresh.vector, kind = if (primary) TvButtonKind.Primary else TvButtonKind.Standard, modifier = Modifier.focusKey(focus, LivePlayerKeys.RETRY).testTag(LivePlayerKeys.RETRY))
+            }
+            val other = @Composable { primary: Boolean ->
+                TvButton(stringResource(R.string.live_errors_otherChannel), onClick = onOther, icon = SlouchcatIcon.List.vector, kind = if (primary) TvButtonKind.Primary else TvButtonKind.Standard, modifier = Modifier.focusKey(focus, LivePlayerKeys.OTHER).testTag(LivePlayerKeys.OTHER))
+            }
+            when (error) {
+                LiveError.Unreachable, LiveError.Failed -> {
+                    retry(true)
+                    other(false)
+                }
+                LiveError.SourceRefused -> {
+                    other(true)
+                    retry(false)
+                }
+                LiveError.Busy, LiveError.Network -> retry(true)
+                LiveError.Gone, LiveError.NotPlayable -> other(true)
+                LiveError.StreamLimit, LiveError.WatchLimit -> TvButton(stringResource(R.string.live_errors_back), onClick = events::onBack, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, LivePlayerKeys.LEAVE).testTag(LivePlayerKeys.LEAVE))
+                LiveError.RightRevoked -> TvButton(stringResource(R.string.live_errors_toStart), onClick = events::onHome, icon = SlouchcatIcon.Home.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, LivePlayerKeys.LEAVE).testTag(LivePlayerKeys.LEAVE))
+            }
+        }
+    }
+}
+
+/** The errors whose first button is «Erneut versuchen». */
+private val RETRYABLE = setOf(LiveError.Unreachable, LiveError.Failed, LiveError.Busy, LiveError.Network)
+private val LIMITS = setOf(LiveError.StreamLimit, LiveError.WatchLimit)
+
+/** The controls hide after this without a key (mockup: 8 s). */
+private const val CONTROLS_MS = 8_000L
+private const val TICK_MS = 250L
+private const val PAGE_ROWS = 7

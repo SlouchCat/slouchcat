@@ -1,0 +1,208 @@
+package com.slouchcat.app.tv.live
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
+import com.slouchcat.app.tv.testing.Dpad
+import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveStartingReason
+import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.player.LiveError
+import com.slouchcat.core.player.LiveState
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The D-pad test of LS-07 «Live-Player» of the TV app (concept 28 `14` 4.5, 4.8, 4.11 to 4.13;
+ * E-28-57 (A); rule 8, AK-L-297): ↑/↓ switch, ← the channel list, → the banner, OK the controls,
+ * Kanal +/−, digits and LAST_CHANNEL; the controls reachable and labelled; the error pictures with
+ * the focus on their first button; Back closes what is open and else leaves the player.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = TV)
+class LivePlayerScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+    private val remote = Dpad(compose)
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+    private fun s(id: Int, vararg args: Any) = context.getString(id, *args)
+
+    private val channels = (1L..6L).map { testChannel(it) }
+
+    private class Events : LivePlayerEvents {
+        val calls = mutableListOf<String>()
+        override fun onZap(direction: Int) { calls += "zap:$direction" }
+        override fun onSelect(channel: LiveChannel) { calls += "select:${channel.id}" }
+        override fun onLast() { calls += "last" }
+        override fun onRetry() { calls += "retry" }
+        override fun onCycleList() { calls += "list" }
+        override fun onBack() { calls += "back" }
+        override fun onHome() { calls += "home" }
+    }
+
+    private var clock = 0L
+    private val playing = LiveState(channel = channels[1], list = channels, since = 0, picture = true, playing = true)
+    private val ui = LivePlayerUi(list = LiveZapList.All, lists = listOf(LiveZapList.All, LiveZapList.Favorites), zap = channels, all = channels)
+
+    private fun backLeaves(): Boolean = !compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()
+
+    @Test
+    fun theSteeringCrossSwitchesOpensTheListAndTheControls() {
+        val events = Events()
+        remote.show { LivePlayerScreen(playing, ui, null, events, autoHide = false, now = { clock }) }
+        // The banner of the channel shows at the switch; nothing else catches Back.
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        remote.assertFocused(channels[1].name)
+        assertTrue(backLeaves())
+        remote.up()
+        remote.down()
+        remote.press(Key.ChannelUp)
+        remote.press(Key.ChannelDown)
+        remote.press(Key.LastChannel)
+        assertEquals(listOf("zap:1", "zap:-1", "zap:1", "zap:-1", "last"), events.calls)
+        // ← the channel list on the left, the current channel focused and marked.
+        remote.left()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+        remote.assertFocused(s(R.string.live_player_current))
+        assertFalse(backLeaves())
+        // ↑ and ↓ walk the list and its choice and never leave it (← and → close it, below).
+        remote.up(3)
+        remote.assertFocused(s(R.string.live_player_listOf, s(R.string.live_channels_allChannels)))
+        remote.down(channels.size + 2)
+        remote.assertFocused(s(R.string.live_channels_watchNumber, "6", channels[5].name))
+        remote.up(3)
+        remote.assertFocused(s(R.string.live_channels_watchNumber, "3", channels[2].name))
+        remote.ok()
+        assertEquals("select:3", events.calls.last())
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertDoesNotExist()
+        // ← and → close the list as well.
+        remote.left()
+        remote.right()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertDoesNotExist()
+        // The list's choice at the top cycles the lists.
+        remote.left()
+        remote.up(2)
+        remote.assertFocused(s(R.string.live_player_listOf, s(R.string.live_channels_allChannels)))
+        remote.ok()
+        assertEquals("list", events.calls.last())
+        remote.back()
+        assertTrue(backLeaves())
+        // OK: the controls with the focus on «Senderliste»; every control reachable, labelled.
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+        remote.assertFocused(s(R.string.live_player_channelList))
+        remote.assertEveryControlReachable(hasAnyAncestor(hasTestTag(LivePlayerKeys.CONTROLS)))
+        remote.left(3)
+        remote.assertFocused(s(R.string.live_player_previousChannel))
+        remote.ok()
+        assertEquals("zap:-1", events.calls.last())
+        remote.back()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertDoesNotExist()
+        assertTrue(backLeaves())
+        // → the banner.
+        remote.right()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+    }
+
+    @Test
+    fun digitsTuneTheChannelWithThatNumber() {
+        val events = Events()
+        val many = (1L..12L).map { testChannel(it) }
+        remote.show { LivePlayerScreen(playing.copy(list = many), ui.copy(all = many), null, events, autoHide = false, now = { clock }) }
+        // «1» could become 10, 11, 12: it waits; «12» is complete.
+        remote.press(Key.One)
+        compose.onNodeWithTag(LiveKeys.NUMBER).assertIsDisplayed()
+        assertFalse(backLeaves())
+        remote.press(Key.Two)
+        assertEquals("select:12", events.calls.last())
+        // OK switches an entry at once; Back cancels it.
+        remote.press(Key.One)
+        remote.ok()
+        assertEquals("select:1", events.calls.last())
+        remote.press(Key.One)
+        remote.back()
+        assertEquals(2, events.calls.count { it.startsWith("select:") })
+    }
+
+    @Test
+    fun theLoadingPictureComesCalmlyAndSaysWhyItTakesLonger() {
+        var state by mutableStateOf(playing.copy(picture = false, since = 0, startingReason = LiveStartingReason.WAITING_PICTURE))
+        remote.show { LivePlayerScreen(state, ui, null, Events(), autoHide = false, now = { clock }) }
+        compose.onNodeWithTag(LivePlayerKeys.LOADING).assertDoesNotExist()
+        clock = 600
+        remote.settle()
+        compose.onNodeWithText(s(R.string.live_player_loading, channels[1].name), substring = true).assertIsDisplayed()
+        clock = 3_100
+        remote.settle()
+        compose.onNodeWithText(s(R.string.live_player_starting_waiting_picture), substring = true).assertIsDisplayed()
+        // A stall of a running picture: the picture stays, «Verbindung wird wiederhergestellt».
+        state = playing.copy(reconnecting = true)
+        remote.settle()
+        compose.onNodeWithText(s(R.string.live_player_reconnecting)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theErrorPicturesFocusTheirFirstButton() {
+        var state by mutableStateOf(playing.copy(picture = false, error = LiveError.Unreachable, retryInSeconds = 20))
+        val events = Events()
+        remote.show { LivePlayerScreen(state, ui, null, events, autoHide = false, now = { clock }) }
+        compose.onNodeWithText(s(R.string.live_errors_unreachable, channels[1].name)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.live_player_retryIn, "20")).assertIsDisplayed()
+        remote.assertFocused(s(R.string.live_errors_retry))
+        remote.assertEveryControlReachable(hasAnyAncestor(hasTestTag(LivePlayerKeys.ERROR)))
+        remote.ok()
+        assertEquals("retry", events.calls.last())
+        remote.right()
+        remote.assertFocused(s(R.string.live_errors_otherChannel))
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+        remote.back()
+        for ((error, first) in listOf(
+            LiveError.SourceRefused to R.string.live_errors_otherChannel,
+            LiveError.Busy to R.string.live_errors_retry,
+            LiveError.Gone to R.string.live_errors_otherChannel,
+            LiveError.NotPlayable to R.string.live_errors_otherChannel,
+            LiveError.StreamLimit to R.string.live_errors_back,
+            LiveError.RightRevoked to R.string.live_errors_toStart,
+        )) {
+            state = playing.copy(picture = false, error = error)
+            remote.settle()
+            remote.assertFocused(s(first))
+        }
+        remote.ok()
+        assertEquals("home", events.calls.last())
+        // The channel keys still switch in an error picture.
+        remote.press(Key.ChannelUp)
+        assertEquals("zap:1", events.calls.last())
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h720dp-land-television-mdpi")
+    fun theControlsOnALargerTv() {
+        remote.show { LivePlayerScreen(playing, ui, null, Events(), autoHide = false, now = { clock }) }
+        remote.ok()
+        remote.assertFocused(s(R.string.live_player_channelList))
+        remote.assertEveryControlReachable(hasAnyAncestor(hasTestTag(LivePlayerKeys.CONTROLS)))
+    }
+}

@@ -45,6 +45,9 @@ interface LiveRepository {
     /** `listLiveChannels` by number, channels without a number after them by name. */
     suspend fun channels(server: HttpUrl, query: LiveQuery, offset: Int, limit: Int): ApiResult<Page<LiveChannel>>
 
+    /** `getLiveChannel`: one channel the profile sees (404: not, or no longer). */
+    suspend fun channel(server: HttpUrl, channelId: Long): ApiResult<LiveChannel>
+
     /** `getLiveChannelFacets` of [query]. */
     suspend fun facets(server: HttpUrl, query: LiveQuery): ApiResult<LiveChannelFacets>
 
@@ -80,6 +83,8 @@ class ApiLiveRepository(private val api: ApiCaller, private val http: Call.Facto
             limit = limit.coerceIn(1, MAX_LIMIT),
         )
     }.map { Page(it.items, it.total) }
+
+    override suspend fun channel(server: HttpUrl, channelId: Long) = api.call("live-channel") { live(server).getLiveChannel(channelId) }
 
     override suspend fun facets(server: HttpUrl, query: LiveQuery) = api.call("live-facets") {
         live(server).getLiveChannelFacets(
@@ -134,4 +139,35 @@ object LiveRepositoryPages {
 
     /** The zap list holds at most this many channels (the «2'000 Testsender» of the mockup). */
     const val MAX = 2_000
+}
+
+/**
+ * The list the player zaps through (`14` 4.8: «Nächster Sender» follows the list it came from):
+ * every channel, «Meine Sender», «Zuletzt gesehen», or the filtered channel list of LS-02.
+ */
+sealed interface LiveZapList {
+    data object All : LiveZapList
+
+    data object Favorites : LiveZapList
+
+    data object Recent : LiveZapList
+
+    data class Filtered(val query: LiveQuery) : LiveZapList
+
+    companion object {
+        /** The list of [query]: the filtered one, or all and «Meine Sender» when nothing else filters. */
+        fun of(query: LiveQuery): LiveZapList = when {
+            query.unfiltered -> All
+            query == LiveQuery(favorites = true) -> Favorites
+            else -> Filtered(query)
+        }
+    }
+}
+
+/** The channels of [list] in its order (favourites in the profile's order, recent newest first). */
+suspend fun LiveRepository.zapList(server: HttpUrl, list: LiveZapList): ApiResult<List<LiveChannel>> = when (list) {
+    LiveZapList.All -> all(server, LiveQuery())
+    LiveZapList.Favorites -> favorites(server)
+    LiveZapList.Recent -> recent(server)
+    is LiveZapList.Filtered -> all(server, list.query)
 }

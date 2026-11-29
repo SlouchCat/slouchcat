@@ -74,6 +74,12 @@ class FakeLive(
         return ApiResult.Ok(Page(all.drop(offset).take(limit), all.size))
     }
 
+    override suspend fun channel(server: HttpUrl, channelId: Long): ApiResult<LiveChannel> {
+        calls += "channel:$channelId"
+        refuse?.let { return it }
+        return channels.firstOrNull { it.id == channelId }?.let { ApiResult.Ok(withFavorites(it)) } ?: ApiResult.NotFound
+    }
+
     override suspend fun facets(server: HttpUrl, query: LiveQuery): ApiResult<LiveChannelFacets> {
         calls += "facets"
         refuse?.let { return it }

@@ -41,6 +41,7 @@ import com.slouchcat.app.tv.browse.ListenRoute
 import com.slouchcat.app.tv.browse.PlayerRoute
 import com.slouchcat.app.tv.browse.RadioListenRoute
 import com.slouchcat.app.tv.browse.RadioRoute
+import com.slouchcat.app.tv.live.LiveWatchRoute
 import com.slouchcat.app.tv.playback.tvDeviceSettings
 import com.slouchcat.app.tv.player.TvFactsReader
 import com.slouchcat.app.tv.shell.Label
@@ -148,11 +149,14 @@ class AudioFeature(
         // A video: the title's session ends before the video's starts, a station ends (mockup
         // `hashchange`, review M-2); back from it the title waits paused.
         DisposableEffect(app.navigator, audio) {
-            val off = app.navigator.onPage { destination -> if (destination.hasRoute(PlayerRoute::class)) audio.videoStarts() else audio.videoEnds() }
+            // Live TV too (concept 28 LS-25): its player ends the radio and an audiobook before it tunes.
+            val off = app.navigator.onPage { destination ->
+                if (destination.hasRoute(PlayerRoute::class) || destination.hasRoute(LiveWatchRoute::class)) audio.videoStarts() else audio.videoEnds()
+            }
             onDispose { off() }
         }
         val now by audio.playback.now.collectAsStateWithLifecycle()
-        val audioPage = page != null && (page.isRoute(ListenRoute::class) || page.isRoute(RadioListenRoute::class) || page.isRoute(PlayerRoute::class))
+        val audioPage = page != null && (page.isRoute(ListenRoute::class) || page.isRoute(RadioListenRoute::class) || page.isRoute(PlayerRoute::class) || page.isRoute(LiveWatchRoute::class))
         // The media keys on the other pages (review m-5): to the sound, not to Media3's own session.
         if (now != null && !audioPage) OnRemoteKey(app.graph.remoteKeys) { key -> mediaKey(audio, key) }
         ArtworkOf(audio, app.graph)
