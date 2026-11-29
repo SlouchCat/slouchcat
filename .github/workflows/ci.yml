@@ -179,7 +179,7 @@ jobs:
 
       - uses: ./.github/actions/task
 
-      # The first three steps of `task ci:server`; the fourth, server:test, is the job below.
+      # The first four steps of `task ci:server`; the fifth, server:test, is the job below.
       # golangci-lint and sqlc need no ffmpeg and no test media. One step each, and the later ones
       # also after a red one, so a generator's drift does not hide a lint finding.
       # Not after a red server:gen, though: half-written generated code only gives follow-up errors.
@@ -190,6 +190,13 @@ jobs:
         if: (success() || failure()) && steps.gen.outcome == 'success'
 
       - run: task server:lint
+        if: (success() || failure()) && steps.gen.outcome == 'success'
+
+      # govulncheck in the version of server/go.mod (security review of stage 1a, S8): known
+      # vulnerabilities in the dependencies and in the Go of this runner that the server's code
+      # reaches. It reads the database at vuln.go.dev; 11 s on a workstation (an estimate of under a
+      # minute here) on top of the job's six minutes, which are not on the critical path of a run.
+      - run: task server:vuln
         if: (success() || failure()) && steps.gen.outcome == 'success'
 
       # The checks of the workflows themselves, `task ci:workflows` (docs/perf/ci-optimierungsplan.md,
