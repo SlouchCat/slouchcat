@@ -3101,6 +3101,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "hang nélkül: nincs elszigetelés az átalakításhoz"
+        },
+        "udp": {
+          "title": "Vétel UDP-n keresztül",
+          "datagrams": "Fogadott datagramok",
+          "loss": "Veszteség",
+          "lossValue": "Az RTP-sorozatból hiányzik: {{lost}} ({{percent}}) · késve vagy kétszer: {{late}}",
+          "lossNone": "nem mérhető: az RTP nélküli UDP-nek nincsenek sorszámai",
+          "dropped": "Eldobva",
+          "droppedValue": "elárasztás {{flood}} · idegen feladó {{foreign}} · érvénytelen {{invalid}}",
+          "buffer": "Kapott vételi puffer",
+          "bufferValue": "{{granted}} / {{asked}}",
+          "bufferLimited": "a gazdagép net.core.rmem_max értéke korlátozza; csúcsoknál csomagok vesznek el"
         }
       },
       "diagnostics": {
@@ -3204,7 +3216,10 @@
           "net_target_revoked": "rögzített cél visszavonva"
         },
         "target": "{{host}} · port {{port}}",
-        "by": "{{account}} által"
+        "by": "{{account}} által",
+        "targetRange": "{{host}} · portok {{from}}–{{to}}",
+        "fromHostname": "feloldva innen: {{hostname}}",
+        "udp": "datagramok {{datagrams}} · elveszett {{lost}} · eldobott {{dropped}}"
       },
       "netTargets": {
         "step": "2a · Rögzített célok az otthoni hálózatban",

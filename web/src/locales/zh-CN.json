@@ -2994,6 +2994,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "无声：没有用于转换的隔离环境"
+        },
+        "udp": {
+          "title": "通过 UDP 接收",
+          "datagrams": "已接收数据报",
+          "loss": "丢失",
+          "lossValue": "RTP 序列中缺少 {{lost}} 个（{{percent}}） · {{late}} 个迟到或重复",
+          "lossNone": "无法测量：不带 RTP 的 UDP 没有序列号",
+          "dropped": "已丢弃",
+          "droppedValue": "泛洪 {{flood}} · 未获允许的发送方 {{foreign}} · 无效 {{invalid}}",
+          "buffer": "已获得的接收缓冲区",
+          "bufferValue": "{{granted}} / {{asked}}",
+          "bufferLimited": "受主机的 net.core.rmem_max 限制；流量高峰时会丢包"
         }
       },
       "diagnostics": {
@@ -3092,7 +3104,10 @@
           "net_target_revoked": "已撤销固定目标"
         },
         "target": "{{host}} · 端口 {{port}}",
-        "by": "操作者：{{account}}"
+        "by": "操作者：{{account}}",
+        "targetRange": "{{host}} · 端口 {{from}}–{{to}}",
+        "fromHostname": "来自 {{hostname}}",
+        "udp": "数据报 {{datagrams}} · 丢失 {{lost}} · 丢弃 {{dropped}}"
       },
       "netTargets": {
         "step": "2a · 家庭网络中的固定目标",

@@ -3315,6 +3315,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "bez dźwięku: brak izolacji dla konwersji"
+        },
+        "udp": {
+          "title": "Odbiór przez UDP",
+          "datagrams": "Odebrane datagramy",
+          "loss": "Straty",
+          "lossValue": "brak w sekwencji RTP: {{lost}} ({{percent}}) · spóźnione lub zdublowane: {{late}}",
+          "lossNone": "nie do zmierzenia: UDP bez RTP nie ma numerów sekwencyjnych",
+          "dropped": "Odrzucone",
+          "droppedValue": "zalew {{flood}} · obcy nadawca {{foreign}} · nieprawidłowe {{invalid}}",
+          "buffer": "Uzyskany bufor odbioru",
+          "bufferValue": "{{granted}} z {{asked}}",
+          "bufferLimited": "ograniczony przez net.core.rmem_max hosta; przy szczytach pakiety giną"
         }
       },
       "diagnostics": {
@@ -3428,7 +3440,10 @@
           "net_target_revoked": "wycofano stały cel"
         },
         "target": "{{host}} · port {{port}}",
-        "by": "konto: {{account}}"
+        "by": "konto: {{account}}",
+        "targetRange": "{{host}} · porty {{from}}–{{to}}",
+        "fromHostname": "z nazwy {{hostname}}",
+        "udp": "datagramy {{datagrams}} · utracone {{lost}} · odrzucone {{dropped}}"
       },
       "netTargets": {
         "step": "2a · Stałe cele w sieci domowej",

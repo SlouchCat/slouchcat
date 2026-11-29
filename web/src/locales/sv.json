@@ -3101,6 +3101,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "utan ljud: ingen isolering för konverteringen"
+        },
+        "udp": {
+          "title": "Mottagning via UDP",
+          "datagrams": "Mottagna datagram",
+          "loss": "Förlust",
+          "lossValue": "{{lost}} saknas i RTP-sekvensen ({{percent}}) · {{late}} för sent eller dubbelt",
+          "lossNone": "kan inte mätas: UDP utan RTP har inga sekvensnummer",
+          "dropped": "Kastade",
+          "droppedValue": "översvämning {{flood}} · främmande avsändare {{foreign}} · ogiltiga {{invalid}}",
+          "buffer": "Beviljad mottagningsbuffert",
+          "bufferValue": "{{granted}} av {{asked}}",
+          "bufferLimited": "begränsas av värdens net.core.rmem_max; vid toppar går paket förlorade"
         }
       },
       "diagnostics": {
@@ -3204,7 +3216,10 @@
           "net_target_revoked": "fast mål återkallat"
         },
         "target": "{{host}} · port {{port}}",
-        "by": "av {{account}}"
+        "by": "av {{account}}",
+        "targetRange": "{{host}} · portar {{from}}–{{to}}",
+        "fromHostname": "från {{hostname}}",
+        "udp": "datagram {{datagrams}} · förlorade {{lost}} · kastade {{dropped}}"
       },
       "netTargets": {
         "step": "2a · Fasta mål i hemnätverket",

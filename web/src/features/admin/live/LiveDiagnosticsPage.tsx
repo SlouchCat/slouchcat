@@ -419,7 +419,7 @@ function EventLog({ channelId }: { channelId?: number }) {
       key: 'text',
       header: t('admin.live.diagnostics.log.event'),
       rowHeader: true,
-      cell: (event) => eventText(t, event),
+      cell: (event) => eventText(t, event, locale),
     },
   ];
   const page = events.data;

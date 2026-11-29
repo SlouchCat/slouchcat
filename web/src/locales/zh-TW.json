@@ -2994,6 +2994,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "無聲：沒有用於轉換的隔離環境"
+        },
+        "udp": {
+          "title": "透過 UDP 接收",
+          "datagrams": "已接收資料包",
+          "loss": "遺失",
+          "lossValue": "RTP 序列中缺少 {{lost}} 個（{{percent}}） · {{late}} 個延遲或重複",
+          "lossNone": "無法測量：不含 RTP 的 UDP 沒有序號",
+          "dropped": "已捨棄",
+          "droppedValue": "氾濫 {{flood}} · 未獲允許的傳送端 {{foreign}} · 無效 {{invalid}}",
+          "buffer": "已取得的接收緩衝區",
+          "bufferValue": "{{granted}} / {{asked}}",
+          "bufferLimited": "受主機的 net.core.rmem_max 限制；流量尖峰時會遺失封包"
         }
       },
       "diagnostics": {
@@ -3092,7 +3104,10 @@
           "net_target_revoked": "已撤銷固定目標"
         },
         "target": "{{host}} · 連接埠 {{port}}",
-        "by": "操作者：{{account}}"
+        "by": "操作者：{{account}}",
+        "targetRange": "{{host}} · 連接埠 {{from}}–{{to}}",
+        "fromHostname": "來自 {{hostname}}",
+        "udp": "資料包 {{datagrams}} · 遺失 {{lost}} · 捨棄 {{dropped}}"
       },
       "netTargets": {
         "step": "2a · 家用網路中的固定目標",

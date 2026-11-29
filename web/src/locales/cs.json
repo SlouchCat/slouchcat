@@ -3315,6 +3315,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "bez zvuku: chybí izolace pro převod"
+        },
+        "udp": {
+          "title": "Příjem přes UDP",
+          "datagrams": "Přijaté datagramy",
+          "loss": "Ztráta",
+          "lossValue": "V sekvenci RTP chybí {{lost}} ({{percent}}) · pozdě nebo dvakrát {{late}}",
+          "lossNone": "nelze měřit: UDP bez RTP nemá pořadová čísla",
+          "dropped": "Zahozeno",
+          "droppedValue": "zahlcení {{flood}} · cizí odesílatel {{foreign}} · neplatné {{invalid}}",
+          "buffer": "Přidělená přijímací vyrovnávací paměť",
+          "bufferValue": "{{granted}} z {{asked}}",
+          "bufferLimited": "omezeno parametrem net.core.rmem_max hostitele; při špičkách se pakety ztrácejí"
         }
       },
       "diagnostics": {
@@ -3428,7 +3440,10 @@
           "net_target_revoked": "pevný cíl odvolán"
         },
         "target": "{{host}} · port {{port}}",
-        "by": "účet: {{account}}"
+        "by": "účet: {{account}}",
+        "targetRange": "{{host}} · porty {{from}}–{{to}}",
+        "fromHostname": "z názvu {{hostname}}",
+        "udp": "datagramy {{datagrams}} · ztraceno {{lost}} · zahozeno {{dropped}}"
       },
       "netTargets": {
         "step": "2a · Pevné cíle v domácí síti",

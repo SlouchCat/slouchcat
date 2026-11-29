@@ -2994,6 +2994,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "音声なし：変換用の隔離環境がありません"
+        },
+        "udp": {
+          "title": "UDPでの受信",
+          "datagrams": "受信したデータグラム",
+          "loss": "損失",
+          "lossValue": "RTPシーケンスの欠落{{lost}}（{{percent}}） · 遅延または重複{{late}}",
+          "lossNone": "測定不可：RTPなしのUDPにはシーケンス番号がありません",
+          "dropped": "破棄",
+          "droppedValue": "フラッド{{flood}} · 許可されていない送信元{{foreign}} · 無効{{invalid}}",
+          "buffer": "確保された受信バッファー",
+          "bufferValue": "{{asked}}中{{granted}}",
+          "bufferLimited": "ホストのnet.core.rmem_maxにより制限されています。ピーク時にパケットが失われます"
         }
       },
       "diagnostics": {
@@ -3092,7 +3104,10 @@
           "net_target_revoked": "固定接続先を取り消し"
         },
         "target": "{{host}} · ポート{{port}}",
-        "by": "操作者：{{account}}"
+        "by": "操作者：{{account}}",
+        "targetRange": "{{host}} · ポート{{from}}–{{to}}",
+        "fromHostname": "{{hostname}}から",
+        "udp": "データグラム{{datagrams}} · 損失{{lost}} · 破棄{{dropped}}"
       },
       "netTargets": {
         "step": "2a · ホームネットワーク内の固定接続先",

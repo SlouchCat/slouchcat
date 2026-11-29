@@ -139,6 +139,30 @@ export const ingests = [
   },
 ];
 
+/**
+ * A receiver of a multicast group over RTP in the home network (stage H, `LiveIngest.udp`): its
+ * counters so far, with a receive buffer the host's rmem_max limited (12 4.10, R-H5).
+ */
+export const udpIngest = {
+  channelId: 31,
+  channelName: 'Testkanal Multicast',
+  number: 31,
+  source: { sourceName: 'Heimnetz Beispiel', rank: 1, site: 'rtp://239.10.0.1:5000' },
+  state: 'running',
+  reasons: ['viewer'],
+  since: minutesAgo(12),
+  viewers: 1,
+  udp: {
+    datagrams: 99_900,
+    lost: 100,
+    late: 4,
+    floodDropped: 0,
+    foreignDropped: 7,
+    invalidDropped: 2,
+    receiveBuffer: 425_984,
+  },
+};
+
 export const sources = [
   {
     id: 1,

@@ -47,6 +47,7 @@ export type LiveLocalNotAllowed = Schemas['LiveLocalNotAllowed'];
 export type LiveLocalHint = Schemas['LiveLocalHint'];
 export type LiveNetwork = Schemas['LiveNetwork'];
 export type LiveNetInterface = Schemas['LiveNetInterface'];
+export type LiveUdpCounters = Schemas['LiveUdpCounters'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

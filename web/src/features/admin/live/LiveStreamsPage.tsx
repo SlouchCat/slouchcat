@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { formatBytes } from '@/lib/format';
@@ -25,6 +25,7 @@ import {
   durationText,
   kbpsText,
   liveProblem,
+  siteParts,
   siteText,
   videoText,
 } from './format';
@@ -36,7 +37,7 @@ import {
   reconnectLiveIngest,
   stopLiveIngest,
 } from './queries';
-import type { LiveIngest, LiveIngestState } from './types';
+import type { LiveIngest, LiveIngestState, LiveUdpCounters } from './types';
 import styles from './Live.module.css';
 
 /** The states of the filter in the order of the concept (15 section 3.12). */
@@ -348,6 +349,9 @@ function IngestDetails({ ingest }: { ingest: LiveIngest }) {
           ],
         ]}
       />
+      {ingest.udp && (
+        <UdpFacts udp={ingest.udp} rtp={siteParts(ingest.source?.site)?.[0] === 'rtp'} />
+      )}
       <h3 className={styles.sectionTitle}>{t('admin.live.streams.viewersTitle')}</h3>
       {(ingest.viewersDetail ?? []).length === 0 ? (
         <Text tone="secondary">{t('admin.live.streams.noViewers')}</Text>
@@ -379,5 +383,67 @@ function IngestDetails({ ingest }: { ingest: LiveIngest }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** The receive buffer Slouchcat asks the kernel for (security 4.10, «Annahme 4 MiB»). */
+const UDP_BUFFER_ASKED = 4 * 1024 * 1024;
+
+/**
+ * The diagnosis of a receive over UDP or RTP (stage H, 12 4.10): datagrams, the loss of an RTP
+ * sequence (plain UDP has none to count), the dropped ones by reason and the receive buffer the
+ * kernel granted. Numbers only, never an address.
+ */
+function UdpFacts({ udp, rtp }: { udp: LiveUdpCounters; rtp: boolean }) {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const number = new Intl.NumberFormat(locale);
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
+  // An RTP receive counts gaps; one marked as plain UDP that still counted some is RTP too.
+  const sequence = rtp || udp.lost > 0 || udp.late > 0;
+  const expected = udp.datagrams + udp.lost;
+  const limited = udp.receiveBuffer < UDP_BUFFER_ASKED;
+  const headingId = useId();
+  return (
+    <section className={styles.stack} aria-labelledby={headingId}>
+      <h3 id={headingId} className={styles.sectionTitle}>
+        {t('admin.live.streams.udp.title')}
+      </h3>
+      <FactList
+        facts={[
+          [t('admin.live.streams.udp.datagrams'), number.format(udp.datagrams)],
+          [
+            t('admin.live.streams.udp.loss'),
+            sequence
+              ? t('admin.live.streams.udp.lossValue', {
+                  lost: number.format(udp.lost),
+                  percent: percent.format(expected === 0 ? 0 : udp.lost / expected),
+                  late: number.format(udp.late),
+                })
+              : t('admin.live.streams.udp.lossNone'),
+          ],
+          [
+            t('admin.live.streams.udp.dropped'),
+            t('admin.live.streams.udp.droppedValue', {
+              flood: number.format(udp.floodDropped),
+              foreign: number.format(udp.foreignDropped),
+              invalid: number.format(udp.invalidDropped),
+            }),
+          ],
+          [
+            t('admin.live.streams.udp.buffer'),
+            [
+              t('admin.live.streams.udp.bufferValue', {
+                granted: formatBytes(udp.receiveBuffer, locale),
+                asked: formatBytes(UDP_BUFFER_ASKED, locale),
+              }),
+              limited ? t('admin.live.streams.udp.bufferLimited') : undefined,
+            ]
+              .filter(Boolean)
+              .join(t('format.separator')),
+          ],
+        ]}
+      />
+    </section>
   );
 }

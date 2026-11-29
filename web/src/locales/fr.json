@@ -3208,6 +3208,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "sans son : pas de confinement pour la conversion"
+        },
+        "udp": {
+          "title": "Réception via UDP",
+          "datagrams": "Datagrammes reçus",
+          "loss": "Pertes",
+          "lossValue": "{{lost}} manquants dans la séquence RTP ({{percent}}) · {{late}} en retard ou en double",
+          "lossNone": "non mesurable : UDP sans RTP n’a pas de numéros de séquence",
+          "dropped": "Rejetés",
+          "droppedValue": "inondation {{flood}} · expéditeur non autorisé {{foreign}} · non valides {{invalid}}",
+          "buffer": "Tampon de réception obtenu",
+          "bufferValue": "{{granted}} sur {{asked}}",
+          "bufferLimited": "limité par net.core.rmem_max de l’hôte ; des paquets se perdent lors des pics"
         }
       },
       "diagnostics": {
@@ -3316,7 +3328,10 @@
           "net_target_revoked": "cible fixe révoquée"
         },
         "target": "{{host}} · port {{port}}",
-        "by": "par {{account}}"
+        "by": "par {{account}}",
+        "targetRange": "{{host}} · ports {{from}}–{{to}}",
+        "fromHostname": "depuis {{hostname}}",
+        "udp": "datagrammes {{datagrams}} · perdus {{lost}} · rejetés {{dropped}}"
       },
       "netTargets": {
         "step": "2a · Cibles fixes dans le réseau local",

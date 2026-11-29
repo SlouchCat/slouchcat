@@ -14,6 +14,7 @@ import {
   resolution,
   sources,
   stubLive,
+  udpIngest,
 } from './admin-live-stubs';
 import {
   expectFocusOn,
@@ -498,9 +499,29 @@ test('overview and log: the targets, the network mode, multicast and the entries
             port: 5000,
             accountEmail: 'admin@example.test',
           },
+          {
+            id: 7,
+            at: minutesAgo(3),
+            kind: 'net_target_confirmed',
+            sourceId: 4,
+            sourceName: 'Heimnetz Beispiel',
+            host: '192.168.1.20',
+            port: 5000,
+            portTo: 5003,
+            hostname: 'nas.example.invalid',
+            accountEmail: 'admin@example.test',
+          },
+          {
+            id: 6,
+            at: minutesAgo(4),
+            kind: 'ingest_ended',
+            channelId: 31,
+            channelName: 'Testkanal Multicast',
+            udp: { ...udpIngest.udp, datagrams: 12_000 },
+          },
           ...events.items,
         ],
-        total: 5,
+        total: 7,
       };
     return undefined;
   });
@@ -545,8 +566,51 @@ test('overview and log: the targets, the network mode, multicast and the entries
   await expect(log).toContainText(
     'Heimnetz Beispiel · festes Ziel entzogen · 239.10.0.1 · Port 5000 · von admin@example.test',
   );
+  // A port range with the hostname it came from; the counters of an ended UDP receive.
+  await expect(log).toContainText(
+    'festes Ziel bestätigt · 192.168.1.20 · Ports 5000–5003 · aus nas.example.invalid',
+  );
+  await expect(log).toContainText(
+    /Testkanal Multicast · Empfang beendet · Datagramme 12.000 · verloren 100 · verworfen 9/,
+  );
   const kinds = page.getByRole('combobox', { name: 'Art' });
   await expect(kinds.locator('option', { hasText: 'festes Ziel bestätigt' })).toHaveCount(1);
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+});
+
+test('active streams: the counters of a UDP and RTP receive in the fold-out @keyboard', async ({
+  page,
+}) => {
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/ingests') return [...ingests, udpIngest];
+    if (path === '/config') return config;
+    return undefined;
+  });
+  await page.goto('/admin/live/streams');
+  const table = page.getByRole('table', { name: 'Laufende Eingänge' });
+  // A receiver over HTTP has no UDP counters.
+  const one = table.getByRole('row', { name: /1 Testkanal Eins/ });
+  await one.getByRole('button', { name: '1 Testkanal Eins', exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Empfang über UDP' })).toHaveCount(0);
+
+  // The multicast receiver: datagrams, loss of the RTP sequence, dropped by reason, the buffer.
+  const multicast = table.getByRole('row', { name: /31 Testkanal Multicast/ });
+  const fold = multicast.getByRole('button', { name: '31 Testkanal Multicast', exact: true });
+  await resetFocus(page);
+  await tabTo(page, fold, 80);
+  await page.keyboard.press('Enter');
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  const udp = page.getByRole('region', { name: 'Empfang über UDP' });
+  await expect(udp).toContainText(/99.900/);
+  await expect(udp).toContainText(
+    /100 fehlen in der RTP-Folge \(0.1\s?%\) · 4 zu spät oder doppelt/,
+  );
+  await expect(udp).toContainText('Flut 0 · fremder Absender 7 · ungültig 2');
+  await expect(udp).toContainText('begrenzt durch net.core.rmem_max des Hosts');
+  // Numbers only, never an address of a sender.
+  await expect(udp).not.toContainText('192.168.');
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 });

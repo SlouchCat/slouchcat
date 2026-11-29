@@ -2994,6 +2994,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "소리 없음: 변환용 격리 환경 없음"
+        },
+        "udp": {
+          "title": "UDP 수신",
+          "datagrams": "받은 데이터그램",
+          "loss": "손실",
+          "lossValue": "RTP 시퀀스 누락 {{lost}}({{percent}}) · 지연 또는 중복 {{late}}",
+          "lossNone": "측정할 수 없음: RTP 없는 UDP에는 시퀀스 번호가 없어요",
+          "dropped": "폐기됨",
+          "droppedValue": "플러드 {{flood}} · 허용되지 않은 발신자 {{foreign}} · 잘못됨 {{invalid}}",
+          "buffer": "확보된 수신 버퍼",
+          "bufferValue": "{{asked}} 중 {{granted}}",
+          "bufferLimited": "호스트의 net.core.rmem_max로 제한됨. 트래픽이 몰릴 때 패킷이 손실돼요"
         }
       },
       "diagnostics": {
@@ -3092,7 +3104,10 @@
           "net_target_revoked": "고정 대상 철회"
         },
         "target": "{{host}} · 포트 {{port}}",
-        "by": "작업자: {{account}}"
+        "by": "작업자: {{account}}",
+        "targetRange": "{{host}} · 포트 {{from}}–{{to}}",
+        "fromHostname": "{{hostname}}에서",
+        "udp": "데이터그램 {{datagrams}} · 손실 {{lost}} · 폐기 {{dropped}}"
       },
       "netTargets": {
         "step": "2a · 홈 네트워크의 고정 대상",

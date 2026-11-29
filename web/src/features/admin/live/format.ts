@@ -2,7 +2,13 @@ import type { TFunction } from 'i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { formatBitrate } from '@/lib/format';
-import type { AdminLiveChannelStatus, LiveAttention, LiveEvent, LiveStreamParams } from './types';
+import type {
+  AdminLiveChannelStatus,
+  LiveAttention,
+  LiveEvent,
+  LiveStreamParams,
+  LiveUdpCounters,
+} from './types';
 
 /** The dot of a channel's state (15 section 3.5, column «Zustand»). */
 export const STATUS_DOT = {
@@ -240,7 +246,7 @@ const EVENT_KINDS = new Set([
  * target in the home network with its port and the administrator who confirmed or revoked it
  * (12 9.6, SM-41; never a secret).
  */
-export function eventText(t: TFunction, event: LiveEvent): string {
+export function eventText(t: TFunction, event: LiveEvent, locale: string): string {
   const what = EVENT_KINDS.has(event.kind)
     ? t(`admin.live.events.kind.${event.kind}` as 'admin.live.events.kind.reconnect')
     : event.kind;
@@ -248,13 +254,35 @@ export function eventText(t: TFunction, event: LiveEvent): string {
     event.channelName ?? event.sourceName,
     what,
     event.code ? codeText(t, event.code) : undefined,
-    event.host !== undefined && event.port !== undefined
-      ? t('admin.live.events.target', { host: event.host, port: event.port })
-      : event.host,
+    targetOfEvent(t, event),
+    event.hostname ? t('admin.live.events.fromHostname', { hostname: event.hostname }) : undefined,
     event.accountEmail ? t('admin.live.events.by', { account: event.accountEmail }) : undefined,
+    event.udp ? udpSummary(t, event.udp, locale) : undefined,
   ]
     .filter(Boolean)
     .join(t('format.separator'));
+}
+
+/** The host of an event with its port or port range («192.168.1.20 · Ports 5000–5003»). */
+function targetOfEvent(t: TFunction, event: LiveEvent): string | undefined {
+  if (event.host === undefined || event.port === undefined) return event.host;
+  return event.portTo !== undefined && event.portTo !== event.port
+    ? t('admin.live.events.targetRange', { host: event.host, from: event.port, to: event.portTo })
+    : t('admin.live.events.target', { host: event.host, port: event.port });
+}
+
+/** All datagrams a UDP or RTP receive dropped: flood, foreign sender, invalid (4.10). */
+export const udpDropped = (udp: LiveUdpCounters) =>
+  udp.floodDropped + udp.foreignDropped + udp.invalidDropped;
+
+/** The counters of an ended UDP or RTP receive in one line of the log, numbers only. */
+export function udpSummary(t: TFunction, udp: LiveUdpCounters, locale: string): string {
+  const number = new Intl.NumberFormat(locale);
+  return t('admin.live.events.udp', {
+    datagrams: number.format(udp.datagrams),
+    lost: number.format(udp.lost),
+    dropped: number.format(udpDropped(udp)),
+  });
 }
 
 /** «2 SRF zwei»: the number before the name, as the zap list shows it. */

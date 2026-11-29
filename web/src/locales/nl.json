@@ -3101,6 +3101,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "zonder geluid: geen afscherming voor de conversie"
+        },
+        "udp": {
+          "title": "Ontvangst via UDP",
+          "datagrams": "Datagrammen ontvangen",
+          "loss": "Verlies",
+          "lossValue": "{{lost}} ontbreken in de RTP-reeks ({{percent}}) · {{late}} te laat of dubbel",
+          "lossNone": "niet meetbaar: UDP zonder RTP heeft geen volgnummers",
+          "dropped": "Verworpen",
+          "droppedValue": "overspoeling {{flood}} · vreemde afzender {{foreign}} · ongeldig {{invalid}}",
+          "buffer": "Ontvangstbuffer verkregen",
+          "bufferValue": "{{granted}} van {{asked}}",
+          "bufferLimited": "beperkt door net.core.rmem_max van de host; bij pieken gaan pakketten verloren"
         }
       },
       "diagnostics": {
@@ -3204,7 +3216,10 @@
           "net_target_revoked": "vast doel ingetrokken"
         },
         "target": "{{host}} · poort {{port}}",
-        "by": "door {{account}}"
+        "by": "door {{account}}",
+        "targetRange": "{{host}} · poorten {{from}}–{{to}}",
+        "fromHostname": "via {{hostname}}",
+        "udp": "datagrammen {{datagrams}} · verloren {{lost}} · verworpen {{dropped}}"
       },
       "netTargets": {
         "step": "2a · Vaste doelen in het thuisnetwerk",

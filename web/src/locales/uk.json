@@ -3315,6 +3315,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "без звуку: немає ізоляції для перетворення"
+        },
+        "udp": {
+          "title": "Приймання через UDP",
+          "datagrams": "Отримано датаграм",
+          "loss": "Втрати",
+          "lossValue": "{{lost}} бракує в послідовності RTP ({{percent}}) · {{late}} із запізненням або повторно",
+          "lossNone": "не вимірюється: UDP без RTP не має порядкових номерів",
+          "dropped": "Відкинуто",
+          "droppedValue": "флуд {{flood}} · чужий відправник {{foreign}} · недійсні {{invalid}}",
+          "buffer": "Отримано буфер приймання",
+          "bufferValue": "{{granted}} з {{asked}}",
+          "bufferLimited": "обмежено параметром net.core.rmem_max хоста; під час пікових навантажень пакети губляться"
         }
       },
       "diagnostics": {
@@ -3428,7 +3440,10 @@
           "net_target_revoked": "фіксовану ціль відкликано"
         },
         "target": "{{host}} · порт {{port}}",
-        "by": "акаунт: {{account}}"
+        "by": "акаунт: {{account}}",
+        "targetRange": "{{host}} · порти {{from}}–{{to}}",
+        "fromHostname": "з {{hostname}}",
+        "udp": "датаграми {{datagrams}} · втрачено {{lost}} · відкинуто {{dropped}}"
       },
       "netTargets": {
         "step": "2a · Фіксовані цілі в домашній мережі",
