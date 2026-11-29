@@ -77,6 +77,8 @@ func TestMigration00091LiveNetTargets(t *testing.T) {
 		insert + `(1, 4, '192.168.1.20', 32, 9981, 9981, NULL, 1, 10, NULL)`,
 		insert + `(1, 4, '10.0.0.5', 32, 5000, 5000, 'tuner.example.invalid', 2, 10, NULL)`,
 		insert + `(1, 6, 'fd00::20', 128, 9981, 9981, NULL, 1, 10, NULL)`,
+		// A short IPv6 address (review of stage H, C5).
+		insert + `(1, 6, 'fd::5', 128, 9981, 9981, NULL, 1, 10, NULL)`,
 		// A /28 and 16 ports only with the second confirmation (AK-L-352 (b)).
 		insert + `(1, 4, '192.168.1.16', 28, 9981, 9981, NULL, 1, 10, 11)`,
 		insert + `(1, 4, '192.168.1.21', 32, 5000, 5015, NULL, 1, 10, 11)`,
@@ -105,7 +107,7 @@ func TestMigration00091LiveNetTargets(t *testing.T) {
 		"an unknown family":            insert + `(1, 5, '192.168.1.20', 32, 9981, 9981, NULL, 1, 10, NULL)`,
 		"an IPv6 address as family 4":  insert + `(1, 4, 'fd00::20', 32, 9981, 9981, NULL, 1, 10, NULL)`,
 		"an IPv4 address as family 6":  insert + `(1, 6, '192.168.1.20', 128, 9981, 9981, NULL, 1, 10, NULL)`,
-		"a too short address":          insert + `(1, 4, '1.2.3', 32, 9981, 9981, NULL, 1, 10, NULL)`,
+		"a too short address":          insert + `(1, 4, '1', 32, 9981, 9981, NULL, 1, 10, NULL)`,
 		"a too long address":           insert + `(1, 6, '` + strings.Repeat("f", 37) + `::1', 128, 9981, 9981, NULL, 1, 10, NULL)`,
 		"port 0":                       insert + `(1, 4, '192.168.1.20', 32, 0, 0, NULL, 1, 10, NULL)`,
 		"a port above 65535":           insert + `(1, 4, '192.168.1.20', 32, 65536, 65536, NULL, 1, 10, NULL)`,
@@ -130,7 +132,7 @@ func TestMigration00091LiveNetTargets(t *testing.T) {
 	mustExec(t, w, `DELETE FROM live_sources WHERE id = 2`)
 	for query, want := range map[string]int64{
 		`SELECT count(*) FROM live_net_targets WHERE address = '10.0.0.5' AND confirmed_by IS NULL`: 1,
-		`SELECT count(*) FROM live_net_targets WHERE source_id = 1`:                                 7,
+		`SELECT count(*) FROM live_net_targets WHERE source_id = 1`:                                 8,
 		`SELECT count(*) FROM live_net_targets WHERE source_id = 2`:                                 0,
 		`SELECT count(*) FROM pragma_foreign_key_check`:                                             0,
 	} {
