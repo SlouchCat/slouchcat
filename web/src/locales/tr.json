@@ -3307,14 +3307,15 @@
           "public": "Genel adres: izin gerektirmez.",
           "unknown": "İzin verilemez ({{code}}).",
           "reserved": "Ayrılmış adres (örneğin 240.0.0.0/4 veya bir IPv6 geçiş aralığı): asla izin verilmez.",
-          "multicast": "Multicast denetim grubu (224.0.0.0/24, ff02::/16) veya yalnızca kısmen gruplardan oluşan bir ağ: asla izin verilmez.",
-          "invalid": "Geçerli bir hedef değil: adresi, ağı ve bağlantı noktalarını kontrol edin."
+          "multicast": "Asla izin verilmez: bir multicast denetim grubu (224.0.0.0/24, ff02::/16), yalnızca kısmen gruplardan oluşan bir ağ veya HTTP üzerinden alınan bir grup. Multicast yalnızca UDP veya RTP üzerinden alımla çalışır.",
+          "invalid": "Geçerli bir hedef değil: adresi, ağı ve bağlantı noktalarını kontrol edin.",
+          "privileged_port": "1024’ün altındaki bağlantı noktası: UDP veya RTP üzerinden alım için asla izin verilmez."
         },
         "errors": {
           "unresolvable": "Ana makine adı çözümlenemiyor.",
           "tooWide": "Çok büyük: en fazla 16 adres (IPv4 için /28, IPv6 için /124) ve 16 bağlantı noktası.",
           "tooMany": "Kaynak başına en fazla 16 hedef.",
-          "confirmToken": "Onayın süresi doldu veya artık çözümlemeyle eşleşmiyor. Hedefi yeniden kontrol edin.",
+          "confirmToken": "Onayın süresi doldu, başka bir kaynağa ait veya artık çözümlemeyle eşleşmiyor. Hedefi yeniden kontrol edin.",
           "wideConfirm": "Ağ veya aralık için ikinci onay eksik.",
           "hostInvalid": "Bu bir adres veya ana makine adı değil. Şema, bağlantı noktası ve yol olmadan girin, örneğin 192.168.1.20.",
           "invalidTarget": "Ağ veya bağlantı noktaları geçersiz. Bir ağ ilk adresinden başlar, örneğin 192.168.1.16/28; bir aralık küçükten büyüğe gider.",
@@ -3322,7 +3323,9 @@
           "duplicate": "Bu hedef zaten listede.",
           "staleTarget": "Kaydedilmiş bir hedef artık yok. Sayfayı yeniden yükleyin ve listeyi kontrol edin.",
           "interface": "Bu arabirim (artık) yok. Listeden bir arabirim seçin.",
-          "badUrl": "Geçersiz adres. UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler."
+          "badUrl": "Geçersiz adres. UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
+          "protocol": "Slouchcat’in hedefe nasıl ulaşacağını seçin: HTTP üzerinden çekme veya UDP ya da RTP üzerinden alım.",
+          "privilegedPort": "UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler."
         },
         "toStep": "2. adıma dön: hedefi onayla",
         "open": "Ev ağındaki hedefleri aç",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} kanal",
         "udpTitle": "Ev ağındaki bir cihaz bu kanal için sahte yayın gönderebilir",
         "multicastMissingBody": "Multicast için konteynerin ana makinenin ağına (ek dosya compose.live-hostnet.yaml) veya kendi ağına ihtiyacı vardır. Kurulum kılavuzu her ikisini de gösterir.",
-        "guide": "Kurulum kılavuzu: ev ağından Canlı TV"
+        "guide": "Kurulum kılavuzu: ev ağından Canlı TV",
+        "protocol": {
+          "label": "Slouchcat hedefe nasıl ulaşır?",
+          "help": "Bir hedef tam olarak tek bir yönteme izin verir. İkisine de ihtiyaç duyan bir cihaz iki hedef alır.",
+          "tcp": "HTTP veya HTTPS üzerinden çekme (kanal listesi, bir cihazdan yayın)",
+          "udp": "UDP veya RTP üzerinden alım (multicast, ev ağında yayın yapan cihaz)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

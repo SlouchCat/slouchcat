@@ -52,7 +52,13 @@ async function tooWide(route: Route) {
 }
 
 /** The resolution of `resolveLiveNetTarget` for the request body of a stub call. */
-function resolve(body: { host: string; prefixLength?: number; portFrom: number; portTo?: number }) {
+function resolve(body: {
+  host: string;
+  protocol: string;
+  prefixLength?: number;
+  portFrom: number;
+  portTo?: number;
+}) {
   return resolution(body.host, body);
 }
 
@@ -65,6 +71,7 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
       const body = route.request().postDataJSON() as Parameters<typeof resolve>[0];
       if (body.host === '127.0.0.1')
         return {
+          protocol: body.protocol,
           host: '127.0.0.1',
           hostname: false,
           addresses: [],
@@ -103,6 +110,16 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
     page.getByRole('heading', { level: 3, name: '2a · Feste Ziele im Heimnetz' }),
   ).toBeVisible();
   await expect(page.getByText('Keine Ziele im Heimnetz.')).toBeVisible();
+  // The protocol follows the UDP address: «Empfang über UDP oder RTP»; ↑/↓ change it.
+  const receive = page.getByRole('radio', { name: /Empfang über UDP oder RTP/ });
+  const fetch = page.getByRole('radio', { name: /Abruf über HTTP oder HTTPS/ });
+  await expect(receive).toBeChecked();
+  await receive.focus();
+  await expectVisibleFocus(page);
+  await page.keyboard.press('ArrowUp');
+  await expect(fetch).toBeChecked();
+  await page.keyboard.press('ArrowDown');
+  await expect(receive).toBeChecked();
 
   // Loopback is never confirmable, with its reason; nothing to take (12 4.4).
   const target = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
@@ -126,7 +143,9 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
   await expect(net).toHaveAccessibleDescription(/Zu gross: höchstens 16 Adressen/);
   await net.fill('239.10.0.0/28');
   await net.press('Enter');
-  await expect(page.getByText('239.10.0.0/28 · Port 5000', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('UDP/RTP · 239.10.0.0/28 · Port 5000', { exact: true }),
+  ).toBeVisible();
   const take = page.getByRole('button', { name: 'Als Ziel übernehmen' });
   await expect(take).toBeDisabled();
   const wide = page.getByRole('checkbox', { name: /Ich gebe 16 Adressen und 1 Port frei/ });
@@ -193,21 +212,27 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
     listenInterface: 'eth0',
     localTargets: [
       {
+        protocol: 'udp',
         address: '239.10.0.0',
         prefixLength: 28,
         portFrom: 5000,
         confirmToken: 'token-239.10.0.0',
         wideConfirm: '16,1',
       },
-      { address: '239.10.0.2', portFrom: 5000, confirmToken: 'token-239.10.0.2' },
+      {
+        protocol: 'udp',
+        address: '239.10.0.2',
+        portFrom: 5000,
+        confirmToken: 'token-239.10.0.2',
+      },
     ],
   });
   const resolved = calls.filter((call) => call.url === '/net-targets/resolve');
   expect(resolved.map((call) => call.body)).toEqual([
-    { host: '127.0.0.1', portFrom: 8096 },
-    { host: '192.168.1.0', portFrom: 5000, prefixLength: 24 },
-    { host: '239.10.0.0', portFrom: 5000, prefixLength: 28 },
-    { host: '239.10.0.2', portFrom: 5000 },
+    { host: '127.0.0.1', portFrom: 8096, protocol: 'udp' },
+    { host: '192.168.1.0', portFrom: 5000, prefixLength: 24, protocol: 'udp' },
+    { host: '239.10.0.0', portFrom: 5000, prefixLength: 28, protocol: 'udp' },
+    { host: '239.10.0.2', portFrom: 5000, protocol: 'udp' },
   ]);
   // «Zurück»: the targets are still there.
   await page.getByRole('button', { name: 'Zurück' }).press('Enter');
@@ -260,6 +285,7 @@ test('«Quelle hinzufügen»: the test names a typed address in the home network
   await expect(target).toBeFocused();
   await expect(target).toHaveValue('192.168.1.20');
   await expect(page.getByRole('textbox', { name: 'Port', exact: true })).toHaveValue('9981');
+  await expect(page.getByRole('radio', { name: /Abruf über HTTP oder HTTPS/ })).toBeChecked();
   // Checklist (3): the hint of the network for multicast stands in 2a.
   await expect(
     page.getByText('Vermutlich fehlt das Netz für Multicast. Siehe Installationsanleitung.'),
@@ -269,9 +295,11 @@ test('«Quelle hinzufügen»: the test names a typed address in the home network
   // The list comes from this target, not from the internet: no sentence about a provider.
   await expect(page.getByRole('checkbox', { name: /Mit dieser Freigabe/ })).toBeVisible();
   await expect(page.getByText(/Der Anbieter dieser Liste/)).toHaveCount(0);
+  // An http address needs «Abruf über HTTP»; a new source sends no sourceId.
   expect(calls.filter((call) => call.url === '/net-targets/resolve').at(-1)?.body).toEqual({
     host: '192.168.1.20',
     portFrom: 9981,
+    protocol: 'tcp',
   });
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
@@ -320,7 +348,7 @@ test('«Quelle ändern»: a changed resolution asks again, revoking asks with th
     'Adresse geändert',
   );
   await nas
-    .getByRole('button', { name: 'Neue Adresse für 192.168.1.20 · Port 8080 bestätigen' })
+    .getByRole('button', { name: 'Neue Adresse für HTTP · 192.168.1.20 · Port 8080 bestätigen' })
     .press('Enter');
   await expect(page.getByText(/nas\.example\.invalid aufgelöst/)).toBeVisible();
   await page.getByRole('button', { name: 'Neue Adresse übernehmen' }).press('Enter');
@@ -330,7 +358,9 @@ test('«Quelle ändern»: a changed resolution asks again, revoking asks with th
   await expect(list.getByRole('listitem').filter({ hasText: '192.168.1.20' })).toHaveCount(0);
 
   // Revoke the multicast group; the list comes from the internet: the provider sentence stands.
-  await page.getByRole('button', { name: 'Ziel 239.10.0.1 · Port 5000 entziehen' }).press('Enter');
+  await page
+    .getByRole('button', { name: 'Ziel UDP/RTP · 239.10.0.1 · Port 5000 entziehen' })
+    .press('Enter');
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(
     page.getByText(/Der Anbieter dieser Liste kann die freigegebenen Ziele/),
@@ -348,16 +378,32 @@ test('«Quelle ändern»: a changed resolution asks again, revoking asks with th
   await save.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('alertdialog', { name: '2 feste Ziele entziehen?' });
-  await expect(dialog).toContainText('192.168.1.20 · Port 8080, 239.10.0.1 · Port 5000');
+  await expect(dialog).toContainText(
+    'HTTP · 192.168.1.20 · Port 8080, UDP/RTP · 239.10.0.1 · Port 5000',
+  );
   await expect(dialog).toContainText('Gerade schauen 2 Zuschauer über diese Quelle.');
   await expectFocusOn(page, dialog.getByRole('button', { name: 'Entziehen' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('«Heimnetz Beispiel» ist gespeichert.')).toBeVisible();
+  // Every resolution of a stored source names it: its token holds for this source only.
+  const checks = calls.filter((call) => call.url === '/net-targets/resolve');
+  expect(checks.length).toBeGreaterThanOrEqual(2);
+  for (const check of checks)
+    expect(check.body).toMatchObject({
+      host: 'nas.example.invalid',
+      protocol: 'tcp',
+      sourceId: 4,
+    });
   const patch = calls.find((call) => call.method === 'PATCH');
   expect(patch?.url).toBe('/sources/4?confirm=2');
   expect(patch?.body).toEqual({
     localTargets: [
-      { address: '192.168.1.21', portFrom: 8080, confirmToken: 'token-nas.example.invalid' },
+      {
+        protocol: 'tcp',
+        address: '192.168.1.21',
+        portFrom: 8080,
+        confirmToken: 'token-nas.example.invalid',
+      },
     ],
   });
   await resetFocus(page);
@@ -393,7 +439,7 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
   await page.goto('/admin/live/sources');
   const table = page.getByRole('table', { name: 'Quellen von Live-TV' });
   const home = table.getByRole('row', { name: /Heimnetz Beispiel/ });
-  await expect(home).toContainText('2 feste Ziele im Heimnetz');
+  await expect(home).toContainText('2 feste Ziele im Heimnetz · HTTP, UDP/RTP');
   await expect(table.getByRole('row', { name: /Kabel Beispiel/ })).not.toContainText('feste Ziele');
 
   // The fold-out: the targets, the interface and the summary rows (checklist (2)): per network

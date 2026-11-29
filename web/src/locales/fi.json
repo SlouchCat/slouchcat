@@ -3307,14 +3307,15 @@
           "public": "Julkinen osoite: se ei tarvitse lupaa.",
           "unknown": "Ei sallittavissa ({{code}}).",
           "reserved": "Varattu osoite (esimerkiksi 240.0.0.0/4 tai IPv6:n siirtymäalue): ei koskaan sallittavissa.",
-          "multicast": "Multicastin ohjausryhmä (224.0.0.0/24, ff02::/16) tai verkko, joka koostuu vain osittain ryhmistä: ei koskaan sallittavissa.",
-          "invalid": "Ei kelvollinen kohde: tarkista osoite, verkko ja portit."
+          "multicast": "Ei koskaan sallittavissa: multicastin ohjausryhmä (224.0.0.0/24, ff02::/16), verkko, joka koostuu vain osittain ryhmistä, tai ryhmä, jota haetaan HTTP:llä. Multicast toimii vain vastaanotettaessa UDP:llä tai RTP:llä.",
+          "invalid": "Ei kelvollinen kohde: tarkista osoite, verkko ja portit.",
+          "privileged_port": "Portti alle 1024: ei koskaan sallittavissa UDP- tai RTP-vastaanotossa."
         },
         "errors": {
           "unresolvable": "Isäntänimeä ei voi selvittää.",
           "tooWide": "Liian suuri: enintään 16 osoitetta (IPv4:ssä /28, IPv6:ssa /124) ja 16 porttia.",
           "tooMany": "Enintään 16 kohdetta lähdettä kohden.",
-          "confirmToken": "Vahvistus on vanhentunut tai ei enää vastaa selvityksen tulosta. Tarkista kohde uudelleen.",
+          "confirmToken": "Vahvistus on vanhentunut, kuuluu toiseen lähteeseen tai ei enää vastaa selvityksen tulosta. Tarkista kohde uudelleen.",
           "wideConfirm": "Verkon tai alueen toinen vahvistus puuttuu.",
           "hostInvalid": "Tämä ei ole osoite eikä isäntänimi. Anna se ilman skeemaa, porttia ja polkua, esimerkiksi 192.168.1.20.",
           "invalidTarget": "Verkko tai portit ovat virheellisiä. Verkko alkaa ensimmäisestä osoitteestaan, esimerkiksi 192.168.1.16/28; alue etenee pienemmästä suurempaan.",
@@ -3322,7 +3323,9 @@
           "duplicate": "Tämä kohde on jo listassa.",
           "staleTarget": "Tallennettua kohdetta ei enää ole. Lataa sivu uudelleen ja tarkista lista.",
           "interface": "Tätä liitäntää ei ole (enää). Valitse liitäntä listasta.",
-          "badUrl": "Virheellinen osoite. UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen."
+          "badUrl": "Virheellinen osoite. UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen.",
+          "protocol": "Valitse, miten Slouchcat tavoittaa kohteen: haku HTTP:llä tai vastaanotto UDP:llä tai RTP:llä.",
+          "privilegedPort": "UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen."
         },
         "toStep": "Takaisin vaiheeseen 2: vahvista kohde",
         "open": "Avaa kotiverkon kohteet",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} kanavaa",
         "udpTitle": "Kotiverkon laite voi väärentää tämän kanavan",
         "multicastMissingBody": "Multicastia varten kontti tarvitsee isäntäkoneen verkon (lisätiedosto compose.live-hostnet.yaml) tai oman verkon. Asennusohje näyttää molemmat.",
-        "guide": "Asennusohje: Live-TV kotiverkosta"
+        "guide": "Asennusohje: Live-TV kotiverkosta",
+        "protocol": {
+          "label": "Miten Slouchcat tavoittaa kohteen?",
+          "help": "Kohde sallii täsmälleen yhden tavan. Laite, joka tarvitsee molemmat, saa kaksi kohdetta.",
+          "tcp": "Haku HTTP:llä tai HTTPS:llä (kanavalista, lähetysvirta laitteelta)",
+          "udp": "Vastaanotto UDP:llä tai RTP:llä (multicast, kotiverkossa lähettävä laite)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

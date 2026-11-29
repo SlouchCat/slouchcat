@@ -3307,14 +3307,15 @@
           "public": "Offentlig adresse: Den kræver ingen tilladelse.",
           "unknown": "Tillades ikke ({{code}}).",
           "reserved": "Reserveret adresse (for eksempel 240.0.0.0/4 eller et overgangsområde for IPv6): tillades aldrig.",
-          "multicast": "Kontrolgruppe til multicast (224.0.0.0/24, ff02::/16) eller et netværk, der kun delvist består af grupper: tillades aldrig.",
-          "invalid": "Ikke et gyldigt mål: Kontrollér adresse, netværk og porte."
+          "multicast": "Tillades ikke: en kontrolgruppe til multicast (224.0.0.0/24, ff02::/16), et netværk, der kun delvist består af grupper, eller en gruppe, der hentes via HTTP. Multicast virker kun med modtagelse via UDP eller RTP.",
+          "invalid": "Ikke et gyldigt mål: Kontrollér adresse, netværk og porte.",
+          "privileged_port": "Port under 1024: tillades aldrig til modtagelse via UDP eller RTP."
         },
         "errors": {
           "unresolvable": "Værtsnavnet kan ikke slås op.",
           "tooWide": "For stort: højst 16 adresser (/28 for IPv4, /124 for IPv6) og 16 porte.",
           "tooMany": "Højst 16 mål pr. kilde.",
-          "confirmToken": "Bekræftelsen er udløbet eller passer ikke længere til opslaget. Kontrollér målet igen.",
+          "confirmToken": "Bekræftelsen er udløbet, hører til en anden kilde eller passer ikke længere til opslaget. Kontrollér målet igen.",
           "wideConfirm": "Den anden bekræftelse for netværket eller området mangler.",
           "hostInvalid": "Dette er hverken en adresse eller et værtsnavn. Angiv den uden skema, port og sti, for eksempel 192.168.1.20.",
           "invalidTarget": "Netværket eller portene er ugyldige. Et netværk begynder ved sin første adresse, for eksempel 192.168.1.16/28; et område går fra lavt til højt.",
@@ -3322,7 +3323,9 @@
           "duplicate": "Dette mål står allerede på listen.",
           "staleTarget": "Et gemt mål findes ikke længere. Genindlæs siden, og kontrollér listen.",
           "interface": "Dette interface findes ikke (længere). Vælg et fra listen.",
-          "badUrl": "Ugyldig adresse. UDP og RTP lytter kun på porte fra 1024."
+          "badUrl": "Ugyldig adresse. UDP og RTP lytter kun på porte fra 1024.",
+          "protocol": "Vælg, hvordan Slouchcat når målet: hentning via HTTP eller modtagelse via UDP eller RTP.",
+          "privilegedPort": "UDP og RTP lytter kun på porte fra 1024."
         },
         "toStep": "Tilbage til trin 2: bekræft mål",
         "open": "Åbn mål på hjemmenetværket",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} kanaler",
         "udpTitle": "En enhed på hjemmenetværket kan forfalske denne kanal",
         "multicastMissingBody": "Til multicast skal containeren bruge værtens netværk (tillægsfilen compose.live-hostnet.yaml) eller sit eget netværk. Installationsvejledningen viser begge dele.",
-        "guide": "Installationsvejledning: Live-tv fra hjemmenetværket"
+        "guide": "Installationsvejledning: Live-tv fra hjemmenetværket",
+        "protocol": {
+          "label": "Hvordan når Slouchcat målet?",
+          "help": "Et mål tillader præcis én måde. En enhed, der har brug for begge, får to mål.",
+          "tcp": "Hentning via HTTP eller HTTPS (kanalliste, stream fra en enhed)",
+          "udp": "Modtagelse via UDP eller RTP (multicast, sendende enhed på hjemmenetværket)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

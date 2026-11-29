@@ -3541,14 +3541,15 @@
           "public": "Veřejná adresa: nepotřebuje povolení.",
           "unknown": "Nelze povolit ({{code}}).",
           "reserved": "Rezervovaná adresa (například 240.0.0.0/4 nebo přechodový rozsah pro IPv6): nikdy nelze povolit.",
-          "multicast": "Řídicí skupina pro multicast (224.0.0.0/24, ff02::/16) nebo síť, která se jen zčásti skládá ze skupin: nikdy nelze povolit.",
-          "invalid": "Neplatný cíl: zkontrolujte adresu, síť a porty."
+          "multicast": "Nikdy nelze povolit: řídicí skupinu pro multicast (224.0.0.0/24, ff02::/16), síť, která se jen zčásti skládá ze skupin, ani skupinu stahovanou přes HTTP. Multicast funguje jen s příjmem přes UDP nebo RTP.",
+          "invalid": "Neplatný cíl: zkontrolujte adresu, síť a porty.",
+          "privileged_port": "Port pod 1024: pro příjem přes UDP nebo RTP nikdy nelze povolit."
         },
         "errors": {
           "unresolvable": "Název hostitele nelze přeložit.",
           "tooWide": "Příliš velké: nejvýše 16 adres (/28 u IPv4, /124 u IPv6) a 16 portů.",
           "tooMany": "Nejvýše 16 cílů na zdroj.",
-          "confirmToken": "Potvrzení vypršelo nebo už neodpovídá překladu. Zkontrolujte cíl znovu.",
+          "confirmToken": "Potvrzení vypršelo, patří k jinému zdroji nebo už neodpovídá překladu. Zkontrolujte cíl znovu.",
           "wideConfirm": "Chybí druhé potvrzení pro síť nebo rozsah.",
           "hostInvalid": "Toto není adresa ani název hostitele. Zadejte ji bez schématu, portu a cesty, například 192.168.1.20.",
           "invalidTarget": "Síť nebo porty jsou neplatné. Síť začíná svou první adresou, například 192.168.1.16/28; rozsah jde od nižšího k vyššímu.",
@@ -3556,7 +3557,9 @@
           "duplicate": "Tento cíl už v seznamu je.",
           "staleTarget": "Uložený cíl už neexistuje. Načtěte stránku znovu a zkontrolujte seznam.",
           "interface": "Toto rozhraní (už) neexistuje. Vyberte jedno ze seznamu.",
-          "badUrl": "Neplatná adresa. UDP a RTP naslouchají jen na portech od 1024."
+          "badUrl": "Neplatná adresa. UDP a RTP naslouchají jen na portech od 1024.",
+          "protocol": "Vyberte, jak Slouchcat cíl osloví: stahování přes HTTP, nebo příjem přes UDP či RTP.",
+          "privilegedPort": "UDP a RTP naslouchají jen na portech od 1024."
         },
         "toStep": "Zpět na krok 2: potvrdit cíl",
         "open": "Otevřít cíle v domácí síti",
@@ -3593,7 +3596,17 @@
         "outsideEntries_other": "{{number}} kanálů",
         "udpTitle": "Zařízení v domácí síti může tento kanál podvrhnout",
         "multicastMissingBody": "Pro multicast potřebuje kontejner síť hostitele (doplňkový soubor compose.live-hostnet.yaml) nebo vlastní síť. Návod k instalaci ukazuje obojí.",
-        "guide": "Návod k instalaci: živé TV z domácí sítě"
+        "guide": "Návod k instalaci: živé TV z domácí sítě",
+        "protocol": {
+          "label": "Jak Slouchcat cíl osloví?",
+          "help": "Cíl povoluje právě jeden způsob. Zařízení, které potřebuje oba, dostane dva cíle.",
+          "tcp": "Stahování přes HTTP nebo HTTPS (seznam kanálů, stream ze zařízení)",
+          "udp": "Příjem přes UDP nebo RTP (multicast, vysílající zařízení v domácí síti)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

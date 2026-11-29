@@ -34,6 +34,8 @@ import {
   listFromInternet,
   localScheme,
   netTargetProblem,
+  protocolOfScheme,
+  protocolText,
   revokedTargets,
   TARGETS_ID,
   targetText,
@@ -344,6 +346,7 @@ function NewSource() {
                           ? {
                               host: localHint.hostname ?? localHint.address,
                               ...(localHint.port !== undefined ? { port: localHint.port } : {}),
+                              protocol: protocolOfScheme(localHint.scheme),
                             }
                           : undefined,
                       )
@@ -657,6 +660,7 @@ function EditSource({ source }: { source: LiveSource }) {
         value: {
           host: localHint.hostname ?? localHint.address,
           ...(localHint.port !== undefined ? { port: localHint.port } : {}),
+          protocol: protocolOfScheme(localHint.scheme),
         },
         key: (was?.key ?? 0) + 1,
       }));
@@ -834,7 +838,13 @@ function EditSource({ source }: { source: LiveSource }) {
         body={[
           t('admin.live.netTargets.revokeBody', {
             count: revoked.length,
-            targets: revoked.map((target) => targetText(t, target)).join(t('format.listSeparator')),
+            targets: revoked
+              .map((target) =>
+                [protocolText(t, target.protocol), targetText(t, target)].join(
+                  t('format.separator'),
+                ),
+              )
+              .join(t('format.listSeparator')),
           }),
           viewers > 0
             ? t('admin.live.netTargets.revokeRunning', { count: viewers })
@@ -908,6 +918,7 @@ function HomeNetworkFields({
         fromInternet={listFromInternet(draft.kind, hostOf(address), draft.targets)}
         showUnconfirmed={showUnconfirmed}
         prefill={prefill}
+        {...(source ? { sourceId: source.id } : {})}
         recheck={source !== undefined}
       />
       <ListenInterfaceField

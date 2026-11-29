@@ -3541,14 +3541,15 @@
           "public": "Adres publiczny: nie wymaga zezwolenia.",
           "unknown": "Niedozwolone ({{code}}).",
           "reserved": "Adres zarezerwowany (na przykład 240.0.0.0/4 lub zakres przejściowy IPv6): nigdy niedozwolony.",
-          "multicast": "Grupa sterująca multicastu (224.0.0.0/24, ff02::/16) lub sieć tylko częściowo złożona z grup: nigdy niedozwolone.",
-          "invalid": "Nieprawidłowy cel: sprawdź adres, sieć i porty."
+          "multicast": "Niedozwolone: grupa sterująca multicastu (224.0.0.0/24, ff02::/16), sieć tylko częściowo złożona z grup albo grupa pobierana przez HTTP. Multicast działa tylko z odbiorem przez UDP lub RTP.",
+          "invalid": "Nieprawidłowy cel: sprawdź adres, sieć i porty.",
+          "privileged_port": "Port poniżej 1024: nigdy niedozwolony dla odbioru przez UDP lub RTP."
         },
         "errors": {
           "unresolvable": "Nie można rozwiązać nazwy hosta.",
           "tooWide": "Za duży zakres: najwyżej 16 adresów (/28 dla IPv4, /124 dla IPv6) i 16 portów.",
           "tooMany": "Najwyżej 16 celów na źródło.",
-          "confirmToken": "Potwierdzenie wygasło lub nie pasuje już do wyniku rozwiązania nazwy. Sprawdź cel ponownie.",
+          "confirmToken": "Potwierdzenie wygasło, należy do innego źródła lub nie pasuje już do wyniku rozwiązania nazwy. Sprawdź cel ponownie.",
           "wideConfirm": "Brakuje drugiego potwierdzenia dla sieci lub zakresu.",
           "hostInvalid": "To nie jest ani adres, ani nazwa hosta. Wpisz go bez schematu, portu i ścieżki, na przykład 192.168.1.20.",
           "invalidTarget": "Sieć lub porty są nieprawidłowe. Sieć zaczyna się od swojego pierwszego adresu, na przykład 192.168.1.16/28; zakres biegnie od mniejszej do większej wartości.",
@@ -3556,7 +3557,9 @@
           "duplicate": "Ten cel jest już na liście.",
           "staleTarget": "Zapisany cel już nie istnieje. Odśwież stronę i sprawdź listę.",
           "interface": "Ten interfejs nie istnieje (albo już nie istnieje). Wybierz interfejs z listy.",
-          "badUrl": "Nieprawidłowy adres. UDP i RTP nasłuchują tylko na portach od 1024."
+          "badUrl": "Nieprawidłowy adres. UDP i RTP nasłuchują tylko na portach od 1024.",
+          "protocol": "Wybierz, jak Slouchcat łączy się z celem: pobieranie przez HTTP albo odbiór przez UDP lub RTP.",
+          "privilegedPort": "UDP i RTP nasłuchują tylko na portach od 1024."
         },
         "toStep": "Wróć do kroku 2: potwierdź cel",
         "open": "Otwórz cele w sieci domowej",
@@ -3593,7 +3596,17 @@
         "outsideEntries_other": "{{number}} kanału",
         "udpTitle": "Urządzenie w sieci domowej może podrobić ten kanał",
         "multicastMissingBody": "Dla multicastu kontener potrzebuje sieci hosta (dodatkowy plik compose.live-hostnet.yaml) albo własnej sieci. Instrukcja instalacji opisuje oba warianty.",
-        "guide": "Instrukcja instalacji: telewizja na żywo z sieci domowej"
+        "guide": "Instrukcja instalacji: telewizja na żywo z sieci domowej",
+        "protocol": {
+          "label": "Jak Slouchcat łączy się z celem?",
+          "help": "Cel zezwala dokładnie na jeden sposób. Urządzenie, które potrzebuje obu, dostaje dwa cele.",
+          "tcp": "Pobieranie przez HTTP lub HTTPS (lista kanałów, strumień z urządzenia)",
+          "udp": "Odbiór przez UDP lub RTP (multicast, urządzenie nadające w sieci domowej)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

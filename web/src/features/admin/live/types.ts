@@ -48,6 +48,7 @@ export type LiveLocalHint = Schemas['LiveLocalHint'];
 export type LiveNetwork = Schemas['LiveNetwork'];
 export type LiveNetInterface = Schemas['LiveNetInterface'];
 export type LiveUdpCounters = Schemas['LiveUdpCounters'];
+export type LiveNetProtocol = Schemas['LiveNetProtocol'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

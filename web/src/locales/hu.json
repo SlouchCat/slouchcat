@@ -3307,14 +3307,15 @@
           "public": "Nyilvános cím: nincs szüksége engedélyre.",
           "unknown": "Nem engedélyezhető ({{code}}).",
           "reserved": "Fenntartott cím (például 240.0.0.0/4 vagy egy IPv6-os átmeneti tartomány): soha nem engedélyezhető.",
-          "multicast": "Multicast vezérlőcsoport (224.0.0.0/24, ff02::/16) vagy csak részben csoportokból álló hálózat: soha nem engedélyezhető.",
-          "invalid": "Nem érvényes cél: ellenőrizze a címet, a hálózatot és a portokat."
+          "multicast": "Soha nem engedélyezhető: multicast vezérlőcsoport (224.0.0.0/24, ff02::/16), csak részben csoportokból álló hálózat, vagy HTTP-n keresztül lekért csoport. A multicast csak UDP-n vagy RTP-n keresztüli vétellel működik.",
+          "invalid": "Nem érvényes cél: ellenőrizze a címet, a hálózatot és a portokat.",
+          "privileged_port": "1024 alatti port: UDP-n vagy RTP-n keresztüli vételhez soha nem engedélyezhető."
         },
         "errors": {
           "unresolvable": "A gazdagépnév nem oldható fel.",
           "tooWide": "Túl nagy: legfeljebb 16 cím (IPv4 esetén /28, IPv6 esetén /124) és 16 port.",
           "tooMany": "Legfeljebb 16 cél forrásonként.",
-          "confirmToken": "A megerősítés lejárt, vagy már nem egyezik a feloldással. Ellenőrizze újra a célt.",
+          "confirmToken": "A megerősítés lejárt, egy másik forráshoz tartozik, vagy már nem egyezik a feloldással. Ellenőrizze újra a célt.",
           "wideConfirm": "Hiányzik a hálózat vagy a tartomány második megerősítése.",
           "hostInvalid": "Ez sem nem cím, sem nem gazdagépnév. Séma, port és útvonal nélkül adja meg, például 192.168.1.20.",
           "invalidTarget": "A hálózat vagy a portok érvénytelenek. A hálózat az első címénél kezdődik, például 192.168.1.16/28; a tartomány kisebbtől nagyobb felé halad.",
@@ -3322,7 +3323,9 @@
           "duplicate": "Ez a cél már szerepel a listában.",
           "staleTarget": "Egy mentett cél már nem létezik. Töltse be újra az oldalt, és ellenőrizze a listát.",
           "interface": "Ez az interfész (már) nem létezik. Válasszon egyet a listából.",
-          "badUrl": "Érvénytelen cím. Az UDP és az RTP csak 1024-től kezdődő portokon figyel."
+          "badUrl": "Érvénytelen cím. Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
+          "protocol": "Válassza ki, hogyan éri el a Slouchcat a célt: lekérés HTTP-n keresztül vagy vétel UDP-n vagy RTP-n keresztül.",
+          "privilegedPort": "Az UDP és az RTP csak 1024-től kezdődő portokon figyel."
         },
         "toStep": "Vissza a 2. lépéshez: cél megerősítése",
         "open": "Otthoni hálózati célok megnyitása",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} csatorna",
         "udpTitle": "Az otthoni hálózat egy eszköze meghamisíthatja ezt a csatornát",
         "multicastMissingBody": "Multicasthoz a konténernek a gazdagép hálózatára (compose.live-hostnet.yaml kiegészítő fájl) vagy saját hálózatra van szüksége. A telepítési útmutató mindkettőt bemutatja.",
-        "guide": "Telepítési útmutató: élő TV az otthoni hálózatból"
+        "guide": "Telepítési útmutató: élő TV az otthoni hálózatból",
+        "protocol": {
+          "label": "Hogyan éri el a Slouchcat a célt?",
+          "help": "Egy cél pontosan egy módot enged. Ha egy eszköznek mindkettő kell, két célt kap.",
+          "tcp": "Lekérés HTTP-n vagy HTTPS-en keresztül (csatornalista, stream egy eszközről)",
+          "udp": "Vétel UDP-n vagy RTP-n keresztül (multicast, sugárzó eszköz az otthoni hálózatban)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

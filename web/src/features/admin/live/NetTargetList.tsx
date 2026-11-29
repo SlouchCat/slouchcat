@@ -2,7 +2,7 @@ import { useMutation, useQueries } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Chip, Notice, SelectField, Text, TextLink } from '@/ui';
-import { AriaButton, CheckboxGroup, TextField } from '@/ui/aria';
+import { AriaButton, CheckboxGroup, RadioGroup, TextField } from '@/ui/aria';
 import {
   MAX_SPAN,
   MAX_TARGETS,
@@ -13,6 +13,8 @@ import {
   NET_GUIDE,
   netTargetField,
   netTargetProblem,
+  protocolOf,
+  protocolText,
   refusalText,
   shapeOf,
   targetText,
@@ -20,6 +22,7 @@ import {
 } from './netTargets';
 import { liveAdminKeys, resolveLiveNetTarget } from './queries';
 import type {
+  LiveNetProtocol,
   LiveNetTarget,
   LiveNetTargetResolution,
   LiveNetTargetResolveRequest,
@@ -31,6 +34,8 @@ import styles from './Live.module.css';
 export interface TargetPrefill {
   host: string;
   port?: number;
+  /** The protocol the named address needs (its scheme: udp, rtp → UDP; http, https → HTTP). */
+  protocol?: LiveNetProtocol;
 }
 
 interface NetTargetListProps {
@@ -46,6 +51,8 @@ interface NetTargetListProps {
   /** «Weiter» or «Speichern» was pressed with new targets not confirmed. */
   showUnconfirmed: boolean;
   prefill?: TargetPrefill;
+  /** The stored source the targets are for: its resolutions are bound to it. */
+  sourceId?: number;
   /**
    * The stored targets resolved from a hostname are resolved again when the form opens; a changed
    * resolution marks them «Neue Adresse bestätigen» (12 4.5). Only for a stored source.
@@ -58,13 +65,18 @@ interface Entry {
   host: string;
   port: string;
   wide: boolean;
+  /** The protocol the reader chose; null follows the context (a multicast group, a UDP source). */
+  protocol: LiveNetProtocol | null;
 }
+
+/** What `parse` makes of the fields; the protocol and the source come from the list. */
+type Request = Omit<LiveNetTargetResolveRequest, 'protocol' | 'sourceId'>;
 
 const PORT = /^\d{1,5}$/;
 const RANGE = /^(\d{1,5})\s*[-–]\s*(\d{1,5})$/;
 const NETWORK = /^([^/\s]+)\/(\d{1,3})$/;
 
-type Parsed = { request: LiveNetTargetResolveRequest } | { problem: Problem };
+type Parsed = { request: Request } | { problem: Problem };
 
 /** What is wrong with the adder's fields, said at the field it belongs to. */
 type Problem =
@@ -126,6 +138,7 @@ export function NetTargetList({
   fromInternet,
   showUnconfirmed,
   prefill,
+  sourceId,
   recheck = false,
 }: NetTargetListProps) {
   const { t } = useTranslation();
@@ -134,7 +147,11 @@ export function NetTargetList({
     host: prefill?.host ?? '',
     port: prefill?.port === undefined ? '' : String(prefill.port),
     wide: false,
+    protocol: prefill?.protocol ?? null,
   }));
+  // Preselected from the context: UDP for a multicast group or a source with UDP entries.
+  const protocol: LiveNetProtocol =
+    entry.protocol ?? (udp || isMulticast(entry.host.trim().replace(/\/\d*$/, '')) ? 'udp' : 'tcp');
   const [problem, setProblem] = useState<Problem | null>(null);
   const [resolution, setResolution] = useState<LiveNetTargetResolution | null>(null);
   const [wideConfirmed, setWideConfirmed] = useState(false);
@@ -155,9 +172,14 @@ export function NetTargetList({
     setReplacing(null);
     resolve.reset();
   };
-  const check = (request?: LiveNetTargetResolveRequest) => {
-    if (request) {
-      resolve.mutate(request);
+  const bound = (request: Request, chosen: LiveNetProtocol): LiveNetTargetResolveRequest => ({
+    ...request,
+    protocol: chosen,
+    ...(sourceId !== undefined ? { sourceId } : {}),
+  });
+  const check = (again?: { request: Request; protocol: LiveNetProtocol }) => {
+    if (again) {
+      resolve.mutate(bound(again.request, again.protocol));
       return;
     }
     const parsed = parse(entry);
@@ -165,7 +187,7 @@ export function NetTargetList({
       setProblem(parsed.problem);
       return;
     }
-    resolve.mutate(parsed.request);
+    resolve.mutate(bound(parsed.request, protocol));
   };
   // Enter in a field of the adder checks the target; it does not go on to the next step.
   const onEnter = (event: { key: string; preventDefault: () => void }) => {
@@ -181,7 +203,7 @@ export function NetTargetList({
     const byHost = new Map<string, LiveNetTarget[]>();
     for (const draft of targets) {
       if (draft.kind !== 'stored' || !draft.target.hostname) continue;
-      const key = `${draft.target.hostname} ${draft.target.portFrom}-${draft.target.portTo}`;
+      const key = `${draft.target.hostname} ${draft.target.protocol} ${draft.target.portFrom}-${draft.target.portTo}`;
       byHost.set(key, [...(byHost.get(key) ?? []), draft.target]);
     }
     return [...byHost.values()];
@@ -189,11 +211,14 @@ export function NetTargetList({
   const rechecks = useQueries({
     queries: groups.map((group) => {
       const first = group[0]!;
-      const request: LiveNetTargetResolveRequest = {
-        host: first.hostname ?? first.address,
-        portFrom: first.portFrom,
-        ...(first.portTo !== first.portFrom ? { portTo: first.portTo } : {}),
-      };
+      const request = bound(
+        {
+          host: first.hostname ?? first.address,
+          portFrom: first.portFrom,
+          ...(first.portTo !== first.portFrom ? { portTo: first.portTo } : {}),
+        },
+        first.protocol,
+      );
       return {
         queryKey: [...liveAdminKeys.all, 'net-target-check', request] as const,
         queryFn: () => resolveLiveNetTarget(request),
@@ -227,12 +252,13 @@ export function NetTargetList({
         key: `new:${candidate.address}/${candidate.prefixLength}:${candidate.portFrom}-${candidate.portTo}`,
         kind: 'new' as const,
         candidate,
+        protocol: resolution.protocol,
         confirmToken: token,
         ...(hostname ? { hostname } : {}),
       })),
     ]);
     onConfirmedChange(false);
-    setEntry({ host: '', port: '', wide: false });
+    setEntry((was) => ({ host: '', port: '', wide: false, protocol: was.protocol }));
     setResolution(null);
     setReplacing(null);
     // The button that was pressed goes away with the resolution: the focus goes to the field.
@@ -247,18 +273,24 @@ export function NetTargetList({
       shape.portFrom === shape.portTo
         ? String(shape.portFrom)
         : `${shape.portFrom}-${shape.portTo}`;
-    setEntry({ host: hostname, port, wide: shape.portFrom !== shape.portTo });
+    const kept = protocolOf(draft);
+    setEntry({ host: hostname, port, wide: shape.portFrom !== shape.portTo, protocol: kept });
     setProblem(null);
     setReplacing(hostname);
     check({
-      host: hostname,
-      portFrom: shape.portFrom,
-      ...(shape.portTo !== shape.portFrom ? { portTo: shape.portTo } : {}),
+      request: {
+        host: hostname,
+        portFrom: shape.portFrom,
+        ...(shape.portTo !== shape.portFrom ? { portTo: shape.portTo } : {}),
+      },
+      protocol: kept,
     });
     hostField.current?.focus();
   };
 
-  const multicast = udp || targets.some((draft) => isMulticast(shapeOf(draft).address));
+  const multicast =
+    udp ||
+    targets.some((draft) => protocolOf(draft) === 'udp' || isMulticast(shapeOf(draft).address));
   // An error of the adder stands at its field (host or port); one of no field below the buttons.
   const remoteField = resolve.error ? netTargetField(resolve.error) : undefined;
   const remote = resolve.error ? netTargetProblem(t, resolve.error) : null;
@@ -280,7 +312,10 @@ export function NetTargetList({
         <ul className={styles.headers} aria-label={t('admin.live.netTargets.label')}>
           {targets.map((draft) => {
             const shape = shapeOf(draft);
-            const text = targetText(t, shape);
+            // The protocol first: one device may have a target for HTTP and one for UDP.
+            const text = [protocolText(t, protocolOf(draft)), targetText(t, shape)].join(
+              t('format.separator'),
+            );
             const hostname = hostnameOf(draft);
             const changed = draft.kind === 'stored' && hostname && changedHosts.has(hostname);
             return (
@@ -395,6 +430,17 @@ export function NetTargetList({
             />
           </span>
         </div>
+        <RadioGroup
+          label={t('admin.live.netTargets.protocol.label')}
+          description={t('admin.live.netTargets.protocol.help')}
+          orientation="vertical"
+          value={protocol}
+          onChange={(value) => edit({ protocol: value === 'udp' ? 'udp' : 'tcp' })}
+          options={[
+            { value: 'tcp', label: t('admin.live.netTargets.protocol.tcp') },
+            { value: 'udp', label: t('admin.live.netTargets.protocol.udp') },
+          ]}
+        />
         <span className={styles.actions}>
           <AriaButton
             icon="search"
@@ -505,7 +551,11 @@ function Resolution({
         <ul className={styles.rows} aria-label={t('admin.live.netTargets.candidates')}>
           {resolution.addresses.map((candidate) => (
             <li key={`${candidate.address}/${candidate.prefixLength}`} className={styles.row}>
-              <code>{targetText(t, candidate)}</code>
+              <code>
+                {[protocolText(t, resolution.protocol), targetText(t, candidate)].join(
+                  t('format.separator'),
+                )}
+              </code>
             </li>
           ))}
         </ul>

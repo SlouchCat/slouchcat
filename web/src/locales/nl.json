@@ -3307,14 +3307,15 @@
           "public": "Openbaar adres: hiervoor is geen toestemming nodig.",
           "unknown": "Niet toegestaan ({{code}}).",
           "reserved": "Gereserveerd adres (bijvoorbeeld 240.0.0.0/4 of een overgangsbereik voor IPv6): nooit toegestaan.",
-          "multicast": "Multicast-besturingsgroep (224.0.0.0/24, ff02::/16) of een netwerk dat maar deels uit groepen bestaat: nooit toegestaan.",
-          "invalid": "Geen geldig doel: controleer adres, netwerk en poorten."
+          "multicast": "Niet toegestaan: een multicast-besturingsgroep (224.0.0.0/24, ff02::/16), een netwerk dat maar deels uit groepen bestaat, of een groep die via HTTP wordt opgehaald. Multicast werkt alleen met ontvangst via UDP of RTP.",
+          "invalid": "Geen geldig doel: controleer adres, netwerk en poorten.",
+          "privileged_port": "Poort onder 1024: nooit toegestaan voor ontvangst via UDP of RTP."
         },
         "errors": {
           "unresolvable": "De hostnaam kan niet worden omgezet.",
           "tooWide": "Te groot: maximaal 16 adressen (/28 bij IPv4, /124 bij IPv6) en 16 poorten.",
           "tooMany": "Maximaal 16 doelen per bron.",
-          "confirmToken": "De bevestiging is verlopen of past niet meer bij de omzetting. Controleer het doel opnieuw.",
+          "confirmToken": "De bevestiging is verlopen, hoort bij een andere bron of past niet meer bij de omzetting. Controleer het doel opnieuw.",
           "wideConfirm": "De tweede bevestiging voor het netwerk of het bereik ontbreekt.",
           "hostInvalid": "Dit is geen adres en geen hostnaam. Voer het in zonder schema, poort en pad, bijvoorbeeld 192.168.1.20.",
           "invalidTarget": "Het netwerk of de poorten zijn ongeldig. Een netwerk begint bij zijn eerste adres, bijvoorbeeld 192.168.1.16/28; een bereik loopt van laag naar hoog.",
@@ -3322,7 +3323,9 @@
           "duplicate": "Dit doel staat al in de lijst.",
           "staleTarget": "Een opgeslagen doel bestaat niet meer. Laad de pagina opnieuw en controleer de lijst.",
           "interface": "Deze interface bestaat niet (meer). Kies er een uit de lijst.",
-          "badUrl": "Ongeldig adres. UDP en RTP luisteren alleen op poorten vanaf 1024."
+          "badUrl": "Ongeldig adres. UDP en RTP luisteren alleen op poorten vanaf 1024.",
+          "protocol": "Kies hoe Slouchcat het doel bereikt: ophalen via HTTP of ontvangen via UDP of RTP.",
+          "privilegedPort": "UDP en RTP luisteren alleen op poorten vanaf 1024."
         },
         "toStep": "Terug naar stap 2: doel bevestigen",
         "open": "Doelen in het thuisnetwerk openen",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} zenders",
         "udpTitle": "Een apparaat in het thuisnetwerk kan deze zender vervalsen",
         "multicastMissingBody": "Voor multicast heeft de container het netwerk van de host nodig (extra bestand compose.live-hostnet.yaml) of een eigen netwerk. De installatiehandleiding beschrijft beide.",
-        "guide": "Installatiehandleiding: live-tv uit het thuisnetwerk"
+        "guide": "Installatiehandleiding: live-tv uit het thuisnetwerk",
+        "protocol": {
+          "label": "Hoe bereikt Slouchcat het doel?",
+          "help": "Een doel staat precies één soort toe. Een apparaat dat beide nodig heeft, krijgt twee doelen.",
+          "tcp": "Ophalen via HTTP of HTTPS (zenderlijst, stream van een apparaat)",
+          "udp": "Ontvangen via UDP of RTP (multicast, zendend apparaat in het thuisnetwerk)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

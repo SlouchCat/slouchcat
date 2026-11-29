@@ -3307,14 +3307,15 @@
           "public": "Offentlig adress: den behöver inget tillstånd.",
           "unknown": "Tillåts inte ({{code}}).",
           "reserved": "Reserverad adress (till exempel 240.0.0.0/4 eller ett övergångsintervall för IPv6): tillåts aldrig.",
-          "multicast": "Kontrollgrupp för multicast (224.0.0.0/24, ff02::/16) eller ett nätverk som bara delvis består av grupper: tillåts aldrig.",
-          "invalid": "Inget giltigt mål: kontrollera adress, nätverk och portar."
+          "multicast": "Tillåts inte: en kontrollgrupp för multicast (224.0.0.0/24, ff02::/16), ett nätverk som bara delvis består av grupper eller en grupp som hämtas via HTTP. Multicast fungerar bara med mottagning via UDP eller RTP.",
+          "invalid": "Inget giltigt mål: kontrollera adress, nätverk och portar.",
+          "privileged_port": "Port under 1024: tillåts aldrig för mottagning via UDP eller RTP."
         },
         "errors": {
           "unresolvable": "Värdnamnet kan inte slås upp.",
           "tooWide": "För stort: högst 16 adresser (/28 för IPv4, /124 för IPv6) och 16 portar.",
           "tooMany": "Högst 16 mål per källa.",
-          "confirmToken": "Bekräftelsen har gått ut eller stämmer inte längre med uppslagningen. Kontrollera målet igen.",
+          "confirmToken": "Bekräftelsen har gått ut, hör till en annan källa eller stämmer inte längre med uppslagningen. Kontrollera målet igen.",
           "wideConfirm": "Den andra bekräftelsen för nätverket eller intervallet saknas.",
           "hostInvalid": "Det här är varken en adress eller ett värdnamn. Ange det utan schema, port och sökväg, till exempel 192.168.1.20.",
           "invalidTarget": "Nätverket eller portarna är ogiltiga. Ett nätverk börjar på sin första adress, till exempel 192.168.1.16/28; ett intervall går från lågt till högt.",
@@ -3322,7 +3323,9 @@
           "duplicate": "Det här målet finns redan i listan.",
           "staleTarget": "Ett sparat mål finns inte längre. Läs in sidan igen och kontrollera listan.",
           "interface": "Det här gränssnittet finns inte (längre). Välj ett i listan.",
-          "badUrl": "Ogiltig adress. UDP och RTP lyssnar bara på portar från 1024."
+          "badUrl": "Ogiltig adress. UDP och RTP lyssnar bara på portar från 1024.",
+          "protocol": "Välj hur Slouchcat når målet: hämtning via HTTP eller mottagning via UDP eller RTP.",
+          "privilegedPort": "UDP och RTP lyssnar bara på portar från 1024."
         },
         "toStep": "Tillbaka till steg 2: bekräfta mål",
         "open": "Öppna mål i hemnätverket",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} kanaler",
         "udpTitle": "En enhet i hemnätverket kan förfalska den här kanalen",
         "multicastMissingBody": "För multicast behöver containern värdens nätverk (tilläggsfilen compose.live-hostnet.yaml) eller ett eget nätverk. Installationsguiden visar båda.",
-        "guide": "Installationsguide: live-tv från hemnätverket"
+        "guide": "Installationsguide: live-tv från hemnätverket",
+        "protocol": {
+          "label": "Hur når Slouchcat målet?",
+          "help": "Ett mål tillåter exakt ett sätt. En enhet som behöver båda får två mål.",
+          "tcp": "Hämtning via HTTP eller HTTPS (kanallista, ström från en enhet)",
+          "udp": "Mottagning via UDP eller RTP (multicast, sändande enhet i hemnätverket)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

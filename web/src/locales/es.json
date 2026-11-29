@@ -3424,14 +3424,15 @@
           "public": "Dirección pública: no necesita permiso.",
           "unknown": "No se puede permitir ({{code}}).",
           "reserved": "Dirección reservada (por ejemplo 240.0.0.0/4 o un rango de transición de IPv6): nunca se puede permitir.",
-          "multicast": "Grupo de control multicast (224.0.0.0/24, ff02::/16) o una red formada solo en parte por grupos: nunca se puede permitir.",
-          "invalid": "Destino no válido: comprueba la dirección, la red y los puertos."
+          "multicast": "No se puede permitir: un grupo de control multicast (224.0.0.0/24, ff02::/16), una red formada solo en parte por grupos o un grupo obtenido por HTTP. El multicast solo funciona con recepción por UDP o RTP.",
+          "invalid": "Destino no válido: comprueba la dirección, la red y los puertos.",
+          "privileged_port": "Puerto inferior a 1024: nunca se puede permitir para recibir por UDP o RTP."
         },
         "errors": {
           "unresolvable": "No se puede resolver el nombre de host.",
           "tooWide": "Demasiado amplio: como máximo 16 direcciones (/28 en IPv4, /124 en IPv6) y 16 puertos.",
           "tooMany": "Como máximo 16 destinos por fuente.",
-          "confirmToken": "La confirmación ha caducado o ya no coincide con la resolución. Vuelve a comprobar el destino.",
+          "confirmToken": "La confirmación ha caducado, pertenece a otra fuente o ya no coincide con la resolución. Vuelve a comprobar el destino.",
           "wideConfirm": "Falta la segunda confirmación para la red o el rango.",
           "hostInvalid": "No es ni una dirección ni un nombre de host. Introdúcela sin esquema, puerto ni ruta, por ejemplo 192.168.1.20.",
           "invalidTarget": "La red o los puertos no son válidos. Una red empieza en su primera dirección, por ejemplo 192.168.1.16/28; un rango va de menor a mayor.",
@@ -3439,7 +3440,9 @@
           "duplicate": "Este destino ya está en la lista.",
           "staleTarget": "Un destino guardado ya no existe. Recarga la página y revisa la lista.",
           "interface": "Esta interfaz no existe (o ya no existe). Elige una de la lista.",
-          "badUrl": "Dirección no válida. UDP y RTP solo escuchan en puertos a partir del 1024."
+          "badUrl": "Dirección no válida. UDP y RTP solo escuchan en puertos a partir del 1024.",
+          "protocol": "Elige cómo llega Slouchcat al destino: obtención por HTTP o recepción por UDP o RTP.",
+          "privilegedPort": "UDP y RTP solo escuchan en puertos a partir del 1024."
         },
         "toStep": "Volver al paso 2: confirmar destino",
         "open": "Abrir destinos en la red doméstica",
@@ -3470,7 +3473,17 @@
         "outsideEntries_other": "{{number}} canales",
         "udpTitle": "Un dispositivo de la red doméstica puede falsificar este canal",
         "multicastMissingBody": "Para multicast, el contenedor necesita la red del host (archivo adicional compose.live-hostnet.yaml) o una red propia. La guía de instalación explica ambas opciones.",
-        "guide": "Guía de instalación: TV en directo desde la red doméstica"
+        "guide": "Guía de instalación: TV en directo desde la red doméstica",
+        "protocol": {
+          "label": "¿Cómo llega Slouchcat al destino?",
+          "help": "Un destino permite exactamente un tipo. Un dispositivo que necesite los dos tendrá dos destinos.",
+          "tcp": "Obtención por HTTP o HTTPS (lista de canales, transmisión de un dispositivo)",
+          "udp": "Recepción por UDP o RTP (multicast, dispositivo emisor en la red doméstica)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

@@ -19,7 +19,7 @@ import {
 import { AdminOnly } from './AdminOnly';
 import { clockText, codeText, liveProblem, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import { targetsHref } from './netTargets';
+import { protocolText, targetsHref } from './netTargets';
 import {
   liveAdminKeys,
   liveSourceImportsQuery,
@@ -272,7 +272,14 @@ function ImportState({ source }: { source: LiveSource }) {
     targets > 0 ? (
       <span className={styles.badges}>
         <Chip tone="info" icon="home">
-          {t('admin.live.sources.targets', { count: targets, number: number.format(targets) })}
+          {[
+            t('admin.live.sources.targets', { count: targets, number: number.format(targets) }),
+            // HTTP, UDP/RTP: which protocols the targets allow (security review S4).
+            [...new Set((source.localTargets ?? []).map((target) => target.protocol))]
+              .sort()
+              .map((protocol) => protocolText(t, protocol))
+              .join(t('format.listSeparator')),
+          ].join(t('format.separator'))}
         </Chip>
       </span>
     ) : null;

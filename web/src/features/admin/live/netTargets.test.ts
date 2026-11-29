@@ -8,6 +8,7 @@ import {
   listFromInternet,
   localScheme,
   netTargetProblem,
+  protocolOfScheme,
   revokedTargets,
   writeOfTargets,
   type NetTargetDraft,
@@ -16,6 +17,7 @@ import type { LiveNetTarget } from './types';
 
 const nas: LiveNetTarget = {
   id: 7,
+  protocol: 'tcp',
   address: '192.168.1.20',
   prefixLength: 32,
   portFrom: 9981,
@@ -37,6 +39,7 @@ const group: NetTargetDraft = {
     addressCount: 16,
     portCount: 1,
   },
+  protocol: 'udp',
   confirmToken: 'token-1',
 };
 
@@ -50,6 +53,7 @@ describe('writeOfTargets (LA-03 step 2a)', () => {
     expect(writeOfTargets([...draftsOfTargets([nas]), group], [nas])).toEqual([
       { id: 7 },
       {
+        protocol: 'udp',
         address: '239.10.0.0',
         prefixLength: 28,
         portFrom: 5000,
@@ -78,10 +82,11 @@ describe('writeOfTargets (LA-03 step 2a)', () => {
         addressCount: 1,
         portCount: 1,
       },
+      protocol: 'tcp',
       confirmToken: 'token-2',
     };
     expect(writeOfTargets([single])).toEqual([
-      { address: 'fd00::20', portFrom: 8001, confirmToken: 'token-2' },
+      { protocol: 'tcp', address: 'fd00::20', portFrom: 8001, confirmToken: 'token-2' },
     ]);
   });
 });
@@ -96,6 +101,9 @@ describe('the sentences of the confirmation', () => {
     expect(isMulticast('239.10.0.1')).toBe(true);
     expect(isMulticast('ff15::1')).toBe(true);
     expect(isMulticast('192.168.1.20')).toBe(false);
+    expect(isMulticast('nas.example.invalid')).toBe(false);
+    expect(protocolOfScheme('rtp')).toBe('udp');
+    expect(protocolOfScheme('https')).toBe('tcp');
   });
 
   it('says the provider reaches the targets for a list from the internet only', () => {
@@ -140,6 +148,10 @@ describe('netTargetProblem (422 of the resolution and of a save)', () => {
       ['localTargets[1].id', 'not_found', 'admin.live.netTargets.errors.staleTarget'],
       ['listenInterface', 'not_found', 'admin.live.netTargets.errors.interface'],
       ['url', 'bad_url', 'admin.live.netTargets.errors.badUrl'],
+      ['protocol', 'required', 'admin.live.netTargets.errors.protocol'],
+      ['localTargets[0].protocol', 'invalid', 'admin.live.netTargets.errors.protocol'],
+      ['portFrom', 'privileged_port', 'admin.live.netTargets.errors.privilegedPort'],
+      ['localTargets[0]', 'privileged_port', 'admin.live.netTargets.refused.privileged_port'],
     ];
     for (const [field, code, key] of cases)
       expect(netTargetProblem(t, invalid(field, code)), `${field}:${code}`).toBe(key);

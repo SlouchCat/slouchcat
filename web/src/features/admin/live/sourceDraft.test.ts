@@ -84,6 +84,7 @@ describe('writeOf (LA-03, secrets only writable)', () => {
       localTargets: [
         {
           id: 4,
+          protocol: 'udp',
           address: '239.10.0.1',
           prefixLength: 32,
           portFrom: 5000,

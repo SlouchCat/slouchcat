@@ -3307,14 +3307,15 @@
           "public": "Öffentliche Adresse: Sie braucht keine Freigabe.",
           "unknown": "Nicht freigebbar ({{code}}).",
           "reserved": "Reservierte Adresse (zum Beispiel 240.0.0.0/4 oder ein Übergangsnetz für IPv6): nie freigebbar.",
-          "multicast": "Steuergruppe für Multicast (224.0.0.0/24, ff02::/16) oder ein Netz, das nur teilweise aus Gruppen besteht: nie freigebbar.",
-          "invalid": "Keine gültige Angabe für ein Ziel: Prüfe Adresse, Netz und Ports."
+          "multicast": "Nicht freigebbar: eine Steuergruppe für Multicast (224.0.0.0/24, ff02::/16), ein Netz, das nur teilweise aus Gruppen besteht, oder eine Gruppe mit Abruf über HTTP. Multicast geht nur mit Empfang über UDP oder RTP.",
+          "invalid": "Keine gültige Angabe für ein Ziel: Prüfe Adresse, Netz und Ports.",
+          "privileged_port": "Port unter 1024: für Empfang über UDP oder RTP nie freigebbar."
         },
         "errors": {
           "unresolvable": "Der Hostname lässt sich nicht auflösen.",
           "tooWide": "Zu gross: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports.",
           "tooMany": "Höchstens 16 Ziele je Quelle.",
-          "confirmToken": "Die Bestätigung ist abgelaufen oder passt nicht mehr zur Auflösung. Prüfe das Ziel noch einmal.",
+          "confirmToken": "Die Bestätigung ist abgelaufen, gehört zu einer anderen Quelle oder passt nicht mehr zur Auflösung. Prüfe das Ziel noch einmal.",
           "wideConfirm": "Die zweite Bestätigung für das Netz oder den Bereich fehlt.",
           "hostInvalid": "Das ist keine Adresse und kein Hostname. Gib sie ohne Schema, Port und Pfad ein, zum Beispiel 192.168.1.20.",
           "invalidTarget": "Netz oder Ports sind ungültig. Ein Netz beginnt an seiner ersten Adresse, zum Beispiel 192.168.1.16/28; ein Bereich geht von klein nach gross.",
@@ -3322,7 +3323,9 @@
           "duplicate": "Dieses Ziel steht schon in der Liste.",
           "staleTarget": "Ein gespeichertes Ziel gibt es nicht mehr. Lade die Seite neu und prüfe die Liste.",
           "interface": "Diese Schnittstelle gibt es nicht (mehr). Wähle eine aus der Liste.",
-          "badUrl": "Ungültige Adresse. UDP und RTP lauschen nur an Ports ab 1024."
+          "badUrl": "Ungültige Adresse. UDP und RTP lauschen nur an Ports ab 1024.",
+          "protocol": "Wähle, wie Slouchcat das Ziel erreicht: Abruf über HTTP oder Empfang über UDP oder RTP.",
+          "privilegedPort": "UDP und RTP lauschen nur an Ports ab 1024."
         },
         "toStep": "Zurück zu Schritt 2: Ziel bestätigen",
         "open": "Ziele im Heimnetz öffnen",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} Sender",
         "udpTitle": "Ein Gerät im Heimnetz kann diesen Sender fälschen",
         "multicastMissingBody": "Für Multicast braucht der Container das Netz des Hosts (Zusatzdatei compose.live-hostnet.yaml) oder ein eigenes Netz. Die Installationsanleitung zeigt beides.",
-        "guide": "Installationsanleitung: Live-TV aus dem Heimnetz"
+        "guide": "Installationsanleitung: Live-TV aus dem Heimnetz",
+        "protocol": {
+          "label": "Wie erreicht Slouchcat das Ziel?",
+          "help": "Ein Ziel erlaubt genau eine Art. Ein Gerät, das beides braucht, bekommt zwei Ziele.",
+          "tcp": "Abruf über HTTP oder HTTPS (Senderliste, Stream von einem Gerät)",
+          "udp": "Empfang über UDP oder RTP (Multicast, Sendegerät im Heimnetz)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {

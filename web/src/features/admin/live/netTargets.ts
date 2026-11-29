@@ -5,6 +5,7 @@ import { liveProblem } from './format';
 import type {
   LiveNetTarget,
   LiveNetTargetCandidate,
+  LiveNetProtocol,
   LiveNetTargetWrite,
   LiveSourceKind,
 } from './types';
@@ -33,6 +34,8 @@ export type NetTargetDraft =
       key: string;
       kind: 'new';
       candidate: LiveNetTargetCandidate;
+      /** The one protocol the target allows (security review S4): HTTP (`tcp`) or UDP/RTP. */
+      protocol: LiveNetProtocol;
       /** The hostname the reader typed, when the address came from one. */
       hostname?: string;
       confirmToken: string;
@@ -54,6 +57,17 @@ export const shapeOf = (draft: NetTargetDraft): TargetShape =>
 
 export const hostnameOf = (draft: NetTargetDraft): string | undefined =>
   draft.kind === 'stored' ? draft.target.hostname : draft.hostname;
+
+export const protocolOf = (draft: NetTargetDraft): LiveNetProtocol =>
+  draft.kind === 'stored' ? draft.target.protocol : draft.protocol;
+
+/** The protocol a stream scheme needs: `udp` and `rtp` listen (udp), `http(s)` fetches (tcp). */
+export const protocolOfScheme = (scheme: string | undefined): LiveNetProtocol =>
+  scheme === 'udp' || scheme === 'rtp' ? 'udp' : 'tcp';
+
+/** «HTTP» or «UDP/RTP», the short name of a target's protocol in lists and badges. */
+export const protocolText = (t: TFunction, protocol: LiveNetProtocol) =>
+  t(`admin.live.netTargets.protocol.short.${protocol}`);
 
 const isV6 = (address: string) => address.includes(':');
 const fullLength = (address: string) => (isV6(address) ? 128 : 32);
@@ -78,6 +92,7 @@ export const isWide = (shape: TargetShape) =>
 function writeOfNew(draft: Extract<NetTargetDraft, { kind: 'new' }>): LiveNetTargetWrite {
   const candidate = draft.candidate;
   return {
+    protocol: draft.protocol,
     address: candidate.address,
     ...(candidate.prefixLength !== fullLength(candidate.address)
       ? { prefixLength: candidate.prefixLength }
@@ -160,7 +175,9 @@ function covers(shape: TargetShape, host: string): boolean {
 /** A multicast group (224.0.0.0/4, ff00::/8): a target of a stream over UDP or RTP. */
 export function isMulticast(address: string): boolean {
   if (isV6(address)) return /^ff/i.test(address);
-  const first = Number(address.split('.')[0]);
+  const parts = address.split('.');
+  if (parts.length !== 4 || !/^\d{1,3}$/.test(parts[0] ?? '')) return false;
+  const first = Number(parts[0]);
   return first >= 224 && first <= 239;
 }
 
@@ -195,6 +212,7 @@ const REFUSALS = new Set([
   'reserved',
   'multicast',
   'invalid',
+  'privileged_port',
 ]);
 
 export function refusalText(t: TFunction, reason: string): string {
@@ -215,7 +233,9 @@ type ErrorKey =
   | 'wideConfirm'
   | 'staleTarget'
   | 'interface'
-  | 'badUrl';
+  | 'badUrl'
+  | 'protocol'
+  | 'privilegedPort';
 
 /**
  * A field error of the resolution or of a save in the words of step 2a (422 `validation_failed`):
@@ -230,6 +250,9 @@ function fieldError(field: string, code: string): ErrorKey | { refused: string }
   if (field === 'listenInterface') return 'interface';
   if (field === 'url' && code === 'bad_url') return 'badUrl';
   if (field === 'host') return code === 'unresolvable' ? 'unresolvable' : 'hostInvalid';
+  if (field === 'protocol' || (own && part === 'protocol')) return 'protocol';
+  if (code === 'privileged_port' && (part === 'portFrom' || part === 'portTo'))
+    return 'privilegedPort';
   if (own && part === undefined) {
     if (code === 'required') return 'incomplete';
     if (code === 'duplicate') return 'duplicate';

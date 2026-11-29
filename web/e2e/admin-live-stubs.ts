@@ -231,6 +231,7 @@ export const homeSource = {
   localTargets: [
     {
       id: 11,
+      protocol: 'tcp',
       address: '192.168.1.20',
       prefixLength: 32,
       portFrom: 8080,
@@ -241,6 +242,7 @@ export const homeSource = {
     },
     {
       id: 12,
+      protocol: 'udp',
       address: '239.10.0.1',
       prefixLength: 32,
       portFrom: 5000,
@@ -259,6 +261,7 @@ export const homeSource = {
 export function resolution(
   host: string,
   options: {
+    protocol?: string;
     prefixLength?: number;
     portFrom: number;
     portTo?: number;
@@ -271,6 +274,7 @@ export function resolution(
   const addressCount = 2 ** (32 - prefixLength);
   const portCount = portTo - options.portFrom + 1;
   return {
+    protocol: options.protocol ?? 'tcp',
     host,
     hostname: options.hostname ?? false,
     addresses: (options.addresses ?? [host]).map((address) => ({

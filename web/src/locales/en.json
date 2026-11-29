@@ -3307,14 +3307,15 @@
           "public": "Public address: it needs no permission.",
           "unknown": "Not allowed ({{code}}).",
           "reserved": "Reserved address (for example 240.0.0.0/4 or an IPv6 transition range): never allowed.",
-          "multicast": "Multicast control group (224.0.0.0/24, ff02::/16) or a network only partly made of groups: never allowed.",
-          "invalid": "Not a valid target: check the address, network and ports."
+          "multicast": "Not allowed: a multicast control group (224.0.0.0/24, ff02::/16), a network only partly made of groups, or a group fetched over HTTP. Multicast works only with receive over UDP or RTP.",
+          "invalid": "Not a valid target: check the address, network and ports.",
+          "privileged_port": "Port below 1024: never allowed for receiving over UDP or RTP."
         },
         "errors": {
           "unresolvable": "The hostname cannot be resolved.",
           "tooWide": "Too large: at most 16 addresses (/28 for IPv4, /124 for IPv6) and 16 ports.",
           "tooMany": "At most 16 targets per source.",
-          "confirmToken": "The confirmation expired or no longer matches the resolution. Check the target again.",
+          "confirmToken": "The confirmation expired, belongs to another source or no longer matches the resolution. Check the target again.",
           "wideConfirm": "The second confirmation for the network or range is missing.",
           "hostInvalid": "This is neither an address nor a hostname. Enter it without scheme, port and path, for example 192.168.1.20.",
           "invalidTarget": "The network or the ports are invalid. A network starts at its first address, for example 192.168.1.16/28; a range goes from low to high.",
@@ -3322,7 +3323,9 @@
           "duplicate": "This target is already in the list.",
           "staleTarget": "A stored target no longer exists. Reload the page and check the list.",
           "interface": "This interface does not exist (any more). Choose one from the list.",
-          "badUrl": "Invalid address. UDP and RTP only listen on ports from 1024."
+          "badUrl": "Invalid address. UDP and RTP only listen on ports from 1024.",
+          "protocol": "Choose how Slouchcat reaches the target: fetch over HTTP or receive over UDP or RTP.",
+          "privilegedPort": "UDP and RTP only listen on ports from 1024."
         },
         "toStep": "Back to step 2: confirm target",
         "open": "Open targets in the home network",
@@ -3347,7 +3350,17 @@
         "outsideEntries_other": "{{number}} channels",
         "udpTitle": "A device in the home network can fake this channel",
         "multicastMissingBody": "For multicast the container needs the network of the host (extra file compose.live-hostnet.yaml) or a network of its own. The installation guide shows both.",
-        "guide": "Installation guide: live TV from the home network"
+        "guide": "Installation guide: live TV from the home network",
+        "protocol": {
+          "label": "How does Slouchcat reach the target?",
+          "help": "A target allows exactly one kind. A device that needs both gets two targets.",
+          "tcp": "Fetch over HTTP or HTTPS (channel list, stream from a device)",
+          "udp": "Receive over UDP or RTP (multicast, sending device in the home network)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
+        }
       }
     },
     "editor": {
