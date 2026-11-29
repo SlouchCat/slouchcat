@@ -182,7 +182,10 @@ git tag -a vX.Y.Z -F /pfad/zu/release-notes-X.Y.Z.txt <merge-commit> && git push
      docker buildx imagetools create -t ghcr.io/slouchcat/slouchcat:latest "$(jq -r .image "/tmp/latest-$L/manifest.json")"
      docker buildx imagetools create -t ghcr.io/slouchcat/slouchcat-updater:latest "$(jq -r .updaterImage "/tmp/latest-$L/manifest.json")"
      ```
-  8. Marco auf produktiv: «Jetzt prüfen», «Installieren».
+  8. Marco auf produktiv: «Jetzt prüfen», «Installieren». Gleich nach der Freigabe kann «Jetzt
+     prüfen» noch die alte Version nennen: Die Download-Adresse von «latest» lieferte bei der
+     ersten Freigabe (1.45.1, 29. November 2026) das neue Manifest erst zwischen gut einer und
+     anderthalb Minuten nach dem Ende des Laufs (eine Messung).
 - **Fehler auf test:** Korrektur auf einem Zweig, Freigabe 1, neuer Tag `X.Y.(Z+1)`; ein Tag wird nie
   verschoben und nie neu gebaut. Test wird wieder aufgefrischt und geht von dort direkt auf den
   Nachfolger. Der Release-Lauf des Nachfolgers schreibt in den Titel des verdrängten Releases
