@@ -1,13 +1,13 @@
 # ADR 0046: Live-TV als eigener Bereich
 
-- Status: **vorgeschlagen** (28. November 2026, Konzept 28). **Live-TV ist kein Nicht-Ziel mehr (Frage 37,
-  Konzept 28). Stand: Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026
-  (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe
-  wie für ein Nicht-Ziel.** Das Nicht-Ziel ist mit Frage 37 aufgehoben. Dieses ADR nennt die Ausnahmen von
-  ADR 0025, ADR 0032, ADR 0045 und Regel 3, die Live-TV braucht; «angenommen» wird es mit Stufe 0 (Planschritt
-  0.3). Stand 28. November 2026: Marcos Antworten auf die 69 Fragen E-28-01 bis
-  E-28-69 sind eingearbeitet (Entscheid Punkt 1, 5 und 7); nach Review 8 ist E-28-46 (a) als fünfte Abweichung
-  benannt, und Festlegungen des Koordinators sind als solche gekennzeichnet. Am 29. November 2026 hat Marco das Konzept freigegeben (zweiter Nachtrag zu Frage 37) und am selben Tag die Baufreigabe der Stufen 0 bis 6 erteilt, die Messungen der Stufe V ersatzlos gestrichen (dritter Nachtrag zu Frage 37). Der Status bleibt bis Planschritt 0.3 «vorgeschlagen» und wird dort «angenommen».
+- Status: **angenommen (29. November 2026, Stufe 0)**, Planschritt 0.3 von Konzept 28. Vorgeschlagen am
+  28. November 2026; Konzept freigegeben am 29. November 2026 (zweiter Nachtrag zu Frage 37); am selben Tag
+  Baufreigabe der Stufen 0 bis 6 und Streichung der Messungen der Stufe V (dritter Nachtrag zu Frage 37).
+  **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28).** Die Stufen H, L, W und E haben keine
+  Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel. Dieses ADR nennt die Ausnahmen von ADR 0025,
+  ADR 0029, ADR 0032, ADR 0045 und Regel 3, die Live-TV braucht; die Nachträge vom 29. November 2026 in jenen
+  ADR verweisen hierher. Marcos Antworten auf die 69 Fragen E-28-01 bis E-28-69 sind eingearbeitet;
+  Festlegungen des Koordinators sind als solche gekennzeichnet.
 - Quelle: Konzept `docs/planning/28-live-tv/` (vor allem `02-grundsatzentscheide.md` Abschnitte 1, 3 und 4,
   `03-fachkonzept.md` Abschnitt 1.2, `04-architektur.md` T-1 bis T-29 und Abschnitt 11, `12-sicherheit.md`,
   `18-umsetzungsplan.md` Stufe 0); **Frage 37** in `docs/planning/04-entscheidungen.md` mit Marcos Antworten
@@ -60,9 +60,24 @@ folgt der Altersgrenze» (ADR 0045) und mit «Medien nur lesend» (B-1).
    Dienst `live` im bestehenden Prozess mit eigener Laufschleife, wie das Radio. Das bestehende Jobsystem
    bekommt nur Stapelarbeit (Listen- und EPG-Import, Logos, Prüfungen, Aufräumen). Kein zweiter Container, kein
    Microservice, keine externe Middleware, kein zweites Benutzer-, Rechte-, Job- oder Transcoding-System.
-3. **Rechte:** drei Schalter «Live-TV», «Aufnahmen», «Timeshift» je Konto (Administrator setzt den Deckel) und je
-   Profil (Hauptprofil des Kontos); wirksam nur, wenn beide an sind. Ohne Recht ist der Bereich unsichtbar: 404,
-   nie 403. Live-TV zählt zu den bestehenden Stream-, Bandbreiten- und Auflösungsgrenzen und zur Schauzeit.
+3. **Rechte-Modell** (LTV-012, LTV-015; `03` Abschnitt 2.2, DR-01, DR-03). Drei Schalter «Live-TV»,
+   «Aufnahmen» und «Timeshift» je Konto und je Profil, nichts sonst; Rechte je Sender oder Sendergruppe gibt es
+   nicht.
+   - **Deckel:** Der Administrator setzt die Schalter des Kontos, das Hauptprofil des Kontos die seiner Profile
+     (AU-1, von Marco bestätigt E-28-59). Ein Recht ist **wirksam** nur, wenn es am Konto **und** am Profil an
+     ist; ein Profil hat nie mehr Rechte als sein Konto. «Aufnahmen» und «Timeshift» setzen ein wirksames
+     «Live-TV» voraus.
+   - **Unsichtbar ohne Recht:** Ohne wirksames Recht antwortet jede Live-Operation 404, nie 403 (`12` SM-38);
+     die einzige benannte Ausnahme ist A-12.
+   - **Keine Altersprüfung** (A-2): Live-TV prüft weder Sender noch Sendung noch Programmdaten. Ein Profil mit
+     Altersgrenze (Punkt 8) sieht Live-TV erst, wenn das Hauptprofil es freigibt, dann alle Sender des Kontos.
+     Die drei Schalter folgen der Altersgrenze nicht (A-5): Eine neue oder geänderte Altersgrenze schaltet
+     nichts um.
+   - **Ab Werk** (E-28-09 (a) mit (i)): Konten aus, bei der Einführung nur Konten mit der Rolle Administrator
+     an; Profile ohne Altersgrenze an (sie wirken, sobald das Konto an ist), Profile mit Altersgrenze aus; für
+     alle drei Schalter gleich.
+   - **Grenzen:** Live-TV zählt zu den bestehenden Grenzen gleichzeitiger Ströme, Bandbreite und Auflösung und
+     zur täglichen Schauzeit (AU-2); die Schauzeit zählt, was der Server ausliefert (`12` 10.3).
 4. **Verhältnis zu bestehenden ADR:**
 
    | ADR | Was fortgilt | Was als benannte Ausnahme abweicht |
@@ -70,6 +85,7 @@ folgt der Altersgrenze» (ADR 0045) und mit «Medien nur lesend» (B-1).
    | 0001 Stack | Go, SQLite mit einer Schreibverbindung, eigene Job-Queue, ein Container | nichts; Abschnitt 5 des Auftrags (PostgreSQL, Redis, BullMQ, `.deb`) gilt nur im Sinn (E-1) |
    | 0003 HLS-Segmenter | gilt unverändert für Dateien (absolute Zeitachse, Suchmodell) | Live-HLS ist ein neuer Fall mit eigenem Segmentierer im Paket `live`; 0003 wird nicht geändert |
    | 0025 Webradio | Regel «FFmpeg sieht keine Anbieter-Adresse» gilt für Live-TV fort (T-4); Radio unverändert, ohne Aufnahmen, Puffer nur im RAM, keine lokalen Sender | A-3, A-9: Quellen im Heimnetz und Multicast nur für Live-TV; A-10: Weg W als einzige, noch nicht gebaute Ausnahme von «nur Pipes», nur mit erzwungener Sperre, erst nach M-10, nie im Netzmodus «host» (T-4) |
+   | 0029 Podcast-Ordner schreibbar | B-1 bleibt für Bibliotheksordner; schreibbar ist ein Medienordner nur, wenn der Betreiber ihn selbst so einbindet | A-7: Aufnahmen und Timeshift schreibt Slouchcat in eigene, schreibbare Live-TV-Speicherorte, nur über `paths`, nie in Bibliotheksordner |
    | 0032 Dateien löschen | gilt für alle Bibliotheksdateien | A-4: Aufnahmen löscht Slouchcat nur nach Wahl des Profils; Puffer sind flüchtig |
    | 0041 Ton- und Spurfähigkeiten | Geräteprofil in der Entscheidung, additiv erweitert (T-12, T-14) | nichts |
    | 0045 Wunschrecht | gilt für das Wunschrecht unverändert | A-5: die drei Live-TV-Rechte folgen nicht der Altersgrenze |
@@ -88,7 +104,7 @@ folgt der Altersgrenze» (ADR 0045) und mit «Medien nur lesend» (B-1).
    | A-8 | Kinderprofil-Vertragstest zählt Live-TV nicht | Live-TV-Antworten tragen keine `ItemRef`; für Titel bleibt der Test unverändert |
    | A-9 | Netzmodus «host» und veröffentlichte UDP-Ports | nur als freiwillige Zusatzdatei, nie in der Standard-Compose-Datei, nur für Stufe H, mit vier benannten Folgen |
    | A-10 | Weg W: FFmpeg liest DASH und HLS mit fMP4 selbst, aber nur vom Weiterleiter des Servers (ADR 0025) | nur unverschlüsseltes HTTP an `127.0.0.1` auf Ersatzpfade; nur mit hart gesetzter Sperre; erst nach dem Beleg M-10; nie im Netzmodus «host»; ohne Sperre und M-10 wird Weg W nicht gebaut |
-   | A-11 | Zusatz zu Regel 3: `execve` für die Hülle vor FFmpeg | nur im Paket `internal/transcode`, mit Argumentliste und eigener Umgebung |
+   | A-11 | Zusatz zu Regel 3: `execve` für die Hülle vor FFmpeg | nur im Paket `internal/transcode` (Unterpaket `contain`, Unterbefehl `sandbox-exec`, `unix.Exec`), nur für die Hülle, mit Argumentliste und eigener kleiner Umgebung, nie Shell; `forbidigo` meldet `syscall.Exec`, `unix.Exec`, `syscall.ForkExec` und `os.StartProcess` ausserhalb von `internal/transcode`. Bestehende, benannte Ausnahme davon: der Neustart nach dem Wiederherstellen einer Sicherung (`reexec` in `server/cmd/slouchcat`) ersetzt den Server durch sein eigenes Programm |
    | A-12 | **Gilt** (entschieden am 28. November 2026, E-28-42 (a)): Hat das Konto kein Live-TV mehr, erreicht das Hauptprofil weiter die Aufnahmen des Kontos nach E-3 | nur Liste, Belegung und Löschen nach A-6; nicht das Abspielen (das bleibt an wirksames «Live-TV» gebunden); jede andere Live-Operation ohne Recht bleibt 404 |
    | A-13 | Umwandlung ohne Sperre: **entfällt, nicht gewählt** | Marco hat am 28. November 2026 E-28-04 (b) gewählt: Ohne wirksame Sperre gibt es keine Live-Umwandlung, nur den Direktweg. Die Wahl des Betreibers «Umwandlung ohne Sperre» (`12` F-1 (c)) wird nicht gebaut. Die Kennung A-13 bleibt mit diesem Vermerk stehen und wird nicht neu vergeben |
 
@@ -97,13 +113,46 @@ folgt der Altersgrenze» (ADR 0045) und mit «Medien nur lesend» (B-1).
 7. **Fünf Abweichungen vom Auftrag auf Marcos Wort** (28. November 2026). Sie sind keine Auslegung: Marco hat
    sie als Antwort auf eine Frage gewählt, die ihm die Abweichung vom Wortlaut seines Auftrags offen nannte.
 
-   | Antwort | Berührt im Auftrag | Was gilt |
+   | Antwort (Marcos Wahl) | Wortlaut des Auftrags (`anhang/auftrag-2026-11-28.md`) | Was gilt |
    |---|---|---|
-   | E-28-02 (b), E-28-29 (b) | LTV-017 (keine Verwaltung von Verbindungen je Anbieter) | Je Quelle gibt es **einen** Schalter «Vorladen für Sender dieser Quelle» (an oder aus). Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt: Er gilt für allen vorsorglichen Empfang ohne Abnehmer, also das Vorladen der Nachbarsender und die Strategie «automatisch», nicht für «dauerhaft» und «zeitgesteuert», nicht für Zuschauer, Aufnahmen und Prüfungen; bei einem Sender mit Strömen aus mehreren Quellen nimmt vorsorglicher Empfang den ersten Strom, dessen Quelle den Schalter an hat (`04` 6.1). Ab Werk ist das Vorladen global an und je Quelle aus. Es gibt keine Zahl je Quelle, kein Verbindungslimit und keine Reservierung. LTV-017 gilt im Übrigen weiter: Der Administrator verantwortet die Verbindungszahl. Die Laufzeitregel (Muster A und B, `04` 5.3) bleibt als Sicherheitsnetz und wird nicht über einen Neustart gemerkt (E-28-69 (a)) |
-   | E-28-30 (a) | LTV-002 (Dauerempfang «unabhängig davon, ob jemand zuschaut») | Ein laufender Dauersender ohne Abnehmer (kein Zuschauer, keine Aufnahme) wird zurückgestellt, wenn ein Zuschauer oder eine Aufnahme sonst keinen Platz bekäme, und kommt von selbst wieder, sobald Platz ist. Der Dauerempfang ist nicht mehr lückenlos. Die Reihenfolge des Weichens (`04` 8.2) und das Weichen auch an einer Quelle im Ein-Strom-Betrieb (der Fragetext nannte dort «wer hat, behält» in beiden Varianten) sind eine Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt. Ein Dauersender mit Abnehmer weicht nie; einem Vorladen weicht ein Dauersender nie; eine laufende Wiedergabe und eine laufende Aufnahme werden nie beendet (E-28-40 (a)) |
-   | E-28-10 (b) | LTV-019 Punkt 1 (einstellbarer Speicherort auch für den Startpuffer) | Der Startpuffer liegt immer im Arbeitsspeicher; einstellbar ist seine Grösse. Die Ortswahl und die zweite Bauform des Rings entfallen. Die Speicherorte für Timeshift und Aufnahmen bleiben wählbar |
-   | E-28-60 (b) | LTV-014 («Berücksichtige … Fire TV») | Fire TV bleibt Nicht-Ziel des Repos und wird im Konzept nicht betrachtet: keine Prüfung auf Fire OS, kein eigener Client, keine Zusage |
-   | E-28-46 (a) | Auftrag 15.1 («Account-Speicherlimits werden eingehalten»; LTV-008, LTV-019) | Eine laufende Aufnahme läuft zu Ende, auch über das Kontingent des Kontos; das Kontingent wird um höchstens eine Aufnahme überschritten, danach werden neue Aufnahmen abgelehnt. Nichts wird automatisch gelöscht (E-4) |
+   | E-28-02 (b) «Schalter je Quelle ‹Vorladen an/aus›», E-28-29 (b) «an, nur für Quellen mit eingeschaltetem Schalter» | LTV-017, Z. 987: «Es wird keine separate Verwaltung von Verbindungslimits pro IPTV-Anbieter eingeführt.» | Je Quelle gibt es **einen** Schalter «Vorladen für Sender dieser Quelle» (an oder aus). Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt: Er gilt für allen vorsorglichen Empfang ohne Abnehmer, also das Vorladen der Nachbarsender und die Strategie «automatisch», nicht für «dauerhaft» und «zeitgesteuert», nicht für Zuschauer, Aufnahmen und Prüfungen; bei einem Sender mit Strömen aus mehreren Quellen nimmt vorsorglicher Empfang den ersten Strom, dessen Quelle den Schalter an hat (`04` 6.1). Ab Werk ist das Vorladen global an und je Quelle aus. Es gibt keine Zahl je Quelle, kein Verbindungslimit und keine Reservierung. LTV-017 gilt im Übrigen weiter: Der Administrator verantwortet die Verbindungszahl. Die Laufzeitregel (Muster A und B, `04` 5.3) bleibt als Sicherheitsnetz und wird nicht über einen Neustart gemerkt (E-28-69 (a)) |
+   | E-28-30 (a) «der Zuschauer geht vor» | LTV-002, Z. 395: «Ein Sender wird rund um die Uhr empfangen, unabhängig davon, ob jemand zuschaut.» | Ein laufender Dauersender ohne Abnehmer (kein Zuschauer, keine Aufnahme) wird zurückgestellt, wenn ein Zuschauer oder eine Aufnahme sonst keinen Platz bekäme, und kommt von selbst wieder, sobald Platz ist. Der Dauerempfang ist nicht mehr lückenlos. Die Reihenfolge des Weichens (`04` 8.2) und das Weichen auch an einer Quelle im Ein-Strom-Betrieb (der Fragetext nannte dort «wer hat, behält» in beiden Varianten) sind eine Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt. Ein Dauersender mit Abnehmer weicht nie; einem Vorladen weicht ein Dauersender nie; eine laufende Wiedergabe und eine laufende Aufnahme werden nie beendet (E-28-40 (a)) |
+   | E-28-10 (b) «nur Arbeitsspeicher» | LTV-019, Z. 1040–1042: «Unterstütze getrennte konfigurierbare Speicherorte für: 1. Kurzfristige technische Streampuffer» | Der Startpuffer liegt immer im Arbeitsspeicher; einstellbar ist seine Grösse. Die Ortswahl und die zweite Bauform des Rings entfallen. Die Speicherorte für Timeshift und Aufnahmen bleiben wählbar |
+   | E-28-60 (b) «bleibt Nicht-Ziel, wird nicht betrachtet» | LTV-014, Z. 937 und 944: «Berücksichtige: … Fire TV» | Fire TV bleibt Nicht-Ziel des Repos und wird im Konzept nicht betrachtet: keine Prüfung auf Fire OS, kein eigener Client, keine Zusage |
+   | E-28-46 (a) «läuft zu Ende» | Auftrag 15.1, Z. 1714: «Account-Speicherlimits werden eingehalten.» (zu LTV-008, LTV-019) | Eine laufende Aufnahme läuft zu Ende, auch über das Kontingent des Kontos; das Kontingent wird um höchstens eine Aufnahme überschritten, danach werden neue Aufnahmen abgelehnt. Nichts wird automatisch gelöscht (E-4) |
+
+8. **Eine Definition «Profil mit Altersgrenze»** für alle Stellen von Live-TV (Werkseinstellung der Schalter,
+   Einsicht des Hauptprofils nach A-6 und A-12, Meldungen, A-2, A-5): ein Profil, dessen **wirksame**
+   Altersgrenze unter 18 liegt, also `min(profiles.max_rating, accounts.max_rating) < 18`, der kleinere Wert aus
+   der Grenze des Profils und der Grenze seines Kontos, wie ADR 0045 rechnet (`03` DR-25, `07` 4.4; review-2
+   RD-05). Die Grenze des Kontos, die der Administrator setzt, zählt mit (E-28-07 Teil B (a)); in einem Konto
+   mit Altersgrenze gelten damit alle Profile als begrenzt. Einen Profiltyp «Kinderprofil» gibt es nicht; das
+   Wort heisst in den Papieren genau diese Definition (AU-4, E-28-59). Für A-6 gilt zusätzlich der Zeitpunkt
+   (E-28-07 Teil A (b)): Eine Aufnahme gehört dazu, wenn sie entstand, als ihr Profil eine Altersgrenze hatte,
+   **und** das Profil heute noch eine hat (`07` 4.3). Dieselbe Funktion im Dienst nutzen Werkseinstellung,
+   Zugriffsregel und `owner_age_limited`.
+9. **Marcos Antworten zu Sperre, Netz und Altersgrenze** (28. November 2026, `20-offene-entscheidungen.md`):
+
+   | Antwort | Was gilt |
+   |---|---|
+   | E-28-04 (b) «nur mit Sperre» | Jede Live-Umwandlung läuft nur mit wirksamer Sperre des Prozesses (Landlock hart, Seccomp). Ohne Sperre gibt es nur den Direktweg ohne FFmpeg; die Verwaltung zeigt dauernd «Eindämmung nicht verfügbar» mit Grund, und es gibt keine Wahl «trotzdem erlauben» (A-13 entfällt; `03` DR-30, `12` F-1). Seccomp ist immer Pflicht |
+   | E-28-05 (a) «immer abbrechen» | Leitet eine Quelle von `https` auf `http` um, bricht der Server ab und meldet «Quelle leitet auf unverschlüsseltes HTTP um»; eingetragene `http`-Quellen bleiben erlaubt (`12` F-2, `04` T-28) |
+   | E-28-06 (a) «nie» | Die Zertifikatsprüfung lässt sich nicht abschalten, auch nicht je Quelle; solche Quellen gehen nur über `http` oder mit gültigem Zertifikat (`12` F-3) |
+   | E-28-07 Teil A (b), Teil B (a) | Aufnahmen eines Profils mit Altersgrenze sieht das Hauptprofil nur, wenn sie mit Grenze entstanden sind und das Profil heute noch eine hat; als Grenze zählt die wirksame aus Profil und Konto (Punkt 8) |
+
+10. **Stand der Sperre** (Planschritt 0.5a, gebaut am 29. November 2026): Die Hülle `internal/transcode/contain`
+    (Unterbefehl `slouchcat sandbox-exec`) setzt auf einem festgehaltenen Betriebssystem-Faden eine kleine
+    Umgebung, Ressourcengrenzen, `PR_SET_NO_NEW_PRIVS`, `PR_SET_PDEATHSIG`, Landlock hart (jedes Recht, das der
+    Kernel kennt, oder Abbruch) und eine Seccomp-Erlaubnisliste, prüft sich selbst und ersetzt sich dann per
+    `execve` durch FFmpeg; jeder Fehler bricht ab, FFmpeg startet dann nicht. Der Server prüft beim Start einmal,
+    ob die Eindämmung verfügbar ist, und nennt sonst den Teil, der fehlt; einen Live-Aufrufer gibt es noch nicht.
+    Nach dem abgebrochenen Versuch V-4 wirkt die Hülle lokal (Kernel 7.0, Landlock ABI 8). **Auf pve2, dem Host
+    von dev, test und produktiv, ist Landlock sehr wahrscheinlich nicht aktiv** (`/sys/kernel/security/lsm` und
+    Boot-Zeile ohne `landlock`; nicht per Systemaufruf belegt). **Dort gibt es nach E-28-04 (b) nur den
+    Direktweg** ohne Live-Umwandlung, mit dem Zustand «Eindämmung nicht verfügbar»; Sender, die nur mit
+    Umwandlung spielen, zeigt der Browser dort nicht. Ob pve2 Landlock bekommt (Boot-Parameter, Neustart des
+    Hosts samt produktiv), entscheidet Marco. Beleg: dritter Nachtrag zu Frage 37 in
+    `docs/planning/04-entscheidungen.md`, `18-umsetzungsplan.md` Abschnitt 2.2.
 
 ## Verworfen
 
@@ -126,7 +175,7 @@ folgt der Altersgrenze» (ADR 0045) und mit «Medien nur lesend» (B-1).
 
 - Regel 11, Spec, Plan, Vision, Handover und Frage 37 sind schon in der Konzeptphase nachgeführt
   (`docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md`) und nennen denselben Stand wie dieses ADR.
-- Stufe 0 des Baus bringt: neue Schlüssel und Muster in der Redaction-Liste (Regel 10, `12-sicherheit.md`
+- Stufe 0 des Baus bringt (Planschritte 0.2 bis 0.8): neue Schlüssel und Muster in der Redaction-Liste (Regel 10, `12-sicherheit.md`
   Abschnitt 5.4), Regel 8 für die TV-App und die Handy-App (sie bekommen Live-TV nach E-28-01 (c) in jeder
   Stufe: Tastentest und je Seite der Handy-App ein `XScreenTest` in derselben Stufe), Regel 3 für die Hülle vor
   FFmpeg (A-11), Riegel für `store/liveq`, die Härtung der Compose-Datei für alle Installationen nach einem

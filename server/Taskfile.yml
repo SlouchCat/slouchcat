@@ -34,6 +34,9 @@ tasks:
       - scripts/testgroups.sh --check
       # The release-binary check (concept 28, SM-26) is only as good as this test of it.
       - scripts/release-binary-check_selftest.sh
+      # The named exceptions of live TV in 02, ADR 0046, the spec and CLAUDE.md (concept 28,
+      # AK-L-272, SM-43). Reads text only, milliseconds.
+      - scripts/live-exceptions-check.sh
 
   test:
     desc: >-
@@ -84,6 +87,8 @@ tasks:
     vars:
       BASE: '{{.BASE | default "origin/main"}}'
     cmds:
+      # Documents, not packages, so it runs every time (milliseconds; AK-L-272, see lint).
+      - scripts/live-exceptions-check.sh
       # Two steps for the same reason as in `test`: a failing script must not turn into an empty
       # package list.
       - |

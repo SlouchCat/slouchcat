@@ -56,7 +56,7 @@ Slouchcat ist ein selbst gehosteter, vollständig eigenständiger Media-Server f
 - Musik, Fotos, Live-TV und DVR (spätere Versionen). Ausnahme seit 6. November 2026: Live-Webradio
   (Frage 23 im Entscheidungsprotokoll, Konzept 16, ADR 0025); Musikbibliothek und Aufnahmen von Webradio bleiben
   Nicht-Ziele. Ausnahme seit 28. November 2026: Live-TV mit EPG, Timeshift und DVR für Fernsehsender aus
-  IPTV-Quellen (ADR 0046 vorgeschlagen). Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand:
+  IPTV-Quellen (ADR 0046, angenommen am 29. November 2026). Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand:
   Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag
   zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein
   Nicht-Ziel. Was ausgeschlossen bleibt, steht im Nachtrag vom 28. November 2026 am Ende. Fotos bleiben Nicht-Ziel.
@@ -471,36 +471,43 @@ das Konzept hat Marco am 29. November 2026 gesondert freigegeben, am selben Tag 
 erteilt (Nachtrag vom 29. November 2026 unten).
 
 **Benannte Ausnahmen von bestehenden Kriterien** (je nur für Live-TV, Grenzen in `02-grundsatzentscheide.md`
-Abschnitt 4, A-1 bis A-13; A-13 ist nach Marcos Antwort E-28-04 nicht gewählt und entfällt; Stand:
-vorgeschlagen, nicht gebaut):
+Abschnitt 4 und ADR 0046 Punkt 5, A-1 bis A-12; A-13 ist nach Marcos Antwort E-28-04 (b) nicht gewählt und
+entfällt; Stand: angenommen mit ADR 0046 am 29. November 2026, Stufe 0; gebaut wird je Stufe). **A-1:** Das
+Nicht-Ziel «Live-TV und DVR» ist für Fernsehsender aufgehoben, ohne DRM, ohne Umgehung und ohne die Ausschlüsse
+oben.
 
-- **K-3 und AN-1 (Altersmodell):** gelten für Live-TV nicht. Das Hauptprofil schaltet Live-TV für ein Profil mit
+- **K-3 und AN-1 (Altersmodell, A-2):** gelten für Live-TV nicht. Das Hauptprofil schaltet Live-TV für ein Profil mit
   Altersgrenze frei oder sperrt es; freigegeben sieht es alle Sender des Kontos ohne Prüfung von Sender, Sendung
   oder Programmdaten. Für Filme, Serien, Hörbücher, Podcasts und alle Bibliotheken gilt K-3 unverändert;
   Sender, Sendungen und Aufnahmen erscheinen nie auf der Startseite, in Top Picks, Sammlungen oder Downloads der
   Bibliothek; die Programmsuche gibt es nur im Live-TV-Bereich, nicht in der allgemeinen Suche (E-28-23).
-- **Sichtbarkeit privater Aufnahmen:** Aufnahmen gehören dem Profil. Nur das Hauptprofil desselben Kontos darf
+- **Sichtbarkeit privater Aufnahmen (A-6, A-12):** Aufnahmen gehören dem Profil. Nur das Hauptprofil desselben Kontos darf
   die Aufnahmen seiner Profile mit Altersgrenze sehen, löschen und abspielen; Profile ohne Altersgrenze bleiben
   ganz privat. Der Administrator sieht keine Titel fremder Aufnahmen, nur Belegung und technische Zustände.
   Das Hauptprofil verwaltet diese Aufnahmen auch ohne eigenes Recht «Live-TV» (A-12, E-28-42): Liste,
   Belegung und Löschen, nicht das Abspielen. Geplante Aufnahmen und Regeln dieser Profile sieht es nur lesend;
   löscht es eine Aufnahme, bekommt das Profil eine Meldung (E-28-43).
-- **ADR 0032 und B-1 (nichts löscht automatisch, Medien nur lesend):** Aufnahmen werden nur nach der
+- **ADR 0032 und B-1 (nichts löscht automatisch, Medien nur lesend; A-4, A-7):** Aufnahmen werden nur nach der
   Aufbewahrungsfrist oder «behalte die letzten N Folgen» gelöscht, die das Profil selbst gewählt hat; ein volles
   Kontingent lehnt die neue Aufnahme ab und meldet sie. Aufnahmen und Puffer liegen in eigenen, schreibbaren
-  Live-TV-Speicherorten, nie in Bibliotheksordnern.
-- **«Nichts im lokalen Netz» (ADR 0025):** Quellen im Heimnetz sowie UDP, RTP und Multicast nur, wenn der
+  Live-TV-Speicherorten, nur über `paths`, nie in Bibliotheksordnern; der Startpuffer liegt nur im
+  Arbeitsspeicher (E-28-10 (b)).
+- **«Nichts im lokalen Netz» (ADR 0025; A-3, A-9):** Quellen im Heimnetz sowie UDP, RTP und Multicast nur, wenn der
   Administrator sie mit festen Einzelzielen je Quelle freigibt (je Eintrag eine Adresse mit einem Port; ein kleines
-  Netz bis /28 nur mit zweiter Bestätigung und nie mit dem Gateway); Loopback und Link-Local nie. Radio, Podcasts
-  und Bilder bleiben unverändert.
+  Netz bis /28 nur mit zweiter Bestätigung und nie mit dem Gateway); Loopback und Link-Local nie. Dasselbe gilt
+  für EPG-Quellen des Administrators (E-28-25 (a)). Netzmodus «host» und veröffentlichte UDP-Ports nur als
+  freiwillige Zusatzdatei, nie in der Standard-Compose-Datei (A-9). Alles erst mit Stufe H; Radio, Podcasts und
+  Bilder bleiben unverändert.
 - **ADR 0025 «FFmpeg sieht keine Adresse» und Regel 3:** FFmpeg liest DASH und HLS mit fMP4 nur über den
   Weiterleiter des Servers, nur mit erzwungener Sperre, erst nach der Messung M-10 und nie im Netzmodus «host»
-  (A-10); `execve` für die Hülle vor FFmpeg nur im Paket `transcode` (A-11). Eine Umwandlung ohne Sperre nur bei
-  ausdrücklicher Wahl des Betreibers (A-13, nur falls Marco diese Variante wählt).
-- **ADR 0045:** Die drei Live-TV-Rechte folgen nicht der Altersgrenze; das Wunschrecht bleibt unter ADR 0045.
+  (A-10, Stufe W, nicht gebaut); `execve` für die Hülle vor FFmpeg nur im Paket `internal/transcode` (A-11). Eine
+  Umwandlung ohne Sperre gibt es nicht: A-13 ist nicht gewählt (E-28-04 (b)), ohne Sperre nur der Direktweg.
+- **ADR 0045 (A-5):** Die drei Live-TV-Rechte folgen nicht der Altersgrenze; das Wunschrecht bleibt unter ADR 0045.
+- **A-8 (Kinderprofil-Vertragstest):** Sender, Sendungen und Aufnahmen sind keine Titel mit Altersfreigabe und
+  zählen im Test nicht als Verstoss; Live-Antworten tragen keine `ItemRef`, für Titel bleibt der Test unverändert.
 
 **Verweis:** Konzept 28 (`docs/planning/28-live-tv/`), Mockups `docs/planning/mockups/28-live-tv/`, Übersicht
-der Dokumentänderungen `docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md`, ADR 0046 (vorgeschlagen).
+der Dokumentänderungen `docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md`, ADR 0046 (angenommen).
 
 **Nachtrag vom 29. November 2026: Baufreigabe Stufen 0 bis 6** (dritter Nachtrag zu Frage 37 in
 `docs/planning/04-entscheidungen.md`). Marco hat die Baufreigabe für die Stufen 0, 1a, 1b, 2, 3, 4, 5 und 6 aus

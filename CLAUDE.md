@@ -115,7 +115,7 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H,
     L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel.** Gemeint ist Internetfernsehen aus IPTV-Quellen mit
     Programmzeitschrift, persönlichem Timeshift und Aufnahmen von Fernsehsendern (`docs/planning/28-live-tv/`,
-    ADR 0046 vorgeschlagen, «angenommen» mit Stufe 0). Gebaut wird nur, was zu einer Stufe mit Baufreigabe
+    ADR 0046, angenommen am 29. November 2026, mit den benannten Ausnahmen A-1 bis A-12). Gebaut wird nur, was zu einer Stufe mit Baufreigabe
     gehört; die Messungen der Stufe V sind gestrichen und kein Tor mehr. Für die Stufen H, L, W und E: keinen
     Code, keine Migration, keinen Vertrag, nichts vorbereiten, bis Marco die Stufe ausdrücklich freigibt. Jede
     Live-Umwandlung nur mit wirksamer Sperre (Landlock und Seccomp, hart oder Abbruch); ohne Sperre nur der
