@@ -15,7 +15,7 @@ const channels = [
 ].map((channel) => ({
   ...channel,
   caption: 'Keine Programmdaten',
-  watchLabel: `${channel.number} ${channel.name} einschalten`,
+  actionLabel: 'Einschalten',
 }));
 
 const meta = {

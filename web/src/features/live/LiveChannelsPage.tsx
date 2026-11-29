@@ -31,7 +31,7 @@ import {
   channelCaption,
   channelDisturbed,
   channelLogo,
-  channelWatchLabel,
+  channelWatchAction,
   favoriteOf,
 } from './labels';
 import { LiveNotFound } from './LiveNotFound';
@@ -210,7 +210,7 @@ export function LiveChannelsPage() {
 
   const caption = (channel: LiveChannel) => channelCaption(t, channel);
   const disturbedOf = (channel: LiveChannel) => channelDisturbed(t, channel);
-  const watchLabel = (channel: LiveChannel) => channelWatchLabel(t, channel);
+  const watchAction = channelWatchAction(t);
 
   const countText = !first.isSuccess
     ? ''
@@ -351,7 +351,7 @@ export function LiveChannelsPage() {
                 logoUrl={channelLogo(channel)}
                 caption={caption(channel)}
                 disturbed={disturbedOf(channel)}
-                watchLabel={watchLabel(channel)}
+                actionLabel={watchAction}
                 href={paths.liveWatch(channel.id, list)}
                 favorite={favoriteOf(t, channel, toggle)}
                 variant={wide ? 'full' : 'compact'}
@@ -381,7 +381,7 @@ export function LiveChannelsPage() {
                 logoUrl={channelLogo(channel, 'w256')}
                 caption={caption(channel)}
                 disturbed={disturbedOf(channel)}
-                watchLabel={watchLabel(channel)}
+                actionLabel={watchAction}
                 href={paths.liveWatch(channel.id, list)}
                 favorite={favoriteOf(t, channel, toggle)}
                 focusKey={`live-tile-${channel.id}`}

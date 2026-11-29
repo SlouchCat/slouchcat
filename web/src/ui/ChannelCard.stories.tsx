@@ -8,7 +8,7 @@ const base: ComponentProps<typeof ChannelCard> = {
   number: 2,
   name: 'Testkanal Zwei',
   caption: 'Keine Programmdaten',
-  watchLabel: '2 Testkanal Zwei einschalten',
+  actionLabel: 'Einschalten',
   href: '/live/watch/2',
   favorite: { pressed: false, label: 'Testkanal Zwei zu Meine Sender', onPress: noop },
 };

@@ -91,7 +91,7 @@ export const Landscape: Story = {
           number={number}
           name={`Testkanal ${number}`}
           caption="Keine Programmdaten"
-          watchLabel={`${number} Testkanal ${number} einschalten`}
+          actionLabel="Einschalten"
           href="#"
           favorite={{ pressed: number < 3, label: `Testkanal ${number}`, onPress: () => undefined }}
         />

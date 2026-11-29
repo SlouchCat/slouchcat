@@ -18,8 +18,8 @@ export interface ZapChannel {
   caption?: string;
   /** The server reports the channel disturbed («Gestört», «Gerade nicht erreichbar»). */
   disturbed?: { label: string; text: string };
-  /** Accessible name of the row («3 SRF info einschalten»). */
-  watchLabel: string;
+  /** What a press does («Einschalten»), for screen readers only. */
+  actionLabel: string;
 }
 
 interface ChannelZapListProps {
@@ -139,7 +139,7 @@ export function ChannelZapList({
                 logoUrl={channel.logoUrl}
                 caption={channel.caption}
                 disturbed={channel.disturbed}
-                watchLabel={channel.watchLabel}
+                actionLabel={channel.actionLabel}
                 current={channel.id === currentId ? { label: currentLabel } : undefined}
                 onWatch={() => onChoose(channel.id)}
                 variant="compact"

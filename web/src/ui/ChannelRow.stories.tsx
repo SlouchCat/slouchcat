@@ -9,7 +9,7 @@ const base: ComponentProps<typeof ChannelRow> = {
   number: 3,
   name: 'Testkanal Info',
   caption: 'Keine Programmdaten',
-  watchLabel: '3 Testkanal Info einschalten',
+  actionLabel: 'Einschalten',
   href: '/live/watch/3',
   favorite: { pressed: false, label: 'Testkanal Info zu Meine Sender', onPress: noop },
 };

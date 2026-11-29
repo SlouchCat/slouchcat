@@ -85,6 +85,8 @@ export function ChannelEditor({
               .join(t('format.separator'))
           : undefined
       }
+      imageUrl={data?.logo.hash ? imageUrl(data.logo) : undefined}
+      imageShape="square"
       closeLabel={t('admin.live.editor.close')}
     >
       {channel.isError ? (

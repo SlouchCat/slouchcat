@@ -36,7 +36,7 @@ import {
   channelDisturbed,
   channelLogo,
   channelTitle,
-  channelWatchLabel,
+  channelWatchAction,
 } from '../labels';
 import { LiveNotFound } from '../LiveNotFound';
 import { liveChannelListQuery, liveChannelQuery, liveKeys, type LiveChannel } from '../queries';
@@ -386,7 +386,7 @@ export function LivePlayerPage() {
     logoUrl: channelLogo(entry),
     caption: channelCaption(t, entry),
     disturbed: channelDisturbed(t, entry),
-    watchLabel: channelWatchLabel(t, entry),
+    actionLabel: channelWatchAction(t),
   }));
   const notes = [
     ...(channel?.noAudio ? [t('live.player.noAudio')] : []),
@@ -442,9 +442,10 @@ export function LivePlayerPage() {
 
   return (
     // Any pointer input shows the controls, as in the video player; the keys do the same above.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-    <div
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events
+    <main
       className={styles.player}
+      aria-label={t('live.player.label')}
       data-controls={controlsShown ? 'shown' : 'hidden'}
       data-overlay={overlay}
       data-phase={snapshot.phase}
@@ -772,6 +773,6 @@ export function LivePlayerPage() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

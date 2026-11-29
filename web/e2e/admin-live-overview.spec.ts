@@ -17,6 +17,25 @@ import {
 
 test.use({ serviceWorkers: 'block' });
 
+test('overview: a missing containment alone limits the state, it is not «Bereit»', async ({
+  page,
+}) => {
+  const healthy = overview({ containment: containmentUnavailable });
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/overview') {
+      return { ...healthy, counts: { ...healthy.counts, disturbed: 0 }, attention: [] };
+    }
+    if (path === '/ingests') return ingests;
+    if (path === '/config') return config;
+    return undefined;
+  });
+  await page.goto('/admin/live');
+  const strip = page.getByRole('group', { name: 'Live-TV in Zahlen' });
+  await expect(strip).toContainText('Eingeschränkt');
+  await expect(strip).not.toContainText('Bereit');
+});
+
 test('overview: numbers, missing containment, attention and the way to a new source @keyboard', async ({
   page,
 }) => {

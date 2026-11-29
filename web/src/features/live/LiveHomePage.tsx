@@ -19,7 +19,7 @@ import {
   channelCaption,
   channelDisturbed,
   channelLogo,
-  channelWatchLabel,
+  channelWatchAction,
   favoriteOf,
 } from './labels';
 import { LiveNotFound } from './LiveNotFound';
@@ -73,7 +73,7 @@ export function LiveHomePage() {
       logoUrl={channelLogo(channel, 'w256')}
       caption={channelCaption(t, channel)}
       disturbed={channelDisturbed(t, channel)}
-      watchLabel={channelWatchLabel(t, channel)}
+      actionLabel={channelWatchAction(t)}
       href={paths.liveWatch(channel.id, list)}
       favorite={favoriteOf(t, channel, toggle)}
       focusKey={`${prefix}-${channel.id}`}

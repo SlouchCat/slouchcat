@@ -21,7 +21,7 @@ import {
   channelDisturbed,
   channelLogo,
   channelTitle,
-  channelWatchLabel,
+  channelWatchAction,
   favoriteOf,
 } from './labels';
 import { LiveNotFound } from './LiveNotFound';
@@ -195,7 +195,7 @@ export function LiveFavoritesPage() {
                   logoUrl={channelLogo(channel)}
                   caption={channelCaption(t, channel)}
                   disturbed={channelDisturbed(t, channel)}
-                  watchLabel={channelWatchLabel(t, channel)}
+                  actionLabel={channelWatchAction(t)}
                   href={paths.liveWatch(channel.id, 'fav')}
                   favorite={favoriteOf(t, channel, toggle)}
                   focusKey={`live-favorite-${channel.id}`}

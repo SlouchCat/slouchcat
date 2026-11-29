@@ -1,16 +1,18 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { AppLink } from './AppLink';
 import { Icon } from './Icon';
 import { useSpatialItem } from './spatial';
 import { StationLogo } from './StationLogo';
 import { StatusDot } from './StatusDot';
+import { VisuallyHidden } from './VisuallyHidden';
 import styles from './ChannelRow.module.css';
 
 // A channel of live TV in a list (concept 28, 14 section 6.1): number, logo, name and a line about
 // the channel, its state and the heart of «Meine Sender». A press tunes the channel: a link to the
 // player in the channel lists, a button in the player's own channel list. The programme columns
 // (now and next) come with the programme guide (stage 2); until then `caption` says «Keine
-// Programmdaten». The line under the name describes the row's button (`aria-describedby`).
+// Programmdaten». The row's button is named by its visible text (number, name, line) with the
+// action as hidden text after the name (WCAG 2.5.3, label in name).
 
 interface ChannelRowProps {
   /** The channel number; absent for a channel without one. */
@@ -27,8 +29,8 @@ interface ChannelRowProps {
   disturbed?: { label: string; text: string };
   /** The channel plays in the player (the player's channel list). */
   current?: { label: string };
-  /** The accessible name of the row: what a press does («3 SRF info einschalten»). */
-  watchLabel: string;
+  /** What a press does («Einschalten»), for screen readers only, after the name. */
+  actionLabel: string;
   /** A link to the player (the channel lists) … */
   href?: string;
   /** … or a button (the player's channel list). */
@@ -40,37 +42,20 @@ interface ChannelRowProps {
 }
 
 interface WatchProps {
-  label: string;
-  describedBy?: string;
   focusKey?: string;
   children: ReactNode;
 }
 
-function WatchLink({
-  href,
-  label,
-  describedBy,
-  focusKey,
-  children,
-}: WatchProps & { href: string }) {
+function WatchLink({ href, focusKey, children }: WatchProps & { href: string }) {
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({ focusKey });
   return (
-    <AppLink
-      ref={ref}
-      href={href}
-      className={styles.main}
-      aria-label={label}
-      aria-describedby={describedBy}
-      onFocus={onFocus}
-    >
+    <AppLink ref={ref} href={href} className={styles.main} onFocus={onFocus}>
       {children}
     </AppLink>
   );
 }
 
 function WatchButton({
-  label,
-  describedBy,
   current,
   onPress,
   focusKey,
@@ -82,8 +67,6 @@ function WatchButton({
       ref={ref}
       type="button"
       className={styles.main}
-      aria-label={label}
-      aria-describedby={describedBy}
       aria-current={current ? 'true' : undefined}
       onFocus={onFocus}
       onClick={onPress}
@@ -128,35 +111,28 @@ export function ChannelRow({
   caption,
   disturbed,
   current,
-  watchLabel,
+  actionLabel,
   href,
   onWatch,
   favorite,
   variant = 'full',
   focusKey,
 }: ChannelRowProps) {
-  const lineId = useId();
-  const described = disturbed !== undefined || Boolean(caption);
   const body = (
     <>
-      <span className={styles.number} aria-hidden="true">
-        {number ?? ''}
-      </span>
+      <span className={styles.number}>{number ?? ''}</span>
       <StationLogo name={name} src={logoUrl} size="sm" />
       <span className={styles.text}>
         <span className={styles.name}>{name}</span>
+        <VisuallyHidden>{` ${actionLabel} `}</VisuallyHidden>
         {disturbed ? (
-          <span id={lineId} className={styles.disturbed}>
+          <span className={styles.disturbed}>
             <StatusDot state="warning" />
             <span className={styles.badge}>{disturbed.label}</span>
             <span>{disturbed.text}</span>
           </span>
         ) : (
-          caption && (
-            <span id={lineId} className={styles.caption}>
-              {caption}
-            </span>
-          )
+          caption && <span className={styles.caption}>{caption}</span>
         )}
       </span>
       {current && (
@@ -175,22 +151,11 @@ export function ChannelRow({
       data-disturbed={disturbed ? '' : undefined}
     >
       {href !== undefined ? (
-        <WatchLink
-          href={href}
-          label={watchLabel}
-          describedBy={described ? lineId : undefined}
-          focusKey={focusKey}
-        >
+        <WatchLink href={href} focusKey={focusKey}>
           {body}
         </WatchLink>
       ) : (
-        <WatchButton
-          label={watchLabel}
-          describedBy={described ? lineId : undefined}
-          current={current !== undefined}
-          onPress={onWatch}
-          focusKey={focusKey}
-        >
+        <WatchButton current={current !== undefined} onPress={onWatch} focusKey={focusKey}>
           {body}
         </WatchButton>
       )}

@@ -197,7 +197,7 @@ export function channelRow(id: number) {
     enabled: true,
     status: id === 15 ? 'disturbed' : 'available',
     ...(id === 15 ? { statusSince: minutesAgo(29) } : {}),
-    logo: { url: `/api/v1/live/channels/${id}/logo/w256` },
+    logo: { hash: `logo${id}`, url: `/api/v1/live/channels/${id}/logo/w256` },
   };
 }
 

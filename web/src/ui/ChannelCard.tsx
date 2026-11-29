@@ -1,9 +1,9 @@
-import { useId } from 'react';
 import { AppLink } from './AppLink';
 import { Icon } from './Icon';
 import { useSpatialItem } from './spatial';
 import { StationLogo } from './StationLogo';
 import { StatusDot } from './StatusDot';
+import { VisuallyHidden } from './VisuallyHidden';
 import styles from './ChannelCard.module.css';
 
 // A channel of live TV as a tile (concept 28, 14 section 6.2, the landscape form of StationTile):
@@ -21,8 +21,12 @@ interface ChannelCardProps {
    * «Gerade nicht erreichbar» (14 section 3.2) take the place of the caption.
    */
   disturbed?: { label: string; text: string };
-  /** The accessible name of the tile: what a press does («2 SRF zwei einschalten»). */
-  watchLabel: string;
+  /**
+   * What a press does («Einschalten»), for screen readers only. The tile's name is its visible
+   * text (number, name, line) with this word after the name, so the name holds what shows (WCAG
+   * 2.5.3, label in name).
+   */
+  actionLabel: string;
   href: string;
   favorite?: { pressed: boolean; label: string; onPress: () => void };
   focusKey?: string;
@@ -62,46 +66,32 @@ export function ChannelCard({
   logoUrl,
   caption,
   disturbed,
-  watchLabel,
+  actionLabel,
   href,
   favorite,
   focusKey,
 }: ChannelCardProps) {
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({ focusKey });
-  // The name says what a press does; the line under it (the state, «Gestört») describes it.
-  const lineId = useId();
   const line = disturbed ? (
-    <span id={lineId} className={styles.disturbed}>
+    <span className={styles.disturbed}>
       <StatusDot state="warning" />
       <span className={styles.badge}>{disturbed.label}</span>
       <span>{disturbed.text}</span>
     </span>
   ) : caption ? (
-    <span id={lineId} className={styles.caption}>
-      {caption}
-    </span>
+    <span className={styles.caption}>{caption}</span>
   ) : null;
   return (
     <div className={styles.card}>
-      <AppLink
-        ref={ref}
-        href={href}
-        className={styles.main}
-        aria-label={watchLabel}
-        aria-describedby={line ? lineId : undefined}
-        onFocus={onFocus}
-      >
+      <AppLink ref={ref} href={href} className={styles.main} onFocus={onFocus}>
         <span className={styles.picture}>
           <span className={styles.logo}>
             <StationLogo name={name} src={logoUrl} size="fill" />
           </span>
-          {number !== undefined && (
-            <span className={styles.number} aria-hidden="true">
-              {number}
-            </span>
-          )}
+          {number !== undefined && <span className={styles.number}>{number}</span>}
         </span>
         <span className={styles.name}>{name}</span>
+        <VisuallyHidden>{` ${actionLabel} `}</VisuallyHidden>
         {line}
       </AppLink>
       {favorite && (

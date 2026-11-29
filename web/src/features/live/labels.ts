@@ -29,11 +29,11 @@ export const channelDisturbed = (t: TFunction, channel: LiveChannel) =>
     ? { label: t('live.channels.disturbed'), text: t('live.channels.unavailable') }
     : undefined;
 
-/** The accessible name of a channel's tile or row: what a press does («3 SRF info einschalten»). */
-export const channelWatchLabel = (t: TFunction, channel: Pick<LiveChannel, 'name' | 'number'>) =>
-  channel.number === undefined
-    ? t('live.channels.watch', { name: channel.name })
-    : t('live.channels.watchNumber', { number: channel.number, name: channel.name });
+/**
+ * What a press on a channel's tile or row does («Einschalten»): hidden text after the name, so the
+ * accessible name starts with what shows («3 SRF info Einschalten Keine Programmdaten»).
+ */
+export const channelWatchAction = (t: TFunction) => t('live.channels.menu.watch');
 
 /** The logo's URL; a channel without a stored logo (no hash) shows its initials, unasked. */
 export const channelLogo = (channel: LiveChannel, size: 'w96' | 'w256' = 'w96') =>

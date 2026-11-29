@@ -164,6 +164,14 @@ function stateTile(
       tone: 'warning' as const,
       href: paths.adminLiveDiagnostics,
     };
+  // The missing containment limits live TV (E-28-04 (b)): the state says so, not «Bereit».
+  if (data.containment.state !== 'available')
+    return {
+      ...base,
+      value: t('admin.live.overview.state.limited'),
+      note: t('admin.live.containment.unavailable'),
+      tone: 'warning' as const,
+    };
   return { ...base, value: t('admin.live.overview.state.ready'), tone: 'success' as const };
 }
 
