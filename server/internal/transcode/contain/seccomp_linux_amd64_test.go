@@ -74,6 +74,28 @@ func TestSeccompFilterDecisions(t *testing.T) {
 		{"clone into a network namespace", unix.SYS_CLONE, x86, []uint64{threadFlags | unix.CLONE_NEWNET}, retKill},
 		{"clone3", unix.SYS_CLONE3, x86, nil, retNoSys},
 		{"unknown number", 999, x86, nil, retKill},
+		{"prlimit64 on itself (0)", unix.SYS_PRLIMIT64, x86, []uint64{0, unix.RLIMIT_NOFILE}, retAllow},
+		{"prlimit64 on its own PID", unix.SYS_PRLIMIT64, x86, []uint64{testPID, unix.RLIMIT_NOFILE}, retAllow},
+		{"prlimit64 on another process", unix.SYS_PRLIMIT64, x86, []uint64{testPID + 1, unix.RLIMIT_NOFILE}, retPerm},
+		{"prlimit64 on PID 1", unix.SYS_PRLIMIT64, x86, []uint64{1, unix.RLIMIT_NOFILE}, retPerm},
+		{"sched_setaffinity of another process", unix.SYS_SCHED_SETAFFINITY, x86, []uint64{testPID - 1}, retPerm},
+		{"sched_setscheduler of another process", unix.SYS_SCHED_SETSCHEDULER, x86, []uint64{testPID - 1}, retPerm},
+		{"sched_setattr of another process", unix.SYS_SCHED_SETATTR, x86, []uint64{testPID - 1}, retPerm},
+		{"sched_getaffinity of itself", unix.SYS_SCHED_GETAFFINITY, x86, []uint64{0}, retAllow},
+		{"setpriority of itself", unix.SYS_SETPRIORITY, x86, []uint64{unix.PRIO_PROCESS, 0, 10}, retAllow},
+		{"setpriority of its own PID", unix.SYS_SETPRIORITY, x86, []uint64{unix.PRIO_PROCESS, testPID, 10}, retAllow},
+		{"setpriority of another process", unix.SYS_SETPRIORITY, x86, []uint64{unix.PRIO_PROCESS, testPID + 1, 10}, retPerm},
+		{"setpriority of the process group", unix.SYS_SETPRIORITY, x86, []uint64{unix.PRIO_PGRP, 0, 10}, retPerm},
+		{"setpriority of the user", unix.SYS_SETPRIORITY, x86, []uint64{unix.PRIO_USER, 0, 10}, retPerm},
+		{"tgkill into itself", unix.SYS_TGKILL, x86, []uint64{testPID, testPID + 3, uint64(unix.SIGURG)}, retAllow},
+		{"tgkill into another process", unix.SYS_TGKILL, x86, []uint64{testPID + 1, testPID + 1, uint64(unix.SIGKILL)}, retKill},
+		{"prctl PR_SET_NAME", unix.SYS_PRCTL, x86, []uint64{unix.PR_SET_NAME}, retAllow},
+		{"prctl PR_SET_VMA", unix.SYS_PRCTL, x86, []uint64{unix.PR_SET_VMA}, retAllow},
+		{"prctl PR_GET_PDEATHSIG", unix.SYS_PRCTL, x86, []uint64{unix.PR_GET_PDEATHSIG}, retAllow},
+		{"prctl PR_SET_PDEATHSIG", unix.SYS_PRCTL, x86, []uint64{unix.PR_SET_PDEATHSIG, 0}, retPerm},
+		{"prctl PR_SET_DUMPABLE", unix.SYS_PRCTL, x86, []uint64{unix.PR_SET_DUMPABLE, 1}, retPerm},
+		{"prctl PR_SET_PTRACER", unix.SYS_PRCTL, x86, []uint64{unix.PR_SET_PTRACER}, retPerm},
+		{"memfd_create", unix.SYS_MEMFD_CREATE, x86, nil, retNoSys},
 	}
 	for _, nr := range neverAllowed {
 		common = append(common, call{"never allowed syscall " + strconv.Itoa(int(nr)), int(nr), x86, nil, retKill})
@@ -96,7 +118,7 @@ func TestSeccompFilterDecisions(t *testing.T) {
 		call{"connect", unix.SYS_CONNECT, x86, nil, retAllow},
 	)
 	for profile, calls := range map[Profile][]call{ProfileTranscode: transcode, ProfileForwarder: forwarder} {
-		prog := buildFilter(profile)
+		prog := buildFilter(profile, testPID)
 		if len(prog) > 4096 {
 			t.Fatalf("%s: %d instructions, the kernel takes at most 4096", profile, len(prog))
 		}
@@ -108,7 +130,18 @@ func TestSeccompFilterDecisions(t *testing.T) {
 	}
 }
 
+// testPID is the process the filter of TestSeccompFilterDecisions is built for.
+const testPID = 4242
+
 func TestSeccompAllowListsLeaveOutTheForbiddenCalls(t *testing.T) {
+	// The calls checked by argument must not pass unchecked through the plain list.
+	checked := append(append([]uintptr{unix.SYS_TGKILL, unix.SYS_PRCTL, unix.SYS_MEMFD_CREATE, unix.SYS_CLONE, unix.SYS_CLONE3},
+		selfOnlySyscalls...), prioritySyscalls...)
+	for _, nr := range checked {
+		if slices.Contains(allowedSyscalls, nr) || slices.Contains(forwarderSyscalls, nr) {
+			t.Errorf("syscall %d is checked by argument but also on a plain allow list", nr)
+		}
+	}
 	for _, nr := range neverAllowed {
 		if slices.Contains(allowedSyscalls, nr) || slices.Contains(forwarderSyscalls, nr) {
 			t.Errorf("syscall %d is on an allow list", nr)

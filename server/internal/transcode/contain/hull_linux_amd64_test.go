@@ -174,6 +174,52 @@ func runChild(args []string) int {
 	case "clone3":
 		_, _, e := unix.RawSyscall(unix.SYS_CLONE3, 0, 0, 0)
 		say(errnoOrNil(e))
+	case "memfd":
+		_, err := unix.MemfdCreate("x", unix.MFD_CLOEXEC)
+		say(err)
+	// The attacks on the parent (the server in production) pass values the parent has already:
+	// should the filter let one through, the call changes nothing.
+	case "prlimit-parent":
+		cur, _ := strconv.ParseUint(arg(1), 10, 64)
+		lim := unix.Rlimit{Cur: cur, Max: cur}
+		say(unix.Prlimit(os.Getppid(), unix.RLIMIT_NOFILE, &lim, nil))
+	case "prlimit-self":
+		var a, b unix.Rlimit
+		err := unix.Prlimit(0, unix.RLIMIT_NOFILE, nil, &a)
+		if err == nil {
+			err = unix.Prlimit(os.Getpid(), unix.RLIMIT_NOFILE, &a, &b)
+		}
+		say(err)
+	case "setpriority-parent":
+		nice, _ := strconv.Atoi(arg(1))
+		say(unix.Setpriority(unix.PRIO_PROCESS, os.Getppid(), nice))
+	case "setpriority-self":
+		prio, err := unix.Getpriority(unix.PRIO_PROCESS, 0)
+		if err == nil {
+			err = unix.Setpriority(unix.PRIO_PROCESS, os.Getpid(), 20-prio)
+		}
+		say(err)
+	case "sched-parent":
+		var set unix.CPUSet
+		say(unix.SchedGetaffinity(os.Getppid(), &set))
+	case "sched-self":
+		var set unix.CPUSet
+		err := unix.SchedGetaffinity(0, &set)
+		if err == nil {
+			err = unix.SchedSetaffinity(os.Getpid(), &set)
+		}
+		say(err)
+	case "tgkill-parent":
+		say(unix.Tgkill(os.Getppid(), os.Getppid(), 0))
+	case "tgkill-self":
+		say(unix.Tgkill(os.Getpid(), unix.Gettid(), 0))
+	case "prctl-pdeathsig":
+		err := unix.Prctl(unix.PR_SET_PDEATHSIG, 0, 0, 0, 0)
+		var sig int
+		_ = unix.Prctl(unix.PR_GET_PDEATHSIG, uintptr(unsafe.Pointer(&sig)), 0, 0, 0)
+		fmt.Printf("%s pdeathsig=%d\n", okOr(err), sig)
+	case "prctl-name":
+		say(unix.Prctl(unix.PR_SET_NAME, uintptr(unsafe.Pointer(&[]byte("contained\x00")[0])), 0, 0, 0))
 	default:
 		return 2
 	}
@@ -353,13 +399,57 @@ func TestContainedProcessIsKilledForForbiddenCalls(t *testing.T) {
 	requireLandlock(t)
 	f := newFixture(t)
 	for _, attempt := range []string{"socket-udp", "socket-unix", "connect", "io_uring", "ptrace", "clone-newuser",
-		"bpf", "userfaultfd", "perf_event_open"} {
+		"bpf", "userfaultfd", "perf_event_open", "tgkill-parent"} {
 		t.Run(attempt, func(t *testing.T) {
 			r := f.run(t, f.spec(attempt, "80"), "")
 			if r.signal != syscall.SIGSYS || r.stdout != "" {
 				t.Fatalf("%v, want killed by SIGSYS before any output", r)
 			}
 		})
+	}
+}
+
+// The contained process runs with the UID of the server; without the argument checks of the
+// filter it could lower the server's limits, renice it or signal it (review of stage 0, findings
+// 1 and 2). Each attack targets the parent, here the test process; the same call on the own
+// process works.
+func TestContainedProcessCannotReachTheServer(t *testing.T) {
+	requireLandlock(t)
+	f := newFixture(t)
+	var nofile unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_NOFILE, &nofile); err != nil {
+		t.Fatal(err)
+	}
+	prio, err := unix.Getpriority(unix.PRIO_PROCESS, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name    string
+		attempt []string
+		want    string
+	}{
+		{"prlimit64 on the parent", []string{"prlimit-parent", strconv.FormatUint(nofile.Cur, 10)}, "EPERM"},
+		{"setpriority on the parent", []string{"setpriority-parent", strconv.Itoa(20 - prio)}, "EPERM"},
+		{"sched_getaffinity of the parent", []string{"sched-parent"}, "EPERM"},
+		{"PR_SET_PDEATHSIG 0", []string{"prctl-pdeathsig"}, "EPERM pdeathsig=" + strconv.Itoa(int(unix.SIGKILL))},
+		{"memfd_create", []string{"memfd"}, "ENOSYS"},
+		{"prlimit64 on itself", []string{"prlimit-self"}, "OK"},
+		{"setpriority on itself", []string{"setpriority-self"}, "OK"},
+		{"sched_*affinity on itself", []string{"sched-self"}, "OK"},
+		{"tgkill into itself", []string{"tgkill-self"}, "OK"},
+		{"PR_SET_NAME", []string{"prctl-name"}, "OK"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := f.run(t, f.spec(c.attempt...), "")
+			if r.code != 0 || r.stdout != c.want {
+				t.Fatalf("%v, want stdout %q", r, c.want)
+			}
+		})
+	}
+	var after unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_NOFILE, &after); err != nil || after != nofile {
+		t.Fatalf("parent RLIMIT_NOFILE %+v after the attacks, was %+v (%v)", after, nofile, err)
 	}
 }
 
