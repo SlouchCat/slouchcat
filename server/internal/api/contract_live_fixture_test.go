@@ -17,6 +17,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
@@ -104,6 +105,27 @@ func liveFixtureLookup(_ context.Context, host string) ([]netip.Addr, error) {
 	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 }
 
+// liveFixtureInterfaces are the interfaces of the fixture's server as in the bridge network of a
+// container: the machine's loopback (the test build listens there, A-7) and eth0 in the container
+// network 172.30.0.0/16, whose gateway is the Docker host. So which home network addresses may be
+// confirmed does not depend on the network of the machine the test runs on.
+func liveFixtureInterfaces() ([]netguard.Interface, error) {
+	ifs, err := netguard.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	var out []netguard.Interface
+	for _, i := range ifs {
+		if i.Loopback {
+			out = append(out, i)
+		}
+	}
+	return append(out, netguard.Interface{Name: "eth0", Prefixes: []netip.Prefix{netip.MustParsePrefix("172.30.0.2/16")},
+		Up: true, Multicast: true}), nil
+}
+
+func liveFixtureGateways() ([]netip.Addr, error) { return []netip.Addr{netip.MustParseAddr("172.30.0.1")}, nil }
+
 // newLiveServices builds the live services on the fixture's database as main does and runs them
 // until the test ends.
 func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, queue *jobs.Queue, pb *playback.Service,
@@ -112,7 +134,7 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 	log := vistest.Logger()
 	running := &fixtureRunning{}
 	cat := catalog.New(f.DB, keys, catalog.Options{CacheDir: f.CacheDir, Queue: queue, Running: running, Fetcher: o.fetcher,
-		LocalTarget: o.local, LookupHost: o.lookup, Logger: log})
+		LocalTarget: o.local, LookupHost: o.lookup, Interfaces: liveFixtureInterfaces, Gateways: liveFixtureGateways, Logger: log})
 	rights := live.NewRights(log)
 	viewer := live.NewViewer(f.DB, rights, cat, log)
 	sess := live.NewSessions(live.SessionOptions{DB: f.DB, Key: keys.Derive(live.TokenKeyLabel), Rights: rights, Channels: viewer,
