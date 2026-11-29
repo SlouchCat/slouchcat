@@ -108,8 +108,8 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
   und wird von den Skripten nur gelesen. Test (CT 191) prüft Releases und den Update-Schritt an
   einer frischen Kopie von produktiv. Dev (CT 192) zeigt einen Zweig vor dem Merge, eingespielt mit
   `scripts/env/dev-deploy.sh`. **Auf produktiv und test nie ein Zweig-Image.**
-- Geprüft wird in drei Stufen (Entscheid vom 4. November 2026, Einzelheiten in `docs/dev/SETUP.md`
-  «Teststufen»):
+- Geprüft wird in vier Stufen (Entscheid vom 4. November 2026, Stufe 4 seit Konzept 29;
+  Einzelheiten in `docs/dev/SETUP.md` «Teststufen»):
   1. **Beim Arbeiten und je Planschritt:** nur das Betroffene: `task check:fast` und die Tests, die
      der Schritt anfasst (`go test ./internal/<paket> -run <Test>`, `task e2e:quick -- <spec>`,
      `task storybook:test` bei geänderten Bauteilen in `web/src/ui`). Kein `task ci`, keine ganze
@@ -120,6 +120,15 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
   3. **GitHub CI:** prüft jeden PR vollständig; gemergt wird nur mit grünem Gate `ci`. Ein Commit auf
      main, dessen Inhalt ein grüner PR-Lauf schon vollständig geprüft hat, übernimmt dieses Ergebnis
      (ADR 0013, Nachtrag 15. November 2026); sonst und einmal pro Woche prüft die CI main vollständig.
+  4. **Abnahme am Kandidaten** (Konzept 29): Marco installiert den Kandidaten auf test über die
+     Update-Funktion und prüft ihn dort, bevor er «latest» wird.
+- **Kandidat und Freigabe** (Konzept 29, ADR 0056): Ein Tag ist ein Kandidat und ersetzt den
+  liegenden; «latest» setzt nur der Freigabe-Lauf `promote.yml` auf Marcos Wort. Tag und
+  Freigabe-Lauf nur auf Marcos ausdrückliches Wort für dieses Release, oder durch Marco selbst.
+  Getaggt wird nie, solange ein Release-Lauf läuft. Getaggt wird nur ein Commit, der Stufe 3 von
+  Konzept 29 enthält (eine Eilkorrektur auf einem gepushten Zweig `release/X.Y` mit
+  `release.yml` und `release-*.sh` von `main`), und alte Release-Läufe werden nie neu gestartet:
+  Sonst wird der Tag sofort «latest». Ablauf: `docs/dev/HANDOVER.md`, Abschnitt 5.
 - Messwerte nach `docs/perf/<Mx>.md`; neue Architekturentscheide als ADR in `docs/adr/`.
 - **Verträglichkeit für die Apps:** Neben der Regel «Vertrag = Tag» (jede veröffentlichte
   Vertragsfassung hat ihren Tag) gilt für Operationen mit `x-clients` und die öffentlichen

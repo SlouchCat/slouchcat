@@ -16,6 +16,10 @@ Grundlage: Konzept 27 Abschnitt 11.5 und Frage F-9, Konzept 26 Abschnitt 8.4.
   damit der Weg geübt ist.
 - Die Regel «Vertrag = Tag» bleibt daneben unverändert: Jede veröffentlichte Vertragsfassung hat
   ihren Tag.
+- **«Release» heisst hier «freigegebenes Release»** (Konzept 29, Abschnitt 6.5): das Release, das
+  der Freigabe-Lauf `promote.yml` zu «latest» gemacht hat. Ein Kandidat hat einen Tag, aber nie
+  eine App gesehen; ein Kandidat, der nicht freigegeben wird, zählt nicht. «Von einem Release aufs
+  nächste» misst darum vom zuletzt freigegebenen aus, und die 90 Tage unten zählen ab der Freigabe.
 
 ## Welche Operationen
 
@@ -117,15 +121,18 @@ die älteste App-Version, die noch im Store angeboten wird.
 Die Meldung nennt Operation und Änderung, zum Beispiel
 `listMyDevices: response 200 drops $[].downloads`.
 
-**Einfrieren.** Der Stand ist der der zuletzt veröffentlichten Vertragsfassung mit `x-clients`:
+**Einfrieren.** Der Stand ist der der zuletzt **freigegebenen** Vertragsfassung mit `x-clients`:
 
 ```bash
-task server:freeze:x-clients REF=v1.42.0   # ohne REF: der neueste Tag v*
+task server:freeze:x-clients REF=vX.Y.Z   # REF ist Pflicht: der Tag des freigegebenen Releases
 ```
 
+Seit Konzept 29 Stufe 3 gibt es keine Vorgabe mehr: Der neueste Tag kann ein Kandidat sein, der nie
+freigegeben wird. Eingefroren wird erst nach Freigabe 2 und immer mit dem freigegebenen Tag.
+
 Das Ziel liest `api/openapi.yaml` aus dem Tag, schreibt die Datei neu und meldet die Zahl der
-Operationen. Danach die Datei committen. Eingefroren wird nach jedem Release, dessen Vertrag eine
-Operation mit `x-clients` neu bringt oder ändert.
+Operationen. Danach die Datei committen. Eingefroren wird nach der Freigabe jedes Releases, dessen
+Vertrag eine Operation mit `x-clients` neu bringt oder ändert.
 
 **Stand am 21. November 2026:** Die letzte veröffentlichte Fassung ist 1.41.0 (Tag `v1.41.3`); sie
 hat noch kein `x-clients`. Eingefroren sind darum nur die zwei öffentlichen Operationen aus
@@ -171,8 +178,8 @@ Gilt für jeden Pull Request, der `api/openapi.yaml` ändert:
       `x-clients-exceptions.json` mit `transitionEnds` und `reason`.
 - [ ] Braucht die App etwas Neues: `MIN_CONTRACT` der App nur anheben, wenn es ohne nicht geht.
 - [ ] Steigt die Mindestfassung der App im Server: erst am Ende der Übergangszeit.
-- [ ] Nach dem Release: `task server:freeze:x-clients REF=<Tag>`, Datei committen, überholte
-      Ausnahmen entfernen.
+- [ ] Nach der Freigabe des Releases (Freigabe 2, `promote.yml`): `task server:freeze:x-clients
+      REF=<freigegebener Tag>`, Datei committen, überholte Ausnahmen entfernen.
 
 ## Noch einzutragen
 

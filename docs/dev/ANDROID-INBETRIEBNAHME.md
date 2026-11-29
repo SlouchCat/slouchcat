@@ -386,11 +386,18 @@ Nicht geprüft, der Workflow lief noch nie.
    - **publish** (Schreibrecht, ohne Secrets): hängt Release-APKs, Bundle und `SHA256SUMS` an ein
      GitHub-Release des Tags; die Debug-APKs nicht. Läuft derselbe Tag ein zweites Mal, löscht er
      zuerst alle Dateien des Releases und lädt dann die neuen hoch.
-4. Das Release wird **nie «latest»**: Der Server und sein Updater lesen das neueste Release
+4. Das Release wird **nie «latest»**: Der Server und sein Updater lesen das «latest»-Release
    (`releases/latest/download/manifest.json`); ein App-Release darf das Server-Release dort nicht
    verdrängen. Die Workflows des Servers (`v*.*.*`) und der Dienste (`relay-v*.*.*`) laufen bei
-   App-Tags nicht. Wird das «latest»-Release des Servers gelöscht oder zur Vorabversion, kann GitHub auf
-   ein App-Release zurückfallen: dann `gh release edit vX.Y.Z --latest` mit dem neuesten Server-Release.
+   App-Tags nicht. Seit Konzept 29 Stufe 3 macht nur der Freigabe-Lauf `promote.yml` ein
+   Server-Release zu «latest»; ein Server-Tag ist bis dahin ein Kandidat (Vorabversion). Wird das
+   «latest»-Release des Servers gelöscht oder zur Vorabversion, kann GitHub auf ein App-Release
+   zurückfallen: dann `gh release edit vX.Y.Z --latest` mit dem zuletzt freigegebenen
+   Server-Release, nie mit einem Kandidaten (`docs/dev/HANDOVER.md`, Abschnitt 5).
+5. **Neuer Vertrag erst nach der Freigabe** (Konzept 29, Abschnitt 6.7): Eine App-Version, die eine
+   neue Vertragsfassung braucht, geht erst in den Store, wenn das Server-Release mit dieser Fassung
+   freigegeben ist (Freigabe 2, `promote.yml`) und produktiv es eingespielt hat. Ein Kandidat
+   reicht nicht: Er wird vielleicht nie freigegeben.
 
 **Restrisiko:** Der Job «sign» signiert, was der Job «build» liefert, ohne es selbst bauen oder prüfen
 zu können. Eine vergiftete Gradle-Abhängigkeit, ein vergiftetes Plugin oder ein vergifteter Cache im

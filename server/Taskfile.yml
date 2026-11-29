@@ -97,18 +97,23 @@ tasks:
 
   freeze:x-clients:
     desc: >-
-      Freeze the operations with x-clients of the contract at REF (default: the newest server
-      release tag) into internal/api/testdata/x-clients-frozen.json, the state that
+      Freeze the operations with x-clients of the contract at REF (required: the tag of the
+      released server release) into internal/api/testdata/x-clients-frozen.json, the state that
       TestXClientsCompatibility compares api/openapi.yaml with (docs/dev/VERTRAEGLICHKEIT.md).
-      Run it after every release whose contract changes an operation with x-clients, for example
-      `task server:freeze:x-clients REF=v1.42.0`, and commit the file.
+      Run it after release 2 (promote.yml) of every release whose contract changes an operation
+      with x-clients, for example `task server:freeze:x-clients REF=vX.Y.Z`, and commit the file.
     vars:
       REF: '{{.REF | default ""}}'
     cmds:
       - |
         set -euo pipefail
         ref="{{.REF}}"
-        [ -n "$ref" ] || ref=$(git describe --tags --match 'v[0-9]*' --abbrev=0)
+        # No default: the newest tag can be a candidate that was never released, and only a
+        # released contract has ever met an app (concept 29, section 6.5).
+        if [ -z "$ref" ]; then
+          echo "REF is required: the tag of the released server release (the one promote.yml made latest), e.g. task server:freeze:x-clients REF=vX.Y.Z" >&2
+          exit 1
+        fi
         tmp=$(mktemp)
         trap 'rm -f "$tmp"' EXIT
         git show "$ref:api/openapi.yaml" >"$tmp"
