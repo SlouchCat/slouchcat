@@ -297,9 +297,13 @@ test('keyboard: invitation dialog, link and revoke dialog; no focus trap @keyboa
     await expectFocusOn(page, first);
     await page.keyboard.press('Space');
     await expect(first).toBeChecked();
-    // One Tab per further library, then the button.
+    // One Tab per further library, then the live TV right (concept 28, stage 1a), then the button.
     const others = (await dialog.getByRole('checkbox').count()) - 1;
     for (let index = 0; index < others; index += 1) await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const liveTv = dialog.getByRole('switch', { name: 'Live-TV' });
+    await expectFocusOn(page, liveTv);
+    await expect(liveTv).not.toBeChecked();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Einladung erstellen' }));
     await page.keyboard.press('Enter');
