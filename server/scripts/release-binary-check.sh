@@ -25,7 +25,7 @@ if [ -n "$bad" ]; then
 fi
 
 found=""
-for pkg in internal/live/livetest internal/radio/radiotest internal/store/storetest \
+for pkg in internal/live/livetest internal/live/mpegts/mpegtstest internal/radio/radiotest internal/store/storetest \
   internal/visibility/vistest internal/seerr/seerrtest internal/arr/arrtest; do
   if grep -aqF "/server/$pkg." "$bin"; then
     found="$found $pkg"

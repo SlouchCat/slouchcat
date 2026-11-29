@@ -5,11 +5,13 @@
 // notification channels and the update check (smtp-, push-, telegram- and update-server.mjs, M8)
 // the Radio Browser with the test station (radio-server.mjs, concept 16) and the book sources of
 // audiobooks (books-server.mjs, concept 19 D3), Seerr (seerr-server.mjs, concept 25), TMDB
-// (tmdb-server.mjs, concept 25 stage 2) and Radarr and Sonarr (arr-server.mjs, stage 4) run in this process and stop with the server.
+// (tmdb-server.mjs, concept 25 stage 2) and Radarr and Sonarr (arr-server.mjs, stage 4) run in this process and stop with the server;
+// the live TV source simulator (server/bin/livesim, concept 28) runs as a child process.
 //
-// The suite runs bin/slouchcat-e2e, the server built with the tag radiotest (`task build`): only
-// that build reads the catalog URL from the environment and lets the radio dial the loopback (plan
-// 3.8). The production binary bin/slouchcat never carries the tag.
+// The suite runs bin/slouchcat-e2e, the server built with the tags radiotest and livetest (`task
+// build`): only that build reads the catalog URL from the environment and lets the radio dial the
+// loopback (plan 3.8), and lets live TV reach the simulator (concept 28). The production binary
+// bin/slouchcat never carries a test tag.
 //
 // The server's output goes to the console as before and into node_modules/.playwright/server.log
 // (emptied at every start), which global-teardown.ts scans for secrets (A-9).
@@ -22,6 +24,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +41,8 @@ import { startTraktServer, TRAKT_CLIENT_ID } from './trakt-server.mjs';
 import { startUpdateServer } from './update-server.mjs';
 
 const binary = fileURLToPath(new URL('../../server/bin/slouchcat-e2e', import.meta.url));
+const liveSimBinary = fileURLToPath(new URL('../../server/bin/livesim', import.meta.url));
+const liveMedia = fileURLToPath(new URL('../../testdata/media/live', import.meta.url));
 // The folder browser and the rule that a new library folder lies below a browsable root (idea 02,
 // E14) default to /media, which no test machine has: the suite's libraries live in testdata/media,
 // or in the copy of it that SLOUCHCAT_E2E_MEDIA names (env.ts MEDIA_DIR, e2e/parallel.mjs).
@@ -49,6 +54,38 @@ const port = process.env.SLOUCHCAT_E2E_PORT ?? '8097';
 if (!existsSync(binary)) {
   console.error(`slouchcat e2e binary not found at ${binary}; run \`task build\` first.`);
   process.exit(1);
+}
+if (!existsSync(liveSimBinary)) {
+  console.error(`live TV simulator not found at ${liveSimBinary}; run \`task build\` first.`);
+  process.exit(1);
+}
+
+/** Starts the live TV source simulator on 127.0.0.1:port, its output with the server's. */
+function startLiveSim(port) {
+  const args = ['-listen', `127.0.0.1:${port}`, '-base', `http://127.0.0.1:${port}`];
+  if (existsSync(liveMedia)) args.push('-media', liveMedia);
+  const sim = spawn(liveSimBinary, args, { stdio: ['ignore', 'inherit', 'inherit'] });
+  sim.on('exit', (code, signal) => {
+    if (signal !== 'SIGTERM' && code !== 0) console.error(`livesim exited with ${code ?? signal}`);
+  });
+  return sim;
+}
+
+/** Waits until something accepts connections on 127.0.0.1:port (at most 10 s). */
+async function waitForPort(port) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const open = await new Promise((resolve) => {
+      const socket = connect({ port, host: '127.0.0.1' }, () => {
+        socket.end();
+        resolve(true);
+      });
+      socket.on('error', () => resolve(false));
+    });
+    if (open) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`live TV simulator not listening on ${port}`);
 }
 
 // Before the server: the global setup subscribes to the feed right after the server is up. Its
@@ -89,6 +126,12 @@ const seerr = await startSeerrServer({
 // server asks it only with a TMDB key, which the run has not (see SLOUCHCAT_TMDB_API_KEY below):
 // the wish specs store one through the administration and clear it afterwards (e2e/wishes.ts).
 const tmdb = await startTmdbServer({ port: below('TMDB', 12) });
+// The live TV source simulator fifteen below (server/bin/livesim, tag livetest, concept 28): the
+// streams of `task testdata:live` when they exist, else its synthetic channels. Only the e2e binary
+// may reach it (SLOUCHCAT_TEST_LIVE_SIM below); it stops with the server.
+const liveSimPort = below('LIVE_SIM', 15);
+const liveSim = startLiveSim(liveSimPort);
+await waitForPort(liveSimPort);
 
 // The artefact folder of env.ts ARTEFACTS (SLOUCHCAT_E2E_ARTEFACTS moves it, e2e/parallel.mjs).
 const logFile = process.env.SLOUCHCAT_E2E_ARTEFACTS
@@ -174,6 +217,9 @@ const server = spawn(
       // owner's primary profile, in two browsers (and a retry) on one server, and the server keeps
       // the count in its database. --dev only; the 20 are checked by contract_wishes_test.go.
       SLOUCHCAT_TEST_WISH_CREATE_PER_HOUR: '1000',
+      // The live TV source simulator (read by the livetest build only): the one local address live
+      // TV may reach. Never set in production.
+      SLOUCHCAT_TEST_LIVE_SIM: `127.0.0.1:${liveSimPort}`,
     },
   },
 );
@@ -190,6 +236,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => server.kill(signal));
 }
 server.on('exit', (code) => {
+  liveSim.kill('SIGTERM');
   cleanup();
   log.end();
   void Promise.all([

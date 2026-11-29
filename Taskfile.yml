@@ -53,8 +53,8 @@ tasks:
 
   build:
     desc: >-
-      Build web app and server binaries (web assets are embedded): bin/slouchcat and the e2e
-      build bin/slouchcat-e2e (tag radiotest)
+      Build web app and server binaries (web assets are embedded): bin/slouchcat, the e2e
+      build bin/slouchcat-e2e (tags radiotest, livetest) and the live TV simulator bin/livesim
     cmds:
       - task: web:build
       - task: server:build
@@ -110,6 +110,7 @@ tasks:
     generates:
       - server/bin/slouchcat
       - server/bin/slouchcat-e2e
+      - server/bin/livesim
     cmds:
       - task: server:build
       - task: server:build:e2e
