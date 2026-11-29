@@ -4,7 +4,7 @@
 
 Marcos Auftrag vom 28. November 2026: Live-TV wird ein eigener Funktionsbereich (Internetfernsehen aus
 IPTV-Quellen mit Programmzeitschrift, persönlichem Timeshift und Aufnahmen; 21 Grundsatzentscheide LTV-001 bis
-LTV-021). Frage 37 im Entscheidungsprotokoll mit drei Nachträgen, ADR 0046 vorgeschlagen («angenommen» mit
+LTV-021). Frage 37 im Entscheidungsprotokoll mit drei Nachträgen, ADR 0046 angenommen (29. November 2026,
 Planschritt 0.3). Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben
 (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau
 läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel.
@@ -55,8 +55,21 @@ läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe
   Stufe 0), Regel 11, Spec, Plan, Vision und `HANDOVER.md` tragen den neuen Stand. Nur der Status ist geändert,
   kein Inhalt (`docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md` Abschnitt 7). Eine Baufreigabe war das
   nicht; sie kam am selben Tag gesondert (siehe oben).
-- **Nächster Schritt:** Stufe 0 (Planschritte 0.1 bis 0.n) auf dem Zweig `claude/live-tv-stufe-0-a5cde2`;
-  Planschritt 0.1 trägt die Baufreigabe in die Dokumente ein.
+- **Stufe 0 gebaut (29. November 2026, Zweig `claude/live-tv-stufe-0-a5cde2`):** 0.1 Baufreigabe in den
+  Dokumenten; 0.2 Regeln 2, 3, 8, 10 und Spec-Block L-1 bis L-24; 0.3 ADR 0046 angenommen mit A-1 bis A-12 (A-13
+  entfällt), Nachträge in ADR 0025, 0029, 0032, 0045, Prüfskript `server/scripts/live-exceptions-check.sh`
+  (`AK-L-272`); 0.4 Schwärzung von Zugangsdaten der Quellen (`AK-L-098`, `-246`); 0.5 Lint-Riegel (`store/liveq`
+  nur in `internal/live`, `itemsaccess`, `forbidigo` gegen `execve` ausserhalb `transcode`, Prüfung des
+  Release-Binarys auf Test-Pakete, SM-26); 0.5a Hülle `server/internal/transcode/contain` (Unterbefehl
+  `sandbox-exec`: kleine Umgebung, Grenzen, `no_new_privs`, Landlock hart, Seccomp-Erlaubnisliste, Selbstprüfung;
+  Zustand «Eindämmung verfügbar / nicht verfügbar»), noch ohne Live-Aufrufer; 0.6 gehärtete `deploy/compose.yaml`
+  (`no-new-privileges`, `cap_drop: ALL`, `pids_limit: 4096`, `nofile` 65536; `AK-L-281`); 0.7 Simulator
+  `server/internal/live/livetest` und `cmd/livesim` (Build-Tag `livetest`, `task testdata:live`, `task live:sim`);
+  0.8 kleine Umgebung und `RLIMIT_CORE 0` für jeden FFmpeg-Aufruf (`AK-L-349`, ohne `HOME`). Kein eigenes Release
+  (E-28-08 (a)); die Änderungen reisen mit Stufe 1a. **Nur lokal geprüft:** Hülle mit Software-FFmpeg
+  (Seccomp-Liste für QSV, VAAPI und NVENC offen, `/dev/nvidia*` fehlt in den Landlock-Regeln); Compose-Härtung mit
+  NVENC lokal, QSV, VAAPI und AMD ungeprüft. **Not covered:** V-4 auf pve2 (Landlock per Systemaufruf).
+- **Nächster Schritt:** Stufe 1a «Sender schauen» auf dem Zweig `claude/live-tv-sender`.
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.
