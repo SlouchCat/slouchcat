@@ -6,7 +6,8 @@ import "testing"
 // testdata/db/livetv-heimnetz.sql) is livetv.sql migrated to 00091 with invented rows of the home
 // network: listening interfaces of two sources, five fixed targets (one address with a hostname,
 // a /28 network with a port range and a multicast /28 group with the second confirmation, an IPv6
-// /124 whose administrator is gone, the allowed sender of a unicast RTP source), source entries
+// /124 whose administrator is gone, the allowed sender of a unicast RTP source; the group and the
+// sender over udp, the others over tcp, S4 of the security review), source entries
 // over UDP and RTP in the states ok, local_not_allowed and unknown, and the log with confirmed and
 // revoked targets (port range, hostname, administrator) and the UDP counters of an ended receive.
 // Every host lies below .invalid or in the private and organisation-local ranges of the tests of
@@ -25,6 +26,8 @@ func frozenLiveTVHeimnetzCoversTheStage(t *testing.T, db *DB) {
 		"one address with a hostname":              `SELECT count(*) FROM live_net_targets WHERE prefix_len = 32 AND hostname IS NOT NULL AND wide_confirmed_at IS NULL`,
 		"a network with a port range, confirmed":   `SELECT count(*) FROM live_net_targets WHERE family = 4 AND prefix_len = 28 AND port_to > port_from AND wide_confirmed_at IS NOT NULL`,
 		"a multicast group network":                `SELECT count(*) FROM live_net_targets WHERE address LIKE '239.%' AND prefix_len < 32`,
+		"targets over tcp and udp":                 `SELECT count(DISTINCT proto) = 2 FROM live_net_targets`,
+		"the groups only over udp":                 `SELECT count(*) = 0 FROM live_net_targets WHERE address LIKE '239.%' AND proto <> 'udp'`,
 		"an IPv6 network":                          `SELECT count(*) FROM live_net_targets WHERE family = 6 AND prefix_len = 124`,
 		"a target whose administrator is gone":     `SELECT count(*) FROM live_net_targets WHERE confirmed_by IS NULL`,
 		"targets of two sources":                   `SELECT count(DISTINCT source_id) = 2 FROM live_net_targets`,

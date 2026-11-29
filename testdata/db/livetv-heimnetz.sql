@@ -3035,6 +3035,8 @@ INSERT INTO "my_media" VALUES ('livetv', 'livetv', NULL, 1, 0, 1, 0);
 CREATE TABLE live_net_targets (
     id                INTEGER PRIMARY KEY,
     source_id         INTEGER NOT NULL REFERENCES live_sources (id) ON DELETE CASCADE,
+    -- tcp: HTTP and HTTPS connections; udp: UDP and RTP reception (port = listening port)
+    proto             TEXT    NOT NULL CHECK (proto IN ('tcp', 'udp')),
     family            INTEGER NOT NULL CHECK (family IN (4, 6)),
     -- normalised network address; the form follows the family (IPv6 from two characters, "fd::")
     address           TEXT    NOT NULL CHECK (length(address) BETWEEN 2 AND 39),
@@ -3048,15 +3050,16 @@ CREATE TABLE live_net_targets (
     -- the second confirmation for a network or a port range (RT-05)
     wide_confirmed_at INTEGER,
     CHECK ((family = 4) = (instr(address, ':') = 0)),
+    CHECK (proto = 'tcp' OR port_from >= 1024),
     CHECK ((family = 4 AND prefix_len BETWEEN 28 AND 32) OR (family = 6 AND prefix_len BETWEEN 124 AND 128)),
     CHECK (((family = 4 AND prefix_len < 32) OR (family = 6 AND prefix_len < 128) OR port_to > port_from)
            = (wide_confirmed_at IS NOT NULL))
 ) STRICT;
-INSERT INTO "live_net_targets" VALUES (1, 1, 4, '192.168.1.20', 32, 9981, 9981, 'box.home.invalid', 1, 1796100000000, NULL);
-INSERT INTO "live_net_targets" VALUES (2, 1, 4, '192.168.1.16', 28, 9981, 9982, NULL, 1, 1796100001000, 1796100001000);
-INSERT INTO "live_net_targets" VALUES (3, 1, 4, '239.255.80.0', 28, 5000, 5000, NULL, 1, 1796100002000, 1796100002000);
-INSERT INTO "live_net_targets" VALUES (4, 1, 6, 'fd00:0:0:1::10', 124, 9981, 9981, NULL, NULL, 1796100003000, 1796100003000);
-INSERT INTO "live_net_targets" VALUES (5, 2, 4, '192.168.1.30', 32, 5004, 5004, NULL, 1, 1796100004000, NULL);
+INSERT INTO "live_net_targets" VALUES (1, 1, 'tcp', 4, '192.168.1.20', 32, 9981, 9981, 'box.home.invalid', 1, 1796100000000, NULL);
+INSERT INTO "live_net_targets" VALUES (2, 1, 'tcp', 4, '192.168.1.16', 28, 9981, 9982, NULL, 1, 1796100001000, 1796100001000);
+INSERT INTO "live_net_targets" VALUES (3, 1, 'udp', 4, '239.255.80.0', 28, 5000, 5000, NULL, 1, 1796100002000, 1796100002000);
+INSERT INTO "live_net_targets" VALUES (4, 1, 'tcp', 6, 'fd00:0:0:1::10', 124, 9981, 9981, NULL, NULL, 1796100003000, 1796100003000);
+INSERT INTO "live_net_targets" VALUES (5, 2, 'udp', 4, '192.168.1.30', 32, 5004, 5004, NULL, 1, 1796100004000, NULL);
 INSERT INTO "search_index"("search_index") VALUES ('rebuild');
 CREATE UNIQUE INDEX jobs_active_idempotency_key ON jobs (idempotency_key)
     WHERE state IN ('queued', 'running');
