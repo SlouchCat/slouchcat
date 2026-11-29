@@ -636,11 +636,35 @@ type LiveConfig struct {
 	UpdatedAt         int64
 }
 
+type LiveDuplicateDismissal struct {
+	ChannelA  int64
+	ChannelB  int64
+	CreatedAt int64
+}
+
 type LiveFavorite struct {
 	ProfileID int64
 	ChannelID int64
 	Position  int64
 	CreatedAt int64
+}
+
+type LiveGroup struct {
+	ID         int64
+	Name       string
+	SourceID   sql.NullInt64
+	SourceKey  sql.NullString
+	NameLocked int64
+	Visible    int64
+	Position   int64
+	CreatedAt  int64
+	UpdatedAt  int64
+}
+
+type LiveGroupChannel struct {
+	GroupID   int64
+	ChannelID int64
+	Origin    string
 }
 
 type LiveNetTarget struct {
@@ -716,6 +740,10 @@ type LiveSource struct {
 	CreatedAt       int64
 	UpdatedAt       int64
 	ListenInterface sql.NullString
+	RefreshMinutes  sql.NullInt64
+	RefreshAtMinute sql.NullInt64
+	NextRefreshAt   sql.NullInt64
+	GuardIncomplete int64
 }
 
 type LiveSourceHeader struct {
