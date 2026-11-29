@@ -10,6 +10,14 @@ tasks:
     cmds:
       - ./generate-media.sh
 
+  live:
+    desc: >-
+      Generate the live TV test streams Q-A to Q-P (concept 28, test plan 17 section 2.2) and the M3U
+      corpora into testdata/media/live and check them against live/expected.txt (needs ffmpeg and
+      go; FORCE=1 regenerates, ONLY="q-b q-k" limits the run)
+    cmds:
+      - ./live/generate.sh
+
   tree:
     desc: Create the placeholder library tree (empty files, ~60k files / 8k folders); extra args after --
     cmds:

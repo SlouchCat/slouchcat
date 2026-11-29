@@ -1,0 +1,130 @@
+# Quellen-Simulator für Live-TV (`livetest`, `livesim`)
+
+Testcode für Konzept 28 (Testplan `docs/planning/28-live-tv/17-test-und-abnahme.md`, Abschnitt 2.1;
+Planschritt 0.7). Der Simulator ist die einzige Live-Quelle für Tests und Abnahmen: Er liefert, was
+IPTV-Quellen liefern, und stört auf Befehl. Alle Dateien tragen das Build-Tag `livetest`; das
+Release-Binary enthält nichts davon. Keine echte Quelle, keine echte Adresse, keine Zugangsdaten:
+Namen und Werte sind erfunden (`Testsender …`, `*.example.invalid`, Xtream-Konto
+`livetest-user`/`livetest-pass`).
+
+- Bibliothek: `server/internal/live/livetest` (nur `_test.go`-Dateien und `cmd/livesim` dürfen sie
+  importieren, depguard-Regel `test-helpers`).
+- Programm: `server/cmd/livesim`, gleicher Simulator als eigener Prozess.
+- Teststrom-Dateien: `task testdata:live` (siehe `testdata/live/README.md`).
+
+## Starten
+
+```bash
+task testdata:live                         # einmal: Ströme Q-A bis Q-P und M3U-Korpora erzeugen
+task live:sim                              # 127.0.0.1:8190, Ströme aus testdata/media/live
+task live:sim LIVE_SIM_PORT=8290 -- -speed 4 -burst -tls-listen 127.0.0.1:8291
+```
+
+Ohne erzeugte Dateien spielt `livesim` nur die vier synthetischen Sender `syn-h264`, `syn-hevc`,
+`syn-mpeg2` und `syn-noaudio` (gültige Pakete und Zeitstempel, aber kein dekodierbares Bild).
+
+Flags: `-listen` (Standard `127.0.0.1:8190`), `-tls-listen` (HTTPS mit selbst signiertem Zertifikat),
+`-media` (Ordner mit `*.ts`, Sendername = Dateiname), `-speed` (Uhr schneller als Echtzeit),
+`-segment` (HLS-Segmentlänge, Standard 2 s), `-window` (Segmente je Liste, Standard 6), `-burst`
+(HTTP-TS beginnt beim letzten Keyframe), `-synthetic=false`, `-dns-answers 203.0.113.10,10.0.0.1`
+(startet den Rebinding-Resolver auf 127.0.0.1 und meldet seine Adresse), `-write-corpora <ordner>`
+mit `-base <url>` (schreibt die M3U-Korpora und endet). Beim Start meldet `livesim` eine Zeile
+`msg=listening addr=http://… channels=…`.
+
+### Auf dev (CT 192) für Abnahmen
+
+```bash
+task live:sim:build                        # server/bin/livesim: statisch, CGO aus, Tag livetest
+scp server/bin/livesim root@<dev>:/opt/livesim/
+rsync -a testdata/media/live/ root@<dev>:/opt/livesim/media/
+# auf dev, als eigener Container neben Slouchcat:
+docker run -d --name livesim --restart unless-stopped -p 8190:8190 \
+  -v /opt/livesim/livesim:/livesim:ro -v /opt/livesim/media:/media:ro \
+  gcr.io/distroless/static-debian12 /livesim -listen 0.0.0.0:8190 -media /media
+```
+
+Achtung: Der Live-Empfang des Servers lehnt nach `12` Abschnitt 4 jede Adresse im Heimnetz und im
+Docker-Netz ab. Eine Quelle auf `http://<dev-ip>:8190/…` erreicht ein Release-Server darum erst mit
+festen Zielen der Quelle (Stufe H) oder als Test-Build, dessen Dialer die Adresse des Simulators
+zulässt. Das ist eine offene Frage für den Abnahmeaufbau der Stufe 1a, nicht für den Simulator.
+
+## Pfade
+
+| Pfad | Antwort |
+|---|---|
+| `/ts/<sender>` und jeder Pfad darunter | HTTP-TS, Endlosstrom aus der Schleife, Zeitstempel und Zähler laufen über die Schleife weiter |
+| `/hls/<sender>/index.m3u8` | Live-Medienliste (TS-Segmente ab Keyframe, mit PAT und PMT vorne), Fenster 6 Segmente, Folge ab 1000 |
+| `/hls/<sender>/<folge>.ts` | Segment; 404 wenn noch nicht fertig oder älter als drei Fenster |
+| `/hls/<sender>/master.m3u8` | übergeordnete Liste: der Sender und seine `Variants` |
+| `/hls/hostile/<fall>.m3u8` | feindliche Listen: `forbidden-segment`, `forbidden-variant`, `forbidden-key`, `redirect-segment`, `bad-scheme`, `target-zero`, `target-huge`, `loop`, `deep` (fünf Ebenen), `many-variants` (40), `oversize` (über 1 MiB), `html`, `drm-sample-aes`, `drm-fairplay`, `drm-widevine`, `drm-session-key`, `seq-jump` (+20 je Abruf), `empty` |
+| `/player_api.php?username=…&password=…[&action=…]` | Xtream: Anmeldung (`user_info`, `server_info`), `get_live_categories`, `get_live_streams[&category_id=]`; VOD- und Serienaktionen antworten mit einer VOD-Kategorie |
+| `/live/<user>/<pass>/<id>.ts` und `.m3u8` | Xtream-Strom als HTTP-TS oder HLS; falsches Passwort 401 |
+| `/get.php?username=…&password=…&type=m3u_plus&output=ts` | Senderliste des Panels |
+| `/m3u/<korpus>.m3u` | M3U-Korpora (unten); `/m3u/<alias>.m3u` nach `POST /_sim/list/<alias>` |
+| `/logo/<n>.png` | 64×64-PNG |
+| `/redirect/<n>/<pfad>` | n Weiterleitungen (302), dann `<pfad>` |
+| `/redirect/to?url=<u>&code=<c>` | eine Weiterleitung an jede Adresse |
+| `/redirect/private/<art>` | an ein verbotenes Ziel: `rfc1918`, `router`, `metadata`, `cgnat`, `ula`, `mapped`, `loopback`, `loopback6`, `unspecified` |
+| `/redirect/loop`, `/redirect/pingpong/a` | Kreis |
+| `/redirect/downgrade/<pfad>` (am TLS-Port) | https → http; `/redirect/upgrade/<pfad>` umgekehrt |
+| `/status/<code>` | dieser Status |
+
+Jede Antwort übernimmt ihre Verbindung und schliesst sie danach (`Connection: close`): Eine Anfrage
+ist eine Verbindung, ein Abbruch ist ein echter Abbruch.
+
+**M3U-Korpora:** `valid-100`, `valid-1000`, `valid-10000`, `valid-100000`, `entries-300000` (mit
+`tvg-id`, `tvg-name`, `tvg-logo`, `tvg-chno`, `group-title`, `url-tvg`; jeder 10. Eintrag ein Film unter
+`/movie/`, jeder 15. eine Serienfolge unter `/series/`, `CorpusEntries(n)` nennt die Zahl der Sender),
+`shrunk` (90 % weniger als `valid-1000`), `features` (Anführungszeichen, Komma im Namen, doppelte
+Attribute, `#EXTVLCOPT`, `|User-Agent=`, `#EXTHTTP`, `#EXTGRP`, Dauer 0, ohne URL, Leerzeilen),
+`bom`, `crlf`, `mixed-eol`, `latin1`, `cp1252`, `no-header`, `html-login`, `empty`, `truncated`,
+`long-line` (10 MB), `hls-instead`, `private-500` (`10.0.0.1–250:1–2`), `hostile` (verbotene Schemata
+und Ziele, Logos aus Dateien und dem Heimnetz, 5-KiB-Attribut, 1000 Attribute, Steuerzeichen,
+ungültiges UTF-8, Skript-Text, Kopfzeilen ins Heimnetz).
+
+## Steuerung über HTTP (`/_sim/`)
+
+Jeder Befehl ist ein `POST` mit Abfrageparametern; ein Störungsbefehl ersetzt den ganzen
+Störungszustand des Senders, ohne Parameter heilt er ihn. Die Pfade unter `/_sim/` zählen nicht mit.
+
+| Befehl | Wirkung |
+|---|---|
+| `POST /_sim/channel/<s>/fault?…` | Störung: `status=403` (401, 429, 5xx), `abort=1` (Abbruch vor dem ersten Byte), `timeout=1` (keine Antwort), `firstbyte=14s`, `html=1`, `contenttype=text/plain`, `stall=1` (keine Bytes, Verbindung bleibt), `freeze=1` (Füllpakete: Bytes laufen, Uhr steht), `rate=0.5` (gedrosselt), `noaudio=1` (Ton-PIDs fehlen, PMT nennt sie), `loss=50` (jedes 50. Paket fehlt), `corrupt=100` (Sync-Byte zerstört), `cut=5s` (Abbruch nach 5 s), `freezeplaylist=1` (HLS-Liste rückt nicht vor) |
+| `POST /_sim/channel/<s>/burst?on=1` | Schub ab Keyframe beim Verbinden an (`on=0` aus) |
+| `POST /_sim/channel/<s>/drop` | alle offenen Verbindungen des Senders kappen |
+| `POST /_sim/channel/<s>/switch?to=<anderer>` | Parameterwechsel mitten im Strom (Schleife des anderen Senders, Zeit läuft weiter; HLS mit `EXT-X-DISCONTINUITY`), z. B. `q-l-720` → `q-l-1080` |
+| `POST /_sim/channel/<s>/jump?by=1h` | Zeitsprung der Quelle mit Diskontinuitäts-Kennzeichen |
+| `POST /_sim/channel/<s>/access?group=<g>` | Sender in einen Zugang legen (leer: heraus) |
+| `POST /_sim/access/<g>?mode=reject\|drop\|none&max=1&code=403&release=3s&foreign=1&maxconns=1` | Zugang: Muster A (`reject`, `code=-1` schliesst vor dem ersten Byte), Muster B (`drop`: die ältere Verbindung bricht ab), verzögerte Freigabe, Fremdnutzung; nur HTTP-TS belegt einen Platz |
+| `POST /_sim/xtream?access=<g>&stringnumbers=1&authzero=1&wrongpass=401&html=1&foreign=1` | Xtream-Varianten |
+| `POST /_sim/list/<alias>?corpus=<korpus>` | `/m3u/<alias>.m3u` liefert diesen Korpus |
+| `GET /_sim/stats` | Zähler je Pfad, je Sender, je Zugang, TCP |
+| `GET /_sim/requests?path=<pfad>` | letzte 200 Anfragen des Pfads mit Kopfzeilen |
+| `GET /_sim/channels` | Sender mit Adressen, Schleifenlänge, Spuren, Störung |
+| `POST /_sim/reset` | Zähler und Anfragen löschen |
+
+## In Go-Tests
+
+```go
+//go:build livetest
+
+s, _ := livetest.Start(livetest.Options{Speed: 10, TLSAddr: "127.0.0.1:0"})
+defer s.Close()
+loop, _ := livetest.ParseLoop("a", livetest.Synthetic(livetest.SynthOptions{GOP: 2 * time.Second}))
+_ = s.AddChannel(livetest.Channel{Name: "a", Loop: loop, Access: "acc"})
+s.SetAccess("acc", livetest.Access{Mode: livetest.RejectNext})
+_ = s.SetFault("a", livetest.Fault{Stall: true})
+st := s.Stats("/ts/a")           // Requests, Open, MaxOpen, Closed, Rejected, Evicted, Bytes
+sensor := livetest.NewSensor(nil) // Ziel-Sensor: Control für net.Dialer, zählt verbotene Ziele
+```
+
+`Sensor.Control(next)` sitzt in `net.Dialer.Control` des Test-Builds: Er sieht die aufgelöste
+Adresse jeder Verbindung, bevor sie aufgebaut wird, hält jedes verbotene Ziel an (Standard: alles,
+was `netguard.Local` ablehnt, ausser Loopback) und zählt es, ohne zu verbinden. `StartDNS` beantwortet
+einen Namen abwechselnd mit den gegebenen Adressen (TTL 0, DNS-Rebinding).
+
+Selbsttests: `task server:test:livetest` (mit `-race`); `task server:check:fast` prüft das Paket,
+wenn sich eine seiner Dateien geändert hat.
+
+Nicht gebaut (spätere Stufen, Regel 11): UDP, RTP und Multicast (Stufe H), RTSP und RTMP (Stufe L),
+DASH, HLS mit fMP4 und AES-128 (Stufe W), XMLTV und EPG (Stufe 2).
