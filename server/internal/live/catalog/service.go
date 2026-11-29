@@ -3,6 +3,7 @@ package catalog
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -74,8 +75,9 @@ type Options struct {
 	// LocalHost). Stage 1a stores such entries as "Ziel im Heimnetz nicht freigegeben" and never
 	// connects there; the test build allows the simulator on loopback.
 	LocalTarget func(host string) bool
-	// HostNetwork is network mode "host" (SLOUCHCAT_LIVE_NETWORK, wired by main): the rules of
-	// every source make the host's IPv6 prefixes local (netguard.Rules.HostNetwork, SM-11).
+	// HostNetwork is network mode "host" or "own" (SLOUCHCAT_LIVE_NETWORK, wired by main): the
+	// rules of every source and of the logo fetches make the household's IPv6 prefixes local
+	// (netguard.Rules.HostNetwork, SM-11).
 	HostNetwork bool
 	// Gateways returns the gateways of the routing tables, which no network of a fixed target may
 	// hold (nil: netguard.Gateways; tests inject them, AK-L-352 (d)).
@@ -125,7 +127,9 @@ type Service struct {
 	// resolves are the calls of resolveLiveNetTarget per administrator in the last minute;
 	// imports cancel the running import of a source when its rules change; testScope numbers
 	// the transports of the tests (negative, never a source id).
-	resolves  map[int64][]time.Time
+	resolves map[int64][]time.Time
+	// spent are the targets of confirmTokens a save used, until the tokens expire (spendTokens).
+	spent     map[[sha256.Size]byte]time.Time
 	imports   map[int64]context.CancelCauseFunc
 	testScope int64
 
@@ -134,6 +138,9 @@ type Service struct {
 	// applyFault is a seam for tests: called before every write of an import; an error aborts the
 	// transaction (AK-L-324).
 	applyFault func() error
+	// beforeSourceWrite is a seam for tests: called in UpdateSource after the write was checked
+	// and before its transaction (C6, another save in between).
+	beforeSourceWrite func()
 }
 
 // New returns the catalogue on db with the key ring of the server.
@@ -143,7 +150,7 @@ func New(db *store.DB, keys *secrets.Keyring, o Options) *Service {
 		fetch: o.Fetcher, queue: o.Queue, running: o.Running, prober: o.Prober, local: o.LocalTarget,
 		memTotal: o.MemTotal, now: o.Now, log: o.Logger, progress: map[int64]model.LiveProgress{},
 		netKey: keys.Derive(netTargetKeyLabel), hostNet: o.HostNetwork, gateways: o.Gateways, lookup: o.LookupHost,
-		interfaces: o.Interfaces, resolves: map[int64][]time.Time{}, imports: map[int64]context.CancelCauseFunc{},
+		interfaces: o.Interfaces, resolves: map[int64][]time.Time{}, spent: map[[sha256.Size]byte]time.Time{}, imports: map[int64]context.CancelCauseFunc{},
 	}
 	if s.gateways == nil {
 		s.gateways = netguard.Gateways
@@ -155,7 +162,7 @@ func New(db *store.DB, keys *secrets.Keyring, o Options) *Service {
 		s.interfaces = netguard.Interfaces
 	}
 	if s.fetch == nil {
-		s.fetch = NewHTTPFetcher(FetcherOptions{})
+		s.fetch = NewHTTPFetcher(FetcherOptions{HostNetwork: o.HostNetwork})
 	}
 	if s.local == nil {
 		s.local = LocalHost

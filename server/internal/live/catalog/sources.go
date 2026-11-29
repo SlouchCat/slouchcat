@@ -250,6 +250,8 @@ type sourceInput struct {
 	listen                        string
 	targetsChanged, listenChanged bool
 	adminID                       int64
+	// tokens are the confirmTokens of the new targets, spent when they are stored.
+	tokens []tokenUse
 }
 
 // rulesChanged: the change ends the receivers of the source (07 10.3, 04 10.9).
@@ -295,7 +297,7 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 	}
 	in.targets, in.adminID = in.curTargets, w.AdminID
 	if w.LocalTargets != nil {
-		in.targets, in.targetsChanged, verr = s.resolveTargets(*w.LocalTargets, w.AdminID, in.curTargets, verr)
+		in.targets, in.targetsChanged, in.tokens, verr = s.resolveTargets(*w.LocalTargets, w.AdminID, in.curTargets, verr)
 	}
 	if w.ListenInterface != nil {
 		var name string
@@ -615,6 +617,9 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 				return fmt.Errorf("store live listen interface: %w", err)
 			}
 		}
+		if err := s.spendTokens(in.tokens); err != nil {
+			return err
+		}
 		if events, err = s.writeTargets(ctx, q, id, in, p.Now); err != nil {
 			return err
 		}
@@ -701,6 +706,9 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 			return model.LiveSource{}, err
 		}
 	}
+	if s.beforeSourceWrite != nil {
+		s.beforeSourceWrite()
+	}
 	var rev int64
 	var events []netTargetEvent
 	err = s.inTx(ctx, func(q *liveq.Queries) error {
@@ -721,6 +729,15 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 			}
 		}
 		if in.targetsChanged {
+			// The list was checked against the targets read before the transaction; another
+			// save may have changed them since (C6 of the review of stage H). The writes of the
+			// server are serialised, so the targets read here are the ones this write replaces.
+			if err := s.sameTargets(ctx, q, id, in.curTargets); err != nil {
+				return err
+			}
+			if err := s.spendTokens(in.tokens); err != nil {
+				return err
+			}
 			var err error
 			if events, err = s.writeTargets(ctx, q, id, in, now); err != nil {
 				return err
@@ -779,6 +796,20 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 		}
 	}
 	return s.Source(ctx, id)
+}
+
+// sameTargets is a 409 live_conflict (reason changed) when the stored targets of a source are no
+// longer cur, the ones the write was checked against: the administrator reloads and saves again.
+func (s *Service) sameTargets(ctx context.Context, q *liveq.Queries, sourceID int64, cur []netTarget) error {
+	rows, err := s.sourceTargets(ctx, q, sourceID)
+	if err != nil {
+		return err
+	}
+	now := storedTargets(rows)
+	if !slices.EqualFunc(now, cur, func(a, b netTarget) bool { return a.id == b.id }) {
+		return &model.LiveConflictError{Reason: model.LiveConflictChanged}
+	}
+	return nil
 }
 
 // moveSingle gives the stream of a single source its new address.

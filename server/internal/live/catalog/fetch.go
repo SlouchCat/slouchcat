@@ -125,6 +125,10 @@ type FetcherOptions struct {
 	// certificate check is never switched off (E-28-06 (a)).
 	RootCAs   *x509.CertPool
 	UserAgent string // default "Slouchcat"
+	// HostNetwork is network mode "host" or "own" for the requests of no source (logos): their
+	// guard treats the household's IPv6 prefixes as local like the guards of the sources
+	// (catalog.Options.HostNetwork; C8 and S1 of the review of stage H).
+	HostNetwork bool
 }
 
 // HTTPFetcher is the Fetcher of the server.
@@ -159,8 +163,14 @@ func NewHTTPFetcher(o FetcherOptions) *HTTPFetcher {
 		ua = defaultUserAgent
 	}
 	f := &HTTPFetcher{o: o, refused: refused, ua: ua, sources: map[int64]*sourceClient{}}
-	f.public, _ = f.newClient(netguard.Rules{})
+	f.public, _ = f.newClient(f.publicRules())
 	return f
+}
+
+// publicRules are the rules of the requests of no source: public addresses only, in network
+// mode "host" or "own" with the household's IPv6 prefixes local.
+func (f *HTTPFetcher) publicRules() netguard.Rules {
+	return netguard.Rules{HostNetwork: f.o.HostNetwork}
 }
 
 // newClient returns a client with its own transport and a guard of rules.

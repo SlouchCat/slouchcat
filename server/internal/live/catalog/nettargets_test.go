@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // netHarness is a catalogue with injected gateways, hostnames and interfaces, a clock and a log
@@ -683,5 +685,115 @@ func TestUDPEntries(t *testing.T) {
 	}
 	if _, fault := parseStreamURL("udp://@239.1.1.1:5000"); fault != faultUnsupportedScheme {
 		t.Error("a logo takes udp")
+	}
+}
+
+// S6 of the review of stage H: a confirmToken confirms each of its targets once; the same token
+// cannot confirm that target for a second source, while a refused save spends nothing.
+func TestConfirmTokenSingleUse(t *testing.T) {
+	n := newNetHarness(t)
+	res, _ := n.resolve("192.168.1.20", nil, 9981, nil)
+	w := func(name string) model.LiveSourceWrite {
+		list := []model.LiveNetTargetWrite{write(res, 0, "")}
+		return model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr(name), URL: ptr("https://list.example.invalid/l.m3u"),
+			AdminID: n.admin, LocalTargets: &list}
+	}
+	refused := w("Refused")
+	refused.ListenInterface = ptr("eth9")
+	if _, err := n.svc.CreateSource(n.ctx, refused); firstCode(err) != "listenInterface:not_found" {
+		t.Fatalf("refused save: %s", firstCode(err))
+	}
+	if _, err := n.svc.CreateSource(n.ctx, w("A")); err != nil {
+		t.Fatalf("first use after a refused save: %v", err)
+	}
+	if _, err := n.svc.CreateSource(n.ctx, w("B")); firstCode(err) != "localTargets[0].confirmToken:invalid" {
+		t.Errorf("second use: %s", firstCode(err))
+	}
+	if n.count(`SELECT count(*) FROM live_net_targets`) != 1 || n.count(`SELECT count(*) FROM live_sources`) != 1 {
+		t.Error("the second use stored something")
+	}
+	// After the expiry the spent set forgets it; the token is refused as expired anyway.
+	n.advance(confirmTTL + time.Second)
+	if _, err := n.svc.CreateSource(n.ctx, w("C")); firstCode(err) != "localTargets[0].confirmToken:invalid" {
+		t.Errorf("expired: %s", firstCode(err))
+	}
+	fresh, _ := n.resolve("192.168.1.22", nil, 9981, nil)
+	list := []model.LiveNetTargetWrite{write(fresh, 0, "")}
+	if _, err := n.svc.CreateSource(n.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("D"), URL: ptr("https://list.example.invalid/d.m3u"),
+		AdminID: n.admin, LocalTargets: &list}); err != nil {
+		t.Fatal(err)
+	}
+	if len(n.svc.spent) != 1 {
+		t.Errorf("spent set keeps %d tokens, want only the fresh one", len(n.svc.spent))
+	}
+}
+
+// C6 of the review of stage H: two saves of the targets of one source that read the same stored
+// list: the second one to write gets 409 live_conflict (changed) instead of adding its targets to
+// the first one's (which could exceed 16 and keep a revoked target).
+func TestConcurrentTargetSaves(t *testing.T) {
+	n := newNetHarness(t)
+	a, _ := n.resolve("192.168.1.20", nil, 9981, nil)
+	b, _ := n.resolve("192.168.1.21", nil, 9981, nil)
+	src, err := n.svc.CreateSource(n.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Heim"),
+		URL: ptr("https://list.example.invalid/l.m3u"), AdminID: n.admin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, err := n.svc.loadSource(n.ctx, n.svc.read, src.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listA := []model.LiveNetTargetWrite{write(a, 0, "")}
+	listB := []model.LiveNetTargetWrite{write(b, 0, "")}
+	// The second save checked its list against the state before the first one wrote.
+	inB, err := n.svc.resolveWrite(n.ctx, model.LiveSourceWrite{LocalTargets: &listB, AdminID: n.admin}, cur)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &listA, AdminID: n.admin}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	err = n.svc.inTx(n.ctx, func(q *liveq.Queries) error { return n.svc.sameTargets(n.ctx, q, src.ID, inB.curTargets) })
+	var c *model.LiveConflictError
+	if !errors.As(err, &c) || c.Reason != model.LiveConflictChanged {
+		t.Errorf("stale list: %v", err)
+	}
+	// Through UpdateSource: a save whose stored list changed under it is refused, nothing written.
+	n.svc.beforeSourceWrite = func() {
+		n.svc.beforeSourceWrite = nil
+		keep := []model.LiveNetTargetWrite{}
+		if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &keep, AdminID: n.admin}, ptr(0)); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &listB, AdminID: n.admin}, ptr(0)); !errors.As(err, &c) ||
+		c.Reason != model.LiveConflictChanged {
+		t.Errorf("concurrent save: %v", err)
+	}
+	if n.count(`SELECT count(*) FROM live_net_targets`) != 0 {
+		t.Errorf("%d targets after the refused save", n.count(`SELECT count(*) FROM live_net_targets`))
+	}
+}
+
+// C12 of the review of stage H: an interface that is down is no listening interface.
+func TestListenInterfaceDown(t *testing.T) {
+	n := newNetHarness(t)
+	n.ifs = append(n.ifs, netguard.Interface{Name: "eth-down", Prefixes: []netip.Prefix{netip.MustParsePrefix("172.31.254.2/30")}})
+	if _, verr := n.svc.resolveListen("eth-down", nil); verr == nil {
+		t.Error("a down interface was accepted")
+	}
+	ifs, _ := n.svc.ListenInterfaces()
+	if slices.ContainsFunc(ifs, func(i netguard.Interface) bool { return i.Name == "eth-down" }) {
+		t.Errorf("offered %v", ifs)
+	}
+}
+
+// C8 and S1 of the review of stage H: the fetches of no source (logos) carry the network mode.
+func TestLogoFetcherHostNetwork(t *testing.T) {
+	h := newHarness(t, func(_ *harness, o *Options) { o.Fetcher, o.HostNetwork = nil, true })
+	f, ok := h.svc.fetch.(*HTTPFetcher)
+	if !ok || !f.publicRules().HostNetwork {
+		t.Errorf("default fetcher %T without the network mode", h.svc.fetch)
 	}
 }

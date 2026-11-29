@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
@@ -56,6 +57,8 @@ const (
 	// binds the shown resolution to the administrator, who may resolve any address himself; every
 	// rule is checked again when the target is saved.
 	tokenTagLen = 6
+	// tokenNonceLen is the length of the random nonce of a confirmToken (base32 letters).
+	tokenNonceLen = 12
 
 	eventNetConfirmed = "net_target_confirmed"
 	eventNetRevoked   = "net_target_revoked"
@@ -468,24 +471,27 @@ func (s *Service) resolveSlot(adminID int64) error {
 }
 
 // confirmToken binds the candidates with their ports and the hostname to the administrator until
-// exp: version, expiry (Unix seconds), the hostname and a tag per candidate, base64url.
+// exp: version, expiry (Unix seconds), a random nonce (each resolution its own token, so a save
+// can spend it, spendTokens), the hostname and a tag per candidate, base64url.
 func (s *Service) confirmToken(adminID int64, exp time.Time, hostname string, cands []netTarget) string {
 	b := []byte{tokenVersion}
 	b = binary.BigEndian.AppendUint32(b, uint32(exp.Unix())) //nolint:gosec // G115: Unix seconds of now + 10 min fit until 2106
-	b = append(b, byte(len(hostname)))                       //nolint:gosec // G115: a hostname has at most 253 bytes (Resolve)
+	b = append(b, rand.Text()[:tokenNonceLen]...)
+	b = append(b, byte(len(hostname))) //nolint:gosec // G115: a hostname has at most 253 bytes (Resolve)
 	b = append(b, hostname...)
+	nonce := b[5 : 5+tokenNonceLen]
 	for _, c := range cands {
-		b = append(b, s.tokenTag(adminID, exp, hostname, c)...)
+		b = append(b, s.tokenTag(adminID, exp, nonce, hostname, c)...)
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-func (s *Service) tokenTag(adminID int64, exp time.Time, hostname string, t netTarget) []byte {
+func (s *Service) tokenTag(adminID int64, exp time.Time, nonce []byte, hostname string, t netTarget) []byte {
 	m := hmac.New(sha256.New, s.netKey)
 	var n [8]byte
 	binary.BigEndian.PutUint64(n[:], uint64(adminID)) //nolint:gosec // G115: the bits of the id, its sign does not matter
 	m.Write(n[:])
-	fmt.Fprintf(m, "|%d|%s|%s|%d|%d", exp.Unix(), hostname, t.prefix.String(), t.ports.First, t.ports.Last)
+	fmt.Fprintf(m, "|%d|%s|%s|%s|%d|%d", exp.Unix(), nonce, hostname, t.prefix.String(), t.ports.First, t.ports.Last)
 	return m.Sum(nil)[:tokenTagLen]
 }
 
@@ -493,37 +499,86 @@ func (s *Service) tokenTag(adminID int64, exp time.Time, hostname string, t netT
 // address or port.
 var errToken = errors.New("live catalog: confirm token does not hold the target")
 
-// checkToken verifies that token binds t to the administrator and returns its hostname.
-func (s *Service) checkToken(token string, adminID int64, t netTarget) (string, error) {
+// checkToken verifies that token binds t to the administrator and returns its hostname and the
+// key under which a save spends it (spendTokens).
+func (s *Service) checkToken(token string, adminID int64, t netTarget) (string, tokenUse, error) {
 	b, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil || len(b) < 6 || b[0] != tokenVersion {
-		return "", errToken
+	const head = 5 + tokenNonceLen + 1 // version, expiry, nonce, length of the hostname
+	if err != nil || len(b) < head || b[0] != tokenVersion {
+		return "", tokenUse{}, errToken
 	}
 	exp := time.Unix(int64(binary.BigEndian.Uint32(b[1:5])), 0)
-	hl := int(b[5])
-	rest := b[6:]
+	nonce := b[5 : 5+tokenNonceLen]
+	hl := int(b[head-1])
+	rest := b[head:]
 	if len(rest) < hl || (len(rest)-hl)%tokenTagLen != 0 || len(rest) == hl || s.now().After(exp) {
-		return "", errToken
+		return "", tokenUse{}, errToken
 	}
 	hostname, tags := string(rest[:hl]), rest[hl:]
-	want := s.tokenTag(adminID, exp, hostname, t)
+	want := s.tokenTag(adminID, exp, nonce, hostname, t)
 	for i := 0; i < len(tags); i += tokenTagLen {
 		if subtle.ConstantTimeCompare(tags[i:i+tokenTagLen], want) == 1 {
-			return hostname, nil
+			key := sha256.Sum256(append(b[:head-1:head-1], want...)) // version, expiry, nonce, the target's tag
+			return hostname, tokenUse{key: key, exp: exp}, nil
 		}
 	}
-	return "", errToken
+	return "", tokenUse{}, errToken
+}
+
+// tokenUse is one target of a confirmToken that a save spends: a token confirms each of its
+// targets once (S6 of the review of stage H), so a token seen in a request or a log cannot
+// confirm the same target again, for another source neither. Interpretation of the build: the
+// token stays bound to the administrator, not to the source; resolveLiveNetTarget names no
+// source (contract 1.47.0).
+type tokenUse struct {
+	key   [sha256.Size]byte
+	exp   time.Time
+	field string // the field of the error, localTargets[i].confirmToken
+}
+
+// spendTokens marks the targets of the tokens of a save as spent until the tokens expire, or
+// refuses the save with 422 when one was spent before. It runs in the save's transaction, after
+// every other check: a write refused for another reason spends nothing; a commit that fails
+// after it spends them (a new resolution gives new tokens). The set lives in memory: a restart
+// forgets it, and a token expires after 10 minutes anyway.
+func (s *Service) spendTokens(uses []tokenUse) error {
+	if len(uses) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	for k, exp := range s.spent {
+		if now.After(exp) {
+			delete(s.spent, k)
+		}
+	}
+	var verr *model.ValidationError
+	for _, u := range uses {
+		if _, ok := s.spent[u.key]; ok {
+			verr = verr.Add(u.field, "invalid")
+		}
+	}
+	if verr != nil {
+		return verr
+	}
+	for _, u := range uses {
+		s.spent[u.key] = u.exp
+	}
+	return nil
 }
 
 // resolveTargets checks LiveSourceWrite.localTargets against the stored targets cur: an entry with
 // id alone keeps a stored one, a new one needs the confirmToken of resolveLiveNetTarget for its
 // address and ports and, for a network or a range, wideConfirm with the counts; netguard.Confirmable
 // is asked again (an interface or a gateway may have changed since the resolution). The result is
-// the whole new list; changed reports a difference from cur.
-func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64, cur []netTarget, verr *model.ValidationError) ([]netTarget, bool, *model.ValidationError) {
+// the whole new list; changed reports a difference from cur; uses are the tokens to spend
+// (spendTokens) when the list is stored.
+func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64, cur []netTarget, verr *model.ValidationError) ([]netTarget, bool, []tokenUse, *model.ValidationError) {
 	if len(list) > maxNetTargets {
-		return nil, false, verr.Add("localTargets", "too_many")
+		return nil, false, nil, verr.Add("localTargets", "too_many")
 	}
+	var uses []tokenUse
 	env := s.confirmEnv()
 	out := make([]netTarget, 0, len(list))
 	added := false
@@ -565,12 +620,13 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 		t := netTarget{prefix: p, ports: ports}
 		a1, n1 := countOf(t)
 		t.wide = a1 > 1 || n1 > 1
-		hostname, err := s.checkToken(*w.ConfirmToken, adminID, t)
+		hostname, use, err := s.checkToken(*w.ConfirmToken, adminID, t)
 		if err != nil {
 			verr = verr.Add(field+".confirmToken", "invalid")
 			continue
 		}
 		t.hostname = hostname
+		use.field = field + ".confirmToken"
 		if r := netguard.Confirmable(p, ports, env); r != "" {
 			verr = verr.Add(field, string(r))
 			continue
@@ -584,10 +640,11 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 			continue
 		}
 		out = append(out, t)
+		uses = append(uses, use)
 		added = true
 	}
 	changed := added || len(out) != len(cur)
-	return out, changed, verr
+	return out, changed, uses, verr
 }
 
 // resolveListen checks LiveSourceWrite.listenInterface: "" for none, else an interface of the
@@ -622,10 +679,11 @@ func (s *Service) ListenInterfaces() ([]netguard.Interface, error) {
 	return out, nil
 }
 
-// listenable reports an interface a source may listen on: every one with addresses but loopback,
-// which only the test build offers (listenLoopback, A-7).
+// listenable reports an interface a source may listen on: every one that is up and has
+// addresses, but loopback, which only the test build offers (listenLoopback, A-7). An interface
+// that is down is not offered: the receiver would refuse it (C12 of the review of stage H).
 func listenable(i netguard.Interface) bool {
-	return len(i.Prefixes) > 0 && (!i.Loopback || listenLoopback)
+	return i.Up && len(i.Prefixes) > 0 && (!i.Loopback || listenLoopback)
 }
 
 // netTargetEvent is one entry of the log of the administration about a fixed target.
