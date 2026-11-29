@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -111,6 +112,8 @@ class LivePlayerScreenTest {
         // OK: the controls with the focus on «Senderliste»; every control reachable, labelled.
         remote.ok()
         compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+        // «● LIVE»: the word beside the dot, said «Live».
+        compose.onNodeWithTag(LivePlayerKeys.LIVE).assertContentDescriptionEquals(s(R.string.live_player_liveLabel))
         remote.assertFocused(s(R.string.live_player_channelList))
         remote.assertEveryControlReachable(hasAnyAncestor(hasTestTag(LivePlayerKeys.CONTROLS)))
         remote.left(3)

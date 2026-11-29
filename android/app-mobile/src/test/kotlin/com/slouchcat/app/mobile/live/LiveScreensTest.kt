@@ -194,6 +194,8 @@ class LiveChannelsScreenTest {
         show()
         val disturbed = CHANNELS.last()
         compose.reveal(compose.onNode(hasContentDescription(watch(disturbed), substring = true) and hasClickAction()))
+        // Sign and word «Gestört» as on the card and the banner (`14` 3.2).
+        compose.onNode(hasContentDescription(s(R.string.live_channels_disturbed), substring = true) and hasClickAction()).assertExists()
         compose.onNode(hasContentDescription(s(R.string.live_channels_unavailable), substring = true) and hasClickAction()).performClick()
         assertEquals("watch:7", events.calls.single())
     }

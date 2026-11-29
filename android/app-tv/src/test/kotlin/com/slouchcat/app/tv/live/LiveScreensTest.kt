@@ -151,6 +151,8 @@ class LiveScreensTest {
         remote.left()
         remote.down(3)
         remote.assertFocused(s(R.string.live_channels_unavailable))
+        // Sign and word «Gestört» as on the card and the banner (`14` 3.2).
+        remote.assertFocused(s(R.string.live_channels_disturbed))
         // Kanal +/−: seven rows.
         remote.press(Key.ChannelUp)
         remote.assertFocused(watch(list[0]))
