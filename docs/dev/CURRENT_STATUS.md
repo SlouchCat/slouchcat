@@ -1,5 +1,45 @@
 # Aktueller Stand
 
+## Konzept 28 «Live-TV»: Konzept freigegeben, nichts gebaut (29. November 2026, PR #242)
+
+Marcos Auftrag vom 28. November 2026: Live-TV wird ein eigener Funktionsbereich (Internetfernsehen aus
+IPTV-Quellen mit Programmzeitschrift, persönlichem Timeshift und Aufnahmen; 21 Grundsatzentscheide LTV-001 bis
+LTV-021). Frage 37 im Entscheidungsprotokoll mit zwei Nachträgen, ADR 0046 vorgeschlagen. Live-TV ist kein
+Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept
+freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus.
+Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel.
+
+- **Stand:** Konzept 28 liegt auf dem Zweig `claude/konzept-live-tv` vor und ist freigegeben (Ordner
+  `docs/planning/28-live-tv/`, klickbare Mockups für Web, Android TV und Handy-App in
+  `docs/planning/mockups/28-live-tv/`). **Nichts gebaut, keine Baufreigabe:** kein Code in Server, Web-App
+  oder Apps, keine Migration; Konzept 28 ändert den Vertrag nicht.
+- **Nachgeführte Dokumente:** Spec, Plan, Vision, Frage 37, ADR 0046, `CLAUDE.md` Regel 11,
+  `docs/dev/HANDOVER.md` und dieses Dokument nennen denselben Stand (Übersicht
+  `docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md`).
+- **Marcos Antworten (28. November 2026):** alle 69 Fragen beantwortet (`docs/planning/28-live-tv/20-offene-entscheidungen.md`,
+  Abschnitt «Deine Antworten vom 28. November 2026»). 19 Antworten weichen von der Vorgabe ab; fünf davon weichen
+  vom Wortlaut des Auftrags ab, auf Marcos Wort: Schalter je Quelle fürs Vorladen (LTV-017), Zuschauer vor
+  ungeschautem Dauersender (LTV-002), Startpuffer nur im Arbeitsspeicher (LTV-019), Fire TV nicht betrachtet
+  (LTV-014), laufende Aufnahme läuft über das Kontingent zu Ende (Auftrag 15.1). Dazu unter anderem: Web, TV-App
+  und Handy-App in jeder Stufe; 20 GB Kontingent ab Werk.
+- **Nachzug (29. November 2026):** Die Antworten sind in den Papieren `02` bis `19`, den Mockups, ADR 0046,
+  Regel 11, dem Spec-Nachtrag, dem Plan und dem Entscheidungsprotokoll eingearbeitet und unabhängig geprüft
+  (zwei Berichte «Review 8» und die Schlussprüfung «Review 9» in `anhang/reviews/`; kein kritischer Befund,
+  kein Befund offen). Zahlen: 934
+  Anforderungen, 370 Abnahmekriterien, 58 Sicherheitsmassnahmen, 115 Operationen, 121 Mockup-Seiten.
+- **Festlegungen bestätigt (29. November 2026):** Marco hat die acht «Festlegungen des Koordinators beim
+  Nachzug» (`20`, NF-1 bis NF-8) einzeln bestätigt, jede wie festgelegt.
+- **Konzept freigegeben (29. November 2026):** Danach hat Marco «Konzept freigegeben» gesagt. Eingetragen als
+  zweiter Nachtrag zu Frage 37; die Papiere, die Mockup-Beschreibungen, ADR 0046 (weiter «vorgeschlagen», bis
+  Stufe 0), Regel 11, Spec, Plan, Vision und `HANDOVER.md` tragen den neuen Stand. Nur der Status ist geändert,
+  kein Inhalt (`docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md` Abschnitt 7). Eine Baufreigabe ist das
+  nicht, für keine Stufe.
+- **Nächster Schritt:** die Baufreigabe je Stufe durch Marco, als eigener Schritt. Vorher müssen die Messungen
+  vor der Baufreigabe der Stufe vorliegen (`18-umsetzungsplan.md` Abschnitt 2.2, für Stufe 0 und 1a).
+- **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
+  («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
+  kein Vertrag, kein Release.
+
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
 
 Zweig `claude/drei-umgebungen-stufe-3`. Stufe 3 von Konzept 29 «Drei Umgebungen»
