@@ -1,6 +1,7 @@
 // Package transcode is the only adapter around ffmpeg and ffprobe (plan section 3.8, point 5;
 // CLAUDE.md rule 3). It is the only package allowed to import os/exec, and it always starts
-// processes with exec.CommandContext and an argument list, never through a shell.
+// processes with exec.CommandContext and an argument list, never through a shell, and only through
+// newProcess (env.go): a small environment without secrets and no core file.
 package transcode
 
 import (
@@ -9,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 )
 
@@ -26,9 +26,9 @@ func (r Runner) Version(ctx context.Context) (string, error) {
 		return "", errors.New("ffprobe path is not configured")
 	}
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, r.FFprobePath, "-version") //nolint:gosec // G204: configured binary, fixed argument list
+	cmd := newProcess(ctx, r.FFprobePath, "-version")
 	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := processOutput(cmd)
 	if err != nil {
 		return "", fmt.Errorf("%s -version: %w: %s", r.FFprobePath, err, strings.TrimSpace(stderr.String()))
 	}

@@ -130,6 +130,11 @@ Ausgabe als JSON (`ssim.min/mean`, `deltaE2000.wedge/skin` mit Mittelwert und We
 `pass`). Die Software-Pipeline nutzt `tonemap=hable` (ffmpegs `tonemap` kennt kein BT.2390), NVENC mit
 libplacebo und `tonemap_cuda` BT.2390; die Abweichung zeigt sich vor allem in den hellen Keilfeldern.
 
+## Testströme für Live-TV (`task testdata:live`)
+
+`live/generate.sh` erzeugt die Testströme Q-A bis Q-P von Konzept 28 und die M3U-Korpora des
+Quellen-Simulators nach `media/live/`. Einzelheiten in `live/README.md`.
+
 ## Platzhalter-Baum für Lasttests (`task testdata:tree`)
 
 `generate-library-tree.py` erzeugt einen Bibliotheksbaum mit **leeren** Dateien, um den Scanner über

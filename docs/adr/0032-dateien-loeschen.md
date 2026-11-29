@@ -122,3 +122,13 @@ mit, was Slouchcat nicht kennt); (e) weiches Löschen des Titels, wenn alle Date
   das Löschen trotzdem, bleibt der Titel mit der Datei, und das Ergebnis nennt sie.
 - Ein Podcast-Ordner, der für ADR 0029 schreibbar eingebunden ist, ist damit auch für das Löschen von Hand
   schreibbar. Das ist gewollt (Abschnitt 16 des Konzepts).
+
+## Nachtrag vom 29. November 2026: Aufnahmen von Live-TV (ADR 0046, A-4)
+
+Punkt 6 «Kein automatisches Löschen» gilt für alle Dateien der Bibliothek unverändert. Für Aufnahmen von
+Live-TV (Konzept 28) gilt die benannte Ausnahme A-4: Slouchcat löscht eine Aufnahme automatisch nur, wenn das
+**Profil selbst** eine Aufbewahrungsfrist oder «behalte die letzten N Folgen» einer Serienaufnahme gewählt hat.
+Nie bei vollem Kontingent (E-4; die neue Aufnahme wird abgelehnt und gemeldet), nie durch eine Vorgabe des
+Administrators, die das Profil nicht übernommen hat (E-28-47 (a)), nie eine laufende Aufnahme. Timeshift-Dateien
+sind flüchtig und werden beim Senderwechsel, beim Beenden und nach Abstürzen bereinigt. Aufnahmen liegen nie in
+einem Bibliotheksordner (A-7), darum berührt A-4 keine Datei, für die dieses ADR gilt.

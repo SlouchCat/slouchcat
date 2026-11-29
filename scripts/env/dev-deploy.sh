@@ -371,7 +371,7 @@ config=$(dev_compose config --format json 2>/dev/null) ||
 seen=$(jq -r '[.name // "-",
     .services.slouchcat.environment.SLOUCHCAT_SANDBOX // "-", .services.slouchcat.environment.SLOUCHCAT_INSTANCE_NAME // "-",
     .services.slouchcat.image // "-", (if .services.updater then "updater" else "none" end),
-    .services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL // "none",
+    (.services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL // "" | if . == "" then "none" else . end),
     ([.services.slouchcat.volumes[]? | select(.target == "/media")][0].read_only // false | tostring),
     ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring)]
   | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' <<<"$config" 2>/dev/null) ||

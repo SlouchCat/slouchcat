@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -81,10 +80,10 @@ func (r Runner) ffmpegTo(ctx context.Context, out io.Writer, args ...string) err
 		return errNoFFmpeg
 	}
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, r.FFmpegPath, args...) //nolint:gosec // G204: configured binary, fixed argument list, paths resolved by package paths
+	cmd := newProcess(ctx, r.FFmpegPath, args...)
 	cmd.Stdout = out
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := runProcess(cmd); err != nil {
 		return fmt.Errorf("ffmpeg: %w: %s", err, imageErrTail(strings.TrimSpace(stderr.String()), 2048))
 	}
 	return nil

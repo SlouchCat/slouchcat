@@ -272,8 +272,9 @@ Altersstufen und PIN; Cat's Empfehlungen (Admin-Kuratierung); Transcoding mit GP
 Integrationen lesend (Radarr/Sonarr, Seerr, Bazarr, Trakt-Listen). Nicht-Ziele: Musik (ausser Live-Webradio,
 Frage 23), Fotos, native Apps (ausser der Android-Handy-App und der Android-TV-App, Fragen 34 und 35), Plugins,
 algorithmische Empfehlungen. Live-TV (IPTV mit Programmzeitschrift, Timeshift und Aufnahmen) ist kein Nicht-Ziel
-mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei
-getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel. Repository öffentlich unter AGPL-3.0:
+mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter
+Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein
+Nicht-Ziel. Repository öffentlich unter AGPL-3.0:
 https://github.com/SlouchCat/slouchcat. Spezifikation mit 68 Abnahmekriterien (IDs K/B/H/W/E/O/C/A/I) in
 `docs/spec/01-anforderungen-v1.md`; Sammlung rund 2'500 Filme und 40'000 Folgen auf SMB/NFS.
 

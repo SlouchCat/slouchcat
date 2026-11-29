@@ -1,7 +1,8 @@
 # Konzept 28 · Umsetzungsplan
 
-Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe steht aus; Marcos Antworten
-vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
+Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe der Stufen 0 bis 6 am
+29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft; Stufe V gestrichen; die Stufen H, L, W und E haben keine
+Baufreigabe; Marcos Antworten vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
 
 > **Kurz gesagt.** Dieser Plan ist die Entwicklungsroadmap für Live-TV (Auftrag LTV-021, Abschnitt 18 Punkt 17).
 > Er ist ein **Vorschlag an dich**; gebaut wird erst auf dein ausdrückliches Wort, und wann Live-TV im Projekt
@@ -19,7 +20,10 @@ vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
 > übrigen Browser, aber **nicht geprüft und nicht zugesagt**, bis ein Gerät da ist (entschieden, E-28-12 (b)).
 >
 > Fassung 4 trägt deine Antworten auf alle 69 Fragen (`20`, «Deine Antworten vom 28. November 2026») ein. Das ist weder
-> «Konzept freigegeben» noch eine Baufreigabe; das Konzept hast du am 29. November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus.
+> «Konzept freigegeben» noch eine Baufreigabe; das Konzept hast du am 29. November 2026 gesondert freigegeben, am selben Tag
+> die Baufreigabe der Stufen 0 bis 6 erteilt und Stufe V samt allen Messungen als Tor ersatzlos gestrichen (dritter Nachtrag
+> zu Frage 37). Wo dieser Plan unten eine Messung als Voraussetzung oder «Baufreigabe» einer Stufe nennt, gilt das für die
+> Stufen 0 bis 6 nicht mehr; die Stufen H, L, W und E haben keine Baufreigabe.
 >
 > Fassung 3 ist auf den Stand nach den Schlussreviews 4, 5 und 6 gezogen (`04`/`05` Fassung 4, `12` Fassung 3);
 > dieser Stufenschnitt ist für alle Stufenangaben massgeblich. Was sich geändert hat, steht in Abschnitt 12.
@@ -58,16 +62,18 @@ grün, die Messungen der Stufe liegen vor, und du hast die Prüfliste auf der Te
 ### 1.1 Erst Konzept, dann Bau auf dein Wort
 
 - **Heutiger Stand (wie `CLAUDE.md` Regel 11):** Live-TV ist kein Nicht-Ziel mehr, das Konzept hast du am 29. November 2026 freigegeben, und
-  **der Bau jeder Stufe beginnt erst nach deiner ausdrücklichen Baufreigabe**; sie steht für jede Stufe aus. Frage 37 steht schon im Entscheidungsprotokoll,
-  mit dem Nachtrag deiner Antworten und dem zweiten Nachtrag «Konzept 28 freigegeben» vom 29. November 2026; Regel 11, Spec «Non-Goals», Plan, Vision,
-  `HANDOVER.md` und `CURRENT_STATUS.md` sind auf dem Konzeptzweig darauf nachgeführt (`21` Abschnitt 1). ADR 0046
-  steht auf «vorgeschlagen». Darüber hinaus entstehen in der Konzeptphase nur die Papiere in
-  `docs/planning/28-live-tv/` und die Mockups; keine Migration, kein Code.
+  am selben Tag hast du die **Baufreigabe der Stufen 0, 1a, 1b, 2, 3, 4, 5 und 6** erteilt (dritter Nachtrag zu Frage 37): je Stufe ein Pull
+  Request, Merge bei grünem Gate `ci` und ein Kandidaten-Tag; der Bau läuft. **Stufe V entfällt ersatzlos;** die Messungen vor der
+  Baufreigabe (Abschnitt 2.2) und während des Baus (`17` Abschnitt 8.2) sind kein Tor mehr, Abweichung vom Plan auf dein Wort. Die
+  **Stufen H, L, W und E haben keine Baufreigabe**; für sie gilt Regel 11 «nichts vorziehen». Frage 37 steht im Entscheidungsprotokoll mit
+  drei Nachträgen (Antworten, Konzeptfreigabe, Baufreigabe); Regel 11, Spec «Non-Goals», Plan, Vision, `HANDOVER.md` und
+  `CURRENT_STATUS.md` sind darauf nachgeführt. ADR 0046 ist seit Planschritt 0.3 «angenommen» (29. November 2026).
 - **Zwei Begriffe, sauber getrennt:**
   - **«Konzept freigegeben»** heisst: Du nimmst das Konzept an. Das wird als Nachtrag zu Frage 37 eingetragen.
     Es erlaubt noch keine Zeile Code.
   - **«Baufreigabe einer Stufe»** heisst: Du beauftragst den Bau einer oder mehrerer bestimmter Stufen. Erst damit
-    darf gebaut werden; zusätzlich müssen die Messungen «vor der Baufreigabe» dieser Stufe vorliegen (Abschnitt 2.2).
+    darf gebaut werden. Ursprünglich mussten zusätzlich die Messungen «vor der Baufreigabe» dieser Stufe vorliegen
+    (Abschnitt 2.2); das hast du am 29. November 2026 gestrichen.
     Sagst du «100 % selbständig», heisst das alle genannten Stufen samt Merge und Tag in einem Zug. ADR 0046 wird
     mit Stufe 0 «angenommen».
 - **Deine Antworten:** Du hast am 28. November 2026 alle 69 Fragen beantwortet (`20`, Abschnitt «Deine Antworten
@@ -76,7 +82,7 @@ grün, die Messungen der Stufe liegen vor, und du hast die Prüfliste auf der Te
   Auftrag auf Marcos Wort» (E-28-02 und E-28-29 zu LTV-017, E-28-30 zu LTV-002, E-28-10 zu LTV-019, E-28-60 zu
   LTV-014 «Fire TV», E-28-46 zu Auftrag 15.1 «Account-Speicherlimits werden eingehalten»). Bedingt entschieden sind
   E-28-44 (b), E-28-55 (b) und E-28-56 (b): Sie greifen, wenn V-1 es zeigt; ebenso E-28-34: (b), wenn V-6 es
-  bestätigt, sonst (a). **Die Antworten sind weder «Konzept freigegeben» noch eine Baufreigabe.** Die Konzeptfreigabe kam am 29. November 2026 gesondert (zweiter Nachtrag zu Frage 37); die Baufreigabe steht für jede Stufe aus.
+  bestätigt, sonst (a). **Die Antworten sind weder «Konzept freigegeben» noch eine Baufreigabe.** Die Konzeptfreigabe kam am 29. November 2026 gesondert (zweiter Nachtrag zu Frage 37), die Baufreigabe der Stufen 0 bis 6 am selben Tag (dritter Nachtrag). Wo eine bedingte Antwort an einer Messung hängt (V-1, V-6), gilt ohne Messung die erste, sichere Variante, bis der Betrieb anderes zeigt.
 
 ### 1.2 Stufen statt [MVP], [1.1], [1.x], [Later]
 
@@ -178,6 +184,12 @@ umsetzt. Fett sind die Antworten, die von der früheren Vorgabe abweichen.
 | vor Stufe W | `04` F-13 (E-28-55) | (a) nur mit Sperre; (b) «Go liest selbst» erst, wenn V-1 solche Quellen zeigt | Stufe W |
 
 ### 2.2 Messversuche vor der Baufreigabe
+
+> **Gestrichen auf Marcos Wort vom 29. November 2026, Dritter Nachtrag zu Frage 37; die Tabelle bleibt zur
+> Nachvollziehbarkeit.** Kein Versuch ist mehr Voraussetzung einer Stufe; die Spalte «Vor» ist kein Tor mehr.
+> Befunde der abgebrochenen Versuche, die der Bau nutzt: V-4 lokal (Hülle wirkt; auf pve2 Landlock sehr
+> wahrscheinlich nicht aktiv, dort nur der Direktweg) und V-2 (hls.js `hls.light` spielt H.264/AAC-TS; AC-3 ohne Ton
+> und ohne Fehlerereignis). Wortlaut im Entscheidungsprotokoll.
 
 Jeder Versuch ist **klein, wegwerfbar und ausserhalb des Produkts**: ein kurzes Programm oder Skript auf einem
 eigenen Zweig, der nie gemergt wird, oder im Arbeitsordner der Session. Er liest keine Datenbank des Servers,

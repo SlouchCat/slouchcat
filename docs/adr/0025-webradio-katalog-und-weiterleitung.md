@@ -225,3 +225,14 @@ Antworten vom 8. November 2026 (Frage 23, Nachtrag):
 8. **Testbuild:** der Build `radiotest` nimmt einen Pufferordner ohne `tmpfs` wie eine `tmpfs`, wenn
    `SLOUCHCAT_TEST_RADIO_DISK_BUFFER=1` gesetzt ist, damit die e2e-Tests den Zeitversatz prüfen können; die
    Produktion kennt den Schalter nicht.
+
+## Nachtrag vom 29. November 2026: Live-TV (ADR 0046, A-3, A-9, A-10)
+
+Die Regel «ffmpeg sieht keine Adresse eines Anbieters, nur Pipes» (Entscheid Punkt 2) gilt auch für Live-TV
+(Konzept 28, T-4): Go empfängt den Strom, ffmpeg liest nur `pipe:0`. Die einzige Ausnahme ist **Weg W** (A-10):
+Für DASH und HLS mit fMP4 oder getrennter Tonspur darf ffmpeg über HTTP lesen, aber nur unverschlüsselt an
+`127.0.0.1` auf Ersatzpfade des Weiterleiters im Server, nur mit hart gesetzter Sperre, erst nach dem Beleg M-10
+und nie im Netzmodus «host». Weg W hat keine Baufreigabe (Stufe W) und ist nicht gebaut. Quellen im Heimnetz,
+UDP, RTP und Multicast gibt es nur für Live-TV und nur an festen Zielen je Quelle (A-3, A-9, Stufe H). Für das
+Radio ändert sich nichts: keine lokalen Sender (F-15), Puffer nur im Arbeitsspeicher, keine Aufnahmen. Der
+strengere Adressfilter aus Konzept 28 gilt auch für Radio und Podcasts (E-28-64 (a)).

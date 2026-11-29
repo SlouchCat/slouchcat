@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -286,5 +287,145 @@ func TestRedactPairingKeys(t *testing.T) {
 	}
 	if !strings.Contains(out, `"account_id":42`) {
 		t.Errorf("output lost the account: %s", out)
+	}
+}
+
+// Concept 28 stage 0 (12 5.4, SM-17, AK-L-098, AK-L-246, rule 10): the secrets of IPTV sources
+// never reach the log, whether they travel in the message text, as slog.String, as slog.Any or in
+// a group: query parameters, the user part of a URL, Xtream paths, headers as http.Header and
+// argument lists as []string. default=, result and alt stay as they are.
+func TestRedactLiveSources(t *testing.T) {
+	for _, key := range []string{
+		"cookie", "Set-Cookie", "set_cookie", "username", "source_url", "sourceUrl", "stream_url", "epg_url",
+		"playlist_url", "manifest_url", "segment_url", "key_url", "source_headers", "headers", "xtream_user",
+		// Covered by the suffixes token, secret and password; listed for rule 10.
+		"live_token", "liveToken", "relay_secret", "proxy_secret", "xtream_password",
+	} {
+		if !isSensitiveKey(key) {
+			t.Errorf("isSensitiveKey(%q) = false, want true", key)
+		}
+	}
+	for _, key := range []string{"lt", "default", "result", "alt", "url", "site", "source_id", "channel", "user"} {
+		if isSensitiveKey(key) {
+			t.Errorf("isSensitiveKey(%q) = true, want false", key)
+		}
+	}
+
+	secrets := []string{
+		"ltq-FAKE", "xuser-FAKE", "xpass-FAKE", "upq-FAKE", "ppq-FAKE", "userq-FAKE", "passq-FAKE", "passwdq-FAKE",
+		"pwdq-FAKE", "authtok-FAKE", "apitok-FAKE", "acckey-FAKE", "hashq-FAKE", "jwtq-FAKE", "sessq-FAKE", "sidq-FAKE",
+		"xauth-FAKE", "streamkey-FAKE", "mysig-FAKE", "infouser-FAKE", "infopass-FAKE", "pathuser-FAKE", "pathpass-FAKE",
+		"shortuser-FAKE", "shortpass-FAKE", "cookie-FAKE", "hdrauth-FAKE", "hdrtok-FAKE", "arghdr-FAKE", "argpw-FAKE",
+		"argcookie-FAKE", "argurl-FAKE", "reqpath-FAKE", "reqq-FAKE", "valsu-FAKE", "valspw-FAKE", "mapcookie-FAKE",
+		"mapurl-FAKE", "multi-FAKE", "attr-FAKE-url", "attr-FAKE-hdr", "livetok-FAKE", "relay-FAKE", "xtpw-FAKE",
+	}
+	query := "http://iptv.example.test:8080/get.php?username=xuser-FAKE&password=xpass-FAKE&type=m3u_plus&output=ts" +
+		"&lt=ltq-FAKE&u=upq-FAKE&p=ppq-FAKE&user=userq-FAKE&pass=passq-FAKE&passwd=passwdq-FAKE&pwd=pwdq-FAKE" +
+		"&auth_token=authtok-FAKE&api_token=apitok-FAKE&access_key=acckey-FAKE&hash=hashq-FAKE&jwt=jwtq-FAKE" +
+		"&session=sessq-FAKE&sid=sidq-FAKE&x_auth=xauth-FAKE&stream_key=streamkey-FAKE&my-sig=mysig-FAKE"
+	userInfo := "https://infouser-FAKE:infopass-FAKE@tv.example.test/list.m3u8"
+	xtream := "http://xt.example.test:8080/live/pathuser-FAKE/pathpass-FAKE/1234.ts"
+	short := "http://xt.example.test:8080/shortuser-FAKE/shortpass-FAKE/1234.m3u8"
+	header := http.Header{"Cookie": {"cookie-FAKE"}, "Authorization": {"Bearer hdrauth-FAKE"},
+		"X-Token": {"hdrtok-FAKE"}, "User-Agent": {"VLC/3.0.21"}, "Referer": {"https://ref.example.test/page"}}
+	args := []string{"-nostdin", "-headers", "X-Custom: arghdr-FAKE", "-password", "argpw-FAKE",
+		"Cookie: argcookie-FAKE", "-i", "http://u:argurl-FAKE@src.example.test/a.ts", "-f", "mpegts", "pipe:1"}
+	request, err := http.NewRequest(http.MethodGet, "https://src.example.test:8443/reqpath-FAKE/x.m3u8?id=reqq-FAKE", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := url.Values{"u": {"valsu-FAKE"}, "password": {"valspw-FAKE"}, "page": {"2"}}
+	plainMap := map[string]string{"Cookie": "mapcookie-FAKE", "next": "http://src.example.test/?token=mapurl-FAKE", "name": "Das Erste"}
+	multiMap := map[string][]string{"set-cookie": {"multi-FAKE"}, "accept": {"*/*"}}
+
+	for _, format := range []Format{FormatJSON, FormatText} {
+		t.Run(string(format), func(t *testing.T) {
+			var buf bytes.Buffer
+			log, err := New(&buf, format, slog.LevelDebug)
+			if err != nil {
+				t.Fatal(err)
+			}
+			log = log.With("source_url", "attr-FAKE-url", slog.Any("hdr", http.Header{"Cookie": {"attr-FAKE-hdr"}}))
+			for _, value := range []string{query, userInfo, xtream, short} {
+				log.Info("text " + value + " end")
+				log.Info("string", slog.String("v", value))
+				log.Info("any", slog.Any("v", value), slog.Any("parsed", mustParse(t, value)), slog.Any("err", errors.New(`Get "`+value+`": EOF`)))
+				log.Info("group", slog.Group("source", slog.String("v", value), slog.Group("inner", slog.Any("v", value))))
+			}
+			log.Info("composite", slog.Any("header", header), slog.Any("args", args), slog.Any("request", request),
+				slog.Any("values", values), slog.Any("map", plainMap), slog.Any("multi", multiMap))
+			log.Info("composite group", slog.Group("source", slog.Any("header", header), slog.Any("args", args)))
+			log.Info("live keys", "live_token", "livetok-FAKE", "relay_secret", "relay-FAKE", "xtream_password", "xtpw-FAKE")
+			// The counter test: names that merely contain lt, the substitute path of path W, a source's
+			// site and Slouchcat's own radio route stay readable.
+			log.Info("kept ?default=x&result=ok&alt=1",
+				"default", "d-kept", "result", "r-kept", "alt", "a-kept",
+				"q", "?default=x&result=ok&alt=1&type=m3u_plus",
+				"substitute", "http://127.0.0.1:41234/Zf9kQ2/index.m3u8",
+				"site", "http://iptv.example.test:8080",
+				"radio", "/api/v1/radio/live/01JZZZZZZZZZZZZZZZZZZZZZZZ/seg/7",
+				"tmdb", "/3/movie/550/images/x")
+			out := buf.String()
+			for _, secret := range secrets {
+				if strings.Contains(out, secret) {
+					t.Errorf("output contains %q", secret)
+				}
+			}
+			for _, keep := range []string{
+				"default=x", "result=ok", "alt=1", "d-kept", "r-kept", "a-kept", "type=m3u_plus", "output=ts",
+				"http://127.0.0.1:41234/Zf9kQ2/index.m3u8", "http://iptv.example.test:8080", "/get.php?username=" + Redacted,
+				"https://" + Redacted + "@tv.example.test/list.m3u8", "/live/" + Redacted + "/" + Redacted + "/1234.ts",
+				"xt.example.test:8080/" + Redacted + "/" + Redacted + "/1234.m3u8",
+				"VLC/3.0.21", "https://ref.example.test/page", "-nostdin", "mpegts", "pipe:1", "GET https://src.example.test:8443",
+				"page", "Das Erste", "*/*", "/radio/live/01JZZZZZZZZZZZZZZZZZZZZZZZ/seg/7", "/3/movie/550/images/x",
+			} {
+				if !strings.Contains(out, keep) {
+					t.Errorf("output lost %q", keep)
+				}
+			}
+			if t.Failed() {
+				t.Log("\n" + out)
+			}
+		})
+	}
+}
+
+func mustParse(t *testing.T, raw string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
+// Findings of the stage 0 review (PR #251): a password with a raw '@', percent-encoded nested
+// addresses, ffmpeg's -cookies, and the accepted over-redaction of API paths of the Xtream shape.
+func TestRedactLiveReviewFindings(t *testing.T) {
+	for _, tc := range []struct{ in, secret string }{
+		{"GET http://iptvuser:p@ss@w0rd@tv.example.invalid:8080/live.m3u", "w0rd"},
+		{"GET http://iptvuser:p@ss@w0rd@tv.example.invalid:8080/live.m3u", "iptvuser"},
+		{"fetch ?url=http%3A%2F%2Ftv.example.invalid%2Fget.php%3Fusername%3Dalice%26password%3Dhunter2", "hunter2"},
+		{"fetch ?url=http%3A%2F%2Ftv.example.invalid%2Fget.php%3Fusername%3Dalice%26password%3Dhunter2", "alice"},
+		{"fetch http://bob%40corp:s3cr3t@tv.example.invalid/list.m3u", "s3cr3t"},
+	} {
+		if got := RedactString(tc.in); strings.Contains(got, tc.secret) {
+			t.Errorf("RedactString(%q) = %q, still holds %q", tc.in, got, tc.secret)
+		}
+	}
+	// The host after the last '@' stays readable, and so does an address without secrets.
+	if got := RedactString("GET http://u:p@ss@tv.example.invalid/live.m3u"); !strings.Contains(got, "tv.example.invalid/live.m3u") {
+		t.Errorf("host lost: %q", got)
+	}
+	if in := "fetch ?q=caf%C3%A9&page=2"; RedactString(in) != in {
+		t.Errorf("RedactString(%q) = %q, want it unchanged", in, RedactString(in))
+	}
+	if !isSensitiveKey("cookies") || !isSensitiveKey("-cookies") {
+		t.Error("ffmpeg's -cookies is no sensitive key")
+	}
+	// Accepted (12 5.4, rather too much): the short Xtream form has no fixed extension, so a TMDB
+	// path of the same shape loses two segments. The id stays.
+	if got := RedactString("GET https://api.themoviedb.org/3/movie/550"); !strings.Contains(got, Redacted+"/"+Redacted+"/550") {
+		t.Errorf("short form changed: %q", got)
 	}
 }

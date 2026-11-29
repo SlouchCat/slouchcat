@@ -32,6 +32,11 @@ tasks:
       # A group in testgroups.txt that names a package which no longer exists would run no tests
       # and still pass. Here that is a red lint instead.
       - scripts/testgroups.sh --check
+      # The release-binary check (concept 28, SM-26) is only as good as this test of it.
+      - scripts/release-binary-check_selftest.sh
+      # The named exceptions of live TV in 02, ADR 0046, the spec and CLAUDE.md (concept 28,
+      # AK-L-272, SM-43). Reads text only, milliseconds.
+      - scripts/live-exceptions-check.sh
 
   test:
     desc: >-
@@ -59,6 +64,22 @@ tasks:
         # nothing of ours to check. Marco's decision of 4 November 2026. CI runs this task as well
         # (`task server:test GROUP=...`), so local and CI builds stay the same.
         ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -timeout 30m $packages
+        # The live TV simulator (concept 28, step 0.7) builds only with the tag livetest, so the
+        # package list above never contains it, nor the live tests that run against it. Every live
+        # package runs once more with the tag in the group "rest" (and in every local run), the
+        # simulator's self-tests about 12 s under -race locally. Not the whole suite with the tag:
+        # test builds swap files by tag (the simulator dialer), and the release paths stay tested
+        # by the run above.
+        case "{{.GROUP}}" in
+          all|rest) ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/... ;;
+        esac
+
+  test:livetest:
+    desc: >-
+      The live TV packages with the tag livetest (the simulator internal/live/livetest, cmd/livesim and
+      the live tests against it) under the race detector; `test` without the tag skips those parts
+    cmds:
+      - ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
 
   test:sandbox:
     desc: >-
@@ -82,6 +103,8 @@ tasks:
     vars:
       BASE: '{{.BASE | default "origin/main"}}'
     cmds:
+      # Documents, not packages, so it runs every time (milliseconds; AK-L-272, see lint).
+      - scripts/live-exceptions-check.sh
       # Two steps for the same reason as in `test`: a failing script must not turn into an empty
       # package list.
       - |
@@ -94,6 +117,16 @@ tasks:
         echo "$packages"
         go vet $packages
         go test -count=1 $packages
+      # The live TV simulator and the live tests against it build only with the tag livetest, so
+      # changedpkgs.sh does not see them: vet and test them here when a live file changed.
+      - |
+        set -eu
+        fork=$(git merge-base "{{.BASE}}" HEAD)
+        changed=$(git diff --name-only "$fork" -- internal/live cmd/livesim; git ls-files --others --exclude-standard -- internal/live cmd/livesim)
+        if [ -n "$changed" ]; then
+          go vet -tags livetest ./internal/live/... ./cmd/livesim/...
+          go test -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
+        fi
 
   freeze:x-clients:
     desc: >-
@@ -131,6 +164,13 @@ tasks:
       CGO_ENABLED: "0"
     cmds:
       - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/slouchcat ./cmd/slouchcat
+      # No test tag and no test package in the release binary (concept 28, SM-26, AK-L-255).
+      - scripts/release-binary-check.sh bin/slouchcat
+
+  build:check:selftest:
+    desc: Check scripts/release-binary-check.sh, which `build` and the image rely on, against throwaway binaries
+    cmds:
+      - scripts/release-binary-check_selftest.sh
 
   build:e2e:
     desc: >-

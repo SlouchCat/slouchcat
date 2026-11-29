@@ -1,6 +1,7 @@
 # Konzept 28 · Live-TV
 
-Stand: 29. November 2026 · Fassung 3 · Status: **Konzept freigegeben (29. November 2026); Baufreigabe steht aus. Nichts ist gebaut.** Marcos
+Stand: 29. November 2026 · Fassung 3 · Status: **Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter
+Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe.** Marcos
 Antworten auf alle 69 Fragen (28. November 2026) sind eingearbeitet; die acht Festlegungen des Koordinators
 beim Nachzug hat Marco am 29. November 2026 bestätigt.
 
@@ -11,8 +12,10 @@ Fach- und Technikkonzept, Sicherheits- und Testkonzept, Umsetzungsplan und klick
 Android TV und Handy-App.
 
 **Zwei Schritte brauchen Marcos Wort:** das Konzept annehmen («Konzept freigegeben») und danach je Stufe den Bau erlauben («Baufreigabe»). Das Konzept hat Marco am 29.
-November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus. Bis dahin entsteht kein Code, keine Migration und kein Vertrag
-(`CLAUDE.md` Regel 11).
+November 2026 freigegeben und am selben Tag die Baufreigabe der Stufen 0, 1a, 1b, 2, 3, 4, 5 und 6 erteilt; die
+Messungen der Stufe V hat er ersatzlos gestrichen, sie sind kein Tor mehr (dritter Nachtrag zu Frage 37). Für die
+Stufen H, L, W und E entsteht bis zu ihrer Baufreigabe kein Code, keine Migration und kein Vertrag (`CLAUDE.md`
+Regel 11).
 
 ## Für Marco: in dieser Reihenfolge
 
@@ -37,7 +40,8 @@ November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus. Bis dahin 
 
 - **Nichts ist gemessen.** Die Zielwerte fürs Umschalten (unter 1, 1, 3 und 5 Sekunden) sind zu prüfende
   Grössen. Ob ein noch nicht empfangener Sender in 3 Sekunden da ist, hängt vor allem an der Quelle
-  (Abstand der Schlüsselbilder), nicht am Server. Vor dem Bau stehen Messversuche mit deinen echten Quellen.
+  (Abstand der Schlüsselbilder), nicht am Server. Die Messversuche vor dem Bau hast du am 29. November 2026
+  gestrichen; was nicht stimmt, zeigt sich im Betrieb und wird dann korrigiert.
 - **Im Browser läuft vieles nur mit Umwandlung.** Typische IPTV-Sender (Zeilensprung, Ton in MP2 oder AC-3,
   HEVC) kann der Browser nicht direkt abspielen. Auf kleiner Hardware begrenzt das die Zahl der
   Web-Zuschauer; die Android-Apps sind besser dran.
@@ -49,7 +53,8 @@ November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus. Bis dahin 
 - **Jede Stufe liefert Web-App, TV-App und Handy-App** (deine Antwort E-28-01). Dadurch wird jede Stufe grösser
   und dauert länger.
 - **Sicherheit:** Fremde Live-Daten werden nur umgewandelt, wenn die Abschottung von FFmpeg auf dem Server
-  wirkt. Ob sie auf der Testinstanz wirkt, ist vor dem Bau zu messen.
+  wirkt. Lokal wirkt sie (abgebrochener Versuch V-4); auf pve2, dem Host von dev, test und produktiv, ist Landlock
+  sehr wahrscheinlich nicht aktiv. Dort gibt es darum nur den Direktweg ohne Umwandlung (E-28-04 (b)).
 
 ## Die Dokumente
 
@@ -83,7 +88,7 @@ November 2026 freigegeben; die Baufreigabe steht für jede Stufe aus. Bis dahin 
 | `anhang/reviews/` | Die unabhängigen Reviews im Wortlaut (1 bis 7 zum Entwurf, zwei Berichte «Review 8» und die Schlussprüfung «Review 9» zum Nachzug der Antworten) |
 | `anhang/nachpruefung-quellen.md` | Nachprüfung der Rechercheaussagen an Primärquellen |
 
-Ausserhalb dieses Ordners: Frage 37 in `docs/planning/04-entscheidungen.md`, ADR 0046 (vorgeschlagen) in
+Ausserhalb dieses Ordners: Frage 37 in `docs/planning/04-entscheidungen.md`, ADR 0046 (angenommen am 29. November 2026) in
 `docs/adr/`, der Nachtrag in `docs/spec/01-anforderungen-v1.md`, Regel 11 in `CLAUDE.md`.
 
 ## Kennungen

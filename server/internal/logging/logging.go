@@ -6,13 +6,19 @@
 //   - Attributes whose key names a secret (see sensitiveKeys) get the value "[redacted]", at any
 //     depth of nested groups and for attributes added with Logger.With.
 //
-//   - Query parameters that carry secrets (api_key, apikey, key, st, dt) are masked inside every
-//     string value, inside error messages and inside the log message itself, so a logged URL keeps
-//     its shape.
+//   - Query parameters that carry secrets (api_key, apikey, key, st, dt, the live token lt, the
+//     credentials of IPTV sources, every name ending in token, key, pass, …) are masked inside
+//     every string value, inside error messages and inside the log message itself, so a logged URL
+//     keeps its shape.
 //
 //   - Invitation tokens in URL paths (/invitations/<token>, /invite/<token>), webhook tokens in the
-//     path of the receiver (/webhooks/<token>, M9) and Telegram bot tokens in API paths
-//     (/bot<id>:<secret>/…) are masked in every string value.
+//     path of the receiver (/webhooks/<token>, M9), Telegram bot tokens in API paths
+//     (/bot<id>:<secret>/…), the user part of a URL (scheme://user:pass@host) and the credentials
+//     in Xtream paths (/live/<user>/<pass>/…, host/<user>/<pass>/<id>.ts) are masked in every string
+//     value.
+//
+//   - Composite values (http.Header, url.Values, []string, map[string]string, map[string][]string)
+//     are redacted element by element; an *http.Request is logged as its method and site only.
 //
 // A new key name that can carry a secret belongs in sensitiveKeys and in the test.
 package logging
@@ -23,9 +29,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
 // Redacted replaces every secret value.
@@ -59,7 +68,12 @@ const (
 // concept 27 (K26 4.6 K-8) adds the pairing: the voucher (pairing_voucher), the pickup secret of
 // the pairing relay and its hash (pickup_secret, pickup_hash; "secret" covers the first), the
 // meeting point id (pair_id, meeting_point_id), the sealed packet and token (packet,
-// sealed_token) and the Google token of the app (fcm_token; "token" covers it too).
+// sealed_token) and the Google token of the app (fcm_token; "token" covers it too). Stage 0 of
+// concept 28 (live TV, 12 5.4) adds the attributes that carry the addresses and headers of IPTV
+// sources (cookie, set_cookie, username, source_url, stream_url, epg_url, playlist_url,
+// manifest_url, segment_url, key_url, source_headers, headers, xtream_user); live_token,
+// relay_secret, proxy_secret and xtream_password are covered by "token", "secret" and "password".
+// Neither "lt" nor "url" is a suffix: they would hit default, result, alt and every address.
 var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorization", "secret", "pinhash", "tokenhash", "passwordhash",
 	"youtubeapikey", "tvdbapikey", "tvdbpin", "verifier", "clientid",
 	"smtppassword", "bottoken", "passphrase", "vapidprivatekey", "p256dh", "authsecret", "endpoint",
@@ -67,12 +81,21 @@ var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorizatio
 	"seerrapikey", "newpassword", "radarrapikey", "sonarrapikey",
 	"apptoken", "devicetoken", "slouchcatdevice",
 	"voucher", "pickup", "pickupsecret", "pickuphash", "pairid", "meetingpoint", "meetingpointid", "packet",
-	"sealedtoken", "fcmtoken"}
+	"sealedtoken", "fcmtoken",
+	"cookie", "setcookie", "username", "sourceurl", "streamurl", "epgurl", "playlisturl", "manifesturl",
+	"segmenturl", "keyurl", "sourceheaders", "headers", "xtreamuser", "cookies"}
 
 // sensitiveQuery matches the value of the query parameters api_key, apikey, key (YouTube Data API),
 // st (stream token), dt (download token, M5), rt (radio listen token, concept 16) and the credentials of private podcast feeds and their
-// enclosures (M6): auth, token, access_token, secret, sig and signature.
-var sensitiveQuery = regexp.MustCompile(`(?i)((?:^|[?&;])(?:api_key|apikey|key|client_key|st|dt|rt|auth|token|access_token|secret|sig|signature)=)[^&;#\s"']*`)
+// enclosures (M6): auth, token, access_token, secret, sig and signature. Concept 28 (12 5.4) adds the
+// live token (lt), the credentials of Xtream (get.php, player_api.php, xmltv.php) and of other IPTV
+// sources (username, user, password, pass, passwd, pwd, u, p, auth_token, api_token, access_key,
+// hash, jwt, session, sid) and every name that ends in token, key, pass, pwd, secret, sig,
+// signature or auth (x_auth, stream_key). u and p also hit harmless values such as page numbers;
+// redacting too much is harmless.
+var sensitiveQuery = regexp.MustCompile(`(?i)((?:^|[?&;])(?:api_key|apikey|key|client_key|st|dt|rt|auth|token|access_token|secret|sig|signature|` +
+	`lt|username|user|password|pass|passwd|pwd|u|p|auth_token|api_token|access_key|hash|jwt|session|sid|` +
+	`[a-z0-9_.-]*(?:token|key|pass|pwd|secret|sig|signature|auth))=)[^&;#\s"']*`)
 
 // New returns a logger that writes to w in the given format and level, with redaction applied.
 func New(w io.Writer, format Format, level slog.Leveler) (*slog.Logger, error) {
@@ -139,8 +162,30 @@ var webhookPath = regexp.MustCompile(`(?i)(/webhooks/)[A-Za-z0-9_-]{16,}`)
 // URL of every bot request carries it.
 var botPath = regexp.MustCompile(`(?i)(/bot)[0-9]+:[A-Za-z0-9_-]+`)
 
-// RedactString masks the values of secret query parameters and the tokens that travel in a URL
-// path (invitation, webhook, Telegram bot) in s.
+// userInfo matches the user part of a URL, scheme://user:pass@host (concept 28, 12 5.4). It runs to
+// the last '@' before the path, query or fragment: IPTV passwords often hold a raw '@'
+// (http://u:p@ss@host/), and the part after the first one is still the password.
+var userInfo = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/?#\s]*@`)
+
+// xtreamPath matches user and password in the stream paths of an Xtream source,
+// /live|movie|series|timeshift/<user>/<pass>/… (12 5.4). Unlike the pattern of 12 5.4 it only
+// matches as the first segment of a path (after the host, at the start of the value or after a
+// space, quote, '=' or '('): Slouchcat's own route /api/v1/radio/live/<id>/seg/<n> and TMDB's
+// /3/movie/<id>/… are no Xtream paths, and the instance of a problem answer is built from the
+// redacted path.
+var xtreamPath = regexp.MustCompile(`(?i)(://[^/\s"']+|^|[\s"'=(])/(live|movie|series|timeshift)/[^/\s]+/[^/\s]+/`)
+
+// xtreamShort matches the short form of an Xtream stream address, host/<user>/<pass>/<id>[.ts|.m3u8],
+// only in values recognised as an address (after scheme://host). M3U lists carry it without an
+// extension too, so the extension is optional; the price is known and accepted (12 5.4: rather
+// too much): an API address of the same shape, TMDB's /3/movie/550 or TVDB's /v4/series/81189,
+// loses its first two segments in a log line.
+var xtreamShort = regexp.MustCompile(`(?i)(://[^/\s]+)/[^/\s]+/[^/\s]+/(\d+)(\.(ts|m3u8))?\b`)
+
+// RedactString masks the values of secret query parameters and the secrets that travel in a URL
+// path (invitation, webhook, Telegram bot, user part, Xtream credentials) in s. The substitute
+// path of the live relay (http://127.0.0.1:<port>/<random>/…, concept 28 path W) is no secret
+// and needs no pattern.
 func RedactString(s string) string {
 	// The guards only skip work; they must not decide. They are therefore as case-insensitive as
 	// the patterns behind them, or a mistyped /WEBHOOKS/<token> would pass through in the clear.
@@ -154,10 +199,37 @@ func RedactString(s string) string {
 	if strings.Contains(lower, "/webhooks/") {
 		s = webhookPath.ReplaceAllString(s, "${1}"+Redacted)
 	}
-	if !strings.Contains(s, "=") {
+	if strings.Contains(s, "://") {
+		if strings.Contains(s, "@") {
+			s = userInfo.ReplaceAllString(s, "${1}"+Redacted+"@")
+		}
+		s = xtreamShort.ReplaceAllString(s, "${1}/"+Redacted+"/"+Redacted+"/${2}${3}")
+	}
+	if strings.Contains(lower, "/live/") || strings.Contains(lower, "/movie/") || strings.Contains(lower, "/series/") ||
+		strings.Contains(lower, "/timeshift/") {
+		s = xtreamPath.ReplaceAllString(s, "${1}/${2}/"+Redacted+"/"+Redacted+"/")
+	}
+	if strings.Contains(s, "=") {
+		s = sensitiveQuery.ReplaceAllString(s, "${1}"+Redacted)
+	}
+	return redactEncoded(s)
+}
+
+// redactEncoded covers an address nested in another one, percent-encoded
+// (?url=http%3A%2F%2Fh%2Fget.php%3Fusername%3Dx or a user part with %40): the patterns run once
+// more on the decoded text, and if that hides anything, the log gets the decoded, redacted text.
+func redactEncoded(s string) string {
+	if !strings.Contains(s, "%") {
 		return s
 	}
-	return sensitiveQuery.ReplaceAllString(s, "${1}"+Redacted)
+	decoded, err := url.QueryUnescape(s)
+	if err != nil || decoded == s {
+		return s
+	}
+	if redacted := RedactString(decoded); redacted != decoded {
+		return redacted
+	}
+	return s
 }
 
 func redactAttr(a slog.Attr) slog.Attr {
@@ -183,7 +255,8 @@ func redactAttr(a slog.Attr) slog.Attr {
 }
 
 // redactAny covers the values that commonly embed URLs: errors (net/http includes the request
-// URL in its errors) and *url.URL. Other values pass unchanged.
+// URL in its errors) and *url.URL, and the composite values that carry headers, query values and
+// argument lists (concept 28, 12 5.4). Other values pass unchanged.
 func redactAny(v slog.Value) slog.Value {
 	switch x := v.Any().(type) {
 	case error:
@@ -193,8 +266,74 @@ func redactAny(v slog.Value) slog.Value {
 		}
 	case *url.URL:
 		return slog.StringValue(RedactString(x.String()))
+	case *http.Request:
+		// Method and site only: path, query and headers of a request to a source are secrets.
+		if x.URL == nil {
+			return slog.StringValue(x.Method)
+		}
+		return slog.StringValue(strings.TrimSpace(x.Method + " " + netguard.Site(x.URL.String())))
+	case http.Header:
+		return slog.AnyValue(http.Header(redactMulti(x, isSensitiveKey)))
+	case url.Values:
+		return slog.AnyValue(url.Values(redactMulti(x, isSensitiveParam)))
+	case map[string][]string:
+		return slog.AnyValue(redactMulti(x, isSensitiveKey))
+	case map[string]string:
+		clean := make(map[string]string, len(x))
+		for k, val := range x {
+			clean[k] = redactValue(k, val, isSensitiveKey)
+		}
+		return slog.AnyValue(clean)
+	case []string:
+		return slog.AnyValue(redactArgs(x))
 	}
 	return v
+}
+
+// redactMulti copies m with every value of a secret name replaced and the others passed through
+// RedactString.
+func redactMulti(m map[string][]string, secret func(string) bool) map[string][]string {
+	clean := make(map[string][]string, len(m))
+	for k, vals := range m {
+		out := make([]string, len(vals))
+		for i, val := range vals {
+			out[i] = redactValue(k, val, secret)
+		}
+		clean[k] = out
+	}
+	return clean
+}
+
+func redactValue(key, val string, secret func(string) bool) string {
+	if secret(key) {
+		return Redacted
+	}
+	return RedactString(val)
+}
+
+// redactArgs copies an argument list: the value after a flag that names a secret (-headers,
+// -password), the value of a header line with a secret name ("Cookie: …") and every secret in the
+// other elements are replaced.
+func redactArgs(args []string) []string {
+	clean := make([]string, len(args))
+	for i, arg := range args {
+		if i > 0 && strings.HasPrefix(args[i-1], "-") && isSensitiveKey(strings.TrimLeft(args[i-1], "-")) {
+			clean[i] = Redacted
+			continue
+		}
+		if name, _, ok := strings.Cut(arg, ":"); ok && name != "" && !strings.ContainsAny(name, " /") && isSensitiveKey(name) {
+			clean[i] = name + ": " + Redacted
+			continue
+		}
+		clean[i] = RedactString(arg)
+	}
+	return clean
+}
+
+// isSensitiveParam reports whether a query parameter name carries a secret: by the key rule or by
+// the parameter list of sensitiveQuery (u, p, lt, …).
+func isSensitiveParam(name string) bool {
+	return isSensitiveKey(name) || sensitiveQuery.MatchString("&"+name+"=")
 }
 
 func isSensitiveKey(key string) bool {
