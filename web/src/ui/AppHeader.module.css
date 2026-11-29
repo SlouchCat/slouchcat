@@ -28,6 +28,16 @@
   padding: 0 var(--page-gutter);
 }
 
+/* The logo with the instance's badge beside it (concept 29, 9); only with an instance name. It
+   keeps its whole width like the logo: the breadcrumb gives way, not the badge. Only on a phone,
+   where nothing else can, the group shrinks and the badge cuts its name (below). */
+.brandGroup {
+  display: flex;
+  flex: none;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
 /* A box of its own instead of a line of text: as high as the logo, so the logo sits on the middle
    line of the header, and never narrower than the logo (the breadcrumb shrinks, not this). Where
    the name is hidden (Logo.module.css, narrow screens) the sign alone is narrower than it is
@@ -42,12 +52,16 @@
   text-decoration: none;
 }
 
-/* Shrinks before the header's tools; the padding leaves room for a link's focus ring. */
+/* Shrinks before the header's tools; the padding leaves room for a link's focus ring. It takes the
+   room between the logo and the tools and measures it (a container), so that where it is too
+   narrow for the path it shows the current page alone (below) instead of a row of cut words. */
 .breadcrumb {
   display: none;
   overflow: hidden;
+  flex: 1 1 0;
   min-width: 0;
   padding: var(--sc-space-1);
+  container-type: inline-size;
 }
 
 .crumbs {
@@ -76,12 +90,22 @@
   color: var(--sc-color-text-muted);
 }
 
+/* The current page keeps its whole width while the parents give way (they shrink, it does not). */
+.crumb:last-child {
+  flex-shrink: 0;
+}
+
 .slash {
+  flex: none;
   color: var(--sc-color-text-muted);
 }
 
+/* A link that has no room is cut with an ellipsis instead of running into the next step. */
 .crumbLink {
+  overflow: hidden;
+  min-width: 0;
   border-radius: var(--sc-radius-sm);
+  text-overflow: ellipsis;
   color: inherit;
   text-decoration: none;
   transition: color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
@@ -101,6 +125,22 @@
   overflow: hidden;
   color: var(--sc-color-text-primary);
   text-overflow: ellipsis;
+}
+
+/* Too narrow for the whole path (an instance name beside the logo at tablet width): before a
+   parent would be cut to a few letters, the row shows the current page alone, which is cut with an
+   ellipsis only if it must be. 14rem holds the path of the administration's pages with their
+   parents cut by at most a letter or two. */
+@container (width < 14rem) {
+  .crumb:not(:last-child),
+  .crumb > svg,
+  .slash {
+    display: none;
+  }
+
+  .crumb:last-child {
+    flex-shrink: 1;
+  }
 }
 
 /* Below 768 px the breadcrumb is the button at the top of the page (AdminSideNavMenu). */
@@ -235,6 +275,11 @@
 
   .inner {
     gap: var(--sc-space-3);
+  }
+
+  .brandGroup {
+    flex: 0 1 auto;
+    min-width: 0;
   }
 }
 

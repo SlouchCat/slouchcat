@@ -26,7 +26,8 @@ func TestDefaults(t *testing.T) {
 	want := Config{Listen: ":8096", ConfigDir: "/config", CacheDir: "/cache", RadioDir: DefaultRadioDir, LogLevel: slog.LevelInfo,
 		LogFormat: logging.FormatJSON, FFmpeg: "ffmpeg", FFprobe: "ffprobe", Workers: cfg.Workers, HW: "auto", HDRTonemap: "auto", TrailerAI: "off", AniList: true,
 		DownloadBudgetGB: DefaultDownloadBudgetGB, SMTPTLS: "starttls", UpdateManifestURL: DefaultUpdateManifestURL,
-		BrowseRoots: []string{DefaultBrowseRoots}, HeroStart: -1, PushRelay: push.DefaultRelayOrigin}
+		BrowseRoots: []string{DefaultBrowseRoots}, HeroStart: -1, PushRelay: push.DefaultRelayOrigin,
+		UpdateChannel: UpdateChannelStable}
 	if cfg.Workers < 2 || cfg.Workers > 4 {
 		t.Fatalf("automatic workers = %d, want 2..4", cfg.Workers)
 	}
@@ -104,7 +105,7 @@ func TestPrecedenceFlagsOverEnv(t *testing.T) {
 		TelegramBaseURL: "http://127.0.0.1:9/telegram", UpdateManifestURL: "http://127.0.0.1:9/manifest.json",
 		UpdaterURL: "http://slouchcat-updater:8099", TestUpdaterDir: "/tmp/updater",
 		PublicURL: "https://media.example.test", BrowseRoots: []string{DefaultBrowseRoots}, HeroStart: 0,
-		PushRelay: "https://push.example.test,https://push2.example.test"}
+		PushRelay: "https://push.example.test,https://push2.example.test", UpdateChannel: UpdateChannelStable}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Fatalf("got %+v, want %+v", cfg, want)
 	}

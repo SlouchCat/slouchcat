@@ -824,6 +824,15 @@
       "action": "複製",
       "done": "已複製指令。",
       "failed": "無法複製。指令已選取，請按 Ctrl+C 複製。"
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "測試模式",
+      "body": "這台伺服器是副本。它不會傳送任何內容，也不會變更 Seerr、Radarr 和 Sonarr 中的任何內容。",
+      "password": "在測試模式下，密碼不會與 Seerr 同步。"
     }
   },
   "errors": {
@@ -938,7 +947,8 @@
       "wish_not_pending": "已有決定：這個心願在 Seerr 中已不再等待核准。同步後會取得新的狀態。",
       "seerr_failed": "Seerr 回應了錯誤。",
       "seerr_instance_changed": "另一個 Seerr 執行個體正在等待你的決定，請前往「整合 › Seerr」。",
-      "tag_name_taken": "其他個人資料已使用這個標籤名稱。"
+      "tag_name_taken": "其他個人資料已使用這個標籤名稱。",
+      "sandbox": "此功能在測試模式下已關閉：這台伺服器不會傳送任何內容，也不會變更 Seerr、Radarr 和 Sonarr 中的任何內容。"
     },
     "field": {
       "required": "必填。",
@@ -1441,6 +1451,9 @@
       "more": "較多",
       "none": "無",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "執行個體："
     }
   },
   "item": {
@@ -3428,12 +3441,14 @@
             "not_mounted": "資料夾未掛載",
             "no_hard_links": "檔案系統無法建立硬連結",
             "permissions": "新檔案沒有取得所需的權限"
-          }
+          },
+          "sandbox": "在測試模式下，這台伺服器不會儲存單集，因此資料夾視為唯讀。"
         },
         "parallel": {
           "label": "同時下載",
           "hint": "Slouchcat 一次只會從同一個主機下載一集。"
-        }
+        },
+        "sandbox": "在測試模式下不會下載單集。"
       },
       "setting": {
         "saved": "已儲存。",
@@ -4255,7 +4270,11 @@
         "checked": "上次檢查：{{date}}",
         "lastSuccess": "上次成功檢查：{{date}}",
         "check": "檢查更新",
-        "checkedNow": "已檢查更新。"
+        "checkedNow": "已檢查更新。",
+        "sandbox": "測試模式",
+        "sandboxOn": "開啟",
+        "channel": "更新管道",
+        "channelCandidate": "候選版本"
       },
       "restart": {
         "action": "重新啟動",
@@ -6194,7 +6213,8 @@
         "no_files": "沒有記錄任何檔案",
         "changed": "該路徑現在已是另一個檔案"
       },
-      "changed": "內容在此期間已變更，請重新檢查。下方清單已重新讀取；未刪除任何內容。"
+      "changed": "內容在此期間已變更，請重新檢查。下方清單已重新讀取；未刪除任何內容。",
+      "sandbox": "在測試模式下不會刪除檔案。"
     },
     "wishes": {
       "title": "心願",
@@ -7342,7 +7362,8 @@
           "title": "要捨棄代碼嗎？",
           "body": "待使用的代碼會立即失效。你隨時可以使用新代碼重新連結。",
           "confirm": "捨棄代碼"
-        }
+        },
+        "sandbox": "在測試模式下無法連結 Telegram。"
       },
       "push": {
         "devices": "已註冊的裝置",
@@ -7915,7 +7936,8 @@
       "percent": "{{percent}}%",
       "episodes_other": "已有 {{done}} / {{count}} 集",
       "eta": "剩餘 {{time}}"
-    }
+    },
+    "sandbox": "在測試模式下無法送出心願。"
   },
   "titles": {
     "notFound": {

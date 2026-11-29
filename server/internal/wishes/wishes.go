@@ -79,6 +79,9 @@ type Service struct {
 	log   *slog.Logger
 	now   func() time.Time
 	opts  []seerr.Option
+	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1, ADR 0057):
+	// no wish reaches Seerr and nothing changes in Seerr, Radarr or Sonarr (WithSandbox).
+	sandbox bool
 
 	lib      Library  // the library through visibility (deps.go)
 	titles   Titles   // titles outside the library through metadata
@@ -118,6 +121,11 @@ func WithCreatePerHour(n int) Option {
 		}
 	}
 }
+
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on: nothing changes in Seerr, Radarr or Sonarr, and every Seerr, Radarr and Sonarr
+// client of the service runs with the same switch.
+func WithSandbox(on bool) Option { return func(s *Service) { s.sandbox = on } }
 
 // WithClientOptions adds options to every Seerr client (tests: a short time-out).
 func WithClientOptions(opts ...seerr.Option) Option {
@@ -172,6 +180,8 @@ func (s *Service) connection(ctx context.Context, evenDisabled bool) (model.Seer
 // newClient makes a client that logs every call to seerr_log.
 func (s *Service) newClient(base, key string) (*seerr.Client, error) {
 	opts := append([]seerr.Option{seerr.WithLogger(s.log), seerr.WithObserver(s.observe)}, s.opts...)
+	// Sandbox mode goes last, so no extra option of the service can switch it off again.
+	opts = append(opts, seerr.WithSandbox(s.sandbox))
 	return seerr.New(base, key, opts...)
 }
 

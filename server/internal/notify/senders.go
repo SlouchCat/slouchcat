@@ -98,6 +98,47 @@ func (smtpMailer) Mail(ctx context.Context, cfg model.SMTPConfig, to, subject, t
 		Send(ctx, to, subject, text, html)
 }
 
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on: no e-mail, push or Telegram message leaves the server. The named places refuse
+// (sendOn, deliver, TestChannel, SendTestEmail, CreateTelegramLink, pollTelegramLinks, linkChat),
+// and New wraps the senders, so a caller that forgets the guard still sends nothing.
+func WithSandbox(on bool) Option {
+	return func(s *Service) { s.sandbox = on }
+}
+
+// The senders of sandbox mode: every call that sends or polls returns model.ErrSandbox without
+// reaching the network; the token check GetMe only reads and passes through. sandboxTelegram names
+// its inner sender instead of embedding it, so nothing is promoted: a method added to TelegramAPI
+// later breaks the build here until it is decided whether it may pass (review S-3).
+type (
+	sandboxMailer   struct{}
+	sandboxPusher   struct{}
+	sandboxTelegram struct{ inner TelegramAPI }
+)
+
+var _ TelegramAPI = sandboxTelegram{}
+
+func (sandboxMailer) Mail(context.Context, model.SMTPConfig, string, string, string, string) error {
+	return model.ErrSandbox
+}
+
+func (sandboxPusher) Push(context.Context, push.VAPID, push.Subscription, []byte, time.Duration) error {
+	return model.ErrSandbox
+}
+
+// GetMe only reads (the token check) and reaches Telegram.
+func (t sandboxTelegram) GetMe(ctx context.Context, token string) (string, error) {
+	return t.inner.GetMe(ctx, token)
+}
+
+func (sandboxTelegram) SendMessage(context.Context, string, int64, string) error {
+	return model.ErrSandbox
+}
+
+func (sandboxTelegram) GetUpdates(context.Context, string, int64) ([]telegram.Update, error) {
+	return nil, model.ErrSandbox
+}
+
 // WithPushRelay sets the origin of the push relay (config SLOUCHCAT_PUSH_RELAY, concept 27 7.3):
 // its endpoints get the smaller record and the shorter text, and only 410 deletes them. Empty
 // treats every endpoint as a browser's. Without the option it is push.DefaultRelayOrigin.

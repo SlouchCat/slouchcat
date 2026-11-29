@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sync/atomic"
 	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // Handler runs one job. It must be idempotent (see the package documentation) and return when
@@ -159,6 +161,14 @@ func (w *Worker) run(ctx context.Context, job *Job) {
 	case err != nil && ctx.Err() != nil:
 		log.Info("job interrupted by shutdown, released")
 		ferr = w.queue.Release(fctx, w.id, job.ID)
+	case errors.Is(err, model.ErrSandbox):
+		// Sandbox mode refused what the job would send or change outside the server (concept 29
+		// 8.1, ADR 0057): a skipped run, not a failure; no retry and no failure hook.
+		log.Info("job skipped in sandbox mode", "err", err, "duration", time.Since(start))
+		ferr = w.queue.MarkSkipped(fctx, w.id, job.ID)
+		if ferr == nil {
+			ferr = w.queue.Complete(fctx, w.id, job.ID)
+		}
 	case errors.As(err, &later):
 		log.Info("job deferred", "reason", later.Reason, "after", later.After)
 		ferr = w.queue.Defer(fctx, w.id, job.ID, later.After)

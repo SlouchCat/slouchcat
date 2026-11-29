@@ -367,8 +367,13 @@ describe('admin backup (A-4)', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('tablist')).toBeNull();
 
-    // The old process still answers: no reload. Then it is gone, then the new one answers.
-    const polls = () => calls.filter((call) => call.path === '/healthz').length;
+    // The old process still answers: no reload. Then it is gone, then the new one answers. Only
+    // the restart panel's polls count: the shell read getHealth once before (the instance's name,
+    // concept 29).
+    const restoredAt = calls.findIndex(
+      (call) => call.path === `/admin/backups/${plain.name}/restore`,
+    );
+    const polls = () => calls.slice(restoredAt).filter((call) => call.path === '/healthz').length;
     await waitFor(() => expect(polls()).toBe(1));
     await act(() => vi.advanceTimersByTimeAsync(2000));
     await waitFor(() => expect(polls()).toBe(2));

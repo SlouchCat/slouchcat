@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.44.0
+  version: 1.45.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -4137,6 +4137,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "409":
+          description: The server runs in sandbox mode and stores no podcast episodes (`sandbox`, since contract 1.45.0).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /admin/podcasts/{id}/episodes:
     get:
@@ -4477,6 +4483,7 @@ paths:
             A profile plays one of the titles (`playing`, `playingProfiles` names them), a scan of the
             library runs (`scan_running`), or the files changed since the preview (`changed`: they are
             not the ones `expectedFiles` names; read the preview again). Nothing was deleted.
+            Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode, which refuses a delete with files.
           content:
             application/problem+json:
               schema:
@@ -7916,6 +7923,12 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
+        "409":
+          description: The server runs in sandbox mode and sends no e-mail (`sandbox`, since contract 1.45.0).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           description: No e-mail server configured (`email_not_configured`) or `validation_failed` (`to` `invalid_email`).
           content:
@@ -9046,6 +9059,12 @@ paths:
       parameters:
         - $ref: "#/components/parameters/ChannelName"
       responses:
+        "409":
+          description: The server runs in sandbox mode and sends no message (`sandbox`, since contract 1.45.0).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "426":
           $ref: "#/components/responses/AppTooOld"
         "204":
@@ -9101,6 +9120,12 @@ paths:
       x-visibility: account
       x-clients: [app]
       responses:
+        "409":
+          description: The server runs in sandbox mode, in which Telegram cannot be linked (`sandbox`, since contract 1.45.0).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "426":
           $ref: "#/components/responses/AppTooOld"
         "200":
@@ -9841,7 +9866,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: «Neue Konten in Seerr eröffnen» is off (`provision_disabled`).
+          description: |
+            «Neue Konten in Seerr eröffnen» is off (`provision_disabled`).
+            Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
           content:
             application/problem+json:
               schema:
@@ -9935,7 +9962,9 @@ paths:
         "403":
           $ref: "#/components/responses/AdminOnly"
         "409":
-          description: «Neue Konten in Seerr eröffnen» is off (`provision_disabled`).
+          description: |
+            «Neue Konten in Seerr eröffnen» is off (`provision_disabled`).
+            Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
           content:
             application/problem+json:
               schema:
@@ -10106,7 +10135,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The wish cannot be retried (`wish_not_retryable`).
+          description: |
+            The wish cannot be retried (`wish_not_retryable`).
+            Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
           content:
             application/problem+json:
               schema:
@@ -10165,6 +10196,7 @@ paths:
           description: |
             The wish is not pending, or Seerr says none of its requests is pending any more
             (`wish_not_pending`); or another Seerr instance waits for a decision (`seerr_instance_changed`).
+            Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
           content:
             application/problem+json:
               schema:
@@ -10227,6 +10259,7 @@ paths:
           description: |
             The wish is not pending, or Seerr says none of its requests is pending any more
             (`wish_not_pending`); or another Seerr instance waits for a decision (`seerr_instance_changed`).
+            Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode and changes nothing in Seerr.
           content:
             application/problem+json:
               schema:
@@ -11092,6 +11125,7 @@ paths:
           description: |
             `already_available` (in the library and visible, with `item`) or `quota_exceeded` (with `quota`
             and `needed`).
+            Since contract 1.45.0 also `sandbox`: the server runs in sandbox mode; no wish is stored.
           content:
             application/problem+json:
               schema:
@@ -13424,6 +13458,20 @@ components:
           format: int64
           minimum: 0
           description: Seconds since the process started.
+        sandbox:
+          type: boolean
+          description: |
+            Since contract 1.45.0. True when the server runs in sandbox mode («Testbetrieb», concept 29,
+            ADR 0057): it sends no e-mail, push or Telegram message, changes nothing in Seerr, Radarr and
+            Sonarr, stores no podcast episodes and deletes no library files. The server always sends it;
+            an older server leaves it out, which means false.
+        instanceName:
+          type: string
+          maxLength: 20
+          description: |
+            Since contract 1.45.0. Name of this instance from `SLOUCHCAT_INSTANCE_NAME` (concept 29), shown
+            as a badge so that copies of one server can be told apart. Absent when not set.
+          examples: ["test"]
 
     Problem:
       type: object
@@ -13453,7 +13501,10 @@ components:
         code:
           type: string
           pattern: "^[a-z][a-z0-9_]*$"
-          description: Stable machine-readable identifier, for example `not_found`, `validation_failed`, `not_ready`.
+          description: |
+            Stable machine-readable identifier, for example `not_found`, `validation_failed`, `not_ready`.
+            Since contract 1.45.0 `sandbox` (409): the server runs in sandbox mode («Testbetrieb», ADR 0057)
+            and refuses an action that would send or change something outside it.
           examples: ["not_found"]
         errors:
           type: array
@@ -21355,8 +21406,15 @@ components:
 
     UpdateState:
       type: object
-      required: [enabled, currentVersion, development, available, updaterConfigured, updaterAvailable]
+      required: [channel, enabled, currentVersion, development, available, updaterConfigured, updaterAvailable]
       properties:
+        channel:
+          type: string
+          enum: [stable, candidate]
+          description: |
+            Since contract 1.45.0. Release channel of the update check and the updater companion
+            (`SLOUCHCAT_UPDATE_CHANNEL`, concept 29): `stable` reads the latest release, `candidate` the
+            release candidate of a test instance.
         enabled:
           type: boolean
           description: The daily update check is on.

@@ -329,19 +329,19 @@ func TestFakeMatchesTheRealServices(t *testing.T) {
 	rc, sc := newClient(t, radarr), newClient(t, sonarr)
 
 	var a, b Tag
-	if err := rc.call(ctx, http.MethodPost, "/tag", nil, Tag{Label: "SC-Test2"}, &a); err != nil || a.Label != "sc-test2" {
+	if err := rc.call(ctx, "EnsureTag", http.MethodPost, "/tag", nil, Tag{Label: "SC-Test2"}, &a); err != nil || a.Label != "sc-test2" {
 		t.Fatalf("radarr POST SC-Test2 = %+v, %v", a, err)
 	}
-	if err := rc.call(ctx, http.MethodPost, "/tag", nil, Tag{Label: "sc-test2"}, &b); err != nil || b.ID != a.ID {
+	if err := rc.call(ctx, "EnsureTag", http.MethodPost, "/tag", nil, Tag{Label: "sc-test2"}, &b); err != nil || b.ID != a.ID {
 		t.Errorf("radarr POST again = %+v, %v; want id %d", b, err, a.ID)
 	}
 	for _, label := range []string{"sc kinder", "jürg", "sc_kinder"} {
-		err := rc.call(ctx, http.MethodPost, "/tag", nil, Tag{Label: label}, nil)
+		err := rc.call(ctx, "EnsureTag", http.MethodPost, "/tag", nil, Tag{Label: label}, nil)
 		ae, _ := errors.AsType[*Error](err)
 		if !errors.Is(err, ErrValidation) || ae == nil || ae.Message != "Label: "+arrtest.TextLabel {
 			t.Errorf("radarr POST %q = %v, want ErrValidation with the label message", label, err)
 		}
-		if err := sc.call(ctx, http.MethodPost, "/tag", nil, Tag{Label: label}, nil); err != nil {
+		if err := sc.call(ctx, "EnsureTag", http.MethodPost, "/tag", nil, Tag{Label: label}, nil); err != nil {
 			t.Errorf("sonarr POST %q = %v, want 201", label, err)
 		}
 	}

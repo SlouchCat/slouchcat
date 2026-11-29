@@ -251,6 +251,42 @@ muss ohne Handarbeit durchgehen. Ein Audit des ganzen Wegs fand dazu weitere Lü
    bei einem Updater vor 1.18.0). Die Karte zeigt «Updater veraltet» mit dem Befehl, wenn die Version
    fehlt oder älter als die des Servers ist.
 
+## Nachtrag 28. November 2026: Update-Kanal, Tag als Kandidat (Konzept 29, Vertrag 1.45.0)
+
+Anlass: Konzept 29 «Drei Umgebungen» (`docs/planning/29-drei-umgebungen.md`, Frage 38, ADR 0056).
+Eine Testinstanz soll ein Release sehen, bevor es «latest» ist, und denselben Update-Schritt machen
+wie später der Server der Familie.
+
+1. **Update-Kanal** (gebaut mit Stufe 1, Vertrag 1.45.0): Server und Updater lesen
+   `SLOUCHCAT_UPDATE_CHANNEL`. Leer oder `stable` ist das Manifest von «latest»
+   (`config.DefaultUpdateManifestURL`), `candidate` das Manifest des Zeiger-Releases
+   (`config.CandidateUpdateManifestURL`,
+   `…/releases/download/candidate/manifest.json`). Der Kanal ist eine Auswahl aus zwei festen
+   Adressen, keine freie Adresse; ein anderer Wert verhindert den Start von Server und Updater.
+   Punkt 9 des Entscheids gilt unverändert: Die Version bestimmt der Updater aus dem Manifest, es
+   gibt keine Versionswahl und keinen Rückschritt.
+2. **Kanal und Adresse zugleich:** `SLOUCHCAT_UPDATE_MANIFEST_URL` behält seine Bedeutung (Server:
+   nur im Entwicklungsmodus; Updater: Spiegel und Tests). Sind im Updater Kanal und Adresse beide
+   gesetzt, startet er nicht (`loadConfig`). Sonst läse der Server das eine Manifest und der Updater
+   das andere.
+3. **Der Kanal überlebt jedes Update:** `deploy/compose.yaml` und `deploy/compose.updater.yaml`
+   reichen ihn mit leerer Vorgabe durch, und der Updater ändert in `.env` weiter nur die
+   Versionszeilen (Punkt 11 des Entscheids).
+4. **Sichtbarkeit** (Vertrag 1.45.0, additiv): `UpdateState.channel` (`stable`, `candidate`). Die
+   Karte der Verwaltung nennt den Kanal, wenn er nicht «stabil» ist.
+5. **Punkt 6 des Nachtrags vom 8. November 2026 («Nur echte Releases») wird mit Stufe 3 von
+   Konzept 29 ersetzt, nicht mit Stufe 1.** Entschieden ist: Ein Tag `vX.Y.Z` ist dann ein
+   Kandidat, veröffentlicht als Vorabversion ohne «latest» und ohne `:latest`; «latest» setzt allein
+   der Freigabe-Lauf `promote.yml` auf Marcos Wort (ADR 0056). **Bis Stufe 3 gebaut ist, gilt
+   Punkt 6 in der alten Fassung:** Der Release-Lauf macht den höchsten Tag `vX.Y.Z` sofort zu
+   «latest». Das Release von Stufe 1 ist das letzte, das so entsteht. Unverändert bleibt in beiden
+   Fassungen: Angeboten und installiert wird nur eine Version der Form `X.Y.Z`
+   (`updater.ValidRelease`), die neuer ist als die laufende (`updater.Newer`).
+6. **Anhänge:** Jedes Release hängt neben `deploy/compose*.yaml` neu `deploy/Caddyfile` und die
+   Vorlage der `.env` an, diese als `env.example`, weil GitHub Anhänge mit führendem Punkt
+   umbenennt. Der Updater fasst beide nicht an: Er ersetzt nur Dateien, die im Manifest unter
+   `deploy` stehen, und das sind weiter nur die Compose-Dateien.
+
 ## Verworfen
 
 - **Docker-Socket im Slouchcat-Container (Variante B):** Wer die Web-App übernimmt, hätte Root auf

@@ -824,6 +824,15 @@
       "action": "복사",
       "done": "명령어를 복사했어요.",
       "failed": "복사할 수 없어요. 명령어가 선택되어 있으니 Ctrl+C로 복사하세요."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "테스트 모드",
+      "body": "이 서버는 복사본이에요. 아무것도 보내지 않고 Seerr, Radarr, Sonarr에서도 아무것도 바꾸지 않아요.",
+      "password": "테스트 모드에서는 비밀번호가 Seerr와 동기화되지 않아요."
     }
   },
   "errors": {
@@ -938,7 +947,8 @@
       "wish_not_pending": "이미 결정되었어요. 이 신청은 Seerr에서 더 이상 승인을 기다리지 않아요. 동기화하면 새 상태를 가져와요.",
       "seerr_failed": "Seerr에서 오류가 발생했어요.",
       "seerr_instance_changed": "연동 › Seerr에서 다른 Seerr 인스턴스가 결정을 기다리고 있어요.",
-      "tag_name_taken": "다른 프로필이 이미 이 태그 이름을 쓰고 있어요."
+      "tag_name_taken": "다른 프로필이 이미 이 태그 이름을 쓰고 있어요.",
+      "sandbox": "테스트 모드에서는 이 기능이 꺼져 있어요. 이 서버는 아무것도 보내지 않고 Seerr, Radarr, Sonarr에서도 아무것도 바꾸지 않아요."
     },
     "field": {
       "required": "필수 항목이에요.",
@@ -1441,6 +1451,9 @@
       "more": "많음",
       "none": "없음",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "인스턴스:"
     }
   },
   "item": {
@@ -3428,12 +3441,14 @@
             "not_mounted": "폴더가 마운트되지 않음",
             "no_hard_links": "파일 시스템이 하드 링크를 지원하지 않음",
             "permissions": "새 파일에 필요한 권한이 부여되지 않음"
-          }
+          },
+          "sandbox": "테스트 모드에서는 이 서버가 에피소드를 저장하지 않으므로 폴더를 읽기 전용으로 간주해요."
         },
         "parallel": {
           "label": "동시 내려받기",
           "hint": "같은 호스트에서는 한 번에 에피소드 하나만 내려받아요."
-        }
+        },
+        "sandbox": "테스트 모드에서는 에피소드를 내려받지 않아요."
       },
       "setting": {
         "saved": "저장했어요.",
@@ -4255,7 +4270,11 @@
         "checked": "마지막 확인: {{date}}",
         "lastSuccess": "마지막 성공한 확인: {{date}}",
         "check": "업데이트 확인",
-        "checkedNow": "업데이트를 확인했어요."
+        "checkedNow": "업데이트를 확인했어요.",
+        "sandbox": "테스트 모드",
+        "sandboxOn": "켜짐",
+        "channel": "업데이트 채널",
+        "channelCandidate": "릴리스 후보"
       },
       "restart": {
         "action": "다시 시작",
@@ -6194,7 +6213,8 @@
         "no_files": "기록된 파일 없음",
         "changed": "그사이 해당 경로에 다른 파일이 생김"
       },
-      "changed": "그사이 변경된 내용이 있어요. 다시 확인하세요. 아래 목록을 새로 불러왔으며, 아무것도 삭제하지 않았어요."
+      "changed": "그사이 변경된 내용이 있어요. 다시 확인하세요. 아래 목록을 새로 불러왔으며, 아무것도 삭제하지 않았어요.",
+      "sandbox": "테스트 모드에서는 파일을 삭제하지 않아요."
     },
     "wishes": {
       "title": "신청",
@@ -7342,7 +7362,8 @@
           "title": "코드를 폐기할까요?",
           "body": "대기 중인 코드가 즉시 무효가 돼요. 언제든 새 코드로 다시 연결할 수 있어요.",
           "confirm": "코드 폐기"
-        }
+        },
+        "sandbox": "테스트 모드에서는 Telegram을 연결할 수 없어요."
       },
       "push": {
         "devices": "등록된 기기",
@@ -7915,7 +7936,8 @@
       "percent": "{{percent}}%",
       "episodes_other": "{{count}}회 중 {{done}}회 있음",
       "eta": "{{time}} 남음"
-    }
+    },
+    "sandbox": "테스트 모드에서는 신청할 수 없어요."
   },
   "titles": {
     "notFound": {

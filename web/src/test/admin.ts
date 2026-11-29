@@ -20,6 +20,7 @@ export const dashboardFixture = (overrides: Partial<Dashboard> = {}): Dashboard 
   webhooks: { total: 0, eventsLast24h: 0, silent: [] },
   errors: [],
   update: {
+    channel: 'stable',
     enabled: true,
     currentVersion: '0.9.0',
     development: false,

@@ -3,12 +3,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, request } from '@/api/client';
-import { problemMessage } from '@/api/errors';
 import { formatBytes } from '@/lib/format';
 import { Notice, Text } from '@/ui';
 import { AriaButton, RadioGroup, StatusRegion, TextField, useStatusMessage } from '@/ui/aria';
 import { podcastsQuery } from '../queries';
-import { estimatePodcastDownloads, LAST_N_MAX, useLoadConfirmation } from './downloads';
+import {
+  estimatePodcastDownloads,
+  LAST_N_MAX,
+  podcastProblemMessage,
+  useLoadConfirmation,
+} from './downloads';
 import styles from './Podcasts.module.css';
 import { intlLocale } from '@/i18n';
 
@@ -240,7 +244,7 @@ export function PodcastSetting({ podcast }: { podcast: AdminPodcast }) {
           }
         />
       )}
-      {error !== null && <Notice tone="danger">{problemMessage(t, error)}</Notice>}
+      {error !== null && <Notice tone="danger">{podcastProblemMessage(t, error)}</Notice>}
       <StatusRegion message={error === null ? message : null} />
     </div>
   );

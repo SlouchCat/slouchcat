@@ -50,6 +50,10 @@ type Service struct {
 	probe transcode.Runner
 	log   *slog.Logger
 	now   func() time.Time
+	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+	// ADR 0057): no library file is deleted, no podcast episode is stored and the podcast folder
+	// counts as read-only (WithSandbox).
+	sandbox bool
 	// imageCheck queues image.fetch for titles with incomplete images after a scan (optional).
 	imageCheck func(ctx context.Context, libraryID int64) (int, error)
 	// imageSweep removes the image folders of titles deleted for good (hourly sweep), imageRemove
@@ -191,6 +195,13 @@ func WithRootMetadataCheck(check func(model.RootMetadata) *model.ValidationError
 // WithClock replaces time.Now, for tests.
 func WithClock(now func() time.Time) Option {
 	return func(s *Service) { s.now = now }
+}
+
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on: no library file is deleted, no podcast episode is stored and the podcast folder
+// counts as read-only.
+func WithSandbox(on bool) Option {
+	return func(s *Service) { s.sandbox = on }
 }
 
 // WithImageCheck runs check after every successful scan of a library; metadata's

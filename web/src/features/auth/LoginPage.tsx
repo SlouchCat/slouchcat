@@ -9,9 +9,10 @@ import { adoptSession } from '@/app/session';
 import { formText } from '@/lib/form';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { currentLanguage, languages, setLanguage } from '@/i18n';
-import { Logo, MenuButton, Notice, Page, Panel, Stack, Text } from '@/ui';
+import { MenuButton, Notice, Page, Panel, Stack, Text } from '@/ui';
 import { AriaButton, Form, TextField } from '@/ui/aria';
 import { clearSetupDeferral } from '@/features/setup/setupState';
+import { InstanceLogo } from '@/features/system/InstanceLogo';
 import { ServerStatus } from '@/features/system/ServerStatus';
 import styles from './AuthPage.module.css';
 
@@ -45,7 +46,7 @@ export function LoginPage() {
   return (
     <Page layout="form">
       <Stack gap={8}>
-        <Logo name={t('app.name')} />
+        <InstanceLogo />
         <Stack gap={2}>
           <Text as="h1" variant="title">
             {t('login.title')}

@@ -148,11 +148,13 @@ type fakeTelegram struct {
 	meErr    error
 	updates  []telegram.Update
 	offsets  []int64
+	me       int // GetMe calls
 }
 
 func (f *fakeTelegram) GetMe(context.Context, string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.me++
 	return f.name, f.meErr
 }
 

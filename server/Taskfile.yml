@@ -60,6 +60,14 @@ tasks:
         # (`task server:test GROUP=...`), so local and CI builds stay the same.
         ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -timeout 30m $packages
 
+  test:sandbox:
+    desc: >-
+      The guards of sandbox mode (concept 29 section 8.4, ADR 0057): every TestSandbox test of the
+      module, the guard tests of table 8.1 and the list tests of internal/sandboxguard. Started by
+      hand; the full Go suite in task ci runs the same tests too.
+    cmds:
+      - go test ./... -run '^TestSandbox' -count=1
+
   check:fast:
     desc: >-
       Quick Go check while working (`task server:check:fast`, BASE=<ref> to compare with something

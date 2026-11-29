@@ -68,7 +68,10 @@ type Service struct {
 	mailer   Mailer
 	pusher   Pusher
 	telegram TelegramAPI
-	devPush  bool                        // development: http push endpoints and private addresses
+	devPush  bool // development: http push endpoints and private addresses
+	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1, ADR 0057):
+	// no e-mail, push or Telegram message leaves the server (WithSandbox).
+	sandbox  bool
 	relay    string                      // origin of the push relay (WithPushRelay), push.DefaultRelayOrigin by default
 	linkPoll time.Duration               // interval of the Telegram link poller
 	attempt  func(context.Context) error // counts a test message against the client's limit; nil = none
@@ -120,6 +123,10 @@ func New(db *store.DB, vis *visibility.Reader, log *slog.Logger, opts ...Option)
 	}
 	if s.telegram == nil {
 		s.telegram = &telegram.Client{}
+	}
+	if s.sandbox {
+		// After every option, whatever their order: the second layer behind the named guards.
+		s.mailer, s.pusher, s.telegram = sandboxMailer{}, sandboxPusher{}, sandboxTelegram{inner: s.telegram}
 	}
 	return s
 }

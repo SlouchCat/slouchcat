@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -168,7 +169,10 @@ func TestMapError(t *testing.T) {
 		status int
 		code   string
 	}{
-		model.ErrNotFound:                                        {404, "not_found"},
+		model.ErrNotFound: {404, "not_found"},
+		// Concept 29 8.1, ADR 0057: sandbox mode, also when it wraps a Seerr error.
+		model.ErrSandbox: {409, "sandbox"},
+		fmt.Errorf("%w: %w", model.ErrSeerrUnreachable, model.ErrSandbox): {409, "sandbox"},
 		model.ErrRadioCapacity:                                   {409, "radio_capacity"},
 		&model.RadioCapacityError{Running: 10, Max: 10}:          {409, "radio_capacity"},
 		model.ErrRadioUnreachable:                                {502, "radio_unreachable"},

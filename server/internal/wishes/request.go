@@ -72,6 +72,11 @@ func (s *Service) CreateWish(ctx context.Context, p model.Profile, in model.Wish
 	if err := validateCreate(in); err != nil {
 		return model.WishCreated{}, err
 	}
+	if s.sandbox {
+		// Sandbox mode: refused before a wish is stored or Seerr is asked; the hourly count stays
+		// (concept 29 table 8.1).
+		return model.WishCreated{}, model.ErrSandbox
+	}
 	rights, sender, err := s.SenderFor(ctx, p.AccountID, p.ID)
 	if err != nil {
 		return model.WishCreated{}, err

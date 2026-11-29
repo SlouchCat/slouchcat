@@ -24,6 +24,7 @@ import {
   type DataColumn,
 } from '@/ui/aria';
 import { feedError } from './podcasts/columns';
+import { podcastProblemMessage } from './podcasts/downloads';
 import { downloadShare } from './podcasts/PodcastDownloads';
 import { PodcastSetting } from './podcasts/PodcastSetting';
 import styles from './podcasts/Podcasts.module.css';
@@ -411,7 +412,7 @@ function PodcastView({ podcastId }: { podcastId: string }) {
         </>
       }
     >
-      {failure !== null && <Notice tone="danger">{problemMessage(t, failure)}</Notice>}
+      {failure !== null && <Notice tone="danger">{podcastProblemMessage(t, failure)}</Notice>}
       <StatusRegion message={failure === null ? message : null} />
       {podcast.isPending && <Skeleton shape="block" />}
       {podcast.isError && !isApiError(podcast.error, 404) && (

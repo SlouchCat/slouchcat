@@ -470,6 +470,9 @@ type ErrorEntry struct {
 
 // UpdateState is the state of the update check (A-5).
 type UpdateState struct {
+	// Channel is the release channel of the check, "stable" or "candidate" (SLOUCHCAT_UPDATE_CHANNEL,
+	// concept 29 section 7); always set.
+	Channel        string
 	Enabled        bool
 	CurrentVersion string
 	LatestVersion  string

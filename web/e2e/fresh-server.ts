@@ -35,7 +35,15 @@ async function healthy(url: string, deadline: number): Promise<void> {
   }
 }
 
-export async function startFreshServer(port = FRESH_PORT): Promise<FreshServer> {
+/**
+ * Starts the fresh server on `port`. `env` is merged over the defaults below, for a spec that
+ * needs the server in a mode of its own (sandbox.spec.ts: SLOUCHCAT_SANDBOX, the instance name
+ * and the run's mocks).
+ */
+export async function startFreshServer(
+  port = FRESH_PORT,
+  env: Record<string, string> = {},
+): Promise<FreshServer> {
   const root = mkdtempSync(join(tmpdir(), 'slouchcat-e2e-fresh-'));
   const url = `http://localhost:${port}`;
   const server: ChildProcess = spawn(
@@ -60,6 +68,7 @@ export async function startFreshServer(port = FRESH_PORT): Promise<FreshServer> 
         SLOUCHCAT_BROWSE_ROOTS: MEDIA_DIR,
         SLOUCHCAT_RADIO_DIR: join(root, 'radio'),
         SLOUCHCAT_HW: '',
+        ...env,
       },
     },
   );

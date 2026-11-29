@@ -63,6 +63,15 @@ Diese sieben prüft der Test. **Ebenso brechend, aber nicht automatisch prüfbar
 - ein Pflichtfeld einer Anfrage wird freiwillig, ein freiwilliges Feld einer Antwort wird Pflicht;
 - eine neue Art in `x-clients`.
 
+**Sonderfall Testbetrieb** (Vertrag 1.45.0, ADR 0057). Ein Server im Testbetrieb
+(`SLOUCHCAT_SANDBOX=on`, `getHealth.sandbox` ist wahr) antwortet auf `createWish`, `testMyChannel`
+und `createTelegramLink` mit 409 und dem Code `sandbox`, wo sonst Erfolg käme. Nach der Liste oben
+ist das ein neuer Fehler. Er ist erlaubt, weil er nie einen Server trifft, den eine Familie nutzt:
+Im Testbetrieb laufen nur Kopien im Heimnetz (ADR 0056). Eine App, die den Code nicht kennt, zeigt
+ihren allgemeinen Fehlertext. `getHealth.sandbox` und `getHealth.instanceName` sind freiwillige
+Felder; ein Server vor 1.45.0 schickt sie nicht. Die Apps lesen beide mit ihrer nächsten Version
+(Frage 38, F-10) und dürfen bis dahin nichts davon voraussetzen.
+
 ## Die Übergangszeit
 
 Eine brechende Änderung kommt nie auf einmal. Der Server liefert **alt und neu nebeneinander**,

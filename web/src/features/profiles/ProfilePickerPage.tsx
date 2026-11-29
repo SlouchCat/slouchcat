@@ -12,7 +12,6 @@ import { sessionQuery, useLogout, useSelectProfile } from '@/app/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import {
   Button,
-  Logo,
   Notice,
   ProfileTile,
   Skeleton,
@@ -22,6 +21,7 @@ import {
   SpatialPage,
   Text,
 } from '@/ui';
+import { InstanceLogo } from '../system/InstanceLogo';
 import { PinDialog } from './PinDialog';
 import { myProfilesQuery } from './queries';
 import styles from './ProfilePickerPage.module.css';
@@ -80,7 +80,7 @@ export function ProfilePickerPage() {
     <SpatialPage defaultFocusKey={initial ? tileKey(initial) : 'actions'}>
       <main className={styles.page}>
         <div className={styles.logo}>
-          <Logo name={t('app.name')} />
+          <InstanceLogo />
         </div>
         <div className={styles.content}>
           <div className={styles.head}>

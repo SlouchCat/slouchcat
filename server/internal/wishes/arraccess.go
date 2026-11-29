@@ -226,6 +226,8 @@ func (s *Service) arrClient(ctx context.Context, kind arr.Kind, confirm bool) (*
 		return a.client, t, nil
 	}
 	opts := append([]arr.Option{arr.WithLogger(s.log)}, s.arr.opts...)
+	// Sandbox mode goes last, so no extra option of the service can switch it off again.
+	opts = append(opts, arr.WithSandbox(s.sandbox))
 	c, err := arr.New(kind, t.base, creds.Key, opts...)
 	if err != nil {
 		return nil, t, err
