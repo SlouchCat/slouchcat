@@ -31,6 +31,12 @@ type eventLog struct {
 	once  sync.Once
 	stop1 sync.Once
 	last  map[eventKey]time.Time // under Service.mu
+
+	// The access state of the sources («Zugang prüfen») is state, not diagnosis: it never drops.
+	// The newest write per source waits here until the writer takes it.
+	amu    sync.Mutex
+	access map[int64]func(context.Context, *liveq.Queries) error
+	kick   chan struct{}
 }
 
 type eventKey struct {
@@ -40,7 +46,8 @@ type eventKey struct {
 
 func newEventLog(s *Service) *eventLog {
 	return &eventLog{s: s, in: make(chan func(context.Context, *liveq.Queries) error, eventQueue),
-		quit: make(chan struct{}), done: make(chan struct{}), last: map[eventKey]time.Time{}}
+		quit: make(chan struct{}), done: make(chan struct{}), last: map[eventKey]time.Time{},
+		access: map[int64]func(context.Context, *liveq.Queries) error{}, kick: make(chan struct{}, 1)}
 }
 
 // start runs the writer (once).
@@ -71,17 +78,51 @@ func (l *eventLog) write() {
 	for {
 		select {
 		case fn := <-l.in:
+			l.flushAccess(run) // first: what came before an event is written before it
 			run(fn)
+		case <-l.kick:
+			l.flushAccess(run)
 		case <-l.quit:
 			for {
 				select {
 				case fn := <-l.in:
+					l.flushAccess(run)
 					run(fn)
 				default:
+					l.flushAccess(run)
 					return
 				}
 			}
 		}
+	}
+}
+
+// setAccess hands the access write of a source to the writer; a newer one replaces a waiting one.
+func (l *eventLog) setAccess(sourceID int64, fn func(context.Context, *liveq.Queries) error) {
+	if l.s.db == nil {
+		return
+	}
+	l.amu.Lock()
+	l.access[sourceID] = fn
+	l.amu.Unlock()
+	select {
+	case l.kick <- struct{}{}:
+	default:
+	}
+}
+
+// flushAccess runs the waiting access writes.
+func (l *eventLog) flushAccess(run func(func(context.Context, *liveq.Queries) error)) {
+	l.amu.Lock()
+	if len(l.access) == 0 {
+		l.amu.Unlock()
+		return
+	}
+	waiting := l.access
+	l.access = map[int64]func(context.Context, *liveq.Queries) error{}
+	l.amu.Unlock()
+	for _, fn := range waiting {
+		run(fn)
 	}
 }
 
@@ -123,8 +164,11 @@ func (s *Service) event(st *stream, kind, code string, detail map[string]any) {
 	s.ev.enqueue(func(ctx context.Context, q *liveq.Queries) error { return q.InsertLiveStreamEvent(ctx, p) })
 }
 
-// dbAccess writes the access state of a source through the writer.
-func (s *Service) dbAccess(fn func(context.Context, *liveq.Queries) error) { s.ev.enqueue(fn) }
+// dbAccess writes the access state of a source through the writer, on a way of its own that never
+// drops (the queue of the events drops when it is full).
+func (s *Service) dbAccess(sourceID int64, fn func(context.Context, *liveq.Queries) error) {
+	s.ev.setAccess(sourceID, fn)
+}
 
 // prune drops events older than 7 days and above 50,000 rows.
 func (l *eventLog) prune(ctx context.Context) {

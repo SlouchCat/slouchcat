@@ -45,19 +45,28 @@ func limitsOf(c model.LiveConfig) limits {
 // up (the transcode is refused «ausgelastet», never a recording).
 var ErrBufferBudget = &model.LiveCapacityError{}
 
-// usageLocked returns the receivers with a hold, the bytes of all rings and of the transcode
-// buffers. Streams that end do not count.
+// usageLocked returns the receivers with a hold and the bytes of all rings. A ring counts until its
+// stream has finished and left the registry: a stream that ends still holds its memory for a
+// moment, and new rings beside it would go over the budget.
 func (s *Service) usageLocked() (ingests int, rings int64) {
 	for _, st := range s.streams {
-		if st.ending {
-			continue
-		}
-		if len(st.holds) > 0 {
+		rings += st.ring
+		if !st.ending && len(st.holds) > 0 {
 			ingests++
 		}
-		rings += st.ring
 	}
 	return ingests, rings
+}
+
+// endingLocked returns the rings of the streams that end and when each is gone.
+func (s *Service) endingLocked() (bytes int64, done []<-chan struct{}) {
+	for _, st := range s.streams {
+		if st.ending {
+			bytes += st.ring
+			done = append(done, st.done)
+		}
+	}
+	return bytes, done
 }
 
 // freeableLocked lists the streams without a hold, the oldest idle first (8.2 step 0).
@@ -72,50 +81,83 @@ func (s *Service) freeableLocked(except *stream) []*stream {
 	return out
 }
 
-// admitStreamLocked admits a new receiver with a ring of ring bytes, freeing streams without a
-// hold if needed. The error is a *model.LiveCapacityError with the cap reached.
-func (s *Service) admitStreamLocked(l limits, ring int64) error {
-	fits := func() (bool, int) {
-		ingests, rings := s.usageLocked()
-		if ingests >= l.maxIngests {
-			return false, l.maxIngests
-		}
-		if float64(rings+ring) > ringShare*float64(l.budget) || rings+ring+s.buffers > l.budget {
-			return false, 0
-		}
-		return true, 0
+// makeRoomLocked ends streams without a hold, the oldest idle first, until fits holds once the
+// rings of the ending streams are back (fits gets those bytes as credit). It reports whether there
+// is room now, and otherwise the ends to wait for when there will be.
+func (s *Service) makeRoomLocked(except *stream, fits func(credit int64) bool) (now bool, wait []<-chan struct{}) {
+	if fits(0) {
+		return true, nil
 	}
-	ok, limit := fits()
-	for _, st := range s.freeableLocked(nil) {
-		if ok {
+	credit, _ := s.endingLocked()
+	for _, st := range s.freeableLocked(except) {
+		if fits(credit) {
 			break
 		}
 		s.endLocked(st, &StreamError{Code: CodeCapacity}, "place")
-		ok, limit = fits()
+		credit += st.ring
 	}
-	if !ok {
-		return &model.LiveCapacityError{Limit: limit}
+	if !fits(credit) {
+		return false, nil
 	}
-	return nil
+	_, wait = s.endingLocked()
+	return false, wait
+}
+
+// roomPending is the refusal of an admission that fits once the streams that end are gone; the
+// caller waits for them (at most endWait) and tries once more, or returns err.
+type roomPending struct {
+	wait []<-chan struct{}
+	err  error
+}
+
+func (e *roomPending) Error() string { return e.err.Error() }
+func (e *roomPending) Unwrap() error { return e.err }
+
+// waitRoom waits for the ends of a roomPending, each at most endWait.
+func (s *Service) waitRoom(ctx context.Context, rp *roomPending) {
+	for _, d := range rp.wait {
+		waitDone(ctx, d, s.k.endWait)
+	}
+}
+
+// admitStreamLocked admits a new receiver with a ring of ring bytes, freeing streams without a
+// hold if needed. The error is a *model.LiveCapacityError with the cap reached, or a *roomPending
+// when the ring fits once streams that end are gone.
+func (s *Service) admitStreamLocked(l limits, ring int64) error {
+	ingests, _ := s.usageLocked()
+	if ingests >= l.maxIngests {
+		// Streams without a hold do not count as receivers: freeing them makes no place here.
+		return &model.LiveCapacityError{Limit: l.maxIngests}
+	}
+	fits := func(credit int64) bool {
+		_, rings := s.usageLocked()
+		rings += ring - credit
+		return float64(rings) <= ringShare*float64(l.budget) && rings+s.buffers <= l.budget
+	}
+	now, wait := s.makeRoomLocked(nil, fits)
+	switch {
+	case now:
+		return nil
+	case wait != nil:
+		return &roomPending{wait: wait, err: &model.LiveCapacityError{}}
+	}
+	return &model.LiveCapacityError{}
 }
 
 // growLocked asks whether the ring of st may grow to bytes (a bitrate above the reservation,
-// T-7): streams without a hold give way; otherwise the stream keeps its ring.
+// T-7): streams without a hold give way; otherwise, and while their rings are not back yet, the
+// stream keeps its ring (the watch asks again a second later). A stream that ends never grows.
 func (s *Service) growLocked(st *stream, bytes int64, l limits) bool {
-	fits := func() bool {
+	if st.ending {
+		return false
+	}
+	fits := func(credit int64) bool {
 		_, rings := s.usageLocked()
-		rings += bytes - st.ring
+		rings += bytes - st.ring - credit
 		return float64(rings) <= ringShare*float64(l.budget) && rings+s.buffers <= l.budget
 	}
-	ok := fits()
-	for _, o := range s.freeableLocked(st) {
-		if ok {
-			break
-		}
-		s.endLocked(o, &StreamError{Code: CodeCapacity}, "place")
-		ok = fits()
-	}
-	return ok
+	now, _ := s.makeRoomLocked(st, fits)
+	return now
 }
 
 // AdmitSession admits a live session under the cap max_sessions (default 20). release gives the
@@ -147,28 +189,29 @@ func (s *Service) ReserveBuffer(ctx context.Context) (release func(), err error)
 		return nil, err
 	}
 	l := limitsOf(cfg)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return nil, ErrShuttingDown
-	}
-	fits := func() bool {
-		_, rings := s.usageLocked()
-		return rings+s.buffers+TranscodeBufferBytes <= l.budget
-	}
-	ok := fits()
-	for _, st := range s.freeableLocked(nil) {
-		if ok {
-			break
+	for waited := false; ; waited = true {
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			return nil, ErrShuttingDown
 		}
-		s.endLocked(st, &StreamError{Code: CodeCapacity}, "place")
-		ok = fits()
+		fits := func(credit int64) bool {
+			_, rings := s.usageLocked()
+			return rings-credit+s.buffers+TranscodeBufferBytes <= l.budget
+		}
+		now, wait := s.makeRoomLocked(nil, fits)
+		if now {
+			s.buffers += TranscodeBufferBytes
+			release = s.onceLocked(func() { s.buffers -= TranscodeBufferBytes })
+			s.mu.Unlock()
+			return release, nil
+		}
+		s.mu.Unlock()
+		if wait == nil || waited {
+			return nil, ErrBufferBudget
+		}
+		s.waitRoom(ctx, &roomPending{wait: wait})
 	}
-	if !ok {
-		return nil, ErrBufferBudget
-	}
-	s.buffers += TranscodeBufferBytes
-	return s.onceLocked(func() { s.buffers -= TranscodeBufferBytes }), nil
 }
 
 // onceLocked wraps fn (run under s.mu) into an idempotent release that takes the lock.

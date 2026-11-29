@@ -62,16 +62,16 @@ func (s *Service) sourceLocked(id int64) *source {
 func (src *source) current(rev int64) bool { return !src.removed.Load() && src.rev.Load() == rev }
 
 // clientLocked returns the client of the source for the revision of e, made anew when the
-// revision changed. ok false: e is older than what the source is known to have (a race with a
-// change): the caller resolves again.
+// revision changed. ok false: e is older than what the source is known to have, or the source was
+// removed (a race with a change: the entry was resolved before it): the caller resolves again. A
+// removed source stays removed; source ids are never used again (AUTOINCREMENT), T-29.
 func (s *Service) clientLocked(src *source, e Entry) (*ingest.Client, bool) {
-	if e.RulesRev < src.rev.Load() {
+	if src.removed.Load() || e.RulesRev < src.rev.Load() {
 		return nil, false
 	}
 	if e.RulesRev > src.rev.Load() {
 		src.rev.Store(e.RulesRev)
 	}
-	src.removed.Store(false)
 	if src.client != nil && src.clientRev != e.RulesRev {
 		src.client.Close()
 		src.client = nil
@@ -217,7 +217,7 @@ func (s *Service) accessRejectLocked(src *source, st *stream, rev int64, now tim
 	src.accessUntil = now.Add(d)
 	src.firstAuthReject = time.Time{}
 	s.event(st, "access_check", "auth_rejected", map[string]any{"retry": src.accessUntil.UnixMilli()})
-	s.dbAccess(func(ctx context.Context, q *liveq.Queries) error {
+	s.dbAccess(src.id, func(ctx context.Context, q *liveq.Queries) error {
 		_, err := q.SetLiveSourceAccessCheck(ctx, liveq.SetLiveSourceAccessCheckParams{
 			ID: src.id, RulesRev: rev, Now: sql.NullInt64{Int64: now.UnixMilli(), Valid: true},
 			RetryAt: sql.NullInt64{Int64: src.accessUntil.UnixMilli(), Valid: true},
@@ -234,7 +234,7 @@ func (s *Service) accessOKLocked(src *source) {
 		return
 	}
 	src.accessChecks, src.accessUntil = 0, time.Time{}
-	s.dbAccess(func(ctx context.Context, q *liveq.Queries) error {
+	s.dbAccess(src.id, func(ctx context.Context, q *liveq.Queries) error {
 		_, err := q.ClearLiveSourceAccess(ctx, src.id)
 		return err
 	})

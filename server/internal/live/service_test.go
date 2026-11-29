@@ -393,3 +393,116 @@ func TestRestingEscalation(t *testing.T) {
 	s.markPatternLocked(src, st, patternRejection, now)
 	want(30*time.Minute, false)
 }
+
+// A grace timer that fired while a viewer came back and left again does not end the new grace
+// early: it waits for the lock behind the new timer and finds that it is not its own (review of
+// stage 1a, finding 7).
+func TestStaleGraceTimerKeepsTheNewGrace(t *testing.T) {
+	s, _ := offline(t, 1, nil)
+	h, err := s.Acquire(t.Context(), 1, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	st := h.st
+	st.state = StateRunning // the receiver of offline never connects; grace needs a running stream
+	s.grace = 20 * time.Millisecond
+	h.gone = true
+	s.dropHoldLocked(h, EndByViewer)
+	time.Sleep(60 * time.Millisecond) // the first timer fires and waits for the lock
+	h2 := s.addHoldLocked(st, "s1")   // the viewer comes back ...
+	h2.gone = true
+	s.grace = time.Hour
+	s.dropHoldLocked(h2, EndByViewer) // ... and leaves again: a new grace of an hour
+	s.mu.Unlock()
+	time.Sleep(60 * time.Millisecond)
+	s.mu.Lock()
+	ending, state := st.ending, st.state
+	if !ending {
+		s.endLocked(st, nil, "test")
+	}
+	s.mu.Unlock()
+	if ending || state != StateGrace {
+		t.Fatalf("after the stale timer: ending %v, state %s; want the new grace", ending, state)
+	}
+}
+
+// A ring counts against the byte budget until its stream has finished: a stream that ends still
+// holds its memory, so a new ring waits for it instead of going over the budget; and a stream
+// that ends never grows (review of stage 1a, finding 10 and an open point).
+func TestEndingRingsCountUntilTheyAreGone(t *testing.T) {
+	s, res := offline(t, 5, nil)
+	res.setConfig(func(c *model.LiveConfig) { c.EffectiveRingBudgetMB = 64 })
+	var holds []*Hold
+	for i := 1; i <= 3; i++ {
+		h, err := s.Acquire(t.Context(), int64(i), "s")
+		if err != nil {
+			t.Fatalf("ring %d: %v", i, err)
+		}
+		holds = append(holds, h)
+	}
+	s.mu.Lock()
+	_, before := s.usageLocked()
+	st := holds[0].st
+	s.endLocked(st, nil, "test") // its goroutine cannot finish while the lock is held
+	_, after := s.usageLocked()
+	grew := s.growLocked(st, st.ring+1<<20, s.limits)
+	s.mu.Unlock()
+	if after != before {
+		t.Errorf("rings %d after the end began, %d before: the ending ring no longer counts", after, before)
+	}
+	if grew {
+		t.Error("an ending stream grew its ring")
+	}
+	// Channel 4 fits only once channel 1 is gone: Acquire waits for that end, then admits.
+	h, err := s.Acquire(t.Context(), 4, "s")
+	if err != nil {
+		t.Fatalf("fourth ring after the end of the first: %v", err)
+	}
+	s.mu.Lock()
+	_, rings := s.usageLocked()
+	s.mu.Unlock()
+	if float64(rings) > 0.75*float64(64<<20) {
+		t.Errorf("rings %d over three quarters of the budget", rings)
+	}
+	h.Release(EndOther)
+	for _, h := range holds[1:] {
+		h.Release(EndOther)
+	}
+}
+
+// «Zugang prüfen» is state: its write reaches the database also when the queue of the diagnosis
+// log is full and drops events (review of stage 1a, finding 11).
+func TestAccessStateNeverDropped(t *testing.T) {
+	db := openDB(t)
+	seedLive(t, db)
+	s, _ := offline(t, 1, db)
+	for range eventQueue { // the writer is not running yet: the queue fills up
+		s.ev.enqueue(func(context.Context, *liveq.Queries) error { return nil })
+	}
+	st := &stream{s: s, channelID: 1, cur: Entry{StreamID: 11, SourceID: 1}}
+	s.mu.Lock()
+	src := s.sourceLocked(1)
+	s.k.accessGap = 0
+	s.accessRejectLocked(src, st, 1, s.now())
+	if !s.accessRejectLocked(src, st, 1, s.now()) {
+		s.mu.Unlock()
+		t.Fatal("no quarantine after the second rejection")
+	}
+	s.mu.Unlock()
+	s.ev.start()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		var state string
+		if err := db.Read.QueryRowContext(t.Context(), `SELECT access_state FROM live_sources WHERE id = 1`).Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+		if state == "check" {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("access state %q with a full event queue, want check", state)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

@@ -429,9 +429,26 @@ func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
 	s := st.s
 	every := max(time.Duration(float64(time.Second)/s.k.scale), 10*time.Millisecond)
 	var mu sync.Mutex
-	stopped := false
+	idle := sync.NewCond(&mu)
+	stopped, busy := false, false
 	var t *time.Timer
 	tick := func() {
+		mu.Lock()
+		if stopped {
+			mu.Unlock()
+			return
+		}
+		busy = true
+		mu.Unlock()
+		defer func() {
+			mu.Lock()
+			busy = false
+			if !stopped {
+				t.Reset(every)
+			}
+			idle.Broadcast()
+			mu.Unlock()
+		}()
 		stats := st.hub.Stats()
 		now := time.Now()
 		s.mu.Lock()
@@ -446,19 +463,19 @@ func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
 		if running && hub.NeedsResize(stats.PeakBitrate, st.length, ring) {
 			st.grow(hub.Reservation(stats.PeakBitrate, st.length))
 		}
-		mu.Lock()
-		defer mu.Unlock()
-		if !stopped {
-			t.Reset(every)
-		}
 	}
 	mu.Lock()
 	t = time.AfterFunc(every, tick)
 	mu.Unlock()
+	// stop also waits for a tick that runs: after it no tick writes parameters or grows the ring
+	// of an attempt that ended (review of stage 1a, open point).
 	return func() {
 		mu.Lock()
 		stopped = true
 		t.Stop()
+		for busy {
+			idle.Wait()
+		}
 		mu.Unlock()
 	}
 }

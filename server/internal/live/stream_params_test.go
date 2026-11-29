@@ -67,7 +67,9 @@ func TestStreamEntryStateAndParams(t *testing.T) {
 		t.Errorf("state of the import overwritten: %s", state)
 	}
 
-	stats := hub.Stats{HaveProgram: true, Bitrate: 3_500_000, MaxGOP: 2 * time.Second,
+	// The ring of the next start is reserved for the peak, not for the mean (review of stage 1a,
+	// finding 12).
+	stats := hub.Stats{HaveProgram: true, Bitrate: 3_500_000, PeakBitrate: 5_000_000, MaxGOP: 2 * time.Second,
 		Video:   mpegts.VideoParams{Codec: "h264", Width: 1280, Height: 720},
 		Program: mpegts.Program{Streams: []mpegts.Stream{{Kind: mpegts.KindAudio, Codec: "aac", Language: "deu"}}}}
 	now := time.Now()
@@ -81,7 +83,7 @@ func TestStreamEntryStateAndParams(t *testing.T) {
 	if err := json.Unmarshal([]byte(p.String), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.BitrateKbps != 3500 || got.MaxGOPSeconds != 2 || got.SegmentSeconds != 6 {
+	if got.BitrateKbps != 5000 || got.MaxGOPSeconds != 2 || got.SegmentSeconds != 6 {
 		t.Errorf("stored params %s", p.String)
 	}
 	// Once per entry and stream.

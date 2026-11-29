@@ -163,8 +163,14 @@ func TestPatternA(t *testing.T) {
 	if c := waitHoldEnd(t, h2, 5*time.Second); c != CodeRejected {
 		t.Fatalf("second viewer: %q", c)
 	}
-	if d := time.Since(t0); d > 5*time.Second/speed+500*time.Millisecond {
-		t.Fatalf("three attempts took %v", d)
+	// «Three attempts in 5 s» is the span of the attempts themselves (scaled), not the wall clock
+	// of the whole call: a loaded machine or -race adds to the start and to the end of the hold,
+	// not to the waits between the attempts (review of stage 1a, finding 17).
+	if at := e.attemptsOf(2); len(at) < 3 || at[len(at)-1].Sub(at[len(at)-3]) > 5*time.Second/speed {
+		t.Fatalf("attempts of the second viewer at %v: not three within %v", at, 5*time.Second/speed)
+	}
+	if d := time.Since(t0); d > 5*time.Second {
+		t.Fatalf("the refusal of the second viewer took %v", d)
 	}
 	if n := e.sim.AccessStats("acc").Rejected - before; n != 3 {
 		t.Fatalf("attempts of the second viewer: %d, want 3", n)
@@ -423,6 +429,25 @@ func TestSourceChanged(t *testing.T) {
 	if d := time.Since(t0); d > 5*time.Second {
 		t.Fatalf("after %v", d)
 	}
+}
+
+// An entry resolved before its source was removed never connects again (T-29; review of stage 1a,
+// finding 5: the client of the source cleared the mark of the removal): the resolver still hands
+// out the old entry, as a pick just before the removal would have it, and the hold ends with
+// «Sender nicht verfügbar» without a further connection to the simulator.
+func TestRemovedSourceStaysRemoved(t *testing.T) {
+	e := newEnv(t, speed)
+	e.channel(1, "a", 1, burst, time.Second)
+	h := e.acquire(1, "s1")
+	before := len(e.sim.Requests("/ts/a"))
+	e.svc.SourceChanged(1, 1, true) // the entries of the resolver stay as they were
+	if c := waitHoldEnd(t, h, 5*time.Second); c != CodeUnavailable {
+		t.Fatalf("hold on a removed source: %q, want %q", c, CodeUnavailable)
+	}
+	if n := len(e.sim.Requests("/ts/a")); n != before {
+		t.Fatalf("%d connections to the removed source after its removal", n-before)
+	}
+	e.idle(5 * time.Second)
 }
 
 // TestReconcile is AK-L-075: the administration shows exactly the holds; the reconciliation

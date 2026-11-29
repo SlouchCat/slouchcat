@@ -16,7 +16,7 @@ import (
 // once per entry and stream, after paramsAfter of running. The writes go through the writer of
 // the diagnosis log, never under Service.mu and never on the receive path; without room they are
 // dropped (the next run writes them again). The stored bitrate and the longest GOP feed the ring
-// reservation and deadline 2 of the next start (Entry.BitrateKbps, Entry.GOP).
+// reservation (the peak bitrate) and deadline 2 of the next start (Entry.BitrateKbps, Entry.GOP).
 
 // paramsAfter is how long a run must last before its parameters count: the ring then holds
 // several GOPs and an average bitrate.
@@ -78,7 +78,13 @@ func (s *Service) noteParams(st *stream, stats hub.Stats, runningSince time.Time
 	st.paramsOf = id
 	s.mu.Unlock()
 	p := paramsOf(stats)
-	out := storedParamsJSON{MaxGOPSeconds: stats.MaxGOP.Seconds(), BitrateKbps: p.BitrateKbps, VideoCodec: p.VideoCodec,
+	// The ring of the next start is reserved for this bitrate (Entry.BitrateKbps): the peak, not the
+	// mean, or a stream with peaks over its mean would need a new reservation at every start.
+	bitrate := p.BitrateKbps
+	if stats.PeakBitrate > 0 {
+		bitrate = int(stats.PeakBitrate / 1000)
+	}
+	out := storedParamsJSON{MaxGOPSeconds: stats.MaxGOP.Seconds(), BitrateKbps: bitrate, VideoCodec: p.VideoCodec,
 		Width: p.Width, Height: p.Height, Interlaced: p.Interlaced}
 	for _, a := range p.Audio {
 		out.Audio = append(out.Audio, storedAudioJSON{Codec: a.Codec, Language: a.Language})

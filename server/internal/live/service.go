@@ -240,6 +240,7 @@ func (s *Service) Acquire(ctx context.Context, channelID int64, owner string) (*
 		return nil, model.ErrNotFound
 	}
 	var entries []Entry
+	waited := false // for the rings of streams that end (admitStreamLocked, roomPending)
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -284,6 +285,15 @@ func (s *Service) Acquire(ctx context.Context, channelID int64, owner string) (*
 		st, err := s.startLocked(ch, entries)
 		if err != nil {
 			s.mu.Unlock()
+			var rp *roomPending
+			if errors.As(err, &rp) {
+				if waited {
+					return nil, rp.err
+				}
+				waited = true
+				s.waitRoom(ctx, rp)
+				continue
+			}
 			return nil, err
 		}
 		h := s.addHoldLocked(st, owner)
@@ -373,13 +383,18 @@ func (s *Service) dropHoldLocked(h *Hold, e End) {
 	}
 	st.graceOwner = h.owner
 	st.setStateLocked(StateGrace)
-	st.grace = time.AfterFunc(s.graceTime(), func() {
+	// The callback checks its own timer: one that fired while a viewer came back and left again
+	// waits for the lock behind the new grace and must not end it early. The assignment below runs
+	// under s.mu, which the callback takes first.
+	var tm *time.Timer
+	tm = time.AfterFunc(s.graceTime(), func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if st.grace != nil && len(st.holds) == 0 {
+		if st.grace == tm && len(st.holds) == 0 {
 			s.endLocked(st, nil, "grace_over")
 		}
 	})
+	st.grace = tm
 }
 
 func (s *Service) graceTime() time.Duration {
