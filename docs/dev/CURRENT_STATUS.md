@@ -20,7 +20,8 @@ Container selbst. **Gebaut und auf der ersten Kopie abgenommen, Pull Request geg
   `slouchcat-prod`, umbenannt ohne Neustart. Der Sicherungsauftrag nimmt 191 und 192 aus. Am Router
   nichts geändert, die Namen entstanden von selbst.
 - **Laufend:** test mit 1.45.0 (Kopie vom 29. November 2026, Testbetrieb, Name «Test», Kanal
-  `candidate`), dev mit dem Zweig `claude/drei-umgebungen-stufe-2` (Testbetrieb, Name «Dev»).
+  `candidate`), dev mit einem Zweig-Image (zuletzt `claude/drei-umgebungen-stufe-3`; Testbetrieb,
+  Name «Dev»).
   Produktiv unverändert auf 1.44.1: kein Neustart, kein Docker-Befehl, keine Änderung an `.env`.
 - **Abnahme:** jedes Kriterium aus Abschnitt 14 mit Beleg in `UMGEBUNGEN.md`, «Abnahme von
   Stufe 2»: `healthz` beider Kopien, Testnachrichten 409 `sandbox`, eine Zustellung endet
@@ -35,12 +36,16 @@ Container selbst. **Gebaut und auf der ersten Kopie abgenommen, Pull Request geg
   `.env` im Ziel nach einem Abbruch, ein Link im Ziel führt root des Hosts nach produktiv,
   `dev-deploy.sh` vertraute einer Adresse; alle behoben), Nachprüfung «PASS WITH REMARKS» (zehn
   Anmerkungen, eingearbeitet), Review der Korrektur «APPROVE WITH CHANGES» (sieben Punkte,
-  eingearbeitet).
+  eingearbeitet), Review des letzten Commits `6766cee5` «APPROVE» (zwei Punkte offen, siehe
+  unten), Prüfung der Dokumente gegen die Protokolle «PASS WITH REMARKS» (eingearbeitet).
 - **Bei Marco:** CT 190 über die Update-Funktion auf 1.45.0 heben (erst dann entfällt
-  `--target-version`); das Aufräumen von CT 190 (Liste in `UMGEBUNGEN.md`); am Handy nachsehen,
-  dass von test und dev nichts ankommt; den ersten Lauf der Sicherung ansehen.
+  `--target-version`); das Aufräumen von CT 190; am Handy nachsehen, dass von test und dev nichts
+  ankommt; den ersten Lauf der Sicherung ansehen. Die ganze Liste, auch die Reste des Baus auf
+  `pve2` und feste Adressen, steht in `UMGEBUNGEN.md`, «Was bei Marco bleibt».
 - **Offen:** die Last auf dem NAS mit drei Instanzen ist nicht gemessen; ein Abbruch mitten im
-  Auffrischen ist nur gegen Attrappen geprüft. Folgearbeit am Server (Abschnitt 20): Reihenfolge
+  Auffrischen ist nur gegen Attrappen geprüft, und das Aufräumen danach hat für `pct stop` und
+  `pct start` keine Zeitgrenze. In CT 191 liegen bis zum Ende von Stufe 3 die Werkzeuge der
+  Abnahme. Folgearbeit am Server (Abschnitt 20): Reihenfolge
   der Prüfungen der Testmail, der Grund `sandbox` in den Operationen für Jobs. Stufe 3 folgt.
 
 ## Konzept 29 Stufe 1: Testbetrieb, Name der Instanz, Update-Kanal (29. November 2026)
