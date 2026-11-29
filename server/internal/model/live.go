@@ -1,0 +1,587 @@
+package model
+
+import (
+	"errors"
+	"time"
+)
+
+// Live TV of concept 28 stage 1a (contract 1.46.0, ADR 0046): the values the live services hand
+// to package api, which maps them to the contract. Times are absent as the zero time; strings are
+// absent when empty. No type here carries an address, a user, a password or a header value of a
+// source (T-28): the write types take them, the read types name only the site and header names.
+
+// Errors of the live services. A missing right, an invisible channel and an object of another
+// profile are ErrNotFound (never a 403, 08 3.1).
+var (
+	// ErrLiveConflict: the state does not allow the action (409 live_conflict); a
+	// *LiveConflictError names the reason.
+	ErrLiveConflict = errors.New("live: conflict")
+	// ErrLiveSuperseded: a newer tune of the same session overtook a waiting one (409).
+	ErrLiveSuperseded = errors.New("live: superseded by a newer tune")
+	// ErrLiveImportRunning: an import of the source runs (409).
+	ErrLiveImportRunning = errors.New("live: import running")
+	// ErrLiveSessionGone: the own live session ended (410); the client opens a new one.
+	ErrLiveSessionGone = errors.New("live: session gone")
+	// ErrLiveTooFast: throttled (429 with Retry-After); a *LiveTooFastError names the pause.
+	ErrLiveTooFast = errors.New("live: too fast")
+	// ErrLiveCapacity: a server cap of receivers, sessions or the byte budget is reached (503); a
+	// *LiveCapacityError names the cap.
+	ErrLiveCapacity = errors.New("live: capacity reached")
+	// ErrLiveUploadTooLarge: an uploaded list is larger than MaxLiveUploadBytes (413).
+	ErrLiveUploadTooLarge = errors.New("live: upload too large")
+)
+
+// MaxLiveUploadBytes caps an uploaded M3U file (uploadLiveFile, 04 14.9).
+const MaxLiveUploadBytes = 200 << 20
+
+// Reasons of a LiveConflictError (Problem.reason).
+const (
+	LiveConflictConfirmRunning = "confirm_running" // confirmation missing or the viewers changed
+	LiveConflictActive         = "active"          // endLiveChannelNow on an enabled channel
+	LiveConflictChanged        = "changed"         // the number of viewers changed since the question
+	LiveConflictHasSource      = "has_source"      // deleteLiveChannel of a channel with a source
+	LiveConflictSessionKind    = "session_kind"    // the session cannot be tuned
+)
+
+// LiveConflictError is ErrLiveConflict with its reason and, for a confirmation, the current
+// number of viewers.
+type LiveConflictError struct {
+	Reason  string
+	Viewers int
+}
+
+func (e *LiveConflictError) Error() string { return "live: conflict: " + e.Reason }
+func (e *LiveConflictError) Unwrap() error { return ErrLiveConflict }
+
+// LiveTooFastError is ErrLiveTooFast with the pause before the next attempt.
+type LiveTooFastError struct{ RetryAfter time.Duration }
+
+func (e *LiveTooFastError) Error() string { return "live: too fast" }
+func (e *LiveTooFastError) Unwrap() error { return ErrLiveTooFast }
+
+// LiveCapacityError is ErrLiveCapacity with the cap that is reached.
+type LiveCapacityError struct{ Limit int }
+
+func (e *LiveCapacityError) Error() string { return "live: capacity reached" }
+func (e *LiveCapacityError) Unwrap() error { return ErrLiveCapacity }
+
+// LiveCategories is the fixed category list of the channels (E-28-18 (a)).
+var LiveCategories = []string{"general", "news", "sports", "movies_series", "documentary", "kids", "music",
+	"culture", "regional", "entertainment", "other"}
+
+// LiveRights is what the active profile may do in live TV (SessionInfo.live).
+type LiveRights struct {
+	TV     bool
+	Reason string // account_not_allowed, profile_not_allowed; empty with TV
+}
+
+// LiveChannel is a channel as the viewers see it.
+type LiveChannel struct {
+	ID         int64
+	Number     int // 0 = none
+	Name       string
+	Country    string
+	Language   string
+	Categories []string
+	State      string // ok, disturbed, unknown
+	NoAudio    bool
+	NoVideo    bool
+	Favorite   bool
+	LogoHash   string // content hash of the stored logo; empty = initials
+}
+
+// LiveChannelQuery holds the filters of listLiveChannels and getLiveChannelFacets.
+type LiveChannelQuery struct {
+	Q          string
+	Countries  []string
+	Languages  []string
+	Categories []string
+	Favorites  bool
+	IDs        []int64
+	Sort       string // number (default), name
+	Offset     int
+	Limit      int
+}
+
+// LiveChannelPage is one page of channels.
+type LiveChannelPage struct {
+	Items  []LiveChannel
+	Total  int
+	Offset int
+}
+
+// LiveFacetCount is a value of a facet with its count.
+type LiveFacetCount struct {
+	Value string
+	Count int
+}
+
+// LiveChannelFacets are the counts per country, language and category.
+type LiveChannelFacets struct {
+	Country, Language, Category []LiveFacetCount
+}
+
+// LiveHome is the start page of live TV (LS-01) in stage 1a.
+type LiveHome struct {
+	Recent, Favorites []LiveChannel
+}
+
+// LiveOutput is the output a live session asks for; nil fields keep the current value.
+type LiveOutput struct {
+	Quality       string
+	AudioTrack    *int
+	SubtitleTrack *int // -1 = off
+}
+
+// LiveSessionRequest opens a live session on exactly one channel. The device comes from the
+// sign-in (Session.DeviceID), never from the request.
+type LiveSessionRequest struct {
+	ChannelID    int64
+	Capabilities *PlaybackCapabilities // nil = H.264/AAC with MSE
+	// InterlacedOK is PlaybackCapabilities.interlacedOk: the player shows interlaced video itself.
+	InterlacedOK bool
+	Output       LiveOutput
+}
+
+// LiveTrack is an audio or subtitle track of a live session.
+type LiveTrack struct {
+	Index    int
+	Language string
+	Codec    string
+	Channels int
+	Label    string
+}
+
+// LiveDecision is how the server delivers the channel to the device.
+type LiveDecision struct {
+	Path     string // original, audio_transcode, video_transcode
+	Reason   string
+	Hardware bool
+	CappedTo string
+}
+
+// LiveSession is a live session with its current tune.
+type LiveSession struct {
+	ID               string
+	Tune             int
+	Token            string // the live token lt of the tune; the handler builds playlistUrl
+	StartPosition    float64
+	HeartbeatSeconds int
+	State            string // starting, start_failed, live, reconnecting
+	StartingReason   string
+	StartError       string // a LiveStartError code
+	Channel          *LiveChannel
+	Decision         LiveDecision
+	Audio, Subtitles []LiveTrack
+	Qualities        []string
+}
+
+// LiveHeartbeatRequest is what the player reports.
+type LiveHeartbeatRequest struct {
+	Playing          bool // absent in the request = true
+	PositionDateTime time.Time
+}
+
+// LiveHeartbeat is the state the heartbeat answers.
+type LiveHeartbeat struct {
+	State                 string
+	StartingReason        string
+	StartError            string
+	ExpiresInSeconds      int
+	LiveEdge              time.Time
+	Notices               []string // transcode_too_slow, retry_in
+	RetryInSeconds        int
+	RemainingWatchMinutes *int
+	// Token is a new live token lt for Tune after 11 hours; empty = unchanged.
+	Token string
+	Tune  int
+}
+
+// LiveGrant is what a valid live token lt authorises: one tune of one live session.
+type LiveGrant struct {
+	SessionID string
+	Tune      int
+	ProfileID int64
+}
+
+// LiveContainment says whether the containment of live ffmpeg is in force (T-27).
+type LiveContainment struct {
+	Available bool
+	Reason    string // why not, a stable code
+}
+
+// LiveAttention is one entry of «Braucht Aufmerksamkeit».
+type LiveAttention struct {
+	Kind        string
+	ChannelID   int64
+	ChannelName string
+	SourceID    int64
+	SourceName  string
+	Code        string
+	Since       time.Time
+}
+
+// LiveOverview is the administration overview (LA-01).
+type LiveOverview struct {
+	Sources, Channels, ActiveChannels, Ingests, Viewers, Disturbed int
+	Transcodes                                                     *int
+	Attention                                                      []LiveAttention
+	// Resources; nil when the server cannot read the value.
+	CPUPct, GPUPct      *int
+	RAMBytes, RingBytes *int64
+	HasSource           bool
+	HasChannels         bool
+	AccountsEnabled     int
+	Containment         LiveContainment
+}
+
+// LiveStreamParams are the stored parameters of a stream.
+type LiveStreamParams struct {
+	VideoCodec     string
+	Width, Height  int
+	FPS            float64
+	Interlaced     bool
+	Audio          []LiveAudioParams
+	Subtitles      []string
+	BitrateKbps    int
+	SegmentSeconds float64
+}
+
+// LiveAudioParams is an audio track of a stream.
+type LiveAudioParams struct {
+	Codec    string
+	Channels int
+	Language string
+}
+
+// LiveIngestQuery filters listLiveIngests.
+type LiveIngestQuery struct {
+	Reasons, States []string
+}
+
+// LiveIngestViewer is a viewer of a receiver.
+type LiveIngestViewer struct {
+	AccountEmail, ProfileName, DeviceName string
+	Mode                                  string // original, audio_transcode, video_transcode
+}
+
+// LiveIngest is a running receiver of a channel.
+type LiveIngest struct {
+	ChannelID     int64
+	ChannelName   string
+	Number        int
+	SourceName    string
+	SourceRank    int
+	SourceSite    string // scheme, host and port
+	State         string
+	Attempt, OfN  int // reconnect attempt n of OfN; 0 = none
+	Reasons       []string
+	Since         time.Time
+	Viewers       int
+	Params        *LiveStreamParams
+	Direct        int
+	Transcoded    int
+	Hardware      string
+	RingBytes     int64
+	Error         string
+	ViewersDetail []LiveIngestViewer
+}
+
+// LiveSourceRuntime is the runtime state of a source from memory (empty after a restart).
+type LiveSourceRuntime struct {
+	RestingSince, RestingUntil time.Time
+	RestingPattern             string // rejection, displacement; empty = not resting
+	SingleSince, SingleUntil   time.Time
+}
+
+// LiveDisturbance is a channel disturbed right now.
+type LiveDisturbance struct {
+	ChannelID   int64
+	Name        string
+	Kind        string // unreachable, no_audio, reconnecting
+	Since       time.Time
+	NextAttempt time.Time
+}
+
+// LiveSourceDiagnosis is the access and runtime state of a source.
+type LiveSourceDiagnosis struct {
+	SourceID      int64
+	Name          string
+	AccessState   string
+	AccessRetryAt time.Time
+	Runtime       *LiveSourceRuntime
+}
+
+// LiveChannelDiagnosis are the numbers of a channel over 7 days.
+type LiveChannelDiagnosis struct {
+	ChannelID              int64
+	Name                   string
+	Outages7d, Reconnects7 int
+	LastError              string
+}
+
+// LiveDiagnostics is the diagnosis page (LA-13, basic part).
+type LiveDiagnostics struct {
+	Now                 []LiveDisturbance
+	Sources             []LiveSourceDiagnosis
+	Outages, Reconnects int
+	Heat                [][]int // 7 days × 24 hours
+	PerChannel          []LiveChannelDiagnosis
+}
+
+// LiveEventQuery filters listLiveEvents.
+type LiveEventQuery struct {
+	ChannelID, SourceID int64
+	Kinds               []string
+	From, To            time.Time
+	Offset, Limit       int
+}
+
+// LiveEvent is one entry of the stream log.
+type LiveEvent struct {
+	ID          int64
+	At          time.Time
+	Kind        string
+	ChannelID   int64
+	ChannelName string
+	SourceID    int64
+	SourceName  string
+	Code        string
+	Host        string
+}
+
+// LiveEventPage is one page of the log.
+type LiveEventPage struct {
+	Items         []LiveEvent
+	Total, Offset int
+}
+
+// LiveSource is a source without its secrets.
+type LiveSource struct {
+	ID                                                          int64
+	Kind                                                        string
+	Name                                                        string
+	Enabled                                                     bool
+	Site                                                        string
+	HasCredentials                                              bool
+	HeaderNames                                                 []string
+	HasCustomUserAgent                                          bool
+	Origins                                                     []string
+	NewChannelsEnabled                                          bool
+	TakeGroups                                                  bool
+	TakeNumbers                                                 bool
+	ImportState                                                 string
+	ImportError                                                 string
+	LastImportAt                                                time.Time
+	Progress                                                    *LiveProgress
+	AccessState                                                 string
+	AccessRetryAt                                               time.Time
+	HostMismatch                                                bool
+	RunningViewers                                              *int // nil = not reported
+	Runtime                                                     *LiveSourceRuntime
+	Channels, Active, Missing, Groups, Orphans, OrphanFavorites int
+}
+
+// LiveProgress is the progress of a running import.
+type LiveProgress struct{ Done, Total int }
+
+// LiveSourceHeader is a header of a source to write; a nil Value keeps the stored one.
+type LiveSourceHeader struct {
+	Name  string
+	Value *string
+}
+
+// LiveSourceWrite creates or changes a source. Nil fields are unchanged; for the secrets an empty
+// string removes the value.
+type LiveSourceWrite struct {
+	Kind, Name                                           *string
+	URL, Username, Password, UserAgent                   *string
+	Headers                                              *[]LiveSourceHeader
+	UploadID                                             *string
+	PreviewImportID                                      *int64
+	ExcludeEntries                                       []int
+	NewChannelName                                       *string // single: a new channel
+	NewChannelNumber                                     *int
+	AddToChannelID                                       *int64 // single: a further stream of this channel
+	Origins                                              *[]string
+	NewChannelsEnabled, TakeGroups, TakeNumbers, Enabled *bool
+}
+
+// LiveStreamTest is the result of one check of a stream; it carries no address.
+type LiveStreamTest struct {
+	Reachable    bool
+	ResponseMs   *int
+	FirstFrameMs *int
+	Params       *LiveStreamParams
+	NoAudio      bool
+	Code         string
+}
+
+// LiveSourceTest is the result of testLiveSource.
+type LiveSourceTest struct {
+	Result          string // playlist, single_stream, xtream_ok, error
+	Error           string
+	ErrorLine       int
+	Entries         *int // playlist
+	Groups          *int
+	WithLogo        *int
+	XtreamChannels  *int
+	XtreamGroups    *int
+	Stream          *LiveStreamTest
+	PreviewImportID int64
+}
+
+// LiveImport is an import run or a preview.
+type LiveImport struct {
+	ID               int64
+	Trigger, Outcome string
+	StartedAt        time.Time
+	FinishedAt       time.Time
+	Counts           map[string]int // new, changed, missing, duplicates, faulty, unchanged, blockedLocal, drm
+	Error            string
+	ErrorLine        int
+}
+
+// LiveImportItemQuery filters listLiveSourceImportItems.
+type LiveImportItemQuery struct {
+	Kinds         []string
+	Offset, Limit int
+}
+
+// LiveImportItem is one entry of an import run.
+type LiveImportItem struct {
+	Seq         int
+	Kind        string
+	ChannelID   int64
+	EntryName   string
+	Line        int
+	Changes     []string
+	Excluded    bool
+	Kept        []string
+	Favorites   int
+	DuplicateOf int64
+	Reason      string
+}
+
+// LiveImportItemPage is one page of entries.
+type LiveImportItemPage struct {
+	Items         []LiveImportItem
+	Total, Offset int
+}
+
+// LiveUpload is a stored upload of a list.
+type LiveUpload struct {
+	ID     string
+	Bytes  int64
+	SHA256 string
+}
+
+// AdminLiveChannelQuery holds the filters of listAdminLiveChannels.
+type AdminLiveChannelQuery struct {
+	Q          string
+	Statuses   []string
+	SourceIDs  []int64
+	Group      string
+	Countries  []string
+	Languages  []string
+	Categories []string
+	Sort       string // number (default), name, status
+	Offset     int
+	Limit      int
+}
+
+// AdminLiveChannelRow is one row of the channel table.
+type AdminLiveChannelRow struct {
+	ID               int64
+	Number           int
+	Name             string
+	SourceName       string
+	LogoHash         string
+	GroupNames       []string
+	Country          string
+	Language         string
+	Categories       []string
+	StreamCount      int
+	ActiveSourceName string
+	Enabled          bool
+	Status           string
+	StatusSince      time.Time
+}
+
+// AdminLiveChannelPage is one page of the channel table.
+type AdminLiveChannelPage struct {
+	Items         []AdminLiveChannelRow
+	Total, Offset int
+	Active, All   int
+	ByStatus      map[string]int
+}
+
+// AdminLiveStream is a stream of a channel without its address.
+type AdminLiveStream struct {
+	ID           int64
+	Rank         int
+	SourceID     int64
+	SourceName   string
+	NameInSource string
+	Site         string
+	Scheme       string
+	Format       string
+	State        string
+	StateSince   time.Time
+	LastError    string
+	MissingSince time.Time
+}
+
+// AdminLiveChannel is everything about a channel for the administration.
+type AdminLiveChannel struct {
+	LiveChannel
+	Enabled        bool
+	DisabledAt     time.Time
+	RunningViewers *int
+	Playability    []string
+	Status         string
+	MissingSince   time.Time
+	DisturbedSince time.Time
+	SourceName     string
+	GroupNames     []string
+	Locks          []string
+	Streams        []AdminLiveStream
+	Technical      *LiveStreamParams
+	Outages7d      *int
+	Reconnects7d   *int
+	Favorites      *int // usage
+}
+
+// LiveChannelUpdate changes a channel; nil fields are unchanged. Number 0 removes the number, an
+// empty Country or Language the value.
+type LiveChannelUpdate struct {
+	Name       *string
+	ResetName  bool
+	Number     *int
+	Country    *string
+	Language   *string
+	Categories *[]string
+	Enabled    *bool
+	NoAudio    *bool
+	NoVideo    *bool
+	LogoMode   *string // source, url
+	LogoURL    *string
+}
+
+// LiveConfig holds the settings of stage 1a (table live_config).
+type LiveConfig struct {
+	GraceSeconds          int
+	MaxIngests            int
+	RingBudgetMB          int // 0 = automatic
+	EffectiveRingBudgetMB int
+	MaxSessions           int
+	TranscodeSharePct     int
+	AlertAfterMinutes     int
+	AlertUsedOnly         bool
+}
+
+// LiveConfigUpdate changes the settings; nil fields are unchanged.
+type LiveConfigUpdate struct {
+	GraceSeconds, MaxIngests, RingBudgetMB, MaxSessions, TranscodeSharePct, AlertAfterMinutes *int
+	AlertUsedOnly                                                                             *bool
+}

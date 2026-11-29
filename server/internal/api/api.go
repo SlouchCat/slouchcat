@@ -70,6 +70,14 @@ const (
 	// ADR 0027).
 	trickplaySheetPath         = "/items/{id}/trickplay/{sheet}"
 	downloadTrickplaySheetPath = "/downloads/{id}/trickplay/{sheet}"
+	// Live TV (concept 28 stage 1a, contract 1.46.0): the HLS of a live session, authorised by the
+	// live token lt (liveAuth, live_binary.go), the channel logo and the upload of an M3U file
+	// (raw body, largeBodies). The segment path has no extension, like hlsSegmentPath.
+	livePlayMasterPath  = "/live/play/{sessionId}/{tune}/index.m3u8"
+	livePlayMediaPath   = "/live/play/{sessionId}/{tune}/media.m3u8"
+	livePlaySegmentPath = "/live/play/{sessionId}/{tune}/seg/{gen}/{n}"
+	liveLogoPath        = "/live/images/channel/{id}/{size}"
+	liveUploadPath      = "/admin/live/uploads/{kind}"
 )
 
 // binaryRoute is the x-visibility and the x-clients of a binary route.
@@ -117,6 +125,12 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + externalImagePath:      {"scoped", appAndTV},
 	"GET " + BasePath + adminExternalImagePath: {"admin", nil},
 	"GET " + BasePath + genreBackdropPath:      {"scoped", appAndTV},
+
+	"GET " + BasePath + livePlayMasterPath:  {"scoped", appAndTV},
+	"GET " + BasePath + livePlayMediaPath:   {"scoped", appAndTV},
+	"GET " + BasePath + livePlaySegmentPath: {"scoped", appAndTV},
+	"GET " + BasePath + liveLogoPath:        {"scoped", appAndTV},
+	"PUT " + BasePath + liveUploadPath:      {"admin", nil},
 }
 
 // Options configure NewHandler.
@@ -151,6 +165,11 @@ type Options struct {
 	// Wishes is the Seerr test, state, instance, users and mapping (concept 25, contract 1.41.0);
 	// nil answers 501 on them.
 	Wishes WishesService
+	// Live is live TV for the viewers and LiveAdmin its administration (concept 28 stage 1a,
+	// contract 1.46.0); nil answers 501 on their JSON operations, the logo and the upload, and 404
+	// on the routes of the live token lt (liveAuth).
+	Live      LiveService
+	LiveAdmin LiveAdminService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.
@@ -237,6 +256,12 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(externalImagePath, s.getExternalTitleImage)
 		r.With(authorize).Get(adminExternalImagePath, s.getAdminExternalTitleImage)
 		r.With(authorize).Get(genreBackdropPath, s.getWishGenreBackdrop)
+		liveAuth := p.liveAuth(o.Live)
+		r.With(liveAuth).Get(livePlayMasterPath, s.getLivePlayMaster)
+		r.With(liveAuth).Get(livePlayMediaPath, s.getLivePlayMedia)
+		r.With(liveAuth).Get(livePlaySegmentPath, s.getLivePlaySegment)
+		r.With(authorize).Get(liveLogoPath, s.getLiveChannelLogo)
+		r.With(authorize).Put(liveUploadPath, s.uploadLiveFile)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a

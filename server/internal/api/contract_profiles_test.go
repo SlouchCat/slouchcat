@@ -1274,6 +1274,8 @@ type profileFixture struct {
 
 	wishes *wishes.Service // concept 25: Seerr test, state, users and mapping (no Seerr configured)
 
+	live *contractLive // concept 28 stage 1a: the test double of the live services
+
 	// restarts counts the calls of the fake restart function (restore and restartServer, concept
 	// 11): no test restarts the process.
 	restarts *atomic.Int32
@@ -1393,6 +1395,10 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Integrations: pf.integrations,
 		Wishes:       pf.wishes,
 	}
+	// Concept 28 stage 1a: the test double of the live services (livefake_test.go) until P10b
+	// wires the real ones.
+	pf.live = newContractLive(f)
+	pf.opts.Live, pf.opts.LiveAdmin = pf.live, pf.live
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

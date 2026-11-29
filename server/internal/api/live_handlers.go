@@ -1,0 +1,474 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/api/gen"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// Live TV JSON operations of the viewers (concept 28 stage 1a, contract 1.46.0, ADR 0046): the
+// channels, favourites, the channels watched last and the live sessions of the active profile,
+// through the live service (Options.Live; nil answers 501). The service decides every right and
+// every visibility (rule 12): without the right «Live-TV» it answers model.ErrNotFound, which is
+// the same 404 as an unknown channel. No response carries an ItemRef or an address of a source.
+
+// Page bounds of the channel list (contract listLiveChannels).
+const (
+	defaultLiveChannelPage = 100
+	maxLiveChannelPage     = 200
+	maxLiveChannelIDs      = 200
+)
+
+// liveProblem answers a live operation's error: the live problems of 08 3.1 (liveProblemFor),
+// everything else like serviceProblem.
+type liveProblem struct{ serviceProblem }
+
+func (s *server) liveProblem(ctx context.Context, err error) liveProblem {
+	return liveProblem{s.problem(ctx, err)}
+}
+
+func (e liveProblem) visit(w http.ResponseWriter) error {
+	e.p.mapLiveError(w, e.r, e.err)
+	return nil
+}
+
+// mapLiveError writes the live problems (08 3.1) and hands every other error to mapError.
+func (p problems) mapLiveError(w http.ResponseWriter, r *http.Request, err error) {
+	var conflict *model.LiveConflictError
+	var tooFast *model.LiveTooFastError
+	var capacity *model.LiveCapacityError
+	switch {
+	case errors.As(err, &conflict):
+		body := problemBody(r, http.StatusConflict, "live_conflict", "The state of live TV does not allow this.", nil, nil)
+		reason := conflict.Reason
+		body.Reason = &reason
+		if conflict.Reason == model.LiveConflictConfirmRunning || conflict.Reason == model.LiveConflictChanged {
+			ext := map[string]int{"viewers": conflict.Viewers}
+			body.Extensions = &ext
+		}
+		p.send(w, http.StatusConflict, body)
+	case errors.Is(err, model.ErrLiveConflict):
+		p.write(w, r, http.StatusConflict, "live_conflict", "The state of live TV does not allow this.")
+	case errors.Is(err, model.ErrLiveSuperseded):
+		p.write(w, r, http.StatusConflict, "live_superseded", "A newer tune of this session overtook this one.")
+	case errors.Is(err, model.ErrLiveImportRunning):
+		p.write(w, r, http.StatusConflict, "live_import_running", "An import of this source is running.")
+	case errors.Is(err, model.ErrLiveSessionGone):
+		p.write(w, r, http.StatusGone, "live_session_gone", "The live session ended; open a new one.")
+	case errors.Is(err, model.ErrLiveTooFast):
+		secs := 1
+		if errors.As(err, &tooFast) {
+			secs = max(1, int((tooFast.RetryAfter+time.Second-1)/time.Second))
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		p.write(w, r, http.StatusTooManyRequests, "live_too_fast", "Too many requests of this kind; wait and try again.")
+	case errors.Is(err, model.ErrLiveCapacity):
+		ext := map[string]int{}
+		if errors.As(err, &capacity) {
+			ext["limit"] = capacity.Limit
+		}
+		w.Header().Set("Retry-After", "30")
+		p.writeExtended(w, r, http.StatusServiceUnavailable, "live_capacity", "The server runs as much live TV as it may.", ext)
+	default:
+		p.mapError(w, r, err)
+	}
+}
+
+// liveSession returns the session of a viewer operation, or model.ErrNotImplemented on a server
+// without the live service (501).
+func (s *server) liveSession(ctx context.Context) (model.Session, error) {
+	session, ok := sessionFrom(ctx)
+	switch {
+	case !ok:
+		return model.Session{}, errNoSession
+	case s.opts.Live == nil:
+		return model.Session{}, model.ErrNotImplemented
+	}
+	return session, nil
+}
+
+// liveLogo is the logo reference of a channel: the URL of getLiveChannelLogo in w256, with the
+// content hash as v when a logo is stored.
+func liveLogo(channelID int64, hash string) gen.LiveImageRef {
+	u := fmt.Sprintf("%s/live/images/channel/%d/w256", BasePath, channelID)
+	if hash == "" {
+		return gen.LiveImageRef{Url: u}
+	}
+	return gen.LiveImageRef{Url: u + "?v=" + url.QueryEscape(hash), Hash: &hash}
+}
+
+func toLiveCategories(v []string) *[]gen.LiveCategory {
+	if len(v) == 0 {
+		return nil
+	}
+	out := make([]gen.LiveCategory, 0, len(v))
+	for _, c := range v {
+		out = append(out, gen.LiveCategory(c))
+	}
+	return &out
+}
+
+func fromLiveCategories(v *[]gen.LiveCategory) []string {
+	if v == nil {
+		return nil
+	}
+	out := make([]string, 0, len(*v))
+	for _, c := range *v {
+		out = append(out, string(c))
+	}
+	return out
+}
+
+func optTrue(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
+}
+
+func toLiveChannel(c model.LiveChannel) gen.LiveChannel {
+	state := c.State
+	if state == "" {
+		state = string(gen.LiveChannelStateUnknown)
+	}
+	return gen.LiveChannel{Id: c.ID, Number: optPositive(c.Number), Name: c.Name, Country: optString(c.Country),
+		Language: optString(c.Language), Categories: toLiveCategories(c.Categories), State: gen.LiveChannelState(state),
+		NoAudio: optTrue(c.NoAudio), NoVideo: optTrue(c.NoVideo), Favorite: c.Favorite, Logo: liveLogo(c.ID, c.LogoHash)}
+}
+
+func toLiveChannels(list []model.LiveChannel) []gen.LiveChannel {
+	out := make([]gen.LiveChannel, 0, len(list))
+	for _, c := range list {
+		out = append(out, toLiveChannel(c))
+	}
+	return out
+}
+
+func toLiveFacetCounts(list []model.LiveFacetCount) []gen.LiveFacetCount {
+	out := make([]gen.LiveFacetCount, 0, len(list))
+	for _, c := range list {
+		out = append(out, gen.LiveFacetCount{Value: c.Value, Count: c.Count})
+	}
+	return out
+}
+
+// liveChannelQuery maps the filters of listLiveChannels and getLiveChannelFacets.
+func liveChannelQuery(q *string, country, language *[]string, category *[]gen.LiveCategory, favorites *bool) model.LiveChannelQuery {
+	return model.LiveChannelQuery{Q: deref(q), Countries: deref(country), Languages: deref(language),
+		Categories: fromLiveCategories(category), Favorites: deref(favorites)}
+}
+
+func toLiveTracks(list []model.LiveTrack) []gen.LiveTrack {
+	out := make([]gen.LiveTrack, 0, len(list))
+	for _, t := range list {
+		out = append(out, gen.LiveTrack{Index: t.Index, Language: optString(t.Language), Codec: optString(t.Codec),
+			Channels: optPositive(t.Channels), Label: optString(t.Label)})
+	}
+	return out
+}
+
+func toLiveStartError(code string) *gen.LiveStartError {
+	if code == "" {
+		return nil
+	}
+	return &gen.LiveStartError{Code: gen.LiveStartErrorCode(code)}
+}
+
+func toLiveStartingReason(r string) *gen.LiveStartingReason {
+	if r == "" {
+		return nil
+	}
+	out := gen.LiveStartingReason(r)
+	return &out
+}
+
+// livePlaylistURL is the URL of getLivePlayMaster for a tune with the live token lt.
+func livePlaylistURL(sessionID string, tune int, token string) string {
+	return BasePath + "/live/play/" + url.PathEscape(sessionID) + "/" + strconv.Itoa(tune) + "/index.m3u8?lt=" + url.QueryEscape(token)
+}
+
+func toLiveSession(ls model.LiveSession) gen.LiveSession {
+	qualities := make([]gen.LiveQuality, 0, len(ls.Qualities))
+	for _, q := range ls.Qualities {
+		qualities = append(qualities, gen.LiveQuality(q))
+	}
+	out := gen.LiveSession{Id: ls.ID, Kind: gen.LiveSessionKindLive, Tune: ls.Tune, PlaylistUrl: livePlaylistURL(ls.ID, ls.Tune, ls.Token),
+		HeartbeatSeconds: gen.LiveSessionHeartbeatSeconds(ls.HeartbeatSeconds), State: gen.LiveSessionState(ls.State),
+		StartingReason: toLiveStartingReason(ls.StartingReason), StartError: toLiveStartError(ls.StartError),
+		Decision: gen.LiveDecision{Path: gen.LiveDecisionPath(ls.Decision.Path), Reason: optString(ls.Decision.Reason),
+			Hardware: optTrue(ls.Decision.Hardware), CappedTo: optString(ls.Decision.CappedTo)},
+		Tracks: gen.LiveSessionTracks{Audio: toLiveTracks(ls.Audio), Subtitles: toLiveTracks(ls.Subtitles), Qualities: qualities}}
+	if ls.StartPosition != 0 {
+		p := float32(ls.StartPosition)
+		out.StartPosition = &p
+	}
+	if ls.Channel != nil {
+		c := toLiveChannel(*ls.Channel)
+		out.Channel = &c
+	}
+	return out
+}
+
+func toLiveHeartbeat(sessionID string, hb model.LiveHeartbeat) gen.LiveHeartbeat {
+	out := gen.LiveHeartbeat{State: gen.LiveSessionState(hb.State), StartingReason: toLiveStartingReason(hb.StartingReason),
+		StartError: toLiveStartError(hb.StartError), ExpiresInSeconds: hb.ExpiresInSeconds, LiveEdge: optMs(hb.LiveEdge),
+		RetryInSeconds: optPositive(hb.RetryInSeconds), RemainingWatchMinutes: hb.RemainingWatchMinutes}
+	if hb.Token != "" {
+		u := livePlaylistURL(sessionID, hb.Tune, hb.Token)
+		out.PlaylistUrl = &u
+	}
+	if len(hb.Notices) > 0 {
+		notices := make([]gen.LiveHeartbeatNotices, 0, len(hb.Notices))
+		for _, n := range hb.Notices {
+			notices = append(notices, gen.LiveHeartbeatNotices(n))
+		}
+		out.Notices = &notices
+	}
+	return out
+}
+
+func fromLiveOutput(o *gen.LiveOutputRequest) model.LiveOutput {
+	if o == nil {
+		return model.LiveOutput{}
+	}
+	out := model.LiveOutput{AudioTrack: o.AudioTrack, SubtitleTrack: o.SubtitleTrack}
+	if o.Quality != nil {
+		out.Quality = string(*o.Quality)
+	}
+	return out
+}
+
+func (s *server) GetLiveHome(ctx context.Context, _ gen.GetLiveHomeRequestObject) (gen.GetLiveHomeResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	h, err := s.opts.Live.Home(ctx, session)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.GetLiveHome200JSONResponse{Recent: toLiveChannels(h.Recent), Favorites: toLiveChannels(h.Favorites)}, nil
+}
+
+func (s *server) ListLiveChannels(ctx context.Context, req gen.ListLiveChannelsRequestObject) (gen.ListLiveChannelsResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	pr := req.Params
+	offset, limit, err := radioPage(pr.Offset, pr.Limit, defaultLiveChannelPage, maxLiveChannelPage)
+	if err == nil && len(deref(pr.Ids)) > maxLiveChannelIDs {
+		err = (&model.ValidationError{}).Add("ids", "too_many")
+	}
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	q := liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites)
+	q.IDs, q.Offset, q.Limit = deref(pr.Ids), offset, limit
+	if pr.Sort != nil {
+		q.Sort = string(*pr.Sort)
+	}
+	page, err := s.opts.Live.ListChannels(ctx, session, q)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.ListLiveChannels200JSONResponse{Items: toLiveChannels(page.Items), Total: page.Total, Offset: page.Offset}, nil
+}
+
+func (s *server) GetLiveChannelFacets(ctx context.Context, req gen.GetLiveChannelFacetsRequestObject) (gen.GetLiveChannelFacetsResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	pr := req.Params
+	f, err := s.opts.Live.ChannelFacets(ctx, session, liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites))
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.GetLiveChannelFacets200JSONResponse{Country: toLiveFacetCounts(f.Country), Language: toLiveFacetCounts(f.Language),
+		Category: toLiveFacetCounts(f.Category)}, nil
+}
+
+func (s *server) GetLiveChannel(ctx context.Context, req gen.GetLiveChannelRequestObject) (gen.GetLiveChannelResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	c, err := s.opts.Live.Channel(ctx, session, req.ChannelId)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.GetLiveChannel200JSONResponse(toLiveChannel(c)), nil
+}
+
+func (s *server) ListLiveFavorites(ctx context.Context, _ gen.ListLiveFavoritesRequestObject) (gen.ListLiveFavoritesResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	list, err := s.opts.Live.Favorites(ctx, session)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.ListLiveFavorites200JSONResponse(toLiveChannels(list)), nil
+}
+
+func (s *server) SetLiveFavoriteOrder(ctx context.Context, req gen.SetLiveFavoriteOrderRequestObject) (gen.SetLiveFavoriteOrderResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	if err := s.opts.Live.SetFavoriteOrder(ctx, session, deref(req.Body).ChannelIds); err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.SetLiveFavoriteOrder204Response{}, nil
+}
+
+func (s *server) AddLiveFavorite(ctx context.Context, req gen.AddLiveFavoriteRequestObject) (gen.AddLiveFavoriteResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	if err := s.opts.Live.AddFavorite(ctx, session, req.ChannelId); err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.AddLiveFavorite204Response{}, nil
+}
+
+func (s *server) RemoveLiveFavorite(ctx context.Context, req gen.RemoveLiveFavoriteRequestObject) (gen.RemoveLiveFavoriteResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	if err := s.opts.Live.RemoveFavorite(ctx, session, req.ChannelId); err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.RemoveLiveFavorite204Response{}, nil
+}
+
+func (s *server) ListLiveRecentChannels(ctx context.Context, _ gen.ListLiveRecentChannelsRequestObject) (gen.ListLiveRecentChannelsResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	list, err := s.opts.Live.Recent(ctx, session)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.ListLiveRecentChannels200JSONResponse(toLiveChannels(list)), nil
+}
+
+func (s *server) ClearLiveRecentChannels(ctx context.Context, _ gen.ClearLiveRecentChannelsRequestObject) (gen.ClearLiveRecentChannelsResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	if err := s.opts.Live.ClearRecent(ctx, session); err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.ClearLiveRecentChannels204Response{}, nil
+}
+
+func (s *server) CreateLiveSession(ctx context.Context, req gen.CreateLiveSessionRequestObject) (gen.CreateLiveSessionResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	b := deref(req.Body)
+	in := model.LiveSessionRequest{ChannelID: b.ChannelId, Capabilities: fromCapabilities(b.Capabilities), Output: fromLiveOutput(b.Output)}
+	if b.Capabilities != nil {
+		in.InterlacedOK = deref(b.Capabilities.InterlacedOk)
+	}
+	ls, err := s.opts.Live.CreateSession(ctx, session, in)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.CreateLiveSession201JSONResponse(toLiveSession(ls)), nil
+}
+
+func (s *server) TuneLiveSession(ctx context.Context, req gen.TuneLiveSessionRequestObject) (gen.TuneLiveSessionResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	ls, err := s.opts.Live.Tune(ctx, session, req.SessionId, deref(req.Body).ChannelId)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.TuneLiveSession200JSONResponse(toLiveSession(ls)), nil
+}
+
+func (s *server) HeartbeatLiveSession(ctx context.Context, req gen.HeartbeatLiveSessionRequestObject) (gen.HeartbeatLiveSessionResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	b := deref(req.Body)
+	in := model.LiveHeartbeatRequest{Playing: b.Playing == nil || *b.Playing}
+	if b.PositionDateTime != nil {
+		in.PositionDateTime = time.UnixMilli(*b.PositionDateTime)
+	}
+	hb, err := s.opts.Live.Heartbeat(ctx, session, req.SessionId, in)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.HeartbeatLiveSession200JSONResponse(toLiveHeartbeat(req.SessionId, hb)), nil
+}
+
+func (s *server) SetLiveSessionOutput(ctx context.Context, req gen.SetLiveSessionOutputRequestObject) (gen.SetLiveSessionOutputResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	ls, err := s.opts.Live.SetOutput(ctx, session, req.SessionId, fromLiveOutput(req.Body))
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.SetLiveSessionOutput200JSONResponse(toLiveSession(ls)), nil
+}
+
+func (s *server) EndLiveSession(ctx context.Context, req gen.EndLiveSessionRequestObject) (gen.EndLiveSessionResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	if err := s.opts.Live.EndSession(ctx, session, req.SessionId); err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.EndLiveSession204Response{}, nil
+}
+
+func (e liveProblem) VisitGetLiveHomeResponse(w http.ResponseWriter) error      { return e.visit(w) }
+func (e liveProblem) VisitListLiveChannelsResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e liveProblem) VisitGetLiveChannelFacetsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitGetLiveChannelResponse(w http.ResponseWriter) error    { return e.visit(w) }
+func (e liveProblem) VisitListLiveFavoritesResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e liveProblem) VisitSetLiveFavoriteOrderResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitAddLiveFavoriteResponse(w http.ResponseWriter) error    { return e.visit(w) }
+func (e liveProblem) VisitRemoveLiveFavoriteResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e liveProblem) VisitListLiveRecentChannelsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitClearLiveRecentChannelsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitCreateLiveSessionResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e liveProblem) VisitTuneLiveSessionResponse(w http.ResponseWriter) error   { return e.visit(w) }
+func (e liveProblem) VisitHeartbeatLiveSessionResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitSetLiveSessionOutputResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitEndLiveSessionResponse(w http.ResponseWriter) error { return e.visit(w) }
