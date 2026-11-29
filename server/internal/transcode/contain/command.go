@@ -78,9 +78,18 @@ type CheckOptions struct {
 	Timeout   time.Duration // 0 means 10 s
 }
 
-// Check runs the launcher once with the real ffmpeg and `-version` under the profile transcode and
-// reports whether every part of the containment took effect. The server calls it once at start;
-// the server process itself is never restricted by it.
+// checkArgs are the ffmpeg arguments of Check: a short conversion from a generated source to the
+// null muxer, with encoders and filters every ffmpeg build has (mpeg2video, aac) and two threads,
+// so the allow list meets threads, the filter graph and an encoder, not only the start of ffmpeg.
+var checkArgs = []string{
+	"-nostdin", "-hide_banner", "-loglevel", "error",
+	"-f", "lavfi", "-i", "testsrc=size=64x64:rate=10", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+	"-t", "1", "-threads", "2", "-c:v", "mpeg2video", "-c:a", "aac", "-f", "null", "-",
+}
+
+// Check runs the launcher once with the real ffmpeg and checkArgs under the profile transcode and
+// reports whether every part of the containment took effect and ffmpeg converts inside it. The
+// server calls it once at start; the server process itself is never restricted by it.
 func Check(ctx context.Context, o CheckOptions) Status {
 	if !Supported {
 		return Status{Reason: PartPlatform, Detail: "containment needs linux/amd64, this is " + runtime.GOOS + "/" + runtime.GOARCH}
@@ -95,7 +104,7 @@ func Check(ctx context.Context, o CheckOptions) Status {
 	defer cancel()
 	cmd, err := Command(ctx, o.Self, Spec{
 		Profile: ProfileTranscode, FFmpeg: o.FFmpeg, DenyProbe: o.DenyProbe,
-		Args: []string{"-hide_banner", "-loglevel", "error", "-version"},
+		Args: checkArgs,
 	})
 	if err != nil {
 		return Status{Reason: PartArgs, Detail: err.Error()}
