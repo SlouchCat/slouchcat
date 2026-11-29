@@ -184,6 +184,40 @@ Slouchcat ist ein selbst gehosteter, vollständig eigenständiger Media-Server f
 
 > I-1 bis I-4 und I-6 (Statusanzeige, Benachrichtigung bei Verfügbarkeit, Bereich „Wünschen“ über Seerr, SABnzbd-Fortschritt) sind in Runde 20 entfallen und stehen in den Non-Goals. Die Nummern bleiben unbesetzt, damit ältere Verweise lesbar bleiben.
 
+### Live-TV (L)
+
+> *Nachtrag 29. November 2026, Stufe 0 von Konzept 28 (Frage 37, ADR 0046): Ein Kriterium je Grundsatzentscheid
+> LTV-001 bis LTV-021 des Auftrags, dazu L-22 bis L-24 quer. Die Anforderungen stehen in
+> `docs/planning/28-live-tv/03-fachkonzept.md` Abschnitt 3, die Abnahmekriterien `AK-L-nnn` in
+> `docs/planning/28-live-tv/17-test-und-abnahme.md` (unten `17`), die Zuordnung in `22-anforderungsmatrix.md`
+> Matrix A. Ein Kriterium ist erst erfüllt, wenn alle seine `AK-L` grün sind (`AK-L-310`). Baufreigabe haben die
+> Stufen 0 bis 6; was erst die Stufen H, L, W oder E bringen, bleibt bis zu deren Baufreigabe offen.*
+
+- [ ] L-1 Live-TV ist ein eigener Bereich mit dem Umfang von L-2 bis L-21; Sender, Sendungen und Aufnahmen sind keine Titel und erscheinen nie auf der Startseite, in Top Picks, Sammlungen, der Merkliste, der allgemeinen Suche oder den Downloads der Bibliothek (LTV-001, E-28-23 (a); `AK-L-082`, `AK-L-188`, `AK-L-312`; ADR 0046 Punkt 1).
+- [ ] L-2 Jeder Sender wird nach einer von vier Strategien empfangen (dauerhaft, automatisch, bei Bedarf, zeitgesteuert), mit globaler Vorgabe und Einstellung je Sender; ein Dauersender ohne Abnehmer weicht einem Zuschauer oder einer Aufnahme, eine laufende Wiedergabe oder Aufnahme endet dafür nie (LTV-002, Abweichung vom Auftrag auf Marcos Wort E-28-30 (a); `17` 5.3).
+- [ ] L-3 Der Administrator trägt M3U/M3U8 als Datei oder Adresse, einzelne Stream-Adressen und Xtream-Codes-Live ein; Zugangsdaten und Kopfzeilen liegen verschlüsselt, gehen nur an die festen Ursprünge ihrer Quelle und bis Stufe H nur an öffentliche Ziele (LTV-003; ADR 0046 A-3; `17` 5.1).
+- [ ] L-4 Ein Sender wird möglichst nur einmal empfangen und an alle Zuschauer und Aufnahmen verteilt; braucht ein Zuschauer eine Umwandlung, bekommt er einen eigenen FFmpeg-Prozess, aber nur mit wirksamer Sperre, sonst nur den Direktweg mit dem Hinweis «Eindämmung nicht verfügbar» (LTV-004, E-28-04 (b); `17` 5.4).
+- [ ] L-5 Programmdaten kommen aus XMLTV (Datei, Adresse, komprimiert, mehrere Quellen) und erscheinen in einer Programmzeitschrift mit Programmsuche nur im Live-TV-Bereich, Aufnahmeplanung und Erinnerungen; ohne Programmdaten spielt ein Sender trotzdem (LTV-005, E-28-23 (a); `17` 5.7).
+- [ ] L-6 Der Administrator pflegt die Sender (Gruppen, Nummern, Logos, Rangfolge der Quellen, Zusammenführen, Massenbearbeitung), und jeder Sender behält eine stabile Identität unabhängig von seiner Stream-Adresse (LTV-006; `17` 5.2).
+- [ ] L-7 Jeder Zuschauer mit wirksamem Recht «Timeshift» hat ab dem Einschalten einen eigenen Zeitversatz zum Pausieren und Spulen, der beim Senderwechsel und beim Beenden gelöscht wird (LTV-007; `17` 5.8).
+- [ ] L-8 Ein Profil mit wirksamem Recht «Aufnahmen» nimmt sofort, geplant, als Serie und wiederkehrend auf, auch wenn niemand angemeldet ist; eine laufende Aufnahme läuft über das Kontingent des Kontos zu Ende, danach werden neue abgelehnt und gemeldet (LTV-008, E-4, Abweichung vom Auftrag auf Marcos Wort E-28-46 (a); `17` 5.9).
+- [ ] L-9 Aufnahmen, Planungen und Regeln gehören dem Profil und sind für andere Profile und Konten unsichtbar (404); nur das Hauptprofil sieht, löscht und spielt die Aufnahmen seiner Profile mit Altersgrenze (LTV-009, E-3, E-28-07, E-28-42 (a); ADR 0046 A-6 und A-12; `17` 5.11).
+- [ ] L-10 Ein Senderwechsel nutzt laufende Ströme sofort, einen kleinen Startpuffer im Arbeitsspeicher und das Vorladen benachbarter Sender; die Zielwerte prüft der Benchmark (LTV-010; `17` Abschnitt 6).
+- [ ] L-11 Slouchcat prüft die Ströme, verbindet neu, wechselt auf Ersatzquellen und meldet längere Ausfälle dem Administrator über die bestehenden Benachrichtigungen (LTV-011; `17` 5.6).
+- [ ] L-12 Die Rechte «Live-TV», «Aufnahmen» und «Timeshift» setzt der Administrator je Konto als Deckel und das Hauptprofil je Profil; wirksam ist ein Recht nur, wenn beide an sind, ohne Recht antwortet jede Live-Operation 404, und Live-TV zählt zu den bestehenden Grenzen (W-8) und zur Schauzeit (K-5) (LTV-012; ADR 0046 Punkt 3; `17` 5.11).
+- [ ] L-13 Es gibt kein Catch-up TV und kein serverweites Archiv; Dauerempfang zeichnet nichts auf (LTV-013; `17` 5.12).
+- [ ] L-14 Live-TV hat in Web, TV-App und Handy-App eigene Seiten im bestehenden Design (Startseite, Senderübersicht, Programmzeitschrift, Sendungsdetails, Player, «Meine Aufnahmen», «Geplante Aufnahmen»), erreichbar über «Meine Medien» und oben neben Start und Suche; Fire TV wird nicht betrachtet (LTV-014, E-28-01 (c), E-28-16 (B), Abweichung vom Auftrag auf Marcos Wort E-28-60 (b); `17` 5.13).
+- [ ] L-15 Live-TV hat keine Altersprüfung: Ein Profil mit Altersgrenze sieht Live-TV erst, wenn das Hauptprofil es freigibt, und dann alle Sender des Kontos; für Titel der Bibliothek gilt K-3 unverändert (LTV-015; ADR 0046 A-2 und A-5; `17` 5.11).
+- [ ] L-16 Ein Player zeigt genau einen Sender; Multi-View und Bild-in-Bild gibt es nicht (LTV-016; `17` 5.12).
+- [ ] L-17 Slouchcat verwaltet keine Verbindungslimits je Anbieter; je Quelle gibt es nur den Schalter «Vorladen für Sender dieser Quelle», ab Werk aus (LTV-017, Abweichung vom Auftrag auf Marcos Wort E-28-02 (b) und E-28-29 (b); `17` 5.12).
+- [ ] L-18 Senderlisten werden automatisch und von Hand aktualisiert, in einer Schreibtransaktion je Quelle, ohne dass Pflege, Favoriten, Zuordnungen und Planungen verloren gehen oder ein fehlerhafter Import eine funktionierende Liste zerstört (LTV-018; `17` 5.1).
+- [ ] L-19 Timeshift und Aufnahmen haben getrennt einstellbare, schreibbare Speicherorte mit Grenze, Reserve, Bereinigung und Warnung, der Startpuffer liegt nur im Arbeitsspeicher, und ein voller oder fehlender Datenträger bringt Slouchcat nicht zum Absturz (LTV-019, Abweichung vom Auftrag auf Marcos Wort E-28-10 (b); ADR 0046 A-7; `17` 5.10).
+- [ ] L-20 Aufnahmen werden ohne Neucodierung mit allen Ton- und Untertitelspuren des empfangenen TS-Stroms gespeichert; Spuren ausserhalb des TS-Stroms zeigen Player und Aufnahme ehrlich als fehlend (LTV-020, E-28-44 (a); `17` 5.9).
+- [ ] L-21 Gebaut wird je Stufe erst nach Marcos Baufreigabe; freigegeben sind die Stufen 0 bis 6 (29. November 2026), für H, L, W und E gilt bis dahin dasselbe wie für ein Nicht-Ziel (LTV-021, Frage 37; `docs/planning/28-live-tv/18-umsetzungsplan.md`).
+- [ ] L-22 Alle bestehenden Sicherheitsregeln gelten für Live-TV fort; eine Abweichung gibt es nur als benannte Ausnahme A-1 bis A-12 mit ihrer Grenze in ADR 0046, was ein Skript prüft (`AK-L-272`), und Geheimnisse der Quellen erscheinen nie in Protokollen (A-9) oder in Argumenten von FFmpeg (`docs/planning/28-live-tv/12-sicherheit.md`; `17` 5.14).
+- [ ] L-23 Was der Auftrag in Abschnitt 16 ausschliesst, gibt es nicht, und je Ausschluss belegt das ein Negativtest (`17` 5.12; `22-anforderungsmatrix.md` Matrix D).
+- [ ] L-24 Bestehende Funktionen ändern sich durch Live-TV nicht, ausser durch die benannten Verschärfungen: Adressfilter auch für Radio und Podcasts (E-28-64 (a)), kleine Umgebung für jeden FFmpeg-Aufruf (E-28-68 (b)) und Härtung der Compose-Datei (E-28-03 (a)) (`17` 5.16).
+
 ## Assumptions Exposed & Resolved
 | Assumption | Challenge | Resolution |
 |------------|-----------|------------|
@@ -398,7 +432,7 @@ Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November
 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe;
 für sie gilt dasselbe wie für ein Nicht-Ziel** (Grundsatz LTV-021): für sie kein Live-TV-Code, keine Migration,
 keine Vertragsfassung. Die Kriterien für Live-TV
-(Baustein L) und die Abnahmekriterien `AK-L-nnn` stehen im Konzept und kommen mit Stufe 0 des Baus in diese Spec.
+(Baustein L) stehen seit Stufe 0 des Baus oben unter «Live-TV (L)», die Abnahmekriterien `AK-L-nnn` im Konzept.
 
 **Umfang** (21 Grundsatzentscheide LTV-001 bis LTV-021, `02-grundsatzentscheide.md`):
 

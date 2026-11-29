@@ -35,10 +35,19 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
 2. **Titelabfragen nur über `visibility`.** SQL mit `items`, `media_files` oder `tracks` sowie der Import
    von `store/systemq` sind nur in den Paketen `visibility`, `admin`, `library`, `metadata`, `jobs`,
    `notify`, `offline` erlaubt (Analyzer `itemsaccess`, `depguard`). Abfragen in `queries/scoped/` müssen
-   `visible_items` enthalten. Nicht sichtbar heisst 404, nie 403.
+   `visible_items` enthalten. Nicht sichtbar heisst 404, nie 403. Live-TV (Konzept 28, ADR 0046): Die
+   Tabellen von `store/liveq` lesen und schreiben nur die Pakete unter `internal/live` (`depguard` `liveq`);
+   `live` steht nicht in der Liste oben, fragt also `items`, `media_files` und `tracks` nie ab
+   (`itemsaccess` prüft auch `store/liveq`). Sender, Sendungen und Aufnahmen sind keine Titel.
 3. **`os/exec` nur im Paket `transcode`**, immer `exec.CommandContext` mit Argumentliste, nie Shell
    (`forbidigo`). Einzige benannte Ausnahme: der Updater-Begleiter `server/cmd/updater` ruft
-   `docker compose` auf (ADR 0024), mit denselben Bedingungen.
+   `docker compose` auf (ADR 0024), mit denselben Bedingungen. Zusatz A-11 (ADR 0046): Einen Prozess
+   per Systemaufruf ersetzen (`execve`) darf nur die Hülle vor Live-FFmpeg in `internal/transcode`
+   (Unterpaket `contain`, Unterbefehl `sandbox-exec`, `unix.Exec`), mit Argumentliste und eigener kleiner
+   Umgebung; `syscall.Exec`, `unix.Exec`, `syscall.ForkExec` und `os.StartProcess` meldet `forbidigo`
+   ausserhalb von `internal/transcode`. Benannte bestehende Ausnahme: der Neustart nach dem
+   Wiederherstellen einer Sicherung (`reexec` in `server/cmd/slouchcat`) ersetzt den Server mit
+   `syscall.Exec` durch sein eigenes Programm mit seinen eigenen Argumenten (`nolint` mit Begründung).
 4. **Dateizugriff mit Benutzerdaten nur über `paths`.** Relativ zu registrierten Wurzeln, `..` wird
    verworfen, Symlinks nur innerhalb der Wurzeln.
 5. **Migrationen nur vorwärts, nach Vorlage** (`server/migrations/TEMPLATE.sql.txt`):
@@ -56,7 +65,11 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
 8. **Jede neue Seite hat einen Playwright-Tastaturtest** (Pfeiltasten, Tab, Enter, Zurück, sichtbarer
    Fokus, keine Fokusfalle). Gilt ab M1a. Dazu je Seite der Handy-App ein Oberflächentest
    (`XScreenTest`, Robolectric und Compose: jedes Bedienelement erreichbar und beschriftet, Zurück
-   führt hinaus, zwei Breiten; Konzept 27 Abschnitt 12).
+   führt hinaus, zwei Breiten; Konzept 27 Abschnitt 12) und je Seite der TV-App ein Tastentest mit
+   Steuerkreuz (`XScreenTest` in `android/app-tv`, Robolectric und Compose mit Tastenereignissen von
+   Steuerkreuz, OK und Zurück über `testing/Dpad.kt`: jeder Knopf erreichbar, Fokus sichtbar, Zurück
+   führt hinaus, keine Fokusfalle; Konzept 26 Abschnitt 9). Für Live-TV liefert jede Stufe alle drei
+   Tests in derselben Stufe, weil jede Stufe Web, TV-App und Handy-App bekommt (Konzept 28, E-28-01 (c)).
 9. **Keine Farbe und kein Text hart im Code.** Farben nur aus Tokens (`stylelint`: `color-no-hex`,
    `declaration-strict-value`), Texte nur aus `web/src/locales/*.json` (`eslint-plugin-i18next`;
    neue Texte in `de` und `en`, `de-DE` bei ss-Wörtern und «Guillemets», ADR 0033). Benannte Ausnahme:
@@ -71,7 +84,17 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     `newpassword`, `radarrapikey`, `sonarrapikey`, seit Konzept 27 `apptoken`, `devicetoken` und
     `slouchcatdevice` für App- und Gerätetoken und die Gerätekennung, `voucher` für den Kopplungsgutschein,
     `pickup`, `pickuphash` für das Abholgeheimnis, `pairid`, `meetingpointid` für die Treffpunkt-Kennung,
-    `packet`, `sealedtoken` und `fcmtoken` für das Google-Token; `password` steht schon drin). In `android/`
+    `packet`, `sealedtoken` und `fcmtoken` für das Google-Token, seit Konzept 28 `cookie`, `setcookie`,
+    `username`, `sourceurl`, `streamurl`, `epgurl`, `playlisturl`, `manifesturl`, `segmenturl`, `keyurl`,
+    `sourceheaders`, `headers` und `xtreamuser` für Adressen, Kopfzeilen und Zugangsdaten der IPTV-Quellen;
+    `password` steht schon drin). Konzept 28 (`docs/planning/28-live-tv/12-sicherheit.md` 5.4) bringt dazu
+    in Abfragen `lt` und die Zugangsdaten von Xtream und anderen Quellen (`username`, `user`, `password`,
+    `pass`, `passwd`, `pwd`, `u`, `p`, `auth_token`, `api_token`, `access_key`, `hash`, `jwt`, `session`,
+    `sid`) sowie jeden Namen, der auf `token`, `key`, `pass`, `pwd`, `secret`, `sig`, `signature` oder `auth`
+    endet; im Pfad den Benutzerteil vor dem Host und die Benutzer- und Passwortteile der Xtream-Pfade;
+    zusammengesetzte Werte (`http.Header`, `url.Values`, `[]string`, Zuordnungen) Element für Element.
+    `lt` und `url` sind bewusst keine Schlüsselendung. Antwortkörper von Quellen, M3U-Zeilen und die rohe
+    Fehlerausgabe von FFmpeg kommen nie ins Log. In `android/`
     nur über `com.slouchcat.core.api.log.Log` (gleiche Schlüsselendungen wie der Server, Werte als Felder);
     `android.util.Log`, `println` und `printStackTrace` meldet die Lint-Regel `SlouchcatDirectLog`.
 11. **Keine Nicht-Ziele bauen** (Spec "Non-Goals": Musik (ausser Live-Webradio, Frage 23), Fotos, TV-Apps und native Apps (zwei benannte Ausnahmen: die Android-Handy-App nach Frage 35
