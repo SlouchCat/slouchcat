@@ -65,6 +65,13 @@ export const paths = {
   adminLiveChannels: '/admin/live/channels',
   adminLiveStreams: '/admin/live/streams',
   adminLiveDiagnostics: '/admin/live/diagnostics',
+  /** Live TV for viewers (concept 28, 14 section 2): start, channels, favourites, the player. */
+  live: '/live',
+  liveChannels: '/live/channels',
+  liveFavorites: '/live/channels/favorites',
+  /** The live player; `list` is the zapping list it came from (14 section 4.8). */
+  liveWatch: (channelId: number, list?: string) =>
+    `/live/watch/${channelId}${list ? `?list=${encodeURIComponent(list)}` : ''}`,
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',

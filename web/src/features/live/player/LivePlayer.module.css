@@ -1,0 +1,300 @@
+/* The live player (concept 28, 14 section 4.5): the picture over the whole window, the bar at
+   the bottom and the back button at the top, as in the video player; the channel list on the left. */
+.player {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--sc-color-media-backdrop);
+  color: var(--sc-color-text-primary);
+}
+
+.player[data-controls='hidden'] {
+  cursor: none;
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: var(--sc-color-media-backdrop);
+}
+
+/* The old channel's picture goes at once on a switch (14 section 4.11). */
+.video[data-hidden] {
+  visibility: hidden;
+}
+
+.top,
+.bar {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
+}
+
+.top {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: var(--sc-z-raised);
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-4);
+  padding: var(--sc-space-4) var(--sc-space-6);
+  background: linear-gradient(var(--sc-color-scrim-strong), var(--sc-color-scrim-clear));
+}
+
+.title {
+  overflow: hidden;
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The banner over the bar: it shows after a switch also while the bar is faded out. */
+.bottom {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--sc-z-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sc-space-3);
+  pointer-events: none;
+}
+
+.bar {
+  align-self: stretch;
+  padding: var(--sc-space-6) var(--sc-space-6) var(--sc-space-4);
+  background: linear-gradient(var(--sc-color-scrim-clear), var(--sc-color-scrim-strong));
+}
+
+.top[data-shown],
+.top:focus-within,
+.bar[data-shown],
+.bar:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The channel list covers the left of the picture; the bar keeps to its right. */
+.player[data-overlay='list'] .bar {
+  padding-inline-start: calc(22.5rem + var(--sc-space-4));
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-1) var(--sc-space-2);
+}
+
+.separator {
+  width: 1px;
+  height: var(--sc-space-6);
+  background-color: var(--sc-color-border-frame);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.disabledButton {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--sc-space-10);
+  height: var(--sc-space-10);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sc-radius-full);
+  background-color: transparent;
+  color: var(--sc-color-text-muted);
+  cursor: not-allowed;
+}
+
+.tooltip {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + var(--sc-space-2));
+  width: max-content;
+  max-width: 18rem;
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-bg-overlay);
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-xs);
+  text-align: start;
+  visibility: hidden;
+}
+
+.disabledButton:hover .tooltip,
+.disabledButton:focus-visible .tooltip {
+  visibility: visible;
+}
+
+.center {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 50%;
+  z-index: var(--sc-z-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-3);
+  max-width: min(32rem, calc(100% - var(--sc-space-8)));
+  padding: var(--sc-space-6);
+  border-radius: var(--sc-radius-xl);
+  background-color: var(--sc-color-scrim-strong);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.muted {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sc-space-2);
+}
+
+.spinner {
+  width: var(--sc-space-10);
+  height: var(--sc-space-10);
+  border: 3px solid var(--sc-color-state-track);
+  border-top-color: var(--sc-color-text-primary);
+  border-radius: var(--sc-radius-full);
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+.osd,
+.note {
+  position: absolute;
+  inset-inline-start: 50%;
+  z-index: var(--sc-z-overlay);
+  max-width: min(30rem, calc(100% - var(--sc-space-8)));
+  padding: var(--sc-space-2) var(--sc-space-4);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-bg-overlay);
+  font-weight: var(--sc-font-weight-semibold);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.osd {
+  top: 40%;
+}
+
+.note {
+  top: var(--sc-space-20);
+}
+
+.number {
+  position: absolute;
+  top: var(--sc-space-16);
+  inset-inline-end: var(--sc-space-6);
+  z-index: var(--sc-z-overlay);
+}
+
+.banner {
+  max-width: calc(100% - var(--sc-space-6) * 2);
+  margin-inline-start: var(--sc-space-6);
+  pointer-events: auto;
+}
+
+.zap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  z-index: var(--sc-z-overlay);
+  display: flex;
+  max-width: 100%;
+}
+
+.help {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 50%;
+  z-index: var(--sc-z-overlay);
+  display: grid;
+  gap: var(--sc-space-3);
+  width: min(30rem, calc(100% - var(--sc-space-8)));
+  max-height: calc(100% - var(--sc-space-24));
+  padding: var(--sc-space-5);
+  overflow-y: auto;
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-overlay);
+  transform: translate(-50%, -50%);
+}
+
+.helpTitle {
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.keys {
+  display: grid;
+  gap: var(--sc-space-2);
+}
+
+.keyRow {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: var(--sc-space-3);
+  font-size: var(--sc-font-size-sm);
+}
+
+.keyRow kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-inline-end: var(--sc-space-1);
+  padding: 0 var(--sc-space-1);
+  border: 1px solid var(--sc-color-border-control);
+  border-radius: var(--sc-radius-sm);
+  font: inherit;
+  text-align: center;
+}
+
+@media (width < 768px) {
+  .zapLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .top,
+  .bar {
+    padding-inline: var(--sc-space-3);
+  }
+
+  .player[data-overlay='list'] .bar {
+    padding-inline-start: var(--sc-space-3);
+  }
+
+  .banner {
+    margin-inline-start: var(--sc-space-3);
+  }
+}

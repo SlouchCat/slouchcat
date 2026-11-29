@@ -9342,10 +9342,10 @@
   "live": {
     "nav": {
       "title": "Live-TV",
-      "count_one": "{{count}} Sender",
-      "count_other": "{{count}} Sender",
-      "label_one": "{{name}}, {{count}} Sender",
-      "label_other": "{{name}}, {{count}} Sender"
+      "count_one": "{{count, number}} Sender",
+      "count_other": "{{count, number}} Sender",
+      "label_one": "{{name}}, {{count, number}} Sender",
+      "label_other": "{{name}}, {{count, number}} Sender"
     },
     "tabs": {
       "label": "Bereiche von Live-TV",
@@ -9381,10 +9381,10 @@
     },
     "channels": {
       "title": "Sender",
-      "count_one": "{{count}} Sender",
-      "count_other": "{{count}} Sender",
-      "countOf_one": "{{shown}} von {{count}} Sender",
-      "countOf_other": "{{shown}} von {{count}} Sendern",
+      "count_one": "{{count, number}} Sender",
+      "count_other": "{{count, number}} Sender",
+      "countOf_one": "{{shown, number}} von {{count, number}} Sender",
+      "countOf_other": "{{shown, number}} von {{count, number}} Sendern",
       "search": "Sender suchen",
       "searchPlaceholder": "Name oder Nummer",
       "group": "Gruppe",
@@ -9407,8 +9407,8 @@
         "clear": "Auswahl aufheben",
         "done": "Fertig",
         "close": "Filter schliessen",
-        "show_one": "{{count}} Sender zeigen",
-        "show_other": "{{count}} Sender zeigen",
+        "show_one": "{{count, number}} Sender zeigen",
+        "show_other": "{{count, number}} Sender zeigen",
         "search": "Suche: {{q}}",
         "open_one": "Filter ({{count}})",
         "open_other": "Filter ({{count}})"
@@ -9440,8 +9440,8 @@
       "disturbed": "Gestört",
       "noAudio": "Ohne Ton",
       "noVideo": "Nur Ton",
-      "groupHead_one": "{{group}} · {{count}} Sender",
-      "groupHead_other": "{{group}} · {{count}} Sender",
+      "groupHead_one": "{{group}} · {{count, number}} Sender",
+      "groupHead_other": "{{group}} · {{count, number}} Sender",
       "empty": {
         "title": "Keine Sender",
         "body": "Sobald der Server-Admin Sender einrichtet, erscheinen sie hier."
@@ -9564,7 +9564,7 @@
       "help": "Tastenkürzel",
       "keys": {
         "title": "Tasten im Live-Player",
-        "zap": "Nächster oder vorheriger Sender",
+        "zap": "Nächster oder vorheriger Sender, auch Bild↑ und Bild↓",
         "number": "Sender mit dieser Nummer",
         "list": "Senderliste",
         "info": "Info Jetzt und Danach",
@@ -9575,7 +9575,10 @@
         "quality": "Qualität",
         "help": "Diese Hilfe",
         "back": "Menü schliessen, sonst Player verlassen"
-      }
+      },
+      "listFiltered": "Gefilterte Liste",
+      "audioButton": "Ton: {{track}}",
+      "qualityButton": "Qualität: {{quality}}"
     },
     "errors": {
       "unreachable": "{{channel}} ist gerade nicht erreichbar. Slouchcat versucht es weiter.",

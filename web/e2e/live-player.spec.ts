@@ -1,0 +1,258 @@
+import { expect, test } from './fixtures';
+import { expectFocusOn, expectVisibleFocus, resetFocus, tabTo } from './keyboard';
+import { audio, miniPlayer, playStation, resetRadioPreferences, stopRadio } from './radio';
+import {
+  channel,
+  channelPage,
+  facets,
+  liveRight,
+  liveSession,
+  SESSION,
+  stubViewer,
+  type Call,
+} from './live-stubs';
+
+// LS-07, the live player (concept 28, 14 sections 4.5 to 4.12; stage 1a) by keyboard (rule 8,
+// AK-L-192): the session asks with the browser's capabilities in TS (T-14), the channel changes
+// with N/P, Page↑/Page↓, digits and the channel list (C, ↓, Enter, Esc), the banner names the
+// channel at once, pause and seeking are absent without time shift (0 elements), the subtitles
+// button says why it is off (AK-L-353), and the error pictures follow the server (4.12). The
+// session runs against stubs; the picture itself plays only against the real server with the
+// simulator (P10b): the playlist answers 404 here, which the player reads as «ask the heartbeat».
+
+test.use({ serviceWorkers: 'block' });
+
+const channels = [1, 2, 3, 11, 12, 120].map((id) => channel(id));
+
+interface Stub {
+  calls: Call[];
+  tunes: () => number[];
+}
+
+async function stubPlayer(
+  page: import('@playwright/test').Page,
+  options: { tuneAnswer?: (channelId: number, tune: number) => Record<string, unknown> } = {},
+): Promise<Stub> {
+  await liveRight(page, true);
+  let tune = 0;
+  const tuned: number[] = [];
+  const calls = await stubViewer(page, (method, path, url, body) => {
+    if (method === 'GET' && path === '/channels') return channelPage(channels, url);
+    if (method === 'GET' && path === '/channels/facets') return facets(channels);
+    if (method === 'GET' && path === '/home') return { recent: [], favorites: [] };
+    const one = /^\/channels\/(\d+)$/.exec(path);
+    if (method === 'GET' && one) return channels.find((entry) => entry.id === Number(one[1]));
+    if (method === 'POST' && (path === '/sessions' || path === `/sessions/${SESSION}/tune`)) {
+      const id = (body as { channelId: number }).channelId;
+      tuned.push(id);
+      tune += 1;
+      const of = channels.find((entry) => entry.id === id)!;
+      return options.tuneAnswer?.(id, tune) ?? liveSession(of, tune);
+    }
+    if (method === 'POST' && path === `/sessions/${SESSION}/heartbeat`) {
+      return { state: 'live', expiresInSeconds: 60 };
+    }
+    if (method === 'PUT' && path === `/sessions/${SESSION}/output`) {
+      return liveSession(channels[0], tune);
+    }
+    if (method === 'DELETE' && path === `/sessions/${SESSION}`) return 204;
+    if (path.startsWith('/play/')) return 404;
+    return undefined;
+  });
+  return { calls, tunes: () => tuned };
+}
+
+test('zapping by keys and the channel list, one session, no time shift @keyboard', async ({
+  page,
+}) => {
+  const stub = await stubPlayer(page);
+  await page.goto('/live/watch/2');
+  const player = page.getByTestId('live-player');
+  await expect(player).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '2 Testkanal 2' })).toBeVisible();
+  // The banner names the channel at once, without programme data (stage 2).
+  await expect(page.getByTestId('live-banner')).toContainText('Testkanal 2');
+  await expect(page.getByTestId('live-banner')).toContainText(
+    'Keine Programmdaten · Sender läuft trotzdem',
+  );
+
+  // The session asks with what the browser plays in TS segments: H.264 and AAC through hls.js.
+  await expect.poll(() => stub.calls.some((call) => call.url === '/sessions')).toBe(true);
+  const create = stub.calls.find((call) => call.url === '/sessions')!.body as {
+    channelId: number;
+    capabilities: { video: string[]; audio: string[]; hls: string; interlacedOk?: boolean };
+  };
+  expect(create.channelId).toBe(2);
+  expect(create.capabilities.hls).toBe('mse');
+  expect(create.capabilities.video).toEqual(['h264']);
+  expect(create.capabilities.audio).toContain('aac');
+  expect(create.capabilities.interlacedOk).toBeUndefined();
+
+  // Without time shift: no pause, no −10/+10, no seek bar (AK-L-192: 0 elements).
+  await expect(page.getByRole('button', { name: /Pause|Wiedergabe|10 Sekunden/ })).toHaveCount(0);
+  await expect(page.getByRole('slider', { name: /Position|Zeit/ })).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Live' })).toBeVisible();
+  // Space only says so.
+  await page.keyboard.press('Space');
+  await expect(
+    page.getByText('Anhalten und Zurückspulen sind für dieses Profil nicht freigegeben.'),
+  ).toBeVisible();
+
+  // N and Page↑: the next channel of the list (every channel by number), one tune each.
+  await page.keyboard.press('n');
+  await expect(page).toHaveURL(/\/live\/watch\/3$/);
+  await expect(page.getByRole('heading', { level: 1, name: '3 Testkanal 3' })).toBeVisible();
+  await expect.poll(() => stub.tunes()).toEqual([2, 3]);
+  await page.keyboard.press('PageDown');
+  await expect(page).toHaveURL(/\/live\/watch\/2$/);
+  await expect.poll(() => stub.tunes()).toEqual([2, 3, 2]);
+  // One session: one create, the rest are tunes.
+  expect(stub.calls.filter((call) => call.url === '/sessions')).toHaveLength(1);
+
+  // Digits: 1 and 2 show the entry; 1, 2, 0 tunes at once (no longer number starts with 120).
+  await page.keyboard.press('1');
+  await expect(page.getByRole('status', { name: 'Sendernummer' })).toContainText('1');
+  await page.keyboard.press('2');
+  await page.keyboard.press('0');
+  await expect(page).toHaveURL(/\/live\/watch\/120$/);
+  await expect.poll(() => stub.tunes()).toEqual([2, 3, 2, 120]);
+  // 1 and 3: no number starts with 13, so the entry ends at once and says there is none.
+  await page.keyboard.press('1');
+  await page.keyboard.press('3');
+  await expect(page.getByText('Kein Sender mit Nummer 13')).toBeVisible();
+  await expect(page).toHaveURL(/\/live\/watch\/120$/);
+
+  // C opens the channel list on the channel that plays; ↓ and Enter tune, the list closes.
+  await page.keyboard.press('c');
+  const list = page.getByRole('region', { name: 'Senderliste' });
+  await expect(list).toBeVisible();
+  await expectFocusOn(page, list.getByRole('button', { name: '120 Testkanal 120 einschalten' }));
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowDown');
+  await expectFocusOn(page, list.getByRole('button', { name: '2 Testkanal 2 einschalten' }));
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(0);
+  await expect(page).toHaveURL(/\/live\/watch\/2$/);
+  await expect.poll(() => stub.tunes()).toEqual([2, 3, 2, 120, 2]);
+  // Esc closes the list and gives the focus back to its button.
+  await page.keyboard.press('c');
+  await expect(list).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+
+  // The subtitles button is off in the browser and says why, never silently (AK-L-353).
+  const subtitles = page.getByRole('button', { name: 'Untertitel' });
+  await expect(subtitles).toHaveAttribute('aria-disabled', 'true');
+  await expect(subtitles).toHaveAccessibleDescription(
+    'Untertitel gibt es im Browser noch nicht. Die Apps zeigen sie.',
+  );
+
+  // The toolbar: Tab reaches it, → walks it, focus is visible.
+  await resetFocus(page);
+  const previous = page.getByRole('button', { name: /^Vorheriger Sender/ });
+  await tabTo(page, previous, 10);
+  await page.keyboard.press('ArrowRight');
+  await expectFocusOn(page, page.getByRole('button', { name: /^Nächster Sender/ }));
+
+  // Esc leaves the player; the session ends.
+  await page.keyboard.press('Escape');
+  await expect(page).not.toHaveURL(/\/live\/watch\//);
+  await expect
+    .poll(() =>
+      stub.calls.some((call) => call.method === 'DELETE' && call.url === `/sessions/${SESSION}`),
+    )
+    .toBe(true);
+});
+
+test('error pictures of the server, «Anderer Sender» opens the list @keyboard', async ({
+  page,
+}) => {
+  await stubPlayer(page, {
+    tuneAnswer: (id, tune) =>
+      id === 3
+        ? liveSession(channel(3), tune, {
+            state: 'start_failed',
+            startError: { code: 'live_source_rejected' },
+          })
+        : liveSession(channel(id), tune, {
+            state: 'start_failed',
+            decision: { path: 'audio_transcode', reason: 'containment_unavailable' },
+            startError: { code: 'transcode_busy' },
+          }),
+  });
+  await page.goto('/live/watch/3');
+  const error = page.getByTestId('live-error');
+  await expect(error).toContainText(
+    'Für diesen Sender ist gerade keine weitere Verbindung möglich. Versuche einen anderen Sender.',
+  );
+  await expect(error.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+  const other = error.getByRole('button', { name: 'Anderer Sender' });
+  await other.focus();
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Enter');
+  const list = page.getByRole('region', { name: 'Senderliste' });
+  await expect(list).toBeVisible();
+  await list.getByRole('button', { name: '11 Testkanal 11 einschalten' }).press('Enter');
+  // Without the containment of ffmpeg a channel that needs a conversion is not playable here.
+  await expect(error).toContainText(
+    'Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.',
+  );
+});
+
+test('a busy server and an invisible channel', async ({ page }) => {
+  await liveRight(page, true);
+  await stubViewer(page, (method, path, url) => {
+    if (method === 'GET' && path === '/channels') return channelPage(channels, url);
+    return undefined;
+  });
+  await page.route('**/api/v1/live/sessions', (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/problem+json',
+      headers: { 'Retry-After': '5' },
+      json: { type: 'about:blank', title: 'busy', status: 503, code: 'live_capacity' },
+    }),
+  );
+  await page.goto('/live/watch/1');
+  await expect(page.getByTestId('live-error')).toContainText(
+    'Der Server ist gerade ausgelastet. Versuche es gleich nochmals.',
+  );
+  await page.unroute('**/api/v1/live/sessions');
+  await page.route('**/api/v1/live/sessions', (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'application/problem+json',
+      json: { type: 'about:blank', title: 'not found', status: 404, code: 'not_found' },
+    }),
+  );
+  await page.goto('/live/watch/999');
+  await expect(page.getByText('Nicht gefunden', { exact: true })).toBeVisible();
+});
+
+// LS-25 (E-28-65 (a), AK-L-217, AK-L-284): live TV is a third sound. Tuning a channel ends the
+// radio before the session starts, and leaving the player leaves no mini player behind.
+test('the live player ends the radio and leaves no mini player', async ({ page, owner }) => {
+  test.setTimeout(90_000);
+  await resetRadioPreferences(owner);
+  await stubPlayer(page);
+  await playStation(page, 'Testradio Drei');
+  await expect(miniPlayer(page)).toBeVisible();
+  const ended = page.waitForRequest(
+    (request) => request.method() === 'DELETE' && /\/api\/v1\/radio\/listen\//.test(request.url()),
+  );
+  // Into live TV through the app (no reload): the channel list, then a channel.
+  await page
+    .getByRole('navigation', { name: 'Hauptnavigation' })
+    .getByRole('link', { name: 'Live-TV', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'Sender', exact: true }).click();
+  await page.getByRole('link', { name: '1 Testkanal 1 einschalten' }).click();
+  await expect(page.getByTestId('live-player')).toBeVisible();
+  await ended;
+  await expect(audio(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/live\/channels/);
+  await expect(miniPlayer(page)).toHaveCount(0);
+  await stopRadio(owner);
+});

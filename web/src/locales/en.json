@@ -9342,10 +9342,10 @@
   "live": {
     "nav": {
       "title": "Live TV",
-      "count_one": "{{count}} channel",
-      "count_other": "{{count}} channels",
-      "label_one": "{{name}}, {{count}} channel",
-      "label_other": "{{name}}, {{count}} channels"
+      "count_one": "{{count, number}} channel",
+      "count_other": "{{count, number}} channels",
+      "label_one": "{{name}}, {{count, number}} channel",
+      "label_other": "{{name}}, {{count, number}} channels"
     },
     "tabs": {
       "label": "Live TV sections",
@@ -9381,10 +9381,10 @@
     },
     "channels": {
       "title": "Channels",
-      "count_one": "{{count}} channel",
-      "count_other": "{{count}} channels",
-      "countOf_one": "{{shown}} of {{count}} channel",
-      "countOf_other": "{{shown}} of {{count}} channels",
+      "count_one": "{{count, number}} channel",
+      "count_other": "{{count, number}} channels",
+      "countOf_one": "{{shown, number}} of {{count, number}} channel",
+      "countOf_other": "{{shown, number}} of {{count, number}} channels",
       "search": "Search channels",
       "searchPlaceholder": "Name or number",
       "group": "Group",
@@ -9407,8 +9407,8 @@
         "clear": "Clear selection",
         "done": "Done",
         "close": "Close filters",
-        "show_one": "Show {{count}} channel",
-        "show_other": "Show {{count}} channels",
+        "show_one": "Show {{count, number}} channel",
+        "show_other": "Show {{count, number}} channels",
         "search": "Search: {{q}}",
         "open_one": "Filters ({{count}})",
         "open_other": "Filters ({{count}})"
@@ -9440,8 +9440,8 @@
       "disturbed": "Disturbed",
       "noAudio": "No sound",
       "noVideo": "Sound only",
-      "groupHead_one": "{{group}} · {{count}} channel",
-      "groupHead_other": "{{group}} · {{count}} channels",
+      "groupHead_one": "{{group}} · {{count, number}} channel",
+      "groupHead_other": "{{group}} · {{count, number}} channels",
       "empty": {
         "title": "No channels",
         "body": "Channels appear here as soon as the server admin sets them up."
@@ -9564,7 +9564,7 @@
       "help": "Keyboard shortcuts",
       "keys": {
         "title": "Keys in the live player",
-        "zap": "Next or previous channel",
+        "zap": "Next or previous channel, also Page Up and Page Down",
         "number": "Channel with this number",
         "list": "Channel list",
         "info": "Now and next info",
@@ -9575,7 +9575,10 @@
         "quality": "Quality",
         "help": "This help",
         "back": "Close the menu, otherwise leave the player"
-      }
+      },
+      "listFiltered": "Filtered list",
+      "audioButton": "Audio: {{track}}",
+      "qualityButton": "Quality: {{quality}}"
     },
     "errors": {
       "unreachable": "{{channel}} is not reachable right now. Slouchcat keeps trying.",

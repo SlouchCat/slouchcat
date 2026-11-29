@@ -1,0 +1,31 @@
+.entry {
+  display: grid;
+  justify-items: end;
+  gap: var(--sc-space-1);
+  min-width: 8rem;
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-scrim-strong);
+  color: var(--sc-color-text-primary);
+}
+
+.digits {
+  font-size: var(--sc-font-size-3xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-bold);
+  line-height: 1;
+}
+
+.caret {
+  color: var(--sc-color-text-secondary);
+}
+
+.preview {
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.entry[data-missing] .preview {
+  color: var(--sc-color-state-warning);
+}
