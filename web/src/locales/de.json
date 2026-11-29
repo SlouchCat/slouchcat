@@ -3360,7 +3360,8 @@
         "extra": "Extra",
         "audiobook": "Hörbuch",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "Live-TV"
       },
       "partial": {
         "streams": "Wiedergaben fehlen in der Liste, bis die Anfrage wieder gelingt.",
@@ -3879,7 +3880,7 @@
     },
     "myMedia": {
       "title": "Meine Medien",
-      "intro": "Reihenfolge und Sichtbarkeit der Gruppe «Meine Medien»: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen darf, regeln die Konten.",
+      "intro": "Reihenfolge und Sichtbarkeit der Gruppe «Meine Medien»: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen und wer Live-TV nutzen darf, regeln die Konten.",
       "list": "Einträge von «Meine Medien»",
       "band": "Meine Medien",
       "tabs": {
@@ -3900,17 +3901,21 @@
       "kind": {
         "library": "Bibliothek",
         "radio": "Radio",
+        "livetv": "Live-TV",
         "collections": "Sammlungen",
         "picks": "Empfehlungen"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "Live-TV",
         "collections": "Sammlungen",
         "picks": "User-Empfehlungen"
       },
       "content": {
         "stations_one": "{{number}} Sender",
         "stations_other": "{{number}} Sender",
+        "channels_one": "{{number}} Sender",
+        "channels_other": "{{number}} Sender",
         "collections_one": "{{number}} Sammlung",
         "collections_other": "{{number}} Sammlungen",
         "titles_one": "{{number}} Titel",

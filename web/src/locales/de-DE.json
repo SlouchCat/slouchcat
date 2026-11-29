@@ -348,7 +348,7 @@
       }
     },
     "myMedia": {
-      "intro": "Reihenfolge und Sichtbarkeit der Gruppe „Meine Medien“: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen darf, regeln die Konten.",
+      "intro": "Reihenfolge und Sichtbarkeit der Gruppe „Meine Medien“: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen und wer Live-TV nutzen darf, regeln die Konten.",
       "list": "Einträge von „Meine Medien“",
       "saved": "„Meine Medien“ ist gespeichert.",
       "preview": {

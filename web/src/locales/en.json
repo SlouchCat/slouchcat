@@ -3360,7 +3360,8 @@
         "extra": "Extra",
         "audiobook": "Audiobook",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "Live TV"
       },
       "partial": {
         "streams": "Playbacks are missing from the list until the request succeeds again.",
@@ -3879,7 +3880,7 @@
     },
     "myMedia": {
       "title": "My media",
-      "intro": "Order and visibility of the group «My media»: for the side navigation and the tiles on the start page, for every profile. Hiding only hides the entry; the titles stay in search and rows. Who may see which library is up to the accounts.",
+      "intro": "Order and visibility of the group «My media»: for the side navigation and the tiles on the start page, for every profile. Hiding only hides the entry; the titles stay in search and rows. Who may see which library and who may use live TV is up to the accounts.",
       "list": "Entries of «My media»",
       "band": "My media",
       "tabs": {
@@ -3900,17 +3901,21 @@
       "kind": {
         "library": "Library",
         "radio": "Radio",
+        "livetv": "Live TV",
         "collections": "Collections",
         "picks": "Picks"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "Live TV",
         "collections": "Collections",
         "picks": "User picks"
       },
       "content": {
         "stations_one": "{{number}} station",
         "stations_other": "{{number}} stations",
+        "channels_one": "{{number}} channel",
+        "channels_other": "{{number}} channels",
         "collections_one": "{{number}} collection",
         "collections_other": "{{number}} collections",
         "titles_one": "{{number}} title",
