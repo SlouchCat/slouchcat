@@ -909,9 +909,13 @@ Nicht belegt und vom Bau zuerst zu klären:
    vorhandenen Anhang, bevor der neue hochgeladen ist. Die Lücke gibt es also; R-3 gilt.
 2. Ob sich die Datenplatte von CT 190 nur lesbar in zwei weitere Container einhängen lässt und
    der NAS-Ordner darunter sichtbar bleibt (Reihenfolge der Einhängepunkte, Abschnitt 12.1).
+   **Geklärt (Stufe 2):** ja. Die Platte hängt als Bind-Mount ihres Host-Pfads nur lesbar in CT 191
+   und CT 192, `mp1` (NAS) darunter, beide mit `pct create`.
 3. Ob beide neuen Container dieselbe Zuordnung der Benutzernummern haben wie CT 190, sodass
-   kopierte Dateien dem richtigen Benutzer gehören.
+   kopierte Dateien dem richtigen Benutzer gehören. **Geklärt (Stufe 2):** ja, alle drei sind
+   unprivilegiert ohne eigene Zuordnung; `refresh.sh` prüft es vor jedem Lauf.
 4. Was in `compose.ct.yaml` von CT 190 steht und ob es für test und dev unverändert gilt.
+   **Geklärt (Stufe 2):** Sie setzt `build` zurück und das Textformat des Logs; sie gilt unverändert.
 5. Welche Quellen ausser der YouTube-Suche ein Tageskontingent haben (Abschnitt 8.1).
    **Geklärt (Stufe 1):** keine. Im Code hat nur die YouTube-Suche eine Grenze je Tag; Googles
    Doku nennt 100 `search.list`-Aufrufe je Tag. TMDB, TVDB, Fanart, AniList, Trakt, Radio-Browser,
@@ -924,11 +928,14 @@ Nicht belegt und vom Bau zuerst zu klären:
    Konflikt 409 nennt die Doku nicht. `getMe` prüft nur das Token und hat keine Parameter. Gesperrt
    sind `getUpdates` und `sendMessage`; `getMe` bleibt.
 7. Wann Jobs, die im Augenblick des Schnappschusses als «laufend» galten, in der Kopie wieder
-   anlaufen (sofort oder nach Ablauf einer Frist).
+   anlaufen (sofort oder nach Ablauf einer Frist). **Geklärt (Stufe 2):** nach Ablauf ihrer Frist
+   von fünf Minuten; was wartete, läuft sofort, und jeder Start scannt alle Bibliotheken.
 8. Wie lange das erste Auffrischen dauert (rund 20 GB) und wie lange die folgenden.
+   **Gemessen (Stufe 2):** knapp sechs Minuten das erste, 50 Sekunden ein zweites gleich danach.
 9. Ob `docker buildx imagetools create` den Herkunftsnachweis des Digests unberührt lässt, und
    welches Leserecht `gh attestation verify` im Lauf braucht.
-10. Die Last auf dem NAS mit drei Instanzen (Risiko R-5).
+10. Die Last auf dem NAS mit drei Instanzen (Risiko R-5). **Offen:** in Stufe 2 nur beobachtet
+    (Scans nach jedem Start), nicht gemessen.
 11. Ob `Health` der richtige Ort für `sandbox` und `instanceName` ist oder eine Operation mit
     Sitzung besser passt; beides ist additiv. **Geklärt (Stufe 1):** `Health`. Die Web-App braucht
     beide vor der Anmeldung, die Apps lesen `getHealth` als Erstes. Beide Felder sind freiwillig,
@@ -946,8 +953,12 @@ Nicht belegt und vom Bau zuerst zu klären:
     Skripte unter `.omc/`. Nach der Suche am Anker nennen ihn im Repository nur
     `scripts/proxmox/create-testserver.sh`, `docs/dev/TESTSERVER.md`, frühere Messberichte in
     `docs/perf/` und der Verlauf in `docs/dev/CURRENT_STATUS.md`; der Bau sucht erneut.
+    **Geklärt (Stufe 2), soweit geprüft:** nichts. Der Nginx Proxy Manager leitet an die Adresse
+    weiter, SSH-Einstellungen und Skripte nennen den Namen nicht; den Namen im Heimnetz gab es von
+    selbst. Feste Zuordnungen im Router und andere Geräte sind nicht durchsucht.
 15. Wie der Sicherungsauftrag «alle Container auf pve2» zwei Nummern ausnimmt, ohne dass ein
-    später angelegter Container aus der Sicherung fällt (Abschnitt 12.3).
+    später angelegter Container aus der Sicherung fällt (Abschnitt 12.3). **Geklärt (Stufe 2):**
+    `exclude 191,192` neben `all 1`; die Liste der gesicherten Container nennt alle übrigen weiter.
 
 ## 19. Kritiker-Review (Fassung 1)
 
@@ -1065,3 +1076,50 @@ Nicht Teil von Stufe 1 und weiter offen: die Punkte 2 bis 4, 7 bis 10 und 13 bis
 Abschnitt 18, die Regeländerungen aus Abschnitt 13 für Stufe 2 und 3, und der Zeiger des Kanals
 «Kandidat». Bis Stufe 3 antwortet die Adresse des Kanals mit «nicht gefunden»; ein Server mit
 `candidate` meldet dann einen Fehler der Update-Prüfung und bietet nichts an.
+
+### Stufe 2: was der Bau geklärt, entschieden oder geändert hat
+
+Stufe 2 wurde am 29. November 2026 auf dem Zweig `claude/drei-umgebungen-stufe-2` gebaut und am
+selben Tag auf der ersten Kopie abgenommen. Die Belege je Kriterium aus Abschnitt 14 stehen in
+`docs/dev/UMGEBUNGEN.md` («Stand», «Abnahme von Stufe 2»), die Befunde am echten Host unter «Am
+echten Host geprüft». Geklärt sind damit die Punkte 2, 3, 4, 7, 8, 14 und 15 aus Abschnitt 18;
+Punkt 10 (Last auf dem NAS) ist nur beobachtet, nicht gemessen. Was der Bau anders gemacht hat als
+Fassung 3:
+
+| Nr. | Papier (Fassung 3) | Gebaut | Warum |
+|---|---|---|---|
+| B-1 | Eine Kopie läuft mit der Version von produktiv (10.2, 14) | `refresh.sh --target-version X.Y.Z` stellt die Version **im Ziel**; ohne den Schalter bricht das Skript ab, solange produktiv unter 1.45.0 steht. Die erste Kopie lief mit 1.45.0, produktiv mit 1.44.1 | Produktiv hebt Marco selbst über die Update-Funktion; eine Kopie darf nie mit einer Version ohne Testbetrieb starten. Eine Zielversion unter der von produktiv lehnt das Skript ab. |
+| B-2 | Die Schritte laufen bei laufendem Ziel-Container (10.2) | Der Ziel-Container ist von Schritt 3 bis 7 angehalten, und vor jedem Schreiben prüft das Skript, dass der Pfad unter der Wurzelplatte des Ziels liegt | Befund des Reviews: root im Ziel (über den Docker-Socket des Begleiters erreichbar) könnte einen Ordner gegen einen Link nach produktiv tauschen, und root auf dem Host folgte ihm. |
+| B-3 | Die Marke kommt in Schritt 6 (10.2) | Die Marke kommt zuerst, vor dem ersten kopierten Byte; die `.env` von produktiv kommt nur unter einem anderen Namen an und wird erst umgeschrieben zur `.env` des Ziels | Ein Abbruch darf nie eine rohe `.env` von produktiv oder Daten ohne Marke im Ziel lassen. |
+| B-4 | `compose.env.yaml` «liegt im Ziel» (10.1) | Das eigene Skript `setup-target.sh` schreibt sie mit festen Werten und folgt dabei keinem Link; dazu gehören `SLOUCHCAT_WORKERS: "1"` und `SLOUCHCAT_PUBLIC_URL` | Der Schalter darf von nichts abhängen, was das Auffrischen kopiert. Die Adresse, damit keine Seite der Kopie die von produktiv nennt. |
+| B-5 | `dev-deploy.sh` spricht mit dev (11) | Es spricht nur mit dem Host und ruft alles als `pct exec 192` auf; vor der ersten Änderung prüft es, dass CT 192 dev ist | Befund des Reviews: Eine Adresse, die auf produktiv zeigt, hätte dort den Stack angehalten und die `.env` umgeschrieben. |
+| B-6 | Kopiert werden die Compose-Dateien von produktiv (10.2) | nur die, die das Ziel nutzt: nie `compose.podcasts.yaml`, auf dev nie `compose.updater.yaml`. `COMPOSE_PROFILES` und `COMPOSE_PROJECT_NAME` fallen weg, der Zustand des Begleiters wird nicht kopiert | Die Podcast-Datei machte den Ordner auf dem NAS schreibbar; das Profil `https` fragte Zertifikate für die Domäne von produktiv an; mit einem kopierten Zustand setzte der Begleiter eine alte Phase fort. |
+| B-7 | `create-testserver.sh` bekommt Schalter (12.1) | Neues `create-container.sh` mit den Vorgaben `test` und `dev`; das alte Skript und `TESTSERVER.md` sind ersetzt | Die Werte stehen an einer Stelle; die Nummer 190 verweigert es immer. |
+| B-8 | Umbenennen von CT 190 wirkt ab dem nächsten Start (12.2) | Ohne Neustart umbenannt: Einstellung, laufender Name, `/etc/hostname`, `/etc/hosts` | Für Stufe 2 wird produktiv nicht neu gestartet. |
+| B-9 | Namen und feste Adressen im Router (12.2) | Am Router nichts geändert: Die Namen entstehen aus DHCP von selbst, die Adressen sind nicht festgelegt | Das DNS des Heimnetzes darf durch den Bau nicht ausfallen; feste Zuordnungen bleiben bei Marco. |
+| B-10 | Abnahme: «eine wartende Zustellung aus der kopierten Warteschlange» (14) | Die Kopie enthielt keine. Belegt mit einer auf der Kopie erzeugten Zustellung, die nur an ein Konto der Abnahme ging | In produktiv wartete im Augenblick des Schnappschusses nichts. |
+| B-11 | Abnahme: «am Handy kommt nichts an» (14) | Nicht am Handy geprüft. Belegt über den Zustand `skipped` mit dem Grund `sandbox` und einen Mitschnitt der Verbindungen der Kopie | Der Bau lief ohne Marco. |
+| B-12 | Abnahme: «dieselben Folgen wie produktiv» und «die Seite der Wünsche zeigt weiter den Stand aus Seerr» (14) | Verglichen ist der Ordner auf dem NAS vorher und nachher und was test anzeigt, nicht die Oberfläche von produktiv; die Wünsche sind über die Liste der Verwaltung belegt, die Seite eines echten Profils ist nicht aufgerufen | Auf produktiv gab es keinen Aufruf mit Anmeldung, und auf test nur das Konto der Abnahme. |
+| B-13 | Aufräumen von CT 190 (12.5) | Nicht gemacht; die Liste steht in `UMGEBUNGEN.md`, «Was bei Marco bleibt» | Es löscht endgültig. |
+
+Für die Abnahme gab es auf test ein eigenes Konto mit Administratorrecht, angelegt über die
+Funktionen des Servers für Einladung, Annahme und Rolle; es ist wieder gelöscht. Einen Weg, den
+der Server dafür vorsieht (eine Wiederherstellung des Zugangs ohne Anmeldung), gibt es nicht.
+
+Am Server von Stufe 1 gesehen und nicht geändert (Folgearbeit):
+
+- **Die Testmail der Verwaltung** zählt einen Versuch und prüft Adresse und Mailserver, bevor der
+  Testbetrieb greift (`SendTestEmail` in `server/internal/admin/settings.go`): Ohne eingestellten
+  Mailserver antwortet sie 422 statt 409, und ein abgelehnter Aufruf verbraucht einen Versuch.
+- **Die Operationen für Jobs** zeigen einen Sprung des Testbetriebs nur als `skipped: true`, wie
+  «nichts zu tun». Den Grund `sandbox` nennt nur die Tabelle `deliveries` (A-3).
+- **Eine benutzte Einladung** lässt sich nicht löschen, eine offene nur widerrufen.
+- **Jeder Start eines Servers scannt alle Bibliotheken.** Mit drei Instanzen ist das Last auf dem
+  NAS, die es vorher nicht gab (Risiko R-5); gemessen ist sie nicht.
+
+An den Skripten bekannt und offen (Review des letzten Commits, `UMGEBUNGEN.md` «Am echten Host
+geprüft»): Das Aufräumen nach einem Signal hat für `pct stop` und `pct start` keine Zeitgrenze,
+und ein Abbruch während `pct shutdown` ist nur gegen die Attrappe geprüft.
+
+Nicht Teil von Stufe 2 und weiter offen: die Punkte 9 und 13 aus Abschnitt 18 und der Zeiger des
+Kanals «Kandidat» (Stufe 3). test meldet bis dahin `release manifest: status 404`.

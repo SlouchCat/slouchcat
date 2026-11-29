@@ -299,7 +299,8 @@ Mockups: Bilder nur über die Helfer `poster(i)`, `backdrop(i)`, `pic()`).
 - **Ablage:** Bildsätze unter `~/.local/share/slouchcat-design/media/<satz>/`, ausserhalb jedes
   Arbeitsbaums, damit sie das Löschen eines Worktrees überleben. Vorhanden: `ct190-2026-11-19`
   (255 WebP, 9,4 MB: 110 Poster, 71 Hintergründe, 33 Porträts, 24 Folgenbilder, 9 Titel-Logos,
-  6 Sammlungen, 2 Senderlogos) aus dem Bildcache der Testinstanz CT 190.
+  6 Sammlungen, 2 Senderlogos) aus dem Bildcache von CT 190 (damals Testinstanz, seit Konzept 29
+  der produktive Server der Familie).
 - **Werkzeug:** `scripts/design-media.sh status`, `seed <ordner> <satz>` (Satz aus vorhandenen
   Bildern), `link <mockup-ordner> [<satz>]` (verlinkt als `img`).
 - **Nie in Git:** Neue Regel `docs/planning/mockups/**/img` in `.gitignore`. Die bisherigen Regeln
@@ -314,7 +315,7 @@ Mockups: Bilder nur über die Helfer `poster(i)`, `backdrop(i)`, `pic()`).
   committen, nie in ein öffentliches Artefakt oder einen PR-Text. Für alles, was öffentlich wird
   (Store-Fotos, Doku), gelten die vier offenen Blender-Filme aus `deploy/demo/` (CC BY, Nennung in
   `deploy/demo/README.md`).
-- **Keine Personendaten:** keine Profilbilder, Konto- oder Profilnamen der Testinstanz übernehmen;
+- **Keine Personendaten:** keine Profilbilder, Konto- oder Profilnamen von produktiv (CT 190) übernehmen;
   im Mockup erfundene Namen und Initialen.
 - **Grössen:** Die Cache-Bilder sind schon WebP in Zielbreite; für andere Grössen
   `magick in.webp -resize 400x out.webp`.
@@ -325,7 +326,9 @@ Jetzt nicht nötig: Mockups laufen lokal (`python3 -m http.server` oder `.claude
 Sobald eine Galerie für mehrere Geräte im Heimnetz gebraucht wird:
 
 - **pve2** (Proxmox 9.3.1, 12 Kerne, 62 GB RAM, davon 47 GB frei, `local-zfs` 620 GB frei,
-  Sicherung auf PBS `Backup`). Freie ID **191** (Cluster geprüft), Name `slouchcat-design`.
+  Sicherung auf PBS `Backup`). ID **193**, Name `slouchcat-design`. Früher war 191 vorgesehen; seit
+  Konzept 29 sind 190 bis 192 produktiv, test und dev (Entscheid E-1), darum die nächste Nummer
+  danach (vor dem Anlegen im Cluster prüfen, ob sie frei ist).
 - Vorlage `debian-13-standard_13.6-1`, unprivilegiert, ohne `nesting`, 2 Kerne, 2 GB RAM,
   16 GB auf `local-zfs`, `onboot=0`.
 - Netz `vmbr0` mit DHCP; Proxmox-Firewall: eingehend nur `192.168.1.0/24` auf 22 und 8080; kein
@@ -333,7 +336,7 @@ Sobald eine Galerie für mehrere Geräte im Heimnetz gebraucht wird:
 - Inhalt: ein statischer Webserver (Caddy aus Debian) für `docs/planning/mockups/` und die Bilder,
   per `rsync` vom Entwicklungsrechner. Keine Medien, keine Konten, kein Zugriff auf CT 190.
   Prüfwerkzeuge bleiben auf dem Entwicklungsrechner.
-- Rückweg: `vzdump` auf PBS vor Änderungen; Entfernen mit `pct destroy 191`.
+- Rückweg: `vzdump` auf PBS vor Änderungen; Entfernen mit `pct destroy 193`.
 
 ## Funktionsprüfung
 

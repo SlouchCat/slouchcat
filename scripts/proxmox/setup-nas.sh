@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Configures the Slouchcat test container as a weak NAS (docs/dev/TESTSERVER.md): Samba share
-# "media" on /srv/media, Docker with the Compose plugin for the Slouchcat stack, and the placeholder
-# library tree for the SMB load measurement. Runs inside the container as root (pushed and started by
-# create-testserver.sh, or by hand). Idempotent.
+# Configures a Slouchcat container as a weak NAS (docs/dev/UMGEBUNGEN.md, «Schwaches NAS zum
+# Messen»): Samba share "media" on /srv/media, Docker with the Compose plugin for the Slouchcat
+# stack, and the placeholder library tree for the SMB load measurement. Runs inside the container as root (pushed and started by
+# create-container.sh --setup nas, or by hand). Idempotent.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
