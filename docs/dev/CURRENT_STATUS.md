@@ -135,7 +135,8 @@ ein Nicht-Ziel.
   (`netguard.NewGuard(Rules)`, `Confirmable` mit den Gründen `loopback`, `unspecified`, `reserved`, `link_local`,
   `multicast`, `public`, `too_wide`, `own_address`, `own_network`, `gateway`, `invalid`); Abrufe des Katalogs mit
   eigenem Transport je Quelle und Regelstand (SM-02); neue Operation `resolveLiveNetTarget` (10 je Minute je
-  Administrator, Token 10 Minuten an Administrator, Adressen und Ports gebunden); Einträge `udp://` und `rtp://`
+  Administrator, Token 10 Minuten an Administrator, Quelle, Adressen, Ports und Protokoll gebunden); jedes Ziel trägt
+  sein Protokoll (`tcp` für HTTP und HTTPS, `udp` für UDP und RTP) und erlaubt nur dieses; Einträge `udp://` und `rtp://`
   (`udp://[absender@]gruppe:port`), ausserhalb der Ziele «Ziel im Heimnetz nicht freigegeben» ohne Verbindung und je
   /24 oder /64 und Port gezählt; Empfänger für UDP, RTP und Multicast an der Adresse der gewählten Schnittstelle (nie
   `0.0.0.0`, Port ab 1024, nur die bestätigte Gruppe, SSM mit Absender, Absenderfilter, Empfangspuffer 4 MiB, Flutgrenze
@@ -149,6 +150,15 @@ ein Nicht-Ziel.
     `floodDropped`, `foreignDropped`, `invalidDropped`, `receiveBuffer`) an `LiveIngest.udp` (laufender Empfänger,
     sonst der letzte Empfang) und `LiveEvent.udp` (Ende eines Empfangs); `LiveEvent.portTo` und `LiveEvent.hostname`
     für das Protokoll der Ziele.
+  - **Vertrag 1.47.0, Nachtrag Sicherheits-Review S4 und S6 (unveröffentlicht, gegenüber 1.46.0 weiter additiv):**
+    Schema `LiveNetProtocol` (`tcp`, `udp`) als Feld `protocol` an `LiveNetTarget` (Pflicht), `LiveNetTargetWrite`
+    (Pflicht für ein neues Ziel, sonst `required`; mit `id` verboten), `LiveNetTargetResolveRequest` (Pflicht) und
+    `LiveNetTargetResolution` (Pflicht); dazu `LiveNetTargetResolveRequest.sourceId` (ohne Angabe eine neue Quelle).
+    Neue Codes: `protocol: required|invalid`, `portFrom: privileged_port` (udp unter 1024), Ablehnungsgrund
+    `privileged_port`, `multicast` auch für eine Gruppe über `tcp`. Migration 00091 an Ort und Stelle um
+    `proto TEXT NOT NULL CHECK (proto IN ('tcp','udp'))` und `CHECK (proto = 'tcp' OR port_from >= 1024)` ergänzt,
+    der eingefrorene Stand `livetv-heimnetz.sql` trägt das Schema neu (Gruppe und Unicast-Absender `udp`, die übrigen
+    `tcp`). `updateLiveSource` nennt den 409-Grund `changed` (C6). Sicherheits-Review S4 und S6 sind damit erledigt.
   - **Prüfwege:** wie 1a (`-race -tags livetest ./internal/live/...`, `-run 'Sim$' ./internal/api/`); dazu die
     Querschnittstests `internal/api/live_nettargets_cross_test.go` und `live_nettargets_cross_sim_livetest_test.go`
     (Ziel-Sensor Ende zu Ende), `TestLiveHomeNetworkUDPSim`, der eingefrorene Stand `testdata/db/livetv-heimnetz.sql`,
@@ -160,8 +170,8 @@ ein Nicht-Ziel.
   - **Auslegungen der Bau-Session (nicht Marcos Wort, auch in ADR 0051):** A-1 die EPG-Teile (LA-10,
     `live_net_targets.epg_source_id`, Ziele an den EPG-Operationen, H-Teil von `AK-L-367`, Prüfliste (4)) wandern nach
     Stufe 2, Nachtrag in `18` 4.6; A-2 `live_net_targets` ohne zweite Besitzerspalte, Stufe 2 baut die Tabelle neu;
-    A-3 Form der UDP-Ziele ohne neue Spalte (Multicast-Zeile = Gruppe und Port, Unicast-Zeile = erlaubter Absender und
-    Lauschport; eine Unicast-Zeile erlaubt derselben Quelle auch HTTP an dieses Gerät und diesen Port); A-4
+    A-3 Form der UDP-Ziele (Multicast-Zeile = Gruppe und Port, Unicast-Zeile = erlaubter Absender und Lauschport;
+    seit S4 mit dem Protokoll `udp`, eine Unicast-Zeile erlaubt kein HTTP an dieses Gerät mehr); A-4
     `listen_interface` ist der Name der Schnittstelle, die Auswahl liefert `LiveOverview.network.interfaces`; A-5
     Netzmodus aus der Umgebung, Hinweis `multicast_no_packets` nach 10 s ohne Paket; A-6 abgewiesen wird jedes Netz mit
     einem Gateway der Routing-Tabellen und zusätzlich jedes IPv4-Netz mit `x.x.x.1` oder `x.x.x.254` (im Bridge-Netz

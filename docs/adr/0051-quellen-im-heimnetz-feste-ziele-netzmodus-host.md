@@ -34,8 +34,12 @@ den Anschluss. Dafür braucht es zwei Dinge, die der Bestand bewusst nicht hat:
 
 ### 1. Feste Ziele je Quelle, nur vom Administrator (A-3)
 
-1. **Ein Ziel ist eine Adresse mit einem Port**, bestätigt von einem Administrator für genau eine Quelle
-   (`live_net_targets`, `source_id NOT NULL`, mit der Quelle gelöscht). Ein kleines Netz (bis /28 bzw. /124) oder
+1. **Ein Ziel ist eine Adresse mit einem Port und einem Protokoll**, bestätigt von einem Administrator für genau
+   eine Quelle (`live_net_targets`, `source_id NOT NULL`, mit der Quelle gelöscht). Das Protokoll (`proto`,
+   Vertrag `protocol`) ist `tcp` (Verbindungen über HTTP und HTTPS: Liste, Sender, Weiterleitungen, HLS) oder `udp`
+   (Empfang über UDP und RTP); ein Ziel erlaubt nur sein Protokoll, nie das andere (Sicherheits-Review der Stufe H,
+   S4). Ein `udp`-Ziel lauscht auf einem Port ab 1024 (`privileged_port`), eine Multicast-Gruppe ist immer ein
+   `udp`-Ziel (über `tcp` `multicast`). Soll ein Gerät beides, sind es zwei Ziele. Ein kleines Netz (bis /28 bzw. /124) oder
    bis zu 16 Ports gibt es nur mit einer zweiten Bestätigung, höchstens 16 Ziele je Quelle.
 2. **Nie freigebbar:** Loopback, `0.0.0.0/8`, unspezifizierte Adressen, Link-Local, die eigenen Adressen des
    Servers, die Netze der eigenen Schnittstellen als Ganzes und jedes Netz mit einem Gateway der
@@ -50,18 +54,26 @@ den Anschluss. Dafür braucht es zwei Dinge, die der Bestand bewusst nicht hat:
    wiederverwendet. Ein Entzug erhöht den Regelstand und beendet laufende Verbindungen über den bestehenden Weg
    von T-29.
 4. **Protokoll:** Bestätigung und Entzug stehen als Warnzeile im Log und als Ereignis in `live_stream_events`
-   (Administrator, Zeit, Netz und Port; nie ein Passwort, nie eine volle Adresse einer Quelle).
+   (Administrator, Zeit, Protokoll, Netz und Port; nie ein Passwort, nie eine volle Adresse einer Quelle).
+   Das Token von `resolveLiveNetTarget` bindet Adressen, Ports und Protokoll an den Administrator und an die Quelle
+   (`sourceId`, ohne Angabe eine neue Quelle) und gilt je Ziel einmal; das Token einer anderen Quelle ist
+   `confirmToken: invalid` (S6).
 5. **EPG-Quellen im Heimnetz** (E-28-25 (a)) kommen mit Stufe 2, weil es die EPG-Quellen vorher nicht gibt
    (Regel 11). Bis dahin lehnt der Dialer Heimnetz und Loopback für EPG ab (Auslegung der Bau-Session).
 
 ### 2. Form der UDP-Ziele
 
-Ohne neue Spalte (Auslegung der Bau-Session): Eine **Multicast-Zeile** ist die Gruppe (/32 oder bis /28) mit dem
+Eine Zeile mit dem Protokoll `udp` (Auslegung der Bau-Session, seit S4 mit der Spalte `proto`): Eine
+**Multicast-Zeile** ist die Gruppe (/32 oder bis /28) mit dem
 Port; die Gruppe muss in `224.0.0.0/4` ohne `224.0.0.0/24` bzw. in `ff00::/8` ohne `ff02::/16` liegen. Eine
 **Unicast-Zeile** ist der erlaubte **Absender** mit dem Lauschport (ab 1024); die Lauschadresse kommt beim Binden
 aus der gewählten Schnittstelle der Quelle (`live_sources.listen_interface`), nie `0.0.0.0` oder `::`. Den
 Absender einer quellspezifischen Gruppe (SSM) nennt der Eintrag selbst (`udp://absender@gruppe:port`). Eine
-Unicast-Zeile erlaubt derselben Quelle auch HTTP an dieses Gerät und diesen Port. Der Empfänger schreibt nie auf
+Unicast-Zeile erlaubt **kein** HTTP an dieses Gerät und diesen Port; dafür braucht es ein eigenes `tcp`-Ziel (S4;
+die erste Fassung dieses ADR erlaubte es, weil der Port dort für beide Wege stand, im UDP-Fall aber der Lauschport
+ist). Ebenso öffnet ein `tcp`-Ziel keinen Empfang: Absenderprüfung und Gruppenbeitritt zählen nur `udp`-Ziele, die
+Verbindungen der Quelle nur `tcp`-Ziele; der Import und die Sammelzeilen ordnen `udp://` und `rtp://` den
+`udp`-Zielen zu, `http://` und `https://` den `tcp`-Zielen. Der Empfänger schreibt nie auf
 den Socket. Seit dem Review der Stufe H (C1, C11, S3, Auslegung der Bau-Session): Katalog und Empfänger lesen
 die Einträge mit einem Parser (`ingest.ParseUDPURL`) in den Formen von VLC und FFmpeg; eine Abfrage wie
 `?pkt_size=1316` wird übergangen, eine Bind-Adresse in `udp://absender@adresse:port` auch. Unicast ohne Absender
