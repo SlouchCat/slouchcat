@@ -385,6 +385,12 @@ Umwandlung.
 | 1.14 | `feat(mobile): live TV in the phone app` | dieselben Seiten in `android/app-mobile`, `XScreenTest` je Seite (zwei Breiten, beschriftet, Zurück führt hinaus); Verhalten im Hintergrund nach `AK-L-319` (E-28-01 (c)) |
 | 1.15 | `feat(live): teletext subtitles as WebVTT` (**bedingt**) | nur, wenn V-1 zeigt, dass deine Sender Untertitel vor allem als Teletext führen (E-28-56 (b)): Teletext nach WebVTT für alle Clients vor dem Release von 1a, im Browser über die eigene Textspur neben hls.js (E-28-56 (i)); sonst kommt der Schritt in Stufe E (4.12) |
 
+**Abweichung beim Bau (Auslegung der Bau-Session, Sicherheits-Review S3):** Ein Senderlogo darf höchstens 10 MiB,
+16 Megapixel, 4096 Pixel je Seite und 8 Bit je Kanal haben (`server/internal/live/catalog/logo.go`), nicht 10 MiB und
+50 Megapixel wie in `09` 9 (Bilder aus dem EPG) und `12` 4.9 (Logos und EPG-Bilder) und 7.4 (Grenzen je Parser): 50 Megapixel in 16 Bit
+wären entpackt rund 600 MB je Logo, die neue Grenze hält eines bei rund 64 MB. Die Fachpapiere sind nicht umgeschrieben;
+die Abweichung steht hier und in `docs/dev/CURRENT_STATUS.md` (Stufe 1a).
+
 ### 4.4 Stufe 2: Programmzeitschrift
 
 **Ziel in einem Satz für dich:** Zu jedem Sender siehst du, was läuft und was kommt, kannst im Programm blättern

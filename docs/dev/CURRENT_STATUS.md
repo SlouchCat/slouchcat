@@ -113,7 +113,10 @@ ein Nicht-Ziel.
     Original **ohne Ton** (`LiveDecision.audioOmitted`, Hinweis `audio_needs_transcode`), braucht das Bild eine
     Umwandlung, bleibt er nicht schaubar (auf Wunsch der Hauptsession); «Braucht Aufmerksamkeit» nennt gestörte
     Sender nur für laufende Empfänger; `segmentSeconds` wird nicht gemessen (nur Bitrate, längste Bildgruppe und
-    Technik); `Segment` bleibt eine Kopie aus dem Ring (siehe unten).
+    Technik); `Segment` bleibt eine Kopie aus dem Ring (siehe unten); Senderlogos höchstens 16 Megapixel, 4096 Pixel
+    je Seite und 8 Bit je Kanal statt 50 Megapixel (Sicherheits-Review S3; `09` und `12` nennen 50 Megapixel,
+    vermerkt in `18` 4.3); ohne eigenen `GOMEMLIMIT` setzt der Server die Hälfte der Containergrenze, unter 256 MiB
+    nichts (Sicherheits-Review S4, `deploy/README.md`).
   - **Eindämmung:** Der Server prüft beim Start, ob Live-FFmpeg eingedämmt laufen kann, und meldet
     «live ffmpeg containment available» oder den Grund; ohne Eindämmung nur der Direktweg (E-28-04 (b)). Lokal
     verfügbar; auf pve2 voraussichtlich nicht, bis Landlock gebootet ist (Marcos Wort).

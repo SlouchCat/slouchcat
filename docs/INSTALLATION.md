@@ -390,6 +390,11 @@ aktiviert haben: `cat /sys/kernel/security/lsm` nennt dann `landlock`. Fehlt es,
 `lsm=` (die bisherige Liste und `landlock`) dazu; das verlangt einen Neustart des Hosts. Auf `linux/arm64` gibt es
 die Sperre nicht (Grund `platform_unsupported`), dort nur den Direktweg.
 
+**Arbeitsspeicher.** Hat der Container eine Speichergrenze (zum Beispiel `mem_limit` in der Compose-Datei), setzt
+der Server die Grenze seiner Go-Laufzeit (`GOMEMLIMIT`) auf die Hälfte davon; die andere Hälfte bleibt für die Puffer
+von Live-TV und für FFmpeg. Ohne Containergrenze oder wenn die Hälfte unter 256 MiB liegt, setzt er nichts. Ein
+eigener Wert `GOMEMLIMIT` in `environment` der Compose-Datei hat Vorrang.
+
 **Sicherheitshinweise:**
 
 - Du bist dafür verantwortlich, dass du die eingetragenen Quellen nutzen und im Haushalt verteilen darfst. Slouchcat
