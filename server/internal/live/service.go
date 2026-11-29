@@ -15,6 +15,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 )
 
@@ -53,6 +54,9 @@ type Entry struct {
 	// none); the stream management also keeps it in memory.
 	AccessRetryAt time.Time
 	Target        ingest.Target
+	// Rules are the fixed targets of the source at RulesRev and the network mode (stage H): the
+	// guard of the client of this revision and the group check of its UDP receivers.
+	Rules netguard.Rules
 	// Stored parameters: the longest GOP (deadline 2), the segment duration (ring length) and
 	// the bitrate (ring reservation); zero when unknown.
 	GOP, Segment time.Duration
@@ -108,21 +112,24 @@ type Service struct {
 	ev     *eventLog
 	wg     sync.WaitGroup
 
-	mu       sync.Mutex
-	streams  map[int64]*stream // by channel
-	sources  map[int64]*source
-	sessions int
-	buffers  int64
-	limits   limits
-	grace    time.Duration
-	closed   bool
+	mu      sync.Mutex
+	streams map[int64]*stream // by channel
+	sources map[int64]*source
+	// noPackets are the channels whose multicast group sent no datagram within the first 10 s
+	// of their last attempt (attention multicast_no_packets, A-5), by channel.
+	noPackets map[int64]noPacketMark
+	sessions  int
+	buffers   int64
+	limits    limits
+	grace     time.Duration
+	closed    bool
 }
 
 // New returns the stream management. Run starts its background work.
 func New(o Options) *Service {
 	s := &Service{
 		res: o.Resolver, db: o.DB, owners: o.Owners, log: o.Logger, now: o.Now, k: defaultKnobs(),
-		newRec: o.newReceiver, streams: map[int64]*stream{}, sources: map[int64]*source{},
+		newRec: o.newReceiver, streams: map[int64]*stream{}, sources: map[int64]*source{}, noPackets: map[int64]noPacketMark{},
 		grace: 30 * time.Second, limits: limits{maxIngests: 8, maxSessions: 20, budget: 512 << 20},
 	}
 	if o.knobs != nil {
@@ -511,6 +518,11 @@ func (s *Service) SourceChanged(sourceID, rulesRev int64, removed bool) {
 	if src.client != nil {
 		src.client.Close()
 		src.client = nil
+	}
+	for ch, m := range s.noPackets {
+		if m.sourceID == sourceID {
+			delete(s.noPackets, ch)
+		}
 	}
 	for _, st := range s.streams {
 		if st.cur.SourceID != sourceID || st.ending {

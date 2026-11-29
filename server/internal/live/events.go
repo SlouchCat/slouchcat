@@ -233,11 +233,18 @@ func (s *Service) Events(ctx context.Context, q model.LiveEventQuery) (model.Liv
 		e := model.LiveEvent{ID: row.ID, At: time.UnixMilli(row.At), Kind: row.Kind, ChannelID: row.ChannelID.Int64,
 			ChannelName: row.ChannelName, SourceID: row.SourceID.Int64, SourceName: row.SourceName, Code: row.Code.String}
 		if row.Detail.Valid {
+			// The host of a receiver event; for a fixed target confirmed or revoked by the
+			// catalogue (stage H, A-11) also its first port and the administrator.
 			var d struct {
-				Host string `json:"host"`
+				Host         string `json:"host"`
+				Port         int    `json:"port"`
+				AccountEmail string `json:"account_email"`
 			}
 			if json.Unmarshal([]byte(row.Detail.String), &d) == nil {
-				e.Host = d.Host
+				e.Host, e.AccountEmail = d.Host, d.AccountEmail
+				if d.Port >= 1 && d.Port <= 65535 {
+					e.Port = d.Port
+				}
 			}
 		}
 		page.Items = append(page.Items, e)

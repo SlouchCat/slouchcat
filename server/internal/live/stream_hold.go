@@ -43,6 +43,9 @@ const (
 // StreamError is how a hold ended from the server's side. Its text is the code only.
 type StreamError struct {
 	Code string
+	// cause is the code of the end in the log when it says more than Code (local_not_allowed:
+	// every entry of the channel is a target in the home network that is not confirmed).
+	cause string
 }
 
 func (e *StreamError) Error() string { return "live stream: " + e.Code }

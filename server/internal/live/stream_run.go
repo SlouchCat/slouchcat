@@ -50,8 +50,9 @@ type stream struct {
 	lastKick    time.Time // the last attempt at once for a new holder (at most one a minute)
 	prevStream  int64     // the entry of the previous attempt
 	connCancel  context.CancelCauseFunc
-	shortRing   bool  // the ring could not grow: «Startpuffer verkürzt»
-	paramsOf    int64 // the entry whose parameters this stream wrote (T-22, stream_params.go)
+	shortRing   bool             // the ring could not grow: «Startpuffer verkürzt»
+	paramsOf    int64            // the entry whose parameters this stream wrote (T-22, stream_params.go)
+	udp         *ingest.UDPStats // the counters of the last UDP or RTP receive (stage H); nil: none
 }
 
 func (st *stream) isReady() bool {
@@ -98,8 +99,12 @@ func (st *stream) run() {
 		st.finish()
 	}()
 	if err := st.loop(); err != nil {
+		cause := err.Code
+		if err.cause != "" {
+			cause = err.cause
+		}
 		st.s.mu.Lock()
-		st.s.endLocked(st, err, err.Code)
+		st.s.endLocked(st, err, cause)
 		st.s.mu.Unlock()
 	}
 }
@@ -281,8 +286,12 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	local := false
 	for _, e := range entries {
 		if e.Skip != "" {
+			// «Ziel im Heimnetz nicht freigegeben» is never connected (12 4.5); the end of the
+			// stream names it in the log of the diagnosis (LA-12).
+			local = local || e.Skip == "local_not_allowed"
 			continue
 		}
 		src := s.sourceLocked(e.SourceID)
@@ -293,6 +302,9 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 		cur.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
 		st.cur = cur
 		return e, true, nil
+	}
+	if local {
+		return Entry{}, false, &StreamError{Code: CodeUnavailable, cause: "local_not_allowed"}
 	}
 	return Entry{}, false, &StreamError{Code: CodeUnavailable}
 }
@@ -346,12 +358,18 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	}
 	st.connCancel = cancel
 	st.gotByte = false
+	st.udp = nil
 	newSource := st.prevStream != 0 && st.prevStream != e.StreamID
 	st.prevStream = e.StreamID
 	s.mu.Unlock()
 
+	udp, group := udpEntry(e)
+	firstByte := s.k.firstByte
+	if udp {
+		firstByte = s.k.stall // a UDP source without a datagram for 10 s is still (12 4.10)
+	}
 	o := ingest.Options{
-		FirstByte: s.k.firstByte, Stall: s.k.stall, Running: s.k.runningDeadline(e.GOP),
+		FirstByte: firstByte, Stall: s.k.stall, Running: s.k.runningDeadline(e.GOP),
 		NewSource: newSource,
 		Events: ingest.Events{
 			Connect:   func() { st.onConnect(src) },
@@ -369,6 +387,9 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	s.mu.Lock()
 	if _, ok := src.open[st]; ok {
 		src.closedLocked(st, s.now(), s.k.patternWindow)
+	}
+	if u, ok := rec.(udpStatser); ok && udp {
+		s.noteUDPLocked(st, e, group, u.Stats(), ingest.CodeOf(err), s.now())
 	}
 	st.connCancel = nil
 	s.mu.Unlock()
@@ -406,6 +427,7 @@ func (st *stream) onRunning(src *source) {
 	defer s.mu.Unlock()
 	st.running = s.now()
 	st.attempt, st.nextTry = 0, time.Time{}
+	delete(s.noPackets, st.channelID)
 	s.accessOKLocked(src)
 	s.noteEntryLocked(st, "")
 	first := !st.isReady()
@@ -550,18 +572,20 @@ func (st *stream) finish() {
 	if src := s.sources[st.cur.SourceID]; src != nil {
 		s.releaseClientLocked(src)
 	}
-	s.event(st, "ingest_ended", st.endCause, nil)
+	s.event(st, "ingest_ended", st.endCause, st.udpDetail(nil))
 	s.mu.Unlock()
 	st.hub.Close(nil)
 	close(st.done)
 }
 
-// siteDetail is the detail of an event: the host of the entry, never its address.
+// siteDetail is the detail of an event: the host of the entry, never its address, and the
+// counters of the last UDP receive (udpDetail).
 func (st *stream) siteDetail() map[string]any {
+	var d map[string]any
 	if h := hostOf(st.cur.Site); h != "" {
-		return map[string]any{"host": h}
+		d = map[string]any{"host": h}
 	}
-	return nil
+	return st.udpDetail(d)
 }
 
 // permanent reports the errors a retry does not heal (DRM, not a stream, a forbidden target):
