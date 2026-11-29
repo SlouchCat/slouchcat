@@ -21,6 +21,12 @@ läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe
   Merge auf dev (CT 192) mit dem Simulator `livesim`.
 - **Sicherheitsgrenzen bleiben hart:** Live-Umwandlung nur mit wirksamer Sperre (Landlock und Seccomp), ohne
   Sperre nur der Direktweg mit «Eindämmung nicht verfügbar» (E-28-04 (b)); alle Ausschlüsse aus Regel 11 bleiben.
+- **Abweichung: arm64 ohne Hülle.** Das Release baut auch `linux/arm64`, die Hülle
+  `server/internal/transcode/contain` gibt es aber nur für `linux/amd64` (Landlock über rohe Systemaufrufe,
+  Seccomp-Liste mit den Nummern von x86-64). Ein Server auf arm64 meldet «Eindämmung nicht verfügbar» mit dem
+  Grund `platform_unsupported` und bietet nur den Direktweg, keine Live-Umwandlung und keine Probe. Sicherheit 6.3
+  nennt für den Filter auch `AUDIT_ARCH_AARCH64`; gebaut ist das nicht (Auslegung der Bau-Session, Review der
+  Stufe 0, Befund 10).
 - **Befunde der abgebrochenen Messversuche (kein Tor):** V-4 lokal: Die Hülle funktioniert (Kernel 7.0, Landlock
   ABI 8, 33 Umgehungen blockiert, 1000 Starts ohne Abweichung, Bindung an den Betriebssystem-Faden nötig). Auf
   pve2 ist Landlock sehr wahrscheinlich nicht aktiv (`CONFIG_LSM`, Boot-Zeile und `/sys/kernel/security/lsm` ohne
