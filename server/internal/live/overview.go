@@ -34,6 +34,7 @@ type Admin struct {
 	containment model.LiveContainment
 	share       func(pct int) error
 	now         func() time.Time
+	network     string
 }
 
 // AdminOptions configure NewAdmin.
@@ -48,11 +49,25 @@ type AdminOptions struct {
 	// (transcode.Manager.SetLiveShare); nil without a transcode manager.
 	Share func(pct int) error
 	Now   func() time.Time
+	// Network is the network mode of the container (SLOUCHCAT_LIVE_NETWORK): NetworkBridge,
+	// NetworkHost or NetworkOwn; empty is NetworkBridge.
+	Network string
 }
+
+// Network modes of LiveOverview.network (stage H, A-5).
+const (
+	NetworkBridge = "bridge"
+	NetworkHost   = "host"
+	NetworkOwn    = "own"
+)
 
 // NewAdmin returns the administration of live TV.
 func NewAdmin(o AdminOptions) *Admin {
-	a := &Admin{Catalog: o.Catalog, Service: o.Streams, sess: o.Sessions, containment: o.Containment, share: o.Share, now: o.Now}
+	a := &Admin{Catalog: o.Catalog, Service: o.Streams, sess: o.Sessions, containment: o.Containment, share: o.Share, now: o.Now,
+		network: o.Network}
+	if a.network == "" {
+		a.network = NetworkBridge
+	}
 	if o.DB != nil {
 		a.read = liveq.New(o.DB.Read)
 	}
@@ -108,6 +123,15 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			return model.LiveOverview{}, fmt.Errorf("count live accounts: %w", err)
 		}
 		out.AccountsEnabled = int(n)
+		if n, err = a.read.CountAllLiveNetTargets(ctx); err != nil {
+			return model.LiveOverview{}, fmt.Errorf("count live net targets: %w", err)
+		}
+		out.LocalTargets = int(n)
+	}
+	for _, src := range sources {
+		if len(src.LocalTargets) > 0 {
+			out.LocalTargetSources++
+		}
 	}
 	ingests, err := a.Ingests(ctx, model.LiveIngestQuery{})
 	if err != nil {
@@ -139,6 +163,9 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 				SourceName: src.Name, Since: since})
 		}
 	}
+	noPackets := a.NoPackets()
+	out.Attention = append(out.Attention, noPackets...)
+	out.Network = a.networkState(len(noPackets) > 0)
 	slices.SortStableFunc(out.Attention, func(x, y model.LiveAttention) int { return y.Since.Compare(x.Since) })
 	if len(out.Attention) > maxAttention {
 		out.Attention = out.Attention[:maxAttention]
@@ -153,6 +180,39 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		out.RAMBytes = &rss
 	}
 	return out, nil
+}
+
+// Most interfaces and addresses of LiveOverview.network (contract maxItems).
+const (
+	maxNetInterfaces = 64
+	maxNetAddresses  = 32
+)
+
+// networkState is LiveOverview.network: the network mode, the interfaces a source may listen on
+// with their addresses and the flag MULTICAST, and whether a multicast channel received nothing.
+func (a *Admin) networkState(noPackets bool) *model.LiveNetwork {
+	n := &model.LiveNetwork{Mode: a.network, Interfaces: []model.LiveNetInterface{}, MulticastSuspectMissing: noPackets}
+	if a.Catalog == nil {
+		return n
+	}
+	ifs, err := a.ListenInterfaces()
+	if err != nil {
+		return n
+	}
+	for _, i := range ifs {
+		if len(n.Interfaces) == maxNetInterfaces {
+			break
+		}
+		ni := model.LiveNetInterface{Name: i.Name, Addresses: []string{}, Multicast: i.Multicast}
+		for _, p := range i.Prefixes {
+			if len(ni.Addresses) == maxNetAddresses {
+				break
+			}
+			ni.Addresses = append(ni.Addresses, p.Addr().String())
+		}
+		n.Interfaces = append(n.Interfaces, ni)
+	}
+	return n
 }
 
 // viewers counts the open live sessions and those of them that transcode.

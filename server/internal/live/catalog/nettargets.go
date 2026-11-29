@@ -598,6 +598,21 @@ func (s *Service) resolveListen(name string, verr *model.ValidationError) (strin
 	return name, verr
 }
 
+// ListenInterfaces returns the interfaces a source may listen on (LiveOverview.network, A-4).
+func (s *Service) ListenInterfaces() ([]netguard.Interface, error) {
+	ifs, err := s.interfaces()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]netguard.Interface, 0, len(ifs))
+	for _, i := range ifs {
+		if listenable(i) {
+			out = append(out, i)
+		}
+	}
+	return out, nil
+}
+
 // listenable reports an interface a source may listen on: every one with addresses but loopback,
 // which only the test build offers (listenLoopback, A-7).
 func listenable(i netguard.Interface) bool {
