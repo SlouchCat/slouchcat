@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -40,7 +41,28 @@ func minimalEnv(environ []string) []string {
 			env = append(env, kv)
 		}
 	}
-	return env
+	return withCUDACache(env, environ)
+}
+
+// withCUDACache names the CUDA kernel cache that HOME pointed to before (HOME/.nv/ComputeCache, in
+// the container /config/.nv): without it the CUDA filters (scale_cuda, tonemap_cuda) compile
+// their kernels again on every start: the HDR e2e start with NVENC took 5.4 s instead of 3.6 s
+// (29 November 2026). CUDA_CACHE_PATH is a hardware variable; HOME itself stays with the server.
+func withCUDACache(env, environ []string) []string {
+	home := ""
+	for _, kv := range environ {
+		name, value, _ := strings.Cut(kv, "=")
+		switch name {
+		case "CUDA_CACHE_PATH":
+			return env
+		case "HOME":
+			home = value
+		}
+	}
+	if home == "" {
+		return env
+	}
+	return append(env, "CUDA_CACHE_PATH="+filepath.Join(home, ".nv", "ComputeCache"))
 }
 
 func keepEnv(name string) bool {
