@@ -167,6 +167,22 @@ class LivePlayerScreenTest {
     }
 
     @Test @Config(qualifiers = PHONE)
+    fun aChannelWithoutItsSoundSaysSoQuietlyUpright() {
+        show(playing.copy(audioOmitted = true))
+        // A quiet note under the picture, no error picture: the picture plays.
+        compose.onNodeWithTag(LivePlayerKeys.AUDIO_OMITTED, useUnmergedTree = true).assertExists()
+        compose.onNode(hasText(s(R.string.live_player_audioOmitted))).assertExists()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun aChannelWithoutItsSoundSaysSoQuietlyAcross() {
+        show(playing.copy(audioOmitted = true))
+        compose.onNodeWithTag(LivePlayerKeys.AUDIO_OMITTED, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE)
     fun aTranscodeTheServerCannotRunOffersAnotherChannel() {
         error(LiveError.TranscodeOff, R.string.live_errors_otherChannel)
         compose.onNode(hasText(s(R.string.live_errors_transcodeOff))).assertExists()

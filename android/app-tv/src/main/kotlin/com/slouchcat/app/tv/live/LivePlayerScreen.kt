@@ -115,6 +115,7 @@ object LivePlayerKeys {
     const val OTHER = "live-other"
     const val LEAVE = "live-leave"
     const val LIVE = "live-pill"
+    const val AUDIO_OMITTED = "live-audio-omitted"
     fun zap(id: Long) = "live-zap-$id"
 }
 
@@ -153,6 +154,8 @@ fun LivePlayerScreen(
 
     // The banner of the new channel at every switch (`14` 4.10: 5 s).
     LaunchedEffect(channel?.id) { info = true }
+    // The sound needs a transcode the server cannot run: the banner says so once it is known.
+    LaunchedEffect(state.audioOmitted) { if (state.audioOmitted) info = true }
     LaunchedEffect(info, panel) {
         if (!info || panel) return@LaunchedEffect
         delay(LiveRules.BANNER_MS)
@@ -227,7 +230,7 @@ fun LivePlayerScreen(
             ErrorPicture(channel, error, state.retryInSeconds, server, focus, events, onOther = ::openPanel, modifier = Modifier.align(Alignment.Center))
         }
         if (info && error == null && channel != null && !panel) {
-            Banner(channel, server, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
+            Banner(channel, server, state.audioOmitted, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
         }
         if (controls && error == null) {
             Controls(focus, events, onPanel = ::openPanel, onInfo = { info = !info }, modifier = Modifier.align(Alignment.BottomCenter))
@@ -372,9 +375,13 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
     LiveStartingReason.UNKNOWN_DEFAULT_OPEN_API -> null
 }
 
-/** The info banner (`NowNextBanner`, `14` 4.10): number, logo, name, Jetzt and Danach («Keine Programmdaten» in stage 1a). */
+/**
+ * The info banner (`NowNextBanner`, `14` 4.10): number, logo, name, Jetzt and Danach («Keine
+ * Programmdaten» in stage 1a); the quiet notes «Dieser Sender hat keinen Ton.» and, when the sound
+ * needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders braucht eine Umwandlung …».
+ */
 @Composable
-private fun Banner(channel: LiveChannel, server: HttpUrl?, modifier: Modifier) {
+private fun Banner(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -396,6 +403,7 @@ private fun Banner(channel: LiveChannel, server: HttpUrl?, modifier: Modifier) {
             Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
         }
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = TvType.body, color = c.tx2)
+        if (audioOmitted) Text(stringResource(R.string.live_player_audioOmitted), style = TvType.body, color = c.tx2, modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED))
     }
 }
 

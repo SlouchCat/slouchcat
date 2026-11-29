@@ -207,6 +207,21 @@ class LivePlayerScreenTest {
     }
 
     @Test
+    fun aChannelWithoutItsSoundSaysSoInTheBanner() {
+        var state by mutableStateOf(playing)
+        remote.show { LivePlayerScreen(state, ui, null, Events(), autoHide = false, now = { clock }) }
+        compose.onNodeWithTag(LivePlayerKeys.AUDIO_OMITTED, useUnmergedTree = true).assertDoesNotExist()
+        // Known only after the start (a heartbeat): the banner shows the quiet note, no error picture.
+        remote.right()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertDoesNotExist()
+        state = playing.copy(audioOmitted = true)
+        remote.settle()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.live_player_audioOmitted), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = "w1280dp-h720dp-land-television-mdpi")
     fun theControlsOnALargerTv() {
         remote.show { LivePlayerScreen(playing, ui, null, Events(), autoHide = false, now = { clock }) }

@@ -123,6 +123,7 @@ object LivePlayerKeys {
     const val CONTROLS = "live-controls"
     const val PANEL = "live-panel"
     const val LIST = "live-list"
+    const val AUDIO_OMITTED = "live-audio-omitted"
 }
 
 /** Whether TalkBack explores by touch: then the controls never hide. */
@@ -301,6 +302,8 @@ private fun Controls(state: LiveState, events: LivePlayerEvents, across: Boolean
                 state.channel?.let { channel ->
                     Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                     ChannelStateLine(channel)
+                    // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
+                    if (across && state.audioOmitted) AudioOmitted()
                 }
             }
             if (across) SlouchcatIconButton(SlouchcatIcon.List, stringResource(R.string.live_player_channelList), onClick = onPanel)
@@ -538,7 +541,7 @@ private fun Below(
 ) {
     val c = SlouchcatTheme.colors
     LazyColumn(modifier.fillMaxWidth().testTag(LivePlayerKeys.LIST), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item("info") { state.channel?.let { InfoCard(it, server) } }
+        item("info") { state.channel?.let { InfoCard(it, server, state.audioOmitted) } }
         item("head") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 6.dp),
@@ -565,9 +568,13 @@ private fun Below(
     }
 }
 
-/** The card of the channel under the picture (`hp-info`): number, logo, name; «Jetzt» without programme data in stage 1a. */
+/**
+ * The card of the channel under the picture (`hp-info`): number, logo, name; «Jetzt» without
+ * programme data in stage 1a; the quiet notes «Dieser Sender hat keinen Ton.» and, when the sound
+ * needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders braucht eine Umwandlung …».
+ */
 @Composable
-private fun InfoCard(channel: LiveChannel, server: HttpUrl?) {
+private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean) {
     val c = SlouchcatTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -580,7 +587,19 @@ private fun InfoCard(channel: LiveChannel, server: HttpUrl?) {
             ChannelStateLine(channel)
         }
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = SlouchcatType.caption, color = c.tx2)
+        if (audioOmitted) AudioOmitted()
     }
+}
+
+/** «Der Ton dieses Senders braucht eine Umwandlung …»: the picture plays, the sound is left out (no error). */
+@Composable
+private fun AudioOmitted() {
+    Text(
+        stringResource(R.string.live_player_audioOmitted),
+        style = SlouchcatType.caption,
+        color = SlouchcatTheme.colors.tx2,
+        modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED),
+    )
 }
 
 /** Across: the channel list from the right over the picture (`ChannelZapList`, `14` 6.4), the picture plays on. */
