@@ -1,0 +1,344 @@
+import type { Page, Route } from '@playwright/test';
+
+// Stubs of the live TV administration (concept 28, contract 1.46.0) for the admin-live specs: the
+// pages run against Playwright routes until the services are wired to the server (P10a). Every
+// name and host is made up (`.invalid`, `example.*`); nothing here is a real channel or provider.
+
+const NOW = Date.now();
+export const minutesAgo = (minutes: number) => NOW - minutes * 60_000;
+
+export const containmentUnavailable = {
+  state: 'unavailable',
+  reason: 'landlock_missing',
+  consequence: 'original_only',
+} as const;
+
+export function overview(options: { hasSource?: boolean; containment?: object } = {}) {
+  const hasSource = options.hasSource ?? true;
+  return {
+    counts: {
+      sources: hasSource ? 2 : 0,
+      channels: hasSource ? 412 : 0,
+      activeChannels: hasSource ? 398 : 0,
+      ingests: hasSource ? 3 : 0,
+      viewers: hasSource ? 7 : 0,
+      transcodes: hasSource ? 2 : 0,
+      disturbed: hasSource ? 1 : 0,
+    },
+    attention: hasSource
+      ? [
+          {
+            kind: 'channel_disturbed',
+            channelId: 15,
+            channelName: 'Testkanal Info',
+            since: minutesAgo(29),
+          },
+          {
+            kind: 'source_import_failed',
+            sourceId: 2,
+            sourceName: 'Beispielanbieter Xtream',
+            code: 'timeout',
+            since: minutesAgo(200),
+          },
+        ]
+      : [],
+    resources: hasSource
+      ? { cpuPct: 31, ramBytes: 2_100_000_000, ringBytes: 96 * 1024 * 1024 }
+      : {},
+    setup: { hasSource, hasChannels: hasSource, accountsEnabled: hasSource ? 1 : 0 },
+    containment: options.containment ?? { state: 'available' },
+  };
+}
+
+export const config = {
+  reception: {
+    graceSeconds: 30,
+    maxIngests: 8,
+    ringBudgetMb: 512,
+    effectiveRingBudgetMb: 512,
+    maxSessions: 16,
+    transcodeSharePct: 50,
+  },
+  monitoring: { alertAfterMinutes: 10, alertUsedOnly: true },
+};
+
+export const ingests = [
+  {
+    channelId: 1,
+    channelName: 'Testkanal Eins',
+    number: 1,
+    source: { sourceName: 'Kabel Beispiel', rank: 1, site: 'https://iptv.example.invalid' },
+    state: 'running',
+    reasons: ['viewer'],
+    since: minutesAgo(101),
+    viewers: 2,
+    params: {
+      video: { codec: 'h264', width: 1920, height: 1080, fps: 50, interlaced: true },
+      audio: [{ codec: 'aac', channels: 2, language: 'de' }],
+      bitrateKbps: 7400,
+    },
+    transcodes: { direct: 1, transcoded: 1, hardware: 'QSV' },
+    ringBytes: 12_000_000,
+    viewersDetail: [
+      {
+        accountEmail: 'owner@example.test',
+        profileName: 'Anna',
+        deviceName: 'Wohnzimmer',
+        mode: 'original',
+      },
+      { accountEmail: 'gast@example.test', profileName: 'Gast', mode: 'video_transcode' },
+    ],
+  },
+  {
+    channelId: 15,
+    channelName: 'Testkanal Info',
+    number: 15,
+    source: { sourceName: 'Kabel Beispiel', rank: 2, site: 'https://backup.example.invalid:8443' },
+    state: 'reconnecting',
+    attempt: { n: 2, of: 5 },
+    reasons: ['viewer'],
+    since: minutesAgo(5),
+    viewers: 1,
+    error: 'timeout',
+  },
+];
+
+export const sources = [
+  {
+    id: 1,
+    kind: 'm3u_url',
+    name: 'Kabel Beispiel',
+    enabled: true,
+    site: 'https://iptv.example.invalid',
+    hasCredentials: false,
+    headerNames: ['Referer'],
+    hasCustomUserAgent: false,
+    origins: [],
+    newChannelsEnabled: true,
+    takeGroups: true,
+    takeNumbers: true,
+    importState: 'ok',
+    lastImportAt: minutesAgo(60),
+    accessState: 'ok',
+    running: { viewers: 3 },
+    counts: { channels: 412, active: 398, missing: 1, groups: 18, orphans: 41, orphanFavorites: 2 },
+  },
+  {
+    id: 2,
+    kind: 'xtream',
+    name: 'Beispielanbieter Xtream',
+    enabled: true,
+    site: 'http://xtream.example.invalid:8080',
+    hasCredentials: true,
+    headerNames: [],
+    hasCustomUserAgent: false,
+    origins: [],
+    newChannelsEnabled: true,
+    takeGroups: true,
+    takeNumbers: true,
+    importState: 'failed',
+    importError: 'timeout',
+    lastImportAt: minutesAgo(200),
+    accessState: 'ok',
+    runtime: { singleStream: { since: minutesAgo(10), until: minutesAgo(-20) } },
+    counts: { channels: 120, active: 120, missing: 0, groups: 4, orphans: 120, orphanFavorites: 0 },
+  },
+];
+
+export const imports = [
+  {
+    id: 9,
+    trigger: 'manual',
+    outcome: 'ok',
+    startedAt: minutesAgo(60),
+    finishedAt: minutesAgo(59),
+    counts: { new: 3, changed: 12, missing: 1, duplicates: 2, faulty: 4, unchanged: 396 },
+  },
+];
+
+export const importItems: Record<string, object[]> = {
+  new: [
+    { seq: 1, kind: 'new', entryName: 'Neuer Kanal A' },
+    { seq: 2, kind: 'new', entryName: 'Neuer Kanal B' },
+    { seq: 3, kind: 'new', entryName: 'Neuer Kanal C' },
+  ],
+  changed: [
+    {
+      seq: 4,
+      kind: 'changed',
+      entryName: 'Testkanal Eins HD',
+      changes: ['name_changed'],
+      kept: ['own_name'],
+    },
+  ],
+  missing: [{ seq: 5, kind: 'missing', channelId: 77, entryName: 'Alter Kanal', favorites: 2 }],
+  duplicate: [],
+  faulty: [{ seq: 6, kind: 'faulty', line: 1204, reason: 'url_missing' }],
+};
+
+/** One row of the channel table; `id` 1 … `total`. */
+export function channelRow(id: number) {
+  return {
+    id,
+    number: id,
+    name: `Testkanal ${id}`,
+    groupNames: ['Beispielgruppe'],
+    country: 'CH',
+    language: 'de',
+    categories: ['general'],
+    streamCount: id === 1 ? 2 : 1,
+    activeSourceName: 'Kabel Beispiel',
+    enabled: true,
+    status: id === 15 ? 'disturbed' : 'available',
+    ...(id === 15 ? { statusSince: minutesAgo(29) } : {}),
+    logo: { url: `/api/v1/live/channels/${id}/logo/w256` },
+  };
+}
+
+export function channel(id: number, running = 0) {
+  return {
+    ...channelRow(id),
+    favorite: false,
+    state: 'ok',
+    locks: [],
+    running: { viewers: running },
+    streams: [
+      {
+        id: 101,
+        rank: 1,
+        sourceId: 1,
+        sourceName: 'Kabel Beispiel',
+        site: 'https://iptv.example.invalid',
+        scheme: 'https',
+        format: 'ts',
+        state: 'ok',
+      },
+      {
+        id: 102,
+        rank: 2,
+        sourceId: 2,
+        sourceName: 'Beispielanbieter Xtream',
+        site: 'http://xtream.example.invalid:8080',
+        scheme: 'http',
+        format: 'hls',
+        state: 'unknown',
+      },
+    ],
+    technical: {
+      video: { codec: 'h264', width: 1920, height: 1080, fps: 25 },
+      audio: [{ codec: 'aac', channels: 2, language: 'de' }],
+      bitrateKbps: 8100,
+    },
+    availability: { outages7d: 2, reconnects7d: 5 },
+    usage: { favorites: 12 },
+  };
+}
+
+export const diagnostics = {
+  now: [
+    {
+      channelId: 15,
+      name: 'Testkanal Info',
+      kind: 'unreachable',
+      since: minutesAgo(29),
+      nextAttempt: minutesAgo(-2),
+    },
+    { channelId: 17, name: 'Testkanal Drei', kind: 'no_audio', since: minutesAgo(11) },
+  ],
+  sources: [
+    {
+      sourceId: 2,
+      name: 'Beispielanbieter Xtream',
+      accessState: 'ok',
+      runtime: {
+        precautionResting: { since: minutesAgo(30), until: minutesAgo(-20), pattern: 'rejection' },
+      },
+    },
+  ],
+  days7: {
+    outages: 14,
+    reconnects: 38,
+    heat: Array.from({ length: 7 }, (_, day) =>
+      Array.from({ length: 24 }, (_, hour) => (day + hour) % 3),
+    ),
+  },
+  perChannel: [
+    { channelId: 15, name: 'Testkanal Info', outages7d: 6, reconnects7d: 12, lastError: 'timeout' },
+  ],
+};
+
+export const events = {
+  items: [
+    {
+      id: 3,
+      at: minutesAgo(28),
+      kind: 'reconnect',
+      channelId: 15,
+      channelName: 'Testkanal Info',
+      host: 'iptv.example.invalid',
+    },
+    {
+      id: 2,
+      at: minutesAgo(29),
+      kind: 'disturbed',
+      channelId: 15,
+      channelName: 'Testkanal Info',
+      code: 'timeout',
+    },
+    {
+      id: 1,
+      at: minutesAgo(200),
+      kind: 'import_failed',
+      sourceId: 2,
+      sourceName: 'Beispielanbieter Xtream',
+      code: 'timeout',
+    },
+  ],
+  total: 3,
+  offset: 0,
+};
+
+/** What a stub saw: method, path with query, and the JSON body. */
+export interface Call {
+  method: string;
+  url: string;
+  body: unknown;
+}
+
+/**
+ * Routes every `/api/v1/admin/live/**` request to `handler`; what it does not answer is a 404
+ * problem, so a page that asks for something unexpected shows it. The calls are recorded.
+ */
+export async function stubLive(
+  page: Page,
+  handler: (method: string, path: string, url: URL, route: Route) => unknown,
+): Promise<Call[]> {
+  const calls: Call[] = [];
+  await page.route('**/api/v1/admin/live/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api\/v1\/admin\/live/, '');
+    let body: unknown = null;
+    try {
+      body = request.postDataJSON();
+    } catch {
+      body = null;
+    }
+    calls.push({ method: request.method(), url: `${path}${url.search}`, body });
+    const answer = await handler(request.method(), path, url, route);
+    if (answer === undefined) {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/problem+json',
+        json: { type: 'about:blank', title: 'not found', status: 404, code: 'live_not_found' },
+      });
+    } else if (answer !== 'handled') {
+      await route.fulfill(
+        typeof answer === 'number' ? { status: answer } : { json: answer as object },
+      );
+    }
+  });
+  // Logos of the stub channels answer 404: the initials show.
+  await page.route('**/api/v1/live/channels/*/logo/**', (route) => route.fulfill({ status: 404 }));
+  return calls;
+}

@@ -1,0 +1,48 @@
+import type { components } from '@slouchcat/api-client';
+
+// The schemas of live TV in the administration (contract 1.46.0), named once for the pages.
+type Schemas = components['schemas'];
+
+export type LiveOverview = Schemas['LiveOverview'];
+export type LiveAttention = Schemas['LiveAttention'];
+export type LiveContainmentState = Schemas['LiveContainmentState'];
+export type LiveIngest = Schemas['LiveIngest'];
+export type LiveIngestState = Schemas['LiveIngestState'];
+export type LiveHoldReason = Schemas['LiveHoldReason'];
+export type LiveIngestViewer = Schemas['LiveIngestViewer'];
+export type LiveStreamParams = Schemas['LiveStreamParams'];
+export type LiveDiagnostics = Schemas['LiveDiagnostics'];
+export type LiveDisturbance = Schemas['LiveDisturbance'];
+export type LiveSourceDiagnosis = Schemas['LiveSourceDiagnosis'];
+export type LiveSourceRuntime = Schemas['LiveSourceRuntime'];
+export type LiveEvent = Schemas['LiveEvent'];
+export type LiveEventPage = Schemas['LiveEventPage'];
+export type LiveSource = Schemas['LiveSource'];
+export type LiveSourceKind = Schemas['LiveSourceKind'];
+export type LiveSourceWrite = Schemas['LiveSourceWrite'];
+export type LiveSourceTest = Schemas['LiveSourceTest'];
+export type LiveSourceTestRequest = Schemas['LiveSourceTestRequest'];
+export type LiveImport = Schemas['LiveImport'];
+export type LiveImportItem = Schemas['LiveImportItem'];
+export type LiveImportItemKind = Schemas['LiveImportItemKind'];
+export type LiveImportItemPage = Schemas['LiveImportItemPage'];
+export type LiveUpload = Schemas['LiveUpload'];
+export type AdminLiveChannelRow = Schemas['AdminLiveChannelRow'];
+export type AdminLiveChannelPage = Schemas['AdminLiveChannelPage'];
+export type AdminLiveChannel = Schemas['AdminLiveChannel'];
+export type AdminLiveChannelStatus = Schemas['AdminLiveChannelStatus'];
+export type AdminLiveStream = Schemas['AdminLiveStream'];
+export type LiveChannelUpdate = Schemas['LiveChannelUpdate'];
+export type LiveStreamTest = Schemas['LiveStreamTest'];
+export type LiveCategory = Schemas['LiveCategory'];
+export type DashboardLive = Schemas['DashboardLive'];
+
+/** One tile of a StatusStrip as the pages build it. */
+export interface StripTile {
+  key: string;
+  label: string;
+  value: string;
+  note?: string;
+  tone?: 'neutral' | 'success' | 'warning' | 'danger';
+  href?: string;
+}

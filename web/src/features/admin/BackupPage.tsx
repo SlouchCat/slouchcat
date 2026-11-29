@@ -29,6 +29,7 @@ import { backupColumns } from './backup/columns';
 import { CreateTab, type CreateMode } from './backup/CreateTab';
 import { PassphraseDialog } from './backup/PassphraseDialog';
 import { UploadTab } from './backup/UploadTab';
+import { LiveBackupNote } from './live/LiveBackupNote';
 import { backupsQuery } from './queries';
 import { reloadToLogin } from './restart';
 import { RestartPanel } from './RestartPanel';
@@ -403,6 +404,7 @@ function BackupContent() {
           }}
         />
       )}
+      {!restart && <LiveBackupNote />}
       {confirmation && (
         <ConfirmDialog
           isOpen={confirmOpen}

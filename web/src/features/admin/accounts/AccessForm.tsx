@@ -39,6 +39,8 @@ export interface AccessDraft {
   canRequest: boolean;
   /** The wish limit; absent while the server names none (Seerr not set up). */
   wishLimit?: WishLimitDraft;
+  /** «Live-TV» (concept 28, LA-22): the cap of all the account's profiles. */
+  liveTv: boolean;
 }
 
 export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
@@ -47,6 +49,7 @@ export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
   ids: account.libraryIds.map(String).sort(),
   limits: limitValues(account.limits),
   canRequest: account.canRequest ?? false,
+  liveTv: account.live?.tv ?? false,
   ...(account.wishLimit
     ? { wishLimit: wishLimitDraftOf(account.wishLimit, account.wishLimit.effective) }
     : {}),
@@ -160,6 +163,8 @@ export function AccessForm({
         ...(!requestLocked && value.canRequest !== stored.canRequest
           ? { canRequest: value.canRequest }
           : {}),
+        // Only a change: taking «Live-TV» away ends the live sessions of its profiles.
+        ...(value.liveTv !== stored.liveTv ? { live: { tv: value.liveTv } } : {}),
       },
       sent: value,
     });
@@ -253,6 +258,11 @@ export function AccessForm({
               />
             )}
           </fieldset>
+          <LiveFields
+            value={value.liveTv}
+            stored={stored.liveTv}
+            onChange={(liveTv) => set({ liveTv })}
+          />
           <div className={styles.formActions}>
             {dirty && (
               <AriaButton
@@ -275,5 +285,42 @@ export function AccessForm({
         </div>
       </Form>
     </section>
+  );
+}
+
+/**
+ * The block «Live-TV» of an account or an invitation (concept 28, LA-22, stage 1a): the switch
+ * that caps every profile; the primary profile decides for its profiles. Taking it away says what
+ * ends (E-28-41 (a)). Timeshift and recordings come with their stages.
+ */
+export function LiveFields({
+  value,
+  stored,
+  onChange,
+}: {
+  value: boolean;
+  /** What the server holds; absent for a new invitation. */
+  stored?: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className={styles.fieldset}>
+      <legend>{t('admin.accounts.live.title')}</legend>
+      <Switch name="liveTv" isSelected={value} onChange={onChange}>
+        {t('admin.accounts.live.switch')}
+      </Switch>
+      <Text tone="secondary" variant="caption">
+        {t('admin.accounts.live.help')}
+      </Text>
+      {stored === true && !value && (
+        <Notice tone="warning" live={false}>
+          {t('admin.accounts.live.revoke')}
+        </Notice>
+      )}
+      <Text tone="secondary" variant="caption">
+        {t('admin.accounts.live.noAgeCheck')}
+      </Text>
+    </fieldset>
   );
 }

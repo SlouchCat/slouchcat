@@ -151,5 +151,30 @@ export const LogoWithoutImage: Story = {
   },
 };
 
+/**
+ * A live TV viewer (concept 28, LA-21): the channel's logo, or its initials without one, the kind
+ * «Live-TV» in its own accent and «Live» instead of a position.
+ */
+export const Live: Story = {
+  args: {
+    label: 'Anna: 2 Testkanal Zwei',
+    title: '2 Testkanal Zwei',
+    kind: 'live',
+    kindLabel: 'Live-TV',
+    image: { form: 'logo' },
+    mode: 'Direct',
+    modeTone: 'success',
+    profile: 'Anna',
+    account: 'anna@example.ch',
+    facts: [
+      { key: 'device', label: 'Gerät', value: 'Wohnzimmer-TV', icon: 'monitor' },
+      { key: 'quality', label: 'Qualität', value: '1080p · 7,4 Mbit/s', icon: 'tv' },
+    ],
+    progress: undefined,
+    progressLabel: 'Fortschritt 2 Testkanal Zwei',
+    position: 'Live',
+  },
+};
+
 /** In the administration's compact density (ADR 0020): the action is a compact button. */
 export const Compact: Story = { globals: { density: 'compact' } };

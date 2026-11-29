@@ -14,7 +14,10 @@ import { firstOpenStep, setupPath, setupProgressQuery, stepState } from '../setu
 import { serviceHref } from './integrations/services';
 import { formatSeconds, typeName } from './jobsFormat';
 import { DASHBOARD_POLL_MS, dashboardQuery, systemQuery } from './queries';
-import { adminAreaIcons, adminAreas, firstSectionOf, sectionsOf } from './sections';
+import { liveHints } from './live/attention';
+import { LiveCard } from './live/LiveCard';
+import { LIVE_POLL_MS, liveOverviewQuery } from './live/queries';
+import { adminAreaIcons, firstSectionOf, sectionsOf, shownAreas } from './sections';
 import {
   ActivityCard,
   HintList,
@@ -31,6 +34,9 @@ import styles from './AdminHomePage.module.css';
 
 // The sentence of an activity entry lives with the other shared parts; the tests read it here.
 export { activitySentence } from './server/parts';
+
+/** Live TV's cases on the overview at most; the rest behind «Alle in Live-TV» (LA-20). */
+const LIVE_HINTS = 3;
 
 /** The share of a path that is used, in percent. */
 const usedPercent = (info: StorageInfo) =>
@@ -175,9 +181,10 @@ function ActiveCard({ data }: { data: Dashboard }) {
                         ? [streamMode(t, stream), stream.quality].join(t('format.separator'))
                         : streamMode(t, stream)
                     }
-                    progress={progress.percent}
+                    progress={stream.kind === 'live' ? 100 : progress.percent}
                     progressLabel={t('admin.home.streams.progress', { title: stream.itemTitle })}
-                    progressText={progress.text}
+                    // A live session has no length: «Live» instead of a position (LA-20).
+                    progressText={stream.kind === 'live' ? t('admin.streams.live') : progress.text}
                   />
                 </li>
               );
@@ -189,8 +196,11 @@ function ActiveCard({ data }: { data: Dashboard }) {
   );
 }
 
-/** «Direkt zu deinen Aufgaben»: one link per area to its first page, its pages named below. */
-function QuickLinks() {
+/**
+ * «Direkt zu deinen Aufgaben»: one link per area to its first page, its pages named below. Without
+ * a source of live TV its area is only the entry «Live-TV einrichten» (concept 28, E-28-15 (C)).
+ */
+function QuickLinks({ live }: { live: boolean }) {
   const { t } = useTranslation();
   return (
     <section aria-labelledby="admin-quick" className={styles.section}>
@@ -198,16 +208,25 @@ function QuickLinks() {
         {t('admin.home.quick.title')}
       </h2>
       <ul className={styles.quick}>
-        {adminAreas.map((area) => (
+        {shownAreas(true).map((area) => (
           <li key={area}>
-            <LinkCard
-              href={firstSectionOf(area).href}
-              title={t(`admin.nav.areas.${area}`)}
-              description={sectionsOf(area)
-                .map((section) => t(`admin.sections.${section.key}.title`))
-                .join(t('format.listSeparator'))}
-              icon={adminAreaIcons[area]}
-            />
+            {area === 'livetv' && !live ? (
+              <LinkCard
+                href={paths.adminLive}
+                title={t('admin.live.setup.title')}
+                description={t('admin.home.liveSetup')}
+                icon={adminAreaIcons.livetv}
+              />
+            ) : (
+              <LinkCard
+                href={firstSectionOf(area).href}
+                title={t(`admin.nav.areas.${area}`)}
+                description={sectionsOf(area)
+                  .map((section) => t(`admin.sections.${section.key}.title`))
+                  .join(t('format.listSeparator'))}
+                icon={adminAreaIcons[area]}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -313,7 +332,31 @@ function Overview({
   system: SystemInfo | undefined;
 }) {
   const { t, i18n } = useTranslation();
-  const hints = useHints(data, system);
+  const locale = intlLocale(i18n.language);
+  // Live TV's cases join «Braucht Aufmerksamkeit», at most three with the way to all (LA-20).
+  const live = useQuery({
+    ...liveOverviewQuery,
+    enabled: data.live !== undefined,
+    refetchInterval: LIVE_POLL_MS,
+  });
+  const liveAttention = live.data
+    ? liveHints(t, live.data.attention, live.dataUpdatedAt, locale)
+    : [];
+  const hints = [
+    ...useHints(data, system),
+    ...liveAttention.slice(0, LIVE_HINTS),
+    ...(liveAttention.length > LIVE_HINTS
+      ? [
+          {
+            key: 'live-all',
+            place: 'overview' as const,
+            tone: 'warning' as const,
+            title: t('admin.home.liveMore', { count: liveAttention.length - LIVE_HINTS }),
+            action: <TextLink href={paths.adminLive}>{t('admin.live.attention.all')}</TextLink>,
+          },
+        ]
+      : []),
+  ];
   const attention = useRef<HTMLDivElement>(null);
   const title = t('admin.home.attention.title');
   return (
@@ -349,7 +392,7 @@ function Overview({
           <DashCard
             icon="warning"
             title={title}
-            count={new Intl.NumberFormat(intlLocale(i18n.language)).format(hints.length)}
+            count={new Intl.NumberFormat(locale).format(hints.length)}
             countLabel={t('admin.home.hints.count', { count: hints.length })}
             countLive
           >
@@ -363,8 +406,9 @@ function Overview({
           </DashCard>
         </div>
         <ActiveCard data={data} />
+        {data.live && <LiveCard live={data.live} overview={live.data} />}
       </div>
-      <QuickLinks />
+      <QuickLinks live={data.live !== undefined} />
       <ServerSummary data={data} now={now} system={system} />
     </>
   );

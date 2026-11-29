@@ -1,0 +1,224 @@
+import { queryOptions } from '@tanstack/react-query';
+import { api, request } from '@/api/client';
+import type { PagedSource } from '@/lib/pagedList';
+import type {
+  AdminLiveChannel,
+  AdminLiveChannelPage,
+  AdminLiveChannelRow,
+  AdminLiveChannelStatus,
+  LiveCategory,
+  LiveChannelUpdate,
+  LiveImportItemKind,
+  LiveSourceTestRequest,
+  LiveSourceWrite,
+} from './types';
+
+/**
+ * The live values of LA-01, LA-12 and LA-13 load every 5 s, like the streams page, and wait while
+ * a dialog is open (15 section 2).
+ */
+export const LIVE_POLL_MS = 5000;
+
+/** Every query of live TV in the administration starts with this key. */
+export const liveAdminKeys = {
+  all: ['admin', 'live'] as const,
+  overview: ['admin', 'live', 'overview'] as const,
+  ingests: ['admin', 'live', 'ingests'] as const,
+  diagnostics: ['admin', 'live', 'diagnostics'] as const,
+  sources: ['admin', 'live', 'sources'] as const,
+  channels: ['admin', 'live', 'channels'] as const,
+};
+
+export const liveOverviewQuery = queryOptions({
+  queryKey: liveAdminKeys.overview,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/overview', { signal })),
+});
+
+export const liveIngestsQuery = queryOptions({
+  queryKey: liveAdminKeys.ingests,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/ingests', { signal })),
+});
+
+export const liveDiagnosticsQuery = queryOptions({
+  queryKey: liveAdminKeys.diagnostics,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/diagnostics', { signal })),
+});
+
+export const liveConfigQuery = queryOptions({
+  queryKey: [...liveAdminKeys.all, 'config'] as const,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/config', { signal })),
+});
+
+/** The filter of the log (LA-13): a channel, a kind, the last so many entries. */
+export interface LiveEventFilter {
+  channelId?: number;
+  sourceId?: number;
+  kind?: string[];
+  limit?: number;
+}
+
+export const liveEventsQuery = (filter: LiveEventFilter) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.diagnostics, 'events', filter] as const,
+    queryFn: ({ signal }) =>
+      request(api.GET('/admin/live/events', { params: { query: filter }, signal })),
+  });
+
+export const liveSourcesQuery = queryOptions({
+  queryKey: liveAdminKeys.sources,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/sources', { signal })),
+});
+
+export const liveSourceQuery = (sourceId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.sources, sourceId] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/sources/{sourceId}', { params: { path: { sourceId } }, signal }),
+      ),
+  });
+
+export const liveSourceImportsQuery = (sourceId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.sources, sourceId, 'imports'] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/sources/{sourceId}/imports', {
+          params: { path: { sourceId } },
+          signal,
+        }),
+      ),
+  });
+
+export const liveImportQuery = (importId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.all, 'import', importId] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/imports/{importId}', { params: { path: { importId } }, signal }),
+      ),
+  });
+
+/** The entries of one group of an import run (LA-04), at most 500 at once. */
+export const IMPORT_ITEMS_LIMIT = 500;
+
+export const liveImportItemsQuery = (importId: number, kind: LiveImportItemKind) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.all, 'import', importId, 'items', kind] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/imports/{importId}/items', {
+          params: { path: { importId }, query: { kind: [kind], limit: IMPORT_ITEMS_LIMIT } },
+          signal,
+        }),
+      ),
+  });
+
+export const createLiveSource = (body: LiveSourceWrite) =>
+  request(api.POST('/admin/live/sources', { body }));
+
+/** `confirm` is the number of running viewers the question named (409 when it changed). */
+export const updateLiveSource = (sourceId: number, body: LiveSourceWrite, confirm?: number) =>
+  request(
+    api.PATCH('/admin/live/sources/{sourceId}', {
+      params: { path: { sourceId }, query: confirm === undefined ? {} : { confirm } },
+      body,
+    }),
+  );
+
+export const deleteLiveSource = (sourceId: number, orphans: 'keep' | 'delete', confirm: number) =>
+  request(
+    api.DELETE('/admin/live/sources/{sourceId}', {
+      params: { path: { sourceId }, query: { orphans, confirm } },
+    }),
+  );
+
+export const testLiveSource = (body: LiveSourceTestRequest) =>
+  request(api.POST('/admin/live/source-tests', { body }));
+
+export const refreshLiveSource = (sourceId: number) =>
+  request(api.POST('/admin/live/sources/{sourceId}/refresh', { params: { path: { sourceId } } }));
+
+/** Uploads an M3U file (at most 200 MiB, `04` 14.9) as the raw body; the server keeps it 1 hour. */
+export const LIVE_UPLOAD_MAX_BYTES = 200 * 1024 * 1024;
+
+export const uploadLiveFile = (file: File) =>
+  request(
+    api.PUT('/admin/live/uploads/{kind}', {
+      params: { path: { kind: 'm3u' } },
+      // openapi-fetch sends a Blob as it is; its type knows the binary body only as a string.
+      body: file as unknown as string,
+      bodySerializer: (body: unknown) => body as Blob,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  );
+
+/** The filter of the channel table (LA-05) as the operation takes it. */
+export interface LiveChannelFilter {
+  q?: string;
+  status?: AdminLiveChannelStatus[];
+  source?: number[];
+  group?: string;
+  country?: string[];
+  language?: string[];
+  category?: LiveCategory[];
+  sort?: 'number' | 'name' | 'status';
+}
+
+/** Every channel of the filter, read page by page as the virtual table scrolls (10'000 rows). */
+export const liveChannelsSource = (
+  filter: LiveChannelFilter,
+): PagedSource<AdminLiveChannelPage, AdminLiveChannelRow> => ({
+  key: [...liveAdminKeys.channels, 'list', filter],
+  fetch: (offset, limit, signal) =>
+    request(
+      api.GET('/admin/live/channels', {
+        params: { query: { ...filter, offset, limit } },
+        signal,
+      }),
+    ),
+  items: (page) => page.items,
+  total: (page) => page.total,
+  id: (channel) => channel.id,
+});
+
+export const liveChannelQuery = (channelId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.channels, channelId] as const,
+    queryFn: ({ signal }): Promise<AdminLiveChannel> =>
+      request(
+        api.GET('/admin/live/channels/{channelId}', { params: { path: { channelId } }, signal }),
+      ),
+  });
+
+export const updateLiveChannel = (channelId: number, body: LiveChannelUpdate) =>
+  request(api.PATCH('/admin/live/channels/{channelId}', { params: { path: { channelId } }, body }));
+
+export const deleteLiveChannel = (channelId: number) =>
+  request(api.DELETE('/admin/live/channels/{channelId}', { params: { path: { channelId } } }));
+
+export const endLiveChannelNow = (channelId: number, confirm: number) =>
+  request(
+    api.POST('/admin/live/channels/{channelId}/end-now', {
+      params: { path: { channelId }, query: { confirm } },
+    }),
+  );
+
+export const setLiveChannelStreams = (channelId: number, streamIds: number[]) =>
+  request(
+    api.PUT('/admin/live/channels/{channelId}/streams', {
+      params: { path: { channelId } },
+      body: { streamIds },
+    }),
+  );
+
+export const testLiveChannelStream = (streamId: number) =>
+  request(api.POST('/admin/live/streams/{streamId}/test', { params: { path: { streamId } } }));
+
+export const reconnectLiveIngest = (channelId: number) =>
+  request(
+    api.POST('/admin/live/ingests/{channelId}/reconnect', { params: { path: { channelId } } }),
+  );
+
+export const stopLiveIngest = (channelId: number) =>
+  request(api.DELETE('/admin/live/ingests/{channelId}', { params: { path: { channelId } } }));

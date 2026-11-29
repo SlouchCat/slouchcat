@@ -1,0 +1,388 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { paths } from '@/app/paths';
+import { intlLocale } from '@/i18n';
+import { ButtonLink, Chip, FactList, Notice, Skeleton, StatusDot, Text, TextLink } from '@/ui';
+import {
+  ActionMenu,
+  AdminPage,
+  AriaButton,
+  DataTable,
+  StatusRegion,
+  afterDialogsClosed,
+  focusTitleIfLost,
+  useStatusMessage,
+  type DataColumn,
+} from '@/ui/aria';
+import { AdminOnly } from './AdminOnly';
+import { clockText, codeText, liveProblem, siteText } from './format';
+import {
+  liveAdminKeys,
+  liveSourceImportsQuery,
+  liveSourcesQuery,
+  refreshLiveSource,
+  testLiveSource,
+} from './queries';
+import { RemoveSourceDialog } from './RemoveSourceDialog';
+import { Responsibility } from './Responsibility';
+import { SourceTestResult } from './TestResult';
+import type { LiveSource, LiveSourceTest } from './types';
+import { useNow } from './useNow';
+import styles from './Live.module.css';
+
+const route = getRouteApi('/_authed/_active/_chrome/admin/live/sources');
+
+/** While an import of a source runs, the list asks again this often for its progress. */
+const IMPORT_POLL_MS = 2000;
+
+/** LA-02, the sources (concept 28, 15 section 3.2, stage 1a). */
+export function LiveSourcesPage() {
+  const { t } = useTranslation();
+  return (
+    <AdminOnly title={t('admin.live.sources.title')}>
+      <SourcesContent />
+    </AdminOnly>
+  );
+}
+
+function SourcesContent() {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const search = route.useSearch();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [message, setMessage] = useStatusMessage();
+  const sources = useQuery({
+    ...liveSourcesQuery,
+    refetchInterval: (query) =>
+      query.state.data?.some((source) => source.importState === 'running') ? IMPORT_POLL_MS : false,
+  });
+  // A source that was just added or that a link names stands open (eben Angelegtes ist offen).
+  const [open, setOpen] = useState<ReadonlySet<string>>(
+    () => new Set(search.open === undefined ? [] : [String(search.open)]),
+  );
+
+  const [tested, setTested] = useState<{ source: LiveSource; result: LiveSourceTest } | null>(null);
+  const test = useMutation({
+    mutationFn: (source: LiveSource) => testLiveSource({ sourceId: source.id }),
+    onSuccess: (result, source) => setTested({ source, result }),
+  });
+  const refresh = useMutation({
+    mutationFn: (source: LiveSource) => refreshLiveSource(source.id),
+    onSuccess: async (_job, source) => {
+      setMessage(t('admin.live.sources.refreshing', { name: source.name }));
+      await queryClient.invalidateQueries({ queryKey: liveAdminKeys.sources });
+    },
+  });
+
+  const [removing, setRemoving] = useState<LiveSource | null>(null);
+  const failure = test.error ?? refresh.error;
+
+  const onMenu = (source: LiveSource, id: string) => {
+    if (id === 'edit') void navigate({ to: paths.adminLiveSource(source.id) });
+    if (id === 'remove') setRemoving(source);
+  };
+
+  const columns: DataColumn<LiveSource>[] = [
+    {
+      key: 'name',
+      header: t('admin.live.sources.columns.name'),
+      rowHeader: true,
+      cell: (source) => source.name,
+    },
+    {
+      key: 'kind',
+      header: t('admin.live.sources.columns.kind'),
+      cell: (source) => t(`admin.live.sources.kind.${source.kind}`),
+    },
+    {
+      key: 'channels',
+      header: t('admin.live.sources.columns.channels'),
+      cell: (source) =>
+        t('admin.live.sources.channelsValue', {
+          active: number.format(source.counts.active),
+          total: number.format(source.counts.channels),
+        }),
+    },
+    {
+      key: 'import',
+      header: t('admin.live.sources.columns.import'),
+      cell: (source) => <ImportState source={source} />,
+    },
+    {
+      key: 'next',
+      header: t('admin.live.sources.columns.next'),
+      // An automatic refresh comes with stage 1b; until then only by hand.
+      cell: () => t('admin.live.sources.byHand'),
+    },
+    {
+      key: 'actions',
+      header: t('admin.live.sources.columns.actions'),
+      hideHeader: true,
+      align: 'end',
+      cell: (source) => (
+        <span className={styles.actions}>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            icon="refresh"
+            isDisabled={source.importState === 'running' || source.kind === 'single'}
+            aria-label={t('admin.live.sources.refreshLabel', { name: source.name })}
+            onPress={() => refresh.mutate(source)}
+          >
+            {t('admin.live.sources.refresh')}
+          </AriaButton>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            isPending={test.isPending && test.variables?.id === source.id}
+            aria-label={t('admin.live.sources.testLabel', { name: source.name })}
+            onPress={() => test.mutate(source)}
+          >
+            {t('admin.live.sources.test')}
+          </AriaButton>
+          <ActionMenu
+            rowName={source.name}
+            items={[
+              { id: 'edit', label: t('admin.live.sources.edit'), icon: 'pen' },
+              { id: 'remove', label: t('admin.live.sources.remove'), icon: 'trash', danger: true },
+            ]}
+            onAction={(id) => onMenu(source, id)}
+          />
+        </span>
+      ),
+    },
+  ];
+
+  const list = sources.data ?? [];
+  const failed = list.filter((source) => source.importState === 'failed');
+
+  return (
+    <AdminPage
+      title={t('admin.live.sources.title')}
+      help={t('admin.live.sources.intro')}
+      titleRef={titleRef}
+      actions={
+        <ButtonLink href={paths.adminLiveSourceNew} variant="primary" icon="plus">
+          {t('admin.live.sources.add')}
+        </ButtonLink>
+      }
+    >
+      <div className={styles.page}>
+        <StatusRegion message={message} />
+        <Responsibility texts={['v1', 'v2']} />
+        {failed.map((source) => (
+          <Notice
+            key={source.id}
+            tone="warning"
+            live={false}
+            title={t('admin.live.sources.failedTitle', {
+              name: source.name,
+              reason: codeText(t, source.importError),
+            })}
+            actions={
+              <TextLink href={`${paths.adminLiveSources}?open=${source.id}`}>
+                {t('admin.live.sources.lastRuns')}
+              </TextLink>
+            }
+          >
+            {t('admin.live.sources.failedBody')}
+          </Notice>
+        ))}
+        {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
+        {tested && (
+          <SourceTestResult
+            result={tested.result}
+            title={t('admin.live.sources.testOf', { name: tested.source.name })}
+          />
+        )}
+        {sources.isError && (
+          <Notice
+            tone="danger"
+            title={liveProblem(t, sources.error)}
+            actions={
+              <AriaButton icon="refresh" onPress={() => void sources.refetch()}>
+                {t('common.retry')}
+              </AriaButton>
+            }
+          />
+        )}
+        {sources.isPending ? (
+          <Skeleton shape="block" />
+        ) : list.length === 0 && !sources.isError ? (
+          <div className={styles.stack}>
+            <Text tone="secondary">{t('admin.live.sources.empty')}</Text>
+            <span>
+              <ButtonLink href={paths.adminLiveSourceNew} variant="secondary" icon="plus">
+                {t('admin.live.sources.add')}
+              </ButtonLink>
+            </span>
+          </div>
+        ) : (
+          <DataTable
+            caption={t('admin.live.sources.caption')}
+            columns={columns}
+            rows={list}
+            rowKey={(source) => String(source.id)}
+            expand={{
+              render: (source) => <SourceDetails source={source} />,
+              expandedKeys: open,
+              onExpandedChange: (key, expanded) =>
+                setOpen((was) => {
+                  const next = new Set(was);
+                  if (expanded) next.add(key);
+                  else next.delete(key);
+                  return next;
+                }),
+            }}
+          />
+        )}
+      </div>
+      <RemoveSourceDialog
+        source={removing}
+        onClose={() => {
+          setRemoving(null);
+          void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
+        }}
+        onRemoved={async (source) => {
+          setMessage(t('admin.live.sources.removed', { name: source.name }));
+          await afterDialogsClosed();
+          titleRef.current?.focus();
+        }}
+      />
+    </AdminPage>
+  );
+}
+
+/** «heute 06:00 · in Ordnung» or «fehlgeschlagen» with its dot; the progress while it runs. */
+function ImportState({ source }: { source: LiveSource }) {
+  const { t, i18n } = useTranslation();
+  const now = useNow();
+  const locale = intlLocale(i18n.language);
+  const number = new Intl.NumberFormat(locale);
+  if (source.importState === 'running') {
+    return (
+      <span className={styles.state}>
+        <StatusDot state="active" />
+        {source.progress && source.progress.total > 0
+          ? t('admin.live.sources.progress', {
+              done: number.format(source.progress.done),
+              total: number.format(source.progress.total),
+            })
+          : t('admin.live.sources.importState.running')}
+      </span>
+    );
+  }
+  if (source.importState === 'never') return <>{t('admin.live.sources.importState.never')}</>;
+  const tone = source.importState === 'failed' ? 'danger' : 'success';
+  return (
+    <span className={styles.nameText}>
+      <span className={styles.state}>
+        <StatusDot state={tone} />
+        {[
+          source.lastImportAt === undefined
+            ? undefined
+            : clockText(source.lastImportAt, now, locale),
+          t(`admin.live.sources.importState.${source.importState}`),
+        ]
+          .filter(Boolean)
+          .join(t('format.separator'))}
+      </span>
+      {source.runtime?.singleStream && (
+        <span className={styles.badges}>
+          <Chip tone="warning">{t('admin.live.sources.singleStream')}</Chip>
+        </span>
+      )}
+      {source.accessState === 'check' && (
+        <span className={styles.badges}>
+          <Chip tone="danger">{t('admin.live.sources.accessCheck')}</Chip>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The fold-out of a source: scheme, host and port of its address, what an import takes over,
+ * its groups, missing channels, and the last five runs with the way to their result (LA-04).
+ */
+function SourceDetails({ source }: { source: LiveSource }) {
+  const { t, i18n } = useTranslation();
+  const now = useNow();
+  const locale = intlLocale(i18n.language);
+  const number = new Intl.NumberFormat(locale);
+  const runs = useQuery(liveSourceImportsQuery(source.id));
+  const onOff = (value: boolean) => t(value ? 'admin.live.on' : 'admin.live.off');
+  return (
+    <div className={styles.stack}>
+      <FactList
+        facts={[
+          [
+            t('admin.live.sources.details.site'),
+            source.kind === 'm3u_file'
+              ? t('admin.live.sources.details.file')
+              : (siteText(t, source.site) ?? '–'),
+          ],
+          [
+            t('admin.live.sources.details.access'),
+            t(source.hasCredentials ? 'admin.live.secret.set' : 'admin.live.secret.notSet'),
+          ],
+          [t('admin.live.sources.details.newChannels'), onOff(source.newChannelsEnabled)],
+          [t('admin.live.sources.details.groups'), number.format(source.counts.groups)],
+          [t('admin.live.sources.details.missing'), number.format(source.counts.missing)],
+          [t('admin.live.sources.details.origins'), number.format(source.origins.length)],
+        ]}
+      />
+      {source.hostMismatch && (
+        <Text tone="secondary">{t('admin.live.sources.details.hostMismatch')}</Text>
+      )}
+      <h3 className={styles.sectionTitle}>{t('admin.live.sources.details.runs')}</h3>
+      {runs.isPending ? (
+        <Skeleton shape="block" />
+      ) : runs.isError ? (
+        <Text tone="secondary">{liveProblem(t, runs.error)}</Text>
+      ) : runs.data.length === 0 ? (
+        <Text tone="secondary">{t('admin.live.sources.details.noRuns')}</Text>
+      ) : (
+        <ul className={styles.rows}>
+          {runs.data.slice(0, 5).map((run) => (
+            <li key={run.id} className={styles.row}>
+              <span className={styles.rowHead}>
+                <StatusDot state={run.outcome === 'failed' ? 'danger' : 'success'} />
+                <TextLink href={paths.adminLiveImport(source.id, run.id)}>
+                  {[
+                    clockText(run.startedAt, now, locale),
+                    t(`admin.live.import.outcome.${run.outcome}`),
+                  ].join(t('format.separator'))}
+                </TextLink>
+              </span>
+              <span className={styles.detail}>
+                {run.outcome === 'failed'
+                  ? codeText(t, run.error)
+                  : t('admin.live.import.countsLine', {
+                      new: number.format(run.counts.new ?? 0),
+                      changed: number.format(run.counts.changed ?? 0),
+                      missing: number.format(run.counts.missing ?? 0),
+                    })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <span className={styles.actions}>
+        <ButtonLink
+          href={paths.adminLiveSource(source.id)}
+          variant="secondary"
+          size="sm"
+          icon="pen"
+        >
+          {t('admin.live.sources.edit')}
+        </ButtonLink>
+      </span>
+    </div>
+  );
+}

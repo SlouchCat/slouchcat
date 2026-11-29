@@ -817,6 +817,8 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
       maxRating: 16,
       allLibraries: false,
       libraryIds: [2],
+      // «Live-TV» off for a new account by default (concept 28, E-28-09 (a)).
+      live: { tv: false },
     });
     // The one-time link lives in the dialog only, never in the mutation cache.
     await waitFor(() =>

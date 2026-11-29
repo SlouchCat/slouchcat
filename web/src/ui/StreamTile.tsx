@@ -16,14 +16,7 @@ export interface StreamFact {
 }
 
 /** What a tile plays; it colours the badge on the image (concept 18, 17.3). */
-export type StreamKind =
-  | 'movie'
-  | 'episode'
-  | 'extra'
-  | 'audiobook'
-  | 'podcast'
-  | 'radio'
-  | 'live';
+export type StreamKind = 'movie' | 'episode' | 'extra' | 'audiobook' | 'podcast' | 'radio' | 'live';
 
 /**
  * The picture of a tile: `backdrop` a backdrop across (film, episode, extra), `cover` a square

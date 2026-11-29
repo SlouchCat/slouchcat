@@ -284,6 +284,8 @@ describe('admin overview (concept 11, A-3; build plan 3)', () => {
         .map((link) => link.getAttribute('href')),
     ).toEqual([
       '/admin/libraries',
+      // Without a source of live TV only «Live-TV einrichten» (concept 28, E-28-15 (C)).
+      '/admin/live',
       '/admin/accounts',
       '/admin/home-rows',
       '/admin/jobs',

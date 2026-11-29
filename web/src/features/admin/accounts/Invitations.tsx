@@ -36,6 +36,7 @@ import {
   type WishLimitDraft,
 } from '../../shared/WishLimitFields';
 import { invitationsQuery, seerrStatusQuery, wishSettingsQuery } from '../queries';
+import { LiveFields } from './AccessForm';
 import styles from './Accounts.module.css';
 import { intlLocale } from '@/i18n';
 
@@ -126,6 +127,8 @@ function InvitationForm({
   const restricted = ratingOf(rating) < NO_AGE_LIMIT;
   const requestRight = !restricted && (canRequest ?? wishes?.newAccountsCanRequest ?? false);
   const limit = wishLimit ?? (wishes && wishLimitDraftOf(undefined, wishes.defaultLimit));
+  // «Live-TV» starts off for a new account (E-28-09 (a)); the account takes it over (LA-22).
+  const [liveTv, setLiveTv] = useState(false);
 
   // The answer holds the one-time link: it must not stay in the mutation cache.
   const create = useTransientMutation(
@@ -157,6 +160,7 @@ function InvitationForm({
             wishLimit: wishLimitRequestOf(limit),
           }
         : {}),
+      live: { tv: liveTv },
     });
   };
 
@@ -211,6 +215,7 @@ function InvitationForm({
             )}
           </fieldset>
         )}
+        <LiveFields value={liveTv} onChange={setLiveTv} />
         <div className={styles.dialogActions}>
           <AriaButton type="submit" variant="primary" icon="plus" isPending={create.isPending}>
             {create.isPending
