@@ -1,7 +1,7 @@
 {
   "format": "slouchcat-x-clients-v1",
-  "source": "v1.42.0",
-  "contractVersion": "1.42.0",
+  "source": "v1.45.0",
+  "contractVersion": "1.45.0",
   "operations": {
     "ackAnnouncement": {
       "method": "POST",
@@ -3189,6 +3189,8 @@
           "fields": {
             "$": "object",
             "$.contractVersion": "string",
+            "$.instanceName": "string",
+            "$.sandbox": "boolean",
             "$.serverKey": "string",
             "$.status": "string",
             "$.uptimeSeconds": "integer",
@@ -13755,9 +13757,13 @@
         "body.$.capabilities.containers[]": "string",
         "body.$.capabilities.hdr": "boolean",
         "body.$.capabilities.hls": "string",
+        "body.$.capabilities.maxAudioChannels": "integer",
         "body.$.capabilities.maxHeight": "integer",
         "body.$.capabilities.maxWidth": "integer",
         "body.$.capabilities.name": "string",
+        "body.$.capabilities.selectsTracks": "boolean",
+        "body.$.capabilities.subtitles": "array",
+        "body.$.capabilities.subtitles[]": "string",
         "body.$.capabilities.type": "string",
         "body.$.capabilities.video": "array",
         "body.$.capabilities.video[]": "string",
@@ -13783,6 +13789,11 @@
           "native",
           "mse",
           "none"
+        ],
+        "body.$.capabilities.maxAudioChannels": [
+          "2",
+          "6",
+          "8"
         ],
         "body.$.capabilities.type": [
           "desktop",
