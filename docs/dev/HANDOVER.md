@@ -103,7 +103,8 @@ geprüft (Entscheid vom 21. Oktober).
   Medien read-only von SMB/NFS. Seit dem Tag `v1.0.0` veröffentlicht die CI das Image selbst; für
   einen Stand zwischen zwei Releases wird es weiterhin lokal gebaut (Befehl unten).
   `deploy/.env` enthält TMDB- und YouTube-Schlüssel (nie committen, nie anzeigen).
-- Testserver: Proxmox-CT 190 im lokalen Netz (Intel QuickSync), Zugang in `docs/dev/TESTSERVER.md`.
+- Umgebungen auf Proxmox `pve2` (Konzept 29): produktiv CT 190, test CT 191, dev CT 192, alle mit
+  Intel QuickSync; Anleitung und Wer-darf-was in `docs/dev/UMGEBUNGEN.md`.
 - **Image nach jedem Merge neu bauen** (aus sauberem Worktree, nie aus dem Arbeitsbaum):
 
 ```bash
@@ -111,13 +112,14 @@ cd /mnt/Nerdcloud/NerdcloudDaten/06_KI/01_Slouchcat && git fetch origin && W=/tm
 ```
 
 - Kontrolle: `cd deploy && sg docker -c "docker compose ps"` muss `healthy` zeigen.
-- **Bauen ohne lokales Docker** (Stand für CT 190, auf dem Image `hintergrundjobs-19ee05c` so
-  entstanden): den Stand als Archiv auf den CT streamen, nicht den Arbeitsbaum:
-  `git archive <sha> | ssh root@192.168.1.43 'mkdir -p /root/build-<sha> && tar -x -C /root/build-<sha>'`.
-  Dort `docker build --build-arg VERSION=$(git describe --tags --match 'v[0-9]*' --always <sha>) -t ghcr.io/slouchcat/slouchcat:<tag> -f deploy/Dockerfile .`
-  (`git describe` auf dem Rechner ausführen und das Ergebnis einsetzen, im Archiv gibt es keine
-  Historie). Voraussetzung ist `docker-buildx-plugin` auf dem CT; ohne das bricht der alte Builder
-  mit `failed to parse platform : ""` ab. Schreibend per SSH geht nur über das Terminal-Panel.
+- **Abnahme vor dem Merge auf dev, nicht mehr auf CT 190** (Konzept 29): Ein Zweig, den Marco vor
+  dem Merge sehen soll, läuft auf dev (CT 192) mit `scripts/env/dev-deploy.sh <zweig>`. Das Skript
+  prüft die Wächter des Testbetriebs für genau diesen Commit, baut das Image auf dev aus
+  `git archive`, frischt die Daten von dev aus produktiv auf und startet im Testbetrieb
+  (`docs/dev/UMGEBUNGEN.md`, «Einspielen auf dev»). **Auf produktiv (CT 190) und test (CT 191) läuft
+  nie ein Zweig-Image.** Der frühere Weg, ein Archiv auf CT 190 zu bauen und dort zu starten, entfällt
+  samt den Einmalskripten `.omc/ct190-*.sh`. Schreibend per SSH geht weiter nur über das
+  Terminal-Panel.
 - **Release:** der Tag `vX.Y.Z` löst `.github/workflows/release.yml` aus (Image auf ghcr.io,
   `manifest.json` für die Update-Prüfung). Seit Konzept 29 Stufe 3 ist ein Tag ein **Kandidat**:
   Vorabversion ohne «latest» und ohne `:latest`; «latest» setzt nur der Freigabe-Lauf

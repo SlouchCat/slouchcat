@@ -249,6 +249,12 @@ CI prüft weiterhin alles.
 | 3. GitHub CI | jeder PR, jeder Commit auf main, wöchentlich main | alles (`.github/workflows/ci.yml`), Merge nur mit grünem Gate `ci`; ein Commit auf main, den ein grüner PR-Lauf schon vollständig geprüft hat, übernimmt dessen Ergebnis (ADR 0013) |
 | 4. Abnahme am Kandidaten | je Kandidat, nach dem Tag und vor der Freigabe (Konzept 29) | Marco installiert den Kandidaten auf test über die Update-Funktion und prüft ihn dort; erst danach macht der Freigabe-Lauf `promote.yml` ihn zu «latest» |
 
+**Dev** (CT 192, `docs/dev/UMGEBUNGEN.md`) gehört zu Stufe 1: Ein Zweig auf dev braucht keinen Pull
+Request und keine CI. Dazu kommen vor jedem Einspielen die Wächter des Testbetriebs (Konzept 29,
+Abschnitt 8.4): `scripts/env/dev-deploy.sh` lässt `go test ./... -run '^TestSandbox' -count=1` für
+genau den eingespielten Commit laufen und baut bei Rot nicht. `task check:fast` allein reicht dafür
+nicht, weil es nur geänderte Pakete prüft und den Listentest auslassen könnte.
+
 - **Stufe 4** (Konzept 29, ADR 0056) prüft, was keine CI sieht: den Update-Schritt und die
   Migrationen am echten Bestand. Test ist vorher frisch aus produktiv aufgefrischt und läuft im
   Testbetrieb; der Kandidat kommt über den Kanal `candidate`, also über denselben Abruf wie später

@@ -104,6 +104,10 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
 ## Arbeitsweise
 
 - Jeder Planschritt ist ein eigener Commit; nicht pushen, bevor Marco das Remote eingerichtet hat.
+- **Drei Umgebungen** (Konzept 29, `docs/dev/UMGEBUNGEN.md`): produktiv (CT 190) ist der Betrieb
+  und wird von den Skripten nur gelesen. Test (CT 191) prüft Releases und den Update-Schritt an
+  einer frischen Kopie von produktiv. Dev (CT 192) zeigt einen Zweig vor dem Merge, eingespielt mit
+  `scripts/env/dev-deploy.sh`. **Auf produktiv und test nie ein Zweig-Image.**
 - Geprüft wird in vier Stufen (Entscheid vom 4. November 2026, Stufe 4 seit Konzept 29;
   Einzelheiten in `docs/dev/SETUP.md` «Teststufen»):
   1. **Beim Arbeiten und je Planschritt:** nur das Betroffene: `task check:fast` und die Tests, die
