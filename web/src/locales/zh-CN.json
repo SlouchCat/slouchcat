@@ -2455,7 +2455,8 @@
           "source_import_failed": "导入“{{source}}”失败：{{reason}}之前的列表仍然有效。",
           "source_access_check": "源“{{source}}”：请检查访问信息。{{reason}}",
           "source_host_mismatch": "源“{{source}}”指向来源地址之外的主机；不会向这些主机发送登录凭据。",
-          "other": "电视直播自 {{time}} 起有提示。"
+          "other": "电视直播自 {{time}} 起有提示。",
+          "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到组播数据包。可能缺少用于组播的网络。请参阅安装指南。"
         },
         "link": {
           "diagnostics": "打开诊断",
@@ -2478,7 +2479,9 @@
           "ingestsNote": "与源的连接",
           "ofMax": "{{count}} / {{max}}",
           "viewers": "观众",
-          "transcodes_other": "{{number}} 个转换"
+          "transcodes_other": "{{number}} 个转换",
+          "targets": "家庭网络中的固定目标",
+          "targetsNote_other": "涉及 {{number}} 个源"
         },
         "state": {
           "ready": "就绪",
@@ -2565,8 +2568,11 @@
           "origins": "其他来源地址",
           "hostMismatch": "列表指向来源地址之外的主机；不会向这些主机发送登录凭据和请求头。",
           "runs": "最近的导入",
-          "noRuns": "还没有导入。"
-        }
+          "noRuns": "还没有导入。",
+          "targets": "家庭网络中的固定目标",
+          "interface": "网络接口"
+        },
+        "targets_other": "家庭网络中的 {{number}} 个固定目标"
       },
       "test": {
         "failed": "测试失败",
@@ -2585,7 +2591,9 @@
         "response": "响应时间",
         "firstFrame": "首个画面出现于",
         "seconds": "{{value}} 秒",
-        "noAudio": "未检测到声音"
+        "noAudio": "未检测到声音",
+        "localHint": "该地址位于家庭网络中（{{address}}）。请将其确认为此源的固定目标。",
+        "notConnected": "Slouchcat 在此过程中未建立任何连接。"
       },
       "form": {
         "newTitle": "添加源",
@@ -2619,7 +2627,7 @@
             "m3u_url": "提供商给了你一个频道列表的地址。",
             "m3u_file": "你有一个包含频道的文件。",
             "xtream": "提供商给了你服务器、用户名和密码。只导入电视直播，不导入电影和剧集。",
-            "single": "一个频道对应一个地址：HTTP(S)，格式为 MPEG-TS 或 HLS。"
+            "single": "一个频道对应一个地址：HTTP(S)，格式为 MPEG-TS 或 HLS；在家庭网络中也可使用 UDP、RTP 和组播，例如 udp://@239.10.0.1:5000。"
           }
         },
         "address": {
@@ -2744,7 +2752,8 @@
           "missing": "已消失",
           "duplicate": "可能重复",
           "faulty": "有错误的条目",
-          "unchanged": "无变化"
+          "unchanged": "无变化",
+          "blockedLocal": "家庭网络中的目标未获允许"
         },
         "keptAlways": "以下内容始终保留：自定义名称、自定义台标、分组、频道编号、观众的收藏和对应关系。",
         "missingNote": "已消失的频道对观众隐藏；其信息仍会保存。",
@@ -2792,7 +2801,9 @@
         "deleteLabel": "删除 {{name}}",
         "deleteTitle": "要删除频道“{{name}}”吗？",
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
-        "deleted": "已删除“{{name}}”。"
+        "deleted": "已删除“{{name}}”。",
+        "blockedLocal_other": "{{number}} 个条目指向家庭网络中未获允许的目标。",
+        "blockedLocalBody": "Slouchcat 未访问这些条目；在你为此源允许其目标之前，也绝不会连接它们。"
       },
       "channels": {
         "title": "频道",
@@ -3076,8 +3087,127 @@
           "single_stream": "单连接模式",
           "access_check": "检查访问",
           "import_done": "导入完成",
-          "import_failed": "导入失败"
-        }
+          "import_failed": "导入失败",
+          "net_target_confirmed": "已确认固定目标",
+          "net_target_revoked": "已撤销固定目标"
+        },
+        "target": "{{host}} · 端口 {{port}}",
+        "by": "操作者：{{account}}"
+      },
+      "netTargets": {
+        "step": "2a · 家庭网络中的固定目标",
+        "panel": "家庭网络中的目标",
+        "intro": "没有针对整个家庭网络的开关。请逐个填写此源的目标，每个目标一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000。对于主机名，Slouchcat 会在检查时解析，并保存找到的地址。",
+        "none": "家庭网络中没有目标。",
+        "label": "家庭网络中的固定目标",
+        "fromHostname": "来自 {{hostname}}",
+        "wide": "网段或范围",
+        "unsaved": "新增，尚未保存",
+        "confirmed": "已确认",
+        "changed": "地址已更改",
+        "confirmAgain": "确认新地址",
+        "confirmAgainLabel": "确认 {{target}} 的新地址",
+        "revoke": "撤销",
+        "revokeLabel": "撤销目标 {{target}}",
+        "remove": "移除",
+        "removeLabel": "移除目标 {{target}}",
+        "add": "添加目标",
+        "target": "目标（地址或主机名）",
+        "targetHelp": "地址（如 192.168.1.20）、组播组（如 239.10.0.1）或主机名。",
+        "network": "网段",
+        "networkHelp": "最多 16 个地址：IPv4 为 /28，IPv6 为 /124，例如 192.168.1.16/28。不能包含网关。",
+        "portLabel": "端口",
+        "portHelp": "一个端口；对于 UDP、RTP 和组播，是 Slouchcat 监听的端口。",
+        "portRange": "端口或范围",
+        "portRangeHelp": "最多 16 个端口，例如 5000-5015。",
+        "check": "检查",
+        "toWide": "以网段代替地址…",
+        "toSingle": "以单个地址代替网段",
+        "max_other": "每个源最多 {{count}} 个目标。",
+        "problem": {
+          "hostMissing": "请输入地址或主机名。",
+          "networkNeedsWide": "此处只能填写单个地址。要允许网段，请使用“以网段代替地址…”。",
+          "rangeNeedsWide": "此处只能填写单个端口。要允许范围，请使用“以网段代替地址…”。",
+          "portInvalid": "请输入 1 到 65535 之间的端口。",
+          "tooManyPorts": "一个范围最多 16 个端口。"
+        },
+        "resolved": "已检查：{{host}}。Slouchcat 在此过程中未建立任何连接。",
+        "resolvedHostname": "已解析 {{host}}。保存的是地址而不是名称；如果解析结果发生变化，页面会再次询问。",
+        "candidates": "可以允许的地址",
+        "refusedLabel": "永远不能允许的地址",
+        "refusedChip": "不可允许",
+        "nothing": "这些地址都不能允许。",
+        "wideLabel": "二次确认",
+        "wideConfirm": "我允许 {{addresses}} 和 {{ports}}。这样，此源的频道列表就可以通过这些端口访问此范围内的每台设备，即使你没有察觉。",
+        "addresses_other": "{{count}} 个地址",
+        "portCount_other": "{{count}} 个端口",
+        "take_other": "将 {{count}} 个地址设为目标",
+        "takeNew_other": "采用 {{count}} 个新地址",
+        "confirmLabel": "确认",
+        "v3": "授予此许可后，Slouchcat 可以为此源访问你家庭网络中的这些目标，且仅限这些目标。只允许你了解的设备。其他源和 Slouchcat 的其他部分仍与家庭网络隔离。",
+        "v3Udp": "UDP 或组播源信任此网络中的每台设备。家庭网络中的设备可以伪造此频道的画面和声音；设有年龄限制的个人资料也会看到这些内容，而且会被录制。建议为组播使用单独的网络（VLAN）。",
+        "v3Provider": "此列表的提供商无需你做任何操作，就能通过列表中的条目访问已允许的目标。",
+        "unconfirmed": "请确认新目标。未经确认，Slouchcat 不会保存它们。",
+        "never": "永远不能允许：环回地址、0.0.0.0/8、链路本地地址（包括元数据地址）、容器自身的地址及其网络接口所在的网段、网络模式“host”下的主机地址，以及包含网关的网段。每次允许和撤销都会记录在管理日志中。",
+        "interface": "用于 UDP、RTP 和组播的网络接口",
+        "interfaceNone": "未选择",
+        "noMulticast": "无组播",
+        "interfaceGone": "{{name}}（已不存在）",
+        "interfaceHelp": "Slouchcat 只在此网络接口的地址上监听，绝不在所有地址上监听，也不会经此网络接口发送任何数据。",
+        "multicastMissing": "可能缺少用于组播的网络。请参阅安装指南。",
+        "hostMode": "网络模式“host”",
+        "hostModeBody": "Slouchcat 与主机共享网络。环回地址和主机地址对服务器开放；它们永远不能被允许为固定目标。",
+        "mode": {
+          "bridge": "网络模式 bridge",
+          "host": "网络模式“host”",
+          "own": "容器自己的网络"
+        },
+        "port": "端口 {{port}}",
+        "ports": "端口 {{from}}–{{to}}",
+        "refused": {
+          "loopback": "环回地址：不可允许。",
+          "unspecified": "未指定地址（0.0.0.0 或 ::）：不可允许。",
+          "link_local": "链路本地地址（包括元数据地址）：不可允许。",
+          "own_address": "Slouchcat 自身的地址：不可允许。",
+          "own_network": "自身网络接口所在的整个网段：不可允许。",
+          "host_address": "网络模式“host”下的主机地址：不可允许。",
+          "gateway": "该网段包含网关：不可允许。请允许单个地址。",
+          "too_wide": "范围过大：最多 16 个地址（IPv4 为 /28，IPv6 为 /124）和 16 个端口。",
+          "public": "公网地址：无需允许。",
+          "unknown": "不可允许（{{code}}）。",
+          "reserved": "保留地址（例如 240.0.0.0/4 或 IPv6 过渡地址段）：不可允许。",
+          "multicast": "组播控制组（224.0.0.0/24、ff02::/16），或仅部分由组播组构成的网段：不可允许。",
+          "invalid": "不是有效的目标：请检查地址、网段和端口。"
+        },
+        "errors": {
+          "unresolvable": "无法解析该主机名。",
+          "tooWide": "范围过大：最多 16 个地址（IPv4 为 /28，IPv6 为 /124）和 16 个端口。",
+          "tooMany": "每个源最多 16 个目标。",
+          "confirmToken": "确认已过期，或与解析结果不再相符。请重新检查目标。",
+          "wideConfirm": "缺少对网段或范围的二次确认。",
+          "hostInvalid": "这既不是地址也不是主机名。请输入时不带协议、端口和路径，例如 192.168.1.20。",
+          "invalidTarget": "网段或端口无效。网段须从其第一个地址开始，例如 192.168.1.16/28；范围须从小到大。",
+          "incomplete": "新目标缺少信息。请重新检查。",
+          "duplicate": "此目标已在列表中。",
+          "staleTarget": "某个已保存的目标已不存在。请重新加载页面并检查列表。",
+          "interface": "此网络接口不存在（或已不存在）。请从列表中选择一个。",
+          "badUrl": "地址无效。UDP 和 RTP 只在 1024 及以上的端口上监听。"
+        },
+        "toStep": "返回第 2 步：确认目标",
+        "open": "打开家庭网络中的目标",
+        "free": "允许这些目标",
+        "summary_other": "已确认 {{count}} 个",
+        "summaryNone": "无",
+        "summaryInterface": "网络接口 {{name}}",
+        "revokeTitle_other": "要撤销 {{count}} 个固定目标吗？",
+        "revokeBody_other": "Slouchcat 将不能再为此源访问这 {{count}} 个目标：{{targets}}。",
+        "revokeRunning_other": "目前有 {{count}} 位观众正在通过此源观看。与已撤销目标的连接将在 5 秒内结束。",
+        "revokeIdle": "目前没有内容通过此源播放。",
+        "revokeAction": "撤销",
+        "outsideTitle": "家庭网络中未获允许的目标",
+        "outside_other": "{{number}} 个频道指向家庭网络中未获允许的目标。Slouchcat 绝不会连接它们。",
+        "outsideLabel": "未获允许的网段和端口",
+        "outsideEntries_other": "{{number}} 个频道"
       }
     },
     "editor": {

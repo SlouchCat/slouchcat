@@ -2535,7 +2535,8 @@
           "source_import_failed": "Import “{{source}}” mislukt: {{reason}} De vorige lijst blijft actief.",
           "source_access_check": "Bron “{{source}}”: controleer de toegang. {{reason}}",
           "source_host_mismatch": "Bron “{{source}}” noemt hosts buiten zijn oorsprongen; daar gaan geen inloggegevens heen.",
-          "other": "Live-tv meldt iets sinds {{time}}."
+          "other": "Live-tv meldt iets sinds {{time}}.",
+          "multicast_no_packets": "{{channel}} ontvangt sinds {{time}} geen multicastpakketten. Waarschijnlijk ontbreekt het netwerk voor multicast. Zie de installatiehandleiding."
         },
         "link": {
           "diagnostics": "Diagnose openen",
@@ -2559,7 +2560,10 @@
           "ofMax": "{{count}} van {{max}}",
           "viewers": "Kijkers",
           "transcodes_one": "{{number}} transcodering",
-          "transcodes_other": "{{number}} transcoderingen"
+          "transcodes_other": "{{number}} transcoderingen",
+          "targets": "Vaste doelen in het thuisnetwerk",
+          "targetsNote_one": "bij {{number}} bron",
+          "targetsNote_other": "bij {{number}} bronnen"
         },
         "state": {
           "ready": "Gereed",
@@ -2651,8 +2655,12 @@
           "origins": "Andere oorsprongen",
           "hostMismatch": "De lijst noemt hosts buiten de oorsprongen; daar gaan geen inloggegevens en headers heen.",
           "runs": "Laatste imports",
-          "noRuns": "Nog geen import."
-        }
+          "noRuns": "Nog geen import.",
+          "targets": "Vaste doelen in het thuisnetwerk",
+          "interface": "Interface"
+        },
+        "targets_one": "{{number}} vast doel in het thuisnetwerk",
+        "targets_other": "{{number}} vaste doelen in het thuisnetwerk"
       },
       "test": {
         "failed": "Test mislukt",
@@ -2671,7 +2679,9 @@
         "response": "Reactietijd",
         "firstFrame": "Eerste beeld na",
         "seconds": "{{value}} s",
-        "noAudio": "Geen geluid herkend"
+        "noAudio": "Geen geluid herkend",
+        "localHint": "Het adres ligt in het thuisnetwerk ({{address}}). Bevestig het als vast doel van deze bron.",
+        "notConnected": "Slouchcat heeft daarbij geen verbinding gemaakt."
       },
       "form": {
         "newTitle": "Bron toevoegen",
@@ -2705,7 +2715,7 @@
             "m3u_url": "De aanbieder geeft je een adres van een zenderlijst.",
             "m3u_file": "Je hebt een bestand met zenders.",
             "xtream": "De aanbieder geeft je een server, een gebruikersnaam en een wachtwoord. Alleen live-tv wordt overgenomen, geen films en series.",
-            "single": "Eén adres voor één zender: HTTP(S) met MPEG-TS of HLS."
+            "single": "Eén adres voor één zender: HTTP(S) met MPEG-TS of HLS; in het thuisnetwerk ook UDP, RTP en multicast, bijvoorbeeld udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2833,7 +2843,8 @@
           "missing": "Verdwenen",
           "duplicate": "Mogelijke dubbele",
           "faulty": "Foutieve items",
-          "unchanged": "Ongewijzigd"
+          "unchanged": "Ongewijzigd",
+          "blockedLocal": "Doel in het thuisnetwerk niet toegestaan"
         },
         "keptAlways": "Altijd behouden: eigen namen, eigen logo’s, groepen, zendernummers, favorieten van de kijkers en koppelingen.",
         "missingNote": "Verdwenen zenders zijn verborgen voor kijkers; hun gegevens blijven opgeslagen.",
@@ -2883,7 +2894,10 @@
         "deleteTitle": "Zender “{{name}}” verwijderen?",
         "deleteBody_one": "{{count}} profiel heeft hem als favoriet; de favoriet gaat verloren.",
         "deleteBody_other": "{{count}} profielen hebben hem als favoriet; de favorieten gaan verloren.",
-        "deleted": "“{{name}}” is verwijderd."
+        "deleted": "“{{name}}” is verwijderd.",
+        "blockedLocal_one": "{{number}} item verwijst naar een doel in het thuisnetwerk buiten de toestemming.",
+        "blockedLocal_other": "{{number}} items verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
+        "blockedLocalBody": "Slouchcat heeft ze niet aangeroepen en maakt er nooit verbinding mee, totdat je hun doel voor deze bron toestaat."
       },
       "channels": {
         "title": "Zenders",
@@ -3185,8 +3199,138 @@
           "single_stream": "modus met één verbinding",
           "access_check": "toegang controleren",
           "import_done": "import klaar",
-          "import_failed": "import mislukt"
-        }
+          "import_failed": "import mislukt",
+          "net_target_confirmed": "vast doel bevestigd",
+          "net_target_revoked": "vast doel ingetrokken"
+        },
+        "target": "{{host}} · poort {{port}}",
+        "by": "door {{account}}"
+      },
+      "netTargets": {
+        "step": "2a · Vaste doelen in het thuisnetwerk",
+        "panel": "Doelen in het thuisnetwerk",
+        "intro": "Er is geen schakelaar voor het hele thuisnetwerk. Voer de doelen van deze bron één voor één in, per doel een adres en een poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
+        "none": "Geen doelen in het thuisnetwerk.",
+        "label": "Vaste doelen in het thuisnetwerk",
+        "fromHostname": "via {{hostname}}",
+        "wide": "Netwerk of bereik",
+        "unsaved": "nieuw, nog niet opgeslagen",
+        "confirmed": "bevestigd",
+        "changed": "Adres gewijzigd",
+        "confirmAgain": "Nieuw adres bevestigen",
+        "confirmAgainLabel": "Nieuw adres voor {{target}} bevestigen",
+        "revoke": "Intrekken",
+        "revokeLabel": "Doel {{target}} intrekken",
+        "remove": "Weghalen",
+        "removeLabel": "Doel {{target}} weghalen",
+        "add": "Doel toevoegen",
+        "target": "Doel (adres of hostnaam)",
+        "targetHelp": "Een adres zoals 192.168.1.20, een multicastgroep zoals 239.10.0.1 of een hostnaam.",
+        "network": "Netwerk",
+        "networkHelp": "Maximaal 16 adressen: /28 bij IPv4, /124 bij IPv6, bijvoorbeeld 192.168.1.16/28. Nooit met een gateway.",
+        "portLabel": "Poort",
+        "portHelp": "Eén poort; bij UDP, RTP en multicast de poort waarop Slouchcat luistert.",
+        "portRange": "Poort of bereik",
+        "portRangeHelp": "Maximaal 16 poorten, bijvoorbeeld 5000-5015.",
+        "check": "Controleren",
+        "toWide": "Netwerk in plaats van adres…",
+        "toSingle": "Los adres in plaats van netwerk",
+        "max_one": "Maximaal {{count}} doel per bron.",
+        "max_other": "Maximaal {{count}} doelen per bron.",
+        "problem": {
+          "hostMissing": "Voer een adres of een hostnaam in.",
+          "networkNeedsWide": "Hier hoort één adres. Een netwerk sta je toe via “Netwerk in plaats van adres…”.",
+          "rangeNeedsWide": "Hier hoort één poort. Een bereik sta je toe via “Netwerk in plaats van adres…”.",
+          "portInvalid": "Voer een poort van 1 tot 65535 in.",
+          "tooManyPorts": "Maximaal 16 poorten in een bereik."
+        },
+        "resolved": "Gecontroleerd: {{host}}. Slouchcat heeft daarbij geen verbinding gemaakt.",
+        "resolvedHostname": "{{host}} omgezet. De adressen worden opgeslagen, niet de naam; verandert de omzetting, dan vraagt de pagina het opnieuw.",
+        "candidates": "Adressen die je kunt toestaan",
+        "refusedLabel": "Adressen die nooit toegestaan kunnen worden",
+        "refusedChip": "nooit toegestaan",
+        "nothing": "Geen van deze adressen kan worden toegestaan.",
+        "wideLabel": "Tweede bevestiging",
+        "wideConfirm": "Ik sta {{addresses}} en {{ports}} toe. Daarmee mag de zenderlijst van deze bron elk apparaat in dit bereik op deze poorten aanspreken, ook zonder dat je het merkt.",
+        "addresses_one": "{{count}} adres",
+        "addresses_other": "{{count}} adressen",
+        "portCount_one": "{{count}} poort",
+        "portCount_other": "{{count}} poorten",
+        "take_one": "Als doel overnemen",
+        "take_other": "{{count}} adressen als doelen overnemen",
+        "takeNew_one": "Nieuw adres overnemen",
+        "takeNew_other": "{{count}} nieuwe adressen overnemen",
+        "confirmLabel": "Bevestiging",
+        "v3": "Met deze toestemming mag Slouchcat voor deze bron precies deze doelen in je thuisnetwerk aanroepen. Sta alleen apparaten toe die je kent. Andere bronnen en andere delen van Slouchcat blijven gescheiden van het thuisnetwerk.",
+        "v3Udp": "Een UDP- of multicastbron vertrouwt elk apparaat in dit netwerk. Een apparaat in het thuisnetwerk kan beeld en geluid van deze zender vervalsen; dat zien ook profielen met een leeftijdsgrens, en het wordt opgenomen. Een apart netwerk (VLAN) voor multicast wordt aanbevolen.",
+        "v3Provider": "De aanbieder van deze lijst kan de toegestane doelen via de items van de lijst aanspreken, zonder dat jij iets doet.",
+        "unconfirmed": "Bevestig de nieuwe doelen. Zonder bevestiging slaat Slouchcat ze niet op.",
+        "never": "Nooit toegestaan: loopback, 0.0.0.0/8, link-local (inclusief de metadata-adressen), de eigen adressen van de container en de netwerken van zijn interfaces, in netwerkmodus “host” de adressen van de host, en een netwerk met een gateway. Elke toestemming en elke intrekking staat in het logboek van het beheer.",
+        "interface": "Interface voor UDP, RTP en multicast",
+        "interfaceNone": "geen gekozen",
+        "noMulticast": "zonder multicast",
+        "interfaceGone": "{{name}} (niet meer aanwezig)",
+        "interfaceHelp": "Slouchcat luistert alleen op het adres van deze interface, nooit op alle, en verstuurt daar niets.",
+        "multicastMissing": "Waarschijnlijk ontbreekt het netwerk voor multicast. Zie de installatiehandleiding.",
+        "hostMode": "Netwerkmodus “host”",
+        "hostModeBody": "Slouchcat deelt het netwerk van de host. De loopback en de adressen van de host zijn open voor de server; als vaste doelen kunnen ze nooit worden toegestaan.",
+        "mode": {
+          "bridge": "Netwerkmodus bridge",
+          "host": "Netwerkmodus “host”",
+          "own": "Eigen netwerk van de container"
+        },
+        "port": "poort {{port}}",
+        "ports": "poorten {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: nooit toegestaan.",
+          "unspecified": "Niet-gespecificeerd adres (0.0.0.0 of ::): nooit toegestaan.",
+          "link_local": "Link-local, inclusief de metadata-adressen: nooit toegestaan.",
+          "own_address": "Eigen adres van Slouchcat: nooit toegestaan.",
+          "own_network": "Netwerk van een eigen interface als geheel: nooit toegestaan.",
+          "host_address": "Adres van de host in netwerkmodus “host”: nooit toegestaan.",
+          "gateway": "Het netwerk bevat een gateway: nooit toegestaan. Sta losse adressen toe.",
+          "too_wide": "Te groot: maximaal 16 adressen (/28 bij IPv4, /124 bij IPv6) en 16 poorten.",
+          "public": "Openbaar adres: hiervoor is geen toestemming nodig.",
+          "unknown": "Niet toegestaan ({{code}}).",
+          "reserved": "Gereserveerd adres (bijvoorbeeld 240.0.0.0/4 of een overgangsbereik voor IPv6): nooit toegestaan.",
+          "multicast": "Multicast-besturingsgroep (224.0.0.0/24, ff02::/16) of een netwerk dat maar deels uit groepen bestaat: nooit toegestaan.",
+          "invalid": "Geen geldig doel: controleer adres, netwerk en poorten."
+        },
+        "errors": {
+          "unresolvable": "De hostnaam kan niet worden omgezet.",
+          "tooWide": "Te groot: maximaal 16 adressen (/28 bij IPv4, /124 bij IPv6) en 16 poorten.",
+          "tooMany": "Maximaal 16 doelen per bron.",
+          "confirmToken": "De bevestiging is verlopen of past niet meer bij de omzetting. Controleer het doel opnieuw.",
+          "wideConfirm": "De tweede bevestiging voor het netwerk of het bereik ontbreekt.",
+          "hostInvalid": "Dit is geen adres en geen hostnaam. Voer het in zonder schema, poort en pad, bijvoorbeeld 192.168.1.20.",
+          "invalidTarget": "Het netwerk of de poorten zijn ongeldig. Een netwerk begint bij zijn eerste adres, bijvoorbeeld 192.168.1.16/28; een bereik loopt van laag naar hoog.",
+          "incomplete": "Bij een nieuw doel ontbreken gegevens. Controleer het opnieuw.",
+          "duplicate": "Dit doel staat al in de lijst.",
+          "staleTarget": "Een opgeslagen doel bestaat niet meer. Laad de pagina opnieuw en controleer de lijst.",
+          "interface": "Deze interface bestaat niet (meer). Kies er een uit de lijst.",
+          "badUrl": "Ongeldig adres. UDP en RTP luisteren alleen op poorten vanaf 1024."
+        },
+        "toStep": "Terug naar stap 2: doel bevestigen",
+        "open": "Doelen in het thuisnetwerk openen",
+        "free": "Deze doelen toestaan",
+        "summary_one": "{{count}} bevestigd",
+        "summary_other": "{{count}} bevestigd",
+        "summaryNone": "geen",
+        "summaryInterface": "interface {{name}}",
+        "revokeTitle_one": "Vast doel intrekken?",
+        "revokeTitle_other": "{{count}} vaste doelen intrekken?",
+        "revokeBody_one": "Slouchcat mag {{targets}} voor deze bron niet meer aanroepen.",
+        "revokeBody_other": "Slouchcat mag deze {{count}} doelen voor deze bron niet meer aanroepen: {{targets}}.",
+        "revokeRunning_one": "Er kijkt nu {{count}} kijker via deze bron. Verbindingen met de ingetrokken doelen stoppen binnen 5 seconden.",
+        "revokeRunning_other": "Er kijken nu {{count}} kijkers via deze bron. Verbindingen met de ingetrokken doelen stoppen binnen 5 seconden.",
+        "revokeIdle": "Er loopt nu niets via deze bron.",
+        "revokeAction": "Intrekken",
+        "outsideTitle": "Doelen in het thuisnetwerk buiten de toestemming",
+        "outside_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming. Slouchcat maakt er nooit verbinding mee.",
+        "outside_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming. Slouchcat maakt er nooit verbinding mee.",
+        "outsideLabel": "Netwerken en poorten buiten de toestemming",
+        "outsideEntries_one": "{{number}} zender",
+        "outsideEntries_other": "{{number}} zenders"
       }
     },
     "editor": {

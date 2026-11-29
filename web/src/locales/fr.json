@@ -2615,7 +2615,8 @@
           "source_import_failed": "Échec de l’importation « {{source}} » : {{reason}} La liste précédente reste active.",
           "source_access_check": "Source « {{source}} » : vérifiez l’accès. {{reason}}",
           "source_host_mismatch": "La source « {{source}} » cite des hôtes hors de ses origines ; aucun identifiant n’y est envoyé.",
-          "other": "La TV en direct signale un problème depuis {{time}}."
+          "other": "La TV en direct signale un problème depuis {{time}}.",
+          "multicast_no_packets": "{{channel}} ne reçoit plus de paquets multicast depuis {{time}}. Il manque probablement le réseau pour le multicast. Consultez le guide d’installation."
         },
         "link": {
           "diagnostics": "Ouvrir le diagnostic",
@@ -2640,7 +2641,11 @@
           "viewers": "Spectateurs",
           "transcodes_one": "{{number}} transcodage",
           "transcodes_many": "{{number}} de transcodages",
-          "transcodes_other": "{{number}} transcodages"
+          "transcodes_other": "{{number}} transcodages",
+          "targets": "Cibles fixes dans le réseau local",
+          "targetsNote_one": "pour {{number}} source",
+          "targetsNote_many": "pour {{number}} de sources",
+          "targetsNote_other": "pour {{number}} sources"
         },
         "state": {
           "ready": "Prêt",
@@ -2737,8 +2742,13 @@
           "origins": "Autres origines",
           "hostMismatch": "La liste cite des hôtes hors des origines ; aucun identifiant ni en-tête n’y est envoyé.",
           "runs": "Dernières importations",
-          "noRuns": "Aucune importation pour le moment."
-        }
+          "noRuns": "Aucune importation pour le moment.",
+          "targets": "Cibles fixes dans le réseau local",
+          "interface": "Interface"
+        },
+        "targets_one": "{{number}} cible fixe dans le réseau local",
+        "targets_many": "{{number}} de cibles fixes dans le réseau local",
+        "targets_other": "{{number}} cibles fixes dans le réseau local"
       },
       "test": {
         "failed": "Échec du test",
@@ -2757,7 +2767,9 @@
         "response": "Temps de réponse",
         "firstFrame": "Première image après",
         "seconds": "{{value}} s",
-        "noAudio": "Aucun son détecté"
+        "noAudio": "Aucun son détecté",
+        "localHint": "L’adresse se trouve dans le réseau local ({{address}}). Confirmez-la comme cible fixe de cette source.",
+        "notConnected": "Slouchcat n’a établi aucune connexion pour cela."
       },
       "form": {
         "newTitle": "Ajouter une source",
@@ -2791,7 +2803,7 @@
             "m3u_url": "Le fournisseur vous donne l’adresse d’une liste de chaînes.",
             "m3u_file": "Vous avez un fichier contenant des chaînes.",
             "xtream": "Le fournisseur vous donne un serveur, un nom d’utilisateur et un mot de passe. Seule la TV en direct est reprise, sans films ni séries.",
-            "single": "Une adresse pour une chaîne : HTTP(S) avec MPEG-TS ou HLS."
+            "single": "Une adresse pour une chaîne : HTTP(S) avec MPEG-TS ou HLS ; dans le réseau local, également UDP, RTP et multicast, par exemple udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2922,7 +2934,8 @@
           "missing": "Disparues",
           "duplicate": "Doublons possibles",
           "faulty": "Entrées erronées",
-          "unchanged": "Inchangées"
+          "unchanged": "Inchangées",
+          "blockedLocal": "Cible dans le réseau local non autorisée"
         },
         "keptAlways": "Toujours conservés : noms et logos personnalisés, groupes, numéros de chaîne, favoris des spectateurs et correspondances.",
         "missingNote": "Les chaînes disparues sont masquées pour les spectateurs ; leurs informations restent enregistrées.",
@@ -2974,7 +2987,11 @@
         "deleteBody_one": "{{count}} profil l’a en favori ; ce favori sera perdu.",
         "deleteBody_many": "{{count}} de profils l’ont en favori ; ces favoris seront perdus.",
         "deleteBody_other": "{{count}} profils l’ont en favori ; ces favoris seront perdus.",
-        "deleted": "Chaîne « {{name}} » supprimée."
+        "deleted": "Chaîne « {{name}} » supprimée.",
+        "blockedLocal_one": "{{number}} entrée pointe vers une cible du réseau local hors autorisation.",
+        "blockedLocal_many": "{{number}} d’entrées pointent vers des cibles du réseau local hors autorisation.",
+        "blockedLocal_other": "{{number}} entrées pointent vers des cibles du réseau local hors autorisation.",
+        "blockedLocalBody": "Slouchcat ne les a pas appelées et ne s’y connectera jamais tant que vous n’aurez pas autorisé leur cible pour cette source."
       },
       "channels": {
         "title": "Chaînes",
@@ -3294,8 +3311,149 @@
           "single_stream": "mode connexion unique",
           "access_check": "vérifier l’accès",
           "import_done": "importation terminée",
-          "import_failed": "échec de l’importation"
-        }
+          "import_failed": "échec de l’importation",
+          "net_target_confirmed": "cible fixe confirmée",
+          "net_target_revoked": "cible fixe révoquée"
+        },
+        "target": "{{host}} · port {{port}}",
+        "by": "par {{account}}"
+      },
+      "netTargets": {
+        "step": "2a · Cibles fixes dans le réseau local",
+        "panel": "Cibles dans le réseau local",
+        "intro": "Il n’existe pas d’interrupteur pour tout le réseau local. Saisissez une à une les cibles de cette source, chacune avec une adresse et un port, par exemple 192.168.1.20 et 9981 ou le groupe multicast 239.10.0.1 et 5000. Lors de la vérification, Slouchcat résout un nom d’hôte et enregistre les adresses trouvées.",
+        "none": "Aucune cible dans le réseau local.",
+        "label": "Cibles fixes dans le réseau local",
+        "fromHostname": "depuis {{hostname}}",
+        "wide": "Réseau ou plage",
+        "unsaved": "nouvelle, pas encore enregistrée",
+        "confirmed": "confirmée",
+        "changed": "Adresse modifiée",
+        "confirmAgain": "Confirmer la nouvelle adresse",
+        "confirmAgainLabel": "Confirmer la nouvelle adresse pour {{target}}",
+        "revoke": "Révoquer",
+        "revokeLabel": "Révoquer la cible {{target}}",
+        "remove": "Retirer",
+        "removeLabel": "Retirer la cible {{target}}",
+        "add": "Ajouter une cible",
+        "target": "Cible (adresse ou nom d’hôte)",
+        "targetHelp": "Une adresse comme 192.168.1.20, un groupe multicast comme 239.10.0.1 ou un nom d’hôte.",
+        "network": "Réseau",
+        "networkHelp": "16 adresses au maximum : /28 en IPv4, /124 en IPv6, par exemple 192.168.1.16/28. Jamais avec une passerelle.",
+        "portLabel": "Port",
+        "portHelp": "Un port ; pour UDP, RTP et multicast, le port sur lequel Slouchcat écoute.",
+        "portRange": "Port ou plage",
+        "portRangeHelp": "16 ports au maximum, par exemple 5000-5015.",
+        "check": "Vérifier",
+        "toWide": "Réseau au lieu d’une adresse…",
+        "toSingle": "Adresse unique au lieu d’un réseau",
+        "max_one": "{{count}} cible au maximum par source.",
+        "max_many": "{{count}} de cibles au maximum par source.",
+        "max_other": "{{count}} cibles au maximum par source.",
+        "problem": {
+          "hostMissing": "Saisissez une adresse ou un nom d’hôte.",
+          "networkNeedsWide": "Ce champ attend une seule adresse. Pour autoriser un réseau, utilisez « Réseau au lieu d’une adresse… ».",
+          "rangeNeedsWide": "Ce champ attend un seul port. Pour autoriser une plage, utilisez « Réseau au lieu d’une adresse… ».",
+          "portInvalid": "Saisissez un port entre 1 et 65535.",
+          "tooManyPorts": "16 ports au maximum dans une plage."
+        },
+        "resolved": "Vérifié : {{host}}. Slouchcat n’a établi aucune connexion pour cela.",
+        "resolvedHostname": "{{host}} résolu. Ce sont les adresses qui sont enregistrées, pas le nom ; si la résolution change, la page vous redemande.",
+        "candidates": "Adresses autorisables",
+        "refusedLabel": "Adresses jamais autorisables",
+        "refusedChip": "jamais autorisable",
+        "nothing": "Aucune de ces adresses ne peut être autorisée.",
+        "wideLabel": "Seconde confirmation",
+        "wideConfirm": "J’autorise {{addresses}} et {{ports}}. La liste de chaînes de cette source peut alors joindre tout appareil de cette plage sur ces ports, même à votre insu.",
+        "addresses_one": "{{count}} adresse",
+        "addresses_many": "{{count}} d’adresses",
+        "addresses_other": "{{count}} adresses",
+        "portCount_one": "{{count}} port",
+        "portCount_many": "{{count}} de ports",
+        "portCount_other": "{{count}} ports",
+        "take_one": "Ajouter {{count}} cible",
+        "take_many": "Ajouter {{count}} d’adresses comme cibles",
+        "take_other": "Ajouter {{count}} adresses comme cibles",
+        "takeNew_one": "Utiliser {{count}} nouvelle adresse",
+        "takeNew_many": "Utiliser {{count}} de nouvelles adresses",
+        "takeNew_other": "Utiliser {{count}} nouvelles adresses",
+        "confirmLabel": "Confirmation",
+        "v3": "Avec cette autorisation, Slouchcat peut appeler, pour cette source, exactement ces cibles dans votre réseau local. N’autorisez que des appareils que vous connaissez. Les autres sources et les autres parties de Slouchcat restent séparées du réseau local.",
+        "v3Udp": "Une source UDP ou multicast fait confiance à tout appareil de ce réseau. Un appareil du réseau local peut falsifier l’image et le son de cette chaîne ; les profils avec une limite d’âge voient aussi ce contenu, et il est enregistré. Un réseau séparé (VLAN) pour le multicast est recommandé.",
+        "v3Provider": "Le fournisseur de cette liste peut joindre les cibles autorisées au moyen des entrées de la liste, sans que vous ayez à faire quoi que ce soit.",
+        "unconfirmed": "Confirmez les nouvelles cibles. Sans confirmation, Slouchcat ne les enregistre pas.",
+        "never": "Jamais autorisables : les adresses de bouclage (loopback), 0.0.0.0/8, les adresses link-local (y compris les adresses de métadonnées), les adresses propres du conteneur et les réseaux de ses interfaces, en mode réseau « host » les adresses de l’hôte, ainsi qu’un réseau comportant une passerelle. Chaque autorisation et chaque révocation figure dans le journal de l’administration.",
+        "interface": "Interface pour UDP, RTP et multicast",
+        "interfaceNone": "aucune choisie",
+        "noMulticast": "sans multicast",
+        "interfaceGone": "{{name}} (n’existe plus)",
+        "interfaceHelp": "Slouchcat écoute uniquement sur l’adresse de cette interface, jamais sur toutes, et n’y envoie rien.",
+        "multicastMissing": "Il manque probablement le réseau pour le multicast. Consultez le guide d’installation.",
+        "hostMode": "Mode réseau « host »",
+        "hostModeBody": "Slouchcat partage le réseau de l’hôte. L’interface de bouclage et les adresses de l’hôte sont ouvertes au serveur ; elles ne peuvent jamais être autorisées comme cibles fixes.",
+        "mode": {
+          "bridge": "Mode réseau bridge",
+          "host": "Mode réseau « host »",
+          "own": "Réseau propre du conteneur"
+        },
+        "port": "port {{port}}",
+        "ports": "ports {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Bouclage (loopback) : jamais autorisable.",
+          "unspecified": "Adresse non spécifiée (0.0.0.0 ou ::) : jamais autorisable.",
+          "link_local": "Link-local, y compris les adresses de métadonnées : jamais autorisable.",
+          "own_address": "Adresse propre de Slouchcat : jamais autorisable.",
+          "own_network": "Réseau entier d’une interface propre : jamais autorisable.",
+          "host_address": "Adresse de l’hôte en mode réseau « host » : jamais autorisable.",
+          "gateway": "Le réseau contient une passerelle : jamais autorisable. Autorisez des adresses individuelles.",
+          "too_wide": "Trop large : 16 adresses au maximum (/28 en IPv4, /124 en IPv6) et 16 ports.",
+          "public": "Adresse publique : elle ne nécessite aucune autorisation.",
+          "unknown": "Non autorisable ({{code}}).",
+          "reserved": "Adresse réservée (par exemple 240.0.0.0/4 ou une plage de transition IPv6) : jamais autorisable.",
+          "multicast": "Groupe de contrôle multicast (224.0.0.0/24, ff02::/16) ou réseau composé seulement en partie de groupes : jamais autorisable.",
+          "invalid": "Cible non valide : vérifiez l’adresse, le réseau et les ports."
+        },
+        "errors": {
+          "unresolvable": "Impossible de résoudre le nom d’hôte.",
+          "tooWide": "Trop large : 16 adresses au maximum (/28 en IPv4, /124 en IPv6) et 16 ports.",
+          "tooMany": "16 cibles au maximum par source.",
+          "confirmToken": "La confirmation a expiré ou ne correspond plus à la résolution. Vérifiez à nouveau la cible.",
+          "wideConfirm": "La seconde confirmation pour le réseau ou la plage manque.",
+          "hostInvalid": "Ce n’est ni une adresse ni un nom d’hôte. Saisissez-la sans schéma, port ni chemin, par exemple 192.168.1.20.",
+          "invalidTarget": "Le réseau ou les ports ne sont pas valides. Un réseau commence à sa première adresse, par exemple 192.168.1.16/28 ; une plage va du plus petit au plus grand.",
+          "incomplete": "Il manque des informations pour une nouvelle cible. Vérifiez-la à nouveau.",
+          "duplicate": "Cette cible figure déjà dans la liste.",
+          "staleTarget": "Une cible enregistrée n’existe plus. Rechargez la page et vérifiez la liste.",
+          "interface": "Cette interface n’existe pas (ou plus). Choisissez-en une dans la liste.",
+          "badUrl": "Adresse non valide. UDP et RTP n’écoutent que sur les ports à partir de 1024."
+        },
+        "toStep": "Retour à l’étape 2 : confirmer la cible",
+        "open": "Ouvrir les cibles du réseau local",
+        "free": "Autoriser ces cibles",
+        "summary_one": "{{count}} confirmée",
+        "summary_many": "{{count}} confirmées",
+        "summary_other": "{{count}} confirmées",
+        "summaryNone": "aucune",
+        "summaryInterface": "interface {{name}}",
+        "revokeTitle_one": "Révoquer {{count}} cible fixe ?",
+        "revokeTitle_many": "Révoquer {{count}} de cibles fixes ?",
+        "revokeTitle_other": "Révoquer {{count}} cibles fixes ?",
+        "revokeBody_one": "Slouchcat ne pourra plus appeler {{count}} cible pour cette source : {{targets}}.",
+        "revokeBody_many": "Slouchcat ne pourra plus appeler ces {{count}} de cibles pour cette source : {{targets}}.",
+        "revokeBody_other": "Slouchcat ne pourra plus appeler ces {{count}} cibles pour cette source : {{targets}}.",
+        "revokeRunning_one": "{{count}} spectateur regarde actuellement via cette source. Les connexions aux cibles révoquées s’arrêtent dans les 5 secondes.",
+        "revokeRunning_many": "{{count}} de spectateurs regardent actuellement via cette source. Les connexions aux cibles révoquées s’arrêtent dans les 5 secondes.",
+        "revokeRunning_other": "{{count}} spectateurs regardent actuellement via cette source. Les connexions aux cibles révoquées s’arrêtent dans les 5 secondes.",
+        "revokeIdle": "Rien ne passe actuellement par cette source.",
+        "revokeAction": "Révoquer",
+        "outsideTitle": "Cibles du réseau local hors autorisation",
+        "outside_one": "{{number}} chaîne pointe vers une cible du réseau local hors autorisation. Slouchcat ne s’y connecte jamais.",
+        "outside_many": "{{number}} de chaînes pointent vers des cibles du réseau local hors autorisation. Slouchcat ne s’y connecte jamais.",
+        "outside_other": "{{number}} chaînes pointent vers des cibles du réseau local hors autorisation. Slouchcat ne s’y connecte jamais.",
+        "outsideLabel": "Réseaux et ports hors autorisation",
+        "outsideEntries_one": "{{number}} chaîne",
+        "outsideEntries_many": "{{number}} de chaînes",
+        "outsideEntries_other": "{{number}} chaînes"
       }
     },
     "editor": {

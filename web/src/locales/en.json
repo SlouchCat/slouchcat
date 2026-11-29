@@ -3291,7 +3291,7 @@
           "gateway": "The network contains a gateway: never allowed. Allow single addresses.",
           "too_wide": "Too large: at most 16 addresses (/28 for IPv4, /124 for IPv6) and 16 ports.",
           "public": "Public address: it needs no permission.",
-          "unknown": "Never allowed ({{code}}).",
+          "unknown": "Not allowed ({{code}}).",
           "reserved": "Reserved address (for example 240.0.0.0/4 or an IPv6 transition range): never allowed.",
           "multicast": "Multicast control group (224.0.0.0/24, ff02::/16) or a network only partly made of groups: never allowed.",
           "invalid": "Not a valid target: check the address, network and ports."

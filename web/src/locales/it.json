@@ -2615,7 +2615,8 @@
           "source_import_failed": "Importazione «{{source}}» non riuscita: {{reason}} L’elenco precedente resta attivo.",
           "source_access_check": "Sorgente «{{source}}»: controlla l’accesso. {{reason}}",
           "source_host_mismatch": "La sorgente «{{source}}» indica host fuori dalle sue origini; lì non vanno credenziali.",
-          "other": "La TV in diretta segnala qualcosa dalle {{time}}."
+          "other": "La TV in diretta segnala qualcosa dalle {{time}}.",
+          "multicast_no_packets": "{{channel}} non riceve pacchetti multicast da {{time}}. Probabilmente manca la rete per il multicast. Consulta la guida all’installazione."
         },
         "link": {
           "diagnostics": "Apri la diagnosi",
@@ -2640,7 +2641,11 @@
           "viewers": "Spettatori",
           "transcodes_one": "{{number}} transcodifica",
           "transcodes_many": "{{number}} di transcodifiche",
-          "transcodes_other": "{{number}} transcodifiche"
+          "transcodes_other": "{{number}} transcodifiche",
+          "targets": "Destinazioni fisse nella rete domestica",
+          "targetsNote_one": "per {{number}} sorgente",
+          "targetsNote_many": "per {{number}} di sorgenti",
+          "targetsNote_other": "per {{number}} sorgenti"
         },
         "state": {
           "ready": "Pronto",
@@ -2737,8 +2742,13 @@
           "origins": "Altre origini",
           "hostMismatch": "L’elenco indica host fuori dalle origini; lì non vanno né credenziali né intestazioni.",
           "runs": "Ultime importazioni",
-          "noRuns": "Ancora nessuna importazione."
-        }
+          "noRuns": "Ancora nessuna importazione.",
+          "targets": "Destinazioni fisse nella rete domestica",
+          "interface": "Interfaccia"
+        },
+        "targets_one": "{{number}} destinazione fissa nella rete domestica",
+        "targets_many": "{{number}} di destinazioni fisse nella rete domestica",
+        "targets_other": "{{number}} destinazioni fisse nella rete domestica"
       },
       "test": {
         "failed": "Verifica non riuscita",
@@ -2757,7 +2767,9 @@
         "response": "Tempo di risposta",
         "firstFrame": "Prima immagine dopo",
         "seconds": "{{value}} s",
-        "noAudio": "Nessun audio rilevato"
+        "noAudio": "Nessun audio rilevato",
+        "localHint": "L’indirizzo si trova nella rete domestica ({{address}}). Confermalo come destinazione fissa di questa sorgente.",
+        "notConnected": "Per questo Slouchcat non ha stabilito alcuna connessione."
       },
       "form": {
         "newTitle": "Aggiungi sorgente",
@@ -2791,7 +2803,7 @@
             "m3u_url": "Il fornitore ti dà l’indirizzo di un elenco di canali.",
             "m3u_file": "Hai un file con i canali.",
             "xtream": "Il fornitore ti dà un server, un nome utente e una password. Viene importata solo la TV in diretta, niente film e serie TV.",
-            "single": "Un indirizzo per un canale: HTTP(S) con MPEG-TS o HLS."
+            "single": "Un indirizzo per un canale: HTTP(S) con MPEG-TS o HLS; nella rete domestica anche UDP, RTP e multicast, per esempio udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2922,7 +2934,8 @@
           "missing": "Scomparse",
           "duplicate": "Possibili doppioni",
           "faulty": "Voci difettose",
-          "unchanged": "Invariate"
+          "unchanged": "Invariate",
+          "blockedLocal": "Destinazione nella rete domestica non consentita"
         },
         "keptAlways": "Restano sempre: nomi personalizzati, loghi personalizzati, gruppi, numeri dei canali, preferiti degli spettatori e associazioni.",
         "missingNote": "I canali scomparsi sono nascosti agli spettatori; i loro dati restano salvati.",
@@ -2974,7 +2987,11 @@
         "deleteBody_one": "{{count}} profilo lo ha tra i preferiti; il preferito va perso.",
         "deleteBody_many": "{{count}} di profili lo hanno tra i preferiti; i preferiti vanno persi.",
         "deleteBody_other": "{{count}} profili lo hanno tra i preferiti; i preferiti vanno persi.",
-        "deleted": "«{{name}}» è stato eliminato."
+        "deleted": "«{{name}}» è stato eliminato.",
+        "blockedLocal_one": "{{number}} voce punta a una destinazione della rete domestica non consentita.",
+        "blockedLocal_many": "{{number}} di voci puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocal_other": "{{number}} voci puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocalBody": "Slouchcat non le ha contattate e non vi si collega mai finché non consenti la loro destinazione per questa sorgente."
       },
       "channels": {
         "title": "Canali",
@@ -3294,8 +3311,149 @@
           "single_stream": "modalità a connessione singola",
           "access_check": "controlla l’accesso",
           "import_done": "importazione completata",
-          "import_failed": "importazione non riuscita"
-        }
+          "import_failed": "importazione non riuscita",
+          "net_target_confirmed": "destinazione fissa confermata",
+          "net_target_revoked": "destinazione fissa revocata"
+        },
+        "target": "{{host}} · porta {{port}}",
+        "by": "da {{account}}"
+      },
+      "netTargets": {
+        "step": "2a · Destinazioni fisse nella rete domestica",
+        "panel": "Destinazioni nella rete domestica",
+        "intro": "Non esiste un interruttore per l’intera rete domestica. Inserisci una per una le destinazioni di questa sorgente, ciascuna con un indirizzo e una porta, per esempio 192.168.1.20 e 9981 oppure il gruppo multicast 239.10.0.1 e 5000. Se inserisci un nome host, Slouchcat lo risolve durante la verifica e salva gli indirizzi trovati.",
+        "none": "Nessuna destinazione nella rete domestica.",
+        "label": "Destinazioni fisse nella rete domestica",
+        "fromHostname": "da {{hostname}}",
+        "wide": "Rete o intervallo",
+        "unsaved": "nuova, non ancora salvata",
+        "confirmed": "confermata",
+        "changed": "Indirizzo cambiato",
+        "confirmAgain": "Conferma nuovo indirizzo",
+        "confirmAgainLabel": "Conferma nuovo indirizzo per {{target}}",
+        "revoke": "Revoca",
+        "revokeLabel": "Revoca destinazione {{target}}",
+        "remove": "Rimuovi",
+        "removeLabel": "Rimuovi destinazione {{target}}",
+        "add": "Aggiungi destinazione",
+        "target": "Destinazione (indirizzo o nome host)",
+        "targetHelp": "Un indirizzo come 192.168.1.20, un gruppo multicast come 239.10.0.1 o un nome host.",
+        "network": "Rete",
+        "networkHelp": "Al massimo 16 indirizzi: /28 per IPv4, /124 per IPv6, per esempio 192.168.1.16/28. Mai con un gateway.",
+        "portLabel": "Porta",
+        "portHelp": "Una porta; per UDP, RTP e multicast la porta su cui Slouchcat è in ascolto.",
+        "portRange": "Porta o intervallo",
+        "portRangeHelp": "Al massimo 16 porte, per esempio 5000-5015.",
+        "check": "Verifica",
+        "toWide": "Rete invece di indirizzo…",
+        "toSingle": "Indirizzo singolo invece di rete",
+        "max_one": "Al massimo {{count}} destinazione per sorgente.",
+        "max_many": "Al massimo {{count}} di destinazioni per sorgente.",
+        "max_other": "Al massimo {{count}} destinazioni per sorgente.",
+        "problem": {
+          "hostMissing": "Inserisci un indirizzo o un nome host.",
+          "networkNeedsWide": "Qui va un singolo indirizzo. Per consentire una rete usa «Rete invece di indirizzo…».",
+          "rangeNeedsWide": "Qui va una singola porta. Per consentire un intervallo usa «Rete invece di indirizzo…».",
+          "portInvalid": "Inserisci una porta da 1 a 65535.",
+          "tooManyPorts": "Al massimo 16 porte in un intervallo."
+        },
+        "resolved": "Verificato: {{host}}. Per questo Slouchcat non ha stabilito alcuna connessione.",
+        "resolvedHostname": "{{host}} risolto. Vengono salvati gli indirizzi, non il nome; se la risoluzione cambia, la pagina chiede di nuovo.",
+        "candidates": "Indirizzi che si possono consentire",
+        "refusedLabel": "Indirizzi che non si possono mai consentire",
+        "refusedChip": "mai consentito",
+        "nothing": "Nessuno di questi indirizzi si può consentire.",
+        "wideLabel": "Seconda conferma",
+        "wideConfirm": "Consento {{addresses}} e {{ports}}. L’elenco di canali di questa sorgente può così raggiungere ogni dispositivo in questo intervallo su queste porte, anche senza che tu te ne accorga.",
+        "addresses_one": "{{count}} indirizzo",
+        "addresses_many": "{{count}} di indirizzi",
+        "addresses_other": "{{count}} indirizzi",
+        "portCount_one": "{{count}} porta",
+        "portCount_many": "{{count}} di porte",
+        "portCount_other": "{{count}} porte",
+        "take_one": "Aggiungi come destinazione",
+        "take_many": "Aggiungi {{count}} di indirizzi come destinazioni",
+        "take_other": "Aggiungi {{count}} indirizzi come destinazioni",
+        "takeNew_one": "Usa nuovo indirizzo",
+        "takeNew_many": "Usa {{count}} di nuovi indirizzi",
+        "takeNew_other": "Usa {{count}} nuovi indirizzi",
+        "confirmLabel": "Conferma",
+        "v3": "Con questa autorizzazione Slouchcat può contattare, per questa sorgente, esattamente queste destinazioni nella tua rete domestica. Consenti solo dispositivi che conosci. Le altre sorgenti e le altre parti di Slouchcat restano separate dalla rete domestica.",
+        "v3Udp": "Una sorgente UDP o multicast si fida di ogni dispositivo in questa rete. Un dispositivo nella rete domestica può falsificare immagine e audio di questo canale; lo vedono anche i profili con limite di età, e viene registrato. Si consiglia una rete separata (VLAN) per il multicast.",
+        "v3Provider": "Il fornitore di questo elenco può raggiungere le destinazioni consentite tramite le voci dell’elenco, senza che tu faccia nulla.",
+        "unconfirmed": "Conferma le nuove destinazioni. Senza conferma Slouchcat non le salva.",
+        "never": "Mai consentiti: loopback, 0.0.0.0/8, link-local (compresi gli indirizzi dei metadati), gli indirizzi propri del container e le reti delle sue interfacce, in modalità di rete «host» gli indirizzi dell’host, e una rete con un gateway. Ogni autorizzazione e ogni revoca compare nel registro dell’amministrazione.",
+        "interface": "Interfaccia per UDP, RTP e multicast",
+        "interfaceNone": "nessuna scelta",
+        "noMulticast": "senza multicast",
+        "interfaceGone": "{{name}} (non più presente)",
+        "interfaceHelp": "Slouchcat è in ascolto solo sull’indirizzo di questa interfaccia, mai su tutte, e non vi invia nulla.",
+        "multicastMissing": "Probabilmente manca la rete per il multicast. Consulta la guida all’installazione.",
+        "hostMode": "Modalità di rete «host»",
+        "hostModeBody": "Slouchcat condivide la rete dell’host. Il loopback e gli indirizzi dell’host sono aperti per il server; non si possono mai consentire come destinazioni fisse.",
+        "mode": {
+          "bridge": "Modalità di rete bridge",
+          "host": "Modalità di rete «host»",
+          "own": "Rete propria del container"
+        },
+        "port": "porta {{port}}",
+        "ports": "porte {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: mai consentito.",
+          "unspecified": "Indirizzo non specificato (0.0.0.0 o ::): mai consentito.",
+          "link_local": "Link-local, compresi gli indirizzi dei metadati: mai consentito.",
+          "own_address": "Indirizzo proprio di Slouchcat: mai consentito.",
+          "own_network": "Rete intera di un’interfaccia propria: mai consentita.",
+          "host_address": "Indirizzo dell’host in modalità di rete «host»: mai consentito.",
+          "gateway": "La rete contiene un gateway: mai consentita. Consenti singoli indirizzi.",
+          "too_wide": "Troppo ampio: al massimo 16 indirizzi (/28 per IPv4, /124 per IPv6) e 16 porte.",
+          "public": "Indirizzo pubblico: non serve alcuna autorizzazione.",
+          "unknown": "Non consentito ({{code}}).",
+          "reserved": "Indirizzo riservato (per esempio 240.0.0.0/4 o un intervallo di transizione IPv6): mai consentito.",
+          "multicast": "Gruppo di controllo multicast (224.0.0.0/24, ff02::/16) o una rete composta solo in parte da gruppi: mai consentito.",
+          "invalid": "Destinazione non valida: verifica indirizzo, rete e porte."
+        },
+        "errors": {
+          "unresolvable": "Impossibile risolvere il nome host.",
+          "tooWide": "Troppo ampio: al massimo 16 indirizzi (/28 per IPv4, /124 per IPv6) e 16 porte.",
+          "tooMany": "Al massimo 16 destinazioni per sorgente.",
+          "confirmToken": "La conferma è scaduta o non corrisponde più alla risoluzione. Verifica di nuovo la destinazione.",
+          "wideConfirm": "Manca la seconda conferma per la rete o l’intervallo.",
+          "hostInvalid": "Non è né un indirizzo né un nome host. Inseriscilo senza schema, porta e percorso, per esempio 192.168.1.20.",
+          "invalidTarget": "La rete o le porte non sono valide. Una rete inizia dal suo primo indirizzo, per esempio 192.168.1.16/28; un intervallo va dal valore più basso al più alto.",
+          "incomplete": "Mancano dati per una nuova destinazione. Verificala di nuovo.",
+          "duplicate": "Questa destinazione è già nell’elenco.",
+          "staleTarget": "Una destinazione salvata non esiste più. Ricarica la pagina e controlla l’elenco.",
+          "interface": "Questa interfaccia non esiste (più). Scegline una dall’elenco.",
+          "badUrl": "Indirizzo non valido. UDP e RTP sono in ascolto solo su porte da 1024 in su."
+        },
+        "toStep": "Torna al passaggio 2: conferma destinazione",
+        "open": "Apri destinazioni nella rete domestica",
+        "free": "Consenti queste destinazioni",
+        "summary_one": "{{count}} confermata",
+        "summary_many": "{{count}} confermate",
+        "summary_other": "{{count}} confermate",
+        "summaryNone": "nessuna",
+        "summaryInterface": "interfaccia {{name}}",
+        "revokeTitle_one": "Revocare la destinazione fissa?",
+        "revokeTitle_many": "Revocare {{count}} di destinazioni fisse?",
+        "revokeTitle_other": "Revocare {{count}} destinazioni fisse?",
+        "revokeBody_one": "Slouchcat non potrà più contattare {{targets}} per questa sorgente.",
+        "revokeBody_many": "Slouchcat non potrà più contattare queste {{count}} di destinazioni per questa sorgente: {{targets}}.",
+        "revokeBody_other": "Slouchcat non potrà più contattare queste {{count}} destinazioni per questa sorgente: {{targets}}.",
+        "revokeRunning_one": "In questo momento {{count}} spettatore guarda tramite questa sorgente. Le connessioni alle destinazioni revocate terminano entro 5 secondi.",
+        "revokeRunning_many": "In questo momento {{count}} di spettatori guardano tramite questa sorgente. Le connessioni alle destinazioni revocate terminano entro 5 secondi.",
+        "revokeRunning_other": "In questo momento {{count}} spettatori guardano tramite questa sorgente. Le connessioni alle destinazioni revocate terminano entro 5 secondi.",
+        "revokeIdle": "Al momento non passa nulla da questa sorgente.",
+        "revokeAction": "Revoca",
+        "outsideTitle": "Destinazioni della rete domestica non consentite",
+        "outside_one": "{{number}} canale punta a una destinazione della rete domestica non consentita. Slouchcat non vi si collega mai.",
+        "outside_many": "{{number}} di canali puntano a destinazioni della rete domestica non consentite. Slouchcat non vi si collega mai.",
+        "outside_other": "{{number}} canali puntano a destinazioni della rete domestica non consentite. Slouchcat non vi si collega mai.",
+        "outsideLabel": "Reti e porte non consentite",
+        "outsideEntries_one": "{{number}} canale",
+        "outsideEntries_many": "{{number}} di canali",
+        "outsideEntries_other": "{{number}} canali"
       }
     },
     "editor": {

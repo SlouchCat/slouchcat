@@ -2535,7 +2535,8 @@
           "source_import_failed": "Importen af »{{source}}« mislykkedes: {{reason}} Den tidligere liste forbliver aktiv.",
           "source_access_check": "Kilden »{{source}}«: kontrollér adgangen. {{reason}}",
           "source_host_mismatch": "Kilden »{{source}}« nævner værter uden for sine oprindelser; der sendes ingen loginoplysninger dertil.",
-          "other": "Live-tv har meldt noget siden {{time}}."
+          "other": "Live-tv har meldt noget siden {{time}}.",
+          "multicast_no_packets": "{{channel}} har ikke modtaget multicastpakker siden {{time}}. Netværket til multicast mangler sandsynligvis. Se installationsvejledningen."
         },
         "link": {
           "diagnostics": "Åbn diagnose",
@@ -2559,7 +2560,10 @@
           "ofMax": "{{count}} af {{max}}",
           "viewers": "Seere",
           "transcodes_one": "{{number}} konvertering",
-          "transcodes_other": "{{number}} konverteringer"
+          "transcodes_other": "{{number}} konverteringer",
+          "targets": "Faste mål på hjemmenetværket",
+          "targetsNote_one": "for {{number}} kilde",
+          "targetsNote_other": "for {{number}} kilder"
         },
         "state": {
           "ready": "Klar",
@@ -2651,8 +2655,12 @@
           "origins": "Yderligere oprindelser",
           "hostMismatch": "Listen nævner værter uden for oprindelserne; der sendes ingen loginoplysninger og headere dertil.",
           "runs": "Seneste importer",
-          "noRuns": "Ingen import endnu."
-        }
+          "noRuns": "Ingen import endnu.",
+          "targets": "Faste mål på hjemmenetværket",
+          "interface": "Netværksinterface"
+        },
+        "targets_one": "{{number}} fast mål på hjemmenetværket",
+        "targets_other": "{{number}} faste mål på hjemmenetværket"
       },
       "test": {
         "failed": "Testen mislykkedes",
@@ -2671,7 +2679,9 @@
         "response": "Svartid",
         "firstFrame": "Første billede efter",
         "seconds": "{{value}} s",
-        "noAudio": "Ingen lyd fundet"
+        "noAudio": "Ingen lyd fundet",
+        "localHint": "Adressen ligger på hjemmenetværket ({{address}}). Bekræft den som fast mål for denne kilde.",
+        "notConnected": "Slouchcat oprettede ikke nogen forbindelse undervejs."
       },
       "form": {
         "newTitle": "Tilføj kilde",
@@ -2705,7 +2715,7 @@
             "m3u_url": "Udbyderen giver dig en adresse til en kanalliste.",
             "m3u_file": "Du har en fil med kanaler.",
             "xtream": "Udbyderen giver dig en server, et brugernavn og en adgangskode. Kun Live-tv overtages, ingen film og serier.",
-            "single": "Én adresse til én kanal: HTTP(S) med MPEG-TS eller HLS."
+            "single": "Én adresse til én kanal: HTTP(S) med MPEG-TS eller HLS; på hjemmenetværket også UDP, RTP og multicast, for eksempel udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2833,7 +2843,8 @@
           "missing": "Forsvundne",
           "duplicate": "Mulige dubletter",
           "faulty": "Fejlbehæftede poster",
-          "unchanged": "Uændrede"
+          "unchanged": "Uændrede",
+          "blockedLocal": "Mål på hjemmenetværket er ikke tilladt"
         },
         "keptAlways": "Bevares altid: egne navne, egne logoer, grupper, kanalnumre, seernes favoritter og tildelinger.",
         "missingNote": "Forsvundne kanaler er skjult for seerne; deres oplysninger forbliver gemt.",
@@ -2883,7 +2894,10 @@
         "deleteTitle": "Slet kanalen »{{name}}«?",
         "deleteBody_one": "{{count}} profil har den som favorit; favoritten går tabt.",
         "deleteBody_other": "{{count}} profiler har den som favorit; favoritterne går tabt.",
-        "deleted": "»{{name}}« er slettet."
+        "deleted": "»{{name}}« er slettet.",
+        "blockedLocal_one": "{{number}} post peger på et mål på hjemmenetværket uden for de tilladte.",
+        "blockedLocal_other": "{{number}} poster peger på mål på hjemmenetværket uden for de tilladte.",
+        "blockedLocalBody": "Slouchcat har ikke kaldt dem og forbinder aldrig til dem, før du tillader deres mål for denne kilde."
       },
       "channels": {
         "title": "Kanaler",
@@ -3185,8 +3199,138 @@
           "single_stream": "tilstand med én forbindelse",
           "access_check": "kontrollér adgang",
           "import_done": "import færdig",
-          "import_failed": "import mislykkedes"
-        }
+          "import_failed": "import mislykkedes",
+          "net_target_confirmed": "fast mål bekræftet",
+          "net_target_revoked": "fast mål tilbagekaldt"
+        },
+        "target": "{{host}} · port {{port}}",
+        "by": "af {{account}}"
+      },
+      "netTargets": {
+        "step": "2a · Faste mål på hjemmenetværket",
+        "panel": "Mål på hjemmenetværket",
+        "intro": "Der findes ingen indstilling, der åbner hele hjemmenetværket. Angiv målene for denne kilde ét ad gangen, hvert med en adresse og en port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000. Slouchcat slår et værtsnavn op, når du kontrollerer det, og gemmer de fundne adresser.",
+        "none": "Ingen mål på hjemmenetværket.",
+        "label": "Faste mål på hjemmenetværket",
+        "fromHostname": "fra {{hostname}}",
+        "wide": "Netværk eller område",
+        "unsaved": "nyt, ikke gemt endnu",
+        "confirmed": "bekræftet",
+        "changed": "Adressen er ændret",
+        "confirmAgain": "Bekræft ny adresse",
+        "confirmAgainLabel": "Bekræft ny adresse for {{target}}",
+        "revoke": "Tilbagekald",
+        "revokeLabel": "Tilbagekald målet {{target}}",
+        "remove": "Fjern",
+        "removeLabel": "Fjern målet {{target}}",
+        "add": "Tilføj mål",
+        "target": "Mål (adresse eller værtsnavn)",
+        "targetHelp": "En adresse som 192.168.1.20, en multicastgruppe som 239.10.0.1 eller et værtsnavn.",
+        "network": "Netværk",
+        "networkHelp": "Højst 16 adresser: /28 for IPv4, /124 for IPv6, for eksempel 192.168.1.16/28. Aldrig med en gateway.",
+        "portLabel": "Port",
+        "portHelp": "Én port; for UDP, RTP og multicast den port, Slouchcat lytter på.",
+        "portRange": "Port eller område",
+        "portRangeHelp": "Højst 16 porte, for eksempel 5000-5015.",
+        "check": "Kontrollér",
+        "toWide": "Netværk i stedet for adresse…",
+        "toSingle": "Enkelt adresse i stedet for netværk",
+        "max_one": "Højst {{count}} mål pr. kilde.",
+        "max_other": "Højst {{count}} mål pr. kilde.",
+        "problem": {
+          "hostMissing": "Angiv en adresse eller et værtsnavn.",
+          "networkNeedsWide": "Her angives en enkelt adresse. Et netværk tillader du via »Netværk i stedet for adresse…«.",
+          "rangeNeedsWide": "Her angives en enkelt port. Et område tillader du via »Netværk i stedet for adresse…«.",
+          "portInvalid": "Angiv en port fra 1 til 65535.",
+          "tooManyPorts": "Højst 16 porte i et område."
+        },
+        "resolved": "Kontrolleret: {{host}}. Slouchcat oprettede ikke nogen forbindelse undervejs.",
+        "resolvedHostname": "{{host}} er slået op. Adresserne gemmes, ikke navnet; ændrer opslaget sig, spørger siden igen.",
+        "candidates": "Adresser, der kan tillades",
+        "refusedLabel": "Adresser, der aldrig kan tillades",
+        "refusedChip": "tillades aldrig",
+        "nothing": "Ingen af disse adresser kan tillades.",
+        "wideLabel": "Anden bekræftelse",
+        "wideConfirm": "Jeg tillader {{addresses}} og {{ports}}. Kanallisten for denne kilde må dermed kontakte alle enheder i dette område på disse porte, også uden at du bemærker det.",
+        "addresses_one": "{{count}} adresse",
+        "addresses_other": "{{count}} adresser",
+        "portCount_one": "{{count}} port",
+        "portCount_other": "{{count}} porte",
+        "take_one": "Brug som mål",
+        "take_other": "Brug {{count}} adresser som mål",
+        "takeNew_one": "Brug ny adresse",
+        "takeNew_other": "Brug {{count}} nye adresser",
+        "confirmLabel": "Bekræftelse",
+        "v3": "Med denne tilladelse må Slouchcat kalde præcis disse mål på dit hjemmenetværk for denne kilde. Tillad kun enheder, du kender. Andre kilder og andre dele af Slouchcat forbliver adskilt fra hjemmenetværket.",
+        "v3Udp": "En UDP- eller multicastkilde stoler på alle enheder i dette netværk. En enhed på hjemmenetværket kan forfalske billede og lyd for denne kanal; det ser profiler med aldersgrænse også, og det bliver optaget. Et separat netværk (VLAN) til multicast anbefales.",
+        "v3Provider": "Udbyderen af denne liste kan nå de tilladte mål via listens poster, uden at du gør noget.",
+        "unconfirmed": "Bekræft de nye mål. Uden bekræftelse gemmer Slouchcat dem ikke.",
+        "never": "Tillades aldrig: loopback, 0.0.0.0/8, link-local (herunder metadataadresserne), containerens egne adresser og netværkene for dens interfaces, i netværkstilstanden »host« værtens adresser samt et netværk med en gateway. Hver tilladelse og hver tilbagekaldelse står i administrationens log.",
+        "interface": "Netværksinterface til UDP, RTP og multicast",
+        "interfaceNone": "intet valgt",
+        "noMulticast": "uden multicast",
+        "interfaceGone": "{{name}} (findes ikke længere)",
+        "interfaceHelp": "Slouchcat lytter kun på adressen for dette interface, aldrig på dem alle, og sender intet dertil.",
+        "multicastMissing": "Netværket til multicast mangler sandsynligvis. Se installationsvejledningen.",
+        "hostMode": "Netværkstilstand »host«",
+        "hostModeBody": "Slouchcat deler værtens netværk. Loopback og værtens adresser er åbne for serveren; de kan aldrig tillades som faste mål.",
+        "mode": {
+          "bridge": "Netværkstilstand bridge",
+          "host": "Netværkstilstand »host«",
+          "own": "Containerens eget netværk"
+        },
+        "port": "port {{port}}",
+        "ports": "porte {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: tillades aldrig.",
+          "unspecified": "Uspecificeret adresse (0.0.0.0 eller ::): tillades aldrig.",
+          "link_local": "Link-local, herunder metadataadresserne: tillades aldrig.",
+          "own_address": "Slouchcats egen adresse: tillades aldrig.",
+          "own_network": "Netværket for et eget interface som helhed: tillades aldrig.",
+          "host_address": "Værtens adresse i netværkstilstanden »host«: tillades aldrig.",
+          "gateway": "Netværket indeholder en gateway: tillades aldrig. Tillad enkelte adresser.",
+          "too_wide": "For stort: højst 16 adresser (/28 for IPv4, /124 for IPv6) og 16 porte.",
+          "public": "Offentlig adresse: Den kræver ingen tilladelse.",
+          "unknown": "Tillades ikke ({{code}}).",
+          "reserved": "Reserveret adresse (for eksempel 240.0.0.0/4 eller et overgangsområde for IPv6): tillades aldrig.",
+          "multicast": "Kontrolgruppe til multicast (224.0.0.0/24, ff02::/16) eller et netværk, der kun delvist består af grupper: tillades aldrig.",
+          "invalid": "Ikke et gyldigt mål: Kontrollér adresse, netværk og porte."
+        },
+        "errors": {
+          "unresolvable": "Værtsnavnet kan ikke slås op.",
+          "tooWide": "For stort: højst 16 adresser (/28 for IPv4, /124 for IPv6) og 16 porte.",
+          "tooMany": "Højst 16 mål pr. kilde.",
+          "confirmToken": "Bekræftelsen er udløbet eller passer ikke længere til opslaget. Kontrollér målet igen.",
+          "wideConfirm": "Den anden bekræftelse for netværket eller området mangler.",
+          "hostInvalid": "Dette er hverken en adresse eller et værtsnavn. Angiv den uden skema, port og sti, for eksempel 192.168.1.20.",
+          "invalidTarget": "Netværket eller portene er ugyldige. Et netværk begynder ved sin første adresse, for eksempel 192.168.1.16/28; et område går fra lavt til højt.",
+          "incomplete": "Der mangler oplysninger om et nyt mål. Kontrollér det igen.",
+          "duplicate": "Dette mål står allerede på listen.",
+          "staleTarget": "Et gemt mål findes ikke længere. Genindlæs siden, og kontrollér listen.",
+          "interface": "Dette interface findes ikke (længere). Vælg et fra listen.",
+          "badUrl": "Ugyldig adresse. UDP og RTP lytter kun på porte fra 1024."
+        },
+        "toStep": "Tilbage til trin 2: bekræft mål",
+        "open": "Åbn mål på hjemmenetværket",
+        "free": "Tillad disse mål",
+        "summary_one": "{{count}} bekræftet",
+        "summary_other": "{{count}} bekræftede",
+        "summaryNone": "ingen",
+        "summaryInterface": "interface {{name}}",
+        "revokeTitle_one": "Tilbagekald fast mål?",
+        "revokeTitle_other": "Tilbagekald {{count}} faste mål?",
+        "revokeBody_one": "Slouchcat må ikke længere kalde {{targets}} for denne kilde.",
+        "revokeBody_other": "Slouchcat må ikke længere kalde disse {{count}} mål for denne kilde: {{targets}}.",
+        "revokeRunning_one": "{{count}} seer ser via denne kilde lige nu. Forbindelser til de tilbagekaldte mål stopper inden for 5 sekunder.",
+        "revokeRunning_other": "{{count}} seere ser via denne kilde lige nu. Forbindelser til de tilbagekaldte mål stopper inden for 5 sekunder.",
+        "revokeIdle": "Der kører intet via denne kilde lige nu.",
+        "revokeAction": "Tilbagekald",
+        "outsideTitle": "Mål på hjemmenetværket uden for de tilladte",
+        "outside_one": "{{number}} kanal peger på et mål på hjemmenetværket uden for de tilladte. Slouchcat forbinder aldrig til det.",
+        "outside_other": "{{number}} kanaler peger på mål på hjemmenetværket uden for de tilladte. Slouchcat forbinder aldrig til dem.",
+        "outsideLabel": "Netværk og porte uden for de tilladte",
+        "outsideEntries_one": "{{number}} kanal",
+        "outsideEntries_other": "{{number}} kanaler"
       }
     },
     "editor": {

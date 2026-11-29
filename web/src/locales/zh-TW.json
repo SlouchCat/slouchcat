@@ -2455,7 +2455,8 @@
           "source_import_failed": "匯入「{{source}}」失敗：{{reason}}先前的清單仍然有效。",
           "source_access_check": "來源「{{source}}」：請檢查存取資訊。{{reason}}",
           "source_host_mismatch": "來源「{{source}}」指向原始站點以外的主機；登入資訊不會傳送到這些主機。",
-          "other": "電視直播自 {{time}} 起有提示。"
+          "other": "電視直播自 {{time}} 起有提示。",
+          "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到群播封包。可能缺少用於群播的網路。請參閱安裝指南。"
         },
         "link": {
           "diagnostics": "開啟診斷",
@@ -2478,7 +2479,9 @@
           "ingestsNote": "與來源的連線",
           "ofMax": "{{count}} / {{max}}",
           "viewers": "觀眾",
-          "transcodes_other": "{{number}} 個轉換"
+          "transcodes_other": "{{number}} 個轉換",
+          "targets": "家用網路中的固定目標",
+          "targetsNote_other": "涉及 {{number}} 個來源"
         },
         "state": {
           "ready": "就緒",
@@ -2565,8 +2568,11 @@
           "origins": "其他原始站點",
           "hostMismatch": "清單指向原始站點以外的主機；登入資訊和標頭不會傳送到這些主機。",
           "runs": "最近的匯入",
-          "noRuns": "還沒有匯入。"
-        }
+          "noRuns": "還沒有匯入。",
+          "targets": "家用網路中的固定目標",
+          "interface": "網路介面"
+        },
+        "targets_other": "家用網路中的 {{number}} 個固定目標"
       },
       "test": {
         "failed": "測試失敗",
@@ -2585,7 +2591,9 @@
         "response": "回應時間",
         "firstFrame": "第一個畫面出現於",
         "seconds": "{{value}} 秒",
-        "noAudio": "未偵測到聲音"
+        "noAudio": "未偵測到聲音",
+        "localHint": "這個位址位於家用網路中（{{address}}）。請將它確認為這個來源的固定目標。",
+        "notConnected": "Slouchcat 在此過程中沒有建立任何連線。"
       },
       "form": {
         "newTitle": "新增來源",
@@ -2619,7 +2627,7 @@
             "m3u_url": "提供者給了你一個頻道清單的網址。",
             "m3u_file": "你有一個包含頻道的檔案。",
             "xtream": "提供者給了你伺服器、使用者名稱和密碼。只會匯入電視直播，不會匯入電影和影集。",
-            "single": "一個頻道對應一個網址：HTTP(S)，格式為 MPEG-TS 或 HLS。"
+            "single": "一個頻道對應一個網址：HTTP(S)，格式為 MPEG-TS 或 HLS；在家用網路中也可使用 UDP、RTP 和群播，例如 udp://@239.10.0.1:5000。"
           }
         },
         "address": {
@@ -2744,7 +2752,8 @@
           "missing": "已消失",
           "duplicate": "可能重複",
           "faulty": "有錯誤的項目",
-          "unchanged": "沒有變更"
+          "unchanged": "沒有變更",
+          "blockedLocal": "家用網路中的目標未獲允許"
         },
         "keptAlways": "以下內容一律保留：自訂名稱、自訂標誌、群組、頻道編號、觀眾的收藏和對應關係。",
         "missingNote": "已消失的頻道不會對觀眾顯示；其資訊仍會保存。",
@@ -2792,7 +2801,9 @@
         "deleteLabel": "刪除 {{name}}",
         "deleteTitle": "要刪除頻道「{{name}}」嗎？",
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
-        "deleted": "已刪除「{{name}}」。"
+        "deleted": "已刪除「{{name}}」。",
+        "blockedLocal_other": "{{number}} 個項目指向家用網路中未獲允許的目標。",
+        "blockedLocalBody": "Slouchcat 沒有存取這些項目；在你為這個來源允許其目標之前，也絕不會連線到它們。"
       },
       "channels": {
         "title": "頻道",
@@ -3076,8 +3087,127 @@
           "single_stream": "單一連線模式",
           "access_check": "檢查存取",
           "import_done": "匯入完成",
-          "import_failed": "匯入失敗"
-        }
+          "import_failed": "匯入失敗",
+          "net_target_confirmed": "已確認固定目標",
+          "net_target_revoked": "已撤銷固定目標"
+        },
+        "target": "{{host}} · 連接埠 {{port}}",
+        "by": "操作者：{{account}}"
+      },
+      "netTargets": {
+        "step": "2a · 家用網路中的固定目標",
+        "panel": "家用網路中的目標",
+        "intro": "沒有針對整個家用網路的開關。請逐一輸入這個來源的目標，每個目標一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000。對於主機名稱，Slouchcat 會在檢查時解析，並儲存找到的位址。",
+        "none": "家用網路中沒有目標。",
+        "label": "家用網路中的固定目標",
+        "fromHostname": "來自 {{hostname}}",
+        "wide": "網段或範圍",
+        "unsaved": "新增，尚未儲存",
+        "confirmed": "已確認",
+        "changed": "位址已變更",
+        "confirmAgain": "確認新位址",
+        "confirmAgainLabel": "確認 {{target}} 的新位址",
+        "revoke": "撤銷",
+        "revokeLabel": "撤銷目標 {{target}}",
+        "remove": "移除",
+        "removeLabel": "移除目標 {{target}}",
+        "add": "新增目標",
+        "target": "目標（位址或主機名稱）",
+        "targetHelp": "位址（如 192.168.1.20）、群播群組（如 239.10.0.1）或主機名稱。",
+        "network": "網段",
+        "networkHelp": "最多 16 個位址：IPv4 為 /28，IPv6 為 /124，例如 192.168.1.16/28。不能包含閘道。",
+        "portLabel": "連接埠",
+        "portHelp": "一個連接埠；對於 UDP、RTP 和群播，是 Slouchcat 監聽的連接埠。",
+        "portRange": "連接埠或範圍",
+        "portRangeHelp": "最多 16 個連接埠，例如 5000-5015。",
+        "check": "檢查",
+        "toWide": "以網段取代位址…",
+        "toSingle": "以單一位址取代網段",
+        "max_other": "每個來源最多 {{count}} 個目標。",
+        "problem": {
+          "hostMissing": "請輸入位址或主機名稱。",
+          "networkNeedsWide": "這裡只能輸入單一位址。若要允許網段，請使用「以網段取代位址…」。",
+          "rangeNeedsWide": "這裡只能輸入單一連接埠。若要允許範圍，請使用「以網段取代位址…」。",
+          "portInvalid": "請輸入 1 到 65535 之間的連接埠。",
+          "tooManyPorts": "一個範圍最多 16 個連接埠。"
+        },
+        "resolved": "已檢查：{{host}}。Slouchcat 在此過程中沒有建立任何連線。",
+        "resolvedHostname": "已解析 {{host}}。儲存的是位址而不是名稱；如果解析結果有變動，頁面會再次詢問。",
+        "candidates": "可以允許的位址",
+        "refusedLabel": "永遠不能允許的位址",
+        "refusedChip": "不可允許",
+        "nothing": "這些位址都無法允許。",
+        "wideLabel": "第二次確認",
+        "wideConfirm": "我允許 {{addresses}} 和 {{ports}}。這樣一來，這個來源的頻道清單就可以透過這些連接埠存取此範圍內的每台裝置，即使你沒有察覺。",
+        "addresses_other": "{{count}} 個位址",
+        "portCount_other": "{{count}} 個連接埠",
+        "take_other": "將 {{count}} 個位址設為目標",
+        "takeNew_other": "採用 {{count}} 個新位址",
+        "confirmLabel": "確認",
+        "v3": "授予這項許可後，Slouchcat 可以為這個來源存取你家用網路中的這些目標，且僅限這些目標。只允許你認識的裝置。其他來源和 Slouchcat 的其他部分仍與家用網路隔離。",
+        "v3Udp": "UDP 或群播來源會信任這個網路中的每台裝置。家用網路中的裝置可以偽造這個頻道的畫面和聲音；設有年齡限制的個人資料也會看到這些內容，而且會被錄製。建議為群播使用獨立的網路（VLAN）。",
+        "v3Provider": "這份清單的提供者不需要你做任何操作，就能透過清單中的項目存取已允許的目標。",
+        "unconfirmed": "請確認新目標。未經確認，Slouchcat 不會儲存它們。",
+        "never": "永遠不能允許：回送位址、0.0.0.0/8、連結本機位址（包括中繼資料位址）、容器本身的位址及其網路介面所在的網段、網路模式「host」下的主機位址，以及包含閘道的網段。每次允許和撤銷都會記錄在管理記錄中。",
+        "interface": "用於 UDP、RTP 和群播的網路介面",
+        "interfaceNone": "未選擇",
+        "noMulticast": "無群播",
+        "interfaceGone": "{{name}}（已不存在）",
+        "interfaceHelp": "Slouchcat 只在這個網路介面的位址上監聽，絕不在所有位址上監聽，也不會經由這個網路介面傳送任何資料。",
+        "multicastMissing": "可能缺少用於群播的網路。請參閱安裝指南。",
+        "hostMode": "網路模式「host」",
+        "hostModeBody": "Slouchcat 與主機共用網路。回送位址和主機位址對伺服器開放；它們永遠不能被允許為固定目標。",
+        "mode": {
+          "bridge": "網路模式 bridge",
+          "host": "網路模式「host」",
+          "own": "容器自己的網路"
+        },
+        "port": "連接埠 {{port}}",
+        "ports": "連接埠 {{from}}–{{to}}",
+        "refused": {
+          "loopback": "回送位址：不可允許。",
+          "unspecified": "未指定位址（0.0.0.0 或 ::）：不可允許。",
+          "link_local": "連結本機位址（包括中繼資料位址）：不可允許。",
+          "own_address": "Slouchcat 本身的位址：不可允許。",
+          "own_network": "本身網路介面所在的整個網段：不可允許。",
+          "host_address": "網路模式「host」下的主機位址：不可允許。",
+          "gateway": "這個網段包含閘道：不可允許。請允許單一位址。",
+          "too_wide": "範圍太大：最多 16 個位址（IPv4 為 /28，IPv6 為 /124）和 16 個連接埠。",
+          "public": "公用位址：不需要允許。",
+          "unknown": "不可允許（{{code}}）。",
+          "reserved": "保留位址（例如 240.0.0.0/4 或 IPv6 轉換位址範圍）：不可允許。",
+          "multicast": "群播控制群組（224.0.0.0/24、ff02::/16），或僅部分由群播群組組成的網段：不可允許。",
+          "invalid": "不是有效的目標：請檢查位址、網段和連接埠。"
+        },
+        "errors": {
+          "unresolvable": "無法解析這個主機名稱。",
+          "tooWide": "範圍太大：最多 16 個位址（IPv4 為 /28，IPv6 為 /124）和 16 個連接埠。",
+          "tooMany": "每個來源最多 16 個目標。",
+          "confirmToken": "確認已過期，或與解析結果不再相符。請重新檢查目標。",
+          "wideConfirm": "缺少對網段或範圍的第二次確認。",
+          "hostInvalid": "這既不是位址也不是主機名稱。請在輸入時不要加上通訊協定、連接埠和路徑，例如 192.168.1.20。",
+          "invalidTarget": "網段或連接埠無效。網段必須從第一個位址開始，例如 192.168.1.16/28；範圍必須由小到大。",
+          "incomplete": "新目標缺少資訊。請再檢查一次。",
+          "duplicate": "這個目標已在清單中。",
+          "staleTarget": "某個已儲存的目標已不存在。請重新載入頁面並檢查清單。",
+          "interface": "這個網路介面不存在（或已不存在）。請從清單中選擇一個。",
+          "badUrl": "位址無效。UDP 和 RTP 只會在 1024 以上的連接埠監聽。"
+        },
+        "toStep": "返回步驟 2：確認目標",
+        "open": "開啟家用網路中的目標",
+        "free": "允許這些目標",
+        "summary_other": "已確認 {{count}} 個",
+        "summaryNone": "無",
+        "summaryInterface": "網路介面 {{name}}",
+        "revokeTitle_other": "要撤銷 {{count}} 個固定目標嗎？",
+        "revokeBody_other": "Slouchcat 將無法再為這個來源存取這 {{count}} 個目標：{{targets}}。",
+        "revokeRunning_other": "目前有 {{count}} 位觀眾正透過這個來源收看。與已撤銷目標的連線將在 5 秒內結束。",
+        "revokeIdle": "目前沒有內容透過這個來源播放。",
+        "revokeAction": "撤銷",
+        "outsideTitle": "家用網路中未獲允許的目標",
+        "outside_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。Slouchcat 絕不會連線到它們。",
+        "outsideLabel": "未獲允許的網段和連接埠",
+        "outsideEntries_other": "{{number}} 個頻道"
       }
     },
     "editor": {
