@@ -25,6 +25,7 @@ type harness struct {
 	ctx   context.Context
 	db    *store.DB
 	keys  *secrets.Keyring
+	kdir  string // the folder of the key, to load it again as after a restart
 	svc   *Service
 	cache string
 	srv   *httptest.Server
@@ -64,7 +65,7 @@ func newHarness(t *testing.T, opts ...func(*harness, *Options)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{t: t, ctx: ctx, db: db, keys: keys, cache: t.TempDir(), files: map[string]string{}}
+	h := &harness{t: t, ctx: ctx, db: db, keys: keys, kdir: dir, cache: t.TempDir(), files: map[string]string{}}
 	h.srv = httptest.NewServer(http.HandlerFunc(h.serve))
 	t.Cleanup(h.srv.Close)
 	o := Options{CacheDir: h.cache, Fetcher: openFetcher(), LocalTarget: loopbackAllowed, Logger: discardLog()}

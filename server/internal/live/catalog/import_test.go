@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/secrets"
 )
 
 const streamBase = "http://stream.example.invalid"
@@ -527,6 +528,67 @@ func TestRefreshIsOneJob(t *testing.T) {
 	}
 	if typ, ok := h.reg.Lookup(JobRefresh); !ok || typ.Group != "livetv" {
 		t.Errorf("job type %+v", typ)
+	}
+}
+
+// The kept list of a URL source (07 7.3 step 1) holds the stream addresses with their tokens: on
+// disk it is sealed and bound to its source, it reads again with the key loaded anew (a restart),
+// and a list of another source or a preview file does not open as this source's list (review of
+// stage 1a, S9).
+func TestKeptListIsSealed(t *testing.T) {
+	h := newHarness(t)
+	listA := m3u(streamBase, 3, func(i int, _, _, path *string) bool {
+		*path = fmt.Sprintf("/live/%d.ts?token=FAKE-kept-token-%d", i, i)
+		return true
+	})
+	a := h.createURLSource("A", h.put("/a.m3u", listA))
+	b := h.createURLSource("B", h.put("/b.m3u", m3u(streamBase, 2, nil)))
+	for _, id := range []int64{a.ID, b.ID} {
+		if im := h.runImport(id); im.Outcome != "ok" {
+			t.Fatalf("import of source %d: %+v", id, im)
+		}
+	}
+	read := func(id int64) string {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(h.cache, "live", "sources", sourceFile(id)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	fileA, fileB := read(a.ID), read(b.ID)
+	if !strings.HasPrefix(fileA, "v2:") || strings.Contains(fileA, "FAKE-kept-token") || strings.Contains(fileA, "stream.example.invalid") {
+		t.Errorf("kept list in the clear: %.80s", fileA)
+	}
+	if _, err := os.Stat(filepath.Join(h.cache, "live", "sources", sourceFile(a.ID)+".part")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("clipboard .part left behind: %v", err)
+	}
+	keys, err := secrets.Load(h.kdir, discardLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain, err := keys.DecryptBound(fileA, sourceListBinding(a.ID)); err != nil || plain != listA {
+		t.Errorf("kept list after a restart: %v (%d of %d bytes)", err, len(plain), len(listA))
+	}
+	foreign := map[string]struct {
+		file string
+		bind secrets.Binding
+	}{
+		"list of another source": {fileB, sourceListBinding(a.ID)},
+		"list read as a preview": {fileA, previewBinding(a.ID)},
+		"list of A as B's":       {fileA, sourceListBinding(b.ID)},
+	}
+	for name, c := range foreign {
+		if _, err := keys.DecryptBound(c.file, c.bind); !errors.Is(err, secrets.ErrCorrupt) {
+			t.Errorf("%s: %v, want ErrCorrupt", name, err)
+		}
+	}
+	// A second import of the same list compares checksums and writes nothing.
+	if im := h.runImport(a.ID); im.Outcome != "unchanged" {
+		t.Errorf("second import of the same list: %+v", im)
+	}
+	if read(a.ID) != fileA {
+		t.Error("an unchanged list rewrote the kept file")
 	}
 }
 

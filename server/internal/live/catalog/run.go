@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -137,6 +138,7 @@ type listSpec struct {
 	origins     []string
 	file        string // a stored list (m3u_file, an upload)
 	keep        string // where a fetched list is kept (source-<id>.bin), "" = not kept
+	keepID      int64  // the source the kept list belongs to (its binding)
 	etag, lastM string
 	sha         string // checksum of the last list read
 }
@@ -217,38 +219,39 @@ func (s *Service) fetchList(ctx context.Context, sp listSpec) (*listRead, error)
 		}
 		return out, nil
 	}
-	// The clipboard of 07 7.3 step 1: .part, then renamed.
-	part := sp.keep + ".part"
-	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // G304: below <cache>/live
+	// The clipboard of 07 7.3 step 1: .part, then renamed. The list holds the stream addresses
+	// with their tokens: it is kept sealed and bound to its source like a preview (review of
+	// stage 1a, S9), never in the clear.
+	b, err := io.ReadAll(io.TeeReader(resp.Body, h))
 	if err != nil {
-		return nil, fmt.Errorf("live list clipboard: %w", err)
-	}
-	_, err = io.Copy(f, io.TeeReader(resp.Body, h))
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		_ = os.Remove(part)
 		return nil, err
 	}
 	out.sha = hex.EncodeToString(h.Sum(nil))
 	if sp.sha != "" && sp.sha == out.sha {
-		_ = os.Remove(part)
 		out.unchanged = true
 		return out, nil
+	}
+	sealed, err := s.keys.EncryptBound(string(b), sourceListBinding(sp.keepID))
+	if err != nil {
+		return nil, fmt.Errorf("live list clipboard: %w", err)
+	}
+	part := sp.keep + ".part"
+	if err := os.WriteFile(part, []byte(sealed), 0o600); err != nil {
+		_ = os.Remove(part)
+		return nil, fmt.Errorf("live list clipboard: %w", err)
 	}
 	if err := os.Rename(part, sp.keep); err != nil {
 		return nil, fmt.Errorf("live list clipboard: %w", err)
 	}
-	rf, err := os.Open(sp.keep)
-	if err != nil {
-		return nil, fmt.Errorf("live list clipboard: %w", err)
-	}
-	defer func() { _ = rf.Close() }()
-	if out.list, err = ParseM3U(rf); err != nil {
+	if out.list, err = ParseM3U(bytes.NewReader(b)); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// sourceListBinding binds the kept list of a URL source to its source.
+func sourceListBinding(id int64) secrets.Binding {
+	return secrets.Binding{Table: tableSources, Column: "list_file", Row: id}
 }
 
 func (s *Service) specOf(r *sourceRow) (listSpec, error) {
@@ -262,7 +265,7 @@ func (s *Service) specOf(r *sourceRow) (listSpec, error) {
 		if r.Kind == kindFile {
 			sp.file = p
 		} else {
-			sp.keep = p
+			sp.keep, sp.keepID = p, r.ID
 		}
 	}
 	return sp, nil
