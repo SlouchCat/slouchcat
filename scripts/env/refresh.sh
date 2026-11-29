@@ -110,10 +110,19 @@ need_tools() {
 }
 
 # --- the commands, each through one function (the self-test puts fakes on PATH) ----------------
-# None of them gets the lock (fd 9): a process left behind must not hold it.
-run_pct() { pct "$@" </dev/null 9>&-; }
-run_zfs() { zfs "$@" </dev/null 9>&-; }
-run_rsync() { rsync "$@" </dev/null 9>&-; }
+# None of them gets the lock (fd 9) or the saved output (fds 7 and 8): a process left behind must
+# not hold them.
+run_pct() { pct "$@" </dev/null 7>&- 8>&- 9>&-; }
+run_zfs() { zfs "$@" </dev/null 7>&- 8>&- 9>&-; }
+# The copy runs on a pool that production serves from: idle I/O class (when the host has ionice)
+# and the lowest CPU priority.
+run_rsync() {
+  if command -v ionice >/dev/null 2>&1; then
+    ionice -c3 nice -n 19 rsync "$@" </dev/null 7>&- 8>&- 9>&-
+  else
+    nice -n 19 rsync "$@" </dev/null 7>&- 8>&- 9>&-
+  fi
+}
 run_flock() { flock "$@"; }
 
 # Production: the one command that runs inside it reads its health.
@@ -187,15 +196,19 @@ snapshot_destroy() {
 # The way out, on success and on failure. A second Ctrl-C or a dropped connection must not cut it
 # short, and nothing in it depends on being able to print.
 on_exit() {
-  local rc=$? t
+  local rc=$?
   trap '' INT TERM HUP
   trap - ERR
   set +e
-  # The incoming and temporary files hold the content of production's .env.
-  if [[ -n "$INCOMING_PATH" ]]; then
-    rm -f -- "$INCOMING_PATH" "$(dirname "$INCOMING_PATH")/.$INCOMING".* 2>/dev/null
+  # A signal during a command whose output goes to /dev/null runs this handler inside that
+  # redirection: back to the output of the run (saved in main).
+  { exec 1>&7 2>&8; } 2>/dev/null
+  # The incoming and temporary files hold the content of production's .env. They exist only while
+  # the target is stopped (step 7 removes the rest before its start); nothing below the target's
+  # tree is removed once it runs again.
+  if [[ "$TARGET_STOPPED" == 1 ]]; then
+    remove_incoming
   fi
-  for t in "${TMP_FILES[@]}"; do rm -f -- "$t" 2>/dev/null; done
   if [[ "$STACK_STARTED" == 1 && "$DONE" != 1 ]]; then
     info "stopping the stack of $TARGET (CT $TARGET_ID) again"
     if target_compose down >/dev/null 2>&1; then
@@ -206,8 +219,11 @@ on_exit() {
   fi
   snapshot_destroy || rc=1
   if [[ "$TARGET_STOPPED" == 1 ]]; then
-    # Started again with its stack down and the marker in place: the next run can begin there.
-    if run_pct start "$TARGET_ID" >/dev/null 2>&1; then
+    # Started again with its stack down and the marker in place: the next run can begin there. A
+    # signal during the shutdown can leave it running: then there is nothing to start.
+    if [[ "$(run_pct status "$TARGET_ID" 2>/dev/null)" == "status: running" ]]; then
+      info "CT $TARGET_ID runs (its stack stays down)"
+    elif run_pct start "$TARGET_ID" >/dev/null 2>&1; then
       info "CT $TARGET_ID started again (its stack stays down)"
     else
       err "could not start CT $TARGET_ID again: pct start $TARGET_ID (its stack stays down)"
@@ -217,6 +233,18 @@ on_exit() {
     printf '\nrefresh of %s FAILED (exit %s); see the FAIL line above. The stack of the target is down; run again once the cause is fixed\n' "${TARGET:-?}" "$rc" >&2 2>/dev/null || true
   fi
   exit "$rc"
+}
+
+# remove_incoming: the incoming .env and the temporary files of env_rewrite go; called only while
+# the target is stopped.
+remove_incoming() {
+  local t
+  if [[ -n "$INCOMING_PATH" ]]; then
+    rm -f -- "$INCOMING_PATH" "$(dirname "$INCOMING_PATH")/.$INCOMING".* 2>/dev/null
+    INCOMING_PATH=''
+  fi
+  for t in "${TMP_FILES[@]}"; do rm -f -- "$t" 2>/dev/null; done
+  TMP_FILES=()
 }
 
 # --- small helpers ------------------------------------------------------------------------------
@@ -268,6 +296,7 @@ env_rewrite() {
   { chown --reference="$file" "$tmp" && chmod --reference="$file" "$tmp"; } ||
     die "could not set owner and mode of ${file#"$TGT_MNT"}"
   mv -f -- "$tmp" "$file" || die "could not replace ${file#"$TGT_MNT"}"
+  TMP_FILES=("${TMP_FILES[@]/#"$tmp"/}")
 }
 # env_set <file> <key> <value>: KEY=value in place of the first KEY= line (later ones dropped),
 # appended when missing. env_del <file> <key>: every KEY= line goes.
@@ -412,6 +441,7 @@ main() {
   TGT_MNT=$ROOT/rpool/data/subvol-$TARGET_ID-disk-0
   TGT_DEPLOY=$TGT_MNT$DEPLOY
 
+  exec 7>&1 8>&2
   trap on_exit EXIT
   trap 'exit 129' HUP
   trap 'exit 130' INT
@@ -435,6 +465,20 @@ main() {
   # [1] The source.
   step 1 "source: production CT $SOURCE_ID"
   check_ct "$SOURCE_ID"
+  # The lock is held: a snapshot of ours that exists now is left from a run killed hard (SIGKILL,
+  # a crash of the host). Named, never destroyed here: this script destroys only what it created.
+  local stale stale_n=0
+  if stale=$(run_zfs list -H -t snapshot -o name -d 1 "$SRC_DS" 2>/dev/null); then
+    while IFS= read -r a; do
+      [[ "$a" == "$SRC_DS@slouchcat-refresh-"* ]] || continue
+      warn "a snapshot of an earlier refresh is left on production's disk: $a"
+      warn "  it holds production's data and grows; remove it by hand: zfs destroy $a"
+      stale_n=$((stale_n + 1))
+    done <<<"$stale"
+    [[ "$stale_n" != 0 ]] || ok "no snapshot of an earlier refresh is left"
+  else
+    warn "could not list the snapshots of $SRC_DS (zfs list -t snapshot -d 1 $SRC_DS); the refresh goes on"
+  fi
   [[ -f "$SRC_DEPLOY/.env" ]] || die "production has no $DEPLOY/.env (looked at $SRC_DEPLOY/.env)"
   check_env_form "$SRC_DEPLOY/.env" "$DEPLOY/.env" "production's "
   local health src_version src_sandbox
@@ -570,7 +614,10 @@ main() {
     say "         .env as $INCOMING"
     say "  [6/10] in $INCOMING: COMPOSE_FILE=$tgt_compose, SLOUCHCAT_VERSION=$tgt_version, no COMPOSE_PROFILES"
     say "         or COMPOSE_PROJECT_NAME; empty updater/; remove .env.bak-* and compose*.yaml.bak-*;"
-    say "         then $INCOMING becomes .env, then ${src_files[*]}"
+    local -a dry_files=()
+    for name in "${tgt_files[@]}"; do [[ "$name" == compose.env.yaml ]] || dry_files+=("$name"); done
+    say "         then $INCOMING becomes .env, then ${dry_files[*]} (the files of the target's COMPOSE_FILE;"
+    say "         one of production's list it leaves out is removed from the target)"
     say "  [7/10] destroy the snapshot, start CT $TARGET_ID, wait for Docker"
     say "  [8/10] require SLOUCHCAT_SANDBOX=on, name $TARGET_NAME and image $tgt_version in docker compose config"
     if [[ "$NO_START" == 1 ]]; then
@@ -596,10 +643,11 @@ main() {
   fi
   target_nothing_runs "after docker compose down"
   ok "no container runs in CT $TARGET_ID"
+  # Set before the shutdown: a signal during it leaves the exit handler in charge of the start.
+  TARGET_STOPPED=1
   if ! run_pct shutdown "$TARGET_ID" --timeout 120 >/dev/null 2>&1; then
     run_pct stop "$TARGET_ID" >/dev/null 2>&1 || die "could not stop CT $TARGET_ID (pct shutdown and pct stop failed)"
   fi
-  TARGET_STOPPED=1
   status=$(run_pct status "$TARGET_ID") || die "pct status $TARGET_ID failed"
   [[ "$status" == "status: stopped" ]] || die "CT $TARGET_ID does not stop ($status)"
   ok "CT $TARGET_ID stopped (until step 7)"
@@ -702,10 +750,25 @@ main() {
   mv -fT -- "$INCOMING_PATH" "$TGT_DEPLOY/.env" || die "could not put $INCOMING in place of .env in CT $TARGET_ID"
   INCOMING_PATH=''
   ok ".env of the copy in place (mode $(stat -c %a "$TGT_DEPLOY/.env"))"
-  local -a files=()
-  for name in "${src_files[@]}"; do files+=("$snap_deploy/$name"); done
+  # Only the files the target's COMPOSE_FILE names; one of production's list that the target
+  # leaves out (compose.podcasts.yaml, on dev compose.updater.yaml) goes if an earlier copy left it.
+  local -a files=() copied=() dropped=()
+  for name in "${tgt_files[@]}"; do
+    [[ "$name" == compose.env.yaml ]] && continue
+    files+=("$snap_deploy/$name") copied+=("$name")
+  done
+  for name in "${src_files[@]}"; do
+    [[ " ${copied[*]} " == *" $name "* ]] || dropped+=("$name")
+  done
+  for name in "${dropped[@]}"; do
+    if [[ -e "$TGT_DEPLOY/$name" || -L "$TGT_DEPLOY/$name" ]]; then
+      inside_target "$TGT_DEPLOY"
+      rm -rf -- "${TGT_DEPLOY:?}/$name" || die "could not remove $name in CT $TARGET_ID"
+      ok "$name of an earlier copy removed (not in the target's COMPOSE_FILE)"
+    fi
+  done
   copy -a --numeric-ids "${files[@]}" "$TGT_DEPLOY/" || die "rsync of the compose files failed"
-  ok "${src_files[*]} (not copied: updater/, compose.env.yaml, .env.bak-*, the rest)"
+  ok "${copied[*]} (not copied:${dropped[*]:+ ${dropped[*]},} updater/, compose.env.yaml, .env.bak-*, the rest)"
   local bolt_b marker=$TGT_DEPLOY/config/sandbox-required
   [[ -f "$marker" && ! -L "$marker" ]] || die "bolt (b): the marker $marker is missing after the copy"
   bolt_b="config/sandbox-required ($(stat -c '%F, owner %u:%g, mode %a' "$marker"))"
@@ -715,6 +778,7 @@ main() {
   step 7 "destroy the snapshot, start CT $TARGET_ID"
   snapshot_destroy || exit 1
   ok "no snapshot of ours is left"
+  remove_incoming
   run_pct start "$TARGET_ID" >/dev/null 2>&1 || die "pct start $TARGET_ID failed; start it by hand (pct start $TARGET_ID) and run again"
   TARGET_STOPPED=0
   target_wait_docker

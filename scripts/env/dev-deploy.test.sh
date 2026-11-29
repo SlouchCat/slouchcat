@@ -39,7 +39,8 @@ echo "--- PASS: TestSandboxHasATestPerRow (0.06s)"
 [ -e "$FAKE_DIR/go_noguard" ] || echo "--- PASS: TestSandboxCoversEveryOutwardSite (0.61s)"
 echo "--- PASS: TestSandboxSwitchIsWired (0.02s)"
 EOF
-# Knobs: refresh_fails, occ_race (another session writes the occupancy right before the claim).
+# Knobs: refresh_fails, refresh_no_marker (the refresh leaves no config/sandbox-required), occ_race
+# (another session writes the occupancy right before the claim).
 cat >"$work/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
 # ssh [-o opt]... <host> <command line>: only the Proxmox host is known.
@@ -55,6 +56,7 @@ case "$cmd" in
     if [ -e "$FAKE_DIR/refresh_fails" ]; then rc=1; else
       sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=1.45.0/' "$FAKE_DIR/deploy/.env"
       mkdir -p "$FAKE_DIR/deploy/config"; touch "$FAKE_DIR/deploy/config/sandbox-required"
+      [ ! -e "$FAKE_DIR/refresh_no_marker" ] || rm -f "$FAKE_DIR/deploy/config/sandbox-required"
     fi ;;
   "pct exec 192 -- "*)
     eval "set -- ${cmd#pct exec 192 -- }"
@@ -353,6 +355,28 @@ PATH=$work/nojq "$BASH" "$script" claude/feature-a >"$OUT" 2>&1 || RC=$?
 [ "$RC" != 0 ] && pass "11 jq missing stops" || fail "11 exit $RC" "$OUT"
 has "11 names jq and the remedy" 'this machine has no jq: apt install jq' "$OUT"
 [ ! -s "$FAKE_LOG" ] && pass "11 runs nothing" || fail "11 called something" "$FAKE_LOG"
+# ... and Go, checked with the others before dev is claimed (N-10).
+fresh
+mkdir -p "$work/nogo"
+# The fakes without go, then the system's tools: everything the run uses up to the claim of dev
+# is there, only go is missing.
+for t in "$work/bin/"*; do [ "${t##*/}" = go ] || ln -sf "$t" "$work/nogo/${t##*/}"; done
+if [ -e /usr/bin/go ] || [ -e /bin/go ]; then fail "11b needs a system without /usr/bin/go and /bin/go"; fi
+OUT=$work/out-$n RC=0
+PATH=$work/nogo:/usr/bin:/bin "$BASH" "$script" claude/feature-a >"$OUT" 2>&1 || RC=$?
+[ "$RC" != 0 ] && pass "11b go missing stops" || fail "11b exit $RC" "$OUT"
+has "11b names go and the remedy" 'this machine has no go: the Go of server/go.mod on PATH' "$OUT"
+[ ! -s "$FAKE_LOG" ] && pass "11b runs nothing, claims nothing" || fail "11b called something" "$FAKE_LOG"
+
+# 12. Bolt (b) in step 6 (N-4): the refresh left no marker; nothing starts.
+fresh
+touch "$FAKE_DIR/refresh_no_marker"
+run claude/feature-a
+[ "$RC" != 0 ] && pass "12 no marker after the refresh stops" || fail "12 exit $RC" "$OUT"
+has "12 names bolt (b)" 'FAIL +bolt \(b\): dev has no config/sandbox-required; nothing started' "$OUT"
+hasnt "12 starts nothing" 'compose up -d' "$FAKE_LOG"
+hasnt "12 does not even ask compose" 'compose config' "$FAKE_LOG"
+occ_is "12 occupancy: stopped" .state stopped
 
 if [ "$failures" -gt 0 ]; then
   echo "dev-deploy.test.sh: $failures check(s) failed" >&2

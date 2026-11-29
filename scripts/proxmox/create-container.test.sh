@@ -19,7 +19,9 @@ K=$work/knobs
 mkdir -p "$K"
 export FAKE_LOG=$work/calls.log FAKE_HOST=$H FAKE_DIR=$K SLOUCHCAT_CREATE_TEST_DEV_ROOT=$H
 
-# Knobs in $FAKE_DIR: bare190 (CT 190 without dev0, dev1, mp1), mp0_elsewhere, no_ip, rw_mount.
+# Knobs in $FAKE_DIR: bare190 (CT 190 without dev0, dev1, mp1), mp0_elsewhere, no_ip, rw_mount,
+# ipv6_first (the first two answers of the container know only its IPv6 address, then Docker's
+# bridge 172.17.0.1 comes first). `ip` and `hostname -I` answer from the same table of addresses.
 cat >"$work/bin/pct" <<'EOF'
 #!/usr/bin/env bash
 printf 'pct %s\n' "$*" >>"$FAKE_LOG"
@@ -37,8 +39,30 @@ case "$1" in
     fi
     echo "mp2: /srv/podcasts,mp=/srv/media/nas/Audiobookshelf/Podcast" ;;
   exec)
+    # The addresses of the container, as `ip -o addr` lists them.
+    addrs() {
+      [ -e "$FAKE_DIR/no_ip" ] && return
+      if [ -e "$FAKE_DIR/ipv6_first" ]; then
+        n=$(cat "$FAKE_DIR/ip_calls" 2>/dev/null || echo 0); echo $((n + 1)) >"$FAKE_DIR/ip_calls"
+        if [ "$n" -lt 2 ]; then
+          echo "2: eth0    inet6 2a02:168:1234::72/64 scope global dynamic"
+          return
+        fi
+        echo "3: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0"
+        echo "2: eth0    inet 192.168.1.72/24 brd 192.168.1.255 scope global dynamic eth0"
+        echo "2: eth0    inet6 2a02:168:1234::72/64 scope global dynamic"
+        return
+      fi
+      echo "2: eth0    inet 192.168.1.60/24 brd 192.168.1.255 scope global dynamic eth0"
+    }
     case "$4" in
-      hostname) [ -e "$FAKE_DIR/no_ip" ] || echo "192.168.1.60" ;;
+      hostname) addrs | awk '{ sub(/\/.*/, "", $4); printf "%s ", $4 } END { print "" }' ;;
+      ip)
+        shift 4; fam='' dev=''
+        while [ $# -gt 0 ]; do
+          case "$1" in -4) fam=inet ;; dev) dev=$2; shift ;; esac; shift
+        done
+        addrs | awk -v f="$fam" -v d="$dev" '(f == "" || $3 == f) && (d == "" || $2 == d)' ;;
       findmnt) if [ -e "$FAKE_DIR/rw_mount" ]; then echo "rw,relatime"; else echo "ro,relatime"; fi ;;
     esac ;;
 esac
@@ -174,7 +198,18 @@ fails_after_create() { # fails_after_create <name> <knob> <pattern>
   hasnt "$1: no set-up inside" '^pct (push|exec 191 -- bash)' "$FAKE_LOG"
   knobs
 }
-fails_after_create "6 no IP address" no_ip 'got no IP address .*pct destroy 191'
+fails_after_create "6 no IP address" no_ip 'got no IPv4 address on eth0 .*pct exec 191 -- ip addr.*pct destroy 191'
+
+# 7. At first only IPv6, then Docker's bridge first: the IPv4 address of eth0 is waited for and
+#    printed, never the IPv6 address or 172.17.0.1.
+knobs ipv6_first
+SLOUCHCAT_CREATE_TEST_IP_WAIT=5 run --preset test --ssh-key "$work/key.pub"
+[ "$RC" = 0 ] && pass "7 IPv6 first" || fail "7 exit $RC" "$OUT"
+has "7 prints the IPv4 address of eth0" '^container 191 \(slouchcat-test\) is ready at 192\.168\.1\.72$' "$OUT"
+hasnt "7 never the IPv6 address" 'ready at 2a02' "$OUT"
+hasnt "7 never the Docker bridge" '172\.17\.0\.1' "$OUT"
+[ "$(cat "$K/ip_calls")" -ge 3 ] && pass "7 it waited for the IPv4 address" || fail "7 asked $(cat "$K/ip_calls") time(s)"
+knobs
 fails_after_create "6 a writable media mount" rw_mount '/srv/media is mounted writable in CT 191.*pct stop 191'
 
 if [ "$failures" -gt 0 ]; then

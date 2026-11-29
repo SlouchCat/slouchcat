@@ -205,7 +205,8 @@ trap 'exit 143' TERM
 trap '' PIPE
 trap 'on_err "$LINENO" "$BASH_COMMAND"' ERR
 
-need_tools git="apt install git" jq="apt install jq" ssh="apt install openssh-client" tar="apt install tar"
+need_tools git="apt install git" jq="apt install jq" ssh="apt install openssh-client" tar="apt install tar" \
+  go="the Go of server/go.mod on PATH (export PATH=\"\$HOME/.local/bin:\$PATH\")"
 repo=$(git -C "$here" rev-parse --show-toplevel)
 
 # [1] The commit, the branch and the tag.
@@ -301,7 +302,6 @@ ok "dev is claimed for $branch (occupancy: pending)"
 
 # [3] Guards 1 and 2 for this commit (concept 29 section 8.4, item 4).
 step 3 "guards of sandbox mode for $short"
-command -v go >/dev/null || die "go is not on PATH (export PATH=\"\$HOME/.local/bin:\$PATH\")"
 EXPORT=$(mktemp -d)
 git -C "$repo" archive "$sha" | tar -x -C "$EXPORT"
 [[ -d "$EXPORT/server" ]] || die "commit $short has no server/"

@@ -28,10 +28,11 @@ VMID='' HOSTNAME_='' PRESET='' STORAGE='' TEMPLATE_STORAGE=local BRIDGE=vmbr0
 CORES='' CPUUNITS='' MEMORY_MB='' SWAP_MB='' ROOTFS_GB='' DATA_GB='' MEDIA_FROM='' NAS='' GPU=0
 SETUP='' SSH_KEY='' FORCE_VMID=0 DRY_RUN=0 FROM_SOURCE=0
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# For the self-test only (create-container.test.sh): where the GPU device nodes are looked up.
+# For the self-test only (create-container.test.sh): where the GPU device nodes are looked up; the
+# wait for the address is short there.
 DEV_ROOT=${SLOUCHCAT_CREATE_TEST_DEV_ROOT:-}
 IP_WAIT=60
-[[ -z "$DEV_ROOT" ]] || IP_WAIT=1
+[[ -z "$DEV_ROOT" ]] || IP_WAIT=${SLOUCHCAT_CREATE_TEST_IP_WAIT:-1}
 
 die() { echo "error: $*" >&2; exit 1; }
 usage() {
@@ -235,12 +236,14 @@ ip=''
 if [[ "$DRY_RUN" == 1 ]]; then
   ip='<address>'
 else
+  # The IPv4 address of eth0: DHCP may answer after the IPv6 address is there already, and once
+  # Docker runs, its bridge (172.17.0.1) can come first in hostname -I.
   for _ in $(seq 1 "$IP_WAIT"); do
-    ip="$(pct exec "$VMID" -- hostname -I 2>/dev/null | awk '{print $1}')" || ip=''
+    ip="$(pct exec "$VMID" -- ip -4 -o addr show dev eth0 2>/dev/null | awk '$3 == "inet" { sub(/\/.*/, "", $4); print $4; exit }')" || ip=''
     [[ -n "$ip" ]] && break
     sleep 1
   done
-  [[ -n "$ip" ]] || die "CT $VMID got no IP address within $IP_WAIT s (DHCP on $BRIDGE?); it exists and runs: look with pct exec $VMID -- ip addr, or remove it (pct stop $VMID; pct destroy $VMID) and run again"
+  [[ -n "$ip" ]] || die "CT $VMID got no IPv4 address on eth0 within $IP_WAIT s (DHCP on $BRIDGE?); it exists and runs: look with pct exec $VMID -- ip addr, or remove it (pct stop $VMID; pct destroy $VMID) and run again"
 fi
 
 if [[ "$DRY_RUN" != 1 ]]; then

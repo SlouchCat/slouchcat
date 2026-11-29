@@ -24,7 +24,10 @@ mkdir -p "$work/bin"
 # foreign_container (a container outside the project runs), up_fails, stop_fails, start_fails,
 # prod_health_fails, plant_on_stop (two lines: a link and its target, made while CT stops),
 # kill_reader_on_up (closes the output pipe of the run), config_jq (a jq filter over the answer
-# of docker compose config), health<id>.json (the target's answer).
+# of docker compose config), health<id>.json (the target's answer), signal_before_stop and
+# signal_after_stop (a TERM to the script during the shutdown, the container still running or
+# stopped), plant_tmp_on_start (root inside the started target makes a file at each path the
+# script got from mktemp). Like the real pct, starting a running container fails.
 cat >"$work/bin/pct" <<'EOF'
 #!/usr/bin/env bash
 # pct config|status|shutdown|stop|start|exec, answered from $FAKE_DIR and the tree below
@@ -51,16 +54,22 @@ case "$cmd" in
   shutdown|stop)
     id=$1
     [ "$id" != 190 ] || exit 99
+    if knob signal_before_stop; then kill -TERM "$PPID"; exit 1; fi
     ! knob stop_fails || exit 1
     if knob plant_on_stop; then
       { read -r link; read -r to; } <"$FAKE_DIR/plant_on_stop"
       rm -rf "$link"; ln -s "$to" "$link"
     fi
-    rm -f "$FAKE_DIR/stack$id.up"; touch "$FAKE_DIR/ct$id.stopped" ;;
+    rm -f "$FAKE_DIR/stack$id.up"; touch "$FAKE_DIR/ct$id.stopped"
+    if knob signal_after_stop; then kill -TERM "$PPID"; fi ;;
   start)
     [ "$1" != 190 ] || exit 99
     ! knob start_fails || exit 1
-    rm -f "$FAKE_DIR/ct$1.stopped" ;;
+    knob "ct$1.stopped" || { echo "CT $1 already running" >&2; exit 1; }
+    rm -f "$FAKE_DIR/ct$1.stopped"
+    if knob plant_tmp_on_start && [ -f "$FAKE_DIR/mktemp.log" ]; then
+      while read -r p; do echo planted >"$p"; done <"$FAKE_DIR/mktemp.log"
+    fi ;;
   exec)
     id=$1; shift; [ "$1" = -- ] && shift
     if [ "$id" = 190 ]; then
@@ -143,7 +152,15 @@ case "$1" in
       available) cat "$FAKE_DIR/avail" 2>/dev/null || echo 107374182400 ;;
       *) exit 2 ;;
     esac ;;
-  list) [ ! -e "$FAKE_DIR/snap_exists" ] || exit 0; full=${*: -1}; [ -d "$(mnt "${full%@*}")/.zfs/snapshot/${full#*@}" ] ;;
+  list)
+    full=${*: -1}
+    if [[ "$full" != *@* ]]; then
+      # zfs list -H -t snapshot -o name -d 1 <dataset>: its snapshots.
+      for d in "$(mnt "$full")"/.zfs/snapshot/*; do [ ! -d "$d" ] || echo "$full@${d##*/}"; done
+      exit 0
+    fi
+    [ ! -e "$FAKE_DIR/snap_exists" ] || exit 0
+    [ -d "$(mnt "${full%@*}")/.zfs/snapshot/${full#*@}" ] ;;
   snapshot)
     full=$2 src=$(mnt "${2%@*}") dest=$(mnt "${2%@*}")/.zfs/snapshot/${2#*@}
     mkdir -p "$dest"
@@ -164,10 +181,12 @@ esac
 EOF
 
 # rsync knobs: rsync_fails, signal_on_env_copy (a TERM to the script right after .env is copied).
+# Each call notes its CPU niceness and I/O class in rsync.prio.
 cat >"$work/bin/rsync" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'rsync %s\n' "$*" >>"$FAKE_LOG"
+printf 'nice %s io %s\n' "$(nice)" "$(ionice -p $$ 2>/dev/null | cut -d: -f1 || echo none)" >>"$FAKE_DIR/rsync.prio"
 [ ! -e "$FAKE_DIR/rsync_fails" ] || exit 23
 "$REAL_RSYNC" "$@"
 if [ -e "$FAKE_DIR/signal_on_env_copy" ]; then
@@ -175,6 +194,16 @@ if [ -e "$FAKE_DIR/signal_on_env_copy" ]; then
     if [[ "$a" == */.env ]]; then kill -TERM "$PPID"; break; fi
   done
 fi
+EOF
+
+# mktemp: the real one; notes each path it made in mktemp.log.
+REAL_MKTEMP=$(command -v mktemp)
+export REAL_MKTEMP
+cat >"$work/bin/mktemp" <<'EOF'
+#!/usr/bin/env bash
+out=$("$REAL_MKTEMP" "$@") || exit
+[ -z "${FAKE_DIR:-}" ] || echo "$out" >>"$FAKE_DIR/mktemp.log"
+echo "$out"
 EOF
 
 cat >"$work/bin/flock" <<'EOF'
@@ -326,7 +355,7 @@ invariants() {
   bad=$(grep -E '^pct .*\b190\b' "$FAKE_LOG" | grep -vxE 'pct config 190|pct exec 190 -- curl -fsS --max-time 10 http://127.0.0.1:8096/api/v1/healthz' || true)
   [ -z "$bad" ] && pass "$name: pct reads production only" || fail "$name: pct writes production: $bad"
   bad=$(grep -E '^zfs .*subvol-190' "$FAKE_LOG" |
-    grep -vE '^zfs get -H -o value mountpoint rpool/data/subvol-190-disk-0$|^zfs (list -H -t snapshot -o name|snapshot|destroy) rpool/data/subvol-190-disk-0@slouchcat-refresh-(test|dev)-[0-9]{8}T[0-9]{6}Z$' || true)
+    grep -vE '^zfs get -H -o value mountpoint rpool/data/subvol-190-disk-0$|^zfs list -H -t snapshot -o name -d 1 rpool/data/subvol-190-disk-0$|^zfs (list -H -t snapshot -o name|snapshot|destroy) rpool/data/subvol-190-disk-0@slouchcat-refresh-(test|dev)-[0-9]{8}T[0-9]{6}Z$' || true)
   [ -z "$bad" ] && pass "$name: zfs touches production only through its own snapshot" || fail "$name: other zfs use of production: $bad"
   bad=$(grep -E '^rsync ' "$FAKE_LOG" | awk '{ print $NF }' | grep -v '/subvol-19[12]-disk-0/opt/slouchcat/deploy/' || true)
   [ -z "$bad" ] && pass "$name: rsync writes into the target only" || fail "$name: rsync destination outside the target: $bad"
@@ -373,6 +402,11 @@ expect_path "1 nor state.json" "$T191/updater/state.json" missing
 expect_path "1 no .env.bak-*" "$T191/.env.bak-vor-1.44.0" missing
 expect_path "1 no compose.yaml.bak-*" "$T191/compose.yaml.bak-vor-1.44.0" missing
 expect_path "1 a compose file outside COMPOSE_FILE is not copied" "$T191/compose.nvidia.yaml" missing
+expect_path "1 nor compose.podcasts.yaml, which test leaves out of its COMPOSE_FILE" "$T191/compose.podcasts.yaml" missing
+expect_path "1 compose.updater.yaml is copied for test" "$T191/compose.updater.yaml" exists
+bad=$(grep -v '^nice 19 io idle$' "$FAKE_DIR/rsync.prio" || true)
+[ -s "$FAKE_DIR/rsync.prio" ] && [ -z "$bad" ] && pass "1 every rsync runs with niceness 19 and the idle I/O class" || fail "1 rsync priority: $(sort -u "$FAKE_DIR/rsync.prio" | tr '\n' ' ')"
+expect_out "1 no snapshot of an earlier refresh" 'ok +no snapshot of an earlier refresh is left'
 expect_file "1 compose.env.yaml stays the target's" "$T191/compose.env.yaml" 'SLOUCHCAT_INSTANCE_NAME: "Test"'
 expect_out "1 bolt (a) proven" 'ok +bolt \(a\): .*SLOUCHCAT_SANDBOX: "on"'
 expect_out "1 bolt (b) proven" 'ok +bolt \(b\): config/sandbox-required'
@@ -397,10 +431,13 @@ echo tok >"$T191/updater/token"
 echo "SLOUCHCAT_VERSION=1.44.1" >"$T191/.env.bak-vor-1.45.0"
 echo "# old" >"$T191/compose.yaml.bak-vor-1.45.0"
 echo "# old" >"$T191/compose.updater.yaml.bak-vor-1.45.0"
+echo "# left by an older copy" >"$T191/compose.podcasts.yaml"
 : >"$FAKE_LOG"
 run 1b test --target-version 1.45.0
 expect_rc "1b second refresh" 0
 invariants "1b"
+expect_path "1b a compose.podcasts.yaml of an earlier copy is removed" "$T191/compose.podcasts.yaml" missing
+expect_out "1b says so" 'ok +compose.podcasts.yaml of an earlier copy removed'
 expect_path "1b --delete inside config/" "$T191/config/stale.json" missing
 expect_path "1b the marker survives the copy" "$T191/config/sandbox-required" exists
 expect_calls "1b stops the running stack first" '^pct exec 191 -- bash -c .* down$'
@@ -425,10 +462,15 @@ expect_file "2 the version stays" "$T192/.env" '^SLOUCHCAT_VERSION=1.45.0$'
 expect_out "2 bolt (c) on dev: no updater" 'ok +bolt \(c\): SLOUCHCAT_SANDBOX=on, name Dev, .*no updater'
 expect_out "2 health of dev" 'ok +healthz: version 1.45.0, sandbox true, name Dev'
 expect_path "2 dev gets no updater folder" "$T192/updater" missing
-# ... an updater folder on dev is emptied as well.
+expect_path "2 dev gets no compose.updater.yaml" "$T192/compose.updater.yaml" missing
+expect_path "2 nor compose.podcasts.yaml" "$T192/compose.podcasts.yaml" missing
+expect_out "2 names what is not copied" 'compose.yaml compose.ct.yaml compose.intel.yaml \(not copied: compose.updater.yaml compose.podcasts.yaml,'
+# ... an updater folder on dev is emptied as well, and a compose.updater.yaml of an earlier copy goes.
 mkdir -p "$T192/updater" && echo '{"phase":"waiting"}' >"$T192/updater/state.json"
+echo "# left by an older copy" >"$T192/compose.updater.yaml"
 run 2b dev
 expect_rc "2b dev again" 0
+expect_path "2b a compose.updater.yaml of an earlier copy is removed from dev" "$T192/compose.updater.yaml" missing
 [ -z "$(ls -A "$T192/updater")" ] && pass "2b the updater folder of dev is emptied" || fail "2b updater/ of dev holds state"
 
 # 3. Production below 1.45.0 without the flag: aborts before anything is copied.
@@ -571,6 +613,7 @@ expect_out "9 says nothing changed" 'dry run of test done: all checks passed, no
 expect_calls "9 takes no snapshot" '^zfs snapshot' absent
 expect_calls "9 copies nothing" '^rsync' absent
 expect_calls "9 stops and starts nothing" ' (down|up -d)$|^pct (shutdown|stop|start) ' absent
+expect_out "9 names only the files of the target's COMPOSE_FILE" 'then compose.yaml compose.ct.yaml compose.intel.yaml compose.updater.yaml \(the files of the target'
 [ "$(tree_sum "$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-191-disk-0")" = "$T_SUM" ] && pass "9 the target is unchanged" || fail "9 the target changed"
 run 9b test --dry-run
 expect_rc "9b dry run still applies the version rule" nonzero
@@ -589,6 +632,9 @@ expect_calls "10 the snapshot was taken" '^zfs snapshot'
 expect_calls "10 and destroyed" '^zfs destroy'
 expect_calls "10 starts nothing" ' up -d$' absent
 expect_calls "10 the target is started again" '^pct start 191$'
+# The marker lies before the first byte is copied (N-2): this first refresh fails at the first rsync.
+expect_path "10 the marker is in the target although nothing was copied" "$T191/config/sandbox-required" exists
+expect_path "10 nothing of production arrived" "$T191/config/slouchcat.db" missing
 # ... production changed between the checks and the snapshot.
 setup 1.45.0
 touch "$FAKE_DIR/drift"
@@ -842,6 +888,78 @@ PATH=$C/bin-nojq "$BASH" "$script" test >"$OUT" 2>&1 || RC=$?
 expect_rc "20 jq missing" nonzero
 expect_out "20 names jq and the remedy" 'this host has no jq: apt install jq'
 expect_calls "20 runs nothing" '^(pct|zfs|rsync|flock) ' absent
+
+# 21. A snapshot of ours left from a run killed hard (N-1): named with the command, never destroyed;
+#     the run goes on, the dry run shows it too.
+setup 1.45.0
+stale=slouchcat-refresh-dev-20261101T000000Z
+mkdir -p "$PROD/.zfs/snapshot/$stale" "$PROD/.zfs/snapshot/daily-20261128"
+run 21 test --dry-run
+expect_rc "21 dry run with a stale snapshot" 0
+expect_out "21 warns with the exact command" "WARN +.*remove it by hand: zfs destroy rpool/data/subvol-190-disk-0@$stale$"
+expect_out "21 a snapshot of another name is not ours" 'daily-20261128' absent
+run 21b test
+expect_rc "21b the refresh goes on" 0
+expect_out "21b warns as well" "WARN +a snapshot of an earlier refresh is left on production's disk: rpool/data/subvol-190-disk-0@$stale$"
+expect_calls "21b never destroys it" "^zfs destroy .*@$stale" absent
+expect_path "21b it is still there" "$PROD/.zfs/snapshot/$stale" exists
+rm -rf "$PROD/.zfs/snapshot/$stale" "$PROD/.zfs/snapshot/daily-20261128"
+invariants "21b"
+
+# 22. A signal during the shutdown of the target (N-5): the exit handler starts it again when it
+#     stopped, and leaves a running one alone without a second failure.
+setup 1.45.0
+touch "$FAKE_DIR/signal_after_stop"
+run 22 test
+expect_rc "22 a signal once the target stopped" nonzero
+expect_calls "22 the handler starts it again" '^pct start 191$'
+[ ! -e "$FAKE_DIR/ct191.stopped" ] && pass "22 the target runs at the end" || fail "22 the target is left stopped"
+expect_calls "22 copies nothing" '^rsync' absent
+invariants "22"
+setup 1.45.0
+touch "$FAKE_DIR/signal_before_stop"
+run 22b test
+[ "$RC" = 143 ] && pass "22b a signal while the target still runs: exit 143" || fail "22b exit $RC, want 143" "$OUT"
+expect_calls "22b starts no running container" '^pct start 191$' absent
+expect_out "22b says it runs" 'CT 191 runs \(its stack stays down\)'
+expect_out "22b no second failure" 'could not start CT 191' absent
+invariants "22b"
+
+# 23. Once the target runs again, the exit handler removes nothing below its tree (N-5): root
+#     inside it makes files at the paths of the script's temporary files; a later failure keeps them.
+setup 1.45.0
+touch "$FAKE_DIR/plant_tmp_on_start" "$FAKE_DIR/health_never"
+run 23 test
+expect_rc "23 no health answer after the start" nonzero
+planted=0 gone=''
+while read -r p; do
+  planted=$((planted + 1))
+  [ -f "$p" ] || gone="$gone ${p#"$C"/}"
+done <"$FAKE_DIR/mktemp.log"
+[ "$planted" -gt 0 ] && [ -z "$gone" ] && pass "23 the $planted file(s) made in the running target stay" || fail "23 removed after the start ($planted planted):$gone"
+xargs rm -f <"$FAKE_DIR/mktemp.log"
+invariants "23"
+
+# 24. A command that fails outside a check names its line and its name (N-8, the ERR trap).
+setup 1.45.0
+touch "$SLOUCHCAT_ENV_TEST_ROOT/run"
+run 24 test
+expect_rc "24 the folder of the lock cannot be made" nonzero
+expect_out "24 names line and command" '^  FAIL  line [0-9]+: mkdir failed \(exit 1\); the script stops here$'
+expect_calls "24 runs nothing" '^(rsync|zfs snapshot)' absent
+
+# 25. Counter-proof b of the guide (UMGEBUNGEN.md «Gegenproben»): a compose.env.yaml whose line
+#     passes bolt (a) but sets nothing for compose; the copy is made, nothing starts.
+setup 1.45.0
+printf 'x-gegenprobe: |\n  SLOUCHCAT_SANDBOX: "on"\n' >"$T191/compose.env.yaml"
+run 25 test
+expect_rc "25 the switch only in a block of text" nonzero
+expect_out "25 bolt (a) passes" 'ok +bolt \(a\): .*SLOUCHCAT_SANDBOX: "on"'
+expect_out "25 bolt (c) refuses" 'FAIL +bolt \(c\): docker compose config shows SLOUCHCAT_SANDBOX=- for the server, not on; nothing started'
+expect_calls "25 copies first" '^rsync'
+expect_calls "25 starts nothing" ' up -d$' absent
+expect_path "25 the marker lies" "$T191/config/sandbox-required" exists
+invariants "25"
 
 if [ "$failures" -gt 0 ]; then
   echo "refresh.test.sh: $failures check(s) failed" >&2
