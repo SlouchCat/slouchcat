@@ -165,7 +165,10 @@ ein Nicht-Ziel.
     `listen_interface` ist der Name der Schnittstelle, die Auswahl liefert `LiveOverview.network.interfaces`; A-5
     Netzmodus aus der Umgebung, Hinweis `multicast_no_packets` nach 10 s ohne Paket; A-6 abgewiesen wird jedes Netz mit
     einem Gateway der Routing-Tabellen und zusätzlich jedes IPv4-Netz mit `x.x.x.1` oder `x.x.x.254` (im Bridge-Netz
-    ist das Heim-Gateway unsichtbar); A-7 Lauschen auf `lo` nur im Testbau; A-8 Apps unverändert, keine neuen
+    ist das Heim-Gateway unsichtbar); im Bridge-Netz zudem jedes Ziel, das ein Netz der Schnittstellen des Containers
+    berührt (Netze von Docker, ihr Gateway eingeschlossen, `own_network`); in den Netzmodi «host» und «own» ist das
+    Netz der Schnittstelle das Heimnetz, eine Adresse oder ein kleines Netz darin bleibt freigebbar (nur nicht das
+    ganze Netz, die eigene Adresse und ein Netz oder Portbereich mit dem Gateway); A-7 Lauschen auf `lo` nur im Testbau; A-8 Apps unverändert, keine neuen
     App-Tests; A-9 dev über `dev-deploy.sh`, `refresh.sh` unverändert; A-10 keine neue Zeile in `sandboxguard/sites.txt`
     (Empfang, Beitritt und Auflösen lesen nur, Bestätigen bleibt in der Installation); A-11 Protokoll = `slog`-Warnzeile
     und Ereignis `net_target_confirmed`/`net_target_revoked` (Administrator, Adresse oder Netz, Ports, Hostname, nie

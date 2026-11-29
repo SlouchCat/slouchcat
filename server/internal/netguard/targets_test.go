@@ -258,6 +258,42 @@ func TestInterfaces(t *testing.T) {
 	}
 }
 
+// In network mode "host" or "own" the network of the server's interface is the household's LAN,
+// not a container network: a device in it, a small network of it and a range of ports stay
+// confirmable; only the whole network, the own address and a network or range with the gateway
+// are refused (the overlap rule of S5 holds in the bridge network only).
+func TestConfirmableHostNetworkLAN(t *testing.T) {
+	ifs := []Interface{
+		{Name: "lo", Loopback: true, Prefixes: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
+		{Name: "eth0", Up: true, Prefixes: []netip.Prefix{netip.MustParsePrefix("192.168.1.5/24"), netip.MustParsePrefix("fd12:3456::5/64")}},
+	}
+	gw := netip.MustParseAddr("192.168.1.1")
+	for _, mode := range []bool{true, false} {
+		env := Env{Gateways: []netip.Addr{gw}, Interfaces: ifs, HostNetwork: mode}
+		for _, c := range []struct {
+			t          Target
+			host, brid Reason
+		}{
+			{target("192.168.1.20/32", 9981, 9981), "", ReasonOwnNetwork},
+			{target("192.168.1.20/32", 5000, 5015), "", ReasonOwnNetwork},
+			{target("192.168.1.16/28", 9981, 9981), "", ReasonOwnNetwork},
+			{target("fd12:3456::20/128", 80, 80), "", ReasonOwnNetwork},
+			{target("192.168.1.5/32", 80, 80), ReasonOwnAddress, ReasonOwnAddress},
+			{target("192.168.1.0/24", 80, 80), ReasonOwnNetwork, ReasonOwnNetwork},
+			{target("192.168.1.0/28", 80, 80), ReasonOwnAddress, ReasonOwnAddress}, // holds .5
+			{target("192.168.1.1/32", 80, 81), ReasonGateway, ReasonOwnNetwork},
+		} {
+			want := c.brid
+			if mode {
+				want = c.host
+			}
+			if got := confirmable(c.t, env); got != want {
+				t.Errorf("host network %v: confirmable(%v %v) = %q, want %q", mode, c.t.Prefix, c.t.Ports, got, want)
+			}
+		}
+	}
+}
+
 // S2 of the review of stage H: in network mode "host" or "own" the household's IPv6 networks are
 // the prefixes of the interfaces and the on-link routes; a /128 is widened to its /64; link-local,
 // multicast, loopback and routes over a gateway are no such network.
