@@ -151,6 +151,10 @@ type plan struct {
 	seen        int
 	present     int // present entries before the run
 	hostMis     bool
+	// stage1 counts the entries recognised in stage 1 (Xtream id or tvg-id) and stage1Renamed
+	// those of them whose name in the list changed: the guard of 07 7.3 step 3 (b) holds a run
+	// when more than 10 % of the stage 1 hits are renamed at once (RD-02).
+	stage1, stage1Renamed int
 }
 
 // readState reads the entries of the source, the locks and favourites of its channels.
@@ -311,6 +315,12 @@ func (s *Service) compare(list *List, acct *xtreamAccount, tg []netguard.Target,
 		switch {
 		case match != nil:
 			match.claimed = true
+			if match == cand {
+				pl.stage1++
+				if match.row.NameInSource != e.Name {
+					pl.stage1Renamed++
+				}
+			}
 			s.compareMatched(pl, match, p, locks)
 			if e.TvgID != "" {
 				if _, ok := tvgChannel[e.TvgID]; !ok {

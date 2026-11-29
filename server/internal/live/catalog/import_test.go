@@ -622,3 +622,45 @@ func TestImportServerErrorEndsTheRun(t *testing.T) {
 		t.Fatalf("the next import: %+v", im)
 	}
 }
+
+// comparePlan reads the list of the source as a run would and returns the comparison.
+func (h *harness) comparePlan(sourceID int64) *plan {
+	h.t.Helper()
+	row, err := h.svc.loadSource(h.ctx, h.svc.read, sourceID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	sp, _ := h.svc.specOf(row)
+	sp.sha = ""
+	lr, err := h.svc.readList(h.ctx, sp)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	ex, locks, favs, err := h.svc.readState(h.ctx, sourceID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return h.svc.compare(lr.list, nil, nil, ex, locks, favs)
+}
+
+// TestCompareCountsStageOneRenames: the comparison counts the stage 1 hits and those of them with
+// a new name (07 7.3 step 3 (b)); hits of stage 2 or 3 and new entries do not count.
+func TestCompareCountsStageOneRenames(t *testing.T) {
+	h := newHarness(t)
+	u := h.put("/l.m3u", m3u(streamBase, 20, nil))
+	src := h.createURLSource("L", u)
+	h.runImport(src.ID)
+	h.put("/l.m3u", m3u(streamBase, 22, func(i int, name, tvg, _ *string) bool {
+		switch {
+		case i <= 3:
+			*name += " neu" // stage 1 (tvg-id and address), renamed
+		case i <= 5:
+			*tvg, *name = "", *name+" anders" // stage 2 (address), renamed: not a stage 1 hit
+		}
+		return true
+	}))
+	pl := h.comparePlan(src.ID)
+	if pl.stage1 != 15+3 || pl.stage1Renamed != 3 {
+		t.Errorf("stage 1 hits %d, renamed %d; want 18, 3", pl.stage1, pl.stage1Renamed)
+	}
+}
