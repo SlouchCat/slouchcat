@@ -7,11 +7,12 @@
 //	slouchcat dump [flags]        write a replayable SQL snapshot of the database to stdout
 //	slouchcat watchbench --root DIR [--passes N] [--inotify]  measure change detection of a root
 //	slouchcat hlsbench --file F [--streams N] [--mode transcode|remux]  measure concurrent HLS sessions
+//	slouchcat sandbox-exec [flags] -- FFMPEG ARGS  contained launcher of live ffmpeg (internal/transcode/contain)
 //	slouchcat scanbench --root DIR [--kind movies|series|both] [--workers N] [--json]  measure scans
 //
 // The healthcheck subcommand serves the container HEALTHCHECK, so the image needs no curl. dump
 // produces the frozen milestone states in testdata/db (plan 6.2 point 4). All subcommands read the
-// same flags and SLOUCHCAT_* environment variables.
+// same flags and SLOUCHCAT_* environment variables, except sandbox-exec, which reads only its own.
 package main
 
 import (
@@ -24,6 +25,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -51,6 +53,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/seerr"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
+	"github.com/slouchcat/slouchcat/server/internal/transcode/contain"
 	"github.com/slouchcat/slouchcat/server/internal/updater"
 	"github.com/slouchcat/slouchcat/server/internal/visibility"
 	"github.com/slouchcat/slouchcat/server/internal/webassets"
@@ -72,6 +75,12 @@ const (
 )
 
 func main() {
+	// The contained launcher of live ffmpeg comes before anything else of the server (concept 28,
+	// architecture 10.8, rule 1): it loads no configuration, opens no database and never reads
+	// secret.key, and it replaces itself with ffmpeg.
+	if len(os.Args) > 1 && os.Args[1] == contain.Subcommand {
+		os.Exit(contain.Run(os.Args[2:]))
+	}
 	os.Exit(run(os.Args[1:]))
 }
 
@@ -299,6 +308,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	}
 	queue := jobs.NewQueue(db.Write, nil)
 	runner := transcode.Runner{FFmpegPath: cfg.FFmpeg, FFprobePath: cfg.FFprobe}
+	go logContainment(ctx, cfg, log)
 	authSvc := auth.New(db, log)
 	// admin stores and reveals the TMDB key, metadata checks and uses it: the key source is
 	// resolved lazily so both can be constructed without a cycle.
@@ -825,6 +835,24 @@ func newPlayback(ctx context.Context, cfg config.Config, hw hwStart, db *store.D
 		"tonemapper", caps.Tonemapper, "ffmpeg", caps.Version, "detect_ms", time.Since(detectStart).Milliseconds())
 	opts = append(opts, playback.WithTranscoder(playback.NewManagerTranscoder(mgr)))
 	return playback.New(db, log, opts...), mgr, caps, mgr.Close
+}
+
+// logContainment checks once at start whether live ffmpeg can run contained on this host
+// (concept 28, T-27) and logs the result; without containment no live ffmpeg starts (E-28-04 (b)).
+// The live service of stage 1a takes the same contain.Status.
+func logContainment(ctx context.Context, cfg config.Config, log *slog.Logger) {
+	self, err := os.Executable()
+	if err != nil {
+		log.Warn("live ffmpeg containment not available: live transcoding off", "reason", "start", "err", err)
+		return
+	}
+	st := contain.Check(ctx, contain.CheckOptions{Self: self, FFmpeg: cfg.FFmpeg,
+		DenyProbe: filepath.Join(cfg.ConfigDir, secrets.KeyFile)})
+	if st.Available {
+		log.Info("live ffmpeg containment available")
+		return
+	}
+	log.Warn("live ffmpeg containment not available: live transcoding off", "reason", string(st.Reason), "detail", st.Detail)
 }
 
 // recordRestored records backup_restored when store.Open swapped in a staged restore at this start
