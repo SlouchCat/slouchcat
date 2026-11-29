@@ -755,6 +755,22 @@ einzige gegen jedes Netz. Darum ist er genau festgelegt (Einzelheiten der Aufruf
 | Nicht setzbar | dann startet kein Live-FFmpeg (siehe oben) |
 | Testfälle | je ein Versuch über `io_uring`, über `int 0x80` und mit `SOCK_DGRAM\|SOCK_NONBLOCK` beendet den Prozess; Umwandlung mit `socket(AF_UNIX)` ebenso |
 
+**Grenzen der Hülle, offen gesagt (Stufe 1a, nach dem Review der Stufe 0, Befunde 7 und 17).**
+
+- **Ausführen ist keine Grenze für Code.** Der ELF-Interpreter (`ld-linux-x86-64.so.2`) muss ausführbar sein,
+  damit der Kernel FFmpeg starten kann; er lädt aber jede lesbare ELF-Datei als Programm, etwa jede unter `/usr`.
+  Code, der FFmpeg übernommen hat, kann ausserdem Speicher ausführbar machen. Was so läuft, trägt dieselben
+  Grenzen: Landlock, Seccomp und `no_new_privs` gehen über `execve` mit und lassen sich nicht lösen. Die Hülle
+  begrenzt also, was der Prozess erreicht (Dateien, Netz, Signale, andere Prozesse), nicht welcher Code läuft.
+- **`memfd_create` antwortet `ENOSYS`** (wie ein Kernel ohne den Aufruf), `execveat` ist nicht erlaubt: So entsteht
+  keine ausführbare Datei ausserhalb der Lesepfade. Software-FFmpeg braucht den Aufruf nicht. Ob ein
+  Hardware-Backend (QSV, VAAPI, NVENC) ihn braucht, ist nicht gemessen (M-25); es bekäme `ENOSYS`, keinen Abbruch,
+  und die Startprüfung meldet ein Scheitern mit dem Grund `ffmpeg_refused`.
+- **Schreiben nirgends gilt ohne Ausnahme.** Die Hülle kennt keinen Ausgabeordner; `RLIMIT_FSIZE` ist immer 0.
+  Stufe 1a braucht keinen, die Segmente entstehen in Go aus der Standardausgabe von FFmpeg (`live/spool`). Braucht
+  eine spätere Stufe Dateien aus FFmpeg, kommt ein Ausgabeordner mit eigener Begründung, eigenem Test und Eintrag
+  hier zurück.
+
 **Restrisiko (R-1), offen gesagt:** Ohne Landlock könnte Schadcode in FFmpeg mit der UID des Servers `secret.key` und
 die Datenbank lesen und `slouchcat.db` **innerhalb ihrer Grösse überschreiben**, etwa den Passwort-Hash des
 Eigentümers durch einen bekannten gleicher Länge ersetzen und sich über die öffentliche Adresse des Servers als

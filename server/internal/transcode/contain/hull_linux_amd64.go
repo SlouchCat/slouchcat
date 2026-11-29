@@ -164,7 +164,7 @@ func setLimits(l launch) error {
 	}{
 		{"RLIMIT_CORE", unix.RLIMIT_CORE, 0},
 		{"RLIMIT_NOFILE", unix.RLIMIT_NOFILE, maxOpenFiles},
-		{"RLIMIT_FSIZE", unix.RLIMIT_FSIZE, uint64(l.MaxFileSize)}, //nolint:gosec // G115: validate keeps the size at 0 or above
+		{"RLIMIT_FSIZE", unix.RLIMIT_FSIZE, 0}, // ffmpeg writes no file
 	}
 	if l.AddressSpace != 0 {
 		limits = append(limits, struct {
@@ -204,9 +204,6 @@ func policyFor(l launch) (landlockPolicy, error) {
 	}
 	add(accessDevice, true, deviceRWPaths...)
 	add(accessDevice, true, nvidiaDevices()...)
-	if l.OutputDir != "" {
-		add(accessOutput, false, l.OutputDir)
-	}
 	if l.Profile == ProfileForwarder {
 		pol.tcpPorts = []uint16{l.TCPPort}
 	}

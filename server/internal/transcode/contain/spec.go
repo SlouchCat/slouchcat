@@ -63,13 +63,10 @@ type Spec struct {
 	FFmpeg string
 	// Args are the ffmpeg arguments after the program name.
 	Args []string
-	// Inputs are files ffmpeg may read besides the system paths (absolute).
+	// Inputs are files ffmpeg may read besides the system paths (absolute). There is no output
+	// path: a contained ffmpeg writes no file at all (security 6.3 «Schreiben nirgends»), only
+	// stdout, stderr and the devices; the live segments come from its stdout.
 	Inputs []string
-	// OutputDir is the only directory ffmpeg may create, write and remove files in (absolute);
-	// empty means ffmpeg writes no file at all.
-	OutputDir string
-	// MaxFileSize is RLIMIT_FSIZE in bytes: required with OutputDir, 0 without.
-	MaxFileSize int64
 	// TCPPort is the one port a ProfileForwarder ffmpeg may connect to.
 	TCPPort uint16
 	// AddressSpace is RLIMIT_AS in bytes; 0 sets no limit (QSV and NVENC are not measured with
@@ -92,12 +89,6 @@ func (l launch) encode() []string {
 	args := []string{"--profile=" + string(l.Profile), "--deny-probe=" + l.DenyProbe, "--ppid=" + strconv.Itoa(l.PPID)}
 	for _, in := range l.Inputs {
 		args = append(args, "--read="+in)
-	}
-	if l.OutputDir != "" {
-		args = append(args, "--output-dir="+l.OutputDir)
-	}
-	if l.MaxFileSize != 0 {
-		args = append(args, "--max-file-size="+strconv.FormatInt(l.MaxFileSize, 10))
 	}
 	if l.TCPPort != 0 {
 		args = append(args, "--tcp-port="+strconv.Itoa(int(l.TCPPort)))
@@ -124,8 +115,6 @@ func parseLaunch(args []string) (launch, error) {
 	fs.IntVar(&l.PPID, "ppid", 0, "process ID of the server")
 	inputs := listFlag{}
 	fs.Var(&inputs, "read", "file ffmpeg may read (repeatable)")
-	fs.StringVar(&l.OutputDir, "output-dir", "", "directory ffmpeg may write files in")
-	fs.Int64Var(&l.MaxFileSize, "max-file-size", 0, "RLIMIT_FSIZE in bytes")
 	port := fs.Uint("tcp-port", 0, "TCP port a forwarder ffmpeg may connect to")
 	fs.Uint64Var(&l.AddressSpace, "address-space", 0, "RLIMIT_AS in bytes")
 	if err := fs.Parse(args); err != nil {
@@ -159,20 +148,10 @@ func (l launch) validate() error {
 	if l.PPID <= 0 {
 		return errors.New("no parent process ID")
 	}
-	paths := append([]string{l.Target, l.DenyProbe}, l.Inputs...)
-	if l.OutputDir != "" {
-		paths = append(paths, l.OutputDir)
-	}
-	for _, p := range paths {
+	for _, p := range append([]string{l.Target, l.DenyProbe}, l.Inputs...) {
 		if !filepath.IsAbs(p) || filepath.Clean(p) != p {
 			return fmt.Errorf("path %q is not absolute and clean", p)
 		}
-	}
-	switch {
-	case l.OutputDir != "" && l.MaxFileSize <= 0:
-		return errors.New("an output directory needs a maximum file size")
-	case l.OutputDir == "" && l.MaxFileSize != 0:
-		return errors.New("a maximum file size needs an output directory")
 	}
 	return nil
 }

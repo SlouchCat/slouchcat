@@ -34,8 +34,7 @@ func TestMinimalEnvKeepsOnlyPathLangTZAndHardware(t *testing.T) {
 func TestLaunchArgumentsRoundTrip(t *testing.T) {
 	in := launch{Spec: Spec{
 		Profile: ProfileForwarder, Args: []string{"-f", "mpegts", "-i", "pipe:0", "--", "-weird,arg"},
-		Inputs: []string{"/cache/a,b.ts"}, OutputDir: "/cache/live/s1", MaxFileSize: 8 << 20,
-		TCPPort: 41234, AddressSpace: 2 << 30, DenyProbe: "/config/secret.key",
+		Inputs: []string{"/cache/a,b.ts"}, TCPPort: 41234, AddressSpace: 2 << 30, DenyProbe: "/config/secret.key",
 	}, Target: "/usr/lib/jellyfin-ffmpeg/ffmpeg", PPID: 1}
 	out, err := parseLaunch(in.encode())
 	if err != nil {
@@ -43,7 +42,7 @@ func TestLaunchArgumentsRoundTrip(t *testing.T) {
 	}
 	in.FFmpeg = in.Target
 	if out.Profile != in.Profile || out.Target != in.Target || out.PPID != in.PPID ||
-		out.OutputDir != in.OutputDir || out.MaxFileSize != in.MaxFileSize || out.TCPPort != in.TCPPort ||
+		out.TCPPort != in.TCPPort ||
 		out.AddressSpace != in.AddressSpace || out.DenyProbe != in.DenyProbe ||
 		!slices.Equal(out.Args, in.Args) || !slices.Equal(out.Inputs, in.Inputs) {
 		t.Fatalf("round trip:\n got %+v\nwant %+v", out, in)
@@ -62,9 +61,7 @@ func TestLaunchRejectsInvalidArguments(t *testing.T) {
 		"relative target":        func(l *launch) { l.Target = "ffmpeg" },
 		"no deny probe":          func(l *launch) { l.DenyProbe = "" },
 		"unclean input":          func(l *launch) { l.Inputs = []string{"/cache/../config/secret.key"} },
-		"output without size":    func(l *launch) { l.OutputDir = "/cache/live" },
-		"size without output":    func(l *launch) { l.MaxFileSize = 1 },
-		"relative output dir":    func(l *launch) { l.OutputDir, l.MaxFileSize = "live", 1 },
+		"relative input":         func(l *launch) { l.Inputs = []string{"cache/a.ts"} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := ok()

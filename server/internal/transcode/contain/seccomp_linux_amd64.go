@@ -17,8 +17,9 @@ import (
 // the UID of the server and could otherwise lower the server's limits (prlimit64(<server>,
 // RLIMIT_NOFILE, {0, 0})), renice it or, before Landlock ABI 6 scopes signals, kill it.
 
-// allowedSyscalls are what ffmpeg (pipe input, software and VAAPI/QSV encoders, segment files)
-// and the Go runtime of the launcher between filter and execve need.
+// allowedSyscalls are what ffmpeg (pipe input and output, software and VAAPI/QSV encoders) and the
+// Go runtime of the launcher between filter and execve need. The file calls such as unlink and
+// rename stay allowed so that ffmpeg sees EACCES from Landlock instead of dying.
 var allowedSyscalls = []uintptr{
 	unix.SYS_READ, unix.SYS_WRITE, unix.SYS_OPEN, unix.SYS_CLOSE, unix.SYS_STAT, unix.SYS_FSTAT,
 	unix.SYS_LSTAT, unix.SYS_POLL, unix.SYS_LSEEK, unix.SYS_MMAP, unix.SYS_MPROTECT, unix.SYS_MUNMAP,
@@ -152,9 +153,9 @@ func buildFilter(profile Profile, pid int) []unix.SockFilter {
 		// back to clone.
 		jump(bpfJeq, unix.SYS_CLONE3, 0, 1),
 		stmt(bpfRet, retNoSys),
-		// memfd_create and execve make any code an executable file outside Landlock's paths, and
+		// memfd_create would make any bytes an executable file outside Landlock's read paths, and
 		// software ffmpeg does not need it: ENOSYS, as on a kernel without it, so a library takes
-		// its fallback (security 6.3 «Grenzen»).
+		// its fallback (security 6.3 «Grenzen der Hülle»).
 		jump(bpfJeq, unix.SYS_MEMFD_CREATE, 0, 1),
 		stmt(bpfRet, retNoSys),
 		// tgkill(tgid, tid, sig) only into the own thread group: raise, abort and pthread_kill of

@@ -481,25 +481,6 @@ func TestContainedProcessCannotReachTheServer(t *testing.T) {
 	}
 }
 
-func TestContainedProcessWritesOnlyInItsOutputDirectory(t *testing.T) {
-	requireLandlock(t)
-	f := newFixture(t)
-	out := t.TempDir()
-	s := f.spec("create", filepath.Join(out, "segment.ts"), "1000")
-	s.OutputDir, s.MaxFileSize = out, 1000
-	if r := f.run(t, s, ""); r.code != 0 || r.stdout != "OK" {
-		t.Fatalf("write within the size limit: %v", r)
-	}
-	s.Args = []string{childArg, "create", filepath.Join(out, "big.ts"), "1001"}
-	if r := f.run(t, s, ""); r.code != 0 || r.stdout != "EFBIG" {
-		t.Fatalf("write beyond the size limit: %v, want EFBIG", r)
-	}
-	s.Args = []string{childArg, "create", filepath.Join(filepath.Dir(f.secret), "new.key"), "1"}
-	if r := f.run(t, s, ""); r.code != 0 || r.stdout != "EACCES" {
-		t.Fatalf("write outside the output directory: %v, want EACCES", r)
-	}
-}
-
 func TestForwarderConnectsOnlyToItsPort(t *testing.T) {
 	requireLandlock(t)
 	if abi, _ := landlockABI(); abi < 4 {
