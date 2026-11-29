@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
@@ -51,7 +53,10 @@ type prepared struct {
 	local   bool
 }
 
-func (s *Service) prepare(e Entry, acct *xtreamAccount) prepared {
+// prepare reads the keys of an entry; tg are the fixed targets of the source: an entry in the
+// home network outside them is local_not_allowed (12 4.5), decided on the address of the entry
+// alone, without a connection (SM-06).
+func (s *Service) prepare(e Entry, acct *xtreamAccount, tg []netguard.Target) prepared {
 	p := prepared{e: e, nameKey: nameKey(e.Name, e.Group), scheme: "http"}
 	var u *url.URL
 	if e.XtreamID != 0 && acct != nil {
@@ -59,12 +64,20 @@ func (s *Service) prepare(e Entry, acct *xtreamAccount) prepared {
 	} else if e.URL != "" {
 		u, _ = url.Parse(e.URL)
 	}
-	if u != nil {
-		p.site = site(u)
-		p.scheme = strings.ToLower(u.Scheme)
-		p.fp = fingerprint(s.fpKey, normalizeForFingerprint(u))
-		p.local = e.XtreamID == 0 && s.local(u.Hostname())
+	if u == nil {
+		return p
 	}
+	p.scheme = strings.ToLower(u.Scheme)
+	if udpScheme(p.scheme) {
+		ue, ok := parseUDP(u)
+		p.site = ue.site(p.scheme)
+		p.fp = fingerprint(s.fpKey, ue.normalized(p.scheme))
+		p.local = !ok || !ue.addr().IsValid() || !inTargets(tg, netip.AddrPortFrom(ue.addr(), ue.port))
+		return p
+	}
+	p.site = site(u)
+	p.fp = fingerprint(s.fpKey, normalizeForFingerprint(u))
+	p.local = e.XtreamID == 0 && s.blockedAt(tg, p.scheme, u.Hostname(), urlPort(u))
 	return p
 }
 
@@ -183,7 +196,7 @@ func (s *Service) readState(ctx context.Context, sourceID int64) ([]*existing, m
 // compare builds the plan (07 7.1): stage 1 the Xtream stream id or a tvg-id that is unique in
 // the list and in the source, only with a second matching feature (RD-02); stage 2 the
 // fingerprint of the address (M3U); stage 3 the name with group when unique; otherwise new.
-func (s *Service) compare(list *List, acct *xtreamAccount, ex []*existing, locks map[int64]map[string]bool, favs map[int64]int) *plan {
+func (s *Service) compare(list *List, acct *xtreamAccount, tg []netguard.Target, ex []*existing, locks map[int64]map[string]bool, favs map[int64]int) *plan {
 	pl := &plan{}
 	byX := map[int64]*existing{}
 	byTvg := map[string][]*existing{}
@@ -210,7 +223,7 @@ func (s *Service) compare(list *List, acct *xtreamAccount, ex []*existing, locks
 	tvgNew := map[string]int{}
 	nameNew := map[string]int{}
 	for i, e := range list.Entries {
-		preps[i] = s.prepare(e, acct)
+		preps[i] = s.prepare(e, acct, tg)
 		if e.TvgID != "" {
 			tvgNew[e.TvgID]++
 		}
@@ -413,6 +426,15 @@ func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSourc
 	start := time.Now()
 	err := s.inTx(ctx, func(q *liveq.Queries) error {
 		now := s.nowMs()
+		// The plan decided local_not_allowed with the fixed targets of this rule revision: a
+		// change committed since then applies nothing (SM-02, T-29).
+		cur, err := q.GetLiveSource(ctx, sourceID)
+		if err != nil {
+			return fmt.Errorf("read live source: %w", err)
+		}
+		if cur.RulesRev != src.RulesRev {
+			return errRulesChanged
+		}
 		used := map[int64]bool{}
 		if src.TakeNumbers == 1 && len(pl.newChannels) > 0 {
 			nums, err := q.ListUsedLiveChannelNumbers(ctx)

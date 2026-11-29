@@ -1,0 +1,725 @@
+package catalog
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"database/sql"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"net/url"
+	"regexp"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Fixed targets in the home network (concept 28 stage H; 04 10.9, 12 4.5 and 4.10, 08 3.7, T-5,
+// RT-05, SM-01, SM-06, SM-41): a source reaches a device in the home network only at an address
+// (or a network of at most 16 addresses) with a port (or a range of at most 16 ports) the
+// administrator confirmed for exactly this source. resolveLiveNetTarget resolves an address or a
+// hostname once and binds the shown addresses with their ports to the administrator for 10
+// minutes (confirmToken); LiveSourceWrite.localTargets stores them only with that token, a network
+// or a range only with the second confirmation wideConfirm, never with a gateway in it and never
+// what netguard.Confirmable refuses. Every change raises the rule revision of the source in the
+// same transaction, so its receivers end and connect again with the new rules (T-29), and writes
+// the log of the administration: a warning line and an event net_target_confirmed or
+// net_target_revoked with administrator, address and port. Nothing here connects to a target:
+// the resolution is a DNS lookup, the import only compares addresses (no oracle, 12 4.5).
+
+const (
+	netTargetKeyLabel = "live-net-target"
+	confirmTTL        = 10 * time.Minute
+	resolvePerMinute  = 10
+	maxNetTargets     = 16 // per source
+	maxResolved       = 16 // addresses of one resolution
+	lookupTimeout     = 5 * time.Second
+	maxHostLen        = 253
+	maxListenLen      = 64
+	// maxLocalRows: at most 100 summary rows of LiveSource.localNotAllowed.
+	maxLocalRows = 100
+
+	tokenVersion = 1
+	// tokenTagLen is the length of the tag of each address in a confirmToken. The token only
+	// binds the shown resolution to the administrator, who may resolve any address himself; every
+	// rule is checked again when the target is saved.
+	tokenTagLen = 6
+
+	eventNetConfirmed = "net_target_confirmed"
+	eventNetRevoked   = "net_target_revoked"
+)
+
+var (
+	hostnameRe = regexp.MustCompile(`^(?i)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.?$`)
+	listenRe   = regexp.MustCompile(`^[A-Za-z0-9_.:@-]{1,64}$`)
+)
+
+// lookupHost is the default of Options.LookupHost.
+func lookupHost(ctx context.Context, host string) ([]netip.Addr, error) {
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+}
+
+// netTarget is a fixed target of a source as stored or about to be stored.
+type netTarget struct {
+	id       int64 // 0: new
+	prefix   netip.Prefix
+	ports    netguard.Ports
+	hostname string
+	wide     bool
+}
+
+func (t netTarget) guard() netguard.Target { return netguard.Target{Prefix: t.prefix, Ports: t.ports} }
+
+// display is the address of a log line and an event: the address, or the network with its
+// length.
+func (t netTarget) display() string {
+	if t.prefix.IsSingleIP() {
+		return t.prefix.Addr().String()
+	}
+	return t.prefix.String()
+}
+
+func storedTarget(r liveq.LiveNetTarget) (netTarget, bool) {
+	a, err := netip.ParseAddr(r.Address)
+	first, last := r.PortFrom, r.PortTo
+	if err != nil || first < 1 || first > 65535 || last < 1 || last > 65535 || last < first { // the CHECKs of the table
+		return netTarget{}, false
+	}
+	return netTarget{id: r.ID, prefix: netip.PrefixFrom(a, int(r.PrefixLen)), ports: netguard.Ports{First: uint16(first),
+		Last: uint16(last)}, hostname: r.Hostname.String, wide: r.WideConfirmedAt.Valid}, true
+}
+
+func storedTargets(rows []liveq.LiveNetTarget) []netTarget {
+	out := make([]netTarget, 0, len(rows))
+	for _, r := range rows {
+		if t, ok := storedTarget(r); ok {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func targetModels(rows []liveq.LiveNetTarget) []model.LiveNetTarget {
+	out := make([]model.LiveNetTarget, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, model.LiveNetTarget{ID: r.ID, Address: r.Address, PrefixLength: int(r.PrefixLen),
+			PortFrom: int(r.PortFrom), PortTo: int(r.PortTo), Wide: r.WideConfirmedAt.Valid, Hostname: r.Hostname.String,
+			ConfirmedAt: time.UnixMilli(r.ConfirmedAt)})
+	}
+	return out
+}
+
+func guardTargets(list []netTarget) []netguard.Target {
+	out := make([]netguard.Target, len(list))
+	for i, t := range list {
+		out[i] = t.guard()
+	}
+	return out
+}
+
+// rules are the rules of a source with these targets for its guards (netguard.NewGuard).
+func (s *Service) rules(list []netTarget) netguard.Rules {
+	return netguard.Rules{Targets: guardTargets(list), HostNetwork: s.hostNet}
+}
+
+// sourceTargets reads the stored targets of a source.
+func (s *Service) sourceTargets(ctx context.Context, q *liveq.Queries, sourceID int64) ([]liveq.LiveNetTarget, error) {
+	if sourceID == 0 {
+		return nil, nil
+	}
+	rows, err := q.ListLiveNetTargets(ctx, sourceID)
+	if err != nil {
+		return nil, fmt.Errorf("list live net targets: %w", err)
+	}
+	return rows, nil
+}
+
+// SourceRules returns the rules of a source and their revision (the guard of its receivers,
+// SM-01, SM-02).
+func (s *Service) SourceRules(ctx context.Context, sourceID int64) (netguard.Rules, int64, error) {
+	src, err := s.read.GetLiveSource(ctx, sourceID)
+	if err != nil {
+		return netguard.Rules{}, 0, notFound(err)
+	}
+	rows, err := s.sourceTargets(ctx, s.read, sourceID)
+	if err != nil {
+		return netguard.Rules{}, 0, err
+	}
+	return s.rules(storedTargets(rows)), src.RulesRev, nil
+}
+
+func inTargets(tg []netguard.Target, ap netip.AddrPort) bool {
+	return slices.ContainsFunc(tg, func(t netguard.Target) bool { return t.Contains(ap) })
+}
+
+// blockedAt reports an entry that is never connected («Ziel im Heimnetz nicht freigegeben»,
+// 12 4.5): an http or https host in the home network (Options.LocalTarget) whose address and port
+// no fixed target of the source holds, and every udp or rtp entry outside the targets, which are
+// always local (04 10.9). A hostname is never inside a target: the guard decides on the address
+// it resolves to when it connects.
+func (s *Service) blockedAt(tg []netguard.Target, scheme, host string, port uint16) bool {
+	a, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	in := err == nil && a.Zone() == "" && inTargets(tg, netip.AddrPortFrom(a.Unmap(), port))
+	if udpScheme(scheme) {
+		return !in
+	}
+	return s.local(host) && !in
+}
+
+// blockedURL is blockedAt for an address.
+func (s *Service) blockedURL(tg []netguard.Target, u *url.URL) bool {
+	if udpScheme(u.Scheme) {
+		e, ok := parseUDP(u)
+		return !ok || !e.addr().IsValid() || !inTargets(tg, netip.AddrPortFrom(e.addr(), e.port))
+	}
+	return s.blockedAt(tg, u.Scheme, u.Hostname(), urlPort(u))
+}
+
+// urlPort is the port of an http or https address, the default one when none is given.
+func urlPort(u *url.URL) uint16 {
+	p := u.Port()
+	if p == "" {
+		p = defaultPort(strings.ToLower(u.Scheme))
+	}
+	n, err := strconv.Atoi(p)
+	if err != nil || n < 0 || n > 65535 {
+		return 0
+	}
+	return uint16(n)
+}
+
+// siteTarget reads the address and port of a stored site (scheme://host[:port]).
+func siteTarget(site string) (scheme, host string, port uint16, ok bool) {
+	u, err := url.Parse(site)
+	if err != nil || u.Scheme == "" {
+		return "", "", 0, false
+	}
+	scheme = strings.ToLower(u.Scheme)
+	if udpScheme(scheme) {
+		n, err := strconv.Atoi(u.Port())
+		if err != nil || n < 1 || n > 65535 {
+			return "", "", 0, false
+		}
+		return scheme, u.Hostname(), uint16(n), true
+	}
+	return scheme, u.Hostname(), urlPort(u), true
+}
+
+// relocal sets local_not_allowed anew for every entry of a source after its targets changed, from
+// the sites of the entries (no address is decrypted; an Xtream entry follows its panel, which the
+// address check of the source covers).
+func (s *Service) relocal(ctx context.Context, q *liveq.Queries, sourceID int64, tg []netguard.Target, now int64) error {
+	rows, err := q.ListLiveSourceStreamSites(ctx, sourceID)
+	if err != nil {
+		return fmt.Errorf("list live stream sites: %w", err)
+	}
+	for _, r := range rows {
+		if r.XtreamStreamID.Valid || !r.Site.Valid {
+			continue
+		}
+		var blocked bool
+		switch scheme, host, port, ok := siteTarget(r.Site.String); {
+		case ok:
+			blocked = s.blockedAt(tg, scheme, host, port)
+		case udpScheme(r.Scheme):
+			blocked = true
+		default:
+			continue
+		}
+		if blocked == (r.State == "local_not_allowed") {
+			continue
+		}
+		if err := q.SetLiveChannelStreamLocal(ctx, liveq.SetLiveChannelStreamLocalParams{ID: r.ID,
+			LocalNotAllowed: boolInt(blocked), Now: now}); err != nil {
+			return fmt.Errorf("set live stream local: %w", err)
+		}
+	}
+	return nil
+}
+
+// localNotAllowed counts the present entries of a source outside its targets per network (/24,
+// /64), port and scheme, the most entries first, at most 100 rows (LiveSource.localNotAllowed).
+// An entry without an address in its site (a unicast udp entry without a sender) has no network
+// and is not counted.
+func (s *Service) localNotAllowed(ctx context.Context, sourceID int64) ([]model.LiveLocalNotAllowed, error) {
+	rows, err := s.read.ListLiveSourceLocalSites(ctx, sourceID)
+	if err != nil {
+		return nil, fmt.Errorf("list live local sites: %w", err)
+	}
+	type key struct {
+		network, scheme string
+		port            int
+	}
+	sum := map[key]int{}
+	for _, r := range rows {
+		scheme, host, port, ok := siteTarget(r.Site.String)
+		a, err := netip.ParseAddr(strings.Trim(host, "[]"))
+		if !ok || err != nil {
+			continue
+		}
+		a = a.Unmap()
+		bits := 64
+		if a.Is4() {
+			bits = 24
+		}
+		sum[key{network: netip.PrefixFrom(a, bits).Masked().String(), scheme: scheme, port: int(port)}] += int(r.Entries)
+	}
+	out := make([]model.LiveLocalNotAllowed, 0, len(sum))
+	for k, n := range sum {
+		out = append(out, model.LiveLocalNotAllowed{Network: k.network, Port: k.port, Scheme: k.scheme, Entries: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Entries != b.Entries {
+			return a.Entries > b.Entries
+		}
+		if a.Network != b.Network {
+			return a.Network < b.Network
+		}
+		if a.Port != b.Port {
+			return a.Port < b.Port
+		}
+		return a.Scheme < b.Scheme
+	})
+	if len(out) > maxLocalRows {
+		out = out[:maxLocalRows]
+	}
+	return out, nil
+}
+
+// targetPorts checks a port or a range of ports: "" or the code of the field.
+func targetPorts(from int, to *int) (netguard.Ports, string) {
+	last := from
+	if to != nil {
+		last = *to
+	}
+	switch {
+	case from < 1 || from > 65535 || last < from || last > 65535:
+		return netguard.Ports{}, "invalid"
+	case last-from+1 > netguard.MaxPorts:
+		return netguard.Ports{}, "too_wide"
+	}
+	return netguard.Ports{First: uint16(from), Last: uint16(last)}, ""
+}
+
+// targetPrefix is the network of a with the given length (nil: one address): "" or the code of
+// the field.
+func targetPrefix(a netip.Addr, bits *int) (netip.Prefix, string) {
+	n := a.BitLen()
+	if bits != nil {
+		n = *bits
+	}
+	minBits := netguard.MinBits6
+	if a.Is4() {
+		minBits = netguard.MinBits4
+	}
+	switch {
+	case n > a.BitLen() || n < 0:
+		return netip.Prefix{}, "invalid"
+	case n < minBits:
+		return netip.Prefix{}, "too_wide"
+	}
+	return netip.PrefixFrom(a, n).Masked(), ""
+}
+
+// parseTargetAddr reads an address of a target (brackets allowed, no zone).
+func parseTargetAddr(raw string) (netip.Addr, bool) {
+	a, err := netip.ParseAddr(strings.Trim(strings.TrimSpace(raw), "[]"))
+	if err != nil || a.Zone() != "" {
+		return netip.Addr{}, false
+	}
+	return a.Unmap(), true
+}
+
+func countOf(t netTarget) (addresses, ports int) {
+	return 1 << (t.prefix.Addr().BitLen() - t.prefix.Bits()), int(t.ports.Last) - int(t.ports.First) + 1
+}
+
+// wideConfirmation is the second confirmation of a network or range: «<addresses>,<ports>».
+func wideConfirmation(t netTarget) string {
+	a, p := countOf(t)
+	return strconv.Itoa(a) + "," + strconv.Itoa(p)
+}
+
+// Resolve answers resolveLiveNetTarget (api.LiveNetTargetService): it looks the host up once
+// (an address is taken as it is) and returns the addresses that may be confirmed with their ports
+// and the refused ones with the reason of netguard.Confirmable (loopback, unspecified, reserved,
+// link_local, multicast, public, too_wide, own_address, own_network, gateway, invalid). Nothing
+// connects to a target. 10 calls per minute per administrator.
+func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error) {
+	if err := s.resolveSlot(adminID); err != nil {
+		return model.LiveNetTargetResolution{}, err
+	}
+	var verr *model.ValidationError
+	ports, code := targetPorts(req.PortFrom, req.PortTo)
+	if code != "" {
+		field := "portTo"
+		if req.PortFrom < 1 || req.PortFrom > 65535 {
+			field = "portFrom"
+		}
+		verr = verr.Add(field, code)
+	}
+	host := strings.TrimSpace(req.Host)
+	var prefixes []netip.Prefix
+	hostname := ""
+	if a, ok := parseTargetAddr(host); ok {
+		p, code := targetPrefix(a, req.PrefixLength)
+		if code != "" {
+			verr = verr.Add("prefixLength", code)
+		}
+		host, prefixes = a.String(), []netip.Prefix{p}
+	} else {
+		switch {
+		case len(host) > maxHostLen || !hostnameRe.MatchString(host) || numericHost(host):
+			verr = verr.Add("host", "invalid")
+		case req.PrefixLength != nil:
+			verr = verr.Add("prefixLength", "invalid") // a network only with an address
+		}
+		if verr == nil {
+			hostname = strings.ToLower(strings.TrimSuffix(host, "."))
+			lctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+			addrs, err := s.lookup(lctx, hostname)
+			cancel()
+			for _, a := range addrs {
+				if a = a.Unmap(); a.Zone() == "" && !slices.Contains(prefixes, netip.PrefixFrom(a, a.BitLen())) {
+					prefixes = append(prefixes, netip.PrefixFrom(a, a.BitLen()))
+				}
+			}
+			if err != nil || len(prefixes) == 0 {
+				verr = verr.Add("host", "unresolvable")
+			}
+			host = hostname
+		}
+	}
+	if verr != nil {
+		return model.LiveNetTargetResolution{}, verr
+	}
+	slices.SortFunc(prefixes, func(a, b netip.Prefix) int { return a.Addr().Compare(b.Addr()) })
+	if len(prefixes) > maxResolved {
+		prefixes = prefixes[:maxResolved]
+	}
+	gws, _ := s.gateways() // unreadable tables: the rule of .1 and .254 still holds (A-6)
+	res := model.LiveNetTargetResolution{Host: host, Hostname: hostname != "",
+		Addresses: []model.LiveNetTargetCandidate{}, Refused: []model.LiveNetTargetRefused{}}
+	var cands []netTarget
+	for _, p := range prefixes {
+		t := netTarget{prefix: p, ports: ports}
+		if r := netguard.Confirmable(p, ports, gws); r != "" {
+			res.Refused = append(res.Refused, model.LiveNetTargetRefused{Address: t.display(), Reason: string(r)})
+			continue
+		}
+		a, n := countOf(t)
+		res.Addresses = append(res.Addresses, model.LiveNetTargetCandidate{Address: p.Addr().String(), PrefixLength: p.Bits(),
+			PortFrom: int(ports.First), PortTo: int(ports.Last), Wide: a > 1 || n > 1, AddressCount: a, PortCount: n})
+		cands = append(cands, t)
+	}
+	if len(cands) > 0 {
+		exp := s.now().Add(confirmTTL).Truncate(time.Second)
+		res.ConfirmToken, res.ExpiresAt = s.confirmToken(adminID, exp, hostname, cands), exp
+	}
+	return res, nil
+}
+
+// resolveSlot allows 10 resolutions per minute per administrator (429 live_too_fast).
+func (s *Service) resolveSlot(adminID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	recent := s.resolves[adminID][:0]
+	for _, at := range s.resolves[adminID] {
+		if now.Sub(at) < time.Minute {
+			recent = append(recent, at)
+		}
+	}
+	if len(recent) >= resolvePerMinute {
+		s.resolves[adminID] = recent
+		return &model.LiveTooFastError{RetryAfter: max(time.Minute-now.Sub(recent[0]), time.Second)}
+	}
+	s.resolves[adminID] = append(recent, now)
+	if len(s.resolves) > 256 { // forget administrators who stopped
+		for id, at := range s.resolves {
+			if len(at) == 0 || now.Sub(at[len(at)-1]) >= time.Minute {
+				delete(s.resolves, id)
+			}
+		}
+	}
+	return nil
+}
+
+// confirmToken binds the candidates with their ports and the hostname to the administrator until
+// exp: version, expiry (Unix seconds), the hostname and a tag per candidate, base64url.
+func (s *Service) confirmToken(adminID int64, exp time.Time, hostname string, cands []netTarget) string {
+	b := []byte{tokenVersion}
+	b = binary.BigEndian.AppendUint32(b, uint32(exp.Unix())) //nolint:gosec // G115: Unix seconds of now + 10 min fit until 2106
+	b = append(b, byte(len(hostname)))                       //nolint:gosec // G115: a hostname has at most 253 bytes (Resolve)
+	b = append(b, hostname...)
+	for _, c := range cands {
+		b = append(b, s.tokenTag(adminID, exp, hostname, c)...)
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func (s *Service) tokenTag(adminID int64, exp time.Time, hostname string, t netTarget) []byte {
+	m := hmac.New(sha256.New, s.netKey)
+	var n [8]byte
+	binary.BigEndian.PutUint64(n[:], uint64(adminID)) //nolint:gosec // G115: the bits of the id, its sign does not matter
+	m.Write(n[:])
+	fmt.Fprintf(m, "|%d|%s|%s|%d|%d", exp.Unix(), hostname, t.prefix.String(), t.ports.First, t.ports.Last)
+	return m.Sum(nil)[:tokenTagLen]
+}
+
+// errToken: a confirmToken that is malformed, expired, of another administrator or for another
+// address or port.
+var errToken = errors.New("live catalog: confirm token does not hold the target")
+
+// checkToken verifies that token binds t to the administrator and returns its hostname.
+func (s *Service) checkToken(token string, adminID int64, t netTarget) (string, error) {
+	b, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(b) < 6 || b[0] != tokenVersion {
+		return "", errToken
+	}
+	exp := time.Unix(int64(binary.BigEndian.Uint32(b[1:5])), 0)
+	hl := int(b[5])
+	rest := b[6:]
+	if len(rest) < hl || (len(rest)-hl)%tokenTagLen != 0 || len(rest) == hl || s.now().After(exp) {
+		return "", errToken
+	}
+	hostname, tags := string(rest[:hl]), rest[hl:]
+	want := s.tokenTag(adminID, exp, hostname, t)
+	for i := 0; i < len(tags); i += tokenTagLen {
+		if subtle.ConstantTimeCompare(tags[i:i+tokenTagLen], want) == 1 {
+			return hostname, nil
+		}
+	}
+	return "", errToken
+}
+
+// resolveTargets checks LiveSourceWrite.localTargets against the stored targets cur: an entry with
+// id alone keeps a stored one, a new one needs the confirmToken of resolveLiveNetTarget for its
+// address and ports and, for a network or a range, wideConfirm with the counts; netguard.Confirmable
+// is asked again (an interface or a gateway may have changed since the resolution). The result is
+// the whole new list; changed reports a difference from cur.
+func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64, cur []netTarget, verr *model.ValidationError) ([]netTarget, bool, *model.ValidationError) {
+	if len(list) > maxNetTargets {
+		return nil, false, verr.Add("localTargets", "too_many")
+	}
+	gws, _ := s.gateways()
+	out := make([]netTarget, 0, len(list))
+	added := false
+	for i, w := range list {
+		field := fmt.Sprintf("localTargets[%d]", i)
+		if w.ID != nil {
+			j := slices.IndexFunc(cur, func(t netTarget) bool { return t.id == *w.ID })
+			switch {
+			case w.Address != nil || w.PrefixLength != nil || w.PortFrom != nil || w.PortTo != nil || w.ConfirmToken != nil || w.WideConfirm != nil:
+				verr = verr.Add(field+".id", "invalid")
+			case j < 0:
+				verr = verr.Add(field+".id", "not_found")
+			case slices.ContainsFunc(out, func(t netTarget) bool { return t.id == *w.ID }):
+				verr = verr.Add(field+".id", "duplicate")
+			default:
+				out = append(out, cur[j])
+			}
+			continue
+		}
+		if w.Address == nil || w.PortFrom == nil || w.ConfirmToken == nil {
+			verr = verr.Add(field, "required")
+			continue
+		}
+		a, ok := parseTargetAddr(*w.Address)
+		if !ok {
+			verr = verr.Add(field+".address", "invalid")
+			continue
+		}
+		p, code := targetPrefix(a, w.PrefixLength)
+		if code != "" {
+			verr = verr.Add(field+".prefixLength", code)
+			continue
+		}
+		ports, code := targetPorts(*w.PortFrom, w.PortTo)
+		if code != "" {
+			verr = verr.Add(field+".portTo", code)
+			continue
+		}
+		t := netTarget{prefix: p, ports: ports}
+		a1, n1 := countOf(t)
+		t.wide = a1 > 1 || n1 > 1
+		hostname, err := s.checkToken(*w.ConfirmToken, adminID, t)
+		if err != nil {
+			verr = verr.Add(field+".confirmToken", "invalid")
+			continue
+		}
+		t.hostname = hostname
+		if r := netguard.Confirmable(p, ports, gws); r != "" {
+			verr = verr.Add(field, string(r))
+			continue
+		}
+		if t.wide && (w.WideConfirm == nil || *w.WideConfirm != wideConfirmation(t)) {
+			verr = verr.Add(field+".wideConfirm", "required")
+			continue
+		}
+		if slices.ContainsFunc(out, func(o netTarget) bool { return o.prefix == t.prefix && o.ports == t.ports }) {
+			verr = verr.Add(field, "duplicate")
+			continue
+		}
+		out = append(out, t)
+		added = true
+	}
+	changed := added || len(out) != len(cur)
+	return out, changed, verr
+}
+
+// resolveListen checks LiveSourceWrite.listenInterface: "" for none, else an interface of the
+// server that a source may listen on (not loopback in the release build, A-7).
+func (s *Service) resolveListen(name string, verr *model.ValidationError) (string, *model.ValidationError) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", verr
+	}
+	if len(name) > maxListenLen || !listenRe.MatchString(name) {
+		return "", verr.Add("listenInterface", "invalid")
+	}
+	ifs, err := s.interfaces()
+	if err != nil || !slices.ContainsFunc(ifs, func(i netguard.Interface) bool { return i.Name == name && listenable(i) }) {
+		return "", verr.Add("listenInterface", "not_found")
+	}
+	return name, verr
+}
+
+// listenable reports an interface a source may listen on: every one with addresses but loopback,
+// which only the test build offers (listenLoopback, A-7).
+func listenable(i netguard.Interface) bool {
+	return len(i.Prefixes) > 0 && (!i.Loopback || listenLoopback)
+}
+
+// netTargetEvent is one entry of the log of the administration about a fixed target.
+type netTargetEvent struct {
+	kind string
+	t    netTarget
+}
+
+// writeTargets stores the new list of a source in the caller's transaction (removed ones deleted,
+// new ones inserted, kept ones untouched), writes an event per change and sets local_not_allowed
+// of its entries anew. It returns the events for the warning lines after the commit.
+func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID int64, in *sourceInput, now int64) ([]netTargetEvent, error) {
+	var events []netTargetEvent
+	for _, c := range in.curTargets {
+		if slices.ContainsFunc(in.targets, func(t netTarget) bool { return t.id == c.id }) {
+			continue
+		}
+		if _, err := q.DeleteLiveNetTarget(ctx, liveq.DeleteLiveNetTargetParams{ID: c.id, SourceID: sourceID}); err != nil {
+			return nil, fmt.Errorf("delete live net target: %w", err)
+		}
+		events = append(events, netTargetEvent{kind: eventNetRevoked, t: c})
+	}
+	for i, t := range in.targets {
+		if t.id != 0 {
+			continue
+		}
+		family := int64(6)
+		if t.prefix.Addr().Is4() {
+			family = 4
+		}
+		p := liveq.InsertLiveNetTargetParams{SourceID: sourceID, Family: family, Address: t.prefix.Addr().String(),
+			PrefixLen: int64(t.prefix.Bits()), PortFrom: int64(t.ports.First), PortTo: int64(t.ports.Last),
+			Hostname: nullString(t.hostname), ConfirmedBy: nullInt(in.adminID), ConfirmedAt: now}
+		if t.wide {
+			p.WideConfirmedAt = sql.NullInt64{Int64: now, Valid: true}
+		}
+		id, err := q.InsertLiveNetTarget(ctx, p)
+		if err != nil {
+			return nil, fmt.Errorf("insert live net target: %w", err)
+		}
+		in.targets[i].id = id
+		events = append(events, netTargetEvent{kind: eventNetConfirmed, t: in.targets[i]})
+	}
+	if len(events) == 0 {
+		return nil, nil
+	}
+	email := ""
+	if in.adminID != 0 {
+		email, _ = q.GetLiveAccountEmail(ctx, in.adminID) // an account deleted meanwhile: no email
+	}
+	for _, e := range events {
+		if err := s.netEvent(ctx, q, sourceID, e, in.adminID, email, now); err != nil {
+			return nil, err
+		}
+	}
+	return events, s.relocal(ctx, q, sourceID, guardTargets(in.targets), now)
+}
+
+// netEvent writes an event of the log of the administration (LA-12, SM-41, AK-L-270): host is the
+// address or network, port the first port; administrator, no password, no address of a source.
+func (s *Service) netEvent(ctx context.Context, q *liveq.Queries, sourceID int64, e netTargetEvent, adminID int64, email string, now int64) error {
+	detail := map[string]any{"host": e.t.display(), "port": int(e.t.ports.First)}
+	if e.t.ports.Last != e.t.ports.First {
+		detail["port_to"] = int(e.t.ports.Last)
+	}
+	if e.t.hostname != "" {
+		detail["hostname"] = e.t.hostname
+	}
+	if adminID != 0 {
+		detail["account_id"] = adminID
+	}
+	if email != "" {
+		detail["account_email"] = email
+	}
+	b, err := json.Marshal(detail)
+	if err != nil {
+		return err
+	}
+	if err := q.InsertLiveStreamEvent(ctx, liveq.InsertLiveStreamEventParams{At: now, Kind: e.kind,
+		SourceID: nullInt(sourceID), Detail: nullString(string(b))}); err != nil {
+		return fmt.Errorf("log live net target: %w", err)
+	}
+	return nil
+}
+
+// logTargets writes the warning lines of the changes (the trace of the administration, SM-41).
+func (s *Service) logTargets(ctx context.Context, sourceID, adminID int64, events []netTargetEvent) {
+	for _, e := range events {
+		msg := "live net target confirmed"
+		if e.kind == eventNetRevoked {
+			msg = "live net target revoked"
+		}
+		s.log.WarnContext(ctx, msg, "source_id", sourceID, "account_id", adminID, "address", e.t.display(),
+			"port", int(e.t.ports.First), "port_last", int(e.t.ports.Last), "wide", e.t.wide)
+	}
+}
+
+// localHint is the hint of a test for an address in the home network the administrator entered
+// himself outside the targets (12 O-10); nil for a hostname and for loopback, unspecified and
+// link-local addresses, which are no device in the home network. Nothing connects to it.
+func localHint(u *url.URL) *model.LiveLocalHint {
+	var a netip.Addr
+	var port uint16
+	if udpScheme(u.Scheme) {
+		e, ok := parseUDP(u)
+		if !ok || !e.addr().IsValid() {
+			return nil
+		}
+		a, port = e.addr(), e.port
+	} else {
+		var ok bool
+		if a, ok = parseTargetAddr(u.Hostname()); !ok {
+			return nil
+		}
+		port = urlPort(u)
+	}
+	if a.IsLoopback() || a.IsUnspecified() || a.IsLinkLocalUnicast() {
+		return nil
+	}
+	return &model.LiveLocalHint{Address: a.String(), Port: int(port), Scheme: u.Scheme}
+}

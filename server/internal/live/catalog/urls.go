@@ -138,6 +138,116 @@ func parseStreamURL(raw string) (parsedURL, string) {
 	return parsedURL{u: u}, ""
 }
 
+// Schemes of UDP reception (stage H, 05 2.3, 12 4.10).
+const (
+	schemeUDP = "udp"
+	schemeRTP = "rtp"
+	// minListenPort: a UDP or RTP source listens on a port from 1024 (12 4.10).
+	minListenPort = 1024
+)
+
+func udpScheme(scheme string) bool { return scheme == schemeUDP || scheme == schemeRTP }
+
+// udpEntry is the address of a udp or rtp entry (stage H, interpretation A-3) in the form of VLC
+// and FFmpeg: udp://[sender@]group:port for a multicast group (with the sender of a
+// source-specific join, SSM), udp://sender@[bind]:port for a unicast stream from one sender. The
+// empty sender of udp://@group:port means none; a bind address in the entry is ignored, the
+// socket binds to the address of the source's listening interface. The fixed target of the entry
+// is its group with the port, or for unicast its sender with the port.
+type udpEntry struct {
+	group  netip.Addr // the multicast group; invalid for unicast
+	sender netip.Addr // the SSM sender of a group or the unicast sender; invalid: none
+	port   uint16
+}
+
+// addr is the address a fixed target must hold: the group, or the sender of a unicast stream
+// (invalid for a unicast entry without a sender, which no target can allow).
+func (e udpEntry) addr() netip.Addr {
+	if e.group.IsValid() {
+		return e.group
+	}
+	return e.sender
+}
+
+// site is scheme://address:port of the entry (the group or the sender), no secret: the summary
+// rows and the new evaluation of local_not_allowed read it (12 4.5).
+func (e udpEntry) site(scheme string) string {
+	if a := e.addr(); a.IsValid() {
+		return scheme + "://" + netip.AddrPortFrom(a, e.port).String()
+	}
+	return scheme + "://:" + strconv.Itoa(int(e.port))
+}
+
+// normalized is the form of the fingerprint: sender, group and port.
+func (e udpEntry) normalized(scheme string) string {
+	sender := ""
+	if e.sender.IsValid() {
+		sender = e.sender.String()
+	}
+	group := ""
+	if e.group.IsValid() {
+		group = e.group.String()
+	}
+	return scheme + "://" + sender + "@" + net.JoinHostPort(group, strconv.Itoa(int(e.port)))
+}
+
+// parseUDP reads a udp or rtp address; ok false for a name instead of an address, a group outside
+// netguard.ValidGroup, a sender of another family, a password, a path or a port below 1024.
+func parseUDP(u *url.URL) (udpEntry, bool) {
+	var e udpEntry
+	n, err := strconv.Atoi(u.Port())
+	if err != nil || n < minListenPort || n > 65535 || u.Opaque != "" || (u.Path != "" && u.Path != "/") {
+		return e, false
+	}
+	e.port = uint16(n)
+	if h := u.Hostname(); h != "" {
+		a, err := netip.ParseAddr(h)
+		if err != nil || a.Zone() != "" {
+			return e, false
+		}
+		a = a.Unmap()
+		if a.IsMulticast() {
+			if !netguard.ValidGroup(a) {
+				return e, false
+			}
+			e.group = a
+		}
+	}
+	if u.User != nil {
+		if _, has := u.User.Password(); has {
+			return e, false
+		}
+		if name := u.User.Username(); name != "" {
+			a, err := netip.ParseAddr(name)
+			if err != nil || a.Zone() != "" || a.IsMulticast() {
+				return e, false
+			}
+			e.sender = a.Unmap()
+			if e.group.IsValid() && e.group.Is4() != e.sender.Is4() {
+				return e, false
+			}
+		}
+	}
+	return e, true
+}
+
+// parseEntryURL checks the address of an entry or a single stream: http and https as
+// parseStreamURL, since stage H also udp and rtp (parseUDP). Logos stay http and https only.
+func parseEntryURL(raw string) (parsedURL, string) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" {
+		return parsedURL{}, faultBadURL
+	}
+	if scheme := strings.ToLower(u.Scheme); udpScheme(scheme) {
+		u.Scheme = scheme
+		if _, ok := parseUDP(u); !ok {
+			return parsedURL{}, faultBadURL
+		}
+		return parsedURL{u: u}, ""
+	}
+	return parseStreamURL(raw)
+}
+
 // LocalHost is the default of Options.LocalTarget: an IP address of netguard.Local or the name
 // localhost. A name that resolves to such an address is caught by the dial control.
 func LocalHost(host string) bool {

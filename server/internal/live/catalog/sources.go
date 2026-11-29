@@ -15,6 +15,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
@@ -55,9 +56,18 @@ type sourceRow struct {
 	url, user, pass, ua string
 	headers             []header
 	origins             []liveq.LiveSourceOrigin
+	targets             []liveq.LiveNetTarget
 	// missing: a value is the placeholder of a backup without secrets or unreadable with this
 	// key; the source is not fetched until the access is entered again (AK-L-329).
 	missing bool
+}
+
+// targetRows are the stored fixed targets; none for no source.
+func (r *sourceRow) targetRows() []liveq.LiveNetTarget {
+	if r == nil {
+		return nil
+	}
+	return r.targets
 }
 
 func (r *sourceRow) adminOrigins() []string {
@@ -140,6 +150,9 @@ func (s *Service) loadSource(ctx context.Context, q *liveq.Queries, id int64) (*
 	if r.origins, err = q.ListLiveSourceOrigins(ctx, id); err != nil {
 		return nil, fmt.Errorf("list live source origins: %w", err)
 	}
+	if r.targets, err = s.sourceTargets(ctx, q, id); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 
@@ -173,6 +186,7 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 		NewChannelsEnabled: r.NewEnabled == 1, TakeGroups: r.TakeGroups == 1, TakeNumbers: r.TakeNumbers == 1,
 		ImportState: r.ImportState, ImportError: r.ImportError.String, LastImportAt: msTime(r.LastImportAt),
 		AccessState: r.AccessState, AccessRetryAt: msTime(r.AccessRetryAt), HostMismatch: r.HostMismatch == 1,
+		LocalTargets: targetModels(r.targets), ListenInterface: r.ListenInterface.String,
 	}
 	for _, h := range r.headers {
 		m.HeaderNames = append(m.HeaderNames, h.name)
@@ -208,6 +222,9 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 		return model.LiveSource{}, fmt.Errorf("count live orphan favourites: %w", err)
 	}
 	m.OrphanFavorites = int(favs)
+	if m.LocalNotAllowed, err = s.localNotAllowed(ctx, id); err != nil {
+		return model.LiveSource{}, err
+	}
 	return m, nil
 }
 
@@ -227,18 +244,27 @@ type sourceInput struct {
 	addToChannel                               int64
 	urlChanged, credChanged, uaChanged         bool
 	headersChanged, originsChanged, fileChange bool
+	// Stage H: the fixed targets in the home network (the whole new list and the stored one), the
+	// listening interface, and the administrator a new target is confirmed by.
+	targets, curTargets           []netTarget
+	listen                        string
+	targetsChanged, listenChanged bool
+	adminID                       int64
 }
 
-// rulesChanged: the change ends the receivers of the source (07 10.3).
+// rulesChanged: the change ends the receivers of the source (07 10.3, 04 10.9).
 func (in *sourceInput) rulesChanged() bool {
+	return in.secretsChanged() || in.targetsChanged || in.listenChanged
+}
+
+func (in *sourceInput) secretsChanged() bool {
 	return in.urlChanged || in.credChanged || in.uaChanged || in.headersChanged || in.originsChanged
 }
 
-func (in *sourceInput) secretsChanged() bool { return in.rulesChanged() }
-
-// defaultOrigin is the origin of the entered address (T-28: ab Werk nur dieser).
+// defaultOrigin is the origin of the entered address (T-28: ab Werk nur dieser); a udp or rtp
+// stream has none (it sends no request).
 func (in *sourceInput) defaultOrigin() string {
-	if in.url == nil {
+	if in.url == nil || udpScheme(in.url.Scheme) {
 		return ""
 	}
 	return origin(in.url)
@@ -264,6 +290,18 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 		if cur.url != "" {
 			in.url, _ = url.Parse(cur.url)
 		}
+		in.curTargets = storedTargets(cur.targets)
+		in.listen = cur.ListenInterface.String
+	}
+	in.targets, in.adminID = in.curTargets, w.AdminID
+	if w.LocalTargets != nil {
+		in.targets, in.targetsChanged, verr = s.resolveTargets(*w.LocalTargets, w.AdminID, in.curTargets, verr)
+	}
+	if w.ListenInterface != nil {
+		var name string
+		if name, verr = s.resolveListen(*w.ListenInterface, verr); name != in.listen && verr == nil {
+			in.listen, in.listenChanged = name, true
+		}
 	}
 	switch {
 	case w.Kind != nil && cur != nil && *w.Kind != cur.Kind:
@@ -282,11 +320,12 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 	}
 	user, pass := w.Username, w.Password
 	if w.URL != nil {
-		u, code := s.checkSourceURL(*w.URL, in.kind)
+		u, code := s.checkSourceURL(*w.URL, in.kind, guardTargets(in.targets))
 		if code != "" {
 			verr = verr.Add("url", code)
 		} else {
-			if eu, ep, had := splitCredentials(u); had {
+			// The sender of udp://sender@group:port is no credential (A-3).
+			if eu, ep, had := splitCredentials(u); had && !udpScheme(u.Scheme) {
 				if user == nil {
 					user = &eu
 				}
@@ -384,9 +423,10 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
 
-// checkSourceURL checks the address of a source: http or https with a host, not in the local
-// network (stage H brings fixed targets; T-5). The code is "" for a usable one.
-func (s *Service) checkSourceURL(raw, kind string) (*url.URL, string) {
+// checkSourceURL checks the address of a source: http or https with a host, for a single stream
+// since stage H also udp or rtp; in the home network only inside the fixed targets tg of the
+// source (T-5, 04 10.9). The code is "" for a usable one.
+func (s *Service) checkSourceURL(raw, kind string, tg []netguard.Target) (*url.URL, string) {
 	raw = strings.TrimSpace(raw)
 	if kind == kindFile {
 		return nil, "invalid"
@@ -394,7 +434,11 @@ func (s *Service) checkSourceURL(raw, kind string) (*url.URL, string) {
 	if raw == "" || len(raw) > maxURLLen || strings.ContainsFunc(raw, isControl) {
 		return nil, "invalid"
 	}
-	pu, fault := parseStreamURL(raw)
+	parse := parseStreamURL
+	if kind == kindSingle {
+		parse = parseEntryURL
+	}
+	pu, fault := parse(raw)
 	switch fault {
 	case "":
 	case faultUnsupportedScheme:
@@ -402,7 +446,7 @@ func (s *Service) checkSourceURL(raw, kind string) (*url.URL, string) {
 	default:
 		return nil, "invalid"
 	}
-	if s.local(pu.u.Hostname()) {
+	if s.blockedURL(tg, pu.u) {
 		return nil, codeLocalNotAllowed
 	}
 	pu.u.Fragment = ""
@@ -544,6 +588,7 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 		}
 	}
 	var id int64
+	var events []netTargetEvent
 	err = s.inTx(ctx, func(q *liveq.Queries) error {
 		creds := in.user != "" || in.pass != ""
 		p := liveq.InsertLiveSourceParams{
@@ -564,6 +609,15 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 		if err := s.writeSecrets(ctx, q, id, in); err != nil {
 			return err
 		}
+		if in.listen != "" {
+			if err := q.SetLiveSourceListenInterface(ctx, liveq.SetLiveSourceListenInterfaceParams{ID: id,
+				ListenInterface: nullString(in.listen), Now: p.Now}); err != nil {
+				return fmt.Errorf("store live listen interface: %w", err)
+			}
+		}
+		if events, err = s.writeTargets(ctx, q, id, in, p.Now); err != nil {
+			return err
+		}
 		if in.kind == kindSingle {
 			return s.insertSingle(ctx, q, id, in)
 		}
@@ -572,10 +626,12 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 	if err != nil {
 		return model.LiveSource{}, err
 	}
+	s.logTargets(ctx, id, in.adminID, events)
 	// Warn and not Info: the project keeps no audit table, these lines are the trace of what the
 	// administrator did with the sources (SM-41). The site only, never an address or a secret.
 	s.log.WarnContext(ctx, "live source created", "source_id", id, "kind", in.kind, "name", in.name, "site", siteOf(in.url),
-		"origins", len(in.adminOrigins), "headers", len(in.headers), "credentials", in.user != "" || in.pass != "")
+		"origins", len(in.adminOrigins), "headers", len(in.headers), "credentials", in.user != "" || in.pass != "",
+		"net_targets", len(in.targets), "listen_interface", in.listen)
 	if in.kind == kindFile {
 		if err := s.adoptUpload(in.uploadID, id); err != nil {
 			return model.LiveSource{}, err
@@ -617,7 +673,7 @@ func (s *Service) insertSingle(ctx context.Context, q *liveq.Queries, sourceID i
 		rank = r + 1
 	}
 	e := Entry{Name: truncateRunes(in.name, maxSourceName), URL: in.urlString()}
-	p := s.prepare(e, nil)
+	p := s.prepare(e, nil, guardTargets(in.targets))
 	_, err := s.insertStream(ctx, q, sourceID, channelID, rank, p, now)
 	return err
 }
@@ -646,6 +702,7 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 		}
 	}
 	var rev int64
+	var events []netTargetEvent
 	err = s.inTx(ctx, func(q *liveq.Queries) error {
 		now := s.nowMs()
 		if err := q.SetLiveSourceSettings(ctx, liveq.SetLiveSourceSettingsParams{ID: id, Name: in.name, Enabled: boolInt(in.enabled),
@@ -656,6 +713,20 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 			if err := s.writeSecrets(ctx, q, id, in); err != nil {
 				return err
 			}
+		}
+		if in.listenChanged {
+			if err := q.SetLiveSourceListenInterface(ctx, liveq.SetLiveSourceListenInterfaceParams{ID: id,
+				ListenInterface: nullString(in.listen), Now: now}); err != nil {
+				return fmt.Errorf("store live listen interface: %w", err)
+			}
+		}
+		if in.targetsChanged {
+			var err error
+			if events, err = s.writeTargets(ctx, q, id, in, now); err != nil {
+				return err
+			}
+		}
+		if in.rulesChanged() {
 			var err error
 			if rev, err = q.BumpLiveSourceRules(ctx, liveq.BumpLiveSourceRulesParams{ID: id, Now: now}); err != nil {
 				return fmt.Errorf("raise live source rules: %w", err)
@@ -677,8 +748,11 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 	s.log.WarnContext(ctx, "live source changed", "source_id", id, "name", in.name, "site", siteOf(in.url), "enabled", in.enabled,
 		"address_changed", in.urlChanged, "credentials_changed", in.credChanged, "user_agent_changed", in.uaChanged,
 		"headers_changed", in.headersChanged, "origins_changed", in.originsChanged, "origins", len(in.adminOrigins),
-		"file_changed", in.fileChange, "rules_rev", rev)
+		"file_changed", in.fileChange, "net_targets", len(in.targets), "net_targets_changed", in.targetsChanged,
+		"listen_interface", in.listen, "rules_rev", rev)
+	s.logTargets(ctx, id, in.adminID, events)
 	if rev > 0 {
+		s.cancelImport(id)
 		s.tellSource(SourceChange{SourceID: id, RulesRev: rev})
 	}
 	if in.fileChange {
@@ -715,7 +789,7 @@ func (s *Service) moveSingle(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	for _, r := range rows {
 		e := Entry{Name: r.NameInSource, URL: in.urlString()}
-		if err := s.updateStream(ctx, q, r.ID, s.prepare(e, nil), now); err != nil {
+		if err := s.updateStream(ctx, q, r.ID, s.prepare(e, nil, guardTargets(in.targets)), now); err != nil {
 			return err
 		}
 	}
@@ -749,8 +823,21 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 		return err
 	}
 	var tombstones []int64
+	var targets []netTarget
 	err = s.inTx(ctx, func(q *liveq.Queries) error {
 		now := s.nowMs()
+		rows, err := s.sourceTargets(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		// The cascade removes the targets; the log of the administration keeps each (SM-41). The
+		// operation names no administrator, the events carry none.
+		targets = storedTargets(rows)
+		for _, t := range targets {
+			if err := s.netEvent(ctx, q, id, netTargetEvent{kind: eventNetRevoked, t: t}, 0, "", now); err != nil {
+				return err
+			}
+		}
 		if deleteOrphans {
 			ids, err := q.ListLiveSourceOrphans(ctx, id)
 			if err != nil {
@@ -778,7 +865,14 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 		return err
 	}
 	s.log.WarnContext(ctx, "live source deleted", "source_id", id, "name", src.Name, "kind", src.Kind,
-		"orphans_deleted", deleteOrphans, "channels_deleted", len(tombstones))
+		"orphans_deleted", deleteOrphans, "channels_deleted", len(tombstones), "net_targets", len(targets))
+	for _, t := range targets {
+		s.log.WarnContext(ctx, "live net target revoked", "source_id", id, "address", t.display(),
+			"port", int(t.ports.First), "port_last", int(t.ports.Last), "wide", t.wide)
+	}
+	if f, ok := s.fetch.(interface{ Forget(int64) }); ok {
+		f.Forget(id) // the transport of the source and its idle connections (SM-02)
+	}
 	if p, err := s.cachePath("sources", sourceFile(id)); err == nil {
 		_ = os.Remove(p)
 	}

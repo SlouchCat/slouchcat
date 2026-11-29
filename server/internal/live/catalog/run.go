@@ -13,10 +13,12 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
@@ -141,6 +143,8 @@ type listSpec struct {
 	keepID      int64  // the source the kept list belongs to (its binding)
 	etag, lastM string
 	sha         string // checksum of the last list read
+	// scope is the source and rule revision of the fetch with its fixed targets (SM-02).
+	scope Scope
 }
 
 // listRead is a read list. unchanged: 304 or the same checksum, nothing to compare.
@@ -173,7 +177,7 @@ func (s *Service) readList(ctx context.Context, sp listSpec) (*listRead, error) 
 		if err != nil {
 			return nil, err
 		}
-		res, err := fetchXtream(ctx, s.fetch, a, sp.origins, sp.cred)
+		res, err := fetchXtream(ctx, s.fetch, a, sp.scope, sp.origins, sp.cred)
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +201,7 @@ func (s *Service) readList(ctx context.Context, sp listSpec) (*listRead, error) 
 }
 
 func (s *Service) fetchList(ctx context.Context, sp listSpec) (*listRead, error) {
-	resp, err := s.fetch.Get(ctx, Request{URL: sp.url, Origins: sp.origins, Credentials: sp.cred,
+	resp, err := s.fetch.Get(ctx, Request{URL: sp.url, Scope: sp.scope, Origins: sp.origins, Credentials: sp.cred,
 		ETag: sp.etag, LastModified: sp.lastM, Accept: acceptList, MaxBytes: maxListBytes})
 	if err != nil {
 		return nil, err
@@ -256,7 +260,8 @@ func sourceListBinding(id int64) secrets.Binding {
 
 func (s *Service) specOf(r *sourceRow) (listSpec, error) {
 	sp := listSpec{kind: r.Kind, url: r.url, user: r.user, pass: r.pass, cred: r.credentials(), origins: r.originList(),
-		etag: r.Etag.String, lastM: r.LastModified.String, sha: r.ContentSha256.String}
+		etag: r.Etag.String, lastM: r.LastModified.String, sha: r.ContentSha256.String,
+		scope: Scope{SourceID: r.ID, RulesRev: r.RulesRev, Rules: s.rules(storedTargets(r.targets))}}
 	if r.Kind == kindFile || (r.Kind == kindURL && s.cacheDir != "") {
 		p, err := s.cachePath("sources", sourceFile(r.ID))
 		if err != nil {
@@ -292,8 +297,13 @@ func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string)
 		return 0, err
 	}
 	defer s.setProgress(sourceID, 0, 0)
+	ctx, stop := s.trackImport(ctx, sourceID)
+	defer stop()
 	fail := func(cause error) (int64, error) {
 		code, line := fetchCode(cause), 0
+		if errors.Is(context.Cause(ctx), errRulesChanged) || errors.Is(cause, errRulesChanged) {
+			code = codeInterrupted // the rules changed while the list was fetched (SM-02, T-29)
+		}
 		var pe *ParseError
 		if errors.As(cause, &pe) {
 			line = pe.Line
@@ -335,14 +345,14 @@ func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string)
 	if err != nil {
 		return abort(err)
 	}
-	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
+	pl := s.compare(lr.list, lr.account(), sp.scope.Rules.Targets, ex, locks, favs)
 	pl.hostMis = lr.hostMis
 	if pl.incomplete() {
 		return run.id, s.failRun(context.WithoutCancel(ctx), run, codeListIncomplete, 0, pl)
 	}
 	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, validators); err != nil {
-		if ctx.Err() != nil {
-			return fail(ctx.Err())
+		if ctx.Err() != nil || errors.Is(err, errRulesChanged) {
+			return fail(errors.Join(ctx.Err(), err))
 		}
 		return abort(err)
 	}
@@ -350,6 +360,34 @@ func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string)
 	jobs.Progress(ctx, int64(len(lr.list.Entries)), int64(len(lr.list.Entries)), "")
 	s.afterApply(ctx)
 	return run.id, nil
+}
+
+// errRulesChanged is the cause that ends a running import when the rules of its source change.
+var errRulesChanged = errors.New("live catalog: rules of the source changed")
+
+// trackImport makes the context of a running import that cancelImport ends.
+func (s *Service) trackImport(ctx context.Context, sourceID int64) (context.Context, func()) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	s.mu.Lock()
+	s.imports[sourceID] = cancel
+	s.mu.Unlock()
+	return ctx, func() {
+		s.mu.Lock()
+		delete(s.imports, sourceID)
+		s.mu.Unlock()
+		cancel(nil)
+	}
+}
+
+// cancelImport ends the running import of a source after its rules changed: its connections
+// were opened under the rules before (SM-02); the run fails as interrupted and changes nothing.
+func (s *Service) cancelImport(sourceID int64) {
+	s.mu.Lock()
+	cancel := s.imports[sourceID]
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel(errRulesChanged)
+	}
 }
 
 // startRun marks the source running (a conditional update: one run at a time) and records the
@@ -447,11 +485,31 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 		w.Name = &name
 	}
 	if w.URL != nil {
-		// A local address is never fetched (no oracle, 12 4.5), an unsupported scheme (a tuner, a
+		// A local address outside the fixed targets of the source (those of the request, else the
+		// stored ones) is never fetched (no oracle, 12 4.5), an unsupported scheme (a tuner, a
 		// protocol of a later stage) never connected: the answer says so at once (contract
-		// testLiveSource, AK-L-175).
-		if u, code := s.checkSourceURL(*w.URL, deref(w.Kind, kindURL)); u == nil && (code == codeLocalNotAllowed || code == codeUnsupportedScheme) {
-			return model.LiveSourceTest{Result: "error", Error: code}, nil
+		// testLiveSource, AK-L-175), with the address the administrator entered himself (O-10).
+		kind := deref(w.Kind, kindURL)
+		if cur != nil {
+			kind = cur.Kind
+		}
+		var tg []netguard.Target
+		if cur != nil {
+			tg = guardTargets(storedTargets(cur.targets))
+		}
+		if w.LocalTargets != nil {
+			list, _, verr := s.resolveTargets(*w.LocalTargets, w.AdminID, storedTargets(cur.targetRows()), nil)
+			if verr != nil {
+				return model.LiveSourceTest{}, verr
+			}
+			tg = guardTargets(list)
+		}
+		if u, code := s.checkSourceURL(*w.URL, kind, tg); u == nil && (code == codeLocalNotAllowed || code == codeUnsupportedScheme) {
+			res := model.LiveSourceTest{Result: "error", Error: code}
+			if pu, fault := parseEntryURL(strings.TrimSpace(*w.URL)); code == codeLocalNotAllowed && fault == "" {
+				res.LocalHint = localHint(pu.u)
+			}
+			return res, nil
 		}
 	}
 	// The stored credentials of an existing source are gone (a backup without secrets, RD-08):
@@ -468,7 +526,15 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 			return model.LiveSourceTest{}, ErrProbeUnavailable
 		}
 		t := Target{SourceID: sourceID, SourceKind: kindSingle, URL: secretURL(in.urlString()), Site: site(in.url),
-			Origins: []string{in.defaultOrigin()}, Secure: in.url != nil && in.url.Scheme == "https", Credentials: inputCredentials(in)}
+			Origins: []string{in.defaultOrigin()}, Secure: in.url != nil && in.url.Scheme == "https", Credentials: inputCredentials(in),
+			Scheme: in.url.Scheme, ListenInterface: in.listen, Rules: s.rules(in.targets)}
+		if udpScheme(in.url.Scheme) {
+			// A udp or rtp stream is received only once its group or sender is a confirmed target
+			// (12 4.10); checkSourceURL refused it otherwise.
+			e, _ := parseUDP(in.url)
+			t.UDP = &UDPTarget{Group: e.group, Sender: e.sender, Port: e.port}
+			t.Site = e.site(in.url.Scheme)
+		}
 		st, err := s.prober.Probe(ctx, t)
 		if err != nil {
 			return model.LiveSourceTest{}, err
@@ -478,8 +544,12 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 		}
 		return model.LiveSourceTest{Result: "single_stream", Stream: &st}, nil
 	}
+	// A test has a transport of its own with the targets of the request (SM-02): it never shares a
+	// connection with the source it may describe, and the transport is dropped afterwards.
+	scope := s.newTestScope(in.targets)
+	defer s.forgetScope(scope)
 	sp := listSpec{kind: in.kind, url: in.urlString(), user: in.user, pass: in.pass, cred: inputCredentials(in),
-		origins: append([]string{in.defaultOrigin()}, in.adminOrigins...)}
+		origins: append([]string{in.defaultOrigin()}, in.adminOrigins...), scope: scope}
 	if in.kind == kindFile {
 		switch {
 		case in.uploadID != "":
@@ -501,7 +571,7 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 	if err != nil {
 		return model.LiveSourceTest{}, err
 	}
-	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
+	pl := s.compare(lr.list, lr.account(), guardTargets(in.targets), ex, locks, favs)
 	previewID, err := s.storePreview(ctx, sourceID, in.kind, lr, pl)
 	if err != nil {
 		return model.LiveSourceTest{}, err
@@ -525,6 +595,21 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 		out.Entries, out.Groups, out.WithLogo = &entries, &ng, &logos
 	}
 	return out, nil
+}
+
+// newTestScope is the scope of a test: a negative number of its own, never a source id.
+func (s *Service) newTestScope(list []netTarget) Scope {
+	s.mu.Lock()
+	s.testScope--
+	id := s.testScope
+	s.mu.Unlock()
+	return Scope{SourceID: id, RulesRev: 1, Rules: s.rules(list)}
+}
+
+func (s *Service) forgetScope(sc Scope) {
+	if f, ok := s.fetch.(interface{ Forget(int64) }); ok {
+		f.Forget(sc.SourceID)
+	}
 }
 
 func deref(p *string, def string) string {
@@ -645,7 +730,7 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 	if err != nil {
 		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
 	}
-	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
+	pl := s.compare(lr.list, lr.account(), guardTargets(storedTargets(src.targets)), ex, locks, favs)
 	pl.hostMis = lr.hostMis
 	for _, seq := range excluded {
 		if i := seq - 1; i >= 0 && i < len(pl.items) && pl.items[i].kind == itemNew {

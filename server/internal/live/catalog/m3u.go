@@ -261,7 +261,7 @@ func (p *m3uParser) address(n int, s string) error {
 		p.pipeHeaders(e, raw[i+1:])
 		raw = strings.TrimSpace(raw[:i])
 	}
-	pu, fault := parseStreamURL(raw)
+	pu, fault := parseEntryURL(raw)
 	if fault != "" {
 		p.fault(e.Line, e.Name, fault)
 		return nil
