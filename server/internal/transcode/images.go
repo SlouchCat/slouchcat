@@ -299,13 +299,13 @@ func (r Runner) runFFmpeg(ctx context.Context, stdin []byte, args ...string) ([]
 		return nil, errNoFFmpeg
 	}
 	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, r.FFmpegPath, args...) //nolint:gosec // G204: configured binary, fixed argument list, paths resolved by package paths
+	cmd := newProcess(ctx, r.FFmpegPath, args...)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := runProcess(cmd); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && ctx.Err() == nil {
 			err = fmt.Errorf("%w: %w", ErrImageExit, err)

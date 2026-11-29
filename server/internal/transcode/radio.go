@@ -373,9 +373,9 @@ func radioFragmentUnits(moof []byte, trexDuration uint32) uint64 {
 // CheckRadioAudio decodes the file at path completely and fails on the first decoding error
 // (ffmpeg -xerror): the proof that a packaged stream is clean (concept 16, plan M-1).
 func (r Runner) CheckRadioAudio(ctx context.Context, path string) error {
-	cmd := exec.CommandContext(ctx, r.FFmpegPath, "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", //nolint:gosec // G204: configured binary, fixed argument list
+	cmd := newProcess(ctx, r.FFmpegPath, "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror",
 		"-i", path, "-f", "null", "-")
-	out, err := cmd.CombinedOutput()
+	out, err := processCombinedOutput(cmd)
 	if err != nil {
 		return fmt.Errorf("decode %s: %w: %s", path, err, tail(out, stderrTail))
 	}

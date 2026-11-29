@@ -160,10 +160,10 @@ func (r Runner) SubtitleStreams(ctx context.Context, path string, streamIndexes 
 	}
 	defer closeAll(readers)
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, r.FFmpegPath, args...) //nolint:gosec // G204: configured binary, fixed argument list, path resolved by package paths
+	cmd := newProcess(ctx, r.FFmpegPath, args...)
 	cmd.Stderr = &stderr
 	cmd.ExtraFiles = writers
-	err := cmd.Start()
+	err := startProcess(cmd)
 	closeAll(writers) // ffmpeg holds its own copies; EOF arrives when it closes them
 	if err != nil {
 		return nil, fmt.Errorf("start ffmpeg webvtt: %w", err)
@@ -218,9 +218,9 @@ func (r Runner) runWebVTT(ctx context.Context, path, mapSpec string, inOpts []st
 	args := slices.Concat([]string{"-nostdin", "-hide_banner", "-loglevel", "error"}, inOpts,
 		[]string{"-i", path, "-map", mapSpec, "-c:s", "webvtt", "-f", "webvtt", "-"})
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, r.FFmpegPath, args...) //nolint:gosec // G204: configured binary, fixed argument list, path resolved by package paths
+	cmd := newProcess(ctx, r.FFmpegPath, args...)
 	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := processOutput(cmd)
 	msg := strings.TrimSpace(stderr.String())
 	if err != nil {
 		wrapped := fmt.Errorf("ffmpeg webvtt %s: %w: %s", mapSpec, err, tail([]byte(msg), 512))

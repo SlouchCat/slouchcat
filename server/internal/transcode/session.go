@@ -646,11 +646,11 @@ func stallCheck(err error, final bool, since *time.Time, wait time.Duration, k i
 // startFFmpeg starts ffmpeg with args. Canceling ctx sends SIGTERM, SIGKILL follows after
 // killGrace; the process runs with a lower priority (deprioritize).
 func startFFmpeg(ctx context.Context, ffmpeg string, args []string, stderr io.Writer, log *slog.Logger) (*exec.Cmd, error) {
-	cmd := exec.CommandContext(ctx, ffmpeg, args...) //nolint:gosec // G204: configured binary, argument list from ffmpegArgs
+	cmd := newProcess(ctx, ffmpeg, args...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = killGrace
 	cmd.Stderr = stderr
-	if err := cmd.Start(); err != nil {
+	if err := startProcess(cmd); err != nil {
 		return nil, fmt.Errorf("start ffmpeg: %w", err)
 	}
 	deprioritize(cmd.Process.Pid, log)
@@ -660,7 +660,7 @@ func startFFmpeg(ctx context.Context, ffmpeg string, args []string, stderr io.Wr
 // startFFmpegPiped starts ffmpeg like startFFmpeg with pipes on stdin and stdout (the radio
 // packager). The caller reads stdout to its end before it calls cmd.Wait.
 func startFFmpegPiped(ctx context.Context, ffmpeg string, args []string, stderr io.Writer, log *slog.Logger) (*exec.Cmd, io.WriteCloser, io.ReadCloser, error) {
-	cmd := exec.CommandContext(ctx, ffmpeg, args...) //nolint:gosec // G204: configured binary, argument list from RadioPackagerArgs
+	cmd := newProcess(ctx, ffmpeg, args...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = killGrace
 	cmd.Stderr = stderr
@@ -673,7 +673,7 @@ func startFFmpegPiped(ctx context.Context, ffmpeg string, args []string, stderr 
 		_ = stdin.Close()
 		return nil, nil, nil, fmt.Errorf("ffmpeg stdout: %w", err)
 	}
-	if err := cmd.Start(); err != nil {
+	if err := startProcess(cmd); err != nil {
 		_ = stdin.Close()
 		_ = stdout.Close()
 		return nil, nil, nil, fmt.Errorf("start ffmpeg: %w", err)
