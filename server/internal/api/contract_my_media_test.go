@@ -51,7 +51,11 @@ func checkMyMedia(t *testing.T, f *vistest.Fixture, h http.Handler, token string
 			want = append(want, fmt.Sprintf("library:%d", id))
 		}
 	}
-	want = append(want, "radio", "collections", "picks")
+	want = append(want, "radio")
+	if liveAllowed(f, p) {
+		want = append(want, "livetv") // behind the radio, for a profile with the right «Live-TV» (concept 28)
+	}
+	want = append(want, "collections", "picks")
 	var got []string
 	for _, e := range entries {
 		got = append(got, e.ID)

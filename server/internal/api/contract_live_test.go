@@ -24,17 +24,14 @@ import (
 // operations (merged into profileRegistry and adminRegistry, so TestContractCoversEveryOperation
 // and the access tests cover them), the shape of the contract (AK-L-170, -174, -175, -180, -184,
 // secrets write-only, x-clients and 426, no operation of a later stage) and the handlers against
-// the test double of livefake_test.go (404 without the right, lt routes 404 instead of 401, the
-// session flow, the live problems, 501 without the services).
+// the live services of the fixture (404 without the right, lt routes 404 instead of 401, the
+// session start, the live problems, 501 without the services). The fixture runs the real live
+// services (contract_live_fixture_test.go); the flow against a running stream is in
+// contract_live_sim_livetest_test.go (tag livetest, source simulator).
 
 func init() {
 	maps.Copy(profileRegistry, liveProfileRegistry)
 	maps.Copy(adminRegistry, liveAdminRegistry)
-}
-
-// liveAllowed reports whether a profile of the fixture has the right «Live-TV» in the test double.
-func liveAllowed(f *vistest.Fixture, p model.Profile) bool {
-	return p.ID == f.P18.ID || p.ID == f.PG18.ID || p.ID == f.PA2.ID
 }
 
 // liveStatus is the want of a viewer entry: code with the right, the same 404 without it.
@@ -48,17 +45,21 @@ func liveStatus(code int) func(*vistest.Fixture, model.Profile) int {
 }
 
 var (
-	liveCh1      = fmt.Sprint(liveFakeChannel1)
-	livePlayBase = "/live/play/" + liveFakeSession + "/1/"
-	livePlayLT   = "?lt=" + url.QueryEscape(liveFakeToken)
+	liveCh1 = fmt.Sprint(liveChannel1)
+	// livePlayBase and livePlayLT are a tune of a session that does not exist with a forged
+	// token: 404 for everybody, whoever calls (the token alone authorises the lt routes); the
+	// lt routes with a valid token are TestLiveSessionFlowSim.
+	livePlayBase = "/live/play/" + liveUnknownSession + "/1/"
+	livePlayLT   = "?lt=" + url.QueryEscape("forged-live-token")
 )
 
 // liveProfileRegistry covers the scoped live operations. The operations run in name order per
 // profile: addLiveFavorite and removeLiveFavorite leave only the fixture favourite of P18
 // (channel 2), so its setLiveFavoriteOrder with an empty order is 422. Tune, heartbeat, output and
-// end use a session id the fake never holds (404 for everybody, like the radio registry);
-// TestLiveSessionFlow walks a real session. The lt routes use the fake's session of P18 with its
-// token: the token alone authorises them, whoever calls.
+// end use a session id that no session has (404 for everybody, like the radio registry); the lt
+// routes a forged token of such a session. createLiveSession starts a real session whose channel
+// has only a stream on loopback: it fails at once and answers 201 with state start_failed.
+// TestLiveSessionFlowSim walks a session against the source simulator.
 var liveProfileRegistry = map[string]profileCall{
 	"getLiveHome": {contract: "GET /live/home", path: "/live/home", want: liveStatus(http.StatusOK)},
 	"listLiveChannels": {contract: "GET /live/channels", path: "/live/channels?country=CH&country=DE&category=news&category=sports&sort=name&limit=50",
@@ -81,20 +82,20 @@ var liveProfileRegistry = map[string]profileCall{
 		want: liveStatus(http.StatusOK)},
 	"createLiveSession": {contract: "POST /live/sessions", path: "/live/sessions", body: `{"channelId":` + liveCh1 + `}`,
 		want: liveStatus(http.StatusCreated)},
-	"tuneLiveSession": {contract: "POST /live/sessions/{sessionId}/tune", path: "/live/sessions/" + liveFakeUnknownSession + "/tune",
+	"tuneLiveSession": {contract: "POST /live/sessions/{sessionId}/tune", path: "/live/sessions/" + liveUnknownSession + "/tune",
 		body: `{"channelId":` + liveCh1 + `}`, want: radioStatus(http.StatusNotFound)},
-	"heartbeatLiveSession": {contract: "POST /live/sessions/{sessionId}/heartbeat", path: "/live/sessions/" + liveFakeUnknownSession + "/heartbeat",
+	"heartbeatLiveSession": {contract: "POST /live/sessions/{sessionId}/heartbeat", path: "/live/sessions/" + liveUnknownSession + "/heartbeat",
 		body: `{"playing":true}`, want: radioStatus(http.StatusNotFound)},
-	"setLiveSessionOutput": {contract: "PUT /live/sessions/{sessionId}/output", path: "/live/sessions/" + liveFakeUnknownSession + "/output",
+	"setLiveSessionOutput": {contract: "PUT /live/sessions/{sessionId}/output", path: "/live/sessions/" + liveUnknownSession + "/output",
 		body: `{"quality":"auto"}`, want: radioStatus(http.StatusNotFound)},
-	"endLiveSession": {contract: "DELETE /live/sessions/{sessionId}", path: "/live/sessions/" + liveFakeUnknownSession,
+	"endLiveSession": {contract: "DELETE /live/sessions/{sessionId}", path: "/live/sessions/" + liveUnknownSession,
 		want: radioStatus(http.StatusNotFound)},
 	"getLivePlayMaster": {contract: "GET /live/play/{sessionId}/{tune}/index.m3u8", path: livePlayBase + "index.m3u8" + livePlayLT,
-		want: radioStatus(http.StatusOK)},
+		want: radioStatus(http.StatusNotFound)},
 	"getLivePlayMedia": {contract: "GET /live/play/{sessionId}/{tune}/media.m3u8", path: livePlayBase + "media.m3u8" + livePlayLT,
-		want: radioStatus(http.StatusOK)},
+		want: radioStatus(http.StatusNotFound)},
 	"getLivePlaySegment": {contract: "GET /live/play/{sessionId}/{tune}/seg/{gen}/{n}", path: livePlayBase + "seg/0/0" + livePlayLT,
-		want: radioStatus(http.StatusOK)},
+		want: radioStatus(http.StatusNotFound)},
 }
 
 // liveAdminRegistry covers the live administration with calls that change nothing the other
@@ -112,20 +113,20 @@ var liveAdminRegistry = map[string]adminCall{
 		body: `{"kind":"m3u_url","name":"Tuner","url":"satip://tuner.invalid/"}`, ownerStatus: http.StatusUnprocessableEntity},
 	"testLiveSource": {contract: "POST /admin/live/source-tests", path: "/admin/live/source-tests",
 		body: `{"kind":"m3u_url","name":"Test","url":"https://iptv.invalid/list.m3u"}`, ownerStatus: http.StatusOK},
-	"getLiveSource": {contract: "GET /admin/live/sources/{sourceId}", path: fmt.Sprint("/admin/live/sources/", liveFakeSource), ownerStatus: http.StatusOK},
+	"getLiveSource": {contract: "GET /admin/live/sources/{sourceId}", path: fmt.Sprint("/admin/live/sources/", liveSource), ownerStatus: http.StatusOK},
 	"updateLiveSource": {contract: "PATCH /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999", body: `{"name":"Neu"}`,
 		ownerStatus: http.StatusNotFound},
 	"deleteLiveSource":  {contract: "DELETE /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999?confirm=0", ownerStatus: http.StatusNotFound},
 	"refreshLiveSource": {contract: "POST /admin/live/sources/{sourceId}/refresh", path: "/admin/live/sources/9999/refresh", ownerStatus: http.StatusNotFound},
-	"listLiveSourceImports": {contract: "GET /admin/live/sources/{sourceId}/imports", path: fmt.Sprint("/admin/live/sources/", liveFakeSource, "/imports"),
+	"listLiveSourceImports": {contract: "GET /admin/live/sources/{sourceId}/imports", path: fmt.Sprint("/admin/live/sources/", liveSource, "/imports"),
 		ownerStatus: http.StatusOK},
-	"getLiveSourceImport": {contract: "GET /admin/live/imports/{importId}", path: fmt.Sprint("/admin/live/imports/", liveFakeImport), ownerStatus: http.StatusOK},
-	"listLiveSourceImportItems": {contract: "GET /admin/live/imports/{importId}/items", path: fmt.Sprint("/admin/live/imports/", liveFakeImport, "/items?kind=faulty"),
+	"getLiveSourceImport": {contract: "GET /admin/live/imports/{importId}", path: fmt.Sprint("/admin/live/imports/", liveImport), ownerStatus: http.StatusOK},
+	"listLiveSourceImportItems": {contract: "GET /admin/live/imports/{importId}/items", path: fmt.Sprint("/admin/live/imports/", liveImport, "/items?kind=faulty"),
 		ownerStatus: http.StatusOK},
 	"uploadLiveFile": {contract: "PUT /admin/live/uploads/{kind}", path: "/admin/live/uploads/m3u", body: "#EXTM3U\n#EXTINF:-1,Fiktiv\nhttp://iptv.invalid/1.ts\n",
 		header: map[string]string{"Content-Type": "application/octet-stream"}, ownerStatus: http.StatusCreated},
 	"listAdminLiveChannels": {contract: "GET /admin/live/channels", path: "/admin/live/channels?status=available&sort=name&limit=50", ownerStatus: http.StatusOK},
-	"getAdminLiveChannel":   {contract: "GET /admin/live/channels/{channelId}", path: fmt.Sprint("/admin/live/channels/", liveFakeHidden), ownerStatus: http.StatusOK},
+	"getAdminLiveChannel":   {contract: "GET /admin/live/channels/{channelId}", path: fmt.Sprint("/admin/live/channels/", liveHidden), ownerStatus: http.StatusOK},
 	"updateLiveChannel": {contract: "PATCH /admin/live/channels/{channelId}", path: "/admin/live/channels/9999", body: `{"name":"Neu"}`,
 		ownerStatus: http.StatusNotFound},
 	"endLiveChannelNow": {contract: "POST /admin/live/channels/{channelId}/end-now", path: "/admin/live/channels/" + liveCh1 + "/end-now?confirm=0",
@@ -133,7 +134,7 @@ var liveAdminRegistry = map[string]adminCall{
 	"deleteLiveChannel": {contract: "DELETE /admin/live/channels/{channelId}", path: "/admin/live/channels/" + liveCh1, ownerStatus: http.StatusConflict},
 	"setLiveChannelStreams": {contract: "PUT /admin/live/channels/{channelId}/streams", path: "/admin/live/channels/9999/streams",
 		body: `{"streamIds":[1]}`, ownerStatus: http.StatusNotFound},
-	"testLiveChannelStream": {contract: "POST /admin/live/streams/{streamId}/test", path: fmt.Sprint("/admin/live/streams/", liveFakeStream, "/test"),
+	"testLiveChannelStream": {contract: "POST /admin/live/streams/{streamId}/test", path: fmt.Sprint("/admin/live/streams/", liveStream, "/test"),
 		ownerStatus: http.StatusOK},
 	"getLiveConfig":    {contract: "GET /admin/live/config", path: "/admin/live/config", ownerStatus: http.StatusOK},
 	"updateLiveConfig": {contract: "PATCH /admin/live/config", path: "/admin/live/config", body: `{"reception":{"graceSeconds":5}}`, ownerStatus: http.StatusUnprocessableEntity},
@@ -468,7 +469,7 @@ func TestLiveContractSecretsWriteOnly(t *testing.T) {
 	}
 }
 
-// liveFixture is the profile fixture with the live test double.
+// liveFixture is the profile fixture with the live services.
 func liveFixture(t *testing.T) profileFixture {
 	t.Helper()
 	return newProfileFixture(t)
@@ -515,15 +516,17 @@ func TestLiveWithoutRight404(t *testing.T) {
 	}
 	// A disabled channel is invisible for a viewer with the right; its logo too, but not for an
 	// administrator with the primary profile (S-4).
-	if rec := send(t, pf.h, http.MethodGet, BasePath+"/live/channels/"+fmt.Sprint(liveFakeHidden), "pg18", "", nil); rec.Code != http.StatusNotFound {
+	if rec := send(t, pf.h, http.MethodGet, BasePath+"/live/channels/"+fmt.Sprint(liveHidden), "pg18", "", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("disabled channel for PG18: %d", rec.Code)
 	}
-	logo := BasePath + "/live/images/channel/" + fmt.Sprint(liveFakeHidden) + "/w96"
+	logo := BasePath + "/live/images/channel/" + fmt.Sprint(liveHidden) + "/w96"
 	if rec := send(t, pf.h, http.MethodGet, logo, "pg18", "", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("logo of a disabled channel for PG18: %d", rec.Code)
 	}
+	// The catalogue stores PNG only (live/catalog logo.go): a request that accepts WebP gets PNG.
 	if rec := send(t, pf.h, http.MethodGet, logo, "p18", "", map[string]string{"Accept": "image/webp"}); rec.Code != http.StatusOK ||
-		rec.Header().Get("Content-Type") != "image/webp" || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+		rec.Header().Get("Content-Type") != "image/png" || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") ||
+		rec.Body.String() != string(liveFixtureLogo) {
 		t.Errorf("logo of a disabled channel for the administrator: %d %v", rec.Code, rec.Header())
 	}
 }
@@ -540,77 +543,59 @@ func sendPlain(t *testing.T, h http.Handler, path string, header map[string]stri
 	return rec
 }
 
-// A live session from start to end (08 3.4, 4.2): the playlist URL carries lt, the routes take no
-// cookie and answer 404 (never 401) for a bad, foreign, old or missing token; a tune makes a new
-// token; another profile's session is 404; the own ended session is 410 at the heartbeat.
-func TestLiveSessionFlow(t *testing.T) {
+// A live session on a channel whose only stream the catalogue never connects (loopback, «Ziel im
+// Heimnetz nicht freigegeben»): createLiveSession answers 201 with state start_failed and the
+// stable start error, the session stays open and may tune again, another profile's heartbeat on
+// it is 404, the own ended one 410; the lt routes answer 404 (never 401) for a forged or missing
+// token, and the playlist of a failed tune is 404 too. The flow with a running stream is
+// TestLiveSessionFlowSim (tag livetest).
+func TestLiveSessionStartFailed(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
 	h := pf.h
-	rec := send(t, h, http.MethodPost, BasePath+"/live/sessions", "p18", `{"channelId":`+liveCh1+`,"capabilities":`+
-		`{"video":["h264","mpeg2video"],"audio":["aac","mp2","aac_latm"],"hls":"mse","interlacedOk":true,"subtitles":["dvb_subtitle"]}}`, nil)
+	rec := send(t, h, http.MethodPost, BasePath+"/live/sessions", "p18", `{"channelId":`+liveCh1+`}`, nil)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("createLiveSession: %d %s", rec.Code, rec.Body.String())
 	}
 	var ls gen.LiveSession
 	decode(t, rec, &ls)
-	if ls.Kind != gen.LiveSessionKindLive || ls.Tune != 1 || ls.HeartbeatSeconds != 10 || ls.Channel == nil || ls.Channel.Id != liveFakeChannel1 ||
+	if ls.Kind != gen.LiveSessionKindLive || ls.Tune != 1 || ls.HeartbeatSeconds != 10 || ls.Channel == nil || ls.Channel.Id != liveChannel1 ||
 		!strings.HasPrefix(ls.PlaylistUrl, BasePath+"/live/play/"+ls.Id+"/1/index.m3u8?lt=") {
 		t.Fatalf("session %+v", ls)
 	}
-	if ls.Channel.Logo.Hash == nil || !strings.Contains(ls.Channel.Logo.Url, "?v=") {
-		t.Errorf("channel logo %+v", ls.Channel.Logo)
+	if ls.State != gen.LiveSessionStateStartFailed || ls.StartError == nil || ls.StartError.Code != gen.LiveSourceUnreachable {
+		t.Errorf("state %s, start error %+v; want start_failed with live_source_unreachable", ls.State, ls.StartError)
 	}
-	master := sendPlain(t, h, ls.PlaylistUrl, nil)
-	if master.Code != http.StatusOK || master.Header().Get("Content-Type") != mediaTypeHLS || master.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("master: %d %v", master.Code, master.Header())
+	if strings.Contains(rec.Body.String(), liveFixtureSecret) || strings.Contains(rec.Body.String(), "127.0.0.1") {
+		t.Errorf("session answer carries an address: %s", rec.Body.String())
 	}
 	u, _ := url.Parse(ls.PlaylistUrl)
 	lt := u.Query().Get("lt")
 	base := BasePath + "/live/play/" + ls.Id + "/1/"
-	if rec := sendPlain(t, h, base+"media.m3u8?lt="+url.QueryEscape(lt), nil); rec.Code != http.StatusOK ||
-		!strings.Contains(rec.Body.String(), "#EXT-X-DISCONTINUITY-SEQUENCE") || !strings.Contains(rec.Body.String(), "#EXT-X-PROGRAM-DATE-TIME") {
-		t.Errorf("media: %d %s", rec.Code, rec.Body.String())
-	}
-	seg := sendPlain(t, h, base+"seg/0/1?lt="+url.QueryEscape(lt), map[string]string{"Range": "bytes=0-9"})
-	if seg.Code != http.StatusPartialContent || seg.Header().Get("Content-Type") != mediaTypeMPEGTS || seg.Body.Len() != 10 ||
-		seg.Body.Bytes()[0] != 0x47 || seg.Header().Get("Cache-Control") != "no-store" {
-		t.Errorf("segment range: %d %v %d", seg.Code, seg.Header(), seg.Body.Len())
-	}
 	for name, path := range map[string]string{
-		"no token":         base + "index.m3u8",
-		"forged token":     base + "index.m3u8?lt=forged",
-		"other tune":       BasePath + "/live/play/" + ls.Id + "/2/index.m3u8?lt=" + url.QueryEscape(lt),
-		"bad tune":         BasePath + "/live/play/" + ls.Id + "/01/index.m3u8?lt=" + url.QueryEscape(lt),
-		"unknown session":  BasePath + "/live/play/" + liveFakeUnknownSession + "/1/index.m3u8?lt=" + url.QueryEscape(lt),
-		"outside the ring": base + "seg/0/7?lt=" + url.QueryEscape(lt),
-		"bad segment":      base + "seg/0/x?lt=" + url.QueryEscape(lt),
+		"no token":        base + "index.m3u8",
+		"forged token":    base + "index.m3u8?lt=forged",
+		"other tune":      BasePath + "/live/play/" + ls.Id + "/2/index.m3u8?lt=" + url.QueryEscape(lt),
+		"bad tune":        BasePath + "/live/play/" + ls.Id + "/01/index.m3u8?lt=" + url.QueryEscape(lt),
+		"unknown session": BasePath + "/live/play/" + liveUnknownSession + "/1/index.m3u8?lt=" + url.QueryEscape(lt),
+		"bad segment":     base + "seg/0/x?lt=" + url.QueryEscape(lt),
 	} {
 		if rec := sendPlain(t, h, path, nil); rec.Code != http.StatusNotFound || problemCode(t, rec) != "not_found" {
 			t.Errorf("%s: %d %s, want 404 not_found (never 401)", name, rec.Code, rec.Body.String())
 		}
 	}
 	hbPath := BasePath + "/live/sessions/" + ls.Id + "/heartbeat"
-	if rec := send(t, h, http.MethodPost, hbPath, "p18", `{"playing":false,"positionDateTime":1790000000000}`, nil); rec.Code != http.StatusOK {
-		t.Errorf("heartbeat: %d %s", rec.Code, rec.Body.String())
+	var hb gen.LiveHeartbeat
+	beat := send(t, h, http.MethodPost, hbPath, "p18", `{"playing":false}`, nil)
+	decode(t, beat, &hb)
+	if beat.Code != http.StatusOK || hb.State != gen.LiveSessionStateStartFailed || hb.ExpiresInSeconds != 60 {
+		t.Errorf("heartbeat: %d %s", beat.Code, beat.Body.String())
 	}
 	if rec := send(t, h, http.MethodPost, hbPath, "pg18", `{}`, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("heartbeat on another profile's session: %d %s, want 404", rec.Code, rec.Body.String())
 	}
-	tune := send(t, h, http.MethodPost, BasePath+"/live/sessions/"+ls.Id+"/tune", "p18", `{"channelId":`+fmt.Sprint(liveFakeChannel2)+`}`, nil)
-	var tuned gen.LiveSession
-	decode(t, tune, &tuned)
-	if tune.Code != http.StatusOK || tuned.Id != ls.Id || tuned.Tune != 2 || tuned.PlaylistUrl == ls.PlaylistUrl {
-		t.Fatalf("tune: %d %+v", tune.Code, tuned)
-	}
-	if rec := sendPlain(t, h, ls.PlaylistUrl, nil); rec.Code != http.StatusNotFound {
-		t.Errorf("token of the old tune: %d, want 404", rec.Code)
-	}
-	if rec := send(t, h, http.MethodPost, BasePath+"/live/sessions/"+ls.Id+"/tune", "p18", `{"channelId":[9101,9102]}`, nil); rec.Code != http.StatusBadRequest {
+	if rec := send(t, h, http.MethodPost, BasePath+"/live/sessions/"+ls.Id+"/tune", "p18", `{"channelId":[1,2]}`, nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("tune with two channels: %d %s, want 400 (AK-L-174)", rec.Code, rec.Body.String())
-	}
-	if rec := send(t, h, http.MethodPut, BasePath+"/live/sessions/"+ls.Id+"/output", "p18", `{"audioTrack":3}`, nil); rec.Code != http.StatusUnprocessableEntity {
-		t.Errorf("output with a missing track: %d %s, want 422", rec.Code, rec.Body.String())
 	}
 	if rec := send(t, h, http.MethodDelete, BasePath+"/live/sessions/"+ls.Id, "p18", "", nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("end: %d %s", rec.Code, rec.Body.String())
@@ -621,14 +606,9 @@ func TestLiveSessionFlow(t *testing.T) {
 	if rec := send(t, h, http.MethodPost, hbPath, "p18", `{}`, nil); rec.Code != http.StatusGone || problemCode(t, rec) != "live_session_gone" {
 		t.Errorf("heartbeat after the end: %d %s, want 410 live_session_gone", rec.Code, rec.Body.String())
 	}
-	if rec := sendPlain(t, h, tuned.PlaylistUrl, nil); rec.Code != http.StatusNotFound {
-		t.Errorf("playlist after the end: %d, want 404", rec.Code)
-	}
-	// The channel watched last.
-	var recent []gen.LiveChannel
-	decode(t, send(t, h, http.MethodGet, BasePath+"/live/recent", "p18", "", nil), &recent)
-	if len(recent) == 0 || recent[0].Id != liveFakeChannel1 {
-		t.Errorf("recent %+v", recent)
+	// A foreign ended session is 404, not 410 (AK-L-346).
+	if rec := send(t, h, http.MethodPost, hbPath, "pg18", `{}`, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("heartbeat on another profile's ended session: %d, want 404", rec.Code)
 	}
 }
 
@@ -638,7 +618,7 @@ func TestLiveAdminProblems(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
 	h := pf.h
-	source := BasePath + "/admin/live/sources/" + fmt.Sprint(liveFakeSource)
+	source := BasePath + "/admin/live/sources/" + fmt.Sprint(liveSource)
 	rec := send(t, h, http.MethodPatch, source, "p18", `{"url":"https://iptv.invalid/neu.m3u","password":"geheim"}`, nil)
 	var p gen.Problem
 	decode(t, rec, &p)
@@ -655,7 +635,7 @@ func TestLiveAdminProblems(t *testing.T) {
 	if rec.Code != http.StatusConflict || p.Reason == nil || *p.Reason != "active" {
 		t.Errorf("end-now on an enabled channel: %d %s", rec.Code, rec.Body.String())
 	}
-	hidden := BasePath + "/admin/live/channels/" + fmt.Sprint(liveFakeHidden) + "/end-now"
+	hidden := BasePath + "/admin/live/channels/" + fmt.Sprint(liveHidden) + "/end-now"
 	rec = send(t, h, http.MethodPost, hidden+"?confirm=3", "p18", "", nil)
 	decode(t, rec, &p)
 	if rec.Code != http.StatusConflict || p.Reason == nil || *p.Reason != "changed" {
@@ -665,14 +645,19 @@ func TestLiveAdminProblems(t *testing.T) {
 		t.Errorf("end-now on a disabled channel: %d %s", rec.Code, rec.Body.String())
 	}
 	upload := BasePath + "/admin/live/uploads/m3u"
-	if rec = send(t, h, http.MethodPut, upload, "p18", "no list", map[string]string{"Content-Type": "application/octet-stream"}); rec.Code != http.StatusUnprocessableEntity {
+	// The upload stores any content for an hour; the import recognises the list by its content
+	// and fails with not_a_playlist (07 7.3).
+	if rec = send(t, h, http.MethodPut, upload, "p18", "no list", map[string]string{"Content-Type": "application/octet-stream"}); rec.Code != http.StatusCreated {
 		t.Errorf("upload of no list: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec = send(t, h, http.MethodPut, BasePath+"/admin/live/uploads/xmltv", "p18", "#EXTM3U", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("upload of a later kind: %d, want 404", rec.Code)
 	}
 	// AK-L-175: an address with a tuner scheme is «Protokoll nicht unterstützt», no source.
-	for _, scheme := range []string{"hdhomerun://tuner.invalid/1", "satip://tuner.invalid/", "dvb://0"} {
+	for i, scheme := range []string{"hdhomerun://tuner.invalid/1", "satip://tuner.invalid/", "dvb://0"} {
+		if i > 0 {
+			time.Sleep(1100 * time.Millisecond) // one test of a source per second (08 8)
+		}
 		rec = send(t, h, http.MethodPost, BasePath+"/admin/live/source-tests", "p18", `{"kind":"single","name":"T","url":"`+scheme+`"}`, nil)
 		var test gen.LiveSourceTest
 		decode(t, rec, &test)

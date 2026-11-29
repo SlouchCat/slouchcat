@@ -773,6 +773,10 @@ type LiveService interface {
 	SetOutput(ctx context.Context, session model.Session, liveSessionID string, out model.LiveOutput) (model.LiveSession, error)
 	// EndSession ends a live session of the profile (idempotent for an ended one).
 	EndSession(ctx context.Context, session model.Session, liveSessionID string) error
+	// EndLogin ends the live sessions of a sign-in at once (logout, profile switch, a device
+	// signed out); without it they end at the next check of the sign-in, at most 30 s later
+	// (AK-L-265). It returns the number ended.
+	EndLogin(loginID int64) int
 
 	// AuthorizePlay checks the live token lt of a playlist or segment request for the session and
 	// tune of the path: HMAC first, then the session in memory; a playlist request also checks the

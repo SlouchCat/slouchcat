@@ -25,7 +25,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -308,7 +307,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	}
 	queue := jobs.NewQueue(db.Write, nil)
 	runner := transcode.Runner{FFmpegPath: cfg.FFmpeg, FFprobePath: cfg.FFprobe}
-	go logContainment(ctx, cfg, log)
+	// The containment check of live ffmpeg converts a short generated stream (T-27): it runs while
+	// the other services start, and live TV waits for its result below.
+	containment := make(chan contain.Status, 1)
+	go func() { containment <- checkContainment(ctx, cfg, log) }()
 	authSvc := auth.New(db, log)
 	// admin stores and reveals the TMDB key, metadata checks and uses it: the key source is
 	// resolved lazily so both can be constructed without a cycle.
@@ -517,6 +519,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			return langs[0]
 		}))
 	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
+	liveSvc, err := newLiveTV(ctx, liveDeps{cfg: cfg, db: db, keyring: keyring, queue: queue, registry: registry,
+		playback: playbackSvc, mgr: mgr, caps: caps, auth: authSvc, admin: adminSvc, log: log}, <-containment)
+	if err != nil {
+		return fmt.Errorf("start live tv: %w", err)
+	}
 	libSvc.RegisterTypes(registry)
 	metaSvc.RegisterTypes(registry)
 	adminSvc.RegisterTypes(registry)
@@ -615,6 +622,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	sweeper.Go(func() { offlineSvc.Run(sweepCtx) })
 	// Listen sessions of the last run end, the 30-s sweep runs, and every relay stops at the end.
 	sweeper.Go(func() { radioSvc.Run(sweepCtx) })
+	// Live TV: the sessions and streams end before the transcode manager and the database close.
+	sweeper.Go(func() { liveSvc.run(sweepCtx) })
 	defer func() {
 		stopSweep() // the sweep stops transcodes, so it ends before the manager closes
 		sweeper.Wait()
@@ -638,6 +647,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			Notify:   notifySvc,
 			Radio:    radioSvc,
 			Wishes:   wishSvc,
+			// Live TV (concept 28 stage 1a): viewers and administration.
+			Live:      liveSvc.viewer,
+			LiveAdmin: liveSvc.admin,
 
 			Integrations: integrationSvc,
 		}),
@@ -835,24 +847,6 @@ func newPlayback(ctx context.Context, cfg config.Config, hw hwStart, db *store.D
 		"tonemapper", caps.Tonemapper, "ffmpeg", caps.Version, "detect_ms", time.Since(detectStart).Milliseconds())
 	opts = append(opts, playback.WithTranscoder(playback.NewManagerTranscoder(mgr)))
 	return playback.New(db, log, opts...), mgr, caps, mgr.Close
-}
-
-// logContainment checks once at start whether live ffmpeg can run contained on this host
-// (concept 28, T-27) and logs the result; without containment no live ffmpeg starts (E-28-04 (b)).
-// The live service of stage 1a takes the same contain.Status.
-func logContainment(ctx context.Context, cfg config.Config, log *slog.Logger) {
-	self, err := os.Executable()
-	if err != nil {
-		log.Warn("live ffmpeg containment not available: live transcoding off", "reason", "start", "err", err)
-		return
-	}
-	st := contain.Check(ctx, contain.CheckOptions{Self: self, FFmpeg: cfg.FFmpeg,
-		DenyProbe: filepath.Join(cfg.ConfigDir, secrets.KeyFile)})
-	if st.Available {
-		log.Info("live ffmpeg containment available")
-		return
-	}
-	log.Warn("live ffmpeg containment not available: live transcoding off", "reason", string(st.Reason), "detail", st.Detail)
 }
 
 // recordRestored records backup_restored when store.Open swapped in a staged restore at this start

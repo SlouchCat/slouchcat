@@ -12,6 +12,13 @@ import (
 func TestContractLiveRights(t *testing.T) {
 	pf := newProfileFixture(t)
 	f, h := pf.f, pf.h
+	// The fixture grants live TV to three profiles (grantLive); this test starts from the factory
+	// setting of the table instead.
+	for _, q := range []string{`UPDATE accounts SET can_live_tv = 0`, `UPDATE profiles SET can_live_tv = 0`} {
+		if _, err := f.DB.Write.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
 	type rights struct {
 		Live *struct {
 			TV     bool   `json:"tv"`

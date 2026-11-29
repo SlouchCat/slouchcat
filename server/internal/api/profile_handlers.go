@@ -81,11 +81,14 @@ func (s *server) SelectProfile(ctx context.Context, req gen.SelectProfileRequest
 			return s.problem(ctx, err), nil
 		}
 	}
-	// So do the listen tokens of the radio (concept 16, 3.7).
+	// So do the listen tokens of the radio (concept 16, 3.7) and the live sessions (concept 28).
 	if s.opts.Radio != nil {
 		if err := s.opts.Radio.EndSession(ctx, session.ID, model.StoppedByRevoked); err != nil {
 			return s.problem(ctx, err), nil
 		}
+	}
+	if s.opts.Live != nil {
+		s.opts.Live.EndLogin(session.ID)
 	}
 	return sessionSwitched{session: switched, update: s.updateNotice(ctx, switched), pending: s.setupPending(ctx, switched),
 		rating: s.ratingSystem(ctx)}, nil

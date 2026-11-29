@@ -2493,6 +2493,19 @@ type AdminStream struct {
 	AudioBitrate int
 	// Source is StreamSourceFeed for a podcast episode played from its enclosure, else StreamSourceFile.
 	Source string
+	// LiveChannel is the channel of a live session (Kind StreamKindLive, concept 28); ItemID and
+	// MediaFileID then carry the live session id.
+	LiveChannel *AdminStreamChannel
+}
+
+// StreamKindLive is the AdminStream.Kind of a live session (contract 1.46.0).
+const StreamKindLive = "live"
+
+// AdminStreamChannel is the channel of a live session in the stream overview; Number 0 = none.
+type AdminStreamChannel struct {
+	ID     int64
+	Name   string
+	Number int
 }
 
 // Where a stream's audio or video comes from (AdminStream.Source).

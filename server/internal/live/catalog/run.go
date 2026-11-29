@@ -430,9 +430,11 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 		w.Name = &name
 	}
 	if w.URL != nil {
-		// A local address is never fetched (no oracle, 12 4.5): the answer says so at once.
-		if u, code := s.checkSourceURL(*w.URL, deref(w.Kind, kindURL)); u == nil && code == codeLocalNotAllowed {
-			return model.LiveSourceTest{Result: "error", Error: codeLocalNotAllowed}, nil
+		// A local address is never fetched (no oracle, 12 4.5), an unsupported scheme (a tuner, a
+		// protocol of a later stage) never connected: the answer says so at once (contract
+		// testLiveSource, AK-L-175).
+		if u, code := s.checkSourceURL(*w.URL, deref(w.Kind, kindURL)); u == nil && (code == codeLocalNotAllowed || code == codeUnsupportedScheme) {
+			return model.LiveSourceTest{Result: "error", Error: code}, nil
 		}
 	}
 	in, err := s.resolveWrite(ctx, w, cur)

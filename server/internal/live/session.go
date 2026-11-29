@@ -689,6 +689,7 @@ type ActiveSession struct {
 	DeviceID, DeviceName            string
 	ChannelID                       int64
 	ChannelName                     string
+	ChannelNumber                   int
 	Path                            string
 	Started, LastSegment, Heartbeat time.Time
 }
@@ -709,7 +710,7 @@ func (s *Sessions) ActiveSessions() []ActiveSession {
 				ProfileName: ss.profile, DeviceID: ss.deviceID, DeviceName: ss.deviceName, Started: ss.started,
 				LastSegment: ss.lastSegment, Heartbeat: ss.heartbeat}
 			if t := ss.cur; t != nil {
-				a.ChannelID, a.ChannelName, a.Path = t.channel.ID, t.channel.Name, t.path()
+				a.ChannelID, a.ChannelName, a.ChannelNumber, a.Path = t.channel.ID, t.channel.Name, t.channel.Number, t.path()
 			}
 			out = append(out, a)
 		}

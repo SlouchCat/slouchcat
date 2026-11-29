@@ -1,0 +1,230 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/slouchcat/slouchcat/server/internal/admin"
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/live"
+	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/playback"
+	"github.com/slouchcat/slouchcat/server/internal/secrets"
+	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
+)
+
+// The real live services of the contract fixture (concept 28 stage 1a): catalogue, stream
+// management, sessions, viewer service and administration, wired as in cmd/slouchcat (live.go),
+// on the fixture's database. The fixture imports one list through a fetcher of the test (no
+// network): three channels whose streams lie on loopback, which the catalogue stores as «Ziel im
+// Heimnetz nicht freigegeben» and never connects. A live session therefore starts and fails at
+// once (start_failed); the flow against a running stream is TestLiveSessionFlowSim, which needs the
+// source simulator (tag livetest).
+
+// The ids of the fixture's live rows: the first rows of a fresh database (newLiveFixture checks
+// them). The channel liveHidden is disabled: viewers never see it, the administration does.
+const (
+	liveChannel1 int64 = 1 // «Fiktiv Eins», number 1, with a logo
+	liveChannel2 int64 = 2 // «Fiktiv Zwei», number 2, without a logo
+	liveHidden   int64 = 3 // «Fiktiv Aus», disabled, with a logo
+	liveSource   int64 = 1 // «Fiktivquelle», M3U address with user, password and header X-Fake
+	liveImport   int64 = 1
+	liveStream   int64 = 1
+	// liveUnknownSession is a well-formed live session id that no session has.
+	liveUnknownSession = "01J9FAKE00000000000000000X"
+	// liveFixtureSecret is in the user, the password and the header value of the source; no
+	// answer may carry it (AK-L-245).
+	liveFixtureSecret = "geheim-fixture-7f3a"
+	liveFixtureURL    = "https://iptv-fixture.invalid/list.m3u?token=" + liveFixtureSecret
+)
+
+// liveFixtureList is the list of the fixture source. Its addresses lie on loopback (no connection
+// ever), each with the secret in the path.
+var liveFixtureList = "#EXTM3U\n" +
+	"#EXTINF:-1 tvg-id=\"eins.fiktiv\" tvg-chno=\"1\" group-title=\"Nachrichten\",Fiktiv Eins\n" +
+	"http://127.0.0.1:9/" + liveFixtureSecret + "/eins.ts\n" +
+	"#EXTINF:-1 tvg-chno=\"2\" group-title=\"Sport\",Fiktiv Zwei\n" +
+	"http://127.0.0.1:9/" + liveFixtureSecret + "/zwei.ts\n" +
+	"#EXTINF:-1 tvg-chno=\"3\",Fiktiv Aus\n" +
+	"http://127.0.0.1:9/" + liveFixtureSecret + "/aus.ts\n"
+
+// liveFixtureLogo is the stored logo of the fixture (PNG signature only; the handler serves bytes).
+var liveFixtureLogo = []byte("\x89PNG\r\n\x1a\nfixture live logo")
+
+// liveServices are the live services of a fixture.
+type liveServices struct {
+	cat     *catalog.Service
+	streams *live.Service
+	sess    *live.Sessions
+	viewer  *live.Viewer
+	admin   *live.Admin
+	rights  *live.Rights
+}
+
+// api returns the services as the API takes them.
+func (l *liveServices) api() (LiveService, LiveAdminService) {
+	return struct {
+		*live.Viewer
+		*live.Sessions
+	}{l.viewer, l.sess}, l.admin
+}
+
+// listFetcher serves the fixture list for every GET.
+type listFetcher struct{ body string }
+
+func (f listFetcher) Get(context.Context, catalog.Request) (*catalog.Response, error) {
+	if f.body == "" {
+		return nil, &catalog.FetchError{Code: "unreachable"}
+	}
+	return &catalog.Response{Body: io.NopCloser(strings.NewReader(f.body)), ContentType: "audio/x-mpegurl"}, nil
+}
+
+// liveOptions change the services of newLiveServices.
+type liveOptions struct {
+	fetcher catalog.Fetcher
+	local   func(host string) bool
+}
+
+// newLiveServices builds the live services on the fixture's database as main does and runs them
+// until the test ends.
+func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, queue *jobs.Queue, pb *playback.Service,
+	adm *admin.Service, o liveOptions) *liveServices {
+	t.Helper()
+	log := vistest.Logger()
+	running := &fixtureRunning{}
+	cat := catalog.New(f.DB, keys, catalog.Options{CacheDir: f.CacheDir, Queue: queue, Running: running, Fetcher: o.fetcher,
+		LocalTarget: o.local, Logger: log})
+	rights := live.NewRights(log)
+	viewer := live.NewViewer(f.DB, rights, cat, log)
+	sess := live.NewSessions(live.SessionOptions{DB: f.DB, Key: keys.Derive(live.TokenKeyLabel), Rights: rights, Channels: viewer,
+		Playback: pb, Logger: log})
+	streams := live.New(live.Options{Resolver: live.NewCatalogResolver(cat, f.DB), DB: f.DB, Owners: sess, Logger: log})
+	running.s = streams
+	streams.Watch(cat)
+	sess.Bind(streams)
+	pb.SetLiveTV(sess)
+	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: f.DB,
+		Containment: model.LiveContainment{Reason: "landlock_missing"}})
+	if adm != nil {
+		adm.WithLiveWatch(sess).WithLive(la)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{}, 2)
+	go func() { _ = streams.Run(ctx); done <- struct{}{} }()
+	go func() { _ = sess.Run(ctx); done <- struct{}{} }()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		<-done
+	})
+	return &liveServices{cat: cat, streams: streams, sess: sess, viewer: viewer, admin: la, rights: rights}
+}
+
+type fixtureRunning struct{ s *live.Service }
+
+func (r *fixtureRunning) SourceViewers(id int64) int {
+	if r.s == nil {
+		return 0
+	}
+	return r.s.SourceViewers(id)
+}
+
+func (r *fixtureRunning) ChannelViewers(id int64) int {
+	if r.s == nil {
+		return 0
+	}
+	return r.s.ChannelViewers(id)
+}
+
+// grantLive gives the right «Live-TV» to the owner's primary profile, the guest's adult profile
+// and the second administrator's primary profile (and their accounts); every other profile of the
+// fixture has it off.
+func grantLive(t testing.TB, f *vistest.Fixture) {
+	t.Helper()
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE accounts SET can_live_tv = 0`, nil},
+		{`UPDATE profiles SET can_live_tv = 0`, nil},
+		{`UPDATE accounts SET can_live_tv = 1 WHERE id IN (?, ?, ?)`, []any{f.Account.ID, f.Guest.ID, f.Admin2.ID}},
+		{`UPDATE profiles SET can_live_tv = 1 WHERE id IN (?, ?, ?)`, []any{f.P18.ID, f.PG18.ID, f.PA2.ID}},
+	} {
+		if _, err := f.DB.Write.ExecContext(context.Background(), q.sql, q.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// liveAllowed reports whether a profile of the fixture has the right «Live-TV» (grantLive).
+func liveAllowed(f *vistest.Fixture, p model.Profile) bool {
+	return p.ID == f.P18.ID || p.ID == f.PG18.ID || p.ID == f.PA2.ID
+}
+
+// seedLive creates the fixture source through the catalogue, imports its list, disables the
+// third channel, stores the logos of channels 1 and 3 and checks the ids of the constants.
+func seedLive(t testing.TB, f *vistest.Fixture, l *liveServices) {
+	t.Helper()
+	ctx := context.Background()
+	str := func(s string) *string { return &s }
+	yes := true
+	src, err := l.cat.CreateSource(ctx, model.LiveSourceWrite{Kind: str("m3u_url"), Name: str("Fiktivquelle"), URL: str(liveFixtureURL),
+		Username: str("nutzer-" + liveFixtureSecret), Password: str(liveFixtureSecret), TakeNumbers: &yes, TakeGroups: &yes,
+		Headers: &[]model.LiveSourceHeader{{Name: "X-Fake", Value: str(liveFixtureSecret)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	imp, err := l.cat.RunImport(ctx, src.ID, "manual")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.ID != liveSource || imp != liveImport {
+		t.Fatalf("live fixture: source %d, import %d; want %d, %d", src.ID, imp, liveSource, liveImport)
+	}
+	page, err := l.cat.AdminChannels(ctx, model.AdminLiveChannelQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[int64]string{}
+	for _, c := range page.Items {
+		names[c.ID] = c.Name
+	}
+	if names[liveChannel1] != "Fiktiv Eins" || names[liveChannel2] != "Fiktiv Zwei" || names[liveHidden] != "Fiktiv Aus" {
+		t.Fatalf("live fixture channels %v", names)
+	}
+	off := false
+	if _, err := l.cat.UpdateChannel(ctx, liveHidden, model.LiveChannelUpdate{Enabled: &off}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{liveChannel1, liveHidden} {
+		hash := fmt.Sprintf("%016x", 0xa0+id)
+		if _, err := f.DB.Write.ExecContext(ctx, `UPDATE live_channels SET logo_state = 'ok', logo_hash = ? WHERE id = ?`, hash, id); err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range catalog.LogoSizes {
+			p, err := l.cat.LogoFile(id, hash, w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, liveFixtureLogo, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	streams, err := l.cat.AdminChannel(ctx, liveChannel1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(streams.Streams) != 1 || streams.Streams[0].ID != liveStream {
+		t.Fatalf("live fixture streams %+v", streams.Streams)
+	}
+}
