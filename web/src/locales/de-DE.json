@@ -936,5 +936,24 @@
     "search": {
       "hitsFor": "{{hits}} für „{{query}}“"
     }
+  },
+  "live": {
+    "home": {
+      "recentCleared": "Die Liste „Zuletzt gesehen“ ist leer."
+    },
+    "channels": {
+      "filters": {
+        "close": "Filter schließen"
+      },
+      "pageFailed": "Ein Teil der Liste ließ sich nicht laden."
+    },
+    "player": {
+      "keys": {
+        "back": "Menü schließen, sonst Player verlassen"
+      }
+    },
+    "warn": {
+      "overlap": "Überschneidet sich mit „{{title}}“. Beide werden aufgenommen."
+    }
   }
 }
