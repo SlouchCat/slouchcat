@@ -213,7 +213,8 @@ task web:e2e:durations RUNS="<id> <id> <id>"  # Dauertabelle aus drei grünen PR
   `testdata/radio/catalog.json`. Das Docker-Image und `bin/slouchcat` tragen das Tag nie.
 - Seit Live-TV Stufe 1a (Konzept 28) trägt `bin/slouchcat-e2e` zusätzlich das Tag `livetest`, und
   `task server:build:e2e` baut daneben den Quellen-Simulator `server/bin/livesim`. `web/e2e/start-server.mjs`
-  startet ihn fünfzehn Ports unter dem App-Port (Standard 8082, `LIVE_SIM_BASE` in `web/e2e/env.ts`)
+  startet ihn drei Ports über dem App-Port (Standard 8100, `LIVE_SIM_BASE` in `web/e2e/env.ts`; fünfzehn
+  darunter wäre der frische Server des nächsten Shards)
   mit den Strömen aus `task testdata:live` (fehlen sie, nur mit den synthetischen Sendern) und gibt dem
   Server `SLOUCHCAT_TEST_LIVE_SIM` mit. Nur der Testbau liest die Variable und lässt Live-TV genau diese
   Adresse und diesen Port auf Loopback erreichen, sonst nichts Lokales. Die Go-Tests gegen den

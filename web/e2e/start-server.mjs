@@ -126,10 +126,10 @@ const seerr = await startSeerrServer({
 // server asks it only with a TMDB key, which the run has not (see SLOUCHCAT_TMDB_API_KEY below):
 // the wish specs store one through the administration and clear it afterwards (e2e/wishes.ts).
 const tmdb = await startTmdbServer({ port: below('TMDB', 12) });
-// The live TV source simulator fifteen below (server/bin/livesim, tag livetest, concept 28): the
-// streams of `task testdata:live` when they exist, else its synthetic channels. Only the e2e binary
+// The live TV source simulator three above (server/bin/livesim, tag livetest, concept 28; env.ts
+// says why not below): the streams of `task testdata:live` when they exist, else its synthetic channels. Only the e2e binary
 // may reach it (SLOUCHCAT_TEST_LIVE_SIM below); it stops with the server.
-const liveSimPort = below('LIVE_SIM', 15);
+const liveSimPort = below('LIVE_SIM', -3);
 const liveSim = startLiveSim(liveSimPort);
 await waitForPort(liveSimPort);
 

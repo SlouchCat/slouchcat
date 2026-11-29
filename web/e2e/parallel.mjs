@@ -6,9 +6,9 @@
 // Usage (from web/):
 //   node e2e/parallel.mjs [--shards 3] [--base-port 8097] [-- <playwright arguments>]
 //
-// Ports: shard i uses base + 20·(i-1) for the app, nine of the ten below it for its mocks
-// (env.ts; one below stays free) and five above it for the fresh server of setup.spec.ts
-// (fresh-server.ts), so 8097, 8117, 8137 by default. Every port is checked before anything
+// Ports: shard i uses base + 20·(i-1) for the app, the fourteen below it for its mocks (env.ts;
+// one below stays free), three above it for the live TV simulator and five above it for the fresh
+// server of setup.spec.ts (fresh-server.ts), so 8097, 8117, 8137 by default. Every port is checked before anything
 // starts: a busy one stops the run instead of colliding with a server that runs there.
 //
 // Media: the specs write into the media folder (a sidecar subtitle, copied episodes, library
@@ -59,12 +59,20 @@ const free = (port, host) =>
 
 // The offsets a run really uses below its app port (env.ts, start-server.mjs): feed 2, Trakt 3,
 // SMTP 4, push 5, Telegram 6, update manifest 7, SMTP mailbox 8, radio catalog and test station 9,
-// book sources 10, Seerr 11, TMDB 12, Radarr 13, Sonarr 14, the live TV simulator 15. One below is free on purpose: 8096 next to the default 8097 is the development
-// server, which must not stop `task ci`.
-// -5 is five above: the fresh server of setup.spec.ts (fresh-server.ts).
-const USED_OFFSETS = [-5, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+// book sources 10, Seerr 11, TMDB 12, Radarr 13, Sonarr 14. One below is free on purpose: 8096
+// next to the default 8097 is the development server, which must not stop `task ci`.
+// Negative ones are above: -3 the live TV simulator, -5 the fresh server of setup.spec.ts
+// (fresh-server.ts).
+const USED_OFFSETS = [-5, -3, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+// One shard's ports must stay below the next one's: a port of one inside the other's range is
+// taken by whichever starts first, and the other one fails (the check below sees only what runs before the start).
+const STEP = 20;
+if (Math.max(...USED_OFFSETS) - Math.min(...USED_OFFSETS) >= STEP) {
+  console.error(`the ports of one shard span ${STEP} or more; shards ${STEP} apart would overlap`);
+  process.exit(2);
+}
 
-const ports = Array.from({ length: count }, (_, index) => base + 20 * index);
+const ports = Array.from({ length: count }, (_, index) => base + STEP * index);
 const busy = [];
 for (const port of ports) {
   for (const offset of USED_OFFSETS) {

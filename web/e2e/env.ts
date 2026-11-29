@@ -88,10 +88,11 @@ export const TMDB_BASE = `http://127.0.0.1:${Number(process.env.SLOUCHCAT_E2E_TM
 // Radarr and Sonarr (arr-server.mjs, concept 25 stage 4) thirteen and fourteen below; Seerr names them.
 export const RADARR_BASE = `http://127.0.0.1:${Number(process.env.SLOUCHCAT_E2E_RADARR_PORT ?? PORT - 13)}`;
 export const SONARR_BASE = `http://127.0.0.1:${Number(process.env.SLOUCHCAT_E2E_SONARR_PORT ?? PORT - 14)}`;
-// The live TV source simulator (server/cmd/livesim, concept 28) fifteen below: the e2e binary may
-// reach it, and nothing else local. Its streams are /ts/<name>, /hls/<name>/index.m3u8, its
+// The live TV source simulator (server/cmd/livesim, concept 28) three above, between the app and
+// the fresh server (fifteen below would be the next shard's fresh server, e2e/parallel.mjs): the
+// e2e binary may reach it, and nothing else local. Its streams are /ts/<name>, /hls/<name>/index.m3u8, its
 // lists /m3u/<corpus>.m3u; the control API below /_sim/ sets faults (livetest README).
-export const LIVE_SIM_PORT = Number(process.env.SLOUCHCAT_E2E_LIVE_SIM_PORT ?? PORT - 15);
+export const LIVE_SIM_PORT = Number(process.env.SLOUCHCAT_E2E_LIVE_SIM_PORT ?? PORT + 3);
 export const LIVE_SIM_BASE = `http://127.0.0.1:${LIVE_SIM_PORT}`;
 
 /** Copy of the server's log, written by start-server.mjs and scanned by global-teardown.ts (A-9). */
