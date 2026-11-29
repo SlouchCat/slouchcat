@@ -1,0 +1,491 @@
+package com.slouchcat.core.player
+
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveHeartbeat
+import com.slouchcat.core.api.generated.models.LiveSession
+import com.slouchcat.core.api.generated.models.LiveSessionState
+import com.slouchcat.core.api.generated.models.LiveStartError
+import com.slouchcat.core.api.generated.models.LiveStartingReason
+import com.slouchcat.core.api.generated.models.PlaybackCapabilities
+import com.slouchcat.core.api.log.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Why live TV does not play (`14` 4.12); each has its picture and at most two buttons in the app. */
+enum class LiveError {
+    /** No first byte, no picture or no first segment within the start deadlines (`live_source_*`, `live_start_timeout`). */
+    Unreachable,
+
+    /** The source refuses a further connection (`live_source_rejected`, `04` 5.3). */
+    SourceRefused,
+
+    /** The server is busy: `live_capacity`, `transcode_busy`, 503. The cause is not named. */
+    Busy,
+
+    /** 409 `stream_limit_reached`: the existing text of the stream limit. */
+    StreamLimit,
+
+    /** 403 `watch_limit_reached`: the existing text of the watch time. */
+    WatchLimit,
+
+    /** 404 at a tune: the channel is no longer offered (disabled, gone, source removed). */
+    Gone,
+
+    /** The right «Live-TV» was taken away while watching. */
+    RightRevoked,
+
+    /** The device cannot decode what the server delivers. */
+    NotPlayable,
+
+    /** No connection. */
+    Network,
+
+    /** Anything else. */
+    Failed,
+}
+
+/** A short message of the live player (a toast of the app). */
+sealed interface LiveMessage {
+    /** The zap ring went past its end ([toStart]) or its beginning to [channel] («Wieder am Anfang: 1 SRF 1»). */
+    data class Wrapped(val channel: LiveChannel, val toStart: Boolean) : LiveMessage
+
+    /** Back from the background after the session ended: the same channel is tuned again («Neu eingeschaltet»). */
+    data object Retuned : LiveMessage
+}
+
+/**
+ * What the live player draws (`14` 4.5 to 4.12). [channel] is the one chosen last: its banner shows
+ * at once, also while the tune still waits (fast zapping shows the chosen channel, the server tunes
+ * only the last). [since] is the clock of that choice, for [LiveRules.loading].
+ */
+data class LiveState(
+    val channel: LiveChannel? = null,
+    /** The zap list: where «next» and «previous» go (`14` 4.8, the list it came from). */
+    val list: List<LiveChannel> = emptyList(),
+    val since: Long = 0,
+    /** The first picture of this tune is on the surface. */
+    val picture: Boolean = false,
+    val playing: Boolean = false,
+    val wantsToPlay: Boolean = true,
+    /** The server's reason while the session starts («Verbindung zur Quelle wird aufgebaut»). */
+    val startingReason: LiveStartingReason? = null,
+    /** The stream stalls after it played, or the server reconnects its source: the picture stays. */
+    val reconnecting: Boolean = false,
+    /** The pause the server names before its next attempt (`retryInSeconds`). */
+    val retryInSeconds: Int? = null,
+    val error: LiveError? = null,
+    /** How the server delivers it (`original`, `audio_transcode`, `video_transcode`). */
+    val session: LiveSession? = null,
+) {
+    val active: Boolean get() = channel != null
+}
+
+/**
+ * One live session at a time with **one** player for every switch (concept 28 `05` 5.3, T-9, T-21;
+ * AK-L-088): `createLiveSession` with the capabilities in TS, `tuneLiveSession` on the same session
+ * for each further channel, the playlist with the live token `lt` loaded on the same [engine] only
+ * once an answer or a heartbeat reports `live`, a heartbeat every `heartbeatSeconds` (every
+ * [LiveRules.STARTING_POLL_MS] while it starts), `endLiveSession` at [close].
+ *
+ * Zapping: [select] shows the new channel at once and stops the old picture (never a frozen picture
+ * of the old channel); tunes go out at most as the [TuneBucket] allows, and an answer of an older
+ * tune is dropped (409 `live_superseded`). In the background the player pauses; after
+ * [LiveRules.BACKGROUND_END_MS] the session ends, and [onForeground] tunes the same channel again
+ * ([LiveMessage.Retuned]).
+ *
+ * [scope] lives as long as the controller; [finalScope] outlives it for the last `endLiveSession`.
+ * [rightCheck]: whether the profile still has the right «Live-TV» (`null`: unknown), asked when a
+ * new session after `live_session_gone` answers 404.
+ */
+class LiveController(
+    private val scope: CoroutineScope,
+    private val finalScope: CoroutineScope,
+    private val server: LiveServer,
+    val engine: PlayerEngine,
+    private val capabilities: suspend () -> PlaybackCapabilities?,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val rightCheck: suspend () -> Boolean? = { null },
+) {
+    private val mutable = MutableStateFlow(LiveState())
+    val state: StateFlow<LiveState> = mutable.asStateFlow()
+
+    private val channel = Channel<LiveMessage>(Channel.BUFFERED)
+    val messages: Flow<LiveMessage> = channel.receiveAsFlow()
+
+    private val bucket = TuneBucket(clock)
+
+    /** The session of the server; `null` before the first answer and after it ended. */
+    private var session: LiveSession? = null
+
+    /** The create on its way: a further choice waits for its session. */
+    private var creating: Job? = null
+
+    /** The number of the last choice: only its answer counts. */
+    private var seq = 0L
+
+    /** The choice whose `create` or `tune` answered last: a heartbeat loads only for the latest. */
+    private var tunedSeq = -1L
+
+    /** The playlist of the current tune is loaded on the engine. */
+    private var loadedTune: Int? = null
+    private var loadId = NO_LOAD
+    private var loads = 0L
+    private var reloads = 0
+    private var beats: Job? = null
+    private var background: Job? = null
+    private var endedInBackground = false
+    private var closed = false
+
+    init {
+        scope.launch { engine.events.collect { signal -> if (signal.load == loadId) onEvent(signal.event) } }
+    }
+
+    /** Plays [channel]; [list] is the zap list (the list it was chosen from). */
+    fun start(channel: LiveChannel, list: List<LiveChannel>) {
+        mutable.update { it.copy(list = list) }
+        select(channel)
+    }
+
+    /** Replaces the zap list (the list of the channel list was changed), the channel stays. */
+    fun setList(list: List<LiveChannel>) = mutable.update { it.copy(list = list) }
+
+    /** Next (+1) or previous (-1) channel of the zap list, as a ring. */
+    fun zap(direction: Int) {
+        val current = mutable.value
+        val step = LiveRules.step(current.list, current.channel?.id, direction) ?: return
+        if (step.wrapped) channel.trySend(LiveMessage.Wrapped(step.channel, toStart = direction > 0))
+        select(step.channel)
+    }
+
+    /** Switches to [channel] (from the list, the zap keys, a number). The same channel without an error stays. */
+    fun select(channel: LiveChannel) {
+        val current = mutable.value
+        if (current.channel?.id == channel.id && current.error == null && (session != null || creating != null)) return
+        val mine = ++seq
+        // The old picture goes at once: black and the banner of the new channel.
+        stopPicture()
+        mutable.update {
+            it.copy(channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null)
+        }
+        request(mine, channel)
+    }
+
+    /** «Erneut versuchen»: the channel once more (a new session when the old one is gone). */
+    fun retry() {
+        val current = mutable.value.channel ?: return
+        mutable.update { it.copy(error = null) }
+        val mine = ++seq
+        stopPicture()
+        mutable.update { it.copy(since = clock(), picture = false, startingReason = null, reconnecting = false, retryInSeconds = null) }
+        request(mine, current)
+    }
+
+    /** The app went to the background or the screen went off: pause, and end the session after [LiveRules.BACKGROUND_END_MS]. */
+    fun onBackground() {
+        if (closed || mutable.value.channel == null) return
+        engine.pause()
+        background?.cancel()
+        background = scope.launch {
+            delay(LiveRules.BACKGROUND_END_MS)
+            endedInBackground = true
+            endSession()
+        }
+    }
+
+    /** Back in front: play on, or tune the same channel again when the session ended meanwhile. */
+    fun onForeground() {
+        if (closed) return
+        background?.cancel()
+        background = null
+        val current = mutable.value.channel ?: return
+        if (endedInBackground) {
+            endedInBackground = false
+            channel.trySend(LiveMessage.Retuned)
+            val mine = ++seq
+            mutable.update { it.copy(since = clock(), picture = false, error = null, startingReason = null) }
+            request(mine, current)
+        } else if (mutable.value.error == null) {
+            engine.play()
+        }
+    }
+
+    /** The page is gone: the session ends, the player is released. Returns the job of `endLiveSession`. */
+    fun close(): Job? {
+        if (closed) return null
+        closed = true
+        seq++
+        background?.cancel()
+        val end = endSession()
+        engine.release()
+        mutable.value = LiveState()
+        return end
+    }
+
+    private fun request(mine: Long, channel: LiveChannel) {
+        scope.launch {
+            creating?.join()
+            if (mine != seq || closed) return@launch
+            val current = session
+            if (current == null) {
+                val job = scope.launch { create(mine, channel) }
+                creating = job
+                job.join()
+                if (creating === job) creating = null
+            } else {
+                val wait = bucket.waitMs()
+                if (wait > 0) delay(wait)
+                if (mine != seq || closed) return@launch
+                bucket.take()
+                tune(current, mine, channel)
+            }
+        }
+    }
+
+    private suspend fun create(mine: Long, channel: LiveChannel) {
+        val caps = runCatching { capabilities() }.getOrNull()
+        // To its end even when the page goes: a late session is ended at once (below).
+        val result = withContext(NonCancellable) { server.create(channel.id, caps) }
+        if (closed) {
+            (result as? ApiResult.Ok)?.value?.let { late -> finalScope.launch { server.end(late.id) } }
+            return
+        }
+        when (result) {
+            is ApiResult.Ok -> {
+                session = result.value
+                startBeats(result.value)
+                // A newer choice waits for this session and tunes itself.
+                if (mine == seq) onTuned(result.value, mine)
+            }
+            else -> if (mine == seq) fail(refusal(result))
+        }
+    }
+
+    private suspend fun tune(current: LiveSession, mine: Long, channel: LiveChannel) {
+        val result = server.tune(current.id, channel.id)
+        if (closed || session?.id != current.id) return
+        when (result) {
+            is ApiResult.Ok -> if (mine == seq) {
+                session = result.value
+                onTuned(result.value, mine)
+            }
+            is ApiResult.Failed -> when {
+                result.code == SUPERSEDED -> Unit
+                result.status == HTTP_GONE -> {
+                    dropSession()
+                    if (mine == seq) request(mine, channel)
+                }
+                result.status == HTTP_TOO_MANY && mine == seq -> {
+                    delay((result.retryAfterSeconds ?: 1L) * 1000L)
+                    if (mine == seq && !closed) tune(current, mine, channel)
+                }
+                mine == seq -> fail(refusal(result))
+                else -> Unit
+            }
+            else -> if (mine == seq) fail(refusal(result))
+        }
+    }
+
+    /** An answer of `create` or `tune` for the latest choice: load now, or wait for «live». */
+    private fun onTuned(tuned: LiveSession, mine: Long) {
+        tunedSeq = mine
+        reloads = 0
+        loadedTune = null
+        mutable.update { it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null) }
+        when (tuned.state) {
+            LiveSessionState.LIVE -> load(tuned.playlistUrl, tuned)
+            LiveSessionState.START_FAILED -> fail(startError(tuned.startError))
+            else -> Unit // starting or reconnecting: the heartbeat reports «live»
+        }
+        // While it starts the heartbeat comes sooner.
+        restartBeats(tuned)
+    }
+
+    private fun load(path: String, tuned: LiveSession) {
+        val url = server.absolute(path)
+        if (url == null) {
+            fail(LiveError.Failed)
+            return
+        }
+        loadedTune = tuned.tune
+        loadId = ++loads
+        val name = mutable.value.channel?.name
+        engine.load(EngineMedia(url = url, hls = true, live = true, title = name), PlayerEngine.LIVE_EDGE, play = mutable.value.wantsToPlay, load = loadId)
+    }
+
+    private fun startBeats(opened: LiveSession) = restartBeats(opened)
+
+    private fun restartBeats(current: LiveSession) {
+        beats?.cancel()
+        val every = current.heartbeatSeconds.value.coerceAtLeast(MIN_HEARTBEAT_S) * 1000L
+        beats = scope.launch {
+            while (isActive) {
+                delay(if (loadedTune == null && mutable.value.error == null) LiveRules.STARTING_POLL_MS else every)
+                beat()
+            }
+        }
+    }
+
+    private suspend fun beat() {
+        val current = session ?: return
+        val answer = server.heartbeat(current.id, mutable.value.wantsToPlay)
+        if (closed || session?.id != current.id) return
+        when (answer) {
+            is ApiResult.Ok -> onBeat(current, answer.value)
+            is ApiResult.NotAllowed -> if (answer.code == WATCH_LIMIT) {
+                dropSession()
+                fail(LiveError.WatchLimit)
+            }
+            is ApiResult.Failed -> if (answer.status == HTTP_GONE) onGone()
+            ApiResult.NotFound -> onGone()
+            // No answer: the next beat tries again (the server keeps the session for 60 s).
+            else -> Unit
+        }
+    }
+
+    private fun onBeat(current: LiveSession, beat: LiveHeartbeat) {
+        mutable.update { it.copy(startingReason = beat.startingReason, retryInSeconds = beat.retryInSeconds) }
+        when (beat.state) {
+            LiveSessionState.LIVE -> {
+                val renewed = beat.playlistUrl
+                when {
+                    // Only for the latest choice: a tune on its way has no playlist yet.
+                    loadedTune == null && mutable.value.error == null && tunedSeq == seq -> load(renewed ?: current.playlistUrl, current)
+                    // A new token after 11 hours: the same tune, the new address.
+                    loadedTune != null && renewed != null && renewed != current.playlistUrl -> {
+                        session = current.copy(playlistUrl = renewed)
+                        load(renewed, current)
+                    }
+                }
+                mutable.update { it.copy(reconnecting = false) }
+            }
+            LiveSessionState.RECONNECTING -> mutable.update { it.copy(reconnecting = true) }
+            LiveSessionState.START_FAILED -> if (mutable.value.error == null) fail(startError(beat.startError))
+            else -> Unit
+        }
+    }
+
+    /** The own session ended on the server (410): a new one for the same channel. */
+    private fun onGone() {
+        dropSession()
+        val current = mutable.value.channel ?: return
+        if (mutable.value.error != null || endedInBackground) return
+        val mine = ++seq
+        stopPicture()
+        mutable.update { it.copy(since = clock(), picture = false) }
+        request(mine, current)
+    }
+
+    private fun onEvent(event: EngineEvent) {
+        when (event) {
+            EngineEvent.FirstFrame -> mutable.update { it.copy(picture = true, reconnecting = false) }
+            is EngineEvent.Playing -> mutable.update { it.copy(playing = event.playing) }
+            is EngineEvent.WantsToPlay -> mutable.update { it.copy(wantsToPlay = event.play) }
+            // A stall after the first picture: the picture stays, «Verbindung wird wiederhergestellt».
+            is EngineEvent.Buffering -> mutable.update { if (it.picture) it.copy(reconnecting = event.buffering) else it }
+            is EngineEvent.Failed -> onFailure(event)
+            // A live playlist ends only when the server ended the session.
+            EngineEvent.Ended -> scope.launch { beat() }
+            else -> Unit
+        }
+    }
+
+    private fun onFailure(event: EngineEvent.Failed) {
+        Log.i(TAG, "live playback failed", "failure" to event.failure.name, "status" to event.httpStatus)
+        when (event.failure) {
+            EngineFailure.VideoDecoder, EngineFailure.AudioDecoder, EngineFailure.Container -> fail(LiveError.NotPlayable)
+            else -> {
+                val current = session
+                val tuned = mutable.value.session
+                if (current == null || tuned == null || reloads >= LiveRules.RELOADS_PER_TUNE) {
+                    fail(if (event.failure == EngineFailure.Network) LiveError.Network else LiveError.Failed)
+                    return
+                }
+                reloads++
+                // The heartbeat says whether the session still runs; «live» loads the playlist again.
+                loadedTune = null
+                mutable.update { it.copy(reconnecting = true) }
+                scope.launch { beat() }
+            }
+        }
+    }
+
+    private fun stopPicture() {
+        engine.stop()
+        loadId = NO_LOAD
+        loadedTune = null
+    }
+
+    private fun fail(error: LiveError) {
+        stopPicture()
+        mutable.update { it.copy(error = error, playing = false, reconnecting = false) }
+    }
+
+    /** The session ended on the server's side: no `endLiveSession` of ours. */
+    private fun dropSession() {
+        beats?.cancel()
+        beats = null
+        session = null
+    }
+
+    private fun endSession(): Job? {
+        beats?.cancel()
+        beats = null
+        stopPicture()
+        val old = session ?: return null
+        session = null
+        return finalScope.launch { server.end(old.id) }
+    }
+
+    /** A refused `create` or `tune` (`14` 4.12). */
+    private suspend fun refusal(result: ApiResult<*>): LiveError = when (result) {
+        ApiResult.NotFound -> if (rightCheck() == false) LiveError.RightRevoked else LiveError.Gone
+        is ApiResult.NotAllowed -> if (result.code == WATCH_LIMIT) LiveError.WatchLimit else LiveError.Failed
+        ApiResult.Offline -> LiveError.Network
+        is ApiResult.Failed -> when {
+            result.code == STREAM_LIMIT -> LiveError.StreamLimit
+            result.code == WATCH_LIMIT -> LiveError.WatchLimit
+            result.code == CAPACITY || result.code == TRANSCODE_BUSY || result.status == HTTP_UNAVAILABLE -> LiveError.Busy
+            else -> LiveError.Failed
+        }
+        else -> LiveError.Failed
+    }
+
+    companion object {
+        private const val TAG = "live"
+        const val SUPERSEDED = "live_superseded"
+        const val WATCH_LIMIT = "watch_limit_reached"
+        const val STREAM_LIMIT = "stream_limit_reached"
+        const val CAPACITY = "live_capacity"
+        const val TRANSCODE_BUSY = "transcode_busy"
+        const val HTTP_GONE = 410
+        const val HTTP_TOO_MANY = 429
+        const val HTTP_UNAVAILABLE = 503
+
+        /** A heartbeat never more often than this, whatever the server names. */
+        const val MIN_HEARTBEAT_S = 5
+
+        /** Matches no event, not even those of [PlayerEngine.stop]. */
+        private const val NO_LOAD = -1L
+
+        /** The picture of a failed start (`LiveStartError.code`). */
+        fun startError(error: LiveStartError?): LiveError = when (error?.code) {
+            LiveStartError.Code.LIVE_SOURCE_REJECTED -> LiveError.SourceRefused
+            LiveStartError.Code.TRANSCODE_BUSY, LiveStartError.Code.LIVE_CAPACITY -> LiveError.Busy
+            LiveStartError.Code.LIVE_SOURCE_UNREACHABLE, LiveStartError.Code.LIVE_SOURCE_NO_PICTURE, LiveStartError.Code.LIVE_START_TIMEOUT -> LiveError.Unreachable
+            else -> LiveError.Unreachable
+        }
+    }
+}

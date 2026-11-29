@@ -10,7 +10,7 @@ interface LogSink {
  * The one logger of the apps (rule 10, concept 27 5.6). Token, voucher, device id and stream tokens
  * never reach a log line: values of fields with such names are replaced, and the message and the
  * text of an error are scrubbed of the forms those values travel in (Bearer header, `dt`/`st`/`rt`
- * in an address, the device header). The lint rule `SlouchcatDirectLog` reports every other way to
+ * and the live token `lt` in an address, the device header). The lint rule `SlouchcatDirectLog` reports every other way to
  * logcat.
  *
  * ```
@@ -68,6 +68,9 @@ object Redaction {
         "apptoken", "devicetoken", "slouchcatdevice",
         "voucher", "pickup", "pickupsecret", "pickuphash", "pairid", "meetingpoint", "meetingpointid", "packet",
         "sealedtoken", "fcmtoken",
+        // concept 28 stage 0 (live TV): addresses and headers of IPTV sources
+        "cookie", "setcookie", "username", "sourceurl", "streamurl", "epgurl", "playlisturl", "manifesturl",
+        "segmenturl", "keyurl", "sourceheaders", "headers", "xtreamuser",
         // the apps: voucher, pickup secret of the meeting point, cookie, Bearer header, device header
         "voucher", "pickup", "cookie", "bearer", "xslouchcatdevice",
     )
@@ -77,7 +80,7 @@ object Redaction {
      * the Web Push subscription secret (`keys.auth`, RFC 8291); as a whole name only, so `oauth`,
      * `author` or `authState` stay readable (rule 10).
      */
-    val SECRET_NAMES = setOf("dt", "st", "rt", "device", "key", "sig", "signature", "auth")
+    val SECRET_NAMES = setOf("dt", "st", "rt", "lt", "device", "key", "sig", "signature", "auth")
 
     fun isSecret(key: String): Boolean {
         val k = key.lowercase().replace("-", "").replace("_", "")
@@ -90,9 +93,10 @@ object Redaction {
         Regex("""(?i)(X-Slouchcat-Device\s*[:=]\s*)[^\s,;"']+""") to "$1$REDACTED",
         // The push address holds the sealed Google token (stage 8, security review L-2).
         Regex("""(/v1/push/)[^\s?#"']+""") to "$1$REDACTED",
-        // The query parameters of the server's list (logging.go, sensitiveQuery), and `voucher`.
+        // The query parameters of the server's list (logging.go, sensitiveQuery), and `voucher`; since
+        // concept 28 the live token `lt` (LiveSession.playlistUrl, the segments of a live session).
         Regex(
-            """(?i)((?:^|[?&;])(?:api_key|apikey|key|client_key|st|dt|rt|auth|token|access_token|secret|sig|signature|voucher)=)[^&;#\s"']*""",
+            """(?i)((?:^|[?&;])(?:api_key|apikey|key|client_key|st|dt|rt|lt|auth|token|access_token|secret|sig|signature|voucher)=)[^&;#\s"']*""",
         ) to "$1$REDACTED",
     )
 

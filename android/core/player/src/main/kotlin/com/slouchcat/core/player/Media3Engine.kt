@@ -136,6 +136,13 @@ class Media3Engine(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    // Live TV: the playlist moved on under the position (a pause, a stall). Media3's
+                    // documented way: continue at the window's default position (`05` 5.3).
+                    if (continuesLive(live, error.errorCode)) {
+                        player.seekToDefaultPosition()
+                        player.prepare()
+                        return
+                    }
                     emit(failure(error))
                 }
             },
@@ -146,33 +153,13 @@ class Media3Engine(
     override val durationMs: Long get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
     override val bufferedMs: Long get() = player.bufferedPosition
 
+    /** The media plays live TV: «behind the live window» continues instead of failing. */
+    private var live = false
+
     override fun load(media: EngineMedia, startMs: Long, play: Boolean, load: Long) {
         current = load
-        val item = MediaItem.Builder()
-            .setUri(media.url)
-            .setMimeType(if (media.hls) MimeTypes.APPLICATION_M3U8 else null)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(media.title)
-                    .setSubtitle(media.subtitle)
-                    .setArtist(media.subtitle)
-                    // No artwork address: the metadata reach every controller of the session, the
-                    // address names the home server and the profile (security review L-1). The app
-                    // hands the picture itself with [updateArtwork].
-                    .build(),
-            )
-            .setSubtitleConfigurations(
-                listOfNotNull(
-                    media.subtitleUrl?.let {
-                        MediaItem.SubtitleConfiguration.Builder(Uri.parse(it))
-                            .setId(SIDELOADED)
-                            .setMimeType(MimeTypes.TEXT_VTT)
-                            .setLanguage(media.subtitleLanguage)
-                            .build()
-                    },
-                ),
-            )
-            .build()
+        live = media.live
+        val item = mediaItemOf(media)
         // A new start chooses its tracks again (the server's choice comes with the next Tracks).
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverrides()
@@ -292,7 +279,6 @@ class Media3Engine(
     }
 
     private companion object {
-        const val SIDELOADED = "slouchcat-subtitle"
         val SESSIONS = AtomicInteger()
     }
 }
@@ -435,3 +421,46 @@ internal fun wakeModeFor(kind: EngineKind, url: String): Int? = when {
     url.startsWith("file:") -> C.WAKE_MODE_LOCAL
     else -> C.WAKE_MODE_NETWORK
 }
+
+/** Media3's live values of a live TV item (`05` 5.3): speed 1.0, never faster or slower. */
+@OptIn(UnstableApi::class)
+internal fun liveConfiguration(): MediaItem.LiveConfiguration = MediaItem.LiveConfiguration.Builder()
+    .setMinPlaybackSpeed(LiveRules.MEDIA3_MIN_SPEED)
+    .setMaxPlaybackSpeed(LiveRules.MEDIA3_MAX_SPEED)
+    .build()
+
+/** Whether an error of a live item continues at the live window's default position instead of failing. */
+internal fun continuesLive(live: Boolean, errorCode: Int): Boolean = live && errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+
+/** The id of the WebVTT file of the server beside the stream. */
+private const val SIDELOADED = "slouchcat-subtitle"
+
+/** The media item of [media] (internal for the test of the live values, AK-L-088). */
+@OptIn(UnstableApi::class)
+internal fun mediaItemOf(media: EngineMedia): MediaItem =
+    MediaItem.Builder()
+        .setUri(media.url)
+        .setMimeType(if (media.hls) MimeTypes.APPLICATION_M3U8 else null)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(media.title)
+                .setSubtitle(media.subtitle)
+                .setArtist(media.subtitle)
+                // No artwork address: the metadata reach every controller of the session, the
+                // address names the home server and the profile (security review L-1). The app
+                // hands the picture itself with [Media3Engine.updateArtwork].
+                .build(),
+        )
+        .setSubtitleConfigurations(
+            listOfNotNull(
+                media.subtitleUrl?.let {
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(it))
+                        .setId(SIDELOADED)
+                        .setMimeType(MimeTypes.TEXT_VTT)
+                        .setLanguage(media.subtitleLanguage)
+                        .build()
+                },
+            ),
+        )
+        .apply { if (media.live) setLiveConfiguration(liveConfiguration()) }
+        .build()
