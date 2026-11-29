@@ -2,6 +2,7 @@ package discover
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -50,5 +51,70 @@ func TestMyMediaLiveTVFollowsTheRight(t *testing.T) {
 	exec(t, f, `UPDATE my_media SET hide_sidebar = 1, hide_home = 1 WHERE key = 'livetv'`)
 	if side, home := has(with); side || home {
 		t.Errorf("hidden entry: side navigation %v, start page %v", side, home)
+	}
+}
+
+// liveCount is a LiveChannels with a fixed number of visible channels.
+type liveCount struct {
+	n   int
+	err error
+}
+
+func (c liveCount) VisibleChannelCount(_ context.Context, p model.Profile) (int, error) {
+	if !p.LiveTV() {
+		return 0, nil
+	}
+	return c.n, c.err
+}
+
+// The entry «Live-TV» counts the visible channels in the side navigation and on the start page
+// (before, it always said «0 Sender»); without the right there is no entry, on an error of the
+// source the count is 0 like the radio's.
+func TestMyMediaLiveTVCountsTheVisibleChannels(t *testing.T) {
+	t.Parallel()
+	f := discoverFixture(t)
+	ctx := context.Background()
+	exec(t, f, `UPDATE my_media SET hide_home = 0 WHERE key = 'livetv'`)
+	exec(t, f, `UPDATE home_rows SET hidden = 0 WHERE id = 'libraries'`)
+	with := f.P18
+	with.CanLiveTV = true
+	count := func(s *Service, p model.Profile) (side, home int, found bool) {
+		t.Helper()
+		entries, err := s.MyMedia(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		side, home = -1, -1
+		for _, e := range entries {
+			if e.Key == model.MyMediaLiveTV {
+				side, found = e.Count, true
+			}
+		}
+		page, err := s.Home(ctx, p, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range page.Rows {
+			if r.Key != RowLibraries {
+				continue
+			}
+			for _, m := range r.Media {
+				if m.Key == model.MyMediaLiveTV {
+					home = m.Count
+				}
+			}
+		}
+		return side, home, found
+	}
+	s := New(f.DB, f.CacheDir, vistest.Logger(), WithLiveChannels(liveCount{n: 106}))
+	if side, home, _ := count(s, with); side != 106 || home != 106 {
+		t.Errorf("with the right: side navigation %d, start page %d, want 106", side, home)
+	}
+	if _, _, found := count(s, f.P18); found {
+		t.Error("without the right: an entry «Live-TV»")
+	}
+	failing := New(f.DB, f.CacheDir, vistest.Logger(), WithLiveChannels(liveCount{n: 106, err: errors.New("read failed")}))
+	if side, home, _ := count(failing, with); side != 0 || home != 0 {
+		t.Errorf("on an error of the source: %d, %d, want 0", side, home)
 	}
 }

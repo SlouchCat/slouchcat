@@ -487,3 +487,20 @@ func TestViewerChannelLogo(t *testing.T) {
 		t.Errorf("administrator without the primary profile: %v", err)
 	}
 }
+
+// The count of the entry «Live-TV» of «Meine Medien»: the visible channels only (not the disabled,
+// missing or deleted one), 0 for a profile without the effective right.
+func TestVisibleChannelCount(t *testing.T) {
+	h := newVwHarness(t)
+	if n, err := h.v.VisibleChannelCount(h.ctx, h.adult.Profile); err != nil || n != len(h.visible) {
+		t.Errorf("with the right: %d (%v), want %d", n, err, len(h.visible))
+	}
+	if n, err := h.v.VisibleChannelCount(h.ctx, h.kid.Profile); err != nil || n != 0 {
+		t.Errorf("without the right: %d (%v), want 0", n, err)
+	}
+	capped := h.adult.Profile
+	capped.LiveCapped = []string{model.LiveCappedTV}
+	if n, err := h.v.VisibleChannelCount(h.ctx, capped); err != nil || n != 0 {
+		t.Errorf("capped by the account: %d (%v), want 0", n, err)
+	}
+}

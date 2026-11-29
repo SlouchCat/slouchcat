@@ -19,7 +19,8 @@ import (
 // MyMedia returns the side navigation's group «Meine Medien» for the profile (listMyMedia): the
 // stored order without the entries hidden in the side navigation, a library only while the profile
 // sees a title of it, radio with the number of the profile's favourite stations (0 without a radio
-// service or on its error, like the row radio), collections and picks with their visible counts.
+// service or on its error, like the row radio), live TV with the number of visible channels (the
+// same rule), collections and picks with their visible counts.
 func (s *Service) MyMedia(ctx context.Context, profile model.Profile) ([]model.MyMediaEntry, error) {
 	entries, err := s.read.ListMyMedia(ctx)
 	if err != nil {
@@ -49,6 +50,8 @@ func (s *Service) MyMedia(ctx context.Context, profile model.Profile) ([]model.M
 			entry.Library, entry.Count = &lib, lib.ItemCount
 		case model.MyMediaRadio:
 			entry.Count = len(s.radioRow(ctx, profile))
+		case model.MyMediaLiveTV:
+			entry.Count = s.liveCount(ctx, profile)
 		default:
 			if entry.Count, err = s.myMediaCount(ctx, scope, e.Key); err != nil {
 				return nil, err
@@ -107,6 +110,8 @@ func (s *Service) mediaTiles(ctx context.Context, profile model.Profile) ([]mode
 			for _, st := range stations[:min(len(stations), model.MyMediaStations)] {
 				tile.Stations = append(tile.Stations, st.Station)
 			}
+		case model.MyMediaLiveTV:
+			tile.Count = s.liveCount(ctx, profile)
 		default:
 			if tile.Count, err = s.myMediaCount(ctx, scope, e.Key); err != nil {
 				return nil, nil, err

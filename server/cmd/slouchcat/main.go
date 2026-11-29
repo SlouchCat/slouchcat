@@ -640,8 +640,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			Sandbox: cfg.Sandbox, InstanceName: cfg.InstanceName,
 			Auth: authSvc, Profiles: authSvc, Access: authSvc, Pairing: authSvc, Admin: adminSvc, TrustedProxies: cfg.TrustedProxies,
 			// -1 draws (concept 08, F-2); the row «Meine Sender» reads the radio (concept 16, 10.2).
+			// The entry «Live-TV» of «Meine Medien» counts the visible channels (concept 28).
 			Catalog: discover.New(db, cfg.CacheDir, log, discover.WithHeroStart(cfg.HeroStart), discover.WithRadio(radioSvc),
-				discover.WithFulfilledWishes(wishSvc.FulfilledItems)),
+				discover.WithFulfilledWishes(wishSvc.FulfilledItems), discover.WithLiveChannels(liveSvc.viewer)),
 			Playback: playbackSvc,
 			Offline:  offlineSvc,
 			Notify:   notifySvc,

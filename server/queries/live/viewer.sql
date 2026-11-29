@@ -14,6 +14,10 @@ SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c
                       ORDER BY s.rank, s.id LIMIT 1), 'unknown') AS TEXT) AS stream_state
 FROM live_visible_channels c;
 
+-- name: CountLiveVisibleChannels :one
+-- The number of visible channels: the count of the entry livetv of my_media (discover).
+SELECT count(*) FROM live_visible_channels;
+
 -- name: GetLiveVisibleChannel :one
 SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c.no_audio, c.no_video,
        c.logo_state, c.logo_hash,

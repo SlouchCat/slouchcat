@@ -38,6 +38,18 @@ func (q *Queries) ClearLiveRecent(ctx context.Context, profileID int64) error {
 	return err
 }
 
+const countLiveVisibleChannels = `-- name: CountLiveVisibleChannels :one
+SELECT count(*) FROM live_visible_channels
+`
+
+// The number of visible channels: the count of the entry livetv of my_media (discover).
+func (q *Queries) CountLiveVisibleChannels(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLiveVisibleChannels)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getLiveVisibleChannel = `-- name: GetLiveVisibleChannel :one
 SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c.no_audio, c.no_video,
        c.logo_state, c.logo_hash,

@@ -104,6 +104,20 @@ func (v *Viewer) Home(ctx context.Context, session model.Session) (model.LiveHom
 	return model.LiveHome{Recent: recent[:min(len(recent), homeRow)], Favorites: favs[:min(len(favs), homeRow)]}, nil
 }
 
+// VisibleChannelCount is the number of channels a profile sees: the count of the entry «Live-TV»
+// of «Meine Medien» (discover.LiveChannels). Without the effective right «Live-TV» it is 0; the
+// entry itself is not shown then.
+func (v *Viewer) VisibleChannelCount(ctx context.Context, profile model.Profile) (int, error) {
+	if !profile.LiveTV() {
+		return 0, nil
+	}
+	n, err := v.read.CountLiveVisibleChannels(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count live channels: %w", err)
+	}
+	return int(n), nil
+}
+
 // Channel returns one visible channel.
 func (v *Viewer) Channel(ctx context.Context, session model.Session, channelID int64) (model.LiveChannel, error) {
 	if err := v.rights.Check(session); err != nil {
