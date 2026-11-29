@@ -58,6 +58,43 @@ func (b *bytesInput) Next(ctx context.Context, _ bool) ([]byte, error) {
 	return nil, ctx.Err()
 }
 
+// drainInput passes the chunks of an input on and tells when the input waits for more after
+// it has returned data: a hub reader waits only once it has read everything that is ready.
+type drainInput struct {
+	in      LiveInput
+	mu      sync.Mutex
+	chunks  int
+	waiting time.Time // start of the call to in.Next that has not returned yet; zero when none
+}
+
+func (d *drainInput) Next(ctx context.Context, cut bool) ([]byte, error) {
+	d.mu.Lock()
+	d.waiting = time.Now()
+	d.mu.Unlock()
+	b, err := d.in.Next(ctx, cut)
+	d.mu.Lock()
+	d.waiting = time.Time{}
+	if len(b) > 0 {
+		d.chunks++
+	}
+	d.mu.Unlock()
+	return b, err
+}
+
+// waitDrained waits until the input has returned data and has waited 200 ms in its next call.
+func (d *drainInput) waitDrained(t *testing.T) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		d.mu.Lock()
+		done := d.chunks > 0 && !d.waiting.IsZero() && time.Since(d.waiting) >= 200*time.Millisecond
+		d.mu.Unlock()
+		if done {
+			return
+		}
+	}
+	t.Fatal("the input did not take the whole stream")
+}
+
 type liveRig struct {
 	t       *testing.T
 	ffmpeg  string
@@ -346,14 +383,20 @@ func TestLiveOneProcessPerTranscodingSession(t *testing.T) {
 	c := a
 	c.Width, c.Height, c.VideoBitrate = 320, 180, 1_000_000
 	before := len(childProcs(t))
-	pa, oa := r.run("A", a, ins[0])
-	pc, oc := r.run("C", c, ins[1])
-	pd, od := r.run("D", a, ins[2])
+	ia, ic, id := &drainInput{in: ins[0]}, &drainInput{in: ins[1]}, &drainInput{in: ins[2]}
+	pa, oa := r.run("A", a, ia)
+	pc, oc := r.run("C", c, ic)
+	pd, od := r.run("D", a, id)
 	if got := len(childProcs(t)) - before; got != 3 {
 		t.Fatalf("%d live processes for three transcoding sessions, want 3", got)
 	}
 	if pa.PID() == pd.PID() || pa.PID() == pc.PID() || pc.PID() == pd.PID() {
 		t.Fatalf("sessions share a process: %d %d %d", pa.PID(), pc.PID(), pd.PID())
+	}
+	// Close drops what a reader has not read yet: wait until every input has taken the whole
+	// stream and waits for more, or an ffmpeg that has not read anything yet sees no input.
+	for _, in := range []*drainInput{ia, ic, id} {
+		in.waitDrained(t)
 	}
 	h.Close(nil) // the source ends: the inputs end, every ffmpeg drains and exits
 	outA, outC, outD := r.result(pa, oa), r.result(pc, oc), r.result(pd, od)
