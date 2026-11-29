@@ -503,8 +503,9 @@ freigegeben. Messläufe auf einem Wegwerf-Zweig ohne PR: `docs/perf/ci.md`, Absc
   kein Token; Tag, Version, Image-Namen und Digests erreichen Manifest und `gh release` über `env:`.
 - `release.yml` und `release-relay.yml` prüfen wie `release-android.yml`, dass der getaggte Commit in
   `main` oder einem Zweig `release/*` liegt (Backports), jeweils im ersten Job. Geprüft: `v1.44.1` besteht, ein Commit ausserhalb
-  jedes Zweigs scheitert. Gegen einen Tag, der nicht sein soll, schützt das Tag-Ruleset (H1, Marco);
-  diese Prüfung fängt das Versehen.
+  jedes Zweigs scheitert. Diese Prüfung fängt das Versehen. Ein Tag-Ruleset (H1, Marco) gibt es
+  nicht (Stand 29. November 2026: ein Ruleset, auf dem Standardzweig); Tags `v*` und Zweige
+  `release/*` sind ungeschützt, wer schreiben darf, kann taggen.
 - `promote.yml` (Konzept 29, ADR 0056): keine Rechte auf Workflow-Ebene, der Job nennt seine eigenen
   (`contents: write`, `packages: write`, `actions: read`, `attestations: read`); der Checkout hinterlegt
   kein Token; die Eingaben `version` und `dry_run` erreichen das Skript nur über `env:` und werden dort

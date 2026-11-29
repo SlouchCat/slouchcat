@@ -170,7 +170,9 @@ git tag -a vX.Y.Z -F /pfad/zu/release-notes-X.Y.Z.txt <merge-commit> && git push
      nicht «latest» ist. Meldet der zweite Lauf an Prüfung 5 «not higher than latest» und nennt
      `releases/latest` die Version, ist die Freigabe fertig (GitHub hat «latest» nur spät gemeldet).
      Soll die Freigabe nicht zu Ende gehen, `:latest` beider Images auf die Digests des Releases
-     zurückstellen, das «latest» ist (angemeldet an ghcr.io mit Schreibrecht auf die Pakete):
+     zurückstellen, das «latest» ist (angemeldet an ghcr.io mit Schreibrecht auf die Pakete). Das
+     gilt nur, solange das Release noch nicht «latest» ist; danach nennt `releases/latest` schon
+     die neue Version, und es gibt nichts zurückzustellen:
 
      ```bash
      L=$(gh api repos/SlouchCat/slouchcat/releases/latest --jq .tag_name)
@@ -193,7 +195,14 @@ git tag -a vX.Y.Z -F /pfad/zu/release-notes-X.Y.Z.txt <merge-commit> && git push
   Anlegen des Releases gescheitert, ist **der neu gestartete Lauf die Reparatur**: Er stellt den
   Zeiger auf das Release, wenn es noch der Kandidat ist; nennt der Zeiger schon eine höhere Version
   oder trägt das Release den Vermerk «nicht freigegeben», bleibt der Zeiger. (Das gilt nur für Läufe
-  von Commits, die Stufe 3 tragen; siehe «Eilkorrektur».) Der Zeiger bewegt sich nur zu einer
+  von Commits, die Stufe 3 tragen; siehe «Eilkorrektur».) **Der Lauf eines verdrängten Kandidaten
+  wird nie neu gestartet:** Der Vermerk ist nur ein bestmöglicher Schritt (scheitert er, warnt der
+  Lauf und bleibt grün), und ohne Vermerk stellte ein Neustart den Zeiger auf den verdrängten
+  Kandidaten zurück. Dasselbe gilt für einen Lauf, der vor dem Anlegen seines Releases gescheitert
+  ist, wenn inzwischen ein anderer Kandidat liegt: neu taggen (nächste Nummer), nicht neu starten.
+  Bricht `gh release create` mitten im Hochladen ab, fehlen dem Release Anhänge; der neu
+  gestartete Lauf stellt den Zeiger trotzdem, und `promote.yml` lehnt das Release an Prüfung 3 ab.
+  Dann die nächste Nummer taggen. Der Zeiger bewegt sich nur zu einer
   Version über «latest», und nur wenn sie höher ist als die, die er nennt, wenn er dieselbe nennt,
   wenn er keine gültige nennt, oder wenn sie auf der Linie von «latest» liegt und der Zeiger auf
   einer höheren (die Eilkorrektur). Sonst sagt die Zusammenfassung «Zeiger bleibt bei X.Y.Z».

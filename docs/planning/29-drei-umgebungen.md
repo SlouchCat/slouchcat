@@ -840,7 +840,10 @@ läuft mit der Version von produktiv, und erst ab Stufe 1 kennt diese Version de
     `:latest`, und der Digest von `:latest` ist der aus dem Manifest;
   - danach meldet produktiv «verfügbar» und installiert;
   - zwei Gegenproben: `promote.yml` lehnt eine Version ab, die der Zeiger nicht nennt, und eine,
-    die nicht höher ist als «latest».
+    die nicht höher ist als «latest». (Reihenfolge, beim Bau geklärt: Die zweite Gegenprobe geht
+    erst nach der scharfen Freigabe und mit eben dieser Version, denn vorher scheitert jede andere
+    Version schon an der Prüfung des Zeigers. `promote.yml` läuft nur vom Standardzweig, der erste
+    Probelauf also erst nach dem Merge.)
 - Rückweg, falls der neue Lauf klemmt: `gh release edit vX.Y.Z --prerelease=false --latest` von
   Hand stellt das alte Verhalten für dieses eine Release her. Der Handgriff umgeht alle Prüfungen
   des Laufs; vorher darum von Hand prüfen, dass der Zeiger diese Version und dieselben Digests
