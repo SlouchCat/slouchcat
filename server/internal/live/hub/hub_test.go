@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"sort"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -372,6 +373,8 @@ func TestSlowReadersDoNotHoldTheWriter(t *testing.T) {
 	var healthyOut []Chunk
 	var slowOut []Chunk
 	var tooSlowErr error
+	var healthyAt atomic.Int64 // where the healthy reader stands
+	healthyAt.Store(int64(len(f.all)))
 	wg.Add(3)
 	go func() {
 		defer wg.Done()
@@ -381,6 +384,7 @@ func TestSlowReadersDoNotHoldTheWriter(t *testing.T) {
 				return
 			}
 			healthyOut = append(healthyOut, c)
+			healthyAt.Store(c.Pos + int64(len(c.Data)-c.Tables))
 		}
 	}()
 	go func() {
@@ -405,30 +409,28 @@ func TestSlowReadersDoNotHoldTheWriter(t *testing.T) {
 		}
 	}()
 
-	var durations []time.Duration
+	// A healthy reader is one that keeps up: the writer waits while it is more than a quarter of
+	// the ring behind (under -race and load the scheduler alone could leave it behind; review of
+	// stage 1a, finding 16). The slow readers are not waited for. How long a write takes is
+	// BenchmarkWriteWithSlowReaders.
+	quarter := h.Stats().Capacity / 4
 	for range 60 * 25 {
 		b := f.g.Frame()
 		f.all = append(f.all, b...)
-		start := time.Now()
 		if err := h.Write(b, f.now); err != nil {
 			t.Fatal(err)
 		}
-		durations = append(durations, time.Since(start))
 		f.now = f.now.Add(40 * time.Millisecond)
-		if len(durations)%50 == 0 {
-			time.Sleep(2 * time.Millisecond) // let the healthy reader keep up
+		for deadline := time.Now().Add(5 * time.Second); int64(len(f.all))-healthyAt.Load() > quarter; {
+			if time.Now().After(deadline) {
+				t.Fatal("the healthy reader stopped reading")
+			}
+			time.Sleep(100 * time.Microsecond)
 		}
 	}
 	time.Sleep(100 * time.Millisecond)
 	cancel()
 	wg.Wait()
-
-	sort.Slice(durations, func(i, j int) bool { return durations[i] < durations[j] })
-	p99 := durations[len(durations)*99/100]
-	if !raceEnabled && p99 > time.Millisecond {
-		t.Errorf("write p99 %v, want ≤ 1 ms", p99)
-	}
-	t.Logf("write of one frame: p50 %v, p99 %v", durations[len(durations)/2], p99)
 
 	pos := healthyOut[0].Pos
 	for _, c := range healthyOut {
@@ -679,16 +681,78 @@ func TestWriteRejectsUnalignedData(t *testing.T) {
 	}
 }
 
-// Many readers, a writer, a resize and the close at once (run with -race).
+// A write that overwrites the bytes while ReadAt copies them makes the copy fail with
+// ErrOverwritten instead of handing back the new bytes as the old ones (the check after the copy,
+// T-8; review of stage 1a, findings 2 and 15).
+func TestReadAtSeesAWriteDuringItsCopy(t *testing.T) {
+	h := newHub(t, Config{Bytes: MinBytes})
+	g := mpegtstest.New(mpegtstest.Config{KeyBytes: 3000, FrameBytes: 1500})
+	now := t0
+	write := func() {
+		if err := h.Write(g.Frame(), now); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(40 * time.Millisecond)
+	}
+	size := h.Stats().Capacity
+	for h.claimed.Load() < 2*size {
+		write()
+	}
+	h.mu.RLock()
+	pos := h.tail
+	h.mu.RUnlock()
+	buf := make([]byte, 4096)
+	if _, err := h.ReadAt(pos, buf); err != nil {
+		t.Fatalf("ReadAt at the tail without a write: %v", err)
+	}
+	afterCopy = func() {
+		afterCopy = nil
+		for h.claimed.Load()-size <= pos+int64(len(buf)) {
+			write()
+		}
+	}
+	defer func() { afterCopy = nil }()
+	if _, err := h.ReadAt(pos, buf); !errors.Is(err, ErrOverwritten) {
+		t.Fatalf("ReadAt overwritten during its copy: %v, want ErrOverwritten", err)
+	}
+}
+
+// stampedFrames returns n frames of g as one stream and the end of each frame in it. Every packet
+// that carries only payload has its own stream position in its last 8 bytes, as base-128 digits
+// with the high bit set (never a start code 00 00 01): two places of the stream never hold the same
+// bytes, so a reader that got overwritten bytes cannot pass the comparison by chance.
+func stampedFrames(g *mpegtstest.Generator, n int) (all []byte, ends []int) {
+	for range n {
+		all = append(all, g.Frame()...)
+		ends = append(ends, len(all))
+	}
+	for i := 0; i+mpegts.PacketSize <= len(all); i += mpegts.PacketSize {
+		pkt := all[i : i+mpegts.PacketSize]
+		if pkt[1]&0x40 != 0 || pkt[3]&0x30 != 0x10 {
+			continue // a payload start or an adaptation field: the analysis reads these
+		}
+		v := uint64(i) //nolint:gosec // G115: a position of the test stream
+		for j := mpegts.PacketSize - 1; j >= mpegts.PacketSize-8; j-- {
+			pkt[j] = 0x80 | byte(v&0x7F)
+			v >>= 7
+		}
+	}
+	return all, ends
+}
+
+// Many readers, a writer, a resize and the close at once (run with -race). Every chunk a reader
+// gets and every ReadAt that succeeds holds exactly the bytes written at its position (the
+// seqlock of copyAt, T-8; review of stage 1a, finding 15).
 func TestConcurrentReadersResizeClose(t *testing.T) {
 	h, err := New(Config{Bytes: MinBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := mpegtstest.New(mpegtstest.Config{KeyBytes: 3000, FrameBytes: 1500})
+	all, ends := stampedFrames(mpegtstest.New(mpegtstest.Config{KeyBytes: 3000, FrameBytes: 1500}), 4000)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var wg sync.WaitGroup
+	var checked atomic.Int64
 	for i := range 8 {
 		wg.Add(1)
 		go func() {
@@ -699,6 +763,7 @@ func TestConcurrentReadersResizeClose(t *testing.T) {
 			}
 			defer r.Close()
 			buf := make([]byte, MinRead+i*4096)
+			at := make([]byte, 4096)
 			for {
 				c, err := r.Read(ctx, buf)
 				if err != nil {
@@ -711,18 +776,34 @@ func TestConcurrentReadersResizeClose(t *testing.T) {
 					t.Errorf("reader got %v", err)
 					return
 				}
-				_, _ = h.ReadAt(c.Pos, make([]byte, 4096))
+				data := c.Data[c.Tables:]
+				if !bytes.Equal(data, all[c.Pos:c.Pos+int64(len(data))]) {
+					t.Errorf("reader got other bytes than were written at %d", c.Pos)
+					return
+				}
+				if n, err := h.ReadAt(c.Pos, at); err == nil {
+					if !bytes.Equal(at[:n], all[c.Pos:c.Pos+int64(n)]) {
+						t.Errorf("ReadAt at %d gave other bytes than were written", c.Pos)
+						return
+					}
+					checked.Add(1)
+				}
 				_ = h.Stats()
+				if i%2 == 1 {
+					time.Sleep(100 * time.Microsecond) // falls behind to the tail the writer overwrites
+				}
 			}
 		}()
 	}
 	now := t0
-	for i := range 1500 {
-		if err := h.Write(g.Frame(), now); err != nil {
+	prev := 0
+	for i, end := range ends {
+		if err := h.Write(all[prev:end], now); err != nil {
 			t.Fatal(err)
 		}
+		prev = end
 		now = now.Add(40 * time.Millisecond)
-		if i == 700 {
+		if i == 1500 {
 			if err := h.Resize(2*MinBytes, 0); err != nil {
 				t.Fatal(err)
 			}
@@ -730,4 +811,55 @@ func TestConcurrentReadersResizeClose(t *testing.T) {
 	}
 	h.Close(nil)
 	wg.Wait()
+	if checked.Load() == 0 {
+		t.Error("no ReadAt was compared")
+	}
+}
+
+// BenchmarkWriteWithSlowReaders is the time limit of AK-L-073 (hub part): one frame of 9 KB is
+// written in at most 1 ms at the 99th percentile while a slow and an idle reader hang on the ring.
+// A benchmark, not a test: on a loaded machine or under -race the figure says nothing about the
+// writer (review of stage 1a, finding 16). Run: go test -bench WriteWithSlowReaders ./internal/live/hub
+func BenchmarkWriteWithSlowReaders(b *testing.B) {
+	length := RingLength(2 * time.Second)
+	h, err := New(Config{Bytes: Reservation(2_000_000, length), Length: length})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer h.Close(nil)
+	g := mpegtstest.New(mpegtstest.Config{KeyBytes: 12000, FrameBytes: 9000, AudioBytes: 200})
+	frames := make([][]byte, 250)
+	for i := range frames {
+		frames[i] = g.Frame()
+	}
+	slow, _ := h.NewReader(ReaderOptions{})
+	idle, _ := h.NewReader(ReaderOptions{}) // never reads
+	defer slow.Close()
+	defer idle.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for {
+			if _, err := slow.Read(ctx, make([]byte, 64<<10)); err != nil && ctx.Err() != nil {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}()
+	durations := make([]time.Duration, 0, b.N)
+	now := t0
+	for i := 0; b.Loop(); i++ {
+		start := time.Now()
+		if err := h.Write(frames[i%len(frames)], now); err != nil {
+			b.Fatal(err)
+		}
+		durations = append(durations, time.Since(start))
+		now = now.Add(40 * time.Millisecond)
+	}
+	slices.Sort(durations)
+	p99 := durations[len(durations)*99/100]
+	b.ReportMetric(float64(p99.Nanoseconds()), "p99-ns/frame")
+	if !raceEnabled && p99 > time.Millisecond {
+		b.Errorf("write p99 %v, want ≤ 1 ms", p99)
+	}
 }

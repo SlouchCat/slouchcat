@@ -131,7 +131,12 @@ type Hub struct {
 	broken     error
 	closedW    bool
 
-	buf     atomic.Pointer[ring]
+	buf atomic.Pointer[ring]
+	// claimed is the end of what the writer may overwrite next (a seqlock with copyAt, T-8). Both
+	// sides use a read-modify-write on it: the writer's Swap before its plain stores into the
+	// ring, the reader's Add(0) after its copy. A plain Store would be a release only, and on
+	// weakly ordered CPUs (arm64) the following stores into the ring could become visible before
+	// it, so a reader would take overwritten bytes as valid.
 	claimed atomic.Int64
 
 	// index, under mu
@@ -214,7 +219,7 @@ func (h *Hub) write(r *ring, p []byte, arrival time.Time) (err error) {
 			h.track(hd)
 		}
 	}
-	h.claimed.Store(base + int64(len(p)))
+	h.claimed.Swap(base + int64(len(p))) // a read-modify-write: the stores below stay after it
 	r.write(base, p)
 	h.head = base + int64(len(p))
 	h.publish(r)
@@ -549,6 +554,9 @@ func (h *Hub) copyAt(pos int64, dst []byte) (bool, error) {
 			return false, nil
 		}
 		r.read(pos, dst)
+		if afterCopy != nil {
+			afterCopy() // a seam of the tests: a write between the copy and its check
+		}
 		// An atomic read-modify-write orders the copy before this check on every platform
 		// (a plain load would allow the copy's loads to pass it on weakly ordered CPUs).
 		ok := pos >= r.lowest(h.claimed.Add(0))
@@ -556,6 +564,9 @@ func (h *Hub) copyAt(pos int64, dst []byte) (bool, error) {
 		return ok, nil
 	}
 }
+
+// afterCopy runs between the copy of copyAt and its check; only the tests set it.
+var afterCopy func()
 
 func (h *Hub) closedErr() error {
 	h.mu.RLock()
