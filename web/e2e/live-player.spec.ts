@@ -106,8 +106,10 @@ test('zapping by keys and the channel list, one session, no time shift @keyboard
   await page.keyboard.press('PageDown');
   await expect(page).toHaveURL(/\/live\/watch\/2$/);
   await expect.poll(() => stub.tunes()).toEqual([2, 3, 2]);
-  // One session: one create, the rest are tunes.
+  // One session: one create, the rest are tunes; one hls.js instance on one video element.
   expect(stub.calls.filter((call) => call.url === '/sessions')).toHaveLength(1);
+  await expect(page.locator('video')).toHaveCount(1);
+  await expect(page.locator('video')).toHaveAttribute('data-live-engines', '1');
 
   // Digits: 1 and 2 show the entry; 1, 2, 0 tunes at once (no longer number starts with 120).
   await page.keyboard.press('1');
@@ -134,6 +136,7 @@ test('zapping by keys and the channel list, one session, no time shift @keyboard
   await expect(list).toHaveCount(0);
   await expect(page).toHaveURL(/\/live\/watch\/2$/);
   await expect.poll(() => stub.tunes()).toEqual([2, 3, 2, 120, 2]);
+  await expect(page.locator('video')).toHaveAttribute('data-live-engines', '1');
   // Esc closes the list and gives the focus back to its button.
   await page.keyboard.press('c');
   await expect(list).toBeVisible();
