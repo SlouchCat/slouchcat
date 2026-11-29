@@ -103,7 +103,15 @@ fun SlouchcatNavHost(graph: AppGraph) {
                 }
             }
             val libraries by graph.librariesSource.libraries.collectAsStateWithLifecycle()
-            val media = if (profile == null) emptyList() else (libraries as? Loadable.Ready)?.value.orEmpty().let(graph.registry::mediaEntries)
+            val listed = if (profile == null) emptyList() else (libraries as? Loadable.Ready)?.value.orEmpty().let(graph.registry::mediaEntries)
+            // An entry behind a right shows only while its flow says so (Live-TV).
+            val media = listed.filter { entry ->
+                val visible = entry.visible ?: return@filter true
+                key(entry.key) {
+                    val flow = remember { visible(graph) }
+                    flow.collectAsStateWithLifecycle(false).value
+                }
+            }
             val badges = buildMap<String, ShellBadge> {
                 for (destination in graph.registry.destinations) {
                     val flow = remember(destination.key) { destination.badge?.invoke(graph) ?: flowOf(null) }

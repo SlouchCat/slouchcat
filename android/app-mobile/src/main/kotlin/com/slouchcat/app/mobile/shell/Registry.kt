@@ -71,6 +71,12 @@ data class MediaEntry(
     /** A number that needs its own request (stations of the radio); wins over [count]. */
     val liveCount: ((AppGraph) -> Flow<Int?>)? = null,
     /**
+     * Whether the entry shows now, for an entry behind a right of the profile (Live-TV, concept 28
+     * `14` 0 Grundsatz 1: without the right no entry, no hint); `null`: always. Until the flow says
+     * `true` the entry is not there.
+     */
+    val visible: ((AppGraph) -> Flow<Boolean>)? = null,
+    /**
      * The target the page opens under; `null`: the first target (Start). The mockup counts media
      * pages to «Start» (code review M-7).
      */

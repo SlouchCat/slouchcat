@@ -1,0 +1,126 @@
+package com.slouchcat.app.mobile.live
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.media.data.LiveQuery
+import com.slouchcat.core.media.data.LiveRepository
+import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.media.data.all
+import com.slouchcat.core.media.data.zapList
+import com.slouchcat.core.player.LiveController
+import com.slouchcat.core.player.LiveMessage
+import com.slouchcat.core.player.LiveState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+
+/** What the live player shows besides the session: the zap list, the lists to choose from. */
+data class LivePlayerUi(
+    /** The list «next» and «previous» go through (`14` 4.8: the list it came from). */
+    val list: LiveZapList,
+    /** The lists the sheet «Liste wählen» offers, the one it came from first. */
+    val lists: List<LiveZapList>,
+    /** The channels of [list] (also while the session has not started): the list under the picture. */
+    val zap: List<LiveChannel> = emptyList(),
+    /** The zap list is still read. */
+    val loading: Boolean = true,
+    /** The chosen channel is not (or no longer) offered: «Diesen Sender gibt es nicht mehr». */
+    val missing: Boolean = false,
+)
+
+/**
+ * LS-07 of the phone app (concept 28 `14` 4.5, 4.8; mockup `handy` `#/live/watch/:id`): the
+ * [LiveController] of the page (one player for every switch), the zap list it came from and the
+ * other lists of the sheet «Liste wählen». Leaving the page ends the session ([onCleared]); the app
+ * in the background pauses, and after 30 s the session ends ([onBackground], [onForeground]).
+ *
+ * The same page model as the TV app's (`app-tv` `LivePlayerViewModel`) without the number entry and
+ * LAST_CHANNEL: a phone has no digit keys (`14` 4.8).
+ */
+class LivePlayerViewModel(
+    private val route: LiveWatchRoute,
+    private val repository: LiveRepository,
+    private val server: () -> HttpUrl?,
+    controller: (CoroutineScope) -> LiveController,
+) : ViewModel() {
+    val live: LiveController = controller(viewModelScope)
+    val state: StateFlow<LiveState> = live.state
+    val messages: Flow<LiveMessage> = live.messages
+
+    private val _ui = MutableStateFlow(LivePlayerUi(list = route.zapList, lists = listOf(route.zapList, LiveZapList.All, LiveZapList.Favorites).distinct()))
+    val ui: StateFlow<LivePlayerUi> = _ui.asStateFlow()
+
+    /** The session of this page ended for good (a profile change, a sign-out). */
+    var ended = false
+        private set
+
+    init {
+        load()
+    }
+
+    private fun load() {
+        val base = server() ?: return
+        _ui.update { it.copy(loading = true) }
+        viewModelScope.launch {
+            val zap = (repository.zapList(base, route.zapList) as? ApiResult.Ok)?.value.orEmpty()
+            // An empty list of the origin (all favourites removed meanwhile): every channel.
+            val list = zap.ifEmpty { (repository.all(base, LiveQuery()) as? ApiResult.Ok)?.value.orEmpty() }
+            _ui.update { it.copy(zap = list, loading = false, missing = false) }
+            val channel = list.firstOrNull { it.id == route.channelId }
+                ?: (repository.channel(base, route.channelId) as? ApiResult.Ok)?.value
+            if (channel == null) {
+                _ui.update { it.copy(missing = true) }
+                return@launch
+            }
+            live.start(channel, list)
+        }
+    }
+
+    /** A channel of the list under the picture (or of the sheet in landscape). */
+    fun select(channel: LiveChannel) {
+        _ui.update { it.copy(missing = false) }
+        live.select(channel)
+    }
+
+    /** Next (+1) or previous (-1) channel of the zap list, as a ring. */
+    fun zap(direction: Int) = live.zap(direction)
+
+    fun retry() {
+        if (_ui.value.missing || state.value.channel == null) load() else live.retry()
+    }
+
+    /** «Liste wählen»: the zap list from now on; the channel stays. */
+    fun chooseList(list: LiveZapList) {
+        val base = server() ?: return
+        if (list == _ui.value.list) return
+        _ui.update { it.copy(list = list) }
+        viewModelScope.launch {
+            val channels = (repository.zapList(base, list) as? ApiResult.Ok)?.value ?: return@launch
+            if (_ui.value.list != list) return@launch
+            _ui.update { it.copy(zap = channels) }
+            live.setList(channels)
+        }
+    }
+
+    fun onBackground() = live.onBackground()
+
+    fun onForeground() = live.onForeground()
+
+    /** Ends the session now (a profile change, a sign-out); the job of `endLiveSession`. */
+    fun end(): Job? {
+        ended = true
+        return live.close()
+    }
+
+    override fun onCleared() {
+        live.close()
+    }
+}

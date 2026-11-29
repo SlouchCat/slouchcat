@@ -1,0 +1,316 @@
+package com.slouchcat.app.mobile.live
+
+import android.content.res.Resources
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.slouchcat.app.mobile.media.MediaImage
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.browse.live.LiveListMessage
+import com.slouchcat.core.design.SlouchcatChip
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatIconButton
+import com.slouchcat.core.design.SlouchcatIconImage
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatType
+import com.slouchcat.core.design.gutter
+import com.slouchcat.core.media.ImageSet
+import com.slouchcat.core.media.ImageSource
+import com.slouchcat.core.player.ServerPaths
+import com.slouchcat.core.strings.R
+import okhttp3.HttpUrl
+import java.util.Locale
+
+/*
+ * What the Live-TV pages of the phone app share (concept 28 `14` 3.1 to 3.3, mockup
+ * `handy/js/live-core.js` and `channels.js`): the chip row of the area, the logo of a channel (no
+ * frame, `14` 0 Grundsatz 7; initials while the server has none), the two-line channel row with its
+ * heart, the card of LS-01, the texts of the short messages.
+ */
+
+/** The tabs of the area in stage 1a (`14` 1.1: Programm, Aufnahmen, Erinnerungen come with their stages). */
+enum class LiveTab { Start, Channels }
+
+/** The logo of [channel] on its own server; empty without a stored logo (the initials stand in). */
+fun channelLogo(server: HttpUrl?, channel: LiveChannel): ImageSet {
+    if (channel.logo.hash == null) return ImageSet.NONE
+    val url = server?.let { ServerPaths.absolute(it, channel.logo.url) } ?: return ImageSet.NONE
+    return ImageSet(listOf(ImageSource(url, LOGO_WIDTH)))
+}
+
+/** «12 SRF 1», or the name alone without a number. */
+@Composable
+fun channelTitle(channel: LiveChannel): String =
+    channel.number?.let { stringResource(R.string.live_player_title, it.toString(), channel.name) } ?: channel.name
+
+/** What a tap on [channel] does, said by the screen reader («12 SRF 1 einschalten»). */
+@Composable
+fun watchLabel(channel: LiveChannel): String =
+    channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) }
+        ?: stringResource(R.string.live_channels_watch, channel.name)
+
+/** The second line of a channel without programme data (stage 1a has none): disturbed, or «Keine Programmdaten». */
+@Composable
+fun channelLine(channel: LiveChannel): String =
+    stringResource(if (channel.state == LiveChannelState.DISTURBED) R.string.live_channels_unavailable else R.string.live_epg_none)
+
+/** Up to two initials of a name («Testsender Nord» → «TN»). */
+fun initials(name: String): String =
+    name.split(' ', '-', '.').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase(Locale.ROOT) }.ifEmpty { "?" }
+
+/** The name of a country code in the app's language («Schweiz»); the code when Android does not know it. */
+@Composable
+fun liveCountryName(code: String): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return runCatching { Locale.Builder().setRegion(code).build().getDisplayCountry(locale) }.getOrNull()?.ifBlank { null } ?: code
+}
+
+/** The name of a language code in the app's language («Deutsch»); the code when Android does not know it. */
+@Composable
+fun liveLanguageName(code: String): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return runCatching { Locale.forLanguageTag(code).getDisplayLanguage(locale) }.getOrNull()
+        ?.ifBlank { null }
+        ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+        ?: code
+}
+
+/** The text of a short message of the live pages (a snackbar). */
+fun Resources.liveListText(message: LiveListMessage): String? = when (message) {
+    is LiveListMessage.Added -> getString(R.string.live_channels_favorite_added, message.name)
+    is LiveListMessage.Removed -> getString(R.string.live_channels_favorite_removed, message.name)
+    LiveListMessage.RecentCleared -> getString(R.string.live_home_recentCleared)
+    is LiveListMessage.Moved -> getString(R.string.live_favorites_position, message.count, message.name, message.position.toString())
+    LiveListMessage.OrderKept -> null
+    LiveListMessage.Failed -> getString(R.string.live_channels_favorite_failed)
+}
+
+/**
+ * The chip row of the area under the bar (`14` 1.1 Handy-App: `SlouchcatChip` row, scrolls
+ * sideways): Start and Sender in stage 1a. The chosen tab is marked and says so.
+ */
+@Composable
+fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.live_tabs_label)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = gutter())
+            .semantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for ((value, text) in listOf(LiveTab.Start to R.string.live_tabs_start, LiveTab.Channels to R.string.live_tabs_channels)) {
+            SlouchcatChip(
+                stringResource(text),
+                selected = value == tab,
+                onClick = { onTab(value) },
+                modifier = Modifier.heightIn(min = 48.dp).semantics { selected = value == tab },
+            )
+        }
+    }
+}
+
+/** The logo of a channel on a quiet plate, without a frame; its initials while the server has none. */
+@Composable
+fun ChannelLogo(channel: LiveChannel, server: HttpUrl?, modifier: Modifier = Modifier, width: Dp = 48.dp) {
+    val c = SlouchcatTheme.colors
+    val logo = channelLogo(server, channel)
+    Box(
+        modifier
+            .size(width = width, height = width * LOGO_RATIO)
+            .clip(RoundedCornerShape(6.dp))
+            .background(c.s3)
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        if (logo.isEmpty) {
+            Text(initials(channel.name), style = SlouchcatType.badge, color = c.tx2, maxLines = 1)
+        } else {
+            MediaImage(logo, initials(channel.name), Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit, surface = false)
+        }
+    }
+}
+
+/** The number of a channel in its column (`.lh-no`), empty space when it has none. */
+@Composable
+private fun ChannelNumber(channel: LiveChannel) {
+    Text(
+        channel.number?.toString().orEmpty(),
+        style = SlouchcatType.label,
+        color = SlouchcatTheme.colors.tx2,
+        maxLines = 1,
+        modifier = Modifier.widthIn(min = 28.dp),
+    )
+}
+
+/**
+ * A channel of a list (`ChannelRow`, mockup `lh02Row` on the phone, two lines): number, logo, name,
+ * below it the line of the channel; the heart at the end. A tap on the row switches it on;
+ * [current]: the channel that plays (marked, «Läuft gerade»). [onFavorite] `null`: no heart.
+ */
+@Composable
+fun ChannelRow(
+    channel: LiveChannel,
+    server: HttpUrl?,
+    onWatch: () -> Unit,
+    modifier: Modifier = Modifier,
+    onFavorite: (() -> Unit)? = null,
+    busy: Boolean = false,
+    current: Boolean = false,
+) {
+    val c = SlouchcatTheme.colors
+    val line = channelLine(channel)
+    val label = listOfNotNull(
+        watchLabel(channel),
+        stringResource(R.string.live_player_current).takeIf { current },
+        line,
+    ).joinToString(", ")
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(if (current) c.s2 else c.bg)
+            .padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 64.dp)
+                .clickable(role = Role.Button, onClickLabel = label, onClick = onWatch)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = label
+                    if (current) selected = true
+                }
+                .padding(start = gutter(), top = 10.dp, bottom = 10.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ChannelNumber(channel)
+            ChannelLogo(channel, server)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ChannelStateLine(channel, line)
+            }
+            if (current) SlouchcatIconImage(SlouchcatIcon.Play, contentDescription = null, size = 16.dp, tint = c.tx)
+        }
+        if (onFavorite != null) {
+            val heart = stringResource(if (channel.favorite) R.string.live_channels_favorite_remove else R.string.live_channels_favorite_add, channel.name)
+            SlouchcatIconButton(
+                SlouchcatIcon.Heart,
+                heart,
+                onClick = onFavorite,
+                tint = if (channel.favorite) c.accent else c.tx2,
+                enabled = !busy,
+                modifier = Modifier.semantics { selected = channel.favorite },
+            )
+        }
+    }
+}
+
+/** The second line: «Gerade nicht erreichbar» in the warning colour with its sign, else «Keine Programmdaten». */
+@Composable
+fun ChannelStateLine(channel: LiveChannel, line: String = channelLine(channel)) {
+    val c = SlouchcatTheme.colors
+    val disturbed = channel.state == LiveChannelState.DISTURBED
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (disturbed) SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 14.dp, tint = c.warn)
+        Text(line, style = SlouchcatType.caption, color = if (disturbed) c.warn else c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The card of a channel in a row of LS-01 (`hpChCard`): number, logo and name at the top, the line
+ * of the channel below; a heart on a favourite. A tap switches it on.
+ */
+@Composable
+fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onWatch: () -> Unit, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    val line = channelLine(channel)
+    val label = "${watchLabel(channel)}, $line"
+    Column(
+        modifier
+            .width(CARD_WIDTH)
+            .heightIn(min = 88.dp)
+            .clip(shape)
+            .background(c.s1)
+            .border(BorderStroke(1.dp, c.line), shape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onWatch)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            channel.number?.let { Text(it.toString(), style = SlouchcatType.label, color = c.tx2, maxLines = 1) }
+            ChannelLogo(channel, server, width = 40.dp)
+            Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (channel.favorite) SlouchcatIconImage(SlouchcatIcon.Heart, contentDescription = null, size = 16.dp, tint = c.accent)
+        }
+        ChannelStateLine(channel, line)
+    }
+}
+
+/** A shortcut of LS-01 («Alle Sender», «Meine Sender»; `LinkCard` of the mockup as a 2 × 2 grid on the phone). */
+@Composable
+fun LiveShortcut(title: String, hint: String, icon: SlouchcatIcon, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .heightIn(min = 96.dp)
+            .clip(shape)
+            .background(c.s1)
+            .border(BorderStroke(1.dp, c.line), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SlouchcatIconImage(icon, contentDescription = null, size = 24.dp, tint = c.tx2)
+        Text(title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(hint, style = SlouchcatType.caption, color = c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The width of a card of LS-01 (`.hp-cc`). */
+val CARD_WIDTH = 220.dp
+
+/** Height to width of a logo plate (the mockup's 44 × 28). */
+private const val LOGO_RATIO = 0.64f
+
+/** The size of the logo the app asks for (`w256`, the server's size of a channel logo). */
+private const val LOGO_WIDTH = 256
