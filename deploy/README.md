@@ -142,6 +142,12 @@ Release-Version (`VERSION` aus `git describe` zwischen zwei Tags, ein Commit-Has
 meldet sich in der Verwaltung als Entwicklungsstand und bekommt keinen Update-Hinweis; der kommt
 nur, wenn ein Release neuer ist als die eingebaute Version.
 
+`compose.yaml` härtet den Container für jede Installation (Konzept 28, E-28-03 (a)): keine
+Capabilities (`cap_drop: ALL`), `no-new-privileges`, höchstens 4096 Prozesse und Fäden
+(`pids_limit`; eine Umwandlung in Software hat auf 28 Kernen rund 80 Fäden) und 65'536 offene
+Dateien (`ulimits: nofile`). Der Server läuft als gewöhnlicher Benutzer und braucht keine
+Capability; die GPU-Overrides erreichen den Chip über `group_add` und das NVIDIA Container Toolkit.
+
 ### Volumes
 
 | Pfad im Container | Host (Standard) | Inhalt |

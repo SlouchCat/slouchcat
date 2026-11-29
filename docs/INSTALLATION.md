@@ -112,6 +112,10 @@ Nach wenigen Sekunden steht bei `slouchcat` der Zustand `healthy`. Dann ist die 
 
 Geht etwas schief, zeigt `docker compose logs slouchcat` den Grund.
 
+`compose.yaml` startet den Container gehärtet: ohne Sonderrechte (`cap_drop: ALL`,
+`no-new-privileges`), mit einer Obergrenze für Prozesse (`pids_limit`) und genug offenen Dateien
+(`ulimits`). Du musst dafür nichts einstellen; auch die Dateien für den Grafikchip laufen so.
+
 ### Mit Grafikchip
 
 Ohne Grafikchip wandelt Slouchcat Videos auf dem Hauptprozessor um. Das funktioniert, braucht aber
