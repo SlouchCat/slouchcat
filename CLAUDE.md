@@ -88,13 +88,15 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     das Einrichten eines Fernsehers per Scan und die Push-Weiterleitung an die Handy-App, zwei getrennt
     betriebene Dienste aus dem Modul `relay/`. Sie halten keine Konten und keine Inhalte und sehen Pakete
     und Meldungen nur verschlüsselt), YouTube-Downloads). Nichts aus einem späteren Meilenstein vorziehen.
-    **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept
-    freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für
-    Live-TV dasselbe wie für ein Nicht-Ziel.** Gemeint ist Internetfernsehen aus IPTV-Quellen mit
+    **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026);
+    Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H,
+    L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel.** Gemeint ist Internetfernsehen aus IPTV-Quellen mit
     Programmzeitschrift, persönlichem Timeshift und Aufnahmen von Fernsehsendern (`docs/planning/28-live-tv/`,
-    ADR 0046 vorgeschlagen). Die Freigabe des Konzepts erlaubt noch keinen Bau; gebaut wird je Stufe erst nach
-    Marcos ausdrücklicher Baufreigabe dieser Stufe. Bis dahin: keinen Code, keine Migration, keinen Vertrag,
-    nichts vorbereiten. Auch nach einer Baufreigabe verboten bleiben physische Tuner, SAT>IP, HDHomeRun,
+    ADR 0046 vorgeschlagen, «angenommen» mit Stufe 0). Gebaut wird nur, was zu einer Stufe mit Baufreigabe
+    gehört; die Messungen der Stufe V sind gestrichen und kein Tor mehr. Für die Stufen H, L, W und E: keinen
+    Code, keine Migration, keinen Vertrag, nichts vorbereiten, bis Marco die Stufe ausdrücklich freigibt. Jede
+    Live-Umwandlung nur mit wirksamer Sperre (Landlock und Seccomp, hart oder Abbruch); ohne Sperre nur der
+    Direktweg (E-28-04 (b)). Auch nach einer Baufreigabe verboten bleiben physische Tuner, SAT>IP, HDHomeRun,
     TVHeadend, DVB, DRM und jede Umgehung, Catch-up und serverweite Archive, gemeinsame Timeshift-Puffer und
     Aufnahmebibliotheken, Xtream-VOD und -Serien, Multi-View und Bild-in-Bild, Verbindungslimits je Anbieter
     (der Schalter «Vorladen für Sender dieser Quelle» nach Marcos Antwort E-28-02 ist kein Limit: er schaltet

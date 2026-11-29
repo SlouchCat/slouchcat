@@ -86,6 +86,7 @@ Entscheidungsprotokoll: Live-Webradio ohne Aufnahmen (seit 6. November 2026, Fra
 Android-Handy-App und die Android-TV-App (seit 21. November 2026, Fragen 34 und 35, mit den zwei kleinen Diensten
 im Internet für das Einrichten des Fernsehers und die Push-Meldungen) und Live-TV aus IPTV-Quellen mit
 Programmzeitschrift, persönlichem Timeshift und Aufnahmen von Fernsehsendern (seit 28. November 2026, Frage 37,
-Konzept 28). Das Konzept für Live-TV ist freigegeben (29. November 2026), gebaut ist nichts; «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte
-Schritte, die Baufreigabe steht für jede Stufe aus, und bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel. Die übrigen Nicht-Ziele oben gelten weiter; die geltende Fassung samt Ausnahmen steht in der Spec
+Konzept 28). Das Konzept für Live-TV ist freigegeben (29. November 2026); die Baufreigabe der Stufen 0 bis 6 kam am selben
+Tag (dritter Nachtrag zu Frage 37), der Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt
+dasselbe wie für ein Nicht-Ziel. Die übrigen Nicht-Ziele oben gelten weiter; die geltende Fassung samt Ausnahmen steht in der Spec
 («Non-Goals») und in `CLAUDE.md` Regel 11.

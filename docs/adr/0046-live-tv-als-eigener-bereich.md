@@ -1,13 +1,13 @@
 # ADR 0046: Live-TV als eigener Bereich
 
 - Status: **vorgeschlagen** (28. November 2026, Konzept 28). **Live-TV ist kein Nicht-Ziel mehr (Frage 37,
-  Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte;
-  die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel.** Das
-  Nicht-Ziel ist mit Frage 37 schon aufgehoben, der Bau ist es nicht. Dieses ADR nennt die Ausnahmen von
-  ADR 0025, ADR 0032, ADR 0045 und Regel 3, die Live-TV braucht; «angenommen» wird es mit Stufe 0, also erst mit
-  der Baufreigabe dieser Stufe. Stand 28. November 2026: Marcos Antworten auf die 69 Fragen E-28-01 bis
+  Konzept 28). Stand: Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026
+  (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe
+  wie für ein Nicht-Ziel.** Das Nicht-Ziel ist mit Frage 37 aufgehoben. Dieses ADR nennt die Ausnahmen von
+  ADR 0025, ADR 0032, ADR 0045 und Regel 3, die Live-TV braucht; «angenommen» wird es mit Stufe 0 (Planschritt
+  0.3). Stand 28. November 2026: Marcos Antworten auf die 69 Fragen E-28-01 bis
   E-28-69 sind eingearbeitet (Entscheid Punkt 1, 5 und 7); nach Review 8 ist E-28-46 (a) als fünfte Abweichung
-  benannt, und Festlegungen des Koordinators sind als solche gekennzeichnet. Am 29. November 2026 hat Marco das Konzept freigegeben (zweiter Nachtrag zu Frage 37); eine Baufreigabe hat er für keine Stufe gegeben, darum bleibt dieses ADR «vorgeschlagen».
+  benannt, und Festlegungen des Koordinators sind als solche gekennzeichnet. Am 29. November 2026 hat Marco das Konzept freigegeben (zweiter Nachtrag zu Frage 37) und am selben Tag die Baufreigabe der Stufen 0 bis 6 erteilt, die Messungen der Stufe V ersatzlos gestrichen (dritter Nachtrag zu Frage 37). Der Status bleibt bis Planschritt 0.3 «vorgeschlagen» und wird dort «angenommen».
 - Quelle: Konzept `docs/planning/28-live-tv/` (vor allem `02-grundsatzentscheide.md` Abschnitte 1, 3 und 4,
   `03-fachkonzept.md` Abschnitt 1.2, `04-architektur.md` T-1 bis T-29 und Abschnitt 11, `12-sicherheit.md`,
   `18-umsetzungsplan.md` Stufe 0); **Frage 37** in `docs/planning/04-entscheidungen.md` mit Marcos Antworten
@@ -141,7 +141,8 @@ folgt der Altersgrenze» (ADR 0045) und mit «Medien nur lesend» (B-1).
 - Marco hat am 28. November 2026 alle 69 Fragen E-28-01 bis E-28-69 beantwortet
   (`docs/planning/28-live-tv/20-offene-entscheidungen.md`, Abschnitt «Deine Antworten vom 28. November 2026»);
   dieses ADR nennt den Stand danach. «Konzept freigegeben» und «Baufreigabe einer Stufe» hat er damit nicht gesagt; das Konzept hat er am 29. November 2026 gesondert
-  freigegeben, die Baufreigabe steht für jede Stufe aus.
+  freigegeben, am selben Tag die Baufreigabe der Stufen 0 bis 6 erteilt (dritter Nachtrag zu Frage 37); die Stufen
+  H, L, W und E haben keine Baufreigabe.
 - Deaktivieren eines Senders beendet nichts Laufendes (T-29); eine entfernte oder geänderte Quelle beendet ihre
   Empfänger innert der Frist.
 
@@ -149,5 +150,6 @@ folgt der Altersgrenze» (ADR 0045) und mit «Medien nur lesend» (B-1).
 
 - **Topologie** «Musik, Fotos, Live-TV zurückgestellt», **Constraint** «Architektur hält … Live-TV offen, baut
   sie aber nicht» und **Non-Goal** «Musik, Fotos, Live-TV und DVR»: Live-TV ist kein Nicht-Ziel mehr,
-  Konzept freigegeben (29. November 2026), Baufreigabe steht aus (Nachträge vom 28. November 2026 in der Spec).
+  Konzept freigegeben (29. November 2026), Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (Nachträge vom 28. und
+  29. November 2026 in der Spec).
 - **K-3** und **B-1**: benannte Ausnahmen A-2 und A-7.

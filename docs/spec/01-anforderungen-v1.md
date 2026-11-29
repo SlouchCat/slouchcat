@@ -26,7 +26,7 @@
 |-----------|--------|-------------|--------------------------|
 | Konten, Profile und Zugriff | active | Hauptbenutzer (E-Mail-Konto), Netflix-artige Profile, Altersstufen, PIN, Bibliotheksrechte, Schauzeit-Limits, Gäste per Einladung, Remote-Zugriff | Kriterien K-1 bis K-8 |
 | Video-Bibliothek und Metadaten | active | Filme und Serien: Scannen, Erkennen, TMDB/TVDB, Versionen, Trailer, Extras, Pflegewerkzeuge | Kriterien B-1 bis B-9 |
-| Hörbücher und Podcasts | active | Hörbücher mit Kapiteln, Podcast-Abos per Feed, Fortschritt je Profil | Kriterien H-1 bis H-4; **Musik, Fotos, Live-TV zurückgestellt** (Runde 4). *Nachtrag 28. November 2026: Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel. Siehe Nachtrag vom 28. November 2026 am Ende.* |
+| Hörbücher und Podcasts | active | Hörbücher mit Kapiteln, Podcast-Abos per Feed, Fortschritt je Profil | Kriterien H-1 bis H-4; **Musik, Fotos, Live-TV zurückgestellt** (Runde 4). *Nachtrag 28. November 2026: Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel. Siehe Nachträge vom 28. und 29. November 2026 am Ende.* |
 | Wiedergabe und Transcoding | active | Direct Play, GPU-Transcoding zu HLS, Tonemapping, Qualitätsregeln, Komfortfunktionen, Geräte-Fähigkeiten | Kriterien W-1 bis W-10 |
 | Entdecken und Kuratierung | active | Startseite mit Karussell „User-Empfehlungen“ (bis Konzept 17 „Cat's Empfehlungen“) und fünf Reihen, Suche mit Filtern, Trakt-Top-Listen aus der eigenen Bibliothek, Favoriten mit Benachrichtigung (seit Konzept 20 Stufe 3: Merkliste mit Benachrichtigung, siehe E-8) | Kriterien E-1 bis E-9; **algorithmische Empfehlungen, Profil-Interaktion sowie Assistent, Zufall, Trailer-Reel und Themenlisten zurückgestellt** (Runden 6 und 18); Ausnahme seit 8. November 2026: anonyme Empfehlungen zwischen Profilen (Frage 25, ADR 0028) |
 | Offline-Wiedergabe | active | Downloads einzelner Titel, Staffeln, Auto-Downloads, kein Ablauf, Profilregeln offline | Kriterien O-1 bis O-7 |
@@ -41,7 +41,7 @@ Slouchcat ist ein selbst gehosteter, vollständig eigenständiger Media-Server f
 - Betrieb ausschliesslich als Docker-Compose-Stack auf Linux (Heimserver oder NAS); GPU-Beschleunigung optional (NVENC, QuickSync, VAAPI). Kein natives Paket, keine Cloud-Variante in Version 1.
 - Ein Server pro Haushalt. Hauptbenutzer-Konto mit E-Mail-Adresse; Profile darunter nur mit Namen; Gäste erhalten eigene Konten per Einladungslink.
 - Genau ein Client in Version 1: Web-App als PWA für Desktop, Handy und Tablet. Offline-Speicher liegt im Browser; dessen Grenzen (Quota, iOS-Eviction) sind in der Architektur zu adressieren. *(Nachtrag 28. November 2026: Seit 21. November 2026 kommen die native Android-Handy-App und die Android-TV-App dazu, Fragen 34 und 35, siehe Non-Goals.)*
-- Medientypen Version 1: Filme, Serien, Hörbücher, Podcasts. Architektur hält Musik, Fotos und Live-TV offen, baut sie aber nicht. *(Nachtrag 28. November 2026: Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel. Live-TV ist ein eigener Bereich, kein Medientyp der Bibliothek. Musik und Fotos bleiben offen und ungebaut.)*
+- Medientypen Version 1: Filme, Serien, Hörbücher, Podcasts. Architektur hält Musik, Fotos und Live-TV offen, baut sie aber nicht. *(Nachtrag 28. November 2026: Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel. Live-TV ist ein eigener Bereich, kein Medientyp der Bibliothek. Musik und Fotos bleiben offen und ungebaut.)*
 - Untertitel-Beschaffung erfolgt über Bazarr, nicht in Slouchcat. Anzeige und Umschalten vorhandener Untertitel sind Slouchcats Aufgabe.
 - Wünschen von Inhalten erfolgt ausserhalb von Slouchcat direkt in Seerr (Overseerr/Jellyseerr); Slouchcat baut weder eine eigene Wunschverwaltung noch einen Seerr-Bereich (Runde 20). *(Nachtrag 17. November 2026, Frage 33, ADR 0037: Wünsche verwaltet Seerr. Slouchcat legt sie dort im Namen des Seerr-Benutzers des Kontos an, zeigt ihren Zustand und meldet die Verfügbarkeit; eine eigene Wunschverwaltung baut es nicht.)*
 - YouTube-Trailer werden eingebettet oder gestreamt, nicht heruntergeladen (Nutzungsbedingungen). Die Suche nach passenden Trailern darf über eine KI-API laufen, muss aber nicht.
@@ -57,9 +57,9 @@ Slouchcat ist ein selbst gehosteter, vollständig eigenständiger Media-Server f
   (Frage 23 im Entscheidungsprotokoll, Konzept 16, ADR 0025); Musikbibliothek und Aufnahmen von Webradio bleiben
   Nicht-Ziele. Ausnahme seit 28. November 2026: Live-TV mit EPG, Timeshift und DVR für Fernsehsender aus
   IPTV-Quellen (ADR 0046 vorgeschlagen). Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand:
-  Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede
-  Stufe aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel. Was ausgeschlossen bleibt, steht
-  im Nachtrag vom 28. November 2026 am Ende. Fotos bleiben Nicht-Ziel.
+  Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag
+  zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein
+  Nicht-Ziel. Was ausgeschlossen bleibt, steht im Nachtrag vom 28. November 2026 am Ende. Fotos bleiben Nicht-Ziel.
 - TV-Apps (Apple TV, webOS, Tizen, Fire TV) und native iOS-Apps (spätere Versionen). Ausnahme seit
   21. November 2026: die native Android-Handy-App (Frage 35 im Entscheidungsprotokoll, Konzept 27) und die
   Android-TV-App (Frage 34, Konzept 26) sind Ziel.
@@ -190,7 +190,7 @@ Slouchcat ist ein selbst gehosteter, vollständig eigenständiger Media-Server f
 | Nur der eigene Haushalt nutzt den Server | Runde 1: Haushalt, Gäste oder Mandanten? | Haushalt plus eingeladene Gäste, kein Mandantenmodell |
 | Server soll überall laufen | Runde 2: Docker, nativ, Cloud? | Nur Docker auf Linux, GPU optional |
 | Offline braucht native Apps | Runde 3: Clients dieser Version? | Nur Web/PWA; Offline über Browser-Speicher, Risiko dokumentiert |
-| „Alle Medientypen" | Runde 4 (Contrarian): nur Filme und Serien? | Filme, Serien, Hörbücher, Podcasts; Musik, Fotos, Live-TV später (Nachtrag 28. November 2026: Live-TV ist kein Nicht-Ziel mehr, Frage 37; Konzept freigegeben am 29. November 2026, Baufreigabe steht aus; siehe Nachtrag am Ende) |
+| „Alle Medientypen" | Runde 4 (Contrarian): nur Filme und Serien? | Filme, Serien, Hörbücher, Podcasts; Musik, Fotos, Live-TV später (Nachtrag 28. November 2026: Live-TV ist kein Nicht-Ziel mehr, Frage 37; Konzept freigegeben am 29. November 2026, Baufreigabe der Stufen 0 bis 6 am selben Tag; siehe Nachträge am Ende) |
 | Downloads laufen ab | Runde 5: Ablauf nach 30 Tagen? | Kein Ablauf; Entzug nur durch Profil oder Hauptbenutzer |
 | Startseite braucht Algorithmus-Empfehlungen | Runde 6 (Simplifier): kleinste Startseite? | Top-Picks-Karussell plus fünf Reihen, keine Algorithmen |
 | „Transcoding muss funktionieren" ist eine Anforderung | Runde 7: prüfbare Kriterien? | Zehn Kriterien inklusive Geräte-Fähigkeitsprofilen |
@@ -394,9 +394,10 @@ Konzept 28 (`docs/planning/28-live-tv/`, Wortlaut des Auftrags in `anhang/auftra
 
 **Entscheid:** Marco hat am 28. November 2026 entschieden, dass Live-TV (Internetfernsehen aus IPTV-Quellen mit
 Programmzeitschrift, persönlichem Timeshift und Aufnahmen) einen eigenen Funktionsbereich bildet. **Live-TV ist kein
-Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026), nichts gebaut. «Konzept freigegeben» und «Baufreigabe einer
-Stufe» sind zwei getrennte Schritte; die Baufreigabe steht für jede Stufe aus. Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein
-Nicht-Ziel** (Grundsatz LTV-021): kein Live-TV-Code, keine Migration, keine Vertragsfassung. Die Kriterien für Live-TV
+Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6
+am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe;
+für sie gilt dasselbe wie für ein Nicht-Ziel** (Grundsatz LTV-021): für sie kein Live-TV-Code, keine Migration,
+keine Vertragsfassung. Die Kriterien für Live-TV
 (Baustein L) und die Abnahmekriterien `AK-L-nnn` stehen im Konzept und kommen mit Stufe 0 des Baus in diese Spec.
 
 **Umfang** (21 Grundsatzentscheide LTV-001 bis LTV-021, `02-grundsatzentscheide.md`):
@@ -432,7 +433,8 @@ Quelle «Vorladen für Sender dieser Quelle» (LTV-017, E-28-02 und E-28-29); ei
 weicht einem Zuschauer oder einer Aufnahme (LTV-002, E-28-30); der Startpuffer liegt nur im Arbeitsspeicher
 (LTV-019, E-28-10); Fire TV wird nicht betrachtet (LTV-014, E-28-60); eine laufende Aufnahme läuft über das
 Kontingent des Kontos hinaus zu Ende (Auftrag 15.1 «Account-Speicherlimits werden eingehalten», E-28-46). «Konzept freigegeben» und «Baufreigabe einer Stufe» sind damit nicht gesagt;
-das Konzept hat Marco am 29. November 2026 gesondert freigegeben, die Baufreigabe steht für jede Stufe aus.
+das Konzept hat Marco am 29. November 2026 gesondert freigegeben, am selben Tag die Baufreigabe der Stufen 0 bis 6
+erteilt (Nachtrag vom 29. November 2026 unten).
 
 **Benannte Ausnahmen von bestehenden Kriterien** (je nur für Live-TV, Grenzen in `02-grundsatzentscheide.md`
 Abschnitt 4, A-1 bis A-13; A-13 ist nach Marcos Antwort E-28-04 nicht gewählt und entfällt; Stand:
@@ -465,3 +467,9 @@ vorgeschlagen, nicht gebaut):
 
 **Verweis:** Konzept 28 (`docs/planning/28-live-tv/`), Mockups `docs/planning/mockups/28-live-tv/`, Übersicht
 der Dokumentänderungen `docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md`, ADR 0046 (vorgeschlagen).
+
+**Nachtrag vom 29. November 2026: Baufreigabe Stufen 0 bis 6** (dritter Nachtrag zu Frage 37 in
+`docs/planning/04-entscheidungen.md`). Marco hat die Baufreigabe für die Stufen 0, 1a, 1b, 2, 3, 4, 5 und 6 aus
+`docs/planning/28-live-tv/18-umsetzungsplan.md` erteilt und die Messungen der Stufe V ersatzlos gestrichen; sie sind
+kein Tor mehr. Die Stufen H, L, W und E haben keine Baufreigabe. Jede Live-Umwandlung läuft nur mit wirksamer Sperre;
+ohne Sperre gibt es nur den Direktweg (E-28-04 (b)). Alle Ausschlüsse oben bleiben.
