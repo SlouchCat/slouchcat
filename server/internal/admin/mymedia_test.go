@@ -31,8 +31,9 @@ func TestMyMedia(t *testing.T) {
 	}
 	lib := fmt.Sprintf("library:%d", c.f.LibraryID())
 	// The fixture's library comes after migration 00059 on an empty database: behind the last library,
-	// that is in front of Radio, Sammlungen and User-Empfehlungen (O-20).
-	if want := []string{lib, model.MyMediaRadio, model.MyMediaCollections, model.MyMediaPicks}; !slices.Equal(myMediaIDs(entries), want) {
+	// that is in front of Radio, Live-TV (migration 00090, behind Radio), Sammlungen and
+	// User-Empfehlungen (O-20).
+	if want := []string{lib, model.MyMediaRadio, model.MyMediaLiveTV, model.MyMediaCollections, model.MyMediaPicks}; !slices.Equal(myMediaIDs(entries), want) {
 		t.Fatalf("default order %v, want %v", myMediaIDs(entries), want)
 	}
 	var titles int
@@ -50,7 +51,7 @@ func TestMyMedia(t *testing.T) {
 		}
 	}
 
-	order := []string{model.MyMediaPicks, model.MyMediaRadio, lib, model.MyMediaCollections}
+	order := []string{model.MyMediaPicks, model.MyMediaRadio, model.MyMediaLiveTV, lib, model.MyMediaCollections}
 	in := make([]model.MyMediaSetting, 0, len(order))
 	for i, id := range order {
 		key := id
@@ -73,7 +74,7 @@ func TestMyMedia(t *testing.T) {
 			t.Errorf("entry %+v at %d", e, i)
 		}
 	}
-	if again, err := c.svc.MyMedia(c.ctx); err != nil || !slices.Equal(myMediaIDs(again), order) || !again[0].HideSidebar || !again[2].HideHome {
+	if again, err := c.svc.MyMedia(c.ctx); err != nil || !slices.Equal(myMediaIDs(again), order) || !again[0].HideSidebar || !again[3].HideHome {
 		t.Errorf("read back %+v (%v)", again, err)
 	}
 
@@ -111,24 +112,24 @@ func TestMyMediaNewLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Behind the last library (O-20, «hinter Bibliotheken»): before is the old library, radio,
-	// collections, picks.
-	if want := []string{myMediaIDs(before)[0], added, before[1].ID, before[2].ID, before[3].ID}; !slices.Equal(myMediaIDs(entries), want) {
+	// livetv, collections, picks.
+	if want := []string{myMediaIDs(before)[0], added, before[1].ID, before[2].ID, before[3].ID, before[4].ID}; !slices.Equal(myMediaIDs(entries), want) {
 		t.Fatalf("entries after a new library %v, want %v", myMediaIDs(entries), want)
 	}
 	if e := entries[1]; e.HideSidebar || e.HideHome || e.LibraryName != "Anime" || e.Count != 0 {
 		t.Errorf("new library %+v, want visible in both places, without titles", e)
 	}
 
-	// The page knew only the four entries from before: it moves radio to the front and hides picks in
-	// the side navigation (before: the library, radio, collections, picks).
-	in := []model.MyMediaSetting{before[1], before[0], before[2], before[3]}
-	in[3].HideSidebar = true
+	// The page knew only the five entries from before: it moves radio to the front and hides picks in
+	// the side navigation (before: the library, radio, livetv, collections, picks).
+	in := []model.MyMediaSetting{before[1], before[0], before[2], before[3], before[4]}
+	in[4].HideSidebar = true
 	out, err := c.svc.SetMyMedia(c.ctx, in)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The left-out new library keeps its place (index 1).
-	if want := []string{in[0].ID, added, in[1].ID, in[2].ID, in[3].ID}; !slices.Equal(myMediaIDs(out), want) {
+	if want := []string{in[0].ID, added, in[1].ID, in[2].ID, in[3].ID, in[4].ID}; !slices.Equal(myMediaIDs(out), want) {
 		t.Errorf("stored %v, want the left-out library at its place %v", myMediaIDs(out), want)
 	}
 	if e := out[1]; e.HideSidebar || e.HideHome || e.Position != 1 {
@@ -151,8 +152,8 @@ func TestMyMediaDeletingLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The fixture's library, Anime, radio, collections, picks.
-	if ids := myMediaIDs(before); len(ids) != 5 || ids[1] != gone {
+	// The fixture's library, Anime, radio, livetv, collections, picks.
+	if ids := myMediaIDs(before); len(ids) != 6 || ids[1] != gone {
 		t.Fatalf("entries %v, want Anime second", ids)
 	}
 	q := appq.New(c.f.DB.Write)
@@ -184,20 +185,20 @@ func TestMyMediaDeletingLibrary(t *testing.T) {
 		return out
 	}
 	// A page read before the mark still sends the entry: valid, it moves radio to the front.
-	stale := []model.MyMediaSetting{before[2], before[0], before[1], before[3], before[4]}
+	stale := []model.MyMediaSetting{before[2], before[0], before[1], before[3], before[4], before[5]}
 	stale[2].HideHome = true
 	out, err := c.svc.SetMyMedia(c.ctx, stale)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{before[2].ID, before[0].ID, before[3].ID, before[4].ID}; !slices.Equal(myMediaIDs(out), want) {
+	if want := []string{before[2].ID, before[0].ID, before[3].ID, before[4].ID, before[5].ID}; !slices.Equal(myMediaIDs(out), want) {
 		t.Errorf("answer %v, want without the library being deleted %v", myMediaIDs(out), want)
 	}
-	if want := []string{before[2].ID, before[0].ID, gone, before[3].ID, before[4].ID}; !slices.Equal(stored(), want) {
+	if want := []string{before[2].ID, before[0].ID, gone, before[3].ID, before[4].ID, before[5].ID}; !slices.Equal(stored(), want) {
 		t.Errorf("stored %v, want %v", stored(), want)
 	}
 	// A page read after the mark leaves it out: it keeps its place (index 2) and its flags.
-	fresh := []model.MyMediaSetting{before[0], before[2], before[3], before[4]}
+	fresh := []model.MyMediaSetting{before[0], before[2], before[3], before[4], before[5]}
 	out, err = c.svc.SetMyMedia(c.ctx, fresh)
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +206,7 @@ func TestMyMediaDeletingLibrary(t *testing.T) {
 	if want := myMediaIDs(fresh); !slices.Equal(myMediaIDs(out), want) {
 		t.Errorf("answer %v, want %v", myMediaIDs(out), want)
 	}
-	if want := []string{before[0].ID, before[2].ID, gone, before[3].ID, before[4].ID}; !slices.Equal(stored(), want) {
+	if want := []string{before[0].ID, before[2].ID, gone, before[3].ID, before[4].ID, before[5].ID}; !slices.Equal(stored(), want) {
 		t.Errorf("stored %v, want the left-out library at its place %v", stored(), want)
 	}
 
@@ -216,7 +217,7 @@ func TestMyMediaDeletingLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{before[0].ID, before[2].ID, gone, before[3].ID, before[4].ID}; !slices.Equal(myMediaIDs(back), want) {
+	if want := []string{before[0].ID, before[2].ID, gone, before[3].ID, before[4].ID, before[5].ID}; !slices.Equal(myMediaIDs(back), want) {
 		t.Fatalf("entries after undoing %v, want %v", myMediaIDs(back), want)
 	}
 	if e := back[2]; e.Position != 2 || !e.HideHome || e.HideSidebar || e.LibraryName != "Anime" {

@@ -1099,10 +1099,12 @@ const (
 var HomeRowKeys = []string{RowSpotlight, RowPicks, RowContinue, RowRecent, RowReleased, RowWatchlist, RowCollections, RowGenres,
 	RowLibraries, RowLibrary, RowRadio, RowWishes}
 
-// Keys of the entries of «Meine Medien» (concept 21 P-11, table my_media).
+// Keys of the entries of «Meine Medien» (concept 21 P-11, table my_media; livetv concept 28,
+// migration 00090).
 const (
 	MyMediaLibrary     = "library"
 	MyMediaRadio       = "radio"
+	MyMediaLiveTV      = "livetv"
 	MyMediaCollections = "collections"
 	MyMediaPicks       = "picks"
 )

@@ -71,3 +71,17 @@ sql:
         package: wishq
         out: internal/store/wishq
         emit_empty_slices: true
+
+  # Live TV (package store/liveq, concept 28, 07-datenmodell.md 1.2): sources, channels, sessions,
+  # favourites, watch time, diagnosis and the settings. Importing it is allowed only below
+  # internal/live (depguard rule "liveq"); no live query touches items, media_files or tracks
+  # (CLAUDE.md rule 2, checked by itemsaccess, which confines store/liveq). Viewer queries on
+  # channels read the view live_visible_channels, never the table.
+  - engine: sqlite
+    schema: migrations
+    queries: queries/live
+    gen:
+      go:
+        package: liveq
+        out: internal/store/liveq
+        emit_empty_slices: true

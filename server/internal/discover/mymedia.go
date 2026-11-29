@@ -12,7 +12,9 @@ import (
 // «Meine Medien» (concept 21 P-9, P-11): one stored order of libraries, radio, collections and
 // picks (table my_media) for the side navigation's group and the tiles of the start page row
 // libraries, each place with its own hiding (O-21). Hiding only takes the entry out of that place;
-// what a profile sees of a library stays the visibility layer's.
+// what a profile sees of a library stays the visibility layer's. The entry livetv (concept 28,
+// migration 00090) is shown only with the effective right «Live-TV» (rule 12); this package does not
+// read the right, so it leaves the entry out in both places.
 
 // MyMedia returns the side navigation's group «Meine Medien» for the profile (listMyMedia): the
 // stored order without the entries hidden in the side navigation, a library only while the profile
@@ -34,7 +36,7 @@ func (s *Service) MyMedia(ctx context.Context, profile model.Profile) ([]model.M
 	}
 	out := make([]model.MyMediaEntry, 0, len(entries))
 	for _, e := range entries {
-		if e.HideSidebar == 1 {
+		if e.HideSidebar == 1 || e.Key == model.MyMediaLiveTV {
 			continue
 		}
 		entry := model.MyMediaEntry{ID: e.ID, Key: e.Key}
@@ -71,7 +73,7 @@ func (s *Service) mediaTiles(ctx context.Context, profile model.Profile) ([]mode
 	shown := make([]appq.ListMyMediaRow, 0, len(entries))
 	libraries := false
 	for _, e := range entries {
-		if e.HideHome == 0 {
+		if e.HideHome == 0 && e.Key != model.MyMediaLiveTV {
 			shown = append(shown, e)
 			libraries = libraries || e.Key == model.MyMediaLibrary
 		}
