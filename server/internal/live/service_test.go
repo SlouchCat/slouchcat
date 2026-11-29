@@ -343,3 +343,50 @@ func TestHeldNeverFreed(t *testing.T) {
 		}
 	}
 }
+
+// TestRestingEscalation is the memory part of AK-L-336: precautionary reception of a source rests
+// 30 minutes after a pattern, 6 hours when it comes again after the period, then 24 hours; it
+// starts again at 30 minutes after 7 days without a pattern or a change of the source, and
+// pattern B also starts single-stream operation for the period.
+func TestRestingEscalation(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	s := New(Options{Resolver: newFakeRes(), Now: func() time.Time { return now }})
+	st := &stream{s: s, channelID: 1}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	src := s.sourceLocked(1)
+	want := func(d time.Duration, single bool) {
+		t.Helper()
+		if got := src.restingUntil.Sub(now); got != d {
+			t.Fatalf("resting %v, want %v", got, d)
+		}
+		if src.single(now) != single {
+			t.Fatalf("single-stream operation %v, want %v", src.single(now), single)
+		}
+	}
+	s.markPatternLocked(src, st, patternRejection, now)
+	want(30*time.Minute, false)
+	s.markPatternLocked(src, st, patternRejection, now.Add(time.Minute)) // within the period
+	if src.patterns != 1 {
+		t.Fatal("escalated within the period")
+	}
+	now = now.Add(31 * time.Minute)
+	s.markPatternLocked(src, st, patternDisplacement, now)
+	want(6*time.Hour, true)
+	now = now.Add(7 * time.Hour)
+	s.markPatternLocked(src, st, patternDisplacement, now)
+	want(24*time.Hour, true)
+	now = now.Add(25 * time.Hour)
+	s.markPatternLocked(src, st, patternRejection, now)
+	want(24*time.Hour, false)
+	now = now.Add(8 * 24 * time.Hour)
+	s.markPatternLocked(src, st, patternRejection, now)
+	want(30*time.Minute, false)
+	s.markPatternLocked(src, st, patternDisplacement, now.Add(time.Hour))
+	src.resetLearnedLocked() // the administrator changed the source
+	if src.runtime(now) != nil || src.patterns != 0 {
+		t.Fatal("a change of the source did not reset what was learned")
+	}
+	s.markPatternLocked(src, st, patternRejection, now)
+	want(30*time.Minute, false)
+}
