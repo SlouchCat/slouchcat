@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -184,6 +185,10 @@ func serve(cfg config.Config) int {
 		return 2
 	}
 	log.Info("starting slouchcat", "version", version, "config", cfg)
+	if limit, from := goMemoryLimit(os.Getenv, os.ReadFile); limit > 0 {
+		debug.SetMemoryLimit(limit) // memlimit.go: half of the container's limit, when GOMEMLIMIT is unset
+		log.Info("go memory limit set", "bytes", limit, "container_limit_from", from)
+	}
 	// Before anything opens the database, records a start for the updater or touches the queue: a
 	// copy carries its marker and must not run outside sandbox mode (concept 29 section 8).
 	if !checkSandbox(cfg, log) {
