@@ -32,9 +32,6 @@ UPDATE OR IGNORE live_recent_channels SET channel_id = @to_channel WHERE channel
 INSERT OR IGNORE INTO live_group_channels (group_id, channel_id, origin)
 SELECT g.group_id, @to_channel, g.origin FROM live_group_channels g WHERE g.channel_id = @from_channel;
 
--- name: DropLiveMergedGroups :exec
-DELETE FROM live_group_channels WHERE channel_id = @channel_id;
-
 -- name: SetLiveChannelMergedInto :exec
 -- Only information for the diagnosis (07 10.4); the CHECK of the table needs the tombstone first.
 UPDATE live_channels SET merged_into = @merged_into WHERE id = @id AND deleted_at IS NOT NULL;

@@ -702,11 +702,11 @@ func shiftParam(m *int) sql.NullInt64 {
 }
 
 // tombstone deletes a channel (07 10.4): favourites, recently watched, categories, locks, group
-// memberships and source entries go, the row stays with deleted_at.
+// memberships, dismissed duplicate pairs and source entries go, the row stays with deleted_at.
 func (s *Service) tombstone(ctx context.Context, q *liveq.Queries, channelID, now int64) error {
 	for _, del := range []func(context.Context, int64) error{
 		q.DeleteLiveChannelFavorites, q.DeleteLiveChannelRecent, q.DeleteLiveChannelCategories,
-		q.DeleteLiveChannelLocks, q.DeleteLiveChannelGroups, q.DeleteLiveChannelStreams,
+		q.DeleteLiveChannelLocks, q.DeleteLiveChannelGroups, q.DeleteLiveChannelDismissals, q.DeleteLiveChannelStreams,
 	} {
 		if err := del(ctx, channelID); err != nil {
 			return fmt.Errorf("delete live channel data: %w", err)

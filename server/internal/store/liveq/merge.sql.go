@@ -27,15 +27,6 @@ func (q *Queries) AddLiveSplitSourceGroup(ctx context.Context, arg AddLiveSplitS
 	return err
 }
 
-const dropLiveMergedGroups = `-- name: DropLiveMergedGroups :exec
-DELETE FROM live_group_channels WHERE channel_id = ?1
-`
-
-func (q *Queries) DropLiveMergedGroups(ctx context.Context, channelID int64) error {
-	_, err := q.db.ExecContext(ctx, dropLiveMergedGroups, channelID)
-	return err
-}
-
 const getLiveSplitStream = `-- name: GetLiveSplitStream :one
 SELECT id, channel_id, source_id, name_in_source, group_in_source, logo_url_enc, missing_since
 FROM live_channel_streams WHERE id = ?1 AND channel_id = ?2

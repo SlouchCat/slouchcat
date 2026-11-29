@@ -163,6 +163,50 @@ func seconds(v float64) time.Duration { return time.Duration(v * float64(time.Se
 func (s *Service) Watch(cat *catalog.Service) {
 	cat.OnSourceChange(func(c catalog.SourceChange) { s.SourceChanged(c.SourceID, c.RulesRev, c.Removed) })
 	cat.OnChannelChange(func(c catalog.ChannelChange) { s.ChannelChanged(c.ChannelID, c.Enabled && !c.Deleted) })
+	cat.OnReceiverEnd(s.ReceiverEnded)
 }
 
-var _ catalog.Running = (*Service)(nil)
+// ReceiverEnded is told by the catalogue after a merge or a split (stage 1b, interpretation B-9):
+// a channel never keeps a receiver on a source entry that belongs to another channel now (T-2).
+// The receiver of a channel merged into another one ends at once with every hold on it («Sender
+// nicht verfügbar»); after a split the receiver of the old channel ends only while it runs on the
+// split entry and connects again at once with its next entry, its holds stay.
+func (s *Service) ReceiverEnded(e catalog.ReceiverEnd) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.streams[e.ChannelID]
+	if st == nil || st.ending {
+		return
+	}
+	if e.StreamID == 0 {
+		st.hidden = true
+		s.event(st, "merged", "", nil)
+		s.endLocked(st, &StreamError{Code: CodeUnavailable}, "merged")
+		return
+	}
+	if st.cur.StreamID != e.StreamID {
+		return
+	}
+	s.event(st, "split", "", nil)
+	st.resetLadder = true
+	if st.connCancel != nil {
+		st.connCancel(errKick)
+	}
+	st.poke()
+}
+
+// StreamViewers counts the viewer holds on the receiver of the channel while it runs on the source
+// entry streamID (catalog.StreamRunning: the confirmation of a split).
+func (s *Service) StreamViewers(channelID, streamID int64) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st := s.streams[channelID]; st != nil && !st.ending && st.cur.StreamID == streamID {
+		return len(st.holds)
+	}
+	return 0
+}
+
+var (
+	_ catalog.Running       = (*Service)(nil)
+	_ catalog.StreamRunning = (*Service)(nil)
+)

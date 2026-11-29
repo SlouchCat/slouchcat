@@ -121,6 +121,7 @@ type Service struct {
 	mu        sync.Mutex
 	sourceFns []func(SourceChange)
 	chanFns   []func(ChannelChange)
+	endFns    []func(ReceiverEnd) // merge and split (merge.go)
 	progress  map[int64]model.LiveProgress
 	lastTest  time.Time
 	testing   bool
