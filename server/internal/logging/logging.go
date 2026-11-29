@@ -83,7 +83,7 @@ var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorizatio
 	"voucher", "pickup", "pickupsecret", "pickuphash", "pairid", "meetingpoint", "meetingpointid", "packet",
 	"sealedtoken", "fcmtoken",
 	"cookie", "setcookie", "username", "sourceurl", "streamurl", "epgurl", "playlisturl", "manifesturl",
-	"segmenturl", "keyurl", "sourceheaders", "headers", "xtreamuser"}
+	"segmenturl", "keyurl", "sourceheaders", "headers", "xtreamuser", "cookies"}
 
 // sensitiveQuery matches the value of the query parameters api_key, apikey, key (YouTube Data API),
 // st (stream token), dt (download token, M5), rt (radio listen token, concept 16) and the credentials of private podcast feeds and their
@@ -162,8 +162,10 @@ var webhookPath = regexp.MustCompile(`(?i)(/webhooks/)[A-Za-z0-9_-]{16,}`)
 // URL of every bot request carries it.
 var botPath = regexp.MustCompile(`(?i)(/bot)[0-9]+:[A-Za-z0-9_-]+`)
 
-// userInfo matches the user part of a URL, scheme://user:pass@host (concept 28, 12 5.4).
-var userInfo = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
+// userInfo matches the user part of a URL, scheme://user:pass@host (concept 28, 12 5.4). It runs to
+// the last '@' before the path, query or fragment: IPTV passwords often hold a raw '@'
+// (http://u:p@ss@host/), and the part after the first one is still the password.
+var userInfo = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/?#\s]*@`)
 
 // xtreamPath matches user and password in the stream paths of an Xtream source,
 // /live|movie|series|timeshift/<user>/<pass>/… (12 5.4). Unlike the pattern of 12 5.4 it only
@@ -174,7 +176,10 @@ var userInfo = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
 var xtreamPath = regexp.MustCompile(`(?i)(://[^/\s"']+|^|[\s"'=(])/(live|movie|series|timeshift)/[^/\s]+/[^/\s]+/`)
 
 // xtreamShort matches the short form of an Xtream stream address, host/<user>/<pass>/<id>[.ts|.m3u8],
-// only in values recognised as an address (after scheme://host).
+// only in values recognised as an address (after scheme://host). M3U lists carry it without an
+// extension too, so the extension is optional; the price is known and accepted (12 5.4: rather
+// too much): an API address of the same shape, TMDB's /3/movie/550 or TVDB's /v4/series/81189,
+// loses its first two segments in a log line.
 var xtreamShort = regexp.MustCompile(`(?i)(://[^/\s]+)/[^/\s]+/[^/\s]+/(\d+)(\.(ts|m3u8))?\b`)
 
 // RedactString masks the values of secret query parameters and the secrets that travel in a URL
@@ -204,10 +209,27 @@ func RedactString(s string) string {
 		strings.Contains(lower, "/timeshift/") {
 		s = xtreamPath.ReplaceAllString(s, "${1}/${2}/"+Redacted+"/"+Redacted+"/")
 	}
-	if !strings.Contains(s, "=") {
+	if strings.Contains(s, "=") {
+		s = sensitiveQuery.ReplaceAllString(s, "${1}"+Redacted)
+	}
+	return redactEncoded(s)
+}
+
+// redactEncoded covers an address nested in another one, percent-encoded
+// (?url=http%3A%2F%2Fh%2Fget.php%3Fusername%3Dx or a user part with %40): the patterns run once
+// more on the decoded text, and if that hides anything, the log gets the decoded, redacted text.
+func redactEncoded(s string) string {
+	if !strings.Contains(s, "%") {
 		return s
 	}
-	return sensitiveQuery.ReplaceAllString(s, "${1}"+Redacted)
+	decoded, err := url.QueryUnescape(s)
+	if err != nil || decoded == s {
+		return s
+	}
+	if redacted := RedactString(decoded); redacted != decoded {
+		return redacted
+	}
+	return s
 }
 
 func redactAttr(a slog.Attr) slog.Attr {

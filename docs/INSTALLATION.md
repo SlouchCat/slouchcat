@@ -115,6 +115,10 @@ Geht etwas schief, zeigt `docker compose logs slouchcat` den Grund.
 `compose.yaml` startet den Container gehärtet: ohne Sonderrechte (`cap_drop: ALL`,
 `no-new-privileges`), mit einer Obergrenze für Prozesse (`pids_limit`) und genug offenen Dateien
 (`ulimits`). Du musst dafür nichts einstellen; auch die Dateien für den Grafikchip laufen so.
+Ausnahme: Hast du `PUID=0` gesetzt (Container als root), fehlt root jetzt das Recht, fremde
+Dateien trotz fehlender Berechtigung zu lesen. Gehören Medien oder `config` einem anderen Benutzer
+und sind sie nicht für alle lesbar, findet Slouchcat sie nach dem Update nicht mehr. Dann `PUID` und
+`PGID` auf den Besitzer der Ordner setzen.
 
 ### Mit Grafikchip
 

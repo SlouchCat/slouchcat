@@ -156,9 +156,12 @@ linters:
         # Concept 28 (architecture 10.8, security 6.3 point 4, A-11): replacing or spawning a
         # process by system call is the contained launcher of live ffmpeg in internal/transcode,
         # and nowhere else. The exclusion for internal/transcode below covers it.
-        - pattern: ^(syscall|unix)\.(Exec|ForkExec)$
+        - pattern: ^(syscall|unix)\.(Exec|ForkExec|StartProcess)$
           pkg: ^(syscall|golang\.org/x/sys/unix)$
           msg: processes are replaced or spawned by system call only in internal/transcode (contained launcher of live ffmpeg, concept 28 A-11, CLAUDE.md rule 3)
+        - pattern: ^(syscall|unix)\.SYS_EXECVE(AT)?$
+          pkg: ^(syscall|golang\.org/x/sys/unix)$
+          msg: no raw execve outside internal/transcode (contained launcher of live ffmpeg, concept 28 A-11, CLAUDE.md rule 3)
         - pattern: ^os\.StartProcess$
           pkg: ^os$
           msg: processes are started only through internal/transcode with exec.CommandContext (concept 28 A-11, CLAUDE.md rule 3)

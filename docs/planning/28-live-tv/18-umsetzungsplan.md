@@ -67,7 +67,7 @@ grün, die Messungen der Stufe liegen vor, und du hast die Prüfliste auf der Te
   Baufreigabe (Abschnitt 2.2) und während des Baus (`17` Abschnitt 8.2) sind kein Tor mehr, Abweichung vom Plan auf dein Wort. Die
   **Stufen H, L, W und E haben keine Baufreigabe**; für sie gilt Regel 11 «nichts vorziehen». Frage 37 steht im Entscheidungsprotokoll mit
   drei Nachträgen (Antworten, Konzeptfreigabe, Baufreigabe); Regel 11, Spec «Non-Goals», Plan, Vision, `HANDOVER.md` und
-  `CURRENT_STATUS.md` sind darauf nachgeführt. ADR 0046 steht auf «vorgeschlagen» und wird mit Planschritt 0.3 «angenommen».
+  `CURRENT_STATUS.md` sind darauf nachgeführt. ADR 0046 ist seit Planschritt 0.3 «angenommen» (29. November 2026).
 - **Zwei Begriffe, sauber getrennt:**
   - **«Konzept freigegeben»** heisst: Du nimmst das Konzept an. Das wird als Nachtrag zu Frage 37 eingetragen.
     Es erlaubt noch keine Zeile Code.
