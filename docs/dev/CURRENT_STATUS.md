@@ -1,6 +1,6 @@
 # Aktueller Stand
 
-## Konzept 28 «Live-TV»: Konzept freigegeben, nichts gebaut (29. November 2026, Zweig `claude/konzept-live-tv`)
+## Konzept 28 «Live-TV»: Konzept freigegeben, nichts gebaut (29. November 2026, PR #242)
 
 Marcos Auftrag vom 28. November 2026: Live-TV wird ein eigener Funktionsbereich (Internetfernsehen aus
 IPTV-Quellen mit Programmzeitschrift, persönlichem Timeshift und Aufnahmen; 21 Grundsatzentscheide LTV-001 bis
@@ -35,8 +35,10 @@ Bis zur Baufreigabe gilt für Live-TV dasselbe wie für ein Nicht-Ziel.
   kein Inhalt (`docs/planning/28-live-tv/21-aenderungen-an-dokumenten.md` Abschnitt 7). Eine Baufreigabe ist das
   nicht, für keine Stufe.
 - **Nächster Schritt:** die Baufreigabe je Stufe durch Marco, als eigener Schritt. Vorher müssen die Messungen
-  vor der Baufreigabe der Stufe vorliegen (`18-umsetzungsplan.md` Abschnitt 2.2, für Stufe 0 und 1a). Pull
-  Request #242 ist offen; gemergt wird auf Marcos Wort.
+  vor der Baufreigabe der Stufe vorliegen (`18-umsetzungsplan.md` Abschnitt 2.2, für Stufe 0 und 1a).
+- **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
+  («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
+  kein Vertrag, kein Release.
 
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
 
