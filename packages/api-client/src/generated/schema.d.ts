@@ -9611,16 +9611,7 @@ export interface components {
              * @enum {string}
              */
             source: "file" | "feed";
-            /**
-             * @description Since contract 1.46.0, `kind` live only: the channel. A live session has no title: `itemId` and
-             *     `mediaFileId` carry the live session id, `itemTitle` the channel name, `source` is `feed`.
-             */
-            liveChannel?: {
-                /** Format: int64 */
-                id: number;
-                name: string;
-                number?: number;
-            };
+            liveChannel?: components["schemas"]["AdminStreamLiveChannel"];
         };
         /**
          * @description Since contract 1.23.0. What a stream plays (concept 18, 17.4); since contract 1.46.0 `live`, a
@@ -15373,15 +15364,7 @@ export interface components {
             };
             /** @description «Braucht Aufmerksamkeit», newest first. */
             attention: components["schemas"]["LiveAttention"][];
-            /** @description Values the server cannot read are absent (E-28-19 (A)). */
-            resources?: {
-                cpuPct?: number;
-                gpuPct?: number;
-                /** Format: int64 */
-                ramBytes?: number;
-                /** Format: int64 */
-                ringBytes?: number;
-            };
+            resources?: components["schemas"]["LiveResources"];
             setup: {
                 hasSource: boolean;
                 hasChannels: boolean;
@@ -15420,18 +15403,8 @@ export interface components {
         LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace";
         /** @description Stored parameters of a stream (LA-06 «Technik»). */
         LiveStreamParams: {
-            video?: {
-                codec?: string;
-                width?: number;
-                height?: number;
-                fps?: number;
-                interlaced?: boolean;
-            };
-            audio?: {
-                codec?: string;
-                channels?: number;
-                language?: string;
-            }[];
+            video?: components["schemas"]["LiveVideoParams"];
+            audio?: components["schemas"]["LiveAudioParams"][];
             subtitles?: string[];
             bitrateKbps?: number;
             /** @description Duration of the source segments of an HLS stream. */
@@ -15450,27 +15423,15 @@ export interface components {
             channelId: number;
             channelName?: string;
             number?: number;
-            source?: {
-                sourceName?: string;
-                rank?: number;
-                /** @description Scheme, host and port only (T-28). */
-                site?: string;
-            };
+            source?: components["schemas"]["LiveIngestSource"];
             state: components["schemas"]["LiveIngestState"];
-            attempt?: {
-                n: number;
-                of: number;
-            };
+            attempt?: components["schemas"]["LiveIngestAttempt"];
             reasons: components["schemas"]["LiveHoldReason"][];
             /** Format: int64 */
             since: number;
             viewers: number;
             params?: components["schemas"]["LiveStreamParams"];
-            transcodes?: {
-                direct?: number;
-                transcoded?: number;
-                hardware?: string;
-            };
+            transcodes?: components["schemas"]["LiveIngestTranscodes"];
             /** Format: int64 */
             ringBytes?: number;
             /** @description Stable code of the last error, translated by the client. */
@@ -15482,62 +15443,20 @@ export interface components {
          *     (E-28-69 (a), 04 5.3).
          */
         LiveSourceRuntime: {
-            /** @description «Vorsorglicher Empfang ruht»; 30 min, on repetition 6 h, then 24 h. */
-            precautionResting?: {
-                /** Format: int64 */
-                since?: number;
-                /** Format: int64 */
-                until?: number;
-                /**
-                 * @description A = rejection, B = displacement.
-                 * @enum {string}
-                 */
-                pattern?: "rejection" | "displacement";
-            };
-            /** @description «Ein-Strom-Betrieb» after pattern B; the server opens no second connection to this source. */
-            singleStream?: {
-                /** Format: int64 */
-                since?: number;
-                /** Format: int64 */
-                until?: number;
-            };
+            precautionResting?: components["schemas"]["LivePrecautionResting"];
+            singleStream?: components["schemas"]["LiveSingleStream"];
         };
         LiveDiagnostics: {
             /** @description Channels disturbed right now. */
-            now: {
-                /** Format: int64 */
-                channelId: number;
-                name: string;
-                /** @enum {string} */
-                kind: "unreachable" | "no_audio" | "reconnecting";
-                /** Format: int64 */
-                since: number;
-                /** Format: int64 */
-                nextAttempt?: number;
-            }[];
-            sources: {
-                /** Format: int64 */
-                sourceId: number;
-                name: string;
-                accessState: components["schemas"]["LiveAccessState"];
-                /** Format: int64 */
-                accessRetryAt?: number;
-                runtime?: components["schemas"]["LiveSourceRuntime"];
-            }[];
+            now: components["schemas"]["LiveDisturbance"][];
+            sources: components["schemas"]["LiveSourceDiagnosis"][];
             days7: {
                 outages: number;
                 reconnects: number;
                 /** @description Outages per hour, 7 rows (oldest day first) of 24 hours. */
                 heat: number[][];
             };
-            perChannel: {
-                /** Format: int64 */
-                channelId: number;
-                name: string;
-                outages7d: number;
-                reconnects7d: number;
-                lastError?: string;
-            }[];
+            perChannel: components["schemas"]["LiveChannelDiagnosis"][];
         };
         LiveEvent: {
             /** Format: int64 */
@@ -15609,20 +15528,13 @@ export interface components {
             importError?: string;
             /** Format: int64 */
             lastImportAt?: number;
-            /** @description While an import runs (job progress). */
-            progress?: {
-                done: number;
-                total: number;
-            };
+            progress?: components["schemas"]["LiveProgress"];
             accessState: components["schemas"]["LiveAccessState"];
             /** Format: int64 */
             accessRetryAt?: number;
             /** @description The list points to hosts outside the origins; their secrets are not sent there. */
             hostMismatch?: boolean;
-            /** @description The number for the confirmation before removing or changing the source; all receivers of the source end within 5 s. */
-            running?: {
-                viewers: number;
-            };
+            running?: components["schemas"]["LiveRunning"];
             runtime?: components["schemas"]["LiveSourceRuntime"];
             /** @description `orphans` = channels without another source (the question of LA-02, S-6). */
             counts: {
@@ -15691,15 +15603,8 @@ export interface components {
              */
             error?: "auth_rejected" | "unreachable" | "timeout" | "not_a_playlist" | "too_large" | "drm" | "local_not_allowed" | "hls_manifest_not_list" | "unsupported_scheme";
             errorLine?: number;
-            playlist?: {
-                entries?: number;
-                groups?: number;
-                withLogo?: number;
-            };
-            xtream?: {
-                liveChannels?: number;
-                categories?: number;
-            };
+            playlist?: components["schemas"]["LivePlaylistSummary"];
+            xtream?: components["schemas"]["LiveXtreamSummary"];
             stream?: components["schemas"]["LiveStreamTest"];
             /**
              * Format: int64
@@ -15832,10 +15737,7 @@ export interface components {
              * @description «deaktiviert seit»; playback on it ends at the latest 12 h later (T-29).
              */
             disabledAt?: number;
-            /** @description What «sofort beenden» would end (T-29); numbers only. */
-            running?: {
-                viewers: number;
-            };
+            running?: components["schemas"]["LiveRunning"];
             /** @description «nur mit Umwandlung abspielbar», «lange Bildgruppen» (04 10.8). */
             playability?: ("transcode_only" | "long_gop")[];
             status: components["schemas"]["AdminLiveChannelStatus"];
@@ -15849,14 +15751,8 @@ export interface components {
             locks: components["schemas"]["AdminLiveChannelLock"][];
             streams: components["schemas"]["AdminLiveStream"][];
             technical?: components["schemas"]["LiveStreamParams"];
-            availability?: {
-                outages7d?: number;
-                reconnects7d?: number;
-            };
-            /** @description Numbers only, no profiles; also the numbers of the delete question (S-5). */
-            usage?: {
-                favorites: number;
-            };
+            availability?: components["schemas"]["LiveAvailability"];
+            usage?: components["schemas"]["LiveChannelUsage"];
         };
         /**
          * @description Partial update; only sent fields change, and a set field locks itself against the import.
@@ -15930,6 +15826,129 @@ export interface components {
                 alertAfterMinutes?: 5 | 10 | 15 | 30 | 60;
                 alertUsedOnly?: boolean;
             };
+        };
+        LiveDisturbance: {
+            /** Format: int64 */
+            channelId: number;
+            name: string;
+            /** @enum {string} */
+            kind: "unreachable" | "no_audio" | "reconnecting";
+            /** Format: int64 */
+            since: number;
+            /** Format: int64 */
+            nextAttempt?: number;
+        };
+        LiveSourceDiagnosis: {
+            /** Format: int64 */
+            sourceId: number;
+            name: string;
+            accessState: components["schemas"]["LiveAccessState"];
+            /** Format: int64 */
+            accessRetryAt?: number;
+            runtime?: components["schemas"]["LiveSourceRuntime"];
+        };
+        LiveChannelDiagnosis: {
+            /** Format: int64 */
+            channelId: number;
+            name: string;
+            outages7d: number;
+            reconnects7d: number;
+            lastError?: string;
+        };
+        LiveVideoParams: {
+            codec?: string;
+            width?: number;
+            height?: number;
+            fps?: number;
+            interlaced?: boolean;
+        };
+        LiveAudioParams: {
+            codec?: string;
+            channels?: number;
+            language?: string;
+        };
+        LiveIngestSource: {
+            sourceName?: string;
+            rank?: number;
+            /** @description Scheme, host and port only (T-28). */
+            site?: string;
+        };
+        LiveIngestAttempt: {
+            n: number;
+            of: number;
+        };
+        LiveIngestTranscodes: {
+            direct?: number;
+            transcoded?: number;
+            hardware?: string;
+        };
+        /** @description While an import runs (job progress). */
+        LiveProgress: {
+            done: number;
+            total: number;
+        };
+        /**
+         * @description What runs on a source or a channel, numbers only: the number for the confirmation before removing
+         *     or changing a source (all its receivers end within 5 s) or before «sofort beenden» (T-29).
+         */
+        LiveRunning: {
+            viewers: number;
+        };
+        /** @description «Vorsorglicher Empfang ruht»; 30 min, on repetition 6 h, then 24 h. */
+        LivePrecautionResting: {
+            /** Format: int64 */
+            since?: number;
+            /** Format: int64 */
+            until?: number;
+            /**
+             * @description A = rejection, B = displacement.
+             * @enum {string}
+             */
+            pattern?: "rejection" | "displacement";
+        };
+        /** @description «Ein-Strom-Betrieb» after pattern B; the server opens no second connection to this source. */
+        LiveSingleStream: {
+            /** Format: int64 */
+            since?: number;
+            /** Format: int64 */
+            until?: number;
+        };
+        LivePlaylistSummary: {
+            entries?: number;
+            groups?: number;
+            withLogo?: number;
+        };
+        LiveXtreamSummary: {
+            liveChannels?: number;
+            categories?: number;
+        };
+        /** @description Values the server cannot read are absent (E-28-19 (A)). */
+        LiveResources: {
+            cpuPct?: number;
+            gpuPct?: number;
+            /** Format: int64 */
+            ramBytes?: number;
+            /** Format: int64 */
+            ringBytes?: number;
+        };
+        LiveAvailability: {
+            outages7d?: number;
+            reconnects7d?: number;
+        };
+        /** @description Numbers only, no profiles; also the numbers of the delete question (S-5). */
+        LiveChannelUsage: {
+            favorites: number;
+        };
+        /**
+         * @description Since contract 1.46.0, `AdminStream.kind` live only: the channel. A live session has no title:
+         *     `itemId` and `mediaFileId` carry the live session id, `itemTitle` the channel name, `source` is
+         *     `feed`.
+         */
+        AdminStreamLiveChannel: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            number?: number;
         };
     };
     responses: {
@@ -29455,6 +29474,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["LivePlayNotFound"];
+            426: components["responses"]["AppTooOld"];
         };
     };
     getLivePlayMedia: {
@@ -29484,6 +29504,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["LivePlayNotFound"];
+            426: components["responses"]["AppTooOld"];
         };
     };
     getLivePlaySegment: {
@@ -29526,6 +29547,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["LivePlayNotFound"];
+            426: components["responses"]["AppTooOld"];
         };
     };
     getLiveOverview: {
