@@ -15,11 +15,13 @@ import (
 // noPacketsKeep is how long a channel keeps the hint multicast_no_packets without a new attempt.
 const noPacketsKeep = 24 * time.Hour
 
-// noPacketMark is a channel whose multicast group sent nothing within deadline 1 of an attempt.
+// noPacketMark is a channel whose multicast group sent nothing within deadline 1 of an attempt:
+// since the first such attempt, last the latest one (C10 of the review of stage H: the hint
+// expires noPacketsKeep after the last attempt, not after the first).
 type noPacketMark struct {
 	sourceID            int64
 	channel, sourceName string
-	since               time.Time
+	since, last         time.Time
 }
 
 // udpStatser is the UDP receiver (ingest.UDPReceiver) as the stream management reads it.
@@ -45,19 +47,21 @@ func (s *Service) noteUDPLocked(st *stream, e Entry, group bool, stats ingest.UD
 		if !ok || m.sourceID != e.SourceID {
 			m = noPacketMark{sourceID: e.SourceID, channel: st.ch.Name, sourceName: e.SourceName, since: now}
 		}
+		m.last = now
 		s.noPackets[st.channelID] = m
 	}
 }
 
 // NoPackets returns the hints multicast_no_packets of the attention list (LA-01), oldest first;
-// hints older than noPacketsKeep go.
+// hints whose last attempt is older than noPacketsKeep go. A channel that is deleted or disabled
+// loses its hint at once (ChannelChanged).
 func (s *Service) NoPackets() []model.LiveAttention {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	out := make([]model.LiveAttention, 0, len(s.noPackets))
 	for ch, m := range s.noPackets {
-		if now.Sub(m.since) > noPacketsKeep {
+		if now.Sub(m.last) > noPacketsKeep {
 			delete(s.noPackets, ch)
 			continue
 		}

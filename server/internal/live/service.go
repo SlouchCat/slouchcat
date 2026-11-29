@@ -538,10 +538,14 @@ func (s *Service) SourceChanged(sourceID, rulesRev int64, removed bool) {
 
 // ChannelChanged is told by the catalogue after a channel was enabled, disabled or deleted. A
 // channel that is not visible takes no new holder, its stream in grace ends at once, and when its
-// last hold goes the stream ends without grace; nothing with a viewer ends (T-29).
+// last hold goes the stream ends without grace; nothing with a viewer ends (T-29). It loses its
+// hint multicast_no_packets: it makes no attempt any more.
 func (s *Service) ChannelChanged(channelID int64, visible bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !visible {
+		delete(s.noPackets, channelID)
+	}
 	st := s.streams[channelID]
 	if st == nil || st.ending {
 		return
