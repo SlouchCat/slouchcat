@@ -118,7 +118,9 @@ cd /mnt/Nerdcloud/NerdcloudDaten/06_KI/01_Slouchcat && git fetch origin && W=/tm
   Historie). Voraussetzung ist `docker-buildx-plugin` auf dem CT; ohne das bricht der alte Builder
   mit `failed to parse platform : ""` ab. Schreibend per SSH geht nur über das Terminal-Panel.
 - **Release:** der Tag `vX.Y.Z` löst `.github/workflows/release.yml` aus (Image auf ghcr.io,
-  `manifest.json` für die Update-Prüfung). Die Beschriftung des annotierten Tags ist der Text der
+  `manifest.json` für die Update-Prüfung). Seit Konzept 29 Stufe 3 ist ein Tag ein **Kandidat**:
+  Vorabversion ohne «latest» und ohne `:latest`; «latest» setzt nur der Freigabe-Lauf
+  `promote.yml` (Ablauf unten). Die Beschriftung des annotierten Tags ist der Text der
   Release-Notes, die erste Zeile («Slouchcat X.Y.Z») fällt als Betreff weg. Regel: **jede Anhebung
   von `info.version` in `api/openapi.yaml` wird beim Merge getaggt**, sonst zeigen die
   Versionsstellen in `deploy/` und der Update-Hinweis auf einen Stand, den es nicht gibt. Vorher die
@@ -126,7 +128,9 @@ cd /mnt/Nerdcloud/NerdcloudDaten/06_KI/01_Slouchcat && git fetch origin && W=/tm
   mit dem Standard-Tag des Updaters, dieser Abschnitt). `deploy/README.md` und `docs/INSTALLATION.md`
   tragen seit Konzept 29 Stufe 1 keine Fassung mehr: Sie holen `compose*.yaml`, `Caddyfile` und
   `env.example` (die Vorlage der `.env`) von «latest», und der Release-Lauf hängt diese Dateien an.
-  Den Tag pusht Marco selbst (der Auto-Modus einer Session legt keine öffentliche Oberfläche an).
+  Tag und Freigabe-Lauf nur auf Marcos ausdrückliches Wort für dieses Release, oder durch Marco
+  selbst (Entscheid F-1 von Konzept 29; der Auto-Modus einer Session legt keine öffentliche
+  Oberfläche ohne dieses Wort an).
 - **Übersetzungen nachziehen, vor jedem Release, auch vor einem Patch** (Konzept 22, Abschnitt 4.8;
   `docs/i18n/README.md`): Zwischen zwei Releases dürfen den zwanzig Sprachen ausser `de`, `de-DE` und
   `en` Texte fehlen. Vor dem Tag listet `task i18n:status` sie, Claude übersetzt sie nach dem Ablauf in
@@ -136,12 +140,55 @@ cd /mnt/Nerdcloud/NerdcloudDaten/06_KI/01_Slouchcat && git fetch origin && W=/tm
   Fix-Zweig. Der Tag selbst:
 
 ```bash
-git tag -a v1.45.0 -F /pfad/zu/release-notes-1.45.0.txt <merge-commit> && git push origin v1.45.0
+git tag -a vX.Y.Z -F /pfad/zu/release-notes-X.Y.Z.txt <merge-commit> && git push origin vX.Y.Z
 ```
-- **Server-Release bleibt «latest»:** Update-Prüfung und Updater lesen `releases/latest`. Die Releases der
-  Apps (`app-v…`, `tv-v…`) werden nie «latest». Wird das «latest»-Release des Servers gelöscht oder zur
-  Vorabversion, kann GitHub auf ein App-Release zurückfallen; dann das neueste Server-Release wieder
-  setzen: `gh release edit vX.Y.Z --latest` (`docs/dev/ANDROID-INBETRIEBNAHME.md`, Abschnitt 7).
+- **Weg eines Releases** (Konzept 29, Abschnitt 5; ADR 0056):
+  1. Claude: Arbeit auf einem Zweig, zum Ansehen als Zweig-Image auf dev (Teststufe 1).
+  2. Marco sieht es auf dev an: **Freigabe 1** («für test freigeben»).
+  3. Claude: Pull Request, CI grün, Merge, Versionsstellen, Tag `vX.Y.Z` (Teststufen 2 und 3). Der
+     Release-Lauf veröffentlicht den Kandidaten als Vorabversion ohne «latest» und stellt den
+     Zeiger `candidate` (`…/releases/download/candidate/manifest.json`) auf ihn, wenn die Version
+     höher ist als die von «latest». Seine Zusammenfassung sagt in einem Satz, was jetzt gilt.
+     Fehlt das Zeiger-Release, legt der Lauf es an (Vorabversion, nie «latest»).
+  4. Claude frischt test auf: Daten und Version von produktiv, vor **jedem** Kandidaten
+     (`docs/dev/UMGEBUNGEN.md`).
+  5. Marco auf test: Verwaltung › Server zeigt «Version X.Y.Z verfügbar», «Installieren», prüfen
+     (**Teststufe 4, Abnahme am Kandidaten**).
+  6. Marco: **Freigabe 2** («für produktiv freigeben»).
+  7. Claude startet `promote.yml` mit `version=X.Y.Z`, zuerst als Probelauf (`dry_run`, die
+     Vorgabe), dann scharf: `gh workflow run promote.yml -f version=X.Y.Z -f dry_run=false`. Der Lauf
+     prüft Eingabe, laufende Release-Läufe, Zeiger und Digests, den Vermerk «nicht freigegeben»,
+     «kein Rückschritt» und den Herkunftsnachweis, hängt dann `:latest` an beide Images, prüft den
+     Digest von `:latest` und macht das Release zu «latest». Der Zeiger bleibt stehen; test meldet
+     danach «aktuell».
+  8. Marco auf produktiv: «Jetzt prüfen», «Installieren».
+- **Fehler auf test:** Korrektur auf einem Zweig, Freigabe 1, neuer Tag `X.Y.(Z+1)`; ein Tag wird nie
+  verschoben und nie neu gebaut. Test wird wieder aufgefrischt und geht von dort direkt auf den
+  Nachfolger. Der Release-Lauf des Nachfolgers schreibt in den Titel des verdrängten Releases
+  «nicht freigegeben, ersetzt durch X.Y.(Z+1)»; es bleibt Vorabversion und wird nicht gelöscht.
+  Die Release-Notizen eines Nachfolgers nennen **alles seit dem letzten freigegebenen Release**,
+  nicht nur die Korrektur, denn produktiv zeigt nur die Notizen der Version, die es einspielt.
+- **Ein Kandidat auf einmal:** Ein neuer Tag ersetzt den liegenden; `promote.yml` gibt nur frei,
+  was der Zeiger nennt. Getaggt wird nie, solange ein Release-Lauf wartet oder läuft (GitHub hält
+  je Gruppe nur einen wartenden Lauf und bricht einen älteren wartenden ab). Ein Release-Lauf, der
+  sein Release schon vorfindet (von Hand neu gestartet), baut nichts und fasst den Zeiger nicht an.
+  Ist der erste Lauf nach dem Anlegen des Releases gescheitert, den Zeiger von Hand setzen:
+  `gh release download vX.Y.Z -p manifest.json && gh release upload candidate manifest.json --clobber`.
+- **Eilkorrektur:** Produktiv hat einen Fehler, und in test liegt ein Kandidat, der noch nicht
+  freigegeben werden kann. Die Korrektur entsteht auf einem Zweig **ab dem Tag von «latest»** und
+  bekommt die nächste Patch-Nummer dieser Linie (produktiv X.Y.Z, Kandidat X.(Y+1).0, Eilkorrektur
+  X.Y.(Z+1)); ihr Tag verdrängt den Kandidaten, und sie geht denselben Weg. Die Korrektur muss auch
+  nach `main`; der nächste Kandidat von dort enthält sie.
+- **Das zuletzt freigegebene bleibt «latest»:** Update-Prüfung und Updater lesen `releases/latest`.
+  Kandidaten sind Vorabversionen, die Releases der Apps (`app-v…`, `tv-v…`) werden nie «latest».
+  Wird das «latest»-Release des Servers gelöscht oder zur Vorabversion, kann GitHub auf ein
+  App-Release zurückfallen; dann das zuletzt freigegebene Server-Release wieder setzen, nie einen
+  Kandidaten: `gh release edit vX.Y.Z --latest` (`docs/dev/ANDROID-INBETRIEBNAHME.md`, Abschnitt 7).
+- **Rückweg von Hand, falls `promote.yml` klemmt:** `gh release edit vX.Y.Z --prerelease=false
+  --latest` stellt das alte Verhalten für dieses eine Release her. **Der Handgriff umgeht jede
+  Prüfung des Laufs** und setzt `:latest` der Images nicht. Vorher von Hand prüfen, dass der
+  Zeiger genau diese Version und dieselben Digests nennt wie das `manifest.json` von `vX.Y.Z`, dass
+  der Titel keinen Vermerk «nicht freigegeben» trägt und dass die Version höher ist als «latest».
 - oh-my-claudecode (OMC) 5.7.5 ist als Plugin für den Linux-Benutzer installiert (`~/.claude`), gilt also
   auch für einen anderen Claude-Account auf diesem Rechner. Skills: `execute`, `ralph`, `team`, `verify`,
   `review`, `plan`, `deep-interview`.

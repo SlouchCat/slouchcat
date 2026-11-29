@@ -282,6 +282,9 @@ wie später der Server der Familie.
    «latest». Das Release von Stufe 1 ist das letzte, das so entsteht. Unverändert bleibt in beiden
    Fassungen: Angeboten und installiert wird nur eine Version der Form `X.Y.Z`
    (`updater.ValidRelease`), die neuer ist als die laufende (`updater.Newer`).
+   **Stand 29. November 2026:** Stufe 3 ist gebaut (Zweig `claude/drei-umgebungen-stufe-3`); mit
+   ihrem Merge gilt Punkt 6 in der neuen Fassung. Der Release-Lauf veröffentlicht jeden Tag als
+   Vorabversion ohne «latest» und ohne `:latest`, «latest» und `:latest` setzt nur `promote.yml`.
 6. **Anhänge:** Jedes Release hängt neben `deploy/compose*.yaml` neu `deploy/Caddyfile` und die
    Vorlage der `.env` an, diese als `env.example`, weil GitHub Anhänge mit führendem Punkt
    umbenennt. Der Updater fasst beide nicht an: Er ersetzt nur Dateien, die im Manifest unter

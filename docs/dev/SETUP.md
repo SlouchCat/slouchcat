@@ -247,7 +247,14 @@ CI prüft weiterhin alles.
 | 1. Arbeiten | nach Änderungen, vor jedem Commit eines Planschritts | `task check:fast`, dazu die Tests, die der Schritt anfasst: `go test ./internal/<paket> -run <Test>`, `task e2e:quick -- <spec>`, `task storybook:test` bei geänderten Bauteilen in `web/src/ui`. Belege (Befehl und Ausgabe) je Schritt |
 | 2. Vor dem Pull Request | einmal, auf dem fertigen Zweig, durch den Koordinator | `task ci` grün, Belege in den PR, `docs/dev/CURRENT_STATUS.md` aktualisieren |
 | 3. GitHub CI | jeder PR, jeder Commit auf main, wöchentlich main | alles (`.github/workflows/ci.yml`), Merge nur mit grünem Gate `ci`; ein Commit auf main, den ein grüner PR-Lauf schon vollständig geprüft hat, übernimmt dessen Ergebnis (ADR 0013) |
+| 4. Abnahme am Kandidaten | je Kandidat, nach dem Tag und vor der Freigabe (Konzept 29) | Marco installiert den Kandidaten auf test über die Update-Funktion und prüft ihn dort; erst danach macht der Freigabe-Lauf `promote.yml` ihn zu «latest» |
 
+- **Stufe 4** (Konzept 29, ADR 0056) prüft, was keine CI sieht: den Update-Schritt und die
+  Migrationen am echten Bestand. Test ist vorher frisch aus produktiv aufgefrischt und läuft im
+  Testbetrieb; der Kandidat kommt über den Kanal `candidate`, also über denselben Abruf wie später
+  auf produktiv, und dasselbe Image (derselbe Digest) geht danach unverändert nach produktiv. Ein
+  Fehler auf test führt zu einem neuen Tag, nie zu einem neu gebauten (`docs/dev/HANDOVER.md`,
+  Abschnitt 5).
 - Nach `task ci` folgende Korrekturen brauchen kein zweites `task ci`. `task check:fast` und die
   gezielten Tests genügen, weil die CI den neuen Stand vollständig prüft.
 - Ein Verifier oder Reviewer wiederholt keinen Lauf auf derselben Commit-SHA. Er liest die Belege und

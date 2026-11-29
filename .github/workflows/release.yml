@@ -3,9 +3,12 @@
 # updater read (A-5, ADR 0001: source, image and version information are public, decision 1 of
 # 2026-10-18). Runs only for a tag `vX.Y.Z`, so nothing is published until somebody tags a commit.
 #
-# The manifest is attached to the GitHub release as `manifest.json`, because the server reads it
-# from the fixed address of the newest release:
+# The manifest is attached to the GitHub release as `manifest.json`. Servers read it from one of two
+# fixed addresses (ADR 0056): the "latest" release, which only promote.yml sets, and the pointer
+# release `candidate`, which this workflow moves to each new candidate (test instances,
+# SLOUCHCAT_UPDATE_CHANNEL=candidate):
 #   https://github.com/SlouchCat/slouchcat/releases/latest/download/manifest.json
+#   https://github.com/SlouchCat/slouchcat/releases/download/candidate/manifest.json
 # Its fields: version, url, notes, publishedAt (the update check, server/internal/admin/update.go)
 # and image, the server image pinned by the digest of this build ("ghcr.io/slouchcat/slouchcat@
 # sha256:..."). `version` is the tag without the leading v, so it compares as a semantic version
@@ -17,9 +20,16 @@
 # Since concept 29 stage 1 (ADR 0056) deploy/Caddyfile and the env example (as env.example) are
 # attached too: docs/INSTALLATION.md fetches every file from the latest release.
 #
-# Only a plain tag `vX.Y.Z` that is the highest of the repository becomes the "latest" release and
-# gets the image tag `:latest`. A backport on an older line gets neither; a tag with a suffix
-# (`v1.18.0-rc1`) becomes a pre-release without them. The version tag is always set.
+# A tag is a CANDIDATE, never "latest" (concept 29 stage 3, ADR 0056): every release is created as a
+# pre-release with --latest=false, and no image gets the tag `:latest`; promote.yml does both, by
+# hand, for the candidate test has run, without building again. The version tag is always set.
+# Only a run that creates the release, for a plain `vX.Y.Z` above the version GitHub lists as
+# "latest", moves the pointer `candidate` to it and marks the candidate it displaces (the logic is
+# .github/scripts/release-pointer.sh, with its self-test). A tag with a suffix (`v1.46.0-rc1`) and a
+# version not above "latest" (a backport) become pre-releases nobody is offered. A run that finds
+# its release existing (a re-run) builds, publishes and moves nothing. One run at a time: never tag
+# while a run of this workflow is queued or running (GitHub keeps only one waiting run per group
+# and cancels an older waiting one).
 #
 # After the FIRST release a package has to be made public by hand, once -- GitHub creates a new
 # one private, and `docker compose pull` would ask every installation for a login. Decision 1 of
@@ -48,6 +58,13 @@ on:
 # Nothing at the workflow level; the one job names what it needs (H2 of
 # docs/perf/ci-optimierungsplan.md, 28 November 2026).
 permissions: {}
+
+# One run at a time, none cancelled, so two tags cannot write the pointer in the wrong order. The
+# group is this workflow's alone: promote.yml has its own, or a waiting promote run could cancel a
+# waiting release run.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -100,33 +117,27 @@ jobs:
             echo "updater_image=ghcr.io/${GITHUB_REPOSITORY,,}-updater"
           } >> "$GITHUB_OUTPUT"
 
-      # Decides what kind of release this tag is, before any image is pushed (the image tags depend
-      # on it). fetch-depth 0 above brought all tags of the repository.
-      - name: Decide whether the tag is a pre-release, a backport or the latest release
-        id: kind
-        run: |
-          set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
-          plain='^v[0-9]+\.[0-9]+\.[0-9]+$'
-          prerelease=false
-          latest=false
-          if [[ "$tag" =~ $plain ]]; then
-            highest="$(git tag -l 'v*.*.*' | grep -E "$plain" | sort -V | tail -n 1)"
-            if [ "$highest" = "$tag" ]; then latest=true; fi
-          else
-            prerelease=true
-          fi
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
-          echo "latest=$latest" >> "$GITHUB_OUTPUT"
-          echo "tag $tag: prerelease=$prerelease latest=$latest"
+      # Before anything is built: a run that finds its release existing (an old run started again)
+      # builds, publishes and moves nothing. It would otherwise push new images under the version tag
+      # and could set the pointer back to a displaced candidate.
+      - name: Check whether the release of this tag exists already
+        id: existing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: .github/scripts/release-pointer.sh exists
 
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - if: steps.existing.outputs.existed == 'false'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.existing.outputs.existed == 'false'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+      - if: steps.existing.outputs.existed == 'false'
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -135,6 +146,7 @@ jobs:
       # Both platforms of P-1 in one image index. VERSION goes into the binary, so the running
       # server reports the release it was built from and the update check compares against it.
       - name: Build and push linux/amd64 and linux/arm64
+        if: steps.existing.outputs.existed == 'false'
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -145,7 +157,6 @@ jobs:
           push: true
           tags: |
             ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}
-            ${{ steps.kind.outputs.latest == 'true' && format('{0}:latest', steps.version.outputs.image) || '' }}
           # No build cache: a release is built from nothing, so no cache entry that code in a CI run
           # on main could have written reaches the published image (security review of
           # 28 November 2026, B-5). Measured on the runner: 3.5 to 4.0 min instead of 2.3 to 2.5.
@@ -158,6 +169,7 @@ jobs:
       # oci://ghcr.io/slouchcat/slouchcat:<version> --repo SlouchCat/slouchcat` checks it. It is
       # what makes a tampered registry or a compromised workflow visible afterwards.
       - name: Attest the build provenance
+        if: steps.existing.outputs.existed == 'false'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.version.outputs.image }}
@@ -172,6 +184,7 @@ jobs:
       # it is a separate image: only it gets the Docker socket. Built without cache, like the server
       # image above.
       - name: Build and push the updater image for linux/amd64 and linux/arm64
+        if: steps.existing.outputs.existed == 'false'
         id: build-updater
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -182,7 +195,6 @@ jobs:
           push: true
           tags: |
             ${{ steps.version.outputs.updater_image }}:${{ steps.version.outputs.version }}
-            ${{ steps.kind.outputs.latest == 'true' && format('{0}:latest', steps.version.outputs.updater_image) || '' }}
           # No build cache: a release is built from nothing, so no cache entry that code in a CI run
           # on main could have written reaches the published image (security review of
           # 28 November 2026, B-5). Measured on the runner: 3.5 to 4.0 min instead of 2.3 to 2.5.
@@ -191,6 +203,7 @@ jobs:
           sbom: true
 
       - name: Attest the build provenance of the updater image
+        if: steps.existing.outputs.existed == 'false'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.version.outputs.updater_image }}
@@ -208,6 +221,7 @@ jobs:
       # lightweight ref with the real tag object. `git for-each-ref` is used rather than `git tag
       # -l` because it fails loudly on a ref that is not there.
       - name: Write the release manifest and the notes
+        if: steps.existing.outputs.existed == 'false'
         # Values of earlier steps reach the script through the environment, not pasted into it.
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -264,25 +278,38 @@ jobs:
       # (ADR 0001, deploy/licenses/FFMPEG-NOTICE.md). So do the compose files, as
       # releases/download/<tag>/<name>, which the updater fetches, and the Caddyfile and the env
       # example, which the installation guide fetches from the latest release.
-      - name: Create the release with the manifest, the deploy files and the ffmpeg notice
+      #
+      # Always a pre-release and never "latest": the pre-release mark is the bolt, because GitHub
+      # never makes a pre-release "latest", not even when it picks "latest" again itself.
+      - name: Create the release as a pre-release, not latest, with the manifest, the deploy files and the ffmpeg notice
+        if: steps.existing.outputs.existed == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LATEST: ${{ steps.kind.outputs.latest }}
-          PRERELEASE: ${{ steps.kind.outputs.prerelease }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          flags=(--latest=false)
-          if [ "$LATEST" = true ]; then flags=(--latest); fi
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
           # GitHub renames assets with a leading period, so .env.example travels as env.example.
           cp deploy/.env.example env.example
           gh release create "${GITHUB_REF_NAME}" \
             --title "Slouchcat $VERSION" \
             --notes-file release-notes.md \
-            "${flags[@]}" \
+            --prerelease --latest=false \
             manifest.json \
             deploy/compose*.yaml \
             deploy/Caddyfile \
             env.example \
             deploy/licenses/FFMPEG-NOTICE.md
+
+      # Only after this run created the release (the step above failed otherwise). The script
+      # decides from the tag and from releases/latest whether this is a candidate, moves the
+      # pointer, marks the displaced candidate and writes the one-sentence summary.
+      - name: Move the pointer candidate to this release when it is a candidate
+        if: steps.existing.outputs.existed == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO: ${{ github.repository }}
+          MANIFEST: manifest.json
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: .github/scripts/release-pointer.sh update

@@ -4,7 +4,10 @@
   `claude/drei-umgebungen-stufe-1` (28. und 29. November 2026): der Update-Kanal in Server und Updater-Begleiter, die Anhänge
   des Releases und die Anleitung ohne Versionsnummer. **Noch nicht gebaut** sind die Container und
   Skripte (Stufe 2) und der Release-Weg mit Kandidat, Zeiger und Freigabe-Lauf (Stufe 3); jede Stufe
-  beginnt auf Marcos Wort.
+  beginnt auf Marcos Wort. **Stufe 3 ist gebaut** auf dem Zweig `claude/drei-umgebungen-stufe-3`
+  (29. November 2026): `release.yml` ohne «latest» mit Zeiger, `promote.yml`, die Skripte mit
+  Selbsttests unter `.github/scripts/` und die Regeln und Dokumente; die Abnahme mit dem ersten
+  Kandidaten steht aus. Abweichungen vom Papier: unten «Bau von Stufe 3».
 - Quelle: Konzept `docs/planning/29-drei-umgebungen.md` (Fassung 3), **Frage 38** in
   `docs/planning/04-entscheidungen.md` mit Marcos Entscheiden E-1 bis E-4 und den Antworten F-1 bis
   F-11; ADR 0024 (Updater-Begleiter) mit dem Nachtrag vom 28. November 2026; ADR 0057
@@ -87,6 +90,22 @@ test über die Update-Funktion des Servers, und «latest» erst nach seiner zwei
   (ADR 0024, Punkt 9). `updater.ValidRelease` und `updater.Newer` bleiben.
 - Wer `candidate` auf einem eigenen Server setzt, bekommt Releases vor der Freigabe. Das ist dann
   seine Wahl; die Anleitung sagt es.
+
+## Bau von Stufe 3 (29. November 2026)
+
+- **Das Zeiger-Release legt der Release-Lauf an, wenn es fehlt** (Papier, Abschnitt 6.3: «einmal von
+  Hand angelegt»). Gleiches Ergebnis ohne Handgriff: Vorabversion, nie «latest», Titel «Zeiger auf
+  den Kandidaten, kein Release», Ziel der Standardzweig. Ein Zeiger-Release, das keine Vorabversion
+  ist, hält den Lauf an, bevor er etwas schreibt.
+- **Ein wiederholter Lauf baut nichts.** Findet der Release-Lauf sein Release schon vor, überspringt
+  er neben dem Zeiger auch Bau und Herkunftsnachweis: Sonst trüge der Image-Tag `X.Y.Z` danach ein
+  Image, das test nie gesehen hat.
+- **`promote.yml` prüft den Herkunftsnachweis strenger als «gültig»:** signiert von `release.yml`
+  dieses Repositorys und gebaut aus dem Tag `vX.Y.Z` (`--signer-workflow`, `--source-ref`), und nach
+  dem Freigeben, dass `releases/latest` wirklich `vX.Y.Z` ist.
+- **«latest» ist kein Server-Release** (etwa ein App-Release nach einer Panne): Release-Lauf und
+  Freigabe-Lauf halten an und nennen den Handgriff, statt eine Version zu vergleichen, die keine ist.
+- `task server:freeze:x-clients` verlangt `REF` (Papier, Abschnitt 6.5).
 
 ## Verworfen
 

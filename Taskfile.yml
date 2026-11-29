@@ -300,7 +300,7 @@ tasks:
   # every job is watched by the gate (server/tools/ciworkflows), and the self-tests of the CI
   # scripts. In CI the job "server (generators, linters)" runs it.
   ci:workflows:
-    desc: 'The CI workflow checks of `task ci`: actionlint, every job watched by the gate, script self-tests'
+    desc: 'The CI workflow checks of `task ci`: actionlint, every job watched by the gate, script self-tests (CI and release)'
     cmds:
       - |
         set -eu
@@ -318,6 +318,9 @@ tasks:
       - .github/scripts/already-tested.test.sh
       - .github/scripts/affected-jobs.test.sh
       - scripts/ci-failures.test.sh
+      - .github/scripts/release-lib.test.sh
+      - .github/scripts/release-pointer.test.sh
+      - .github/scripts/promote.test.sh
 
   # zizmor's audit of the workflows, offline (no token, no network), for a person or an agent
   # before a workflow change; not a CI check yet. pipx install zizmor (version: see the skill

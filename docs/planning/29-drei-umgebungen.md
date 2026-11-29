@@ -927,7 +927,13 @@ Nicht belegt und vom Bau zuerst zu klären:
    anlaufen (sofort oder nach Ablauf einer Frist).
 8. Wie lange das erste Auffrischen dauert (rund 20 GB) und wie lange die folgenden.
 9. Ob `docker buildx imagetools create` den Herkunftsnachweis des Digests unberührt lässt, und
-   welches Leserecht `gh attestation verify` im Lauf braucht.
+   welches Leserecht `gh attestation verify` im Lauf braucht. **Stufe 3, aus der Doku, nicht am
+   echten Repository geprüft:** Mit einer Quelle, die ein Image-Index ist, macht `imagetools create`
+   laut Docker-Doku eine «carbon copy»; der Digest bleibt also derselbe, und der Nachweis hängt am
+   Digest. `promote.yml` prüft das trotzdem nach jedem Umhängen und hält vor dem Release an, wenn
+   `:latest` auf einen anderen Digest zeigt. Das Leserecht nennt die Doku von `gh` nicht; die
+   REST-Doku verlangt für fein abgestufte Token `attestations: read`. Der Lauf hat darum
+   `attestations: read`. Beides wird bei der Abnahme geprüft (Probelauf mit dem ersten Kandidaten).
 10. Die Last auf dem NAS mit drei Instanzen (Risiko R-5).
 11. Ob `Health` der richtige Ort für `sandbox` und `instanceName` ist oder eine Operation mit
     Sitzung besser passt; beides ist additiv. **Geklärt (Stufe 1):** `Health`. Die Web-App braucht
@@ -940,7 +946,14 @@ Nicht belegt und vom Bau zuerst zu klären:
     keiner der beiden Dateien. `SLOUCHCAT_LOG_FORMAT` und `SLOUCHCAT_HW` werden durchgereicht,
     fehlen aber in `.env.example`. Gemeldet als Folgearbeit.
 13. Was GitHub als «latest» ausliefert, wenn das «latest»-Release fehlt. Aus dem Repository nicht
-    belegbar; darum sind Kandidaten Vorabversionen.
+    belegbar; darum sind Kandidaten Vorabversionen. **Stufe 3, aus der REST-Doku:** `releases/latest`
+    ist «the most recent non-prerelease, non-draft release, sorted by the created_at attribute»;
+    gibt es keines, antwortet die API mit 404. Eine Vorabversion kommt also nie in Frage, ein
+    App-Release ohne Vorabversion schon (die bekannte Falle, Abschnitt 6.7). Release- und
+    Freigabe-Lauf behandeln 404 als «noch kein latest» und halten an, wenn «latest» kein
+    Server-Release `vX.Y.Z` ist. Ob die Download-Adresse `releases/latest/download/…` genau dieser
+    Regel folgt, sagt die Doku nicht; wird bei der Abnahme nicht eigens geprüft, weil kein Kandidat
+    davon abhängt.
 14. Was am Namen `slouchcat-nas` hängt, bevor CT 190 umbenannt wird (Risiko R-14): Einträge im DNS
     des Routers, feste Zuordnungen der Adresse, SSH-Einstellungen auf dem Entwicklungsrechner,
     Skripte unter `.omc/`. Nach der Suche am Anker nennen ihn im Repository nur
@@ -1065,3 +1078,27 @@ Nicht Teil von Stufe 1 und weiter offen: die Punkte 2 bis 4, 7 bis 10 und 13 bis
 Abschnitt 18, die Regeländerungen aus Abschnitt 13 für Stufe 2 und 3, und der Zeiger des Kanals
 «Kandidat». Bis Stufe 3 antwortet die Adresse des Kanals mit «nicht gefunden»; ein Server mit
 `candidate` meldet dann einen Fehler der Update-Prüfung und bietet nichts an.
+
+### Stufe 3: was der Bau entschieden oder geändert hat
+
+Gebaut am 29. November 2026 auf dem Zweig `claude/drei-umgebungen-stufe-3`. Die Entscheide stecken
+in Skripten mit Selbsttests (`.github/scripts/release-pointer.sh`, `promote.sh`, `release-lib.sh`,
+je mit `*.test.sh`, in `task ci:workflows`); die Workflows rufen sie mit allem über `env:` auf.
+
+| Nr. | Papier (Fassung 3) | Gebaut | Warum |
+|---|---|---|---|
+| C-1 | Zeiger-Release «einmal von Hand angelegt» (6.3) | Der Release-Lauf legt es an, wenn es fehlt: Vorabversion, nie «latest», Titel «Zeiger auf den Kandidaten, kein Release», Ziel der Standardzweig | Gleiches Ergebnis ohne Handgriff. Ist das Zeiger-Release keine Vorabversion, hält der Lauf an, bevor er schreibt: Es könnte sonst «latest» werden. |
+| C-2 | Ein Lauf, der sein Release vorfindet, fasst den Zeiger nicht an (6.2) | Er baut auch nichts: Die Prüfung steht vor dem Bau, alle weiteren Schritte sind übersprungen, die Zusammenfassung sagt es | Sonst trüge der Image-Tag `X.Y.Z` danach ein neu gebautes Image, das test nie gesehen hat (Regel 6.1). |
+| C-3 | «höher als latest» (6.2, 6.4) | Vergleich Teil für Teil als Zahl, nur `X.Y.Z` ohne führende Null; 404 auf `releases/latest` gilt als «noch keines»; ist «latest» kein `vX.Y.Z`, halten beide Läufe an | Kein `sort -V`; ein App-Release als «latest» ist eine Panne, die von Hand behoben wird (6.7). |
+| C-4 | Vermerk «nicht freigegeben, ersetzt durch X.Y.Z» (5.2) | Nur an einer Vorabversion, nie an «latest», nie zweimal; Titel «Slouchcat X.Y.Z – nicht freigegeben, ersetzt durch …». Erst der Zeiger, dann der Vermerk | Ein freigegebenes Release darf den Vermerk nie bekommen, sonst wiese `promote.yml` es ab. |
+| C-5 | Herkunftsnachweis «gültig» (6.4, Prüfung 6) | `gh attestation verify` mit `--signer-workflow <repo>/.github/workflows/release.yml` und `--source-ref refs/tags/vX.Y.Z`; vorher prüft `imagetools inspect`, dass der Digest in der Registry liegt | Gültig heisst: aus diesem Lauf und diesem Tag. Die Schreibweise der beiden Filter ist nicht am echten Repository geprüft; ein Fehler zeigt sich im ersten Probelauf als Ablehnung, nie als Durchlass. |
+| C-6 | Nach dem Umhängen (6.4) | Auch nach `gh release edit` prüft der Lauf, dass `releases/latest` jetzt `vX.Y.Z` ist | Sonst meldete er grün, ohne dass produktiv etwas sähe. |
+| C-7 | `freeze:x-clients` mit `REF` (6.5) | `REF` ist Pflicht; ohne bricht das Ziel mit der Regel als Meldung ab | Der neueste Tag kann ein Kandidat sein. |
+| C-8 | Rechte von `promote.yml` (6.4) | `contents: write`, `packages: write`, `actions: read` (Läufe von `release.yml`), `attestations: read` | `actions: read` und `attestations: read` sind aus der Doku abgeleitet, nicht belegt (Abschnitt 18, Punkt 9). |
+| C-9 | Eingabe `dry_run` | Nur `true` oder `false`; jeder andere Wert ist ein Fehler, kein stiller Scharflauf | |
+
+Abschnitt 18: Punkt 1 war schon beantwortet (die Lücke von `--clobber` gibt es; R-3 gilt), Punkte 9
+und 13 sind oben ergänzt. Bei der Abnahme mit dem ersten Kandidaten zu prüfen: die Rechte von
+`promote.yml`, der Digest von `:latest` nach `imagetools create`, die Filter von
+`gh attestation verify`, ob das Tag-Ruleset dem Release-Lauf erlaubt, den Tag `candidate` beim
+Anlegen des Zeiger-Releases zu setzen, und der Text des Zeigers in einem echten Release.

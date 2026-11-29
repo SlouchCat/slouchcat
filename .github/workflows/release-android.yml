@@ -7,9 +7,11 @@
 # The release this creates is NEVER "latest" (`--latest=false`). The update check of every
 # Slouchcat server and its updater read
 #   https://github.com/SlouchCat/slouchcat/releases/latest/download/manifest.json
-# and an app release has no manifest.json; as "latest" it would break that check. Should the
-# server's latest release ever be deleted, set the newest server release again with
-# `gh release edit vX.Y.Z --latest` (docs/dev/HANDOVER.md, section 5).
+# and an app release has no manifest.json; as "latest" it would break that check. Since concept 29
+# stage 3 only promote.yml makes a server release "latest" (a server tag is a pre-release, a
+# candidate, until then). Should the server's latest release ever be deleted, set the server
+# release last released by promote.yml again with `gh release edit vX.Y.Z --latest`
+# (docs/dev/HANDOVER.md, section 5), never a candidate.
 #
 # Three jobs, so the upload key never meets third-party code and the right to write never meets
 # either (security review of the package «Ausgabe», M-2):
