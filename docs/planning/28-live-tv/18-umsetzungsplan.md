@@ -452,6 +452,16 @@ nutzen, aber nur für Ziele, die du je Quelle ausdrücklich bestätigst.
 | **Verträglichkeit** | neue Vertragsfassung; nur Verwaltung betroffen, kein `x-clients` |
 | **Grösse** | **mittel** (mit den EPG-Quellen im Heimnetz etwas grösser als in Fassung 3) |
 
+**Nachtrag beim Bau der Stufe H (29. November 2026, Auslegung der Bau-Session A-1, A-2, nicht dein Wort):** Weil die
+Reihenfolge seit dem vierten Nachtrag zu Frage 37 «0, 1a, H, 1b, 2 bis 6» ist, kommt H vor Stufe 2, und
+`live_epg_sources` gibt es in H noch nicht. Die EPG-Teile der Stufe H **wandern darum nach Stufe 2** und werden dort mit
+den EPG-Quellen gebaut: LA-10 (Ziele einer EPG-Quelle im Heimnetz), die Spalte `live_net_targets.epg_source_id` (Stufe 2
+baut die kleine Tabelle mit dieser Spalte und dem CHECK «genau ein Besitzer» neu, weil sich ein Tabellen-CHECK nicht
+per `ALTER` anfügen lässt, `07` 11.2), die Ziele an den Operationen der EPG-Quellen, der H-Teil von `AK-L-367` und
+Punkt (4) der Prüfliste. H baut `live_net_targets` mit `source_id NOT NULL` (Migration `00091`). Bis Stufe 2 lehnt der
+Server für EPG-Quellen Loopback und Adressen im Heimnetz ab, wie in 4.4 beschrieben. Ebenso nicht in H: der DASH-Teil
+von `AK-L-240` (Stufe W). Die Messungen V-6 und `AK-L-044` sind gestrichen (dritter Nachtrag zu Frage 37).
+
 ### 4.7 Stufe 4: Persönliches Timeshift
 
 **Ziel in einem Satz für dich:** Wer das Recht «Timeshift» hat, kann anhalten, zurückspulen bis zu seinem eigenen

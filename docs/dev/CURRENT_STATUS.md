@@ -128,7 +128,68 @@ ein Nicht-Ziel.
     statt fünf Links (LA-20 fügt «Live-TV einrichten» hinzu); dazu passen `admin-jobs`, `podcast` und `invitations`
     ihre Tastenfolgen an die neuen Bedienelemente an (Gruppe «Live-TV», zwei Links «Live-TV», Schalter im
     Einladungsdialog).
-- **Nächster Schritt:** Stufe H (Quellen im Heimnetz) nach dem Merge von 1a, danach 1b.
+- **Stufe H «Quellen im Heimnetz, UDP, RTP, Multicast» gebaut (29. November 2026, Zweig `claude/live-tv-heimnetz`,
+  Vertrag 1.47.0 additiv, Migration 00091, ADR 0051), nur gegen den Simulator geprüft:** feste Ziele je Quelle
+  (`live_net_targets`: Einzeladresse mit Port als Regel, Netz höchstens /28 oder /124 und höchstens 16 Ports nur mit
+  zweiter Bestätigung, nie mit einem Gateway, höchstens 16 je Quelle); Netzschutz je Quelle und Regelstand
+  (`netguard.NewGuard(Rules)`, `Confirmable` mit den Gründen `loopback`, `unspecified`, `reserved`, `link_local`,
+  `multicast`, `public`, `too_wide`, `own_address`, `own_network`, `gateway`, `invalid`); Abrufe des Katalogs mit
+  eigenem Transport je Quelle und Regelstand (SM-02); neue Operation `resolveLiveNetTarget` (10 je Minute je
+  Administrator, Token 10 Minuten an Administrator, Adressen und Ports gebunden); Einträge `udp://` und `rtp://`
+  (`udp://[absender@]gruppe:port`), ausserhalb der Ziele «Ziel im Heimnetz nicht freigegeben» ohne Verbindung und je
+  /24 oder /64 und Port gezählt; Empfänger für UDP, RTP und Multicast an der Adresse der gewählten Schnittstelle (nie
+  `0.0.0.0`, Port ab 1024, nur die bestätigte Gruppe, SSM mit Absender, Absenderfilter, Empfangspuffer 4 MiB, Flutgrenze
+  2 × Bitrate und höchstens 50 Mbit/s, 10 s ohne Paket = Stillstand, schreibt nie auf den Socket); RTP-Kopf mit
+  Lücken und Fuzz-Ziel; Simulator mit UDP-, RTP- und Multicast-Sendern (Verlust, gefälschter Absender, Flut);
+  Netzmodus aus `SLOUCHCAT_LIVE_NETWORK` (`host`, `own`, leer = Bridge); Zusatzdateien `deploy/compose.live-udp.yaml`,
+  `compose.live-hostnet.yaml`, `compose.live-macvlan.yaml` (`compose.yaml` unverändert); dev bekommt über
+  `scripts/env/dev-deploy.sh` den Netzmodus «host»; Web-Verwaltung LA-03 Schritt 2a, LA-02, LA-04, LA-01 und das
+  Protokoll in allen 23 Sprachen. Die Apps sind unverändert (kein `x-clients`).
+  - **Vertrag 1.47.0, Nachtrag P9 (additiv, nur Verwaltung):** `LiveUdpCounters` (`datagrams`, `lost`, `late`,
+    `floodDropped`, `foreignDropped`, `invalidDropped`, `receiveBuffer`) an `LiveIngest.udp` (laufender Empfänger,
+    sonst der letzte Empfang) und `LiveEvent.udp` (Ende eines Empfangs); `LiveEvent.portTo` und `LiveEvent.hostname`
+    für das Protokoll der Ziele.
+  - **Prüfwege:** wie 1a (`-race -tags livetest ./internal/live/...`, `-run 'Sim$' ./internal/api/`); dazu die
+    Querschnittstests `internal/api/live_nettargets_cross_test.go` und `live_nettargets_cross_sim_livetest_test.go`
+    (Ziel-Sensor Ende zu Ende), `TestLiveHomeNetworkUDPSim`, der eingefrorene Stand `testdata/db/livetv-heimnetz.sql`,
+    `scripts/live-selfcheck.sh` nennt je `AK-L` der Stufe H mit CI-Teil seinen Test; `FuzzRTP` im wöchentlichen
+    `task server:fuzz:live`, alle Fuzz-Ziele jetzt auch mit `-race` (`AK-L-254`). Die Vertragstests lösen feste
+    Ziele über den echten Katalog auf (die Attrappe aus P2 ist gelöscht, R-H9). Der seit 1a wackelnde
+    `TestSimulatorStreamTest` las die offenen Verbindungen des Simulators, bevor dieser das Schliessen gezählt hatte
+    (mit `-race -cpu 1,2` rot in 39 von 80 Läufen); er wartet jetzt darauf (20 von 20 Läufen grün).
+  - **Auslegungen der Bau-Session (nicht Marcos Wort, auch in ADR 0051):** A-1 die EPG-Teile (LA-10,
+    `live_net_targets.epg_source_id`, Ziele an den EPG-Operationen, H-Teil von `AK-L-367`, Prüfliste (4)) wandern nach
+    Stufe 2, Nachtrag in `18` 4.6; A-2 `live_net_targets` ohne zweite Besitzerspalte, Stufe 2 baut die Tabelle neu;
+    A-3 Form der UDP-Ziele ohne neue Spalte (Multicast-Zeile = Gruppe und Port, Unicast-Zeile = erlaubter Absender und
+    Lauschport; eine Unicast-Zeile erlaubt derselben Quelle auch HTTP an dieses Gerät und diesen Port); A-4
+    `listen_interface` ist der Name der Schnittstelle, die Auswahl liefert `LiveOverview.network.interfaces`; A-5
+    Netzmodus aus der Umgebung, Hinweis `multicast_no_packets` nach 10 s ohne Paket; A-6 abgewiesen wird jedes Netz mit
+    einem Gateway der Routing-Tabellen und zusätzlich jedes IPv4-Netz mit `x.x.x.1` oder `x.x.x.254` (im Bridge-Netz
+    ist das Heim-Gateway unsichtbar); A-7 Lauschen auf `lo` nur im Testbau; A-8 Apps unverändert, keine neuen
+    App-Tests; A-9 dev über `dev-deploy.sh`, `refresh.sh` unverändert; A-10 keine neue Zeile in `sandboxguard/sites.txt`
+    (Empfang, Beitritt und Auflösen lesen nur, Bestätigen bleibt in der Installation); A-11 Protokoll = `slog`-Warnzeile
+    und Ereignis `net_target_confirmed`/`net_target_revoked` (Administrator, Adresse oder Netz, Ports, Hostname, nie
+    die Adresse einer Quelle); A-12 DASH «im Netzmodus host nicht verfügbar» nicht gebaut (Stufe W). Dazu aus den
+    Paketen: das Katalog-Netz eines festen Ziels wird beim Speichern noch einmal mit `Confirmable` geprüft; ein
+    Hostname wird nur beim Bestätigen einmal aufgelöst und als Adressen gespeichert, beim Öffnen von «Quelle ändern»
+    löst die Web-Verwaltung neu auf und fragt «Neue Adresse bestätigen»; eine Änderung der Ziele erhöht `rules_rev`,
+    beendet laufende Empfänger (T-29) und bricht einen laufenden Import ab; `lost` zählt nur RTP-Lücken, reines UDP hat
+    keine Folge (P9). **404 oder 403 für Nicht-Administratoren** (`AK-L-045`, `-239` sagen 404): Die Operationen der
+    festen Ziele sind `x-visibility: admin`, und das Tor jeder Verwaltungsoperation antwortet seit M2 mit dem gleichen
+    403 `forbidden`, unabhängig von Operation und Objekt (`TestContractAdminOperations`, in 1a ebenso für die
+    Live-Verwaltung). Der Querschnittstest prüft diese gleiche Abweisung für Konto ohne Profil, Hauptprofil eines
+    Kontos ohne Verwaltung, dessen zweites Profil und Kinderprofile, dazu dass keine Anfrage die Auflösung erreicht und
+    kein Ziel und kein Protokolleintrag entsteht. Das «nie 403» des Konzepts gilt für Objekte der Zuschauer (Auslegung
+    der Bau-Session, P9; **offene Frage an Marco**, ob die Verwaltung hier 404 antworten soll).
+  - **Not covered (Stufe H):** `AK-L-044` (Verlust je Netzmodus auf CT, gestrichen mit V-6/M-16); `AK-L-240`
+    (Loopback-Dienst des Hosts im Modus «host» auf CT; DASH-Teil Stufe W); CT-Teil von `AK-L-043`
+    (Heimnetz-Schnittstelle) und von `AK-L-281`; Aufnahme-Teil von `AK-L-340` (Stufe 5); MPD-Teil (W) und XMLTV-Teil
+    (2) von `AK-L-254`; `AK-L-367` und Prüfliste (4) (Stufe 2, A-1); `macvlan` und `ipvlan` auf dev nicht belegt
+    (braucht eine feste LAN-Adresse); die Init7-Liste auf dev nur in Marcos Abnahme, nie automatisch; ob Multicast
+    durch `vmbr` auf pve2 ankommt (IGMP-Snooping); ob die Init7-Liste in 16 Ziele zu je /28 passt (R-H7, offene Frage);
+    Updater-Begleiter und Caddy im Modus «host» (R-H4, offene Frage an Marco); der Empfangspuffer hängt ohne
+    `CAP_NET_ADMIN` an `net.core.rmem_max` des Hosts (R-H5, der erreichte Wert steht in `receiveBuffer`).
+- **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev, danach 1b.
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.
