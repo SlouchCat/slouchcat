@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -98,7 +99,7 @@ func TestLiveHomeNetworkUDPSim(t *testing.T) {
 	if rec.Code != http.StatusCreated || src.LocalTargets == nil || len(*src.LocalTargets) != 1 || src.ListenInterface == nil || *src.ListenInterface != "lo" {
 		t.Fatalf("createLiveSource: %d %s", rec.Code, rec.Body.String())
 	}
-	if _, err := ls.cat.RunImport(ctx, src.Id, "manual"); err != nil && err != model.ErrLiveImportRunning {
+	if _, err := ls.cat.RunImport(ctx, src.Id, "manual"); err != nil && !errors.Is(err, model.ErrLiveImportRunning) {
 		t.Fatal(err)
 	}
 	var udpCh, httpCh int64
