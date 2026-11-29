@@ -36,9 +36,11 @@ getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für Live-TV dass
 Zweig `claude/drei-umgebungen-stufe-3`. Stufe 3 von Konzept 29 «Drei Umgebungen»
 (`docs/planning/29-drei-umgebungen.md`, Abschnitte 5, 6, 13, 14 und 20; Frage 38; ADR 0056). Kein
 Code des Servers, kein Vertrag, keine Migration: die zwei Läufe, ihre Skripte, Regeln und
-Dokumente. **Gebaut, Pull Request gegen `main`.** Der erste Kandidat, 1.45.1, ist die Abnahme und
-geht nach dem Merge den ganzen Weg; Marcos Auftrag vom 29. November 2026 deckt Tag und
-Freigabe-Lauf für diesen einen Kandidaten, danach gilt F-1 (jedes Release auf sein Wort).
+Dokumente. **Gemergt, abgenommen und freigegeben:** PR #249, Merge `25bd75e1`, Tag `v1.45.1`,
+Release-Lauf 46225662115, Freigabe-Lauf 46226461777; **1.45.1 ist «latest».** Der erste Kandidat
+war die Abnahme und ging den ganzen Weg (Belege in `docs/dev/UMGEBUNGEN.md`, «Abnahme von
+Stufe 3»). Marcos Auftrag vom 29. November 2026 deckte Tag und Freigabe-Lauf für diesen einen
+Kandidaten; **ab jetzt gilt F-1: jedes Release auf sein Wort.**
 
 - **`release.yml`:** Ein Tag `vX.Y.Z` wird eine Vorabversion ohne «latest» und ohne `:latest`. Der
   Lauf stellt den Zeiger `candidate` (`…/releases/download/candidate/manifest.json`) auf den
@@ -64,17 +66,31 @@ Freigabe-Lauf für diesen einen Kandidaten, danach gilt F-1 (jedes Release auf s
 - **Reviews, getrennt vom Bau:** Code (APPROVE WITH CHANGES), Durchlässigkeit (ein kritischer
   Befund, der nur als Regel lösbar ist, drei weitere; behoben), Nachprüfung (PASS WITH REMARKS,
   eingearbeitet).
-- **Offen bis zur Abnahme:** was nur am echten Repository zu sehen ist (Rechte von `promote.yml`,
-  die Filter von `gh attestation verify`, der Digest nach `imagetools create`, das Anlegen des
-  Zeiger-Releases durch den Lauf). **Bei Marco:** ein Tag-Ruleset auf `refs/tags/v*` und ein
-  Zweig-Ruleset auf `release/*` (heute ungeschützt).
+- **Abnahme (29. November 2026, 05:38 bis 05:54):** Nach dem Tag war `v1.45.1` Vorabversion,
+  «latest» blieb 1.45.0, der Lauf legte das Zeiger-Release an. test meldete über den echten Zeiger
+  «1.45.1 verfügbar» und installierte über die Update-Funktion (16 s, der Begleiter zog sich
+  nach). `promote.yml`: Probelauf 46226290848 grün, Gegenprobe 46226377381 («the pointer names
+  1.45.1, not 1.45.0»), scharf 46226461777 (`:latest` beider Images auf den Digests des
+  Manifests, «v1.45.1 is latest»), Gegenprobe 46226625902 («not higher than latest»). Was nur am
+  echten Repository zu sehen war, hat in diesen Läufen gehalten.
+- **Abweichungen bei der Abnahme** (Abschnitt 20, D-1 bis D-5): Der Bau hat den Kandidaten selbst
+  auf test geprüft und freigegeben (Marcos Auftrag); an produktiv ist nichts abgefragt; die Digests
+  des Probelaufs stehen nur in der Zusammenfassung des Laufs; der Rückfall über die API ist mit
+  dem Code des Servers auf dem Entwicklungsrechner belegt; dass der Begleiter den Zeiger las, ist
+  nur aus seinem Kanal und dem Ergebnis abgeleitet. Neu gesehen: Die Download-Adresse von «latest»
+  hinkte der Freigabe gut eine Minute nach (eine Messung).
+- **Bei Marco:** produktiv über die Update-Funktion auf 1.45.1 heben; ein Tag-Ruleset auf
+  `refs/tags/v*` und ein Zweig-Ruleset auf `release/*` (heute ungeschützt). **Folgearbeit:** Der
+  Probelauf von `promote.yml` schreibt die Digests auch ins Protokoll.
 
 ## Konzept 29 Stufe 2: Container test und dev, Auffrischen, Einspielen auf dev (29. November 2026)
 
 Zweig `claude/drei-umgebungen-stufe-2`. Stufe 2 von Konzept 29 «Drei Umgebungen»
 (`docs/planning/29-drei-umgebungen.md`, Abschnitte 10 bis 12, 14 und 20; Frage 38). Kein Code des
 Servers, kein Vertrag, keine Migration: Skripte, die Anleitung `docs/dev/UMGEBUNGEN.md` und die
-Container selbst. **Gebaut und auf der ersten Kopie abgenommen, Pull Request gegen `main`.**
+Container selbst. **Gemergt:** PR #248, Merge `cefc2661` (CI-Lauf 46221678397; der erste Lauf
+war rot, weil ein Testfall eine Maschine ohne `/usr/bin/go` voraussetzte, korrigiert in
+`bfd7f18d`). Kein Tag: Am Server ändert Stufe 2 nichts.
 
 - **Skripte:** `scripts/env/refresh.sh` (Kopie von produktiv nach test oder dev in zehn
   Schritten, Schnappschuss der Wurzelplatte von CT 190, die drei Riegel, `--target-version`,
@@ -88,9 +104,8 @@ Container selbst. **Gebaut und auf der ersten Kopie abgenommen, Pull Request geg
   (192.168.1.156) angelegt, die Datenplatte von CT 190 und das NAS nur lesbar darin. CT 190 heisst
   `slouchcat-prod`, umbenannt ohne Neustart. Der Sicherungsauftrag nimmt 191 und 192 aus. Am Router
   nichts geändert, die Namen entstanden von selbst.
-- **Laufend:** test mit 1.45.0 (Kopie vom 29. November 2026, Testbetrieb, Name «Test», Kanal
-  `candidate`), dev mit einem Zweig-Image (zuletzt `claude/drei-umgebungen-stufe-3`; Testbetrieb,
-  Name «Dev»).
+- **Laufend (Stand nach Stufe 3):** test mit 1.45.1 (Kopie vom 29. November 2026, Testbetrieb,
+  Name «Test», Kanal `candidate`), dev mit `main` als `main-25bd75e` (Testbetrieb, Name «Dev»).
   Produktiv unverändert auf 1.44.1: kein Neustart, kein Docker-Befehl, keine Änderung an `.env`.
 - **Abnahme:** jedes Kriterium aus Abschnitt 14 mit Beleg in `UMGEBUNGEN.md`, «Abnahme von
   Stufe 2»: `healthz` beider Kopien, Testnachrichten 409 `sandbox`, eine Zustellung endet
@@ -113,8 +128,8 @@ Container selbst. **Gebaut und auf der ersten Kopie abgenommen, Pull Request geg
   `pve2` und feste Adressen, steht in `UMGEBUNGEN.md`, «Was bei Marco bleibt».
 - **Offen:** die Last auf dem NAS mit drei Instanzen ist nicht gemessen; ein Abbruch mitten im
   Auffrischen ist nur gegen Attrappen geprüft, und das Aufräumen danach hat für `pct stop` und
-  `pct start` keine Zeitgrenze. In CT 191 liegen bis zum Ende von Stufe 3 die Werkzeuge der
-  Abnahme. Folgearbeit am Server (Abschnitt 20): Reihenfolge
+  `pct start` keine Zeitgrenze. Die Werkzeuge der Abnahme sind aus CT 191 entfernt. Folgearbeit
+  am Server (Abschnitt 20): Reihenfolge
   der Prüfungen der Testmail, der Grund `sandbox` in den Operationen für Jobs. Stufe 3 steht oben.
 
 ## Konzept 29 Stufe 1: Testbetrieb, Name der Instanz, Update-Kanal (29. November 2026)
