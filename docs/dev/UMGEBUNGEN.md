@@ -587,7 +587,8 @@ mehr auf.
 ## Was bei Marco bleibt
 
 - **Produktiv heben:** CT 190 mit der Update-Funktion auf 1.45.1, das seit dem 29. November 2026
-  «latest» ist (Verwaltung › Server, «Jetzt prüfen», «Installieren»). Erst dann entfällt
+  «latest» ist (Verwaltung › Server, «Jetzt prüfen», «Installieren»; die Freigabe ist seit
+  05:50 durch, «Jetzt prüfen» zeigt 1.45.1). Erst dann entfällt
   `--target-version` beim Auffrischen, und erst dann läuft eine Kopie mit der Version von
   produktiv.
 - **Schutz für Tags und Zweige** (Einstellungen des Repositorys): Tags `v*` und Zweige `release/*`
@@ -740,14 +741,16 @@ Client.
 | Adresse (DHCP) | 192.168.1.43 | 192.168.1.72 | 192.168.1.156 |
 | Im Heimnetz | `http://slouchcat-prod:8096`, dazu `https://server.slouchcat.com` | `http://slouchcat-test:8096` | `http://slouchcat-dev:8096` |
 | Version | 1.44.1 | 1.45.1 | `main` als `main-25bd75e` (Stand nach Stufe 3) |
-| Daten | echt | Kopie vom 29. November 2026, 05:53 | Kopie vom 29. November 2026, 05:55 |
+| Daten | echt | Kopie vom 29. November 2026, 05:53 | Kopie vom 29. November 2026, 05:54 |
 | Testbetrieb, Name im Kopf | aus, keiner | an, «Test» | an, «Dev» |
 | Update-Kanal, Begleiter | `stable`, 1.44.1 | `candidate`, 1.45.1 | keiner |
 
 «latest» ist seit dem 29. November 2026 das Release 1.45.1 (Abnahme von Stufe 3 unten); der Zeiger
 des Kanals «Kandidat» nennt dieselbe Version, test meldet darum «aktuell». Solange produktiv auf
 1.44.1 steht, braucht jedes Auffrischen `--target-version` mit einer Version ab 1.45.0 (zuletzt
-`--target-version 1.45.1`). Die Belegung von dev steht in
+`--target-version 1.45.1`). **Ab jetzt gilt für jedes Release:** Ein Tag ist ein Kandidat (eine
+Vorabversion); «latest» ändert nur `promote.yml`, und Tag wie Freigabe geschehen nur auf Marcos
+Wort (Entscheid F-1; Ablauf in `docs/dev/HANDOVER.md`, Abschnitt 5). Die Belegung von dev steht in
 `/opt/slouchcat/deploy/dev-occupancy.json` in CT 192; als «wer» trägt `dev-deploy.sh` den
 Git-Benutzer ein, eine Sitzung setzt besser `SLOUCHCAT_DEV_WHO`.
 
@@ -758,8 +761,8 @@ Hinweisband der Verwaltung zeigen, wo man ist.
 
 **Von der Abnahme ist nichts geblieben:** Die Werkzeuge des Baus und die Passwortdatei sind aus
 CT 191 entfernt, das Konto der Abnahme ist gelöscht, und test hat um 05:53 eine frische Kopie
-bekommen (ein Konto, keine Einladung der Abnahme). Auf `pve2` liegen noch die Reste aus «Was bei
-Marco bleibt».
+bekommen (ein Konto, keine Einladung der Abnahme). Auf dem Host `pve2`, nicht im Container, liegen
+noch die Reste aus «Was bei Marco bleibt» (zwei Sicherungsdateien und `/root/slouchcat-k29/scripts`).
 
 ### Abnahme von Stufe 2
 
@@ -803,7 +806,7 @@ dem Review des letzten Commits unverändert.
 Belegt am 29. November 2026 zwischen 05:38 und 05:54 mit dem Kandidaten 1.45.1 (im Server gleich
 wie 1.45.0; neu ist nur der Weg). Marcos Auftrag vom selben Tag deckte Tag und Freigabe für diesen
 einen Kandidaten; den Blick auf test (Teststufe 4), der sonst Marcos ist, hat darum der Bau
-gemacht. Für die Aufrufe mit Anmeldung gab es auf test wieder das Konto der Abnahme; es ist
+gemacht (Abweichung D-1; die Nummern D-1 bis D-5 stehen im Papier, Abschnitt 20). Für die Aufrufe mit Anmeldung gab es auf test wieder das Konto der Abnahme; es ist
 gelöscht, die Werkzeuge und die Passwortdatei sind aus CT 191 entfernt, und test hat danach eine
 frische Kopie bekommen (ein Konto, nichts von der Abnahme).
 
@@ -811,23 +814,25 @@ frische Kopie bekommen (ein Konto, nichts von der Abnahme).
 |---|---|
 | Nach dem Tag: Vorabversion ohne «latest» | Release-Lauf 46225662115 grün. `v1.45.1` ist Vorabversion mit allen Anhängen; `releases/latest` nennt weiter `v1.45.0`; `:latest` beider Images zeigt weiter auf die Digests von 1.45.0. |
 | Zeiger zeigt auf die neue Version | Der Lauf hat das Zeiger-Release `candidate` selbst angelegt («The pointer release does not exist yet», «Creating the pointer release», «The pointer names 1.45.1 now»). Das Manifest unter `…/releases/download/candidate/manifest.json` ist Byte für Byte das `manifest.json` von `v1.45.1`. |
-| Produktiv meldet «aktuell», test meldet «verfügbar» | test: vor dem Tag `release manifest: status 404`, danach `latestVersion 1.45.1`, `available true`, Kanal `candidate`. **Abweichung:** An produktiv ist nichts abgefragt (kein Aufruf mit Anmeldung), und produktiv steht auf 1.44.1, meldet also ohnehin 1.45.0 als verfügbar. Belegt ist, was die Adresse liefert, die produktiv liest: vor und nach dem Tag das Manifest von 1.45.0. |
-| Server und Begleiter auf test lesen den echten Zeiger | Server: die Update-Prüfung (Zeile oben). Begleiter: Er liest das Manifest für die Installation selbst, mit seinem Kanal `candidate` (Riegel c nennt ihn für beide), und hat 1.45.1 installiert; hätte er «latest» gelesen, damals 1.45.0, hätte er nichts Neueres gefunden. Sein eigenes Protokoll dazu ist nicht aufgehoben. |
-| Rückfall über die API gegen die echte Adresse | Mit dem Code des Servers (`updater.FetchManifest`), die Download-Adresse zweimal mit 504 beantwortet (erzwungen, auf dem Entwicklungsrechner): `api.github.com/repos/SlouchCat/slouchcat/releases/tags/candidate` 200, der Anhang 302 und 200, dasselbe Manifest Byte für Byte. Auf test selbst ist der Rückfall nicht ausgelöst worden. |
-| test installiert über die Update-Funktion | `POST /admin/update/install` 202; `backing_up`, `pulling`, `done` in 16 s; `healthz` meldet `version 1.45.1`, `sandbox true`, «Test»; der Begleiter läuft danach als 1.45.1 (er hat sich selbst nachgezogen); `.env` nennt 1.45.1, die Marke und `compose.env.yaml` sind unberührt. Danach meldet test «aktuell» (`available false`). |
-| `promote.yml` im Probelauf | Lauf 46226290848 grün in 48 s: `check 1` bis `check 6` bestanden, «dry run: all six checks passed, nothing was changed». **Abweichung:** Die Digests nennt der Probelauf in seiner Zusammenfassung auf der Seite des Laufs, nicht im Protokoll; mit der Schnittstelle liess sie sich nicht lesen. Prüfung 3 (der Zeiger nennt die Digests von `v1.45.1`) und Prüfung 6 (beide Digests liegen in der Registry, Herkunft aus `release.yml` und diesem Tag) sind bestanden. |
+| Produktiv meldet «aktuell», test meldet «verfügbar» | test: vor dem Tag `release manifest: status 404`, danach `latestVersion 1.45.1`, `available true`, Kanal `candidate`. **Abweichung (D-2):** An produktiv ist nichts abgefragt (kein Aufruf mit Anmeldung), und produktiv steht auf 1.44.1, meldet also ohnehin 1.45.0 als verfügbar. Belegt ist, was die Adresse liefert, die produktiv liest (seine Umgebung setzt keine eigene Adresse, gelesen aus `docker compose config`): vor und nach dem Tag das Manifest von 1.45.0. |
+| Server und Begleiter auf test lesen den echten Zeiger | Server: die Update-Prüfung (Zeile oben). Begleiter, **nur abgeleitet (D-5):** Er liest das Manifest für die Installation selbst, mit seinem Kanal `candidate` (Riegel c nennt ihn für beide), und hat 1.45.1 installiert; hätte er «latest» gelesen, damals 1.45.0, hätte er nichts Neueres gefunden. Sein eigenes Protokoll dazu ist nicht aufgehoben. |
+| Rückfall über die API gegen die echte Adresse | Mit dem Code des Servers (`updater.FetchManifest`), die Download-Adresse zweimal mit 504 beantwortet (erzwungen, auf dem Entwicklungsrechner): `api.github.com/repos/SlouchCat/slouchcat/releases/tags/candidate` 200, der Anhang 302 und 200, dasselbe Manifest Byte für Byte. **Abweichung (D-4):** Auf test selbst ist der Rückfall nicht ausgelöst worden. |
+| test installiert über die Update-Funktion | `POST /admin/update/install` 202; `backing_up`, `pulling`, `done` in 16 s; `healthz` meldet `version 1.45.1`, `sandbox true`, «Test»; der Begleiter läuft danach als 1.45.1 (er hat sich selbst nachgezogen); `.env` nennt 1.45.1, und der Begleiter hat `compose.yaml` und `compose.updater.yaml` von 1.45.1 eingespielt (die alten liegen als `*.bak-vor-1.45.1` daneben). Die Marke und `compose.env.yaml` tragen danach noch ihre Zeit von vor der Installation, `docker compose config` weist weiter `SLOUCHCAT_SANDBOX: "on"` aus. Danach meldet test «aktuell» (`available false`). |
+| `promote.yml` im Probelauf | Lauf 46226290848 grün in 48 s: `check 1` bis `check 6` bestanden, «dry run: all six checks passed, nothing was changed». **Abweichung (D-3):** Die Digests nennt der Probelauf in seiner Zusammenfassung auf der Seite des Laufs, nicht im Protokoll; der Bau hat sie dort nicht gelesen (über `gh` nicht abrufbar, ein Protokoll des Versuchs gibt es nicht). Prüfung 3 (der Zeiger nennt die Digests von `v1.45.1`) und Prüfung 6 (beide Digests liegen in der Registry, Herkunft aus `release.yml` und diesem Tag) sind bestanden. |
 | Scharf: «latest» und `:latest`, Digest aus dem Manifest | Lauf 46226461777 grün in 43 s: «ghcr.io/slouchcat/slouchcat:latest is sha256:f1f7a3f5…», «ghcr.io/slouchcat/slouchcat-updater:latest is sha256:f0b8a02c…», «v1.45.1 is latest». Danach selbst gelesen: `:latest` und `:1.45.1` zeigen bei beiden Images auf denselben Digest, den das Manifest nennt; `releases/latest` nennt `v1.45.1`, keine Vorabversion. |
-| Danach meldet produktiv «verfügbar» und installiert | **Bleibt bei Marco.** Belegt ist, dass die Adresse, die produktiv liest, das Manifest von 1.45.1 liefert, allerdings erst rund 80 Sekunden nach dem Lauf (siehe unten). |
+| Danach meldet produktiv «verfügbar» und installiert | **Bleibt bei Marco (D-2).** Belegt ist, dass die Adresse, die produktiv liest, das Manifest von 1.45.1 liefert, allerdings erst gut eine Minute nach dem Lauf (siehe unten). |
 | Gegenprobe: eine Version, die der Zeiger nicht nennt | Lauf 46226377381 mit `version=1.45.0`, vor der Freigabe: `check 3: the pointer names 1.45.1, not 1.45.0: only the candidate in test can be released`, rot; nichts geändert. |
 | Gegenprobe: nicht höher als «latest» | Lauf 46226625902 mit `version=1.45.1`, nach der Freigabe: `check 5: 1.45.1 is not higher than latest 1.45.1; a step back is refused`, rot. |
 
 **Was nur am echten Repository zu sehen war** und jetzt belegt ist: Die Rechte von `promote.yml`
-reichen (`contents: write`, `packages: write`, `actions: read`, `attestations: read`);
+reichen für diese Läufe (`contents: write`, `packages: write`, `actions: read`,
+`attestations: read`; ob jedes davon nötig ist, ist nicht geprüft);
 `gh attestation verify` besteht mit den Filtern auf `release.yml` und den Tag; der Digest von
 `:latest` ist nach `imagetools create` der des Manifests; der Release-Lauf darf das Zeiger-Release
 samt Tag `candidate` anlegen (ein Tag-Ruleset gibt es nicht); eine Vorabversion wird nie «latest».
 
 **Gesehen und neu:** Die Download-Adresse `releases/latest/download/manifest.json` hinkt nach.
-`releases/latest` nannte gleich nach dem Lauf `v1.45.1`, die Download-Adresse lieferte noch
-80 Sekunden lang das Manifest von 1.45.0. Wer gleich nach einer Freigabe auf produktiv «Jetzt
-prüfen» drückt, sieht darum unter Umständen noch die alte Version; eine Minute später stimmt es.
+`releases/latest` nannte gleich nach dem Lauf `v1.45.1`; die Download-Adresse lieferte 65 Sekunden
+nach dem Ende des Laufs noch das Manifest von 1.45.0 und 86 Sekunden danach das von 1.45.1 (eine
+Messung im Abstand von 20 Sekunden; ob es immer so ist, ist nicht geprüft). Wer gleich nach einer
+Freigabe auf produktiv «Jetzt prüfen» drückt, sieht darum unter Umständen noch die alte Version.

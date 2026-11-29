@@ -962,8 +962,10 @@ Nicht belegt und vom Bau zuerst zu klären:
    `:latest` auf einen anderen Digest zeigt. Das Leserecht nennt die Doku von `gh` nicht; die
    REST-Doku verlangt für fein abgestufte Token `attestations: read`. Der Lauf hat darum
    `attestations: read`. Beides wird bei der Abnahme geprüft (Probelauf mit dem ersten Kandidaten).
-   **Geklärt bei der Abnahme (29. November 2026):** `gh attestation verify` besteht im Lauf mit
-   diesen Rechten, und `:latest` zeigt nach `imagetools create` auf den Digest des Manifests.
+   **Gesehen bei der Abnahme (29. November 2026):** `gh attestation verify` besteht im Lauf mit
+   diesen Rechten (ob jedes nötig ist, ist nicht geprüft), und `:latest` zeigt nach
+   `imagetools create` auf den Digest des Manifests. Den Nachweis nach dem Umhängen noch einmal zu
+   prüfen, war nicht Teil der Abnahme; er hängt am Digest, und der ist derselbe.
 10. Die Last auf dem NAS mit drei Instanzen (Risiko R-5). **Offen:** in Stufe 2 nur beobachtet
     (Scans nach jedem Start), nicht gemessen.
 11. Ob `Health` der richtige Ort für `sandbox` und `instanceName` ist oder eine Operation mit
@@ -986,8 +988,8 @@ Nicht belegt und vom Bau zuerst zu klären:
     Regel folgt, sagt die Doku nicht; wird bei der Abnahme nicht eigens geprüft, weil kein Kandidat
     davon abhängt. **Gesehen bei der Abnahme (29. November 2026):** Der Kandidat 1.45.1 war als
     Vorabversion nie «latest». Nach der Freigabe nannte `releases/latest` sofort `v1.45.1`; die
-    Download-Adresse `releases/latest/download/manifest.json` lieferte noch rund 80 Sekunden das
-    Manifest von 1.45.0.
+    Download-Adresse `releases/latest/download/manifest.json` lieferte das neue Manifest erst
+    zwischen gut einer und anderthalb Minuten nach dem Ende des Laufs (eine Messung im Abstand von 20 Sekunden; ob es immer so ist, ist nicht geprüft).
 14. Was am Namen `slouchcat-nas` hängt, bevor CT 190 umbenannt wird (Risiko R-14): Einträge im DNS
     des Routers, feste Zuordnungen der Adresse, SSH-Einstellungen auf dem Entwicklungsrechner,
     Skripte unter `.omc/`. Nach der Suche am Anker nennen ihn im Repository nur
@@ -1195,8 +1197,8 @@ und 13 sind oben ergänzt.
 **Abnahme mit dem ersten Kandidaten, 1.45.1, am 29. November 2026** (Belege je Kriterium in
 `docs/dev/UMGEBUNGEN.md`, «Abnahme von Stufe 3»): PR #249 gemergt (`25bd75e1`), Tag `v1.45.1`,
 Release-Lauf 46225662115, Probelauf 46226290848, Freigabe 46226461777, die zwei Gegenproben
-46226377381 und 46226625902. Was nur am echten Repository zu sehen war, hat gehalten: die Rechte
-von `promote.yml`, die Filter von `gh attestation verify`, der Digest von `:latest` nach
+46226377381 und 46226625902. Was nur am echten Repository zu sehen war, hat in diesen Läufen
+gehalten: die Rechte von `promote.yml`, die Filter von `gh attestation verify`, der Digest von `:latest` nach
 `imagetools create`, das Anlegen des Zeiger-Releases samt Tag `candidate` durch den Lauf (ein
 Tag-Ruleset gibt es nicht). Was die Abnahme anders gemacht hat als Abschnitt 14:
 
@@ -1204,10 +1206,11 @@ Tag-Ruleset gibt es nicht). Was die Abnahme anders gemacht hat als Abschnitt 14:
 |---|---|---|---|
 | D-1 | Marco prüft den Kandidaten auf test und gibt frei (5.2, Teststufe 4) | Der Bau hat auf test installiert, geprüft und die Freigabe gestartet | Marcos Auftrag vom 29. November 2026 für diesen einen Kandidaten; danach gilt wieder F-1. Der Kandidat ist im Server gleich wie 1.45.0. |
 | D-2 | «produktiv meldet aktuell», danach «verfügbar und installiert» (14) | An produktiv nichts abgefragt; belegt ist, was die Adresse liefert, die produktiv liest | Kein Aufruf mit Anmeldung auf produktiv; produktiv steht auf 1.44.1 und hebt Marco selbst. |
-| D-3 | «der Probelauf zeigt die richtigen Digests» (14) | Die Digests stehen in der Zusammenfassung des Laufs, nicht im Protokoll; belegt sind die bestandenen Prüfungen 3 und 6 und danach die Digests von `:latest` | Die Zusammenfassung lässt sich nicht über die Schnittstelle lesen. Folgearbeit: Der Probelauf schreibt die zwei Digests auch ins Protokoll. |
+| D-3 | «der Probelauf zeigt die richtigen Digests» (14) | Die Digests stehen in der Zusammenfassung des Laufs, nicht im Protokoll; belegt sind die bestandenen Prüfungen 3 und 6 und danach die Digests von `:latest` | Der Bau hat die Zusammenfassung nicht gelesen (über `gh` nicht abrufbar). Folgearbeit: Der Probelauf schreibt die zwei Digests auch ins Protokoll. |
 | D-4 | Rückfall über die API «gegen die echte Adresse» (14) | Mit dem Code des Servers auf dem Entwicklungsrechner, die Download-Adresse erzwungen ausgefallen | Auf test lässt sich der Ausfall der Download-Adresse nicht herbeiführen, ohne das Netz von test zu verändern. |
+| D-5 | «Server und Begleiter auf test lesen den echten Zeiger» (14) | Für den Server belegt (Update-Prüfung). Für den Begleiter nur abgeleitet: sein Kanal ist `candidate`, und er hat 1.45.1 installiert, als «latest» noch 1.45.0 war | Sein eigenes Protokoll ist mit dem Auffrischen am Ende verloren gegangen. |
 
-Neu gesehen: Die Download-Adresse von «latest» hinkt der Freigabe rund 80 Sekunden nach (Punkt 13
+Neu gesehen: Die Download-Adresse von «latest» hinkte der Freigabe gut eine Minute nach (Punkt 13
 oben). `promote.yml` prüft `releases/latest` über die Schnittstelle und meldet darum schon grün.
 
 Die Sätze von `CLAUDE.md` zu den drei Umgebungen und «auf produktiv und test nie ein Zweig-Image»

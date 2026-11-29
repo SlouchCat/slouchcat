@@ -41,12 +41,13 @@ Kandidaten; **ab jetzt gilt F-1: jedes Release auf sein Wort.**
   nach). `promote.yml`: Probelauf 46226290848 grün, Gegenprobe 46226377381 («the pointer names
   1.45.1, not 1.45.0»), scharf 46226461777 (`:latest` beider Images auf den Digests des
   Manifests, «v1.45.1 is latest»), Gegenprobe 46226625902 («not higher than latest»). Was nur am
-  echten Repository zu sehen war, hat gehalten.
-- **Abweichungen bei der Abnahme** (Abschnitt 20, D-1 bis D-4): Der Bau hat den Kandidaten selbst
+  echten Repository zu sehen war, hat in diesen Läufen gehalten.
+- **Abweichungen bei der Abnahme** (Abschnitt 20, D-1 bis D-5): Der Bau hat den Kandidaten selbst
   auf test geprüft und freigegeben (Marcos Auftrag); an produktiv ist nichts abgefragt; die Digests
   des Probelaufs stehen nur in der Zusammenfassung des Laufs; der Rückfall über die API ist mit
-  dem Code des Servers auf dem Entwicklungsrechner belegt. Neu gesehen: Die Download-Adresse von
-  «latest» hinkt der Freigabe rund 80 Sekunden nach.
+  dem Code des Servers auf dem Entwicklungsrechner belegt; dass der Begleiter den Zeiger las, ist
+  nur aus seinem Kanal und dem Ergebnis abgeleitet. Neu gesehen: Die Download-Adresse von «latest»
+  hinkte der Freigabe gut eine Minute nach (eine Messung).
 - **Bei Marco:** produktiv über die Update-Funktion auf 1.45.1 heben; ein Tag-Ruleset auf
   `refs/tags/v*` und ein Zweig-Ruleset auf `release/*` (heute ungeschützt). **Folgearbeit:** Der
   Probelauf von `promote.yml` schreibt die Digests auch ins Protokoll.
