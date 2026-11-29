@@ -267,9 +267,10 @@ Die Schritte tragen die Nummern aus Abschnitt 10.2 des Papiers:
    (`cache/downloads` kommt mit). `--delete` gilt nur in `config/` und `cache/`, und
    `--delete-excluded` räumt dort auch die ausgenommenen Ordner einer früheren Kopie weg. Die
    `.env` von produktiv kommt nur unter dem Namen `.env.refresh-incoming` an. `rsync` läuft mit
-   `ionice -c3 nice -n 19` (Ein-/Ausgabe nur, wenn die Platte sonst nichts zu tun hat, und tiefste
-   CPU-Priorität), weil produktiv aus demselben Pool liest; fehlt `ionice` auf dem Host, nur mit
-   `nice -n 19`.
+   tiefster CPU-Priorität (`nice -n 19`), weil produktiv aus demselben Pool liest. Dazu bittet es
+   mit `ionice -t -c3` um die Leerlauf-Klasse für Ein- und Ausgabe, wenn der Host `ionice` hat;
+   ZFS teilt seine Ein- und Ausgabe aber selbst ein und übergeht diese Klasse höchstwahrscheinlich.
+   Gedrosselt wird das Lesen und Schreiben auf dem Pool also nicht, nur die Rechenzeit.
 6. In `.env.refresh-incoming`: `COMPOSE_FILE` ist die Liste von produktiv ohne
    `compose.podcasts.yaml`, für dev auch ohne `compose.updater.yaml`, mit `compose.env.yaml`
    zuletzt; die Zielversion, wenn `--target-version` gegeben ist; `COMPOSE_PROFILES` (das Profil

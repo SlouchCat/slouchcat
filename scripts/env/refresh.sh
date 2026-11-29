@@ -114,11 +114,12 @@ need_tools() {
 # not hold them.
 run_pct() { pct "$@" </dev/null 7>&- 8>&- 9>&-; }
 run_zfs() { zfs "$@" </dev/null 7>&- 8>&- 9>&-; }
-# The copy runs on a pool that production serves from: idle I/O class (when the host has ionice)
-# and the lowest CPU priority.
+# The copy runs on a pool that production serves from: the lowest CPU priority. The idle I/O class
+# is asked for as well (when the host has ionice; -t: never fail because of it), but ZFS schedules
+# its I/O itself and most likely ignores it: what counts is nice.
 run_rsync() {
   if command -v ionice >/dev/null 2>&1; then
-    ionice -c3 nice -n 19 rsync "$@" </dev/null 7>&- 8>&- 9>&-
+    ionice -t -c3 nice -n 19 rsync "$@" </dev/null 7>&- 8>&- 9>&-
   else
     nice -n 19 rsync "$@" </dev/null 7>&- 8>&- 9>&-
   fi
@@ -201,8 +202,9 @@ on_exit() {
   trap - ERR
   set +e
   # A signal during a command whose output goes to /dev/null runs this handler inside that
-  # redirection: back to the output of the run (saved in main).
-  { exec 1>&7 2>&8; } 2>/dev/null
+  # redirection: back to the output of the run (saved in main). Left to right and without a
+  # group: a group would give stderr back to /dev/null when it ends.
+  exec 2>/dev/null 1>&7 2>&8
   # The incoming and temporary files hold the content of production's .env. They exist only while
   # the target is stopped (step 7 removes the rest before its start); nothing below the target's
   # tree is removed once it runs again.
@@ -220,13 +222,19 @@ on_exit() {
   snapshot_destroy || rc=1
   if [[ "$TARGET_STOPPED" == 1 ]]; then
     # Started again with its stack down and the marker in place: the next run can begin there. A
-    # signal during the shutdown can leave it running: then there is nothing to start.
+    # signal during pct shutdown (Ctrl-C, systemctl stop of the unit: the whole group) can kill pct
+    # after the container's init got the request: it says running now and stops a moment later.
+    # So a running one is stopped first (its stack is down; a failure is tolerated), then started,
+    # and pct status judges the outcome.
     if [[ "$(run_pct status "$TARGET_ID" 2>/dev/null)" == "status: running" ]]; then
-      info "CT $TARGET_ID runs (its stack stays down)"
-    elif run_pct start "$TARGET_ID" >/dev/null 2>&1; then
+      run_pct stop "$TARGET_ID" >/dev/null 2>&1
+    fi
+    run_pct start "$TARGET_ID" >/dev/null 2>&1
+    if [[ "$(run_pct status "$TARGET_ID" 2>/dev/null)" == "status: running" ]]; then
       info "CT $TARGET_ID started again (its stack stays down)"
     else
       err "could not start CT $TARGET_ID again: pct start $TARGET_ID (its stack stays down)"
+      rc=1
     fi
   fi
   if [[ "$rc" != 0 ]]; then

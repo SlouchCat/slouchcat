@@ -205,6 +205,7 @@ trap 'exit 143' TERM
 trap '' PIPE
 trap 'on_err "$LINENO" "$BASH_COMMAND"' ERR
 
+# Go on every run, also with --keep-data: the guards of step 3 run for each deployment.
 need_tools git="apt install git" jq="apt install jq" ssh="apt install openssh-client" tar="apt install tar" \
   go="the Go of server/go.mod on PATH (export PATH=\"\$HOME/.local/bin:\$PATH\")"
 repo=$(git -C "$here" rev-parse --show-toplevel)

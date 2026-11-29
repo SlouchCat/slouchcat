@@ -27,7 +27,10 @@ mkdir -p "$work/bin"
 # of docker compose config), health<id>.json (the target's answer), signal_before_stop and
 # signal_after_stop (a TERM to the script during the shutdown, the container still running or
 # stopped), plant_tmp_on_start (root inside the started target makes a file at each path the
-# script got from mktemp). Like the real pct, starting a running container fails.
+# script got from mktemp), shutdown_late (pct shutdown is killed with the script while the
+# container already shuts down: it reports running for two more answers, then stopped; a start
+# meanwhile fails, pct stop ends the shutdown at once). Like the real pct, starting a running
+# container fails.
 cat >"$work/bin/pct" <<'EOF'
 #!/usr/bin/env bash
 # pct config|status|shutdown|stop|start|exec, answered from $FAKE_DIR and the tree below
@@ -50,11 +53,21 @@ own() {
 cmd=$1; shift
 case "$cmd" in
   config) cat "$FAKE_DIR/ct$1.conf" 2>/dev/null || { echo "CT $1 does not exist" >&2; exit 2; } ;;
-  status) if knob "ct$1.stopped"; then echo "status: stopped"; else echo "status: running"; fi ;;
+  status)
+    if knob "stop_pending$1"; then
+      n=$(cat "$FAKE_DIR/stop_pending$1")
+      if [ "$n" -gt 1 ]; then echo $((n - 1)) >"$FAKE_DIR/stop_pending$1"
+      else rm -f "$FAKE_DIR/stop_pending$1"; touch "$FAKE_DIR/ct$1.stopped"; fi
+      echo "status: running"
+    elif knob "ct$1.stopped"; then echo "status: stopped"; else echo "status: running"; fi ;;
   shutdown|stop)
     id=$1
     [ "$id" != 190 ] || exit 99
     if knob signal_before_stop; then kill -TERM "$PPID"; exit 1; fi
+    if [ "$cmd" = shutdown ] && knob shutdown_late; then
+      rm -f "$FAKE_DIR/stack$id.up"; echo 2 >"$FAKE_DIR/stop_pending$id"; kill -TERM "$PPID"; exit 1
+    fi
+    rm -f "$FAKE_DIR/stop_pending$id"
     ! knob stop_fails || exit 1
     if knob plant_on_stop; then
       { read -r link; read -r to; } <"$FAKE_DIR/plant_on_stop"
@@ -65,7 +78,7 @@ case "$cmd" in
   start)
     [ "$1" != 190 ] || exit 99
     ! knob start_fails || exit 1
-    knob "ct$1.stopped" || { echo "CT $1 already running" >&2; exit 1; }
+    if knob "stop_pending$1" || ! knob "ct$1.stopped"; then echo "CT $1 already running" >&2; exit 1; fi
     rm -f "$FAKE_DIR/ct$1.stopped"
     if knob plant_tmp_on_start && [ -f "$FAKE_DIR/mktemp.log" ]; then
       while read -r p; do echo planted >"$p"; done <"$FAKE_DIR/mktemp.log"
@@ -288,6 +301,23 @@ run() { # run <case> <arguments of refresh.sh...>
   OUT=$C/out-$1.txt
   RC=0
   bash "$script" "${@:2}" >"$OUT" 2>&1 || RC=$?
+}
+# run_split <case> <arguments...>: like run, stdout and stderr apart ($OUT_ERR); $OUT holds both.
+OUT_ERR=
+run_split() {
+  OUT_ERR=$C/err-$1.txt
+  RC=0
+  bash "$script" "${@:2}" >"$C/stdout-$1.txt" 2>"$OUT_ERR" || RC=$?
+  OUT=$C/out-$1.txt
+  cat "$C/stdout-$1.txt" "$OUT_ERR" >"$OUT"
+}
+expect_err() { # expect_err <case> <pattern> [present|absent]: on stderr of run_split
+  if grep -qE -- "$2" "$OUT_ERR"; then
+    [ "${3:-present}" = present ] && { pass "$1"; return; }
+  else
+    [ "${3:-present}" = absent ] && { pass "$1"; return; }
+  fi
+  fail "$1: '$2' ${3:-present} expected on stderr" "$OUT_ERR"
 }
 # run_pipe <case> <arguments...>: the run writes into a pipe whose reader a fake kills (a dropped
 # ssh connection); what the reader got is in $OUT.
@@ -906,24 +936,45 @@ expect_path "21b it is still there" "$PROD/.zfs/snapshot/$stale" exists
 rm -rf "$PROD/.zfs/snapshot/$stale" "$PROD/.zfs/snapshot/daily-20261128"
 invariants "21b"
 
-# 22. A signal during the shutdown of the target (N-5): the exit handler starts it again when it
-#     stopped, and leaves a running one alone without a second failure.
+# 22. A signal during the shutdown of the target (N-5), a command whose output goes to /dev/null:
+#     the exit handler leaves the target running, and its stderr reaches the operator.
 setup 1.45.0
 touch "$FAKE_DIR/signal_after_stop"
-run 22 test
+run_split 22 test
 expect_rc "22 a signal once the target stopped" nonzero
 expect_calls "22 the handler starts it again" '^pct start 191$'
 [ ! -e "$FAKE_DIR/ct191.stopped" ] && pass "22 the target runs at the end" || fail "22 the target is left stopped"
 expect_calls "22 copies nothing" '^rsync' absent
+expect_err "22 the last line reaches stderr" '^refresh of test FAILED \(exit 143\)'
 invariants "22"
 setup 1.45.0
 touch "$FAKE_DIR/signal_before_stop"
-run 22b test
+run_split 22b test
 [ "$RC" = 143 ] && pass "22b a signal while the target still runs: exit 143" || fail "22b exit $RC, want 143" "$OUT"
-expect_calls "22b starts no running container" '^pct start 191$' absent
-expect_out "22b says it runs" 'CT 191 runs \(its stack stays down\)'
-expect_out "22b no second failure" 'could not start CT 191' absent
+expect_calls "22b brings it to a known state first" '^pct stop 191$'
+[ ! -e "$FAKE_DIR/ct191.stopped" ] && pass "22b the target runs at the end" || fail "22b the target is left stopped"
+expect_out "22b says it runs" 'CT 191 started again \(its stack stays down\)'
+expect_err "22b the last line reaches stderr" '^refresh of test FAILED \(exit 143\)'
+expect_err "22b no second failure" 'could not start CT 191' absent
 invariants "22b"
+# ... pct shutdown dies with the script while the container already shuts down: running at first,
+#     stopped a moment later; the handler must neither take the first answer for the end state
+#     nor wait on a start that fails while the shutdown is under way.
+setup 1.45.0
+touch "$FAKE_DIR/shutdown_late"
+run_split 22c test
+[ "$RC" = 143 ] && pass "22c a shutdown under way: exit 143" || fail "22c exit $RC, want 143" "$OUT"
+[ ! -e "$FAKE_DIR/ct191.stopped" ] && [ ! -e "$FAKE_DIR/stop_pending191" ] && pass "22c the target runs at the end, no shutdown under way" ||
+  fail "22c the target is left stopped or still shutting down"
+expect_calls "22c started again" '^pct start 191$'
+expect_err "22c no error" 'could not start' absent
+invariants "22c"
+# ... the start in the handler fails: said on stderr, with the command, and the exit is 1.
+setup 1.45.0
+touch "$FAKE_DIR/signal_after_stop" "$FAKE_DIR/start_fails"
+run_split 22d test
+[ "$RC" = 1 ] && pass "22d a failed start in the handler: exit 1" || fail "22d exit $RC, want 1" "$OUT"
+expect_err "22d names the command" 'FAIL +could not start CT 191 again: pct start 191'
 
 # 23. Once the target runs again, the exit handler removes nothing below its tree (N-5): root
 #     inside it makes files at the paths of the script's temporary files; a later failure keeps them.

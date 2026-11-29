@@ -237,9 +237,10 @@ if [[ "$DRY_RUN" == 1 ]]; then
   ip='<address>'
 else
   # The IPv4 address of eth0: DHCP may answer after the IPv6 address is there already, and once
-  # Docker runs, its bridge (172.17.0.1) can come first in hostname -I.
+  # Docker runs, its bridge (172.17.0.1) can come first in hostname -I. awk reads to the end (no
+  # exit): under pipefail an early exit could fail the pipe and throw a found address away.
   for _ in $(seq 1 "$IP_WAIT"); do
-    ip="$(pct exec "$VMID" -- ip -4 -o addr show dev eth0 2>/dev/null | awk '$3 == "inet" { sub(/\/.*/, "", $4); print $4; exit }')" || ip=''
+    ip="$(pct exec "$VMID" -- ip -4 -o addr show dev eth0 2>/dev/null | awk '$3 == "inet" && !f { sub(/\/.*/, "", $4); print $4; f = 1 }')" || ip=''
     [[ -n "$ip" ]] && break
     sleep 1
   done
