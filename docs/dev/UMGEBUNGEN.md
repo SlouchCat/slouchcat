@@ -338,7 +338,8 @@ Nachsehen.
 ## Einspielen auf dev
 
 ```bash
-scripts/env/dev-deploy.sh <zweig oder commit> [--replace] [--keep-data] [--target-version X.Y.Z] [--dry-run]
+scripts/env/dev-deploy.sh <zweig oder commit> [--replace] [--keep-data] [--target-version X.Y.Z]
+                          [--live-network host|bridge] [--dry-run]
 ```
 
 Läuft auf dem Entwicklungsrechner in einem Checkout (braucht git, jq, Go und `task
@@ -385,11 +386,14 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    mit Absicht: Das Auffrischen ist Infrastruktur, der Commit ist die Fracht. Die Wächter dagegen
    kommen aus dem eingespielten Commit selbst; die eigene Prüfung des Skripts, dass beide
    Wächtertests liefen und grün waren, ist das Tor.
-6. `SLOUCHCAT_VERSION=<tag>` in der `.env` von dev, dann Riegel (b) und (c) mit dem Image des
+6. `SLOUCHCAT_VERSION=<tag>` in der `.env` von dev, dann das **Netz für Live-TV** (siehe unten
+   «Live-TV im Netzmodus host auf dev»), dann Riegel (b) und (c) mit dem Image des
    Zweigs. Weil mit `--keep-data` kein Auffrischen läuft, ist das die einzige Prüfung; sie verlangt
    darum dasselbe wie Riegel (c) von `refresh.sh`: Testbetrieb an, Name «Dev», das Image, kein
    Begleiter, **kein Update-Kanal**, `/media` nur lesbar und **nichts weiter darunter**, Projekt
-   `slouchcat`.
+   `slouchcat`; dazu den gewählten Netzmodus (`host`: `network_mode: host`,
+   `SLOUCHCAT_LIVE_NETWORK=host`, keine veröffentlichten Ports, kein Dienst neben `slouchcat`;
+   `bridge`: kein `network_mode`, kein `SLOUCHCAT_LIVE_NETWORK`).
 7. Start und `healthz`: Version gleich dem Tag, `sandbox: true`, Name «Dev»; sonst wieder anhalten.
 8. Belegung `running` schreiben.
 9. Ältere Zweig-Images von uns entfernen (Images mit Version `X.Y.Z` und das laufende bleiben).
@@ -402,6 +406,42 @@ Auch ein Start von Hand in dieser Lücke liefe im Testbetrieb.
 
 Der Stack auf dem Entwicklungsrechner (Port 8096) bleibt die schnellste Schleife. Dev ist für das,
 was er nicht kann: echte Daten, NAS, Grafikeinheit und Marco am Handy.
+
+### Live-TV im Netzmodus host auf dev
+
+Für Live-TV aus dem Heimnetz (Konzept 28 Stufe H, ADR 0051) braucht dev Multicast. Dev ist ein
+LXC-Container auf pve2 mit `eth0` im Heimnetz; ein Docker-Container darin mit `--network host`
+empfängt Multicast aus dem Heimnetz (geprüft mit `ffprobe`). Darum läuft dev ab Stufe H im
+**Netzmodus «host»**, nur im Docker-Container in CT 192, ohne Schritt auf pve2 oder am Router.
+
+- **Wahl:** `--live-network host|bridge`. Ohne Angabe gilt `host`, wenn der eingespielte Commit
+  `deploy/compose.live-hostnet.yaml` enthält, sonst `bridge` (ein Zweig vor Stufe H). Schritt 1
+  nennt die Wahl, der Probelauf (`--dry-run`) auch. `--live-network host` mit einem Commit ohne die
+  Datei bricht ab, bevor etwas dev erreicht.
+- **`host`:** Schritt 6 kopiert die Datei **aus dem eingespielten Commit** (nicht aus dem Checkout,
+  nicht von produktiv) nach `/opt/slouchcat/deploy/` (Eigentümer und Rechte wie `compose.yaml`) und
+  setzt sie in `COMPOSE_FILE` direkt vor `compose.env.yaml`, das letzte bleibt (Riegel (a)):
+  `<aus dem Auffrischen>:compose.live-hostnet.yaml:compose.env.yaml`. Endet `COMPOSE_FILE` nicht mit
+  `compose.env.yaml`, bricht das Skript ab und startet nichts.
+- **`bridge`:** Name und Datei verschwinden wieder (auch mit `--keep-data`).
+- **Auffrischen:** `refresh.sh` bleibt unverändert und schreibt `COMPOSE_FILE` jedes Mal aus
+  produktiv neu, ohne die Datei. `dev-deploy.sh` setzt sie nach dem Auffrischen wieder ein; mit
+  `--keep-data` steht sie schon da und wird nicht doppelt genannt. Ein `refresh.sh dev` von Hand
+  (ohne `dev-deploy.sh`) lässt dev darum im Bridge-Netz mit dem Image von produktiv, bis zum nächsten
+  Einspielen.
+- **Riegel unverändert:** Testbetrieb an, kein Begleiter (er ginge im Netzmodus «host» ohnehin
+  nicht, weil er den Server über den Dienstnamen sucht), kein Kanal; `healthz` wie bisher auf
+  `127.0.0.1:8096` in CT 192; im Netzmodus «host» lauscht der Server dort selbst.
+- **Testbetrieb (Regel 13):** Empfang über UDP, RTP und Multicast liest nur; der Empfänger schreibt nie
+  auf den Socket, den Beitritt zur Gruppe schickt der Kern. `server/internal/sandboxguard/sites.txt`
+  bekommt dafür keine Zeile (ADR 0051).
+- **Kommt Multicast nicht an** (zum Beispiel IGMP-Snooping auf der Brücke von pve2): nichts am Host
+  ändern, Befund an die Hauptsession.
+- **`macvlan`/`ipvlan`** (`compose.live-macvlan.yaml`) ist gebaut und mit `task deploy:validate`
+  geprüft, auf dev aber **nicht belegt**: Es bräuchte eine feste Adresse im Heimnetz von Marco.
+- **Abnahme durch Marco:** Quelle «M3U-Adresse» mit der Liste des Anbieters (die Adresse nur in der
+  Verwaltung von dev, nie im Repo, in Tests, Logs oder Berichten), Schnittstelle `eth0`, Ziele
+  bestätigen, importieren, Sender schauen.
 
 ## Wenn etwas schiefgeht: Abbruch und Wiederaufnahme
 
