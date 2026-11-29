@@ -126,6 +126,11 @@ type Options struct {
 	Logger  *slog.Logger // Redacting logger.
 	Web     http.Handler // Serves every path outside BasePath.
 	Dev     bool         // Development mode: problem details of panics include the panic value.
+	// Sandbox is sandbox mode (config.Sandbox, ADR 0057), reported by getHealth.sandbox.
+	Sandbox bool
+	// InstanceName is the name of the instance (config.InstanceName, concept 29 section 9),
+	// reported by getHealth.instanceName; empty leaves the field out.
+	InstanceName string
 
 	Auth     AuthService
 	Profiles ProfileService // Profile picker, PIN and profile management (account operations).
@@ -256,7 +261,7 @@ var _ gen.StrictServerInterface = (*server)(nil)
 // GetHealth reports liveness. The server only listens after the database is open and
 // migrated, so a response always means ready.
 func (s *server) GetHealth(context.Context, gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
-	key := ""
+	key, sandbox := "", s.opts.Sandbox
 	if s.opts.Pairing != nil {
 		key = s.opts.Pairing.ServerKey()
 	}
@@ -266,5 +271,7 @@ func (s *server) GetHealth(context.Context, gen.GetHealthRequestObject) (gen.Get
 		ContractVersion: s.contractVersion,
 		ServerKey:       key,
 		UptimeSeconds:   max(int64(s.opts.now().Sub(s.opts.Started).Seconds()), 0),
+		Sandbox:         &sandbox,
+		InstanceName:    optString(s.opts.InstanceName),
 	}, nil
 }

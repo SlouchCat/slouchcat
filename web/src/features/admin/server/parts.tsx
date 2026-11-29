@@ -1114,6 +1114,18 @@ export function UpdaterOutdated({ version }: { version: string }) {
   );
 }
 
+/**
+ * The update channel when it is not the stable one (concept 29, 7): «Update-Kanal: Kandidat» on
+ * test, nothing on a server that follows the releases.
+ */
+export function channelFact(
+  t: TFunction,
+  update: Dashboard['update'],
+): [string, string] | undefined {
+  if (update.channel !== 'candidate') return undefined;
+  return [t('admin.home.server.channel'), t('admin.home.server.channelCandidate')];
+}
+
 /** The companion in one line: its version, or that it does not answer; nothing without one. */
 export function updaterFact(
   t: TFunction,

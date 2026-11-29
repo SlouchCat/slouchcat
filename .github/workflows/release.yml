@@ -14,6 +14,8 @@
 # Since 1.18.0 (ADR 0024, addendum of 2026-11-08) it also carries updaterImage (the updater image,
 # pinned by digest, so the updater can follow the server) and deploy (base name -> sha256 of every
 # deploy/compose*.yaml). Those compose files are attached to the release next to manifest.json.
+# Since concept 29 stage 1 (ADR 0056) deploy/Caddyfile and the env example (as env.example) are
+# attached too: docs/INSTALLATION.md fetches every file from the latest release.
 #
 # Only a plain tag `vX.Y.Z` that is the highest of the repository becomes the "latest" release and
 # gets the image tag `:latest`. A backport on an older line gets neither; a tag with a suffix
@@ -260,8 +262,9 @@ jobs:
 
       # The written offer for the GPL source of the ffmpeg build travels with every release
       # (ADR 0001, deploy/licenses/FFMPEG-NOTICE.md). So do the compose files, as
-      # releases/download/<tag>/<name>, which the updater fetches.
-      - name: Create the release with the manifest, the compose files and the ffmpeg notice
+      # releases/download/<tag>/<name>, which the updater fetches, and the Caddyfile and the env
+      # example, which the installation guide fetches from the latest release.
+      - name: Create the release with the manifest, the deploy files and the ffmpeg notice
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LATEST: ${{ steps.kind.outputs.latest }}
@@ -272,10 +275,14 @@ jobs:
           flags=(--latest=false)
           if [ "$LATEST" = true ]; then flags=(--latest); fi
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          # GitHub renames assets with a leading period, so .env.example travels as env.example.
+          cp deploy/.env.example env.example
           gh release create "${GITHUB_REF_NAME}" \
             --title "Slouchcat $VERSION" \
             --notes-file release-notes.md \
             "${flags[@]}" \
             manifest.json \
             deploy/compose*.yaml \
+            deploy/Caddyfile \
+            env.example \
             deploy/licenses/FFMPEG-NOTICE.md

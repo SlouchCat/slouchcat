@@ -91,6 +91,7 @@ const dashboard = (overrides: Partial<Dashboard> = {}): Dashboard =>
       { at: '2026-10-21T09:00:00Z', source: 'trakt', message: 'trakt refresh: HTTP 503' },
     ],
     update: {
+      channel: 'stable',
       enabled: true,
       currentVersion: '0.9.0',
       latestVersion: '0.9.1',
@@ -122,6 +123,7 @@ const quiet = (overrides: Partial<Dashboard> = {}): Dashboard =>
     webhooks: { total: 0, eventsLast24h: 0, silent: [] },
     errors: [],
     update: {
+      channel: 'stable',
       enabled: true,
       currentVersion: '0.9.0',
       development: false,
@@ -237,6 +239,7 @@ describe('System › Server (build plan 4; concept 11, A-3)', () => {
           json(
             quiet({
               update: {
+                channel: 'stable',
                 enabled: true,
                 currentVersion: 'spotlight-marker-f92c09f',
                 latestVersion: '1.1.0',
@@ -256,6 +259,52 @@ describe('System › Server (build plan 4; concept 11, A-3)', () => {
     expect(within(updates).getByText('Du verwendest einen Entwicklungsstand')).toBeVisible();
     expect(screen.queryByText(/ist verfügbar/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /installieren/ })).not.toBeInTheDocument();
+  });
+
+  it('a copy in sandbox mode on the candidate channel says both, and the band stands over the page', async () => {
+    mockApi(
+      routes({
+        'GET /admin/dashboard': () =>
+          json(quiet({ update: { ...quiet().update, channel: 'candidate' } })),
+        'GET /healthz': () =>
+          json({
+            status: 'ok',
+            version: '0.9.0',
+            uptimeSeconds: 60,
+            sandbox: true,
+            instanceName: 'Test',
+          }),
+      }),
+    );
+    renderApp(SERVER);
+    const server = await screen.findByRole('region', { name: 'Serverzustand' });
+    await waitFor(() => expect(termsOf(server)).toContainEqual(['Testbetrieb', 'an']));
+    const updates = screen.getByRole('region', { name: 'Updates & Neustart' });
+    expect(termsOf(updates)).toContainEqual(['Update-Kanal', 'Kandidat']);
+    const band = screen.getByRole('note');
+    expect(within(band).getByText('Testbetrieb')).toBeVisible();
+    expect(
+      within(band).getByText(
+        'Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.',
+      ),
+    ).toBeVisible();
+    // The name stands beside the logo and in front of the tab's title.
+    const badge = screen.getByTitle('Test');
+    expect(badge).toHaveTextContent('Test');
+    expect(badge.closest('header')).toHaveAttribute('data-admin');
+    await waitFor(() => expect(document.title).toBe('[Test] Server · Slouchcat'));
+  });
+
+  it('a production server shows neither fact, no band and no badge', async () => {
+    mockApi(routes({ 'GET /admin/dashboard': () => json(quiet()) }));
+    renderApp(SERVER);
+    const server = await screen.findByRole('region', { name: 'Serverzustand' });
+    await within(server).findByText('0.9.0+abc1234');
+    expect(termsOf(server).map(([term]) => term)).not.toContain('Testbetrieb');
+    const updates = screen.getByRole('region', { name: 'Updates & Neustart' });
+    expect(termsOf(updates).map(([term]) => term)).not.toContain('Update-Kanal');
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(document.title).toBe('Server · Slouchcat');
   });
 
   it('a profile that is not the main account primary gets the notice and asks nothing', async () => {
@@ -602,6 +651,7 @@ describe('System › Server (build plan 4; concept 11, A-3)', () => {
 
 /** The update state of a newer release 0.9.1 the server can install through the companion. */
 const installable = (overrides: Partial<Dashboard['update']> = {}): Dashboard['update'] => ({
+  channel: 'stable',
   enabled: true,
   currentVersion: '0.9.0',
   latestVersion: '0.9.1',

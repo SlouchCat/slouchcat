@@ -123,10 +123,14 @@ func (s *Service) ItemDeletion(ctx context.Context, itemID, lang string) (model.
 //
 // Errors: model.ErrNotFound, model.ErrNotDeletable, model.ErrConfirmMismatch, model.ErrChanged,
 // *model.PlayingError, *model.ScanRunningError, *model.FilesNotDeletableError,
-// *model.ValidationError (mode).
+// *model.ValidationError (mode), model.ErrSandbox (mode files in sandbox mode, before anything is
+// marked, cancelled or removed; concept 29 8.1, ADR 0057).
 func (s *Service) DeleteItem(ctx context.Context, itemID, lang, mode, confirmTitle string, expected model.ExpectedFiles, by model.Actor) (model.ItemDeletionResult, error) {
 	if mode != model.DeleteModeLibrary && mode != model.DeleteModeFiles {
 		return model.ItemDeletionResult{}, (&model.ValidationError{}).Add("mode", "invalid")
+	}
+	if mode == model.DeleteModeFiles && s.sandbox {
+		return model.ItemDeletionResult{}, model.ErrSandbox
 	}
 	q := systemq.New(s.db.Read)
 	t, err := s.loadTree(ctx, q, itemID, lang)

@@ -86,7 +86,7 @@ func (s *Service) QueueTags(ctx context.Context, manual bool) error {
 // tagsSoon queues a run of wishes.tag with the priority of the schedule; a failure is logged. It
 // runs after each sync, when a wish becomes processing and when a co-wisher joins.
 func (s *Service) tagsSoon(ctx context.Context) {
-	if s.queue == nil {
+	if s.queue == nil || s.sandbox { // sandbox mode: the run would only end skipped
 		return
 	}
 	if err := s.QueueTags(ctx, false); err != nil {
@@ -111,6 +111,9 @@ func (s *Service) queueTags(ctx context.Context, prio int) (int64, error) {
 // handleTags runs one pass. With the switch off it does nothing; errors of a service end in the
 // rows and in the state of the service, never in the wish.
 func (s *Service) handleTags(ctx context.Context, _ *jobs.Job) error {
+	if s.sandbox { // sandbox mode: the job ends skipped, Radarr and Sonarr stay as they are (concept 29 table 8.1)
+		return fmt.Errorf("%s: %w", JobTag, model.ErrSandbox)
+	}
 	if on, err := s.boolState(ctx, SettingProfileTags, true); err != nil || !on {
 		return err
 	}

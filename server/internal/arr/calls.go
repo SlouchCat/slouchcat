@@ -17,7 +17,7 @@ import (
 // key, ErrKeyInvalid a wrong key (08-datenmodell-api 6, first row).
 func (c *Client) Tags(ctx context.Context) ([]Tag, error) {
 	var out []Tag
-	err := c.call(ctx, http.MethodGet, "/tag", nil, nil, &out)
+	err := c.call(ctx, "Tags", http.MethodGet, "/tag", nil, nil, &out)
 	return out, err
 }
 
@@ -39,7 +39,7 @@ func (c *Client) EnsureTag(ctx context.Context, label string) (Tag, bool, error)
 		}
 	}
 	var out Tag
-	if err := c.call(ctx, http.MethodPost, "/tag", nil, Tag{Label: label}, &out); err != nil {
+	if err := c.call(ctx, "EnsureTag", http.MethodPost, "/tag", nil, Tag{Label: label}, &out); err != nil {
 		return Tag{}, false, err
 	}
 	if out.ID < 1 {
@@ -61,7 +61,7 @@ func (c *Client) MovieByTMDB(ctx context.Context, tmdbID int) (Movie, error) {
 		Tags    []int `json:"tags"`
 		HasFile bool  `json:"hasFile"`
 	}
-	if err := c.call(ctx, http.MethodGet, "/movie", url.Values{"tmdbId": {strconv.Itoa(tmdbID)}}, nil, &raw); err != nil {
+	if err := c.call(ctx, "MovieByTMDB", http.MethodGet, "/movie", url.Values{"tmdbId": {strconv.Itoa(tmdbID)}}, nil, &raw); err != nil {
 		return Movie{}, err
 	}
 	for _, m := range raw { // the TMDB id is compared as well: an old Radarr may ignore the filter
@@ -90,7 +90,7 @@ func (c *Client) SeriesByTVDB(ctx context.Context, tvdbID int) (Series, error) {
 			Statistics   *Statistics `json:"statistics"`
 		} `json:"seasons"`
 	}
-	if err := c.call(ctx, http.MethodGet, "/series", url.Values{"tvdbId": {strconv.Itoa(tvdbID)}}, nil, &raw); err != nil {
+	if err := c.call(ctx, "SeriesByTVDB", http.MethodGet, "/series", url.Values{"tvdbId": {strconv.Itoa(tvdbID)}}, nil, &raw); err != nil {
 		return Series{}, err
 	}
 	for _, s := range raw {
@@ -126,7 +126,7 @@ func (c *Client) AttachTag(ctx context.Context, tagID int, titleIDs ...int) erro
 		}
 	}
 	body := map[string]any{idsKey: titleIDs, "tags": []int{tagID}, "applyTags": applyTagsAdd}
-	return c.call(ctx, http.MethodPut, path, nil, body, nil)
+	return c.call(ctx, "AttachTag", http.MethodPut, path, nil, body, nil)
 }
 
 // Queue paging (K-8): the client asks for QueuePageSize records per page and reads pages until
@@ -176,7 +176,7 @@ func (c *Client) Queue(ctx context.Context) (Queue, error) {
 			Records      []queueRecordJSON `json:"records"`
 		}
 		q := url.Values{"page": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(QueuePageSize)}}
-		if err := c.call(ctx, http.MethodGet, "/queue", q, nil, &p); err != nil {
+		if err := c.call(ctx, "Queue", http.MethodGet, "/queue", q, nil, &p); err != nil {
 			return Queue{}, err
 		}
 		out.Total = p.TotalRecords

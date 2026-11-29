@@ -63,6 +63,9 @@ func (s *Service) joinFailedOfRequests(ctx context.Context, q *wishq.Queries, wi
 // holds the title, model.ErrSeerrNotConfigured or model.ErrSeerrUnreachable when Seerr's retry is
 // needed and Seerr does not answer.
 func (s *Service) RetryWish(ctx context.Context, id, accountID int64) error {
+	if s.sandbox { // sandbox mode: neither Seerr's retry nor a new submission (concept 29 table 8.1)
+		return model.ErrSandbox
+	}
 	w, err := s.read.GetWish(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.ErrNotFound

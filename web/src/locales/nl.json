@@ -857,6 +857,15 @@
       "action": "Kopiëren",
       "done": "Opdracht gekopieerd.",
       "failed": "Kopiëren lukt niet. De opdracht is geselecteerd; kopieer hem met Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Testmodus",
+      "body": "Deze server is een kopie. Hij verstuurt niets en wijzigt niets in Seerr, Radarr en Sonarr.",
+      "password": "In testmodus wordt het wachtwoord niet gesynchroniseerd met Seerr."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Al beslist: deze wens wacht in Seerr niet meer op goedkeuring. De synchronisatie haalt de nieuwe status op.",
       "seerr_failed": "Seerr antwoordde met een fout.",
       "seerr_instance_changed": "Een andere Seerr-instantie wacht op je beslissing onder Integraties › Seerr.",
-      "tag_name_taken": "Een ander profiel heeft deze tagnaam al."
+      "tag_name_taken": "Een ander profiel heeft deze tagnaam al.",
+      "sandbox": "Dit staat uit in testmodus: deze server verstuurt niets en wijzigt niets in Seerr, Radarr en Sonarr."
     },
     "field": {
       "required": "Verplicht.",
@@ -1492,6 +1502,9 @@
       "more": "meer",
       "none": "geen",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instantie:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "map is niet gekoppeld",
             "no_hard_links": "bestandssysteem kan geen hardlinks maken",
             "permissions": "nieuwe bestanden krijgen niet de rechten die nodig zijn"
-          }
+          },
+          "sandbox": "In testmodus slaat deze server geen afleveringen op, dus de map geldt als alleen-lezen."
         },
         "parallel": {
           "label": "Tegelijk binnenhalen",
           "hint": "Slouchcat haalt van dezelfde host maar één aflevering tegelijk binnen."
-        }
+        },
+        "sandbox": "In testmodus worden geen afleveringen gedownload."
       },
       "setting": {
         "saved": "Opgeslagen.",
@@ -4425,7 +4440,11 @@
         "checked": "Laatst gecontroleerd: {{date}}",
         "lastSuccess": "Laatste geslaagde controle: {{date}}",
         "check": "Op updates controleren",
-        "checkedNow": "Op updates gecontroleerd."
+        "checkedNow": "Op updates gecontroleerd.",
+        "sandbox": "Testmodus",
+        "sandboxOn": "aan",
+        "channel": "Updatekanaal",
+        "channelCandidate": "Releasekandidaat"
       },
       "restart": {
         "action": "Opnieuw starten",
@@ -6430,7 +6449,8 @@
         "no_files": "geen bestand geregistreerd",
         "changed": "er staat intussen een ander bestand op het pad"
       },
-      "changed": "Er is intussen iets gewijzigd, controleer opnieuw. De onderstaande lijst wordt opnieuw ingelezen; er is niets verwijderd."
+      "changed": "Er is intussen iets gewijzigd, controleer opnieuw. De onderstaande lijst wordt opnieuw ingelezen; er is niets verwijderd.",
+      "sandbox": "In testmodus worden geen bestanden verwijderd."
     },
     "wishes": {
       "title": "Wensen",
@@ -7612,7 +7632,8 @@
           "title": "De code verwerpen?",
           "body": "De open code werkt meteen niet meer. Je kunt altijd opnieuw koppelen met een nieuwe code.",
           "confirm": "Code verwerpen"
-        }
+        },
+        "sandbox": "In testmodus kan Telegram niet worden gekoppeld."
       },
       "push": {
         "devices": "Geregistreerde apparaten",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{done}} van {{count}} aflevering aanwezig",
       "episodes_other": "{{done}} van {{count}} afleveringen aanwezig",
       "eta": "nog {{time}}"
-    }
+    },
+    "sandbox": "In testmodus kun je geen wensen sturen."
   },
   "titles": {
     "notFound": {

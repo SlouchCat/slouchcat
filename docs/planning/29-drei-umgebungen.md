@@ -7,7 +7,9 @@
   Netzwerkweg wird nicht gebaut, auch nicht später (F-11). Fassung 2 hatte das Kritiker-Review
   eingearbeitet (REVISE, 0 Blocker, 9 Major, 16 Minor) und die Nachprüfung der Einarbeitung
   (ACCEPT, vier kleine Korrekturen); Fassung 3 ist gegengelesen (Abschnitt 19). Gebaut wird erst
-  auf Marcos Wort.
+  auf Marcos Wort. **Stufe 1 ist gebaut** (28. und 29. November 2026, Zweig
+  `claude/drei-umgebungen-stufe-1`); was der Bau geklärt und anders gemacht hat, steht in
+  Abschnitt 20, und die betroffenen Sätze sind dort nachgeführt, wo sie stehen.
 - **Auslöser:** Marco am 28. November 2026: «Ich möchte drei CT's für slouchcat: 1. Slouchcat
   produktiv (CT190) 2. Slouchcat test (CT191) 3. Slouchcat dev (CT191). Die Idee ist, dass wir die
   änderungen ohne CI Lauf direkt im dev machen. Danach wenn ich es freigebe soll test die update
@@ -304,7 +306,9 @@ Compose-Dateien als Anhang), mit diesen Änderungen:
    Läufe. Zwei Läufe können den Zeiger so nicht in falscher Reihenfolge schreiben. GitHub hält je
    Gruppe nur einen wartenden Lauf und bricht einen älteren wartenden ab; darum gilt die Regel aus
    Abschnitt 5.3, nie zu taggen, solange ein Release-Lauf läuft.
-4. **Anhänge:** `deploy/.env.example` und `deploy/Caddyfile` hängen neu am Release (Abschnitt 6.6).
+4. **Anhänge:** `deploy/.env.example` und `deploy/Caddyfile` hängen neu am Release (Abschnitt 6.6);
+   die Vorlage unter dem Namen `env.example`, weil GitHub Anhänge mit führendem Punkt umbenennt
+   (Abschnitt 20). Gebaut mit Stufe 1.
 5. Die Zusammenfassung des Laufs sagt in einem Satz, was jetzt gilt: «Kandidat X.Y.Z
    veröffentlicht, «latest» bleibt A.B.C».
 
@@ -381,8 +385,8 @@ Niemand, der neu installiert, darf einen Kandidaten erwischen.
 - **Teil des Releases** und damit vor dem Tag nachgezogen wie heute: `deploy/compose.yaml`,
   `deploy/compose.updater.yaml`, `deploy/.env.example`. Sie hängen am Release.
 - **Anleitung:** `docs/INSTALLATION.md` und `deploy/README.md` nennen keine Versionsnummer mehr,
-  weder in Adressen noch im Text. Sie holen `compose.yaml`, `.env.example` und `Caddyfile` von
-  «latest» (`…/releases/latest/download/<name>`). Die Anleitung folgt damit von selbst der
+  weder in Adressen noch im Text. Sie holen `compose.yaml`, `env.example` (die Vorlage der `.env`)
+  und `Caddyfile` von «latest» (`…/releases/latest/download/<name>`). Die Anleitung folgt damit von selbst der
   Freigabe und muss je Release nicht mehr angefasst werden.
 - Beides kommt schon mit Stufe 1 (Anhänge und Anleitung zusammen), damit die Adressen der
   Anleitung nie ins Leere zeigen.
@@ -415,17 +419,20 @@ Neue Einstellung **`SLOUCHCAT_UPDATE_CHANNEL`**, gelesen von Server und Begleite
 | `candidate` | `releases/download/candidate/manifest.json` | Testinstanzen |
 
 - Ein anderer Wert ist ein Konfigurationsfehler; der Server startet nicht, der Begleiter auch
-  nicht.
+  nicht. Verglichen wird genau: `Candidate` oder ein Wert mit Leerzeichen zählt als anderer Wert.
 - **Der Kanal ist eine Auswahl aus zwei festen Adressen, keine freie Adresse.** Das Manifest
   bestimmt, welches Image läuft (ADR 0024). Eine frei wählbare Adresse ausserhalb des
   Entwicklungsmodus bleibt im Server ausgeschlossen.
 - `SLOUCHCAT_UPDATE_MANIFEST_URL` behält seine heutige Bedeutung (Server: nur Entwicklungsmodus;
   Begleiter: Spiegel und Tests). **Sind im Begleiter Kanal und Adresse zugleich gesetzt, startet
-  er nicht.** Sonst läse der Server das eine Manifest und der Begleiter das andere.
-- `deploy/compose.yaml` und `deploy/compose.updater.yaml` reichen die Variable durch, je mit
-  leerer Vorgabe (`${SLOUCHCAT_UPDATE_CHANNEL:-}`). Ein Test im Repository belegt, dass beide
-  Dateien sie durchreichen, und ebenso `SLOUCHCAT_SANDBOX` und `SLOUCHCAT_INSTANCE_NAME`. Die
-  Compose-Datei ist eine Liste erlaubter Variablen; was dort fehlt, kommt im Container nicht an.
+  er nicht**, auch nicht mit dem ausgeschriebenen Wert `stable`. Sonst läse der Server das eine
+  Manifest und der Begleiter das andere.
+- `deploy/compose.yaml` reicht die Variable an den Server durch, `deploy/compose.updater.yaml` an
+  den Begleiter, je mit leerer Vorgabe (`${SLOUCHCAT_UPDATE_CHANNEL:-}`). `SLOUCHCAT_SANDBOX` und
+  `SLOUCHCAT_INSTANCE_NAME` liest nur der Server; sie stehen darum nur in `deploy/compose.yaml`.
+  Ein Test im Repository belegt das Durchreichen (`TestComposePassesEnvironmentSettings`), auch
+  dass der Begleiter die freie Adresse nicht durchgereicht bekommt. Die Compose-Datei ist eine
+  Liste erlaubter Variablen; was dort fehlt, kommt im Container nicht an.
 - Der Updater ändert in `.env` nur die Zeile `SLOUCHCAT_VERSION` (und beim Selbstupdate
   `SLOUCHCAT_UPDATER_VERSION`) und lässt fremde Compose-Dateien stehen. Der Kanal überlebt jedes
   Update.
@@ -449,21 +456,23 @@ Neue Einstellung **`SLOUCHCAT_SANDBOX`**. In der Oberfläche heisst sie «Testbe
 - **Marke der Kopie:** Liegt in `config/` die Datei `sandbox-required`, startet der Server nur mit
   `SLOUCHCAT_SANDBOX=on` und bricht sonst mit einer klaren Meldung ab, bevor er die Warteschlange
   anfasst. Das Auffrischen legt die Datei in jede Kopie (Abschnitt 10). Auf produktiv gibt es sie
-  nie; eine Sicherung aus der Verwaltung enthält sie nicht.
+  nie; eine Sicherung aus der Verwaltung enthält sie nicht. Seit dem Bau von Stufe 1 legt der
+  Server die Datei auch selbst, sobald er im Testbetrieb startet (Abschnitt 20, A-11).
 
 ### 8.1 Was gesperrt ist
 
-Es gibt **eine** Fehlerklasse «Testbetrieb». Ein Job, der auf sie trifft, endet «übersprungen»:
+Es gibt **eine** Fehlerklasse «Testbetrieb» (`model.ErrSandbox`). Ein Job, der auf sie trifft,
+endet «übersprungen» (Zustand `done` mit der Marke `skipped`, die die Warteschlange schon kennt):
 kein Fehler, keine Wiederholung, keine Fehlermeldung an Administratoren. Ein Aufruf aus der
-Oberfläche wird mit einer eigenen Problemart des Vertrags abgelehnt, und die Seite zeigt den Text
-dazu.
+Oberfläche wird mit einer eigenen Problemart des Vertrags abgelehnt (409, Code `sandbox`), und die
+Seite zeigt den Text dazu.
 
 | Stelle | Ausgelöst durch | Im Testbetrieb | Was man sieht |
 |---|---|---|---|
-| Zustellung in `internal/notify` (`deliver`, `sendOn`): E-Mail, Web-Push, Push an die Handy-App, Telegram; auch Einladungen und «Gerät verbunden» | Ereignisse; wartende Zustellungen der kopierten Warteschlange | übersprungen, Grund «Testbetrieb» | Verlauf der Benachrichtigungen nennt den Grund |
+| Zustellung in `internal/notify` (`deliver`, `sendOn`): E-Mail, Web-Push, Push an die Handy-App, Telegram; auch Einladungen und «Gerät verbunden» | Ereignisse; wartende Zustellungen der kopierten Warteschlange | übersprungen, Grund «Testbetrieb» | Der Grund `sandbox` steht in der Tabelle `deliveries`; eine Seite, die diesen Verlauf zeigt, gibt es nicht (Abschnitt 20) |
 | Testnachrichten, darunter `SendTestEmail` (verschickt heute an `deliver` vorbei) | Knopf «Testnachricht» | abgelehnt | Meldung am Knopf |
 | Telegram: Versand und Abruf beim Bot (`getUpdates`), Bestätigung der Kopplung | Kopplung, Meldungen | kein Abruf, kein Versand. Die reine Verbindungsprüfung (`getMe`) bleibt. | Seite sagt, dass Kopplung im Testbetrieb nicht geht |
-| Seerr schreiben: `CreateUser`, `SetPassword`, `SetPermissions`, `SetUserSettings`, `CreateRequest`, `DeleteRequest`, `ApproveRequest`, `DeclineRequest`, `RetryRequest` | Jobs `seerr.users`, `seerr.provision`, `wishes.submit`, `wishes.withdraw`; Passwortabgleich; Verwaltung: Freigeben, Ablehnen, Erneut versuchen | Jobs: übersprungen. Aus der Oberfläche: abgelehnt. | Meldung |
+| Seerr schreiben: `CreateUser`, `SetPassword`, `SetPermissions`, `SetUserSettings`, `CreateRequest`, `DeleteRequest`, `ApproveRequest`, `DeclineRequest`, `RetryRequest` | Jobs `seerr.provision`, `wishes.submit`, `wishes.withdraw` (`seerr.users` liest nur und läuft weiter, Abschnitt 20); Passwortabgleich; Verwaltung: Freigeben, Ablehnen, Erneut versuchen, Seerr-Benutzer eröffnen | Jobs: übersprungen. Aus der Oberfläche: abgelehnt. | Meldung |
 | Wunsch anlegen | Zuschauer | abgelehnt, **bevor ein Wunsch gespeichert wird** (heute speichert der Server den Wunsch, versucht Seerr bis zu drei Sekunden lang und überlässt den Rest der Warteschlange) | «Im Testbetrieb werden keine Wünsche gestellt.» |
 | Passwort eines Kontos ändern | Konto, Verwaltung | Das Passwort in Slouchcat ändert sich; der Abgleich mit Seerr wird übersprungen. | Hinweis |
 | Radarr, Sonarr schreiben: `EnsureTag` (anlegen), `AttachTag` | Job `wishes.tag` | übersprungen | – |
@@ -517,7 +526,8 @@ Die Sperre ist eine Liste, und eine Liste veraltet. Vier Wächter halten sie akt
    anderer Methode als GET und HEAD, der Versand über SMTP, der Versand über Web-Push, jede
    Stelle, die in einen Medienordner schreibt oder dort löscht. Jede Stelle ist eingeordnet als
    «im Testbetrieb gesperrt» oder «liest nur». Findet der Test eine Stelle, die nicht in der Liste
-   steht, wird er rot.
+   steht, wird er rot. Beim Bau kamen zwei Klassen dazu: «bleibt in der Installation» und
+   «Helfer, der Aufrufer zählt» (Abschnitt 20).
 3. **Ein e2e-Test** im Testbetrieb: Hinweisband sichtbar, ein Wunsch wird mit Meldung abgelehnt,
    eine Testnachricht wird abgelehnt.
 4. **Vor jedem Einspielen auf dev** laufen Wächter 1 und 2 für den Zweig (Abschnitt 11). Dev ist
@@ -728,6 +738,7 @@ Adresse bleibt.
 |---|---|
 | `CLAUDE.md`, «Arbeitsweise» | Die drei Umgebungen in drei Sätzen; «auf produktiv und test nie ein Zweig-Image»; Teststufe 4 «Abnahme am Kandidaten»; «Ein Tag ist ein Kandidat und ersetzt den liegenden; «latest» setzt nur der Freigabe-Lauf auf Marcos Wort». |
 | `CLAUDE.md`, Regel 10 | unverändert; die neuen Einstellungen sind keine Geheimnisse. |
+| `CLAUDE.md`, Regel 13 (neu, mit Stufe 1) | «Wirkung nach aussen nur mit Riegel des Testbetriebs»: Jede sendende Stelle ist gesperrt oder in der Liste des Listentests begründet. Im Papier bis Fassung 3 nicht vorgesehen; ohne die Regel fände ein Agent, dem der Listentest rot wird, den Weg nicht. |
 | `docs/dev/SETUP.md`, «Teststufen» | Stufe 4 und die Zuordnung dev = Stufe 1 plus Wächter des Testbetriebs. |
 | `docs/dev/HANDOVER.md`, Release-Abschnitt | Neuer Ablauf (Abschnitt 5), ohne laufende Versionsnummer. Der Satz «Den Tag pusht Marco selbst» wird zu «Tag und Freigabe-Lauf nur auf Marcos ausdrückliches Wort für dieses Release, oder durch Marco selbst». Der Satz «Server-Release bleibt «latest»» wird zu «das zuletzt freigegebene bleibt «latest»». |
 | `docs/dev/TESTSERVER.md` | wird `docs/dev/UMGEBUNGEN.md`: drei Container mit den Namen aus Abschnitt 12.2, Auffrischen, Einspielen auf dev, Wer-darf-was. Der alte Zweck «schwaches NAS zum Messen» bleibt als Abschnitt; Messungen für `docs/perf` laufen künftig auf test (Entscheid F-8). |
@@ -764,7 +775,8 @@ läuft mit der Version von produktiv, und erst ab Stufe 1 kennt diese Version de
   - der Server mit `SLOUCHCAT_UPDATE_CHANNEL=candidate` die Zeiger-Adresse liest und der Begleiter
     dieselbe (Test mit falschem Gegenüber), ein ungültiger Wert den Start verhindert und der
     Begleiter mit Kanal und Adresse zugleich nicht startet;
-  - der Test belegt, dass beide Compose-Dateien die drei Variablen durchreichen;
+  - der Test belegt, dass `deploy/compose.yaml` die drei Variablen an den Server durchreicht und
+    `deploy/compose.updater.yaml` den Kanal an den Begleiter (Abschnitt 7);
   - die Bauteile Hinweisband und Marke eine Storybook-Geschichte haben und `task storybook:test`
     grün ist;
   - `task ci` grün ist; Vertragstest, Schema-Test und `TestXClientsCompatibility` eingeschlossen.
@@ -893,15 +905,24 @@ und F-10 hat eine Rückfrage am selben Tag die Antwort genauer gemacht.
 Nicht belegt und vom Bau zuerst zu klären:
 
 1. Ob `gh release upload --clobber` die Datei des Zeigers ohne Lücke ersetzt oder kurz 404 liefert
-   (Risiko R-3).
+   (Risiko R-3). **Aus der Doku von gh (gelesen beim Bau von Stufe 1):** `--clobber` löscht den
+   vorhandenen Anhang, bevor der neue hochgeladen ist. Die Lücke gibt es also; R-3 gilt.
 2. Ob sich die Datenplatte von CT 190 nur lesbar in zwei weitere Container einhängen lässt und
    der NAS-Ordner darunter sichtbar bleibt (Reihenfolge der Einhängepunkte, Abschnitt 12.1).
 3. Ob beide neuen Container dieselbe Zuordnung der Benutzernummern haben wie CT 190, sodass
    kopierte Dateien dem richtigen Benutzer gehören.
 4. Was in `compose.ct.yaml` von CT 190 steht und ob es für test und dev unverändert gilt.
 5. Welche Quellen ausser der YouTube-Suche ein Tageskontingent haben (Abschnitt 8.1).
+   **Geklärt (Stufe 1):** keine. Im Code hat nur die YouTube-Suche eine Grenze je Tag; Googles
+   Doku nennt 100 `search.list`-Aufrufe je Tag. TMDB, TVDB, Fanart, AniList, Trakt, Radio-Browser,
+   Wikidata und die Buchquellen haben Grenzen je Sekunde oder Minute; für Google Books nennt weder
+   der Code noch die Doku eine Zahl je Tag.
 6. Ob Telegram einem zweiten Abrufer mit einem Konflikt antwortet und ob schon `getMe` der Kopie
    produktiv stört. Wenn ja, sperrt der Testbetrieb auch die Verbindungsprüfung.
+   **Geklärt aus der Doku der Bot-API (Stufe 1), nicht am echten Dienst geprüft:** `getUpdates`
+   bestätigt Nachrichten und vergisst frühere; ein zweiter Abrufer nähme sie produktiv weg. Den
+   Konflikt 409 nennt die Doku nicht. `getMe` prüft nur das Token und hat keine Parameter. Gesperrt
+   sind `getUpdates` und `sendMessage`; `getMe` bleibt.
 7. Wann Jobs, die im Augenblick des Schnappschusses als «laufend» galten, in der Kopie wieder
    anlaufen (sofort oder nach Ablauf einer Frist).
 8. Wie lange das erste Auffrischen dauert (rund 20 GB) und wie lange die folgenden.
@@ -909,10 +930,15 @@ Nicht belegt und vom Bau zuerst zu klären:
    welches Leserecht `gh attestation verify` im Lauf braucht.
 10. Die Last auf dem NAS mit drei Instanzen (Risiko R-5).
 11. Ob `Health` der richtige Ort für `sandbox` und `instanceName` ist oder eine Operation mit
-    Sitzung besser passt; beides ist additiv.
+    Sitzung besser passt; beides ist additiv. **Geklärt (Stufe 1):** `Health`. Die Web-App braucht
+    beide vor der Anmeldung, die Apps lesen `getHealth` als Erstes. Beide Felder sind freiwillig,
+    damit eine künftige App an einem älteren Server nicht bricht.
 12. Ob weitere Einstellungen aus `deploy/.env.example` in `deploy/compose.yaml` nicht
     durchgereicht werden (gesehen bei `SLOUCHCAT_WORKERS`); nicht Teil dieses Papiers, aber
-    derselbe Fehler.
+    derselbe Fehler. **Geklärt (Stufe 1), nicht behoben:** `SLOUCHCAT_ANILIST` steht in
+    `.env.example` und wird nicht durchgereicht, wirkt also nicht. `SLOUCHCAT_WORKERS` steht in
+    keiner der beiden Dateien. `SLOUCHCAT_LOG_FORMAT` und `SLOUCHCAT_HW` werden durchgereicht,
+    fehlen aber in `.env.example`. Gemeldet als Folgearbeit.
 13. Was GitHub als «latest» ausliefert, wenn das «latest»-Release fehlt. Aus dem Repository nicht
     belegbar; darum sind Kandidaten Vorabversionen.
 14. Was am Namen `slouchcat-nas` hängt, bevor CT 190 umbenannt wird (Risiko R-14): Einträge im DNS
@@ -980,3 +1006,62 @@ eine gebrochene Zeile in der Tabelle der Risiken (R-5 und R-6), F-11 als «stren
 Empfehlung» gekennzeichnet, und in der Zeile zu Frage 38 Marcos Wort bei F-6, eine vollständigere
 Liste der Auslegungen und zwei zu starke Formulierungen. Diese sechs Korrekturen hat kein zweiter
 Leser mehr gesehen.
+
+## 20. Bau von Stufe 1: was geklärt wurde und was anders ist
+
+Stufe 1 wurde am 28. und 29. November 2026 auf dem Zweig `claude/drei-umgebungen-stufe-1` gebaut
+(Vertrag 1.45.0, keine Migration; ADR 0056, ADR 0057, Nachtrag zu ADR 0024). Die Punkte 1, 5, 6,
+11 und 12 aus Abschnitt 18 sind dort beantwortet. Was der Bau anders gemacht hat als Fassung 3:
+
+| Nr. | Papier (Fassung 3) | Gebaut | Warum |
+|---|---|---|---|
+| A-1 | `.env.example` hängt am Release; die Anleitung holt `…/latest/download/.env.example` (6.2, 6.6) | Der Anhang heisst `env.example`; die Anleitung speichert ihn als `.env` | GitHub benennt Anhänge mit führendem Punkt um (REST-Doku «Upload a release asset»); die Adresse hätte ins Leere gezeigt. |
+| A-2 | «beide Compose-Dateien reichen die drei Variablen durch» (7, 14) | `compose.yaml` reicht alle drei an den Server, `compose.updater.yaml` nur den Kanal an den Begleiter | Der Begleiter liest nur den Kanal. |
+| A-3 | «Verlauf der Benachrichtigungen nennt den Grund» (8.1) | Der Grund `sandbox` steht in der Tabelle `deliveries` | Eine Seite oder Operation, die diesen Verlauf zeigt, gibt es nicht; eine zu bauen war nicht bestellt. |
+| A-4 | Job `seerr.users` unter den schreibenden Jobs (8.1) | `seerr.users` läuft; was er einreihen würde, wird nicht eingereiht | Der Job liest nur. |
+| A-5 | Listentest mit zwei Klassen (8.4) | vier Klassen: gesperrt, liest nur, bleibt in der Installation, Helfer; dazu `TestSandboxSwitchIsWired`, der prüft, dass der Schalter jeden Dienst erreicht | Der Auftrag an den Updater-Begleiter und Dateien in `config/` und `cache/` lesen nicht nur, wirken aber nicht nach aussen. Ein Helfer wie `paths.Remove` schreibt dort, wo sein Aufrufer will; beurteilt wird der Aufrufer. Was der Listentest nicht sieht, steht in ADR 0057 unter «Grenzen». |
+| A-6 | keine neue Regel in `CLAUDE.md` für den Testbetrieb (13) | Regel 13 | Ohne sie fände ein Agent, dem der Listentest rot wird, den Weg nicht. |
+| A-7 | Kanal: «ein anderer Wert» ist ein Fehler (7) | genauer Vergleich, ohne Kürzen und Kleinschreiben; der Begleiter lehnt auch `stable` zusammen mit einer Adresse ab | die strengere Lesart |
+| A-8 | Podcast-Ordner «gilt als nur lesbar» (8.1) | der vorhandene Wert `read_only`; die Seite ergänzt den Satz zum Testbetrieb | kein neuer Wert im Vertrag nötig |
+| A-9 | «Passwort ändern: Hinweis» (8.1) | Hinweis am eigenen Passwort und am Seerr-Passwort eines Kontos in der Verwaltung | Ein Formular für das Passwort eines anderen Kontos gibt es in der Web-App nicht. |
+| A-10 | Marke «im Kopf jeder Seite» (9) | dazu neben dem Logo auf Anmeldung, Profilwahl, Ersteinrichtung (breite Ansicht) und der Offline-Seite | Dort gibt es keinen Kopf, aber dieselbe Verwechslung. |
+| A-11 | Die Marke `config/sandbox-required` legt nur das Auffrischen (8, 10.2) | Der Server legt sie zusätzlich selbst, sobald er im Testbetrieb startet; lässt sie sich nicht anlegen, startet er nicht | Befund des Reviews: Ohne das lief ein Ordner, der einmal richtig im Testbetrieb gestartet war, bei einem späteren Start ohne die Variable als produktiv (nur in der Shell gesetzt und vom Updater neu erstellt; von Hand gestartet). Vor dem ersten Start einer Kopie schützt weiter nur das Auffrischen. Wer den Testbetrieb auf einem produktiven Server versehentlich einschaltet, muss die Datei von Hand löschen; die Meldung beim Start nennt den Pfad. |
+| A-12 | Hinweisband als ein Satz «Testbetrieb: Dieser Server …» (8.3) | Titel «Testbetrieb», darunter der Satz | So lesen sich die übrigen Warnhinweise der Verwaltung; der Wortlaut ist derselbe. |
+
+Dazu drei Dinge, die Fassung 3 offen liess und der Bau festgelegt hat:
+
+- **Reihenfolge der Prüfungen.** Rechte und Eingaben werden zuerst geprüft: Ein Profil ohne das
+  Recht bekommt weiter 403, eine ungültige Anfrage weiter 400 oder 422. Danach kommt der
+  Testbetrieb, bevor ein Datensatz gelesen wird. Bei Freigeben, Ablehnen, Erneut versuchen und
+  Löschen mit Dateien bekommt eine unbekannte Kennung darum im Testbetrieb 409 `sandbox` statt
+  404; das sind Aufrufe der Verwaltung, und es verrät nichts, weil `Health.sandbox` öffentlich ist.
+  Die Testmail der Verwaltung prüft vorher noch, ob ein Mailserver eingestellt ist.
+- **«Speichern» für Podcasts lässt sich im Testbetrieb nicht einschalten.** Der Ordner gilt als
+  nur lesbar (8.1); wie an einem nur lesbar eingehängten Ordner lehnt der Server die Einstellung
+  ab (`root_not_writable`).
+- **Nichts einreihen, was nur übersprungen würde.** Wo ein Abgleich mit Seerr, Radarr oder Sonarr
+  nach einer Änderung nur eingereiht würde, reiht der Server im Testbetrieb nichts ein; ebenso
+  plant der Podcast-Planer keine Downloads. Jobs aus der kopierten Warteschlange und Jobs, die ein
+  Zeitplan einreiht (`wishes.tag`), enden übersprungen.
+- **Zweite Schicht bei den Meldungen.** Hinter den benannten Stellen sind die Sender für Mail,
+  Push und Telegram selbst gesperrt; ein vergessener Riegel in `notify` verschickt so trotzdem
+  nichts.
+
+Aus dem Review von Stufe 1, für Stufe 2 und 3 vorgemerkt:
+
+- **Server und Begleiter können verschiedene Kanäle lesen,** wenn im Ziel eine alte oder selbst
+  geänderte `compose.updater.yaml` liegt, die den Kanal nicht durchreicht: Der Server zeigt dann
+  den Kandidaten an, der Begleiter installiert «latest» oder meldet «nicht neuer». Nach aussen
+  wirkt das nicht, aber test liefe nicht, was angezeigt wird. Gegenmittel für Stufe 2: Das
+  Auffrischen prüft mit `docker compose config`, dass beide Dienste denselben Kanal ausweisen.
+  Gegenmittel im Code (nicht gebaut): Der Begleiter nennt seinen Kanal in seinem Zustand, und der
+  Server lehnt die Installation ab, wenn er abweicht.
+- **Ein Ziel mit Compose-Dateien vor 1.45.0** reicht `SLOUCHCAT_SANDBOX` nicht durch; dort hält
+  allein die Marke. Darum gehört die Marke in jede Kopie, bevor sie zum ersten Mal startet
+  (Abschnitt 10.2, Schritt 6), und die feste Datei `compose.env.yaml` (10.1) setzt den Schalter
+  ohne Umweg über `.env`.
+
+Nicht Teil von Stufe 1 und weiter offen: die Punkte 2 bis 4, 7 bis 10 und 13 bis 15 aus
+Abschnitt 18, die Regeländerungen aus Abschnitt 13 für Stufe 2 und 3, und der Zeiger des Kanals
+«Kandidat». Bis Stufe 3 antwortet die Adresse des Kanals mit «nicht gefunden»; ein Server mit
+`candidate` meldet dann einen Fehler der Update-Prüfung und bietet nichts an.

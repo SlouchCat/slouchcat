@@ -153,6 +153,11 @@ type Service struct {
 	tvdb             *tvdbProvider
 	fanart           *fanartProvider // Fanart.tv, the last image source (fanart.go)
 	now              func() time.Time
+	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+	// ADR 0057): sources with a small daily quota (the YouTube search of trailer.find) are not
+	// asked (WithSandbox). The podcast hooks only read feeds and write the database; storing
+	// episodes is the library's job and blocked there.
+	sandbox bool
 
 	anilist    *aniListProvider // AniList, a filler (ADR 0015; anilist.go)
 	animeLists *animeLists      // the mapping list of Fribb (anime_lists.go)
@@ -222,6 +227,7 @@ type options struct {
 	youtubeBase string
 	quota       *ratelimit.Quota
 	trailerAI   string
+	sandbox     bool // see Service.sandbox and WithSandbox
 	http        *http.Client
 	now         func() time.Time
 	recheck     func(ctx context.Context) error
@@ -299,6 +305,13 @@ func WithYouTubeQuota(q *ratelimit.Quota) Option {
 // "off"; any other value logs a warning and stays off.
 func WithTrailerAI(mode string) Option {
 	return func(o *options) { o.trailerAI = mode }
+}
+
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on: sources with a small daily quota (the YouTube search of trailer.find) are not
+// asked.
+func WithSandbox(on bool) Option {
+	return func(o *options) { o.sandbox = on }
 }
 
 // WithVisibilityRecheck sets the function a match calls after it changed the own rating of a
@@ -451,6 +464,7 @@ func New(db *store.DB, queue *jobs.Queue, keys KeySource, cacheDir string, runne
 		tvdb:             tvdb,
 		fanart:           fanart,
 		now:              o.now,
+		sandbox:          o.sandbox,
 
 		anilist:    newAniListProvider(o.anilistBase, o.anilistImgs, o.http, o.anilistOn, log),
 		animeLists: newAnimeLists(o.animeLists, o.animeHTTP, root, o.now, log),

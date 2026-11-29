@@ -857,6 +857,15 @@
       "action": "Kopieren",
       "done": "Befehl kopiert.",
       "failed": "Kopieren nicht möglich. Der Befehl ist markiert, kopiere ihn mit Strg+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Testbetrieb",
+      "body": "Dieser Server ist eine Kopie. Er verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.",
+      "password": "Im Testbetrieb wird das Passwort nicht mit Seerr abgeglichen."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Schon entschieden: Dieser Wunsch wartet in Seerr nicht mehr auf eine Freigabe. Der Abgleich holt den neuen Zustand.",
       "seerr_failed": "Seerr hat mit einem Fehler geantwortet.",
       "seerr_instance_changed": "Eine andere Seerr-Instanz wartet auf deine Entscheidung unter Integrationen › Seerr.",
-      "tag_name_taken": "Ein anderes Profil hat schon diesen Tag-Namen."
+      "tag_name_taken": "Ein anderes Profil hat schon diesen Tag-Namen.",
+      "sandbox": "Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr."
     },
     "field": {
       "required": "Pflichtfeld.",
@@ -1492,6 +1502,9 @@
       "more": "mehr",
       "none": "keine",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instanz:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "Ordner ist nicht eingebunden",
             "no_hard_links": "Dateisystem kann keine harten Links",
             "permissions": "neue Dateien bekommen nicht die nötigen Rechte"
-          }
+          },
+          "sandbox": "Im Testbetrieb speichert dieser Server keine Folgen, darum gilt der Ordner als nur lesbar."
         },
         "parallel": {
           "label": "Gleichzeitig laden",
           "hint": "Vom selben Anbieter lädt Slouchcat immer nur eine Folge zur Zeit."
-        }
+        },
+        "sandbox": "Im Testbetrieb werden keine Folgen geladen."
       },
       "setting": {
         "saved": "Gespeichert.",
@@ -4425,7 +4440,11 @@
         "checked": "Zuletzt geprüft: {{date}}",
         "lastSuccess": "Zuletzt erfolgreich geprüft: {{date}}",
         "check": "Nach Updates suchen",
-        "checkedNow": "Nach Updates gesucht."
+        "checkedNow": "Nach Updates gesucht.",
+        "sandbox": "Testbetrieb",
+        "sandboxOn": "an",
+        "channel": "Update-Kanal",
+        "channelCandidate": "Kandidat"
       },
       "restart": {
         "action": "Neu starten",
@@ -6430,7 +6449,8 @@
         "no_files": "keine Datei verzeichnet",
         "changed": "an der Stelle liegt inzwischen eine andere Datei"
       },
-      "changed": "Inzwischen hat sich etwas geändert, bitte erneut prüfen. Die Liste unten ist neu gelesen; nichts wurde gelöscht."
+      "changed": "Inzwischen hat sich etwas geändert, bitte erneut prüfen. Die Liste unten ist neu gelesen; nichts wurde gelöscht.",
+      "sandbox": "Im Testbetrieb werden keine Dateien gelöscht."
     },
     "wishes": {
       "title": "Wünsche",
@@ -7612,7 +7632,8 @@
           "title": "Code verwerfen?",
           "body": "Der offene Code gilt sofort nicht mehr. Neu verknüpfen geht jederzeit mit einem neuen Code.",
           "confirm": "Code verwerfen"
-        }
+        },
+        "sandbox": "Im Testbetrieb lässt sich Telegram nicht verknüpfen."
       },
       "push": {
         "devices": "Angemeldete Geräte",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{done}} von {{count}} Folge da",
       "episodes_other": "{{done}} von {{count}} Folgen da",
       "eta": "noch {{time}}"
-    }
+    },
+    "sandbox": "Im Testbetrieb werden keine Wünsche gestellt."
   },
   "titles": {
     "notFound": {

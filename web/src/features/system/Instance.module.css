@@ -1,0 +1,12 @@
+/* The logo with the instance's badge beside it, on its middle line. */
+.logo {
+  display: inline-flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  max-width: 100%;
+}
+
+/* The band stands above the page's own heading, as the phone's section button does. */
+.band {
+  margin-bottom: var(--sc-space-4);
+}

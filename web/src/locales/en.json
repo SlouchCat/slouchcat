@@ -857,6 +857,15 @@
       "action": "Copy",
       "done": "Command copied.",
       "failed": "Copying is not possible. The command is selected; copy it with Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Sandbox mode",
+      "body": "This server is a copy. It sends nothing and changes nothing in Seerr, Radarr and Sonarr.",
+      "password": "In sandbox mode the password is not synced with Seerr."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Already decided: this wish no longer waits for an approval in Seerr. The sync fetches the new state.",
       "seerr_failed": "Seerr answered with an error.",
       "seerr_instance_changed": "Another Seerr instance waits for your decision under Integrations › Seerr.",
-      "tag_name_taken": "Another profile already has this tag name."
+      "tag_name_taken": "Another profile already has this tag name.",
+      "sandbox": "This is switched off in sandbox mode: this server sends nothing and changes nothing in Seerr, Radarr and Sonarr."
     },
     "field": {
       "required": "Required.",
@@ -1492,6 +1502,9 @@
       "more": "more",
       "none": "none",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instance:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "folder is not mounted",
             "no_hard_links": "file system cannot make hard links",
             "permissions": "new files do not get the rights they need"
-          }
+          },
+          "sandbox": "In sandbox mode this server stores no episodes, so the folder counts as read-only."
         },
         "parallel": {
           "label": "Load at once",
           "hint": "Slouchcat loads only one episode at a time from the same host."
-        }
+        },
+        "sandbox": "No episodes are downloaded in sandbox mode."
       },
       "setting": {
         "saved": "Saved.",
@@ -4425,7 +4440,11 @@
         "checked": "Last checked: {{date}}",
         "lastSuccess": "Last successful check: {{date}}",
         "check": "Check for updates",
-        "checkedNow": "Checked for updates."
+        "checkedNow": "Checked for updates.",
+        "sandbox": "Sandbox mode",
+        "sandboxOn": "on",
+        "channel": "Update channel",
+        "channelCandidate": "Candidate"
       },
       "restart": {
         "action": "Restart",
@@ -6430,7 +6449,8 @@
         "no_files": "no file recorded",
         "changed": "another file lies at the path by now"
       },
-      "changed": "Something changed meanwhile, please check again. The list below is read anew; nothing was deleted."
+      "changed": "Something changed meanwhile, please check again. The list below is read anew; nothing was deleted.",
+      "sandbox": "No files are deleted in sandbox mode."
     },
     "wishes": {
       "title": "Wishes",
@@ -7612,7 +7632,8 @@
           "title": "Discard the code?",
           "body": "The open code stops working at once. You can link again at any time with a new code.",
           "confirm": "Discard code"
-        }
+        },
+        "sandbox": "Telegram cannot be linked in sandbox mode."
       },
       "push": {
         "devices": "Registered devices",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{done}} of {{count}} episode here",
       "episodes_other": "{{done}} of {{count}} episodes here",
       "eta": "{{time}} left"
-    }
+    },
+    "sandbox": "No wishes can be made in sandbox mode."
   },
   "titles": {
     "notFound": {

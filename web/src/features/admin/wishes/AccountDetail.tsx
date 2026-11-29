@@ -14,6 +14,7 @@ import {
   type WishAccountMapping,
   type WishSettings,
 } from '../queries';
+import { useInstance } from '../../system/useHealth';
 import { userTypeText, waitsForChoice } from './columns';
 import { QuotaLines } from '../../shared/quota';
 import { limitSummary } from '../../shared/WishLimitFields';
@@ -153,6 +154,8 @@ export function AccountDetail({
   const privileged =
     mapping.state === 'waiting' && mapping.provisionError === 'seerr_user_privileged';
   const syncOff = settings !== undefined && !settings.syncPassword;
+  // In sandbox mode the password reaches Seerr neither now nor at the next sign-in (concept 29).
+  const { sandbox } = useInstance();
 
   const options = [
     ...(chosen === null
@@ -466,6 +469,11 @@ export function AccountDetail({
               <TextLink href={TO_SETTINGS}>{t('admin.wishes.users.toSettings')}</TextLink>
             </span>
           </p>
+        )}
+        {sandbox && (password === 'synced' || password === 'next_login') && (
+          <Text variant="caption" tone="secondary">
+            {t('system.sandbox.password')}
+          </Text>
         )}
         {(password === 'admin' || password === 'external') && (
           <Text variant="caption" tone="secondary">

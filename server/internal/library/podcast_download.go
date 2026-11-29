@@ -197,8 +197,13 @@ func (p *podcastSlots) release(libraryID int64, host string) {
 }
 
 // handlePodcastDownload is the handler of podcast.download. A failure of the last attempt (or a
-// final one) records its code in podcast_download_failures.
+// final one) records its code in podcast_download_failures. In sandbox mode it loads nothing and
+// writes nothing into the podcast folder: the run ends skipped, the episode keeps its state and no
+// failure is recorded (concept 29 8.1, ADR 0057).
 func (s *Service) handlePodcastDownload(ctx context.Context, j *jobs.Job) error {
+	if s.sandbox {
+		return fmt.Errorf("%s: %w", JobPodcastDownload, model.ErrSandbox)
+	}
 	var p podcastDownloadPayload
 	if err := decodePayload(j, &p); err != nil {
 		return jobs.Final(err)
@@ -239,8 +244,13 @@ var errPodcastFolderMissing = errors.New("podcast folder missing")
 // errPodcastEpisodeHasFile: the episode got a media file row meanwhile (the pairing of the planner).
 var errPodcastEpisodeHasFile = errors.New("the episode has a file meanwhile")
 
-// podcastDownload runs one attempt of a download.
+// podcastDownload runs one attempt of a download. Every write of a download into the podcast root
+// passes here, so in sandbox mode it returns model.ErrSandbox before anything is read, opened or
+// written (concept 29 8.1, ADR 0057); handlePodcastDownload refuses first, this is the second layer.
 func (s *Service) podcastDownload(ctx context.Context, j *jobs.Job, p *podcastDownloadPayload) error {
+	if s.sandbox {
+		return fmt.Errorf("%s: %w", JobPodcastDownload, model.ErrSandbox)
+	}
 	ep, set, _, ok, err := s.podcastDownloadWanted(ctx, p.EpisodeID, p.Manual)
 	if err != nil {
 		return err
@@ -882,8 +892,12 @@ func (s *Service) insertPodcastFile(ctx context.Context, r *os.Root, root appq.L
 
 // sweepPodcastLeftovers removes the .slouchcat-* files in podcast folders that are older than
 // podcastLeftoverAge and belong to no queued or running download (a crash, a full drive; 6.2,
-// «Aufräumen»). Only the first level below a podcast root and the root itself are looked at.
+// «Aufräumen»). Only the first level below a podcast root and the root itself are looked at. In
+// sandbox mode it removes nothing (concept 29 8.1, ADR 0057).
 func (s *Service) sweepPodcastLeftovers(ctx context.Context) error {
+	if s.sandbox {
+		return nil
+	}
 	roots, err := appq.New(s.db.Read).ListAllLibraryRoots(ctx)
 	if err != nil {
 		return fmt.Errorf("list roots: %w", err)

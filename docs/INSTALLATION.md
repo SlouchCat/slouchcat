@@ -28,8 +28,8 @@ Fassung nicht geprüft worden, weil im Projekt keine solchen Geräte vorhanden w
 
 ```bash
 mkdir -p ~/slouchcat && cd ~/slouchcat
-curl -fsSLO https://raw.githubusercontent.com/SlouchCat/slouchcat/v1.44.1/deploy/compose.yaml
-curl -fsSL -o .env https://raw.githubusercontent.com/SlouchCat/slouchcat/v1.44.1/deploy/.env.example
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.yaml
+curl -fsSL -o .env https://github.com/SlouchCat/slouchcat/releases/latest/download/env.example
 mkdir -p config cache
 ```
 
@@ -45,12 +45,10 @@ Du hast jetzt vier Dinge nebeneinander:
 
 ## 3. `.env` ausfüllen
 
-Öffne `.env` in einem Texteditor. Diese Werte musst du anschauen:
+Öffne `.env` in einem Texteditor. Die Zeile `SLOUCHCAT_VERSION=` lässt du, wie sie ist: Die
+heruntergeladene Datei trägt schon die Fassung des neuesten Releases. Diese Werte musst du anschauen:
 
 ```bash
-# Die Fassung, die laufen soll.
-SLOUCHCAT_VERSION=1.44.1
-
 # Der Ordner auf deinem Rechner, in dem die Medien liegen.
 MEDIA_DIR=/srv/media
 
@@ -121,7 +119,7 @@ Zeit: Der Start eines 4K-HDR-Films dauert dann bis zu zehn Sekunden statt unter 
 ist höchstens 1080p ohne HDR. Mit Grafikchip nimmst du eine zweite Datei dazu:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/SlouchCat/slouchcat/v1.44.1/deploy/compose.nvidia.yaml
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.nvidia.yaml
 echo 'COMPOSE_FILE=compose.yaml:compose.nvidia.yaml' >> .env
 docker compose up -d
 ```
@@ -131,6 +129,13 @@ docker compose up -d
   `getent group render | cut -d: -f3` ergibt zum Beispiel `992` → `RENDER_GID=992`.
 - **AMD:** `compose.amd.yaml`. Dieser Weg ist gebaut, aber im Projekt nie auf echter Hardware geprüft
   worden; er gilt als «nach bestem Wissen, ungetestet».
+
+Für Intel und AMD holst du die Datei auf dieselbe Weise und setzt ihren Namen in `COMPOSE_FILE` ein:
+
+```bash
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.intel.yaml
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.amd.yaml
+```
 
 Ob der Chip erkannt wurde, siehst du in der Verwaltung unter «Übersicht» und im Protokoll
 (`transcode backend detected`).
@@ -144,7 +149,7 @@ sein. Alle anderen Medien bleiben nur lesbar. Dafür gibt es eine Zusatzdatei, d
 für den Grafikchip dazunimmst:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/SlouchCat/slouchcat/v1.44.1/deploy/compose.podcasts.yaml
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.podcasts.yaml
 ```
 
 In `.env` trägst du drei Zeilen ein (mit Grafikchip kommt `compose.podcasts.yaml` hinten an deine
@@ -324,6 +329,33 @@ umzieht; dann für die Zeit des Umzugs alte und neue Adresse durch Komma getrenn
 Weiterleitung über deren **öffentliche Adresse** im Internet erreichen, auch wenn die Handys im Heimnetz
 sind: Ein Server ohne Zugang nach draussen kann der App keine Meldungen schicken.
 
+### Einstellungen für Testinstanzen
+
+Drei Einstellungen in `.env` sind für **Testinstanzen** gedacht, also Kopien eines produktiven Servers,
+an denen man ein neues Release ausprobiert. Auf einer normalen Installation bleiben sie leer; die
+Vorlage `.env` führt sie auskommentiert.
+
+| Einstellung | Werte | Wirkung |
+|---|---|---|
+| `SLOUCHCAT_UPDATE_CHANNEL` | leer oder `stable`, `candidate` | Leer und `stable`: Update-Prüfung und Updater-Begleiter lesen das Release «latest», wie ohne die Einstellung. `candidate`: beide lesen den Kandidaten, also ein Release vor seiner Freigabe |
+| `SLOUCHCAT_SANDBOX` | `on`, `off` oder leer | «Testbetrieb». Mit `on` sendet der Server nichts nach aussen (E-Mail, Push, Telegram) und ändert nichts in Seerr, Radarr und Sonarr; Podcast-Downloads und das Löschen von Dateien der Bibliothek sind aus |
+| `SLOUCHCAT_INSTANCE_NAME` | freier Text, höchstens 20 Zeichen | Erscheint als Marke in der Kopfzeile und vor dem Seitentitel, damit man die Kopie nicht mit dem Original verwechselt |
+
+- **Ein falscher Wert verhindert den Start.** Bei `SLOUCHCAT_UPDATE_CHANNEL` startet dann weder der
+  Server noch der Begleiter. Bei `SLOUCHCAT_SANDBOX` zählen nur `on`, `off` und leer; `true`, `1` oder
+  `On` verhindern den Start ebenso.
+- Der Begleiter startet auch nicht, wenn neben `SLOUCHCAT_UPDATE_CHANNEL` zugleich
+  `SLOUCHCAT_UPDATE_MANIFEST_URL` gesetzt ist.
+- **Wer `candidate` auf einem eigenen Server setzt, bekommt Releases, bevor sie freigegeben sind.** Das
+  ist dann seine Wahl.
+- **Die Marke `config/sandbox-required`:** Liegt diese Datei im Ordner `config/`, startet der Server
+  nur mit `SLOUCHCAT_SANDBOX=on`. Der Server legt sie selbst an, sobald er einmal im Testbetrieb
+  startet; danach läuft dieser Ordner `config/` nie mehr ohne Testbetrieb. Wer eine Kopie eines
+  produktiven Servers anlegt, legt die Datei **vor dem ersten Start** selbst hinein
+  (`touch config/sandbox-required`): Ohne Marke und ohne `on` verhielte sich die Kopie wie das
+  Original. Auf einer normalen Installation legst du sie nicht an. Hast du den Testbetrieb dort
+  versehentlich eingeschaltet, löschst du die Datei wieder, bevor du ohne ihn startest.
+
 ## 6. Von aussen erreichbar machen (HTTPS)
 
 Im Heimnetz reicht `http://…:8096`. Von unterwegs brauchst du HTTPS: Browser verlangen es für die
@@ -334,8 +366,8 @@ auf deinen Anschluss zeigt, und im Router die Weiterleitung der Ports 80/tcp, 44
 den Rechner.
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/SlouchCat/slouchcat/v1.44.1/deploy/Caddyfile
-curl -fsSLO https://raw.githubusercontent.com/SlouchCat/slouchcat/v1.44.1/deploy/compose.https-only.yaml
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/Caddyfile
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.https-only.yaml
 ```
 
 In `.env`:
@@ -442,7 +474,7 @@ Wer das nicht will, lässt den Begleiter weg; alles andere bleibt gleich.
 
 ```bash
 cd ~/slouchcat
-curl -fsSLO https://raw.githubusercontent.com/SlouchCat/slouchcat/v1.44.1/deploy/compose.updater.yaml
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.updater.yaml
 mkdir -p updater
 echo "SLOUCHCAT_DEPLOY_DIR=$(pwd)" >> .env
 ```

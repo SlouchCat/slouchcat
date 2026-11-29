@@ -82,6 +82,10 @@ func (s *Service) queueWish(ctx context.Context, typ string, wishID int64, delay
 	if s.queue == nil {
 		return nil
 	}
+	if s.sandbox { // the job would only end skipped (concept 29 section 8.1)
+		s.log.DebugContext(ctx, "wish job not queued in sandbox mode", "type", typ, "wish_id", wishID)
+		return nil
+	}
 	payload, err := json.Marshal(wishPayload{WishID: wishID})
 	if err != nil {
 		return err
@@ -110,6 +114,9 @@ func (s *Service) attemptNow(ctx context.Context, wishID int64) {
 }
 
 func (s *Service) handleSubmit(ctx context.Context, j *jobs.Job) error {
+	if s.sandbox { // sandbox mode: the job ends skipped, the wish stays as it is (concept 29 table 8.1)
+		return fmt.Errorf("%s: %w", JobSubmit, model.ErrSandbox)
+	}
 	var p wishPayload
 	if err := json.Unmarshal(j.Payload, &p); err != nil || p.WishID < 1 {
 		return jobs.Final(fmt.Errorf("%s: bad payload", JobSubmit))

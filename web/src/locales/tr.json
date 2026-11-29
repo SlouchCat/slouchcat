@@ -857,6 +857,15 @@
       "action": "Kopyala",
       "done": "Komut kopyalandı.",
       "failed": "Kopyalanamadı. Komut seçili; Ctrl+C ile kopyalayın."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Test modu",
+      "body": "Bu sunucu bir kopyadır. Hiçbir şey göndermez ve Seerr, Radarr ve Sonarr’da hiçbir şeyi değiştirmez.",
+      "password": "Test modunda şifre Seerr ile eşitlenmez."
     }
   },
   "errors": {
@@ -971,7 +980,8 @@
       "wish_not_pending": "Karar zaten verildi: bu istek Seerr’de artık onay beklemiyor. Eşitleme yeni durumu alır.",
       "seerr_failed": "Seerr bir hatayla yanıt verdi.",
       "seerr_instance_changed": "Başka bir Seerr örneği, Entegrasyonlar › Seerr bölümünde kararınızı bekliyor.",
-      "tag_name_taken": "Başka bir profilde bu etiket adı zaten var."
+      "tag_name_taken": "Başka bir profilde bu etiket adı zaten var.",
+      "sandbox": "Bu özellik test modunda kapalıdır: bu sunucu hiçbir şey göndermez ve Seerr, Radarr ve Sonarr’da hiçbir şeyi değiştirmez."
     },
     "field": {
       "required": "Zorunlu alan.",
@@ -1492,6 +1502,9 @@
       "more": "daha çok",
       "none": "yok",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Sunucu:"
     }
   },
   "item": {
@@ -3567,12 +3580,14 @@
             "not_mounted": "klasör bağlı değil",
             "no_hard_links": "dosya sistemi sabit bağlantı oluşturamıyor",
             "permissions": "yeni dosyalar gereken izinleri almıyor"
-          }
+          },
+          "sandbox": "Test modunda bu sunucu bölüm depolamaz, bu yüzden klasör salt okunur sayılır."
         },
         "parallel": {
           "label": "Aynı anda yükle",
           "hint": "Slouchcat aynı sağlayıcıdan her seferinde yalnızca bir bölüm yükler."
-        }
+        },
+        "sandbox": "Test modunda bölüm indirilmez."
       },
       "setting": {
         "saved": "Kaydedildi.",
@@ -4425,7 +4440,11 @@
         "checked": "Son denetim: {{date}}",
         "lastSuccess": "Son başarılı denetim: {{date}}",
         "check": "Güncellemeleri denetle",
-        "checkedNow": "Güncellemeler denetlendi."
+        "checkedNow": "Güncellemeler denetlendi.",
+        "sandbox": "Test modu",
+        "sandboxOn": "açık",
+        "channel": "Güncelleme kanalı",
+        "channelCandidate": "Sürüm adayı"
       },
       "restart": {
         "action": "Yeniden başlat",
@@ -6430,7 +6449,8 @@
         "no_files": "kayıtlı dosya yok",
         "changed": "o yolda artık başka bir dosya var"
       },
-      "changed": "Bu arada bir şey değişti, lütfen tekrar denetleyin. Aşağıdaki liste yeniden okundu; hiçbir şey silinmedi."
+      "changed": "Bu arada bir şey değişti, lütfen tekrar denetleyin. Aşağıdaki liste yeniden okundu; hiçbir şey silinmedi.",
+      "sandbox": "Test modunda dosya silinmez."
     },
     "wishes": {
       "title": "İstekler",
@@ -7612,7 +7632,8 @@
           "title": "Koddan vazgeçilsin mi?",
           "body": "Açık kod hemen çalışmayı bırakır. Yeni bir kodla istediğiniz zaman yeniden bağlanabilirsiniz.",
           "confirm": "Koddan vazgeç"
-        }
+        },
+        "sandbox": "Test modunda Telegram bağlanamaz."
       },
       "push": {
         "devices": "Kayıtlı cihazlar",
@@ -8215,7 +8236,8 @@
       "episodes_one": "{{count}} bölümün {{done}} tanesi hazır",
       "episodes_other": "{{count}} bölümün {{done}} tanesi hazır",
       "eta": "{{time}} kaldı"
-    }
+    },
+    "sandbox": "Test modunda istek gönderilemez."
   },
   "titles": {
     "notFound": {

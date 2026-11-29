@@ -37,6 +37,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/ratelimit"
 )
@@ -64,6 +65,9 @@ type Client struct {
 	log     *slog.Logger
 	agent   string
 	observe func(context.Context, Call)
+	// sandbox is sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1, ADR 0057):
+	// in it the client changes nothing in Seerr (WithSandbox).
+	sandbox bool
 }
 
 // Call describes one finished call for an observer (WithObserver): method, path without query,
@@ -111,6 +115,12 @@ func WithLogger(l *slog.Logger) Option {
 // call log). It runs on the caller's goroutine after the answer was read.
 func WithObserver(fn func(context.Context, Call)) Option {
 	return func(c *Client) { c.observe = fn }
+}
+
+// WithSandbox switches sandbox mode («Testbetrieb», SLOUCHCAT_SANDBOX=on, concept 29 section 8.1,
+// ADR 0057) on for the client: it changes nothing in Seerr.
+func WithSandbox(on bool) Option {
+	return func(c *Client) { c.sandbox = on }
 }
 
 // WithUserAgent sets the User-Agent ("Slouchcat/<version>"); "" keeps "Slouchcat".
@@ -196,7 +206,7 @@ func (c *Client) Site() string { return netguard.Site(c.base) }
 // as every call does.
 func (c *Client) Status(ctx context.Context) (Status, error) {
 	var out Status
-	err := c.AsAdmin().call(ctx, http.MethodGet, "/status", nil, nil, &out)
+	err := c.AsAdmin().call(ctx, "Status", http.MethodGet, "/status", nil, nil, &out)
 	return out, err
 }
 
@@ -230,15 +240,49 @@ func (s Session) kind() string {
 	return "admin"
 }
 
+// callClass sorts every call that is not a GET by its name (the exported method that sends it):
+// classWrites changes something in Seerr and is refused in sandbox mode («Testbetrieb», concept 29
+// table 8.1, ADR 0057), classReadsOnly only looks although it is not a GET. A name in neither class
+// is refused in sandbox mode as well. TestSandboxCallClassCoversEveryCall keeps the table in step
+// with the source.
+var callClass = map[string]callKind{
+	"CreateUser":      classWrites,
+	"SetPassword":     classWrites,
+	"SetPermissions":  classWrites,
+	"SetUserSettings": classWrites,
+	"CreateRequest":   classWrites,
+	"DeleteRequest":   classWrites,
+	"ApproveRequest":  classWrites,
+	"DeclineRequest":  classWrites,
+	"RetryRequest":    classWrites,
+	// CSRFProtection sends POST /request with an empty body, which Seerr refuses before it creates
+	// anything: the connection test.
+	"CSRFProtection": classReadsOnly,
+}
+
+type callKind int
+
+const (
+	classWrites callKind = iota + 1
+	classReadsOnly
+)
+
+// refusedInSandbox reports whether the call name with method is refused in sandbox mode: every
+// call that is not a GET, unless the table says it only reads.
+func refusedInSandbox(name, method string) bool {
+	return method != http.MethodGet && callClass[name] != classReadsOnly
+}
+
 // call sends method path?query with the JSON body in (nil: none) and decodes a 2xx answer into
-// out (nil: ignore it). secrets are values of the body that must not appear in an error, beside
-// the key. It returns the status of a 2xx answer.
-func (s Session) call(ctx context.Context, method, path string, query url.Values, in, out any, secrets ...string) error {
-	_, err := s.send(ctx, method, path, query, in, out, secrets...)
+// out (nil: ignore it). name is the exported method that sends the call (callClass). secrets are
+// values of the body that must not appear in an error, beside the key. It returns the status of a
+// 2xx answer.
+func (s Session) call(ctx context.Context, name, method, path string, query url.Values, in, out any, secrets ...string) error {
+	_, err := s.send(ctx, name, method, path, query, in, out, secrets...)
 	return err
 }
 
-func (s Session) send(ctx context.Context, method, path string, query url.Values, in, out any, secrets ...string) (int, error) {
+func (s Session) send(ctx context.Context, name, method, path string, query url.Values, in, out any, secrets ...string) (int, error) {
 	op := method + " " + path
 	if s.c == nil || s.user < 0 {
 		return 0, &Error{Op: op, classes: []error{ErrInvalid}, cause: errors.New("no session or invalid user id")}
@@ -246,7 +290,7 @@ func (s Session) send(ctx context.Context, method, path string, query url.Values
 	c := s.c
 	secrets = append(secrets, c.key.Reveal())
 	start := time.Now()
-	status, err := s.exchange(ctx, op, method, path, query, in, out, secrets)
+	status, err := s.exchange(ctx, name, op, method, path, query, in, out, secrets)
 	attrs := []slog.Attr{
 		slog.String("method", method), slog.String("path", path), slog.Int("status", status),
 		slog.Int64("duration_ms", time.Since(start).Milliseconds()), slog.String("as", s.kind()),
@@ -255,14 +299,19 @@ func (s Session) send(ctx context.Context, method, path string, query url.Values
 		attrs = append(attrs, slog.String("error", err.Error()))
 	}
 	c.log.LogAttrs(ctx, slog.LevelDebug, "seerr call", attrs...)
-	if c.observe != nil {
+	// A call refused in sandbox mode never reached Seerr: the observer (the call log of package
+	// wishes) does not see it, so it is not counted as a failed call of Seerr.
+	if c.observe != nil && !errors.Is(err, model.ErrSandbox) {
 		c.observe(ctx, Call{Method: method, Path: path, Status: status, Duration: time.Since(start), Err: err})
 	}
 	return status, err
 }
 
-func (s Session) exchange(ctx context.Context, op, method, path string, query url.Values, in, out any, secrets []string) (int, error) {
+func (s Session) exchange(ctx context.Context, name, op, method, path string, query url.Values, in, out any, secrets []string) (int, error) {
 	c := s.c
+	if c.sandbox && refusedInSandbox(name, method) {
+		return 0, &Error{Op: op, classes: []error{model.ErrSandbox}}
+	}
 	u := c.base + apiPrefix + path
 	if len(query) > 0 {
 		// Spaces as %20, not "+": Seerr's search reads the query text as it arrives.

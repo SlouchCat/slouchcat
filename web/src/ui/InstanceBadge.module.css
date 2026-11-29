@@ -1,0 +1,18 @@
+/* A grid of one column that may shrink to nothing, so the name can give way with an ellipsis
+   inside the pill. Whether it shrinks is the container's decision: beside the header's logo it
+   keeps its whole width (AppHeader .brandGroup) and gives way only on a phone. Twenty characters
+   fit whole up to the cap. */
+.badge {
+  display: inline-grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, auto);
+  min-width: 0;
+  max-width: calc(3 * var(--sc-space-16));
+}
+
+.name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

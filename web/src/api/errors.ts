@@ -131,6 +131,9 @@ const problemKeys = {
   seerr_failed: 'errors.code.seerr_failed',
   seerr_instance_changed: 'errors.code.seerr_instance_changed',
   tag_name_taken: 'errors.code.tag_name_taken',
+  // Sandbox mode (concept 29, 8.1; contract 1.45.0): the server is a copy and refuses what would
+  // send something or change something in Seerr, Radarr and Sonarr.
+  sandbox: 'errors.code.sandbox',
 } as const;
 
 /** The reasons of `wish_not_allowed` (createWish, withdrawWish), each with its own sentence. */

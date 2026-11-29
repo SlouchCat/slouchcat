@@ -124,10 +124,12 @@ export const wishProblem = (error: unknown): WishProblem | undefined =>
 
 /**
  * A failed wish operation in the viewer's words: TMDB out of reach reads as a viewer's matter, not
- * as the administration's key field; every other code as `problemMessage` says it.
+ * as the administration's key field, and a server in sandbox mode (concept 29, 8.1) says that it
+ * takes no wishes; every other code as `problemMessage` says it.
  */
 export function wishProblemMessage(t: TFunction, error: unknown): string {
   if (isApiError(error) && error.code === 'tmdb_unreachable') return t('wishes.tmdbUnreachable');
+  if (isApiError(error) && error.code === 'sandbox') return t('wishes.sandbox');
   return problemMessage(t, error);
 }
 

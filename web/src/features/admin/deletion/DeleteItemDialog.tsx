@@ -200,7 +200,10 @@ export function DeleteItemDialog({
               title={
                 isApiError(remove.error) && remove.error.code === 'changed'
                   ? t('admin.itemDelete.changed')
-                  : problemMessage(t, remove.error)
+                  : // Sandbox mode deletes no files (concept 29, 8.1).
+                    isApiError(remove.error) && remove.error.code === 'sandbox'
+                    ? t('admin.itemDelete.sandbox')
+                    : problemMessage(t, remove.error)
               }
             />
           )}

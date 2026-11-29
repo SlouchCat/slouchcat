@@ -331,6 +331,11 @@ func (s *Service) syncPodcast(ctx context.Context, p podcastSyncPayload) (int, e
 	for _, a := range active {
 		busy[a.EpisodeID] = true
 	}
+	if s.sandbox {
+		// Sandbox mode queues no download (each would end skipped and the next run would queue it
+		// again); the run ends skipped (concept 29 8.1, ADR 0057).
+		load = nil
+	}
 	queued := 0
 	for _, e := range load {
 		if busy[e.ID] {
@@ -483,8 +488,12 @@ func (s *Service) enqueuePodcastDownload(ctx context.Context, p podcastDownloadP
 // applies (paired or left out when the riegel find a file); with ids «Laden» on those episodes,
 // loaded whatever the setting and the riegel say, a removed one included (its row is revived). The
 // downloads are manual: a change of the scope does not cancel them. A failure of an episode is
-// tried again. It returns how many downloads it queued; model.ErrNotFound for an unknown podcast.
+// tried again. It returns how many downloads it queued; model.ErrNotFound for an unknown podcast,
+// model.ErrSandbox in sandbox mode before anything is queued (concept 29 8.1, ADR 0057).
 func (s *Service) DownloadPodcastEpisodes(ctx context.Context, podcastID string, episodeIDs []string) (int, error) {
+	if s.sandbox {
+		return 0, model.ErrSandbox
+	}
 	set, ok, err := s.podcastSetting(ctx, podcastID)
 	if err != nil {
 		return 0, err

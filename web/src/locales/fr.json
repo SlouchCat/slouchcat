@@ -890,6 +890,15 @@
       "action": "Copier",
       "done": "Commande copiée.",
       "failed": "Copie impossible. La commande est sélectionnée : copiez-la avec Ctrl+C."
+    },
+    "instance": {
+      "title": "[{{name}}] {{app}}",
+      "pageTitle": "[{{name}}] {{page}} · {{app}}"
+    },
+    "sandbox": {
+      "title": "Mode test",
+      "body": "Ce serveur est une copie. Il n’envoie rien et ne modifie rien dans Seerr, Radarr et Sonarr.",
+      "password": "En mode test, le mot de passe n’est pas synchronisé avec Seerr."
     }
   },
   "errors": {
@@ -1004,7 +1013,8 @@
       "wish_not_pending": "Déjà décidé : ce souhait n’attend plus d’approbation dans Seerr. La synchronisation récupérera le nouvel état.",
       "seerr_failed": "Seerr a répondu par une erreur.",
       "seerr_instance_changed": "Une autre instance Seerr attend votre décision sous Intégrations › Seerr.",
-      "tag_name_taken": "Un autre profil utilise déjà ce nom d’étiquette."
+      "tag_name_taken": "Un autre profil utilise déjà ce nom d’étiquette.",
+      "sandbox": "Cette fonction est désactivée en mode test : ce serveur n’envoie rien et ne modifie rien dans Seerr, Radarr et Sonarr."
     },
     "field": {
       "required": "Obligatoire.",
@@ -1543,6 +1553,9 @@
       "more": "plus",
       "none": "aucun",
       "noneShown": "–"
+    },
+    "instanceBadge": {
+      "prefix": "Instance :"
     }
   },
   "item": {
@@ -3706,12 +3719,14 @@
             "not_mounted": "le dossier n’est pas monté",
             "no_hard_links": "le système de fichiers ne gère pas les liens physiques",
             "permissions": "les nouveaux fichiers ne reçoivent pas les droits nécessaires"
-          }
+          },
+          "sandbox": "En mode test, ce serveur ne stocke aucun épisode, le dossier est donc considéré comme en lecture seule."
         },
         "parallel": {
           "label": "Téléchargements simultanés",
           "hint": "Slouchcat ne télécharge qu’un seul épisode à la fois depuis le même hébergeur."
-        }
+        },
+        "sandbox": "Aucun épisode n’est téléchargé en mode test."
       },
       "setting": {
         "saved": "Enregistré.",
@@ -4595,7 +4610,11 @@
         "checked": "Dernière vérification : {{date}}",
         "lastSuccess": "Dernière vérification réussie : {{date}}",
         "check": "Rechercher des mises à jour",
-        "checkedNow": "Recherche de mises à jour effectuée."
+        "checkedNow": "Recherche de mises à jour effectuée.",
+        "sandbox": "Mode test",
+        "sandboxOn": "activé",
+        "channel": "Canal de mise à jour",
+        "channelCandidate": "Version candidate"
       },
       "restart": {
         "action": "Redémarrer",
@@ -6666,7 +6685,8 @@
         "no_files": "aucun fichier enregistré",
         "changed": "un autre fichier se trouve désormais à cet emplacement"
       },
-      "changed": "Quelque chose a changé entre-temps, veuillez vérifier de nouveau. La liste ci-dessous a été relue ; rien n’a été supprimé."
+      "changed": "Quelque chose a changé entre-temps, veuillez vérifier de nouveau. La liste ci-dessous a été relue ; rien n’a été supprimé.",
+      "sandbox": "Aucun fichier n’est supprimé en mode test."
     },
     "wishes": {
       "title": "Souhaits",
@@ -7882,7 +7902,8 @@
           "title": "Abandonner le code ?",
           "body": "Le code en attente cesse aussitôt de fonctionner. Vous pouvez associer de nouveau à tout moment avec un nouveau code.",
           "confirm": "Abandonner le code"
-        }
+        },
+        "sandbox": "Telegram ne peut pas être associé en mode test."
       },
       "push": {
         "devices": "Appareils enregistrés",
@@ -8515,7 +8536,8 @@
       "episodes_many": "{{done}} épisodes sur {{count}} présents",
       "episodes_other": "{{done}} épisodes sur {{count}} présents",
       "eta": "encore {{time}}"
-    }
+    },
+    "sandbox": "Aucun souhait ne peut être envoyé en mode test."
   },
   "titles": {
     "notFound": {

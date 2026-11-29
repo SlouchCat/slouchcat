@@ -85,7 +85,8 @@ func (s *Service) podcastTargetRoot(ctx context.Context, lib appq.Library) (appq
 }
 
 // CheckPodcastFolder runs the folder check on a library root (5.4) and returns its result; a root
-// that holds no podcasts is never writable for the server (read_only).
+// that holds no podcasts is never writable for the server (read_only), nor is any root in sandbox
+// mode (read_only, after the mount checks and the free space, without the write test).
 func (s *Service) CheckPodcastFolder(ctx context.Context, root appq.LibraryRoot) model.PodcastFolder {
 	out := model.PodcastFolder{RootID: root.ID, Path: root.Path}
 	if root.Content != model.RootPodcast {
@@ -117,6 +118,11 @@ func (s *Service) CheckPodcastFolder(ctx context.Context, root appq.LibraryRoot)
 	}
 	if _, free, err := s.diskSpace(root.Path); err == nil {
 		out.FreeBytes = free
+	}
+	if s.sandbox {
+		// Sandbox mode writes no probe file: the folder counts as read-only (concept 29 8.1).
+		out.Problem = model.PodcastFolderReadOnly
+		return out
 	}
 	if out.Problem = s.podcastWriteTest(r); out.Problem == "" {
 		out.Writable = true

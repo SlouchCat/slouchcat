@@ -113,6 +113,9 @@ func (s *Service) WithdrawWish(ctx context.Context, p model.Profile, wishID int6
 }
 
 func (s *Service) handleWithdraw(ctx context.Context, j *jobs.Job) error {
+	if s.sandbox { // sandbox mode: the job ends skipped, the wish stays as it is (concept 29 table 8.1)
+		return fmt.Errorf("%s: %w", JobWithdraw, model.ErrSandbox)
+	}
 	var p wishPayload
 	if err := json.Unmarshal(j.Payload, &p); err != nil || p.WishID < 1 {
 		return jobs.Final(fmt.Errorf("%s: bad payload", JobWithdraw))

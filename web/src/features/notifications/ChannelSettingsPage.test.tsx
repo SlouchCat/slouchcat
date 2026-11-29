@@ -488,6 +488,25 @@ describe('notification channels page', () => {
     expect(within(bot).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('in sandbox mode Telegram says that linking is off instead of offering a code (concept 29)', async () => {
+    const { calls } = mockApi({
+      ...page,
+      'GET /me/channels': () => json(settings(email, push, openCode)),
+      'GET /healthz': () =>
+        json({ status: 'ok', version: '0.9.0', uptimeSeconds: 1, sandbox: true }),
+    });
+    renderApp('/settings/notifications');
+    const bot = await block('Telegram');
+    expect(
+      await within(bot).findByText('Im Testbetrieb lässt sich Telegram nicht verknüpfen.'),
+    ).toBeVisible();
+    expect(within(bot).queryByRole('button', { name: /Verknüpfen|Code erneuern/ })).toBeNull();
+    // The code the copy brought along leads nowhere: it is not shown; dropping it stays.
+    expect(within(bot).queryByText(/Sende dem Bot/)).not.toBeInTheDocument();
+    expect(within(bot).getByRole('button', { name: 'Verknüpfung lösen' })).toBeVisible();
+    expect(calls.some((call) => call.path === '/me/channels/telegram/link')).toBe(false);
+  });
+
   it('links Telegram: the code with the instruction, then "Verknüpft" once the bot got it', async () => {
     let state = telegram;
     const { calls } = mockApi({
