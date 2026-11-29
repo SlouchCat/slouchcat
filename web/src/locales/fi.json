@@ -3209,7 +3209,7 @@
       "netTargets": {
         "step": "2a · Kiinteät kohteet kotiverkossa",
         "panel": "Kotiverkon kohteet",
-        "intro": "Koko kotiverkon avaavaa asetusta ei ole. Lisää tämän lähteen kohteet yksitellen, kukin osoitteena ja porttina, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000. Isäntänimen Slouchcat selvittää tarkistuksen yhteydessä ja tallentaa löytyneet osoitteet.",
+        "intro": "Salli yksitellen jokainen kotiverkon laite, johon tämä lähde saa ottaa yhteyden: kohdetta kohden yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000. Isäntänimen Slouchcat selvittää tarkistuksen yhteydessä ja tallentaa löytyneet osoitteet.",
         "none": "Ei kotiverkon kohteita.",
         "label": "Kiinteät kohteet kotiverkossa",
         "fromHostname": "isäntänimestä {{hostname}}",
@@ -3229,9 +3229,9 @@
         "network": "Verkko",
         "networkHelp": "Enintään 16 osoitetta: IPv4:ssä /28, IPv6:ssa /124, esimerkiksi 192.168.1.16/28. Ei koskaan yhdyskäytävän kanssa.",
         "portLabel": "Portti",
-        "portHelp": "Yksi portti; UDP:ssä, RTP:ssä ja multicastissa portti, jota Slouchcat kuuntelee.",
+        "portHelp": "Yksi portti; UDP:ssä, RTP:ssä ja multicastissa portti, jota Slouchcat kuuntelee, 1024:stä alkaen.",
         "portRange": "Portti tai alue",
-        "portRangeHelp": "Enintään 16 porttia, esimerkiksi 5000-5015.",
+        "portRangeHelp": "Enintään 16 porttia, esimerkiksi 5000-5015; UDP:ssä ja RTP:ssä 1024:stä alkaen.",
         "check": "Tarkista",
         "toWide": "Verkko osoitteen sijaan…",
         "toSingle": "Yksittäinen osoite verkon sijaan",
@@ -3265,15 +3265,14 @@
         "v3Udp": "UDP- tai multicast-lähde luottaa jokaiseen tämän verkon laitteeseen. Kotiverkon laite voi väärentää tämän kanavan kuvan ja äänen; sen näkevät myös profiilit, joilla on ikäraja, ja se tallennetaan. Multicastille suositellaan omaa verkkoa (VLAN).",
         "v3Provider": "Tämän listan palveluntarjoaja voi tavoittaa sallitut kohteet listan merkintöjen kautta ilman ylläpitäjän toimia.",
         "unconfirmed": "Vahvista uudet kohteet. Ilman vahvistusta Slouchcat ei tallenna niitä.",
-        "never": "Ei koskaan sallittavissa: loopback, 0.0.0.0/8, link-local (myös metatieto-osoitteet), kontin omat osoitteet ja sen liitäntöjen verkot, verkkotilassa ”host” isäntäkoneen osoitteet sekä verkko, jossa on yhdyskäytävä. Jokainen lupa ja jokainen luvan peruminen kirjataan hallinnan lokiin.",
         "interface": "Liitäntä UDP:lle, RTP:lle ja multicastille",
         "interfaceNone": "ei valittu",
         "noMulticast": "ilman multicastia",
         "interfaceGone": "{{name}} (ei enää olemassa)",
         "interfaceHelp": "Slouchcat kuuntelee vain tämän liitännän osoitetta, ei koskaan kaikkia, eikä lähetä sinne mitään.",
         "multicastMissing": "Multicast-verkko todennäköisesti puuttuu. Katso asennusohje.",
-        "hostMode": "Verkkotila ”host”",
-        "hostModeBody": "Slouchcat jakaa isäntäkoneen verkon. Loopback ja isäntäkoneen osoitteet ovat palvelimelle avoimia; niitä ei voi koskaan sallia kiinteiksi kohteiksi.",
+        "hostMode": "Verkkotila ”host”: vaikutukset tietoturvaan",
+        "hostModeBody": "Slouchcat jakaa isäntäkoneen verkon. Palvelin tavoittaa silloin palvelut, jotka kuuntelevat siellä vain osoitetta 127.0.0.1, sekä isäntäkoneen osoitteet; Slouchcat ei koskaan salli niitä kiinteiksi kohteiksi. Suojaa tällaiset palvelut kirjautumisella, tarkista SLOUCHCAT_TRUSTED_PROXIES ja anna kontille mahdollisuuksien mukaan oma verkko verkkotilan ”host” sijaan.",
         "mode": {
           "bridge": "Verkkotila bridge",
           "host": "Verkkotila ”host”",
@@ -3330,7 +3329,10 @@
         "outside_other": "{{number}} kanavaa osoittaa kotiverkon kohteisiin, joita ei ole sallittu. Slouchcat ei koskaan yhdistä niihin.",
         "outsideLabel": "Verkot ja portit sallittujen ulkopuolella",
         "outsideEntries_one": "{{number}} kanava",
-        "outsideEntries_other": "{{number}} kanavaa"
+        "outsideEntries_other": "{{number}} kanavaa",
+        "udpTitle": "Kotiverkon laite voi väärentää tämän kanavan",
+        "multicastMissingBody": "Multicastia varten kontti tarvitsee isäntäkoneen verkon (lisätiedosto compose.live-hostnet.yaml) tai oman verkon. Asennusohje näyttää molemmat.",
+        "guide": "Asennusohje: Live-TV kotiverkosta"
       }
     },
     "editor": {

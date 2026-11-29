@@ -3209,7 +3209,7 @@
       "netTargets": {
         "step": "2a · Faste mål i hjemmenettverket",
         "panel": "Mål i hjemmenettverket",
-        "intro": "Det finnes ingen innstilling som åpner hele hjemmenettverket. Legg inn målene for denne kilden ett om gangen, hvert med en adresse og en port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000. Slouchcat slår opp et vertsnavn når du kontrollerer det, og lagrer adressene som blir funnet.",
+        "intro": "Tillat hver enhet i hjemmenettverket som denne kilden får nå, én om gangen: per mål én adresse og én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000. Slouchcat slår opp et vertsnavn når du kontrollerer det, og lagrer adressene som blir funnet.",
         "none": "Ingen mål i hjemmenettverket.",
         "label": "Faste mål i hjemmenettverket",
         "fromHostname": "fra {{hostname}}",
@@ -3229,9 +3229,9 @@
         "network": "Nettverk",
         "networkHelp": "Høyst 16 adresser: /28 for IPv4, /124 for IPv6, for eksempel 192.168.1.16/28. Aldri med en gateway.",
         "portLabel": "Port",
-        "portHelp": "Én port; for UDP, RTP og multicast porten Slouchcat lytter på.",
+        "portHelp": "Én port; for UDP, RTP og multicast porten Slouchcat lytter på, fra 1024.",
         "portRange": "Port eller område",
-        "portRangeHelp": "Høyst 16 porter, for eksempel 5000-5015.",
+        "portRangeHelp": "Høyst 16 porter, for eksempel 5000-5015; for UDP og RTP fra 1024.",
         "check": "Kontroller",
         "toWide": "Nettverk i stedet for adresse…",
         "toSingle": "Enkeltadresse i stedet for nettverk",
@@ -3265,15 +3265,14 @@
         "v3Udp": "En UDP- eller multicastkilde stoler på hver enhet i dette nettverket. En enhet i hjemmenettverket kan forfalske bilde og lyd for denne kanalen; det ser også profiler med aldersgrense, og det blir tatt opp. Et eget nettverk (VLAN) for multicast anbefales.",
         "v3Provider": "Leverandøren av denne listen kan nå de tillatte målene via oppføringene i listen uten at du gjør noe.",
         "unconfirmed": "Bekreft de nye målene. Uten bekreftelse lagrer ikke Slouchcat dem.",
-        "never": "Tillates aldri: loopback, 0.0.0.0/8, link-local (inkludert metadataadressene), containerens egne adresser og nettverkene til grensesnittene dens, i nettverksmodusen «host» vertens adresser, og et nettverk med en gateway. Hver tillatelse og hver tilbaketrekking står i administrasjonens logg.",
         "interface": "Grensesnitt for UDP, RTP og multicast",
         "interfaceNone": "ingen valgt",
         "noMulticast": "uten multicast",
         "interfaceGone": "{{name}} (finnes ikke lenger)",
         "interfaceHelp": "Slouchcat lytter bare på adressen til dette grensesnittet, aldri på alle, og sender ingenting dit.",
         "multicastMissing": "Nettverket for multicast mangler sannsynligvis. Se installasjonsveiledningen.",
-        "hostMode": "Nettverksmodus «host»",
-        "hostModeBody": "Slouchcat deler nettverket med verten. Loopback og vertens adresser er åpne for serveren; de kan aldri tillates som faste mål.",
+        "hostMode": "Nettverksmodus «host»: konsekvenser for sikkerheten",
+        "hostModeBody": "Slouchcat deler nettverket med verten. Serveren når da tjenester som der bare lytter på 127.0.0.1, og vertens adresser; Slouchcat tillater dem aldri som faste mål. Beskytt slike tjenester med pålogging, kontroller SLOUCHCAT_TRUSTED_PROXIES og gi, der det går, containeren et eget nettverk i stedet for «host».",
         "mode": {
           "bridge": "Nettverksmodus bridge",
           "host": "Nettverksmodus «host»",
@@ -3330,7 +3329,10 @@
         "outside_other": "{{number}} kanaler peker på mål i hjemmenettverket utenfor de tillatte. Slouchcat kobler seg aldri til dem.",
         "outsideLabel": "Nettverk og porter utenfor de tillatte",
         "outsideEntries_one": "{{number}} kanal",
-        "outsideEntries_other": "{{number}} kanaler"
+        "outsideEntries_other": "{{number}} kanaler",
+        "udpTitle": "En enhet i hjemmenettverket kan forfalske denne kanalen",
+        "multicastMissingBody": "For multicast trenger containeren nettverket til verten (tilleggsfilen compose.live-hostnet.yaml) eller et eget nettverk. Installasjonsveiledningen viser begge deler.",
+        "guide": "Installasjonsveiledning: Direkte-TV fra hjemmenettverket"
       }
     },
     "editor": {

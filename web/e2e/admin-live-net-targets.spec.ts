@@ -120,7 +120,9 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
   await net.fill('192.168.1.0/24');
   await page.getByRole('textbox', { name: 'Port oder Bereich' }).fill('5000');
   await net.press('Enter');
-  await expect(page.getByText(/Zu gross: höchstens 16 Adressen/)).toBeVisible();
+  // The error stands at its field and describes it.
+  await expect(net).toHaveAttribute('aria-invalid', 'true');
+  await expect(net).toHaveAccessibleDescription(/Zu gross: höchstens 16 Adressen/);
   await net.fill('239.10.0.0/28');
   await net.press('Enter');
   await expect(page.getByText('239.10.0.0/28 · Port 5000', { exact: true })).toBeVisible();
@@ -140,16 +142,21 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
   await expect(list).toContainText('neu, noch nicht gespeichert');
   await expectFocusOn(page, target);
 
-  // One address with one port: the default, one confirmation.
+  // One address with one port: the default, one confirmation. A port that is none is said at it.
   await target.fill('239.10.0.2');
+  await port.fill('50a');
+  await port.press('Enter');
+  await expect(port).toHaveAttribute('aria-invalid', 'true');
+  await expect(port).toHaveAccessibleDescription(/Trage einen Port von 1 bis 65535 ein\./);
   await port.fill('5000');
   await port.press('Enter');
   await page.getByRole('button', { name: 'Als Ziel übernehmen' }).press('Enter');
   await expect(list.getByRole('listitem')).toHaveCount(2);
 
-  // V-3 with the sentence for UDP (12 4.10); a single stream has no provider of a list.
+  // V-3 with the warning for UDP above it (12 4.10); a single stream has no provider of a list.
   const v3 = page.getByRole('checkbox', { name: /Mit dieser Freigabe darf Slouchcat/ });
   await expect(v3).not.toBeChecked();
+  await expect(page.getByText('Ein Gerät im Heimnetz kann diesen Sender fälschen')).toBeVisible();
   await expect(
     page.getByText(/Eine UDP- oder Multicast-Quelle vertraut jedem Gerät/),
   ).toBeVisible();
@@ -169,6 +176,9 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
     'eth0 · 192.168.1.5',
     'eth1 · 10.0.0.5 · ohne Multicast',
   ]);
+  await expect(iface).toHaveAccessibleDescription(
+    'Slouchcat lauscht nur an der Adresse dieser Schnittstelle, nie an allen, und sendet dort nichts.',
+  );
   await iface.selectOption('eth0');
 
   // «Weiter»: the test takes the confirmed targets with their tokens and the interface.
@@ -303,6 +313,8 @@ test('«Quelle ändern»: a changed resolution asks again, revoking asks with th
   const nas = list.getByRole('listitem').filter({ hasText: '192.168.1.20' });
   await expect(nas).toContainText('aus nas.example.invalid');
   await expect(nas).toContainText('Adresse geändert');
+  // Only the warning: «bestätigt» would contradict it.
+  await expect(nas).not.toContainText('bestätigt');
   await expect(list.getByRole('listitem').filter({ hasText: '239.10.0.1' })).not.toContainText(
     'Adresse geändert',
   );
@@ -336,7 +348,7 @@ test('«Quelle ändern»: a changed resolution asks again, revoking asks with th
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('alertdialog', { name: '2 feste Ziele entziehen?' });
   await expect(dialog).toContainText('192.168.1.20 · Port 8080, 239.10.0.1 · Port 5000');
-  await expect(dialog).toContainText('Gerade laufen 2 Zuschauer über diese Quelle.');
+  await expect(dialog).toContainText('Gerade schauen 2 Zuschauer über diese Quelle.');
   await expectFocusOn(page, dialog.getByRole('button', { name: 'Entziehen' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('«Heimnetz Beispiel» ist gespeichert.')).toBeVisible();
@@ -394,7 +406,7 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
   ).toBeVisible();
   await expect(
     page.getByText(
-      '15 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Slouchcat verbindet sie nie.',
+      '15 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Slouchcat baut zu ihnen nie eine Verbindung auf.',
     ),
   ).toBeVisible();
   const rows = page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
@@ -502,9 +514,16 @@ test('overview and log: the targets, the network mode, multicast and the entries
       exact: true,
     }),
   ).toBeVisible();
-  await expect(
-    page.getByText(/Das Loopback und die Adressen des Hosts sind für den Server offen/),
-  ).toBeVisible();
+  await expect(page.getByText(/Dienste, die dort nur an 127\.0\.0\.1 lauschen/)).toBeVisible();
+  // Both hints lead to the installation guide, section «Live-TV aus dem Heimnetz».
+  const guides = page.getByRole('link', {
+    name: /Installationsanleitung: Live-TV aus dem Heimnetz/,
+  });
+  await expect(guides).toHaveCount(2);
+  await expect(guides.first()).toHaveAttribute(
+    'href',
+    /docs\/INSTALLATION\.md#live-tv-aus-dem-heimnetz-ab-1470-freiwillig$/,
+  );
   const attention = page.getByRole('list', { name: 'Braucht Aufmerksamkeit' });
   await expect(attention).toContainText(
     /Testkanal Multicast empfängt seit .* keine Pakete über Multicast\./,

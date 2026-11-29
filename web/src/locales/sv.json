@@ -3209,7 +3209,7 @@
       "netTargets": {
         "step": "2a · Fasta mål i hemnätverket",
         "panel": "Mål i hemnätverket",
-        "intro": "Det finns ingen inställning som öppnar hela hemnätverket. Ange målen för den här källan ett i taget, vart och ett med en adress och en port, till exempel 192.168.1.20 och 9981 eller multicastgruppen 239.10.0.1 och 5000. Slouchcat slår upp ett värdnamn när du kontrollerar det och sparar de adresser som hittas.",
+        "intro": "Tillåt varje enhet i hemnätverket som den här källan får nå, en i taget: per mål en adress och en port, till exempel 192.168.1.20 och 9981 eller multicastgruppen 239.10.0.1 och 5000. Slouchcat slår upp ett värdnamn när du kontrollerar det och sparar de adresser som hittas.",
         "none": "Inga mål i hemnätverket.",
         "label": "Fasta mål i hemnätverket",
         "fromHostname": "från {{hostname}}",
@@ -3229,9 +3229,9 @@
         "network": "Nätverk",
         "networkHelp": "Högst 16 adresser: /28 för IPv4, /124 för IPv6, till exempel 192.168.1.16/28. Aldrig med en gateway.",
         "portLabel": "Port",
-        "portHelp": "En port; för UDP, RTP och multicast den port som Slouchcat lyssnar på.",
+        "portHelp": "En port; för UDP, RTP och multicast den port som Slouchcat lyssnar på, från 1024.",
         "portRange": "Port eller intervall",
-        "portRangeHelp": "Högst 16 portar, till exempel 5000-5015.",
+        "portRangeHelp": "Högst 16 portar, till exempel 5000-5015; för UDP och RTP från 1024.",
         "check": "Kontrollera",
         "toWide": "Nätverk i stället för adress…",
         "toSingle": "Enskild adress i stället för nätverk",
@@ -3265,15 +3265,14 @@
         "v3Udp": "En UDP- eller multicastkälla litar på varje enhet i det här nätverket. En enhet i hemnätverket kan förfalska bild och ljud för den här kanalen; det ser även profiler med åldersgräns, och det spelas in. Ett separat nätverk (VLAN) för multicast rekommenderas.",
         "v3Provider": "Leverantören av den här listan kan nå de tillåtna målen via listans poster, utan att du gör något.",
         "unconfirmed": "Bekräfta de nya målen. Utan bekräftelsen sparar Slouchcat dem inte.",
-        "never": "Tillåts aldrig: loopback, 0.0.0.0/8, link-local (inklusive metadataadresserna), containerns egna adresser och nätverken för dess gränssnitt, i nätverksläget ”host” värdens adresser, samt ett nätverk med en gateway. Varje tillstånd och varje återkallelse står i administrationens logg.",
         "interface": "Gränssnitt för UDP, RTP och multicast",
         "interfaceNone": "inget valt",
         "noMulticast": "utan multicast",
         "interfaceGone": "{{name}} (finns inte längre)",
         "interfaceHelp": "Slouchcat lyssnar bara på adressen för det här gränssnittet, aldrig på alla, och skickar ingenting dit.",
         "multicastMissing": "Nätverket för multicast saknas troligen. Se installationsguiden.",
-        "hostMode": "Nätverksläge ”host”",
-        "hostModeBody": "Slouchcat delar värdens nätverk. Loopback och värdens adresser är öppna för servern; de kan aldrig tillåtas som fasta mål.",
+        "hostMode": "Nätverksläge ”host”: konsekvenser för säkerheten",
+        "hostModeBody": "Slouchcat delar värdens nätverk. Servern når då tjänster som där bara lyssnar på 127.0.0.1, och värdens adresser; Slouchcat tillåter dem aldrig som fasta mål. Skydda sådana tjänster med inloggning, kontrollera SLOUCHCAT_TRUSTED_PROXIES och ge, där det går, containern ett eget nätverk i stället för ”host”.",
         "mode": {
           "bridge": "Nätverksläge bridge",
           "host": "Nätverksläge ”host”",
@@ -3330,7 +3329,10 @@
         "outside_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna. Slouchcat ansluter aldrig till dem.",
         "outsideLabel": "Nätverk och portar utanför de tillåtna",
         "outsideEntries_one": "{{number}} kanal",
-        "outsideEntries_other": "{{number}} kanaler"
+        "outsideEntries_other": "{{number}} kanaler",
+        "udpTitle": "En enhet i hemnätverket kan förfalska den här kanalen",
+        "multicastMissingBody": "För multicast behöver containern värdens nätverk (tilläggsfilen compose.live-hostnet.yaml) eller ett eget nätverk. Installationsguiden visar båda.",
+        "guide": "Installationsguide: live-tv från hemnätverket"
       }
     },
     "editor": {

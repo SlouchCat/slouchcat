@@ -287,6 +287,32 @@
   background-color: var(--sc-color-bg-elevated);
 }
 
+/* The error of an adder field, in front of its help (both are its description). */
+.fieldError {
+  display: block;
+  color: var(--sc-color-state-danger);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+/* The port beside the target: a narrow field (single port) or a little wider (a range). */
+.portField {
+  flex: 0 1 10rem;
+  min-width: 8rem;
+}
+
+.rangeField {
+  flex: 0 1 14rem;
+  min-width: 10rem;
+}
+
+/*
+ * Text in a fold-out of a table (LA-02): the table may be wider than the page on a phone and
+ * scroll sideways; this text keeps to the width the page shows (`.page` is the container).
+ */
+.fitPage {
+  max-inline-size: calc(100cqi - 2 * var(--sc-space-4) - 2px);
+}
+
 .anchor {
   scroll-margin-block-start: var(--sc-space-6);
 }

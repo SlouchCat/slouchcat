@@ -3209,7 +3209,7 @@
       "netTargets": {
         "step": "2a · Ev ağındaki sabit hedefler",
         "panel": "Ev ağındaki hedefler",
-        "intro": "Ev ağının tamamını açan bir ayar yoktur. Bu kaynağın hedeflerini tek tek girin; her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
+        "intro": "Bu kaynağın erişebileceği ev ağındaki her cihaza tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
         "none": "Ev ağında hedef yok.",
         "label": "Ev ağındaki sabit hedefler",
         "fromHostname": "çözümlenen ad: {{hostname}}",
@@ -3229,9 +3229,9 @@
         "network": "Ağ",
         "networkHelp": "En fazla 16 adres: IPv4 için /28, IPv6 için /124, örneğin 192.168.1.16/28. Ağ geçidi içeren ağlar asla kabul edilmez.",
         "portLabel": "Bağlantı noktası",
-        "portHelp": "Tek bir bağlantı noktası; UDP, RTP ve multicast için Slouchcat’in dinlediği bağlantı noktası.",
+        "portHelp": "Tek bir bağlantı noktası; UDP, RTP ve multicast için Slouchcat’in dinlediği bağlantı noktası, 1024 ve üzeri.",
         "portRange": "Bağlantı noktası veya aralık",
-        "portRangeHelp": "En fazla 16 bağlantı noktası, örneğin 5000-5015.",
+        "portRangeHelp": "En fazla 16 bağlantı noktası, örneğin 5000-5015; UDP ve RTP için 1024 ve üzeri.",
         "check": "Kontrol et",
         "toWide": "Adres yerine ağ…",
         "toSingle": "Ağ yerine tek adres",
@@ -3265,15 +3265,14 @@
         "v3Udp": "Bir UDP veya multicast kaynağı bu ağdaki her cihaza güvenir. Ev ağındaki bir cihaz bu kanal için sahte görüntü ve ses gönderebilir; bunu yaş sınırı olan profiller de görür ve kayıtlara da girer. Multicast için ayrı bir ağ (VLAN) önerilir.",
         "v3Provider": "Bu listenin sağlayıcısı, siz hiçbir şey yapmadan listenin kayıtları üzerinden izin verilen hedeflere erişebilir.",
         "unconfirmed": "Yeni hedefleri onaylayın. Onay olmadan Slouchcat bunları kaydetmez.",
-        "never": "Asla izin verilmez: loopback, 0.0.0.0/8, link-local (meta veri adresleri dahil), konteynerin kendi adresleri ve arabirimlerinin ağları, “host” ağ modunda ana makinenin adresleri ve ağ geçidi içeren bir ağ. Her izin ve her izin kaldırma yönetim günlüğüne kaydedilir.",
         "interface": "UDP, RTP ve multicast için arabirim",
         "interfaceNone": "seçilmedi",
         "noMulticast": "multicast olmadan",
         "interfaceGone": "{{name}} (artık yok)",
         "interfaceHelp": "Slouchcat yalnızca bu arabirimin adresini dinler, asla hepsini dinlemez ve oraya hiçbir şey göndermez.",
         "multicastMissing": "Muhtemelen multicast için gereken ağ eksik. Kurulum kılavuzuna bakın.",
-        "hostMode": "Ağ modu: “host”",
-        "hostModeBody": "Slouchcat ana makinenin ağını paylaşır. Loopback ve ana makinenin adresleri sunucuya açıktır; bunlara sabit hedef olarak asla izin verilemez.",
+        "hostMode": "Ağ modu “host”: güvenlik sonuçları",
+        "hostModeBody": "Slouchcat ana makinenin ağını paylaşır. Sunucu bu durumda orada yalnızca 127.0.0.1 üzerinde dinleyen hizmetlere ve ana makinenin adreslerine erişir; Slouchcat bunlara sabit hedef olarak asla izin vermez. Bu tür hizmetleri oturum açmayla koruyun, SLOUCHCAT_TRUSTED_PROXIES ayarını kontrol edin ve mümkünse konteynere “host” yerine kendi ağını verin.",
         "mode": {
           "bridge": "Ağ modu: bridge",
           "host": "Ağ modu: “host”",
@@ -3330,7 +3329,10 @@
         "outside_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor. Slouchcat bunlara asla bağlanmaz.",
         "outsideLabel": "İzin verilenlerin dışındaki ağlar ve bağlantı noktaları",
         "outsideEntries_one": "{{number}} kanal",
-        "outsideEntries_other": "{{number}} kanal"
+        "outsideEntries_other": "{{number}} kanal",
+        "udpTitle": "Ev ağındaki bir cihaz bu kanal için sahte yayın gönderebilir",
+        "multicastMissingBody": "Multicast için konteynerin ana makinenin ağına (ek dosya compose.live-hostnet.yaml) veya kendi ağına ihtiyacı vardır. Kurulum kılavuzu her ikisini de gösterir.",
+        "guide": "Kurulum kılavuzu: ev ağından Canlı TV"
       }
     },
     "editor": {

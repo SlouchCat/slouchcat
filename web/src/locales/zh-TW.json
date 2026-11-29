@@ -3097,7 +3097,7 @@
       "netTargets": {
         "step": "2a · 家用網路中的固定目標",
         "panel": "家用網路中的目標",
-        "intro": "沒有針對整個家用網路的開關。請逐一輸入這個來源的目標，每個目標一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000。對於主機名稱，Slouchcat 會在檢查時解析，並儲存找到的位址。",
+        "intro": "請逐一允許這個來源可以存取的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000。對於主機名稱，Slouchcat 會在檢查時解析，並儲存找到的位址。",
         "none": "家用網路中沒有目標。",
         "label": "家用網路中的固定目標",
         "fromHostname": "來自 {{hostname}}",
@@ -3117,9 +3117,9 @@
         "network": "網段",
         "networkHelp": "最多 16 個位址：IPv4 為 /28，IPv6 為 /124，例如 192.168.1.16/28。不能包含閘道。",
         "portLabel": "連接埠",
-        "portHelp": "一個連接埠；對於 UDP、RTP 和群播，是 Slouchcat 監聽的連接埠。",
+        "portHelp": "一個連接埠；對於 UDP、RTP 和群播，是 Slouchcat 監聽的連接埠，須為 1024 以上。",
         "portRange": "連接埠或範圍",
-        "portRangeHelp": "最多 16 個連接埠，例如 5000-5015。",
+        "portRangeHelp": "最多 16 個連接埠，例如 5000-5015；UDP 和 RTP 須為 1024 以上。",
         "check": "檢查",
         "toWide": "以網段取代位址…",
         "toSingle": "以單一位址取代網段",
@@ -3148,15 +3148,14 @@
         "v3Udp": "UDP 或群播來源會信任這個網路中的每台裝置。家用網路中的裝置可以偽造這個頻道的畫面和聲音；設有年齡限制的個人資料也會看到這些內容，而且會被錄製。建議為群播使用獨立的網路（VLAN）。",
         "v3Provider": "這份清單的提供者不需要你做任何操作，就能透過清單中的項目存取已允許的目標。",
         "unconfirmed": "請確認新目標。未經確認，Slouchcat 不會儲存它們。",
-        "never": "永遠不能允許：回送位址、0.0.0.0/8、連結本機位址（包括中繼資料位址）、容器本身的位址及其網路介面所在的網段、網路模式「host」下的主機位址，以及包含閘道的網段。每次允許和撤銷都會記錄在管理記錄中。",
         "interface": "用於 UDP、RTP 和群播的網路介面",
         "interfaceNone": "未選擇",
         "noMulticast": "無群播",
         "interfaceGone": "{{name}}（已不存在）",
         "interfaceHelp": "Slouchcat 只在這個網路介面的位址上監聽，絕不在所有位址上監聽，也不會經由這個網路介面傳送任何資料。",
         "multicastMissing": "可能缺少用於群播的網路。請參閱安裝指南。",
-        "hostMode": "網路模式「host」",
-        "hostModeBody": "Slouchcat 與主機共用網路。回送位址和主機位址對伺服器開放；它們永遠不能被允許為固定目標。",
+        "hostMode": "網路模式「host」：安全性影響",
+        "hostModeBody": "Slouchcat 與主機共用網路。這樣一來，伺服器就能存取主機上只在 127.0.0.1 監聽的服務以及主機的位址；Slouchcat 絕不會將它們允許為固定目標。請以登入保護這類服務，檢查 SLOUCHCAT_TRUSTED_PROXIES，並盡可能為容器使用獨立的網路，而不是「host」。",
         "mode": {
           "bridge": "網路模式 bridge",
           "host": "網路模式「host」",
@@ -3207,7 +3206,10 @@
         "outsideTitle": "家用網路中未獲允許的目標",
         "outside_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。Slouchcat 絕不會連線到它們。",
         "outsideLabel": "未獲允許的網段和連接埠",
-        "outsideEntries_other": "{{number}} 個頻道"
+        "outsideEntries_other": "{{number}} 個頻道",
+        "udpTitle": "家用網路中的裝置可以偽造這個頻道",
+        "multicastMissingBody": "若要使用群播，容器需要使用主機的網路（附加檔案 compose.live-hostnet.yaml）或獨立的網路。安裝指南說明了這兩種方式。",
+        "guide": "安裝指南：來自家用網路的電視直播"
       }
     },
     "editor": {

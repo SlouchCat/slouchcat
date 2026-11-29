@@ -3321,7 +3321,7 @@
       "netTargets": {
         "step": "2a · Cibles fixes dans le réseau local",
         "panel": "Cibles dans le réseau local",
-        "intro": "Il n’existe pas d’interrupteur pour tout le réseau local. Saisissez une à une les cibles de cette source, chacune avec une adresse et un port, par exemple 192.168.1.20 et 9981 ou le groupe multicast 239.10.0.1 et 5000. Lors de la vérification, Slouchcat résout un nom d’hôte et enregistre les adresses trouvées.",
+        "intro": "Autorisez un à un chaque appareil du réseau local que cette source a le droit de joindre : pour chaque cible, une adresse et un port, par exemple 192.168.1.20 et 9981 ou le groupe multicast 239.10.0.1 et 5000. Lors de la vérification, Slouchcat résout un nom d’hôte et enregistre les adresses trouvées.",
         "none": "Aucune cible dans le réseau local.",
         "label": "Cibles fixes dans le réseau local",
         "fromHostname": "depuis {{hostname}}",
@@ -3341,9 +3341,9 @@
         "network": "Réseau",
         "networkHelp": "16 adresses au maximum : /28 en IPv4, /124 en IPv6, par exemple 192.168.1.16/28. Jamais avec une passerelle.",
         "portLabel": "Port",
-        "portHelp": "Un port ; pour UDP, RTP et multicast, le port sur lequel Slouchcat écoute.",
+        "portHelp": "Un port ; pour UDP, RTP et multicast, le port sur lequel Slouchcat écoute, à partir de 1024.",
         "portRange": "Port ou plage",
-        "portRangeHelp": "16 ports au maximum, par exemple 5000-5015.",
+        "portRangeHelp": "16 ports au maximum, par exemple 5000-5015 ; pour UDP et RTP, à partir de 1024.",
         "check": "Vérifier",
         "toWide": "Réseau au lieu d’une adresse…",
         "toSingle": "Adresse unique au lieu d’un réseau",
@@ -3382,15 +3382,14 @@
         "v3Udp": "Une source UDP ou multicast fait confiance à tout appareil de ce réseau. Un appareil du réseau local peut falsifier l’image et le son de cette chaîne ; les profils avec une limite d’âge voient aussi ce contenu, et il est enregistré. Un réseau séparé (VLAN) pour le multicast est recommandé.",
         "v3Provider": "Le fournisseur de cette liste peut joindre les cibles autorisées au moyen des entrées de la liste, sans que vous ayez à faire quoi que ce soit.",
         "unconfirmed": "Confirmez les nouvelles cibles. Sans confirmation, Slouchcat ne les enregistre pas.",
-        "never": "Jamais autorisables : les adresses de bouclage (loopback), 0.0.0.0/8, les adresses link-local (y compris les adresses de métadonnées), les adresses propres du conteneur et les réseaux de ses interfaces, en mode réseau « host » les adresses de l’hôte, ainsi qu’un réseau comportant une passerelle. Chaque autorisation et chaque révocation figure dans le journal de l’administration.",
         "interface": "Interface pour UDP, RTP et multicast",
         "interfaceNone": "aucune choisie",
         "noMulticast": "sans multicast",
         "interfaceGone": "{{name}} (n’existe plus)",
         "interfaceHelp": "Slouchcat écoute uniquement sur l’adresse de cette interface, jamais sur toutes, et n’y envoie rien.",
         "multicastMissing": "Il manque probablement le réseau pour le multicast. Consultez le guide d’installation.",
-        "hostMode": "Mode réseau « host »",
-        "hostModeBody": "Slouchcat partage le réseau de l’hôte. L’interface de bouclage et les adresses de l’hôte sont ouvertes au serveur ; elles ne peuvent jamais être autorisées comme cibles fixes.",
+        "hostMode": "Mode réseau « host » : conséquences pour la sécurité",
+        "hostModeBody": "Slouchcat partage le réseau de l’hôte. Le serveur peut alors joindre les services qui n’y écoutent que sur 127.0.0.1, ainsi que les adresses de l’hôte ; Slouchcat ne les autorise jamais comme cibles fixes. Protégez ces services par une connexion, vérifiez SLOUCHCAT_TRUSTED_PROXIES et, si possible, donnez au conteneur son propre réseau au lieu de « host ».",
         "mode": {
           "bridge": "Mode réseau bridge",
           "host": "Mode réseau « host »",
@@ -3453,7 +3452,10 @@
         "outsideLabel": "Réseaux et ports hors autorisation",
         "outsideEntries_one": "{{number}} chaîne",
         "outsideEntries_many": "{{number}} de chaînes",
-        "outsideEntries_other": "{{number}} chaînes"
+        "outsideEntries_other": "{{number}} chaînes",
+        "udpTitle": "Un appareil du réseau local peut falsifier cette chaîne",
+        "multicastMissingBody": "Pour le multicast, le conteneur a besoin du réseau de l’hôte (fichier complémentaire compose.live-hostnet.yaml) ou de son propre réseau. Le guide d’installation présente les deux.",
+        "guide": "Guide d’installation : TV en direct depuis le réseau local"
       }
     },
     "editor": {

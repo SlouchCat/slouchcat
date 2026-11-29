@@ -3209,7 +3209,7 @@
       "netTargets": {
         "step": "2a · Vaste doelen in het thuisnetwerk",
         "panel": "Doelen in het thuisnetwerk",
-        "intro": "Er is geen schakelaar voor het hele thuisnetwerk. Voer de doelen van deze bron één voor één in, per doel een adres en een poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
+        "intro": "Sta elk apparaat in het thuisnetwerk dat deze bron mag bereiken één voor één toe: per doel een adres en een poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
         "none": "Geen doelen in het thuisnetwerk.",
         "label": "Vaste doelen in het thuisnetwerk",
         "fromHostname": "via {{hostname}}",
@@ -3229,9 +3229,9 @@
         "network": "Netwerk",
         "networkHelp": "Maximaal 16 adressen: /28 bij IPv4, /124 bij IPv6, bijvoorbeeld 192.168.1.16/28. Nooit met een gateway.",
         "portLabel": "Poort",
-        "portHelp": "Eén poort; bij UDP, RTP en multicast de poort waarop Slouchcat luistert.",
+        "portHelp": "Eén poort; bij UDP, RTP en multicast de poort waarop Slouchcat luistert, vanaf 1024.",
         "portRange": "Poort of bereik",
-        "portRangeHelp": "Maximaal 16 poorten, bijvoorbeeld 5000-5015.",
+        "portRangeHelp": "Maximaal 16 poorten, bijvoorbeeld 5000-5015; bij UDP en RTP vanaf 1024.",
         "check": "Controleren",
         "toWide": "Netwerk in plaats van adres…",
         "toSingle": "Los adres in plaats van netwerk",
@@ -3265,15 +3265,14 @@
         "v3Udp": "Een UDP- of multicastbron vertrouwt elk apparaat in dit netwerk. Een apparaat in het thuisnetwerk kan beeld en geluid van deze zender vervalsen; dat zien ook profielen met een leeftijdsgrens, en het wordt opgenomen. Een apart netwerk (VLAN) voor multicast wordt aanbevolen.",
         "v3Provider": "De aanbieder van deze lijst kan de toegestane doelen via de items van de lijst aanspreken, zonder dat jij iets doet.",
         "unconfirmed": "Bevestig de nieuwe doelen. Zonder bevestiging slaat Slouchcat ze niet op.",
-        "never": "Nooit toegestaan: loopback, 0.0.0.0/8, link-local (inclusief de metadata-adressen), de eigen adressen van de container en de netwerken van zijn interfaces, in netwerkmodus “host” de adressen van de host, en een netwerk met een gateway. Elke toestemming en elke intrekking staat in het logboek van het beheer.",
         "interface": "Interface voor UDP, RTP en multicast",
         "interfaceNone": "geen gekozen",
         "noMulticast": "zonder multicast",
         "interfaceGone": "{{name}} (niet meer aanwezig)",
         "interfaceHelp": "Slouchcat luistert alleen op het adres van deze interface, nooit op alle, en verstuurt daar niets.",
         "multicastMissing": "Waarschijnlijk ontbreekt het netwerk voor multicast. Zie de installatiehandleiding.",
-        "hostMode": "Netwerkmodus “host”",
-        "hostModeBody": "Slouchcat deelt het netwerk van de host. De loopback en de adressen van de host zijn open voor de server; als vaste doelen kunnen ze nooit worden toegestaan.",
+        "hostMode": "Netwerkmodus “host”: gevolgen voor de beveiliging",
+        "hostModeBody": "Slouchcat deelt het netwerk van de host. De server bereikt dan diensten die daar alleen op 127.0.0.1 luisteren, en de adressen van de host; als vaste doelen staat Slouchcat ze nooit toe. Beveilig zulke diensten met een aanmelding, controleer SLOUCHCAT_TRUSTED_PROXIES en geef de container waar mogelijk een eigen netwerk in plaats van “host”.",
         "mode": {
           "bridge": "Netwerkmodus bridge",
           "host": "Netwerkmodus “host”",
@@ -3330,7 +3329,10 @@
         "outside_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming. Slouchcat maakt er nooit verbinding mee.",
         "outsideLabel": "Netwerken en poorten buiten de toestemming",
         "outsideEntries_one": "{{number}} zender",
-        "outsideEntries_other": "{{number}} zenders"
+        "outsideEntries_other": "{{number}} zenders",
+        "udpTitle": "Een apparaat in het thuisnetwerk kan deze zender vervalsen",
+        "multicastMissingBody": "Voor multicast heeft de container het netwerk van de host nodig (extra bestand compose.live-hostnet.yaml) of een eigen netwerk. De installatiehandleiding beschrijft beide.",
+        "guide": "Installatiehandleiding: live-tv uit het thuisnetwerk"
       }
     },
     "editor": {

@@ -3097,7 +3097,7 @@
       "netTargets": {
         "step": "2a · 家庭网络中的固定目标",
         "panel": "家庭网络中的目标",
-        "intro": "没有针对整个家庭网络的开关。请逐个填写此源的目标，每个目标一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000。对于主机名，Slouchcat 会在检查时解析，并保存找到的地址。",
+        "intro": "请逐个允许此源可以访问的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000。对于主机名，Slouchcat 会在检查时解析，并保存找到的地址。",
         "none": "家庭网络中没有目标。",
         "label": "家庭网络中的固定目标",
         "fromHostname": "来自 {{hostname}}",
@@ -3117,9 +3117,9 @@
         "network": "网段",
         "networkHelp": "最多 16 个地址：IPv4 为 /28，IPv6 为 /124，例如 192.168.1.16/28。不能包含网关。",
         "portLabel": "端口",
-        "portHelp": "一个端口；对于 UDP、RTP 和组播，是 Slouchcat 监听的端口。",
+        "portHelp": "一个端口；对于 UDP、RTP 和组播，是 Slouchcat 监听的端口，须为 1024 及以上。",
         "portRange": "端口或范围",
-        "portRangeHelp": "最多 16 个端口，例如 5000-5015。",
+        "portRangeHelp": "最多 16 个端口，例如 5000-5015；UDP 和 RTP 须为 1024 及以上。",
         "check": "检查",
         "toWide": "以网段代替地址…",
         "toSingle": "以单个地址代替网段",
@@ -3148,15 +3148,14 @@
         "v3Udp": "UDP 或组播源信任此网络中的每台设备。家庭网络中的设备可以伪造此频道的画面和声音；设有年龄限制的个人资料也会看到这些内容，而且会被录制。建议为组播使用单独的网络（VLAN）。",
         "v3Provider": "此列表的提供商无需你做任何操作，就能通过列表中的条目访问已允许的目标。",
         "unconfirmed": "请确认新目标。未经确认，Slouchcat 不会保存它们。",
-        "never": "永远不能允许：环回地址、0.0.0.0/8、链路本地地址（包括元数据地址）、容器自身的地址及其网络接口所在的网段、网络模式“host”下的主机地址，以及包含网关的网段。每次允许和撤销都会记录在管理日志中。",
         "interface": "用于 UDP、RTP 和组播的网络接口",
         "interfaceNone": "未选择",
         "noMulticast": "无组播",
         "interfaceGone": "{{name}}（已不存在）",
         "interfaceHelp": "Slouchcat 只在此网络接口的地址上监听，绝不在所有地址上监听，也不会经此网络接口发送任何数据。",
         "multicastMissing": "可能缺少用于组播的网络。请参阅安装指南。",
-        "hostMode": "网络模式“host”",
-        "hostModeBody": "Slouchcat 与主机共享网络。环回地址和主机地址对服务器开放；它们永远不能被允许为固定目标。",
+        "hostMode": "网络模式“host”：安全影响",
+        "hostModeBody": "Slouchcat 与主机共享网络。这样，服务器就能访问主机上只在 127.0.0.1 上监听的服务以及主机的地址；Slouchcat 绝不会将它们允许为固定目标。请用登录保护这类服务，检查 SLOUCHCAT_TRUSTED_PROXIES，并尽可能为容器使用独立的网络，而不是“host”。",
         "mode": {
           "bridge": "网络模式 bridge",
           "host": "网络模式“host”",
@@ -3207,7 +3206,10 @@
         "outsideTitle": "家庭网络中未获允许的目标",
         "outside_other": "{{number}} 个频道指向家庭网络中未获允许的目标。Slouchcat 绝不会连接它们。",
         "outsideLabel": "未获允许的网段和端口",
-        "outsideEntries_other": "{{number}} 个频道"
+        "outsideEntries_other": "{{number}} 个频道",
+        "udpTitle": "家庭网络中的设备可以伪造此频道",
+        "multicastMissingBody": "要使用组播，容器需要使用主机的网络（附加文件 compose.live-hostnet.yaml）或独立的网络。安装指南介绍了这两种方式。",
+        "guide": "安装指南：来自家庭网络的电视直播"
       }
     },
     "editor": {

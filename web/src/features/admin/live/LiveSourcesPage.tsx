@@ -429,7 +429,10 @@ function OutsideTargets({ source }: { source: LiveSource }) {
   const rows = source.localNotAllowed ?? [];
   const entries = rows.reduce((sum, row) => sum + row.entries, 0);
   return (
-    <section className={styles.stack} aria-labelledby={`live-outside-${source.id}`}>
+    <section
+      className={`${styles.stack} ${styles.fitPage}`}
+      aria-labelledby={`live-outside-${source.id}`}
+    >
       <h3 id={`live-outside-${source.id}`} className={styles.sectionTitle}>
         {t('admin.live.netTargets.outsideTitle')}
       </h3>

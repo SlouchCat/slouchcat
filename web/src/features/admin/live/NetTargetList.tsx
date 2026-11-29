@@ -1,7 +1,7 @@
 import { useMutation, useQueries } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Chip, Notice, SelectField, Text } from '@/ui';
+import { Chip, Notice, SelectField, Text, TextLink } from '@/ui';
 import { AriaButton, CheckboxGroup, TextField } from '@/ui/aria';
 import {
   MAX_SPAN,
@@ -10,6 +10,8 @@ import {
   hostnameOf,
   isMulticast,
   isWide,
+  NET_GUIDE,
+  netTargetField,
   netTargetProblem,
   refusalText,
   shapeOf,
@@ -62,7 +64,18 @@ const PORT = /^\d{1,5}$/;
 const RANGE = /^(\d{1,5})\s*[-–]\s*(\d{1,5})$/;
 const NETWORK = /^([^/\s]+)\/(\d{1,3})$/;
 
-type Parsed = { request: LiveNetTargetResolveRequest } | { problem: string };
+type Parsed = { request: LiveNetTargetResolveRequest } | { problem: Problem };
+
+/** What is wrong with the adder's fields, said at the field it belongs to. */
+type Problem =
+  'hostMissing' | 'networkNeedsWide' | 'rangeNeedsWide' | 'portInvalid' | 'tooManyPorts';
+const PROBLEM_FIELD: Record<Problem, 'host' | 'port'> = {
+  hostMissing: 'host',
+  networkNeedsWide: 'host',
+  rangeNeedsWide: 'port',
+  portInvalid: 'port',
+  tooManyPorts: 'port',
+};
 
 /** The adder's fields as a request of `resolveLiveNetTarget`, or what is wrong with them. */
 function parse(entry: Entry): Parsed {
@@ -122,7 +135,7 @@ export function NetTargetList({
     port: prefill?.port === undefined ? '' : String(prefill.port),
     wide: false,
   }));
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [resolution, setResolution] = useState<LiveNetTargetResolution | null>(null);
   const [wideConfirmed, setWideConfirmed] = useState(false);
   // «Neue Adresse bestätigen»: the new addresses replace the stored ones of this hostname.
@@ -246,10 +259,17 @@ export function NetTargetList({
   };
 
   const multicast = udp || targets.some((draft) => isMulticast(shapeOf(draft).address));
-  const additions = [
-    multicast ? t('admin.live.netTargets.v3Udp') : undefined,
-    fromInternet ? t('admin.live.netTargets.v3Provider') : undefined,
-  ].filter((text): text is string => text !== undefined);
+  // An error of the adder stands at its field (host or port); one of no field below the buttons.
+  const remoteField = resolve.error ? netTargetField(resolve.error) : undefined;
+  const remote = resolve.error ? netTargetProblem(t, resolve.error) : null;
+  const fieldError = (field: 'host' | 'port') =>
+    problem && PROBLEM_FIELD[problem] === field
+      ? t(`admin.live.netTargets.problem.${problem}`)
+      : remoteField === field
+        ? remote
+        : null;
+  const hostError = fieldError('host');
+  const portError = fieldError('port');
 
   return (
     <div className={styles.stack}>
@@ -277,13 +297,12 @@ export function NetTargetList({
                   {isWide(shape) && <Chip tone="info">{t('admin.live.netTargets.wide')}</Chip>}
                   {draft.kind === 'new' ? (
                     <Chip tone="outline">{t('admin.live.netTargets.unsaved')}</Chip>
-                  ) : (
-                    <Chip tone="success">{t('admin.live.netTargets.confirmed')}</Chip>
-                  )}
-                  {changed && (
+                  ) : changed ? (
                     <Chip tone="warning" icon="warning">
                       {t('admin.live.netTargets.changed')}
                     </Chip>
+                  ) : (
+                    <Chip tone="success">{t('admin.live.netTargets.confirmed')}</Chip>
                   )}
                 </span>
                 <span className={styles.actions}>
@@ -330,14 +349,20 @@ export function NetTargetList({
               label={t(
                 entry.wide ? 'admin.live.netTargets.network' : 'admin.live.netTargets.target',
               )}
-              description={t(
-                entry.wide
-                  ? 'admin.live.netTargets.networkHelp'
-                  : 'admin.live.netTargets.targetHelp',
-              )}
+              description={
+                <FieldHelp
+                  error={hostError}
+                  help={t(
+                    entry.wide
+                      ? 'admin.live.netTargets.networkHelp'
+                      : 'admin.live.netTargets.targetHelp',
+                  )}
+                />
+              }
               value={entry.host}
               onChange={(host) => edit({ host })}
               onKeyDown={onEnter}
+              isInvalid={hostError !== null}
               inputRef={hostField}
               autoFocus={prefill !== undefined}
               autoComplete="off"
@@ -345,20 +370,30 @@ export function NetTargetList({
               mono
             />
           </span>
-          <TextField
-            label={t(
-              entry.wide ? 'admin.live.netTargets.portRange' : 'admin.live.netTargets.portLabel',
-            )}
-            description={t(
-              entry.wide ? 'admin.live.netTargets.portRangeHelp' : 'admin.live.netTargets.portHelp',
-            )}
-            value={entry.port}
-            onChange={(port) => edit({ port })}
-            onKeyDown={onEnter}
-            inputMode="numeric"
-            autoComplete="off"
-            mono
-          />
+          <span className={entry.wide ? styles.rangeField : styles.portField}>
+            <TextField
+              label={t(
+                entry.wide ? 'admin.live.netTargets.portRange' : 'admin.live.netTargets.portLabel',
+              )}
+              description={
+                <FieldHelp
+                  error={portError}
+                  help={t(
+                    entry.wide
+                      ? 'admin.live.netTargets.portRangeHelp'
+                      : 'admin.live.netTargets.portHelp',
+                  )}
+                />
+              }
+              value={entry.port}
+              onChange={(port) => edit({ port })}
+              onKeyDown={onEnter}
+              isInvalid={portError !== null}
+              inputMode="numeric"
+              autoComplete="off"
+              mono
+            />
+          </span>
         </div>
         <span className={styles.actions}>
           <AriaButton
@@ -376,14 +411,7 @@ export function NetTargetList({
         {targets.length >= MAX_TARGETS && (
           <Text tone="secondary">{t('admin.live.netTargets.max', { count: MAX_TARGETS })}</Text>
         )}
-        {problem && (
-          <Notice tone="danger">
-            {t(
-              `admin.live.netTargets.problem.${problem}` as 'admin.live.netTargets.problem.portInvalid',
-            )}
-          </Notice>
-        )}
-        {resolve.error && <Notice tone="danger" title={netTargetProblem(t, resolve.error)} />}
+        {remote && remoteField === undefined && <Notice tone="danger" title={remote} />}
         {resolution && (
           <Resolution
             resolution={resolution}
@@ -410,6 +438,12 @@ export function NetTargetList({
         )}
       </section>
 
+      {newTargets && multicast && (
+        // The warning of 12 4.10 is no fine print: it stands above the confirmation.
+        <Notice tone="warning" live={false} title={t('admin.live.netTargets.udpTitle')}>
+          {t('admin.live.netTargets.v3Udp')}
+        </Notice>
+      )}
       {newTargets && (
         <CheckboxGroup
           label={t('admin.live.netTargets.confirmLabel')}
@@ -420,7 +454,7 @@ export function NetTargetList({
             {
               value: 'v3',
               label: t('admin.live.netTargets.v3'),
-              ...(additions.length > 0 ? { description: additions.join(' ') } : {}),
+              ...(fromInternet ? { description: t('admin.live.netTargets.v3Provider') } : {}),
             },
           ]}
         />
@@ -428,10 +462,20 @@ export function NetTargetList({
       {newTargets && showUnconfirmed && !confirmed && (
         <Notice tone="danger">{t('admin.live.netTargets.unconfirmed')}</Notice>
       )}
-      <Text tone="secondary" variant="caption">
-        {t('admin.live.netTargets.never')}
-      </Text>
     </div>
+  );
+}
+
+/**
+ * The help of an adder field, the error first when there is one: both describe the field
+ * (`aria-describedby`), so a screen reader names the error at the field it belongs to.
+ */
+function FieldHelp({ error, help }: { error: string | null; help: string }) {
+  return (
+    <>
+      {error !== null && <span className={styles.fieldError}>{error} </span>}
+      {help}
+    </>
   );
 }
 
@@ -448,12 +492,15 @@ function Resolution({
   const { t } = useTranslation();
   const wide = resolution.addresses.find((candidate) => candidate.wide);
   return (
-    <div className={styles.resolution} role="status">
-      <Text>
-        {resolution.hostname
-          ? t('admin.live.netTargets.resolvedHostname', { host: resolution.host })
-          : t('admin.live.netTargets.resolved', { host: resolution.host })}
-      </Text>
+    <div className={styles.resolution}>
+      {/* Only the sentence is announced; the lists and the confirmation are read on their own. */}
+      <div role="status">
+        <Text>
+          {resolution.hostname
+            ? t('admin.live.netTargets.resolvedHostname', { host: resolution.host })
+            : t('admin.live.netTargets.resolved', { host: resolution.host })}
+        </Text>
+      </div>
       {resolution.addresses.length > 0 && (
         <ul className={styles.rows} aria-label={t('admin.live.netTargets.candidates')}>
           {resolution.addresses.map((candidate) => (
@@ -517,32 +564,28 @@ export function ListenInterfaceField({
   const interfaces = network?.interfaces ?? [];
   const known = value === '' || interfaces.some((entry) => entry.name === value);
   return (
-    <div className={styles.stack}>
-      <SelectField
-        label={t('admin.live.netTargets.interface')}
-        value={value}
-        onChange={onChange}
-        options={[
-          { value: '', label: t('admin.live.netTargets.interfaceNone') },
-          ...interfaces.map((entry) => ({
-            value: entry.name,
-            label: [
-              entry.name,
-              entry.addresses.join(t('format.listSeparator')) || undefined,
-              entry.multicast ? undefined : t('admin.live.netTargets.noMulticast'),
-            ]
-              .filter(Boolean)
-              .join(t('format.separator')),
-          })),
-          ...(known
-            ? []
-            : [{ value, label: t('admin.live.netTargets.interfaceGone', { name: value }) }]),
-        ]}
-      />
-      <Text tone="secondary" variant="caption">
-        {t('admin.live.netTargets.interfaceHelp')}
-      </Text>
-    </div>
+    <SelectField
+      label={t('admin.live.netTargets.interface')}
+      description={t('admin.live.netTargets.interfaceHelp')}
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: '', label: t('admin.live.netTargets.interfaceNone') },
+        ...interfaces.map((entry) => ({
+          value: entry.name,
+          label: [
+            entry.name,
+            entry.addresses.join(t('format.listSeparator')) || undefined,
+            entry.multicast ? undefined : t('admin.live.netTargets.noMulticast'),
+          ]
+            .filter(Boolean)
+            .join(t('format.separator')),
+        })),
+        ...(known
+          ? []
+          : [{ value, label: t('admin.live.netTargets.interfaceGone', { name: value }) }]),
+      ]}
+    />
   );
 }
 
@@ -556,13 +599,35 @@ export function NetworkHints({ network }: { network: LiveNetwork | undefined }) 
   return (
     <>
       {network.multicastSuspectMissing && (
-        <Notice tone="warning" live={false} title={t('admin.live.netTargets.multicastMissing')} />
+        <Notice
+          tone="warning"
+          live={false}
+          title={t('admin.live.netTargets.multicastMissing')}
+          actions={<GuideLink />}
+        >
+          {t('admin.live.netTargets.multicastMissingBody')}
+        </Notice>
       )}
       {network.mode === 'host' && (
-        <Notice tone="info" live={false} title={t('admin.live.netTargets.hostMode')}>
+        <Notice
+          tone="warning"
+          live={false}
+          title={t('admin.live.netTargets.hostMode')}
+          actions={<GuideLink />}
+        >
           {t('admin.live.netTargets.hostModeBody')}
         </Notice>
       )}
     </>
+  );
+}
+
+/** «Installationsanleitung: Live-TV aus dem Heimnetz» (docs/INSTALLATION.md, stage H). */
+function GuideLink() {
+  const { t } = useTranslation();
+  return (
+    <TextLink href={NET_GUIDE} external>
+      {t('admin.live.netTargets.guide')}
+    </TextLink>
   );
 }

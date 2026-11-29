@@ -3433,7 +3433,7 @@
       "netTargets": {
         "step": "2a · Pevné cíle v domácí síti",
         "panel": "Cíle v domácí síti",
-        "intro": "Neexistuje žádný přepínač pro celou domácí síť. Zadejte cíle tohoto zdroje jednotlivě, u každého adresu a port, například 192.168.1.20 a 9981 nebo multicastovou skupinu 239.10.0.1 a 5000. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
+        "intro": "Povolte jednotlivě každé zařízení v domácí síti, které tento zdroj smí oslovit: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 9981 nebo multicastovou skupinu 239.10.0.1 a 5000. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
         "none": "Žádné cíle v domácí síti.",
         "label": "Pevné cíle v domácí síti",
         "fromHostname": "z názvu {{hostname}}",
@@ -3453,9 +3453,9 @@
         "network": "Síť",
         "networkHelp": "Nejvýše 16 adres: /28 u IPv4, /124 u IPv6, například 192.168.1.16/28. Nikdy s bránou.",
         "portLabel": "Port",
-        "portHelp": "Jeden port; u UDP, RTP a multicastu port, na kterém Slouchcat naslouchá.",
+        "portHelp": "Jeden port; u UDP, RTP a multicastu port, na kterém Slouchcat naslouchá, od 1024.",
         "portRange": "Port nebo rozsah",
-        "portRangeHelp": "Nejvýše 16 portů, například 5000-5015.",
+        "portRangeHelp": "Nejvýše 16 portů, například 5000-5015; u UDP a RTP od 1024.",
         "check": "Zkontrolovat",
         "toWide": "Síť místo adresy…",
         "toSingle": "Jedna adresa místo sítě",
@@ -3499,15 +3499,14 @@
         "v3Udp": "Zdroj UDP nebo multicast důvěřuje každému zařízení v této síti. Zařízení v domácí síti může podvrhnout obraz a zvuk tohoto kanálu; uvidí to i profily s věkovým omezením a nahraje se to. Doporučuje se samostatná síť (VLAN) pro multicast.",
         "v3Provider": "Poskytovatel tohoto seznamu může přes položky seznamu oslovit povolené cíle, aniž byste cokoli udělali.",
         "unconfirmed": "Potvrďte nové cíle. Bez potvrzení je Slouchcat neuloží.",
-        "never": "Nikdy nelze povolit: loopback, 0.0.0.0/8, link-local (včetně adres metadat), vlastní adresy kontejneru a sítě jeho rozhraní, v síťovém režimu „host“ adresy hostitele a síť s bránou. Každé povolení a každé odvolání je zapsáno v protokolu správy.",
         "interface": "Rozhraní pro UDP, RTP a multicast",
         "interfaceNone": "žádné nevybráno",
         "noMulticast": "bez multicastu",
         "interfaceGone": "{{name}} (už neexistuje)",
         "interfaceHelp": "Slouchcat naslouchá jen na adrese tohoto rozhraní, nikdy na všech, a nic tam neodesílá.",
         "multicastMissing": "Pravděpodobně chybí síť pro multicast. Viz návod k instalaci.",
-        "hostMode": "Síťový režim „host“",
-        "hostModeBody": "Slouchcat sdílí síť hostitele. Loopback a adresy hostitele jsou pro server otevřené; jako pevné cíle je nikdy nelze povolit.",
+        "hostMode": "Síťový režim „host“: dopady na bezpečnost",
+        "hostModeBody": "Slouchcat sdílí síť hostitele. Server pak dosáhne na služby, které tam naslouchají jen na 127.0.0.1, i na adresy hostitele; jako pevné cíle je Slouchcat nikdy nepovolí. Chraňte takové služby přihlášením, zkontrolujte SLOUCHCAT_TRUSTED_PROXIES a kde to jde, dejte kontejneru místo „host“ vlastní síť.",
         "mode": {
           "bridge": "Síťový režim bridge",
           "host": "Síťový režim „host“",
@@ -3576,7 +3575,10 @@
         "outsideEntries_one": "{{number}} kanál",
         "outsideEntries_few": "{{number}} kanály",
         "outsideEntries_many": "{{number}} kanálu",
-        "outsideEntries_other": "{{number}} kanálů"
+        "outsideEntries_other": "{{number}} kanálů",
+        "udpTitle": "Zařízení v domácí síti může tento kanál podvrhnout",
+        "multicastMissingBody": "Pro multicast potřebuje kontejner síť hostitele (doplňkový soubor compose.live-hostnet.yaml) nebo vlastní síť. Návod k instalaci ukazuje obojí.",
+        "guide": "Návod k instalaci: živé TV z domácí sítě"
       }
     },
     "editor": {

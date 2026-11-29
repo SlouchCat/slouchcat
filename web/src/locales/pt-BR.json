@@ -3321,7 +3321,7 @@
       "netTargets": {
         "step": "2a · Destinos fixos na rede local",
         "panel": "Destinos na rede local",
-        "intro": "Não há um interruptor para a rede local inteira. Informe os destinos desta fonte um a um, cada um com um endereço e uma porta, por exemplo 192.168.1.20 e 9981 ou o grupo multicast 239.10.0.1 e 5000. Ao verificar, o Slouchcat resolve um nome de host e salva os endereços encontrados.",
+        "intro": "Permita um a um cada dispositivo da rede local que esta fonte pode acessar: para cada destino, um endereço e uma porta, por exemplo 192.168.1.20 e 9981 ou o grupo multicast 239.10.0.1 e 5000. Ao verificar, o Slouchcat resolve um nome de host e salva os endereços encontrados.",
         "none": "Nenhum destino na rede local.",
         "label": "Destinos fixos na rede local",
         "fromHostname": "de {{hostname}}",
@@ -3341,9 +3341,9 @@
         "network": "Rede",
         "networkHelp": "No máximo 16 endereços: /28 em IPv4, /124 em IPv6, por exemplo 192.168.1.16/28. Nunca com um gateway.",
         "portLabel": "Porta",
-        "portHelp": "Uma porta; em UDP, RTP e multicast, a porta em que o Slouchcat escuta.",
+        "portHelp": "Uma porta; em UDP, RTP e multicast, a porta em que o Slouchcat escuta, a partir de 1024.",
         "portRange": "Porta ou intervalo",
-        "portRangeHelp": "No máximo 16 portas, por exemplo 5000-5015.",
+        "portRangeHelp": "No máximo 16 portas, por exemplo 5000-5015; em UDP e RTP, a partir de 1024.",
         "check": "Verificar",
         "toWide": "Rede em vez de endereço…",
         "toSingle": "Endereço único em vez de rede",
@@ -3382,15 +3382,14 @@
         "v3Udp": "Uma fonte UDP ou multicast confia em qualquer dispositivo desta rede. Um dispositivo na rede local pode falsificar a imagem e o som deste canal; perfis com limite de idade também veem isso, e o conteúdo é gravado. Recomenda-se uma rede separada (VLAN) para multicast.",
         "v3Provider": "O provedor desta lista pode acessar os destinos permitidos por meio das entradas da lista, sem que você faça nada.",
         "unconfirmed": "Confirme os novos destinos. Sem a confirmação, o Slouchcat não os salva.",
-        "never": "Nunca permitidos: loopback, 0.0.0.0/8, link-local (incluindo os endereços de metadados), os endereços do próprio contêiner e as redes das interfaces dele, no modo de rede “host” os endereços do host, e uma rede com gateway. Toda permissão e toda revogação ficam no registro da administração.",
         "interface": "Interface para UDP, RTP e multicast",
         "interfaceNone": "nenhuma escolhida",
         "noMulticast": "sem multicast",
         "interfaceGone": "{{name}} (não existe mais)",
         "interfaceHelp": "O Slouchcat escuta apenas no endereço desta interface, nunca em todas, e não envia nada por ela.",
         "multicastMissing": "Provavelmente falta a rede para multicast. Consulte o guia de instalação.",
-        "hostMode": "Modo de rede “host”",
-        "hostModeBody": "O Slouchcat compartilha a rede do host. O loopback e os endereços do host ficam abertos para o servidor; eles nunca podem ser permitidos como destinos fixos.",
+        "hostMode": "Modo de rede “host”: consequências para a segurança",
+        "hostModeBody": "O Slouchcat compartilha a rede do host. O servidor passa a acessar os serviços que lá escutam apenas em 127.0.0.1 e os endereços do host; o Slouchcat nunca os permite como destinos fixos. Proteja esses serviços com login, verifique SLOUCHCAT_TRUSTED_PROXIES e, sempre que possível, dê ao contêiner uma rede própria em vez de “host”.",
         "mode": {
           "bridge": "Modo de rede bridge",
           "host": "Modo de rede “host”",
@@ -3453,7 +3452,10 @@
         "outsideLabel": "Redes e portas fora das permitidas",
         "outsideEntries_one": "{{number}} canal",
         "outsideEntries_many": "{{number}} de canais",
-        "outsideEntries_other": "{{number}} canais"
+        "outsideEntries_other": "{{number}} canais",
+        "udpTitle": "Um dispositivo na rede local pode falsificar este canal",
+        "multicastMissingBody": "Para multicast, o contêiner precisa da rede do host (arquivo adicional compose.live-hostnet.yaml) ou de uma rede própria. O guia de instalação mostra as duas opções.",
+        "guide": "Guia de instalação: TV ao vivo da rede local"
       }
     },
     "editor": {

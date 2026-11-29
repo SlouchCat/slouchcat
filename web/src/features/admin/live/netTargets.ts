@@ -15,6 +15,10 @@ export const TARGETS_ID = 'heimnetz';
 /** «Quelle ändern» with «Ziele im Heimnetz» open («Diese Ziele freigeben», 12 4.5). */
 export const targetsHref = (sourceId: number) => `${paths.adminLiveSource(sourceId)}#${TARGETS_ID}`;
 
+/** The installation guide on the home network: the compose files and the consequences of «host». */
+export const NET_GUIDE =
+  'https://github.com/SlouchCat/slouchcat/blob/main/docs/INSTALLATION.md#live-tv-aus-dem-heimnetz-ab-1470-freiwillig';
+
 /** At most 16 fixed targets per source, a network of 16 addresses, a range of 16 ports (12 4.5). */
 export const MAX_TARGETS = 16;
 export const MAX_SPAN = 16;
@@ -236,6 +240,15 @@ function fieldError(field: string, code: string): ErrorKey | { refused: string }
   if (own && part === 'id') return 'staleTarget';
   if (part === 'prefixLength' || part === 'portFrom' || part === 'portTo')
     return code === 'too_wide' ? 'tooWide' : 'invalidTarget';
+  return undefined;
+}
+
+/** The field of the adder a failed resolution belongs to: the target or the port. */
+export function netTargetField(error: unknown): 'host' | 'port' | undefined {
+  if (!isApiError(error) || error.code !== 'validation_failed') return undefined;
+  const field = error.problem?.errors?.[0]?.field;
+  if (field === 'host' || field === 'prefixLength') return 'host';
+  if (field === 'portFrom' || field === 'portTo') return 'port';
   return undefined;
 }
 

@@ -3433,7 +3433,7 @@
       "netTargets": {
         "step": "2a · Stałe cele w sieci domowej",
         "panel": "Cele w sieci domowej",
-        "intro": "Nie ma przełącznika dla całej sieci domowej. Wpisz cele tego źródła pojedynczo, dla każdego adres i port, na przykład 192.168.1.20 i 9981 albo grupę multicast 239.10.0.1 i 5000. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania i zapisuje znalezione adresy.",
+        "intro": "Zezwól pojedynczo na każde urządzenie w sieci domowej, z którym to źródło może się łączyć: dla każdego celu adres i port, na przykład 192.168.1.20 i 9981 albo grupę multicast 239.10.0.1 i 5000. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania i zapisuje znalezione adresy.",
         "none": "Brak celów w sieci domowej.",
         "label": "Stałe cele w sieci domowej",
         "fromHostname": "z nazwy {{hostname}}",
@@ -3453,9 +3453,9 @@
         "network": "Sieć",
         "networkHelp": "Najwyżej 16 adresów: /28 dla IPv4, /124 dla IPv6, na przykład 192.168.1.16/28. Nigdy z bramą.",
         "portLabel": "Port",
-        "portHelp": "Jeden port; dla UDP, RTP i multicastu port, na którym Slouchcat nasłuchuje.",
+        "portHelp": "Jeden port; dla UDP, RTP i multicastu port, na którym Slouchcat nasłuchuje, od 1024.",
         "portRange": "Port lub zakres",
-        "portRangeHelp": "Najwyżej 16 portów, na przykład 5000-5015.",
+        "portRangeHelp": "Najwyżej 16 portów, na przykład 5000-5015; dla UDP i RTP od 1024.",
         "check": "Sprawdź",
         "toWide": "Sieć zamiast adresu…",
         "toSingle": "Pojedynczy adres zamiast sieci",
@@ -3499,15 +3499,14 @@
         "v3Udp": "Źródło UDP lub multicast ufa każdemu urządzeniu w tej sieci. Urządzenie w sieci domowej może podrobić obraz i dźwięk tego kanału; widzą to także profile z ograniczeniem wiekowym, a materiał jest nagrywany. Zalecana jest osobna sieć (VLAN) dla multicastu.",
         "v3Provider": "Dostawca tej listy może łączyć się z dozwolonymi celami przez pozycje listy, bez żadnego działania z Twojej strony.",
         "unconfirmed": "Potwierdź nowe cele. Bez potwierdzenia Slouchcat ich nie zapisze.",
-        "never": "Nigdy niedozwolone: loopback, 0.0.0.0/8, link-local (w tym adresy metadanych), własne adresy kontenera i sieci jego interfejsów, w trybie sieci „host” adresy hosta oraz sieć z bramą. Każde zezwolenie i każde wycofanie trafia do dziennika administracji.",
         "interface": "Interfejs dla UDP, RTP i multicastu",
         "interfaceNone": "nie wybrano",
         "noMulticast": "bez multicastu",
         "interfaceGone": "{{name}} (już nie istnieje)",
         "interfaceHelp": "Slouchcat nasłuchuje tylko na adresie tego interfejsu, nigdy na wszystkich, i nic przez niego nie wysyła.",
         "multicastMissing": "Prawdopodobnie brakuje sieci dla multicastu. Zobacz instrukcję instalacji.",
-        "hostMode": "Tryb sieci „host”",
-        "hostModeBody": "Slouchcat współdzieli sieć hosta. Loopback i adresy hosta są otwarte dla serwera; nigdy nie można na nie zezwolić jako na stałe cele.",
+        "hostMode": "Tryb sieci „host”: skutki dla bezpieczeństwa",
+        "hostModeBody": "Slouchcat współdzieli sieć hosta. Serwer ma wtedy dostęp do usług, które nasłuchują tam tylko na 127.0.0.1, oraz do adresów hosta; Slouchcat nigdy nie zezwala na nie jako na stałe cele. Zabezpiecz takie usługi logowaniem, sprawdź SLOUCHCAT_TRUSTED_PROXIES i tam, gdzie to możliwe, daj kontenerowi własną sieć zamiast „host”.",
         "mode": {
           "bridge": "Tryb sieci bridge",
           "host": "Tryb sieci „host”",
@@ -3576,7 +3575,10 @@
         "outsideEntries_one": "{{number}} kanał",
         "outsideEntries_few": "{{number}} kanały",
         "outsideEntries_many": "{{number}} kanałów",
-        "outsideEntries_other": "{{number}} kanału"
+        "outsideEntries_other": "{{number}} kanału",
+        "udpTitle": "Urządzenie w sieci domowej może podrobić ten kanał",
+        "multicastMissingBody": "Dla multicastu kontener potrzebuje sieci hosta (dodatkowy plik compose.live-hostnet.yaml) albo własnej sieci. Instrukcja instalacji opisuje oba warianty.",
+        "guide": "Instrukcja instalacji: telewizja na żywo z sieci domowej"
       }
     },
     "editor": {

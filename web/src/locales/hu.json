@@ -3209,7 +3209,7 @@
       "netTargets": {
         "step": "2a · Rögzített célok az otthoni hálózatban",
         "panel": "Célok az otthoni hálózatban",
-        "intro": "Nincs olyan kapcsoló, amely a teljes otthoni hálózatot megnyitná. Adja meg ennek a forrásnak a céljait egyenként, mindegyiket egy címmel és egy porttal, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicast-csoport és 5000. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és a talált címeket tárolja.",
+        "intro": "Egyenként engedélyezze az otthoni hálózat minden olyan eszközét, amelyet ez a forrás elérhet: célonként egy címet és egy portot, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicast-csoport és 5000. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és a talált címeket tárolja.",
         "none": "Nincsenek célok az otthoni hálózatban.",
         "label": "Rögzített célok az otthoni hálózatban",
         "fromHostname": "feloldva innen: {{hostname}}",
@@ -3229,9 +3229,9 @@
         "network": "Hálózat",
         "networkHelp": "Legfeljebb 16 cím: IPv4 esetén /28, IPv6 esetén /124, például 192.168.1.16/28. Átjáróval soha.",
         "portLabel": "Port",
-        "portHelp": "Egy port; UDP, RTP és multicast esetén az a port, amelyen a Slouchcat figyel.",
+        "portHelp": "Egy port; UDP, RTP és multicast esetén az a port, amelyen a Slouchcat figyel, 1024-től.",
         "portRange": "Port vagy tartomány",
-        "portRangeHelp": "Legfeljebb 16 port, például 5000-5015.",
+        "portRangeHelp": "Legfeljebb 16 port, például 5000-5015; UDP és RTP esetén 1024-től.",
         "check": "Ellenőrzés",
         "toWide": "Hálózat cím helyett…",
         "toSingle": "Egyetlen cím hálózat helyett",
@@ -3265,15 +3265,14 @@
         "v3Udp": "Egy UDP- vagy multicastforrás e hálózat minden eszközében megbízik. Az otthoni hálózat egy eszköze meghamisíthatja ennek a csatornának a képét és hangját; ezt a korhatáros profilok is látják, és felvétel is készül róla. Multicasthoz külön hálózat (VLAN) ajánlott.",
         "v3Provider": "A lista szolgáltatója a lista bejegyzésein keresztül elérheti az engedélyezett célokat anélkül, hogy Ön bármit tenne.",
         "unconfirmed": "Erősítse meg az új célokat. Megerősítés nélkül a Slouchcat nem menti őket.",
-        "never": "Soha nem engedélyezhető: a loopback, a 0.0.0.0/8, a link-local (benne a metaadat-címek), a konténer saját címei és interfészeinek hálózatai, „host” hálózati módban a gazdagép címei, valamint az átjárót tartalmazó hálózat. Minden engedélyezés és minden visszavonás szerepel az adminisztráció naplójában.",
         "interface": "Interfész UDP-hez, RTP-hez és multicasthoz",
         "interfaceNone": "nincs kiválasztva",
         "noMulticast": "multicast nélkül",
         "interfaceGone": "{{name}} (már nem létezik)",
         "interfaceHelp": "A Slouchcat csak ennek az interfésznek a címén figyel, soha nem az összesen, és oda semmit sem küld.",
         "multicastMissing": "Valószínűleg hiányzik a multicasthoz szükséges hálózat. Lásd a telepítési útmutatót.",
-        "hostMode": "Hálózati mód: „host”",
-        "hostModeBody": "A Slouchcat a gazdagép hálózatát használja. A loopback és a gazdagép címei nyitottak a szerver számára; rögzített célként soha nem engedélyezhetők.",
+        "hostMode": "Hálózati mód: „host” – biztonsági következmények",
+        "hostModeBody": "A Slouchcat a gazdagép hálózatát használja. A szerver ekkor eléri azokat a szolgáltatásokat, amelyek ott csak a 127.0.0.1 címen figyelnek, valamint a gazdagép címeit; ezeket a Slouchcat rögzített célként soha nem engedélyezi. Védje az ilyen szolgáltatásokat bejelentkezéssel, ellenőrizze a SLOUCHCAT_TRUSTED_PROXIES beállítást, és ahol lehet, adjon a konténernek saját hálózatot a „host” helyett.",
         "mode": {
           "bridge": "Hálózati mód: bridge",
           "host": "Hálózati mód: „host”",
@@ -3330,7 +3329,10 @@
         "outside_other": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutat. A Slouchcat soha nem kapcsolódik hozzájuk.",
         "outsideLabel": "Hálózatok és portok az engedélyezetteken kívül",
         "outsideEntries_one": "{{number}} csatorna",
-        "outsideEntries_other": "{{number}} csatorna"
+        "outsideEntries_other": "{{number}} csatorna",
+        "udpTitle": "Az otthoni hálózat egy eszköze meghamisíthatja ezt a csatornát",
+        "multicastMissingBody": "Multicasthoz a konténernek a gazdagép hálózatára (compose.live-hostnet.yaml kiegészítő fájl) vagy saját hálózatra van szüksége. A telepítési útmutató mindkettőt bemutatja.",
+        "guide": "Telepítési útmutató: élő TV az otthoni hálózatból"
       }
     },
     "editor": {
