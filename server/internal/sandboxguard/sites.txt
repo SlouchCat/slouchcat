@@ -150,6 +150,7 @@ file  internal/transcode  *  inside  ffmpeg work directories below the cache (se
 file  internal/offline  (*Service).fetchSource  inside  fetches an enclosure (fetch.Fetch) below the offline downloads directory it opens (s.root(), below the cache root)
 file  internal/offline  *  inside  the offline packages below the cache root (copies, trickplay copies, fetched enclosures, removal of evicted packages)
 file  internal/radio  *  inside  radio buffers in the radio directory and logos and covers below <cache>/images/radio
+file  internal/live/catalog  *  inside  live TV catalogue below <cache>/live only: uploaded lists, the fetched list of a source (source-<id>.bin), previews and channel logos; never a media folder, fetches are GET only (concept 28)
 file  internal/updater  WriteJSONOwned  helper  writes a JSON file atomically at the path its caller passes
 file  internal/updater  WriteJSON  helper  writes a JSON file atomically at the path its caller passes (WriteJSONOwned)
 file  internal/updater  (*Recorder).write  inside  writes server.json into the folder shared with the updater companion (the recorder's own path, paper 8.2)

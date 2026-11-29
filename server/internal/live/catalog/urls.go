@@ -142,11 +142,43 @@ func parseStreamURL(raw string) (parsedURL, string) {
 // localhost. A name that resolves to such an address is caught by the dial control.
 func LocalHost(host string) bool {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
-	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") || numericHost(h) {
 		return true
 	}
 	ip, err := netip.ParseAddr(h)
 	return err == nil && netguard.Local(ip)
+}
+
+// numericHost reports a host name some resolvers read as an IPv4 address in another notation
+// (2130706433, 0x7f000001, 0177.0.0.1, 127.1): the guard would see an address the name does not
+// show. Refused like a local target, as in live/ingest (security 4.3).
+func numericHost(host string) bool {
+	if host == "" || strings.Contains(host, ":") {
+		return false
+	}
+	if _, err := netip.ParseAddr(host); err == nil {
+		return false // a canonical address, checked by the guard
+	}
+	parts := strings.Split(strings.TrimSuffix(host, "."), ".")
+	if len(parts) > 4 {
+		return false
+	}
+	for _, p := range parts {
+		lp := strings.ToLower(p)
+		switch {
+		case p == "":
+			return false
+		case strings.HasPrefix(lp, "0x"):
+			if _, err := strconv.ParseUint(lp[2:], 16, 64); err != nil && lp != "0x" {
+				return false
+			}
+		default:
+			if _, err := strconv.ParseUint(p, 10, 64); err != nil {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // splitCredentials removes user:password@ from an address (04 10.5, 12 5.2): Go would otherwise

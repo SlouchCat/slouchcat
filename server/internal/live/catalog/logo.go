@@ -1,0 +1,245 @@
+package catalog
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"image"
+	"image/draw"
+	_ "image/gif" // logo decoders: GIF, JPEG and PNG, in Go before anything else (SM-13)
+	_ "image/jpeg"
+	"image/png"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Channel logos (LTV-006.07, SM-13, AK-L-056, AK-L-242): only the server fetches them, from public
+// addresses, without credentials, at most 10 MiB and 50 megapixels; the Go decoders read the
+// image completely, and only a re-encoded PNG lands in <cache>/live/logos/<channel>/, in the
+// widths 96, 256 and 512. A broken image never reaches FFmpeg. WebP derivatives would need the
+// contained image FFmpeg of transcode (P7) and are not made here.
+
+const (
+	maxLogoBytes  = 10 << 20
+	maxLogoPixels = 50_000_000
+	logoTimeout   = 20 * time.Second
+	logoBatch     = 50
+	logoPace      = 100 * time.Millisecond // between two logos of one host
+)
+
+// LogoSizes are the stored widths.
+var LogoSizes = []int{96, 256, 512}
+
+// LogoFile returns the stored PNG of a channel logo in width w (one of LogoSizes) for the hash in
+// live_channels.logo_hash; package live serves it (getLiveChannelLogo).
+func (s *Service) LogoFile(channelID int64, hash string, w int) (string, error) {
+	if len(hash) != 16 || !validLogoWidth(w) {
+		return "", errors.New("live catalog: no such logo")
+	}
+	if _, err := hex.DecodeString(hash); err != nil {
+		return "", errors.New("live catalog: no such logo")
+	}
+	return filepath.Join(s.cacheDir, "logos", strconv.FormatInt(channelID, 10), hash+"-w"+strconv.Itoa(w)+".png"), nil
+}
+
+func validLogoWidth(w int) bool {
+	for _, v := range LogoSizes {
+		if v == w {
+			return true
+		}
+	}
+	return false
+}
+
+// handleLogos loads every queued logo, a batch at a time.
+func (s *Service) handleLogos(ctx context.Context, _ *jobs.Job) error {
+	wq := liveq.New(s.db.Write)
+	last := map[string]time.Time{}
+	done := int64(0)
+	for {
+		rows, err := s.read.ListQueuedLiveLogos(ctx, logoBatch)
+		if err != nil {
+			return fmt.Errorf("list live logos: %w", err)
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		total, _ := s.read.CountQueuedLiveLogos(ctx)
+		jobs.Progress(ctx, done, done+total, "")
+		for _, r := range rows {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			raw := s.logoAddress(ctx, r)
+			state, hash := "failed", ""
+			if raw != "" {
+				if u, err := url.Parse(raw); err == nil {
+					if wait := logoPace - time.Since(last[u.Host]); wait > 0 {
+						time.Sleep(wait)
+					}
+					last[u.Host] = time.Now()
+				}
+				if h, err := s.fetchLogo(ctx, r.ID, raw); err == nil {
+					state, hash = "ok", h
+				} else {
+					s.log.Info("live logo not stored", "channel", r.ID, "code", fetchCode(err))
+				}
+			} else if r.LogoMode == "source" {
+				state = "none"
+			}
+			if err := wq.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{ID: r.ID, LogoState: state, LogoHash: nullString(hash),
+				Now: sql.NullInt64{Int64: s.nowMs(), Valid: true}}); err != nil {
+				return fmt.Errorf("store live logo state: %w", err)
+			}
+			done++
+		}
+	}
+}
+
+// logoAddress is the own address of the administrator or the logo of the first source entry.
+func (s *Service) logoAddress(ctx context.Context, r liveq.ListQueuedLiveLogosRow) string {
+	if r.LogoMode == "url" {
+		v, _ := s.open(r.LogoUrlEnc, tableChannel, "logo_url_enc", r.ID)
+		return v
+	}
+	if r.StreamID == 0 {
+		return ""
+	}
+	enc, err := s.read.GetLiveChannelStreamLogo(ctx, r.StreamID)
+	if err != nil {
+		return ""
+	}
+	v, _ := s.open(enc, tableStreams, "logo_url_enc", r.StreamID)
+	return v
+}
+
+// fetchLogo loads, checks and stores one logo and returns its hash.
+func (s *Service) fetchLogo(ctx context.Context, channelID int64, raw string) (string, error) {
+	pu, fault := parseStreamURL(raw)
+	if fault != "" {
+		return "", &FetchError{Code: codeUnsupportedScheme}
+	}
+	if s.local(pu.u.Hostname()) {
+		return "", &FetchError{Code: codeLocalNotAllowed}
+	}
+	ctx, cancel := context.WithTimeout(ctx, logoTimeout)
+	defer cancel()
+	resp, err := s.fetch.Get(ctx, Request{URL: pu.u.String(), Accept: acceptImage, MaxBytes: maxLogoBytes})
+	if err != nil {
+		return "", err
+	}
+	if resp.Body == nil {
+		return "", &FetchError{Code: codeInvalidResponse}
+	}
+	data, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil {
+		return "", err
+	}
+	img, err := decodeLogo(data)
+	if err != nil {
+		return "", err
+	}
+	return s.storeLogo(channelID, img)
+}
+
+// decodeLogo checks the header first (size, format), then decodes the whole image in Go.
+func decodeLogo(data []byte) (image.Image, error) {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, &FetchError{Code: codeInvalidResponse}
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxLogoPixels {
+		return nil, &FetchError{Code: codeTooLarge}
+	}
+	switch format {
+	case "png", "jpeg", "gif":
+	default:
+		return nil, &FetchError{Code: codeInvalidResponse}
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, &FetchError{Code: codeInvalidResponse}
+	}
+	return img, nil
+}
+
+// storeLogo writes the PNG widths and removes older logos of the channel.
+func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
+	src := image.NewNRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
+	draw.Draw(src, src.Bounds(), img, img.Bounds().Min, draw.Src)
+	var full bytes.Buffer
+	if err := png.Encode(&full, scaleBox(src, LogoSizes[len(LogoSizes)-1])); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(full.Bytes())
+	hash := hex.EncodeToString(sum[:8])
+	dir, err := s.cachePath(filepath.Join("logos", strconv.FormatInt(channelID, 10)), "")
+	if err != nil {
+		return "", err
+	}
+	old, _ := os.ReadDir(dir)
+	for _, w := range LogoSizes {
+		var b bytes.Buffer
+		if err := png.Encode(&b, scaleBox(src, w)); err != nil {
+			return "", err
+		}
+		p := filepath.Join(dir, hash+"-w"+strconv.Itoa(w)+".png")
+		if err := os.WriteFile(p+".part", b.Bytes(), 0o600); err != nil {
+			return "", fmt.Errorf("store live logo: %w", err)
+		}
+		if err := os.Rename(p+".part", p); err != nil {
+			return "", fmt.Errorf("store live logo: %w", err)
+		}
+	}
+	for _, e := range old {
+		if len(e.Name()) < 16 || e.Name()[:16] != hash {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+	return hash, nil
+}
+
+// scaleBox shrinks src to fit a square of w pixels by averaging the covered source pixels; it
+// never enlarges.
+func scaleBox(src *image.NRGBA, w int) *image.NRGBA {
+	sw, sh := src.Bounds().Dx(), src.Bounds().Dy()
+	if sw <= w && sh <= w {
+		return src
+	}
+	f := float64(max(sw, sh)) / float64(w)
+	dw, dh := max(1, int(float64(sw)/f+0.5)), max(1, int(float64(sh)/f+0.5))
+	dst := image.NewNRGBA(image.Rect(0, 0, dw, dh))
+	for y := range dh {
+		y0, y1 := y*sh/dh, max((y+1)*sh/dh, y*sh/dh+1)
+		for x := range dw {
+			x0, x1 := x*sw/dw, max((x+1)*sw/dw, x*sw/dw+1)
+			var r, g, b, a, n int
+			for sy := y0; sy < y1; sy++ {
+				row := src.Pix[sy*src.Stride:]
+				for sx := x0; sx < x1; sx++ {
+					p := row[sx*4 : sx*4+4]
+					r += int(p[0])
+					g += int(p[1])
+					b += int(p[2])
+					a += int(p[3])
+					n++
+				}
+			}
+			o := dst.Pix[y*dst.Stride+x*4:]
+			o[0], o[1], o[2], o[3] = uint8(r/n), uint8(g/n), uint8(b/n), uint8(a/n) //nolint:gosec // G115: averages of bytes stay below 256
+		}
+	}
+	return dst
+}

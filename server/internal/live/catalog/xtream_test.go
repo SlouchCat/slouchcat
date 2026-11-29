@@ -66,7 +66,7 @@ func TestXtreamLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := fetchXtream(context.Background(), openFetcher(), a)
+	res, err := fetchXtream(context.Background(), openFetcher(), a, nil, Credentials{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,17 +97,17 @@ func TestXtreamLive(t *testing.T) {
 		"no user_info": {`{"x":1}`, codeInvalidResponse},
 	} {
 		p.login = c.login
-		if _, err := fetchXtream(context.Background(), openFetcher(), a); xtreamCode(err) != c.want {
+		if _, err := fetchXtream(context.Background(), openFetcher(), a, nil, Credentials{}); xtreamCode(err) != c.want {
 			t.Errorf("%s: %v, want %s", name, err, c.want)
 		}
 	}
 	p.login = `{"user_info":{"auth":1}}`
 	p.streams = `[` + strings.Repeat(`[`, 1000) + strings.Repeat(`]`, 1000) + `]`
-	if _, err := fetchXtream(context.Background(), openFetcher(), a); xtreamCode(err) != codeTooDeep {
+	if _, err := fetchXtream(context.Background(), openFetcher(), a, nil, Credentials{}); xtreamCode(err) != codeTooDeep {
 		t.Errorf("deep streams: %v", err)
 	}
 	p.streams = `{"user_info":{"auth":0}}`
-	if _, err := fetchXtream(context.Background(), openFetcher(), a); xtreamCode(err) != codeInvalidResponse {
+	if _, err := fetchXtream(context.Background(), openFetcher(), a, nil, Credentials{}); xtreamCode(err) != codeInvalidResponse {
 		t.Errorf("object instead of array: %v", err)
 	}
 }

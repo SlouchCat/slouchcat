@@ -19,9 +19,10 @@ import (
 )
 
 // Fetching of the catalogue (lists, Xtream answers, logos): GET only, through a dialer that
-// refuses local addresses after DNS resolution (T-5). The default dial control is
-// netguard.RefuseLocal; package live/ingest (P4) brings the stricter filter of E-28-64 and the
-// test build the target sensor, both through FetcherOptions.Control.
+// refuses local addresses and the server's own after DNS resolution (T-5): the default dial
+// control is a netguard.Guard, as in live/ingest; the test build lets the simulator through with
+// netguard.AllowTestTarget. Host names in a numeric notation (2130706433, 0x7f000001, 127.1)
+// are refused before any lookup, on redirects too.
 
 const (
 	maxRedirects      = 5 // 04 14.9, AK-L-051
@@ -98,7 +99,7 @@ func fetchCode(err error) string {
 
 // FetcherOptions configure NewHTTPFetcher.
 type FetcherOptions struct {
-	// Control is the dial control of every connection (nil: netguard.RefuseLocal).
+	// Control is the dial control of every connection (nil: the Control of a netguard.Guard).
 	Control func(network, address string, c syscall.RawConn) error
 	// Refused reports a dial error of Control as a refused target (nil: netguard.ErrRefused).
 	Refused func(error) bool
@@ -122,7 +123,7 @@ type originsKey struct{}
 func NewHTTPFetcher(o FetcherOptions) *HTTPFetcher {
 	control := o.Control
 	if control == nil {
-		control = netguard.RefuseLocal
+		control = netguard.NewGuard().Control
 	}
 	refused := o.Refused
 	if refused == nil {
@@ -162,6 +163,9 @@ func (f *HTTPFetcher) checkRedirect(req *http.Request, via []*http.Request) erro
 	}
 	if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme == "http" {
 		return &FetchError{Code: codeRedirectDowngrade}
+	}
+	if numericHost(req.URL.Hostname()) {
+		return &FetchError{Code: codeLocalNotAllowed}
 	}
 	fc, _ := req.Context().Value(originsKey{}).(fetchContext)
 	f.setHeaders(req, fc)
@@ -203,6 +207,9 @@ func (f *HTTPFetcher) Get(ctx context.Context, r Request) (*Response, error) {
 	u, err := url.Parse(r.URL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, &FetchError{Code: codeUnsupportedScheme}
+	}
+	if numericHost(u.Hostname()) {
+		return nil, &FetchError{Code: codeLocalNotAllowed}
 	}
 	fc := fetchContext{origins: r.Origins, cred: r.Credentials, accept: r.Accept}
 	req, err := http.NewRequestWithContext(context.WithValue(ctx, originsKey{}, fc), http.MethodGet, u.String(), nil)

@@ -1,0 +1,694 @@
+package catalog
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Runs of an import, previews and the job types (07 7.3, 08 3.7, R-2).
+
+const (
+	// JobRefresh imports a source ("Jetzt aktualisieren"; by hand only in stage 1a, R-2).
+	JobRefresh = "livetv.sources.refresh"
+	// JobLogo loads the queued channel logos.
+	JobLogo = "livetv.logo.fetch"
+	// jobGroup is the group «Live-TV» of the job page (contract enum value livetv).
+	jobGroup = jobs.Group("livetv")
+
+	previewTTL     = time.Hour
+	importDeadline = 10 * time.Minute // 12 7.4
+	logoPriority   = 3
+	testInterval   = time.Second
+)
+
+type refreshPayload struct {
+	SourceID int64  `json:"sourceId"`
+	Trigger  string `json:"trigger"`
+}
+
+// RegisterJobs registers the two job types and the cleanup of expired uploads and previews
+// (jobs.prune).
+func (s *Service) RegisterJobs(r *jobs.Registry) {
+	r.Register(jobs.Type{
+		Name: JobRefresh, Group: jobGroup, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerManual,
+		Priority: jobs.ManualPriority, Handler: s.handleRefresh, Run: s.runAllRefresh,
+	})
+	r.Register(jobs.Type{
+		Name: JobLogo, Group: jobGroup, Pool: jobs.PoolDownload, Trigger: jobs.TriggerEvent,
+		Priority: logoPriority, Handler: s.handleLogos,
+	})
+	r.Queue().AddPruneTask(s.Sweep)
+}
+
+func refreshKey(id int64) string { return JobRefresh + ":" + strconv.FormatInt(id, 10) }
+
+// runAllRefresh is "Jetzt ausführen" of the job type: every enabled source with a list.
+func (s *Service) runAllRefresh(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) {
+	rows, err := s.read.ListLiveSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live sources: %w", err)
+	}
+	var ids []int64
+	for _, r := range rows {
+		if r.Enabled == 0 || r.Kind == kindSingle {
+			continue
+		}
+		id, err := s.enqueueRefresh(ctx, q, r.ID, "manual", prio)
+		if err != nil {
+			return ids, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func (s *Service) enqueueRefresh(ctx context.Context, q *jobs.Queue, sourceID int64, trigger string, prio int) (int64, error) {
+	payload, _ := json.Marshal(refreshPayload{SourceID: sourceID, Trigger: trigger})
+	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobRefresh, Priority: prio, IdempotencyKey: refreshKey(sourceID), Payload: payload, MaxAttempts: 1})
+	if err != nil {
+		return 0, fmt.Errorf("enqueue %s: %w", JobRefresh, err)
+	}
+	if _, err := q.RaiseQueuedPriority(ctx, id, prio); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// RefreshSource queues the import of a source (refreshLiveSource) and returns the job id; two
+// calls at once give one run (AK-L-046). model.ErrLiveImportRunning while an import runs.
+func (s *Service) RefreshSource(ctx context.Context, sourceID int64) (int64, error) {
+	if _, err := s.read.GetLiveSource(ctx, sourceID); err != nil {
+		return 0, notFound(err)
+	}
+	return s.queueRefresh(ctx, sourceID, "manual")
+}
+
+func (s *Service) queueRefresh(ctx context.Context, sourceID int64, trigger string) (int64, error) {
+	if s.queue == nil {
+		return 0, errors.New("live catalog: no job queue")
+	}
+	src, err := s.read.GetLiveSource(ctx, sourceID)
+	if err != nil {
+		return 0, notFound(err)
+	}
+	if src.ImportState == "running" {
+		return 0, model.ErrLiveImportRunning
+	}
+	return s.enqueueRefresh(ctx, s.queue, sourceID, trigger, jobs.ManualPriority)
+}
+
+func (s *Service) handleRefresh(ctx context.Context, j *jobs.Job) error {
+	var p refreshPayload
+	if err := json.Unmarshal(j.Payload, &p); err != nil || p.SourceID == 0 {
+		return fmt.Errorf("%s: bad payload", JobRefresh)
+	}
+	if p.Trigger == "" {
+		p.Trigger = "manual"
+	}
+	_, err := s.RunImport(ctx, p.SourceID, p.Trigger)
+	if errors.Is(err, model.ErrNotFound) || errors.Is(err, model.ErrLiveImportRunning) {
+		jobs.Skip(ctx)
+		return nil
+	}
+	return err
+}
+
+// listSpec says where a list comes from.
+type listSpec struct {
+	kind        string
+	url         string
+	user, pass  string
+	cred        Credentials
+	origins     []string
+	file        string // a stored list (m3u_file, an upload)
+	keep        string // where a fetched list is kept (source-<id>.bin), "" = not kept
+	etag, lastM string
+	sha         string // checksum of the last list read
+}
+
+// listRead is a read list. unchanged: 304 or the same checksum, nothing to compare.
+type listRead struct {
+	list       *List
+	base       string // Xtream server (scheme, host, port, path) for the fingerprints
+	hostMis    bool
+	categories int
+	unchanged  bool
+	etag, lm   string
+	sha        string
+}
+
+func (lr *listRead) account() *xtreamAccount {
+	if lr.base == "" {
+		return nil
+	}
+	u, err := url.Parse(lr.base)
+	if err != nil {
+		return nil
+	}
+	return &xtreamAccount{base: u}
+}
+
+// readList fetches or opens a list and parses it; nothing is written to the database.
+func (s *Service) readList(ctx context.Context, sp listSpec) (*listRead, error) {
+	switch sp.kind {
+	case kindXtream:
+		a, err := newXtreamAccount(sp.url, sp.user, sp.pass)
+		if err != nil {
+			return nil, err
+		}
+		res, err := fetchXtream(ctx, s.fetch, a, sp.origins, sp.cred)
+		if err != nil {
+			return nil, err
+		}
+		return &listRead{list: res.list, base: a.base.String(), hostMis: res.hostMismatch, categories: res.categories}, nil
+	case kindFile:
+		f, err := os.Open(sp.file)
+		if err != nil {
+			return nil, &FetchError{Code: codeFileMissing}
+		}
+		defer func() { _ = f.Close() }()
+		h := sha256.New()
+		l, err := ParseM3U(io.TeeReader(f, h))
+		if err != nil {
+			return nil, err
+		}
+		return &listRead{list: l, sha: hex.EncodeToString(h.Sum(nil))}, nil
+	case kindURL:
+		return s.fetchList(ctx, sp)
+	}
+	return nil, &FetchError{Code: codeNotAPlaylist}
+}
+
+func (s *Service) fetchList(ctx context.Context, sp listSpec) (*listRead, error) {
+	resp, err := s.fetch.Get(ctx, Request{URL: sp.url, Origins: sp.origins, Credentials: sp.cred,
+		ETag: sp.etag, LastModified: sp.lastM, Accept: acceptList, MaxBytes: maxListBytes})
+	if err != nil {
+		return nil, err
+	}
+	if resp.NotModified {
+		return &listRead{unchanged: true, etag: resp.ETag, lm: resp.LastModified, sha: sp.sha}, nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	out := &listRead{etag: resp.ETag, lm: resp.LastModified}
+	h := sha256.New()
+	if sp.keep == "" {
+		l, err := ParseM3U(io.TeeReader(resp.Body, h))
+		if err != nil {
+			return nil, err
+		}
+		out.list, out.sha = l, hex.EncodeToString(h.Sum(nil))
+		if sp.sha != "" && sp.sha == out.sha {
+			out.unchanged = true
+		}
+		return out, nil
+	}
+	// The clipboard of 07 7.3 step 1: .part, then renamed.
+	part := sp.keep + ".part"
+	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // G304: below <cache>/live
+	if err != nil {
+		return nil, fmt.Errorf("live list clipboard: %w", err)
+	}
+	_, err = io.Copy(f, io.TeeReader(resp.Body, h))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(part)
+		return nil, err
+	}
+	out.sha = hex.EncodeToString(h.Sum(nil))
+	if sp.sha != "" && sp.sha == out.sha {
+		_ = os.Remove(part)
+		out.unchanged = true
+		return out, nil
+	}
+	if err := os.Rename(part, sp.keep); err != nil {
+		return nil, fmt.Errorf("live list clipboard: %w", err)
+	}
+	rf, err := os.Open(sp.keep)
+	if err != nil {
+		return nil, fmt.Errorf("live list clipboard: %w", err)
+	}
+	defer func() { _ = rf.Close() }()
+	if out.list, err = ParseM3U(rf); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *Service) specOf(r *sourceRow) (listSpec, error) {
+	sp := listSpec{kind: r.Kind, url: r.url, user: r.user, pass: r.pass, cred: r.credentials(), origins: r.originList(),
+		etag: r.Etag.String, lastM: r.LastModified.String, sha: r.ContentSha256.String}
+	if r.Kind == kindFile || (r.Kind == kindURL && s.cacheDir != "") {
+		p, err := s.cachePath("sources", sourceFile(r.ID))
+		if err != nil {
+			return sp, err
+		}
+		if r.Kind == kindFile {
+			sp.file = p
+		} else {
+			sp.keep = p
+		}
+	}
+	return sp, nil
+}
+
+func (s *Service) setProgress(id int64, done, total int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if total == 0 {
+		delete(s.progress, id)
+		return
+	}
+	s.progress[id] = model.LiveProgress{Done: done, Total: total}
+}
+
+// RunImport imports source sourceID now (the handler of JobRefresh) and returns the id of the
+// run. A failed fetch or parse ends the run as failed with a stable code and changes no channel
+// (LTV-018.20, AK-L-021); only ErrNotFound, ErrLiveImportRunning and database errors are errors.
+func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, importDeadline)
+	defer cancel()
+	run, src, err := s.startRun(ctx, sourceID, trigger)
+	if err != nil {
+		return 0, err
+	}
+	defer s.setProgress(sourceID, 0, 0)
+	fail := func(cause error) (int64, error) {
+		code, line := fetchCode(cause), 0
+		var pe *ParseError
+		if errors.As(cause, &pe) {
+			line = pe.Line
+		}
+		return run.id, s.failRun(context.WithoutCancel(ctx), run, code, line, nil)
+	}
+	if src.missing {
+		return fail(&FetchError{Code: codeAccessMissing})
+	}
+	if src.Kind == kindSingle {
+		return run.id, s.endUnchanged(ctx, run, nil, nil)
+	}
+	sp, err := s.specOf(src)
+	if err != nil {
+		return 0, err
+	}
+	lr, err := s.readList(ctx, sp)
+	if err != nil {
+		return fail(err)
+	}
+	validators := &liveq.SetLiveSourceValidatorsParams{ID: sourceID, Etag: nullString(lr.etag), LastModified: nullString(lr.lm), ContentSha256: nullString(lr.sha)}
+	if lr.unchanged {
+		return run.id, s.endUnchanged(ctx, run, nil, validators)
+	}
+	s.setProgress(sourceID, 0, len(lr.list.Entries))
+	jobs.Progress(ctx, 0, int64(len(lr.list.Entries)), "")
+	ex, locks, favs, err := s.readState(ctx, sourceID)
+	if err != nil {
+		return 0, err
+	}
+	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
+	pl.hostMis = lr.hostMis
+	if pl.incomplete() {
+		return run.id, s.failRun(ctx, run, codeListIncomplete, 0, pl)
+	}
+	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, validators); err != nil {
+		if ctx.Err() != nil {
+			return fail(ctx.Err())
+		}
+		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
+	}
+	s.setProgress(sourceID, len(lr.list.Entries), len(lr.list.Entries))
+	jobs.Progress(ctx, int64(len(lr.list.Entries)), int64(len(lr.list.Entries)), "")
+	s.afterApply(ctx)
+	return run.id, nil
+}
+
+// startRun marks the source running (a conditional update: one run at a time) and records the
+// run.
+func (s *Service) startRun(ctx context.Context, sourceID int64, trigger string) (importRun, *sourceRow, error) {
+	wq := liveq.New(s.db.Write)
+	n, err := wq.StartLiveSourceImport(ctx, sourceID)
+	if err != nil {
+		return importRun{}, nil, fmt.Errorf("start live import: %w", err)
+	}
+	if n == 0 {
+		if _, err := s.read.GetLiveSource(ctx, sourceID); err != nil {
+			return importRun{}, nil, notFound(err)
+		}
+		return importRun{}, nil, model.ErrLiveImportRunning
+	}
+	src, err := s.loadSource(ctx, s.read, sourceID)
+	if err == nil {
+		var id int64
+		id, err = wq.InsertLiveSourceImport(ctx, liveq.InsertLiveSourceImportParams{SourceID: nullInt(sourceID), Trigger: trigger, Now: s.nowMs(), Outcome: "running"})
+		if err == nil {
+			return importRun{id: id, sourceID: sourceID, outcome: "ok"}, src, nil
+		}
+	}
+	_ = wq.FinishLiveSourceImport(context.WithoutCancel(ctx), liveq.FinishLiveSourceImportParams{ID: sourceID, State: "failed", Error: nullString(codeInterrupted), Now: sql.NullInt64{Int64: s.nowMs(), Valid: true}})
+	return importRun{}, nil, err
+}
+
+func (s *Service) failRun(ctx context.Context, run importRun, code string, line int, pl *plan) error {
+	run.outcome = "failed"
+	return s.inTx(ctx, func(q *liveq.Queries) error {
+		if err := s.writeRun(ctx, q, run, pl, code, line); err != nil {
+			return err
+		}
+		return s.finishSource(ctx, q, run.sourceID, "failed", code)
+	})
+}
+
+func (s *Service) endUnchanged(ctx context.Context, run importRun, pl *plan, v *liveq.SetLiveSourceValidatorsParams) error {
+	run.outcome = "unchanged"
+	return s.inTx(ctx, func(q *liveq.Queries) error {
+		if err := s.writeRun(ctx, q, run, pl, "", 0); err != nil {
+			return err
+		}
+		if v != nil {
+			if err := q.SetLiveSourceValidators(ctx, *v); err != nil {
+				return err
+			}
+		}
+		return s.finishSource(ctx, q, run.sourceID, "unchanged", "")
+	})
+}
+
+// afterApply queues the logo job when logos wait.
+func (s *Service) afterApply(ctx context.Context) {
+	if s.queue == nil {
+		return
+	}
+	n, err := s.read.CountQueuedLiveLogos(ctx)
+	if err != nil || n == 0 {
+		return
+	}
+	if _, err := s.queue.Enqueue(ctx, jobs.NewJob{Type: JobLogo, Priority: logoPriority, IdempotencyKey: JobLogo}); err != nil {
+		s.log.Warn("queue live logos", "err", err)
+	}
+}
+
+// previewData is the content of a preview run, kept 1 hour below <cache>/live/previews (07 3.2).
+type previewData struct {
+	Kind       string `json:"kind"`
+	Base       string `json:"base,omitempty"`
+	HostMis    bool   `json:"hostMismatch,omitempty"`
+	Categories int    `json:"categories,omitempty"`
+	List       *List  `json:"list"`
+}
+
+// TestSource fetches a new or stored source once and changes no channel (testLiveSource, S-2):
+// a list gives a preview run with its items (S-3), a single stream is probed (Prober).
+func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSourceWrite) (model.LiveSourceTest, error) {
+	if err := s.testSlot(); err != nil {
+		return model.LiveSourceTest{}, err
+	}
+	defer s.testDone()
+	var cur *sourceRow
+	if sourceID != 0 {
+		var err error
+		if cur, err = s.loadSource(ctx, s.read, sourceID); err != nil {
+			return model.LiveSourceTest{}, err
+		}
+	}
+	if cur == nil && w.Name == nil {
+		name := "test"
+		w.Name = &name
+	}
+	if w.URL != nil {
+		// A local address is never fetched (no oracle, 12 4.5): the answer says so at once.
+		if u, code := s.checkSourceURL(*w.URL, deref(w.Kind, kindURL)); u == nil && code == codeLocalNotAllowed {
+			return model.LiveSourceTest{Result: "error", Error: codeLocalNotAllowed}, nil
+		}
+	}
+	in, err := s.resolveWrite(ctx, w, cur)
+	if err != nil {
+		return model.LiveSourceTest{}, err
+	}
+	if in.kind == kindSingle {
+		if s.prober == nil {
+			return model.LiveSourceTest{}, ErrProbeUnavailable
+		}
+		t := Target{SourceID: sourceID, SourceKind: kindSingle, URL: secretURL(in.urlString()), Site: site(in.url),
+			Origins: []string{in.defaultOrigin()}, Credentials: inputCredentials(in)}
+		st, err := s.prober.Probe(ctx, t)
+		if err != nil {
+			return model.LiveSourceTest{}, err
+		}
+		if st.Code != "" {
+			return model.LiveSourceTest{Result: "error", Error: testCode(st.Code), Stream: &st}, nil
+		}
+		return model.LiveSourceTest{Result: "single_stream", Stream: &st}, nil
+	}
+	sp := listSpec{kind: in.kind, url: in.urlString(), user: in.user, pass: in.pass, cred: inputCredentials(in),
+		origins: append([]string{in.defaultOrigin()}, in.adminOrigins...)}
+	if in.kind == kindFile {
+		switch {
+		case in.uploadID != "":
+			sp.file, _ = s.uploadPath(in.uploadID)
+		case cur != nil:
+			sp.file, _ = s.cachePath("sources", sourceFile(sourceID))
+		}
+	}
+	lr, err := s.readList(ctx, sp)
+	if err != nil {
+		res := model.LiveSourceTest{Result: "error", Error: testCode(fetchCode(err))}
+		var pe *ParseError
+		if errors.As(err, &pe) {
+			res.ErrorLine = pe.Line
+		}
+		return res, nil
+	}
+	ex, locks, favs, err := s.readState(ctx, sourceID)
+	if err != nil {
+		return model.LiveSourceTest{}, err
+	}
+	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
+	previewID, err := s.storePreview(ctx, sourceID, in.kind, lr, pl)
+	if err != nil {
+		return model.LiveSourceTest{}, err
+	}
+	out := model.LiveSourceTest{PreviewImportID: previewID}
+	entries, groups, logos := len(lr.list.Entries), map[string]bool{}, 0
+	for _, e := range lr.list.Entries {
+		if e.Group != "" {
+			groups[e.Group] = true
+		}
+		if e.Logo != "" {
+			logos++
+		}
+	}
+	ng := len(groups)
+	if in.kind == kindXtream {
+		out.Result = "xtream_ok"
+		out.XtreamChannels, out.XtreamGroups = &entries, &lr.categories
+	} else {
+		out.Result = "playlist"
+		out.Entries, out.Groups, out.WithLogo = &entries, &ng, &logos
+	}
+	return out, nil
+}
+
+func deref(p *string, def string) string {
+	if p == nil {
+		return def
+	}
+	return *p
+}
+
+func inputCredentials(in *sourceInput) Credentials {
+	r := &sourceRow{LiveSource: liveq.LiveSource{Kind: in.kind}, user: in.user, pass: in.pass, ua: in.ua, headers: in.headers}
+	return r.credentials()
+}
+
+// testCode maps a code of the import to the closed list of LiveSourceTest.error.
+func testCode(code string) string {
+	switch code {
+	case codeAuthRejected, codeTimeout, codeLocalNotAllowed, codeHLSManifest, codeUnsupportedScheme, codeNotAPlaylist, codeTooLarge, "drm":
+		return code
+	case codeLineTooLong, codeTooManyEntries:
+		return codeTooLarge
+	case codeTruncated, codeInvalidResponse, codeTooDeep, codeFileMissing:
+		return codeNotAPlaylist
+	case codeRedirectDowngrade:
+		return codeUnsupportedScheme
+	}
+	return codeUnreachable
+}
+
+// testSlot allows one test at a time and at most one per second (429 live_too_fast).
+func (s *Service) testSlot() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	if wait := testInterval - now.Sub(s.lastTest); s.testing || wait > 0 {
+		return &model.LiveTooFastError{RetryAfter: max(wait, testInterval)}
+	}
+	s.testing, s.lastTest = true, now
+	return nil
+}
+
+func (s *Service) testDone() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.testing = false
+}
+
+// storePreview records a preview run with its items and keeps its content 1 hour.
+func (s *Service) storePreview(ctx context.Context, sourceID int64, kind string, lr *listRead, pl *plan) (int64, error) {
+	var id int64
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
+		var err error
+		id, err = q.InsertLiveSourceImport(ctx, liveq.InsertLiveSourceImportParams{SourceID: nullInt(sourceID), Trigger: "test", Now: s.nowMs(), Outcome: "preview"})
+		if err != nil {
+			return fmt.Errorf("insert live preview: %w", err)
+		}
+		return s.writeRun(ctx, q, importRun{id: id, sourceID: sourceID, outcome: "preview"}, pl, "", 0)
+	})
+	if err != nil {
+		return 0, err
+	}
+	p, err := s.cachePath("previews", previewFile(id))
+	if err != nil {
+		return id, nil // without a cache the preview cannot be applied, but the test answered
+	}
+	b, err := json.Marshal(previewData{Kind: kind, Base: lr.base, HostMis: lr.hostMis, Categories: lr.categories, List: lr.list})
+	if err == nil {
+		err = os.WriteFile(p, b, 0o600)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("store live preview: %w", err)
+	}
+	return id, nil
+}
+
+// applyPreview applies exactly the state of a preview run to source sourceID (S-3); excluded
+// holds the sequence numbers of new entries the administrator unticked (LA-04).
+func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, excluded []int, trigger string) (int64, error) {
+	pr, err := s.read.GetLiveSourceImport(ctx, previewID)
+	var verr *model.ValidationError
+	if err != nil || pr.Outcome != "preview" || (pr.SourceID.Valid && pr.SourceID.Int64 != sourceID) ||
+		s.now().Sub(time.UnixMilli(pr.StartedAt)) > previewTTL {
+		return 0, verr.Add("previewImportId", "not_found")
+	}
+	p, err := s.cachePath("previews", previewFile(previewID))
+	if err != nil {
+		return 0, verr.Add("previewImportId", "not_found")
+	}
+	b, err := os.ReadFile(p) //nolint:gosec // G304: below <cache>/live
+	var pd previewData
+	if err != nil || json.Unmarshal(b, &pd) != nil || pd.List == nil {
+		return 0, verr.Add("previewImportId", "not_found")
+	}
+	run, src, err := s.startRun(ctx, sourceID, trigger)
+	if err != nil {
+		return 0, err
+	}
+	lr := &listRead{list: pd.List, base: pd.Base, hostMis: pd.HostMis}
+	ex, locks, favs, err := s.readState(ctx, sourceID)
+	if err != nil {
+		return 0, errors.Join(err, s.failRun(ctx, run, codeInterrupted, 0, nil))
+	}
+	pl := s.compare(lr.list, lr.account(), ex, locks, favs)
+	pl.hostMis = lr.hostMis
+	for _, seq := range excluded {
+		if i := seq - 1; i >= 0 && i < len(pl.items) && pl.items[i].kind == itemNew {
+			pl.items[i].excluded = true
+		}
+	}
+	if pl.incomplete() {
+		return run.id, s.failRun(ctx, run, codeListIncomplete, 0, pl)
+	}
+	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, nil); err != nil {
+		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
+	}
+	if err := liveq.New(s.db.Write).DeleteLiveSourceImport(ctx, previewID); err != nil {
+		return 0, fmt.Errorf("delete live preview: %w", err)
+	}
+	_ = os.Remove(p)
+	s.afterApply(ctx)
+	return run.id, nil
+}
+
+// SourceImports returns the last 10 runs of a source (listLiveSourceImports).
+func (s *Service) SourceImports(ctx context.Context, sourceID int64) ([]model.LiveImport, error) {
+	if _, err := s.read.GetLiveSource(ctx, sourceID); err != nil {
+		return nil, notFound(err)
+	}
+	rows, err := s.read.ListLiveSourceImports(ctx, nullInt(sourceID))
+	if err != nil {
+		return nil, fmt.Errorf("list live imports: %w", err)
+	}
+	out := make([]model.LiveImport, len(rows))
+	for i, r := range rows {
+		out[i] = importModel(r)
+	}
+	return out, nil
+}
+
+// Import returns a run or a preview (getLiveSourceImport).
+func (s *Service) Import(ctx context.Context, importID int64) (model.LiveImport, error) {
+	r, err := s.read.GetLiveSourceImport(ctx, importID)
+	if err != nil {
+		return model.LiveImport{}, notFound(err)
+	}
+	return importModel(r), nil
+}
+
+func importModel(r liveq.LiveSourceImport) model.LiveImport {
+	var c counters
+	_ = json.Unmarshal([]byte(r.Counters), &c)
+	return model.LiveImport{
+		ID: r.ID, Trigger: r.Trigger, Outcome: r.Outcome, StartedAt: time.UnixMilli(r.StartedAt), FinishedAt: msTime(r.FinishedAt),
+		Counts: map[string]int{"new": c.New, "changed": c.Changed, "missing": c.Missing, "duplicates": c.Duplicates,
+			"faulty": c.Faulty, "unchanged": c.Unchanged, "blockedLocal": c.BlockedLocal, "drm": c.DRM},
+		Error: r.Error.String, ErrorLine: int(r.ErrorLine.Int64),
+	}
+}
+
+// ImportItems lists the items of a run or preview (listLiveSourceImportItems), limit 1 to 500.
+func (s *Service) ImportItems(ctx context.Context, importID int64, q model.LiveImportItemQuery) (model.LiveImportItemPage, error) {
+	if _, err := s.read.GetLiveSourceImport(ctx, importID); err != nil {
+		return model.LiveImportItemPage{}, notFound(err)
+	}
+	limit := q.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	limit = min(limit, 500)
+	kinds := q.Kinds
+	if kinds == nil {
+		kinds = []string{}
+	}
+	kb, _ := json.Marshal(kinds)
+	rows, err := s.read.ListLiveSourceImportItems(ctx, liveq.ListLiveSourceImportItemsParams{ImportID: importID, Kinds: string(kb), Off: int64(max(q.Offset, 0)), Lim: int64(limit)})
+	if err != nil {
+		return model.LiveImportItemPage{}, fmt.Errorf("list live import items: %w", err)
+	}
+	total, err := s.read.CountLiveSourceImportItems(ctx, liveq.CountLiveSourceImportItemsParams{ImportID: importID, Kinds: string(kb)})
+	if err != nil {
+		return model.LiveImportItemPage{}, fmt.Errorf("count live import items: %w", err)
+	}
+	page := model.LiveImportItemPage{Items: make([]model.LiveImportItem, len(rows)), Total: int(total), Offset: max(q.Offset, 0)}
+	for i, r := range rows {
+		var d itemDetail
+		_ = json.Unmarshal([]byte(r.Detail.String), &d)
+		page.Items[i] = model.LiveImportItem{Seq: int(r.Seq), Kind: r.Kind, ChannelID: r.ChannelID.Int64, EntryName: r.EntryName.String,
+			Line: int(r.Line.Int64), Changes: d.Changes, Excluded: r.Excluded == 1, Kept: d.Kept, Favorites: d.Favorites, Reason: d.Reason}
+	}
+	return page, nil
+}

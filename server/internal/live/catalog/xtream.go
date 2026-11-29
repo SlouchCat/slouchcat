@@ -84,8 +84,10 @@ type xtreamResult struct {
 }
 
 // fetchXtream logs in, reads the live categories and the live streams.
-func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount) (*xtreamResult, error) {
-	login, err := xtreamGet(ctx, f, a.apiURL(""), maxXtreamLoginBytes)
+// Own headers and User-Agent of the source go to its fixed origins only (Request.Origins).
+func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount, origins []string, cred Credentials) (*xtreamResult, error) {
+	get := func(u string, limit int64) (io.ReadCloser, error) { return xtreamGet(ctx, f, u, limit, origins, cred) }
+	login, err := get(a.apiURL(""), maxXtreamLoginBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +117,7 @@ func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount) (*xtreamResult
 	}
 
 	cats := map[string]string{}
-	body, err := xtreamGet(ctx, f, a.apiURL("get_live_categories"), maxXtreamBytes)
+	body, err := get(a.apiURL("get_live_categories"), maxXtreamBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +132,7 @@ func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount) (*xtreamResult
 	}
 	res.categories = len(cats)
 
-	body, err = xtreamGet(ctx, f, a.apiURL("get_live_streams"), maxXtreamBytes)
+	body, err = get(a.apiURL("get_live_streams"), maxXtreamBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -169,8 +171,8 @@ func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount) (*xtreamResult
 	return res, nil
 }
 
-func xtreamGet(ctx context.Context, f Fetcher, u string, limit int64) (io.ReadCloser, error) {
-	resp, err := f.Get(ctx, Request{URL: u, Accept: acceptJSON, MaxBytes: limit})
+func xtreamGet(ctx context.Context, f Fetcher, u string, limit int64, origins []string, cred Credentials) (io.ReadCloser, error) {
+	resp, err := f.Get(ctx, Request{URL: u, Accept: acceptJSON, MaxBytes: limit, Origins: origins, Credentials: cred})
 	if err != nil {
 		return nil, err
 	}
