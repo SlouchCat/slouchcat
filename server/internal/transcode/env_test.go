@@ -89,6 +89,13 @@ func TestProcessGetsMinimalEnvironmentAndNoCore(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, env[k], v)
 		}
 	}
+	// HOME stays with the server; only the CUDA kernel cache below it reaches the child.
+	if home := os.Getenv("HOME"); home != "" && os.Getenv("CUDA_CACHE_PATH") == "" {
+		if want := filepath.Join(home, ".nv", "ComputeCache"); env["CUDA_CACHE_PATH"] != want {
+			t.Errorf("CUDA_CACHE_PATH = %q, want %q", env["CUDA_CACHE_PATH"], want)
+		}
+		delete(env, "CUDA_CACHE_PATH")
+	}
 	for k := range env {
 		if k != "PATH" && kept[k] == "" {
 			t.Errorf("child sees %s", k)
@@ -157,5 +164,21 @@ func TestEveryProcessStartsThroughEnv(t *testing.T) {
 	}
 	if !slices.Contains(files, "env.go") {
 		t.Fatal("env.go not found")
+	}
+}
+
+// The CUDA kernel cache keeps the place HOME gave it, without HOME reaching the child.
+func TestMinimalEnvironmentKeepsTheCUDACache(t *testing.T) {
+	got := minimalEnv([]string{"PATH=/usr/bin", "HOME=/config", "SLOUCHCAT_X=secret"})
+	want := []string{"PATH=/usr/bin", "CUDA_CACHE_PATH=/config/.nv/ComputeCache"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("minimalEnv = %q, want %q", got, want)
+	}
+	got = minimalEnv([]string{"HOME=/config", "CUDA_CACHE_PATH=/cache/cuda"})
+	if want := []string{"CUDA_CACHE_PATH=/cache/cuda"}; !slices.Equal(got, want) {
+		t.Fatalf("explicit cache: minimalEnv = %q, want %q", got, want)
+	}
+	if got := minimalEnv([]string{"PATH=/usr/bin"}); !slices.Equal(got, []string{"PATH=/usr/bin"}) {
+		t.Fatalf("without HOME: minimalEnv = %q", got)
 	}
 }
