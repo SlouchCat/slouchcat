@@ -6,7 +6,10 @@
 #      it): the table below names a file and a test function each, and the function must exist;
 #   2. no live test skips or stands in: no t.Skip, .skip, .only, test.fixme or TODO in the Go tests
 #      below internal/live, in the live tests of internal/api and in the web e2e specs of live TV;
-#   3. every test stream of testdata/live/generate.sh stands in testdata/live/expected.txt.
+#   3. every test stream of testdata/live/generate.sh stands in testdata/live/expected.txt;
+#   4. stage H (home network, UDP, RTP, multicast; plan of stage H, section 3): every acceptance
+#      criterion with a CI part names its test, and the test exists. A row "grep:TEXT" instead of
+#      a function checks a task: the file must contain TEXT.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -61,6 +64,7 @@ done
 # 2. Nothing skipped, nothing left for later.
 mapfile -t tests < <(cd "$root" && {
   find server/internal/live -name '*_test.go'
+  find server/internal/netguard -name '*_test.go'
   find server/internal/api -name '*live*_test.go'
   find web/e2e -name '*live*.spec.ts' 2>/dev/null
 } | sort)
@@ -77,8 +81,47 @@ while IFS= read -r name; do
   grep -q "^$name\.ts|" "$expected" || fail "testdata/live/generate.sh makes $name.ts, expected.txt does not list it"
 done < <(grep -oE '\bq-[a-z0-9-]+\b' "$root/testdata/live/generate.sh" | sort -u)
 
+# 4. Stage H: AK-L | file below the repository | test function or grep:TEXT. The parts without
+#    CI (AK-L-044, -240, the CT parts of -043 and -281, the recording part of -340) stand under
+#    «Not covered» in docs/dev/CURRENT_STATUS.md.
+stage_h=(
+  "AK-L-043|server/internal/live/ingest/udp_livetest_test.go|TestUDPUnicastLoopback"
+  "AK-L-043|server/internal/live/ingest/udp_livetest_test.go|TestMulticastLoopback"
+  "AK-L-045|server/internal/api/live_nettargets_cross_test.go|TestLiveNetTargetsOnlyAdministrator"
+  "AK-L-045|server/internal/api/live_nettargets_cross_sim_livetest_test.go|TestLiveNetTargetEndToEndSim"
+  "AK-L-230|server/internal/live/ingest/nettargets_livetest_test.go|TestFixedTargetReachesOnlyItself"
+  "AK-L-230|server/internal/netguard/guard_test.go|TestLiveUsesOnlyTheGuard"
+  "AK-L-231|server/internal/live/ingest/nettargets_livetest_test.go|TestFixedTargetTransportPerSource"
+  "AK-L-231|server/internal/live/catalog/fetch_livetest_test.go|TestFetchPerSourceAndRevision"
+  "AK-L-235|server/internal/live/catalog/nettargets_test.go|TestImportLocalSummary"
+  "AK-L-239|server/internal/live/ingest/udp_test.go|TestUDPReceiverNeverWrites"
+  "AK-L-239|server/internal/live/ingest/udp_test.go|TestUDPSenderAllowed"
+  "AK-L-239|server/internal/api/live_nettargets_cross_test.go|TestLiveNetTargetsOnlyAdministrator"
+  "AK-L-254|server/internal/live/ingest/fuzz_rtp_test.go|FuzzRTP"
+  "AK-L-270|server/internal/live/catalog/nettargets_test.go|TestSaveNetTargets"
+  "AK-L-281|deploy/Taskfile.yml|grep:compose.live-hostnet.yaml"
+  "AK-L-281|deploy/Taskfile.yml|grep:compose.live-macvlan.yaml"
+  "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
+  "AK-L-340|server/internal/live/stream_udp_livetest_test.go|TestUDPSourceRevoked"
+  "AK-L-340|server/internal/api/contract_live_heimnetz_sim_livetest_test.go|TestLiveHomeNetworkUDPSim"
+  "AK-L-352|server/internal/netguard/targets_test.go|TestConfirmable"
+  "AK-L-352|server/internal/live/catalog/nettargets_test.go|TestSaveNetTargets"
+  "Regression H|server/internal/store/frozen_livetv_heimnetz_test.go|frozenLiveTVHeimnetzCoversTheStage"
+)
+for row in "${stage_h[@]}"; do
+  IFS='|' read -r ak file fn <<<"$row"
+  if [ ! -f "$root/$file" ]; then
+    fail "$ak: $file is missing"
+  elif [[ $fn == grep:* ]]; then
+    grep -qF -- "${fn#grep:}" "$root/$file" || fail "$ak: $file does not name ${fn#grep:}"
+  elif ! grep -qE "^func $fn\(" "$root/$file"; then
+    fail "$ak: $file has no func $fn"
+  fi
+done
+
 if [ "$failures" -gt 0 ]; then
   echo "live-selfcheck: $failures finding(s)" >&2
   exit 1
 fi
-echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described"
+echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described," \
+  "${#stage_h[@]} tests of stage H"
