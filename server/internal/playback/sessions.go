@@ -1174,6 +1174,11 @@ func (s *Service) endProfile(ctx context.Context, profileID int64, stoppedBy str
 			s.log.WarnContext(ctx, "profile end hook", "profile_id", profileID, "err", err)
 		}
 	}
+	if l := s.liveTV(); l != nil {
+		if err := l.EndProfile(ctx, profileID, stoppedBy); err != nil {
+			s.log.WarnContext(ctx, "end live sessions of profile", "profile_id", profileID, "err", err)
+		}
+	}
 	return nil
 }
 
