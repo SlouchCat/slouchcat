@@ -154,7 +154,7 @@ test('zapping by keys and the channel list, one session, no time shift @keyboard
   const subtitles = page.getByRole('button', { name: 'Untertitel' });
   await expect(subtitles).toHaveAttribute('aria-disabled', 'true');
   await expect(subtitles).toHaveAccessibleDescription(
-    'Untertitel gibt es im Browser noch nicht. Die Apps zeigen sie.',
+    'Untertitel kommen mit einer späteren Fassung von Slouchcat.',
   );
 
   // The toolbar: Tab reaches it, → walks it, focus is visible.
@@ -231,6 +231,26 @@ test('error pictures of the server, «Anderer Sender» opens the list @keyboard'
   await expect(error).toContainText(
     'Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.',
   );
+});
+
+// Contract 1.46.0: the picture plays on the original path without its sound when the sound needs
+// a transcode and containment is off; the player says so, quietly and visibly.
+test('a channel whose sound needs a transcode plays without it and says so', async ({ page }) => {
+  await stubPlayer(page, {
+    tuneAnswer: (id, tune) =>
+      liveSession(channel(id), tune, {
+        decision: {
+          path: 'original',
+          reason: 'audio_codec',
+          audioOmitted: 'containment_unavailable',
+        },
+      }),
+  });
+  await page.goto('/live/watch/2');
+  const hint =
+    'Der Ton dieses Senders braucht eine Umwandlung, und die Sperre dafür ist auf diesem Server nicht verfügbar. Das Bild läuft ohne Ton.';
+  await expect(page.getByTestId('live-banner')).toContainText(hint);
+  await expect(page.getByTestId('live-audio-omitted')).toHaveText(hint);
 });
 
 test('a busy server and an invisible channel', async ({ page }) => {

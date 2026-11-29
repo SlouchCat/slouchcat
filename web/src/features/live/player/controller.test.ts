@@ -147,6 +147,28 @@ describe('LiveController', () => {
     expect(f.api.heartbeat).toHaveBeenCalledTimes(3);
   });
 
+  it('marks the sound left out when the heartbeat says the sound needs a transcode', async () => {
+    const f = fakes();
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    expect(f.controller.getSnapshot().session?.decision.audioOmitted).toBeUndefined();
+    f.api.heartbeat.mockResolvedValueOnce({
+      state: 'live',
+      expiresInSeconds: 60,
+      notices: ['audio_needs_transcode'],
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.controller.getSnapshot().session?.decision).toEqual({
+      path: 'original',
+      audioOmitted: 'containment_unavailable',
+    });
+    // The next channel brings its own decision.
+    f.controller.watch(2);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(f.controller.getSnapshot().session?.decision.audioOmitted).toBeUndefined();
+  });
+
   it('opens a new session when the server says the old one is gone', async () => {
     const f = fakes();
     f.controller.attach(document.createElement('video'));

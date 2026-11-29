@@ -69,6 +69,9 @@ test('active streams: filter, fold-out and «Beenden» by keyboard @keyboard', a
   await expect(page.getByText('H.264 · 1920 × 1080 · 50 Halbbilder/s')).toBeVisible();
   await expect(page.getByText('Anna · owner@example.test')).toBeVisible();
   await expect(page.getByText('Wohnzimmer · direkt')).toBeVisible();
+  await expect(
+    page.getByText('Unbekanntes Gerät · direkt · ohne Ton: keine Sperre für die Umwandlung'),
+  ).toBeVisible();
 
   // «Neu verbinden», then «Beenden» with the question naming the 2 viewers.
   await one.getByRole('button', { name: 'Testkanal Eins neu verbinden' }).press('Enter');

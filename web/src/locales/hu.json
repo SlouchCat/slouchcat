@@ -3084,6 +3084,9 @@
           "original": "közvetlen",
           "audio_transcode": "hang átkódolva",
           "video_transcode": "átkódolva"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "hang nélkül: nincs elszigetelés az átalakításhoz"
         }
       },
       "diagnostics": {
@@ -9542,7 +9545,7 @@
       "audioTrack": "{{number}}. hangsáv",
       "switchingAudio": "Hangsáv váltása …",
       "subtitles": "Felirat",
-      "subtitlesBrowser": "A felirat még nem érhető el a böngészőben. Az alkalmazások megjelenítik.",
+      "subtitlesBrowser": "A feliratok a Slouchcat egy későbbi verziójával érkeznek.",
       "subtitlesTeletext": "Ez a csatorna a feliratot csak teletextként küldi. A Slouchcat még nem jeleníti meg.",
       "subtitlesNone": "Ez a csatorna nem küld feliratot.",
       "separateTrack": "Ez a forrás a(z) {{track}} elemet külön sávként adja. A Slouchcat még nem jeleníti meg.",
@@ -9578,7 +9581,8 @@
       },
       "listFiltered": "Szűrt lista",
       "audioButton": "Hang: {{track}}",
-      "qualityButton": "Minőség: {{quality}}"
+      "qualityButton": "Minőség: {{quality}}",
+      "audioOmitted": "Ennek a csatornának a hangja átalakítást igényel, de az ehhez szükséges elszigetelés nem érhető el ezen a szerveren. A kép hang nélkül megy."
     },
     "errors": {
       "unreachable": "{{channel}} most nem érhető el. A Slouchcat tovább próbálkozik.",

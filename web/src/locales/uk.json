@@ -3292,6 +3292,9 @@
           "original": "напряму",
           "audio_transcode": "звук перекодовано",
           "video_transcode": "перекодовано"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "без звуку: немає ізоляції для перетворення"
         }
       },
       "diagnostics": {
@@ -10228,7 +10231,7 @@
       "audioTrack": "Звукова доріжка {{number}}",
       "switchingAudio": "Перемикання звукової доріжки …",
       "subtitles": "Субтитри",
-      "subtitlesBrowser": "У браузері субтитри поки недоступні. Застосунки їх показують.",
+      "subtitlesBrowser": "Субтитри з'являться в одній із наступних версій Slouchcat.",
       "subtitlesTeletext": "Цей канал передає субтитри лише як телетекст. Slouchcat поки що їх не показує.",
       "subtitlesNone": "Цей канал не передає субтитрів.",
       "separateTrack": "Це джерело передає {{track}} окремою доріжкою. Slouchcat поки що її не показує.",
@@ -10264,7 +10267,8 @@
       },
       "listFiltered": "Відфільтрований список",
       "audioButton": "Звук: {{track}}",
-      "qualityButton": "Якість: {{quality}}"
+      "qualityButton": "Якість: {{quality}}",
+      "audioOmitted": "Звук цього каналу потребує перетворення, а ізоляція для нього на цьому сервері недоступна. Зображення йде без звуку."
     },
     "errors": {
       "unreachable": "Канал {{channel}} зараз недоступний. Slouchcat продовжує спроби.",

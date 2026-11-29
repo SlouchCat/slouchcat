@@ -3084,6 +3084,9 @@
           "original": "suoraan",
           "audio_transcode": "ääni muunnettu",
           "video_transcode": "muunnettu"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "ilman ääntä: muunnokselle ei ole eristystä"
         }
       },
       "diagnostics": {
@@ -9542,7 +9545,7 @@
       "audioTrack": "Ääniraita {{number}}",
       "switchingAudio": "Vaihdetaan ääniraitaa …",
       "subtitles": "Tekstitys",
-      "subtitlesBrowser": "Tekstitys ei ole vielä käytettävissä selaimessa. Sovellukset näyttävät sen.",
+      "subtitlesBrowser": "Tekstitykset tulevat Slouchcatin myöhemmässä versiossa.",
       "subtitlesTeletext": "Tämä kanava lähettää tekstityksen vain teksti-TV:nä. Slouchcat ei näytä sitä vielä.",
       "subtitlesNone": "Tällä kanavalla ei ole tekstitystä.",
       "separateTrack": "Tämä lähde toimittaa kohteen {{track}} erillisenä raitana. Slouchcat ei näytä sitä vielä.",
@@ -9578,7 +9581,8 @@
       },
       "listFiltered": "Suodatettu lista",
       "audioButton": "Ääni: {{track}}",
-      "qualityButton": "Laatu: {{quality}}"
+      "qualityButton": "Laatu: {{quality}}",
+      "audioOmitted": "Tämän kanavan ääni vaatii muunnoksen, eikä sen eristys ole käytettävissä tällä palvelimella. Kuva toistetaan ilman ääntä."
     },
     "errors": {
       "unreachable": "{{channel}} ei ole tavoitettavissa juuri nyt. Slouchcat yrittää edelleen.",

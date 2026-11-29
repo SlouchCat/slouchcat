@@ -43,6 +43,12 @@
   background: linear-gradient(var(--sc-color-scrim-strong), var(--sc-color-scrim-clear));
 }
 
+.heading {
+  display: grid;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
 .title {
   overflow: hidden;
   font-size: var(--sc-font-size-lg);

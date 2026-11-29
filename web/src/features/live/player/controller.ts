@@ -382,6 +382,21 @@ export class LiveController {
         this.set({ session: { ...this.snapshot.session!, playlistUrl: beat.playlistUrl } });
         this.engine?.swap(this.opts.url(beat.playlistUrl));
       }
+      // The sound needs a transcode and containment is off: the picture plays without it. The
+      // decision of the tune says so already; the heartbeat repeats it (contract 1.46.0).
+      const current = this.snapshot.session;
+      if (
+        current &&
+        beat.notices?.includes('audio_needs_transcode') &&
+        !current.decision.audioOmitted
+      ) {
+        this.set({
+          session: {
+            ...current,
+            decision: { ...current.decision, audioOmitted: 'containment_unavailable' },
+          },
+        });
+      }
       if (beat.state === 'live' && this.snapshot.phase === 'reconnecting') this.engine?.retry();
       // An error picture stays until the viewer acts; a new command answers for itself.
       if (this.snapshot.phase === 'switching' || this.snapshot.phase === 'error') {

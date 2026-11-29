@@ -3188,6 +3188,9 @@
           "original": "directa",
           "audio_transcode": "sonido transcodificado",
           "video_transcode": "transcodificada"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "sin sonido: no hay aislamiento para la conversión"
         }
       },
       "diagnostics": {
@@ -9885,7 +9888,7 @@
       "audioTrack": "Pista de audio {{number}}",
       "switchingAudio": "Cambiando de pista de audio …",
       "subtitles": "Subtítulos",
-      "subtitlesBrowser": "Los subtítulos aún no están disponibles en el navegador. Las apps sí los muestran.",
+      "subtitlesBrowser": "Los subtítulos llegarán con una versión posterior de Slouchcat.",
       "subtitlesTeletext": "Este canal envía los subtítulos solo como teletexto. Slouchcat aún no los muestra.",
       "subtitlesNone": "Este canal no envía subtítulos.",
       "separateTrack": "Esta fuente entrega {{track}} como pista aparte. Slouchcat aún no la muestra.",
@@ -9921,7 +9924,8 @@
       },
       "listFiltered": "Lista filtrada",
       "audioButton": "Audio: {{track}}",
-      "qualityButton": "Calidad: {{quality}}"
+      "qualityButton": "Calidad: {{quality}}",
+      "audioOmitted": "El sonido de este canal necesita una conversión y el aislamiento para ella no está disponible en este servidor. La imagen se reproduce sin sonido."
     },
     "errors": {
       "unreachable": "{{channel}} no está accesible ahora. Slouchcat sigue intentándolo.",

@@ -3084,6 +3084,9 @@
           "original": "direkte",
           "audio_transcode": "lyd konverteret",
           "video_transcode": "konverteret"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "uden lyd: ingen indkapsling til konverteringen"
         }
       },
       "diagnostics": {
@@ -9542,7 +9545,7 @@
       "audioTrack": "Lydspor {{number}}",
       "switchingAudio": "Skifter lydspor …",
       "subtitles": "Undertekster",
-      "subtitlesBrowser": "Undertekster er endnu ikke tilgængelige i browseren. Apperne viser dem.",
+      "subtitlesBrowser": "Undertekster kommer med en senere version af Slouchcat.",
       "subtitlesTeletext": "Denne kanal sender kun undertekster som tekst-tv. Slouchcat viser dem endnu ikke.",
       "subtitlesNone": "Denne kanal sender ingen undertekster.",
       "separateTrack": "Denne kilde leverer {{track}} som et separat spor. Slouchcat viser det endnu ikke.",
@@ -9578,7 +9581,8 @@
       },
       "listFiltered": "Filtreret liste",
       "audioButton": "Lyd: {{track}}",
-      "qualityButton": "Kvalitet: {{quality}}"
+      "qualityButton": "Kvalitet: {{quality}}",
+      "audioOmitted": "Lyden på denne kanal kræver en konvertering, og indkapslingen til den er ikke tilgængelig på denne server. Billedet afspilles uden lyd."
     },
     "errors": {
       "unreachable": "{{channel}} kan ikke nås lige nu. Slouchcat bliver ved med at prøve.",

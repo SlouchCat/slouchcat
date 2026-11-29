@@ -3188,6 +3188,9 @@
           "original": "lecture directe",
           "audio_transcode": "son transcodé",
           "video_transcode": "transcodé"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "sans son : pas de confinement pour la conversion"
         }
       },
       "diagnostics": {
@@ -9885,7 +9888,7 @@
       "audioTrack": "Piste audio {{number}}",
       "switchingAudio": "Changement de piste audio …",
       "subtitles": "Sous-titres",
-      "subtitlesBrowser": "Les sous-titres ne sont pas encore disponibles dans le navigateur. Les applications les affichent.",
+      "subtitlesBrowser": "Les sous-titres arriveront avec une version ultérieure de Slouchcat.",
       "subtitlesTeletext": "Cette chaîne envoie les sous-titres uniquement en télétexte. Slouchcat ne les affiche pas encore.",
       "subtitlesNone": "Cette chaîne n’envoie pas de sous-titres.",
       "separateTrack": "Cette source fournit {{track}} sur une piste séparée. Slouchcat ne l’affiche pas encore.",
@@ -9921,7 +9924,8 @@
       },
       "listFiltered": "Liste filtrée",
       "audioButton": "Audio : {{track}}",
-      "qualityButton": "Qualité : {{quality}}"
+      "qualityButton": "Qualité : {{quality}}",
+      "audioOmitted": "Le son de cette chaîne nécessite une conversion, et le confinement prévu pour celle-ci n’est pas disponible sur ce serveur. L’image est lue sans son."
     },
     "errors": {
       "unreachable": "{{channel}} est injoignable pour le moment. Slouchcat continue d’essayer.",

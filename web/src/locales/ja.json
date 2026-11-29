@@ -2980,6 +2980,9 @@
           "original": "直接",
           "audio_transcode": "音声をトランスコード",
           "video_transcode": "トランスコード"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "音声なし：変換用の隔離環境がありません"
         }
       },
       "diagnostics": {
@@ -9199,7 +9202,7 @@
       "audioTrack": "音声トラック{{number}}",
       "switchingAudio": "音声トラックを切り替え中…",
       "subtitles": "字幕",
-      "subtitlesBrowser": "ブラウザーではまだ字幕を利用できません。アプリでは表示されます。",
+      "subtitlesBrowser": "字幕は Slouchcat の今後のバージョンで対応します。",
       "subtitlesTeletext": "このチャンネルは字幕を文字多重放送でのみ送信しています。Slouchcatはまだ表示できません。",
       "subtitlesNone": "このチャンネルは字幕を送信していません。",
       "separateTrack": "このソースは{{track}}を別トラックで配信しています。Slouchcatはまだ表示できません。",
@@ -9235,7 +9238,8 @@
       },
       "listFiltered": "絞り込んだリスト",
       "audioButton": "音声：{{track}}",
-      "qualityButton": "画質：{{quality}}"
+      "qualityButton": "画質：{{quality}}",
+      "audioOmitted": "このチャンネルの音声には変換が必要ですが、このサーバーでは変換用の隔離環境を利用できません。映像は音声なしで再生されます。"
     },
     "errors": {
       "unreachable": "{{channel}}に現在接続できません。Slouchcatは接続を試み続けます。",

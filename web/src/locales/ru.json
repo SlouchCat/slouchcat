@@ -3292,6 +3292,9 @@
           "original": "напрямую",
           "audio_transcode": "звук перекодирован",
           "video_transcode": "перекодировано"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "без звука: нет изоляции для преобразования"
         }
       },
       "diagnostics": {
@@ -10228,7 +10231,7 @@
       "audioTrack": "Звуковая дорожка {{number}}",
       "switchingAudio": "Переключение звуковой дорожки …",
       "subtitles": "Субтитры",
-      "subtitlesBrowser": "Субтитры в браузере пока недоступны. Приложения их показывают.",
+      "subtitlesBrowser": "Субтитры появятся в одной из следующих версий Slouchcat.",
       "subtitlesTeletext": "Этот канал передаёт субтитры только как телетекст. Slouchcat пока их не показывает.",
       "subtitlesNone": "Этот канал не передаёт субтитры.",
       "separateTrack": "Источник передаёт «{{track}}» отдельной дорожкой. Slouchcat пока её не показывает.",
@@ -10264,7 +10267,8 @@
       },
       "listFiltered": "Отфильтрованный список",
       "audioButton": "Звук: {{track}}",
-      "qualityButton": "Качество: {{quality}}"
+      "qualityButton": "Качество: {{quality}}",
+      "audioOmitted": "Звук этого канала требует преобразования, а изоляция для него на этом сервере недоступна. Изображение идёт без звука."
     },
     "errors": {
       "unreachable": "Канал {{channel}} сейчас недоступен. Slouchcat продолжает попытки.",

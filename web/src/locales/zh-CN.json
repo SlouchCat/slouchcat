@@ -2980,6 +2980,9 @@
           "original": "直接播放",
           "audio_transcode": "声音已转换",
           "video_transcode": "已转换"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "无声：没有用于转换的隔离环境"
         }
       },
       "diagnostics": {
@@ -9199,7 +9202,7 @@
       "audioTrack": "音轨 {{number}}",
       "switchingAudio": "正在切换音轨……",
       "subtitles": "字幕",
-      "subtitlesBrowser": "浏览器中暂不支持字幕。应用可以显示字幕。",
+      "subtitlesBrowser": "字幕将在 Slouchcat 的后续版本中提供。",
       "subtitlesTeletext": "此频道仅以图文电视形式发送字幕。Slouchcat 暂时无法显示。",
       "subtitlesNone": "此频道没有发送字幕。",
       "separateTrack": "此源将{{track}}作为单独的轨道提供。Slouchcat 暂时无法显示。",
@@ -9235,7 +9238,8 @@
       },
       "listFiltered": "已筛选的列表",
       "audioButton": "音频：{{track}}",
-      "qualityButton": "画质：{{quality}}"
+      "qualityButton": "画质：{{quality}}",
+      "audioOmitted": "此频道的声音需要转换，但此服务器上没有用于转换的隔离环境。画面将无声播放。"
     },
     "errors": {
       "unreachable": "目前无法连接 {{channel}}。Slouchcat 会继续尝试。",

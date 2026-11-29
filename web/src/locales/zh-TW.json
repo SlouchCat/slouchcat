@@ -2980,6 +2980,9 @@
           "original": "直接播放",
           "audio_transcode": "聲音已轉換",
           "video_transcode": "已轉換"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "無聲：沒有用於轉換的隔離環境"
         }
       },
       "diagnostics": {
@@ -9199,7 +9202,7 @@
       "audioTrack": "音軌 {{number}}",
       "switchingAudio": "正在切換音軌……",
       "subtitles": "字幕",
-      "subtitlesBrowser": "瀏覽器暫時還不支援字幕。App 可以顯示字幕。",
+      "subtitlesBrowser": "字幕將在 Slouchcat 的後續版本中提供。",
       "subtitlesTeletext": "這個頻道只以圖文電視形式傳送字幕。Slouchcat 暫時還無法顯示。",
       "subtitlesNone": "這個頻道沒有傳送字幕。",
       "separateTrack": "這個來源將{{track}}作為獨立軌道提供。Slouchcat 暫時還無法顯示。",
@@ -9235,7 +9238,8 @@
       },
       "listFiltered": "已篩選的清單",
       "audioButton": "音訊：{{track}}",
-      "qualityButton": "畫質：{{quality}}"
+      "qualityButton": "畫質：{{quality}}",
+      "audioOmitted": "此頻道的聲音需要轉換，但此伺服器上沒有用於轉換的隔離環境。畫面將無聲播放。"
     },
     "errors": {
       "unreachable": "目前無法連線到 {{channel}}。Slouchcat 會持續嘗試。",

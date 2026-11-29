@@ -3188,6 +3188,9 @@
           "original": "direta",
           "audio_transcode": "som transcodificado",
           "video_transcode": "transcodificada"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "sem som: sem isolamento para a conversão"
         }
       },
       "diagnostics": {
@@ -9885,7 +9888,7 @@
       "audioTrack": "Faixa de áudio {{number}}",
       "switchingAudio": "Trocando a faixa de áudio …",
       "subtitles": "Legendas",
-      "subtitlesBrowser": "As legendas ainda não estão disponíveis no navegador. Os apps as mostram.",
+      "subtitlesBrowser": "As legendas chegarão em uma versão futura do Slouchcat.",
       "subtitlesTeletext": "Este canal envia legendas apenas como teletexto. O Slouchcat ainda não as mostra.",
       "subtitlesNone": "Este canal não envia legendas.",
       "separateTrack": "Esta fonte entrega {{track}} como faixa separada. O Slouchcat ainda não a mostra.",
@@ -9921,7 +9924,8 @@
       },
       "listFiltered": "Lista filtrada",
       "audioButton": "Áudio: {{track}}",
-      "qualityButton": "Qualidade: {{quality}}"
+      "qualityButton": "Qualidade: {{quality}}",
+      "audioOmitted": "O som deste canal precisa de conversão, e o isolamento para ela não está disponível neste servidor. A imagem é reproduzida sem som."
     },
     "errors": {
       "unreachable": "{{channel}} não está acessível no momento. O Slouchcat continua tentando.",

@@ -3292,6 +3292,9 @@
           "original": "přímo",
           "audio_transcode": "zvuk překódován",
           "video_transcode": "překódováno"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "bez zvuku: chybí izolace pro převod"
         }
       },
       "diagnostics": {
@@ -10228,7 +10231,7 @@
       "audioTrack": "Zvuková stopa {{number}}",
       "switchingAudio": "Přepíná se zvuková stopa …",
       "subtitles": "Titulky",
-      "subtitlesBrowser": "Titulky zatím nejsou v prohlížeči dostupné. Aplikace je zobrazují.",
+      "subtitlesBrowser": "Titulky přijdou s některou z dalších verzí Slouchcatu.",
       "subtitlesTeletext": "Tento kanál vysílá titulky jen jako teletext. Slouchcat je zatím nezobrazuje.",
       "subtitlesNone": "Tento kanál nevysílá žádné titulky.",
       "separateTrack": "Tento zdroj dodává {{track}} jako samostatnou stopu. Slouchcat ji zatím nezobrazuje.",
@@ -10264,7 +10267,8 @@
       },
       "listFiltered": "Filtrovaný seznam",
       "audioButton": "Zvuk: {{track}}",
-      "qualityButton": "Kvalita: {{quality}}"
+      "qualityButton": "Kvalita: {{quality}}",
+      "audioOmitted": "Zvuk této stanice vyžaduje převod a izolace pro něj není na tomto serveru k dispozici. Obraz běží bez zvuku."
     },
     "errors": {
       "unreachable": "Kanál {{channel}} teď není dostupný. Slouchcat to zkouší dál.",

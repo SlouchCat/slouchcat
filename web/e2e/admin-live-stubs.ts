@@ -77,7 +77,7 @@ export const ingests = [
       audio: [{ codec: 'aac', channels: 2, language: 'de' }],
       bitrateKbps: 7400,
     },
-    transcodes: { direct: 1, transcoded: 1, hardware: 'QSV' },
+    transcodes: { direct: 2, transcoded: 0, hardware: 'QSV' },
     ringBytes: 12_000_000,
     viewersDetail: [
       {
@@ -86,7 +86,13 @@ export const ingests = [
         deviceName: 'Wohnzimmer',
         mode: 'original',
       },
-      { accountEmail: 'gast@example.test', profileName: 'Gast', mode: 'video_transcode' },
+      // The picture without its sound (contract 1.46.0): the sound needs a transcode.
+      {
+        accountEmail: 'gast@example.test',
+        profileName: 'Gast',
+        mode: 'original',
+        audioOmitted: 'containment_unavailable',
+      },
     ],
   },
   {

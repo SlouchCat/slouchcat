@@ -2980,6 +2980,9 @@
           "original": "직접",
           "audio_transcode": "소리 트랜스코딩됨",
           "video_transcode": "트랜스코딩됨"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "소리 없음: 변환용 격리 환경 없음"
         }
       },
       "diagnostics": {
@@ -9199,7 +9202,7 @@
       "audioTrack": "오디오 트랙 {{number}}",
       "switchingAudio": "오디오 트랙을 바꾸는 중 …",
       "subtitles": "자막",
-      "subtitlesBrowser": "브라우저에서는 아직 자막을 쓸 수 없어요. 앱에서는 표시돼요.",
+      "subtitlesBrowser": "자막은 이후 버전의 Slouchcat에서 제공됩니다.",
       "subtitlesTeletext": "이 채널은 자막을 문자 다중 방송으로만 보내요. Slouchcat은 아직 표시하지 못해요.",
       "subtitlesNone": "이 채널은 자막을 보내지 않아요.",
       "separateTrack": "이 소스는 {{track}}을(를) 별도 트랙으로 전송해요. Slouchcat은 아직 표시하지 못해요.",
@@ -9235,7 +9238,8 @@
       },
       "listFiltered": "필터링된 목록",
       "audioButton": "오디오: {{track}}",
-      "qualityButton": "화질: {{quality}}"
+      "qualityButton": "화질: {{quality}}",
+      "audioOmitted": "이 채널의 소리는 변환이 필요하지만 이 서버에서는 변환용 격리 환경을 사용할 수 없습니다. 영상은 소리 없이 재생됩니다."
     },
     "errors": {
       "unreachable": "지금은 {{channel}}에 연결할 수 없어요. Slouchcat이 계속 시도하고 있어요.",

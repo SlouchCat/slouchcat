@@ -3084,6 +3084,9 @@
           "original": "direct",
           "audio_transcode": "geluid getranscodeerd",
           "video_transcode": "getranscodeerd"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "zonder geluid: geen afscherming voor de conversie"
         }
       },
       "diagnostics": {
@@ -9542,7 +9545,7 @@
       "audioTrack": "Audiospoor {{number}}",
       "switchingAudio": "Audiospoor wisselen …",
       "subtitles": "Ondertiteling",
-      "subtitlesBrowser": "Ondertiteling is nog niet beschikbaar in de browser. De apps tonen die wel.",
+      "subtitlesBrowser": "Ondertitels komen met een latere versie van Slouchcat.",
       "subtitlesTeletext": "Deze zender stuurt ondertiteling alleen als teletekst. Slouchcat toont die nog niet.",
       "subtitlesNone": "Deze zender stuurt geen ondertiteling.",
       "separateTrack": "Deze bron levert {{track}} als apart spoor. Slouchcat toont dat nog niet.",
@@ -9578,7 +9581,8 @@
       },
       "listFiltered": "Gefilterde lijst",
       "audioButton": "Audio: {{track}}",
-      "qualityButton": "Kwaliteit: {{quality}}"
+      "qualityButton": "Kwaliteit: {{quality}}",
+      "audioOmitted": "Het geluid van deze zender heeft een conversie nodig, en de afscherming daarvoor is op deze server niet beschikbaar. Het beeld speelt zonder geluid."
     },
     "errors": {
       "unreachable": "{{channel}} is nu niet bereikbaar. Slouchcat blijft het proberen.",

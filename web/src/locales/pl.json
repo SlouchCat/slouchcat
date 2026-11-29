@@ -3292,6 +3292,9 @@
           "original": "bezpośrednio",
           "audio_transcode": "dźwięk przekonwertowany",
           "video_transcode": "przekonwertowane"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "bez dźwięku: brak izolacji dla konwersji"
         }
       },
       "diagnostics": {
@@ -10228,7 +10231,7 @@
       "audioTrack": "Ścieżka dźwiękowa {{number}}",
       "switchingAudio": "Zmiana ścieżki dźwiękowej …",
       "subtitles": "Napisy",
-      "subtitlesBrowser": "Napisy nie są jeszcze dostępne w przeglądarce. Aplikacje je wyświetlają.",
+      "subtitlesBrowser": "Napisy pojawią się w jednej z kolejnych wersji Slouchcat.",
       "subtitlesTeletext": "Ten kanał nadaje napisy tylko jako telegazetę. Slouchcat jeszcze ich nie wyświetla.",
       "subtitlesNone": "Ten kanał nie nadaje napisów.",
       "separateTrack": "To źródło dostarcza {{track}} jako osobną ścieżkę. Slouchcat jeszcze jej nie wyświetla.",
@@ -10264,7 +10267,8 @@
       },
       "listFiltered": "Przefiltrowana lista",
       "audioButton": "Dźwięk: {{track}}",
-      "qualityButton": "Jakość: {{quality}}"
+      "qualityButton": "Jakość: {{quality}}",
+      "audioOmitted": "Dźwięk tego kanału wymaga konwersji, a izolacja potrzebna do niej jest na tym serwerze niedostępna. Obraz jest odtwarzany bez dźwięku."
     },
     "errors": {
       "unreachable": "{{channel}} jest teraz nieosiągalny. Slouchcat wciąż próbuje.",

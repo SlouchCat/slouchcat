@@ -3084,6 +3084,9 @@
           "original": "direkt",
           "audio_transcode": "ljud konverterat",
           "video_transcode": "konverterad"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "utan ljud: ingen isolering för konverteringen"
         }
       },
       "diagnostics": {
@@ -9542,7 +9545,7 @@
       "audioTrack": "Ljudspår {{number}}",
       "switchingAudio": "Byter ljudspår …",
       "subtitles": "Undertexter",
-      "subtitlesBrowser": "Undertexter finns inte i webbläsaren än. Apparna visar dem.",
+      "subtitlesBrowser": "Undertexter kommer med en senare version av Slouchcat.",
       "subtitlesTeletext": "Den här kanalen skickar undertexter bara som text-tv. Slouchcat visar dem inte än.",
       "subtitlesNone": "Den här kanalen skickar inga undertexter.",
       "separateTrack": "Den här källan levererar {{track}} som ett separat spår. Slouchcat visar det inte än.",
@@ -9578,7 +9581,8 @@
       },
       "listFiltered": "Filtrerad lista",
       "audioButton": "Ljud: {{track}}",
-      "qualityButton": "Kvalitet: {{quality}}"
+      "qualityButton": "Kvalitet: {{quality}}",
+      "audioOmitted": "Ljudet i den här kanalen behöver en konvertering, och isoleringen för den är inte tillgänglig på den här servern. Bilden spelas upp utan ljud."
     },
     "errors": {
       "unreachable": "{{channel}} kan inte nås just nu. Slouchcat fortsätter försöka.",

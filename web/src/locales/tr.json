@@ -3084,6 +3084,9 @@
           "original": "doğrudan",
           "audio_transcode": "ses dönüştürülmüş",
           "video_transcode": "dönüştürülmüş"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "sessiz: dönüştürme için yalıtım yok"
         }
       },
       "diagnostics": {
@@ -9542,7 +9545,7 @@
       "audioTrack": "Ses parçası {{number}}",
       "switchingAudio": "Ses parçası değiştiriliyor …",
       "subtitles": "Altyazı",
-      "subtitlesBrowser": "Altyazı henüz tarayıcıda kullanılamıyor. Uygulamalar gösteriyor.",
+      "subtitlesBrowser": "Altyazılar Slouchcat'in sonraki bir sürümüyle gelecek.",
       "subtitlesTeletext": "Bu kanal altyazıyı yalnızca teletekst olarak gönderiyor. Slouchcat henüz göstermiyor.",
       "subtitlesNone": "Bu kanal altyazı göndermiyor.",
       "separateTrack": "Bu kaynak {{track}} öğesini ayrı bir parça olarak sunuyor. Slouchcat henüz göstermiyor.",
@@ -9578,7 +9581,8 @@
       },
       "listFiltered": "Filtrelenmiş liste",
       "audioButton": "Ses: {{track}}",
-      "qualityButton": "Kalite: {{quality}}"
+      "qualityButton": "Kalite: {{quality}}",
+      "audioOmitted": "Bu kanalın sesi dönüştürme gerektiriyor ve bunun için gereken yalıtım bu sunucuda kullanılamıyor. Görüntü sessiz oynatılıyor."
     },
     "errors": {
       "unreachable": "{{channel}} şu anda erişilemiyor. Slouchcat denemeye devam ediyor.",

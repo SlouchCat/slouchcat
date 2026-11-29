@@ -3084,6 +3084,9 @@
           "original": "direkt",
           "audio_transcode": "Ton umgewandelt",
           "video_transcode": "umgewandelt"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "ohne Ton: keine Sperre für die Umwandlung"
         }
       },
       "diagnostics": {
@@ -9545,7 +9548,7 @@
       "audioTrack": "Tonspur {{number}}",
       "switchingAudio": "Wechsle Tonspur …",
       "subtitles": "Untertitel",
-      "subtitlesBrowser": "Untertitel gibt es im Browser noch nicht. Die Apps zeigen sie.",
+      "subtitlesBrowser": "Untertitel kommen mit einer späteren Fassung von Slouchcat.",
       "subtitlesTeletext": "Dieser Sender sendet Untertitel nur als Videotext. Slouchcat zeigt sie noch nicht an.",
       "subtitlesNone": "Dieser Sender sendet keine Untertitel.",
       "separateTrack": "Diese Quelle liefert {{track}} als eigene Spur. Slouchcat zeigt sie noch nicht an.",
@@ -9581,7 +9584,8 @@
       },
       "listFiltered": "Gefilterte Liste",
       "audioButton": "Ton: {{track}}",
-      "qualityButton": "Qualität: {{quality}}"
+      "qualityButton": "Qualität: {{quality}}",
+      "audioOmitted": "Der Ton dieses Senders braucht eine Umwandlung, und die Sperre dafür ist auf diesem Server nicht verfügbar. Das Bild läuft ohne Ton."
     },
     "errors": {
       "unreachable": "{{channel}} ist gerade nicht erreichbar. Slouchcat versucht es weiter.",

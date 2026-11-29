@@ -194,6 +194,14 @@ export function LivePlayerPage() {
     () => setBanner((before) => ({ ...before, until: performance.now() + BANNER_MS })),
     [],
   );
+  // The picture plays without its sound (the sound needs a transcode and containment is off): the
+  // hint shows with the banner once it is known (a heartbeat may bring it after the switch).
+  const omitted = snapshot.session?.decision.audioOmitted !== undefined;
+  const [omittedFor, setOmittedFor] = useState<number | null>(null);
+  if (omitted && omittedFor !== snapshot.channelId) {
+    setOmittedFor(snapshot.channelId);
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+  }
   const bannerShown = now < banner.until || phase !== 'live';
 
   const [overlay, setOverlay] = useState<Overlay>('none');
@@ -382,6 +390,7 @@ export function LivePlayerPage() {
   }));
   const notes = [
     ...(channel?.noAudio ? [t('live.player.noAudio')] : []),
+    ...(omitted ? [t('live.player.audioOmitted')] : []),
     ...(decision?.cappedTo ? [t('live.player.qualityCapped', { quality: decision.cappedTo })] : []),
   ];
   const errorText = (() => {
@@ -463,7 +472,14 @@ export function LivePlayerPage() {
         <Button variant="ghost" icon="back" onPress={goBack}>
           {t('live.player.back')}
         </Button>
-        <h1 className={styles.title}>{title}</h1>
+        <div className={styles.heading}>
+          <h1 className={styles.title}>{title}</h1>
+          {omitted && (
+            <p className={styles.muted} data-testid="live-audio-omitted">
+              {t('live.player.audioOmitted')}
+            </p>
+          )}
+        </div>
       </header>
 
       {(phase === 'loading' || phase === 'slow' || phase === 'reconnecting') && (
