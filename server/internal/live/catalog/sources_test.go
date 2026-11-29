@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 )
 
@@ -333,4 +334,57 @@ func TestFetchRefusesNumericHostsAndOwnTargets(t *testing.T) {
 	if _, err := NewHTTPFetcher(FetcherOptions{}).Get(t.Context(), Request{URL: jump + "/l.m3u"}); fetchCode(err) != codeLocalNotAllowed {
 		t.Errorf("default guard on loopback: %v", err)
 	}
+}
+
+// TestRestoredWithoutSecrets (AK-L-329, AK-L-276 catalogue part): after a backup without secrets
+// (every value v0:, as admin.liveStrip writes it) or with another key every source shows
+// access_missing, is not fetched and works again once the access is entered anew.
+func TestRestoredWithoutSecrets(t *testing.T) {
+	h := newHarness(t)
+	var hits int
+	u := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		_, _ = w.Write([]byte(m3u(streamBase, 3, nil)))
+	})) + "/l.m3u"
+	src, err := h.svc.CreateSource(h.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Q"), URL: ptr(u),
+		Username: ptr("FAKE-u"), Password: ptr("FAKE-p")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.runImport(src.ID)
+	hits = 0
+	h.exec(`UPDATE live_sources SET url_enc = 'v0:', username_enc = 'v0:', password_enc = 'v0:'`)
+	h.exec(`UPDATE live_channel_streams SET url_enc = 'v0:', logo_url_enc = CASE WHEN logo_url_enc IS NULL THEN NULL ELSE 'v0:' END`)
+	if s, _ := h.svc.Source(h.ctx, src.ID); s.ImportError != codeAccessMissing || s.Site == "" {
+		t.Errorf("source after the restore %+v", s)
+	}
+	if im := h.runImport(src.ID); im.Outcome != "failed" || im.Error != codeAccessMissing || hits != 0 {
+		t.Errorf("import without access %+v, %d requests", im, hits)
+	}
+	ts, _ := h.svc.Targets(h.ctx, int64(h.count(`SELECT min(id) FROM live_channels`)))
+	if len(ts) != 1 || !ts[0].AccessMissing || ts[0].URL.Reveal() != "" {
+		t.Errorf("target without access %+v", ts)
+	}
+	if _, err := h.svc.UpdateSource(h.ctx, src.ID, model.LiveSourceWrite{URL: ptr(u), Username: ptr("FAKE-u"), Password: ptr("FAKE-p")}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := h.svc.Source(h.ctx, src.ID); s.ImportError == codeAccessMissing {
+		t.Errorf("access still missing after entering it: %+v", s)
+	}
+	if im := h.runImport(src.ID); im.Outcome != "ok" || hits != 1 {
+		t.Errorf("import with the new access %+v", im)
+	}
+	other := New(h.db, mustKeys(t), Options{CacheDir: h.cache, Fetcher: openFetcher()})
+	if s, _ := other.Source(h.ctx, src.ID); s.ImportError != codeAccessMissing {
+		t.Error("another key read the values")
+	}
+}
+
+func mustKeys(t *testing.T) *secrets.Keyring {
+	t.Helper()
+	k, err := secrets.Load(t.TempDir(), discardLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
 }

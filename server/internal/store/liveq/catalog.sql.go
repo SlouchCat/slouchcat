@@ -692,7 +692,9 @@ const setLiveSourceSecrets = `-- name: SetLiveSourceSecrets :exec
 UPDATE live_sources
 SET url_enc = ?1, site = ?2, username_enc = ?3,
     password_enc = ?4, user_agent_enc = ?5,
-    host_mismatch = 0, etag = NULL, last_modified = NULL, content_sha256 = NULL, updated_at = ?6
+    host_mismatch = 0, etag = NULL, last_modified = NULL, content_sha256 = NULL, updated_at = ?6,
+    -- the access is entered again: the code of a run without it no longer applies
+    import_error = CASE WHEN import_error = 'access_missing' THEN NULL ELSE import_error END
 WHERE id = ?7
 `
 

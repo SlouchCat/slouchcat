@@ -21,7 +21,9 @@ RETURNING id;
 UPDATE live_sources
 SET url_enc = sqlc.narg('url_enc'), site = sqlc.narg('site'), username_enc = sqlc.narg('username_enc'),
     password_enc = sqlc.narg('password_enc'), user_agent_enc = sqlc.narg('user_agent_enc'),
-    host_mismatch = 0, etag = NULL, last_modified = NULL, content_sha256 = NULL, updated_at = @now
+    host_mismatch = 0, etag = NULL, last_modified = NULL, content_sha256 = NULL, updated_at = @now,
+    -- the access is entered again: the code of a run without it no longer applies
+    import_error = CASE WHEN import_error = 'access_missing' THEN NULL ELSE import_error END
 WHERE id = @id;
 
 -- name: BumpLiveSourceRules :one
