@@ -157,13 +157,20 @@
 }
 
 /*
- * A 16:9 tile (ChannelCard, concept 28 LS-01): one and a half posters wide, so the logo, the number
- * and the heart have room beside each other on a phone too; unlike `tiles` it stays a row.
+ * A 16:9 tile (ChannelCard, concept 28 LS-01): one and a half posters wide on a phone, so the logo,
+ * the number and the heart have room beside each other, one and a quarter from 768 px (the
+ * mockup's 232 px); unlike `tiles` it stays a row.
  */
 .landscape {
   flex: none;
   width: calc(1.5 * var(--row-card-width));
   scroll-snap-align: start;
+}
+
+@media (width >= 768px) {
+  .landscape {
+    width: calc(1.25 * var(--row-card-width));
+  }
 }
 
 /*

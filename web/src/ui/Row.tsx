@@ -23,8 +23,8 @@ interface RowProps {
    * `chips`: items as wide as their content (genre chips) instead of one poster wide; `tiles`: two
    * posters wide (the library tiles of «Meine Medien», concept 15 P-7), from 768 px a grid that
    * fills the width (concept 21 P-9); `people`: one portrait
-   * card wide (CastCard, concept 21 P-7); `landscape`: a 16:9 tile one and a half posters wide, a
-   * row at every width (ChannelCard, concept 28 LS-01).
+   * card wide (CastCard, concept 21 P-7); `landscape`: a 16:9 tile one and a half posters wide
+   * (one and a quarter from 768 px), a row at every width (ChannelCard, concept 28 LS-01).
    */
   variant?: RowVariant;
   /**

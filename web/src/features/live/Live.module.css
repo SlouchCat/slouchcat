@@ -163,9 +163,10 @@
   list-style: none;
 }
 
+/* The tiles of LS-02: two side by side on a 390 px phone, a 16:9 tile alone there is a poster. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
   gap: var(--sc-space-6) var(--sc-space-4);
   margin: 0;
   padding: 0;
