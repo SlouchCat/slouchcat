@@ -268,6 +268,11 @@ func (s *server) ListLiveChannels(ctx context.Context, req gen.ListLiveChannelsR
 		err = (&model.ValidationError{}).Add("ids", "too_many")
 	}
 	if err != nil {
+		// The right comes before the values (08 3.1, AK-L-346): without it the answer is the
+		// same 404 as for every live operation, never a 422.
+		if !session.LiveRights().TV {
+			err = model.ErrNotFound
+		}
 		return s.liveProblem(ctx, err), nil
 	}
 	q := liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites)

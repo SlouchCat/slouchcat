@@ -1365,7 +1365,17 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	a.WithServerIdentity(ring.Derive("server-identity")).WithDeviceLinked(pf.notifySvc.DeviceLinked)
 	// Concept 09: the registry and scheduler of the fixture (download.prepare, notify.deliver, the
 	// metadata types), started once so job_types and job_schedules have their rows.
+	// Concept 28 stage 1a: the real live services on the fixture's database, with one imported
+	// list (contract_live_fixture_test.go).
+	pf.live = newLiveServices(t, f, ring, pf.queue, pf.pb, adm, a, liveOptions{fetcher: listFetcher{body: liveFixtureList}})
+	seedLive(t, f, pf.live)
+	// The favourite of P18 that liveProfileRegistry's setLiveFavoriteOrder leaves out (422).
+	if _, err := f.DB.Write.Exec(`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (?, ?, 0, 1)`,
+		f.P18.ID, liveChannel2); err != nil {
+		t.Fatal(err)
+	}
 	registry := jobs.NewRegistry(pf.queue, log)
+	pf.live.cat.RegisterJobs(registry) // livetv.sources.refresh, livetv.logo.fetch
 	pf.off.RegisterTypes(registry)
 	pf.notifySvc.RegisterTypes(registry)
 	pods.RegisterTypes(registry)
@@ -1397,15 +1407,6 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 
 		Integrations: pf.integrations,
 		Wishes:       pf.wishes,
-	}
-	// Concept 28 stage 1a: the real live services on the fixture's database, with one imported
-	// list (contract_live_fixture_test.go).
-	pf.live = newLiveServices(t, f, ring, pf.queue, pf.pb, adm, liveOptions{fetcher: listFetcher{body: liveFixtureList}})
-	seedLive(t, f, pf.live)
-	// The favourite of P18 that liveProfileRegistry's setLiveFavoriteOrder leaves out (422).
-	if _, err := f.DB.Write.Exec(`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (?, ?, 0, 1)`,
-		f.P18.ID, liveChannel2); err != nil {
-		t.Fatal(err)
 	}
 	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
 	pf.h = NewHandler(pf.opts)

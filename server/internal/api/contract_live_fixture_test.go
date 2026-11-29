@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/admin"
+	"github.com/slouchcat/slouchcat/server/internal/auth"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
@@ -94,7 +95,7 @@ type liveOptions struct {
 // newLiveServices builds the live services on the fixture's database as main does and runs them
 // until the test ends.
 func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, queue *jobs.Queue, pb *playback.Service,
-	adm *admin.Service, o liveOptions) *liveServices {
+	adm *admin.Service, a *auth.Service, o liveOptions) *liveServices {
 	t.Helper()
 	log := vistest.Logger()
 	running := &fixtureRunning{}
@@ -113,6 +114,10 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		Containment: model.LiveContainment{Reason: "landlock_missing"}})
 	if adm != nil {
 		adm.WithLiveWatch(sess).WithLive(la)
+	}
+	if a != nil {
+		a.WithLiveRightRevoked(rights.Revoked).WithProfileDeletePrepare(rights.PrepareProfileDelete).
+			WithAccountDeletePrepare(rights.PrepareAccountDelete)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{}, 2)

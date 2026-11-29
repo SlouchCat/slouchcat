@@ -58,7 +58,7 @@ func newSimLive(t *testing.T) *simLive {
 	}
 	pf := newProfileFixture(t)
 	simHost := netip.MustParseAddrPort(sim.Addr()).Addr().String()
-	ls := newLiveServices(t, pf.f, pf.ring, pf.queue, pf.pb, pf.admin, liveOptions{local: func(host string) bool {
+	ls := newLiveServices(t, pf.f, pf.ring, pf.queue, pf.pb, pf.admin, pf.a, liveOptions{local: func(host string) bool {
 		return host != simHost && catalog.LocalHost(host)
 	}})
 	s := &simLive{pf: pf, sim: sim, ls: ls}
