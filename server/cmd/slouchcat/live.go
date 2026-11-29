@@ -99,11 +99,12 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	}
 	running := &liveRunning{}
 	local, removeTargets := liveTestTargets(d.log)
-	// Network mode «host» (stage H, SM-11): the guard of every source treats the IPv6 prefixes of
-	// the host as local, so they are reached only as fixed targets.
+	// Network mode «host» or «own» (stage H, SM-11): the guard of every source and of the logos
+	// treats the IPv6 prefixes of the household as local, so they are reached only as fixed
+	// targets.
 	cat := catalog.New(d.db, d.keyring, catalog.Options{CacheDir: d.cfg.CacheDir, Queue: d.queue, Running: running,
 		Prober: catalog.NewStreamProber(liveTC), LocalTarget: local, Logger: d.log,
-		HostNetwork: d.cfg.LiveNetwork == config.LiveNetworkHost})
+		HostNetwork: liveHostNetwork(d.cfg.LiveNetwork)})
 	rights := live.NewRights(d.log)
 	viewer := live.NewViewer(d.db, rights, cat, d.log)
 	sess := live.NewSessions(live.SessionOptions{DB: d.db, Key: d.keyring.Derive(live.TokenKeyLabel), Rights: rights,
@@ -147,6 +148,12 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 		liveTC.Close()
 	}}, nil
 }
+
+// liveHostNetwork reports whether the server sits in the household's network with an interface
+// of its own: network mode «host» and «own» (macvlan, ipvlan) both, so the household's IPv6
+// prefixes are local in either (netguard.Rules.HostNetwork; S2 of the review of stage H). Only the
+// bridge network (empty) is not.
+func liveHostNetwork(mode string) bool { return mode != "" }
 
 // liveNetworkMode is the network mode of LiveOverview.network for SLOUCHCAT_LIVE_NETWORK.
 func liveNetworkMode(v string) string {
