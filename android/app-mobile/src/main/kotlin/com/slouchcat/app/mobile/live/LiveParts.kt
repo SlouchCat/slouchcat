@@ -237,7 +237,7 @@ fun ChannelRow(
         if (onFavorite != null) {
             val heart = stringResource(if (channel.favorite) R.string.live_channels_favorite_remove else R.string.live_channels_favorite_add, channel.name)
             SlouchcatIconButton(
-                SlouchcatIcon.Heart,
+                if (channel.favorite) SlouchcatIcon.HeartOn else SlouchcatIcon.Heart,
                 heart,
                 onClick = onFavorite,
                 tint = if (channel.favorite) c.accent else c.tx2,
@@ -299,7 +299,7 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onWatch: () -> Unit, mod
             channel.number?.let { Text(it.toString(), style = SlouchcatType.label, color = c.tx2, maxLines = 1) }
             ChannelLogo(channel, server, width = 40.dp)
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (channel.favorite) SlouchcatIconImage(SlouchcatIcon.Heart, contentDescription = null, size = 16.dp, tint = c.accent)
+            if (channel.favorite) SlouchcatIconImage(SlouchcatIcon.HeartOn, contentDescription = null, size = 16.dp, tint = c.accent)
         }
         ChannelStateLine(channel)
     }

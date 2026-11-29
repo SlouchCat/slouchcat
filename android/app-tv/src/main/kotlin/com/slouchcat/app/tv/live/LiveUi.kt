@@ -200,7 +200,7 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onClick: () -> Unit, mod
                     Box(
                         Modifier.align(Alignment.TopEnd).padding(TvDimens.s).size(TvDimens.Browse.Icon * 2).clip(CircleShape).background(SlouchcatTokens.Color.Scrim.Solid),
                         contentAlignment = Alignment.Center,
-                    ) { TvIcon(SlouchcatIcon.Heart, TvDimens.Browse.Icon, tint = c.accent) }
+                    ) { TvIcon(SlouchcatIcon.HeartOn, TvDimens.Browse.Icon, tint = c.accent) }
                 }
             }
         }

@@ -66,6 +66,9 @@ enum class SlouchcatIcon(private val svg: String) {
     Link("""<path d="M10 14a4 4 0 0 0 6 0l3-3a4.200 4.200 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4.200 4.200 0 0 0 6 6l1-1"/>"""),
     Refresh("""<path d="M20 5v5h-5M4 19v-5h5M19 10a7.500 7.500 0 0 0-13-2.500M5 14a7.500 7.500 0 0 0 13 2.500"/>"""),
     Heart("""<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.400 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>"""),
+
+    /** The chosen heart (a favourite channel), filled like [BookmarkOn]. */
+    HeartOn("""<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.400 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z" fill="currentColor"/>"""),
     Share("""<path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6"/>"""),
     Dots("""<circle cx="12" cy="5" r="1.600" fill="currentColor"/><circle cx="12" cy="12" r="1.600" fill="currentColor"/><circle cx="12" cy="19" r="1.600" fill="currentColor"/>"""),
     Hd("""<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 9.500v5m0-2.500h3m0-2.500v5M14 9.500v5h1.500a2.500 2.500 0 0 0 0-5z"/>"""),

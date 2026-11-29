@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -481,7 +482,7 @@ private fun ChannelList(
                     },
             ) {
                 IconAction(
-                    SlouchcatIcon.Heart.vector,
+                    if (channel.favorite) SlouchcatIcon.HeartOn.vector else SlouchcatIcon.Heart.vector,
                     heart,
                     onClick = { events.onFavorite(channel) },
                     pressed = channel.favorite,
@@ -494,8 +495,11 @@ private fun ChannelList(
 
 /**
  * A big channel row (`ltv-row`, `14` 6.1 TV): number · logo · name · the line «Keine Programmdaten»
- * or «Gerade nicht erreichbar»; one row is one focus, [end] (the heart) after it. [held]: the row
- * hangs at the focus while arranging (LS-03).
+ * or «Gestört · Gerade nicht erreichbar»; one row is one focus, [end] (the heart) after it.
+ * [current]: the channel that plays (the zap list), a frame of the accent. [held]: the row hangs at
+ * the focus while arranging (LS-03, mockup `.ltv-ch.held`). It is lifted, not coloured: the light
+ * ground of the focus, a larger scale, an outer ring with a gap and the sign ↑↓ instead of its
+ * place, so it never looks like a favourite, the chosen tab or «Fertig», which carry the accent.
  */
 @Composable
 fun ChannelRow(
@@ -505,6 +509,7 @@ fun ChannelRow(
     number: String?,
     modifier: Modifier = Modifier,
     held: Boolean = false,
+    current: Boolean = false,
     label: String? = null,
     end: @Composable () -> Unit = {},
 ) {
@@ -513,6 +518,8 @@ fun ChannelRow(
     val said = label ?: (channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name))
     val line = channelLine(channel)
     var focused by remember { mutableStateOf(false) }
+    // The ring of a lifted row: outside the row with a gap (the card focus of the TV app), never the accent.
+    val lifted = Border(BorderStroke(TvDimens.Card.Ring, c.tx), inset = -TvDimens.Card.RingGap, shape = RoundedCornerShape(TvDimens.radiusMenuItem + TvDimens.Card.RingGap))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             onClick = onClick,
@@ -526,30 +533,47 @@ fun ChannelRow(
                 },
             shape = ClickableSurfaceDefaults.shape(shape = shape),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = if (held) c.s2 else c.s1,
-                contentColor = c.tx,
+                containerColor = when {
+                    held -> c.tx
+                    current -> c.s2
+                    else -> c.s1
+                },
+                contentColor = if (held) c.bg else c.tx,
                 focusedContainerColor = c.tx,
                 focusedContentColor = c.bg,
                 pressedContainerColor = c.tx,
                 pressedContentColor = c.bg,
             ),
             border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(TvDimens.borderThick, if (held) c.accent else androidx.compose.ui.graphics.Color.Transparent), shape = shape),
-                focusedBorder = Border(BorderStroke(TvDimens.borderThick, if (held) c.accent else c.tx), shape = shape),
+                border = when {
+                    held -> lifted
+                    current -> Border(BorderStroke(TvDimens.borderThick, c.accent), shape = shape)
+                    else -> Border(BorderStroke(TvDimens.borderThick, Color.Transparent), shape = shape)
+                },
+                focusedBorder = when {
+                    held -> lifted
+                    current -> Border(BorderStroke(TvDimens.borderThick, c.accent), shape = shape)
+                    else -> Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape)
+                },
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
+            scale = ClickableSurfaceDefaults.scale(
+                scale = if (held) TvMotion.focusScale else 1f,
+                focusedScale = if (held) TvMotion.focusScale else TvMotion.focusScaleSmall,
+            ),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = TvDimens.m, vertical = TvDimens.s),
                 horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(number.orEmpty(), style = TvType.largeStrong, modifier = Modifier.width(TvDimens.Browse.HeadIcon + TvDimens.s), maxLines = 1)
+                Box(Modifier.width(TvDimens.Browse.HeadIcon + TvDimens.s)) {
+                    if (held) TvIcon(SlouchcatIcon.Sort, TvDimens.Browse.Icon) else Text(number.orEmpty(), style = TvType.largeStrong, maxLines = 1)
+                }
                 ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
                 Column(Modifier.weight(1f)) {
                     Text(channel.name, style = TvType.largeStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // On the light ground of the focus the line takes the dark ink of the row (mockup `.is-f`).
-                    StateLine(channel, ink = if (focused) c.bg else null)
+                    StateLine(channel, ink = if (focused || held) c.bg else null)
                 }
             }
         }
@@ -706,6 +730,7 @@ interface LiveFavoritesEvents {
  */
 @Composable
 fun LiveFavoritesScreen(state: Loadable<List<LiveChannel>>, arrange: LiveArrange?, server: HttpUrl?, events: LiveFavoritesEvents) {
+    val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
     val list = rememberLazyListState()
     val favorites = (state as? Loadable.Ready)?.value.orEmpty()
@@ -739,13 +764,21 @@ fun LiveFavoritesScreen(state: Loadable<List<LiveChannel>>, arrange: LiveArrange
         )
         when (state) {
             is Loadable.Ready -> {
-                TvButton(
-                    stringResource(if (arrange == null) R.string.live_favorites_order else R.string.live_favorites_done),
-                    onClick = events::onArrange,
-                    icon = if (arrange == null) SlouchcatIcon.Sort.vector else SlouchcatIcon.Check.vector,
-                    kind = if (arrange == null) TvButtonKind.Standard else TvButtonKind.Primary,
-                    modifier = Modifier.padding(start = LocalContentStart.current, top = TvDimens.l).focusKey(focus, LiveKeys.ARRANGE).testTag(LiveKeys.ARRANGE),
-                )
+                Row(
+                    Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l),
+                    horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TvButton(
+                        stringResource(if (arrange == null) R.string.live_favorites_order else R.string.live_favorites_done),
+                        onClick = events::onArrange,
+                        icon = if (arrange == null) SlouchcatIcon.Sort.vector else SlouchcatIcon.Check.vector,
+                        kind = if (arrange == null) TvButtonKind.Standard else TvButtonKind.Primary,
+                        modifier = Modifier.focusKey(focus, LiveKeys.ARRANGE).testTag(LiveKeys.ARRANGE),
+                    )
+                    // While arranging the keys are said beside «Fertig» (mockup `tvp-hint`).
+                    if (arrange != null) Text(stringResource(R.string.live_tv_arrangeHint), style = TvType.body, color = c.tx2)
+                }
                 LazyColumn(
                     state = list,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -764,7 +797,7 @@ fun LiveFavoritesScreen(state: Loadable<List<LiveChannel>>, arrange: LiveArrange
                             modifier = Modifier.focusKey(focus, LiveKeys.row(channel.id)).testTag(LiveKeys.row(channel.id)),
                         ) {
                             IconAction(
-                                SlouchcatIcon.Heart.vector,
+                                SlouchcatIcon.HeartOn.vector,
                                 stringResource(R.string.live_favorites_remove, channel.name),
                                 onClick = { events.onRemove(channel) },
                                 pressed = true,

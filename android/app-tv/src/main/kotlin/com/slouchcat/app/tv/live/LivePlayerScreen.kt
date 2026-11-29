@@ -511,7 +511,7 @@ private fun ZapPanel(
                             if (!playing) events.onSelect(channel)
                         },
                         number = channel.number?.toString(),
-                        held = playing,
+                        current = playing,
                         label = label,
                         modifier = Modifier.focusKey(focus, LivePlayerKeys.zap(channel.id)).testTag(LivePlayerKeys.zap(channel.id)),
                     )
