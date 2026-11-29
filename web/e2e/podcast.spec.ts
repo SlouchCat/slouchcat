@@ -190,8 +190,9 @@ test('podcast page by keyboard: episodes, play, "Mehr laden" absent, no focus tr
     await page.goto(`/items/${podcast.id}`);
     const list = page.getByRole('list', { name: 'Episoden' });
     const firstPlay = list.getByRole('link', { name: `${episodeTitle(2)} abspielen` });
-    // Past the side navigation (with «Gesehen») and the round actions (with «Gehört», concept 20).
-    await tabTo(page, firstPlay, 34);
+    // Past the side navigation (with «Gesehen», and «Live-TV» twice: beside start and search and in
+    // «Meine Medien», concept 28 E-28-16 (B)) and the round actions (with «Gehört», concept 20).
+    await tabTo(page, firstPlay, 36);
     // ↓ moves to the next episode's play button (arrow navigation of the detail page).
     await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, list.getByRole('link', { name: `${episodeTitle(1)} abspielen` }));
