@@ -62,6 +62,31 @@ func TestParseUDPURL(t *testing.T) {
 
 // AK-L-239 (port): NewUDP refuses a port under 1024, no interface, a sender that is a group,
 // and opens nothing.
+// New hands a udp or rtp target to the UDP receiver with the interface, bitrate and program of
+// the target; the address must be one of ParseUDPURL (stage H, P6).
+func TestNewChoosesUDPReceiver(t *testing.T) {
+	for raw, want := range map[string]UDPTarget{
+		"udp://@239.1.1.1:5000":             {Group: netip.MustParseAddr("239.1.1.1"), Port: 5000},
+		"rtp://192.168.1.50@239.1.1.2:5002": {Group: netip.MustParseAddr("239.1.1.2"), Sender: netip.MustParseAddr("192.168.1.50"), Port: 5002},
+		"udp://192.168.1.30@:5004":          {Sender: netip.MustParseAddr("192.168.1.30"), Port: 5004},
+	} {
+		r, err := New(nil, Target{URL: mustURL(t, raw), Interface: "eth0", Bitrate: 4_000_000, Program: 3}, Options{})
+		u, ok := r.(*UDPReceiver)
+		if err != nil || !ok {
+			t.Fatalf("%s: %T %v", raw, r, err)
+		}
+		want.Interface, want.Bitrate, want.Program = "eth0", 4_000_000, 3
+		if u.t != want {
+			t.Errorf("%s: %+v, want %+v", raw, u.t, want)
+		}
+	}
+	for _, raw := range []string{"udp://@239.1.1.1:53", "udp://@tv.example.invalid:5000", "rtp://@239.1.1.1:5000/x"} {
+		if _, err := New(nil, Target{URL: mustURL(t, raw), Interface: "eth0"}, Options{}); CodeOf(err) != CodeInvalidTarget {
+			t.Errorf("%s: %v, want invalid_target", raw, err)
+		}
+	}
+}
+
 func TestNewUDPRefuses(t *testing.T) {
 	c := NewClient(Config{})
 	defer c.Close()
