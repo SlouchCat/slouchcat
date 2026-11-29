@@ -1,0 +1,292 @@
+package catalog
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Bulk changes of the BulkBar (LA-05, LTV-006.09, .10, .16; 08 3.8): one action on many channels,
+// in batches of 500 in one write transaction. A changed field is locked, so the import keeps it
+// (07 7.2). The method satisfies api.LiveBulkService.
+
+// Codes of LiveBulkError.
+const (
+	bulkNumberTaken = "number_taken"
+	bulkOutOfRange  = "out_of_range"
+)
+
+// maxBulkIDs is the most channels one request names (contract LiveBulkRequest.ids).
+const maxBulkIDs = 10000
+
+// bulkLock is the lock an action sets; enable and disable lock nothing.
+var bulkLock = map[string]string{
+	model.LiveBulkAddGroup: "groups", model.LiveBulkRemoveGroup: "groups",
+	model.LiveBulkSetCountry: "country", model.LiveBulkSetLanguage: "language",
+	model.LiveBulkAddCategory: "categories", model.LiveBulkRemoveCategory: "categories",
+}
+
+// BulkUpdateChannels applies one action to the channels of req (bulkUpdateLiveChannels). A
+// filter takes the channels as of the request. assign_numbers numbers the channels in the order
+// req.Sort; a number a channel outside the numbering holds is an entry number_taken of the
+// result with that channel, the other changes apply.
+func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequest) (model.LiveBulkResult, error) {
+	value, err := s.checkBulk(ctx, &req)
+	if err != nil {
+		return model.LiveBulkResult{}, err
+	}
+	sel, err := s.bulkSelection(ctx, req)
+	if err != nil {
+		return model.LiveBulkResult{}, err
+	}
+	ids := make([]int64, len(sel))
+	for i, v := range sel {
+		ids[i] = v.row.ID
+	}
+	res := model.LiveBulkResult{Errors: []model.LiveBulkError{}}
+	var changed []int64
+	err = s.inTx(ctx, func(q *liveq.Queries) error {
+		now := s.nowMs()
+		var err error
+		if req.Action == model.LiveBulkAssignNumbers {
+			changed, res.Errors, err = assignNumbers(ctx, q, ids, req, now)
+			return err
+		}
+		if changed, err = bulkApply(ctx, q, ids, req, value, now); err != nil {
+			return err
+		}
+		if field := bulkLock[req.Action]; field != "" {
+			return lockChannels(ctx, q, ids, field, now)
+		}
+		return nil
+	})
+	if err != nil {
+		return model.LiveBulkResult{}, err
+	}
+	res.Changed = len(changed)
+	if req.Action == model.LiveBulkEnable || req.Action == model.LiveBulkDisable {
+		for _, id := range changed {
+			s.tellChannel(ChannelChange{ChannelID: id, Enabled: req.Action == model.LiveBulkEnable})
+		}
+	}
+	return res, nil
+}
+
+// checkBulk validates req and returns the value of a country, language or category action;
+// *model.ValidationError.
+func (s *Service) checkBulk(ctx context.Context, req *model.LiveBulkRequest) (string, error) {
+	var verr *model.ValidationError
+	if len(req.IDs) > maxBulkIDs {
+		verr = verr.Add("ids", "too_many")
+	}
+	value := strings.TrimSpace(req.Value)
+	switch req.Action {
+	case model.LiveBulkEnable, model.LiveBulkDisable:
+	case model.LiveBulkAddGroup, model.LiveBulkRemoveGroup:
+		if req.GroupID <= 0 {
+			verr = verr.Add("groupId", "required")
+		} else if _, err := s.read.GetLiveGroup(ctx, req.GroupID); errors.Is(err, sql.ErrNoRows) {
+			verr = verr.Add("groupId", "not_found")
+		} else if err != nil {
+			return "", fmt.Errorf("read live group: %w", err)
+		}
+	case model.LiveBulkSetCountry:
+		value = strings.ToUpper(value)
+		if value != "" && (len(value) != 2 || strings.ContainsFunc(value, func(r rune) bool { return r < 'A' || r > 'Z' })) {
+			verr = verr.Add("value", "invalid_value")
+		}
+	case model.LiveBulkSetLanguage:
+		value = strings.ToLower(value)
+		if value != "" && (len(value) < 2 || len(value) > 3 || strings.ContainsFunc(value, func(r rune) bool { return r < 'a' || r > 'z' })) {
+			verr = verr.Add("value", "invalid_value")
+		}
+	case model.LiveBulkAddCategory, model.LiveBulkRemoveCategory:
+		if !slices.Contains(Categories, value) {
+			verr = verr.Add("value", "invalid_value")
+		}
+	case model.LiveBulkAssignNumbers:
+		if req.NumberStep == 0 {
+			req.NumberStep = 1
+		}
+		if req.NumberStart < 1 || req.NumberStart > maxChannelNumber {
+			verr = verr.Add("numbers.start", "out_of_range")
+		}
+		if req.NumberStep < 1 || req.NumberStep > 100 {
+			verr = verr.Add("numbers.step", "out_of_range")
+		}
+		if !slices.Contains([]string{"", "number", "name", "status"}, req.Sort) {
+			verr = verr.Add("sort", "invalid_value")
+		}
+	default:
+		verr = verr.Add("action", "invalid_value")
+	}
+	if verr != nil {
+		return "", verr
+	}
+	return value, nil
+}
+
+// bulkSelection returns the channels of req in the order req.Sort: the ids (an unknown one is a
+// *model.ValidationError) or every channel the filter matches now.
+func (s *Service) bulkSelection(ctx context.Context, req model.LiveBulkRequest) ([]*channelView, error) {
+	views, err := s.channelViews(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var sel []*channelView
+	if req.Filter != nil {
+		needle := nameNorm(req.Filter.Q)
+		for _, v := range views {
+			if matchChannel(v, *req.Filter, needle) {
+				sel = append(sel, v)
+			}
+		}
+	} else {
+		byID := make(map[int64]*channelView, len(views))
+		for _, v := range views {
+			byID[v.row.ID] = v
+		}
+		seen := make(map[int64]bool, len(req.IDs))
+		for _, id := range req.IDs {
+			v := byID[id]
+			if v == nil {
+				var verr *model.ValidationError
+				return nil, verr.Add("ids", "not_found")
+			}
+			if !seen[id] {
+				seen[id] = true
+				sel = append(sel, v)
+			}
+		}
+	}
+	sortChannels(sel, req.Sort)
+	return sel, nil
+}
+
+// bulkApply runs every action but assign_numbers in batches and returns the changed channels.
+func bulkApply(ctx context.Context, q *liveq.Queries, ids []int64, req model.LiveBulkRequest, value string, now int64) ([]int64, error) {
+	seen := map[int64]bool{}
+	var out []int64
+	for b := range slices.Chunk(ids, batchSize) {
+		var got []int64
+		var err error
+		switch req.Action {
+		case model.LiveBulkEnable, model.LiveBulkDisable:
+			got, err = q.BulkSetLiveChannelEnabled(ctx, liveq.BulkSetLiveChannelEnabledParams{Enabled: boolInt(req.Action == model.LiveBulkEnable), Now: now, Ids: b})
+		case model.LiveBulkAddGroup:
+			got, err = q.AddLiveGroupChannels(ctx, liveq.AddLiveGroupChannelsParams{GroupID: req.GroupID, ChannelIds: b})
+		case model.LiveBulkRemoveGroup:
+			got, err = q.RemoveLiveGroupChannels(ctx, liveq.RemoveLiveGroupChannelsParams{GroupID: req.GroupID, ChannelIds: b})
+		case model.LiveBulkSetCountry:
+			got, err = q.BulkSetLiveChannelCountry(ctx, liveq.BulkSetLiveChannelCountryParams{Country: nullString(value), Now: now, Ids: b})
+		case model.LiveBulkSetLanguage:
+			got, err = q.BulkSetLiveChannelLanguage(ctx, liveq.BulkSetLiveChannelLanguageParams{Language: nullString(value), Now: now, Ids: b})
+		case model.LiveBulkAddCategory:
+			got, err = q.BulkAddLiveChannelCategory(ctx, liveq.BulkAddLiveChannelCategoryParams{Category: value, Ids: b})
+		case model.LiveBulkRemoveCategory:
+			got, err = q.BulkRemoveLiveChannelCategory(ctx, liveq.BulkRemoveLiveChannelCategoryParams{Category: value, Ids: b})
+		}
+		if err != nil {
+			return nil, fmt.Errorf("live bulk %s: %w", req.Action, err)
+		}
+		for _, id := range got {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out, nil
+}
+
+// assignNumbers gives the channels ids (in their order) the numbers start, start+step, … (the
+// number is the order by hand, E-28-17 (A)); without overwrite only the channels without a number
+// take part. A number another channel keeps is no silent overwrite: the channel stays as it was
+// with an entry number_taken naming the holder. A channel of the numbering that fails keeps its
+// number, so a later one whose new number it is fails too (repeated until stable). The numbers
+// are written in two phases (clear, then set), so a swap never meets the unique index.
+func assignNumbers(ctx context.Context, q *liveq.Queries, ids []int64, req model.LiveBulkRequest, now int64) ([]int64, []model.LiveBulkError, error) {
+	rows, err := q.ListLiveChannelNumbers(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read live channel numbers: %w", err)
+	}
+	cur := make(map[int64]int64, len(rows))    // channel -> number
+	holder := make(map[int64]int64, len(rows)) // number -> channel
+	for _, r := range rows {
+		cur[r.ID], holder[r.Number] = r.Number, r.ID
+	}
+	var part []int64 // the channels that take part, in order
+	for _, id := range ids {
+		if req.NumberOverwrite || cur[id] == 0 {
+			part = append(part, id)
+		}
+	}
+	inPart := make(map[int64]bool, len(part))
+	target := make(map[int64]int64, len(part))
+	for i, id := range part {
+		inPart[id] = true
+		target[id] = int64(req.NumberStart + i*req.NumberStep)
+	}
+	failed := map[int64]model.LiveBulkError{}
+	for id, n := range target {
+		if n > maxChannelNumber {
+			failed[id] = model.LiveBulkError{ChannelID: id, Code: bulkOutOfRange}
+		}
+	}
+	// A number stays with its holder when the holder does not take part or failed.
+	for {
+		grown := false
+		for _, id := range part {
+			if _, ok := failed[id]; ok {
+				continue
+			}
+			if h, ok := holder[target[id]]; ok && h != id {
+				if _, hf := failed[h]; !inPart[h] || hf {
+					failed[id] = model.LiveBulkError{ChannelID: id, Code: bulkNumberTaken, OtherChannelID: h}
+					grown = true
+				}
+			}
+		}
+		if !grown {
+			break
+		}
+	}
+	var changed, locked []int64
+	for _, id := range part {
+		if _, ok := failed[id]; !ok {
+			locked = append(locked, id)
+			if cur[id] != target[id] {
+				changed = append(changed, id)
+			}
+		}
+	}
+	for _, phase := range []bool{false, true} {
+		for _, id := range changed {
+			n := sql.NullInt64{}
+			if phase {
+				n = sql.NullInt64{Int64: target[id], Valid: true}
+			} else if cur[id] == 0 {
+				continue
+			}
+			if err := q.SetLiveChannelNumber(ctx, liveq.SetLiveChannelNumberParams{ID: id, Num: n, Now: now}); err != nil {
+				return nil, nil, fmt.Errorf("number live channel: %w", err)
+			}
+		}
+	}
+	if err := lockChannels(ctx, q, locked, "number", now); err != nil {
+		return nil, nil, err
+	}
+	errs := make([]model.LiveBulkError, 0, len(failed))
+	for _, id := range part {
+		if e, ok := failed[id]; ok {
+			errs = append(errs, e)
+		}
+	}
+	return changed, errs, nil
+}
