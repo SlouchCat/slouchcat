@@ -643,6 +643,20 @@ type LiveFavorite struct {
 	CreatedAt int64
 }
 
+type LiveNetTarget struct {
+	ID              int64
+	SourceID        int64
+	Family          int64
+	Address         string
+	PrefixLen       int64
+	PortFrom        int64
+	PortTo          int64
+	Hostname        sql.NullString
+	ConfirmedBy     sql.NullInt64
+	ConfirmedAt     int64
+	WideConfirmedAt sql.NullInt64
+}
+
 type LiveRecentChannel struct {
 	ProfileID int64
 	ChannelID int64
@@ -673,33 +687,34 @@ type LiveSessionTune struct {
 }
 
 type LiveSource struct {
-	ID            int64
-	Kind          string
-	Name          string
-	Enabled       int64
-	UrlEnc        sql.NullString
-	Site          sql.NullString
-	UsernameEnc   sql.NullString
-	PasswordEnc   sql.NullString
-	UserAgentEnc  sql.NullString
-	FileSha256    sql.NullString
-	Etag          sql.NullString
-	LastModified  sql.NullString
-	ContentSha256 sql.NullString
-	NewEnabled    int64
-	TakeGroups    int64
-	TakeNumbers   int64
-	ImportState   string
-	ImportError   sql.NullString
-	LastImportAt  sql.NullInt64
-	LastSuccessAt sql.NullInt64
-	AccessState   string
-	AccessSince   sql.NullInt64
-	AccessRetryAt sql.NullInt64
-	RulesRev      int64
-	HostMismatch  int64
-	CreatedAt     int64
-	UpdatedAt     int64
+	ID              int64
+	Kind            string
+	Name            string
+	Enabled         int64
+	UrlEnc          sql.NullString
+	Site            sql.NullString
+	UsernameEnc     sql.NullString
+	PasswordEnc     sql.NullString
+	UserAgentEnc    sql.NullString
+	FileSha256      sql.NullString
+	Etag            sql.NullString
+	LastModified    sql.NullString
+	ContentSha256   sql.NullString
+	NewEnabled      int64
+	TakeGroups      int64
+	TakeNumbers     int64
+	ImportState     string
+	ImportError     sql.NullString
+	LastImportAt    sql.NullInt64
+	LastSuccessAt   sql.NullInt64
+	AccessState     string
+	AccessSince     sql.NullInt64
+	AccessRetryAt   sql.NullInt64
+	RulesRev        int64
+	HostMismatch    int64
+	CreatedAt       int64
+	UpdatedAt       int64
+	ListenInterface sql.NullString
 }
 
 type LiveSourceHeader struct {
