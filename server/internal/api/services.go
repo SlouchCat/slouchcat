@@ -850,8 +850,8 @@ type LiveAdminService interface {
 // lookup, no connection to the target.
 type LiveNetTargetService interface {
 	// Resolve looks up req.Host once and answers the addresses that may be confirmed and the
-	// refused ones with their reason; the confirmToken binds host, addresses and ports to the
-	// administrator adminID for 10 minutes. *model.ValidationError for a host that does not
+	// refused ones with their reason; the confirmToken binds host, addresses, ports and protocol
+	// to the administrator adminID and the source req.SourceID (0: a new source) for 10 minutes. *model.ValidationError for a host that does not
 	// resolve, a network wider than /28 or /124 or more than 16 ports; *model.LiveTooFastError
 	// after 10 requests per minute of the same administrator.
 	Resolve(ctx context.Context, adminID int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error)

@@ -72,7 +72,7 @@ func (s *Service) prepare(e Entry, acct *xtreamAccount, tg []netguard.Target) pr
 		ue, ok := parseUDP(u)
 		p.site = ue.site(p.scheme)
 		p.fp = fingerprint(s.fpKey, ue.normalized(p.scheme))
-		p.local = !ok || !ue.addr().IsValid() || !inTargets(tg, netip.AddrPortFrom(ue.addr(), ue.port))
+		p.local = !ok || !ue.addr().IsValid() || !inTargets(tg, netguard.ProtoUDP, netip.AddrPortFrom(ue.addr(), ue.port))
 		return p
 	}
 	p.site = site(u)

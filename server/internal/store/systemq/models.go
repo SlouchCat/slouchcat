@@ -646,6 +646,7 @@ type LiveFavorite struct {
 type LiveNetTarget struct {
 	ID              int64
 	SourceID        int64
+	Proto           string
 	Family          int64
 	Address         string
 	PrefixLen       int64

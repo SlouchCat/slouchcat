@@ -22,17 +22,35 @@ type Ports struct {
 // Contains reports whether port lies in the range.
 func (p Ports) Contains(port uint16) bool { return port >= p.First && port <= p.Last }
 
+// Proto is what a fixed target allows (S4 of the security review of stage H): ProtoTCP the
+// connections of a source's transport (list, channels, redirects, HLS), ProtoUDP the reception of
+// UDP and RTP, where the port is the listening port. A target never allows the other one, so
+// confirming the sender of a UDP stream opens no TCP connection to that device and port. Any
+// other value, the empty one included, allows nothing.
+type Proto string
+
+// The protocols of a fixed target.
+const (
+	ProtoTCP Proto = "tcp"
+	ProtoUDP Proto = "udp"
+)
+
+// MinUDPPort is the lowest port a UDP target listens on: the receiver never binds a privileged
+// port (security 4.10).
+const MinUDPPort = 1024
+
 // Target is a fixed target of a live TV source (stage H, architecture 10.9, security 4.5): an
-// address (/32 or /128) or a small network, and a port or a small range of ports. A multicast
-// group of a UDP source is a Target as well (security 4.10).
+// address (/32 or /128) or a small network, a port or a small range of ports and the protocol it
+// allows. A multicast group of a UDP source is a Target with ProtoUDP (security 4.10).
 type Target struct {
+	Proto  Proto
 	Prefix netip.Prefix
 	Ports  Ports
 }
 
-// Contains reports whether the target allows ap.
-func (t Target) Contains(ap netip.AddrPort) bool {
-	return t.Prefix.Contains(ap.Addr().Unmap()) && t.Ports.Contains(ap.Port())
+// Contains reports whether the target allows ap over the protocol p.
+func (t Target) Contains(p Proto, ap netip.AddrPort) bool {
+	return t.Proto == p && t.Prefix.Contains(ap.Addr().Unmap()) && t.Ports.Contains(ap.Port())
 }
 
 // Limits of a fixed target (security 4.5, assumptions stricter than architecture 14.9): the
@@ -148,10 +166,15 @@ func (g *Guard) network() (ifs []Interface, gateways []netip.Addr) {
 	return g.ifs, g.gateways
 }
 
-// Check reports whether a connection to ap may be made: nil for a public address that is none
-// of the server's own and for a local one inside a fixed target, else an error that wraps
-// ErrRefused. The error names the address, never a URL.
+// Check reports whether a TCP connection to ap may be made: nil for a public address that is
+// none of the server's own and for a local one inside a fixed target with ProtoTCP, else an error
+// that wraps ErrRefused. The error names the address, never a URL.
 func (g *Guard) Check(ap netip.AddrPort) error {
+	return g.check(ProtoTCP, ap)
+}
+
+// check is Check for the protocol p: only the targets of p let a local address through.
+func (g *Guard) check(p Proto, ap netip.AddrPort) error {
 	a := ap.Addr().Unmap()
 	ap = netip.AddrPortFrom(a, ap.Port())
 	if testTarget(ap) {
@@ -165,7 +188,7 @@ func (g *Guard) Check(ap netip.AddrPort) error {
 	if neverReason(a) != "" || a.IsMulticast() {
 		return fmt.Errorf("%w: %s", ErrRefused, a)
 	}
-	if slices.ContainsFunc(g.targets, func(t Target) bool { return t.Contains(ap) }) {
+	if slices.ContainsFunc(g.targets, func(t Target) bool { return t.Contains(p, ap) }) {
 		return nil
 	}
 	if Local(a) || slices.ContainsFunc(hostNets, func(p netip.Prefix) bool { return p.Contains(a) }) {
@@ -175,13 +198,14 @@ func (g *Guard) Check(ap netip.AddrPort) error {
 }
 
 // CheckGroup reports whether the receiver of a UDP source may join the multicast group with
-// its port (security 4.10): a group of ValidGroup inside a fixed target of the source.
+// its port (security 4.10): a group of ValidGroup inside a fixed target of the source with
+// ProtoUDP; a target with ProtoTCP never lets a group through.
 func (g *Guard) CheckGroup(group netip.AddrPort) error {
 	a := group.Addr().Unmap()
 	if !ValidGroup(a) {
 		return fmt.Errorf("%w: group %s", ErrRefused, a)
 	}
-	if !slices.ContainsFunc(g.targets, func(t Target) bool { return t.Contains(group) }) {
+	if !slices.ContainsFunc(g.targets, func(t Target) bool { return t.Contains(ProtoUDP, group) }) {
 		return fmt.Errorf("%w: group %s not confirmed", ErrRefused, a)
 	}
 	return nil
@@ -189,8 +213,8 @@ func (g *Guard) CheckGroup(group netip.AddrPort) error {
 
 // CheckSender reports whether the receiver of a UDP or RTP unicast source may take datagrams
 // from sender on the port it listens on, on the interface listen (security 4.10, S3 of the
-// review of stage H): the sender with the port must pass Check (a fixed target, never an own
-// address), it lies in the household's network (Local, or a host prefix in network mode "host"
+// review of stage H): the sender with the listening port must pass the check of ProtoUDP (a fixed
+// target with ProtoUDP, never an own address; a target with ProtoTCP does not count), it lies in the household's network (Local, or a host prefix in network mode "host"
 // or "own"; a UDP source never sends from the internet), and it is never a gateway of the
 // routing tables (in a bridge network the Docker host, else the household's router) nor an
 // address in a container network: in the bridge network every network of the server's
@@ -202,7 +226,7 @@ func (g *Guard) CheckSender(sender netip.AddrPort, listen string) error {
 	if testTarget(sender) {
 		return nil
 	}
-	if err := g.Check(sender); err != nil {
+	if err := g.check(ProtoUDP, sender); err != nil {
 		return err
 	}
 	if _, hostNets := g.state(); !Local(a) && !slices.ContainsFunc(hostNets, func(p netip.Prefix) bool { return p.Contains(a) }) {
@@ -258,17 +282,18 @@ type Reason string
 
 // Reasons of Confirmable.
 const (
-	ReasonInvalid    Reason = "invalid"     // no address, a prefix with host bits, no or reversed ports
-	ReasonLoopback   Reason = "loopback"    // 127.0.0.0/8, ::1
-	ReasonUnspec     Reason = "unspecified" // 0.0.0.0/8 ("this network"), ::
-	ReasonReserved   Reason = "reserved"    // NAT64, Teredo, 6to4, IPv4-compatible and -translated, 240.0.0.0/4
-	ReasonLinkLocal  Reason = "link_local"  // 169.254.0.0/16, fe80::/10, the metadata addresses
-	ReasonMulticast  Reason = "multicast"   // a control group (224.0.0.0/24, ff02::/16) or partly no group
-	ReasonPublic     Reason = "public"      // not in the household's network: no target needed
-	ReasonTooWide    Reason = "too_wide"    // wider than /28 or /124, more than 16 ports
-	ReasonOwnAddress Reason = "own_address" // an address of the server (network mode "host": of the host)
-	ReasonOwnNetwork Reason = "own_network" // a whole network of the server's interfaces
-	ReasonGateway    Reason = "gateway"     // a network or a range of ports with a gateway in it
+	ReasonInvalid    Reason = "invalid"         // no address, a prefix with host bits, no or reversed ports
+	ReasonLoopback   Reason = "loopback"        // 127.0.0.0/8, ::1
+	ReasonUnspec     Reason = "unspecified"     // 0.0.0.0/8 ("this network"), ::
+	ReasonReserved   Reason = "reserved"        // NAT64, Teredo, 6to4, IPv4-compatible and -translated, 240.0.0.0/4
+	ReasonLinkLocal  Reason = "link_local"      // 169.254.0.0/16, fe80::/10, the metadata addresses
+	ReasonMulticast  Reason = "multicast"       // a control group (224.0.0.0/24, ff02::/16) or partly no group
+	ReasonPublic     Reason = "public"          // not in the household's network: no target needed
+	ReasonTooWide    Reason = "too_wide"        // wider than /28 or /124, more than 16 ports
+	ReasonOwnAddress Reason = "own_address"     // an address of the server (network mode "host": of the host)
+	ReasonOwnNetwork Reason = "own_network"     // a whole network of the server's interfaces
+	ReasonGateway    Reason = "gateway"         // a network or a range of ports with a gateway in it
+	ReasonPrivileged Reason = "privileged_port" // a udp target below MinUDPPort
 )
 
 // Env is what Confirmable decides on besides the target: the gateways of the routing tables
@@ -280,8 +305,10 @@ type Env struct {
 }
 
 // Confirmable reports whether the administrator may confirm prefix with ports as a fixed target
-// (security 4.4 and 4.5): "" if so, else the reason. Every address of the target is checked, not
-// only its first and last. In the bridge network of a container (env.HostNetwork false) no
+// over the protocol p (security 4.4 and 4.5): "" if so, else the reason. A multicast group is
+// confirmable over ProtoUDP only (ReasonMulticast over ProtoTCP), a ProtoUDP target listens on a
+// port from MinUDPPort (ReasonPrivileged), any other protocol is ReasonInvalid. Every address of
+// the target is checked, not only its first and last. In the bridge network of a container (env.HostNetwork false) no
 // target may touch a network of the server's interfaces, the gateway of the container network
 // (the Docker host) included: they are container networks, never the household's (S5). In
 // network mode "host" or "own" a target may lie in such a network, but never hold a whole one
@@ -290,8 +317,8 @@ type Env struct {
 // with an address ending in .1 or .254 counts as one with a gateway (interpretation of the
 // build, A-6). Whether a network or a range of ports has had its second confirmation is the
 // caller's to check.
-func Confirmable(prefix netip.Prefix, ports Ports, env Env) Reason {
-	return confirmable(Target{Prefix: prefix, Ports: ports}, env)
+func Confirmable(p Proto, prefix netip.Prefix, ports Ports, env Env) Reason {
+	return confirmable(Target{Proto: p, Prefix: prefix, Ports: ports}, env)
 }
 
 func confirmable(t Target, env Env) Reason {
@@ -299,9 +326,12 @@ func confirmable(t Target, env Env) Reason {
 	if !ok {
 		return ReasonInvalid
 	}
+	if t.Proto == ProtoUDP && t.Ports.First < MinUDPPort {
+		return ReasonPrivileged
+	}
 	first, last := t.Prefix.Addr(), lastAddr(t.Prefix)
 	if first.IsMulticast() || last.IsMulticast() {
-		if !ValidGroup(first) || !ValidGroup(last) {
+		if t.Proto != ProtoUDP || !ValidGroup(first) || !ValidGroup(last) {
 			return ReasonMulticast
 		}
 		return sizeReason(t)
@@ -405,11 +435,11 @@ func neverReason(a netip.Addr) Reason {
 	return ""
 }
 
-// normalize unmaps an IPv4-mapped prefix and checks the form of t: a prefix without host bits
-// and a range of ports from 1 that does not run backwards.
+// normalize unmaps an IPv4-mapped prefix and checks the form of t: a known protocol, a prefix
+// without host bits and a range of ports from 1 that does not run backwards.
 func normalize(t Target) (Target, bool) {
 	p := t.Prefix
-	if !p.IsValid() || (p.Addr().Is4In6() && p.Bits() < 96) {
+	if (t.Proto != ProtoTCP && t.Proto != ProtoUDP) || !p.IsValid() || (p.Addr().Is4In6() && p.Bits() < 96) {
 		return t, false
 	}
 	p = unmapPrefix(p)

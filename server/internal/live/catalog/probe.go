@@ -211,7 +211,7 @@ func probeUDP(t Target) (model.LiveStreamTest, bool) {
 	case t.UDP.Group.IsValid():
 		err = g.CheckGroup(netip.AddrPortFrom(t.UDP.Group, t.UDP.Port))
 	case t.UDP.Sender.IsValid():
-		if !inTargets(t.Rules.Targets, netip.AddrPortFrom(t.UDP.Sender, t.UDP.Port)) {
+		if !inTargets(t.Rules.Targets, netguard.ProtoUDP, netip.AddrPortFrom(t.UDP.Sender, t.UDP.Port)) {
 			err = netguard.ErrRefused
 		}
 	default:

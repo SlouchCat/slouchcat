@@ -48,9 +48,9 @@ func (a *netTargetAdmin) UpdateSource(_ context.Context, _ int64, w model.LiveSo
 func (a *netTargetAdmin) Source(context.Context, int64) (model.LiveSource, error) {
 	return model.LiveSource{ID: 7, Kind: "m3u_url", Name: "Heimnetz", Enabled: true, ImportState: "ok", AccessState: "ok",
 		ListenInterface: "eth0",
-		LocalTargets: []model.LiveNetTarget{{ID: 3, Address: "192.168.1.20", PrefixLength: 32, PortFrom: 9981, PortTo: 9981,
+		LocalTargets: []model.LiveNetTarget{{ID: 3, Protocol: "tcp", Address: "192.168.1.20", PrefixLength: 32, PortFrom: 9981, PortTo: 9981,
 			Hostname: "box.home.invalid", ConfirmedAt: time.UnixMilli(1_700_000_000_000)},
-			{ID: 4, Address: "239.10.0.0", PrefixLength: 28, PortFrom: 5000, PortTo: 5000, Wide: true, ConfirmedAt: time.UnixMilli(1_700_000_000_001)}},
+			{ID: 4, Protocol: "udp", Address: "239.10.0.0", PrefixLength: 28, PortFrom: 5000, PortTo: 5000, Wide: true, ConfirmedAt: time.UnixMilli(1_700_000_000_001)}},
 		LocalNotAllowed: []model.LiveLocalNotAllowed{{Network: "10.0.0.0/24", Port: 1, Scheme: "http", Entries: 250}, {Network: "10.0.0.0/24", Port: 2, Entries: 250}}}, nil
 }
 
@@ -86,7 +86,7 @@ func TestLiveNetTargetMapping(t *testing.T) {
 	h := NewHandler(o)
 	admin := pf.sessions["p18"].Account.ID
 
-	targets := `"localTargets":[{"id":3},{"address":"192.168.1.16","prefixLength":28,"portFrom":9981,"portTo":9982,` +
+	targets := `"localTargets":[{"id":3},{"protocol":"udp","address":"192.168.1.16","prefixLength":28,"portFrom":9981,"portTo":9982,` +
 		`"confirmToken":"tok","wideConfirm":"16,2"}],"listenInterface":"eth0"`
 	send(t, h, http.MethodPost, BasePath+"/admin/live/sources", "p18", `{"kind":"m3u_url","name":"H",`+targets+`}`, nil)
 	send(t, h, http.MethodPatch, BasePath+"/admin/live/sources/7?confirm=0", "p18", `{`+targets+`}`, nil)
@@ -100,10 +100,10 @@ func TestLiveNetTargetMapping(t *testing.T) {
 			t.Fatalf("write %d: admin %d (want %d), targets %v, interface %v", i, w.AdminID, admin, w.LocalTargets, w.ListenInterface)
 		}
 		kept, added := (*w.LocalTargets)[0], (*w.LocalTargets)[1]
-		if kept.ID == nil || *kept.ID != 3 || kept.Address != nil || kept.ConfirmToken != nil {
+		if kept.ID == nil || *kept.ID != 3 || kept.Protocol != nil || kept.Address != nil || kept.ConfirmToken != nil {
 			t.Errorf("write %d: kept target %+v", i, kept)
 		}
-		if added.ID != nil || *added.Address != "192.168.1.16" || *added.PrefixLength != 28 || *added.PortFrom != 9981 || *added.PortTo != 9982 ||
+		if added.ID != nil || added.Protocol == nil || *added.Protocol != "udp" || *added.Address != "192.168.1.16" || *added.PrefixLength != 28 || *added.PortFrom != 9981 || *added.PortTo != 9982 ||
 			*added.ConfirmToken != "tok" || *added.WideConfirm != "16,2" {
 			t.Errorf("write %d: new target %+v", i, added)
 		}
@@ -127,7 +127,8 @@ func TestLiveNetTargetMapping(t *testing.T) {
 	}
 	if got.ListenInterface != "eth0" || len(got.LocalTargets) != 2 || got.LocalTargets[0]["hostname"] != "box.home.invalid" ||
 		got.LocalTargets[0]["wide"] != false || got.LocalTargets[1]["wide"] != true || got.LocalTargets[1]["prefixLength"] != float64(28) ||
-		got.LocalTargets[0]["confirmedAt"] != float64(1_700_000_000_000) {
+		got.LocalTargets[0]["confirmedAt"] != float64(1_700_000_000_000) || got.LocalTargets[0]["protocol"] != "tcp" ||
+		got.LocalTargets[1]["protocol"] != "udp" {
 		t.Errorf("source targets: %s", src.Body.String())
 	}
 	if len(got.LocalNotAllowed) != 2 || got.LocalNotAllowed[0]["network"] != "10.0.0.0/24" || got.LocalNotAllowed[0]["entries"] != float64(250) ||
@@ -156,5 +157,46 @@ func TestLiveNetTargetMapping(t *testing.T) {
 	if in.Code != http.StatusOK || strings.Count(in.Body.String(), `"udp"`) != 1 ||
 		!strings.Contains(in.Body.String(), `"udp":{"datagrams":100,"floodDropped":0,"foreignDropped":0,"invalidDropped":0,"late":0,"lost":1,"receiveBuffer":4194304}`) {
 		t.Errorf("ingests: %d %s", in.Code, in.Body.String())
+	}
+}
+
+// resolveNetSpy records the requests of resolveLiveNetTarget.
+type resolveNetSpy struct {
+	mu   sync.Mutex
+	reqs []model.LiveNetTargetResolve
+}
+
+func (s *resolveNetSpy) Resolve(_ context.Context, _ int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reqs = append(s.reqs, req)
+	return model.LiveNetTargetResolution{Protocol: req.Protocol, Host: req.Host, Addresses: []model.LiveNetTargetCandidate{},
+		Refused: []model.LiveNetTargetRefused{}}, nil
+}
+
+// resolveLiveNetTarget hands the protocol and the source to the catalogue (S4, S6 of the security
+// review of stage H) and answers the protocol; an absent sourceId is 0, a new source.
+func TestLiveNetTargetResolveMapping(t *testing.T) {
+	t.Parallel()
+	pf := newProfileFixture(t)
+	spy := &resolveNetSpy{}
+	o := pf.opts
+	o.LiveNetTargets = spy
+	h := NewHandler(o)
+	const path = BasePath + "/admin/live/net-targets/resolve"
+	for body, want := range map[string]model.LiveNetTargetResolve{
+		`{"protocol":"udp","host":"192.168.1.50","portFrom":5000,"sourceId":7}`: {SourceID: 7, Protocol: "udp", Host: "192.168.1.50", PortFrom: 5000},
+		`{"protocol":"tcp","host":"192.168.1.20","portFrom":9981}`:              {Protocol: "tcp", Host: "192.168.1.20", PortFrom: 9981},
+	} {
+		rec := send(t, h, http.MethodPost, path, "p18", body, nil)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"protocol":"`+want.Protocol+`"`) {
+			t.Errorf("%s: %d %s", body, rec.Code, rec.Body.String())
+		}
+		spy.mu.Lock()
+		got := spy.reqs[len(spy.reqs)-1]
+		spy.mu.Unlock()
+		if got.SourceID != want.SourceID || got.Protocol != want.Protocol || got.Host != want.Host || got.PortFrom != want.PortFrom {
+			t.Errorf("%s: request %+v, want %+v", body, got, want)
+		}
 	}
 }

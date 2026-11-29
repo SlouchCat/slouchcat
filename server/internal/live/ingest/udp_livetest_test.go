@@ -366,7 +366,7 @@ func mcastGroup(last byte) netip.Addr {
 }
 
 func groupRules(g netip.Addr, port uint16) netguard.Rules {
-	return netguard.Rules{Targets: []netguard.Target{{Prefix: netip.PrefixFrom(g, 32), Ports: netguard.Ports{First: port, Last: port}}}}
+	return netguard.Rules{Targets: []netguard.Target{{Proto: netguard.ProtoUDP, Prefix: netip.PrefixFrom(g, 32), Ports: netguard.Ports{First: port, Last: port}}}}
 }
 
 // AK-L-043, AK-L-239 (multicast on loopback): the receiver joins only the confirmed group, on

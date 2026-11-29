@@ -30,9 +30,11 @@ import (
 // Fixed targets in the home network (concept 28 stage H; 04 10.9, 12 4.5 and 4.10, 08 3.7, T-5,
 // RT-05, SM-01, SM-06, SM-41): a source reaches a device in the home network only at an address
 // (or a network of at most 16 addresses) with a port (or a range of at most 16 ports) the
-// administrator confirmed for exactly this source. resolveLiveNetTarget resolves an address or a
-// hostname once and binds the shown addresses with their ports to the administrator for 10
-// minutes (confirmToken); LiveSourceWrite.localTargets stores them only with that token, a network
+// administrator confirmed for exactly this source, over the protocol of the target (S4 of the
+// security review of stage H): a tcp target allows the HTTP and HTTPS connections, a udp target
+// the reception of UDP and RTP, never the other. resolveLiveNetTarget resolves an address or a
+// hostname once and binds the shown addresses with their ports and the protocol to the
+// administrator and the source for 10 minutes (confirmToken); LiveSourceWrite.localTargets stores them only with that token, a network
 // or a range only with the second confirmation wideConfirm, never with a gateway in it and never
 // what netguard.Confirmable refuses. Every change raises the rule revision of the source in the
 // same transaction, so its receivers end and connect again with the new rules (T-29), and writes
@@ -77,13 +79,34 @@ func lookupHost(ctx context.Context, host string) ([]netip.Addr, error) {
 // netTarget is a fixed target of a source as stored or about to be stored.
 type netTarget struct {
 	id       int64 // 0: new
+	proto    netguard.Proto
 	prefix   netip.Prefix
 	ports    netguard.Ports
 	hostname string
 	wide     bool
 }
 
-func (t netTarget) guard() netguard.Target { return netguard.Target{Prefix: t.prefix, Ports: t.ports} }
+func (t netTarget) guard() netguard.Target {
+	return netguard.Target{Proto: t.proto, Prefix: t.prefix, Ports: t.ports}
+}
+
+// parseProto reads the protocol of a target (LiveNetProtocol); ok false for any other value.
+func parseProto(raw string) (netguard.Proto, bool) {
+	switch p := netguard.Proto(raw); p {
+	case netguard.ProtoTCP, netguard.ProtoUDP:
+		return p, true
+	}
+	return "", false
+}
+
+// schemeProto is the protocol a target needs for an entry of the scheme: udp for udp and rtp,
+// tcp for http and https.
+func schemeProto(scheme string) netguard.Proto {
+	if udpScheme(scheme) {
+		return netguard.ProtoUDP
+	}
+	return netguard.ProtoTCP
+}
 
 // display is the address of a log line and an event: the address, or the network with its
 // length.
@@ -97,10 +120,11 @@ func (t netTarget) display() string {
 func storedTarget(r liveq.LiveNetTarget) (netTarget, bool) {
 	a, err := netip.ParseAddr(r.Address)
 	first, last := r.PortFrom, r.PortTo
-	if err != nil || first < 1 || first > 65535 || last < 1 || last > 65535 || last < first { // the CHECKs of the table
+	proto, ok := parseProto(r.Proto)
+	if err != nil || !ok || first < 1 || first > 65535 || last < 1 || last > 65535 || last < first { // the CHECKs of the table
 		return netTarget{}, false
 	}
-	return netTarget{id: r.ID, prefix: netip.PrefixFrom(a, int(r.PrefixLen)), ports: netguard.Ports{First: uint16(first),
+	return netTarget{id: r.ID, proto: proto, prefix: netip.PrefixFrom(a, int(r.PrefixLen)), ports: netguard.Ports{First: uint16(first),
 		Last: uint16(last)}, hostname: r.Hostname.String, wide: r.WideConfirmedAt.Valid}, true
 }
 
@@ -117,7 +141,7 @@ func storedTargets(rows []liveq.LiveNetTarget) []netTarget {
 func targetModels(rows []liveq.LiveNetTarget) []model.LiveNetTarget {
 	out := make([]model.LiveNetTarget, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.LiveNetTarget{ID: r.ID, Address: r.Address, PrefixLength: int(r.PrefixLen),
+		out = append(out, model.LiveNetTarget{ID: r.ID, Protocol: r.Proto, Address: r.Address, PrefixLength: int(r.PrefixLen),
 			PortFrom: int(r.PortFrom), PortTo: int(r.PortTo), Wide: r.WideConfirmedAt.Valid, Hostname: r.Hostname.String,
 			ConfirmedAt: time.UnixMilli(r.ConfirmedAt)})
 	}
@@ -163,18 +187,18 @@ func (s *Service) SourceRules(ctx context.Context, sourceID int64) (netguard.Rul
 	return s.rules(storedTargets(rows)), src.RulesRev, nil
 }
 
-func inTargets(tg []netguard.Target, ap netip.AddrPort) bool {
-	return slices.ContainsFunc(tg, func(t netguard.Target) bool { return t.Contains(ap) })
+func inTargets(tg []netguard.Target, p netguard.Proto, ap netip.AddrPort) bool {
+	return slices.ContainsFunc(tg, func(t netguard.Target) bool { return t.Contains(p, ap) })
 }
 
 // blockedAt reports an entry that is never connected («Ziel im Heimnetz nicht freigegeben»,
 // 12 4.5): an http or https host in the home network (Options.LocalTarget) whose address and port
-// no fixed target of the source holds, and every udp or rtp entry outside the targets, which are
-// always local (04 10.9). A hostname is never inside a target: the guard decides on the address
-// it resolves to when it connects.
+// no tcp target of the source holds, and every udp or rtp entry outside the udp targets, which
+// are always local (04 10.9). A hostname is never inside a target: the guard decides on the
+// address it resolves to when it connects.
 func (s *Service) blockedAt(tg []netguard.Target, scheme, host string, port uint16) bool {
 	a, err := netip.ParseAddr(strings.Trim(host, "[]"))
-	in := err == nil && a.Zone() == "" && inTargets(tg, netip.AddrPortFrom(a.Unmap(), port))
+	in := err == nil && a.Zone() == "" && inTargets(tg, schemeProto(scheme), netip.AddrPortFrom(a.Unmap(), port))
 	if udpScheme(scheme) {
 		return !in
 	}
@@ -185,7 +209,7 @@ func (s *Service) blockedAt(tg []netguard.Target, scheme, host string, port uint
 func (s *Service) blockedURL(tg []netguard.Target, u *url.URL) bool {
 	if udpScheme(u.Scheme) {
 		e, ok := parseUDP(u)
-		return !ok || !e.addr().IsValid() || !inTargets(tg, netip.AddrPortFrom(e.addr(), e.port))
+		return !ok || !e.addr().IsValid() || !inTargets(tg, netguard.ProtoUDP, netip.AddrPortFrom(e.addr(), e.port))
 	}
 	return s.blockedAt(tg, u.Scheme, u.Hostname(), urlPort(u))
 }
@@ -360,12 +384,24 @@ func wideConfirmation(t netTarget) string {
 // (an address is taken as it is) and returns the addresses that may be confirmed with their ports
 // and the refused ones with the reason of netguard.Confirmable (loopback, unspecified, reserved,
 // link_local, multicast, public, too_wide, own_address, own_network, gateway, invalid). Nothing
-// connects to a target. 10 calls per minute per administrator.
+// connects to a target. The token is bound to the protocol and to req.SourceID (0: a new source).
+// A udp target listens on a port from 1024 (portFrom privileged_port); a multicast group over tcp
+// is refused as multicast. 10 calls per minute per administrator.
 func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error) {
 	if err := s.resolveSlot(adminID); err != nil {
 		return model.LiveNetTargetResolution{}, err
 	}
 	var verr *model.ValidationError
+	proto, ok := parseProto(req.Protocol)
+	switch {
+	case req.Protocol == "":
+		verr = verr.Add("protocol", "required")
+	case !ok:
+		verr = verr.Add("protocol", "invalid")
+	}
+	if req.SourceID < 0 {
+		verr = verr.Add("sourceId", "invalid")
+	}
 	ports, code := targetPorts(req.PortFrom, req.PortTo)
 	if code != "" {
 		field := "portTo"
@@ -373,6 +409,8 @@ func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetT
 			field = "portFrom"
 		}
 		verr = verr.Add(field, code)
+	} else if proto == netguard.ProtoUDP && ports.First < netguard.MinUDPPort {
+		verr = verr.Add("portFrom", string(netguard.ReasonPrivileged))
 	}
 	host := strings.TrimSpace(req.Host)
 	var prefixes []netip.Prefix
@@ -414,12 +452,12 @@ func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetT
 		prefixes = prefixes[:maxResolved]
 	}
 	env := s.confirmEnv()
-	res := model.LiveNetTargetResolution{Host: host, Hostname: hostname != "",
+	res := model.LiveNetTargetResolution{Protocol: string(proto), Host: host, Hostname: hostname != "",
 		Addresses: []model.LiveNetTargetCandidate{}, Refused: []model.LiveNetTargetRefused{}}
 	var cands []netTarget
 	for _, p := range prefixes {
-		t := netTarget{prefix: p, ports: ports}
-		if r := netguard.Confirmable(p, ports, env); r != "" {
+		t := netTarget{proto: proto, prefix: p, ports: ports}
+		if r := netguard.Confirmable(proto, p, ports, env); r != "" {
 			res.Refused = append(res.Refused, model.LiveNetTargetRefused{Address: t.display(), Reason: string(r)})
 			continue
 		}
@@ -430,7 +468,7 @@ func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetT
 	}
 	if len(cands) > 0 {
 		exp := s.now().Add(confirmTTL).Truncate(time.Second)
-		res.ConfirmToken, res.ExpiresAt = s.confirmToken(adminID, exp, hostname, cands), exp
+		res.ConfirmToken, res.ExpiresAt = s.confirmToken(adminID, req.SourceID, exp, hostname, cands), exp
 	}
 	return res, nil
 }
@@ -470,10 +508,12 @@ func (s *Service) resolveSlot(adminID int64) error {
 	return nil
 }
 
-// confirmToken binds the candidates with their ports and the hostname to the administrator until
-// exp: version, expiry (Unix seconds), a random nonce (each resolution its own token, so a save
-// can spend it, spendTokens), the hostname and a tag per candidate, base64url.
-func (s *Service) confirmToken(adminID int64, exp time.Time, hostname string, cands []netTarget) string {
+// confirmToken binds the candidates with their ports and protocol and the hostname to the
+// administrator and the source (0: a new source; S6 of the security review of stage H) until exp:
+// version, expiry (Unix seconds), a random nonce (each resolution its own token, so a save can
+// spend it, spendTokens), the hostname and a tag per candidate, base64url. The source is in the
+// tags only, so a save names it from its own path, never from the token.
+func (s *Service) confirmToken(adminID, sourceID int64, exp time.Time, hostname string, cands []netTarget) string {
 	b := []byte{tokenVersion}
 	b = binary.BigEndian.AppendUint32(b, uint32(exp.Unix())) //nolint:gosec // G115: Unix seconds of now + 10 min fit until 2106
 	b = append(b, rand.Text()[:tokenNonceLen]...)
@@ -481,27 +521,27 @@ func (s *Service) confirmToken(adminID int64, exp time.Time, hostname string, ca
 	b = append(b, hostname...)
 	nonce := b[5 : 5+tokenNonceLen]
 	for _, c := range cands {
-		b = append(b, s.tokenTag(adminID, exp, nonce, hostname, c)...)
+		b = append(b, s.tokenTag(adminID, sourceID, exp, nonce, hostname, c)...)
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-func (s *Service) tokenTag(adminID int64, exp time.Time, nonce []byte, hostname string, t netTarget) []byte {
+func (s *Service) tokenTag(adminID, sourceID int64, exp time.Time, nonce []byte, hostname string, t netTarget) []byte {
 	m := hmac.New(sha256.New, s.netKey)
 	var n [8]byte
 	binary.BigEndian.PutUint64(n[:], uint64(adminID)) //nolint:gosec // G115: the bits of the id, its sign does not matter
 	m.Write(n[:])
-	fmt.Fprintf(m, "|%d|%s|%s|%s|%d|%d", exp.Unix(), nonce, hostname, t.prefix.String(), t.ports.First, t.ports.Last)
+	fmt.Fprintf(m, "|%d|%d|%s|%s|%s|%s|%d|%d", sourceID, exp.Unix(), nonce, hostname, t.proto, t.prefix.String(), t.ports.First, t.ports.Last)
 	return m.Sum(nil)[:tokenTagLen]
 }
 
-// errToken: a confirmToken that is malformed, expired, of another administrator or for another
-// address or port.
+// errToken: a confirmToken that is malformed, expired, of another administrator or source or for
+// another address, port or protocol.
 var errToken = errors.New("live catalog: confirm token does not hold the target")
 
-// checkToken verifies that token binds t to the administrator and returns its hostname and the
-// key under which a save spends it (spendTokens).
-func (s *Service) checkToken(token string, adminID int64, t netTarget) (string, tokenUse, error) {
+// checkToken verifies that token binds t to the administrator and the source (0: a new source)
+// and returns its hostname and the key under which a save spends it (spendTokens).
+func (s *Service) checkToken(token string, adminID, sourceID int64, t netTarget) (string, tokenUse, error) {
 	b, err := base64.RawURLEncoding.DecodeString(token)
 	const head = 5 + tokenNonceLen + 1 // version, expiry, nonce, length of the hostname
 	if err != nil || len(b) < head || b[0] != tokenVersion {
@@ -515,7 +555,7 @@ func (s *Service) checkToken(token string, adminID int64, t netTarget) (string, 
 		return "", tokenUse{}, errToken
 	}
 	hostname, tags := string(rest[:hl]), rest[hl:]
-	want := s.tokenTag(adminID, exp, nonce, hostname, t)
+	want := s.tokenTag(adminID, sourceID, exp, nonce, hostname, t)
 	for i := 0; i < len(tags); i += tokenTagLen {
 		if subtle.ConstantTimeCompare(tags[i:i+tokenTagLen], want) == 1 {
 			key := sha256.Sum256(append(b[:head-1:head-1], want...)) // version, expiry, nonce, the target's tag
@@ -527,9 +567,8 @@ func (s *Service) checkToken(token string, adminID int64, t netTarget) (string, 
 
 // tokenUse is one target of a confirmToken that a save spends: a token confirms each of its
 // targets once (S6 of the review of stage H), so a token seen in a request or a log cannot
-// confirm the same target again, for another source neither. Interpretation of the build: the
-// token stays bound to the administrator, not to the source; resolveLiveNetTarget names no
-// source (contract 1.47.0).
+// confirm the same target again. It is bound to the source of resolveLiveNetTarget.sourceId as
+// well (0: a new source), so it never confirms a target of another source.
 type tokenUse struct {
 	key   [sha256.Size]byte
 	exp   time.Time
@@ -573,8 +612,9 @@ func (s *Service) spendTokens(uses []tokenUse) error {
 // address and ports and, for a network or a range, wideConfirm with the counts; netguard.Confirmable
 // is asked again (an interface or a gateway may have changed since the resolution). The result is
 // the whole new list; changed reports a difference from cur; uses are the tokens to spend
-// (spendTokens) when the list is stored.
-func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64, cur []netTarget, verr *model.ValidationError) ([]netTarget, bool, []tokenUse, *model.ValidationError) {
+// (spendTokens) when the list is stored. sourceID is the source saved (0: a new one); a token
+// resolved for another source is confirmToken invalid. A new entry names its protocol.
+func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID, sourceID int64, cur []netTarget, verr *model.ValidationError) ([]netTarget, bool, []tokenUse, *model.ValidationError) {
 	if len(list) > maxNetTargets {
 		return nil, false, nil, verr.Add("localTargets", "too_many")
 	}
@@ -587,7 +627,7 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 		if w.ID != nil {
 			j := slices.IndexFunc(cur, func(t netTarget) bool { return t.id == *w.ID })
 			switch {
-			case w.Address != nil || w.PrefixLength != nil || w.PortFrom != nil || w.PortTo != nil || w.ConfirmToken != nil || w.WideConfirm != nil:
+			case w.Protocol != nil || w.Address != nil || w.PrefixLength != nil || w.PortFrom != nil || w.PortTo != nil || w.ConfirmToken != nil || w.WideConfirm != nil:
 				verr = verr.Add(field+".id", "invalid")
 			case j < 0:
 				verr = verr.Add(field+".id", "not_found")
@@ -598,8 +638,13 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 			}
 			continue
 		}
-		if w.Address == nil || w.PortFrom == nil || w.ConfirmToken == nil {
+		if w.Protocol == nil || w.Address == nil || w.PortFrom == nil || w.ConfirmToken == nil {
 			verr = verr.Add(field, "required")
+			continue
+		}
+		proto, ok := parseProto(*w.Protocol)
+		if !ok {
+			verr = verr.Add(field+".protocol", "invalid")
 			continue
 		}
 		a, ok := parseTargetAddr(*w.Address)
@@ -617,17 +662,17 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 			verr = verr.Add(field+".portTo", code)
 			continue
 		}
-		t := netTarget{prefix: p, ports: ports}
+		t := netTarget{proto: proto, prefix: p, ports: ports}
 		a1, n1 := countOf(t)
 		t.wide = a1 > 1 || n1 > 1
-		hostname, use, err := s.checkToken(*w.ConfirmToken, adminID, t)
+		hostname, use, err := s.checkToken(*w.ConfirmToken, adminID, sourceID, t)
 		if err != nil {
 			verr = verr.Add(field+".confirmToken", "invalid")
 			continue
 		}
 		t.hostname = hostname
 		use.field = field + ".confirmToken"
-		if r := netguard.Confirmable(p, ports, env); r != "" {
+		if r := netguard.Confirmable(proto, p, ports, env); r != "" {
 			verr = verr.Add(field, string(r))
 			continue
 		}
@@ -635,7 +680,7 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 			verr = verr.Add(field+".wideConfirm", "required")
 			continue
 		}
-		if slices.ContainsFunc(out, func(o netTarget) bool { return o.prefix == t.prefix && o.ports == t.ports }) {
+		if slices.ContainsFunc(out, func(o netTarget) bool { return o.proto == t.proto && o.prefix == t.prefix && o.ports == t.ports }) {
 			verr = verr.Add(field, "duplicate")
 			continue
 		}
@@ -714,7 +759,7 @@ func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID i
 		if t.prefix.Addr().Is4() {
 			family = 4
 		}
-		p := liveq.InsertLiveNetTargetParams{SourceID: sourceID, Family: family, Address: t.prefix.Addr().String(),
+		p := liveq.InsertLiveNetTargetParams{SourceID: sourceID, Proto: string(t.proto), Family: family, Address: t.prefix.Addr().String(),
 			PrefixLen: int64(t.prefix.Bits()), PortFrom: int64(t.ports.First), PortTo: int64(t.ports.Last),
 			Hostname: nullString(t.hostname), ConfirmedBy: nullInt(in.adminID), ConfirmedAt: now}
 		if t.wide {
@@ -745,7 +790,7 @@ func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID i
 // netEvent writes an event of the log of the administration (LA-12, SM-41, AK-L-270): host is the
 // address or network, port the first port; administrator, no password, no address of a source.
 func (s *Service) netEvent(ctx context.Context, q *liveq.Queries, sourceID int64, e netTargetEvent, adminID int64, email string, now int64) error {
-	detail := map[string]any{"host": e.t.display(), "port": int(e.t.ports.First)}
+	detail := map[string]any{"host": e.t.display(), "port": int(e.t.ports.First), "protocol": string(e.t.proto)}
 	if e.t.ports.Last != e.t.ports.First {
 		detail["port_to"] = int(e.t.ports.Last)
 	}
@@ -776,14 +821,16 @@ func (s *Service) logTargets(ctx context.Context, sourceID, adminID int64, event
 		if e.kind == eventNetRevoked {
 			msg = "live net target revoked"
 		}
-		s.log.WarnContext(ctx, msg, "source_id", sourceID, "account_id", adminID, "address", e.t.display(),
-			"port", int(e.t.ports.First), "port_last", int(e.t.ports.Last), "wide", e.t.wide)
+		s.log.WarnContext(ctx, msg, "source_id", sourceID, "account_id", adminID, "protocol", string(e.t.proto),
+			"address", e.t.display(), "port", int(e.t.ports.First), "port_last", int(e.t.ports.Last), "wide", e.t.wide)
 	}
 }
 
 // localHint is the hint of a test for an address in the home network the administrator entered
 // himself outside the targets (12 O-10); nil for a hostname and for loopback, unspecified and
-// link-local addresses, which are no device in the home network. Nothing connects to it.
+// link-local addresses, which are no device in the home network. Nothing connects to it. The
+// caller asks only for an address blockedURL refused, which checks the protocol of the scheme: a
+// udp or rtp address outside the udp targets, an http or https address outside the tcp ones.
 func localHint(u *url.URL) *model.LiveLocalHint {
 	var a netip.Addr
 	var port uint16

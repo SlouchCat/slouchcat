@@ -24,8 +24,8 @@ func (s *server) ResolveLiveNetTarget(ctx context.Context, req gen.ResolveLiveNe
 		return s.liveProblem(ctx, model.ErrNotImplemented), nil
 	}
 	b := deref(req.Body)
-	res, err := s.opts.LiveNetTargets.Resolve(ctx, adminAccountID(ctx),
-		model.LiveNetTargetResolve{Host: b.Host, PrefixLength: b.PrefixLength, PortFrom: b.PortFrom, PortTo: b.PortTo})
+	res, err := s.opts.LiveNetTargets.Resolve(ctx, adminAccountID(ctx), model.LiveNetTargetResolve{SourceID: deref(b.SourceId),
+		Protocol: string(b.Protocol), Host: b.Host, PrefixLength: b.PrefixLength, PortFrom: b.PortFrom, PortTo: b.PortTo})
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
@@ -33,7 +33,7 @@ func (s *server) ResolveLiveNetTarget(ctx context.Context, req gen.ResolveLiveNe
 }
 
 func toLiveNetTargetResolution(r model.LiveNetTargetResolution) gen.LiveNetTargetResolution {
-	out := gen.LiveNetTargetResolution{Host: r.Host, Hostname: optTrue(r.Hostname), ConfirmToken: optString(r.ConfirmToken),
+	out := gen.LiveNetTargetResolution{Protocol: gen.LiveNetProtocol(r.Protocol), Host: r.Host, Hostname: optTrue(r.Hostname), ConfirmToken: optString(r.ConfirmToken),
 		ExpiresAt: optMs(r.ExpiresAt), Addresses: make([]gen.LiveNetTargetCandidate, 0, len(r.Addresses)),
 		Refused: make([]gen.LiveNetTargetRefused, 0, len(r.Refused))}
 	for _, c := range r.Addresses {
@@ -53,7 +53,7 @@ func toLiveNetTargets(list []model.LiveNetTarget) *[]gen.LiveNetTarget {
 	}
 	out := make([]gen.LiveNetTarget, 0, len(list))
 	for _, t := range list {
-		out = append(out, gen.LiveNetTarget{Id: t.ID, Address: t.Address, PrefixLength: t.PrefixLength, PortFrom: t.PortFrom,
+		out = append(out, gen.LiveNetTarget{Id: t.ID, Protocol: gen.LiveNetProtocol(t.Protocol), Address: t.Address, PrefixLength: t.PrefixLength, PortFrom: t.PortFrom,
 			PortTo: t.PortTo, Wide: t.Wide, Hostname: optString(t.Hostname), ConfirmedAt: t.ConfirmedAt.UnixMilli()})
 	}
 	return &out
@@ -83,7 +83,12 @@ func fromLiveNetTargetWrites(list *[]gen.LiveNetTargetWrite) *[]model.LiveNetTar
 	}
 	out := make([]model.LiveNetTargetWrite, 0, len(*list))
 	for _, t := range *list {
-		out = append(out, model.LiveNetTargetWrite{ID: t.Id, Address: t.Address, PrefixLength: t.PrefixLength, PortFrom: t.PortFrom,
+		var proto *string
+		if t.Protocol != nil {
+			p := string(*t.Protocol)
+			proto = &p
+		}
+		out = append(out, model.LiveNetTargetWrite{ID: t.Id, Protocol: proto, Address: t.Address, PrefixLength: t.PrefixLength, PortFrom: t.PortFrom,
 			PortTo: t.PortTo, ConfirmToken: t.ConfirmToken, WideConfirm: t.WideConfirm})
 	}
 	return &out

@@ -204,7 +204,7 @@ func TestUDPSenderAllowed(t *testing.T) {
 func TestUDPUnicastSenderRefused(t *testing.T) {
 	port := uint16(47811)
 	c := NewClient(Config{Rules: netguard.Rules{Targets: []netguard.Target{
-		{Prefix: netip.MustParsePrefix("192.168.1.20/32"), Ports: netguard.Ports{First: port, Last: port}},
+		{Proto: netguard.ProtoUDP, Prefix: netip.MustParsePrefix("192.168.1.20/32"), Ports: netguard.Ports{First: port, Last: port}},
 	}}})
 	defer c.Close()
 	for _, sender := range []string{"192.168.1.21", "203.0.113.5", "127.0.0.1"} {
@@ -217,6 +217,29 @@ func TestUDPUnicastSenderRefused(t *testing.T) {
 		}
 		if r.Stats().Listen.IsValid() {
 			t.Errorf("sender %s: socket opened", sender)
+		}
+	}
+	// S4: a tcp target for the sender and the port allows no UDP reception from it, and one for a
+	// group joins nothing.
+	g := netip.MustParseAddr("239.255.77.9")
+	tcp := NewClient(Config{Rules: netguard.Rules{HostNetwork: true, Targets: []netguard.Target{
+		{Proto: netguard.ProtoTCP, Prefix: netip.MustParsePrefix("192.168.1.20/32"), Ports: netguard.Ports{First: port, Last: port}},
+		{Proto: netguard.ProtoTCP, Prefix: netip.PrefixFrom(g, 32), Ports: netguard.Ports{First: port, Last: port}},
+	}}})
+	defer tcp.Close()
+	for name, tg := range map[string]UDPTarget{
+		"unicast sender":  {Port: port, Sender: netip.MustParseAddr("192.168.1.20"), Interface: "lo"},
+		"multicast group": {Port: port, Group: g, Interface: "lo"},
+	} {
+		r, err := NewUDP(tcp, tg, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Run(t.Context(), nil); CodeOf(err) != CodeLocalNotAllowed {
+			t.Errorf("%s with a tcp target: %v", name, err)
+		}
+		if r.Stats().Listen.IsValid() {
+			t.Errorf("%s with a tcp target: socket opened", name)
 		}
 	}
 }

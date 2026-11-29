@@ -65,7 +65,7 @@ func (q *Queries) DeleteLiveNetTargets(ctx context.Context, sourceID int64) (int
 }
 
 const getLiveNetTarget = `-- name: GetLiveNetTarget :one
-SELECT id, source_id, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE id = ?1 AND source_id = ?2
+SELECT id, source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE id = ?1 AND source_id = ?2
 `
 
 type GetLiveNetTargetParams struct {
@@ -79,6 +79,7 @@ func (q *Queries) GetLiveNetTarget(ctx context.Context, arg GetLiveNetTargetPara
 	err := row.Scan(
 		&i.ID,
 		&i.SourceID,
+		&i.Proto,
 		&i.Family,
 		&i.Address,
 		&i.PrefixLen,
@@ -93,15 +94,16 @@ func (q *Queries) GetLiveNetTarget(ctx context.Context, arg GetLiveNetTargetPara
 }
 
 const insertLiveNetTarget = `-- name: InsertLiveNetTarget :one
-INSERT INTO live_net_targets (source_id, family, address, prefix_len, port_from, port_to, hostname,
+INSERT INTO live_net_targets (source_id, proto, family, address, prefix_len, port_from, port_to, hostname,
                               confirmed_by, confirmed_at, wide_confirmed_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
-        ?8, ?9, ?10)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+        ?9, ?10, ?11)
 RETURNING id
 `
 
 type InsertLiveNetTargetParams struct {
 	SourceID        int64
+	Proto           string
 	Family          int64
 	Address         string
 	PrefixLen       int64
@@ -116,6 +118,7 @@ type InsertLiveNetTargetParams struct {
 func (q *Queries) InsertLiveNetTarget(ctx context.Context, arg InsertLiveNetTargetParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertLiveNetTarget,
 		arg.SourceID,
+		arg.Proto,
 		arg.Family,
 		arg.Address,
 		arg.PrefixLen,
@@ -132,7 +135,7 @@ func (q *Queries) InsertLiveNetTarget(ctx context.Context, arg InsertLiveNetTarg
 }
 
 const listAllLiveNetTargets = `-- name: ListAllLiveNetTargets :many
-SELECT id, source_id, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets ORDER BY source_id, family, address, prefix_len, port_from, id
+SELECT id, source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets ORDER BY source_id, proto, family, address, prefix_len, port_from, id
 `
 
 // The targets of every source, for the guards per source and rule version.
@@ -148,6 +151,7 @@ func (q *Queries) ListAllLiveNetTargets(ctx context.Context) ([]LiveNetTarget, e
 		if err := rows.Scan(
 			&i.ID,
 			&i.SourceID,
+			&i.Proto,
 			&i.Family,
 			&i.Address,
 			&i.PrefixLen,
@@ -173,11 +177,12 @@ func (q *Queries) ListAllLiveNetTargets(ctx context.Context) ([]LiveNetTarget, e
 
 const listLiveNetTargets = `-- name: ListLiveNetTargets :many
 
-SELECT id, source_id, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE source_id = ? ORDER BY family, address, prefix_len, port_from, id
+SELECT id, source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE source_id = ? ORDER BY proto, family, address, prefix_len, port_from, id
 `
 
 // Fixed targets in the home network of a live TV source and its receiving interface (package
-// store/liveq, concept 28 stage H, 07-datenmodell.md 3.2; owner: package live/catalog). No column
+// store/liveq, concept 28 stage H, 07-datenmodell.md 3.2; owner: package live/catalog). proto is
+// tcp (HTTP, HTTPS) or udp (UDP, RTP reception); a row allows only its protocol. No column
 // holds a secret: address, ports and hostname are part of the backup. The service checks the rules
 // the schema cannot (at most 16 rows per source, no gateway, nothing that can never be confirmed)
 // and raises live_sources.rules_rev with BumpLiveSourceRules in the same transaction as every
@@ -194,6 +199,7 @@ func (q *Queries) ListLiveNetTargets(ctx context.Context, sourceID int64) ([]Liv
 		if err := rows.Scan(
 			&i.ID,
 			&i.SourceID,
+			&i.Proto,
 			&i.Family,
 			&i.Address,
 			&i.PrefixLen,

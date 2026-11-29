@@ -91,14 +91,22 @@ func newNetHarness(t *testing.T, opts ...func(*harness, *Options)) *netHarness {
 
 func (n *netHarness) advance(d time.Duration) { n.now = n.now.Add(d) }
 
+// resolve resolves a tcp target for a new source, resolveFor one of the protocol for the source
+// src (0: a new one).
 func (n *netHarness) resolve(host string, prefix *int, from int, to *int) (model.LiveNetTargetResolution, error) {
-	return n.svc.Resolve(n.ctx, n.admin, model.LiveNetTargetResolve{Host: host, PrefixLength: prefix, PortFrom: from, PortTo: to})
+	return n.resolveFor(0, model.LiveNetProtoTCP, host, prefix, from, to)
+}
+
+func (n *netHarness) resolveFor(src int64, proto, host string, prefix *int, from int, to *int) (model.LiveNetTargetResolution, error) {
+	return n.svc.Resolve(n.ctx, n.admin, model.LiveNetTargetResolve{SourceID: src, Protocol: proto, Host: host, PrefixLength: prefix,
+		PortFrom: from, PortTo: to})
 }
 
 // write is the entry of localTargets for candidate c of res.
 func write(res model.LiveNetTargetResolution, c int, wide string) model.LiveNetTargetWrite {
 	a := res.Addresses[c]
-	w := model.LiveNetTargetWrite{Address: ptr(a.Address), PortFrom: ptr(a.PortFrom), ConfirmToken: ptr(res.ConfirmToken)}
+	w := model.LiveNetTargetWrite{Protocol: ptr(res.Protocol), Address: ptr(a.Address), PortFrom: ptr(a.PortFrom),
+		ConfirmToken: ptr(res.ConfirmToken)}
 	if a.PrefixLength != 32 && a.PrefixLength != 128 {
 		w.PrefixLength = ptr(a.PrefixLength)
 	}
@@ -144,22 +152,27 @@ func TestResolveNetTarget(t *testing.T) {
 	}
 	n.advance(time.Minute)
 	for name, c := range map[string]struct {
+		proto  string
 		host   string
 		prefix *int
+		from   int
 		to     *int
 		want   string
 	}{
-		"(c) /24":            {"192.168.1.0", ptr(24), nil, "prefixLength:too_wide"},
-		"(e) 20 ports":       {"192.168.1.20", nil, ptr(10000), "portTo:too_wide"},
-		"(f) container /16":  {"172.17.0.0", ptr(16), nil, "prefixLength:too_wide"},
-		"(g) /64":            {"fd00:1::", ptr(64), nil, "prefixLength:too_wide"},
-		"ports backwards":    {"192.168.1.20", nil, ptr(9000), "portTo:invalid"},
-		"network for a name": {"tvheadend.home.invalid", ptr(28), nil, "prefixLength:invalid"},
-		"unknown name":       {"nothing.home.invalid", nil, nil, "host:unresolvable"},
-		"numeric host":       {"0x7f000001", nil, nil, "host:invalid"},
-		"url":                {"http://192.168.1.20/", nil, nil, "host:invalid"},
+		"(c) /24":            {"tcp", "192.168.1.0", ptr(24), 9981, nil, "prefixLength:too_wide"},
+		"(e) 20 ports":       {"tcp", "192.168.1.20", nil, 9981, ptr(10000), "portTo:too_wide"},
+		"(f) container /16":  {"tcp", "172.17.0.0", ptr(16), 9981, nil, "prefixLength:too_wide"},
+		"(g) /64":            {"tcp", "fd00:1::", ptr(64), 9981, nil, "prefixLength:too_wide"},
+		"ports backwards":    {"tcp", "192.168.1.20", nil, 9981, ptr(9000), "portTo:invalid"},
+		"network for a name": {"tcp", "tvheadend.home.invalid", ptr(28), 9981, nil, "prefixLength:invalid"},
+		"unknown name":       {"tcp", "nothing.home.invalid", nil, 9981, nil, "host:unresolvable"},
+		"numeric host":       {"tcp", "0x7f000001", nil, 9981, nil, "host:invalid"},
+		"url":                {"tcp", "http://192.168.1.20/", nil, 9981, nil, "host:invalid"},
+		"no protocol":        {"", "192.168.1.20", nil, 9981, nil, "protocol:required"},
+		"unknown protocol":   {"rtp", "192.168.1.20", nil, 9981, nil, "protocol:invalid"},
+		"udp below 1024":     {"udp", "192.168.1.20", nil, 1023, nil, "portFrom:privileged_port"},
 	} {
-		if _, err := n.resolve(c.host, c.prefix, 9981, c.to); firstCode(err) != c.want {
+		if _, err := n.resolveFor(0, c.proto, c.host, c.prefix, c.from, c.to); firstCode(err) != c.want {
 			t.Errorf("%s: %s, want %s", name, firstCode(err), c.want)
 		}
 		n.advance(10 * time.Second) // stay below 10 a minute
@@ -173,6 +186,7 @@ func TestResolveNetTarget(t *testing.T) {
 		{"10.1.2.240", ptr(28)},  // .254 in a bridge network (A-6)
 		{"127.0.0.1", nil}, {"169.254.169.254", nil}, {"8.8.8.8", nil}, {"0.0.0.1", nil},
 		{"fe80::1", nil}, {"::1", nil}, {"224.0.0.5", nil}, // control group
+		{"239.1.1.1", nil}, // a group over tcp (S4)
 	} {
 		res, err := n.resolve(c.host, c.prefix, 9981, nil)
 		if err != nil || len(res.Addresses) != 0 || len(res.Refused) != 1 || res.ConfirmToken != "" {
@@ -183,7 +197,8 @@ func TestResolveNetTarget(t *testing.T) {
 		n.advance(10 * time.Second)
 	}
 	want := map[string]string{"192.168.1.0": "gateway", "10.1.2.240": "gateway", "127.0.0.1": "loopback", "169.254.169.254": "link_local",
-		"8.8.8.8": "public", "0.0.0.1": "unspecified", "fe80::1": "link_local", "::1": "loopback", "224.0.0.5": "multicast"}
+		"8.8.8.8": "public", "0.0.0.1": "unspecified", "fe80::1": "link_local", "::1": "loopback", "224.0.0.5": "multicast",
+		"239.1.1.1": "multicast"}
 	if fmt.Sprint(refused) != fmt.Sprint(want) {
 		t.Errorf("reasons %v, want %v", refused, want)
 	}
@@ -206,7 +221,8 @@ func TestResolveNetTarget(t *testing.T) {
 	if res, err := n.resolve("fd00:1::10", ptr(124), 9981, nil); err != nil || len(res.Addresses) != 1 || res.Addresses[0].AddressCount != 16 {
 		t.Errorf("(g) /124: %+v %v", res, err)
 	}
-	if res, err := n.resolve("239.1.1.1", nil, 5000, nil); err != nil || len(res.Addresses) != 1 {
+	if res, err := n.resolveFor(0, model.LiveNetProtoUDP, "239.1.1.1", nil, 5000, nil); err != nil || len(res.Addresses) != 1 ||
+		res.Protocol != model.LiveNetProtoUDP {
 		t.Errorf("multicast group: %+v %v", res, err)
 	}
 	res, err = n.resolve("TVHeadend.home.invalid.", nil, 9981, nil)
@@ -226,7 +242,7 @@ func TestResolveNetTarget(t *testing.T) {
 	if _, err := n.resolve("192.168.1.20", nil, 9981, nil); !errors.As(err, &tf) || tf.RetryAfter <= 0 {
 		t.Errorf("11th call: %v", err)
 	}
-	if _, err := n.svc.Resolve(n.ctx, 8, model.LiveNetTargetResolve{Host: "192.168.1.20", PortFrom: 9981}); err != nil {
+	if _, err := n.svc.Resolve(n.ctx, 8, model.LiveNetTargetResolve{Protocol: model.LiveNetProtoTCP, Host: "192.168.1.20", PortFrom: 9981}); err != nil {
 		t.Errorf("another administrator: %v", err)
 	}
 	n.advance(time.Minute)
@@ -248,6 +264,7 @@ func TestSaveNetTargets(t *testing.T) {
 	single, _ := n.resolve("192.168.1.20", nil, 9981, nil)
 	wide, _ := n.resolve("192.168.1.16", ptr(28), 9981, nil)
 	named, _ := n.resolve("tvheadend.home.invalid", nil, 9982, nil)
+	forSource, _ := n.resolveFor(5, model.LiveNetProtoTCP, "192.168.1.20", nil, 9981, nil)
 	base := model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Heim"), URL: ptr("https://FAKE-user-9:FAKE-pass-9@list.example.invalid/l.m3u"),
 		AdminID: n.admin}
 	with := func(list ...model.LiveNetTargetWrite) model.LiveSourceWrite {
@@ -265,7 +282,12 @@ func TestSaveNetTargets(t *testing.T) {
 		w    model.LiveSourceWrite
 		want string
 	}{
-		"no token":         {with(model.LiveNetTargetWrite{Address: ptr("192.168.1.20"), PortFrom: ptr(9981)}), "localTargets[0]:required"},
+		"no token":         {with(model.LiveNetTargetWrite{Protocol: ptr("tcp"), Address: ptr("192.168.1.20"), PortFrom: ptr(9981)}), "localTargets[0]:required"},
+		"no protocol":      {with(func() model.LiveNetTargetWrite { w := write(single, 0, ""); w.Protocol = nil; return w }()), "localTargets[0]:required"},
+		"unknown protocol": {with(func() model.LiveNetTargetWrite { w := write(single, 0, ""); w.Protocol = ptr("rtp"); return w }()), "localTargets[0].protocol:invalid"},
+		"other protocol":   {with(func() model.LiveNetTargetWrite { w := write(single, 0, ""); w.Protocol = ptr("udp"); return w }()), "localTargets[0].confirmToken:invalid"},
+		"id and protocol":  {with(model.LiveNetTargetWrite{ID: ptr(int64(99)), Protocol: ptr("tcp")}), "localTargets[0].id:invalid"},
+		"other source":     {with(write(forSource, 0, "")), "localTargets[0].confirmToken:invalid"},
 		"forged token":     {with(write(other, 0, "")), "localTargets[0].confirmToken:invalid"},
 		"other port":       {with(func() model.LiveNetTargetWrite { w := write(single, 0, ""); w.PortFrom = ptr(9982); return w }()), "localTargets[0].confirmToken:invalid"},
 		"other address":    {with(func() model.LiveNetTargetWrite { w := write(single, 0, ""); w.Address = ptr("192.168.1.21"); return w }()), "localTargets[0].confirmToken:invalid"},
@@ -313,6 +335,9 @@ func TestSaveNetTargets(t *testing.T) {
 	got := map[string]model.LiveNetTarget{}
 	for _, lt := range src.LocalTargets {
 		got[fmt.Sprintf("%s/%d:%d-%d", lt.Address, lt.PrefixLength, lt.PortFrom, lt.PortTo)] = lt
+		if lt.Protocol != model.LiveNetProtoTCP {
+			t.Errorf("protocol of %+v", lt)
+		}
 	}
 	if a := got["192.168.1.20/32:9981-9981"]; a.Wide || a.Hostname != "" || !a.ConfirmedAt.Equal(n.now) {
 		t.Errorf("single %+v", a)
@@ -343,7 +368,7 @@ func TestSaveNetTargets(t *testing.T) {
 	}
 	var d map[string]any
 	_ = json.Unmarshal([]byte(es[1].Detail), &d)
-	if d["host"] != "192.168.1.16/28" || d["port"] != float64(9981) || d["account_email"] != "admin@example.invalid" || d["account_id"] != float64(n.admin) {
+	if d["host"] != "192.168.1.16/28" || d["port"] != float64(9981) || d["protocol"] != "tcp" || d["account_email"] != "admin@example.invalid" || d["account_id"] != float64(n.admin) {
 		t.Errorf("event detail %v", d)
 	}
 	logged := n.log.String()
@@ -383,7 +408,7 @@ func TestSaveNetTargets(t *testing.T) {
 		t.Errorf("unchanged list: %v", err)
 	}
 	// The token expires after 10 minutes.
-	fresh, _ := n.resolve("192.168.1.40", nil, 9981, nil)
+	fresh, _ := n.resolveFor(src.ID, model.LiveNetProtoTCP, "192.168.1.40", nil, 9981, nil)
 	n.advance(10*time.Minute + time.Second)
 	add := append(keep, write(fresh, 0, ""))
 	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &add, AdminID: n.admin}, ptr(0)); firstCode(err) != "localTargets[2].confirmToken:invalid" {
@@ -476,13 +501,31 @@ func TestImportLocalSummary(t *testing.T) {
 		t.Error("the summary names an address")
 	}
 
-	// Targets for 10.0.0.5:1, the group 239.1.1.1:5000 and the unicast sender 192.168.1.30:5004.
+	// S4: a tcp target for the unicast sender 192.168.1.30:5004 unblocks no udp entry and changes
+	// no summary row.
+	r, err := n.resolveFor(src.ID, model.LiveNetProtoTCP, "192.168.1.30", nil, 5004, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong := []model.LiveNetTargetWrite{write(r, 0, "")}
+	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &wrong, AdminID: n.admin}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	if n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 503 {
+		t.Error("a tcp target unblocked a udp entry")
+	}
+	if s, _ = n.svc.Source(n.ctx, src.ID); fmt.Sprint(s.LocalNotAllowed) != want {
+		t.Errorf("summary with a tcp target %v, want %s", s.LocalNotAllowed, want)
+	}
+
+	// Targets for 10.0.0.5:1 (tcp), the group 239.1.1.1:5000 and the unicast sender
+	// 192.168.1.30:5004 (udp).
 	var list []model.LiveNetTargetWrite
 	for _, h := range []struct {
-		host string
-		port int
-	}{{"10.0.0.5", 1}, {"239.1.1.1", 5000}, {"192.168.1.30", 5004}} {
-		r, err := n.resolve(h.host, nil, h.port, nil)
+		proto, host string
+		port        int
+	}{{"tcp", "10.0.0.5", 1}, {"udp", "239.1.1.1", 5000}, {"udp", "192.168.1.30", 5004}} {
+		r, err := n.resolveFor(src.ID, h.proto, h.host, nil, h.port, nil)
 		if err != nil || len(r.Addresses) != 1 {
 			t.Fatalf("%s: %+v %v", h.host, r, err)
 		}
@@ -553,7 +596,20 @@ func TestSourceTestLocalHint(t *testing.T) {
 		t.Errorf("udp without target: %+v %v", res, err)
 	}
 	n.advance(time.Second)
-	r, _ := n.resolve("239.1.1.1", nil, 5000, nil)
+	// S4: a udp target for the address of an http list is no target for it: the hint stays.
+	ru, _ := n.resolveFor(0, model.LiveNetProtoUDP, "192.168.1.20", nil, 9981, nil)
+	res, err = n.svc.TestSource(n.ctx, 0, model.LiveSourceWrite{Kind: ptr(kindURL), URL: ptr("http://192.168.1.20:9981/l.m3u"), AdminID: n.admin,
+		LocalTargets: &[]model.LiveNetTargetWrite{write(ru, 0, "")}})
+	if err != nil || res.Error != codeLocalNotAllowed || res.LocalHint == nil || res.LocalHint.Address != "192.168.1.20" {
+		t.Errorf("http list with a udp target: %+v %v", res, err)
+	}
+	n.advance(time.Second)
+	rt, _ := n.resolveFor(0, model.LiveNetProtoTCP, "239.1.1.1", nil, 5000, nil)
+	if len(rt.Addresses) != 0 {
+		t.Errorf("a group over tcp is a candidate: %+v", rt)
+	}
+	n.advance(time.Second)
+	r, _ := n.resolveFor(0, model.LiveNetProtoUDP, "239.1.1.1", nil, 5000, nil)
 	single.LocalTargets = &[]model.LiveNetTargetWrite{write(r, 0, "")}
 	single.ListenInterface = ptr("eth-test")
 	if _, err := n.svc.TestSource(n.ctx, 0, single); err != nil || pr.calls != 1 {
@@ -733,13 +789,13 @@ func TestConfirmTokenSingleUse(t *testing.T) {
 // the first one's (which could exceed 16 and keep a revoked target).
 func TestConcurrentTargetSaves(t *testing.T) {
 	n := newNetHarness(t)
-	a, _ := n.resolve("192.168.1.20", nil, 9981, nil)
-	b, _ := n.resolve("192.168.1.21", nil, 9981, nil)
 	src, err := n.svc.CreateSource(n.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Heim"),
 		URL: ptr("https://list.example.invalid/l.m3u"), AdminID: n.admin})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a, _ := n.resolveFor(src.ID, model.LiveNetProtoTCP, "192.168.1.20", nil, 9981, nil)
+	b, _ := n.resolveFor(src.ID, model.LiveNetProtoTCP, "192.168.1.21", nil, 9981, nil)
 	cur, err := n.svc.loadSource(n.ctx, n.svc.read, src.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -795,5 +851,51 @@ func TestLogoFetcherHostNetwork(t *testing.T) {
 	f, ok := h.svc.fetch.(*HTTPFetcher)
 	if !ok || !f.publicRules().HostNetwork {
 		t.Errorf("default fetcher %T without the network mode", h.svc.fetch)
+	}
+}
+
+// S6 of the security review of stage H: a confirmToken is bound to the source of the resolution
+// (sourceId; 0 a new source). A token resolved for source A confirms the target for A only: a
+// save of source B and of a new source refuse it as confirmToken invalid, and a token resolved for
+// a new source does not confirm a target of an existing one. The refused saves spend nothing.
+func TestConfirmTokenBoundToSource(t *testing.T) {
+	n := newNetHarness(t)
+	create := func(name string) model.LiveSource {
+		t.Helper()
+		src, err := n.svc.CreateSource(n.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr(name),
+			URL: ptr("https://list.example.invalid/" + name + ".m3u"), AdminID: n.admin})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return src
+	}
+	a, b := create("a"), create("b")
+	forA, _ := n.resolveFor(a.ID, model.LiveNetProtoTCP, "192.168.1.20", nil, 9981, nil)
+	forNew, _ := n.resolve("192.168.1.20", nil, 9981, nil)
+	save := func(id int64, res model.LiveNetTargetResolution) error {
+		list := []model.LiveNetTargetWrite{write(res, 0, "")}
+		_, err := n.svc.UpdateSource(n.ctx, id, model.LiveSourceWrite{LocalTargets: &list, AdminID: n.admin}, ptr(0))
+		return err
+	}
+	if err := save(b.ID, forA); firstCode(err) != "localTargets[0].confirmToken:invalid" {
+		t.Errorf("token of a for b: %s", firstCode(err))
+	}
+	list := []model.LiveNetTargetWrite{write(forA, 0, "")}
+	if _, err := n.svc.CreateSource(n.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("c"), URL: ptr("https://list.example.invalid/c.m3u"),
+		AdminID: n.admin, LocalTargets: &list}); firstCode(err) != "localTargets[0].confirmToken:invalid" {
+		t.Errorf("token of a for a new source: %s", firstCode(err))
+	}
+	if err := save(a.ID, forNew); firstCode(err) != "localTargets[0].confirmToken:invalid" {
+		t.Errorf("token of a new source for a: %s", firstCode(err))
+	}
+	if err := save(a.ID, forA); err != nil {
+		t.Fatalf("token of a for a: %v", err)
+	}
+	if n.count(`SELECT count(*) FROM live_net_targets WHERE source_id = ?`, a.ID) != 1 || n.count(`SELECT count(*) FROM live_net_targets`) != 1 {
+		t.Error("targets after the saves")
+	}
+	if _, err := n.svc.Resolve(n.ctx, n.admin, model.LiveNetTargetResolve{SourceID: -1, Protocol: model.LiveNetProtoTCP, Host: "192.168.1.20",
+		PortFrom: 9981}); firstCode(err) != "sourceId:invalid" {
+		t.Errorf("negative source: %s", firstCode(err))
 	}
 }

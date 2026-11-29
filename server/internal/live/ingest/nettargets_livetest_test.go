@@ -27,7 +27,7 @@ func (e *env) mapHome(t *testing.T) {
 }
 
 func homeRules() netguard.Rules {
-	return netguard.Rules{Targets: []netguard.Target{{Prefix: netip.PrefixFrom(home.Addr(), 32),
+	return netguard.Rules{Targets: []netguard.Target{{Proto: netguard.ProtoTCP, Prefix: netip.PrefixFrom(home.Addr(), 32),
 		Ports: netguard.Ports{First: home.Port(), Last: home.Port()}}}}
 }
 
@@ -99,6 +99,31 @@ func TestFixedTargetTransportPerSource(t *testing.T) {
 	wantCode(t, "revision without the target", err, CodeLocalNotAllowed)
 	if n := e.sim.TCP().Accepted - accepted; n != 0 {
 		t.Errorf("%d connections for sources without the target", n)
+	}
+	e.noForbidden(t)
+}
+
+// S4 of the security review of stage H: a fixed target allows its protocol only. The sender of a
+// UDP stream confirmed at 192.168.1.20:9981 opens no TCP connection to that address and port: no
+// channel, no HLS list reaches it, the simulator accepts nothing and the sensor, which here
+// counts every attempt the guard lets through (home is not allowed), counts none.
+func TestUDPTargetOpensNoTCP(t *testing.T) {
+	e := newEnv(t, 8)
+	remove, err := netguard.MapTestTarget(home, netip.MustParseAddrPort(e.sim.Addr()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(remove)
+	rules := homeRules()
+	rules.Targets[0].Proto = netguard.ProtoUDP
+	c := e.client(t, Config{Rules: rules})
+	before := e.sim.TCP().Accepted
+	for _, raw := range []string{homeURL("/ts/a"), homeURL("/hls/a/index.m3u8")} {
+		err, _ := receive(t, c, target(t, raw), Options{FirstByte: 2 * time.Second}, newHub(t), 0)
+		wantCode(t, raw+" with a udp target", err, CodeLocalNotAllowed)
+	}
+	if n := e.sim.TCP().Accepted - before; n != 0 {
+		t.Errorf("%d connections to the simulator through a udp target", n)
 	}
 	e.noForbidden(t)
 }

@@ -8,8 +8,15 @@ import (
 	"testing"
 )
 
+// target is a fixed target over TCP, udpTarget one over UDP.
 func target(prefix string, first, last uint16) Target {
-	return Target{Prefix: netip.MustParsePrefix(prefix), Ports: Ports{First: first, Last: last}}
+	return Target{Proto: ProtoTCP, Prefix: netip.MustParsePrefix(prefix), Ports: Ports{First: first, Last: last}}
+}
+
+func udpTarget(prefix string, first, last uint16) Target {
+	t := target(prefix, first, last)
+	t.Proto = ProtoUDP
+	return t
 }
 
 // AK-L-230 (stage H half, security 4.5): a fixed target lets exactly its addresses and ports
@@ -19,7 +26,8 @@ func TestGuardFixedTargets(t *testing.T) {
 	g := NewGuard(Rules{Targets: []Target{
 		target("192.168.1.20/32", 9981, 9981),
 		target("10.0.0.16/28", 5000, 5015),
-		target("239.1.1.0/28", 5000, 5000),
+		udpTarget("239.1.1.0/28", 5000, 5000),
+		target("239.2.2.0/28", 5000, 5000), // a group over TCP: neither a dial nor a group
 		// never confirmable: dropped or overruled by Check
 		target("127.0.0.1/32", 8096, 8096),
 		target("169.254.169.254/32", 80, 80),
@@ -72,6 +80,7 @@ func TestGuardFixedTargets(t *testing.T) {
 		"239.1.1.16:5000":   false,
 		"239.1.1.1:5001":    false,
 		"224.0.0.251:5000":  false,
+		"239.2.2.1:5000":    false, // a group target over TCP joins nothing
 		"192.168.1.20:9981": false,
 	} {
 		if err := g.CheckGroup(netip.MustParseAddrPort(group)); (err == nil) != ok {
@@ -133,8 +142,18 @@ func TestConfirmable(t *testing.T) {
 		{target("fd00::10/124", 80, 80), ""},
 		{target("100.64.0.5/32", 80, 80), ""},
 		{target("192.0.0.8/32", 80, 80), ""},
-		{target("239.1.1.0/28", 5000, 5000), ""},
-		{target("ff05::1:3/128", 5000, 5000), ""},
+		{udpTarget("239.1.1.0/28", 5000, 5000), ""},
+		{udpTarget("ff05::1:3/128", 5000, 5000), ""},
+		{udpTarget("192.168.1.20/32", 5000, 5015), ""},
+		{udpTarget("192.168.1.20/32", 1024, 1024), ""},
+		// S4: a group only over UDP, UDP only from port 1024, no other protocol
+		{target("239.1.1.0/28", 5000, 5000), ReasonMulticast},
+		{target("ff05::1:3/128", 5000, 5000), ReasonMulticast},
+		{udpTarget("192.168.1.20/32", 1023, 1023), ReasonPrivileged},
+		{udpTarget("192.168.1.20/32", 1020, 1030), ReasonPrivileged},
+		{udpTarget("239.1.1.1/32", 53, 53), ReasonPrivileged},
+		{Target{Proto: "rtp", Prefix: netip.MustParsePrefix("192.168.1.20/32"), Ports: Ports{5000, 5000}}, ReasonInvalid},
+		{Target{Prefix: netip.MustParsePrefix("192.168.1.20/32"), Ports: Ports{5000, 5000}}, ReasonInvalid},
 		// a gateway as a single address and port in network mode host (warning in the dialog)
 		{target("172.17.0.1/32", 2375, 2375), ""},
 		{target("192.168.1.1/32", 80, 80), ""},
@@ -163,8 +182,8 @@ func TestConfirmable(t *testing.T) {
 		{target("169.254.169.254/32", 80, 80), ReasonLinkLocal},
 		{target("fe80::1/128", 80, 80), ReasonLinkLocal},
 		{target("fd00:ec2::254/128", 80, 80), ReasonLinkLocal},
-		{target("224.0.0.251/32", 5353, 5353), ReasonMulticast},
-		{target("ff02::fb/128", 5353, 5353), ReasonMulticast},
+		{udpTarget("224.0.0.251/32", 5353, 5353), ReasonMulticast},
+		{udpTarget("ff02::fb/128", 5353, 5353), ReasonMulticast},
 		{target("8.8.8.8/32", 53, 53), ReasonPublic},
 		{target("203.0.113.0/28", 80, 80), ReasonPublic},
 		// every address of a range is checked, not only the first and the last
@@ -178,7 +197,7 @@ func TestConfirmable(t *testing.T) {
 			t.Errorf("confirmable(%v %v) = %q, want %q", c.t.Prefix, c.t.Ports, got, c.want)
 		}
 	}
-	if got := Confirmable(netip.MustParsePrefix("127.0.0.1/32"), Ports{80, 80}, Env{}); got != ReasonLoopback {
+	if got := Confirmable(ProtoTCP, netip.MustParsePrefix("127.0.0.1/32"), Ports{80, 80}, Env{}); got != ReasonLoopback {
 		t.Errorf("Confirmable(loopback) = %q", got)
 	}
 }
@@ -203,7 +222,7 @@ func TestConfirmableBridge(t *testing.T) {
 		{target("fd12:3456::20/128", 80, 80), ReasonOwnNetwork},
 		{target("192.168.1.20/32", 9981, 9981), ""},
 		{target("fd99::20/128", 80, 80), ""},
-		{target("239.1.1.1/32", 5000, 5000), ""},
+		{udpTarget("239.1.1.1/32", 5000, 5000), ""},
 	} {
 		if got := confirmable(c.t, env); got != c.want {
 			t.Errorf("bridge: confirmable(%v %v) = %q, want %q", c.t.Prefix, c.t.Ports, got, c.want)
@@ -341,8 +360,8 @@ func TestCheckSender(t *testing.T) {
 		{Name: "eth0", Prefixes: []netip.Prefix{netip.MustParsePrefix("192.168.1.5/24")}},
 		{Name: "docker0", Prefixes: []netip.Prefix{netip.MustParsePrefix("172.17.0.1/16")}},
 	}
-	targets := []Target{target("192.168.1.20/32", 5000, 5000), target("192.168.1.1/32", 5000, 5000),
-		target("172.17.0.3/32", 5000, 5000)}
+	targets := []Target{udpTarget("192.168.1.20/32", 5000, 5000), udpTarget("192.168.1.1/32", 5000, 5000),
+		udpTarget("172.17.0.3/32", 5000, 5000)}
 	host := &Guard{hostNet: true, targets: targets, ifs: ifs, gateways: []netip.Addr{netip.MustParseAddr("192.168.1.1")},
 		own: []netip.Addr{netip.MustParseAddr("192.168.1.5"), netip.MustParseAddr("172.17.0.1")}}
 	for addr, ok := range map[string]bool{
@@ -382,5 +401,63 @@ func TestGuardRefreshesItsAddresses(t *testing.T) {
 	g.mu.Unlock()
 	if err := g.Check(netip.AddrPortFrom(a, 80)); err != nil {
 		t.Errorf("after the refresh: %v", err)
+	}
+}
+
+// S4 of the security review of stage H: a fixed target allows its protocol only. The sender of a
+// UDP stream confirmed with its listening port opens no TCP connection to that device and port,
+// and an HTTP device confirmed over TCP is no allowed UDP sender nor group; both rows together
+// allow both.
+func TestTargetProtocol(t *testing.T) {
+	ifs := []Interface{
+		{Name: "lo", Loopback: true, Prefixes: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
+		{Name: "eth0", Prefixes: []netip.Prefix{netip.MustParsePrefix("192.168.1.5/24")}},
+	}
+	guard := func(targets ...Target) *Guard {
+		g := &Guard{hostNet: true, ifs: ifs, own: []netip.Addr{netip.MustParseAddr("192.168.1.5")}}
+		for _, t := range targets {
+			if t, ok := normalize(t); ok {
+				g.targets = append(g.targets, t)
+			}
+		}
+		return g
+	}
+	camera := netip.MustParseAddrPort("192.168.1.50:5000")
+	box := netip.MustParseAddrPort("192.168.1.20:9981")
+	group := netip.MustParseAddrPort("239.1.1.1:5000")
+	udp := guard(udpTarget("192.168.1.50/32", 5000, 5000), udpTarget("192.168.1.20/32", 9981, 9981), udpTarget("239.1.1.1/32", 5000, 5000))
+	tcp := guard(target("192.168.1.50/32", 5000, 5000), target("192.168.1.20/32", 9981, 9981), target("239.1.1.1/32", 5000, 5000))
+	both := guard(udpTarget("192.168.1.50/32", 5000, 5000), target("192.168.1.50/32", 5000, 5000))
+	for _, c := range []struct {
+		name string
+		err  error
+		ok   bool
+	}{
+		{"udp target, TCP dial to the sender", udp.Check(camera), false},
+		{"udp target, TCP dial to the device", udp.Check(box), false},
+		{"udp target, UDP sender", udp.CheckSender(camera, "eth0"), true},
+		{"udp target, group", udp.CheckGroup(group), true},
+		{"tcp target, TCP dial", tcp.Check(box), true},
+		{"tcp target, TCP dial to the camera", tcp.Check(camera), true},
+		{"tcp target, UDP sender", tcp.CheckSender(camera, "eth0"), false},
+		{"tcp target, UDP sender of the device", tcp.CheckSender(box, "eth0"), false},
+		{"tcp target, group", tcp.CheckGroup(group), false},
+		{"both rows, TCP dial", both.Check(camera), true},
+		{"both rows, UDP sender", both.CheckSender(camera, "eth0"), true},
+	} {
+		if (c.err == nil) != c.ok {
+			t.Errorf("%s: %v, want allowed %v", c.name, c.err, c.ok)
+		}
+		if c.err != nil && !errors.Is(c.err, ErrRefused) {
+			t.Errorf("%s: %v, not ErrRefused", c.name, c.err)
+		}
+	}
+	// NewGuard drops a target without a known protocol: it allows nothing.
+	g := NewGuard(Rules{Targets: []Target{{Prefix: netip.MustParsePrefix("192.168.1.20/32"), Ports: Ports{9981, 9981}}}})
+	if len(g.targets) != 0 {
+		t.Errorf("a target without a protocol was kept: %v", g.targets)
+	}
+	if !udpTarget("192.168.1.50/32", 5000, 5000).Contains(ProtoUDP, camera) || udpTarget("192.168.1.50/32", 5000, 5000).Contains(ProtoTCP, camera) {
+		t.Error("Target.Contains ignores the protocol")
 	}
 }

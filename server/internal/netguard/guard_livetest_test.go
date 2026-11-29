@@ -77,7 +77,7 @@ func TestMapTestTarget(t *testing.T) {
 		return nil
 	}
 	d := &net.Dialer{Timeout: 2 * time.Second}
-	with := NewGuard(Rules{Targets: []Target{{Prefix: netip.PrefixFrom(home.Addr(), 32), Ports: Ports{9981, 9981}}}})
+	with := NewGuard(Rules{Targets: []Target{{Proto: ProtoTCP, Prefix: netip.PrefixFrom(home.Addr(), 32), Ports: Ports{9981, 9981}}}})
 	without := NewGuard(Rules{})
 	dial := func(g *Guard, address string) error {
 		c, err := g.DialContext(d, sensor)(t.Context(), "tcp", address)

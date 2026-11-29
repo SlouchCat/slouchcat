@@ -7178,11 +7178,13 @@ export interface paths {
          *     address or a hostname) once and answers the addresses that may be confirmed as fixed targets
          *     of a source, each with the ports, and the ones that can never be confirmed with their reason.
          *     Nothing connects to the target. `confirmToken` binds the shown resolution (host, addresses,
-         *     ports) to the calling administrator for 10 minutes; `LiveNetTargetWrite` needs it, so a later
-         *     change of the resolution needs a new confirmation. A network (`prefixLength` below 32 or 128)
-         *     or a port range is `wide` and needs `wideConfirm` with the counts shown. Rejected as 422
-         *     `validation_failed`: a network wider than /28 (IPv4) or /124 (IPv6), more than 16 ports, a
-         *     host that does not resolve. At most 10 requests per minute per administrator (429
+         *     ports, `protocol`) to the calling administrator and to the source `sourceId` (absent: a new
+         *     source) for 10 minutes; `LiveNetTargetWrite` needs it, so a later change of the resolution
+         *     needs a new confirmation, and a token of another source is `confirmToken: invalid`. A network
+         *     (`prefixLength` below 32 or 128) or a port range is `wide` and needs `wideConfirm` with the
+         *     counts shown. Rejected as 422 `validation_failed`: a network wider than /28 (IPv4) or /124
+         *     (IPv6), more than 16 ports, a `udp` port below 1024 (`portFrom: privileged_port`), a host that
+         *     does not resolve. A multicast group over `tcp` is refused with reason `multicast`. At most 10 requests per minute per administrator (429
          *     `live_too_fast`). Only reads (a DNS lookup), so the sandbox (ADR 0057) does not stop it.
          */
         post: operations["resolveLiveNetTarget"];
@@ -7223,8 +7225,10 @@ export interface paths {
          *     fixed targets `localTargets` and of `listenInterface`) ends every receiver of the source
          *     within 5 seconds and needs `confirm` with the number of viewers from `LiveSource.running`;
          *     without it, or when the number changed, the answer is 409 `live_conflict` (`reason:
-         *     confirm_running`, extensions `viewers`). Name and the switches for new channels need no
-         *     confirmation.
+         *     confirm_running`, extensions `viewers`). Since contract 1.47.0 a save of `localTargets` whose
+         *     stored targets another save changed meanwhile answers 409 `live_conflict` with `reason:
+         *     changed`: read the source again and confirm anew. Name and the switches for new channels need
+         *     no confirmation.
          */
         patch: operations["updateLiveSource"];
         trace?: never;
@@ -15704,13 +15708,15 @@ export interface components {
         };
         /**
          * @description A fixed target in the home network of one source (contract 1.47.0, 04 10.9, 12 4.5): an
-         *     address (or a network of at most 16 addresses) with a port (or a range of at most 16 ports).
-         *     For UDP and RTP the target is the multicast group with its port, or the allowed sender of a
-         *     unicast stream with the listening port (stage H).
+         *     address (or a network of at most 16 addresses) with a port (or a range of at most 16 ports)
+         *     and a protocol. `tcp` allows HTTP and HTTPS connections to it; `udp` allows UDP and RTP
+         *     reception: the multicast group with its port, or the allowed sender of a unicast stream with
+         *     the listening port (stage H). A target never allows the other protocol.
          */
         LiveNetTarget: {
             /** Format: int64 */
             id: number;
+            protocol: components["schemas"]["LiveNetProtocol"];
             /** @description Normalised address; for a network its network address. */
             address: string;
             /** @description 32 (IPv4) or 128 (IPv6) = one address; at least 28 (IPv4) or 124 (IPv6). */
@@ -15726,10 +15732,19 @@ export interface components {
             confirmedAt: number;
         };
         /**
+         * @description What a fixed target allows (contract 1.47.0, S4 of the security review of stage H): `tcp` the
+         *     HTTP and HTTPS connections of the source (list, channels, redirects, HLS), `udp` the reception
+         *     of UDP and RTP (multicast group or unicast sender with the listening port).
+         * @enum {string}
+         */
+        LiveNetProtocol: "tcp" | "udp";
+        /**
          * @description One fixed target of `LiveSourceWrite.localTargets` (contract 1.47.0). `id` alone keeps a stored
          *     target of the source unchanged. A new target names `address`, `portFrom` and `confirmToken`
-         *     from `resolveLiveNetTarget` (the address must be one of the resolution, with its ports); the
-         *     default is one address and one port. A network (`prefixLength` below 32 or 128) or a port
+         *     from `resolveLiveNetTarget` (the address must be one of the resolution, with its ports and
+         *     its `protocol`, resolved for this source); the default is one address and one port. A new
+         *     target needs `protocol` (absent: `required`); `udp` listens on a port from 1024
+         *     (`privileged_port`), a multicast group is always `udp` (`multicast`). A network (`prefixLength` below 32 or 128) or a port
          *     range needs `wideConfirm` with the counts shown («<addresses>,<ports>», for example `16,1`)
          *     and is never accepted when it contains a gateway. At most 16 targets per source. Never
          *     confirmable: loopback, `0.0.0.0/8`, the unspecified address, link-local (with the metadata
@@ -15742,6 +15757,7 @@ export interface components {
              * @description A stored target of this source to keep.
              */
             id?: number;
+            protocol?: components["schemas"]["LiveNetProtocol"];
             address?: string;
             /** @description Absent = one address. */
             prefixLength?: number;
@@ -15755,6 +15771,12 @@ export interface components {
         };
         /** @description A target to resolve (contract 1.47.0, `resolveLiveNetTarget`). */
         LiveNetTargetResolveRequest: {
+            /**
+             * Format: int64
+             * @description The source the target is for; the token is valid for it only. Absent = a new source.
+             */
+            sourceId?: number;
+            protocol: components["schemas"]["LiveNetProtocol"];
             /** @description An IPv4 or IPv6 address or a hostname; no scheme, no port, no path. */
             host: string;
             /** @description A network instead of one address (only with an address); absent = one address. */
@@ -15779,12 +15801,14 @@ export interface components {
             /**
              * @description Stable code why the address can never be a fixed target, translated by the client. No enum,
              *     so a new code breaks no client. Known codes: `loopback`, `unspecified`, `link_local`,
-             *     `own_address`, `own_network`, `host_address`, `gateway`, `too_wide`, `public`.
+             *     `own_address`, `own_network`, `host_address`, `gateway`, `too_wide`, `public`, `reserved`,
+             *     `multicast` (a control group, or a group over `tcp`), `privileged_port` (`udp` below 1024).
              */
             reason: string;
         };
         /** @description The answer of `resolveLiveNetTarget` (contract 1.47.0). */
         LiveNetTargetResolution: {
+            protocol: components["schemas"]["LiveNetProtocol"];
             /** @description The host as resolved (normalised). */
             host: string;
             /** @description The host was a hostname, not an address. */

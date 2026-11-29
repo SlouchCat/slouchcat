@@ -62,6 +62,14 @@ type sourceRow struct {
 	missing bool
 }
 
+// sourceID is the id of the source; 0 for no source (a new one).
+func (r *sourceRow) sourceID() int64 {
+	if r == nil {
+		return 0
+	}
+	return r.ID
+}
+
 // targetRows are the stored fixed targets; none for no source.
 func (r *sourceRow) targetRows() []liveq.LiveNetTarget {
 	if r == nil {
@@ -297,7 +305,7 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 	}
 	in.targets, in.adminID = in.curTargets, w.AdminID
 	if w.LocalTargets != nil {
-		in.targets, in.targetsChanged, in.tokens, verr = s.resolveTargets(*w.LocalTargets, w.AdminID, in.curTargets, verr)
+		in.targets, in.targetsChanged, in.tokens, verr = s.resolveTargets(*w.LocalTargets, w.AdminID, cur.sourceID(), in.curTargets, verr)
 	}
 	if w.ListenInterface != nil {
 		var name string

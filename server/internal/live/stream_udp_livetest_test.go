@@ -47,7 +47,7 @@ func (e *env) udpEntryOf(id int64, scheme string, g netip.Addr, port uint16, rev
 	en := Entry{StreamID: id*10 + 1, SourceID: 1, Rank: 1, SourceName: "Heimnetz", Site: scheme + "://" + netip.AddrPortFrom(g, port).String(),
 		RulesRev: rev, Target: ingest.Target{URL: u, Interface: "lo"}}
 	if confirmed {
-		en.Rules = netguard.Rules{Targets: []netguard.Target{{Prefix: netip.PrefixFrom(g, 32), Ports: netguard.Ports{First: port, Last: port}}}}
+		en.Rules = netguard.Rules{Targets: []netguard.Target{{Proto: netguard.ProtoUDP, Prefix: netip.PrefixFrom(g, 32), Ports: netguard.Ports{First: port, Last: port}}}}
 	} else {
 		en.Skip = "local_not_allowed"
 	}

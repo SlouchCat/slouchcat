@@ -86,6 +86,15 @@ func TestNetTargetsWithSimulator(t *testing.T) {
 	if _, err := n.svc.CreateSource(n.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Ohne"), URL: ptr(list), AdminID: n.admin}); firstCode(err) != "url:local_not_allowed" {
 		t.Errorf("without target: %s", firstCode(err))
 	}
+	// S4: a udp target at the same address and port is no target for the list.
+	ru, err := n.resolveFor(0, model.LiveNetProtoUDP, home.Addr().String(), nil, int(home.Port()), nil)
+	if err != nil || len(ru.Addresses) != 1 {
+		t.Fatalf("resolve udp %+v %v", ru, err)
+	}
+	if _, err := n.svc.CreateSource(n.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("UDP"), URL: ptr(list),
+		LocalTargets: &[]model.LiveNetTargetWrite{write(ru, 0, "")}, AdminID: n.admin}); firstCode(err) != "url:local_not_allowed" {
+		t.Errorf("with a udp target: %s", firstCode(err))
+	}
 	tr, err := n.svc.TestSource(n.ctx, 0, model.LiveSourceWrite{Kind: ptr(kindURL), URL: ptr(list), AdminID: n.admin})
 	if err != nil || tr.Error != codeLocalNotAllowed || tr.LocalHint == nil || tr.LocalHint.Address != "192.168.1.20" || tr.LocalHint.Port != 9981 {
 		t.Errorf("test without target: %+v %v", tr, err)
@@ -138,7 +147,7 @@ func TestProbeUDPWithSimulator(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.Close)
-	rules := netguard.Rules{Targets: []netguard.Target{{Prefix: netip.PrefixFrom(group, 32), Ports: netguard.Ports{First: port, Last: port}}}}
+	rules := netguard.Rules{Targets: []netguard.Target{{Proto: netguard.ProtoUDP, Prefix: netip.PrefixFrom(group, 32), Ports: netguard.Ports{First: port, Last: port}}}}
 	target := func(g netip.Addr) Target {
 		raw := "udp://@" + netip.AddrPortFrom(g, port).String()
 		return Target{URL: secretURL(raw), Scheme: schemeUDP, UDP: &UDPTarget{Group: g, Port: port}, ListenInterface: "lo", Rules: rules}

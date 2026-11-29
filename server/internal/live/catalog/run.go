@@ -498,7 +498,7 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 			tg = guardTargets(storedTargets(cur.targets))
 		}
 		if w.LocalTargets != nil {
-			list, _, _, verr := s.resolveTargets(*w.LocalTargets, w.AdminID, storedTargets(cur.targetRows()), nil)
+			list, _, _, verr := s.resolveTargets(*w.LocalTargets, w.AdminID, cur.sourceID(), storedTargets(cur.targetRows()), nil)
 			if verr != nil {
 				return model.LiveSourceTest{}, verr
 			}
