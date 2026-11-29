@@ -568,14 +568,15 @@ func TestSourceTestLocalHint(t *testing.T) {
 		len(pr.last.Rules.Targets) != 1 || pr.last.Scheme != schemeUDP {
 		t.Errorf("probe target %+v", pr.last)
 	}
-	// The probe itself refuses a group outside the rules, and says what it cannot do yet.
-	if st := probeUDP(Target{UDP: &UDPTarget{Group: netip.MustParseAddr("239.1.1.9"), Port: 5000}, Rules: pr.last.Rules}); st.Code != codeLocalNotAllowed {
+	// The probe itself refuses a group outside the rules before any socket and receives a
+	// confirmed one (TestProbeUDPWithSimulator).
+	if st, ok := probeUDP(Target{UDP: &UDPTarget{Group: netip.MustParseAddr("239.1.1.9"), Port: 5000}, Rules: pr.last.Rules}); ok || st.Code != codeLocalNotAllowed {
 		t.Errorf("group outside the rules: %+v", st)
 	}
-	if st := probeUDP(pr.last); st.Code != "unsupported" {
+	if st, ok := probeUDP(pr.last); !ok || st.Code != "" {
 		t.Errorf("confirmed group: %+v", st)
 	}
-	if st := probeUDP(Target{UDP: &UDPTarget{Port: 5000}, Rules: pr.last.Rules}); st.Code != codeLocalNotAllowed {
+	if st, ok := probeUDP(Target{UDP: &UDPTarget{Port: 5000}, Rules: pr.last.Rules}); ok || st.Code != codeLocalNotAllowed {
 		t.Errorf("unicast from anyone: %+v", st)
 	}
 }

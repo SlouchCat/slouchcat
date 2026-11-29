@@ -3,8 +3,11 @@
 package catalog
 
 import (
+	"context"
+	"net"
 	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -103,5 +106,57 @@ func TestNetTargetsWithSimulator(t *testing.T) {
 	if n.count(`SELECT count(*) FROM live_stream_events WHERE kind = ? AND detail LIKE '%"host":"192.168.1.20"%'`, eventNetConfirmed) != 2 ||
 		n.count(`SELECT count(*) FROM live_stream_events WHERE kind = ?`, eventNetRevoked) != 1 {
 		t.Error("log of the administration")
+	}
+}
+
+// TestProbeUDPWithSimulator: «Senderquelle testen» of a confirmed multicast entry receives it on
+// the listening interface of the source (loopback in the test build, A-7) and reports the stream;
+// a group outside the targets is local_not_allowed and the sender sees no member join from the
+// probe (P6).
+func TestProbeUDPWithSimulator(t *testing.T) {
+	sim, err := livetest.Start(livetest.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sim.Close)
+	l, err := livetest.ParseLoop("u", livetest.Synthetic(livetest.SynthOptions{GOP: time.Second}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sim.AddChannel(livetest.Channel{Name: "u", Loop: l}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := c.LocalAddr().(*net.UDPAddr).AddrPort().Port()
+	_ = c.Close()
+	group := netip.AddrFrom4([4]byte{239, 255, 78, 1})
+	s, err := sim.StartUDP(livetest.UDPOptions{Channel: "u", To: netip.AddrPortFrom(group, port), Interface: "lo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	rules := netguard.Rules{Targets: []netguard.Target{{Prefix: netip.PrefixFrom(group, 32), Ports: netguard.Ports{First: port, Last: port}}}}
+	target := func(g netip.Addr) Target {
+		raw := "udp://@" + netip.AddrPortFrom(g, port).String()
+		return Target{URL: secretURL(raw), Scheme: schemeUDP, UDP: &UDPTarget{Group: g, Port: port}, ListenInterface: "lo", Rules: rules}
+	}
+	res, err := NewStreamProber(nil).Probe(context.Background(), target(group))
+	if err != nil || !res.Reachable || res.Code != "" || res.Params == nil || res.Params.VideoCodec == "" || res.FirstFrameMs == nil {
+		t.Fatalf("confirmed group: %+v %v", res, err)
+	}
+	res, err = NewStreamProber(nil).Probe(context.Background(), target(netip.AddrFrom4([4]byte{239, 255, 78, 2})))
+	if err != nil || res.Reachable || res.Code != codeLocalNotAllowed {
+		t.Errorf("group outside the targets: %+v %v", res, err)
+	}
+	noIf := target(group)
+	noIf.ListenInterface = ""
+	if res, err := NewStreamProber(nil).Probe(context.Background(), noIf); err != nil || res.Reachable || res.Code != "invalid_target" {
+		t.Errorf("without a listening interface: %+v %v", res, err)
+	}
+	if b := s.Stats().Back; b != 0 {
+		t.Errorf("the probe sent %d datagrams", b)
 	}
 }
