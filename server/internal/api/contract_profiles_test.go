@@ -1367,7 +1367,8 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	// metadata types), started once so job_types and job_schedules have their rows.
 	// Concept 28 stage 1a: the real live services on the fixture's database, with one imported
 	// list (contract_live_fixture_test.go).
-	pf.live = newLiveServices(t, f, ring, pf.queue, pf.pb, adm, a, liveOptions{fetcher: listFetcher{body: liveFixtureList}})
+	pf.live = newLiveServices(t, f, ring, pf.queue, pf.pb, adm, a, liveOptions{fetcher: listFetcher{body: liveFixtureList},
+		lookup: liveFixtureLookup})
 	seedLive(t, f, pf.live)
 	// The favourite of P18 that liveProfileRegistry's setLiveFavoriteOrder leaves out (422).
 	if _, err := f.DB.Write.Exec(`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (?, ?, 0, 1)`,
@@ -1409,7 +1410,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Wishes:       pf.wishes,
 	}
 	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
-	pf.opts.LiveNetTargets = newNetTargetFake() // stage H: the fake until the catalog resolves (P9 replaces it)
+	pf.opts.LiveNetTargets = pf.live.cat // stage H: the catalogue resolves fixed targets
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

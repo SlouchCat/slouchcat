@@ -513,8 +513,8 @@ var adminRegistry = map[string]adminCall{
 	"applyRadioOffer": {contract: "POST /admin/radio/offer/apply", path: "/admin/radio/offer/apply",
 		body:        `{"version":0,"steps":[{"op":"chooseCountry","country":"FR"},{"op":"demarkUnreachable"}]}`,
 		ownerStatus: http.StatusOK, fresh: true},
-	// Concept 28 stage H (contract 1.47.0): resolve a fixed target in the home network; the fixture
-	// resolves through the fake of nettargetfake_test.go until the catalog does (P9).
+	// Concept 28 stage H (contract 1.47.0): resolve a fixed target in the home network through the
+	// catalogue of the fixture (no DNS: liveFixtureLookup).
 	"resolveLiveNetTarget": {contract: "POST /admin/live/net-targets/resolve", path: "/admin/live/net-targets/resolve",
 		body: `{"host":"192.168.1.20","portFrom":9981}`, ownerStatus: http.StatusOK},
 }
