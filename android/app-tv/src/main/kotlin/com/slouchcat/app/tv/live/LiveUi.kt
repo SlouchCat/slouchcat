@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
@@ -87,10 +88,17 @@ fun channelLogo(server: HttpUrl?, channel: LiveChannel): String? {
 fun channelTitle(channel: LiveChannel): String =
     channel.number?.let { stringResource(R.string.live_player_title, it.toString(), channel.name) } ?: channel.name
 
-/** The second line of a channel without programme data (stage 1a has none): disturbed, or «Keine Programmdaten». */
+/**
+ * The second line of a channel without programme data (stage 1a has none), as a screen reader says
+ * it: «Gestört · Gerade nicht erreichbar», or «Keine Programmdaten».
+ */
 @Composable
 fun channelLine(channel: LiveChannel): String =
-    stringResource(if (channel.state == LiveChannelState.DISTURBED) R.string.live_channels_unavailable else R.string.live_epg_none)
+    if (channel.state == LiveChannelState.DISTURBED) {
+        stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
+    } else {
+        stringResource(R.string.live_epg_none)
+    }
 
 /**
  * The head of a live TV page: the title with its icon and count, below it the tab row as chips
@@ -201,14 +209,30 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onClick: () -> Unit, mod
     }
 }
 
-/** «Gerade nicht erreichbar» (warning) or «Keine Programmdaten» (muted, ≥ 8:1). */
+/**
+ * The line under a channel name, the same on card, row and banner (`14` 3.2): a disturbed channel
+ * shows the sign and the word «Gestört», then «Gerade nicht erreichbar», all in the warning colour;
+ * else «Keine Programmdaten» (muted, ≥ 8:1). [ink] replaces both colours where the line sits on a
+ * light ground (a focused row: the mockup's `.is-f .ltv-now.warn`).
+ */
 @Composable
-fun StateLine(channel: LiveChannel, modifier: Modifier = Modifier) {
+fun StateLine(channel: LiveChannel, modifier: Modifier = Modifier, ink: Color? = null) {
     val c = SlouchcatTheme.colors
-    val disturbed = channel.state == LiveChannelState.DISTURBED
+    if (channel.state != LiveChannelState.DISTURBED) {
+        Text(stringResource(R.string.live_epg_none), style = TvType.small, color = ink ?: c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        return
+    }
+    val tone = ink ?: c.warn
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs), verticalAlignment = Alignment.CenterVertically) {
-        if (disturbed) TvIcon(SlouchcatIcon.Alert, TvDimens.Browse.Icon, tint = c.warn)
-        Text(channelLine(channel), style = TvType.small, color = if (disturbed) c.warn else c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TvIcon(SlouchcatIcon.Alert, TvDimens.Browse.Icon, tint = tone)
+        Text(stringResource(R.string.live_channels_disturbed), style = TvType.label, color = tone, maxLines = 1)
+        Text(
+            stringResource(R.string.format_separator).trim() + " " + stringResource(R.string.live_channels_unavailable),
+            style = TvType.small,
+            color = tone,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

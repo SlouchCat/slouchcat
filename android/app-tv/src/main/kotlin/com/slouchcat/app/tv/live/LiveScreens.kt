@@ -512,12 +512,14 @@ fun ChannelRow(
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     val said = label ?: (channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name))
     val line = channelLine(channel)
+    var focused by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             onClick = onClick,
             modifier = modifier
                 .weight(1f)
                 .heightIn(min = TvDimens.Browse.ProfileRow)
+                .onFocusChanged { focused = it.isFocused }
                 .semantics(mergeDescendants = true) {
                     contentDescription = "$said, $line"
                     if (held) stateDescription = said
@@ -546,10 +548,8 @@ fun ChannelRow(
                 ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
                 Column(Modifier.weight(1f)) {
                     Text(channel.name, style = TvType.largeStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.xs), verticalAlignment = Alignment.CenterVertically) {
-                        if (channel.state == LiveChannelState.DISTURBED) TvIcon(SlouchcatIcon.Alert, TvDimens.Browse.Icon)
-                        Text(line, style = TvType.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    // On the light ground of the focus the line takes the dark ink of the row (mockup `.is-f`).
+                    StateLine(channel, ink = if (focused) c.bg else null)
                 }
             }
         }

@@ -81,10 +81,17 @@ fun watchLabel(channel: LiveChannel): String =
     channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) }
         ?: stringResource(R.string.live_channels_watch, channel.name)
 
-/** The second line of a channel without programme data (stage 1a has none): disturbed, or «Keine Programmdaten». */
+/**
+ * The second line of a channel without programme data (stage 1a has none), as a screen reader says
+ * it: «Gestört · Gerade nicht erreichbar», or «Keine Programmdaten».
+ */
 @Composable
 fun channelLine(channel: LiveChannel): String =
-    stringResource(if (channel.state == LiveChannelState.DISTURBED) R.string.live_channels_unavailable else R.string.live_epg_none)
+    if (channel.state == LiveChannelState.DISTURBED) {
+        stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
+    } else {
+        stringResource(R.string.live_epg_none)
+    }
 
 /** Up to two initials of a name («Testsender Nord» → «TN»). */
 fun initials(name: String): String =
@@ -223,7 +230,7 @@ fun ChannelRow(
             ChannelLogo(channel, server)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ChannelStateLine(channel, line)
+                ChannelStateLine(channel)
             }
             if (current) SlouchcatIconImage(SlouchcatIcon.Play, contentDescription = null, size = 16.dp, tint = c.tx)
         }
@@ -241,14 +248,28 @@ fun ChannelRow(
     }
 }
 
-/** The second line: «Gerade nicht erreichbar» in the warning colour with its sign, else «Keine Programmdaten». */
+/**
+ * The line under a channel name, the same on card, row, banner and info card (`14` 3.2): a
+ * disturbed channel shows the sign and the word «Gestört», then «Gerade nicht erreichbar», all in
+ * the warning colour; else «Keine Programmdaten» (muted).
+ */
 @Composable
-fun ChannelStateLine(channel: LiveChannel, line: String = channelLine(channel)) {
+fun ChannelStateLine(channel: LiveChannel) {
     val c = SlouchcatTheme.colors
-    val disturbed = channel.state == LiveChannelState.DISTURBED
+    if (channel.state != LiveChannelState.DISTURBED) {
+        Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (disturbed) SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 14.dp, tint = c.warn)
-        Text(line, style = SlouchcatType.caption, color = if (disturbed) c.warn else c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 14.dp, tint = c.warn)
+        Text(stringResource(R.string.live_channels_disturbed), style = SlouchcatType.label, color = c.warn, maxLines = 1)
+        Text(
+            stringResource(R.string.format_separator).trim() + " " + stringResource(R.string.live_channels_unavailable),
+            style = SlouchcatType.caption,
+            color = c.warn,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -280,7 +301,7 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onWatch: () -> Unit, mod
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (channel.favorite) SlouchcatIconImage(SlouchcatIcon.Heart, contentDescription = null, size = 16.dp, tint = c.accent)
         }
-        ChannelStateLine(channel, line)
+        ChannelStateLine(channel)
     }
 }
 

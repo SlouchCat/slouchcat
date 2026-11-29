@@ -300,7 +300,7 @@ private fun Controls(state: LiveState, events: LivePlayerEvents, across: Boolean
             Column(Modifier.weight(1f)) {
                 state.channel?.let { channel ->
                     Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                    Text(channelLine(channel), style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ChannelStateLine(channel)
                 }
             }
             if (across) SlouchcatIconButton(SlouchcatIcon.List, stringResource(R.string.live_player_channelList), onClick = onPanel)
