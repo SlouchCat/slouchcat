@@ -76,11 +76,11 @@ func TestLiveNetTargetsOnlyAdministrator(t *testing.T) {
 	o.LiveNetTargets = spy
 	h := NewHandler(o)
 
-	res := resolveTarget(t, h, `{"host":"192.168.1.20","portFrom":9981}`)
-	target := fmt.Sprintf(`"localTargets":[{"address":"192.168.1.20","portFrom":9981,"confirmToken":%q}]`, *res.ConfirmToken)
+	res := resolveTarget(t, h, fmt.Sprintf(`{"protocol":"tcp","sourceId":%d,"host":"192.168.1.20","portFrom":9981}`, liveSource))
+	target := fmt.Sprintf(`"localTargets":[{"protocol":"tcp","address":"192.168.1.20","portFrom":9981,"confirmToken":%q}]`, *res.ConfirmToken)
 	calls := []liveCall{
-		{http.MethodPost, "/admin/live/net-targets/resolve", `{"host":"192.168.1.20","portFrom":9981}`},
-		{http.MethodPost, "/admin/live/net-targets/resolve", `{"host":"box.home.invalid","portFrom":9981}`},
+		{http.MethodPost, "/admin/live/net-targets/resolve", `{"protocol":"tcp","host":"192.168.1.20","portFrom":9981}`},
+		{http.MethodPost, "/admin/live/net-targets/resolve", `{"protocol":"tcp","host":"box.home.invalid","portFrom":9981}`},
 		{http.MethodPost, "/admin/live/sources", `{"kind":"m3u_url","name":"Heimnetz","url":"http://192.168.1.20:9981/list.m3u",` + target + `}`},
 		{http.MethodPatch, fmt.Sprintf("/admin/live/sources/%d?confirm=0", liveSource), `{` + target + `}`},
 		{http.MethodGet, fmt.Sprintf("/admin/live/sources/%d", liveSource), ""},
@@ -145,19 +145,19 @@ func TestLiveNetTargetResolveHandler(t *testing.T) {
 		return &res
 	}
 
-	res := resolve(`{"host":"192.168.1.16","prefixLength":28,"portFrom":9981}`)
+	res := resolve(`{"protocol":"tcp","host":"192.168.1.16","prefixLength":28,"portFrom":9981}`)
 	if res.Host != "192.168.1.16" || len(res.Addresses) != 1 || res.Addresses[0].PrefixLength != 28 || !res.Addresses[0].Wide ||
 		res.Addresses[0].AddressCount != 16 || res.Addresses[0].PortCount != 1 || res.ConfirmToken == nil || res.ExpiresAt == nil ||
 		res.Refused == nil || len(res.Refused) != 0 {
 		b, _ := json.Marshal(res)
 		t.Errorf("/28: %s", b)
 	}
-	res = resolve(`{"host":"127.0.0.1","portFrom":8096}`)
+	res = resolve(`{"protocol":"tcp","host":"127.0.0.1","portFrom":8096}`)
 	if len(res.Addresses) != 0 || len(res.Refused) != 1 || res.Refused[0].Reason != "loopback" || res.ConfirmToken != nil {
 		b, _ := json.Marshal(res)
 		t.Errorf("loopback: %s", b)
 	}
-	res = resolve(`{"host":"box.home.invalid","portFrom":9981}`)
+	res = resolve(`{"protocol":"tcp","host":"box.home.invalid","portFrom":9981}`)
 	if res.Host != "box.home.invalid" || res.Hostname == nil || !*res.Hostname || len(res.Addresses) != 1 ||
 		res.Addresses[0].Address != "192.168.1.20" || res.ConfirmToken == nil {
 		b, _ := json.Marshal(res)
@@ -165,8 +165,8 @@ func TestLiveNetTargetResolveHandler(t *testing.T) {
 	}
 
 	for body, field := range map[string]string{
-		`{"host":"192.168.1.0","prefixLength":24,"portFrom":9981}`: "prefixLength",
-		`{"host":"unbekannt.home.invalid","portFrom":9981}`:        "host",
+		`{"protocol":"tcp","host":"192.168.1.0","prefixLength":24,"portFrom":9981}`: "prefixLength",
+		`{"protocol":"tcp","host":"unbekannt.home.invalid","portFrom":9981}`:        "host",
 	} {
 		calls++
 		rec := send(t, h, http.MethodPost, path, "p18", body, nil)
@@ -175,20 +175,20 @@ func TestLiveNetTargetResolveHandler(t *testing.T) {
 		}
 	}
 	for calls < 10 {
-		resolve(`{"host":"192.168.1.20","portFrom":9981}`)
+		resolve(`{"protocol":"tcp","host":"192.168.1.20","portFrom":9981}`)
 	}
-	rec := send(t, h, http.MethodPost, path, "p18", `{"host":"192.168.1.20","portFrom":9981}`, nil)
+	rec := send(t, h, http.MethodPost, path, "p18", `{"protocol":"tcp","host":"192.168.1.20","portFrom":9981}`, nil)
 	if rec.Code != http.StatusTooManyRequests || problemCode(t, rec) != "live_too_fast" || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("11th call: %d %s Retry-After %q, want 429 live_too_fast", rec.Code, rec.Body.String(), rec.Header().Get("Retry-After"))
 	}
 	// The limit is the administrator's: the second administrator still resolves.
-	if rec := send(t, h, http.MethodPost, path, "pa2", `{"host":"192.168.1.20","portFrom":9981}`, nil); rec.Code != http.StatusOK {
+	if rec := send(t, h, http.MethodPost, path, "pa2", `{"protocol":"tcp","host":"192.168.1.20","portFrom":9981}`, nil); rec.Code != http.StatusOK {
 		t.Errorf("second administrator: %d %s", rec.Code, rec.Body.String())
 	}
 
 	o := pf.opts
 	o.LiveNetTargets = nil
-	if rec := send(t, NewHandler(o), http.MethodPost, path, "p18", `{"host":"192.168.1.20","portFrom":9981}`, nil); rec.Code != http.StatusNotImplemented {
+	if rec := send(t, NewHandler(o), http.MethodPost, path, "p18", `{"protocol":"tcp","host":"192.168.1.20","portFrom":9981}`, nil); rec.Code != http.StatusNotImplemented {
 		t.Errorf("without the service: %d, want 501", rec.Code)
 	}
 }
@@ -201,8 +201,8 @@ func TestLiveNetTargetAnswersCarryNoSecret(t *testing.T) {
 	t.Parallel()
 	pf := newProfileFixture(t)
 	h := pf.h
-	res := resolveTarget(t, h, `{"host":"box.home.invalid","portFrom":9981,"portTo":9982}`)
-	body := fmt.Sprintf(`{"localTargets":[{"address":"192.168.1.20","portFrom":9981,"portTo":9982,"confirmToken":%q,"wideConfirm":"1,2"}]}`,
+	res := resolveTarget(t, h, fmt.Sprintf(`{"protocol":"tcp","sourceId":%d,"host":"box.home.invalid","portFrom":9981,"portTo":9982}`, liveSource))
+	body := fmt.Sprintf(`{"localTargets":[{"protocol":"tcp","address":"192.168.1.20","portFrom":9981,"portTo":9982,"confirmToken":%q,"wideConfirm":"1,2"}]}`,
 		*res.ConfirmToken)
 	rec := send(t, h, http.MethodPatch, fmt.Sprintf("%s/admin/live/sources/%d?confirm=0", BasePath, liveSource), "p18", body, nil)
 	if rec.Code != http.StatusOK {
@@ -235,5 +235,59 @@ func TestLiveNetTargetAnswersCarryNoSecret(t *testing.T) {
 		evs.Items[0].AccountEmail == nil || *evs.Items[0].AccountEmail != pf.f.Account.Email {
 		b, _ := json.Marshal(evs)
 		t.Errorf("log %s", b)
+	}
+}
+
+// S4 and S6 of the security review of stage H through the API: a udp target at the address and
+// port of an http list is no target for it, a tcp target at the sender and port of a udp stream
+// none for that, and a group over tcp is never a candidate; a token resolved for one source does
+// not confirm a target of a new source. Every refused write stores no target and no log entry.
+func TestLiveNetTargetProtocolAndSourceCross(t *testing.T) {
+	t.Parallel()
+	pf := newProfileFixture(t)
+	h := pf.h
+	create := func(what, body string, field, code string) {
+		t.Helper()
+		rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources", "p18", body, nil)
+		want := fmt.Sprintf(`{"code":%q,"field":%q}`, code, field)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s: %d %s, want 422 with %s", what, rec.Code, rec.Body.String(), want)
+		}
+	}
+	udp := resolveTarget(t, h, `{"protocol":"udp","host":"192.168.1.20","portFrom":9981}`)
+	if udp.Protocol != gen.LiveNetProtocolUdp {
+		t.Errorf("resolution protocol %q", udp.Protocol)
+	}
+	create("http list with a udp target", fmt.Sprintf(`{"kind":"m3u_url","name":"Heimnetz","url":"http://192.168.1.20:9981/list.m3u",`+
+		`"localTargets":[{"protocol":"udp","address":"192.168.1.20","portFrom":9981,"confirmToken":%q}]}`, *udp.ConfirmToken), "url", "local_not_allowed")
+	tcp := resolveTarget(t, h, `{"protocol":"tcp","host":"192.168.1.30","portFrom":5004}`)
+	create("udp stream with a tcp target", fmt.Sprintf(`{"kind":"single","name":"Kamera","url":"udp://192.168.1.30@:5004",`+
+		`"localTargets":[{"protocol":"tcp","address":"192.168.1.30","portFrom":5004,"confirmToken":%q}]}`, *tcp.ConfirmToken), "url", "local_not_allowed")
+	create("the token of a tcp target as udp", fmt.Sprintf(`{"kind":"m3u_url","name":"Heimnetz","url":"https://list.example.invalid/l.m3u",`+
+		`"localTargets":[{"protocol":"udp","address":"192.168.1.30","portFrom":5004,"confirmToken":%q}]}`, *tcp.ConfirmToken),
+		"localTargets[0].confirmToken", "invalid")
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/net-targets/resolve", "p18", `{"protocol":"tcp","host":"239.1.1.1","portFrom":5000}`, nil)
+	var g gen.LiveNetTargetResolution
+	decode(t, rec, &g)
+	if rec.Code != http.StatusOK || len(g.Addresses) != 0 || len(g.Refused) != 1 || g.Refused[0].Reason != "multicast" || g.ConfirmToken != nil {
+		t.Errorf("group over tcp: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodPost, BasePath+"/admin/live/net-targets/resolve", "p18", `{"protocol":"udp","host":"192.168.1.20","portFrom":80}`, nil)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `{"code":"privileged_port","field":"portFrom"}`) {
+		t.Errorf("udp below 1024: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodPost, BasePath+"/admin/live/net-targets/resolve", "p18", `{"host":"192.168.1.20","portFrom":9981}`, nil)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `{"code":"required","field":"protocol"}`) {
+		t.Errorf("without a protocol: %d %s", rec.Code, rec.Body.String())
+	}
+	other := resolveTarget(t, h, fmt.Sprintf(`{"protocol":"tcp","sourceId":%d,"host":"192.168.1.20","portFrom":9981}`, liveSource))
+	create("the token of another source", fmt.Sprintf(`{"kind":"m3u_url","name":"Heimnetz","url":"http://192.168.1.20:9981/list.m3u",`+
+		`"localTargets":[{"protocol":"tcp","address":"192.168.1.20","portFrom":9981,"confirmToken":%q}]}`, *other.ConfirmToken),
+		"localTargets[0].confirmToken", "invalid")
+	if n := countRows(t, pf, `SELECT count(*) FROM live_net_targets`); n != 0 {
+		t.Errorf("%d fixed targets after the refused writes", n)
+	}
+	if n := countRows(t, pf, `SELECT count(*) FROM live_stream_events WHERE kind LIKE 'net_target_%'`); n != 0 {
+		t.Errorf("%d log entries after the refused writes", n)
 	}
 }

@@ -135,10 +135,10 @@ func TestLiveNetTargetEndToEndSim(t *testing.T) {
 	}
 
 	// The administrator confirms exactly 192.168.1.20:9981.
-	res := resolveTarget(t, h, `{"host":"192.168.1.20","portFrom":9981}`)
+	res := resolveTarget(t, h, fmt.Sprintf(`{"protocol":"tcp","sourceId":%d,"host":"192.168.1.20","portFrom":9981}`, src.Id))
 	before := time.Now().UnixMilli()
 	rec = send(t, h, http.MethodPatch, fmt.Sprintf("%s/admin/live/sources/%d?confirm=0", BasePath, src.Id), "p18",
-		fmt.Sprintf(`{"localTargets":[{"address":"192.168.1.20","portFrom":9981,"confirmToken":%q}]}`, *res.ConfirmToken), nil)
+		fmt.Sprintf(`{"localTargets":[{"protocol":"tcp","address":"192.168.1.20","portFrom":9981,"confirmToken":%q}]}`, *res.ConfirmToken), nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Body.String())
 	}

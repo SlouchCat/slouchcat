@@ -516,7 +516,7 @@ var adminRegistry = map[string]adminCall{
 	// Concept 28 stage H (contract 1.47.0): resolve a fixed target in the home network through the
 	// catalogue of the fixture (no DNS: liveFixtureLookup).
 	"resolveLiveNetTarget": {contract: "POST /admin/live/net-targets/resolve", path: "/admin/live/net-targets/resolve",
-		body: `{"host":"192.168.1.20","portFrom":9981}`, ownerStatus: http.StatusOK},
+		body: `{"protocol":"tcp","host":"192.168.1.20","portFrom":9981}`, ownerStatus: http.StatusOK},
 }
 
 // Fixed ids of the vistest fixture (vistest.addMovie: "01J9000000000000000000R0" + label).

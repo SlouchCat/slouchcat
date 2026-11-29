@@ -74,7 +74,7 @@ func TestLiveHomeNetworkUDPSim(t *testing.T) {
 
 	// Resolve and confirm the group (resolveLiveNetTarget, createLiveSource with localTargets).
 	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/net-targets/resolve", "p18",
-		fmt.Sprintf(`{"host":%q,"portFrom":%d}`, heimnetzGroup, port), nil)
+		fmt.Sprintf(`{"protocol":"udp","host":%q,"portFrom":%d}`, heimnetzGroup, port), nil)
 	var res gen.LiveNetTargetResolution
 	decode(t, rec, &res)
 	if rec.Code != http.StatusOK || len(res.Addresses) != 1 || res.ConfirmToken == nil || res.Addresses[0].Address != heimnetzGroup.String() {
@@ -92,7 +92,7 @@ func TestLiveHomeNetworkUDPSim(t *testing.T) {
 		t.Fatalf("upload: %d %s", rec.Code, rec.Body.String())
 	}
 	body, _ := json.Marshal(map[string]any{"kind": "m3u_file", "name": "Heimnetz", "uploadId": up.UploadID, "listenInterface": "lo",
-		"localTargets": []map[string]any{{"address": heimnetzGroup.String(), "portFrom": port, "confirmToken": *res.ConfirmToken}}})
+		"localTargets": []map[string]any{{"protocol": "udp", "address": heimnetzGroup.String(), "portFrom": port, "confirmToken": *res.ConfirmToken}}})
 	rec = send(t, h, http.MethodPost, BasePath+"/admin/live/sources", "p18", string(body), nil)
 	var src gen.LiveSource
 	decode(t, rec, &src)
