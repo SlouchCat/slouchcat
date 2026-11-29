@@ -71,6 +71,8 @@ type fakeTC struct {
 	started map[string]int
 	targets map[string][]transcode.LiveTarget
 	peak    int
+	// stopDelay is how long Stop of a process takes (a real ffmpeg takes up to 2 s).
+	stopDelay time.Duration
 }
 
 func newFakeTC() *fakeTC {
@@ -166,6 +168,10 @@ func (p *fakeProc) Read(b []byte) (int, error) { return p.r.Read(b) }
 func (p *fakeProc) Wait() error                { <-p.done; return nil }
 func (p *fakeProc) Reason() error              { <-p.done; return p.reason }
 func (p *fakeProc) Stop() {
+	p.f.mu.Lock()
+	delay := p.f.stopDelay
+	p.f.mu.Unlock()
+	time.Sleep(delay)
 	p.cancel()
 	_ = p.r.CloseWithError(io.EOF)
 	<-p.done

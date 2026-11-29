@@ -673,6 +673,29 @@ func TestLive100SwitchesLeaveNothingBehind(t *testing.T) {
 	}
 }
 
+// A run that ends by itself and is read to its end leaves no file descriptor behind, also without
+// Stop: the read end of stdout closes with the end of the output (review of stage 1a, finding 9;
+// the pump of a session reads a run to its end and starts the next one).
+func TestLiveRunReadToItsEndLeavesNoDescriptor(t *testing.T) {
+	r := newLiveRig(t)
+	ts := r.qb()
+	video := LiveVideo{Codec: "h264", Width: 320, Height: 180, FrameRateNum: 25, FrameRateDen: 1}
+	tg := LiveTarget{VideoPID: 0x100, Video: video, VideoCopy: true, AudioPID: 0x101, AudioCodec: "aac"}
+	runtime.GC()
+	base := openFDs(t)
+	const runs = 5
+	var ps []*LiveProcess // reachable, so no finalizer of os.File closes what the run left open
+	for i := range runs {
+		p, out := r.run("EOF"+strconv.Itoa(i), tg, &bytesInput{data: ts})
+		if b := r.result(p, out); len(b) == 0 {
+			t.Fatalf("run %d wrote nothing", i)
+		}
+		ps = append(ps, p)
+	}
+	waitFor(t, "descriptors back", func() bool { return openFDs(t) <= base+1 })
+	runtime.KeepAlive(ps)
+}
+
 // AK-L-277, AK-L-253 (hard abort): when the server dies by SIGKILL, its live ffmpeg dies with it.
 func TestLiveFFmpegDiesWithTheServer(t *testing.T) {
 	r := newLiveRig(t)

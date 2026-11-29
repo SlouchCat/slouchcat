@@ -240,7 +240,7 @@ func (t *tune) run() {
 			t.fail(CodeNoPicture)
 		}
 	}()
-	start, cancel := context.WithTimeout(t.ctx, StartTotal)
+	start, cancel := context.WithTimeout(t.ctx, t.s.tm.startTotal)
 	defer cancel()
 	if !t.waitStream(start) {
 		return
@@ -249,7 +249,13 @@ func (t *tune) run() {
 	first := true
 	for t.ctx.Err() == nil {
 		dec := t.decide()
-		out, code := t.startOutput(start, dec)
+		// Only the first output is bound to the 90 s of the start; a later one (SetOutput, a new
+		// section) waits for its units and buffers as long as the tune lasts.
+		octx := t.ctx
+		if first {
+			octx = start
+		}
+		out, code := t.startOutput(octx, dec)
 		if code != "" {
 			t.fail(code)
 			return
@@ -266,7 +272,9 @@ func (t *tune) run() {
 				t.setLive()
 			case <-deadline.C:
 				out.stop()
-				t.fail(startTimeout)
+				if t.ctx.Err() == nil {
+					t.fail(startTimeout)
+				}
 				return
 			case <-start.Done():
 				deadline.Stop()
@@ -340,7 +348,9 @@ func (t *tune) waitStream(start context.Context) bool {
 			return false
 		case <-first.C:
 			if t.hold.Status().Reason == "connecting" {
-				t.fail(CodeUnreachable)
+				if t.ctx.Err() == nil {
+					t.fail(CodeUnreachable)
+				}
 				return false
 			}
 		case <-start.Done():
@@ -400,7 +410,8 @@ func liveStartCode(code string) string {
 }
 
 // fail ends the start or the playback of the tune with a start error: the hold and the transcode
-// reservation go back (04 9), the session stays and may tune again.
+// reservation go back (04 9), the session stays and may tune again. The reservation goes back only
+// while the tune is the session's current one: an old tune never frees what the new one holds.
 func (t *tune) fail(code string) {
 	t.mu.Lock()
 	t.state, t.startErr, t.reason = stateFailed, liveStartCode(code), ""
@@ -410,7 +421,7 @@ func (t *tune) fail(code string) {
 	}
 	t.mu.Unlock()
 	t.hold.Release(EndOther)
-	t.s.releaseTranscode(t.ss)
+	t.s.releaseTranscode(t)
 	t.s.log.Info("live tune failed", "session", t.ss.id, "tune", t.seq, "channel_id", t.channel.ID, "code", code)
 }
 
@@ -560,7 +571,7 @@ func (t *tune) validOutput(o model.LiveOutput) error {
 // startOutput starts the output of a decision. It returns a start error code instead when the
 // path cannot run (no containment, no units, no buffer).
 func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
-	s, ss := t.s, t.ss
+	s := t.s
 	seq, gen, dsn, disc := int64(0), 0, int64(0), false
 	t.mu.Lock()
 	if prev := t.out; prev != nil {
@@ -576,7 +587,7 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 	out := &output{dec: d, cancel: cancel, done: make(chan struct{})}
 	opts := spool.Options{Target: target, FirstSeq: seq, Gen: gen, DiscSeq: dsn, StartDisc: disc, OnSection: t.section}
 	if d.Target == nil {
-		s.releaseTranscode(ss)
+		s.releaseTranscode(t)
 		r, err := t.hold.Hub().NewReader(hub.ReaderOptions{})
 		if err != nil {
 			cancel()
@@ -586,12 +597,12 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 		go func() {
 			defer close(out.done)
 			defer r.Close()
-			out.setErr(out.seg.Run(octx, r))
+			t.guard(out, func() error { return out.seg.Run(octx, r) })
 		}()
 		return out, ""
 	}
 	t.setReason(reasonWaitingTranscode)
-	if code := s.reserveTranscode(ctx, ss, d.Cost); code != "" {
+	if code := s.reserveTranscode(ctx, t, d.Cost); code != "" {
 		cancel()
 		return nil, code
 	}
@@ -619,9 +630,12 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 	out.seg = spool.New(outHub, opts)
 	t.setReason(reasonFirstSegment)
 	var wg sync.WaitGroup
-	wg.Go(func() { _ = out.seg.Run(octx, or) })
 	wg.Go(func() {
-		out.setErr(t.pump(octx, transcode.NewHubInput(in, d.Drop...), *d.Target, outHub))
+		// The pump's error is the output's; the segmenter only counts when it panics.
+		t.guard(out, func() error { _ = out.seg.Run(octx, or); return nil })
+	})
+	wg.Go(func() {
+		t.guard(out, func() error { return t.pump(octx, transcode.NewHubInput(in, d.Drop...), *d.Target, outHub) })
 		outHub.Close(nil) // the segmenter ends with the output ring
 	})
 	go func() {
@@ -631,6 +645,21 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 		close(out.done)
 	}()
 	return out, ""
+}
+
+// guard runs one goroutine of an output (the segmenter, the pump). A panic, a broken packet in
+// the segmenter's own analysis or a programming error, ends this output with an InvalidDataError
+// and its stack in the log; the server and the other sessions run on (architecture 10.8, SM-25).
+func (t *tune) guard(out *output, fn func() error) {
+	defer func() {
+		if v := recover(); v != nil {
+			stack := debug.Stack()
+			t.s.log.Error("live output panicked", "session", t.ss.id, "tune", t.seq, "panic", fmt.Sprint(v), "stack", string(stack))
+			out.setErr(&hub.InvalidDataError{Stack: stack})
+			out.cancel() // the other goroutine of the output ends with it
+		}
+	}()
+	out.setErr(fn())
 }
 
 // pump runs the session's ffmpeg on the input and writes its TS into the output ring. A handover
@@ -657,10 +686,14 @@ func (t *tune) pump(ctx context.Context, in *transcode.HubInput, target transcod
 		var werr error
 		for {
 			n, err := p.Read(buf)
-			if n > 0 && werr == nil {
+			if n > 0 {
 				if pkts = al.Align(pkts[:0], buf[:n]); len(pkts) > 0 {
 					werr = out.Write(pkts, t.s.now())
 				}
+			}
+			if werr != nil {
+				p.Stop() // the output ring is gone: a live ffmpeg never ends by itself
+				break
 			}
 			if err != nil {
 				break
@@ -681,7 +714,7 @@ func (t *tune) pump(ctx context.Context, in *transcode.HubInput, target transcod
 			if d.Target == nil || !d.Playable {
 				return errRedecide
 			}
-			if code := t.s.reserveTranscode(ctx, t.ss, d.Cost); code != "" {
+			if code := t.s.reserveTranscode(ctx, t, d.Cost); code != "" {
 				return transcode.ErrBusy
 			}
 			in.SetDrop(d.Drop...)
@@ -731,38 +764,51 @@ func (t *tune) waitRestart(ctx context.Context) error {
 	}
 }
 
-// reserveTranscode gives the session cost units (the reservation belongs to the session and is
-// only rebooked on a tune, T-13) and the buffers of one transcode in the byte budget. It returns
-// a start error code when either is not to be had.
-func (s *Sessions) reserveTranscode(ctx context.Context, ss *liveSession, cost float64) string {
+// reserveTranscode gives the session of tune t cost units (the reservation belongs to the session
+// and is only rebooked on a tune, T-13) and the buffers of one transcode in the byte budget. It
+// returns a start error code when either is not to be had. Only the session's current tune books:
+// a tune that was replaced meanwhile gives back what it took and leaves the session's own.
+func (s *Sessions) reserveTranscode(ctx context.Context, t *tune, cost float64) string {
+	ss := t.ss
 	ss.mu.Lock()
+	if ss.closed || ss.cur != t {
+		ss.mu.Unlock()
+		return CodeCapacity
+	}
 	res, buf := ss.res, ss.resBuf
 	ss.mu.Unlock()
 	if s.budget == nil {
 		return transcodeBusy
 	}
+	newRes, newBuf := false, false
 	if res == nil {
 		r, err := s.budget.ReserveLive(ctx, ss.id, cost)
 		if err != nil {
 			return transcodeBusy
 		}
-		res = r
+		res, newRes = r, true
 	} else if err := res.Rebook(ctx, cost); err != nil {
 		return transcodeBusy
 	}
 	if buf == nil {
 		b, err := s.streams.ReserveBuffer(ctx)
 		if err != nil {
-			res.Release()
+			if newRes {
+				res.Release()
+			}
 			return CodeCapacity
 		}
-		buf = b
+		buf, newBuf = b, true
 	}
 	ss.mu.Lock()
-	if ss.closed {
+	if ss.closed || ss.cur != t {
 		ss.mu.Unlock()
-		res.Release()
-		buf()
+		if newRes {
+			res.Release()
+		}
+		if newBuf {
+			buf()
+		}
 		return CodeCapacity
 	}
 	ss.res, ss.resBuf = res, buf
@@ -770,10 +816,15 @@ func (s *Sessions) reserveTranscode(ctx context.Context, ss *liveSession, cost f
 	return ""
 }
 
-// releaseTranscode gives the units and buffers of the session back (a direct path, a failed
-// start).
-func (s *Sessions) releaseTranscode(ss *liveSession) {
+// releaseTranscode gives the units and buffers of the session of tune t back (a direct path, a
+// failed start), while t is the session's current tune.
+func (s *Sessions) releaseTranscode(t *tune) {
+	ss := t.ss
 	ss.mu.Lock()
+	if ss.cur != t {
+		ss.mu.Unlock()
+		return
+	}
 	res, buf := ss.res, ss.resBuf
 	ss.res, ss.resBuf = nil, nil
 	ss.mu.Unlock()

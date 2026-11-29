@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"strconv"
 	"time"
@@ -265,14 +266,17 @@ func (s *Sessions) overLimit(ctx context.Context, ss *liveSession) bool {
 	return true
 }
 
-// flush writes the watch time of a profile (0: of every profile) that is still in memory.
+// flush writes the watch time of a profile (0: of every profile) that is still in memory. A value
+// stays in pending until it is written, so the daily limit never counts too little while the
+// write runs (for that moment it may count it twice, the safe side of a limit).
 func (s *Sessions) flush(ctx context.Context, profileID int64) {
+	s.fmu.Lock()
+	defer s.fmu.Unlock()
 	s.wmu.Lock()
 	take := map[int64]map[int64]int64{}
 	for p, m := range s.pending {
 		if profileID == 0 || p == profileID {
-			take[p] = m
-			delete(s.pending, p)
+			take[p] = maps.Clone(m)
 		}
 	}
 	s.wmu.Unlock()
@@ -281,16 +285,19 @@ func (s *Sessions) flush(ctx context.Context, profileID int64) {
 	}
 	for p, m := range take {
 		for q, ms := range m {
-			err := s.write.AddLiveWatchTime(ctx, liveq.AddLiveWatchTimeParams{ProfileID: p, Quarter: q, PlayedMs: ms})
-			if err == nil {
-				continue
+			if err := s.write.AddLiveWatchTime(ctx, liveq.AddLiveWatchTimeParams{ProfileID: p, Quarter: q, PlayedMs: ms}); err != nil {
+				s.log.Warn("add live watch time", "profile_id", p, "err", err)
+				continue // it stays for the next flush
 			}
-			s.log.Warn("add live watch time", "profile_id", p, "err", err)
-			s.wmu.Lock() // keep it for the next flush
-			if s.pending[p] == nil {
-				s.pending[p] = map[int64]int64{}
+			s.wmu.Lock()
+			if left := s.pending[p][q] - ms; left > 0 {
+				s.pending[p][q] = left
+			} else {
+				delete(s.pending[p], q)
+				if len(s.pending[p]) == 0 {
+					delete(s.pending, p)
+				}
 			}
-			s.pending[p][q] += ms
 			s.wmu.Unlock()
 		}
 	}

@@ -181,14 +181,14 @@ type SessionOptions struct {
 // sessionTiming are the periods of the sessions; the tests run them faster.
 type sessionTiming struct {
 	sweep, heartbeat, pause, idle, recheck, flush, touch, reconcile time.Duration
-	tuneWait, firstByte                                             time.Duration
+	tuneWait, firstByte, startTotal                                 time.Duration
 	renewAfter, lifetime                                            time.Duration
 }
 
 func defaultTiming() sessionTiming {
 	return sessionTiming{sweep: time.Second, heartbeat: HeartbeatTimeout, pause: PauseTimeout, idle: IdleTimeout,
 		recheck: RecheckAge, flush: flushEvery, touch: touchEvery, reconcile: time.Minute, tuneWait: TuneWait,
-		firstByte: ingest.DefaultFirstByte, renewAfter: TokenRenewAfter, lifetime: TokenLifetime}
+		firstByte: ingest.DefaultFirstByte, startTotal: StartTotal, renewAfter: TokenRenewAfter, lifetime: TokenLifetime}
 }
 
 // Sessions is the live session service: the session methods and the play routes of
@@ -221,6 +221,7 @@ type Sessions struct {
 
 	wmu     sync.Mutex
 	pending map[int64]map[int64]int64 // unwritten watch time: profile → quarter → ms
+	fmu     sync.Mutex                // one flush at a time: a value in pending is written once
 }
 
 // goneSession is what an ended session leaves in memory for its answers.
@@ -568,9 +569,12 @@ func (s *Sessions) EndSession(ctx context.Context, session model.Session, liveSe
 
 // finishAll ends sessions that were detached (replaced by the same device).
 func (s *Sessions) finishAll(list []*liveSession, by string, e End) {
+	// In parallel: each end may wait up to 2 s for an ffmpeg, the shutdown must not add them up.
+	var wg sync.WaitGroup
 	for _, ss := range list {
-		s.finish(ss, by, e)
+		wg.Go(func() { s.finish(ss, by, e) })
 	}
+	wg.Wait()
 }
 
 // finish ends a session: its tune and hold go (with grace only for an end by the viewer), its

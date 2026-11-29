@@ -235,6 +235,7 @@ type LiveProcess struct {
 	owner  string
 	cmd    *exec.Cmd
 	out    *os.File // read end of stdout
+	outEnd sync.Once
 	ctx    context.Context
 	cancel context.CancelFunc
 	stderr *tailWriter
@@ -409,8 +410,18 @@ func (p *LiveProcess) setReason(err error) {
 // PID returns the process ID of ffmpeg (the launcher replaced itself, the PID stays).
 func (p *LiveProcess) PID() int { return p.cmd.Process.Pid }
 
-// Read reads the TS ffmpeg writes; io.EOF after the run ended and its output was read.
-func (p *LiveProcess) Read(b []byte) (int, error) { return p.out.Read(b) }
+// Read reads the TS ffmpeg writes; io.EOF after the run ended and its output was read. The read
+// end of stdout closes with the first error, so a run that ends by itself and is read to its end
+// leaves no descriptor behind, also without Stop.
+func (p *LiveProcess) Read(b []byte) (int, error) {
+	n, err := p.out.Read(b)
+	if err != nil {
+		p.closeOut()
+	}
+	return n, err
+}
+
+func (p *LiveProcess) closeOut() { p.outEnd.Do(func() { _ = p.out.Close() }) }
 
 // Restart is closed when the run hands over (ErrSourceWrap, ErrRunRenewal, ErrNewSection): the
 // owner starts the next run with the same input and reservation; this run drains its output and
@@ -441,7 +452,7 @@ func (p *LiveProcess) Wait() error {
 func (p *LiveProcess) Stop() {
 	p.cancel()
 	<-p.done
-	_ = p.out.Close()
+	p.closeOut()
 }
 
 // LiveVideo describes the video of a channel from its tables and its probe; only values of fixed

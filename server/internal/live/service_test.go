@@ -57,7 +57,10 @@ func (r *fakeRes) Entries(_ context.Context, id int64) ([]Entry, error) {
 	return slices.Clone(c.entries), nil
 }
 
-func (r *fakeRes) Config(context.Context) (model.LiveConfig, error) {
+func (r *fakeRes) Config(ctx context.Context) (model.LiveConfig, error) {
+	if err := ctx.Err(); err != nil {
+		return model.LiveConfig{}, err // like the query of the catalogue on a cancelled context
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.cfg, nil
