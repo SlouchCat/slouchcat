@@ -16,6 +16,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
@@ -119,6 +120,11 @@ func TestUDPSourceRevoked(t *testing.T) {
 			readSome(t, h, 64<<10)
 			if n := udpBound(t, port); n != base+1 {
 				t.Fatalf("%d sockets on the port of the group while the channel runs, %d before", n, base)
+			}
+			// listLiveIngests shows the counters of the running receiver (contract 1.47.0).
+			if ins, _ := e.svc.Ingests(t.Context(), model.LiveIngestQuery{}); len(ins) != 1 || ins[0].UDP == nil ||
+				ins[0].UDP.Datagrams == 0 || ins[0].UDP.ReceiveBuffer == 0 {
+				t.Errorf("ingests while receiving %+v", ins)
 			}
 			runs := e.runs.Load()
 

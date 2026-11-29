@@ -102,6 +102,7 @@ func toLiveIngest(in model.LiveIngest) gen.LiveIngest {
 	if in.RingBytes > 0 {
 		out.RingBytes = &in.RingBytes
 	}
+	out.Udp = toLiveUDPCounters(in.UDP)
 	if len(in.ViewersDetail) > 0 {
 		viewers := make([]gen.LiveIngestViewer, 0, len(in.ViewersDetail))
 		for _, v := range in.ViewersDetail {
@@ -451,7 +452,8 @@ func (s *server) ListLiveEvents(ctx context.Context, req gen.ListLiveEventsReque
 	for _, e := range page.Items {
 		out.Items = append(out.Items, gen.LiveEvent{Id: e.ID, At: e.At.UnixMilli(), Kind: e.Kind, ChannelId: optInt64(e.ChannelID),
 			ChannelName: optString(e.ChannelName), SourceId: optInt64(e.SourceID), SourceName: optString(e.SourceName),
-			Code: optString(e.Code), Host: optString(e.Host), Port: optPositive(e.Port), AccountEmail: optString(e.AccountEmail)})
+			Code: optString(e.Code), Host: optString(e.Host), Port: optPositive(e.Port), AccountEmail: optString(e.AccountEmail),
+			PortTo: optPositive(e.PortTo), Hostname: optString(e.Hostname), Udp: toLiveUDPCounters(e.UDP)})
 	}
 	return out, nil
 }

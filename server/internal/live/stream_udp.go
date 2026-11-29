@@ -87,3 +87,23 @@ func (st *stream) udpDetail(detail map[string]any) map[string]any {
 		"foreign": u.Foreign, "invalid": u.Invalid, "buffer": u.ReceiveBuffer}
 	return detail
 }
+
+// udpCounters are the counters of a UDP or RTP receive as the administration shows them
+// (LiveIngest.udp, LiveEvent.udp; contract 1.47.0).
+func udpCounters(u ingest.UDPStats) *model.LiveUDPCounters {
+	return &model.LiveUDPCounters{Datagrams: u.Datagrams, Lost: u.RTPLost, Late: u.RTPLate, Flood: u.Flood,
+		Foreign: u.Foreign, Invalid: u.Invalid, ReceiveBuffer: u.ReceiveBuffer}
+}
+
+// udpIngest returns the counters of st for listLiveIngests: those of the receiver running now,
+// else those of the last receive; nil without UDP. Called with s.mu held; the receiver's own lock
+// is never held while it takes s.mu.
+func (st *stream) udpIngest() *model.LiveUDPCounters {
+	switch {
+	case st.udpLive != nil:
+		return udpCounters(st.udpLive.Stats())
+	case st.udp != nil:
+		return udpCounters(*st.udp)
+	}
+	return nil
+}

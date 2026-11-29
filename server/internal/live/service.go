@@ -629,7 +629,7 @@ func (s *Service) Ingests(_ context.Context, q model.LiveIngestQuery) ([]model.L
 			ChannelID: st.channelID, ChannelName: st.ch.Name, Number: st.ch.Number,
 			SourceName: st.cur.SourceName, SourceRank: st.cur.Rank, SourceSite: st.cur.Site,
 			State: st.state, Since: st.since, Viewers: len(st.holds), RingBytes: st.ring, Error: st.lastErr,
-			Reasons: []string{},
+			Reasons: []string{}, UDP: st.udpIngest(),
 		}
 		if in.Since.IsZero() {
 			in.Since = st.stateSince

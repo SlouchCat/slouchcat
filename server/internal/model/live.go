@@ -293,6 +293,17 @@ type LiveIngest struct {
 	RingBytes     int64
 	Error         string
 	ViewersDetail []LiveIngestViewer
+	// UDP are the counters of a receiver of a UDP or RTP source so far (stage H; contract 1.47.0);
+	// nil for HTTP and HLS.
+	UDP *LiveUDPCounters
+}
+
+// LiveUDPCounters are the counters of a receive from a UDP or RTP source (stage H, security
+// 4.10): accepted datagrams, the ones missing in or out of the RTP sequence, the dropped floods,
+// foreign senders and invalid datagrams, and the receive buffer the kernel granted.
+type LiveUDPCounters struct {
+	Datagrams, Lost, Late, Flood, Foreign, Invalid int64
+	ReceiveBuffer                                  int
 }
 
 // LiveSourceRuntime is the runtime state of a source from memory (empty after a restart).
@@ -360,6 +371,11 @@ type LiveEvent struct {
 	// net_target_revoked; contract 1.47.0).
 	Port         int
 	AccountEmail string
+	// PortTo is the last port of a target with a port range, Hostname the hostname the
+	// administrator entered; UDP the counters of a UDP or RTP receive that ended (contract 1.47.0).
+	PortTo   int
+	Hostname string
+	UDP      *LiveUDPCounters
 }
 
 // LiveEventPage is one page of the log.

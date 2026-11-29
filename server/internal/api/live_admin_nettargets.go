@@ -116,3 +116,12 @@ func toLiveNetwork(n *model.LiveNetwork) *gen.LiveNetwork {
 func (e liveProblem) VisitResolveLiveNetTargetResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
+
+// toLiveUDPCounters maps the counters of a UDP or RTP receive (contract 1.47.0); nil without UDP.
+func toLiveUDPCounters(u *model.LiveUDPCounters) *gen.LiveUdpCounters {
+	if u == nil {
+		return nil
+	}
+	return &gen.LiveUdpCounters{Datagrams: u.Datagrams, Lost: u.Lost, Late: u.Late, FloodDropped: u.Flood,
+		ForeignDropped: u.Foreign, InvalidDropped: u.Invalid, ReceiveBuffer: u.ReceiveBuffer}
+}

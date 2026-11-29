@@ -62,12 +62,21 @@ func (a *netTargetAdmin) Overview(context.Context) (model.LiveOverview, error) {
 
 func (a *netTargetAdmin) Events(context.Context, model.LiveEventQuery) (model.LiveEventPage, error) {
 	return model.LiveEventPage{Items: []model.LiveEvent{{ID: 1, At: time.UnixMilli(1), Kind: "net_target_confirmed", SourceID: 7,
-		Host: "192.168.1.20", Port: 9981, AccountEmail: "admin@example.invalid"}}, Total: 1}, nil
+		Host: "192.168.1.20", Port: 9981, PortTo: 9982, Hostname: "box.home.invalid", AccountEmail: "admin@example.invalid"},
+		{ID: 2, At: time.UnixMilli(2), Kind: "ingest_ended", ChannelID: 4, Code: "stalled",
+			UDP: &model.LiveUDPCounters{Datagrams: 900, Lost: 9, Late: 2, Flood: 3, Foreign: 4, Invalid: 5, ReceiveBuffer: 425984}}}, Total: 2}, nil
 }
 
-// The source, test, overview and log operations map the fields of contract 1.47.0: the targets
-// with the administrator of the request into the write, targets, interface and summary rows out of
-// the source, the test hint, the network mode and the port and administrator of a log entry.
+func (a *netTargetAdmin) Ingests(context.Context, model.LiveIngestQuery) ([]model.LiveIngest, error) {
+	return []model.LiveIngest{{ChannelID: 4, State: "running", Since: time.UnixMilli(3), Reasons: []string{},
+		UDP: &model.LiveUDPCounters{Datagrams: 100, Lost: 1, ReceiveBuffer: 4 << 20}},
+		{ChannelID: 5, State: "running", Since: time.UnixMilli(3), Reasons: []string{}}}, nil
+}
+
+// The source, test, overview, log and ingest operations map the fields of contract 1.47.0: the
+// targets with the administrator of the request into the write, targets, interface and summary
+// rows out of the source, the test hint, the network mode, the ports, hostname and administrator
+// of a log entry and the UDP counters of a log entry and of a running receiver.
 func TestLiveNetTargetMapping(t *testing.T) {
 	t.Parallel()
 	pf := newProfileFixture(t)
@@ -136,7 +145,16 @@ func TestLiveNetTargetMapping(t *testing.T) {
 	}
 	ev := send(t, h, http.MethodGet, BasePath+"/admin/live/events", "p18", "", nil)
 	if ev.Code != http.StatusOK || !strings.Contains(ev.Body.String(), `"accountEmail":"admin@example.invalid"`) ||
-		!strings.Contains(ev.Body.String(), `"port":9981`) {
+		!strings.Contains(ev.Body.String(), `"hostname":"box.home.invalid"`) || !strings.Contains(ev.Body.String(), `"port":9981,"portTo":9982`) ||
+		!strings.Contains(ev.Body.String(), `"udp":{"datagrams":900,"floodDropped":3,"foreignDropped":4,"invalidDropped":5,"late":2,"lost":9,"receiveBuffer":425984}`) {
 		t.Errorf("events: %d %s", ev.Code, ev.Body.String())
+	}
+	if strings.Count(ev.Body.String(), `"udp"`) != 1 || strings.Count(ev.Body.String(), `"portTo"`) != 1 {
+		t.Errorf("events without a range or UDP carry the fields: %s", ev.Body.String())
+	}
+	in := send(t, h, http.MethodGet, BasePath+"/admin/live/ingests", "p18", "", nil)
+	if in.Code != http.StatusOK || strings.Count(in.Body.String(), `"udp"`) != 1 ||
+		!strings.Contains(in.Body.String(), `"udp":{"datagrams":100,"floodDropped":0,"foreignDropped":0,"invalidDropped":0,"late":0,"lost":1,"receiveBuffer":4194304}`) {
+		t.Errorf("ingests: %d %s", in.Code, in.Body.String())
 	}
 }

@@ -53,6 +53,7 @@ type stream struct {
 	shortRing   bool             // the ring could not grow: «Startpuffer verkürzt»
 	paramsOf    int64            // the entry whose parameters this stream wrote (T-22, stream_params.go)
 	udp         *ingest.UDPStats // the counters of the last UDP or RTP receive (stage H); nil: none
+	udpLive     udpStatser       // the UDP or RTP receiver running now; nil: none
 }
 
 func (st *stream) isReady() bool {
@@ -383,12 +384,19 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	}
 	stop := st.watch(cancel)
 	defer stop()
+	u, isUDP := rec.(udpStatser)
+	if isUDP && udp {
+		s.mu.Lock()
+		st.udpLive = u
+		s.mu.Unlock()
+	}
 	err = rec.Run(ctx, st.hub)
 	s.mu.Lock()
 	if _, ok := src.open[st]; ok {
 		src.closedLocked(st, s.now(), s.k.patternWindow)
 	}
-	if u, ok := rec.(udpStatser); ok && udp {
+	if isUDP && udp {
+		st.udpLive = nil
 		s.noteUDPLocked(st, e, group, u.Stats(), ingest.CodeOf(err), s.now())
 	}
 	st.connCancel = nil

@@ -28178,6 +28178,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LiveIngestViewer"
+        udp:
+          $ref: "#/components/schemas/LiveUdpCounters"
 
     LiveSourceRuntime:
       type: object
@@ -28269,6 +28271,61 @@ components:
         accountEmail:
           type: string
           description: Since contract 1.47.0. The administrator who confirmed or revoked a fixed target.
+        portTo:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Since contract 1.47.0. The last port of a fixed target with a port range.
+        hostname:
+          type: string
+          description: |
+            Since contract 1.47.0. The hostname the administrator entered for a fixed target, resolved
+            once at the confirmation; absent for a target entered as an address.
+        udp:
+          $ref: "#/components/schemas/LiveUdpCounters"
+
+    LiveUdpCounters:
+      type: object
+      description: |
+        Since contract 1.47.0. The counters of a receive from a UDP or RTP source in the home network
+        (stage H, security 4.10): on a running receiver (LiveIngest.udp) the counters so far, on an
+        event (LiveEvent.udp) those of the receive that ended. Numbers only, never an address.
+      required: [datagrams, lost, late, floodDropped, foreignDropped, invalidDropped, receiveBuffer]
+      properties:
+        datagrams:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Datagrams accepted into the stream.
+        lost:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Datagrams missing in the RTP sequence (0 for plain UDP, which has no sequence).
+        late:
+          type: integer
+          format: int64
+          minimum: 0
+          description: RTP datagrams that came out of order or twice, dropped.
+        floodDropped:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Datagrams over the flood limit (twice the bitrate, at most 50 Mbit/s), dropped.
+        foreignDropped:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Datagrams of a sender that is not allowed (not the named or a confirmed sender), dropped.
+        invalidDropped:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Datagrams that were neither TS packets nor RTP with TS packets, dropped.
+        receiveBuffer:
+          type: integer
+          minimum: 0
+          description: The receive buffer in bytes the kernel granted of the 4 MiB asked for (net.core.rmem_max of the host).
 
     LiveEventPage:
       type: object

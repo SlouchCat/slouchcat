@@ -15510,6 +15510,7 @@ export interface components {
             /** @description Stable code of the last error, translated by the client. */
             error?: string;
             viewersDetail?: components["schemas"]["LiveIngestViewer"][];
+            udp?: components["schemas"]["LiveUdpCounters"];
         };
         /**
          * @description Runtime state of a source from memory, not a setting and not stored; empty after a restart
@@ -15558,6 +15559,53 @@ export interface components {
             port?: number;
             /** @description Since contract 1.47.0. The administrator who confirmed or revoked a fixed target. */
             accountEmail?: string;
+            /** @description Since contract 1.47.0. The last port of a fixed target with a port range. */
+            portTo?: number;
+            /**
+             * @description Since contract 1.47.0. The hostname the administrator entered for a fixed target, resolved
+             *     once at the confirmation; absent for a target entered as an address.
+             */
+            hostname?: string;
+            udp?: components["schemas"]["LiveUdpCounters"];
+        };
+        /**
+         * @description Since contract 1.47.0. The counters of a receive from a UDP or RTP source in the home network
+         *     (stage H, security 4.10): on a running receiver (LiveIngest.udp) the counters so far, on an
+         *     event (LiveEvent.udp) those of the receive that ended. Numbers only, never an address.
+         */
+        LiveUdpCounters: {
+            /**
+             * Format: int64
+             * @description Datagrams accepted into the stream.
+             */
+            datagrams: number;
+            /**
+             * Format: int64
+             * @description Datagrams missing in the RTP sequence (0 for plain UDP, which has no sequence).
+             */
+            lost: number;
+            /**
+             * Format: int64
+             * @description RTP datagrams that came out of order or twice, dropped.
+             */
+            late: number;
+            /**
+             * Format: int64
+             * @description Datagrams over the flood limit (twice the bitrate, at most 50 Mbit/s), dropped.
+             */
+            floodDropped: number;
+            /**
+             * Format: int64
+             * @description Datagrams of a sender that is not allowed (not the named or a confirmed sender), dropped.
+             */
+            foreignDropped: number;
+            /**
+             * Format: int64
+             * @description Datagrams that were neither TS packets nor RTP with TS packets, dropped.
+             */
+            invalidDropped: number;
+            /** @description The receive buffer in bytes the kernel granted of the 4 MiB asked for (net.core.rmem_max of the host). */
+            receiveBuffer: number;
         };
         LiveEventPage: {
             items: components["schemas"]["LiveEvent"][];
