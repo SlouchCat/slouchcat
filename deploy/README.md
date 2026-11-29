@@ -9,10 +9,11 @@ Slouchcat läuft als ein Container (Plan 3.7, ADR 0001 "Auslieferung"). Dieser O
 | `compose.yaml` | Standardbetrieb ohne GPU |
 | `compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml` | GPU-Overrides |
 | `compose.podcasts.yaml` | Freiwillig: legt nur den Podcast-Ordner schreibbar über `/media` (`PODCAST_DIR`, `PODCAST_TARGET`), damit der Server neue Folgen speichern kann (Konzept 19 Teil A, ADR 0029) |
+| `compose.live-udp.yaml`, `compose.live-hostnet.yaml`, `compose.live-macvlan.yaml` | Freiwillig, nur für Live-TV aus dem Heimnetz (Konzept 28 Stufe H, ADR 0051): veröffentlichte UDP-Ports für Unicast, Netzmodus «host» oder ein eigenes Netz (`macvlan`/`ipvlan`) für Multicast. Benannte Lockerungen (A-9), siehe «Live-TV aus dem Heimnetz» |
 | `.env.example` | Vorlage für `.env` (Medienordner, Benutzer, Render-Gruppe, Zeitzone); am Release als `env.example` |
 | `licenses/FFMPEG-NOTICE.md` | GPL-Hinweis und schriftliches Quellcode-Angebot für ffmpeg, landet in `/licenses` |
 | `scripts/measure-healthy.sh` | Misst Zeit bis `healthy` und Leerlauf-RSS (DoD M0) |
-| `Taskfile.yml` | `task deploy:build`, `deploy:build:arm64`, `deploy:build:multi`, `deploy:binfmt`, `deploy:up`, `deploy:down`, `deploy:config` (prüft auch `compose.podcasts.yaml` und `demo/compose.yaml`), `deploy:healthy-time`, `deploy:healthy-time:arm64` |
+| `Taskfile.yml` | `task deploy:build`, `deploy:build:arm64`, `deploy:build:multi`, `deploy:binfmt`, `deploy:up`, `deploy:down`, `deploy:config` (auch `deploy:validate`; prüft auch `compose.podcasts.yaml`, die drei Live-Dateien und `demo/compose.yaml`), `deploy:healthy-time`, `deploy:healthy-time:arm64` |
 | `demo/` | Vorführserver für Googles Prüfung der Android-Apps mit offenen Filmen der Blender Foundation (`demo/README.md`, Konzept 27 F-10) |
 
 ## Image bauen
@@ -131,7 +132,8 @@ curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/Cadd
 ```
 
 Die übrigen Compose-Dateien (`compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml`,
-`compose.podcasts.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`) liegen unter derselben
+`compose.podcasts.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`, `compose.live-udp.yaml`,
+`compose.live-hostnet.yaml`, `compose.live-macvlan.yaml`) liegen unter derselben
 Adresse. Die heruntergeladene `.env` trägt schon die Fassung des Releases in `SLOUCHCAT_VERSION`. Die Fassung ist bewusst festgenagelt: eine
 Aktualisierung ist ein eigener Schritt (`SLOUCHCAT_VERSION` in `.env` ändern, dann
 `docker compose pull && docker compose up -d`), die Update-Prüfung sagt nur, dass es eine gibt.
@@ -194,6 +196,9 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_HW` | leer | Grafikchip fürs Umwandeln: `auto`, `nvenc`, `qsv`, `vaapi` oder `software`. Leer = die Wahl aus dem Einrichtungsassistenten oder der Verwaltung (Integrationen › Server), sonst `auto`. Ein Wert hier hat Vorrang |
 | `SLOUCHCAT_TRUSTED_PROXIES` | leer | Welche Proxys `X-Forwarded-For` setzen dürfen: leer = niemand, `private` = RFC-1918-Netze, Loopback und `fc00::/7`, sonst eine kommagetrennte CIDR-Liste. Siehe «HTTPS mit Caddy» |
 | `SLOUCHCAT_DEPLOY_DIR`, `SLOUCHCAT_UPDATER_VERSION` | (nur Compose, `.env`) | Absoluter Host-Pfad von `deploy/` und Tag des Updater-Images; nur mit `compose.updater.yaml`, siehe «Updater-Begleiter» |
+| `SLOUCHCAT_LIVE_NETWORK` | leer | Netzmodus für Live-TV (ADR 0051): `host` setzt `compose.live-hostnet.yaml`, `own` setzt `compose.live-macvlan.yaml`, leer = Bridge-Netz. Im Modus `host` sperrt der Server zusätzlich die Adressen und IPv6-Präfixe des Hosts als Ziel. Nicht von Hand setzen: der Wert muss zur Zusatzdatei passen |
+| `SLOUCHCAT_LIVE_UDP_PORTS` | (nur Compose, `.env`) | Veröffentlichte UDP-Ports von `compose.live-udp.yaml`: ein Port oder ein Bereich ab 1024, Vorgabe `5000-5015` |
+| `SLOUCHCAT_LIVE_DRIVER`, `SLOUCHCAT_LIVE_PARENT`, `SLOUCHCAT_LIVE_SUBNET`, `SLOUCHCAT_LIVE_ADDRESS` | (nur Compose, `.env`) | Eigenes Netz von `compose.live-macvlan.yaml`: Treiber `macvlan` (Vorgabe) oder `ipvlan`, Schnittstelle des Hosts im Heimnetz, das Heimnetz als CIDR und die feste Adresse des Containers; ohne die drei letzten startet Compose nicht |
 | `SLOUCHCAT_DOMAIN`, `ACME_EMAIL` | (nur Compose, `.env`) | Host-Name und ACME-Adresse für das Profil `https`; sie lesen Caddy, nicht der Server |
 | `SLOUCHCAT_TMDB_API_KEY` | leer | TMDB-Lesetoken; übersteuert den im Assistenten gespeicherten Schlüssel |
 | `SLOUCHCAT_TVDB_API_KEY`, `SLOUCHCAT_TVDB_PIN` | leer | TheTVDB (optional), siehe «Metadaten-Anbieter und Trailer» |
@@ -637,6 +642,48 @@ mehrere Profile hat; bei HLS-Titeln ist `streamUrl` eine Playlist statt des Dire
 Das Cookie `slouchcat_session` muss das Attribut `Secure` tragen; fehlt es, kommt `X-Forwarded-Proto` nicht
 an. Im Server-Log steht bei Anmeldungen die Adresse des Clients; steht dort die Adresse des Proxys, fehlt
 `SLOUCHCAT_TRUSTED_PROXIES` oder `X-Forwarded-For`.
+
+## Live-TV aus dem Heimnetz (Zusatzdateien, freiwillig)
+
+Live-TV aus dem Internet braucht keine Zusatzdatei. Für Quellen im Heimnetz (Konzept 28 Stufe H,
+ADR 0051) gibt es drei Zusatzdateien; jede ist eine **benannte Lockerung** (Ausnahme A-9 in
+`docs/planning/28-live-tv/02-grundsatzentscheide.md`) und gehört nie in `compose.yaml`. Ob der Server
+eine Adresse im Heimnetz überhaupt aufruft, entscheidet nicht die Datei, sondern die Liste der festen
+Ziele, die ein Administrator je Quelle bestätigt.
+
+| Quelle | Datei | Was sie ändert |
+|---|---|---|
+| HTTP an ein Gerät im Heimnetz (Gateway, Kamera) | keine | Bridge-Netz wie bisher; nur das bestätigte Ziel |
+| UDP oder RTP an eine feste Adresse des Servers (Unicast) | `compose.live-udp.yaml` | veröffentlicht `SLOUCHCAT_LIVE_UDP_PORTS` (Vorgabe `5000-5015/udp`) |
+| Multicast (UDP oder RTP an eine Gruppe) | `compose.live-hostnet.yaml` | Netzmodus «host», keine Port-Abbildung (`ports: !reset []`), `SLOUCHCAT_LIVE_NETWORK=host` |
+| Multicast über ein eigenes Netz des Containers | `compose.live-macvlan.yaml` | zweites Netz `live` mit `macvlan` oder `ipvlan` und fester Adresse; das Standardnetz mit Port 8096 bleibt; `SLOUCHCAT_LIVE_NETWORK=own` |
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.intel.yaml:compose.live-hostnet.yaml        # in .env, Beispiel
+SLOUCHCAT_LIVE_PARENT=eth0 SLOUCHCAT_LIVE_SUBNET=192.0.2.0/24 SLOUCHCAT_LIVE_ADDRESS=192.0.2.10 \
+  docker compose -f compose.yaml -f compose.live-macvlan.yaml config --quiet   # eigenes Netz prüfen
+task deploy:validate                                                          # alle Kombinationen
+```
+
+- **Die vier Folgen** (Wortlaut in `docs/INSTALLATION.md`, «Live-TV aus dem Heimnetz»): Loopback des
+  Hosts, IPv6 des Hosts, vertrauenswürdige Proxys und HTTPS, lauschende UDP-Sockets. Die ersten drei
+  gelten im Netzmodus «host», die vierte für jede der drei Dateien.
+- **Netzmodus «host»:** Der Server belegt Port 8096 des Hosts selbst. Der Updater-Begleiter
+  (`compose.updater.yaml`) und das Profil `https` (Caddy) erreichen den Server über seinen
+  Dienstnamen im Docker-Netz und **funktionieren in diesem Modus nicht**; Updates dann von Hand
+  (`docker compose pull && docker compose up -d`). Ein eigener Reverse-Proxy auf dem Host erreicht
+  `127.0.0.1:8096`. Wie Begleiter und Caddy im Modus «host» laufen könnten, ist eine offene Frage
+  (ADR 0051).
+- **`compose.live-udp.yaml` nicht mit `compose.live-hostnet.yaml`:** Im Netzmodus «host» sind die Ports
+  des Hosts schon die des Servers; Docker verwirft eine Port-Abbildung dort.
+- **Eigenes Netz:** Der Host erreicht den Container über die Adresse im Netz `live` nicht (Eigenschaft
+  von `macvlan` und `ipvlan`); mit `macvlan` muss der Switch mehrere Hardware-Adressen an einem
+  Anschluss dulden. `ip_range` lässt nur die eine feste Adresse zu. Nur IPv4. Auf einem echten Host des
+  Projekts **nicht belegt**; belegt ist auf dev (CT 192) nur, dass ein Container mit Netzmodus «host»
+  Multicast aus dem Heimnetz empfängt.
+- **Release:** Die drei Dateien reisen wie alle `deploy/compose*.yaml` mit jedem Release und stehen im
+  Manifest; der Updater ersetzt eine davon nur, wenn das laufende Projekt sie nennt und sie den Inhalt
+  eines früheren Release hat (ADR 0024, Nachtrag Punkt 3).
 
 ## GPU-Overrides
 

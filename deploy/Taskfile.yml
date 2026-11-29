@@ -114,7 +114,10 @@ tasks:
       - "{{.COMPOSE}} down"
 
   config:
-    desc: Validate compose.yaml, all GPU overrides, the podcast and the updater override, the demo server
+    desc: >-
+      Validate compose.yaml, all GPU overrides, the podcast, updater and live TV overrides, the demo
+      server
+    aliases: [validate]
     env:
       RENDER_GID: '{{.RENDER_GID | default "992"}}'
     cmds:
@@ -131,6 +134,37 @@ tasks:
       - >-
         SLOUCHCAT_DEPLOY_DIR="$PWD" docker compose -f compose.yaml -f compose.https-only.yaml
         -f compose.intel.yaml -f compose.updater.yaml --profile https config --quiet
+      # Live TV from the home network (concept 28 stage H, ADR 0051): the three optional overrides
+      # with the documentation ranges, and what each must change. compose.yaml itself stays in the
+      # bridge network with 8096/tcp as its only port (A-9: never in the standard file).
+      - >-
+        docker compose -f compose.yaml config --format json | jq -e '.services.slouchcat
+        | (.network_mode == null) and ([.ports[] | "\(.published)/\(.protocol)"] == ["8096/tcp"])
+        and (.environment.SLOUCHCAT_LIVE_NETWORK == null)' >/dev/null
+      - >-
+        docker compose -f compose.yaml -f compose.live-udp.yaml config --format json | jq -e '.services.slouchcat
+        | [.ports[] | select(.protocol == "udp") | .published] == ([range(5000; 5016)] | map(tostring))' >/dev/null
+      - >-
+        SLOUCHCAT_LIVE_UDP_PORTS=6000 docker compose -f compose.yaml -f compose.live-udp.yaml config --format json
+        | jq -e '[.services.slouchcat.ports[] | select(.protocol == "udp") | "\(.published):\(.target)"] == ["6000:6000"]' >/dev/null
+      - >-
+        docker compose -f compose.yaml -f compose.intel.yaml -f compose.live-hostnet.yaml config --format json
+        | jq -e '.services.slouchcat | (.network_mode == "host") and ((.ports // []) == [])
+        and (.environment.SLOUCHCAT_LIVE_NETWORK == "host")' >/dev/null
+      - >-
+        SLOUCHCAT_LIVE_PARENT=eth0 SLOUCHCAT_LIVE_SUBNET=192.0.2.0/24 SLOUCHCAT_LIVE_ADDRESS=192.0.2.10
+        docker compose -f compose.yaml -f compose.live-macvlan.yaml config --format json | jq -e '
+        (.services.slouchcat | (.network_mode == null) and (.networks | keys == ["default", "live"])
+          and (.networks.live.ipv4_address == "192.0.2.10") and ([.ports[].published] == ["8096"])
+          and (.environment.SLOUCHCAT_LIVE_NETWORK == "own"))
+        and (.networks.live | (.driver == "macvlan") and (.driver_opts.parent == "eth0")
+          and (.ipam.config == [{subnet: "192.0.2.0/24", ip_range: "192.0.2.10/32"}]))' >/dev/null
+      - >-
+        SLOUCHCAT_LIVE_DRIVER=ipvlan SLOUCHCAT_LIVE_PARENT=eth0 SLOUCHCAT_LIVE_SUBNET=192.0.2.0/24
+        SLOUCHCAT_LIVE_ADDRESS=192.0.2.10 docker compose -f compose.yaml -f compose.live-macvlan.yaml
+        config --format json | jq -e '.networks.live.driver == "ipvlan"' >/dev/null
+      # Without its address the macvlan override must not start at all.
+      - "! docker compose -f compose.yaml -f compose.live-macvlan.yaml config --quiet 2>/dev/null"
       # Demo server for Google's review (demo/README.md), with and without its https profile.
       - docker compose -f demo/compose.yaml --env-file demo/.env.example config --quiet
       - docker compose -f demo/compose.yaml --env-file demo/.env.example --profile https config --quiet

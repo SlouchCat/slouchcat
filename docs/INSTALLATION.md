@@ -380,7 +380,9 @@ keinen weiteren Container und keine Einstellung in der `.env`.
    Nummern und Kategorien. Eine von Hand geänderte Angabe bleibt beim nächsten Import stehen.
 
 **Was der Server nicht tut:** Er ruft keine Adresse im Heimnetz auf (private, lokale und eigene Adressen sind
-gesperrt, auch nach einer Weiterleitung); eine solche Quelle zeigt «Ziel im Heimnetz nicht freigegeben». Er spielt
+gesperrt, auch nach einer Weiterleitung); eine solche Quelle zeigt «Ziel im Heimnetz nicht freigegeben». Ab 1.47.0
+gilt eine Ausnahme nur für feste Ziele, die ein Administrator je Quelle bestätigt (siehe «Live-TV aus dem
+Heimnetz» unten). Er spielt
 keine kopiergeschützten Streams und umgeht keinen Schutz. Tuner, SAT>IP, DVB, Catch-up und Aufnahmen gibt es in
 dieser Fassung nicht.
 
@@ -410,6 +412,71 @@ eigener Wert `GOMEMLIMIT` in `environment` der Compose-Datei hat Vorrang.
   Limit der offenen Dateien. Wer eine eigene Compose-Datei pflegt, übernimmt diese Zeilen. Auch mit `PUID=0` läuft
   der Server dann ohne Capabilities: Ordner, die einem anderen Benutzer gehören, kann er nicht mehr schreiben; die
   Ordner gehören darum dem Benutzer aus `PUID`/`PGID`.
+
+### Live-TV aus dem Heimnetz (ab 1.47.0, freiwillig)
+
+Manche Quellen stehen nicht im Internet, sondern im Heimnetz: ein IPTV-Gateway, eine Kamera, ein Encoder, oder
+dein Anbieter schickt das Fernsehen als Multicast über den Anschluss. Solche Quellen ruft der Server nur an
+**festen Zielen** auf, die ein Administrator je Quelle bestätigt (Verwaltung → Live-TV → Quellen, Schritt
+«Ziele im Heimnetz»): eine Adresse mit einem Port, ein kleines Netz oder mehrere Ports nur mit einer zweiten
+Bestätigung, nie das Gateway, nie der Rechner selbst. Jede Bestätigung und jeder Entzug steht im Protokoll.
+
+Für HTTP an ein Gerät im Heimnetz brauchst du sonst nichts. Für UDP und RTP nimmst du eine Zusatzdatei dazu, wie
+die Dateien für den Grafikchip:
+
+| Was die Quelle schickt | Zusatzdatei | In `.env` |
+|---|---|---|
+| UDP oder RTP an den Server (Unicast) | `compose.live-udp.yaml` | `SLOUCHCAT_LIVE_UDP_PORTS=5000-5015` (Vorgabe; ein Port oder ein Bereich ab 1024) |
+| Multicast (das Fernsehen deines Anbieters) | `compose.live-hostnet.yaml` | nichts weiter |
+| Multicast über ein eigenes Netz des Containers | `compose.live-macvlan.yaml` | `SLOUCHCAT_LIVE_PARENT`, `SLOUCHCAT_LIVE_SUBNET`, `SLOUCHCAT_LIVE_ADDRESS`, optional `SLOUCHCAT_LIVE_DRIVER=ipvlan` |
+
+```bash
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.live-hostnet.yaml
+# in .env, mit Grafikchip dazwischen:
+COMPOSE_FILE=compose.yaml:compose.intel.yaml:compose.live-hostnet.yaml
+docker compose up -d
+```
+
+Multicast kommt aus dem gewöhnlichen Netz von Docker nicht im Heimnetz an. Darum läuft der Container dafür im
+**Netzmodus «host»**: Er benutzt die Netzwerkkarten des Rechners direkt. Die andere Möglichkeit ist ein eigenes
+Netz des Containers (`macvlan` oder `ipvlan`) mit einer festen Adresse im Heimnetz, die dein Router nicht
+anderweitig vergibt (zum Beispiel `SLOUCHCAT_LIVE_SUBNET=192.0.2.0/24` und `SLOUCHCAT_LIVE_ADDRESS=192.0.2.10`;
+die Werte deines Heimnetzes stehen im Router). Dabei erreicht der Rechner selbst den Container über diese Adresse
+nicht, und mit `macvlan` muss der Switch mehrere Hardware-Adressen an einem Anschluss dulden. Diese zweite
+Möglichkeit ist gebaut, im Projekt aber nie an einem echten Heimnetz geprüft; den Netzmodus «host» empfängt ein
+Testcontainer im Projekt nachweislich.
+
+**Das sind Lockerungen, keine blosse Einstellung.** Der Netzmodus «host» und veröffentlichte UDP-Ports haben
+diese Folgen:
+
+1. `127.0.0.1` ist dann das Loopback des Docker-Hosts. Alles, was dort lauscht, liegt hinter jeder Lücke der
+   Abwehr.
+2. Der Server bekommt die IPv6-Adressen des Hosts; die bekannte Lücke «weltweite IPv6-Adresse im Heimnetz ist
+   nicht erkennbar» wird wirksam.
+3. Die Annahmen über vertrauenswürdige Proxys und die HTTPS-Variante ändern sich.
+4. Ein lauschender UDP-Socket ist für jedes Gerät im Netz erreichbar.
+
+Was das heisst: Die Folgen 1 bis 3 gelten im Netzmodus «host», die Folge 4 für jede der drei Dateien. Zu 1: Dienste
+auf deinem Rechner, die nur auf `127.0.0.1` lauschen (eine Datenbank, eine Verwaltungsseite), sind sonst für den
+Container unerreichbar; im Netzmodus «host» schützt sie nur noch der Netzschutz des Servers, der solche Ziele nie
+freigibt. Zu 2: Der Server sperrt die Adressen und IPv6-Präfixe des Rechners als Ziel; eine weltweite IPv6-Adresse
+eines anderen Geräts im Heimnetz kann er trotzdem nicht als «Heimnetz» erkennen. Zu 3: Der Server sieht die
+Adressen der Geräte jetzt direkt statt über Docker; prüfe `SLOUCHCAT_TRUSTED_PROXIES` (Abschnitt 6). Zu 4: Der
+Server nimmt Pakete nur an bestätigten Ports und Gruppen an, bei Unicast nur vom bestätigten Absender, aber ein
+Absender lässt sich fälschen; wer kann, trennt die IPTV-Geräte in ein eigenes Netz (VLAN).
+
+**Was im Netzmodus «host» nicht geht:**
+
+- **Port 8096** belegt der Server auf dem Rechner selbst; kein anderes Programm darf ihn benutzen.
+  `compose.live-udp.yaml` brauchst du dann nicht (die Ports des Rechners sind schon die des Servers).
+- **Der Updater-Begleiter** (`compose.updater.yaml`, Abschnitt 8) findet den Server nicht: Beide sprechen über
+  den Namen im Docker-Netz miteinander, und den gibt es im Netzmodus «host» nicht. Lass den Begleiter weg und
+  aktualisiere von Hand (`docker compose pull` und `docker compose up -d`).
+- **Caddy aus dem Profil `https`** (Abschnitt 6) erreicht den Server aus demselben Grund nicht. Ein Reverse-Proxy
+  direkt auf dem Rechner (`127.0.0.1:8096`) geht weiter; dann `SLOUCHCAT_TRUSTED_PROXIES` passend setzen.
+
+Mit dem eigenen Netz (`compose.live-macvlan.yaml`) bleibt das Standardnetz mit Port 8096 bestehen; Begleiter und
+Caddy laufen dort wie bisher.
 
 ## 6. Von aussen erreichbar machen (HTTPS)
 
@@ -523,7 +590,8 @@ kleines eigenes Programm im Container `slouchcat-updater`:
 - Es startet nur den Container `slouchcat` neu, mit genau den Compose-Dateien, mit denen er gestartet
   wurde; Caddy und sich selbst lässt es stehen.
 
-Wer das nicht will, lässt den Begleiter weg; alles andere bleibt gleich.
+Wer das nicht will, lässt den Begleiter weg; alles andere bleibt gleich. Mit `compose.live-hostnet.yaml`
+(Live-TV im Netzmodus «host», Abschnitt 5) geht der Begleiter nicht: Er erreicht den Server dort nicht.
 
 **Einrichten.**
 
