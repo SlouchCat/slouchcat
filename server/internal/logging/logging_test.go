@@ -398,3 +398,34 @@ func mustParse(t *testing.T, raw string) *url.URL {
 	}
 	return u
 }
+
+// Findings of the stage 0 review (PR #251): a password with a raw '@', percent-encoded nested
+// addresses, ffmpeg's -cookies, and the accepted over-redaction of API paths of the Xtream shape.
+func TestRedactLiveReviewFindings(t *testing.T) {
+	for _, tc := range []struct{ in, secret string }{
+		{"GET http://iptvuser:p@ss@w0rd@tv.example.invalid:8080/live.m3u", "w0rd"},
+		{"GET http://iptvuser:p@ss@w0rd@tv.example.invalid:8080/live.m3u", "iptvuser"},
+		{"fetch ?url=http%3A%2F%2Ftv.example.invalid%2Fget.php%3Fusername%3Dalice%26password%3Dhunter2", "hunter2"},
+		{"fetch ?url=http%3A%2F%2Ftv.example.invalid%2Fget.php%3Fusername%3Dalice%26password%3Dhunter2", "alice"},
+		{"fetch http://bob%40corp:s3cr3t@tv.example.invalid/list.m3u", "s3cr3t"},
+	} {
+		if got := RedactString(tc.in); strings.Contains(got, tc.secret) {
+			t.Errorf("RedactString(%q) = %q, still holds %q", tc.in, got, tc.secret)
+		}
+	}
+	// The host after the last '@' stays readable, and so does an address without secrets.
+	if got := RedactString("GET http://u:p@ss@tv.example.invalid/live.m3u"); !strings.Contains(got, "tv.example.invalid/live.m3u") {
+		t.Errorf("host lost: %q", got)
+	}
+	if in := "fetch ?q=caf%C3%A9&page=2"; RedactString(in) != in {
+		t.Errorf("RedactString(%q) = %q, want it unchanged", in, RedactString(in))
+	}
+	if !isSensitiveKey("cookies") || !isSensitiveKey("-cookies") {
+		t.Error("ffmpeg's -cookies is no sensitive key")
+	}
+	// Accepted (12 5.4, rather too much): the short Xtream form has no fixed extension, so a TMDB
+	// path of the same shape loses two segments. The id stays.
+	if got := RedactString("GET https://api.themoviedb.org/3/movie/550"); !strings.Contains(got, Redacted+"/"+Redacted+"/550") {
+		t.Errorf("short form changed: %q", got)
+	}
+}

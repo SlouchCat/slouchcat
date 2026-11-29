@@ -107,7 +107,7 @@ tasks:
       The live TV packages with the tag livetest (the simulator internal/live/livetest, cmd/livesim and
       the live tests against it) under the race detector; `test` without the tag skips those parts
     cmds:
-      - go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
+      - ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
       - go test -race -count=1 -tags livetest -run 'Sim$' ./internal/api/
 
   test:livemedia:

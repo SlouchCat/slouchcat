@@ -88,7 +88,7 @@ Regel 11).
 | `anhang/reviews/` | Die unabhängigen Reviews im Wortlaut (1 bis 7 zum Entwurf, zwei Berichte «Review 8» und die Schlussprüfung «Review 9» zum Nachzug der Antworten) |
 | `anhang/nachpruefung-quellen.md` | Nachprüfung der Rechercheaussagen an Primärquellen |
 
-Ausserhalb dieses Ordners: Frage 37 in `docs/planning/04-entscheidungen.md`, ADR 0046 (vorgeschlagen) in
+Ausserhalb dieses Ordners: Frage 37 in `docs/planning/04-entscheidungen.md`, ADR 0046 (angenommen am 29. November 2026) in
 `docs/adr/`, der Nachtrag in `docs/spec/01-anforderungen-v1.md`, Regel 11 in `CLAUDE.md`.
 
 ## Kennungen
