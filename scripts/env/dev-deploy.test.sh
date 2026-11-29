@@ -358,12 +358,20 @@ has "11 names jq and the remedy" 'this machine has no jq: apt install jq' "$OUT"
 # ... and Go, checked with the others before dev is claimed (N-10).
 fresh
 mkdir -p "$work/nogo"
-# The fakes without go, then the system's tools: everything the run uses up to the claim of dev
-# is there, only go is missing.
+# The fakes without go, then the system's tools without go: everything the run uses up to the
+# claim of dev is there, only go is missing. The system directories are linked entry by entry into
+# a folder of their own, because a machine may have /usr/bin/go (the CI runners do).
+# SLOUCHCAT_DEV_DEPLOY_TEST_SYSDIRS names other directories, for a check of this case itself.
 for t in "$work/bin/"*; do [ "${t##*/}" = go ] || ln -sf "$t" "$work/nogo/${t##*/}"; done
-if [ -e /usr/bin/go ] || [ -e /bin/go ]; then fail "11b needs a system without /usr/bin/go and /bin/go"; fi
+mkdir -p "$work/sys"
+IFS=: read -r -a sysdirs <<<"${SLOUCHCAT_DEV_DEPLOY_TEST_SYSDIRS:-/usr/bin:/bin}"
+for d in "${sysdirs[@]}"; do
+  [ -d "$d" ] || continue
+  find "$d/" -mindepth 1 -maxdepth 1 ! -name go ! -name gofmt -exec ln -sf -t "$work/sys" {} +
+done
+[ ! -e "$work/sys/go" ] && pass "11b the tools of the case hold no go" || fail "11b go among the tools"
 OUT=$work/out-$n RC=0
-PATH=$work/nogo:/usr/bin:/bin "$BASH" "$script" claude/feature-a >"$OUT" 2>&1 || RC=$?
+PATH=$work/nogo:$work/sys "$BASH" "$script" claude/feature-a >"$OUT" 2>&1 || RC=$?
 [ "$RC" != 0 ] && pass "11b go missing stops" || fail "11b exit $RC" "$OUT"
 has "11b names go and the remedy" 'this machine has no go: the Go of server/go.mod on PATH' "$OUT"
 [ ! -s "$FAKE_LOG" ] && pass "11b runs nothing, claims nothing" || fail "11b called something" "$FAKE_LOG"
