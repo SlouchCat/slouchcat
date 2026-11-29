@@ -46,7 +46,7 @@ Du hast jetzt vier Dinge nebeneinander:
 ## 3. `.env` ausfüllen
 
 Öffne `.env` in einem Texteditor. Die Zeile `SLOUCHCAT_VERSION=` lässt du, wie sie ist: Die
-heruntergeladene Datei trägt schon die Fassung des neuesten Releases. Diese Werte musst du anschauen:
+heruntergeladene Datei trägt schon die Fassung vom zuletzt freigegebenen Release («latest»). Diese Werte musst du anschauen:
 
 ```bash
 # Der Ordner auf deinem Rechner, in dem die Medien liegen.

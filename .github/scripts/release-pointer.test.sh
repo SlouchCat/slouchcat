@@ -15,8 +15,8 @@ cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 # The fake gh: every call goes to FAKE_GH_CALLS. `api --include <endpoint>` prints the fixture of
 # the endpoint with status 200, the text ERROR in a fixture as status 500, no fixture as 404.
-# `release download <tag> ... --dir <d>` copies the fixture asset-<tag>; create, upload and edit
-# only record.
+# `release download <tag> ... --dir <d>` copies the fixture asset-<tag> (no fixture: fails); create
+# and upload only record, edit too unless FAKE_GH_EDIT_FAIL is set.
 set -euo pipefail
 printf '%s\n' "$*" >>"$FAKE_GH_CALLS"
 key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
@@ -34,7 +34,8 @@ case "$1 ${2-}" in
     mkdir -p "$dir"
     cp "$FAKE_GH_DIR/asset-$(key "$tag")" "$dir/manifest.json"
     ;;
-  "release create" | "release upload" | "release edit") ;;
+  "release edit") [ -z "${FAKE_GH_EDIT_FAIL:-}" ] || { echo "HTTP 422" >&2; exit 1; } ;;
+  "release create" | "release upload") ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 2 ;;
 esac
 EOF
@@ -58,6 +59,7 @@ setup() { # setup <tag>: a fresh fixture set, and this run's manifest for the ta
   : >"$FAKE_GH_CALLS"
   : >"$GITHUB_STEP_SUMMARY"
   : >"$GITHUB_OUTPUT"
+  unset FAKE_GH_EDIT_FAIL
   export TAG=$1 VERSION=${1#v} REPO=o/r DEFAULT_BRANCH=main MANIFEST=$work/run-$n/manifest.json
   printf '{"version":"%s"}\n' "$VERSION" >"$MANIFEST"
 }
@@ -87,7 +89,8 @@ setup v1.46.0
 release v1.46.0 true
 run "E1 release exists" exists 0
 expect "E1 says existed" "$GITHUB_OUTPUT" '^existed=true$'
-expect "E1 summary says nothing was done" "$GITHUB_STEP_SUMMARY" 'nichts gebaut, nichts veröffentlicht'
+expect "E1 summary says nothing was done" "$GITHUB_STEP_SUMMARY" 'nichts gebaut und nichts veröffentlicht'
+expect "E1 summary names the manual way and what it does not check" "$GITHUB_STEP_SUMMARY" 'gh release download v1.46.0 --repo o/r --pattern manifest.json --dir /tmp/zeiger-v1.46.0 && gh release upload candidate /tmp/zeiger-v1.46.0/manifest.json --repo o/r --clobber`. Der Handgriff prüft nicht'
 no_writes E1
 
 # E2. A first run: no release yet.
@@ -196,13 +199,20 @@ run "U11 pointer without manifest" update 0
 expect "U11 uploads" "$FAKE_GH_CALLS" '^release upload candidate'
 expect "U11 reads no manifest" "$FAKE_GH_CALLS" '^release download' absent
 
-# U12. No latest release at all (404): the version counts as higher.
+# U12. No latest release at all (404): the version counts as higher, and the candidate the pointer
+# named is no "latest", so it is marked when its release exists.
 setup v1.46.0
 pointer 1.45.0
+release v1.45.0 true
 run "U12 no latest" update 0
 expect "U12 uploads" "$FAKE_GH_CALLS" '^release upload candidate'
-expect "U12 marks the pointer's version, which is not latest" "$FAKE_GH_CALLS" '^release edit' absent
+expect "U12 marks the pointer's version, which is not latest" "$FAKE_GH_CALLS" '^release edit v1.45.0 .*ersetzt durch 1.46.0$'
 expect "U12 summary" "$GITHUB_STEP_SUMMARY" '«latest» bleibt \(noch keines\)'
+setup v1.46.0
+pointer 1.45.0
+run "U12 no latest, the pointer's release gone" update 0
+expect "U12 gone: uploads" "$FAKE_GH_CALLS" '^release upload candidate'
+expect "U12 gone: marks nothing" "$FAKE_GH_CALLS" '^release edit' absent
 
 # U13. GitHub lists an app release as latest: stop, touch nothing.
 setup v1.46.0
@@ -244,6 +254,168 @@ setup v1.046.0
 latest v1.45.0
 run "U18 leading zero" update 0
 no_writes U18
+
+# E4. A re-run after a run that created the release and failed before the pointer step: it moves
+# the pointer with the release's own manifest, builds nothing.
+setup v1.46.0
+latest v1.45.0
+pointer 1.45.0
+release v1.46.0 true
+printf '{"version":"1.46.0","from":"release"}\n' >"$FAKE_GH_DIR/asset-v1_46_0"
+MANIFEST='' run "E4 existing, pointer names a lower version" existing 0
+expect "E4 downloads the release's manifest" "$FAKE_GH_CALLS" '^release download v1.46.0 --repo o/r --pattern manifest.json --dir '
+expect "E4 uploads it to the pointer" "$FAKE_GH_CALLS" '^release upload candidate .*/existing/manifest.json --repo o/r --clobber$'
+expect "E4 marks nothing (the pointer named latest)" "$FAKE_GH_CALLS" '^release edit' absent
+expect "E4 summary" "$GITHUB_STEP_SUMMARY" '^Kandidat 1.46.0 bestand schon'
+
+# E5. The same with no pointer release at all: created.
+setup v1.46.0
+latest v1.45.0
+release v1.46.0 true
+cp "$MANIFEST" "$FAKE_GH_DIR/asset-v1_46_0"
+run "E5 existing, no pointer" existing 0
+expect "E5 creates the pointer" "$FAKE_GH_CALLS" '^release create candidate .*/existing/manifest.json .*--prerelease --latest=false'
+
+# E6. The pointer names this version already: uploaded again, nothing marked (no change in effect).
+setup v1.46.0
+latest v1.45.0
+pointer 1.46.0
+release v1.46.0 true
+cp "$MANIFEST" "$FAKE_GH_DIR/asset-v1_46_0"
+run "E6 existing, pointer names this version" existing 0
+expect "E6 uploads again" "$FAKE_GH_CALLS" '^release upload candidate'
+expect "E6 marks nothing" "$FAKE_GH_CALLS" '^release edit' absent
+
+# E7. The pointer names a higher version: it stays, nothing is written.
+setup v1.46.0
+latest v1.45.0
+pointer 1.46.1
+release v1.46.0 true
+cp "$MANIFEST" "$FAKE_GH_DIR/asset-v1_46_0"
+run "E7 existing, pointer names a higher version" existing 0
+no_writes E7
+expect "E7 summary" "$GITHUB_STEP_SUMMARY" 'Zeiger bleibt bei 1.46.1'
+
+# E8. A displaced candidate run again never becomes the pointer again.
+setup v1.46.0
+latest v1.44.1
+pointer 1.44.2
+release v1.46.0 true 'Slouchcat 1.46.0 – nicht freigegeben, ersetzt durch 1.44.2'
+cp "$MANIFEST" "$FAKE_GH_DIR/asset-v1_46_0"
+run "E8 existing, marked as displaced" existing 0
+no_writes E8
+expect "E8 downloads nothing" "$FAKE_GH_CALLS" '^release download' absent
+
+# E9. The release's manifest cannot be downloaded: stop with the manual way, write nothing.
+setup v1.46.0
+latest v1.45.0
+pointer 1.45.0
+release v1.46.0 true
+run "E9 existing, manifest not downloadable" existing 1
+no_writes E9
+expect "E9 says so" "$work/out-$n" 'could not download the manifest.json of v1.46.0'
+
+# U20. A re-run of a cancelled lower tag on the candidate's line: the pointer stays.
+setup v1.46.0
+latest v1.45.0
+pointer 1.46.1
+run "U20 lower tag on the candidate's line" update 0
+no_writes U20
+expect "U20 summary" "$GITHUB_STEP_SUMMARY" 'Zeiger bleibt bei 1.46.1'
+
+# U21. A lower version on the line of latest while the pointer is on the same line and higher.
+setup v1.44.2
+latest v1.44.1
+pointer 1.44.3
+run "U21 lower on the line of latest" update 0
+no_writes U21
+expect "U21 summary" "$GITHUB_STEP_SUMMARY" 'Zeiger bleibt bei 1.44.3'
+
+# U22. The same version again (idempotent): uploaded again, nothing marked.
+setup v1.46.0
+latest v1.45.0
+pointer 1.46.0
+release v1.46.0 true
+run "U22 equal to the pointer" update 0
+expect "U22 uploads again" "$FAKE_GH_CALLS" '^release upload candidate'
+expect "U22 marks nothing" "$FAKE_GH_CALLS" '^release edit' absent
+
+# U23. A version between latest and the pointer, not on the line of latest: the pointer stays.
+setup v1.45.0
+latest v1.44.1
+pointer 1.46.0
+run "U23 between latest and the pointer" update 0
+no_writes U23
+
+# U24. VERSION is not the version of TAG.
+setup v1.46.0
+latest v1.45.0
+VERSION=1.46.1 run "U24 VERSION differs from TAG" update 1
+no_writes U24
+
+# U25. MANIFEST must be named manifest.json.
+setup v1.46.0
+latest v1.45.0
+cp "$MANIFEST" "$work/run-$n/other.json"
+MANIFEST=$work/run-$n/other.json run "U25 manifest of another name" update 1
+no_writes U25
+
+# U26. The pointer's manifest cannot be downloaded: stop, write nothing.
+setup v1.46.0
+latest v1.45.0
+pointer 1.45.0
+rm "$FAKE_GH_DIR/asset-candidate"
+run "U26 pointer manifest not downloadable" update 1
+no_writes U26
+
+# U27. The pointer's manifest names no valid version: counts as naming nothing.
+setup v1.46.0
+latest v1.45.0
+pointer 'not-a-version'
+run "U27 pointer without a valid version" update 0
+expect "U27 uploads" "$FAKE_GH_CALLS" '^release upload candidate'
+expect "U27 marks nothing" "$FAKE_GH_CALLS" '^release edit' absent
+expect "U27 warns" "$work/out-$n" "named 'not-a-version', not a version"
+
+# U28. The displaced release cannot be read after the pointer moved: a warning, the run stays green.
+setup v1.46.1
+latest v1.45.0
+pointer 1.46.0
+fixture "repos/o/r/releases/tags/v1.46.0" ERROR
+run "U28 displaced release unreadable" update 0
+expect "U28 uploads" "$FAKE_GH_CALLS" '^release upload candidate'
+expect "U28 warns" "$work/out-$n" '::warning::could not read the release v1.46.0'
+expect "U28 summary says it is not marked" "$GITHUB_STEP_SUMMARY" '1.46.0 konnte nicht markiert werden'
+
+# U29. Marking the displaced release fails: a warning, the run stays green.
+setup v1.46.1
+latest v1.45.0
+pointer 1.46.0
+release v1.46.0 true
+export FAKE_GH_EDIT_FAIL=1
+run "U29 mark fails" update 0
+expect "U29 uploads" "$FAKE_GH_CALLS" '^release upload candidate'
+expect "U29 summary says it is not marked" "$GITHUB_STEP_SUMMARY" '1.46.0 konnte nicht markiert werden'
+
+# U30. A v tag that is not semver: like a suffix, the pointer stays.
+setup v1.46.x
+latest v1.45.0
+run "U30 v tag not semver" update 0
+no_writes U30
+
+# U31. A body that is no JSON stops the run with a message naming it.
+setup v1.46.0
+fixture "repos/o/r/releases/latest" '<html>rate limited</html>'
+pointer 1.45.0
+run "U31 latest no JSON" update 1
+expect "U31 says so" "$work/out-$n" '::error::the latest release from the API is no JSON'
+no_writes U31
+setup v1.46.0
+latest v1.45.0
+fixture "repos/o/r/releases/tags/candidate" '<html>'
+run "U31 pointer no JSON" update 1
+expect "U31 pointer says so" "$work/out-$n" '::error::the pointer release from the API is no JSON'
+no_writes U31p
 
 # U19. Bad input.
 setup v1.46.0

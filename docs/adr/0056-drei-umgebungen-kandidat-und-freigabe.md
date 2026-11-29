@@ -96,10 +96,17 @@ test über die Update-Funktion des Servers, und «latest» erst nach seiner zwei
 - **Das Zeiger-Release legt der Release-Lauf an, wenn es fehlt** (Papier, Abschnitt 6.3: «einmal von
   Hand angelegt»). Gleiches Ergebnis ohne Handgriff: Vorabversion, nie «latest», Titel «Zeiger auf
   den Kandidaten, kein Release», Ziel der Standardzweig. Ein Zeiger-Release, das keine Vorabversion
-  ist, hält den Lauf an, bevor er etwas schreibt.
+  ist, hält den Zeiger-Schritt an, bevor er den Zeiger anfasst; das Release `vX.Y.Z` steht dann
+  schon als Vorabversion, und ein neuer Start des Laufs setzt den Zeiger, sobald das Zeiger-Release
+  wieder eine Vorabversion ist.
 - **Ein wiederholter Lauf baut nichts.** Findet der Release-Lauf sein Release schon vor, überspringt
-  er neben dem Zeiger auch Bau und Herkunftsnachweis: Sonst trüge der Image-Tag `X.Y.Z` danach ein
-  Image, das test nie gesehen hat.
+  er Bau und Herkunftsnachweis: Sonst trüge der Image-Tag `X.Y.Z` danach ein Image, das test nie
+  gesehen hat. Den Zeiger prüft er mit dem `manifest.json` des vorgefundenen Releases; so repariert
+  ein neuer Start einen Lauf, der nach dem Anlegen des Releases scheiterte.
+- **Der Zeiger geht nie zurück.** Er bewegt sich zu einer Version über «latest» nur, wenn er keine
+  gültige nennt, wenn sie höher ist als seine oder gleich, oder wenn sie auf der Linie von «latest»
+  liegt und er auf einer höheren (die Eilkorrektur); ein Release mit dem Vermerk «nicht
+  freigegeben» wird nie wieder Zeiger (Konzept 29, Abschnitt 20, C-10 und C-11).
 - **`promote.yml` prüft den Herkunftsnachweis strenger als «gültig»:** signiert von `release.yml`
   dieses Repositorys und gebaut aus dem Tag `vX.Y.Z` (`--signer-workflow`, `--source-ref`), und nach
   dem Freigeben, dass `releases/latest` wirklich `vX.Y.Z` ist.

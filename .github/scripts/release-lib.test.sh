@@ -54,6 +54,42 @@ else
   echo "FAIL clean: $(clean $'::error::x\n##[warning]y')"
   failures=$((failures + 1))
 fi
+got=$(clean $'Slouchcat 1.46.0 \xe2\x80\x93 \xc2\xabnicht\xc2\xbb\e[31m\t')
+if [ "$got" = $'Slouchcat 1.46.0 \xe2\x80\x93 \xc2\xabnicht\xc2\xbb[31m' ]; then
+  echo "ok   clean keeps UTF-8 text and drops control characters"
+else
+  echo "FAIL clean of UTF-8 text: $got"
+  failures=$((failures + 1))
+fi
+
+# api_get: a fake gh that fails before any HTTP answer (network, authentication) names its cause.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin"
+cat >"$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$3" in
+  net) printf 'warming up\n\nerror connecting to api.github.com\n' >&2; exit 1 ;;
+  ok) printf 'HTTP/2.0 200 OK\n\n{"a":1}' ;;
+  gone) printf 'HTTP/2.0 404 Not Found\n\n{}'; echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$work/bin/gh"
+PATH="$work/bin:$PATH" check "api_get: network failure is status 1" 1 api_get net "$work/body"
+if [ "${api_error-}" = 'error connecting to api.github.com' ] && [ "$(api_cause 2>/dev/null)" = ' (error connecting to api.github.com)' ]; then
+  echo "ok   api_get names the cause gh wrote to stderr"
+else
+  echo "FAIL api_get cause: '${api_error-}'"
+  failures=$((failures + 1))
+fi
+PATH="$work/bin:$PATH" check "api_get: 200" 0 api_get ok "$work/body"
+if [ "$(cat "$work/body")" = '{"a":1}' ] && [ -z "${api_error-}" ]; then
+  echo "ok   api_get: the body without headers, no cause"
+else
+  echo "FAIL api_get 200: body '$(cat "$work/body")', cause '${api_error-}'"
+  failures=$((failures + 1))
+fi
+PATH="$work/bin:$PATH" check "api_get: 404 is status 4" 4 api_get gone "$work/body"
 
 if [ "$failures" -gt 0 ]; then
   echo "release-lib.test.sh: $failures case(s) failed" >&2

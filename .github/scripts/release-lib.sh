@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Helpers shared by release-pointer.sh and promote.sh (concept 29 stage 3, ADR 0056). Sourced, not
-# run. Self-test: release-lib.test.sh.
+# Helpers shared by release-pointer.sh and promote.sh (concept 29, ADR 0056). Sourced, not run.
+# Self-test: release-lib.test.sh.
 
 # semver_valid <X.Y.Z>: a plain release version, numeric parts without a leading zero (so no two
 # spellings of one version) and at most nine digits each (so bash arithmetic cannot overflow).
@@ -26,14 +26,22 @@ semver_gt() {
 
 # api_get <endpoint> <body file>: GET through `gh api`, the body into the file. Status 0 for 200,
 # 4 for 404 (read from the response's status line, not from an error text), 1 for anything else.
+# api_error holds the last line gh wrote to stderr, cleaned (empty when there was none), so a
+# caller can name the cause of a failure that is no HTTP error (authentication, network, limit).
+api_error=
 api_get() {
-  local raw status
+  local raw err status
   raw=$(mktemp)
-  gh api --include "$1" >"$raw" 2>/dev/null || true
+  err=$(mktemp)
+  # shellcheck disable=SC2064 # the names are fixed now, on purpose
+  trap "rm -f -- $(printf '%q %q' "$raw" "$err"); exit 130" INT TERM HUP
+  gh api --include "$1" >"$raw" 2>"$err" || true
+  api_error=$(clean "$(grep -v '^[[:space:]]*$' "$err" | tail -n 1)")
   status=$(head -n 1 "$raw" | awk '{ print $2 }')
   # The headers end at the first empty line.
   sed '1,/^\r*$/d' "$raw" >"$2"
-  rm -f "$raw"
+  rm -f -- "$raw" "$err"
+  trap - INT TERM HUP
   case "$status" in
     200) return 0 ;;
     404) return 4 ;;
@@ -41,9 +49,13 @@ api_get() {
   esac
 }
 
-# clean <text>: one line of printable characters. Titles and versions come from releases; printed
-# into a job log, a line starting with `::` would be a workflow command, and `##[` works anywhere.
-clean() { printf '%s' "${1-}" | tr -d '\r\n' | tr -cd '[:print:]' | sed 's/##\[/# #[/g'; }
+# api_cause: " (<api_error>)" after a failed api_get, nothing when gh named no cause.
+api_cause() { [ -z "$api_error" ] || printf ' (%s)' "$api_error"; }
+
+# clean <text>: one line without control characters; printable text, UTF-8 included, stays.
+# Titles and versions come from releases; printed into a job log, a line starting with `::` would
+# be a workflow command, and `##[` works anywhere.
+clean() { printf '%s' "${1-}" | LC_ALL=C tr -d '\000-\037\177' | sed 's/##\[/# #[/g'; }
 
 # digest_ref_valid <ref> <image name>: the form release.yml writes and the updater accepts
 # (server/cmd/updater, digestRef), for exactly this image: <image>@sha256:<64 lower-case hex>.

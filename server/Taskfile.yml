@@ -108,8 +108,8 @@ tasks:
       - |
         set -euo pipefail
         ref="{{.REF}}"
-        # No default: since concept 29 stage 3 the newest tag can be a candidate that was never
-        # released, and only a released contract has ever met an app (section 6.5).
+        # No default: the newest tag can be a candidate that was never released, and only a
+        # released contract has ever met an app (concept 29, section 6.5).
         if [ -z "$ref" ]; then
           echo "REF is required: the tag of the released server release (the one promote.yml made latest), e.g. task server:freeze:x-clients REF=vX.Y.Z" >&2
           exit 1

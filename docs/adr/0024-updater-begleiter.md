@@ -242,7 +242,7 @@ muss ohne Handarbeit durchgehen. Ein Audit des ganzen Wegs fand dazu weitere Lü
 5. **Aufräumen**: Nach einer erfolgreichen Installation entfernt der Updater Images des Servers ausser der
    laufenden und der vorherigen Version (Ziel einer Rücknahme), nach einem Selbstupdate ältere eigene Images
    ausser dem laufenden; ohne `--force`, ein benutztes Image bleibt.
-6. **Nur echte Releases**: Der Release-Lauf markiert nur einen Tag `vX.Y.Z` als «latest» und nur, wenn er
+6. **Nur echte Releases** (ersetzt durch den Nachtrag vom 28. November 2026, Punkt 5): Der Release-Lauf markiert nur einen Tag `vX.Y.Z` als «latest» und nur, wenn er
    die höchste Version ist (ein Nachtrag auf einer älteren Linie bleibt ohne «latest»); ein Tag mit Zusatz
    (`-rc1`) wird Vorabversion ohne `:latest`. Der Server bietet nur `X.Y.Z` als Update an
    (`updater.ValidRelease`), wie der Updater.
@@ -278,12 +278,12 @@ wie später der Server der Familie.
    Konzept 29 ersetzt, nicht mit Stufe 1.** Entschieden ist: Ein Tag `vX.Y.Z` ist dann ein
    Kandidat, veröffentlicht als Vorabversion ohne «latest» und ohne `:latest`; «latest» setzt allein
    der Freigabe-Lauf `promote.yml` auf Marcos Wort (ADR 0056). **Bis Stufe 3 gebaut ist, gilt
-   Punkt 6 in der alten Fassung:** Der Release-Lauf macht den höchsten Tag `vX.Y.Z` sofort zu
+   Punkt 6 des Nachtrags vom 8. November 2026 in der alten Fassung:** Der Release-Lauf macht den höchsten Tag `vX.Y.Z` sofort zu
    «latest». Das Release von Stufe 1 ist das letzte, das so entsteht. Unverändert bleibt in beiden
    Fassungen: Angeboten und installiert wird nur eine Version der Form `X.Y.Z`
    (`updater.ValidRelease`), die neuer ist als die laufende (`updater.Newer`).
    **Stand 29. November 2026:** Stufe 3 ist gebaut (Zweig `claude/drei-umgebungen-stufe-3`); mit
-   ihrem Merge gilt Punkt 6 in der neuen Fassung. Der Release-Lauf veröffentlicht jeden Tag als
+   ihrem Merge gilt Punkt 6 des Nachtrags vom 8. November 2026 in der neuen Fassung. Der Release-Lauf veröffentlicht jeden Tag als
    Vorabversion ohne «latest» und ohne `:latest`, «latest» und `:latest` setzt nur `promote.yml`.
 6. **Anhänge:** Jedes Release hängt neben `deploy/compose*.yaml` neu `deploy/Caddyfile` und die
    Vorlage der `.env` an, diese als `env.example`, weil GitHub Anhänge mit führendem Punkt

@@ -276,9 +276,9 @@ func parseInstanceName(value string) (string, error) {
 }
 
 // DefaultUpdateManifestURL is the release manifest the update check reads (M8, A-5) on the stable
-// channel: the manifest of the release GitHub lists as "latest". Since concept 29 stage 3 a tag is a
-// candidate first (a pre-release, never "latest"); only promote.yml makes it "latest", after test
-// has run it (ADR 0056).
+// channel: the manifest of the release GitHub lists as "latest". A tag is a candidate first (a
+// pre-release, never "latest"); only promote.yml makes it "latest", after test has run it
+// (ADR 0056).
 const DefaultUpdateManifestURL = "https://github.com/SlouchCat/slouchcat/releases/latest/download/manifest.json"
 
 // TelegramAPIBase returns the base URL of the Telegram bot API client: TelegramBaseURL in

@@ -14,25 +14,47 @@ mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 # `api --include <endpoint>`: the fixture with status 200, ERROR as 500, no fixture as 404.
-# `release download <tag> ... --dir <d>`: copies the fixture asset-<tag>. `attestation verify
-# oci://<ref> ...`: fails when the ref is listed in FAKE_ATTEST_FAIL. `release edit`: makes the
-# release latest unless FAKE_EDIT_IGNORED is set. Every call goes to FAKE_CALLS.
+# `release download <tag> --pattern <p> --dir <d>`: copies the fixture asset-<tag> (manifest.json)
+# or asset-<tag>-<p> to <d>/<p>; the second read of the pointer's manifest gets asset-candidate-next
+# when that exists. `attestation verify oci://<ref> ...`: fails when the ref is listed in
+# FAKE_ATTEST_FAIL. `release edit`: fails when FAKE_EDIT_FAIL is set, else makes the release
+# latest unless FAKE_EDIT_IGNORED is set; with FAKE_LATEST_LAG=N the next N reads of
+# releases/latest still name the old one. Every call goes to FAKE_CALLS.
 set -euo pipefail
 printf 'gh %s\n' "$*" >>"$FAKE_CALLS"
 key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
 case "$1 ${2-}" in
   "api --include")
     file="$FAKE_DIR/$(key "$3")"
+    lag=$FAKE_DIR/lag
+    if [ "$3" = repos/o/r/releases/latest ] && [ -f "$lag" ] && [ "$(cat "$lag")" -gt 0 ]; then
+      echo $(($(cat "$lag") - 1)) >"$lag"
+      file=$FAKE_DIR/latest-old
+    fi
     if [ ! -f "$file" ]; then printf 'HTTP/2.0 404 Not Found\n\n{"message":"Not Found"}'; exit 1; fi
     if [ "$(cat "$file")" = ERROR ]; then printf 'HTTP/2.0 502 Bad Gateway\n\n{}'; exit 1; fi
     printf 'HTTP/2.0 200 OK\n\n'
     cat "$file"
     ;;
   "release download")
-    tag=$3 dir=
-    while [ $# -gt 0 ]; do [ "$1" = --dir ] && dir=$2; shift; done
+    tag=$3 dir= pattern=
+    while [ $# -gt 0 ]; do
+      [ "$1" = --dir ] && dir=$2
+      [ "$1" = --pattern ] && pattern=$2
+      shift
+    done
     mkdir -p "$dir"
-    cp "$FAKE_DIR/asset-$(key "$tag")" "$dir/manifest.json"
+    [ ! -e "$dir/$pattern" ] || { echo "file exists: $dir/$pattern" >&2; exit 1; }
+    if [ "$pattern" = manifest.json ]; then
+      src=$FAKE_DIR/asset-$(key "$tag")
+      if [ "$tag" = candidate ]; then
+        [ ! -f "$FAKE_DIR/candidate-read" ] || [ ! -f "$src-next" ] || src=$src-next
+        : >"$FAKE_DIR/candidate-read"
+      fi
+    else
+      src=$FAKE_DIR/asset-$(key "$tag")-$(key "$pattern")
+    fi
+    cp "$src" "$dir/$pattern"
     ;;
   "attestation verify")
     if [ -n "${FAKE_ATTEST_FAIL:-}" ] && [ "$3" = "oci://$FAKE_ATTEST_FAIL" ]; then
@@ -40,6 +62,11 @@ case "$1 ${2-}" in
     fi
     ;;
   "release edit")
+    [ -z "${FAKE_EDIT_FAIL:-}" ] || { echo "HTTP 422: Validation Failed" >&2; exit 1; }
+    if [ -n "${FAKE_LATEST_LAG:-}" ]; then
+      cp "$FAKE_DIR/$(key repos/o/r/releases/latest)" "$FAKE_DIR/latest-old"
+      echo "$FAKE_LATEST_LAG" >"$FAKE_DIR/lag"
+    fi
     [ -n "${FAKE_EDIT_IGNORED:-}" ] ||
       printf '{"tag_name":"%s"}\n' "$3" >"$FAKE_DIR/$(key repos/o/r/releases/latest)"
     ;;
@@ -50,7 +77,8 @@ cat >"$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 # `buildx imagetools inspect <ref> --format ...`: {"digest": <the registry fixture of ref>}, or
 # fails when there is none. `buildx imagetools create -t <name> <ref>`: <name> resolves to the
-# digest of <ref> afterwards, or to FAKE_MOVED_DIGEST when set. Every call goes to FAKE_CALLS.
+# digest of <ref> afterwards, or to FAKE_MOVED_DIGEST when set; it fails for the name in
+# FAKE_CREATE_FAIL. Every call goes to FAKE_CALLS.
 set -euo pipefail
 printf 'docker %s\n' "$*" >>"$FAKE_CALLS"
 key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
@@ -65,6 +93,7 @@ case "$3" in
     ;;
   create)
     [ "$4" = -t ] || exit 2
+    [ "$5" != "${FAKE_CREATE_FAIL:-}" ] || { echo "ERROR: denied" >&2; exit 1; }
     printf '%s\n' "${FAKE_MOVED_DIGEST:-${6#*@}}" >"$FAKE_DIR/registry-$(key "$5")"
     ;;
   *) exit 2 ;;
@@ -80,11 +109,12 @@ IMG=ghcr.io/o/r
 UPD=ghcr.io/o/r-updater
 key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
 fixture() { printf '%s\n' "$2" >"$FAKE_DIR/$(key "$1")"; }
-manifest() { # manifest <tag> <version> <image ref> <updater ref>
-  printf '{"version":"%s","image":"%s","updaterImage":"%s"}\n' "$2" "$3" "$4" >"$FAKE_DIR/asset-$(key "$1")"
+compose_sha=$(printf 'services: {}\n' | sha256sum | cut -d' ' -f1)
+manifest() { # manifest <tag> <version> <image ref> <updater ref> [deploy map]
+  printf '{"version":"%s","image":"%s","updaterImage":"%s","deploy":%s}\n' "$2" "$3" "$4" "${5:-{\"compose.yaml\":\"$compose_sha\"\}}" >"$FAKE_DIR/asset-$(key "$1")"
 }
-release() { # release <tag> <title>
-  fixture "repos/o/r/releases/tags/$1" "{\"tag_name\":\"$1\",\"name\":\"$2\",\"prerelease\":true,\"assets\":[{\"name\":\"manifest.json\"}]}"
+release() { # release <tag> <title> [more asset names, JSON strings]
+  fixture "repos/o/r/releases/tags/$1" "{\"tag_name\":\"$1\",\"name\":\"$2\",\"prerelease\":true,\"assets\":[{\"name\":\"manifest.json\"}${3:+,$3}]}"
 }
 runs() { # runs <status> <count>
   fixture "repos/o/r/actions/workflows/release.yml/runs?status=$1&per_page=1" "{\"total_count\":$2,\"workflow_runs\":[]}"
@@ -95,11 +125,12 @@ setup() { # the good case: latest 1.45.0, pointer and release 1.46.0 with the sa
   mkdir -p "$FAKE_DIR"
   : >"$FAKE_CALLS"
   : >"$GITHUB_STEP_SUMMARY"
-  export VERSION=1.46.0 DRY_RUN=true REPO=o/r IMAGE=$IMG UPDATER_IMAGE=$UPD ACTOR=marco
-  unset FAKE_ATTEST_FAIL FAKE_EDIT_IGNORED FAKE_MOVED_DIGEST
+  export VERSION=1.46.0 DRY_RUN=true REPO=o/r IMAGE=$IMG UPDATER_IMAGE=$UPD ACTOR=marco LATEST_CHECK_PAUSE=0
+  unset FAKE_ATTEST_FAIL FAKE_EDIT_IGNORED FAKE_MOVED_DIGEST FAKE_CREATE_FAIL FAKE_EDIT_FAIL FAKE_LATEST_LAG
   for s in queued in_progress waiting requested pending; do runs "$s" 0; done
   release candidate 'Zeiger auf den Kandidaten, kein Release'
-  release v1.46.0 'Slouchcat 1.46.0'
+  release v1.46.0 'Slouchcat 1.46.0' '{"name":"compose.yaml"},{"name":"Caddyfile"}'
+  printf 'services: {}\n' >"$FAKE_DIR/asset-v1_46_0-compose_yaml"
   manifest candidate 1.46.0 "$IMG@$d1" "$UPD@$d2"
   manifest v1.46.0 1.46.0 "$IMG@$d1" "$UPD@$d2"
   fixture repos/o/r/releases/latest '{"tag_name":"v1.45.0"}'
@@ -196,7 +227,7 @@ refused "P4 release without manifest" 3 'has no manifest.json'
 
 # P5. Check 4: a displaced candidate.
 setup
-release v1.46.0 'Slouchcat 1.46.0 – nicht freigegeben, ersetzt durch 1.46.1'
+release v1.46.0 'Slouchcat 1.46.0 – nicht freigegeben, ersetzt durch 1.46.1' '{"name":"compose.yaml"}'
 refused "P5 marked as displaced" 4 'nicht freigegeben'
 
 # P6. Check 5: no step back.
@@ -242,11 +273,90 @@ DRY_RUN=false run "P9 digest changed by the move" 1
 expect "P9 says so" "$work/out-$n" "ghcr.io/o/r:latest resolves to '$d3'"
 expect "P9 leaves the release" "$FAKE_CALLS" '^gh release edit' absent
 
-# P10. GitHub does not list the release as latest after the edit: the run is red.
+# P10. GitHub does not list the release as latest after the edit: three tries, then red, with
+# what a second run will say.
 setup
 export FAKE_EDIT_IGNORED=1
 DRY_RUN=false run "P10 latest not set" 1
-expect "P10 says so" "$work/out-$n" 'does not list v1.46.0 as latest'
+expect "P10 says so" "$work/out-$n" 'does not list v1.46.0 as latest after the edit \(three tries'
+expect "P10 names check 5 of a second run" "$work/out-$n" 'refuse at check 5; when releases/latest names 1.46.0, that refusal means done'
+expect "P10 reads latest three times after the edit" <(grep -A9 '^gh release edit' "$FAKE_CALLS" | grep -c 'releases/latest$') '^3$'
+
+# P12. Check 3: the pointer's manifest differs from the release's in another field.
+setup
+printf '{"version":"1.46.0","image":"%s","updaterImage":"%s","deploy":{"compose.yaml":"%s"},"notes":"x"}\n' "$IMG@$d1" "$UPD@$d2" "$compose_sha" >"$FAKE_DIR/asset-candidate"
+refused "P12 pointer manifest not the release's" 3 'not byte for byte the manifest.json of v1.46.0'
+
+# P13. Check 3: a compose asset whose sha256 is not the one its manifest names.
+setup
+printf 'services: {evil: {}}\n' >"$FAKE_DIR/asset-v1_46_0-compose_yaml"
+refused "P13 compose asset changed" 3 'compose.yaml of v1.46.0 has sha256'
+
+# P14. Check 3: a compose asset the manifest does not name.
+setup
+release v1.46.0 'Slouchcat 1.46.0' '{"name":"compose.yaml"},{"name":"compose.extra.yaml"}'
+printf 'x\n' >"$FAKE_DIR/asset-v1_46_0-compose_extra_yaml"
+refused "P14 compose asset not named" 3 'the asset compose.extra.yaml, which its manifest does not name'
+
+# P15. Check 3: the manifest names a compose file the release does not carry.
+setup
+manifest candidate 1.46.0 "$IMG@$d1" "$UPD@$d2" "{\"compose.yaml\":\"$compose_sha\",\"compose.gpu.yaml\":\"$compose_sha\"}"
+manifest v1.46.0 1.46.0 "$IMG@$d1" "$UPD@$d2" "{\"compose.yaml\":\"$compose_sha\",\"compose.gpu.yaml\":\"$compose_sha\"}"
+refused "P15 named compose file missing" 3 'names compose.gpu.yaml under deploy, but the release has no such asset'
+
+# P16. Check 3: the pointer release without manifest.json.
+setup
+fixture repos/o/r/releases/tags/candidate '{"tag_name":"candidate","name":"Zeiger","prerelease":true,"assets":[]}'
+refused "P16 pointer without manifest" 3 'the release candidate has no manifest.json'
+
+# P17. Check 3: the manifest of the release carries another version.
+setup
+manifest v1.46.0 1.46.1 "$IMG@$d1" "$UPD@$d2"
+refused "P17 release manifest of another version" 3 'the manifest of v1.46.0 does not carry version 1.46.0'
+
+# P18. Check 2: the list of runs without total_count, or no JSON at all.
+setup
+fixture "repos/o/r/actions/workflows/release.yml/runs?status=queued&per_page=1" '{"workflow_runs":[]}'
+refused "P18 no total_count" 2 'has no count'
+setup
+fixture "repos/o/r/actions/workflows/release.yml/runs?status=queued&per_page=1" '<html>'
+refused "P18 runs no JSON" 2 'is no JSON'
+
+# P19. Check 5: latest is no JSON.
+setup
+fixture repos/o/r/releases/latest '<html>'
+refused "P19 latest no JSON" 5 'is no JSON'
+
+# P20. The server image moves, the updater fails: stop with the stage and what moved.
+setup
+export FAKE_CREATE_FAIL=$UPD:latest
+DRY_RUN=false run "P20 updater move fails" 1
+expect "P20 names the stage and what moved" "$work/out-$n" "::error::latest image: could not set $UPD:latest to $d2; the release v1.46.0 is unchanged; moved already: $IMG:latest$"
+expect "P20 summary names what moved" "$GITHUB_STEP_SUMMARY" "Schon umgestellt: $IMG:latest\. Reparatur: promote.yml noch einmal"
+expect "P20 summary says aborted" "$GITHUB_STEP_SUMMARY" 'Freigabe abgebrochen\*\* \(latest image\)'
+expect "P20 leaves the release" "$FAKE_CALLS" '^gh release edit' absent
+
+# P21. Both images move, the release edit fails.
+setup
+export FAKE_EDIT_FAIL=1
+DRY_RUN=false run "P21 release edit fails" 1
+expect "P21 names the stage and both names" "$work/out-$n" "::error::latest release: gh release edit v1.46.0 failed; v1.46.0 is still a pre-release, not latest; moved already: $IMG:latest, $UPD:latest$"
+expect "P21 summary names both" "$GITHUB_STEP_SUMMARY" "Schon umgestellt: $IMG:latest, $UPD:latest\."
+
+# P22. The pointer changes between the checks and the first write: nothing moves.
+setup
+manifest candidate 1.46.1 "$IMG@$d3" "$UPD@$d2"
+mv "$FAKE_DIR/asset-candidate" "$FAKE_DIR/asset-candidate-next"
+manifest candidate 1.46.0 "$IMG@$d1" "$UPD@$d2"
+DRY_RUN=false run "P22 pointer changed" 1
+expect "P22 says so" "$work/out-$n" "::error::pointer: the pointer's manifest changed since the checks"
+nothing_moved P22
+
+# P23. GitHub lists the release as latest only on the third read: green.
+setup
+export FAKE_LATEST_LAG=2
+DRY_RUN=false run "P23 latest late" 0
+expect "P23 summary" "$GITHUB_STEP_SUMMARY" 'Freigegeben:\*\* v1.46.0 ist «latest»'
 
 # P11. DRY_RUN must be true or false: anything else is no dry run by accident.
 setup

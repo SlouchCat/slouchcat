@@ -121,7 +121,7 @@ docker compose ps             # Status "healthy" nach wenigen Sekunden
 Die Web-Oberfläche läuft auf <http://localhost:8096>. `compose.yaml` verweist auf
 `ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION}` (als Standard die Fassung des Releases, zu dem die
 Datei gehört); das Image entsteht bei jedem Release (`.github/workflows/release.yml`, ADR 0001).
-Ohne Checkout des Repositorys holst du die Dateien vom neuesten Release; die Vorlage heisst dort
+Ohne Checkout des Repositorys holst du die Dateien vom zuletzt freigegebenen Release («latest»); die Vorlage heisst dort
 `env.example`, weil GitHub Anhänge mit führendem Punkt umbenennt:
 
 ```bash

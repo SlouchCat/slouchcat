@@ -267,6 +267,25 @@ Eilkorrektur 1.44.2). Sie geht denselben Weg: Kandidat, test auffrischen, test, 
 Tag 1.44.2 verdrängt den Kandidaten 1.45.0. Die Korrektur muss auch nach `main`; der nächste
 Kandidat von dort (1.45.1) enthält sie.
 
+*Klarstellung beim Bau von Stufe 3 (Abschnitt 20, «Stufe 3»):* Der Zweig einer Eilkorrektur heisst
+`release/X.Y` (im Beispiel `release/1.44`) und ist gepusht, bevor getaggt wird: Der Release-Lauf
+nimmt nur einen Commit aus `main` oder einem Zweig `release/*`. **Getaggt wird nur ein Commit, der
+Stufe 3 enthält.** Ein Tag-Push startet `release.yml` in der Fassung des getaggten Commits; ein Tag
+auf einem Commit ohne sie läuft mit dem alten Release-Lauf und wird sofort «latest». Der Zweig
+trägt darum `.github/workflows/release.yml` und `.github/scripts/release-*.sh` von `main`; eine
+Linie von vor Stufe 3 holt sie zuerst von dort, etwa ab `v1.45.0`:
+
+```bash
+git fetch origin
+git switch -c release/1.45 v1.45.0
+git checkout origin/main -- .github/workflows/release.yml .github/scripts/release-lib.sh .github/scripts/release-pointer.sh
+git commit -m "ci(release): take the release workflow of main onto this line"
+```
+
+Danach Korrektur und Versionsstellen, `git push origin release/1.45`, dann der Tag. Alte
+Release-Läufe werden nie neu gestartet; sie laufen mit der alten Fassung. Die Befehle samt Tag
+stehen in `docs/dev/HANDOVER.md`, Abschnitt 5, «Eilkorrektur».
+
 Ein verdrängter Kandidat lässt sich nicht mehr freigeben: Der Freigabe-Lauf nimmt nur, was der
 Zeiger nennt (Abschnitt 6.4). So kann 1.45.0 nach der Eilkorrektur nicht ohne sie auf produktiv
 kommen.
@@ -843,7 +862,7 @@ Stufe 2 und 3 hängen nicht voneinander ab, ausser dass Stufe 3 für ihre Abnahm
 | R-8 | Lücken in den Versionsnummern verwirren. | Vermerk am nicht freigegebenen Release; Notizen nennen alles seit der letzten Freigabe (Abschnitt 5.2). |
 | R-9 | Die Platte von pve2 läuft voll (Images auf dev, drei Bild-Caches). | Grössen aus Abschnitt 12.1; Platzprüfung vor dem Kopieren; `dev-deploy.sh` räumt alte Zweig-Images weg. |
 | R-10 | Auf test und dev liegen echte Konten; die Kopie hat denselben Serverschlüssel, und kopierte Sitzungen von Browsern und Apps gelten dort. | Nur im Heimnetz; gleicher Host und gleicher Speicher wie produktiv; nicht in der Sicherung. |
-| R-11 | Der alte und der neue Release-Weg vermischen sich während des Umbaus. | Stufe 1 ausdrücklich das letzte Release auf dem alten Weg; Rückweg in Stufe 3. |
+| R-11 | Der alte und der neue Release-Weg vermischen sich während des Umbaus. | Stufe 1 ausdrücklich das letzte Release auf dem alten Weg; Rückweg in Stufe 3. Ein Tag-Push startet `release.yml` des getaggten Commits: Getaggt wird nur ein Commit, der Stufe 3 enthält, der Zweig einer Eilkorrektur heisst `release/X.Y`, ist gepusht und trägt Release-Lauf und `release-*.sh` von `main`; alte Release-Läufe werden nie neu gestartet (Klarstellung in Abschnitt 5.3). |
 | R-12 | Zwei Tags kurz nacheinander: Der Zeiger zeigt am Ende auf den falschen, oder ein verdrängter Kandidat wird freigegeben. | `concurrency` in beiden Läufen; Regel «nie taggen, solange ein Lauf läuft»; Freigabe nur für die Version des Zeigers (Abschnitt 6.4). |
 | R-13 | GitHub bestimmt «latest» neu und nimmt einen Kandidaten. | Kandidaten sind Vorabversionen (Abschnitt 6.2). |
 | R-14 | Etwas im Heimnetz hängt am alten Namen `slouchcat-nas` und findet CT 190 nach dem Umbenennen nicht mehr. | Die Adresse bleibt; vor dem Umbenennen suchen, was den Namen nutzt (Abschnitt 18); Abnahme in Stufe 2. |
@@ -1087,18 +1106,39 @@ je mit `*.test.sh`, in `task ci:workflows`); die Workflows rufen sie mit allem �
 
 | Nr. | Papier (Fassung 3) | Gebaut | Warum |
 |---|---|---|---|
-| C-1 | Zeiger-Release «einmal von Hand angelegt» (6.3) | Der Release-Lauf legt es an, wenn es fehlt: Vorabversion, nie «latest», Titel «Zeiger auf den Kandidaten, kein Release», Ziel der Standardzweig | Gleiches Ergebnis ohne Handgriff. Ist das Zeiger-Release keine Vorabversion, hält der Lauf an, bevor er schreibt: Es könnte sonst «latest» werden. |
-| C-2 | Ein Lauf, der sein Release vorfindet, fasst den Zeiger nicht an (6.2) | Er baut auch nichts: Die Prüfung steht vor dem Bau, alle weiteren Schritte sind übersprungen, die Zusammenfassung sagt es | Sonst trüge der Image-Tag `X.Y.Z` danach ein neu gebautes Image, das test nie gesehen hat (Regel 6.1). |
+| C-1 | Zeiger-Release «einmal von Hand angelegt» (6.3) | Der Release-Lauf legt es an, wenn es fehlt: Vorabversion, nie «latest», Titel «Zeiger auf den Kandidaten, kein Release», Ziel der Standardzweig | Gleiches Ergebnis ohne Handgriff. Ist das Zeiger-Release keine Vorabversion, hält der Zeiger-Schritt an, bevor er den Zeiger anfasst: Es könnte sonst «latest» werden. Das Release `vX.Y.Z` steht dann schon als Vorabversion; ist das Zeiger-Release von Hand zur Vorabversion gemacht, setzt ein neuer Start des Laufs den Zeiger (C-11). |
+| C-2 | Ein Lauf, der sein Release vorfindet, fasst den Zeiger nicht an (6.2) | Er baut nichts: Die Prüfung steht vor dem Bau, Bau und Veröffentlichung sind übersprungen, die Zusammenfassung sagt es. Den Zeiger prüft er mit dem `manifest.json` des vorgefundenen Releases (C-11) | Sonst trüge der Image-Tag `X.Y.Z` danach ein neu gebautes Image, das test nie gesehen hat (Regel 6.1). Zurück auf einen verdrängten Kandidaten zeigt er nicht: Die Regel aus C-10 lässt ihn stehen, und ein Release mit dem Vermerk wird nie wieder Zeiger. |
 | C-3 | «höher als latest» (6.2, 6.4) | Vergleich Teil für Teil als Zahl, nur `X.Y.Z` ohne führende Null; 404 auf `releases/latest` gilt als «noch keines»; ist «latest» kein `vX.Y.Z`, halten beide Läufe an | Kein `sort -V`; ein App-Release als «latest» ist eine Panne, die von Hand behoben wird (6.7). |
 | C-4 | Vermerk «nicht freigegeben, ersetzt durch X.Y.Z» (5.2) | Nur an einer Vorabversion, nie an «latest», nie zweimal; Titel «Slouchcat X.Y.Z – nicht freigegeben, ersetzt durch …». Erst der Zeiger, dann der Vermerk | Ein freigegebenes Release darf den Vermerk nie bekommen, sonst wiese `promote.yml` es ab. |
 | C-5 | Herkunftsnachweis «gültig» (6.4, Prüfung 6) | `gh attestation verify` mit `--signer-workflow <repo>/.github/workflows/release.yml` und `--source-ref refs/tags/vX.Y.Z`; vorher prüft `imagetools inspect`, dass der Digest in der Registry liegt | Gültig heisst: aus diesem Lauf und diesem Tag. Die Schreibweise der beiden Filter ist nicht am echten Repository geprüft; ein Fehler zeigt sich im ersten Probelauf als Ablehnung, nie als Durchlass. |
-| C-6 | Nach dem Umhängen (6.4) | Auch nach `gh release edit` prüft der Lauf, dass `releases/latest` jetzt `vX.Y.Z` ist | Sonst meldete er grün, ohne dass produktiv etwas sähe. |
+| C-6 | Nach dem Umhängen (6.4) | Auch nach `gh release edit` prüft der Lauf, dass `releases/latest` jetzt `vX.Y.Z` ist, dreimal im Abstand von 5 s | Sonst meldete er grün, ohne dass produktiv etwas sähe. Scheitert auch der dritte Versuch, sagt die Meldung, dass ein zweiter Lauf dann an Prüfung 5 ablehnt und das «fertig» heisst, wenn `releases/latest` die Version nennt. |
 | C-7 | `freeze:x-clients` mit `REF` (6.5) | `REF` ist Pflicht; ohne bricht das Ziel mit der Regel als Meldung ab | Der neueste Tag kann ein Kandidat sein. |
 | C-8 | Rechte von `promote.yml` (6.4) | `contents: write`, `packages: write`, `actions: read` (Läufe von `release.yml`), `attestations: read` | `actions: read` und `attestations: read` sind aus der Doku abgeleitet, nicht belegt (Abschnitt 18, Punkt 9). |
 | C-9 | Eingabe `dry_run` | Nur `true` oder `false`; jeder andere Wert ist ein Fehler, kein stiller Scharflauf | |
+| C-10 | «höher als latest» bewegt den Zeiger (6.2) | Dazu muss eines gelten: Der Zeiger nennt keine gültige Version; die Version ist höher als die des Zeigers; sie ist gleich (dasselbe Manifest noch einmal, kein Vermerk); oder sie liegt auf der Linie von «latest» und der Zeiger auf einer höheren (die Eilkorrektur aus 5.3). Sonst bleibt der Zeiger, nichts wird markiert, die Zusammenfassung sagt «Zeiger bleibt bei X.Y.Z» | Nur gegen «latest» verglichen, stellte ein neu gestarteter Lauf eines niedrigeren Tags oder zwei Tags in falscher Reihenfolge den Zeiger zurück und markierte den neueren Kandidaten für immer. |
+| C-11 | Ein gescheiterter Lauf nach `gh release create` (6.2) | Der neu gestartete Lauf baut nichts, lädt das `manifest.json` des vorgefundenen Releases und führt damit den Zeiger-Schritt nach C-10 aus | Vorher blieb nur der Handgriff, der jede Prüfung umgeht. Er bleibt als letzter Ausweg mit seinen Bedingungen (`docs/dev/HANDOVER.md`). |
+| C-12 | Prüfung 3 von `promote.yml` (6.4) | Das Manifest des Zeigers muss Byte für Byte das `manifest.json` von `vX.Y.Z` sein, und jeder Anhang `compose*.yaml` des Releases muss die sha256 haben, die das Manifest unter `deploy` nennt; ein Anhang ohne Eintrag oder ein Eintrag ohne Anhang wird abgelehnt | Der Updater holt diese Dateien und schreibt sie neben das laufende Projekt; Version und Digests allein decken sie nicht. |
+| C-13 | Die Aktionen von `promote.yml` (6.4) | Vor dem ersten Schreiben liest der Lauf das Manifest des Zeigers noch einmal und vergleicht. Scheitert eine Aktion, nennen Log und Zusammenfassung die Stufe und, was schon umgestellt ist; ein zweiter Lauf ist die normale Reparatur | Ein Abbruch mittendrin liess sonst offen, ob `:latest` schon umgehängt war. |
+| C-14 | Start von `promote.yml` | Nur vom Standardzweig aus | Schutz vor einem Start aus einem veralteten Zweig mit alten Prüfungen; kein Schutz gegen jemanden mit Schreibrecht. |
+| C-15 | Abschnitt 5.3, Eilkorrektur | Klarstellung in 5.3: Zweig `release/X.Y`, gepusht vor dem Tag; getaggt wird nur ein Commit, der Stufe 3 enthält; alte Release-Läufe nie neu starten | Der Release-Lauf nimmt nur Commits aus `main` oder `release/*`, und ein Tag-Push läuft mit `release.yml` des getaggten Commits: Ein Tag auf einem Commit ohne Stufe 3 würde sofort «latest». In `release.yml` kann nichts eine alte Fassung aufhalten. |
+| C-16 | `deployKnown` im Manifest | Unverändert: Gezählt werden die Hashes jedes anderen Tags `v*.*.*`, also auch von Kandidaten, die nie freigegeben wurden, und von Tags mit Zusatz; der Kommentar sagt es so | Harmlos: Solche Fassungen lagen nur auf test. |
 
 Abschnitt 18: Punkt 1 war schon beantwortet (die Lücke von `--clobber` gibt es; R-3 gilt), Punkte 9
 und 13 sind oben ergänzt. Bei der Abnahme mit dem ersten Kandidaten zu prüfen: die Rechte von
 `promote.yml`, der Digest von `:latest` nach `imagetools create`, die Filter von
 `gh attestation verify`, ob das Tag-Ruleset dem Release-Lauf erlaubt, den Tag `candidate` beim
 Anlegen des Zeiger-Releases zu setzen, und der Text des Zeigers in einem echten Release.
+
+Die Sätze von `CLAUDE.md` zu den drei Umgebungen und «auf produktiv und test nie ein Zweig-Image»
+kommen mit Stufe 2; Stufe 3 ergänzt dort nur die Regel zu Kandidat und Freigabe.
+
+**Bleibt für Marco** (Repository-Einstellungen): Das Repository hat ein Ruleset, auf dem
+Standardzweig. Tags `v*` und Zweige `release/*` sind ungeschützt; die Prüfung «Commit in `main` oder
+`release/*`» in `release.yml` fängt nur ein Versehen. Fehlen: ein Tag-Ruleset auf `refs/tags/v*`
+(Anlegen, Ändern, Löschen) und ein Zweig-Ruleset auf `release/*`.
+
+**Folgearbeit:** Die Releases der Apps (`app-v…`, `tv-v…`) sind keine Vorabversionen, nur «nie
+latest». Wird das «latest»-Release des Servers je gelöscht, kann GitHub ein App-Release zu «latest»
+machen; Release-Lauf und Freigabe-Lauf halten dann mit einer klaren Meldung an (C-3), bis das
+zuletzt freigegebene Server-Release von Hand wieder «latest» ist. Ob die App-Releases zusätzlich
+Vorabversionen werden sollen, ist offen.

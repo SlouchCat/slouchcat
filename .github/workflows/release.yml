@@ -14,22 +14,29 @@
 # sha256:..."). `version` is the tag without the leading v, so it compares as a semantic version
 # against the one built into the binary. The updater (server/cmd/updater) refuses a manifest
 # without image and compares the pulled image against that digest before it restarts anything.
-# Since 1.18.0 (ADR 0024, addendum of 2026-11-08) it also carries updaterImage (the updater image,
-# pinned by digest, so the updater can follow the server) and deploy (base name -> sha256 of every
-# deploy/compose*.yaml). Those compose files are attached to the release next to manifest.json.
-# Since concept 29 stage 1 (ADR 0056) deploy/Caddyfile and the env example (as env.example) are
-# attached too: docs/INSTALLATION.md fetches every file from the latest release.
+# It also carries updaterImage (the updater image, pinned by digest, so the updater can follow the
+# server, ADR 0024), deploy (base name -> sha256 of every deploy/compose*.yaml) and deployKnown.
+# Those compose files are attached to the release next to manifest.json, and so are
+# deploy/Caddyfile and the env example (as env.example): docs/INSTALLATION.md fetches every file
+# from the latest release (ADR 0056).
 #
-# A tag is a CANDIDATE, never "latest" (concept 29 stage 3, ADR 0056): every release is created as a
+# A tag is a CANDIDATE, never "latest" (concept 29, ADR 0056): every release is created as a
 # pre-release with --latest=false, and no image gets the tag `:latest`; promote.yml does both, by
 # hand, for the candidate test has run, without building again. The version tag is always set.
-# Only a run that creates the release, for a plain `vX.Y.Z` above the version GitHub lists as
-# "latest", moves the pointer `candidate` to it and marks the candidate it displaces (the logic is
-# .github/scripts/release-pointer.sh, with its self-test). A tag with a suffix (`v1.46.0-rc1`) and a
-# version not above "latest" (a backport) become pre-releases nobody is offered. A run that finds
-# its release existing (a re-run) builds, publishes and moves nothing. One run at a time: never tag
-# while a run of this workflow is queued or running (GitHub keeps only one waiting run per group
-# and cancels an older waiting one).
+# A plain `vX.Y.Z` above the version GitHub lists as "latest" moves the pointer `candidate` to it
+# and marks the candidate it displaces, unless the pointer names a version this one must not
+# displace (the rules and their self-test: .github/scripts/release-pointer.sh). A tag with a suffix
+# (`v1.46.0-rc1`) and a version not above "latest" (a backport) become pre-releases nobody is
+# offered. A run that finds its release existing (a re-run) builds and publishes nothing and runs
+# the pointer step with that release's own manifest.json, so a run that failed after creating the
+# release is repaired by running it again. One run at a time: never tag while a run of this
+# workflow is queued or running (GitHub keeps only one waiting run per group and cancels an older
+# waiting one).
+#
+# A tag push runs the copy of this file in the TAGGED commit. A commit that does not carry these
+# rules runs an older copy, which makes the release "latest" by building it; nothing in this copy
+# can stop that. So only a commit that carries this file and .github/scripts/release-*.sh is
+# tagged, and an old release run is never started again (docs/dev/HANDOVER.md, section 5).
 #
 # After the FIRST release a package has to be made public by hand, once -- GitHub creates a new
 # one private, and `docker compose pull` would ask every installation for a login. Decision 1 of
@@ -87,9 +94,10 @@ jobs:
           # for the fetch below, and gh gets its token through GH_TOKEN.
           persist-credentials: false
 
-      # A tag on a commit outside main (or a release branch for a backport) is a mistake or worse;
-      # it fails here, before anything is built. The tag ruleset is the protection against a
-      # tag that should not exist; this check catches the slip (as release-android.yml does).
+      # A tag on a commit outside main (or a release branch for a backport or an urgent fix) is a
+      # mistake or worse; it fails here, before anything is built (as release-android.yml does).
+      # It catches a slip, it protects nothing: no ruleset covers tags `v*` or branches
+      # `release/*`, so anyone with write access can create both.
       - name: Check that the tagged commit is in main or a release branch
         run: |
           set -euo pipefail
@@ -117,9 +125,9 @@ jobs:
             echo "updater_image=ghcr.io/${GITHUB_REPOSITORY,,}-updater"
           } >> "$GITHUB_OUTPUT"
 
-      # Before anything is built: a run that finds its release existing (an old run started again)
-      # builds, publishes and moves nothing. It would otherwise push new images under the version tag
-      # and could set the pointer back to a displaced candidate.
+      # Before anything is built: a run that finds its release existing (a run started again) builds
+      # and publishes nothing; it would otherwise push new images under the version tag. The step
+      # after it checks the pointer with that release's own manifest instead.
       - name: Check whether the release of this tag exists already
         id: existing
         env:
@@ -127,6 +135,19 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: .github/scripts/release-pointer.sh exists
+
+      # A re-run of a run that failed after `gh release create`: the pointer step with the manifest
+      # of the release that exists, by the same rules (a higher candidate stays, a displaced one
+      # never comes back).
+      - name: Check the pointer with the manifest of the existing release
+        if: steps.existing.outputs.existed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: .github/scripts/release-pointer.sh existing
 
       - if: steps.existing.outputs.existed == 'false'
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -245,8 +266,9 @@ jobs:
           # running project when its hash differs (base names are unique across deploy/).
           deploy="$(sha256sum deploy/compose*.yaml | jq -R -s \
             'split("\n") | map(select(length > 0) | split("  ") | {key: (.[1] | split("/") | last), value: .[0]}) | from_entries')"
-          # Base name -> every sha256 the file had in an earlier release: the updater replaces only a
-          # file that is one of those (unchanged since some release), never one with own changes.
+          # Base name -> every sha256 the file had at any other tag `v*.*.*`: the updater replaces only
+          # a file that is one of those, never one with own changes. Every such tag counts, released
+          # or not: candidates never released, displaced ones and tags with a suffix too.
           known='{}'
           for f in deploy/compose*.yaml; do
             n="$(basename "$f")"
@@ -301,8 +323,8 @@ jobs:
             deploy/licenses/FFMPEG-NOTICE.md
 
       # Only after this run created the release (the step above failed otherwise). The script
-      # decides from the tag and from releases/latest whether this is a candidate, moves the
-      # pointer, marks the displaced candidate and writes the one-sentence summary.
+      # decides from the tag, from releases/latest and from the version the pointer names whether
+      # the pointer moves, moves it, marks the displaced candidate and writes the summary.
       - name: Move the pointer candidate to this release when it is a candidate
         if: steps.existing.outputs.existed == 'false'
         env:

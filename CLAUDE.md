@@ -121,7 +121,10 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
 - **Kandidat und Freigabe** (Konzept 29, ADR 0056): Ein Tag ist ein Kandidat und ersetzt den
   liegenden; «latest» setzt nur der Freigabe-Lauf `promote.yml` auf Marcos Wort. Tag und
   Freigabe-Lauf nur auf Marcos ausdrückliches Wort für dieses Release, oder durch Marco selbst.
-  Getaggt wird nie, solange ein Release-Lauf läuft. Ablauf: `docs/dev/HANDOVER.md`, Abschnitt 5.
+  Getaggt wird nie, solange ein Release-Lauf läuft. Getaggt wird nur ein Commit, der Stufe 3 von
+  Konzept 29 enthält (eine Eilkorrektur auf einem gepushten Zweig `release/X.Y` mit
+  `release.yml` und `release-*.sh` von `main`), und alte Release-Läufe werden nie neu gestartet:
+  Sonst wird der Tag sofort «latest». Ablauf: `docs/dev/HANDOVER.md`, Abschnitt 5.
 - Messwerte nach `docs/perf/<Mx>.md`; neue Architekturentscheide als ADR in `docs/adr/`.
 - **Verträglichkeit für die Apps:** Neben der Regel «Vertrag = Tag» (jede veröffentlichte
   Vertragsfassung hat ihren Tag) gilt für Operationen mit `x-clients` und die öffentlichen
