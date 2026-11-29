@@ -1,0 +1,86 @@
+# Release 2 of concept 29 (section 6.4, ADR 0056): makes the candidate that test has run the
+# "latest" release, by moving names only. Nothing is built: the server image and the updater image
+# keep the digests release.yml built and test installed, and get the tag `:latest`; the release
+# vX.Y.Z stops being a pre-release and becomes "latest", so every server on the stable channel is
+# offered it. Started by hand only, and only on Marco's explicit word for this release, or by
+# Marco himself (decision F-1).
+#
+# It refuses everything except the one candidate the pointer `candidate` names, with the manifest
+# of vX.Y.Z byte for byte and compose files that match it; a displaced candidate ("nicht
+# freigegeben"), a version not above "latest", a run while release.yml is queued or running, and a
+# digest without a valid provenance from release.yml are refused too. Every check and action is
+# .github/scripts/promote.sh (self-test promote.test.sh). `dry_run` (the default) runs every check
+# and changes nothing.
+#
+# The way back by hand when this workflow is stuck, `gh release edit vX.Y.Z --prerelease=false
+# --latest`, skips every check: compare the pointer's version and digests by hand first
+# (docs/dev/HANDOVER.md).
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, X.Y.Z (the one the pointer candidate names)"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run: check everything, change nothing"
+        required: true
+        type: boolean
+        default: true
+
+# Nothing at the workflow level; the job names what it needs.
+permissions: {}
+
+# One run at a time, none cancelled. Not the group of release.yml: GitHub keeps one waiting run
+# per group, and a waiting promote run would cancel a waiting release run.
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Check and release a candidate
+    # Only from the default branch, so a dispatch from a stale branch cannot run an old copy of
+    # the checks. It guards against an accident, not against a person with write access, who can
+    # change this file on any branch.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # gh release download and edit (the release becomes "latest").
+      contents: write
+      # docker buildx imagetools create: the tag :latest on ghcr.io.
+      packages: write
+      # Listing the runs of release.yml (check 2).
+      actions: read
+      # gh attestation verify reads the attestations through the API (check 6).
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes with git; gh gets its token through GH_TOKEN.
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Before the checks too: gh attestation verify reads the image from the registry.
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The input reaches the script through the environment and is checked there before it is used
+      # anywhere (check 1). Image names are lower case, as in release.yml.
+      - name: Check the candidate and, unless this is a dry run, make it latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${REPO,,}" UPDATER_IMAGE="ghcr.io/${REPO,,}-updater" .github/scripts/promote.sh

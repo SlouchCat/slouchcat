@@ -6,8 +6,9 @@
 #
 # It creates NO GitHub release, on purpose. The update check of every Slouchcat server reads
 #   https://github.com/SlouchCat/slouchcat/releases/latest/download/manifest.json
-# and a release of the services would become "latest" there and break that check. The tag itself
-# and the image labels are the record; the notes belong in the tag message.
+# (the server release that promote.yml made "latest", concept 29 stage 3) and a release of the
+# services could become "latest" there and break that check. The tag itself and the image labels
+# are the record; the notes belong in the tag message.
 #
 # The packages are private after their first push, like the server's were. Make each one public
 # once by hand (package page -> Package settings -> Change visibility), as the comment at the top of
@@ -165,5 +166,5 @@ jobs:
             echo "- \`$PAIR\`"
             echo "- \`$PUSH\`"
             echo
-            echo "No GitHub release: the server's update check reads releases/latest."
+            echo "No GitHub release: the server's update check reads releases/latest, which only promote.yml sets."
           } >> "$GITHUB_STEP_SUMMARY"

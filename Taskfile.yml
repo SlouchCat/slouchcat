@@ -302,7 +302,7 @@ tasks:
   # every job is watched by the gate (server/tools/ciworkflows), and the self-tests of the CI
   # scripts. In CI the job "server (generators, linters)" runs it.
   ci:workflows:
-    desc: 'The CI workflow checks of `task ci`: actionlint, every job watched by the gate, script self-tests'
+    desc: 'The CI workflow checks of `task ci`: actionlint, every job watched by the gate, script self-tests (CI and release)'
     cmds:
       - |
         set -eu
@@ -328,6 +328,9 @@ tasks:
       - .github/scripts/already-tested.test.sh
       - .github/scripts/affected-jobs.test.sh
       - scripts/ci-failures.test.sh
+      - .github/scripts/release-lib.test.sh
+      - .github/scripts/release-pointer.test.sh
+      - .github/scripts/promote.test.sh
       - scripts/env/refresh.test.sh
       - scripts/env/setup-target.test.sh
       - scripts/env/dev-deploy.test.sh

@@ -30,6 +30,44 @@ getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für Live-TV dass
   (`20`, NF-1 bis NF-8), prüft Konzept und Mockups, gibt das Konzept frei und danach, als eigener Schritt,
   ausdrücklich den Bau je Stufe. Pull Request #242 ist offen; gemergt wird auf Marcos Wort.
 
+## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
+
+Zweig `claude/drei-umgebungen-stufe-3`. Stufe 3 von Konzept 29 «Drei Umgebungen»
+(`docs/planning/29-drei-umgebungen.md`, Abschnitte 5, 6, 13, 14 und 20; Frage 38; ADR 0056). Kein
+Code des Servers, kein Vertrag, keine Migration: die zwei Läufe, ihre Skripte, Regeln und
+Dokumente. **Gebaut, Pull Request gegen `main`.** Der erste Kandidat, 1.45.1, ist die Abnahme und
+geht nach dem Merge den ganzen Weg; Marcos Auftrag vom 29. November 2026 deckt Tag und
+Freigabe-Lauf für diesen einen Kandidaten, danach gilt F-1 (jedes Release auf sein Wort).
+
+- **`release.yml`:** Ein Tag `vX.Y.Z` wird eine Vorabversion ohne «latest» und ohne `:latest`. Der
+  Lauf stellt den Zeiger `candidate` (`…/releases/download/candidate/manifest.json`) auf den
+  Kandidaten, wenn dessen Version höher ist als «latest», und legt das Zeiger-Release an, wenn es
+  fehlt. Der Zeiger geht nie rückwärts; ein neu gestarteter Lauf baut nichts und repariert nur
+  den Zeiger. Ein verdrängter Kandidat bekommt den Vermerk «nicht freigegeben, ersetzt durch …».
+  Läufe stehen in der Gruppe `release` an, keiner wird abgebrochen.
+- **`promote.yml`:** von Hand gestartet, `version` und `dry_run` (Vorgabe `true`), nur vom
+  Standardzweig. Sechs Prüfungen (Eingabe, laufende Release-Läufe, Zeiger und ganzes Manifest samt
+  Compose-Dateien, Vermerk, kein Rückschritt, Herkunftsnachweis), dann `:latest` an beide Images
+  nach Digest, Kontrolle, «latest» am Release.
+- **Skripte mit Selbsttests** in `task ci:workflows`: `.github/scripts/release-lib.sh`,
+  `release-pointer.sh`, `promote.sh`.
+- **Regeln:** `CLAUDE.md` (vierte Teststufe: Abnahme am Kandidaten auf test; Tag und Freigabe nur
+  auf Marcos Wort), `docs/dev/SETUP.md`, `docs/dev/HANDOVER.md` (Weg eines Releases, Reparaturen,
+  Eilkorrektur auf `release/X.Y`), `docs/dev/VERTRAEGLICHKEIT.md`; `task server:freeze:x-clients`
+  verlangt `REF`. Der Vertragsstand der Apps ist bei `v1.45.0` eingefroren (124 Operationen).
+- **Versionsstellen** auf 1.45.1 (`deploy/`); der Vertrag bleibt 1.45.0.
+- **Abweichungen vom Papier:** Abschnitt 20, C-1 bis C-16. Die wichtigste Regel daraus: Getaggt
+  wird nur ein Commit, der Stufe 3 trägt; ein Tag auf einem älteren Commit liefe mit dem alten
+  `release.yml` und würde sofort «latest» (Eilkorrektur darum auf `release/X.Y` mit den Läufen von
+  `main`).
+- **Reviews, getrennt vom Bau:** Code (APPROVE WITH CHANGES), Durchlässigkeit (ein kritischer
+  Befund, der nur als Regel lösbar ist, drei weitere; behoben), Nachprüfung (PASS WITH REMARKS,
+  eingearbeitet).
+- **Offen bis zur Abnahme:** was nur am echten Repository zu sehen ist (Rechte von `promote.yml`,
+  die Filter von `gh attestation verify`, der Digest nach `imagetools create`, das Anlegen des
+  Zeiger-Releases durch den Lauf). **Bei Marco:** ein Tag-Ruleset auf `refs/tags/v*` und ein
+  Zweig-Ruleset auf `release/*` (heute ungeschützt).
+
 ## Konzept 29 Stufe 2: Container test und dev, Auffrischen, Einspielen auf dev (29. November 2026)
 
 Zweig `claude/drei-umgebungen-stufe-2`. Stufe 2 von Konzept 29 «Drei Umgebungen»
@@ -76,7 +114,7 @@ Container selbst. **Gebaut und auf der ersten Kopie abgenommen, Pull Request geg
   Auffrischen ist nur gegen Attrappen geprüft, und das Aufräumen danach hat für `pct stop` und
   `pct start` keine Zeitgrenze. In CT 191 liegen bis zum Ende von Stufe 3 die Werkzeuge der
   Abnahme. Folgearbeit am Server (Abschnitt 20): Reihenfolge
-  der Prüfungen der Testmail, der Grund `sandbox` in den Operationen für Jobs. Stufe 3 folgt.
+  der Prüfungen der Testmail, der Grund `sandbox` in den Operationen für Jobs. Stufe 3 steht oben.
 
 ## Konzept 29 Stufe 1: Testbetrieb, Name der Instanz, Update-Kanal (29. November 2026)
 
