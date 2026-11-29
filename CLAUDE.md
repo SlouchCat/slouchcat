@@ -112,11 +112,12 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     betriebene Dienste aus dem Modul `relay/`. Sie halten keine Konten und keine Inhalte und sehen Pakete
     und Meldungen nur verschlüsselt), YouTube-Downloads). Nichts aus einem späteren Meilenstein vorziehen.
     **Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben (29. November 2026);
-    Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft. Die Stufen H,
-    L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel.** Gemeint ist Internetfernsehen aus IPTV-Quellen mit
+    Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft; Baufreigabe der
+    Stufe H (Quellen im Heimnetz, UDP, RTP, Multicast) am selben Tag, gebaut direkt nach 1a und vor 1b (vierter
+    Nachtrag zu Frage 37). Die Stufen L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel.** Gemeint ist Internetfernsehen aus IPTV-Quellen mit
     Programmzeitschrift, persönlichem Timeshift und Aufnahmen von Fernsehsendern (`docs/planning/28-live-tv/`,
     ADR 0046, angenommen am 29. November 2026, mit den benannten Ausnahmen A-1 bis A-12). Gebaut wird nur, was zu einer Stufe mit Baufreigabe
-    gehört; die Messungen der Stufe V sind gestrichen und kein Tor mehr. Für die Stufen H, L, W und E: keinen
+    gehört; die Messungen der Stufe V sind gestrichen und kein Tor mehr. Für die Stufen L, W und E: keinen
     Code, keine Migration, keinen Vertrag, nichts vorbereiten, bis Marco die Stufe ausdrücklich freigibt. Jede
     Live-Umwandlung nur mit wirksamer Sperre (Landlock und Seccomp, hart oder Abbruch); ohne Sperre nur der
     Direktweg (E-28-04 (b)). Auch nach einer Baufreigabe verboten bleiben physische Tuner, SAT>IP, HDHomeRun,

@@ -64,10 +64,14 @@ grün, die Messungen der Stufe liegen vor, und du hast die Prüfliste auf der Te
 - **Heutiger Stand (wie `CLAUDE.md` Regel 11):** Live-TV ist kein Nicht-Ziel mehr, das Konzept hast du am 29. November 2026 freigegeben, und
   am selben Tag hast du die **Baufreigabe der Stufen 0, 1a, 1b, 2, 3, 4, 5 und 6** erteilt (dritter Nachtrag zu Frage 37): je Stufe ein Pull
   Request, Merge bei grünem Gate `ci` und ein Kandidaten-Tag; der Bau läuft. **Stufe V entfällt ersatzlos;** die Messungen vor der
-  Baufreigabe (Abschnitt 2.2) und während des Baus (`17` Abschnitt 8.2) sind kein Tor mehr, Abweichung vom Plan auf dein Wort. Die
-  **Stufen H, L, W und E haben keine Baufreigabe**; für sie gilt Regel 11 «nichts vorziehen». Frage 37 steht im Entscheidungsprotokoll mit
-  drei Nachträgen (Antworten, Konzeptfreigabe, Baufreigabe); Regel 11, Spec «Non-Goals», Plan, Vision, `HANDOVER.md` und
-  `CURRENT_STATUS.md` sind darauf nachgeführt. ADR 0046 steht auf «vorgeschlagen» und wird mit Planschritt 0.3 «angenommen».
+  Baufreigabe (Abschnitt 2.2) und während des Baus (`17` Abschnitt 8.2) sind kein Tor mehr, Abweichung vom Plan auf dein Wort. Am
+  selben Tag hast du die **Baufreigabe der Stufe H** erteilt, gebaut **direkt nach 1a und vor 1b** (vierter Nachtrag zu Frage 37: «Ja, H
+  gleich nach 1a»); die Reihenfolge ist damit 0, 1a, H, 1b, 2 bis 6 (Abschnitt 6 erlaubt das bei lokalen Quellen). dev bekommt dafür ein
+  eigenes Netz im Container (macvlan oder ipvlan, sonst den Netzmodus «host», E-28-34), damit Multicast ankommt; bis dahin prüft dev mit
+  dem Simulator, und zwischen 1a und H zeigt dev Live-TV ohne schaubare Quelle (Auslegung der Hauptsession). Die **Stufen L, W und E haben
+  keine Baufreigabe**; für sie gilt Regel 11 «nichts vorziehen». Frage 37 steht im Entscheidungsprotokoll mit vier Nachträgen (Antworten,
+  Konzeptfreigabe, Baufreigabe 0 bis 6, Baufreigabe H); Regel 11, Spec «Non-Goals», Plan, Vision, `HANDOVER.md` und
+  `CURRENT_STATUS.md` sind darauf nachgeführt. ADR 0046 ist seit Planschritt 0.3 «angenommen».
 - **Zwei Begriffe, sauber getrennt:**
   - **«Konzept freigegeben»** heisst: Du nimmst das Konzept an. Das wird als Nachtrag zu Frage 37 eingetragen.
     Es erlaubt noch keine Zeile Code.

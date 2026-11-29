@@ -7,7 +7,17 @@ IPTV-Quellen mit Programmzeitschrift, persönlichem Timeshift und Aufnahmen; 21 
 LTV-021). Frage 37 im Entscheidungsprotokoll mit drei Nachträgen, ADR 0046 angenommen (29. November 2026,
 Planschritt 0.3). Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben
 (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau
-läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel.
+läuft. Baufreigabe der Stufe H am selben Tag, gebaut direkt nach 1a und vor 1b (vierter Nachtrag zu Frage 37);
+Reihenfolge 0, 1a, H, 1b, 2 bis 6. Die Stufen L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für
+ein Nicht-Ziel.
+
+- **Baufreigabe der Stufe H (29. November 2026, vierter Nachtrag zu Frage 37):** Marco auf die Frage nach einer
+  Testquelle für dev: «Nimm dir die init7 Kanäle»; dann gewählt «Ja, H gleich nach 1a» und «Landlock vorbereiten»
+  (die Hauptsession bereitet auf pve2 den Boot-Parameter vor; pve2 startet nicht neu ohne Marcos Wort). Nicht
+  gewählt: eine Testbetriebs-Ausnahme für ein Simulator-Ziel und ein Sonder-Image für dev. dev bekommt für H ein
+  eigenes Netz im Container (macvlan oder ipvlan, sonst den Netzmodus «host», E-28-34). Bis H gebaut ist, prüft
+  dev mit dem Simulator; zwischen 1a und H zeigt dev Live-TV ohne schaubare Quelle (Auslegung der Hauptsession).
+  Keine Init7-Adressen in Repo, Tests oder Fixtures.
 
 - **Baufreigabe (29. November 2026):** Marco, wörtlich: «Ich erteile die Freigabe.» Dann: «Wir lassen das mit
   den Messungen. Ich möchte mit der Entwicklung beginnen.» Auf Rückfrage gewählt: «Alles: Stufen 0 bis 6» und
