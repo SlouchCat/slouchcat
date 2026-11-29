@@ -53,7 +53,7 @@ func TestGuardCheck(t *testing.T) {
 
 // NewGuard reads the server's own interface addresses; loopback is among them on every machine.
 func TestNewGuardReadsOwnAddresses(t *testing.T) {
-	g := NewGuard()
+	g := NewGuard(Rules{})
 	if !slices.ContainsFunc(g.own, netip.Addr.IsLoopback) {
 		t.Errorf("own addresses %v lack loopback", g.own)
 	}

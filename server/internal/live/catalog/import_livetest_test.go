@@ -42,7 +42,7 @@ func simHarness(t *testing.T) (*harness, *livetest.Sim, *livetest.Sensor) {
 	}
 	sensor := livetest.NewSensor(nil)
 	f := NewHTTPFetcher(FetcherOptions{
-		Control: sensor.Control(netguard.NewGuard().Control),
+		Control: sensor.Control(netguard.NewGuard(netguard.Rules{}).Control),
 		Refused: func(err error) bool {
 			return errors.Is(err, netguard.ErrRefused) || errors.Is(err, livetest.ErrForbiddenTarget)
 		},

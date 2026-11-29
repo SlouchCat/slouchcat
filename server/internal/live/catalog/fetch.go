@@ -124,7 +124,7 @@ type originsKey struct{}
 func NewHTTPFetcher(o FetcherOptions) *HTTPFetcher {
 	control := o.Control
 	if control == nil {
-		control = netguard.NewGuard().Control
+		control = netguard.NewGuard(netguard.Rules{}).Control
 	}
 	refused := o.Refused
 	if refused == nil {
