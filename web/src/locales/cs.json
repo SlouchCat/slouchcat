@@ -2571,6 +2571,839 @@
         "limit": "Koncept dosáhl maxima {{max}} kroků. Před dalšími změnami ho použijte nebo zahoďte."
       }
     },
+    "live": {
+      "on": "zapnuto",
+      "off": "vypnuto",
+      "secret": {
+        "set": "nastaveno",
+        "notSet": "nenastaveno"
+      },
+      "responsibility": {
+        "title": "Odpovědnost za zdroje",
+        "summary": "Práva k užití · bez počítání spojení",
+        "v1": "Odpovídáte za to, že zadané zdroje smíte používat a sdílet ve své domácnosti. Slouchcat práva k užití nekontroluje.",
+        "v2": "Slouchcat nepočítá spojení podle poskytovatele a nezná žádná předplatná. Kolik současných spojení váš poskytovatel povoluje, musíte hlídat sami. Každý sledovaný kanál zabírá jedno spojení; více diváků stejného kanálu ho sdílí.",
+        "v5": "Slouchcat nepřehrává streamy chráněné proti kopírování a neobchází žádnou ochranu.",
+        "v6": "Z přístupů Xtream přebírá Slouchcat jen živé TV. Filmy a seriály poskytovatele se nepřebírají."
+      },
+      "errors": {
+        "importRunning": "Probíhá import tohoto zdroje. Zkuste to znovu, až skončí.",
+        "tooFast": "Příliš mnoho požadavků v krátké době. Chvíli počkejte a zkuste to znovu.",
+        "changed": "Mezitím přes tento zdroj nebo kanál běží něco jiného. Zkontrolujte počet a potvrďte znovu.",
+        "hasSource": "Kanál má stále zdroj. Smazat lze jen kanály bez zdroje nebo zmizelé kanály.",
+        "active": "Kanál je aktivní. Nejdřív ho vypněte.",
+        "conflict": "V současném stavu to nejde."
+      },
+      "code": {
+        "unknown": "Chyba ({{code}})",
+        "not_a_playlist": "Odpověď není seznam kanálů.",
+        "hls_manifest_not_list": "Nejde o seznam kanálů, ale o jednotlivý stream (manifest HLS).",
+        "too_large": "Seznam je příliš velký.",
+        "line_too_long": "Řádek je delší než 64 KiB.",
+        "too_many_entries": "Seznam má příliš mnoho položek.",
+        "truncated": "Seznam je neúplný (přerušený).",
+        "list_incomplete": "Seznam je nápadně neúplný.",
+        "unreachable": "Server není dostupný.",
+        "timeout": "Server není dostupný (vypršel časový limit).",
+        "auth_rejected": "Přihlášení odmítnuto (chybné uživatelské jméno nebo heslo).",
+        "local_not_allowed": "Cíl v domácí síti není povolen.",
+        "unsupported_scheme": "Protokol není podporován.",
+        "redirect_downgrade": "Přesměrování z https na http odmítnuto.",
+        "too_many_redirects": "Příliš mnoho přesměrování.",
+        "http_status": "Server odpověděl chybou.",
+        "invalid_response": "Odpověď serveru je neplatná.",
+        "too_deep": "Seznam odkazuje na další seznamy příliš hluboko.",
+        "access_missing": "Zadejte přístup znovu: uložené přístupové údaje chybí (například po záloze bez tajných údajů).",
+        "interrupted": "Import byl přerušen.",
+        "file_missing": "Nahraný soubor už neexistuje. Nahrajte ho znovu.",
+        "drm": "Stream chráněný proti kopírování (DRM).",
+        "url_missing": "Chybí adresa.",
+        "bad_url": "Neplatná adresa.",
+        "name_missing": "Chybí název."
+      },
+      "duration": {
+        "days": "{{days}} d {{hours}} h",
+        "hours": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "category": {
+        "general": "Obecné",
+        "news": "Zprávy",
+        "sports": "Sport",
+        "movies_series": "Filmy a seriály",
+        "documentary": "Dokumenty",
+        "kids": "Pro děti",
+        "music": "Hudba",
+        "culture": "Kultura",
+        "regional": "Regionální",
+        "entertainment": "Zábava",
+        "other": "Ostatní"
+      },
+      "tech": {
+        "video": "Obraz",
+        "audio": "Zvuk",
+        "subtitles": "Titulky",
+        "bitrate": "Datový tok",
+        "segment": "Délka segmentu",
+        "frames": "{{number}} snímků/s",
+        "fields": "{{number}} půlsnímků/s",
+        "mono": "mono",
+        "stereo": "stereo",
+        "channels_one": "{{count}} kanál",
+        "channels_few": "{{count}} kanály",
+        "channels_many": "{{count}} kanálu",
+        "channels_other": "{{count}} kanálů",
+        "playability": "Přehratelnost",
+        "playable": {
+          "transcode_only": "přehratelné jen s překódováním",
+          "long_gop": "dlouhé skupiny snímků: žádný rychlý start"
+        }
+      },
+      "containment": {
+        "label": "Izolace FFmpeg",
+        "active": "aktivní",
+        "activeNote": "Překódování jen v izolaci",
+        "unavailable": "Izolace není dostupná",
+        "unavailableNote": "Překódování živé TV vypnuto",
+        "noticeTitle": "Izolace není dostupná: překódování živé TV vypnuto",
+        "noticeBody": "{{reason}} Živé TV se přehrává jen v originále; kanály, které zařízení umí přehrát jen s překódováním, se na něm nespustí. Překódování bez izolace neexistuje.",
+        "reason": {
+          "landlock_missing": "Jádro hostitele nenabízí Landlock.",
+          "seccomp_missing": "Jádro hostitele nenabízí seccomp.",
+          "other": "Izolaci FFmpeg nelze v tomto systému nastavit."
+        }
+      },
+      "setup": {
+        "title": "Nastavit živé TV",
+        "body": "Zatím žádný zdroj. Takto se živé TV dostane do domácnosti:",
+        "done": "hotovo",
+        "steps": {
+          "source": "Přidat zdroj",
+          "channels": "Zkontrolovat kanály",
+          "accounts": "Povolit účtům"
+        }
+      },
+      "attention": {
+        "title": "Vyžaduje pozornost",
+        "none": "Vše v pořádku.",
+        "count_one": "{{count}} upozornění",
+        "count_few": "{{count}} upozornění",
+        "count_many": "{{count}} upozornění",
+        "count_other": "{{count}} upozornění",
+        "kind": {
+          "channel_disturbed": "Kanál {{channel}} je nedostupný od {{time}}.",
+          "source_import_failed": "Import zdroje „{{source}}“ selhal: {{reason}} Dosavadní seznam zůstává aktivní.",
+          "source_access_check": "Zdroj „{{source}}“: zkontrolujte přístup. {{reason}}",
+          "source_host_mismatch": "Zdroj „{{source}}“ uvádí hostitele mimo své původy; přístupové údaje tam neodcházejí.",
+          "other": "Živé TV hlásí problém od {{time}}."
+        },
+        "link": {
+          "diagnostics": "Otevřít diagnostiku",
+          "source": "Zobrazit zdroj",
+          "edit": "Upravit zdroj"
+        },
+        "all": "Vše v živé TV"
+      },
+      "overview": {
+        "title": "Živé TV",
+        "intro": "Stav zdrojů, kanálů a příjmu na první pohled.",
+        "manageChannels": "Spravovat kanály",
+        "strip": {
+          "label": "Živé TV v číslech",
+          "state": "Stav",
+          "channels": "Kanály",
+          "channelsValue": "{{active}} aktivních",
+          "channelsNote": "z {{total}} · {{disturbed}} s poruchou",
+          "ingests": "Vstupy",
+          "ingestsNote": "Spojení se zdroji",
+          "ofMax": "{{count}} z {{max}}",
+          "viewers": "Diváci",
+          "transcodes_one": "{{number}} překódování",
+          "transcodes_few": "{{number}} překódování",
+          "transcodes_many": "{{number}} překódování",
+          "transcodes_other": "{{number}} překódování"
+        },
+        "state": {
+          "ready": "Připraveno",
+          "limited": "Omezeno",
+          "limitedNote_one": "{{number}} kanál s poruchou",
+          "limitedNote_few": "{{number}} kanály s poruchou",
+          "limitedNote_many": "{{number}} kanálu s poruchou",
+          "limitedNote_other": "{{number}} kanálů s poruchou",
+          "noSource": "Žádný zdroj"
+        },
+        "ingests": {
+          "title": "Aktivní vstupy",
+          "all": "Všechny vstupy",
+          "failed": "Vstupy chybí, dokud se požadavek znovu nepodaří."
+        },
+        "resources": {
+          "title": "Prostředky",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "RAM Slouchcat",
+          "ring": "Startovací vyrovnávací paměti v RAM",
+          "ringOf": "{{used}} z {{budget}}",
+          "missing": "– (v tomto systému nedostupné)"
+        }
+      },
+      "sources": {
+        "title": "Zdroje",
+        "intro": "Seznamy kanálů a streamy, ze kterých Slouchcat sestavuje kanály. Adresy zobrazuje správa jen jako schéma, hostitele a port; přístupové údaje nikdy.",
+        "add": "Přidat zdroj",
+        "caption": "Zdroje živé TV",
+        "empty": "Zatím žádný zdroj. Přidejte seznam kanálů (M3U), přístup Xtream nebo jednotlivý stream.",
+        "columns": {
+          "name": "Název",
+          "kind": "Typ",
+          "channels": "Kanály",
+          "import": "Poslední aktualizace",
+          "next": "Další",
+          "actions": "Akce"
+        },
+        "kind": {
+          "m3u_url": "URL M3U",
+          "m3u_file": "Soubor M3U",
+          "xtream": "Xtream",
+          "single": "Jednotlivý stream"
+        },
+        "channelsValue": "{{active}} aktivních / {{total}}",
+        "byHand": "jen ručně",
+        "importState": {
+          "never": "zatím nikdy",
+          "running": "probíhá…",
+          "ok": "v pořádku",
+          "unchanged": "beze změny",
+          "failed": "selhalo"
+        },
+        "progress": "probíhá… {{done}} z {{total}} položek",
+        "singleStream": "Režim jednoho spojení",
+        "accessCheck": "Zkontrolovat přístup",
+        "refresh": "Aktualizovat teď",
+        "refreshLabel": "Aktualizovat {{name}} teď",
+        "refreshing": "„{{name}}“ se aktualizuje.",
+        "test": "Otestovat",
+        "testLabel": "Otestovat {{name}}",
+        "testOf": "Test „{{name}}“",
+        "edit": "Upravit",
+        "remove": "Odebrat",
+        "removed": "„{{name}}“ byl odebrán.",
+        "lastRuns": "Zobrazit poslední importy",
+        "failedTitle": "Import „{{name}}“ selhal: {{reason}}",
+        "failedBody": "Dosavadní seznam zůstává aktivní.",
+        "removeTitle": "Odebrat zdroj „{{name}}“?",
+        "removeBody_one": "Z tohoto zdroje pochází {{count}} kanál; {{orphans}} z nich nemá jiný zdroj.",
+        "removeBody_few": "Z tohoto zdroje pocházejí {{count}} kanály; {{orphans}} z nich nemá jiný zdroj.",
+        "removeBody_many": "Z tohoto zdroje pochází {{count}} kanálu; {{orphans}} z nich nemá jiný zdroj.",
+        "removeBody_other": "Z tohoto zdroje pochází {{count}} kanálů; {{orphans}} z nich nemá jiný zdroj.",
+        "orphans": {
+          "label_one": "Co se stane s kanálem bez jiného zdroje?",
+          "label_few": "Co se stane s {{count}} kanály bez jiného zdroje?",
+          "label_many": "Co se stane s {{count}} kanálu bez jiného zdroje?",
+          "label_other": "Co se stane s {{count}} kanály bez jiného zdroje?",
+          "keep": "Ponechat, bez zdroje a skryté",
+          "delete": "Smazat"
+        },
+        "removeRunning_one": "Přes tento zdroj teď sleduje {{count}} divák. Přehrávání skončí do 5 sekund.",
+        "removeRunning_few": "Přes tento zdroj teď sledují {{count}} diváci. Přehrávání skončí do 5 sekund.",
+        "removeRunning_many": "Přes tento zdroj teď sleduje {{count}} diváka. Přehrávání skončí do 5 sekund.",
+        "removeRunning_other": "Přes tento zdroj teď sleduje {{count}} diváků. Přehrávání skončí do 5 sekund.",
+        "removeKept": "Oblíbené a přiřazení u ponechaných kanálů zůstanou.",
+        "viewersChanged_one": "Teď přes tento zdroj sleduje {{count}} divák. Zkontrolujte a potvrďte znovu.",
+        "viewersChanged_few": "Teď přes tento zdroj sledují {{count}} diváci. Zkontrolujte a potvrďte znovu.",
+        "viewersChanged_many": "Teď přes tento zdroj sleduje {{count}} diváka. Zkontrolujte a potvrďte znovu.",
+        "viewersChanged_other": "Teď přes tento zdroj sleduje {{count}} diváků. Zkontrolujte a potvrďte znovu.",
+        "details": {
+          "site": "Adresa",
+          "file": "nahraný soubor",
+          "access": "Přístupové údaje",
+          "newChannels": "Nabízet nové kanály hned",
+          "groups": "Skupiny",
+          "missing": "Zmizelé kanály",
+          "origins": "Další původy",
+          "hostMismatch": "Seznam uvádí hostitele mimo původy; přístupové údaje ani hlavičky tam neodcházejí.",
+          "runs": "Poslední importy",
+          "noRuns": "Zatím žádný import."
+        }
+      },
+      "test": {
+        "failed": "Test selhal",
+        "line": "(řádek {{line}})",
+        "manifest": "Přidat jako jednotlivý stream?",
+        "playlist": "Seznam kanálů rozpoznán",
+        "xtream": "Přístup v pořádku",
+        "stream": "Stream rozpoznán",
+        "entries": "Položky",
+        "groups": "Skupiny",
+        "withLogo": "s logem",
+        "liveChannels": "Živé kanály",
+        "categories": "Kategorie",
+        "reachable": "Dostupné",
+        "yes": "ano",
+        "response": "Doba odezvy",
+        "firstFrame": "První snímek po",
+        "seconds": "{{value}} s",
+        "noAudio": "Zvuk nerozpoznán"
+      },
+      "form": {
+        "newTitle": "Přidat zdroj",
+        "newIntro": "Po krocích: zvolit typ, zadat přístup, otestovat, zkontrolovat náhled, nastavit, převzít.",
+        "editTitle": "Změnit zdroj",
+        "editIntro": "Stejné údaje jako při přidávání. Uložené adresy a přístupové údaje lze přepsat, nikdy přečíst.",
+        "back": "Zdroje",
+        "stepsLabel": "Kroky",
+        "stepOf": "Krok {{position}} z {{count}} · {{title}}",
+        "steps": {
+          "kind": "Typ",
+          "address": "Adresa a přístup",
+          "test": "Test",
+          "preview": "Náhled",
+          "settings": "Nastavení",
+          "apply": "Převzít"
+        },
+        "next": "Další",
+        "previous": "Zpět",
+        "name": "Název",
+        "nameHelp": "Například „Kabelový operátor“.",
+        "kind": {
+          "label": "Typ zdroje",
+          "option": {
+            "m3u_url": "Seznam kanálů jako adresa (URL M3U/M3U8)",
+            "m3u_file": "Seznam kanálů jako soubor (M3U/M3U8)",
+            "xtream": "Přístup Xtream Codes",
+            "single": "Jednotlivý stream"
+          },
+          "help": {
+            "m3u_url": "Poskytovatel vám dá adresu seznamu kanálů.",
+            "m3u_file": "Máte soubor s kanály.",
+            "xtream": "Poskytovatel vám dá server, uživatelské jméno a heslo. Převezme se jen živé TV, žádné filmy ani seriály.",
+            "single": "Jedna adresa pro jeden kanál: HTTP(S) s MPEG-TS nebo HLS."
+          }
+        },
+        "address": {
+          "url": "Adresa",
+          "urlHelp": "Jen se uloží a už se nikdy nezobrazí; správa pak ukazuje schéma, hostitele a port.",
+          "server": "Server",
+          "serverHelp": "http(s)://hostitel:port poskytovatele; potom už jen schéma, hostitel a port.",
+          "stored": "Adresa uložena",
+          "replace": "Zadat novou adresu"
+        },
+        "file": {
+          "label": "Soubor",
+          "none": "Zatím žádný soubor.",
+          "stored": "Zdroj má nahraný soubor.",
+          "uploaded": "{{name}} ({{size}}) nahráno",
+          "pick": "Vybrat soubor",
+          "replace": "Nahradit",
+          "help": ".m3u nebo .m3u8, nejvýše 200 MiB.",
+          "tooLarge": "Soubor je větší než 200 MiB.",
+          "missing": "Nejdřív vyberte soubor."
+        },
+        "access": {
+          "label": "Uživatelské jméno a heslo",
+          "username": "Uživatelské jméno",
+          "password": "Heslo",
+          "optional": "Jen pro adresu s přihlášením.",
+          "change": "Změnit",
+          "remove": "Odebrat",
+          "removing": "odebere se při uložení",
+          "keep": "Ponechat"
+        },
+        "headers": {
+          "label": "Hlavičky",
+          "none": "Žádné hlavičky.",
+          "name": "Název hlavičky",
+          "nameInvalid": "Jen písmena, číslice a spojovníky, nejvýše 64 znaků.",
+          "value": "Hodnota",
+          "newValue": "Nová hodnota pro {{name}}",
+          "replace": "Přepsat hodnotu",
+          "replaceLabel": "Přepsat hodnotu {{name}}",
+          "remove": "Odebrat",
+          "removeLabel": "Odebrat hlavičku {{name}}",
+          "unnamed": "bez názvu",
+          "add": "Přidat hlavičku"
+        },
+        "userAgent": {
+          "label": "User agent",
+          "default": "Výchozí od Slouchcat",
+          "own": "Vlastní user agent",
+          "value": "Vlastní user agent",
+          "help": "Jen pro zápis jako hlavička; prázdné pole ponechá uloženou hodnotu."
+        },
+        "origins": {
+          "label": "Původy",
+          "help": "Ve výchozím stavu jdou přístupové údaje a hlavičky jen na původ zadané adresy. Další původy zadáte jednotlivě; tajné údaje zdroje https nikdy nejdou na původ http.",
+          "none": "Jen původ adresy.",
+          "new": "Další původ",
+          "newHelp": "Schéma, hostitel a port, například https://cdn.example.net:443",
+          "add": "Přidat původ",
+          "remove": "Odebrat",
+          "removeLabel": "Odebrat původ {{origin}}",
+          "invalid": "Jen schéma, hostitel a port (http nebo https), bez cesty a bez uživatele."
+        },
+        "takeover": {
+          "newChannels": "Nabízet nové kanály hned",
+          "newChannelsHelp": "Vypnuto: nové kanály přijdou do seznamu kanálů neaktivní, filtr „Nové“.",
+          "groups": "Převzít skupiny zdroje",
+          "numbers": "Převzít čísla kanálů zdroje",
+          "numbersHelp": "Platí jen pro nové kanály; vlastní čísla zůstanou.",
+          "refresh": "Zdroj se aktualizuje ručně („Aktualizovat teď“)."
+        },
+        "test": {
+          "help": "Slouchcat adresu jednou načte a nezmění přitom žádný kanál.",
+          "fix": "Vraťte se tlačítkem „Zpět“ k adrese a zkuste to znovu.",
+          "asSingle": "Přidat jako jednotlivý stream",
+          "first": "Nejdřív zdroj otestujte."
+        },
+        "single": {
+          "label": "Kam stream patří?",
+          "new": "Vytvořit nový kanál",
+          "add": "Přidat jako záložní zdroj existujícího kanálu",
+          "name": "Název kanálu",
+          "number": "Číslo",
+          "search": "Hledat kanály",
+          "channel": "Kanál",
+          "pick": "Vybrat kanál"
+        },
+        "apply": {
+          "action": "Uložit zdroj a převzít kanály",
+          "excluded": "Nepřevzaté položky"
+        },
+        "panels": {
+          "general": "Obecné",
+          "address": "Adresa a přístup",
+          "headers": "Hlavičky a user agent",
+          "origins": "Původy",
+          "takeover": "Převzetí"
+        },
+        "summary": {
+          "access": "uživatel a heslo nastaveny",
+          "noAccess": "bez přihlášení",
+          "headers_one": "{{count}} hlavička nastavena ({{names}})",
+          "headers_few": "{{count}} hlavičky nastaveny ({{names}})",
+          "headers_many": "{{count}} hlavičky nastaveno ({{names}})",
+          "headers_other": "{{count}} hlaviček nastaveno ({{names}})",
+          "origins_one": "{{number}} další původ",
+          "origins_few": "{{number}} další původy",
+          "origins_many": "{{number}} dalšího původu",
+          "origins_other": "{{number}} dalších původů",
+          "takeover": "nové kanály {{newChannels}} · skupiny {{groups}} · čísla {{numbers}}"
+        },
+        "saved": "„{{name}}“ je uložen.",
+        "confirmTitle": "Znovu sestavit příjem tohoto zdroje?",
+        "confirmBody_one": "Přes tento zdroj teď sleduje {{count}} divák. Po změně přehrávání do 5 sekund skončí a znovu se připojí.",
+        "confirmBody_few": "Přes tento zdroj teď sledují {{count}} diváci. Po změně přehrávání do 5 sekund skončí a znovu se připojí.",
+        "confirmBody_many": "Přes tento zdroj teď sleduje {{count}} diváka. Po změně přehrávání do 5 sekund skončí a znovu se připojí.",
+        "confirmBody_other": "Přes tento zdroj teď sleduje {{count}} diváků. Po změně přehrávání do 5 sekund skončí a znovu se připojí.",
+        "confirmAction": "Změnit",
+        "remove": "Odebrat zdroj"
+      },
+      "import": {
+        "title": "Import",
+        "heading": "Import „{{name}}“ · {{time}}",
+        "intro": "Co import změnil nebo by změnil.",
+        "back": "Zpět ke zdroji",
+        "strip": "Shrnutí importu",
+        "groups": "Položky podle typu",
+        "group": {
+          "new": "Nové",
+          "changed": "Změněné",
+          "missing": "Zmizelé",
+          "duplicate": "Možné duplicity",
+          "faulty": "Chybné položky",
+          "unchanged": "Beze změny"
+        },
+        "keptAlways": "Vždy zůstává: vlastní názvy, vlastní loga, skupiny, čísla kanálů, oblíbené diváků a přiřazení.",
+        "missingNote": "Zmizelé kanály jsou před diváky skryté; jejich údaje zůstávají uložené.",
+        "emptyGroup": "Žádné položky tohoto typu.",
+        "firstOnly": "Prvních {{shown}} z {{total}} položek.",
+        "line": "Řádek {{line}}",
+        "take": "Převzít",
+        "takeLabel": "Převzít {{name}}",
+        "channelId": "Kanál #{{id}}",
+        "columns": {
+          "name": "Název v seznamu",
+          "line": "Řádek",
+          "reason": "Důvod",
+          "changes": "Co se změnilo",
+          "kept": "Co zůstává",
+          "favorites": "Oblíbené",
+          "duplicateOf": "Předpokládaný kanál",
+          "actions": "Akce"
+        },
+        "change": {
+          "name_changed": "Název ve zdroji změněn",
+          "url_changed": "Adresa změněna",
+          "logo_changed": "Logo zdroje změněno",
+          "group_changed": "Skupina změněna",
+          "number_changed": "Číslo změněno",
+          "identity_conflict": "Nejednoznačný identifikátor"
+        },
+        "kept": {
+          "own_name": "Váš název zůstává",
+          "own_logo": "Vaše logo zůstává",
+          "own_number": "Vaše číslo zůstává"
+        },
+        "outcome": {
+          "running": "probíhá",
+          "ok": "v pořádku",
+          "unchanged": "beze změny",
+          "failed": "selhalo",
+          "preview": "náhled"
+        },
+        "countsLine": "nové: {{new}} · změněné: {{changed}} · zmizelé: {{missing}}",
+        "failedTitle": "Seznam nebylo možné přečíst: {{reason}}",
+        "failedBody_one": "Dosavadní kanál zůstává beze změny.",
+        "failedBody_few": "Dosavadní {{count}} kanály zůstávají beze změny.",
+        "failedBody_many": "Dosavadních {{count}} kanálu zůstává beze změny.",
+        "failedBody_other": "Dosavadních {{count}} kanálů zůstává beze změny.",
+        "retry": "Zkusit znovu teď",
+        "delete": "Smazat kanál…",
+        "deleteLabel": "Smazat {{name}}",
+        "deleteTitle": "Smazat kanál „{{name}}“?",
+        "deleteBody_one": "{{count}} profil ho má v oblíbených; tato položka se ztratí.",
+        "deleteBody_few": "{{count}} profily ho mají v oblíbených; tyto položky se ztratí.",
+        "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
+        "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
+        "deleted": "„{{name}}“ je smazán."
+      },
+      "channels": {
+        "title": "Kanály",
+        "intro": "Všechny kanály všech zdrojů. Kliknutím na název otevřete kanál k úpravě.",
+        "add": "Přidat kanál",
+        "strip": "Kanály v číslech",
+        "counts": {
+          "active": "Aktivní",
+          "activeValue": "{{active}} z {{total}}"
+        },
+        "search": "Hledat kanály",
+        "searchPlaceholder": "Název, číslo nebo název ve zdroji",
+        "filters": {
+          "status": "Stav",
+          "source": "Zdroj",
+          "category": "Kategorie",
+          "sort": "Řadit",
+          "all": "Vše",
+          "allSources": "Všechny zdroje",
+          "allCategories": "Všechny kategorie"
+        },
+        "sort": {
+          "number": "Číslo",
+          "name": "Název",
+          "status": "Stav"
+        },
+        "activeFilters": "Aktivní filtry",
+        "resetFilters": "Odebrat všechny filtry",
+        "removeFilter": "Odebrat filtr {{filter}}",
+        "caption": "Kanály živé TV",
+        "count_one": "{{number}} kanál",
+        "count_few": "{{number}} kanály",
+        "count_many": "{{number}} kanálu",
+        "count_other": "{{number}} kanálů",
+        "empty": "Zatím žádné kanály. Nejdřív přidejte zdroj.",
+        "noMatch": "Žádný kanál neodpovídá.",
+        "columns": {
+          "number": "Č.",
+          "name": "Kanál",
+          "place": "Země · jazyk",
+          "category": "Kategorie",
+          "sources": "Zdroje",
+          "status": "Stav",
+          "enabled": "Aktivní"
+        },
+        "inSource": "Zdroj: {{name}}",
+        "sourcesValue_one": "{{number}} (aktivní: {{name}})",
+        "sourcesValue_few": "{{number}} (aktivní: {{name}})",
+        "sourcesValue_many": "{{number}} (aktivní: {{name}})",
+        "sourcesValue_other": "{{number}} (aktivní: {{name}})",
+        "status": {
+          "available": "Dostupný",
+          "disturbed": "Porucha",
+          "missing": "Zmizelý",
+          "no_source": "Bez zdroje",
+          "inactive": "Neaktivní",
+          "new": "Nový"
+        },
+        "statusSince": {
+          "disturbed": "Porucha od {{time}}",
+          "missing": "Zmizelý od {{time}}"
+        },
+        "enabledLabel": "{{name}} aktivní",
+        "enabled": "„{{name}}“ je pro diváky znovu viditelný.",
+        "disabled": "„{{name}}“ je skrytý pro vše nové.",
+        "ended_one": "„{{name}}“ je skrytý; {{count}} přehrávání bylo ukončeno.",
+        "ended_few": "„{{name}}“ je skrytý; {{count}} přehrávání byla ukončena.",
+        "ended_many": "„{{name}}“ je skrytý; {{count}} přehrávání bylo ukončeno.",
+        "ended_other": "„{{name}}“ je skrytý; {{count}} přehrávání bylo ukončeno.",
+        "disableTitle": "Skrýt {{name}}?",
+        "disableBody_one": "{{count}} divák sleduje dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
+        "disableBody_few": "{{count}} diváci sledují dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
+        "disableBody_many": "{{count}} diváka sleduje dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
+        "disableBody_other": "{{count}} diváků sleduje dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
+        "disable": "Skrýt",
+        "disableAndEnd": "Skrýt a hned ukončit"
+      },
+      "editor": {
+        "close": "Zavřít kanál",
+        "number": "Č. {{number}}",
+        "enabled": "Aktivní",
+        "disabledSince": "Skrytý od {{time}}; probíhající přehrávání skončí nejpozději o 12 hodin později.",
+        "panels": {
+          "general": "Obecné",
+          "logo": "Logo",
+          "groups": "Skupiny",
+          "streams": "Zdroje",
+          "technical": "Technika",
+          "availability": "Dostupnost",
+          "usage": "Využití"
+        },
+        "name": "Název",
+        "resetName": "Vrátit název ze zdroje",
+        "numberLabel": "Číslo",
+        "country": "Země",
+        "countryHelp": "Dvě písmena, například CZ",
+        "language": "Jazyk",
+        "languageHelp": "Kód jazyka, například cs",
+        "category": "Kategorie",
+        "noCategory": "Žádná",
+        "logo": "Logo",
+        "logoSource": "ze zdroje",
+        "logoOwn": "vlastní adresa",
+        "logoUrl": "Vlastní adresa",
+        "logoUrlField": "Adresa loga",
+        "logoUrlHelp": "Jen veřejné adresy; obrázek stáhne server.",
+        "logoAfterSave": "Vlastní adresa se zobrazí po uložení.",
+        "noGroups": "Žádné skupiny",
+        "groupsHelp": "Skupiny pocházejí ze zdrojů; vlastní skupiny přijdou později.",
+        "streamsSummary_one": "{{number}} zdroj, aktivní: {{name}}",
+        "streamsSummary_few": "{{number}} zdroje, aktivní: {{name}}",
+        "streamsSummary_many": "{{number}} zdroje, aktivní: {{name}}",
+        "streamsSummary_other": "{{number}} zdrojů, aktivní: {{name}}",
+        "streamsHelp": "Když první zdroj selže, Slouchcat při dalším zapnutí použije další.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "zatím nezkontrolováno",
+          "ok": "v pořádku",
+          "failing": "selhává",
+          "drm": "chráněno proti kopírování",
+          "encrypted": "šifrováno",
+          "local_not_allowed": "cíl v domácí síti není povolen",
+          "unsupported": "nepodporováno"
+        },
+        "testLabel": "Otestovat {{name}}",
+        "up": "Posunout nahoru",
+        "upLabel": "Posunout {{name}} nahoru",
+        "down": "Posunout dolů",
+        "downLabel": "Posunout {{name}} dolů",
+        "notMeasured": "zatím neměřeno",
+        "noAudio": "Kanál nemá zvuk",
+        "noVideo": "Kanál nemá obraz",
+        "availabilitySummary_one": "{{state}}, {{count}} výpadek za 7 dní",
+        "availabilitySummary_few": "{{state}}, {{count}} výpadky za 7 dní",
+        "availabilitySummary_many": "{{state}}, {{count}} výpadku za 7 dní",
+        "availabilitySummary_other": "{{state}}, {{count}} výpadků za 7 dní",
+        "openDiagnostics": "Otevřít diagnostiku",
+        "favorites_one": "{{number}}× v oblíbených",
+        "favorites_few": "{{number}}× v oblíbených",
+        "favorites_many": "{{number}}× v oblíbených",
+        "favorites_other": "{{number}}× v oblíbených",
+        "save": "Uložit",
+        "saved": "„{{name}}“ je uložen.",
+        "endNow": "Ukončit hned…",
+        "endNowTitle": "Hned ukončit vše, co běží na kanálu {{name}}?",
+        "endNowBody_one": "{{count}} divák uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
+        "endNowBody_few": "{{count}} diváci uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
+        "endNowBody_many": "{{count}} diváka uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
+        "endNowBody_other": "{{count}} diváků uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
+        "endNowAction": "Ukončit hned",
+        "delete": "Smazat kanál",
+        "deleteTitle": "Smazat kanál „{{name}}“?",
+        "deleteBody_one": "{{count}} profil ho má v oblíbených; tato položka se ztratí.",
+        "deleteBody_few": "{{count}} profily ho mají v oblíbených; tyto položky se ztratí.",
+        "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
+        "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
+        "deleted": "„{{name}}“ je smazán."
+      },
+      "streams": {
+        "title": "Aktivní streamy",
+        "intro": "Každý kanál, který Slouchcat právě přijímá, se zdrojem, diváky a technikou. Jednotlivá přehrávání podle zařízení najdete v části Uživatelé a zařízení › Streamy.",
+        "strip": "Příjem v číslech",
+        "transcodes": "Překódování",
+        "incoming": "Příchozí šířka pásma",
+        "incomingNote": "ze zdrojů",
+        "filter": "Filtrovat podle stavu",
+        "all": "Vše",
+        "caption": "Běžící vstupy",
+        "empty": "Slouchcat teď nepřijímá žádný kanál.",
+        "noneOfState": "V tomto stavu teď není žádný vstup.",
+        "columns": {
+          "channel": "Kanál",
+          "source": "Aktivní zdroj",
+          "state": "Příjem",
+          "reason": "Důvod",
+          "runtime": "Běží",
+          "viewers": "Diváci",
+          "bitrate": "Datový tok",
+          "actions": "Akce"
+        },
+        "mainSource": "{{name}} (hlavní zdroj)",
+        "fallbackSource": "Záložní zdroj {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Připojování",
+          "running": "Běží",
+          "reconnecting": "Čeká",
+          "disturbed": "Porucha",
+          "grace": "Odklad"
+        },
+        "attempt": "Pokus {{n}} z {{of}}",
+        "reason": {
+          "viewer": "Divák"
+        },
+        "viewers_one": "{{count}} divák",
+        "viewers_few": "{{count}} diváci",
+        "viewers_many": "{{count}} diváka",
+        "viewers_other": "{{count}} diváků",
+        "reconnect": "Znovu připojit",
+        "reconnectLabel": "Znovu připojit {{name}}",
+        "reconnecting": "{{name}} se znovu připojuje.",
+        "stop": "Ukončit",
+        "stopLabel": "Ukončit příjem kanálu {{name}}",
+        "stopTitle": "Ukončit příjem kanálu {{name}}?",
+        "stopBody_one": "{{count}} divák bude přerušen.",
+        "stopBody_few": "{{count}} diváci budou přerušeni.",
+        "stopBody_many": "{{count}} diváka bude přerušeno.",
+        "stopBody_other": "{{count}} diváků bude přerušeno.",
+        "stopped": "Příjem kanálu {{name}} ukončen.",
+        "site": "Adresa zdroje",
+        "transcoding": "Překódování",
+        "direct_one": "{{count}} přímo",
+        "direct_few": "{{count}} přímo",
+        "direct_many": "{{count}} přímo",
+        "direct_other": "{{count}} přímo",
+        "transcoded_one": "{{count}} překódováno",
+        "transcoded_few": "{{count}} překódovány",
+        "transcoded_many": "{{count}} překódováno",
+        "transcoded_other": "{{count}} překódováno",
+        "ring": "Startovací vyrovnávací paměť",
+        "viewersTitle": "Diváci",
+        "noViewers": "Teď nikdo nesleduje.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "přímo",
+          "audio_transcode": "zvuk překódován",
+          "video_transcode": "překódováno"
+        }
+      },
+      "diagnostics": {
+        "title": "Monitorování a diagnostika",
+        "intro": "Nedostupné kanály, chybné streamy, opětovná připojení a protokol. Texty bez přístupových údajů, adresy jen jako hostitel.",
+        "strip": "Monitorování v číslech",
+        "now": "Teď s poruchou",
+        "nothingNow": "Teď nemá poruchu žádný kanál.",
+        "days7": "Posledních 7 dní",
+        "days7Summary": "výpadky: {{outages}} · opětovná připojení: {{reconnects}}",
+        "outagesValue_one": "{{number}} výpadek",
+        "outagesValue_few": "{{number}} výpadky",
+        "outagesValue_many": "{{number}} výpadku",
+        "outagesValue_other": "{{number}} výpadků",
+        "reconnectsValue_one": "{{number}} opětovné připojení",
+        "reconnectsValue_few": "{{number}} opětovná připojení",
+        "reconnectsValue_many": "{{number}} opětovného připojení",
+        "reconnectsValue_other": "{{number}} opětovných připojení",
+        "alert": "Hlášení",
+        "alertValue_one": "po {{count}} minutě",
+        "alertValue_few": "po {{count}} minutách",
+        "alertValue_many": "po {{count}} minuty",
+        "alertValue_other": "po {{count}} minutách",
+        "alertUsedOnly": "jen pro používané kanály",
+        "columns": {
+          "channel": "Kanál",
+          "state": "Stav",
+          "message": "Hlášení",
+          "actions": "Akce"
+        },
+        "kind": {
+          "unreachable": "Nedostupný",
+          "no_audio": "Bez zvuku",
+          "reconnecting": "Opětovné připojení"
+        },
+        "since": "od {{time}}",
+        "next": "další pokus {{time}}",
+        "check": "Zkontrolovat",
+        "edit": "Upravit kanál",
+        "sources": "Zdroje",
+        "accessCheck": "Zkontrolovat přístup",
+        "accessCheckUntil": "Zkontrolovat přístup · další pokus {{time}}",
+        "patternA": "Zdroj odmítá další spojení (vzor A) · preventivní příjem je pozastaven do {{time}}",
+        "patternB": "Zdroj ukončil starší spojení (vzor B) · preventivní příjem je pozastaven do {{time}}",
+        "restingRule": "Lhůty pozastavení preventivního příjmu: 30 minut, podruhé 6 hodin, potom 24 hodin. Jde o chování za běhu, ne o nastavení zdroje; restart ho zapomene.",
+        "heat": "Výpadky po hodinách",
+        "perChannel": "Podle kanálu",
+        "outages": "Výpadky",
+        "reconnects": "Opětovná připojení",
+        "lastError": "Poslední chyba",
+        "log": {
+          "title": "Protokol",
+          "kind": "Typ",
+          "allKinds": "Vše",
+          "at": "Čas",
+          "event": "Událost",
+          "empty": "Žádné záznamy.",
+          "more": "Načíst další"
+        },
+        "rules": {
+          "title": "Pravidla monitorování",
+          "summary_one": "Hlášení po {{count}} min · úsporné kontroly",
+          "summary_few": "Hlášení po {{count}} min · úsporné kontroly",
+          "summary_many": "Hlášení po {{count}} min · úsporné kontroly",
+          "summary_other": "Hlášení po {{count}} min · úsporné kontroly",
+          "reconnect": {
+            "label": "Opětovné připojení",
+            "value": "pevná řada 1, 2, 5, 10, 20 sekund, potom „porucha“; nelze nastavit"
+          },
+          "stall": {
+            "label": "Zaseknutí",
+            "value": "10 sekund bez dat; u HLS jedenapůlnásobek cílové délky, pokud je to víc"
+          },
+          "start": {
+            "label": "Lhůty spuštění",
+            "value": "do prvního bajtu 15 s na pokus; do stavu „běží“ 15 až 45 s"
+          },
+          "notify": {
+            "label": "Upozornit správce",
+            "value_one": "když má používaný kanál poruchu déle než {{count}} minutu; jednou za zdroj a hodinu",
+            "value_few": "když má používaný kanál poruchu déle než {{count}} minuty; jednou za zdroj a hodinu",
+            "value_many": "když má používaný kanál poruchu déle než {{count}} minuty; jednou za zdroj a hodinu",
+            "value_other": "když má používaný kanál poruchu déle než {{count}} minut; jednou za zdroj a hodinu"
+          },
+          "checks": {
+            "label": "Kontrola nečinných kanálů",
+            "value": "jen oblíbené kanály některého profilu; vždy jedna kontrola, nikdy u zdroje, ze kterého se právě přijímá"
+          },
+          "noRoundRobin": "Seznam s 10 000 kanály se nekontroluje postupně dokola."
+        },
+        "channelTitle": "Diagnostika: {{name}}",
+        "checkNow": "Zkontrolovat teď",
+        "checkHelp": "Postupně se jednou připojí ke každému zdroji a čte, dokud stream neběží, nejdéle po dobu lhůt spuštění.",
+        "copy": "Kopírovat technické údaje",
+        "copied": "Technické údaje zkopírovány.",
+        "copyFailed": "Kopírování se nepodařilo."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "příjem spuštěn",
+          "ingest_ended": "příjem ukončen",
+          "reconnect": "opětovné připojení",
+          "disturbed": "porucha",
+          "recovered": "znovu dostupný",
+          "precaution_resting": "preventivní příjem pozastaven",
+          "single_stream": "režim jednoho spojení",
+          "access_check": "zkontrolovat přístup",
+          "import_done": "import dokončen",
+          "import_failed": "import selhal"
+        }
+      }
+    },
     "editor": {
       "close": "Zavřít",
       "openAdmin": "Otevřít ve správě",
@@ -3620,6 +4453,7 @@
         "audiobook": "Audioknihy",
         "podcast": "Podcasty",
         "radio": "Rádio",
+        "live": "Živé TV",
         "unknown": "Neznámé"
       },
       "kinds": {
@@ -3628,7 +4462,8 @@
         "extra": "Bonus",
         "audiobook": "Audiokniha",
         "podcast": "Podcast",
-        "radio": "Rádio"
+        "radio": "Rádio",
+        "live": "Živé TV"
       },
       "partial": {
         "streams": "Přehrávání chybí v seznamu, dokud se požadavek znovu nepovede.",
@@ -3716,7 +4551,8 @@
         "stopBody": "Přehrávání stanice „{{station}}“ se na zařízení během několika sekund zastaví.",
         "stopConfirm": "Zastavit rádio",
         "stopped": "Rádio profilu {{profile}} zastaveno."
-      }
+      },
+      "live": "Živě"
     },
     "podcasts": {
       "title": "Podcasty",
@@ -4198,11 +5034,13 @@
       "kind": {
         "library": "Knihovna",
         "radio": "Rádio",
+        "livetv": "Živé TV",
         "collections": "Kolekce",
         "picks": "Tipy"
       },
       "name": {
         "radio": "Rádio",
+        "livetv": "Živé TV",
         "collections": "Kolekce",
         "picks": "Tipy uživatelů"
       },
@@ -4211,6 +5049,10 @@
         "stations_few": "{{number}} stanice",
         "stations_many": "{{number}} stanice",
         "stations_other": "{{number}} stanic",
+        "channels_one": "{{number}} kanál",
+        "channels_few": "{{number}} kanály",
+        "channels_many": "{{number}} kanálu",
+        "channels_other": "{{number}} kanálů",
         "collections_one": "{{number}} kolekce",
         "collections_few": "{{number}} kolekce",
         "collections_many": "{{number}} kolekce",
@@ -4535,6 +5377,7 @@
       "overview": "Přehled",
       "areas": {
         "media": "Média",
+        "livetv": "Živé TV",
         "people": "Uživatelé a zařízení",
         "home": "Úvodní stránka",
         "automation": "Automatizace",
@@ -4580,6 +5423,10 @@
         "silent_few": "{{name}}, {{formatted}} webhooky mlčí",
         "silent_many": "{{name}}, {{formatted}} webhooku mlčí",
         "silent_other": "{{name}}, {{formatted}} webhooků mlčí",
+        "liveDisturbed_one": "{{name}}, {{formatted}} kanál s poruchou",
+        "liveDisturbed_few": "{{name}}, {{formatted}} kanály s poruchou",
+        "liveDisturbed_many": "{{name}}, {{formatted}} kanálu s poruchou",
+        "liveDisturbed_other": "{{name}}, {{formatted}} kanálů s poruchou",
         "integrations": "{{name}}, nastaveno {{configured}} z {{total}}",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4644,6 +5491,21 @@
       },
       "audiobookSources": {
         "title": "Audioknihy: zdroje"
+      },
+      "liveOverview": {
+        "title": "Přehled"
+      },
+      "liveSources": {
+        "title": "Zdroje"
+      },
+      "liveChannels": {
+        "title": "Kanály"
+      },
+      "liveStreams": {
+        "title": "Streamy"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnostika"
       },
       "server": {
         "title": "Server"
@@ -4980,7 +5842,13 @@
         "tagsFailed_other": "{{count}} štítků nenastaveno",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Zobrazit chybějící štítky"
-      }
+      },
+      "liveSetup": "Přidat zdroj, zkontrolovat kanály, povolit účtům",
+      "liveOpen": "Otevřít živé TV",
+      "liveMore_one": "{{count}} další upozornění v živé TV",
+      "liveMore_few": "{{count}} další upozornění v živé TV",
+      "liveMore_many": "{{count}} dalšího upozornění v živé TV",
+      "liveMore_other": "{{count}} dalších upozornění v živé TV"
     },
     "integrations": {
       "title": "Integrace",
@@ -5703,6 +6571,14 @@
         "limitFixed": "Limit: {{limit}}. U správců ho zde nelze změnit.",
         "savedOn": "{{email}} nyní smí žádat o tituly.",
         "savedOff": "{{email}} už nesmí žádat o tituly."
+      },
+      "live": {
+        "title": "Živé TV",
+        "switch": "Živé TV",
+        "chip": "Živé TV",
+        "help": "Účet smí používat živé TV. Hlavní profil rozhoduje za své profily.",
+        "revoke": "Probíhající přehrávání živé TV v profilech skončí při uložení.",
+        "noAgeCheck": "Živé TV nemá kontrolu věku. Profily s věkovým omezením vidí všechny kanály, pokud jim to hlavní profil povolí."
       }
     },
     "backup": {
@@ -5787,6 +6663,12 @@
         "title": "Server se restartuje",
         "body": "Záloha (verze {{version}}) se zkontroluje a při startu se použije. Jakmile server znovu odpoví, otevře se přihlášení.",
         "noSecrets": "Záloha neobsahuje přihlašovací údaje: klíče, e-mailový server a bot Telegram poté zadejte znovu v části Integrace."
+      },
+      "live": {
+        "title": "Živé TV v záloze",
+        "summary": "Zdroje a kanály, žádné vyrovnávací paměti",
+        "holds": "Nahrávky a vyrovnávací paměti nejsou součástí zálohy. Zálohují se zdroje, kanály, přiřazení a plány.",
+        "secrets": "Záloha bez tajných údajů vymaže přístupové údaje zdrojů. Po obnově zadáte přístupy ke zdrojům znovu."
       }
     },
     "restart": {
@@ -6039,7 +6921,8 @@
         "library": "Knihovna",
         "metadata": "Metadata",
         "delivery": "Doručování",
-        "system": "Systém"
+        "system": "Systém",
+        "livetv": "Živé TV"
       },
       "card": {
         "queued": "Ve frontě",
@@ -6495,6 +7378,16 @@
           "name": "Smazání knihovny",
           "description": "Smaže knihovnu s jejími tituly a vším, co se k nim váže, nikdy soubor; předtím zazálohuje databázi.",
           "trigger": "„Smazat knihovnu…“ ve správě; pokud spuštění selže, knihovna je zpět"
+        },
+        "livetv_sources_refresh": {
+          "name": "Aktualizovat seznam kanálů",
+          "description": "Znovu načte seznam kanálů zdroje a porovná jeho kanály; vlastní názvy, loga, čísla a oblíbené zůstanou.",
+          "trigger": "„Aktualizovat teď“ a přidání zdroje"
+        },
+        "livetv_logo_fetch": {
+          "name": "Stáhnout loga kanálů",
+          "description": "Stahuje loga kanálů se zpomalením přes server a ukládá je.",
+          "trigger": "import s novými nebo změněnými logy"
         }
       },
       "tabs": {
@@ -6532,6 +7425,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualizace pozastaveny",
+      "livetvPause": "Pozastavení zastaví importy a kontroly, nikdy příjem.",
       "filter": {
         "label": "Filtrovat typy úloh podle stavu",
         "all": "Vše",

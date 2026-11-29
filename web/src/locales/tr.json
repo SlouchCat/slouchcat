@@ -2415,6 +2415,777 @@
         "limit": "Taslak en fazla {{max}} adıma ulaştı. Daha fazlasını değiştirmeden önce uygulayın ya da vazgeçin."
       }
     },
+    "live": {
+      "on": "açık",
+      "off": "kapalı",
+      "secret": {
+        "set": "ayarlandı",
+        "notSet": "ayarlanmadı"
+      },
+      "responsibility": {
+        "title": "Kaynaklara ilişkin sorumluluk",
+        "summary": "Kullanım hakları · bağlantı sayımı yok",
+        "v1": "Girdiğiniz kaynakları kullanma ve hanenizde paylaşma hakkınızın olmasından siz sorumlusunuz. Slouchcat kullanım haklarını denetlemez.",
+        "v2": "Slouchcat sağlayıcı başına bağlantı saymaz ve abonelik bilmez. Sağlayıcınızın aynı anda kaç bağlantıya izin verdiğini sizin takip etmeniz gerekir. İzlenen her kanal bir bağlantı kullanır; aynı kanalı izleyen birden çok kişi bu bağlantıyı paylaşır.",
+        "v5": "Slouchcat kopya korumalı yayınları oynatmaz ve hiçbir korumayı aşmaz.",
+        "v6": "Slouchcat, Xtream erişimlerinden yalnızca Canlı TV’yi alır. Sağlayıcının filmleri ve dizileri alınmaz."
+      },
+      "errors": {
+        "importRunning": "Bu kaynak şu anda içe aktarılıyor. İçe aktarma bittikten sonra tekrar deneyin.",
+        "tooFast": "Kısa sürede çok fazla istek. Biraz bekleyip tekrar deneyin.",
+        "changed": "Bu arada bu kaynak veya kanal üzerinden başka bir şey çalışıyor. Sayıyı kontrol edip yeniden onaylayın.",
+        "hasSource": "Kanalın hâlâ bir kaynağı var. Yalnızca kaynağı olmayan veya kaybolan kanallar silinebilir.",
+        "active": "Kanal etkin. Önce kapatın.",
+        "conflict": "Mevcut durumda bu mümkün değil."
+      },
+      "code": {
+        "unknown": "Hata ({{code}})",
+        "not_a_playlist": "Yanıt bir kanal listesi değil.",
+        "hls_manifest_not_list": "Bu bir kanal dizini değil, tek bir yayın (HLS manifestosu).",
+        "too_large": "Liste çok büyük.",
+        "line_too_long": "Bir satır 64 KiB’tan uzun.",
+        "too_many_entries": "Listede çok fazla kayıt var.",
+        "truncated": "Liste eksik (kesilmiş).",
+        "list_incomplete": "Liste belirgin şekilde eksik.",
+        "unreachable": "Sunucuya erişilemiyor.",
+        "timeout": "Sunucuya erişilemiyor (zaman aşımı).",
+        "auth_rejected": "Giriş reddedildi (kullanıcı adı veya şifre yanlış).",
+        "local_not_allowed": "Ev ağındaki hedefe izin verilmiyor.",
+        "unsupported_scheme": "Protokol desteklenmiyor.",
+        "redirect_downgrade": "https’ten http’ye yönlendirme reddedildi.",
+        "too_many_redirects": "Çok fazla yönlendirme.",
+        "http_status": "Sunucu bir hatayla yanıt verdi.",
+        "invalid_response": "Sunucunun yanıtı geçersiz.",
+        "too_deep": "Liste, başka listelere çok derin düzeyde başvuruyor.",
+        "access_missing": "Erişimi yeniden girin: kayıtlı erişim bilgileri eksik (örneğin gizli bilgiler olmadan alınmış bir yedekten sonra).",
+        "interrupted": "İçe aktarma yarıda kesildi.",
+        "file_missing": "Yüklenen dosya artık yok. Lütfen yeniden yükleyin.",
+        "drm": "Kopya korumalı yayın (DRM).",
+        "url_missing": "Adres eksik.",
+        "bad_url": "Geçersiz adres.",
+        "name_missing": "Ad eksik."
+      },
+      "duration": {
+        "days": "{{days}} gün {{hours}} sa",
+        "hours": "{{hours}} sa {{minutes}} dk",
+        "minutes": "{{minutes}} dk"
+      },
+      "category": {
+        "general": "Genel",
+        "news": "Haber",
+        "sports": "Spor",
+        "movies_series": "Film ve dizi",
+        "documentary": "Belgesel",
+        "kids": "Çocuk",
+        "music": "Müzik",
+        "culture": "Kültür",
+        "regional": "Bölgesel",
+        "entertainment": "Eğlence",
+        "other": "Diğer"
+      },
+      "tech": {
+        "video": "Görüntü",
+        "audio": "Ses",
+        "subtitles": "Altyazı",
+        "bitrate": "Bit hızı",
+        "segment": "Segment uzunluğu",
+        "frames": "{{number}} kare/sn",
+        "fields": "{{number}} alan/sn",
+        "mono": "mono",
+        "stereo": "stereo",
+        "channels_one": "{{count}} kanal",
+        "channels_other": "{{count}} kanal",
+        "playability": "Oynatılabilirlik",
+        "playable": {
+          "transcode_only": "yalnızca kod dönüştürmeyle oynatılır",
+          "long_gop": "uzun kare grupları: hızlı başlatma yok"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg yalıtımı",
+        "active": "etkin",
+        "activeNote": "Kod dönüştürme yalnızca yalıtım içinde",
+        "unavailable": "Yalıtım kullanılamıyor",
+        "unavailableNote": "Canlı TV için kod dönüştürme kapalı",
+        "noticeTitle": "Yalıtım kullanılamıyor: Canlı TV için kod dönüştürme kapalı",
+        "noticeBody": "{{reason}} Canlı TV yalnızca orijinal hâliyle oynatılır; bir cihazın yalnızca kod dönüştürmeyle oynatabildiği kanallar orada oynatılmaz. Yalıtım olmadan kod dönüştürme yapılmaz.",
+        "reason": {
+          "landlock_missing": "Ana makinenin çekirdeği Landlock sunmuyor.",
+          "seccomp_missing": "Ana makinenin çekirdeği seccomp sunmuyor.",
+          "other": "FFmpeg yalıtımı bu sistemde kurulamıyor."
+        }
+      },
+      "setup": {
+        "title": "Canlı TV’yi kur",
+        "body": "Henüz kaynak yok. Canlı TV haneye şöyle gelir:",
+        "done": "tamam",
+        "steps": {
+          "source": "Kaynak ekle",
+          "channels": "Kanalları kontrol et",
+          "accounts": "Hesaplara izin ver"
+        }
+      },
+      "attention": {
+        "title": "İlgi gerektiriyor",
+        "none": "Her şey yolunda.",
+        "count_one": "{{count}} uyarı",
+        "count_other": "{{count}} uyarı",
+        "kind": {
+          "channel_disturbed": "{{channel}} kanalına şu zamandan beri erişilemiyor: {{time}}.",
+          "source_import_failed": "“{{source}}” içe aktarması başarısız oldu: {{reason}} Önceki liste etkin kalır.",
+          "source_access_check": "“{{source}}” kaynağı: erişimi kontrol edin. {{reason}}",
+          "source_host_mismatch": "“{{source}}” kaynağı, kökenlerinin dışındaki ana makineleri belirtiyor; oraya erişim bilgisi gönderilmez.",
+          "other": "Canlı TV şu zamandan beri bir şey bildiriyor: {{time}}."
+        },
+        "link": {
+          "diagnostics": "Tanılamayı aç",
+          "source": "Kaynağı görüntüle",
+          "edit": "Kaynağı düzenle"
+        },
+        "all": "Canlı TV’de tümü"
+      },
+      "overview": {
+        "title": "Canlı TV",
+        "intro": "Kaynakların, kanalların ve alımın durumu tek bakışta.",
+        "manageChannels": "Kanalları yönet",
+        "strip": {
+          "label": "Rakamlarla Canlı TV",
+          "state": "Durum",
+          "channels": "Kanallar",
+          "channelsValue": "{{active}} etkin",
+          "channelsNote": "toplam {{total}} · {{disturbed}} sorunlu",
+          "ingests": "Girişler",
+          "ingestsNote": "Kaynaklara bağlantılar",
+          "ofMax": "{{count}} / {{max}}",
+          "viewers": "İzleyiciler",
+          "transcodes_one": "{{number}} kod dönüştürme",
+          "transcodes_other": "{{number}} kod dönüştürme"
+        },
+        "state": {
+          "ready": "Hazır",
+          "limited": "Kısıtlı",
+          "limitedNote_one": "{{number}} kanal sorunlu",
+          "limitedNote_other": "{{number}} kanal sorunlu",
+          "noSource": "Kaynak yok"
+        },
+        "ingests": {
+          "title": "Etkin girişler",
+          "all": "Tüm girişler",
+          "failed": "İstek yeniden başarılı olana kadar girişler gösterilemez."
+        },
+        "resources": {
+          "title": "Kaynak kullanımı",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "Slouchcat’in RAM’i",
+          "ring": "Bellekteki başlatma ara bellekleri",
+          "ringOf": "{{used}} / {{budget}}",
+          "missing": "– (bu sistemde kullanılamıyor)"
+        }
+      },
+      "sources": {
+        "title": "Kaynaklar",
+        "intro": "Slouchcat’in kanalları oluşturduğu kanal listeleri ve yayınlar. Yönetim, adresleri yalnızca şema, ana makine ve bağlantı noktası olarak gösterir; erişim bilgilerini asla.",
+        "add": "Kaynak ekle",
+        "caption": "Canlı TV kaynakları",
+        "empty": "Henüz kaynak yok. Bir kanal listesi (M3U), bir Xtream erişimi veya tek bir yayın ekleyin.",
+        "columns": {
+          "name": "Ad",
+          "kind": "Tür",
+          "channels": "Kanallar",
+          "import": "Son yenileme",
+          "next": "Sonraki",
+          "actions": "İşlemler"
+        },
+        "kind": {
+          "m3u_url": "M3U URL’si",
+          "m3u_file": "M3U dosyası",
+          "xtream": "Xtream",
+          "single": "Tek yayın"
+        },
+        "channelsValue": "{{active}} etkin / {{total}}",
+        "byHand": "yalnızca elle",
+        "importState": {
+          "never": "hiç",
+          "running": "çalışıyor…",
+          "ok": "sorun yok",
+          "unchanged": "değişmedi",
+          "failed": "başarısız"
+        },
+        "progress": "çalışıyor… {{done}} / {{total}} kayıt",
+        "singleStream": "Tek bağlantı modu",
+        "accessCheck": "Erişimi kontrol et",
+        "refresh": "Şimdi yenile",
+        "refreshLabel": "{{name}} kaynağını şimdi yenile",
+        "refreshing": "“{{name}}” yenileniyor.",
+        "test": "Test et",
+        "testLabel": "{{name}} kaynağını test et",
+        "testOf": "Test: “{{name}}”",
+        "edit": "Düzenle",
+        "remove": "Kaldır",
+        "removed": "“{{name}}” kaldırıldı.",
+        "lastRuns": "Son içe aktarmalar",
+        "failedTitle": "“{{name}}” içe aktarması başarısız oldu: {{reason}}",
+        "failedBody": "Önceki liste etkin kalır.",
+        "removeTitle": "“{{name}}” kaynağı kaldırılsın mı?",
+        "removeBody_one": "Bu kaynaktan {{count}} kanal geliyor; bunlardan {{orphans}} tanesinin başka kaynağı yok.",
+        "removeBody_other": "Bu kaynaktan {{count}} kanal geliyor; bunlardan {{orphans}} tanesinin başka kaynağı yok.",
+        "orphans": {
+          "label_one": "Başka kaynağı olmayan kanala ne olsun?",
+          "label_other": "Başka kaynağı olmayan {{count}} kanala ne olsun?",
+          "keep": "Kaynaksız ve gizli olarak tut",
+          "delete": "Sil"
+        },
+        "removeRunning_one": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Oynatma 5 saniye içinde sona erer.",
+        "removeRunning_other": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Oynatmalar 5 saniye içinde sona erer.",
+        "removeKept": "Tutulan kanallarda favoriler ve atamalar korunur.",
+        "viewersChanged_one": "Şimdi bu kaynak üzerinden {{count}} izleyici izliyor. Kontrol edip yeniden onaylayın.",
+        "viewersChanged_other": "Şimdi bu kaynak üzerinden {{count}} izleyici izliyor. Kontrol edip yeniden onaylayın.",
+        "details": {
+          "site": "Adres",
+          "file": "yüklenen dosya",
+          "access": "Erişim bilgileri",
+          "newChannels": "Yeni kanalları hemen sun",
+          "groups": "Gruplar",
+          "missing": "Kaybolan kanallar",
+          "origins": "Diğer kökenler",
+          "hostMismatch": "Liste, kökenlerin dışındaki ana makineleri belirtiyor; oraya erişim bilgisi ve üst bilgi gönderilmez.",
+          "runs": "Son içe aktarmalar",
+          "noRuns": "Henüz içe aktarma yok."
+        }
+      },
+      "test": {
+        "failed": "Test başarısız",
+        "line": "(satır {{line}})",
+        "manifest": "Tek yayın olarak eklensin mi?",
+        "playlist": "Kanal listesi tanındı",
+        "xtream": "Erişim sorunsuz",
+        "stream": "Yayın tanındı",
+        "entries": "Kayıtlar",
+        "groups": "Gruplar",
+        "withLogo": "logolu",
+        "liveChannels": "Canlı kanallar",
+        "categories": "Kategoriler",
+        "reachable": "Erişilebilir",
+        "yes": "evet",
+        "response": "Yanıt süresi",
+        "firstFrame": "İlk görüntü süresi",
+        "seconds": "{{value}} sn",
+        "noAudio": "Ses algılanmadı"
+      },
+      "form": {
+        "newTitle": "Kaynak ekle",
+        "newIntro": "Adım adım: türü seçin, erişimi girin, test edin, önizlemeyi kontrol edin, ayarlayın, alın.",
+        "editTitle": "Kaynağı değiştir",
+        "editIntro": "Ekleme sırasındaki bilgilerin aynısı. Kayıtlı adresler ve erişim bilgilerinin üzerine yazılabilir, ancak asla okunamaz.",
+        "back": "Kaynaklar",
+        "stepsLabel": "Adımlar",
+        "stepOf": "Adım {{position}} / {{count}} · {{title}}",
+        "steps": {
+          "kind": "Tür",
+          "address": "Adres ve erişim",
+          "test": "Test",
+          "preview": "Önizleme",
+          "settings": "Ayarlar",
+          "apply": "Al"
+        },
+        "next": "İleri",
+        "previous": "Geri",
+        "name": "Ad",
+        "nameHelp": "Örneğin “Kablo sağlayıcı”.",
+        "kind": {
+          "label": "Kaynak türü",
+          "option": {
+            "m3u_url": "Adres olarak kanal listesi (M3U/M3U8 URL’si)",
+            "m3u_file": "Dosya olarak kanal listesi (M3U/M3U8)",
+            "xtream": "Xtream Codes erişimi",
+            "single": "Tek yayın"
+          },
+          "help": {
+            "m3u_url": "Sağlayıcı size bir kanal listesinin adresini verir.",
+            "m3u_file": "Kanalları içeren bir dosyanız var.",
+            "xtream": "Sağlayıcı size bir sunucu, kullanıcı adı ve şifre verir. Yalnızca Canlı TV alınır, film ve diziler alınmaz.",
+            "single": "Bir kanal için bir adres: MPEG-TS veya HLS ile HTTP(S)."
+          }
+        },
+        "address": {
+          "url": "Adres",
+          "urlHelp": "Yalnızca kaydedilir, bir daha gösterilmez; ardından yönetim şemayı, ana makineyi ve bağlantı noktasını gösterir.",
+          "server": "Sunucu",
+          "serverHelp": "Sağlayıcının http(s)://host:port adresi; ardından yalnızca şema, ana makine ve bağlantı noktası.",
+          "stored": "Adres kaydedildi",
+          "replace": "Yeni adres gir"
+        },
+        "file": {
+          "label": "Dosya",
+          "none": "Henüz dosya yok.",
+          "stored": "Kaynağın yüklenmiş bir dosyası var.",
+          "uploaded": "{{name}} ({{size}}) yüklendi",
+          "pick": "Dosya seç",
+          "replace": "Değiştir",
+          "help": ".m3u veya .m3u8, en fazla 200 MiB.",
+          "tooLarge": "Dosya 200 MiB’tan büyük.",
+          "missing": "Önce bir dosya seçin."
+        },
+        "access": {
+          "label": "Kullanıcı adı ve şifre",
+          "username": "Kullanıcı adı",
+          "password": "Şifre",
+          "optional": "Yalnızca giriş gerektiren bir adres için.",
+          "change": "Değiştir",
+          "remove": "Kaldır",
+          "removing": "kaydederken kaldırılır",
+          "keep": "Tut"
+        },
+        "headers": {
+          "label": "Üst bilgiler",
+          "none": "Üst bilgi yok.",
+          "name": "Üst bilgi adı",
+          "nameInvalid": "Yalnızca harf, rakam ve kısa çizgi, en fazla 64 karakter.",
+          "value": "Değer",
+          "newValue": "{{name}} için yeni değer",
+          "replace": "Değerin üzerine yaz",
+          "replaceLabel": "{{name}} değerinin üzerine yaz",
+          "remove": "Kaldır",
+          "removeLabel": "{{name}} üst bilgisini kaldır",
+          "unnamed": "adsız",
+          "add": "Üst bilgi ekle"
+        },
+        "userAgent": {
+          "label": "User-Agent",
+          "default": "Slouchcat varsayılanı",
+          "own": "Özel User-Agent",
+          "value": "Özel User-Agent",
+          "help": "Üst bilgi gibi yalnızca yazılabilir; boş bırakılırsa kayıtlı değer korunur."
+        },
+        "origins": {
+          "label": "Kökenler",
+          "help": "Varsayılan olarak erişim bilgileri ve üst bilgiler yalnızca girilen adresin kökenine gider. Diğer kökenleri tek tek eklersiniz; bir https kaynağının gizli bilgileri asla bir http kökenine gitmez.",
+          "none": "Yalnızca adresin kökeni.",
+          "new": "Diğer köken",
+          "newHelp": "Şema, ana makine ve bağlantı noktası, örneğin https://cdn.example.net:443",
+          "add": "Köken ekle",
+          "remove": "Kaldır",
+          "removeLabel": "{{origin}} kökenini kaldır",
+          "invalid": "Yalnızca şema, ana makine ve bağlantı noktası (http veya https), yol ve kullanıcı olmadan."
+        },
+        "takeover": {
+          "newChannels": "Yeni kanalları hemen sun",
+          "newChannelsHelp": "Kapalı: yeni kanallar kanal listesine devre dışı olarak gelir, “Yeni” filtresiyle.",
+          "groups": "Kaynağın gruplarını al",
+          "numbers": "Kaynağın kanal numaralarını al",
+          "numbersHelp": "Yalnızca yeni kanallar için geçerlidir; kendi numaralarınız korunur.",
+          "refresh": "Kaynak elle yenilenir (“Şimdi yenile”)."
+        },
+        "test": {
+          "help": "Slouchcat adresi bir kez getirir ve bu sırada hiçbir kanalı değiştirmez.",
+          "fix": "“Geri” ile adrese dönüp tekrar deneyin.",
+          "asSingle": "Tek yayın olarak ekle",
+          "first": "Önce kaynağı test edin."
+        },
+        "single": {
+          "label": "Yayın nereye ait?",
+          "new": "Yeni kanal oluştur",
+          "add": "Mevcut bir kanala yedek kaynak olarak ekle",
+          "name": "Kanalın adı",
+          "number": "Numara",
+          "search": "Kanal ara",
+          "channel": "Kanal",
+          "pick": "Kanal seç"
+        },
+        "apply": {
+          "action": "Kaynağı kaydet ve kanalları al",
+          "excluded": "Alınmayan kayıtlar"
+        },
+        "panels": {
+          "general": "Genel",
+          "address": "Adres ve erişim",
+          "headers": "Üst bilgiler ve User-Agent",
+          "origins": "Kökenler",
+          "takeover": "Alma"
+        },
+        "summary": {
+          "access": "kullanıcı ve şifre ayarlandı",
+          "noAccess": "giriş olmadan",
+          "headers_one": "{{count}} üst bilgi ayarlandı ({{names}})",
+          "headers_other": "{{count}} üst bilgi ayarlandı ({{names}})",
+          "origins_one": "{{number}} diğer köken",
+          "origins_other": "{{number}} diğer köken",
+          "takeover": "yeni kanallar {{newChannels}} · gruplar {{groups}} · numaralar {{numbers}}"
+        },
+        "saved": "“{{name}}” kaydedildi.",
+        "confirmTitle": "Bu kaynağın alımı yeniden kurulsun mu?",
+        "confirmBody_one": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Değişiklikle oynatma 5 saniye içinde sona erer ve yeniden bağlanır.",
+        "confirmBody_other": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Değişiklikle oynatmalar 5 saniye içinde sona erer ve yeniden bağlanır.",
+        "confirmAction": "Değiştir",
+        "remove": "Kaynağı kaldır"
+      },
+      "import": {
+        "title": "İçe aktarma",
+        "heading": "“{{name}}” içe aktarması · {{time}}",
+        "intro": "Bir içe aktarmanın neyi değiştirdiği veya değiştireceği.",
+        "back": "Kaynağa dön",
+        "strip": "İçe aktarma özeti",
+        "groups": "Türe göre kayıtlar",
+        "group": {
+          "new": "Yeni",
+          "changed": "Değişen",
+          "missing": "Kaybolan",
+          "duplicate": "Olası kopyalar",
+          "faulty": "Hatalı kayıtlar",
+          "unchanged": "Değişmeyen"
+        },
+        "keptAlways": "Her zaman korunur: kendi adlarınız, kendi logolarınız, gruplar, kanal numaraları, izleyicilerin favorileri ve atamalar.",
+        "missingNote": "Kaybolan kanallar izleyicilerden gizlenir; bilgileri kayıtlı kalır.",
+        "emptyGroup": "Bu türde kayıt yok.",
+        "firstOnly": "{{total}} kaydın ilk {{shown}} tanesi.",
+        "line": "Satır {{line}}",
+        "take": "Al",
+        "takeLabel": "{{name}} kanalını al",
+        "channelId": "Kanal #{{id}}",
+        "columns": {
+          "name": "Listedeki ad",
+          "line": "Satır",
+          "reason": "Neden",
+          "changes": "Ne değişti",
+          "kept": "Ne kalıyor",
+          "favorites": "Favoriler",
+          "duplicateOf": "Tahmin edilen kanal",
+          "actions": "İşlemler"
+        },
+        "change": {
+          "name_changed": "Kaynaktaki ad değişti",
+          "url_changed": "Adres değişti",
+          "logo_changed": "Kaynağın logosu değişti",
+          "group_changed": "Grup değişti",
+          "number_changed": "Numara değişti",
+          "identity_conflict": "Kimlik belirsiz"
+        },
+        "kept": {
+          "own_name": "Verdiğiniz ad kalır",
+          "own_logo": "Logonuz kalır",
+          "own_number": "Verdiğiniz numara kalır"
+        },
+        "outcome": {
+          "running": "çalışıyor",
+          "ok": "sorun yok",
+          "unchanged": "değişmedi",
+          "failed": "başarısız",
+          "preview": "önizleme"
+        },
+        "countsLine": "{{new}} yeni · {{changed}} değişen · {{missing}} kaybolan",
+        "failedTitle": "Liste okunamadı: {{reason}}",
+        "failedBody_one": "Önceki kanal değişmeden kalır.",
+        "failedBody_other": "Önceki {{count}} kanal değişmeden kalır.",
+        "retry": "Şimdi tekrar dene",
+        "delete": "Kanalı sil…",
+        "deleteLabel": "{{name}} kanalını sil",
+        "deleteTitle": "“{{name}}” kanalı silinsin mi?",
+        "deleteBody_one": "{{count}} profilde favori olarak kayıtlı; favori kaybolur.",
+        "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
+        "deleted": "“{{name}}” silindi."
+      },
+      "channels": {
+        "title": "Kanallar",
+        "intro": "Tüm kaynakların tüm kanalları. Ada tıklayınca kanal düzenleme için açılır.",
+        "add": "Kanal ekle",
+        "strip": "Rakamlarla kanallar",
+        "counts": {
+          "active": "Etkin",
+          "activeValue": "{{active}} / {{total}}"
+        },
+        "search": "Kanal ara",
+        "searchPlaceholder": "Ad, numara veya kaynaktaki ad",
+        "filters": {
+          "status": "Durum",
+          "source": "Kaynak",
+          "category": "Kategori",
+          "sort": "Sırala",
+          "all": "Tümü",
+          "allSources": "Tüm kaynaklar",
+          "allCategories": "Tüm kategoriler"
+        },
+        "sort": {
+          "number": "Numara",
+          "name": "Ad",
+          "status": "Durum"
+        },
+        "activeFilters": "Etkin filtreler",
+        "resetFilters": "Tüm filtreleri kaldır",
+        "removeFilter": "{{filter}} filtresini kaldır",
+        "caption": "Canlı TV kanalları",
+        "count_one": "{{number}} kanal",
+        "count_other": "{{number}} kanal",
+        "empty": "Henüz kanal yok. Önce bir kaynak ekleyin.",
+        "noMatch": "Eşleşen kanal yok.",
+        "columns": {
+          "number": "No.",
+          "name": "Kanal",
+          "place": "Ülke · dil",
+          "category": "Kategori",
+          "sources": "Kaynaklar",
+          "status": "Durum",
+          "enabled": "Etkin"
+        },
+        "inSource": "Kaynak: {{name}}",
+        "sourcesValue_one": "{{number}} (etkin: {{name}})",
+        "sourcesValue_other": "{{number}} (etkin: {{name}})",
+        "status": {
+          "available": "Mevcut",
+          "disturbed": "Sorunlu",
+          "missing": "Kaybolan",
+          "no_source": "Kaynaksız",
+          "inactive": "Devre dışı",
+          "new": "Yeni"
+        },
+        "statusSince": {
+          "disturbed": "Şu zamandan beri sorunlu: {{time}}",
+          "missing": "Şu zamandan beri kayıp: {{time}}"
+        },
+        "enabledLabel": "{{name}} etkin",
+        "enabled": "“{{name}}” izleyiciler için yeniden görünür.",
+        "disabled": "“{{name}}” tüm yeni izlemeler için gizlendi.",
+        "ended_one": "“{{name}}” gizlendi; {{count}} oynatma sona erdi.",
+        "ended_other": "“{{name}}” gizlendi; {{count}} oynatma sona erdi.",
+        "disableTitle": "{{name}} gizlensin mi?",
+        "disableBody_one": "{{count}} izleyici en fazla 12 saat izlemeye devam eder. Gizlemek bir güvenlik önlemi değildir.",
+        "disableBody_other": "{{count}} izleyici en fazla 12 saat izlemeye devam eder. Gizlemek bir güvenlik önlemi değildir.",
+        "disable": "Gizle",
+        "disableAndEnd": "Gizle ve hemen sonlandır"
+      },
+      "editor": {
+        "close": "Kanalı kapat",
+        "number": "No. {{number}}",
+        "enabled": "Etkin",
+        "disabledSince": "Şu zamandan beri gizli: {{time}}; süren oynatmalar en geç 12 saat sonra sona erer.",
+        "panels": {
+          "general": "Genel",
+          "logo": "Logo",
+          "groups": "Gruplar",
+          "streams": "Kaynaklar",
+          "technical": "Teknik",
+          "availability": "Erişilebilirlik",
+          "usage": "Kullanım"
+        },
+        "name": "Ad",
+        "resetName": "Kaynaktaki ada dön",
+        "numberLabel": "Numara",
+        "country": "Ülke",
+        "countryHelp": "İki harf, örneğin TR",
+        "language": "Dil",
+        "languageHelp": "Dil kodu, örneğin tr",
+        "category": "Kategori",
+        "noCategory": "Yok",
+        "logo": "Logo",
+        "logoSource": "kaynaktan",
+        "logoOwn": "özel adres",
+        "logoUrl": "Özel adres",
+        "logoUrlField": "Logonun adresi",
+        "logoUrlHelp": "Yalnızca herkese açık adresler; görseli sunucu getirir.",
+        "logoAfterSave": "Özel adres kaydettikten sonra görünür.",
+        "noGroups": "Grup yok",
+        "groupsHelp": "Gruplar kaynaklardan gelir; özel gruplar daha sonra eklenecek.",
+        "streamsSummary_one": "{{number}} kaynak, etkin: {{name}}",
+        "streamsSummary_other": "{{number}} kaynak, etkin: {{name}}",
+        "streamsHelp": "İlk kaynak çalışmazsa Slouchcat bir sonraki açılışta sıradakini kullanır.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "henüz denetlenmedi",
+          "ok": "sorun yok",
+          "failing": "çalışmıyor",
+          "drm": "kopya korumalı",
+          "encrypted": "şifreli",
+          "local_not_allowed": "ev ağındaki hedefe izin verilmiyor",
+          "unsupported": "desteklenmiyor"
+        },
+        "testLabel": "{{name}} kaynağını test et",
+        "up": "Yukarı taşı",
+        "upLabel": "{{name}} öğesini yukarı taşı",
+        "down": "Aşağı taşı",
+        "downLabel": "{{name}} öğesini aşağı taşı",
+        "notMeasured": "henüz ölçülmedi",
+        "noAudio": "Kanalda ses yok",
+        "noVideo": "Kanalda görüntü yok",
+        "availabilitySummary_one": "{{state}}, 7 günde {{count}} kesinti",
+        "availabilitySummary_other": "{{state}}, 7 günde {{count}} kesinti",
+        "openDiagnostics": "Tanılamayı aç",
+        "favorites_one": "{{number}} favori",
+        "favorites_other": "{{number}} favori",
+        "save": "Kaydet",
+        "saved": "“{{name}}” kaydedildi.",
+        "endNow": "Hemen sonlandır…",
+        "endNowTitle": "{{name}} kanalında süren her şey hemen sonlandırılsın mı?",
+        "endNowBody_one": "{{count}} izleyici “Kanal kullanılamıyor” mesajını görür. Kanal bu sırada gizlenir.",
+        "endNowBody_other": "{{count}} izleyici “Kanal kullanılamıyor” mesajını görür. Kanal bu sırada gizlenir.",
+        "endNowAction": "Hemen sonlandır",
+        "delete": "Kanalı sil",
+        "deleteTitle": "“{{name}}” kanalı silinsin mi?",
+        "deleteBody_one": "{{count}} profilde favori olarak kayıtlı; favori kaybolur.",
+        "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
+        "deleted": "“{{name}}” silindi."
+      },
+      "streams": {
+        "title": "Etkin yayınlar",
+        "intro": "Slouchcat’in şu anda aldığı her kanal; kaynak, izleyiciler ve teknik bilgilerle. Cihaz başına tek tek oynatmalar Kullanıcılar ve cihazlar › Yayınlar altında yer alır.",
+        "strip": "Rakamlarla alım",
+        "transcodes": "Kod dönüştürmeler",
+        "incoming": "Gelen bant genişliği",
+        "incomingNote": "kaynaklardan",
+        "filter": "Duruma göre filtrele",
+        "all": "Tümü",
+        "caption": "Çalışan girişler",
+        "empty": "Slouchcat şu anda hiçbir kanal almıyor.",
+        "noneOfState": "Şu anda bu durumda giriş yok.",
+        "columns": {
+          "channel": "Kanal",
+          "source": "Etkin kaynak",
+          "state": "Alım",
+          "reason": "Neden",
+          "runtime": "Çalışma süresi",
+          "viewers": "İzleyiciler",
+          "bitrate": "Bit hızı",
+          "actions": "İşlemler"
+        },
+        "mainSource": "{{name}} (ana kaynak)",
+        "fallbackSource": "Yedek kaynak {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Bağlanıyor",
+          "running": "Çalışıyor",
+          "reconnecting": "Bekliyor",
+          "disturbed": "Sorunlu",
+          "grace": "Bekleme süresi"
+        },
+        "attempt": "Deneme {{n}} / {{of}}",
+        "reason": {
+          "viewer": "İzleyici"
+        },
+        "viewers_one": "{{count}} izleyici",
+        "viewers_other": "{{count}} izleyici",
+        "reconnect": "Yeniden bağlan",
+        "reconnectLabel": "{{name}} için yeniden bağlan",
+        "reconnecting": "{{name}} yeniden bağlanıyor.",
+        "stop": "Sonlandır",
+        "stopLabel": "{{name}} alımını sonlandır",
+        "stopTitle": "{{name}} alımı sonlandırılsın mı?",
+        "stopBody_one": "{{count}} izleyicinin oynatması kesilir.",
+        "stopBody_other": "{{count}} izleyicinin oynatması kesilir.",
+        "stopped": "{{name}} alımı sonlandırıldı.",
+        "site": "Kaynağın adresi",
+        "transcoding": "Kod dönüştürme",
+        "direct_one": "{{count}} doğrudan",
+        "direct_other": "{{count}} doğrudan",
+        "transcoded_one": "{{count}} dönüştürülmüş",
+        "transcoded_other": "{{count}} dönüştürülmüş",
+        "ring": "Başlatma ara belleği",
+        "viewersTitle": "İzleyiciler",
+        "noViewers": "Şu anda kimse izlemiyor.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "doğrudan",
+          "audio_transcode": "ses dönüştürülmüş",
+          "video_transcode": "dönüştürülmüş"
+        }
+      },
+      "diagnostics": {
+        "title": "İzleme ve tanılama",
+        "intro": "Erişilemeyen kanallar, hatalı yayınlar, yeniden bağlanmalar ve günlük. Metinler erişim bilgisi içermez, adresler yalnızca ana makine olarak gösterilir.",
+        "strip": "Rakamlarla izleme",
+        "now": "Şu anda sorunlu",
+        "nothingNow": "Şu anda sorunlu kanal yok.",
+        "days7": "Son 7 gün",
+        "days7Summary": "{{outages}} kesinti · {{reconnects}} yeniden bağlanma",
+        "outagesValue_one": "{{number}} kesinti",
+        "outagesValue_other": "{{number}} kesinti",
+        "reconnectsValue_one": "{{number}} yeniden bağlanma",
+        "reconnectsValue_other": "{{number}} yeniden bağlanma",
+        "alert": "Uyarı",
+        "alertValue_one": "{{count}} dakika sonra",
+        "alertValue_other": "{{count}} dakika sonra",
+        "alertUsedOnly": "yalnızca kullanılan kanallar için",
+        "columns": {
+          "channel": "Kanal",
+          "state": "Durum",
+          "message": "Mesaj",
+          "actions": "İşlemler"
+        },
+        "kind": {
+          "unreachable": "Erişilemiyor",
+          "no_audio": "Ses yok",
+          "reconnecting": "Yeniden bağlanma"
+        },
+        "since": "{{time}} itibarıyla",
+        "next": "sonraki deneme: {{time}}",
+        "check": "Denetle",
+        "edit": "Kanalı düzenle",
+        "sources": "Kaynaklar",
+        "accessCheck": "Erişimi kontrol et",
+        "accessCheckUntil": "Erişimi kontrol et · sonraki deneme: {{time}}",
+        "patternA": "Kaynak ek bir bağlantıyı reddediyor (A örüntüsü) · önleyici alım şu zamana kadar duruyor: {{time}}",
+        "patternB": "Kaynak eski bağlantıyı kesti (B örüntüsü) · önleyici alım şu zamana kadar duruyor: {{time}}",
+        "restingRule": "Önleyici alımın durma süreleri: 30 dakika, ikinci kez 6 saat, sonra 24 saat. Bu bir çalışma zamanı davranışıdır, kaynak başına bir ayar değildir; yeniden başlatmada unutulur.",
+        "heat": "Saat başına kesintiler",
+        "perChannel": "Kanal başına",
+        "outages": "Kesintiler",
+        "reconnects": "Yeniden bağlanmalar",
+        "lastError": "Son hata",
+        "log": {
+          "title": "Günlük",
+          "kind": "Tür",
+          "allKinds": "Tümü",
+          "at": "Zaman",
+          "event": "Olay",
+          "empty": "Kayıt yok.",
+          "more": "Daha fazla yükle"
+        },
+        "rules": {
+          "title": "İzleme kuralları",
+          "summary_one": "{{count}} dk sonra uyarı · az denetim",
+          "summary_other": "{{count}} dk sonra uyarı · az denetim",
+          "reconnect": {
+            "label": "Yeniden bağlanma",
+            "value": "sabit sıra 1, 2, 5, 10, 20 saniye, ardından “sorunlu”; ayarlanamaz"
+          },
+          "stall": {
+            "label": "Takılma",
+            "value": "10 saniye veri yok; HLS’te, daha uzunsa hedef sürenin bir buçuk katı"
+          },
+          "start": {
+            "label": "Başlatma süreleri",
+            "value": "ilk bayta kadar deneme başına 15 sn; “çalışıyor” durumuna kadar 15–45 sn"
+          },
+          "notify": {
+            "label": "Yöneticiyi bilgilendir",
+            "value_one": "kullanılan bir kanal {{count}} dakikadan uzun süre sorunluysa; kaynak ve saat başına bir kez",
+            "value_other": "kullanılan bir kanal {{count}} dakikadan uzun süre sorunluysa; kaynak ve saat başına bir kez"
+          },
+          "checks": {
+            "label": "Duran kanalların denetimi",
+            "value": "yalnızca herhangi bir profilin favori kanalları; aynı anda tek denetim, o anda alım yapılan bir kaynakta asla"
+          },
+          "noRoundRobin": "10.000 kanallık bir liste sırayla denetlenmez."
+        },
+        "channelTitle": "Tanılama: {{name}}",
+        "checkNow": "Şimdi denetle",
+        "checkHelp": "Her kaynağa sırayla bir kez bağlanır ve yayın çalışana kadar, en fazla başlatma süreleri boyunca okur.",
+        "copy": "Teknik bilgileri kopyala",
+        "copied": "Teknik bilgiler kopyalandı.",
+        "copyFailed": "Kopyalanamadı."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "alım başladı",
+          "ingest_ended": "alım sona erdi",
+          "reconnect": "yeniden bağlanma",
+          "disturbed": "sorunlu",
+          "recovered": "yeniden mevcut",
+          "precaution_resting": "önleyici alım duruyor",
+          "single_stream": "tek bağlantı modu",
+          "access_check": "erişimi kontrol et",
+          "import_done": "içe aktarma bitti",
+          "import_failed": "içe aktarma başarısız"
+        }
+      }
+    },
     "editor": {
       "close": "Kapat",
       "openAdmin": "Yönetimde aç",
@@ -3352,6 +4123,7 @@
         "audiobook": "Sesli kitaplar",
         "podcast": "Podcast’ler",
         "radio": "Radyo",
+        "live": "Canlı TV",
         "unknown": "Sayı bilinmiyor"
       },
       "kinds": {
@@ -3360,7 +4132,8 @@
         "extra": "Ekstra",
         "audiobook": "Sesli kitap",
         "podcast": "Podcast",
-        "radio": "Radyo"
+        "radio": "Radyo",
+        "live": "Canlı TV"
       },
       "partial": {
         "streams": "İstek yeniden başarılı olana kadar oynatmalar listede eksik kalır.",
@@ -3444,7 +4217,8 @@
         "stopBody": "“{{station}}” oynatması cihazda birkaç saniye içinde durur.",
         "stopConfirm": "Radyoyu durdur",
         "stopped": "{{profile}} radyosu durduruldu."
-      }
+      },
+      "live": "Canlı"
     },
     "podcasts": {
       "title": "Podcast’ler",
@@ -3900,17 +4674,21 @@
       "kind": {
         "library": "Kitaplık",
         "radio": "Radyo",
+        "livetv": "Canlı TV",
         "collections": "Koleksiyonlar",
         "picks": "Öneriler"
       },
       "name": {
         "radio": "Radyo",
+        "livetv": "Canlı TV",
         "collections": "Koleksiyonlar",
         "picks": "Kullanıcı önerileri"
       },
       "content": {
         "stations_one": "{{number}} istasyon",
         "stations_other": "{{number}} istasyon",
+        "channels_one": "{{number}} kanal",
+        "channels_other": "{{number}} kanal",
         "collections_one": "{{number}} koleksiyon",
         "collections_other": "{{number}} koleksiyon",
         "titles_one": "{{number}} içerik",
@@ -4215,6 +4993,7 @@
       "overview": "Genel bakış",
       "areas": {
         "media": "Medya",
+        "livetv": "Canlı TV",
         "people": "Kullanıcılar ve cihazlar",
         "home": "Ana Sayfa",
         "automation": "Otomasyon",
@@ -4246,6 +5025,8 @@
         "jobsFailed_other": "{{name}}, {{formatted}} başarısız",
         "silent_one": "{{name}}, {{formatted}} webhook sessiz",
         "silent_other": "{{name}}, {{formatted}} webhook sessiz",
+        "liveDisturbed_one": "{{name}}, {{formatted}} kanal sorunlu",
+        "liveDisturbed_other": "{{name}}, {{formatted}} kanal sorunlu",
         "integrations": "{{name}}, {{total}} içinden {{configured}} kurulu",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4310,6 +5091,21 @@
       },
       "audiobookSources": {
         "title": "Sesli kitaplar: kaynaklar"
+      },
+      "liveOverview": {
+        "title": "Genel bakış"
+      },
+      "liveSources": {
+        "title": "Kaynaklar"
+      },
+      "liveChannels": {
+        "title": "Kanallar"
+      },
+      "liveStreams": {
+        "title": "Yayınlar"
+      },
+      "liveDiagnostics": {
+        "title": "Tanılama"
       },
       "server": {
         "title": "Sunucu"
@@ -4614,7 +5410,11 @@
         "tagsFailed_other": "{{count}} etiket ayarlanamadı",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Eksik etiketleri görüntüle"
-      }
+      },
+      "liveSetup": "Kaynak ekleyin, kanalları kontrol edin, hesaplara izin verin",
+      "liveOpen": "Canlı TV’yi aç",
+      "liveMore_one": "Canlı TV’de {{count}} uyarı daha",
+      "liveMore_other": "Canlı TV’de {{count}} uyarı daha"
     },
     "integrations": {
       "title": "Entegrasyonlar",
@@ -5305,6 +6105,14 @@
         "limitFixed": "Sınır: {{limit}}. Yöneticilerde burada değiştirilemez.",
         "savedOn": "{{email}} artık içerik isteyebilir.",
         "savedOff": "{{email}} artık içerik isteyemez."
+      },
+      "live": {
+        "title": "Canlı TV",
+        "switch": "Canlı TV",
+        "chip": "Canlı TV",
+        "help": "Hesap Canlı TV’yi kullanabilir. Profilleri için ana profil karar verir.",
+        "revoke": "Profillerin süren Canlı TV oynatmaları kaydederken sona erer.",
+        "noAgeCheck": "Canlı TV’de yaş denetimi yoktur. Ana profil izin verirse yaş sınırı olan profiller tüm kanalları görür."
       }
     },
     "backup": {
@@ -5387,6 +6195,12 @@
         "title": "Sunucu yeniden başlıyor",
         "body": "Yedek ({{version}} sürümü) denetlenir ve başlangıçta devreye girer. Sunucu yeniden yanıt verir vermez giriş ekranı açılır.",
         "noSecrets": "Yedek kimlik bilgisi içermiyor: ardından anahtarları, e-posta sunucusunu ve Telegram botunu entegrasyonlar altında yeniden girin."
+      },
+      "live": {
+        "title": "Yedekte Canlı TV",
+        "summary": "Kaynaklar ve kanallar, ara bellek yok",
+        "holds": "Kayıtlar ve ara bellekler yedeğe dahil değildir. Kaynaklar, kanallar, atamalar ve planlamalar yedeklenir.",
+        "secrets": "Gizli bilgiler olmadan alınan bir yedek, kaynakların erişim bilgilerini boşaltır. Geri yüklemeden sonra kaynakların erişimini yeniden girmeniz gerekir."
       }
     },
     "restart": {
@@ -5621,7 +6435,8 @@
         "library": "Kitaplık",
         "metadata": "Meta veri",
         "delivery": "Teslimat",
-        "system": "Sistem"
+        "system": "Sistem",
+        "livetv": "Canlı TV"
       },
       "card": {
         "queued": "Bekleyen",
@@ -6055,6 +6870,16 @@
           "name": "Kitaplığı sil",
           "description": "Bir kitaplığı içerikleri ve üzerindeki her şeyle birlikte siler, hiçbir dosyayı asla silmez; önce veritabanını yedekler.",
           "trigger": "Yönetimde “Kitaplığı sil…”; çalışma başarısız olursa kitaplık geri gelir"
+        },
+        "livetv_sources_refresh": {
+          "name": "Kanal listesini yenile",
+          "description": "Bir kaynağın kanal listesini yeniden okur ve kanallarını eşleştirir; kendi adlarınız, logolarınız, numaralarınız ve favoriler korunur.",
+          "trigger": "“Şimdi yenile” ve kaynak ekleme"
+        },
+        "livetv_logo_fetch": {
+          "name": "Kanal logolarını getir",
+          "description": "Kanalların logolarını sunucu üzerinden, hızı sınırlanarak getirir ve saklar.",
+          "trigger": "yeni veya değişen logolar içeren bir içe aktarma"
         }
       },
       "tabs": {
@@ -6088,6 +6913,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Güncelleme duraklatıldı",
+      "livetvPause": "Duraklatma içe aktarmaları ve denetimleri durdurur, alımı asla.",
       "filter": {
         "label": "Görev türlerini duruma göre filtrele",
         "all": "Tümü",

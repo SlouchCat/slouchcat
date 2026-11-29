@@ -2415,6 +2415,777 @@
         "limit": "Utkastet har nått maxgränsen på {{max}} steg. Tillämpa eller kasta det innan du ändrar mer."
       }
     },
+    "live": {
+      "on": "på",
+      "off": "av",
+      "secret": {
+        "set": "angiven",
+        "notSet": "inte angiven"
+      },
+      "responsibility": {
+        "title": "Ansvar för källor",
+        "summary": "Användningsrätt · ingen räkning av anslutningar",
+        "v1": "Du ansvarar för att du får använda källorna du anger och dela dem i ditt hushåll. Slouchcat kontrollerar inga användningsrättigheter.",
+        "v2": "Slouchcat räknar inga anslutningar per leverantör och känner inte till några abonnemang. Hur många samtidiga anslutningar din leverantör tillåter får du själv hålla koll på. Varje kanal som någon tittar på tar en anslutning; flera tittare på samma kanal delar på den.",
+        "v5": "Slouchcat spelar inte upp kopieringsskyddade strömmar och kringgår inget skydd.",
+        "v6": "Från Xtream-åtkomster hämtar Slouchcat bara live-tv. Leverantörens filmer och serier hämtas inte."
+      },
+      "errors": {
+        "importRunning": "En import av den här källan pågår. Försök igen när den är klar.",
+        "tooFast": "För många förfrågningar på kort tid. Vänta en stund och försök igen.",
+        "changed": "Under tiden går något annat via den här källan eller kanalen. Kontrollera antalet och bekräfta igen.",
+        "hasSource": "Kanalen har fortfarande en källa. Bara kanaler utan källa eller försvunna kanaler kan tas bort.",
+        "active": "Kanalen är aktiverad. Stäng av den först.",
+        "conflict": "Det går inte i nuvarande läge."
+      },
+      "code": {
+        "unknown": "Fel ({{code}})",
+        "not_a_playlist": "Svaret är ingen kanallista.",
+        "hls_manifest_not_list": "Det här är ingen kanalkatalog utan en enskild ström (HLS-manifest).",
+        "too_large": "Listan är för stor.",
+        "line_too_long": "En rad är längre än 64 KiB.",
+        "too_many_entries": "Listan har för många poster.",
+        "truncated": "Listan är ofullständig (avbruten).",
+        "list_incomplete": "Listan är påfallande ofullständig.",
+        "unreachable": "Servern kan inte nås.",
+        "timeout": "Servern kan inte nås (tidsgränsen överskreds).",
+        "auth_rejected": "Inloggningen nekades (fel användarnamn eller lösenord).",
+        "local_not_allowed": "Mål i hemnätverket är inte tillåtet.",
+        "unsupported_scheme": "Protokollet stöds inte.",
+        "redirect_downgrade": "Omdirigering från https till http nekades.",
+        "too_many_redirects": "För många omdirigeringar.",
+        "http_status": "Servern svarade med ett fel.",
+        "invalid_response": "Serverns svar är ogiltigt.",
+        "too_deep": "Listan hänvisar för djupt till fler listor.",
+        "access_missing": "Ange åtkomsten igen: de sparade inloggningsuppgifterna saknas (till exempel efter en säkerhetskopia utan hemligheter).",
+        "interrupted": "Importen avbröts.",
+        "file_missing": "Den uppladdade filen finns inte längre. Ladda upp den igen.",
+        "drm": "Kopieringsskyddad ström (DRM).",
+        "url_missing": "Adress saknas.",
+        "bad_url": "Ogiltig adress.",
+        "name_missing": "Namn saknas."
+      },
+      "duration": {
+        "days": "{{days}} d {{hours}} tim",
+        "hours": "{{hours}} tim {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "category": {
+        "general": "Allmänt",
+        "news": "Nyheter",
+        "sports": "Sport",
+        "movies_series": "Filmer och serier",
+        "documentary": "Dokumentär",
+        "kids": "Barn",
+        "music": "Musik",
+        "culture": "Kultur",
+        "regional": "Regionalt",
+        "entertainment": "Underhållning",
+        "other": "Övrigt"
+      },
+      "tech": {
+        "video": "Bild",
+        "audio": "Ljud",
+        "subtitles": "Undertexter",
+        "bitrate": "Bithastighet",
+        "segment": "Segmentlängd",
+        "frames": "{{number}} bilder/s",
+        "fields": "{{number}} fält/s",
+        "mono": "mono",
+        "stereo": "stereo",
+        "channels_one": "{{count}} kanal",
+        "channels_other": "{{count}} kanaler",
+        "playability": "Uppspelbarhet",
+        "playable": {
+          "transcode_only": "spelas bara upp med konvertering",
+          "long_gop": "långa bildgrupper: ingen snabb start"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg-isolering",
+        "active": "aktiv",
+        "activeNote": "Konvertering bara inuti isoleringen",
+        "unavailable": "Isolering inte tillgänglig",
+        "unavailableNote": "Konvertering för live-tv av",
+        "noticeTitle": "Isolering inte tillgänglig: konvertering för live-tv av",
+        "noticeBody": "{{reason}} Live-tv spelas bara i original; kanaler som en enhet bara kan spela upp med konvertering spelas inte upp där. Någon konvertering utan isolering finns inte.",
+        "reason": {
+          "landlock_missing": "Värdens kärna erbjuder inte Landlock.",
+          "seccomp_missing": "Värdens kärna erbjuder inte seccomp.",
+          "other": "Isoleringen av FFmpeg kan inte ställas in på det här systemet."
+        }
+      },
+      "setup": {
+        "title": "Ställ in live-tv",
+        "body": "Ingen källa än. Så här kommer live-tv till hushållet:",
+        "done": "klart",
+        "steps": {
+          "source": "Lägg till en källa",
+          "channels": "Kontrollera kanalerna",
+          "accounts": "Ge konton åtkomst"
+        }
+      },
+      "attention": {
+        "title": "Behöver uppmärksamhet",
+        "none": "Allt är i ordning.",
+        "count_one": "{{count}} meddelande",
+        "count_other": "{{count}} meddelanden",
+        "kind": {
+          "channel_disturbed": "{{channel}} har inte kunnat nås sedan {{time}}.",
+          "source_import_failed": "Importen ”{{source}}” misslyckades: {{reason}} Den tidigare listan förblir aktiv.",
+          "source_access_check": "Källan ”{{source}}”: kontrollera åtkomsten. {{reason}}",
+          "source_host_mismatch": "Källan ”{{source}}” nämner värdar utanför sina ursprung; inga inloggningsuppgifter skickas dit.",
+          "other": "Live-tv rapporterar något sedan {{time}}."
+        },
+        "link": {
+          "diagnostics": "Öppna diagnos",
+          "source": "Visa källan",
+          "edit": "Redigera källan"
+        },
+        "all": "Alla i live-tv"
+      },
+      "overview": {
+        "title": "Live-tv",
+        "intro": "Läget för källor, kanaler och mottagning i en överblick.",
+        "manageChannels": "Hantera kanaler",
+        "strip": {
+          "label": "Live-tv i siffror",
+          "state": "Läge",
+          "channels": "Kanaler",
+          "channelsValue": "{{active}} aktiverade",
+          "channelsNote": "av {{total}} · {{disturbed}} störda",
+          "ingests": "Mottagare",
+          "ingestsNote": "Anslutningar till källor",
+          "ofMax": "{{count}} av {{max}}",
+          "viewers": "Tittare",
+          "transcodes_one": "{{number}} konvertering",
+          "transcodes_other": "{{number}} konverteringar"
+        },
+        "state": {
+          "ready": "Redo",
+          "limited": "Begränsat",
+          "limitedNote_one": "{{number}} kanal störd",
+          "limitedNote_other": "{{number}} kanaler störda",
+          "noSource": "Ingen källa"
+        },
+        "ingests": {
+          "title": "Aktiva mottagare",
+          "all": "Alla mottagare",
+          "failed": "Mottagarna saknas tills förfrågan lyckas igen."
+        },
+        "resources": {
+          "title": "Resurser",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "RAM för Slouchcat",
+          "ring": "Startbuffertar i minnet",
+          "ringOf": "{{used}} av {{budget}}",
+          "missing": "– (inte tillgängligt på det här systemet)"
+        }
+      },
+      "sources": {
+        "title": "Källor",
+        "intro": "Kanallistor och strömmar som Slouchcat bygger kanalerna av. Administrationen visar adresser bara som schema, värd och port, och inloggningsuppgifter aldrig.",
+        "add": "Lägg till källa",
+        "caption": "Källor för live-tv",
+        "empty": "Ingen källa än. Lägg till en kanallista (M3U), en Xtream-åtkomst eller en enskild ström.",
+        "columns": {
+          "name": "Namn",
+          "kind": "Typ",
+          "channels": "Kanaler",
+          "import": "Senaste uppdatering",
+          "next": "Nästa",
+          "actions": "Åtgärder"
+        },
+        "kind": {
+          "m3u_url": "M3U-URL",
+          "m3u_file": "M3U-fil",
+          "xtream": "Xtream",
+          "single": "Enskild ström"
+        },
+        "channelsValue": "{{active}} aktiverade / {{total}}",
+        "byHand": "bara manuellt",
+        "importState": {
+          "never": "aldrig",
+          "running": "pågår…",
+          "ok": "i ordning",
+          "unchanged": "oförändrad",
+          "failed": "misslyckades"
+        },
+        "progress": "pågår… {{done}} av {{total}} poster",
+        "singleStream": "Läge med en anslutning",
+        "accessCheck": "Kontrollera åtkomst",
+        "refresh": "Uppdatera nu",
+        "refreshLabel": "Uppdatera {{name}} nu",
+        "refreshing": "”{{name}}” uppdateras.",
+        "test": "Testa",
+        "testLabel": "Testa {{name}}",
+        "testOf": "Test av ”{{name}}”",
+        "edit": "Redigera",
+        "remove": "Ta bort",
+        "removed": "”{{name}}” har tagits bort.",
+        "lastRuns": "Visa senaste importer",
+        "failedTitle": "Importen ”{{name}}” misslyckades: {{reason}}",
+        "failedBody": "Den tidigare listan förblir aktiv.",
+        "removeTitle": "Ta bort källan ”{{name}}”?",
+        "removeBody_one": "{{count}} kanal kommer från den här källan; {{orphans}} av dem har ingen annan källa.",
+        "removeBody_other": "{{count}} kanaler kommer från den här källan; {{orphans}} av dem har ingen annan källa.",
+        "orphans": {
+          "label_one": "Vad händer med kanalen utan annan källa?",
+          "label_other": "Vad händer med de {{count}} kanalerna utan annan källa?",
+          "keep": "Behåll dem, utan källa och dolda",
+          "delete": "Ta bort dem"
+        },
+        "removeRunning_one": "{{count}} tittare går via den här källan just nu. Uppspelningen avslutas inom 5 sekunder.",
+        "removeRunning_other": "{{count}} tittare går via den här källan just nu. Uppspelningarna avslutas inom 5 sekunder.",
+        "removeKept": "Favoriter och kopplingar finns kvar på behållna kanaler.",
+        "viewersChanged_one": "Nu går {{count}} tittare via den här källan. Kontrollera och bekräfta igen.",
+        "viewersChanged_other": "Nu går {{count}} tittare via den här källan. Kontrollera och bekräfta igen.",
+        "details": {
+          "site": "Adress",
+          "file": "uppladdad fil",
+          "access": "Inloggningsuppgifter",
+          "newChannels": "Erbjud nya kanaler direkt",
+          "groups": "Grupper",
+          "missing": "Försvunna kanaler",
+          "origins": "Ytterligare ursprung",
+          "hostMismatch": "Listan nämner värdar utanför ursprungen; inga inloggningsuppgifter eller rubriker skickas dit.",
+          "runs": "Senaste importer",
+          "noRuns": "Ingen import än."
+        }
+      },
+      "test": {
+        "failed": "Testet misslyckades",
+        "line": "(rad {{line}})",
+        "manifest": "Lägga till som enskild ström?",
+        "playlist": "Kanallista identifierad",
+        "xtream": "Åtkomsten är i ordning",
+        "stream": "Ström identifierad",
+        "entries": "Poster",
+        "groups": "Grupper",
+        "withLogo": "med logotyp",
+        "liveChannels": "Livekanaler",
+        "categories": "Kategorier",
+        "reachable": "Kan nås",
+        "yes": "ja",
+        "response": "Svarstid",
+        "firstFrame": "Första bild efter",
+        "seconds": "{{value}} s",
+        "noAudio": "Inget ljud hittades"
+      },
+      "form": {
+        "newTitle": "Lägg till källa",
+        "newIntro": "I steg: välj typ, ange åtkomst, testa, kontrollera förhandsvisningen, ställ in, för över.",
+        "editTitle": "Ändra källa",
+        "editIntro": "Samma fält som när du lägger till. Sparade adresser och inloggningsuppgifter kan skrivas över, men aldrig läsas.",
+        "back": "Källor",
+        "stepsLabel": "Steg",
+        "stepOf": "Steg {{position}} av {{count}} · {{title}}",
+        "steps": {
+          "kind": "Typ",
+          "address": "Adress och åtkomst",
+          "test": "Testa",
+          "preview": "Förhandsvisning",
+          "settings": "Inställningar",
+          "apply": "För över"
+        },
+        "next": "Nästa",
+        "previous": "Tillbaka",
+        "name": "Namn",
+        "nameHelp": "Till exempel ”Kabel-tv-leverantör”.",
+        "kind": {
+          "label": "Typ av källa",
+          "option": {
+            "m3u_url": "Kanallista som adress (M3U/M3U8-URL)",
+            "m3u_file": "Kanallista som fil (M3U/M3U8)",
+            "xtream": "Xtream Codes-åtkomst",
+            "single": "Enskild ström"
+          },
+          "help": {
+            "m3u_url": "Leverantören ger dig en adress till en kanallista.",
+            "m3u_file": "Du har en fil med kanaler.",
+            "xtream": "Leverantören ger dig en server, ett användarnamn och ett lösenord. Bara live-tv förs över, inga filmer och serier.",
+            "single": "En adress för en kanal: HTTP(S) med MPEG-TS eller HLS."
+          }
+        },
+        "address": {
+          "url": "Adress",
+          "urlHelp": "Sparas bara och visas aldrig igen; därefter visar administrationen schema, värd och port.",
+          "server": "Server",
+          "serverHelp": "Leverantörens http(s)://host:port; därefter bara schema, värd och port.",
+          "stored": "Adressen är sparad",
+          "replace": "Ange en ny adress"
+        },
+        "file": {
+          "label": "Fil",
+          "none": "Ingen fil än.",
+          "stored": "Källan har en uppladdad fil.",
+          "uploaded": "{{name}} ({{size}}) har laddats upp",
+          "pick": "Välj fil",
+          "replace": "Ersätt",
+          "help": ".m3u eller .m3u8, högst 200 MiB.",
+          "tooLarge": "Filen är större än 200 MiB.",
+          "missing": "Välj en fil först."
+        },
+        "access": {
+          "label": "Användarnamn och lösenord",
+          "username": "Användarnamn",
+          "password": "Lösenord",
+          "optional": "Bara för en adress med inloggning.",
+          "change": "Ändra",
+          "remove": "Ta bort",
+          "removing": "tas bort när du sparar",
+          "keep": "Behåll"
+        },
+        "headers": {
+          "label": "Rubriker",
+          "none": "Inga rubriker.",
+          "name": "Rubrikens namn",
+          "nameInvalid": "Bara bokstäver, siffror och bindestreck, högst 64 tecken.",
+          "value": "Värde",
+          "newValue": "Nytt värde för {{name}}",
+          "replace": "Skriv över värdet",
+          "replaceLabel": "Skriv över värdet för {{name}}",
+          "remove": "Ta bort",
+          "removeLabel": "Ta bort rubriken {{name}}",
+          "unnamed": "utan namn",
+          "add": "Lägg till rubrik"
+        },
+        "userAgent": {
+          "label": "User-Agent",
+          "default": "Slouchcats egen",
+          "own": "Egen User-Agent",
+          "value": "Egen User-Agent",
+          "help": "Kan bara skrivas, som en rubrik; tomt behåller en sparad."
+        },
+        "origins": {
+          "label": "Ursprung",
+          "help": "Som standard skickas inloggningsuppgifter och rubriker bara till ursprunget för den angivna adressen. Fler ursprung lägger du till ett i taget; hemligheterna för en https-källa skickas aldrig till ett http-ursprung.",
+          "none": "Bara adressens ursprung.",
+          "new": "Ytterligare ursprung",
+          "newHelp": "Schema, värd och port, till exempel https://cdn.example.net:443",
+          "add": "Lägg till ursprung",
+          "remove": "Ta bort",
+          "removeLabel": "Ta bort ursprunget {{origin}}",
+          "invalid": "Bara schema, värd och port (http eller https), utan sökväg och användare."
+        },
+        "takeover": {
+          "newChannels": "Erbjud nya kanaler direkt",
+          "newChannelsHelp": "Av: nya kanaler hamnar avaktiverade i kanallistan, filtret ”Nya”.",
+          "groups": "För över källans grupper",
+          "numbers": "För över källans kanalnummer",
+          "numbersHelp": "Gäller bara nya kanaler; egna nummer finns kvar.",
+          "refresh": "Källan uppdateras manuellt (”Uppdatera nu”)."
+        },
+        "test": {
+          "help": "Slouchcat hämtar adressen en gång och ändrar ingen kanal.",
+          "fix": "Gå ”Tillbaka” till adressen och försök igen.",
+          "asSingle": "Lägg till som enskild ström",
+          "first": "Testa källan först."
+        },
+        "single": {
+          "label": "Vart hör strömmen hemma?",
+          "new": "Skapa en ny kanal",
+          "add": "Lägg till som reservkälla för en befintlig kanal",
+          "name": "Kanalens namn",
+          "number": "Nummer",
+          "search": "Sök kanaler",
+          "channel": "Kanal",
+          "pick": "Välj en kanal"
+        },
+        "apply": {
+          "action": "Spara källan och för över kanalerna",
+          "excluded": "Poster som inte förs över"
+        },
+        "panels": {
+          "general": "Allmänt",
+          "address": "Adress och åtkomst",
+          "headers": "Rubriker och User-Agent",
+          "origins": "Ursprung",
+          "takeover": "Överföring"
+        },
+        "summary": {
+          "access": "användare och lösenord angivna",
+          "noAccess": "utan inloggning",
+          "headers_one": "{{count}} rubrik angiven ({{names}})",
+          "headers_other": "{{count}} rubriker angivna ({{names}})",
+          "origins_one": "{{number}} ytterligare ursprung",
+          "origins_other": "{{number}} ytterligare ursprung",
+          "takeover": "nya kanaler {{newChannels}} · grupper {{groups}} · nummer {{numbers}}"
+        },
+        "saved": "”{{name}}” har sparats.",
+        "confirmTitle": "Bygga upp mottagningen från den här källan på nytt?",
+        "confirmBody_one": "{{count}} tittare går via den här källan just nu. Med ändringen avslutas uppspelningen inom 5 sekunder och ansluter på nytt.",
+        "confirmBody_other": "{{count}} tittare går via den här källan just nu. Med ändringen avslutas uppspelningarna inom 5 sekunder och ansluter på nytt.",
+        "confirmAction": "Ändra",
+        "remove": "Ta bort källa"
+      },
+      "import": {
+        "title": "Import",
+        "heading": "Import ”{{name}}” · {{time}}",
+        "intro": "Vad en import har ändrat eller skulle ändra.",
+        "back": "Tillbaka till källan",
+        "strip": "Sammanfattning av importen",
+        "groups": "Poster efter typ",
+        "group": {
+          "new": "Nya",
+          "changed": "Ändrade",
+          "missing": "Försvunna",
+          "duplicate": "Möjliga dubbletter",
+          "faulty": "Felaktiga poster",
+          "unchanged": "Oförändrade"
+        },
+        "keptAlways": "Alltid kvar: egna namn, egna logotyper, grupper, kanalnummer, tittarnas favoriter och kopplingar.",
+        "missingNote": "Försvunna kanaler är dolda för tittarna; deras uppgifter finns kvar.",
+        "emptyGroup": "Inga poster av den här typen.",
+        "firstOnly": "De första {{shown}} av {{total}} posterna.",
+        "line": "Rad {{line}}",
+        "take": "För över",
+        "takeLabel": "För över {{name}}",
+        "channelId": "Kanal #{{id}}",
+        "columns": {
+          "name": "Namn i listan",
+          "line": "Rad",
+          "reason": "Orsak",
+          "changes": "Vad som ändrats",
+          "kept": "Vad som finns kvar",
+          "favorites": "Favoriter",
+          "duplicateOf": "Trolig kanal",
+          "actions": "Åtgärder"
+        },
+        "change": {
+          "name_changed": "Namnet i källan har ändrats",
+          "url_changed": "Adressen har ändrats",
+          "logo_changed": "Källans logotyp har ändrats",
+          "group_changed": "Gruppen har ändrats",
+          "number_changed": "Numret har ändrats",
+          "identity_conflict": "Identiteten är tvetydig"
+        },
+        "kept": {
+          "own_name": "Ditt namn finns kvar",
+          "own_logo": "Din logotyp finns kvar",
+          "own_number": "Ditt nummer finns kvar"
+        },
+        "outcome": {
+          "running": "pågår",
+          "ok": "i ordning",
+          "unchanged": "oförändrad",
+          "failed": "misslyckades",
+          "preview": "förhandsvisning"
+        },
+        "countsLine": "{{new}} nya · {{changed}} ändrade · {{missing}} försvunna",
+        "failedTitle": "Listan kunde inte läsas: {{reason}}",
+        "failedBody_one": "Den tidigare kanalen förblir oförändrad.",
+        "failedBody_other": "De tidigare {{count}} kanalerna förblir oförändrade.",
+        "retry": "Försök igen nu",
+        "delete": "Ta bort kanal…",
+        "deleteLabel": "Ta bort {{name}}",
+        "deleteTitle": "Ta bort kanalen ”{{name}}”?",
+        "deleteBody_one": "{{count}} profil har den som favorit; favoriten försvinner.",
+        "deleteBody_other": "{{count}} profiler har den som favorit; favoriterna försvinner.",
+        "deleted": "”{{name}}” har tagits bort."
+      },
+      "channels": {
+        "title": "Kanaler",
+        "intro": "Alla kanaler från alla källor. Klicka på namnet för att öppna kanalen och redigera den.",
+        "add": "Lägg till kanal",
+        "strip": "Kanaler i siffror",
+        "counts": {
+          "active": "Aktiverade",
+          "activeValue": "{{active}} av {{total}}"
+        },
+        "search": "Sök kanaler",
+        "searchPlaceholder": "Namn, nummer eller namn i källan",
+        "filters": {
+          "status": "Läge",
+          "source": "Källa",
+          "category": "Kategori",
+          "sort": "Sortera",
+          "all": "Alla",
+          "allSources": "Alla källor",
+          "allCategories": "Alla kategorier"
+        },
+        "sort": {
+          "number": "Nummer",
+          "name": "Namn",
+          "status": "Läge"
+        },
+        "activeFilters": "Aktiva filter",
+        "resetFilters": "Ta bort alla filter",
+        "removeFilter": "Ta bort filtret {{filter}}",
+        "caption": "Kanaler i live-tv",
+        "count_one": "{{number}} kanal",
+        "count_other": "{{number}} kanaler",
+        "empty": "Inga kanaler än. Lägg till en källa först.",
+        "noMatch": "Ingen kanal matchar.",
+        "columns": {
+          "number": "Nr",
+          "name": "Kanal",
+          "place": "Land · språk",
+          "category": "Kategori",
+          "sources": "Källor",
+          "status": "Läge",
+          "enabled": "Aktiverad"
+        },
+        "inSource": "Källa: {{name}}",
+        "sourcesValue_one": "{{number}} (aktiv: {{name}})",
+        "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "status": {
+          "available": "Tillgänglig",
+          "disturbed": "Störd",
+          "missing": "Försvunnen",
+          "no_source": "Utan källa",
+          "inactive": "Avaktiverad",
+          "new": "Ny"
+        },
+        "statusSince": {
+          "disturbed": "Störd sedan {{time}}",
+          "missing": "Försvunnen sedan {{time}}"
+        },
+        "enabledLabel": "{{name}} aktiverad",
+        "enabled": "”{{name}}” syns igen för tittarna.",
+        "disabled": "”{{name}}” är dold för allt nytt.",
+        "ended_one": "”{{name}}” är dold; {{count}} uppspelning har avslutats.",
+        "ended_other": "”{{name}}” är dold; {{count}} uppspelningar har avslutats.",
+        "disableTitle": "Dölja {{name}}?",
+        "disableBody_one": "{{count}} tittare fortsätter, högst 12 timmar. Att dölja är ingen säkerhetsåtgärd.",
+        "disableBody_other": "{{count}} tittare fortsätter, högst 12 timmar. Att dölja är ingen säkerhetsåtgärd.",
+        "disable": "Dölj",
+        "disableAndEnd": "Dölj och avsluta direkt"
+      },
+      "editor": {
+        "close": "Stäng kanal",
+        "number": "Nr {{number}}",
+        "enabled": "Aktiverad",
+        "disabledSince": "Dold sedan {{time}}; pågående uppspelningar avslutas senast 12 timmar senare.",
+        "panels": {
+          "general": "Allmänt",
+          "logo": "Logotyp",
+          "groups": "Grupper",
+          "streams": "Källor",
+          "technical": "Teknik",
+          "availability": "Tillgänglighet",
+          "usage": "Användning"
+        },
+        "name": "Namn",
+        "resetName": "Tillbaka till källans namn",
+        "numberLabel": "Nummer",
+        "country": "Land",
+        "countryHelp": "Två bokstäver, till exempel SE",
+        "language": "Språk",
+        "languageHelp": "Språkkod, till exempel sv",
+        "category": "Kategori",
+        "noCategory": "Ingen",
+        "logo": "Logotyp",
+        "logoSource": "från källan",
+        "logoOwn": "egen adress",
+        "logoUrl": "Egen adress",
+        "logoUrlField": "Logotypens adress",
+        "logoUrlHelp": "Bara offentliga adresser; servern hämtar bilden.",
+        "logoAfterSave": "En egen adress visas när du har sparat.",
+        "noGroups": "Inga grupper",
+        "groupsHelp": "Grupper kommer från källorna; egna grupper kommer senare.",
+        "streamsSummary_one": "{{number}} källa, aktiv: {{name}}",
+        "streamsSummary_other": "{{number}} källor, aktiv: {{name}}",
+        "streamsHelp": "Om den första källan slutar fungera tar Slouchcat nästa vid nästa inställning.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "inte kontrollerad än",
+          "ok": "i ordning",
+          "failing": "fungerar inte",
+          "drm": "kopieringsskyddad",
+          "encrypted": "krypterad",
+          "local_not_allowed": "mål i hemnätverket är inte tillåtet",
+          "unsupported": "stöds inte"
+        },
+        "testLabel": "Testa {{name}}",
+        "up": "Flytta upp",
+        "upLabel": "Flytta upp {{name}}",
+        "down": "Flytta ned",
+        "downLabel": "Flytta ned {{name}}",
+        "notMeasured": "inte uppmätt än",
+        "noAudio": "Kanalen har inget ljud",
+        "noVideo": "Kanalen har ingen bild",
+        "availabilitySummary_one": "{{state}}, {{count}} avbrott på 7 dagar",
+        "availabilitySummary_other": "{{state}}, {{count}} avbrott på 7 dagar",
+        "openDiagnostics": "Öppna diagnos",
+        "favorites_one": "{{number}} favorit",
+        "favorites_other": "{{number}} favoriter",
+        "save": "Spara",
+        "saved": "”{{name}}” har sparats.",
+        "endNow": "Avsluta direkt…",
+        "endNowTitle": "Avsluta allt som pågår på {{name}} direkt?",
+        "endNowBody_one": "{{count}} tittare ser ”Kanalen är inte tillgänglig”. Kanalen döljs samtidigt.",
+        "endNowBody_other": "{{count}} tittare ser ”Kanalen är inte tillgänglig”. Kanalen döljs samtidigt.",
+        "endNowAction": "Avsluta direkt",
+        "delete": "Ta bort kanal",
+        "deleteTitle": "Ta bort kanalen ”{{name}}”?",
+        "deleteBody_one": "{{count}} profil har den som favorit; favoriten försvinner.",
+        "deleteBody_other": "{{count}} profiler har den som favorit; favoriterna försvinner.",
+        "deleted": "”{{name}}” har tagits bort."
+      },
+      "streams": {
+        "title": "Aktiva strömmar",
+        "intro": "Varje kanal som Slouchcat tar emot just nu, med källa, tittare och teknik. Enskilda uppspelningar per enhet finns under Användare & enheter › Strömmar.",
+        "strip": "Mottagning i siffror",
+        "transcodes": "Konverteringar",
+        "incoming": "Inkommande bandbredd",
+        "incomingNote": "från källorna",
+        "filter": "Filtrera efter läge",
+        "all": "Alla",
+        "caption": "Mottagare som körs",
+        "empty": "Slouchcat tar inte emot någon kanal just nu.",
+        "noneOfState": "Ingen mottagare i det här läget just nu.",
+        "columns": {
+          "channel": "Kanal",
+          "source": "Aktiv källa",
+          "state": "Mottagning",
+          "reason": "Orsak",
+          "runtime": "Körtid",
+          "viewers": "Tittare",
+          "bitrate": "Bithastighet",
+          "actions": "Åtgärder"
+        },
+        "mainSource": "{{name}} (huvudkälla)",
+        "fallbackSource": "Reservkälla {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Ansluter",
+          "running": "Körs",
+          "reconnecting": "Väntar",
+          "disturbed": "Störd",
+          "grace": "Respit"
+        },
+        "attempt": "Försök {{n}} av {{of}}",
+        "reason": {
+          "viewer": "Tittare"
+        },
+        "viewers_one": "{{count}} tittare",
+        "viewers_other": "{{count}} tittare",
+        "reconnect": "Anslut igen",
+        "reconnectLabel": "Anslut {{name}} igen",
+        "reconnecting": "{{name}} ansluter igen.",
+        "stop": "Avsluta",
+        "stopLabel": "Avsluta mottagningen av {{name}}",
+        "stopTitle": "Avsluta mottagningen av {{name}}?",
+        "stopBody_one": "{{count}} tittare avbryts.",
+        "stopBody_other": "{{count}} tittare avbryts.",
+        "stopped": "Mottagningen av {{name}} har avslutats.",
+        "site": "Källans adress",
+        "transcoding": "Konvertering",
+        "direct_one": "{{count}} direkt",
+        "direct_other": "{{count}} direkt",
+        "transcoded_one": "{{count}} konverterade",
+        "transcoded_other": "{{count}} konverterade",
+        "ring": "Startbuffert",
+        "viewersTitle": "Tittare",
+        "noViewers": "Ingen tittar just nu.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "direkt",
+          "audio_transcode": "ljud konverterat",
+          "video_transcode": "konverterad"
+        }
+      },
+      "diagnostics": {
+        "title": "Övervakning och diagnos",
+        "intro": "Kanaler som inte kan nås, felaktiga strömmar, återanslutningar och loggen. Texter utan inloggningsuppgifter, adresser bara som värd.",
+        "strip": "Övervakning i siffror",
+        "now": "Störda nu",
+        "nothingNow": "Ingen kanal är störd just nu.",
+        "days7": "Senaste 7 dagarna",
+        "days7Summary": "{{outages}} avbrott · {{reconnects}} återanslutningar",
+        "outagesValue_one": "{{number}} avbrott",
+        "outagesValue_other": "{{number}} avbrott",
+        "reconnectsValue_one": "{{number}} återanslutning",
+        "reconnectsValue_other": "{{number}} återanslutningar",
+        "alert": "Larm",
+        "alertValue_one": "efter {{count}} minut",
+        "alertValue_other": "efter {{count}} minuter",
+        "alertUsedOnly": "bara för använda kanaler",
+        "columns": {
+          "channel": "Kanal",
+          "state": "Läge",
+          "message": "Meddelande",
+          "actions": "Åtgärder"
+        },
+        "kind": {
+          "unreachable": "Kan inte nås",
+          "no_audio": "Inget ljud",
+          "reconnecting": "Återansluter"
+        },
+        "since": "sedan {{time}}",
+        "next": "nästa försök {{time}}",
+        "check": "Kontrollera",
+        "edit": "Redigera kanal",
+        "sources": "Källor",
+        "accessCheck": "Kontrollera åtkomst",
+        "accessCheckUntil": "Kontrollera åtkomst · nästa försök {{time}}",
+        "patternA": "Källan nekar ytterligare en anslutning (mönster A) · förebyggande mottagning vilar till {{time}}",
+        "patternB": "Källan kopplade bort den äldre anslutningen (mönster B) · förebyggande mottagning vilar till {{time}}",
+        "restingRule": "Vilotider för förebyggande mottagning: 30 minuter, andra gången 6 timmar, därefter 24 timmar. Det är ett beteende under körning, ingen inställning per källa; en omstart glömmer det.",
+        "heat": "Avbrott per timme",
+        "perChannel": "Per kanal",
+        "outages": "Avbrott",
+        "reconnects": "Återanslutningar",
+        "lastError": "Senaste fel",
+        "log": {
+          "title": "Logg",
+          "kind": "Typ",
+          "allKinds": "Alla",
+          "at": "Tid",
+          "event": "Händelse",
+          "empty": "Inga poster.",
+          "more": "Läs in fler"
+        },
+        "rules": {
+          "title": "Regler för övervakning",
+          "summary_one": "Larm efter {{count}} min · sparsamma kontroller",
+          "summary_other": "Larm efter {{count}} min · sparsamma kontroller",
+          "reconnect": {
+            "label": "Återanslutning",
+            "value": "fast stege 1, 2, 5, 10, 20 sekunder, därefter ”störd”; kan inte ändras"
+          },
+          "stall": {
+            "label": "Stopp",
+            "value": "10 sekunder utan data; för HLS en och en halv gång måltiden om det är mer"
+          },
+          "start": {
+            "label": "Starttidsgränser",
+            "value": "till första byten 15 s per försök; till ”körs” 15 till 45 s"
+          },
+          "notify": {
+            "label": "Meddela administratören",
+            "value_one": "när en använd kanal är störd längre än {{count}} minut; en gång per källa och timme",
+            "value_other": "när en använd kanal är störd längre än {{count}} minuter; en gång per källa och timme"
+          },
+          "checks": {
+            "label": "Kontroll av vilande kanaler",
+            "value": "bara favoritkanaler i någon profil; en kontroll i taget, aldrig hos en källa som det just tas emot från"
+          },
+          "noRoundRobin": "En lista med 10 000 kanaler kontrolleras inte i tur och ordning."
+        },
+        "channelTitle": "Diagnos för {{name}}",
+        "checkNow": "Kontrollera nu",
+        "checkHelp": "Ansluter en gång till varje källa i tur och ordning och läser tills strömmen körs, högst fram till starttidsgränserna.",
+        "copy": "Kopiera tekniska uppgifter",
+        "copied": "Tekniska uppgifter har kopierats.",
+        "copyFailed": "Det gick inte att kopiera."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "mottagning startad",
+          "ingest_ended": "mottagning avslutad",
+          "reconnect": "återanslutning",
+          "disturbed": "störd",
+          "recovered": "tillgänglig igen",
+          "precaution_resting": "förebyggande mottagning vilar",
+          "single_stream": "läge med en anslutning",
+          "access_check": "kontrollera åtkomst",
+          "import_done": "import klar",
+          "import_failed": "import misslyckades"
+        }
+      }
+    },
     "editor": {
       "close": "Stäng",
       "openAdmin": "Öppna i administrationen",
@@ -3352,6 +4123,7 @@
         "audiobook": "Ljudböcker",
         "podcast": "Poddar",
         "radio": "Radio",
+        "live": "Live-tv",
         "unknown": "Antal okänt"
       },
       "kinds": {
@@ -3360,7 +4132,8 @@
         "extra": "Extramaterial",
         "audiobook": "Ljudbok",
         "podcast": "Podd",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "Live-tv"
       },
       "partial": {
         "streams": "Uppspelningar saknas i listan tills begäran lyckas igen.",
@@ -3444,7 +4217,8 @@
         "stopBody": "Uppspelningen av ”{{station}}” stoppas på enheten inom några sekunder.",
         "stopConfirm": "Stoppa radion",
         "stopped": "Radion för {{profile}} har stoppats."
-      }
+      },
+      "live": "Live"
     },
     "podcasts": {
       "title": "Poddar",
@@ -3900,17 +4674,21 @@
       "kind": {
         "library": "Bibliotek",
         "radio": "Radio",
+        "livetv": "Live-tv",
         "collections": "Samlingar",
         "picks": "Tips"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "Live-tv",
         "collections": "Samlingar",
         "picks": "Användartips"
       },
       "content": {
         "stations_one": "{{number}} station",
         "stations_other": "{{number}} stationer",
+        "channels_one": "{{number}} kanal",
+        "channels_other": "{{number}} kanaler",
         "collections_one": "{{number}} samling",
         "collections_other": "{{number}} samlingar",
         "titles_one": "{{number}} titel",
@@ -4215,6 +4993,7 @@
       "overview": "Översikt",
       "areas": {
         "media": "Medier",
+        "livetv": "Live-tv",
         "people": "Användare & enheter",
         "home": "Startsida",
         "automation": "Automatisering",
@@ -4246,6 +5025,8 @@
         "jobsFailed_other": "{{name}}, {{formatted}} misslyckades",
         "silent_one": "{{name}}, {{formatted}} webhook tyst",
         "silent_other": "{{name}}, {{formatted}} webhooks tysta",
+        "liveDisturbed_one": "{{name}}, {{formatted}} kanal störd",
+        "liveDisturbed_other": "{{name}}, {{formatted}} kanaler störda",
         "integrations": "{{name}}, {{configured}} av {{total}} konfigurerade",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4310,6 +5091,21 @@
       },
       "audiobookSources": {
         "title": "Källor för ljudböcker"
+      },
+      "liveOverview": {
+        "title": "Översikt"
+      },
+      "liveSources": {
+        "title": "Källor"
+      },
+      "liveChannels": {
+        "title": "Kanaler"
+      },
+      "liveStreams": {
+        "title": "Strömmar"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnos"
       },
       "server": {
         "title": "Server"
@@ -4614,7 +5410,11 @@
         "tagsFailed_other": "{{count}} taggar sattes inte",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Visa saknade taggar"
-      }
+      },
+      "liveSetup": "Lägg till en källa, kontrollera kanalerna, ge konton åtkomst",
+      "liveOpen": "Öppna live-tv",
+      "liveMore_one": "{{count}} meddelande till i live-tv",
+      "liveMore_other": "{{count}} meddelanden till i live-tv"
     },
     "integrations": {
       "title": "Integrationer",
@@ -5305,6 +6105,14 @@
         "limitFixed": "Gräns: {{limit}}. För administratörer kan den inte ändras här.",
         "savedOn": "{{email}} får nu begära titlar.",
         "savedOff": "{{email}} får inte längre begära titlar."
+      },
+      "live": {
+        "title": "Live-tv",
+        "switch": "Live-tv",
+        "chip": "Live-tv",
+        "help": "Kontot får använda live-tv. Huvudprofilen bestämmer för sina profiler.",
+        "revoke": "Pågående live-tv-uppspelningar i profilerna avslutas när du sparar.",
+        "noAgeCheck": "Live-tv har ingen ålderskontroll. Profiler med åldersgräns ser alla kanaler om huvudprofilen ger dem åtkomst."
       }
     },
     "backup": {
@@ -5387,6 +6195,12 @@
         "title": "Servern startar om",
         "body": "Säkerhetskopian (version {{version}}) kontrolleras och läggs in vid starten. Så fort servern svarar igen öppnas inloggningen.",
         "noSecrets": "Säkerhetskopian innehåller inga inloggningsuppgifter: ange nycklarna, e-postservern och Telegram-boten igen under Integrationer efteråt."
+      },
+      "live": {
+        "title": "Live-tv i säkerhetskopian",
+        "summary": "Källor och kanaler, inga buffertar",
+        "holds": "Inspelningar och buffertar ingår inte i säkerhetskopian. Källor, kanaler, kopplingar och schemaläggningar säkerhetskopieras.",
+        "secrets": "En säkerhetskopia utan hemligheter tömmer källornas inloggningsuppgifter. Efter en återställning anger du källornas åtkomst igen."
       }
     },
     "restart": {
@@ -5621,7 +6435,8 @@
         "library": "Bibliotek",
         "metadata": "Metadata",
         "delivery": "Leverans",
-        "system": "System"
+        "system": "System",
+        "livetv": "Live-tv"
       },
       "card": {
         "queued": "I kö",
@@ -6055,6 +6870,16 @@
           "name": "Ta bort bibliotek",
           "description": "Tar bort ett bibliotek med dess titlar och allt som hör till dem, aldrig en fil. Säkerhetskopierar databasen först.",
           "trigger": "”Ta bort bibliotek…” i administrationen. Om körningen misslyckas finns biblioteket kvar"
+        },
+        "livetv_sources_refresh": {
+          "name": "Uppdatera kanallista",
+          "description": "Läser in en källas kanallista på nytt och stämmer av dess kanaler; egna namn, logotyper, nummer och favoriter finns kvar.",
+          "trigger": "”Uppdatera nu” och när en källa läggs till"
+        },
+        "livetv_logo_fetch": {
+          "name": "Hämta kanallogotyper",
+          "description": "Hämtar kanalernas logotyper strypt via servern och sparar dem.",
+          "trigger": "en import med nya eller ändrade logotyper"
         }
       },
       "tabs": {
@@ -6088,6 +6913,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Uppdateringarna är pausade",
+      "livetvPause": "Paus stoppar importer och kontroller, aldrig mottagningen.",
       "filter": {
         "label": "Filtrera jobbtyper efter tillstånd",
         "all": "Alla",

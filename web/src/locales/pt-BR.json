@@ -2493,6 +2493,808 @@
         "limit": "O rascunho atingiu o máximo de {{max}} etapas. Aplique ou descarte antes de alterar mais."
       }
     },
+    "live": {
+      "on": "ligado",
+      "off": "desligado",
+      "secret": {
+        "set": "definido",
+        "notSet": "não definido"
+      },
+      "responsibility": {
+        "title": "Responsabilidade pelas fontes",
+        "summary": "Direitos de uso · sem contagem de conexões",
+        "v1": "Você é responsável por ter permissão para usar as fontes cadastradas e distribuí-las na sua residência. O Slouchcat não verifica direitos de uso.",
+        "v2": "O Slouchcat não conta conexões por provedor e não conhece assinaturas. Quantas conexões simultâneas seu provedor permite é algo que você mesmo precisa acompanhar. Cada canal que alguém assiste ocupa uma conexão; vários espectadores do mesmo canal a compartilham.",
+        "v5": "O Slouchcat não reproduz transmissões protegidas contra cópia e não contorna nenhuma proteção.",
+        "v6": "De acessos Xtream, o Slouchcat incorpora apenas a TV ao vivo. Os filmes e séries do provedor não são incorporados."
+      },
+      "errors": {
+        "importRunning": "Uma importação desta fonte está em andamento. Tente novamente quando ela terminar.",
+        "tooFast": "Muitas solicitações em pouco tempo. Aguarde um momento e tente novamente.",
+        "changed": "Enquanto isso, outra coisa passou a usar esta fonte ou este canal. Confira o número e confirme novamente.",
+        "hasSource": "O canal ainda tem uma fonte. Só é possível excluir canais sem fonte ou canais desaparecidos.",
+        "active": "O canal está ativado. Desative-o primeiro.",
+        "conflict": "Isso não é possível no estado atual."
+      },
+      "code": {
+        "unknown": "Erro ({{code}})",
+        "not_a_playlist": "A resposta não é uma lista de canais.",
+        "hls_manifest_not_list": "Isto não é um diretório de canais, e sim uma única transmissão (manifesto HLS).",
+        "too_large": "A lista é grande demais.",
+        "line_too_long": "Uma linha tem mais de 64 KiB.",
+        "too_many_entries": "A lista tem entradas demais.",
+        "truncated": "A lista está incompleta (interrompida).",
+        "list_incomplete": "A lista está visivelmente incompleta.",
+        "unreachable": "Servidor inacessível.",
+        "timeout": "Servidor inacessível (tempo esgotado).",
+        "auth_rejected": "Login recusado (nome de usuário ou senha incorretos).",
+        "local_not_allowed": "Destino na rede local não permitido.",
+        "unsupported_scheme": "Protocolo não suportado.",
+        "redirect_downgrade": "Redirecionamento de https para http recusado.",
+        "too_many_redirects": "Redirecionamentos demais.",
+        "http_status": "O servidor respondeu com um erro.",
+        "invalid_response": "A resposta do servidor é inválida.",
+        "too_deep": "A lista remete a outras listas em níveis demais.",
+        "access_missing": "Informe o acesso novamente: as credenciais salvas estão faltando (por exemplo, após um backup sem segredos).",
+        "interrupted": "A importação foi interrompida.",
+        "file_missing": "O arquivo enviado não existe mais. Envie-o novamente.",
+        "drm": "Transmissão protegida contra cópia (DRM).",
+        "url_missing": "Endereço ausente.",
+        "bad_url": "Endereço inválido.",
+        "name_missing": "Nome ausente."
+      },
+      "duration": {
+        "days": "{{days}} d {{hours}} h",
+        "hours": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "category": {
+        "general": "Geral",
+        "news": "Notícias",
+        "sports": "Esportes",
+        "movies_series": "Filmes e séries",
+        "documentary": "Documentários",
+        "kids": "Infantil",
+        "music": "Música",
+        "culture": "Cultura",
+        "regional": "Regional",
+        "entertainment": "Entretenimento",
+        "other": "Outros"
+      },
+      "tech": {
+        "video": "Imagem",
+        "audio": "Som",
+        "subtitles": "Legendas",
+        "bitrate": "Taxa de bits",
+        "segment": "Duração do segmento",
+        "frames": "{{number}} quadros/s",
+        "fields": "{{number}} campos/s",
+        "mono": "mono",
+        "stereo": "estéreo",
+        "channels_one": "{{count}} canal",
+        "channels_many": "{{count}} de canais",
+        "channels_other": "{{count}} canais",
+        "playability": "Reprodução",
+        "playable": {
+          "transcode_only": "reproduz só com transcodificação",
+          "long_gop": "grupos de imagens longos: sem início rápido"
+        }
+      },
+      "containment": {
+        "label": "Isolamento do FFmpeg",
+        "active": "ativo",
+        "activeNote": "Transcodificação só dentro do isolamento",
+        "unavailable": "Isolamento indisponível",
+        "unavailableNote": "Transcodificação da TV ao vivo desligada",
+        "noticeTitle": "Isolamento indisponível: transcodificação da TV ao vivo desligada",
+        "noticeBody": "{{reason}} A TV ao vivo é reproduzida só no original; canais que um dispositivo só consegue reproduzir com transcodificação não funcionam nele. Não há transcodificação sem o isolamento.",
+        "reason": {
+          "landlock_missing": "O kernel do host não oferece Landlock.",
+          "seccomp_missing": "O kernel do host não oferece seccomp.",
+          "other": "Não é possível configurar o isolamento do FFmpeg neste sistema."
+        }
+      },
+      "setup": {
+        "title": "Configurar TV ao vivo",
+        "body": "Ainda não há fontes. Veja como a TV ao vivo chega à residência:",
+        "done": "concluído",
+        "steps": {
+          "source": "Adicionar uma fonte",
+          "channels": "Conferir os canais",
+          "accounts": "Liberar contas"
+        }
+      },
+      "attention": {
+        "title": "Requer atenção",
+        "none": "Está tudo certo.",
+        "count_one": "{{count}} aviso",
+        "count_many": "{{count}} de avisos",
+        "count_other": "{{count}} avisos",
+        "kind": {
+          "channel_disturbed": "{{channel}} está inacessível desde {{time}}.",
+          "source_import_failed": "A importação “{{source}}” falhou: {{reason}} A lista anterior continua ativa.",
+          "source_access_check": "Fonte “{{source}}”: confira o acesso. {{reason}}",
+          "source_host_mismatch": "A fonte “{{source}}” cita hosts fora das suas origens; nenhuma credencial é enviada para lá.",
+          "other": "A TV ao vivo relata algo desde {{time}}."
+        },
+        "link": {
+          "diagnostics": "Abrir diagnóstico",
+          "source": "Ver fonte",
+          "edit": "Editar fonte"
+        },
+        "all": "Tudo na TV ao vivo"
+      },
+      "overview": {
+        "title": "TV ao vivo",
+        "intro": "Estado das fontes, dos canais e da recepção em um relance.",
+        "manageChannels": "Gerenciar canais",
+        "strip": {
+          "label": "TV ao vivo em números",
+          "state": "Estado",
+          "channels": "Canais",
+          "channelsValue": "{{active}} ativos",
+          "channelsNote": "de {{total}} · {{disturbed}} com falha",
+          "ingests": "Receptores",
+          "ingestsNote": "Conexões com as fontes",
+          "ofMax": "{{count}} de {{max}}",
+          "viewers": "Espectadores",
+          "transcodes_one": "{{number}} transcodificação",
+          "transcodes_many": "{{number}} de transcodificações",
+          "transcodes_other": "{{number}} transcodificações"
+        },
+        "state": {
+          "ready": "Pronto",
+          "limited": "Limitado",
+          "limitedNote_one": "{{number}} canal com falha",
+          "limitedNote_many": "{{number}} de canais com falha",
+          "limitedNote_other": "{{number}} canais com falha",
+          "noSource": "Sem fonte"
+        },
+        "ingests": {
+          "title": "Receptores ativos",
+          "all": "Todos os receptores",
+          "failed": "Os receptores ficam ausentes até a solicitação voltar a funcionar."
+        },
+        "resources": {
+          "title": "Recursos",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "RAM do Slouchcat",
+          "ring": "Buffers de início na memória",
+          "ringOf": "{{used}} de {{budget}}",
+          "missing": "– (indisponível neste sistema)"
+        }
+      },
+      "sources": {
+        "title": "Fontes",
+        "intro": "Listas de canais e transmissões a partir das quais o Slouchcat monta os canais. A administração mostra endereços apenas como esquema, host e porta; credenciais, nunca.",
+        "add": "Adicionar fonte",
+        "caption": "Fontes da TV ao vivo",
+        "empty": "Ainda não há fontes. Adicione uma lista de canais (M3U), um acesso Xtream ou uma transmissão única.",
+        "columns": {
+          "name": "Nome",
+          "kind": "Tipo",
+          "channels": "Canais",
+          "import": "Última atualização",
+          "next": "Próxima",
+          "actions": "Ações"
+        },
+        "kind": {
+          "m3u_url": "URL M3U",
+          "m3u_file": "Arquivo M3U",
+          "xtream": "Xtream",
+          "single": "Transmissão única"
+        },
+        "channelsValue": "{{active}} ativos / {{total}}",
+        "byHand": "só manualmente",
+        "importState": {
+          "never": "nunca",
+          "running": "em andamento…",
+          "ok": "tudo certo",
+          "unchanged": "sem alterações",
+          "failed": "falhou"
+        },
+        "progress": "em andamento… {{done}} de {{total}} entradas",
+        "singleStream": "Modo de conexão única",
+        "accessCheck": "Conferir acesso",
+        "refresh": "Atualizar agora",
+        "refreshLabel": "Atualizar {{name}} agora",
+        "refreshing": "“{{name}}” está sendo atualizada.",
+        "test": "Testar",
+        "testLabel": "Testar {{name}}",
+        "testOf": "Teste de “{{name}}”",
+        "edit": "Editar",
+        "remove": "Remover",
+        "removed": "“{{name}}” foi removida.",
+        "lastRuns": "Ver últimas importações",
+        "failedTitle": "A importação “{{name}}” falhou: {{reason}}",
+        "failedBody": "A lista anterior continua ativa.",
+        "removeTitle": "Remover a fonte “{{name}}”?",
+        "removeBody_one": "{{count}} canal vem desta fonte; {{orphans}} deles não têm outra fonte.",
+        "removeBody_many": "{{count}} de canais vêm desta fonte; {{orphans}} deles não têm outra fonte.",
+        "removeBody_other": "{{count}} canais vêm desta fonte; {{orphans}} deles não têm outra fonte.",
+        "orphans": {
+          "label_one": "O que acontece com {{count}} canal sem outra fonte?",
+          "label_many": "O que acontece com os {{count}} de canais sem outra fonte?",
+          "label_other": "O que acontece com os {{count}} canais sem outra fonte?",
+          "keep": "Manter, sem fonte e ocultos",
+          "delete": "Excluir"
+        },
+        "removeRunning_one": "{{count}} espectador está usando esta fonte agora. A reprodução termina em até 5 segundos.",
+        "removeRunning_many": "{{count}} de espectadores estão usando esta fonte agora. As reproduções terminam em até 5 segundos.",
+        "removeRunning_other": "{{count}} espectadores estão usando esta fonte agora. As reproduções terminam em até 5 segundos.",
+        "removeKept": "Favoritos e atribuições permanecem nos canais mantidos.",
+        "viewersChanged_one": "Agora {{count}} espectador está usando esta fonte. Confira e confirme novamente.",
+        "viewersChanged_many": "Agora {{count}} de espectadores estão usando esta fonte. Confira e confirme novamente.",
+        "viewersChanged_other": "Agora {{count}} espectadores estão usando esta fonte. Confira e confirme novamente.",
+        "details": {
+          "site": "Endereço",
+          "file": "arquivo enviado",
+          "access": "Credenciais",
+          "newChannels": "Oferecer novos canais imediatamente",
+          "groups": "Grupos",
+          "missing": "Canais desaparecidos",
+          "origins": "Outras origens",
+          "hostMismatch": "A lista cita hosts fora das origens; credenciais e cabeçalhos não são enviados para lá.",
+          "runs": "Últimas importações",
+          "noRuns": "Nenhuma importação ainda."
+        }
+      },
+      "test": {
+        "failed": "Teste falhou",
+        "line": "(linha {{line}})",
+        "manifest": "Adicionar como transmissão única?",
+        "playlist": "Lista de canais reconhecida",
+        "xtream": "Acesso válido",
+        "stream": "Transmissão reconhecida",
+        "entries": "Entradas",
+        "groups": "Grupos",
+        "withLogo": "com logo",
+        "liveChannels": "Canais ao vivo",
+        "categories": "Categorias",
+        "reachable": "Acessível",
+        "yes": "sim",
+        "response": "Tempo de resposta",
+        "firstFrame": "Primeira imagem após",
+        "seconds": "{{value}} s",
+        "noAudio": "Nenhum som detectado"
+      },
+      "form": {
+        "newTitle": "Adicionar fonte",
+        "newIntro": "Em etapas: escolha o tipo, informe o acesso, teste, confira a prévia, ajuste as configurações e incorpore.",
+        "editTitle": "Alterar fonte",
+        "editIntro": "Os mesmos campos de quando você adicionou. Endereços e credenciais salvos podem ser substituídos, mas nunca lidos.",
+        "back": "Fontes",
+        "stepsLabel": "Etapas",
+        "stepOf": "Etapa {{position}} de {{count}} · {{title}}",
+        "steps": {
+          "kind": "Tipo",
+          "address": "Endereço e acesso",
+          "test": "Testar",
+          "preview": "Prévia",
+          "settings": "Configurações",
+          "apply": "Incorporar"
+        },
+        "next": "Próximo",
+        "previous": "Voltar",
+        "name": "Nome",
+        "nameHelp": "Por exemplo, “Operadora de TV a cabo”.",
+        "kind": {
+          "label": "Tipo de fonte",
+          "option": {
+            "m3u_url": "Lista de canais como endereço (URL M3U/M3U8)",
+            "m3u_file": "Lista de canais como arquivo (M3U/M3U8)",
+            "xtream": "Acesso Xtream Codes",
+            "single": "Transmissão única"
+          },
+          "help": {
+            "m3u_url": "O provedor fornece o endereço de uma lista de canais.",
+            "m3u_file": "Você tem um arquivo com canais.",
+            "xtream": "O provedor fornece um servidor, um nome de usuário e uma senha. Só a TV ao vivo é incorporada, sem filmes e séries.",
+            "single": "Um endereço para um canal: HTTP(S) com MPEG-TS ou HLS."
+          }
+        },
+        "address": {
+          "url": "Endereço",
+          "urlHelp": "Apenas salvo, nunca mais exibido; depois a administração mostra esquema, host e porta.",
+          "server": "Servidor",
+          "serverHelp": "O http(s)://host:porta do provedor; depois, apenas esquema, host e porta.",
+          "stored": "Endereço salvo",
+          "replace": "Informar novo endereço"
+        },
+        "file": {
+          "label": "Arquivo",
+          "none": "Nenhum arquivo ainda.",
+          "stored": "A fonte tem um arquivo enviado.",
+          "uploaded": "{{name}} ({{size}}) enviado",
+          "pick": "Escolher arquivo",
+          "replace": "Substituir",
+          "help": ".m3u ou .m3u8, no máximo 200 MiB.",
+          "tooLarge": "O arquivo tem mais de 200 MiB.",
+          "missing": "Escolha um arquivo primeiro."
+        },
+        "access": {
+          "label": "Nome de usuário e senha",
+          "username": "Nome de usuário",
+          "password": "Senha",
+          "optional": "Só para um endereço com login.",
+          "change": "Alterar",
+          "remove": "Remover",
+          "removing": "será removido ao salvar",
+          "keep": "Manter"
+        },
+        "headers": {
+          "label": "Cabeçalhos",
+          "none": "Nenhum cabeçalho.",
+          "name": "Nome do cabeçalho",
+          "nameInvalid": "Apenas letras, dígitos e hifens, no máximo 64 caracteres.",
+          "value": "Valor",
+          "newValue": "Novo valor para {{name}}",
+          "replace": "Substituir valor",
+          "replaceLabel": "Substituir o valor de {{name}}",
+          "remove": "Remover",
+          "removeLabel": "Remover o cabeçalho {{name}}",
+          "unnamed": "sem nome",
+          "add": "Adicionar cabeçalho"
+        },
+        "userAgent": {
+          "label": "User agent",
+          "default": "Padrão do Slouchcat",
+          "own": "User agent próprio",
+          "value": "User agent próprio",
+          "help": "Só pode ser gravado, como um cabeçalho; deixar vazio mantém o que está salvo."
+        },
+        "origins": {
+          "label": "Origens",
+          "help": "Por padrão, credenciais e cabeçalhos vão apenas para a origem do endereço informado. Outras origens você adiciona uma a uma; os segredos de uma fonte https nunca vão para uma origem http.",
+          "none": "Apenas a origem do endereço.",
+          "new": "Outra origem",
+          "newHelp": "Esquema, host e porta, por exemplo https://cdn.example.net:443",
+          "add": "Adicionar origem",
+          "remove": "Remover",
+          "removeLabel": "Remover a origem {{origin}}",
+          "invalid": "Apenas esquema, host e porta (http ou https), sem caminho e sem usuário."
+        },
+        "takeover": {
+          "newChannels": "Oferecer novos canais imediatamente",
+          "newChannelsHelp": "Desligado: novos canais entram desativados na lista de canais, filtro “Novo”.",
+          "groups": "Incorporar os grupos da fonte",
+          "numbers": "Incorporar os números de canal da fonte",
+          "numbersHelp": "Vale só para novos canais; os números próprios permanecem.",
+          "refresh": "A fonte é atualizada manualmente (“Atualizar agora”)."
+        },
+        "test": {
+          "help": "O Slouchcat acessa o endereço uma vez e não altera nenhum canal.",
+          "fix": "Use “Voltar” para ir ao endereço e tente novamente.",
+          "asSingle": "Adicionar como transmissão única",
+          "first": "Teste a fonte primeiro."
+        },
+        "single": {
+          "label": "A que canal pertence a transmissão?",
+          "new": "Criar um novo canal",
+          "add": "Adicionar como fonte reserva de um canal existente",
+          "name": "Nome do canal",
+          "number": "Número",
+          "search": "Buscar canais",
+          "channel": "Canal",
+          "pick": "Escolher um canal"
+        },
+        "apply": {
+          "action": "Salvar a fonte e incorporar os canais",
+          "excluded": "Entradas não incorporadas"
+        },
+        "panels": {
+          "general": "Geral",
+          "address": "Endereço e acesso",
+          "headers": "Cabeçalhos e user agent",
+          "origins": "Origens",
+          "takeover": "Incorporação"
+        },
+        "summary": {
+          "access": "usuário e senha definidos",
+          "noAccess": "sem login",
+          "headers_one": "{{count}} cabeçalho definido ({{names}})",
+          "headers_many": "{{count}} de cabeçalhos definidos ({{names}})",
+          "headers_other": "{{count}} cabeçalhos definidos ({{names}})",
+          "origins_one": "{{number}} outra origem",
+          "origins_many": "{{number}} de outras origens",
+          "origins_other": "{{number}} outras origens",
+          "takeover": "novos canais {{newChannels}} · grupos {{groups}} · números {{numbers}}"
+        },
+        "saved": "“{{name}}” foi salva.",
+        "confirmTitle": "Reconstruir a recepção desta fonte?",
+        "confirmBody_one": "{{count}} espectador está usando esta fonte agora. Com a alteração, a reprodução termina em até 5 segundos e se reconecta.",
+        "confirmBody_many": "{{count}} de espectadores estão usando esta fonte agora. Com a alteração, as reproduções terminam em até 5 segundos e se reconectam.",
+        "confirmBody_other": "{{count}} espectadores estão usando esta fonte agora. Com a alteração, as reproduções terminam em até 5 segundos e se reconectam.",
+        "confirmAction": "Alterar",
+        "remove": "Remover fonte"
+      },
+      "import": {
+        "title": "Importação",
+        "heading": "Importação “{{name}}” · {{time}}",
+        "intro": "O que uma importação alterou ou alteraria.",
+        "back": "Voltar à fonte",
+        "strip": "Resumo da importação",
+        "groups": "Entradas por tipo",
+        "group": {
+          "new": "Novas",
+          "changed": "Alteradas",
+          "missing": "Desaparecidas",
+          "duplicate": "Possíveis duplicatas",
+          "faulty": "Entradas com erro",
+          "unchanged": "Sem alterações"
+        },
+        "keptAlways": "Sempre permanecem: nomes próprios, logos próprios, grupos, números de canal, os favoritos dos espectadores e as atribuições.",
+        "missingNote": "Canais desaparecidos ficam ocultos para os espectadores; seus dados continuam salvos.",
+        "emptyGroup": "Nenhuma entrada deste tipo.",
+        "firstOnly": "As primeiras {{shown}} de {{total}} entradas.",
+        "line": "Linha {{line}}",
+        "take": "Incorporar",
+        "takeLabel": "Incorporar {{name}}",
+        "channelId": "Canal #{{id}}",
+        "columns": {
+          "name": "Nome na lista",
+          "line": "Linha",
+          "reason": "Motivo",
+          "changes": "O que mudou",
+          "kept": "O que permanece",
+          "favorites": "Favoritos",
+          "duplicateOf": "Canal provável",
+          "actions": "Ações"
+        },
+        "change": {
+          "name_changed": "Nome na fonte alterado",
+          "url_changed": "Endereço alterado",
+          "logo_changed": "Logo da fonte alterado",
+          "group_changed": "Grupo alterado",
+          "number_changed": "Número alterado",
+          "identity_conflict": "Identificador ambíguo"
+        },
+        "kept": {
+          "own_name": "Seu nome permanece",
+          "own_logo": "Seu logo permanece",
+          "own_number": "Seu número permanece"
+        },
+        "outcome": {
+          "running": "em andamento",
+          "ok": "tudo certo",
+          "unchanged": "sem alterações",
+          "failed": "falhou",
+          "preview": "prévia"
+        },
+        "countsLine": "{{new}} novas · {{changed}} alteradas · {{missing}} desaparecidas",
+        "failedTitle": "Não foi possível ler a lista: {{reason}}",
+        "failedBody_one": "{{count}} canal anterior permanece inalterado.",
+        "failedBody_many": "Os {{count}} de canais anteriores permanecem inalterados.",
+        "failedBody_other": "Os {{count}} canais anteriores permanecem inalterados.",
+        "retry": "Tentar novamente agora",
+        "delete": "Excluir canal…",
+        "deleteLabel": "Excluir {{name}}",
+        "deleteTitle": "Excluir o canal “{{name}}”?",
+        "deleteBody_one": "{{count}} perfil tem este canal como favorito; o favorito será perdido.",
+        "deleteBody_many": "{{count}} de perfis têm este canal como favorito; os favoritos serão perdidos.",
+        "deleteBody_other": "{{count}} perfis têm este canal como favorito; os favoritos serão perdidos.",
+        "deleted": "“{{name}}” foi excluído."
+      },
+      "channels": {
+        "title": "Canais",
+        "intro": "Todos os canais de todas as fontes. Clique no nome para abrir o canal e editá-lo.",
+        "add": "Adicionar canal",
+        "strip": "Canais em números",
+        "counts": {
+          "active": "Ativos",
+          "activeValue": "{{active}} de {{total}}"
+        },
+        "search": "Buscar canais",
+        "searchPlaceholder": "Nome, número ou nome na fonte",
+        "filters": {
+          "status": "Estado",
+          "source": "Fonte",
+          "category": "Categoria",
+          "sort": "Ordenar",
+          "all": "Todos",
+          "allSources": "Todas as fontes",
+          "allCategories": "Todas as categorias"
+        },
+        "sort": {
+          "number": "Número",
+          "name": "Nome",
+          "status": "Estado"
+        },
+        "activeFilters": "Filtros ativos",
+        "resetFilters": "Remover todos os filtros",
+        "removeFilter": "Remover o filtro {{filter}}",
+        "caption": "Canais da TV ao vivo",
+        "count_one": "{{number}} canal",
+        "count_many": "{{number}} de canais",
+        "count_other": "{{number}} canais",
+        "empty": "Ainda não há canais. Adicione uma fonte primeiro.",
+        "noMatch": "Nenhum canal corresponde.",
+        "columns": {
+          "number": "Nº",
+          "name": "Canal",
+          "place": "País · idioma",
+          "category": "Categoria",
+          "sources": "Fontes",
+          "status": "Estado",
+          "enabled": "Ativo"
+        },
+        "inSource": "Fonte: {{name}}",
+        "sourcesValue_one": "{{number}} (ativa: {{name}})",
+        "sourcesValue_many": "{{number}} (ativa: {{name}})",
+        "sourcesValue_other": "{{number}} (ativa: {{name}})",
+        "status": {
+          "available": "Disponível",
+          "disturbed": "Com falha",
+          "missing": "Desaparecido",
+          "no_source": "Sem fonte",
+          "inactive": "Inativo",
+          "new": "Novo"
+        },
+        "statusSince": {
+          "disturbed": "Com falha desde {{time}}",
+          "missing": "Desaparecido desde {{time}}"
+        },
+        "enabledLabel": "{{name}} ativo",
+        "enabled": "“{{name}}” está visível para os espectadores novamente.",
+        "disabled": "“{{name}}” está oculto para tudo o que for novo.",
+        "ended_one": "“{{name}}” está oculto; {{count}} reprodução foi encerrada.",
+        "ended_many": "“{{name}}” está oculto; {{count}} de reproduções foram encerradas.",
+        "ended_other": "“{{name}}” está oculto; {{count}} reproduções foram encerradas.",
+        "disableTitle": "Ocultar {{name}}?",
+        "disableBody_one": "{{count}} espectador continua assistindo, por no máximo 12 horas. Ocultar não é uma medida de segurança.",
+        "disableBody_many": "{{count}} de espectadores continuam assistindo, por no máximo 12 horas. Ocultar não é uma medida de segurança.",
+        "disableBody_other": "{{count}} espectadores continuam assistindo, por no máximo 12 horas. Ocultar não é uma medida de segurança.",
+        "disable": "Ocultar",
+        "disableAndEnd": "Ocultar e encerrar já"
+      },
+      "editor": {
+        "close": "Fechar canal",
+        "number": "Nº {{number}}",
+        "enabled": "Ativo",
+        "disabledSince": "Oculto desde {{time}}; as reproduções em andamento terminam no máximo 12 horas depois.",
+        "panels": {
+          "general": "Geral",
+          "logo": "Logo",
+          "groups": "Grupos",
+          "streams": "Fontes",
+          "technical": "Técnica",
+          "availability": "Disponibilidade",
+          "usage": "Uso"
+        },
+        "name": "Nome",
+        "resetName": "Voltar ao nome da fonte",
+        "numberLabel": "Número",
+        "country": "País",
+        "countryHelp": "Duas letras, por exemplo CH",
+        "language": "Idioma",
+        "languageHelp": "Código do idioma, por exemplo de",
+        "category": "Categoria",
+        "noCategory": "Nenhuma",
+        "logo": "Logo",
+        "logoSource": "da fonte",
+        "logoOwn": "endereço próprio",
+        "logoUrl": "Endereço próprio",
+        "logoUrlField": "Endereço do logo",
+        "logoUrlHelp": "Apenas endereços públicos; o servidor busca a imagem.",
+        "logoAfterSave": "Um endereço próprio aparece depois de salvar.",
+        "noGroups": "Nenhum grupo",
+        "groupsHelp": "Os grupos vêm das fontes; grupos próprios virão depois.",
+        "streamsSummary_one": "{{number}} fonte, ativa: {{name}}",
+        "streamsSummary_many": "{{number}} de fontes, ativa: {{name}}",
+        "streamsSummary_other": "{{number}} fontes, ativa: {{name}}",
+        "streamsHelp": "Se a primeira fonte falhar, o Slouchcat usa a próxima na próxima sintonização.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "ainda não verificada",
+          "ok": "tudo certo",
+          "failing": "falhando",
+          "drm": "protegida contra cópia",
+          "encrypted": "criptografada",
+          "local_not_allowed": "destino na rede local não permitido",
+          "unsupported": "não suportada"
+        },
+        "testLabel": "Testar {{name}}",
+        "up": "Mover para cima",
+        "upLabel": "Mover {{name}} para cima",
+        "down": "Mover para baixo",
+        "downLabel": "Mover {{name}} para baixo",
+        "notMeasured": "ainda não medido",
+        "noAudio": "O canal não tem som",
+        "noVideo": "O canal não tem imagem",
+        "availabilitySummary_one": "{{state}}, {{count}} queda em 7 dias",
+        "availabilitySummary_many": "{{state}}, {{count}} de quedas em 7 dias",
+        "availabilitySummary_other": "{{state}}, {{count}} quedas em 7 dias",
+        "openDiagnostics": "Abrir diagnóstico",
+        "favorites_one": "{{number}} favorito",
+        "favorites_many": "{{number}} de favoritos",
+        "favorites_other": "{{number}} favoritos",
+        "save": "Salvar",
+        "saved": "“{{name}}” foi salvo.",
+        "endNow": "Encerrar já…",
+        "endNowTitle": "Encerrar já tudo o que está em andamento em {{name}}?",
+        "endNowBody_one": "{{count}} espectador verá “Canal indisponível”. O canal também será ocultado.",
+        "endNowBody_many": "{{count}} de espectadores verão “Canal indisponível”. O canal também será ocultado.",
+        "endNowBody_other": "{{count}} espectadores verão “Canal indisponível”. O canal também será ocultado.",
+        "endNowAction": "Encerrar já",
+        "delete": "Excluir canal",
+        "deleteTitle": "Excluir o canal “{{name}}”?",
+        "deleteBody_one": "{{count}} perfil tem este canal como favorito; o favorito será perdido.",
+        "deleteBody_many": "{{count}} de perfis têm este canal como favorito; os favoritos serão perdidos.",
+        "deleteBody_other": "{{count}} perfis têm este canal como favorito; os favoritos serão perdidos.",
+        "deleted": "“{{name}}” foi excluído."
+      },
+      "streams": {
+        "title": "Transmissões ativas",
+        "intro": "Cada canal que o Slouchcat está recebendo agora, com fonte, espectadores e técnica. As reproduções individuais por dispositivo ficam em Usuários e dispositivos › Transmissões.",
+        "strip": "Recepção em números",
+        "transcodes": "Transcodificações",
+        "incoming": "Banda de entrada",
+        "incomingNote": "das fontes",
+        "filter": "Filtrar por estado",
+        "all": "Todos",
+        "caption": "Receptores em andamento",
+        "empty": "O Slouchcat não está recebendo nenhum canal no momento.",
+        "noneOfState": "Nenhum receptor neste estado no momento.",
+        "columns": {
+          "channel": "Canal",
+          "source": "Fonte ativa",
+          "state": "Recepção",
+          "reason": "Motivo",
+          "runtime": "Em execução há",
+          "viewers": "Espectadores",
+          "bitrate": "Taxa de bits",
+          "actions": "Ações"
+        },
+        "mainSource": "{{name}} (fonte principal)",
+        "fallbackSource": "Fonte reserva {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Conectando",
+          "running": "Em execução",
+          "reconnecting": "Aguardando",
+          "disturbed": "Com falha",
+          "grace": "Carência"
+        },
+        "attempt": "Tentativa {{n}} de {{of}}",
+        "reason": {
+          "viewer": "Espectador"
+        },
+        "viewers_one": "{{count}} espectador",
+        "viewers_many": "{{count}} de espectadores",
+        "viewers_other": "{{count}} espectadores",
+        "reconnect": "Reconectar",
+        "reconnectLabel": "Reconectar {{name}}",
+        "reconnecting": "{{name}} está se reconectando.",
+        "stop": "Encerrar",
+        "stopLabel": "Encerrar a recepção de {{name}}",
+        "stopTitle": "Encerrar a recepção de {{name}}?",
+        "stopBody_one": "{{count}} espectador será interrompido.",
+        "stopBody_many": "{{count}} de espectadores serão interrompidos.",
+        "stopBody_other": "{{count}} espectadores serão interrompidos.",
+        "stopped": "Recepção de {{name}} encerrada.",
+        "site": "Endereço da fonte",
+        "transcoding": "Transcodificação",
+        "direct_one": "{{count}} direta",
+        "direct_many": "{{count}} diretas",
+        "direct_other": "{{count}} diretas",
+        "transcoded_one": "{{count}} transcodificada",
+        "transcoded_many": "{{count}} transcodificadas",
+        "transcoded_other": "{{count}} transcodificadas",
+        "ring": "Buffer de início",
+        "viewersTitle": "Espectadores",
+        "noViewers": "Ninguém está assistindo no momento.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "direta",
+          "audio_transcode": "som transcodificado",
+          "video_transcode": "transcodificada"
+        }
+      },
+      "diagnostics": {
+        "title": "Monitoramento e diagnóstico",
+        "intro": "Canais inacessíveis, transmissões com erro, reconexões e o registro. Textos sem credenciais, endereços apenas como host.",
+        "strip": "Monitoramento em números",
+        "now": "Com falha agora",
+        "nothingNow": "Nenhum canal está com falha no momento.",
+        "days7": "Últimos 7 dias",
+        "days7Summary": "{{outages}} quedas · {{reconnects}} reconexões",
+        "outagesValue_one": "{{number}} queda",
+        "outagesValue_many": "{{number}} de quedas",
+        "outagesValue_other": "{{number}} quedas",
+        "reconnectsValue_one": "{{number}} reconexão",
+        "reconnectsValue_many": "{{number}} de reconexões",
+        "reconnectsValue_other": "{{number}} reconexões",
+        "alert": "Alerta",
+        "alertValue_one": "após {{count}} minuto",
+        "alertValue_many": "após {{count}} de minutos",
+        "alertValue_other": "após {{count}} minutos",
+        "alertUsedOnly": "só para canais em uso",
+        "columns": {
+          "channel": "Canal",
+          "state": "Estado",
+          "message": "Mensagem",
+          "actions": "Ações"
+        },
+        "kind": {
+          "unreachable": "Inacessível",
+          "no_audio": "Sem som",
+          "reconnecting": "Reconectando"
+        },
+        "since": "desde {{time}}",
+        "next": "próxima tentativa {{time}}",
+        "check": "Verificar",
+        "edit": "Editar canal",
+        "sources": "Fontes",
+        "accessCheck": "Conferir acesso",
+        "accessCheckUntil": "Conferir acesso · próxima tentativa {{time}}",
+        "patternA": "A fonte recusa mais uma conexão (padrão A) · a recepção preventiva fica em pausa até {{time}}",
+        "patternB": "A fonte derrubou a conexão mais antiga (padrão B) · a recepção preventiva fica em pausa até {{time}}",
+        "restingRule": "Pausas da recepção preventiva: 30 minutos, na segunda vez 6 horas, depois 24 horas. É um comportamento em tempo de execução, não uma configuração por fonte; uma reinicialização o esquece.",
+        "heat": "Quedas por hora",
+        "perChannel": "Por canal",
+        "outages": "Quedas",
+        "reconnects": "Reconexões",
+        "lastError": "Último erro",
+        "log": {
+          "title": "Registro",
+          "kind": "Tipo",
+          "allKinds": "Todos",
+          "at": "Hora",
+          "event": "Evento",
+          "empty": "Nenhuma entrada.",
+          "more": "Carregar mais"
+        },
+        "rules": {
+          "title": "Regras do monitoramento",
+          "summary_one": "Alerta após {{count}} min · poucas verificações",
+          "summary_many": "Alerta após {{count}} min · poucas verificações",
+          "summary_other": "Alerta após {{count}} min · poucas verificações",
+          "reconnect": {
+            "label": "Reconexão",
+            "value": "escala fixa de 1, 2, 5, 10, 20 segundos, depois “com falha”; não ajustável"
+          },
+          "stall": {
+            "label": "Travamento",
+            "value": "10 segundos sem dados; no HLS, uma vez e meia a duração-alvo, quando isso for mais"
+          },
+          "start": {
+            "label": "Prazos de início",
+            "value": "até o primeiro byte, 15 s por tentativa; até “em execução”, de 15 a 45 s"
+          },
+          "notify": {
+            "label": "Notificar o administrador",
+            "value_one": "quando um canal em uso fica com falha por mais de {{count}} minuto; uma vez por fonte e hora",
+            "value_many": "quando um canal em uso fica com falha por mais de {{count}} de minutos; uma vez por fonte e hora",
+            "value_other": "quando um canal em uso fica com falha por mais de {{count}} minutos; uma vez por fonte e hora"
+          },
+          "checks": {
+            "label": "Verificação de canais em repouso",
+            "value": "apenas canais favoritos de algum perfil; uma verificação por vez, nunca em uma fonte que esteja sendo recebida"
+          },
+          "noRoundRobin": "Uma lista de 10.000 canais não é verificada em rodízio."
+        },
+        "channelTitle": "Diagnóstico de {{name}}",
+        "checkNow": "Verificar agora",
+        "checkHelp": "Conecta-se uma vez a cada fonte, uma após a outra, e lê até a transmissão funcionar, no máximo até os prazos de início.",
+        "copy": "Copiar detalhes técnicos",
+        "copied": "Detalhes técnicos copiados.",
+        "copyFailed": "Não foi possível copiar."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "recepção iniciada",
+          "ingest_ended": "recepção encerrada",
+          "reconnect": "reconexão",
+          "disturbed": "com falha",
+          "recovered": "disponível novamente",
+          "precaution_resting": "recepção preventiva em pausa",
+          "single_stream": "modo de conexão única",
+          "access_check": "conferir acesso",
+          "import_done": "importação concluída",
+          "import_failed": "importação falhou"
+        }
+      }
+    },
     "editor": {
       "close": "Fechar",
       "openAdmin": "Abrir na administração",
@@ -3486,6 +4288,7 @@
         "audiobook": "Audiolivros",
         "podcast": "Podcasts",
         "radio": "Rádio",
+        "live": "TV ao vivo",
         "unknown": "Contagem desconhecida"
       },
       "kinds": {
@@ -3494,7 +4297,8 @@
         "extra": "Extra",
         "audiobook": "Audiolivro",
         "podcast": "Podcast",
-        "radio": "Rádio"
+        "radio": "Rádio",
+        "live": "TV ao vivo"
       },
       "partial": {
         "streams": "As reproduções ficam ausentes da lista até a solicitação funcionar de novo.",
@@ -3580,7 +4384,8 @@
         "stopBody": "A reprodução de “{{station}}” para no dispositivo em segundos.",
         "stopConfirm": "Interromper o rádio",
         "stopped": "Rádio de {{profile}} interrompido."
-      }
+      },
+      "live": "Ao vivo"
     },
     "podcasts": {
       "title": "Podcasts",
@@ -4049,11 +4854,13 @@
       "kind": {
         "library": "Biblioteca",
         "radio": "Rádio",
+        "livetv": "TV ao vivo",
         "collections": "Coleções",
         "picks": "Escolhas"
       },
       "name": {
         "radio": "Rádio",
+        "livetv": "TV ao vivo",
         "collections": "Coleções",
         "picks": "Escolhas dos usuários"
       },
@@ -4061,6 +4868,9 @@
         "stations_one": "{{number}} estação",
         "stations_many": "{{number}} de estações",
         "stations_other": "{{number}} estações",
+        "channels_one": "{{number}} canal",
+        "channels_many": "{{number}} de canais",
+        "channels_other": "{{number}} canais",
         "collections_one": "{{number}} coleção",
         "collections_many": "{{number}} de coleções",
         "collections_other": "{{number}} coleções",
@@ -4375,6 +5185,7 @@
       "overview": "Visão geral",
       "areas": {
         "media": "Mídias",
+        "livetv": "TV ao vivo",
         "people": "Usuários e dispositivos",
         "home": "Página inicial",
         "automation": "Automação",
@@ -4413,6 +5224,9 @@
         "silent_one": "{{name}}, {{formatted}} webhook em silêncio",
         "silent_many": "{{name}}, {{formatted}} de webhooks em silêncio",
         "silent_other": "{{name}}, {{formatted}} webhooks em silêncio",
+        "liveDisturbed_one": "{{name}}, {{formatted}} canal com falha",
+        "liveDisturbed_many": "{{name}}, {{formatted}} de canais com falha",
+        "liveDisturbed_other": "{{name}}, {{formatted}} canais com falha",
         "integrations": "{{name}}, {{configured}} de {{total}} configuradas",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4477,6 +5291,21 @@
       },
       "audiobookSources": {
         "title": "Fontes de audiolivros"
+      },
+      "liveOverview": {
+        "title": "Visão geral"
+      },
+      "liveSources": {
+        "title": "Fontes"
+      },
+      "liveChannels": {
+        "title": "Canais"
+      },
+      "liveStreams": {
+        "title": "Transmissões"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnóstico"
       },
       "server": {
         "title": "Servidor"
@@ -4797,7 +5626,12 @@
         "tagsFailed_other": "{{count}} etiquetas não definidas",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Ver etiquetas ausentes"
-      }
+      },
+      "liveSetup": "Adicionar uma fonte, conferir os canais, liberar contas",
+      "liveOpen": "Abrir TV ao vivo",
+      "liveMore_one": "Mais {{count}} aviso na TV ao vivo",
+      "liveMore_many": "Mais {{count}} de avisos na TV ao vivo",
+      "liveMore_other": "Mais {{count}} avisos na TV ao vivo"
     },
     "integrations": {
       "title": "Integrações",
@@ -5504,6 +6338,14 @@
         "limitFixed": "Limite: {{limit}}. Para administradores, não é possível alterá-lo aqui.",
         "savedOn": "{{email}} agora pode solicitar títulos.",
         "savedOff": "{{email}} não pode mais solicitar títulos."
+      },
+      "live": {
+        "title": "TV ao vivo",
+        "switch": "TV ao vivo",
+        "chip": "TV ao vivo",
+        "help": "A conta pode usar a TV ao vivo. O perfil principal decide pelos seus perfis.",
+        "revoke": "As reproduções de TV ao vivo em andamento dos perfis terminam ao salvar.",
+        "noAgeCheck": "A TV ao vivo não tem verificação de idade. Perfis com limite de idade veem todos os canais quando o perfil principal os libera."
       }
     },
     "backup": {
@@ -5587,6 +6429,12 @@
         "title": "O servidor está reiniciando",
         "body": "O backup (versão {{version}}) é verificado e aplicado na inicialização. Assim que o servidor responder de novo, a tela de login abre.",
         "noSecrets": "O backup não contém credenciais: depois, informe de novo as chaves, o servidor de e-mail e o bot do Telegram em Integrações."
+      },
+      "live": {
+        "title": "TV ao vivo no backup",
+        "summary": "Fontes e canais, sem buffers",
+        "holds": "Gravações e buffers não fazem parte do backup. Fontes, canais, atribuições e agendamentos são incluídos.",
+        "secrets": "Um backup sem segredos apaga as credenciais das fontes. Após uma restauração, informe novamente o acesso das fontes."
       }
     },
     "restart": {
@@ -5830,7 +6678,8 @@
         "library": "Biblioteca",
         "metadata": "Metadados",
         "delivery": "Entrega",
-        "system": "Sistema"
+        "system": "Sistema",
+        "livetv": "TV ao vivo"
       },
       "card": {
         "queued": "Na fila",
@@ -6275,6 +7124,16 @@
           "name": "Excluir biblioteca",
           "description": "Exclui uma biblioteca com seus títulos e tudo o que se refere a eles, mas nunca um arquivo; antes faz backup do banco de dados.",
           "trigger": "“Excluir biblioteca…” na administração; se a execução falhar, a biblioteca volta"
+        },
+        "livetv_sources_refresh": {
+          "name": "Atualizar lista de canais",
+          "description": "Lê novamente a lista de canais de uma fonte e compara seus canais; nomes, logos, números e favoritos próprios permanecem.",
+          "trigger": "“Atualizar agora” e a adição de uma fonte"
+        },
+        "livetv_logo_fetch": {
+          "name": "Buscar logos dos canais",
+          "description": "Busca os logos dos canais pelo servidor, com limite de velocidade, e os armazena.",
+          "trigger": "uma importação com logos novos ou alterados"
         }
       },
       "tabs": {
@@ -6310,6 +7169,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Atualizações pausadas",
+      "livetvPause": "Pausar interrompe importações e verificações, nunca a recepção.",
       "filter": {
         "label": "Filtrar tipos de tarefa por estado",
         "all": "Todas",
