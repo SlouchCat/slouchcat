@@ -1,5 +1,11 @@
 import { expect, test } from './fixtures';
-import { expectFocusOn, expectVisibleFocus, resetFocus, tabTo } from './keyboard';
+import {
+  expectFocusOn,
+  expectNoFocusTrap,
+  expectVisibleFocus,
+  resetFocus,
+  tabTo,
+} from './keyboard';
 import { audio, miniPlayer, playStation, resetRadioPreferences, stopRadio } from './radio';
 import {
   channel,
@@ -157,6 +163,30 @@ test('zapping by keys and the channel list, one session, no time shift @keyboard
   await tabTo(page, previous, 10);
   await page.keyboard.press('ArrowRight');
   await expectFocusOn(page, page.getByRole('button', { name: /^Nächster Sender/ }));
+
+  // No focus trap with the channel list, a menu or the key help open (rule 8): Tab goes on to the
+  // end of the player.
+  await page.keyboard.press('c');
+  await expect(list).toBeVisible();
+  await expectNoFocusTrap(page);
+  await page.keyboard.press('c');
+  await expect(list).toHaveCount(0);
+  // A menu is a popover of react-aria, as in every player of the app: the arrow keys move inside,
+  // Esc closes it and gives the focus back to its button, from where Tab goes on.
+  const sound = page.getByRole('button', { name: /^Ton: / });
+  await sound.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expectFocusOn(page, sound);
+  await expectNoFocusTrap(page);
+  await page.getByRole('button', { name: 'Tastenkürzel' }).press('Enter');
+  const help = page.getByRole('region', { name: 'Tasten im Live-Player' });
+  await expect(help).toBeVisible();
+  await expectNoFocusTrap(page);
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
 
   // Esc leaves the player; the session ends.
   await page.keyboard.press('Escape');

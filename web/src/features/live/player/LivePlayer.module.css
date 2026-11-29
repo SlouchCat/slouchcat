@@ -275,14 +275,32 @@
   text-align: center;
 }
 
-@media (width < 768px) {
-  .zapLabel {
+/*
+ * Below 1024 px the bar shows symbols only (14 section 4.10): the words of the channel buttons and
+ * of the sound and quality menus stay for screen readers (each button keeps its aria-label), and
+ * the buttons shrink to squares like the other symbols, so the bar no longer breaks unevenly.
+ */
+@media (width < 1024px) {
+  .wideLabel {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  .toolbar button:has(> .wideLabel) {
+    gap: 0;
+    min-width: var(--sc-control-height);
+    padding-inline: 0;
+  }
+}
+
+@media (width < 768px) {
+  /* The channel list covers the whole picture on a phone (ChannelZapList, opaque there). */
+  .zap {
+    inset-inline-end: 0;
   }
 
   .top,

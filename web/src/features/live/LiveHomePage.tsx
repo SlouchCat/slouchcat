@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
-import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import {
   ChannelCard,
@@ -16,7 +15,13 @@ import {
   SpatialPage,
 } from '@/ui';
 import { LinkCard } from '@/ui/aria';
-import { channelCaption, channelLogo, channelTitle, favoriteOf } from './labels';
+import {
+  channelCaption,
+  channelDisturbed,
+  channelLogo,
+  channelWatchLabel,
+  favoriteOf,
+} from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import {
@@ -41,8 +46,7 @@ const FAVORITES_LIST = 'fav';
  * every channel from «Zuletzt gesehen» and through the favourites from «Meine Sender».
  */
 export function LiveHomePage() {
-  const { t, i18n } = useTranslation();
-  const language = intlLocale(i18n.language);
+  const { t } = useTranslation();
   useDocumentTitle(t('live.home.title'));
   const home = useQuery(liveHomeQuery);
   // The size of the offer: the empty state and the count beside the title.
@@ -67,9 +71,9 @@ export function LiveHomePage() {
       number={channel.number}
       name={channel.name}
       logoUrl={channelLogo(channel, 'w256')}
-      caption={channelCaption(t, language, channel)}
-      disturbed={channel.state === 'disturbed' ? t('live.channels.unavailable') : undefined}
-      watchLabel={t('live.channels.watch', { name: channelTitle(channel) })}
+      caption={channelCaption(t, channel)}
+      disturbed={channelDisturbed(t, channel)}
+      watchLabel={channelWatchLabel(t, channel)}
       href={paths.liveWatch(channel.id, list)}
       favorite={favoriteOf(t, channel, toggle)}
       focusKey={`${prefix}-${channel.id}`}
@@ -77,13 +81,14 @@ export function LiveHomePage() {
   );
 
   // The row titles with their action; with cards the row's paging buttons close them on the right.
+  // The action is a ghost button: its text lines up with the title's when the head wraps.
   const recentHead = (
     <div className={styles.sectionHead}>
       <h2 id="live-recent" className={styles.sectionTitle}>
         {t('live.home.recent')}
       </h2>
       {recent.length > 0 && (
-        <SpatialGroup>
+        <SpatialGroup className={styles.sectionAction}>
           <SpatialButton
             variant="ghost"
             size="sm"
@@ -102,7 +107,7 @@ export function LiveHomePage() {
         {t('live.home.favorites')}
       </h2>
       {favorites.length > 0 && (
-        <SpatialGroup>
+        <SpatialGroup className={styles.sectionAction}>
           <SpatialButtonLink variant="ghost" size="sm" href={paths.liveFavorites}>
             {t('live.home.allFavorites')}
           </SpatialButtonLink>
@@ -165,9 +170,18 @@ export function LiveHomePage() {
                   )}
                 </>
               ) : (
-                <RowList focusKey={RECENT_KEY} arrows="hover" header={recentHead}>
-                  {recent.map((channel) => card(channel, RECENT_KEY, ALL_LIST))}
-                </RowList>
+                // The row runs to the window's edge, its cards in line with the title (as on the
+                // start page): it takes back the page's gutter, which the row keeps inside.
+                <div className={styles.bleed}>
+                  <RowList
+                    focusKey={RECENT_KEY}
+                    variant="landscape"
+                    arrows="hover"
+                    header={recentHead}
+                  >
+                    {recent.map((channel) => card(channel, RECENT_KEY, ALL_LIST))}
+                  </RowList>
+                </div>
               )}
             </section>
 
@@ -182,9 +196,16 @@ export function LiveHomePage() {
                   )}
                 </>
               ) : (
-                <RowList focusKey={FAVORITES_KEY} arrows="hover" header={favoritesHead}>
-                  {favorites.map((channel) => card(channel, FAVORITES_KEY, FAVORITES_LIST))}
-                </RowList>
+                <div className={styles.bleed}>
+                  <RowList
+                    focusKey={FAVORITES_KEY}
+                    variant="landscape"
+                    arrows="hover"
+                    header={favoritesHead}
+                  >
+                    {favorites.map((channel) => card(channel, FAVORITES_KEY, FAVORITES_LIST))}
+                  </RowList>
+                </div>
               )}
             </section>
 
@@ -197,7 +218,7 @@ export function LiveHomePage() {
                   href={paths.liveChannels}
                   title={t('live.home.allChannels')}
                   description={t('live.home.allChannelsHint')}
-                  icon="tv"
+                  icon="live"
                 />
                 <LinkCard
                   href={paths.liveFavorites}

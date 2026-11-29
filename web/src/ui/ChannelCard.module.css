@@ -2,6 +2,16 @@
 .card {
   position: relative;
   min-width: 0;
+  transition: transform var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+/*
+ * The keyboard focus scales the whole tile, its ring and the heart with it (the pattern of
+ * PosterCard's cell): a scaled picture alone would cover the link's ring at its top. The pointer
+ * lifts only the picture.
+ */
+.card:has(:focus-visible) {
+  transform: scale(var(--sc-focus-scale));
 }
 
 .main {
@@ -26,9 +36,15 @@
   transition: transform var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
 }
 
-.main:hover .picture,
-.main:focus-visible .picture {
-  transform: scale(var(--sc-focus-scale));
+@media (hover: hover) {
+  .card:not(:has(:focus-visible)) .main:hover .picture {
+    transform: scale(var(--sc-focus-scale));
+  }
+}
+
+/* The logo grows with the tile, so it never runs into the number or the heart (LS-01 on a phone). */
+.logo {
+  width: 36%;
 }
 
 .number {
@@ -66,8 +82,14 @@
 
 .disturbed {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sc-space-1);
+}
+
+.badge {
+  color: var(--sc-color-state-warning);
+  font-weight: var(--sc-font-weight-semibold);
 }
 
 .favorite {

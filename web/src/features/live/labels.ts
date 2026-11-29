@@ -1,25 +1,39 @@
 import type { TFunction } from 'i18next';
 import { imageUrl } from '@/api/client';
-import { countryName, radioLanguageName } from '@/app/radio/labels';
 import type { LiveChannel } from './queries';
 
-// Texts of a channel for the UI. Countries and languages come from the browser (Intl.DisplayNames),
-// the categories from the locale files (E-28-18 (a)).
+// Texts of a channel for the UI. The categories come from the locale files (E-28-18 (a)); the
+// countries and languages of the filters from the browser (LiveChannelsPage, Intl.DisplayNames).
 
 export const categoryName = (t: TFunction, category: string) =>
   t(`live.category.${category}`, { defaultValue: category });
 
-/** «Schweiz · Deutsch · Nachrichten»: what is known about the channel, in that order. */
-export function channelCaption(t: TFunction, language: string, channel: LiveChannel): string {
+/**
+ * The line under a channel's name in rows, tiles and the player's list: «Keine Programmdaten»
+ * (muted, 14 section 3.2; the programme comes with stage 2, as in the apps) and what the channel
+ * lacks («Nur Ton», «Ohne Ton»). Country, language and category stay with the filters: the
+ * mockups show none of them in a row.
+ */
+export function channelCaption(t: TFunction, channel: LiveChannel): string {
   const parts = [
-    channel.country ? countryName(language, channel.country) : undefined,
-    channel.language ? radioLanguageName(language, channel.language) : undefined,
-    ...(channel.categories ?? []).slice(0, 2).map((category) => categoryName(t, category)),
+    t('live.epg.none'),
     channel.noVideo ? t('live.channels.noVideo') : undefined,
     channel.noAudio ? t('live.channels.noAudio') : undefined,
   ];
   return parts.filter(Boolean).join(' · ');
 }
+
+/** A disturbed channel: the word «Gestört» and «Gerade nicht erreichbar» (14 section 3.2). */
+export const channelDisturbed = (t: TFunction, channel: LiveChannel) =>
+  channel.state === 'disturbed'
+    ? { label: t('live.channels.disturbed'), text: t('live.channels.unavailable') }
+    : undefined;
+
+/** The accessible name of a channel's tile or row: what a press does («3 SRF info einschalten»). */
+export const channelWatchLabel = (t: TFunction, channel: Pick<LiveChannel, 'name' | 'number'>) =>
+  channel.number === undefined
+    ? t('live.channels.watch', { name: channel.name })
+    : t('live.channels.watchNumber', { number: channel.number, name: channel.name });
 
 /** The logo's URL; a channel without a stored logo (no hash) shows its initials, unasked. */
 export const channelLogo = (channel: LiveChannel, size: 'w96' | 'w256' = 'w96') =>

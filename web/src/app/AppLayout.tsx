@@ -311,7 +311,7 @@ export function AppLayout() {
       return {
         href: paths.live,
         label: t('live.nav.title'),
-        icon: 'tv',
+        icon: 'live',
         count: t('live.nav.count', { count }),
         accessibleLabel: t('live.nav.label', { name: t('live.nav.title'), count }),
         current: pathname === paths.live || pathname.startsWith(`${paths.live}/`),
@@ -357,7 +357,7 @@ export function AppLayout() {
           {
             href: paths.live,
             label: t('live.nav.title'),
-            icon: 'tv' as const,
+            icon: 'live' as const,
             // The band's entry leads to the same page; the arrow keys need two names.
             focusId: 'live-top',
             current: pathname === paths.live || pathname.startsWith(`${paths.live}/`),

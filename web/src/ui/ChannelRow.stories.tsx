@@ -8,7 +8,7 @@ const noop = () => undefined;
 const base: ComponentProps<typeof ChannelRow> = {
   number: 3,
   name: 'Testkanal Info',
-  caption: 'Schweiz · Deutsch · Nachrichten',
+  caption: 'Keine Programmdaten',
   watchLabel: '3 Testkanal Info einschalten',
   href: '/live/watch/3',
   favorite: { pressed: false, label: 'Testkanal Info zu Meine Sender', onPress: noop },
@@ -46,7 +46,7 @@ export const Disturbed: Story = {
 
 /** A channel without a number comes at the end of the list. */
 export const WithoutNumber: Story = {
-  args: { number: undefined, name: 'Beispiel Regional', caption: 'Schweiz · Deutsch · Regional' },
+  args: { number: undefined, name: 'Beispiel Regional', caption: 'Keine Programmdaten · Nur Ton' },
 };
 
 /** In the player's channel list: compact, a button, the channel that plays marked. */

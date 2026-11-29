@@ -157,6 +157,16 @@
 }
 
 /*
+ * A 16:9 tile (ChannelCard, concept 28 LS-01): one and a half posters wide, so the logo, the number
+ * and the heart have room beside each other on a phone too; unlike `tiles` it stays a row.
+ */
+.landscape {
+  flex: none;
+  width: calc(1.5 * var(--row-card-width));
+  scroll-snap-align: start;
+}
+
+/*
  * «Meine Medien» (concept 21 P-9): from 768 px the tiles fill the width, as many per line as fit
  * at least --sc-size-my-media-tile wide, further lines below; below 768 px they stay a row to swipe.
  * #poster-prepaint:has(> .tile) in global.css paints the same grid; change them together.

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Button } from './Button';
 import { ChannelRow } from './ChannelRow';
 import styles from './ChannelZapList.module.css';
 
@@ -6,7 +7,8 @@ import styles from './ChannelZapList.module.css';
 // a column on the left over a scrim, the picture plays on behind it (one playback, no second
 // player). It opens on the channel that plays; ↑/↓ move, Home/End jump, a typed letter jumps to
 // the first channel with that name, Enter tunes and closes, Esc closes (the player puts the focus
-// back on its button). Above the channels the choice of the list the player zaps through.
+// back on its button). Above the channels the choice of the list the player zaps through. Below
+// 768 px it covers the whole picture and has a close button, for a touch screen without Esc.
 
 export interface ZapChannel {
   id: number;
@@ -14,6 +16,8 @@ export interface ZapChannel {
   name: string;
   logoUrl?: string;
   caption?: string;
+  /** The server reports the channel disturbed («Gestört», «Gerade nicht erreichbar»). */
+  disturbed?: { label: string; text: string };
   /** Accessible name of the row («3 SRF info einschalten»). */
   watchLabel: string;
 }
@@ -21,8 +25,10 @@ export interface ZapChannel {
 interface ChannelZapListProps {
   /** Spoken name of the column («Senderliste»). */
   label: string;
-  /** The heading over the rows («Liste: Meine Sender»). */
+  /** The heading over the rows («Senderliste»). */
   title: string;
+  /** Name of the close button, shown below 768 px («Schliessen»). */
+  closeLabel: string;
   /** The choice of the list (a select), above the rows. */
   listChoice?: ReactNode;
   channels: readonly ZapChannel[];
@@ -40,6 +46,7 @@ const ROW = '[data-zap]';
 export function ChannelZapList({
   label,
   title,
+  closeLabel,
   listChoice,
   channels,
   currentId,
@@ -102,7 +109,18 @@ export function ChannelZapList({
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section className={styles.column} aria-label={label} onKeyDown={onKeyDown}>
       <div className={styles.head}>
-        <h2 className={styles.title}>{title}</h2>
+        <div className={styles.titleLine}>
+          <h2 className={styles.title}>{title}</h2>
+          <span className={styles.close}>
+            <Button
+              variant="ghost"
+              icon="close"
+              iconOnly
+              aria-label={closeLabel}
+              onPress={onClose}
+            />
+          </span>
+        </div>
         {listChoice}
       </div>
       {channels.length === 0 ? (
@@ -120,6 +138,7 @@ export function ChannelZapList({
                 name={channel.name}
                 logoUrl={channel.logoUrl}
                 caption={channel.caption}
+                disturbed={channel.disturbed}
                 watchLabel={channel.watchLabel}
                 current={channel.id === currentId ? { label: currentLabel } : undefined}
                 onWatch={() => onChoose(channel.id)}

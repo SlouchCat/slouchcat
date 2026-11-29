@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
-import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import {
   ChannelRow,
@@ -17,7 +16,14 @@ import {
   StationLogo,
 } from '@/ui';
 import { StatusRegion, useStatusMessage } from '@/ui/aria';
-import { channelCaption, channelLogo, channelTitle, favoriteOf } from './labels';
+import {
+  channelCaption,
+  channelDisturbed,
+  channelLogo,
+  channelTitle,
+  channelWatchLabel,
+  favoriteOf,
+} from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import { liveFavoritesQuery, useLiveFavoriteOrder, type LiveChannel } from './queries';
@@ -46,8 +52,7 @@ export function movedOrder(ids: readonly number[], index: number, move: Move): n
  * the focus stays on it. Every step is stored at once.
  */
 export function LiveFavoritesPage() {
-  const { t, i18n } = useTranslation();
-  const language = intlLocale(i18n.language);
+  const { t } = useTranslation();
   useDocumentTitle(t('live.favorites.title'));
   const favorites = useQuery(liveFavoritesQuery);
   const order = useLiveFavoriteOrder();
@@ -132,6 +137,22 @@ export function LiveFavoritesPage() {
             </SpatialGroup>
           )}
         </div>
+        {/* «Alle Sender | Meine Sender» (mockup LS-03): the two lists of channels, as links. */}
+        <nav aria-label={t('live.channels.group')}>
+          <SpatialGroup focusKey="live-lists" className={styles.segment}>
+            <SpatialButtonLink variant="ghost" size="sm" href={paths.liveChannels}>
+              {t('live.channels.allChannels')}
+            </SpatialButtonLink>
+            <SpatialButtonLink
+              variant="secondary"
+              size="sm"
+              href={paths.liveFavorites}
+              aria-current="page"
+            >
+              {t('live.channels.myChannels')}
+            </SpatialButtonLink>
+          </SpatialGroup>
+        </nav>
         {status}
         <StatusRegion message={message} />
 
@@ -172,16 +193,9 @@ export function LiveFavoritesPage() {
                   number={channel.number}
                   name={channel.name}
                   logoUrl={channelLogo(channel)}
-                  caption={channelCaption(t, language, channel)}
-                  disturbed={
-                    channel.state === 'disturbed'
-                      ? {
-                          label: t('live.channels.disturbed'),
-                          text: t('live.channels.unavailable'),
-                        }
-                      : undefined
-                  }
-                  watchLabel={t('live.channels.watch', { name: channelTitle(channel) })}
+                  caption={channelCaption(t, channel)}
+                  disturbed={channelDisturbed(t, channel)}
+                  watchLabel={channelWatchLabel(t, channel)}
                   href={paths.liveWatch(channel.id, 'fav')}
                   favorite={favoriteOf(t, channel, toggle)}
                   focusKey={`live-favorite-${channel.id}`}

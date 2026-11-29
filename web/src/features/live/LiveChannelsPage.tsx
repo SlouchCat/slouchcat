@@ -26,7 +26,14 @@ import {
   type ActiveFilter,
 } from '@/ui';
 import { FacetSelect, type FacetOption } from '@/ui/aria';
-import { categoryName, channelCaption, channelLogo, channelTitle, favoriteOf } from './labels';
+import {
+  categoryName,
+  channelCaption,
+  channelDisturbed,
+  channelLogo,
+  channelWatchLabel,
+  favoriteOf,
+} from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import {
@@ -201,13 +208,9 @@ export function LiveChannelsPage() {
         showLabel: t('live.channels.filters.show', { count: total }),
       };
 
-  const caption = (channel: LiveChannel) => channelCaption(t, language, channel);
-  const disturbedOf = (channel: LiveChannel) =>
-    channel.state === 'disturbed'
-      ? { label: t('live.channels.disturbed'), text: t('live.channels.unavailable') }
-      : undefined;
-  const watchLabel = (channel: LiveChannel) =>
-    t('live.channels.watch', { name: channelTitle(channel) });
+  const caption = (channel: LiveChannel) => channelCaption(t, channel);
+  const disturbedOf = (channel: LiveChannel) => channelDisturbed(t, channel);
+  const watchLabel = (channel: LiveChannel) => channelWatchLabel(t, channel);
 
   const countText = !first.isSuccess
     ? ''
@@ -377,9 +380,7 @@ export function LiveChannelsPage() {
                 name={channel.name}
                 logoUrl={channelLogo(channel, 'w256')}
                 caption={caption(channel)}
-                disturbed={
-                  channel.state === 'disturbed' ? t('live.channels.unavailable') : undefined
-                }
+                disturbed={disturbedOf(channel)}
                 watchLabel={watchLabel(channel)}
                 href={paths.liveWatch(channel.id, list)}
                 favorite={favoriteOf(t, channel, toggle)}

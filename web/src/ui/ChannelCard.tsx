@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { AppLink } from './AppLink';
 import { Icon } from './Icon';
 import { useSpatialItem } from './spatial';
@@ -13,10 +14,13 @@ interface ChannelCardProps {
   number?: number;
   name: string;
   logoUrl?: string;
-  /** The line under the name (country, language, category; the programme from stage 2). */
+  /** The line under the name («Keine Programmdaten»; the programme from stage 2). */
   caption?: string;
-  /** The server reports the channel disturbed («Gerade nicht erreichbar»). */
-  disturbed?: string;
+  /**
+   * The server reports the channel disturbed: the word «Gestört» with its sign and the text
+   * «Gerade nicht erreichbar» (14 section 3.2) take the place of the caption.
+   */
+  disturbed?: { label: string; text: string };
   /** The accessible name of the tile: what a press does («2 SRF zwei einschalten»). */
   watchLabel: string;
   href: string;
@@ -64,6 +68,19 @@ export function ChannelCard({
   focusKey,
 }: ChannelCardProps) {
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({ focusKey });
+  // The name says what a press does; the line under it (the state, «Gestört») describes it.
+  const lineId = useId();
+  const line = disturbed ? (
+    <span id={lineId} className={styles.disturbed}>
+      <StatusDot state="warning" />
+      <span className={styles.badge}>{disturbed.label}</span>
+      <span>{disturbed.text}</span>
+    </span>
+  ) : caption ? (
+    <span id={lineId} className={styles.caption}>
+      {caption}
+    </span>
+  ) : null;
   return (
     <div className={styles.card}>
       <AppLink
@@ -71,10 +88,13 @@ export function ChannelCard({
         href={href}
         className={styles.main}
         aria-label={watchLabel}
+        aria-describedby={line ? lineId : undefined}
         onFocus={onFocus}
       >
         <span className={styles.picture}>
-          <StationLogo name={name} src={logoUrl} size="md" />
+          <span className={styles.logo}>
+            <StationLogo name={name} src={logoUrl} size="fill" />
+          </span>
           {number !== undefined && (
             <span className={styles.number} aria-hidden="true">
               {number}
@@ -82,13 +102,7 @@ export function ChannelCard({
           )}
         </span>
         <span className={styles.name}>{name}</span>
-        {caption && <span className={styles.caption}>{caption}</span>}
-        {disturbed && (
-          <span className={styles.disturbed}>
-            <StatusDot state="warning" />
-            {disturbed}
-          </span>
-        )}
+        {line}
       </AppLink>
       {favorite && (
         <FavoriteButton {...favorite} focusKey={focusKey ? `${focusKey}-favorite` : undefined} />

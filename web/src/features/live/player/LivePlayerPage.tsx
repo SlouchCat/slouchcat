@@ -31,7 +31,13 @@ import {
   type ZapChannel,
 } from '@/ui';
 import { MenuButton, VolumeControl } from '@/ui/aria';
-import { channelCaption, channelLogo, channelTitle } from '../labels';
+import {
+  channelCaption,
+  channelDisturbed,
+  channelLogo,
+  channelTitle,
+  channelWatchLabel,
+} from '../labels';
 import { LiveNotFound } from '../LiveNotFound';
 import { liveChannelListQuery, liveChannelQuery, liveKeys, type LiveChannel } from '../queries';
 import { liveQueryParams, searchOfList } from '../search';
@@ -370,15 +376,10 @@ export function LivePlayerPage() {
     number: entry.number,
     name: entry.name,
     logoUrl: channelLogo(entry),
-    caption: channelCaption(t, language, entry),
-    watchLabel: t('live.channels.watch', { name: channelTitle(entry) }),
+    caption: channelCaption(t, entry),
+    disturbed: channelDisturbed(t, entry),
+    watchLabel: channelWatchLabel(t, entry),
   }));
-  const listName =
-    list === 'fav'
-      ? t('live.channels.myChannels')
-      : list
-        ? t('live.player.listFiltered')
-        : t('live.channels.allChannels');
   const notes = [
     ...(channel?.noAudio ? [t('live.player.noAudio')] : []),
     ...(decision?.cappedTo ? [t('live.player.qualityCapped', { quality: decision.cappedTo })] : []),
@@ -550,7 +551,8 @@ export function LivePlayerPage() {
         <div className={styles.zap}>
           <ChannelZapList
             label={t('live.player.channelList')}
-            title={t('live.player.listOf', { name: listName })}
+            title={t('live.player.channelList')}
+            closeLabel={t('common.close')}
             listChoice={
               <SelectField<'all' | 'fav' | 'own'>
                 label={t('live.player.listChoice')}
@@ -636,7 +638,7 @@ export function LivePlayerPage() {
               isDisabled={zapList.length < 2}
               onPress={() => zapStep(-1)}
             >
-              <span className={styles.zapLabel}>{t('live.player.channelButton')}</span>
+              <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
             </Button>
             <Button
               variant="ghost"
@@ -649,7 +651,7 @@ export function LivePlayerPage() {
               isDisabled={zapList.length < 2}
               onPress={() => zapStep(1)}
             >
-              <span className={styles.zapLabel}>{t('live.player.channelButton')}</span>
+              <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
               <Icon name="chevronRight" size="sm" />
             </Button>
             <span className={styles.separator} aria-hidden="true" />
@@ -676,7 +678,7 @@ export function LivePlayerPage() {
             />
             {(tracks?.audio.length ?? 0) > 1 && (
               <MenuButton
-                label={audioName(audioIndex)}
+                label={<span className={styles.wideLabel}>{audioName(audioIndex)}</span>}
                 buttonLabel={t('live.player.audioButton', { track: audioName(audioIndex) })}
                 icon="audioTrack"
                 variant="ghost"
@@ -710,9 +712,11 @@ export function LivePlayerPage() {
             {(tracks?.qualities.length ?? 0) > 1 && (
               <MenuButton
                 label={
-                  decision && decision.path !== 'original'
-                    ? t('live.player.qualityTranscoded', { quality: qualityName(quality) })
-                    : qualityName(quality)
+                  <span className={styles.wideLabel}>
+                    {decision && decision.path !== 'original'
+                      ? t('live.player.qualityTranscoded', { quality: qualityName(quality) })
+                      : qualityName(quality)}
+                  </span>
                 }
                 buttonLabel={t('live.player.qualityButton', { quality: qualityName(quality) })}
                 icon="settings"

@@ -1,4 +1,7 @@
-/* A column on the left over the picture (concept 28, 14 section 4.8): 360 px, the scrim behind. */
+/*
+ * A column on the left over the picture (concept 28, 14 section 4.8): 360 px, the scrim behind.
+ * Below 768 px it takes the whole width on the opaque page background (the picture stays behind).
+ */
 .column {
   display: flex;
   flex-direction: column;
@@ -17,9 +20,33 @@
   padding: 0 var(--sc-space-2);
 }
 
+.titleLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+  min-height: var(--sc-control-height);
+}
+
 .title {
   font-size: var(--sc-font-size-md);
   font-weight: var(--sc-font-weight-semibold);
+}
+
+.close {
+  display: none;
+}
+
+@media (width < 768px) {
+  .column {
+    width: 100%;
+    border-inline-end: 0;
+    background-color: var(--sc-color-bg-base);
+  }
+
+  .close {
+    display: contents;
+  }
 }
 
 .list {

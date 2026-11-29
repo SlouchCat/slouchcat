@@ -7,7 +7,7 @@ const noop = () => undefined;
 const base: ComponentProps<typeof ChannelCard> = {
   number: 2,
   name: 'Testkanal Zwei',
-  caption: 'Schweiz · Deutsch · Sport',
+  caption: 'Keine Programmdaten',
   watchLabel: '2 Testkanal Zwei einschalten',
   href: '/live/watch/2',
   favorite: { pressed: false, label: 'Testkanal Zwei zu Meine Sender', onPress: noop },
@@ -36,6 +36,8 @@ export const Favorite: Story = {
 };
 
 /** The server reports it disturbed (concept 28, 14 section 3.2). */
-export const Disturbed: Story = { args: { disturbed: 'Gerade nicht erreichbar' } };
+export const Disturbed: Story = {
+  args: { disturbed: { label: 'Gestört', text: 'Gerade nicht erreichbar' } },
+};
 
 export const Focused: Story = { tags: ['press:Tab'] };

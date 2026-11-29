@@ -3,20 +3,28 @@ import { ChannelZapList } from './ChannelZapList';
 
 const noop = () => undefined;
 
+const disturbed = { label: 'Gestört', text: 'Gerade nicht erreichbar' };
+
+// Made-up channels with initials (concept 28, 14 section 0.1); no programme data before stage 2.
 const channels = [
-  { id: 1, number: 1, name: 'Testkanal Eins', caption: 'Schweiz · Deutsch' },
-  { id: 2, number: 2, name: 'Testkanal Zwei', caption: 'Schweiz · Deutsch · Sport' },
-  { id: 3, number: 3, name: 'Testkanal Info', caption: 'Schweiz · Deutsch · Nachrichten' },
-  { id: 10, number: 10, name: 'Beispiel Erstes', caption: 'Deutschland · Deutsch' },
-  { id: 13, number: 13, name: 'Kultur Beispiel', caption: 'Deutschland · Französisch · Kultur' },
-].map((channel) => ({ ...channel, watchLabel: `${channel.number} ${channel.name} einschalten` }));
+  { id: 1, number: 1, name: 'Testkanal Eins' },
+  { id: 2, number: 2, name: 'Testkanal Zwei' },
+  { id: 3, number: 3, name: 'Testkanal Info', disturbed },
+  { id: 10, number: 10, name: 'Beispiel Erstes' },
+  { id: 13, number: 13, name: 'Kultur Beispiel' },
+].map((channel) => ({
+  ...channel,
+  caption: 'Keine Programmdaten',
+  watchLabel: `${channel.number} ${channel.name} einschalten`,
+}));
 
 const meta = {
   title: 'UI/ChannelZapList',
   component: ChannelZapList,
   args: {
     label: 'Senderliste',
-    title: 'Liste: Alle Sender',
+    title: 'Senderliste',
+    closeLabel: 'Schliessen',
     channels,
     currentId: 2,
     currentLabel: 'Läuft gerade',
@@ -39,4 +47,4 @@ type Story = StoryObj<typeof meta>;
 /** Opens on the channel that plays (it has the focus). */
 export const Default: Story = {};
 
-export const Empty: Story = { args: { title: 'Liste: Meine Sender', channels: [] } };
+export const Empty: Story = { args: { channels: [] } };

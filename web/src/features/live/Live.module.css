@@ -15,6 +15,26 @@
   gap: var(--sc-space-4);
 }
 
+/* The area's mark «LIVE-TV» before its tab bar (mockup LS-01 to LS-03). */
+.areaBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2) var(--sc-space-4);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--sc-accent);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-bold);
+  letter-spacing: var(--sc-font-letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+/* The current tab is the light pill of a primary button; the others are quiet. */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -22,6 +42,7 @@
   padding: var(--sc-space-1);
   border: 1px solid var(--sc-color-border-frame);
   border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-surface-1);
 }
 
 .titleLine {
@@ -94,6 +115,20 @@
   font-size: var(--sc-font-size-lg);
   font-weight: var(--sc-font-weight-semibold);
   line-height: var(--sc-font-line-height-snug);
+}
+
+/* A ghost button beside a row title: its text, not its fill, lines up when the head wraps. */
+.sectionAction {
+  margin-inline-start: calc(-1 * (var(--sc-space-3) + 1px));
+}
+
+/*
+ * A row of cards runs to the window's edge (as on the start page): it takes back the page's
+ * gutter, and the row (Row.module.css) keeps the same gutter inside, so the title and the first
+ * card stay in line with the page's heading.
+ */
+.bleed {
+  margin-inline: calc(-1 * var(--page-gutter));
 }
 
 .hint {
