@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -27,15 +28,33 @@ var (
 )
 
 // systemReadPaths are readable inside the containment: programs, libraries, the loader cache,
-// randomness and the device tree the hardware backends enumerate. Missing ones are skipped.
+// randomness and the device tree the hardware backends enumerate. Missing ones are skipped. The
+// configuration files of the GPU drivers belong here as well (stage 1a addendum, not measured
+// on a device, M-25): libva and Mesa read /etc/libva.conf and /etc/drirc, the Vulkan loader of
+// libplacebo /etc/vulkan, the NVIDIA user-space driver /proc/driver/nvidia (the rest of /proc
+// stays closed: only the own entry is added per start).
 var systemReadPaths = []string{
 	"/usr", "/lib", "/lib64", "/bin", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d",
 	"/dev/urandom", "/sys/devices", "/sys/dev", "/sys/bus",
+	"/etc/libva.conf", "/etc/drirc", "/etc/vulkan", "/proc/driver/nvidia",
 }
 
 // deviceRWPaths are readable, writable and take ioctl inside the containment. Missing ones (no
-// GPU) are skipped.
+// GPU) are skipped. /dev/dri carries the render nodes of QSV and VAAPI; the NVIDIA devices
+// (nvidiaDevices) are added per start.
 var deviceRWPaths = []string{"/dev/null", "/dev/dri"}
+
+// nvidiaDeviceGlob finds the device files NVENC and CUDA open (/dev/nvidiactl, /dev/nvidia0 …,
+// /dev/nvidia-uvm, /dev/nvidia-uvm-tools, /dev/nvidia-modeset, /dev/nvidia-caps). They are
+// readable, writable and take ioctl like /dev/dri; none on a host without an NVIDIA GPU. The
+// tests point it elsewhere.
+var nvidiaDeviceGlob = "/dev/nvidia*"
+
+// nvidiaDevices returns the NVIDIA device files of this host.
+func nvidiaDevices() []string {
+	m, _ := filepath.Glob(nvidiaDeviceGlob) // the pattern is fixed and valid
+	return m
+}
 
 // abortError is a failed step of the launcher.
 type abortError struct {
@@ -175,6 +194,7 @@ func policyFor(l launch) (landlockPolicy, error) {
 		add(accessExec, false, interp)
 	}
 	add(accessDevice, true, deviceRWPaths...)
+	add(accessDevice, true, nvidiaDevices()...)
 	if l.OutputDir != "" {
 		add(accessOutput, false, l.OutputDir)
 	}

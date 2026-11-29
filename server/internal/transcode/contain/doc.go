@@ -15,8 +15,8 @@
 //  4. PR_SET_PDEATHSIG SIGKILL, then a check that the parent is still the server;
 //  5. Landlock, hard: every right the running kernel knows is handled; read only system paths,
 //     the own /proc entry and the given inputs, execute only ffmpeg and its ELF interpreter, write
-//     only /dev/null, /dev/dri and the given output directory, TCP connect only to one given port
-//     (profile forwarder) or none (profile transcode);
+//     only /dev/null, /dev/dri, the NVIDIA devices and the given output directory, TCP connect
+//     only to one given port (profile forwarder) or none (profile transcode);
 //  6. a seccomp allow list: architecture check, x32 and 32-bit calls killed, no socket at all in
 //     the profile transcode, no io_uring, clone without namespace flags, clone3 answers ENOSYS,
 //     everything else kills the process;

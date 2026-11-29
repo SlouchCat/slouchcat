@@ -162,6 +162,15 @@ func runChild(args []string) int {
 	case "clone-newuser":
 		_, _, e := unix.RawSyscall(unix.SYS_CLONE, unix.CLONE_NEWUSER|uintptr(unix.SIGCHLD), 0, 0)
 		say(errnoOrNil(e))
+	case "bpf":
+		_, _, e := unix.Syscall(unix.SYS_BPF, 0, 0, 0)
+		say(errnoOrNil(e))
+	case "userfaultfd":
+		_, _, e := unix.Syscall(unix.SYS_USERFAULTFD, 0, 0, 0)
+		say(errnoOrNil(e))
+	case "perf_event_open":
+		_, _, e := unix.Syscall6(unix.SYS_PERF_EVENT_OPEN, 0, 0, ^uintptr(0), ^uintptr(0), 0, 0)
+		say(errnoOrNil(e))
 	case "clone3":
 		_, _, e := unix.RawSyscall(unix.SYS_CLONE3, 0, 0, 0)
 		say(errnoOrNil(e))
@@ -343,7 +352,8 @@ func TestContainedProcessCannotReadWriteOrExecute(t *testing.T) {
 func TestContainedProcessIsKilledForForbiddenCalls(t *testing.T) {
 	requireLandlock(t)
 	f := newFixture(t)
-	for _, attempt := range []string{"socket-udp", "socket-unix", "connect", "io_uring", "ptrace", "clone-newuser"} {
+	for _, attempt := range []string{"socket-udp", "socket-unix", "connect", "io_uring", "ptrace", "clone-newuser",
+		"bpf", "userfaultfd", "perf_event_open"} {
 		t.Run(attempt, func(t *testing.T) {
 			r := f.run(t, f.spec(attempt, "80"), "")
 			if r.signal != syscall.SIGSYS || r.stdout != "" {
@@ -492,5 +502,45 @@ func TestParallelStartsAreAllContained(t *testing.T) {
 	close(errs)
 	for e := range errs {
 		t.Error(e)
+	}
+}
+
+// The NVIDIA devices (stage 1a addendum for NVENC, AK-L-070 hardware part): each device file the
+// host has gets read, write and ioctl; without an NVIDIA GPU there is none. Whether NVENC runs
+// inside the containment is not provable without the hardware (M-25).
+func TestPolicyGrantsTheNVIDIADevices(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"nvidiactl", "nvidia0", "nvidia-uvm"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := nvidiaDeviceGlob
+	nvidiaDeviceGlob = filepath.Join(dir, "nvidia*")
+	t.Cleanup(func() { nvidiaDeviceGlob = old })
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pol, err := policyFor(launch{Spec: Spec{Profile: ProfileTranscode}, Target: self, PPID: os.Getppid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range pol.rules {
+		if strings.HasPrefix(r.path, dir) {
+			if r.access != accessDevice || !r.optional {
+				t.Errorf("%s: access %#x optional %v, want the device rights", r.path, r.access, r.optional)
+			}
+			got = append(got, filepath.Base(r.path))
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"nvidia-uvm", "nvidia0", "nvidiactl"}) {
+		t.Fatalf("NVIDIA rules %v", got)
+	}
+	nvidiaDeviceGlob = filepath.Join(dir, "none*")
+	if pol, _ := policyFor(launch{Spec: Spec{Profile: ProfileTranscode}, Target: self, PPID: os.Getppid()}); slices.ContainsFunc(pol.rules, func(r pathRule) bool { return strings.HasPrefix(r.path, dir) }) {
+		t.Fatal("rules for NVIDIA devices on a host without them")
 	}
 }
