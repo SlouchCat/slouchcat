@@ -8207,5 +8207,342 @@
       "unwatched": "已移除已观看标记：{{title}}",
       "listed": "已将 {{count}} 部作品加入我的片单"
     }
+  },
+  "live": {
+    "nav": {
+      "title": "电视直播",
+      "count_other": "{{count, number}} 个频道",
+      "label_other": "{{name}}，{{count, number}} 个频道"
+    },
+    "tabs": {
+      "label": "电视直播栏目",
+      "start": "首页",
+      "channels": "频道",
+      "guide": "节目指南",
+      "recordings": "录制",
+      "reminders": "提醒"
+    },
+    "home": {
+      "title": "电视直播",
+      "now": "正在播出",
+      "soon": "即将播出",
+      "recent": "最近观看",
+      "favorites": "我的频道",
+      "genres": "按类型",
+      "all": "全部",
+      "allFavorites": "所有收藏的频道",
+      "clearRecent": "清空列表",
+      "recentCleared": "“最近观看”列表已清空。",
+      "recentEmpty": "你最近看过的频道会显示在这里。",
+      "favoritesEmpty": "还没有收藏的频道。请点按频道列表中的心形图标。",
+      "entries": "快捷入口",
+      "allChannels": "所有频道",
+      "allChannelsHint": "查找、筛选并观看频道",
+      "myChannelsHint": "查看并排列你收藏的频道",
+      "guide": "电视节目指南",
+      "noEpg": "目前没有这些频道的节目数据。你仍然可以观看。",
+      "empty": {
+        "title": "还没有频道",
+        "body": "服务器管理员设置好后，频道会显示在这里。"
+      }
+    },
+    "channels": {
+      "title": "频道",
+      "count_other": "{{count, number}} 个频道",
+      "countOf_other": "{{shown, number}} / {{count, number}} 个频道",
+      "search": "搜索频道",
+      "searchPlaceholder": "名称或编号",
+      "group": "分组",
+      "allChannels": "所有频道",
+      "myChannels": "我的频道",
+      "country": "国家/地区",
+      "language": "语言",
+      "category": "分类",
+      "view": {
+        "label": "视图",
+        "list": "列表",
+        "tiles": "平铺"
+      },
+      "filters": {
+        "label": "筛选",
+        "active": "当前筛选",
+        "reset": "清除所有筛选",
+        "remove": "移除筛选 {{label}}",
+        "none": "没有值",
+        "clear": "清除所选",
+        "done": "完成",
+        "close": "关闭筛选",
+        "show_other": "显示 {{count, number}} 个频道",
+        "search": "搜索：{{q}}",
+        "open_other": "筛选（{{count}}）"
+      },
+      "columns": {
+        "number": "编号",
+        "channel": "频道",
+        "now": "现在",
+        "next": "接下来"
+      },
+      "list": "电视直播频道",
+      "watch": "观看 {{name}}",
+      "watchNumber": "观看 {{number}} {{name}}",
+      "more": "关于 {{name}} 的更多信息",
+      "menu": {
+        "watch": "观看",
+        "addFavorite": "添加到“我的频道”",
+        "removeFavorite": "从“我的频道”中移除"
+      },
+      "favorite": {
+        "add": "将 {{name}} 添加到“我的频道”",
+        "remove": "将 {{name}} 从“我的频道”中移除",
+        "added": "{{name}} 已加入“我的频道”。",
+        "removed": "{{name}} 已从“我的频道”中移除。",
+        "failed": "操作未成功。请重试。",
+        "undo": "撤销"
+      },
+      "unavailable": "暂时无法使用",
+      "disturbed": "信号不稳",
+      "noAudio": "无声音",
+      "noVideo": "仅声音",
+      "groupHead_other": "{{group}} · {{count, number}} 个频道",
+      "empty": {
+        "title": "没有频道",
+        "body": "服务器管理员设置好后，频道会显示在这里。"
+      },
+      "noMatch": {
+        "title": "没有符合筛选条件的频道",
+        "action": "清除筛选"
+      },
+      "pageFailed": "列表的一部分未能加载。"
+    },
+    "category": {
+      "general": "综合",
+      "news": "新闻",
+      "sports": "体育",
+      "movies_series": "电影和剧集",
+      "documentary": "纪录片",
+      "kids": "少儿",
+      "music": "音乐",
+      "culture": "文化",
+      "regional": "地方",
+      "entertainment": "娱乐",
+      "other": "其他"
+    },
+    "favorites": {
+      "title": "我的频道",
+      "order": "调整顺序",
+      "done": "完成",
+      "orderLabel": "“我的频道”的顺序",
+      "orderHint": "Alt+↑ 和 Alt+↓ 可移动该行。",
+      "moveUp": "上移 {{name}}",
+      "moveDown": "下移 {{name}}",
+      "remove": "移除 {{name}}",
+      "position": "{{name}}，第 {{position}} 个，共 {{count}} 个",
+      "empty": {
+        "title": "还没有收藏的频道",
+        "body": "请点按频道列表中的心形图标。",
+        "action": "前往频道"
+      }
+    },
+    "epg": {
+      "none": "没有节目数据",
+      "noneButPlays": "没有节目数据 · 频道仍可播放",
+      "now": "现在",
+      "next": "接下来",
+      "from": "{{time}} 起",
+      "remaining": "还剩 {{minutes}} 分钟",
+      "past": "该节目已结束。Slouchcat 不提供错过节目的回看。"
+    },
+    "guide": {
+      "jumpNow": "现在",
+      "today": "今天",
+      "tomorrow": "明天",
+      "primeTime": "黄金时段",
+      "searchProgram": "搜索节目指南"
+    },
+    "player": {
+      "label": "直播播放器",
+      "toolbar": "控制",
+      "back": "返回",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "直播",
+      "backToLive": "回到直播",
+      "behind": "落后直播 {{offset}}",
+      "since": "自 {{time}} 起",
+      "notBeforeJoin": "{{time}} 之前不可用",
+      "nextChannel": "下一个频道",
+      "previousChannel": "上一个频道",
+      "nextChannelNamed": "下一个频道：{{channel}}",
+      "previousChannelNamed": "上一个频道：{{channel}}",
+      "channelButton": "频道",
+      "channelList": "频道列表",
+      "listOf": "列表：{{name}}",
+      "listChoice": "选择列表",
+      "current": "正在播放",
+      "wrapped": "已回到开头：{{channel}}",
+      "listEmpty": "此列表中没有频道。",
+      "numberEntry": "频道编号",
+      "noChannelNumber": "没有编号为 {{number}} 的频道",
+      "loading": "正在加载 {{channel}}",
+      "slow": "比平时花的时间更长……",
+      "reconnecting": "正在重新连接……",
+      "retryIn": "{{seconds}} 秒后重试",
+      "fallback": "已切换到备用源。",
+      "retuned": "已重新选台",
+      "oldestGone": "最早的一分钟已被丢弃。将从 {{time}} 继续。",
+      "pausedTooLong": "播放暂停时间过长，已重新开始。",
+      "starting": {
+        "connecting": "正在连接源",
+        "waiting_picture": "正在等待画面开始（画面组较长）",
+        "waiting_transcode": "转换即将开始",
+        "first_segment": "正在准备第一部分",
+        "retrying": "正在重试"
+      },
+      "info": "信息",
+      "noAudio": "此频道没有声音。",
+      "audio": "音频",
+      "audioTrack": "音轨 {{number}}",
+      "switchingAudio": "正在切换音轨……",
+      "subtitles": "字幕",
+      "subtitlesBrowser": "浏览器中暂不支持字幕。应用可以显示字幕。",
+      "subtitlesTeletext": "此频道仅以图文电视形式发送字幕。Slouchcat 暂时无法显示。",
+      "subtitlesNone": "此频道没有发送字幕。",
+      "separateTrack": "此源将{{track}}作为单独的轨道提供。Slouchcat 暂时无法显示。",
+      "settings": "设置",
+      "quality": "画质",
+      "qualityOption": {
+        "auto": "自动",
+        "original": "原画",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "此个人资料最高为 {{quality}}",
+      "transcoded": "已转换",
+      "qualityTranscoded": "{{quality}}，已转换",
+      "fullscreen": "全屏",
+      "exitFullscreen": "退出全屏",
+      "help": "键盘快捷键",
+      "keys": {
+        "title": "直播播放器中的按键",
+        "zap": "下一个或上一个频道，也可用 Page Up 和 Page Down",
+        "number": "此编号的频道",
+        "list": "频道列表",
+        "info": "当前和接下来的节目信息",
+        "volume": "调高或调低音量",
+        "mute": "静音或取消静音",
+        "fullscreen": "全屏",
+        "audio": "音频",
+        "quality": "画质",
+        "help": "此帮助",
+        "back": "关闭菜单，否则退出播放器"
+      },
+      "listFiltered": "已筛选的列表",
+      "audioButton": "音频：{{track}}",
+      "qualityButton": "画质：{{quality}}"
+    },
+    "errors": {
+      "unreachable": "目前无法连接 {{channel}}。Slouchcat 会继续尝试。",
+      "rightRevoked": "此个人资料已不再启用电视直播。",
+      "noTimeshift": "此个人资料未启用暂停和回退。",
+      "timeshiftUnavailable": "目前无法回退。",
+      "notPlayable": "此频道无法在此设备上播放。",
+      "transcodeOff": "此频道只有经过转换才能在此设备上播放，而此服务器目前已关闭转换。",
+      "gone": "此频道已不存在。",
+      "unavailable": "此频道已不可用。",
+      "busy": "服务器繁忙。请稍后重试。",
+      "sourceRefused": "此频道目前无法再建立连接。请尝试其他频道。",
+      "failed": "出了点问题。请重试。",
+      "title": "无法播放",
+      "retry": "重试",
+      "otherChannel": "其他频道",
+      "toStart": "前往首页",
+      "back": "返回"
+    },
+    "notFound": {
+      "title": "未找到",
+      "body": "这里没有此内容，或已不存在。",
+      "action": "前往首页"
+    },
+    "zap": {
+      "confirm": "你落后直播 {{offset}}。切换频道会丢失这段时间。",
+      "pressAgain": "再按一次即可切换",
+      "switch": "切换",
+      "stay": "留在此处",
+      "dontAsk": "不再询问"
+    },
+    "rec": {
+      "record": "录制",
+      "recording": "正在录制",
+      "scheduled": "已预约录制",
+      "series": "录制整个系列",
+      "plan": "预约录制",
+      "edit": "编辑录制",
+      "padBefore": "提前开始",
+      "padAfter": "延后结束",
+      "keep": "保留",
+      "keepUntilDeleted": "直到你删除",
+      "keepLast_other": "最近 {{count}} 集",
+      "episodesKnown": "可识别各集。已录制的集会被跳过。",
+      "episodesUnknown": "无法识别各集：重播也会被录制。",
+      "startNowLive": "从现在开始录制（直播）",
+      "untilStopped_other": "直到我停止（最长 {{count}} 小时）",
+      "startsNow": "录制将从现在（{{time}}）开始，而不是从节目开头开始。",
+      "mine": "我的录制",
+      "profiles": "我的个人资料的录制",
+      "upcoming": "即将录制",
+      "seriesRules": "系列",
+      "recurring": "重复",
+      "state": {
+        "done": "已完成",
+        "incomplete": "不完整",
+        "failed": "失败",
+        "rejected": "未录制",
+        "running": "正在录制"
+      },
+      "gaps_other": "{{count}} 处缺失，共 {{minutes}} 分钟",
+      "reason": {
+        "unreachable": "无法连接该频道。",
+        "quota": "账户存储空间已满。",
+        "serverDown": "当时服务器没有运行。",
+        "storage": "服务器上没有可用存储空间。",
+        "channelGone": "该频道当时已不存在。"
+      },
+      "deletesOn": "将于 {{date}} 删除",
+      "quota": "账户存储空间：已用 {{used}}，共 {{total}}"
+    },
+    "warn": {
+      "quota": "此录制可能无法放入账户的存储空间。",
+      "overlap": "与“{{title}}”时间重叠。两者都会被录制。",
+      "channelGone": "{{channel}} 已不可用。",
+      "timeChanged": "节目时间变更后的新时间：{{from}}–{{to}}。"
+    },
+    "reminder": {
+      "set": "提醒我",
+      "startsIn": "{{title}} 将在 {{minutes}} 分钟后于 {{channel}} 开始",
+      "switchOn": "立即观看"
+    },
+    "profile": {
+      "block": "电视直播",
+      "liveTv": "电视直播",
+      "liveTvHelp": "观看电视并查看节目。",
+      "recordings": "录制",
+      "recordingsHelp": "录制节目。录制内容会占用账户的存储空间。",
+      "timeshift": "时移",
+      "timeshiftHelp": "暂停和回退电视直播，最多回到你开始收看的时刻。",
+      "needsLive": "请先开启电视直播。",
+      "on": "开",
+      "off": "关",
+      "summary": "电视直播：{{state}}",
+      "noAgeCheck": "电视直播会显示频道播出的所有内容。Slouchcat 不会检查频道或节目的分级。",
+      "capped": "你的账户未启用此功能。服务器管理员可以更改。",
+      "confirm": {
+        "title": "为 {{name}} 开启电视直播？",
+        "body": "开启后，{{name}} 将在没有年龄检查的情况下看到所有频道和节目。",
+        "action": "开启",
+        "cancel": "取消"
+      }
+    }
   }
 }

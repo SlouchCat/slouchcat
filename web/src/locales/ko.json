@@ -8207,5 +8207,342 @@
       "unwatched": "체크 표시 제거함: {{title}}",
       "listed": "작품 {{count}}개를 찜 목록에 추가했어요"
     }
+  },
+  "live": {
+    "nav": {
+      "title": "실시간 TV",
+      "count_other": "채널 {{count, number}}개",
+      "label_other": "{{name}}, 채널 {{count, number}}개"
+    },
+    "tabs": {
+      "label": "실시간 TV 구역",
+      "start": "홈",
+      "channels": "채널",
+      "guide": "편성표",
+      "recordings": "녹화",
+      "reminders": "알림"
+    },
+    "home": {
+      "title": "실시간 TV",
+      "now": "지금 방송 중",
+      "soon": "곧 시작",
+      "recent": "최근 시청",
+      "favorites": "내 채널",
+      "genres": "장르별",
+      "all": "전체",
+      "allFavorites": "즐겨찾는 채널 모두",
+      "clearRecent": "목록 지우기",
+      "recentCleared": "“최근 시청” 목록이 비었어요.",
+      "recentEmpty": "마지막으로 본 채널이 여기에 표시돼요.",
+      "favoritesEmpty": "즐겨찾는 채널이 아직 없어요. 채널 목록에서 하트를 누르세요.",
+      "entries": "바로가기",
+      "allChannels": "모든 채널",
+      "allChannelsHint": "채널을 찾고, 거르고, 시청하세요",
+      "myChannelsHint": "즐겨찾는 채널을 확인하고 순서를 바꾸세요",
+      "guide": "TV 편성표",
+      "noEpg": "지금은 채널의 프로그램 정보가 없어요. 시청은 할 수 있어요.",
+      "empty": {
+        "title": "채널이 아직 없어요",
+        "body": "서버 관리자가 설정하면 채널이 여기에 표시돼요."
+      }
+    },
+    "channels": {
+      "title": "채널",
+      "count_other": "채널 {{count, number}}개",
+      "countOf_other": "채널 {{count, number}}개 중 {{shown, number}}개",
+      "search": "채널 검색",
+      "searchPlaceholder": "이름 또는 번호",
+      "group": "그룹",
+      "allChannels": "모든 채널",
+      "myChannels": "내 채널",
+      "country": "국가",
+      "language": "언어",
+      "category": "카테고리",
+      "view": {
+        "label": "보기",
+        "list": "목록",
+        "tiles": "타일"
+      },
+      "filters": {
+        "label": "필터",
+        "active": "적용 중인 필터",
+        "reset": "모든 필터 해제",
+        "remove": "{{label}} 필터 해제",
+        "none": "값 없음",
+        "clear": "선택 해제",
+        "done": "완료",
+        "close": "필터 닫기",
+        "show_other": "채널 {{count, number}}개 보기",
+        "search": "검색: {{q}}",
+        "open_other": "필터 ({{count}})"
+      },
+      "columns": {
+        "number": "번호",
+        "channel": "채널",
+        "now": "지금",
+        "next": "다음"
+      },
+      "list": "실시간 TV 채널",
+      "watch": "{{name}} 시청",
+      "watchNumber": "{{number}} {{name}} 시청",
+      "more": "{{name}} 자세히 보기",
+      "menu": {
+        "watch": "시청",
+        "addFavorite": "내 채널에 추가",
+        "removeFavorite": "내 채널에서 제거"
+      },
+      "favorite": {
+        "add": "{{name}}을(를) 내 채널에 추가",
+        "remove": "{{name}}을(를) 내 채널에서 제거",
+        "added": "{{name}}을(를) 내 채널에 추가했어요.",
+        "removed": "{{name}}을(를) 내 채널에서 제거했어요.",
+        "failed": "실패했어요. 다시 시도하세요.",
+        "undo": "실행 취소"
+      },
+      "unavailable": "지금은 이용할 수 없음",
+      "disturbed": "수신 불안정",
+      "noAudio": "소리 없음",
+      "noVideo": "소리만",
+      "groupHead_other": "{{group}} · 채널 {{count, number}}개",
+      "empty": {
+        "title": "채널 없음",
+        "body": "서버 관리자가 설정하면 채널이 여기에 표시돼요."
+      },
+      "noMatch": {
+        "title": "필터에 맞는 채널이 없어요",
+        "action": "필터 해제"
+      },
+      "pageFailed": "목록의 일부를 불러오지 못했어요."
+    },
+    "category": {
+      "general": "종합",
+      "news": "뉴스",
+      "sports": "스포츠",
+      "movies_series": "영화·시리즈",
+      "documentary": "다큐멘터리",
+      "kids": "어린이",
+      "music": "음악",
+      "culture": "문화",
+      "regional": "지역",
+      "entertainment": "예능",
+      "other": "기타"
+    },
+    "favorites": {
+      "title": "내 채널",
+      "order": "순서 변경",
+      "done": "완료",
+      "orderLabel": "내 채널 순서",
+      "orderHint": "Alt+↑와 Alt+↓로 행을 옮길 수 있어요.",
+      "moveUp": "{{name}} 위로 이동",
+      "moveDown": "{{name}} 아래로 이동",
+      "remove": "{{name}} 제거",
+      "position": "{{name}}, {{count}}개 중 {{position}}번째",
+      "empty": {
+        "title": "즐겨찾는 채널이 아직 없어요",
+        "body": "채널 목록에서 하트를 누르세요.",
+        "action": "채널로 이동"
+      }
+    },
+    "epg": {
+      "none": "프로그램 정보 없음",
+      "noneButPlays": "프로그램 정보 없음 · 채널은 재생돼요",
+      "now": "지금",
+      "next": "다음",
+      "from": "{{time}}부터",
+      "remaining": "{{minutes}}분 남음",
+      "past": "이미 끝난 방송이에요. Slouchcat은 놓친 방송을 제공하지 않아요."
+    },
+    "guide": {
+      "jumpNow": "지금",
+      "today": "오늘",
+      "tomorrow": "내일",
+      "primeTime": "프라임 타임",
+      "searchProgram": "편성표 검색"
+    },
+    "player": {
+      "label": "실시간 플레이어",
+      "toolbar": "컨트롤",
+      "back": "뒤로",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "라이브",
+      "backToLive": "라이브로 돌아가기",
+      "behind": "라이브보다 {{offset}} 늦음",
+      "since": "{{time}}부터",
+      "notBeforeJoin": "{{time}} 이전에는 이용할 수 없어요",
+      "nextChannel": "다음 채널",
+      "previousChannel": "이전 채널",
+      "nextChannelNamed": "다음 채널: {{channel}}",
+      "previousChannelNamed": "이전 채널: {{channel}}",
+      "channelButton": "채널",
+      "channelList": "채널 목록",
+      "listOf": "목록: {{name}}",
+      "listChoice": "목록 선택",
+      "current": "재생 중",
+      "wrapped": "처음으로 돌아왔어요: {{channel}}",
+      "listEmpty": "이 목록에는 채널이 없어요.",
+      "numberEntry": "채널 번호",
+      "noChannelNumber": "채널 번호 {{number}}번이 없어요",
+      "loading": "{{channel}} 불러오는 중",
+      "slow": "평소보다 오래 걸리고 있어요 …",
+      "reconnecting": "다시 연결하는 중 …",
+      "retryIn": "{{seconds}}초 후 다시 시도",
+      "fallback": "예비 소스로 전환했어요.",
+      "retuned": "채널을 다시 맞췄어요",
+      "oldestGone": "가장 오래된 1분이 삭제되었어요. {{time}}부터 이어서 재생해요.",
+      "pausedTooLong": "일시정지가 너무 길어 재생을 다시 시작했어요.",
+      "starting": {
+        "connecting": "소스에 연결하는 중",
+        "waiting_picture": "영상 시작을 기다리는 중 (긴 GOP)",
+        "waiting_transcode": "변환을 시작하는 중",
+        "first_segment": "첫 부분을 준비하는 중",
+        "retrying": "다시 시도하는 중"
+      },
+      "info": "정보",
+      "noAudio": "이 채널에는 소리가 없어요.",
+      "audio": "오디오",
+      "audioTrack": "오디오 트랙 {{number}}",
+      "switchingAudio": "오디오 트랙을 바꾸는 중 …",
+      "subtitles": "자막",
+      "subtitlesBrowser": "브라우저에서는 아직 자막을 쓸 수 없어요. 앱에서는 표시돼요.",
+      "subtitlesTeletext": "이 채널은 자막을 문자 다중 방송으로만 보내요. Slouchcat은 아직 표시하지 못해요.",
+      "subtitlesNone": "이 채널은 자막을 보내지 않아요.",
+      "separateTrack": "이 소스는 {{track}}을(를) 별도 트랙으로 전송해요. Slouchcat은 아직 표시하지 못해요.",
+      "settings": "설정",
+      "quality": "화질",
+      "qualityOption": {
+        "auto": "자동",
+        "original": "원본",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "이 프로필에서는 최대 {{quality}}",
+      "transcoded": "변환됨",
+      "qualityTranscoded": "{{quality}}, 변환됨",
+      "fullscreen": "전체 화면",
+      "exitFullscreen": "전체 화면 종료",
+      "help": "단축키",
+      "keys": {
+        "title": "실시간 플레이어 키",
+        "zap": "다음 또는 이전 채널 (Page Up, Page Down도 가능)",
+        "number": "해당 번호의 채널",
+        "list": "채널 목록",
+        "info": "지금과 다음 방송 정보",
+        "volume": "볼륨 높이기 또는 낮추기",
+        "mute": "음소거 켜기/끄기",
+        "fullscreen": "전체 화면",
+        "audio": "오디오",
+        "quality": "화질",
+        "help": "이 도움말",
+        "back": "메뉴 닫기, 메뉴가 없으면 플레이어 나가기"
+      },
+      "listFiltered": "필터링된 목록",
+      "audioButton": "오디오: {{track}}",
+      "qualityButton": "화질: {{quality}}"
+    },
+    "errors": {
+      "unreachable": "지금은 {{channel}}에 연결할 수 없어요. Slouchcat이 계속 시도하고 있어요.",
+      "rightRevoked": "이 프로필에서는 더 이상 실시간 TV를 사용할 수 없어요.",
+      "noTimeshift": "이 프로필에서는 일시정지와 되감기를 사용할 수 없어요.",
+      "timeshiftUnavailable": "지금은 되감을 수 없어요.",
+      "notPlayable": "이 채널은 이 기기에서 재생할 수 없어요.",
+      "transcodeOff": "이 채널은 이 기기에서 변환해야만 재생할 수 있는데, 이 서버에서는 지금 변환이 꺼져 있어요.",
+      "gone": "이 채널은 더 이상 없어요.",
+      "unavailable": "이 채널은 더 이상 이용할 수 없어요.",
+      "busy": "서버가 바빠요. 잠시 후 다시 시도하세요.",
+      "sourceRefused": "지금은 이 채널에 더 연결할 수 없어요. 다른 채널을 시도하세요.",
+      "failed": "문제가 발생했어요. 다시 시도하세요.",
+      "title": "재생할 수 없음",
+      "retry": "다시 시도",
+      "otherChannel": "다른 채널",
+      "toStart": "홈으로 이동",
+      "back": "뒤로"
+    },
+    "notFound": {
+      "title": "찾을 수 없음",
+      "body": "여기에 없거나 더 이상 없어요.",
+      "action": "홈으로 이동"
+    },
+    "zap": {
+      "confirm": "라이브보다 {{offset}} 늦은 상태예요. 채널을 바꾸면 사라져요.",
+      "pressAgain": "한 번 더 누르면 전환돼요",
+      "switch": "전환",
+      "stay": "그대로 두기",
+      "dontAsk": "다시 묻지 않기"
+    },
+    "rec": {
+      "record": "녹화",
+      "recording": "녹화 중",
+      "scheduled": "녹화 예약됨",
+      "series": "시리즈 녹화",
+      "plan": "녹화 예약",
+      "edit": "녹화 편집",
+      "padBefore": "일찍 시작",
+      "padAfter": "늦게 종료",
+      "keep": "보관",
+      "keepUntilDeleted": "삭제할 때까지",
+      "keepLast_other": "최근 {{count}}편",
+      "episodesKnown": "에피소드를 인식해요. 이미 녹화한 에피소드는 건너뛰어요.",
+      "episodesUnknown": "에피소드를 구분할 수 없어서 재방송도 녹화돼요.",
+      "startNowLive": "지금부터 녹화 (라이브)",
+      "untilStopped_other": "내가 멈출 때까지 (최대 {{count}}시간)",
+      "startsNow": "녹화는 방송 처음이 아니라 지금({{time}})부터 시작돼요.",
+      "mine": "내 녹화",
+      "profiles": "내 프로필들의 녹화",
+      "upcoming": "예정",
+      "seriesRules": "시리즈",
+      "recurring": "반복",
+      "state": {
+        "done": "완료",
+        "incomplete": "불완전",
+        "failed": "실패",
+        "rejected": "녹화되지 않음",
+        "running": "녹화 중"
+      },
+      "gaps_other": "누락 {{count}}건, 총 {{minutes}}분",
+      "reason": {
+        "unreachable": "채널에 연결할 수 없었어요.",
+        "quota": "계정 저장 공간이 가득 찼어요.",
+        "serverDown": "그 시간에 서버가 실행 중이 아니었어요.",
+        "storage": "서버에 남은 저장 공간이 없었어요.",
+        "channelGone": "채널이 더 이상 없었어요."
+      },
+      "deletesOn": "{{date}}에 삭제돼요",
+      "quota": "계정 저장 공간: {{total}} 중 {{used}} 사용"
+    },
+    "warn": {
+      "quota": "이 녹화는 계정 저장 공간에 다 들어가지 않을 수 있어요.",
+      "overlap": "“{{title}}”과(와) 겹쳐요. 둘 다 녹화돼요.",
+      "channelGone": "{{channel}}은(는) 더 이상 이용할 수 없어요.",
+      "timeChanged": "편성 변경 후 새 시간: {{from}}–{{to}}."
+    },
+    "reminder": {
+      "set": "알림 받기",
+      "startsIn": "{{channel}}에서 {{title}}이(가) {{minutes}}분 후 시작해요",
+      "switchOn": "지금 시청"
+    },
+    "profile": {
+      "block": "실시간 TV",
+      "liveTv": "실시간 TV",
+      "liveTvHelp": "TV를 보고 편성표를 확인해요.",
+      "recordings": "녹화",
+      "recordingsHelp": "프로그램을 녹화해요. 녹화는 계정 저장 공간을 사용해요.",
+      "timeshift": "타임시프트",
+      "timeshiftHelp": "실시간 TV를 일시정지하고, 채널을 튼 시점까지 되감을 수 있어요.",
+      "needsLive": "먼저 실시간 TV를 켜세요.",
+      "on": "켜짐",
+      "off": "꺼짐",
+      "summary": "실시간 TV: {{state}}",
+      "noAgeCheck": "실시간 TV는 채널이 방송하는 모든 것을 보여줘요. Slouchcat은 채널이나 프로그램의 관람 등급을 확인하지 않아요.",
+      "capped": "내 계정에서는 사용할 수 없어요. 서버 관리자가 바꿀 수 있어요.",
+      "confirm": {
+        "title": "{{name}}의 실시간 TV를 켤까요?",
+        "body": "그러면 {{name}}은(는) 연령 확인 없이 모든 채널과 프로그램을 보게 돼요.",
+        "action": "켜기",
+        "cancel": "취소"
+      }
+    }
   }
 }

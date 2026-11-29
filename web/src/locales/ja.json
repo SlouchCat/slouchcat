@@ -8207,5 +8207,342 @@
       "unwatched": "視聴済みマークを外しました：{{title}}",
       "listed": "{{count}}作品をマイリストに追加しました"
     }
+  },
+  "live": {
+    "nav": {
+      "title": "ライブTV",
+      "count_other": "{{count, number}}チャンネル",
+      "label_other": "{{name}}、{{count, number}}チャンネル"
+    },
+    "tabs": {
+      "label": "ライブTVのセクション",
+      "start": "ホーム",
+      "channels": "チャンネル",
+      "guide": "番組表",
+      "recordings": "録画",
+      "reminders": "リマインダー"
+    },
+    "home": {
+      "title": "ライブTV",
+      "now": "放送中",
+      "soon": "まもなく",
+      "recent": "最近見たチャンネル",
+      "favorites": "マイチャンネル",
+      "genres": "ジャンル別",
+      "all": "すべて",
+      "allFavorites": "お気に入りのチャンネルすべて",
+      "clearRecent": "リストを消去",
+      "recentCleared": "「最近見たチャンネル」は空です。",
+      "recentEmpty": "最後に見たチャンネルがここに表示されます。",
+      "favoritesEmpty": "お気に入りのチャンネルはまだありません。チャンネル一覧でハートをタップしてください。",
+      "entries": "ショートカット",
+      "allChannels": "すべてのチャンネル",
+      "allChannelsHint": "チャンネルを探して、絞り込んで、視聴",
+      "myChannelsHint": "お気に入りのチャンネルを確認・並べ替え",
+      "guide": "テレビ番組表",
+      "noEpg": "現在、チャンネルの番組情報がありません。視聴はできます。",
+      "empty": {
+        "title": "チャンネルはまだありません",
+        "body": "サーバー管理者が設定すると、チャンネルがここに表示されます。"
+      }
+    },
+    "channels": {
+      "title": "チャンネル",
+      "count_other": "{{count, number}}チャンネル",
+      "countOf_other": "{{count, number}}チャンネル中{{shown, number}}チャンネル",
+      "search": "チャンネルを検索",
+      "searchPlaceholder": "名前または番号",
+      "group": "グループ",
+      "allChannels": "すべてのチャンネル",
+      "myChannels": "マイチャンネル",
+      "country": "国",
+      "language": "言語",
+      "category": "カテゴリー",
+      "view": {
+        "label": "表示",
+        "list": "リスト",
+        "tiles": "タイル"
+      },
+      "filters": {
+        "label": "フィルター",
+        "active": "適用中のフィルター",
+        "reset": "フィルターをすべて解除",
+        "remove": "フィルター{{label}}を解除",
+        "none": "値がありません",
+        "clear": "選択を解除",
+        "done": "完了",
+        "close": "フィルターを閉じる",
+        "show_other": "{{count, number}}チャンネルを表示",
+        "search": "検索：{{q}}",
+        "open_other": "フィルター（{{count}}）"
+      },
+      "columns": {
+        "number": "番号",
+        "channel": "チャンネル",
+        "now": "現在",
+        "next": "次"
+      },
+      "list": "ライブTVのチャンネル",
+      "watch": "{{name}}を見る",
+      "watchNumber": "{{number}} {{name}}を見る",
+      "more": "{{name}}の詳細",
+      "menu": {
+        "watch": "見る",
+        "addFavorite": "マイチャンネルに追加",
+        "removeFavorite": "マイチャンネルから外す"
+      },
+      "favorite": {
+        "add": "{{name}}をマイチャンネルに追加",
+        "remove": "{{name}}をマイチャンネルから外す",
+        "added": "{{name}}をマイチャンネルに追加しました。",
+        "removed": "{{name}}をマイチャンネルから外しました。",
+        "failed": "うまくいきませんでした。もう一度お試しください。",
+        "undo": "元に戻す"
+      },
+      "unavailable": "現在利用できません",
+      "disturbed": "受信状態が不安定",
+      "noAudio": "音声なし",
+      "noVideo": "音声のみ",
+      "groupHead_other": "{{group}}・{{count, number}}チャンネル",
+      "empty": {
+        "title": "チャンネルがありません",
+        "body": "サーバー管理者が設定すると、チャンネルがここに表示されます。"
+      },
+      "noMatch": {
+        "title": "フィルターに一致するチャンネルはありません",
+        "action": "フィルターを解除"
+      },
+      "pageFailed": "リストの一部を読み込めませんでした。"
+    },
+    "category": {
+      "general": "総合",
+      "news": "ニュース",
+      "sports": "スポーツ",
+      "movies_series": "映画・ドラマ",
+      "documentary": "ドキュメンタリー",
+      "kids": "キッズ",
+      "music": "音楽",
+      "culture": "文化",
+      "regional": "地域",
+      "entertainment": "バラエティ",
+      "other": "その他"
+    },
+    "favorites": {
+      "title": "マイチャンネル",
+      "order": "並べ替え",
+      "done": "完了",
+      "orderLabel": "マイチャンネルの順序",
+      "orderHint": "Alt+↑とAlt+↓で行を移動できます。",
+      "moveUp": "{{name}}を上へ移動",
+      "moveDown": "{{name}}を下へ移動",
+      "remove": "{{name}}を外す",
+      "position": "{{name}}、{{count}}件中{{position}}番目",
+      "empty": {
+        "title": "お気に入りのチャンネルはまだありません",
+        "body": "チャンネル一覧でハートをタップしてください。",
+        "action": "チャンネルへ"
+      }
+    },
+    "epg": {
+      "none": "番組情報なし",
+      "noneButPlays": "番組情報なし・チャンネルは視聴できます",
+      "now": "現在",
+      "next": "次",
+      "from": "{{time}}から",
+      "remaining": "残り{{minutes}}分",
+      "past": "この番組は終了しました。Slouchcatは見逃し配信を提供していません。"
+    },
+    "guide": {
+      "jumpNow": "現在",
+      "today": "今日",
+      "tomorrow": "明日",
+      "primeTime": "プライムタイム",
+      "searchProgram": "番組表を検索"
+    },
+    "player": {
+      "label": "ライブプレーヤー",
+      "toolbar": "操作",
+      "back": "戻る",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "ライブ",
+      "backToLive": "ライブに戻る",
+      "behind": "ライブより{{offset}}遅れ",
+      "since": "{{time}}から",
+      "notBeforeJoin": "{{time}}より前は利用できません",
+      "nextChannel": "次のチャンネル",
+      "previousChannel": "前のチャンネル",
+      "nextChannelNamed": "次のチャンネル：{{channel}}",
+      "previousChannelNamed": "前のチャンネル：{{channel}}",
+      "channelButton": "チャンネル",
+      "channelList": "チャンネル一覧",
+      "listOf": "リスト：{{name}}",
+      "listChoice": "リストを選択",
+      "current": "再生中",
+      "wrapped": "先頭に戻りました：{{channel}}",
+      "listEmpty": "このリストにはチャンネルがありません。",
+      "numberEntry": "チャンネル番号",
+      "noChannelNumber": "チャンネル番号{{number}}はありません",
+      "loading": "{{channel}}を読み込み中",
+      "slow": "いつもより時間がかかっています…",
+      "reconnecting": "再接続中…",
+      "retryIn": "次の試行まで{{seconds}}秒",
+      "fallback": "バックアップのソースに切り替えました。",
+      "retuned": "再度選局しました",
+      "oldestGone": "最も古い1分間が破棄されました。{{time}}から再開します。",
+      "pausedTooLong": "一時停止が長すぎたため、再生をやり直しました。",
+      "starting": {
+        "connecting": "ソースに接続中",
+        "waiting_picture": "映像の開始を待機中（GOPが長い場合）",
+        "waiting_transcode": "変換を開始しています",
+        "first_segment": "最初の部分を準備中",
+        "retrying": "再試行中"
+      },
+      "info": "情報",
+      "noAudio": "このチャンネルには音声がありません。",
+      "audio": "音声",
+      "audioTrack": "音声トラック{{number}}",
+      "switchingAudio": "音声トラックを切り替え中…",
+      "subtitles": "字幕",
+      "subtitlesBrowser": "ブラウザーではまだ字幕を利用できません。アプリでは表示されます。",
+      "subtitlesTeletext": "このチャンネルは字幕を文字多重放送でのみ送信しています。Slouchcatはまだ表示できません。",
+      "subtitlesNone": "このチャンネルは字幕を送信していません。",
+      "separateTrack": "このソースは{{track}}を別トラックで配信しています。Slouchcatはまだ表示できません。",
+      "settings": "設定",
+      "quality": "画質",
+      "qualityOption": {
+        "auto": "自動",
+        "original": "オリジナル",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "このプロフィールでは最大{{quality}}",
+      "transcoded": "変換済み",
+      "qualityTranscoded": "{{quality}}、変換済み",
+      "fullscreen": "全画面",
+      "exitFullscreen": "全画面を終了",
+      "help": "キーボードショートカット",
+      "keys": {
+        "title": "ライブプレーヤーのキー",
+        "zap": "次／前のチャンネル（Page Up・Page Downも可）",
+        "number": "この番号のチャンネル",
+        "list": "チャンネル一覧",
+        "info": "現在と次の番組情報",
+        "volume": "音量を上げる／下げる",
+        "mute": "ミュート／ミュート解除",
+        "fullscreen": "全画面",
+        "audio": "音声",
+        "quality": "画質",
+        "help": "このヘルプ",
+        "back": "メニューを閉じる。メニューがなければプレーヤーを終了"
+      },
+      "listFiltered": "絞り込んだリスト",
+      "audioButton": "音声：{{track}}",
+      "qualityButton": "画質：{{quality}}"
+    },
+    "errors": {
+      "unreachable": "{{channel}}に現在接続できません。Slouchcatは接続を試み続けます。",
+      "rightRevoked": "このプロフィールではライブTVが無効になりました。",
+      "noTimeshift": "このプロフィールでは一時停止と巻き戻しが有効ではありません。",
+      "timeshiftUnavailable": "現在は巻き戻しできません。",
+      "notPlayable": "このチャンネルはこのデバイスでは再生できません。",
+      "transcodeOff": "このチャンネルをこのデバイスで再生するには変換が必要ですが、このサーバーでは現在変換がオフになっています。",
+      "gone": "このチャンネルはもう存在しません。",
+      "unavailable": "このチャンネルはもう利用できません。",
+      "busy": "サーバーが混み合っています。しばらくしてからもう一度お試しください。",
+      "sourceRefused": "このチャンネルには現在これ以上接続できません。別のチャンネルをお試しください。",
+      "failed": "問題が発生しました。もう一度お試しください。",
+      "title": "再生できません",
+      "retry": "もう一度試す",
+      "otherChannel": "別のチャンネル",
+      "toStart": "ホームへ",
+      "back": "戻る"
+    },
+    "notFound": {
+      "title": "見つかりません",
+      "body": "ここにはありません。または、すでに削除されています。",
+      "action": "ホームへ"
+    },
+    "zap": {
+      "confirm": "ライブより{{offset}}遅れています。チャンネルを切り替えると、この遅れは失われます。",
+      "pressAgain": "もう一度押すと切り替わります",
+      "switch": "切り替える",
+      "stay": "このまま",
+      "dontAsk": "今後は確認しない"
+    },
+    "rec": {
+      "record": "録画",
+      "recording": "録画中",
+      "scheduled": "録画予約済み",
+      "series": "シリーズを録画",
+      "plan": "録画を予約",
+      "edit": "録画を編集",
+      "padBefore": "早めに開始",
+      "padAfter": "遅めに終了",
+      "keep": "保存期間",
+      "keepUntilDeleted": "削除するまで",
+      "keepLast_other": "最新{{count}}話",
+      "episodesKnown": "エピソードを認識します。録画済みのエピソードはスキップします。",
+      "episodesUnknown": "エピソードを識別できないため、再放送も録画されます。",
+      "startNowLive": "今から録画（ライブ）",
+      "untilStopped_other": "停止するまで（最大{{count}}時間）",
+      "startsNow": "録画は番組の最初からではなく、今（{{time}}）から始まります。",
+      "mine": "自分の録画",
+      "profiles": "各プロフィールの録画",
+      "upcoming": "予定",
+      "seriesRules": "シリーズ",
+      "recurring": "定期",
+      "state": {
+        "done": "完了",
+        "incomplete": "不完全",
+        "failed": "失敗",
+        "rejected": "録画されず",
+        "running": "録画中"
+      },
+      "gaps_other": "欠落{{count}}件、合計{{minutes}}分",
+      "reason": {
+        "unreachable": "チャンネルに接続できませんでした。",
+        "quota": "アカウントのストレージがいっぱいでした。",
+        "serverDown": "その時間、サーバーが動作していませんでした。",
+        "storage": "サーバーに空き容量がありませんでした。",
+        "channelGone": "チャンネルがすでに存在しませんでした。"
+      },
+      "deletesOn": "{{date}}に削除されます",
+      "quota": "アカウントのストレージ：{{total}}のうち{{used}}を使用中"
+    },
+    "warn": {
+      "quota": "この録画はアカウントのストレージに収まらない可能性があります。",
+      "overlap": "「{{title}}」と重なっています。両方を録画します。",
+      "channelGone": "{{channel}}はもう利用できません。",
+      "timeChanged": "放送時間の変更後の新しい時間：{{from}}〜{{to}}。"
+    },
+    "reminder": {
+      "set": "通知する",
+      "startsIn": "{{channel}}で「{{title}}」が{{minutes}}分後に始まります",
+      "switchOn": "今すぐ見る"
+    },
+    "profile": {
+      "block": "ライブTV",
+      "liveTv": "ライブTV",
+      "liveTvHelp": "テレビを見て、番組表を確認できます。",
+      "recordings": "録画",
+      "recordingsHelp": "番組を録画します。録画はアカウントのストレージを使用します。",
+      "timeshift": "タイムシフト",
+      "timeshiftHelp": "ライブTVを一時停止したり、選局した時点まで巻き戻したりできます。",
+      "needsLive": "先にライブTVをオンにしてください。",
+      "on": "オン",
+      "off": "オフ",
+      "summary": "ライブTV：{{state}}",
+      "noAgeCheck": "ライブTVでは、チャンネルが放送するものがすべて表示されます。Slouchcatはチャンネルや番組の年齢区分を確認しません。",
+      "capped": "あなたのアカウントでは有効になっていません。サーバー管理者が変更できます。",
+      "confirm": {
+        "title": "{{name}}のライブTVをオンにしますか？",
+        "body": "オンにすると、{{name}}は年齢確認なしですべてのチャンネルと番組を見られるようになります。",
+        "action": "オンにする",
+        "cancel": "キャンセル"
+      }
+    }
   }
 }
