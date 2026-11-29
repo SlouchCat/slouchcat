@@ -4,7 +4,9 @@
 // own, for Playwright, device runs and acceptance tests on the dev instance (`task live:sim`). It
 // plays every *.ts file of -media (made by `task testdata:live`) as a channel named after the
 // file, adds synthetic channels so it works without them, and serves the control API below
-// /_sim/. With -write-corpora it writes the M3U corpora to a folder and exits.
+// /_sim/. With -udp, -rtp and -multicast it also sends a channel as UDP datagrams (stage H; a
+// group with TTL 0, so nothing leaves the machine). With -write-corpora it writes the M3U
+// corpora to a folder and exits.
 //
 // Test code behind the build tag livetest: never part of the release image.
 package main
@@ -35,6 +37,10 @@ type config struct {
 	segment                                                  time.Duration
 	window                                                   int
 	burst, synthetic                                         bool
+	// UDP senders (stage H): destinations of plain UDP, RTP and a multicast group.
+	udp, rtp, multicast, multicastIf, udpChannel string
+	multicastRTP                                 bool
+	udpLoss                                      int
 }
 
 func main() {
@@ -58,6 +64,13 @@ func parse(args []string) (config, error) {
 	fs.StringVar(&c.dnsAnswers, "dns-answers", "", "start the rebinding resolver on 127.0.0.1 with these comma-separated addresses")
 	fs.StringVar(&c.writeCorpora, "write-corpora", "", "write every M3U corpus into this folder and exit")
 	fs.StringVar(&c.base, "base", "http://127.0.0.1:8190", "simulator URL the written corpora point at")
+	fs.StringVar(&c.udp, "udp", "", "send -udp-channel as plain UDP (MPEG-TS) to this address:port")
+	fs.StringVar(&c.rtp, "rtp", "", "send -udp-channel as RTP (MPEG-TS, payload type 33) to this address:port")
+	fs.StringVar(&c.multicast, "multicast", "", "send -udp-channel to this group:port with TTL 0 and loopback on")
+	fs.StringVar(&c.multicastIf, "multicast-if", "lo", "outgoing interface of -multicast")
+	fs.BoolVar(&c.multicastRTP, "multicast-rtp", false, "-multicast sends RTP instead of plain UDP")
+	fs.StringVar(&c.udpChannel, "udp-channel", "", "channel of the UDP senders (default: the first)")
+	fs.IntVar(&c.udpLoss, "udp-loss", 0, "the UDP senders leave out every n-th TS packet (RTP: datagram)")
 	if err := fs.Parse(args); err != nil {
 		return c, err
 	}
@@ -168,6 +181,15 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 			return err
 		}
 	}
+	senders, err := startUDP(sim, c, ls[0].Name, log)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		for _, u := range senders {
+			u.Close()
+		}
+	}()
 	if c.dnsAnswers != "" {
 		var addrs []netip.Addr
 		for _, a := range strings.Split(c.dnsAnswers, ",") {
@@ -190,4 +212,42 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	<-ctx.Done()
 	log.Info("stopping")
 	return nil
+}
+
+// startUDP starts the senders of -udp, -rtp and -multicast (stage H).
+func startUDP(sim *livetest.Sim, c config, first string, log *slog.Logger) ([]*livetest.UDPSender, error) {
+	channel := c.udpChannel
+	if channel == "" {
+		channel = first
+	}
+	var out []*livetest.UDPSender
+	for _, d := range []struct {
+		flag, to, ifc string
+		rtp           bool
+	}{{"-udp", c.udp, "", false}, {"-rtp", c.rtp, "", true}, {"-multicast", c.multicast, c.multicastIf, c.multicastRTP}} {
+		if d.to == "" {
+			continue
+		}
+		ap, err := netip.ParseAddrPort(d.to)
+		if err == nil && d.flag == "-multicast" && !ap.Addr().IsMulticast() {
+			err = errors.New("not a multicast group")
+		}
+		if err != nil {
+			for _, u := range out {
+				u.Close()
+			}
+			return nil, fmt.Errorf("%s: %w", d.flag, err)
+		}
+		u, err := sim.StartUDP(livetest.UDPOptions{Channel: channel, To: ap, Interface: d.ifc, RTP: d.rtp})
+		if err != nil {
+			for _, u := range out {
+				u.Close()
+			}
+			return nil, fmt.Errorf("%s: %w", d.flag, err)
+		}
+		u.SetLoss(c.udpLoss)
+		out = append(out, u)
+		log.Info("udp sending", "flag", d.flag, "to", ap.String(), "from", u.Addr().String(), "channel", channel, "rtp", d.rtp)
+	}
+	return out, nil
 }

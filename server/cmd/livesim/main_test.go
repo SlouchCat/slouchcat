@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -117,4 +118,68 @@ func TestWriteCorpora(t *testing.T) {
 	if err := run(t.Context(), []string{"-synthetic=false", "-write-corpora", dir}, io.Discard); err == nil {
 		t.Error("no channel accepted")
 	}
+}
+
+// -udp, -rtp and -multicast send the channel as UDP datagrams (stage H): plain TS, RTP and to a
+// group on loopback with TTL 0; a group flag with a unicast address is refused.
+func TestRunSendsUDP(t *testing.T) {
+	plain, rtp := udpSink(t), udpSink(t)
+	lo, err := net.InterfaceByName("lo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	free := udpSink(t)
+	port := free.LocalAddr().(*net.UDPAddr).Port
+	_ = free.Close()
+	group := &net.UDPAddr{IP: net.IPv4(239, 255, 79, 1), Port: port}
+	mc, err := net.ListenMulticastUDP("udp4", lo, group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mc.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	out := &syncBuffer{}
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, []string{"-listen", "127.0.0.1:0", "-udp", plain.LocalAddr().String(), "-rtp", rtp.LocalAddr().String(),
+			"-multicast", group.String(), "-udp-channel", "syn-hevc", "-udp-loss", "100"}, out)
+	}()
+	for name, c := range map[string]*net.UDPConn{"udp": plain, "rtp": rtp, "multicast": mc} {
+		buf := make([]byte, 2048)
+		_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
+		n, _, err := c.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", name, err, out)
+		}
+		first := buf[0]
+		if name == "rtp" {
+			first = buf[12]
+		}
+		if first != 0x47 || n < 188 {
+			t.Errorf("%s: datagram of %d bytes starting %#x", name, n, buf[0])
+		}
+	}
+	if got := strings.Count(out.String(), "msg=\"udp sending\""); got != 3 || !strings.Contains(out.String(), "channel=syn-hevc") {
+		t.Errorf("log:\n%s", out)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t.Context(), []string{"-listen", "127.0.0.1:0", "-multicast", "127.0.0.1:5000"}, io.Discard); err == nil {
+		t.Error("-multicast with a unicast address accepted")
+	}
+	if err := run(t.Context(), []string{"-listen", "127.0.0.1:0", "-udp", "nowhere"}, io.Discard); err == nil {
+		t.Error("-udp without a port accepted")
+	}
+}
+
+func udpSink(t *testing.T) *net.UDPConn {
+	t.Helper()
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	return c
 }
