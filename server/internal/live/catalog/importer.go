@@ -545,6 +545,9 @@ func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSourc
 		if err := q.ClearLiveSourceChannelsMissing(ctx, liveq.ClearLiveSourceChannelsMissingParams{SourceID: sourceID, Now: now}); err != nil {
 			return fmt.Errorf("live channels back: %w", err)
 		}
+		if err := s.syncSourceGroups(ctx, q, sourceID, src.TakeGroups == 1, now); err != nil {
+			return err
+		}
 		if err := s.writeRun(ctx, q, run, pl, "", 0); err != nil {
 			return err
 		}
@@ -698,12 +701,12 @@ func shiftParam(m *int) sql.NullInt64 {
 	return sql.NullInt64{Int64: int64(*m), Valid: true}
 }
 
-// tombstone deletes a channel (07 10.4): favourites, recently watched, categories, locks and
-// source entries go, the row stays with deleted_at.
+// tombstone deletes a channel (07 10.4): favourites, recently watched, categories, locks, group
+// memberships and source entries go, the row stays with deleted_at.
 func (s *Service) tombstone(ctx context.Context, q *liveq.Queries, channelID, now int64) error {
 	for _, del := range []func(context.Context, int64) error{
 		q.DeleteLiveChannelFavorites, q.DeleteLiveChannelRecent, q.DeleteLiveChannelCategories,
-		q.DeleteLiveChannelLocks, q.DeleteLiveChannelStreams,
+		q.DeleteLiveChannelLocks, q.DeleteLiveChannelGroups, q.DeleteLiveChannelStreams,
 	} {
 		if err := del(ctx, channelID); err != nil {
 			return fmt.Errorf("delete live channel data: %w", err)

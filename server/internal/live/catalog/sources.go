@@ -891,6 +891,9 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 		} else if err := q.DisableLiveSourceOrphans(ctx, liveq.DisableLiveSourceOrphansParams{SourceID: id, Now: now}); err != nil {
 			return fmt.Errorf("disable live orphans: %w", err)
 		}
+		if err := detachSourceGroups(ctx, q, id, now); err != nil {
+			return err
+		}
 		n, err := q.DeleteLiveSource(ctx, id)
 		if err != nil {
 			return fmt.Errorf("delete live source: %w", err)

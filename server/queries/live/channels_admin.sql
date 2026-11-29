@@ -119,3 +119,46 @@ WHERE id = @id;
 
 -- name: CountQueuedLiveLogos :one
 SELECT count(*) FROM live_channels WHERE logo_state = 'queued' AND deleted_at IS NULL;
+
+-- Bulk actions of the BulkBar (LA-05, stage 1b): one statement per batch of at most 500 channels,
+-- every batch of a request in one transaction. Each returns the channels it changed.
+
+-- name: BulkSetLiveChannelEnabled :many
+UPDATE live_channels
+SET enabled = @enabled, disabled_at = CASE WHEN @enabled = 1 THEN NULL ELSE @now END, updated_at = @now
+WHERE id IN (sqlc.slice('ids')) AND deleted_at IS NULL AND enabled <> @enabled
+RETURNING id;
+
+-- name: BulkSetLiveChannelCountry :many
+UPDATE live_channels SET country = sqlc.narg('country'), updated_at = @now
+WHERE id IN (sqlc.slice('ids')) AND deleted_at IS NULL AND country IS NOT sqlc.narg('country')
+RETURNING id;
+
+-- name: BulkSetLiveChannelLanguage :many
+UPDATE live_channels SET language = sqlc.narg('language'), updated_at = @now
+WHERE id IN (sqlc.slice('ids')) AND deleted_at IS NULL AND language IS NOT sqlc.narg('language')
+RETURNING id;
+
+-- name: BulkAddLiveChannelCategory :many
+INSERT INTO live_channel_categories (channel_id, category)
+SELECT c.id, @category FROM live_channels c WHERE c.id IN (sqlc.slice('ids')) AND c.deleted_at IS NULL
+ON CONFLICT (channel_id, category) DO NOTHING
+RETURNING channel_id;
+
+-- name: BulkRemoveLiveChannelCategory :many
+DELETE FROM live_channel_categories WHERE category = @category AND channel_id IN (sqlc.slice('ids'))
+RETURNING channel_id;
+
+-- name: BulkLockLiveChannelField :exec
+INSERT INTO live_channel_locks (channel_id, field, locked_at)
+SELECT c.id, @field, @now FROM live_channels c WHERE c.id IN (sqlc.slice('ids')) AND c.deleted_at IS NULL
+ON CONFLICT (channel_id, field) DO NOTHING;
+
+-- name: SetLiveChannelNumber :exec
+-- One step of assign_numbers: every changing number is cleared first, then set (two phases in
+-- one transaction, so a swap of 1 and 2 never meets the unique index).
+UPDATE live_channels SET updated_at = @now, number = sqlc.narg('num') WHERE id = @id AND deleted_at IS NULL;
+
+-- name: ListLiveChannelNumbers :many
+-- Every number with its channel, read in the transaction of assign_numbers.
+SELECT id, CAST(number AS INTEGER) AS number FROM live_channels WHERE number IS NOT NULL;

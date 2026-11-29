@@ -8,7 +8,272 @@ package liveq
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
+
+const bulkAddLiveChannelCategory = `-- name: BulkAddLiveChannelCategory :many
+INSERT INTO live_channel_categories (channel_id, category)
+SELECT c.id, ?1 FROM live_channels c WHERE c.id IN (/*SLICE:ids*/?) AND c.deleted_at IS NULL
+ON CONFLICT (channel_id, category) DO NOTHING
+RETURNING channel_id
+`
+
+type BulkAddLiveChannelCategoryParams struct {
+	Category string
+	Ids      []int64
+}
+
+func (q *Queries) BulkAddLiveChannelCategory(ctx context.Context, arg BulkAddLiveChannelCategoryParams) ([]int64, error) {
+	query := bulkAddLiveChannelCategory
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Category)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var channel_id int64
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bulkLockLiveChannelField = `-- name: BulkLockLiveChannelField :exec
+INSERT INTO live_channel_locks (channel_id, field, locked_at)
+SELECT c.id, ?1, ?2 FROM live_channels c WHERE c.id IN (/*SLICE:ids*/?) AND c.deleted_at IS NULL
+ON CONFLICT (channel_id, field) DO NOTHING
+`
+
+type BulkLockLiveChannelFieldParams struct {
+	Field string
+	Now   int64
+	Ids   []int64
+}
+
+func (q *Queries) BulkLockLiveChannelField(ctx context.Context, arg BulkLockLiveChannelFieldParams) error {
+	query := bulkLockLiveChannelField
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Field)
+	queryParams = append(queryParams, arg.Now)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	_, err := q.db.ExecContext(ctx, query, queryParams...)
+	return err
+}
+
+const bulkRemoveLiveChannelCategory = `-- name: BulkRemoveLiveChannelCategory :many
+DELETE FROM live_channel_categories WHERE category = ?1 AND channel_id IN (/*SLICE:ids*/?)
+RETURNING channel_id
+`
+
+type BulkRemoveLiveChannelCategoryParams struct {
+	Category string
+	Ids      []int64
+}
+
+func (q *Queries) BulkRemoveLiveChannelCategory(ctx context.Context, arg BulkRemoveLiveChannelCategoryParams) ([]int64, error) {
+	query := bulkRemoveLiveChannelCategory
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Category)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var channel_id int64
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bulkSetLiveChannelCountry = `-- name: BulkSetLiveChannelCountry :many
+UPDATE live_channels SET country = ?1, updated_at = ?2
+WHERE id IN (/*SLICE:ids*/?) AND deleted_at IS NULL AND country IS NOT ?1
+RETURNING id
+`
+
+type BulkSetLiveChannelCountryParams struct {
+	Country sql.NullString
+	Now     int64
+	Ids     []int64
+}
+
+func (q *Queries) BulkSetLiveChannelCountry(ctx context.Context, arg BulkSetLiveChannelCountryParams) ([]int64, error) {
+	query := bulkSetLiveChannelCountry
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Country)
+	queryParams = append(queryParams, arg.Now)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bulkSetLiveChannelEnabled = `-- name: BulkSetLiveChannelEnabled :many
+
+UPDATE live_channels
+SET enabled = ?1, disabled_at = CASE WHEN ?1 = 1 THEN NULL ELSE ?2 END, updated_at = ?2
+WHERE id IN (/*SLICE:ids*/?) AND deleted_at IS NULL AND enabled <> ?1
+RETURNING id
+`
+
+type BulkSetLiveChannelEnabledParams struct {
+	Enabled int64
+	Now     int64
+	Ids     []int64
+}
+
+// Bulk actions of the BulkBar (LA-05, stage 1b): one statement per batch of at most 500 channels,
+// every batch of a request in one transaction. Each returns the channels it changed.
+func (q *Queries) BulkSetLiveChannelEnabled(ctx context.Context, arg BulkSetLiveChannelEnabledParams) ([]int64, error) {
+	query := bulkSetLiveChannelEnabled
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Enabled)
+	queryParams = append(queryParams, arg.Now)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bulkSetLiveChannelLanguage = `-- name: BulkSetLiveChannelLanguage :many
+UPDATE live_channels SET language = ?1, updated_at = ?2
+WHERE id IN (/*SLICE:ids*/?) AND deleted_at IS NULL AND language IS NOT ?1
+RETURNING id
+`
+
+type BulkSetLiveChannelLanguageParams struct {
+	Language sql.NullString
+	Now      int64
+	Ids      []int64
+}
+
+func (q *Queries) BulkSetLiveChannelLanguage(ctx context.Context, arg BulkSetLiveChannelLanguageParams) ([]int64, error) {
+	query := bulkSetLiveChannelLanguage
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Language)
+	queryParams = append(queryParams, arg.Now)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const countLiveChannelFavorites = `-- name: CountLiveChannelFavorites :one
 SELECT count(*) FROM live_favorites WHERE channel_id = ?
@@ -368,6 +633,39 @@ func (q *Queries) ListLiveChannelLocks(ctx context.Context, channelID int64) ([]
 	return items, nil
 }
 
+const listLiveChannelNumbers = `-- name: ListLiveChannelNumbers :many
+SELECT id, CAST(number AS INTEGER) AS number FROM live_channels WHERE number IS NOT NULL
+`
+
+type ListLiveChannelNumbersRow struct {
+	ID     int64
+	Number int64
+}
+
+// Every number with its channel, read in the transaction of assign_numbers.
+func (q *Queries) ListLiveChannelNumbers(ctx context.Context) ([]ListLiveChannelNumbersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelNumbers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveChannelNumbersRow{}
+	for rows.Next() {
+		var i ListLiveChannelNumbersRow
+		if err := rows.Scan(&i.ID, &i.Number); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveChannelStreamIDs = `-- name: ListLiveChannelStreamIDs :many
 SELECT id FROM live_channel_streams WHERE channel_id = ? ORDER BY rank, id
 `
@@ -562,6 +860,23 @@ func (q *Queries) SetLiveChannelLogo(ctx context.Context, arg SetLiveChannelLogo
 		arg.Now,
 		arg.ID,
 	)
+	return err
+}
+
+const setLiveChannelNumber = `-- name: SetLiveChannelNumber :exec
+UPDATE live_channels SET updated_at = ?1, number = ?2 WHERE id = ?3 AND deleted_at IS NULL
+`
+
+type SetLiveChannelNumberParams struct {
+	Now int64
+	Num sql.NullInt64
+	ID  int64
+}
+
+// One step of assign_numbers: every changing number is cleared first, then set (two phases in
+// one transaction, so a swap of 1 and 2 never meets the unique index).
+func (q *Queries) SetLiveChannelNumber(ctx context.Context, arg SetLiveChannelNumberParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveChannelNumber, arg.Now, arg.Num, arg.ID)
 	return err
 }
 
