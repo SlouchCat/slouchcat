@@ -10,11 +10,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
@@ -453,10 +455,10 @@ func TestImportLocalSummary(t *testing.T) {
 	}))
 	src := n.createURLSource("Heimnetz", u+"/l.m3u")
 	im := n.runImport(src.ID)
-	if im.Outcome != "ok" || im.Counts["new"] != 504 || im.Counts["blockedLocal"] != 504 || im.Counts["faulty"] != 1 || requests != 1 {
+	if im.Outcome != "ok" || im.Counts["new"] != 503 || im.Counts["blockedLocal"] != 503 || im.Counts["faulty"] != 2 || requests != 1 {
 		t.Fatalf("import %+v, %d requests", im, requests)
 	}
-	if n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 504 {
+	if n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 503 {
 		t.Error("not every local entry is blocked")
 	}
 	s, err := n.svc.Source(n.ctx, src.ID)
@@ -487,7 +489,7 @@ func TestImportLocalSummary(t *testing.T) {
 	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &list, AdminID: n.admin, ListenInterface: ptr("eth-test")}, ptr(0)); err != nil {
 		t.Fatal(err)
 	}
-	if n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 501 || requests != 1 {
+	if n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 500 || requests != 1 {
 		t.Errorf("after the targets: %d blocked, %d requests", n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`), requests)
 	}
 	s, _ = n.svc.Source(n.ctx, src.ID)
@@ -510,14 +512,14 @@ func TestImportLocalSummary(t *testing.T) {
 	}
 	// A second import of the same list keeps the states (the list is unchanged).
 	if im := n.runImport(src.ID); im.Outcome != "unchanged" ||
-		n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 501 {
+		n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 500 {
 		t.Errorf("second import %+v", im)
 	}
 	// The revocation blocks them again.
 	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &[]model.LiveNetTargetWrite{}, AdminID: n.admin}, ptr(0)); err != nil {
 		t.Fatal(err)
 	}
-	if n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 504 {
+	if n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`) != 503 {
 		t.Error("revocation did not block the entries again")
 	}
 }
@@ -611,6 +613,47 @@ func TestRuleChangeEndsRunningImport(t *testing.T) {
 	}
 }
 
+// C1 of the review of stage H: the catalogue and the receiver read udp and rtp entries with one
+// parser, so every form of IPTV lists the catalogue stores (VLC and FFmpeg: an empty sender, an
+// SSM sender, a unicast sender with or without a bind address, a query, an IPv6 group, an upper
+// case scheme) is a UDP receiver for ingest.New, and every form it refuses is refused there too.
+func TestUDPEntriesReachTheReceiver(t *testing.T) {
+	accepted := []string{
+		"udp://@239.1.1.1:5000", "udp://239.1.1.1:5000", "rtp://@239.1.1.1:5000", "rtp://192.168.1.50@239.1.1.2:5000",
+		"udp://@239.1.1.1:5000?pkt_size=1316", "udp://@239.1.1.1:5000/?fifo_size=1000000&overrun_nonfatal=1",
+		"udp://@239.1.1.1:5000/", "UDP://@239.1.1.1:5000", "udp://@[ff15::1]:5000", "udp://2001%3Adb8%3A%3A5@[ff3e::1]:5000",
+		"udp://192.168.1.30@:5004", "udp://192.168.1.30@192.168.1.5:5004", "udp://192.168.1.30@:5004?localaddr=192.168.1.5",
+		"rtp://fd00%3A%3A30@:5004", "udp://@[::ffff:239.1.1.1]:5000",
+	}
+	for _, raw := range accepted {
+		pu, fault := parseEntryURL(raw)
+		if fault != "" {
+			t.Errorf("%s: the catalogue refuses it (%s)", raw, fault)
+			continue
+		}
+		// As the catalogue stores the address and as the stream management hands it on.
+		for _, stored := range []string{raw, pu.u.String()} {
+			u, err := url.Parse(stored)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := ingest.New(nil, ingest.Target{URL: u, Interface: "eth0"}, ingest.Options{})
+			if _, ok := r.(*ingest.UDPReceiver); err != nil || !ok {
+				t.Errorf("%s (stored %s): ingest.New %T %v", raw, stored, r, err)
+			}
+		}
+	}
+	for _, raw := range []string{"udp://@:5006", "udp://@192.168.1.5:5006", "udp://@239.1.1.1:1000", "udp://@[ff12::1]:5000",
+		"udp://@tv.example.invalid:5000", "udp://a:b@239.1.1.1:5000", "udp://@239.1.1.1:5000#f"} {
+		_, fault := parseEntryURL(raw)
+		u, _ := url.Parse(raw)
+		_, err := ingest.New(nil, ingest.Target{URL: u, Interface: "eth0"}, ingest.Options{})
+		if fault == "" || err == nil {
+			t.Errorf("%s: catalogue fault %q, ingest.New %v: both must refuse it", raw, fault, err)
+		}
+	}
+}
+
 // TestUDPEntries: the forms of udp and rtp addresses (A-3, 12 4.10).
 func TestUDPEntries(t *testing.T) {
 	for raw, want := range map[string]string{
@@ -619,7 +662,7 @@ func TestUDPEntries(t *testing.T) {
 		"udp://192.168.1.30@:5004":            "udp://192.168.1.30:5004",
 		"udp://@[ff15::1]:5000":               "udp://[ff15::1]:5000",
 		"UDP://@239.1.1.1:5000?pkt_size=1316": "udp://239.1.1.1:5000",
-		"udp://@:5006":                        "udp://:5006",
+		"udp://192.168.1.30@192.168.1.5:5004": "udp://192.168.1.30:5004",
 	} {
 		pu, fault := parseEntryURL(raw)
 		if fault != "" {
@@ -632,7 +675,8 @@ func TestUDPEntries(t *testing.T) {
 		}
 	}
 	for _, raw := range []string{"udp://@239.1.1.1:1000", "udp://@239.1.1.1", "udp://@224.0.0.5:5000", "udp://@tv.example.invalid:5000",
-		"udp://a:b@239.1.1.1:5000", "udp://@239.1.1.1:5000/x", "udp://[ff15::2]@239.1.1.1:5000", "udp://@[ff02::1]:5000"} {
+		"udp://a:b@239.1.1.1:5000", "udp://@239.1.1.1:5000/x", "udp://[ff15::2]@239.1.1.1:5000", "udp://@[ff02::1]:5000",
+		"udp://@[ff12::1]:5000", "udp://@:5006", "udp://@192.168.1.5:5006"} {
 		if _, fault := parseEntryURL(raw); fault != faultBadURL {
 			t.Errorf("%s: %q, want bad_url", raw, fault)
 		}

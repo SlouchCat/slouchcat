@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
@@ -142,26 +143,23 @@ func parseStreamURL(raw string) (parsedURL, string) {
 const (
 	schemeUDP = "udp"
 	schemeRTP = "rtp"
-	// minListenPort: a UDP or RTP source listens on a port from 1024 (12 4.10).
-	minListenPort = 1024
 )
 
 func udpScheme(scheme string) bool { return scheme == schemeUDP || scheme == schemeRTP }
 
-// udpEntry is the address of a udp or rtp entry (stage H, interpretation A-3) in the form of VLC
-// and FFmpeg: udp://[sender@]group:port for a multicast group (with the sender of a
-// source-specific join, SSM), udp://sender@[bind]:port for a unicast stream from one sender. The
-// empty sender of udp://@group:port means none; a bind address in the entry is ignored, the
-// socket binds to the address of the source's listening interface. The fixed target of the entry
-// is its group with the port, or for unicast its sender with the port.
+// udpEntry is the address of a udp or rtp entry (stage H, interpretation A-3) as
+// ingest.ParseUDPURL reads it, the one parser of these entries for the catalogue and the
+// receiver: udp://[sender@]group:port for a multicast group (with the sender of a
+// source-specific join, SSM), udp://sender@[bind]:port for a unicast stream from one sender (the
+// bind address ignored), a query ignored. The fixed target of the entry is its group with the
+// port, or for unicast its sender with the port.
 type udpEntry struct {
 	group  netip.Addr // the multicast group; invalid for unicast
 	sender netip.Addr // the SSM sender of a group or the unicast sender; invalid: none
 	port   uint16
 }
 
-// addr is the address a fixed target must hold: the group, or the sender of a unicast stream
-// (invalid for a unicast entry without a sender, which no target can allow).
+// addr is the address a fixed target must hold: the group, or the sender of a unicast stream.
 func (e udpEntry) addr() netip.Addr {
 	if e.group.IsValid() {
 		return e.group
@@ -191,44 +189,14 @@ func (e udpEntry) normalized(scheme string) string {
 	return scheme + "://" + sender + "@" + net.JoinHostPort(group, strconv.Itoa(int(e.port)))
 }
 
-// parseUDP reads a udp or rtp address; ok false for a name instead of an address, a group outside
-// netguard.ValidGroup, a sender of another family, a password, a path or a port below 1024.
+// parseUDP reads a udp or rtp address with ingest.ParseUDPURL, so the catalogue stores exactly
+// the entries the receiver takes (C1 of the review of stage H); ok false for what it refuses.
 func parseUDP(u *url.URL) (udpEntry, bool) {
-	var e udpEntry
-	n, err := strconv.Atoi(u.Port())
-	if err != nil || n < minListenPort || n > 65535 || u.Opaque != "" || (u.Path != "" && u.Path != "/") {
-		return e, false
+	t, err := ingest.ParseUDPURL(u)
+	if err != nil {
+		return udpEntry{}, false
 	}
-	e.port = uint16(n)
-	if h := u.Hostname(); h != "" {
-		a, err := netip.ParseAddr(h)
-		if err != nil || a.Zone() != "" {
-			return e, false
-		}
-		a = a.Unmap()
-		if a.IsMulticast() {
-			if !netguard.ValidGroup(a) {
-				return e, false
-			}
-			e.group = a
-		}
-	}
-	if u.User != nil {
-		if _, has := u.User.Password(); has {
-			return e, false
-		}
-		if name := u.User.Username(); name != "" {
-			a, err := netip.ParseAddr(name)
-			if err != nil || a.Zone() != "" || a.IsMulticast() {
-				return e, false
-			}
-			e.sender = a.Unmap()
-			if e.group.IsValid() && e.group.Is4() != e.sender.Is4() {
-				return e, false
-			}
-		}
-	}
-	return e, true
+	return udpEntry{group: t.Group, sender: t.Sender, port: t.Port}, true
 }
 
 // parseEntryURL checks the address of an entry or a single stream: http and https as

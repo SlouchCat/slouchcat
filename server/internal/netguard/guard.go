@@ -190,10 +190,12 @@ func (g *Guard) CheckGroup(group netip.AddrPort) error {
 // CheckSender reports whether the receiver of a UDP or RTP unicast source may take datagrams
 // from sender on the port it listens on, on the interface listen (security 4.10, S3 of the
 // review of stage H): the sender with the port must pass Check (a fixed target, never an own
-// address), and it is never a gateway of the routing tables (in a bridge network the Docker
-// host, else the household's router) nor an address in a container network: in the bridge
-// network every network of the server's interfaces, in network mode "host" or "own" every
-// network of an interface other than listen (docker0, the default network of the container).
+// address), it lies in the household's network (Local, or a host prefix in network mode "host"
+// or "own"; a UDP source never sends from the internet), and it is never a gateway of the
+// routing tables (in a bridge network the Docker host, else the household's router) nor an
+// address in a container network: in the bridge network every network of the server's
+// interfaces, in network mode "host" or "own" every network of an interface other than listen
+// (docker0, the default network of the container).
 func (g *Guard) CheckSender(sender netip.AddrPort, listen string) error {
 	a := sender.Addr().Unmap()
 	sender = netip.AddrPortFrom(a, sender.Port())
@@ -202,6 +204,9 @@ func (g *Guard) CheckSender(sender netip.AddrPort, listen string) error {
 	}
 	if err := g.Check(sender); err != nil {
 		return err
+	}
+	if _, hostNets := g.state(); !Local(a) && !slices.ContainsFunc(hostNets, func(p netip.Prefix) bool { return p.Contains(a) }) {
+		return fmt.Errorf("%w: public sender %s", ErrRefused, a)
 	}
 	ifs, gateways := g.network()
 	if slices.Contains(gateways, a) {

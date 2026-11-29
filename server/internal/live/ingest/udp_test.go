@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"net"
 	"net/netip"
 	"path/filepath"
 	"strings"
@@ -13,37 +14,43 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
-// The entry of a UDP channel (A-3): a group with an optional SSM sender, or a unicast port with
-// an optional sender; ports from 1024; no names, paths, queries or passwords.
+// The entry of a UDP channel (A-3) in the forms of VLC and FFmpeg: a group with an optional SSM
+// sender, or a unicast port with its sender (a bind address ignored); a query ignored; ports from
+// 1024; no names, paths, fragments or passwords, no unicast without a sender (C1, C11).
 func TestParseUDPURL(t *testing.T) {
 	g := netip.MustParseAddr("239.1.2.3")
 	s := netip.MustParseAddr("192.168.1.20")
 	for raw, want := range map[string]UDPTarget{
-		"udp://@239.1.2.3:5000":                  {Group: g, Port: 5000},
-		"udp://239.1.2.3:5000":                   {Group: g, Port: 5000},
-		"rtp://@239.1.2.3:5000":                  {Group: g, Port: 5000},
-		"udp://192.168.1.20@239.1.2.3:5000":      {Group: g, Sender: s, Port: 5000},
-		"udp://@:5000":                           {Port: 5000},
-		"udp://192.168.1.20@:1024":               {Sender: s, Port: 1024},
-		"udp://@[ff0e::1234]:5000":               {Group: netip.MustParseAddr("ff0e::1234"), Port: 5000},
-		"udp://2001%3Adb8%3A%3A5@[ff3e::1]:5000": {Group: netip.MustParseAddr("ff3e::1"), Sender: netip.MustParseAddr("2001:db8::5"), Port: 5000},
-		"udp://@[::ffff:239.1.2.3]:5000":         {Group: g, Port: 5000},
-		"udp://@239.1.2.3:5000/":                 {Group: g, Port: 5000},
-		"udp://192.168.1.20:@239.1.2.3:5000":     {}, // a password
-		"udp://@239.1.2.3:1023":                  {},
-		"udp://@239.1.2.3":                       {},
-		"udp://@239.1.2.3:0":                     {},
-		"udp://@239.1.2.3:70000":                 {},
-		"udp://@192.168.1.5:5000":                {}, // a unicast host: the interface decides
-		"udp://@group.example.invalid:5000":      {},
-		"udp://sender.example.invalid@:5000":     {},
-		"udp://239.9.9.9@239.1.2.3:5000":         {}, // a group as sender
-		"udp://0.0.0.0@:5000":                    {},
-		"udp://@239.1.2.3:5000?pkt_size=1316":    {},
-		"udp://@239.1.2.3:5000/x":                {},
-		"udp://@239.1.2.3:5000#f":                {},
-		"udp://2001%3Adb8%3A%3A5@239.1.2.3:5000": {}, // families differ
-		"http://239.1.2.3:5000/":                 {},
+		"udp://@239.1.2.3:5000":                                       {Group: g, Port: 5000},
+		"udp://239.1.2.3:5000":                                        {Group: g, Port: 5000},
+		"rtp://@239.1.2.3:5000":                                       {Group: g, Port: 5000},
+		"udp://192.168.1.20@239.1.2.3:5000":                           {Group: g, Sender: s, Port: 5000},
+		"udp://192.168.1.20@:1024":                                    {Sender: s, Port: 1024},
+		"udp://192.168.1.20@192.168.1.5:5000":                         {Sender: s, Port: 5000}, // VLC: the bind address is ignored
+		"udp://@239.1.2.3:5000?pkt_size=1316":                         {Group: g, Port: 5000},
+		"rtp://@239.1.2.3:5000/?fifo_size=1000000&overrun_nonfatal=1": {Group: g, Port: 5000},
+		"udp://192.168.1.20@:5000?localaddr=10.0.0.1":                 {Sender: s, Port: 5000},
+		"udp://@:5000":                                                {}, // unicast without a sender
+		"udp://@192.168.1.5:5000":                                     {}, // the same with a bind address
+		"udp://@[ff12::1]:5000":                                       {}, // link-local scope
+		"udp://@224.0.0.5:5000":                                       {}, // a control group
+		"udp://@[ff0e::1234]:5000":                                    {Group: netip.MustParseAddr("ff0e::1234"), Port: 5000},
+		"udp://2001%3Adb8%3A%3A5@[ff3e::1]:5000":                      {Group: netip.MustParseAddr("ff3e::1"), Sender: netip.MustParseAddr("2001:db8::5"), Port: 5000},
+		"udp://@[::ffff:239.1.2.3]:5000":                              {Group: g, Port: 5000},
+		"udp://@239.1.2.3:5000/":                                      {Group: g, Port: 5000},
+		"udp://192.168.1.20:@239.1.2.3:5000":                          {}, // a password
+		"udp://@239.1.2.3:1023":                                       {},
+		"udp://@239.1.2.3":                                            {},
+		"udp://@239.1.2.3:0":                                          {},
+		"udp://@239.1.2.3:70000":                                      {},
+		"udp://@group.example.invalid:5000":                           {},
+		"udp://sender.example.invalid@:5000":                          {},
+		"udp://239.9.9.9@239.1.2.3:5000":                              {}, // a group as sender
+		"udp://0.0.0.0@:5000":                                         {},
+		"udp://@239.1.2.3:5000/x":                                     {},
+		"udp://@239.1.2.3:5000#f":                                     {},
+		"udp://2001%3Adb8%3A%3A5@239.1.2.3:5000":                      {}, // families differ
+		"http://239.1.2.3:5000/":                                      {},
 	} {
 		got, err := ParseUDPURL(mustURL(t, raw))
 		if want == (UDPTarget{}) {
@@ -66,9 +73,10 @@ func TestParseUDPURL(t *testing.T) {
 // the target; the address must be one of ParseUDPURL (stage H, P6).
 func TestNewChoosesUDPReceiver(t *testing.T) {
 	for raw, want := range map[string]UDPTarget{
-		"udp://@239.1.1.1:5000":             {Group: netip.MustParseAddr("239.1.1.1"), Port: 5000},
-		"rtp://192.168.1.50@239.1.1.2:5002": {Group: netip.MustParseAddr("239.1.1.2"), Sender: netip.MustParseAddr("192.168.1.50"), Port: 5002},
-		"udp://192.168.1.30@:5004":          {Sender: netip.MustParseAddr("192.168.1.30"), Port: 5004},
+		"udp://@239.1.1.1:5000":               {Group: netip.MustParseAddr("239.1.1.1"), Port: 5000},
+		"rtp://192.168.1.50@239.1.1.2:5002":   {Group: netip.MustParseAddr("239.1.1.2"), Sender: netip.MustParseAddr("192.168.1.50"), Port: 5002},
+		"udp://192.168.1.30@:5004":            {Sender: netip.MustParseAddr("192.168.1.30"), Port: 5004},
+		"udp://@239.1.1.3:5000?pkt_size=1316": {Group: netip.MustParseAddr("239.1.1.3"), Port: 5000},
 	} {
 		r, err := New(nil, Target{URL: mustURL(t, raw), Interface: "eth0", Bitrate: 4_000_000, Program: 3}, Options{})
 		u, ok := r.(*UDPReceiver)
@@ -80,7 +88,7 @@ func TestNewChoosesUDPReceiver(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", raw, u.t, want)
 		}
 	}
-	for _, raw := range []string{"udp://@239.1.1.1:53", "udp://@tv.example.invalid:5000", "rtp://@239.1.1.1:5000/x"} {
+	for _, raw := range []string{"udp://@239.1.1.1:53", "udp://@tv.example.invalid:5000", "rtp://@239.1.1.1:5000/x", "udp://@:5000"} {
 		if _, err := New(nil, Target{URL: mustURL(t, raw), Interface: "eth0"}, Options{}); CodeOf(err) != CodeInvalidTarget {
 			t.Errorf("%s: %v, want invalid_target", raw, err)
 		}
@@ -91,12 +99,13 @@ func TestNewUDPRefuses(t *testing.T) {
 	c := NewClient(Config{})
 	defer c.Close()
 	for name, tg := range map[string]UDPTarget{
-		"port 1023":      {Port: 1023, Interface: "lo"},
-		"port 0":         {Interface: "lo"},
-		"no interface":   {Port: 5000},
+		"port 1023":      {Port: 1023, Interface: "lo", Sender: netip.MustParseAddr("192.168.1.20")},
+		"port 0":         {Interface: "lo", Sender: netip.MustParseAddr("192.168.1.20")},
+		"no interface":   {Port: 5000, Sender: netip.MustParseAddr("192.168.1.20")},
+		"no sender":      {Port: 5000, Interface: "lo"}, // unicast from any sender (C11)
 		"group as group": {Group: netip.MustParseAddr("192.168.1.5"), Port: 5000, Interface: "lo"},
 		"group sender":   {Sender: netip.MustParseAddr("239.1.1.1"), Port: 5000, Interface: "lo"},
-		"negative rate":  {Port: 5000, Interface: "lo", Bitrate: -1},
+		"negative rate":  {Port: 5000, Interface: "lo", Sender: netip.MustParseAddr("192.168.1.20"), Bitrate: -1},
 	} {
 		if _, err := NewUDP(c, tg, Options{}); CodeOf(err) != CodeInvalidTarget {
 			t.Errorf("%s: %v", name, err)
@@ -157,37 +166,27 @@ func TestFloodLimit(t *testing.T) {
 	}
 }
 
-// AK-L-239 (sender, release semantics, A-3): a unicast datagram counts only from a local sender
-// whose address with the listening port is a fixed target of the source; never from a public
-// address, loopback, another device or port; a named sender narrows it further. A group takes
-// any sender unless the entry names one.
+// AK-L-239 (sender, release semantics, A-3): a unicast datagram counts only from the sender of
+// the entry; a group takes any sender unless the entry names one. Whether that sender may be
+// received at all, CheckSender decides before the socket opens (TestUDPUnicastSenderRefused).
 func TestUDPSenderAllowed(t *testing.T) {
 	home := netip.MustParseAddr("192.168.1.20")
-	c := NewClient(Config{Rules: netguard.Rules{Targets: []netguard.Target{
-		{Prefix: netip.PrefixFrom(home, 32), Ports: netguard.Ports{First: 5000, Last: 5000}},
-	}}})
-	defer c.Close()
-	run := func(tg UDPTarget) *udpRun { return &udpRun{UDPReceiver: &UDPReceiver{c: c, t: tg}} }
-	uni := run(UDPTarget{Port: 5000})
+	run := func(tg UDPTarget) *udpRun { return &udpRun{UDPReceiver: &UDPReceiver{t: tg}} }
+	uni := run(UDPTarget{Port: 5000, Sender: home})
 	for src, want := range map[string]bool{
 		"192.168.1.20:41000":          true,
 		"192.168.1.20:5000":           true,
+		"[::ffff:192.168.1.20]:41000": true,
 		"192.168.1.21:41000":          false,
 		"203.0.113.5:41000":           false,
 		"127.0.0.1:41000":             false,
-		"169.254.1.1:41000":           false,
-		"[::ffff:192.168.1.20]:41000": true,
 	} {
 		if got := uni.allowed(netip.MustParseAddrPort(src)); got != want {
 			t.Errorf("unicast from %s: %v", src, got)
 		}
 	}
-	if run(UDPTarget{Port: 5001}).allowed(netip.MustParseAddrPort("192.168.1.20:41000")) {
-		t.Error("unicast on a port outside the target")
-	}
-	named := run(UDPTarget{Port: 5000, Sender: netip.MustParseAddr("192.168.1.30")})
-	if named.allowed(netip.MustParseAddrPort("192.168.1.20:41000")) {
-		t.Error("named sender: another sender of the targets passed")
+	if run(UDPTarget{Port: 5000}).allowed(netip.MustParseAddrPort("192.168.1.20:41000")) {
+		t.Error("unicast without a sender passed")
 	}
 	g := netip.MustParseAddr("239.1.1.1")
 	if !run(UDPTarget{Group: g, Port: 5000}).allowed(netip.MustParseAddrPort("10.9.9.9:1")) {
@@ -196,6 +195,44 @@ func TestUDPSenderAllowed(t *testing.T) {
 	ssm := run(UDPTarget{Group: g, Port: 5000, Sender: home})
 	if ssm.allowed(netip.MustParseAddrPort("10.9.9.9:1")) || !ssm.allowed(netip.MustParseAddrPort("192.168.1.20:1")) {
 		t.Error("SSM sender filter")
+	}
+}
+
+// S3 of the review of stage H: a unicast source whose sender is no fixed target, the gateway or
+// an address of a container network opens no socket (CodeLocalNotAllowed); the guard's
+// CheckSender decides (netguard tests).
+func TestUDPUnicastSenderRefused(t *testing.T) {
+	port := uint16(47811)
+	c := NewClient(Config{Rules: netguard.Rules{Targets: []netguard.Target{
+		{Prefix: netip.MustParsePrefix("192.168.1.20/32"), Ports: netguard.Ports{First: port, Last: port}},
+	}}})
+	defer c.Close()
+	for _, sender := range []string{"192.168.1.21", "203.0.113.5", "127.0.0.1"} {
+		r, err := NewUDP(c, UDPTarget{Port: port, Sender: netip.MustParseAddr(sender), Interface: "lo"}, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Run(t.Context(), nil); CodeOf(err) != CodeLocalNotAllowed {
+			t.Errorf("sender %s: %v", sender, err)
+		}
+		if r.Stats().Listen.IsValid() {
+			t.Errorf("sender %s: socket opened", sender)
+		}
+	}
+}
+
+// C12 of the review of stage H: a unicast source binds to the address of its interface whose
+// network holds the sender, of the sender's family.
+func TestListenAddressMatchesTheSender(t *testing.T) {
+	ifi, err := net.InterfaceByName("lo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := listenAddress(ifi, netip.MustParseAddr("127.0.0.9")); err != nil || a != netip.MustParseAddr("127.0.0.1") {
+		t.Errorf("IPv4 sender: %v %v", a, err)
+	}
+	if a, err := listenAddress(ifi, netip.IPv6Loopback()); err != nil || a != netip.IPv6Loopback() {
+		t.Errorf("IPv6 sender: %v %v", a, err)
 	}
 }
 

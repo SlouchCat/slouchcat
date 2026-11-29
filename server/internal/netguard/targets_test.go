@@ -315,6 +315,7 @@ func TestCheckSender(t *testing.T) {
 		"192.168.1.1:5000":  false, // the router
 		"172.17.0.3:5000":   false, // a container on docker0
 		"192.168.1.21:5000": false,
+		"203.0.113.5:5000":  false, // public: a UDP source is in the household's network
 	} {
 		if err := host.CheckSender(netip.MustParseAddrPort(addr), "eth0"); (err == nil) != ok {
 			t.Errorf("host: CheckSender(%s) = %v, want allowed %v", addr, err, ok)

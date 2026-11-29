@@ -85,7 +85,7 @@ type receiver struct {
 // receiver (NewUDP with Interface, Bitrate and Program of t), else the HTTP receiver. An unusable
 // target is an *Error (CodeInvalidTarget, CodeUnsupportedScheme), and no connection is made.
 func New(c *Client, t Target, o Options) (Receiver, error) {
-	if t.URL != nil && (t.URL.Scheme == "udp" || t.URL.Scheme == "rtp") {
+	if t.URL != nil && udpScheme(t.URL.Scheme) {
 		ut, err := ParseUDPURL(t.URL)
 		if err != nil {
 			return nil, err

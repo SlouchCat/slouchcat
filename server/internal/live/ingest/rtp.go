@@ -16,8 +16,9 @@ const (
 	maxDatagram  = 64 << 10
 	maxRTPHeader = 1 << 10
 	rtpMinHeader = 12
-	// rtpResync is the largest forward jump of the sequence number that counts as loss; a larger
-	// one is a restart of the sender (new sequence), counted as a resync and not as loss.
+	// rtpResync is the largest forward jump of the sequence number that counts as loss and the
+	// largest backward one that counts as a late datagram; a larger jump either way is a restart
+	// of the sender (new sequence), counted as a resync and taken.
 	rtpResync = 1000
 )
 
@@ -97,7 +98,7 @@ type rtpSequence struct {
 	next    uint16
 	// lost are datagrams missing in the sequence, late those that came after a later one (or
 	// twice; dropped, so the TS counters stay in order), resyncs the restarts of the sequence (a
-	// new SSRC or a jump of more than rtpResync).
+	// new SSRC or a jump of more than rtpResync forward or backward).
 	lost, late, resyncs int64
 }
 
@@ -112,13 +113,13 @@ func (s *rtpSequence) add(p rtpPacket) bool {
 	}
 	switch d := p.seq - s.next; {
 	case d == 0:
-	case d < 0x8000 && d <= rtpResync:
+	case d <= rtpResync:
 		s.lost += int64(d)
-	case d < 0x8000:
-		s.resyncs++
-	default:
+	case d >= 0xFFFF-rtpResync: // at most rtpResync behind the last datagram (p.seq == next-1 is d 0xFFFF)
 		s.late++
 		return false
+	default:
+		s.resyncs++
 	}
 	s.next = p.seq + 1
 	return true

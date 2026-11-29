@@ -140,4 +140,17 @@ func TestRTPSequence(t *testing.T) {
 	if s.lost != 2 || s.resyncs != 2 {
 		t.Errorf("new SSRC: %+v", s)
 	}
+	// C3 of the review of stage H: a sender that restarts with a lower sequence number (same
+	// SSRC) is a resync, not an endless run of late datagrams; a small step back stays late.
+	last := uint16(101)
+	back := last - rtpResync - 2
+	if !feed(back, 2) || s.resyncs != 3 || s.late != 2 {
+		t.Errorf("backward jump over the resync limit: %+v", s)
+	}
+	if !feed(back+1, 2) || s.lost != 2 {
+		t.Errorf("after the backward resync: %+v", s)
+	}
+	if feed(back+1-rtpResync, 2) || s.late != 3 {
+		t.Errorf("a step back of exactly rtpResync: %+v", s)
+	}
 }

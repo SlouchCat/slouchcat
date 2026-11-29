@@ -216,7 +216,7 @@ func TestUDPUnicastLoopback(t *testing.T) {
 	c := NewClient(Config{})
 	t.Cleanup(c.Close)
 	h := newHub(t)
-	u := startUDP(t, c, UDPTarget{Port: port, Interface: "lo", Bitrate: fastRate}, Options{}, h)
+	u := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo", Bitrate: fastRate}, Options{}, h)
 	u.bound(t)
 	st := u.r.Stats()
 	if st.Listen != netip.AddrPortFrom(loopback4, port) || st.ReceiveBuffer <= 0 {
@@ -261,7 +261,7 @@ func TestRTPUnicastLoopback(t *testing.T) {
 	t.Cleanup(c.Close)
 	h := newHub(t)
 	var format Format
-	u := startUDP(t, c, UDPTarget{Port: port, Interface: "lo", Bitrate: fastRate}, Options{Events: Events{Format: func(f Format) { format = f }}}, h)
+	u := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo", Bitrate: fastRate}, Options{Events: Events{Format: func(f Format) { format = f }}}, h)
 	u.bound(t)
 	s := startSender(t, sim, livetest.UDPOptions{To: netip.AddrPortFrom(loopback4, port), RTP: true})
 	if d := u.running(t); d > 5*time.Second {
@@ -298,7 +298,7 @@ func TestUDPSpoofedSenderAndFlood(t *testing.T) {
 	t.Cleanup(c.Close)
 	h := newHub(t)
 	const bitrate = 4_000_000 // limit 1 MB/s
-	u := startUDP(t, c, UDPTarget{Port: port, Interface: "lo", Bitrate: bitrate}, Options{}, h)
+	u := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo", Bitrate: bitrate}, Options{}, h)
 	u.bound(t)
 	if l := u.r.Stats().Limit; l != 2*bitrate/8 {
 		t.Errorf("limit %d B/s", l)
@@ -312,10 +312,9 @@ func TestUDPSpoofedSenderAndFlood(t *testing.T) {
 	if err := s.SetSpoof(netip.Addr{}, 0); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond)
-	if spoofed, foreign := s.Stats().Spoofed, u.r.Stats().Foreign; foreign != spoofed {
-		t.Errorf("foreign %d, spoofed %d", foreign, spoofed)
-	}
+	// Every spoofed datagram reaches the socket on loopback and is counted as foreign; the last
+	// ones may still be on their way.
+	u.waitFor(t, "every spoofed datagram foreign", 5*time.Second, func() bool { return u.r.Stats().Foreign == s.Stats().Spoofed })
 	before := u.r.Stats()
 	const flood = 3000 // 3.9 MB at once, four times the bucket
 	if err := s.Flood(flood); err != nil {
@@ -346,7 +345,7 @@ func TestUDPFloodLimitMeasured(t *testing.T) {
 	allowLoopbackSender(t, port)
 	c := NewClient(Config{})
 	t.Cleanup(c.Close)
-	u := startUDP(t, c, UDPTarget{Port: port, Interface: "lo"}, Options{}, newHub(t))
+	u := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo"}, Options{}, newHub(t))
 	u.bound(t)
 	if l := u.r.Stats().Limit; l != FloodCeiling {
 		t.Errorf("limit before measuring %d", l)
@@ -402,14 +401,16 @@ func TestMulticastLoopback(t *testing.T) {
 			u.running(t)
 			u.waitFor(t, "spoofed datagrams", 20*time.Second, func() bool { return s.Stats().Spoofed >= 20 })
 			s.Close()
-			time.Sleep(200 * time.Millisecond)
-			ss, rs := s.Stats(), u.r.Stats()
-			if ssm {
-				if rs.Datagrams > ss.Datagrams || rs.Foreign != 0 && rs.Foreign > ss.Spoofed {
-					t.Errorf("SSM: accepted %d of %d stream datagrams, foreign %d", rs.Datagrams, ss.Datagrams, rs.Foreign)
-				}
-			} else if rs.Datagrams != ss.Datagrams+ss.Spoofed {
-				t.Errorf("any-source: accepted %d, sent %d + %d spoofed", rs.Datagrams, ss.Datagrams, ss.Spoofed)
+			// Any-source takes the stream and the spoofed datagrams; SSM the stream only, the
+			// kernel never delivers the spoofed ones. Wait until the last datagrams arrived.
+			ss := s.Stats()
+			want := ss.Datagrams
+			if !ssm {
+				want += ss.Spoofed
+			}
+			u.waitFor(t, "every datagram of the group", 5*time.Second, func() bool { return u.r.Stats().Datagrams == want })
+			if rs := u.r.Stats(); ssm && rs.Foreign != 0 {
+				t.Errorf("SSM: %d foreign datagrams reached the socket", rs.Foreign)
 			}
 			if ss.Back != 0 {
 				t.Errorf("the receiver sent %d datagrams", ss.Back)
@@ -434,7 +435,7 @@ func TestMulticastOnInterface(t *testing.T) {
 		if f&net.FlagUp == 0 || f&net.FlagLoopback != 0 || f&net.FlagMulticast == 0 {
 			continue
 		}
-		if _, err := listenAddress(&ifs[i], false); err == nil {
+		if _, err := listenAddress(&ifs[i], netip.IPv4Unspecified()); err == nil {
 			ifi = &ifs[i]
 			break
 		}
@@ -490,6 +491,79 @@ func TestMulticastGroupRefused(t *testing.T) {
 	wantCode(t, "unknown interface", r.Run(t.Context(), newHub(t)), CodeInvalidTarget)
 }
 
+// C2 of the review of stage H: receivers of one listening address and port share one socket;
+// each gets the datagrams of its own sender (a channel and the test of its source both, two
+// senders each their own), a sender none of them names counts as foreign for all, and the socket
+// closes with the last receiver. The kernel holds exactly one socket on the port throughout.
+func TestUDPUnicastSharedSocket(t *testing.T) {
+	sim := udpSim(t, 4)
+	port := freePort(t)
+	allowLoopbackSender(t, port)
+	other := netip.AddrFrom4([4]byte{127, 0, 0, 3})
+	remove, err := netguard.AllowTestTarget(netip.AddrPortFrom(other, port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(remove)
+	c := NewClient(Config{})
+	t.Cleanup(c.Close)
+	channel := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo", Bitrate: fastRate}, Options{}, newHub(t))
+	channel.bound(t)
+	test := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo", Bitrate: fastRate}, Options{}, newHub(t))
+	test.bound(t)
+	quiet := startUDP(t, c, UDPTarget{Port: port, Sender: other, Interface: "lo", Bitrate: fastRate}, Options{FirstByte: time.Minute}, newHub(t))
+	quiet.bound(t)
+	if got := boundUDP(t, port); len(got) != 1 || got[0] != loopback4 {
+		t.Fatalf("sockets on the port: %v", got)
+	}
+	startSender(t, sim, livetest.UDPOptions{To: netip.AddrPortFrom(loopback4, port)})
+	channel.running(t)
+	test.running(t)
+	stranger, err := net.DialUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 4)}, net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback4, port)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stranger.Close()
+	for range 3 {
+		_, _ = stranger.Write([]byte("stray"))
+	}
+	for name, u := range map[string]*udpRunning{"channel": channel, "test": test, "quiet": quiet} {
+		u.waitFor(t, name+": the stray datagrams foreign", 5*time.Second, func() bool { return u.r.Stats().Foreign == 3 })
+	}
+	if st := quiet.r.Stats(); st.Datagrams != 0 {
+		t.Errorf("the receiver of another sender took %d datagrams", st.Datagrams)
+	}
+	if err := test.stop(t); CodeOf(err) != CodeStopped {
+		t.Errorf("test end %v", err)
+	}
+	before := channel.r.Stats().Datagrams
+	channel.waitFor(t, "channel goes on", 5*time.Second, func() bool { return channel.r.Stats().Datagrams > before })
+	_ = quiet.stop(t)
+	_ = channel.stop(t)
+	if got := boundUDP(t, port); len(got) != 0 {
+		t.Errorf("socket still open after the last receiver: %v", got)
+	}
+}
+
+// AK-L-239, C2: a port another socket holds on the same address is CodePortInUse, not a
+// generic failure.
+func TestUDPPortInUse(t *testing.T) {
+	hold, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Close()
+	port := hold.LocalAddr().(*net.UDPAddr).AddrPort().Port()
+	allowLoopbackSender(t, port)
+	c := NewClient(Config{})
+	t.Cleanup(c.Close)
+	r, err := NewUDP(c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo"}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, "port in use", r.Run(t.Context(), newHub(t)), CodePortInUse)
+}
+
 // T-29: Client.Close ends a running UDP receive at once, a stale rule revision within about a
 // second (Current is asked every second), and no receive starts on a closed client.
 func TestUDPEndsOnSourceChange(t *testing.T) {
@@ -502,7 +576,7 @@ func TestUDPEndsOnSourceChange(t *testing.T) {
 			current := true
 			c := NewClient(Config{Current: func() bool { mu.Lock(); defer mu.Unlock(); return current }})
 			t.Cleanup(c.Close)
-			u := startUDP(t, c, UDPTarget{Port: port, Interface: "lo", Bitrate: fastRate}, Options{}, newHub(t))
+			u := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo", Bitrate: fastRate}, Options{}, newHub(t))
 			u.bound(t)
 			startSender(t, sim, livetest.UDPOptions{To: netip.AddrPortFrom(loopback4, port)})
 			u.running(t)
@@ -526,7 +600,7 @@ func TestUDPEndsOnSourceChange(t *testing.T) {
 			if got := boundUDP(t, port); len(got) != 0 {
 				t.Errorf("%s: socket still open on %v", how, got)
 			}
-			r, _ := NewUDP(c, UDPTarget{Port: port, Interface: "lo"}, Options{})
+			r, _ := NewUDP(c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo"}, Options{})
 			wantCode(t, how+": next receive", r.Run(t.Context(), newHub(t)), CodeSourceChanged)
 		})
 	}
@@ -540,7 +614,8 @@ func TestUDPDeadlines(t *testing.T) {
 	o := Options{FirstByte: time.Second, Stall: time.Second}
 
 	port := freePort(t)
-	r, _ := NewUDP(c, UDPTarget{Port: port, Interface: "lo"}, o)
+	allowLoopbackSender(t, port)
+	r, _ := NewUDP(c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo"}, o)
 	start := time.Now()
 	wantCode(t, "silence", r.Run(t.Context(), newHub(t)), CodeTimeout)
 	if d := time.Since(start); d > 3*time.Second {
@@ -549,7 +624,7 @@ func TestUDPDeadlines(t *testing.T) {
 
 	port = freePort(t)
 	allowLoopbackSender(t, port)
-	u := startUDP(t, c, UDPTarget{Port: port, Interface: "lo"}, o, newHub(t))
+	u := startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo"}, o, newHub(t))
 	u.bound(t)
 	junk, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback4, port)))
 	if err != nil {
@@ -572,7 +647,7 @@ func TestUDPDeadlines(t *testing.T) {
 	sim := udpSim(t, 4)
 	port = freePort(t)
 	allowLoopbackSender(t, port)
-	u = startUDP(t, c, UDPTarget{Port: port, Interface: "lo", Bitrate: fastRate}, o, newHub(t))
+	u = startUDP(t, c, UDPTarget{Port: port, Sender: loopback4, Interface: "lo", Bitrate: fastRate}, o, newHub(t))
 	u.bound(t)
 	s := startSender(t, sim, livetest.UDPOptions{To: netip.AddrPortFrom(loopback4, port)})
 	u.running(t)
