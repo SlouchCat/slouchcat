@@ -21,8 +21,12 @@ import (
 //   - video_transcode: H.264 through the video chain of the backend, with the deinterlacer for
 //     an interlaced source (T-15), on the quality ladder of file playback.
 //
-// Without containment no live ffmpeg runs (E-28-04 (b)): a channel that needs a transcode is not
-// playable for this client, with the refusal ReasonContainment; the original path stays.
+// Without containment no live ffmpeg runs (E-28-04 (b)): a channel whose picture needs a transcode
+// is not playable for this client, with the refusal ReasonContainment. A channel whose picture
+// plays and only whose sound needs a transcode (AC-3 in the browser) plays on the original path
+// without its sound: Go drops the audio PIDs (mpegts.Filter), and the decision names why
+// (AudioOmitted ReasonContainment, the notice audio_needs_transcode). Auslegung der Bau-Session
+// on request of the main session, 29 November 2026.
 //
 // The browser plays through the slim build of hls.js, which reads in TS segments only H.264 with
 // AAC, and MP2/MP3 where the browser reports MP3 (04 7.1, 7.3). The server keeps to that even if a
@@ -135,9 +139,12 @@ type Decision struct {
 	// then says why (ReasonContainment).
 	Playable bool
 	Refusal  string
-	Hardware bool    // a video transcode on a GPU
-	CappedTo string  // the rung the limits capped the output to («Höchstens 720p»), else ""
-	Cost     float64 // admission units (0 for the original)
+	// AudioOmitted names why the sound is left out of a playable original (ReasonContainment:
+	// it needs a transcode and the host has no containment); "" when it plays.
+	AudioOmitted string
+	Hardware     bool    // a video transcode on a GPU
+	CappedTo     string  // the rung the limits capped the output to («Höchstens 720p»), else ""
+	Cost         float64 // admission units (0 for the original)
 	// Audio and Subtitle are the chosen indexes into the channel's tracks (-1 = none).
 	Audio, Subtitle int
 	// Drop are the PIDs the session's stream leaves out: the direct path's track choice, and for a
@@ -250,6 +257,9 @@ func Decide(req DecideRequest) Decision {
 		if m := req.Limits.MaxHeight; m > 0 && v.Height > m {
 			d.CappedTo = transcode.QualityFor(m)
 		}
+	case !audioOK && !req.Transcode.Available:
+		// The picture plays as it comes; the sound would need ffmpeg, which runs only contained.
+		d.Reason, d.AudioOmitted, d.Audio = ReasonAudioCodec, ReasonContainment, -1
 	case !audioOK:
 		d.Path, d.Reason = PathAudioTranscode, ReasonAudioCodec
 		a := ch.Audio[d.Audio]
@@ -348,7 +358,7 @@ func audioChannels(e effective, a ChannelAudio) int {
 func dropList(ch ChannelParams, d Decision, e effective) []uint16 {
 	var drop []uint16
 	for i, a := range ch.Audio {
-		if i != d.Audio && (d.Target != nil || !e.selectsTracks) {
+		if d.AudioOmitted != "" || (i != d.Audio && (d.Target != nil || !e.selectsTracks)) {
 			drop = append(drop, a.PID)
 		}
 	}

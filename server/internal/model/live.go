@@ -158,6 +158,9 @@ type LiveDecision struct {
 	Reason   string
 	Hardware bool
 	CappedTo string
+	// AudioOmitted is why the original plays without its sound (containment_unavailable: the
+	// sound needs a transcode and the server has no containment); "" when the sound plays.
+	AudioOmitted string
 }
 
 // LiveSession is a live session with its current tune.
@@ -263,6 +266,7 @@ type LiveIngestQuery struct {
 type LiveIngestViewer struct {
 	AccountEmail, ProfileName, DeviceName string
 	Mode                                  string // original, audio_transcode, video_transcode
+	AudioOmitted                          string // as LiveDecision.AudioOmitted
 }
 
 // LiveIngest is a running receiver of a channel.

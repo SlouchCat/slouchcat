@@ -103,8 +103,13 @@ func toLiveIngest(in model.LiveIngest) gen.LiveIngest {
 	if len(in.ViewersDetail) > 0 {
 		viewers := make([]gen.LiveIngestViewer, 0, len(in.ViewersDetail))
 		for _, v := range in.ViewersDetail {
-			viewers = append(viewers, gen.LiveIngestViewer{AccountEmail: v.AccountEmail, ProfileName: v.ProfileName,
-				DeviceName: optString(v.DeviceName), Mode: gen.LiveIngestViewerMode(v.Mode)})
+			gv := gen.LiveIngestViewer{AccountEmail: v.AccountEmail, ProfileName: v.ProfileName,
+				DeviceName: optString(v.DeviceName), Mode: gen.LiveIngestViewerMode(v.Mode)}
+			if v.AudioOmitted != "" {
+				a := gen.LiveIngestViewerAudioOmitted(v.AudioOmitted)
+				gv.AudioOmitted = &a
+			}
+			viewers = append(viewers, gv)
 		}
 		out.ViewersDetail = &viewers
 	}

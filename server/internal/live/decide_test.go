@@ -239,18 +239,30 @@ func TestDecisionTrackChoiceByDroppingPIDs(t *testing.T) {
 	}
 }
 
-// AK-L-321, AK-L-341 (a): without containment the original keeps playing, a channel that needs a
-// transcode is not playable for this client, with a stable refusal; nothing would start.
+// AK-L-321, AK-L-341 (a): without containment the original keeps playing, a channel whose picture
+// needs a transcode is not playable for this client, with a stable refusal; nothing would start.
+// A channel whose picture plays and only whose sound needs a transcode plays on the original path
+// without its sound, with the reason (Auslegung der Bau-Session, 29 November 2026); with
+// containment the sound rule applies as before.
 func TestDecisionWithoutContainment(t *testing.T) {
 	off := Host{Available: false, Caps: transcode.Capabilities{Backend: transcode.BackendSoftware}}
 	b := Decide(DecideRequest{Channel: qB, Caps: browser.caps, Player: PlayerHLSJS, Transcode: off})
-	if b.Path != PathOriginal || !b.Playable || b.Refusal != "" {
+	if b.Path != PathOriginal || !b.Playable || b.Refusal != "" || b.AudioOmitted != "" {
 		t.Errorf("Q-B without containment: %+v", b)
 	}
-	for name, ch := range map[string]ChannelParams{"Q-E": qE, "AC-3": qAC3} {
-		d := Decide(DecideRequest{Channel: ch, Caps: browser.caps, Player: PlayerHLSJS, Transcode: off})
-		if d.Playable || d.Refusal != ReasonContainment || d.Cost != 0 {
-			t.Errorf("%s without containment: %+v", name, d)
+	d := Decide(DecideRequest{Channel: qE, Caps: browser.caps, Player: PlayerHLSJS, Transcode: off})
+	if d.Playable || d.Refusal != ReasonContainment || d.Cost != 0 {
+		t.Errorf("Q-E without containment: %+v", d)
+	}
+	for _, c := range []client{browser, media3Basic} {
+		a := Decide(DecideRequest{Channel: qAC3, Caps: c.caps, Player: c.player, Transcode: off})
+		if a.Path != PathOriginal || !a.Playable || a.Target != nil || a.Cost != 0 || a.Reason != ReasonAudioCodec ||
+			a.AudioOmitted != ReasonContainment || a.Audio != -1 || !slices.Contains(a.Drop, qAC3.Audio[0].PID) {
+			t.Errorf("AC-3 without containment for %s: %+v", c.player, a)
+		}
+		on := Decide(DecideRequest{Channel: qAC3, Caps: c.caps, Player: c.player, Transcode: host})
+		if on.Path != PathAudioTranscode || on.AudioOmitted != "" || on.Target == nil {
+			t.Errorf("AC-3 with containment for %s: %+v", c.player, on)
 		}
 	}
 }

@@ -15274,6 +15274,15 @@ export interface components {
             hardware?: boolean;
             /** @description The quality cap from the profile limits («Höchstens 720p»). */
             cappedTo?: string;
+            /**
+             * @description Since contract 1.46.0 (additive, before its release). The channel plays on the original path without its
+             *     sound: the picture plays on this device, the sound needs a transcode (`reason` `audio_codec`, for example
+             *     AC-3 in the browser), and the server runs no live ffmpeg without containment (E-28-04 (b)). The client
+             *     shows «Ton dieses Senders braucht Umwandlung, Eindämmung nicht verfügbar». Absent when the sound plays.
+             *     A channel whose picture needs a transcode stays unplayable (`reason` `containment_unavailable`).
+             * @enum {string}
+             */
+            audioOmitted?: "containment_unavailable";
         };
         LiveSessionTracks: {
             audio: components["schemas"]["LiveTrack"][];
@@ -15328,7 +15337,7 @@ export interface components {
              * @description Program date-time of the newest segment, Unix ms.
              */
             liveEdge?: number;
-            notices?: ("transcode_too_slow" | "retry_in")[];
+            notices?: ("transcode_too_slow" | "retry_in" | "audio_needs_transcode")[];
             /** @description With state `reconnecting` («Nächster Versuch in 20 s»). */
             retryInSeconds?: number;
             /** @description For a profile with a daily limit. */
@@ -15417,6 +15426,11 @@ export interface components {
             deviceName?: string;
             /** @enum {string} */
             mode: "original" | "audio_transcode" | "video_transcode";
+            /**
+             * @description Since contract 1.46.0 (additive). As `LiveDecision.audioOmitted`; absent when the sound plays.
+             * @enum {string}
+             */
+            audioOmitted?: "containment_unavailable";
         };
         LiveIngest: {
             /** Format: int64 */

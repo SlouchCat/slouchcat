@@ -805,7 +805,7 @@ func (s *Sessions) view(ss *liveSession, t *tune) model.LiveSession {
 		return ls
 	}
 	d := t.dec
-	ls.Decision = model.LiveDecision{Path: d.Path, Reason: d.Reason, Hardware: d.Hardware, CappedTo: d.CappedTo}
+	ls.Decision = model.LiveDecision{Path: d.Path, Reason: d.Reason, Hardware: d.Hardware, CappedTo: d.CappedTo, AudioOmitted: d.AudioOmitted}
 	if !d.Playable {
 		ls.Decision.Reason = d.Refusal
 	}

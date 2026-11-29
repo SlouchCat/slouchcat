@@ -21,6 +21,9 @@ import (
 const (
 	noticeTooSlow = "transcode_too_slow"
 	noticeRetryIn = "retry_in"
+	// noticeAudioOmitted: the channel plays without its sound, which needs a transcode the server
+	// cannot run without containment (LiveDecision.audioOmitted).
+	noticeAudioOmitted = "audio_needs_transcode"
 )
 
 // Heartbeat implements api.LiveService.
@@ -75,6 +78,9 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 					out.Notices = append(out.Notices, noticeTooSlow)
 				}
 			}
+		}
+		if t.haveDec && t.dec.AudioOmitted != "" {
+			out.Notices = append(out.Notices, noticeAudioOmitted) // «Ton dieses Senders braucht Umwandlung»
 		}
 		renew := now.Sub(t.issued) >= s.tm.renewAfter
 		t.mu.Unlock()

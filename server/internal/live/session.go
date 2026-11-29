@@ -761,6 +761,11 @@ func (s *Sessions) Viewer(owner string) (model.LiveIngestViewer, bool) {
 	v := model.LiveIngestViewer{AccountEmail: ss.email, ProfileName: ss.profile, DeviceName: ss.deviceName}
 	if ss.cur != nil {
 		v.Mode = ss.cur.path()
+		ss.cur.mu.Lock()
+		if ss.cur.haveDec {
+			v.AudioOmitted = ss.cur.dec.AudioOmitted
+		}
+		ss.cur.mu.Unlock()
 	}
 	return v, true
 }

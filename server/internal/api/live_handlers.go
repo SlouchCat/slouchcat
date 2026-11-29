@@ -205,6 +205,10 @@ func toLiveSession(ls model.LiveSession) gen.LiveSession {
 		Decision: gen.LiveDecision{Path: gen.LiveDecisionPath(ls.Decision.Path), Reason: optString(ls.Decision.Reason),
 			Hardware: optTrue(ls.Decision.Hardware), CappedTo: optString(ls.Decision.CappedTo)},
 		Tracks: gen.LiveSessionTracks{Audio: toLiveTracks(ls.Audio), Subtitles: toLiveTracks(ls.Subtitles), Qualities: qualities}}
+	if ls.Decision.AudioOmitted != "" {
+		a := gen.LiveDecisionAudioOmitted(ls.Decision.AudioOmitted)
+		out.Decision.AudioOmitted = &a
+	}
 	if ls.StartPosition != 0 {
 		p := float32(ls.StartPosition)
 		out.StartPosition = &p
