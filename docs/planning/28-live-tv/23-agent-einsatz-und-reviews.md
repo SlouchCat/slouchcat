@@ -220,6 +220,10 @@ nachgezählt, 117 Mockup-Adressen im Browser geladen (keine Fehler) und den hohe
 geschlossen. Die Tabelle NF-1 bis NF-8 stimmt mit den Papieren überein; nirgends steht eine Festlegung als
 Marcos Wort, nirgends eine Freigabe als erteilt.
 
+**Nach den Reviews (29. November 2026).** Marco hat NF-1 bis NF-8 einzeln vorgelegt bekommen und jede bestätigt.
+Der Koordinator hat den Vermerk in den Papieren und in ADR 0046 auf «von Marco am 29. November 2026 bestätigt»
+gesetzt; das ist eine mechanische Ersetzung ohne eigenen Review.
+
 **Was danach nicht mehr unabhängig geprüft wurde:** die Behebung der sechs niedrigen Reststellen aus Review 9
 durch den Koordinator (Uhrzeiten und ein Sendername in `15`, ein Satz zu LA-26, zwei Stellen in `18`, ein Satz im
 Entscheidungsprotokoll, eine Beschriftung im Web-Mockup, ein Verweis in `05`). Bewusst gelassen sind: die

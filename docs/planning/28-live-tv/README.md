@@ -1,7 +1,8 @@
 # Konzept 28 · Live-TV
 
 Stand: 29. November 2026 · Fassung 2 · Status: **Entwurf, nicht freigegeben. Nichts ist gebaut.** Marcos
-Antworten auf alle 69 Fragen (28. November 2026) sind eingearbeitet.
+Antworten auf alle 69 Fragen (28. November 2026) sind eingearbeitet; die acht Festlegungen des Koordinators
+beim Nachzug hat Marco am 29. November 2026 bestätigt.
 
 Slouchcat soll einen eigenen Bereich für Internetfernsehen bekommen: IPTV-Quellen, Sender, Programmzeitschrift,
 schnelles Umschalten, persönliches Timeshift und Aufnahmen. Dieses Konzept ist die Antwort auf Marcos Auftrag vom
@@ -20,8 +21,8 @@ je Stufe den Bau erlauben («Baufreigabe»). Bis dahin entsteht kein Code, keine
    schaltet «Zustände» Profil, Rechte und Störungen um. Rundgang und Grenzen: [`19-mockups.md`](19-mockups.md).
 2. **Deine Antworten gegenlesen:** [`20-offene-entscheidungen.md`](20-offene-entscheidungen.md), Abschnitt
    «Deine Antworten vom 28. November 2026». Alle 69 Fragen sind beantwortet und in den Papieren und Mockups
-   nachgezogen. **Neu für dich:** die Tabelle «Festlegungen des Koordinators beim Nachzug» (NF-1 bis NF-8):
-   acht Stellen, an denen mehr festgelegt werden musste, als du gesagt hast. Bitte bestätigen oder ändern.
+   nachgezogen. Die Tabelle «Festlegungen des Koordinators beim Nachzug» (NF-1 bis NF-8) nennt acht Stellen,
+   an denen mehr festgelegt werden musste, als du gesagt hast; du hast sie am 29. November 2026 alle bestätigt.
    Weiter wichtig ist Teil C.3 «Was du beisteuern musst» (echte Quellen für Messungen, Zeit auf der Testinstanz,
    Messungen am Pixel und am Fernseher).
 3. **Was wo vom Auftrag abweicht:** [`02-grundsatzentscheide.md`](02-grundsatzentscheide.md): deine 21 Entscheide,

@@ -165,4 +165,6 @@ Nicht geändert: Vision und `HANDOVER.md` (ihr Wortlaut zum Stand gilt weiter), 
 Migrationen, Vertrag, Übersetzungen, Betriebsdateien.
 
 **Wo der Nachzug mehr festlegen musste, als Marco gesagt hat**, steht das in den Papieren als «Festlegung des
-Koordinators beim Nachzug, von Marco zu bestätigen» und gesammelt in `20` (NF-1 bis NF-8).
+Koordinators beim Nachzug» und gesammelt in `20` (NF-1 bis NF-8). Marco hat alle acht am 29. November 2026
+bestätigt; der Vermerk in `02` bis `18` und in ADR 0046 heisst seither «von Marco am 29. November 2026
+bestätigt» (nur der Vermerk geändert, kein Inhalt, keine neue Fassung dieser Papiere).

@@ -53,7 +53,7 @@ Ziele** sind Adressen im Heimnetz, die der Administrator für genau eine Quelle 
    «dauerhaft» und «zeitgesteuert» (die stellt der Administrator je Sender ausdrücklich ein, LA-06), nicht für
    Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung. Marcos Wort ist der Schalter für das Vorladen;
    dieser Geltungsbereich und die Regel für Sender mit Strömen aus mehreren Quellen (`04` 6.1: der erste Strom,
-   dessen Quelle den Schalter an hat; sonst kein Vorladen) sind eine Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen.
+   dessen Quelle den Schalter an hat; sonst kein Vorladen) sind eine Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt.
    **Ab Werk** ist das Vorladen global **an**
    (Obergrenzen wie bisher, LA-09) und der Schalter je Quelle **aus**: Eine neue Quelle lädt nicht vor, bevor
    der Administrator sie dafür vorsieht. **Eine Zahl je Quelle gibt es nicht** (Variante (c) ist nicht
@@ -434,7 +434,7 @@ anlegen» mit Name, Nummer, Gruppe ( ) «Als Ersatzquelle zu einem bestehenden S
 | Neue Sender sofort anbieten | **an** (`03` DR-16, `07` W-6) | aus: neue Sender kommen inaktiv in LA-05 mit Filter «Neu» | 1a |
 | Gruppen der Quelle übernehmen | **an** | aus: keine Gruppen aus der Liste | 1a |
 | Kanalnummern der Quelle übernehmen | **an** (nur für neue Sender) | aus | 1a |
-| Vorladen für Sender dieser Quelle | **aus** (Werkszustand; entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b); `07` `live_sources.preload_enabled`, `08` `preloadEnabled`) | an: Slouchcat darf Sender dieser Quelle vorsorglich empfangen, ohne dass jemand schaut (Vorladen der Nachbarsender, Strategie «automatisch»). «Dauerhaft» und «zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung betrifft der Schalter nicht. Hat ein Sender Ströme aus mehreren Quellen, lädt Slouchcat ihn über den ersten Strom vor, dessen Quelle den Schalter an hat; hat keiner das, wird er nicht vorgeladen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen; `04` 6.1). Text darunter: «Das ist eine Einstellung des Vorladens, kein Anbieterlimit. Slouchcat zählt keine Verbindungen. Schalte es nur ein, wenn dein Zugang mehrere gleichzeitige Verbindungen erlaubt.» | 3 |
+| Vorladen für Sender dieser Quelle | **aus** (Werkszustand; entschieden am 28. November 2026, E-28-02 (b), E-28-29 (b); `07` `live_sources.preload_enabled`, `08` `preloadEnabled`) | an: Slouchcat darf Sender dieser Quelle vorsorglich empfangen, ohne dass jemand schaut (Vorladen der Nachbarsender, Strategie «automatisch»). «Dauerhaft» und «zeitgesteuert», Zuschauer, Aufnahmen und Prüfungen der Senderüberwachung betrifft der Schalter nicht. Hat ein Sender Ströme aus mehreren Quellen, lädt Slouchcat ihn über den ersten Strom vor, dessen Quelle den Schalter an hat; hat keiner das, wird er nicht vorgeladen (Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt; `04` 6.1). Text darunter: «Das ist eine Einstellung des Vorladens, kein Anbieterlimit. Slouchcat zählt keine Verbindungen. Schalte es nur ein, wenn dein Zugang mehrere gleichzeitige Verbindungen erlaubt.» | 3 |
 
 Eine **Zahl** je Quelle (Verbindungslimit, Reservierung) gibt es nicht (Grundsatz 3; E-28-02 (c) nicht
 gewählt). Unter der Tabelle steht ab Stufe 3 der Hinweis V-7 mit Link auf LA-09. Jede Änderung des Schalters
@@ -689,7 +689,7 @@ Aufnahme werden nie beendet (E-28-40 (a)). An einer Quelle im Ein-Strom-Betrieb 
 «wer hat, behält»; ein Dauersender ohne Abnehmer weicht auch dort einem Abnehmer. Dass ein Dauersender ohne
 Abnehmer einem Zuschauer oder einer Aufnahme weicht, ist eine **Abweichung vom Auftrag auf Marcos Wort (E-28-30,
 28. November 2026)** zu LTV-002: Der Dauerempfang ist nicht mehr lückenlos. Die Reihenfolge des Weichens und das
-Weichen im Ein-Strom-Betrieb sind eine Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen (der Fragetext von E-28-30 nannte für den
+Weichen im Ein-Strom-Betrieb sind eine Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt (der Fragetext von E-28-30 nannte für den
 Ein-Strom-Betrieb «wer hat, behält» in beiden Varianten).
 **Zurückgestellt** entsteht also auf zwei Wegen: Ein Dauersender **hat einem Abnehmer Platz gemacht**, oder er
 **konnte nicht starten**, entweder aus Mangel (Obergrenze der Eingänge, Byte-Budget, Speicher des
@@ -1013,7 +1013,7 @@ nicht (nur Anzeige in LA-13).
 **LA-26 Meine Medien:** Eintrag «Live-TV» in der Liste zum Ordnen und Ausblenden. Satz: «Ausblenden
 entfernt nur den Eintrag aus der Navigation. Wer Live-TV darf, regeln die Konten.» Das Ausblenden betrifft
 nur das Band «Meine Medien»; der Eintrag oben neben Start und Suche hängt nur am Recht und bleibt (Festlegung
-des Koordinators beim Nachzug, von Marco zu bestätigen; `20` NF-7).
+des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt; `20` NF-7).
 
 **LA-27 Server › Update** (entschieden am 28. November 2026, E-28-48 (a), `04` F-6; `04` 14.8; `08` `getLiveUpdateImpact`): Vor der Bestätigung: `Notice`
 warning «2 Aufnahmen laufen, 1 beginnt in den nächsten 15 Minuten. Ein Update unterbricht sie (Lücke von

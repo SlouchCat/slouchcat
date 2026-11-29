@@ -26,8 +26,9 @@ getrennte Schritte; beide stehen aus. Bis zur Baufreigabe gilt für Live-TV dass
   (zwei Berichte «Review 8» und die Schlussprüfung «Review 9» in `anhang/reviews/`; kein kritischer Befund,
   kein Befund offen). Zahlen: 934
   Anforderungen, 370 Abnahmekriterien, 58 Sicherheitsmassnahmen, 115 Operationen, 121 Mockup-Seiten.
-- **Nächster Schritt:** Marco bestätigt oder ändert die acht «Festlegungen des Koordinators beim Nachzug»
-  (`20`, NF-1 bis NF-8), prüft Konzept und Mockups, gibt das Konzept frei und danach, als eigener Schritt,
+- **Festlegungen bestätigt (29. November 2026):** Marco hat die acht «Festlegungen des Koordinators beim
+  Nachzug» (`20`, NF-1 bis NF-8) einzeln bestätigt, jede wie festgelegt.
+- **Nächster Schritt:** Marco prüft Konzept und Mockups, gibt das Konzept frei und danach, als eigener Schritt,
   ausdrücklich den Bau je Stufe. Pull Request #242 ist offen; gemergt wird auf Marcos Wort.
 
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)

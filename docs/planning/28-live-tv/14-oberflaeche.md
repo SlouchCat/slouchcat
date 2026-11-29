@@ -28,7 +28,7 @@ Stelle als «Im Mockup anders, weil …» oder ist hier nachgezogen (Abschnitt 1
 
 **Stufen** (nach `18` 4.3 bis 4.13): Jede Seite nennt ihre Stufe. Entschieden am 28. November 2026
 (E-28-01 (c), `03` F-6): Jede Stufe mit sichtbarer Funktion liefert **Web-App, TV-App und Handy-App**. Die
-App-Ausgaben dürfen kurz nach dem Server-Release folgen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), gehören aber zur Abnahme der Stufe. Die Stufe einer
+App-Ausgaben dürfen kurz nach dem Server-Release folgen (Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt), gehören aber zur Abnahme der Stufe. Die Stufe einer
 Seite gilt darum für alle drei Clients, in denen es die Seite gibt (Spalten «Client», «Handy-App», «TV» in 1.2
 und 2); je Seite der Handy-App gehört ein Oberflächentest (`XScreenTest`, Regel 8) in dieselbe Stufe, je Seite
 der TV-App der Tastentest. Verworfen ist die frühere Vorgabe (b) (TV-App je Stufe, Handy-App gesammelt nach
@@ -232,7 +232,7 @@ oben als fokussierbare Chips; ↑ aus der ersten Inhaltsreihe führt hinein, ↓
 | Kennung | Seite | Änderung | Client | Stufe |
 |---|---|---|---|---|
 | LS-20 | Hauptnavigation | Eintrag «Live-TV» (oben 1.1); in der Web-App in «Meine Medien» **und** oben neben Start und Suche (E-28-16 (B)) | alle | 1 |
-| LS-21 | Profile verwalten: Profilformular (`/settings/profiles`, `web/src/features/profiles/ProfileForm.tsx`; Handy-App Einstellungen › Profile; TV «Profile verwalten») | neuer Block «Live-TV» mit drei Schaltern (Abschnitt 1.3); Link «Aufnahmen meiner Profile» (LS-14, `03` DR-02); im Löschdialog eines Profils Zahl und Grösse seiner Aufnahmen (`03` DR-04); ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil bekommt in seiner Glocke «Deine PIN wurde vom Hauptprofil geändert» (entschieden am 28. November 2026, E-28-63 (b); es endet die Profilwahl, nicht die Anmeldung: Web-App, Handy-App und TV-App zeigen wieder die Profilauswahl und bleiben angemeldet, Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen; `03` LTV-009.15, `12` SM-57; LS-23) | alle | 1 (Schalter «Live-TV»), 4 («Timeshift»), 5 («Aufnahmen», Link, Löschdialog, Meldung beim PIN-Ersatz) |
+| LS-21 | Profile verwalten: Profilformular (`/settings/profiles`, `web/src/features/profiles/ProfileForm.tsx`; Handy-App Einstellungen › Profile; TV «Profile verwalten») | neuer Block «Live-TV» mit drei Schaltern (Abschnitt 1.3); Link «Aufnahmen meiner Profile» (LS-14, `03` DR-02); im Löschdialog eines Profils Zahl und Grösse seiner Aufnahmen (`03` DR-04); ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil bekommt in seiner Glocke «Deine PIN wurde vom Hauptprofil geändert» (entschieden am 28. November 2026, E-28-63 (b); es endet die Profilwahl, nicht die Anmeldung: Web-App, Handy-App und TV-App zeigen wieder die Profilauswahl und bleiben angemeldet, Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt; `03` LTV-009.15, `12` SM-57; LS-23) | alle | 1 (Schalter «Live-TV»), 4 («Timeshift»), 5 («Aufnahmen», Link, Löschdialog, Meldung beim PIN-Ersatz) |
 | LS-22 | Benachrichtigungen einstellen (`/settings/notifications`, `features/notifications/ChannelSettingsPage.tsx`) | drei neue Ereignisarten mit je einem Schalter: «Sendungserinnerung», «Aufnahme fertig», «Aufnahme fehlgeschlagen» (darunter auch «nicht aufgenommen, Kontingent voll»; `07` W-21); Kanäle: Glocke und Kanäle des Kontos (entschieden am 28. November 2026, E-28-22 (a), `03` F-3); dazu ein Schalter des Profils «Titel und Sender in Meldungen nach aussen nennen» (ab Werk aus, für Profile mit PIN nie; `12` SM-56, `07` `profiles.live_notify_titles`, `08` `liveTitles`) | Web, Handy-App | 2 (Erinnerung), 5 (Aufnahmen) |
 | LS-23 | Benachrichtigungen (Glocke, `features/discover/NotificationsPage.tsx`, `ui/InboxEntry.tsx`) | neue Einträge mit Symbol `reminder`/`record`, Ziel Sendungsdetails, Player oder Aufnahme; bei Profilen mit PIN über externe Kanäle ohne Titel (`03` DR-05). Dazu nur in der Glocke: «Anna hat ‹Checker Tobi› gelöscht.» für ein Profil mit Altersgrenze, dessen Aufnahme das Hauptprofil gelöscht hat (E-28-43 (B), `03` LTV-009.14, `11` 11 `live_recording_deleted`), und «Deine PIN wurde vom Hauptprofil geändert» (E-28-63 (b), `11` 11 `profile_pin_changed`) | alle | 2, 5 |
 | LS-24 | Suche (`/search`, `features/discover/SearchPage.tsx`) | **keine Änderung**: Die Programmsuche gibt es nur im Live-TV-Bereich (LS-05; entschieden am 28. November 2026, E-28-23 (a), `03` F-5); **nie Aufnahmen** | Web, Handy-App, TV | – |
@@ -285,7 +285,7 @@ Timeshift: aus».
 Routen der Web-App unter `/live`, Pfade als Vorschlag für `web/src/app/paths.ts`. Handy-App: Routen
 `live/...` im Compose-Navigationsgraph. TV: Seiten der TV-App. «Recht» nennt das zusätzlich nötige Recht
 neben «Live-TV». «Stufe» nach `18`; sie gilt für Web-App, Handy-App und TV-App gleich (E-28-01 (c)). Die
-App-Ausgaben dürfen kurz nach dem Server-Release folgen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen) und gehören zur Abnahme der Stufe.
+App-Ausgaben dürfen kurz nach dem Server-Release folgen (Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt) und gehören zur Abnahme der Stufe.
 
 | Kennung | Seite | Zweck | Route Web | Handy-App | TV | Recht | LTV | Stufe |
 |---|---|---|---|---|---|---|---|---|
@@ -1660,8 +1660,8 @@ Bilder in breiten Zellen.
 **F-12 Live-TV-Eintrag in der Web-Navigation.** → `20` E-28-16; **entschieden am 28. November 2026: (B)**,
 abweichend von Vorgabe und Empfehlung (A): ein Eintrag im Band «Meine Medien» der Seitenleiste wie Webradio
 **und** zusätzlich ein Eintrag oben neben Start und Suche, beides nur bei wirksamem Recht (`03` DR-23; 1.1,
-LS-20). Verworfen ist (A), der Eintrag nur in «Meine Medien». **Festlegung des Koordinators beim Nachzug, von Marco zu
-bestätigen (`20` NF-7):** Der obere Eintrag hängt nur am Recht; blendet der Administrator Live-TV im Band «Meine
+LS-20). Verworfen ist (A), der Eintrag nur in «Meine Medien». **Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026
+bestätigt (`20` NF-7):** Der obere Eintrag hängt nur am Recht; blendet der Administrator Live-TV im Band «Meine
 Medien» aus (LA-26), bleibt der obere Eintrag stehen.
 
 **F-23 Zusätzliche Felder für Serien- und wiederkehrende Aufnahmen.** → `20` E-28-53; **entschieden am

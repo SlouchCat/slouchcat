@@ -1623,7 +1623,7 @@ damit beantwortet):
   `live_detail` nennt Titel, Sender und Zeit (das Profil sieht seine eigenen Titel) und «vom Hauptprofil
   gelöscht». Nicht über externe Kanäle.
 - `profile_pin_changed` (LTV-009.15, `12` SM-57; E-28-63 (b), `12` F-5), Ereignisart «PIN geändert»: Ersetzt oder entfernt das Hauptprofil die PIN eines Profils
-  **ohne** Altersgrenze, beendet der Server dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung: Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen, `12` SM-57), und das Profil bekommt «Deine PIN wurde vom
+  **ohne** Altersgrenze, beendet der Server dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung: Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt, `12` SM-57), und das Profil bekommt «Deine PIN wurde vom
   Hauptprofil geändert». Die Art ist keine Live-Art (sie gilt für alle Profildaten) und trägt weder Titel noch
   Verweis (`live_ref` und `live_detail` leer); `dedupe_key = 'pin:<Zeitpunkt>'`. Das ist eine kleine Änderung am
   Bestand der Anmeldung (`auth`, gebaut in Stufe 5; 10.6). Nur Glocke, nicht über externe Kanäle.
@@ -1755,7 +1755,7 @@ Profil dieses Kontos als «Profil mit Altersgrenze», und das Hauptprofil sieht 
 Profile. Damit erweitert ein zweiter Akteur A-6. Unabhängig davon kann das Hauptprofil die PIN jedes Profils
 ersetzen (gebaut, `server/internal/auth/profiles.go:464-497`); gegen das Hauptprofil schützt im Produkt nur eine
 PIN, die es selbst ersetzen kann (`12` R-12). Neu nach E-28-63 (b) (`12` F-5): Ersetzt oder entfernt es die PIN
-eines Profils ohne Altersgrenze, enden dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung: Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen, `12` SM-57), und das Profil erfährt es in seiner Glocke
+eines Profils ohne Altersgrenze, enden dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung: Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt, `12` SM-57), und das Profil erfährt es in seiner Glocke
 (`profile_pin_changed`, 3.11). Das Hauptprofil kann die PIN weiter ersetzen, aber nicht mehr unbemerkt.
 
 ---
@@ -2159,7 +2159,7 @@ Live-TV braucht deshalb eine kleine Änderung an `auth` (gehört in `21-aenderun
 | `profileDeletePrepare`, `accountDeletePrepare` | vor der Löschtransaktion, darf warten | `live` (10.1 Schritt 1) | neu; Fehler bricht das Löschen ab |
 | `profileDeleting`, `accountDeleting` | in der Transaktion, nur SQL | `wishes`, dann `live` | geordnete Liste statt eines Felds |
 | Nachlauf | nach dem Commit | `wishes`, dann `live` (Purge-Job einreihen, Sperre lösen) | für `profileDeleting` neu |
-| PIN durch das Hauptprofil ersetzt oder entfernt (E-28-63 (b)) | in der Transaktion der PIN-Änderung, nur bei einem Profil ohne Altersgrenze | `auth` selbst: die Profilwahl jeder Sitzung mit diesem Profil zurücksetzen (Browser-Sitzung, App-Token und Gerätetoken bleiben gültig; dasselbe Mittel wie beim Löschen eines Profils, `ClearSessionsProfile` in `server/queries/app/access.sql:78-80`; Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), Glocke `profile_pin_changed` (3.11); nach dem Commit `live`: Live-Sitzungen des Profils beenden (`EndProfile`) | neu, Stufe 5 |
+| PIN durch das Hauptprofil ersetzt oder entfernt (E-28-63 (b)) | in der Transaktion der PIN-Änderung, nur bei einem Profil ohne Altersgrenze | `auth` selbst: die Profilwahl jeder Sitzung mit diesem Profil zurücksetzen (Browser-Sitzung, App-Token und Gerätetoken bleiben gültig; dasselbe Mittel wie beim Löschen eines Profils, `ClearSessionsProfile` in `server/queries/app/access.sql:78-80`; Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt), Glocke `profile_pin_changed` (3.11); nach dem Commit `live`: Live-Sitzungen des Profils beenden (`EndProfile`) | neu, Stufe 5 |
 
 ---
 

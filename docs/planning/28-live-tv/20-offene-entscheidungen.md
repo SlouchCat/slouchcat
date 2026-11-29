@@ -1,8 +1,8 @@
 # Konzept 28 · Offene Entscheidungen
 
-Stand: 29. November 2026 · Fassung 4 · Status: Entwurf, nicht freigegeben; Marcos Antworten zu allen 69 Fragen
-eingetragen und in allen Papieren und Mockups nachgezogen (Review 8); acht Festlegungen des Koordinators warten
-auf Bestätigung
+Stand: 29. November 2026 · Fassung 5 · Status: Entwurf, nicht freigegeben; Marcos Antworten zu allen 69 Fragen
+eingetragen und in allen Papieren und Mockups nachgezogen (Review 8); die acht Festlegungen des Koordinators hat
+Marco am 29. November 2026 bestätigt
 
 > **Kurz gesagt.** Diese Liste sammelt alles, was du für Live-TV entscheiden sollst, aus den Papieren 02 bis 19,
 > den sechs Reviews und der Nachprüfung der Quellen. Es sind **69 Fragen** (`E-28-01` bis `E-28-69`):
@@ -12,8 +12,9 @@ auf Bestätigung
 > (Teil D) und die Unstimmigkeiten, die zwischen den Papieren noch bestehen (Teil E). Nichts davon ist gebaut.
 >
 > **Stand 29. November 2026:** Du hast alle 69 Fragen beantwortet; die Antworten stehen im Abschnitt «Deine
-> Antworten vom 28. November 2026» und sind überall nachgezogen. Offen für dich sind nur noch die acht
-> «Festlegungen des Koordinators beim Nachzug» (NF-1 bis NF-8) im selben Abschnitt.
+> Antworten vom 28. November 2026» und sind überall nachgezogen. Die acht «Festlegungen des Koordinators beim
+> Nachzug» (NF-1 bis NF-8) im selben Abschnitt hast du am 29. November 2026 alle bestätigt. Offen für dich sind
+> damit nur noch «Konzept freigegeben» und später die Baufreigabe je Stufe.
 
 ## So liest du diese Liste
 
@@ -136,12 +137,14 @@ laufende Aufnahme, die über das Kontingent hinaus zu Ende läuft (Auftrag 15.1;
 | E-28-68 | Übrige FFmpeg-Aufrufe schützen | **(b) kleine Umgebung für alle, in Stufe 0** | weicht ab; wie empfohlen |
 | E-28-69 | Verhalten des Anbieters merken | (a) nicht merken | gleich |
 
-### Festlegungen des Koordinators beim Nachzug: bitte bestätigen
+### Festlegungen des Koordinators beim Nachzug: am 29. November 2026 bestätigt
 
-Beim Einarbeiten deiner Antworten musste an acht Stellen mehr festgelegt werden, als du gesagt hast. Das ist
-**nicht dein Wort**. In den Papieren steht dort «Festlegung des Koordinators beim Nachzug, von Marco zu
-bestätigen». Bis du etwas anderes sagst, gilt die Spalte «Festlegung». Keine davon ist dringend; alle müssen vor
-der Baufreigabe der genannten Stufe geklärt sein.
+Beim Einarbeiten deiner Antworten musste an acht Stellen mehr festgelegt werden, als du gesagt hast. Am
+29. November 2026 hast du alle acht einzeln vorgelegt bekommen und **jede so bestätigt, wie sie in der Spalte
+«Festlegung» steht**; die Spalte «Andere Wahl» ist damit verworfen. In den Papieren steht dort jetzt «Festlegung
+des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt». Geändert hat sich am Inhalt nichts.
+Bei NF-4 hast du damit bewusst gegen den Fragetext von E-28-30 entschieden, der für den Zugang mit einer
+Verbindung «wer hat, behält» genannt hatte.
 
 | Nr. | Thema | Festlegung | Andere Wahl | Vor Stufe |
 |---|---|---|---|---|
@@ -1501,6 +1504,10 @@ in `04`, `16`, `18`, Untertitel «nicht erfüllt bis E» in `04` 7.4 und `16` (D
 ---
 
 ## Änderungen gegenüber der vorigen Fassung
+
+Fassung 4 → 5 (29. November 2026): Marco hat NF-1 bis NF-8 einzeln bestätigt, jede wie festgelegt. Kopf,
+Kurzfassung und der Abschnitt der Festlegungen sagen das; in den Papieren `02` bis `18` und in ADR 0046 heisst
+der Vermerk jetzt «von Marco am 29. November 2026 bestätigt». Kein Inhalt geändert.
 
 Fassung 3 → 4 (29. November 2026): Der Nachzug der Antworten ist gemacht und geprüft (Review 8). Neu: die fünfte
 Abweichung vom Auftrag (E-28-46), die Tabelle «Festlegungen des Koordinators beim Nachzug» (NF-1 bis NF-8) und

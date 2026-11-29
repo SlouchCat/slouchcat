@@ -285,7 +285,7 @@ Der Startpuffer liegt immer im Arbeitsspeicher (E-28-10 (b), `18` D-3).
 | `getDashboard` | Block `live` (Zustand, Zuschauer, laufende Aufnahmen, gestörte Sender) | LA-20 | 1a |
 | `listJobRuns` | neue Jobarten `livetv.*` in einer neuen Gruppe | LA-23 | 1b, 2, 5, 6 |
 | `getWatchReport` | zählt Live-TV-Schauzeit mit, ohne Sender | – | 1a |
-| `setProfilePin`, `removeProfilePin` | ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung; die nächste `scoped`-Anfrage dieser Sitzungen bekommt das bestehende 403 `profile_required`; Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), und das Profil bekommt `profile_pin_changed` («PIN geändert») in seiner Glocke (LTV-009.15, `12` SM-57; E-28-63 (b), `07` 3.11, 10.6); Anfrage und Antwort unverändert | LS-21 | 5 |
+| `setProfilePin`, `removeProfilePin` | ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen (es endet die Profilwahl, nicht die Anmeldung; die nächste `scoped`-Anfrage dieser Sitzungen bekommt das bestehende 403 `profile_required`; Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt), und das Profil bekommt `profile_pin_changed` («PIN geändert») in seiner Glocke (LTV-009.15, `12` SM-57; E-28-63 (b), `07` 3.11, 10.6); Anfrage und Antwort unverändert | LS-21 | 5 |
 | `installUpdate` | neuer Parameter `confirmLiveRecordings`; ohne ihn bei laufenden oder in 15 Minuten beginnenden Aufnahmen 409 `live_recordings_running` (E-28-48 (a), 14.8) | LA-27 | 5 |
 | `PlaybackCapabilities` (Schema) | Videocodec `mpeg2video`, Toncodecs `mp2`, `aac_latm`, Feld `interlacedOk`, Untertitel `dvb_subtitle`, `dvb_teletext` (`04` 7.1) | LS-07 | 1a |
 
@@ -1715,7 +1715,7 @@ Der Client rechnet nur Darstellung: Tagesgrenzen in seiner Zeitzone, Breite der 
 | Verwaltung `/admin/live/…` | ja | – | – (Bearer nie `admin`, gebaut: `server/internal/model/model.go:310-334`) |
 
 Alle drei Clients kommen in jeder Stufe (entschieden am 28. November 2026, E-28-01 (c), `03` F-6); die
-App-Ausgaben dürfen kurz nach dem Server-Release folgen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), gehören aber zur Abnahme der Stufe. Der Vertrag nennt
+App-Ausgaben dürfen kurz nach dem Server-Release folgen (Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt), gehören aber zur Abnahme der Stufe. Der Vertrag nennt
 `[app, tv]` ab der ersten Stufe jeder Operation, und `TestXClientsCompatibility` gilt für diese Operationen ab
 dann (`docs/dev/VERTRAEGLICHKEIT.md`).
 

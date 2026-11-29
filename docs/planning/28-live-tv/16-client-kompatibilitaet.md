@@ -55,7 +55,7 @@ die die App heute lädt. *DRM*: Kopierschutz mit Lizenzserver.
 
 **Alle drei Clients in jeder Stufe** (entschieden am 28. November 2026, E-28-01 (c)): Jede Stufe mit sichtbarer
 Funktion liefert Web-App, Android-TV-App und Handy-App; die App-Ausgaben dürfen kurz nach dem Server-Release
-folgen (Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen), gehören aber zur Abnahme der Stufe. Die Matrizen gelten darum ab Stufe 1a für alle Spalten; die
+folgen (Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt), gehören aber zur Abnahme der Stufe. Die Matrizen gelten darum ab Stufe 1a für alle Spalten; die
 Messungen am Pixel und am TV-Gerät (M-4, V-5) sind vor Stufe 1a Pflicht (Abschnitt 9).
 
 **Weiterhin Nicht-Ziele** (`CLAUDE.md`, Regel 11): Apple TV, webOS, Tizen und Fire TV. **Fire TV: Nicht-Ziel
