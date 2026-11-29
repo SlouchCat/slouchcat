@@ -3036,8 +3036,8 @@ CREATE TABLE live_net_targets (
     id                INTEGER PRIMARY KEY,
     source_id         INTEGER NOT NULL REFERENCES live_sources (id) ON DELETE CASCADE,
     family            INTEGER NOT NULL CHECK (family IN (4, 6)),
-    -- normalised network address; the form follows the family
-    address           TEXT    NOT NULL CHECK (length(address) BETWEEN 7 AND 39),
+    -- normalised network address; the form follows the family (IPv6 from two characters, "fd::")
+    address           TEXT    NOT NULL CHECK (length(address) BETWEEN 2 AND 39),
     prefix_len        INTEGER NOT NULL,
     port_from         INTEGER NOT NULL CHECK (port_from BETWEEN 1 AND 65535),
     port_to           INTEGER NOT NULL CHECK (port_to BETWEEN port_from AND 65535 AND port_to - port_from < 16),
