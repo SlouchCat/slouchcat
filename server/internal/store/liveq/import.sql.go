@@ -466,6 +466,88 @@ func (q *Queries) ListLiveSourceImports(ctx context.Context, sourceID sql.NullIn
 	return items, nil
 }
 
+const listLiveSourceLocalSites = `-- name: ListLiveSourceLocalSites :many
+SELECT site, scheme, count(*) AS entries
+FROM live_channel_streams
+WHERE source_id = ? AND state = 'local_not_allowed' AND missing_since IS NULL AND site IS NOT NULL
+GROUP BY site, scheme
+`
+
+type ListLiveSourceLocalSitesRow struct {
+	Site    sql.NullString
+	Scheme  string
+	Entries int64
+}
+
+// The present entries of a source that point to the home network outside its fixed targets, per
+// site, for the summary rows per network and port (LiveSource.localNotAllowed, 12 4.5).
+func (q *Queries) ListLiveSourceLocalSites(ctx context.Context, sourceID int64) ([]ListLiveSourceLocalSitesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveSourceLocalSites, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveSourceLocalSitesRow{}
+	for rows.Next() {
+		var i ListLiveSourceLocalSitesRow
+		if err := rows.Scan(&i.Site, &i.Scheme, &i.Entries); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveSourceStreamSites = `-- name: ListLiveSourceStreamSites :many
+SELECT id, site, scheme, xtream_stream_id, state FROM live_channel_streams WHERE source_id = ? ORDER BY id
+`
+
+type ListLiveSourceStreamSitesRow struct {
+	ID             int64
+	Site           sql.NullString
+	Scheme         string
+	XtreamStreamID sql.NullInt64
+	State          string
+}
+
+// The site (scheme, host, port; no secret) and state of every entry of a source: when the fixed
+// targets of the source change, the service sets local_not_allowed anew from the site, without
+// decrypting an address (concept 28 stage H, 12 4.5).
+func (q *Queries) ListLiveSourceStreamSites(ctx context.Context, sourceID int64) ([]ListLiveSourceStreamSitesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveSourceStreamSites, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveSourceStreamSitesRow{}
+	for rows.Next() {
+		var i ListLiveSourceStreamSitesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Site,
+			&i.Scheme,
+			&i.XtreamStreamID,
+			&i.State,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveSourceStreamsForImport = `-- name: ListLiveSourceStreamsForImport :many
 
 SELECT id, channel_id, rank, xtream_stream_id, tvg_id, url_fp, name_in_source, name_key, group_in_source,
@@ -702,6 +784,28 @@ UPDATE live_channel_streams SET xtream_stream_id = NULL, url_enc = 'v0:' WHERE i
 // index (source_id, xtream_stream_id) would refuse the second update, so the id is let go first.
 func (q *Queries) ReleaseLiveStreamXtreamID(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, releaseLiveStreamXtreamID, id)
+	return err
+}
+
+const setLiveChannelStreamLocal = `-- name: SetLiveChannelStreamLocal :exec
+UPDATE live_channel_streams
+SET state = CASE WHEN CAST(?1 AS INTEGER) = 1 THEN 'local_not_allowed'
+                 WHEN state = 'local_not_allowed' THEN 'unknown' ELSE state END,
+    state_since = CASE WHEN (CAST(?1 AS INTEGER) = 1) <> (state = 'local_not_allowed') THEN ?2
+                       ELSE state_since END,
+    updated_at = ?2
+WHERE id = ?3
+`
+
+type SetLiveChannelStreamLocalParams struct {
+	LocalNotAllowed int64
+	Now             int64
+	ID              int64
+}
+
+// An entry enters or leaves local_not_allowed after a change of the fixed targets of its source.
+func (q *Queries) SetLiveChannelStreamLocal(ctx context.Context, arg SetLiveChannelStreamLocalParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveChannelStreamLocal, arg.LocalNotAllowed, arg.Now, arg.ID)
 	return err
 }
 

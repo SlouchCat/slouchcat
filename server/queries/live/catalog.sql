@@ -134,7 +134,8 @@ WHERE live_channels.deleted_at IS NULL AND live_channels.id IN (
 SELECT s.id, s.source_id, s.rank, s.xtream_stream_id, s.url_enc, s.site, s.scheme, s.state,
        s.list_user_agent_enc, s.list_referer_enc,
        src.kind AS source_kind, src.enabled AS source_enabled, src.url_enc AS source_url_enc,
-       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state
+       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state,
+       src.listen_interface
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 WHERE s.channel_id = ? AND s.missing_since IS NULL
@@ -144,7 +145,13 @@ ORDER BY s.rank, s.id;
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.xtream_stream_id, s.url_enc, s.site, s.scheme, s.state,
        s.list_user_agent_enc, s.list_referer_enc,
        src.kind AS source_kind, src.enabled AS source_enabled, src.url_enc AS source_url_enc,
-       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state
+       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state,
+       src.listen_interface
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 WHERE s.id = ?;
+
+-- name: GetLiveAccountEmail :one
+-- The administrator of a confirmed or revoked fixed target, for the log of the administration
+-- (SM-41, AK-L-270).
+SELECT email FROM accounts WHERE id = ?;
