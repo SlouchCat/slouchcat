@@ -1040,8 +1040,9 @@ Dazu drei Dinge, die Fassung 3 offen liess und der Bau festgelegt hat:
   nur lesbar (8.1); wie an einem nur lesbar eingehängten Ordner lehnt der Server die Einstellung
   ab (`root_not_writable`).
 - **Nichts einreihen, was nur übersprungen würde.** Wo ein Abgleich mit Seerr, Radarr oder Sonarr
-  nur eingereiht würde, reiht der Server im Testbetrieb nichts ein; ebenso plant der Podcast-Planer
-  keine Downloads. Jobs aus der kopierten Warteschlange enden übersprungen.
+  nach einer Änderung nur eingereiht würde, reiht der Server im Testbetrieb nichts ein; ebenso
+  plant der Podcast-Planer keine Downloads. Jobs aus der kopierten Warteschlange und Jobs, die ein
+  Zeitplan einreiht (`wishes.tag`), enden übersprungen.
 - **Zweite Schicht bei den Meldungen.** Hinter den benannten Stellen sind die Sender für Mail,
   Push und Telegram selbst gesperrt; ein vergessener Riegel in `notify` verschickt so trotzdem
   nichts.

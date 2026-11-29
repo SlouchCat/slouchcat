@@ -90,14 +90,15 @@ dieser Schalter.
 | Seerr schreiben: `CreateUser`, `SetPassword`, `SetPermissions`, `SetUserSettings`, `CreateRequest`, `DeleteRequest`, `ApproveRequest`, `DeclineRequest`, `RetryRequest` | `seerr.Session.exchange` mit der Liste `callClass`; in `wishes` die Jobs `seerr.provision`, `wishes.submit`, `wishes.withdraw` und die Aufrufe der Verwaltung (`ApproveWish`, `DeclineWish`, `RetryWish`, `ProvisionAccount`, `ProvisionAll`) | Jobs übersprungen, Aufrufe aus der Verwaltung abgelehnt. Der Job `seerr.users` liest nur und läuft; was er einreihen würde, wird nicht eingereiht. |
 | Wunsch anlegen | `wishes.CreateWish` | abgelehnt, bevor ein Wunsch gespeichert, das Stundenlimit gezählt oder ein Titel geholt wird. Zurückziehen bleibt möglich: Es wirkt in Slouchcat, der Job nach Seerr entfällt. |
 | Passwort eines Kontos ändern | `wishes.PasswordSeen` | Das Passwort in Slouchcat ändert sich; der Abgleich mit Seerr entfällt, ohne Vermerk «beim nächsten Anmelden». Ebenso bei Einladung, Anmeldung und geänderter E-Mail. |
-| Radarr, Sonarr schreiben: `EnsureTag` (anlegen), `AttachTag` | `arr.Client.exchange` (jeder Aufruf ausser GET ist abgelehnt; `callClass` nennt die zwei schreibenden); in `wishes` der Job `wishes.tag` | Der Job endet übersprungen, bevor er etwas liest, und wird im Testbetrieb gar nicht eingereiht. Der Client selbst lässt das Lesen der Etiketten zu und lehnt nur das Anlegen und Anhängen ab. |
+| Radarr, Sonarr schreiben: `EnsureTag` (anlegen), `AttachTag` | `arr.Client.exchange` (jeder Aufruf ausser GET ist abgelehnt; `callClass` nennt die zwei schreibenden); in `wishes` der Job `wishes.tag` | Der Job endet übersprungen, bevor er etwas liest. Nach einem Wunsch wird er im Testbetrieb nicht eingereiht; der Zeitplan reiht ihn weiter ein, und jeder dieser Läufe endet übersprungen. Der Client selbst lässt das Lesen der Etiketten zu und lehnt nur das Anlegen und Anhängen ab. |
 | Podcast: Folgen laden, Schreibprobe des Ordners | `library`: `handlePodcastDownload`, `podcastDownload`, `syncPodcast`, `CheckPodcastFolder`, `DownloadPodcastEpisodes`, `sweepPodcastLeftovers` | Der Job `podcast.download` endet übersprungen, der Planer reiht keinen Download ein, «Laden» wird abgelehnt. Die Prüfung des Ordners schreibt keine Probedatei und meldet `read_only`; freier Platz wird weiter gelesen. Reste (`.slouchcat-*`) bleiben liegen. Folge: «Speichern» lässt sich für eine Bibliothek oder einen Podcast im Testbetrieb nicht einschalten (`root_not_writable`), wie an einem nur lesbar eingehängten Ordner. |
 | Dateien einer Bibliothek löschen | `library.DeleteItem` mit Dateien; dahinter `removeFile` und `removeEmptyFolders` | abgelehnt, bevor etwas geladen, gesperrt oder entfernt wird. Nur die Zeilen eines Titels zu löschen bleibt erlaubt, ebenso das Löschen einer ganzen Bibliothek (`library.delete`): Beides fasst keine Mediendatei an. |
 | Quellen mit kleinem Tageskontingent: die YouTube-Suche | `metadata.trailerChain` | Der Schritt YouTube entfällt wie ohne Schlüssel: keine Suche, die Zähler des Kontingents bleiben, der Titel wartet nicht auf das Kontingent. TMDB und der Rest der Kette laufen. Die Prüfung des Schlüssels (eine Einheit) bleibt. |
 
-Wo ein Abgleich nur eingereiht würde (`queueProvision`, `queueWish`, `tagsSoon` in `wishes`), reiht
-der Server im Testbetrieb nichts ein. Die Änderung in Slouchcat selbst geschieht: Limit,
-Wunschrecht, Zuordnung, Löschen eines Kontos.
+Wo ein Abgleich nach einer Änderung nur eingereiht würde (`queueProvision`, `queueWish`,
+`tagsSoon` in `wishes`), reiht der Server im Testbetrieb nichts ein. Was ein Zeitplan einreiht
+(`wishes.tag`), endet übersprungen. Die Änderung in Slouchcat selbst geschieht: Limit, Wunschrecht,
+Zuordnung, Löschen eines Kontos.
 
 ### Die Wächter
 
@@ -119,8 +120,10 @@ kommt mit Stufe 2:
    Eine Stelle, die nicht in der Liste steht, macht den Test rot, ebenso ein Eintrag ohne Stelle
    oder ohne Test. Das Papier nannte zwei Klassen; `inside` und `helper` sind beim Bau dazugekommen,
    weil «liest nur» für den Begleiter und für Dateien im eigenen Ordner nicht stimmt.
-   `TestSandboxSwitchIsWired` prüft daneben, dass der Schalter jeden Dienst erreicht: Jede Option
-   `WithSandbox` wird aufgerufen, in `cmd/slouchcat` mit dem Wert aus der Umgebung.
+   `TestSandboxSwitchIsWired` prüft daneben die Verdrahtung: Jede Option `WithSandbox` wird
+   aufgerufen, in `cmd/slouchcat` mit dem Wert aus der Umgebung. Er prüft den Aufruf, nicht, dass
+   die Option danach den Dienst erreicht; das belegen für Meldungen und Wünsche der e2e-Test und
+   für die Clients von Seerr, Radarr und Sonarr ein Test durch den Dienst selbst.
 3. **Ein e2e-Test im Testbetrieb** (`web/e2e/sandbox.spec.ts`): ein eigener Server mit
    `SLOUCHCAT_SANDBOX=on`; das Hinweisband ist sichtbar, ein Wunsch und eine Testnachricht werden
    mit Meldung abgelehnt, und die Attrappen haben nichts empfangen.

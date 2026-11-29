@@ -1,5 +1,60 @@
 # Aktueller Stand
 
+## Konzept 29 Stufe 1: Testbetrieb, Name der Instanz, Update-Kanal (29. November 2026)
+
+Zweig `claude/drei-umgebungen-stufe-1`. Stufe 1 von Konzept 29 «Drei Umgebungen»
+(`docs/planning/29-drei-umgebungen.md`, Abschnitt 14 und 20; Frage 38; ADR 0056, ADR 0057, Nachtrag
+vom 28. November 2026 zu ADR 0024). Vertrag **1.45.0** (additiv), keine Migration, Versionsstellen
+auf 1.45.0. **Gebaut, Pull Request gegen `main`.** Marcos Auftrag vom 29. November 2026 («Bitte mach
+alles 100% autonom fertig. CI-Test regelmässig überprüfen etc. Am Ende sagst: FERTIG»; Nachtrag zu
+Frage 38 im Entscheidungsprotokoll) deckt Merge bei grünem Gate `ci`, Tag `v1.45.0` und Release. Es
+ist das letzte Release auf dem alten Weg (der Tag wird sofort «latest»). Stufe 2 und 3 folgen in
+eigenen Pull Requests.
+
+- **Update-Kanal:** `SLOUCHCAT_UPDATE_CHANNEL` (leer oder `stable`, `candidate`) in Server und
+  Updater-Begleiter, zwei feste Adressen. Ein anderer Wert verhindert den Start; der Begleiter
+  startet nicht mit Kanal und `SLOUCHCAT_UPDATE_MANIFEST_URL` zugleich. `UpdateState.channel`, Fakt
+  «Update-Kanal: Kandidat». Den Zeiger `candidate` gibt es erst mit Stufe 3.
+- **Testbetrieb:** `SLOUCHCAT_SANDBOX` (genau `on`, `off`, leer), nur aus der Umgebung. Die Marke
+  `config/sandbox-required` verweigert den Start ohne `on`, bevor die Datenbank geöffnet wird; der
+  Server legt sie selbst, sobald er im Testbetrieb startet. `model.ErrSandbox`: Ein Job endet
+  «übersprungen», ein Aufruf aus der Oberfläche bekommt 409 `sandbox`. Gesperrt ist jede Zeile der
+  Tabelle 8.1 (benannte Stellen in ADR 0057): Zustellung und Testnachrichten, Telegram, Schreiben in
+  Seerr, Radarr und Sonarr, Wunsch anlegen, Podcast-Downloads und Schreibprobe, Dateien löschen,
+  YouTube-Suche. `Health.sandbox`, Hinweisband in der Verwaltung, Fakt «Testbetrieb: an».
+- **Name der Instanz:** `SLOUCHCAT_INSTANCE_NAME` (höchstens 20 Zeichen), Marke neben dem Logo,
+  Präfix im Seitentitel, `Health.instanceName`. Keine Änderung in `android/`; die Apps lesen beide
+  Felder mit ihrer nächsten Version (F-10).
+- **Wächter:** Tests `TestSandbox…` je Zeile (`server/internal/sandboxguard/rows.txt`), der
+  Listentest `TestSandboxCoversEveryOutwardSite` (122 Einträge in `sites.txt`: 11 gesperrt, 3 lesen
+  nur, 50 bleiben in der Installation, 58 Helfer), `TestSandboxSwitchIsWired`, der e2e-Test
+  `web/e2e/sandbox.spec.ts`. `task server:test:sandbox` lässt die Go-Wächter laufen. Neue Regel 13
+  in `CLAUDE.md`.
+- **Durchreichen und Anleitung:** `compose.yaml` reicht die drei Variablen an den Server,
+  `compose.updater.yaml` den Kanal an den Begleiter (`TestComposePassesEnvironmentSettings`). Am
+  Release hängen neu `Caddyfile` und `env.example` (GitHub benennt `.env.example` um);
+  `docs/INSTALLATION.md` und `deploy/README.md` nennen keine Versionsnummer mehr.
+- **Texte:** 16 neue Texte in `de` und `en`, in den zwanzig weiteren Sprachen übersetzt und
+  zweitgelesen (vier Korrekturen); `task i18n:check` grün.
+- **Reviews, getrennt vom Bau:** Gestaltung (REVISE, sieben Befunde behoben, Nachprüfung «ACCEPT
+  WITH MINOR CHANGES», der eine Befund behoben), Code (APPROVE WITH CHANGES: zwei Major am
+  Listentest, behoben), Durchlässigkeit (kein Leck im Code; die Marke war nur gelesen und ist jetzt
+  eine Sperrklinke; Verdrahtung hat jetzt Tests), Nachprüfung der Korrekturen (PASS WITH REMARKS).
+- **Geprüft:** `task ci` in Teilen auf `b4a852b9` (4 Kerne und rund 4 GB frei gelassen): workflows
+  8 s, server 1067 s, relay 4 s, android 320 s, web 154 s (2384 Tests), storybook 129 s (577
+  Bilder), build 5 s, alle grün; e2e 810 von 811 in 1508 s (2 Shards). Der eine rote Test,
+  `season-download.spec.ts` in Firefox, blieb im Parallel-Lauf bei «Wird geladen (0 %)» stehen,
+  obwohl die sechs Aufträge des Servers fertig waren; auf demselben Stand allein wiederholt lief er
+  in 43 s durch. Gemeldet als Flake unter Last, nicht behoben. Dazu `task server:test:sandbox` (44
+  Tests) und `task i18n:check` grün, und die Startverweigerungen am gebauten Programm belegt.
+- **Geklärt aus Abschnitt 18:** nur die YouTube-Suche hat ein Tageskontingent; `getUpdates`
+  gesperrt, `getMe` bleibt (aus der Doku, nicht am echten Dienst geprüft); `Health` ist der Ort der
+  Felder; `SLOUCHCAT_ANILIST` wird in `compose.yaml` nicht durchgereicht (nicht behoben).
+- **Offen:** nach dem Release `task server:freeze:x-clients REF=v1.45.0`. CT 190 hebt Marco selbst
+  über die Update-Funktion auf 1.45.0. Stufe 2 und 3 sind nicht gebaut. Für sie vorgemerkt: Server und Begleiter können bei einer alten
+  `compose.updater.yaml` verschiedene Kanäle lesen. Folgearbeit: Durchreichen von
+  `SLOUCHCAT_ANILIST`, `SLOUCHCAT_WORKERS`.
+
 ## CI-Optimierung M9: Pull Requests prüfen nur, was ihre Änderung erreichen kann (28. November 2026, PR #245)
 
 PR #245, Zweig `claude/ci-change-detection`. Marcos Auftrag vom 28. November 2026, den Rest des Plans selbständig
