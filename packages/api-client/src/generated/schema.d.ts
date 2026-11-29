@@ -15599,9 +15599,13 @@ export interface components {
             result: "playlist" | "single_stream" | "xtream_ok" | "error";
             /**
              * @description `unsupported_scheme` («Protokoll nicht unterstützt») for every scheme but http and https; no connection is made.
+             *     Since contract 1.46.0 also (additive, before its release): `redirect_downgrade` (a redirect from https to
+             *     http, refused), `too_many_redirects` (more than 5), `access_missing` (an existing source whose stored
+             *     credentials are gone, for example after a backup without secrets; enter them again). A failed certificate
+             *     check is `unreachable`.
              * @enum {string}
              */
-            error?: "auth_rejected" | "unreachable" | "timeout" | "not_a_playlist" | "too_large" | "drm" | "local_not_allowed" | "hls_manifest_not_list" | "unsupported_scheme";
+            error?: "auth_rejected" | "unreachable" | "timeout" | "not_a_playlist" | "too_large" | "drm" | "local_not_allowed" | "hls_manifest_not_list" | "unsupported_scheme" | "redirect_downgrade" | "too_many_redirects" | "access_missing";
             errorLine?: number;
             playlist?: components["schemas"]["LivePlaylistSummary"];
             xtream?: components["schemas"]["LiveXtreamSummary"];

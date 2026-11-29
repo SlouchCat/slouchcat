@@ -28387,8 +28387,14 @@ components:
           enum: [playlist, single_stream, xtream_ok, error]
         error:
           type: string
-          enum: [auth_rejected, unreachable, timeout, not_a_playlist, too_large, drm, local_not_allowed, hls_manifest_not_list, unsupported_scheme]
-          description: "`unsupported_scheme` («Protokoll nicht unterstützt») for every scheme but http and https; no connection is made."
+          enum: [auth_rejected, unreachable, timeout, not_a_playlist, too_large, drm, local_not_allowed, hls_manifest_not_list, unsupported_scheme,
+            redirect_downgrade, too_many_redirects, access_missing]
+          description: |
+            `unsupported_scheme` («Protokoll nicht unterstützt») for every scheme but http and https; no connection is made.
+            Since contract 1.46.0 also (additive, before its release): `redirect_downgrade` (a redirect from https to
+            http, refused), `too_many_redirects` (more than 5), `access_missing` (an existing source whose stored
+            credentials are gone, for example after a backup without secrets; enter them again). A failed certificate
+            check is `unreachable`.
         errorLine:
           type: integer
         playlist:

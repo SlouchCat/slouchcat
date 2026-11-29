@@ -437,6 +437,11 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 			return model.LiveSourceTest{Result: "error", Error: code}, nil
 		}
 	}
+	// The stored credentials of an existing source are gone (a backup without secrets, RD-08):
+	// without new ones nothing is fetched.
+	if cur != nil && cur.missing && w.URL == nil && w.Username == nil && w.Password == nil {
+		return model.LiveSourceTest{Result: "error", Error: codeAccessMissing}, nil
+	}
 	in, err := s.resolveWrite(ctx, w, cur)
 	if err != nil {
 		return model.LiveSourceTest{}, err
@@ -526,7 +531,13 @@ func testCode(code string) string {
 		return codeTooLarge
 	case codeTruncated, codeInvalidResponse, codeTooDeep, codeFileMissing, "not_a_stream", "no_picture", "playlist_invalid":
 		return codeNotAPlaylist
-	case codeRedirectDowngrade, "https_downgrade", "unsupported":
+	case codeRedirectDowngrade, "https_downgrade":
+		return codeRedirectDowngrade
+	case codeTooManyRedirects, "redirect_limit", "redirect_loop":
+		return codeTooManyRedirects
+	case codeAccessMissing:
+		return codeAccessMissing
+	case "unsupported":
 		return codeUnsupportedScheme
 	}
 	return codeUnreachable
