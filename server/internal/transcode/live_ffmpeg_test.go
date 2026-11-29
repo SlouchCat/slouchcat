@@ -681,7 +681,7 @@ func TestLiveFFmpegDiesWithTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	self, _ := os.Executable()
-	for range 3 {
+	for range 10 { // SIGKILL of the server ten times (AK-L-277)
 		cmd := exec.Command(self, liveServerArg, r.ffmpeg, r.secret, ts)
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
