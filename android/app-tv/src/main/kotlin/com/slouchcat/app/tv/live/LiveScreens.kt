@@ -31,10 +31,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -498,7 +504,7 @@ private fun ChannelList(
  * or «Gestört · Gerade nicht erreichbar»; one row is one focus, [end] (the heart) after it.
  * [current]: the channel that plays (the zap list), a frame of the accent. [held]: the row hangs at
  * the focus while arranging (LS-03, mockup `.ltv-ch.held`). It is lifted, not coloured: the light
- * ground of the focus, a larger scale, an outer ring with a gap and the sign ↑↓ instead of its
+ * ground of the focus at its own size, an outer ring with a gap and the sign ↑↓ instead of its
  * place, so it never looks like a favourite, the chosen tab or «Fertig», which carry the accent.
  */
 @Composable
@@ -518,8 +524,6 @@ fun ChannelRow(
     val said = label ?: (channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name))
     val line = channelLine(channel)
     var focused by remember { mutableStateOf(false) }
-    // The ring of a lifted row: outside the row with a gap (the card focus of the TV app), never the accent.
-    val lifted = Border(BorderStroke(TvDimens.Card.Ring, c.tx), inset = -TvDimens.Card.RingGap, shape = RoundedCornerShape(TvDimens.radiusMenuItem + TvDimens.Card.RingGap))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             onClick = onClick,
@@ -527,6 +531,8 @@ fun ChannelRow(
                 .weight(1f)
                 .heightIn(min = TvDimens.Browse.ProfileRow)
                 .onFocusChanged { focused = it.isFocused }
+                // A lifted row: a ring outside it with a gap (the card focus of the TV app), never the accent.
+                .then(if (held) Modifier.drawBehind { liftRing(c.tx) } else Modifier)
                 .semantics(mergeDescendants = true) {
                     contentDescription = "$said, $line"
                     if (held) stateDescription = said
@@ -545,21 +551,11 @@ fun ChannelRow(
                 pressedContentColor = c.bg,
             ),
             border = ClickableSurfaceDefaults.border(
-                border = when {
-                    held -> lifted
-                    current -> Border(BorderStroke(TvDimens.borderThick, c.accent), shape = shape)
-                    else -> Border(BorderStroke(TvDimens.borderThick, Color.Transparent), shape = shape)
-                },
-                focusedBorder = when {
-                    held -> lifted
-                    current -> Border(BorderStroke(TvDimens.borderThick, c.accent), shape = shape)
-                    else -> Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape)
-                },
+                border = Border(BorderStroke(TvDimens.borderThick, if (current) c.accent else Color.Transparent), shape = shape),
+                focusedBorder = Border(BorderStroke(TvDimens.borderThick, if (current) c.accent else c.tx), shape = shape),
             ),
-            scale = ClickableSurfaceDefaults.scale(
-                scale = if (held) TvMotion.focusScale else 1f,
-                focusedScale = if (held) TvMotion.focusScale else TvMotion.focusScaleSmall,
-            ),
+            // A lifted row keeps its size: the ring outside it stays clear of the rows beside it and of the heart.
+            scale = ClickableSurfaceDefaults.scale(focusedScale = if (held) 1f else TvMotion.focusScaleSmall),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = TvDimens.m, vertical = TvDimens.s),
@@ -579,6 +575,21 @@ fun ChannelRow(
         }
         end()
     }
+}
+
+/** The ring of a lifted row ([ChannelRow] `held`): [TvDimens.Card.RingGap] outside its bounds, [TvDimens.Card.Ring] wide. */
+private fun DrawScope.liftRing(color: Color) {
+    val gap = TvDimens.Card.RingGap.toPx()
+    val ring = TvDimens.Card.Ring.toPx()
+    val out = gap + ring / 2
+    val radius = TvDimens.radiusMenuItem.toPx() + out
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(-out, -out),
+        size = Size(size.width + 2 * out, size.height + 2 * out),
+        cornerRadius = CornerRadius(radius, radius),
+        style = Stroke(width = ring),
+    )
 }
 
 /** The preview of the focused channel on the right (`ltv-prev`): logo, number and name, country and language, now. */
