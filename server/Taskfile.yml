@@ -109,6 +109,15 @@ tasks:
       - go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
       - go test -race -count=1 -tags livetest -run 'Sim$' ./internal/api/
 
+  test:livemedia:
+    desc: >-
+      Generate the live TV test streams (`task testdata:live`, ffmpeg) and check them against
+      testdata/live/expected.txt and through the simulator (tags livetest and livemedia); by hand
+      after a change of testdata/live/generate.sh, CI does not make the streams
+    cmds:
+      - task -d .. testdata:live
+      - go test -count=1 -tags livetest,livemedia ./internal/live/livetest/ -run 'TestGenerated'
+
   test:sandbox:
     desc: >-
       The guards of sandbox mode (concept 29 section 8.4, ADR 0057): every TestSandbox test of the
@@ -133,6 +142,9 @@ tasks:
     cmds:
       # Documents, not packages, so it runs every time (milliseconds; AK-L-272, see lint).
       - scripts/live-exceptions-check.sh
+      # The self-check of the live TV tests (AK-L-309): twelve test kinds, nothing skipped, every
+      # test stream described. Files only, milliseconds.
+      - scripts/live-selfcheck.sh
       # Two steps for the same reason as in `test`: a failing script must not turn into an empty
       # package list.
       - |

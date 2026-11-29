@@ -1,6 +1,10 @@
-//go:build livetest
+//go:build livetest && livemedia
 
 package livetest
+
+// These tests read the streams that `task testdata:live` generates (not checked in, CI does not
+// make them). They build only with the tag livemedia as well: `task server:test:livemedia`
+// generates the streams and runs them, so no test skips for a missing file (AK-L-309).
 
 import (
 	"math"
@@ -13,7 +17,7 @@ import (
 )
 
 // The streams of `task testdata:live` index as testdata/live/expected.txt describes them: loop
-// length and keyframe interval. They are generated, not checked in, and CI does not make them.
+// length and keyframe interval.
 func TestGeneratedStreams(t *testing.T) {
 	expected, err := os.ReadFile("../../../../testdata/live/expected.txt")
 	if err != nil {
@@ -21,7 +25,7 @@ func TestGeneratedStreams(t *testing.T) {
 	}
 	dir := "../../../../testdata/media/live"
 	if _, err := os.Stat(filepath.Join(dir, "q-b.ts")); err != nil {
-		t.Skipf("generated live streams missing (run `task testdata:live` in the repository root): %v", err)
+		t.Fatalf("generated live streams missing (run `task server:test:livemedia`): %v", err)
 	}
 	for _, line := range strings.Split(strings.TrimSpace(string(expected)), "\n") {
 		fields := strings.Split(line, "|")
@@ -43,7 +47,7 @@ func TestGeneratedStreams(t *testing.T) {
 			}
 			b, err := os.ReadFile(filepath.Join(dir, name+".ts"))
 			if err != nil {
-				t.Skipf("%s.ts missing (run `task testdata:live`): %v", name, err)
+				t.Fatalf("%s.ts missing (run `task server:test:livemedia`): %v", name, err)
 			}
 			l, err := ParseLoop(name, b)
 			if err != nil {
@@ -73,7 +77,7 @@ func TestGeneratedStreams(t *testing.T) {
 func TestGeneratedStreamPlays(t *testing.T) {
 	b, err := os.ReadFile("../../../../testdata/media/live/q-b.ts")
 	if err != nil {
-		t.Skipf("generated live streams missing (run `task testdata:live` in the repository root): %v", err)
+		t.Fatalf("generated live streams missing (run `task server:test:livemedia`): %v", err)
 	}
 	l, err := ParseLoop("q-b", b)
 	if err != nil {
