@@ -31,9 +31,7 @@ func TestOutputPanicEndsOnlyTheOutput(t *testing.T) {
 	go func() {
 		defer close(done)
 		tn.guard(out, func() error {
-			var segs []int
-			_ = segs[3] // index out of range, as a broken packet would cause it
-			return nil
+			panic("index out of range") // as a broken packet in an analysis would cause it
 		})
 	}()
 	<-done
@@ -122,8 +120,7 @@ func TestPumpStopsFFmpegOnAWriteError(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		cancel()
-		<-res
-		t.Fatal("the pump read on after the write error")
+		t.Fatalf("the pump read on after the write error (ended with %v once cancelled)", <-res)
 	}
 	tc.mu.Lock()
 	defer tc.mu.Unlock()

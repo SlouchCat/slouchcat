@@ -731,7 +731,7 @@ func stampedFrames(g *mpegtstest.Generator, n int) (all []byte, ends []int) {
 		if pkt[1]&0x40 != 0 || pkt[3]&0x30 != 0x10 {
 			continue // a payload start or an adaptation field: the analysis reads these
 		}
-		v := uint64(i) //nolint:gosec // G115: a position of the test stream
+		v := uint64(i)
 		for j := mpegts.PacketSize - 1; j >= mpegts.PacketSize-8; j-- {
 			pkt[j] = 0x80 | byte(v&0x7F)
 			v >>= 7
