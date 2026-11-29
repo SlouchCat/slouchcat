@@ -62,6 +62,33 @@ refuses "refuses quotes" test --public-url 'http://slouchcat-test"'
 rm -rf "$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-192-disk-0/opt/slouchcat/deploy"
 refuses "refuses a container without the deploy folder" dev --public-url http://slouchcat-dev:8096
 
+# A symbolic link planted inside the target never leads the write out of it (H-2): neither the
+# deploy folder nor a folder above it.
+prod=$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-190-disk-0
+prod_sum() { (cd "$prod" && find . -printf '%p %s %l\n' | sort) | md5sum; }
+before=$(prod_sum)
+ln -s "$prod/opt/slouchcat/deploy" "$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-192-disk-0/opt/slouchcat/deploy"
+refuses "refuses a deploy folder that is a symbolic link" dev --public-url http://slouchcat-dev:8096
+grep -q 'symbolic link' "$work/out" && pass "names the link" || fail "does not name the link" "$work/out"
+t191=$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-191-disk-0
+mv "$t191/opt" "$t191/opt-real"
+ln -s "$prod/opt" "$t191/opt"
+refuses "refuses /opt as a symbolic link into production" test --public-url http://slouchcat-test:8096
+grep -q 'symbolic link' "$work/out" && pass "names the link in the path" || fail "does not name the link in the path" "$work/out"
+[ "$(prod_sum)" = "$before" ] && pass "production unchanged" || fail "production changed: $(ls -A "$prod/opt/slouchcat/deploy")"
+[ ! -e "$prod/opt/slouchcat/deploy/compose.env.yaml" ] && pass "no compose.env.yaml in production" || fail "compose.env.yaml written into production"
+
+mkdir -p "$work/nopy"
+for t in realpath stat; do ln -s "$(command -v "$t")" "$work/nopy/$t"; done
+if PATH=$work/nopy "$BASH" "$script" dev --public-url http://slouchcat-dev:8096 >"$work/out" 2>&1; then
+  fail "runs without python3" "$work/out"
+else
+  grep -q 'this host has no python3: apt install python3' "$work/out" && pass "names a missing python3 and the remedy" || fail "python3 missing: message" "$work/out"
+fi
+
+accepts "--help" --help
+grep -q '^  --public-url ' "$work/out" && pass "--help prints the options" || fail "--help without the options" "$work/out"
+
 if [ "$failures" -gt 0 ]; then
   echo "setup-target.test.sh: $failures check(s) failed" >&2
   exit 1

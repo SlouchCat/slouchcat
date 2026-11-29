@@ -71,8 +71,8 @@ und jeder erscheint mit dem Gesehenen in der Ausgabe von `refresh.sh`:
    `SLOUCHCAT_SANDBOX: "on"`, mit festen Werten statt Verweisen auf `.env`. Sie steht als letzte in
    `COMPOSE_FILE` und wird nie kopiert. Fehlt sie oder nennt sie den Schalter nicht, bricht das
    Auffrischen ab, bevor etwas kopiert ist.
-2. **Riegel (b), die Marke.** Vor dem Start liegt `config/sandbox-required` in der Kopie (Eigentümer
-   wie `config/`). Mit der Marke verweigert der Server (ab 1.45.0) den Start ohne Testbetrieb, und
+2. **Riegel (b), die Marke.** Noch bevor etwas kopiert wird, liegt `config/sandbox-required` im
+   Ziel (Eigentümer wie `config/`). Mit der Marke verweigert der Server (ab 1.45.0) den Start ohne Testbetrieb, und
    im Testbetrieb legt er sie selbst nach.
 3. **Riegel (c), die Prüfung vor dem Start.** `docker compose config` im Ziel muss für den Dienst
    `slouchcat` `SLOUCHCAT_SANDBOX=on` ausweisen, dazu den Namen des Ziels, das erwartete Image und
@@ -89,6 +89,20 @@ steht nichts mehr: Versagen alle drei, gehen Mail und Push hinaus (Risiko R-1).
 Was dafür auf dem Host und am Router geschieht, führt Marco selbst aus oder gibt es im
 Terminal-Panel frei (Konzept 29, Stufe 2).
 
+**Werkzeuge.** Jedes Skript prüft zu Beginn, ob seine Werkzeuge da sind, und nennt ein fehlendes
+mit der Abhilfe, bevor es etwas prüft oder ändert:
+
+| Skript | läuft auf | braucht |
+|---|---|---|
+| `refresh.sh` | pve2 | `pct`, `zfs`, `rsync`, `jq`, `flock` (util-linux), `realpath` (coreutils), `find`, `awk` |
+| `setup-target.sh` | pve2 | `python3`, `realpath`, `stat` |
+| `create-container.sh` | pve2 | `pct`, `pveam`, `dpkg`, `awk`, mit `--media-from` auch `pvesm` |
+| `dev-deploy.sh` | Entwicklungsrechner | `git`, `jq`, `ssh`, `tar`, Go (`$HOME/.local/bin`) |
+
+Auf pve2 sind sie alle vorhanden (gelesen am 29. November 2026: `rsync`, `jq`, `python3`, `curl`,
+`flock`, `pvesm`). In dev braucht `dev-deploy.sh` zusätzlich `flock` und `mktemp` (Debian 13
+standard hat beide).
+
 1. **Skripte auf den Host.** `create-container.sh` schiebt `setup-env.sh` (und für das schwache NAS
    `setup-nas.sh` und `testdata/generate-library-tree.py`) in den Container; es braucht darum eine
    Kopie des Repositorys mit diesen Ordnern:
@@ -97,21 +111,26 @@ Terminal-Panel frei (Konzept 29, Stufe 2).
    git archive HEAD scripts/proxmox testdata/generate-library-tree.py | ssh root@192.168.1.102 'rm -rf /root/slouchcat && mkdir -p /root/slouchcat && tar -x -C /root/slouchcat'
    ```
 
-2. **Container anlegen.** Zuerst als Probelauf, der jeden Befehl nur ausgibt, dann scharf:
+2. **Container anlegen.** Zuerst als Probelauf, der jeden Befehl nur ausgibt, dann scharf.
+   `--ssh-key` nennt die Datei mit den öffentlichen Schlüsseln, die sich im neuen Container als
+   `root` anmelden dürfen; `/root/.ssh/authorized_keys` des Hosts gibt ihm dieselben Schlüssel wie
+   dem Host selbst:
 
    ```bash
    # auf pve2, als root
-   bash /root/slouchcat/scripts/proxmox/create-container.sh --preset test --ssh-key /root/.ssh/<schlüssel>.pub --dry-run
-   bash /root/slouchcat/scripts/proxmox/create-container.sh --preset test --ssh-key /root/.ssh/<schlüssel>.pub
-   bash /root/slouchcat/scripts/proxmox/create-container.sh --preset dev --ssh-key /root/.ssh/<schlüssel>.pub
+   bash /root/slouchcat/scripts/proxmox/create-container.sh --preset test --ssh-key /root/.ssh/authorized_keys --dry-run
+   bash /root/slouchcat/scripts/proxmox/create-container.sh --preset test --ssh-key /root/.ssh/authorized_keys
+   bash /root/slouchcat/scripts/proxmox/create-container.sh --preset dev --ssh-key /root/.ssh/authorized_keys
    ```
 
    Die Vorgaben `test` und `dev` setzen die Werte der Tabelle oben: Debian 13, unprivilegiert,
    `nesting=1,keyctl=1`, DHCP auf `vmbr0`, Start mit dem Host, Speicher `local-zfs`, die
-   Grafikeinheit (`dev0 /dev/dri/renderD128,gid=993`, `dev1 /dev/dri/card1,gid=44`), die
-   Datenplatte von CT 190 nur lesbar unter `/srv/media` und das NAS (`/mnt/pve/Medien`) nur lesbar
-   unter `/srv/media/nas`, kein Podcast-Ordner. Danach richtet `setup-env.sh` im Container Docker
-   mit den Plugins für Compose und Buildx, `curl`, `ca-certificates` und den Ordner
+   Datenplatte von CT 190 nur lesbar unter `/srv/media`, kein Podcast-Ordner. Grafikeinheit und NAS
+   übernehmen sie **wie CT 190**: die Zeilen `dev0` und `dev1` aus `pct config 190`, wie sie dort
+   stehen, und die Quelle von dessen `mp1` (heute `/mnt/pve/Medien`) nur lesbar unter
+   `/srv/media/nas`. Hat CT 190 keine solche Zeile, bekommt der neue Container keine und das Skript
+   sagt es; `--gpu` oder `--nas <pfad>` gehen dann vor. Danach richtet `setup-env.sh` im Container
+   Docker mit den Plugins für Compose und Buildx, `curl`, `ca-certificates` und den Ordner
    `/opt/slouchcat/deploy` ein, sonst nichts. Ein Schalter nach der Vorgabe geht ihr vor
    (`--preset dev --memory 12288`).
 
@@ -119,12 +138,16 @@ Terminal-Panel frei (Konzept 29, Stufe 2).
    - Die Platte von CT 190 hängt als **Bind-Mount ihres Host-Pfads** (`pvesm path
      local-zfs:subvol-190-disk-1`, also `/rpool/data/subvol-190-disk-1`) im Ziel, nicht als Volume
      `local-zfs:subvol-190-disk-1`. Ein Bind-Mount gehört nicht zum Container: `pct destroy 191`
-     löscht ihn nicht, und die Sicherung nimmt ihn nicht mit.
-   - `mp0` kommt mit `pct create`, `mp1` (das NAS darunter) danach mit `pct set`, und das Skript
-     startet den Container neu, weil ein Bind-Mount unterhalb von `mp0` nicht im laufenden Betrieb
-     eingehängt wird. Danach prüft es mit `findmnt`, dass beide nur lesbar sind.
-   - Nummern: ohne `--force-vmid` nimmt es nur 191 und 192; 190 verweigert es immer. Einen
-     Vorgabenamen gibt es nicht mehr (Entscheid F-5): ohne `--hostname` und ohne Vorgabe bricht es ab.
+     löscht ihn nicht, und die Sicherung nimmt ihn nicht mit. `--media-from` verlangt `--setup env`:
+     die Medien eines anderen Containers sind nur lesbar, `setup-nas.sh` scheiterte darauf.
+   - `mp0` und `mp1` kommen beide mit `pct create`: Der Ordner `nas` liegt auf der Platte von CT 190
+     schon, und Proxmox hängt die Einhängepunkte in der Reihenfolge ihrer Nummern ein. Nach dem
+     Start prüft das Skript mit `findmnt`, dass beide nur lesbar sind. (Nur auf einer neuen
+     Datenplatte, beim schwachen NAS, muss der Ordner erst angelegt werden; dort folgt `mp1` mit
+     `pct set` und einem Neustart.)
+   - Nummern: ohne `--force-vmid` nimmt es nur 191 und 192; 190 verweigert es immer, auch als
+     `0190`. Einen Vorgabenamen gibt es nicht mehr (Entscheid F-5): ohne `--hostname` und ohne
+     Vorgabe bricht es ab.
 
 3. **Namen im Router.** Feste Adresse (DHCP-Zuordnung) und fester Name `slouchcat-test` bzw.
    `slouchcat-dev` im DNS der OPNsense (Unbound). Erst anlegen, dann abfragen: Unbound merkt sich
@@ -147,80 +170,138 @@ Terminal-Panel frei (Konzept 29, Stufe 2).
    höchstens ein Port sein, nichts sonst. `SLOUCHCAT_PUBLIC_URL` aus der Umgebung geht der
    gespeicherten Einstellung vor; so nennt keine Seite von test die Adresse von produktiv.
 
-5. **Erstes Auffrischen mit `--target-version`.** Produktiv läuft heute 1.44.1, und erst 1.45.0
-   kennt den Testbetrieb. `refresh.sh` bricht darum ohne Schalter ab, bevor es etwas kopiert. Bis
-   Marco produktiv mit der Update-Funktion auf 1.45.0 oder später hebt, lautet der Aufruf:
+   Der Container darf dabei laufen. Damit root im Container `/opt` oder den Ordner `deploy` nicht
+   zwischen Prüfung und Schreiben gegen einen Link nach produktiv tauschen kann, folgt das Schreiben
+   keinem Link: `python3` öffnet jeden Ordner des Pfads mit `O_NOFOLLOW` und legt die Datei im
+   zuletzt geöffneten an (`openat`, `renameat`). Ein Link irgendwo auf dem Weg wird abgelehnt, und
+   nichts wird geschrieben.
+
+5. **Erstes Auffrischen mit `--target-version`.** Erst 1.45.0 kennt den Testbetrieb. Solange
+   produktiv unter 1.45.0 steht, bricht `refresh.sh` ohne Schalter ab, bevor es etwas kopiert, und
+   der Aufruf lautet (zum Weg, der eine abgerissene Verbindung übersteht, siehe «Auffrischen»):
 
    ```bash
    ssh root@192.168.1.102 'bash -s -- test --target-version 1.45.0' < scripts/env/refresh.sh
    ssh root@192.168.1.102 'bash -s -- dev --target-version 1.45.0' < scripts/env/refresh.sh
    ```
 
-   Dann setzt das Skript nach dem Kopieren `SLOUCHCAT_VERSION` und `SLOUCHCAT_UPDATER_VERSION` in
-   der `.env` **des Ziels** auf 1.45.0, nie in der Quelle. Eine Zielversion unter der von produktiv
-   lehnt es ab: ein älterer Server auf einer neueren Datenbank. Steht produktiv auf 1.45.0 oder
-   später, entfällt der Schalter; die Kopie läuft dann mit der Version von produktiv. Die Ausgabe
-   sagt in Schritt 2, welcher Fall gilt.
+   Dann setzt das Skript `SLOUCHCAT_VERSION` und `SLOUCHCAT_UPDATER_VERSION` in der `.env`
+   **des Ziels** auf 1.45.0, nie in der Quelle. Eine Zielversion unter der von produktiv lehnt es
+   ab: ein älterer Server auf einer neueren Datenbank. Steht produktiv auf 1.45.0 oder später,
+   entfällt der Schalter; die Kopie läuft dann mit der Version von produktiv. Die Ausgabe sagt in
+   Schritt 2, welcher Fall gilt.
 
 6. **Sicherung.** Siehe «Sicherung: CT 191 und CT 192 ausnehmen» unten.
 
 ## Auffrischen
 
 ```bash
-ssh root@192.168.1.102 'bash -s -- test' < scripts/env/refresh.sh            # oder dev
 ssh root@192.168.1.102 'bash -s -- test --dry-run' < scripts/env/refresh.sh  # nur prüfen
+ssh root@192.168.1.102 'bash -s -- test' < scripts/env/refresh.sh            # oder dev
 ```
 
 Das Skript ist eine Datei, die nichts nachliest; so lässt es sich über `ssh … bash -s` vom
-Entwicklungsrechner aus starten. Es läuft nie zweimal gleichzeitig (Sperre `/run/slouchcat-refresh.lock`).
+Entwicklungsrechner aus starten. `--help` zeigt die Schalter. Es läuft nie zweimal gleichzeitig:
+test und dev teilen die eine Sperre `/run/slouchcat-refresh.lock`, ein Auffrischen von dev wartet
+also nicht, sondern bricht ab, solange test aufgefrischt wird, und umgekehrt.
+
+**Gegen eine abgerissene Verbindung** läuft das Auffrischen am besten als eigene Einheit auf dem
+Host; dann endet es auch, wenn die ssh-Verbindung oder der Entwicklungsrechner wegfällt. Die
+Ausgabe steht im Journal (sie enthält nichts Geheimes):
+
+```bash
+ssh root@192.168.1.102 'cat >/root/slouchcat-refresh.sh' < scripts/env/refresh.sh
+ssh root@192.168.1.102 'systemd-run --unit=slouchcat-refresh --collect bash /root/slouchcat-refresh.sh test'
+ssh root@192.168.1.102 'journalctl -u slouchcat-refresh -f -o cat'   # mitlesen; Ctrl-C beendet nur das Lesen
+```
+
+Reisst die Verbindung beim Weg über `bash -s` ab, ist das kein Schaden mehr: Das Skript ignoriert
+`SIGPIPE`, keine Ausgabe ist für den Fortgang nötig, und es läuft zu Ende oder räumt beim Abbruch
+auf (Stack des Ziels aus, Schnappschuss gelöscht, Ziel-Container wieder gestartet, die Riegel
+bleiben). Wie weit es kam, zeigt dann nur `pct exec <id> -- curl -fsS
+http://127.0.0.1:8096/api/v1/healthz`; im Zweifel einfach noch einmal laufen lassen.
+
 Die Schritte tragen die Nummern aus Abschnitt 10.2 des Papiers:
 
 1. **Quelle:** CT 190 nutzt `subvol-190-disk-0` als Wurzelplatte und die übliche Zuordnung der
    Benutzernummern; produktiv antwortet auf `healthz` (`pct exec 190 -- curl …`) mit einer Version
-   `X.Y.Z`, und die `.env` nennt dieselbe; `updater/state.json` nennt keine laufende Installation
-   (`checking`, `backing_up`, `pulling`, `verifying`, `restarting`, `waiting`, auch kein
-   Zurücknehmen) und `updater/server.json` derselben Version hat `migratedAt`, es läuft also keine
-   Migration. Nennt die `.env` von produktiv einen Kanal ausser leer oder `stable`, warnt es (Risiko
-   R-7) und macht weiter.
+   `X.Y.Z` (ohne führende Nullen), und die `.env` nennt dieselbe; `updater/state.json` nennt keine
+   laufende Installation (`checking`, `backing_up`, `pulling`, `verifying`, `restarting`,
+   `waiting`, auch kein Zurücknehmen) und `updater/server.json` derselben Version hat
+   `migratedAt`, es läuft also keine Migration. Die `.env` von produktiv muss aus Zeilen
+   `NAME=wert` bestehen: Windows-Zeilenenden und Zeilen mit `export` lehnt das Skript mit genau
+   dieser Begründung ab; ein Kommentar nach einem Wert in Anführungszeichen (`NAME="wert" # …`) ist
+   in Ordnung. Nennt die `.env` einen Kanal ausser leer oder `stable`, warnt es (Risiko R-7) und
+   macht weiter.
 2. **Ziel:** Container läuft, Docker antwortet, Riegel (a), die Compose-Dateien aus `COMPOSE_FILE`
-   von produktiv sind Namen `compose*.yaml` ohne Pfad, der Podcast-Ordner (`PODCAST_DIR`) liegt
-   unter `MEDIA_DIR` und `PODCAST_TARGET` ist derselbe Pfad unter `/media`, das Ziel sieht ihn dort;
-   genug Platz (Grösse von `config/` und dem kopierten Teil von `cache/` plus 5 GiB Rand, gegen freien
-   Platz plus die alte Kopie); die Versionsregel von oben. Für test muss produktiv den Begleiter
-   nutzen.
-3. Stack im Ziel anhalten (`docker compose down`; ein Ziel ohne Stack ist in Ordnung) und prüfen,
-   dass kein Container des Projekts `slouchcat` mehr läuft.
+   von produktiv sind Namen `compose*.yaml` ohne Pfad und keine Sicherung des Updaters (`*bak*`),
+   der Podcast-Ordner (`PODCAST_DIR`) liegt unter `MEDIA_DIR` und `PODCAST_TARGET` ist derselbe
+   Pfad unter `/media`, das Ziel sieht ihn dort; genug Platz (Grösse von `config/` und dem
+   kopierten Teil von `cache/` plus 5 GiB Rand, gegen freien Platz plus die alte Kopie); die
+   Versionsregel von oben. Für test muss produktiv den Begleiter nutzen. Dazu die erste
+   **Wegprüfung** (siehe unten).
+3. Stack im Ziel anhalten (`docker compose down`; ein Ziel ohne Stack ist in Ordnung), prüfen, dass
+   **gar kein** Container mehr läuft (sonst nennt das Skript ihn und bricht ab), dann den
+   **Ziel-Container selbst anhalten** (`pct shutdown`, sonst `pct stop`). Bis Schritt 7 läuft darin
+   nichts, das an den Dateien drehen könnte.
 4. ZFS-Schnappschuss `rpool/data/subvol-190-disk-0@slouchcat-refresh-<ziel>-<UTC-Zeit>`. Das Skript
    vergleicht danach `.env` und Updater-Dateien im Schnappschuss mit dem Geprüften: Hat produktiv
    dazwischen etwas geändert, bricht es ab. Der Schnappschuss wird auf jedem Weg hinaus wieder
    gelöscht (auch bei Abbruch und Fehler); lässt er sich nicht löschen, nennt das Skript den Befehl
    dafür.
-5. `rsync -a --delete --numeric-ids` aus dem Schnappschuss in den Host-Pfad des Ziels
-   (`/rpool/data/subvol-<id>-disk-0/opt/slouchcat/deploy`): `config/` ohne `restore/`, `cache/`
-   ohne `transcode`, `trickplay-session` und `radio` (`cache/downloads` kommt mit), `.env` und die
-   Compose-Dateien aus `COMPOSE_FILE` von produktiv. `--delete` gilt nur in `config/` und `cache/`.
-6. In der kopierten `.env`: `COMPOSE_FILE` ist die Liste von produktiv ohne `compose.podcasts.yaml`,
-   für dev auch ohne `compose.updater.yaml`, mit `compose.env.yaml` zuletzt; die Zielversion, wenn
-   `--target-version` gegeben ist. Die `.env` wird zeilenweise geändert, Eigentümer und Modus
-   bleiben, ausgegeben wird nur `COMPOSE_FILE` und die Version. Dann Riegel (b). Für test legt das
-   Skript ein leeres `updater/` an (Modus 0700); der Begleiter dort legt seinen Zustand neu an.
-7. Schnappschuss löschen.
-8. Riegel (c).
+5. **Zuerst die Marke** `config/sandbox-required` (Riegel b; `config/` wird dafür nötigenfalls mit
+   dem Eigentümer von `config/` in produktiv angelegt, also Benutzer 1000 des Containers), dann
+   `rsync -a --delete --delete-excluded --numeric-ids` aus dem Schnappschuss in den Host-Pfad des
+   Ziels (`/rpool/data/subvol-<id>-disk-0/opt/slouchcat/deploy`): `config/` ohne `restore/` (die
+   Marke schützt ein Filter), `cache/` ohne `transcode`, `trickplay-session` und `radio`
+   (`cache/downloads` kommt mit). `--delete` gilt nur in `config/` und `cache/`, und
+   `--delete-excluded` räumt dort auch die ausgenommenen Ordner einer früheren Kopie weg. Die
+   `.env` von produktiv kommt nur unter dem Namen `.env.refresh-incoming` an.
+6. In `.env.refresh-incoming`: `COMPOSE_FILE` ist die Liste von produktiv ohne
+   `compose.podcasts.yaml`, für dev auch ohne `compose.updater.yaml`, mit `compose.env.yaml`
+   zuletzt; die Zielversion, wenn `--target-version` gegeben ist; `COMPOSE_PROFILES` (das Profil
+   `https` startete Caddy und fragte Zertifikate für die Domäne von produktiv an) und
+   `COMPOSE_PROJECT_NAME` fallen weg, die Ausgabe sagt es; das Projekt heisst immer wie in
+   `compose.yaml`. Geändert wird zeilenweise, Eigentümer und Modus bleiben, ausgegeben wird nur
+   `COMPOSE_FILE` und die Version. Dann `updater/` des Ziels leeren (für test bleibt der Ordner,
+   Modus 0700, ohne `state.json`, `server.json`, `self-update.json` und Token: der Begleiter dort
+   legt seinen Zustand neu an, statt beim Start eine alte Phase wiederherzustellen; auf dev wird ein
+   vorhandenes `updater/` ebenso geleert), die eigenen `.env.bak-*` und `compose*.yaml.bak-*` des
+   Ziels löschen, dann ersetzt `.env.refresh-incoming` in einem Schritt (`mv`) die `.env`, und erst
+   danach kommen die Compose-Dateien aus `COMPOSE_FILE`.
+7. Schnappschuss löschen, Ziel-Container starten, auf Docker warten, prüfen, dass kein Container von
+   selbst angelaufen ist.
+8. Riegel (c), dazu der Projektname `slouchcat`.
 9. `docker compose up -d` (zieht die Images), dann bis zu 10 Minuten auf `healthz` warten: Ein
-   erster Start mit 3 GB Datenbank und Migrationen kann Minuten brauchen.
+   erster Start mit 3 GB Datenbank und Migrationen kann Minuten brauchen. Scheitert `up`, zeigt
+   das Skript die Meldungen von Compose nicht (sie können Werte aus der `.env` enthalten), sondern
+   nennt den Befehl, der sie im Ziel zeigt, ohne etwas zu starten (`docker compose up --no-start`).
 10. Nachprüfung: Version, `sandbox: true`, Name.
 
 Am Ende steht eine Zusammenfassung: Version der Quelle und des Ziels, die drei Riegel mit dem
 Gesehenen, die Antwort von `healthz`, die kopierten Grössen und die Dauer.
 
+**Wegprüfung.** Root im Ziel (auf test über den Docker-Socket des Begleiters erreichbar) könnte
+`/opt/slouchcat/deploy/config` oder `/opt` durch einen Link nach `/rpool/data/subvol-190-disk-0/…`
+ersetzen; root auf dem Host folgte ihm, und `rsync --delete` schriebe in produktiv. Darum prüft
+das Skript in Schritt 2 und dann **unmittelbar vor jedem Schreiben**, dass jeder Pfad, in den es
+schreibt (der Ordner `deploy`, `config`, `cache`, `updater`, der Ordner der Marke), mit
+`realpath -e` auf sich selbst unter der Wurzelplatte des Ziels zeigt, also kein Teil davon ein
+Link ist. Weil der Container dabei angehalten ist, kann drinnen nichts zwischen Prüfung und
+Schreiben tauschen. `rsync -a` folgt Links im Ziel ohnehin nicht (kein `-K`, kein
+`--keep-dirlinks`), es ersetzt sie; massgeblich ist der Zielpfad selbst, und den prüft das
+Skript. Findet es einen Link, schreibt es nichts, nennt ihn und den Befehl `namei -l <pfad>` zum
+Nachsehen.
+
 - `--dry-run` macht die Prüfungen der Schritte 1 und 2 und zeigt, was 3 bis 10 täten; es ändert
   nichts, auch keinen Schnappschuss.
-- `--no-start` macht die Schritte 1 bis 8 und hält dann an; der Stack des Ziels bleibt aus.
-  `dev-deploy.sh` braucht das.
+- `--no-start` macht die Schritte 1 bis 8 und hält dann an; der Stack des Ziels bleibt aus, der
+  Container läuft. `dev-deploy.sh` braucht das.
 - **Nicht kopiert** werden `updater/` (Token, Zustand), die drei Cache-Ordner, `config/restore/`
   (eine dort bereitgelegte Wiederherstellung liefe sonst im Ziel an), `compose.env.yaml`, die
-  `.env.bak-*` und alles übrige im Ordner `deploy/`. `compose.ct.yaml` von CT 190 (setzt `build`
-  zurück und das Textformat des Logs) kommt als Teil von `COMPOSE_FILE` unverändert mit.
+  `.env.bak-*` und `compose*.yaml.bak-*` und alles übrige im Ordner `deploy/` (etwa
+  `design-alt.sh`). `compose.ct.yaml` von CT 190 (setzt `build` zurück und das Textformat des
+  Logs) kommt als Teil von `COMPOSE_FILE` unverändert mit.
 - Produktiv läuft während des Auffrischens weiter und wird nur gelesen: kein Schreiben in CT 190,
   kein `docker` dort, keine Änderung der `.env`, kein Neustart; auf dem Host nur der eine
   Schnappschuss mit dem eigenen Namen, nie ein Rollback.
@@ -231,9 +312,12 @@ Gesehenen, die Antwort von `healthz`, die kopierten Grössen und die Dauer.
 scripts/env/dev-deploy.sh <zweig oder commit> [--replace] [--keep-data] [--target-version X.Y.Z] [--dry-run]
 ```
 
-Läuft auf dem Entwicklungsrechner in einem Checkout (braucht git, Go und `task testdata:media`) und
-spricht per ssh mit dem Host (`SLOUCHCAT_PVE_HOST`, Vorgabe `root@192.168.1.102`) und mit dev
-(`SLOUCHCAT_DEV_CT`, Vorgabe `root@slouchcat-dev`; eine Adresse geht auch). Ablauf:
+Läuft auf dem Entwicklungsrechner in einem Checkout (braucht git, jq, Go und `task
+testdata:media`) und spricht per ssh **nur mit dem Host** (`SLOUCHCAT_PVE_HOST`, Vorgabe
+`root@192.168.1.102`). Jeder Befehl für dev läuft dort als `pct exec 192 -- …`, an die Nummer
+gebunden, auch das Archiv für den Bau geht diesen Weg. Eine eigene Adresse von dev gibt es nicht
+mehr (früher `SLOUCHCAT_DEV_CT`): Ein Tippfehler oder ein veralteter Name, der auf produktiv
+zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschrieben. Ablauf:
 
 1. **Auflösen:** Zweig oder Commit zu einem Commit. Das Image heisst
    `ghcr.io/slouchcat/slouchcat:<zweig-kurzform>-<kurzer sha>` (für einen blossen Commit
@@ -241,24 +325,44 @@ spricht per ssh mit dem Host (`SLOUCHCAT_PVE_HOST`, Vorgabe `root@192.168.1.102`
    Version, darum führt die Verwaltung es als Entwicklungsstand und bietet kein «Installieren» an
    (`isRelease` in `server/internal/admin/update.go`). `git describe` wird nicht benutzt; ein Zweig,
    dessen Name wie eine Version beginnt, bekommt die Vorsilbe `b-`.
-2. **Wächter 1 und 2 für genau diesen Commit:** `git archive` in einen leeren Ordner, dort im
+2. **Dev und Belegung**, vor allem Teuren und vor der ersten Änderung: Über den Host liest das
+   Skript `compose.env.yaml` von CT 192; nennt sie nicht `SLOUCHCAT_INSTANCE_NAME: "Dev"` und
+   `SLOUCHCAT_SANDBOX: "on"` oder nennt sie einen Kanal, bricht es ab, ohne etwas zu ändern. Dann
+   die Belegung `/opt/slouchcat/deploy/dev-occupancy.json` (Zustand, Zweig, Commit, Image, seit,
+   wer; wer aus `SLOUCHCAT_DEV_WHO` oder `git config user.name`):
+   - `running` mit einem anderen Zweig verlangt `--replace`;
+   - `pending` (ein anderer Lauf ist dran oder ist gestorben) verlangt `--replace`;
+   - `stopped` (ein früherer Lauf ist gescheitert, dev steht still) nimmt jeden Zweig;
+   - `--keep-data` nur, wenn derselbe Zweig `running` ist.
+
+   Danach **belegt** das Skript dev mit `pending`. Gelesen und geschrieben wird unter einer Sperre
+   in dev (`flock` auf `dev-occupancy.json.lock`, nur für die Dauer des einen Befehls, kein Prozess
+   bleibt stehen) und nur, wenn die Datei noch das Gelesene enthält. Zwei Sitzungen können dev so
+   nicht beide nehmen; die zweite erfährt, dass sich die Belegung geändert hat.
+3. **Wächter 1 und 2 für genau diesen Commit:** `git archive` in einen leeren Ordner, dort im
    `server/` `go test ./... -run '^TestSandbox' -count=1`. Beim Bau geprüft: Ausser dem Commit
    braucht der Lauf nur die erzeugten Testmedien (`testdata/media`, nicht in git); das Skript legt
    einen Link auf `testdata/media` des Checkouts (oder des Haupt-Checkouts) in den Export. Das
    eingebettete Web-Build braucht nichts, `server/internal/webassets/dist/.gitkeep` ist im Commit.
    Ohne die Medien scheitern vier Tests in `internal/library`. Rot, oder fehlen
    `TestSandboxHasATestPerRow` und `TestSandboxCoversEveryOutwardSite` (ein Zweig vor Stufe 1):
-   nichts wird gebaut oder eingespielt. Das Protokoll liegt in `$TMPDIR/slouchcat-dev-deploy-<tag>.log`.
-3. **Belegung:** dev zeigt einen Zweig auf einmal. `/opt/slouchcat/deploy/dev-occupancy.json`
-   (Zweig, Commit, Image, seit, wer; wer aus `SLOUCHCAT_DEV_WHO` oder `git config user.name`) wird
-   angezeigt; ein anderer Zweig verlangt `--replace`.
+   nichts wird gebaut oder eingespielt. Das Protokoll liegt in einer Datei von `mktemp`
+   (`$TMPDIR/slouchcat-dev-deploy-<tag>.XXXXXX.log`); sie bleibt nur, wenn die Wächter rot waren.
 4. **Bauen auf dev** aus `git archive` (`/root/build-<tag>`, danach gelöscht).
 5. **Daten:** `refresh.sh dev --no-start` über den Host, jedes Mal, ausser derselbe Zweig bleibt und
    der Aufruf nennt `--keep-data` (dann hält das Skript nur den Stack an). Solange produktiv vor
    1.45.0 steht, braucht es `--target-version 1.45.0`, das an `refresh.sh` weitergeht.
-6. `SLOUCHCAT_VERSION=<tag>` in der `.env` von dev, dann Riegel (b) und (c) mit dem Image des Zweigs.
+   Gesendet wird das `refresh.sh` **des Checkouts**, nicht das des eingespielten Commits, und das
+   mit Absicht: Das Auffrischen ist Infrastruktur, der Commit ist die Fracht. Die Wächter dagegen
+   kommen aus dem eingespielten Commit selbst; die eigene Prüfung des Skripts, dass beide
+   Wächtertests liefen und grün waren, ist das Tor.
+6. `SLOUCHCAT_VERSION=<tag>` in der `.env` von dev, dann Riegel (b) und (c) mit dem Image des
+   Zweigs. Weil mit `--keep-data` kein Auffrischen läuft, ist das die einzige Prüfung; sie verlangt
+   darum dasselbe wie Riegel (c) von `refresh.sh`: Testbetrieb an, Name «Dev», das Image, kein
+   Begleiter, **kein Update-Kanal**, `/media` nur lesbar und **nichts weiter darunter**, Projekt
+   `slouchcat`.
 7. Start und `healthz`: Version gleich dem Tag, `sandbox: true`, Name «Dev»; sonst wieder anhalten.
-8. Belegung schreiben.
+8. Belegung `running` schreiben.
 9. Ältere Zweig-Images von uns entfernen (Images mit Version `X.Y.Z` und das laufende bleiben).
 
 **Reihenfolge, entschieden beim Bau:** Gebaut wird vor dem Auffrischen, damit ein Fehler im Bau
@@ -269,6 +373,37 @@ Auch ein Start von Hand in dieser Lücke liefe im Testbetrieb.
 
 Der Stack auf dem Entwicklungsrechner (Port 8096) bleibt die schnellste Schleife. Dev ist für das,
 was er nicht kann: echte Daten, NAS, Grafikeinheit und Marco am Handy.
+
+## Wenn etwas schiefgeht: Abbruch und Wiederaufnahme
+
+Jedes Skript sagt bei einem Abbruch in einer Zeile `FAIL`, was es gesehen hat und was zu tun ist;
+bricht ein Befehl unerwartet ab, nennt es die Zeile und den Befehl (ohne dessen Argumente).
+
+- **`refresh.sh`** hinterlässt nach einem Fehler, einem Ctrl-C oder einer abgerissenen Verbindung:
+  den Stack des Ziels aus, den Ziel-Container wieder gestartet, keinen Schnappschuss von uns (sonst
+  steht der Befehl `zfs destroy …` in der Ausgabe), keine `.env.refresh-incoming` und keine
+  temporären Dateien. Die Marke liegt in `config/`, sobald Schritt 5 begonnen hat, und die `.env`
+  des Ziels ist entweder die alte (aus dem letzten Auffrischen, mit Testbetrieb) oder die neue,
+  fertig umgeschriebene, nie die rohe von produktiv. `config/` und `cache/` können halb kopiert
+  sein. Ein zweites Ctrl-C während des Aufräumens bricht das Aufräumen nicht ab. **Abhilfe:
+  einfach noch einmal laufen lassen**; es beginnt jedes Mal bei Schritt 1. Ist der Host
+  abgestürzt, startet `onboot` den Container wieder; läuft er nicht, sagt Schritt 2 das mit dem
+  Befehl `pct start <id>`.
+- **`dev-deploy.sh`** gibt die Belegung zurück, wie sie war, wenn es vor Schritt 5 scheitert
+  (Wächter rot, Bau gescheitert): dev wurde nicht berührt. Scheitert es ab Schritt 5, steht der
+  Stack von dev still, und die Belegung sagt `stopped` mit dem Grund (`reason`); der nächste Lauf
+  braucht dafür kein `--replace`. Reisst die eigene ssh-Verbindung ab, während das Auffrischen
+  läuft, läuft `refresh.sh` auf dem Host zu Ende oder räumt auf wie oben; dev steht dann still,
+  mit den Riegeln an ihrem Platz, und die Belegung sagt `pending`. Der zweite Lauf mit `--replace`
+  repariert das; meldet er «another refresh runs», läuft das erste Auffrischen noch: warten, dann
+  wieder.
+- **`create-container.sh`**: Scheitert es nach `pct create` (keine Adresse, eine Einhängung nicht
+  nur lesbar), besteht der Container und läuft, aber ohne Einrichtung. Die Meldung nennt den Weg:
+  ansehen (`pct exec <id> -- ip addr`) oder entfernen (`pct stop <id>; pct destroy <id>`) und neu
+  anlegen. Ist eine Einhängung schreibbar, den Container zuerst anhalten.
+- **`setup-target.sh`** schreibt die Datei ganz oder gar nicht; noch einmal laufen lassen genügt.
+- **test und dev teilen eine Sperre** für das Auffrischen. Ein zweites Auffrischen, auch für das
+  andere Ziel, bricht sofort ab und sagt es.
 
 ## Sicherung: CT 191 und CT 192 ausnehmen
 
@@ -312,7 +447,8 @@ er drinnen noch wie vorher. Danach den Namen im DNS des Routers nachziehen und p
   - Zweig-Images (`docker images ghcr.io/slouchcat/slouchcat`, alles ausser Versionen `X.Y.Z`),
   - die Bauordner `/root/build-*`,
   - `design-alt.sh` und `design-neu.sh`,
-  - alte `.env.bak-*` in `/opt/slouchcat/deploy`.
+  - alte `.env.bak-*` in `/opt/slouchcat/deploy`,
+  - das Image `slouchcat:m10` der Messungen für 1.0 (rund 0,5 GB, `docker rmi slouchcat:m10`).
   - `SLOUCHCAT_BROWSE_ROOTS=/` bleibt (Marcos Wunsch vom 25. Oktober 2026).
 - **Umbenennen** von CT 190 (Abschnitt oben).
 - **Namen im Router** für `slouchcat-test`, `slouchcat-dev` und `slouchcat-prod`, falls sie nicht
@@ -323,25 +459,53 @@ er drinnen noch wie vorher. Danach den Namen im DNS des Routers nachziehen und p
 ## Vor dem ersten echten Lauf zu prüfen
 
 Die Skripte sind nur gegen Attrappen geprüft (`scripts/env/*.test.sh`,
-`scripts/proxmox/create-container.test.sh`, in `task ci:workflows`). Am echten Host erst zu belegen
-(Abschnitt 18 des Papiers): ob `pct create` den Bind-Mount von `subvol-190-disk-1` nur lesbar
-annimmt und der NAS-Ordner darunter sichtbar bleibt (Punkt 2), ob beide neuen Container dieselbe
-Zuordnung der Benutzernummern haben (Punkt 3), dass `compose.ct.yaml` für test und dev unverändert
-gilt (Punkt 4), wann Jobs der Kopie wieder anlaufen (Punkt 7), wie lange das erste und die folgenden
-Auffrischen dauern (Punkt 8) und die Last auf dem NAS mit drei Instanzen (Punkt 10). Jedes Skript
-hat dafür einen Probelauf (`--dry-run`).
+`scripts/proxmox/create-container.test.sh`, in `task ci:workflows`, dazu `shellcheck -x`). Am
+echten Host erst zu belegen (Abschnitt 18 des Papiers): ob `pct create` den Bind-Mount von
+`subvol-190-disk-1` nur lesbar annimmt und der NAS-Ordner darunter sichtbar bleibt (Punkt 2), ob
+beide neuen Container dieselbe Zuordnung der Benutzernummern haben (Punkt 3), dass
+`compose.ct.yaml` für test und dev unverändert gilt (Punkt 4), wann Jobs der Kopie wieder anlaufen
+(Punkt 7), wie lange das erste und die folgenden Auffrischen dauern (Punkt 8) und die Last auf dem
+NAS mit drei Instanzen (Punkt 10). Jedes Skript hat dafür einen Probelauf (`--dry-run`).
+
+Wo die Attrappen von den echten Programmen abweichen können, ist am echten Host nachzusehen:
+
+1. **`docker compose config --format json`**: Die Attrappe ist aus den Erwartungen der Skripte
+   gebaut (Befund M-3). Zu prüfen: oberstes Feld `name`, `services.<dienst>.environment` als
+   Objekt (nicht als Liste), `volumes[].target` und `volumes[].read_only` für die Medien.
+2. **`pct shutdown <id> --timeout 120`, `pct stop`, `pct start`** und die Ausgabe von `pct status`
+   (`status: stopped`, `status: running`); dass Docker im Ziel nach `pct start` innerhalb von
+   120 s antwortet und kein Container von selbst anläuft (nach `down` sind sie entfernt).
+3. **Die Wurzelplatte bleibt auf dem Host eingehängt**, während der Container steht
+   (`/rpool/data/subvol-191-disk-0`); und `realpath -e` dieses Pfads ist der Pfad selbst (kein Link
+   in `/rpool/data`).
+4. **`pct exec 192 -- …` über ssh**: dass die Quotierung mit `printf %q` die Login-Shell von root
+   auf dem Host (bash) und die Argumente von `pct exec` unverändert übersteht, dass `pct exec` die
+   Standardeingabe durchreicht (das Archiv für `tar -x` beim Bau) und dass ein `pct exec` auf einen
+   angehaltenen Container mit einem Fehler endet.
+5. **`flock` und `mktemp` in dev** (util-linux und coreutils von Debian 13 standard).
+6. **`pct create` mit `mp0` und `mp1` zugleich:** beide nur lesbar, `mp1` unter `mp0` eingehängt.
+   Und dass die Zeilen `dev0`, `dev1` und `mp1` von `pct config 190` so aussehen, wie das Skript
+   sie liest (`dev0: /dev/dri/renderD128,gid=993,mode=0660`, `mp1: /mnt/pve/Medien,mp=/srv/media/nas,…`).
+7. **`systemd-run --unit=slouchcat-refresh --collect`** und `journalctl -u slouchcat-refresh`.
+8. **Der Eigentümer von `config/` in produktiv** (erwartet 101000:101000, Benutzer 1000 des
+   Containers): Mit ihm legt `refresh.sh` die Marke, ein fehlendes `config/` und `updater/` an.
+9. **Das Lesen der `.env`:** dass Compose einen Kommentar nach einem Wert so liest wie `env_get`
+   (`NAME="wert" # …` und `NAME=wert # …`).
+10. **`healthz` der Kopie** mit den Feldern `version`, `sandbox` und `instanceName` (aus Stufe 1).
 
 ## Schwaches NAS zum Messen
 
 Entscheidungsprotokoll Frage 2: Statt eines Intel-N100-Mini-PCs diente ein absichtlich knapper
 Container als Muster-NAS, bis Konzept 29 CT 190 der Betrieb wurde. Messungen für `docs/perf` laufen
 seither auf test (Entscheid F-8). Wer das schwache NAS wieder braucht, etwa für die SMB-Lastmessung,
-legt es mit einer freien Nummer neu an:
+legt es mit einer freien Nummer neu an (nicht 190 bis 193: 193 ist für den Design-Container
+`slouchcat-design` vorgesehen, `docs/dev/DESIGN-WERKZEUGE.md`), hier als Beispiel 195:
 
 ```bash
 # auf pve2, als root; die alten Werte: 2 Kerne, cpuunits 512, 4 GB, Swap 1 GB, Wurzel 16 GB, Daten 64 GB
-bash /root/slouchcat/scripts/proxmox/create-container.sh --vmid 193 --force-vmid --hostname slouchcat-nas-test \
-  --storage local-zfs --ssh-key /root/.ssh/<schlüssel>.pub [--nas /mnt/pve/Medien] [--gpu]
+pct status 195 || echo "195 ist frei"
+bash /root/slouchcat/scripts/proxmox/create-container.sh --vmid 195 --force-vmid --hostname slouchcat-nas-test \
+  --storage local-zfs --ssh-key /root/.ssh/authorized_keys [--nas /mnt/pve/Medien] [--gpu]
 ```
 
 Ohne Vorgabe richtet `setup-nas.sh` ein: Samba-Freigabe `media` auf `/srv/media` (Gäste lesen,
@@ -363,6 +527,11 @@ Ergebnis nach `docs/perf/M1a.md`, Abschnitt 1b. Grenzwert: Stat-Durchlauf < 15 s
 neuer Titel < 60 s. NFS ist auf dem echten NAS gemessen (48 s bis zur Sichtbarkeit,
 `docs/perf/M1a.md` 1a). Die Messungen für 1.0 (`docs/perf/M10.md`) liefen in einem eigenen
 Mess-Container auf CT 190, damals noch Testserver.
+
+Noch offen (aus der früheren Anleitung `TESTSERVER.md` übernommen):
+
+- `smbpasswd -a media` im Container (Marco, Passwort nur dort).
+- SMB-Lastmessung mit `watchbench` über CIFS (oben), Ergebnis nach `docs/perf/M1a.md` 1b.
 
 ## Grafikeinheit im Container
 

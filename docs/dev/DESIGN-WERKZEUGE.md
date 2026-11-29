@@ -299,7 +299,8 @@ Mockups: Bilder nur über die Helfer `poster(i)`, `backdrop(i)`, `pic()`).
 - **Ablage:** Bildsätze unter `~/.local/share/slouchcat-design/media/<satz>/`, ausserhalb jedes
   Arbeitsbaums, damit sie das Löschen eines Worktrees überleben. Vorhanden: `ct190-2026-11-19`
   (255 WebP, 9,4 MB: 110 Poster, 71 Hintergründe, 33 Porträts, 24 Folgenbilder, 9 Titel-Logos,
-  6 Sammlungen, 2 Senderlogos) aus dem Bildcache der Testinstanz CT 190.
+  6 Sammlungen, 2 Senderlogos) aus dem Bildcache von CT 190 (damals Testinstanz, seit Konzept 29
+  der produktive Server der Familie).
 - **Werkzeug:** `scripts/design-media.sh status`, `seed <ordner> <satz>` (Satz aus vorhandenen
   Bildern), `link <mockup-ordner> [<satz>]` (verlinkt als `img`).
 - **Nie in Git:** Neue Regel `docs/planning/mockups/**/img` in `.gitignore`. Die bisherigen Regeln
@@ -314,7 +315,7 @@ Mockups: Bilder nur über die Helfer `poster(i)`, `backdrop(i)`, `pic()`).
   committen, nie in ein öffentliches Artefakt oder einen PR-Text. Für alles, was öffentlich wird
   (Store-Fotos, Doku), gelten die vier offenen Blender-Filme aus `deploy/demo/` (CC BY, Nennung in
   `deploy/demo/README.md`).
-- **Keine Personendaten:** keine Profilbilder, Konto- oder Profilnamen der Testinstanz übernehmen;
+- **Keine Personendaten:** keine Profilbilder, Konto- oder Profilnamen von produktiv (CT 190) übernehmen;
   im Mockup erfundene Namen und Initialen.
 - **Grössen:** Die Cache-Bilder sind schon WebP in Zielbreite; für andere Grössen
   `magick in.webp -resize 400x out.webp`.

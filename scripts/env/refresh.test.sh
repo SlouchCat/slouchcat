@@ -2,6 +2,7 @@
 # Self-test of scripts/env/refresh.sh (task ci:workflows). Fakes for pct, zfs, rsync, flock, curl
 # and docker on PATH; a temporary tree stands for the host paths (SLOUCHCAT_ENV_TEST_ROOT). The
 # fakes record every command; rsync copies for real inside the tree. Nothing touches a real host.
+# Knobs: a file of that name in $FAKE_DIR turns a fake branch on (the list stands at each fake).
 # pass always succeeds, so `[ ... ] && pass || fail` is an if-then-else here.
 # shellcheck disable=SC2015
 set -euo pipefail
@@ -9,7 +10,8 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script=$here/refresh.sh
 setup_target=$here/setup-target.sh
-work=$(mktemp -d)
+# The path guard compares real paths: the tree must not lie below a symbolic link itself.
+work=$(realpath -e "$(mktemp -d)")
 trap 'rm -rf "$work"' EXIT
 failures=0
 REAL_RSYNC=$(command -v rsync) || { echo "refresh.test.sh: rsync is needed" >&2; exit 1; }
@@ -18,13 +20,24 @@ export REAL_RSYNC
 mkdir -p "$work/bin"
 
 # --- the fakes ----------------------------------------------------------------------------------
+# pct knobs: ct<id>.stopped (state), nodocker, nopodcast, down_noop (down leaves the stack up),
+# foreign_container (a container outside the project runs), up_fails, stop_fails, start_fails,
+# prod_health_fails, plant_on_stop (two lines: a link and its target, made while CT stops),
+# kill_reader_on_up (closes the output pipe of the run), config_jq (a jq filter over the answer
+# of docker compose config), health<id>.json (the target's answer).
 cat >"$work/bin/pct" <<'EOF'
 #!/usr/bin/env bash
-# pct config|status|exec, answered from $FAKE_DIR and the tree below $SLOUCHCAT_ENV_TEST_ROOT.
+# pct config|status|shutdown|stop|start|exec, answered from $FAKE_DIR and the tree below
+# $SLOUCHCAT_ENV_TEST_ROOT.
 set -euo pipefail
 printf 'pct %s\n' "$*" >>"$FAKE_LOG"
+knob() { [ -e "$FAKE_DIR/$1" ]; }
 deploy() { printf '%s/rpool/data/subvol-%s-disk-0/opt/slouchcat/deploy' "$SLOUCHCAT_ENV_TEST_ROOT" "$1"; }
-envval() { awk -v k="$2" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$1"; }
+# envval <file> <key>: the value as compose reads it (quotes and a trailing comment removed).
+envval() {
+  awk -v k="$2" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) }
+    END { if (v ~ /^"/) { v = substr(v, 2); sub(/".*$/, "", v) } else sub(/[ \t]+#.*$/, "", v); print v }' "$1"
+}
 # own <deploy> <service> <key>: the value in compose.env.yaml, "" when it has none.
 own() {
   [ -f "$1/compose.env.yaml" ] || { echo ""; return; }
@@ -34,25 +47,43 @@ own() {
 cmd=$1; shift
 case "$cmd" in
   config) cat "$FAKE_DIR/ct$1.conf" 2>/dev/null || { echo "CT $1 does not exist" >&2; exit 2; } ;;
-  status) if [ -e "$FAKE_DIR/ct$1.stopped" ]; then echo "status: stopped"; else echo "status: running"; fi ;;
+  status) if knob "ct$1.stopped"; then echo "status: stopped"; else echo "status: running"; fi ;;
+  shutdown|stop)
+    id=$1
+    [ "$id" != 190 ] || exit 99
+    ! knob stop_fails || exit 1
+    if knob plant_on_stop; then
+      { read -r link; read -r to; } <"$FAKE_DIR/plant_on_stop"
+      rm -rf "$link"; ln -s "$to" "$link"
+    fi
+    rm -f "$FAKE_DIR/stack$id.up"; touch "$FAKE_DIR/ct$id.stopped" ;;
+  start)
+    [ "$1" != 190 ] || exit 99
+    ! knob start_fails || exit 1
+    rm -f "$FAKE_DIR/ct$1.stopped" ;;
   exec)
     id=$1; shift; [ "$1" = -- ] && shift
     if [ "$id" = 190 ]; then
       [ "$*" = "curl -fsS --max-time 10 http://127.0.0.1:8096/api/v1/healthz" ] || { echo "fake pct: $* in production" >&2; exit 99; }
+      ! knob prod_health_fails || exit 7
       cat "$FAKE_DIR/health190.json"; exit 0
     fi
+    if knob "ct$id.stopped"; then echo "CT $id not running" >&2; exit 1; fi
     d=$(deploy "$id")
     case "$1" in
       docker)
         case "$2" in
-          version) [ ! -e "$FAKE_DIR/nodocker" ] || exit 1; echo 29.9.0 ;;
-          ps) if [ -e "$FAKE_DIR/stack$id.up" ] && [ -e "$FAKE_DIR/down_noop" ]; then echo 0123abcd; fi ;;
+          version) ! knob nodocker || exit 1; echo 29.9.0 ;;
+          ps)
+            if [ -e "$FAKE_DIR/stack$id.up" ]; then echo slouchcat; fi
+            # docker ps --filter label=com.docker.compose.project=slouchcat sees only the project.
+            if knob foreign_container && [[ "$*" != *label=com.docker.compose.project=slouchcat* ]]; then echo other-app; fi ;;
           *) exit 98 ;;
         esac ;;
-      test) [ ! -e "$FAKE_DIR/nopodcast" ] ;;
+      test) ! knob nopodcast ;;
       curl)
         [ -e "$FAKE_DIR/stack$id.up" ] || exit 7
-        [ ! -e "$FAKE_DIR/health_never" ] || exit 7
+        ! knob health_never || exit 7
         if [ -f "$FAKE_DIR/health$id.json" ]; then cat "$FAKE_DIR/health$id.json"; exit 0; fi
         jq -nc --arg v "$(envval "$d/.env" SLOUCHCAT_VERSION)" --arg s "$(own "$d" slouchcat SLOUCHCAT_SANDBOX)" \
           --arg n "$(own "$d" slouchcat SLOUCHCAT_INSTANCE_NAME)" \
@@ -61,17 +92,22 @@ case "$cmd" in
         # bash -c '<cd and docker compose>' _ <deploy> <compose args...>
         shift 4; [ "$1" = /opt/slouchcat/deploy ] || exit 97; shift
         case "$1" in
-          down) [ -e "$FAKE_DIR/down_noop" ] || rm -f "$FAKE_DIR/stack$id.up" ;;
-          up) [ ! -e "$FAKE_DIR/up_fails" ] || exit 1; touch "$FAKE_DIR/stack$id.up" ;;
+          down) knob down_noop || rm -f "$FAKE_DIR/stack$id.up" ;;
+          up)
+            ! knob up_fails || exit 1
+            touch "$FAKE_DIR/stack$id.up"
+            if knob kill_reader_on_up; then
+              pid=$(cat "$FAKE_DIR/reader.pid"); kill "$pid"
+              while [ -e "/proc/$pid" ] && [ "$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null)" != Z ]; do sleep 0.05; done
+            fi ;;
           config)
             files=$(envval "$d/.env" COMPOSE_FILE)
-            sandbox=$(own "$d" slouchcat SLOUCHCAT_SANDBOX)
-            [ ! -f "$FAKE_DIR/config_sandbox" ] || sandbox=$(cat "$FAKE_DIR/config_sandbox")
+            filter='.'; ! knob config_jq || filter=$(cat "$FAKE_DIR/config_jq")
             jq -n --arg v "$(envval "$d/.env" SLOUCHCAT_VERSION)" --arg uv "$(envval "$d/.env" SLOUCHCAT_UPDATER_VERSION)" \
-              --arg key "$(envval "$d/.env" SLOUCHCAT_TMDB_API_KEY)" --arg s "$sandbox" \
+              --arg key "$(envval "$d/.env" SLOUCHCAT_TMDB_API_KEY)" --arg s "$(own "$d" slouchcat SLOUCHCAT_SANDBOX)" \
               --arg n "$(own "$d" slouchcat SLOUCHCAT_INSTANCE_NAME)" --arg c "$(own "$d" slouchcat SLOUCHCAT_UPDATE_CHANNEL)" \
               --arg uc "$(own "$d" updater SLOUCHCAT_UPDATE_CHANNEL)" --arg files ":$files:" '
-              {services: ({slouchcat: {image: ("ghcr.io/slouchcat/slouchcat:" + $v),
+              {name: "slouchcat", services: ({slouchcat: {image: ("ghcr.io/slouchcat/slouchcat:" + $v),
                 environment: ({SLOUCHCAT_TMDB_API_KEY: $key, SLOUCHCAT_SANDBOX: $s, SLOUCHCAT_INSTANCE_NAME: $n}
                   + (if $c == "" then {} else {SLOUCHCAT_UPDATE_CHANNEL: $c} end)),
                 volumes: ([{type: "bind", source: "/srv/media", target: "/media", read_only: true}]
@@ -81,7 +117,7 @@ case "$cmd" in
               + (if ($files | contains(":compose.updater.yaml:")) then
                   {updater: {image: ("ghcr.io/slouchcat/slouchcat-updater:" + $uv),
                     environment: (if $uc == "" then {} else {SLOUCHCAT_UPDATE_CHANNEL: $uc} end)}}
-                else {} end))}' ;;
+                else {} end))}' | jq "$filter" ;;
           *) exit 96 ;;
         esac ;;
       *) echo "fake pct: unexpected command in CT $id: $*" >&2; exit 95 ;;
@@ -90,6 +126,8 @@ case "$cmd" in
 esac
 EOF
 
+# zfs knobs: drift (production changes at the snapshot), destroy_fails, snap_exists,
+# signal_on_destroy (an INT to the script once the snapshot is gone).
 cat >"$work/bin/zfs" <<'EOF'
 #!/usr/bin/env bash
 # zfs get|list|snapshot|destroy on the tree; a snapshot is a copy below <dataset>/.zfs/snapshot/.
@@ -105,7 +143,7 @@ case "$1" in
       available) cat "$FAKE_DIR/avail" 2>/dev/null || echo 107374182400 ;;
       *) exit 2 ;;
     esac ;;
-  list) full=${*: -1}; [ -d "$(mnt "${full%@*}")/.zfs/snapshot/${full#*@}" ] ;;
+  list) [ ! -e "$FAKE_DIR/snap_exists" ] || exit 0; full=${*: -1}; [ -d "$(mnt "${full%@*}")/.zfs/snapshot/${full#*@}" ] ;;
   snapshot)
     full=$2 src=$(mnt "${2%@*}") dest=$(mnt "${2%@*}")/.zfs/snapshot/${2#*@}
     mkdir -p "$dest"
@@ -119,17 +157,24 @@ case "$1" in
     full=$2
     rm -rf "$(mnt "${full%@*}")/.zfs/snapshot/${full#*@}"
     grep -vxF "$full" "$FAKE_DIR/snapshots.live" >"$FAKE_DIR/snapshots.tmp" || true
-    mv "$FAKE_DIR/snapshots.tmp" "$FAKE_DIR/snapshots.live" ;;
+    mv "$FAKE_DIR/snapshots.tmp" "$FAKE_DIR/snapshots.live"
+    if [ -e "$FAKE_DIR/signal_on_destroy" ]; then kill -INT "$PPID"; fi ;;
   *) exit 2 ;;
 esac
 EOF
 
+# rsync knobs: rsync_fails, signal_on_env_copy (a TERM to the script right after .env is copied).
 cat >"$work/bin/rsync" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'rsync %s\n' "$*" >>"$FAKE_LOG"
 [ ! -e "$FAKE_DIR/rsync_fails" ] || exit 23
-exec "$REAL_RSYNC" "$@"
+"$REAL_RSYNC" "$@"
+if [ -e "$FAKE_DIR/signal_on_env_copy" ]; then
+  for a in "$@"; do
+    if [[ "$a" == */.env ]]; then kill -TERM "$PPID"; break; fi
+  done
+fi
 EOF
 
 cat >"$work/bin/flock" <<'EOF'
@@ -181,6 +226,7 @@ ENV
   for f in compose.yaml compose.ct.yaml compose.intel.yaml compose.updater.yaml compose.podcasts.yaml compose.nvidia.yaml; do
     echo "# $f of production" >"$P/$f"
   done
+  echo "# an old compose.yaml" >"$P/compose.yaml.bak-vor-1.44.0"
   echo db >"$P/config/slouchcat.db"
   echo staged >"$P/config/restore/backup.tar"
   for d in images transcode trickplay-session radio downloads; do echo "$d" >"$P/cache/$d/file"; done
@@ -196,13 +242,16 @@ ENV
   done
   bash "$setup_target" test --public-url http://slouchcat-test:8096 >/dev/null
   bash "$setup_target" dev --public-url http://slouchcat-dev:8096 >/dev/null
-  T191=$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-191-disk-0/opt/slouchcat/deploy
+  TM191=$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-191-disk-0
+  T191=$TM191/opt/slouchcat/deploy
   T192=$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-192-disk-0/opt/slouchcat/deploy
   PROD_SUM=$(tree_sum "$PROD")
 }
+# reseal: production was changed on purpose by the case; its checksum starts again from here.
+reseal() { PROD_SUM=$(tree_sum "$PROD"); }
 # tree_sum <dir>: names, modes, sizes and contents below dir, without the snapshots.
 tree_sum() {
-  (cd "$1" && find . -path ./.zfs -prune -o -printf '%p %m %s\n' | sort && find . -path ./.zfs -prune -o -type f -print0 | sort -z | xargs -0 md5sum) | md5sum
+  (cd "$1" && find . -path ./.zfs -prune -o -printf '%p %m %s %l\n' | sort && find . -path ./.zfs -prune -o -type f -print0 | sort -z | xargs -0 md5sum) | md5sum
 }
 OUT=
 RC=0
@@ -210,6 +259,18 @@ run() { # run <case> <arguments of refresh.sh...>
   OUT=$C/out-$1.txt
   RC=0
   bash "$script" "${@:2}" >"$OUT" 2>&1 || RC=$?
+}
+# run_pipe <case> <arguments...>: the run writes into a pipe whose reader a fake kills (a dropped
+# ssh connection); what the reader got is in $OUT.
+run_pipe() {
+  OUT=$C/out-$1.txt
+  RC=0
+  rm -f "$C/fifo"
+  mkfifo "$C/fifo"
+  cat "$C/fifo" >"$OUT" &
+  echo $! >"$FAKE_DIR/reader.pid"
+  bash "$script" "${@:2}" >"$C/fifo" 2>&1 || RC=$?
+  wait "$(cat "$FAKE_DIR/reader.pid")" 2>/dev/null || true
 }
 
 pass() { echo "ok   $1"; }
@@ -249,8 +310,16 @@ expect_path() { # expect_path <case> <path> <exists|missing>
   fi
   fail "$1: ${2#"$C"/} should be $3"
 }
+# refused <case> <pattern> <arguments...>: the run stops with that message and changes nothing.
+refused() {
+  run "$1" "${@:3}"
+  expect_rc "$1" nonzero
+  expect_out "$1 says why" "$2"
+  expect_calls "$1 copies nothing" '^rsync' absent
+  invariants "$1"
+}
 # The invariants of every run: production unchanged and only read, no snapshot left, no secret
-# in the output.
+# in the output, the target not left stopped.
 invariants() {
   local name=$1 bad
   [ "$(tree_sum "$PROD")" = "$PROD_SUM" ] && pass "$name: production's files unchanged" || fail "$name: production's files changed"
@@ -269,6 +338,13 @@ invariants() {
     fail "$name: a snapshot is left: $(cat "$FAKE_DIR/snapshots.live")"
   fi
   if grep -qE "$SECRET|old-secret-0815|tok-secret-999" "$OUT"; then fail "$name: a secret reached the output" "$OUT"; else pass "$name: no secret in the output"; fi
+  if grep -qE '^pct (shutdown|stop) ' "$FAKE_LOG" && ls "$FAKE_DIR"/ct*.stopped >/dev/null 2>&1 && [ ! -e "$FAKE_DIR/start_fails" ]; then
+    fail "$name: the script left a target container stopped"
+  else
+    pass "$name: no target container left stopped"
+  fi
+  bad=$(find "$SLOUCHCAT_ENV_TEST_ROOT/rpool/data" -path '*/.zfs' -prune -o \( -name '*.env.refresh*' -o -name '.env.refresh-incoming*' \) -print)
+  [ -z "$bad" ] && pass "$name: no incoming or temporary .env file left" || fail "$name: left: $bad"
 }
 
 # 1. Test, production on 1.44.1, explicit --target-version 1.45.0: the whole way.
@@ -295,6 +371,7 @@ expect_path "1 cache/radio is not" "$T191/cache/radio" missing
 expect_path "1 the updater's token is not" "$T191/updater/token" missing
 expect_path "1 nor state.json" "$T191/updater/state.json" missing
 expect_path "1 no .env.bak-*" "$T191/.env.bak-vor-1.44.0" missing
+expect_path "1 no compose.yaml.bak-*" "$T191/compose.yaml.bak-vor-1.44.0" missing
 expect_path "1 a compose file outside COMPOSE_FILE is not copied" "$T191/compose.nvidia.yaml" missing
 expect_file "1 compose.env.yaml stays the target's" "$T191/compose.env.yaml" 'SLOUCHCAT_INSTANCE_NAME: "Test"'
 expect_out "1 bolt (a) proven" 'ok +bolt \(a\): .*SLOUCHCAT_SANDBOX: "on"'
@@ -305,19 +382,37 @@ expect_out "1 health proven" 'ok +healthz: version 1.45.0, sandbox true, name Te
 expect_calls "1 the stack is started" '^pct exec 191 -- bash -c .* up -d$'
 expect_calls "1 the snapshot is destroyed" '^zfs destroy rpool/data/subvol-190-disk-0@slouchcat-refresh-test-'
 [ -e "$FAKE_DIR/stack191.up" ] && pass "1 the stack runs at the end" || fail "1 the stack does not run"
-# 1b. A second refresh of the same target: --delete removes what the copy had and production not.
+# The order of a run: the marker before the first copy, .env in place before the compose files,
+# the target stopped while written.
+order=$(grep -E '^rsync |^pct (shutdown|start) 191' "$FAKE_LOG" | awk '$1 == "pct" { print $1, $2; next } { print $1, $NF }' | sed -E "s#$T191/##" | tr '\n' ';')
+[[ "$order" == "pct shutdown;rsync config/;rsync cache/;rsync .env.refresh-incoming;rsync ;pct start;" ]] &&
+  pass "1 order: stop CT, config, cache, .env as incoming, compose files, start CT" || fail "1 order: $order"
+# 1b. A second refresh of the same target: --delete removes what the copy had and production not,
+#     and nothing of the copy's own updater state or backups survives (J-1).
 echo stale >"$T191/config/stale.json"
+echo '{"phase":"pulling","from":"1.45.0","to":"1.46.0"}' >"$T191/updater/state.json"
+echo '{"version":"1.45.0"}' >"$T191/updater/server.json"
+echo '{}' >"$T191/updater/self-update.json"
+echo tok >"$T191/updater/token"
+echo "SLOUCHCAT_VERSION=1.44.1" >"$T191/.env.bak-vor-1.45.0"
+echo "# old" >"$T191/compose.yaml.bak-vor-1.45.0"
+echo "# old" >"$T191/compose.updater.yaml.bak-vor-1.45.0"
 : >"$FAKE_LOG"
 run 1b test --target-version 1.45.0
 expect_rc "1b second refresh" 0
+invariants "1b"
 expect_path "1b --delete inside config/" "$T191/config/stale.json" missing
 expect_path "1b the marker survives the copy" "$T191/config/sandbox-required" exists
 expect_calls "1b stops the running stack first" '^pct exec 191 -- bash -c .* down$'
+expect_path "1b updater/ stays" "$T191/updater" exists
+left=$(find "$T191/updater" -mindepth 1 -printf '%f ')
+[ -z "$left" ] && pass "1b updater/ holds no state of the last copy" || fail "1b updater/ holds: $left"
+left=$(find "$T191" -maxdepth 1 -name '*.bak-*' -printf '%f ')
+[ -z "$left" ] && pass "1b no backup of the last copy is left" || fail "1b backups left: $left"
 # Order: the snapshot is taken after the target is stopped, and gone before the start.
 order=$(grep -nE ' down$|^zfs snapshot|^zfs destroy| up -d$' "$FAKE_LOG" | cut -d: -f2- | awk '{print $1, $NF}' | tr '\n' ';')
 [[ "$order" == "pct down;zfs rpool/data/subvol-190-disk-0@"*";zfs rpool/data/subvol-190-disk-0@"*";pct -d;" ]] &&
   pass "1b order: down, snapshot, destroy, up" || fail "1b order: $order"
-
 
 # 2. Dev, production on 1.45.0, no flag: the source's version, no updater.
 setup 1.45.0
@@ -330,6 +425,11 @@ expect_file "2 the version stays" "$T192/.env" '^SLOUCHCAT_VERSION=1.45.0$'
 expect_out "2 bolt (c) on dev: no updater" 'ok +bolt \(c\): SLOUCHCAT_SANDBOX=on, name Dev, .*no updater'
 expect_out "2 health of dev" 'ok +healthz: version 1.45.0, sandbox true, name Dev'
 expect_path "2 dev gets no updater folder" "$T192/updater" missing
+# ... an updater folder on dev is emptied as well.
+mkdir -p "$T192/updater" && echo '{"phase":"waiting"}' >"$T192/updater/state.json"
+run 2b dev
+expect_rc "2b dev again" 0
+[ -z "$(ls -A "$T192/updater")" ] && pass "2b the updater folder of dev is emptied" || fail "2b updater/ of dev holds state"
 
 # 3. Production below 1.45.0 without the flag: aborts before anything is copied.
 setup 1.44.1
@@ -339,9 +439,9 @@ invariants "3"
 expect_out "3 names the reason" 'has no sandbox mode .*--target-version 1.45.0'
 expect_calls "3 takes no snapshot" '^zfs snapshot' absent
 expect_calls "3 copies nothing" '^rsync' absent
-expect_calls "3 stops nothing" ' down$' absent
+expect_calls "3 stops nothing" ' down$|^pct (shutdown|stop) ' absent
 
-# 4. A target version below the source's, and one that is not X.Y.Z.
+# 4. A target version below the source's, and ones that are not X.Y.Z.
 setup 1.46.0
 run 4 test --target-version 1.45.0
 expect_rc "4 --target-version below the source" nonzero
@@ -350,6 +450,9 @@ expect_calls "4 copies nothing" '^rsync' absent
 run 4b test --target-version 1.46
 expect_rc "4b --target-version not X.Y.Z" nonzero
 expect_calls "4b takes no snapshot" '^zfs snapshot' absent
+run 4c test --target-version 01.46.0
+expect_rc "4c --target-version with a leading zero" nonzero
+expect_out "4c names the form" 'must be a plain X.Y.Z'
 
 # 5. Counter-proof 1: no compose.env.yaml in the target.
 setup 1.45.0
@@ -367,15 +470,27 @@ run 5b test
 expect_rc "5b compose.env.yaml without the switch" nonzero
 expect_calls "5b copies nothing" '^rsync' absent
 
-# 6. Counter-proof 2: docker compose config does not show the switch; nothing starts.
-setup 1.45.0
-echo off >"$FAKE_DIR/config_sandbox"
-run 6 test
-expect_rc "6 compose config without the switch" nonzero
-invariants "6"
-expect_out "6 names bolt (c)" 'FAIL +bolt \(c\): docker compose config shows SLOUCHCAT_SANDBOX=off'
-expect_calls "6 starts nothing" ' up -d$' absent
-expect_out "6 never says ok for bolt (c)" 'ok +bolt \(c\)' absent
+# 6. Counter-proof 2: docker compose config does not show what it must; nothing starts.
+# bolt_c <case> <target> <jq filter> <pattern of the refusal>
+bolt_c() {
+  setup 1.45.0
+  printf '%s\n' "$3" >"$FAKE_DIR/config_jq"
+  run "$1" "$2"
+  expect_rc "$1" nonzero
+  expect_out "$1 says why" "$4"
+  expect_calls "$1 starts nothing" ' up -d$' absent
+  expect_out "$1 never says ok for bolt (c)" 'ok +bolt \(c\)' absent
+  invariants "$1"
+}
+bolt_c 6 test '.services.slouchcat.environment.SLOUCHCAT_SANDBOX = "off"' 'FAIL +bolt \(c\): docker compose config shows SLOUCHCAT_SANDBOX=off'
+bolt_c 6b test '.services.slouchcat.environment.SLOUCHCAT_INSTANCE_NAME = "Produktiv"' 'shows the instance name Produktiv, not Test'
+bolt_c 6c test '.services.slouchcat.image = "ghcr.io/slouchcat/slouchcat:1.44.1"' 'shows the image ghcr.io/slouchcat/slouchcat:1.44.1, not version 1.45.0'
+bolt_c 6d test '.services.slouchcat.volumes[0].read_only = false' 'media mount /media writable'
+bolt_c 6e test '.services.slouchcat.volumes += [{type: "bind", source: "/srv/media/nas/x", target: "/media/nas/x"}]' 'mounts more below /media'
+bolt_c 6f test '.services.updater.environment.SLOUCHCAT_UPDATE_CHANNEL = "stable"' 'channels server=candidate updater=stable'
+bolt_c 6g test '.services.updater.image = "ghcr.io/slouchcat/slouchcat-updater:1.44.1"' 'shows the updater image ghcr.io/slouchcat/slouchcat-updater:1.44.1'
+bolt_c 6h dev '.services.updater = {image: "ghcr.io/slouchcat/slouchcat-updater:1.45.0"}' 'shows an updater service on dev'
+bolt_c 6i test '.name = "slouchcat-copy"' 'shows the project slouchcat-copy, not slouchcat'
 
 # 7. Counter-proof 3: the health check fails after the start; the stack is stopped again.
 setup 1.45.0
@@ -387,7 +502,7 @@ expect_out "7 names the reason" 'reports sandbox false, not true'
 expect_calls "7 stops the stack after the start" ' up -d$'
 [ ! -e "$FAKE_DIR/stack191.up" ] && pass "7 the stack is down at the end" || fail "7 the stack still runs"
 expect_out "7 says it stopped the stack" 'stack of CT 191 stopped'
-# ... a wrong name, a wrong version, and no answer at all.
+# ... a wrong name, a wrong version, no answer at all, and an answer that does not parse.
 setup 1.45.0
 echo '{"status":"ok","version":"1.45.0","sandbox":true,"instanceName":"Dev"}' >"$FAKE_DIR/health191.json"
 run 7b test
@@ -405,27 +520,46 @@ expect_rc "7d no health answer in time" nonzero
 expect_out "7d names the timeout" 'did not answer healthz within'
 [ ! -e "$FAKE_DIR/stack191.up" ] && pass "7d the stack is down" || fail "7d the stack still runs"
 invariants "7d"
+setup 1.45.0
+echo 'not json' >"$FAKE_DIR/health191.json"
+run 7e test
+expect_rc "7e health that does not parse" nonzero
+expect_out "7e names it" 'health answer of CT 191 does not parse'
+[ ! -e "$FAKE_DIR/stack191.up" ] && pass "7e the stack is down" || fail "7e the stack still runs"
+# ... docker compose up fails: the remedy, never compose's own messages.
+setup 1.45.0
+touch "$FAKE_DIR/up_fails"
+run 7f test
+expect_rc "7f docker compose up fails" nonzero
+expect_out "7f names the command to see why" "see them, starting nothing, with: pct exec 191 -- bash -c 'cd /opt/slouchcat/deploy && docker compose up --no-start'"
+[ ! -e "$FAKE_DIR/stack191.up" ] && pass "7f nothing runs" || fail "7f the stack runs"
+invariants "7f"
 
-# 8. An install or a migration on production.
+# 8. An install or a migration on production, and updater files that cannot be read.
 setup 1.45.0
 echo '{"phase":"pulling","from":"1.45.0","to":"1.46.0"}' >"$P/updater/state.json"
-PROD_SUM=$(tree_sum "$PROD")
-run 8 test
-expect_rc "8 the updater installs" nonzero
-expect_out "8 names the phase" 'the updater is installing \(phase pulling\)'
-expect_calls "8 copies nothing" '^rsync' absent
+reseal
+refused 8 'the updater is installing \(phase pulling\)' test
 setup 1.45.0
 echo '{"version":"1.45.0","schemaBefore":80}' >"$P/updater/server.json"
-PROD_SUM=$(tree_sum "$PROD")
-run 8b test
-expect_rc "8b a migration in progress" nonzero
-expect_out "8b names the migration" 'migration in progress'
-expect_calls "8b takes no snapshot" '^zfs snapshot' absent
+reseal
+refused 8b 'migration in progress' test
 setup 1.45.0
-echo '{"phase":"waiting","rollingBack":true}' >"$P/updater/state.json"
-PROD_SUM=$(tree_sum "$PROD")
-run 8c test
-expect_rc "8c a rollback runs" nonzero
+echo '{"phase":"done","rollingBack":true}' >"$P/updater/state.json"
+reseal
+refused 8c 'rolling an install back' test
+setup 1.45.0
+echo '{"phase":' >"$P/updater/state.json"
+reseal
+refused 8d 'updater/state.json does not parse' test
+setup 1.45.0
+rm "$P/updater/server.json"
+reseal
+refused 8e 'no updater/server.json' test
+setup 1.45.0
+echo '{"version":"1.44.1","migratedAt":"2026-11-29T10:00:00Z"}' >"$P/updater/server.json"
+reseal
+refused 8f "server.json describes version '1.44.1', the server answers 1.45.0" test
 
 # 9. --dry-run changes nothing.
 setup 1.44.1
@@ -436,10 +570,14 @@ invariants "9"
 expect_out "9 says nothing changed" 'dry run of test done: all checks passed, nothing changed'
 expect_calls "9 takes no snapshot" '^zfs snapshot' absent
 expect_calls "9 copies nothing" '^rsync' absent
-expect_calls "9 stops and starts nothing" ' (down|up -d)$' absent
+expect_calls "9 stops and starts nothing" ' (down|up -d)$|^pct (shutdown|stop|start) ' absent
 [ "$(tree_sum "$SLOUCHCAT_ENV_TEST_ROOT/rpool/data/subvol-191-disk-0")" = "$T_SUM" ] && pass "9 the target is unchanged" || fail "9 the target changed"
 run 9b test --dry-run
 expect_rc "9b dry run still applies the version rule" nonzero
+run 9c --help
+expect_rc "9c --help" 0
+expect_out "9c --help prints the options" '^  --no-start '
+expect_out "9c --help names --target-version" '^  --target-version '
 
 # 10. A failure after the snapshot: the snapshot goes all the same.
 setup 1.45.0
@@ -450,6 +588,7 @@ invariants "10"
 expect_calls "10 the snapshot was taken" '^zfs snapshot'
 expect_calls "10 and destroyed" '^zfs destroy'
 expect_calls "10 starts nothing" ' up -d$' absent
+expect_calls "10 the target is started again" '^pct start 191$'
 # ... production changed between the checks and the snapshot.
 setup 1.45.0
 touch "$FAKE_DIR/drift"
@@ -465,6 +604,23 @@ run 10c test
 expect_rc "10c destroy fails" nonzero
 expect_out "10c tells how to remove it by hand" 'remove it by hand: zfs destroy rpool/data/subvol-190-disk-0@slouchcat-refresh-test-'
 rm -f "$FAKE_DIR/destroy_fails"
+# ... a snapshot of that name exists already.
+setup 1.45.0
+touch "$FAKE_DIR/snap_exists"
+run 10d test
+expect_rc "10d the snapshot name is taken" nonzero
+expect_out "10d says so" 'exists already; not touching it'
+expect_calls "10d takes no snapshot" '^zfs snapshot' absent
+expect_calls "10d destroys nothing" '^zfs destroy' absent
+expect_calls "10d the target is started again" '^pct start 191$'
+# ... a second signal while the exit handler cleans up does not cut it short (J-4).
+setup 1.45.0
+touch "$FAKE_DIR/rsync_fails" "$FAKE_DIR/signal_on_destroy"
+run 10e test
+expect_rc "10e a signal during the clean-up" nonzero
+expect_calls "10e the target is started again" '^pct start 191$'
+expect_out "10e the clean-up ends with its last line" 'refresh of test FAILED'
+invariants "10e"
 
 # 11. --no-start: steps 1 to 8, nothing started.
 setup 1.45.0
@@ -484,7 +640,7 @@ setup 1.45.0
 touch "$FAKE_DIR/locked"
 run 12 test
 expect_rc "12 another run holds the lock" nonzero
-expect_out "12 names the lock" 'another refresh runs'
+expect_out "12 names the lock" 'another refresh runs .*shared by test and dev'
 run 12b prod
 expect_rc "12b an unknown target" nonzero
 run 12c 190
@@ -493,43 +649,58 @@ setup 1.45.0
 touch "$FAKE_DIR/ct191.stopped"
 run 12d test
 expect_rc "12d the target does not run" nonzero
+expect_out "12d names the remedy" 'start it \(pct start 191\) and run again'
 setup 1.45.0
 sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:../etc/compose.x.yaml#' "$P/.env"
-PROD_SUM=$(tree_sum "$PROD")
-run 12e test
-expect_rc "12e a path in COMPOSE_FILE" nonzero
-expect_calls "12e copies nothing" '^rsync' absent
+reseal
+refused 12e 'only compose\*.yaml without a path' test
 setup 1.45.0
 echo 1024 >"$FAKE_DIR/avail"
-run 12f test
-expect_rc "12f not enough space" nonzero
-expect_out "12f names the space" 'not enough space in CT 191'
+refused 12f 'not enough space in CT 191' test
 setup 1.45.0
 sed -i 's#^PODCAST_DIR=.*#PODCAST_DIR=/mnt/podcasts#' "$P/.env"
-PROD_SUM=$(tree_sum "$PROD")
-run 12g test
-expect_rc "12g podcast folder outside the media folder" nonzero
+reseal
+refused 12g 'PODCAST_DIR does not lie below its MEDIA_DIR' test
 setup 1.45.0
 sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.ct.yaml#' "$P/.env"
-PROD_SUM=$(tree_sum "$PROD")
-run 12h test
-expect_rc "12h test without the updater in production" nonzero
+reseal
+refused 12h 'test needs the updater' test
 run 12i dev
 expect_rc "12i dev without the updater is fine" 0
 expect_file "12i COMPOSE_FILE of dev" "$T192/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.env.yaml$'
 setup 1.45.0
 echo 'lxc.idmap: u 0 100000 65536' >>"$FAKE_DIR/ct191.conf"
-run 12j test
-expect_rc "12j the target has its own id map" nonzero
+refused 12j 'own lxc.idmap' test
 setup 1.45.0 1.44.1
-run 12k test
-expect_rc "12k the updater of test would know no channel" nonzero
-expect_out "12k names the updater" 'the updater of test would run'
+refused 12k 'the updater of test would run' test
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.yaml:compose.updater.yaml#' "$P/.env"
+reseal
+refused 12l 'names compose.yaml twice' test
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.updater.yaml:compose.env.yaml#' "$P/.env"
+reseal
+refused 12m "names compose.env.yaml, the target's own file" test
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.updater.yaml:compose.extra.yaml#' "$P/.env"
+reseal
+refused 12n 'production has no regular file compose.extra.yaml' test
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.updater.yaml:compose.yaml.bak-vor-1.44.0.yaml#' "$P/.env"
+echo x >"$P/compose.yaml.bak-vor-1.44.0.yaml"
+reseal
+refused 12o 'a backup of the updater' test
+setup 1.45.0
+touch "$FAKE_DIR/nodocker"
+refused 12p 'Docker does not answer in CT 191' test
+setup 1.45.0
+touch "$FAKE_DIR/nopodcast"
+refused 12q "does not see production's podcast folder" test
 
 # 13. Risk R-7: production on the candidate channel is a warning, not a stop.
 setup 1.45.0
 echo 'SLOUCHCAT_UPDATE_CHANNEL=candidate' >>"$P/.env"
-PROD_SUM=$(tree_sum "$PROD")
+reseal
 run 13 test
 expect_rc "13 production on candidate" 0
 expect_out "13 warns (R-7)" 'WARN .*risk R-7'
@@ -541,6 +712,136 @@ expect_rc "14 first refresh" 0
 expect_out "14 no stack yet" 'no stack in CT 191 yet'
 expect_path "14 an empty updater folder for test" "$T191/updater" exists
 [ "$(stat -c %a "$T191/updater")" = 700 ] && pass "14 updater folder mode 0700" || fail "14 updater folder mode $(stat -c %a "$T191/updater")"
+
+# 15. A symbolic link planted inside the target never leads a write out of it (H-2).
+setup 1.45.0
+ln -s "$P/config" "$T191/config"
+refused 15 'config in CT 191 is a symbolic link' test
+expect_calls "15 takes no snapshot" '^zfs snapshot' absent
+setup 1.45.0
+mv "$T191" "$T191.real"
+ln -s "$P" "$T191"
+refused 15b 'opt/slouchcat/deploy in CT 191 is a symbolic link' test
+setup 1.45.0
+mv "$TM191/opt" "$TM191/opt-real"
+ln -s "$TM191/opt-real" "$TM191/opt"
+refused 15c 'opt/slouchcat/deploy in CT 191 resolves to .*/opt-real/slouchcat/deploy' test
+# ... one planted at the last moment, while the container stops: the check right before the
+# first write sees it.
+setup 1.45.0
+printf '%s\n%s\n' "$T191/config" "$P/config" >"$FAKE_DIR/plant_on_stop"
+run 15d test
+expect_rc "15d a link planted while the target stops" nonzero
+expect_out "15d names it" 'config in CT 191 is a symbolic link'
+expect_calls "15d copies nothing" '^rsync' absent
+expect_calls "15d the target is started again" '^pct start 191$'
+invariants "15d"
+
+# 16. The script dies right after production's .env is copied (H-1): the target holds the marker,
+#     no .env below 1.45.0 and no incoming file; the snapshot is gone.
+expect_no_old_env() { # expect_no_old_env <case>
+  local v
+  if [ ! -e "$T191/.env" ]; then pass "$1: no .env in the target"; return; fi
+  v=$(awk -F= '$1 == "SLOUCHCAT_VERSION" { print $2 }' "$T191/.env")
+  [ "$v" = 1.45.0 ] && pass "$1: .env of the target names $v" || fail "$1: .env of the target names '$v'"
+  grep -q '^COMPOSE_FILE=.*compose.env.yaml$' "$T191/.env" && pass "$1: .env lists compose.env.yaml" || fail "$1: .env without compose.env.yaml"
+}
+setup 1.44.1
+touch "$FAKE_DIR/signal_on_env_copy"
+run 16 test --target-version 1.45.0
+expect_rc "16 a signal after the copy of .env (first refresh)" nonzero
+expect_path "16 the marker is in the target" "$T191/config/sandbox-required" exists
+expect_no_old_env "16"
+expect_path "16 no compose.yaml without its .env" "$T191/compose.yaml" missing
+expect_calls "16 starts nothing" ' up -d$' absent
+invariants "16"
+setup 1.44.1
+run 16b-first test --target-version 1.45.0
+touch "$FAKE_DIR/signal_on_env_copy"
+run 16b test --target-version 1.45.0
+expect_rc "16b a signal after the copy of .env (second refresh)" nonzero
+expect_path "16b the marker is in the target" "$T191/config/sandbox-required" exists
+expect_no_old_env "16b"
+invariants "16b"
+
+# 17. The output pipe closes while the stack starts (a dropped ssh connection): the clean-up runs
+#     all the same and stops the stack again (J-4).
+setup 1.45.0
+touch "$FAKE_DIR/kill_reader_on_up" "$FAKE_DIR/health_never"
+run_pipe 17 test
+expect_rc "17 a dropped connection, then no health answer" nonzero
+[ ! -e "$FAKE_DIR/stack191.up" ] && pass "17 the stack is down although nobody reads the output" || fail "17 the stack still runs"
+expect_calls "17 the clean-up stopped it" ' down$'
+invariants "17"
+
+# 18. Containers that still run after down, or outside the project (M-2).
+setup 1.45.0
+run 18-first test
+touch "$FAKE_DIR/down_noop"
+: >"$FAKE_LOG"
+run 18 test
+expect_rc "18 the stack does not go down" nonzero
+expect_out "18 names what runs" 'containers run in CT 191 after docker compose down: slouchcat'
+expect_calls "18 copies nothing" '^rsync' absent
+expect_calls "18 does not stop the container" '^pct (shutdown|stop) ' absent
+rm -f "$FAKE_DIR/down_noop" "$FAKE_DIR/stack191.up"
+touch "$FAKE_DIR/foreign_container"
+refused 18b 'containers run in CT 191 after docker compose down: other-app' test
+
+# 19. Production's side: no .env, no health, a health answer that does not parse, a .env that
+#     names another version, odd forms of .env (j-14), a profile and a project name (L-5).
+setup 1.45.0
+rm "$P/.env"
+reseal
+refused 19 'production has no /opt/slouchcat/deploy/.env' test
+setup 1.45.0
+touch "$FAKE_DIR/prod_health_fails"
+refused 19b 'production does not answer' test
+setup 1.45.0
+echo '<html>' >"$FAKE_DIR/health190.json"
+refused 19c 'the health answer of production does not parse' test
+setup 1.45.0
+sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=1.44.1/' "$P/.env"
+reseal
+refused 19d "names SLOUCHCAT_VERSION '1.44.1', the server answers 1.45.0" test
+setup 1.45.0
+sed -i 's/$/\r/' "$P/.env"
+reseal
+refused 19e 'Windows line ends' test
+setup 1.45.0
+sed -i 's/^TZ=/export TZ=/' "$P/.env"
+reseal
+refused 19f 'lines that start with export' test
+setup 1.45.0
+sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION="1.45.0" # pinned by the updater/' "$P/.env"
+reseal
+run 19g test
+expect_rc "19g a comment after a quoted value" 0
+expect_out "19g reads the version" "production's .env: SLOUCHCAT_VERSION=1.45.0$"
+setup 1.45.0
+sed -i 's/^MEDIA_DIR=.*/MEDIA_DIR="\/srv\/media/' "$P/.env"
+reseal
+refused 19h 'the line MEDIA_DIR= cannot be read safely' test
+setup 1.45.0
+printf 'COMPOSE_PROFILES=https\nCOMPOSE_PROJECT_NAME=family\n' >>"$P/.env"
+reseal
+run 19i test
+expect_rc "19i production with a profile and a project name" 0
+expect_file "19i no profile in the copy" "$T191/.env" '^COMPOSE_PROFILES=' absent
+expect_file "19i no project name in the copy" "$T191/.env" '^COMPOSE_PROJECT_NAME=' absent
+expect_out "19i says so" 'COMPOSE_PROFILES removed from the copy'
+invariants "19i"
+
+# 20. A tool missing on the host (J-2): named with the remedy before anything runs.
+setup 1.45.0
+mkdir -p "$C/bin-nojq"
+for t in pct zfs rsync flock; do ln -s "$work/bin/$t" "$C/bin-nojq/$t"; done
+for t in realpath find awk; do ln -s "$(command -v "$t")" "$C/bin-nojq/$t"; done
+OUT=$C/out-20.txt RC=0
+PATH=$C/bin-nojq "$BASH" "$script" test >"$OUT" 2>&1 || RC=$?
+expect_rc "20 jq missing" nonzero
+expect_out "20 names jq and the remedy" 'this host has no jq: apt install jq'
+expect_calls "20 runs nothing" '^(pct|zfs|rsync|flock) ' absent
 
 if [ "$failures" -gt 0 ]; then
   echo "refresh.test.sh: $failures check(s) failed" >&2
