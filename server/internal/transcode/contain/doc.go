@@ -18,11 +18,15 @@
 //     only /dev/null, /dev/dri, the NVIDIA devices and the given output directory, TCP connect
 //     only to one given port (profile forwarder) or none (profile transcode);
 //  6. a seccomp allow list: architecture check, x32 and 32-bit calls killed, no socket at all in
-//     the profile transcode, no io_uring, clone without namespace flags, clone3 answers ENOSYS,
+//     the profile transcode, no io_uring, clone without namespace flags, clone3 and memfd_create
+//     answer ENOSYS, resource, scheduling and priority calls only on the own process (EPERM
+//     otherwise), tgkill only into the own thread group, prctl only with a list of options,
 //     everything else kills the process;
 //  7. a self check on the same thread (/proc/thread-self/status shows NoNewPrivs 1 and Seccomp 2,
 //     the deny probe such as /config/secret.key fails with EACCES);
-//  8. execve of ffmpeg.
+//  8. every descriptor from 3 up marked close-on-exec (close_range), so ffmpeg gets only stdin,
+//     stdout and stderr;
+//  9. execve of ffmpeg.
 //
 // Any failure aborts with exit code ExitAbort and one line "sandbox-exec: abort part=<part>:
 // <detail>" on stderr; ffmpeg does not start. There is no best-effort mode and no switch to start

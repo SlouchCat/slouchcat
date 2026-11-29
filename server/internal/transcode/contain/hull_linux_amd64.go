@@ -142,6 +142,15 @@ func contain(args []string) error {
 		return fail(PartSelfCheck, err)
 	}
 
+	step("fds")
+	// A descriptor the server passed on without O_CLOEXEC (an inherited leak, ExtraFiles) must not
+	// reach ffmpeg: every one from 3 up closes at execve, ffmpeg keeps stdin, stdout and stderr.
+	// The flag instead of closing them now: the Go runtime of the launcher still uses its own
+	// (the epoll descriptor of the netpoller) until execve.
+	if err := unix.CloseRange(3, ^uint(0), unix.CLOSE_RANGE_CLOEXEC); err != nil {
+		return fail(PartExec, fmt.Errorf("close_range: %s", errnoName(err)))
+	}
+
 	step("exec")
 	return fail(PartExec, unix.Exec(l.Target, argv, env))
 }

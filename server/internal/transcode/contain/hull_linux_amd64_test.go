@@ -174,6 +174,10 @@ func runChild(args []string) int {
 	case "clone3":
 		_, _, e := unix.RawSyscall(unix.SYS_CLONE3, 0, 0, 0)
 		say(errnoOrNil(e))
+	case "fd":
+		n, _ := strconv.Atoi(arg(1))
+		var st unix.Stat_t
+		say(unix.Fstat(n, &st))
 	case "memfd":
 		_, err := unix.MemfdCreate("x", unix.MFD_CLOEXEC)
 		say(err)
@@ -392,6 +396,30 @@ func TestContainedProcessCannotReadWriteOrExecute(t *testing.T) {
 				t.Fatalf("%v, want stdout %q", r, c.want)
 			}
 		})
+	}
+}
+
+// The launcher marks every descriptor from 3 up close-on-exec: a file the server hands on without
+// O_CLOEXEC (here through ExtraFiles, which clears the flag) does not reach the contained process.
+func TestContainedProcessInheritsOnlyStdio(t *testing.T) {
+	requireLandlock(t)
+	f := newFixture(t)
+	leak, err := os.Open(f.secret) // opened outside the containment, as the server could
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer leak.Close()
+	for fd, want := range map[string]string{"1": "OK", "2": "OK", "3": "EBADF", "4": "EBADF"} {
+		cmd, err := Command(context.Background(), f.self, f.spec("fd", fd))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd.ExtraFiles = []*os.File{leak, leak}
+		var stdout bytes.Buffer
+		cmd.Stdout = &stdout
+		if err := cmd.Run(); err != nil || strings.TrimSpace(stdout.String()) != want {
+			t.Errorf("fd %s: err %v, stdout %q, want %q", fd, err, stdout.String(), want)
+		}
 	}
 }
 
