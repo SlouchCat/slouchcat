@@ -8930,7 +8930,9 @@
         "title": "Ningún canal coincide con los filtros",
         "action": "Quitar filtros"
       },
-      "pageFailed": "No se pudo cargar una parte de la lista."
+      "pageFailed": "No se pudo cargar una parte de la lista.",
+      "allCountries": "Todos los países",
+      "allLanguages": "Todos los idiomas"
     },
     "category": {
       "general": "General",
@@ -8959,7 +8961,8 @@
         "title": "Aún no hay canales favoritos",
         "body": "Toca el corazón en la lista de canales.",
         "action": "Ir a los canales"
-      }
+      },
+      "orderKept": "Orden sin cambios"
     },
     "epg": {
       "none": "Sin datos de programación",
@@ -9167,6 +9170,11 @@
         "action": "Activar",
         "cancel": "Cancelar"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK recoge una fila. Muévela con ↑ y ↓, OK la suelta, Atrás cancela.",
+      "channelsHint": "OK ver · → corazón · Canal +/− una página · Cifras: canal por número",
+      "playerHint": "↑ ↓ cambiar de canal · ← lista de canales · → información · OK controles"
     }
   }
 }

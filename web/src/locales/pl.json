@@ -9239,7 +9239,9 @@
         "title": "Żaden kanał nie pasuje do filtrów",
         "action": "Usuń filtry"
       },
-      "pageFailed": "Nie udało się wczytać części listy."
+      "pageFailed": "Nie udało się wczytać części listy.",
+      "allCountries": "Wszystkie kraje",
+      "allLanguages": "Wszystkie języki"
     },
     "category": {
       "general": "Ogólne",
@@ -9268,7 +9270,8 @@
         "title": "Nie ma jeszcze ulubionych kanałów",
         "body": "Dotknij serca na liście kanałów.",
         "action": "Przejdź do kanałów"
-      }
+      },
+      "orderKept": "Kolejność bez zmian"
     },
     "epg": {
       "none": "Brak danych programowych",
@@ -9479,6 +9482,11 @@
         "action": "Włącz",
         "cancel": "Anuluj"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK podnosi wiersz. Przesuń go przyciskami ↑ i ↓, OK odkłada, Wstecz anuluje.",
+      "channelsHint": "OK ogląda · → serce · Kanał +/− o stronę · Cyfry: kanał według numeru",
+      "playerHint": "↑ ↓ zmiana kanału · ← lista kanałów · → informacje · OK sterowanie"
     }
   }
 }

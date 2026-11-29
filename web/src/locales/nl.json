@@ -8621,7 +8621,9 @@
         "title": "Geen zender komt overeen met de filters",
         "action": "Filters verwijderen"
       },
-      "pageFailed": "Een deel van de lijst kon niet worden geladen."
+      "pageFailed": "Een deel van de lijst kon niet worden geladen.",
+      "allCountries": "Alle landen",
+      "allLanguages": "Alle talen"
     },
     "category": {
       "general": "Algemeen",
@@ -8650,7 +8652,8 @@
         "title": "Nog geen favoriete zenders",
         "body": "Tik op het hartje in de zenderlijst.",
         "action": "Naar de zenders"
-      }
+      },
+      "orderKept": "Volgorde ongewijzigd"
     },
     "epg": {
       "none": "Geen programmagegevens",
@@ -8855,6 +8858,11 @@
         "action": "Aanzetten",
         "cancel": "Annuleren"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK pakt een rij op. Verplaats met ↑ en ↓, OK zet neer, Terug annuleert.",
+      "channelsHint": "OK kijkt · → hartje · Zender +/− een pagina · Cijfers: zender op nummer",
+      "playerHint": "↑ ↓ zender wisselen · ← zenderlijst · → info · OK bediening"
     }
   }
 }

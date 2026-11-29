@@ -8621,7 +8621,9 @@
         "title": "Ingen kanal passer til filtrene",
         "action": "Fjern filtre"
       },
-      "pageFailed": "En del af listen kunne ikke indlæses."
+      "pageFailed": "En del af listen kunne ikke indlæses.",
+      "allCountries": "Alle lande",
+      "allLanguages": "Alle sprog"
     },
     "category": {
       "general": "Generelt",
@@ -8650,7 +8652,8 @@
         "title": "Ingen favoritkanaler endnu",
         "body": "Tryk på hjertet i kanallisten.",
         "action": "Gå til kanaler"
-      }
+      },
+      "orderKept": "Rækkefølgen er uændret"
     },
     "epg": {
       "none": "Ingen programdata",
@@ -8855,6 +8858,11 @@
         "action": "Slå til",
         "cancel": "Annuller"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK samler en række op. Flyt med ↑ og ↓, OK lægger ned, Tilbage annullerer.",
+      "channelsHint": "OK ser · → hjerte · Kanal +/− en side · Cifre: kanal efter nummer",
+      "playerHint": "↑ ↓ skift kanal · ← kanalliste · → info · OK betjening"
     }
   }
 }

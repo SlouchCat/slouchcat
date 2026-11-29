@@ -8621,7 +8621,9 @@
         "title": "Egy csatorna sem felel meg a szűrőknek",
         "action": "Szűrők törlése"
       },
-      "pageFailed": "A lista egy részét nem sikerült betölteni."
+      "pageFailed": "A lista egy részét nem sikerült betölteni.",
+      "allCountries": "Összes ország",
+      "allLanguages": "Összes nyelv"
     },
     "category": {
       "general": "Általános",
@@ -8650,7 +8652,8 @@
         "title": "Még nincs kedvenc csatorna",
         "body": "Koppints a szívre a csatornalistában.",
         "action": "Ugrás a csatornákhoz"
-      }
+      },
+      "orderKept": "A sorrend nem változott"
     },
     "epg": {
       "none": "Nincs műsoradat",
@@ -8855,6 +8858,11 @@
         "action": "Bekapcsolás",
         "cancel": "Mégse"
       }
+    },
+    "tv": {
+      "arrangeHint": "Az OK felvesz egy sort. A ↑ és ↓ gombbal mozgathatod, az OK leteszi, a Vissza megszakítja.",
+      "channelsHint": "OK megnézi · → szív · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
+      "playerHint": "↑ ↓ csatornaváltás · ← csatornalista · → infó · OK vezérlők"
     }
   }
 }

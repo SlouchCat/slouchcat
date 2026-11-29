@@ -9450,7 +9450,9 @@
         "title": "Kein Sender passt zu den Filtern",
         "action": "Filter entfernen"
       },
-      "pageFailed": "Ein Teil der Liste liess sich nicht laden."
+      "pageFailed": "Ein Teil der Liste liess sich nicht laden.",
+      "allCountries": "Alle Länder",
+      "allLanguages": "Alle Sprachen"
     },
     "category": {
       "general": "Vollprogramm",
@@ -9479,7 +9481,8 @@
         "title": "Noch keine Lieblingssender",
         "body": "Tippe in der Senderliste aufs Herz.",
         "action": "Zu den Sendern"
-      }
+      },
+      "orderKept": "Reihenfolge nicht geändert"
     },
     "epg": {
       "none": "Keine Programmdaten",
@@ -9684,6 +9687,11 @@
         "action": "Einschalten",
         "cancel": "Abbrechen"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK nimmt eine Zeile auf. Mit ↑ und ↓ verschieben, OK legt ab, Zurück bricht ab.",
+      "channelsHint": "OK schaltet ein · → Herz · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
+      "playerHint": "↑ ↓ Sender wechseln · ← Senderliste · → Info · OK Bedienung"
     }
   }
 }

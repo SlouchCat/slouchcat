@@ -9450,7 +9450,9 @@
         "title": "No channel matches the filters",
         "action": "Remove filters"
       },
-      "pageFailed": "Part of the list could not be loaded."
+      "pageFailed": "Part of the list could not be loaded.",
+      "allCountries": "All countries",
+      "allLanguages": "All languages"
     },
     "category": {
       "general": "General",
@@ -9479,7 +9481,8 @@
         "title": "No favourite channels yet",
         "body": "Tap the heart in the channel list.",
         "action": "Go to channels"
-      }
+      },
+      "orderKept": "Order unchanged"
     },
     "epg": {
       "none": "No programme data",
@@ -9684,6 +9687,11 @@
         "action": "Turn on",
         "cancel": "Cancel"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK picks up a row. Move it with ↑ and ↓, OK puts it down, Back cancels.",
+      "channelsHint": "OK watches · → heart · Channel +/− one page · Digits: channel by number",
+      "playerHint": "↑ ↓ change channel · ← channel list · → info · OK controls"
     }
   }
 }

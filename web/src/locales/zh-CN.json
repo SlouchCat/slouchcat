@@ -8312,7 +8312,9 @@
         "title": "没有符合筛选条件的频道",
         "action": "清除筛选"
       },
-      "pageFailed": "列表的一部分未能加载。"
+      "pageFailed": "列表的一部分未能加载。",
+      "allCountries": "所有国家/地区",
+      "allLanguages": "所有语言"
     },
     "category": {
       "general": "综合",
@@ -8341,7 +8343,8 @@
         "title": "还没有收藏的频道",
         "body": "请点按频道列表中的心形图标。",
         "action": "前往频道"
-      }
+      },
+      "orderKept": "顺序未更改"
     },
     "epg": {
       "none": "没有节目数据",
@@ -8543,6 +8546,11 @@
         "action": "开启",
         "cancel": "取消"
       }
+    },
+    "tv": {
+      "arrangeHint": "按 OK 拿起一行。用 ↑ 和 ↓ 移动，按 OK 放下，按返回取消。",
+      "channelsHint": "OK 观看・→ 爱心・频道 +/− 翻一页・数字键：按编号选频道",
+      "playerHint": "↑ ↓ 切换频道・← 频道列表・→ 信息・OK 操作"
     }
   }
 }

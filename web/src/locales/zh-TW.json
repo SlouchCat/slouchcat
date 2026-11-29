@@ -8312,7 +8312,9 @@
         "title": "沒有符合篩選條件的頻道",
         "action": "移除篩選"
       },
-      "pageFailed": "清單的一部分無法載入。"
+      "pageFailed": "清單的一部分無法載入。",
+      "allCountries": "所有國家/地區",
+      "allLanguages": "所有語言"
     },
     "category": {
       "general": "綜合",
@@ -8341,7 +8343,8 @@
         "title": "還沒有收藏的頻道",
         "body": "請點一下頻道清單中的愛心。",
         "action": "前往頻道"
-      }
+      },
+      "orderKept": "順序未變更"
     },
     "epg": {
       "none": "沒有節目資料",
@@ -8543,6 +8546,11 @@
         "action": "開啟",
         "cancel": "取消"
       }
+    },
+    "tv": {
+      "arrangeHint": "按 OK 拿起一列。用 ↑ 和 ↓ 移動，按 OK 放下，按返回取消。",
+      "channelsHint": "OK 觀看・→ 愛心・頻道 +/− 翻一頁・數字鍵：依編號選頻道",
+      "playerHint": "↑ ↓ 切換頻道・← 頻道清單・→ 資訊・OK 操作"
     }
   }
 }

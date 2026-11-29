@@ -8930,7 +8930,9 @@
         "title": "Aucune chaîne ne correspond aux filtres",
         "action": "Supprimer les filtres"
       },
-      "pageFailed": "Une partie de la liste n’a pas pu être chargée."
+      "pageFailed": "Une partie de la liste n’a pas pu être chargée.",
+      "allCountries": "Tous les pays",
+      "allLanguages": "Toutes les langues"
     },
     "category": {
       "general": "Généraliste",
@@ -8959,7 +8961,8 @@
         "title": "Aucune chaîne favorite",
         "body": "Touchez le cœur dans la liste des chaînes.",
         "action": "Aller aux chaînes"
-      }
+      },
+      "orderKept": "Ordre inchangé"
     },
     "epg": {
       "none": "Aucune donnée de programme",
@@ -9167,6 +9170,11 @@
         "action": "Activer",
         "cancel": "Annuler"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK saisit une ligne. Déplacez-la avec ↑ et ↓, OK la dépose, Retour annule.",
+      "channelsHint": "OK regarde · → cœur · Chaîne +/− une page · Chiffres : chaîne par numéro",
+      "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes"
     }
   }
 }

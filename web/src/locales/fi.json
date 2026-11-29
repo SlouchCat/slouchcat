@@ -8621,7 +8621,9 @@
         "title": "Mikään kanava ei vastaa suodattimia",
         "action": "Poista suodattimet"
       },
-      "pageFailed": "Osaa listasta ei voitu ladata."
+      "pageFailed": "Osaa listasta ei voitu ladata.",
+      "allCountries": "Kaikki maat",
+      "allLanguages": "Kaikki kielet"
     },
     "category": {
       "general": "Yleinen",
@@ -8650,7 +8652,8 @@
         "title": "Ei vielä suosikkikanavia",
         "body": "Napauta sydäntä kanavalistassa.",
         "action": "Siirry kanaviin"
-      }
+      },
+      "orderKept": "Järjestys ei muuttunut"
     },
     "epg": {
       "none": "Ei ohjelmatietoja",
@@ -8855,6 +8858,11 @@
         "action": "Ota käyttöön",
         "cancel": "Peruuta"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK nostaa rivin. Siirrä ↑ ja ↓ -painikkeilla, OK laskee sen alas, Takaisin peruu.",
+      "channelsHint": "OK katsoo · → sydän · Kanava +/− yksi sivu · Numerot: kanava numerolla",
+      "playerHint": "↑ ↓ vaihda kanavaa · ← kanavalista · → tiedot · OK ohjaimet"
     }
   }
 }

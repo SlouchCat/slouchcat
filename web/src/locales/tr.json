@@ -8621,7 +8621,9 @@
         "title": "Hiçbir kanal filtrelere uymuyor",
         "action": "Filtreleri kaldır"
       },
-      "pageFailed": "Listenin bir kısmı yüklenemedi."
+      "pageFailed": "Listenin bir kısmı yüklenemedi.",
+      "allCountries": "Tüm ülkeler",
+      "allLanguages": "Tüm diller"
     },
     "category": {
       "general": "Genel",
@@ -8650,7 +8652,8 @@
         "title": "Henüz favori kanal yok",
         "body": "Kanal listesinde kalbe dokun.",
         "action": "Kanallara git"
-      }
+      },
+      "orderKept": "Sıra değişmedi"
     },
     "epg": {
       "none": "Program verisi yok",
@@ -8855,6 +8858,11 @@
         "action": "Aç",
         "cancel": "İptal"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK bir satırı alır. ↑ ve ↓ ile taşıyın, OK bırakır, Geri iptal eder.",
+      "channelsHint": "OK izler · → kalp · Kanal +/− bir sayfa · Rakamlar: numarayla kanal",
+      "playerHint": "↑ ↓ kanal değiştir · ← kanal listesi · → bilgi · OK kumandalar"
     }
   }
 }

@@ -8621,7 +8621,9 @@
         "title": "Ingen kanal matchar filtren",
         "action": "Ta bort filter"
       },
-      "pageFailed": "En del av listan kunde inte laddas."
+      "pageFailed": "En del av listan kunde inte laddas.",
+      "allCountries": "Alla länder",
+      "allLanguages": "Alla språk"
     },
     "category": {
       "general": "Allmänt",
@@ -8650,7 +8652,8 @@
         "title": "Inga favoritkanaler än",
         "body": "Tryck på hjärtat i kanallistan.",
         "action": "Gå till kanaler"
-      }
+      },
+      "orderKept": "Ordningen oförändrad"
     },
     "epg": {
       "none": "Inga programdata",
@@ -8855,6 +8858,11 @@
         "action": "Aktivera",
         "cancel": "Avbryt"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK plockar upp en rad. Flytta med ↑ och ↓, OK lägger ner, Tillbaka avbryter.",
+      "channelsHint": "OK tittar · → hjärta · Kanal +/− en sida · Siffror: kanal efter nummer",
+      "playerHint": "↑ ↓ byt kanal · ← kanallista · → info · OK reglage"
     }
   }
 }

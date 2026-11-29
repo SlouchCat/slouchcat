@@ -9239,7 +9239,9 @@
         "title": "Žádný kanál neodpovídá filtrům",
         "action": "Zrušit filtry"
       },
-      "pageFailed": "Část seznamu se nepodařilo načíst."
+      "pageFailed": "Část seznamu se nepodařilo načíst.",
+      "allCountries": "Všechny země",
+      "allLanguages": "Všechny jazyky"
     },
     "category": {
       "general": "Obecné",
@@ -9268,7 +9270,8 @@
         "title": "Zatím žádné oblíbené kanály",
         "body": "Klepněte na srdce v seznamu kanálů.",
         "action": "Přejít na kanály"
-      }
+      },
+      "orderKept": "Pořadí beze změny"
     },
     "epg": {
       "none": "Žádná data o programu",
@@ -9479,6 +9482,11 @@
         "action": "Zapnout",
         "cancel": "Zrušit"
       }
+    },
+    "tv": {
+      "arrangeHint": "OK zvedne řádek. Posuňte ho pomocí ↑ a ↓, OK ho položí, Zpět zruší.",
+      "channelsHint": "OK přehraje · → srdce · Kanál +/− o stránku · Číslice: kanál podle čísla",
+      "playerHint": "↑ ↓ změna kanálu · ← seznam kanálů · → info · OK ovládání"
     }
   }
 }
