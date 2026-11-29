@@ -1409,6 +1409,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Wishes:       pf.wishes,
 	}
 	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
+	pf.opts.LiveNetTargets = newNetTargetFake() // stage H: the fake until the catalog resolves (P9 replaces it)
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

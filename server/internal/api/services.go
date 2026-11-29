@@ -844,3 +844,15 @@ type LiveAdminService interface {
 	// UpdateConfig changes the settings; *model.ValidationError for a value out of range.
 	UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error)
 }
+
+// LiveNetTargetService resolves fixed targets in the home network for their confirmation
+// (x-visibility admin, concept 28 stage H, contract 1.47.0, 04 10.9, 12 4.5). It only reads: a DNS
+// lookup, no connection to the target.
+type LiveNetTargetService interface {
+	// Resolve looks up req.Host once and answers the addresses that may be confirmed and the
+	// refused ones with their reason; the confirmToken binds host, addresses and ports to the
+	// administrator adminID for 10 minutes. *model.ValidationError for a host that does not
+	// resolve, a network wider than /28 or /124 or more than 16 ports; *model.LiveTooFastError
+	// after 10 requests per minute of the same administrator.
+	Resolve(ctx context.Context, adminID int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error)
+}

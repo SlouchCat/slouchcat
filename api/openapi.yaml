@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.46.0
+  version: 1.47.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -172,6 +172,16 @@ info:
     answers 404, never 403. No answer carries an address, a user, a password or a header value of a
     source (T-28): secrets are write-only. There is no catch-up, no archive, no tuner, no multi-view
     and no connection limit per source (concept 28, list of exclusions).
+
+    Live TV in the home network (concept 28 stage H, contract 1.47.0, ADR 0051; additive): a source
+    may reach devices in the home network only at fixed targets the administrator confirms for that
+    source (`LiveSourceWrite.localTargets`, one address and one port by default; a network of at most
+    16 addresses or a range of at most 16 ports only with a second confirmation, never with a
+    gateway). `resolveLiveNetTarget` resolves an address or a hostname and binds the shown addresses
+    to a token; streams over UDP, RTP and multicast listen on a chosen interface
+    (`LiveSourceWrite.listenInterface`). Entries of a list that point to the home network outside the
+    targets are never connected and are only counted per network and port
+    (`LiveSource.localNotAllowed`), without an address.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -13854,7 +13864,9 @@ paths:
         (public targets only) and changes no channel. A channel list gives a preview run (`outcome:
         preview`, kept 1 hour) whose entries `listLiveSourceImportItems` lists. A local address answers
         `result: error`, `error: local_not_allowed` without a fetch; an unsupported scheme
-        `unsupported_scheme` without a connection.
+        `unsupported_scheme` without a connection. Since contract 1.47.0 an address in the home network
+        that the request itself names and that no fixed target of the source covers adds `localHint`
+        with that address (O-10); entries of a list never name an address.
       tags: [live-admin]
       x-visibility: admin
       requestBody:
@@ -13876,6 +13888,45 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "404":
           $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/net-targets/resolve:
+    post:
+      operationId: resolveLiveNetTarget
+      summary: Resolve a fixed target in the home network for confirmation (contract 1.47.0)
+      description: |
+        Since contract 1.47.0 (concept 28 stage H, LA-03 step 2a, 04 10.9, 12 4.5). Resolves `host` (an
+        address or a hostname) once and answers the addresses that may be confirmed as fixed targets
+        of a source, each with the ports, and the ones that can never be confirmed with their reason.
+        Nothing connects to the target. `confirmToken` binds the shown resolution (host, addresses,
+        ports) to the calling administrator for 10 minutes; `LiveNetTargetWrite` needs it, so a later
+        change of the resolution needs a new confirmation. A network (`prefixLength` below 32 or 128)
+        or a port range is `wide` and needs `wideConfirm` with the counts shown. Rejected as 422
+        `validation_failed`: a network wider than /28 (IPv4) or /124 (IPv6), more than 16 ports, a
+        host that does not resolve. At most 10 requests per minute per administrator (429
+        `live_too_fast`). Only reads (a DNS lookup), so the sandbox (ADR 0057) does not stop it.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveNetTargetResolveRequest"
+      responses:
+        "200":
+          description: The addresses to confirm and the refused ones.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveNetTargetResolution"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
         "422":
           $ref: "#/components/responses/LiveValidationFailed"
         "429":
@@ -13908,7 +13959,8 @@ paths:
       summary: Change a live TV source (contract 1.46.0)
       description: |
         Since contract 1.46.0. Secret fields are write-only: absent keeps them, an empty string removes
-        them. A change of address, credentials, headers or origins ends every receiver of the source
+        them. A change of address, credentials, headers or origins (since contract 1.47.0 also of the
+        fixed targets `localTargets` and of `listenInterface`) ends every receiver of the source
         within 5 seconds and needs `confirm` with the number of viewers from `LiveSource.running`;
         without it, or when the number changed, the answer is 409 `live_conflict` (`reason:
         confirm_running`, extensions `viewers`). Name and the switches for new channels need no
@@ -27935,6 +27987,14 @@ components:
             disturbed:
               type: integer
               minimum: 0
+            localTargets:
+              type: integer
+              minimum: 0
+              description: Since contract 1.47.0. Fixed targets in the home network of all sources.
+            localTargetSources:
+              type: integer
+              minimum: 0
+              description: Since contract 1.47.0. Sources with at least one fixed target.
         attention:
           type: array
           maxItems: 50
@@ -27957,6 +28017,45 @@ components:
               description: Accounts with the switch «Live-TV» on.
         containment:
           $ref: "#/components/schemas/LiveContainmentState"
+        network:
+          $ref: "#/components/schemas/LiveNetwork"
+
+    LiveNetwork:
+      type: object
+      required: [mode, interfaces, multicastSuspectMissing]
+      description: |
+        Since contract 1.47.0 (stage H, LA-01, LA-03 step 2a). The network mode of the container from
+        the environment (`SLOUCHCAT_LIVE_NETWORK`, set by the optional compose files): `bridge` (the
+        default), `host` (network mode «host», the loopback and the addresses of the host are open to
+        the server and stay never confirmable) or `own` (an own network of the container, macvlan or
+        ipvlan). `interfaces` are the ones a source may listen on.
+      properties:
+        mode:
+          type: string
+          enum: [bridge, host, own]
+        interfaces:
+          type: array
+          maxItems: 64
+          items:
+            $ref: "#/components/schemas/LiveNetInterface"
+        multicastSuspectMissing:
+          type: boolean
+          description: «Vermutlich fehlt das Netz für Multicast. Siehe Installationsanleitung.» (a multicast channel received no packet for 10 s).
+
+    LiveNetInterface:
+      type: object
+      required: [name, addresses, multicast]
+      properties:
+        name:
+          type: string
+        addresses:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+        multicast:
+          type: boolean
+          description: The interface has the flag MULTICAST.
 
     LiveAttention:
       type: object
@@ -27967,7 +28066,9 @@ components:
           type: string
           description: |
             Kind of the entry. No enum, so a new kind breaks no client. Known kinds: `channel_disturbed`,
-            `source_import_failed`, `source_access_check`, `source_host_mismatch`.
+            `source_import_failed`, `source_access_check`, `source_host_mismatch`; since contract 1.47.0
+            `multicast_no_packets` (a multicast channel received no packet for 10 s; the network for
+            multicast is probably missing).
         channelId:
           type: integer
           format: int64
@@ -28141,7 +28242,9 @@ components:
           description: |
             Kind of the event. No enum, so a new kind breaks no client. Known kinds: `ingest_started`,
             `ingest_ended`, `reconnect`, `disturbed`, `recovered`, `precaution_resting`, `single_stream`,
-            `access_check`, `import_done`, `import_failed`.
+            `access_check`, `import_done`, `import_failed`; since contract 1.47.0 `net_target_confirmed`
+            and `net_target_revoked` (a fixed target in the home network, with `host`, `port` and
+            `accountEmail`).
         channelId:
           type: integer
           format: int64
@@ -28158,6 +28261,14 @@ components:
         host:
           type: string
           description: The host of an address involved; never a path, a user or a password.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Since contract 1.47.0. The port of a fixed target (the first of a range).
+        accountEmail:
+          type: string
+          description: Since contract 1.47.0. The administrator who confirmed or revoked a fixed target.
 
     LiveEventPage:
       type: object
@@ -28279,6 +28390,233 @@ components:
             orphanFavorites:
               type: integer
               minimum: 0
+        localTargets:
+          type: array
+          maxItems: 16
+          description: |
+            Since contract 1.47.0 (stage H). The fixed targets in the home network confirmed for this
+            source; every connection of the source (list, channel, redirect, variant, segment, key) may
+            reach these and no other local address. Absent or empty = none.
+          items:
+            $ref: "#/components/schemas/LiveNetTarget"
+        listenInterface:
+          type: string
+          description: |
+            Since contract 1.47.0. Name of the network interface (for example `eth0`) the UDP, RTP and
+            multicast streams of the source listen on; absent = none chosen.
+        localNotAllowed:
+          type: array
+          maxItems: 100
+          description: |
+            Since contract 1.47.0 (12 4.5, LA-02). Entries of the list of the last import that point to
+            the home network outside the fixed targets: never connected, counted per network (/24 for
+            IPv4, /64 for IPv6) and port, without a single address and without a connection attempt, so
+            the state is the same whether something listens there or not. The rows with the most
+            entries first.
+          items:
+            $ref: "#/components/schemas/LiveLocalNotAllowed"
+
+    LiveLocalNotAllowed:
+      type: object
+      required: [network, port, entries]
+      description: One summary row «n Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe» (contract 1.47.0).
+      properties:
+        network:
+          type: string
+          description: The network in CIDR notation, /24 (IPv4) or /64 (IPv6), for example `192.168.1.0/24`.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        scheme:
+          type: string
+          enum: [http, https, udp, rtp]
+        entries:
+          type: integer
+          minimum: 1
+          description: Number of entries of the list that point to this network and port.
+
+    LiveNetTarget:
+      type: object
+      required: [id, address, prefixLength, portFrom, portTo, wide, confirmedAt]
+      description: |
+        A fixed target in the home network of one source (contract 1.47.0, 04 10.9, 12 4.5): an
+        address (or a network of at most 16 addresses) with a port (or a range of at most 16 ports).
+        For UDP and RTP the target is the multicast group with its port, or the allowed sender of a
+        unicast stream with the listening port (stage H).
+      properties:
+        id:
+          type: integer
+          format: int64
+        address:
+          type: string
+          description: Normalised address; for a network its network address.
+        prefixLength:
+          type: integer
+          minimum: 28
+          maximum: 128
+          description: 32 (IPv4) or 128 (IPv6) = one address; at least 28 (IPv4) or 124 (IPv6).
+        portFrom:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        portTo:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Equal to `portFrom` for one port; at most 16 ports.
+        wide:
+          type: boolean
+          description: A network or a port range, confirmed a second time (RT-05).
+        hostname:
+          type: string
+          description: The hostname the address was resolved from, if the administrator entered one.
+        confirmedAt:
+          type: integer
+          format: int64
+
+    LiveNetTargetWrite:
+      type: object
+      description: |
+        One fixed target of `LiveSourceWrite.localTargets` (contract 1.47.0). `id` alone keeps a stored
+        target of the source unchanged. A new target names `address`, `portFrom` and `confirmToken`
+        from `resolveLiveNetTarget` (the address must be one of the resolution, with its ports); the
+        default is one address and one port. A network (`prefixLength` below 32 or 128) or a port
+        range needs `wideConfirm` with the counts shown («<addresses>,<ports>», for example `16,1`)
+        and is never accepted when it contains a gateway. At most 16 targets per source. Never
+        confirmable: loopback, `0.0.0.0/8`, the unspecified address, link-local (with the metadata
+        addresses), the own addresses of the server and the networks of its interfaces, in network
+        mode «host» also those of the host. A violation answers 422 `validation_failed`.
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: A stored target of this source to keep.
+        address:
+          type: string
+          maxLength: 45
+        prefixLength:
+          type: integer
+          minimum: 28
+          maximum: 128
+          description: Absent = one address.
+        portFrom:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        portTo:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Absent = `portFrom`.
+        confirmToken:
+          type: string
+          maxLength: 512
+          description: From `resolveLiveNetTarget`; binds the confirmed resolution (T-5).
+        wideConfirm:
+          type: string
+          maxLength: 16
+          pattern: "^[0-9]{1,2},[0-9]{1,2}$"
+          description: The second confirmation of a network or range, «<addresses>,<ports>» as shown.
+
+    LiveNetTargetResolveRequest:
+      type: object
+      required: [host, portFrom]
+      description: A target to resolve (contract 1.47.0, `resolveLiveNetTarget`).
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 253
+          description: An IPv4 or IPv6 address or a hostname; no scheme, no port, no path.
+        prefixLength:
+          type: integer
+          minimum: 28
+          maximum: 128
+          description: A network instead of one address (only with an address); absent = one address.
+        portFrom:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        portTo:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Absent = `portFrom`.
+
+    LiveNetTargetCandidate:
+      type: object
+      required: [address, prefixLength, portFrom, portTo, wide, addressCount, portCount]
+      description: One address (or network) of a resolution that may be confirmed.
+      properties:
+        address:
+          type: string
+        prefixLength:
+          type: integer
+          minimum: 28
+          maximum: 128
+        portFrom:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        portTo:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        wide:
+          type: boolean
+          description: Needs `wideConfirm` («addressCount,portCount»).
+        addressCount:
+          type: integer
+          minimum: 1
+          maximum: 16
+        portCount:
+          type: integer
+          minimum: 1
+          maximum: 16
+
+    LiveNetTargetRefused:
+      type: object
+      required: [address, reason]
+      properties:
+        address:
+          type: string
+        reason:
+          type: string
+          description: |
+            Stable code why the address can never be a fixed target, translated by the client. No enum,
+            so a new code breaks no client. Known codes: `loopback`, `unspecified`, `link_local`,
+            `own_address`, `own_network`, `host_address`, `gateway`, `too_wide`, `public`.
+
+    LiveNetTargetResolution:
+      type: object
+      required: [host, addresses, refused]
+      description: The answer of `resolveLiveNetTarget` (contract 1.47.0).
+      properties:
+        host:
+          type: string
+          description: The host as resolved (normalised).
+        hostname:
+          type: boolean
+          description: The host was a hostname, not an address.
+        addresses:
+          type: array
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/LiveNetTargetCandidate"
+        refused:
+          type: array
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/LiveNetTargetRefused"
+        confirmToken:
+          type: string
+          description: Binds `addresses` with their ports to this administrator; absent when none can be confirmed.
+        expiresAt:
+          type: integer
+          format: int64
+          description: Unix milliseconds; the token is valid 10 minutes.
 
     LiveSourceHeaderWrite:
       type: object
@@ -28371,6 +28709,22 @@ components:
           items:
             type: string
             maxLength: 300
+        localTargets:
+          type: array
+          maxItems: 16
+          description: |
+            Since contract 1.47.0 (stage H). Replaces the whole list of fixed targets in the home network;
+            absent = unchanged, empty = none. A change raises the rule version of the source and ends its
+            receivers (needs `confirm` on update).
+          items:
+            $ref: "#/components/schemas/LiveNetTargetWrite"
+        listenInterface:
+          type: string
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_.:@-]*$"
+          description: |
+            Since contract 1.47.0. The network interface UDP, RTP and multicast streams listen on, one of
+            `LiveOverview.network.interfaces`; an empty string = none.
         newChannelsEnabled:
           type: boolean
         takeGroups:
@@ -28403,7 +28757,8 @@ components:
           enum: [auth_rejected, unreachable, timeout, not_a_playlist, too_large, drm, local_not_allowed, hls_manifest_not_list, unsupported_scheme,
             redirect_downgrade, too_many_redirects, access_missing]
           description: |
-            `unsupported_scheme` («Protokoll nicht unterstützt») for every scheme but http and https; no connection is made.
+            `unsupported_scheme` («Protokoll nicht unterstützt») for every scheme but http and https (since contract
+            1.47.0 also udp and rtp for a single stream); no connection is made.
             Since contract 1.46.0 also (additive, before its release): `redirect_downgrade` (a redirect from https to
             http, refused), `too_many_redirects` (more than 5), `access_missing` (an existing source whose stored
             credentials are gone, for example after a backup without secrets; enter them again). A failed certificate
@@ -28420,6 +28775,30 @@ components:
           type: integer
           format: int64
           description: A run with outcome `preview`, kept 1 hour; read with `getLiveSourceImport`.
+        localHint:
+          $ref: "#/components/schemas/LiveLocalHint"
+
+    LiveLocalHint:
+      type: object
+      required: [address]
+      description: |
+        Since contract 1.47.0 (12 4.5 and O-10). Only for an address that the administrator entered in
+        this request and that lies in the home network outside the fixed targets of the source (with
+        `error: local_not_allowed`): «Die Adresse liegt im Heimnetz (192.168.1.20). Bestätige sie als
+        festes Ziel dieser Quelle.» Nothing connects to it. Never for an entry of a list.
+      properties:
+        address:
+          type: string
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        scheme:
+          type: string
+          enum: [http, https, udp, rtp]
+        hostname:
+          type: string
+          description: The hostname as entered, when the address was resolved from one.
 
     LiveImport:
       type: object
@@ -28644,7 +29023,8 @@ components:
           description: Scheme, host and port only.
         scheme:
           type: string
-          enum: [http, https]
+          enum: [http, https, udp, rtp]
+          description: "`udp` and `rtp` since contract 1.47.0 (stage H)."
         format:
           type: string
           enum: [ts, hls]

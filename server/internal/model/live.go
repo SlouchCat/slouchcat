@@ -236,6 +236,10 @@ type LiveOverview struct {
 	HasChannels         bool
 	AccountsEnabled     int
 	Containment         LiveContainment
+	// Stage H (contract 1.47.0): fixed targets of all sources, the sources with one, and the
+	// network mode; Network nil = not reported.
+	LocalTargets, LocalTargetSources int
+	Network                          *LiveNetwork
 }
 
 // LiveStreamParams are the stored parameters of a stream.
@@ -352,6 +356,10 @@ type LiveEvent struct {
 	SourceName  string
 	Code        string
 	Host        string
+	// Port and AccountEmail of a fixed target confirmed or revoked (net_target_confirmed,
+	// net_target_revoked; contract 1.47.0).
+	Port         int
+	AccountEmail string
 }
 
 // LiveEventPage is one page of the log.
@@ -384,6 +392,11 @@ type LiveSource struct {
 	RunningViewers                                              *int // nil = not reported
 	Runtime                                                     *LiveSourceRuntime
 	Channels, Active, Missing, Groups, Orphans, OrphanFavorites int
+	// Stage H (contract 1.47.0): the fixed targets in the home network, the interface UDP and RTP
+	// listen on, and the entries of the list outside the targets counted per network and port.
+	LocalTargets    []LiveNetTarget
+	ListenInterface string
+	LocalNotAllowed []LiveLocalNotAllowed
 }
 
 // LiveProgress is the progress of a running import.
@@ -409,6 +422,12 @@ type LiveSourceWrite struct {
 	AddToChannelID                                       *int64 // single: a further stream of this channel
 	Origins                                              *[]string
 	NewChannelsEnabled, TakeGroups, TakeNumbers, Enabled *bool
+	// Stage H (contract 1.47.0): LocalTargets replaces the whole list (nil = unchanged);
+	// ListenInterface "" = none. AdminID is the administrator who sends the write, set by the API
+	// from the session: a confirmToken is bound to it.
+	LocalTargets    *[]LiveNetTargetWrite
+	ListenInterface *string
+	AdminID         int64
 }
 
 // LiveStreamTest is the result of one check of a stream; it carries no address.
@@ -433,6 +452,7 @@ type LiveSourceTest struct {
 	XtreamGroups    *int
 	Stream          *LiveStreamTest
 	PreviewImportID int64
+	LocalHint       *LiveLocalHint // stage H: only for an address the request itself names (12 O-10)
 }
 
 // LiveImport is an import run or a preview.

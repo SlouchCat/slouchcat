@@ -42,6 +42,8 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 	out.Counts.Sources, out.Counts.Channels, out.Counts.ActiveChannels = o.Sources, o.Channels, o.ActiveChannels
 	out.Counts.Ingests, out.Counts.Viewers, out.Counts.Disturbed, out.Counts.Transcodes = o.Ingests, o.Viewers, o.Disturbed, o.Transcodes
 	out.Setup.HasSource, out.Setup.HasChannels, out.Setup.AccountsEnabled = o.HasSource, o.HasChannels, o.AccountsEnabled
+	out.Counts.LocalTargets, out.Counts.LocalTargetSources = &o.LocalTargets, &o.LocalTargetSources
+	out.Network = toLiveNetwork(o.Network)
 	for _, a := range o.Attention {
 		out.Attention = append(out.Attention, gen.LiveAttention{Kind: a.Kind, ChannelId: optInt64(a.ChannelID),
 			ChannelName: optString(a.ChannelName), SourceId: optInt64(a.SourceID), SourceName: optString(a.SourceName),
@@ -159,7 +161,8 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 		Origins: strings0(src.Origins), NewChannelsEnabled: src.NewChannelsEnabled, TakeGroups: src.TakeGroups, TakeNumbers: src.TakeNumbers,
 		ImportState: gen.LiveImportState(src.ImportState), ImportError: optString(src.ImportError), LastImportAt: optMs(src.LastImportAt),
 		AccessState: gen.LiveAccessState(src.AccessState), AccessRetryAt: optMs(src.AccessRetryAt), HostMismatch: optTrue(src.HostMismatch),
-		Runtime: toLiveSourceRuntime(src.Runtime)}
+		Runtime: toLiveSourceRuntime(src.Runtime), LocalTargets: toLiveNetTargets(src.LocalTargets),
+		ListenInterface: optString(src.ListenInterface), LocalNotAllowed: toLiveLocalNotAllowed(src.LocalNotAllowed)}
 	if src.Progress != nil {
 		out.Progress = &gen.LiveProgress{Done: src.Progress.Done, Total: src.Progress.Total}
 	}
@@ -171,11 +174,13 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	return out
 }
 
-// fromLiveSourceWrite maps the body of createLiveSource, updateLiveSource and testLiveSource.
-func fromLiveSourceWrite(b gen.LiveSourceWrite) model.LiveSourceWrite {
+// fromLiveSourceWrite maps the body of createLiveSource, updateLiveSource and testLiveSource;
+// adminID is the calling administrator, to whom a confirmToken of a fixed target is bound.
+func fromLiveSourceWrite(b gen.LiveSourceWrite, adminID int64) model.LiveSourceWrite {
 	out := model.LiveSourceWrite{Name: b.Name, URL: b.Url, Username: b.Username, Password: b.Password, UserAgent: b.UserAgent,
 		UploadID: b.UploadId, PreviewImportID: b.PreviewImportId, ExcludeEntries: deref(b.ExcludeEntries), Origins: b.Origins,
-		NewChannelsEnabled: b.NewChannelsEnabled, TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled}
+		NewChannelsEnabled: b.NewChannelsEnabled, TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled,
+		LocalTargets: fromLiveNetTargetWrites(b.LocalTargets), ListenInterface: b.ListenInterface, AdminID: adminID}
 	if b.Kind != nil {
 		kind := string(*b.Kind)
 		out.Kind = &kind
@@ -203,7 +208,7 @@ func toLiveStreamTest(t model.LiveStreamTest) gen.LiveStreamTest {
 
 func toLiveSourceTest(t model.LiveSourceTest) gen.LiveSourceTest {
 	out := gen.LiveSourceTest{Result: gen.LiveSourceTestResult(t.Result), ErrorLine: optPositive(t.ErrorLine),
-		PreviewImportId: optInt64(t.PreviewImportID)}
+		PreviewImportId: optInt64(t.PreviewImportID), LocalHint: toLiveLocalHint(t.LocalHint)}
 	if t.Error != "" {
 		e := gen.LiveSourceTestError(t.Error)
 		out.Error = &e
@@ -446,7 +451,7 @@ func (s *server) ListLiveEvents(ctx context.Context, req gen.ListLiveEventsReque
 	for _, e := range page.Items {
 		out.Items = append(out.Items, gen.LiveEvent{Id: e.ID, At: e.At.UnixMilli(), Kind: e.Kind, ChannelId: optInt64(e.ChannelID),
 			ChannelName: optString(e.ChannelName), SourceId: optInt64(e.SourceID), SourceName: optString(e.SourceName),
-			Code: optString(e.Code), Host: optString(e.Host)})
+			Code: optString(e.Code), Host: optString(e.Host), Port: optPositive(e.Port), AccountEmail: optString(e.AccountEmail)})
 	}
 	return out, nil
 }
@@ -474,7 +479,8 @@ func (s *server) TestLiveSource(ctx context.Context, req gen.TestLiveSourceReque
 	w := fromLiveSourceWrite(gen.LiveSourceWrite{Kind: b.Kind, Name: b.Name, Url: b.Url, Username: b.Username, Password: b.Password,
 		Headers: b.Headers, UserAgent: b.UserAgent, UploadId: b.UploadId, PreviewImportId: b.PreviewImportId,
 		ExcludeEntries: b.ExcludeEntries, Single: b.Single, Origins: b.Origins, NewChannelsEnabled: b.NewChannelsEnabled,
-		TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled})
+		TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled, LocalTargets: b.LocalTargets,
+		ListenInterface: b.ListenInterface}, adminAccountID(ctx))
 	t, err := s.opts.LiveAdmin.TestSource(ctx, deref(b.SourceId), w)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
@@ -486,7 +492,7 @@ func (s *server) CreateLiveSource(ctx context.Context, req gen.CreateLiveSourceR
 	if err := s.liveAdmin(); err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	src, err := s.opts.LiveAdmin.CreateSource(ctx, fromLiveSourceWrite(deref(req.Body)))
+	src, err := s.opts.LiveAdmin.CreateSource(ctx, fromLiveSourceWrite(deref(req.Body), adminAccountID(ctx)))
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
@@ -508,7 +514,7 @@ func (s *server) UpdateLiveSource(ctx context.Context, req gen.UpdateLiveSourceR
 	if err := s.liveAdmin(); err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	src, err := s.opts.LiveAdmin.UpdateSource(ctx, req.SourceId, fromLiveSourceWrite(deref(req.Body)), req.Params.Confirm)
+	src, err := s.opts.LiveAdmin.UpdateSource(ctx, req.SourceId, fromLiveSourceWrite(deref(req.Body), adminAccountID(ctx)), req.Params.Confirm)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
