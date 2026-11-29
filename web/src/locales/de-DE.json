@@ -285,7 +285,8 @@
           "too_wide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports."
         },
         "errors": {
-          "tooWide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports."
+          "tooWide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports.",
+          "invalidTarget": "Netz oder Ports sind ungültig. Ein Netz beginnt an seiner ersten Adresse, zum Beispiel 192.168.1.16/28; ein Bereich geht von klein nach groß."
         },
         "outsideTitle": "Ziele im Heimnetz außerhalb der Freigabe",
         "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe. Slouchcat verbindet ihn nie.",

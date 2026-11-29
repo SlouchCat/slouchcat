@@ -3291,15 +3291,24 @@
           "gateway": "The network contains a gateway: never allowed. Allow single addresses.",
           "too_wide": "Too large: at most 16 addresses (/28 for IPv4, /124 for IPv6) and 16 ports.",
           "public": "Public address: it needs no permission.",
-          "unknown": "Never allowed ({{code}})."
+          "unknown": "Never allowed ({{code}}).",
+          "reserved": "Reserved address (for example 240.0.0.0/4 or an IPv6 transition range): never allowed.",
+          "multicast": "Multicast control group (224.0.0.0/24, ff02::/16) or a network only partly made of groups: never allowed.",
+          "invalid": "Not a valid target: check the address, network and ports."
         },
         "errors": {
           "unresolvable": "The hostname cannot be resolved.",
           "tooWide": "Too large: at most 16 addresses (/28 for IPv4, /124 for IPv6) and 16 ports.",
           "tooMany": "At most 16 targets per source.",
-          "gateway": "The network contains a gateway. Allow single addresses.",
           "confirmToken": "The confirmation expired or no longer matches the resolution. Check the target again.",
-          "wideConfirm": "The second confirmation for the network or range is missing."
+          "wideConfirm": "The second confirmation for the network or range is missing.",
+          "hostInvalid": "This is neither an address nor a hostname. Enter it without scheme, port and path, for example 192.168.1.20.",
+          "invalidTarget": "The network or the ports are invalid. A network starts at its first address, for example 192.168.1.16/28; a range goes from low to high.",
+          "incomplete": "A new target is missing details. Check it again.",
+          "duplicate": "This target is already in the list.",
+          "staleTarget": "A stored target no longer exists. Reload the page and check the list.",
+          "interface": "This interface does not exist (any more). Choose one from the list.",
+          "badUrl": "Invalid address. UDP and RTP only listen on ports from 1024."
         },
         "toStep": "Back to step 2: confirm target",
         "open": "Open targets in the home network",

@@ -1,10 +1,13 @@
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '@/api/client';
 import {
   draftsOfTargets,
   hostOf,
   isMulticast,
   listFromInternet,
   localScheme,
+  netTargetProblem,
   revokedTargets,
   writeOfTargets,
   type NetTargetDraft,
@@ -105,5 +108,49 @@ describe('the sentences of the confirmation', () => {
     expect(listFromInternet('m3u_file', undefined, targets)).toBe(false);
     // A list in a confirmed network comes from a target too.
     expect(listFromInternet('m3u_url', '239.10.0.9', [group])).toBe(false);
+  });
+});
+
+describe('netTargetProblem (422 of the resolution and of a save)', () => {
+  // The key with its values, so the test sees which text the form would show.
+  const t = ((key: string, values?: { code?: string }) =>
+    values?.code ? `${key}:${values.code}` : key) as unknown as TFunction;
+  const invalid = (field: string, code: string) =>
+    new ApiError(422, {
+      type: 'about:blank',
+      title: 'validation failed',
+      status: 422,
+      code: 'validation_failed',
+      errors: [{ field, code }],
+    });
+
+  it('says the field errors of a target in the words of step 2a', () => {
+    const cases: [string, string, string][] = [
+      ['host', 'unresolvable', 'admin.live.netTargets.errors.unresolvable'],
+      ['host', 'invalid', 'admin.live.netTargets.errors.hostInvalid'],
+      ['prefixLength', 'too_wide', 'admin.live.netTargets.errors.tooWide'],
+      ['portTo', 'invalid', 'admin.live.netTargets.errors.invalidTarget'],
+      ['localTargets', 'too_many', 'admin.live.netTargets.errors.tooMany'],
+      ['localTargets[2]', 'duplicate', 'admin.live.netTargets.errors.duplicate'],
+      ['localTargets[0]', 'required', 'admin.live.netTargets.errors.incomplete'],
+      ['localTargets[0]', 'gateway', 'admin.live.netTargets.refused.gateway'],
+      ['localTargets[1].confirmToken', 'invalid', 'admin.live.netTargets.errors.confirmToken'],
+      ['localTargets[1].wideConfirm', 'required', 'admin.live.netTargets.errors.wideConfirm'],
+      ['localTargets[1].portTo', 'too_wide', 'admin.live.netTargets.errors.tooWide'],
+      ['localTargets[1].id', 'not_found', 'admin.live.netTargets.errors.staleTarget'],
+      ['listenInterface', 'not_found', 'admin.live.netTargets.errors.interface'],
+      ['url', 'bad_url', 'admin.live.netTargets.errors.badUrl'],
+    ];
+    for (const [field, code, key] of cases)
+      expect(netTargetProblem(t, invalid(field, code)), `${field}:${code}`).toBe(key);
+  });
+
+  it('says a known refusal of a target as its reason, an unknown code as invalid', () => {
+    expect(netTargetProblem(t, invalid('localTargets[0]', 'reserved'))).toBe(
+      'admin.live.netTargets.refused.reserved',
+    );
+    expect(netTargetProblem(t, invalid('localTargets[0]', 'something_new'))).toBe(
+      'admin.live.netTargets.errors.invalidTarget',
+    );
   });
 });

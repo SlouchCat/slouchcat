@@ -188,6 +188,9 @@ const REFUSALS = new Set([
   'gateway',
   'too_wide',
   'public',
+  'reserved',
+  'multicast',
+  'invalid',
 ]);
 
 export function refusalText(t: TFunction, reason: string): string {
@@ -196,20 +199,45 @@ export function refusalText(t: TFunction, reason: string): string {
     : t('admin.live.netTargets.refused.unknown', { code: reason });
 }
 
-/** Field error codes of a target (422 `validation_failed`) the form says in its own words. */
-const FIELD_KEYS = {
-  unresolvable: 'admin.live.netTargets.errors.unresolvable',
-  too_wide: 'admin.live.netTargets.errors.tooWide',
-  too_many: 'admin.live.netTargets.errors.tooMany',
-  gateway: 'admin.live.netTargets.errors.gateway',
-  confirm_token: 'admin.live.netTargets.errors.confirmToken',
-  wide_confirm: 'admin.live.netTargets.errors.wideConfirm',
-} as const;
+type ErrorKey =
+  | 'unresolvable'
+  | 'hostInvalid'
+  | 'tooWide'
+  | 'tooMany'
+  | 'invalidTarget'
+  | 'incomplete'
+  | 'duplicate'
+  | 'confirmToken'
+  | 'wideConfirm'
+  | 'staleTarget'
+  | 'interface'
+  | 'badUrl';
 
-const fieldKey = (code: string) =>
-  Object.prototype.hasOwnProperty.call(FIELD_KEYS, code)
-    ? FIELD_KEYS[code as keyof typeof FIELD_KEYS]
-    : undefined;
+/**
+ * A field error of the resolution or of a save in the words of step 2a (422 `validation_failed`):
+ * `host`, `prefixLength`, `portFrom`, `portTo` of `resolveLiveNetTarget`; `localTargets`,
+ * `localTargets[i]` and its fields, `listenInterface` and `url` of a source. A reason of
+ * `localTargets[i]` is a refusal (`loopback`, `gateway`, …).
+ */
+function fieldError(field: string, code: string): ErrorKey | { refused: string } | undefined {
+  const own = /^localTargets\[\d+\](?:\.(\w+))?$/.exec(field);
+  const part = own ? own[1] : field;
+  if (field === 'localTargets' && code === 'too_many') return 'tooMany';
+  if (field === 'listenInterface') return 'interface';
+  if (field === 'url' && code === 'bad_url') return 'badUrl';
+  if (field === 'host') return code === 'unresolvable' ? 'unresolvable' : 'hostInvalid';
+  if (own && part === undefined) {
+    if (code === 'required') return 'incomplete';
+    if (code === 'duplicate') return 'duplicate';
+    return REFUSALS.has(code) ? { refused: code } : 'invalidTarget';
+  }
+  if (own && part === 'confirmToken') return 'confirmToken';
+  if (own && part === 'wideConfirm') return 'wideConfirm';
+  if (own && part === 'id') return 'staleTarget';
+  if (part === 'prefixLength' || part === 'portFrom' || part === 'portTo')
+    return code === 'too_wide' ? 'tooWide' : 'invalidTarget';
+  return undefined;
+}
 
 /**
  * The message of a failed resolution or of a save that the server refused for a target: a field
@@ -217,10 +245,12 @@ const fieldKey = (code: string) =>
  */
 export function netTargetProblem(t: TFunction, error: unknown): string {
   if (isApiError(error) && error.code === 'validation_failed') {
-    for (const fieldError of error.problem?.errors ?? []) {
-      const key = fieldKey(fieldError.code);
-      if (key) return t(key);
-      if (REFUSALS.has(fieldError.code)) return refusalText(t, fieldError.code);
+    for (const entry of error.problem?.errors ?? []) {
+      const known = fieldError(entry.field, entry.code);
+      if (known === undefined) continue;
+      return typeof known === 'string'
+        ? t(`admin.live.netTargets.errors.${known}`)
+        : refusalText(t, known.refused);
     }
   }
   return liveProblem(t, error);
