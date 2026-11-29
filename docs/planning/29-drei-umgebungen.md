@@ -988,8 +988,9 @@ Nicht belegt und vom Bau zuerst zu klären:
     Skripte unter `.omc/`. Nach der Suche am Anker nennen ihn im Repository nur
     `scripts/proxmox/create-testserver.sh`, `docs/dev/TESTSERVER.md`, frühere Messberichte in
     `docs/perf/` und der Verlauf in `docs/dev/CURRENT_STATUS.md`; der Bau sucht erneut.
-    **Geklärt (Stufe 2):** nichts. Der Nginx Proxy Manager leitet an die Adresse weiter; den Namen
-    im Heimnetz zog der Router von selbst nach.
+    **Geklärt (Stufe 2), soweit geprüft:** nichts. Der Nginx Proxy Manager leitet an die Adresse
+    weiter, SSH-Einstellungen und Skripte nennen den Namen nicht; den Namen im Heimnetz gab es von
+    selbst. Feste Zuordnungen im Router und andere Geräte sind nicht durchsucht.
 15. Wie der Sicherungsauftrag «alle Container auf pve2» zwei Nummern ausnimmt, ohne dass ein
     später angelegter Container aus der Sicherung fällt (Abschnitt 12.3). **Geklärt (Stufe 2):**
     `exclude 191,192` neben `all 1`; die Liste der gesicherten Container nennt alle übrigen weiter.
@@ -1133,7 +1134,7 @@ Fassung 3:
 | B-9 | Namen und feste Adressen im Router (12.2) | Am Router nichts geändert: Die Namen entstehen aus DHCP von selbst, die Adressen sind nicht festgelegt | Das DNS des Heimnetzes darf durch den Bau nicht ausfallen; feste Zuordnungen bleiben bei Marco. |
 | B-10 | Abnahme: «eine wartende Zustellung aus der kopierten Warteschlange» (14) | Die Kopie enthielt keine. Belegt mit einer auf der Kopie erzeugten Zustellung, die nur an ein Konto der Abnahme ging | In produktiv wartete im Augenblick des Schnappschusses nichts. |
 | B-11 | Abnahme: «am Handy kommt nichts an» (14) | Nicht am Handy geprüft. Belegt über den Zustand `skipped` mit dem Grund `sandbox` und einen Mitschnitt der Verbindungen der Kopie | Der Bau lief ohne Marco. |
-| B-12 | Abnahme: «dieselben Folgen wie produktiv» (14) | Verglichen ist der Ordner auf dem NAS vorher und nachher und was test anzeigt, nicht die Oberfläche von produktiv | Auf produktiv gab es keinen Aufruf mit Anmeldung. |
+| B-12 | Abnahme: «dieselben Folgen wie produktiv» und «die Seite der Wünsche zeigt weiter den Stand aus Seerr» (14) | Verglichen ist der Ordner auf dem NAS vorher und nachher und was test anzeigt, nicht die Oberfläche von produktiv; die Wünsche sind über die Liste der Verwaltung belegt, die Seite eines echten Profils ist nicht aufgerufen | Auf produktiv gab es keinen Aufruf mit Anmeldung, und auf test nur das Konto der Abnahme. |
 | B-13 | Aufräumen von CT 190 (12.5) | Nicht gemacht; die Liste steht in `UMGEBUNGEN.md`, «Was bei Marco bleibt» | Es löscht endgültig. |
 
 Für die Abnahme gab es auf test ein eigenes Konto mit Administratorrecht, angelegt über die
@@ -1150,6 +1151,10 @@ Am Server von Stufe 1 gesehen und nicht geändert (Folgearbeit):
 - **Eine benutzte Einladung** lässt sich nicht löschen, eine offene nur widerrufen.
 - **Jeder Start eines Servers scannt alle Bibliotheken.** Mit drei Instanzen ist das Last auf dem
   NAS, die es vorher nicht gab (Risiko R-5); gemessen ist sie nicht.
+
+An den Skripten bekannt und offen (Review des letzten Commits, `UMGEBUNGEN.md` «Am echten Host
+geprüft»): Das Aufräumen nach einem Signal hat für `pct stop` und `pct start` keine Zeitgrenze,
+und ein Abbruch während `pct shutdown` ist nur gegen die Attrappe geprüft.
 
 Nicht Teil von Stufe 2 und weiter offen: die Punkte 9 und 13 aus Abschnitt 18 und der Zeiger des
 Kanals «Kandidat» (Stufe 3). test meldet bis dahin `release manifest: status 404`.

@@ -560,10 +560,11 @@ exclude`. Die Bind-Mounts der Medien gehören ohnehin nicht zur Sicherung eines 
 ## CT 190 heisst `slouchcat-prod`
 
 CT 190 heisst seit dem 29. November 2026 `slouchcat-prod` (Entscheid F-5), umbenannt **ohne
-Neustart**; seine Adresse 192.168.1.43 ist geblieben. Am alten Namen `slouchcat-nas` hing nichts
-(Abschnitt 18, Punkt 14): Der Nginx Proxy Manager leitet `server.slouchcat.com` an die Adresse
-weiter, nicht an den Namen, und weder die SSH-Einstellungen des Entwicklungsrechners noch ein
-Skript nennen ihn. Im Repository steht er noch in früheren Messberichten in `docs/perf/` und im
+Neustart**; seine Adresse 192.168.1.43 ist geblieben. Am alten Namen `slouchcat-nas` hing nichts,
+soweit geprüft (Abschnitt 18, Punkt 14): Der Nginx Proxy Manager leitet `server.slouchcat.com` an
+die Adresse weiter, nicht an den Namen, und weder die SSH-Einstellungen des Entwicklungsrechners
+noch ein Skript nennen ihn. Feste Zuordnungen im Router und andere Geräte im Heimnetz hat der Bau
+nicht durchsucht. Im Repository steht er noch in früheren Messberichten in `docs/perf/` und im
 Verlauf von `docs/dev/CURRENT_STATUS.md`; sie bleiben, wie sie sind.
 
 ```bash
@@ -575,11 +576,13 @@ pct exec 190 -- sh -c 'printf "%s\n" slouchcat-prod > /etc/hostname'
 pct exec 190 -- sed -i 's/slouchcat-nas/slouchcat-prod/g' /etc/hosts
 ```
 
-Kein Befehl an Docker, kein Neustart, nichts an `.env` oder Stack. Danach geprüft: Der Stack lief
-weiter (die Container zeigten dieselbe Laufzeit wie vorher), `http://192.168.1.43:8096/api/v1/healthz`
-und `https://server.slouchcat.com/api/v1/healthz` antworteten wie vorher. Den Namen im Heimnetz
-hat der Router von selbst nachgezogen, sobald CT 190 seine Adresse erneuerte:
-`http://slouchcat-prod:8096` antwortet, `slouchcat-nas` löst nicht mehr auf.
+Kein Befehl an Docker, kein Neustart, nichts an `.env` oder Stack. Danach geprüft (um 04:00
+noch einmal, mit Protokoll): `pct status 190 --verbose` nennt eine Laufzeit von 2,7 Tagen, die
+Container des Stacks laufen seit 18 Stunden (der Installation von 1.44.1), also kein Neustart;
+`diff` der gesicherten Einstellung zeigt nur die Zeile `hostname`. `healthz` antwortet mit 200
+unter `http://192.168.1.43:8096`, `http://slouchcat-prod:8096` und `https://server.slouchcat.com`.
+Den Namen im Heimnetz gab es, sobald CT 190 seine Adresse erneuerte; `slouchcat-nas` löst nicht
+mehr auf.
 
 ## Was bei Marco bleibt
 
@@ -594,8 +597,10 @@ hat der Router von selbst nachgezogen, sobald CT 190 seine Adresse erneuerte:
   - alte `.env.bak-*` und `compose*.yaml.bak-*` in `/opt/slouchcat/deploy`,
   - das Image `slouchcat:m10` der Messungen für 1.0 (rund 0,5 GB, `docker rmi slouchcat:m10`).
   - `SLOUCHCAT_BROWSE_ROOTS=/` bleibt (Marcos Wunsch vom 25. Oktober 2026).
-- **Am Handy nachsehen,** dass von test und dev nichts ankommt. Der Bau hat es über den Zustand der
-  Zustellung und einen Mitschnitt der Verbindungen belegt, nicht am Gerät (Abschnitt «Stand»).
+- **Am Handy nachsehen,** dass von test und dev nichts ankommt. Der Bau hat es nicht am Gerät
+  geprüft. Belegt ist für test der Zustand einer Zustellung per E-Mail und ein Mitschnitt der
+  Verbindungen; Push und Telegram sind nur als Testnachricht geprüft, die vor dem Senden mit 409
+  endet (Abschnitt «Stand»).
 - **Feste Adressen,** wenn gewünscht: test und dev haben ihre Adresse von DHCP, der Router trägt
   die Namen von selbst ein. Am Router hat der Bau nichts geändert.
 - **Reste des Baus auf `pve2`,** wenn sie niemand mehr braucht: die zwei Sicherungsdateien
@@ -615,9 +620,9 @@ Abschnitt 18 des Papiers.
 | Datenplatte von CT 190 nur lesbar in zwei weiteren Containern, NAS darunter sichtbar (2) | Ja. `pct create` nimmt `mp0` (Bind-Mount von `/rpool/data/subvol-190-disk-1`) und `mp1` zugleich; `findmnt` zeigt beide `ro`, unter `/srv/media/nas` liegen die Ordner des NAS. Die Zeilen `dev0`, `dev1` und `mp1` von `pct config 190` liest das Skript, wie sie dort stehen. |
 | Zuordnung der Benutzernummern (3) | Alle drei Container sind unprivilegiert ohne `lxc.idmap`. In produktiv gehören `config/` und `updater/` 101000:101000, `.env` und der Ordner `deploy/` 100000:100000; die Kopie hat dieselben Eigentümer. |
 | `compose.ct.yaml` von CT 190 (4) | Setzt `build` zurück (`!reset null`) und `SLOUCHCAT_LOG_FORMAT: text`. Gilt für test und dev unverändert und kommt mit der Kopie. |
-| Wann Jobs der Kopie wieder anlaufen (7) | Sofort. Jeder Start reiht einen Scan aller sechs Bibliotheken ein (30 bis 40 s) und danach `library.sweep` (1 bis 3,5 min); was wartete, läuft gleich weiter. Ein Job, der im Schnappschuss «laufend» war, behält seine Frist von fünf Minuten (`jobs.LeaseDuration`) und kommt danach zurück in die Warteschlange, oder er endet «fehlgeschlagen», wenn seine Versuche aufgebraucht sind (gesehen: einmal `wishes.progress` auf dev). |
-| Dauer des Auffrischens (8) | Erste Kopie 346 s (dev) und knapp sechs Minuten (test): 11,8 GiB `config/` und 15,5 GiB `cache/` nach der Zählung von `du`, 3,4 GB und 17 GB auf der Platte des Ziels. Ein zweites Auffrischen gleich danach: 50 s. Die Platzprüfung in Schritt 2 braucht allein rund eine Minute. |
-| Last auf dem NAS mit drei Instanzen (10) | **Nicht gemessen.** Gesehen: Die Scans nach jedem Start lesen das NAS kurz (Zeile oben); `podcast.fetch` holt rund 95 Feeds je fünf Minuten aus dem Netz, nicht vom NAS; test und dev laufen mit `SLOUCHCAT_WORKERS: "1"`. Offen bleibt eine Messung, während auf produktiv jemand schaut. |
+| Wann Jobs der Kopie wieder anlaufen (7) | Sofort. Jeder Start reiht einen Scan aller sechs Bibliotheken ein (fertig nach 30 bis 34 s) und `library.sweep` (1 bis 3,5 min); was wartete, läuft gleich weiter (aus der Tabelle `jobs` beider Kopien gelesen). Für einen Job, der im Schnappschuss «laufend» war, gilt nach dem Code: Er behält seine Frist von fünf Minuten (`jobs.LeaseDuration`) und kommt danach zurück in die Warteschlange, oder er endet «fehlgeschlagen», wenn seine Versuche aufgebraucht sind. |
+| Dauer des Auffrischens (8) | Erste Kopie 346 s (dev) und knapp sechs Minuten (test); ein zweites und drittes Auffrischen von test danach 50 s und 48 s. Kopiert werden 11,8 GiB `config/` und 15,5 GiB `cache/` (scheinbare Grösse); auf der Platte des Ziels belegt `config/` 3,4 GB, weil ZFS komprimiert (Verhältnis 1,55), `cache/` 17 GB. Die Platzprüfung in Schritt 2 braucht allein rund eine Minute (beobachtet, nicht gemessen). |
+| Last auf dem NAS mit drei Instanzen (10) | **Nicht gemessen.** Gesehen: Die Scans nach jedem Start lesen das NAS kurz (Zeile oben); `podcast.fetch` holt rund 90 Feeds in zehn Minuten aus dem Netz, nicht vom NAS; test und dev laufen mit `SLOUCHCAT_WORKERS: "1"`. Offen bleibt eine Messung, während auf produktiv jemand schaut. |
 | `docker compose config --format json` | `name: slouchcat`, die Dienste `slouchcat` und `updater`, `environment` als Objekt, `volumes[].read_only` ist `true` oder fehlt. Die Skripte lesen es so. |
 | `pct shutdown`, `pct stop`, `pct start`, `pct status` | Wie erwartet (`status: stopped`, `status: running`). Docker antwortet nach `pct start` in Sekunden, kein Container läuft von selbst an. Die Wurzelplatte bleibt auf dem Host eingehängt, während der Container steht; `realpath -e` von `/rpool/data/subvol-191-disk-0` ist der Pfad selbst. |
 | Schnappschuss | `snapdir` ist `hidden`, der Pfad `.zfs/snapshot/<name>` ist trotzdem lesbar. `zfs destroy` gleich nach dem Kopieren geht; danach gibt es keinen Schnappschuss von CT 190. |
@@ -625,13 +630,18 @@ Abschnitt 18 des Papiers.
 | `systemd-run --unit=slouchcat-refresh --collect`, `journalctl -u slouchcat-refresh` | Geht. Das Journal der Einheit nennt zusätzlich die Aufgaben von Proxmox (`vzshutdown`, `vzstart`). |
 | Images | `ghcr.io/slouchcat/slouchcat:1.45.0` und `ghcr.io/slouchcat/slouchcat-updater:1.45.0` lassen sich ohne Anmeldung ziehen. |
 | `healthz` der Kopie | `version`, `sandbox: true` und `instanceName` wie eingestellt. |
-| Namen im Heimnetz (14) | Der Router trägt den Namen eines Containers aus DHCP von selbst ein. `slouchcat-prod` erschien, sobald CT 190 seine Adresse erneuerte. |
+| Namen im Heimnetz (14) | Die drei Namen lösen auf, ohne dass am Router etwas eingetragen wurde; offenbar trägt er den Namen ein, den ein Container bei DHCP nennt (am Router selbst nicht nachgesehen). `slouchcat-prod` erschien, sobald CT 190 seine Adresse erneuerte. |
 | Ausnahme im Sicherungsauftrag (15) | `exclude` neben `all 1`: Abschnitt «Sicherung». |
 
 **Nicht am echten Host geprüft:** ein Abbruch mitten im Lauf (Ctrl-C, abgerissene Verbindung,
 `systemctl stop` der Einheit), ein hart beendeter Lauf mit zurückgelassenem Schnappschuss, ein
 Auffrischen, während produktiv ein Update installiert, und eine `.env` mit Kommentaren nach
-Werten. Dafür gibt es nur die Fälle in `scripts/env/refresh.test.sh`.
+Werten. Dafür gibt es nur die Fälle in `scripts/env/refresh.test.sh`. Zwei Dinge daran sind
+bekannt und offen (Review des letzten Commits): Beim Aufräumen nach einem Signal haben `pct stop`
+und `pct start` keine Zeitgrenze, und ob Proxmox ein laufendes Herunterfahren beendet, wenn der
+Befehl dazu abgebrochen wird, zeigt nur die Attrappe. Im schlechtesten Fall steht der
+Ziel-Container danach still; `pct start <id>` behebt es, der Stack bleibt aus, produktiv ist nie
+betroffen.
 
 ## Schwaches NAS zum Messen
 
@@ -725,8 +735,8 @@ Client.
 | Container, Name | CT 190 `slouchcat-prod` | CT 191 `slouchcat-test` | CT 192 `slouchcat-dev` |
 | Adresse (DHCP) | 192.168.1.43 | 192.168.1.72 | 192.168.1.156 |
 | Im Heimnetz | `http://slouchcat-prod:8096`, dazu `https://server.slouchcat.com` | `http://slouchcat-test:8096` | `http://slouchcat-dev:8096` |
-| Version | 1.44.1 | 1.45.0 | Zweig `claude/drei-umgebungen-stufe-2` als `claude-drei-umgebungen-stufe-2-6766cee` |
-| Daten | echt | Kopie vom 29. November 2026, 03:32 | Kopie vom 29. November 2026, 03:47 |
+| Version | 1.44.1 | 1.45.0 | Zweig `claude/drei-umgebungen-stufe-3` als `claude-drei-umgebungen-stufe-3-b0d0baf` (seit 04:26; davor Stufe 2 als `claude-drei-umgebungen-stufe-2-6766cee`) |
+| Daten | echt | Kopie vom 29. November 2026, 04:00 | Kopie vom 29. November 2026, 04:26 |
 | Testbetrieb, Name im Kopf | aus, keiner | an, «Test» | an, «Dev» |
 | Update-Kanal, Begleiter | `stable`, 1.44.1 | `candidate`, 1.45.0 | keiner |
 
@@ -736,33 +746,50 @@ des Kanals «Kandidat» gibt es erst mit Stufe 3; bis dahin meldet die Update-Pr
 `/opt/slouchcat/deploy/dev-occupancy.json` in CT 192; als «wer» trägt `dev-deploy.sh` den
 Git-Benutzer ein, eine Sitzung setzt besser `SLOUCHCAT_DEV_WHO`.
 
+**Anmelden** auf test und dev geht mit den Konten von produktiv, mit demselben Passwort wie dort
+zum Zeitpunkt der Kopie: Die Datenbank ist die Kopie. Was dort geändert wird, bleibt in der Kopie
+und geht mit dem nächsten Auffrischen verloren. Die Marke neben dem Logo («Test», «Dev») und das
+Hinweisband der Verwaltung zeigen, wo man ist.
+
+**Reste der Abnahme:** In CT 191 liegen bis zum Ende der Abnahme von Stufe 3 noch die Werkzeuge
+des Baus (`/usr/local/bin/k29abnahme`, `/usr/local/bin/k29-db-queue.py`, `/root/k29-abnahme.py`)
+und die Passwortdatei `/root/.k29-abnahme-pw`. Das Werkzeug `k29abnahme` kann in einer Kopie (nur
+mit der Marke `sandbox-required`) ein Konto mit Administratorrecht anlegen; es wird mit der
+Abnahme von Stufe 3 wieder entfernt.
+
 ### Abnahme von Stufe 2
 
-Belegt am 29. November 2026 zwischen 02:40 und 03:50 auf der ersten Kopie. Für die Aufrufe mit
+Belegt am 29. November 2026 zwischen 02:40 und 04:30 am Host; die erste Kopie von test lief ab
+03:32, die von dev ab 03:44. Für die Aufrufe mit
 Anmeldung gab es **auf test** ein eigenes Konto mit Administratorrecht
 (`k29-abnahme@abnahme.invalid`), angelegt bei angehaltenem Server über die Funktionen des Servers
 für Einladung, Annahme und Rolle. Sein Passwort war zufällig und lag nur in einer Datei für root
-im Container. Das Konto und ein Gastkonto der Abnahme sind wieder gelöscht: Die Kopie hat danach
-ein Konto, keines unter `abnahme.invalid`. Zwei benutzte Einladungen mit dem Vermerk «k29
-acceptance» bleiben in der Kopie bis zum nächsten Auffrischen. Auf produktiv gab es kein solches
-Konto und keinen Aufruf mit Anmeldung.
+im Container. Das Konto und ein Gastkonto der Abnahme sind wieder gelöscht (danach in der
+Datenbank: ein Konto, keines unter `abnahme.invalid`, keine verwaiste Sitzung; zwei benutzte
+Einladungen mit dem Vermerk «k29 acceptance» blieben). Um 04:00 ist test neu aufgefrischt: In der
+Kopie steht seither nichts mehr von der Abnahme, auch die zwei Einladungen und die Zustellung
+nicht. Auf produktiv gab es kein solches Konto und keinen Aufruf mit Anmeldung.
 
 | Kriterium (Papier, Abschnitt 14) | Beleg |
 |---|---|
 | `healthz` von test und dev | test: `version 1.45.0`, `sandbox true`, `instanceName Test`. dev: nach `refresh.sh dev` `version 1.45.0`, `sandbox true`, `Dev`; nach `dev-deploy.sh` `version claude-drei-umgebungen-stufe-2-6766cee`. **Abweichung:** nicht die Version von produktiv (1.44.1), denn die kennt den Testbetrieb nicht. |
 | Testnachricht abgelehnt | `POST /me/channels/email/test`, `…/push/test`, `…/telegram/test`, `/me/channels/telegram/link` und `/admin/settings/email/test`: alle 409 `sandbox`. |
 | Wartende Zustellung endet «übersprungen» | **Abweichung:** Die kopierte Warteschlange enthielt keine wartende Zustellung (16 gesendet, 15 übersprungen wegen «no recipient», 0 wartend). Darum auf der Kopie erzeugt: Das Konto der Abnahme schaltet seinen E-Mail-Kanal ein und legt eine Einladung an, ein Gast nimmt sie an; das Ereignis geht nur an den Ersteller der Einladung. Der Lauf `notify.deliver` endet `done` mit `skipped: true`, und in der Datenbank steht die Zustellung als `skipped` mit dem Grund `sandbox`. |
-| Am Handy kommt nichts an | **Nicht am Handy geprüft** (bleibt bei Marco). Belegt ist: Ein Mitschnitt auf der Brücke des Hosts (`tcpdump`, DNS-Fragen und neue TCP-Verbindungen von CT 191, 03:24 bis 03:38, die ganze Abnahme auf test) zeigt nur ghcr.io, github.com, TMDB, TVDB, fanart.tv, einen Podcast-Feed, Seerr (Port 5055), Sonarr (8989) und Radarr (7878). Kein Mailserver, nicht `push.slouchcat.com`, nicht Telegram, nicht Google. |
-| Wunsch abgelehnt, Liste in Seerr gleich | `POST /wishes` für einen Film, der fehlt: 409 `sandbox`. Seerr meldet für den verbundenen Benutzer vorher und nachher 174 Wünsche; die Liste der Verwaltung hat vorher und nachher 344 Einträge mit demselben Hash. Die Seite der Wünsche antwortet weiter mit dem Stand aus Seerr (Verbindung `connected`, Seerr 3.5.1). |
+| Am Handy kommt nichts an | **Nicht am Handy geprüft** (bleibt bei Marco). Belegt ist für test: Ein Mitschnitt auf der Brücke des Hosts (`tcpdump`: DNS-Fragen und neue TCP-Verbindungen von CT 191, sonst nichts, also weder anderes UDP noch schon offene Verbindungen) zeigt von 03:32, dem Start der Kopie, bis 03:38, also über die ganze Abnahme auf test, nur ghcr.io und pkg-containers.githubusercontent.com (die Images), github.com, TMDB, TVDB, fanart.tv, einen Podcast-Feed, Seerr (Port 5055), Sonarr (8989) und Radarr (7878). Kein Mail-Port, nicht `push.slouchcat.com`, nicht Telegram, nicht Google. Zugestellt wurde dabei nur über den Kanal E-Mail; Push und Telegram sind nur als Testnachricht geprüft (409, Zeile oben). Dev ist von 04:00 bis 04:20 mitgeschnitten, ohne dass dort etwas ausgelöst wurde: zwölf neue Verbindungen, alle zu Seerr, Sonarr und Radarr im Heimnetz, keine DNS-Frage. |
+| Wunsch abgelehnt, Liste in Seerr gleich | `POST /wishes` für einen Film, der fehlt: 409 `sandbox`. Seerr meldet für den einen verbundenen Benutzer unmittelbar vorher und nachher 174 Wünsche; die Liste der Verwaltung hat vorher und nachher 344 Einträge mit ihren Zuständen aus Seerr und demselben Hash, die Verbindung steht (`connected`, Seerr 3.5.1), und `wishes.sync` läuft auf der Kopie weiter. **Abweichung:** Die Wunschseite eines Profils ist nur für das Konto der Abnahme aufgerufen (200, leer, weil es keine Wünsche hat); die Seite eines echten Profils hat der Bau nicht angesehen. |
 | Podcast-Ordner gleich, dieselben Folgen | Die Liste des Ordners auf dem NAS (27 199 Dateien, 103 Ordner; Pfad, Grösse, Zeit) ist um 03:24 und um 03:38 dieselbe (gleicher SHA-256). Die Kopie kann dort nicht schreiben: `/srv/media` und `/srv/media/nas` sind `ro`, der Server-Container hat `/media` nur lesbar und keine Podcast-Einhängung, und ein `touch` im Ordner endet in CT 191 wie im Docker-Container mit «Read-only file system». test zeigt 100 Podcasts mit 28 758 Folgen, 26 988 davon mit Datei; «Aktualisieren» liest den Feed (202), «Herunterladen» antwortet 409 `sandbox`, kein `podcast.download` läuft, der belegte Platz bleibt gleich. **Abweichung:** Mit produktiv verglichen ist der Ordner, nicht die Liste der Folgen in der Oberfläche (kein Aufruf mit Anmeldung auf produktiv); die Datenbank von test ist die Kopie von produktiv. Zwischen 02:48 und 03:24, bevor es eine Kopie gab, hat produktiv selbst vier Folgen ergänzt. |
 | Gegenprobe a: `compose.env.yaml` fehlt | Probelauf und echter Lauf enden mit `FAIL bolt (a): CT 191 has no compose.env.yaml …; nothing copied`, Exit-Code 1. Nichts angehalten, kein Schnappschuss, kein Container. |
 | Gegenprobe b: `docker compose config` ohne Schalter | Mit der Datei aus «Gegenproben» kopiert der Lauf (es war zugleich das erste Auffrischen) und hält in Schritt 8: `FAIL bolt (c): docker compose config shows SLOUCHCAT_SANDBOX=- for the server, not on; nothing started`, Exit-Code 1. Kein Container, der Schnappschuss ist gelöscht, produktiv lief unberührt weiter. |
 | Gegenprobe c: Marke ohne Schalter | `docker run --rm --network none -v …/config:/config:ro ghcr.io/slouchcat/slouchcat:1.45.0 serve`: `"msg":"refusing to start"`, «the config directory carries the marker of a copy (/config/sandbox-required): the server starts only with SLOUCHCAT_SANDBOX=on», Exit-Code 2. |
-| Zweig-Image auf dev, `--replace`, roter Wächter | `dev-deploy.sh claude/drei-umgebungen-stufe-2`: 44 Wächtertests grün, Image auf CT 192 gebaut, dev läuft damit (dreieinhalb Minuten samt Auffrischen). Ein zweiter Zweig ohne `--replace`: `FAIL dev shows another branch (claude/drei-umgebungen-stufe-2); give --replace to take it over`, dev unberührt. Ein Wegwerf-Zweig, dem ein Eintrag in `sites.txt` fehlt, mit `--replace`: `TestSandboxCoversEveryOutwardSite` rot, `guards red …: nothing is built or deployed`, die Belegung steht danach wie vorher, ein Image des Zweigs gibt es nicht. |
+| Zweig-Image auf dev, `--replace`, roter Wächter | `dev-deploy.sh claude/drei-umgebungen-stufe-2`: 44 Wächtertests grün, Image auf CT 192 gebaut, dev läuft damit (gut drei Minuten samt Auffrischen). Ein zweiter Zweig ohne `--replace`: `FAIL dev shows another branch (claude/drei-umgebungen-stufe-2); give --replace to take it over`, dev unberührt. Ein Wegwerf-Zweig, dem ein Eintrag in `sites.txt` fehlt, mit `--replace`: `TestSandboxCoversEveryOutwardSite` rot, `guards red …: nothing is built or deployed`, die Belegung steht danach wie vorher, ein Image des Zweigs gibt es nicht. Eine Übernahme mit `--replace` gelingt: `dev-deploy.sh claude/drei-umgebungen-stufe-3 --replace` beansprucht dev, baut, frischt auf und startet (72 s mit dem Bau-Cache); dev zeigt danach diesen Zweig, das Image des vorigen ist entfernt. |
 | CT 190 heisst `slouchcat-prod` | Abschnitt «CT 190 heisst `slouchcat-prod`». |
 | Sicherung | Abschnitt «Sicherung: CT 191 und CT 192 ausgenommen». |
 
-Die Läufe auf test (Gegenproben, Auffrischen) und das erste Auffrischen von dev liefen mit den
-Skripten des Commits `4b1590e2`, das Einspielen auf dev mit denen von `6766cee5`. Dazwischen liegen
-Korrekturen am Aufräumen nach einem Signal, an der Priorität von `rsync` und an
-`create-container.sh`; am Ablauf der zehn Schritte ändert keine etwas.
+**Welcher Stand der Skripte lief:** Die Container entstanden mit `create-container.sh` des Commits
+`df78cd40`, ebenso `setup-target.sh`, die ersten Probeläufe und Gegenprobe a. Gegenprobe b (das
+erste Auffrischen von test), das zweite Auffrischen von test und das erste von dev liefen mit
+`4b1590e2`. Das Einspielen auf dev und das dritte Auffrischen von test um 04:00, ein voller Lauf
+aller zehn Schritte in 48 s, liefen mit `6766cee5`, dem Stand dieses Zweigs. Die Commits
+dazwischen ändern das Aufräumen nach einem Signal, die Priorität von `rsync`, welche
+Compose-Dateien kopiert werden, und `create-container.sh`; den Lauf ohne Signal lassen sie nach
+dem Review des letzten Commits unverändert.
