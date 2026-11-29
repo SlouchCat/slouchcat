@@ -124,7 +124,9 @@ func liveFixtureInterfaces() ([]netguard.Interface, error) {
 		Up: true, Multicast: true}), nil
 }
 
-func liveFixtureGateways() ([]netip.Addr, error) { return []netip.Addr{netip.MustParseAddr("172.30.0.1")}, nil }
+func liveFixtureGateways() ([]netip.Addr, error) {
+	return []netip.Addr{netip.MustParseAddr("172.30.0.1")}, nil
+}
 
 // newLiveServices builds the live services on the fixture's database as main does and runs them
 // until the test ends.
