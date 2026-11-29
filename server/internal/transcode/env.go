@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/slouchcat/slouchcat/server/internal/transcode/contain"
 )
 
 // Every ffmpeg and ffprobe process of the server starts through newProcess and startProcess (concept 28,
@@ -21,12 +23,6 @@ import (
 
 // envNames are the variables a child keeps by name.
 var envNames = []string{"PATH", "LANG", "TZ"}
-
-// hardwareEnvPrefixes are the variables of the hardware paths: the VA-API driver (LIBVA_DRIVER_NAME,
-// LIBVA_DRIVERS_PATH), the NVIDIA container toolkit and CUDA (NVIDIA_VISIBLE_DEVICES,
-// NVIDIA_DRIVER_CAPABILITIES, CUDA_VISIBLE_DEVICES), Intel's media SDK and oneVPL (MFX_*,
-// ONEVPL_SEARCH_PATH), Mesa for AMD and DRI_PRIME, and the Vulkan loader of libplacebo (VK_*).
-var hardwareEnvPrefixes = []string{"LIBVA_", "NVIDIA_", "CUDA_", "MFX_", "ONEVPL_", "VPL_", "DRI_", "MESA_", "RADV_", "AMD_", "VK_"}
 
 // minimalEnv keeps of environ only PATH, LANG, TZ and the hardware variables. Everything else
 // stays with the server: every SLOUCHCAT_* (API keys, SMTP password, bot token), http_proxy,
@@ -65,11 +61,10 @@ func withCUDACache(env, environ []string) []string {
 	return append(env, "CUDA_CACHE_PATH="+filepath.Join(home, ".nv", "ComputeCache"))
 }
 
+// keepEnv keeps PATH, LANG, TZ and the hardware variables, the same list as the containment of
+// live ffmpeg (contain.HardwareEnv).
 func keepEnv(name string) bool {
-	if slices.Contains(envNames, name) {
-		return true
-	}
-	return slices.ContainsFunc(hardwareEnvPrefixes, func(p string) bool { return strings.HasPrefix(name, p) })
+	return slices.Contains(envNames, name) || contain.HardwareEnv(name)
 }
 
 // newProcess returns the command of an ffmpeg or ffprobe call with the minimal environment. It is

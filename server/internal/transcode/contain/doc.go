@@ -7,8 +7,8 @@
 // otherwise the Go scheduler could move the goroutine to a thread without the restrictions and
 // ffmpeg would start unrestricted, which the measurement V-4 showed):
 //
-//  1. a small environment: PATH, LANG, TZ and the hardware variables (LIBVA_*, NVIDIA_*), no
-//     SLOUCHCAT_* and no proxy variable;
+//  1. a small environment: PATH, LANG, TZ and the hardware variables (HardwareEnv, the same list
+//     package transcode keeps for every ffmpeg), no SLOUCHCAT_*, no HOME and no proxy variable;
 //  2. resource limits: no core files, 256 open files, a file size limit (0 without an output
 //     directory), optionally an address space limit; never RLIMIT_NPROC (RT-16);
 //  3. PR_SET_NO_NEW_PRIVS;

@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -176,14 +177,29 @@ func (l launch) validate() error {
 	return nil
 }
 
+// hardwareEnvPrefixes are the variables of the hardware paths: the VA-API driver (LIBVA_DRIVER_NAME,
+// LIBVA_DRIVERS_PATH), the NVIDIA container toolkit and CUDA (NVIDIA_VISIBLE_DEVICES,
+// NVIDIA_DRIVER_CAPABILITIES, CUDA_VISIBLE_DEVICES, CUDA_CACHE_PATH), Intel's media SDK and oneVPL
+// (MFX_*, ONEVPL_SEARCH_PATH, VPL_*), Mesa for AMD and DRI_PRIME, and the Vulkan loader of
+// libplacebo (VK_*). One list for every ffmpeg of the server and the contained one (HardwareEnv).
+var hardwareEnvPrefixes = []string{"LIBVA_", "NVIDIA_", "CUDA_", "MFX_", "ONEVPL_", "VPL_", "DRI_", "MESA_", "RADV_", "AMD_", "VK_"}
+
+// HardwareEnv reports whether the variable name belongs to a hardware path and passes to ffmpeg:
+// package transcode keeps the same ones for its uncontained ffmpeg and ffprobe calls.
+func HardwareEnv(name string) bool {
+	return slices.ContainsFunc(hardwareEnvPrefixes, func(p string) bool { return strings.HasPrefix(name, p) })
+}
+
 // MinimalEnv returns the environment of a contained ffmpeg built from environ: a fixed PATH,
-// LANG=C.UTF-8, TZ and the hardware variables LIBVA_* and NVIDIA_*. Nothing else passes, in
-// particular no SLOUCHCAT_* and no http_proxy or no_proxy, which ffmpeg reads by itself.
+// LANG=C.UTF-8, TZ and the hardware variables (HardwareEnv). Nothing else passes, in particular no
+// SLOUCHCAT_*, no HOME and no http_proxy or no_proxy, which ffmpeg reads by itself. Unlike package
+// transcode the launcher derives no CUDA_CACHE_PATH from HOME: the cache below /config is neither
+// readable nor writable inside the containment, so CUDA builds its kernels without it.
 func MinimalEnv(environ []string) []string {
 	env := []string{"PATH=" + minimalPath, "LANG=C.UTF-8"}
 	for _, kv := range environ {
 		k, _, ok := strings.Cut(kv, "=")
-		if ok && (k == "TZ" || strings.HasPrefix(k, "LIBVA_") || strings.HasPrefix(k, "NVIDIA_")) {
+		if ok && (k == "TZ" || HardwareEnv(k)) {
 			env = append(env, kv)
 		}
 	}

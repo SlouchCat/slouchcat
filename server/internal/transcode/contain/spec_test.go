@@ -10,16 +10,21 @@ import (
 )
 
 func TestMinimalEnvKeepsOnlyPathLangTZAndHardware(t *testing.T) {
+	// The hardware variables are the list package transcode keeps for every ffmpeg (finding 9).
 	got := MinimalEnv([]string{
 		"PATH=/home/user/bin:/usr/bin", "LANG=de_CH.UTF-8", "TZ=Europe/Zurich",
 		"LIBVA_DRIVER_NAME=iHD", "LIBVA_DRIVERS_PATH=/usr/lib/dri", "NVIDIA_VISIBLE_DEVICES=all",
+		"CUDA_VISIBLE_DEVICES=0", "MFX_IMPL=hw", "ONEVPL_SEARCH_PATH=/usr/lib/vpl", "DRI_PRIME=1",
+		"MESA_LOADER_DRIVER_OVERRIDE=radeonsi", "RADV_PERFTEST=video_decode", "AMD_DEBUG=x", "VK_ICD_FILENAMES=/x.json",
 		"SLOUCHCAT_CONFIG_DIR=/config", "SLOUCHCAT_TMDB_API_KEY=secret", "http_proxy=http://proxy:3128",
 		"HTTPS_PROXY=http://proxy:3128", "no_proxy=localhost", "HOME=/config", "LD_PRELOAD=/evil.so",
 		"NOEQUALS",
 	})
 	want := []string{
 		"PATH=" + minimalPath, "LANG=C.UTF-8", "TZ=Europe/Zurich", "LIBVA_DRIVER_NAME=iHD",
-		"LIBVA_DRIVERS_PATH=/usr/lib/dri", "NVIDIA_VISIBLE_DEVICES=all",
+		"LIBVA_DRIVERS_PATH=/usr/lib/dri", "NVIDIA_VISIBLE_DEVICES=all", "CUDA_VISIBLE_DEVICES=0",
+		"MFX_IMPL=hw", "ONEVPL_SEARCH_PATH=/usr/lib/vpl", "DRI_PRIME=1", "MESA_LOADER_DRIVER_OVERRIDE=radeonsi",
+		"RADV_PERFTEST=video_decode", "AMD_DEBUG=x", "VK_ICD_FILENAMES=/x.json",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("MinimalEnv = %q, want %q", got, want)
