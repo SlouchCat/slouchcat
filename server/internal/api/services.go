@@ -856,3 +856,70 @@ type LiveNetTargetService interface {
 	// after 10 requests per minute of the same administrator.
 	Resolve(ctx context.Context, adminID int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error)
 }
+
+// The channel management of live TV (x-visibility admin, concept 28 stage 1b, contract 1.48.0):
+// small services per area, so groups, bulk changes, duplicates, the logo upload and the held back
+// list can be built apart. A nil service answers 501 on its operations. Unknown ids are
+// model.ErrNotFound; a bad value is a *model.ValidationError.
+
+// LiveGroupService manages the channel groups (LA-08). Groups are no rights.
+type LiveGroupService interface {
+	// Groups returns every group in its order, hidden ones too.
+	Groups(ctx context.Context) ([]model.LiveGroup, error)
+	// CreateGroup adds an own group at the end of the order; w.Name is required. ChannelIDs sets
+	// its channels and their lock groups.
+	CreateGroup(ctx context.Context, w model.LiveGroupWrite) (model.LiveGroup, error)
+	// UpdateGroup changes a group; a new name of a group from a source locks the name, ChannelIDs
+	// replaces the members and sets the lock groups of every channel that joins or leaves.
+	UpdateGroup(ctx context.Context, groupID int64, w model.LiveGroupWrite) (model.LiveGroup, error)
+	// DeleteGroup deletes a group and its memberships, never a channel; a *model.LiveConflictError
+	// (from_source) for a group a source still delivers.
+	DeleteGroup(ctx context.Context, groupID int64) error
+	// SetGroupOrder stores the complete order of every group and returns the groups in it; another
+	// set is a *model.ValidationError on field groupIds.
+	SetGroupOrder(ctx context.Context, groupIDs []int64) ([]model.LiveGroup, error)
+}
+
+// LiveBulkService applies one action of the BulkBar (LA-05) to many channels.
+type LiveBulkService interface {
+	// BulkUpdateChannels changes the channels of req in batches of 500 in one transaction and
+	// locks the changed fields; a number another channel holds is an entry number_taken of the
+	// result, not an error.
+	BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequest) (model.LiveBulkResult, error)
+}
+
+// LiveMergeService suggests duplicates and merges or splits channels (LA-07, LA-06, 07 7.4).
+type LiveMergeService interface {
+	// Duplicates computes the suggestions per request, without the dismissed pairs.
+	Duplicates(ctx context.Context, q model.LiveDuplicateQuery) (model.LiveDuplicatePage, error)
+	// DismissDuplicate remembers every pair of channelIDs as «Kein Duplikat» (idempotent).
+	DismissDuplicate(ctx context.Context, channelIDs []int64) error
+	// PreviewMerge says what MergeChannels would do and changes nothing.
+	PreviewMerge(ctx context.Context, req model.LiveMergeRequest) (model.LiveMergePreview, error)
+	// MergeChannels merges req.MergeIDs into req.KeepID in one transaction and ends the receivers
+	// of the given up channels within 5 s; confirm is the number of their viewers (nil = not
+	// given), otherwise a *model.LiveConflictError (confirm_running). It returns the channel that
+	// stays.
+	MergeChannels(ctx context.Context, req model.LiveMergeRequest, confirm *int) (model.AdminLiveChannel, error)
+	// SplitStream makes a stream of the channel the only stream of a new channel and returns it;
+	// confirm as MergeChannels when the receiver runs on this stream, *model.LiveConflictError
+	// (last_stream) for the only stream.
+	SplitStream(ctx context.Context, channelID, streamID int64, confirm *int) (model.AdminLiveChannel, error)
+}
+
+// LiveLogoUploadService stores an own logo of a channel (LA-06, 12 SM-13).
+type LiveLogoUploadService interface {
+	// UploadLogo recognises PNG, JPEG or WebP by the content (at most model.MaxLiveLogoBytes, the
+	// handler limits the body), checks the size before it decodes, stores the logo as PNG, sets
+	// the logo mode upload with the lock logo and returns the channel. A *model.ValidationError on
+	// field file (required, unsupported_format, too_many_pixels, invalid_value).
+	UploadLogo(ctx context.Context, channelID int64, r io.Reader) (model.AdminLiveChannel, error)
+}
+
+// LiveHeldImportService takes over a held back channel list (LA-04, 07 7.3).
+type LiveHeldImportService interface {
+	// ApplyHeldImport queues the job that applies exactly the list the held run read and returns
+	// its id: a *model.LiveConflictError (not_held) for a run that is not the newest held one of
+	// its source, (changed) when the rules of the source changed since; model.ErrLiveImportRunning.
+	ApplyHeldImport(ctx context.Context, importID int64) (int64, error)
+}

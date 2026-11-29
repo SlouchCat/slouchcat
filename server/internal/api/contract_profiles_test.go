@@ -1411,6 +1411,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	}
 	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
 	pf.opts.LiveNetTargets = pf.live.cat // stage H: the catalogue resolves fixed targets
+	newLiveManageFake().wire(&pf.opts)   // stage 1b: the fake until the catalogue manages channels (P6 replaces it)
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

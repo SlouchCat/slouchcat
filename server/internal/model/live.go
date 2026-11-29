@@ -88,6 +88,9 @@ type LiveChannel struct {
 	NoVideo    bool
 	Favorite   bool
 	LogoHash   string // content hash of the stored logo; empty = initials
+	// GroupIDs are the groups of the channel (stage 1b, contract 1.48.0): for the viewers only the
+	// visible ones, for the administration all; nil = absent (a server without groups).
+	GroupIDs []int64
 }
 
 // LiveChannelQuery holds the filters of listLiveChannels and getLiveChannelFacets.
@@ -97,10 +100,13 @@ type LiveChannelQuery struct {
 	Languages  []string
 	Categories []string
 	Favorites  bool
-	IDs        []int64
-	Sort       string // number (default), name
-	Offset     int
-	Limit      int
+	// Groups keeps the channels of these groups (stage 1b); an unknown or hidden group matches
+	// none.
+	Groups []int64
+	IDs    []int64
+	Sort   string // number (default), name
+	Offset int
+	Limit  int
 }
 
 // LiveChannelPage is one page of channels.
@@ -119,6 +125,9 @@ type LiveFacetCount struct {
 // LiveChannelFacets are the counts per country, language and category.
 type LiveChannelFacets struct {
 	Country, Language, Category []LiveFacetCount
+	// Group are the visible groups in their order (stage 1b); nil leaves the facet out of the
+	// answer (a server without groups), an empty slice answers an empty list.
+	Group []LiveGroupFacet
 }
 
 // LiveHome is the start page of live TV (LS-01) in stage 1a.
@@ -240,6 +249,9 @@ type LiveOverview struct {
 	// network mode; Network nil = not reported.
 	LocalTargets, LocalTargetSources int
 	Network                          *LiveNetwork
+	// Duplicates is the number of duplicate suggestions (stage 1b, contract 1.48.0); nil = not
+	// reported.
+	Duplicates *int
 }
 
 // LiveStreamParams are the stored parameters of a stream.
@@ -413,6 +425,13 @@ type LiveSource struct {
 	LocalTargets    []LiveNetTarget
 	ListenInterface string
 	LocalNotAllowed []LiveLocalNotAllowed
+	// Stage 1b (contract 1.48.0): the refresh on a schedule (RefreshEveryMinutes 0 = only by hand;
+	// RefreshAtMinute nil = any time; NextRefreshAt zero = none due) and the guard against an
+	// incomplete list, always on.
+	RefreshEveryMinutes int
+	RefreshAtMinute     *int
+	NextRefreshAt       time.Time
+	GuardIncomplete     bool
 }
 
 // LiveProgress is the progress of a running import.
@@ -444,6 +463,10 @@ type LiveSourceWrite struct {
 	LocalTargets    *[]LiveNetTargetWrite
 	ListenInterface *string
 	AdminID         int64
+	// Stage 1b (contract 1.48.0): RefreshEveryMinutes 0 = only by hand, otherwise 60 to 10080;
+	// RefreshAtMinute -1 = any time, otherwise 0 to 1439. Nil = unchanged (on create: the default).
+	RefreshEveryMinutes *int
+	RefreshAtMinute     *int
 }
 
 // LiveStreamTest is the result of one check of a stream; it carries no address.
@@ -480,6 +503,8 @@ type LiveImport struct {
 	Counts           map[string]int // new, changed, missing, duplicates, faulty, unchanged, blockedLocal, drm
 	Error            string
 	ErrorLine        int
+	// HeldReason says why the run was held back (outcome held, stage 1b); nil otherwise.
+	HeldReason *LiveHeldReason
 }
 
 // LiveImportItemQuery filters listLiveSourceImportItems.
@@ -522,6 +547,7 @@ type AdminLiveChannelQuery struct {
 	Statuses   []string
 	SourceIDs  []int64
 	Group      string
+	GroupIDs   []int64 // stage 1b: the channels of these groups, hidden ones too
 	Countries  []string
 	Languages  []string
 	Categories []string
@@ -546,6 +572,7 @@ type AdminLiveChannelRow struct {
 	Enabled          bool
 	Status           string
 	StatusSince      time.Time
+	GroupIDs         []int64 // stage 1b: all groups of the channel; nil = absent
 }
 
 // AdminLiveChannelPage is one page of the channel table.
@@ -585,6 +612,7 @@ type AdminLiveChannel struct {
 	SourceName     string
 	GroupNames     []string
 	Locks          []string
+	LogoMode       string // stage 1b: source, url, upload; empty = absent
 	Streams        []AdminLiveStream
 	Technical      *LiveStreamParams
 	Outages7d      *int
@@ -606,6 +634,8 @@ type LiveChannelUpdate struct {
 	NoVideo    *bool
 	LogoMode   *string // source, url
 	LogoURL    *string
+	// GroupIDs is the whole set of groups of the channel and sets the lock groups (stage 1b).
+	GroupIDs *[]int64
 }
 
 // LiveConfig holds the settings of stage 1a (table live_config).

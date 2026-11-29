@@ -136,7 +136,33 @@ var liveAdminRegistry = map[string]adminCall{
 		body: `{"streamIds":[1]}`, ownerStatus: http.StatusNotFound},
 	"testLiveChannelStream": {contract: "POST /admin/live/streams/{streamId}/test", path: fmt.Sprint("/admin/live/streams/", liveStream, "/test"),
 		ownerStatus: http.StatusOK},
-	"getLiveConfig":    {contract: "GET /admin/live/config", path: "/admin/live/config", ownerStatus: http.StatusOK},
+	"getLiveConfig": {contract: "GET /admin/live/config", path: "/admin/live/config", ownerStatus: http.StatusOK},
+	// Stage 1b (contract 1.48.0) through the fake of livegroupsfake_test.go until the catalogue
+	// manages channels (P6): the fixture import is not held, the group of the fixture source cannot
+	// be deleted, a merge without confirm and an order of another set are refused.
+	"applyHeldLiveSourceImport": {contract: "POST /admin/live/imports/{importId}/apply", path: fmt.Sprint("/admin/live/imports/", liveImport, "/apply"),
+		ownerStatus: http.StatusConflict},
+	"bulkUpdateLiveChannels": {contract: "POST /admin/live/channels/bulk", path: "/admin/live/channels/bulk",
+		body: `{"ids":[` + liveCh1 + `],"action":"set_language","value":"de"}`, ownerStatus: http.StatusOK},
+	"splitLiveChannelStream": {contract: "POST /admin/live/channels/{channelId}/streams/{streamId}/split",
+		path: "/admin/live/channels/9999/streams/1/split?confirm=0", ownerStatus: http.StatusNotFound},
+	"previewLiveChannelMerge": {contract: "POST /admin/live/channels/merge/preview", path: "/admin/live/channels/merge/preview",
+		body: fmt.Sprintf(`{"keepId":%d,"mergeIds":[%d]}`, liveChannel1, liveHidden), ownerStatus: http.StatusOK},
+	"mergeLiveChannels": {contract: "POST /admin/live/channels/merge", path: "/admin/live/channels/merge",
+		body: fmt.Sprintf(`{"keepId":%d,"mergeIds":[%d]}`, liveChannel1, liveHidden), ownerStatus: http.StatusConflict},
+	"listLiveDuplicates": {contract: "GET /admin/live/duplicates", path: "/admin/live/duplicates?limit=20", ownerStatus: http.StatusOK},
+	"dismissLiveDuplicate": {contract: "POST /admin/live/duplicates/dismiss", path: "/admin/live/duplicates/dismiss",
+		body: `{"channelIds":[9998,9999]}`, ownerStatus: http.StatusNotFound},
+	"uploadLiveChannelLogo": {contract: "PUT /admin/live/channels/{channelId}/logo", path: "/admin/live/channels/9999/logo", body: liveFakePNG,
+		header: map[string]string{"Content-Type": "image/png"}, ownerStatus: http.StatusNotFound},
+	"listLiveGroups":  {contract: "GET /admin/live/groups", path: "/admin/live/groups", ownerStatus: http.StatusOK},
+	"createLiveGroup": {contract: "POST /admin/live/groups", path: "/admin/live/groups", body: `{"name":"Eigene"}`, ownerStatus: http.StatusCreated},
+	"updateLiveGroup": {contract: "PATCH /admin/live/groups/{groupId}", path: "/admin/live/groups/9999", body: `{"visible":false}`,
+		ownerStatus: http.StatusNotFound},
+	"deleteLiveGroup": {contract: "DELETE /admin/live/groups/{groupId}", path: fmt.Sprint("/admin/live/groups/", liveFakeSourceGroup),
+		ownerStatus: http.StatusConflict},
+	"setLiveGroupOrder": {contract: "PUT /admin/live/groups/order", path: "/admin/live/groups/order", body: `{"groupIds":[]}`,
+		ownerStatus: http.StatusUnprocessableEntity},
 	"updateLiveConfig": {contract: "PATCH /admin/live/config", path: "/admin/live/config", body: `{"reception":{"graceSeconds":5}}`, ownerStatus: http.StatusUnprocessableEntity},
 }
 
@@ -239,17 +265,18 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 }
 
 // The live operations of stage 1a: exactly 45 (08 2.13), five of them binary routes in
-// binaryRoutes, and resolveLiveNetTarget of stage H (contract 1.47.0, 18 4.6); viewers scoped with
+// binaryRoutes, resolveLiveNetTarget of stage H (contract 1.47.0, 18 4.6) and the 13 of stage 1b
+// (contract 1.48.0, 18 4.3), uploadLiveChannelLogo a binary route too; viewers scoped with
 // x-clients [app, tv] and 426, the administration admin without x-clients; tags live and
-// live-admin; contract version 1.47.0.
+// live-admin; contract version 1.48.0.
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.47.0" {
-		t.Errorf("info.version %s, want 1.47.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.48.0" {
+		t.Errorf("info.version %s, want 1.48.0", v)
 	}
-	if len(ops) != 46 {
-		t.Errorf("%d live operations, want 46 (08 2.13 stage 1a, 18 4.6 stage H)", len(ops))
+	if len(ops) != 59 {
+		t.Errorf("%d live operations, want 59 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
@@ -257,8 +284,8 @@ func TestLiveContractOperations(t *testing.T) {
 			binary++
 		}
 	}
-	if binary != 5 {
-		t.Errorf("%d live binary routes, want 5", binary)
+	if binary != 6 {
+		t.Errorf("%d live binary routes, want 6", binary)
 	}
 	for id, op := range ops {
 		path := fmt.Sprint(op["x-path"])
@@ -276,10 +303,8 @@ func TestLiveContractOperations(t *testing.T) {
 			}
 		}
 	}
-	// ADR 0009: no operation of a later stage (1b, 2, 3, 4, 5, 6) is described before its producer.
-	for _, later := range []string{"seekLiveSession", "switchLiveIngestSource", "applyHeldLiveSourceImport",
-		"bulkUpdateLiveChannels", "splitLiveChannelStream", "previewLiveChannelMerge", "mergeLiveChannels", "listLiveDuplicates",
-		"dismissLiveDuplicate", "uploadLiveChannelLogo", "listLiveGroups", "createLiveGroup", "getLiveGuide", "listLiveChannelProgrammes",
+	// ADR 0009: no operation of a later stage (2, 3, 4, 5, 6) is described before its producer.
+	for _, later := range []string{"seekLiveSession", "switchLiveIngestSource", "getLiveGuide", "listLiveChannelProgrammes",
 		"getLiveProgramme", "searchLiveProgrammes", "getLiveProgrammeImage", "listLiveRecordings", "createLiveRecording",
 		"listLiveRecordingRules", "listLiveReminders", "listLiveSchedules", "listLiveEpgSources", "getLiveStorage", "getProfileLiveUsage"} {
 		if _, ok := ops[later]; ok {
@@ -456,7 +481,9 @@ func TestLiveContractSecretsWriteOnly(t *testing.T) {
 		}
 		check(resolve(doc, "#/components/schemas/"+name), "")
 	}
-	write := map[string]bool{"LiveSourceWrite": true, "LiveSourceHeaderWrite": true, "LiveChannelUpdate": true, "LiveSourceTestRequest": true}
+	// LiveBulkRequest.value is a country, language or category of a bulk change, no secret.
+	write := map[string]bool{"LiveSourceWrite": true, "LiveSourceHeaderWrite": true, "LiveChannelUpdate": true, "LiveSourceTestRequest": true,
+		"LiveBulkRequest": true}
 	for _, name := range liveSchemas(doc, ops) {
 		if write[name] {
 			continue

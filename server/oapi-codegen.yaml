@@ -48,9 +48,10 @@ output-options:
     - getAdminExternalTitleImage
     - getWishGenreBackdrop
     # Live TV (concept 28 stage 1a, contract 1.46.0): the channel logo, the HLS of a live session
-    # (live token lt) and the upload of an M3U file.
+    # (live token lt) and the upload of an M3U file; the upload of a channel logo (contract 1.48.0).
     - getLiveChannelLogo
     - getLivePlayMaster
     - getLivePlayMedia
     - getLivePlaySegment
     - uploadLiveFile
+    - uploadLiveChannelLogo

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.47.0
+  version: 1.48.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -184,6 +184,16 @@ info:
     (`LiveSourceWrite.listenInterface`). Entries of a list that point to the home network outside the
     targets are never connected and are only counted per network and port
     (`LiveSource.localNotAllowed`), without an address.
+
+    Live TV channel management (concept 28 stage 1b, contract 1.48.0; additive): groups from the lists
+    (`group-title`, Xtream category) and own ones (`/admin/live/groups`), a channel in several groups,
+    bulk changes of the channel table (`bulkUpdateLiveChannels`), duplicate suggestions with merge
+    and split (`listLiveDuplicates`, `mergeLiveChannels`, `splitLiveChannelStream`), an own logo per
+    channel (`uploadLiveChannelLogo`), the refresh of a source on a schedule (job type
+    `livetv.sources.poll`) and a list held back because too much of it changed
+    (`applyHeldLiveSourceImport`). Viewers filter by the visible groups (`listLiveChannels` and
+    `getLiveChannelFacets` parameter `group`, `LiveChannelFacets.group`). Groups only order the
+    channels for the viewers; they are no rights.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -12959,6 +12969,10 @@ paths:
         parameter with OR. `q` searches the folded name and the number. `ids` (at most 200) returns
         exactly those visible channels, for the zap list and the banner. `sort`: `number` (the default:
         by number, channels without number after them by name) or `name`. 404 without the right.
+        Since contract 1.48.0 (stage 1b, LS-02, the zap list of a group in LS-07) the parameter `group`
+        keeps the channels of these groups (several values combine with OR); an unknown or hidden
+        group matches no channel and answers an empty page, never 404 or 422. `LiveChannel.groupIds`
+        names the visible groups of a channel.
       tags: [live]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -12968,6 +12982,7 @@ paths:
         - $ref: "#/components/parameters/LiveLanguage"
         - $ref: "#/components/parameters/LiveCategoryFilter"
         - $ref: "#/components/parameters/LiveFavorites"
+        - $ref: "#/components/parameters/LiveGroupFilter"
         - name: ids
           in: query
           required: false
@@ -13026,6 +13041,9 @@ paths:
       description: |
         Since contract 1.46.0 (LS-02). The same filters as `listLiveChannels`; the counts of one facet
         ignore the selection of that same facet (pattern of `getRadioFacets`). 404 without the right.
+        Since contract 1.48.0 (stage 1b) also the parameter `group` and the facet `group`: the visible
+        groups in their order with the number of channels under the other filters. A server without
+        groups leaves `group` out; the apps then show no group filter.
       tags: [live]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -13035,6 +13053,7 @@ paths:
         - $ref: "#/components/parameters/LiveLanguage"
         - $ref: "#/components/parameters/LiveCategoryFilter"
         - $ref: "#/components/parameters/LiveFavorites"
+        - $ref: "#/components/parameters/LiveGroupFilter"
       responses:
         "426":
           $ref: "#/components/responses/AppTooOld"
@@ -14160,6 +14179,39 @@ paths:
         "422":
           $ref: "#/components/responses/LiveValidationFailed"
 
+  /admin/live/imports/{importId}/apply:
+    post:
+      operationId: applyHeldLiveSourceImport
+      summary: Take over a held back channel list anyway (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-04, 07 7.3). An import whose list lost more than a
+        third of the streams of its source, or in which more than 10 % of the matched channels change
+        their name at once, ends `held` and changes nothing (`LiveImport.heldReason`). This applies
+        exactly the list that run read, as a new run with `trigger: apply_held` (job
+        `livetv.sources.refresh`, progress in `LiveSource.progress`). Only the newest held run of a
+        source: an older one, a run that is not held, or a held run whose source rules changed since
+        answer 409 `live_conflict` (`reason: not_held` or `changed`); 409 `live_import_running` while an
+        import of the source runs.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveImportID"
+      responses:
+        "202":
+          description: The import job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveJobAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
   /admin/live/uploads/{kind}:
     put:
       operationId: uploadLiveFile
@@ -14217,7 +14269,9 @@ paths:
         Since contract 1.46.0 (LA-05). A slim row per channel (RD-28) for up to 10'000 channels in a
         virtual table; streams, technical data and usage come from `getAdminLiveChannel`. `group` is the
         name of a group of the list (`group-title` of the M3U). `counts` gives the active and total
-        numbers and the number per status under the other filters.
+        numbers and the number per status under the other filters. Since contract 1.48.0 (stage 1b)
+        `groupId` keeps the channels of these groups (`LiveGroup.id`, also hidden ones; several values
+        combine with OR) and every row names its groups in `groupIds`.
       tags: [live-admin]
       x-visibility: admin
       parameters:
@@ -14249,6 +14303,19 @@ paths:
           schema:
             type: string
             maxLength: 500
+        - name: groupId
+          in: query
+          required: false
+          description: Since contract 1.48.0. Only channels of these groups (`LiveGroup.id`).
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: integer
+              format: int64
+              minimum: 1
         - $ref: "#/components/parameters/LiveCountry"
         - $ref: "#/components/parameters/LiveLanguage"
         - $ref: "#/components/parameters/LiveCategoryFilter"
@@ -14318,7 +14385,9 @@ paths:
         Disabling (`enabled: false`) is no security measure (T-29): running playback goes on for up to
         12 hours without a new token, but nobody new tunes in; the answer names `running`, so the
         administration offers «sofort beenden» (`endLiveChannelNow`). A number another channel holds
-        answers 422 (`number` `number_taken`).
+        answers 422 (`number` `number_taken`). Since contract 1.48.0 `groupIds` sets the whole set of
+        groups of the channel and the lock `groups` (an unknown group answers 422 `groupIds`
+        `not_found`); an own logo comes only through `uploadLiveChannelLogo`.
       tags: [live-admin]
       x-visibility: admin
       parameters:
@@ -14431,6 +14500,223 @@ paths:
         "422":
           $ref: "#/components/responses/LiveValidationFailed"
 
+  /admin/live/channels/bulk:
+    post:
+      operationId: bulkUpdateLiveChannels
+      summary: Change many channels at once or give them numbers (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-05 `BulkBar`, 07 8.1). Applies one action to the
+        channels `ids` or to every channel of `filter` («Alle 412 Treffer auswählen», the filter as of
+        the request); exactly one of the two. The server works in batches of 500 in one transaction
+        and sets the lock of every field it changes, so the import keeps the change. `assign_numbers`
+        numbers the channels from `numbers.start` with `numbers.step` in the order `sort` (the number
+        is the manual order, E-28-17 (A)); without `numbers.overwrite` only channels without a number
+        get one. A number another channel outside the selection holds is no silent overwrite: that
+        channel is listed in `errors` with `code: number_taken` and `otherChannelId`, the other changes
+        apply (200, a partial success). `changed` counts the channels that changed. Disabling is no
+        security measure (T-29); running playback goes on.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveBulkRequest"
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveBulkResult"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/channels/merge/preview:
+    post:
+      operationId: previewLiveChannelMerge
+      summary: What merging channels would do, without changing anything (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-07 step 4, 07 7.4). The same request as
+        `mergeLiveChannels`; answers the numbers of the summary: favourites that move to the channel
+        that stays, entries that fall away as doubles, the viewers whose receivers end, and the
+        resulting ranking of the streams. Changes nothing.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveMergeRequest"
+      responses:
+        "200":
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveMergePreview"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/channels/merge:
+    post:
+      operationId: mergeLiveChannels
+      summary: Merge channels into one (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-07, LA-04, LA-05, 07 7.4). Only on command, never
+        by an import (LTV-006.18). In one transaction the streams of `mergeIds` move to `keepId` in the
+        order `streamOrder` (absent: those of `keepId` first, then the others in the order of
+        `mergeIds`); the fields `take` names come from the chosen channel and are locked; the groups
+        are united unless `unionGroups` is false; favourites and the channels watched last move
+        without doubles. The given up channels become tombstones (`merged_into`). The receivers of the
+        given up channels end within 5 seconds, so a channel never has two receivers: that needs
+        `confirm` with `LiveMergePreview.running.viewers`; without it, or when the number changed, 409
+        `live_conflict` (`reason: confirm_running`, extensions `viewers`). `keepId` in `mergeIds`, a
+        channel twice, an unknown or deleted channel answer 422. The answer is the channel that stays.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveConfirm"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveMergeRequest"
+      responses:
+        "200":
+          description: The channel that stays.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/channels/{channelId}/streams/{streamId}/split:
+    post:
+      operationId: splitLiveChannelStream
+      summary: Split a stream off as a channel of its own (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-06 «Als eigenen Sender abtrennen», 07 7.4). The
+        stream becomes the only stream of a new channel with the name it has in its source;
+        favourites and the channels watched last stay with the old channel. The receiver of the
+        channel ends within 5 seconds when it runs on this stream: that needs `confirm` with
+        `AdminLiveChannel.running.viewers` (409 `live_conflict`, `reason: confirm_running`). The only
+        stream of a channel cannot be split off (409 `live_conflict`, `reason: last_stream`). The
+        answer is the new channel.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+        - name: streamId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - $ref: "#/components/parameters/LiveConfirm"
+      responses:
+        "201":
+          description: The new channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
+  /admin/live/channels/{channelId}/logo:
+    put:
+      operationId: uploadLiveChannelLogo
+      summary: Upload an own logo for a channel (binary, contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-06, 12 SM-13). Implemented as an `http.Handler`
+        (CLAUDE.md rule 6). The raw body, at most 10 MiB (a body limit of its own). PNG, JPEG or WebP,
+        recognised by the content, never by the name or `Content-Type`; no SVG. At most 4096 pixels a
+        side and 16 megapixels, 8 bits per channel; the server checks the size before it decodes and
+        stores the logo as PNG. The logo becomes the channel's logo (`logoMode: upload`) and the field
+        `logo` is locked; `updateLiveChannel` with `logo.mode: source` goes back to the logo of the
+        source. The answer is the channel.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The channel after the upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "413":
+          description: The file is larger than 10 MiB (`body_too_large`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: |
+            Validation failed (`validation_failed`), field `file`: `required` (empty body),
+            `unsupported_format` (no PNG, JPEG or WebP), `too_many_pixels` (over 4096 pixels a side or
+            16 megapixels) or `invalid_value` (the image does not decode).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /admin/live/streams/{streamId}/test:
     post:
       operationId: testLiveChannelStream
@@ -14464,6 +14750,215 @@ paths:
           $ref: "#/components/responses/LiveNotFound"
         "429":
           $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/duplicates:
+    get:
+      operationId: listLiveDuplicates
+      summary: Suggestions of channels that are probably the same (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-07, 07 7.4). Computed per request, never stored:
+        channels with the same EPG id (`tvg-id`) across sources, the same name after folding, or the
+        same stream address. Pairs marked «Kein Duplikat» (`dismissLiveDuplicate`) are left out. Each
+        suggestion names its channels, the reasons and the channel that would stay (the one with a
+        number and the most favourites). Merged only on command (`mergeLiveChannels`).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: One page of suggestions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveDuplicatePage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/duplicates/dismiss:
+    post:
+      operationId: dismissLiveDuplicate
+      summary: Mark channels as no duplicates (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-07, LA-04 «Kein Duplikat»). Remembers every pair of
+        `channelIds`; `listLiveDuplicates` no longer suggests them together. Idempotent. An unknown
+        channel answers 404.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveDuplicateDismiss"
+      responses:
+        "204":
+          description: Remembered.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/groups:
+    get:
+      operationId: listLiveGroups
+      summary: The channel groups from the lists and the own ones, in their order (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (concept 28 stage 1b, LA-08). Every group with its origin, visibility,
+        position and number of channels; hidden ones too. Groups order the channels for the viewers;
+        they are no rights: whoever may watch live TV sees every active channel.
+      tags: [live-admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The groups in their order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LiveGroup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+    post:
+      operationId: createLiveGroup
+      summary: Add an own channel group (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (LA-08 «Gruppe hinzufügen»). `name` is required; the group goes to the end
+        of the order. `channelIds` sets its channels and the lock `groups` of each of them, so an
+        import leaves their groups alone; an unknown channel answers 422 (`channelIds` `not_found`).
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveGroupWrite"
+      responses:
+        "201":
+          description: The group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGroup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/groups/order:
+    put:
+      operationId: setLiveGroupOrder
+      summary: Set the order of all channel groups (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (LA-08 «Nach oben/unten»). `groupIds` is the complete order of every group,
+        first = top; another set answers 422 (`groupIds`). The answer is the groups in the new order.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveGroupOrder"
+      responses:
+        "200":
+          description: The groups in their order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LiveGroup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/groups/{groupId}:
+    patch:
+      operationId: updateLiveGroup
+      summary: Rename, show or hide a group or set its channels (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (LA-08 «Bearbeiten»). Only sent fields change. A new `name` of a group
+        from a source stays at later imports (`nameLocked`). `channelIds` is the whole set of the
+        group's channels and sets the lock `groups` of every channel that joins or leaves.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveGroupID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveGroupWrite"
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGroup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+    delete:
+      operationId: deleteLiveGroup
+      summary: Delete an own channel group (contract 1.48.0)
+      description: |
+        Since contract 1.48.0 (LA-08). Deletes the group and its memberships, never a channel. A group
+        a source still delivers cannot be deleted, only hidden (409 `live_conflict`, `reason:
+        from_source`); when its source is removed it becomes an own group.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveGroupID"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
 
   /admin/live/config:
     get:
@@ -14679,7 +15174,9 @@ components:
         The state does not allow it. `live_conflict` with `reason` (`confirm_running`: the confirmation is
         missing or the number of running viewers changed, extensions `viewers`; `active`: the channel is
         enabled; `changed`: the number of viewers changed; `has_source`: the channel still has a source;
-        `session_kind`: the session cannot be tuned), `live_superseded` (a newer tune of the same session
+        `session_kind`: the session cannot be tuned; since contract 1.48.0 `from_source`: the group
+        comes from a source that still delivers it, `not_held`: the import run is not the newest held
+        one, `last_stream`: the only stream of a channel), `live_superseded` (a newer tune of the same session
         overtook this waiting answer) or `live_import_running` (an import of the source runs).
       content:
         application/problem+json:
@@ -15244,6 +15741,31 @@ components:
       description: true = only the favourites of the active profile.
       schema:
         type: boolean
+    LiveGroupFilter:
+      name: group
+      in: query
+      required: false
+      description: |
+        Since contract 1.48.0 (stage 1b). Only channels of these groups (`LiveGroupFacet.id`); several
+        values combine with OR. An unknown or hidden group matches no channel.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 50
+        items:
+          type: integer
+          format: int64
+          minimum: 1
+    LiveGroupID:
+      name: groupId
+      in: path
+      required: true
+      description: Group id (`LiveGroup.id`).
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
   schemas:
     Health:
       type: object
@@ -22868,7 +23390,8 @@ components:
       description: |
         Name of a job type, `<package>.<name>` (`scan.library`, `metadata.vote_backfill`, `jobs.prune`);
         since contract 1.46.0 also with a further part (`livetv.sources.refresh`, `livetv.logo.fetch`).
-        No enum, so a new type breaks no client.
+        No enum, so a new type breaks no client. Since contract 1.48.0 also `livetv.sources.poll` (the
+        planner of the refresh of sources on a schedule).
       pattern: "^[a-z]+(\\.[a-z_]+){1,2}$"
       examples: ["scan.library"]
 
@@ -27648,6 +28171,15 @@ components:
           description: A favourite of the active profile.
         logo:
           $ref: "#/components/schemas/LiveImageRef"
+        groupIds:
+          type: array
+          description: |
+            Since contract 1.48.0 (stage 1b). The groups of the channel (`LiveGroupFacet.id`): for the
+            viewers only the visible ones, in the administration (`AdminLiveChannel`) all of them.
+            Absent on a server without groups.
+          items:
+            type: integer
+            format: int64
 
     LiveChannelPage:
       type: object
@@ -27691,6 +28223,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LiveFacetCount"
+        group:
+          type: array
+          description: |
+            Since contract 1.48.0 (stage 1b). The visible groups in their order, each with the number of
+            channels under the other filters; groups without a channel there are left out. Absent on
+            a server without groups (the apps then show no group filter).
+          items:
+            $ref: "#/components/schemas/LiveGroupFacet"
+
+    LiveGroupFacet:
+      type: object
+      description: A visible group of the viewers' filter (contract 1.48.0).
+      required: [id, name, count]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        count:
+          type: integer
+          minimum: 0
 
     LiveHome:
       type: object
@@ -28001,6 +28555,10 @@ components:
               type: integer
               minimum: 0
               description: Since contract 1.47.0. Sources with at least one fixed target.
+            duplicates:
+              type: integer
+              minimum: 0
+              description: Since contract 1.48.0. Suggestions of `listLiveDuplicates` («Duplikate 7»).
         attention:
           type: array
           maxItems: 50
@@ -28074,7 +28632,8 @@ components:
             Kind of the entry. No enum, so a new kind breaks no client. Known kinds: `channel_disturbed`,
             `source_import_failed`, `source_access_check`, `source_host_mismatch`; since contract 1.47.0
             `multicast_no_packets` (a multicast channel received no packet for 10 s; the network for
-            multicast is probably missing).
+            multicast is probably missing); since contract 1.48.0 `source_held` (the last import of the
+            source was held back, `applyHeldLiveSourceImport`).
         channelId:
           type: integer
           format: int64
@@ -28358,7 +28917,8 @@ components:
 
     LiveImportState:
       type: string
-      enum: [never, running, ok, unchanged, failed]
+      description: "`held` since contract 1.48.0: the last import was held back (`LiveImport.heldReason`)."
+      enum: [never, running, ok, unchanged, failed, held]
 
     LiveAccessState:
       type: string
@@ -28478,6 +29038,38 @@ components:
             entries first.
           items:
             $ref: "#/components/schemas/LiveLocalNotAllowed"
+        refresh:
+          $ref: "#/components/schemas/LiveSourceRefresh"
+        guardIncomplete:
+          type: boolean
+          readOnly: true
+          description: |
+            Since contract 1.48.0 (stage 1b, LA-03 «Schutz … immer an»). Always true: an import whose list
+            lost more than a third of the streams, or renames more than 10 % of the matched channels
+            at once, is held back (`importState: held`). Not a setting.
+
+    LiveSourceRefresh:
+      type: object
+      description: |
+        Since contract 1.48.0 (stage 1b, LTV-018.01, LA-03 step 5). The refresh of a source on a schedule
+        (job type `livetv.sources.poll`); absent = only by hand. The interval counts from the end of the
+        last run; `atMinute` moves the run to the next matching time of day in the time zone of the job
+        windows of the server.
+      required: [everyMinutes]
+      properties:
+        everyMinutes:
+          type: integer
+          minimum: 60
+          maximum: 10080
+        atMinute:
+          type: integer
+          minimum: 0
+          maximum: 1439
+          description: Minute of the day (0 = 00:00); absent = any time.
+        next:
+          type: integer
+          format: int64
+          description: When the next run is due.
 
     LiveLocalNotAllowed:
       type: object
@@ -28813,6 +29405,22 @@ components:
           description: |
             Since contract 1.47.0. The network interface UDP, RTP and multicast streams listen on, one of
             `LiveOverview.network.interfaces`; an empty string = none.
+        refreshEveryMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+          description: |
+            Since contract 1.48.0 (stage 1b). The refresh interval in minutes, 60 (1 hour) to 10080 (7
+            days); 0 = only by hand. Absent on create: 24 hours for a list by address and 12 hours for
+            Xtream; an uploaded file and a single stream have no interval (only 0 is accepted). Absent on
+            update = unchanged. Needs no confirmation.
+        refreshAtMinute:
+          type: integer
+          minimum: -1
+          maximum: 1439
+          description: |
+            Since contract 1.48.0. The minute of the day of the refresh (0 = 00:00); -1 = any time;
+            absent = unchanged (none on create).
         newChannelsEnabled:
           type: boolean
         takeGroups:
@@ -28897,10 +29505,12 @@ components:
           format: int64
         trigger:
           type: string
-          enum: [manual, create, upload, test]
+          description: "`schedule` and `apply_held` since contract 1.48.0."
+          enum: [manual, create, upload, test, schedule, apply_held]
         outcome:
           type: string
-          enum: [running, ok, unchanged, failed, preview]
+          description: "`held` since contract 1.48.0: nothing applied, see `heldReason`."
+          enum: [running, ok, unchanged, failed, preview, held]
         startedAt:
           type: integer
           format: int64
@@ -28930,6 +29540,23 @@ components:
           type: string
         errorLine:
           type: integer
+        heldReason:
+          type: object
+          description: |
+            Since contract 1.48.0 (stage 1b, LTV-018.22, 07 7.3). Why the run was held back: `missing`
+            (`before` streams of the source, `after` of them still in the list) or `renamed` (`before`
+            matched channels, `after` of them with a new name).
+          required: [kind, before, after]
+          properties:
+            kind:
+              type: string
+              enum: [missing, renamed]
+            before:
+              type: integer
+              minimum: 0
+            after:
+              type: integer
+              minimum: 0
 
     LiveImportItemKind:
       type: string
@@ -28964,7 +29591,8 @@ components:
           description: What the import kept because the administration set it (locks).
           items:
             type: string
-            enum: [own_name, own_logo, own_number]
+            description: "`own_groups` since contract 1.48.0."
+            enum: [own_name, own_logo, own_number, own_groups]
         favorites:
           type: integer
           minimum: 0
@@ -29037,6 +29665,12 @@ components:
           description: The groups of the list the channel's streams name.
           items:
             type: string
+        groupIds:
+          type: array
+          description: Since contract 1.48.0. The groups of the channel (`LiveGroup.id`), hidden ones too.
+          items:
+            type: integer
+            format: int64
         country:
           type: string
         language:
@@ -29130,7 +29764,8 @@ components:
 
     AdminLiveChannelLock:
       type: string
-      enum: [name, logo, number, country, language, categories, streams]
+      description: "`groups` since contract 1.48.0."
+      enum: [name, logo, number, country, language, categories, streams, groups]
 
     AdminLiveChannel:
       allOf:
@@ -29171,6 +29806,12 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/AdminLiveChannelLock"
+            logoMode:
+              type: string
+              enum: [source, url, upload]
+              description: |
+                Since contract 1.48.0. Where the logo comes from: the source, an own address
+                (`updateLiveChannel`) or an uploaded file (`uploadLiveChannelLogo`).
             streams:
               type: array
               items:
@@ -29210,6 +29851,16 @@ components:
           maxItems: 11
           items:
             $ref: "#/components/schemas/LiveCategory"
+        groupIds:
+          type: array
+          maxItems: 500
+          description: |
+            Since contract 1.48.0. The whole set of groups of the channel (`LiveGroup.id`); sets the lock
+            `groups`.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
         enabled:
           type: boolean
         noAudio:
@@ -29248,6 +29899,350 @@ components:
           items:
             type: integer
             format: int64
+
+    LiveGroup:
+      type: object
+      description: |
+        A channel group (contract 1.48.0, stage 1b, LA-08): from a list (`origin: source`, the
+        `group-title` of an M3U or the category of Xtream) or an own one. Groups are no rights.
+      required: [id, name, origin, visible, position, channelCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        origin:
+          type: string
+          enum: [source, own]
+        sourceId:
+          type: integer
+          format: int64
+          description: "The source that delivers the group (`origin: source`)."
+        sourceName:
+          type: string
+        sourceKey:
+          type: string
+          description: The name of the group in the list («CH | Allgemein»).
+        nameLocked:
+          type: boolean
+          description: An own name of a group from a source; imports keep it.
+        visible:
+          type: boolean
+          description: «Für Zuschauer sichtbar».
+        position:
+          type: integer
+          minimum: 0
+        channelCount:
+          type: integer
+          minimum: 0
+
+    LiveGroupWrite:
+      type: object
+      description: Create (`name` required) and update of a group; only sent fields change.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        visible:
+          type: boolean
+        channelIds:
+          type: array
+          maxItems: 10000
+          description: The whole set of the group's channels; sets the lock `groups` of the channels that change.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+
+    LiveGroupOrder:
+      type: object
+      required: [groupIds]
+      properties:
+        groupIds:
+          type: array
+          maxItems: 10000
+          description: Every group, first = top.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+
+    LiveBulkFilter:
+      type: object
+      description: The filters of `listAdminLiveChannels` («Alle 412 Treffer auswählen»).
+      properties:
+        q:
+          type: string
+          maxLength: 100
+        status:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminLiveChannelStatus"
+        source:
+          type: array
+          maxItems: 50
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+        group:
+          type: string
+          maxLength: 500
+        groupId:
+          type: array
+          maxItems: 50
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+        country:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            pattern: "^[A-Z]{2}$"
+        language:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            pattern: "^[a-z]{2,3}$"
+        category:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveCategory"
+
+    LiveBulkRequest:
+      type: object
+      description: |
+        One action of the `BulkBar` (LA-05) on `ids` or on every channel of `filter`, exactly one of the
+        two. `groupId` for `add_group` and `remove_group`; `value` for `set_country` (ISO 3166-1
+        alpha-2, empty removes), `set_language` (ISO 639-1, empty removes), `add_category` and
+        `remove_category` (a `LiveCategory`); `numbers` and `sort` for `assign_numbers`. The receiving
+        strategy (`set_strategy`) follows in stage 3.
+      required: [action]
+      properties:
+        ids:
+          type: array
+          maxItems: 10000
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+        filter:
+          $ref: "#/components/schemas/LiveBulkFilter"
+        action:
+          type: string
+          enum: [enable, disable, add_group, remove_group, set_country, set_language, add_category, remove_category, assign_numbers]
+        groupId:
+          type: integer
+          format: int64
+          minimum: 1
+        value:
+          type: string
+          maxLength: 32
+        sort:
+          type: string
+          enum: [number, name, status]
+          default: number
+          description: The order for `assign_numbers` («in der aktuellen Sortierung»).
+        numbers:
+          $ref: "#/components/schemas/LiveBulkNumbers"
+
+    LiveBulkNumbers:
+      type: object
+      description: «Nummern ab 101 in der aktuellen Sortierung, Schritt 1; bestehende Nummern überschreiben / nur leere füllen».
+      required: [start]
+      properties:
+        start:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        step:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 1
+        overwrite:
+          type: boolean
+          default: false
+          description: true = every channel gets a number; false = only channels without one.
+
+    LiveBulkResult:
+      type: object
+      required: [changed, errors]
+      properties:
+        changed:
+          type: integer
+          minimum: 0
+        errors:
+          type: array
+          description: Channels left unchanged, with a stable code (`number_taken` with `otherChannelId`).
+          items:
+            $ref: "#/components/schemas/LiveBulkError"
+
+    LiveBulkError:
+      type: object
+      required: [channelId, code]
+      properties:
+        channelId:
+          type: integer
+          format: int64
+        code:
+          type: string
+          description: Stable code, translated by the client («Nummer 12 hat schon 3sat»).
+        otherChannelId:
+          type: integer
+          format: int64
+          description: For `number_taken`, the channel that holds the number.
+
+    LiveMergeRequest:
+      type: object
+      description: |
+        LA-07: `keepId` stays, `mergeIds` are given up. `take` names per field the channel whose value
+        the one that stays takes over (absent = its own); the EPG mapping follows in stage 2.
+      required: [keepId, mergeIds]
+      properties:
+        keepId:
+          type: integer
+          format: int64
+          minimum: 1
+        mergeIds:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+        take:
+          type: object
+          properties:
+            name:
+              type: integer
+              format: int64
+            logo:
+              type: integer
+              format: int64
+            number:
+              type: integer
+              format: int64
+            countryLanguageCategories:
+              type: integer
+              format: int64
+        unionGroups:
+          type: boolean
+          default: true
+          description: «Gruppen (Vereinigung als Vorgabe)», may be unchecked.
+        streamOrder:
+          type: array
+          maxItems: 100
+          description: The complete ranking of the streams of all these channels, first = rank 1.
+          items:
+            type: integer
+            format: int64
+
+    LiveMergePreview:
+      type: object
+      description: The summary of LA-07 step 4 («4 Favoriten gehen auf SRF 1 über»).
+      required: [keepId, favoritesMoved, duplicatesDropped, running, streamIds]
+      properties:
+        keepId:
+          type: integer
+          format: int64
+        favoritesMoved:
+          type: integer
+          minimum: 0
+          description: Favourites of the given up channels that move to the channel that stays.
+        duplicatesDropped:
+          type: integer
+          minimum: 0
+          description: Favourites and channels watched last that fall away because the profile has the channel that stays already.
+        running:
+          $ref: "#/components/schemas/LiveRunning"
+        streamIds:
+          type: array
+          description: The ranking of the streams after the merge.
+          items:
+            type: integer
+            format: int64
+
+    LiveDuplicateChannel:
+      type: object
+      required: [id, name, enabled, favorites, logo]
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: integer
+        name:
+          type: string
+        sourceName:
+          type: string
+        enabled:
+          type: boolean
+        favorites:
+          type: integer
+          minimum: 0
+        logo:
+          $ref: "#/components/schemas/LiveImageRef"
+
+    LiveDuplicate:
+      type: object
+      description: |
+        A suggestion of LA-07: two or more channels with the reasons («gleiche EPG-Kennung ‹SRF1.ch›»,
+        «Name gleich nach Bereinigung», «gleiche Stream-Adresse») and the channel that would stay.
+      required: [channels, reasons, keepId]
+      properties:
+        channels:
+          type: array
+          minItems: 2
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/LiveDuplicateChannel"
+        reasons:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [epg_id, name, stream]
+        epgId:
+          type: string
+          description: The shared EPG id (`tvg-id`) for the reason `epg_id`.
+        keepId:
+          type: integer
+          format: int64
+
+    LiveDuplicatePage:
+      type: object
+      required: [items, total, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveDuplicate"
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+
+    LiveDuplicateDismiss:
+      type: object
+      required: [channelIds]
+      properties:
+        channelIds:
+          type: array
+          minItems: 2
+          maxItems: 20
+          items:
+            type: integer
+            format: int64
+            minimum: 1
 
     LiveStreamTest:
       type: object

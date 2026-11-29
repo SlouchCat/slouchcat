@@ -72,12 +72,14 @@ const (
 	downloadTrickplaySheetPath = "/downloads/{id}/trickplay/{sheet}"
 	// Live TV (concept 28 stage 1a, contract 1.46.0): the HLS of a live session, authorised by the
 	// live token lt (liveAuth, live_binary.go), the channel logo and the upload of an M3U file
-	// (raw body, largeBodies). The segment path has no extension, like hlsSegmentPath.
+	// (raw body, largeBodies); since contract 1.48.0 the upload of a channel logo (raw body,
+	// live_logo_upload.go). The segment path has no extension, like hlsSegmentPath.
 	livePlayMasterPath  = "/live/play/{sessionId}/{tune}/index.m3u8"
 	livePlayMediaPath   = "/live/play/{sessionId}/{tune}/media.m3u8"
 	livePlaySegmentPath = "/live/play/{sessionId}/{tune}/seg/{gen}/{n}"
 	liveLogoPath        = "/live/images/channel/{id}/{size}"
 	liveUploadPath      = "/admin/live/uploads/{kind}"
+	liveChannelLogoPath = "/admin/live/channels/{channelId}/logo"
 )
 
 // binaryRoute is the x-visibility and the x-clients of a binary route.
@@ -131,6 +133,7 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + livePlaySegmentPath: {"scoped", appAndTV},
 	"GET " + BasePath + liveLogoPath:        {"scoped", appAndTV},
 	"PUT " + BasePath + liveUploadPath:      {"admin", nil},
+	"PUT " + BasePath + liveChannelLogoPath: {"admin", nil},
 }
 
 // Options configure NewHandler.
@@ -173,6 +176,13 @@ type Options struct {
 	// LiveNetTargets resolves fixed targets in the home network (concept 28 stage H, contract
 	// 1.47.0); nil answers 501 on resolveLiveNetTarget.
 	LiveNetTargets LiveNetTargetService
+	// The channel management of stage 1b (contract 1.48.0); a nil service answers 501 on its
+	// operations.
+	LiveGroups      LiveGroupService
+	LiveBulk        LiveBulkService
+	LiveMerge       LiveMergeService
+	LiveLogoUpload  LiveLogoUploadService
+	LiveHeldImports LiveHeldImportService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.
@@ -265,6 +275,7 @@ func NewHandler(o Options) http.Handler {
 		r.With(liveAuth).Get(livePlaySegmentPath, s.getLivePlaySegment)
 		r.With(authorize).Get(liveLogoPath, s.getLiveChannelLogo)
 		r.With(authorize).Put(liveUploadPath, s.uploadLiveFile)
+		r.With(authorize).Put(liveChannelLogoPath, s.uploadLiveChannelLogo)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a

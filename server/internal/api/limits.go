@@ -34,6 +34,10 @@ const MaxImageUploadBodyBytes = model.MaxImageUploadBytes + 1<<20
 // 04 14.9): the raw file; the service refuses more than model.MaxLiveUploadBytes itself.
 const MaxLiveUploadBodyBytes = model.MaxLiveUploadBytes + 1
 
+// MaxLiveLogoBodyBytes caps the upload of a channel logo (uploadLiveChannelLogo, concept 28 stage
+// 1b): the raw image; more than model.MaxLiveLogoBytes answers 413.
+const MaxLiveLogoBodyBytes = model.MaxLiveLogoBytes + 1
+
 // largeBodies are the routes ("METHOD path") with a larger limit than MaxBodyBytes. A path
 // segment in braces ("{id}") is a parameter and matches any one non-empty segment.
 var largeBodies = map[string]int64{
@@ -46,6 +50,7 @@ var largeBodies = map[string]int64{
 	http.MethodPost + " " + BasePath + "/admin/radio/offer/preview": MaxRadioOfferBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/radio/offer/apply":   MaxRadioOfferBodyBytes,
 	http.MethodPut + " " + BasePath + liveUploadPath:                MaxLiveUploadBodyBytes,
+	http.MethodPut + " " + BasePath + liveChannelLogoPath:           MaxLiveLogoBodyBytes,
 }
 
 // bodyLimit returns the larger limit of the route ("METHOD path") from largeBodies, 0 when it has
