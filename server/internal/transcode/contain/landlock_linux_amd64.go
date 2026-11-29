@@ -44,24 +44,6 @@ const (
 		unix.LANDLOCK_ACCESS_FS_READ_FILE | unix.LANDLOCK_ACCESS_FS_TRUNCATE | unix.LANDLOCK_ACCESS_FS_IOCTL_DEV
 )
 
-// Every right of the uapi header. Each one the running kernel knows is handled, that is denied
-// unless a rule allows it.
-var (
-	fsRights = []uint64{
-		unix.LANDLOCK_ACCESS_FS_EXECUTE, unix.LANDLOCK_ACCESS_FS_WRITE_FILE, unix.LANDLOCK_ACCESS_FS_READ_FILE,
-		unix.LANDLOCK_ACCESS_FS_READ_DIR, unix.LANDLOCK_ACCESS_FS_REMOVE_DIR, unix.LANDLOCK_ACCESS_FS_REMOVE_FILE,
-		unix.LANDLOCK_ACCESS_FS_MAKE_CHAR, unix.LANDLOCK_ACCESS_FS_MAKE_DIR, unix.LANDLOCK_ACCESS_FS_MAKE_REG,
-		unix.LANDLOCK_ACCESS_FS_MAKE_SOCK, unix.LANDLOCK_ACCESS_FS_MAKE_FIFO, unix.LANDLOCK_ACCESS_FS_MAKE_BLOCK,
-		unix.LANDLOCK_ACCESS_FS_MAKE_SYM, unix.LANDLOCK_ACCESS_FS_REFER, unix.LANDLOCK_ACCESS_FS_TRUNCATE,
-		unix.LANDLOCK_ACCESS_FS_IOCTL_DEV, unix.LANDLOCK_ACCESS_FS_RESOLVE_UNIX,
-	}
-	netRights = []uint64{
-		unix.LANDLOCK_ACCESS_NET_BIND_TCP, unix.LANDLOCK_ACCESS_NET_CONNECT_TCP,
-		unix.LANDLOCK_ACCESS_NET_BIND_UDP, unix.LANDLOCK_ACCESS_NET_CONNECT_SEND_UDP,
-	}
-	scopeRights = []uint64{unix.LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET, unix.LANDLOCK_SCOPE_SIGNAL}
-)
-
 // pathRule allows access beneath one path. An optional path that does not exist is skipped.
 type pathRule struct {
 	path     string
@@ -111,44 +93,46 @@ func createRuleset(abi int, attr rulesetAttr) (int, unix.Errno) {
 	return int(fd), e
 }
 
-// probeLandlock finds out right by right what the kernel knows: EINVAL means it does not.
+// probeLandlock finds out bit by bit what the kernel knows and handles all of it: every bit 0 to
+// 63 of the file, network and scope masks that the kernel accepts, also one that
+// golang.org/x/sys has no name for yet. A right a newer kernel adds is then denied like the others
+// unless a rule grants it, never left open (security 6.3 «Hart, nie still»).
 func probeLandlock() (landlockSupport, error) {
 	abi, err := landlockABI()
 	if err != nil {
 		return landlockSupport{}, err
 	}
-	s := landlockSupport{abi: abi}
-	try := func(attr rulesetAttr) bool {
+	s := supportedBits(abi, func(attr rulesetAttr) bool {
 		fd, e := createRuleset(abi, attr)
 		if e != 0 {
-			return false
+			return false // EINVAL: the kernel does not know the bit
 		}
 		_ = unix.Close(fd)
 		return true
-	}
-	for _, b := range fsRights {
-		if try(rulesetAttr{handledFS: b}) {
-			s.fs |= b
-		}
-	}
-	if abi >= 4 {
-		for _, b := range netRights {
-			if try(rulesetAttr{handledFS: unix.LANDLOCK_ACCESS_FS_READ_FILE, handledNet: b}) {
-				s.net |= b
-			}
-		}
-	}
-	if abi >= 6 {
-		for _, b := range scopeRights {
-			if try(rulesetAttr{handledFS: unix.LANDLOCK_ACCESS_FS_READ_FILE, scoped: b}) {
-				s.scope |= b
-			}
-		}
-	}
+	})
 	if s.fs&accessExec != accessExec || s.fs&accessRead != accessRead {
 		return landlockSupport{}, fmt.Errorf("landlock ABI %d lacks the file rights", abi)
 	}
 	return s, nil
+}
+
+// supportedBits tries each bit alone: the file mask from ABI 1, the network mask from ABI 4, the
+// scope mask from ABI 6 (a ruleset needs one handled file right besides a network or scope bit).
+func supportedBits(abi int, try func(rulesetAttr) bool) landlockSupport {
+	s := landlockSupport{abi: abi}
+	for i := range 64 {
+		b := uint64(1) << i
+		if try(rulesetAttr{handledFS: b}) {
+			s.fs |= b
+		}
+		if abi >= 4 && try(rulesetAttr{handledFS: unix.LANDLOCK_ACCESS_FS_READ_FILE, handledNet: b}) {
+			s.net |= b
+		}
+		if abi >= 6 && try(rulesetAttr{handledFS: unix.LANDLOCK_ACCESS_FS_READ_FILE, scoped: b}) {
+			s.scope |= b
+		}
+	}
+	return s
 }
 
 // restrictLandlock applies the policy to the calling thread. Every failure is returned.
