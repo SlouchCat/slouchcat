@@ -50,11 +50,7 @@ func (p *StreamProber) Probe(ctx context.Context, t Target) (model.LiveStreamTes
 	if err != nil || u.Host == "" {
 		return model.LiveStreamTest{Code: string(ingest.CodeInvalidTarget)}, nil
 	}
-	tg := ingest.Target{URL: u, Origins: t.Origins, Header: t.Credentials.Header, UserAgent: t.Credentials.UserAgent}
-	if len(t.Origins) > 0 {
-		pu, perr := url.Parse(t.Origins[0])
-		tg.Secure = perr == nil && pu.Scheme == "https"
-	}
+	tg := ingest.Target{URL: u, Origins: t.Origins, Secure: t.Secure, Header: t.Credentials.Header, UserAgent: t.Credentials.UserAgent}
 	if t.SourceKind != kindXtream {
 		tg.Username, tg.Password = t.Credentials.Username, t.Credentials.Password
 	}

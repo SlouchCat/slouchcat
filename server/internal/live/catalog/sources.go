@@ -13,6 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -41,15 +42,10 @@ const (
 
 var headerName = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
-// forbiddenHeader reports request headers no source may set, also not the administrator (12 5.2).
-func forbiddenHeader(name string) bool {
-	n := strings.ToLower(name)
-	switch n {
-	case "host", "content-length", "transfer-encoding", "connection", "forwarded", "te", "upgrade", "trailer":
-		return true
-	}
-	return strings.HasPrefix(n, "proxy-") || strings.HasPrefix(n, "x-forwarded-")
-}
+// forbiddenHeader reports request headers no source may set, also not the administrator (12 5.2):
+// the list of the receivers (ingest.ForbiddenHeader), so a source the catalogue takes is one the
+// receivers can connect. The User-Agent has a field of its own.
+func forbiddenHeader(name string) bool { return ingest.ForbiddenHeader(name) }
 
 type header struct{ name, value string }
 
@@ -72,6 +68,20 @@ func (r *sourceRow) adminOrigins() []string {
 		}
 	}
 	return out
+}
+
+// siteOf is the site of an address for a log line; "" for a source without one (a file).
+func siteOf(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	return site(u)
+}
+
+// secure reports whether the source's own address is https (ingest.Target.Secure).
+func (r *sourceRow) secure() bool {
+	u, err := url.Parse(r.url)
+	return err == nil && u.Scheme == "https"
 }
 
 func (r *sourceRow) originList() []string {
@@ -318,9 +328,6 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 			switch {
 			case !ok:
 				verr = verr.Add("origins", "invalid")
-			case in.url != nil && in.url.Scheme == "https" && strings.HasPrefix(c, "http://"):
-				// Secrets of an https source never go to an http origin (RT-14, 12 5.2).
-				verr = verr.Add("origins", "http_origin")
 			case c != in.defaultOrigin() && !slices.Contains(list, c):
 				list = append(list, c)
 			}
@@ -330,6 +337,11 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 		}
 		in.originsChanged = !slices.Equal(list, in.adminOrigins)
 		in.adminOrigins = list
+	}
+	// Secrets of an https source never go to an http origin (RT-14, 12 5.2): checked on the result,
+	// so a source that moves to https keeps no http origin it had before.
+	if in.url != nil && in.url.Scheme == "https" && slices.ContainsFunc(in.adminOrigins, func(o string) bool { return strings.HasPrefix(o, "http://") }) {
+		verr = verr.Add("origins", "http_origin")
 	}
 	if in.kind == kindFile && (w.Headers != nil && len(*w.Headers) > 0 || in.ua != "" || in.user != "") {
 		verr = verr.Add("headers", "invalid")
@@ -560,6 +572,10 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 	if err != nil {
 		return model.LiveSource{}, err
 	}
+	// Warn and not Info: the project keeps no audit table, these lines are the trace of what the
+	// administrator did with the sources (SM-41). The site only, never an address or a secret.
+	s.log.WarnContext(ctx, "live source created", "source_id", id, "kind", in.kind, "name", in.name, "site", siteOf(in.url),
+		"origins", len(in.adminOrigins), "headers", len(in.headers), "credentials", in.user != "" || in.pass != "")
 	if in.kind == kindFile {
 		if err := s.adoptUpload(in.uploadID, id); err != nil {
 			return model.LiveSource{}, err
@@ -658,6 +674,10 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 	if err != nil {
 		return model.LiveSource{}, err
 	}
+	s.log.WarnContext(ctx, "live source changed", "source_id", id, "name", in.name, "site", siteOf(in.url), "enabled", in.enabled,
+		"address_changed", in.urlChanged, "credentials_changed", in.credChanged, "user_agent_changed", in.uaChanged,
+		"headers_changed", in.headersChanged, "origins_changed", in.originsChanged, "origins", len(in.adminOrigins),
+		"file_changed", in.fileChange, "rules_rev", rev)
 	if rev > 0 {
 		s.tellSource(SourceChange{SourceID: id, RulesRev: rev})
 	}
@@ -757,6 +777,8 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 	if err != nil {
 		return err
 	}
+	s.log.WarnContext(ctx, "live source deleted", "source_id", id, "name", src.Name, "kind", src.Kind,
+		"orphans_deleted", deleteOrphans, "channels_deleted", len(tombstones))
 	if p, err := s.cachePath("sources", sourceFile(id)); err == nil {
 		_ = os.Remove(p)
 	}

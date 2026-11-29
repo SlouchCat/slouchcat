@@ -46,7 +46,10 @@ type Target struct {
 	Site                          string
 	// Origins receive Credentials (T-28); a stream address of a list at another origin gets only
 	// the User-Agent and Referer of its list entry.
-	Origins     []string
+	Origins []string
+	// Secure: the source's own address is https. Its secrets never go to an http origin, whatever
+	// the order of Origins (RT-14, AK-L-348).
+	Secure      bool
 	Credentials Credentials
 	ListUA      string
 	ListReferer string
@@ -107,6 +110,7 @@ func (s *Service) target(ctx context.Context, r liveq.GetLiveChannelStreamTarget
 	}
 	t.AccessMissing = src.missing
 	t.Origins = src.originList()
+	t.Secure = src.secure()
 	t.Credentials = src.credentials()
 	open := func(v sql.NullString, column string) string {
 		plain, err := s.open(v, tableStreams, column, r.ID)

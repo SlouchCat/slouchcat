@@ -313,6 +313,10 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 	row.MetadataLanguage = p.MetadataLanguage
 	row.MaxBitrateKbps, row.MaxHeight, row.MaxStreams, row.WatchLimitMinutes = p.MaxBitrateKbps, p.MaxHeight, p.MaxStreams, p.WatchLimitMinutes
 	row.AudioLanguages, row.SubtitleMode, row.SubtitleLanguages = p.AudioLanguages, p.SubtitleMode, p.SubtitleLanguages
+	if liveBefore != row.CanLiveTv {
+		// Warn and not Info: the project keeps no audit table, this line is the trace (SM-41).
+		s.log.WarnContext(ctx, "profile live tv right changed", "account_id", acc.ID, "profile_id", row.ID, "can_live_tv", row.CanLiveTv == 1)
+	}
 	if liveBefore == 1 && row.CanLiveTv == 0 {
 		s.liveRevoked(ctx, acc.ID, row.ID)
 	}

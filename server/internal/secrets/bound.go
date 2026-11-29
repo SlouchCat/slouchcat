@@ -12,8 +12,10 @@ import (
 // Values bound to a row (concept 28, 04 10.5, 07 6.2, 12 SM-14): live TV stores every address,
 // credential and header value of a source in the format "v2:" + base64url(nonce || ciphertext),
 // with table, column and row id as additional data. A value copied into another row or column
-// does not decrypt. "v1:" values stay readable through DecryptBound. "v0:" is the placeholder of
-// a backup without secrets («Zugang fehlt», RD-08): it never decrypts and reports ErrPlaceholder.
+// does not decrypt. A "v1:" value has no binding and is refused like a value of another row: live
+// TV never wrote one, so one in its columns was put there by hand or copied from another table
+// (review of stage 1a, S6). "v0:" is the placeholder of a backup without secrets («Zugang
+// fehlt», RD-08): it never decrypts and reports ErrPlaceholder.
 
 const versionBound = "v2:"
 
@@ -51,14 +53,14 @@ func (k *Keyring) EncryptBound(plaintext string, b Binding) (string, error) {
 	return versionBound + base64.RawURLEncoding.EncodeToString(sealed), nil
 }
 
-// DecryptBound reverses EncryptBound for the same binding; it also reads "v1:" values (no
-// binding). The placeholder "v0:" is ErrPlaceholder, a value of another row ErrCorrupt.
+// DecryptBound reverses EncryptBound for the same binding. The placeholder "v0:" is
+// ErrPlaceholder; a value of another row and a "v1:" value without a binding are ErrCorrupt.
 func (k *Keyring) DecryptBound(ciphertext string, b Binding) (string, error) {
 	switch {
 	case ciphertext == Placeholder:
 		return "", ErrPlaceholder
 	case strings.HasPrefix(ciphertext, version):
-		return k.Decrypt(ciphertext)
+		return "", ErrCorrupt
 	}
 	body, ok := strings.CutPrefix(ciphertext, versionBound)
 	if !ok {

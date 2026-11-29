@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
@@ -131,7 +130,7 @@ func targetOf(t catalog.Target) (ingest.Target, bool) {
 	}
 	tg := ingest.Target{URL: u, Origins: t.Origins, Username: t.Credentials.Username, Password: t.Credentials.Password,
 		UserAgent: t.Credentials.UserAgent}
-	tg.Secure = len(t.Origins) > 0 && strings.HasPrefix(t.Origins[0], "https://")
+	tg.Secure = t.Secure
 	if tg.UserAgent == "" {
 		tg.UserAgent = t.ListUA
 	}

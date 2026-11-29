@@ -1,9 +1,12 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -323,4 +326,50 @@ func insertDefaultProfile(accountID int64, maxRating int64) appq.InsertProfilePa
 	return appq.InsertProfileParams{AccountID: accountID, Name: "Haupt", MaxRating: maxRating, Language: "de", AllLibraries: 1, IsDefault: 1,
 		AudioLanguages: audio, SubtitleMode: mode, SubtitleLanguages: subs, Now: 1,
 		CanLiveTv: boolInt(model.LiveTVDefault(int(maxRating), 12))}
+}
+
+// A change of the switch «Live-TV» of an account or a profile leaves a WARN line with the ids and
+// the new value (SM-41, review of stage 1a, S7: the project keeps no audit table); an unchanged
+// switch leaves none.
+func TestLiveTVSwitchIsLogged(t *testing.T) {
+	t.Parallel()
+	s, _ := newService(t)
+	var buf syncBuffer
+	s.log = slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	ownerSess, _ := owner(t, s)
+	acc := addGuestAccount(t, s, "protokoll@example.ch", 18, true, nil)
+	if err := s.UpdateAccountAccess(ctxOn(deviceA), acc.ID, model.AccountAccessUpdate{LiveTV: new(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateAccountAccess(ctxOn(deviceA), acc.ID, model.AccountAccessUpdate{LiveTV: new(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateProfile(ctxOn(deviceA), ownerSess, ownerSess.Profile.ID, model.ProfileInput{CanLiveTV: new(false)}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if n := strings.Count(out, `"msg":"account live tv right changed"`); n != 1 {
+		t.Errorf("%d lines of the account switch, want 1:\n%s", n, out)
+	}
+	if !strings.Contains(out, `"msg":"profile live tv right changed"`) || !strings.Contains(out, `"can_live_tv":false`) {
+		t.Errorf("no line of the profile switch:\n%s", out)
+	}
+}
+
+// syncBuffer is a bytes.Buffer for a log handler that hooks may write from other goroutines.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.String()
 }

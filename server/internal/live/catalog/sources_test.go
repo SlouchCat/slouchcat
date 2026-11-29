@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,22 +89,26 @@ func TestSourceValidation(t *testing.T) {
 		w    model.LiveSourceWrite
 		want string
 	}{
-		"ftp":            {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("ftp://f.example.invalid/l")}, "url:unsupported_scheme"},
-		"udp":            {model.LiveSourceWrite{Kind: ptr(kindSingle), Name: ptr("x"), URL: ptr("udp://@239.0.0.1:5000")}, "url:unsupported_scheme"},
-		"home network":   {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://192.168.1.20/l.m3u")}, "url:local_not_allowed"},
-		"metadata":       {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://169.254.169.254/")}, "url:local_not_allowed"},
-		"decimal host":   {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://2130706433/l.m3u")}, "url:local_not_allowed"},
-		"hex host":       {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://0x7f000001/l.m3u")}, "url:local_not_allowed"},
-		"short host":     {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://127.1/l.m3u")}, "url:local_not_allowed"},
-		"no url":         {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x")}, "url:required"},
-		"no name":        {model.LiveSourceWrite{Kind: ptr(kindURL), URL: ptr("http://a.example.invalid/")}, "name:invalid"},
-		"host header":    {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "Host", Value: ptr("x")}}}, "headers:forbidden_header"},
-		"proxy header":   {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "X-Forwarded-For", Value: ptr("x")}}}, "headers:forbidden_header"},
-		"header newline": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "X-A", Value: ptr("a\r\nB: c")}}}, "headers:invalid"},
-		"http origin":    {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("https://a.example.invalid/"), Origins: &[]string{"http://a.example.invalid"}}, "origins:http_origin"},
-		"origin path":    {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("https://a.example.invalid/"), Origins: &[]string{"https://b.example.invalid/x"}}, "origins:invalid"},
-		"xtream no user": {model.LiveSourceWrite{Kind: ptr(kindXtream), Name: ptr("x"), URL: ptr("http://a.example.invalid/")}, "username:required"},
-		"file no upload": {model.LiveSourceWrite{Kind: ptr(kindFile), Name: ptr("x")}, "uploadId:required"},
+		"ftp":          {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("ftp://f.example.invalid/l")}, "url:unsupported_scheme"},
+		"udp":          {model.LiveSourceWrite{Kind: ptr(kindSingle), Name: ptr("x"), URL: ptr("udp://@239.0.0.1:5000")}, "url:unsupported_scheme"},
+		"home network": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://192.168.1.20/l.m3u")}, "url:local_not_allowed"},
+		"metadata":     {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://169.254.169.254/")}, "url:local_not_allowed"},
+		"decimal host": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://2130706433/l.m3u")}, "url:local_not_allowed"},
+		"hex host":     {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://0x7f000001/l.m3u")}, "url:local_not_allowed"},
+		"short host":   {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://127.1/l.m3u")}, "url:local_not_allowed"},
+		"no url":       {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x")}, "url:required"},
+		"no name":      {model.LiveSourceWrite{Kind: ptr(kindURL), URL: ptr("http://a.example.invalid/")}, "name:invalid"},
+		"host header":  {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "Host", Value: ptr("x")}}}, "headers:forbidden_header"},
+		"proxy header": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "X-Forwarded-For", Value: ptr("x")}}}, "headers:forbidden_header"},
+		// The list of the receivers (review of stage 1a, S5): what the catalogue takes, they connect.
+		"keep-alive header": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "Keep-Alive", Value: ptr("x")}}}, "headers:forbidden_header"},
+		"encoding header":   {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "Accept-Encoding", Value: ptr("x")}}}, "headers:forbidden_header"},
+		"agent header":      {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "user-agent", Value: ptr("x")}}}, "headers:forbidden_header"},
+		"header newline":    {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://a.example.invalid/"), Headers: &[]model.LiveSourceHeader{{Name: "X-A", Value: ptr("a\r\nB: c")}}}, "headers:invalid"},
+		"http origin":       {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("https://a.example.invalid/"), Origins: &[]string{"http://a.example.invalid"}}, "origins:http_origin"},
+		"origin path":       {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("https://a.example.invalid/"), Origins: &[]string{"https://b.example.invalid/x"}}, "origins:invalid"},
+		"xtream no user":    {model.LiveSourceWrite{Kind: ptr(kindXtream), Name: ptr("x"), URL: ptr("http://a.example.invalid/")}, "username:required"},
+		"file no upload":    {model.LiveSourceWrite{Kind: ptr(kindFile), Name: ptr("x")}, "uploadId:required"},
 	}
 	for name, c := range cases {
 		if _, err := h.svc.CreateSource(h.ctx, c.w); field(err) != c.want {
@@ -180,7 +186,7 @@ func TestFetchCredentialsOnlyToOrigins(t *testing.T) {
 	type seen struct{ auth, token, ua string }
 	var got []seen
 	record := func(w http.ResponseWriter, r *http.Request) {
-		got = append(got, seen{r.Header.Get("Authorization"), r.Header.Get("X-Token"), r.Header.Get("User-Agent")})
+		got = append(got, seen{r.Header.Get("Authorization"), r.Header.Get("X-Token") + r.Header.Get("Agent") + r.Header.Get("Ept"), r.Header.Get("User-Agent")})
 	}
 	foreign := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		record(w, r)
@@ -192,13 +198,16 @@ func TestFetchCredentialsOnlyToOrigins(t *testing.T) {
 	}))
 	f := openFetcher()
 	u := own + "/l.m3u"
+	// «Agent» and «Ept» are parts of the names kept for every origin: they must not pass as those
+	// (review of stage 1a, S5: the check was a substring of "User-Agent,Accept,Range").
 	resp, err := f.Get(t.Context(), Request{URL: u, Origins: []string{originOf(t, u)}, Accept: acceptList,
-		Credentials: Credentials{Username: "FAKE-u", Password: "FAKE-p", UserAgent: "FAKE-agent", Header: http.Header{"X-Token": {"FAKE-t"}}}})
+		Credentials: Credentials{Username: "FAKE-u", Password: "FAKE-p", UserAgent: "FAKE-agent",
+			Header: http.Header{"X-Token": {"FAKE-t"}, "Agent": {"FAKE-a"}, "Ept": {"FAKE-e"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = resp.Body.Close()
-	if len(got) != 2 || got[0].auth == "" || got[0].token != "FAKE-t" || got[0].ua != "FAKE-agent" {
+	if len(got) != 2 || got[0].auth == "" || got[0].token != "FAKE-tFAKE-aFAKE-e" || got[0].ua != "FAKE-agent" {
 		t.Fatalf("own origin got %+v", got)
 	}
 	if got[1] != (seen{ua: defaultUserAgent}) {
@@ -262,6 +271,15 @@ func TestPreviewAndCreate(t *testing.T) {
 	items, _ := h.svc.ImportItems(h.ctx, res.PreviewImportID, model.LiveImportItemQuery{Kinds: []string{itemNew}})
 	if items.Total != 12 {
 		t.Fatalf("preview items %+v", items)
+	}
+	// The preview file holds the stream addresses (tokens): never in the clear (review of stage
+	// 1a, S9).
+	pf, err := os.ReadFile(filepath.Join(h.cache, "live", "previews", previewFile(res.PreviewImportID)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(pf, []byte("stream.example.invalid")) || !bytes.HasPrefix(pf, []byte("v2:")) {
+		t.Errorf("preview file in the clear: %.80s", pf)
 	}
 	h.svc.lastTest = h.svc.lastTest.Add(-testInterval)
 	a, err := h.svc.CreateSource(h.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Adresse"), URL: ptr(u),
@@ -387,4 +405,72 @@ func mustKeys(t *testing.T) *secrets.Keyring {
 		t.Fatal(err)
 	}
 	return k
+}
+
+// The secrets of an https source never go to an http origin (RT-14, AK-L-348; review of stage
+// 1a, S1): Target.Secure follows the source's own address, not the first of its sorted origins
+// (http sorts before https), and a source that moves to https keeps no http origin it had.
+func TestSecureFollowsTheSourceAddress(t *testing.T) {
+	h := newHarness(t)
+	src, err := h.svc.CreateSource(h.ctx, model.LiveSourceWrite{Kind: ptr(kindSingle), Name: ptr("Einzel"),
+		URL: ptr("https://tv.example.invalid/live.ts"), Username: ptr("FAKE-u"), Password: ptr("FAKE-p")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An http origin beside the https source, as an older state may have left it.
+	h.exec(`INSERT INTO live_source_origins (source_id, origin, added_by, created_at) VALUES (?, 'http://cdn.example.invalid:80', 'admin', 0)`, src.ID)
+	var channelID int64
+	if err := h.db.Read.QueryRowContext(h.ctx, `SELECT channel_id FROM live_channel_streams WHERE source_id = ?`, src.ID).Scan(&channelID); err != nil {
+		t.Fatal(err)
+	}
+	ts, err := h.svc.Targets(h.ctx, channelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ts) != 1 || !ts[0].Secure {
+		t.Fatalf("targets %v: the https source is not secure (origins %v)", ts, ts[0].Origins)
+	}
+
+	list := h.createURLSource("Liste", h.put("/l.m3u", m3u(streamBase, 3, nil)))
+	if _, err := h.svc.UpdateSource(h.ctx, list.ID, model.LiveSourceWrite{Origins: &[]string{"http://cdn.example.invalid"}}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.svc.UpdateSource(h.ctx, list.ID, model.LiveSourceWrite{URL: ptr("https://list.example.invalid/l.m3u")}, ptr(0))
+	var verr *model.ValidationError
+	if !errors.As(err, &verr) || !slices.ContainsFunc(verr.Fields, func(f model.FieldError) bool { return f.Field == "origins" && f.Code == "http_origin" }) {
+		t.Fatalf("https address with an http origin kept: %v, want origins:http_origin", err)
+	}
+}
+
+// Creating, changing and deleting a source leave a WARN line each with the id, the site and what
+// changed, never an address, a credential or a header value (SM-41; review of stage 1a, S7).
+func TestSourceChangesAreLogged(t *testing.T) {
+	var buf bytes.Buffer
+	h := newHarness(t, func(_ *harness, o *Options) {
+		o.Logger = slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	})
+	src, err := h.svc.CreateSource(h.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Protokoll"),
+		URL: ptr("http://list.example.invalid/FAKE-path.m3u?token=FAKE-token"), Username: ptr("FAKE-user"), Password: ptr("FAKE-pass"),
+		Headers: &[]model.LiveSourceHeader{{Name: "X-Token", Value: ptr("FAKE-header")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.UpdateSource(h.ctx, src.ID, model.LiveSourceWrite{Origins: &[]string{"http://cdn.example.invalid"}}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.DeleteSource(h.ctx, src.ID, false, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, msg := range []string{"live source created", "live source changed", "live source deleted"} {
+		if !strings.Contains(out, `"msg":"`+msg+`"`) {
+			t.Errorf("no line %q:\n%s", msg, out)
+		}
+	}
+	if !strings.Contains(out, `"origins_changed":true`) || !strings.Contains(out, `"site":"http://list.example.invalid`) {
+		t.Errorf("the change or the site is missing:\n%s", out)
+	}
+	if strings.Contains(out, "FAKE") {
+		t.Errorf("a secret in the log:\n%s", out)
+	}
 }

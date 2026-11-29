@@ -191,14 +191,15 @@ func prepare(t Target) (*policy, error) {
 
 // validHeaderName reports whether a source may set the header name.
 func validHeaderName(name string) bool {
-	if !httpguts.ValidHeaderFieldName(name) {
-		return false
-	}
+	return httpguts.ValidHeaderFieldName(name) && !ForbiddenHeader(name)
+}
+
+// ForbiddenHeader reports the request headers a source may not set, also not the administrator
+// (security 5.2): the one list of the receivers and of the catalogue, which checks a source when
+// it is written.
+func ForbiddenHeader(name string) bool {
 	c := http.CanonicalHeaderKey(name)
-	if strings.HasPrefix(c, "Proxy-") || strings.HasPrefix(c, "X-Forwarded-") {
-		return false
-	}
-	return !slices.Contains(forbiddenHeaders, c)
+	return strings.HasPrefix(c, "Proxy-") || strings.HasPrefix(c, "X-Forwarded-") || slices.Contains(forbiddenHeaders, c)
 }
 
 // secretsFor reports whether a request to u may carry the source's headers and credentials:

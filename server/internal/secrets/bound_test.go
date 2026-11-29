@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// TestBoundValues: a v2 value decrypts only in its own row and column (AK-L-243), v1 stays
-// readable and the backup placeholder v0 reports ErrPlaceholder.
+// TestBoundValues: a v2 value decrypts only in its own row and column (AK-L-243), a v1 value
+// without a binding is refused and the backup placeholder v0 reports ErrPlaceholder.
 func TestBoundValues(t *testing.T) {
 	k := load(t, t.TempDir())
 	own := Binding{Table: "live_sources", Column: "password_enc", Row: 7}
@@ -33,9 +33,10 @@ func TestBoundValues(t *testing.T) {
 	if _, err := k.Decrypt(ct); !errors.Is(err, ErrUnknownVersion) {
 		t.Errorf("Decrypt of v2 = %v, want ErrUnknownVersion", err)
 	}
+	// A value without a binding (v1) is refused: one in a bound column was copied there (S6).
 	v1, _ := k.Encrypt("old")
-	if got, err := k.DecryptBound(v1, own); err != nil || got != "old" {
-		t.Errorf("v1 = %q, %v", got, err)
+	if got, err := k.DecryptBound(v1, own); !errors.Is(err, ErrCorrupt) || got != "" {
+		t.Errorf("v1 = %q, %v, want ErrCorrupt", got, err)
 	}
 	if _, err := k.DecryptBound(Placeholder, own); !errors.Is(err, ErrPlaceholder) {
 		t.Errorf("placeholder = %v", err)

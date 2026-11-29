@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/draw"
 	_ "image/gif" // logo decoders: GIF, JPEG and PNG, in Go before anything else (SM-13)
 	_ "image/jpeg"
@@ -25,14 +26,16 @@ import (
 )
 
 // Channel logos (LTV-006.07, SM-13, AK-L-056, AK-L-242): only the server fetches them, from public
-// addresses, without credentials, at most 10 MiB and 50 megapixels; the Go decoders read the
-// image completely, and only a re-encoded PNG lands in <cache>/live/logos/<channel>/, in the
-// widths 96, 256 and 512. A broken image never reaches FFmpeg. WebP derivatives would need the
+// addresses, without credentials, at most 10 MiB, 4096 pixels a side and 16 megapixels, 8 bits a
+// channel; the Go decoders read the image completely, and only a re-encoded PNG lands in
+// <cache>/live/logos/<channel>/, in the widths 96, 256 and 512. The bounds keep one logo at about
+// 64 MB of decoded pixels (review of stage 1a, S3: 50 megapixels in 16 bits were about 600 MB). A broken image never reaches FFmpeg. WebP derivatives would need the
 // contained image FFmpeg of transcode (P7) and are not made here.
 
 const (
 	maxLogoBytes  = 10 << 20
-	maxLogoPixels = 50_000_000
+	maxLogoSide   = 4096
+	maxLogoPixels = 16_000_000
 	logoTimeout   = 20 * time.Second
 	logoBatch     = 50
 	logoPace      = 100 * time.Millisecond // between two logos of one host
@@ -160,8 +163,13 @@ func decodeLogo(data []byte) (image.Image, error) {
 	if err != nil {
 		return nil, &FetchError{Code: codeInvalidResponse}
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxLogoPixels {
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxLogoSide || cfg.Height > maxLogoSide ||
+		int64(cfg.Width)*int64(cfg.Height) > maxLogoPixels {
 		return nil, &FetchError{Code: codeTooLarge}
+	}
+	switch cfg.ColorModel {
+	case color.RGBA64Model, color.NRGBA64Model, color.Gray16Model:
+		return nil, &FetchError{Code: codeTooLarge} // 16 bits a channel: twice the memory, no use for a logo
 	}
 	switch format {
 	case "png", "jpeg", "gif":
@@ -175,12 +183,12 @@ func decodeLogo(data []byte) (image.Image, error) {
 	return img, nil
 }
 
-// storeLogo writes the PNG widths and removes older logos of the channel.
+// storeLogo writes the PNG widths and removes older logos of the channel. The largest width is
+// scaled from the decoded image itself, without a full copy of it; the smaller ones from that.
 func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
-	src := image.NewNRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
-	draw.Draw(src, src.Bounds(), img, img.Bounds().Min, draw.Src)
+	src := largestLogo(img, LogoSizes[len(LogoSizes)-1])
 	var full bytes.Buffer
-	if err := png.Encode(&full, scaleBox(src, LogoSizes[len(LogoSizes)-1])); err != nil {
+	if err := png.Encode(&full, src); err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(full.Bytes())
@@ -209,6 +217,44 @@ func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
 		}
 	}
 	return hash, nil
+}
+
+// largestLogo returns img as NRGBA within a square of w pixels: a small image is copied (at most
+// w × w pixels), a larger one shrunk by averaging straight from the decoded image.
+func largestLogo(img image.Image, w int) *image.NRGBA {
+	b := img.Bounds()
+	if n, ok := img.(*image.NRGBA); ok && b.Min == (image.Point{}) {
+		return scaleBox(n, w)
+	}
+	if b.Dx() <= w && b.Dy() <= w {
+		dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+		draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Src)
+		return dst
+	}
+	sw, sh := b.Dx(), b.Dy()
+	f := float64(max(sw, sh)) / float64(w)
+	dw, dh := max(1, int(float64(sw)/f+0.5)), max(1, int(float64(sh)/f+0.5))
+	dst := image.NewNRGBA(image.Rect(0, 0, dw, dh))
+	for y := range dh {
+		y0, y1 := y*sh/dh, max((y+1)*sh/dh, y*sh/dh+1)
+		for x := range dw {
+			x0, x1 := x*sw/dw, max((x+1)*sw/dw, x*sw/dw+1)
+			var r, g, bl, a, n uint64
+			for sy := y0; sy < y1; sy++ {
+				for sx := x0; sx < x1; sx++ {
+					c := color.NRGBAModel.Convert(img.At(b.Min.X+sx, b.Min.Y+sy)).(color.NRGBA) //nolint:forcetypeassert // NRGBAModel converts to NRGBA
+					r += uint64(c.R)
+					g += uint64(c.G)
+					bl += uint64(c.B)
+					a += uint64(c.A)
+					n++
+				}
+			}
+			o := dst.Pix[y*dst.Stride+x*4:]
+			o[0], o[1], o[2], o[3] = uint8(r/n), uint8(g/n), uint8(bl/n), uint8(a/n) //nolint:gosec // G115: averages of bytes stay below 256
+		}
+	}
+	return dst
 }
 
 // scaleBox shrinks src to fit a square of w pixels by averaging the covered source pixels; it

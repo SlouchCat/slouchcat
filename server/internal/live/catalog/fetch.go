@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"slices"
-	"strings"
 	"syscall"
 	"time"
 
@@ -25,15 +24,17 @@ import (
 // are refused before any lookup, on redirects too.
 
 const (
-	maxRedirects      = 5 // 04 14.9, AK-L-051
-	headerTimeout     = 15 * time.Second
-	defaultUserAgent  = "Slouchcat"
-	acceptList        = "audio/x-mpegurl, application/vnd.apple.mpegurl, application/x-mpegurl, text/plain;q=0.8, */*;q=0.5"
-	acceptJSON        = "application/json"
-	acceptImage       = "image/png, image/jpeg, image/gif;q=0.8"
-	connectTimeout    = 15 * time.Second
-	keepRequestHeader = "User-Agent,Accept,Range"
+	maxRedirects     = 5 // 04 14.9, AK-L-051
+	headerTimeout    = 15 * time.Second
+	defaultUserAgent = "Slouchcat"
+	acceptList       = "audio/x-mpegurl, application/vnd.apple.mpegurl, application/x-mpegurl, text/plain;q=0.8, */*;q=0.5"
+	acceptJSON       = "application/json"
+	acceptImage      = "image/png, image/jpeg, image/gif;q=0.8"
+	connectTimeout   = 15 * time.Second
 )
+
+// keepRequestHeader are the headers a request keeps for any origin (exact names, canonical).
+var keepRequestHeader = []string{"User-Agent", "Accept", "Range"}
 
 // Credentials are what a source sends to its fixed origins only (T-28): HTTP basic access,
 // own request headers and an own User-Agent.
@@ -176,7 +177,7 @@ func (f *HTTPFetcher) checkRedirect(req *http.Request, via []*http.Request) erro
 // otherwise only User-Agent and Accept (and Range, which the catalogue never sends).
 func (f *HTTPFetcher) setHeaders(req *http.Request, fc fetchContext) {
 	for k := range req.Header {
-		if !strings.Contains(keepRequestHeader, http.CanonicalHeaderKey(k)) {
+		if !slices.Contains(keepRequestHeader, http.CanonicalHeaderKey(k)) {
 			req.Header.Del(k)
 		}
 	}

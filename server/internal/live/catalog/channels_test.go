@@ -260,3 +260,35 @@ func TestLogos(t *testing.T) {
 		t.Error("a path in the hash was accepted")
 	}
 }
+
+// A logo is at most 4096 pixels a side and 16 megapixels with 8 bits a channel; larger ones and
+// 16-bit images are refused from their header, before they are decoded (review of stage 1a, S3:
+// 50 megapixels in 16 bits took about 600 MB). A large logo is scaled from the decoded image
+// itself, without a full copy.
+func TestLogoBounds(t *testing.T) {
+	encode := func(img image.Image) []byte {
+		t.Helper()
+		var b bytes.Buffer
+		if err := png.Encode(&b, img); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	for name, img := range map[string]image.Image{
+		"16 bits":     image.NewNRGBA64(image.Rect(0, 0, 10, 10)),
+		"16-bit gray": image.NewGray16(image.Rect(0, 0, 10, 10)),
+		"wide":        image.NewGray(image.Rect(0, 0, maxLogoSide+1, 2)),
+		"megapixels":  image.NewGray(image.Rect(0, 0, 4000, 4001)),
+	} {
+		if _, err := decodeLogo(encode(img)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	img, err := decodeLogo(encode(image.NewGray(image.Rect(0, 0, maxLogoSide, 3000))))
+	if err != nil {
+		t.Fatalf("4096 × 3000 in 8 bits: %v", err)
+	}
+	if got := largestLogo(img, 512).Bounds(); got.Dx() != 512 || got.Dy() != 375 {
+		t.Errorf("scaled to %v, want 512 × 375", got)
+	}
+}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
@@ -414,6 +415,8 @@ func (s *Service) afterApply(ctx context.Context) {
 }
 
 // previewData is the content of a preview run, kept 1 hour below <cache>/live/previews (07 3.2).
+// It holds the stream addresses of the list, often with tokens in them: the file is encrypted and
+// bound to its run like the columns (previewBinding; review of stage 1a, S9).
 type previewData struct {
 	Kind       string `json:"kind"`
 	Base       string `json:"base,omitempty"`
@@ -462,7 +465,7 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 			return model.LiveSourceTest{}, ErrProbeUnavailable
 		}
 		t := Target{SourceID: sourceID, SourceKind: kindSingle, URL: secretURL(in.urlString()), Site: site(in.url),
-			Origins: []string{in.defaultOrigin()}, Credentials: inputCredentials(in)}
+			Origins: []string{in.defaultOrigin()}, Secure: in.url != nil && in.url.Scheme == "https", Credentials: inputCredentials(in)}
 		st, err := s.prober.Probe(ctx, t)
 		if err != nil {
 			return model.LiveSourceTest{}, err
@@ -592,12 +595,20 @@ func (s *Service) storePreview(ctx context.Context, sourceID int64, kind string,
 	}
 	b, err := json.Marshal(previewData{Kind: kind, Base: lr.base, HostMis: lr.hostMis, Categories: lr.categories, List: lr.list})
 	if err == nil {
-		err = os.WriteFile(p, b, 0o600)
+		var sealed string
+		if sealed, err = s.keys.EncryptBound(string(b), previewBinding(id)); err == nil {
+			err = os.WriteFile(p, []byte(sealed), 0o600)
+		}
 	}
 	if err != nil {
 		return 0, fmt.Errorf("store live preview: %w", err)
 	}
 	return id, nil
+}
+
+// previewBinding binds the file of a preview to its run.
+func previewBinding(id int64) secrets.Binding {
+	return secrets.Binding{Table: "live_source_imports", Column: "preview_file", Row: id}
 }
 
 // applyPreview applies exactly the state of a preview run to source sourceID (S-3); excluded
@@ -615,7 +626,11 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 	}
 	b, err := os.ReadFile(p) //nolint:gosec // G304: below <cache>/live
 	var pd previewData
-	if err != nil || json.Unmarshal(b, &pd) != nil || pd.List == nil {
+	if err != nil {
+		return 0, verr.Add("previewImportId", "not_found")
+	}
+	plain, err := s.keys.DecryptBound(string(b), previewBinding(previewID))
+	if err != nil || json.Unmarshal([]byte(plain), &pd) != nil || pd.List == nil {
 		return 0, verr.Add("previewImportId", "not_found")
 	}
 	run, src, err := s.startRun(ctx, sourceID, trigger)

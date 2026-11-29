@@ -165,6 +165,10 @@ func (s *Service) setAccountLiveTV(ctx context.Context, q *appq.Queries, acc app
 // accountLiveChanged runs the revocation hook after the commit when the switch «Live-TV» of acc
 // went off.
 func (s *Service) accountLiveChanged(ctx context.Context, acc appq.Account, on *bool) {
+	if on != nil && boolInt(*on) != acc.CanLiveTv {
+		// Warn and not Info: the project keeps no audit table, this line is the trace (SM-41).
+		s.log.WarnContext(ctx, "account live tv right changed", "account_id", acc.ID, "can_live_tv", *on)
+	}
 	if on != nil && !*on && acc.CanLiveTv == 1 {
 		s.liveRevoked(ctx, acc.ID, 0)
 	}
