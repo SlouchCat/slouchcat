@@ -142,11 +142,16 @@ tasks:
         | (.network_mode == null) and ([.ports[] | "\(.published)/\(.protocol)"] == ["8096/tcp"])
         and (.environment.SLOUCHCAT_LIVE_NETWORK == null)' >/dev/null
       - >-
-        docker compose -f compose.yaml -f compose.live-udp.yaml config --format json | jq -e '.services.slouchcat
-        | [.ports[] | select(.protocol == "udp") | .published] == ([range(5000; 5016)] | map(tostring))' >/dev/null
+        SLOUCHCAT_LIVE_UDP_BIND=192.0.2.5 docker compose -f compose.yaml -f compose.live-udp.yaml config --format json
+        | jq -e '[.services.slouchcat.ports[] | select(.protocol == "udp")]
+        | (map(.published) == ([range(5000; 5016)] | map(tostring))) and all(.host_ip == "192.0.2.5")' >/dev/null
       - >-
-        SLOUCHCAT_LIVE_UDP_PORTS=6000 docker compose -f compose.yaml -f compose.live-udp.yaml config --format json
-        | jq -e '[.services.slouchcat.ports[] | select(.protocol == "udp") | "\(.published):\(.target)"] == ["6000:6000"]' >/dev/null
+        SLOUCHCAT_LIVE_UDP_BIND=192.0.2.5 SLOUCHCAT_LIVE_UDP_PORTS=6000 docker compose -f compose.yaml -f compose.live-udp.yaml
+        config --format json | jq -e '[.services.slouchcat.ports[] | select(.protocol == "udp")
+        | "\(.host_ip):\(.published):\(.target)"] == ["192.0.2.5:6000:6000"]' >/dev/null
+      # Without the bind address the UDP ports would be published on every address of the host:
+      # the override must not start at all.
+      - "! docker compose -f compose.yaml -f compose.live-udp.yaml config --quiet 2>/dev/null"
       - >-
         docker compose -f compose.yaml -f compose.intel.yaml -f compose.live-hostnet.yaml config --format json
         | jq -e '.services.slouchcat | (.network_mode == "host") and ((.ports // []) == [])

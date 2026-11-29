@@ -5,12 +5,15 @@
 # socket is reachable for every device that reaches the host (consequence 4, docs/INSTALLATION.md).
 # The server listens only on ports an administrator confirmed as a fixed target of a source, and
 # only accepts packets from the confirmed sender; a port in this range without such a target stays
-# closed inside the container.
+# closed inside the container. The ports are published on one address of the host only, the one
+# in the home network the devices send to (required, no default: never on all addresses of the
+# host, so not on an interface towards the internet or another network).
 #   COMPOSE_FILE=compose.yaml:compose.live-udp.yaml
+#   SLOUCHCAT_LIVE_UDP_BIND=192.0.2.5             (required; the host's address in the home network)
 #   SLOUCHCAT_LIVE_UDP_PORTS=5000-5015            (optional; a port or a range, 1024 or higher)
 # Not together with compose.live-hostnet.yaml: in network mode host the host's ports are the
 # server's ports already, and Docker ignores a port mapping there.
 services:
   slouchcat:
     ports:
-      - "${SLOUCHCAT_LIVE_UDP_PORTS:-5000-5015}:${SLOUCHCAT_LIVE_UDP_PORTS:-5000-5015}/udp"
+      - "${SLOUCHCAT_LIVE_UDP_BIND:?set SLOUCHCAT_LIVE_UDP_BIND to the host address in the home network}:${SLOUCHCAT_LIVE_UDP_PORTS:-5000-5015}:${SLOUCHCAT_LIVE_UDP_PORTS:-5000-5015}/udp"

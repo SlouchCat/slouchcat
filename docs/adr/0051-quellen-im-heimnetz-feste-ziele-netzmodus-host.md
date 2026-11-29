@@ -40,7 +40,11 @@ den Anschluss. Dafür braucht es zwei Dinge, die der Bestand bewusst nicht hat:
 2. **Nie freigebbar:** Loopback, `0.0.0.0/8`, unspezifizierte Adressen, Link-Local, die eigenen Adressen des
    Servers, die Netze der eigenen Schnittstellen als Ganzes und jedes Netz mit einem Gateway der
    Routing-Tabellen (IPv4 und IPv6). Im Bridge-Netz ist das Heim-Gateway unsichtbar; darum gilt dort zusätzlich
-   jedes Netz mit `x.x.x.1` oder `x.x.x.254` als Netz mit Gateway (Auslegung der Bau-Session).
+   jedes Netz mit `x.x.x.1` oder `x.x.x.254` als Netz mit Gateway (Auslegung der Bau-Session). Im Bridge-Netz
+   sind die Netze der Schnittstellen des Containers Netze von Docker (andere Container, der Docker-Host als
+   ihr Gateway): Kein Ziel darf eines davon berühren, auch das Gateway nicht als einzelne Adresse
+   (`own_network`; Review der Stufe H, S5). Geprüft wird jede Adresse eines Netzes, nicht nur die erste und die
+   letzte.
 3. **Geprüft wird jede Verbindung**, nicht nur das Eintragen: Der Netzschutz bekommt die Ziele der Quelle und den
    Regelstand; jede Quelle hat ihren eigenen Transport je Regelstand, nichts wird über Quellen hinweg
    wiederverwendet. Ein Entzug erhöht den Regelstand und beendet laufende Verbindungen über den bestehenden Weg
@@ -58,7 +62,16 @@ Port; die Gruppe muss in `224.0.0.0/4` ohne `224.0.0.0/24` bzw. in `ff00::/8` oh
 aus der gewählten Schnittstelle der Quelle (`live_sources.listen_interface`), nie `0.0.0.0` oder `::`. Den
 Absender einer quellspezifischen Gruppe (SSM) nennt der Eintrag selbst (`udp://absender@gruppe:port`). Eine
 Unicast-Zeile erlaubt derselben Quelle auch HTTP an dieses Gerät und diesen Port. Der Empfänger schreibt nie auf
-den Socket.
+den Socket. Seit dem Review der Stufe H (C1, C11, S3, Auslegung der Bau-Session): Katalog und Empfänger lesen
+die Einträge mit einem Parser (`ingest.ParseUDPURL`) in den Formen von VLC und FFmpeg; eine Abfrage wie
+`?pkt_size=1316` wird übergangen, eine Bind-Adresse in `udp://absender@adresse:port` auch. Unicast ohne Absender
+(`udp://@:port`) ist ein fehlerhafter Eintrag, weil kein Ziel ihn erlauben kann. Ein Unicast-Absender muss im
+Heimnetz liegen und darf weder ein Gateway noch eine Adresse in einem Netz von Docker sein (im Bridge-Netz jedes
+Netz der Schnittstellen, sonst jedes Netz einer anderen Schnittstelle als der gewählten); der Empfänger prüft das
+vor dem Öffnen des Sockets und jede Sekunde. Empfänger derselben Lauschadresse und desselben Ports teilen einen
+Socket, jeder bekommt die Pakete seines Absenders (zwei Sender auf einem Port, ein Test neben dem laufenden
+Sender); ein anderes Programm auf dem Port ist `port_in_use`. Eine Gruppe mit dem Gültigkeitsbereich 0, 1
+oder 2 (auch `ff12::/16`) ist keine Gruppe einer Quelle.
 
 ### 3. Netzmodus «host» und veröffentlichte UDP-Ports (A-9)
 
@@ -66,13 +79,19 @@ Drei freiwillige Zusatzdateien, **nie** in `deploy/compose.yaml`:
 
 | Datei | Inhalt | Wofür |
 |---|---|---|
-| `deploy/compose.live-udp.yaml` | veröffentlichte UDP-Ports aus `SLOUCHCAT_LIVE_UDP_PORTS` (Vorgabe `5000-5015`) | UDP oder RTP an eine feste Adresse des Servers |
+| `deploy/compose.live-udp.yaml` | veröffentlichte UDP-Ports aus `SLOUCHCAT_LIVE_UDP_PORTS` (Vorgabe `5000-5015`), nur an der Adresse des Hosts im Heimnetz aus `SLOUCHCAT_LIVE_UDP_BIND` (Pflicht, ohne sie startet Compose nicht) | UDP oder RTP an eine feste Adresse des Servers |
 | `deploy/compose.live-hostnet.yaml` | `network_mode: host`, `ports: !reset []`, `SLOUCHCAT_LIVE_NETWORK: host` | Multicast |
 | `deploy/compose.live-macvlan.yaml` | zweites Netz `live` mit `macvlan` oder `ipvlan` aus `.env`, Elternschnittstelle, feste Adresse (`ip_range` /32), Standardnetz für 8096 bleibt; `SLOUCHCAT_LIVE_NETWORK: own` | Multicast über ein eigenes Netz |
 
 Der Netzmodus kommt aus `SLOUCHCAT_LIVE_NETWORK`, den die Zusatzdatei setzt (`host`, `own`, leer = Bridge); der
-Server rät ihn nicht aus seinen Schnittstellen (Auslegung der Bau-Session). Im Modus «host» sperrt der Netzschutz
-zusätzlich die Adressen **und IPv6-Präfixe** des Hosts, beim Start aus den Schnittstellen gelesen.
+Server rät ihn nicht aus seinen Schnittstellen (Auslegung der Bau-Session). In den Modi «host» und «own» (beide
+mit einer Schnittstelle im Heimnetz; Review der Stufe H, S2) sperrt der Netzschutz zusätzlich die Adressen **und
+IPv6-Präfixe** des Heimnetzes: die Präfixe der Schnittstellen (eine /128 als ihr /64) und die Routen ohne Gateway
+aus `/proc/net/ipv6_route`. Jeder Netzschutz liest Schnittstellen, Präfixe und Gateways bei seinem Regelstand und
+danach alle 30 Sekunden neu (Auslegung der Bau-Session: regelmässig lesen statt Netlink-Meldungen beobachten).
+**Lücke:** Ein Netz des Haushalts hinter einem eigenen Router (ein anderes VLAN) ist keine Route ohne Gateway;
+seine weltweiten IPv6-Adressen sehen für den Server öffentlich aus und bleiben erreichbar wie eine Adresse im
+Internet (Folge 2).
 
 **Die vier Folgen, im Wortlaut von `04` 10.6** (die Installationsanleitung nennt sie ebenso):
 

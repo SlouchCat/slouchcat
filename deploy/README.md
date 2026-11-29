@@ -196,8 +196,9 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_HW` | leer | Grafikchip fürs Umwandeln: `auto`, `nvenc`, `qsv`, `vaapi` oder `software`. Leer = die Wahl aus dem Einrichtungsassistenten oder der Verwaltung (Integrationen › Server), sonst `auto`. Ein Wert hier hat Vorrang |
 | `SLOUCHCAT_TRUSTED_PROXIES` | leer | Welche Proxys `X-Forwarded-For` setzen dürfen: leer = niemand, `private` = RFC-1918-Netze, Loopback und `fc00::/7`, sonst eine kommagetrennte CIDR-Liste. Siehe «HTTPS mit Caddy» |
 | `SLOUCHCAT_DEPLOY_DIR`, `SLOUCHCAT_UPDATER_VERSION` | (nur Compose, `.env`) | Absoluter Host-Pfad von `deploy/` und Tag des Updater-Images; nur mit `compose.updater.yaml`, siehe «Updater-Begleiter» |
-| `SLOUCHCAT_LIVE_NETWORK` | leer | Netzmodus für Live-TV (ADR 0051): `host` setzt `compose.live-hostnet.yaml`, `own` setzt `compose.live-macvlan.yaml`, leer = Bridge-Netz. Im Modus `host` sperrt der Server zusätzlich die Adressen und IPv6-Präfixe des Hosts als Ziel. Nicht von Hand setzen: der Wert muss zur Zusatzdatei passen |
+| `SLOUCHCAT_LIVE_NETWORK` | leer | Netzmodus für Live-TV (ADR 0051): `host` setzt `compose.live-hostnet.yaml`, `own` setzt `compose.live-macvlan.yaml`, leer = Bridge-Netz. In den Modi `host` und `own` sperrt der Server zusätzlich die Adressen und IPv6-Präfixe des Heimnetzes als Ziel. Nicht von Hand setzen: der Wert muss zur Zusatzdatei passen |
 | `SLOUCHCAT_LIVE_UDP_PORTS` | (nur Compose, `.env`) | Veröffentlichte UDP-Ports von `compose.live-udp.yaml`: ein Port oder ein Bereich ab 1024, Vorgabe `5000-5015` |
+| `SLOUCHCAT_LIVE_UDP_BIND` | (nur Compose, `.env`) | Adresse des Hosts im Heimnetz, an der `compose.live-udp.yaml` die UDP-Ports veröffentlicht; Pflicht, ohne sie startet Compose nicht (nie an allen Adressen des Hosts) |
 | `SLOUCHCAT_LIVE_DRIVER`, `SLOUCHCAT_LIVE_PARENT`, `SLOUCHCAT_LIVE_SUBNET`, `SLOUCHCAT_LIVE_ADDRESS` | (nur Compose, `.env`) | Eigenes Netz von `compose.live-macvlan.yaml`: Treiber `macvlan` (Vorgabe) oder `ipvlan`, Schnittstelle des Hosts im Heimnetz, das Heimnetz als CIDR und die feste Adresse des Containers; ohne die drei letzten startet Compose nicht |
 | `SLOUCHCAT_DOMAIN`, `ACME_EMAIL` | (nur Compose, `.env`) | Host-Name und ACME-Adresse für das Profil `https`; sie lesen Caddy, nicht der Server |
 | `SLOUCHCAT_TMDB_API_KEY` | leer | TMDB-Lesetoken; übersteuert den im Assistenten gespeicherten Schlüssel |
@@ -654,7 +655,7 @@ Ziele, die ein Administrator je Quelle bestätigt.
 | Quelle | Datei | Was sie ändert |
 |---|---|---|
 | HTTP an ein Gerät im Heimnetz (Gateway, Kamera) | keine | Bridge-Netz wie bisher; nur das bestätigte Ziel |
-| UDP oder RTP an eine feste Adresse des Servers (Unicast) | `compose.live-udp.yaml` | veröffentlicht `SLOUCHCAT_LIVE_UDP_PORTS` (Vorgabe `5000-5015/udp`) |
+| UDP oder RTP an eine feste Adresse des Servers (Unicast) | `compose.live-udp.yaml` | veröffentlicht `SLOUCHCAT_LIVE_UDP_PORTS` (Vorgabe `5000-5015/udp`) nur an `SLOUCHCAT_LIVE_UDP_BIND` (Pflicht) |
 | Multicast (UDP oder RTP an eine Gruppe) | `compose.live-hostnet.yaml` | Netzmodus «host», keine Port-Abbildung (`ports: !reset []`), `SLOUCHCAT_LIVE_NETWORK=host` |
 | Multicast über ein eigenes Netz des Containers | `compose.live-macvlan.yaml` | zweites Netz `live` mit `macvlan` oder `ipvlan` und fester Adresse; das Standardnetz mit Port 8096 bleibt; `SLOUCHCAT_LIVE_NETWORK=own` |
 

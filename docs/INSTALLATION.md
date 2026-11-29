@@ -426,7 +426,7 @@ die Dateien für den Grafikchip:
 
 | Was die Quelle schickt | Zusatzdatei | In `.env` |
 |---|---|---|
-| UDP oder RTP an den Server (Unicast) | `compose.live-udp.yaml` | `SLOUCHCAT_LIVE_UDP_PORTS=5000-5015` (Vorgabe; ein Port oder ein Bereich ab 1024) |
+| UDP oder RTP an den Server (Unicast) | `compose.live-udp.yaml` | `SLOUCHCAT_LIVE_UDP_BIND=` die Adresse des Rechners im Heimnetz (Pflicht), `SLOUCHCAT_LIVE_UDP_PORTS=5000-5015` (Vorgabe; ein Port oder ein Bereich ab 1024) |
 | Multicast (das Fernsehen deines Anbieters) | `compose.live-hostnet.yaml` | nichts weiter |
 | Multicast über ein eigenes Netz des Containers | `compose.live-macvlan.yaml` | `SLOUCHCAT_LIVE_PARENT`, `SLOUCHCAT_LIVE_SUBNET`, `SLOUCHCAT_LIVE_ADDRESS`, optional `SLOUCHCAT_LIVE_DRIVER=ipvlan` |
 
@@ -459,11 +459,15 @@ diese Folgen:
 Was das heisst: Die Folgen 1 bis 3 gelten im Netzmodus «host», die Folge 4 für jede der drei Dateien. Zu 1: Dienste
 auf deinem Rechner, die nur auf `127.0.0.1` lauschen (eine Datenbank, eine Verwaltungsseite), sind sonst für den
 Container unerreichbar; im Netzmodus «host» schützt sie nur noch der Netzschutz des Servers, der solche Ziele nie
-freigibt. Zu 2: Der Server sperrt die Adressen und IPv6-Präfixe des Rechners als Ziel; eine weltweite IPv6-Adresse
-eines anderen Geräts im Heimnetz kann er trotzdem nicht als «Heimnetz» erkennen. Zu 3: Der Server sieht die
+freigibt. Zu 2: Der Server sperrt die Adressen und IPv6-Präfixe des Rechners und die IPv6-Netze, die direkt an
+seinen Netzwerkkarten hängen, als Ziel (im Netzmodus «host» und mit dem eigenen Netz). Ein Netz hinter einem
+weiteren Router, etwa ein anderes VLAN des Haushalts, erkennt er nicht: Die weltweiten IPv6-Adressen der Geräte
+dort sehen für ihn wie Adressen im Internet aus. Zu 3: Der Server sieht die
 Adressen der Geräte jetzt direkt statt über Docker; prüfe `SLOUCHCAT_TRUSTED_PROXIES` (Abschnitt 6). Zu 4: Der
-Server nimmt Pakete nur an bestätigten Ports und Gruppen an, bei Unicast nur vom bestätigten Absender, aber ein
-Absender lässt sich fälschen; wer kann, trennt die IPTV-Geräte in ein eigenes Netz (VLAN).
+Server nimmt Pakete nur an bestätigten Ports und Gruppen an, bei Unicast nur vom bestätigten Absender (nie vom
+Router und nie aus einem Netz von Docker), aber ein Absender lässt sich fälschen; wer kann, trennt die IPTV-Geräte
+in ein eigenes Netz (VLAN). `compose.live-udp.yaml` veröffentlicht die Ports nur an der Adresse aus
+`SLOUCHCAT_LIVE_UDP_BIND`, nie an allen Adressen des Rechners; ohne den Wert startet Compose nicht.
 
 **Was im Netzmodus «host» nicht geht:**
 
