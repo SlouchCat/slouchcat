@@ -325,7 +325,9 @@ Jetzt nicht nötig: Mockups laufen lokal (`python3 -m http.server` oder `.claude
 Sobald eine Galerie für mehrere Geräte im Heimnetz gebraucht wird:
 
 - **pve2** (Proxmox 9.3.1, 12 Kerne, 62 GB RAM, davon 47 GB frei, `local-zfs` 620 GB frei,
-  Sicherung auf PBS `Backup`). Freie ID **191** (Cluster geprüft), Name `slouchcat-design`.
+  Sicherung auf PBS `Backup`). ID **193**, Name `slouchcat-design`. Früher war 191 vorgesehen; seit
+  Konzept 29 sind 190 bis 192 produktiv, test und dev (Entscheid E-1), darum die nächste Nummer
+  danach (vor dem Anlegen im Cluster prüfen, ob sie frei ist).
 - Vorlage `debian-13-standard_13.6-1`, unprivilegiert, ohne `nesting`, 2 Kerne, 2 GB RAM,
   16 GB auf `local-zfs`, `onboot=0`.
 - Netz `vmbr0` mit DHCP; Proxmox-Firewall: eingehend nur `192.168.1.0/24` auf 22 und 8080; kein
@@ -333,7 +335,7 @@ Sobald eine Galerie für mehrere Geräte im Heimnetz gebraucht wird:
 - Inhalt: ein statischer Webserver (Caddy aus Debian) für `docs/planning/mockups/` und die Bilder,
   per `rsync` vom Entwicklungsrechner. Keine Medien, keine Konten, kein Zugriff auf CT 190.
   Prüfwerkzeuge bleiben auf dem Entwicklungsrechner.
-- Rückweg: `vzdump` auf PBS vor Änderungen; Entfernen mit `pct destroy 191`.
+- Rückweg: `vzdump` auf PBS vor Änderungen; Entfernen mit `pct destroy 193`.
 
 ## Funktionsprüfung
 

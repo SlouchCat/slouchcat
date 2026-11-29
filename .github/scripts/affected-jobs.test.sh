@@ -55,6 +55,8 @@ expect "the Dockerfile" "server image" deploy/Dockerfile
 expect "the ffmpeg notice is read by the image" "server image" deploy/licenses/FFMPEG-NOTICE.md
 expect "the i18n scripts" "web" scripts/i18n/check.ts
 expect "the CI failure reader" "server" scripts/ci-failures.sh
+expect "the scripts of the environments" "server" scripts/env/refresh.sh
+expect "the container script on Proxmox" "server" scripts/proxmox/create-container.sh
 expect "the launcher icons are held to the logo by a web test" "android android_server web" android/app-tv/src/main/res/drawable/banner.xml
 expect "the store graphics are held to the logo" "web" docs/store/grafiken/app-icon.svg
 expect "other store documents are documentation" "" docs/store/listing.md
@@ -105,12 +107,12 @@ reader_group() {
     web/e2e/* | web/playwright.config.ts) echo e2e ;;
     web/* | packages/* | scripts/i18n/*) echo web ;;
     scripts/android-*) echo android_server ;;
-    scripts/ci-failures*) echo server ;;
+    scripts/ci-failures* | scripts/env/* | scripts/proxmox/*) echo server ;;
     # The images: the relay services in the job "relay", the server and the updater in "image".
     deploy/relay/*) echo relay ;;
     deploy/*) echo image ;;
-    # Run by hand: the test server on Proxmox, the design toolbox, the store's screenshots.
-    scripts/proxmox/* | scripts/design-tools/* | scripts/store-screenshots.sh) echo - ;;
+    # Run by hand: the design toolbox, the store's screenshots.
+    scripts/design-tools/* | scripts/store-screenshots.sh) echo - ;;
     *) echo '?' ;;
   esac
 }

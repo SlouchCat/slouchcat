@@ -132,6 +132,8 @@ tasks:
       - .tool-versions
       - Taskfile.yml
       - scripts/ci-failures*.sh
+      - scripts/env/*.sh
+      - scripts/proxmox/*.sh
       - server/tools/ciworkflows/**/*
       # The map of affected jobs is checked against the files these read (affected-jobs.test.sh:
       # the readers of its search, and the paths whose change it decides).
@@ -318,6 +320,10 @@ tasks:
       - .github/scripts/already-tested.test.sh
       - .github/scripts/affected-jobs.test.sh
       - scripts/ci-failures.test.sh
+      - scripts/env/refresh.test.sh
+      - scripts/env/setup-target.test.sh
+      - scripts/env/dev-deploy.test.sh
+      - scripts/proxmox/create-container.test.sh
 
   # zizmor's audit of the workflows, offline (no token, no network), for a person or an agent
   # before a workflow change; not a CI check yet. pipx install zizmor (version: see the skill

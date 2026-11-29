@@ -81,8 +81,9 @@ while IFS= read -r path; do
     # .github/scripts/docs-only.sh does not count them as documentation.
     docs/store/grafiken/*) add web ;;
     scripts/i18n/*) add web ;;
-    # Run by task ci:workflows in the job "server (generators, linters)".
-    scripts/ci-failures*) add server ;;
+    # Run by task ci:workflows in the job "server (generators, linters)": the CI failure reader,
+    # and the scripts of the environments (concept 29) with their self-tests.
+    scripts/ci-failures* | scripts/env/* | scripts/proxmox/*) add server ;;
     *) add "${groups[@]}" ;;
   esac
 done
