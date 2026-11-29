@@ -152,7 +152,18 @@ type Config struct {
 	// shown as a badge so that copies of one server can be told apart; empty = no name. At most
 	// InstanceNameMaxLen printable characters.
 	InstanceName string
+	// LiveNetwork is the network mode of the container for live TV (SLOUCHCAT_LIVE_NETWORK, concept
+	// 28 stage H, ADR 0051): LiveNetworkHost or LiveNetworkOwn, set by the optional compose files;
+	// empty means bridge. It comes from the environment only. In mode host the guard of every live
+	// source treats the IPv6 prefixes of the host as local (SM-11).
+	LiveNetwork string
 }
+
+// Network modes of SLOUCHCAT_LIVE_NETWORK (concept 28 stage H); empty is bridge.
+const (
+	LiveNetworkHost = "host"
+	LiveNetworkOwn  = "own"
+)
 
 // Release channels of SLOUCHCAT_UPDATE_CHANNEL (concept 29 section 7).
 const (
@@ -255,6 +266,16 @@ func parseSandbox(value string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("%sSANDBOX %q: want on or off", EnvPrefix, value)
+}
+
+// parseLiveNetwork validates SLOUCHCAT_LIVE_NETWORK: exactly "host", "own" or empty (bridge). No
+// trimming and no case folding, like SLOUCHCAT_SANDBOX: a typo must never mean another mode.
+func parseLiveNetwork(value string) (string, error) {
+	switch value {
+	case "", LiveNetworkHost, LiveNetworkOwn:
+		return value, nil
+	}
+	return "", fmt.Errorf("%sLIVE_NETWORK %q: want host, own or empty", EnvPrefix, value)
 }
 
 // parseInstanceName validates SLOUCHCAT_INSTANCE_NAME: surrounding spaces are trimmed; the rest is
@@ -484,6 +505,9 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if cfg.InstanceName, err = parseInstanceName(getenv(EnvPrefix + "INSTANCE_NAME")); err != nil {
 		return Config{}, err
 	}
+	if cfg.LiveNetwork, err = parseLiveNetwork(getenv(EnvPrefix + "LIVE_NETWORK")); err != nil {
+		return Config{}, err
+	}
 	cfg.TrailerAI = strings.ToLower(strings.TrimSpace(*trailerAI))
 	if cfg.TrailerAI == "" {
 		cfg.TrailerAI = "off"
@@ -568,6 +592,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("update_channel", c.UpdateChannel),
 		slog.Bool("sandbox", c.Sandbox),
 		slog.String("instance_name", c.InstanceName),
+		slog.String("live_network", c.LiveNetwork),
 		slog.String("updater_url", c.UpdaterURL),
 		slog.String("updater_dir", c.UpdaterDir()),
 		slog.Int("hero_start", c.HeroStart),
