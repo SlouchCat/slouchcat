@@ -235,4 +235,11 @@ func TestSimulatorStreamTest(t *testing.T) {
 	if err != nil || !st.Reachable || st.Code != "" || sim.Stats("/ts/q-c").Requests != 1 {
 		t.Errorf("stream test %+v %v", st, err)
 	}
+	// The measured parameters stay with the entry (T-22) and show as «Technik» (LA-06).
+	if h.count(`SELECT count(*) FROM live_channel_streams WHERE source_id = ? AND params IS NOT NULL AND params_at IS NOT NULL`, src.ID) != 1 {
+		t.Error("stream test stored no parameters")
+	}
+	if c, err := h.svc.AdminChannel(h.ctx, ch); err != nil || c.Technical == nil || c.Technical.VideoCodec != "h264" {
+		t.Errorf("technique of the channel %+v %v", c.Technical, err)
+	}
 }

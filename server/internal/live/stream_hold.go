@@ -116,6 +116,9 @@ type Status struct {
 	Reason string
 	// Attempt n of Of while reconnecting.
 	Attempt, Of int
+	// RetryIn is the time until the next connection attempt while reconnecting (0: now or
+	// unknown).
+	RetryIn time.Duration
 }
 
 // Status returns the state of the stream as its holder sees it.
@@ -126,7 +129,11 @@ func (h *Hold) Status() Status {
 	st := h.st
 	switch {
 	case st.state == StateReconnecting || st.state == StateDisturbed:
-		return Status{State: "reconnecting", Attempt: st.attempt, Of: len(s.k.ladder)}
+		out := Status{State: "reconnecting", Attempt: st.attempt, Of: len(s.k.ladder)}
+		if !st.nextTry.IsZero() {
+			out.RetryIn = max(st.nextTry.Sub(s.now()), 0)
+		}
+		return out
 	case st.isReady():
 		return Status{State: "live"}
 	case st.gotByte:

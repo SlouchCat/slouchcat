@@ -80,11 +80,13 @@ type tune struct {
 	shown      bool
 	delivered  map[segKey]struct{}
 	restarts   []time.Time
+	beatGaps   int64 // Gaps of the ffmpeg input at the last heartbeat (notice transcode_too_slow)
 }
 
 type output struct {
 	seg    *spool.Segmenter
-	drop   []uint16 // dropped on reading a segment (direct path)
+	in     *hub.Reader // the reader that feeds ffmpeg; nil on the direct path
+	drop   []uint16    // dropped on reading a segment (direct path)
 	dec    Decision
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -611,6 +613,7 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 		outHub.Close(nil)
 		return nil, CodeCapacity
 	}
+	out.in = in
 	opts.Target = spool.MinDuration // the 2-second grid of the encode
 	opts.OnSection = nil            // the input hands a new section over itself
 	out.seg = spool.New(outHub, opts)

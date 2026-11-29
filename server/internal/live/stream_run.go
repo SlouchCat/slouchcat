@@ -50,7 +50,8 @@ type stream struct {
 	lastKick    time.Time // the last attempt at once for a new holder (at most one a minute)
 	prevStream  int64     // the entry of the previous attempt
 	connCancel  context.CancelCauseFunc
-	shortRing   bool // the ring could not grow: «Startpuffer verkürzt»
+	shortRing   bool  // the ring could not grow: «Startpuffer verkürzt»
+	paramsOf    int64 // the entry whose parameters this stream wrote (T-22, stream_params.go)
 }
 
 func (st *stream) isReady() bool {
@@ -156,6 +157,9 @@ func (st *stream) loop() *StreamError {
 		st.running = time.Time{}
 		if code != "" && code != ingest.CodeStopped {
 			st.lastErr = string(code)
+			if !kicked && code != ingest.CodeSourceChanged {
+				s.noteEntryLocked(st, string(code))
+			}
 		}
 		if ran {
 			rejectTries = 0
@@ -403,6 +407,7 @@ func (st *stream) onRunning(src *source) {
 	st.running = s.now()
 	st.attempt, st.nextTry = 0, time.Time{}
 	s.accessOKLocked(src)
+	s.noteEntryLocked(st, "")
 	first := !st.isReady()
 	if len(st.holds) == 0 && st.grace != nil {
 		st.setStateLocked(StateGrace)
@@ -430,9 +435,11 @@ func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
 		stats := st.hub.Stats()
 		now := time.Now()
 		s.mu.Lock()
-		running := !st.running.IsZero()
+		runningSince := st.running
+		running := !runningSince.IsZero()
 		ring := st.ring
 		s.mu.Unlock()
+		s.noteParams(st, stats, runningSince, s.now())
 		if running && !stats.ClockAdvance.IsZero() && now.Sub(stats.ClockAdvance) > s.k.stall {
 			cancel(errFrozen)
 		}

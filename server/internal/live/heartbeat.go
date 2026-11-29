@@ -17,6 +17,12 @@ import (
 // the token of its tune ran out (12 hours, not renewed for a channel that is no longer visible,
 // T-29).
 
+// Notices of a heartbeat (LiveHeartbeat.notices).
+const (
+	noticeTooSlow = "transcode_too_slow"
+	noticeRetryIn = "retry_in"
+)
+
 // Heartbeat implements api.LiveService.
 func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSessionID string, hb model.LiveHeartbeatRequest) (model.LiveHeartbeat, error) {
 	ss, err := s.own(ctx, session, liveSessionID)
@@ -61,9 +67,24 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 				last := segs[len(segs)-1]
 				out.LiveEdge = last.At.Add(last.Duration)
 			}
+			// The feeder of ffmpeg was overtaken since the last heartbeat: the transcode does not
+			// keep up with the source (14 LS-07 «Umwandlung zu langsam»).
+			if o.in != nil {
+				if g := o.in.Gaps(); g > t.beatGaps {
+					t.beatGaps = g
+					out.Notices = append(out.Notices, noticeTooSlow)
+				}
+			}
 		}
 		renew := now.Sub(t.issued) >= s.tm.renewAfter
 		t.mu.Unlock()
+		if st.state == stateReconnecting {
+			// «Nächster Versuch in 20 s» (08 3.4): the wait of the stream's ladder.
+			if hs := t.hold.Status(); hs.RetryIn > 0 {
+				out.RetryInSeconds = int((hs.RetryIn + time.Second - 1) / time.Second)
+				out.Notices = append(out.Notices, noticeRetryIn)
+			}
+		}
 		if renew && st.state != stateFailed {
 			s.renew(ctx, session, ss, t, now, &out)
 		}

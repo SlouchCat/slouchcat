@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -261,7 +262,7 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 			Language: c.Language.String, Categories: cats, State: "unknown", NoAudio: c.NoAudio == 1, NoVideo: c.NoVideo == 1,
 			LogoHash: logoHash(c.LogoState, c.LogoHash)},
 		Enabled: c.Enabled == 1, DisabledAt: msTime(c.DisabledAt), Status: v.status, MissingSince: msTime(c.MissingSince),
-		GroupNames: v.groups(), Locks: locks, Favorites: &f,
+		GroupNames: v.groups(), Locks: locks, Favorites: &f, Technical: technical(streams),
 	}
 	switch v.status {
 	case "disturbed":
@@ -527,5 +528,68 @@ func (s *Service) TestStream(ctx context.Context, streamID int64) (model.LiveStr
 		return model.LiveStreamTest{}, err
 	}
 	defer s.testDone()
-	return s.prober.Probe(ctx, t)
+	res, err := s.prober.Probe(ctx, t)
+	if err == nil && res.Code == "" && res.Params != nil {
+		s.storeParams(ctx, streamID, res.Params)
+	}
+	return res, err
+}
+
+// paramsJSON is live_channel_streams.params: what a test and a running stream measured (the
+// stream management writes the same keys, live/stream_params.go, and reads segmentSeconds,
+// maxGopSeconds and bitrateKbps for the next start).
+type paramsJSON struct {
+	SegmentSeconds float64     `json:"segmentSeconds,omitempty"`
+	MaxGOPSeconds  float64     `json:"maxGopSeconds,omitempty"`
+	BitrateKbps    int         `json:"bitrateKbps,omitempty"`
+	VideoCodec     string      `json:"videoCodec,omitempty"`
+	Width          int         `json:"width,omitempty"`
+	Height         int         `json:"height,omitempty"`
+	FPS            float64     `json:"fps,omitempty"`
+	Interlaced     bool        `json:"interlaced,omitempty"`
+	Audio          []audioJSON `json:"audio,omitempty"`
+	Subtitles      []string    `json:"subtitles,omitempty"`
+}
+
+type audioJSON struct {
+	Codec    string `json:"codec"`
+	Channels int    `json:"channels,omitempty"`
+	Language string `json:"language,omitempty"`
+}
+
+// storeParams merges the parameters a test measured into the source entry (LA-06 «Technik»,
+// 04 T-22); the stream management reads the bitrate for the ring of the next start. A failed
+// write is logged: the test result stands.
+func (s *Service) storeParams(ctx context.Context, streamID int64, p *model.LiveStreamParams) {
+	out := paramsJSON{BitrateKbps: p.BitrateKbps, VideoCodec: p.VideoCodec, Width: p.Width, Height: p.Height, FPS: p.FPS,
+		Interlaced: p.Interlaced, Subtitles: p.Subtitles}
+	for _, a := range p.Audio {
+		out.Audio = append(out.Audio, audioJSON{Codec: a.Codec, Channels: a.Channels, Language: a.Language})
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return
+	}
+	if _, err := liveq.New(s.db.Write).MergeLiveChannelStreamParams(ctx, liveq.MergeLiveChannelStreamParamsParams{
+		Params: string(b), Now: sql.NullInt64{Int64: s.now().UnixMilli(), Valid: true}, ID: streamID}); err != nil {
+		s.log.WarnContext(ctx, "store live stream parameters", "stream_id", streamID, "err", err)
+	}
+}
+
+// technical returns the stored parameters of the first entry that has any (LA-06 «Technik»);
+// nil without.
+func technical(rows []liveq.ListLiveChannelStreamsAdminRow) *model.LiveStreamParams {
+	for _, r := range rows {
+		var p paramsJSON
+		if !r.Params.Valid || json.Unmarshal([]byte(r.Params.String), &p) != nil {
+			continue
+		}
+		out := &model.LiveStreamParams{VideoCodec: p.VideoCodec, Width: p.Width, Height: p.Height, FPS: p.FPS,
+			Interlaced: p.Interlaced, Subtitles: p.Subtitles, BitrateKbps: p.BitrateKbps, SegmentSeconds: p.SegmentSeconds}
+		for _, a := range p.Audio {
+			out.Audio = append(out.Audio, model.LiveAudioParams{Codec: a.Codec, Channels: a.Channels, Language: a.Language})
+		}
+		return out
+	}
+	return nil
 }

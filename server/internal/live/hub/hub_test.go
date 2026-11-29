@@ -580,8 +580,15 @@ func TestReadAt(t *testing.T) {
 	if _, err := h.ReadAt(c.Pos, buf); !errors.Is(err, ErrOverwritten) {
 		t.Fatalf("read of an overwritten position: %v", err)
 	}
+	if r.Gaps() != 0 {
+		t.Fatalf("gaps before the reader was overtaken: %d", r.Gaps())
+	}
 	if c := readChunk(t, r); !c.Gap || c.Keyframe == nil {
 		t.Fatalf("overtaken reader: %+v", c)
+	}
+	// Gaps counts it for the heartbeat of a live session («Umwandlung zu langsam»).
+	if r.Gaps() != 1 {
+		t.Errorf("gaps after one overtake: %d", r.Gaps())
 	}
 }
 

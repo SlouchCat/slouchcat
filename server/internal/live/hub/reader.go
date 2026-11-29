@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"sort"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
@@ -50,6 +51,7 @@ type Reader struct {
 	noFast  bool
 	gapLog  []time.Time
 	closed  bool
+	gaps    atomic.Int64 // times overtaken since the start; read by other goroutines (Gaps)
 }
 
 // NewReader registers a reader that starts at the last complete GOP in the ring, preferring a
@@ -90,6 +92,10 @@ func (h *Hub) NewReader(opts ReaderOptions) (*Reader, error) {
 	h.readers++
 	return r, nil
 }
+
+// Gaps returns how often the reader was overtaken since its start. Unlike Read it may be called
+// from any goroutine (the heartbeat of a live session reports «Umwandlung zu langsam» from it).
+func (r *Reader) Gaps() int64 { return r.gaps.Load() }
 
 // NoFastStart reports whether the reader started without a complete GOP before it.
 func (r *Reader) NoFastStart() bool { return r.noFast }
@@ -219,6 +225,7 @@ func (r *Reader) overtaken() error {
 		r.gapLog = r.gapLog[1:]
 	}
 	r.h.addGap()
+	r.gaps.Add(1)
 	if r.opts.MaxGaps > 0 && len(r.gapLog) > r.opts.MaxGaps {
 		return ErrTooSlow
 	}
