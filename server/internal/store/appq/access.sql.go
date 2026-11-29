@@ -487,11 +487,11 @@ func (q *Queries) InsertAccountLibrary(ctx context.Context, arg InsertAccountLib
 }
 
 const insertInvitation = `-- name: InsertInvitation :one
-INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, wish_limit_mode,
+INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, wish_limit_mode,
                          wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, created_by, created_at, expires_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6,
-        ?7, ?8, ?9, ?10,
-        ?11, ?12, ?13)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
+        ?8, ?9, ?10, ?11,
+        ?12, ?13, ?14)
 RETURNING id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv
 `
 
@@ -501,6 +501,7 @@ type InsertInvitationParams struct {
 	MaxRating      int64
 	AllLibraries   int64
 	CanRequest     int64
+	CanLiveTv      int64
 	WishLimitMode  string
 	WishMovieLimit sql.NullInt64
 	WishMovieDays  sql.NullInt64
@@ -518,6 +519,7 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		arg.MaxRating,
 		arg.AllLibraries,
 		arg.CanRequest,
+		arg.CanLiveTv,
 		arg.WishLimitMode,
 		arg.WishMovieLimit,
 		arg.WishMovieDays,
@@ -566,8 +568,8 @@ func (q *Queries) InsertInvitationLibrary(ctx context.Context, arg InsertInvitat
 }
 
 const insertInvitedAccount = `-- name: InsertInvitedAccount :one
-INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, invited_by, created_at, updated_at)
-VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7, ?7)
+INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, invited_by, created_at, updated_at)
+VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7, ?8, ?8)
 RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv
 `
 
@@ -577,6 +579,7 @@ type InsertInvitedAccountParams struct {
 	MaxRating    int64
 	AllLibraries int64
 	CanRequest   int64
+	CanLiveTv    int64
 	InvitedBy    sql.NullInt64
 	Now          int64
 }
@@ -590,6 +593,7 @@ func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAcc
 		arg.MaxRating,
 		arg.AllLibraries,
 		arg.CanRequest,
+		arg.CanLiveTv,
 		arg.InvitedBy,
 		arg.Now,
 	)
@@ -1258,6 +1262,26 @@ func (q *Queries) RevokePlaybackSessionsByProfile(ctx context.Context, arg Revok
 	return items, nil
 }
 
+const setAccountCanLiveTv = `-- name: SetAccountCanLiveTv :execrows
+UPDATE accounts SET can_live_tv = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetAccountCanLiveTvParams struct {
+	CanLiveTv int64
+	Now       int64
+	ID        int64
+}
+
+// The switch Live-TV of an account, the cap of its profiles (concept 28, 07 4.2); set by an
+// administrator. No trigger ties it to max_rating (A-5).
+func (q *Queries) SetAccountCanLiveTv(ctx context.Context, arg SetAccountCanLiveTvParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAccountCanLiveTv, arg.CanLiveTv, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setAccountCanRequest = `-- name: SetAccountCanRequest :execrows
 UPDATE accounts SET can_request = ?1, updated_at = ?2 WHERE id = ?3
 `
@@ -1303,6 +1327,23 @@ func (q *Queries) SetAccountRole(ctx context.Context, arg SetAccountRoleParams) 
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setProfileCanLiveTv = `-- name: SetProfileCanLiveTv :exec
+UPDATE profiles SET can_live_tv = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetProfileCanLiveTvParams struct {
+	CanLiveTv int64
+	Now       int64
+	ID        int64
+}
+
+// The switch Live-TV of a profile, set by the primary profile; effective only with the account's.
+// It may be on while the account's is off (it applies once the account gets it, 07 4.2).
+func (q *Queries) SetProfileCanLiveTv(ctx context.Context, arg SetProfileCanLiveTvParams) error {
+	_, err := q.db.ExecContext(ctx, setProfileCanLiveTv, arg.CanLiveTv, arg.Now, arg.ID)
+	return err
 }
 
 const setProfileCanRequest = `-- name: SetProfileCanRequest :exec

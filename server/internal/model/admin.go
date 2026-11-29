@@ -714,6 +714,7 @@ type AdminAccount struct {
 	Channels     []ChannelSummary
 	Limits       PlaybackLimits // W-8 caps of the account (WatchLimitMinutes unused)
 	CanRequest   bool           // the request right (concept 25)
+	LiveTV       bool           // the switch «Live-TV» of the account (concept 28)
 }
 
 // ProfileRef is a profile in the account overview.

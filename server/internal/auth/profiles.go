@@ -96,14 +96,14 @@ func (s *Service) profilesOf(ctx context.Context, q *appq.Queries, accountID int
 	if err != nil {
 		return nil, notFoundOr(err, "get account")
 	}
-	caps := AccountLimits(acc)
+	account := toAccount(acc, nil)
 	byProfile := map[int64][]int64{}
 	for _, l := range libs {
 		byProfile[l.ProfileID] = append(byProfile[l.ProfileID], l.LibraryID)
 	}
 	out := make([]model.Profile, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, toProfile(r, byProfile[r.ID], caps))
+		out = append(out, toProfile(r, byProfile[r.ID], account))
 	}
 	return out, nil
 }
@@ -138,6 +138,13 @@ func (s *Service) CreateProfile(ctx context.Context, session model.Session, in m
 	}
 	if p.AllLibraries == 0 && len(libs) == 0 && !hasField(verr, "libraryIds") {
 		verr = verr.Add("libraryIds", "required")
+	}
+	// The switch «Live-TV» starts from the one definition of a profile with an age limit (07 4.4,
+	// DR-01): off with one, on without; the primary profile may set it either way, also beyond the
+	// account's switch, where it has no effect until the account gets it (07 4.2, liveCapped).
+	p.CanLiveTv = boolInt(model.LiveTVDefault(int(p.MaxRating), acc.MaxRating))
+	if in.CanLiveTV != nil {
+		p.CanLiveTv = boolInt(*in.CanLiveTV)
 	}
 	// Preferences that are not sent start from the profile's language (F-12).
 	prefs := initialPrefs(p.Language)
@@ -196,7 +203,7 @@ func (s *Service) CreateProfile(ctx context.Context, session model.Session, in m
 	if err := tx.Commit(); err != nil {
 		return model.Profile{}, fmt.Errorf("commit: %w", err)
 	}
-	return toProfile(row, libs, acc.Limits), nil
+	return toProfile(row, libs, acc), nil
 }
 
 // UpdateProfile changes the sent fields of a profile of the account (model.ErrNotFound for any
@@ -283,6 +290,14 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 			return model.Profile{}, err
 		}
 	}
+	// The switch «Live-TV» is the primary profile's alone; the rating never changes it (A-5, RD-05).
+	liveBefore := row.CanLiveTv
+	if in.CanLiveTV != nil && boolInt(*in.CanLiveTV) != row.CanLiveTv {
+		row.CanLiveTv = boolInt(*in.CanLiveTV)
+		if err := q.SetProfileCanLiveTv(ctx, appq.SetProfileCanLiveTvParams{CanLiveTv: row.CanLiveTv, Now: p.Now, ID: row.ID}); err != nil {
+			return model.Profile{}, fmt.Errorf("set live right: %w", err)
+		}
+	}
 	if err := q.DeleteProfileLibraries(ctx, row.ID); err != nil {
 		return model.Profile{}, fmt.Errorf("replace profile libraries: %w", err)
 	}
@@ -298,7 +313,10 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 	row.MetadataLanguage = p.MetadataLanguage
 	row.MaxBitrateKbps, row.MaxHeight, row.MaxStreams, row.WatchLimitMinutes = p.MaxBitrateKbps, p.MaxHeight, p.MaxStreams, p.WatchLimitMinutes
 	row.AudioLanguages, row.SubtitleMode, row.SubtitleLanguages = p.AudioLanguages, p.SubtitleMode, p.SubtitleLanguages
-	return toProfile(row, libs, acc.Limits), nil
+	if liveBefore == 1 && row.CanLiveTv == 0 {
+		s.liveRevoked(ctx, acc.ID, row.ID)
+	}
+	return toProfile(row, libs, acc), nil
 }
 
 // setProfileCanRequest writes the request right of a profile with the rating maxRating inside the
@@ -536,6 +554,17 @@ func (s *Service) DeleteProfile(ctx context.Context, session model.Session, id i
 	}
 	if row.IsDefault == 1 {
 		return model.ErrPrimaryProfile
+	}
+	// Live TV first, outside every transaction (RD-01 step 1): new starts are blocked and the live
+	// sessions end before anything is deleted.
+	if s.profileDeletePrepare != nil {
+		release, err := s.profileDeletePrepare(ctx, session.Account.ID, row.ID)
+		if err != nil {
+			return err
+		}
+		if release != nil {
+			defer release()
+		}
 	}
 	// Order matters: first the sessions drop the profile (own committed statement: their next
 	// request is a session without profile), then the profile's streams end, then it is deleted.

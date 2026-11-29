@@ -116,8 +116,8 @@ UPDATE accounts SET last_seen_at = @now WHERE id = @id;
 -- name: InsertInvitedAccount :one
 -- An invitation never creates an administrator: the role is a literal in this file, not a
 -- parameter, so no request body and no slip in a handler can raise it (ADR 0014, lock 4).
-INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, invited_by, created_at, updated_at)
-VALUES (@email, @password_hash, 'user', @max_rating, @all_libraries, @can_request, sqlc.narg('invited_by'), @now, @now)
+INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, invited_by, created_at, updated_at)
+VALUES (@email, @password_hash, 'user', @max_rating, @all_libraries, @can_request, @can_live_tv, sqlc.narg('invited_by'), @now, @now)
 RETURNING *;
 
 -- name: CountOtherAdmins :one
@@ -281,9 +281,9 @@ WHERE push_subscriptions.account_id = @account_id
   AND push_subscriptions.device_id NOT IN (SELECT s.device_id FROM sessions AS s WHERE s.id = @keep_id AND s.device_id IS NOT NULL);
 
 -- name: InsertInvitation :one
-INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, wish_limit_mode,
+INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, wish_limit_mode,
                          wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, created_by, created_at, expires_at)
-VALUES (@token_hash, @note, @max_rating, @all_libraries, @can_request, @wish_limit_mode,
+VALUES (@token_hash, @note, @max_rating, @all_libraries, @can_request, @can_live_tv, @wish_limit_mode,
         sqlc.narg('wish_movie_limit'), sqlc.narg('wish_movie_days'), sqlc.narg('wish_tv_limit'), sqlc.narg('wish_tv_days'),
         sqlc.narg('created_by'), @now, @expires_at)
 RETURNING *;
@@ -324,3 +324,13 @@ UPDATE accounts SET can_request = @can_request, updated_at = @now WHERE id = @id
 -- name: SetProfileCanRequest :exec
 -- The request right of a profile, set by the primary profile; effective only with the account's.
 UPDATE profiles SET can_request = @can_request, updated_at = @now WHERE id = @id;
+
+-- name: SetAccountCanLiveTv :execrows
+-- The switch Live-TV of an account, the cap of its profiles (concept 28, 07 4.2); set by an
+-- administrator. No trigger ties it to max_rating (A-5).
+UPDATE accounts SET can_live_tv = @can_live_tv, updated_at = @now WHERE id = @id;
+
+-- name: SetProfileCanLiveTv :exec
+-- The switch Live-TV of a profile, set by the primary profile; effective only with the account's.
+-- It may be on while the account's is off (it applies once the account gets it, 07 4.2).
+UPDATE profiles SET can_live_tv = @can_live_tv, updated_at = @now WHERE id = @id;

@@ -31,6 +31,9 @@ func (s *server) UpdateAccountAccess(ctx context.Context, req gen.UpdateAccountA
 		MaxRating: ratingPtr(b.MaxRating), AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds,
 		Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
 	}
+	if b.Live != nil {
+		upd.LiveTV = b.Live.Tv
+	}
 	err = svc.UpdateAccountAccess(ctx, req.Id, upd)
 	s.forgetDashboardCounts()
 	if err != nil {

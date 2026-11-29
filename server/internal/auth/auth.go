@@ -83,6 +83,14 @@ type Service struct {
 	// requestRightChanged runs after an administrator changed the request right of an account
 	// (package wishes: the rights of a Seerr user Slouchcat opened follow it, N-110). nil = none.
 	requestRightChanged func(ctx context.Context, accountID int64)
+	// liveRightRevoked runs after a switch «Live-TV» went off (concept 28, check list (5)): of an
+	// account (profileID 0) or of one profile. Package live ends the playback it covered. nil = none.
+	liveRightRevoked func(ctx context.Context, accountID, profileID int64)
+	// profileDeletePrepare and accountDeletePrepare run before a deletion, outside every
+	// transaction (RD-01 step 1, 07 10.1 and 10.2: package live blocks new starts and ends the
+	// live sessions); an error stops the deletion, release runs after it either way. nil = none.
+	profileDeletePrepare func(ctx context.Context, accountID, profileID int64) (release func(), err error)
+	accountDeletePrepare func(ctx context.Context, accountID int64) (release func(), err error)
 
 	// metadataLanguages names the metadata languages a profile may choose (package metadata,
 	// ADR 0018, ADR 0036: the union of the server's and every folder's own list); nil = de and en.
@@ -191,6 +199,38 @@ func (s *Service) WithPasswordSeen(fn func(ctx context.Context, accountID int64,
 func (s *Service) WithRequestRightChanged(fn func(ctx context.Context, accountID int64)) *Service {
 	s.requestRightChanged = fn
 	return s
+}
+
+// WithLiveRightRevoked runs fn after UpdateAccountAccess turned the switch «Live-TV» of an account
+// off (profileID 0) or UpdateProfile the one of a profile (concept 28, check list (5): taking the
+// right away ends the running live playback; live.Rights.Revoked) and returns the receiver. fn
+// runs after the commit, and the answer waits for it.
+func (s *Service) WithLiveRightRevoked(fn func(ctx context.Context, accountID, profileID int64)) *Service {
+	s.liveRightRevoked = fn
+	return s
+}
+
+// WithProfileDeletePrepare runs fn before DeleteProfile deletes a profile, after its checks and
+// outside every transaction (RD-01 step 1: live.Rights.PrepareProfileDelete blocks new live starts
+// of the profile and ends its live sessions). An error of fn stops the deletion; the release it
+// returns runs when the deletion is over, whatever its outcome. It returns the receiver.
+func (s *Service) WithProfileDeletePrepare(fn func(ctx context.Context, accountID, profileID int64) (release func(), err error)) *Service {
+	s.profileDeletePrepare = fn
+	return s
+}
+
+// WithAccountDeletePrepare is WithProfileDeletePrepare for DeleteAccount: every profile of the
+// account at once (07 10.2; live.Rights.PrepareAccountDelete).
+func (s *Service) WithAccountDeletePrepare(fn func(ctx context.Context, accountID int64) (release func(), err error)) *Service {
+	s.accountDeletePrepare = fn
+	return s
+}
+
+// liveRevoked runs the hook of WithLiveRightRevoked.
+func (s *Service) liveRevoked(ctx context.Context, accountID, profileID int64) {
+	if s.liveRightRevoked != nil {
+		s.liveRightRevoked(ctx, accountID, profileID)
+	}
 }
 
 func (s *Service) seen(ctx context.Context, accountID int64, email, password, moment string) {
@@ -322,8 +362,10 @@ func (s *Service) CreateOwnerProfile(ctx context.Context, email, password, langu
 	if n > 0 {
 		return model.Account{}, model.Profile{}, model.ErrSetupDone
 	}
+	// The owner is an administrator: like every administrator at the introduction of live TV it
+	// starts with the switch «Live-TV» on (E-28-09 (a) with (i)).
 	acc, err := q.InsertAccount(ctx, appq.InsertAccountParams{
-		Email: email, PasswordHash: hash, Role: model.RoleAdmin, IsOwner: 1, Now: now,
+		Email: email, PasswordHash: hash, Role: model.RoleAdmin, IsOwner: 1, CanLiveTv: 1, Now: now,
 	})
 	if err != nil {
 		return model.Account{}, model.Profile{}, fmt.Errorf("insert account: %w", err)
@@ -331,7 +373,8 @@ func (s *Service) CreateOwnerProfile(ctx context.Context, email, password, langu
 	audio, mode, subs := prefColumns(initialPrefs(language))
 	prof, err := q.InsertProfile(ctx, appq.InsertProfileParams{
 		AccountID: acc.ID, Name: name, MaxRating: defaultMaxRating, Language: language,
-		Accent: sql.NullString{String: accent, Valid: accent != ""}, AllLibraries: 1, IsDefault: 1, AudioLanguages: audio, SubtitleMode: mode, SubtitleLanguages: subs, Now: now,
+		Accent: sql.NullString{String: accent, Valid: accent != ""}, AllLibraries: 1, IsDefault: 1, AudioLanguages: audio, SubtitleMode: mode, SubtitleLanguages: subs,
+		CanLiveTv: boolInt(model.LiveTVDefault(defaultMaxRating, int(acc.MaxRating))), Now: now,
 	})
 	if err != nil {
 		return model.Account{}, model.Profile{}, fmt.Errorf("insert profile: %w", err)
@@ -341,7 +384,8 @@ func (s *Service) CreateOwnerProfile(ctx context.Context, email, password, langu
 	}
 	s.log.InfoContext(ctx, "owner account created", "account_id", acc.ID, "profile_id", prof.ID)
 	s.created(ctx, acc.ID)
-	return toAccount(acc, nil), toProfile(prof, nil, model.PlaybackLimits{}), nil
+	account := toAccount(acc, nil)
+	return account, toProfile(prof, nil, account), nil
 }
 
 // profileName is the local part of the e-mail, cut to the column limit.
@@ -607,7 +651,7 @@ func (s *Service) profileModel(ctx context.Context, q *appq.Queries, p appq.Prof
 			return model.Profile{}, fmt.Errorf("profile libraries: %w", err)
 		}
 	}
-	return toProfile(p, libs, account.Limits), nil
+	return toProfile(p, libs, account), nil
 }
 
 // Logout revokes the session and, in the same transaction, every playback session it started, so
@@ -700,12 +744,13 @@ func toAccount(a appq.Account, libs []int64) model.Account {
 	return model.Account{
 		ID: a.ID, Email: a.Email, Role: a.Role, IsOwner: a.IsOwner == 1, MaxRating: int(a.MaxRating),
 		AllLibraries: a.AllLibraries == 1, LibraryIDs: libs, Limits: AccountLimits(a), CanRequest: a.CanRequest == 1,
+		CanLiveTV: a.CanLiveTv == 1,
 	}
 }
 
-// toProfile maps a profile row; account are the caps of its account (Account.Limits), which
-// bound the effective limits.
-func toProfile(p appq.Profile, libs []int64, account model.PlaybackLimits) model.Profile {
+// toProfile maps a profile row of account: the account's caps (Account.Limits) bound the
+// effective limits, and its switch «Live-TV» caps the profile's (LiveCapped).
+func toProfile(p appq.Profile, libs []int64, account model.Account) model.Profile {
 	if libs == nil {
 		libs = []int64{}
 	}
@@ -715,8 +760,17 @@ func toProfile(p appq.Profile, libs []int64, account model.PlaybackLimits) model
 		MetadataLanguage: p.MetadataLanguage.String,
 		AllLibraries:     p.AllLibraries == 1, LibraryIDs: libs, Accent: p.Accent.String,
 		HasPin: p.PinHash.Valid, HasOfflinePin: p.OfflinePin.Valid, IsPrimary: p.IsDefault == 1, CanRequest: p.CanRequest == 1,
-		Limits: limits, Effective: limits.Cap(account), Prefs: prefsOf(p),
+		Limits: limits, Effective: limits.Cap(account.Limits), Prefs: prefsOf(p),
+		CanLiveTV: p.CanLiveTv == 1, LiveCapped: liveCapped(account),
 	}
+}
+
+// liveCapped names the live switches account does not allow (Profile.LiveCapped).
+func liveCapped(account model.Account) []string {
+	if account.CanLiveTV {
+		return nil
+	}
+	return []string{model.LiveCappedTV}
 }
 
 // AccountLimits are the W-8 caps of an account row (guests); the watch-time limit is a profile

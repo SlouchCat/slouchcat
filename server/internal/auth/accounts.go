@@ -16,7 +16,11 @@ import (
 // Only an account that administers nothing has access limits: an administrator is fixed at FSK 18
 // and all libraries (ADR 0014, decision 12 f, and the table CHECK of migration 00022), because the
 // administration views read system-wide and without a profile check. For an administrator this
-// answers model.ErrAdminLimitsFixed; an unknown id is model.ErrNotFound.
+// answers model.ErrAdminLimitsFixed unless only the request right and the switch «Live-TV» are
+// sent; an unknown id is model.ErrNotFound.
+//
+// The switch «Live-TV» (concept 28) is the cap of the account's profiles and independent of the
+// rating (A-5); turning it off runs the hook of WithLiveRightRevoked after the commit.
 func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.AccountAccessUpdate) error {
 	// The account is read inside the write transaction, so the check of the request right below and
 	// the write see the same rating (ADR 0045: the guards of migration 00086 would abort otherwise).
@@ -32,19 +36,26 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 	}
 	now := s.now().UnixMilli()
 	if acc.Role == model.RoleAdmin {
-		// An administrator has no access limits; only the request right (block «Wünsche»).
-		if in.MaxRating != nil || in.AllLibraries != nil || in.LibraryIDs != nil || in.Limits != nil || in.CanRequest == nil {
+		// An administrator has no access limits; only the request right (block «Wünsche») and the
+		// switch «Live-TV».
+		if in.MaxRating != nil || in.AllLibraries != nil || in.LibraryIDs != nil || in.Limits != nil || (in.CanRequest == nil && in.LiveTV == nil) {
 			return model.ErrAdminLimitsFixed
 		}
-		if _, err := q.SetAccountCanRequest(ctx, appq.SetAccountCanRequestParams{CanRequest: boolInt(*in.CanRequest), Now: now, ID: acc.ID}); err != nil {
-			return fmt.Errorf("set request right: %w", err)
+		if in.CanRequest != nil {
+			if _, err := q.SetAccountCanRequest(ctx, appq.SetAccountCanRequestParams{CanRequest: boolInt(*in.CanRequest), Now: now, ID: acc.ID}); err != nil {
+				return fmt.Errorf("set request right: %w", err)
+			}
+		}
+		if err := s.setAccountLiveTV(ctx, q, acc, in.LiveTV, now); err != nil {
+			return err
 		}
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit: %w", err)
 		}
-		if boolInt(*in.CanRequest) != acc.CanRequest {
+		if in.CanRequest != nil && boolInt(*in.CanRequest) != acc.CanRequest {
 			s.rightChanged(ctx, acc.ID)
 		}
+		s.accountLiveChanged(ctx, acc, in.LiveTV)
 		return nil
 	}
 	var verr *model.ValidationError
@@ -126,13 +137,37 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 		}
 		after = boolInt(*canRequest)
 	}
+	if err := s.setAccountLiveTV(ctx, q, acc, in.LiveTV, now); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
 	if after != acc.CanRequest {
 		s.rightChanged(ctx, acc.ID)
 	}
+	s.accountLiveChanged(ctx, acc, in.LiveTV)
 	return nil
+}
+
+// setAccountLiveTV writes the switch «Live-TV» of acc inside the transaction when on is sent and
+// differs.
+func (s *Service) setAccountLiveTV(ctx context.Context, q *appq.Queries, acc appq.Account, on *bool, now int64) error {
+	if on == nil || boolInt(*on) == acc.CanLiveTv {
+		return nil
+	}
+	if _, err := q.SetAccountCanLiveTv(ctx, appq.SetAccountCanLiveTvParams{CanLiveTv: boolInt(*on), Now: now, ID: acc.ID}); err != nil {
+		return fmt.Errorf("set live right: %w", err)
+	}
+	return nil
+}
+
+// accountLiveChanged runs the revocation hook after the commit when the switch «Live-TV» of acc
+// went off.
+func (s *Service) accountLiveChanged(ctx context.Context, acc appq.Account, on *bool) {
+	if on != nil && !*on && acc.CanLiveTv == 1 {
+		s.liveRevoked(ctx, acc.ID, 0)
+	}
 }
 
 func (s *Service) rightChanged(ctx context.Context, accountID int64) {
@@ -169,6 +204,17 @@ func (s *Service) DeleteAccount(ctx context.Context, accountID int64, end func(c
 		}
 		if others == 0 {
 			return model.ErrLastAdmin
+		}
+	}
+	// Live TV first, outside every transaction (RD-01 step 1, 07 10.2): new starts of every profile
+	// of the account are blocked and its live sessions end before anything is revoked or deleted.
+	if s.accountDeletePrepare != nil {
+		release, err := s.accountDeletePrepare(ctx, acc.ID)
+		if err != nil {
+			return err
+		}
+		if release != nil {
+			defer release()
 		}
 	}
 	if _, err := s.write.RevokeAccountSessions(ctx, appq.RevokeAccountSessionsParams{AccountID: acc.ID, Now: nullInt(s.now().UnixMilli())}); err != nil {

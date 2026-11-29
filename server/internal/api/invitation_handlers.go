@@ -130,7 +130,7 @@ func (s *server) CreateInvitation(ctx context.Context, req gen.CreateInvitationR
 	b := deref(req.Body)
 	inv, err := svc.CreateInvitation(ctx, session.Account, model.InvitationRequest{
 		Note: deref(b.Note), MaxRating: b.MaxRating, AllLibraries: b.AllLibraries, LibraryIDs: deref(b.LibraryIds),
-		CanRequest: b.CanRequest, WishLimit: fromInvitationWishLimit(b.WishLimit),
+		CanRequest: b.CanRequest, WishLimit: fromInvitationWishLimit(b.WishLimit), LiveTV: liveTVSent(b.Live),
 	})
 	if err != nil {
 		return s.problem(ctx, err), nil
@@ -139,7 +139,7 @@ func (s *server) CreateInvitation(ctx context.Context, req gen.CreateInvitationR
 	return invitationCreated{gen.CreateInvitation201JSONResponse{
 		AllLibraries: base.AllLibraries, CreatedAt: base.CreatedAt, ExpiresAt: base.ExpiresAt, Id: base.Id,
 		LibraryIds: base.LibraryIds, MaxRating: base.MaxRating, Note: base.Note, State: base.State,
-		UsedAt: base.UsedAt, UsedByEmail: base.UsedByEmail,
+		UsedAt: base.UsedAt, UsedByEmail: base.UsedByEmail, Live: base.Live,
 		Token: inv.Token, Url: "/invite/" + url.PathEscape(inv.Token),
 	}}, nil
 }
@@ -171,6 +171,7 @@ func toInvitation(inv model.Invitation) gen.Invitation {
 		AllLibraries: inv.AllLibraries, LibraryIds: nonNil(inv.LibraryIDs),
 		CreatedAt: inv.CreatedAt.UTC(), ExpiresAt: inv.ExpiresAt.UTC(), UsedAt: utc(inv.UsedAt),
 		CanRequest: &inv.CanRequest, WishLimit: toInvitationWishLimit(inv.WishLimit),
+		Live: &gen.AccountLiveRights{Tv: inv.LiveTV},
 	}
 	if inv.UsedByEmail != "" {
 		e := openapi_types.Email(inv.UsedByEmail)
@@ -205,4 +206,9 @@ func toInvitationWishLimit(l model.InvitationWishLimit) *gen.InvitationWishLimit
 		out.Tv = &gen.WishLimit{Limit: t.Limit, Days: t.Days}
 	}
 	return out
+}
+
+// liveTVSent is the switch «Live-TV» of an invitation request (concept 28); absent is off.
+func liveTVSent(l *gen.AccountLiveRightsUpdate) bool {
+	return l != nil && l.Tv != nil && *l.Tv
 }
