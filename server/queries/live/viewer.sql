@@ -86,3 +86,23 @@ WHERE t.profile_id = @profile_id
 
 -- name: ClearLiveRecent :exec
 DELETE FROM live_recent_channels WHERE profile_id = @profile_id;
+
+-- name: ListLiveVisibleGroups :many
+-- The groups the viewers see (stage 1b), in their order; groups are no rights (15 LA-08).
+SELECT g.id, g.name FROM live_groups g WHERE g.visible = 1 ORDER BY g.position, g.id;
+
+-- name: ListLiveVisibleGroupMemberships :many
+-- The visible groups of every visible channel, in the order of the groups.
+SELECT gc.channel_id, gc.group_id
+FROM live_group_channels gc
+JOIN live_groups g ON g.id = gc.group_id AND g.visible = 1
+JOIN live_visible_channels c ON c.id = gc.channel_id
+ORDER BY gc.channel_id, g.position, g.id;
+
+-- name: ListLiveVisibleGroupIDsOf :many
+SELECT gc.group_id
+FROM live_group_channels gc
+JOIN live_groups g ON g.id = gc.group_id AND g.visible = 1
+JOIN live_visible_channels c ON c.id = gc.channel_id
+WHERE gc.channel_id = @channel_id
+ORDER BY g.position, g.id;

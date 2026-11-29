@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/storetest"
 )
@@ -504,3 +506,143 @@ func TestVisibleChannelCount(t *testing.T) {
 		t.Errorf("capped by the account: %d (%v), want 0", n, err)
 	}
 }
+
+// vwGroup adds a group with the channels ids and returns its id.
+func (h *vwHarness) vwGroup(name string, visible bool, position int, ids ...int64) int64 {
+	h.t.Helper()
+	g := vwExec(h.t, h.db, `INSERT INTO live_groups (name, visible, position, created_at, updated_at) VALUES (?, ?, ?, 1, 1)`, name, visible, position)
+	for _, id := range ids {
+		vwExec(h.t, h.db, `INSERT INTO live_group_channels (group_id, channel_id, origin) VALUES (?, ?, 'manual')`, g, id)
+	}
+	return g
+}
+
+// The group filter of LS-02 (stage 1b, B-1, B-3): the facet names the visible groups in their
+// order with the number of visible channels under the other filters and leaves out a group
+// without one; a channel carries only its visible groups; a hidden or unknown group matches no
+// channel (no oracle), never a 404 or 422.
+func TestViewerGroups(t *testing.T) {
+	t.Parallel()
+	h := newVwHarness(t)
+	v := h.visible
+	ch := h.vwGroup("Schweiz", true, 0, v[0], v[1], v[2], v[3], v[4], v[5], h.disabled)
+	hidden := h.vwGroup("Versteckt", false, 1, v[0], v[1], v[2], v[3])
+	h.vwGroup("Leer", true, 2, h.missing)
+	sport := h.vwGroup("Sport", true, 3, v[1], v[6])
+
+	facets, err := h.v.ChannelFacets(h.ctx, h.adult, model.LiveChannelQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []model.LiveGroupFacet{{ID: ch, Name: "Schweiz", Count: 6}, {ID: sport, Name: "Sport", Count: 2}}; !slices.Equal(facets.Group, want) {
+		t.Errorf("group facet %+v, want %+v", facets.Group, want)
+	}
+	// The facet ignores its own selection; the others count under it.
+	facets, _ = h.v.ChannelFacets(h.ctx, h.adult, model.LiveChannelQuery{Groups: []int64{ch}})
+	if len(facets.Group) != 2 || facets.Group[0].Count != 6 {
+		t.Errorf("group facet under its own selection %+v", facets.Group)
+	}
+	if want := []model.LiveFacetCount{{Value: "ch", Count: 3}, {Value: "de", Count: 3}}; !slices.Equal(facets.Country, want) {
+		t.Errorf("country facet under the group %+v", facets.Country)
+	}
+	facets, _ = h.v.ChannelFacets(h.ctx, h.adult, model.LiveChannelQuery{Countries: []string{"de"}})
+	if want := []model.LiveGroupFacet{{ID: ch, Name: "Schweiz", Count: 3}, {ID: sport, Name: "Sport", Count: 1}}; !slices.Equal(facets.Group, want) {
+		t.Errorf("group facet under a country %+v", facets.Group)
+	}
+	if facets, _ := h.v.ChannelFacets(h.ctx, h.adult, model.LiveChannelQuery{Groups: []int64{hidden}}); facets.Group == nil || len(facets.Country) != 0 {
+		t.Errorf("facets of a hidden group %+v", facets)
+	}
+
+	for _, c := range []struct {
+		name   string
+		q      model.LiveChannelQuery
+		want   []int64
+		groups map[int64][]int64
+	}{
+		{"one group", model.LiveChannelQuery{Groups: []int64{ch}}, []int64{v[0], v[1], v[2], v[3], v[4], v[5]},
+			map[int64][]int64{v[0]: {ch}, v[1]: {ch, sport}}},
+		{"two groups", model.LiveChannelQuery{Groups: []int64{ch, sport}}, []int64{v[0], v[1], v[2], v[3], v[4], v[5], v[6]}, nil},
+		{"group and country", model.LiveChannelQuery{Groups: []int64{ch}, Countries: []string{"ch"}}, []int64{v[0], v[2], v[4]}, nil},
+		{"hidden group", model.LiveChannelQuery{Groups: []int64{hidden}}, []int64{}, nil},
+		{"unknown group", model.LiveChannelQuery{Groups: []int64{424242}}, []int64{}, nil},
+		{"group of an invisible channel", model.LiveChannelQuery{Groups: []int64{hidden + 1}}, []int64{}, nil},
+	} {
+		page, err := h.v.ListChannels(h.ctx, h.adult, c.q)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := ids(page.Items)
+		slices.Sort(got)
+		if !slices.Equal(got, c.want) || page.Total != len(c.want) {
+			t.Errorf("%s: %v (total %d), want %v", c.name, got, page.Total, c.want)
+		}
+		for _, it := range page.Items {
+			if want, ok := c.groups[it.ID]; ok && !slices.Equal(it.GroupIDs, want) {
+				t.Errorf("%s: channel %d groups %v, want %v", c.name, it.ID, it.GroupIDs, want)
+			}
+		}
+	}
+	if c, err := h.v.Channel(h.ctx, h.adult, v[0]); err != nil || !slices.Equal(c.GroupIDs, []int64{ch}) {
+		t.Errorf("channel groups %v %v", c.GroupIDs, err)
+	}
+	if c, _ := h.v.Channel(h.ctx, h.adult, v[10]); c.GroupIDs == nil || len(c.GroupIDs) != 0 {
+		t.Errorf("a channel without a group: %#v", c.GroupIDs)
+	}
+	// Without the right: the same 404 as always, before the group filter.
+	if _, err := h.v.ListChannels(h.ctx, h.kid, model.LiveChannelQuery{Groups: []int64{ch}}); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("without the right: %v", err)
+	}
+}
+
+// AK-L-058: a bulk change of 500 channels (catalog) and the filters of LS-02 give exactly these
+// 500, under -race within the limit of the test (5 s); the value on the CT is not covered.
+func TestBulkFiveHundredInTheViewerFilters(t *testing.T) {
+	t.Parallel()
+	h := newVwHarness(t)
+	keys, err := secrets.Load(t.TempDir(), discardViewerLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := catalog.New(h.db, keys, catalog.Options{Logger: discardViewerLog()})
+	sel := make([]int64, 0, 500)
+	for i := range 500 {
+		name := fmt.Sprintf("Masse %03d", i)
+		sel = append(sel, vwExec(t, h.db, `INSERT INTO live_channels (name, name_norm, sort_key, created_at, updated_at) VALUES (?, lower(?), lower(?), 1, 1)`, name, name, name))
+	}
+	g, err := cat.CreateGroup(h.ctx, model.LiveGroupWrite{Name: ptr("Masse")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	for _, req := range []model.LiveBulkRequest{
+		{Action: model.LiveBulkAddGroup, GroupID: g.ID},
+		{Action: model.LiveBulkSetCountry, Value: "AT"},
+		{Action: model.LiveBulkSetLanguage, Value: "fr"},
+		{Action: model.LiveBulkAddCategory, Value: "culture"},
+	} {
+		req.IDs = sel
+		res, err := cat.BulkUpdateChannels(h.ctx, req)
+		if err != nil || res.Changed != 500 || len(res.Errors) != 0 {
+			t.Fatalf("%s: %+v %v", req.Action, res, err)
+		}
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("four bulk actions on 500 channels took %v", d)
+	}
+	for _, q := range []model.LiveChannelQuery{
+		{Groups: []int64{g.ID}}, {Countries: []string{"at"}}, {Languages: []string{"fr"}}, {Categories: []string{"culture"}},
+		{Groups: []int64{g.ID}, Countries: []string{"at"}, Languages: []string{"fr"}, Categories: []string{"culture"}},
+	} {
+		q.Limit = 200
+		page, err := h.v.ListChannels(h.ctx, h.adult, q)
+		if err != nil || page.Total != 500 {
+			t.Errorf("%+v: total %d %v", q, page.Total, err)
+		}
+	}
+	facets, _ := h.v.ChannelFacets(h.ctx, h.adult, model.LiveChannelQuery{})
+	if len(facets.Group) != 1 || facets.Group[0].Count != 500 {
+		t.Errorf("group facet %+v", facets.Group)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

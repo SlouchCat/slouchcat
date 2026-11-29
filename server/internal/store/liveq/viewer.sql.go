@@ -320,6 +320,108 @@ func (q *Queries) ListLiveVisibleChannels(ctx context.Context) ([]ListLiveVisibl
 	return items, nil
 }
 
+const listLiveVisibleGroupIDsOf = `-- name: ListLiveVisibleGroupIDsOf :many
+SELECT gc.group_id
+FROM live_group_channels gc
+JOIN live_groups g ON g.id = gc.group_id AND g.visible = 1
+JOIN live_visible_channels c ON c.id = gc.channel_id
+WHERE gc.channel_id = ?1
+ORDER BY g.position, g.id
+`
+
+func (q *Queries) ListLiveVisibleGroupIDsOf(ctx context.Context, channelID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveVisibleGroupIDsOf, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var group_id int64
+		if err := rows.Scan(&group_id); err != nil {
+			return nil, err
+		}
+		items = append(items, group_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveVisibleGroupMemberships = `-- name: ListLiveVisibleGroupMemberships :many
+SELECT gc.channel_id, gc.group_id
+FROM live_group_channels gc
+JOIN live_groups g ON g.id = gc.group_id AND g.visible = 1
+JOIN live_visible_channels c ON c.id = gc.channel_id
+ORDER BY gc.channel_id, g.position, g.id
+`
+
+type ListLiveVisibleGroupMembershipsRow struct {
+	ChannelID int64
+	GroupID   int64
+}
+
+// The visible groups of every visible channel, in the order of the groups.
+func (q *Queries) ListLiveVisibleGroupMemberships(ctx context.Context) ([]ListLiveVisibleGroupMembershipsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveVisibleGroupMemberships)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveVisibleGroupMembershipsRow{}
+	for rows.Next() {
+		var i ListLiveVisibleGroupMembershipsRow
+		if err := rows.Scan(&i.ChannelID, &i.GroupID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveVisibleGroups = `-- name: ListLiveVisibleGroups :many
+SELECT g.id, g.name FROM live_groups g WHERE g.visible = 1 ORDER BY g.position, g.id
+`
+
+type ListLiveVisibleGroupsRow struct {
+	ID   int64
+	Name string
+}
+
+// The groups the viewers see (stage 1b), in their order; groups are no rights (15 LA-08).
+func (q *Queries) ListLiveVisibleGroups(ctx context.Context) ([]ListLiveVisibleGroupsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveVisibleGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveVisibleGroupsRow{}
+	for rows.Next() {
+		var i ListLiveVisibleGroupsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeLiveFavorite = `-- name: RemoveLiveFavorite :exec
 DELETE FROM live_favorites WHERE profile_id = ?1 AND channel_id = ?2
 `
