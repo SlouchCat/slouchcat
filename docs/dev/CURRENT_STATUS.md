@@ -98,7 +98,7 @@ ein Nicht-Ziel.
   - **Prüfwege:** `go test -race -tags livetest ./internal/live/...` und `-run 'Sim$' ./internal/api/` gegen den
     Simulator (in `task server:test` und der CI-Gruppe «rest»); `task server:test:livemedia` für die erzeugten
     Testströme (CI erzeugt sie nicht); die e2e-Suite startet den Testbau `bin/slouchcat-e2e` (Tags `radiotest`,
-    `livetest`) mit dem Simulator `bin/livesim` fünfzehn Ports unter dem App-Port; wöchentlich `task
+    `livetest`) mit dem Simulator `bin/livesim` drei Ports über dem App-Port; wöchentlich `task
     server:fuzz:live` (60 s je Ziel); `scripts/live-selfcheck.sh` in `check:fast` (`AK-L-309`); eingefrorener
     Stand `testdata/db/livetv.sql`.
   - **Auslegungen der Bau-Session (im Pull Request genannt):** Jobarten `livetv.sources.refresh` (nur von Hand) und
@@ -119,13 +119,15 @@ ein Nicht-Ziel.
     nichts (Sicherheits-Review S4, `deploy/README.md`).
   - **Eindämmung:** Der Server prüft beim Start, ob Live-FFmpeg eingedämmt laufen kann, und meldet
     «live ffmpeg containment available» oder den Grund; ohne Eindämmung nur der Direktweg (E-28-04 (b)). Lokal
-    verfügbar; auf pve2 voraussichtlich nicht, bis Landlock gebootet ist (Marcos Wort).
+    verfügbar; auf pve2 seit dem Neustart mit Landlock (29. November 2026, 15:40 UTC) auch auf dev verfügbar.
   - **Not covered (Stufe 1a):** Safari, iPhone, iPad (E-28-12 (b)); alles auf CT 190 und echte Quellen (Reverse
     Proxy, 20 Clients 30 min, Umschaltlast, RSS je FFmpeg und Backend, 100'000 Einträge, QSV, Kernel-Grenzen,
     Messungen der Stufe V); Geräteteile (Pixel, TV, Sichtprüfung); die Live-Tests ohne Internet sind nicht eigens
     abgeschottet geprüft (sie erreichen nur den Simulator auf Loopback); die Zählung der Tastaturtests je Seite LS
     und LA; `AK-L-291` «bestehende Specs nur ergänzt» hält nicht: `web/e2e/admin-home.spec.ts` zählt jetzt sechs
-    statt fünf Links (LA-20 fügt «Live-TV einrichten» hinzu).
+    statt fünf Links (LA-20 fügt «Live-TV einrichten» hinzu); dazu passen `admin-jobs`, `podcast` und `invitations`
+    ihre Tastenfolgen an die neuen Bedienelemente an (Gruppe «Live-TV», zwei Links «Live-TV», Schalter im
+    Einladungsdialog).
 - **Nächster Schritt:** Stufe H (Quellen im Heimnetz) nach dem Merge von 1a, danach 1b.
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
