@@ -18,6 +18,8 @@ import {
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
 import { clockText, codeText, liveProblem, siteText } from './format';
+import { LocalNotAllowedRows } from './LocalNotAllowed';
+import { targetsHref } from './netTargets';
 import {
   liveAdminKeys,
   liveSourceImportsQuery,
@@ -264,20 +266,39 @@ function ImportState({ source }: { source: LiveSource }) {
   const now = useNow();
   const locale = intlLocale(i18n.language);
   const number = new Intl.NumberFormat(locale);
+  const targets = source.localTargets?.length ?? 0;
+  // «2 feste Ziele im Heimnetz» stands in every state (LA-02 «Abzeichen», stage H).
+  const targetsBadge =
+    targets > 0 ? (
+      <span className={styles.badges}>
+        <Chip tone="info" icon="home">
+          {t('admin.live.sources.targets', { count: targets, number: number.format(targets) })}
+        </Chip>
+      </span>
+    ) : null;
   if (source.importState === 'running') {
     return (
-      <span className={styles.state}>
-        <StatusDot state="active" />
-        {source.progress && source.progress.total > 0
-          ? t('admin.live.sources.progress', {
-              done: number.format(source.progress.done),
-              total: number.format(source.progress.total),
-            })
-          : t('admin.live.sources.importState.running')}
+      <span className={styles.nameText}>
+        <span className={styles.state}>
+          <StatusDot state="active" />
+          {source.progress && source.progress.total > 0
+            ? t('admin.live.sources.progress', {
+                done: number.format(source.progress.done),
+                total: number.format(source.progress.total),
+              })
+            : t('admin.live.sources.importState.running')}
+        </span>
+        {targetsBadge}
       </span>
     );
   }
-  if (source.importState === 'never') return <>{t('admin.live.sources.importState.never')}</>;
+  if (source.importState === 'never')
+    return (
+      <span className={styles.nameText}>
+        {t('admin.live.sources.importState.never')}
+        {targetsBadge}
+      </span>
+    );
   const tone = source.importState === 'failed' ? 'danger' : 'success';
   return (
     <span className={styles.nameText}>
@@ -292,6 +313,7 @@ function ImportState({ source }: { source: LiveSource }) {
           .filter(Boolean)
           .join(t('format.separator'))}
       </span>
+      {targetsBadge}
       {source.runtime?.singleStream && (
         <span className={styles.badges}>
           <Chip tone="warning">{t('admin.live.sources.singleStream')}</Chip>
@@ -335,11 +357,21 @@ function SourceDetails({ source }: { source: LiveSource }) {
           [t('admin.live.sources.details.groups'), number.format(source.counts.groups)],
           [t('admin.live.sources.details.missing'), number.format(source.counts.missing)],
           [t('admin.live.sources.details.origins'), number.format(source.origins.length)],
+          [
+            t('admin.live.sources.details.targets'),
+            source.localTargets?.length
+              ? t('admin.live.netTargets.summary', { count: source.localTargets.length })
+              : t('admin.live.netTargets.summaryNone'),
+          ],
+          ...(source.listenInterface
+            ? ([[t('admin.live.sources.details.interface'), source.listenInterface]] as const)
+            : []),
         ]}
       />
       {source.hostMismatch && (
         <Text tone="secondary">{t('admin.live.sources.details.hostMismatch')}</Text>
       )}
+      {(source.localNotAllowed?.length ?? 0) > 0 && <OutsideTargets source={source} />}
       <h3 className={styles.sectionTitle}>{t('admin.live.sources.details.runs')}</h3>
       {runs.isPending ? (
         <Skeleton shape="block" />
@@ -384,5 +416,32 @@ function SourceDetails({ source }: { source: LiveSource }) {
         </ButtonLink>
       </span>
     </div>
+  );
+}
+
+/**
+ * The summary row of entries outside the fixed targets (LA-02, 12 4.5): how many channels point to
+ * the home network, per network and port, with the way to «Ziele im Heimnetz».
+ */
+function OutsideTargets({ source }: { source: LiveSource }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  const rows = source.localNotAllowed ?? [];
+  const entries = rows.reduce((sum, row) => sum + row.entries, 0);
+  return (
+    <section className={styles.stack} aria-labelledby={`live-outside-${source.id}`}>
+      <h3 id={`live-outside-${source.id}`} className={styles.sectionTitle}>
+        {t('admin.live.netTargets.outsideTitle')}
+      </h3>
+      <Text tone="secondary">
+        {t('admin.live.netTargets.outside', { count: entries, number: number.format(entries) })}
+      </Text>
+      <LocalNotAllowedRows rows={rows} />
+      <span className={styles.actions}>
+        <ButtonLink href={targetsHref(source.id)} variant="secondary" size="sm" icon="home">
+          {t('admin.live.netTargets.free')}
+        </ButtonLink>
+      </span>
+    </section>
   );
 }

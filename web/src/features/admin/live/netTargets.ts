@@ -1,0 +1,227 @@
+import type { TFunction } from 'i18next';
+import { isApiError } from '@/api/client';
+import { paths } from '@/app/paths';
+import { liveProblem } from './format';
+import type {
+  LiveNetTarget,
+  LiveNetTargetCandidate,
+  LiveNetTargetWrite,
+  LiveSourceKind,
+} from './types';
+
+/** The anchor of «Ziele im Heimnetz» in «Quelle ändern» (`#heimnetz`, LA-02 and LA-04 link it). */
+export const TARGETS_ID = 'heimnetz';
+
+/** «Quelle ändern» with «Ziele im Heimnetz» open («Diese Ziele freigeben», 12 4.5). */
+export const targetsHref = (sourceId: number) => `${paths.adminLiveSource(sourceId)}#${TARGETS_ID}`;
+
+/** At most 16 fixed targets per source, a network of 16 addresses, a range of 16 ports (12 4.5). */
+export const MAX_TARGETS = 16;
+export const MAX_SPAN = 16;
+
+/**
+ * One fixed target of the form (LA-03 step 2a): a stored one of the source, kept by its id, or a
+ * new one from a resolution with the token that binds what the reader saw (T-5).
+ */
+export type NetTargetDraft =
+  | { key: string; kind: 'stored'; target: LiveNetTarget }
+  | {
+      key: string;
+      kind: 'new';
+      candidate: LiveNetTargetCandidate;
+      /** The hostname the reader typed, when the address came from one. */
+      hostname?: string;
+      confirmToken: string;
+    };
+
+/** The part of a target the pages show: address or network with its ports. */
+export interface TargetShape {
+  address: string;
+  prefixLength: number;
+  portFrom: number;
+  portTo: number;
+}
+
+export const draftsOfTargets = (targets: readonly LiveNetTarget[] = []): NetTargetDraft[] =>
+  targets.map((target) => ({ key: `stored:${target.id}`, kind: 'stored', target }));
+
+export const shapeOf = (draft: NetTargetDraft): TargetShape =>
+  draft.kind === 'stored' ? draft.target : draft.candidate;
+
+export const hostnameOf = (draft: NetTargetDraft): string | undefined =>
+  draft.kind === 'stored' ? draft.target.hostname : draft.hostname;
+
+const isV6 = (address: string) => address.includes(':');
+const fullLength = (address: string) => (isV6(address) ? 128 : 32);
+
+/** «192.168.1.20 · Port 9981», «192.168.1.16/28 · Ports 5000–5015», «[fd00::5] …» for IPv6. */
+export function targetText(t: TFunction, shape: TargetShape): string {
+  const address =
+    shape.prefixLength === fullLength(shape.address)
+      ? shape.address
+      : `${shape.address}/${shape.prefixLength}`;
+  const ports =
+    shape.portFrom === shape.portTo
+      ? t('admin.live.netTargets.port', { port: shape.portFrom })
+      : t('admin.live.netTargets.ports', { from: shape.portFrom, to: shape.portTo });
+  return [address, ports].join(t('format.separator'));
+}
+
+/** A network or a port range: it needs the second confirmation («16,1», RT-05). */
+export const isWide = (shape: TargetShape) =>
+  shape.prefixLength !== fullLength(shape.address) || shape.portFrom !== shape.portTo;
+
+function writeOfNew(draft: Extract<NetTargetDraft, { kind: 'new' }>): LiveNetTargetWrite {
+  const candidate = draft.candidate;
+  return {
+    address: candidate.address,
+    ...(candidate.prefixLength !== fullLength(candidate.address)
+      ? { prefixLength: candidate.prefixLength }
+      : {}),
+    portFrom: candidate.portFrom,
+    ...(candidate.portTo !== candidate.portFrom ? { portTo: candidate.portTo } : {}),
+    confirmToken: draft.confirmToken,
+    ...(candidate.wide ? { wideConfirm: `${candidate.addressCount},${candidate.portCount}` } : {}),
+  };
+}
+
+/**
+ * `localTargets` of `LiveSourceWrite`: the whole list when it changed (stored ones by their id,
+ * new ones with their token), undefined when it stayed as stored.
+ */
+export function writeOfTargets(
+  drafts: readonly NetTargetDraft[],
+  stored?: readonly LiveNetTarget[],
+): LiveNetTargetWrite[] | undefined {
+  const changed = stored
+    ? drafts.some((draft) => draft.kind === 'new') || drafts.length !== stored.length
+    : drafts.length > 0;
+  if (!changed) return undefined;
+  return drafts.map((draft) =>
+    draft.kind === 'stored' ? { id: draft.target.id } : writeOfNew(draft),
+  );
+}
+
+/** The stored targets the form no longer holds: they are revoked on «Speichern». */
+export const revokedTargets = (
+  drafts: readonly NetTargetDraft[],
+  stored: readonly LiveNetTarget[] = [],
+) =>
+  stored.filter(
+    (target) => !drafts.some((draft) => draft.kind === 'stored' && draft.target.id === target.id),
+  );
+
+export const hasNewTargets = (drafts: readonly NetTargetDraft[]) =>
+  drafts.some((draft) => draft.kind === 'new');
+
+/** UDP and RTP always listen in the home network (12 4.5, 4.10). */
+export function localScheme(address: string | undefined): 'udp' | 'rtp' | undefined {
+  const match = /^\s*(udp|rtp):\/\//i.exec(address ?? '');
+  if (!match?.[1]) return undefined;
+  return match[1].toLowerCase() === 'udp' ? 'udp' : 'rtp';
+}
+
+/** The host of an address or a site, without brackets; undefined when it is none. */
+export function hostOf(address: string | undefined): string | undefined {
+  if (!address) return undefined;
+  try {
+    const host = new URL(address.trim()).hostname.replace(/^\[|\]$/g, '');
+    return host === '' ? undefined : host.replace(/^@/, '');
+  } catch {
+    return undefined;
+  }
+}
+
+const ipv4 = (address: string): number | undefined => {
+  const parts = address.split('.');
+  if (parts.length !== 4) return undefined;
+  let value = 0;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return undefined;
+    value = value * 256 + Number(part);
+  }
+  return value;
+};
+
+/** `host` lies in the target's address or network (IPv4 by numbers, IPv6 only as itself). */
+function covers(shape: TargetShape, host: string): boolean {
+  if (shape.address === host) return true;
+  const base = ipv4(shape.address);
+  const value = ipv4(host);
+  if (base === undefined || value === undefined || shape.prefixLength > 32) return false;
+  const size = 2 ** (32 - shape.prefixLength);
+  return value >= base && value < base + size;
+}
+
+/** A multicast group (224.0.0.0/4, ff00::/8): a target of a stream over UDP or RTP. */
+export function isMulticast(address: string): boolean {
+  if (isV6(address)) return /^ff/i.test(address);
+  const first = Number(address.split('.')[0]);
+  return first >= 224 && first <= 239;
+}
+
+/**
+ * Whether the list of a source comes from the internet and not from one of its fixed targets:
+ * then the confirmation says that the provider of the list reaches the targets through its
+ * entries (12 4.5). A single stream has no list; an uploaded file has no provider who changes it.
+ */
+export function listFromInternet(
+  kind: LiveSourceKind,
+  listHost: string | undefined,
+  drafts: readonly NetTargetDraft[],
+): boolean {
+  if (kind !== 'm3u_url' && kind !== 'xtream') return false;
+  if (!listHost) return true;
+  return !drafts.some(
+    (draft) => hostnameOf(draft) === listHost || covers(shapeOf(draft), listHost),
+  );
+}
+
+/** The reasons a target can never be confirmed (`LiveNetTargetRefused.reason`); no enum. */
+const REFUSALS = new Set([
+  'loopback',
+  'unspecified',
+  'link_local',
+  'own_address',
+  'own_network',
+  'host_address',
+  'gateway',
+  'too_wide',
+  'public',
+]);
+
+export function refusalText(t: TFunction, reason: string): string {
+  return REFUSALS.has(reason)
+    ? t(`admin.live.netTargets.refused.${reason}` as 'admin.live.netTargets.refused.loopback')
+    : t('admin.live.netTargets.refused.unknown', { code: reason });
+}
+
+/** Field error codes of a target (422 `validation_failed`) the form says in its own words. */
+const FIELD_KEYS = {
+  unresolvable: 'admin.live.netTargets.errors.unresolvable',
+  too_wide: 'admin.live.netTargets.errors.tooWide',
+  too_many: 'admin.live.netTargets.errors.tooMany',
+  gateway: 'admin.live.netTargets.errors.gateway',
+  confirm_token: 'admin.live.netTargets.errors.confirmToken',
+  wide_confirm: 'admin.live.netTargets.errors.wideConfirm',
+} as const;
+
+const fieldKey = (code: string) =>
+  Object.prototype.hasOwnProperty.call(FIELD_KEYS, code)
+    ? FIELD_KEYS[code as keyof typeof FIELD_KEYS]
+    : undefined;
+
+/**
+ * The message of a failed resolution or of a save that the server refused for a target: a field
+ * error of a target in the words of step 2a, every other problem as the live pages say it.
+ */
+export function netTargetProblem(t: TFunction, error: unknown): string {
+  if (isApiError(error) && error.code === 'validation_failed') {
+    for (const fieldError of error.problem?.errors ?? []) {
+      const key = fieldKey(fieldError.code);
+      if (key) return t(key);
+      if (REFUSALS.has(fieldError.code)) return refusalText(t, fieldError.code);
+    }
+  }
+  return liveProblem(t, error);
+}

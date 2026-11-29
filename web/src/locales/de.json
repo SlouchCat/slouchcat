@@ -2535,7 +2535,8 @@
           "source_import_failed": "Import «{{source}}» fehlgeschlagen: {{reason}} Die bisherige Liste bleibt aktiv.",
           "source_access_check": "Quelle «{{source}}»: Zugang prüfen. {{reason}}",
           "source_host_mismatch": "Quelle «{{source}}» nennt Hosts ausserhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten.",
-          "other": "Live-TV meldet etwas seit {{time}}."
+          "other": "Live-TV meldet etwas seit {{time}}.",
+          "multicast_no_packets": "{{channel}} empfängt seit {{time}} keine Pakete über Multicast. Vermutlich fehlt das Netz für Multicast. Siehe Installationsanleitung."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2559,7 +2560,10 @@
           "ofMax": "{{count}} von {{max}}",
           "viewers": "Zuschauer",
           "transcodes_one": "{{number}} Umwandlung",
-          "transcodes_other": "{{number}} Umwandlungen"
+          "transcodes_other": "{{number}} Umwandlungen",
+          "targets": "Feste Ziele im Heimnetz",
+          "targetsNote_one": "bei {{number}} Quelle",
+          "targetsNote_other": "bei {{number}} Quellen"
         },
         "state": {
           "ready": "Bereit",
@@ -2651,8 +2655,12 @@
           "origins": "Weitere Ursprünge",
           "hostMismatch": "Die Liste nennt Hosts ausserhalb der Ursprünge; dorthin gehen keine Zugangsdaten und Kopfzeilen.",
           "runs": "Letzte Importe",
-          "noRuns": "Noch kein Import."
-        }
+          "noRuns": "Noch kein Import.",
+          "targets": "Feste Ziele im Heimnetz",
+          "interface": "Schnittstelle"
+        },
+        "targets_one": "{{number}} festes Ziel im Heimnetz",
+        "targets_other": "{{number}} feste Ziele im Heimnetz"
       },
       "test": {
         "failed": "Test fehlgeschlagen",
@@ -2671,7 +2679,9 @@
         "response": "Antwortzeit",
         "firstFrame": "Erstes Bild nach",
         "seconds": "{{value}} s",
-        "noAudio": "Kein Ton erkannt"
+        "noAudio": "Kein Ton erkannt",
+        "localHint": "Die Adresse liegt im Heimnetz ({{address}}). Bestätige sie als festes Ziel dieser Quelle.",
+        "notConnected": "Slouchcat hat dabei keine Verbindung aufgebaut."
       },
       "form": {
         "newTitle": "Quelle hinzufügen",
@@ -2705,7 +2715,7 @@
             "m3u_url": "Der Anbieter gibt dir eine Adresse zu einer Senderliste.",
             "m3u_file": "Du hast eine Datei mit Sendern.",
             "xtream": "Der Anbieter gibt dir Server, Benutzername und Passwort. Übernommen wird nur Live-TV, keine Filme und Serien.",
-            "single": "Eine Adresse für einen Sender: HTTP(S) mit MPEG-TS oder HLS."
+            "single": "Eine Adresse für einen Sender: HTTP(S) mit MPEG-TS oder HLS; im Heimnetz auch UDP, RTP und Multicast, zum Beispiel udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2833,7 +2843,8 @@
           "missing": "Verschwunden",
           "duplicate": "Mögliche Duplikate",
           "faulty": "Fehlerhafte Einträge",
-          "unchanged": "Unverändert"
+          "unchanged": "Unverändert",
+          "blockedLocal": "Ziel im Heimnetz nicht freigegeben"
         },
         "keptAlways": "Erhalten bleiben immer: eigene Namen, eigene Logos, Gruppen, Kanalnummern, Favoriten der Zuschauer und Zuordnungen.",
         "missingNote": "Verschwundene Sender sind für Zuschauer ausgeblendet; ihre Angaben bleiben gespeichert.",
@@ -2883,7 +2894,10 @@
         "deleteTitle": "Sender «{{name}}» löschen?",
         "deleteBody_one": "{{count}} Profil hat ihn als Favoriten; der Favorit geht verloren.",
         "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
-        "deleted": "«{{name}}» ist gelöscht."
+        "deleted": "«{{name}}» ist gelöscht.",
+        "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocalBody": "Slouchcat hat sie nicht aufgerufen und verbindet sie nie, bis du ihr Ziel für diese Quelle freigibst."
       },
       "channels": {
         "title": "Sender",
@@ -3185,8 +3199,129 @@
           "single_stream": "Ein-Strom-Betrieb",
           "access_check": "Zugang prüfen",
           "import_done": "Import fertig",
-          "import_failed": "Import fehlgeschlagen"
-        }
+          "import_failed": "Import fehlgeschlagen",
+          "net_target_confirmed": "festes Ziel bestätigt",
+          "net_target_revoked": "festes Ziel entzogen"
+        },
+        "target": "{{host}} · Port {{port}}",
+        "by": "von {{account}}"
+      },
+      "netTargets": {
+        "step": "2a · Feste Ziele im Heimnetz",
+        "panel": "Ziele im Heimnetz",
+        "intro": "Es gibt keinen Schalter für das ganze Heimnetz. Trage die Ziele dieser Quelle einzeln ein, je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
+        "none": "Keine Ziele im Heimnetz.",
+        "label": "Feste Ziele im Heimnetz",
+        "fromHostname": "aus {{hostname}}",
+        "wide": "Netz oder Bereich",
+        "unsaved": "neu, noch nicht gespeichert",
+        "confirmed": "bestätigt",
+        "changed": "Adresse geändert",
+        "confirmAgain": "Neue Adresse bestätigen",
+        "confirmAgainLabel": "Neue Adresse für {{target}} bestätigen",
+        "revoke": "Entziehen",
+        "revokeLabel": "Ziel {{target}} entziehen",
+        "remove": "Entfernen",
+        "removeLabel": "Ziel {{target}} entfernen",
+        "add": "Ziel hinzufügen",
+        "target": "Ziel (Adresse oder Hostname)",
+        "targetHelp": "Eine Adresse wie 192.168.1.20, eine Multicast-Gruppe wie 239.10.0.1 oder ein Hostname.",
+        "network": "Netz",
+        "networkHelp": "Höchstens 16 Adressen: /28 bei IPv4, /124 bei IPv6, zum Beispiel 192.168.1.16/28. Nie mit einem Gateway.",
+        "portLabel": "Port",
+        "portHelp": "Ein Port; bei UDP, RTP und Multicast der Port, an dem Slouchcat lauscht.",
+        "portRange": "Port oder Bereich",
+        "portRangeHelp": "Höchstens 16 Ports, zum Beispiel 5000-5015.",
+        "check": "Prüfen",
+        "toWide": "Netz statt Adresse …",
+        "toSingle": "Einzelne Adresse statt Netz",
+        "max_one": "Höchstens {{count}} Ziel je Quelle.",
+        "max_other": "Höchstens {{count}} Ziele je Quelle.",
+        "problem": {
+          "hostMissing": "Trage eine Adresse oder einen Hostnamen ein.",
+          "networkNeedsWide": "Hier steht eine einzelne Adresse. Ein Netz gibst du über «Netz statt Adresse …» frei.",
+          "rangeNeedsWide": "Hier steht ein einzelner Port. Einen Bereich gibst du über «Netz statt Adresse …» frei.",
+          "portInvalid": "Trage einen Port von 1 bis 65535 ein.",
+          "tooManyPorts": "Höchstens 16 Ports in einem Bereich."
+        },
+        "resolved": "Geprüft: {{host}}. Slouchcat hat dabei keine Verbindung aufgebaut.",
+        "resolvedHostname": "{{host}} aufgelöst. Gespeichert werden die Adressen, nicht der Name; ändert sich die Auflösung, fragt die Seite neu.",
+        "candidates": "Freigebbare Adressen",
+        "refusedLabel": "Nicht freigebbare Adressen",
+        "refusedChip": "nie freigebbar",
+        "nothing": "Keine dieser Adressen lässt sich freigeben.",
+        "wideLabel": "Zweite Bestätigung",
+        "wideConfirm": "Ich gebe {{addresses}} und {{ports}} frei. Damit darf die Senderliste dieser Quelle jedes Gerät in diesem Bereich auf diesen Ports ansprechen, auch ohne dass du es merkst.",
+        "addresses_one": "{{count}} Adresse",
+        "addresses_other": "{{count}} Adressen",
+        "portCount_one": "{{count}} Port",
+        "portCount_other": "{{count}} Ports",
+        "take_one": "Als Ziel übernehmen",
+        "take_other": "{{count}} Adressen als Ziele übernehmen",
+        "takeNew_one": "Neue Adresse übernehmen",
+        "takeNew_other": "{{count}} neue Adressen übernehmen",
+        "confirmLabel": "Bestätigung",
+        "v3": "Mit dieser Freigabe darf Slouchcat für diese Quelle genau diese Ziele in deinem Heimnetz aufrufen. Gib nur Geräte frei, die du kennst. Andere Quellen und andere Teile von Slouchcat bleiben vom Heimnetz getrennt.",
+        "v3Udp": "Eine UDP- oder Multicast-Quelle vertraut jedem Gerät in diesem Netz. Ein Gerät im Heimnetz kann Bild und Ton dieses Senders fälschen; das sehen auch Profile mit Altersgrenze, und es wird aufgenommen. Empfohlen ist ein eigenes Netz (VLAN) für Multicast.",
+        "v3Provider": "Der Anbieter dieser Liste kann die freigegebenen Ziele über die Einträge der Liste ansprechen, ohne dass du etwas tust.",
+        "unconfirmed": "Bestätige die neuen Ziele. Ohne Bestätigung speichert Slouchcat sie nicht.",
+        "never": "Nie freigebbar: Loopback, 0.0.0.0/8, Link-Local (darin die Metadaten-Adressen), die eigenen Adressen des Containers und die Netze seiner Schnittstellen, im Netzmodus «host» die Adressen des Hosts, und ein Netz mit einem Gateway. Jede Freigabe und jeder Entzug steht im Protokoll der Verwaltung.",
+        "interface": "Schnittstelle für UDP, RTP und Multicast",
+        "interfaceNone": "keine gewählt",
+        "noMulticast": "ohne Multicast",
+        "interfaceGone": "{{name}} (nicht mehr vorhanden)",
+        "interfaceHelp": "Slouchcat lauscht nur an der Adresse dieser Schnittstelle, nie an allen, und sendet dort nichts.",
+        "multicastMissing": "Vermutlich fehlt das Netz für Multicast. Siehe Installationsanleitung.",
+        "hostMode": "Netzmodus «host»",
+        "hostModeBody": "Slouchcat teilt das Netz des Hosts. Das Loopback und die Adressen des Hosts sind für den Server offen; als feste Ziele lassen sie sich nie freigeben.",
+        "mode": {
+          "bridge": "Netzmodus Bridge",
+          "host": "Netzmodus «host»",
+          "own": "eigenes Netz des Containers"
+        },
+        "port": "Port {{port}}",
+        "ports": "Ports {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: nie freigebbar.",
+          "unspecified": "Unbestimmte Adresse (0.0.0.0 oder ::): nie freigebbar.",
+          "link_local": "Link-Local, darin die Metadaten-Adressen: nie freigebbar.",
+          "own_address": "Eigene Adresse von Slouchcat: nie freigebbar.",
+          "own_network": "Netz einer eigenen Schnittstelle als Ganzes: nie freigebbar.",
+          "host_address": "Adresse des Hosts im Netzmodus «host»: nie freigebbar.",
+          "gateway": "Das Netz enthält ein Gateway: nie freigebbar. Gib einzelne Adressen frei.",
+          "too_wide": "Zu gross: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports.",
+          "public": "Öffentliche Adresse: Sie braucht keine Freigabe.",
+          "unknown": "Nicht freigebbar ({{code}})."
+        },
+        "errors": {
+          "unresolvable": "Der Hostname lässt sich nicht auflösen.",
+          "tooWide": "Zu gross: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports.",
+          "tooMany": "Höchstens 16 Ziele je Quelle.",
+          "gateway": "Das Netz enthält ein Gateway. Gib einzelne Adressen frei.",
+          "confirmToken": "Die Bestätigung ist abgelaufen oder passt nicht mehr zur Auflösung. Prüfe das Ziel noch einmal.",
+          "wideConfirm": "Die zweite Bestätigung für das Netz oder den Bereich fehlt."
+        },
+        "toStep": "Zurück zu Schritt 2: Ziel bestätigen",
+        "open": "Ziele im Heimnetz öffnen",
+        "free": "Diese Ziele freigeben",
+        "summary_one": "{{count}} bestätigt",
+        "summary_other": "{{count}} bestätigt",
+        "summaryNone": "keine",
+        "summaryInterface": "Schnittstelle {{name}}",
+        "revokeTitle_one": "Festes Ziel entziehen?",
+        "revokeTitle_other": "{{count}} feste Ziele entziehen?",
+        "revokeBody_one": "Slouchcat darf {{targets}} für diese Quelle nicht mehr aufrufen.",
+        "revokeBody_other": "Slouchcat darf diese {{count}} Ziele für diese Quelle nicht mehr aufrufen: {{targets}}.",
+        "revokeRunning_one": "Gerade läuft {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innert 5 Sekunden.",
+        "revokeRunning_other": "Gerade laufen {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innert 5 Sekunden.",
+        "revokeIdle": "Gerade läuft nichts über diese Quelle.",
+        "revokeAction": "Entziehen",
+        "outsideTitle": "Ziele im Heimnetz ausserhalb der Freigabe",
+        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe. Slouchcat verbindet ihn nie.",
+        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Slouchcat verbindet sie nie.",
+        "outsideLabel": "Netze und Ports ausserhalb der Freigabe",
+        "outsideEntries_one": "{{number}} Sender",
+        "outsideEntries_other": "{{number}} Sender"
       }
     },
     "editor": {

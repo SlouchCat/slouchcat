@@ -58,6 +58,8 @@ const EVENT_KINDS = [
   'access_check',
   'import_done',
   'import_failed',
+  'net_target_confirmed',
+  'net_target_revoked',
 ] as const;
 
 /** LA-13, monitoring and diagnosis, basic part (concept 28, 15 section 3.13, stage 1a). */

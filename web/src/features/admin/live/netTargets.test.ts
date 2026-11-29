@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+  draftsOfTargets,
+  hostOf,
+  isMulticast,
+  listFromInternet,
+  localScheme,
+  revokedTargets,
+  writeOfTargets,
+  type NetTargetDraft,
+} from './netTargets';
+import type { LiveNetTarget } from './types';
+
+const nas: LiveNetTarget = {
+  id: 7,
+  address: '192.168.1.20',
+  prefixLength: 32,
+  portFrom: 9981,
+  portTo: 9981,
+  wide: false,
+  hostname: 'nas.example.invalid',
+  confirmedAt: 1,
+};
+
+const group: NetTargetDraft = {
+  key: 'new:239.10.0.0/28',
+  kind: 'new',
+  candidate: {
+    address: '239.10.0.0',
+    prefixLength: 28,
+    portFrom: 5000,
+    portTo: 5000,
+    wide: true,
+    addressCount: 16,
+    portCount: 1,
+  },
+  confirmToken: 'token-1',
+};
+
+describe('writeOfTargets (LA-03 step 2a)', () => {
+  it('sends nothing while the stored targets stay', () => {
+    expect(writeOfTargets(draftsOfTargets([nas]), [nas])).toBeUndefined();
+    expect(writeOfTargets([], undefined)).toBeUndefined();
+  });
+
+  it('keeps stored targets by id and sends a new network with its second confirmation', () => {
+    expect(writeOfTargets([...draftsOfTargets([nas]), group], [nas])).toEqual([
+      { id: 7 },
+      {
+        address: '239.10.0.0',
+        prefixLength: 28,
+        portFrom: 5000,
+        confirmToken: 'token-1',
+        wideConfirm: '16,1',
+      },
+    ]);
+  });
+
+  it('sends an empty list when every stored target is revoked', () => {
+    expect(writeOfTargets([], [nas])).toEqual([]);
+    expect(revokedTargets([], [nas])).toEqual([nas]);
+    expect(revokedTargets(draftsOfTargets([nas]), [nas])).toEqual([]);
+  });
+
+  it('sends one address and one port without prefix, range or second confirmation', () => {
+    const single: NetTargetDraft = {
+      key: 'new:1',
+      kind: 'new',
+      candidate: {
+        address: 'fd00::20',
+        prefixLength: 128,
+        portFrom: 8001,
+        portTo: 8001,
+        wide: false,
+        addressCount: 1,
+        portCount: 1,
+      },
+      confirmToken: 'token-2',
+    };
+    expect(writeOfTargets([single])).toEqual([
+      { address: 'fd00::20', portFrom: 8001, confirmToken: 'token-2' },
+    ]);
+  });
+});
+
+describe('the sentences of the confirmation', () => {
+  it('knows UDP and RTP as streams in the home network', () => {
+    expect(localScheme('udp://@239.10.0.1:5000')).toBe('udp');
+    expect(localScheme(' RTP://239.10.0.1:5004')).toBe('rtp');
+    expect(localScheme('https://iptv.example.invalid/a.m3u')).toBeUndefined();
+    expect(hostOf('udp://@239.10.0.1:5000')).toBe('239.10.0.1');
+    expect(hostOf('http://[fd00::20]:8001/list')).toBe('fd00::20');
+    expect(isMulticast('239.10.0.1')).toBe(true);
+    expect(isMulticast('ff15::1')).toBe(true);
+    expect(isMulticast('192.168.1.20')).toBe(false);
+  });
+
+  it('says the provider reaches the targets for a list from the internet only', () => {
+    const targets = draftsOfTargets([nas]);
+    expect(listFromInternet('m3u_url', 'iptv.example.invalid', targets)).toBe(true);
+    expect(listFromInternet('m3u_url', 'nas.example.invalid', targets)).toBe(false);
+    expect(listFromInternet('m3u_url', '192.168.1.20', targets)).toBe(false);
+    expect(listFromInternet('xtream', undefined, targets)).toBe(true);
+    expect(listFromInternet('single', 'iptv.example.invalid', targets)).toBe(false);
+    expect(listFromInternet('m3u_file', undefined, targets)).toBe(false);
+    // A list in a confirmed network comes from a target too.
+    expect(listFromInternet('m3u_url', '239.10.0.9', [group])).toBe(false);
+  });
+});

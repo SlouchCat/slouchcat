@@ -241,7 +241,9 @@
       "import": {
         "heading": "Import „{{name}}“ · {{time}}",
         "deleteTitle": "Sender „{{name}}“ löschen?",
-        "deleted": "„{{name}}“ ist gelöscht."
+        "deleted": "„{{name}}“ ist gelöscht.",
+        "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe.",
+        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz außerhalb der Freigabe."
       },
       "channels": {
         "enabled": "„{{name}}“ ist wieder für Zuschauer sichtbar.",
@@ -267,6 +269,28 @@
           },
           "noRoundRobin": "Eine Liste mit 10.000 Sendern wird nicht reihum geprüft."
         }
+      },
+      "netTargets": {
+        "problem": {
+          "networkNeedsWide": "Hier steht eine einzelne Adresse. Ein Netz gibst du über „Netz statt Adresse …“ frei.",
+          "rangeNeedsWide": "Hier steht ein einzelner Port. Einen Bereich gibst du über „Netz statt Adresse …“ frei."
+        },
+        "never": "Nie freigebbar: Loopback, 0.0.0.0/8, Link-Local (darin die Metadaten-Adressen), die eigenen Adressen des Containers und die Netze seiner Schnittstellen, im Netzmodus „host“ die Adressen des Hosts, und ein Netz mit einem Gateway. Jede Freigabe und jeder Entzug steht im Protokoll der Verwaltung.",
+        "hostMode": "Netzmodus „host“",
+        "mode": {
+          "host": "Netzmodus „host“"
+        },
+        "refused": {
+          "host_address": "Adresse des Hosts im Netzmodus „host“: nie freigebbar.",
+          "too_wide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports."
+        },
+        "errors": {
+          "tooWide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports."
+        },
+        "outsideTitle": "Ziele im Heimnetz außerhalb der Freigabe",
+        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe. Slouchcat verbindet ihn nie.",
+        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz außerhalb der Freigabe. Slouchcat verbindet sie nie.",
+        "outsideLabel": "Netze und Ports außerhalb der Freigabe"
       }
     },
     "editor": {

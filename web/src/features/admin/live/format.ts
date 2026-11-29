@@ -196,6 +196,7 @@ const ATTENTION_KINDS = new Set([
   'source_import_failed',
   'source_access_check',
   'source_host_mismatch',
+  'multicast_no_packets',
 ]);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
@@ -230,9 +231,15 @@ const EVENT_KINDS = new Set([
   'access_check',
   'import_done',
   'import_failed',
+  'net_target_confirmed',
+  'net_target_revoked',
 ]);
 
-/** One line of the log: what happened, with the channel or source, a reason and the host. */
+/**
+ * One line of the log: what happened, with the channel or source, a reason and the host; a fixed
+ * target in the home network with its port and the administrator who confirmed or revoked it
+ * (12 9.6, SM-41; never a secret).
+ */
 export function eventText(t: TFunction, event: LiveEvent): string {
   const what = EVENT_KINDS.has(event.kind)
     ? t(`admin.live.events.kind.${event.kind}` as 'admin.live.events.kind.reconnect')
@@ -241,7 +248,10 @@ export function eventText(t: TFunction, event: LiveEvent): string {
     event.channelName ?? event.sourceName,
     what,
     event.code ? codeText(t, event.code) : undefined,
-    event.host,
+    event.host !== undefined && event.port !== undefined
+      ? t('admin.live.events.target', { host: event.host, port: event.port })
+      : event.host,
+    event.accountEmail ? t('admin.live.events.by', { account: event.accountEmail }) : undefined,
   ]
     .filter(Boolean)
     .join(t('format.separator'));

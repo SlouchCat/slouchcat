@@ -1,6 +1,6 @@
 import type { components } from '@slouchcat/api-client';
 
-// The schemas of live TV in the administration (contract 1.46.0), named once for the pages.
+// The schemas of live TV in the administration (contract 1.47.0), named once for the pages.
 type Schemas = components['schemas'];
 
 export type LiveOverview = Schemas['LiveOverview'];
@@ -36,6 +36,17 @@ export type LiveChannelUpdate = Schemas['LiveChannelUpdate'];
 export type LiveStreamTest = Schemas['LiveStreamTest'];
 export type LiveCategory = Schemas['LiveCategory'];
 export type DashboardLive = Schemas['DashboardLive'];
+// Fixed targets in the home network (stage H, contract 1.47.0).
+export type LiveNetTarget = Schemas['LiveNetTarget'];
+export type LiveNetTargetWrite = Schemas['LiveNetTargetWrite'];
+export type LiveNetTargetResolveRequest = Schemas['LiveNetTargetResolveRequest'];
+export type LiveNetTargetResolution = Schemas['LiveNetTargetResolution'];
+export type LiveNetTargetCandidate = Schemas['LiveNetTargetCandidate'];
+export type LiveNetTargetRefused = Schemas['LiveNetTargetRefused'];
+export type LiveLocalNotAllowed = Schemas['LiveLocalNotAllowed'];
+export type LiveLocalHint = Schemas['LiveLocalHint'];
+export type LiveNetwork = Schemas['LiveNetwork'];
+export type LiveNetInterface = Schemas['LiveNetInterface'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Notice, Skeleton, Text } from '@/ui';
@@ -21,7 +21,8 @@ import {
   liveAdminKeys,
   liveImportItemsQuery,
 } from './queries';
-import type { LiveImport, LiveImportItem, LiveImportItemKind } from './types';
+import { LocalNotAllowedRows } from './LocalNotAllowed';
+import type { LiveImport, LiveImportItem, LiveImportItemKind, LiveLocalNotAllowed } from './types';
 import styles from './Live.module.css';
 
 /** The groups of an import in the order of the concept (15 section 3.4); «zurückgehalten» is 1b. */
@@ -53,11 +54,17 @@ export function ImportView({
   run,
   excluded,
   onExcludedChange,
+  localNotAllowed,
+  freeTargets,
 }: {
   run: LiveImport;
   /** A preview: the new entries the reader does not take over. */
   excluded?: Excluded;
   onExcludedChange?: (next: Excluded) => void;
+  /** The entries outside the fixed targets per network and port (stage H, source's last import). */
+  localNotAllowed?: readonly LiveLocalNotAllowed[];
+  /** «Diese Ziele freigeben»: the way to step 2a of the source. */
+  freeTargets?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
@@ -184,6 +191,7 @@ export function ImportView({
   ];
 
   const total = items.data?.total ?? 0;
+  const blocked = run.counts.blockedLocal ?? 0;
   return (
     <div className={styles.stack}>
       <StatusRegion message={message} />
@@ -197,12 +205,35 @@ export function ImportView({
             tone: kind === 'faulty' && count(kind) > 0 ? ('warning' as const) : undefined,
           })),
           {
+            key: 'blockedLocal',
+            label: t('admin.live.import.group.blockedLocal'),
+            value: number.format(blocked),
+            tone: blocked > 0 ? ('warning' as const) : undefined,
+          },
+          {
             key: 'unchanged',
             label: t('admin.live.import.group.unchanged'),
             value: number.format(run.counts.unchanged ?? 0),
           },
         ]}
       />
+      {blocked > 0 && (
+        <Notice
+          tone="warning"
+          live={false}
+          title={t('admin.live.import.blockedLocal', {
+            count: blocked,
+            number: number.format(blocked),
+          })}
+          actions={freeTargets}
+        >
+          {localNotAllowed && localNotAllowed.length > 0 ? (
+            <LocalNotAllowedRows rows={localNotAllowed} />
+          ) : (
+            t('admin.live.import.blockedLocalBody')
+          )}
+        </Notice>
+      )}
       <Text tone="secondary">{t('admin.live.import.keptAlways')}</Text>
       {group === 'missing' && <Text tone="secondary">{t('admin.live.import.missingNote')}</Text>}
       <ToggleToolbar

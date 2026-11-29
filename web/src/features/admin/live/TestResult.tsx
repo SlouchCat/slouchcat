@@ -24,6 +24,21 @@ export function SourceTestResult({
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
   const count = (value: number | undefined) => (value === undefined ? '–' : number.format(value));
+  if (result.result === 'error' && result.localHint) {
+    // Only an address the reader typed himself is named (O-10); nothing connected to it.
+    const hint = result.localHint;
+    return (
+      <Notice
+        tone="warning"
+        title={t('admin.live.test.localHint', {
+          address: [hint.hostname, hint.address].filter(Boolean).join(t('format.listSeparator')),
+        })}
+        actions={actions}
+      >
+        {t('admin.live.test.notConnected')}
+      </Notice>
+    );
+  }
   if (result.result === 'error') {
     const code = result.error;
     return (
@@ -35,6 +50,7 @@ export function SourceTestResult({
             : undefined,
           code === 'drm' ? t('admin.live.responsibility.v5') : undefined,
           code === 'hls_manifest_not_list' ? t('admin.live.test.manifest') : undefined,
+          code === 'local_not_allowed' ? t('admin.live.test.notConnected') : undefined,
         ]
           .filter(Boolean)
           .join(' ')}

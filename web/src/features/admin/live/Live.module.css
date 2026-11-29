@@ -228,7 +228,8 @@
   font-weight: var(--sc-font-weight-semibold);
 }
 
-.stepTitle:focus-visible {
+.stepTitle:focus-visible,
+.focusTitle:focus-visible {
   outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
   outline-offset: var(--sc-focus-ring-offset);
 }
@@ -256,6 +257,44 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--sc-space-3);
+}
+
+/*
+ * Fixed targets in the home network (LA-03 step 2a): one row per target with its badges and
+ * actions; the adder and what a resolution found stand framed below the list.
+ */
+.target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2) var(--sc-space-3);
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+}
+
+.target > :first-child {
+  flex: 1 1 14rem;
+}
+
+.adder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+}
+
+.anchor {
+  scroll-margin-block-start: var(--sc-space-6);
+}
+
+.resolution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
 }
 
 /* Receivers (LA-12): one card per channel in a grid, ←/→ and ↑/↓ between their buttons. */
