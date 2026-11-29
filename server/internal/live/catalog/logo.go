@@ -85,7 +85,8 @@ func (s *Service) handleLogos(ctx context.Context, _ *jobs.Job) error {
 				return err
 			}
 			raw := s.logoAddress(ctx, r)
-			state, hash := "failed", ""
+			var img image.Image
+			state := "failed"
 			if raw != "" {
 				if u, err := url.Parse(raw); err == nil {
 					if wait := logoPace - time.Since(last[u.Host]); wait > 0 {
@@ -93,21 +94,44 @@ func (s *Service) handleLogos(ctx context.Context, _ *jobs.Job) error {
 					}
 					last[u.Host] = time.Now()
 				}
-				if h, err := s.fetchLogo(ctx, r.ID, raw); err == nil {
-					state, hash = "ok", h
-				} else {
+				var err error
+				if img, err = s.fetchLogo(ctx, raw); err != nil {
 					s.log.Info("live logo not stored", "channel", r.ID, "code", fetchCode(err))
 				}
 			} else if r.LogoMode == "source" {
 				state = "none"
 			}
-			if err := wq.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{ID: r.ID, LogoState: state, LogoHash: nullString(hash),
-				Now: sql.NullInt64{Int64: s.nowMs(), Valid: true}}); err != nil {
-				return fmt.Errorf("store live logo state: %w", err)
+			if err := s.setQueuedLogo(ctx, wq, r, img, state); err != nil {
+				return err
 			}
 			done++
 		}
 	}
+}
+
+// setQueuedLogo stores the fetched image of a queued logo (img nil: the state alone) unless the
+// administrator uploaded an own logo meanwhile: logoMu orders it with UploadLogo, so an upload
+// is never replaced by a fetch that began before it.
+func (s *Service) setQueuedLogo(ctx context.Context, wq *liveq.Queries, r liveq.ListQueuedLiveLogosRow, img image.Image, state string) error {
+	s.logoMu.Lock()
+	defer s.logoMu.Unlock()
+	if cur, err := s.read.GetLiveChannel(ctx, r.ID); err == nil && cur.LogoMode == "upload" && r.LogoMode != "upload" {
+		return nil
+	}
+	hash := ""
+	if img != nil {
+		h, err := s.storeLogo(r.ID, img)
+		if err != nil {
+			s.log.Info("live logo not stored", "channel", r.ID, "code", fetchCode(err))
+		} else {
+			state, hash = "ok", h
+		}
+	}
+	if err := wq.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{ID: r.ID, LogoState: state, LogoHash: nullString(hash),
+		Now: sql.NullInt64{Int64: s.nowMs(), Valid: true}}); err != nil {
+		return fmt.Errorf("store live logo state: %w", err)
+	}
+	return nil
 }
 
 // logoAddress is the own address of the administrator or the logo of the first source entry.
@@ -127,34 +151,30 @@ func (s *Service) logoAddress(ctx context.Context, r liveq.ListQueuedLiveLogosRo
 	return v
 }
 
-// fetchLogo loads, checks and stores one logo and returns its hash.
-func (s *Service) fetchLogo(ctx context.Context, channelID int64, raw string) (string, error) {
+// fetchLogo loads and checks one logo and returns the decoded image.
+func (s *Service) fetchLogo(ctx context.Context, raw string) (image.Image, error) {
 	pu, fault := parseStreamURL(raw)
 	if fault != "" {
-		return "", &FetchError{Code: codeUnsupportedScheme}
+		return nil, &FetchError{Code: codeUnsupportedScheme}
 	}
 	if s.local(pu.u.Hostname()) {
-		return "", &FetchError{Code: codeLocalNotAllowed}
+		return nil, &FetchError{Code: codeLocalNotAllowed}
 	}
 	ctx, cancel := context.WithTimeout(ctx, logoTimeout)
 	defer cancel()
 	resp, err := s.fetch.Get(ctx, Request{URL: pu.u.String(), Accept: acceptImage, MaxBytes: maxLogoBytes})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if resp.Body == nil {
-		return "", &FetchError{Code: codeInvalidResponse}
+		return nil, &FetchError{Code: codeInvalidResponse}
 	}
 	data, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	img, err := decodeLogo(data)
-	if err != nil {
-		return "", err
-	}
-	return s.storeLogo(channelID, img)
+	return decodeLogo(data)
 }
 
 // decodeLogo checks the header first (size, format), then decodes the whole image in Go.

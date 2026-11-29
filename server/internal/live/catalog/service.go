@@ -133,6 +133,9 @@ type Service struct {
 	imports   map[int64]context.CancelCauseFunc
 	testScope int64
 
+	// logoMu keeps an uploaded logo and the logo job of the same channel apart (logo_upload.go).
+	logoMu sync.Mutex
+
 	// lastApply is the duration of the last write transaction of an import (AK-L-049, -324).
 	lastApply time.Duration
 	// applyFault is a seam for tests: called before every write of an import; an error aborts the
