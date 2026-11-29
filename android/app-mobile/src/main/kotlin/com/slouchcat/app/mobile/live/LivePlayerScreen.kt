@@ -471,6 +471,7 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
             LiveError.Gone -> stringResource(if (channel == null) R.string.live_errors_gone else R.string.live_errors_unavailable)
             LiveError.RightRevoked -> stringResource(R.string.live_errors_rightRevoked)
             LiveError.NotPlayable -> stringResource(R.string.live_errors_notPlayable)
+            LiveError.TranscodeOff -> stringResource(R.string.live_errors_transcodeOff)
             LiveError.Network -> stringResource(R.string.app_state_offline)
             LiveError.Failed -> stringResource(R.string.live_errors_failed)
         }
@@ -514,7 +515,7 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
                     retry(ButtonKind.Ghost)
                 }
                 error == LiveError.Busy || error == LiveError.Network -> retry(ButtonKind.Secondary)
-                error == LiveError.Gone || error == LiveError.NotPlayable -> otherChannel(ButtonKind.Secondary)
+                error == LiveError.Gone || error == LiveError.NotPlayable || error == LiveError.TranscodeOff -> otherChannel(ButtonKind.Secondary)
                 error == LiveError.StreamLimit || error == LiveError.WatchLimit ->
                     SlouchcatButton(stringResource(R.string.live_errors_back), onClick = events::onBack, kind = ButtonKind.Secondary, small = true)
                 error == LiveError.RightRevoked ->

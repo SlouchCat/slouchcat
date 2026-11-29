@@ -186,12 +186,18 @@ class LivePlayerScreenTest {
             LiveError.Busy to R.string.live_errors_retry,
             LiveError.Gone to R.string.live_errors_otherChannel,
             LiveError.NotPlayable to R.string.live_errors_otherChannel,
+            // «Umwandlung nicht verfügbar» (`14` 4.12): only «Anderer Sender».
+            LiveError.TranscodeOff to R.string.live_errors_otherChannel,
             LiveError.StreamLimit to R.string.live_errors_back,
             LiveError.RightRevoked to R.string.live_errors_toStart,
         )) {
             state = playing.copy(picture = false, error = error)
             remote.settle()
             remote.assertFocused(s(first))
+            if (error == LiveError.TranscodeOff) {
+                compose.onNodeWithText(s(R.string.live_errors_transcodeOff)).assertIsDisplayed()
+                compose.onNodeWithText(s(R.string.live_errors_retry)).assertDoesNotExist()
+            }
         }
         remote.ok()
         assertEquals("home", events.calls.last())

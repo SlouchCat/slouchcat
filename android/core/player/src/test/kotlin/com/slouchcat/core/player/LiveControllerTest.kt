@@ -1,6 +1,7 @@
 package com.slouchcat.core.player
 
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSessionState
 import com.slouchcat.core.api.generated.models.LiveStartError
@@ -97,6 +98,68 @@ class LiveControllerTest {
         assertEquals(LiveError.SourceRefused, live.state.value.error)
         assertEquals(LiveError.Unreachable, LiveController.startError(LiveStartError(LiveStartError.Code.LIVE_START_TIMEOUT)))
         assertEquals(LiveError.Busy, LiveController.startError(LiveStartError(LiveStartError.Code.LIVE_CAPACITY)))
+    }
+
+    @Test
+    fun aRefusedTranscodeWithoutContainmentIsTranscodeOff() = runTest {
+        // The answer of the start already knows the decision: «Umwandlung nicht verfügbar», not «ausgelastet».
+        val refused = LiveDecision(path = LiveDecision.Path.VIDEO_TRANSCODE, reason = LiveController.CONTAINMENT_UNAVAILABLE)
+        val server = FakeLiveServer()
+        server.createAnswer = { channel ->
+            ApiResult.Ok(
+                FakeLiveServer.session("s-1", 1, channel, LiveSessionState.START_FAILED)
+                    .copy(decision = refused, startError = LiveStartError(LiveStartError.Code.TRANSCODE_BUSY)),
+            )
+        }
+        val live = controller(server, FakeEngine { testScheduler.currentTime })
+        live.start(channels[0], channels)
+        runCurrent()
+        assertEquals(LiveError.TranscodeOff, live.state.value.error)
+        // The heartbeat carries no decision: the one of the last answer names the cause.
+        val starting = FakeLiveServer().apply { tuneState = LiveSessionState.STARTING }
+        starting.createAnswer = { channel -> ApiResult.Ok(FakeLiveServer.session("s-2", 1, channel, LiveSessionState.STARTING).copy(decision = refused)) }
+        starting.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.START_FAILED, expiresInSeconds = 60, startError = LiveStartError(LiveStartError.Code.TRANSCODE_BUSY))) }
+        val later = controller(starting, FakeEngine { testScheduler.currentTime })
+        later.start(channels[0], channels)
+        advanceTimeBy(LiveRules.STARTING_POLL_MS + 1)
+        assertEquals(LiveError.TranscodeOff, later.state.value.error)
+        // A busy transcode with another reason stays «ausgelastet».
+        assertEquals(LiveError.Busy, LiveController.startError(LiveStartError(LiveStartError.Code.TRANSCODE_BUSY), LiveDecision(path = LiveDecision.Path.VIDEO_TRANSCODE)))
+        assertEquals(LiveError.Busy, LiveController.startError(LiveStartError(LiveStartError.Code.TRANSCODE_BUSY), null))
+    }
+
+    @Test
+    fun aChannelWithoutItsSoundSaysSoQuietly() = runTest {
+        val server = FakeLiveServer()
+        server.createAnswer = { channel ->
+            ApiResult.Ok(
+                FakeLiveServer.session("s-1", 1, channel).copy(
+                    decision = LiveDecision(path = LiveDecision.Path.ORIGINAL, reason = "audio_codec", audioOmitted = LiveDecision.AudioOmitted.CONTAINMENT_UNAVAILABLE),
+                ),
+            )
+        }
+        server.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.LIVE, expiresInSeconds = 60, notices = listOf(LiveHeartbeat.Notices.AUDIO_NEEDS_TRANSCODE))) }
+        val engine = FakeEngine { testScheduler.currentTime }
+        val live = controller(server, engine)
+        live.start(channels[0], channels)
+        runCurrent()
+        // It plays: a hint, no error.
+        assertTrue(live.state.value.audioOmitted)
+        assertNull(live.state.value.error)
+        assertEquals(1, engine.loads.size)
+        advanceTimeBy(10_001)
+        assertTrue(live.state.value.audioOmitted)
+        // The next channel has its sound: the hint goes with the switch and stays away.
+        server.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.LIVE, expiresInSeconds = 60)) }
+        live.select(channels[1])
+        assertFalse(live.state.value.audioOmitted)
+        advanceTimeBy(11_000)
+        assertFalse(live.state.value.audioOmitted)
+        // An unknown notice and an unknown reason (a newer server) read as unknown: no hint.
+        server.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.LIVE, expiresInSeconds = 60, notices = listOf(LiveHeartbeat.Notices.UNKNOWN_DEFAULT_OPEN_API))) }
+        advanceTimeBy(10_001)
+        assertFalse(live.state.value.audioOmitted)
+        assertFalse(LiveController.audioOmitted(LiveDecision(path = LiveDecision.Path.ORIGINAL, audioOmitted = LiveDecision.AudioOmitted.UNKNOWN_DEFAULT_OPEN_API)))
     }
 
     @Test

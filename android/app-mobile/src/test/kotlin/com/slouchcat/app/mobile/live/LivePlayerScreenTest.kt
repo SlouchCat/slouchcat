@@ -167,6 +167,13 @@ class LivePlayerScreenTest {
     }
 
     @Test @Config(qualifiers = PHONE)
+    fun aTranscodeTheServerCannotRunOffersAnotherChannel() {
+        error(LiveError.TranscodeOff, R.string.live_errors_otherChannel)
+        compose.onNode(hasText(s(R.string.live_errors_transcodeOff))).assertExists()
+        compose.onNode(hasText(s(R.string.live_errors_retry))).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE)
     fun aChannelNoLongerOffered() {
         show(LiveState(), ui.copy(missing = true))
         compose.onNode(hasText(s(R.string.live_errors_gone))).assertExists()

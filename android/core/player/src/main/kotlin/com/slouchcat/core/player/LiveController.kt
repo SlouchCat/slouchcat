@@ -2,6 +2,7 @@ package com.slouchcat.core.player
 
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSession
 import com.slouchcat.core.api.generated.models.LiveSessionState
@@ -50,6 +51,12 @@ enum class LiveError {
     /** The device cannot decode what the server delivers. */
     NotPlayable,
 
+    /**
+     * The device needs a transcode and the server runs none (no containment, `12` SM-22): a failed
+     * start whose decision says `containment_unavailable` («Umwandlung nicht verfügbar»).
+     */
+    TranscodeOff,
+
     /** No connection. */
     Network,
 
@@ -89,6 +96,12 @@ data class LiveState(
     val error: LiveError? = null,
     /** How the server delivers it (`original`, `audio_transcode`, `video_transcode`). */
     val session: LiveSession? = null,
+    /**
+     * The channel plays without its sound: the sound needs a transcode the server cannot run
+     * (`LiveDecision.audioOmitted` `containment_unavailable`, the heartbeat's notice
+     * `audio_needs_transcode`). A quiet hint, no error.
+     */
+    val audioOmitted: Boolean = false,
 ) {
     val active: Boolean get() = channel != null
 }
@@ -178,7 +191,7 @@ class LiveController(
         // The old picture goes at once: black and the banner of the new channel.
         stopPicture()
         mutable.update {
-            it.copy(channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null)
+            it.copy(channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false)
         }
         request(mine, channel)
     }
@@ -303,10 +316,12 @@ class LiveController(
         tunedSeq = mine
         reloads = 0
         loadedTune = null
-        mutable.update { it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null) }
+        mutable.update {
+            it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null, audioOmitted = audioOmitted(tuned.decision))
+        }
         when (tuned.state) {
             LiveSessionState.LIVE -> load(tuned.playlistUrl, tuned)
-            LiveSessionState.START_FAILED -> fail(startError(tuned.startError))
+            LiveSessionState.START_FAILED -> fail(startError(tuned.startError, tuned.decision))
             else -> Unit // starting or reconnecting: the heartbeat reports «live»
         }
         // While it starts the heartbeat comes sooner.
@@ -356,7 +371,9 @@ class LiveController(
     }
 
     private fun onBeat(current: LiveSession, beat: LiveHeartbeat) {
-        mutable.update { it.copy(startingReason = beat.startingReason, retryInSeconds = beat.retryInSeconds) }
+        // Only the latest choice: a beat while a further tune is on its way speaks of the tune before.
+        val omitted = if (tunedSeq == seq) beat.notices.orEmpty().contains(LiveHeartbeat.Notices.AUDIO_NEEDS_TRANSCODE) else mutable.value.audioOmitted
+        mutable.update { it.copy(startingReason = beat.startingReason, retryInSeconds = beat.retryInSeconds, audioOmitted = omitted) }
         when (beat.state) {
             LiveSessionState.LIVE -> {
                 val renewed = beat.playlistUrl
@@ -372,7 +389,8 @@ class LiveController(
                 mutable.update { it.copy(reconnecting = false) }
             }
             LiveSessionState.RECONNECTING -> mutable.update { it.copy(reconnecting = true) }
-            LiveSessionState.START_FAILED -> if (mutable.value.error == null) fail(startError(beat.startError))
+            // The heartbeat has no decision: the one of the last answer names the cause.
+            LiveSessionState.START_FAILED -> if (mutable.value.error == null) fail(startError(beat.startError, current.decision))
             else -> Unit
         }
     }
@@ -465,6 +483,12 @@ class LiveController(
 
     companion object {
         private const val TAG = "live"
+
+        /**
+         * Whether the decision leaves the sound out for want of containment. An unknown value of
+         * `audioOmitted` (a newer server) reads as unknown: no hint, the sound may still play.
+         */
+        fun audioOmitted(decision: LiveDecision?): Boolean = decision?.audioOmitted == LiveDecision.AudioOmitted.CONTAINMENT_UNAVAILABLE
         const val SUPERSEDED = "live_superseded"
         const val WATCH_LIMIT = "watch_limit_reached"
         const val STREAM_LIMIT = "stream_limit_reached"
@@ -480,8 +504,15 @@ class LiveController(
         /** Matches no event, not even those of [PlayerEngine.stop]. */
         private const val NO_LOAD = -1L
 
-        /** The picture of a failed start (`LiveStartError.code`). */
-        fun startError(error: LiveStartError?): LiveError = when (error?.code) {
+        /** The reason of a decision that needs a transcode on a server without containment. */
+        const val CONTAINMENT_UNAVAILABLE = "containment_unavailable"
+
+        /**
+         * The picture of a failed start (`LiveStartError.code`). A refused transcode whose [decision]
+         * names [CONTAINMENT_UNAVAILABLE] is «Umwandlung nicht verfügbar» (`14` 4.12), not «ausgelastet».
+         */
+        fun startError(error: LiveStartError?, decision: LiveDecision? = null): LiveError = when (error?.code) {
+            LiveStartError.Code.TRANSCODE_BUSY if decision?.reason == CONTAINMENT_UNAVAILABLE -> LiveError.TranscodeOff
             LiveStartError.Code.LIVE_SOURCE_REJECTED -> LiveError.SourceRefused
             LiveStartError.Code.TRANSCODE_BUSY, LiveStartError.Code.LIVE_CAPACITY -> LiveError.Busy
             LiveStartError.Code.LIVE_SOURCE_UNREACHABLE, LiveStartError.Code.LIVE_SOURCE_NO_PICTURE, LiveStartError.Code.LIVE_START_TIMEOUT -> LiveError.Unreachable

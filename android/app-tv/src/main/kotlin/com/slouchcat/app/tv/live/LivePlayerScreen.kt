@@ -562,6 +562,7 @@ private fun ErrorPicture(
         LiveError.Gone -> stringResource(if (channel == null) R.string.live_errors_gone else R.string.live_errors_unavailable)
         LiveError.RightRevoked -> stringResource(R.string.live_errors_rightRevoked)
         LiveError.NotPlayable -> stringResource(R.string.live_errors_notPlayable)
+        LiveError.TranscodeOff -> stringResource(R.string.live_errors_transcodeOff)
         LiveError.Network -> stringResource(R.string.app_state_offline)
         LiveError.Failed -> stringResource(R.string.live_errors_failed)
     }
@@ -601,7 +602,7 @@ private fun ErrorPicture(
                     retry(false)
                 }
                 LiveError.Busy, LiveError.Network -> retry(true)
-                LiveError.Gone, LiveError.NotPlayable -> other(true)
+                LiveError.Gone, LiveError.NotPlayable, LiveError.TranscodeOff -> other(true)
                 LiveError.StreamLimit, LiveError.WatchLimit -> TvButton(stringResource(R.string.live_errors_back), onClick = events::onBack, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, LivePlayerKeys.LEAVE).testTag(LivePlayerKeys.LEAVE))
                 LiveError.RightRevoked -> TvButton(stringResource(R.string.live_errors_toStart), onClick = events::onHome, icon = SlouchcatIcon.Home.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, LivePlayerKeys.LEAVE).testTag(LivePlayerKeys.LEAVE))
             }
