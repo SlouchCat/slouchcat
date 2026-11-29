@@ -346,7 +346,10 @@ private fun ZapButton(previous: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** «● LIVE» (`LiveIndicator` at the live edge, `14` 4.6): the dot never alone, the word beside it. */
+/**
+ * «● LIVE» (`LiveIndicator` at the live edge, `14` 4.6 and 6.6), the same pill as on the TV: filled
+ * dark, the dot in `live.record.base`, the word in `text.primary`; the dot never alone.
+ */
 @Composable
 private fun LivePill(modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
@@ -354,14 +357,14 @@ private fun LivePill(modifier: Modifier = Modifier) {
     Row(
         modifier
             .clip(CircleShape)
-            .background(c.tx)
+            .background(SlouchcatTokens.Color.Scrim.Solid)
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .clearAndSetSemantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(SlouchcatTokens.Color.Live.Record.Base))
-        Text(stringResource(R.string.live_player_live), style = SlouchcatType.badge, color = c.bg)
+        Text(stringResource(R.string.live_player_live), style = SlouchcatType.badge, color = c.tx)
     }
 }
 

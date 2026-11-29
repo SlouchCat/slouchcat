@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,6 +43,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -112,6 +114,7 @@ object LivePlayerKeys {
     const val RETRY = "live-retry"
     const val OTHER = "live-other"
     const val LEAVE = "live-leave"
+    const val LIVE = "live-pill"
     fun zap(id: Long) = "live-zap-$id"
 }
 
@@ -414,17 +417,32 @@ private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePla
     ) {
         IconAction(SlouchcatIcon.Prev.vector, stringResource(R.string.live_player_previousChannel), onClick = { events.onZap(-1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.PREVIOUS).testTag(LivePlayerKeys.PREVIOUS))
         IconAction(SlouchcatIcon.Next.vector, stringResource(R.string.live_player_nextChannel), onClick = { events.onZap(1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.NEXT).testTag(LivePlayerKeys.NEXT))
-        Text(
-            stringResource(R.string.live_player_live),
-            style = TvType.label,
-            color = c.tx,
-            modifier = Modifier
-                .background(SlouchcatTokens.Tv.Color.Glass, CircleShape)
-                .padding(horizontal = TvDimens.m, vertical = TvDimens.xs),
-        )
+        LivePill()
         Box(Modifier.weight(1f))
         TvButton(stringResource(R.string.live_player_channelList), onClick = onPanel, icon = SlouchcatIcon.List.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.LIST).testTag(LivePlayerKeys.LIST))
         TvButton(stringResource(R.string.live_player_info), onClick = onInfo, icon = SlouchcatIcon.Info.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.INFO).testTag(LivePlayerKeys.INFO))
+    }
+}
+
+/**
+ * «● LIVE» (`LiveIndicator` at the live edge, `14` 4.6 and 6.6), the same pill as on the phone:
+ * filled dark, the dot in `live.record.base`, the word in `text.primary`; the screen reader says «Live».
+ */
+@Composable
+private fun LivePill(modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    val label = stringResource(R.string.live_player_liveLabel)
+    Row(
+        modifier
+            .background(SlouchcatTokens.Color.Scrim.Solid, CircleShape)
+            .padding(horizontal = TvDimens.m, vertical = TvDimens.xs)
+            .testTag(LivePlayerKeys.LIVE)
+            .clearAndSetSemantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(TvDimens.s + TvDimens.xs).background(SlouchcatTokens.Color.Live.Record.Base, CircleShape))
+        Text(stringResource(R.string.live_player_live), style = TvType.label, color = c.tx)
     }
 }
 
