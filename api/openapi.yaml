@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.45.0
+  version: 1.46.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -159,6 +159,19 @@ info:
     (formerly Jellyseerr; `/admin/seerr`), tests it, decides about another instance, reads the Seerr
     users and sets the Seerr user of an account by hand (`/admin/wishes/mappings`) and the settings of
     the wishes (`/admin/wishes/settings`). The api key of Seerr is write-only.
+
+    Live TV (concept 28 stage 1a, contract 1.46.0, ADR 0046; additive): internet television from IPTV
+    sources (tags `live` and `live-admin`). The administration adds M3U lists (address or uploaded
+    file), Xtream live access and single stream addresses, imports their channels with a stable
+    identity and keeps them; viewers list channels and favourites and watch them in a live session
+    (`createLiveSession`, `tuneLiveSession`, `heartbeatLiveSession`) whose HLS playlists and MPEG-TS
+    segments are authorised by the live token `lt`, like `st`, but answer 404 instead of 401. The
+    server receives every channel once and decides per device between the original and a transcode.
+    Rights are exactly the switch «Live-TV» of account and profile (`SessionInfo.live`,
+    `Profile.canLiveTv`, `AdminAccount.live`, `Invitation.live`); without it every live operation
+    answers 404, never 403. No answer carries an address, a user, a password or a header value of a
+    source (T-28): secrets are write-only. There is no catch-up, no archive, no tuner, no multi-view
+    and no connection limit per source (concept 28, list of exclusions).
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -198,6 +211,10 @@ tags:
     description: Webradio stations, favourites and listen sessions of the active profile (concept 16).
   - name: wishes
     description: Titles outside the library and the wishes of the active profile (concept 25).
+  - name: live
+    description: Live TV channels, favourites and live sessions of the active profile (concept 28).
+  - name: live-admin
+    description: Sources, channels, receivers and settings of live TV for the administration (concept 28).
 paths:
   /healthz:
     get:
@@ -5904,7 +5921,7 @@ paths:
         event) within the last two minutes, newest first: profile, device, title (a plain title, not an
         `ItemRef`: the admin view is unfiltered), quality (output size and bit rate), mode (direct, remux or
         transcode), hardware or software encoder, backend, reason, start, last activity and the last
-        reported position.
+        reported position. Since contract 1.46.0 also the live sessions (`kind` live, `liveChannel`).
       tags: [admin]
       x-visibility: admin
       responses:
@@ -5931,6 +5948,8 @@ paths:
         stop watch (`getPlaybackSessionState`, every 4 s while it plays) answers `stopped` with `stoppedBy`
         admin, also when the client has buffered the whole title and requests nothing more (contract 1.10.0).
         So it stops within 5 s and shows that the playback ended.
+        Since contract 1.46.0 it also ends a live session (`AdminStream.kind` live, ended by admin); the
+        client's next heartbeat answers 410 and its playlist and segments 404.
       tags: [admin]
       x-visibility: admin
       parameters:
@@ -12892,6 +12911,1549 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /live/home:
+    get:
+      operationId: getLiveHome
+      summary: The live TV start page of the active profile in one request (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (concept 28 stage 1a, LS-01). The channels the profile watched last
+        (`listLiveRecentChannels`, at most 24 here) and its favourites (at most 24), each in its order.
+        Without the right «Live-TV» of the active profile and its account the answer is 404, never 403.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The start page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveHome"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/channels:
+    get:
+      operationId: listLiveChannels
+      summary: One page of the channels the active profile sees (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LS-02, LS-03, the zap list and the banner of LS-07). Only enabled channels
+        that are neither missing nor deleted (`live_visible_channels`); a disturbed channel stays listed
+        with `state: disturbed`. Filters of different parameters combine with AND, several values of one
+        parameter with OR. `q` searches the folded name and the number. `ids` (at most 200) returns
+        exactly those visible channels, for the zap list and the banner. `sort`: `number` (the default:
+        by number, channels without number after them by name) or `name`. 404 without the right.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveQ"
+        - $ref: "#/components/parameters/LiveCountry"
+        - $ref: "#/components/parameters/LiveLanguage"
+        - $ref: "#/components/parameters/LiveCategoryFilter"
+        - $ref: "#/components/parameters/LiveFavorites"
+        - name: ids
+          in: query
+          required: false
+          description: Only these channels (at most 200); unknown and invisible ids are left out.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 200
+            items:
+              type: integer
+              format: int64
+              minimum: 1
+        - name: sort
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/LiveChannelSort"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: One page of channels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveChannelPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /live/channels/facets:
+    get:
+      operationId: getLiveChannelFacets
+      summary: Counts per country, language and category for the current channel filter (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LS-02). The same filters as `listLiveChannels`; the counts of one facet
+        ignore the selection of that same facet (pattern of `getRadioFacets`). 404 without the right.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveQ"
+        - $ref: "#/components/parameters/LiveCountry"
+        - $ref: "#/components/parameters/LiveLanguage"
+        - $ref: "#/components/parameters/LiveCategoryFilter"
+        - $ref: "#/components/parameters/LiveFavorites"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The facets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveChannelFacets"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /live/channels/{channelId}:
+    get:
+      operationId: getLiveChannel
+      summary: One channel the active profile sees (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LS-07). An unknown, disabled, missing or deleted channel and every channel
+        without the right answer the same 404.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/favorites:
+    get:
+      operationId: listLiveFavorites
+      summary: The favourite channels of the active profile in its order (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LS-03). Invisible favourites (disabled, missing) are left out and keep
+        their place; they come back when the channel is visible again.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The favourites, first first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+    put:
+      operationId: setLiveFavoriteOrder
+      summary: Reorder the favourite channels (contract 1.46.0)
+      description: |
+        Since contract 1.46.0. `channelIds` is the complete new order of the visible favourites as
+        `listLiveFavorites` returns them; another set answers 422 (field `channelIds`). Invisible
+        favourites are not part of the set and keep their place at the end.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveFavoriteOrder"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Stored.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /live/favorites/{channelId}:
+    put:
+      operationId: addLiveFavorite
+      summary: Mark a channel as favourite of the active profile (contract 1.46.0)
+      description: Since contract 1.46.0. Idempotent; a new favourite goes to the end of the order.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Marked.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+    delete:
+      operationId: removeLiveFavorite
+      summary: Remove the favourite mark of a channel (contract 1.46.0)
+      description: Since contract 1.46.0. Idempotent, also for a channel that is no longer visible.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/recent:
+    get:
+      operationId: listLiveRecentChannels
+      summary: The channels the active profile watched last (contract 1.46.0)
+      description: Since contract 1.46.0 (LS-01). At most 20, newest first; invisible channels are left out.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The channels, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: "#/components/schemas/LiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+    delete:
+      operationId: clearLiveRecentChannels
+      summary: Clear the list of channels watched last (contract 1.46.0)
+      description: Since contract 1.46.0 (DR-15). Idempotent.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Cleared.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/images/channel/{id}/{size}:
+    get:
+      operationId: getLiveChannelLogo
+      summary: Logo of a channel through the server (binary, contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Implemented as an `http.Handler` behind the session middleware (CLAUDE.md
+        rule 6); `id` is the channel id. Only the server fetches the logo from the foreign host, never
+        with a local address (concept 28 08 4.5). Scaled to a square; WebP when `Accept` lists
+        `image/webp`, PNG otherwise (`Vary: Accept`); `Cache-Control: private, max-age=31536000,
+        immutable`, `v` is the content hash (`LiveImageRef.url` carries it). Without the right, for an
+        invisible channel or without a stored logo the answer is 404 (the client shows the initials).
+        An administrator with the primary profile also gets the logos of disabled channels (S-4).
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Channel id (`LiveChannel.id`).
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - $ref: "#/components/parameters/LiveImageSize"
+        - name: v
+          in: query
+          required: false
+          description: Content hash for cache busting; ignored by the server.
+          schema:
+            type: string
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The logo.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/sessions:
+    post:
+      operationId: createLiveSession
+      summary: Open a live session and tune a channel (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (concept 28 04 9, T-9). Tunes exactly one channel (`channelId`); the
+        device comes from the sign-in, never from the request, and a session of the same profile on the
+        same device ends before the stream limits count (RD-10). The answer waits up to 3 seconds for
+        the first segment: with it `state` is `live`, otherwise `starting` with `startingReason` and the
+        same `playlistUrl`. The client loads the playlist only once a response or a heartbeat reports
+        `live`. A start that fails later is no error status but `state: start_failed` with `startError`
+        in the heartbeat; the session stays and may tune again. Live TV counts to the stream limits,
+        the bitrate and height caps and the daily watch time of profile and account (T-26). Checks in
+        this order (RT-12): session, CSRF header, right «Live-TV», channel visible, then throttling,
+        server caps and states.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveSessionRequest"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "201":
+          description: The live session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSession"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          description: |
+            The profile or the account already runs as many streams as it may (`stream_limit_reached`,
+            extensions `maxStreams`, `activeStreams`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+        "503":
+          $ref: "#/components/responses/LiveUnavailable"
+
+  /live/sessions/{sessionId}/tune:
+    post:
+      operationId: tuneLiveSession
+      summary: Tune another channel in the same live session (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (T-9). A new `tune` and a new `playlistUrl`, no new session; the
+        reservations of the stream limits and the transcode budget stay. Waits like
+        `createLiveSession`. A newer tune of the same session ends a waiting older one at once with 409
+        `live_superseded` (RB-15); the client drops that answer. A disabled channel cannot be tuned (404).
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveSessionID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveTuneRequest"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The live session with the new tune.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSession"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile's daily watch time is used up (`watch_limit_reached`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+        "410":
+          $ref: "#/components/responses/LiveSessionGone"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+        "503":
+          $ref: "#/components/responses/LiveUnavailable"
+
+  /live/sessions/{sessionId}/heartbeat:
+    post:
+      operationId: heartbeatLiveSession
+      summary: Keep a live session alive and read its state (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (T-21, T-23). Every `LiveSession.heartbeatSeconds` seconds; 60 seconds
+        without a heartbeat end the session, and so do 15 minutes without a segment request. Checks the
+        right and the sign-in at most 30 seconds old; when that fails, or the own session ended (restart,
+        revocation, expiry, channel or source gone), the answer is 410 `live_session_gone` and the client
+        opens a new session. An unknown session or one of another profile is 404. `playing: false` is
+        for display only: the watch time counts every delivered, distinct segment. From 11 hours on the
+        answer carries a new `playlistUrl` while channel and source are active.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveSessionID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveHeartbeatRequest"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The session is open.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveHeartbeat"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile's daily watch time is used up (`watch_limit_reached`); the session ended.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "410":
+          $ref: "#/components/responses/LiveSessionGone"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /live/sessions/{sessionId}/output:
+    put:
+      operationId: setLiveSessionOutput
+      summary: Choose quality, audio track and subtitle track of a live session (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (04 7.5). Starts a new output generation; the answer is the session with
+        the new `playlistUrl`. A track the session does not have answers 422.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveSessionID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveOutputRequest"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The live session with the new output.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSession"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "410":
+          $ref: "#/components/responses/LiveSessionGone"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+        "503":
+          $ref: "#/components/responses/LiveUnavailable"
+
+  /live/sessions/{sessionId}:
+    delete:
+      operationId: endLiveSession
+      summary: End a live session (contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Idempotent for an ended session of the profile; an unknown session or one of
+        another profile is 404. The receiver of the channel runs on for the grace time of the settings.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveSessionID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Ended.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/play/{sessionId}/{tune}/index.m3u8:
+    get:
+      operationId: getLivePlayMaster
+      summary: HLS master playlist of a live session (binary, contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Implemented as an `http.Handler` (CLAUDE.md rule 6), authorised by the live
+        token `lt` instead of the cookie (T-21): the token binds session and tune, so path and token must
+        match. One variant with `CODECS`, `RESOLUTION` and `FRAME-RATE` from the stored stream
+        parameters. A missing, forged, foreign, expired or revoked token and an ended session answer 404
+        with the same body as «no right» (deliberately not 401, 08 4.2); the client then sends a
+        heartbeat and opens a new session only on its 410. `Cache-Control: no-store`; gzip when
+        `Accept-Encoding` lists it.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      security:
+        - liveToken: []
+      parameters:
+        - $ref: "#/components/parameters/LiveSessionID"
+        - $ref: "#/components/parameters/LiveTune"
+        - $ref: "#/components/parameters/LiveToken"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: Master playlist.
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/LivePlayNotFound"
+
+  /live/play/{sessionId}/{tune}/media.m3u8:
+    get:
+      operationId: getLivePlayMedia
+      summary: HLS media playlist of a live session (binary, contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`. The three newest
+        MPEG-TS segments of the session from the ring (no time shift in stage 1a), with
+        `EXT-X-DISCONTINUITY-SEQUENCE` (also without a break) and `EXT-X-PROGRAM-DATE-TIME` on every
+        segment. Segment URIs are relative and carry the token. `Cache-Control: no-store`; gzip when
+        `Accept-Encoding` lists it. Errors as `getLivePlayMaster`.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      security:
+        - liveToken: []
+      parameters:
+        - $ref: "#/components/parameters/LiveSessionID"
+        - $ref: "#/components/parameters/LiveTune"
+        - $ref: "#/components/parameters/LiveToken"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: Media playlist.
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/LivePlayNotFound"
+
+  /live/play/{sessionId}/{tune}/seg/{gen}/{n}:
+    get:
+      operationId: getLivePlaySegment
+      summary: MPEG-TS segment of a live session (binary, contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`; the path has no file
+        extension because the router does not split one inside a segment (the media type is in the
+        header). Starts with PAT, PMT and a keyframe; `gen` is the output generation. A segment outside
+        the ring answers 404 («too late, go on with the next»). `Cache-Control: no-store`; a single
+        byte range is supported (`Accept-Ranges: bytes`, 206). Every delivered, distinct segment counts
+        as watch time of the profile.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      security:
+        - liveToken: []
+      parameters:
+        - $ref: "#/components/parameters/LiveSessionID"
+        - $ref: "#/components/parameters/LiveTune"
+        - name: gen
+          in: path
+          required: true
+          description: Output generation, from 0.
+          schema:
+            type: integer
+            minimum: 0
+        - name: n
+          in: path
+          required: true
+          description: Segment number.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - $ref: "#/components/parameters/LiveToken"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: Media segment.
+          content:
+            video/mp2t:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: A byte range of the segment.
+          content:
+            video/mp2t:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/LivePlayNotFound"
+
+  /admin/live/overview:
+    get:
+      operationId: getLiveOverview
+      summary: State, numbers and attention list of live TV (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (concept 28 stage 1a, LA-01). Everything of the overview page in one
+        request; numbers come from memory with the cache of the dashboard. Values the server cannot read
+        are absent (the client shows «–»). `containment` says whether the containment of live ffmpeg is
+        in force: without it there is no live transcode, only the original (E-28-04 (b)).
+      tags: [live-admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveOverview"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+
+  /admin/live/ingests:
+    get:
+      operationId: listLiveIngests
+      summary: The running receivers with viewers and technical data (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-12). One receiver per channel, with its hold reasons, viewers and stream
+        parameters; the source is named by name, rank and site only (scheme, host and port, T-28).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - name: reason
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/LiveHoldReason"
+        - name: state
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/LiveIngestState"
+      responses:
+        "200":
+          description: The receivers.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LiveIngest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+
+  /admin/live/ingests/{channelId}/reconnect:
+    post:
+      operationId: reconnectLiveIngest
+      summary: Connect the receiver of a channel anew (contract 1.46.0)
+      description: Since contract 1.46.0 (LA-12). 404 when the channel has no running receiver.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "204":
+          description: Reconnecting.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /admin/live/ingests/{channelId}:
+    delete:
+      operationId: stopLiveIngest
+      summary: Stop the receiver of a channel (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-12). The viewers get 410 at their next heartbeat. To end a channel for
+        good, disable it and use `endLiveChannelNow` (T-29). 404 without a running receiver.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "204":
+          description: Stopped.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /admin/live/diagnostics:
+    get:
+      operationId: getLiveDiagnostics
+      summary: Disturbed channels now, the last 7 days and the runtime state of the sources (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-13, basic part). `sources` shows per source the quarantine «Zugang
+        prüfen» and what the server learnt from rejections and displacements (pattern A and B, 04 5.3);
+        that runtime state lives in memory only and is empty after a restart (E-28-69 (a)); the events
+        stay in `listLiveEvents`.
+      tags: [live-admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The diagnosis.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveDiagnostics"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+
+  /admin/live/events:
+    get:
+      operationId: listLiveEvents
+      summary: The log of live TV streams, filtered (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-13). Newest first. Texts carry no credentials; an address appears as
+        its host only.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - name: channelId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: sourceId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: kind
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 20
+            items:
+              type: string
+              pattern: "^[a-z_]{1,40}$"
+        - name: from
+          in: query
+          required: false
+          description: Unix milliseconds, inclusive.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: to
+          in: query
+          required: false
+          description: Unix milliseconds, exclusive.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        "200":
+          description: One page of events.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEventPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/sources:
+    get:
+      operationId: listLiveSources
+      summary: Every live TV source with state and numbers (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-02). Without pages (few sources). No answer carries an address of a
+        source or a stream, a user, a password or a header value (T-28): only `site`, the header names
+        and `hasCredentials`.
+      tags: [live-admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The sources.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LiveSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+    post:
+      operationId: createLiveSource
+      summary: Add a live TV source, optionally from a preview run (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-03 step 6). `previewImportId` applies exactly that preview run of
+        `testLiveSource` instead of fetching again (S-3). The kinds are exactly those of LTV-003; an
+        address with another scheme (for example `hdhomerun://`, `satip://`, `dvb://`) answers 422.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveSourceWrite"
+      responses:
+        "201":
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/source-tests:
+    post:
+      operationId: testLiveSource
+      summary: Test a new or an existing source once (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (S-2, LA-02, LA-03 steps 3 and 4). Fetches once behind the network guard
+        (public targets only) and changes no channel. A channel list gives a preview run (`outcome:
+        preview`, kept 1 hour) whose entries `listLiveSourceImportItems` lists. A local address answers
+        `result: error`, `error: local_not_allowed` without a fetch; an unsupported scheme
+        `unsupported_scheme` without a connection.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveSourceTestRequest"
+      responses:
+        "200":
+          description: The result of the test.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSourceTest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/sources/{sourceId}:
+    get:
+      operationId: getLiveSource
+      summary: One live TV source without its secrets (contract 1.46.0)
+      description: Since contract 1.46.0 (LA-03 «Ändern»).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      responses:
+        "200":
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+    patch:
+      operationId: updateLiveSource
+      summary: Change a live TV source (contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Secret fields are write-only: absent keeps them, an empty string removes
+        them. A change of address, credentials, headers or origins ends every receiver of the source
+        within 5 seconds and needs `confirm` with the number of viewers from `LiveSource.running`;
+        without it, or when the number changed, the answer is 409 `live_conflict` (`reason:
+        confirm_running`, extensions `viewers`). Name and the switches for new channels need no
+        confirmation.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+        - $ref: "#/components/parameters/LiveConfirm"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveSourceWrite"
+      responses:
+        "200":
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+    delete:
+      operationId: deleteLiveSource
+      summary: Remove a live TV source (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-02, 07 10.3). `orphans=keep` (the default) keeps the channels without
+        another source as channels without source, `delete` deletes them. Needs `confirm` like
+        `updateLiveSource`; the numbers of the question are in `LiveSource.counts` and
+        `LiveSource.running`. 409 `live_import_running` while an import of the source runs.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+        - name: orphans
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [keep, delete]
+            default: keep
+        - $ref: "#/components/parameters/LiveConfirm"
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
+  /admin/live/sources/{sourceId}/refresh:
+    post:
+      operationId: refreshLiveSource
+      summary: Import the channel list of a source now (contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Queues the job `livetv.sources.refresh` with manual priority; the progress
+        shows in `LiveSource.progress`. 409 `live_import_running` while an import of the source runs.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      responses:
+        "202":
+          description: The import job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveJobAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/sources/{sourceId}/imports:
+    get:
+      operationId: listLiveSourceImports
+      summary: The last import runs of a source (contract 1.46.0)
+      description: Since contract 1.46.0 (LA-02). The newest 10, newest first; only the last run keeps its entries.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: "#/components/schemas/LiveImport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /admin/live/imports/{importId}:
+    get:
+      operationId: getLiveSourceImport
+      summary: The result or the preview of an import run (contract 1.46.0)
+      description: Since contract 1.46.0 (LA-04).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveImportID"
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveImport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /admin/live/imports/{importId}/items:
+    get:
+      operationId: listLiveSourceImportItems
+      summary: The entries of an import run or a preview by kind (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-04). Only the last run of a source and a preview keep entries; an
+        older run answers an empty page.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveImportID"
+        - name: kind
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/LiveImportItemKind"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        "200":
+          description: One page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveImportItemPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/uploads/{kind}:
+    put:
+      operationId: uploadLiveFile
+      summary: Upload an M3U file for a source (binary, contract 1.46.0)
+      description: |
+        Since contract 1.46.0. Implemented as an `http.Handler` (CLAUDE.md rule 6). The raw body, at most
+        200 MiB (a body limit of its own); the server keeps the file 1 hour until a source takes it
+        (`LiveSourceWrite.uploadId`). The kind of the content is recognised by the content, not by the
+        name. Two uploads per administrator at a time.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [m3u]
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: The stored upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveUpload"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "413":
+          description: The file is larger than 200 MiB (`body_too_large`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/channels:
+    get:
+      operationId: listAdminLiveChannels
+      summary: The channel table of the administration (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-05). A slim row per channel (RD-28) for up to 10'000 channels in a
+        virtual table; streams, technical data and usage come from `getAdminLiveChannel`. `group` is the
+        name of a group of the list (`group-title` of the M3U). `counts` gives the active and total
+        numbers and the number per status under the other filters.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveQ"
+        - name: status
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/AdminLiveChannelStatus"
+        - name: source
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: integer
+              format: int64
+              minimum: 1
+        - name: group
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+        - $ref: "#/components/parameters/LiveCountry"
+        - $ref: "#/components/parameters/LiveLanguage"
+        - $ref: "#/components/parameters/LiveCategoryFilter"
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [number, name, status]
+            default: number
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        "200":
+          description: One page of channels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLiveChannelPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/channels/{channelId}:
+    get:
+      operationId: getAdminLiveChannel
+      summary: Everything about a channel, with usage and what runs (contract 1.46.0)
+      description: Since contract 1.46.0 (LA-06, S-5).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "200":
+          description: The channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+    patch:
+      operationId: updateLiveChannel
+      summary: Change a channel (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-06, LA-05 switch). A set field locks itself against the import.
+        Disabling (`enabled: false`) is no security measure (T-29): running playback goes on for up to
+        12 hours without a new token, but nobody new tunes in; the answer names `running`, so the
+        administration offers «sofort beenden» (`endLiveChannelNow`). A number another channel holds
+        answers 422 (`number` `number_taken`).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveChannelUpdate"
+      responses:
+        "200":
+          description: The channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+    delete:
+      operationId: deleteLiveChannel
+      summary: Delete a channel without source (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (07 10.4). Only a channel without source or a missing one; otherwise 409
+        `live_conflict` (`reason: has_source`). The numbers of the question are in
+        `AdminLiveChannel.usage`.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
+  /admin/live/channels/{channelId}/end-now:
+    post:
+      operationId: endLiveChannelNow
+      summary: End the playback on a disabled channel at once (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (T-29). Only for a disabled or missing channel, otherwise 409 `live_conflict`
+        (`reason: active`). Needs `confirm` with the number of viewers from `AdminLiveChannel.running`;
+        when it changed, 409 (`reason: changed`, extensions `viewers`). The viewers see «Sender nicht
+        verfügbar».
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+        - $ref: "#/components/parameters/LiveConfirm"
+      responses:
+        "200":
+          description: What ended.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEndNowResult"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
+  /admin/live/channels/{channelId}/streams:
+    put:
+      operationId: setLiveChannelStreams
+      summary: Set the ranking of the streams of a channel (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-06). `streamIds` is the complete ranking of the channel's streams,
+        first = rank 1; another set answers 422. Sets the lock `streams`. Two streams of a channel are a
+        ranking, never used at the same time.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveStreamOrder"
+      responses:
+        "200":
+          description: The channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLiveChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/streams/{streamId}/test:
+    post:
+      operationId: testLiveChannelStream
+      summary: Check one stream of a channel (contract 1.46.0)
+      description: |
+        Since contract 1.46.0 (LA-06, LA-13 «Jetzt prüfen»). Connects once and reads a few seconds, at
+        most 15 seconds per call. The answer carries no address; «Technische Angaben kopieren» is built
+        by the client from it.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - name: streamId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: The result of the check.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveStreamTest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/config:
+    get:
+      operationId: getLiveConfig
+      summary: The settings of live TV (contract 1.46.0)
+      description: |
+        Since contract 1.46.0. One object with a section per page; sections of later stages are absent.
+        The ring length and the number of parallel checks are constants, not settings; the start buffer
+        is always in memory, only its size is a setting (`ringBudgetMb`, E-28-10 (b)).
+      tags: [live-admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveConfig"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+    patch:
+      operationId: updateLiveConfig
+      summary: Change one or more sections of the live TV settings (contract 1.46.0)
+      description: Since contract 1.46.0. Only sent fields change; a value outside its range answers 422.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveConfigUpdate"
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveConfig"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
 components:
   responses:
     AppTooOld:
@@ -13020,6 +14582,73 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    LiveNotFound:
+      description: |
+        Not found (`not_found`), with the same body in every case: no effective right «Live-TV» of the
+        active profile, an invisible or unknown channel, an unknown object or one of another profile
+        (concept 28 08 3.1; never 403 for what is invisible).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveValidationFailed:
+      description: A field or a parameter is invalid (`validation_failed` with `errors`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveTooFast:
+      description: Too many requests of this kind (`live_too_fast`); `Retry-After` names the pause in seconds.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveSessionGone:
+      description: |
+        The own live session ended (`live_session_gone`: restart, revocation, expiry, channel or source
+        gone, 15 minutes without a segment request); the client opens a new one. A session of another
+        profile or an unknown one is 404.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveConflict:
+      description: |
+        The state does not allow it. `live_conflict` with `reason` (`confirm_running`: the confirmation is
+        missing or the number of running viewers changed, extensions `viewers`; `active`: the channel is
+        enabled; `changed`: the number of viewers changed; `has_source`: the channel still has a source;
+        `session_kind`: the session cannot be tuned), `live_superseded` (a newer tune of the same session
+        overtook this waiting answer) or `live_import_running` (an import of the source runs).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveUnavailable:
+      description: |
+        The server cannot take it now: `live_capacity` (a cap of receivers, sessions or the byte budget
+        is reached, extensions `limit`) or `transcode_busy` (the transcode budget stays exhausted for
+        10 seconds); `Retry-After` names the pause in seconds.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LivePlayNotFound:
+      description: |
+        Live token missing, forged, of another session or tune, expired or revoked, the session ended,
+        or the segment is outside the ring (`not_found`, deliberately not 401). The client never reads
+        it as «session gone»: it sends a heartbeat, and only its 410 means «open a new session».
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   securitySchemes:
     sessionCookie:
       type: apiKey
@@ -13056,6 +14685,14 @@ components:
         Listen token of a radio listen session (contract 1.17.0), part of `RadioListen.playlistUrl`. Bound
         to the listen session and its station; the session's expiry slides with every heartbeat and live
         request. Redacted in all logs.
+    liveToken:
+      type: apiKey
+      in: query
+      name: lt
+      description: |
+        Live token of a live session (contract 1.46.0, T-21), part of `LiveSession.playlistUrl`:
+        base64url of session id, tune, issue time and a truncated HMAC-SHA256. Bound to session and tune;
+        valid at most 12 hours per tune. Redacted in all logs.
   parameters:
     ExternalMediaPath:
       name: media
@@ -13428,6 +15065,127 @@ components:
       description: true = only the favourites of the active profile.
       schema:
         type: boolean
+    LiveChannelID:
+      name: channelId
+      in: path
+      required: true
+      description: Channel id (`LiveChannel.id`), stable across imports.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    LiveSourceID:
+      name: sourceId
+      in: path
+      required: true
+      description: Source id (`LiveSource.id`).
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    LiveImportID:
+      name: importId
+      in: path
+      required: true
+      description: Import run id (`LiveImport.id`).
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    LiveSessionID:
+      name: sessionId
+      in: path
+      required: true
+      description: Live session id (ULID) from `LiveSession.id`.
+      schema:
+        type: string
+        pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
+    LiveTune:
+      name: tune
+      in: path
+      required: true
+      description: Tune number from `LiveSession.tune`; part of the token.
+      schema:
+        type: integer
+        minimum: 1
+    LiveToken:
+      name: lt
+      in: query
+      required: true
+      description: Live token from `LiveSession.playlistUrl`. Redacted in all logs.
+      schema:
+        type: string
+        maxLength: 128
+    LiveImageSize:
+      name: size
+      in: path
+      required: true
+      description: Square edge in pixels.
+      schema:
+        type: string
+        enum: [w96, w256, w512]
+    LiveConfirm:
+      name: confirm
+      in: query
+      required: false
+      description: |
+        The number of running viewers the confirmation named (`LiveSource.running.viewers`,
+        `AdminLiveChannel.running.viewers`).
+      schema:
+        type: integer
+        minimum: 0
+    LiveQ:
+      name: q
+      in: query
+      required: false
+      description: Search in the folded name and the number.
+      schema:
+        type: string
+        maxLength: 100
+    LiveCountry:
+      name: country
+      in: query
+      required: false
+      description: ISO 3166-1 alpha-2; several values combine with OR.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 50
+        items:
+          type: string
+          pattern: "^[A-Z]{2}$"
+    LiveLanguage:
+      name: language
+      in: query
+      required: false
+      description: ISO 639-1; several values combine with OR.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 50
+        items:
+          type: string
+          pattern: "^[a-z]{2,3}$"
+    LiveCategoryFilter:
+      name: category
+      in: query
+      required: false
+      description: Several values combine with OR.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: "#/components/schemas/LiveCategory"
+    LiveFavorites:
+      name: favorites
+      in: query
+      required: false
+      description: true = only the favourites of the active profile.
+      schema:
+        type: boolean
   schemas:
     Health:
       type: object
@@ -13519,10 +15277,16 @@ components:
           type: object
           description: |
             Whole-number details of a limit problem: `limitMinutes` and `usedMinutes` for `watch_limit_reached`,
-            `maxStreams` and `activeStreams` for `stream_limit_reached`. Absent for other problems.
+            `maxStreams` and `activeStreams` for `stream_limit_reached`; since contract 1.46.0 `limit` for
+            `live_capacity` and `viewers` for `live_conflict`. Absent for other problems.
           additionalProperties:
             type: integer
           examples: [{"maxStreams": 1, "activeStreams": 1}]
+        reason:
+          type: string
+          description: |
+            Since contract 1.46.0: the reason of `live_conflict` (`confirm_running`, `active`, `changed`,
+            `has_source`, `session_kind`). Absent for other problems.
         playingProfiles:
           type: array
           description: |
@@ -13843,6 +15607,12 @@ components:
             server decides (rule 12); with `canRequest` false the client offers no missing titles and no
             request, and shows the entry «Wünsche» only when the profile already has wishes (then only
             «Meine Wünsche», F-9, concept 4.5). Absent without an active profile.
+        live:
+          $ref: "#/components/schemas/LiveRights"
+          description: |
+            Since contract 1.46.0 (concept 28): what the active profile may do in live TV. The server
+            decides (rule 12); with `tv` false the client shows no live TV entry. Absent without an
+            active profile.
 
     Account:
       type: object
@@ -13950,6 +15720,21 @@ components:
             1.44.0 (ADR 0045) it follows the rating: a profile without an age limit (`maxRating` 18)
             starts with it, one with an age limit has it never; when a profile gets an age limit it
             loses the right, and when the limit goes the right comes back.
+        canLiveTv:
+          type: boolean
+          description: |
+            Since contract 1.46.0 (concept 28): the switch «Live-TV» of the profile, set by the primary
+            profile; it applies only when the account has the switch too (the cap). A profile without an
+            age limit of an account without one starts with it, any other profile without it; the rating
+            never changes it later (RD-05).
+        liveCapped:
+          type: array
+          description: |
+            Since contract 1.46.0. The live switches the account does not allow («Für dein Konto nicht
+            freigeschaltet»); the switch of the profile then has no effect.
+          items:
+            type: string
+            enum: [tv]
 
     ProfileSummary:
       type: object
@@ -14038,6 +15823,12 @@ components:
             `age_restricted`, ADR 0045). Absent on creation: on without an age limit, off with one.
             When the request moves `maxRating` across 18 the rating sets the right and this field is
             ignored.
+        canLiveTv:
+          type: boolean
+          description: |
+            Since contract 1.46.0 (concept 28): the switch «Live-TV». Absent on creation: on for a profile
+            without an age limit of an account without one, off otherwise. The primary profile may set it
+            beyond the account's switch; it then has no effect (`liveCapped`).
 
     ProfileUpdate:
       type: object
@@ -14090,6 +15881,11 @@ components:
             `age_restricted`, ADR 0045). Absent on creation: on without an age limit, off with one.
             When the request moves `maxRating` across 18 the rating sets the right and this field is
             ignored.
+        canLiveTv:
+          type: boolean
+          description: |
+            Since contract 1.46.0 (concept 28): the switch «Live-TV» of the profile. Changing `maxRating`
+            does not change it (RD-05). Taking it away ends the profile's live sessions.
 
     PlaybackLanguage:
       type: string
@@ -14213,7 +16009,9 @@ components:
 
     WatchReport:
       type: object
-      description: Minutes watched per day for one profile (K-5), oldest day first, today last.
+      description: |
+        Minutes watched per day for one profile (K-5), oldest day first, today last. Since contract
+        1.46.0 the minutes include live TV (the delivered segments), without naming a channel.
       required: [profileId, days]
       properties:
         profileId:
@@ -14275,6 +16073,9 @@ components:
         wishLimit:
           $ref: "#/components/schemas/InvitationWishLimit"
           description: Since contract 1.41.0. The wish limit the new account gets; absent = `default`.
+        live:
+          $ref: "#/components/schemas/AccountLiveRightsUpdate"
+          description: Since contract 1.46.0 (concept 28). The live switches the new account gets; absent = off.
 
     InvitationState:
       type: string
@@ -14320,6 +16121,9 @@ components:
             contract 1.44.0 always off with an age limit (ADR 0045).
         wishLimit:
           $ref: "#/components/schemas/InvitationWishLimit"
+        live:
+          $ref: "#/components/schemas/AccountLiveRights"
+          description: Since contract 1.46.0. The live switches the account of this invitation gets.
 
     InvitationCreated:
       allOf:
@@ -14425,6 +16229,11 @@ components:
             rating: `true` for an account with an age limit is refused (422 `canRequest`
             `age_restricted`), and when the request moves `maxRating` across 18 the rating sets the
             right and this field is ignored.
+        live:
+          $ref: "#/components/schemas/AccountLiveRightsUpdate"
+          description: |
+            Since contract 1.46.0 (concept 28): the live switches of the account. Taking «Live-TV» away
+            ends the live sessions of its profiles.
 
     ItemRatingRequest:
       type: object
@@ -15443,17 +17252,20 @@ components:
         video:
           type: array
           maxItems: 16
-          description: Decodable video codecs, ffprobe names (`h264`, `hevc`, `av1`, `vp9`).
+          description: Decodable video codecs, ffprobe names (`h264`, `hevc`, `av1`, `vp9`; since contract 1.46.0 for live TV also `mpeg2video`).
           items:
             type: string
             pattern: "^[a-z0-9]{1,16}$"
         audio:
           type: array
           maxItems: 16
-          description: Audio codecs the device decodes or passes through to the sound system, ffprobe names (`aac`, `ac3`, `eac3`, `mp3`, `opus`, `flac`, `dts`, `truehd`).
+          description: |
+            Audio codecs the device decodes or passes through to the sound system, ffprobe names (`aac`,
+            `ac3`, `eac3`, `mp3`, `opus`, `flac`, `dts`, `truehd`; since contract 1.46.0 for live TV also
+            `mp2` and `aac_latm`).
           items:
             type: string
-            pattern: "^[a-z0-9]{1,16}$"
+            pattern: "^[a-z0-9_]{1,16}$"
         hls:
           type: string
           enum: [native, mse, none]
@@ -15483,7 +17295,7 @@ components:
           description: |
             Subtitle formats the player draws itself from the file, ffprobe names (`subrip`, `ass`, `webvtt`,
             `hdmv_pgs_subtitle`, `dvd_subtitle`; `srt`, `pgs` and `vobsub` are read as these), since contract
-            1.43.0. Only for direct play and embedded tracks: such a track is not burned in and gets no WebVTT
+            1.43.0; since contract 1.46.0 for live TV also `dvb_subtitle` and `dvb_teletext`. Only for direct play and embedded tracks: such a track is not burned in and gets no WebVTT
             file; `selection` names it with `subtitleTrack` and without `subtitleDelivery`, and the player shows
             it from the file. An explicit `subtitleDelivery` (`text`, `burn`) and every HLS output are decided
             as before. Absent: as before.
@@ -15503,6 +17315,11 @@ components:
         hdr:
           type: boolean
           description: The display and the browser show HDR (the media query dynamic-range high); only then an HDR stream passes through.
+        interlacedOk:
+          type: boolean
+          description: |
+            Since contract 1.46.0 (concept 28 T-15): the player shows interlaced video itself (the Android
+            apps). Absent or false: the server removes the interlacing of a live channel with a transcode.
         name:
           type: string
           maxLength: 80
@@ -16476,11 +18293,15 @@ components:
           type: string
           enum: [file, feed]
           description: Since contract 1.23.0. `feed` is a podcast episode played from its enclosure, without media file.
+        liveChannel:
+          $ref: "#/components/schemas/AdminStreamLiveChannel"
 
     AdminStreamKind:
       type: string
-      description: Since contract 1.23.0. What a stream plays (concept 18, 17.4).
-      enum: [movie, episode, extra, audiobook, podcast_episode]
+      description: |
+        Since contract 1.23.0. What a stream plays (concept 18, 17.4); since contract 1.46.0 `live`, a
+        live session (concept 28). Clients read an unknown value as unknown.
+      enum: [movie, episode, extra, audiobook, podcast_episode, live]
 
     ProgressEvent:
       type: object
@@ -20008,13 +21829,15 @@ components:
       type: string
       description: |
         The kinds of entries of «Meine Medien» (contract 1.33.0, concept 21 P-11): a library, «Radio»,
-        «Sammlungen» and «User-Empfehlungen».
-      enum: [library, radio, collections, picks]
+        «Sammlungen» and «User-Empfehlungen»; since contract 1.46.0 «Live-TV» (`livetv`, concept 28,
+        listed only for a profile with the effective right «Live-TV»). Clients read an unknown value
+        as unknown and pass it over.
+      enum: [library, radio, livetv, collections, picks]
 
     MyMediaId:
       type: string
       description: "The identity of an entry of «Meine Medien»: its key, `library:<libraryId>` for a library."
-      pattern: "^(radio|collections|picks|library:[0-9]+)$"
+      pattern: "^(radio|livetv|collections|picks|library:[0-9]+)$"
       maxLength: 40
 
     MyMediaSetting:
@@ -20705,6 +22528,8 @@ components:
           description: The newest entries of the activity log, newest first; empty instead of absent.
           items:
             $ref: "#/components/schemas/ActivityEntry"
+        live:
+          $ref: "#/components/schemas/DashboardLive"
 
     ActivityEntry:
       type: object
@@ -20982,8 +22807,11 @@ components:
 
     JobTypeName:
       type: string
-      description: Name of a job type, `<package>.<name>` (`scan.library`, `metadata.vote_backfill`, `jobs.prune`). No enum, so a new type breaks no client.
-      pattern: "^[a-z]+\\.[a-z_]+$"
+      description: |
+        Name of a job type, `<package>.<name>` (`scan.library`, `metadata.vote_backfill`, `jobs.prune`);
+        since contract 1.46.0 also with a further part (`livetv.sources.refresh`, `livetv.logo.fetch`).
+        No enum, so a new type breaks no client.
+      pattern: "^[a-z]+(\\.[a-z_]+){1,2}$"
       examples: ["scan.library"]
 
     JobRun:
@@ -21179,7 +23007,8 @@ components:
           $ref: "#/components/schemas/JobTypeName"
         group:
           type: string
-          enum: [library, metadata, delivery, system]
+          description: Since contract 1.46.0 also `livetv` («Live-TV», concept 28).
+          enum: [library, metadata, delivery, system, livetv]
         trigger:
           type: string
           enum: [schedule, event, manual]
@@ -23814,6 +25643,11 @@ components:
           $ref: "#/components/schemas/AccountSeerrUser"
         wishLimit:
           $ref: "#/components/schemas/AccountWishLimit"
+        live:
+          $ref: "#/components/schemas/AccountLiveRights"
+          description: |
+            Since contract 1.46.0 (concept 28): the live switches of the account, the cap of all its
+            profiles. Administrators have «Live-TV» from the start, other accounts not.
 
     AccountRoleUpdate:
       type: object
@@ -25637,3 +27471,1647 @@ components:
             $ref: "#/components/schemas/RadioRelay"
         load:
           $ref: "#/components/schemas/RadioLoad"
+
+    LiveRights:
+      type: object
+      description: |
+        Since contract 1.46.0 (concept 28 stage 1a): what the active profile may do in live TV (rule 12).
+        Exactly the switch «Live-TV» of account and profile; there are no rights per channel or per
+        group.
+      required: [tv]
+      properties:
+        tv:
+          type: boolean
+          description: The right «Live-TV» is effective (account and profile allow it).
+        reason:
+          type: string
+          enum: [account_not_allowed, profile_not_allowed]
+          description: Why `tv` is false.
+
+    AccountLiveRights:
+      type: object
+      description: Since contract 1.46.0. The switch «Live-TV» of an account or an invitation, the cap of all its profiles.
+      required: [tv]
+      properties:
+        tv:
+          type: boolean
+
+    AccountLiveRightsUpdate:
+      type: object
+      description: Since contract 1.46.0. Only sent fields change.
+      properties:
+        tv:
+          type: boolean
+
+    DashboardLive:
+      type: object
+      description: Since contract 1.46.0 (LA-20). The live TV tile of the dashboard; absent while no source exists.
+      required: [ingests, viewers, disturbed]
+      properties:
+        ingests:
+          type: integer
+          minimum: 0
+          description: Running receivers.
+        viewers:
+          type: integer
+          minimum: 0
+        disturbed:
+          type: integer
+          minimum: 0
+          description: Channels in use that are disturbed now.
+        containment:
+          $ref: "#/components/schemas/LiveContainmentState"
+
+    LiveCategory:
+      type: string
+      description: The fixed, translated category list of the channels (E-28-18 (a)).
+      enum: [general, news, sports, movies_series, documentary, kids, music, culture, regional, entertainment, other]
+
+    LiveChannelState:
+      type: string
+      description: |
+        Health of the channel on the server: `disturbed` when a stream fails longer than the threshold.
+        A disturbed channel stays visible and may be tuned (LS-02).
+      enum: [ok, disturbed, unknown]
+
+    LiveChannelSort:
+      type: string
+      enum: [number, name]
+      default: number
+
+    LiveImageRef:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: URL of `getLiveChannelLogo` (w256) with `v` = content hash; another size replaces `w256`.
+        hash:
+          type: string
+          description: The content hash; absent without a stored logo (the client shows the initials).
+
+    LiveChannel:
+      type: object
+      description: A channel as the apps show it (contract 1.46.0). Not an `ItemRef`; carries no address.
+      required: [id, name, state, favorite, logo]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        number:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        name:
+          type: string
+        country:
+          type: string
+          minLength: 2
+          maxLength: 2
+          description: ISO 3166-1 alpha-2.
+        language:
+          type: string
+          description: ISO 639-1.
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveCategory"
+        state:
+          $ref: "#/components/schemas/LiveChannelState"
+        noAudio:
+          type: boolean
+          description: The channel has no sound (a picture-only channel); the player does not wait for audio.
+        noVideo:
+          type: boolean
+          description: The channel has no picture (a sound-only channel).
+        favorite:
+          type: boolean
+          description: A favourite of the active profile.
+        logo:
+          $ref: "#/components/schemas/LiveImageRef"
+
+    LiveChannelPage:
+      type: object
+      required: [items, total, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveChannel"
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+
+    LiveFacetCount:
+      type: object
+      required: [value, count]
+      properties:
+        value:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+
+    LiveChannelFacets:
+      type: object
+      description: Counts per value under the other filters of the request; the counts of a facet ignore its own selection.
+      required: [country, language, category]
+      properties:
+        country:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveFacetCount"
+        language:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveFacetCount"
+        category:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveFacetCount"
+
+    LiveHome:
+      type: object
+      description: The start page of live TV (LS-01) in stage 1a; rows hold at most 24 channels.
+      required: [recent, favorites]
+      properties:
+        recent:
+          type: array
+          maxItems: 24
+          items:
+            $ref: "#/components/schemas/LiveChannel"
+        favorites:
+          type: array
+          maxItems: 24
+          items:
+            $ref: "#/components/schemas/LiveChannel"
+
+    LiveFavoriteOrder:
+      type: object
+      required: [channelIds]
+      properties:
+        channelIds:
+          type: array
+          maxItems: 2000
+          items:
+            type: integer
+            format: int64
+
+    LiveSessionRequest:
+      type: object
+      description: |
+        Exactly one channel. There is no device field: the server takes the device from the sign-in
+        (RT-11).
+      required: [channelId]
+      properties:
+        channelId:
+          type: integer
+          format: int64
+          minimum: 1
+        capabilities:
+          $ref: "#/components/schemas/PlaybackCapabilities"
+        output:
+          $ref: "#/components/schemas/LiveOutputRequest"
+
+    LiveTuneRequest:
+      type: object
+      description: Exactly one channel.
+      required: [channelId]
+      properties:
+        channelId:
+          type: integer
+          format: int64
+          minimum: 1
+
+    LiveQuality:
+      type: string
+      enum: [auto, original, 1080p, 720p, 480p, 360p]
+
+    LiveOutputRequest:
+      type: object
+      properties:
+        quality:
+          $ref: "#/components/schemas/LiveQuality"
+        audioTrack:
+          type: integer
+          minimum: 0
+          description: Index into `LiveSession.tracks.audio`.
+        subtitleTrack:
+          type: integer
+          minimum: -1
+          description: Index into `LiveSession.tracks.subtitles`; -1 = off.
+
+    LiveSessionState:
+      type: string
+      description: |
+        The same list in `LiveSession` and `LiveHeartbeat`. `starting` with `startingReason` until the
+        first segment; `start_failed` with `startError` when a start deadline passed (the session stays
+        and may tune again); `reconnecting` only for a running playback whose source broke.
+      enum: [starting, start_failed, live, reconnecting]
+
+    LiveStartingReason:
+      type: string
+      description: |
+        With state `starting` (04 5.3, three deadlines); `retrying` = one immediate attempt on a waiting
+        or disturbed stream.
+      enum: [connecting, waiting_picture, waiting_transcode, first_segment, retrying]
+
+    LiveStartError:
+      type: object
+      required: [code]
+      description: The start attempt ended; hold and reservation are released, the session may tune again (04 9).
+      properties:
+        code:
+          type: string
+          enum: [live_source_unreachable, live_source_no_picture, live_start_timeout, live_source_rejected, transcode_busy, live_capacity]
+          description: |
+            `live_source_unreachable`: no first byte within deadline 1 (15 s) on every stream.
+            `live_source_no_picture`: no tables and keyframe within deadline 2. `live_start_timeout`: no
+            first segment within deadline 3 or 90 s in total. `live_source_rejected`: the source refuses a
+            further connection (04 5.3).
+
+    LiveTrack:
+      type: object
+      required: [index]
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        language:
+          type: string
+          description: ISO 639 code from the stream, when it names one.
+        codec:
+          type: string
+          description: ffprobe name of the codec (`aac`, `mp2`, `ac3`, `dvb_subtitle`).
+        channels:
+          type: integer
+          minimum: 1
+        label:
+          type: string
+          description: Name of the track in the stream, when it names one.
+
+    LiveDecision:
+      type: object
+      required: [path]
+      description: How the server delivers the channel to this device (04 7.1, T-12, T-14).
+      properties:
+        path:
+          type: string
+          enum: [original, audio_transcode, video_transcode]
+        reason:
+          type: string
+          description: Stable reason code like the reasons of the playback decision.
+        hardware:
+          type: boolean
+        cappedTo:
+          type: string
+          description: The quality cap from the profile limits («Höchstens 720p»).
+        audioOmitted:
+          type: string
+          enum: [containment_unavailable]
+          description: |
+            Since contract 1.46.0 (additive, before its release). The channel plays on the original path without its
+            sound: the picture plays on this device, the sound needs a transcode (`reason` `audio_codec`, for example
+            AC-3 in the browser), and the server runs no live ffmpeg without containment (E-28-04 (b)). The client
+            shows «Ton dieses Senders braucht Umwandlung, Eindämmung nicht verfügbar». Absent when the sound plays.
+            A channel whose picture needs a transcode stays unplayable (`reason` `containment_unavailable`).
+
+    LiveSessionTracks:
+      type: object
+      required: [audio, subtitles, qualities]
+      properties:
+        audio:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveTrack"
+        subtitles:
+          type: array
+          description: |
+            Subtitle tracks the device can choose: in stage 1a DVB subtitles in the apps where Media3 reads
+            them; none in the browser, teletext in no client (E-28-56 (a)).
+          items:
+            $ref: "#/components/schemas/LiveTrack"
+        qualities:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveQuality"
+
+    LiveSession:
+      type: object
+      description: A live session (T-9, contract 1.46.0).
+      required: [id, kind, tune, playlistUrl, heartbeatSeconds, state, decision, tracks]
+      properties:
+        id:
+          type: string
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
+        kind:
+          type: string
+          enum: [live]
+        tune:
+          type: integer
+          minimum: 1
+          description: Tune number; part of the playlist path and of the token.
+        playlistUrl:
+          type: string
+          description: The master playlist (`getLivePlayMaster`) with the live token `lt`.
+        startPosition:
+          type: number
+          description: Seconds from the start of the playlist where the client starts.
+        heartbeatSeconds:
+          type: integer
+          enum: [10]
+        state:
+          $ref: "#/components/schemas/LiveSessionState"
+        startingReason:
+          $ref: "#/components/schemas/LiveStartingReason"
+        startError:
+          $ref: "#/components/schemas/LiveStartError"
+        channel:
+          $ref: "#/components/schemas/LiveChannel"
+        decision:
+          $ref: "#/components/schemas/LiveDecision"
+        tracks:
+          $ref: "#/components/schemas/LiveSessionTracks"
+
+    LiveHeartbeatRequest:
+      type: object
+      properties:
+        playing:
+          type: boolean
+          description: |
+            A reported pause, for display and for throttling a transcode only; the watch time counts every
+            delivered, distinct segment regardless of it. Without a session buffer a reported pause ends
+            the session after 60 s. Absent = playing.
+        positionDateTime:
+          type: integer
+          format: int64
+          description: Program date-time of the playback position, Unix ms.
+
+    LiveHeartbeat:
+      type: object
+      required: [state, expiresInSeconds]
+      properties:
+        state:
+          $ref: "#/components/schemas/LiveSessionState"
+        startingReason:
+          $ref: "#/components/schemas/LiveStartingReason"
+        startError:
+          $ref: "#/components/schemas/LiveStartError"
+        expiresInSeconds:
+          type: integer
+          minimum: 0
+          description: Seconds until the session ends without a further heartbeat (60).
+        liveEdge:
+          type: integer
+          format: int64
+          description: Program date-time of the newest segment, Unix ms.
+        notices:
+          type: array
+          items:
+            type: string
+            enum: [transcode_too_slow, retry_in, audio_needs_transcode]
+        retryInSeconds:
+          type: integer
+          minimum: 0
+          description: With state `reconnecting` («Nächster Versuch in 20 s»).
+        remainingWatchMinutes:
+          type: integer
+          minimum: 0
+          description: For a profile with a daily limit.
+        playlistUrl:
+          type: string
+          description: |
+            A new token after 11 hours (12 hours per tune), only while channel and source are active
+            (T-29); the client swaps it.
+
+    LiveContainmentState:
+      type: object
+      required: [state]
+      description: |
+        Whether the containment of live ffmpeg is in force (RT-01, T-27). `unavailable`: no live
+        transcode, only the original; channels that need a transcode cannot be played (E-28-04 (b)).
+      properties:
+        state:
+          type: string
+          enum: [available, unavailable]
+        reason:
+          type: string
+          description: Stable code why it is unavailable (`landlock_missing`, `seccomp_missing`).
+        consequence:
+          type: string
+          enum: [original_only]
+
+    LiveOverview:
+      type: object
+      description: The overview of LA-01 (contract 1.46.0).
+      required: [counts, attention, setup, containment]
+      properties:
+        counts:
+          type: object
+          required: [sources, channels, activeChannels, ingests, viewers, disturbed]
+          properties:
+            sources:
+              type: integer
+              minimum: 0
+            channels:
+              type: integer
+              minimum: 0
+            activeChannels:
+              type: integer
+              minimum: 0
+            ingests:
+              type: integer
+              minimum: 0
+            viewers:
+              type: integer
+              minimum: 0
+            transcodes:
+              type: integer
+              minimum: 0
+            disturbed:
+              type: integer
+              minimum: 0
+        attention:
+          type: array
+          maxItems: 50
+          description: «Braucht Aufmerksamkeit», newest first.
+          items:
+            $ref: "#/components/schemas/LiveAttention"
+        resources:
+          $ref: "#/components/schemas/LiveResources"
+        setup:
+          type: object
+          required: [hasSource, hasChannels, accountsEnabled]
+          properties:
+            hasSource:
+              type: boolean
+            hasChannels:
+              type: boolean
+            accountsEnabled:
+              type: integer
+              minimum: 0
+              description: Accounts with the switch «Live-TV» on.
+        containment:
+          $ref: "#/components/schemas/LiveContainmentState"
+
+    LiveAttention:
+      type: object
+      required: [kind, since]
+      description: One entry of «Braucht Aufmerksamkeit». The client builds the sentence from `kind` and the fields.
+      properties:
+        kind:
+          type: string
+          description: |
+            Kind of the entry. No enum, so a new kind breaks no client. Known kinds: `channel_disturbed`,
+            `source_import_failed`, `source_access_check`, `source_host_mismatch`.
+        channelId:
+          type: integer
+          format: int64
+        channelName:
+          type: string
+        sourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        code:
+          type: string
+          description: Stable code of the error, translated by the client.
+        since:
+          type: integer
+          format: int64
+
+    LiveHoldReason:
+      type: string
+      description: Why a receiver runs (T-17). In stage 1a only viewers hold a receiver.
+      enum: [viewer]
+
+    LiveIngestState:
+      type: string
+      description: «grace» = the last viewer left, the receiver runs on for the grace time.
+      enum: [connecting, running, reconnecting, disturbed, grace]
+
+    LiveStreamParams:
+      type: object
+      description: Stored parameters of a stream (LA-06 «Technik»).
+      properties:
+        video:
+          $ref: "#/components/schemas/LiveVideoParams"
+        audio:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveAudioParams"
+        subtitles:
+          type: array
+          items:
+            type: string
+        bitrateKbps:
+          type: integer
+          minimum: 0
+        segmentSeconds:
+          type: number
+          description: Duration of the source segments of an HLS stream.
+
+    LiveIngestViewer:
+      type: object
+      required: [accountEmail, profileName, mode]
+      description: A viewer of a receiver (W-6 rule).
+      properties:
+        accountEmail:
+          type: string
+        profileName:
+          type: string
+        deviceName:
+          type: string
+        mode:
+          type: string
+          enum: [original, audio_transcode, video_transcode]
+        audioOmitted:
+          type: string
+          enum: [containment_unavailable]
+          description: Since contract 1.46.0 (additive). As `LiveDecision.audioOmitted`; absent when the sound plays.
+
+    LiveIngest:
+      type: object
+      required: [channelId, state, reasons, viewers, since]
+      properties:
+        channelId:
+          type: integer
+          format: int64
+        channelName:
+          type: string
+        number:
+          type: integer
+        source:
+          $ref: "#/components/schemas/LiveIngestSource"
+        state:
+          $ref: "#/components/schemas/LiveIngestState"
+        attempt:
+          $ref: "#/components/schemas/LiveIngestAttempt"
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveHoldReason"
+        since:
+          type: integer
+          format: int64
+        viewers:
+          type: integer
+          minimum: 0
+        params:
+          $ref: "#/components/schemas/LiveStreamParams"
+        transcodes:
+          $ref: "#/components/schemas/LiveIngestTranscodes"
+        ringBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        error:
+          type: string
+          description: Stable code of the last error, translated by the client.
+        viewersDetail:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveIngestViewer"
+
+    LiveSourceRuntime:
+      type: object
+      readOnly: true
+      description: |
+        Runtime state of a source from memory, not a setting and not stored; empty after a restart
+        (E-28-69 (a), 04 5.3).
+      properties:
+        precautionResting:
+          $ref: "#/components/schemas/LivePrecautionResting"
+        singleStream:
+          $ref: "#/components/schemas/LiveSingleStream"
+    LiveDiagnostics:
+      type: object
+      required: [now, sources, days7, perChannel]
+      properties:
+        now:
+          type: array
+          description: Channels disturbed right now.
+          items:
+            $ref: "#/components/schemas/LiveDisturbance"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveSourceDiagnosis"
+        days7:
+          type: object
+          required: [outages, reconnects, heat]
+          properties:
+            outages:
+              type: integer
+              minimum: 0
+            reconnects:
+              type: integer
+              minimum: 0
+            heat:
+              type: array
+              description: Outages per hour, 7 rows (oldest day first) of 24 hours.
+              maxItems: 7
+              items:
+                type: array
+                maxItems: 24
+                items:
+                  type: integer
+                  minimum: 0
+        perChannel:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveChannelDiagnosis"
+    LiveEvent:
+      type: object
+      required: [id, at, kind]
+      properties:
+        id:
+          type: integer
+          format: int64
+        at:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          description: |
+            Kind of the event. No enum, so a new kind breaks no client. Known kinds: `ingest_started`,
+            `ingest_ended`, `reconnect`, `disturbed`, `recovered`, `precaution_resting`, `single_stream`,
+            `access_check`, `import_done`, `import_failed`.
+        channelId:
+          type: integer
+          format: int64
+        channelName:
+          type: string
+        sourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        code:
+          type: string
+          description: Stable code, translated by the client.
+        host:
+          type: string
+          description: The host of an address involved; never a path, a user or a password.
+
+    LiveEventPage:
+      type: object
+      required: [items, total, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveEvent"
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+
+    LiveSourceKind:
+      type: string
+      description: |
+        Exactly the kinds of LTV-003: an M3U or M3U8 list by address (`m3u_url`) or as uploaded file
+        (`m3u_file`), Xtream live (`xtream`) and one stream address (`single`). No tuner, SAT>IP, DVB,
+        HDHomeRun or TVHeadend.
+      enum: [m3u_url, m3u_file, xtream, single]
+
+    LiveImportState:
+      type: string
+      enum: [never, running, ok, unchanged, failed]
+
+    LiveAccessState:
+      type: string
+      description: «Zugang prüfen» (`check`) is a quarantine with a next attempt (04 5.3).
+      enum: [ok, check]
+
+    LiveSource:
+      type: object
+      description: |
+        A source without its secrets (T-28): no address, user, password, header value or user agent;
+        `site` is scheme, host and port only. There is no connection limit, subscription, expiry or
+        consumption per source.
+      required: [id, kind, name, enabled, importState, accessState, hasCredentials, headerNames, origins,
+                 newChannelsEnabled, takeGroups, takeNumbers, counts]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          $ref: "#/components/schemas/LiveSourceKind"
+        name:
+          type: string
+        enabled:
+          type: boolean
+        site:
+          type: string
+          description: Scheme, host and port only; absent for an uploaded file.
+        hasCredentials:
+          type: boolean
+        headerNames:
+          type: array
+          description: Names only; values are never returned.
+          items:
+            type: string
+        hasCustomUserAgent:
+          type: boolean
+          description: The value is encrypted and never returned.
+        origins:
+          type: array
+          description: The origins (scheme, host, port) the secrets of the source may go to.
+          items:
+            type: string
+        newChannelsEnabled:
+          type: boolean
+          description: New channels of an import start enabled.
+        takeGroups:
+          type: boolean
+        takeNumbers:
+          type: boolean
+        importState:
+          $ref: "#/components/schemas/LiveImportState"
+        importError:
+          type: string
+          description: Stable code, translated by the client.
+        lastImportAt:
+          type: integer
+          format: int64
+        progress:
+          $ref: "#/components/schemas/LiveProgress"
+        accessState:
+          $ref: "#/components/schemas/LiveAccessState"
+        accessRetryAt:
+          type: integer
+          format: int64
+        hostMismatch:
+          type: boolean
+          description: The list points to hosts outside the origins; their secrets are not sent there.
+        running:
+          $ref: "#/components/schemas/LiveRunning"
+        runtime:
+          $ref: "#/components/schemas/LiveSourceRuntime"
+        counts:
+          type: object
+          description: "`orphans` = channels without another source (the question of LA-02, S-6)."
+          required: [channels, active, missing, groups, orphans, orphanFavorites]
+          properties:
+            channels:
+              type: integer
+              minimum: 0
+            active:
+              type: integer
+              minimum: 0
+            missing:
+              type: integer
+              minimum: 0
+            groups:
+              type: integer
+              minimum: 0
+            orphans:
+              type: integer
+              minimum: 0
+            orphanFavorites:
+              type: integer
+              minimum: 0
+
+    LiveSourceHeaderWrite:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[A-Za-z0-9-]+$"
+        value:
+          type: string
+          maxLength: 1024
+          writeOnly: true
+          description: Absent keeps the stored value of this header.
+
+    LiveSourceWrite:
+      type: object
+      description: |
+        Create and update of a source. Secret fields are write-only: absent = unchanged, an empty string =
+        remove. An address with `user:password@` is split into the credential fields and stored without
+        them. `headers` replaces the whole list. On create `kind` and `name` are required.
+      properties:
+        kind:
+          $ref: "#/components/schemas/LiveSourceKind"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        url:
+          type: string
+          maxLength: 4096
+          writeOnly: true
+        username:
+          type: string
+          maxLength: 256
+          writeOnly: true
+        password:
+          type: string
+          maxLength: 256
+          writeOnly: true
+        headers:
+          type: array
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/LiveSourceHeaderWrite"
+        userAgent:
+          type: string
+          maxLength: 256
+          writeOnly: true
+        uploadId:
+          type: string
+          maxLength: 64
+          description: For `m3u_file`, from `uploadLiveFile`.
+        previewImportId:
+          type: integer
+          format: int64
+          description: Apply this preview run (outcome `preview`) instead of fetching again (S-3).
+        excludeEntries:
+          type: array
+          maxItems: 100000
+          description: Entries (`LiveImportItem.seq`) of the preview that are not taken over.
+          items:
+            type: integer
+            minimum: 1
+        single:
+          type: object
+          description: "For `single` (LA-03 step 4): a new channel, or a further stream of an existing one."
+          properties:
+            newChannel:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                number:
+                  type: integer
+                  minimum: 1
+                  maximum: 9999
+            addToChannelId:
+              type: integer
+              format: int64
+              minimum: 1
+        origins:
+          type: array
+          maxItems: 16
+          description: The origins (`https://host:port`) the secrets may go to, besides the one of the address.
+          items:
+            type: string
+            maxLength: 300
+        newChannelsEnabled:
+          type: boolean
+        takeGroups:
+          type: boolean
+        takeNumbers:
+          type: boolean
+        enabled:
+          type: boolean
+
+    LiveSourceTestRequest:
+      description: A new source (fields of `LiveSourceWrite`) or an existing one (`sourceId`; given fields override).
+      allOf:
+        - $ref: "#/components/schemas/LiveSourceWrite"
+        - type: object
+          properties:
+            sourceId:
+              type: integer
+              format: int64
+              minimum: 1
+
+    LiveSourceTest:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [playlist, single_stream, xtream_ok, error]
+        error:
+          type: string
+          enum: [auth_rejected, unreachable, timeout, not_a_playlist, too_large, drm, local_not_allowed, hls_manifest_not_list, unsupported_scheme,
+            redirect_downgrade, too_many_redirects, access_missing]
+          description: |
+            `unsupported_scheme` («Protokoll nicht unterstützt») for every scheme but http and https; no connection is made.
+            Since contract 1.46.0 also (additive, before its release): `redirect_downgrade` (a redirect from https to
+            http, refused), `too_many_redirects` (more than 5), `access_missing` (an existing source whose stored
+            credentials are gone, for example after a backup without secrets; enter them again). A failed certificate
+            check is `unreachable`.
+        errorLine:
+          type: integer
+        playlist:
+          $ref: "#/components/schemas/LivePlaylistSummary"
+        xtream:
+          $ref: "#/components/schemas/LiveXtreamSummary"
+        stream:
+          $ref: "#/components/schemas/LiveStreamTest"
+        previewImportId:
+          type: integer
+          format: int64
+          description: A run with outcome `preview`, kept 1 hour; read with `getLiveSourceImport`.
+
+    LiveImport:
+      type: object
+      required: [id, trigger, outcome, startedAt, counts]
+      properties:
+        id:
+          type: integer
+          format: int64
+        trigger:
+          type: string
+          enum: [manual, create, upload, test]
+        outcome:
+          type: string
+          enum: [running, ok, unchanged, failed, preview]
+        startedAt:
+          type: integer
+          format: int64
+        finishedAt:
+          type: integer
+          format: int64
+        counts:
+          type: object
+          properties:
+            new:
+              type: integer
+            changed:
+              type: integer
+            missing:
+              type: integer
+            duplicates:
+              type: integer
+            faulty:
+              type: integer
+            unchanged:
+              type: integer
+            blockedLocal:
+              type: integer
+            drm:
+              type: integer
+        error:
+          type: string
+        errorLine:
+          type: integer
+
+    LiveImportItemKind:
+      type: string
+      enum: [new, changed, missing, duplicate, faulty]
+
+    LiveImportItem:
+      type: object
+      required: [seq, kind]
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+        kind:
+          $ref: "#/components/schemas/LiveImportItemKind"
+        channelId:
+          type: integer
+          format: int64
+        entryName:
+          type: string
+        line:
+          type: integer
+        changes:
+          type: array
+          items:
+            type: string
+            enum: [name_changed, url_changed, logo_changed, group_changed, number_changed, identity_conflict]
+        excluded:
+          type: boolean
+          description: Preview only.
+        kept:
+          type: array
+          description: What the import kept because the administration set it (locks).
+          items:
+            type: string
+            enum: [own_name, own_logo, own_number]
+        favorites:
+          type: integer
+          minimum: 0
+        duplicateOf:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          description: Stable code of a faulty entry, translated by the client.
+
+    LiveImportItemPage:
+      type: object
+      required: [items, total, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveImportItem"
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+
+    LiveUpload:
+      type: object
+      required: [uploadId, bytes, sha256]
+      properties:
+        uploadId:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+
+    LiveJobAccepted:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: integer
+          format: int64
+
+    AdminLiveChannelStatus:
+      type: string
+      enum: [available, disturbed, missing, no_source, inactive, new]
+
+    AdminLiveChannelRow:
+      type: object
+      description: One row of `listAdminLiveChannels`, only the columns of LA-05 (RD-28).
+      required: [id, name, enabled, status, streamCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: integer
+        name:
+          type: string
+        sourceName:
+          type: string
+        logo:
+          $ref: "#/components/schemas/LiveImageRef"
+        groupNames:
+          type: array
+          description: The groups of the list the channel's streams name.
+          items:
+            type: string
+        country:
+          type: string
+        language:
+          type: string
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveCategory"
+        streamCount:
+          type: integer
+          minimum: 0
+        activeSourceName:
+          type: string
+        enabled:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/AdminLiveChannelStatus"
+        statusSince:
+          type: integer
+          format: int64
+
+    AdminLiveChannelPage:
+      type: object
+      required: [items, total, offset, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminLiveChannelRow"
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+        counts:
+          type: object
+          required: [active, total, byStatus]
+          properties:
+            active:
+              type: integer
+              minimum: 0
+            total:
+              type: integer
+              minimum: 0
+            byStatus:
+              type: object
+              additionalProperties:
+                type: integer
+                minimum: 0
+
+    AdminLiveStream:
+      type: object
+      required: [id, rank, sourceId, sourceName, state]
+      description: A stream of a channel without its address (T-28).
+      properties:
+        id:
+          type: integer
+          format: int64
+        rank:
+          type: integer
+          minimum: 1
+        sourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        nameInSource:
+          type: string
+        site:
+          type: string
+          description: Scheme, host and port only.
+        scheme:
+          type: string
+          enum: [http, https]
+        format:
+          type: string
+          enum: [ts, hls]
+        state:
+          type: string
+          enum: [unknown, ok, failing, drm, encrypted, local_not_allowed, unsupported]
+        stateSince:
+          type: integer
+          format: int64
+        lastError:
+          type: string
+        missingSince:
+          type: integer
+          format: int64
+
+    AdminLiveChannelLock:
+      type: string
+      enum: [name, logo, number, country, language, categories, streams]
+
+    AdminLiveChannel:
+      allOf:
+        - $ref: "#/components/schemas/LiveChannel"
+        - type: object
+          required: [enabled, status, locks, streams]
+          properties:
+            enabled:
+              type: boolean
+            disabledAt:
+              type: integer
+              format: int64
+              description: «deaktiviert seit»; playback on it ends at the latest 12 h later (T-29).
+            running:
+              $ref: "#/components/schemas/LiveRunning"
+            playability:
+              type: array
+              items:
+                type: string
+                enum: [transcode_only, long_gop]
+              description: «nur mit Umwandlung abspielbar», «lange Bildgruppen» (04 10.8).
+            status:
+              $ref: "#/components/schemas/AdminLiveChannelStatus"
+            missingSince:
+              type: integer
+              format: int64
+            disturbedSince:
+              type: integer
+              format: int64
+            sourceName:
+              type: string
+              description: Name of the rank-1 stream in its source.
+            groupNames:
+              type: array
+              items:
+                type: string
+            locks:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminLiveChannelLock"
+            streams:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminLiveStream"
+            technical:
+              $ref: "#/components/schemas/LiveStreamParams"
+            availability:
+              $ref: "#/components/schemas/LiveAvailability"
+            usage:
+              $ref: "#/components/schemas/LiveChannelUsage"
+
+    LiveChannelUpdate:
+      type: object
+      description: |
+        Partial update; only sent fields change, and a set field locks itself against the import.
+        `number` 0 removes the number, an empty `country` or `language` removes the value.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        resetName:
+          type: boolean
+          description: Back to the name of the source (lifts the lock).
+        number:
+          type: integer
+          minimum: 0
+          maximum: 9999
+        country:
+          type: string
+          pattern: "^([A-Z]{2})?$"
+        language:
+          type: string
+          pattern: "^([a-z]{2,3})?$"
+        categories:
+          type: array
+          maxItems: 11
+          items:
+            $ref: "#/components/schemas/LiveCategory"
+        enabled:
+          type: boolean
+        noAudio:
+          type: boolean
+        noVideo:
+          type: boolean
+        logo:
+          type: object
+          required: [mode]
+          properties:
+            mode:
+              type: string
+              enum: [source, url]
+            url:
+              type: string
+              maxLength: 4096
+              writeOnly: true
+              description: With `mode` url; only the server fetches it, through the network guard.
+
+    LiveEndNowResult:
+      type: object
+      required: [viewersEnded]
+      properties:
+        viewersEnded:
+          type: integer
+          minimum: 0
+
+    LiveStreamOrder:
+      type: object
+      required: [streamIds]
+      properties:
+        streamIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: integer
+            format: int64
+
+    LiveStreamTest:
+      type: object
+      required: [reachable]
+      description: The result of one check of a stream; carries no address.
+      properties:
+        reachable:
+          type: boolean
+        responseMs:
+          type: integer
+          minimum: 0
+        firstFrameMs:
+          type: integer
+          minimum: 0
+        params:
+          $ref: "#/components/schemas/LiveStreamParams"
+        noAudio:
+          type: boolean
+        code:
+          type: string
+          description: Stable code of the failure, translated by the client.
+
+    LiveConfig:
+      type: object
+      description: The settings of stage 1a (contract 1.46.0); sections of later stages come with them.
+      required: [reception, monitoring]
+      properties:
+        reception:
+          type: object
+          required: [graceSeconds, maxIngests, ringBudgetMb, effectiveRingBudgetMb, maxSessions, transcodeSharePct]
+          properties:
+            graceSeconds:
+              type: integer
+              minimum: 15
+              maximum: 300
+              description: How long a receiver runs on after its last viewer left on his own.
+            maxIngests:
+              type: integer
+              minimum: 1
+              maximum: 200
+            ringBudgetMb:
+              type: integer
+              minimum: 0
+              maximum: 8192
+              description: Memory of the start buffers together; 0 = automatic (an eighth of the memory, at most 512 MB).
+            effectiveRingBudgetMb:
+              type: integer
+              minimum: 0
+              readOnly: true
+            maxSessions:
+              type: integer
+              minimum: 1
+              maximum: 200
+            transcodeSharePct:
+              type: integer
+              minimum: 0
+              maximum: 100
+              description: Share of the transcode budget live TV may take.
+        monitoring:
+          type: object
+          required: [alertAfterMinutes, alertUsedOnly]
+          properties:
+            alertAfterMinutes:
+              type: integer
+              enum: [5, 10, 15, 30, 60]
+            alertUsedOnly:
+              type: boolean
+              description: Report only disturbed channels that somebody watches.
+
+    LiveConfigUpdate:
+      type: object
+      description: Any subset of `LiveConfig`; `ringBudgetMb` 0 = automatic, otherwise 64 to 8192.
+      properties:
+        reception:
+          type: object
+          properties:
+            graceSeconds:
+              type: integer
+              minimum: 15
+              maximum: 300
+            maxIngests:
+              type: integer
+              minimum: 1
+              maximum: 200
+            ringBudgetMb:
+              type: integer
+              minimum: 0
+              maximum: 8192
+            maxSessions:
+              type: integer
+              minimum: 1
+              maximum: 200
+            transcodeSharePct:
+              type: integer
+              minimum: 0
+              maximum: 100
+        monitoring:
+          type: object
+          properties:
+            alertAfterMinutes:
+              type: integer
+              enum: [5, 10, 15, 30, 60]
+            alertUsedOnly:
+              type: boolean
+
+    LiveDisturbance:
+      type: object
+      required: [channelId, name, kind, since]
+      properties:
+        channelId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [unreachable, no_audio, reconnecting]
+        since:
+          type: integer
+          format: int64
+        nextAttempt:
+          type: integer
+          format: int64
+
+    LiveSourceDiagnosis:
+      type: object
+      required: [sourceId, name, accessState]
+      properties:
+        sourceId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        accessState:
+          $ref: "#/components/schemas/LiveAccessState"
+        accessRetryAt:
+          type: integer
+          format: int64
+        runtime:
+          $ref: "#/components/schemas/LiveSourceRuntime"
+
+    LiveChannelDiagnosis:
+      type: object
+      required: [channelId, name, outages7d, reconnects7d]
+      properties:
+        channelId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        outages7d:
+          type: integer
+          minimum: 0
+        reconnects7d:
+          type: integer
+          minimum: 0
+        lastError:
+          type: string
+
+    LiveVideoParams:
+      type: object
+      properties:
+        codec:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+        fps:
+          type: number
+        interlaced:
+          type: boolean
+
+    LiveAudioParams:
+      type: object
+      properties:
+        codec:
+          type: string
+        channels:
+          type: integer
+        language:
+          type: string
+
+    LiveIngestSource:
+      type: object
+      properties:
+        sourceName:
+          type: string
+        rank:
+          type: integer
+        site:
+          type: string
+          description: Scheme, host and port only (T-28).
+
+    LiveIngestAttempt:
+      type: object
+      required: [n, of]
+      properties:
+        n:
+          type: integer
+        of:
+          type: integer
+
+    LiveIngestTranscodes:
+      type: object
+      properties:
+        direct:
+          type: integer
+        transcoded:
+          type: integer
+        hardware:
+          type: string
+
+    LiveProgress:
+      type: object
+      description: While an import runs (job progress).
+      required: [done, total]
+      properties:
+        done:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+
+    LiveRunning:
+      type: object
+      description: |
+        What runs on a source or a channel, numbers only: the number for the confirmation before removing
+        or changing a source (all its receivers end within 5 s) or before «sofort beenden» (T-29).
+      required: [viewers]
+      properties:
+        viewers:
+          type: integer
+          minimum: 0
+
+    LivePrecautionResting:
+      type: object
+      description: «Vorsorglicher Empfang ruht»; 30 min, on repetition 6 h, then 24 h.
+      properties:
+        since:
+          type: integer
+          format: int64
+        until:
+          type: integer
+          format: int64
+        pattern:
+          type: string
+          enum: [rejection, displacement]
+          description: A = rejection, B = displacement.
+
+    LiveSingleStream:
+      type: object
+      description: «Ein-Strom-Betrieb» after pattern B; the server opens no second connection to this source.
+      properties:
+        since:
+          type: integer
+          format: int64
+        until:
+          type: integer
+          format: int64
+
+    LivePlaylistSummary:
+      type: object
+      properties:
+        entries:
+          type: integer
+        groups:
+          type: integer
+        withLogo:
+          type: integer
+
+    LiveXtreamSummary:
+      type: object
+      properties:
+        liveChannels:
+          type: integer
+        categories:
+          type: integer
+
+    LiveResources:
+      type: object
+      description: Values the server cannot read are absent (E-28-19 (A)).
+      properties:
+        cpuPct:
+          type: integer
+          minimum: 0
+          maximum: 100
+        gpuPct:
+          type: integer
+          minimum: 0
+          maximum: 100
+        ramBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        ringBytes:
+          type: integer
+          format: int64
+          minimum: 0
+
+    LiveAvailability:
+      type: object
+      properties:
+        outages7d:
+          type: integer
+          minimum: 0
+        reconnects7d:
+          type: integer
+          minimum: 0
+
+    LiveChannelUsage:
+      type: object
+      description: Numbers only, no profiles; also the numbers of the delete question (S-5).
+      required: [favorites]
+      properties:
+        favorites:
+          type: integer
+          minimum: 0
+
+    AdminStreamLiveChannel:
+      type: object
+      description: |
+        Since contract 1.46.0, `AdminStream.kind` live only: the channel. A live session has no title:
+        `itemId` and `mediaFileId` carry the live session id, `itemTitle` the channel name, `source` is
+        `feed`.
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        number:
+          type: integer

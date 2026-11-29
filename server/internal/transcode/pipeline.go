@@ -408,6 +408,9 @@ func videoPipeline(caps Capabilities, v Stream, p Plan) chain {
 	level, qsvLevel := strconv.Itoa(lvl/10)+"."+strconv.Itoa(lvl%10), strconv.Itoa(lvl)
 	tonemap, cbr := p.Target.Tonemap, p.Target.ConstantRate
 	tm := tonemapperOf(caps)
+	// di is the deinterlacer of a live channel with interlacing (T-15), in software frames; each
+	// hardware branch below puts its own filter in front of its scaler instead.
+	di := deinterlaceFilters(p.Target.Deinterlace, deinterlaceCPU)
 	var c chain
 	placebo := caps.Backend == BackendNVENC && tm == TonemapPlacebo && hwDecodable(v)
 	if tonemap && v.DolbyVisionProfile > 0 && v.ColorTransfer == "" && !placebo {
@@ -417,28 +420,29 @@ func videoPipeline(caps Capabilities, v Stream, p Plan) chain {
 	case BackendNVENC:
 		hw := hwDecodable(v)
 		cudaIn := []string{"-hwaccel", "cuda", "-hwaccel_output_format", "cuda"}
+		cudaDI := deinterlaceFilters(p.Target.Deinterlace, deinterlaceCUDA)
 		switch {
 		case hw && !tonemap:
 			c.in = cudaIn
-			c.body = append(c.body, "scale_cuda=w="+w+":h="+h+":format=nv12")
+			c.body = slices.Concat(c.body, cudaDI, []string{"scale_cuda=w=" + w + ":h=" + h + ":format=nv12"})
 			c.hwOut = true
 		case hw && tm == TonemapCUDA:
 			c.in = cudaIn
-			c.body = append(c.body, "scale_cuda=w="+w+":h="+h, cudaTonemapFilter)
+			c.body = slices.Concat(c.body, cudaDI, []string{"scale_cuda=w=" + w + ":h=" + h, cudaTonemapFilter})
 			c.hwOut = true
 		case placebo:
 			// The Vulkan device is derived from the decoder's CUDA device, so both use the same GPU.
 			c.in = []string{"-init_hw_device", "cuda=cu", "-init_hw_device", "vulkan=vk@cu", "-filter_hw_device", "vk",
 				"-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-hwaccel_device", "cu"}
-			c.body = append(c.body, "scale_cuda=w="+w+":h="+h, "hwdownload", "format=p010le", "hwupload",
-				placeboFilter(w, h, v.DolbyVisionProfile > 0), "hwdownload", "format=yuv420p")
+			c.body = slices.Concat(c.body, cudaDI, []string{"scale_cuda=w=" + w + ":h=" + h, "hwdownload", "format=p010le", "hwupload",
+				placeboFilter(w, h, v.DolbyVisionProfile > 0), "hwdownload", "format=yuv420p"})
 		case hw:
 			// ffmpeg without tonemap_cuda and libplacebo: scale on the GPU, tonemap on the CPU.
 			c.in = cudaIn
-			c.body = append(c.body, "scale_cuda=w="+w+":h="+h, "hwdownload", "format=p010le")
+			c.body = slices.Concat(c.body, cudaDI, []string{"scale_cuda=w=" + w + ":h=" + h, "hwdownload", "format=p010le"})
 			c.body = append(c.body, cpuTonemap()...)
 		default:
-			c.body = append(c.body, softwareChain(w, h, tonemap)...)
+			c.body = slices.Concat(c.body, di, softwareChain(w, h, tonemap))
 		}
 		rc := []string{"-rc", "vbr", "-cq", "23", "-b:v", "0"}
 		if cbr {
@@ -458,11 +462,12 @@ func videoPipeline(caps Capabilities, v Stream, p Plan) chain {
 		case tonemap:
 			vpp += ":tonemap=1"
 		}
+		qsvDI := deinterlaceFilters(p.Target.Deinterlace, deinterlaceQSV)
 		if dec, ok := qsvDecoder[v.Codec]; ok && hwDecodable(v) {
 			c.in = append(c.in, "-hwaccel", "qsv", "-hwaccel_output_format", "qsv", "-c:v", dec)
-			c.body = append(c.body, vpp)
+			c.body = slices.Concat(c.body, qsvDI, []string{vpp})
 		} else {
-			c.body = append(c.body, "format="+uploadFormat(v), "hwupload=extra_hw_frames=64", vpp)
+			c.body = slices.Concat(c.body, []string{"format=" + uploadFormat(v), "hwupload=extra_hw_frames=64"}, qsvDI, []string{vpp})
 		}
 		c.hwOut = true
 		if cpuTM {
@@ -485,18 +490,19 @@ func videoPipeline(caps Capabilities, v Stream, p Plan) chain {
 		if hw {
 			c.in = append(c.in, "-hwaccel", "vaapi", "-hwaccel_output_format", "vaapi", "-hwaccel_device", "va")
 		}
+		vaDI := deinterlaceFilters(p.Target.Deinterlace, deinterlaceVAAPI)
 		switch {
 		case hw && !tonemap:
-			c.body = append(c.body, "scale_vaapi=w="+w+":h="+h+":format=nv12")
+			c.body = slices.Concat(c.body, vaDI, []string{"scale_vaapi=w=" + w + ":h=" + h + ":format=nv12"})
 			c.hwOut = true
 		case hw && tm == TonemapVAAPI:
-			c.body = append(c.body, "tonemap_vaapi=format=nv12:t=bt709:m=bt709:p=bt709", "scale_vaapi=w="+w+":h="+h)
+			c.body = slices.Concat(c.body, vaDI, []string{"tonemap_vaapi=format=nv12:t=bt709:m=bt709:p=bt709", "scale_vaapi=w=" + w + ":h=" + h})
 			c.hwOut = true
 		case hw:
-			c.body = append(c.body, "scale_vaapi=w="+w+":h="+h, "hwdownload", "format=p010le")
+			c.body = slices.Concat(c.body, vaDI, []string{"scale_vaapi=w=" + w + ":h=" + h, "hwdownload", "format=p010le"})
 			c.body = append(c.body, cpuTonemap()...)
 		default:
-			c.body = append(c.body, softwareChain(w, h, tonemap)...)
+			c.body = slices.Concat(c.body, di, softwareChain(w, h, tonemap))
 		}
 		mode, vaTarget := "VBR", target
 		if cbr {
@@ -505,7 +511,7 @@ func videoPipeline(caps Capabilities, v Stream, p Plan) chain {
 		c.enc = []string{"-c:v", "h264_vaapi", "-rc_mode", mode, "-b:v", vaTarget, "-maxrate", maxrate,
 			"-bufsize", bufsize, "-profile:v", "high", "-level:v", level, "-g", noAutoKeyframes}
 	default:
-		c.body = append(c.body, softwareChain(w, h, tonemap)...)
+		c.body = slices.Concat(c.body, di, softwareChain(w, h, tonemap))
 		rc := []string{"-crf", "23", "-maxrate", maxrate, "-bufsize", bufsize}
 		if cbr {
 			// nal-hrd=cbr pads with filler data up to the rate (the only x264 parameter of the chain).
@@ -546,6 +552,27 @@ func placeboFilter(w, h string, dolbyVision bool) string {
 		f += ":apply_dolbyvision=1"
 	}
 	return f
+}
+
+// The deinterlacers of the video chain (concept 28 T-15, 04 7.2), one per backend, always before
+// the scaler and with the frame rate of the source (one frame per frame; the doubled rate is a
+// later option, O-4). Software and the software-decoded paths of the hardware backends use bwdif;
+// QSV deinterlace_qsv, VAAPI deinterlace_vaapi and NVENC bwdif_cuda in hardware frames. Only the
+// software filter is proven in CI (AK-L-070); the hardware ones follow the concept and are not
+// measured on a device (M-8).
+const (
+	deinterlaceCPU   = "bwdif=mode=send_frame:parity=auto:deint=all"
+	deinterlaceCUDA  = "bwdif_cuda=mode=send_frame:parity=auto:deint=all"
+	deinterlaceQSV   = "deinterlace_qsv=mode=advanced"
+	deinterlaceVAAPI = "deinterlace_vaapi=rate=frame"
+)
+
+// deinterlaceFilters returns filter as a one-element chain when on, else none.
+func deinterlaceFilters(on bool, filter string) []string {
+	if !on {
+		return nil
+	}
+	return []string{filter}
 }
 
 // softwareChain scales (and tonemaps) on the CPU and ends in 8-bit 4:2:0.

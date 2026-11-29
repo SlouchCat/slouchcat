@@ -2415,6 +2415,780 @@
         "limit": "Der Entwurf hat die Höchstzahl von {{max}} Schritten erreicht. Übernimm oder verwirf ihn, bevor du weiter änderst."
       }
     },
+    "live": {
+      "on": "an",
+      "off": "aus",
+      "secret": {
+        "set": "gesetzt",
+        "notSet": "nicht gesetzt"
+      },
+      "responsibility": {
+        "title": "Verantwortung für Quellen",
+        "summary": "Nutzungsrechte · keine Verbindungszählung",
+        "v1": "Du bist dafür verantwortlich, dass du die eingetragenen Quellen nutzen und im Haushalt verteilen darfst. Slouchcat prüft keine Nutzungsrechte.",
+        "v2": "Slouchcat zählt keine Verbindungen je Anbieter und kennt keine Abos. Wie viele gleichzeitige Verbindungen dein Anbieter erlaubt, musst du selbst im Blick behalten. Jeder Sender, den jemand schaut, belegt eine Verbindung; mehrere Zuschauer desselben Senders teilen sie.",
+        "v5": "Kopiergeschützte Streams spielt Slouchcat nicht ab und umgeht keinen Schutz.",
+        "v6": "Von Xtream-Zugängen übernimmt Slouchcat nur Live-TV. Filme und Serien des Anbieters werden nicht übernommen."
+      },
+      "errors": {
+        "importRunning": "Ein Import dieser Quelle läuft gerade. Versuch es nach dem Import noch einmal.",
+        "tooFast": "Zu viele Anfragen kurz nacheinander. Warte einen Moment und versuch es noch einmal.",
+        "changed": "Inzwischen läuft etwas anderes über diese Quelle oder diesen Sender. Prüfe die Zahl und bestätige noch einmal.",
+        "hasSource": "Der Sender hat noch eine Quelle. Löschen geht nur bei Sendern ohne Quelle oder verschwundenen Sendern.",
+        "active": "Der Sender ist aktiv. Schalte ihn zuerst aus.",
+        "conflict": "Das geht im jetzigen Zustand nicht."
+      },
+      "code": {
+        "unknown": "Fehler ({{code}})",
+        "not_a_playlist": "Die Antwort ist keine Senderliste.",
+        "hls_manifest_not_list": "Das ist kein Senderverzeichnis, sondern ein einzelner Stream (HLS-Manifest).",
+        "too_large": "Die Liste ist zu gross.",
+        "line_too_long": "Eine Zeile ist länger als 64 KiB.",
+        "too_many_entries": "Die Liste hat zu viele Einträge.",
+        "truncated": "Die Liste ist unvollständig (abgebrochen).",
+        "list_incomplete": "Die Liste ist auffällig unvollständig.",
+        "unreachable": "Server nicht erreichbar.",
+        "timeout": "Server nicht erreichbar (Zeitüberschreitung).",
+        "auth_rejected": "Anmeldung abgelehnt (Benutzername oder Passwort falsch).",
+        "local_not_allowed": "Ziel im Heimnetz nicht freigegeben.",
+        "unsupported_scheme": "Protokoll nicht unterstützt.",
+        "redirect_downgrade": "Weiterleitung von https auf http abgelehnt.",
+        "too_many_redirects": "Zu viele Weiterleitungen.",
+        "http_status": "Der Server hat mit einem Fehler geantwortet.",
+        "invalid_response": "Die Antwort des Servers ist ungültig.",
+        "too_deep": "Die Liste verweist zu tief auf weitere Listen.",
+        "access_missing": "Zugang neu eingeben: Die gespeicherten Zugangsdaten fehlen (zum Beispiel nach einer Sicherung ohne Geheimnisse).",
+        "interrupted": "Der Import wurde unterbrochen.",
+        "file_missing": "Die hochgeladene Datei ist nicht mehr da. Lade sie noch einmal hoch.",
+        "drm": "Kopiergeschützter Stream (DRM).",
+        "url_missing": "Adresse fehlt.",
+        "bad_url": "Ungültige Adresse.",
+        "name_missing": "Name fehlt."
+      },
+      "duration": {
+        "days": "{{days}} Tage {{hours}} Std.",
+        "hours": "{{hours}} Std. {{minutes}} Min.",
+        "minutes": "{{minutes}} Min."
+      },
+      "category": {
+        "general": "Vollprogramm",
+        "news": "Nachrichten",
+        "sports": "Sport",
+        "movies_series": "Film und Serie",
+        "documentary": "Dokumentation",
+        "kids": "Kinder",
+        "music": "Musik",
+        "culture": "Kultur",
+        "regional": "Regional",
+        "entertainment": "Unterhaltung",
+        "other": "Sonstiges"
+      },
+      "tech": {
+        "video": "Bild",
+        "audio": "Ton",
+        "subtitles": "Untertitel",
+        "bitrate": "Bitrate",
+        "segment": "Segmentlänge",
+        "frames": "{{number}} Bilder/s",
+        "fields": "{{number}} Halbbilder/s",
+        "mono": "Mono",
+        "stereo": "Stereo",
+        "channels_one": "{{count}} Kanal",
+        "channels_other": "{{count}} Kanäle",
+        "playability": "Abspielbarkeit",
+        "playable": {
+          "transcode_only": "nur mit Umwandlung abspielbar",
+          "long_gop": "lange Bildgruppen: kein schneller Start"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg-Sperre",
+        "active": "aktiv",
+        "activeNote": "Umwandlung nur in der Sperre",
+        "unavailable": "Eindämmung nicht verfügbar",
+        "unavailableNote": "Umwandlung für Live-TV aus",
+        "noticeTitle": "Eindämmung nicht verfügbar: Umwandlung für Live-TV aus",
+        "noticeBody": "{{reason}} Live-TV läuft nur im Original; Sender, die ein Gerät nur mit Umwandlung abspielen kann, laufen dort nicht. Eine Umwandlung ohne Sperre gibt es nicht.",
+        "reason": {
+          "landlock_missing": "Der Kernel des Hosts bietet Landlock nicht an.",
+          "seccomp_missing": "Der Kernel des Hosts bietet seccomp nicht an.",
+          "other": "Die Sperre für FFmpeg lässt sich auf diesem System nicht einrichten."
+        }
+      },
+      "setup": {
+        "title": "Live-TV einrichten",
+        "body": "Noch keine Quelle. So kommt Live-TV in den Haushalt:",
+        "done": "erledigt",
+        "steps": {
+          "source": "Quelle hinzufügen",
+          "channels": "Sender prüfen",
+          "accounts": "Konten freischalten"
+        }
+      },
+      "attention": {
+        "title": "Braucht Aufmerksamkeit",
+        "none": "Alles in Ordnung.",
+        "count_one": "{{count}} Hinweis",
+        "count_other": "{{count}} Hinweise",
+        "kind": {
+          "channel_disturbed": "{{channel}} ist seit {{time}} nicht erreichbar.",
+          "source_import_failed": "Import «{{source}}» fehlgeschlagen: {{reason}} Die bisherige Liste bleibt aktiv.",
+          "source_access_check": "Quelle «{{source}}»: Zugang prüfen. {{reason}}",
+          "source_host_mismatch": "Quelle «{{source}}» nennt Hosts ausserhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten.",
+          "other": "Live-TV meldet etwas seit {{time}}."
+        },
+        "link": {
+          "diagnostics": "Diagnose öffnen",
+          "source": "Quelle ansehen",
+          "edit": "Quelle bearbeiten"
+        },
+        "all": "Alle in Live-TV"
+      },
+      "overview": {
+        "title": "Live-TV",
+        "intro": "Zustand von Quellen, Sendern und Empfang auf einen Blick.",
+        "manageChannels": "Sender verwalten",
+        "strip": {
+          "label": "Live-TV in Zahlen",
+          "state": "Zustand",
+          "channels": "Sender",
+          "channelsValue": "{{active}} aktiv",
+          "channelsNote": "von {{total}} · {{disturbed}} gestört",
+          "ingests": "Eingänge",
+          "ingestsNote": "Verbindungen zu Quellen",
+          "ofMax": "{{count}} von {{max}}",
+          "viewers": "Zuschauer",
+          "transcodes_one": "{{number}} Umwandlung",
+          "transcodes_other": "{{number}} Umwandlungen"
+        },
+        "state": {
+          "ready": "Bereit",
+          "limited": "Eingeschränkt",
+          "limitedNote_one": "{{number}} Sender gestört",
+          "limitedNote_other": "{{number}} Sender gestört",
+          "noSource": "Keine Quelle"
+        },
+        "ingests": {
+          "title": "Aktive Eingänge",
+          "all": "Alle Eingänge",
+          "failed": "Die Eingänge fehlen, bis die Anfrage wieder gelingt."
+        },
+        "resources": {
+          "title": "Ressourcen",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "RAM von Slouchcat",
+          "ring": "Startpuffer im Arbeitsspeicher",
+          "ringOf": "{{used}} von {{budget}}",
+          "missing": "– (nicht verfügbar auf diesem System)"
+        }
+      },
+      "sources": {
+        "title": "Quellen",
+        "intro": "Senderlisten und Streams, aus denen Slouchcat die Sender bildet. Adressen zeigt die Verwaltung nur als Schema, Host und Port; Zugangsdaten nie.",
+        "add": "Quelle hinzufügen",
+        "caption": "Quellen von Live-TV",
+        "empty": "Noch keine Quelle. Füge eine Senderliste (M3U), einen Xtream-Zugang oder einen einzelnen Stream hinzu.",
+        "columns": {
+          "name": "Name",
+          "kind": "Art",
+          "channels": "Sender",
+          "import": "Letzte Aktualisierung",
+          "next": "Nächste",
+          "actions": "Aktionen"
+        },
+        "kind": {
+          "m3u_url": "M3U-URL",
+          "m3u_file": "M3U-Datei",
+          "xtream": "Xtream",
+          "single": "Einzelstrom"
+        },
+        "channelsValue": "{{active}} aktiv / {{total}}",
+        "byHand": "nur von Hand",
+        "importState": {
+          "never": "noch nie",
+          "running": "läuft …",
+          "ok": "in Ordnung",
+          "unchanged": "unverändert",
+          "failed": "fehlgeschlagen"
+        },
+        "progress": "läuft … {{done}} von {{total}} Einträgen",
+        "singleStream": "Ein-Strom-Betrieb",
+        "accessCheck": "Zugang prüfen",
+        "refresh": "Jetzt aktualisieren",
+        "refreshLabel": "{{name}} jetzt aktualisieren",
+        "refreshing": "«{{name}}» wird aktualisiert.",
+        "test": "Testen",
+        "testLabel": "{{name}} testen",
+        "testOf": "Test «{{name}}»",
+        "edit": "Bearbeiten",
+        "remove": "Entfernen",
+        "removed": "«{{name}}» ist entfernt.",
+        "lastRuns": "Letzte Importe ansehen",
+        "failedTitle": "Import «{{name}}» fehlgeschlagen: {{reason}}",
+        "failedBody": "Die bisherige Liste bleibt aktiv.",
+        "removeTitle": "Quelle «{{name}}» entfernen?",
+        "removeBody_one": "{{count}} Sender stammt aus dieser Quelle; {{orphans}} davon haben keine andere Quelle.",
+        "removeBody_other": "{{count}} Sender stammen aus dieser Quelle; {{orphans}} davon haben keine andere Quelle.",
+        "orphans": {
+          "label_one": "Was geschieht mit dem Sender ohne andere Quelle?",
+          "label_other": "Was geschieht mit den {{count}} Sendern ohne andere Quelle?",
+          "keep": "Behalten, ohne Quelle und ausgeblendet",
+          "delete": "Löschen"
+        },
+        "removeRunning_one": "Gerade läuft {{count}} Zuschauer über diese Quelle. Die Wiedergabe endet innert 5 Sekunden.",
+        "removeRunning_other": "Gerade laufen {{count}} Zuschauer über diese Quelle. Die Wiedergaben enden innert 5 Sekunden.",
+        "removeKept": "Favoriten und Zuordnungen bleiben bei behaltenen Sendern erhalten.",
+        "viewersChanged_one": "Jetzt läuft {{count}} Zuschauer über diese Quelle. Prüfe und bestätige noch einmal.",
+        "viewersChanged_other": "Jetzt laufen {{count}} Zuschauer über diese Quelle. Prüfe und bestätige noch einmal.",
+        "details": {
+          "site": "Adresse",
+          "file": "hochgeladene Datei",
+          "access": "Zugangsdaten",
+          "newChannels": "Neue Sender sofort anbieten",
+          "groups": "Gruppen",
+          "missing": "Verschwundene Sender",
+          "origins": "Weitere Ursprünge",
+          "hostMismatch": "Die Liste nennt Hosts ausserhalb der Ursprünge; dorthin gehen keine Zugangsdaten und Kopfzeilen.",
+          "runs": "Letzte Importe",
+          "noRuns": "Noch kein Import."
+        }
+      },
+      "test": {
+        "failed": "Test fehlgeschlagen",
+        "line": "(Zeile {{line}})",
+        "manifest": "Als Einzelstrom anlegen?",
+        "playlist": "Senderliste erkannt",
+        "xtream": "Zugang in Ordnung",
+        "stream": "Stream erkannt",
+        "entries": "Einträge",
+        "groups": "Gruppen",
+        "withLogo": "mit Logo",
+        "liveChannels": "Live-Sender",
+        "categories": "Kategorien",
+        "reachable": "Erreichbar",
+        "yes": "ja",
+        "response": "Antwortzeit",
+        "firstFrame": "Erstes Bild nach",
+        "seconds": "{{value}} s",
+        "noAudio": "Kein Ton erkannt"
+      },
+      "form": {
+        "newTitle": "Quelle hinzufügen",
+        "newIntro": "In Schritten: Art wählen, Zugang eintragen, testen, Vorschau prüfen, einstellen, übernehmen.",
+        "editTitle": "Quelle ändern",
+        "editIntro": "Dieselben Angaben wie beim Hinzufügen. Gespeicherte Adressen und Zugangsdaten lassen sich überschreiben, nie lesen.",
+        "back": "Quellen",
+        "stepsLabel": "Schritte",
+        "stepOf": "Schritt {{position}} von {{count}} · {{title}}",
+        "steps": {
+          "kind": "Art",
+          "address": "Adresse und Zugang",
+          "test": "Testen",
+          "preview": "Vorschau",
+          "settings": "Einstellungen",
+          "apply": "Übernehmen"
+        },
+        "next": "Weiter",
+        "previous": "Zurück",
+        "name": "Name",
+        "nameHelp": "Zum Beispiel «Kabelanbieter Schweiz».",
+        "kind": {
+          "label": "Art der Quelle",
+          "option": {
+            "m3u_url": "Senderliste als Adresse (M3U/M3U8-URL)",
+            "m3u_file": "Senderliste als Datei (M3U/M3U8)",
+            "xtream": "Xtream-Codes-Zugang",
+            "single": "Einzelner Stream"
+          },
+          "help": {
+            "m3u_url": "Der Anbieter gibt dir eine Adresse zu einer Senderliste.",
+            "m3u_file": "Du hast eine Datei mit Sendern.",
+            "xtream": "Der Anbieter gibt dir Server, Benutzername und Passwort. Übernommen wird nur Live-TV, keine Filme und Serien.",
+            "single": "Eine Adresse für einen Sender: HTTP(S) mit MPEG-TS oder HLS."
+          }
+        },
+        "address": {
+          "url": "Adresse",
+          "urlHelp": "Wird nur gespeichert, nie wieder angezeigt; die Verwaltung zeigt danach Schema, Host und Port.",
+          "server": "Server",
+          "serverHelp": "http(s)://host:port des Anbieters; danach nur noch Schema, Host und Port.",
+          "stored": "Adresse gespeichert",
+          "replace": "Neue Adresse eingeben"
+        },
+        "file": {
+          "label": "Datei",
+          "none": "Noch keine Datei.",
+          "stored": "Die Quelle hat eine hochgeladene Datei.",
+          "uploaded": "{{name}} ({{size}}) hochgeladen",
+          "pick": "Datei wählen",
+          "replace": "Ersetzen",
+          "help": ".m3u oder .m3u8, höchstens 200 MiB.",
+          "tooLarge": "Die Datei ist grösser als 200 MiB.",
+          "missing": "Wähle zuerst eine Datei."
+        },
+        "access": {
+          "label": "Benutzername und Passwort",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "optional": "Nur für eine Adresse mit Anmeldung.",
+          "change": "Ändern",
+          "remove": "Entfernen",
+          "removing": "wird beim Speichern entfernt",
+          "keep": "Behalten"
+        },
+        "headers": {
+          "label": "Kopfzeilen",
+          "none": "Keine Kopfzeilen.",
+          "name": "Name der Kopfzeile",
+          "nameInvalid": "Nur Buchstaben, Ziffern und Bindestriche, höchstens 64 Zeichen.",
+          "value": "Wert",
+          "newValue": "Neuer Wert für {{name}}",
+          "replace": "Wert überschreiben",
+          "replaceLabel": "Wert von {{name}} überschreiben",
+          "remove": "Entfernen",
+          "removeLabel": "Kopfzeile {{name}} entfernen",
+          "unnamed": "ohne Namen",
+          "add": "Kopfzeile hinzufügen"
+        },
+        "userAgent": {
+          "label": "User-Agent",
+          "default": "Standard von Slouchcat",
+          "own": "Eigener User-Agent",
+          "value": "Eigener User-Agent",
+          "help": "Nur schreibbar wie eine Kopfzeile; leer lässt einen gespeicherten stehen."
+        },
+        "origins": {
+          "label": "Ursprünge",
+          "help": "Zugangsdaten und Kopfzeilen gehen ab Werk nur an den Ursprung der eingetragenen Adresse. Weitere Ursprünge trägst du einzeln ein; an einen http-Ursprung gehen die Geheimnisse einer https-Quelle nie.",
+          "none": "Nur der Ursprung der Adresse.",
+          "new": "Weiterer Ursprung",
+          "newHelp": "Schema, Host und Port, zum Beispiel https://cdn.example.net:443",
+          "add": "Ursprung hinzufügen",
+          "remove": "Entfernen",
+          "removeLabel": "Ursprung {{origin}} entfernen",
+          "invalid": "Nur Schema, Host und Port (http oder https), ohne Pfad und ohne Benutzer."
+        },
+        "takeover": {
+          "newChannels": "Neue Sender sofort anbieten",
+          "newChannelsHelp": "Aus: Neue Sender kommen inaktiv in die Senderliste, Filter «Neu».",
+          "groups": "Gruppen der Quelle übernehmen",
+          "numbers": "Kanalnummern der Quelle übernehmen",
+          "numbersHelp": "Gilt nur für neue Sender; eigene Nummern bleiben.",
+          "refresh": "Die Quelle wird von Hand aktualisiert («Jetzt aktualisieren»)."
+        },
+        "test": {
+          "help": "Slouchcat ruft die Adresse einmal ab und ändert dabei keinen Sender.",
+          "fix": "Geh mit «Zurück» zur Adresse und versuch es noch einmal.",
+          "asSingle": "Als Einzelstrom anlegen",
+          "first": "Teste die Quelle zuerst."
+        },
+        "single": {
+          "label": "Wohin gehört der Stream?",
+          "new": "Neuen Sender anlegen",
+          "add": "Als Ersatzquelle zu einem bestehenden Sender hinzufügen",
+          "name": "Name des Senders",
+          "number": "Nummer",
+          "search": "Sender suchen",
+          "channel": "Sender",
+          "pick": "Sender wählen"
+        },
+        "apply": {
+          "action": "Quelle speichern und Sender übernehmen",
+          "excluded": "Nicht übernommene Einträge"
+        },
+        "panels": {
+          "general": "Allgemein",
+          "address": "Adresse und Zugang",
+          "headers": "Kopfzeilen und User-Agent",
+          "origins": "Ursprünge",
+          "takeover": "Übernahme"
+        },
+        "summary": {
+          "access": "Benutzer und Passwort gesetzt",
+          "noAccess": "ohne Anmeldung",
+          "headers_one": "{{count}} Kopfzeile gesetzt ({{names}})",
+          "headers_other": "{{count}} Kopfzeilen gesetzt ({{names}})",
+          "origins_one": "{{number}} weiterer Ursprung",
+          "origins_other": "{{number}} weitere Ursprünge",
+          "takeover": "neue Sender {{newChannels}} · Gruppen {{groups}} · Nummern {{numbers}}"
+        },
+        "saved": "«{{name}}» ist gespeichert.",
+        "confirmTitle": "Empfang dieser Quelle neu aufbauen?",
+        "confirmBody_one": "Über diese Quelle läuft gerade {{count}} Zuschauer. Mit der Änderung endet die Wiedergabe innert 5 Sekunden und verbindet neu.",
+        "confirmBody_other": "Über diese Quelle laufen gerade {{count}} Zuschauer. Mit der Änderung enden die Wiedergaben innert 5 Sekunden und verbinden neu.",
+        "confirmAction": "Ändern",
+        "remove": "Quelle entfernen"
+      },
+      "import": {
+        "title": "Import",
+        "heading": "Import «{{name}}» · {{time}}",
+        "intro": "Was ein Import geändert hat oder ändern würde.",
+        "back": "Zurück zur Quelle",
+        "strip": "Zusammenfassung des Imports",
+        "groups": "Einträge nach Art",
+        "group": {
+          "new": "Neu",
+          "changed": "Geändert",
+          "missing": "Verschwunden",
+          "duplicate": "Mögliche Duplikate",
+          "faulty": "Fehlerhafte Einträge",
+          "unchanged": "Unverändert"
+        },
+        "keptAlways": "Erhalten bleiben immer: eigene Namen, eigene Logos, Gruppen, Kanalnummern, Favoriten der Zuschauer und Zuordnungen.",
+        "missingNote": "Verschwundene Sender sind für Zuschauer ausgeblendet; ihre Angaben bleiben gespeichert.",
+        "emptyGroup": "Keine Einträge dieser Art.",
+        "firstOnly": "Die ersten {{shown}} von {{total}} Einträgen.",
+        "line": "Zeile {{line}}",
+        "take": "Übernehmen",
+        "takeLabel": "{{name}} übernehmen",
+        "channelId": "Sender #{{id}}",
+        "columns": {
+          "name": "Name in der Liste",
+          "line": "Zeile",
+          "reason": "Grund",
+          "changes": "Was sich geändert hat",
+          "kept": "Was bleibt",
+          "favorites": "Favoriten",
+          "duplicateOf": "Vermuteter Sender",
+          "actions": "Aktionen"
+        },
+        "change": {
+          "name_changed": "Name in der Quelle geändert",
+          "url_changed": "Adresse geändert",
+          "logo_changed": "Logo der Quelle geändert",
+          "group_changed": "Gruppe geändert",
+          "number_changed": "Nummer geändert",
+          "identity_conflict": "Kennung mehrdeutig"
+        },
+        "kept": {
+          "own_name": "Dein Name bleibt",
+          "own_logo": "Dein Logo bleibt",
+          "own_number": "Deine Nummer bleibt"
+        },
+        "outcome": {
+          "running": "läuft",
+          "ok": "in Ordnung",
+          "unchanged": "unverändert",
+          "failed": "fehlgeschlagen",
+          "preview": "Vorschau"
+        },
+        "countsLine": "{{new}} neu · {{changed}} geändert · {{missing}} verschwunden",
+        "failedTitle": "Die Liste konnte nicht gelesen werden: {{reason}}",
+        "failedBody_one": "Der bisherige Sender bleibt unverändert.",
+        "failedBody_other": "Die bisherigen {{count}} Sender bleiben unverändert.",
+        "retry": "Jetzt erneut versuchen",
+        "delete": "Sender löschen …",
+        "deleteLabel": "{{name}} löschen",
+        "deleteTitle": "Sender «{{name}}» löschen?",
+        "deleteBody_one": "{{count}} Profil hat ihn als Favoriten; der Favorit geht verloren.",
+        "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
+        "deleted": "«{{name}}» ist gelöscht."
+      },
+      "channels": {
+        "title": "Sender",
+        "intro": "Alle Sender aller Quellen. Ein Klick auf den Namen öffnet den Sender zum Bearbeiten.",
+        "add": "Sender hinzufügen",
+        "strip": "Sender in Zahlen",
+        "counts": {
+          "active": "Aktiv",
+          "activeValue": "{{active}} von {{total}}"
+        },
+        "search": "Sender suchen",
+        "searchPlaceholder": "Name, Nummer oder Name in der Quelle",
+        "filters": {
+          "status": "Zustand",
+          "source": "Quelle",
+          "category": "Kategorie",
+          "sort": "Sortieren",
+          "all": "Alle",
+          "allSources": "Alle Quellen",
+          "allCategories": "Alle Kategorien"
+        },
+        "sort": {
+          "number": "Nummer",
+          "name": "Name",
+          "status": "Zustand"
+        },
+        "activeFilters": "Aktive Filter",
+        "resetFilters": "Alle Filter entfernen",
+        "removeFilter": "Filter {{filter}} entfernen",
+        "caption": "Sender von Live-TV",
+        "count_one": "{{number}} Sender",
+        "count_other": "{{number}} Sender",
+        "empty": "Noch keine Sender. Füge zuerst eine Quelle hinzu.",
+        "noMatch": "Kein Sender passt.",
+        "columns": {
+          "number": "Nr.",
+          "name": "Sender",
+          "place": "Land · Sprache",
+          "category": "Kategorie",
+          "sources": "Quellen",
+          "status": "Zustand",
+          "enabled": "Aktiv"
+        },
+        "inSource": "Quelle: {{name}}",
+        "sourcesValue_one": "{{number}} (aktiv: {{name}})",
+        "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "status": {
+          "available": "Verfügbar",
+          "disturbed": "Gestört",
+          "missing": "Verschwunden",
+          "no_source": "Ohne Quelle",
+          "inactive": "Inaktiv",
+          "new": "Neu"
+        },
+        "statusSince": {
+          "disturbed": "Gestört seit {{time}}",
+          "missing": "Verschwunden seit {{time}}"
+        },
+        "enabledLabel": "{{name}} aktiv",
+        "enabled": "«{{name}}» ist wieder für Zuschauer sichtbar.",
+        "disabled": "«{{name}}» ist für alles Neue ausgeblendet.",
+        "ended_one": "«{{name}}» ist ausgeblendet; {{count}} Wiedergabe ist beendet.",
+        "ended_other": "«{{name}}» ist ausgeblendet; {{count}} Wiedergaben sind beendet.",
+        "disableTitle": "{{name}} ausblenden?",
+        "disableBody_one": "{{count}} Zuschauer läuft weiter, höchstens 12 Stunden. Ausblenden ist kein Sicherheitsmittel.",
+        "disableBody_other": "{{count}} Zuschauer laufen weiter, höchstens 12 Stunden. Ausblenden ist kein Sicherheitsmittel.",
+        "disable": "Ausblenden",
+        "disableAndEnd": "Ausblenden und sofort beenden"
+      },
+      "editor": {
+        "close": "Sender schliessen",
+        "number": "Nr. {{number}}",
+        "enabled": "Aktiv",
+        "disabledSince": "Ausgeblendet seit {{time}}; laufende Wiedergaben enden spätestens 12 Stunden danach.",
+        "panels": {
+          "general": "Allgemein",
+          "logo": "Logo",
+          "groups": "Gruppen",
+          "streams": "Quellen",
+          "technical": "Technik",
+          "availability": "Verfügbarkeit",
+          "usage": "Nutzung"
+        },
+        "name": "Name",
+        "resetName": "Zurück zum Namen der Quelle",
+        "numberLabel": "Nummer",
+        "country": "Land",
+        "countryHelp": "Zwei Buchstaben, zum Beispiel CH",
+        "language": "Sprache",
+        "languageHelp": "Sprachcode, zum Beispiel de",
+        "category": "Kategorie",
+        "noCategory": "Keine",
+        "logo": "Logo",
+        "logoSource": "aus der Quelle",
+        "logoOwn": "eigene Adresse",
+        "logoUrl": "Eigene Adresse",
+        "logoUrlField": "Adresse des Logos",
+        "logoUrlHelp": "Nur öffentliche Adressen; der Server holt das Bild.",
+        "logoAfterSave": "Eine eigene Adresse zeigt sich nach dem Speichern.",
+        "noGroups": "Keine Gruppen",
+        "groupsHelp": "Gruppen kommen aus den Quellen; eigene Gruppen folgen später.",
+        "streamsSummary_one": "{{number}} Quelle, aktiv: {{name}}",
+        "streamsSummary_other": "{{number}} Quellen, aktiv: {{name}}",
+        "streamsHelp": "Fällt die erste Quelle aus, nimmt Slouchcat beim nächsten Einschalten die nächste.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "noch nicht geprüft",
+          "ok": "in Ordnung",
+          "failing": "fällt aus",
+          "drm": "kopiergeschützt",
+          "encrypted": "verschlüsselt",
+          "local_not_allowed": "Ziel im Heimnetz nicht freigegeben",
+          "unsupported": "nicht unterstützt"
+        },
+        "testLabel": "{{name}} testen",
+        "up": "Nach oben",
+        "upLabel": "{{name}} nach oben",
+        "down": "Nach unten",
+        "downLabel": "{{name}} nach unten",
+        "notMeasured": "noch nicht gemessen",
+        "noAudio": "Sender hat keinen Ton",
+        "noVideo": "Sender hat kein Bild",
+        "availabilitySummary_one": "{{state}}, {{count}} Ausfall in 7 Tagen",
+        "availabilitySummary_other": "{{state}}, {{count}} Ausfälle in 7 Tagen",
+        "openDiagnostics": "Diagnose öffnen",
+        "favorites_one": "{{number}} Favorit",
+        "favorites_other": "{{number}} Favoriten",
+        "save": "Speichern",
+        "saved": "«{{name}}» ist gespeichert.",
+        "endNow": "Sofort beenden …",
+        "endNowTitle": "Alles Laufende auf {{name}} sofort beenden?",
+        "endNowBody_one": "{{count}} Zuschauer sieht «Sender nicht verfügbar». Der Sender wird dabei ausgeblendet.",
+        "endNowBody_other": "{{count}} Zuschauer sehen «Sender nicht verfügbar». Der Sender wird dabei ausgeblendet.",
+        "endNowAction": "Sofort beenden",
+        "delete": "Sender löschen",
+        "deleteTitle": "Sender «{{name}}» löschen?",
+        "deleteBody_one": "{{count}} Profil hat ihn als Favoriten; der Favorit geht verloren.",
+        "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
+        "deleted": "«{{name}}» ist gelöscht."
+      },
+      "streams": {
+        "title": "Aktive Streams",
+        "intro": "Jeder Sender, den Slouchcat gerade empfängt, mit Quelle, Zuschauern und Technik. Einzelne Wiedergaben je Gerät stehen unter Nutzer & Geräte › Streams.",
+        "strip": "Empfang in Zahlen",
+        "transcodes": "Umwandlungen",
+        "incoming": "Bandbreite ein",
+        "incomingNote": "von den Quellen",
+        "filter": "Nach Zustand filtern",
+        "all": "Alle",
+        "caption": "Laufende Eingänge",
+        "empty": "Gerade empfängt Slouchcat keinen Sender.",
+        "noneOfState": "Gerade kein Eingang in diesem Zustand.",
+        "columns": {
+          "channel": "Sender",
+          "source": "Aktive Quelle",
+          "state": "Empfang",
+          "reason": "Grund",
+          "runtime": "Laufzeit",
+          "viewers": "Zuschauer",
+          "bitrate": "Bitrate",
+          "actions": "Aktionen"
+        },
+        "mainSource": "{{name}} (Hauptquelle)",
+        "fallbackSource": "Ersatzquelle {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Verbindet",
+          "running": "Läuft",
+          "reconnecting": "Wartet",
+          "disturbed": "Gestört",
+          "grace": "Karenz"
+        },
+        "attempt": "Versuch {{n}} von {{of}}",
+        "reason": {
+          "viewer": "Zuschauer"
+        },
+        "viewers_one": "{{count}} Zuschauer",
+        "viewers_other": "{{count}} Zuschauer",
+        "reconnect": "Neu verbinden",
+        "reconnectLabel": "{{name}} neu verbinden",
+        "reconnecting": "{{name}} verbindet neu.",
+        "stop": "Beenden",
+        "stopLabel": "Empfang von {{name}} beenden",
+        "stopTitle": "Empfang von {{name}} beenden?",
+        "stopBody_one": "{{count}} Zuschauer wird unterbrochen.",
+        "stopBody_other": "{{count}} Zuschauer werden unterbrochen.",
+        "stopped": "Empfang von {{name}} beendet.",
+        "site": "Adresse der Quelle",
+        "transcoding": "Umwandlung",
+        "direct_one": "{{count}} direkt",
+        "direct_other": "{{count}} direkt",
+        "transcoded_one": "{{count}} umgewandelt",
+        "transcoded_other": "{{count}} umgewandelt",
+        "ring": "Startpuffer",
+        "viewersTitle": "Zuschauer",
+        "noViewers": "Niemand schaut gerade.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "direkt",
+          "audio_transcode": "Ton umgewandelt",
+          "video_transcode": "umgewandelt"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "ohne Ton: keine Sperre für die Umwandlung"
+        }
+      },
+      "diagnostics": {
+        "title": "Überwachung und Diagnose",
+        "intro": "Nicht erreichbare Sender, fehlerhafte Streams, Wiederverbindungen und das Protokoll. Texte ohne Zugangsdaten, Adressen nur als Host.",
+        "strip": "Überwachung in Zahlen",
+        "now": "Jetzt gestört",
+        "nothingNow": "Gerade ist kein Sender gestört.",
+        "days7": "Letzte 7 Tage",
+        "days7Summary": "{{outages}} Ausfälle · {{reconnects}} Wiederverbindungen",
+        "outagesValue_one": "{{number}} Ausfall",
+        "outagesValue_other": "{{number}} Ausfälle",
+        "reconnectsValue_one": "{{number}} Wiederverbindung",
+        "reconnectsValue_other": "{{number}} Wiederverbindungen",
+        "alert": "Meldung",
+        "alertValue_one": "nach {{count}} Minute",
+        "alertValue_other": "nach {{count}} Minuten",
+        "alertUsedOnly": "nur für genutzte Sender",
+        "columns": {
+          "channel": "Sender",
+          "state": "Zustand",
+          "message": "Meldung",
+          "actions": "Aktionen"
+        },
+        "kind": {
+          "unreachable": "Nicht erreichbar",
+          "no_audio": "Kein Ton",
+          "reconnecting": "Wiederverbindung"
+        },
+        "since": "seit {{time}}",
+        "next": "nächster Versuch {{time}}",
+        "check": "Prüfen",
+        "edit": "Sender bearbeiten",
+        "sources": "Quellen",
+        "accessCheck": "Zugang prüfen",
+        "accessCheckUntil": "Zugang prüfen · nächster Versuch {{time}}",
+        "patternA": "Quelle lehnt eine weitere Verbindung ab (Muster A) · vorsorglicher Empfang ruht bis {{time}}",
+        "patternB": "Quelle trennte die ältere Verbindung (Muster B) · vorsorglicher Empfang ruht bis {{time}}",
+        "restingRule": "Fristen für ruhenden vorsorglichen Empfang: 30 Minuten, beim zweiten Mal 6 Stunden, danach 24 Stunden. Das ist Laufzeitverhalten, keine Einstellung je Quelle; ein Neustart vergisst es.",
+        "heat": "Ausfälle je Stunde",
+        "perChannel": "Je Sender",
+        "outages": "Ausfälle",
+        "reconnects": "Wiederverbindungen",
+        "lastError": "Letzter Fehler",
+        "log": {
+          "title": "Protokoll",
+          "kind": "Art",
+          "allKinds": "Alle",
+          "at": "Zeit",
+          "event": "Ereignis",
+          "empty": "Keine Einträge.",
+          "more": "Mehr laden"
+        },
+        "rules": {
+          "title": "Regeln der Überwachung",
+          "summary_one": "Meldung nach {{count}} Min. · Prüfungen sparsam",
+          "summary_other": "Meldung nach {{count}} Min. · Prüfungen sparsam",
+          "reconnect": {
+            "label": "Wiederverbindung",
+            "value": "feste Leiter 1, 2, 5, 10, 20 Sekunden, danach «gestört»; nicht einstellbar"
+          },
+          "stall": {
+            "label": "Stillstand",
+            "value": "10 Sekunden ohne Daten; bei HLS das Anderthalbfache der Zieldauer, wenn das mehr ist"
+          },
+          "start": {
+            "label": "Startfristen",
+            "value": "bis zum ersten Byte 15 s je Versuch; bis «läuft» 15 bis 45 s"
+          },
+          "notify": {
+            "label": "Administrator benachrichtigen",
+            "value_one": "wenn ein genutzter Sender länger als {{count}} Minute gestört ist; einmal je Quelle und Stunde",
+            "value_other": "wenn ein genutzter Sender länger als {{count}} Minuten gestört ist; einmal je Quelle und Stunde"
+          },
+          "checks": {
+            "label": "Prüfung ruhender Sender",
+            "value": "nur Lieblingssender irgendeines Profils; eine Prüfung zugleich, nie bei einer Quelle, von der gerade empfangen wird"
+          },
+          "noRoundRobin": "Eine Liste mit 10’000 Sendern wird nicht reihum geprüft."
+        },
+        "channelTitle": "Diagnose {{name}}",
+        "checkNow": "Jetzt prüfen",
+        "checkHelp": "Verbindet einmal mit jeder Quelle nacheinander und liest, bis der Strom läuft, höchstens bis zu den Startfristen.",
+        "copy": "Technische Angaben kopieren",
+        "copied": "Technische Angaben kopiert.",
+        "copyFailed": "Kopieren ging nicht."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "Empfang gestartet",
+          "ingest_ended": "Empfang beendet",
+          "reconnect": "Wiederverbindung",
+          "disturbed": "gestört",
+          "recovered": "wieder verfügbar",
+          "precaution_resting": "vorsorglicher Empfang ruht",
+          "single_stream": "Ein-Strom-Betrieb",
+          "access_check": "Zugang prüfen",
+          "import_done": "Import fertig",
+          "import_failed": "Import fehlgeschlagen"
+        }
+      }
+    },
     "editor": {
       "close": "Schliessen",
       "openAdmin": "In der Verwaltung öffnen",
@@ -3352,6 +4126,7 @@
         "audiobook": "Hörbücher",
         "podcast": "Podcasts",
         "radio": "Radio",
+        "live": "Live-TV",
         "unknown": "Anzahl unbekannt"
       },
       "kinds": {
@@ -3360,7 +4135,8 @@
         "extra": "Extra",
         "audiobook": "Hörbuch",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "Live-TV"
       },
       "partial": {
         "streams": "Wiedergaben fehlen in der Liste, bis die Anfrage wieder gelingt.",
@@ -3444,7 +4220,8 @@
         "stopBody": "Die Wiedergabe von «{{station}}» stoppt auf dem Gerät innert Sekunden.",
         "stopConfirm": "Radio beenden",
         "stopped": "Radio von {{profile}} beendet."
-      }
+      },
+      "live": "Live"
     },
     "podcasts": {
       "title": "Podcasts",
@@ -3879,7 +4656,7 @@
     },
     "myMedia": {
       "title": "Meine Medien",
-      "intro": "Reihenfolge und Sichtbarkeit der Gruppe «Meine Medien»: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen darf, regeln die Konten.",
+      "intro": "Reihenfolge und Sichtbarkeit der Gruppe «Meine Medien»: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen und wer Live-TV nutzen darf, regeln die Konten.",
       "list": "Einträge von «Meine Medien»",
       "band": "Meine Medien",
       "tabs": {
@@ -3900,17 +4677,21 @@
       "kind": {
         "library": "Bibliothek",
         "radio": "Radio",
+        "livetv": "Live-TV",
         "collections": "Sammlungen",
         "picks": "Empfehlungen"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "Live-TV",
         "collections": "Sammlungen",
         "picks": "User-Empfehlungen"
       },
       "content": {
         "stations_one": "{{number}} Sender",
         "stations_other": "{{number}} Sender",
+        "channels_one": "{{number}} Sender",
+        "channels_other": "{{number}} Sender",
         "collections_one": "{{number}} Sammlung",
         "collections_other": "{{number}} Sammlungen",
         "titles_one": "{{number}} Titel",
@@ -4215,6 +4996,7 @@
       "overview": "Übersicht",
       "areas": {
         "media": "Medien",
+        "livetv": "Live-TV",
         "people": "Nutzer & Geräte",
         "home": "Startseite",
         "automation": "Automatisierung",
@@ -4246,6 +5028,8 @@
         "jobsFailed_other": "{{name}}, {{formatted}} fehlgeschlagen",
         "silent_one": "{{name}}, {{formatted}} Webhook still",
         "silent_other": "{{name}}, {{formatted}} Webhooks still",
+        "liveDisturbed_one": "{{name}}, {{formatted}} Sender gestört",
+        "liveDisturbed_other": "{{name}}, {{formatted}} Sender gestört",
         "integrations": "{{name}}, {{configured}} von {{total}} eingerichtet",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4310,6 +5094,21 @@
       },
       "audiobookSources": {
         "title": "Hörbuch-Quellen"
+      },
+      "liveOverview": {
+        "title": "Übersicht"
+      },
+      "liveSources": {
+        "title": "Quellen"
+      },
+      "liveChannels": {
+        "title": "Sender"
+      },
+      "liveStreams": {
+        "title": "Streams"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnose"
       },
       "server": {
         "title": "Server"
@@ -4614,7 +5413,11 @@
         "tagsFailed_other": "{{count}} Tags nicht gesetzt",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Fehlende Tags ansehen"
-      }
+      },
+      "liveSetup": "Quelle hinzufügen, Sender prüfen, Konten freischalten",
+      "liveOpen": "Live-TV öffnen",
+      "liveMore_one": "{{count}} weiterer Hinweis in Live-TV",
+      "liveMore_other": "{{count}} weitere Hinweise in Live-TV"
     },
     "integrations": {
       "title": "Integrationen",
@@ -5305,6 +6108,14 @@
         "limitFixed": "Limit: {{limit}}. Bei Administratoren lässt es sich hier nicht ändern.",
         "savedOn": "{{email}} darf jetzt Titel anfordern.",
         "savedOff": "{{email}} darf keine Titel mehr anfordern."
+      },
+      "live": {
+        "title": "Live-TV",
+        "switch": "Live-TV",
+        "chip": "Live-TV",
+        "help": "Das Konto darf Live-TV nutzen. Das Hauptprofil entscheidet für seine Profile.",
+        "revoke": "Laufende Live-TV-Wiedergaben der Profile enden beim Speichern.",
+        "noAgeCheck": "Live-TV kennt keine Altersprüfung. Profile mit Altersgrenze sehen alle Sender, wenn das Hauptprofil sie freigibt."
       }
     },
     "backup": {
@@ -5387,6 +6198,12 @@
         "title": "Server startet neu",
         "body": "Die Sicherung (Version {{version}}) ist geprüft und wird beim Start eingespielt. Sobald der Server wieder antwortet, öffnet sich die Anmeldung.",
         "noSecrets": "Die Sicherung enthält keine Zugangsdaten: Gib die Schlüssel, den E-Mail-Server und den Telegram-Bot danach unter Integrationen neu ein."
+      },
+      "live": {
+        "title": "Live-TV in der Sicherung",
+        "summary": "Quellen und Sender, keine Puffer",
+        "holds": "Aufnahmen und Puffer sind nicht Teil der Sicherung. Gesichert werden Quellen, Sender, Zuordnungen und Planungen.",
+        "secrets": "Eine Sicherung ohne Geheimnisse leert die Zugangsdaten der Quellen. Nach einer Wiederherstellung gibst du die Zugänge der Quellen neu ein."
       }
     },
     "restart": {
@@ -5621,7 +6438,8 @@
         "library": "Bibliothek",
         "metadata": "Metadaten",
         "delivery": "Zustellung",
-        "system": "System"
+        "system": "System",
+        "livetv": "Live-TV"
       },
       "card": {
         "queued": "Wartend",
@@ -6055,6 +6873,16 @@
           "name": "Bibliothek löschen",
           "description": "Löscht eine Bibliothek mit ihren Titeln und allem daran, nie eine Datei; vorher eine Sicherung der Datenbank.",
           "trigger": "«Bibliothek löschen …» in der Verwaltung; schlägt der Lauf fehl, ist die Bibliothek wieder da"
+        },
+        "livetv_sources_refresh": {
+          "name": "Senderliste aktualisieren",
+          "description": "Liest die Senderliste einer Quelle neu und gleicht ihre Sender ab; eigene Namen, Logos, Nummern und Favoriten bleiben.",
+          "trigger": "«Jetzt aktualisieren» und das Anlegen einer Quelle"
+        },
+        "livetv_logo_fetch": {
+          "name": "Senderlogos holen",
+          "description": "Holt die Logos der Sender gedrosselt über den Server und legt sie ab.",
+          "trigger": "ein Import mit neuen oder geänderten Logos"
         }
       },
       "tabs": {
@@ -6088,6 +6916,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualisierung pausiert",
+      "livetvPause": "Pausieren hält Importe und Prüfungen an, nie den Empfang.",
       "filter": {
         "label": "Jobarten nach Zustand filtern",
         "all": "Alle",
@@ -8511,6 +9340,362 @@
       "removed": "Von der Merkliste entfernt: {{title}}",
       "unwatched": "Haken entfernt: {{title}}",
       "listed": "{{count}} Titel gemerkt"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "Live-TV",
+      "count_one": "{{count, number}} Sender",
+      "count_other": "{{count, number}} Sender",
+      "label_one": "{{name}}, {{count, number}} Sender",
+      "label_other": "{{name}}, {{count, number}} Sender"
+    },
+    "tabs": {
+      "label": "Bereiche von Live-TV",
+      "start": "Start",
+      "channels": "Sender",
+      "guide": "Programm",
+      "recordings": "Aufnahmen",
+      "reminders": "Erinnerungen"
+    },
+    "home": {
+      "title": "Live-TV",
+      "now": "Jetzt im Fernsehen",
+      "soon": "Gleich im Fernsehen",
+      "recent": "Zuletzt gesehen",
+      "favorites": "Meine Sender",
+      "genres": "Nach Genre",
+      "all": "Alle",
+      "allFavorites": "Alle Lieblingssender",
+      "clearRecent": "Liste leeren",
+      "recentCleared": "Die Liste «Zuletzt gesehen» ist leer.",
+      "recentEmpty": "Hier erscheinen die Sender, die du zuletzt geschaut hast.",
+      "favoritesEmpty": "Noch keine Lieblingssender. Tippe in der Senderliste aufs Herz.",
+      "entries": "Einstiege",
+      "allChannels": "Alle Sender",
+      "allChannelsHint": "Sender suchen, filtern und einschalten",
+      "myChannelsHint": "Lieblingssender ansehen und ordnen",
+      "guide": "Programmzeitschrift",
+      "noEpg": "Für die Sender gibt es gerade keine Programmdaten. Fernsehen geht trotzdem.",
+      "empty": {
+        "title": "Noch keine Sender",
+        "body": "Sobald der Server-Admin Sender einrichtet, erscheinen sie hier."
+      }
+    },
+    "channels": {
+      "title": "Sender",
+      "count_one": "{{count, number}} Sender",
+      "count_other": "{{count, number}} Sender",
+      "countOf_one": "{{shown, number}} von {{count, number}} Sender",
+      "countOf_other": "{{shown, number}} von {{count, number}} Sendern",
+      "search": "Sender suchen",
+      "searchPlaceholder": "Name oder Nummer",
+      "group": "Gruppe",
+      "allChannels": "Alle Sender",
+      "myChannels": "Meine Sender",
+      "country": "Land",
+      "language": "Sprache",
+      "category": "Kategorie",
+      "view": {
+        "label": "Ansicht",
+        "list": "Liste",
+        "tiles": "Kacheln"
+      },
+      "filters": {
+        "label": "Filter",
+        "active": "Aktive Filter",
+        "reset": "Alle Filter entfernen",
+        "remove": "Filter {{label}} entfernen",
+        "none": "Keine Werte",
+        "clear": "Auswahl aufheben",
+        "done": "Fertig",
+        "close": "Filter schliessen",
+        "show_one": "{{count, number}} Sender zeigen",
+        "show_other": "{{count, number}} Sender zeigen",
+        "search": "Suche: {{q}}",
+        "open_one": "Filter ({{count}})",
+        "open_other": "Filter ({{count}})"
+      },
+      "columns": {
+        "number": "Nr.",
+        "channel": "Sender",
+        "now": "Jetzt",
+        "next": "Danach"
+      },
+      "list": "Sender von Live-TV",
+      "watch": "{{name}} einschalten",
+      "watchNumber": "{{number}} {{name}} einschalten",
+      "more": "Mehr zu {{name}}",
+      "menu": {
+        "watch": "Einschalten",
+        "addFavorite": "Zu Meine Sender",
+        "removeFavorite": "Aus Meine Sender"
+      },
+      "favorite": {
+        "add": "{{name}} zu Meine Sender",
+        "remove": "{{name}} aus Meine Sender",
+        "added": "{{name}} ist jetzt in Meine Sender.",
+        "removed": "{{name}} ist nicht mehr in Meine Sender.",
+        "failed": "Das hat nicht geklappt. Versuche es nochmals.",
+        "undo": "Rückgängig"
+      },
+      "unavailable": "Gerade nicht erreichbar",
+      "disturbed": "Gestört",
+      "noAudio": "Ohne Ton",
+      "noVideo": "Nur Ton",
+      "groupHead_one": "{{group}} · {{count, number}} Sender",
+      "groupHead_other": "{{group}} · {{count, number}} Sender",
+      "empty": {
+        "title": "Keine Sender",
+        "body": "Sobald der Server-Admin Sender einrichtet, erscheinen sie hier."
+      },
+      "noMatch": {
+        "title": "Kein Sender passt zu den Filtern",
+        "action": "Filter entfernen"
+      },
+      "pageFailed": "Ein Teil der Liste liess sich nicht laden.",
+      "allCountries": "Alle Länder",
+      "allLanguages": "Alle Sprachen"
+    },
+    "category": {
+      "general": "Vollprogramm",
+      "news": "Nachrichten",
+      "sports": "Sport",
+      "movies_series": "Film und Serie",
+      "documentary": "Dokumentation",
+      "kids": "Kinder",
+      "music": "Musik",
+      "culture": "Kultur",
+      "regional": "Regional",
+      "entertainment": "Unterhaltung",
+      "other": "Sonstiges"
+    },
+    "favorites": {
+      "title": "Meine Sender",
+      "order": "Ordnen",
+      "done": "Fertig",
+      "orderLabel": "Reihenfolge von Meine Sender",
+      "orderHint": "Alt+↑ und Alt+↓ verschieben die Zeile.",
+      "moveUp": "{{name}} nach oben",
+      "moveDown": "{{name}} nach unten",
+      "remove": "{{name}} entfernen",
+      "position": "{{name}}, Platz {{position}} von {{count}}",
+      "empty": {
+        "title": "Noch keine Lieblingssender",
+        "body": "Tippe in der Senderliste aufs Herz.",
+        "action": "Zu den Sendern"
+      },
+      "orderKept": "Reihenfolge nicht geändert"
+    },
+    "epg": {
+      "none": "Keine Programmdaten",
+      "noneButPlays": "Keine Programmdaten · Sender läuft trotzdem",
+      "now": "Jetzt",
+      "next": "Danach",
+      "from": "ab {{time}}",
+      "remaining": "noch {{minutes}} Min.",
+      "past": "Vorbei. Slouchcat bietet keine verpassten Sendungen an."
+    },
+    "guide": {
+      "jumpNow": "Jetzt",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "primeTime": "Hauptabend",
+      "searchProgram": "Im Programm suchen"
+    },
+    "player": {
+      "label": "Live-Player",
+      "toolbar": "Bedienung",
+      "back": "Zurück",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "Live",
+      "backToLive": "Zurück zu Live",
+      "behind": "{{offset}} zeitversetzt",
+      "since": "seit {{time}}",
+      "notBeforeJoin": "Vor {{time}} nicht verfügbar",
+      "nextChannel": "Nächster Sender",
+      "previousChannel": "Vorheriger Sender",
+      "nextChannelNamed": "Nächster Sender: {{channel}}",
+      "previousChannelNamed": "Vorheriger Sender: {{channel}}",
+      "channelButton": "Sender",
+      "channelList": "Senderliste",
+      "listOf": "Liste: {{name}}",
+      "listChoice": "Liste wählen",
+      "current": "Läuft gerade",
+      "wrapped": "Wieder am Anfang: {{channel}}",
+      "listEmpty": "Diese Liste hat keine Sender.",
+      "numberEntry": "Sendernummer",
+      "noChannelNumber": "Kein Sender mit Nummer {{number}}",
+      "loading": "{{channel}} wird geladen",
+      "slow": "Dauert länger als üblich …",
+      "reconnecting": "Verbindung wird wiederhergestellt …",
+      "retryIn": "Nächster Versuch in {{seconds}} s",
+      "fallback": "Auf eine Ersatzquelle umgeschaltet.",
+      "retuned": "Neu eingeschaltet",
+      "oldestGone": "Die älteste Minute ist weggefallen. Weiter ab {{time}}.",
+      "pausedTooLong": "Die Wiedergabe war zu lange angehalten und wurde neu gestartet.",
+      "starting": {
+        "connecting": "Verbindung zur Quelle wird aufgebaut",
+        "waiting_picture": "Warte auf den Bildanfang (lange Bildgruppen)",
+        "waiting_transcode": "Umwandlung startet",
+        "first_segment": "Erstes Stück wird vorbereitet",
+        "retrying": "Neuer Versuch"
+      },
+      "info": "Info",
+      "noAudio": "Dieser Sender hat keinen Ton.",
+      "audio": "Ton",
+      "audioTrack": "Tonspur {{number}}",
+      "switchingAudio": "Wechsle Tonspur …",
+      "subtitles": "Untertitel",
+      "subtitlesBrowser": "Untertitel kommen mit einer späteren Fassung von Slouchcat.",
+      "subtitlesTeletext": "Dieser Sender sendet Untertitel nur als Videotext. Slouchcat zeigt sie noch nicht an.",
+      "subtitlesNone": "Dieser Sender sendet keine Untertitel.",
+      "separateTrack": "Diese Quelle liefert {{track}} als eigene Spur. Slouchcat zeigt sie noch nicht an.",
+      "settings": "Einstellungen",
+      "quality": "Qualität",
+      "qualityOption": {
+        "auto": "Automatisch",
+        "original": "Original",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "Höchstens {{quality}} für dieses Profil",
+      "transcoded": "umgewandelt",
+      "qualityTranscoded": "{{quality}}, umgewandelt",
+      "fullscreen": "Vollbild",
+      "exitFullscreen": "Vollbild beenden",
+      "help": "Tastenkürzel",
+      "keys": {
+        "title": "Tasten im Live-Player",
+        "zap": "Nächster oder vorheriger Sender, auch Bild↑ und Bild↓",
+        "number": "Sender mit dieser Nummer",
+        "list": "Senderliste",
+        "info": "Info Jetzt und Danach",
+        "volume": "Lauter oder leiser",
+        "mute": "Ton aus oder an",
+        "fullscreen": "Vollbild",
+        "audio": "Ton",
+        "quality": "Qualität",
+        "help": "Diese Hilfe",
+        "back": "Menü schliessen, sonst Player verlassen"
+      },
+      "listFiltered": "Gefilterte Liste",
+      "audioButton": "Ton: {{track}}",
+      "qualityButton": "Qualität: {{quality}}",
+      "audioOmitted": "Der Ton dieses Senders braucht eine Umwandlung, und die Sperre dafür ist auf diesem Server nicht verfügbar. Das Bild läuft ohne Ton."
+    },
+    "errors": {
+      "unreachable": "{{channel}} ist gerade nicht erreichbar. Slouchcat versucht es weiter.",
+      "rightRevoked": "Live-TV ist für dieses Profil nicht mehr freigegeben.",
+      "noTimeshift": "Anhalten und Zurückspulen sind für dieses Profil nicht freigegeben.",
+      "timeshiftUnavailable": "Zurückspulen ist gerade nicht möglich.",
+      "notPlayable": "Dieser Sender lässt sich auf diesem Gerät nicht abspielen.",
+      "transcodeOff": "Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.",
+      "gone": "Diesen Sender gibt es nicht mehr.",
+      "unavailable": "Dieser Sender ist nicht mehr verfügbar.",
+      "busy": "Der Server ist gerade ausgelastet. Versuche es gleich nochmals.",
+      "sourceRefused": "Für diesen Sender ist gerade keine weitere Verbindung möglich. Versuche einen anderen Sender.",
+      "failed": "Etwas ist schiefgegangen. Versuche es nochmals.",
+      "title": "Wiedergabe nicht möglich",
+      "retry": "Erneut versuchen",
+      "otherChannel": "Anderer Sender",
+      "toStart": "Zur Startseite",
+      "back": "Zurück"
+    },
+    "notFound": {
+      "title": "Nicht gefunden",
+      "body": "Das gibt es hier nicht oder nicht mehr.",
+      "action": "Zur Startseite"
+    },
+    "zap": {
+      "confirm": "Du schaust {{offset}} zeitversetzt. Beim Senderwechsel geht das verloren.",
+      "pressAgain": "Nochmals drücken zum Wechseln",
+      "switch": "Wechseln",
+      "stay": "Bleiben",
+      "dontAsk": "Nicht mehr fragen"
+    },
+    "rec": {
+      "record": "Aufnehmen",
+      "recording": "Nimmt auf",
+      "scheduled": "Aufnahme geplant",
+      "series": "Serie aufnehmen",
+      "plan": "Aufnahme planen",
+      "edit": "Aufnahme ändern",
+      "padBefore": "Vorlauf",
+      "padAfter": "Nachlauf",
+      "keep": "Aufbewahren",
+      "keepUntilDeleted": "bis du löschst",
+      "keepLast_one": "die letzte Folge",
+      "keepLast_other": "die letzten {{count}} Folgen",
+      "episodesKnown": "Folgen werden erkannt. Schon aufgenommene Folgen werden übersprungen.",
+      "episodesUnknown": "Folgen nicht identifizierbar: Wiederholungen werden mit aufgenommen.",
+      "startNowLive": "Ab jetzt aufnehmen (live)",
+      "untilStopped_one": "Bis ich stoppe (höchstens {{count}} Stunde)",
+      "untilStopped_other": "Bis ich stoppe (höchstens {{count}} Stunden)",
+      "startsNow": "Die Aufnahme beginnt jetzt ({{time}}), nicht am Anfang der Sendung.",
+      "mine": "Meine Aufnahmen",
+      "profiles": "Aufnahmen meiner Profile",
+      "upcoming": "Termine",
+      "seriesRules": "Serien",
+      "recurring": "Wiederkehrend",
+      "state": {
+        "done": "Fertig",
+        "incomplete": "Unvollständig",
+        "failed": "Fehlgeschlagen",
+        "rejected": "Nicht aufgenommen",
+        "running": "Läuft"
+      },
+      "gaps_one": "{{count}} Lücke, zusammen {{minutes}} Minuten",
+      "gaps_other": "{{count}} Lücken, zusammen {{minutes}} Minuten",
+      "reason": {
+        "unreachable": "Der Sender war nicht erreichbar.",
+        "quota": "Der Speicher des Kontos war voll.",
+        "serverDown": "Der Server lief zu dieser Zeit nicht.",
+        "storage": "Auf dem Server war kein Speicher frei.",
+        "channelGone": "Den Sender gab es nicht mehr."
+      },
+      "deletesOn": "Wird am {{date}} gelöscht",
+      "quota": "Speicher des Kontos: {{used}} von {{total}} belegt"
+    },
+    "warn": {
+      "quota": "Für diese Aufnahme fehlt voraussichtlich Platz im Speicher des Kontos.",
+      "overlap": "Überschneidet sich mit «{{title}}». Beide werden aufgenommen.",
+      "channelGone": "{{channel}} ist nicht mehr im Angebot.",
+      "timeChanged": "Neue Zeit nach Programmänderung: {{from}}–{{to}}."
+    },
+    "reminder": {
+      "set": "Erinnern",
+      "startsIn": "{{title}} beginnt in {{minutes}} Min. auf {{channel}}",
+      "switchOn": "Einschalten"
+    },
+    "profile": {
+      "block": "Live-TV",
+      "liveTv": "Live-TV",
+      "liveTvHelp": "Fernsehen schauen und das Programm sehen.",
+      "recordings": "Aufnahmen",
+      "recordingsHelp": "Sendungen aufnehmen. Aufnahmen belegen Speicher des Kontos.",
+      "timeshift": "Timeshift",
+      "timeshiftHelp": "Live-TV anhalten und zurückspulen, bis zum eigenen Einschalten.",
+      "needsLive": "Zuerst Live-TV einschalten.",
+      "on": "an",
+      "off": "aus",
+      "summary": "Live-TV: {{state}}",
+      "noAgeCheck": "Live-TV zeigt alles, was der Sender zeigt. Slouchcat prüft keine Altersfreigaben von Sendern oder Sendungen.",
+      "capped": "Für dein Konto nicht freigeschaltet. Das kann der Server-Admin ändern.",
+      "confirm": {
+        "title": "Live-TV für {{name}} einschalten?",
+        "body": "{{name}} sieht dann alle Sender und Sendungen ohne Altersprüfung.",
+        "action": "Einschalten",
+        "cancel": "Abbrechen"
+      }
+    },
+    "tv": {
+      "arrangeHint": "OK nimmt eine Zeile auf. Mit ↑ und ↓ verschieben, OK legt ab, Zurück bricht ab.",
+      "channelsHint": "OK schaltet ein · → Herz · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
+      "playerHint": "↑ ↓ Sender wechseln · ← Senderliste · → Info · OK Bedienung"
     }
   }
 }

@@ -1,0 +1,252 @@
+package live
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// The administration of live TV as one service (api.LiveAdminService, concept 28 stage 1a): the
+// catalogue (sources, imports, channels, settings), the stream management (receivers, diagnosis,
+// log) and what neither has alone, the overview of LA-01, the tile of the dashboard (LA-20) and
+// the live sessions in the stream overview (LA-26, stopStream with kind live). No value carries an
+// address, a user, a password or a header value of a source (T-28).
+
+// Catalog is the catalogue under its own name, so Admin can embed it next to the stream
+// management (both packages name their type Service).
+type Catalog = catalog.Service
+
+// Admin is api.LiveAdminService. The zero value is not usable; NewAdmin.
+type Admin struct {
+	*Catalog
+	*Service
+	sess        *Sessions
+	read        *liveq.Queries
+	containment model.LiveContainment
+	share       func(pct int) error
+	now         func() time.Time
+}
+
+// AdminOptions configure NewAdmin.
+type AdminOptions struct {
+	Catalog  *catalog.Service
+	Streams  *Service
+	Sessions *Sessions
+	DB       *store.DB
+	// Containment is the result of contain.Check at the start (T-27).
+	Containment model.LiveContainment
+	// Share applies the setting «Anteil für Live-Umwandlung» to the transcode budget
+	// (transcode.Manager.SetLiveShare); nil without a transcode manager.
+	Share func(pct int) error
+	Now   func() time.Time
+}
+
+// NewAdmin returns the administration of live TV.
+func NewAdmin(o AdminOptions) *Admin {
+	a := &Admin{Catalog: o.Catalog, Service: o.Streams, sess: o.Sessions, containment: o.Containment, share: o.Share, now: o.Now}
+	if o.DB != nil {
+		a.read = liveq.New(o.DB.Read)
+	}
+	if a.now == nil {
+		a.now = time.Now
+	}
+	return a
+}
+
+// ApplyShare hands the stored transcode share to the budget (at the start).
+func (a *Admin) ApplyShare(ctx context.Context) error {
+	if a.share == nil {
+		return nil
+	}
+	cfg, err := a.Config(ctx)
+	if err != nil {
+		return err
+	}
+	return a.share(cfg.TranscodeSharePct)
+}
+
+// UpdateConfig changes the settings and applies the transcode share at once.
+func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error) {
+	cfg, err := a.Catalog.UpdateConfig(ctx, u)
+	if err != nil || a.share == nil || u.TranscodeSharePct == nil {
+		return cfg, err
+	}
+	if err := a.share(cfg.TranscodeSharePct); err != nil {
+		return model.LiveConfig{}, fmt.Errorf("apply live transcode share: %w", err)
+	}
+	return cfg, nil
+}
+
+// maxAttention is the most entries of «Braucht Aufmerksamkeit» (contract maxItems).
+const maxAttention = 50
+
+// Overview implements api.LiveAdminService (getLiveOverview, LA-01).
+func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
+	sources, err := a.Sources(ctx)
+	if err != nil {
+		return model.LiveOverview{}, err
+	}
+	out := model.LiveOverview{Sources: len(sources), HasSource: len(sources) > 0, Containment: a.containment,
+		Attention: []model.LiveAttention{}}
+	if a.read != nil {
+		c, err := a.read.CountLiveChannelsOverview(ctx)
+		if err != nil {
+			return model.LiveOverview{}, fmt.Errorf("count live channels: %w", err)
+		}
+		out.Channels, out.ActiveChannels, out.HasChannels = int(c.Channels), int(c.Active), c.Channels > 0
+		n, err := a.read.CountLiveAccountsEnabled(ctx)
+		if err != nil {
+			return model.LiveOverview{}, fmt.Errorf("count live accounts: %w", err)
+		}
+		out.AccountsEnabled = int(n)
+	}
+	ingests, err := a.Ingests(ctx, model.LiveIngestQuery{})
+	if err != nil {
+		return model.LiveOverview{}, err
+	}
+	out.Ingests = len(ingests)
+	for _, in := range ingests {
+		if in.State == StateDisturbed {
+			out.Disturbed++
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "channel_disturbed", ChannelID: in.ChannelID,
+				ChannelName: in.ChannelName, SourceName: in.SourceName, Code: in.Error, Since: in.Since})
+		}
+	}
+	for _, src := range sources {
+		since := src.LastImportAt
+		if since.IsZero() {
+			since = a.now()
+		}
+		if src.ImportState == "failed" {
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_import_failed", SourceID: src.ID,
+				SourceName: src.Name, Code: src.ImportError, Since: since})
+		}
+		if src.AccessState == "check" {
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_access_check", SourceID: src.ID,
+				SourceName: src.Name, Since: since})
+		}
+		if src.HostMismatch {
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_host_mismatch", SourceID: src.ID,
+				SourceName: src.Name, Since: since})
+		}
+	}
+	slices.SortStableFunc(out.Attention, func(x, y model.LiveAttention) int { return y.Since.Compare(x.Since) })
+	if len(out.Attention) > maxAttention {
+		out.Attention = out.Attention[:maxAttention]
+	}
+	viewers, transcodes := a.viewers()
+	out.Viewers, out.Transcodes = viewers, &transcodes
+	a.mu.Lock()
+	_, ring := a.usageLocked()
+	a.mu.Unlock()
+	out.RingBytes = &ring
+	if rss, ok := residentBytes(); ok {
+		out.RAMBytes = &rss
+	}
+	return out, nil
+}
+
+// viewers counts the open live sessions and those of them that transcode.
+func (a *Admin) viewers() (viewers, transcodes int) {
+	if a.sess == nil {
+		return 0, 0
+	}
+	for _, s := range a.sess.ActiveSessions() {
+		viewers++
+		if s.Path != "" && s.Path != PathOriginal {
+			transcodes++
+		}
+	}
+	return viewers, transcodes
+}
+
+// DashboardLive returns the live tile of the dashboard (LA-20); nil while no source exists.
+func (a *Admin) DashboardLive(ctx context.Context) (*model.DashboardLive, error) {
+	sources, err := a.Sources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(sources) == 0 {
+		return nil, nil
+	}
+	ingests, err := a.Ingests(ctx, model.LiveIngestQuery{})
+	if err != nil {
+		return nil, err
+	}
+	d := &model.DashboardLive{Ingests: len(ingests), Containment: a.containment}
+	for _, in := range ingests {
+		if in.State == StateDisturbed && in.Viewers > 0 {
+			d.Disturbed++
+		}
+	}
+	d.Viewers, _ = a.viewers()
+	return d, nil
+}
+
+// LiveStreams returns the open live sessions for the stream overview (listStreams, kind live):
+// no title, the session id as item and media file, the channel name as title, source feed.
+func (a *Admin) LiveStreams(context.Context) ([]model.AdminStream, error) {
+	if a.sess == nil {
+		return []model.AdminStream{}, nil
+	}
+	list := a.sess.ActiveSessions()
+	out := make([]model.AdminStream, 0, len(list))
+	for _, s := range list {
+		mode := "direct"
+		if s.Path != "" && s.Path != PathOriginal {
+			mode = "transcode"
+		}
+		last := s.Started
+		for _, t := range []time.Time{s.LastSegment, s.Heartbeat} {
+			if t.After(last) {
+				last = t
+			}
+		}
+		st := model.AdminStream{ID: s.ID, AccountEmail: s.AccountEmail, ProfileName: s.ProfileName, ItemID: s.ID, MediaFileID: s.ID,
+			ItemTitle: s.ChannelName, Mode: mode, StartedAt: s.Started, LastActivityAt: last, Kind: model.StreamKindLive,
+			Source: model.StreamSourceFeed}
+		if s.DeviceID != "" {
+			st.Device = &model.DeviceRef{ID: s.DeviceID, Name: s.DeviceName}
+		}
+		if s.ChannelID != 0 {
+			st.LiveChannel = &model.AdminStreamChannel{ID: s.ChannelID, Name: s.ChannelName, Number: s.ChannelNumber}
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
+// StopLiveStream ends a live session for the administration (stopStream); model.ErrNotFound
+// for an id that is no open live session.
+func (a *Admin) StopLiveStream(ctx context.Context, id string) error {
+	if a.sess == nil {
+		return model.ErrNotFound
+	}
+	return a.sess.StopSession(ctx, id)
+}
+
+// residentBytes reads the resident memory of the server process (Linux); false elsewhere.
+func residentBytes() (int64, bool) {
+	b, err := os.ReadFile("/proc/self/statm")
+	if err != nil {
+		return 0, false
+	}
+	f := bytes.Fields(b)
+	if len(f) < 2 {
+		return 0, false
+	}
+	pages, err := strconv.ParseInt(string(f[1]), 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return pages * int64(os.Getpagesize()), true
+}

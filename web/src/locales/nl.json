@@ -2415,6 +2415,780 @@
         "limit": "Het concept heeft het maximum van {{max}} stappen bereikt. Pas het toe of verwerp het voordat je meer wijzigt."
       }
     },
+    "live": {
+      "on": "aan",
+      "off": "uit",
+      "secret": {
+        "set": "ingesteld",
+        "notSet": "niet ingesteld"
+      },
+      "responsibility": {
+        "title": "Verantwoordelijkheid voor bronnen",
+        "summary": "Gebruiksrechten · geen telling van verbindingen",
+        "v1": "Je bent er zelf verantwoordelijk voor dat je de ingevoerde bronnen mag gebruiken en in je huishouden mag delen. Slouchcat controleert geen gebruiksrechten.",
+        "v2": "Slouchcat telt geen verbindingen per aanbieder en kent geen abonnementen. Hoeveel verbindingen je aanbieder tegelijk toestaat, moet je zelf in de gaten houden. Elke zender waar iemand naar kijkt, gebruikt één verbinding; meerdere kijkers van dezelfde zender delen die.",
+        "v5": "Slouchcat speelt geen kopieerbeveiligde streams af en omzeilt geen beveiliging.",
+        "v6": "Van Xtream-toegangen neemt Slouchcat alleen live-tv over. Films en series van de aanbieder worden niet overgenomen."
+      },
+      "errors": {
+        "importRunning": "Er loopt een import van deze bron. Probeer het opnieuw zodra die klaar is.",
+        "tooFast": "Te veel verzoeken kort na elkaar. Wacht even en probeer het opnieuw.",
+        "changed": "Intussen loopt er iets anders via deze bron of zender. Controleer het aantal en bevestig opnieuw.",
+        "hasSource": "De zender heeft nog een bron. Alleen zenders zonder bron of verdwenen zenders kunnen worden verwijderd.",
+        "active": "De zender is actief. Schakel hem eerst uit.",
+        "conflict": "Dat kan niet in de huidige toestand."
+      },
+      "code": {
+        "unknown": "Fout ({{code}})",
+        "not_a_playlist": "Het antwoord is geen zenderlijst.",
+        "hls_manifest_not_list": "Dit is geen zenderoverzicht, maar één stream (HLS-manifest).",
+        "too_large": "De lijst is te groot.",
+        "line_too_long": "Een regel is langer dan 64 KiB.",
+        "too_many_entries": "De lijst heeft te veel items.",
+        "truncated": "De lijst is onvolledig (afgebroken).",
+        "list_incomplete": "De lijst is opvallend onvolledig.",
+        "unreachable": "Server niet bereikbaar.",
+        "timeout": "Server niet bereikbaar (time-out).",
+        "auth_rejected": "Inloggen geweigerd (gebruikersnaam of wachtwoord onjuist).",
+        "local_not_allowed": "Doel in het thuisnetwerk niet toegestaan.",
+        "unsupported_scheme": "Protocol niet ondersteund.",
+        "redirect_downgrade": "Doorverwijzing van https naar http geweigerd.",
+        "too_many_redirects": "Te veel doorverwijzingen.",
+        "http_status": "De server antwoordde met een fout.",
+        "invalid_response": "Het antwoord van de server is ongeldig.",
+        "too_deep": "De lijst verwijst te diep door naar andere lijsten.",
+        "access_missing": "Voer de toegang opnieuw in: de opgeslagen inloggegevens ontbreken (bijvoorbeeld na een back-up zonder geheimen).",
+        "interrupted": "De import is onderbroken.",
+        "file_missing": "Het geüploade bestand is er niet meer. Upload het opnieuw.",
+        "drm": "Kopieerbeveiligde stream (DRM).",
+        "url_missing": "Adres ontbreekt.",
+        "bad_url": "Ongeldig adres.",
+        "name_missing": "Naam ontbreekt."
+      },
+      "duration": {
+        "days": "{{days}} d {{hours}} u",
+        "hours": "{{hours}} u {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "category": {
+        "general": "Algemeen",
+        "news": "Nieuws",
+        "sports": "Sport",
+        "movies_series": "Films en series",
+        "documentary": "Documentaires",
+        "kids": "Kinderen",
+        "music": "Muziek",
+        "culture": "Cultuur",
+        "regional": "Regionaal",
+        "entertainment": "Amusement",
+        "other": "Overig"
+      },
+      "tech": {
+        "video": "Beeld",
+        "audio": "Geluid",
+        "subtitles": "Ondertiteling",
+        "bitrate": "Bitrate",
+        "segment": "Segmentlengte",
+        "frames": "{{number}} beelden/s",
+        "fields": "{{number}} halve beelden/s",
+        "mono": "mono",
+        "stereo": "stereo",
+        "channels_one": "{{count}} kanaal",
+        "channels_other": "{{count}} kanalen",
+        "playability": "Afspeelbaarheid",
+        "playable": {
+          "transcode_only": "alleen af te spelen met transcodering",
+          "long_gop": "lange beeldgroepen: geen snelle start"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg-afscherming",
+        "active": "actief",
+        "activeNote": "Transcoderen alleen binnen de afscherming",
+        "unavailable": "Afscherming niet beschikbaar",
+        "unavailableNote": "Transcoderen voor live-tv uit",
+        "noticeTitle": "Afscherming niet beschikbaar: transcoderen voor live-tv uit",
+        "noticeBody": "{{reason}} Live-tv speelt alleen in het origineel; zenders die een apparaat alleen met transcodering kan afspelen, spelen daar niet. Zonder afscherming wordt er niet getranscodeerd.",
+        "reason": {
+          "landlock_missing": "De kernel van de host biedt geen Landlock.",
+          "seccomp_missing": "De kernel van de host biedt geen seccomp.",
+          "other": "De afscherming van FFmpeg kan op dit systeem niet worden ingesteld."
+        }
+      },
+      "setup": {
+        "title": "Live-tv instellen",
+        "body": "Nog geen bron. Zo komt live-tv in het huishouden:",
+        "done": "klaar",
+        "steps": {
+          "source": "Bron toevoegen",
+          "channels": "Zenders controleren",
+          "accounts": "Accounts toegang geven"
+        }
+      },
+      "attention": {
+        "title": "Vraagt aandacht",
+        "none": "Alles in orde.",
+        "count_one": "{{count}} melding",
+        "count_other": "{{count}} meldingen",
+        "kind": {
+          "channel_disturbed": "{{channel}} is sinds {{time}} niet bereikbaar.",
+          "source_import_failed": "Import “{{source}}” mislukt: {{reason}} De vorige lijst blijft actief.",
+          "source_access_check": "Bron “{{source}}”: controleer de toegang. {{reason}}",
+          "source_host_mismatch": "Bron “{{source}}” noemt hosts buiten zijn oorsprongen; daar gaan geen inloggegevens heen.",
+          "other": "Live-tv meldt iets sinds {{time}}."
+        },
+        "link": {
+          "diagnostics": "Diagnose openen",
+          "source": "Bron bekijken",
+          "edit": "Bron bewerken"
+        },
+        "all": "Alles in live-tv"
+      },
+      "overview": {
+        "title": "Live-tv",
+        "intro": "De toestand van bronnen, zenders en ontvangst in één oogopslag.",
+        "manageChannels": "Zenders beheren",
+        "strip": {
+          "label": "Live-tv in cijfers",
+          "state": "Toestand",
+          "channels": "Zenders",
+          "channelsValue": "{{active}} actief",
+          "channelsNote": "van {{total}} · {{disturbed}} gestoord",
+          "ingests": "Ingangen",
+          "ingestsNote": "Verbindingen met bronnen",
+          "ofMax": "{{count}} van {{max}}",
+          "viewers": "Kijkers",
+          "transcodes_one": "{{number}} transcodering",
+          "transcodes_other": "{{number}} transcoderingen"
+        },
+        "state": {
+          "ready": "Gereed",
+          "limited": "Beperkt",
+          "limitedNote_one": "{{number}} zender gestoord",
+          "limitedNote_other": "{{number}} zenders gestoord",
+          "noSource": "Geen bron"
+        },
+        "ingests": {
+          "title": "Actieve ingangen",
+          "all": "Alle ingangen",
+          "failed": "De ingangen ontbreken totdat het verzoek weer slaagt."
+        },
+        "resources": {
+          "title": "Middelen",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "RAM van Slouchcat",
+          "ring": "Startbuffers in het geheugen",
+          "ringOf": "{{used}} van {{budget}}",
+          "missing": "– (niet beschikbaar op dit systeem)"
+        }
+      },
+      "sources": {
+        "title": "Bronnen",
+        "intro": "Zenderlijsten en streams waaruit Slouchcat de zenders samenstelt. Het beheer toont adressen alleen als schema, host en poort; inloggegevens nooit.",
+        "add": "Bron toevoegen",
+        "caption": "Bronnen van live-tv",
+        "empty": "Nog geen bron. Voeg een zenderlijst (M3U), een Xtream-toegang of één stream toe.",
+        "columns": {
+          "name": "Naam",
+          "kind": "Soort",
+          "channels": "Zenders",
+          "import": "Laatst vernieuwd",
+          "next": "Volgende",
+          "actions": "Acties"
+        },
+        "kind": {
+          "m3u_url": "M3U-URL",
+          "m3u_file": "M3U-bestand",
+          "xtream": "Xtream",
+          "single": "Losse stream"
+        },
+        "channelsValue": "{{active}} actief / {{total}}",
+        "byHand": "alleen handmatig",
+        "importState": {
+          "never": "nog nooit",
+          "running": "bezig…",
+          "ok": "in orde",
+          "unchanged": "ongewijzigd",
+          "failed": "mislukt"
+        },
+        "progress": "bezig… {{done}} van {{total}} items",
+        "singleStream": "Modus met één verbinding",
+        "accessCheck": "Toegang controleren",
+        "refresh": "Nu vernieuwen",
+        "refreshLabel": "{{name}} nu vernieuwen",
+        "refreshing": "“{{name}}” wordt vernieuwd.",
+        "test": "Testen",
+        "testLabel": "{{name}} testen",
+        "testOf": "Test “{{name}}”",
+        "edit": "Bewerken",
+        "remove": "Weghalen",
+        "removed": "“{{name}}” is weggehaald.",
+        "lastRuns": "Laatste imports bekijken",
+        "failedTitle": "Import “{{name}}” mislukt: {{reason}}",
+        "failedBody": "De vorige lijst blijft actief.",
+        "removeTitle": "Bron “{{name}}” weghalen?",
+        "removeBody_one": "{{count}} zender komt uit deze bron; {{orphans}} daarvan hebben geen andere bron.",
+        "removeBody_other": "{{count}} zenders komen uit deze bron; {{orphans}} daarvan hebben geen andere bron.",
+        "orphans": {
+          "label_one": "Wat gebeurt er met de zender zonder andere bron?",
+          "label_other": "Wat gebeurt er met de {{count}} zenders zonder andere bron?",
+          "keep": "Behouden, zonder bron en verborgen",
+          "delete": "Verwijderen"
+        },
+        "removeRunning_one": "Er kijkt nu {{count}} kijker via deze bron. Het afspelen stopt binnen 5 seconden.",
+        "removeRunning_other": "Er kijken nu {{count}} kijkers via deze bron. Het afspelen stopt binnen 5 seconden.",
+        "removeKept": "Favorieten en koppelingen blijven bij behouden zenders bewaard.",
+        "viewersChanged_one": "Nu kijkt {{count}} kijker via deze bron. Controleer en bevestig opnieuw.",
+        "viewersChanged_other": "Nu kijken {{count}} kijkers via deze bron. Controleer en bevestig opnieuw.",
+        "details": {
+          "site": "Adres",
+          "file": "geüpload bestand",
+          "access": "Inloggegevens",
+          "newChannels": "Nieuwe zenders meteen aanbieden",
+          "groups": "Groepen",
+          "missing": "Verdwenen zenders",
+          "origins": "Andere oorsprongen",
+          "hostMismatch": "De lijst noemt hosts buiten de oorsprongen; daar gaan geen inloggegevens en headers heen.",
+          "runs": "Laatste imports",
+          "noRuns": "Nog geen import."
+        }
+      },
+      "test": {
+        "failed": "Test mislukt",
+        "line": "(regel {{line}})",
+        "manifest": "Als losse stream toevoegen?",
+        "playlist": "Zenderlijst herkend",
+        "xtream": "Toegang in orde",
+        "stream": "Stream herkend",
+        "entries": "Items",
+        "groups": "Groepen",
+        "withLogo": "met logo",
+        "liveChannels": "Live-zenders",
+        "categories": "Categorieën",
+        "reachable": "Bereikbaar",
+        "yes": "ja",
+        "response": "Reactietijd",
+        "firstFrame": "Eerste beeld na",
+        "seconds": "{{value}} s",
+        "noAudio": "Geen geluid herkend"
+      },
+      "form": {
+        "newTitle": "Bron toevoegen",
+        "newIntro": "In stappen: soort kiezen, toegang invoeren, testen, voorbeeld controleren, instellen, overnemen.",
+        "editTitle": "Bron wijzigen",
+        "editIntro": "Dezelfde gegevens als bij het toevoegen. Opgeslagen adressen en inloggegevens kun je overschrijven, nooit lezen.",
+        "back": "Bronnen",
+        "stepsLabel": "Stappen",
+        "stepOf": "Stap {{position}} van {{count}} · {{title}}",
+        "steps": {
+          "kind": "Soort",
+          "address": "Adres en toegang",
+          "test": "Testen",
+          "preview": "Voorbeeld",
+          "settings": "Instellingen",
+          "apply": "Overnemen"
+        },
+        "next": "Volgende",
+        "previous": "Terug",
+        "name": "Naam",
+        "nameHelp": "Bijvoorbeeld “Kabelaanbieder”.",
+        "kind": {
+          "label": "Soort bron",
+          "option": {
+            "m3u_url": "Zenderlijst als adres (M3U/M3U8-URL)",
+            "m3u_file": "Zenderlijst als bestand (M3U/M3U8)",
+            "xtream": "Xtream Codes-toegang",
+            "single": "Losse stream"
+          },
+          "help": {
+            "m3u_url": "De aanbieder geeft je een adres van een zenderlijst.",
+            "m3u_file": "Je hebt een bestand met zenders.",
+            "xtream": "De aanbieder geeft je een server, een gebruikersnaam en een wachtwoord. Alleen live-tv wordt overgenomen, geen films en series.",
+            "single": "Eén adres voor één zender: HTTP(S) met MPEG-TS of HLS."
+          }
+        },
+        "address": {
+          "url": "Adres",
+          "urlHelp": "Wordt alleen opgeslagen, nooit meer getoond; daarna toont het beheer schema, host en poort.",
+          "server": "Server",
+          "serverHelp": "http(s)://host:poort van de aanbieder; daarna alleen nog schema, host en poort.",
+          "stored": "Adres opgeslagen",
+          "replace": "Nieuw adres invoeren"
+        },
+        "file": {
+          "label": "Bestand",
+          "none": "Nog geen bestand.",
+          "stored": "De bron heeft een geüpload bestand.",
+          "uploaded": "{{name}} ({{size}}) geüpload",
+          "pick": "Bestand kiezen",
+          "replace": "Vervangen",
+          "help": ".m3u of .m3u8, maximaal 200 MiB.",
+          "tooLarge": "Het bestand is groter dan 200 MiB.",
+          "missing": "Kies eerst een bestand."
+        },
+        "access": {
+          "label": "Gebruikersnaam en wachtwoord",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "optional": "Alleen voor een adres waarvoor je moet inloggen.",
+          "change": "Wijzigen",
+          "remove": "Weghalen",
+          "removing": "wordt bij opslaan weggehaald",
+          "keep": "Behouden"
+        },
+        "headers": {
+          "label": "Headers",
+          "none": "Geen headers.",
+          "name": "Naam van de header",
+          "nameInvalid": "Alleen letters, cijfers en koppeltekens, maximaal 64 tekens.",
+          "value": "Waarde",
+          "newValue": "Nieuwe waarde voor {{name}}",
+          "replace": "Waarde overschrijven",
+          "replaceLabel": "Waarde van {{name}} overschrijven",
+          "remove": "Weghalen",
+          "removeLabel": "Header {{name}} weghalen",
+          "unnamed": "zonder naam",
+          "add": "Header toevoegen"
+        },
+        "userAgent": {
+          "label": "User-agent",
+          "default": "Standaard van Slouchcat",
+          "own": "Eigen user-agent",
+          "value": "Eigen user-agent",
+          "help": "Alleen schrijfbaar, net als een header; leeg laat een opgeslagen waarde staan."
+        },
+        "origins": {
+          "label": "Oorsprongen",
+          "help": "Standaard gaan inloggegevens en headers alleen naar de oorsprong van het ingevoerde adres. Andere oorsprongen voeg je één voor één toe; de geheimen van een https-bron gaan nooit naar een http-oorsprong.",
+          "none": "Alleen de oorsprong van het adres.",
+          "new": "Andere oorsprong",
+          "newHelp": "Schema, host en poort, bijvoorbeeld https://cdn.example.net:443",
+          "add": "Oorsprong toevoegen",
+          "remove": "Weghalen",
+          "removeLabel": "Oorsprong {{origin}} weghalen",
+          "invalid": "Alleen schema, host en poort (http of https), zonder pad en zonder gebruiker."
+        },
+        "takeover": {
+          "newChannels": "Nieuwe zenders meteen aanbieden",
+          "newChannelsHelp": "Uit: nieuwe zenders komen inactief in de zenderlijst, filter “Nieuw”.",
+          "groups": "Groepen van de bron overnemen",
+          "numbers": "Zendernummers van de bron overnemen",
+          "numbersHelp": "Geldt alleen voor nieuwe zenders; eigen nummers blijven.",
+          "refresh": "De bron wordt handmatig vernieuwd (“Nu vernieuwen”)."
+        },
+        "test": {
+          "help": "Slouchcat haalt het adres één keer op en wijzigt daarbij geen zender.",
+          "fix": "Ga met “Terug” naar het adres en probeer het opnieuw.",
+          "asSingle": "Als losse stream toevoegen",
+          "first": "Test eerst de bron."
+        },
+        "single": {
+          "label": "Waar hoort de stream bij?",
+          "new": "Nieuwe zender aanmaken",
+          "add": "Als reservebron aan een bestaande zender toevoegen",
+          "name": "Naam van de zender",
+          "number": "Nummer",
+          "search": "Zenders zoeken",
+          "channel": "Zender",
+          "pick": "Zender kiezen"
+        },
+        "apply": {
+          "action": "Bron opslaan en zenders overnemen",
+          "excluded": "Niet overgenomen items"
+        },
+        "panels": {
+          "general": "Algemeen",
+          "address": "Adres en toegang",
+          "headers": "Headers en user-agent",
+          "origins": "Oorsprongen",
+          "takeover": "Overname"
+        },
+        "summary": {
+          "access": "gebruiker en wachtwoord ingesteld",
+          "noAccess": "zonder inloggen",
+          "headers_one": "{{count}} header ingesteld ({{names}})",
+          "headers_other": "{{count}} headers ingesteld ({{names}})",
+          "origins_one": "{{number}} andere oorsprong",
+          "origins_other": "{{number}} andere oorsprongen",
+          "takeover": "nieuwe zenders {{newChannels}} · groepen {{groups}} · nummers {{numbers}}"
+        },
+        "saved": "“{{name}}” is opgeslagen.",
+        "confirmTitle": "Ontvangst van deze bron opnieuw opbouwen?",
+        "confirmBody_one": "Er kijkt nu {{count}} kijker via deze bron. Door de wijziging stopt het afspelen binnen 5 seconden en wordt opnieuw verbonden.",
+        "confirmBody_other": "Er kijken nu {{count}} kijkers via deze bron. Door de wijziging stopt het afspelen binnen 5 seconden en wordt opnieuw verbonden.",
+        "confirmAction": "Wijzigen",
+        "remove": "Bron weghalen"
+      },
+      "import": {
+        "title": "Import",
+        "heading": "Import “{{name}}” · {{time}}",
+        "intro": "Wat een import heeft gewijzigd of zou wijzigen.",
+        "back": "Terug naar de bron",
+        "strip": "Samenvatting van de import",
+        "groups": "Items per soort",
+        "group": {
+          "new": "Nieuw",
+          "changed": "Gewijzigd",
+          "missing": "Verdwenen",
+          "duplicate": "Mogelijke dubbele",
+          "faulty": "Foutieve items",
+          "unchanged": "Ongewijzigd"
+        },
+        "keptAlways": "Altijd behouden: eigen namen, eigen logo’s, groepen, zendernummers, favorieten van de kijkers en koppelingen.",
+        "missingNote": "Verdwenen zenders zijn verborgen voor kijkers; hun gegevens blijven opgeslagen.",
+        "emptyGroup": "Geen items van deze soort.",
+        "firstOnly": "De eerste {{shown}} van {{total}} items.",
+        "line": "Regel {{line}}",
+        "take": "Overnemen",
+        "takeLabel": "{{name}} overnemen",
+        "channelId": "Zender #{{id}}",
+        "columns": {
+          "name": "Naam in de lijst",
+          "line": "Regel",
+          "reason": "Reden",
+          "changes": "Wat is gewijzigd",
+          "kept": "Wat blijft",
+          "favorites": "Favorieten",
+          "duplicateOf": "Vermoedelijke zender",
+          "actions": "Acties"
+        },
+        "change": {
+          "name_changed": "Naam in de bron gewijzigd",
+          "url_changed": "Adres gewijzigd",
+          "logo_changed": "Logo van de bron gewijzigd",
+          "group_changed": "Groep gewijzigd",
+          "number_changed": "Nummer gewijzigd",
+          "identity_conflict": "ID dubbelzinnig"
+        },
+        "kept": {
+          "own_name": "Je naam blijft",
+          "own_logo": "Je logo blijft",
+          "own_number": "Je nummer blijft"
+        },
+        "outcome": {
+          "running": "bezig",
+          "ok": "in orde",
+          "unchanged": "ongewijzigd",
+          "failed": "mislukt",
+          "preview": "voorbeeld"
+        },
+        "countsLine": "{{new}} nieuw · {{changed}} gewijzigd · {{missing}} verdwenen",
+        "failedTitle": "De lijst kon niet worden gelezen: {{reason}}",
+        "failedBody_one": "De bestaande zender blijft ongewijzigd.",
+        "failedBody_other": "De bestaande {{count}} zenders blijven ongewijzigd.",
+        "retry": "Nu opnieuw proberen",
+        "delete": "Zender verwijderen…",
+        "deleteLabel": "{{name}} verwijderen",
+        "deleteTitle": "Zender “{{name}}” verwijderen?",
+        "deleteBody_one": "{{count}} profiel heeft hem als favoriet; de favoriet gaat verloren.",
+        "deleteBody_other": "{{count}} profielen hebben hem als favoriet; de favorieten gaan verloren.",
+        "deleted": "“{{name}}” is verwijderd."
+      },
+      "channels": {
+        "title": "Zenders",
+        "intro": "Alle zenders van alle bronnen. Klik op de naam om de zender te bewerken.",
+        "add": "Zender toevoegen",
+        "strip": "Zenders in cijfers",
+        "counts": {
+          "active": "Actief",
+          "activeValue": "{{active}} van {{total}}"
+        },
+        "search": "Zenders zoeken",
+        "searchPlaceholder": "Naam, nummer of naam in de bron",
+        "filters": {
+          "status": "Toestand",
+          "source": "Bron",
+          "category": "Categorie",
+          "sort": "Sorteren",
+          "all": "Alle",
+          "allSources": "Alle bronnen",
+          "allCategories": "Alle categorieën"
+        },
+        "sort": {
+          "number": "Nummer",
+          "name": "Naam",
+          "status": "Toestand"
+        },
+        "activeFilters": "Actieve filters",
+        "resetFilters": "Alle filters verwijderen",
+        "removeFilter": "Filter {{filter}} verwijderen",
+        "caption": "Zenders van live-tv",
+        "count_one": "{{number}} zender",
+        "count_other": "{{number}} zenders",
+        "empty": "Nog geen zenders. Voeg eerst een bron toe.",
+        "noMatch": "Geen zender komt overeen.",
+        "columns": {
+          "number": "Nr.",
+          "name": "Zender",
+          "place": "Land · taal",
+          "category": "Categorie",
+          "sources": "Bronnen",
+          "status": "Toestand",
+          "enabled": "Actief"
+        },
+        "inSource": "Bron: {{name}}",
+        "sourcesValue_one": "{{number}} (actief: {{name}})",
+        "sourcesValue_other": "{{number}} (actief: {{name}})",
+        "status": {
+          "available": "Beschikbaar",
+          "disturbed": "Gestoord",
+          "missing": "Verdwenen",
+          "no_source": "Zonder bron",
+          "inactive": "Inactief",
+          "new": "Nieuw"
+        },
+        "statusSince": {
+          "disturbed": "Gestoord sinds {{time}}",
+          "missing": "Verdwenen sinds {{time}}"
+        },
+        "enabledLabel": "{{name}} actief",
+        "enabled": "“{{name}}” is weer zichtbaar voor kijkers.",
+        "disabled": "“{{name}}” is verborgen voor alles wat nieuw begint.",
+        "ended_one": "“{{name}}” is verborgen; {{count}} afspeelsessie is beëindigd.",
+        "ended_other": "“{{name}}” is verborgen; {{count}} afspeelsessies zijn beëindigd.",
+        "disableTitle": "{{name}} verbergen?",
+        "disableBody_one": "{{count}} kijker kijkt verder, maximaal 12 uur. Verbergen is geen beveiligingsmaatregel.",
+        "disableBody_other": "{{count}} kijkers kijken verder, maximaal 12 uur. Verbergen is geen beveiligingsmaatregel.",
+        "disable": "Verbergen",
+        "disableAndEnd": "Verbergen en meteen beëindigen"
+      },
+      "editor": {
+        "close": "Zender sluiten",
+        "number": "Nr. {{number}}",
+        "enabled": "Actief",
+        "disabledSince": "Verborgen sinds {{time}}; lopende afspeelsessies stoppen uiterlijk 12 uur later.",
+        "panels": {
+          "general": "Algemeen",
+          "logo": "Logo",
+          "groups": "Groepen",
+          "streams": "Bronnen",
+          "technical": "Techniek",
+          "availability": "Beschikbaarheid",
+          "usage": "Gebruik"
+        },
+        "name": "Naam",
+        "resetName": "Terug naar de naam van de bron",
+        "numberLabel": "Nummer",
+        "country": "Land",
+        "countryHelp": "Twee letters, bijvoorbeeld CH",
+        "language": "Taal",
+        "languageHelp": "Taalcode, bijvoorbeeld de",
+        "category": "Categorie",
+        "noCategory": "Geen",
+        "logo": "Logo",
+        "logoSource": "uit de bron",
+        "logoOwn": "eigen adres",
+        "logoUrl": "Eigen adres",
+        "logoUrlField": "Adres van het logo",
+        "logoUrlHelp": "Alleen openbare adressen; de server haalt de afbeelding op.",
+        "logoAfterSave": "Een eigen adres verschijnt na het opslaan.",
+        "noGroups": "Geen groepen",
+        "groupsHelp": "Groepen komen uit de bronnen; eigen groepen volgen later.",
+        "streamsSummary_one": "{{number}} bron, actief: {{name}}",
+        "streamsSummary_other": "{{number}} bronnen, actief: {{name}}",
+        "streamsHelp": "Valt de eerste bron uit, dan neemt Slouchcat bij het volgende afstemmen de volgende.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "nog niet gecontroleerd",
+          "ok": "in orde",
+          "failing": "valt uit",
+          "drm": "kopieerbeveiligd",
+          "encrypted": "versleuteld",
+          "local_not_allowed": "doel in het thuisnetwerk niet toegestaan",
+          "unsupported": "niet ondersteund"
+        },
+        "testLabel": "{{name}} testen",
+        "up": "Omhoog",
+        "upLabel": "{{name}} omhoog",
+        "down": "Omlaag",
+        "downLabel": "{{name}} omlaag",
+        "notMeasured": "nog niet gemeten",
+        "noAudio": "Zender heeft geen geluid",
+        "noVideo": "Zender heeft geen beeld",
+        "availabilitySummary_one": "{{state}}, {{count}} storing in 7 dagen",
+        "availabilitySummary_other": "{{state}}, {{count}} storingen in 7 dagen",
+        "openDiagnostics": "Diagnose openen",
+        "favorites_one": "{{number}} favoriet",
+        "favorites_other": "{{number}} favorieten",
+        "save": "Opslaan",
+        "saved": "“{{name}}” is opgeslagen.",
+        "endNow": "Meteen beëindigen…",
+        "endNowTitle": "Alles wat op {{name}} loopt meteen beëindigen?",
+        "endNowBody_one": "{{count}} kijker ziet “Zender niet beschikbaar”. De zender wordt daarbij ook verborgen.",
+        "endNowBody_other": "{{count}} kijkers zien “Zender niet beschikbaar”. De zender wordt daarbij ook verborgen.",
+        "endNowAction": "Meteen beëindigen",
+        "delete": "Zender verwijderen",
+        "deleteTitle": "Zender “{{name}}” verwijderen?",
+        "deleteBody_one": "{{count}} profiel heeft hem als favoriet; de favoriet gaat verloren.",
+        "deleteBody_other": "{{count}} profielen hebben hem als favoriet; de favorieten gaan verloren.",
+        "deleted": "“{{name}}” is verwijderd."
+      },
+      "streams": {
+        "title": "Actieve streams",
+        "intro": "Elke zender die Slouchcat nu ontvangt, met bron, kijkers en techniek. Losse afspeelsessies per apparaat staan onder Gebruikers & apparaten › Streams.",
+        "strip": "Ontvangst in cijfers",
+        "transcodes": "Transcoderingen",
+        "incoming": "Inkomende bandbreedte",
+        "incomingNote": "van de bronnen",
+        "filter": "Filteren op toestand",
+        "all": "Alle",
+        "caption": "Lopende ingangen",
+        "empty": "Slouchcat ontvangt nu geen zender.",
+        "noneOfState": "Nu geen ingang in deze toestand.",
+        "columns": {
+          "channel": "Zender",
+          "source": "Actieve bron",
+          "state": "Ontvangst",
+          "reason": "Reden",
+          "runtime": "Looptijd",
+          "viewers": "Kijkers",
+          "bitrate": "Bitrate",
+          "actions": "Acties"
+        },
+        "mainSource": "{{name}} (hoofdbron)",
+        "fallbackSource": "Reservebron {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Verbinden",
+          "running": "Loopt",
+          "reconnecting": "Wacht",
+          "disturbed": "Gestoord",
+          "grace": "Uitloop"
+        },
+        "attempt": "Poging {{n}} van {{of}}",
+        "reason": {
+          "viewer": "Kijker"
+        },
+        "viewers_one": "{{count}} kijker",
+        "viewers_other": "{{count}} kijkers",
+        "reconnect": "Opnieuw verbinden",
+        "reconnectLabel": "{{name}} opnieuw verbinden",
+        "reconnecting": "{{name}} maakt opnieuw verbinding.",
+        "stop": "Beëindigen",
+        "stopLabel": "Ontvangst van {{name}} beëindigen",
+        "stopTitle": "Ontvangst van {{name}} beëindigen?",
+        "stopBody_one": "{{count}} kijker wordt onderbroken.",
+        "stopBody_other": "{{count}} kijkers worden onderbroken.",
+        "stopped": "Ontvangst van {{name}} beëindigd.",
+        "site": "Adres van de bron",
+        "transcoding": "Transcoderen",
+        "direct_one": "{{count}} direct",
+        "direct_other": "{{count}} direct",
+        "transcoded_one": "{{count}} getranscodeerd",
+        "transcoded_other": "{{count}} getranscodeerd",
+        "ring": "Startbuffer",
+        "viewersTitle": "Kijkers",
+        "noViewers": "Niemand kijkt op dit moment.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "direct",
+          "audio_transcode": "geluid getranscodeerd",
+          "video_transcode": "getranscodeerd"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "zonder geluid: geen afscherming voor de conversie"
+        }
+      },
+      "diagnostics": {
+        "title": "Bewaking en diagnose",
+        "intro": "Onbereikbare zenders, foutieve streams, herverbindingen en het logboek. Teksten zonder inloggegevens, adressen alleen als host.",
+        "strip": "Bewaking in cijfers",
+        "now": "Nu gestoord",
+        "nothingNow": "Er is nu geen zender gestoord.",
+        "days7": "Laatste 7 dagen",
+        "days7Summary": "{{outages}} storingen · {{reconnects}} herverbindingen",
+        "outagesValue_one": "{{number}} storing",
+        "outagesValue_other": "{{number}} storingen",
+        "reconnectsValue_one": "{{number}} herverbinding",
+        "reconnectsValue_other": "{{number}} herverbindingen",
+        "alert": "Melding",
+        "alertValue_one": "na {{count}} minuut",
+        "alertValue_other": "na {{count}} minuten",
+        "alertUsedOnly": "alleen voor gebruikte zenders",
+        "columns": {
+          "channel": "Zender",
+          "state": "Toestand",
+          "message": "Melding",
+          "actions": "Acties"
+        },
+        "kind": {
+          "unreachable": "Niet bereikbaar",
+          "no_audio": "Geen geluid",
+          "reconnecting": "Herverbinding"
+        },
+        "since": "sinds {{time}}",
+        "next": "volgende poging {{time}}",
+        "check": "Controleren",
+        "edit": "Zender bewerken",
+        "sources": "Bronnen",
+        "accessCheck": "Toegang controleren",
+        "accessCheckUntil": "Toegang controleren · volgende poging {{time}}",
+        "patternA": "Bron weigert een extra verbinding (patroon A) · preventieve ontvangst rust tot {{time}}",
+        "patternB": "Bron verbrak de oudere verbinding (patroon B) · preventieve ontvangst rust tot {{time}}",
+        "restingRule": "Rusttijden van de preventieve ontvangst: 30 minuten, de tweede keer 6 uur, daarna 24 uur. Dit is gedrag tijdens het draaien, geen instelling per bron; een herstart vergeet het.",
+        "heat": "Storingen per uur",
+        "perChannel": "Per zender",
+        "outages": "Storingen",
+        "reconnects": "Herverbindingen",
+        "lastError": "Laatste fout",
+        "log": {
+          "title": "Logboek",
+          "kind": "Soort",
+          "allKinds": "Alle",
+          "at": "Tijd",
+          "event": "Gebeurtenis",
+          "empty": "Geen items.",
+          "more": "Meer laden"
+        },
+        "rules": {
+          "title": "Regels van de bewaking",
+          "summary_one": "Melding na {{count}} min · zuinig controleren",
+          "summary_other": "Melding na {{count}} min · zuinig controleren",
+          "reconnect": {
+            "label": "Herverbinding",
+            "value": "vaste reeks 1, 2, 5, 10, 20 seconden, daarna “gestoord”; niet instelbaar"
+          },
+          "stall": {
+            "label": "Stilstand",
+            "value": "10 seconden zonder gegevens; bij HLS anderhalf keer de doelduur als dat meer is"
+          },
+          "start": {
+            "label": "Startlimieten",
+            "value": "tot de eerste byte 15 s per poging; tot “loopt” 15 tot 45 s"
+          },
+          "notify": {
+            "label": "Beheerder op de hoogte stellen",
+            "value_one": "als een gebruikte zender langer dan {{count}} minuut gestoord is; eenmaal per bron en uur",
+            "value_other": "als een gebruikte zender langer dan {{count}} minuten gestoord is; eenmaal per bron en uur"
+          },
+          "checks": {
+            "label": "Controle van rustende zenders",
+            "value": "alleen favoriete zenders van een willekeurig profiel; één controle tegelijk, nooit bij een bron waarvan nu wordt ontvangen"
+          },
+          "noRoundRobin": "Een lijst met 10.000 zenders wordt niet om de beurt gecontroleerd."
+        },
+        "channelTitle": "Diagnose {{name}}",
+        "checkNow": "Nu controleren",
+        "checkHelp": "Maakt na elkaar één keer verbinding met elke bron en leest tot de stream loopt, hooguit tot aan de startlimieten.",
+        "copy": "Technische gegevens kopiëren",
+        "copied": "Technische gegevens gekopieerd.",
+        "copyFailed": "Kopiëren is mislukt."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "ontvangst gestart",
+          "ingest_ended": "ontvangst beëindigd",
+          "reconnect": "herverbinding",
+          "disturbed": "gestoord",
+          "recovered": "weer beschikbaar",
+          "precaution_resting": "preventieve ontvangst rust",
+          "single_stream": "modus met één verbinding",
+          "access_check": "toegang controleren",
+          "import_done": "import klaar",
+          "import_failed": "import mislukt"
+        }
+      }
+    },
     "editor": {
       "close": "Sluiten",
       "openAdmin": "Openen in Beheer",
@@ -3352,6 +4126,7 @@
         "audiobook": "Luisterboeken",
         "podcast": "Podcasts",
         "radio": "Radio",
+        "live": "Live-tv",
         "unknown": "Aantal onbekend"
       },
       "kinds": {
@@ -3360,7 +4135,8 @@
         "extra": "Extra",
         "audiobook": "Luisterboek",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "Live-tv"
       },
       "partial": {
         "streams": "Afspeelsessies ontbreken in de lijst totdat het verzoek weer slaagt.",
@@ -3444,7 +4220,8 @@
         "stopBody": "Het afspelen van “{{station}}” stopt binnen enkele seconden op het apparaat.",
         "stopConfirm": "Radio stoppen",
         "stopped": "Radio van {{profile}} gestopt."
-      }
+      },
+      "live": "Live"
     },
     "podcasts": {
       "title": "Podcasts",
@@ -3900,17 +4677,21 @@
       "kind": {
         "library": "Bibliotheek",
         "radio": "Radio",
+        "livetv": "Live-tv",
         "collections": "Collecties",
         "picks": "Tips"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "Live-tv",
         "collections": "Collecties",
         "picks": "Tips van gebruikers"
       },
       "content": {
         "stations_one": "{{number}} zender",
         "stations_other": "{{number}} zenders",
+        "channels_one": "{{number}} zender",
+        "channels_other": "{{number}} zenders",
         "collections_one": "{{number}} collectie",
         "collections_other": "{{number}} collecties",
         "titles_one": "{{number}} titel",
@@ -4215,6 +4996,7 @@
       "overview": "Overzicht",
       "areas": {
         "media": "Media",
+        "livetv": "Live-tv",
         "people": "Gebruikers & apparaten",
         "home": "Startpagina",
         "automation": "Automatisering",
@@ -4246,6 +5028,8 @@
         "jobsFailed_other": "{{name}}, {{formatted}} mislukt",
         "silent_one": "{{name}}, {{formatted}} webhook stil",
         "silent_other": "{{name}}, {{formatted}} webhooks stil",
+        "liveDisturbed_one": "{{name}}, {{formatted}} zender gestoord",
+        "liveDisturbed_other": "{{name}}, {{formatted}} zenders gestoord",
         "integrations": "{{name}}, {{configured}} van {{total}} ingesteld",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4310,6 +5094,21 @@
       },
       "audiobookSources": {
         "title": "Bronnen voor luisterboeken"
+      },
+      "liveOverview": {
+        "title": "Overzicht"
+      },
+      "liveSources": {
+        "title": "Bronnen"
+      },
+      "liveChannels": {
+        "title": "Zenders"
+      },
+      "liveStreams": {
+        "title": "Streams"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnose"
       },
       "server": {
         "title": "Server"
@@ -4614,7 +5413,11 @@
         "tagsFailed_other": "{{count}} tags niet gezet",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Ontbrekende tags bekijken"
-      }
+      },
+      "liveSetup": "Bron toevoegen, zenders controleren, accounts toegang geven",
+      "liveOpen": "Live-tv openen",
+      "liveMore_one": "Nog {{count}} melding in live-tv",
+      "liveMore_other": "Nog {{count}} meldingen in live-tv"
     },
     "integrations": {
       "title": "Integraties",
@@ -5305,6 +6108,14 @@
         "limitFixed": "Limiet: {{limit}}. Bij beheerders kan die hier niet worden gewijzigd.",
         "savedOn": "{{email}} mag nu titels aanvragen.",
         "savedOff": "{{email}} mag geen titels meer aanvragen."
+      },
+      "live": {
+        "title": "Live-tv",
+        "switch": "Live-tv",
+        "chip": "Live-tv",
+        "help": "Het account mag live-tv gebruiken. Het hoofdprofiel beslist voor zijn profielen.",
+        "revoke": "Lopende live-tv-afspeelsessies van de profielen stoppen bij het opslaan.",
+        "noAgeCheck": "Live-tv kent geen leeftijdscontrole. Profielen met een leeftijdsgrens zien alle zenders als het hoofdprofiel ze toegang geeft."
       }
     },
     "backup": {
@@ -5387,6 +6198,12 @@
         "title": "De server start opnieuw",
         "body": "De back-up (versie {{version}}) wordt gecontroleerd en bij het opstarten ingelezen. Zodra de server weer antwoordt, opent het inlogscherm.",
         "noSecrets": "De back-up bevat geen inloggegevens: voer de sleutels, de e-mailserver en de Telegram-bot daarna opnieuw in onder Integraties."
+      },
+      "live": {
+        "title": "Live-tv in de back-up",
+        "summary": "Bronnen en zenders, geen buffers",
+        "holds": "Opnamen en buffers maken geen deel uit van de back-up. Bronnen, zenders, koppelingen en planningen worden wel geback-upt.",
+        "secrets": "Een back-up zonder geheimen maakt de inloggegevens van de bronnen leeg. Na het herstellen voer je de toegang tot de bronnen opnieuw in."
       }
     },
     "restart": {
@@ -5621,7 +6438,8 @@
         "library": "Bibliotheek",
         "metadata": "Metadata",
         "delivery": "Bezorging",
-        "system": "Systeem"
+        "system": "Systeem",
+        "livetv": "Live-tv"
       },
       "card": {
         "queued": "In de wachtrij",
@@ -6055,6 +6873,16 @@
           "name": "Bibliotheek verwijderen",
           "description": "Verwijdert een bibliotheek met zijn titels en alles wat eraan hangt, nooit een bestand; maakt eerst een back-up van de database.",
           "trigger": "“Bibliotheek verwijderen…” in Beheer; mislukt de run, dan is de bibliotheek terug"
+        },
+        "livetv_sources_refresh": {
+          "name": "Zenderlijst vernieuwen",
+          "description": "Leest de zenderlijst van een bron opnieuw in en vergelijkt de zenders; eigen namen, logo’s, nummers en favorieten blijven.",
+          "trigger": "“Nu vernieuwen” en het toevoegen van een bron"
+        },
+        "livetv_logo_fetch": {
+          "name": "Zenderlogo’s ophalen",
+          "description": "Haalt de logo’s van de zenders afgeremd via de server op en slaat ze op.",
+          "trigger": "een import met nieuwe of gewijzigde logo’s"
         }
       },
       "tabs": {
@@ -6088,6 +6916,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates gepauzeerd",
+      "livetvPause": "Pauzeren stopt imports en controles, nooit de ontvangst.",
       "filter": {
         "label": "Taaktypen filteren op status",
         "all": "Alle",
@@ -8508,6 +9337,362 @@
       "removed": "Van je lijst gehaald: {{title}}",
       "unwatched": "Vinkje weggehaald: {{title}}",
       "listed": "{{count}} aan je lijst toegevoegd"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "Live-tv",
+      "count_one": "{{count, number}} zender",
+      "count_other": "{{count, number}} zenders",
+      "label_one": "{{name}}, {{count, number}} zender",
+      "label_other": "{{name}}, {{count, number}} zenders"
+    },
+    "tabs": {
+      "label": "Onderdelen van live-tv",
+      "start": "Start",
+      "channels": "Zenders",
+      "guide": "Gids",
+      "recordings": "Opnamen",
+      "reminders": "Herinneringen"
+    },
+    "home": {
+      "title": "Live-tv",
+      "now": "Nu bezig",
+      "soon": "Straks",
+      "recent": "Onlangs bekeken",
+      "favorites": "Mijn zenders",
+      "genres": "Per genre",
+      "all": "Alles",
+      "allFavorites": "Alle favoriete zenders",
+      "clearRecent": "Lijst wissen",
+      "recentCleared": "De lijst “Onlangs bekeken” is leeg.",
+      "recentEmpty": "De zenders die je het laatst hebt bekeken, staan hier.",
+      "favoritesEmpty": "Nog geen favoriete zenders. Tik op het hartje in de zenderlijst.",
+      "entries": "Snelkoppelingen",
+      "allChannels": "Alle zenders",
+      "allChannelsHint": "Zenders zoeken, filteren en bekijken",
+      "myChannelsHint": "Je favoriete zenders bekijken en ordenen",
+      "guide": "Tv-gids",
+      "noEpg": "Er zijn nu geen programmagegevens voor de zenders. Kijken kan wel.",
+      "empty": {
+        "title": "Nog geen zenders",
+        "body": "Zenders verschijnen hier zodra de serverbeheerder ze heeft ingesteld."
+      }
+    },
+    "channels": {
+      "title": "Zenders",
+      "count_one": "{{count, number}} zender",
+      "count_other": "{{count, number}} zenders",
+      "countOf_one": "{{shown, number}} van {{count, number}} zender",
+      "countOf_other": "{{shown, number}} van {{count, number}} zenders",
+      "search": "Zenders zoeken",
+      "searchPlaceholder": "Naam of nummer",
+      "group": "Groep",
+      "allChannels": "Alle zenders",
+      "myChannels": "Mijn zenders",
+      "country": "Land",
+      "language": "Taal",
+      "category": "Categorie",
+      "view": {
+        "label": "Weergave",
+        "list": "Lijst",
+        "tiles": "Tegels"
+      },
+      "filters": {
+        "label": "Filters",
+        "active": "Actieve filters",
+        "reset": "Alle filters verwijderen",
+        "remove": "Filter {{label}} verwijderen",
+        "none": "Geen waarden",
+        "clear": "Selectie wissen",
+        "done": "Klaar",
+        "close": "Filters sluiten",
+        "show_one": "{{count, number}} zender tonen",
+        "show_other": "{{count, number}} zenders tonen",
+        "search": "Zoeken: {{q}}",
+        "open_one": "Filters ({{count}})",
+        "open_other": "Filters ({{count}})"
+      },
+      "columns": {
+        "number": "Nr.",
+        "channel": "Zender",
+        "now": "Nu",
+        "next": "Straks"
+      },
+      "list": "Live-tv-zenders",
+      "watch": "{{name}} bekijken",
+      "watchNumber": "{{number}} {{name}} bekijken",
+      "more": "Meer over {{name}}",
+      "menu": {
+        "watch": "Bekijken",
+        "addFavorite": "Aan “Mijn zenders” toevoegen",
+        "removeFavorite": "Uit “Mijn zenders” halen"
+      },
+      "favorite": {
+        "add": "{{name}} aan “Mijn zenders” toevoegen",
+        "remove": "{{name}} uit “Mijn zenders” halen",
+        "added": "{{name}} staat nu in “Mijn zenders”.",
+        "removed": "{{name}} staat niet meer in “Mijn zenders”.",
+        "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+        "undo": "Ongedaan maken"
+      },
+      "unavailable": "Momenteel niet beschikbaar",
+      "disturbed": "Gestoord",
+      "noAudio": "Geen geluid",
+      "noVideo": "Alleen geluid",
+      "groupHead_one": "{{group}} · {{count, number}} zender",
+      "groupHead_other": "{{group}} · {{count, number}} zenders",
+      "empty": {
+        "title": "Geen zenders",
+        "body": "Zenders verschijnen hier zodra de serverbeheerder ze heeft ingesteld."
+      },
+      "noMatch": {
+        "title": "Geen zender komt overeen met de filters",
+        "action": "Filters verwijderen"
+      },
+      "pageFailed": "Een deel van de lijst kon niet worden geladen.",
+      "allCountries": "Alle landen",
+      "allLanguages": "Alle talen"
+    },
+    "category": {
+      "general": "Algemeen",
+      "news": "Nieuws",
+      "sports": "Sport",
+      "movies_series": "Films en series",
+      "documentary": "Documentaires",
+      "kids": "Kinderen",
+      "music": "Muziek",
+      "culture": "Cultuur",
+      "regional": "Regionaal",
+      "entertainment": "Entertainment",
+      "other": "Overig"
+    },
+    "favorites": {
+      "title": "Mijn zenders",
+      "order": "Volgorde wijzigen",
+      "done": "Klaar",
+      "orderLabel": "Volgorde van “Mijn zenders”",
+      "orderHint": "Alt+↑ en Alt+↓ verplaatsen de rij.",
+      "moveUp": "{{name}} omhoog",
+      "moveDown": "{{name}} omlaag",
+      "remove": "{{name}} verwijderen",
+      "position": "{{name}}, positie {{position}} van {{count}}",
+      "empty": {
+        "title": "Nog geen favoriete zenders",
+        "body": "Tik op het hartje in de zenderlijst.",
+        "action": "Naar de zenders"
+      },
+      "orderKept": "Volgorde ongewijzigd"
+    },
+    "epg": {
+      "none": "Geen programmagegevens",
+      "noneButPlays": "Geen programmagegevens · zender speelt wel af",
+      "now": "Nu",
+      "next": "Straks",
+      "from": "vanaf {{time}}",
+      "remaining": "nog {{minutes}} min",
+      "past": "Dit is afgelopen. Slouchcat biedt geen gemiste programma’s aan."
+    },
+    "guide": {
+      "jumpNow": "Nu",
+      "today": "Vandaag",
+      "tomorrow": "Morgen",
+      "primeTime": "Primetime",
+      "searchProgram": "In de gids zoeken"
+    },
+    "player": {
+      "label": "Live-tv-speler",
+      "toolbar": "Bediening",
+      "back": "Terug",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "Live",
+      "backToLive": "Terug naar live",
+      "behind": "{{offset}} achter op live",
+      "since": "sinds {{time}}",
+      "notBeforeJoin": "Niet beschikbaar vóór {{time}}",
+      "nextChannel": "Volgende zender",
+      "previousChannel": "Vorige zender",
+      "nextChannelNamed": "Volgende zender: {{channel}}",
+      "previousChannelNamed": "Vorige zender: {{channel}}",
+      "channelButton": "Zender",
+      "channelList": "Zenderlijst",
+      "listOf": "Lijst: {{name}}",
+      "listChoice": "Lijst kiezen",
+      "current": "Speelt nu",
+      "wrapped": "Terug aan het begin: {{channel}}",
+      "listEmpty": "Deze lijst heeft geen zenders.",
+      "numberEntry": "Zendernummer",
+      "noChannelNumber": "Geen zender met nummer {{number}}",
+      "loading": "{{channel}} laden",
+      "slow": "Duurt langer dan normaal …",
+      "reconnecting": "Opnieuw verbinden …",
+      "retryIn": "Volgende poging over {{seconds}} s",
+      "fallback": "Overgeschakeld naar een reservebron.",
+      "retuned": "Opnieuw afgestemd",
+      "oldestGone": "De oudste minuut is weggevallen. Verder vanaf {{time}}.",
+      "pausedTooLong": "Het afspelen stond te lang op pauze en is opnieuw gestart.",
+      "starting": {
+        "connecting": "Verbinden met de bron",
+        "waiting_picture": "Wachten op het begin van een beeld (lange beeldgroepen)",
+        "waiting_transcode": "Omzetting start",
+        "first_segment": "Eerste deel voorbereiden",
+        "retrying": "Opnieuw proberen"
+      },
+      "info": "Info",
+      "noAudio": "Deze zender heeft geen geluid.",
+      "audio": "Audio",
+      "audioTrack": "Audiospoor {{number}}",
+      "switchingAudio": "Audiospoor wisselen …",
+      "subtitles": "Ondertiteling",
+      "subtitlesBrowser": "Ondertitels komen met een latere versie van Slouchcat.",
+      "subtitlesTeletext": "Deze zender stuurt ondertiteling alleen als teletekst. Slouchcat toont die nog niet.",
+      "subtitlesNone": "Deze zender stuurt geen ondertiteling.",
+      "separateTrack": "Deze bron levert {{track}} als apart spoor. Slouchcat toont dat nog niet.",
+      "settings": "Instellingen",
+      "quality": "Kwaliteit",
+      "qualityOption": {
+        "auto": "Automatisch",
+        "original": "Origineel",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "Maximaal {{quality}} voor dit profiel",
+      "transcoded": "omgezet",
+      "qualityTranscoded": "{{quality}}, omgezet",
+      "fullscreen": "Volledig scherm",
+      "exitFullscreen": "Volledig scherm sluiten",
+      "help": "Sneltoetsen",
+      "keys": {
+        "title": "Toetsen in de live-tv-speler",
+        "zap": "Volgende of vorige zender, ook Page Up en Page Down",
+        "number": "Zender met dit nummer",
+        "list": "Zenderlijst",
+        "info": "Info over nu en straks",
+        "volume": "Harder of zachter",
+        "mute": "Geluid dempen of weer aanzetten",
+        "fullscreen": "Volledig scherm",
+        "audio": "Audio",
+        "quality": "Kwaliteit",
+        "help": "Deze hulp",
+        "back": "Menu sluiten, anders de speler verlaten"
+      },
+      "listFiltered": "Gefilterde lijst",
+      "audioButton": "Audio: {{track}}",
+      "qualityButton": "Kwaliteit: {{quality}}",
+      "audioOmitted": "Het geluid van deze zender heeft een conversie nodig, en de afscherming daarvoor is op deze server niet beschikbaar. Het beeld speelt zonder geluid."
+    },
+    "errors": {
+      "unreachable": "{{channel}} is nu niet bereikbaar. Slouchcat blijft het proberen.",
+      "rightRevoked": "Live-tv is niet meer ingeschakeld voor dit profiel.",
+      "noTimeshift": "Pauzeren en terugspoelen is niet ingeschakeld voor dit profiel.",
+      "timeshiftUnavailable": "Terugspoelen kan nu niet.",
+      "notPlayable": "Deze zender kan niet op dit apparaat worden afgespeeld.",
+      "transcodeOff": "Deze zender kan op dit apparaat alleen met omzetting worden afgespeeld, en omzetting staat op deze server nu uit.",
+      "gone": "Deze zender bestaat niet meer.",
+      "unavailable": "Deze zender is niet meer beschikbaar.",
+      "busy": "De server is druk bezig. Probeer het zo opnieuw.",
+      "sourceRefused": "Er is nu geen verdere verbinding mogelijk voor deze zender. Probeer een andere zender.",
+      "failed": "Er ging iets mis. Probeer het opnieuw.",
+      "title": "Kan niet afspelen",
+      "retry": "Opnieuw proberen",
+      "otherChannel": "Andere zender",
+      "toStart": "Naar de startpagina",
+      "back": "Terug"
+    },
+    "notFound": {
+      "title": "Niet gevonden",
+      "body": "Dit bestaat hier niet, of niet meer.",
+      "action": "Naar de startpagina"
+    },
+    "zap": {
+      "confirm": "Je loopt {{offset}} achter op live. Van zender wisselen gooit dat weg.",
+      "pressAgain": "Druk nogmaals om te wisselen",
+      "switch": "Wisselen",
+      "stay": "Blijven",
+      "dontAsk": "Niet meer vragen"
+    },
+    "rec": {
+      "record": "Opnemen",
+      "recording": "Opname",
+      "scheduled": "Opname gepland",
+      "series": "Serie opnemen",
+      "plan": "Opname plannen",
+      "edit": "Opname bewerken",
+      "padBefore": "Eerder beginnen",
+      "padAfter": "Later eindigen",
+      "keep": "Bewaren",
+      "keepUntilDeleted": "tot je verwijdert",
+      "keepLast_one": "de laatste aflevering",
+      "keepLast_other": "de laatste {{count}} afleveringen",
+      "episodesKnown": "Afleveringen worden herkend. Al opgenomen afleveringen worden overgeslagen.",
+      "episodesUnknown": "Afleveringen kunnen niet worden herkend: herhalingen worden ook opgenomen.",
+      "startNowLive": "Opnemen vanaf nu (live)",
+      "untilStopped_one": "Tot ik stop (maximaal {{count}} uur)",
+      "untilStopped_other": "Tot ik stop (maximaal {{count}} uur)",
+      "startsNow": "De opname begint nu ({{time}}), niet aan het begin van het programma.",
+      "mine": "Mijn opnamen",
+      "profiles": "Opnamen van mijn profielen",
+      "upcoming": "Gepland",
+      "seriesRules": "Series",
+      "recurring": "Terugkerend",
+      "state": {
+        "done": "Klaar",
+        "incomplete": "Onvolledig",
+        "failed": "Mislukt",
+        "rejected": "Niet opgenomen",
+        "running": "Bezig met opnemen"
+      },
+      "gaps_one": "{{count}} gat, {{minutes}} minuten in totaal",
+      "gaps_other": "{{count}} gaten, {{minutes}} minuten in totaal",
+      "reason": {
+        "unreachable": "De zender was niet bereikbaar.",
+        "quota": "De opslag van het account was vol.",
+        "serverDown": "De server draaide op dat moment niet.",
+        "storage": "Er was geen vrije opslag op de server.",
+        "channelGone": "De zender bestond niet meer."
+      },
+      "deletesOn": "Wordt verwijderd op {{date}}",
+      "quota": "Opslag van het account: {{used}} van {{total}} gebruikt"
+    },
+    "warn": {
+      "quota": "Deze opname past waarschijnlijk niet in de opslag van het account.",
+      "overlap": "Overlapt met “{{title}}”. Beide worden opgenomen.",
+      "channelGone": "{{channel}} is niet meer beschikbaar.",
+      "timeChanged": "Nieuwe tijd na een wijziging in het schema: {{from}}–{{to}}."
+    },
+    "reminder": {
+      "set": "Herinner me eraan",
+      "startsIn": "{{title}} begint over {{minutes}} min op {{channel}}",
+      "switchOn": "Nu kijken"
+    },
+    "profile": {
+      "block": "Live-tv",
+      "liveTv": "Live-tv",
+      "liveTvHelp": "Tv kijken en het programma bekijken.",
+      "recordings": "Opnamen",
+      "recordingsHelp": "Programma’s opnemen. Opnamen gebruiken de opslag van het account.",
+      "timeshift": "Timeshift",
+      "timeshiftHelp": "Live-tv pauzeren en terugspoelen, tot het moment dat je afstemde.",
+      "needsLive": "Zet eerst live-tv aan.",
+      "on": "aan",
+      "off": "uit",
+      "summary": "Live-tv: {{state}}",
+      "noAgeCheck": "Live-tv toont alles wat de zender uitzendt. Slouchcat controleert de leeftijdsclassificatie van zenders en programma’s niet.",
+      "capped": "Niet ingeschakeld voor je account. De serverbeheerder kan dit wijzigen.",
+      "confirm": {
+        "title": "Live-tv aanzetten voor {{name}}?",
+        "body": "{{name}} ziet dan alle zenders en programma’s zonder leeftijdscontrole.",
+        "action": "Aanzetten",
+        "cancel": "Annuleren"
+      }
+    },
+    "tv": {
+      "arrangeHint": "OK pakt een rij op. Verplaats met ↑ en ↓, OK zet neer, Terug annuleert.",
+      "channelsHint": "OK kijkt · → hartje · Zender +/− een pagina · Cijfers: zender op nummer",
+      "playerHint": "↑ ↓ zender wisselen · ← zenderlijst · → info · OK bediening"
     }
   }
 }

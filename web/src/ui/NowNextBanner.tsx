@@ -1,0 +1,40 @@
+import { StationLogo } from './StationLogo';
+import styles from './NowNextBanner.module.css';
+
+// The info banner of the live player (concept 28, 14 sections 4.10 and 6.6): number, logo and
+// name of the channel, then what runs now and next. It shows for 5 s after every switch and on
+// the key I, also before the picture is there (4.11). Without programme data (stage 1a: always)
+// it says so, and the channel plays anyway.
+
+interface NowNextBannerProps {
+  number?: number;
+  name: string;
+  logoUrl?: string;
+  /** The programme lines, or one line «Keine Programmdaten» without programme data. */
+  lines: readonly { label?: string; text: string }[];
+  /** Notes about the channel («Dieser Sender hat keinen Ton.»). */
+  notes?: readonly string[];
+}
+
+export function NowNextBanner({ number, name, logoUrl, lines, notes = [] }: NowNextBannerProps) {
+  return (
+    <div className={styles.banner}>
+      <div className={styles.head}>
+        <StationLogo name={name} src={logoUrl} size="sm" />
+        {number !== undefined && <span className={styles.number}>{number}</span>}
+        <span className={styles.name}>{name}</span>
+      </div>
+      {lines.map((line) => (
+        <p key={`${line.label ?? ''}${line.text}`} className={styles.line}>
+          {line.label && <span className={styles.label}>{line.label}</span>}
+          <span>{line.text}</span>
+        </p>
+      ))}
+      {notes.map((note) => (
+        <p key={note} className={styles.note}>
+          {note}
+        </p>
+      ))}
+    </div>
+  );
+}

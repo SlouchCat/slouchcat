@@ -1,0 +1,331 @@
+import { useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
+import { useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { paths } from '@/app/paths';
+import { intlLocale } from '@/i18n';
+import { formatBytes } from '@/lib/format';
+import { ButtonLink, FactList, Icon, Notice, Skeleton, StatusDot, Text, TextLink } from '@/ui';
+import { AdminPage, AriaButton, DashCard, StatusStrip } from '@/ui/aria';
+import { HintList } from '../server/parts';
+import { AdminOnly } from './AdminOnly';
+import { liveHints } from './attention';
+import { channelLabel, kbpsText, liveProblem } from './format';
+import { ContainmentNotice, containmentTile } from './containment';
+import { LIVE_POLL_MS, liveConfigQuery, liveIngestsQuery, liveOverviewQuery } from './queries';
+import { Responsibility } from './Responsibility';
+import type { LiveIngest, LiveOverview, StripTile } from './types';
+import styles from './Live.module.css';
+
+/** The receivers on the overview: the five with the most viewers (15 section 3.1, item 5). */
+const SHOWN_INGESTS = 5;
+
+/** LA-01, the live TV overview (concept 28, 15 section 3.1, stage 1a). */
+export function LiveOverviewPage() {
+  const { t } = useTranslation();
+  return (
+    <AdminOnly title={t('admin.live.overview.title')}>
+      <OverviewContent />
+    </AdminOnly>
+  );
+}
+
+function OverviewContent() {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const overview = useQuery({ ...liveOverviewQuery, refetchInterval: LIVE_POLL_MS });
+  const ingests = useQuery({ ...liveIngestsQuery, refetchInterval: LIVE_POLL_MS });
+  const config = useQuery(liveConfigQuery);
+  const data = overview.data;
+
+  const value = (count: number | undefined) => (count === undefined ? '–' : number.format(count));
+  const counts = data?.counts;
+  const status = (
+    <StatusStrip
+      label={t('admin.live.overview.strip.label')}
+      tiles={[
+        stateTile(t, data, number),
+        {
+          key: 'channels',
+          label: t('admin.live.overview.strip.channels'),
+          value: counts
+            ? t('admin.live.overview.strip.channelsValue', {
+                active: number.format(counts.activeChannels),
+              })
+            : '–',
+          note: counts
+            ? t('admin.live.overview.strip.channelsNote', {
+                total: number.format(counts.channels),
+                disturbed: number.format(counts.disturbed),
+              })
+            : undefined,
+          href: paths.adminLiveChannels,
+        },
+        {
+          key: 'ingests',
+          label: t('admin.live.overview.strip.ingests'),
+          value:
+            counts && config.data
+              ? t('admin.live.overview.strip.ofMax', {
+                  count: number.format(counts.ingests),
+                  max: number.format(config.data.reception.maxIngests),
+                })
+              : value(counts?.ingests),
+          note: t('admin.live.overview.strip.ingestsNote'),
+          href: paths.adminLiveStreams,
+        },
+        {
+          key: 'viewers',
+          label: t('admin.live.overview.strip.viewers'),
+          value: value(counts?.viewers),
+          note:
+            counts?.transcodes === undefined
+              ? undefined
+              : t('admin.live.overview.strip.transcodes', {
+                  count: counts.transcodes,
+                  number: number.format(counts.transcodes),
+                }),
+          href: paths.adminLiveStreams,
+        },
+        containmentTile(t, data?.containment),
+      ]}
+    />
+  );
+
+  return (
+    <AdminPage
+      title={t('admin.live.overview.title')}
+      help={t('admin.live.overview.intro')}
+      liveSeconds={overview.isError ? undefined : LIVE_POLL_MS / 1000}
+      titleRef={titleRef}
+      status={data?.setup.hasSource === false ? undefined : status}
+      actions={
+        <>
+          <ButtonLink href={paths.adminLiveChannels} variant="secondary">
+            {t('admin.live.overview.manageChannels')}
+          </ButtonLink>
+          <ButtonLink href={paths.adminLiveSourceNew} variant="primary" icon="plus">
+            {t('admin.live.sources.add')}
+          </ButtonLink>
+        </>
+      }
+    >
+      <div className={styles.page} aria-busy={overview.isPending}>
+        {overview.isError && (
+          <Notice
+            tone="danger"
+            title={liveProblem(t, overview.error)}
+            actions={
+              <AriaButton icon="refresh" onPress={() => void overview.refetch()}>
+                {t('common.retry')}
+              </AriaButton>
+            }
+          />
+        )}
+        {overview.isPending && <Skeleton shape="block" />}
+        {data && <ContainmentNotice containment={data.containment} />}
+        {data && !data.setup.hasSource && <SetupBand setup={data.setup} />}
+        {data && data.setup.hasSource && (
+          <div className={styles.panels}>
+            <AttentionCard overview={data} now={overview.dataUpdatedAt} />
+            <IngestsCard ingests={ingests.data} failed={ingests.isError} />
+            <ResourcesCard
+              overview={data}
+              budgetMb={config.data?.reception.effectiveRingBudgetMb}
+            />
+          </div>
+        )}
+        <Responsibility texts={['v1']} />
+      </div>
+    </AdminPage>
+  );
+}
+
+/** «Zustand»: computed, no main switch of its own (F-13). */
+function stateTile(
+  t: TFunction,
+  data: LiveOverview | undefined,
+  number: Intl.NumberFormat,
+): StripTile {
+  const base = { key: 'state', label: t('admin.live.overview.strip.state') };
+  if (!data) return { ...base, value: '–' };
+  if (!data.setup.hasSource)
+    return { ...base, value: t('admin.live.overview.state.noSource'), tone: 'warning' as const };
+  if (data.counts.disturbed > 0)
+    return {
+      ...base,
+      value: t('admin.live.overview.state.limited'),
+      note: t('admin.live.overview.state.limitedNote', {
+        count: data.counts.disturbed,
+        number: number.format(data.counts.disturbed),
+      }),
+      tone: 'warning' as const,
+      href: paths.adminLiveDiagnostics,
+    };
+  // The missing containment limits live TV (E-28-04 (b)): the state says so, not «Bereit».
+  if (data.containment.state !== 'available')
+    return {
+      ...base,
+      value: t('admin.live.overview.state.limited'),
+      note: t('admin.live.containment.unavailable'),
+      tone: 'warning' as const,
+    };
+  return { ...base, value: t('admin.live.overview.state.ready'), tone: 'success' as const };
+}
+
+/**
+ * «Live-TV einrichten», only while no source exists (15 section 3.1, item 2): each step a link,
+ * the done ones ticked. Programme data come with stage 2 and are no step yet.
+ */
+function SetupBand({ setup }: { setup: LiveOverview['setup'] }) {
+  const { t } = useTranslation();
+  const steps = [
+    { key: 'source', href: paths.adminLiveSourceNew, done: setup.hasSource },
+    { key: 'channels', href: paths.adminLiveChannels, done: setup.hasChannels },
+    { key: 'accounts', href: paths.adminAccounts, done: setup.accountsEnabled > 0 },
+  ] as const;
+  return (
+    <section className={styles.setup} aria-labelledby="live-setup">
+      <h2 id="live-setup" className={styles.sectionTitle}>
+        {t('admin.live.setup.title')}
+      </h2>
+      <Text tone="secondary">{t('admin.live.setup.body')}</Text>
+      <ol className={styles.steps}>
+        {steps.map((step, index) => (
+          <li key={step.key} className={styles.step}>
+            <span className={styles.stepMark} aria-hidden="true">
+              {step.done ? <Icon name="check" size="sm" /> : index + 1}
+            </span>
+            <TextLink href={step.href}>{t(`admin.live.setup.steps.${step.key}`)}</TextLink>
+            {step.done && <Text tone="secondary">{t('admin.live.setup.done')}</Text>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function AttentionCard({ overview, now }: { overview: LiveOverview; now: number }) {
+  const { t, i18n } = useTranslation();
+  const hints = liveHints(t, overview.attention, now, intlLocale(i18n.language));
+  return (
+    <DashCard
+      icon="warning"
+      title={t('admin.live.attention.title')}
+      count={new Intl.NumberFormat(intlLocale(i18n.language)).format(hints.length)}
+      countLabel={t('admin.live.attention.count', { count: hints.length })}
+      countLive
+    >
+      {hints.length === 0 ? (
+        <Text tone="secondary" variant="caption">
+          {t('admin.live.attention.none')}
+        </Text>
+      ) : (
+        <HintList hints={hints} label={t('admin.live.attention.title')} />
+      )}
+    </DashCard>
+  );
+}
+
+/** «Aktive Eingänge»: the five with the most viewers; no accounts at recordings (DR-17). */
+function IngestsCard({ ingests, failed }: { ingests: LiveIngest[] | undefined; failed: boolean }) {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const shown = [...(ingests ?? [])]
+    .sort((a, b) => b.viewers - a.viewers || a.channelId - b.channelId)
+    .slice(0, SHOWN_INGESTS);
+  return (
+    <DashCard
+      icon="activity"
+      title={t('admin.live.overview.ingests.title')}
+      count={ingests ? new Intl.NumberFormat(locale).format(ingests.length) : undefined}
+      footer={
+        <TextLink href={paths.adminLiveStreams}>{t('admin.live.overview.ingests.all')}</TextLink>
+      }
+    >
+      {failed ? (
+        <Text tone="secondary" variant="caption">
+          {t('admin.live.overview.ingests.failed')}
+        </Text>
+      ) : !ingests ? (
+        <Skeleton shape="block" />
+      ) : shown.length === 0 ? (
+        <Text tone="secondary" variant="caption">
+          {t('admin.live.streams.empty')}
+        </Text>
+      ) : (
+        <ul className={styles.rows} aria-label={t('admin.live.overview.ingests.title')}>
+          {shown.map((ingest) => (
+            <li key={ingest.channelId} className={styles.row}>
+              <span className={styles.rowHead}>
+                <StatusDot state={ingest.state === 'running' ? 'success' : 'warning'} />
+                <span className={styles.rowTitle}>{channelLabel(ingest)}</span>
+              </span>
+              <span className={styles.detail}>
+                {[
+                  t(`admin.live.streams.state.${ingest.state}`),
+                  t('admin.live.streams.viewers', { count: ingest.viewers }),
+                  kbpsText(ingest.params?.bitrateKbps, locale),
+                ]
+                  .filter(Boolean)
+                  .join(t('format.separator'))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DashCard>
+  );
+}
+
+/**
+ * «Ressourcen»: CPU, GPU, RAM and the start buffers in memory; a value the server cannot read
+ * shows «–» with «Nicht verfügbar auf diesem System» (E-28-19 (A), F-22).
+ */
+function ResourcesCard({ overview, budgetMb }: { overview: LiveOverview; budgetMb?: number }) {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
+  const resources = overview.resources ?? {};
+  const missing = t('admin.live.overview.resources.missing');
+  const or = (text: string | undefined) => text ?? missing;
+  return (
+    <DashCard icon="server" title={t('admin.live.overview.resources.title')}>
+      <FactList
+        facts={[
+          [
+            t('admin.live.overview.resources.cpu'),
+            or(resources.cpuPct === undefined ? undefined : percent.format(resources.cpuPct / 100)),
+          ],
+          [
+            t('admin.live.overview.resources.gpu'),
+            or(resources.gpuPct === undefined ? undefined : percent.format(resources.gpuPct / 100)),
+          ],
+          [
+            t('admin.live.overview.resources.ram'),
+            or(
+              resources.ramBytes === undefined
+                ? undefined
+                : formatBytes(resources.ramBytes, locale),
+            ),
+          ],
+          [
+            t('admin.live.overview.resources.ring'),
+            or(
+              resources.ringBytes === undefined
+                ? undefined
+                : budgetMb === undefined
+                  ? formatBytes(resources.ringBytes, locale)
+                  : t('admin.live.overview.resources.ringOf', {
+                      used: formatBytes(resources.ringBytes, locale),
+                      budget: formatBytes(budgetMb * 1_000_000, locale),
+                    }),
+            ),
+          ],
+        ]}
+      />
+    </DashCard>
+  );
+}

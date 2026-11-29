@@ -1,0 +1,113 @@
+package com.slouchcat.app.tv.live
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import com.slouchcat.app.tv.shell.ShellTags
+import com.slouchcat.app.tv.testing.Pages
+import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveRights
+import com.slouchcat.core.browse.testing.FakeHome
+import com.slouchcat.core.browse.testing.FakeLive
+import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.player.testing.FakeEngine
+import com.slouchcat.core.player.testing.FakeLiveServer
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/**
+ * Live TV in the real shell of the TV app (concept 28 `14` 0 Grundsatz 1, 1.1, LS-20): the entry
+ * «Live-TV» only with the right of the profile, the way Start → Sender → player and Back out of the
+ * player, which ends the session (`14` 0 Grundsatz 6). The server is a fake, the player too.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = TV)
+class LiveTvFlowTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+    private val pages = Pages(compose)
+    private val remote = pages.remote
+    private val live = FakeLive()
+    private val server = FakeLiveServer()
+    private val engine = FakeEngine { 0 }
+
+    private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
+
+    /** Waits (on the main looper's clock) until [done]. */
+    private fun until(done: () -> Boolean) {
+        repeat(WAIT_STEPS) {
+            if (done()) return
+            ShadowLooper.idleMainLooper(STEP_MS, TimeUnit.MILLISECONDS)
+            remote.settle()
+        }
+        assertTrue("did not happen: ${server.calls}", done())
+    }
+
+    private companion object {
+        const val WAIT_STEPS = 50
+        const val STEP_MS = 100L
+    }
+
+    private fun features(tv: Boolean) = com.slouchcat.app.tv.shell.features.filterNot { it is LiveTvFeature } + LiveTvFeature(
+        repository = { live },
+        server = { server },
+        engine = { _, _ -> engine },
+        rights = { { ApiResult.Ok(sessionInfo().copy(live = LiveRights(tv = tv))) } },
+        capabilities = { _, _ -> { null } },
+    )
+
+    @Test
+    fun withoutTheRightThereIsNoEntry() {
+        pages.show({ it.copy(home = FakeHome()) }, features = features(tv = false))
+        compose.onNodeWithTag(ShellTags.entry(LiveTvFeature.KEY)).assertDoesNotExist()
+        // The real list of the app has the feature, and without the right no entry either (AK-L-292).
+        assertTrue(com.slouchcat.app.tv.shell.features.any { it is LiveTvFeature })
+    }
+
+    @Test
+    fun fromTheStartToTheChannelsToThePlayerAndBackOut() = walk()
+
+    @Test
+    @Config(qualifiers = "w1280dp-h720dp-land-television-mdpi")
+    fun theSameWayOnALargerTv() = walk()
+
+    private fun walk() {
+        pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))
+        pages.waitFor(s(R.string.live_nav_title))
+        compose.onNodeWithTag(ShellTags.entry(LiveTvFeature.KEY)).assertIsDisplayed()
+        pages.openRail(s(R.string.live_nav_title))
+        pages.waitFor(s(R.string.live_home_allChannels))
+        // Nothing seen yet and no favourites: the shortcuts have the start focus.
+        remote.assertFocused(s(R.string.live_home_allChannels))
+        remote.ok()
+        pages.waitFor("Testsender 1")
+        remote.assertFocused("Testsender 1")
+        remote.down()
+        remote.ok()
+        until { server.calls.isNotEmpty() && engine.loads.isNotEmpty() }
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        // The player: one session on channel 2, the zap list of the channel list; ↑ tunes the next.
+        assertEquals("create:2", server.calls.first())
+        assertEquals(1, engine.loads.size)
+        remote.up()
+        until { "tune:3" in server.calls }
+        assertEquals(2, engine.loads.size)
+        // Back leaves the player: the session ends, the player is released.
+        remote.back()
+        pages.waitFor("Testsender 1")
+        until { engine.released }
+        assertEquals("end:s-1", server.calls.last())
+    }
+}

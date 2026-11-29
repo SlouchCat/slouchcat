@@ -132,9 +132,18 @@ test('the column at 1280 px: its entries, arrows between them, Enter, into the c
   await start.focus();
   await page.keyboard.press('ArrowDown');
   await expectFocusOn(page, nav(page).getByRole('link', { name: 'Suche', exact: true }));
+  // With the effective right «Live-TV» its entry stands below «Suche» (concept 28, LS-20).
+  const session = (await (await owner.get('/api/v1/auth/session')).json()) as {
+    live?: { tv: boolean };
+  };
+  if (session.live?.tv) {
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, nav(page).getByRole('link', { name: 'Live-TV', exact: true }));
+  }
   await page.keyboard.press('ArrowDown');
   await expectFocusOn(page, nav(page).getByRole('link', { name: 'Merkliste', exact: true }));
   await page.keyboard.press('ArrowUp');
+  if (session.live?.tv) await page.keyboard.press('ArrowUp');
   await expectFocusOn(page, nav(page).getByRole('link', { name: 'Suche', exact: true }));
 
   // Up from «Start» is the profile card's «Wechseln»; Enter opens the picker, back returns.

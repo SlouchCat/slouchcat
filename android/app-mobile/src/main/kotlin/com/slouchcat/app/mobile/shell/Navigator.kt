@@ -102,6 +102,24 @@ class Navigator(
     }
 
     /**
+     * A tab of an area (the chip row of Live-TV, concept 28 `14` 1.1): the pages of [area] on top of
+     * the stack make way, then [route] opens in their place, so Back leaves the area at once instead
+     * of walking through every tab chosen. Not while the shown page is still coming in.
+     */
+    fun openTab(route: Any, area: Set<KClass<*>>) {
+        val top = nav.currentBackStackEntry
+        if (top != null && !top.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (shows(top, route)) return
+        while (true) {
+            val entry = nav.currentBackStackEntry ?: break
+            @Suppress("UNCHECKED_CAST")
+            if (area.none { entry.destination.hasRoute(it as KClass<Any>) } || nav.previousBackStackEntry == null) break
+            nav.popBackStack()
+        }
+        nav.navigate(route)
+    }
+
+    /**
      * A target of the bar or the side column; each keeps its own pages (saved and restored). Tapping
      * the target shown: on its first page nothing, on a page below it back to its first page.
      */
@@ -145,6 +163,19 @@ class Navigator(
             launchSingleTop = true
         }
         link.routes.forEach(::push)
+    }
+
+    /**
+     * The first page of the first target with everything above it gone (the live player's «Zur
+     * Startseite» after the right was taken away, concept 28 `14` 4.12).
+     */
+    fun toHome() {
+        selected.value = registry.home.key
+        if (nav.popBackStack(registry.home.route, inclusive = false)) return
+        nav.navigate(registry.home.route) {
+            popUpTo(0) { inclusive = true }
+            launchSingleTop = true
+        }
     }
 
     /** «Profil wechseln»: the choice above the current page, back returns. */

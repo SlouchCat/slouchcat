@@ -100,10 +100,13 @@ import {
 import styles from './jobs/Jobs.module.css';
 import { intlLocale } from '@/i18n';
 
-/** The groups of the job types, in their order (concept 09, 2.2); one tab each. */
-const GROUPS = ['library', 'metadata', 'delivery', 'system'] as const;
+/**
+ * The groups of the job types, in their order (concept 09, 2.2); one tab each. «Live-TV» (concept
+ * 28, LA-23) only while the server has a type of it.
+ */
+const GROUPS = ['library', 'metadata', 'delivery', 'system', 'livetv'] as const;
 
-/** The tabs of the page: the four groups and the failures of every type (JOB-8). */
+/** The tabs of the page: the groups and the failures of every type (JOB-8). */
 const TABS: readonly string[] = [...GROUPS, 'failed'];
 
 /** The tabs of a type's runs, in their order. */
@@ -927,7 +930,9 @@ function JobsContent() {
             selectedKey={tab}
             onSelectionChange={selectTab}
             tabs={[
-              ...GROUPS.map((group) => {
+              ...GROUPS.filter(
+                (group) => group !== 'livetv' || data.types.some((info) => info.group === group),
+              ).map((group) => {
                 const types = data.types.filter((info) => info.group === group);
                 const shown = types.filter((info) => matchesTypeFilter(info, filter));
                 const groupName = t(`admin.jobs.groups.${group}`);
@@ -939,6 +944,9 @@ function JobsContent() {
                   content: (
                     <div className={styles.tabBody}>
                       <VisuallyHidden as="h2">{groupName}</VisuallyHidden>
+                      {group === 'livetv' && (
+                        <Text tone="secondary">{t('admin.jobs.livetvPause')}</Text>
+                      )}
                       {types.length > 0 && (
                         <ToggleToolbar
                           label={t('admin.jobs.filter.label')}

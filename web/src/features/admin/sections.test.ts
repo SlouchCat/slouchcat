@@ -6,6 +6,7 @@ import {
   firstSectionOf,
   isSectionPath,
   sectionsOf,
+  shownAreas,
   type AdminSection,
 } from './sections';
 
@@ -19,7 +20,7 @@ const section = (key: AdminSection['key']): AdminSection => {
 const current = (pathname: string) => currentSection(pathname)?.key;
 
 describe('the areas (build plan section 1)', () => {
-  it('holds the 22 pages in the order of the plan', () => {
+  it('holds the 27 pages in the order of the plan', () => {
     expect(
       Object.fromEntries(adminAreas.map((area) => [area, sectionsOf(area).map((s) => s.key)])),
     ).toEqual({
@@ -32,12 +33,13 @@ describe('the areas (build plan section 1)', () => {
         'radio',
         'audiobookSources',
       ],
+      livetv: ['liveOverview', 'liveSources', 'liveChannels', 'liveStreams', 'liveDiagnostics'],
       people: ['accounts', 'devices', 'streams'],
       home: ['homeRows', 'spotlight', 'picks', 'collections', 'myMedia', 'announcements'],
       automation: ['jobs', 'integrations', 'notifications'],
       system: ['stats', 'backup', 'server'],
     });
-    expect(adminSections).toHaveLength(22);
+    expect(adminSections).toHaveLength(27);
     // The sections are listed area by area, so the sheet and the palette keep the plan's order.
     expect(adminSections.map((entry) => entry.key)).toEqual(
       adminAreas.flatMap((area) => sectionsOf(area).map((entry) => entry.key)),
@@ -47,11 +49,19 @@ describe('the areas (build plan section 1)', () => {
   it('leads an area to its first page', () => {
     expect(adminAreas.map((area) => firstSectionOf(area).href)).toEqual([
       '/admin/libraries',
+      '/admin/live',
       '/admin/accounts',
       '/admin/home-rows',
       '/admin/jobs',
       '/admin/stats',
     ]);
+  });
+});
+
+describe('shownAreas (concept 28, E-28-15 (C))', () => {
+  it('leaves «Live-TV» out until a source exists or one of its pages is open', () => {
+    expect(shownAreas(false)).toEqual(['media', 'people', 'home', 'automation', 'system']);
+    expect(shownAreas(true)).toEqual(adminAreas);
   });
 });
 
@@ -91,6 +101,14 @@ describe('currentSection', () => {
     expect(current('/admin/notifications')).toBe('notifications');
     expect(current('/settings/notifications')).toBeUndefined();
     expect(current('/settings/profiles')).toBeUndefined();
+  });
+
+  it('gives the form and the import of a source to «Quellen», the rest of /admin/live to its page', () => {
+    expect(current('/admin/live')).toBe('liveOverview');
+    expect(current('/admin/live/sources/new')).toBe('liveSources');
+    expect(current('/admin/live/sources/4/import/9')).toBe('liveSources');
+    expect(current('/admin/live/channels')).toBe('liveChannels');
+    expect(current('/admin/live/diagnostics')).toBe('liveDiagnostics');
   });
 
   it('has no page on the overview', () => {

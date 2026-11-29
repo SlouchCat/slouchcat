@@ -62,6 +62,10 @@ func (s *server) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObje
 			Titles: d.Counts.Titles, Accounts: d.Counts.Accounts, MaintenanceOpen: d.Counts.MaintenanceOpen,
 		},
 	}
+	if l := d.Live; l != nil {
+		c := toLiveContainment(l.Containment)
+		out.Live = &gen.DashboardLive{Ingests: l.Ingests, Viewers: l.Viewers, Disturbed: l.Disturbed, Containment: &c}
+	}
 	for _, a := range d.Attention.AbortedScans {
 		out.Attention.AbortedScans = append(out.Attention.AbortedScans, gen.AbortedScan{LibraryId: a.LibraryID, Name: a.Name, Reason: a.Reason})
 	}

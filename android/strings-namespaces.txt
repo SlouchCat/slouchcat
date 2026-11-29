@@ -96,3 +96,5 @@ notifications
 announcements
 settings.notifications
 player.chapters
+# Concept 28 stage 1a (live TV): the pages of the TV app and of the phone app
+live

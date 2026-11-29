@@ -48,10 +48,13 @@ import { intlLocale } from '@/i18n';
 type RadioRelay = RadioRelays['relays'][number];
 type RadioListener = RadioRelay['listeners'][number];
 
-/** The kinds of the filter (concept 18, 17.3); «Video» holds films, episodes and extras. */
-type Group = 'video' | 'audiobook' | 'podcast' | 'radio';
+/**
+ * The kinds of the filter (concept 18, 17.3); «Video» holds films, episodes and extras, «Live-TV»
+ * the live sessions (concept 28, LA-21).
+ */
+type Group = 'video' | 'audiobook' | 'podcast' | 'radio' | 'live';
 type Filter = 'all' | Group;
-const groups: readonly Group[] = ['video', 'audiobook', 'podcast', 'radio'];
+const groups: readonly Group[] = ['video', 'audiobook', 'podcast', 'radio', 'live'];
 
 /** One tile of «Läuft gerade»: a playback or a radio listener with the relay it hears (D-11). */
 type Entry =
@@ -73,7 +76,9 @@ const groupOf = (stream: AdminStream): Group =>
     ? 'audiobook'
     : stream.kind === 'podcast_episode'
       ? 'podcast'
-      : 'video';
+      : stream.kind === 'live'
+        ? 'live'
+        : 'video';
 
 /** The badge of a stream tile: a podcast episode is a «Podcast». */
 const tileKind = (stream: AdminStream): StreamKind =>
@@ -303,6 +308,7 @@ function StreamsContent() {
   /** The tile of a playback (concept 18, 17.3: title, image and facts by kind). */
   const streamTile = (entry: Extract<Entry, { kind: 'stream' }>) => {
     const { stream } = entry;
+    if (stream.kind === 'live') return liveTile(entry);
     const position = streamPosition(t, stream);
     const audio = stream.kind === 'audiobook' || stream.kind === 'podcast_episode';
     const title = [
@@ -380,6 +386,52 @@ function StreamsContent() {
         progress={position.percent}
         progressLabel={t('admin.streams.progress', { title })}
         position={position.text}
+        since={since(stream.startedAt)}
+        action={
+          <AriaButton
+            variant="dangerQuiet"
+            aria-label={t('admin.streams.stop.label', { profile: stream.profileName })}
+            onPress={() => askStop(entry)}
+          >
+            {t('admin.streams.stop.action')}
+          </AriaButton>
+        }
+      />
+    );
+  };
+
+  /**
+   * The tile of a live viewer (LA-21, 15 section 3.17): the channel's logo and name with its
+   * number, account, profile, device, mode, quality and «Live»; «Beenden» ends the live session.
+   */
+  const liveTile = (entry: Extract<Entry, { kind: 'stream' }>) => {
+    const { stream } = entry;
+    const channel = stream.liveChannel;
+    const title = channel
+      ? [channel.number, channel.name].filter((part) => part !== undefined).join(' ')
+      : stream.itemTitle;
+    return (
+      <StreamTile
+        label={t('admin.streams.tileLabel', { profile: stream.profileName, title })}
+        title={title}
+        kind="live"
+        kindLabel={t('admin.streams.kinds.live')}
+        image={{ form: 'logo', src: stream.posterUrl }}
+        mode={streamMode(t, stream)}
+        modeTone={loadTone[streamLoad(stream)]}
+        profile={stream.profileName}
+        account={stream.accountEmail}
+        facts={[
+          device(stream.device),
+          {
+            key: 'quality',
+            label: t('admin.streams.facts.quality'),
+            value: streamQuality(t, stream, intlLocale(i18n.language)),
+            icon: 'tv',
+          },
+        ]}
+        progressLabel={t('admin.streams.progress', { title })}
+        position={t('admin.streams.live')}
         since={since(stream.startedAt)}
         action={
           <AriaButton

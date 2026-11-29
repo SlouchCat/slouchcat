@@ -203,6 +203,72 @@
         }
       }
     },
+    "live": {
+      "code": {
+        "too_large": "Die Liste ist zu groß."
+      },
+      "attention": {
+        "kind": {
+          "source_import_failed": "Import „{{source}}“ fehlgeschlagen: {{reason}} Die bisherige Liste bleibt aktiv.",
+          "source_access_check": "Quelle „{{source}}“: Zugang prüfen. {{reason}}",
+          "source_host_mismatch": "Quelle „{{source}}“ nennt Hosts außerhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten."
+        }
+      },
+      "sources": {
+        "refreshing": "„{{name}}“ wird aktualisiert.",
+        "testOf": "Test „{{name}}“",
+        "removed": "„{{name}}“ ist entfernt.",
+        "failedTitle": "Import „{{name}}“ fehlgeschlagen: {{reason}}",
+        "removeTitle": "Quelle „{{name}}“ entfernen?",
+        "details": {
+          "hostMismatch": "Die Liste nennt Hosts außerhalb der Ursprünge; dorthin gehen keine Zugangsdaten und Kopfzeilen."
+        }
+      },
+      "form": {
+        "nameHelp": "Zum Beispiel „Kabelanbieter Schweiz“.",
+        "file": {
+          "tooLarge": "Die Datei ist größer als 200 MiB."
+        },
+        "takeover": {
+          "newChannelsHelp": "Aus: Neue Sender kommen inaktiv in die Senderliste, Filter „Neu“.",
+          "refresh": "Die Quelle wird von Hand aktualisiert („Jetzt aktualisieren“)."
+        },
+        "test": {
+          "fix": "Geh mit „Zurück“ zur Adresse und versuch es noch einmal."
+        },
+        "saved": "„{{name}}“ ist gespeichert."
+      },
+      "import": {
+        "heading": "Import „{{name}}“ · {{time}}",
+        "deleteTitle": "Sender „{{name}}“ löschen?",
+        "deleted": "„{{name}}“ ist gelöscht."
+      },
+      "channels": {
+        "enabled": "„{{name}}“ ist wieder für Zuschauer sichtbar.",
+        "disabled": "„{{name}}“ ist für alles Neue ausgeblendet.",
+        "ended_one": "„{{name}}“ ist ausgeblendet; {{count}} Wiedergabe ist beendet.",
+        "ended_other": "„{{name}}“ ist ausgeblendet; {{count}} Wiedergaben sind beendet."
+      },
+      "editor": {
+        "close": "Sender schließen",
+        "saved": "„{{name}}“ ist gespeichert.",
+        "endNowBody_one": "{{count}} Zuschauer sieht „Sender nicht verfügbar“. Der Sender wird dabei ausgeblendet.",
+        "endNowBody_other": "{{count}} Zuschauer sehen „Sender nicht verfügbar“. Der Sender wird dabei ausgeblendet.",
+        "deleteTitle": "Sender „{{name}}“ löschen?",
+        "deleted": "„{{name}}“ ist gelöscht."
+      },
+      "diagnostics": {
+        "rules": {
+          "reconnect": {
+            "value": "feste Leiter 1, 2, 5, 10, 20 Sekunden, danach „gestört“; nicht einstellbar"
+          },
+          "start": {
+            "value": "bis zum ersten Byte 15 s je Versuch; bis „läuft“ 15 bis 45 s"
+          },
+          "noRoundRobin": "Eine Liste mit 10.000 Sendern wird nicht reihum geprüft."
+        }
+      }
+    },
     "editor": {
       "close": "Schließen",
       "discard": {
@@ -348,7 +414,7 @@
       }
     },
     "myMedia": {
-      "intro": "Reihenfolge und Sichtbarkeit der Gruppe „Meine Medien“: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen darf, regeln die Konten.",
+      "intro": "Reihenfolge und Sichtbarkeit der Gruppe „Meine Medien“: gilt für die Seitenleiste und die Kacheln auf der Startseite, für alle Profile. Ausblenden versteckt nur den Eintrag; die Titel bleiben in Suche und Reihen. Wer welche Bibliothek sehen und wer Live-TV nutzen darf, regeln die Konten.",
       "list": "Einträge von „Meine Medien“",
       "saved": "„Meine Medien“ ist gespeichert.",
       "preview": {
@@ -595,6 +661,9 @@
         },
         "library_delete": {
           "trigger": "„Bibliothek löschen …“ in der Verwaltung; schlägt der Lauf fehl, ist die Bibliothek wieder da"
+        },
+        "livetv_sources_refresh": {
+          "trigger": "„Jetzt aktualisieren“ und das Anlegen einer Quelle"
         }
       }
     },
@@ -866,6 +935,25 @@
     },
     "search": {
       "hitsFor": "{{hits}} für „{{query}}“"
+    }
+  },
+  "live": {
+    "home": {
+      "recentCleared": "Die Liste „Zuletzt gesehen“ ist leer."
+    },
+    "channels": {
+      "filters": {
+        "close": "Filter schließen"
+      },
+      "pageFailed": "Ein Teil der Liste ließ sich nicht laden."
+    },
+    "player": {
+      "keys": {
+        "back": "Menü schließen, sonst Player verlassen"
+      }
+    },
+    "warn": {
+      "overlap": "Überschneidet sich mit „{{title}}“. Beide werden aufgenommen."
     }
   }
 }

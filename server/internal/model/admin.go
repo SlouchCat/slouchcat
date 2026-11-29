@@ -163,6 +163,13 @@ type Dashboard struct {
 	Attention    DashboardAttention
 	Counts       DashboardCounts
 	Activity     []ActivityEntry // the activity log, newest first, at most 6 (concept 11)
+	Live         *DashboardLive  // the live TV tile (concept 28, LA-20); nil while no source exists
+}
+
+// DashboardLive is the live TV tile of the dashboard.
+type DashboardLive struct {
+	Ingests, Viewers, Disturbed int
+	Containment                 LiveContainment
 }
 
 // Known kinds of the activity log (concept 11 section 11.4, ADR 0019). The contract has no enum
@@ -714,6 +721,7 @@ type AdminAccount struct {
 	Channels     []ChannelSummary
 	Limits       PlaybackLimits // W-8 caps of the account (WatchLimitMinutes unused)
 	CanRequest   bool           // the request right (concept 25)
+	LiveTV       bool           // the switch «Live-TV» of the account (concept 28)
 }
 
 // ProfileRef is a profile in the account overview.

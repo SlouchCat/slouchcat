@@ -1,0 +1,57 @@
+package model
+
+import "slices"
+
+// The right «Live-TV» (concept 28 stage 1a, 07-datenmodell.md 4; ADR 0046 points 3 and 8): a
+// switch on the account (the administrator's cap) and one on the profile (the primary profile's);
+// effective only when both are on. No age check enters it (LTV-015.01, A-5): the age limit decides
+// only the factory setting of a new profile, through the one definition AgeLimited.
+
+// Values of Profile.LiveCapped (contract ProfileLiveCapped); stage 1a has only tv.
+const LiveCappedTV = "tv"
+
+// Reasons of LiveRights without TV (contract LiveRightsReason).
+const (
+	LiveReasonAccountNotAllowed = "account_not_allowed"
+	LiveReasonProfileNotAllowed = "profile_not_allowed"
+)
+
+// AgeLimited is the one definition «Profil mit Altersgrenze» (07 4.4, RD-05): the lower of the
+// profile's and the account's ceiling is below 18. The factory setting of the live switches, the
+// default of a new profile (DR-01) and owner_age_limited use it.
+func AgeLimited(profileMaxRating, accountMaxRating int) bool {
+	return min(profileMaxRating, accountMaxRating) < MaxRatingAge
+}
+
+// LiveTVDefault is the switch «Live-TV» a new profile starts with (DR-01, E-28-09 (a)): on without
+// an age limit, off with one. The account's switch caps it in any case.
+func LiveTVDefault(profileMaxRating, accountMaxRating int) bool {
+	return !AgeLimited(profileMaxRating, accountMaxRating)
+}
+
+// LiveRightsOf decides the right «Live-TV» from the two switches (07 4.2): effective only when
+// the account and the profile have it. Without it the reason names the first switch that is off.
+func LiveRightsOf(accountTV, profileTV bool) LiveRights {
+	switch {
+	case !accountTV:
+		return LiveRights{Reason: LiveReasonAccountNotAllowed}
+	case !profileTV:
+		return LiveRights{Reason: LiveReasonProfileNotAllowed}
+	}
+	return LiveRights{TV: true}
+}
+
+// LiveRights is the right «Live-TV» of the active profile; without a profile nothing is allowed
+// (reason profile_not_allowed).
+func (s Session) LiveRights() LiveRights {
+	if !s.HasProfile() {
+		return LiveRights{Reason: LiveReasonProfileNotAllowed}
+	}
+	return LiveRightsOf(s.Account.CanLiveTV, s.Profile.CanLiveTV)
+}
+
+// LiveTV reports whether the right «Live-TV» of the profile is effective: its switch is on and
+// its account does not cap it (LiveCapped, set from the account when the profile was loaded).
+func (p Profile) LiveTV() bool {
+	return p.CanLiveTV && !slices.Contains(p.LiveCapped, LiveCappedTV)
+}

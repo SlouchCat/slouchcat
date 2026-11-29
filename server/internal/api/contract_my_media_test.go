@@ -51,7 +51,11 @@ func checkMyMedia(t *testing.T, f *vistest.Fixture, h http.Handler, token string
 			want = append(want, fmt.Sprintf("library:%d", id))
 		}
 	}
-	want = append(want, "radio", "collections", "picks")
+	want = append(want, "radio")
+	if liveAllowed(f, p) {
+		want = append(want, "livetv") // behind the radio, for a profile with the right «Live-TV» (concept 28)
+	}
+	want = append(want, "collections", "picks")
 	var got []string
 	for _, e := range entries {
 		got = append(got, e.ID)
@@ -104,11 +108,11 @@ func TestContractMyMedia(t *testing.T) {
 	}
 	stored := get()
 	lib := fmt.Sprintf("library:%d", pf.f.LibraryID())
-	if n := len(stored); n < 4 || !slices.Equal(ids(stored)[n-3:], []string{"radio", "collections", "picks"}) || !slices.Contains(ids(stored), lib) {
+	if n := len(stored); n < 5 || !slices.Equal(ids(stored)[n-4:], []string{"radio", "livetv", "collections", "picks"}) || !slices.Contains(ids(stored), lib) {
 		t.Fatalf("default entries %v", ids(stored))
 	}
 	for i, e := range stored {
-		if e.Position != i || e.HideSidebar || e.HideHome != (e.Key == "collections" || e.Key == "picks") {
+		if e.Position != i || e.HideSidebar || e.HideHome != (e.Key == "livetv" || e.Key == "collections" || e.Key == "picks") {
 			t.Errorf("default entry %+v at %d", e, i)
 		}
 		if e.Key == "library" && (e.LibraryId == nil || e.LibraryName == nil || e.LibraryKind == nil || *e.LibraryName == "") {
@@ -131,9 +135,10 @@ func TestContractMyMedia(t *testing.T) {
 		parts = append(parts, fmt.Sprintf(`{"id":%q,"key":%q,"position":%d,"hideSidebar":%t,"hideHome":%t,"count":0}`,
 			id, key, 9-i, id == lib, id == "radio" || id == "picks"))
 	}
-	// The other libraries follow in their stored order (since O-20 they stand in front of radio).
+	// The other libraries follow in their stored order (since O-20 they stand in front of radio);
+	// livetv (migration 00090) is left out and keeps its stored place.
 	for _, e := range stored {
-		if !slices.Contains(order, e.Id) {
+		if e.Key == "library" && !slices.Contains(order, e.Id) {
 			parts = append(parts, fmt.Sprintf(`{"id":%q,"key":"library","position":0,"hideSidebar":false,"hideHome":false,"count":0}`, e.Id))
 		}
 	}

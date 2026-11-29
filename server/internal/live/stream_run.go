@@ -1,0 +1,597 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"runtime/debug"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
+)
+
+// stream is the one receiver of a channel (T-2): one connection, one ring, any number of holds.
+// Its goroutine runs the connection attempts, the reconnect ladder and the patterns of
+// architecture 5.3; everything else talks to it through Service.mu, its context and wake.
+type stream struct {
+	s         *Service
+	channelID int64
+	hub       *hub.Hub
+	ring      int64 // reserved bytes of the ring
+	length    time.Duration
+	ctx       context.Context
+	cancel    context.CancelFunc
+	done      chan struct{} // closed when the stream ended and its connection is closed
+	ready     chan struct{} // closed when it ran for the first time
+	readyOnce sync.Once
+	wake      chan struct{} // one pending wake: a new holder, a command
+
+	// under Service.mu
+	ch          Channel
+	cur         Entry // the entry of the current or last attempt, without its target
+	holds       map[*Hold]struct{}
+	state       string
+	since       time.Time // start of the receiver
+	stateSince  time.Time
+	idleSince   time.Time // when the last hold went
+	graceOwner  string
+	grace       *time.Timer
+	hidden      bool // channel disabled, missing or deleted: no new holder, no grace (T-29)
+	ending      bool
+	endErr      *StreamError
+	endCause    string // event code of the end
+	attempt     int    // reconnect attempt shown, 0 = none
+	nextTry     time.Time
+	gotByte     bool
+	running     time.Time // when the current connection ran; zero before
+	lastErr     string
+	resetLadder bool      // a command: the ladder starts again
+	lastKick    time.Time // the last attempt at once for a new holder (at most one a minute)
+	prevStream  int64     // the entry of the previous attempt
+	connCancel  context.CancelCauseFunc
+	shortRing   bool  // the ring could not grow: «Startpuffer verkürzt»
+	paramsOf    int64 // the entry whose parameters this stream wrote (T-22, stream_params.go)
+}
+
+func (st *stream) isReady() bool {
+	select {
+	case <-st.ready:
+		return true
+	default:
+		return false
+	}
+}
+
+func (st *stream) setStateLocked(state string) {
+	if st.state != state {
+		st.state, st.stateSince = state, st.s.now()
+	}
+}
+
+// poke wakes the stream's goroutine (non-blocking).
+func (st *stream) poke() {
+	select {
+	case st.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Causes of a cancelled attempt.
+var (
+	errKick   = errors.New("reconnect")
+	errFrozen = errors.New("frozen")
+)
+
+// run is the goroutine of the stream. A panic in it is caught here: the stream ends with
+// «liefert ungültige Daten», its holders get the code, and the server and every other stream run
+// on (architecture 9, security 6.4).
+func (st *stream) run() {
+	defer st.s.wg.Done()
+	defer func() {
+		if p := recover(); p != nil {
+			st.s.log.Error("live stream failed", "channel_id", st.channelID, "stack", string(debug.Stack()))
+			st.s.mu.Lock()
+			st.s.endLocked(st, &StreamError{Code: CodeInvalidData}, "invalid_data")
+			st.s.mu.Unlock()
+		}
+		st.finish()
+	}()
+	if err := st.loop(); err != nil {
+		st.s.mu.Lock()
+		st.s.endLocked(st, err, err.Code)
+		st.s.mu.Unlock()
+	}
+}
+
+// loop connects, receives and reconnects until the stream ends. It returns the error of an end
+// it decided itself; nil when someone else ended it.
+func (st *stream) loop() *StreamError {
+	s := st.s
+	ladder := 0      // attempts on the ladder since the last healthy run
+	rejectTries := 0 // further attempts after a rejection of pattern A
+	displaced := false
+	stale := 0 // entries older than the known rule revision in a row
+	for {
+		if st.ctx.Err() != nil {
+			return nil
+		}
+		e, ok, serr := st.pick()
+		if serr != nil {
+			return serr
+		}
+		if !ok {
+			continue
+		}
+		src, client, serr := st.prepare(e)
+		if serr != nil {
+			return serr
+		}
+		if client == nil {
+			// The entry raced with a change of its source: resolve again, a few times.
+			if stale++; stale > 3 {
+				return &StreamError{Code: CodeUnavailable}
+			}
+			if !st.sleep(s.k.ladder[0]) {
+				return nil
+			}
+			continue
+		}
+		stale = 0
+		err, kicked := st.receive(e, src, client)
+		if st.ctx.Err() != nil {
+			return nil
+		}
+		now := s.now()
+		code := ingest.CodeOf(err)
+		var ie *ingest.Error
+		errors.As(err, &ie)
+
+		s.mu.Lock()
+		if st.resetLadder {
+			st.resetLadder, ladder = false, 0
+		}
+		ran := !st.running.IsZero()
+		healthy := ran && now.Sub(st.running) >= s.k.healthy
+		wasRunning := st.state == StateRunning || st.state == StateGrace
+		st.running = time.Time{}
+		if code != "" && code != ingest.CodeStopped {
+			st.lastErr = string(code)
+			if !kicked && code != ingest.CodeSourceChanged {
+				s.noteEntryLocked(st, string(code))
+			}
+		}
+		if ran {
+			rejectTries = 0
+		}
+		if healthy {
+			ladder = 0
+		}
+		holdless := len(st.holds) == 0
+		s.mu.Unlock()
+
+		switch {
+		case kicked || code == ingest.CodeSourceChanged:
+			// A command or a changed source: connect again at once with the rules in force.
+			s.mu.Lock()
+			if code == ingest.CodeSourceChanged {
+				st.setStateLocked(StateConnecting)
+			}
+			s.mu.Unlock()
+			continue
+		case holdless:
+			// Grace: nobody watches. A break of the source ends the stream at once, without a
+			// reconnect, a ladder or a quarantine (04 5.3); it is logged.
+			s.mu.Lock()
+			s.endLocked(st, &StreamError{Code: CodeUnreachable}, string(code))
+			s.mu.Unlock()
+			return nil
+		case permanent(code):
+			return &StreamError{Code: CodeUnreachable}
+		case code == ingest.CodeInvalidData:
+			s.log.Error("live source delivers invalid data", "channel_id", st.channelID, "source_id", e.SourceID,
+				"stack", string(stackOf(ie)))
+		}
+
+		if code == ingest.CodeDropped && ie.AfterData && !displaced {
+			// Pattern B: a held stream broke within 10 s after another connection to the same
+			// source was built. At most one change: the newer connection gives way to the
+			// stream that had the viewers, which connects once at once; then single-stream
+			// operation (04 5.3).
+			s.mu.Lock()
+			other, recent := src.recentConnector(st, now, s.k.patternWindow)
+			if recent {
+				s.markPatternLocked(src, st, patternDisplacement, now)
+			}
+			var wait <-chan struct{}
+			if other != nil && len(st.holds) > 0 {
+				s.endLocked(other, &StreamError{Code: CodeRejected}, "displaced")
+				wait = other.done
+			}
+			s.mu.Unlock()
+			if recent {
+				displaced = true
+				st.waitEnd(wait)
+				continue
+			}
+		}
+
+		if ie != nil && ie.Rejection() {
+			s.mu.Lock()
+			if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
+				// Pattern A: the source refuses a further connection. Nothing of lower rank
+				// holds a connection in stage 1a (streams without a hold gave way before the
+				// attempt), so try again after 1 s and 2 s, then give up without a lock.
+				s.markPatternLocked(src, st, patternRejection, now)
+				if rejectTries < len(s.k.rejectRetries) {
+					d := s.k.rejectRetries[rejectTries]
+					rejectTries++
+					s.mu.Unlock()
+					if !st.sleep(d) {
+						return nil
+					}
+					continue
+				}
+				s.mu.Unlock()
+				return &StreamError{Code: CodeRejected}
+			}
+			if code == ingest.CodeAuthRejected && s.accessRejectLocked(src, st, e.RulesRev, now) {
+				s.mu.Unlock()
+				return &StreamError{Code: CodeRejected}
+			}
+			s.mu.Unlock()
+		}
+		rejectTries = 0
+
+		// The ladder: 1, 2, 5, 10, 20 s, reset after 60 s of healthy running (04 5.3).
+		ladder++
+		wait, ok := s.k.ladderWait(ladder)
+		if !ok {
+			return &StreamError{Code: startCode(code)}
+		}
+		s.mu.Lock()
+		st.attempt = ladder
+		st.nextTry = now.Add(wait)
+		if wasRunning {
+			s.event(st, "disturbed", string(code), st.siteDetail())
+		}
+		if st.isReady() {
+			st.setStateLocked(StateReconnecting)
+		}
+		s.event(st, "reconnect", string(code), map[string]any{"attempt": ladder, "of": len(s.k.ladder)})
+		s.mu.Unlock()
+		if !st.sleep(wait) {
+			return nil
+		}
+	}
+}
+
+// pick resolves the channel's entries for this attempt and takes the first usable one in rank
+// order. ok false: resolve again (an entry raced with a change of its source).
+func (st *stream) pick() (Entry, bool, *StreamError) {
+	s := st.s
+	entries, err := s.res.Entries(st.ctx, st.channelID)
+	if err != nil {
+		if st.ctx.Err() != nil {
+			return Entry{}, false, nil
+		}
+		s.log.Warn("live entries", "channel_id", st.channelID, "err", err)
+		return Entry{}, false, &StreamError{Code: CodeUnavailable}
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range entries {
+		if e.Skip != "" {
+			continue
+		}
+		src := s.sourceLocked(e.SourceID)
+		if now.Before(src.accessUntil) || now.Before(e.AccessRetryAt) {
+			continue
+		}
+		cur := e
+		cur.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
+		st.cur = cur
+		return e, true, nil
+	}
+	return Entry{}, false, &StreamError{Code: CodeUnavailable}
+}
+
+// prepare makes room for a connection to the source of e (04 5.3 «Vor einem Verbindungsaufbau»):
+// streams of the same source without a hold end first and the server waits for the end of their
+// connection, at most 1 s. In single-stream operation no second connection is opened: a holder
+// gets «Quelle lehnt eine weitere Verbindung ab». A nil client: resolve again.
+func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
+	s := st.s
+	s.mu.Lock()
+	src := s.sourceLocked(e.SourceID)
+	var waits []<-chan struct{}
+	for _, o := range s.streams {
+		if o == st || o.cur.SourceID != e.SourceID {
+			continue
+		}
+		if !o.ending && len(o.holds) == 0 {
+			s.endLocked(o, &StreamError{Code: CodeCapacity}, "connection")
+		}
+		if o.ending {
+			waits = append(waits, o.done)
+		}
+	}
+	s.mu.Unlock()
+	for _, w := range waits {
+		st.waitEnd(w)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if src.single(s.now()) && src.otherConnected(st) != nil {
+		return src, nil, &StreamError{Code: CodeRejected}
+	}
+	c, ok := s.clientLocked(src, e)
+	if !ok {
+		return src, nil, nil
+	}
+	return src, c, nil
+}
+
+// receive makes one connection attempt and receives until it ends. kicked: a command ended it
+// (reconnect now).
+func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, kicked bool) {
+	s := st.s
+	ctx, cancel := context.WithCancelCause(st.ctx)
+	defer cancel(nil)
+	s.mu.Lock()
+	if st.ending {
+		s.mu.Unlock()
+		return &ingest.Error{Code: ingest.CodeStopped}, false
+	}
+	st.connCancel = cancel
+	st.gotByte = false
+	newSource := st.prevStream != 0 && st.prevStream != e.StreamID
+	st.prevStream = e.StreamID
+	s.mu.Unlock()
+
+	o := ingest.Options{
+		FirstByte: s.k.firstByte, Stall: s.k.stall, Running: s.k.runningDeadline(e.GOP),
+		NewSource: newSource,
+		Events: ingest.Events{
+			Connect:   func() { st.onConnect(src) },
+			FirstByte: func() { st.onFirstByte() },
+			Running:   func() { st.onRunning(src) },
+		},
+	}
+	rec, err := s.newReceiver(c, e.Target, o)
+	if err != nil {
+		return err, false
+	}
+	stop := st.watch(cancel)
+	defer stop()
+	err = rec.Run(ctx, st.hub)
+	s.mu.Lock()
+	if _, ok := src.open[st]; ok {
+		src.closedLocked(st, s.now(), s.k.patternWindow)
+	}
+	st.connCancel = nil
+	s.mu.Unlock()
+	cause := context.Cause(ctx)
+	if errors.Is(cause, errFrozen) && ingest.CodeOf(err) == ingest.CodeStopped {
+		return &ingest.Error{Code: ingest.CodeStalled, AfterData: true}, false
+	}
+	return err, errors.Is(cause, errKick)
+}
+
+func (st *stream) onConnect(src *source) {
+	s := st.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	src.open[st] = now
+	src.lastConnect, src.lastConnector = now, st
+	if st.since.IsZero() {
+		st.since = now
+	}
+	if !st.isReady() {
+		st.setStateLocked(StateConnecting)
+	}
+}
+
+func (st *stream) onFirstByte() {
+	st.s.mu.Lock()
+	st.gotByte = true
+	st.s.mu.Unlock()
+}
+
+func (st *stream) onRunning(src *source) {
+	s := st.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st.running = s.now()
+	st.attempt, st.nextTry = 0, time.Time{}
+	s.accessOKLocked(src)
+	s.noteEntryLocked(st, "")
+	first := !st.isReady()
+	if len(st.holds) == 0 && st.grace != nil {
+		st.setStateLocked(StateGrace)
+	} else {
+		st.setStateLocked(StateRunning)
+	}
+	if first {
+		st.readyOnce.Do(func() { close(st.ready) })
+		s.event(st, "ingest_started", "", st.siteDetail())
+	} else {
+		s.event(st, "recovered", "", st.siteDetail())
+	}
+}
+
+// watch checks the running receive once a second: a clock that stands while bytes flow ends the
+// attempt like a stall (04 9 «Eingefrorener Strom»), and a bitrate above the reservation reserves
+// the ring anew if the budget allows (T-7).
+func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
+	s := st.s
+	every := max(time.Duration(float64(time.Second)/s.k.scale), 10*time.Millisecond)
+	var mu sync.Mutex
+	idle := sync.NewCond(&mu)
+	stopped, busy := false, false
+	var t *time.Timer
+	tick := func() {
+		mu.Lock()
+		if stopped {
+			mu.Unlock()
+			return
+		}
+		busy = true
+		mu.Unlock()
+		defer func() {
+			mu.Lock()
+			busy = false
+			if !stopped {
+				t.Reset(every)
+			}
+			idle.Broadcast()
+			mu.Unlock()
+		}()
+		stats := st.hub.Stats()
+		now := time.Now()
+		s.mu.Lock()
+		runningSince := st.running
+		running := !runningSince.IsZero()
+		ring := st.ring
+		s.mu.Unlock()
+		s.noteParams(st, stats, runningSince, s.now())
+		if running && !stats.ClockAdvance.IsZero() && now.Sub(stats.ClockAdvance) > s.k.stall {
+			cancel(errFrozen)
+		}
+		if running && hub.NeedsResize(stats.PeakBitrate, st.length, ring) {
+			st.grow(hub.Reservation(stats.PeakBitrate, st.length))
+		}
+	}
+	mu.Lock()
+	t = time.AfterFunc(every, tick)
+	mu.Unlock()
+	// stop also waits for a tick that runs: after it no tick writes parameters or grows the ring
+	// of an attempt that ended (review of stage 1a, open point).
+	return func() {
+		mu.Lock()
+		stopped = true
+		t.Stop()
+		for busy {
+			idle.Wait()
+		}
+		mu.Unlock()
+	}
+}
+
+// grow reserves the ring anew with bytes. Without room the stream keeps its ring and runs on;
+// a held stream never ends for this (04 5.3).
+func (st *stream) grow(bytes int64) {
+	s := st.s
+	s.mu.Lock()
+	ok := s.growLocked(st, bytes, s.limits)
+	if !ok {
+		st.shortRing = true
+		s.mu.Unlock()
+		return
+	}
+	old := st.ring
+	st.ring = bytes
+	s.mu.Unlock()
+	if err := st.hub.Resize(bytes, 0); err != nil {
+		s.mu.Lock()
+		st.ring, st.shortRing = old, true
+		s.mu.Unlock()
+	}
+}
+
+// sleep waits d or until the stream is woken or ends; false when it ends.
+func (st *stream) sleep(d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-st.wake:
+	case <-st.ctx.Done():
+		return false
+	}
+	return st.ctx.Err() == nil
+}
+
+// waitEnd waits for the end of another stream, at most endWait.
+func (st *stream) waitEnd(done <-chan struct{}) {
+	if done == nil {
+		return
+	}
+	t := time.NewTimer(st.s.k.endWait)
+	defer t.Stop()
+	select {
+	case <-done:
+	case <-t.C:
+	case <-st.ctx.Done():
+	}
+}
+
+// finish releases what the stream holds once its goroutine ends: the holds get the end code, the
+// ring is freed, the stream leaves the registry («Endet» takes at most 1 s).
+func (st *stream) finish() {
+	s := st.s
+	s.mu.Lock()
+	if !st.ending {
+		s.endLocked(st, &StreamError{Code: CodeUnreachable}, "")
+	}
+	if s.streams[st.channelID] == st {
+		delete(s.streams, st.channelID)
+	}
+	for _, src := range s.sources {
+		if _, ok := src.open[st]; ok {
+			src.closedLocked(st, s.now(), s.k.patternWindow)
+		}
+		if src.lastConnector == st {
+			src.lastConnector = nil
+		}
+	}
+	if src := s.sources[st.cur.SourceID]; src != nil {
+		s.releaseClientLocked(src)
+	}
+	s.event(st, "ingest_ended", st.endCause, nil)
+	s.mu.Unlock()
+	st.hub.Close(nil)
+	close(st.done)
+}
+
+// siteDetail is the detail of an event: the host of the entry, never its address.
+func (st *stream) siteDetail() map[string]any {
+	if h := hostOf(st.cur.Site); h != "" {
+		return map[string]any{"host": h}
+	}
+	return nil
+}
+
+// permanent reports the errors a retry does not heal (DRM, not a stream, a forbidden target):
+// they end the attempts on this source (04 5.3).
+func permanent(code ingest.Code) bool {
+	switch code {
+	case ingest.CodeDRM, ingest.CodeUnsupported, ingest.CodeNotAStream, ingest.CodeLocalNotAllowed,
+		ingest.CodeInvalidTarget, ingest.CodeUnsupportedScheme, ingest.CodeHTTPSDowngrade,
+		ingest.CodeRedirectLimit, ingest.CodeRedirectLoop, ingest.CodeCertificate:
+		return true
+	}
+	return false
+}
+
+// startCode maps the last error of an exhausted ladder to the code of the holders.
+func startCode(code ingest.Code) string {
+	switch code {
+	case ingest.CodeNoPicture:
+		return CodeNoPicture
+	case ingest.CodeAuthRejected, ingest.CodeRateLimited:
+		return CodeRejected
+	case ingest.CodeInvalidData:
+		return CodeInvalidData
+	}
+	return CodeUnreachable
+}
+
+func stackOf(e *ingest.Error) []byte {
+	if e == nil {
+		return nil
+	}
+	return e.Stack
+}

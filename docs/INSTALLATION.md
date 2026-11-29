@@ -364,6 +364,53 @@ Vorlage `.env` führt sie auskommentiert.
   Original. Auf einer normalen Installation legst du sie nicht an. Hast du den Testbetrieb dort
   versehentlich eingeschaltet, löschst du die Datei wieder, bevor du ohne ihn startest.
 
+### Live-TV einrichten (ab 1.46.0)
+
+Live-TV spielt Internetfernsehen aus IPTV-Quellen, die du selbst einträgst. Es braucht keinen weiteren Dienst,
+keinen weiteren Container und keine Einstellung in der `.env`.
+
+1. **Recht vergeben:** Unter Verwaltung → Konten den Schalter «Live-TV» am Konto einschalten, danach im Hauptprofil
+   des Kontos an den Profilen, die fernsehen dürfen. Ab Werk haben nur Administratorkonten den Schalter, und Profile
+   nur dann, wenn Profil und Konto ohne Altersgrenze sind. Ohne Recht sieht ein Profil Live-TV gar nicht.
+2. **Quelle eintragen:** Verwaltung → Live-TV → Quellen: eine M3U-Adresse, eine hochgeladene M3U-Datei, ein
+   Xtream-Zugang oder ein einzelner Stream. «Quelle testen» ruft die Quelle einmal ab und zeigt, was sie liefert.
+   Benutzername, Passwort, eigene Kopfzeilen und User-Agent speichert der Server verschlüsselt mit `secret.key` und
+   zeigt sie nie wieder an; er schickt sie nur an die festen Ursprünge der Quelle.
+3. **Sender prüfen:** Der Import legt die Sender an; unter «Sender» schaltest du einzelne aus, änderst Namen,
+   Nummern und Kategorien. Eine von Hand geänderte Angabe bleibt beim nächsten Import stehen.
+
+**Was der Server nicht tut:** Er ruft keine Adresse im Heimnetz auf (private, lokale und eigene Adressen sind
+gesperrt, auch nach einer Weiterleitung); eine solche Quelle zeigt «Ziel im Heimnetz nicht freigegeben». Er spielt
+keine kopiergeschützten Streams und umgeht keinen Schutz. Tuner, SAT>IP, DVB, Catch-up und Aufnahmen gibt es in
+dieser Fassung nicht.
+
+**Umwandlung nur mit Sperre (Landlock).** Braucht ein Gerät eine Umwandlung (anderes Bildformat, Ton wie AC-3 im
+Browser, Zeilensprung), startet der Server FFmpeg für Live-TV nur in einer Sperre aus Landlock und Seccomp. Beim
+Start steht im Protokoll entweder `live ffmpeg containment available` oder `live ffmpeg containment not available`
+mit dem Grund; dieselbe Angabe zeigt die Verwaltung unter Live-TV. Ohne Sperre gibt es nur den Direktweg: Sender,
+die das Gerät so abspielt, laufen; braucht nur der Ton eine Umwandlung, läuft das Bild ohne Ton (mit Hinweis); braucht
+das Bild eine Umwandlung, ist der Sender auf diesem Gerät nicht schaubar. Landlock muss der Kernel des Hosts
+aktiviert haben: `cat /sys/kernel/security/lsm` nennt dann `landlock`. Fehlt es, kommt es mit dem Boot-Parameter
+`lsm=` (die bisherige Liste und `landlock`) dazu; das verlangt einen Neustart des Hosts. Auf `linux/arm64` gibt es
+die Sperre nicht (Grund `platform_unsupported`), dort nur den Direktweg.
+
+**Arbeitsspeicher.** Hat der Container eine Speichergrenze (zum Beispiel `mem_limit` in der Compose-Datei), setzt
+der Server die Grenze seiner Go-Laufzeit (`GOMEMLIMIT`) auf die Hälfte davon; die andere Hälfte bleibt für die Puffer
+von Live-TV und für FFmpeg. Ohne Containergrenze oder wenn die Hälfte unter 256 MiB liegt, setzt er nichts. Ein
+eigener Wert `GOMEMLIMIT` in `environment` der Compose-Datei hat Vorrang.
+
+**Sicherheitshinweise:**
+
+- Du bist dafür verantwortlich, dass du die eingetragenen Quellen nutzen und im Haushalt verteilen darfst. Slouchcat
+  prüft keine Nutzungsrechte und gibt keine Rechtsauskunft.
+- Kopiergeschützte Streams spielt Slouchcat nicht ab und umgeht keinen Schutz.
+- Eine Sicherung ohne Geheimnisse (Verwaltung → Sicherung) behält die Quellen, aber nicht ihre Zugangsdaten: Nach der
+  Wiederherstellung zeigt die Quelle «Zugang neu eingeben».
+- Die Standard-`compose.yaml` setzt seit 1.46.0 `no-new-privileges`, `cap_drop: ALL`, ein Prozesslimit und ein
+  Limit der offenen Dateien. Wer eine eigene Compose-Datei pflegt, übernimmt diese Zeilen. Auch mit `PUID=0` läuft
+  der Server dann ohne Capabilities: Ordner, die einem anderen Benutzer gehören, kann er nicht mehr schreiben; die
+  Ordner gehören darum dem Benutzer aus `PUID`/`PGID`.
+
 ## 6. Von aussen erreichbar machen (HTTPS)
 
 Im Heimnetz reicht `http://…:8096`. Von unterwegs brauchst du HTTPS: Browser verlangen es für die

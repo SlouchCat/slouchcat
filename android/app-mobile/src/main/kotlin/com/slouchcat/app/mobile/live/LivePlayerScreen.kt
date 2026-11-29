@@ -1,0 +1,691 @@
+package com.slouchcat.app.mobile.live
+
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.slouchcat.app.mobile.player.CONTROLS_HIDE_MS
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveStartingReason
+import com.slouchcat.core.design.ButtonKind
+import com.slouchcat.core.design.ListRow
+import com.slouchcat.core.design.SheetTitle
+import com.slouchcat.core.design.SlouchcatButton
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatIconButton
+import com.slouchcat.core.design.SlouchcatIconImage
+import com.slouchcat.core.design.SlouchcatSheet
+import com.slouchcat.core.design.SlouchcatSnackbarHost
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatTokens
+import com.slouchcat.core.design.SlouchcatType
+import com.slouchcat.core.design.gutter
+import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.player.LiveError
+import com.slouchcat.core.player.LiveLoading
+import com.slouchcat.core.player.LiveRules
+import com.slouchcat.core.player.LiveState
+import com.slouchcat.core.strings.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+
+/** What the live player can be asked to do. */
+interface LivePlayerEvents {
+    /** Next (+1) or previous (-1) channel of the zap list. */
+    fun onZap(direction: Int)
+
+    /** A channel of the list. */
+    fun onSelect(channel: LiveChannel)
+    fun onRetry()
+
+    /** «Liste wählen»: another zap list. */
+    fun onChooseList(list: LiveZapList)
+
+    /** Leaves the player (the session ends). */
+    fun onBack()
+
+    /** «Zur Startseite» after the right was taken away. */
+    fun onHome()
+}
+
+/** Test tags of the live player. */
+object LivePlayerKeys {
+    const val STAGE = "live-stage"
+    const val LOADING = "live-loading"
+    const val BANNER = "live-banner"
+    const val ERROR = "live-error"
+    const val CONTROLS = "live-controls"
+    const val PANEL = "live-panel"
+    const val LIST = "live-list"
+    const val AUDIO_OMITTED = "live-audio-omitted"
+}
+
+/** Whether TalkBack explores by touch: then the controls never hide. */
+@Composable
+private fun touchExploration(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+    }
+}
+
+/**
+ * LS-07 «Live-Player» of the phone app (concept 28 `14` 4.5, 4.8, 4.11, 4.12; mockup `handy`
+ * `#/live/watch/:id`), stage 1a without timeshift, recording, guide and track menus:
+ *
+ * - **upright:** the picture on top in 16:9; a tap shows the controls for 4 s (back, channel,
+ *   ◂ Sender and Sender ▸ in the middle, «LIVE»). Below it the card of the channel (Jetzt: «Keine
+ *   Programmdaten» until stage 2) and the channel list of the zap list with «Liste: …», the
+ *   channel that plays marked; a tap switches.
+ * - **across** (phone on its side, tablet): the picture over the whole screen; the channel list
+ *   opens from the right with «Senderliste».
+ *
+ * A switch shows black and the new channel at once (upright in the card, across in the banner over
+ * the picture), the calm loading sign after
+ * 0.5 s and «Dauert länger als üblich …» with the server's reason after 3 s; a stall keeps the
+ * last picture under «Verbindung wird wiederhergestellt …». An error covers the picture with
+ * logo, name, one sentence and at most two buttons. [surface] draws the video (tests leave it
+ * empty); [now] is the clock of [LiveState.since].
+ */
+@Composable
+fun LivePlayerScreen(
+    state: LiveState,
+    ui: LivePlayerUi,
+    server: HttpUrl?,
+    events: LivePlayerEvents,
+    modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState = SnackbarHostState(),
+    surface: @Composable () -> Unit = {},
+    now: () -> Long = System::currentTimeMillis,
+    initialControls: Boolean = true,
+    screenReader: Boolean = touchExploration(),
+) {
+    val c = SlouchcatTheme.colors
+    var controls by rememberSaveable { mutableStateOf(initialControls) }
+    var wake by remember { mutableIntStateOf(0) }
+    var panel by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val failed = state.error != null || ui.missing
+    val idle = !screenReader && state.playing && !failed && !panel && !choosing
+    LaunchedEffect(controls, wake, idle) {
+        if (controls && idle) {
+            delay(CONTROLS_HIDE_MS)
+            controls = false
+        }
+    }
+    val poke: () -> Unit = { wake++ }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    BoxWithConstraints(modifier.fillMaxSize().background(c.bg)) {
+        val across = maxWidth > maxHeight
+        val other: () -> Unit = {
+            if (across) {
+                panel = true
+            } else {
+                // Upright the list is under the picture: to the channel that plays.
+                val index = ui.zap.indexOfFirst { it.id == state.channel?.id }.coerceAtLeast(0)
+                scope.launch { listState.animateScrollToItem(BELOW_HEAD + index) }
+            }
+        }
+        val stage = @Composable { stageModifier: Modifier ->
+            Stage(state, ui, server, events, across, controls || !state.playing || failed, now, surface,
+                onToggle = {
+                    controls = !controls
+                    poke()
+                },
+                onPanel = {
+                    panel = true
+                    poke()
+                },
+                onOther = other,
+                poke = poke,
+                modifier = stageModifier,
+            )
+        }
+        if (across) {
+            Box(Modifier.fillMaxSize().background(SlouchcatTokens.Color.Media.Backdrop)) {
+                stage(Modifier.fillMaxSize())
+                if (panel) {
+                    SidePanel(state, ui, server, events, onChoose = { choosing = true }, onClose = { panel = false }, modifier = Modifier.align(Alignment.CenterEnd))
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                stage(Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO))
+                Below(state, ui, server, events, listState, onChoose = { choosing = true }, modifier = Modifier.weight(1f))
+            }
+        }
+        SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    if (choosing) ListSheet(ui, events, onClose = { choosing = false })
+}
+
+/**
+ * The picture with what lies on it: the tap area, the loading sign, the banner after a switch,
+ * the controls, the error.
+ */
+@Composable
+private fun Stage(
+    state: LiveState,
+    ui: LivePlayerUi,
+    server: HttpUrl?,
+    events: LivePlayerEvents,
+    across: Boolean,
+    shown: Boolean,
+    now: () -> Long,
+    surface: @Composable () -> Unit,
+    onToggle: () -> Unit,
+    onPanel: () -> Unit,
+    onOther: () -> Unit,
+    poke: () -> Unit,
+    modifier: Modifier,
+) {
+    val failed = state.error != null || ui.missing
+    val showLabel = stringResource(R.string.app_player_showControls)
+    Box(modifier.background(SlouchcatTokens.Color.Media.Backdrop).testTag(LivePlayerKeys.STAGE)) {
+        // The old picture goes at once on a switch (the engine stops it); the surface stays one view.
+        surface()
+        Box(
+            Modifier
+                .fillMaxSize()
+                // While the controls are hidden the picture is the one control: a screen reader finds it.
+                .semantics {
+                    if (!shown && !failed) {
+                        contentDescription = showLabel
+                        onClick(label = showLabel) {
+                            onToggle()
+                            true
+                        }
+                    }
+                }
+                .pointerInput(Unit) { detectTapGestures(onTap = { onToggle() }) },
+        )
+        if (!failed) Loading(state, now, Modifier.align(Alignment.Center))
+        AnimatedVisibility(visible = shown && !failed, enter = fadeIn(), exit = fadeOut()) {
+            Controls(state, events, across, onPanel, poke)
+        }
+        // Upright the card under the picture names the channel at once; across the banner does, over the controls.
+        if (across && state.channel != null && !failed) Banner(state, server, Modifier.align(Alignment.BottomStart))
+        if (failed) {
+            ErrorPicture(state, ui, server, events, onOther, Modifier.align(Alignment.Center))
+            // Back stays reachable over an error.
+            SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+        }
+    }
+}
+
+/** The controls on the picture (`hp-ctl` without timeshift and recording): top back, channel, list; middle ◂ ▸; bottom LIVE. */
+@Composable
+private fun Controls(state: LiveState, events: LivePlayerEvents, across: Boolean, onPanel: () -> Unit, poke: () -> Unit) {
+    val c = SlouchcatTheme.colors
+    val shade = SlouchcatTokens.Color.Scrim.Solid
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(shade, shade.copy(alpha = 0f), shade)))
+            .testTag(LivePlayerKeys.CONTROLS),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().align(Alignment.TopStart).padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack)
+            Column(Modifier.weight(1f)) {
+                state.channel?.let { channel ->
+                    Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                    ChannelStateLine(channel)
+                    // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
+                    if (across && state.audioOmitted) AudioOmitted()
+                }
+            }
+            if (across) SlouchcatIconButton(SlouchcatIcon.List, stringResource(R.string.live_player_channelList), onClick = onPanel)
+        }
+        // Without a picture the loading sign takes the middle: ◂ and ▸ move to the sides (`hp-mid` of the mockup).
+        Row(
+            if (state.picture) Modifier.align(Alignment.Center) else Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = if (state.picture) Arrangement.spacedBy(if (across) 96.dp else 56.dp) else Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ZapButton(previous = true) {
+                events.onZap(-1)
+                poke()
+            }
+            ZapButton(previous = false) {
+                events.onZap(1)
+                poke()
+            }
+        }
+        LivePill(Modifier.align(Alignment.BottomStart).padding(12.dp))
+    }
+}
+
+/** ◂ Sender and Sender ▸ in the middle of the picture (Konzept 23 «Folgenknöpfe in der Mitte»). */
+@Composable
+private fun ZapButton(previous: Boolean, onClick: () -> Unit) {
+    val c = SlouchcatTheme.colors
+    Box(
+        Modifier
+            .size(64.dp)
+            .clip(CircleShape)
+            .background(c.bg.copy(alpha = 0.55f))
+            .border(BorderStroke(1.dp, c.frame), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        SlouchcatIconImage(
+            if (previous) SlouchcatIcon.Prev else SlouchcatIcon.Next,
+            contentDescription = stringResource(if (previous) R.string.live_player_previousChannel else R.string.live_player_nextChannel),
+            size = 30.dp,
+            tint = c.tx,
+        )
+    }
+}
+
+/**
+ * «● LIVE» (`LiveIndicator` at the live edge, `14` 4.6 and 6.6), the same pill as on the TV: filled
+ * dark, the dot in `live.record.base`, the word in `text.primary`; the dot never alone.
+ */
+@Composable
+private fun LivePill(modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    val label = stringResource(R.string.live_player_liveLabel)
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(SlouchcatTokens.Color.Scrim.Solid)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .clearAndSetSemantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(SlouchcatTokens.Color.Live.Record.Base))
+        Text(stringResource(R.string.live_player_live), style = SlouchcatType.badge, color = c.tx)
+    }
+}
+
+/** The loading picture of a switch (`14` 4.11) and the stall of a running picture. */
+@Composable
+private fun Loading(state: LiveState, now: () -> Long, modifier: Modifier) {
+    val channel = state.channel ?: return
+    if (state.picture) {
+        if (state.reconnecting) Busy(stringResource(R.string.live_player_reconnecting), modifier)
+        return
+    }
+    val elapsed by produceState(now() - state.since, state.since, state.picture) {
+        while (true) {
+            value = now() - state.since
+            if (value >= LiveRules.SLOW_MS) break
+            delay(TICK_MS)
+        }
+    }
+    when (LiveRules.loading(elapsed)) {
+        LiveLoading.Quiet -> Unit
+        LiveLoading.Spinner -> Busy(stringResource(R.string.live_player_loading, channel.name), modifier)
+        LiveLoading.Slow -> {
+            val reason = state.startingReason?.let { startingText(it) }
+            Busy(listOfNotNull(stringResource(R.string.live_player_slow), reason).joinToString(" "), modifier)
+        }
+    }
+}
+
+@Composable
+private fun Busy(text: String, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    Column(
+        modifier
+            .padding(24.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.scrim)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .testTag(LivePlayerKeys.LOADING)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CircularProgressIndicator(Modifier.size(32.dp), color = c.tx, strokeWidth = 3.dp)
+        Text(text, style = SlouchcatType.strong, color = c.tx, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun startingText(reason: LiveStartingReason): String? = when (reason) {
+    LiveStartingReason.CONNECTING -> stringResource(R.string.live_player_starting_connecting)
+    LiveStartingReason.WAITING_PICTURE -> stringResource(R.string.live_player_starting_waiting_picture)
+    LiveStartingReason.WAITING_TRANSCODE -> stringResource(R.string.live_player_starting_waiting_transcode)
+    LiveStartingReason.FIRST_SEGMENT -> stringResource(R.string.live_player_starting_first_segment)
+    LiveStartingReason.RETRYING -> stringResource(R.string.live_player_starting_retrying)
+    LiveStartingReason.UNKNOWN_DEFAULT_OPEN_API -> null
+}
+
+/** The banner of the channel after each switch (`NowNextBanner`, `14` 4.10), for [LiveRules.BANNER_MS]. */
+@Composable
+private fun Banner(state: LiveState, server: HttpUrl?, modifier: Modifier) {
+    val channel = state.channel ?: return
+    var shown by remember(state.since) { mutableStateOf(true) }
+    LaunchedEffect(state.since) {
+        delay(LiveRules.BANNER_MS)
+        shown = false
+    }
+    if (!shown) return
+    val c = SlouchcatTheme.colors
+    Row(
+        modifier
+            .padding(start = 12.dp, end = 12.dp, bottom = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(c.scrim)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag(LivePlayerKeys.BANNER)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        channel.number?.let { Text(it.toString(), style = SlouchcatType.strong, color = c.tx) }
+        ChannelLogo(channel, server, width = 40.dp)
+        Column {
+            Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ChannelStateLine(channel)
+        }
+    }
+}
+
+/** The error pictures (`14` 4.12): logo and name, one sentence, at most two buttons. */
+@Composable
+private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, events: LivePlayerEvents, onOther: () -> Unit, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    val channel = state.channel
+    val error = state.error ?: LiveError.Gone
+    val name = channel?.name.orEmpty()
+    val text = when {
+        ui.missing -> stringResource(R.string.live_errors_gone)
+        else -> when (error) {
+            LiveError.Unreachable -> stringResource(R.string.live_errors_unreachable, name)
+            LiveError.SourceRefused -> stringResource(R.string.live_errors_sourceRefused)
+            LiveError.Busy -> stringResource(R.string.live_errors_busy)
+            LiveError.StreamLimit -> stringResource(R.string.player_streamLimit_bodyUnknown)
+            LiveError.WatchLimit -> stringResource(R.string.player_watchLimit_bodyUnknown)
+            LiveError.Gone -> stringResource(if (channel == null) R.string.live_errors_gone else R.string.live_errors_unavailable)
+            LiveError.RightRevoked -> stringResource(R.string.live_errors_rightRevoked)
+            LiveError.NotPlayable -> stringResource(R.string.live_errors_notPlayable)
+            LiveError.TranscodeOff -> stringResource(R.string.live_errors_transcodeOff)
+            LiveError.Network -> stringResource(R.string.app_state_offline)
+            LiveError.Failed -> stringResource(R.string.live_errors_failed)
+        }
+    }
+    val title = when {
+        ui.missing -> null
+        error == LiveError.StreamLimit -> stringResource(R.string.player_streamLimit_title)
+        error == LiveError.WatchLimit -> stringResource(R.string.player_watchLimit_title)
+        else -> null
+    }
+    Column(
+        modifier
+            .widthIn(max = 480.dp)
+            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .testTag(LivePlayerKeys.ERROR)
+            .semantics { liveRegion = LiveRegionMode.Assertive },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (channel != null && !ui.missing) {
+            ChannelLogo(channel, server, width = 44.dp)
+            Text(channel.name, style = SlouchcatType.strong, color = c.tx, modifier = Modifier.semantics { heading() })
+        }
+        if (title != null) Text(title, style = SlouchcatType.strong, color = c.tx, textAlign = TextAlign.Center)
+        Text(text, style = SlouchcatType.bodySmall, color = c.tx2, textAlign = TextAlign.Center)
+        val retryIn = state.retryInSeconds
+        if (retryIn != null && error == LiveError.Unreachable && !ui.missing) {
+            Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = SlouchcatType.caption, color = c.tx2)
+        }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val retry = @Composable { kind: ButtonKind -> SlouchcatButton(stringResource(R.string.live_errors_retry), onClick = events::onRetry, kind = kind, small = true) }
+            val otherChannel = @Composable { kind: ButtonKind -> SlouchcatButton(stringResource(R.string.live_errors_otherChannel), onClick = onOther, kind = kind, small = true) }
+            when {
+                ui.missing -> otherChannel(ButtonKind.Secondary)
+                error == LiveError.Unreachable || error == LiveError.Failed -> {
+                    retry(ButtonKind.Secondary)
+                    otherChannel(ButtonKind.Ghost)
+                }
+                error == LiveError.SourceRefused -> {
+                    otherChannel(ButtonKind.Secondary)
+                    retry(ButtonKind.Ghost)
+                }
+                error == LiveError.Busy || error == LiveError.Network -> retry(ButtonKind.Secondary)
+                error == LiveError.Gone || error == LiveError.NotPlayable || error == LiveError.TranscodeOff -> otherChannel(ButtonKind.Secondary)
+                error == LiveError.StreamLimit || error == LiveError.WatchLimit ->
+                    SlouchcatButton(stringResource(R.string.live_errors_back), onClick = events::onBack, kind = ButtonKind.Secondary, small = true)
+                error == LiveError.RightRevoked ->
+                    SlouchcatButton(stringResource(R.string.live_errors_toStart), onClick = events::onHome, kind = ButtonKind.Secondary, small = true)
+            }
+        }
+    }
+}
+
+/** Upright under the picture: the card of the channel, «Liste: …», the channels of the zap list. */
+@Composable
+private fun Below(
+    state: LiveState,
+    ui: LivePlayerUi,
+    server: HttpUrl?,
+    events: LivePlayerEvents,
+    listState: LazyListState,
+    onChoose: () -> Unit,
+    modifier: Modifier,
+) {
+    val c = SlouchcatTheme.colors
+    LazyColumn(modifier.fillMaxWidth().testTag(LivePlayerKeys.LIST), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+        item("info") { state.channel?.let { InfoCard(it, server, state.audioOmitted) } }
+        item("head") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SlouchcatButton(
+                    stringResource(R.string.live_player_listOf, listName(ui.list)),
+                    onClick = onChoose,
+                    kind = ButtonKind.Ghost,
+                    small = true,
+                    trailingIcon = SlouchcatIcon.Down,
+                )
+            }
+            HorizontalDivider(color = c.line)
+        }
+        if (ui.zap.isEmpty() && !ui.loading) {
+            item("empty") { Text(stringResource(R.string.live_player_listEmpty), style = SlouchcatType.bodySmall, color = c.tx2, modifier = Modifier.padding(gutter())) }
+        }
+        items(ui.zap, key = { it.id }) { channel ->
+            val current = channel.id == state.channel?.id
+            ChannelRow(channel, server, onWatch = { if (!current || state.error != null) events.onSelect(channel) }, current = current)
+            HorizontalDivider(color = c.line)
+        }
+    }
+}
+
+/**
+ * The card of the channel under the picture (`hp-info`): number, logo, name; «Jetzt» without
+ * programme data in stage 1a; the quiet notes «Dieser Sender hat keinen Ton.» and, when the sound
+ * needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders braucht eine Umwandlung …».
+ */
+@Composable
+private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean) {
+    val c = SlouchcatTheme.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            channel.number?.let { Text(it.toString(), style = SlouchcatType.strong, color = c.tx2) }
+            ChannelLogo(channel, server)
+            Text(channel.name, style = SlouchcatType.strong.copy(fontSize = 19.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3)
+            ChannelStateLine(channel)
+        }
+        if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = SlouchcatType.caption, color = c.tx2)
+        if (audioOmitted) AudioOmitted()
+    }
+}
+
+/** «Der Ton dieses Senders braucht eine Umwandlung …»: the picture plays, the sound is left out (no error). */
+@Composable
+private fun AudioOmitted() {
+    Text(
+        stringResource(R.string.live_player_audioOmitted),
+        style = SlouchcatType.caption,
+        color = SlouchcatTheme.colors.tx2,
+        modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED),
+    )
+}
+
+/** Across: the channel list from the right over the picture (`ChannelZapList`, `14` 6.4), the picture plays on. */
+@Composable
+private fun SidePanel(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, events: LivePlayerEvents, onChoose: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    val title = stringResource(R.string.live_player_channelList)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = ui.zap.indexOfFirst { it.id == state.channel?.id }.coerceAtLeast(0))
+    Column(
+        modifier
+            .fillMaxHeight()
+            .width(PANEL_WIDTH)
+            .background(c.elev)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .testTag(LivePlayerKeys.PANEL)
+            .semantics { paneTitle = title },
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SlouchcatButton(stringResource(R.string.live_player_listOf, listName(ui.list)), onClick = onChoose, kind = ButtonKind.Ghost, small = true, trailingIcon = SlouchcatIcon.Down, modifier = Modifier.weight(1f, fill = false))
+            Box(Modifier.weight(1f))
+            SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.common_close), onClick = onClose)
+        }
+        HorizontalDivider(color = c.line)
+        if (ui.zap.isEmpty() && !ui.loading) {
+            Text(stringResource(R.string.live_player_listEmpty), style = SlouchcatType.bodySmall, color = c.tx2, modifier = Modifier.padding(gutter()))
+        }
+        LazyColumn(Modifier.fillMaxWidth(), state = listState) {
+            items(ui.zap, key = { it.id }) { channel ->
+                val current = channel.id == state.channel?.id
+                ChannelRow(
+                    channel,
+                    server,
+                    onWatch = {
+                        onClose()
+                        if (!current || state.error != null) events.onSelect(channel)
+                    },
+                    current = current,
+                )
+                HorizontalDivider(color = c.line)
+            }
+        }
+    }
+}
+
+/** «Liste wählen»: the list it came from, «Alle Sender», «Meine Sender»; the chosen one ticked. */
+@Composable
+private fun ListSheet(ui: LivePlayerUi, events: LivePlayerEvents, onClose: () -> Unit) {
+    val title = stringResource(R.string.live_player_listChoice)
+    SlouchcatSheet(title, onDismiss = onClose) {
+        SheetTitle(title)
+        for (list in ui.lists) {
+            val chosen = list == ui.list
+            ListRow(
+                listName(list),
+                icon = SlouchcatIcon.List,
+                onClick = {
+                    onClose()
+                    events.onChooseList(list)
+                },
+                end = if (chosen) {
+                    { SlouchcatIconImage(SlouchcatIcon.Check, contentDescription = stringResource(R.string.live_player_current), size = 20.dp) }
+                } else {
+                    null
+                },
+                modifier = Modifier.heightIn(min = 56.dp),
+            )
+        }
+    }
+}
+
+/** The name of a zap list («Liste: Meine Sender»). */
+@Composable
+private fun listName(list: LiveZapList): String = stringResource(
+    when (list) {
+        LiveZapList.All -> R.string.live_channels_allChannels
+        LiveZapList.Favorites -> R.string.live_channels_myChannels
+        LiveZapList.Recent -> R.string.live_home_recent
+        is LiveZapList.Filtered -> R.string.live_player_listFiltered
+    },
+)
+
+/** The picture upright (`14` 4.5: «Bild oben 16:9»). */
+private const val PICTURE_RATIO = 16f / 9f
+
+/** The rows of the list under the picture before the first channel (the card and «Liste: …»). */
+private const val BELOW_HEAD = 2
+
+private val PANEL_WIDTH = 360.dp
+private const val TICK_MS = 250L

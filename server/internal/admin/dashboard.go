@@ -178,6 +178,12 @@ func (s *Service) Dashboard(ctx context.Context) (model.Dashboard, error) {
 		}
 	}
 	d.Webhooks.Silent = append([]string{}, d.Webhooks.Silent...)
+	// The live TV tile (concept 28, LA-20): absent while no source exists.
+	if s.live != nil {
+		if d.Live, err = s.live.DashboardLive(ctx); err != nil {
+			return model.Dashboard{}, err
+		}
+	}
 	d.Browse = s.browseHealth()
 	if s.ops.errors != nil {
 		for _, e := range s.ops.errors.Entries() {

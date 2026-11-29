@@ -2873,7 +2873,7 @@ export interface paths {
          *     event) within the last two minutes, newest first: profile, device, title (a plain title, not an
          *     `ItemRef`: the admin view is unfiltered), quality (output size and bit rate), mode (direct, remux or
          *     transcode), hardware or software encoder, backend, reason, start, last activity and the last
-         *     reported position.
+         *     reported position. Since contract 1.46.0 also the live sessions (`kind` live, `liveChannel`).
          */
         get: operations["listStreams"];
         put?: never;
@@ -2901,6 +2901,8 @@ export interface paths {
          *     stop watch (`getPlaybackSessionState`, every 4 s while it plays) answers `stopped` with `stoppedBy`
          *     admin, also when the client has buffered the whole title and requests nothing more (contract 1.10.0).
          *     So it stops within 5 s and shows that the playback ended.
+         *     Since contract 1.46.0 it also ends a live session (`AdminStream.kind` live, ended by admin); the
+         *     client's next heartbeat answers 410 and its playlist and segments 404.
          */
         delete: operations["stopStream"];
         options?: never;
@@ -6593,6 +6595,863 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live TV start page of the active profile in one request (contract 1.46.0)
+         * @description Since contract 1.46.0 (concept 28 stage 1a, LS-01). The channels the profile watched last
+         *     (`listLiveRecentChannels`, at most 24 here) and its favourites (at most 24), each in its order.
+         *     Without the right «Live-TV» of the active profile and its account the answer is 404, never 403.
+         */
+        get: operations["getLiveHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page of the channels the active profile sees (contract 1.46.0)
+         * @description Since contract 1.46.0 (LS-02, LS-03, the zap list and the banner of LS-07). Only enabled channels
+         *     that are neither missing nor deleted (`live_visible_channels`); a disturbed channel stays listed
+         *     with `state: disturbed`. Filters of different parameters combine with AND, several values of one
+         *     parameter with OR. `q` searches the folded name and the number. `ids` (at most 200) returns
+         *     exactly those visible channels, for the zap list and the banner. `sort`: `number` (the default:
+         *     by number, channels without number after them by name) or `name`. 404 without the right.
+         */
+        get: operations["listLiveChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts per country, language and category for the current channel filter (contract 1.46.0)
+         * @description Since contract 1.46.0 (LS-02). The same filters as `listLiveChannels`; the counts of one facet
+         *     ignore the selection of that same facet (pattern of `getRadioFacets`). 404 without the right.
+         */
+        get: operations["getLiveChannelFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One channel the active profile sees (contract 1.46.0)
+         * @description Since contract 1.46.0 (LS-07). An unknown, disabled, missing or deleted channel and every channel
+         *     without the right answer the same 404.
+         */
+        get: operations["getLiveChannel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The favourite channels of the active profile in its order (contract 1.46.0)
+         * @description Since contract 1.46.0 (LS-03). Invisible favourites (disabled, missing) are left out and keep
+         *     their place; they come back when the channel is visible again.
+         */
+        get: operations["listLiveFavorites"];
+        /**
+         * Reorder the favourite channels (contract 1.46.0)
+         * @description Since contract 1.46.0. `channelIds` is the complete new order of the visible favourites as
+         *     `listLiveFavorites` returns them; another set answers 422 (field `channelIds`). Invisible
+         *     favourites are not part of the set and keep their place at the end.
+         */
+        put: operations["setLiveFavoriteOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/favorites/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a channel as favourite of the active profile (contract 1.46.0)
+         * @description Since contract 1.46.0. Idempotent; a new favourite goes to the end of the order.
+         */
+        put: operations["addLiveFavorite"];
+        post?: never;
+        /**
+         * Remove the favourite mark of a channel (contract 1.46.0)
+         * @description Since contract 1.46.0. Idempotent, also for a channel that is no longer visible.
+         */
+        delete: operations["removeLiveFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channels the active profile watched last (contract 1.46.0)
+         * @description Since contract 1.46.0 (LS-01). At most 20, newest first; invisible channels are left out.
+         */
+        get: operations["listLiveRecentChannels"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear the list of channels watched last (contract 1.46.0)
+         * @description Since contract 1.46.0 (DR-15). Idempotent.
+         */
+        delete: operations["clearLiveRecentChannels"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/images/channel/{id}/{size}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logo of a channel through the server (binary, contract 1.46.0)
+         * @description Since contract 1.46.0. Implemented as an `http.Handler` behind the session middleware (CLAUDE.md
+         *     rule 6); `id` is the channel id. Only the server fetches the logo from the foreign host, never
+         *     with a local address (concept 28 08 4.5). Scaled to a square; WebP when `Accept` lists
+         *     `image/webp`, PNG otherwise (`Vary: Accept`); `Cache-Control: private, max-age=31536000,
+         *     immutable`, `v` is the content hash (`LiveImageRef.url` carries it). Without the right, for an
+         *     invisible channel or without a stored logo the answer is 404 (the client shows the initials).
+         *     An administrator with the primary profile also gets the logos of disabled channels (S-4).
+         */
+        get: operations["getLiveChannelLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a live session and tune a channel (contract 1.46.0)
+         * @description Since contract 1.46.0 (concept 28 04 9, T-9). Tunes exactly one channel (`channelId`); the
+         *     device comes from the sign-in, never from the request, and a session of the same profile on the
+         *     same device ends before the stream limits count (RD-10). The answer waits up to 3 seconds for
+         *     the first segment: with it `state` is `live`, otherwise `starting` with `startingReason` and the
+         *     same `playlistUrl`. The client loads the playlist only once a response or a heartbeat reports
+         *     `live`. A start that fails later is no error status but `state: start_failed` with `startError`
+         *     in the heartbeat; the session stays and may tune again. Live TV counts to the stream limits,
+         *     the bitrate and height caps and the daily watch time of profile and account (T-26). Checks in
+         *     this order (RT-12): session, CSRF header, right «Live-TV», channel visible, then throttling,
+         *     server caps and states.
+         */
+        post: operations["createLiveSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/sessions/{sessionId}/tune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tune another channel in the same live session (contract 1.46.0)
+         * @description Since contract 1.46.0 (T-9). A new `tune` and a new `playlistUrl`, no new session; the
+         *     reservations of the stream limits and the transcode budget stay. Waits like
+         *     `createLiveSession`. A newer tune of the same session ends a waiting older one at once with 409
+         *     `live_superseded` (RB-15); the client drops that answer. A disabled channel cannot be tuned (404).
+         */
+        post: operations["tuneLiveSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/sessions/{sessionId}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a live session alive and read its state (contract 1.46.0)
+         * @description Since contract 1.46.0 (T-21, T-23). Every `LiveSession.heartbeatSeconds` seconds; 60 seconds
+         *     without a heartbeat end the session, and so do 15 minutes without a segment request. Checks the
+         *     right and the sign-in at most 30 seconds old; when that fails, or the own session ended (restart,
+         *     revocation, expiry, channel or source gone), the answer is 410 `live_session_gone` and the client
+         *     opens a new session. An unknown session or one of another profile is 404. `playing: false` is
+         *     for display only: the watch time counts every delivered, distinct segment. From 11 hours on the
+         *     answer carries a new `playlistUrl` while channel and source are active.
+         */
+        post: operations["heartbeatLiveSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/sessions/{sessionId}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose quality, audio track and subtitle track of a live session (contract 1.46.0)
+         * @description Since contract 1.46.0 (04 7.5). Starts a new output generation; the answer is the session with
+         *     the new `playlistUrl`. A track the session does not have answers 422.
+         */
+        put: operations["setLiveSessionOutput"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a live session (contract 1.46.0)
+         * @description Since contract 1.46.0. Idempotent for an ended session of the profile; an unknown session or one of
+         *     another profile is 404. The receiver of the channel runs on for the grace time of the settings.
+         */
+        delete: operations["endLiveSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/play/{sessionId}/{tune}/index.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HLS master playlist of a live session (binary, contract 1.46.0)
+         * @description Since contract 1.46.0. Implemented as an `http.Handler` (CLAUDE.md rule 6), authorised by the live
+         *     token `lt` instead of the cookie (T-21): the token binds session and tune, so path and token must
+         *     match. One variant with `CODECS`, `RESOLUTION` and `FRAME-RATE` from the stored stream
+         *     parameters. A missing, forged, foreign, expired or revoked token and an ended session answer 404
+         *     with the same body as «no right» (deliberately not 401, 08 4.2); the client then sends a
+         *     heartbeat and opens a new session only on its 410. `Cache-Control: no-store`; gzip when
+         *     `Accept-Encoding` lists it.
+         */
+        get: operations["getLivePlayMaster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/play/{sessionId}/{tune}/media.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HLS media playlist of a live session (binary, contract 1.46.0)
+         * @description Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`. The three newest
+         *     MPEG-TS segments of the session from the ring (no time shift in stage 1a), with
+         *     `EXT-X-DISCONTINUITY-SEQUENCE` (also without a break) and `EXT-X-PROGRAM-DATE-TIME` on every
+         *     segment. Segment URIs are relative and carry the token. `Cache-Control: no-store`; gzip when
+         *     `Accept-Encoding` lists it. Errors as `getLivePlayMaster`.
+         */
+        get: operations["getLivePlayMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/play/{sessionId}/{tune}/seg/{gen}/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MPEG-TS segment of a live session (binary, contract 1.46.0)
+         * @description Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`; the path has no file
+         *     extension because the router does not split one inside a segment (the media type is in the
+         *     header). Starts with PAT, PMT and a keyframe; `gen` is the output generation. A segment outside
+         *     the ring answers 404 («too late, go on with the next»). `Cache-Control: no-store`; a single
+         *     byte range is supported (`Accept-Ranges: bytes`, 206). Every delivered, distinct segment counts
+         *     as watch time of the profile.
+         */
+        get: operations["getLivePlaySegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State, numbers and attention list of live TV (contract 1.46.0)
+         * @description Since contract 1.46.0 (concept 28 stage 1a, LA-01). Everything of the overview page in one
+         *     request; numbers come from memory with the cache of the dashboard. Values the server cannot read
+         *     are absent (the client shows «–»). `containment` says whether the containment of live ffmpeg is
+         *     in force: without it there is no live transcode, only the original (E-28-04 (b)).
+         */
+        get: operations["getLiveOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/ingests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The running receivers with viewers and technical data (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-12). One receiver per channel, with its hold reasons, viewers and stream
+         *     parameters; the source is named by name, rank and site only (scheme, host and port, T-28).
+         */
+        get: operations["listLiveIngests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/ingests/{channelId}/reconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect the receiver of a channel anew (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-12). 404 when the channel has no running receiver.
+         */
+        post: operations["reconnectLiveIngest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/ingests/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop the receiver of a channel (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-12). The viewers get 410 at their next heartbeat. To end a channel for
+         *     good, disable it and use `endLiveChannelNow` (T-29). 404 without a running receiver.
+         */
+        delete: operations["stopLiveIngest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Disturbed channels now, the last 7 days and the runtime state of the sources (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-13, basic part). `sources` shows per source the quarantine «Zugang
+         *     prüfen» and what the server learnt from rejections and displacements (pattern A and B, 04 5.3);
+         *     that runtime state lives in memory only and is empty after a restart (E-28-69 (a)); the events
+         *     stay in `listLiveEvents`.
+         */
+        get: operations["getLiveDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of live TV streams, filtered (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-13). Newest first. Texts carry no credentials; an address appears as
+         *     its host only.
+         */
+        get: operations["listLiveEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every live TV source with state and numbers (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-02). Without pages (few sources). No answer carries an address of a
+         *     source or a stream, a user, a password or a header value (T-28): only `site`, the header names
+         *     and `hasCredentials`.
+         */
+        get: operations["listLiveSources"];
+        put?: never;
+        /**
+         * Add a live TV source, optionally from a preview run (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-03 step 6). `previewImportId` applies exactly that preview run of
+         *     `testLiveSource` instead of fetching again (S-3). The kinds are exactly those of LTV-003; an
+         *     address with another scheme (for example `hdhomerun://`, `satip://`, `dvb://`) answers 422.
+         */
+        post: operations["createLiveSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/source-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a new or an existing source once (contract 1.46.0)
+         * @description Since contract 1.46.0 (S-2, LA-02, LA-03 steps 3 and 4). Fetches once behind the network guard
+         *     (public targets only) and changes no channel. A channel list gives a preview run (`outcome:
+         *     preview`, kept 1 hour) whose entries `listLiveSourceImportItems` lists. A local address answers
+         *     `result: error`, `error: local_not_allowed` without a fetch; an unsupported scheme
+         *     `unsupported_scheme` without a connection.
+         */
+        post: operations["testLiveSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One live TV source without its secrets (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-03 «Ändern»).
+         */
+        get: operations["getLiveSource"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a live TV source (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-02, 07 10.3). `orphans=keep` (the default) keeps the channels without
+         *     another source as channels without source, `delete` deletes them. Needs `confirm` like
+         *     `updateLiveSource`; the numbers of the question are in `LiveSource.counts` and
+         *     `LiveSource.running`. 409 `live_import_running` while an import of the source runs.
+         */
+        delete: operations["deleteLiveSource"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a live TV source (contract 1.46.0)
+         * @description Since contract 1.46.0. Secret fields are write-only: absent keeps them, an empty string removes
+         *     them. A change of address, credentials, headers or origins ends every receiver of the source
+         *     within 5 seconds and needs `confirm` with the number of viewers from `LiveSource.running`;
+         *     without it, or when the number changed, the answer is 409 `live_conflict` (`reason:
+         *     confirm_running`, extensions `viewers`). Name and the switches for new channels need no
+         *     confirmation.
+         */
+        patch: operations["updateLiveSource"];
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import the channel list of a source now (contract 1.46.0)
+         * @description Since contract 1.46.0. Queues the job `livetv.sources.refresh` with manual priority; the progress
+         *     shows in `LiveSource.progress`. 409 `live_import_running` while an import of the source runs.
+         */
+        post: operations["refreshLiveSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last import runs of a source (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-02). The newest 10, newest first; only the last run keeps its entries.
+         */
+        get: operations["listLiveSourceImports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The result or the preview of an import run (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-04).
+         */
+        get: operations["getLiveSourceImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/imports/{importId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The entries of an import run or a preview by kind (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-04). Only the last run of a source and a preview keep entries; an
+         *     older run answers an empty page.
+         */
+        get: operations["listLiveSourceImportItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/uploads/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload an M3U file for a source (binary, contract 1.46.0)
+         * @description Since contract 1.46.0. Implemented as an `http.Handler` (CLAUDE.md rule 6). The raw body, at most
+         *     200 MiB (a body limit of its own); the server keeps the file 1 hour until a source takes it
+         *     (`LiveSourceWrite.uploadId`). The kind of the content is recognised by the content, not by the
+         *     name. Two uploads per administrator at a time.
+         */
+        put: operations["uploadLiveFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel table of the administration (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-05). A slim row per channel (RD-28) for up to 10'000 channels in a
+         *     virtual table; streams, technical data and usage come from `getAdminLiveChannel`. `group` is the
+         *     name of a group of the list (`group-title` of the M3U). `counts` gives the active and total
+         *     numbers and the number per status under the other filters.
+         */
+        get: operations["listAdminLiveChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything about a channel, with usage and what runs (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-06, S-5).
+         */
+        get: operations["getAdminLiveChannel"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a channel without source (contract 1.46.0)
+         * @description Since contract 1.46.0 (07 10.4). Only a channel without source or a missing one; otherwise 409
+         *     `live_conflict` (`reason: has_source`). The numbers of the question are in
+         *     `AdminLiveChannel.usage`.
+         */
+        delete: operations["deleteLiveChannel"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a channel (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-06, LA-05 switch). A set field locks itself against the import.
+         *     Disabling (`enabled: false`) is no security measure (T-29): running playback goes on for up to
+         *     12 hours without a new token, but nobody new tunes in; the answer names `running`, so the
+         *     administration offers «sofort beenden» (`endLiveChannelNow`). A number another channel holds
+         *     answers 422 (`number` `number_taken`).
+         */
+        patch: operations["updateLiveChannel"];
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}/end-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the playback on a disabled channel at once (contract 1.46.0)
+         * @description Since contract 1.46.0 (T-29). Only for a disabled or missing channel, otherwise 409 `live_conflict`
+         *     (`reason: active`). Needs `confirm` with the number of viewers from `AdminLiveChannel.running`;
+         *     when it changed, 409 (`reason: changed`, extensions `viewers`). The viewers see «Sender nicht
+         *     verfügbar».
+         */
+        post: operations["endLiveChannelNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}/streams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the ranking of the streams of a channel (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-06). `streamIds` is the complete ranking of the channel's streams,
+         *     first = rank 1; another set answers 422. Sets the lock `streams`. Two streams of a channel are a
+         *     ranking, never used at the same time.
+         */
+        put: operations["setLiveChannelStreams"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/streams/{streamId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check one stream of a channel (contract 1.46.0)
+         * @description Since contract 1.46.0 (LA-06, LA-13 «Jetzt prüfen»). Connects once and reads a few seconds, at
+         *     most 15 seconds per call. The answer carries no address; «Technische Angaben kopieren» is built
+         *     by the client from it.
+         */
+        post: operations["testLiveChannelStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings of live TV (contract 1.46.0)
+         * @description Since contract 1.46.0. One object with a section per page; sections of later stages are absent.
+         *     The ring length and the number of parallel checks are constants, not settings; the start buffer
+         *     is always in memory, only its size is a setting (`ringBudgetMb`, E-28-10 (b)).
+         */
+        get: operations["getLiveConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change one or more sections of the live TV settings (contract 1.46.0)
+         * @description Since contract 1.46.0. Only sent fields change; a value outside its range answers 422.
+         */
+        patch: operations["updateLiveConfig"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6671,7 +7530,8 @@ export interface components {
             retryAfterSeconds?: number;
             /**
              * @description Whole-number details of a limit problem: `limitMinutes` and `usedMinutes` for `watch_limit_reached`,
-             *     `maxStreams` and `activeStreams` for `stream_limit_reached`. Absent for other problems.
+             *     `maxStreams` and `activeStreams` for `stream_limit_reached`; since contract 1.46.0 `limit` for
+             *     `live_capacity` and `viewers` for `live_conflict`. Absent for other problems.
              * @example {
              *       "maxStreams": 1,
              *       "activeStreams": 1
@@ -6680,6 +7540,11 @@ export interface components {
             extensions?: {
                 [key: string]: number;
             };
+            /**
+             * @description Since contract 1.46.0: the reason of `live_conflict` (`confirm_running`, `active`, `changed`,
+             *     `has_source`, `session_kind`). Absent for other problems.
+             */
+            reason?: string;
             /**
              * @description The profiles that play a title of what is about to be deleted (`playing`, concept 20
              *     O-13), by name, each once. Absent for other problems.
@@ -6877,6 +7742,12 @@ export interface components {
              *     «Meine Wünsche», F-9, concept 4.5). Absent without an active profile.
              */
             wishes?: components["schemas"]["WishRights"];
+            /**
+             * @description Since contract 1.46.0 (concept 28): what the active profile may do in live TV. The server
+             *     decides (rule 12); with `tv` false the client shows no live TV entry. Absent without an
+             *     active profile.
+             */
+            live?: components["schemas"]["LiveRights"];
         };
         Account: {
             /** Format: int64 */
@@ -6952,6 +7823,18 @@ export interface components {
              *     loses the right, and when the limit goes the right comes back.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.46.0 (concept 28): the switch «Live-TV» of the profile, set by the primary
+             *     profile; it applies only when the account has the switch too (the cap). A profile without an
+             *     age limit of an account without one starts with it, any other profile without it; the rating
+             *     never changes it later (RD-05).
+             */
+            canLiveTv?: boolean;
+            /**
+             * @description Since contract 1.46.0. The live switches the account does not allow («Für dein Konto nicht
+             *     freigeschaltet»); the switch of the profile then has no effect.
+             */
+            liveCapped?: "tv"[];
         };
         /** @description A profile as the picker shows it; carries no settings beyond the look and whether a PIN is set. */
         ProfileSummary: {
@@ -7005,6 +7888,12 @@ export interface components {
              *     ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.46.0 (concept 28): the switch «Live-TV». Absent on creation: on for a profile
+             *     without an age limit of an account without one, off otherwise. The primary profile may set it
+             *     beyond the account's switch; it then has no effect (`liveCapped`).
+             */
+            canLiveTv?: boolean;
         };
         /** @description Partial update; every field is optional and only sent fields change. */
         ProfileUpdate: {
@@ -7039,6 +7928,11 @@ export interface components {
              *     ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.46.0 (concept 28): the switch «Live-TV» of the profile. Changing `maxRating`
+             *     does not change it (RD-05). Taking it away ends the profile's live sessions.
+             */
+            canLiveTv?: boolean;
         };
         /**
          * @description A language of the playback preferences as an ISO 639-1 code (`de`, `en`), like `Profile.language`
@@ -7114,7 +8008,10 @@ export interface components {
             /** @enum {string} */
             stoppedBy?: "client" | "admin" | "limit" | "logout" | "revoked";
         };
-        /** @description Minutes watched per day for one profile (K-5), oldest day first, today last. */
+        /**
+         * @description Minutes watched per day for one profile (K-5), oldest day first, today last. Since contract
+         *     1.46.0 the minutes include live TV (the delivered segments), without naming a channel.
+         */
         WatchReport: {
             /** Format: int64 */
             profileId: number;
@@ -7149,6 +8046,8 @@ export interface components {
             canRequest?: boolean;
             /** @description Since contract 1.41.0. The wish limit the new account gets; absent = `default`. */
             wishLimit?: components["schemas"]["InvitationWishLimit"];
+            /** @description Since contract 1.46.0 (concept 28). The live switches the new account gets; absent = off. */
+            live?: components["schemas"]["AccountLiveRightsUpdate"];
         };
         /** @enum {string} */
         InvitationState: "open" | "used" | "expired" | "revoked";
@@ -7177,6 +8076,8 @@ export interface components {
              */
             canRequest?: boolean;
             wishLimit?: components["schemas"]["InvitationWishLimit"];
+            /** @description Since contract 1.46.0. The live switches the account of this invitation gets. */
+            live?: components["schemas"]["AccountLiveRights"];
         };
         InvitationCreated: components["schemas"]["Invitation"] & {
             /**
@@ -7242,6 +8143,11 @@ export interface components {
              *     right and this field is ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.46.0 (concept 28): the live switches of the account. Taking «Live-TV» away
+             *     ends the live sessions of its profiles.
+             */
+            live?: components["schemas"]["AccountLiveRightsUpdate"];
         };
         ItemRatingRequest: {
             /** @description New own rating, or null to drop the manual override. */
@@ -7966,9 +8872,13 @@ export interface components {
         PlaybackCapabilities: {
             /** @description Containers the media element plays directly (`mp4`, `webm`, `mkv`); default MP4 only. */
             containers?: string[];
-            /** @description Decodable video codecs, ffprobe names (`h264`, `hevc`, `av1`, `vp9`). */
+            /** @description Decodable video codecs, ffprobe names (`h264`, `hevc`, `av1`, `vp9`; since contract 1.46.0 for live TV also `mpeg2video`). */
             video: string[];
-            /** @description Audio codecs the device decodes or passes through to the sound system, ffprobe names (`aac`, `ac3`, `eac3`, `mp3`, `opus`, `flac`, `dts`, `truehd`). */
+            /**
+             * @description Audio codecs the device decodes or passes through to the sound system, ffprobe names (`aac`,
+             *     `ac3`, `eac3`, `mp3`, `opus`, `flac`, `dts`, `truehd`; since contract 1.46.0 for live TV also
+             *     `mp2` and `aac_latm`).
+             */
             audio: string[];
             /**
              * @description `native`: the media element plays HLS itself (Safari on the iPhone); `mse`: through hls.js, and
@@ -7996,7 +8906,7 @@ export interface components {
             /**
              * @description Subtitle formats the player draws itself from the file, ffprobe names (`subrip`, `ass`, `webvtt`,
              *     `hdmv_pgs_subtitle`, `dvd_subtitle`; `srt`, `pgs` and `vobsub` are read as these), since contract
-             *     1.43.0. Only for direct play and embedded tracks: such a track is not burned in and gets no WebVTT
+             *     1.43.0; since contract 1.46.0 for live TV also `dvb_subtitle` and `dvb_teletext`. Only for direct play and embedded tracks: such a track is not burned in and gets no WebVTT
              *     file; `selection` names it with `subtitleTrack` and without `subtitleDelivery`, and the player shows
              *     it from the file. An explicit `subtitleDelivery` (`text`, `burn`) and every HLS output are decided
              *     as before. Absent: as before.
@@ -8008,6 +8918,11 @@ export interface components {
             maxHeight?: number;
             /** @description The display and the browser show HDR (the media query dynamic-range high); only then an HDR stream passes through. */
             hdr?: boolean;
+            /**
+             * @description Since contract 1.46.0 (concept 28 T-15): the player shows interlaced video itself (the Android
+             *     apps). Absent or false: the server removes the interlacing of a live channel with a transcode.
+             */
+            interlacedOk?: boolean;
             /** @description Display name of the device, for example `Chrome 156 · Linux`. */
             name?: string;
             /** @enum {string} */
@@ -8696,12 +9611,14 @@ export interface components {
              * @enum {string}
              */
             source: "file" | "feed";
+            liveChannel?: components["schemas"]["AdminStreamLiveChannel"];
         };
         /**
-         * @description Since contract 1.23.0. What a stream plays (concept 18, 17.4).
+         * @description Since contract 1.23.0. What a stream plays (concept 18, 17.4); since contract 1.46.0 `live`, a
+         *     live session (concept 28). Clients read an unknown value as unknown.
          * @enum {string}
          */
-        AdminStreamKind: "movie" | "episode" | "extra" | "audiobook" | "podcast_episode";
+        AdminStreamKind: "movie" | "episode" | "extra" | "audiobook" | "podcast_episode" | "live";
         ProgressEvent: {
             mediaFileId?: string;
             /** @description The playback session this event belongs to; the server records the position for the stream overview (W-6). */
@@ -10799,10 +11716,12 @@ export interface components {
         };
         /**
          * @description The kinds of entries of «Meine Medien» (contract 1.33.0, concept 21 P-11): a library, «Radio»,
-         *     «Sammlungen» and «User-Empfehlungen».
+         *     «Sammlungen» and «User-Empfehlungen»; since contract 1.46.0 «Live-TV» (`livetv`, concept 28,
+         *     listed only for a profile with the effective right «Live-TV»). Clients read an unknown value
+         *     as unknown and pass it over.
          * @enum {string}
          */
-        MyMediaKey: "library" | "radio" | "collections" | "picks";
+        MyMediaKey: "library" | "radio" | "livetv" | "collections" | "picks";
         /** @description The identity of an entry of «Meine Medien»: its key, `library:<libraryId>` for a library. */
         MyMediaId: string;
         /** @description One entry of «Meine Medien» in the administration (`getMyMedia`, contract 1.33.0). */
@@ -11265,6 +12184,7 @@ export interface components {
             counts: components["schemas"]["DashboardCounts"];
             /** @description The newest entries of the activity log, newest first; empty instead of absent. */
             activity: components["schemas"]["ActivityEntry"][];
+            live?: components["schemas"]["DashboardLive"];
         };
         /**
          * @description One entry of the activity log (concept 11, ADR 0019). The server sends no sentences: the client
@@ -11455,7 +12375,9 @@ export interface components {
             updatedAt: string;
         };
         /**
-         * @description Name of a job type, `<package>.<name>` (`scan.library`, `metadata.vote_backfill`, `jobs.prune`). No enum, so a new type breaks no client.
+         * @description Name of a job type, `<package>.<name>` (`scan.library`, `metadata.vote_backfill`, `jobs.prune`);
+         *     since contract 1.46.0 also with a further part (`livetv.sources.refresh`, `livetv.logo.fetch`).
+         *     No enum, so a new type breaks no client.
          * @example scan.library
          */
         JobTypeName: string;
@@ -11572,8 +12494,11 @@ export interface components {
         };
         JobTypeInfo: {
             type: components["schemas"]["JobTypeName"];
-            /** @enum {string} */
-            group: "library" | "metadata" | "delivery" | "system";
+            /**
+             * @description Since contract 1.46.0 also `livetv` («Live-TV», concept 28).
+             * @enum {string}
+             */
+            group: "library" | "metadata" | "delivery" | "system" | "livetv";
             /** @enum {string} */
             trigger: "schedule" | "event" | "manual";
             /** @enum {string} */
@@ -13153,6 +14078,11 @@ export interface components {
             wishState?: "allowed" | "not_allowed" | "mapping_missing";
             seerrUser?: components["schemas"]["AccountSeerrUser"];
             wishLimit?: components["schemas"]["AccountWishLimit"];
+            /**
+             * @description Since contract 1.46.0 (concept 28): the live switches of the account, the cap of all its
+             *     profiles. Administrators have «Live-TV» from the start, other accounts not.
+             */
+            live?: components["schemas"]["AccountLiveRights"];
         };
         /**
          * @description The role an account should have (`setAccountRole`). There is no field for the owner badge:
@@ -14181,6 +15111,863 @@ export interface components {
             relays: components["schemas"]["RadioRelay"][];
             load: components["schemas"]["RadioLoad"];
         };
+        /**
+         * @description Since contract 1.46.0 (concept 28 stage 1a): what the active profile may do in live TV (rule 12).
+         *     Exactly the switch «Live-TV» of account and profile; there are no rights per channel or per
+         *     group.
+         */
+        LiveRights: {
+            /** @description The right «Live-TV» is effective (account and profile allow it). */
+            tv: boolean;
+            /**
+             * @description Why `tv` is false.
+             * @enum {string}
+             */
+            reason?: "account_not_allowed" | "profile_not_allowed";
+        };
+        /** @description Since contract 1.46.0. The switch «Live-TV» of an account or an invitation, the cap of all its profiles. */
+        AccountLiveRights: {
+            tv: boolean;
+        };
+        /** @description Since contract 1.46.0. Only sent fields change. */
+        AccountLiveRightsUpdate: {
+            tv?: boolean;
+        };
+        /** @description Since contract 1.46.0 (LA-20). The live TV tile of the dashboard; absent while no source exists. */
+        DashboardLive: {
+            /** @description Running receivers. */
+            ingests: number;
+            viewers: number;
+            /** @description Channels in use that are disturbed now. */
+            disturbed: number;
+            containment?: components["schemas"]["LiveContainmentState"];
+        };
+        /**
+         * @description The fixed, translated category list of the channels (E-28-18 (a)).
+         * @enum {string}
+         */
+        LiveCategory: "general" | "news" | "sports" | "movies_series" | "documentary" | "kids" | "music" | "culture" | "regional" | "entertainment" | "other";
+        /**
+         * @description Health of the channel on the server: `disturbed` when a stream fails longer than the threshold.
+         *     A disturbed channel stays visible and may be tuned (LS-02).
+         * @enum {string}
+         */
+        LiveChannelState: "ok" | "disturbed" | "unknown";
+        /**
+         * @default number
+         * @enum {string}
+         */
+        LiveChannelSort: "number" | "name";
+        LiveImageRef: {
+            /** @description URL of `getLiveChannelLogo` (w256) with `v` = content hash; another size replaces `w256`. */
+            url: string;
+            /** @description The content hash; absent without a stored logo (the client shows the initials). */
+            hash?: string;
+        };
+        /** @description A channel as the apps show it (contract 1.46.0). Not an `ItemRef`; carries no address. */
+        LiveChannel: {
+            /** Format: int64 */
+            id: number;
+            number?: number;
+            name: string;
+            /** @description ISO 3166-1 alpha-2. */
+            country?: string;
+            /** @description ISO 639-1. */
+            language?: string;
+            categories?: components["schemas"]["LiveCategory"][];
+            state: components["schemas"]["LiveChannelState"];
+            /** @description The channel has no sound (a picture-only channel); the player does not wait for audio. */
+            noAudio?: boolean;
+            /** @description The channel has no picture (a sound-only channel). */
+            noVideo?: boolean;
+            /** @description A favourite of the active profile. */
+            favorite: boolean;
+            logo: components["schemas"]["LiveImageRef"];
+        };
+        LiveChannelPage: {
+            items: components["schemas"]["LiveChannel"][];
+            total: number;
+            offset: number;
+        };
+        LiveFacetCount: {
+            value: string;
+            count: number;
+        };
+        /** @description Counts per value under the other filters of the request; the counts of a facet ignore its own selection. */
+        LiveChannelFacets: {
+            country: components["schemas"]["LiveFacetCount"][];
+            language: components["schemas"]["LiveFacetCount"][];
+            category: components["schemas"]["LiveFacetCount"][];
+        };
+        /** @description The start page of live TV (LS-01) in stage 1a; rows hold at most 24 channels. */
+        LiveHome: {
+            recent: components["schemas"]["LiveChannel"][];
+            favorites: components["schemas"]["LiveChannel"][];
+        };
+        LiveFavoriteOrder: {
+            channelIds: number[];
+        };
+        /**
+         * @description Exactly one channel. There is no device field: the server takes the device from the sign-in
+         *     (RT-11).
+         */
+        LiveSessionRequest: {
+            /** Format: int64 */
+            channelId: number;
+            capabilities?: components["schemas"]["PlaybackCapabilities"];
+            output?: components["schemas"]["LiveOutputRequest"];
+        };
+        /** @description Exactly one channel. */
+        LiveTuneRequest: {
+            /** Format: int64 */
+            channelId: number;
+        };
+        /** @enum {string} */
+        LiveQuality: "auto" | "original" | "1080p" | "720p" | "480p" | "360p";
+        LiveOutputRequest: {
+            quality?: components["schemas"]["LiveQuality"];
+            /** @description Index into `LiveSession.tracks.audio`. */
+            audioTrack?: number;
+            /** @description Index into `LiveSession.tracks.subtitles`; -1 = off. */
+            subtitleTrack?: number;
+        };
+        /**
+         * @description The same list in `LiveSession` and `LiveHeartbeat`. `starting` with `startingReason` until the
+         *     first segment; `start_failed` with `startError` when a start deadline passed (the session stays
+         *     and may tune again); `reconnecting` only for a running playback whose source broke.
+         * @enum {string}
+         */
+        LiveSessionState: "starting" | "start_failed" | "live" | "reconnecting";
+        /**
+         * @description With state `starting` (04 5.3, three deadlines); `retrying` = one immediate attempt on a waiting
+         *     or disturbed stream.
+         * @enum {string}
+         */
+        LiveStartingReason: "connecting" | "waiting_picture" | "waiting_transcode" | "first_segment" | "retrying";
+        /** @description The start attempt ended; hold and reservation are released, the session may tune again (04 9). */
+        LiveStartError: {
+            /**
+             * @description `live_source_unreachable`: no first byte within deadline 1 (15 s) on every stream.
+             *     `live_source_no_picture`: no tables and keyframe within deadline 2. `live_start_timeout`: no
+             *     first segment within deadline 3 or 90 s in total. `live_source_rejected`: the source refuses a
+             *     further connection (04 5.3).
+             * @enum {string}
+             */
+            code: "live_source_unreachable" | "live_source_no_picture" | "live_start_timeout" | "live_source_rejected" | "transcode_busy" | "live_capacity";
+        };
+        LiveTrack: {
+            index: number;
+            /** @description ISO 639 code from the stream, when it names one. */
+            language?: string;
+            /** @description ffprobe name of the codec (`aac`, `mp2`, `ac3`, `dvb_subtitle`). */
+            codec?: string;
+            channels?: number;
+            /** @description Name of the track in the stream, when it names one. */
+            label?: string;
+        };
+        /** @description How the server delivers the channel to this device (04 7.1, T-12, T-14). */
+        LiveDecision: {
+            /** @enum {string} */
+            path: "original" | "audio_transcode" | "video_transcode";
+            /** @description Stable reason code like the reasons of the playback decision. */
+            reason?: string;
+            hardware?: boolean;
+            /** @description The quality cap from the profile limits («Höchstens 720p»). */
+            cappedTo?: string;
+            /**
+             * @description Since contract 1.46.0 (additive, before its release). The channel plays on the original path without its
+             *     sound: the picture plays on this device, the sound needs a transcode (`reason` `audio_codec`, for example
+             *     AC-3 in the browser), and the server runs no live ffmpeg without containment (E-28-04 (b)). The client
+             *     shows «Ton dieses Senders braucht Umwandlung, Eindämmung nicht verfügbar». Absent when the sound plays.
+             *     A channel whose picture needs a transcode stays unplayable (`reason` `containment_unavailable`).
+             * @enum {string}
+             */
+            audioOmitted?: "containment_unavailable";
+        };
+        LiveSessionTracks: {
+            audio: components["schemas"]["LiveTrack"][];
+            /**
+             * @description Subtitle tracks the device can choose: in stage 1a DVB subtitles in the apps where Media3 reads
+             *     them; none in the browser, teletext in no client (E-28-56 (a)).
+             */
+            subtitles: components["schemas"]["LiveTrack"][];
+            qualities: components["schemas"]["LiveQuality"][];
+        };
+        /** @description A live session (T-9, contract 1.46.0). */
+        LiveSession: {
+            id: string;
+            /** @enum {string} */
+            kind: "live";
+            /** @description Tune number; part of the playlist path and of the token. */
+            tune: number;
+            /** @description The master playlist (`getLivePlayMaster`) with the live token `lt`. */
+            playlistUrl: string;
+            /** @description Seconds from the start of the playlist where the client starts. */
+            startPosition?: number;
+            /** @enum {integer} */
+            heartbeatSeconds: 10;
+            state: components["schemas"]["LiveSessionState"];
+            startingReason?: components["schemas"]["LiveStartingReason"];
+            startError?: components["schemas"]["LiveStartError"];
+            channel?: components["schemas"]["LiveChannel"];
+            decision: components["schemas"]["LiveDecision"];
+            tracks: components["schemas"]["LiveSessionTracks"];
+        };
+        LiveHeartbeatRequest: {
+            /**
+             * @description A reported pause, for display and for throttling a transcode only; the watch time counts every
+             *     delivered, distinct segment regardless of it. Without a session buffer a reported pause ends
+             *     the session after 60 s. Absent = playing.
+             */
+            playing?: boolean;
+            /**
+             * Format: int64
+             * @description Program date-time of the playback position, Unix ms.
+             */
+            positionDateTime?: number;
+        };
+        LiveHeartbeat: {
+            state: components["schemas"]["LiveSessionState"];
+            startingReason?: components["schemas"]["LiveStartingReason"];
+            startError?: components["schemas"]["LiveStartError"];
+            /** @description Seconds until the session ends without a further heartbeat (60). */
+            expiresInSeconds: number;
+            /**
+             * Format: int64
+             * @description Program date-time of the newest segment, Unix ms.
+             */
+            liveEdge?: number;
+            notices?: ("transcode_too_slow" | "retry_in" | "audio_needs_transcode")[];
+            /** @description With state `reconnecting` («Nächster Versuch in 20 s»). */
+            retryInSeconds?: number;
+            /** @description For a profile with a daily limit. */
+            remainingWatchMinutes?: number;
+            /**
+             * @description A new token after 11 hours (12 hours per tune), only while channel and source are active
+             *     (T-29); the client swaps it.
+             */
+            playlistUrl?: string;
+        };
+        /**
+         * @description Whether the containment of live ffmpeg is in force (RT-01, T-27). `unavailable`: no live
+         *     transcode, only the original; channels that need a transcode cannot be played (E-28-04 (b)).
+         */
+        LiveContainmentState: {
+            /** @enum {string} */
+            state: "available" | "unavailable";
+            /** @description Stable code why it is unavailable (`landlock_missing`, `seccomp_missing`). */
+            reason?: string;
+            /** @enum {string} */
+            consequence?: "original_only";
+        };
+        /** @description The overview of LA-01 (contract 1.46.0). */
+        LiveOverview: {
+            counts: {
+                sources: number;
+                channels: number;
+                activeChannels: number;
+                ingests: number;
+                viewers: number;
+                transcodes?: number;
+                disturbed: number;
+            };
+            /** @description «Braucht Aufmerksamkeit», newest first. */
+            attention: components["schemas"]["LiveAttention"][];
+            resources?: components["schemas"]["LiveResources"];
+            setup: {
+                hasSource: boolean;
+                hasChannels: boolean;
+                /** @description Accounts with the switch «Live-TV» on. */
+                accountsEnabled: number;
+            };
+            containment: components["schemas"]["LiveContainmentState"];
+        };
+        /** @description One entry of «Braucht Aufmerksamkeit». The client builds the sentence from `kind` and the fields. */
+        LiveAttention: {
+            /**
+             * @description Kind of the entry. No enum, so a new kind breaks no client. Known kinds: `channel_disturbed`,
+             *     `source_import_failed`, `source_access_check`, `source_host_mismatch`.
+             */
+            kind: string;
+            /** Format: int64 */
+            channelId?: number;
+            channelName?: string;
+            /** Format: int64 */
+            sourceId?: number;
+            sourceName?: string;
+            /** @description Stable code of the error, translated by the client. */
+            code?: string;
+            /** Format: int64 */
+            since: number;
+        };
+        /**
+         * @description Why a receiver runs (T-17). In stage 1a only viewers hold a receiver.
+         * @enum {string}
+         */
+        LiveHoldReason: "viewer";
+        /**
+         * @description «grace» = the last viewer left, the receiver runs on for the grace time.
+         * @enum {string}
+         */
+        LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace";
+        /** @description Stored parameters of a stream (LA-06 «Technik»). */
+        LiveStreamParams: {
+            video?: components["schemas"]["LiveVideoParams"];
+            audio?: components["schemas"]["LiveAudioParams"][];
+            subtitles?: string[];
+            bitrateKbps?: number;
+            /** @description Duration of the source segments of an HLS stream. */
+            segmentSeconds?: number;
+        };
+        /** @description A viewer of a receiver (W-6 rule). */
+        LiveIngestViewer: {
+            accountEmail: string;
+            profileName: string;
+            deviceName?: string;
+            /** @enum {string} */
+            mode: "original" | "audio_transcode" | "video_transcode";
+            /**
+             * @description Since contract 1.46.0 (additive). As `LiveDecision.audioOmitted`; absent when the sound plays.
+             * @enum {string}
+             */
+            audioOmitted?: "containment_unavailable";
+        };
+        LiveIngest: {
+            /** Format: int64 */
+            channelId: number;
+            channelName?: string;
+            number?: number;
+            source?: components["schemas"]["LiveIngestSource"];
+            state: components["schemas"]["LiveIngestState"];
+            attempt?: components["schemas"]["LiveIngestAttempt"];
+            reasons: components["schemas"]["LiveHoldReason"][];
+            /** Format: int64 */
+            since: number;
+            viewers: number;
+            params?: components["schemas"]["LiveStreamParams"];
+            transcodes?: components["schemas"]["LiveIngestTranscodes"];
+            /** Format: int64 */
+            ringBytes?: number;
+            /** @description Stable code of the last error, translated by the client. */
+            error?: string;
+            viewersDetail?: components["schemas"]["LiveIngestViewer"][];
+        };
+        /**
+         * @description Runtime state of a source from memory, not a setting and not stored; empty after a restart
+         *     (E-28-69 (a), 04 5.3).
+         */
+        LiveSourceRuntime: {
+            precautionResting?: components["schemas"]["LivePrecautionResting"];
+            singleStream?: components["schemas"]["LiveSingleStream"];
+        };
+        LiveDiagnostics: {
+            /** @description Channels disturbed right now. */
+            now: components["schemas"]["LiveDisturbance"][];
+            sources: components["schemas"]["LiveSourceDiagnosis"][];
+            days7: {
+                outages: number;
+                reconnects: number;
+                /** @description Outages per hour, 7 rows (oldest day first) of 24 hours. */
+                heat: number[][];
+            };
+            perChannel: components["schemas"]["LiveChannelDiagnosis"][];
+        };
+        LiveEvent: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            at: number;
+            /**
+             * @description Kind of the event. No enum, so a new kind breaks no client. Known kinds: `ingest_started`,
+             *     `ingest_ended`, `reconnect`, `disturbed`, `recovered`, `precaution_resting`, `single_stream`,
+             *     `access_check`, `import_done`, `import_failed`.
+             */
+            kind: string;
+            /** Format: int64 */
+            channelId?: number;
+            channelName?: string;
+            /** Format: int64 */
+            sourceId?: number;
+            sourceName?: string;
+            /** @description Stable code, translated by the client. */
+            code?: string;
+            /** @description The host of an address involved; never a path, a user or a password. */
+            host?: string;
+        };
+        LiveEventPage: {
+            items: components["schemas"]["LiveEvent"][];
+            total: number;
+            offset: number;
+        };
+        /**
+         * @description Exactly the kinds of LTV-003: an M3U or M3U8 list by address (`m3u_url`) or as uploaded file
+         *     (`m3u_file`), Xtream live (`xtream`) and one stream address (`single`). No tuner, SAT>IP, DVB,
+         *     HDHomeRun or TVHeadend.
+         * @enum {string}
+         */
+        LiveSourceKind: "m3u_url" | "m3u_file" | "xtream" | "single";
+        /** @enum {string} */
+        LiveImportState: "never" | "running" | "ok" | "unchanged" | "failed";
+        /**
+         * @description «Zugang prüfen» (`check`) is a quarantine with a next attempt (04 5.3).
+         * @enum {string}
+         */
+        LiveAccessState: "ok" | "check";
+        /**
+         * @description A source without its secrets (T-28): no address, user, password, header value or user agent;
+         *     `site` is scheme, host and port only. There is no connection limit, subscription, expiry or
+         *     consumption per source.
+         */
+        LiveSource: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["LiveSourceKind"];
+            name: string;
+            enabled: boolean;
+            /** @description Scheme, host and port only; absent for an uploaded file. */
+            site?: string;
+            hasCredentials: boolean;
+            /** @description Names only; values are never returned. */
+            headerNames: string[];
+            /** @description The value is encrypted and never returned. */
+            hasCustomUserAgent?: boolean;
+            /** @description The origins (scheme, host, port) the secrets of the source may go to. */
+            origins: string[];
+            /** @description New channels of an import start enabled. */
+            newChannelsEnabled: boolean;
+            takeGroups: boolean;
+            takeNumbers: boolean;
+            importState: components["schemas"]["LiveImportState"];
+            /** @description Stable code, translated by the client. */
+            importError?: string;
+            /** Format: int64 */
+            lastImportAt?: number;
+            progress?: components["schemas"]["LiveProgress"];
+            accessState: components["schemas"]["LiveAccessState"];
+            /** Format: int64 */
+            accessRetryAt?: number;
+            /** @description The list points to hosts outside the origins; their secrets are not sent there. */
+            hostMismatch?: boolean;
+            running?: components["schemas"]["LiveRunning"];
+            runtime?: components["schemas"]["LiveSourceRuntime"];
+            /** @description `orphans` = channels without another source (the question of LA-02, S-6). */
+            counts: {
+                channels: number;
+                active: number;
+                missing: number;
+                groups: number;
+                orphans: number;
+                orphanFavorites: number;
+            };
+        };
+        LiveSourceHeaderWrite: {
+            name: string;
+            /** @description Absent keeps the stored value of this header. */
+            value?: string;
+        };
+        /**
+         * @description Create and update of a source. Secret fields are write-only: absent = unchanged, an empty string =
+         *     remove. An address with `user:password@` is split into the credential fields and stored without
+         *     them. `headers` replaces the whole list. On create `kind` and `name` are required.
+         */
+        LiveSourceWrite: {
+            kind?: components["schemas"]["LiveSourceKind"];
+            name?: string;
+            url?: string;
+            username?: string;
+            password?: string;
+            headers?: components["schemas"]["LiveSourceHeaderWrite"][];
+            userAgent?: string;
+            /** @description For `m3u_file`, from `uploadLiveFile`. */
+            uploadId?: string;
+            /**
+             * Format: int64
+             * @description Apply this preview run (outcome `preview`) instead of fetching again (S-3).
+             */
+            previewImportId?: number;
+            /** @description Entries (`LiveImportItem.seq`) of the preview that are not taken over. */
+            excludeEntries?: number[];
+            /** @description For `single` (LA-03 step 4): a new channel, or a further stream of an existing one. */
+            single?: {
+                newChannel?: {
+                    name: string;
+                    number?: number;
+                };
+                /** Format: int64 */
+                addToChannelId?: number;
+            };
+            /** @description The origins (`https://host:port`) the secrets may go to, besides the one of the address. */
+            origins?: string[];
+            newChannelsEnabled?: boolean;
+            takeGroups?: boolean;
+            takeNumbers?: boolean;
+            enabled?: boolean;
+        };
+        /** @description A new source (fields of `LiveSourceWrite`) or an existing one (`sourceId`; given fields override). */
+        LiveSourceTestRequest: components["schemas"]["LiveSourceWrite"] & {
+            /** Format: int64 */
+            sourceId?: number;
+        };
+        LiveSourceTest: {
+            /** @enum {string} */
+            result: "playlist" | "single_stream" | "xtream_ok" | "error";
+            /**
+             * @description `unsupported_scheme` («Protokoll nicht unterstützt») for every scheme but http and https; no connection is made.
+             *     Since contract 1.46.0 also (additive, before its release): `redirect_downgrade` (a redirect from https to
+             *     http, refused), `too_many_redirects` (more than 5), `access_missing` (an existing source whose stored
+             *     credentials are gone, for example after a backup without secrets; enter them again). A failed certificate
+             *     check is `unreachable`.
+             * @enum {string}
+             */
+            error?: "auth_rejected" | "unreachable" | "timeout" | "not_a_playlist" | "too_large" | "drm" | "local_not_allowed" | "hls_manifest_not_list" | "unsupported_scheme" | "redirect_downgrade" | "too_many_redirects" | "access_missing";
+            errorLine?: number;
+            playlist?: components["schemas"]["LivePlaylistSummary"];
+            xtream?: components["schemas"]["LiveXtreamSummary"];
+            stream?: components["schemas"]["LiveStreamTest"];
+            /**
+             * Format: int64
+             * @description A run with outcome `preview`, kept 1 hour; read with `getLiveSourceImport`.
+             */
+            previewImportId?: number;
+        };
+        LiveImport: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            trigger: "manual" | "create" | "upload" | "test";
+            /** @enum {string} */
+            outcome: "running" | "ok" | "unchanged" | "failed" | "preview";
+            /** Format: int64 */
+            startedAt: number;
+            /** Format: int64 */
+            finishedAt?: number;
+            counts: {
+                new?: number;
+                changed?: number;
+                missing?: number;
+                duplicates?: number;
+                faulty?: number;
+                unchanged?: number;
+                blockedLocal?: number;
+                drm?: number;
+            };
+            error?: string;
+            errorLine?: number;
+        };
+        /** @enum {string} */
+        LiveImportItemKind: "new" | "changed" | "missing" | "duplicate" | "faulty";
+        LiveImportItem: {
+            seq: number;
+            kind: components["schemas"]["LiveImportItemKind"];
+            /** Format: int64 */
+            channelId?: number;
+            entryName?: string;
+            line?: number;
+            changes?: ("name_changed" | "url_changed" | "logo_changed" | "group_changed" | "number_changed" | "identity_conflict")[];
+            /** @description Preview only. */
+            excluded?: boolean;
+            /** @description What the import kept because the administration set it (locks). */
+            kept?: ("own_name" | "own_logo" | "own_number")[];
+            favorites?: number;
+            /** Format: int64 */
+            duplicateOf?: number;
+            /** @description Stable code of a faulty entry, translated by the client. */
+            reason?: string;
+        };
+        LiveImportItemPage: {
+            items: components["schemas"]["LiveImportItem"][];
+            total: number;
+            offset: number;
+        };
+        LiveUpload: {
+            uploadId: string;
+            /** Format: int64 */
+            bytes: number;
+            sha256: string;
+        };
+        LiveJobAccepted: {
+            /** Format: int64 */
+            jobId: number;
+        };
+        /** @enum {string} */
+        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new";
+        /** @description One row of `listAdminLiveChannels`, only the columns of LA-05 (RD-28). */
+        AdminLiveChannelRow: {
+            /** Format: int64 */
+            id: number;
+            number?: number;
+            name: string;
+            sourceName?: string;
+            logo?: components["schemas"]["LiveImageRef"];
+            /** @description The groups of the list the channel's streams name. */
+            groupNames?: string[];
+            country?: string;
+            language?: string;
+            categories?: components["schemas"]["LiveCategory"][];
+            streamCount: number;
+            activeSourceName?: string;
+            enabled: boolean;
+            status: components["schemas"]["AdminLiveChannelStatus"];
+            /** Format: int64 */
+            statusSince?: number;
+        };
+        AdminLiveChannelPage: {
+            items: components["schemas"]["AdminLiveChannelRow"][];
+            total: number;
+            offset: number;
+            counts: {
+                active: number;
+                total: number;
+                byStatus: {
+                    [key: string]: number;
+                };
+            };
+        };
+        /** @description A stream of a channel without its address (T-28). */
+        AdminLiveStream: {
+            /** Format: int64 */
+            id: number;
+            rank: number;
+            /** Format: int64 */
+            sourceId: number;
+            sourceName: string;
+            nameInSource?: string;
+            /** @description Scheme, host and port only. */
+            site?: string;
+            /** @enum {string} */
+            scheme?: "http" | "https";
+            /** @enum {string} */
+            format?: "ts" | "hls";
+            /** @enum {string} */
+            state: "unknown" | "ok" | "failing" | "drm" | "encrypted" | "local_not_allowed" | "unsupported";
+            /** Format: int64 */
+            stateSince?: number;
+            lastError?: string;
+            /** Format: int64 */
+            missingSince?: number;
+        };
+        /** @enum {string} */
+        AdminLiveChannelLock: "name" | "logo" | "number" | "country" | "language" | "categories" | "streams";
+        AdminLiveChannel: components["schemas"]["LiveChannel"] & {
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description «deaktiviert seit»; playback on it ends at the latest 12 h later (T-29).
+             */
+            disabledAt?: number;
+            running?: components["schemas"]["LiveRunning"];
+            /** @description «nur mit Umwandlung abspielbar», «lange Bildgruppen» (04 10.8). */
+            playability?: ("transcode_only" | "long_gop")[];
+            status: components["schemas"]["AdminLiveChannelStatus"];
+            /** Format: int64 */
+            missingSince?: number;
+            /** Format: int64 */
+            disturbedSince?: number;
+            /** @description Name of the rank-1 stream in its source. */
+            sourceName?: string;
+            groupNames?: string[];
+            locks: components["schemas"]["AdminLiveChannelLock"][];
+            streams: components["schemas"]["AdminLiveStream"][];
+            technical?: components["schemas"]["LiveStreamParams"];
+            availability?: components["schemas"]["LiveAvailability"];
+            usage?: components["schemas"]["LiveChannelUsage"];
+        };
+        /**
+         * @description Partial update; only sent fields change, and a set field locks itself against the import.
+         *     `number` 0 removes the number, an empty `country` or `language` removes the value.
+         */
+        LiveChannelUpdate: {
+            name?: string;
+            /** @description Back to the name of the source (lifts the lock). */
+            resetName?: boolean;
+            number?: number;
+            country?: string;
+            language?: string;
+            categories?: components["schemas"]["LiveCategory"][];
+            enabled?: boolean;
+            noAudio?: boolean;
+            noVideo?: boolean;
+            logo?: {
+                /** @enum {string} */
+                mode: "source" | "url";
+                /** @description With `mode` url; only the server fetches it, through the network guard. */
+                url?: string;
+            };
+        };
+        LiveEndNowResult: {
+            viewersEnded: number;
+        };
+        LiveStreamOrder: {
+            streamIds: number[];
+        };
+        /** @description The result of one check of a stream; carries no address. */
+        LiveStreamTest: {
+            reachable: boolean;
+            responseMs?: number;
+            firstFrameMs?: number;
+            params?: components["schemas"]["LiveStreamParams"];
+            noAudio?: boolean;
+            /** @description Stable code of the failure, translated by the client. */
+            code?: string;
+        };
+        /** @description The settings of stage 1a (contract 1.46.0); sections of later stages come with them. */
+        LiveConfig: {
+            reception: {
+                /** @description How long a receiver runs on after its last viewer left on his own. */
+                graceSeconds: number;
+                maxIngests: number;
+                /** @description Memory of the start buffers together; 0 = automatic (an eighth of the memory, at most 512 MB). */
+                ringBudgetMb: number;
+                readonly effectiveRingBudgetMb: number;
+                maxSessions: number;
+                /** @description Share of the transcode budget live TV may take. */
+                transcodeSharePct: number;
+            };
+            monitoring: {
+                /** @enum {integer} */
+                alertAfterMinutes: 5 | 10 | 15 | 30 | 60;
+                /** @description Report only disturbed channels that somebody watches. */
+                alertUsedOnly: boolean;
+            };
+        };
+        /** @description Any subset of `LiveConfig`; `ringBudgetMb` 0 = automatic, otherwise 64 to 8192. */
+        LiveConfigUpdate: {
+            reception?: {
+                graceSeconds?: number;
+                maxIngests?: number;
+                ringBudgetMb?: number;
+                maxSessions?: number;
+                transcodeSharePct?: number;
+            };
+            monitoring?: {
+                /** @enum {integer} */
+                alertAfterMinutes?: 5 | 10 | 15 | 30 | 60;
+                alertUsedOnly?: boolean;
+            };
+        };
+        LiveDisturbance: {
+            /** Format: int64 */
+            channelId: number;
+            name: string;
+            /** @enum {string} */
+            kind: "unreachable" | "no_audio" | "reconnecting";
+            /** Format: int64 */
+            since: number;
+            /** Format: int64 */
+            nextAttempt?: number;
+        };
+        LiveSourceDiagnosis: {
+            /** Format: int64 */
+            sourceId: number;
+            name: string;
+            accessState: components["schemas"]["LiveAccessState"];
+            /** Format: int64 */
+            accessRetryAt?: number;
+            runtime?: components["schemas"]["LiveSourceRuntime"];
+        };
+        LiveChannelDiagnosis: {
+            /** Format: int64 */
+            channelId: number;
+            name: string;
+            outages7d: number;
+            reconnects7d: number;
+            lastError?: string;
+        };
+        LiveVideoParams: {
+            codec?: string;
+            width?: number;
+            height?: number;
+            fps?: number;
+            interlaced?: boolean;
+        };
+        LiveAudioParams: {
+            codec?: string;
+            channels?: number;
+            language?: string;
+        };
+        LiveIngestSource: {
+            sourceName?: string;
+            rank?: number;
+            /** @description Scheme, host and port only (T-28). */
+            site?: string;
+        };
+        LiveIngestAttempt: {
+            n: number;
+            of: number;
+        };
+        LiveIngestTranscodes: {
+            direct?: number;
+            transcoded?: number;
+            hardware?: string;
+        };
+        /** @description While an import runs (job progress). */
+        LiveProgress: {
+            done: number;
+            total: number;
+        };
+        /**
+         * @description What runs on a source or a channel, numbers only: the number for the confirmation before removing
+         *     or changing a source (all its receivers end within 5 s) or before «sofort beenden» (T-29).
+         */
+        LiveRunning: {
+            viewers: number;
+        };
+        /** @description «Vorsorglicher Empfang ruht»; 30 min, on repetition 6 h, then 24 h. */
+        LivePrecautionResting: {
+            /** Format: int64 */
+            since?: number;
+            /** Format: int64 */
+            until?: number;
+            /**
+             * @description A = rejection, B = displacement.
+             * @enum {string}
+             */
+            pattern?: "rejection" | "displacement";
+        };
+        /** @description «Ein-Strom-Betrieb» after pattern B; the server opens no second connection to this source. */
+        LiveSingleStream: {
+            /** Format: int64 */
+            since?: number;
+            /** Format: int64 */
+            until?: number;
+        };
+        LivePlaylistSummary: {
+            entries?: number;
+            groups?: number;
+            withLogo?: number;
+        };
+        LiveXtreamSummary: {
+            liveChannels?: number;
+            categories?: number;
+        };
+        /** @description Values the server cannot read are absent (E-28-19 (A)). */
+        LiveResources: {
+            cpuPct?: number;
+            gpuPct?: number;
+            /** Format: int64 */
+            ramBytes?: number;
+            /** Format: int64 */
+            ringBytes?: number;
+        };
+        LiveAvailability: {
+            outages7d?: number;
+            reconnects7d?: number;
+        };
+        /** @description Numbers only, no profiles; also the numbers of the delete question (S-5). */
+        LiveChannelUsage: {
+            favorites: number;
+        };
+        /**
+         * @description Since contract 1.46.0, `AdminStream.kind` live only: the channel. A live session has no title:
+         *     `itemId` and `mediaFileId` carry the live session id, `itemTitle` the channel name, `source` is
+         *     `feed`.
+         */
+        AdminStreamLiveChannel: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            number?: number;
+        };
     };
     responses: {
         /**
@@ -14358,6 +16145,93 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description Not found (`not_found`), with the same body in every case: no effective right «Live-TV» of the
+         *     active profile, an invisible or unknown channel, an unknown object or one of another profile
+         *     (concept 28 08 3.1; never 403 for what is invisible).
+         */
+        LiveNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A field or a parameter is invalid (`validation_failed` with `errors`). */
+        LiveValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Too many requests of this kind (`live_too_fast`); `Retry-After` names the pause in seconds. */
+        LiveTooFast: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The own live session ended (`live_session_gone`: restart, revocation, expiry, channel or source
+         *     gone, 15 minutes without a segment request); the client opens a new one. A session of another
+         *     profile or an unknown one is 404.
+         */
+        LiveSessionGone: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The state does not allow it. `live_conflict` with `reason` (`confirm_running`: the confirmation is
+         *     missing or the number of running viewers changed, extensions `viewers`; `active`: the channel is
+         *     enabled; `changed`: the number of viewers changed; `has_source`: the channel still has a source;
+         *     `session_kind`: the session cannot be tuned), `live_superseded` (a newer tune of the same session
+         *     overtook this waiting answer) or `live_import_running` (an import of the source runs).
+         */
+        LiveConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The server cannot take it now: `live_capacity` (a cap of receivers, sessions or the byte budget
+         *     is reached, extensions `limit`) or `transcode_busy` (the transcode budget stays exhausted for
+         *     10 seconds); `Retry-After` names the pause in seconds.
+         */
+        LiveUnavailable: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Live token missing, forged, of another session or tune, expired or revoked, the session ended,
+         *     or the segment is outside the ring (`not_found`, deliberately not 401). The client never reads
+         *     it as «session gone»: it sends a heartbeat, and only its 410 means «open a new session».
+         */
+        LivePlayNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description Film (`movie`) or series (`show`) of TMDB. */
@@ -14436,6 +16310,35 @@ export interface components {
         RadioTitles: boolean;
         /** @description true = only the favourites of the active profile. */
         RadioFavorites: boolean;
+        /** @description Channel id (`LiveChannel.id`), stable across imports. */
+        LiveChannelID: number;
+        /** @description Source id (`LiveSource.id`). */
+        LiveSourceID: number;
+        /** @description Import run id (`LiveImport.id`). */
+        LiveImportID: number;
+        /** @description Live session id (ULID) from `LiveSession.id`. */
+        LiveSessionID: string;
+        /** @description Tune number from `LiveSession.tune`; part of the token. */
+        LiveTune: number;
+        /** @description Live token from `LiveSession.playlistUrl`. Redacted in all logs. */
+        LiveToken: string;
+        /** @description Square edge in pixels. */
+        LiveImageSize: "w96" | "w256" | "w512";
+        /**
+         * @description The number of running viewers the confirmation named (`LiveSource.running.viewers`,
+         *     `AdminLiveChannel.running.viewers`).
+         */
+        LiveConfirm: number;
+        /** @description Search in the folded name and the number. */
+        LiveQ: string;
+        /** @description ISO 3166-1 alpha-2; several values combine with OR. */
+        LiveCountry: string[];
+        /** @description ISO 639-1; several values combine with OR. */
+        LiveLanguage: string[];
+        /** @description Several values combine with OR. */
+        LiveCategoryFilter: components["schemas"]["LiveCategory"][];
+        /** @description true = only the favourites of the active profile. */
+        LiveFavorites: boolean;
     };
     requestBodies: never;
     headers: never;
@@ -27068,6 +28971,1336 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getLiveHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The start page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveHome"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveChannels: {
+        parameters: {
+            query?: {
+                /** @description Search in the folded name and the number. */
+                q?: components["parameters"]["LiveQ"];
+                /** @description ISO 3166-1 alpha-2; several values combine with OR. */
+                country?: components["parameters"]["LiveCountry"];
+                /** @description ISO 639-1; several values combine with OR. */
+                language?: components["parameters"]["LiveLanguage"];
+                /** @description Several values combine with OR. */
+                category?: components["parameters"]["LiveCategoryFilter"];
+                /** @description true = only the favourites of the active profile. */
+                favorites?: components["parameters"]["LiveFavorites"];
+                /** @description Only these channels (at most 200); unknown and invisible ids are left out. */
+                ids?: number[];
+                sort?: components["schemas"]["LiveChannelSort"];
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+            429: components["responses"]["LiveTooFast"];
+        };
+    };
+    getLiveChannelFacets: {
+        parameters: {
+            query?: {
+                /** @description Search in the folded name and the number. */
+                q?: components["parameters"]["LiveQ"];
+                /** @description ISO 3166-1 alpha-2; several values combine with OR. */
+                country?: components["parameters"]["LiveCountry"];
+                /** @description ISO 639-1; several values combine with OR. */
+                language?: components["parameters"]["LiveLanguage"];
+                /** @description Several values combine with OR. */
+                category?: components["parameters"]["LiveCategoryFilter"];
+                /** @description true = only the favourites of the active profile. */
+                favorites?: components["parameters"]["LiveFavorites"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelFacets"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannel"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveFavorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The favourites, first first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannel"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    setLiveFavoriteOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveFavoriteOrder"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    addLiveFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    removeLiveFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveRecentChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannel"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    clearLiveRecentChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveChannelLogo: {
+        parameters: {
+            query?: {
+                /** @description Content hash for cache busting; ignored by the server. */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`). */
+                id: number;
+                /** @description Square edge in pixels. */
+                size: components["parameters"]["LiveImageSize"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    createLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The live session. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSession"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveNotFound"];
+            /**
+             * @description The profile or the account already runs as many streams as it may (`stream_limit_reached`,
+             *     extensions `maxStreams`, `activeStreams`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+            429: components["responses"]["LiveTooFast"];
+            503: components["responses"]["LiveUnavailable"];
+        };
+    };
+    tuneLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveTuneRequest"];
+            };
+        };
+        responses: {
+            /** @description The live session with the new tune. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSession"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            410: components["responses"]["LiveSessionGone"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+            429: components["responses"]["LiveTooFast"];
+            503: components["responses"]["LiveUnavailable"];
+        };
+    };
+    heartbeatLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveHeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description The session is open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveHeartbeat"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`); the session ended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveNotFound"];
+            410: components["responses"]["LiveSessionGone"];
+            426: components["responses"]["AppTooOld"];
+            429: components["responses"]["LiveTooFast"];
+        };
+    };
+    setLiveSessionOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveOutputRequest"];
+            };
+        };
+        responses: {
+            /** @description The live session with the new output. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSession"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            410: components["responses"]["LiveSessionGone"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+            429: components["responses"]["LiveTooFast"];
+            503: components["responses"]["LiveUnavailable"];
+        };
+    };
+    endLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLivePlayMaster: {
+        parameters: {
+            query: {
+                /** @description Live token from `LiveSession.playlistUrl`. Redacted in all logs. */
+                lt: components["parameters"]["LiveToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+                /** @description Tune number from `LiveSession.tune`; part of the token. */
+                tune: components["parameters"]["LiveTune"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Master playlist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            404: components["responses"]["LivePlayNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLivePlayMedia: {
+        parameters: {
+            query: {
+                /** @description Live token from `LiveSession.playlistUrl`. Redacted in all logs. */
+                lt: components["parameters"]["LiveToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+                /** @description Tune number from `LiveSession.tune`; part of the token. */
+                tune: components["parameters"]["LiveTune"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media playlist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            404: components["responses"]["LivePlayNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLivePlaySegment: {
+        parameters: {
+            query: {
+                /** @description Live token from `LiveSession.playlistUrl`. Redacted in all logs. */
+                lt: components["parameters"]["LiveToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+                /** @description Tune number from `LiveSession.tune`; part of the token. */
+                tune: components["parameters"]["LiveTune"];
+                /** @description Output generation, from 0. */
+                gen: number;
+                /** @description Segment number. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                };
+            };
+            /** @description A byte range of the segment. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                };
+            };
+            404: components["responses"]["LivePlayNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveOverview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    listLiveIngests: {
+        parameters: {
+            query?: {
+                reason?: components["schemas"]["LiveHoldReason"][];
+                state?: components["schemas"]["LiveIngestState"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receivers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveIngest"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    reconnectLiveIngest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reconnecting. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    stopLiveIngest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    getLiveDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The diagnosis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveDiagnostics"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    listLiveEvents: {
+        parameters: {
+            query?: {
+                channelId?: number;
+                sourceId?: number;
+                kind?: string[];
+                /** @description Unix milliseconds, inclusive. */
+                from?: number;
+                /** @description Unix milliseconds, exclusive. */
+                to?: number;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEventPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    listLiveSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    createLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSourceWrite"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    testLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSourceTestRequest"];
+            };
+        };
+        responses: {
+            /** @description The result of the test. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSourceTest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            429: components["responses"]["LiveTooFast"];
+        };
+    };
+    getLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    deleteLiveSource: {
+        parameters: {
+            query?: {
+                orphans?: "keep" | "delete";
+                /**
+                 * @description The number of running viewers the confirmation named (`LiveSource.running.viewers`,
+                 *     `AdminLiveChannel.running.viewers`).
+                 */
+                confirm?: components["parameters"]["LiveConfirm"];
+            };
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+        };
+    };
+    updateLiveSource: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The number of running viewers the confirmation named (`LiveSource.running.viewers`,
+                 *     `AdminLiveChannel.running.viewers`).
+                 */
+                confirm?: components["parameters"]["LiveConfirm"];
+            };
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSourceWrite"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    refreshLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveJobAccepted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            429: components["responses"]["LiveTooFast"];
+        };
+    };
+    listLiveSourceImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveImport"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    getLiveSourceImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import run id (`LiveImport.id`). */
+                importId: components["parameters"]["LiveImportID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveImport"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    listLiveSourceImportItems: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["LiveImportItemKind"][];
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Import run id (`LiveImport.id`). */
+                importId: components["parameters"]["LiveImportID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveImportItemPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    uploadLiveFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "m3u";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The stored upload. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveUpload"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            /** @description The file is larger than 200 MiB (`body_too_large`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveValidationFailed"];
+            429: components["responses"]["LiveTooFast"];
+        };
+    };
+    listAdminLiveChannels: {
+        parameters: {
+            query?: {
+                /** @description Search in the folded name and the number. */
+                q?: components["parameters"]["LiveQ"];
+                status?: components["schemas"]["AdminLiveChannelStatus"][];
+                source?: number[];
+                group?: string;
+                /** @description ISO 3166-1 alpha-2; several values combine with OR. */
+                country?: components["parameters"]["LiveCountry"];
+                /** @description ISO 639-1; several values combine with OR. */
+                language?: components["parameters"]["LiveLanguage"];
+                /** @description Several values combine with OR. */
+                category?: components["parameters"]["LiveCategoryFilter"];
+                sort?: "number" | "name" | "status";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLiveChannelPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    getAdminLiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLiveChannel"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    deleteLiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+        };
+    };
+    updateLiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLiveChannel"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    endLiveChannelNow: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The number of running viewers the confirmation named (`LiveSource.running.viewers`,
+                 *     `AdminLiveChannel.running.viewers`).
+                 */
+                confirm?: components["parameters"]["LiveConfirm"];
+            };
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEndNowResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+        };
+    };
+    setLiveChannelStreams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveStreamOrder"];
+            };
+        };
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLiveChannel"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    testLiveChannelStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                streamId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result of the check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStreamTest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            429: components["responses"]["LiveTooFast"];
+        };
+    };
+    getLiveConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveConfig"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    updateLiveConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveConfig"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            422: components["responses"]["LiveValidationFailed"];
         };
     };
 }

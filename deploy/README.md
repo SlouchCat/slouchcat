@@ -217,6 +217,7 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_TELEGRAM_BASE_URL` | leer | Basis-URL eines Telegram-Mocks; gilt nur mit `--dev` (Tests) |
 | `SLOUCHCAT_TEST_SPOTLIGHT_REFRESH_GAP` | leer (eine Minute) | Kürzere Sperre zwischen zwei manuellen Spotlight-Abrufen, z. B. `2s`; gilt nur mit `--dev` (e2e-Suite), sonst Warnung im Log und die Minute bleibt |
 | `SLOUCHCAT_TEST_WISH_CREATE_PER_HOUR` | leer (20) | Höhere Grenze neuer Wünsche je Profil und Stunde, z. B. `1000`; gilt nur mit `--dev` (e2e-Suite), sonst Warnung im Log und die 20 bleiben |
+| `GOMEMLIMIT` | leer | Weiche Speichergrenze der Go-Laufzeit (Konzept 28, Sicherheits-Review S4; `server/cmd/slouchcat/memlimit.go`). Leer: Hat der Container eine eigene Speichergrenze (cgroup v2 `memory.max`, sonst v1 `memory.limit_in_bytes`), setzt der Server die Hälfte davon; die andere Hälfte bleibt für die Ringe von Live-TV, FFmpeg und das Webradio ausserhalb der Go-Laufzeit. Ohne Containergrenze oder wenn die Hälfte unter 256 MiB liegt, setzt er nichts. Ein eigener Wert (z. B. `1GiB`, in `environment` der Compose-Datei) hat Vorrang. Die Grenze ist weich: nahe daran räumt die Go-Laufzeit öfter auf, sie bricht keine Anforderung ab |
 | `TZ` | (Compose: `Europe/Zurich`) | Zeitzone |
 | `NVIDIA_VISIBLE_DEVICES`, `NVIDIA_DRIVER_CAPABILITIES` | `all`, `compute,video,utility` | für das NVIDIA Container Toolkit |
 

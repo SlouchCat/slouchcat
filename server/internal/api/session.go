@@ -555,8 +555,19 @@ func toSessionInfo(s model.Session) gen.SessionInfo {
 	if s.HasProfile() {
 		p := toProfile(s.Profile)
 		info.Profile = &p
+		// The server decides the right «Live-TV» (rule 12, concept 28); without a profile it is absent.
+		info.Live = toLiveRights(s.LiveRights())
 	}
 	return info
+}
+
+func toLiveRights(r model.LiveRights) *gen.LiveRights {
+	out := &gen.LiveRights{Tv: r.TV}
+	if !r.TV && r.Reason != "" {
+		reason := gen.LiveRightsReason(r.Reason)
+		out.Reason = &reason
+	}
+	return out
 }
 
 func toAccount(a model.Account) gen.Account {
@@ -575,7 +586,7 @@ func toProfile(p model.Profile) gen.Profile {
 		Id: p.ID, Name: p.Name, MaxRating: p.MaxRating, Language: gen.Language(p.Language),
 		AllLibraries: p.AllLibraries, LibraryIds: nonNil(p.LibraryIDs), HasPin: p.HasPin, HasOfflinePin: p.HasOfflinePin,
 		IsPrimary: p.IsPrimary, Limits: toPlaybackLimits(p.Limits), EffectiveLimits: toEffectiveLimits(p.Effective),
-		CanRequest:     &p.CanRequest,
+		CanRequest: &p.CanRequest, CanLiveTv: &p.CanLiveTV,
 		AudioLanguages: nonNilStrings(p.Prefs.AudioLanguages), SubtitleMode: gen.SubtitleMode(p.Prefs.SubtitleMode),
 		SubtitleLanguages: nonNilStrings(p.Prefs.SubtitleLanguages),
 	}
@@ -586,6 +597,13 @@ func toProfile(p model.Profile) gen.Profile {
 	if p.MetadataLanguage != "" {
 		m := p.MetadataLanguage
 		out.MetadataLanguage = &m
+	}
+	if len(p.LiveCapped) > 0 {
+		capped := make([]gen.ProfileLiveCapped, 0, len(p.LiveCapped))
+		for _, c := range p.LiveCapped {
+			capped = append(capped, gen.ProfileLiveCapped(c))
+		}
+		out.LiveCapped = &capped
 	}
 	return out
 }

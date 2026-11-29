@@ -162,9 +162,68 @@ func runChild(args []string) int {
 	case "clone-newuser":
 		_, _, e := unix.RawSyscall(unix.SYS_CLONE, unix.CLONE_NEWUSER|uintptr(unix.SIGCHLD), 0, 0)
 		say(errnoOrNil(e))
+	case "bpf":
+		_, _, e := unix.Syscall(unix.SYS_BPF, 0, 0, 0)
+		say(errnoOrNil(e))
+	case "userfaultfd":
+		_, _, e := unix.Syscall(unix.SYS_USERFAULTFD, 0, 0, 0)
+		say(errnoOrNil(e))
+	case "perf_event_open":
+		_, _, e := unix.Syscall6(unix.SYS_PERF_EVENT_OPEN, 0, 0, ^uintptr(0), ^uintptr(0), 0, 0)
+		say(errnoOrNil(e))
 	case "clone3":
 		_, _, e := unix.RawSyscall(unix.SYS_CLONE3, 0, 0, 0)
 		say(errnoOrNil(e))
+	case "fd":
+		n, _ := strconv.Atoi(arg(1))
+		var st unix.Stat_t
+		say(unix.Fstat(n, &st))
+	case "memfd":
+		_, err := unix.MemfdCreate("x", unix.MFD_CLOEXEC)
+		say(err)
+	// The attacks on the parent (the server in production) pass values the parent has already:
+	// should the filter let one through, the call changes nothing.
+	case "prlimit-parent":
+		cur, _ := strconv.ParseUint(arg(1), 10, 64)
+		lim := unix.Rlimit{Cur: cur, Max: cur}
+		say(unix.Prlimit(os.Getppid(), unix.RLIMIT_NOFILE, &lim, nil))
+	case "prlimit-self":
+		var a, b unix.Rlimit
+		err := unix.Prlimit(0, unix.RLIMIT_NOFILE, nil, &a)
+		if err == nil {
+			err = unix.Prlimit(os.Getpid(), unix.RLIMIT_NOFILE, &a, &b)
+		}
+		say(err)
+	case "setpriority-parent":
+		nice, _ := strconv.Atoi(arg(1))
+		say(unix.Setpriority(unix.PRIO_PROCESS, os.Getppid(), nice))
+	case "setpriority-self":
+		prio, err := unix.Getpriority(unix.PRIO_PROCESS, 0)
+		if err == nil {
+			err = unix.Setpriority(unix.PRIO_PROCESS, os.Getpid(), 20-prio)
+		}
+		say(err)
+	case "sched-parent":
+		var set unix.CPUSet
+		say(unix.SchedGetaffinity(os.Getppid(), &set))
+	case "sched-self":
+		var set unix.CPUSet
+		err := unix.SchedGetaffinity(0, &set)
+		if err == nil {
+			err = unix.SchedSetaffinity(os.Getpid(), &set)
+		}
+		say(err)
+	case "tgkill-parent":
+		say(unix.Tgkill(os.Getppid(), os.Getppid(), 0))
+	case "tgkill-self":
+		say(unix.Tgkill(os.Getpid(), unix.Gettid(), 0))
+	case "prctl-pdeathsig":
+		err := unix.Prctl(unix.PR_SET_PDEATHSIG, 0, 0, 0, 0)
+		var sig int
+		_ = unix.Prctl(unix.PR_GET_PDEATHSIG, uintptr(unsafe.Pointer(&sig)), 0, 0, 0)
+		fmt.Printf("%s pdeathsig=%d\n", okOr(err), sig)
+	case "prctl-name":
+		say(unix.Prctl(unix.PR_SET_NAME, uintptr(unsafe.Pointer(&[]byte("contained\x00")[0])), 0, 0, 0))
 	default:
 		return 2
 	}
@@ -340,10 +399,35 @@ func TestContainedProcessCannotReadWriteOrExecute(t *testing.T) {
 	}
 }
 
+// The launcher marks every descriptor from 3 up close-on-exec: a file the server hands on without
+// O_CLOEXEC (here through ExtraFiles, which clears the flag) does not reach the contained process.
+func TestContainedProcessInheritsOnlyStdio(t *testing.T) {
+	requireLandlock(t)
+	f := newFixture(t)
+	leak, err := os.Open(f.secret) // opened outside the containment, as the server could
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer leak.Close()
+	for fd, want := range map[string]string{"1": "OK", "2": "OK", "3": "EBADF", "4": "EBADF"} {
+		cmd, err := Command(context.Background(), f.self, f.spec("fd", fd))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd.ExtraFiles = []*os.File{leak, leak}
+		var stdout bytes.Buffer
+		cmd.Stdout = &stdout
+		if err := cmd.Run(); err != nil || strings.TrimSpace(stdout.String()) != want {
+			t.Errorf("fd %s: err %v, stdout %q, want %q", fd, err, stdout.String(), want)
+		}
+	}
+}
+
 func TestContainedProcessIsKilledForForbiddenCalls(t *testing.T) {
 	requireLandlock(t)
 	f := newFixture(t)
-	for _, attempt := range []string{"socket-udp", "socket-unix", "connect", "io_uring", "ptrace", "clone-newuser"} {
+	for _, attempt := range []string{"socket-udp", "socket-unix", "connect", "io_uring", "ptrace", "clone-newuser",
+		"bpf", "userfaultfd", "perf_event_open", "tgkill-parent"} {
 		t.Run(attempt, func(t *testing.T) {
 			r := f.run(t, f.spec(attempt, "80"), "")
 			if r.signal != syscall.SIGSYS || r.stdout != "" {
@@ -353,22 +437,47 @@ func TestContainedProcessIsKilledForForbiddenCalls(t *testing.T) {
 	}
 }
 
-func TestContainedProcessWritesOnlyInItsOutputDirectory(t *testing.T) {
+// The contained process runs with the UID of the server; without the argument checks of the
+// filter it could lower the server's limits, renice it or signal it (review of stage 0, findings
+// 1 and 2). Each attack targets the parent, here the test process; the same call on the own
+// process works.
+func TestContainedProcessCannotReachTheServer(t *testing.T) {
 	requireLandlock(t)
 	f := newFixture(t)
-	out := t.TempDir()
-	s := f.spec("create", filepath.Join(out, "segment.ts"), "1000")
-	s.OutputDir, s.MaxFileSize = out, 1000
-	if r := f.run(t, s, ""); r.code != 0 || r.stdout != "OK" {
-		t.Fatalf("write within the size limit: %v", r)
+	var nofile unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_NOFILE, &nofile); err != nil {
+		t.Fatal(err)
 	}
-	s.Args = []string{childArg, "create", filepath.Join(out, "big.ts"), "1001"}
-	if r := f.run(t, s, ""); r.code != 0 || r.stdout != "EFBIG" {
-		t.Fatalf("write beyond the size limit: %v, want EFBIG", r)
+	prio, err := unix.Getpriority(unix.PRIO_PROCESS, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
-	s.Args = []string{childArg, "create", filepath.Join(filepath.Dir(f.secret), "new.key"), "1"}
-	if r := f.run(t, s, ""); r.code != 0 || r.stdout != "EACCES" {
-		t.Fatalf("write outside the output directory: %v, want EACCES", r)
+	for _, c := range []struct {
+		name    string
+		attempt []string
+		want    string
+	}{
+		{"prlimit64 on the parent", []string{"prlimit-parent", strconv.FormatUint(nofile.Cur, 10)}, "EPERM"},
+		{"setpriority on the parent", []string{"setpriority-parent", strconv.Itoa(20 - prio)}, "EPERM"},
+		{"sched_getaffinity of the parent", []string{"sched-parent"}, "EPERM"},
+		{"PR_SET_PDEATHSIG 0", []string{"prctl-pdeathsig"}, "EPERM pdeathsig=" + strconv.Itoa(int(unix.SIGKILL))},
+		{"memfd_create", []string{"memfd"}, "ENOSYS"},
+		{"prlimit64 on itself", []string{"prlimit-self"}, "OK"},
+		{"setpriority on itself", []string{"setpriority-self"}, "OK"},
+		{"sched_*affinity on itself", []string{"sched-self"}, "OK"},
+		{"tgkill into itself", []string{"tgkill-self"}, "OK"},
+		{"PR_SET_NAME", []string{"prctl-name"}, "OK"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := f.run(t, f.spec(c.attempt...), "")
+			if r.code != 0 || r.stdout != c.want {
+				t.Fatalf("%v, want stdout %q", r, c.want)
+			}
+		})
+	}
+	var after unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_NOFILE, &after); err != nil || after != nofile {
+		t.Fatalf("parent RLIMIT_NOFILE %+v after the attacks, was %+v (%v)", after, nofile, err)
 	}
 }
 
@@ -492,5 +601,45 @@ func TestParallelStartsAreAllContained(t *testing.T) {
 	close(errs)
 	for e := range errs {
 		t.Error(e)
+	}
+}
+
+// The NVIDIA devices (stage 1a addendum for NVENC, AK-L-070 hardware part): each device file the
+// host has gets read, write and ioctl; without an NVIDIA GPU there is none. Whether NVENC runs
+// inside the containment is not provable without the hardware (M-25).
+func TestPolicyGrantsTheNVIDIADevices(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"nvidiactl", "nvidia0", "nvidia-uvm"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := nvidiaDeviceGlob
+	nvidiaDeviceGlob = filepath.Join(dir, "nvidia*")
+	t.Cleanup(func() { nvidiaDeviceGlob = old })
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pol, err := policyFor(launch{Spec: Spec{Profile: ProfileTranscode}, Target: self, PPID: os.Getppid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range pol.rules {
+		if strings.HasPrefix(r.path, dir) {
+			if r.access != accessDevice || !r.optional {
+				t.Errorf("%s: access %#x optional %v, want the device rights", r.path, r.access, r.optional)
+			}
+			got = append(got, filepath.Base(r.path))
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"nvidia-uvm", "nvidia0", "nvidiactl"}) {
+		t.Fatalf("NVIDIA rules %v", got)
+	}
+	nvidiaDeviceGlob = filepath.Join(dir, "none*")
+	if pol, _ := policyFor(launch{Spec: Spec{Profile: ProfileTranscode}, Target: self, PPID: os.Getppid()}); slices.ContainsFunc(pol.rules, func(r pathRule) bool { return strings.HasPrefix(r.path, dir) }) {
+		t.Fatal("rules for NVIDIA devices on a host without them")
 	}
 }

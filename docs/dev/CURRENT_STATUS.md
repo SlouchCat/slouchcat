@@ -7,7 +7,17 @@ IPTV-Quellen mit Programmzeitschrift, persönlichem Timeshift und Aufnahmen; 21 
 LTV-021). Frage 37 im Entscheidungsprotokoll mit drei Nachträgen, ADR 0046 angenommen (29. November 2026,
 Planschritt 0.3). Live-TV ist kein Nicht-Ziel mehr (Frage 37, Konzept 28). Stand: Konzept freigegeben
 (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter Nachtrag zu Frage 37), Bau
-läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für ein Nicht-Ziel.
+läuft. Baufreigabe der Stufe H am selben Tag, gebaut direkt nach 1a und vor 1b (vierter Nachtrag zu Frage 37);
+Reihenfolge 0, 1a, H, 1b, 2 bis 6. Die Stufen L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für
+ein Nicht-Ziel.
+
+- **Baufreigabe der Stufe H (29. November 2026, vierter Nachtrag zu Frage 37):** Marco auf die Frage nach einer
+  Testquelle für dev: «Nimm dir die init7 Kanäle»; dann gewählt «Ja, H gleich nach 1a» und «Landlock vorbereiten»
+  (die Hauptsession bereitet auf pve2 den Boot-Parameter vor; pve2 startet nicht neu ohne Marcos Wort). Nicht
+  gewählt: eine Testbetriebs-Ausnahme für ein Simulator-Ziel und ein Sonder-Image für dev. dev bekommt für H ein
+  eigenes Netz im Container (macvlan oder ipvlan, sonst den Netzmodus «host», E-28-34). Bis H gebaut ist, prüft
+  dev mit dem Simulator; zwischen 1a und H zeigt dev Live-TV ohne schaubare Quelle (Auslegung der Hauptsession).
+  Keine Init7-Adressen in Repo, Tests oder Fixtures.
 
 - **Baufreigabe (29. November 2026):** Marco, wörtlich: «Ich erteile die Freigabe.» Dann: «Wir lassen das mit
   den Messungen. Ich möchte mit der Entwicklung beginnen.» Auf Rückfrage gewählt: «Alles: Stufen 0 bis 6» und
@@ -21,6 +31,12 @@ läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe
   Merge auf dev (CT 192) mit dem Simulator `livesim`.
 - **Sicherheitsgrenzen bleiben hart:** Live-Umwandlung nur mit wirksamer Sperre (Landlock und Seccomp), ohne
   Sperre nur der Direktweg mit «Eindämmung nicht verfügbar» (E-28-04 (b)); alle Ausschlüsse aus Regel 11 bleiben.
+- **Abweichung: arm64 ohne Hülle.** Das Release baut auch `linux/arm64`, die Hülle
+  `server/internal/transcode/contain` gibt es aber nur für `linux/amd64` (Landlock über rohe Systemaufrufe,
+  Seccomp-Liste mit den Nummern von x86-64). Ein Server auf arm64 meldet «Eindämmung nicht verfügbar» mit dem
+  Grund `platform_unsupported` und bietet nur den Direktweg, keine Live-Umwandlung und keine Probe. Sicherheit 6.3
+  nennt für den Filter auch `AUDIT_ARCH_AARCH64`; gebaut ist das nicht (Auslegung der Bau-Session, Review der
+  Stufe 0, Befund 10).
 - **Befunde der abgebrochenen Messversuche (kein Tor):** V-4 lokal: Die Hülle funktioniert (Kernel 7.0, Landlock
   ABI 8, 33 Umgehungen blockiert, 1000 Starts ohne Abweichung, Bindung an den Betriebssystem-Faden nötig). Auf
   pve2 ist Landlock sehr wahrscheinlich nicht aktiv (`CONFIG_LSM`, Boot-Zeile und `/sys/kernel/security/lsm` ohne
@@ -67,9 +83,52 @@ läuft. Die Stufen H, L, W und E haben keine Baufreigabe; für sie gilt dasselbe
   `server/internal/live/livetest` und `cmd/livesim` (Build-Tag `livetest`, `task testdata:live`, `task live:sim`);
   0.8 kleine Umgebung und `RLIMIT_CORE 0` für jeden FFmpeg-Aufruf (`AK-L-349`, ohne `HOME`). Kein eigenes Release
   (E-28-08 (a)); die Änderungen reisen mit Stufe 1a. **Nur lokal geprüft:** Hülle mit Software-FFmpeg
-  (Seccomp-Liste für QSV, VAAPI und NVENC offen, `/dev/nvidia*` fehlt in den Landlock-Regeln); Compose-Härtung mit
-  NVENC lokal, QSV, VAAPI und AMD ungeprüft. **Not covered:** V-4 auf pve2 (Landlock per Systemaufruf).
-- **Nächster Schritt:** Stufe 1a «Sender schauen» auf dem Zweig `claude/live-tv-sender`.
+  (Seccomp-Liste für QSV, VAAPI und NVENC offen; die Landlock-Regeln für `/dev/nvidia*` und `/dev/dri` hat Stufe 1a
+  (P7) ergänzt); Compose-Härtung mit NVENC lokal, QSV, VAAPI und AMD ungeprüft. **Not covered:** V-4 auf pve2
+  (Landlock per Systemaufruf).
+- **Stufe 1a «Sender schauen» gebaut (29. November 2026, Zweig `claude/live-tv-sender`, Vertrag 1.46.0, Migrationen
+  00087 bis 00090), nur gegen den Simulator geprüft:** Katalog der Quellen (M3U-Adresse, M3U-Datei, Xtream,
+  Einzelstrom) mit verschlüsselten Werten, Import mit stabiler Identität und einem Schreibvorgang je Quelle,
+  Verwaltung der Sender; Empfänger HTTP-TS, HLS-TS und Xtream-Live hinter dem Netzschutz (nur öffentliche Ziele,
+  strengerer Filter auch für Radio und Podcasts); TS-Kern mit Ring und Bildgruppen-Index; Stromverwaltung mit
+  Haltegründen, Zulassung und Mustern A/B; Umwandlung nur in der Hülle; Live-Sitzungen mit Token `lt`, Herzschlag,
+  Segmentierer und Kopplung an die Grenzen der Dateiwiedergabe; Schalter «Live-TV» an Konto, Profil und Einladung;
+  Web-Zuschauer und Web-Verwaltung; Kern der Android-Apps und TV-App. Der Server verdrahtet alles in
+  `server/cmd/slouchcat/live.go`; die Vertragstests laufen gegen die echten Dienste (die Attrappe ist gelöscht).
+  - **Prüfwege:** `go test -race -tags livetest ./internal/live/...` und `-run 'Sim$' ./internal/api/` gegen den
+    Simulator (in `task server:test` und der CI-Gruppe «rest»); `task server:test:livemedia` für die erzeugten
+    Testströme (CI erzeugt sie nicht); die e2e-Suite startet den Testbau `bin/slouchcat-e2e` (Tags `radiotest`,
+    `livetest`) mit dem Simulator `bin/livesim` drei Ports über dem App-Port; wöchentlich `task
+    server:fuzz:live` (60 s je Ziel); `scripts/live-selfcheck.sh` in `check:fast` (`AK-L-309`); eingefrorener
+    Stand `testdata/db/livetv.sql`.
+  - **Auslegungen der Bau-Session (im Pull Request genannt):** Jobarten `livetv.sources.refresh` (nur von Hand) und
+    `livetv.logo.fetch` schon in 1a (R-2); eine Liste, der mehr als ein Drittel fehlt, endet als «fehlgeschlagen»
+    (`list_incomplete`); Sender-Kennungen sind fortlaufend (`AK-L-059` «nicht erratbar» nicht erfüllt); Logos nur
+    PNG (eine Anfrage mit WebP bekommt PNG); das Hauptprofil darf `canLiveTv` über den Deckel des Kontos speichern
+    (`liveCapped`) statt einer Abweisung (`AK-L-161`), 403 statt 404 für ein anderes Profil als das Hauptprofil;
+    die 60-s-Pause zählt erst ab Pause und letztem Segmentabruf, Frist 1 hängt an der Sitzung; LA-12 nur als
+    Tabelle, «sofort beenden» ohne zweite Rückfrage, die Suchpalette kennt keine Sender und Quellen; der Ring
+    liegt per mmap, Lesen während Schreiben mit Nachprüfung; ein Upload speichert jeden Inhalt, erst der Import
+    erkennt «keine Liste»; der Ton allein braucht eine Umwandlung und die Eindämmung fehlt: der Sender läuft im
+    Original **ohne Ton** (`LiveDecision.audioOmitted`, Hinweis `audio_needs_transcode`), braucht das Bild eine
+    Umwandlung, bleibt er nicht schaubar (auf Wunsch der Hauptsession); «Braucht Aufmerksamkeit» nennt gestörte
+    Sender nur für laufende Empfänger; `segmentSeconds` wird nicht gemessen (nur Bitrate, längste Bildgruppe und
+    Technik); `Segment` bleibt eine Kopie aus dem Ring (siehe unten); Senderlogos höchstens 16 Megapixel, 4096 Pixel
+    je Seite und 8 Bit je Kanal statt 50 Megapixel (Sicherheits-Review S3; `09` und `12` nennen 50 Megapixel,
+    vermerkt in `18` 4.3); ohne eigenen `GOMEMLIMIT` setzt der Server die Hälfte der Containergrenze, unter 256 MiB
+    nichts (Sicherheits-Review S4, `deploy/README.md`).
+  - **Eindämmung:** Der Server prüft beim Start, ob Live-FFmpeg eingedämmt laufen kann, und meldet
+    «live ffmpeg containment available» oder den Grund; ohne Eindämmung nur der Direktweg (E-28-04 (b)). Lokal
+    verfügbar; auf pve2 seit dem Neustart mit Landlock (29. November 2026, 15:40 UTC) auch auf dev verfügbar.
+  - **Not covered (Stufe 1a):** Safari, iPhone, iPad (E-28-12 (b)); alles auf CT 190 und echte Quellen (Reverse
+    Proxy, 20 Clients 30 min, Umschaltlast, RSS je FFmpeg und Backend, 100'000 Einträge, QSV, Kernel-Grenzen,
+    Messungen der Stufe V); Geräteteile (Pixel, TV, Sichtprüfung); die Live-Tests ohne Internet sind nicht eigens
+    abgeschottet geprüft (sie erreichen nur den Simulator auf Loopback); die Zählung der Tastaturtests je Seite LS
+    und LA; `AK-L-291` «bestehende Specs nur ergänzt» hält nicht: `web/e2e/admin-home.spec.ts` zählt jetzt sechs
+    statt fünf Links (LA-20 fügt «Live-TV einrichten» hinzu); dazu passen `admin-jobs`, `podcast` und `invitations`
+    ihre Tastenfolgen an die neuen Bedienelemente an (Gruppe «Live-TV», zwei Links «Live-TV», Schalter im
+    Einladungsdialog).
+- **Nächster Schritt:** Stufe H (Quellen im Heimnetz) nach dem Merge von 1a, danach 1b.
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.

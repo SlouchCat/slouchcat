@@ -2337,6 +2337,749 @@
         "limit": "草稿已达到 {{max}} 步的上限。请先应用或放弃，再继续更改。"
       }
     },
+    "live": {
+      "on": "开",
+      "off": "关",
+      "secret": {
+        "set": "已设置",
+        "notSet": "未设置"
+      },
+      "responsibility": {
+        "title": "源的使用责任",
+        "summary": "使用权 · 不统计连接数",
+        "v1": "你需要确保自己有权使用所添加的源，并在家庭内共享。Slouchcat 不检查使用权。",
+        "v2": "Slouchcat 不统计每个提供商的连接数，也不了解你的订阅。提供商允许同时使用多少个连接，需要你自己留意。每个正在观看的频道占用一个连接；多位观众观看同一频道时共用这个连接。",
+        "v5": "Slouchcat 不播放受复制保护的串流，也不绕过任何保护措施。",
+        "v6": "对于 Xtream 访问，Slouchcat 只接收电视直播。提供商的电影和剧集不会被导入。"
+      },
+      "errors": {
+        "importRunning": "此源正在导入。导入完成后请重试。",
+        "tooFast": "短时间内请求过多。请稍等片刻再试。",
+        "changed": "此源或频道上的情况已发生变化。请检查数量后再次确认。",
+        "hasSource": "该频道仍有源。只能删除没有源的频道或已消失的频道。",
+        "active": "该频道已启用。请先将其关闭。",
+        "conflict": "当前状态下无法执行此操作。"
+      },
+      "code": {
+        "unknown": "错误（{{code}}）",
+        "not_a_playlist": "返回的内容不是频道列表。",
+        "hls_manifest_not_list": "这不是频道目录，而是单个串流（HLS 清单）。",
+        "too_large": "列表过大。",
+        "line_too_long": "有一行超过 64 KiB。",
+        "too_many_entries": "列表条目过多。",
+        "truncated": "列表不完整（已中断）。",
+        "list_incomplete": "列表明显不完整。",
+        "unreachable": "无法连接服务器。",
+        "timeout": "无法连接服务器（超时）。",
+        "auth_rejected": "登录被拒绝（用户名或密码错误）。",
+        "local_not_allowed": "不允许访问家庭网络中的目标。",
+        "unsupported_scheme": "不支持该协议。",
+        "redirect_downgrade": "已拒绝从 https 重定向到 http。",
+        "too_many_redirects": "重定向次数过多。",
+        "http_status": "服务器返回了错误。",
+        "invalid_response": "服务器的响应无效。",
+        "too_deep": "列表引用其他列表的层级过深。",
+        "access_missing": "请重新输入访问信息：已保存的登录凭据丢失（例如从不含机密的备份恢复后）。",
+        "interrupted": "导入已中断。",
+        "file_missing": "上传的文件已不存在。请重新上传。",
+        "drm": "受复制保护的串流（DRM）。",
+        "url_missing": "缺少地址。",
+        "bad_url": "地址无效。",
+        "name_missing": "缺少名称。"
+      },
+      "duration": {
+        "days": "{{days}} 天 {{hours}} 小时",
+        "hours": "{{hours}} 小时 {{minutes}} 分钟",
+        "minutes": "{{minutes}} 分钟"
+      },
+      "category": {
+        "general": "综合",
+        "news": "新闻",
+        "sports": "体育",
+        "movies_series": "电影和剧集",
+        "documentary": "纪录片",
+        "kids": "少儿",
+        "music": "音乐",
+        "culture": "文化",
+        "regional": "地方",
+        "entertainment": "娱乐",
+        "other": "其他"
+      },
+      "tech": {
+        "video": "画面",
+        "audio": "声音",
+        "subtitles": "字幕",
+        "bitrate": "码率",
+        "segment": "分段时长",
+        "frames": "{{number}} 帧/秒",
+        "fields": "{{number}} 场/秒",
+        "mono": "单声道",
+        "stereo": "立体声",
+        "channels_other": "{{count}} 声道",
+        "playability": "可播放性",
+        "playable": {
+          "transcode_only": "仅在转换后可播放",
+          "long_gop": "画面组较长：无法快速启动"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg 隔离",
+        "active": "已启用",
+        "activeNote": "仅在隔离环境中转换",
+        "unavailable": "隔离不可用",
+        "unavailableNote": "电视直播的转换已关闭",
+        "noticeTitle": "隔离不可用：电视直播的转换已关闭",
+        "noticeBody": "{{reason}}电视直播仅以原始格式播放；设备只能在转换后播放的频道将无法在该设备上播放。没有隔离就不会进行转换。",
+        "reason": {
+          "landlock_missing": "主机内核不提供 Landlock。",
+          "seccomp_missing": "主机内核不提供 seccomp。",
+          "other": "无法在此系统上为 FFmpeg 设置隔离。"
+        }
+      },
+      "setup": {
+        "title": "设置电视直播",
+        "body": "还没有源。按以下步骤为家庭开通电视直播：",
+        "done": "已完成",
+        "steps": {
+          "source": "添加源",
+          "channels": "检查频道",
+          "accounts": "为账户开通"
+        }
+      },
+      "attention": {
+        "title": "需要处理",
+        "none": "一切正常。",
+        "count_other": "{{count}} 条提示",
+        "kind": {
+          "channel_disturbed": "{{channel}} 自 {{time}} 起无法连接。",
+          "source_import_failed": "导入“{{source}}”失败：{{reason}}之前的列表仍然有效。",
+          "source_access_check": "源“{{source}}”：请检查访问信息。{{reason}}",
+          "source_host_mismatch": "源“{{source}}”指向来源地址之外的主机；不会向这些主机发送登录凭据。",
+          "other": "电视直播自 {{time}} 起有提示。"
+        },
+        "link": {
+          "diagnostics": "打开诊断",
+          "source": "查看源",
+          "edit": "编辑源"
+        },
+        "all": "电视直播中的全部"
+      },
+      "overview": {
+        "title": "电视直播",
+        "intro": "源、频道和接收的状态一目了然。",
+        "manageChannels": "管理频道",
+        "strip": {
+          "label": "电视直播数据",
+          "state": "状态",
+          "channels": "频道",
+          "channelsValue": "{{active}} 个已启用",
+          "channelsNote": "共 {{total}} 个 · {{disturbed}} 个信号不稳",
+          "ingests": "接收端",
+          "ingestsNote": "与源的连接",
+          "ofMax": "{{count}} / {{max}}",
+          "viewers": "观众",
+          "transcodes_other": "{{number}} 个转换"
+        },
+        "state": {
+          "ready": "就绪",
+          "limited": "受限",
+          "limitedNote_other": "{{number}} 个频道信号不稳",
+          "noSource": "没有源"
+        },
+        "ingests": {
+          "title": "活动的接收端",
+          "all": "所有接收端",
+          "failed": "请求再次成功之前，接收端不会显示。"
+        },
+        "resources": {
+          "title": "资源",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "Slouchcat 的内存",
+          "ring": "内存中的启动缓冲",
+          "ringOf": "{{used}} / {{budget}}",
+          "missing": "–（此系统上不可用）"
+        }
+      },
+      "sources": {
+        "title": "源",
+        "intro": "Slouchcat 用来生成频道的频道列表和串流。管理页面只显示地址的协议、主机和端口，从不显示登录凭据。",
+        "add": "添加源",
+        "caption": "电视直播的源",
+        "empty": "还没有源。请添加频道列表（M3U）、Xtream 访问或单个串流。",
+        "columns": {
+          "name": "名称",
+          "kind": "类型",
+          "channels": "频道",
+          "import": "上次更新",
+          "next": "下次",
+          "actions": "操作"
+        },
+        "kind": {
+          "m3u_url": "M3U URL",
+          "m3u_file": "M3U 文件",
+          "xtream": "Xtream",
+          "single": "单个串流"
+        },
+        "channelsValue": "{{active}} 个已启用 / {{total}}",
+        "byHand": "仅手动",
+        "importState": {
+          "never": "从未",
+          "running": "进行中…",
+          "ok": "正常",
+          "unchanged": "无变化",
+          "failed": "失败"
+        },
+        "progress": "进行中… {{done}} / {{total}} 个条目",
+        "singleStream": "单连接模式",
+        "accessCheck": "检查访问",
+        "refresh": "立即更新",
+        "refreshLabel": "立即更新 {{name}}",
+        "refreshing": "正在更新“{{name}}”。",
+        "test": "测试",
+        "testLabel": "测试 {{name}}",
+        "testOf": "测试“{{name}}”",
+        "edit": "编辑",
+        "remove": "移除",
+        "removed": "已移除“{{name}}”。",
+        "lastRuns": "查看最近的导入",
+        "failedTitle": "导入“{{name}}”失败：{{reason}}",
+        "failedBody": "之前的列表仍然有效。",
+        "removeTitle": "要移除源“{{name}}”吗？",
+        "removeBody_other": "{{count}} 个频道来自此源；其中 {{orphans}} 个没有其他源。",
+        "orphans": {
+          "label_other": "这 {{count}} 个没有其他源的频道如何处理？",
+          "keep": "保留，不带源并隐藏",
+          "delete": "删除"
+        },
+        "removeRunning_other": "目前有 {{count}} 位观众正在通过此源观看。播放将在 5 秒内结束。",
+        "removeKept": "保留的频道会保留收藏和对应关系。",
+        "viewersChanged_other": "现在有 {{count}} 位观众正在通过此源观看。请检查后再次确认。",
+        "details": {
+          "site": "地址",
+          "file": "上传的文件",
+          "access": "登录凭据",
+          "newChannels": "立即提供新频道",
+          "groups": "分组",
+          "missing": "已消失的频道",
+          "origins": "其他来源地址",
+          "hostMismatch": "列表指向来源地址之外的主机；不会向这些主机发送登录凭据和请求头。",
+          "runs": "最近的导入",
+          "noRuns": "还没有导入。"
+        }
+      },
+      "test": {
+        "failed": "测试失败",
+        "line": "（第 {{line}} 行）",
+        "manifest": "要作为单个串流添加吗？",
+        "playlist": "已识别频道列表",
+        "xtream": "访问正常",
+        "stream": "已识别串流",
+        "entries": "条目",
+        "groups": "分组",
+        "withLogo": "有台标",
+        "liveChannels": "直播频道",
+        "categories": "分类",
+        "reachable": "可连接",
+        "yes": "是",
+        "response": "响应时间",
+        "firstFrame": "首个画面出现于",
+        "seconds": "{{value}} 秒",
+        "noAudio": "未检测到声音"
+      },
+      "form": {
+        "newTitle": "添加源",
+        "newIntro": "分步完成：选择类型、输入访问信息、测试、检查预览、设置、采用。",
+        "editTitle": "更改源",
+        "editIntro": "与添加时的字段相同。已保存的地址和登录凭据可以覆盖，但无法读取。",
+        "back": "源",
+        "stepsLabel": "步骤",
+        "stepOf": "第 {{position}} 步，共 {{count}} 步 · {{title}}",
+        "steps": {
+          "kind": "类型",
+          "address": "地址和访问",
+          "test": "测试",
+          "preview": "预览",
+          "settings": "设置",
+          "apply": "采用"
+        },
+        "next": "下一步",
+        "previous": "上一步",
+        "name": "名称",
+        "nameHelp": "例如“有线电视提供商”。",
+        "kind": {
+          "label": "源的类型",
+          "option": {
+            "m3u_url": "频道列表地址（M3U/M3U8 URL）",
+            "m3u_file": "频道列表文件（M3U/M3U8）",
+            "xtream": "Xtream Codes 访问",
+            "single": "单个串流"
+          },
+          "help": {
+            "m3u_url": "提供商给了你一个频道列表的地址。",
+            "m3u_file": "你有一个包含频道的文件。",
+            "xtream": "提供商给了你服务器、用户名和密码。只导入电视直播，不导入电影和剧集。",
+            "single": "一个频道对应一个地址：HTTP(S)，格式为 MPEG-TS 或 HLS。"
+          }
+        },
+        "address": {
+          "url": "地址",
+          "urlHelp": "仅保存，不会再次显示；之后管理页面只显示协议、主机和端口。",
+          "server": "服务器",
+          "serverHelp": "提供商的 http(s)://host:port；之后只显示协议、主机和端口。",
+          "stored": "地址已保存",
+          "replace": "输入新地址"
+        },
+        "file": {
+          "label": "文件",
+          "none": "还没有文件。",
+          "stored": "此源有一个已上传的文件。",
+          "uploaded": "已上传 {{name}}（{{size}}）",
+          "pick": "选择文件",
+          "replace": "替换",
+          "help": ".m3u 或 .m3u8，最大 200 MiB。",
+          "tooLarge": "文件超过 200 MiB。",
+          "missing": "请先选择文件。"
+        },
+        "access": {
+          "label": "用户名和密码",
+          "username": "用户名",
+          "password": "密码",
+          "optional": "仅适用于需要登录的地址。",
+          "change": "更改",
+          "remove": "移除",
+          "removing": "保存时移除",
+          "keep": "保留"
+        },
+        "headers": {
+          "label": "请求头",
+          "none": "没有请求头。",
+          "name": "请求头名称",
+          "nameInvalid": "只能包含字母、数字和连字符，最多 64 个字符。",
+          "value": "值",
+          "newValue": "{{name}} 的新值",
+          "replace": "覆盖值",
+          "replaceLabel": "覆盖 {{name}} 的值",
+          "remove": "移除",
+          "removeLabel": "移除请求头 {{name}}",
+          "unnamed": "无名称",
+          "add": "添加请求头"
+        },
+        "userAgent": {
+          "label": "User-Agent",
+          "default": "Slouchcat 默认",
+          "own": "自定义 User-Agent",
+          "value": "自定义 User-Agent",
+          "help": "与请求头一样只能写入；留空则保留已保存的值。"
+        },
+        "origins": {
+          "label": "来源地址",
+          "help": "默认情况下，登录凭据和请求头只发送到所填地址的来源地址。其他来源地址需逐个添加；https 源的机密信息绝不会发送到 http 来源地址。",
+          "none": "仅限地址本身的来源地址。",
+          "new": "其他来源地址",
+          "newHelp": "协议、主机和端口，例如 https://cdn.example.net:443",
+          "add": "添加来源地址",
+          "remove": "移除",
+          "removeLabel": "移除来源地址 {{origin}}",
+          "invalid": "只能填写协议、主机和端口（http 或 https），不含路径和用户。"
+        },
+        "takeover": {
+          "newChannels": "立即提供新频道",
+          "newChannelsHelp": "关闭时：新频道以停用状态进入频道列表，可用筛选“新”查看。",
+          "groups": "采用源的分组",
+          "numbers": "采用源的频道编号",
+          "numbersHelp": "仅适用于新频道；自定义编号保持不变。",
+          "refresh": "此源需手动更新（“立即更新”）。"
+        },
+        "test": {
+          "help": "Slouchcat 会获取一次该地址，不会更改任何频道。",
+          "fix": "点“上一步”回到地址，再试一次。",
+          "asSingle": "作为单个串流添加",
+          "first": "请先测试源。"
+        },
+        "single": {
+          "label": "这个串流属于哪里？",
+          "new": "新建频道",
+          "add": "作为备用源添加到现有频道",
+          "name": "频道名称",
+          "number": "编号",
+          "search": "搜索频道",
+          "channel": "频道",
+          "pick": "选择频道"
+        },
+        "apply": {
+          "action": "保存源并采用频道",
+          "excluded": "未采用的条目"
+        },
+        "panels": {
+          "general": "常规",
+          "address": "地址和访问",
+          "headers": "请求头和 User-Agent",
+          "origins": "来源地址",
+          "takeover": "采用"
+        },
+        "summary": {
+          "access": "已设置用户名和密码",
+          "noAccess": "无需登录",
+          "headers_other": "已设置 {{count}} 个请求头（{{names}}）",
+          "origins_other": "{{number}} 个其他来源地址",
+          "takeover": "新频道{{newChannels}} · 分组{{groups}} · 编号{{numbers}}"
+        },
+        "saved": "已保存“{{name}}”。",
+        "confirmTitle": "要重新建立此源的接收吗？",
+        "confirmBody_other": "目前有 {{count}} 位观众正在通过此源观看。更改后，播放将在 5 秒内结束并重新连接。",
+        "confirmAction": "更改",
+        "remove": "移除源"
+      },
+      "import": {
+        "title": "导入",
+        "heading": "导入“{{name}}” · {{time}}",
+        "intro": "导入已更改或将要更改的内容。",
+        "back": "返回源",
+        "strip": "导入摘要",
+        "groups": "按类型分的条目",
+        "group": {
+          "new": "新增",
+          "changed": "已更改",
+          "missing": "已消失",
+          "duplicate": "可能重复",
+          "faulty": "有错误的条目",
+          "unchanged": "无变化"
+        },
+        "keptAlways": "以下内容始终保留：自定义名称、自定义台标、分组、频道编号、观众的收藏和对应关系。",
+        "missingNote": "已消失的频道对观众隐藏；其信息仍会保存。",
+        "emptyGroup": "没有这类条目。",
+        "firstOnly": "前 {{shown}} 个条目，共 {{total}} 个。",
+        "line": "第 {{line}} 行",
+        "take": "采用",
+        "takeLabel": "采用 {{name}}",
+        "channelId": "频道 #{{id}}",
+        "columns": {
+          "name": "列表中的名称",
+          "line": "行",
+          "reason": "原因",
+          "changes": "更改内容",
+          "kept": "保留内容",
+          "favorites": "收藏",
+          "duplicateOf": "推测的频道",
+          "actions": "操作"
+        },
+        "change": {
+          "name_changed": "源中的名称已更改",
+          "url_changed": "地址已更改",
+          "logo_changed": "源的台标已更改",
+          "group_changed": "分组已更改",
+          "number_changed": "编号已更改",
+          "identity_conflict": "标识不明确"
+        },
+        "kept": {
+          "own_name": "保留你的名称",
+          "own_logo": "保留你的台标",
+          "own_number": "保留你的编号"
+        },
+        "outcome": {
+          "running": "进行中",
+          "ok": "正常",
+          "unchanged": "无变化",
+          "failed": "失败",
+          "preview": "预览"
+        },
+        "countsLine": "{{new}} 个新增 · {{changed}} 个已更改 · {{missing}} 个已消失",
+        "failedTitle": "无法读取列表：{{reason}}",
+        "failedBody_other": "之前的 {{count}} 个频道保持不变。",
+        "retry": "立即重试",
+        "delete": "删除频道…",
+        "deleteLabel": "删除 {{name}}",
+        "deleteTitle": "要删除频道“{{name}}”吗？",
+        "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
+        "deleted": "已删除“{{name}}”。"
+      },
+      "channels": {
+        "title": "频道",
+        "intro": "所有源的全部频道。点击名称即可打开并编辑频道。",
+        "add": "添加频道",
+        "strip": "频道数据",
+        "counts": {
+          "active": "已启用",
+          "activeValue": "{{active}} / {{total}}"
+        },
+        "search": "搜索频道",
+        "searchPlaceholder": "名称、编号或源中的名称",
+        "filters": {
+          "status": "状态",
+          "source": "源",
+          "category": "分类",
+          "sort": "排序",
+          "all": "全部",
+          "allSources": "所有源",
+          "allCategories": "所有分类"
+        },
+        "sort": {
+          "number": "编号",
+          "name": "名称",
+          "status": "状态"
+        },
+        "activeFilters": "当前筛选",
+        "resetFilters": "清除所有筛选",
+        "removeFilter": "移除筛选 {{filter}}",
+        "caption": "电视直播的频道",
+        "count_other": "{{number}} 个频道",
+        "empty": "还没有频道。请先添加源。",
+        "noMatch": "没有符合条件的频道。",
+        "columns": {
+          "number": "编号",
+          "name": "频道",
+          "place": "国家/地区 · 语言",
+          "category": "分类",
+          "sources": "源",
+          "status": "状态",
+          "enabled": "已启用"
+        },
+        "inSource": "源：{{name}}",
+        "sourcesValue_other": "{{number}}（当前：{{name}}）",
+        "status": {
+          "available": "可用",
+          "disturbed": "信号不稳",
+          "missing": "已消失",
+          "no_source": "没有源",
+          "inactive": "已停用",
+          "new": "新"
+        },
+        "statusSince": {
+          "disturbed": "自 {{time}} 起信号不稳",
+          "missing": "自 {{time}} 起已消失"
+        },
+        "enabledLabel": "{{name}} 已启用",
+        "enabled": "“{{name}}”已重新对观众可见。",
+        "disabled": "“{{name}}”已对所有新播放隐藏。",
+        "ended_other": "“{{name}}”已隐藏；{{count}} 个播放已结束。",
+        "disableTitle": "要隐藏 {{name}} 吗？",
+        "disableBody_other": "{{count}} 位观众会继续观看，最长 12 小时。隐藏不是安全措施。",
+        "disable": "隐藏",
+        "disableAndEnd": "隐藏并立即结束"
+      },
+      "editor": {
+        "close": "关闭频道",
+        "number": "编号 {{number}}",
+        "enabled": "已启用",
+        "disabledSince": "自 {{time}} 起隐藏；正在进行的播放最迟 12 小时后结束。",
+        "panels": {
+          "general": "常规",
+          "logo": "台标",
+          "groups": "分组",
+          "streams": "源",
+          "technical": "技术信息",
+          "availability": "可用性",
+          "usage": "使用情况"
+        },
+        "name": "名称",
+        "resetName": "恢复为源中的名称",
+        "numberLabel": "编号",
+        "country": "国家/地区",
+        "countryHelp": "两个字母，例如 CH",
+        "language": "语言",
+        "languageHelp": "语言代码，例如 de",
+        "category": "分类",
+        "noCategory": "无",
+        "logo": "台标",
+        "logoSource": "来自源",
+        "logoOwn": "自定义地址",
+        "logoUrl": "自定义地址",
+        "logoUrlField": "台标地址",
+        "logoUrlHelp": "仅限公开地址；服务器会获取图片。",
+        "logoAfterSave": "自定义地址会在保存后显示。",
+        "noGroups": "没有分组",
+        "groupsHelp": "分组来自源；自定义分组将在以后提供。",
+        "streamsSummary_other": "{{number}} 个源，当前：{{name}}",
+        "streamsHelp": "如果第一个源出现故障，Slouchcat 会在下次打开频道时使用下一个源。",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "尚未检查",
+          "ok": "正常",
+          "failing": "故障",
+          "drm": "受复制保护",
+          "encrypted": "已加密",
+          "local_not_allowed": "不允许访问家庭网络中的目标",
+          "unsupported": "不支持"
+        },
+        "testLabel": "测试 {{name}}",
+        "up": "上移",
+        "upLabel": "上移 {{name}}",
+        "down": "下移",
+        "downLabel": "下移 {{name}}",
+        "notMeasured": "尚未测量",
+        "noAudio": "频道没有声音",
+        "noVideo": "频道没有画面",
+        "availabilitySummary_other": "{{state}}，7 天内中断 {{count}} 次",
+        "openDiagnostics": "打开诊断",
+        "favorites_other": "{{number}} 个收藏",
+        "save": "保存",
+        "saved": "已保存“{{name}}”。",
+        "endNow": "立即结束…",
+        "endNowTitle": "要立即结束 {{name}} 上正在进行的所有播放吗？",
+        "endNowBody_other": "{{count}} 位观众会看到“频道不可用”。同时该频道会被隐藏。",
+        "endNowAction": "立即结束",
+        "delete": "删除频道",
+        "deleteTitle": "要删除频道“{{name}}”吗？",
+        "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
+        "deleted": "已删除“{{name}}”。"
+      },
+      "streams": {
+        "title": "活动串流",
+        "intro": "Slouchcat 当前接收的每个频道，以及源、观众和技术信息。每台设备的单个播放请在“用户与设备 › 串流”中查看。",
+        "strip": "接收数据",
+        "transcodes": "转换",
+        "incoming": "传入带宽",
+        "incomingNote": "来自源",
+        "filter": "按状态筛选",
+        "all": "全部",
+        "caption": "运行中的接收端",
+        "empty": "Slouchcat 目前没有接收任何频道。",
+        "noneOfState": "目前没有处于此状态的接收端。",
+        "columns": {
+          "channel": "频道",
+          "source": "当前源",
+          "state": "接收",
+          "reason": "原因",
+          "runtime": "已运行",
+          "viewers": "观众",
+          "bitrate": "码率",
+          "actions": "操作"
+        },
+        "mainSource": "{{name}}（主源）",
+        "fallbackSource": "备用源 {{rank}}：{{name}}",
+        "state": {
+          "connecting": "正在连接",
+          "running": "运行中",
+          "reconnecting": "等待中",
+          "disturbed": "信号不稳",
+          "grace": "宽限期"
+        },
+        "attempt": "第 {{n}} 次尝试，共 {{of}} 次",
+        "reason": {
+          "viewer": "观众"
+        },
+        "viewers_other": "{{count}} 位观众",
+        "reconnect": "重新连接",
+        "reconnectLabel": "重新连接 {{name}}",
+        "reconnecting": "{{name}} 正在重新连接。",
+        "stop": "结束",
+        "stopLabel": "结束 {{name}} 的接收",
+        "stopTitle": "要结束 {{name}} 的接收吗？",
+        "stopBody_other": "{{count}} 位观众的观看将被中断。",
+        "stopped": "已结束 {{name}} 的接收。",
+        "site": "源的地址",
+        "transcoding": "转换",
+        "direct_other": "{{count}} 个直接播放",
+        "transcoded_other": "{{count}} 个已转换",
+        "ring": "启动缓冲",
+        "viewersTitle": "观众",
+        "noViewers": "目前没有人在观看。",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "直接播放",
+          "audio_transcode": "声音已转换",
+          "video_transcode": "已转换"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "无声：没有用于转换的隔离环境"
+        }
+      },
+      "diagnostics": {
+        "title": "监控和诊断",
+        "intro": "无法连接的频道、有问题的串流、重新连接和日志。文本中不含登录凭据，地址只显示主机。",
+        "strip": "监控数据",
+        "now": "当前信号不稳",
+        "nothingNow": "目前没有信号不稳的频道。",
+        "days7": "最近 7 天",
+        "days7Summary": "{{outages}} 次中断 · {{reconnects}} 次重新连接",
+        "outagesValue_other": "{{number}} 次中断",
+        "reconnectsValue_other": "{{number}} 次重新连接",
+        "alert": "提醒",
+        "alertValue_other": "{{count}} 分钟后",
+        "alertUsedOnly": "仅限正在使用的频道",
+        "columns": {
+          "channel": "频道",
+          "state": "状态",
+          "message": "消息",
+          "actions": "操作"
+        },
+        "kind": {
+          "unreachable": "无法连接",
+          "no_audio": "没有声音",
+          "reconnecting": "重新连接"
+        },
+        "since": "自 {{time}} 起",
+        "next": "下次尝试 {{time}}",
+        "check": "检查",
+        "edit": "编辑频道",
+        "sources": "源",
+        "accessCheck": "检查访问",
+        "accessCheckUntil": "检查访问 · 下次尝试 {{time}}",
+        "patternA": "源拒绝了新的连接（模式 A） · 预防性接收暂停至 {{time}}",
+        "patternB": "源断开了较早的连接（模式 B） · 预防性接收暂停至 {{time}}",
+        "restingRule": "预防性接收的暂停时长：30 分钟，第二次 6 小时，之后 24 小时。这是运行时的行为，不是针对每个源的设置；重启后会被重置。",
+        "heat": "每小时中断次数",
+        "perChannel": "按频道",
+        "outages": "中断",
+        "reconnects": "重新连接",
+        "lastError": "最近错误",
+        "log": {
+          "title": "日志",
+          "kind": "类型",
+          "allKinds": "全部",
+          "at": "时间",
+          "event": "事件",
+          "empty": "没有条目。",
+          "more": "加载更多"
+        },
+        "rules": {
+          "title": "监控规则",
+          "summary_other": "{{count}} 分钟后提醒 · 少量检查",
+          "reconnect": {
+            "label": "重新连接",
+            "value": "固定间隔 1、2、5、10、20 秒，之后为“信号不稳”；不可调整"
+          },
+          "stall": {
+            "label": "停滞",
+            "value": "10 秒没有数据；对于 HLS，如果目标时长的 1.5 倍更长，则以此为准"
+          },
+          "start": {
+            "label": "启动时限",
+            "value": "每次尝试收到第一个字节前最长 15 秒；进入“运行中”前 15 至 45 秒"
+          },
+          "notify": {
+            "label": "通知管理员",
+            "value_other": "正在使用的频道信号不稳超过 {{count}} 分钟时；每个源每小时一次"
+          },
+          "checks": {
+            "label": "检查空闲频道",
+            "value": "仅限任一个人资料收藏的频道；每次只检查一个，绝不检查正在接收的源"
+          },
+          "noRoundRobin": "包含 10,000 个频道的列表不会被逐一轮流检查。"
+        },
+        "channelTitle": "诊断 {{name}}",
+        "checkNow": "立即检查",
+        "checkHelp": "依次连接每个源一次，并读取数据直到串流开始运行，最长不超过启动时限。",
+        "copy": "复制技术信息",
+        "copied": "已复制技术信息。",
+        "copyFailed": "复制失败。"
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "接收已开始",
+          "ingest_ended": "接收已结束",
+          "reconnect": "重新连接",
+          "disturbed": "信号不稳",
+          "recovered": "已恢复可用",
+          "precaution_resting": "预防性接收已暂停",
+          "single_stream": "单连接模式",
+          "access_check": "检查访问",
+          "import_done": "导入完成",
+          "import_failed": "导入失败"
+        }
+      }
+    },
     "editor": {
       "close": "关闭",
       "openAdmin": "在管理中打开",
@@ -3218,6 +3961,7 @@
         "audiobook": "有声书",
         "podcast": "播客",
         "radio": "广播",
+        "live": "电视直播",
         "unknown": "数量未知"
       },
       "kinds": {
@@ -3226,7 +3970,8 @@
         "extra": "花絮",
         "audiobook": "有声书",
         "podcast": "播客",
-        "radio": "广播"
+        "radio": "广播",
+        "live": "电视直播"
       },
       "partial": {
         "streams": "在请求再次成功之前，列表中会缺少部分播放。",
@@ -3308,7 +4053,8 @@
         "stopBody": "“{{station}}”的播放将在几秒内在设备上停止。",
         "stopConfirm": "停止广播",
         "stopped": "已停止 {{profile}} 的广播。"
-      }
+      },
+      "live": "直播"
     },
     "podcasts": {
       "title": "播客",
@@ -3751,16 +4497,19 @@
       "kind": {
         "library": "媒体库",
         "radio": "广播",
+        "livetv": "电视直播",
         "collections": "合集",
         "picks": "推荐"
       },
       "name": {
         "radio": "广播",
+        "livetv": "电视直播",
         "collections": "合集",
         "picks": "用户推荐"
       },
       "content": {
         "stations_other": "{{number}} 个电台",
+        "channels_other": "{{number}} 个频道",
         "collections_other": "{{number}} 个合集",
         "titles_other": "{{number}} 部作品"
       },
@@ -4055,6 +4804,7 @@
       "overview": "概览",
       "areas": {
         "media": "媒体",
+        "livetv": "电视直播",
         "people": "用户与设备",
         "home": "首页",
         "automation": "自动化",
@@ -4079,6 +4829,7 @@
         "jobsRunning_other": "{{name}}，{{formatted}} 个正在运行",
         "jobsFailed_other": "{{name}}，{{formatted}} 个失败",
         "silent_other": "{{name}}，{{formatted}} 个 Webhook 无消息",
+        "liveDisturbed_other": "{{name}}，{{formatted}} 个频道信号不稳",
         "integrations": "{{name}}，已设置 {{configured}} / {{total}} 个",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4143,6 +4894,21 @@
       },
       "audiobookSources": {
         "title": "有声书来源"
+      },
+      "liveOverview": {
+        "title": "概览"
+      },
+      "liveSources": {
+        "title": "源"
+      },
+      "liveChannels": {
+        "title": "频道"
+      },
+      "liveStreams": {
+        "title": "串流"
+      },
+      "liveDiagnostics": {
+        "title": "诊断"
       },
       "server": {
         "title": "服务器"
@@ -4431,7 +5197,10 @@
         "tagsFailed_other": "{{count}} 个标签未设置",
         "tagFailedEntry": "{{entry}}：{{reason}}",
         "toUntagged": "查看缺失的标签"
-      }
+      },
+      "liveSetup": "添加源、检查频道、为账户开通",
+      "liveOpen": "打开电视直播",
+      "liveMore_other": "电视直播中还有 {{count}} 条提示"
     },
     "integrations": {
       "title": "集成",
@@ -5106,6 +5875,14 @@
         "limitFixed": "限额：{{limit}}。管理员的限额无法在此更改。",
         "savedOn": "{{email}} 现在可以请求作品。",
         "savedOff": "{{email}} 不能再请求作品。"
+      },
+      "live": {
+        "title": "电视直播",
+        "switch": "电视直播",
+        "chip": "电视直播",
+        "help": "此账户可以使用电视直播。主个人资料为其下的个人资料做决定。",
+        "revoke": "保存时，这些个人资料正在进行的电视直播播放将会结束。",
+        "noAgeCheck": "电视直播没有年龄检查。如果主个人资料允许，设有年龄限制的个人资料也能看到所有频道。"
       }
     },
     "backup": {
@@ -5187,6 +5964,12 @@
         "title": "服务器正在重启",
         "body": "备份（版本 {{version}}）已检查完毕，将在启动时导入。服务器再次响应后，将打开登录页面。",
         "noSecrets": "此备份不包含凭据：之后请在“集成”中重新输入密钥、电子邮件服务器和 Telegram 机器人。"
+      },
+      "live": {
+        "title": "备份中的电视直播",
+        "summary": "源和频道，不含缓冲",
+        "holds": "录制内容和缓冲不包含在备份中。备份包括源、频道、对应关系和计划。",
+        "secrets": "不含机密的备份会清空源的登录凭据。恢复后，你需要重新输入源的访问信息。"
       }
     },
     "restart": {
@@ -5412,7 +6195,8 @@
         "library": "媒体库",
         "metadata": "元数据",
         "delivery": "发送",
-        "system": "系统"
+        "system": "系统",
+        "livetv": "电视直播"
       },
       "card": {
         "queued": "等待中",
@@ -5835,6 +6619,16 @@
           "name": "删除媒体库",
           "description": "删除媒体库及其所有作品和相关数据，但从不删除文件；删除前先备份数据库。",
           "trigger": "管理中的“删除媒体库…”；如果运行失败，媒体库会恢复"
+        },
+        "livetv_sources_refresh": {
+          "name": "更新频道列表",
+          "description": "重新读取源的频道列表并比对其中的频道；自定义名称、台标、编号和收藏保持不变。",
+          "trigger": "“立即更新”和添加源时"
+        },
+        "livetv_logo_fetch": {
+          "name": "获取频道台标",
+          "description": "通过服务器限速获取频道台标并保存。",
+          "trigger": "导入中有新的或已更改的台标时"
         }
       },
       "tabs": {
@@ -5866,6 +6660,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "实时更新已暂停",
+      "livetvPause": "暂停会停止导入和检查，但绝不会停止接收。",
       "filter": {
         "label": "按状态筛选任务类型",
         "all": "全部",
@@ -8206,6 +9001,352 @@
       "removed": "已移出我的片单：{{title}}",
       "unwatched": "已移除已观看标记：{{title}}",
       "listed": "已将 {{count}} 部作品加入我的片单"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "电视直播",
+      "count_other": "{{count, number}} 个频道",
+      "label_other": "{{name}}，{{count, number}} 个频道"
+    },
+    "tabs": {
+      "label": "电视直播栏目",
+      "start": "首页",
+      "channels": "频道",
+      "guide": "节目指南",
+      "recordings": "录制",
+      "reminders": "提醒"
+    },
+    "home": {
+      "title": "电视直播",
+      "now": "正在播出",
+      "soon": "即将播出",
+      "recent": "最近观看",
+      "favorites": "我的频道",
+      "genres": "按类型",
+      "all": "全部",
+      "allFavorites": "所有收藏的频道",
+      "clearRecent": "清空列表",
+      "recentCleared": "“最近观看”列表已清空。",
+      "recentEmpty": "你最近看过的频道会显示在这里。",
+      "favoritesEmpty": "还没有收藏的频道。请点按频道列表中的心形图标。",
+      "entries": "快捷入口",
+      "allChannels": "所有频道",
+      "allChannelsHint": "查找、筛选并观看频道",
+      "myChannelsHint": "查看并排列你收藏的频道",
+      "guide": "电视节目指南",
+      "noEpg": "目前没有这些频道的节目数据。你仍然可以观看。",
+      "empty": {
+        "title": "还没有频道",
+        "body": "服务器管理员设置好后，频道会显示在这里。"
+      }
+    },
+    "channels": {
+      "title": "频道",
+      "count_other": "{{count, number}} 个频道",
+      "countOf_other": "{{shown, number}} / {{count, number}} 个频道",
+      "search": "搜索频道",
+      "searchPlaceholder": "名称或编号",
+      "group": "分组",
+      "allChannels": "所有频道",
+      "myChannels": "我的频道",
+      "country": "国家/地区",
+      "language": "语言",
+      "category": "分类",
+      "view": {
+        "label": "视图",
+        "list": "列表",
+        "tiles": "平铺"
+      },
+      "filters": {
+        "label": "筛选",
+        "active": "当前筛选",
+        "reset": "清除所有筛选",
+        "remove": "移除筛选 {{label}}",
+        "none": "没有值",
+        "clear": "清除所选",
+        "done": "完成",
+        "close": "关闭筛选",
+        "show_other": "显示 {{count, number}} 个频道",
+        "search": "搜索：{{q}}",
+        "open_other": "筛选（{{count}}）"
+      },
+      "columns": {
+        "number": "编号",
+        "channel": "频道",
+        "now": "现在",
+        "next": "接下来"
+      },
+      "list": "电视直播频道",
+      "watch": "观看 {{name}}",
+      "watchNumber": "观看 {{number}} {{name}}",
+      "more": "关于 {{name}} 的更多信息",
+      "menu": {
+        "watch": "观看",
+        "addFavorite": "添加到“我的频道”",
+        "removeFavorite": "从“我的频道”中移除"
+      },
+      "favorite": {
+        "add": "将 {{name}} 添加到“我的频道”",
+        "remove": "将 {{name}} 从“我的频道”中移除",
+        "added": "{{name}} 已加入“我的频道”。",
+        "removed": "{{name}} 已从“我的频道”中移除。",
+        "failed": "操作未成功。请重试。",
+        "undo": "撤销"
+      },
+      "unavailable": "暂时无法使用",
+      "disturbed": "信号不稳",
+      "noAudio": "无声音",
+      "noVideo": "仅声音",
+      "groupHead_other": "{{group}} · {{count, number}} 个频道",
+      "empty": {
+        "title": "没有频道",
+        "body": "服务器管理员设置好后，频道会显示在这里。"
+      },
+      "noMatch": {
+        "title": "没有符合筛选条件的频道",
+        "action": "清除筛选"
+      },
+      "pageFailed": "列表的一部分未能加载。",
+      "allCountries": "所有国家/地区",
+      "allLanguages": "所有语言"
+    },
+    "category": {
+      "general": "综合",
+      "news": "新闻",
+      "sports": "体育",
+      "movies_series": "电影和剧集",
+      "documentary": "纪录片",
+      "kids": "少儿",
+      "music": "音乐",
+      "culture": "文化",
+      "regional": "地方",
+      "entertainment": "娱乐",
+      "other": "其他"
+    },
+    "favorites": {
+      "title": "我的频道",
+      "order": "调整顺序",
+      "done": "完成",
+      "orderLabel": "“我的频道”的顺序",
+      "orderHint": "Alt+↑ 和 Alt+↓ 可移动该行。",
+      "moveUp": "上移 {{name}}",
+      "moveDown": "下移 {{name}}",
+      "remove": "移除 {{name}}",
+      "position": "{{name}}，第 {{position}} 个，共 {{count}} 个",
+      "empty": {
+        "title": "还没有收藏的频道",
+        "body": "请点按频道列表中的心形图标。",
+        "action": "前往频道"
+      },
+      "orderKept": "顺序未更改"
+    },
+    "epg": {
+      "none": "没有节目数据",
+      "noneButPlays": "没有节目数据 · 频道仍可播放",
+      "now": "现在",
+      "next": "接下来",
+      "from": "{{time}} 起",
+      "remaining": "还剩 {{minutes}} 分钟",
+      "past": "该节目已结束。Slouchcat 不提供错过节目的回看。"
+    },
+    "guide": {
+      "jumpNow": "现在",
+      "today": "今天",
+      "tomorrow": "明天",
+      "primeTime": "黄金时段",
+      "searchProgram": "搜索节目指南"
+    },
+    "player": {
+      "label": "直播播放器",
+      "toolbar": "控制",
+      "back": "返回",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "直播",
+      "backToLive": "回到直播",
+      "behind": "落后直播 {{offset}}",
+      "since": "自 {{time}} 起",
+      "notBeforeJoin": "{{time}} 之前不可用",
+      "nextChannel": "下一个频道",
+      "previousChannel": "上一个频道",
+      "nextChannelNamed": "下一个频道：{{channel}}",
+      "previousChannelNamed": "上一个频道：{{channel}}",
+      "channelButton": "频道",
+      "channelList": "频道列表",
+      "listOf": "列表：{{name}}",
+      "listChoice": "选择列表",
+      "current": "正在播放",
+      "wrapped": "已回到开头：{{channel}}",
+      "listEmpty": "此列表中没有频道。",
+      "numberEntry": "频道编号",
+      "noChannelNumber": "没有编号为 {{number}} 的频道",
+      "loading": "正在加载 {{channel}}",
+      "slow": "比平时花的时间更长……",
+      "reconnecting": "正在重新连接……",
+      "retryIn": "{{seconds}} 秒后重试",
+      "fallback": "已切换到备用源。",
+      "retuned": "已重新选台",
+      "oldestGone": "最早的一分钟已被丢弃。将从 {{time}} 继续。",
+      "pausedTooLong": "播放暂停时间过长，已重新开始。",
+      "starting": {
+        "connecting": "正在连接源",
+        "waiting_picture": "正在等待画面开始（画面组较长）",
+        "waiting_transcode": "转换即将开始",
+        "first_segment": "正在准备第一部分",
+        "retrying": "正在重试"
+      },
+      "info": "信息",
+      "noAudio": "此频道没有声音。",
+      "audio": "音频",
+      "audioTrack": "音轨 {{number}}",
+      "switchingAudio": "正在切换音轨……",
+      "subtitles": "字幕",
+      "subtitlesBrowser": "字幕将在 Slouchcat 的后续版本中提供。",
+      "subtitlesTeletext": "此频道仅以图文电视形式发送字幕。Slouchcat 暂时无法显示。",
+      "subtitlesNone": "此频道没有发送字幕。",
+      "separateTrack": "此源将{{track}}作为单独的轨道提供。Slouchcat 暂时无法显示。",
+      "settings": "设置",
+      "quality": "画质",
+      "qualityOption": {
+        "auto": "自动",
+        "original": "原画",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "此个人资料最高为 {{quality}}",
+      "transcoded": "已转换",
+      "qualityTranscoded": "{{quality}}，已转换",
+      "fullscreen": "全屏",
+      "exitFullscreen": "退出全屏",
+      "help": "键盘快捷键",
+      "keys": {
+        "title": "直播播放器中的按键",
+        "zap": "下一个或上一个频道，也可用 Page Up 和 Page Down",
+        "number": "此编号的频道",
+        "list": "频道列表",
+        "info": "当前和接下来的节目信息",
+        "volume": "调高或调低音量",
+        "mute": "静音或取消静音",
+        "fullscreen": "全屏",
+        "audio": "音频",
+        "quality": "画质",
+        "help": "此帮助",
+        "back": "关闭菜单，否则退出播放器"
+      },
+      "listFiltered": "已筛选的列表",
+      "audioButton": "音频：{{track}}",
+      "qualityButton": "画质：{{quality}}",
+      "audioOmitted": "此频道的声音需要转换，但此服务器上没有用于转换的隔离环境。画面将无声播放。"
+    },
+    "errors": {
+      "unreachable": "目前无法连接 {{channel}}。Slouchcat 会继续尝试。",
+      "rightRevoked": "此个人资料已不再启用电视直播。",
+      "noTimeshift": "此个人资料未启用暂停和回退。",
+      "timeshiftUnavailable": "目前无法回退。",
+      "notPlayable": "此频道无法在此设备上播放。",
+      "transcodeOff": "此频道只有经过转换才能在此设备上播放，而此服务器目前已关闭转换。",
+      "gone": "此频道已不存在。",
+      "unavailable": "此频道已不可用。",
+      "busy": "服务器繁忙。请稍后重试。",
+      "sourceRefused": "此频道目前无法再建立连接。请尝试其他频道。",
+      "failed": "出了点问题。请重试。",
+      "title": "无法播放",
+      "retry": "重试",
+      "otherChannel": "其他频道",
+      "toStart": "前往首页",
+      "back": "返回"
+    },
+    "notFound": {
+      "title": "未找到",
+      "body": "这里没有此内容，或已不存在。",
+      "action": "前往首页"
+    },
+    "zap": {
+      "confirm": "你落后直播 {{offset}}。切换频道会丢失这段时间。",
+      "pressAgain": "再按一次即可切换",
+      "switch": "切换",
+      "stay": "留在此处",
+      "dontAsk": "不再询问"
+    },
+    "rec": {
+      "record": "录制",
+      "recording": "正在录制",
+      "scheduled": "已预约录制",
+      "series": "录制整个系列",
+      "plan": "预约录制",
+      "edit": "编辑录制",
+      "padBefore": "提前开始",
+      "padAfter": "延后结束",
+      "keep": "保留",
+      "keepUntilDeleted": "直到你删除",
+      "keepLast_other": "最近 {{count}} 集",
+      "episodesKnown": "可识别各集。已录制的集会被跳过。",
+      "episodesUnknown": "无法识别各集：重播也会被录制。",
+      "startNowLive": "从现在开始录制（直播）",
+      "untilStopped_other": "直到我停止（最长 {{count}} 小时）",
+      "startsNow": "录制将从现在（{{time}}）开始，而不是从节目开头开始。",
+      "mine": "我的录制",
+      "profiles": "我的个人资料的录制",
+      "upcoming": "即将录制",
+      "seriesRules": "系列",
+      "recurring": "重复",
+      "state": {
+        "done": "已完成",
+        "incomplete": "不完整",
+        "failed": "失败",
+        "rejected": "未录制",
+        "running": "正在录制"
+      },
+      "gaps_other": "{{count}} 处缺失，共 {{minutes}} 分钟",
+      "reason": {
+        "unreachable": "无法连接该频道。",
+        "quota": "账户存储空间已满。",
+        "serverDown": "当时服务器没有运行。",
+        "storage": "服务器上没有可用存储空间。",
+        "channelGone": "该频道当时已不存在。"
+      },
+      "deletesOn": "将于 {{date}} 删除",
+      "quota": "账户存储空间：已用 {{used}}，共 {{total}}"
+    },
+    "warn": {
+      "quota": "此录制可能无法放入账户的存储空间。",
+      "overlap": "与“{{title}}”时间重叠。两者都会被录制。",
+      "channelGone": "{{channel}} 已不可用。",
+      "timeChanged": "节目时间变更后的新时间：{{from}}–{{to}}。"
+    },
+    "reminder": {
+      "set": "提醒我",
+      "startsIn": "{{title}} 将在 {{minutes}} 分钟后于 {{channel}} 开始",
+      "switchOn": "立即观看"
+    },
+    "profile": {
+      "block": "电视直播",
+      "liveTv": "电视直播",
+      "liveTvHelp": "观看电视并查看节目。",
+      "recordings": "录制",
+      "recordingsHelp": "录制节目。录制内容会占用账户的存储空间。",
+      "timeshift": "时移",
+      "timeshiftHelp": "暂停和回退电视直播，最多回到你开始收看的时刻。",
+      "needsLive": "请先开启电视直播。",
+      "on": "开",
+      "off": "关",
+      "summary": "电视直播：{{state}}",
+      "noAgeCheck": "电视直播会显示频道播出的所有内容。Slouchcat 不会检查频道或节目的分级。",
+      "capped": "你的账户未启用此功能。服务器管理员可以更改。",
+      "confirm": {
+        "title": "为 {{name}} 开启电视直播？",
+        "body": "开启后，{{name}} 将在没有年龄检查的情况下看到所有频道和节目。",
+        "action": "开启",
+        "cancel": "取消"
+      }
+    },
+    "tv": {
+      "arrangeHint": "按 OK 拿起一行。用 ↑ 和 ↓ 移动，按 OK 放下，按返回取消。",
+      "channelsHint": "OK 观看・→ 爱心・频道 +/− 翻一页・数字键：按编号选频道",
+      "playerHint": "↑ ↓ 切换频道・← 频道列表・→ 信息・OK 操作"
     }
   }
 }

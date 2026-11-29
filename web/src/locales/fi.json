@@ -2415,6 +2415,780 @@
         "limit": "Luonnos on saavuttanut enimmäismäärän {{max}} vaihetta. Ota se käyttöön tai hylkää ennen kuin muutat lisää."
       }
     },
+    "live": {
+      "on": "päällä",
+      "off": "pois",
+      "secret": {
+        "set": "asetettu",
+        "notSet": "ei asetettu"
+      },
+      "responsibility": {
+        "title": "Vastuu lähteistä",
+        "summary": "Käyttöoikeudet · ei yhteyksien laskentaa",
+        "v1": "Lisättyjen lähteiden käyttö ja jakaminen kotitaloudessa on ylläpitäjän vastuulla. Slouchcat ei tarkista käyttöoikeuksia.",
+        "v2": "Slouchcat ei laske yhteyksiä palveluntarjoajittain eikä tunne tilauksia. Palveluntarjoajan sallimien samanaikaisten yhteyksien määrää on seurattava itse. Jokainen katsottava kanava varaa yhden yhteyden; saman kanavan katsojat jakavat sen.",
+        "v5": "Slouchcat ei toista kopiosuojattuja lähetysvirtoja eikä kierrä mitään suojausta.",
+        "v6": "Xtream-tunnuksista Slouchcat tuo vain live-TV:n. Palveluntarjoajan elokuvia ja sarjoja ei tuoda."
+      },
+      "errors": {
+        "importRunning": "Tämän lähteen tuonti on käynnissä. Yritä uudelleen, kun se on valmis.",
+        "tooFast": "Liian monta pyyntöä lyhyessä ajassa. Odota hetki ja yritä uudelleen.",
+        "changed": "Tämän lähteen tai kanavan kautta on sillä välin käynnistynyt jotain muuta. Tarkista määrä ja vahvista uudelleen.",
+        "hasSource": "Kanavalla on vielä lähde. Vain lähteettömät ja kadonneet kanavat voi poistaa.",
+        "active": "Kanava on käytössä. Poista se ensin käytöstä.",
+        "conflict": "Tämä ei ole mahdollista nykyisessä tilassa."
+      },
+      "code": {
+        "unknown": "Virhe ({{code}})",
+        "not_a_playlist": "Vastaus ei ole kanavalista.",
+        "hls_manifest_not_list": "Tämä ei ole kanavaluettelo vaan yksittäinen lähetysvirta (HLS-manifesti).",
+        "too_large": "Lista on liian suuri.",
+        "line_too_long": "Rivi on pidempi kuin 64 KiB.",
+        "too_many_entries": "Listassa on liian monta merkintää.",
+        "truncated": "Lista on vajaa (katkennut).",
+        "list_incomplete": "Lista on selvästi vajaa.",
+        "unreachable": "Palvelimeen ei saada yhteyttä.",
+        "timeout": "Palvelimeen ei saada yhteyttä (aikakatkaisu).",
+        "auth_rejected": "Kirjautuminen hylättiin (väärä käyttäjänimi tai salasana).",
+        "local_not_allowed": "Kotiverkon kohde ei ole sallittu.",
+        "unsupported_scheme": "Protokollaa ei tueta.",
+        "redirect_downgrade": "Uudelleenohjaus https → http hylättiin.",
+        "too_many_redirects": "Liian monta uudelleenohjausta.",
+        "http_status": "Palvelin vastasi virheellä.",
+        "invalid_response": "Palvelimen vastaus on virheellinen.",
+        "too_deep": "Lista viittaa muihin listoihin liian monen tason kautta.",
+        "access_missing": "Syötä tunnukset uudelleen: tallennetut kirjautumistiedot puuttuvat (esimerkiksi palautuksen jälkeen varmuuskopiosta ilman salaisuuksia).",
+        "interrupted": "Tuonti keskeytyi.",
+        "file_missing": "Ladattua tiedostoa ei enää ole. Lataa se uudelleen.",
+        "drm": "Kopiosuojattu lähetysvirta (DRM).",
+        "url_missing": "Osoite puuttuu.",
+        "bad_url": "Virheellinen osoite.",
+        "name_missing": "Nimi puuttuu."
+      },
+      "duration": {
+        "days": "{{days}} pv {{hours}} h",
+        "hours": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "category": {
+        "general": "Yleinen",
+        "news": "Uutiset",
+        "sports": "Urheilu",
+        "movies_series": "Elokuvat ja sarjat",
+        "documentary": "Dokumentit",
+        "kids": "Lapset",
+        "music": "Musiikki",
+        "culture": "Kulttuuri",
+        "regional": "Alueellinen",
+        "entertainment": "Viihde",
+        "other": "Muu"
+      },
+      "tech": {
+        "video": "Kuva",
+        "audio": "Ääni",
+        "subtitles": "Tekstitykset",
+        "bitrate": "Bittinopeus",
+        "segment": "Segmentin pituus",
+        "frames": "{{number}} kuvaa/s",
+        "fields": "{{number}} puolikuvaa/s",
+        "mono": "mono",
+        "stereo": "stereo",
+        "channels_one": "{{count}} kanava",
+        "channels_other": "{{count}} kanavaa",
+        "playability": "Toistettavuus",
+        "playable": {
+          "transcode_only": "toistuu vain muunnettuna",
+          "long_gop": "pitkät kuvaryhmät: ei nopeaa käynnistystä"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg-eristys",
+        "active": "käytössä",
+        "activeNote": "Muunnos vain eristyksessä",
+        "unavailable": "Eristys ei käytettävissä",
+        "unavailableNote": "Live-TV:n muunnos pois päältä",
+        "noticeTitle": "Eristys ei käytettävissä: live-TV:n muunnos pois päältä",
+        "noticeBody": "{{reason}} Live-TV toistetaan vain alkuperäisenä; kanavat, jotka laite voi toistaa vain muunnettuina, eivät toistu siinä. Muunnosta ilman eristystä ei ole.",
+        "reason": {
+          "landlock_missing": "Isäntäkoneen ytimessä ei ole Landlock-tukea.",
+          "seccomp_missing": "Isäntäkoneen ytimessä ei ole seccomp-tukea.",
+          "other": "FFmpegin eristystä ei voi ottaa käyttöön tässä järjestelmässä."
+        }
+      },
+      "setup": {
+        "title": "Ota live-TV käyttöön",
+        "body": "Ei vielä lähdettä. Näin live-TV tulee kotitalouteen:",
+        "done": "valmis",
+        "steps": {
+          "source": "Lisää lähde",
+          "channels": "Tarkista kanavat",
+          "accounts": "Salli tileille"
+        }
+      },
+      "attention": {
+        "title": "Vaatii huomiota",
+        "none": "Kaikki kunnossa.",
+        "count_one": "{{count}} ilmoitus",
+        "count_other": "{{count}} ilmoitusta",
+        "kind": {
+          "channel_disturbed": "Kanava {{channel}} ei ole tavoitettavissa {{time}} alkaen.",
+          "source_import_failed": "Lähteen ”{{source}}” tuonti epäonnistui: {{reason}} Aiempi lista pysyy käytössä.",
+          "source_access_check": "Lähde ”{{source}}”: tarkista tunnukset. {{reason}}",
+          "source_host_mismatch": "Lähde ”{{source}}” mainitsee isäntiä alkuperiensä ulkopuolelta; niihin ei lähetetä tunnuksia.",
+          "other": "Live-TV:llä on ilmoitus {{time}} alkaen."
+        },
+        "link": {
+          "diagnostics": "Avaa diagnostiikka",
+          "source": "Näytä lähde",
+          "edit": "Muokkaa lähdettä"
+        },
+        "all": "Kaikki live-TV:ssä"
+      },
+      "overview": {
+        "title": "Live-TV",
+        "intro": "Lähteiden, kanavien ja vastaanoton tila yhdellä silmäyksellä.",
+        "manageChannels": "Hallitse kanavia",
+        "strip": {
+          "label": "Live-TV lukuina",
+          "state": "Tila",
+          "channels": "Kanavat",
+          "channelsValue": "{{active}} käytössä",
+          "channelsNote": "yhteensä {{total}} · {{disturbed}} häiriössä",
+          "ingests": "Vastaanotot",
+          "ingestsNote": "Yhteydet lähteisiin",
+          "ofMax": "{{count}} / {{max}}",
+          "viewers": "Katsojat",
+          "transcodes_one": "{{number}} muunnos",
+          "transcodes_other": "{{number}} muunnosta"
+        },
+        "state": {
+          "ready": "Valmis",
+          "limited": "Rajoitettu",
+          "limitedNote_one": "{{number}} kanava häiriössä",
+          "limitedNote_other": "{{number}} kanavaa häiriössä",
+          "noSource": "Ei lähdettä"
+        },
+        "ingests": {
+          "title": "Aktiiviset vastaanotot",
+          "all": "Kaikki vastaanotot",
+          "failed": "Vastaanotot puuttuvat, kunnes pyyntö taas onnistuu."
+        },
+        "resources": {
+          "title": "Resurssit",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "Slouchcatin RAM",
+          "ring": "Käynnistyspuskurit muistissa",
+          "ringOf": "{{used}} / {{budget}}",
+          "missing": "– (ei käytettävissä tässä järjestelmässä)"
+        }
+      },
+      "sources": {
+        "title": "Lähteet",
+        "intro": "Kanavalistat ja lähetysvirrat, joista Slouchcat muodostaa kanavat. Hallinta näyttää osoitteista vain skeeman, isännän ja portin, tunnuksia ei koskaan.",
+        "add": "Lisää lähde",
+        "caption": "Live-TV:n lähteet",
+        "empty": "Ei vielä lähdettä. Lisää kanavalista (M3U), Xtream-tunnukset tai yksittäinen lähetysvirta.",
+        "columns": {
+          "name": "Nimi",
+          "kind": "Tyyppi",
+          "channels": "Kanavat",
+          "import": "Viimeisin päivitys",
+          "next": "Seuraava",
+          "actions": "Toiminnot"
+        },
+        "kind": {
+          "m3u_url": "M3U-URL",
+          "m3u_file": "M3U-tiedosto",
+          "xtream": "Xtream",
+          "single": "Yksittäinen virta"
+        },
+        "channelsValue": "{{active}} käytössä / {{total}}",
+        "byHand": "vain käsin",
+        "importState": {
+          "never": "ei koskaan",
+          "running": "käynnissä…",
+          "ok": "kunnossa",
+          "unchanged": "ennallaan",
+          "failed": "epäonnistui"
+        },
+        "progress": "käynnissä… {{done}} / {{total}} merkintää",
+        "singleStream": "Yhden yhteyden tila",
+        "accessCheck": "Tarkista tunnukset",
+        "refresh": "Päivitä nyt",
+        "refreshLabel": "Päivitä {{name}} nyt",
+        "refreshing": "”{{name}}” päivitetään.",
+        "test": "Testaa",
+        "testLabel": "Testaa {{name}}",
+        "testOf": "Testi: ”{{name}}”",
+        "edit": "Muokkaa",
+        "remove": "Poista",
+        "removed": "”{{name}}” on poistettu.",
+        "lastRuns": "Näytä viimeisimmät tuonnit",
+        "failedTitle": "Tuonti ”{{name}}” epäonnistui: {{reason}}",
+        "failedBody": "Aiempi lista pysyy käytössä.",
+        "removeTitle": "Poistetaanko lähde ”{{name}}”?",
+        "removeBody_one": "Tästä lähteestä tulee {{count}} kanava; {{orphans}} niistä on ilman muuta lähdettä.",
+        "removeBody_other": "Tästä lähteestä tulee {{count}} kanavaa; {{orphans}} niistä on ilman muuta lähdettä.",
+        "orphans": {
+          "label_one": "Mitä tehdään kanavalle, jolla ei ole muuta lähdettä?",
+          "label_other": "Mitä tehdään {{count}} kanavalle, joilla ei ole muuta lähdettä?",
+          "keep": "Säilytä ilman lähdettä ja piilotettuina",
+          "delete": "Poista ne"
+        },
+        "removeRunning_one": "Tämän lähteen kautta katsoo nyt {{count}} katsoja. Toisto päättyy 5 sekunnin kuluessa.",
+        "removeRunning_other": "Tämän lähteen kautta katsoo nyt {{count}} katsojaa. Toistot päättyvät 5 sekunnin kuluessa.",
+        "removeKept": "Säilytettyjen kanavien suosikit ja kohdistukset säilyvät.",
+        "viewersChanged_one": "Nyt tämän lähteen kautta katsoo {{count}} katsoja. Tarkista ja vahvista uudelleen.",
+        "viewersChanged_other": "Nyt tämän lähteen kautta katsoo {{count}} katsojaa. Tarkista ja vahvista uudelleen.",
+        "details": {
+          "site": "Osoite",
+          "file": "ladattu tiedosto",
+          "access": "Tunnukset",
+          "newChannels": "Tarjoa uudet kanavat heti",
+          "groups": "Ryhmät",
+          "missing": "Kadonneet kanavat",
+          "origins": "Muut alkuperät",
+          "hostMismatch": "Lista mainitsee isäntiä alkuperien ulkopuolelta; niihin ei lähetetä tunnuksia eikä otsakkeita.",
+          "runs": "Viimeisimmät tuonnit",
+          "noRuns": "Ei vielä tuontia."
+        }
+      },
+      "test": {
+        "failed": "Testi epäonnistui",
+        "line": "(rivi {{line}})",
+        "manifest": "Lisätäänkö yksittäisenä virtana?",
+        "playlist": "Kanavalista tunnistettu",
+        "xtream": "Tunnukset kunnossa",
+        "stream": "Lähetysvirta tunnistettu",
+        "entries": "Merkinnät",
+        "groups": "Ryhmät",
+        "withLogo": "logollisia",
+        "liveChannels": "Live-kanavat",
+        "categories": "Luokat",
+        "reachable": "Tavoitettavissa",
+        "yes": "kyllä",
+        "response": "Vastausaika",
+        "firstFrame": "Ensimmäinen kuva",
+        "seconds": "{{value}} s",
+        "noAudio": "Ääntä ei havaittu"
+      },
+      "form": {
+        "newTitle": "Lisää lähde",
+        "newIntro": "Vaiheittain: valitse tyyppi, syötä tunnukset, testaa, tarkista esikatselu, säädä asetukset, ota käyttöön.",
+        "editTitle": "Muuta lähdettä",
+        "editIntro": "Samat tiedot kuin lisättäessä. Tallennetut osoitteet ja tunnukset voi korvata, mutta niitä ei voi lukea.",
+        "back": "Lähteet",
+        "stepsLabel": "Vaiheet",
+        "stepOf": "Vaihe {{position}}/{{count}} · {{title}}",
+        "steps": {
+          "kind": "Tyyppi",
+          "address": "Osoite ja tunnukset",
+          "test": "Testaa",
+          "preview": "Esikatselu",
+          "settings": "Asetukset",
+          "apply": "Ota käyttöön"
+        },
+        "next": "Seuraava",
+        "previous": "Takaisin",
+        "name": "Nimi",
+        "nameHelp": "Esimerkiksi ”Kaapelioperaattori”.",
+        "kind": {
+          "label": "Lähteen tyyppi",
+          "option": {
+            "m3u_url": "Kanavalista osoitteena (M3U/M3U8-URL)",
+            "m3u_file": "Kanavalista tiedostona (M3U/M3U8)",
+            "xtream": "Xtream Codes -tunnukset",
+            "single": "Yksittäinen lähetysvirta"
+          },
+          "help": {
+            "m3u_url": "Palveluntarjoaja antaa kanavalistan osoitteen.",
+            "m3u_file": "Kanavat ovat tiedostossa.",
+            "xtream": "Palveluntarjoaja antaa palvelimen, käyttäjänimen ja salasanan. Vain live-TV tuodaan, ei elokuvia eikä sarjoja.",
+            "single": "Yksi osoite yhdelle kanavalle: HTTP(S) ja MPEG-TS tai HLS."
+          }
+        },
+        "address": {
+          "url": "Osoite",
+          "urlHelp": "Vain tallennetaan, ei näytetä enää koskaan; sen jälkeen hallinta näyttää skeeman, isännän ja portin.",
+          "server": "Palvelin",
+          "serverHelp": "Palveluntarjoajan http(s)://isäntä:portti; sen jälkeen vain skeema, isäntä ja portti.",
+          "stored": "Osoite tallennettu",
+          "replace": "Syötä uusi osoite"
+        },
+        "file": {
+          "label": "Tiedosto",
+          "none": "Ei vielä tiedostoa.",
+          "stored": "Lähteellä on ladattu tiedosto.",
+          "uploaded": "{{name}} ({{size}}) ladattu",
+          "pick": "Valitse tiedosto",
+          "replace": "Korvaa",
+          "help": ".m3u tai .m3u8, enintään 200 MiB.",
+          "tooLarge": "Tiedosto on suurempi kuin 200 MiB.",
+          "missing": "Valitse ensin tiedosto."
+        },
+        "access": {
+          "label": "Käyttäjänimi ja salasana",
+          "username": "Käyttäjänimi",
+          "password": "Salasana",
+          "optional": "Vain osoitteelle, joka vaatii kirjautumisen.",
+          "change": "Muuta",
+          "remove": "Poista",
+          "removing": "poistetaan tallennettaessa",
+          "keep": "Säilytä"
+        },
+        "headers": {
+          "label": "Otsakkeet",
+          "none": "Ei otsakkeita.",
+          "name": "Otsakkeen nimi",
+          "nameInvalid": "Vain kirjaimia, numeroita ja yhdysviivoja, enintään 64 merkkiä.",
+          "value": "Arvo",
+          "newValue": "Uusi arvo: {{name}}",
+          "replace": "Korvaa arvo",
+          "replaceLabel": "Korvaa otsakkeen {{name}} arvo",
+          "remove": "Poista",
+          "removeLabel": "Poista otsake {{name}}",
+          "unnamed": "nimetön",
+          "add": "Lisää otsake"
+        },
+        "userAgent": {
+          "label": "User agent",
+          "default": "Slouchcatin oletus",
+          "own": "Oma user agent",
+          "value": "Oma user agent",
+          "help": "Vain kirjoitettava kuten otsake; tyhjä säilyttää tallennetun."
+        },
+        "origins": {
+          "label": "Alkuperät",
+          "help": "Oletuksena tunnukset ja otsakkeet lähetetään vain syötetyn osoitteen alkuperään. Muut alkuperät lisätään yksitellen; https-lähteen salaisuuksia ei koskaan lähetetä http-alkuperään.",
+          "none": "Vain osoitteen alkuperä.",
+          "new": "Muu alkuperä",
+          "newHelp": "Skeema, isäntä ja portti, esimerkiksi https://cdn.example.net:443",
+          "add": "Lisää alkuperä",
+          "remove": "Poista",
+          "removeLabel": "Poista alkuperä {{origin}}",
+          "invalid": "Vain skeema, isäntä ja portti (http tai https), ilman polkua ja käyttäjää."
+        },
+        "takeover": {
+          "newChannels": "Tarjoa uudet kanavat heti",
+          "newChannelsHelp": "Pois: uudet kanavat tulevat kanavalistaan pois käytöstä, suodatin ”Uusi”.",
+          "groups": "Tuo lähteen ryhmät",
+          "numbers": "Tuo lähteen kanavanumerot",
+          "numbersHelp": "Koskee vain uusia kanavia; omat numerot säilyvät.",
+          "refresh": "Lähde päivitetään käsin (”Päivitä nyt”)."
+        },
+        "test": {
+          "help": "Slouchcat hakee osoitteen kerran eikä muuta yhtään kanavaa.",
+          "fix": "Palaa osoitteeseen painikkeella ”Takaisin” ja yritä uudelleen.",
+          "asSingle": "Lisää yksittäisenä virtana",
+          "first": "Testaa lähde ensin."
+        },
+        "single": {
+          "label": "Mihin lähetysvirta kuuluu?",
+          "new": "Luo uusi kanava",
+          "add": "Lisää olemassa olevan kanavan varalähteeksi",
+          "name": "Kanavan nimi",
+          "number": "Numero",
+          "search": "Hae kanavia",
+          "channel": "Kanava",
+          "pick": "Valitse kanava"
+        },
+        "apply": {
+          "action": "Tallenna lähde ja tuo kanavat",
+          "excluded": "Tuomatta jääneet merkinnät"
+        },
+        "panels": {
+          "general": "Yleiset",
+          "address": "Osoite ja tunnukset",
+          "headers": "Otsakkeet ja user agent",
+          "origins": "Alkuperät",
+          "takeover": "Tuonti"
+        },
+        "summary": {
+          "access": "käyttäjä ja salasana asetettu",
+          "noAccess": "ilman kirjautumista",
+          "headers_one": "{{count}} otsake asetettu ({{names}})",
+          "headers_other": "{{count}} otsaketta asetettu ({{names}})",
+          "origins_one": "{{number}} muu alkuperä",
+          "origins_other": "{{number}} muuta alkuperää",
+          "takeover": "uudet kanavat {{newChannels}} · ryhmät {{groups}} · numerot {{numbers}}"
+        },
+        "saved": "”{{name}}” on tallennettu.",
+        "confirmTitle": "Muodostetaanko tämän lähteen vastaanotto uudelleen?",
+        "confirmBody_one": "Tämän lähteen kautta katsoo nyt {{count}} katsoja. Muutoksen myötä toisto päättyy 5 sekunnin kuluessa ja yhdistää uudelleen.",
+        "confirmBody_other": "Tämän lähteen kautta katsoo nyt {{count}} katsojaa. Muutoksen myötä toistot päättyvät 5 sekunnin kuluessa ja yhdistävät uudelleen.",
+        "confirmAction": "Muuta",
+        "remove": "Poista lähde"
+      },
+      "import": {
+        "title": "Tuonti",
+        "heading": "Tuonti ”{{name}}” · {{time}}",
+        "intro": "Mitä tuonti muutti tai muuttaisi.",
+        "back": "Takaisin lähteeseen",
+        "strip": "Tuonnin yhteenveto",
+        "groups": "Merkinnät tyypeittäin",
+        "group": {
+          "new": "Uudet",
+          "changed": "Muuttuneet",
+          "missing": "Kadonneet",
+          "duplicate": "Mahdolliset kaksoiskappaleet",
+          "faulty": "Virheelliset merkinnät",
+          "unchanged": "Ennallaan"
+        },
+        "keptAlways": "Aina säilyvät: omat nimet, omat logot, ryhmät, kanavanumerot, katsojien suosikit ja kohdistukset.",
+        "missingNote": "Kadonneet kanavat on piilotettu katsojilta; niiden tiedot pysyvät tallessa.",
+        "emptyGroup": "Ei tämän tyypin merkintöjä.",
+        "firstOnly": "Ensimmäiset {{shown}}/{{total}} merkintää.",
+        "line": "Rivi {{line}}",
+        "take": "Tuo",
+        "takeLabel": "Tuo {{name}}",
+        "channelId": "Kanava #{{id}}",
+        "columns": {
+          "name": "Nimi listassa",
+          "line": "Rivi",
+          "reason": "Syy",
+          "changes": "Mikä muuttui",
+          "kept": "Mikä säilyy",
+          "favorites": "Suosikit",
+          "duplicateOf": "Oletettu kanava",
+          "actions": "Toiminnot"
+        },
+        "change": {
+          "name_changed": "Nimi lähteessä muuttui",
+          "url_changed": "Osoite muuttui",
+          "logo_changed": "Lähteen logo muuttui",
+          "group_changed": "Ryhmä muuttui",
+          "number_changed": "Numero muuttui",
+          "identity_conflict": "Tunniste monitulkintainen"
+        },
+        "kept": {
+          "own_name": "Oma nimi säilyy",
+          "own_logo": "Oma logo säilyy",
+          "own_number": "Oma numero säilyy"
+        },
+        "outcome": {
+          "running": "käynnissä",
+          "ok": "kunnossa",
+          "unchanged": "ennallaan",
+          "failed": "epäonnistui",
+          "preview": "esikatselu"
+        },
+        "countsLine": "{{new}} uutta · {{changed}} muuttunutta · {{missing}} kadonnutta",
+        "failedTitle": "Listaa ei voitu lukea: {{reason}}",
+        "failedBody_one": "Aiempi kanava pysyy ennallaan.",
+        "failedBody_other": "Aiemmat {{count}} kanavaa pysyvät ennallaan.",
+        "retry": "Yritä nyt uudelleen",
+        "delete": "Poista kanava…",
+        "deleteLabel": "Poista {{name}}",
+        "deleteTitle": "Poistetaanko kanava ”{{name}}”?",
+        "deleteBody_one": "{{count}} profiililla se on suosikkina; suosikki menetetään.",
+        "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
+        "deleted": "”{{name}}” on poistettu."
+      },
+      "channels": {
+        "title": "Kanavat",
+        "intro": "Kaikkien lähteiden kaikki kanavat. Nimen napsauttaminen avaa kanavan muokattavaksi.",
+        "add": "Lisää kanava",
+        "strip": "Kanavat lukuina",
+        "counts": {
+          "active": "Käytössä",
+          "activeValue": "{{active}} / {{total}}"
+        },
+        "search": "Hae kanavia",
+        "searchPlaceholder": "Nimi, numero tai nimi lähteessä",
+        "filters": {
+          "status": "Tila",
+          "source": "Lähde",
+          "category": "Luokka",
+          "sort": "Lajittele",
+          "all": "Kaikki",
+          "allSources": "Kaikki lähteet",
+          "allCategories": "Kaikki luokat"
+        },
+        "sort": {
+          "number": "Numero",
+          "name": "Nimi",
+          "status": "Tila"
+        },
+        "activeFilters": "Käytössä olevat suodattimet",
+        "resetFilters": "Poista kaikki suodattimet",
+        "removeFilter": "Poista suodatin {{filter}}",
+        "caption": "Live-TV:n kanavat",
+        "count_one": "{{number}} kanava",
+        "count_other": "{{number}} kanavaa",
+        "empty": "Ei vielä kanavia. Lisää ensin lähde.",
+        "noMatch": "Mikään kanava ei vastaa.",
+        "columns": {
+          "number": "Nro",
+          "name": "Kanava",
+          "place": "Maa · kieli",
+          "category": "Luokka",
+          "sources": "Lähteet",
+          "status": "Tila",
+          "enabled": "Käytössä"
+        },
+        "inSource": "Lähde: {{name}}",
+        "sourcesValue_one": "{{number}} (aktiivinen: {{name}})",
+        "sourcesValue_other": "{{number}} (aktiivinen: {{name}})",
+        "status": {
+          "available": "Saatavilla",
+          "disturbed": "Häiriö",
+          "missing": "Kadonnut",
+          "no_source": "Ilman lähdettä",
+          "inactive": "Pois käytöstä",
+          "new": "Uusi"
+        },
+        "statusSince": {
+          "disturbed": "Häiriö {{time}} alkaen",
+          "missing": "Kadonnut {{time}} alkaen"
+        },
+        "enabledLabel": "{{name}} käytössä",
+        "enabled": "”{{name}}” näkyy taas katsojille.",
+        "disabled": "”{{name}}” on piilotettu kaikelta uudelta.",
+        "ended_one": "”{{name}}” on piilotettu; {{count}} toisto on päättynyt.",
+        "ended_other": "”{{name}}” on piilotettu; {{count}} toistoa on päättynyt.",
+        "disableTitle": "Piilotetaanko {{name}}?",
+        "disableBody_one": "{{count}} katsoja jatkaa enintään 12 tuntia. Piilottaminen ei ole suojaustoimi.",
+        "disableBody_other": "{{count}} katsojaa jatkaa enintään 12 tuntia. Piilottaminen ei ole suojaustoimi.",
+        "disable": "Piilota",
+        "disableAndEnd": "Piilota ja lopeta heti"
+      },
+      "editor": {
+        "close": "Sulje kanava",
+        "number": "Nro {{number}}",
+        "enabled": "Käytössä",
+        "disabledSince": "Piilotettu {{time}} alkaen; käynnissä olevat toistot päättyvät viimeistään 12 tuntia sen jälkeen.",
+        "panels": {
+          "general": "Yleiset",
+          "logo": "Logo",
+          "groups": "Ryhmät",
+          "streams": "Lähteet",
+          "technical": "Tekniikka",
+          "availability": "Saatavuus",
+          "usage": "Käyttö"
+        },
+        "name": "Nimi",
+        "resetName": "Palauta lähteen nimi",
+        "numberLabel": "Numero",
+        "country": "Maa",
+        "countryHelp": "Kaksi kirjainta, esimerkiksi FI",
+        "language": "Kieli",
+        "languageHelp": "Kielikoodi, esimerkiksi fi",
+        "category": "Luokka",
+        "noCategory": "Ei mitään",
+        "logo": "Logo",
+        "logoSource": "lähteestä",
+        "logoOwn": "oma osoite",
+        "logoUrl": "Oma osoite",
+        "logoUrlField": "Logon osoite",
+        "logoUrlHelp": "Vain julkiset osoitteet; palvelin hakee kuvan.",
+        "logoAfterSave": "Oma osoite näkyy tallennuksen jälkeen.",
+        "noGroups": "Ei ryhmiä",
+        "groupsHelp": "Ryhmät tulevat lähteistä; omat ryhmät tulevat myöhemmin.",
+        "streamsSummary_one": "{{number}} lähde, aktiivinen: {{name}}",
+        "streamsSummary_other": "{{number}} lähdettä, aktiivinen: {{name}}",
+        "streamsHelp": "Jos ensimmäinen lähde ei toimi, Slouchcat käyttää seuraavalla avauskerralla seuraavaa.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "ei vielä tarkistettu",
+          "ok": "kunnossa",
+          "failing": "ei toimi",
+          "drm": "kopiosuojattu",
+          "encrypted": "salattu",
+          "local_not_allowed": "kotiverkon kohde ei ole sallittu",
+          "unsupported": "ei tuettu"
+        },
+        "testLabel": "Testaa {{name}}",
+        "up": "Siirrä ylös",
+        "upLabel": "Siirrä {{name}} ylös",
+        "down": "Siirrä alas",
+        "downLabel": "Siirrä {{name}} alas",
+        "notMeasured": "ei vielä mitattu",
+        "noAudio": "Kanavalla ei ole ääntä",
+        "noVideo": "Kanavalla ei ole kuvaa",
+        "availabilitySummary_one": "{{state}}, {{count}} katkos 7 päivässä",
+        "availabilitySummary_other": "{{state}}, {{count}} katkosta 7 päivässä",
+        "openDiagnostics": "Avaa diagnostiikka",
+        "favorites_one": "{{number}} suosikki",
+        "favorites_other": "{{number}} suosikkia",
+        "save": "Tallenna",
+        "saved": "”{{name}}” on tallennettu.",
+        "endNow": "Lopeta heti…",
+        "endNowTitle": "Lopetetaanko kaikki kanavan {{name}} toistot heti?",
+        "endNowBody_one": "{{count}} katsoja näkee ilmoituksen ”Kanava ei ole käytettävissä”. Samalla kanava piilotetaan.",
+        "endNowBody_other": "{{count}} katsojaa näkee ilmoituksen ”Kanava ei ole käytettävissä”. Samalla kanava piilotetaan.",
+        "endNowAction": "Lopeta heti",
+        "delete": "Poista kanava",
+        "deleteTitle": "Poistetaanko kanava ”{{name}}”?",
+        "deleteBody_one": "{{count}} profiililla se on suosikkina; suosikki menetetään.",
+        "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
+        "deleted": "”{{name}}” on poistettu."
+      },
+      "streams": {
+        "title": "Aktiiviset lähetysvirrat",
+        "intro": "Jokainen kanava, jota Slouchcat parhaillaan vastaanottaa, lähteineen, katsojineen ja tekniikoineen. Laitekohtaiset yksittäiset toistot ovat kohdassa Käyttäjät & laitteet › Suoratoistot.",
+        "strip": "Vastaanotto lukuina",
+        "transcodes": "Muunnokset",
+        "incoming": "Saapuva kaistanleveys",
+        "incomingNote": "lähteistä",
+        "filter": "Suodata tilan mukaan",
+        "all": "Kaikki",
+        "caption": "Käynnissä olevat vastaanotot",
+        "empty": "Slouchcat ei vastaanota juuri nyt yhtään kanavaa.",
+        "noneOfState": "Tässä tilassa ei ole juuri nyt vastaanottoja.",
+        "columns": {
+          "channel": "Kanava",
+          "source": "Aktiivinen lähde",
+          "state": "Vastaanotto",
+          "reason": "Syy",
+          "runtime": "Kesto",
+          "viewers": "Katsojat",
+          "bitrate": "Bittinopeus",
+          "actions": "Toiminnot"
+        },
+        "mainSource": "{{name}} (päälähde)",
+        "fallbackSource": "Varalähde {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Yhdistetään",
+          "running": "Käynnissä",
+          "reconnecting": "Odottaa",
+          "disturbed": "Häiriö",
+          "grace": "Lisäaika"
+        },
+        "attempt": "Yritys {{n}}/{{of}}",
+        "reason": {
+          "viewer": "Katsoja"
+        },
+        "viewers_one": "{{count}} katsoja",
+        "viewers_other": "{{count}} katsojaa",
+        "reconnect": "Yhdistä uudelleen",
+        "reconnectLabel": "Yhdistä {{name}} uudelleen",
+        "reconnecting": "{{name}} yhdistää uudelleen.",
+        "stop": "Lopeta",
+        "stopLabel": "Lopeta kanavan {{name}} vastaanotto",
+        "stopTitle": "Lopetetaanko kanavan {{name}} vastaanotto?",
+        "stopBody_one": "{{count}} katsojan toisto keskeytyy.",
+        "stopBody_other": "{{count}} katsojan toisto keskeytyy.",
+        "stopped": "Kanavan {{name}} vastaanotto lopetettu.",
+        "site": "Lähteen osoite",
+        "transcoding": "Muunnos",
+        "direct_one": "{{count}} suoraan",
+        "direct_other": "{{count}} suoraan",
+        "transcoded_one": "{{count}} muunnettu",
+        "transcoded_other": "{{count}} muunnettua",
+        "ring": "Käynnistyspuskuri",
+        "viewersTitle": "Katsojat",
+        "noViewers": "Kukaan ei katso juuri nyt.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "suoraan",
+          "audio_transcode": "ääni muunnettu",
+          "video_transcode": "muunnettu"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "ilman ääntä: muunnokselle ei ole eristystä"
+        }
+      },
+      "diagnostics": {
+        "title": "Valvonta ja diagnostiikka",
+        "intro": "Tavoittamattomat kanavat, virheelliset lähetysvirrat, uudelleenyhdistämiset ja loki. Tekstit ilman tunnuksia, osoitteista vain isäntä.",
+        "strip": "Valvonta lukuina",
+        "now": "Häiriössä nyt",
+        "nothingNow": "Yksikään kanava ei ole juuri nyt häiriössä.",
+        "days7": "Viimeiset 7 päivää",
+        "days7Summary": "{{outages}} katkosta · {{reconnects}} uudelleenyhdistämistä",
+        "outagesValue_one": "{{number}} katkos",
+        "outagesValue_other": "{{number}} katkosta",
+        "reconnectsValue_one": "{{number}} uudelleenyhdistäminen",
+        "reconnectsValue_other": "{{number}} uudelleenyhdistämistä",
+        "alert": "Hälytys",
+        "alertValue_one": "{{count}} minuutin jälkeen",
+        "alertValue_other": "{{count}} minuutin jälkeen",
+        "alertUsedOnly": "vain käytetyille kanaville",
+        "columns": {
+          "channel": "Kanava",
+          "state": "Tila",
+          "message": "Ilmoitus",
+          "actions": "Toiminnot"
+        },
+        "kind": {
+          "unreachable": "Ei tavoitettavissa",
+          "no_audio": "Ei ääntä",
+          "reconnecting": "Uudelleenyhdistäminen"
+        },
+        "since": "{{time}} alkaen",
+        "next": "seuraava yritys {{time}}",
+        "check": "Tarkista",
+        "edit": "Muokkaa kanavaa",
+        "sources": "Lähteet",
+        "accessCheck": "Tarkista tunnukset",
+        "accessCheckUntil": "Tarkista tunnukset · seuraava yritys {{time}}",
+        "patternA": "Lähde hylkää lisäyhteyden (malli A) · ennakoiva vastaanotto on tauolla {{time}} asti",
+        "patternB": "Lähde katkaisi vanhemman yhteyden (malli B) · ennakoiva vastaanotto on tauolla {{time}} asti",
+        "restingRule": "Ennakoivan vastaanoton tauot: 30 minuuttia, toisella kerralla 6 tuntia, sen jälkeen 24 tuntia. Tämä on ajonaikaista toimintaa eikä lähdekohtainen asetus; uudelleenkäynnistys unohtaa sen.",
+        "heat": "Katkokset tunneittain",
+        "perChannel": "Kanavittain",
+        "outages": "Katkokset",
+        "reconnects": "Uudelleenyhdistämiset",
+        "lastError": "Viimeisin virhe",
+        "log": {
+          "title": "Loki",
+          "kind": "Tyyppi",
+          "allKinds": "Kaikki",
+          "at": "Aika",
+          "event": "Tapahtuma",
+          "empty": "Ei merkintöjä.",
+          "more": "Lataa lisää"
+        },
+        "rules": {
+          "title": "Valvonnan säännöt",
+          "summary_one": "Hälytys {{count}} min jälkeen · säästeliäät tarkistukset",
+          "summary_other": "Hälytys {{count}} min jälkeen · säästeliäät tarkistukset",
+          "reconnect": {
+            "label": "Uudelleenyhdistäminen",
+            "value": "kiinteä porrastus 1, 2, 5, 10, 20 sekuntia, sen jälkeen ”häiriö”; ei säädettävissä"
+          },
+          "stall": {
+            "label": "Pysähtyminen",
+            "value": "10 sekuntia ilman dataa; HLS:llä puolitoista kertaa tavoitekesto, jos se on pidempi"
+          },
+          "start": {
+            "label": "Käynnistyksen aikarajat",
+            "value": "ensimmäiseen tavuun 15 s yritystä kohden; tilaan ”käynnissä” 15–45 s"
+          },
+          "notify": {
+            "label": "Ilmoita ylläpitäjälle",
+            "value_one": "kun käytetty kanava on häiriössä yli {{count}} minuutin; kerran lähdettä ja tuntia kohden",
+            "value_other": "kun käytetty kanava on häiriössä yli {{count}} minuuttia; kerran lähdettä ja tuntia kohden"
+          },
+          "checks": {
+            "label": "Lepäävien kanavien tarkistus",
+            "value": "vain jonkin profiilin suosikkikanavat; yksi tarkistus kerrallaan, ei koskaan lähteessä, josta parhaillaan vastaanotetaan"
+          },
+          "noRoundRobin": "10 000 kanavan listaa ei tarkisteta vuorotellen."
+        },
+        "channelTitle": "Diagnostiikka: {{name}}",
+        "checkNow": "Tarkista nyt",
+        "checkHelp": "Yhdistää kerran kuhunkin lähteeseen vuorollaan ja lukee, kunnes lähetysvirta käynnistyy, enintään käynnistyksen aikarajojen verran.",
+        "copy": "Kopioi tekniset tiedot",
+        "copied": "Tekniset tiedot kopioitu.",
+        "copyFailed": "Kopiointi epäonnistui."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "vastaanotto alkoi",
+          "ingest_ended": "vastaanotto päättyi",
+          "reconnect": "uudelleenyhdistäminen",
+          "disturbed": "häiriö",
+          "recovered": "taas saatavilla",
+          "precaution_resting": "ennakoiva vastaanotto tauolla",
+          "single_stream": "yhden yhteyden tila",
+          "access_check": "tarkista tunnukset",
+          "import_done": "tuonti valmis",
+          "import_failed": "tuonti epäonnistui"
+        }
+      }
+    },
     "editor": {
       "close": "Sulje",
       "openAdmin": "Avaa hallinnassa",
@@ -3352,6 +4126,7 @@
         "audiobook": "Äänikirjat",
         "podcast": "Podcastit",
         "radio": "Radio",
+        "live": "Live-TV",
         "unknown": "Määrä tuntematon"
       },
       "kinds": {
@@ -3360,7 +4135,8 @@
         "extra": "Lisämateriaali",
         "audiobook": "Äänikirja",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "Live-TV"
       },
       "partial": {
         "streams": "Toistot puuttuvat listasta, kunnes pyyntö onnistuu taas.",
@@ -3444,7 +4220,8 @@
         "stopBody": "Aseman ”{{station}}” toisto päättyy laitteella muutamassa sekunnissa.",
         "stopConfirm": "Lopeta radio",
         "stopped": "Profiilin {{profile}} radio lopetettu."
-      }
+      },
+      "live": "Live"
     },
     "podcasts": {
       "title": "Podcastit",
@@ -3900,17 +4677,21 @@
       "kind": {
         "library": "Kirjasto",
         "radio": "Radio",
+        "livetv": "Live-TV",
         "collections": "Kokoelmat",
         "picks": "Suosikit"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "Live-TV",
         "collections": "Kokoelmat",
         "picks": "Käyttäjien suosikit"
       },
       "content": {
         "stations_one": "{{number}} asema",
         "stations_other": "{{number}} asemaa",
+        "channels_one": "{{number}} kanava",
+        "channels_other": "{{number}} kanavaa",
         "collections_one": "{{number}} kokoelma",
         "collections_other": "{{number}} kokoelmaa",
         "titles_one": "{{number}} nimike",
@@ -4215,6 +4996,7 @@
       "overview": "Yleiskuva",
       "areas": {
         "media": "Media",
+        "livetv": "Live-TV",
         "people": "Käyttäjät & laitteet",
         "home": "Etusivu",
         "automation": "Automaatio",
@@ -4246,6 +5028,8 @@
         "jobsFailed_other": "{{name}}, {{formatted}} epäonnistunutta",
         "silent_one": "{{name}}, {{formatted}} webhook vaiti",
         "silent_other": "{{name}}, {{formatted}} webhookia vaiti",
+        "liveDisturbed_one": "{{name}}, {{formatted}} kanava häiriössä",
+        "liveDisturbed_other": "{{name}}, {{formatted}} kanavaa häiriössä",
         "integrations": "{{name}}, {{configured}} / {{total}} otettu käyttöön",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4310,6 +5094,21 @@
       },
       "audiobookSources": {
         "title": "Äänikirjojen lähteet"
+      },
+      "liveOverview": {
+        "title": "Yleiskatsaus"
+      },
+      "liveSources": {
+        "title": "Lähteet"
+      },
+      "liveChannels": {
+        "title": "Kanavat"
+      },
+      "liveStreams": {
+        "title": "Lähetysvirrat"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnostiikka"
       },
       "server": {
         "title": "Palvelin"
@@ -4614,7 +5413,11 @@
         "tagsFailed_other": "{{count}} tunnistetta ei asetettu",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Näytä puuttuvat tunnisteet"
-      }
+      },
+      "liveSetup": "Lisää lähde, tarkista kanavat, salli tileille",
+      "liveOpen": "Avaa live-TV",
+      "liveMore_one": "{{count}} muu ilmoitus live-TV:ssä",
+      "liveMore_other": "{{count}} muuta ilmoitusta live-TV:ssä"
     },
     "integrations": {
       "title": "Integraatiot",
@@ -5305,6 +6108,14 @@
         "limitFixed": "Raja: {{limit}}. Ylläpitäjillä sitä ei voi muuttaa täällä.",
         "savedOn": "{{email}} saa nyt pyytää nimikkeitä.",
         "savedOff": "{{email}} ei enää saa pyytää nimikkeitä."
+      },
+      "live": {
+        "title": "Live-TV",
+        "switch": "Live-TV",
+        "chip": "Live-TV",
+        "help": "Tili saa käyttää live-TV:tä. Pääprofiili päättää omien profiiliensa puolesta.",
+        "revoke": "Profiilien käynnissä olevat live-TV-toistot päättyvät tallennettaessa.",
+        "noAgeCheck": "Live-TV:ssä ei ole ikärajatarkistusta. Ikärajalliset profiilit näkevät kaikki kanavat, jos pääprofiili sallii sen niille."
       }
     },
     "backup": {
@@ -5387,6 +6198,12 @@
         "title": "Palvelin käynnistyy uudelleen",
         "body": "Varmuuskopio (versio {{version}}) tarkistetaan ja otetaan käyttöön käynnistyksen yhteydessä. Heti kun palvelin vastaa taas, kirjautuminen avautuu.",
         "noSecrets": "Varmuuskopio ei sisällä tunnistetietoja: syötä avaimet, sähköpostipalvelin ja Telegram-botti sen jälkeen uudelleen integraatioissa."
+      },
+      "live": {
+        "title": "Live-TV varmuuskopiossa",
+        "summary": "Lähteet ja kanavat, ei puskureita",
+        "holds": "Tallenteet ja puskurit eivät kuulu varmuuskopioon. Lähteet, kanavat, kohdistukset ja ajastukset varmuuskopioidaan.",
+        "secrets": "Varmuuskopio ilman salaisuuksia tyhjentää lähteiden tunnukset. Palautuksen jälkeen lähteiden tunnukset syötetään uudelleen."
       }
     },
     "restart": {
@@ -5621,7 +6438,8 @@
         "library": "Kirjasto",
         "metadata": "Metatiedot",
         "delivery": "Toimitus",
-        "system": "Järjestelmä"
+        "system": "Järjestelmä",
+        "livetv": "Live-TV"
       },
       "card": {
         "queued": "Jonossa",
@@ -6055,6 +6873,16 @@
           "name": "Poista kirjasto",
           "description": "Poistaa kirjaston nimikkeineen ja kaikkineen, mutta ei koskaan tiedostoa; varmuuskopioi tietokannan ensin.",
           "trigger": "”Poista kirjasto…” hallinnassa; jos ajo epäonnistuu, kirjasto palaa"
+        },
+        "livetv_sources_refresh": {
+          "name": "Päivitä kanavalista",
+          "description": "Lukee lähteen kanavalistan uudelleen ja täsmäyttää sen kanavat; omat nimet, logot, numerot ja suosikit säilyvät.",
+          "trigger": "”Päivitä nyt” ja lähteen lisääminen"
+        },
+        "livetv_logo_fetch": {
+          "name": "Hae kanavalogot",
+          "description": "Hakee kanavien logot rajoitetulla nopeudella palvelimen kautta ja tallentaa ne.",
+          "trigger": "tuonti, jossa on uusia tai muuttuneita logoja"
         }
       },
       "tabs": {
@@ -6088,6 +6916,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Päivitykset tauolla",
+      "livetvPause": "Keskeyttäminen pysäyttää tuonnit ja tarkistukset, ei koskaan vastaanottoa.",
       "filter": {
         "label": "Suodata työtyypit tilan mukaan",
         "all": "Kaikki",
@@ -8508,6 +9337,362 @@
       "removed": "Poistettu omalta listalta: {{title}}",
       "unwatched": "Merkintä poistettu: {{title}}",
       "listed": "Lisätty omalle listalle: {{count}}"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "Live-TV",
+      "count_one": "{{count, number}} kanava",
+      "count_other": "{{count, number}} kanavaa",
+      "label_one": "{{name}}, {{count, number}} kanava",
+      "label_other": "{{name}}, {{count, number}} kanavaa"
+    },
+    "tabs": {
+      "label": "Live-TV:n osiot",
+      "start": "Alku",
+      "channels": "Kanavat",
+      "guide": "Opas",
+      "recordings": "Tallenteet",
+      "reminders": "Muistutukset"
+    },
+    "home": {
+      "title": "Live-TV",
+      "now": "Nyt ohjelmassa",
+      "soon": "Tulossa",
+      "recent": "Äskettäin katsotut",
+      "favorites": "Omat kanavat",
+      "genres": "Lajityypin mukaan",
+      "all": "Kaikki",
+      "allFavorites": "Kaikki suosikkikanavat",
+      "clearRecent": "Tyhjennä lista",
+      "recentCleared": "Lista ”Äskettäin katsotut” on tyhjä.",
+      "recentEmpty": "Viimeksi katsomasi kanavat näkyvät tässä.",
+      "favoritesEmpty": "Ei vielä suosikkikanavia. Napauta sydäntä kanavalistassa.",
+      "entries": "Pikavalinnat",
+      "allChannels": "Kaikki kanavat",
+      "allChannelsHint": "Etsi, suodata ja katso kanavia",
+      "myChannelsHint": "Katso ja järjestä suosikkikanavasi",
+      "guide": "TV-opas",
+      "noEpg": "Kanavien ohjelmatietoja ei ole juuri nyt. Voit silti katsoa.",
+      "empty": {
+        "title": "Ei vielä kanavia",
+        "body": "Kanavat näkyvät tässä heti, kun palvelimen ylläpitäjä on ottanut ne käyttöön."
+      }
+    },
+    "channels": {
+      "title": "Kanavat",
+      "count_one": "{{count, number}} kanava",
+      "count_other": "{{count, number}} kanavaa",
+      "countOf_one": "{{shown, number}} / {{count, number}} kanavaa",
+      "countOf_other": "{{shown, number}} / {{count, number}} kanavaa",
+      "search": "Hae kanavia",
+      "searchPlaceholder": "Nimi tai numero",
+      "group": "Ryhmä",
+      "allChannels": "Kaikki kanavat",
+      "myChannels": "Omat kanavat",
+      "country": "Maa",
+      "language": "Kieli",
+      "category": "Luokka",
+      "view": {
+        "label": "Näkymä",
+        "list": "Lista",
+        "tiles": "Ruudukko"
+      },
+      "filters": {
+        "label": "Suodattimet",
+        "active": "Käytössä olevat suodattimet",
+        "reset": "Poista kaikki suodattimet",
+        "remove": "Poista suodatin {{label}}",
+        "none": "Ei arvoja",
+        "clear": "Tyhjennä valinta",
+        "done": "Valmis",
+        "close": "Sulje suodattimet",
+        "show_one": "Näytä {{count, number}} kanava",
+        "show_other": "Näytä {{count, number}} kanavaa",
+        "search": "Haku: {{q}}",
+        "open_one": "Suodattimet ({{count}})",
+        "open_other": "Suodattimet ({{count}})"
+      },
+      "columns": {
+        "number": "Nro",
+        "channel": "Kanava",
+        "now": "Nyt",
+        "next": "Seuraavaksi"
+      },
+      "list": "Live-TV-kanavat",
+      "watch": "Katso {{name}}",
+      "watchNumber": "Katso {{number}} {{name}}",
+      "more": "Lisätietoja: {{name}}",
+      "menu": {
+        "watch": "Katso",
+        "addFavorite": "Lisää kohtaan Omat kanavat",
+        "removeFavorite": "Poista kohdasta Omat kanavat"
+      },
+      "favorite": {
+        "add": "Lisää {{name}} kohtaan Omat kanavat",
+        "remove": "Poista {{name}} kohdasta Omat kanavat",
+        "added": "{{name}} on nyt kohdassa Omat kanavat.",
+        "removed": "{{name}} ei ole enää kohdassa Omat kanavat.",
+        "failed": "Se ei onnistunut. Yritä uudelleen.",
+        "undo": "Kumoa"
+      },
+      "unavailable": "Ei käytettävissä juuri nyt",
+      "disturbed": "Häiriö",
+      "noAudio": "Ei ääntä",
+      "noVideo": "Vain ääni",
+      "groupHead_one": "{{group}} · {{count, number}} kanava",
+      "groupHead_other": "{{group}} · {{count, number}} kanavaa",
+      "empty": {
+        "title": "Ei kanavia",
+        "body": "Kanavat näkyvät tässä heti, kun palvelimen ylläpitäjä on ottanut ne käyttöön."
+      },
+      "noMatch": {
+        "title": "Mikään kanava ei vastaa suodattimia",
+        "action": "Poista suodattimet"
+      },
+      "pageFailed": "Osaa listasta ei voitu ladata.",
+      "allCountries": "Kaikki maat",
+      "allLanguages": "Kaikki kielet"
+    },
+    "category": {
+      "general": "Yleinen",
+      "news": "Uutiset",
+      "sports": "Urheilu",
+      "movies_series": "Elokuvat ja sarjat",
+      "documentary": "Dokumentit",
+      "kids": "Lapset",
+      "music": "Musiikki",
+      "culture": "Kulttuuri",
+      "regional": "Alueellinen",
+      "entertainment": "Viihde",
+      "other": "Muu"
+    },
+    "favorites": {
+      "title": "Omat kanavat",
+      "order": "Järjestä",
+      "done": "Valmis",
+      "orderLabel": "Omien kanavien järjestys",
+      "orderHint": "Alt+↑ ja Alt+↓ siirtävät riviä.",
+      "moveUp": "Siirrä {{name}} ylös",
+      "moveDown": "Siirrä {{name}} alas",
+      "remove": "Poista {{name}}",
+      "position": "{{name}}, sija {{position}} / {{count}}",
+      "empty": {
+        "title": "Ei vielä suosikkikanavia",
+        "body": "Napauta sydäntä kanavalistassa.",
+        "action": "Siirry kanaviin"
+      },
+      "orderKept": "Järjestys ei muuttunut"
+    },
+    "epg": {
+      "none": "Ei ohjelmatietoja",
+      "noneButPlays": "Ei ohjelmatietoja · kanava toistuu silti",
+      "now": "Nyt",
+      "next": "Seuraavaksi",
+      "from": "alkaen {{time}}",
+      "remaining": "{{minutes}} min jäljellä",
+      "past": "Tämä on päättynyt. Slouchcat ei tarjoa missattuja ohjelmia."
+    },
+    "guide": {
+      "jumpNow": "Nyt",
+      "today": "Tänään",
+      "tomorrow": "Huomenna",
+      "primeTime": "Parhaaseen katseluaikaan",
+      "searchProgram": "Hae oppaasta"
+    },
+    "player": {
+      "label": "Live-soitin",
+      "toolbar": "Hallinta",
+      "back": "Takaisin",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "Live",
+      "backToLive": "Takaisin livenä",
+      "behind": "{{offset}} livestä jäljessä",
+      "since": "alkaen {{time}}",
+      "notBeforeJoin": "Ei saatavilla ennen kello {{time}}",
+      "nextChannel": "Seuraava kanava",
+      "previousChannel": "Edellinen kanava",
+      "nextChannelNamed": "Seuraava kanava: {{channel}}",
+      "previousChannelNamed": "Edellinen kanava: {{channel}}",
+      "channelButton": "Kanava",
+      "channelList": "Kanavalista",
+      "listOf": "Lista: {{name}}",
+      "listChoice": "Valitse lista",
+      "current": "Nyt toistuu",
+      "wrapped": "Takaisin alkuun: {{channel}}",
+      "listEmpty": "Tässä listassa ei ole kanavia.",
+      "numberEntry": "Kanavanumero",
+      "noChannelNumber": "Kanavaa {{number}} ei ole",
+      "loading": "Ladataan: {{channel}}",
+      "slow": "Kestää tavallista kauemmin …",
+      "reconnecting": "Yhdistetään uudelleen …",
+      "retryIn": "Seuraava yritys {{seconds}} s kuluttua",
+      "fallback": "Vaihdettu varalähteeseen.",
+      "retuned": "Kanava viritetty uudelleen",
+      "oldestGone": "Vanhin minuutti on poistettu. Jatketaan kohdasta {{time}}.",
+      "pausedTooLong": "Toisto oli keskeytettynä liian kauan ja käynnistettiin uudelleen.",
+      "starting": {
+        "connecting": "Yhdistetään lähteeseen",
+        "waiting_picture": "Odotetaan kuvan alkua (pitkät kuvaryhmät)",
+        "waiting_transcode": "Muunnos alkaa",
+        "first_segment": "Valmistellaan ensimmäistä osaa",
+        "retrying": "Yritetään uudelleen"
+      },
+      "info": "Tiedot",
+      "noAudio": "Tällä kanavalla ei ole ääntä.",
+      "audio": "Ääni",
+      "audioTrack": "Ääniraita {{number}}",
+      "switchingAudio": "Vaihdetaan ääniraitaa …",
+      "subtitles": "Tekstitys",
+      "subtitlesBrowser": "Tekstitykset tulevat Slouchcatin myöhemmässä versiossa.",
+      "subtitlesTeletext": "Tämä kanava lähettää tekstityksen vain teksti-TV:nä. Slouchcat ei näytä sitä vielä.",
+      "subtitlesNone": "Tällä kanavalla ei ole tekstitystä.",
+      "separateTrack": "Tämä lähde toimittaa kohteen {{track}} erillisenä raitana. Slouchcat ei näytä sitä vielä.",
+      "settings": "Asetukset",
+      "quality": "Laatu",
+      "qualityOption": {
+        "auto": "Automaattinen",
+        "original": "Alkuperäinen",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "Enintään {{quality}} tälle profiilille",
+      "transcoded": "muunnettu",
+      "qualityTranscoded": "{{quality}}, muunnettu",
+      "fullscreen": "Koko näyttö",
+      "exitFullscreen": "Poistu koko näytöstä",
+      "help": "Pikanäppäimet",
+      "keys": {
+        "title": "Live-soittimen näppäimet",
+        "zap": "Seuraava tai edellinen kanava, myös Page Up ja Page Down",
+        "number": "Kanava tällä numerolla",
+        "list": "Kanavalista",
+        "info": "Nyt ja seuraavaksi -tiedot",
+        "volume": "Kovemmalle tai hiljemmalle",
+        "mute": "Mykistä tai poista mykistys",
+        "fullscreen": "Koko näyttö",
+        "audio": "Ääni",
+        "quality": "Laatu",
+        "help": "Tämä ohje",
+        "back": "Sulje valikko, muuten poistu soittimesta"
+      },
+      "listFiltered": "Suodatettu lista",
+      "audioButton": "Ääni: {{track}}",
+      "qualityButton": "Laatu: {{quality}}",
+      "audioOmitted": "Tämän kanavan ääni vaatii muunnoksen, eikä sen eristys ole käytettävissä tällä palvelimella. Kuva toistetaan ilman ääntä."
+    },
+    "errors": {
+      "unreachable": "{{channel}} ei ole tavoitettavissa juuri nyt. Slouchcat yrittää edelleen.",
+      "rightRevoked": "Live-TV ei ole enää käytössä tälle profiilille.",
+      "noTimeshift": "Tauko ja taaksepäin kelaus eivät ole käytössä tälle profiilille.",
+      "timeshiftUnavailable": "Taaksepäin kelaus ei ole nyt mahdollista.",
+      "notPlayable": "Tätä kanavaa ei voi toistaa tällä laitteella.",
+      "transcodeOff": "Tämä kanava toistuu tällä laitteella vain muunnettuna, ja muunnos on tällä palvelimella nyt pois päältä.",
+      "gone": "Tätä kanavaa ei ole enää.",
+      "unavailable": "Tämä kanava ei ole enää saatavilla.",
+      "busy": "Palvelin on kiireinen. Yritä hetken kuluttua uudelleen.",
+      "sourceRefused": "Tälle kanavalle ei voi nyt avata uutta yhteyttä. Kokeile toista kanavaa.",
+      "failed": "Jokin meni pieleen. Yritä uudelleen.",
+      "title": "Ei voi toistaa",
+      "retry": "Yritä uudelleen",
+      "otherChannel": "Toinen kanava",
+      "toStart": "Siirry alkuun",
+      "back": "Takaisin"
+    },
+    "notFound": {
+      "title": "Ei löytynyt",
+      "body": "Tätä ei ole täällä tai ei enää.",
+      "action": "Siirry alkuun"
+    },
+    "zap": {
+      "confirm": "Olet {{offset}} livestä jäljessä. Kanavan vaihto hylkää sen.",
+      "pressAgain": "Vaihda painamalla uudelleen",
+      "switch": "Vaihda",
+      "stay": "Pysy",
+      "dontAsk": "Älä kysy uudelleen"
+    },
+    "rec": {
+      "record": "Tallenna",
+      "recording": "Tallennetaan",
+      "scheduled": "Tallennus ajastettu",
+      "series": "Tallenna sarja",
+      "plan": "Ajasta tallennus",
+      "edit": "Muokkaa tallennusta",
+      "padBefore": "Aloita aikaisin",
+      "padAfter": "Lopeta myöhään",
+      "keep": "Säilytä",
+      "keepUntilDeleted": "kunnes poistat",
+      "keepLast_one": "viimeisin jakso",
+      "keepLast_other": "viimeiset {{count}} jaksoa",
+      "episodesKnown": "Jaksot tunnistetaan. Jo tallennetut jaksot ohitetaan.",
+      "episodesUnknown": "Jaksoja ei voi tunnistaa: myös uusintoja tallennetaan.",
+      "startNowLive": "Tallenna tästä hetkestä (live)",
+      "untilStopped_one": "Kunnes lopetan (enintään {{count}} tunti)",
+      "untilStopped_other": "Kunnes lopetan (enintään {{count}} tuntia)",
+      "startsNow": "Tallennus alkaa nyt ({{time}}), ei ohjelman alusta.",
+      "mine": "Omat tallenteet",
+      "profiles": "Profiiliesi tallenteet",
+      "upcoming": "Tulevat",
+      "seriesRules": "Sarjat",
+      "recurring": "Toistuvat",
+      "state": {
+        "done": "Valmis",
+        "incomplete": "Keskeneräinen",
+        "failed": "Epäonnistui",
+        "rejected": "Ei tallennettu",
+        "running": "Tallennetaan"
+      },
+      "gaps_one": "{{count}} aukko, yhteensä {{minutes}} minuuttia",
+      "gaps_other": "{{count}} aukkoa, yhteensä {{minutes}} minuuttia",
+      "reason": {
+        "unreachable": "Kanava ei ollut tavoitettavissa.",
+        "quota": "Tilin tallennustila oli täynnä.",
+        "serverDown": "Palvelin ei ollut käynnissä tuolloin.",
+        "storage": "Palvelimella ei ollut vapaata tilaa.",
+        "channelGone": "Kanavaa ei enää ollut."
+      },
+      "deletesOn": "Poistetaan {{date}}",
+      "quota": "Tilin tallennustila: {{used}} / {{total}} käytössä"
+    },
+    "warn": {
+      "quota": "Tämä tallenne ei todennäköisesti mahdu tilin tallennustilaan.",
+      "overlap": "Menee päällekkäin kohteen ”{{title}}” kanssa. Molemmat tallennetaan.",
+      "channelGone": "{{channel}} ei ole enää saatavilla.",
+      "timeChanged": "Uusi aika aikataulumuutoksen jälkeen: {{from}}–{{to}}."
+    },
+    "reminder": {
+      "set": "Muistuta minua",
+      "startsIn": "{{title}} alkaa {{minutes}} min kuluttua kanavalla {{channel}}",
+      "switchOn": "Katso nyt"
+    },
+    "profile": {
+      "block": "Live-TV",
+      "liveTv": "Live-TV",
+      "liveTvHelp": "Katso televisiota ja näe ohjelma.",
+      "recordings": "Tallenteet",
+      "recordingsHelp": "Tallenna ohjelmia. Tallenteet käyttävät tilin tallennustilaa.",
+      "timeshift": "Aikasiirto",
+      "timeshiftHelp": "Keskeytä ja kelaa live-TV:tä taaksepäin siihen asti, kun virittäydyit.",
+      "needsLive": "Ota ensin Live-TV käyttöön.",
+      "on": "päällä",
+      "off": "pois",
+      "summary": "Live-TV: {{state}}",
+      "noAgeCheck": "Live-TV näyttää kaiken, mitä kanava lähettää. Slouchcat ei tarkista kanavien tai ohjelmien ikärajoja.",
+      "capped": "Ei käytössä tililläsi. Palvelimen ylläpitäjä voi muuttaa tätä.",
+      "confirm": {
+        "title": "Otetaanko Live-TV käyttöön profiilille {{name}}?",
+        "body": "{{name}} näkee silloin kaikki kanavat ja ohjelmat ilman ikätarkistusta.",
+        "action": "Ota käyttöön",
+        "cancel": "Peruuta"
+      }
+    },
+    "tv": {
+      "arrangeHint": "OK nostaa rivin. Siirrä ↑ ja ↓ -painikkeilla, OK laskee sen alas, Takaisin peruu.",
+      "channelsHint": "OK katsoo · → sydän · Kanava +/− yksi sivu · Numerot: kanava numerolla",
+      "playerHint": "↑ ↓ vaihda kanavaa · ← kanavalista · → tiedot · OK ohjaimet"
     }
   }
 }

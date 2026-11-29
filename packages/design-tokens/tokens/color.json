@@ -153,6 +153,16 @@
         "base": { "$value": "#ec77a3" },
         "on": { "$value": "#1f0812" }
       }
+    },
+    "live": {
+      "$description": "Live TV (concept 28, 14 section 6.12): the dot of «LIVE» and of a recording.",
+      "record": {
+        "base": {
+          "$value": "#ff5a52",
+          "$description": "The dot of «LIVE» and «nimmt auf»; never the only sign, the word stands beside it."
+        },
+        "on": { "$value": "#16080a", "$description": "Text on a filled recording ground." }
+      }
     }
   }
 }

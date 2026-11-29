@@ -60,6 +60,7 @@ expect "the container script on Proxmox" "server" scripts/proxmox/create-contain
 expect "the launcher icons are held to the logo by a web test" "android android_server web" android/app-tv/src/main/res/drawable/banner.xml
 expect "the store graphics are held to the logo" "web" docs/store/grafiken/app-icon.svg
 expect "other store documents are documentation" "" docs/store/listing.md
+expect "the installation guide is read by a server test" "server" docs/INSTALLATION.md
 expect "the app icon is read by the Android launcher test" "android web e2e image" web/public/icon.svg
 expect "the e2e mocks run in the Android jobs too" "android_server web e2e image" web/e2e/seerr-server.mjs
 expect "an e2e spec does not reach Android" "web e2e image" web/e2e/wishes.spec.ts
@@ -118,6 +119,13 @@ reader_group() {
 }
 # Paths the search finds that the reading file writes, not reads: <file><TAB><path>.
 written=$'web/Taskfile.yml\tserver/internal/webassets/dist'
+# Readings of a file as text, not as something the reading file runs: the edge is checked, but the
+# read file does not take on the reader's groups (a server test that reads android/Taskfile.yml
+# does not make the scripts that Taskfile runs part of the server job).
+as_text=(
+  $'server/internal/api/live_cross_test.go\tandroid/Taskfile.yml'
+  $'server/internal/live/ingest/unit_test.go\tdeploy/Dockerfile'
+)
 
 # The patterns of the map's case, for a reading of a directory: a change anywhere below it must run
 # the reader's groups, also where a narrower line of the map decides (web/ and web/src/locales/*).
@@ -180,6 +188,22 @@ found() {
     [ -n "$f" ] || continue
     grep_ok -oE "['\"]($tops)/$seg(/$seg)*['\"]" -- "$f" >>"$tmp/raw" || return 1
   done <<<"$helpers"
+  # A module specifier (import ... from '../x', import('../x')) resolves against the importing
+  # file's folder: one that stays inside its module (web/src/features/admin/live imports
+  # ../server/parts, a folder of web) is no reading across modules.
+  local spec rel resolved
+  grep_ok -oE "(from|import\() *['\"]${up}['\"]" -- "${readers[@]}" >"$tmp/imports" || return 1
+  : >"$tmp/inside"
+  while IFS=: read -r f spec; do
+    [ -n "$f" ] || continue
+    rel=${spec#*[\"\']} rel=${rel%[\"\']}
+    resolved=$(realpath -m --relative-to=. "$(dirname "$f")/$rel")
+    [ "$resolved" = "$(sed -E 's#^(\.\./)+##' <<<"$rel")" ] || echo "$f:$rel" >>"$tmp/inside"
+  done <"$tmp/imports"
+  local rc=0
+  grep -vxFf "$tmp/inside" "$tmp/raw" >"$tmp/across" || rc=$?
+  [ "$rc" -le 1 ] || { echo "FAIL grep -vxFf ended with exit $rc" >&2; return 1; }
+  mv "$tmp/across" "$tmp/raw"
   # The sources the Dockerfiles copy from the build context, the repository's root.
   while IFS= read -r f; do
     awk -v f="$f" '($1 == "COPY" || $1 == "ADD") && !/--from=/ {
@@ -240,6 +264,7 @@ while [ "$changed" = 1 ]; do
   for edge in "${edge_list[@]}"; do
     reader=${edge%%$'\t'*} target=${edge#*$'\t'}
     [ -n "${groups_of[$target]+set}" ] || continue
+    [[ " ${as_text[*]} " != *" $edge "* ]] || continue
     for group in ${groups_of[$reader]}; do
       if [[ " ${groups_of[$target]} " != *" $group "* ]]; then
         groups_of[$target]="${groups_of[$target]} $group"

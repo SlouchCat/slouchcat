@@ -2337,6 +2337,749 @@
         "limit": "下書きの変更が上限の{{max}}ステップに達しました。続けて変更する前に、適用するか破棄してください。"
       }
     },
+    "live": {
+      "on": "オン",
+      "off": "オフ",
+      "secret": {
+        "set": "設定済み",
+        "notSet": "未設定"
+      },
+      "responsibility": {
+        "title": "ソースに関する責任",
+        "summary": "利用権 · 接続数のカウントなし",
+        "v1": "登録したソースを利用し、世帯内で共有する権利があることは、ご自身の責任で確認してください。Slouchcatは利用権を確認しません。",
+        "v2": "Slouchcatはプロバイダーごとの接続数を数えず、契約内容も把握しません。プロバイダーが同時に何件の接続を許可しているかは、ご自身で管理してください。視聴中のチャンネルは1件ずつ接続を使います。同じチャンネルを複数の視聴者が見る場合は、1件の接続を共有します。",
+        "v5": "Slouchcatはコピー保護されたストリームを再生せず、保護を回避することもありません。",
+        "v6": "XtreamのアクセスからSlouchcatが取り込むのはライブTVのみです。プロバイダーの映画やTV番組は取り込みません。"
+      },
+      "errors": {
+        "importRunning": "このソースのインポートを実行中です。完了してからもう一度お試しください。",
+        "tooFast": "短時間にリクエストが多すぎます。少し待ってからもう一度お試しください。",
+        "changed": "その間に、このソースまたはチャンネルで別の再生が始まりました。数を確認して、もう一度確定してください。",
+        "hasSource": "このチャンネルにはまだソースがあります。削除できるのは、ソースのないチャンネルか消失したチャンネルだけです。",
+        "active": "このチャンネルは有効です。先に無効にしてください。",
+        "conflict": "現在の状態ではこの操作はできません。"
+      },
+      "code": {
+        "unknown": "エラー（{{code}}）",
+        "not_a_playlist": "応答がチャンネルリストではありません。",
+        "hls_manifest_not_list": "これはチャンネルの一覧ではなく、単一のストリーム（HLSマニフェスト）です。",
+        "too_large": "リストが大きすぎます。",
+        "line_too_long": "64 KiBを超える行があります。",
+        "too_many_entries": "リストの項目数が多すぎます。",
+        "truncated": "リストが不完全です（途中で切れています）。",
+        "list_incomplete": "リストが明らかに不完全です。",
+        "unreachable": "サーバーに接続できません。",
+        "timeout": "サーバーに接続できません（タイムアウト）。",
+        "auth_rejected": "ログインが拒否されました（ユーザー名またはパスワードが正しくありません）。",
+        "local_not_allowed": "ホームネットワーク内の接続先は許可されていません。",
+        "unsupported_scheme": "対応していないプロトコルです。",
+        "redirect_downgrade": "httpsからhttpへのリダイレクトを拒否しました。",
+        "too_many_redirects": "リダイレクトが多すぎます。",
+        "http_status": "サーバーがエラーを返しました。",
+        "invalid_response": "サーバーの応答が無効です。",
+        "too_deep": "リストが別のリストを深く参照しすぎています。",
+        "access_missing": "アクセス情報を再入力してください。保存された認証情報がありません（シークレットなしのバックアップの後など）。",
+        "interrupted": "インポートが中断されました。",
+        "file_missing": "アップロードしたファイルがありません。もう一度アップロードしてください。",
+        "drm": "コピー保護されたストリーム（DRM）です。",
+        "url_missing": "アドレスがありません。",
+        "bad_url": "アドレスが無効です。",
+        "name_missing": "名前がありません。"
+      },
+      "duration": {
+        "days": "{{days}}日{{hours}}時間",
+        "hours": "{{hours}}時間{{minutes}}分",
+        "minutes": "{{minutes}}分"
+      },
+      "category": {
+        "general": "総合",
+        "news": "ニュース",
+        "sports": "スポーツ",
+        "movies_series": "映画・ドラマ",
+        "documentary": "ドキュメンタリー",
+        "kids": "キッズ",
+        "music": "音楽",
+        "culture": "文化",
+        "regional": "地域",
+        "entertainment": "バラエティ",
+        "other": "その他"
+      },
+      "tech": {
+        "video": "映像",
+        "audio": "音声",
+        "subtitles": "字幕",
+        "bitrate": "ビットレート",
+        "segment": "セグメント長",
+        "frames": "{{number}}フレーム/秒",
+        "fields": "{{number}}フィールド/秒",
+        "mono": "モノラル",
+        "stereo": "ステレオ",
+        "channels_other": "{{count}}ch",
+        "playability": "再生可否",
+        "playable": {
+          "transcode_only": "トランスコードが必要",
+          "long_gop": "GOPが長いため高速スタート不可"
+        }
+      },
+      "containment": {
+        "label": "FFmpegの隔離",
+        "active": "有効",
+        "activeNote": "トランスコードは隔離環境内でのみ実行",
+        "unavailable": "隔離は利用できません",
+        "unavailableNote": "ライブTVのトランスコードはオフ",
+        "noticeTitle": "隔離は利用できません：ライブTVのトランスコードはオフです",
+        "noticeBody": "{{reason}}ライブTVはオリジナルのままでのみ再生されます。トランスコードが必要なチャンネルは、そのデバイスでは再生できません。隔離なしでトランスコードすることはありません。",
+        "reason": {
+          "landlock_missing": "ホストのカーネルがLandlockに対応していません。",
+          "seccomp_missing": "ホストのカーネルがseccompに対応していません。",
+          "other": "このシステムではFFmpegの隔離を設定できません。"
+        }
+      },
+      "setup": {
+        "title": "ライブTVをセットアップ",
+        "body": "ソースはまだありません。ライブTVを世帯で使うまでの流れ：",
+        "done": "完了",
+        "steps": {
+          "source": "ソースを追加",
+          "channels": "チャンネルを確認",
+          "accounts": "アカウントを許可"
+        }
+      },
+      "attention": {
+        "title": "対応が必要",
+        "none": "問題はありません。",
+        "count_other": "{{count}}件のお知らせ",
+        "kind": {
+          "channel_disturbed": "{{channel}}は{{time}}から接続できません。",
+          "source_import_failed": "「{{source}}」のインポートに失敗しました：{{reason}}これまでのリストが引き続き有効です。",
+          "source_access_check": "ソース「{{source}}」：アクセス情報を確認してください。{{reason}}",
+          "source_host_mismatch": "ソース「{{source}}」がオリジン外のホストを指定しています。そこへは認証情報を送りません。",
+          "other": "ライブTVから{{time}}以降のお知らせがあります。"
+        },
+        "link": {
+          "diagnostics": "診断を開く",
+          "source": "ソースを表示",
+          "edit": "ソースを編集"
+        },
+        "all": "ライブTVのすべて"
+      },
+      "overview": {
+        "title": "ライブTV",
+        "intro": "ソース、チャンネル、受信の状態をひと目で確認できます。",
+        "manageChannels": "チャンネルを管理",
+        "strip": {
+          "label": "ライブTVの数値",
+          "state": "状態",
+          "channels": "チャンネル",
+          "channelsValue": "{{active}}件が有効",
+          "channelsNote": "{{total}}件中 · {{disturbed}}件が不安定",
+          "ingests": "受信",
+          "ingestsNote": "ソースへの接続",
+          "ofMax": "{{max}}件中{{count}}件",
+          "viewers": "視聴者",
+          "transcodes_other": "{{number}}件のトランスコード"
+        },
+        "state": {
+          "ready": "準備完了",
+          "limited": "制限あり",
+          "limitedNote_other": "{{number}}チャンネルが受信不安定",
+          "noSource": "ソースなし"
+        },
+        "ingests": {
+          "title": "アクティブな受信",
+          "all": "すべての受信",
+          "failed": "リクエストが再び成功するまで、受信の一覧は表示されません。"
+        },
+        "resources": {
+          "title": "リソース",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "SlouchcatのRAM",
+          "ring": "メモリー内の開始バッファー",
+          "ringOf": "{{budget}}中{{used}}",
+          "missing": "–（このシステムでは利用できません）"
+        }
+      },
+      "sources": {
+        "title": "ソース",
+        "intro": "Slouchcatがチャンネルを作成する元になるチャンネルリストとストリームです。管理画面ではアドレスをスキーム、ホスト、ポートのみで表示し、認証情報は表示しません。",
+        "add": "ソースを追加",
+        "caption": "ライブTVのソース",
+        "empty": "ソースはまだありません。チャンネルリスト（M3U）、Xtreamのアクセス、または単一ストリームを追加してください。",
+        "columns": {
+          "name": "名前",
+          "kind": "種類",
+          "channels": "チャンネル",
+          "import": "最終更新",
+          "next": "次回",
+          "actions": "操作"
+        },
+        "kind": {
+          "m3u_url": "M3U URL",
+          "m3u_file": "M3Uファイル",
+          "xtream": "Xtream",
+          "single": "単一ストリーム"
+        },
+        "channelsValue": "{{active}}件が有効 / {{total}}",
+        "byHand": "手動のみ",
+        "importState": {
+          "never": "未実行",
+          "running": "実行中…",
+          "ok": "正常",
+          "unchanged": "変更なし",
+          "failed": "失敗"
+        },
+        "progress": "実行中… {{total}}件中{{done}}件",
+        "singleStream": "単一接続モード",
+        "accessCheck": "アクセス情報を確認",
+        "refresh": "今すぐ更新",
+        "refreshLabel": "{{name}}を今すぐ更新",
+        "refreshing": "「{{name}}」を更新しています。",
+        "test": "テスト",
+        "testLabel": "{{name}}をテスト",
+        "testOf": "「{{name}}」のテスト",
+        "edit": "編集",
+        "remove": "外す",
+        "removed": "「{{name}}」を外しました。",
+        "lastRuns": "最近のインポートを表示",
+        "failedTitle": "「{{name}}」のインポートに失敗しました：{{reason}}",
+        "failedBody": "これまでのリストが引き続き有効です。",
+        "removeTitle": "ソース「{{name}}」を外しますか？",
+        "removeBody_other": "このソースから{{count}}チャンネルが来ています。そのうち{{orphans}}チャンネルにはほかのソースがありません。",
+        "orphans": {
+          "label_other": "ほかのソースがない{{count}}チャンネルはどうしますか？",
+          "keep": "ソースなしで非表示にして残す",
+          "delete": "削除"
+        },
+        "removeRunning_other": "現在、{{count}}人の視聴者がこのソースで視聴中です。再生は5秒以内に終了します。",
+        "removeKept": "残したチャンネルのお気に入りと割り当てはそのまま保持されます。",
+        "viewersChanged_other": "現在、{{count}}人の視聴者がこのソースで視聴中です。確認して、もう一度確定してください。",
+        "details": {
+          "site": "アドレス",
+          "file": "アップロードしたファイル",
+          "access": "認証情報",
+          "newChannels": "新しいチャンネルをすぐに公開",
+          "groups": "グループ",
+          "missing": "消失したチャンネル",
+          "origins": "追加のオリジン",
+          "hostMismatch": "リストがオリジン外のホストを指定しています。そこへは認証情報もヘッダーも送りません。",
+          "runs": "最近のインポート",
+          "noRuns": "インポートはまだありません。"
+        }
+      },
+      "test": {
+        "failed": "テスト失敗",
+        "line": "（{{line}}行目）",
+        "manifest": "単一ストリームとして追加しますか？",
+        "playlist": "チャンネルリストを認識しました",
+        "xtream": "アクセス情報は正常",
+        "stream": "ストリームを認識しました",
+        "entries": "項目",
+        "groups": "グループ",
+        "withLogo": "ロゴあり",
+        "liveChannels": "ライブチャンネル",
+        "categories": "カテゴリー",
+        "reachable": "接続可能",
+        "yes": "はい",
+        "response": "応答時間",
+        "firstFrame": "最初の映像まで",
+        "seconds": "{{value}}秒",
+        "noAudio": "音声が検出されません"
+      },
+      "form": {
+        "newTitle": "ソースを追加",
+        "newIntro": "手順：種類を選択、アクセス情報を入力、テスト、プレビューを確認、設定、取り込み。",
+        "editTitle": "ソースを変更",
+        "editIntro": "追加時と同じ項目です。保存済みのアドレスと認証情報は上書きできますが、読み出すことはできません。",
+        "back": "ソース",
+        "stepsLabel": "ステップ",
+        "stepOf": "ステップ{{position}}/{{count}} · {{title}}",
+        "steps": {
+          "kind": "種類",
+          "address": "アドレスとアクセス情報",
+          "test": "テスト",
+          "preview": "プレビュー",
+          "settings": "設定",
+          "apply": "取り込み"
+        },
+        "next": "次へ",
+        "previous": "戻る",
+        "name": "名前",
+        "nameHelp": "例：「ケーブルテレビ」",
+        "kind": {
+          "label": "ソースの種類",
+          "option": {
+            "m3u_url": "アドレスのチャンネルリスト（M3U/M3U8 URL）",
+            "m3u_file": "ファイルのチャンネルリスト（M3U/M3U8）",
+            "xtream": "Xtream Codesのアクセス",
+            "single": "単一ストリーム"
+          },
+          "help": {
+            "m3u_url": "プロバイダーからチャンネルリストのアドレスを受け取っている場合。",
+            "m3u_file": "チャンネルの入ったファイルがある場合。",
+            "xtream": "プロバイダーからサーバー、ユーザー名、パスワードを受け取っている場合。取り込むのはライブTVのみで、映画やTV番組は取り込みません。",
+            "single": "1チャンネル分のアドレス：MPEG-TSまたはHLSのHTTP(S)。"
+          }
+        },
+        "address": {
+          "url": "アドレス",
+          "urlHelp": "保存のみ行い、再表示はしません。保存後、管理画面にはスキーム、ホスト、ポートが表示されます。",
+          "server": "サーバー",
+          "serverHelp": "プロバイダーのhttp(s)://host:port。保存後はスキーム、ホスト、ポートのみ表示されます。",
+          "stored": "アドレス保存済み",
+          "replace": "新しいアドレスを入力"
+        },
+        "file": {
+          "label": "ファイル",
+          "none": "ファイルはまだありません。",
+          "stored": "このソースにはアップロード済みのファイルがあります。",
+          "uploaded": "{{name}}（{{size}}）をアップロードしました",
+          "pick": "ファイルを選択",
+          "replace": "置き換え",
+          "help": ".m3uまたは.m3u8、最大200 MiB。",
+          "tooLarge": "ファイルが200 MiBを超えています。",
+          "missing": "先にファイルを選択してください。"
+        },
+        "access": {
+          "label": "ユーザー名とパスワード",
+          "username": "ユーザー名",
+          "password": "パスワード",
+          "optional": "ログインが必要なアドレスの場合のみ。",
+          "change": "変更",
+          "remove": "外す",
+          "removing": "保存時に削除されます",
+          "keep": "保持"
+        },
+        "headers": {
+          "label": "ヘッダー",
+          "none": "ヘッダーはありません。",
+          "name": "ヘッダー名",
+          "nameInvalid": "英字、数字、ハイフンのみ、最大64文字。",
+          "value": "値",
+          "newValue": "{{name}}の新しい値",
+          "replace": "値を上書き",
+          "replaceLabel": "{{name}}の値を上書き",
+          "remove": "外す",
+          "removeLabel": "ヘッダー{{name}}を外す",
+          "unnamed": "名前なし",
+          "add": "ヘッダーを追加"
+        },
+        "userAgent": {
+          "label": "ユーザーエージェント",
+          "default": "Slouchcatの既定",
+          "own": "独自のユーザーエージェント",
+          "value": "独自のユーザーエージェント",
+          "help": "ヘッダーと同様に書き込みのみ可能です。空欄のままにすると保存済みの値が残ります。"
+        },
+        "origins": {
+          "label": "オリジン",
+          "help": "既定では、認証情報とヘッダーは入力したアドレスのオリジンにのみ送られます。追加のオリジンは1件ずつ登録します。httpsソースのシークレットがhttpのオリジンに送られることはありません。",
+          "none": "アドレスのオリジンのみ。",
+          "new": "追加のオリジン",
+          "newHelp": "スキーム、ホスト、ポート。例：https://cdn.example.net:443",
+          "add": "オリジンを追加",
+          "remove": "外す",
+          "removeLabel": "オリジン{{origin}}を外す",
+          "invalid": "スキーム、ホスト、ポートのみ（httpまたはhttps）。パスとユーザーは含めないでください。"
+        },
+        "takeover": {
+          "newChannels": "新しいチャンネルをすぐに公開",
+          "newChannelsHelp": "オフ：新しいチャンネルは無効の状態でチャンネルリストに追加されます（フィルター「新規」）。",
+          "groups": "ソースのグループを取り込む",
+          "numbers": "ソースのチャンネル番号を取り込む",
+          "numbersHelp": "新しいチャンネルにのみ適用されます。独自の番号はそのまま残ります。",
+          "refresh": "このソースは手動で更新します（「今すぐ更新」）。"
+        },
+        "test": {
+          "help": "Slouchcatはアドレスに1回アクセスするだけで、チャンネルは変更しません。",
+          "fix": "「戻る」でアドレスに戻り、もう一度お試しください。",
+          "asSingle": "単一ストリームとして追加",
+          "first": "先にソースをテストしてください。"
+        },
+        "single": {
+          "label": "このストリームの追加先",
+          "new": "新しいチャンネルを作成",
+          "add": "既存チャンネルの予備ソースとして追加",
+          "name": "チャンネル名",
+          "number": "番号",
+          "search": "チャンネルを検索",
+          "channel": "チャンネル",
+          "pick": "チャンネルを選択"
+        },
+        "apply": {
+          "action": "ソースを保存してチャンネルを取り込む",
+          "excluded": "取り込まない項目"
+        },
+        "panels": {
+          "general": "一般",
+          "address": "アドレスとアクセス情報",
+          "headers": "ヘッダーとユーザーエージェント",
+          "origins": "オリジン",
+          "takeover": "取り込み"
+        },
+        "summary": {
+          "access": "ユーザーとパスワードを設定済み",
+          "noAccess": "ログインなし",
+          "headers_other": "{{count}}件のヘッダーを設定済み（{{names}}）",
+          "origins_other": "追加のオリジン{{number}}件",
+          "takeover": "新しいチャンネル {{newChannels}} · グループ {{groups}} · 番号 {{numbers}}"
+        },
+        "saved": "「{{name}}」を保存しました。",
+        "confirmTitle": "このソースの受信を再構築しますか？",
+        "confirmBody_other": "現在、{{count}}人の視聴者がこのソースで視聴中です。変更すると、再生は5秒以内に終了して再接続されます。",
+        "confirmAction": "変更",
+        "remove": "ソースを外す"
+      },
+      "import": {
+        "title": "インポート",
+        "heading": "「{{name}}」のインポート · {{time}}",
+        "intro": "インポートで変更された内容、または変更される内容です。",
+        "back": "ソースに戻る",
+        "strip": "インポートの概要",
+        "groups": "種類別の項目",
+        "group": {
+          "new": "新規",
+          "changed": "変更",
+          "missing": "消失",
+          "duplicate": "重複の可能性",
+          "faulty": "不正な項目",
+          "unchanged": "変更なし"
+        },
+        "keptAlways": "常に保持されるもの：独自の名前、独自のロゴ、グループ、チャンネル番号、視聴者のお気に入り、割り当て。",
+        "missingNote": "消失したチャンネルは視聴者には表示されません。情報は保存されたままです。",
+        "emptyGroup": "この種類の項目はありません。",
+        "firstOnly": "{{total}}件中、最初の{{shown}}件。",
+        "line": "{{line}}行目",
+        "take": "取り込む",
+        "takeLabel": "{{name}}を取り込む",
+        "channelId": "チャンネル #{{id}}",
+        "columns": {
+          "name": "リスト内の名前",
+          "line": "行",
+          "reason": "理由",
+          "changes": "変更内容",
+          "kept": "保持される内容",
+          "favorites": "お気に入り",
+          "duplicateOf": "推定されるチャンネル",
+          "actions": "操作"
+        },
+        "change": {
+          "name_changed": "ソース内の名前が変更",
+          "url_changed": "アドレスが変更",
+          "logo_changed": "ソースのロゴが変更",
+          "group_changed": "グループが変更",
+          "number_changed": "番号が変更",
+          "identity_conflict": "識別子があいまい"
+        },
+        "kept": {
+          "own_name": "独自の名前を保持",
+          "own_logo": "独自のロゴを保持",
+          "own_number": "独自の番号を保持"
+        },
+        "outcome": {
+          "running": "実行中",
+          "ok": "正常",
+          "unchanged": "変更なし",
+          "failed": "失敗",
+          "preview": "プレビュー"
+        },
+        "countsLine": "新規{{new}}件 · 変更{{changed}}件 · 消失{{missing}}件",
+        "failedTitle": "リストを読み込めませんでした：{{reason}}",
+        "failedBody_other": "これまでの{{count}}チャンネルは変更されません。",
+        "retry": "今すぐ再試行",
+        "delete": "チャンネルを削除…",
+        "deleteLabel": "{{name}}を削除",
+        "deleteTitle": "チャンネル「{{name}}」を削除しますか？",
+        "deleteBody_other": "{{count}}件のプロフィールがお気に入りに登録しています。お気に入りは失われます。",
+        "deleted": "「{{name}}」を削除しました。"
+      },
+      "channels": {
+        "title": "チャンネル",
+        "intro": "すべてのソースのすべてのチャンネルです。名前をクリックすると、チャンネルを開いて編集できます。",
+        "add": "チャンネルを追加",
+        "strip": "チャンネルの数値",
+        "counts": {
+          "active": "有効",
+          "activeValue": "{{total}}件中{{active}}件"
+        },
+        "search": "チャンネルを検索",
+        "searchPlaceholder": "名前、番号、またはソース内の名前",
+        "filters": {
+          "status": "状態",
+          "source": "ソース",
+          "category": "カテゴリー",
+          "sort": "並べ替え",
+          "all": "すべて",
+          "allSources": "すべてのソース",
+          "allCategories": "すべてのカテゴリー"
+        },
+        "sort": {
+          "number": "番号",
+          "name": "名前",
+          "status": "状態"
+        },
+        "activeFilters": "適用中のフィルター",
+        "resetFilters": "フィルターをすべて解除",
+        "removeFilter": "フィルター{{filter}}を解除",
+        "caption": "ライブTVのチャンネル",
+        "count_other": "{{number}}チャンネル",
+        "empty": "チャンネルはまだありません。先にソースを追加してください。",
+        "noMatch": "一致するチャンネルはありません。",
+        "columns": {
+          "number": "番号",
+          "name": "チャンネル",
+          "place": "国 · 言語",
+          "category": "カテゴリー",
+          "sources": "ソース",
+          "status": "状態",
+          "enabled": "有効"
+        },
+        "inSource": "ソース：{{name}}",
+        "sourcesValue_other": "{{number}}（使用中：{{name}}）",
+        "status": {
+          "available": "利用可能",
+          "disturbed": "受信不安定",
+          "missing": "消失",
+          "no_source": "ソースなし",
+          "inactive": "無効",
+          "new": "新規"
+        },
+        "statusSince": {
+          "disturbed": "{{time}}から受信不安定",
+          "missing": "{{time}}から消失"
+        },
+        "enabledLabel": "{{name}}を有効",
+        "enabled": "「{{name}}」は再び視聴者に表示されます。",
+        "disabled": "「{{name}}」は新たな視聴に対して非表示になりました。",
+        "ended_other": "「{{name}}」を非表示にしました。{{count}}件の再生を終了しました。",
+        "disableTitle": "{{name}}を非表示にしますか？",
+        "disableBody_other": "{{count}}人の視聴者は最長12時間まで視聴を続けられます。非表示はセキュリティ対策ではありません。",
+        "disable": "非表示",
+        "disableAndEnd": "非表示にしてすぐに終了"
+      },
+      "editor": {
+        "close": "チャンネルを閉じる",
+        "number": "番号{{number}}",
+        "enabled": "有効",
+        "disabledSince": "{{time}}から非表示です。視聴中の再生は遅くとも12時間後に終了します。",
+        "panels": {
+          "general": "一般",
+          "logo": "ロゴ",
+          "groups": "グループ",
+          "streams": "ソース",
+          "technical": "技術情報",
+          "availability": "可用性",
+          "usage": "利用状況"
+        },
+        "name": "名前",
+        "resetName": "ソースの名前に戻す",
+        "numberLabel": "番号",
+        "country": "国",
+        "countryHelp": "2文字。例：CH",
+        "language": "言語",
+        "languageHelp": "言語コード。例：de",
+        "category": "カテゴリー",
+        "noCategory": "なし",
+        "logo": "ロゴ",
+        "logoSource": "ソースから",
+        "logoOwn": "独自のアドレス",
+        "logoUrl": "独自のアドレス",
+        "logoUrlField": "ロゴのアドレス",
+        "logoUrlHelp": "公開アドレスのみ。画像はサーバーが取得します。",
+        "logoAfterSave": "独自のアドレスは保存後に表示されます。",
+        "noGroups": "グループなし",
+        "groupsHelp": "グループはソースから取り込まれます。独自のグループは今後対応予定です。",
+        "streamsSummary_other": "{{number}}件のソース、使用中：{{name}}",
+        "streamsHelp": "最初のソースが停止すると、Slouchcatは次回の選局時に次のソースを使います。",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "未確認",
+          "ok": "正常",
+          "failing": "停止中",
+          "drm": "コピー保護あり",
+          "encrypted": "暗号化",
+          "local_not_allowed": "ホームネットワーク内の接続先は許可されていません",
+          "unsupported": "非対応"
+        },
+        "testLabel": "{{name}}をテスト",
+        "up": "上へ移動",
+        "upLabel": "{{name}}を上へ移動",
+        "down": "下へ移動",
+        "downLabel": "{{name}}を下へ移動",
+        "notMeasured": "未測定",
+        "noAudio": "音声なし",
+        "noVideo": "映像なし",
+        "availabilitySummary_other": "{{state}}、7日間で{{count}}件の障害",
+        "openDiagnostics": "診断を開く",
+        "favorites_other": "お気に入り{{number}}件",
+        "save": "保存",
+        "saved": "「{{name}}」を保存しました。",
+        "endNow": "すぐに終了…",
+        "endNowTitle": "{{name}}で再生中のものをすべてすぐに終了しますか？",
+        "endNowBody_other": "{{count}}人の視聴者に「チャンネルを利用できません」と表示されます。チャンネルも非表示になります。",
+        "endNowAction": "すぐに終了",
+        "delete": "チャンネルを削除",
+        "deleteTitle": "チャンネル「{{name}}」を削除しますか？",
+        "deleteBody_other": "{{count}}件のプロフィールがお気に入りに登録しています。お気に入りは失われます。",
+        "deleted": "「{{name}}」を削除しました。"
+      },
+      "streams": {
+        "title": "アクティブなストリーム",
+        "intro": "Slouchcatが現在受信しているすべてのチャンネルを、ソース、視聴者、技術情報とともに表示します。デバイスごとの個別の再生は「ユーザーとデバイス › ストリーム」にあります。",
+        "strip": "受信の数値",
+        "transcodes": "トランスコード",
+        "incoming": "受信帯域幅",
+        "incomingNote": "ソースから",
+        "filter": "状態で絞り込む",
+        "all": "すべて",
+        "caption": "実行中の受信",
+        "empty": "Slouchcatは現在どのチャンネルも受信していません。",
+        "noneOfState": "現在この状態の受信はありません。",
+        "columns": {
+          "channel": "チャンネル",
+          "source": "使用中のソース",
+          "state": "受信",
+          "reason": "理由",
+          "runtime": "経過時間",
+          "viewers": "視聴者",
+          "bitrate": "ビットレート",
+          "actions": "操作"
+        },
+        "mainSource": "{{name}}（メインソース）",
+        "fallbackSource": "予備ソース{{rank}}：{{name}}",
+        "state": {
+          "connecting": "接続中",
+          "running": "実行中",
+          "reconnecting": "待機中",
+          "disturbed": "受信不安定",
+          "grace": "猶予中"
+        },
+        "attempt": "試行{{n}}/{{of}}",
+        "reason": {
+          "viewer": "視聴者"
+        },
+        "viewers_other": "視聴者{{count}}人",
+        "reconnect": "再接続",
+        "reconnectLabel": "{{name}}を再接続",
+        "reconnecting": "{{name}}を再接続しています。",
+        "stop": "終了",
+        "stopLabel": "{{name}}の受信を終了",
+        "stopTitle": "{{name}}の受信を終了しますか？",
+        "stopBody_other": "{{count}}人の視聴者の再生が中断されます。",
+        "stopped": "{{name}}の受信を終了しました。",
+        "site": "ソースのアドレス",
+        "transcoding": "トランスコード",
+        "direct_other": "直接{{count}}件",
+        "transcoded_other": "トランスコード{{count}}件",
+        "ring": "開始バッファー",
+        "viewersTitle": "視聴者",
+        "noViewers": "現在視聴している人はいません。",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "直接",
+          "audio_transcode": "音声をトランスコード",
+          "video_transcode": "トランスコード"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "音声なし：変換用の隔離環境がありません"
+        }
+      },
+      "diagnostics": {
+        "title": "監視と診断",
+        "intro": "接続できないチャンネル、不正なストリーム、再接続、ログ。テキストには認証情報を含めず、アドレスはホストのみ表示します。",
+        "strip": "監視の数値",
+        "now": "現在受信不安定",
+        "nothingNow": "現在、受信不安定のチャンネルはありません。",
+        "days7": "過去7日間",
+        "days7Summary": "障害{{outages}}件 · 再接続{{reconnects}}件",
+        "outagesValue_other": "障害{{number}}件",
+        "reconnectsValue_other": "再接続{{number}}件",
+        "alert": "通知",
+        "alertValue_other": "{{count}}分後",
+        "alertUsedOnly": "使用中のチャンネルのみ",
+        "columns": {
+          "channel": "チャンネル",
+          "state": "状態",
+          "message": "メッセージ",
+          "actions": "操作"
+        },
+        "kind": {
+          "unreachable": "接続不可",
+          "no_audio": "音声なし",
+          "reconnecting": "再接続"
+        },
+        "since": "{{time}}から",
+        "next": "次の試行 {{time}}",
+        "check": "確認",
+        "edit": "チャンネルを編集",
+        "sources": "ソース",
+        "accessCheck": "アクセス情報を確認",
+        "accessCheckUntil": "アクセス情報を確認 · 次の試行 {{time}}",
+        "patternA": "ソースが追加の接続を拒否（パターンA） · 事前受信は{{time}}まで休止",
+        "patternB": "ソースが古い接続を切断（パターンB） · 事前受信は{{time}}まで休止",
+        "restingRule": "事前受信の休止期間：30分、2回目は6時間、その後は24時間。これは実行時の動作で、ソースごとの設定ではありません。再起動するとリセットされます。",
+        "heat": "1時間あたりの障害",
+        "perChannel": "チャンネル別",
+        "outages": "障害",
+        "reconnects": "再接続",
+        "lastError": "最後のエラー",
+        "log": {
+          "title": "ログ",
+          "kind": "種類",
+          "allKinds": "すべて",
+          "at": "時刻",
+          "event": "イベント",
+          "empty": "項目はありません。",
+          "more": "さらに読み込む"
+        },
+        "rules": {
+          "title": "監視のルール",
+          "summary_other": "{{count}}分後に通知 · 確認は最小限",
+          "reconnect": {
+            "label": "再接続",
+            "value": "1、2、5、10、20秒の固定間隔、その後「受信不安定」。変更不可"
+          },
+          "stall": {
+            "label": "停止",
+            "value": "データなしで10秒。HLSでは、ターゲット時間の1.5倍のほうが長い場合はその時間"
+          },
+          "start": {
+            "label": "開始の期限",
+            "value": "最初のバイトまで試行ごとに15秒、「実行中」まで15～45秒"
+          },
+          "notify": {
+            "label": "管理者に通知",
+            "value_other": "使用中のチャンネルが{{count}}分以上受信不安定の場合。ソースごとに1時間に1回"
+          },
+          "checks": {
+            "label": "休止中のチャンネルの確認",
+            "value": "いずれかのプロフィールのお気に入りチャンネルのみ。確認は一度に1件で、受信中のソースでは行いません"
+          },
+          "noRoundRobin": "10,000チャンネルのリストを順番に確認することはありません。"
+        },
+        "channelTitle": "{{name}}の診断",
+        "checkNow": "今すぐ確認",
+        "checkHelp": "各ソースに順番に1回ずつ接続し、ストリームが再生されるまで読み込みます。最長で開始の期限までです。",
+        "copy": "技術情報をコピー",
+        "copied": "技術情報をコピーしました。",
+        "copyFailed": "コピーできませんでした。"
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "受信開始",
+          "ingest_ended": "受信終了",
+          "reconnect": "再接続",
+          "disturbed": "受信不安定",
+          "recovered": "復旧",
+          "precaution_resting": "事前受信を休止",
+          "single_stream": "単一接続モード",
+          "access_check": "アクセス情報を確認",
+          "import_done": "インポート完了",
+          "import_failed": "インポート失敗"
+        }
+      }
+    },
     "editor": {
       "close": "閉じる",
       "openAdmin": "管理画面で開く",
@@ -3218,6 +3961,7 @@
         "audiobook": "オーディオブック",
         "podcast": "ポッドキャスト",
         "radio": "ラジオ",
+        "live": "ライブTV",
         "unknown": "件数不明"
       },
       "kinds": {
@@ -3226,7 +3970,8 @@
         "extra": "特典映像",
         "audiobook": "オーディオブック",
         "podcast": "ポッドキャスト",
-        "radio": "ラジオ"
+        "radio": "ラジオ",
+        "live": "ライブTV"
       },
       "partial": {
         "streams": "リクエストが再び成功するまで、一部の再生はリストに表示されません。",
@@ -3308,7 +4053,8 @@
         "stopBody": "デバイスでの「{{station}}」の再生は数秒以内に停止します。",
         "stopConfirm": "ラジオを停止",
         "stopped": "{{profile}}のラジオを停止しました。"
-      }
+      },
+      "live": "ライブ"
     },
     "podcasts": {
       "title": "ポッドキャスト",
@@ -3751,16 +4497,19 @@
       "kind": {
         "library": "ライブラリ",
         "radio": "ラジオ",
+        "livetv": "ライブTV",
         "collections": "コレクション",
         "picks": "おすすめ"
       },
       "name": {
         "radio": "ラジオ",
+        "livetv": "ライブTV",
         "collections": "コレクション",
         "picks": "ユーザーのおすすめ"
       },
       "content": {
         "stations_other": "{{number}}局",
+        "channels_other": "{{number}}チャンネル",
         "collections_other": "{{number}}件のコレクション",
         "titles_other": "{{number}}作品"
       },
@@ -4055,6 +4804,7 @@
       "overview": "概要",
       "areas": {
         "media": "メディア",
+        "livetv": "ライブTV",
         "people": "ユーザーとデバイス",
         "home": "ホーム",
         "automation": "自動化",
@@ -4079,6 +4829,7 @@
         "jobsRunning_other": "{{name}}、{{formatted}}件を実行中",
         "jobsFailed_other": "{{name}}、{{formatted}}件が失敗",
         "silent_other": "{{name}}、{{formatted}}件のWebhookが無応答",
+        "liveDisturbed_other": "{{name}}、{{formatted}}チャンネルが受信不安定",
         "integrations": "{{name}}、{{total}}件中{{configured}}件をセットアップ済み",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4143,6 +4894,21 @@
       },
       "audiobookSources": {
         "title": "オーディオブックのソース"
+      },
+      "liveOverview": {
+        "title": "概要"
+      },
+      "liveSources": {
+        "title": "ソース"
+      },
+      "liveChannels": {
+        "title": "チャンネル"
+      },
+      "liveStreams": {
+        "title": "ストリーム"
+      },
+      "liveDiagnostics": {
+        "title": "診断"
       },
       "server": {
         "title": "サーバー"
@@ -4431,7 +5197,10 @@
         "tagsFailed_other": "{{count}}件のタグが未設定",
         "tagFailedEntry": "{{entry}}：{{reason}}",
         "toUntagged": "未設定のタグを表示"
-      }
+      },
+      "liveSetup": "ソースを追加し、チャンネルを確認して、アカウントを許可",
+      "liveOpen": "ライブTVを開く",
+      "liveMore_other": "ライブTVにほか{{count}}件のお知らせ"
     },
     "integrations": {
       "title": "連携",
@@ -5106,6 +5875,14 @@
         "limitFixed": "上限：{{limit}}。管理者の上限はここでは変更できません。",
         "savedOn": "{{email}}は作品をリクエストできるようになりました。",
         "savedOff": "{{email}}は作品をリクエストできなくなりました。"
+      },
+      "live": {
+        "title": "ライブTV",
+        "switch": "ライブTV",
+        "chip": "ライブTV",
+        "help": "このアカウントはライブTVを利用できます。各プロフィールについてはメインプロフィールが決めます。",
+        "revoke": "保存すると、各プロフィールで再生中のライブTVは終了します。",
+        "noAgeCheck": "ライブTVには年齢確認がありません。年齢制限のあるプロフィールも、メインプロフィールが許可すればすべてのチャンネルを視聴できます。"
       }
     },
     "backup": {
@@ -5187,6 +5964,12 @@
         "title": "サーバーを再起動しています",
         "body": "バックアップ（バージョン{{version}}）は確認済みで、起動時に読み込まれます。サーバーが再び応答すると、ログイン画面が開きます。",
         "noSecrets": "このバックアップには認証情報が含まれていません。復元後、「連携」でキー、メールサーバー、Telegramボットを入力し直してください。"
+      },
+      "live": {
+        "title": "バックアップのライブTV",
+        "summary": "ソースとチャンネル、バッファーは含まない",
+        "holds": "録画とバッファーはバックアップに含まれません。ソース、チャンネル、割り当て、予約はバックアップされます。",
+        "secrets": "シークレットなしのバックアップでは、ソースの認証情報は空になります。復元後に、ソースのアクセス情報を再入力してください。"
       }
     },
     "restart": {
@@ -5412,7 +6195,8 @@
         "library": "ライブラリ",
         "metadata": "メタデータ",
         "delivery": "配信",
-        "system": "システム"
+        "system": "システム",
+        "livetv": "ライブTV"
       },
       "card": {
         "queued": "待機中",
@@ -5835,6 +6619,16 @@
           "name": "ライブラリを削除",
           "description": "ライブラリを、その作品と関連するすべてのデータとともに削除します。ファイルは削除しません。先にデータベースをバックアップします。",
           "trigger": "管理画面の「ライブラリを削除…」。実行に失敗した場合、ライブラリは元に戻ります"
+        },
+        "livetv_sources_refresh": {
+          "name": "チャンネルリストを更新",
+          "description": "ソースのチャンネルリストを読み込み直し、チャンネルを照合します。独自の名前、ロゴ、番号、お気に入りはそのまま残ります。",
+          "trigger": "「今すぐ更新」とソースの追加"
+        },
+        "livetv_logo_fetch": {
+          "name": "チャンネルロゴを取得",
+          "description": "チャンネルのロゴを、速度を抑えてサーバー経由で取得し、保存します。",
+          "trigger": "新しいロゴまたは変更されたロゴを含むインポート"
         }
       },
       "tabs": {
@@ -5866,6 +6660,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "更新を一時停止中",
+      "livetvPause": "一時停止するとインポートと確認は止まりますが、受信は止まりません。",
       "filter": {
         "label": "ジョブの種類を状態で絞り込む",
         "all": "すべて",
@@ -8206,6 +9001,352 @@
       "removed": "マイリストから外しました：{{title}}",
       "unwatched": "視聴済みマークを外しました：{{title}}",
       "listed": "{{count}}作品をマイリストに追加しました"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "ライブTV",
+      "count_other": "{{count, number}}チャンネル",
+      "label_other": "{{name}}、{{count, number}}チャンネル"
+    },
+    "tabs": {
+      "label": "ライブTVのセクション",
+      "start": "ホーム",
+      "channels": "チャンネル",
+      "guide": "番組表",
+      "recordings": "録画",
+      "reminders": "リマインダー"
+    },
+    "home": {
+      "title": "ライブTV",
+      "now": "放送中",
+      "soon": "まもなく",
+      "recent": "最近見たチャンネル",
+      "favorites": "マイチャンネル",
+      "genres": "ジャンル別",
+      "all": "すべて",
+      "allFavorites": "お気に入りのチャンネルすべて",
+      "clearRecent": "リストを消去",
+      "recentCleared": "「最近見たチャンネル」は空です。",
+      "recentEmpty": "最後に見たチャンネルがここに表示されます。",
+      "favoritesEmpty": "お気に入りのチャンネルはまだありません。チャンネル一覧でハートをタップしてください。",
+      "entries": "ショートカット",
+      "allChannels": "すべてのチャンネル",
+      "allChannelsHint": "チャンネルを探して、絞り込んで、視聴",
+      "myChannelsHint": "お気に入りのチャンネルを確認・並べ替え",
+      "guide": "テレビ番組表",
+      "noEpg": "現在、チャンネルの番組情報がありません。視聴はできます。",
+      "empty": {
+        "title": "チャンネルはまだありません",
+        "body": "サーバー管理者が設定すると、チャンネルがここに表示されます。"
+      }
+    },
+    "channels": {
+      "title": "チャンネル",
+      "count_other": "{{count, number}}チャンネル",
+      "countOf_other": "{{count, number}}チャンネル中{{shown, number}}チャンネル",
+      "search": "チャンネルを検索",
+      "searchPlaceholder": "名前または番号",
+      "group": "グループ",
+      "allChannels": "すべてのチャンネル",
+      "myChannels": "マイチャンネル",
+      "country": "国",
+      "language": "言語",
+      "category": "カテゴリー",
+      "view": {
+        "label": "表示",
+        "list": "リスト",
+        "tiles": "タイル"
+      },
+      "filters": {
+        "label": "フィルター",
+        "active": "適用中のフィルター",
+        "reset": "フィルターをすべて解除",
+        "remove": "フィルター{{label}}を解除",
+        "none": "値がありません",
+        "clear": "選択を解除",
+        "done": "完了",
+        "close": "フィルターを閉じる",
+        "show_other": "{{count, number}}チャンネルを表示",
+        "search": "検索：{{q}}",
+        "open_other": "フィルター（{{count}}）"
+      },
+      "columns": {
+        "number": "番号",
+        "channel": "チャンネル",
+        "now": "現在",
+        "next": "次"
+      },
+      "list": "ライブTVのチャンネル",
+      "watch": "{{name}}を見る",
+      "watchNumber": "{{number}} {{name}}を見る",
+      "more": "{{name}}の詳細",
+      "menu": {
+        "watch": "見る",
+        "addFavorite": "マイチャンネルに追加",
+        "removeFavorite": "マイチャンネルから外す"
+      },
+      "favorite": {
+        "add": "{{name}}をマイチャンネルに追加",
+        "remove": "{{name}}をマイチャンネルから外す",
+        "added": "{{name}}をマイチャンネルに追加しました。",
+        "removed": "{{name}}をマイチャンネルから外しました。",
+        "failed": "うまくいきませんでした。もう一度お試しください。",
+        "undo": "元に戻す"
+      },
+      "unavailable": "現在利用できません",
+      "disturbed": "受信状態が不安定",
+      "noAudio": "音声なし",
+      "noVideo": "音声のみ",
+      "groupHead_other": "{{group}}・{{count, number}}チャンネル",
+      "empty": {
+        "title": "チャンネルがありません",
+        "body": "サーバー管理者が設定すると、チャンネルがここに表示されます。"
+      },
+      "noMatch": {
+        "title": "フィルターに一致するチャンネルはありません",
+        "action": "フィルターを解除"
+      },
+      "pageFailed": "リストの一部を読み込めませんでした。",
+      "allCountries": "すべての国",
+      "allLanguages": "すべての言語"
+    },
+    "category": {
+      "general": "総合",
+      "news": "ニュース",
+      "sports": "スポーツ",
+      "movies_series": "映画・ドラマ",
+      "documentary": "ドキュメンタリー",
+      "kids": "キッズ",
+      "music": "音楽",
+      "culture": "文化",
+      "regional": "地域",
+      "entertainment": "バラエティ",
+      "other": "その他"
+    },
+    "favorites": {
+      "title": "マイチャンネル",
+      "order": "並べ替え",
+      "done": "完了",
+      "orderLabel": "マイチャンネルの順序",
+      "orderHint": "Alt+↑とAlt+↓で行を移動できます。",
+      "moveUp": "{{name}}を上へ移動",
+      "moveDown": "{{name}}を下へ移動",
+      "remove": "{{name}}を外す",
+      "position": "{{name}}、{{count}}件中{{position}}番目",
+      "empty": {
+        "title": "お気に入りのチャンネルはまだありません",
+        "body": "チャンネル一覧でハートをタップしてください。",
+        "action": "チャンネルへ"
+      },
+      "orderKept": "順序は変更されていません"
+    },
+    "epg": {
+      "none": "番組情報なし",
+      "noneButPlays": "番組情報なし・チャンネルは視聴できます",
+      "now": "現在",
+      "next": "次",
+      "from": "{{time}}から",
+      "remaining": "残り{{minutes}}分",
+      "past": "この番組は終了しました。Slouchcatは見逃し配信を提供していません。"
+    },
+    "guide": {
+      "jumpNow": "現在",
+      "today": "今日",
+      "tomorrow": "明日",
+      "primeTime": "プライムタイム",
+      "searchProgram": "番組表を検索"
+    },
+    "player": {
+      "label": "ライブプレーヤー",
+      "toolbar": "操作",
+      "back": "戻る",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "ライブ",
+      "backToLive": "ライブに戻る",
+      "behind": "ライブより{{offset}}遅れ",
+      "since": "{{time}}から",
+      "notBeforeJoin": "{{time}}より前は利用できません",
+      "nextChannel": "次のチャンネル",
+      "previousChannel": "前のチャンネル",
+      "nextChannelNamed": "次のチャンネル：{{channel}}",
+      "previousChannelNamed": "前のチャンネル：{{channel}}",
+      "channelButton": "チャンネル",
+      "channelList": "チャンネル一覧",
+      "listOf": "リスト：{{name}}",
+      "listChoice": "リストを選択",
+      "current": "再生中",
+      "wrapped": "先頭に戻りました：{{channel}}",
+      "listEmpty": "このリストにはチャンネルがありません。",
+      "numberEntry": "チャンネル番号",
+      "noChannelNumber": "チャンネル番号{{number}}はありません",
+      "loading": "{{channel}}を読み込み中",
+      "slow": "いつもより時間がかかっています…",
+      "reconnecting": "再接続中…",
+      "retryIn": "次の試行まで{{seconds}}秒",
+      "fallback": "バックアップのソースに切り替えました。",
+      "retuned": "再度選局しました",
+      "oldestGone": "最も古い1分間が破棄されました。{{time}}から再開します。",
+      "pausedTooLong": "一時停止が長すぎたため、再生をやり直しました。",
+      "starting": {
+        "connecting": "ソースに接続中",
+        "waiting_picture": "映像の開始を待機中（GOPが長い場合）",
+        "waiting_transcode": "変換を開始しています",
+        "first_segment": "最初の部分を準備中",
+        "retrying": "再試行中"
+      },
+      "info": "情報",
+      "noAudio": "このチャンネルには音声がありません。",
+      "audio": "音声",
+      "audioTrack": "音声トラック{{number}}",
+      "switchingAudio": "音声トラックを切り替え中…",
+      "subtitles": "字幕",
+      "subtitlesBrowser": "字幕は Slouchcat の今後のバージョンで対応します。",
+      "subtitlesTeletext": "このチャンネルは字幕を文字多重放送でのみ送信しています。Slouchcatはまだ表示できません。",
+      "subtitlesNone": "このチャンネルは字幕を送信していません。",
+      "separateTrack": "このソースは{{track}}を別トラックで配信しています。Slouchcatはまだ表示できません。",
+      "settings": "設定",
+      "quality": "画質",
+      "qualityOption": {
+        "auto": "自動",
+        "original": "オリジナル",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "このプロフィールでは最大{{quality}}",
+      "transcoded": "変換済み",
+      "qualityTranscoded": "{{quality}}、変換済み",
+      "fullscreen": "全画面",
+      "exitFullscreen": "全画面を終了",
+      "help": "キーボードショートカット",
+      "keys": {
+        "title": "ライブプレーヤーのキー",
+        "zap": "次／前のチャンネル（Page Up・Page Downも可）",
+        "number": "この番号のチャンネル",
+        "list": "チャンネル一覧",
+        "info": "現在と次の番組情報",
+        "volume": "音量を上げる／下げる",
+        "mute": "ミュート／ミュート解除",
+        "fullscreen": "全画面",
+        "audio": "音声",
+        "quality": "画質",
+        "help": "このヘルプ",
+        "back": "メニューを閉じる。メニューがなければプレーヤーを終了"
+      },
+      "listFiltered": "絞り込んだリスト",
+      "audioButton": "音声：{{track}}",
+      "qualityButton": "画質：{{quality}}",
+      "audioOmitted": "このチャンネルの音声には変換が必要ですが、このサーバーでは変換用の隔離環境を利用できません。映像は音声なしで再生されます。"
+    },
+    "errors": {
+      "unreachable": "{{channel}}に現在接続できません。Slouchcatは接続を試み続けます。",
+      "rightRevoked": "このプロフィールではライブTVが無効になりました。",
+      "noTimeshift": "このプロフィールでは一時停止と巻き戻しが有効ではありません。",
+      "timeshiftUnavailable": "現在は巻き戻しできません。",
+      "notPlayable": "このチャンネルはこのデバイスでは再生できません。",
+      "transcodeOff": "このチャンネルをこのデバイスで再生するには変換が必要ですが、このサーバーでは現在変換がオフになっています。",
+      "gone": "このチャンネルはもう存在しません。",
+      "unavailable": "このチャンネルはもう利用できません。",
+      "busy": "サーバーが混み合っています。しばらくしてからもう一度お試しください。",
+      "sourceRefused": "このチャンネルには現在これ以上接続できません。別のチャンネルをお試しください。",
+      "failed": "問題が発生しました。もう一度お試しください。",
+      "title": "再生できません",
+      "retry": "もう一度試す",
+      "otherChannel": "別のチャンネル",
+      "toStart": "ホームへ",
+      "back": "戻る"
+    },
+    "notFound": {
+      "title": "見つかりません",
+      "body": "ここにはありません。または、すでに削除されています。",
+      "action": "ホームへ"
+    },
+    "zap": {
+      "confirm": "ライブより{{offset}}遅れています。チャンネルを切り替えると、この遅れは失われます。",
+      "pressAgain": "もう一度押すと切り替わります",
+      "switch": "切り替える",
+      "stay": "このまま",
+      "dontAsk": "今後は確認しない"
+    },
+    "rec": {
+      "record": "録画",
+      "recording": "録画中",
+      "scheduled": "録画予約済み",
+      "series": "シリーズを録画",
+      "plan": "録画を予約",
+      "edit": "録画を編集",
+      "padBefore": "早めに開始",
+      "padAfter": "遅めに終了",
+      "keep": "保存期間",
+      "keepUntilDeleted": "削除するまで",
+      "keepLast_other": "最新{{count}}話",
+      "episodesKnown": "エピソードを認識します。録画済みのエピソードはスキップします。",
+      "episodesUnknown": "エピソードを識別できないため、再放送も録画されます。",
+      "startNowLive": "今から録画（ライブ）",
+      "untilStopped_other": "停止するまで（最大{{count}}時間）",
+      "startsNow": "録画は番組の最初からではなく、今（{{time}}）から始まります。",
+      "mine": "自分の録画",
+      "profiles": "各プロフィールの録画",
+      "upcoming": "予定",
+      "seriesRules": "シリーズ",
+      "recurring": "定期",
+      "state": {
+        "done": "完了",
+        "incomplete": "不完全",
+        "failed": "失敗",
+        "rejected": "録画されず",
+        "running": "録画中"
+      },
+      "gaps_other": "欠落{{count}}件、合計{{minutes}}分",
+      "reason": {
+        "unreachable": "チャンネルに接続できませんでした。",
+        "quota": "アカウントのストレージがいっぱいでした。",
+        "serverDown": "その時間、サーバーが動作していませんでした。",
+        "storage": "サーバーに空き容量がありませんでした。",
+        "channelGone": "チャンネルがすでに存在しませんでした。"
+      },
+      "deletesOn": "{{date}}に削除されます",
+      "quota": "アカウントのストレージ：{{total}}のうち{{used}}を使用中"
+    },
+    "warn": {
+      "quota": "この録画はアカウントのストレージに収まらない可能性があります。",
+      "overlap": "「{{title}}」と重なっています。両方を録画します。",
+      "channelGone": "{{channel}}はもう利用できません。",
+      "timeChanged": "放送時間の変更後の新しい時間：{{from}}〜{{to}}。"
+    },
+    "reminder": {
+      "set": "通知する",
+      "startsIn": "{{channel}}で「{{title}}」が{{minutes}}分後に始まります",
+      "switchOn": "今すぐ見る"
+    },
+    "profile": {
+      "block": "ライブTV",
+      "liveTv": "ライブTV",
+      "liveTvHelp": "テレビを見て、番組表を確認できます。",
+      "recordings": "録画",
+      "recordingsHelp": "番組を録画します。録画はアカウントのストレージを使用します。",
+      "timeshift": "タイムシフト",
+      "timeshiftHelp": "ライブTVを一時停止したり、選局した時点まで巻き戻したりできます。",
+      "needsLive": "先にライブTVをオンにしてください。",
+      "on": "オン",
+      "off": "オフ",
+      "summary": "ライブTV：{{state}}",
+      "noAgeCheck": "ライブTVでは、チャンネルが放送するものがすべて表示されます。Slouchcatはチャンネルや番組の年齢区分を確認しません。",
+      "capped": "あなたのアカウントでは有効になっていません。サーバー管理者が変更できます。",
+      "confirm": {
+        "title": "{{name}}のライブTVをオンにしますか？",
+        "body": "オンにすると、{{name}}は年齢確認なしですべてのチャンネルと番組を見られるようになります。",
+        "action": "オンにする",
+        "cancel": "キャンセル"
+      }
+    },
+    "tv": {
+      "arrangeHint": "OKで行をつかみます。↑と↓で移動し、OKで置き、戻るでキャンセルします。",
+      "channelsHint": "OK視聴・→ハート・チャンネル +/− 1ページ・数字：番号でチャンネル選択",
+      "playerHint": "↑ ↓ チャンネル切替・← チャンネル一覧・→ 情報・OK 操作"
     }
   }
 }

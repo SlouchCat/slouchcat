@@ -2415,6 +2415,780 @@
         "limit": "A piszkozat elérte a legfeljebb {{max}} lépést. Alkalmazza vagy vesse el, mielőtt továbbmódosít."
       }
     },
+    "live": {
+      "on": "be",
+      "off": "ki",
+      "secret": {
+        "set": "beállítva",
+        "notSet": "nincs beállítva"
+      },
+      "responsibility": {
+        "title": "Felelősség a forrásokért",
+        "summary": "Felhasználási jogok · nincs kapcsolatszámlálás",
+        "v1": "Ön felel azért, hogy a megadott forrásokat használhatja és megoszthatja a háztartásában. A Slouchcat nem ellenőrzi a felhasználási jogokat.",
+        "v2": "A Slouchcat nem számolja a kapcsolatokat szolgáltatónként, és nem ismer előfizetéseket. Azt, hogy a szolgáltató egyszerre hány kapcsolatot enged, Önnek kell szem előtt tartania. Minden nézett csatorna egy kapcsolatot foglal le; ugyanannak a csatornának több nézője közösen használja.",
+        "v5": "A Slouchcat nem játssza le a másolásvédett streameket, és semmilyen védelmet nem kerül meg.",
+        "v6": "Az Xtream-hozzáférésekből a Slouchcat csak az élő TV-t veszi át. A szolgáltató filmjeit és sorozatait nem veszi át."
+      },
+      "errors": {
+        "importRunning": "Ennek a forrásnak az importálása éppen fut. Próbálja újra, ha befejeződött.",
+        "tooFast": "Túl sok kérés rövid idő alatt. Várjon egy kicsit, és próbálja újra.",
+        "changed": "Időközben valami más fut ezen a forráson vagy csatornán. Ellenőrizze a számot, és erősítse meg újra.",
+        "hasSource": "A csatornának még van forrása. Csak a forrás nélküli vagy az eltűnt csatornák törölhetők.",
+        "active": "A csatorna engedélyezve van. Előbb kapcsolja ki.",
+        "conflict": "Ez a jelenlegi állapotban nem lehetséges."
+      },
+      "code": {
+        "unknown": "Hiba ({{code}})",
+        "not_a_playlist": "A válasz nem csatornalista.",
+        "hls_manifest_not_list": "Ez nem csatornajegyzék, hanem egyetlen stream (HLS-manifest).",
+        "too_large": "A lista túl nagy.",
+        "line_too_long": "Egy sor hosszabb 64 KiB-nál.",
+        "too_many_entries": "A listában túl sok bejegyzés van.",
+        "truncated": "A lista hiányos (megszakadt).",
+        "list_incomplete": "A lista feltűnően hiányos.",
+        "unreachable": "A kiszolgáló nem érhető el.",
+        "timeout": "A kiszolgáló nem érhető el (időtúllépés).",
+        "auth_rejected": "Bejelentkezés elutasítva (hibás felhasználónév vagy jelszó).",
+        "local_not_allowed": "Az otthoni hálózatban lévő cél nem engedélyezett.",
+        "unsupported_scheme": "A protokoll nem támogatott.",
+        "redirect_downgrade": "A https-ről http-re mutató átirányítás elutasítva.",
+        "too_many_redirects": "Túl sok átirányítás.",
+        "http_status": "A kiszolgáló hibával válaszolt.",
+        "invalid_response": "A kiszolgáló válasza érvénytelen.",
+        "too_deep": "A lista túl mélyen hivatkozik további listákra.",
+        "access_missing": "Adja meg újra a hozzáférést: a tárolt hozzáférési adatok hiányoznak (például titkos adatok nélküli biztonsági mentés után).",
+        "interrupted": "Az importálás megszakadt.",
+        "file_missing": "A feltöltött fájl már nincs meg. Töltse fel újra.",
+        "drm": "Másolásvédett stream (DRM).",
+        "url_missing": "Hiányzik a cím.",
+        "bad_url": "Érvénytelen cím.",
+        "name_missing": "Hiányzik a név."
+      },
+      "duration": {
+        "days": "{{days}} nap {{hours}} óra",
+        "hours": "{{hours}} óra {{minutes}} perc",
+        "minutes": "{{minutes}} perc"
+      },
+      "category": {
+        "general": "Általános",
+        "news": "Hírek",
+        "sports": "Sport",
+        "movies_series": "Filmek és sorozatok",
+        "documentary": "Dokumentumfilm",
+        "kids": "Gyerekeknek",
+        "music": "Zene",
+        "culture": "Kultúra",
+        "regional": "Regionális",
+        "entertainment": "Szórakozás",
+        "other": "Egyéb"
+      },
+      "tech": {
+        "video": "Kép",
+        "audio": "Hang",
+        "subtitles": "Felirat",
+        "bitrate": "Bitráta",
+        "segment": "Szegmenshossz",
+        "frames": "{{number}} képkocka/s",
+        "fields": "{{number}} félkép/s",
+        "mono": "mono",
+        "stereo": "sztereó",
+        "channels_one": "{{count}} csatorna",
+        "channels_other": "{{count}} csatorna",
+        "playability": "Lejátszhatóság",
+        "playable": {
+          "transcode_only": "csak átkódolással játszható le",
+          "long_gop": "hosszú képcsoportok: nincs gyors indulás"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg-elszigetelés",
+        "active": "aktív",
+        "activeNote": "Átkódolás csak az elszigetelésen belül",
+        "unavailable": "Az elszigetelés nem érhető el",
+        "unavailableNote": "Az Élő TV átkódolása kikapcsolva",
+        "noticeTitle": "Az elszigetelés nem érhető el: az Élő TV átkódolása kikapcsolva",
+        "noticeBody": "{{reason}} Az Élő TV csak eredeti formában fut; azok a csatornák, amelyeket egy eszköz csak átkódolással tud lejátszani, ott nem futnak. Elszigetelés nélkül nincs átkódolás.",
+        "reason": {
+          "landlock_missing": "A gazdagép kernele nem támogatja a Landlockot.",
+          "seccomp_missing": "A gazdagép kernele nem támogatja a seccompot.",
+          "other": "Az FFmpeg elszigetelése ezen a rendszeren nem állítható be."
+        }
+      },
+      "setup": {
+        "title": "Élő TV beállítása",
+        "body": "Még nincs forrás. Így kerül az Élő TV a háztartásba:",
+        "done": "kész",
+        "steps": {
+          "source": "Forrás hozzáadása",
+          "channels": "Csatornák ellenőrzése",
+          "accounts": "Fiókok engedélyezése"
+        }
+      },
+      "attention": {
+        "title": "Figyelmet igényel",
+        "none": "Minden rendben.",
+        "count_one": "{{count}} jelzés",
+        "count_other": "{{count}} jelzés",
+        "kind": {
+          "channel_disturbed": "{{channel}} {{time}} óta nem érhető el.",
+          "source_import_failed": "Sikertelen importálás („{{source}}”): {{reason}} Az eddigi lista aktív marad.",
+          "source_access_check": "„{{source}}” forrás: ellenőrizze a hozzáférést. {{reason}}",
+          "source_host_mismatch": "„{{source}}” forrás az eredetein kívüli gazdagépeket nevez meg; oda nem kerülnek hozzáférési adatok.",
+          "other": "Az Élő TV {{time}} óta jelez valamit."
+        },
+        "link": {
+          "diagnostics": "Diagnosztika megnyitása",
+          "source": "Forrás megtekintése",
+          "edit": "Forrás szerkesztése"
+        },
+        "all": "Mind az Élő TV-ben"
+      },
+      "overview": {
+        "title": "Élő TV",
+        "intro": "A források, a csatornák és a vétel állapota egy pillantásra.",
+        "manageChannels": "Csatornák kezelése",
+        "strip": {
+          "label": "Élő TV számokban",
+          "state": "Állapot",
+          "channels": "Csatornák",
+          "channelsValue": "{{active}} engedélyezve",
+          "channelsNote": "összesen {{total}} · {{disturbed}} zavart",
+          "ingests": "Bemenetek",
+          "ingestsNote": "Kapcsolatok a forrásokhoz",
+          "ofMax": "{{count}} / {{max}}",
+          "viewers": "Nézők",
+          "transcodes_one": "{{number}} átkódolás",
+          "transcodes_other": "{{number}} átkódolás"
+        },
+        "state": {
+          "ready": "Üzemkész",
+          "limited": "Korlátozott",
+          "limitedNote_one": "{{number}} csatorna zavart",
+          "limitedNote_other": "{{number}} csatorna zavart",
+          "noSource": "Nincs forrás"
+        },
+        "ingests": {
+          "title": "Aktív bemenetek",
+          "all": "Összes bemenet",
+          "failed": "A bemenetek hiányoznak, amíg a kérés újra nem sikerül."
+        },
+        "resources": {
+          "title": "Erőforrások",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "A Slouchcat RAM-használata",
+          "ring": "Indítási pufferek a memóriában",
+          "ringOf": "{{used}} / {{budget}}",
+          "missing": "– (ezen a rendszeren nem érhető el)"
+        }
+      },
+      "sources": {
+        "title": "Források",
+        "intro": "Csatornalisták és streamek, amelyekből a Slouchcat a csatornákat összeállítja. Az adminisztráció a címeket csak sémaként, gazdagépként és portként mutatja, a hozzáférési adatokat soha.",
+        "add": "Forrás hozzáadása",
+        "caption": "Az Élő TV forrásai",
+        "empty": "Még nincs forrás. Adjon hozzá egy csatornalistát (M3U), egy Xtream-hozzáférést vagy egy önálló streamet.",
+        "columns": {
+          "name": "Név",
+          "kind": "Típus",
+          "channels": "Csatornák",
+          "import": "Utolsó frissítés",
+          "next": "Következő",
+          "actions": "Műveletek"
+        },
+        "kind": {
+          "m3u_url": "M3U-URL",
+          "m3u_file": "M3U-fájl",
+          "xtream": "Xtream",
+          "single": "Önálló stream"
+        },
+        "channelsValue": "{{active}} engedélyezve / {{total}}",
+        "byHand": "csak kézzel",
+        "importState": {
+          "never": "még soha",
+          "running": "fut…",
+          "ok": "rendben",
+          "unchanged": "változatlan",
+          "failed": "sikertelen"
+        },
+        "progress": "fut… {{done}} / {{total}} bejegyzés",
+        "singleStream": "Egykapcsolatos mód",
+        "accessCheck": "Hozzáférés ellenőrzése",
+        "refresh": "Frissítés most",
+        "refreshLabel": "{{name}} frissítése most",
+        "refreshing": "„{{name}}” frissítése folyamatban.",
+        "test": "Tesztelés",
+        "testLabel": "{{name}} tesztelése",
+        "testOf": "Teszt: „{{name}}”",
+        "edit": "Szerkesztés",
+        "remove": "Eltávolítás",
+        "removed": "„{{name}}” eltávolítva.",
+        "lastRuns": "Legutóbbi importálások",
+        "failedTitle": "Sikertelen importálás („{{name}}”): {{reason}}",
+        "failedBody": "Az eddigi lista aktív marad.",
+        "removeTitle": "Eltávolítja a forrást: „{{name}}”?",
+        "removeBody_one": "{{count}} csatorna származik ebből a forrásból; {{orphans}} csatornának nincs más forrása.",
+        "removeBody_other": "{{count}} csatorna származik ebből a forrásból; közülük {{orphans}} csatornának nincs más forrása.",
+        "orphans": {
+          "label_one": "Mi történjen azzal a csatornával, amelynek nincs más forrása?",
+          "label_other": "Mi történjen azokkal a csatornákkal ({{count}}), amelyeknek nincs más forrásuk?",
+          "keep": "Megtartás forrás nélkül, elrejtve",
+          "delete": "Törlés"
+        },
+        "removeRunning_one": "Most {{count}} néző használja ezt a forrást. A lejátszás 5 másodpercen belül véget ér.",
+        "removeRunning_other": "Most {{count}} néző használja ezt a forrást. A lejátszások 5 másodpercen belül véget érnek.",
+        "removeKept": "A megtartott csatornáknál a kedvencek és a hozzárendelések megmaradnak.",
+        "viewersChanged_one": "Most {{count}} néző használja ezt a forrást. Ellenőrizze, és erősítse meg újra.",
+        "viewersChanged_other": "Most {{count}} néző használja ezt a forrást. Ellenőrizze, és erősítse meg újra.",
+        "details": {
+          "site": "Cím",
+          "file": "feltöltött fájl",
+          "access": "Hozzáférési adatok",
+          "newChannels": "Új csatornák azonnali felkínálása",
+          "groups": "Csoportok",
+          "missing": "Eltűnt csatornák",
+          "origins": "További eredetek",
+          "hostMismatch": "A lista az eredeteken kívüli gazdagépeket nevez meg; oda nem kerülnek hozzáférési adatok és fejlécek.",
+          "runs": "Legutóbbi importálások",
+          "noRuns": "Még nem volt importálás."
+        }
+      },
+      "test": {
+        "failed": "Sikertelen teszt",
+        "line": "({{line}}. sor)",
+        "manifest": "Felveszi önálló streamként?",
+        "playlist": "Csatornalista felismerve",
+        "xtream": "Hozzáférés rendben",
+        "stream": "Stream felismerve",
+        "entries": "Bejegyzések",
+        "groups": "Csoportok",
+        "withLogo": "logóval",
+        "liveChannels": "Élő csatornák",
+        "categories": "Kategóriák",
+        "reachable": "Elérhető",
+        "yes": "igen",
+        "response": "Válaszidő",
+        "firstFrame": "Első kép megjelenése",
+        "seconds": "{{value}} mp",
+        "noAudio": "Nem észlelhető hang"
+      },
+      "form": {
+        "newTitle": "Forrás hozzáadása",
+        "newIntro": "Lépésenként: típus kiválasztása, hozzáférés megadása, tesztelés, előnézet ellenőrzése, beállítás, átvétel.",
+        "editTitle": "Forrás módosítása",
+        "editIntro": "Ugyanazok az adatok, mint a hozzáadáskor. A tárolt címek és hozzáférési adatok felülírhatók, de soha nem olvashatók ki.",
+        "back": "Források",
+        "stepsLabel": "Lépések",
+        "stepOf": "{{position}}. lépés / {{count}} · {{title}}",
+        "steps": {
+          "kind": "Típus",
+          "address": "Cím és hozzáférés",
+          "test": "Tesztelés",
+          "preview": "Előnézet",
+          "settings": "Beállítások",
+          "apply": "Átvétel"
+        },
+        "next": "Tovább",
+        "previous": "Vissza",
+        "name": "Név",
+        "nameHelp": "Például „Kábelszolgáltató”.",
+        "kind": {
+          "label": "A forrás típusa",
+          "option": {
+            "m3u_url": "Csatornalista címként (M3U/M3U8-URL)",
+            "m3u_file": "Csatornalista fájlként (M3U/M3U8)",
+            "xtream": "Xtream Codes-hozzáférés",
+            "single": "Önálló stream"
+          },
+          "help": {
+            "m3u_url": "A szolgáltató egy csatornalista címét adja meg.",
+            "m3u_file": "Van egy fájlja a csatornákkal.",
+            "xtream": "A szolgáltató kiszolgálót, felhasználónevet és jelszót ad. Csak az élő TV kerül átvételre, filmek és sorozatok nem.",
+            "single": "Egy cím egy csatornához: HTTP(S) MPEG-TS-sel vagy HLS-sel."
+          }
+        },
+        "address": {
+          "url": "Cím",
+          "urlHelp": "Csak tárolásra kerül, többé nem jelenik meg; ezután az adminisztráció a sémát, a gazdagépet és a portot mutatja.",
+          "server": "Kiszolgáló",
+          "serverHelp": "A szolgáltató http(s)://host:port címe; ezután csak a séma, a gazdagép és a port látszik.",
+          "stored": "Cím tárolva",
+          "replace": "Új cím megadása"
+        },
+        "file": {
+          "label": "Fájl",
+          "none": "Még nincs fájl.",
+          "stored": "A forráshoz tartozik egy feltöltött fájl.",
+          "uploaded": "{{name}} ({{size}}) feltöltve",
+          "pick": "Fájl kiválasztása",
+          "replace": "Csere",
+          "help": ".m3u vagy .m3u8, legfeljebb 200 MiB.",
+          "tooLarge": "A fájl nagyobb 200 MiB-nál.",
+          "missing": "Előbb válasszon fájlt."
+        },
+        "access": {
+          "label": "Felhasználónév és jelszó",
+          "username": "Felhasználónév",
+          "password": "Jelszó",
+          "optional": "Csak bejelentkezést igénylő címhez.",
+          "change": "Módosítás",
+          "remove": "Eltávolítás",
+          "removing": "mentéskor törlődik",
+          "keep": "Megtartás"
+        },
+        "headers": {
+          "label": "Fejlécek",
+          "none": "Nincsenek fejlécek.",
+          "name": "Fejléc neve",
+          "nameInvalid": "Csak betűk, számjegyek és kötőjelek, legfeljebb 64 karakter.",
+          "value": "Érték",
+          "newValue": "Új érték ehhez: {{name}}",
+          "replace": "Érték felülírása",
+          "replaceLabel": "{{name}} értékének felülírása",
+          "remove": "Eltávolítás",
+          "removeLabel": "{{name}} fejléc eltávolítása",
+          "unnamed": "név nélkül",
+          "add": "Fejléc hozzáadása"
+        },
+        "userAgent": {
+          "label": "User-Agent",
+          "default": "Alapértelmezett",
+          "own": "Saját User-Agent",
+          "value": "Saját User-Agent",
+          "help": "Csak írható, mint egy fejléc; üresen hagyva a tárolt érték megmarad."
+        },
+        "origins": {
+          "label": "Eredetek",
+          "help": "Alapértelmezés szerint a hozzáférési adatok és a fejlécek csak a megadott cím eredetéhez jutnak el. További eredeteket egyenként adhat hozzá; egy https-forrás titkos adatai soha nem jutnak el http-eredethez.",
+          "none": "Csak a cím eredete.",
+          "new": "További eredet",
+          "newHelp": "Séma, gazdagép és port, például https://cdn.example.net:443",
+          "add": "Eredet hozzáadása",
+          "remove": "Eltávolítás",
+          "removeLabel": "{{origin}} eredet eltávolítása",
+          "invalid": "Csak séma, gazdagép és port (http vagy https), útvonal és felhasználó nélkül."
+        },
+        "takeover": {
+          "newChannels": "Új csatornák azonnali felkínálása",
+          "newChannelsHelp": "Kikapcsolva: az új csatornák letiltva kerülnek a csatornalistába, „Új” szűrővel.",
+          "groups": "A forrás csoportjainak átvétele",
+          "numbers": "A forrás csatornaszámainak átvétele",
+          "numbersHelp": "Csak új csatornákra vonatkozik; a saját számok megmaradnak.",
+          "refresh": "A forrás kézzel frissül („Frissítés most”)."
+        },
+        "test": {
+          "help": "A Slouchcat egyszer lekéri a címet, és közben egyetlen csatornát sem módosít.",
+          "fix": "A „Vissza” gombbal térjen vissza a címhez, és próbálja újra.",
+          "asSingle": "Felvétel önálló streamként",
+          "first": "Előbb tesztelje a forrást."
+        },
+        "single": {
+          "label": "Hová tartozik a stream?",
+          "new": "Új csatorna létrehozása",
+          "add": "Hozzáadás egy meglévő csatorna tartalék forrásaként",
+          "name": "A csatorna neve",
+          "number": "Szám",
+          "search": "Csatornák keresése",
+          "channel": "Csatorna",
+          "pick": "Csatorna kiválasztása"
+        },
+        "apply": {
+          "action": "Forrás mentése és csatornák átvétele",
+          "excluded": "Át nem vett bejegyzések"
+        },
+        "panels": {
+          "general": "Általános",
+          "address": "Cím és hozzáférés",
+          "headers": "Fejlécek és User-Agent",
+          "origins": "Eredetek",
+          "takeover": "Átvétel"
+        },
+        "summary": {
+          "access": "felhasználó és jelszó beállítva",
+          "noAccess": "bejelentkezés nélkül",
+          "headers_one": "{{count}} fejléc beállítva ({{names}})",
+          "headers_other": "{{count}} fejléc beállítva ({{names}})",
+          "origins_one": "{{number}} további eredet",
+          "origins_other": "{{number}} további eredet",
+          "takeover": "új csatornák: {{newChannels}} · csoportok: {{groups}} · számok: {{numbers}}"
+        },
+        "saved": "„{{name}}” mentve.",
+        "confirmTitle": "Újraépíti a forrás vételét?",
+        "confirmBody_one": "Most {{count}} néző használja ezt a forrást. A módosítással a lejátszás 5 másodpercen belül véget ér, majd újracsatlakozik.",
+        "confirmBody_other": "Most {{count}} néző használja ezt a forrást. A módosítással a lejátszások 5 másodpercen belül véget érnek, majd újracsatlakoznak.",
+        "confirmAction": "Módosítás",
+        "remove": "Forrás eltávolítása"
+      },
+      "import": {
+        "title": "Importálás",
+        "heading": "Importálás („{{name}}”) · {{time}}",
+        "intro": "Amit egy importálás módosított vagy módosítana.",
+        "back": "Vissza a forráshoz",
+        "strip": "Az importálás összefoglalója",
+        "groups": "Bejegyzések típus szerint",
+        "group": {
+          "new": "Új",
+          "changed": "Módosult",
+          "missing": "Eltűnt",
+          "duplicate": "Lehetséges ismétlődések",
+          "faulty": "Hibás bejegyzések",
+          "unchanged": "Változatlan"
+        },
+        "keptAlways": "Mindig megmarad: a saját nevek, a saját logók, a csoportok, a csatornaszámok, a nézők kedvencei és a hozzárendelések.",
+        "missingNote": "Az eltűnt csatornák rejtve vannak a nézők elől; az adataik tárolva maradnak.",
+        "emptyGroup": "Nincs ilyen típusú bejegyzés.",
+        "firstOnly": "Az első {{shown}} bejegyzés (összesen {{total}}).",
+        "line": "{{line}}. sor",
+        "take": "Átvétel",
+        "takeLabel": "{{name}} átvétele",
+        "channelId": "#{{id}} csatorna",
+        "columns": {
+          "name": "Név a listában",
+          "line": "Sor",
+          "reason": "Ok",
+          "changes": "Mi változott",
+          "kept": "Mi marad",
+          "favorites": "Kedvencek",
+          "duplicateOf": "Feltételezett csatorna",
+          "actions": "Műveletek"
+        },
+        "change": {
+          "name_changed": "A név a forrásban megváltozott",
+          "url_changed": "A cím megváltozott",
+          "logo_changed": "A forrás logója megváltozott",
+          "group_changed": "A csoport megváltozott",
+          "number_changed": "A szám megváltozott",
+          "identity_conflict": "Az azonosító nem egyértelmű"
+        },
+        "kept": {
+          "own_name": "Az Ön által adott név marad",
+          "own_logo": "Az Ön logója marad",
+          "own_number": "Az Ön által adott szám marad"
+        },
+        "outcome": {
+          "running": "fut",
+          "ok": "rendben",
+          "unchanged": "változatlan",
+          "failed": "sikertelen",
+          "preview": "előnézet"
+        },
+        "countsLine": "új: {{new}} · módosult: {{changed}} · eltűnt: {{missing}}",
+        "failedTitle": "A listát nem sikerült beolvasni: {{reason}}",
+        "failedBody_one": "Az eddigi csatorna változatlan marad.",
+        "failedBody_other": "Az eddigi {{count}} csatorna változatlan marad.",
+        "retry": "Újrapróbálás most",
+        "delete": "Csatorna törlése…",
+        "deleteLabel": "{{name}} törlése",
+        "deleteTitle": "Törli a csatornát: „{{name}}”?",
+        "deleteBody_one": "{{count}} profil kedvencként jelölte; a kedvenc elvész.",
+        "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
+        "deleted": "„{{name}}” törölve."
+      },
+      "channels": {
+        "title": "Csatornák",
+        "intro": "Minden forrás minden csatornája. A névre kattintva a csatorna szerkesztésre megnyílik.",
+        "add": "Csatorna hozzáadása",
+        "strip": "Csatornák számokban",
+        "counts": {
+          "active": "Engedélyezve",
+          "activeValue": "{{active}} / {{total}}"
+        },
+        "search": "Csatornák keresése",
+        "searchPlaceholder": "Név, szám vagy név a forrásban",
+        "filters": {
+          "status": "Állapot",
+          "source": "Forrás",
+          "category": "Kategória",
+          "sort": "Rendezés",
+          "all": "Mind",
+          "allSources": "Összes forrás",
+          "allCategories": "Összes kategória"
+        },
+        "sort": {
+          "number": "Szám",
+          "name": "Név",
+          "status": "Állapot"
+        },
+        "activeFilters": "Aktív szűrők",
+        "resetFilters": "Minden szűrő eltávolítása",
+        "removeFilter": "{{filter}} szűrő eltávolítása",
+        "caption": "Az Élő TV csatornái",
+        "count_one": "{{number}} csatorna",
+        "count_other": "{{number}} csatorna",
+        "empty": "Még nincs csatorna. Előbb adjon hozzá egy forrást.",
+        "noMatch": "Egy csatorna sem felel meg.",
+        "columns": {
+          "number": "Sz.",
+          "name": "Csatorna",
+          "place": "Ország · nyelv",
+          "category": "Kategória",
+          "sources": "Források",
+          "status": "Állapot",
+          "enabled": "Engedélyezve"
+        },
+        "inSource": "Forrás: {{name}}",
+        "sourcesValue_one": "{{number}} (aktív: {{name}})",
+        "sourcesValue_other": "{{number}} (aktív: {{name}})",
+        "status": {
+          "available": "Elérhető",
+          "disturbed": "Zavart",
+          "missing": "Eltűnt",
+          "no_source": "Forrás nélkül",
+          "inactive": "Letiltva",
+          "new": "Új"
+        },
+        "statusSince": {
+          "disturbed": "Zavart {{time}} óta",
+          "missing": "Eltűnt {{time}} óta"
+        },
+        "enabledLabel": "{{name}} engedélyezve",
+        "enabled": "„{{name}}” ismét látható a nézők számára.",
+        "disabled": "„{{name}}” minden új megtekintés elől rejtve van.",
+        "ended_one": "„{{name}}” rejtve; {{count}} lejátszás véget ért.",
+        "ended_other": "„{{name}}” rejtve; {{count}} lejátszás véget ért.",
+        "disableTitle": "Elrejti: {{name}}?",
+        "disableBody_one": "{{count}} néző folytathatja, legfeljebb 12 óráig. Az elrejtés nem biztonsági intézkedés.",
+        "disableBody_other": "{{count}} néző folytathatja, legfeljebb 12 óráig. Az elrejtés nem biztonsági intézkedés.",
+        "disable": "Elrejtés",
+        "disableAndEnd": "Elrejtés és azonnali leállítás"
+      },
+      "editor": {
+        "close": "Csatorna bezárása",
+        "number": "{{number}}. sz.",
+        "enabled": "Engedélyezve",
+        "disabledSince": "Rejtve {{time}} óta; a futó lejátszások legkésőbb 12 órával később véget érnek.",
+        "panels": {
+          "general": "Általános",
+          "logo": "Logó",
+          "groups": "Csoportok",
+          "streams": "Források",
+          "technical": "Technika",
+          "availability": "Elérhetőség",
+          "usage": "Használat"
+        },
+        "name": "Név",
+        "resetName": "Vissza a forrásban szereplő névhez",
+        "numberLabel": "Szám",
+        "country": "Ország",
+        "countryHelp": "Két betű, például HU",
+        "language": "Nyelv",
+        "languageHelp": "Nyelvkód, például hu",
+        "category": "Kategória",
+        "noCategory": "Nincs",
+        "logo": "Logó",
+        "logoSource": "a forrásból",
+        "logoOwn": "saját cím",
+        "logoUrl": "Saját cím",
+        "logoUrlField": "A logó címe",
+        "logoUrlHelp": "Csak nyilvános címek; a képet a kiszolgáló tölti le.",
+        "logoAfterSave": "A saját cím mentés után jelenik meg.",
+        "noGroups": "Nincsenek csoportok",
+        "groupsHelp": "A csoportok a forrásokból származnak; saját csoportok később következnek.",
+        "streamsSummary_one": "{{number}} forrás, aktív: {{name}}",
+        "streamsSummary_other": "{{number}} forrás, aktív: {{name}}",
+        "streamsHelp": "Ha az első forrás kiesik, a Slouchcat a következő behangoláskor a következőt használja.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "még nincs ellenőrizve",
+          "ok": "rendben",
+          "failing": "kiesik",
+          "drm": "másolásvédett",
+          "encrypted": "titkosított",
+          "local_not_allowed": "az otthoni hálózatban lévő cél nem engedélyezett",
+          "unsupported": "nem támogatott"
+        },
+        "testLabel": "{{name}} tesztelése",
+        "up": "Feljebb",
+        "upLabel": "{{name}} mozgatása feljebb",
+        "down": "Lejjebb",
+        "downLabel": "{{name}} mozgatása lejjebb",
+        "notMeasured": "még nincs mérve",
+        "noAudio": "A csatornának nincs hangja",
+        "noVideo": "A csatornának nincs képe",
+        "availabilitySummary_one": "{{state}}, {{count}} kiesés 7 nap alatt",
+        "availabilitySummary_other": "{{state}}, {{count}} kiesés 7 nap alatt",
+        "openDiagnostics": "Diagnosztika megnyitása",
+        "favorites_one": "{{number}} kedvenc",
+        "favorites_other": "{{number}} kedvenc",
+        "save": "Mentés",
+        "saved": "„{{name}}” mentve.",
+        "endNow": "Azonnali leállítás…",
+        "endNowTitle": "Azonnal leállít mindent, ami ezen fut: {{name}}?",
+        "endNowBody_one": "{{count}} néző a „Csatorna nem érhető el” üzenetet látja. A csatorna egyúttal rejtve lesz.",
+        "endNowBody_other": "{{count}} néző a „Csatorna nem érhető el” üzenetet látja. A csatorna egyúttal rejtve lesz.",
+        "endNowAction": "Azonnali leállítás",
+        "delete": "Csatorna törlése",
+        "deleteTitle": "Törli a csatornát: „{{name}}”?",
+        "deleteBody_one": "{{count}} profil kedvencként jelölte; a kedvenc elvész.",
+        "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
+        "deleted": "„{{name}}” törölve."
+      },
+      "streams": {
+        "title": "Aktív streamek",
+        "intro": "Minden csatorna, amelyet a Slouchcat éppen fogad, forrással, nézőkkel és technikai adatokkal. Az egyes lejátszások eszközönként a Felhasználók és eszközök › Streamek alatt találhatók.",
+        "strip": "Vétel számokban",
+        "transcodes": "Átkódolások",
+        "incoming": "Bejövő sávszélesség",
+        "incomingNote": "a forrásokból",
+        "filter": "Szűrés állapot szerint",
+        "all": "Mind",
+        "caption": "Futó bemenetek",
+        "empty": "A Slouchcat most egyetlen csatornát sem fogad.",
+        "noneOfState": "Most nincs ilyen állapotú bemenet.",
+        "columns": {
+          "channel": "Csatorna",
+          "source": "Aktív forrás",
+          "state": "Vétel",
+          "reason": "Ok",
+          "runtime": "Futási idő",
+          "viewers": "Nézők",
+          "bitrate": "Bitráta",
+          "actions": "Műveletek"
+        },
+        "mainSource": "{{name}} (fő forrás)",
+        "fallbackSource": "{{rank}}. tartalék forrás: {{name}}",
+        "state": {
+          "connecting": "Csatlakozás",
+          "running": "Fut",
+          "reconnecting": "Várakozik",
+          "disturbed": "Zavart",
+          "grace": "Türelmi idő"
+        },
+        "attempt": "{{n}}. próbálkozás / {{of}}",
+        "reason": {
+          "viewer": "Néző"
+        },
+        "viewers_one": "{{count}} néző",
+        "viewers_other": "{{count}} néző",
+        "reconnect": "Újracsatlakozás",
+        "reconnectLabel": "{{name}} újracsatlakoztatása",
+        "reconnecting": "{{name}} újracsatlakozik.",
+        "stop": "Leállítás",
+        "stopLabel": "{{name}} vételének leállítása",
+        "stopTitle": "Leállítja ennek a vételét: {{name}}?",
+        "stopBody_one": "{{count}} néző lejátszása megszakad.",
+        "stopBody_other": "{{count}} néző lejátszása megszakad.",
+        "stopped": "{{name}} vétele leállítva.",
+        "site": "A forrás címe",
+        "transcoding": "Átkódolás",
+        "direct_one": "{{count}} közvetlen",
+        "direct_other": "{{count}} közvetlen",
+        "transcoded_one": "{{count}} átkódolva",
+        "transcoded_other": "{{count}} átkódolva",
+        "ring": "Indítási puffer",
+        "viewersTitle": "Nézők",
+        "noViewers": "Most senki sem nézi.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "közvetlen",
+          "audio_transcode": "hang átkódolva",
+          "video_transcode": "átkódolva"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "hang nélkül: nincs elszigetelés az átalakításhoz"
+        }
+      },
+      "diagnostics": {
+        "title": "Felügyelet és diagnosztika",
+        "intro": "Elérhetetlen csatornák, hibás streamek, újracsatlakozások és a napló. A szövegek hozzáférési adatok nélkül, a címek csak gazdagépként jelennek meg.",
+        "strip": "Felügyelet számokban",
+        "now": "Most zavart",
+        "nothingNow": "Most egyetlen csatorna sem zavart.",
+        "days7": "Utolsó 7 nap",
+        "days7Summary": "kiesések: {{outages}} · újracsatlakozások: {{reconnects}}",
+        "outagesValue_one": "{{number}} kiesés",
+        "outagesValue_other": "{{number}} kiesés",
+        "reconnectsValue_one": "{{number}} újracsatlakozás",
+        "reconnectsValue_other": "{{number}} újracsatlakozás",
+        "alert": "Riasztás",
+        "alertValue_one": "{{count}} perc után",
+        "alertValue_other": "{{count}} perc után",
+        "alertUsedOnly": "csak használt csatornáknál",
+        "columns": {
+          "channel": "Csatorna",
+          "state": "Állapot",
+          "message": "Üzenet",
+          "actions": "Műveletek"
+        },
+        "kind": {
+          "unreachable": "Nem érhető el",
+          "no_audio": "Nincs hang",
+          "reconnecting": "Újracsatlakozás"
+        },
+        "since": "{{time}} óta",
+        "next": "következő próbálkozás: {{time}}",
+        "check": "Ellenőrzés",
+        "edit": "Csatorna szerkesztése",
+        "sources": "Források",
+        "accessCheck": "Hozzáférés ellenőrzése",
+        "accessCheckUntil": "Hozzáférés ellenőrzése · következő próbálkozás: {{time}}",
+        "patternA": "A forrás elutasít egy további kapcsolatot (A minta) · a megelőző vétel szünetel eddig: {{time}}",
+        "patternB": "A forrás bontotta a régebbi kapcsolatot (B minta) · a megelőző vétel szünetel eddig: {{time}}",
+        "restingRule": "A megelőző vétel szüneteltetése: 30 perc, másodszorra 6 óra, utána 24 óra. Ez futásidejű viselkedés, nem forrásonkénti beállítás; újraindításkor elvész.",
+        "heat": "Kiesések óránként",
+        "perChannel": "Csatornánként",
+        "outages": "Kiesések",
+        "reconnects": "Újracsatlakozások",
+        "lastError": "Utolsó hiba",
+        "log": {
+          "title": "Napló",
+          "kind": "Típus",
+          "allKinds": "Mind",
+          "at": "Időpont",
+          "event": "Esemény",
+          "empty": "Nincsenek bejegyzések.",
+          "more": "Továbbiak betöltése"
+        },
+        "rules": {
+          "title": "A felügyelet szabályai",
+          "summary_one": "Riasztás {{count}} perc után · takarékos ellenőrzések",
+          "summary_other": "Riasztás {{count}} perc után · takarékos ellenőrzések",
+          "reconnect": {
+            "label": "Újracsatlakozás",
+            "value": "rögzített lépcső: 1, 2, 5, 10, 20 másodperc, utána „zavart”; nem állítható"
+          },
+          "stall": {
+            "label": "Elakadás",
+            "value": "10 másodperc adat nélkül; HLS esetén a célidőtartam másfélszerese, ha az több"
+          },
+          "start": {
+            "label": "Indítási határidők",
+            "value": "az első bájtig próbálkozásonként 15 mp; a „fut” állapotig 15–45 mp"
+          },
+          "notify": {
+            "label": "Rendszergazda értesítése",
+            "value_one": "ha egy használt csatorna {{count}} percnél tovább zavart; forrásonként óránként egyszer",
+            "value_other": "ha egy használt csatorna {{count}} percnél tovább zavart; forrásonként óránként egyszer"
+          },
+          "checks": {
+            "label": "Szünetelő csatornák ellenőrzése",
+            "value": "csak bármely profil kedvenc csatornái; egyszerre egy ellenőrzés, soha nem olyan forrásnál, amelyből éppen vétel folyik"
+          },
+          "noRoundRobin": "Egy 10 000 csatornás listát nem ellenőriz sorban."
+        },
+        "channelTitle": "Diagnosztika: {{name}}",
+        "checkNow": "Ellenőrzés most",
+        "checkHelp": "Sorban egyszer csatlakozik minden forráshoz, és addig olvas, amíg a stream elindul, legfeljebb az indítási határidőkig.",
+        "copy": "Technikai adatok másolása",
+        "copied": "Technikai adatok másolva.",
+        "copyFailed": "A másolás nem sikerült."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "vétel elindult",
+          "ingest_ended": "vétel leállt",
+          "reconnect": "újracsatlakozás",
+          "disturbed": "zavart",
+          "recovered": "ismét elérhető",
+          "precaution_resting": "megelőző vétel szünetel",
+          "single_stream": "egykapcsolatos mód",
+          "access_check": "hozzáférés ellenőrzése",
+          "import_done": "importálás kész",
+          "import_failed": "importálás sikertelen"
+        }
+      }
+    },
     "editor": {
       "close": "Bezárás",
       "openAdmin": "Megnyitás az adminisztrációban",
@@ -3352,6 +4126,7 @@
         "audiobook": "Hangoskönyvek",
         "podcast": "Podcastok",
         "radio": "Rádió",
+        "live": "Élő TV",
         "unknown": "A szám ismeretlen"
       },
       "kinds": {
@@ -3360,7 +4135,8 @@
         "extra": "Extra",
         "audiobook": "Hangoskönyv",
         "podcast": "Podcast",
-        "radio": "Rádió"
+        "radio": "Rádió",
+        "live": "Élő TV"
       },
       "partial": {
         "streams": "A lejátszások hiányoznak a listából, amíg a kérés újra nem sikerül.",
@@ -3444,7 +4220,8 @@
         "stopBody": "A(z) „{{station}}” lejátszása másodperceken belül leáll az eszközön.",
         "stopConfirm": "Rádió leállítása",
         "stopped": "{{profile}} rádiója leállítva."
-      }
+      },
+      "live": "Élő"
     },
     "podcasts": {
       "title": "Podcastok",
@@ -3900,17 +4677,21 @@
       "kind": {
         "library": "Könyvtár",
         "radio": "Rádió",
+        "livetv": "Élő TV",
         "collections": "Gyűjtemények",
         "picks": "Ajánlások"
       },
       "name": {
         "radio": "Rádió",
+        "livetv": "Élő TV",
         "collections": "Gyűjtemények",
         "picks": "Felhasználói ajánlások"
       },
       "content": {
         "stations_one": "{{number}} adó",
         "stations_other": "{{number}} adó",
+        "channels_one": "{{number}} csatorna",
+        "channels_other": "{{number}} csatorna",
         "collections_one": "{{number}} gyűjtemény",
         "collections_other": "{{number}} gyűjtemény",
         "titles_one": "{{number}} cím",
@@ -4215,6 +4996,7 @@
       "overview": "Áttekintés",
       "areas": {
         "media": "Média",
+        "livetv": "Élő TV",
         "people": "Felhasználók és eszközök",
         "home": "Kezdőlap",
         "automation": "Automatizálás",
@@ -4246,6 +5028,8 @@
         "jobsFailed_other": "{{name}}, {{formatted}} meghiúsult",
         "silent_one": "{{name}}, {{formatted}} webhook néma",
         "silent_other": "{{name}}, {{formatted}} webhook néma",
+        "liveDisturbed_one": "{{name}}, {{formatted}} csatorna zavart",
+        "liveDisturbed_other": "{{name}}, {{formatted}} csatorna zavart",
         "integrations": "{{name}}, {{configured}} / {{total}} beállítva",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4310,6 +5094,21 @@
       },
       "audiobookSources": {
         "title": "Hangoskönyvek: források"
+      },
+      "liveOverview": {
+        "title": "Áttekintés"
+      },
+      "liveSources": {
+        "title": "Források"
+      },
+      "liveChannels": {
+        "title": "Csatornák"
+      },
+      "liveStreams": {
+        "title": "Streamek"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnosztika"
       },
       "server": {
         "title": "Kiszolgáló"
@@ -4614,7 +5413,11 @@
         "tagsFailed_other": "{{count}} címke nincs beállítva",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Hiányzó címkék megtekintése"
-      }
+      },
+      "liveSetup": "Forrás hozzáadása, csatornák ellenőrzése, fiókok engedélyezése",
+      "liveOpen": "Élő TV megnyitása",
+      "liveMore_one": "{{count}} további jelzés az Élő TV-ben",
+      "liveMore_other": "{{count}} további jelzés az Élő TV-ben"
     },
     "integrations": {
       "title": "Integrációk",
@@ -5305,6 +6108,14 @@
         "limitFixed": "Korlát: {{limit}}. Rendszergazdáknál itt nem módosítható.",
         "savedOn": "{{email}} mostantól kérhet címeket.",
         "savedOff": "{{email}} többé nem kérhet címeket."
+      },
+      "live": {
+        "title": "Élő TV",
+        "switch": "Élő TV",
+        "chip": "Élő TV",
+        "help": "A fiók használhatja az Élő TV-t. A fő profil dönt a saját profiljairól.",
+        "revoke": "A profilok futó élő TV-lejátszásai mentéskor véget érnek.",
+        "noAgeCheck": "Az Élő TV nem ellenőrzi a korhatárt. A korhatáros profilok minden csatornát látnak, ha a fő profil engedélyezi nekik."
       }
     },
     "backup": {
@@ -5387,6 +6198,12 @@
         "title": "A kiszolgáló újraindul",
         "body": "A mentés ({{version}} verzió) ellenőrzésre kerül, és induláskor lép életbe. Amint a kiszolgáló újra válaszol, megnyílik a bejelentkezés.",
         "noSecrets": "A mentés nem tartalmaz hitelesítő adatokat: utána adja meg újra a kulcsokat, az e-mail-kiszolgálót és a Telegram-botot az integrációk alatt."
+      },
+      "live": {
+        "title": "Élő TV a biztonsági mentésben",
+        "summary": "Források és csatornák, pufferek nélkül",
+        "holds": "A felvételek és a pufferek nem részei a biztonsági mentésnek. A források, a csatornák, a hozzárendelések és az ütemezések mentésre kerülnek.",
+        "secrets": "A titkos adatok nélküli biztonsági mentés kiüríti a források hozzáférési adatait. Visszaállítás után a források hozzáférését újra meg kell adnia."
       }
     },
     "restart": {
@@ -5621,7 +6438,8 @@
         "library": "Könyvtár",
         "metadata": "Metaadatok",
         "delivery": "Kézbesítés",
-        "system": "Rendszer"
+        "system": "Rendszer",
+        "livetv": "Élő TV"
       },
       "card": {
         "queued": "Sorban áll",
@@ -6055,6 +6873,16 @@
           "name": "Könyvtár törlése",
           "description": "Töröl egy könyvtárat a címeivel és mindennel, ami hozzájuk tartozik, de soha egy fájlt sem; előtte biztonsági mentést készít az adatbázisról.",
           "trigger": "„Könyvtár törlése…” az adminisztrációban; ha a futás meghiúsul, a könyvtár visszatér"
+        },
+        "livetv_sources_refresh": {
+          "name": "Csatornalista frissítése",
+          "description": "Újra beolvassa egy forrás csatornalistáját, és egyezteti a csatornáit; a saját nevek, logók, számok és kedvencek megmaradnak.",
+          "trigger": "„Frissítés most” és egy forrás hozzáadása"
+        },
+        "livetv_logo_fetch": {
+          "name": "Csatornalogók letöltése",
+          "description": "Fojtott ütemben, a kiszolgálón keresztül letölti és eltárolja a csatornák logóit.",
+          "trigger": "új vagy módosult logókat tartalmazó importálás"
         }
       },
       "tabs": {
@@ -6088,6 +6916,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "A frissítés szünetel",
+      "livetvPause": "A szüneteltetés leállítja az importálásokat és az ellenőrzéseket, a vételt soha.",
       "filter": {
         "label": "Feladattípusok szűrése állapot szerint",
         "all": "Mind",
@@ -8508,6 +9337,362 @@
       "removed": "Levéve a saját listáról: {{title}}",
       "unwatched": "Pipa törölve: {{title}}",
       "listed": "{{count}} cím felkerült a saját listára"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "Élő TV",
+      "count_one": "{{count, number}} csatorna",
+      "count_other": "{{count, number}} csatorna",
+      "label_one": "{{name}}, {{count, number}} csatorna",
+      "label_other": "{{name}}, {{count, number}} csatorna"
+    },
+    "tabs": {
+      "label": "Az Élő TV szakaszai",
+      "start": "Kezdőlap",
+      "channels": "Csatornák",
+      "guide": "Műsorfüzet",
+      "recordings": "Felvételek",
+      "reminders": "Emlékeztetők"
+    },
+    "home": {
+      "title": "Élő TV",
+      "now": "Most megy",
+      "soon": "Hamarosan",
+      "recent": "Legutóbb nézett",
+      "favorites": "Saját csatornáim",
+      "genres": "Műfaj szerint",
+      "all": "Mind",
+      "allFavorites": "Összes kedvenc csatorna",
+      "clearRecent": "Lista törlése",
+      "recentCleared": "A „Legutóbb nézett” lista üres.",
+      "recentEmpty": "Az utoljára nézett csatornák itt jelennek meg.",
+      "favoritesEmpty": "Még nincs kedvenc csatorna. Koppints a szívre a csatornalistában.",
+      "entries": "Parancsikonok",
+      "allChannels": "Összes csatorna",
+      "allChannelsHint": "Csatornák keresése, szűrése és nézése",
+      "myChannelsHint": "Kedvenc csatornáid megtekintése és rendezése",
+      "guide": "TV-műsor",
+      "noEpg": "Most nincs műsoradat a csatornákhoz. Nézni így is tudod őket.",
+      "empty": {
+        "title": "Még nincs csatorna",
+        "body": "A csatornák itt jelennek meg, amint a kiszolgáló-adminisztrátor beállítja őket."
+      }
+    },
+    "channels": {
+      "title": "Csatornák",
+      "count_one": "{{count, number}} csatorna",
+      "count_other": "{{count, number}} csatorna",
+      "countOf_one": "{{shown, number}} / {{count, number}} csatorna",
+      "countOf_other": "{{shown, number}} / {{count, number}} csatorna",
+      "search": "Csatornák keresése",
+      "searchPlaceholder": "Név vagy szám",
+      "group": "Csoport",
+      "allChannels": "Összes csatorna",
+      "myChannels": "Saját csatornáim",
+      "country": "Ország",
+      "language": "Nyelv",
+      "category": "Kategória",
+      "view": {
+        "label": "Nézet",
+        "list": "Lista",
+        "tiles": "Csempék"
+      },
+      "filters": {
+        "label": "Szűrők",
+        "active": "Aktív szűrők",
+        "reset": "Minden szűrő törlése",
+        "remove": "{{label}} szűrő eltávolítása",
+        "none": "Nincs érték",
+        "clear": "Kijelölés törlése",
+        "done": "Kész",
+        "close": "Szűrők bezárása",
+        "show_one": "{{count, number}} csatorna megjelenítése",
+        "show_other": "{{count, number}} csatorna megjelenítése",
+        "search": "Keresés: {{q}}",
+        "open_one": "Szűrők ({{count}})",
+        "open_other": "Szűrők ({{count}})"
+      },
+      "columns": {
+        "number": "Sz.",
+        "channel": "Csatorna",
+        "now": "Most",
+        "next": "Következő"
+      },
+      "list": "Élő TV-csatornák",
+      "watch": "{{name}} megnézése",
+      "watchNumber": "{{number}} {{name}} megnézése",
+      "more": "Továbbiak: {{name}}",
+      "menu": {
+        "watch": "Megnézés",
+        "addFavorite": "Hozzáadás a Saját csatornáimhoz",
+        "removeFavorite": "Eltávolítás a Saját csatornáimból"
+      },
+      "favorite": {
+        "add": "{{name}} hozzáadása a Saját csatornáimhoz",
+        "remove": "{{name}} eltávolítása a Saját csatornáimból",
+        "added": "{{name}} mostantól a Saját csatornáim között van.",
+        "removed": "{{name}} már nincs a Saját csatornáim között.",
+        "failed": "Ez nem sikerült. Próbáld újra.",
+        "undo": "Visszavonás"
+      },
+      "unavailable": "Jelenleg nem elérhető",
+      "disturbed": "Zavart",
+      "noAudio": "Nincs hang",
+      "noVideo": "Csak hang",
+      "groupHead_one": "{{group}} · {{count, number}} csatorna",
+      "groupHead_other": "{{group}} · {{count, number}} csatorna",
+      "empty": {
+        "title": "Nincs csatorna",
+        "body": "A csatornák itt jelennek meg, amint a kiszolgáló-adminisztrátor beállítja őket."
+      },
+      "noMatch": {
+        "title": "Egy csatorna sem felel meg a szűrőknek",
+        "action": "Szűrők törlése"
+      },
+      "pageFailed": "A lista egy részét nem sikerült betölteni.",
+      "allCountries": "Összes ország",
+      "allLanguages": "Összes nyelv"
+    },
+    "category": {
+      "general": "Általános",
+      "news": "Hírek",
+      "sports": "Sport",
+      "movies_series": "Filmek és sorozatok",
+      "documentary": "Dokumentumfilm",
+      "kids": "Gyerekeknek",
+      "music": "Zene",
+      "culture": "Kultúra",
+      "regional": "Regionális",
+      "entertainment": "Szórakozás",
+      "other": "Egyéb"
+    },
+    "favorites": {
+      "title": "Saját csatornáim",
+      "order": "Átrendezés",
+      "done": "Kész",
+      "orderLabel": "A Saját csatornáim sorrendje",
+      "orderHint": "Az Alt+↑ és az Alt+↓ mozgatja a sort.",
+      "moveUp": "{{name}} mozgatása feljebb",
+      "moveDown": "{{name}} mozgatása lejjebb",
+      "remove": "{{name}} eltávolítása",
+      "position": "{{name}}, {{position}}. hely / {{count}}",
+      "empty": {
+        "title": "Még nincs kedvenc csatorna",
+        "body": "Koppints a szívre a csatornalistában.",
+        "action": "Ugrás a csatornákhoz"
+      },
+      "orderKept": "A sorrend nem változott"
+    },
+    "epg": {
+      "none": "Nincs műsoradat",
+      "noneButPlays": "Nincs műsoradat · a csatorna így is játszik",
+      "now": "Most",
+      "next": "Következő",
+      "from": "{{time}}-tól",
+      "remaining": "{{minutes}} perc van hátra",
+      "past": "Ez véget ért. A Slouchcat nem kínál lekésett műsorokat."
+    },
+    "guide": {
+      "jumpNow": "Most",
+      "today": "Ma",
+      "tomorrow": "Holnap",
+      "primeTime": "Főműsoridő",
+      "searchProgram": "Keresés a műsorfüzetben"
+    },
+    "player": {
+      "label": "Élő lejátszó",
+      "toolbar": "Vezérlők",
+      "back": "Vissza",
+      "title": "{{number}} {{name}}",
+      "live": "ÉLŐ",
+      "liveLabel": "Élő",
+      "backToLive": "Vissza az élőhöz",
+      "behind": "{{offset}} az élőadás mögött",
+      "since": "{{time}} óta",
+      "notBeforeJoin": "{{time}} előtt nem érhető el",
+      "nextChannel": "Következő csatorna",
+      "previousChannel": "Előző csatorna",
+      "nextChannelNamed": "Következő csatorna: {{channel}}",
+      "previousChannelNamed": "Előző csatorna: {{channel}}",
+      "channelButton": "Csatorna",
+      "channelList": "Csatornalista",
+      "listOf": "Lista: {{name}}",
+      "listChoice": "Lista választása",
+      "current": "Most játszik",
+      "wrapped": "Vissza az elejére: {{channel}}",
+      "listEmpty": "Ebben a listában nincs csatorna.",
+      "numberEntry": "Csatornaszám",
+      "noChannelNumber": "Nincs {{number}}. csatorna",
+      "loading": "{{channel}} betöltése",
+      "slow": "A szokásosnál tovább tart …",
+      "reconnecting": "Újracsatlakozás …",
+      "retryIn": "Következő próbálkozás {{seconds}} mp múlva",
+      "fallback": "Átváltottunk tartalék forrásra.",
+      "retuned": "Újra behangolva",
+      "oldestGone": "A legrégebbi perc el lett dobva. Folytatás innen: {{time}}.",
+      "pausedTooLong": "A lejátszás túl sokáig állt, ezért újraindult.",
+      "starting": {
+        "connecting": "Csatlakozás a forráshoz",
+        "waiting_picture": "Várakozás a kép kezdetére (hosszú képcsoportok)",
+        "waiting_transcode": "Az átalakítás indul",
+        "first_segment": "Az első rész előkészítése",
+        "retrying": "Újrapróbálkozás"
+      },
+      "info": "Infó",
+      "noAudio": "Ennek a csatornának nincs hangja.",
+      "audio": "Hang",
+      "audioTrack": "{{number}}. hangsáv",
+      "switchingAudio": "Hangsáv váltása …",
+      "subtitles": "Felirat",
+      "subtitlesBrowser": "A feliratok a Slouchcat egy későbbi verziójával érkeznek.",
+      "subtitlesTeletext": "Ez a csatorna a feliratot csak teletextként küldi. A Slouchcat még nem jeleníti meg.",
+      "subtitlesNone": "Ez a csatorna nem küld feliratot.",
+      "separateTrack": "Ez a forrás a(z) {{track}} elemet külön sávként adja. A Slouchcat még nem jeleníti meg.",
+      "settings": "Beállítások",
+      "quality": "Minőség",
+      "qualityOption": {
+        "auto": "Automatikus",
+        "original": "Eredeti",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "Ennél a profilnál legfeljebb {{quality}}",
+      "transcoded": "átalakított",
+      "qualityTranscoded": "{{quality}}, átalakítva",
+      "fullscreen": "Teljes képernyő",
+      "exitFullscreen": "Kilépés a teljes képernyőből",
+      "help": "Billentyűparancsok",
+      "keys": {
+        "title": "Billentyűk az élő lejátszóban",
+        "zap": "Következő vagy előző csatorna, Page Up és Page Down is",
+        "number": "Csatorna ezzel a számmal",
+        "list": "Csatornalista",
+        "info": "Infó a mostani és a következő műsorról",
+        "volume": "Hangosabb vagy halkabb",
+        "mute": "Némítás vagy a némítás feloldása",
+        "fullscreen": "Teljes képernyő",
+        "audio": "Hang",
+        "quality": "Minőség",
+        "help": "Ez a súgó",
+        "back": "Bezárja a menüt, egyébként kilép a lejátszóból"
+      },
+      "listFiltered": "Szűrt lista",
+      "audioButton": "Hang: {{track}}",
+      "qualityButton": "Minőség: {{quality}}",
+      "audioOmitted": "Ennek a csatornának a hangja átalakítást igényel, de az ehhez szükséges elszigetelés nem érhető el ezen a szerveren. A kép hang nélkül megy."
+    },
+    "errors": {
+      "unreachable": "{{channel}} most nem érhető el. A Slouchcat tovább próbálkozik.",
+      "rightRevoked": "Az Élő TV már nincs engedélyezve ennél a profilnál.",
+      "noTimeshift": "A szüneteltetés és a visszatekerés nincs engedélyezve ennél a profilnál.",
+      "timeshiftUnavailable": "A visszatekerés most nem lehetséges.",
+      "notPlayable": "Ez a csatorna nem játszható le ezen az eszközön.",
+      "transcodeOff": "Ez a csatorna ezen az eszközön csak átalakítással játszható le, az átalakítás pedig most ki van kapcsolva ezen a kiszolgálón.",
+      "gone": "Ez a csatorna már nem létezik.",
+      "unavailable": "Ez a csatorna már nem érhető el.",
+      "busy": "A kiszolgáló elfoglalt. Próbáld újra egy kis idő múlva.",
+      "sourceRefused": "Ehhez a csatornához most nem lehetséges további kapcsolat. Próbálj másik csatornát.",
+      "failed": "Hiba történt. Próbáld újra.",
+      "title": "Nem játszható le",
+      "retry": "Újrapróbálás",
+      "otherChannel": "Másik csatorna",
+      "toStart": "Ugrás a kezdőlapra",
+      "back": "Vissza"
+    },
+    "notFound": {
+      "title": "Nem található",
+      "body": "Ez itt nem létezik, vagy már nem.",
+      "action": "Ugrás a kezdőlapra"
+    },
+    "zap": {
+      "confirm": "{{offset}} van lemaradva az élőtől. A csatornaváltás elveti ezt.",
+      "pressAgain": "Nyomd meg újra a váltáshoz",
+      "switch": "Váltás",
+      "stay": "Maradás",
+      "dontAsk": "Ne kérdezd újra"
+    },
+    "rec": {
+      "record": "Felvétel",
+      "recording": "Felvétel folyamatban",
+      "scheduled": "Felvétel ütemezve",
+      "series": "Sorozat felvétele",
+      "plan": "Felvétel ütemezése",
+      "edit": "Felvétel szerkesztése",
+      "padBefore": "Korábbi kezdés",
+      "padAfter": "Későbbi befejezés",
+      "keep": "Megtartás",
+      "keepUntilDeleted": "amíg nem törlöd",
+      "keepLast_one": "az utolsó epizód",
+      "keepLast_other": "az utolsó {{count}} epizód",
+      "episodesKnown": "Az epizódok felismerhetők. A már felvett epizódok kimaradnak.",
+      "episodesUnknown": "Az epizódok nem azonosíthatók: az ismétlések is felvételre kerülnek.",
+      "startNowLive": "Felvétel mostantól (élő)",
+      "untilStopped_one": "Amíg le nem állítom (legfeljebb {{count}} óra)",
+      "untilStopped_other": "Amíg le nem állítom (legfeljebb {{count}} óra)",
+      "startsNow": "A felvétel most indul ({{time}}), nem a műsor elejétől.",
+      "mine": "Saját felvételeim",
+      "profiles": "Profiljaim felvételei",
+      "upcoming": "Közelgő",
+      "seriesRules": "Sorozatok",
+      "recurring": "Ismétlődő",
+      "state": {
+        "done": "Kész",
+        "incomplete": "Hiányos",
+        "failed": "Sikertelen",
+        "rejected": "Nem lett felvéve",
+        "running": "Felvétel"
+      },
+      "gaps_one": "{{count}} hézag, összesen {{minutes}} perc",
+      "gaps_other": "{{count}} hézag, összesen {{minutes}} perc",
+      "reason": {
+        "unreachable": "A csatorna nem volt elérhető.",
+        "quota": "A fiók tárhelye megtelt.",
+        "serverDown": "A kiszolgáló akkor nem futott.",
+        "storage": "A kiszolgálón nem volt szabad tárhely.",
+        "channelGone": "A csatorna már nem létezett."
+      },
+      "deletesOn": "Törlés ideje: {{date}}",
+      "quota": "Fiók tárhelye: {{used}} / {{total}} használva"
+    },
+    "warn": {
+      "quota": "Ez a felvétel valószínűleg nem fér el a fiók tárhelyén.",
+      "overlap": "Átfed a(z) „{{title}}” műsorral. Mindkettő felvételre kerül.",
+      "channelGone": "{{channel}} már nem érhető el.",
+      "timeChanged": "Új időpont a műsorváltozás után: {{from}}–{{to}}."
+    },
+    "reminder": {
+      "set": "Emlékeztess",
+      "startsIn": "{{title}} {{minutes}} perc múlva kezdődik itt: {{channel}}",
+      "switchOn": "Megnézem most"
+    },
+    "profile": {
+      "block": "Élő TV",
+      "liveTv": "Élő TV",
+      "liveTvHelp": "TV nézése és a műsor megtekintése.",
+      "recordings": "Felvételek",
+      "recordingsHelp": "Műsorok felvétele. A felvételek a fiók tárhelyét használják.",
+      "timeshift": "Időeltolás",
+      "timeshiftHelp": "Az élő TV szüneteltetése és visszatekerése a behangolásig.",
+      "needsLive": "Először kapcsold be az Élő TV-t.",
+      "on": "be",
+      "off": "ki",
+      "summary": "Élő TV: {{state}}",
+      "noAgeCheck": "Az Élő TV mindent mutat, amit a csatorna sugároz. A Slouchcat nem ellenőrzi a csatornák és műsorok korhatárát.",
+      "capped": "A fiókodnál nincs engedélyezve. A kiszolgáló-adminisztrátor megváltoztathatja.",
+      "confirm": {
+        "title": "Bekapcsolod az Élő TV-t ennél a profilnál: {{name}}?",
+        "body": "{{name}} ezután korellenőrzés nélkül látja az összes csatornát és műsort.",
+        "action": "Bekapcsolás",
+        "cancel": "Mégse"
+      }
+    },
+    "tv": {
+      "arrangeHint": "Az OK felvesz egy sort. A ↑ és ↓ gombbal mozgathatod, az OK leteszi, a Vissza megszakítja.",
+      "channelsHint": "OK megnézi · → szív · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
+      "playerHint": "↑ ↓ csatornaváltás · ← csatornalista · → infó · OK vezérlők"
     }
   }
 }

@@ -34,8 +34,9 @@ import (
 // <config>/backups with exactly three entries: manifest.json, slouchcat.db (a consistent copy) and,
 // with secrets, secret.key – never a media file. Without secrets the copy loses the encrypted
 // settings with the VAPID public key, the push subscriptions (bound to the VAPID pair), the
-// Telegram link codes, the sessions and the PIN attempts. With secrets the whole archive is
-// encrypted with a passphrase (age, scrypt). A restore unpacks and checks an archive in
+// Telegram link codes, the sessions and the PIN attempts, and every encrypted value of live TV
+// becomes the placeholder v0: (liveStrip). With secrets the whole archive is encrypted with a
+// passphrase (age, scrypt). A restore unpacks and checks an archive in
 // <config>/restore, stages it next to the live database (store.StageRestore) and asks main to
 // restart; store.Open swaps it in before the migrations.
 
@@ -318,6 +319,25 @@ func newBackupName(dir, serverVersion string, at time.Time, encrypted bool) (str
 	return "", time.Time{}, fmt.Errorf("backup name: no free name within %d seconds of %s", maxNameTries, start.Format(time.RFC3339))
 }
 
+// liveStrip replaces every encrypted value of live TV with the placeholder v0: («Zugang fehlt»,
+// concept 28, RD-08, 07 6.3, E-28-11 (a)), not with NULL: the CHECK rules of the live tables stay
+// valid, and with secure_delete the copy holds neither plain text nor ciphertext. The service
+// reads v0: as "enter the access again" and never sends it to a source.
+var liveStrip = []string{
+	`UPDATE live_sources SET
+	   url_enc = CASE WHEN url_enc IS NULL THEN NULL ELSE 'v0:' END,
+	   username_enc = CASE WHEN username_enc IS NULL THEN NULL ELSE 'v0:' END,
+	   password_enc = CASE WHEN password_enc IS NULL THEN NULL ELSE 'v0:' END,
+	   user_agent_enc = CASE WHEN user_agent_enc IS NULL THEN NULL ELSE 'v0:' END`,
+	`UPDATE live_source_headers SET value_enc = 'v0:'`,
+	`UPDATE live_channel_streams SET
+	   url_enc = CASE WHEN url_enc IS NULL THEN NULL ELSE 'v0:' END,
+	   list_user_agent_enc = CASE WHEN list_user_agent_enc IS NULL THEN NULL ELSE 'v0:' END,
+	   list_referer_enc = CASE WHEN list_referer_enc IS NULL THEN NULL ELSE 'v0:' END,
+	   logo_url_enc = CASE WHEN logo_url_enc IS NULL THEN NULL ELSE 'v0:' END`,
+	`UPDATE live_channels SET logo_url_enc = CASE WHEN logo_url_enc IS NULL THEN NULL ELSE 'v0:' END`,
+}
+
 // prepareCopy removes the secrets from the copy unless includeSecrets, checks its integrity and
 // counts the rows of every table.
 func prepareCopy(ctx context.Context, path string, includeSecrets bool) (map[string]int64, error) {
@@ -347,6 +367,11 @@ func stripAndCount(ctx context.Context, db *sql.DB, includeSecrets bool) (map[st
 			"DELETE FROM sessions",
 			"DELETE FROM pin_attempts",
 		} {
+			if _, err := conn.ExecContext(ctx, stmt); err != nil {
+				return nil, fmt.Errorf("strip secrets from the backup copy: %w", err)
+			}
+		}
+		for _, stmt := range liveStrip {
 			if _, err := conn.ExecContext(ctx, stmt); err != nil {
 				return nil, fmt.Errorf("strip secrets from the backup copy: %w", err)
 			}

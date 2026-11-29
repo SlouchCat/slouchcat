@@ -1,0 +1,218 @@
+/* The pages of live TV for viewers (concept 28, 14 section 3): the layout of the radio page. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-8);
+  min-height: 100dvh;
+  padding: calc(var(--sc-size-header-height) + var(--sc-space-10)) var(--page-gutter)
+    var(--sc-space-16);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sc-space-4);
+}
+
+/* The area's mark «LIVE-TV» before its tab bar (mockup LS-01 to LS-03). */
+.areaBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2) var(--sc-space-4);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--sc-accent);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-bold);
+  letter-spacing: var(--sc-font-letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+/* The current tab is the light pill of a primary button; the others are quiet. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1);
+  padding: var(--sc-space-1);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-surface-1);
+}
+
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sc-space-2) var(--sc-space-4);
+}
+
+.title {
+  font-size: clamp(var(--sc-font-size-2xl), 4.5vw, var(--sc-font-size-display));
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-tight);
+  letter-spacing: var(--sc-font-letter-spacing-display);
+}
+
+.count {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-md);
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  max-width: var(--sc-size-content-max);
+}
+
+.facets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sc-space-2);
+}
+
+.view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.viewLabel {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.segment {
+  display: inline-flex;
+  gap: var(--sc-space-1);
+  padding: var(--sc-space-1);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-full);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2) var(--sc-space-4);
+}
+
+.sectionTitle {
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+/* A ghost button beside a row title: its text, not its fill, lines up when the head wraps. */
+.sectionAction {
+  margin-inline-start: calc(-1 * (var(--sc-space-3) + 1px));
+}
+
+/*
+ * A row of cards runs to the window's edge (as on the start page): it takes back the page's
+ * gutter, and the row (Row.module.css) keeps the same gutter inside, so the title and the first
+ * card stay in line with the page's heading.
+ */
+.bleed {
+  margin-inline: calc(-1 * var(--page-gutter));
+}
+
+.hint {
+  max-width: 40rem;
+  color: var(--sc-color-text-secondary);
+}
+
+.entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--sc-space-3);
+  max-width: var(--sc-size-content-max);
+}
+
+.skeletonRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--sc-space-4);
+}
+
+.skeletonList {
+  display: grid;
+  gap: var(--sc-space-3);
+  max-width: var(--sc-size-content-max);
+}
+
+.list {
+  display: grid;
+  max-width: var(--sc-size-content-max);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The tiles of LS-02: two side by side on a 390 px phone, a 16:9 tile alone there is a poster. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: var(--sc-space-6) var(--sc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  min-width: 0;
+}
+
+.order {
+  display: grid;
+  gap: var(--sc-space-2);
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orderRow {
+  display: grid;
+  grid-template-columns: 2ch auto minmax(0, 1fr) repeat(3, auto);
+  align-items: center;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.orderNumber {
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.orderName {
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undoLine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}

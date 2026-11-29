@@ -229,6 +229,7 @@ type Account struct {
 	LibraryIDs   []int64        // libraries of the account; empty when AllLibraries
 	Limits       PlaybackLimits // W-8 caps of the account (WatchLimitMinutes unused)
 	CanRequest   bool           // may request titles through Seerr: the cap of its profiles (concept 25)
+	CanLiveTV    bool           // the switch «Live-TV», set by an administrator: the cap of its profiles (concept 28)
 }
 
 // Role values of Account.Role. The owner is not a third value: it is an administrator with
@@ -256,6 +257,10 @@ type Profile struct {
 	HasOfflinePin    bool // a separate offline PIN is set (AN-19)
 	IsPrimary        bool // the account's primary profile: manages profiles, cannot be deleted
 	CanRequest       bool // the request right of the profile; effective only with the account's (concept 25)
+	CanLiveTV        bool // the switch «Live-TV» of the profile; effective only with the account's (concept 28)
+	// LiveCapped names the live switches the account does not allow (LiveCappedTV); the switch of
+	// the profile then has no effect (Profile.liveCapped).
+	LiveCapped []string
 	// Limits are the profile's own W-8/K-5 limits (zero = none); Effective applies the account's caps.
 	Limits    PlaybackLimits
 	Effective PlaybackLimits
@@ -366,6 +371,7 @@ type ProfileInput struct {
 	PIN              *string         // create only
 	Limits           *PlaybackLimits // replaces all limits at once; nil keeps them
 	CanRequest       *bool           // the request right (concept 25); never above the account's
+	CanLiveTV        *bool           // the switch «Live-TV» (concept 28); nil on creation: LiveTVDefault
 	// The playback preferences (concept 13); each nil field keeps its value (update) or takes the
 	// column default (create).
 	AudioLanguages    *[]string
@@ -380,7 +386,8 @@ type AccountAccessUpdate struct {
 	AllLibraries *bool
 	LibraryIDs   *[]int64
 	Limits       *PlaybackLimits // replaces the three W-8 caps at once; nil keeps them
-	CanRequest   *bool           // the request right (concept 25); the only field an administrator account takes
+	CanRequest   *bool           // the request right (concept 25); an administrator account takes it and LiveTV
+	LiveTV       *bool           // the switch «Live-TV» of the account (concept 28, AccountAccessUpdate.live.tv)
 }
 
 // InvitationRequest creates an invitation link.
@@ -391,6 +398,7 @@ type InvitationRequest struct {
 	LibraryIDs   []int64
 	CanRequest   *bool                // nil: the setting «Neue Konten dürfen anfordern» (concept 25)
 	WishLimit    *InvitationWishLimit // nil: the default limit
+	LiveTV       bool                 // the switch «Live-TV» of the new account (concept 28; absent = off)
 }
 
 // InvitationWishLimit is the wish limit an invitation hands to its account: mode default, custom
@@ -416,6 +424,7 @@ type Invitation struct {
 	Token        string
 	CanRequest   bool
 	WishLimit    InvitationWishLimit
+	LiveTV       bool // the switch «Live-TV» the new account gets (concept 28)
 }
 
 // InvitationPreview is what the invited person sees before accepting.
@@ -1099,10 +1108,12 @@ const (
 var HomeRowKeys = []string{RowSpotlight, RowPicks, RowContinue, RowRecent, RowReleased, RowWatchlist, RowCollections, RowGenres,
 	RowLibraries, RowLibrary, RowRadio, RowWishes}
 
-// Keys of the entries of «Meine Medien» (concept 21 P-11, table my_media).
+// Keys of the entries of «Meine Medien» (concept 21 P-11, table my_media; livetv concept 28,
+// migration 00090).
 const (
 	MyMediaLibrary     = "library"
 	MyMediaRadio       = "radio"
+	MyMediaLiveTV      = "livetv"
 	MyMediaCollections = "collections"
 	MyMediaPicks       = "picks"
 )
@@ -2482,6 +2493,19 @@ type AdminStream struct {
 	AudioBitrate int
 	// Source is StreamSourceFeed for a podcast episode played from its enclosure, else StreamSourceFile.
 	Source string
+	// LiveChannel is the channel of a live session (Kind StreamKindLive, concept 28); ItemID and
+	// MediaFileID then carry the live session id.
+	LiveChannel *AdminStreamChannel
+}
+
+// StreamKindLive is the AdminStream.Kind of a live session (contract 1.46.0).
+const StreamKindLive = "live"
+
+// AdminStreamChannel is the channel of a live session in the stream overview; Number 0 = none.
+type AdminStreamChannel struct {
+	ID     int64
+	Name   string
+	Number int
 }
 
 // Where a stream's audio or video comes from (AdminStream.Source).

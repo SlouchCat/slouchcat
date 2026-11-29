@@ -1,0 +1,460 @@
+import type { components } from '@slouchcat/api-client';
+import { isApiError } from '@/api/client';
+import { problemExtension } from '@/api/errors';
+import type { LiveEngine, LiveEngineEvents } from './engine';
+
+// The live session of the player (concept 28, 04 T-9, 08 section 3): one session per player, a
+// tune per channel, the heartbeat every 10 s, and the one engine that plays the playlist of the
+// current tune. Plain TypeScript, so a test drives it with a fake server and a fake engine; the
+// page reads its state with useSyncExternalStore. The server decides (rule 12): the controller
+// only shows what the session's state says.
+
+export type LiveSession = components['schemas']['LiveSession'];
+export type LiveHeartbeat = components['schemas']['LiveHeartbeat'];
+export type LiveStartingReason = components['schemas']['LiveStartingReason'];
+type PlaybackCapabilities = components['schemas']['PlaybackCapabilities'];
+type LiveOutputRequest = components['schemas']['LiveOutputRequest'];
+
+/** What the server is asked; the page passes the real client, a test a fake. */
+export interface LiveApi {
+  create(channelId: number, capabilities: PlaybackCapabilities): Promise<LiveSession>;
+  tune(sessionId: string, channelId: number): Promise<LiveSession>;
+  heartbeat(sessionId: string, playing: boolean): Promise<LiveHeartbeat>;
+  output(sessionId: string, output: LiveOutputRequest): Promise<LiveSession>;
+  /** Ends the session (keepalive, the page may be going away). */
+  end(sessionId: string): void;
+}
+
+/** The error pictures of the player (14 section 4.12). */
+export type LiveErrorKind =
+  | 'notFound'
+  | 'gone'
+  | 'unreachable'
+  | 'sourceRefused'
+  | 'busy'
+  | 'transcodeOff'
+  | 'notPlayable'
+  | 'rightRevoked'
+  | 'watchLimit'
+  | 'streamLimit'
+  | 'unsupported'
+  | 'failed';
+
+export interface LiveError {
+  kind: LiveErrorKind;
+  /** `watchLimit`: the profile's minutes; `streamLimit`: its streams. */
+  limit?: number;
+  used?: number;
+}
+
+/**
+ * `switching` from the command until the server answers; `starting` until the first picture;
+ * `live` while it plays; `reconnecting` while the source of a running playback is broken.
+ */
+export type LivePhase = 'switching' | 'starting' | 'live' | 'reconnecting' | 'error';
+
+export interface LiveSnapshot {
+  /** The channel chosen last (the banner shows it at once, 14 section 4.11). */
+  channelId: number;
+  phase: LivePhase;
+  /** `performance.now()` of the last command: the page times «wird geladen» and «dauert länger». */
+  since: number;
+  session?: LiveSession;
+  startingReason?: LiveStartingReason;
+  /** With `reconnecting`: seconds to the next attempt of the server. */
+  retryIn?: number;
+  error?: LiveError;
+}
+
+/** The heartbeat of a running session (contract: `heartbeatSeconds`, 10). */
+export const HEARTBEAT_MS = 10_000;
+/** While the channel starts the heartbeat asks this often (the server allows one every 2 s). */
+export const STARTING_POLL_MS = 2_000;
+/** Commands closer together than this are one: fast zapping tunes only the last channel (4.8). */
+export const TUNE_SETTLE_MS = 300;
+/** The server allows one tune per second with a burst of 5 (04 14.4). */
+const TUNE_SPACING_MS = 1_000;
+const TUNE_BURST = 5;
+const DEFAULT_RETRY_MS = 1_000;
+
+export interface LiveControllerOptions {
+  api: LiveApi;
+  capabilities: () => PlaybackCapabilities;
+  /** Makes the one engine of the player (null: the browser plays no HLS). */
+  engine: (video: HTMLVideoElement, events: LiveEngineEvents) => Promise<LiveEngine | null>;
+  /** The playlist URL the browser loads (the API base in front of the server's path). */
+  url: (path: string) => string;
+  now?: () => number;
+}
+
+const START_ERRORS: Record<string, LiveErrorKind> = {
+  live_source_unreachable: 'unreachable',
+  live_source_no_picture: 'unreachable',
+  live_start_timeout: 'unreachable',
+  live_source_rejected: 'sourceRefused',
+  live_capacity: 'busy',
+  transcode_busy: 'busy',
+};
+
+/** The error picture of a start that failed (`startError`), with the session's decision. */
+export function startErrorKind(code: string, session?: LiveSession): LiveErrorKind {
+  // Without the containment of ffmpeg no live transcode runs (E-28-04 (b)): the server refuses the
+  // path and names the reason in the decision (`04` T-27).
+  if (session?.decision.reason === 'containment_unavailable') return 'transcodeOff';
+  return START_ERRORS[code] ?? 'failed';
+}
+
+export class LiveController {
+  private snapshot: LiveSnapshot;
+  private readonly listeners = new Set<() => void>();
+  private readonly opts: LiveControllerOptions;
+  private readonly now: () => number;
+  private engine: LiveEngine | null = null;
+  private enginePromise: Promise<LiveEngine | null> | null = null;
+  private sessionId: string | null = null;
+  /** The tune whose playlist the engine plays (0 = none yet). */
+  private loadedTune = 0;
+  private loadedUrl = '';
+  private wanted: number;
+  private requested: number | null = null;
+  private inFlight = false;
+  private settleTimer: number | undefined;
+  private beatTimer: number | undefined;
+  private tuneTimes: number[] = [];
+  private playing = true;
+  private destroyed = false;
+  private started = false;
+  /** A session the server said is gone was opened again once; a second loss is an error. */
+  private reopened = false;
+
+  constructor(channelId: number, opts: LiveControllerOptions) {
+    this.opts = opts;
+    this.now = opts.now ?? (() => performance.now());
+    this.wanted = channelId;
+    this.snapshot = { channelId, phase: 'switching', since: this.now() };
+  }
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  readonly getSnapshot = () => this.snapshot;
+
+  private set(patch: Partial<LiveSnapshot>) {
+    this.snapshot = { ...this.snapshot, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Attaches the video element: the one engine is made here, once. */
+  attach(video: HTMLVideoElement | null): void {
+    if (!video || this.enginePromise) return;
+    this.enginePromise = this.opts
+      .engine(video, {
+        onNetworkError: () => void this.beat(),
+        onMediaError: () => this.fail({ kind: 'notPlayable' }),
+      })
+      .then((engine) => {
+        if (this.destroyed) {
+          engine?.destroy();
+          return null;
+        }
+        this.engine = engine;
+        if (!engine) this.fail({ kind: 'unsupported' });
+        else this.loadIfLive();
+        return engine;
+      });
+  }
+
+  /** Starts the session with the first channel (once; a remount of the page does not). */
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.request(this.wanted, true);
+  }
+
+  /** Tunes a channel: the banner changes at once, the server is asked once the keys settle. */
+  watch(channelId: number): void {
+    if (this.destroyed) return;
+    if (channelId === this.wanted && this.snapshot.phase !== 'error') return;
+    this.wanted = channelId;
+    // The old picture goes at once, never a still picture of the old channel (4.11).
+    this.engine?.stop();
+    this.loadedTune = 0;
+    this.set({
+      channelId,
+      phase: 'switching',
+      since: this.now(),
+      startingReason: undefined,
+      retryIn: undefined,
+      error: undefined,
+    });
+    window.clearTimeout(this.settleTimer);
+    this.settleTimer = window.setTimeout(() => this.request(channelId), TUNE_SETTLE_MS);
+  }
+
+  /** «Erneut versuchen»: the current channel once more. */
+  retry(): void {
+    this.reopened = false;
+    this.engine?.stop();
+    this.loadedTune = 0;
+    this.set({ phase: 'switching', since: this.now(), error: undefined, retryIn: undefined });
+    this.request(this.wanted, this.sessionId === null);
+  }
+
+  /** The first picture of the current tune is on screen. */
+  onPlaying(): void {
+    this.playing = true;
+    if (this.snapshot.phase === 'starting' || this.snapshot.phase === 'reconnecting') {
+      this.set({ phase: 'live', startingReason: undefined, retryIn: undefined });
+    }
+  }
+
+  onPause(): void {
+    this.playing = false;
+  }
+
+  /** Quality, sound track or subtitles of the session. */
+  async output(output: LiveOutputRequest): Promise<void> {
+    if (!this.sessionId) return;
+    try {
+      const session = await this.opts.api.output(this.sessionId, output);
+      this.accept(session);
+    } catch (error) {
+      this.problem(error, false);
+    }
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    window.clearTimeout(this.settleTimer);
+    window.clearTimeout(this.beatTimer);
+    this.engine?.destroy();
+    this.engine = null;
+    if (this.sessionId) this.opts.api.end(this.sessionId);
+    this.sessionId = null;
+    this.listeners.clear();
+  }
+
+  /** Ends the session on the server without destroying the player (the page goes away). */
+  endSession(): void {
+    if (this.sessionId) this.opts.api.end(this.sessionId);
+  }
+
+  private spacingWait(): number {
+    const now = this.now();
+    this.tuneTimes = this.tuneTimes.filter((at) => now - at < TUNE_SPACING_MS * TUNE_BURST);
+    if (this.tuneTimes.length < TUNE_BURST) return 0;
+    const oldest = this.tuneTimes[0] ?? now;
+    return Math.max(0, oldest + TUNE_SPACING_MS * TUNE_BURST - now);
+  }
+
+  private request(channelId: number, create = false): void {
+    if (this.destroyed) return;
+    this.requested = channelId;
+    if (this.inFlight) return;
+    const wait = this.spacingWait();
+    if (wait > 0) {
+      window.clearTimeout(this.settleTimer);
+      this.settleTimer = window.setTimeout(() => this.request(channelId, create), wait);
+      return;
+    }
+    void this.send(channelId, create || this.sessionId === null);
+  }
+
+  private async send(channelId: number, create: boolean): Promise<void> {
+    this.inFlight = true;
+    this.tuneTimes.push(this.now());
+    try {
+      const session =
+        create || !this.sessionId
+          ? await this.opts.api.create(channelId, this.opts.capabilities())
+          : await this.opts.api.tune(this.sessionId, channelId);
+      if (this.destroyed) {
+        if (create) this.opts.api.end(session.id);
+        return;
+      }
+      this.sessionId = session.id;
+      if (channelId === this.wanted) this.accept(session);
+    } catch (error) {
+      if (this.destroyed) return;
+      if (isApiError(error, 409) && error.code === 'live_superseded') return;
+      if (isApiError(error, 410)) {
+        // The session ended on the server (restart, expiry): a new one with the same channel.
+        this.sessionId = null;
+        if (channelId === this.wanted) this.reopen();
+        return;
+      }
+      if (isApiError(error, 429)) {
+        this.inFlight = false;
+        const wait = error.retryAfterMs ?? DEFAULT_RETRY_MS;
+        window.clearTimeout(this.settleTimer);
+        this.settleTimer = window.setTimeout(() => this.request(this.wanted), wait);
+        return;
+      }
+      if (channelId === this.wanted) this.problem(error, create && !this.snapshot.session);
+    } finally {
+      this.inFlight = false;
+    }
+    // A newer channel was chosen while this answer was on its way.
+    if (!this.destroyed && this.requested !== null && this.requested !== channelId) {
+      this.request(this.requested);
+    } else if (!this.destroyed && this.wanted !== channelId && !this.inFlight) {
+      this.request(this.wanted);
+    }
+  }
+
+  private reopen(): void {
+    if (this.reopened) {
+      this.fail({ kind: 'rightRevoked' });
+      return;
+    }
+    this.reopened = true;
+    this.engine?.stop();
+    this.loadedTune = 0;
+    this.request(this.wanted, true);
+  }
+
+  private accept(session: LiveSession): void {
+    this.set({ session });
+    this.applyState(session.state, session, session.startingReason, undefined);
+  }
+
+  private applyState(
+    state: LiveSession['state'],
+    session: LiveSession | undefined,
+    reason: LiveStartingReason | undefined,
+    retryIn: number | undefined,
+    startError?: { code: string },
+  ): void {
+    window.clearTimeout(this.beatTimer);
+    switch (state) {
+      case 'start_failed':
+        this.fail({
+          kind: startErrorKind(startError?.code ?? session?.startError?.code ?? '', session),
+        });
+        return;
+      case 'reconnecting':
+        this.set({ phase: 'reconnecting', retryIn });
+        break;
+      case 'starting':
+        this.set({ phase: 'starting', startingReason: reason });
+        break;
+      case 'live':
+        if (this.snapshot.phase !== 'live')
+          this.set({ phase: 'starting', startingReason: undefined });
+        this.loadIfLive();
+        break;
+    }
+    this.scheduleBeat(state === 'starting' ? STARTING_POLL_MS : HEARTBEAT_MS);
+  }
+
+  /** Loads the playlist of the current tune once the server reports it `live`. */
+  private loadIfLive(): void {
+    const session = this.snapshot.session;
+    if (!this.engine || !session || session.state !== 'live') return;
+    if (session.channel && session.channel.id !== this.wanted) return;
+    if (this.loadedTune === session.tune) return;
+    this.loadedTune = session.tune;
+    this.loadedUrl = session.playlistUrl;
+    this.engine.load(this.opts.url(session.playlistUrl), session.startPosition);
+  }
+
+  private scheduleBeat(ms: number): void {
+    window.clearTimeout(this.beatTimer);
+    this.beatTimer = window.setTimeout(() => void this.beat(), ms);
+  }
+
+  private async beat(): Promise<void> {
+    if (this.destroyed || !this.sessionId) return;
+    const id = this.sessionId;
+    try {
+      const beat = await this.opts.api.heartbeat(id, this.playing);
+      if (this.destroyed || id !== this.sessionId) return;
+      this.reopened = false;
+      const session = this.snapshot.session;
+      if (session && beat.state === 'live' && session.state !== 'live') {
+        this.set({ session: { ...session, state: 'live' } });
+      }
+      if (beat.playlistUrl && session && beat.playlistUrl !== this.loadedUrl && this.loadedTune) {
+        // A new token after 11 hours (T-29): the same playlist with the new one.
+        this.loadedUrl = beat.playlistUrl;
+        this.set({ session: { ...this.snapshot.session!, playlistUrl: beat.playlistUrl } });
+        this.engine?.swap(this.opts.url(beat.playlistUrl));
+      }
+      // The sound needs a transcode and containment is off: the picture plays without it. The
+      // decision of the tune says so already; the heartbeat repeats it (contract 1.46.0).
+      const current = this.snapshot.session;
+      if (
+        current &&
+        beat.notices?.includes('audio_needs_transcode') &&
+        !current.decision.audioOmitted
+      ) {
+        this.set({
+          session: {
+            ...current,
+            decision: { ...current.decision, audioOmitted: 'containment_unavailable' },
+          },
+        });
+      }
+      if (beat.state === 'live' && this.snapshot.phase === 'reconnecting') this.engine?.retry();
+      // An error picture stays until the viewer acts; a new command answers for itself.
+      if (this.snapshot.phase === 'switching' || this.snapshot.phase === 'error') {
+        this.scheduleBeat(HEARTBEAT_MS);
+        return;
+      }
+      this.applyState(
+        beat.state,
+        this.snapshot.session,
+        beat.startingReason,
+        beat.retryInSeconds,
+        beat.startError,
+      );
+    } catch (error) {
+      if (this.destroyed) return;
+      if (isApiError(error, 410) || isApiError(error, 404)) {
+        this.sessionId = null;
+        this.reopen();
+        return;
+      }
+      if (isApiError(error, 403) && error.code === 'watch_limit_reached') {
+        this.problem(error, false);
+        return;
+      }
+      // A network problem or 429: the next heartbeat tries again.
+      this.scheduleBeat(
+        isApiError(error, 429) ? (error.retryAfterMs ?? STARTING_POLL_MS) : HEARTBEAT_MS,
+      );
+    }
+  }
+
+  private problem(error: unknown, first: boolean): void {
+    if (isApiError(error, 404)) {
+      this.fail({ kind: first ? 'notFound' : 'gone' });
+    } else if (isApiError(error, 403) && error.code === 'watch_limit_reached') {
+      this.fail({
+        kind: 'watchLimit',
+        limit: problemExtension(error, 'limitMinutes'),
+        used: problemExtension(error, 'usedMinutes'),
+      });
+    } else if (isApiError(error, 409) && error.code === 'stream_limit_reached') {
+      this.fail({
+        kind: 'streamLimit',
+        limit: problemExtension(error, 'maxStreams'),
+        used: problemExtension(error, 'activeStreams'),
+      });
+    } else if (isApiError(error, 503)) {
+      this.fail({ kind: 'busy' });
+    } else {
+      this.fail({ kind: 'failed' });
+    }
+  }
+
+  private fail(error: LiveError): void {
+    this.engine?.stop();
+    this.loadedTune = 0;
+    this.set({ phase: 'error', error });
+    // The session stays and may tune again; its heartbeat keeps it.
+    if (this.sessionId) this.scheduleBeat(HEARTBEAT_MS);
+  }
+}

@@ -240,6 +240,8 @@ type Service struct {
 	announcements Announcements // nil until WithAnnouncements (M8)
 	webhooks      Integrations  // nil until WithIntegrations (M9)
 	seerr         SeerrHooks    // nil until WithSeerr (concept 25)
+	liveWatch     LiveWatch     // nil until WithLiveWatch (concept 28, stats.go)
+	live          LiveStreams   // nil until WithLive (concept 28, streams.go)
 	counts        countsCache   // the counts of the admin sidebar (concept 11, dashboard.go)
 	setupMu       sync.Mutex    // serialises the read-modify-write of the guided wizard (setup_wizard.go)
 }

@@ -65,6 +65,13 @@ type Stats struct {
 	// they are released; DownloadUsed is their cost. Used + DownloadUsed is the budget in use.
 	Downloads    int
 	DownloadUsed float64
+	// LiveShare is the most of the budget live transcodes may hold together (concept 28, 04 8.1;
+	// default half), LiveUsed what their reservations hold, LiveReservations how many there are
+	// (one per live session with a transcode, T-13). Used + DownloadUsed + LiveUsed is the budget
+	// in use.
+	LiveShare        float64
+	LiveUsed         float64
+	LiveReservations int
 }
 
 // Manager owns all HLS sessions of the process and the admission control (plan 3.5): the cost of
@@ -96,6 +103,14 @@ type Manager struct {
 	closed   bool
 	stop     chan struct{}
 	stopped  chan struct{}
+
+	// Live transcodes of concept 28 (live_budget.go): their reservations hold liveUsed units in
+	// liveCount reservations, at most liveShare × budget; liveWaiting are reservations waiting for
+	// units, in arrival order. File playback never waits for them.
+	liveShare   float64
+	liveUsed    float64
+	liveCount   int
+	liveWaiting []*admission
 }
 
 // admission is one Start waiting for budget.
@@ -160,7 +175,7 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 	m := &Manager{
 		runner: o.Runner, caps: caps, dir: dir, budget: budget, idle: idle, removeAfter: removeAfter,
 		maxAhead: maxAhead, log: log, admitWait: admitWait, incompleteWait: incompleteWait, ctx: ctx, cancel: cancel,
-		sessions: map[string]*Session{}, freed: make(chan struct{}),
+		sessions: map[string]*Session{}, freed: make(chan struct{}), liveShare: defaultLiveShare,
 		stop: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	go m.idleLoop()
@@ -198,15 +213,17 @@ func (m *Manager) Start(ctx context.Context, id string, src Source, plan Plan, s
 			m.mu.Unlock()
 			return nil, fmt.Errorf("transcode session %s exists", id)
 		}
-		cost, held := m.cost(plan), m.used+m.leaseUnitsLocked(false)
+		// Live reservations count like sessions; they are never preempted (concept 28, 04 8.1).
+		cost, inUse := m.cost(plan), m.used+m.liveUsed
+		held := inUse + m.leaseUnitsLocked(false)
 		first := len(m.waiting) == 0 || m.waiting[0] == w
 		if first && (held == 0 || held+cost <= m.budget) {
 			m.leaveLocked(w)
 			break
 		}
-		if first && (m.used == 0 || m.used+cost <= m.budget) {
+		if first && (inUse == 0 || inUse+cost <= m.budget) {
 			// Without the download leases there is room: live playback has priority.
-			m.preemptLocked(func(leases float64) bool { return m.used+leases == 0 || m.used+leases+cost <= m.budget })
+			m.preemptLocked(func(leases float64) bool { return inUse+leases == 0 || inUse+leases+cost <= m.budget })
 		}
 		if w == nil {
 			w = &admission{cost: m.cost(plan)}
@@ -336,7 +353,8 @@ func (m *Manager) Capabilities() Capabilities { return m.caps }
 func (m *Manager) Stats() Stats {
 	m.mu.Lock()
 	st := Stats{Backend: m.caps.Backend, Budget: m.budget, Used: m.used, Sessions: len(m.sessions),
-		Downloads: len(m.leases), DownloadUsed: m.leaseUnitsLocked(false)}
+		Downloads: len(m.leases), DownloadUsed: m.leaseUnitsLocked(false),
+		LiveShare: m.liveShare * m.budget, LiveUsed: m.liveUsed, LiveReservations: m.liveCount}
 	sessions := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
 		sessions = append(sessions, s)
@@ -432,7 +450,7 @@ func (m *Manager) cost(p Plan) float64 {
 func (m *Manager) acquire(cost float64) {
 	m.mu.Lock()
 	m.used += cost
-	m.preemptLocked(func(leases float64) bool { return m.used+leases <= m.budget })
+	m.preemptLocked(func(leases float64) bool { return m.used+m.liveUsed+leases <= m.budget })
 	m.mu.Unlock()
 }
 

@@ -1,0 +1,81 @@
+import type { AdminLiveChannelStatus, LiveCategory } from './types';
+
+/** The states of the filter «Zustand» of LA-05, in the order of the concept (15 section 3.5). */
+export const CHANNEL_STATUSES = [
+  'available',
+  'disturbed',
+  'inactive',
+  'new',
+  'missing',
+  'no_source',
+] as const satisfies readonly AdminLiveChannelStatus[];
+
+/** The fixed category list (E-28-18 (a)), in the order of the contract. */
+export const CATEGORIES = [
+  'general',
+  'news',
+  'sports',
+  'movies_series',
+  'documentary',
+  'kids',
+  'music',
+  'culture',
+  'regional',
+  'entertainment',
+  'other',
+] as const satisfies readonly LiveCategory[];
+
+export const CHANNEL_SORTS = ['number', 'name', 'status'] as const;
+export type ChannelSort = (typeof CHANNEL_SORTS)[number];
+
+/** What the channel table keeps in the address (filters in the URL, 15 section 3.5). */
+export interface LiveChannelsSearch {
+  /** The channel whose editor is open (LA-06, `?edit=`). */
+  edit?: number;
+  q?: string;
+  status?: AdminLiveChannelStatus;
+  source?: number;
+  group?: string;
+  country?: string;
+  language?: string;
+  category?: LiveCategory;
+  sort?: ChannelSort;
+}
+
+const id = (value: unknown) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : undefined;
+};
+const text = (value: unknown, max: number) =>
+  typeof value === 'string' && value.trim() !== '' && value.length <= max ? value : undefined;
+const oneOf = <T extends string>(values: readonly T[], value: unknown): T | undefined =>
+  values.find((entry) => entry === value);
+
+/** Drops what is not a known value, so a hand-typed address never reaches the server as is. */
+const defined = <T extends object>(value: T): T =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
+
+export function liveChannelsSearch(search: Record<string, unknown>): LiveChannelsSearch {
+  return defined({
+    edit: id(search.edit),
+    q: text(search.q, 200),
+    status: oneOf(CHANNEL_STATUSES, search.status),
+    source: id(search.source),
+    group: text(search.group, 500),
+    country:
+      typeof search.country === 'string' && /^[A-Z]{2}$/.test(search.country)
+        ? search.country
+        : undefined,
+    language:
+      typeof search.language === 'string' && /^[a-z]{2,3}$/.test(search.language)
+        ? search.language
+        : undefined,
+    category: oneOf(CATEGORIES, search.category),
+    sort: oneOf(CHANNEL_SORTS, search.sort),
+  });
+}
+
+/** LA-13 for one channel (`?channel=`). */
+export function liveDiagnosticsSearch(search: Record<string, unknown>): { channel?: number } {
+  return defined({ channel: id(search.channel) });
+}

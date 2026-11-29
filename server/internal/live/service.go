@@ -1,0 +1,728 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"slices"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
+	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store"
+)
+
+// The stream management of live TV (concept 28 stage 1a, step 1.4; architecture T-2, T-17, T-19,
+// T-29, 5 and 8): one receiver per channel however many watch it (T-2), held by hold reasons
+// (T-17; in stage 1a only viewers), admitted under the server caps (T-19), with the reconnect
+// ladder, the patterns A and B of sources that allow only one connection, «Zugang prüfen», grace
+// after the last viewer, the end of every receiver of a source within 5 s after the source was
+// removed or changed (T-29), the diagnosis log live_stream_events and its own shutdown. Not in
+// stage 1a: the strategies permanent, automatic and scheduled, preloading, checks of resting
+// channels, the switch to a fallback source and «zurückgestellt» (stage 3).
+
+// Channel is what the stream management needs to know of a channel.
+type Channel struct {
+	ID     int64
+	Name   string
+	Number int
+	// Visible: enabled, not missing and not deleted (live_visible_channels). A channel that is
+	// not visible takes no new holder; what runs on it runs on (T-29).
+	Visible bool
+}
+
+// Entry is one present source entry of a channel (live_channel_streams), ready for one
+// connection attempt. Target carries the decrypted values; the stream management keeps it only
+// for the attempt and never logs it.
+type Entry struct {
+	StreamID, SourceID int64
+	Rank               int
+	SourceName         string
+	Site               string // scheme, host and port
+	RulesRev           int64
+	// Skip names why the entry is not connected (local_not_allowed, access_missing,
+	// source_disabled, unsupported); empty: usable.
+	Skip string
+	// AccessRetryAt is the next attempt of a source in «Zugang prüfen» from the database (zero:
+	// none); the stream management also keeps it in memory.
+	AccessRetryAt time.Time
+	Target        ingest.Target
+	// Stored parameters: the longest GOP (deadline 2), the segment duration (ring length) and
+	// the bitrate (ring reservation); zero when unknown.
+	GOP, Segment time.Duration
+	BitrateKbps  int
+}
+
+// Resolver gives the stream management the channels, their entries and the settings (package
+// live/catalog, wired by main). Unknown channels are model.ErrNotFound.
+type Resolver interface {
+	Channel(ctx context.Context, channelID int64) (Channel, error)
+	// Entries returns the present entries of the channel in rank order with their values
+	// decrypted (called before every connection attempt, so a changed source counts at once).
+	Entries(ctx context.Context, channelID int64) ([]Entry, error)
+	Config(ctx context.Context) (model.LiveConfig, error)
+}
+
+// Owners tells the stream management about the owners of its holds, the live sessions (P8).
+type Owners interface {
+	// Alive reports whether the owner still exists; the reconciliation once a minute removes the
+	// holds of an owner that is gone and logs it as an error (04 5.2).
+	Alive(owner string) bool
+	// Viewer describes the owner for listLiveIngests (account, profile, device, mode).
+	Viewer(owner string) (model.LiveIngestViewer, bool)
+}
+
+// Options configure New.
+type Options struct {
+	Resolver Resolver
+	// DB stores the diagnosis log and «Zugang prüfen»; nil: neither is stored.
+	DB *store.DB
+	// Owners may be nil: then no reconciliation and no viewer details.
+	Owners Owners
+	Logger *slog.Logger
+	Now    func() time.Time
+
+	// seams of the package's tests
+	knobs       *knobs
+	newReceiver func(*ingest.Client, ingest.Target, ingest.Options) (ingest.Receiver, error)
+}
+
+// Service is the stream management. The live sessions (P8) take a Hold with Acquire and let go
+// with Hold.Release; the administration reads Ingests, Diagnostics and Events and acts with
+// ReconnectIngest, StopIngest and EndChannelNow; the catalogue tells it SourceChanged and
+// ChannelChanged and asks SourceViewers and ChannelViewers.
+type Service struct {
+	res    Resolver
+	db     *store.DB
+	owners Owners
+	log    *slog.Logger
+	now    func() time.Time
+	k      knobs
+	newRec func(*ingest.Client, ingest.Target, ingest.Options) (ingest.Receiver, error)
+	ev     *eventLog
+	wg     sync.WaitGroup
+
+	mu       sync.Mutex
+	streams  map[int64]*stream // by channel
+	sources  map[int64]*source
+	sessions int
+	buffers  int64
+	limits   limits
+	grace    time.Duration
+	closed   bool
+}
+
+// New returns the stream management. Run starts its background work.
+func New(o Options) *Service {
+	s := &Service{
+		res: o.Resolver, db: o.DB, owners: o.Owners, log: o.Logger, now: o.Now, k: defaultKnobs(),
+		newRec: o.newReceiver, streams: map[int64]*stream{}, sources: map[int64]*source{},
+		grace: 30 * time.Second, limits: limits{maxIngests: 8, maxSessions: 20, budget: 512 << 20},
+	}
+	if o.knobs != nil {
+		s.k = *o.knobs
+	}
+	if s.log == nil {
+		s.log = slog.New(slog.DiscardHandler)
+	}
+	s.log = s.log.With("component", "live")
+	if s.now == nil {
+		s.now = time.Now
+	}
+	if s.newRec == nil {
+		s.newRec = func(c *ingest.Client, t ingest.Target, o ingest.Options) (ingest.Receiver, error) {
+			return ingest.New(c, t, o)
+		}
+	}
+	s.ev = newEventLog(s)
+	return s
+}
+
+func (s *Service) newClient(cfg ingest.Config) *ingest.Client { return ingest.NewClient(cfg) }
+
+func (s *Service) newReceiver(c *ingest.Client, t ingest.Target, o ingest.Options) (ingest.Receiver, error) {
+	return s.newRec(c, t, o)
+}
+
+// Run does the background work until ctx ends: the reconciliation of holds once a minute, the
+// writer and the pruning of the diagnosis log. When ctx ends it shuts the stream management down
+// (Shutdown) and returns; main starts that together with the wait for open requests and closes
+// the transcode manager and the database only after Run returned (04 5.3 «Herunterfahren»).
+func (s *Service) Run(ctx context.Context) error {
+	s.ev.start()
+	t := time.NewTicker(s.k.sweep)
+	defer t.Stop()
+	s.ev.prune(ctx)
+	lastPrune := s.now()
+	for {
+		select {
+		case <-ctx.Done():
+			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+			return s.Shutdown(sctx)
+		case <-t.C:
+			s.reconcile()
+			if s.now().Sub(lastPrune) >= time.Hour {
+				s.ev.prune(ctx)
+				lastPrune = s.now()
+			}
+		}
+	}
+}
+
+// Shutdown refuses new holds and sessions, ends every stream and waits until their connections
+// are closed or ctx ends. It is idempotent.
+func (s *Service) Shutdown(ctx context.Context) error {
+	s.mu.Lock()
+	s.closed = true
+	for _, st := range s.streams {
+		s.endLocked(st, &StreamError{Code: CodeShutdown}, "shutdown")
+	}
+	s.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		s.wg.Wait()
+		close(done)
+	}()
+	var err error
+	select {
+	case <-done:
+	case <-ctx.Done():
+		err = fmt.Errorf("live shutdown: %w", ctx.Err())
+	}
+	s.mu.Lock()
+	for _, src := range s.sources {
+		if src.client != nil {
+			src.client.Close()
+			src.client = nil
+		}
+	}
+	s.mu.Unlock()
+	s.ev.stop()
+	return err
+}
+
+// config reads the settings and keeps the caps for the work that has no context.
+func (s *Service) config(ctx context.Context) (model.LiveConfig, error) {
+	cfg, err := s.res.Config(ctx)
+	if err != nil {
+		return model.LiveConfig{}, fmt.Errorf("live config: %w", err)
+	}
+	s.mu.Lock()
+	s.limits = limitsOf(cfg)
+	if cfg.GraceSeconds > 0 {
+		s.grace = time.Duration(cfg.GraceSeconds) * time.Second
+	}
+	s.mu.Unlock()
+	return cfg, nil
+}
+
+// Acquire adds a viewer hold of owner (the live session's id) on the stream of the channel and
+// starts the stream if none runs, under the admission (T-19). Twenty concurrent calls for one
+// channel give one stream and twenty holds; a call that meets a stream which is ending waits for
+// its end (at most 1 s) and starts it anew. The hold is ready when Hold.Ready is closed.
+//
+// Errors: model.ErrNotFound for a channel that is unknown or not visible (disabled, missing,
+// deleted: no new viewer, T-29), a *model.LiveCapacityError when a cap is reached and nothing
+// without a hold can give way, ErrShuttingDown.
+func (s *Service) Acquire(ctx context.Context, channelID int64, owner string) (*Hold, error) {
+	ch, err := s.res.Channel(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	if !ch.Visible {
+		return nil, model.ErrNotFound
+	}
+	var entries []Entry
+	waited := false // for the rings of streams that end (admitStreamLocked, roomPending)
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			return nil, ErrShuttingDown
+		}
+		if st := s.streams[channelID]; st != nil {
+			if st.ending {
+				done := st.done
+				s.mu.Unlock()
+				waitDone(ctx, done, s.k.endWait)
+				continue
+			}
+			if st.hidden {
+				s.mu.Unlock()
+				return nil, model.ErrNotFound
+			}
+			h := s.addHoldLocked(st, owner)
+			s.mu.Unlock()
+			return h, nil
+		}
+		s.mu.Unlock()
+		if entries == nil {
+			if _, err := s.config(ctx); err != nil { // the caps of the admission
+				return nil, err
+			}
+			if entries, err = s.res.Entries(ctx, channelID); err != nil {
+				return nil, err
+			}
+			if entries == nil {
+				entries = []Entry{}
+			}
+		}
+		s.mu.Lock()
+		if s.streams[channelID] != nil || s.closed { // another call started one meanwhile
+			s.mu.Unlock()
+			continue
+		}
+		st, err := s.startLocked(ch, entries)
+		if err != nil {
+			s.mu.Unlock()
+			var rp *roomPending
+			if errors.As(err, &rp) {
+				if waited {
+					return nil, rp.err
+				}
+				waited = true
+				s.waitRoom(ctx, rp)
+				continue
+			}
+			return nil, err
+		}
+		h := s.addHoldLocked(st, owner)
+		s.mu.Unlock()
+		return h, nil
+	}
+}
+
+// startLocked admits and starts the stream of a channel.
+func (s *Service) startLocked(ch Channel, entries []Entry) (*stream, error) {
+	var first *Entry
+	for i := range entries {
+		if entries[i].Skip == "" {
+			first = &entries[i]
+			break
+		}
+	}
+	length := hub.MinLength
+	bitrate := int64(0)
+	if first != nil {
+		length = hub.RingLength(first.Segment)
+		bitrate = int64(first.BitrateKbps) * 1000
+	}
+	ring := hub.Reservation(bitrate, length)
+	if err := s.admitStreamLocked(s.limits, ring); err != nil {
+		return nil, err
+	}
+	h, err := hub.New(hub.Config{Bytes: ring, Length: length})
+	if err != nil {
+		// The system did not give the memory for the ring: «ausgelastet» (04 5.3).
+		s.log.Warn("live ring", "channel_id", ch.ID, "err", err)
+		return nil, &model.LiveCapacityError{}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	now := s.now()
+	st := &stream{
+		s: s, channelID: ch.ID, ch: ch, hub: h, ring: ring, length: length, ctx: ctx, cancel: cancel,
+		done: make(chan struct{}), ready: make(chan struct{}), wake: make(chan struct{}, 1),
+		holds: map[*Hold]struct{}{}, state: StateConnecting, stateSince: now, idleSince: now,
+	}
+	s.streams[ch.ID] = st
+	s.wg.Add(1)
+	go st.run()
+	return st, nil
+}
+
+// addHoldLocked adds a viewer hold to a stream that runs or starts. A stream in grace runs on
+// with it; one that waits on the ladder gets one attempt at once (at most one a minute).
+func (s *Service) addHoldLocked(st *stream, owner string) *Hold {
+	h := &Hold{st: st, owner: owner, at: s.now(), done: make(chan struct{})}
+	st.holds[h] = struct{}{}
+	if st.grace != nil {
+		st.grace.Stop()
+		st.grace, st.graceOwner = nil, ""
+		if st.state == StateGrace {
+			st.setStateLocked(StateRunning)
+		}
+	}
+	if (st.state == StateReconnecting || st.state == StateDisturbed) && s.now().Sub(st.lastKick) >= time.Minute {
+		st.lastKick = s.now()
+		st.poke()
+	}
+	return h
+}
+
+// dropHoldLocked removes a released hold. When it was the last: grace for a viewer who left on
+// his own on a running, visible stream (at most one stream in grace per owner), otherwise the
+// stream ends at once (also one that is still connecting or waits on the ladder).
+func (s *Service) dropHoldLocked(h *Hold, e End) {
+	st := h.st
+	if _, ok := st.holds[h]; !ok {
+		return
+	}
+	delete(st.holds, h)
+	if len(st.holds) > 0 || st.ending {
+		return
+	}
+	st.idleSince = s.now()
+	if e != EndByViewer || st.hidden || st.state != StateRunning || s.closed {
+		s.endLocked(st, nil, "released")
+		return
+	}
+	for _, o := range s.streams {
+		if o != st && o.graceOwner == h.owner && o.grace != nil {
+			s.endLocked(o, nil, "grace_replaced")
+		}
+	}
+	st.graceOwner = h.owner
+	st.setStateLocked(StateGrace)
+	// The callback checks its own timer: one that fired while a viewer came back and left again
+	// waits for the lock behind the new grace and must not end it early. The assignment below runs
+	// under s.mu, which the callback takes first.
+	var tm *time.Timer
+	tm = time.AfterFunc(s.graceTime(), func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if st.grace == tm && len(st.holds) == 0 {
+			s.endLocked(st, nil, "grace_over")
+		}
+	})
+	st.grace = tm
+}
+
+func (s *Service) graceTime() time.Duration {
+	if s.k.scale > 1 {
+		return time.Duration(float64(s.grace) / s.k.scale)
+	}
+	return s.grace
+}
+
+// endLocked ends a stream: its holds end with err (nil: none is left to tell), its connection is
+// cancelled, and its goroutine frees the ring and leaves the registry (finish). cause is the code
+// of the event ingest_ended.
+func (s *Service) endLocked(st *stream, err *StreamError, cause string) {
+	if st.ending {
+		return
+	}
+	st.ending = true
+	st.endErr, st.endCause = err, cause
+	if st.grace != nil {
+		st.grace.Stop()
+		st.grace = nil
+	}
+	code := CodeStopped
+	if err != nil {
+		code = err.Code
+	}
+	for h := range st.holds {
+		if !h.gone {
+			h.gone = true
+			h.err = &StreamError{Code: code}
+			close(h.done)
+		}
+	}
+	clear(st.holds)
+	st.cancel()
+}
+
+// ReconnectIngest connects the receiver of a channel again at once and starts its ladder anew
+// (reconnectLiveIngest); model.ErrNotFound without a receiver.
+func (s *Service) ReconnectIngest(_ context.Context, channelID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.streams[channelID]
+	if st == nil || st.ending {
+		return model.ErrNotFound
+	}
+	st.resetLadder = true
+	if st.connCancel != nil {
+		st.connCancel(errKick)
+	}
+	st.poke()
+	return nil
+}
+
+// StopIngest ends the receiver of a channel and every hold on it, without grace
+// (stopLiveIngest); model.ErrNotFound without a receiver.
+func (s *Service) StopIngest(_ context.Context, channelID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.streams[channelID]
+	if st == nil || st.ending {
+		return model.ErrNotFound
+	}
+	s.endLocked(st, &StreamError{Code: CodeStopped}, "stopped")
+	return nil
+}
+
+// EndChannelNow ends the playback on a disabled or missing channel at once («sofort beenden»,
+// T-29) and returns the number of viewers it ended. confirm is the number of viewers the
+// administrator was shown: a *model.LiveConflictError «active» for a visible channel, «changed»
+// with the current number when confirm is missing or differs.
+func (s *Service) EndChannelNow(ctx context.Context, channelID int64, confirm *int) (int, error) {
+	ch, err := s.res.Channel(ctx, channelID)
+	if err != nil {
+		return 0, err
+	}
+	if ch.Visible {
+		return 0, &model.LiveConflictError{Reason: model.LiveConflictActive}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.streams[channelID]
+	n := 0
+	if st != nil && !st.ending {
+		n = len(st.holds)
+	}
+	if confirm == nil || *confirm != n {
+		return 0, &model.LiveConflictError{Reason: model.LiveConflictChanged, Viewers: n}
+	}
+	if st != nil && !st.ending {
+		st.hidden = true
+		s.event(st, "ended_now", "", map[string]any{"viewers": n})
+		s.endLocked(st, &StreamError{Code: CodeEndedNow}, "ended_now")
+	}
+	return n, nil
+}
+
+// SourceChanged is told by the catalogue after a source was removed or its rules (address,
+// credentials, headers, origins) changed (T-29): its client is closed, so every receiver of the
+// source ends within moments and drops its values; held streams connect again at once with the
+// new rule revision, or with the next entry of the ranking; streams without a hold end. The
+// patterns and «Zugang prüfen» of the source are forgotten.
+func (s *Service) SourceChanged(sourceID, rulesRev int64, removed bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	src := s.sourceLocked(sourceID)
+	if rulesRev > src.rev.Load() {
+		src.rev.Store(rulesRev)
+	}
+	if removed {
+		src.removed.Store(true)
+	}
+	src.resetLearnedLocked()
+	if src.client != nil {
+		src.client.Close()
+		src.client = nil
+	}
+	for _, st := range s.streams {
+		if st.cur.SourceID != sourceID || st.ending {
+			continue
+		}
+		if len(st.holds) == 0 {
+			s.endLocked(st, nil, "source_changed")
+			continue
+		}
+		st.poke()
+	}
+}
+
+// ChannelChanged is told by the catalogue after a channel was enabled, disabled or deleted. A
+// channel that is not visible takes no new holder, its stream in grace ends at once, and when its
+// last hold goes the stream ends without grace; nothing with a viewer ends (T-29).
+func (s *Service) ChannelChanged(channelID int64, visible bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.streams[channelID]
+	if st == nil || st.ending {
+		return
+	}
+	st.hidden = !visible
+	if !visible && len(st.holds) == 0 {
+		s.endLocked(st, nil, "channel_disabled")
+	}
+}
+
+// SourceViewers counts the viewer holds on streams of the source (catalog.Running: the number of
+// the confirmation before a source changes).
+func (s *Service) SourceViewers(sourceID int64) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, st := range s.streams {
+		if st.cur.SourceID == sourceID && !st.ending {
+			n += len(st.holds)
+		}
+	}
+	return n
+}
+
+// ChannelViewers counts the viewer holds on the stream of the channel.
+func (s *Service) ChannelViewers(channelID int64) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st := s.streams[channelID]; st != nil && !st.ending {
+		return len(st.holds)
+	}
+	return 0
+}
+
+// reconcile compares the holds with their owners (04 5.2): a hold whose owner is gone is removed
+// and logged as an error. A stream without a hold that is neither in grace nor ending is ended,
+// so none stays without a hold longer than grace plus a minute.
+func (s *Service) reconcile() {
+	s.mu.Lock()
+	var check []*Hold
+	for _, st := range s.streams {
+		if st.ending {
+			continue
+		}
+		for h := range st.holds {
+			check = append(check, h)
+		}
+		if len(st.holds) == 0 && st.grace == nil {
+			s.endLocked(st, nil, "no_hold")
+		}
+	}
+	s.mu.Unlock()
+	if s.owners == nil {
+		return
+	}
+	for _, h := range check {
+		if s.owners.Alive(h.owner) {
+			continue
+		}
+		s.log.Error("live hold without owner removed", "channel_id", h.st.channelID, "reason", ReasonViewer)
+		s.mu.Lock()
+		if !h.gone {
+			h.gone = true
+			h.err = &StreamError{Code: CodeOwnerGone}
+			close(h.done)
+			s.dropHoldLocked(h, EndOther)
+		}
+		s.mu.Unlock()
+	}
+}
+
+// Ingests lists the running receivers (listLiveIngests), ordered by channel number and name.
+func (s *Service) Ingests(_ context.Context, q model.LiveIngestQuery) ([]model.LiveIngest, error) {
+	type row struct {
+		in     model.LiveIngest
+		owners []string
+	}
+	s.mu.Lock()
+	var rows []row
+	for _, st := range s.streams {
+		if st.ending {
+			continue
+		}
+		in := model.LiveIngest{
+			ChannelID: st.channelID, ChannelName: st.ch.Name, Number: st.ch.Number,
+			SourceName: st.cur.SourceName, SourceRank: st.cur.Rank, SourceSite: st.cur.Site,
+			State: st.state, Since: st.since, Viewers: len(st.holds), RingBytes: st.ring, Error: st.lastErr,
+			Reasons: []string{},
+		}
+		if in.Since.IsZero() {
+			in.Since = st.stateSince
+		}
+		if st.state == StateReconnecting || st.state == StateDisturbed {
+			in.Attempt, in.OfN = st.attempt, len(s.k.ladder)
+		}
+		if len(st.holds) > 0 {
+			in.Reasons = append(in.Reasons, ReasonViewer)
+		}
+		var owners []string
+		for h := range st.holds {
+			owners = append(owners, h.owner)
+		}
+		rows = append(rows, row{in: in, owners: owners})
+	}
+	s.mu.Unlock()
+	out := make([]model.LiveIngest, 0, len(rows))
+	for _, r := range rows {
+		in := r.in
+		if len(q.States) > 0 && !slices.Contains(q.States, in.State) {
+			continue
+		}
+		if len(q.Reasons) > 0 && !slices.ContainsFunc(in.Reasons, func(x string) bool { return slices.Contains(q.Reasons, x) }) {
+			continue
+		}
+		if st := s.streamOf(in.ChannelID); st != nil {
+			in.Params = paramsOf(st.hub.Stats())
+		}
+		if s.owners != nil {
+			for _, o := range r.owners {
+				v, ok := s.owners.Viewer(o)
+				if !ok {
+					continue
+				}
+				in.ViewersDetail = append(in.ViewersDetail, v)
+				if v.Mode == "" || v.Mode == PathOriginal {
+					in.Direct++
+				} else {
+					in.Transcoded++
+				}
+			}
+		}
+		out = append(out, in)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Number == 0) != (b.Number == 0) {
+			return a.Number != 0
+		}
+		if a.Number != b.Number {
+			return a.Number < b.Number
+		}
+		return a.ChannelName < b.ChannelName
+	})
+	return out, nil
+}
+
+func (s *Service) streamOf(channelID int64) *stream {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.streams[channelID]
+}
+
+// paramsOf reads the parameters of a running stream from its hub.
+func paramsOf(st hub.Stats) *model.LiveStreamParams {
+	if !st.HaveProgram {
+		return nil
+	}
+	p := &model.LiveStreamParams{VideoCodec: st.Video.Codec, Width: st.Video.Width, Height: st.Video.Height,
+		Interlaced: st.Video.Interlaced, BitrateKbps: int(st.Bitrate / 1000)}
+	for _, es := range st.Program.Streams {
+		switch es.Kind {
+		case mpegts.KindVideo:
+			if p.VideoCodec == "" {
+				p.VideoCodec = es.Codec
+			}
+		case mpegts.KindAudio:
+			p.Audio = append(p.Audio, model.LiveAudioParams{Codec: es.Codec, Language: es.Language})
+		case mpegts.KindSubtitle:
+			p.Subtitles = append(p.Subtitles, es.Language)
+		}
+	}
+	return p
+}
+
+// hostOf returns the host of a site (scheme, host and port), "" when it has none.
+func hostOf(site string) string {
+	u, err := url.Parse(site)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
+// waitDone waits for done, at most d or until ctx ends.
+func waitDone(ctx context.Context, done <-chan struct{}, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-done:
+	case <-t.C:
+	case <-ctx.Done():
+	}
+}
+
+// errNoDB is returned by the reads of the log without a database.
+var errNoDB = errors.New("live: no database")

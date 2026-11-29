@@ -23,7 +23,14 @@ func TestLocal(t *testing.T) {
 		// IPv6 prefixes that embed an IPv4 address (NAT64, IPv4-compatible, 6to4) and site-local.
 		"64:ff9b::7f00:1": true, "64:ff9b::808:808": true, "::127.0.0.1": true, "::c0a8:101": true,
 		"2002:c0a8:101::1": true, "2002:808:808::1": true, "fec0::1": true, "feff::1": true,
-		"2a00:1450:4001::1": false, "64:ff9b:1::1": false,
+		"2a00:1450:4001::1": false,
+		// Concept 28 (security 4.4, SM-03, E-28-64 (a)): local-use NAT64, Teredo, IPv4-translated,
+		// IETF protocol assignments, reserved and limited broadcast.
+		"64:ff9b:1::1": true, "64:ff9b:1::c0a8:101": true, "64:ff9b:1:ffff::1": true, "64:ff9b:2::1": false,
+		"2001:0:4136:e378:8000:63bf:3fff:fdd2": true, "2001::1": true, "2001:1::1": false, "2001:4860::8888": false,
+		"::ffff:0:c0a8:101": true, "::ffff:0:808:808": true,
+		"192.0.0.1": true, "192.0.0.170": true, "192.0.1.1": false, "192.0.2.1": false,
+		"240.0.0.1": true, "250.1.2.3": true, "255.255.255.255": true, "239.0.0.1": true, "223.255.255.255": false,
 	} {
 		if got := Local(netip.MustParseAddr(addr)); got != want {
 			t.Errorf("Local(%s) = %v, want %v", addr, got, want)

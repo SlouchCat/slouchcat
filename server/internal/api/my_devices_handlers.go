@@ -78,6 +78,9 @@ func (s *server) SignOutMyDevice(ctx context.Context, req gen.SignOutMyDeviceReq
 					return err
 				}
 			}
+			if s.opts.Live != nil {
+				s.opts.Live.EndLogin(id) // the live sessions of the sign-in (concept 28, AK-L-289)
+			}
 		}
 		return nil
 	}

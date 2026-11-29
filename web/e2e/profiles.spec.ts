@@ -477,6 +477,26 @@ test.describe('profile management', () => {
     await expectFocusOn(page, form.getByLabel('Gleichzeitige Streams'));
     await page.keyboard.press('Tab');
     await expectFocusOn(page, form.getByLabel('Schauzeit pro Tag (Minuten)'));
+    // The block «Live-TV» (concept 28, LS-21): folded, its summary in the heading; Enter opens
+    // it. A profile with an age limit gets the switch only after a question, which Escape
+    // cancels; the switch stays off.
+    await page.keyboard.press('Tab');
+    const liveBlock = form.getByRole('button', { name: 'Live-TV' });
+    await expectFocusOn(page, liveBlock);
+    await expect(liveBlock).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(liveBlock).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    const liveSwitch = form.getByRole('switch', { name: 'Live-TV' });
+    await expectFocusOn(page, liveSwitch);
+    await expect(liveSwitch).not.toBeChecked();
+    await page.keyboard.press('Space');
+    const ask = page.getByRole('alertdialog', { name: 'Live-TV für Tastatur einschalten?' });
+    await expect(ask).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeHidden();
+    await expectFocusOn(page, liveSwitch);
+    await expect(liveSwitch).not.toBeChecked();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, form.getByLabel(/^PIN/));
     await page.keyboard.press('Tab');

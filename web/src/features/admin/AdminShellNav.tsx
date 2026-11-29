@@ -18,9 +18,10 @@ import {
 import { dashboardQuery } from './queries';
 import {
   adminAreaIcons,
-  adminAreas,
   currentSection,
+  isSectionPath,
   sectionsOf,
+  shownAreas,
   type AdminArea,
   type AdminSection,
 } from './sections';
@@ -33,12 +34,19 @@ type Figure = Pick<AdminSideNavEntry, 'count' | 'alarm'> & { accessibleLabel: st
 
 /** The numbers with a spoken name of their own (`admin.nav.counts.*`). */
 type SpokenCount =
-  'titles' | 'maintenance' | 'accounts' | 'streams' | 'jobsRunning' | 'jobsFailed' | 'silent';
+  | 'titles'
+  | 'maintenance'
+  | 'accounts'
+  | 'streams'
+  | 'jobsRunning'
+  | 'jobsFailed'
+  | 'silent'
+  | 'liveDisturbed';
 
 /** What the admin frame needs: the column, the sheet, the area's tabs and where the page stands. */
 interface AdminNav {
   /**
-   * The column from 768 px: back, then the overview and the five areas as a tree with their pages,
+   * The column from 768 px: back, then the overview and the areas as a tree with their pages,
    * the profile at the foot. Which areas are open the column keeps itself (AdminShellNav).
    */
   column: Omit<AdminSideNavProps, 'focusCarry' | 'branches' | 'onToggleBranch'> & {
@@ -108,6 +116,11 @@ export function useAdminNav(): AdminNav {
         // A failure replaces the number of running jobs.
         if (jobs.failed > 0) return pill('jobsFailed', name, jobs.failed, 'danger');
         return jobs.running > 0 ? muted('jobsRunning', name, jobs.running) : undefined;
+      case 'liveDiagnostics':
+        // Channels in use that are disturbed now (concept 28, 15 section 1.1).
+        return data.live && data.live.disturbed > 0
+          ? pill('liveDisturbed', name, data.live.disturbed, 'warning')
+          : undefined;
       case 'integrations': {
         // A silent webhook replaces «set up / total».
         const silent = data.webhooks.silent.length;
@@ -135,6 +148,10 @@ export function useAdminNav(): AdminNav {
       case 'media':
         return data.counts.maintenanceOpen > 0
           ? pill('maintenance', name, data.counts.maintenanceOpen, 'warning')
+          : undefined;
+      case 'livetv':
+        return data.live && data.live.disturbed > 0
+          ? pill('liveDisturbed', name, data.live.disturbed, 'warning')
           : undefined;
       case 'people':
         return data.streams.length > 0
@@ -183,7 +200,12 @@ export function useAdminNav(): AdminNav {
       }
     : overviewLink;
   const back: AdminSideNavEntry = { href: paths.home, label: t('admin.nav.back'), icon: 'back' };
-  const areas = adminAreas.map((area): AdminSideNavBranchData => {
+  // «Live-TV» once a source exists, or while one of its pages is open (E-28-15 (C)).
+  const liveShown =
+    dashboard.data?.live !== undefined ||
+    sectionsOf('livetv').some((section) => isSectionPath(section, pathname));
+  const visible = shownAreas(liveShown);
+  const areas = visible.map((area): AdminSideNavBranchData => {
     const label = areaName(area);
     const branch = {
       id: area,
@@ -196,7 +218,7 @@ export function useAdminNav(): AdminNav {
     const numbers = dashboard.data && areaFigure(area, label, dashboard.data);
     return numbers ? { ...branch, ...numbers } : branch;
   });
-  const groups: AdminSideNavGroup[] = adminAreas.map((area) => ({
+  const groups: AdminSideNavGroup[] = visible.map((area) => ({
     label: areaName(area),
     icon: adminAreaIcons[area],
     entries: sectionsOf(area).map(pageEntry),

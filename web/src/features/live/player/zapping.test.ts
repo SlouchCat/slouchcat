@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { liveKeyAction } from './keymap';
+import { byNumber, entryComplete, neighbour } from './zapping';
+
+const list = [
+  { id: 1, number: 1, name: 'Testkanal Eins' },
+  { id: 2, number: 2, name: 'Testkanal Zwei' },
+  { id: 12, number: 12, name: 'Testkanal Kultur' },
+  { id: 120, number: 120, name: 'Testkanal Regional' },
+];
+
+// 14 section 4.8: zapping follows the list round, a number names exactly one channel.
+describe('zapping', () => {
+  it('goes round the list with a note', () => {
+    expect(neighbour(list, 2, 1)).toEqual({ channel: list[2], wrapped: false });
+    expect(neighbour(list, 120, 1)).toEqual({ channel: list[0], wrapped: true });
+    expect(neighbour(list, 1, -1)).toEqual({ channel: list[3], wrapped: true });
+    expect(neighbour(list, 99, 1)).toEqual({ channel: list[0], wrapped: false });
+    expect(neighbour([], 1, 1)).toBeNull();
+  });
+
+  it('tunes at once when no longer number starts with the digits', () => {
+    expect(entryComplete(list, '1')).toBe(false);
+    expect(entryComplete(list, '12')).toBe(false);
+    expect(entryComplete(list, '120')).toBe(true);
+    expect(entryComplete(list, '2')).toBe(true);
+    expect(entryComplete(list, '8123')).toBe(true);
+    expect(byNumber(list, '12')?.id).toBe(12);
+    expect(byNumber(list, '812')).toBeUndefined();
+  });
+});
+
+// The key map of the live player (14 section 4.8, AK-L-192): one step per key.
+describe('liveKeyAction', () => {
+  const key = (k: string, extra: Partial<KeyboardEvent> = {}) =>
+    liveKeyAction({
+      key: k,
+      shiftKey: false,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      ...extra,
+    });
+
+  it('changes the channel with Page↑/Page↓ and N/P', () => {
+    expect(key('PageUp')).toEqual({ kind: 'zap', step: 1 });
+    expect(key('PageDown')).toEqual({ kind: 'zap', step: -1 });
+    expect(key('n')).toEqual({ kind: 'zap', step: 1 });
+    expect(key('P')).toEqual({ kind: 'zap', step: -1 });
+  });
+
+  it('reads digits as channel numbers, not per cent', () => {
+    expect(key('7')).toEqual({ kind: 'digit', digit: '7' });
+    expect(key('Enter')).toEqual({ kind: 'commit' });
+  });
+
+  it('opens the list, the info and the menus', () => {
+    expect(key('c')).toEqual({ kind: 'channelList' });
+    expect(key('i')).toEqual({ kind: 'info' });
+    expect(key('t')).toEqual({ kind: 'audio' });
+    expect(key('u')).toEqual({ kind: 'subtitles' });
+    expect(key('q')).toEqual({ kind: 'quality' });
+    expect(key('m')).toEqual({ kind: 'mute' });
+    expect(key('f')).toEqual({ kind: 'fullscreen' });
+    expect(key('?')).toEqual({ kind: 'help' });
+    expect(key('Escape')).toEqual({ kind: 'back' });
+    expect(key('ArrowUp')).toMatchObject({ kind: 'volume' });
+  });
+
+  it('answers pause and seeking without time shift (stage 4)', () => {
+    for (const k of [' ', 'k', 'ArrowLeft', 'ArrowRight', 'l', 'End']) {
+      expect(key(k)).toEqual({ kind: 'timeshift' });
+    }
+  });
+
+  it('leaves the browser its shortcuts', () => {
+    expect(key('c', { ctrlKey: true })).toBeNull();
+    expect(key('ArrowUp', { altKey: true })).toBeNull();
+  });
+});

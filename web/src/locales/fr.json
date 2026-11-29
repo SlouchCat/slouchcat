@@ -2493,6 +2493,811 @@
         "limit": "Le brouillon a atteint le maximum de {{max}} étapes. Appliquez-le ou abandonnez-le avant de poursuivre les modifications."
       }
     },
+    "live": {
+      "on": "oui",
+      "off": "non",
+      "secret": {
+        "set": "défini",
+        "notSet": "non défini"
+      },
+      "responsibility": {
+        "title": "Responsabilité quant aux sources",
+        "summary": "Droits d’utilisation · aucun comptage des connexions",
+        "v1": "Il vous appartient de vous assurer que vous avez le droit d’utiliser les sources saisies et de les partager dans votre foyer. Slouchcat ne vérifie aucun droit d’utilisation.",
+        "v2": "Slouchcat ne compte pas les connexions par fournisseur et ne connaît aucun abonnement. C’est à vous de surveiller combien de connexions simultanées votre fournisseur autorise. Chaque chaîne regardée occupe une connexion ; plusieurs spectateurs de la même chaîne la partagent.",
+        "v5": "Slouchcat ne lit pas les flux protégés contre la copie et ne contourne aucune protection.",
+        "v6": "Des accès Xtream, Slouchcat ne reprend que la TV en direct. Les films et séries du fournisseur ne sont pas repris."
+      },
+      "errors": {
+        "importRunning": "Une importation de cette source est en cours. Réessayez une fois qu’elle sera terminée.",
+        "tooFast": "Trop de requêtes en peu de temps. Patientez un instant et réessayez.",
+        "changed": "Entre-temps, autre chose passe par cette source ou cette chaîne. Vérifiez le nombre et confirmez à nouveau.",
+        "hasSource": "La chaîne a encore une source. Seules les chaînes sans source ou disparues peuvent être supprimées.",
+        "active": "La chaîne est activée. Désactivez-la d’abord.",
+        "conflict": "Ce n’est pas possible dans l’état actuel."
+      },
+      "code": {
+        "unknown": "Erreur ({{code}})",
+        "not_a_playlist": "La réponse n’est pas une liste de chaînes.",
+        "hls_manifest_not_list": "Ce n’est pas un répertoire de chaînes, mais un flux unique (manifeste HLS).",
+        "too_large": "La liste est trop volumineuse.",
+        "line_too_long": "Une ligne dépasse 64 Kio.",
+        "too_many_entries": "La liste contient trop d’entrées.",
+        "truncated": "La liste est incomplète (interrompue).",
+        "list_incomplete": "La liste est manifestement incomplète.",
+        "unreachable": "Serveur injoignable.",
+        "timeout": "Serveur injoignable (délai dépassé).",
+        "auth_rejected": "Connexion refusée (nom d’utilisateur ou mot de passe incorrect).",
+        "local_not_allowed": "Cible dans le réseau local non autorisée.",
+        "unsupported_scheme": "Protocole non pris en charge.",
+        "redirect_downgrade": "Redirection de https vers http refusée.",
+        "too_many_redirects": "Trop de redirections.",
+        "http_status": "Le serveur a répondu par une erreur.",
+        "invalid_response": "La réponse du serveur n’est pas valide.",
+        "too_deep": "La liste renvoie à trop de niveaux d’autres listes.",
+        "access_missing": "Saisissez à nouveau l’accès : les identifiants enregistrés manquent (par exemple après une sauvegarde sans secrets).",
+        "interrupted": "L’importation a été interrompue.",
+        "file_missing": "Le fichier envoyé n’est plus disponible. Envoyez-le à nouveau.",
+        "drm": "Flux protégé contre la copie (DRM).",
+        "url_missing": "Adresse manquante.",
+        "bad_url": "Adresse non valide.",
+        "name_missing": "Nom manquant."
+      },
+      "duration": {
+        "days": "{{days}} j {{hours}} h",
+        "hours": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "category": {
+        "general": "Généraliste",
+        "news": "Information",
+        "sports": "Sport",
+        "movies_series": "Films et séries",
+        "documentary": "Documentaire",
+        "kids": "Jeunesse",
+        "music": "Musique",
+        "culture": "Culture",
+        "regional": "Régional",
+        "entertainment": "Divertissement",
+        "other": "Autres"
+      },
+      "tech": {
+        "video": "Image",
+        "audio": "Son",
+        "subtitles": "Sous-titres",
+        "bitrate": "Débit",
+        "segment": "Durée des segments",
+        "frames": "{{number}} images/s",
+        "fields": "{{number}} trames/s",
+        "mono": "mono",
+        "stereo": "stéréo",
+        "channels_one": "{{count}} canal",
+        "channels_many": "{{count}} de canaux",
+        "channels_other": "{{count}} canaux",
+        "playability": "Lisibilité",
+        "playable": {
+          "transcode_only": "lisible uniquement avec transcodage",
+          "long_gop": "longs groupes d’images : pas de démarrage rapide"
+        }
+      },
+      "containment": {
+        "label": "Confinement FFmpeg",
+        "active": "actif",
+        "activeNote": "Transcodage uniquement dans le confinement",
+        "unavailable": "Confinement indisponible",
+        "unavailableNote": "Transcodage de la TV en direct désactivé",
+        "noticeTitle": "Confinement indisponible : transcodage de la TV en direct désactivé",
+        "noticeBody": "{{reason}} La TV en direct n’est lue que dans sa forme d’origine ; les chaînes qu’un appareil ne peut lire qu’avec transcodage n’y fonctionnent pas. Il n’existe pas de transcodage sans confinement.",
+        "reason": {
+          "landlock_missing": "Le noyau de l’hôte ne fournit pas Landlock.",
+          "seccomp_missing": "Le noyau de l’hôte ne fournit pas seccomp.",
+          "other": "Le confinement de FFmpeg ne peut pas être mis en place sur ce système."
+        }
+      },
+      "setup": {
+        "title": "Configurer la TV en direct",
+        "body": "Aucune source pour le moment. Voici comment la TV en direct arrive dans le foyer :",
+        "done": "terminé",
+        "steps": {
+          "source": "Ajouter une source",
+          "channels": "Vérifier les chaînes",
+          "accounts": "Autoriser des comptes"
+        }
+      },
+      "attention": {
+        "title": "Requiert votre attention",
+        "none": "Tout est en ordre.",
+        "count_one": "{{count}} signalement",
+        "count_many": "{{count}} de signalements",
+        "count_other": "{{count}} signalements",
+        "kind": {
+          "channel_disturbed": "{{channel}} est injoignable depuis {{time}}.",
+          "source_import_failed": "Échec de l’importation « {{source}} » : {{reason}} La liste précédente reste active.",
+          "source_access_check": "Source « {{source}} » : vérifiez l’accès. {{reason}}",
+          "source_host_mismatch": "La source « {{source}} » cite des hôtes hors de ses origines ; aucun identifiant n’y est envoyé.",
+          "other": "La TV en direct signale un problème depuis {{time}}."
+        },
+        "link": {
+          "diagnostics": "Ouvrir le diagnostic",
+          "source": "Voir la source",
+          "edit": "Modifier la source"
+        },
+        "all": "Tout voir"
+      },
+      "overview": {
+        "title": "TV en direct",
+        "intro": "État des sources, des chaînes et de la réception en un coup d’œil.",
+        "manageChannels": "Gérer les chaînes",
+        "strip": {
+          "label": "La TV en direct en chiffres",
+          "state": "État",
+          "channels": "Chaînes",
+          "channelsValue": "{{active}} activées",
+          "channelsNote": "sur {{total}} · {{disturbed}} perturbées",
+          "ingests": "Entrées",
+          "ingestsNote": "Connexions aux sources",
+          "ofMax": "{{count}} sur {{max}}",
+          "viewers": "Spectateurs",
+          "transcodes_one": "{{number}} transcodage",
+          "transcodes_many": "{{number}} de transcodages",
+          "transcodes_other": "{{number}} transcodages"
+        },
+        "state": {
+          "ready": "Prêt",
+          "limited": "Limité",
+          "limitedNote_one": "{{number}} chaîne perturbée",
+          "limitedNote_many": "{{number}} de chaînes perturbées",
+          "limitedNote_other": "{{number}} chaînes perturbées",
+          "noSource": "Aucune source"
+        },
+        "ingests": {
+          "title": "Entrées actives",
+          "all": "Toutes les entrées",
+          "failed": "Les entrées manquent jusqu’à ce que la requête aboutisse à nouveau."
+        },
+        "resources": {
+          "title": "Ressources",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "RAM de Slouchcat",
+          "ring": "Tampons de démarrage en mémoire",
+          "ringOf": "{{used}} sur {{budget}}",
+          "missing": "– (non disponible sur ce système)"
+        }
+      },
+      "sources": {
+        "title": "Sources",
+        "intro": "Listes de chaînes et flux à partir desquels Slouchcat crée les chaînes. L’administration n’affiche les adresses que sous forme de schéma, hôte et port ; jamais les identifiants.",
+        "add": "Ajouter une source",
+        "caption": "Sources de la TV en direct",
+        "empty": "Aucune source pour le moment. Ajoutez une liste de chaînes (M3U), un accès Xtream ou un flux unique.",
+        "columns": {
+          "name": "Nom",
+          "kind": "Type",
+          "channels": "Chaînes",
+          "import": "Dernière actualisation",
+          "next": "Prochaine",
+          "actions": "Actions"
+        },
+        "kind": {
+          "m3u_url": "URL M3U",
+          "m3u_file": "Fichier M3U",
+          "xtream": "Xtream",
+          "single": "Flux unique"
+        },
+        "channelsValue": "{{active}} activées / {{total}}",
+        "byHand": "manuellement uniquement",
+        "importState": {
+          "never": "jamais",
+          "running": "en cours…",
+          "ok": "réussie",
+          "unchanged": "inchangée",
+          "failed": "en échec"
+        },
+        "progress": "en cours… {{done}} sur {{total}} entrées",
+        "singleStream": "Mode connexion unique",
+        "accessCheck": "Vérifier l’accès",
+        "refresh": "Actualiser",
+        "refreshLabel": "Actualiser {{name}} maintenant",
+        "refreshing": "Actualisation de « {{name}} » en cours.",
+        "test": "Tester",
+        "testLabel": "Tester {{name}}",
+        "testOf": "Test de « {{name}} »",
+        "edit": "Modifier",
+        "remove": "Retirer",
+        "removed": "Source « {{name}} » retirée.",
+        "lastRuns": "Voir les dernières importations",
+        "failedTitle": "Échec de l’importation « {{name}} » : {{reason}}",
+        "failedBody": "La liste précédente reste active.",
+        "removeTitle": "Retirer la source « {{name}} » ?",
+        "removeBody_one": "{{count}} chaîne provient de cette source, dont {{orphans}} sans autre source.",
+        "removeBody_many": "{{count}} de chaînes proviennent de cette source, dont {{orphans}} sans autre source.",
+        "removeBody_other": "{{count}} chaînes proviennent de cette source, dont {{orphans}} sans autre source.",
+        "orphans": {
+          "label_one": "Que devient la chaîne sans autre source ({{count}}) ?",
+          "label_many": "Que deviennent les {{count}} de chaînes sans autre source ?",
+          "label_other": "Que deviennent les {{count}} chaînes sans autre source ?",
+          "keep": "Les conserver, sans source et masquées",
+          "delete": "Les supprimer"
+        },
+        "removeRunning_one": "{{count}} spectateur passe actuellement par cette source. La lecture s’arrête dans les 5 secondes.",
+        "removeRunning_many": "{{count}} de spectateurs passent actuellement par cette source. Les lectures s’arrêtent dans les 5 secondes.",
+        "removeRunning_other": "{{count}} spectateurs passent actuellement par cette source. Les lectures s’arrêtent dans les 5 secondes.",
+        "removeKept": "Les favoris et les correspondances restent associés aux chaînes conservées.",
+        "viewersChanged_one": "{{count}} spectateur passe désormais par cette source. Vérifiez et confirmez à nouveau.",
+        "viewersChanged_many": "{{count}} de spectateurs passent désormais par cette source. Vérifiez et confirmez à nouveau.",
+        "viewersChanged_other": "{{count}} spectateurs passent désormais par cette source. Vérifiez et confirmez à nouveau.",
+        "details": {
+          "site": "Adresse",
+          "file": "fichier envoyé",
+          "access": "Identifiants",
+          "newChannels": "Proposer aussitôt les nouvelles chaînes",
+          "groups": "Groupes",
+          "missing": "Chaînes disparues",
+          "origins": "Autres origines",
+          "hostMismatch": "La liste cite des hôtes hors des origines ; aucun identifiant ni en-tête n’y est envoyé.",
+          "runs": "Dernières importations",
+          "noRuns": "Aucune importation pour le moment."
+        }
+      },
+      "test": {
+        "failed": "Échec du test",
+        "line": "(ligne {{line}})",
+        "manifest": "L’ajouter comme flux unique ?",
+        "playlist": "Liste de chaînes reconnue",
+        "xtream": "Accès valide",
+        "stream": "Flux reconnu",
+        "entries": "Entrées",
+        "groups": "Groupes",
+        "withLogo": "avec logo",
+        "liveChannels": "Chaînes en direct",
+        "categories": "Catégories",
+        "reachable": "Joignable",
+        "yes": "oui",
+        "response": "Temps de réponse",
+        "firstFrame": "Première image après",
+        "seconds": "{{value}} s",
+        "noAudio": "Aucun son détecté"
+      },
+      "form": {
+        "newTitle": "Ajouter une source",
+        "newIntro": "Par étapes : choisir le type, saisir l’accès, tester, vérifier l’aperçu, régler, reprendre les chaînes.",
+        "editTitle": "Modifier la source",
+        "editIntro": "Les mêmes champs que lors de l’ajout. Les adresses et identifiants enregistrés peuvent être remplacés, jamais lus.",
+        "back": "Sources",
+        "stepsLabel": "Étapes",
+        "stepOf": "Étape {{position}} sur {{count}} · {{title}}",
+        "steps": {
+          "kind": "Type",
+          "address": "Adresse et accès",
+          "test": "Test",
+          "preview": "Aperçu",
+          "settings": "Réglages",
+          "apply": "Reprise"
+        },
+        "next": "Suivant",
+        "previous": "Retour",
+        "name": "Nom",
+        "nameHelp": "Par exemple « Fournisseur câble ».",
+        "kind": {
+          "label": "Type de source",
+          "option": {
+            "m3u_url": "Liste de chaînes par adresse (URL M3U/M3U8)",
+            "m3u_file": "Liste de chaînes en fichier (M3U/M3U8)",
+            "xtream": "Accès Xtream Codes",
+            "single": "Flux unique"
+          },
+          "help": {
+            "m3u_url": "Le fournisseur vous donne l’adresse d’une liste de chaînes.",
+            "m3u_file": "Vous avez un fichier contenant des chaînes.",
+            "xtream": "Le fournisseur vous donne un serveur, un nom d’utilisateur et un mot de passe. Seule la TV en direct est reprise, sans films ni séries.",
+            "single": "Une adresse pour une chaîne : HTTP(S) avec MPEG-TS ou HLS."
+          }
+        },
+        "address": {
+          "url": "Adresse",
+          "urlHelp": "Uniquement enregistrée, plus jamais affichée ; l’administration n’affiche ensuite que le schéma, l’hôte et le port.",
+          "server": "Serveur",
+          "serverHelp": "http(s)://host:port du fournisseur ; ensuite uniquement le schéma, l’hôte et le port.",
+          "stored": "Adresse enregistrée",
+          "replace": "Saisir une nouvelle adresse"
+        },
+        "file": {
+          "label": "Fichier",
+          "none": "Aucun fichier pour le moment.",
+          "stored": "La source a un fichier envoyé.",
+          "uploaded": "{{name}} ({{size}}) envoyé",
+          "pick": "Choisir un fichier",
+          "replace": "Remplacer",
+          "help": ".m3u ou .m3u8, 200 Mio au maximum.",
+          "tooLarge": "Le fichier dépasse 200 Mio.",
+          "missing": "Choisissez d’abord un fichier."
+        },
+        "access": {
+          "label": "Nom d’utilisateur et mot de passe",
+          "username": "Nom d’utilisateur",
+          "password": "Mot de passe",
+          "optional": "Uniquement pour une adresse avec connexion.",
+          "change": "Modifier",
+          "remove": "Retirer",
+          "removing": "retiré à l’enregistrement",
+          "keep": "Conserver"
+        },
+        "headers": {
+          "label": "En-têtes",
+          "none": "Aucun en-tête.",
+          "name": "Nom de l’en-tête",
+          "nameInvalid": "Lettres, chiffres et traits d’union uniquement, 64 caractères au maximum.",
+          "value": "Valeur",
+          "newValue": "Nouvelle valeur pour {{name}}",
+          "replace": "Remplacer la valeur",
+          "replaceLabel": "Remplacer la valeur de {{name}}",
+          "remove": "Retirer",
+          "removeLabel": "Retirer l’en-tête {{name}}",
+          "unnamed": "sans nom",
+          "add": "Ajouter un en-tête"
+        },
+        "userAgent": {
+          "label": "User-Agent",
+          "default": "Celui de Slouchcat",
+          "own": "User-Agent personnalisé",
+          "value": "User-Agent personnalisé",
+          "help": "En écriture seule, comme un en-tête ; laissé vide, il conserve celui enregistré."
+        },
+        "origins": {
+          "label": "Origines",
+          "help": "Par défaut, les identifiants et les en-têtes ne sont envoyés qu’à l’origine de l’adresse saisie. Ajoutez les autres origines une par une ; les secrets d’une source https ne sont jamais envoyés à une origine http.",
+          "none": "Uniquement l’origine de l’adresse.",
+          "new": "Autre origine",
+          "newHelp": "Schéma, hôte et port, par exemple https://cdn.example.net:443",
+          "add": "Ajouter une origine",
+          "remove": "Retirer",
+          "removeLabel": "Retirer l’origine {{origin}}",
+          "invalid": "Uniquement schéma, hôte et port (http ou https), sans chemin ni utilisateur."
+        },
+        "takeover": {
+          "newChannels": "Proposer aussitôt les nouvelles chaînes",
+          "newChannelsHelp": "Désactivé : les nouvelles chaînes arrivent désactivées dans la liste des chaînes, filtre « Nouvelle ».",
+          "groups": "Reprendre les groupes de la source",
+          "numbers": "Reprendre les numéros de chaîne de la source",
+          "numbersHelp": "S’applique uniquement aux nouvelles chaînes ; vos propres numéros restent.",
+          "refresh": "La source est actualisée manuellement (« Actualiser »)."
+        },
+        "test": {
+          "help": "Slouchcat récupère l’adresse une fois, sans modifier aucune chaîne.",
+          "fix": "Revenez à l’adresse avec « Retour » et réessayez.",
+          "asSingle": "Ajouter comme flux unique",
+          "first": "Testez d’abord la source."
+        },
+        "single": {
+          "label": "Où va le flux ?",
+          "new": "Créer une nouvelle chaîne",
+          "add": "Ajouter comme source de secours d’une chaîne existante",
+          "name": "Nom de la chaîne",
+          "number": "Numéro",
+          "search": "Rechercher des chaînes",
+          "channel": "Chaîne",
+          "pick": "Choisir une chaîne"
+        },
+        "apply": {
+          "action": "Enregistrer la source et reprendre les chaînes",
+          "excluded": "Entrées non reprises"
+        },
+        "panels": {
+          "general": "Général",
+          "address": "Adresse et accès",
+          "headers": "En-têtes et User-Agent",
+          "origins": "Origines",
+          "takeover": "Reprise"
+        },
+        "summary": {
+          "access": "utilisateur et mot de passe définis",
+          "noAccess": "sans connexion",
+          "headers_one": "{{count}} en-tête défini ({{names}})",
+          "headers_many": "{{count}} d’en-têtes définis ({{names}})",
+          "headers_other": "{{count}} en-têtes définis ({{names}})",
+          "origins_one": "{{number}} autre origine",
+          "origins_many": "{{number}} d’autres origines",
+          "origins_other": "{{number}} autres origines",
+          "takeover": "nouvelles chaînes {{newChannels}} · groupes {{groups}} · numéros {{numbers}}"
+        },
+        "saved": "Source « {{name}} » enregistrée.",
+        "confirmTitle": "Reconstruire la réception de cette source ?",
+        "confirmBody_one": "{{count}} spectateur passe actuellement par cette source. Avec la modification, la lecture s’arrête dans les 5 secondes, puis se reconnecte.",
+        "confirmBody_many": "{{count}} de spectateurs passent actuellement par cette source. Avec la modification, les lectures s’arrêtent dans les 5 secondes, puis se reconnectent.",
+        "confirmBody_other": "{{count}} spectateurs passent actuellement par cette source. Avec la modification, les lectures s’arrêtent dans les 5 secondes, puis se reconnectent.",
+        "confirmAction": "Modifier",
+        "remove": "Retirer la source"
+      },
+      "import": {
+        "title": "Importation",
+        "heading": "Importation « {{name}} » · {{time}}",
+        "intro": "Ce qu’une importation a modifié ou modifierait.",
+        "back": "Retour à la source",
+        "strip": "Résumé de l’importation",
+        "groups": "Entrées par type",
+        "group": {
+          "new": "Nouvelles",
+          "changed": "Modifiées",
+          "missing": "Disparues",
+          "duplicate": "Doublons possibles",
+          "faulty": "Entrées erronées",
+          "unchanged": "Inchangées"
+        },
+        "keptAlways": "Toujours conservés : noms et logos personnalisés, groupes, numéros de chaîne, favoris des spectateurs et correspondances.",
+        "missingNote": "Les chaînes disparues sont masquées pour les spectateurs ; leurs informations restent enregistrées.",
+        "emptyGroup": "Aucune entrée de ce type.",
+        "firstOnly": "Les {{shown}} premières entrées sur {{total}}.",
+        "line": "Ligne {{line}}",
+        "take": "Reprendre",
+        "takeLabel": "Reprendre {{name}}",
+        "channelId": "Chaîne #{{id}}",
+        "columns": {
+          "name": "Nom dans la liste",
+          "line": "Ligne",
+          "reason": "Motif",
+          "changes": "Modifications",
+          "kept": "Ce qui reste",
+          "favorites": "Favoris",
+          "duplicateOf": "Chaîne présumée",
+          "actions": "Actions"
+        },
+        "change": {
+          "name_changed": "Nom modifié dans la source",
+          "url_changed": "Adresse modifiée",
+          "logo_changed": "Logo de la source modifié",
+          "group_changed": "Groupe modifié",
+          "number_changed": "Numéro modifié",
+          "identity_conflict": "Identifiant ambigu"
+        },
+        "kept": {
+          "own_name": "Votre nom reste",
+          "own_logo": "Votre logo reste",
+          "own_number": "Votre numéro reste"
+        },
+        "outcome": {
+          "running": "en cours",
+          "ok": "réussie",
+          "unchanged": "inchangée",
+          "failed": "en échec",
+          "preview": "aperçu"
+        },
+        "countsLine": "{{new}} nouvelles · {{changed}} modifiées · {{missing}} disparues",
+        "failedTitle": "Impossible de lire la liste : {{reason}}",
+        "failedBody_one": "{{count}} chaîne existante reste inchangée.",
+        "failedBody_many": "Les {{count}} de chaînes existantes restent inchangées.",
+        "failedBody_other": "Les {{count}} chaînes existantes restent inchangées.",
+        "retry": "Réessayer maintenant",
+        "delete": "Supprimer la chaîne…",
+        "deleteLabel": "Supprimer {{name}}",
+        "deleteTitle": "Supprimer la chaîne « {{name}} » ?",
+        "deleteBody_one": "{{count}} profil l’a en favori ; ce favori sera perdu.",
+        "deleteBody_many": "{{count}} de profils l’ont en favori ; ces favoris seront perdus.",
+        "deleteBody_other": "{{count}} profils l’ont en favori ; ces favoris seront perdus.",
+        "deleted": "Chaîne « {{name}} » supprimée."
+      },
+      "channels": {
+        "title": "Chaînes",
+        "intro": "Toutes les chaînes de toutes les sources. Cliquez sur un nom pour ouvrir la chaîne et la modifier.",
+        "add": "Ajouter une chaîne",
+        "strip": "Les chaînes en chiffres",
+        "counts": {
+          "active": "Activées",
+          "activeValue": "{{active}} sur {{total}}"
+        },
+        "search": "Rechercher des chaînes",
+        "searchPlaceholder": "Nom, numéro ou nom dans la source",
+        "filters": {
+          "status": "État",
+          "source": "Source",
+          "category": "Catégorie",
+          "sort": "Trier",
+          "all": "Toutes",
+          "allSources": "Toutes les sources",
+          "allCategories": "Toutes les catégories"
+        },
+        "sort": {
+          "number": "Numéro",
+          "name": "Nom",
+          "status": "État"
+        },
+        "activeFilters": "Filtres actifs",
+        "resetFilters": "Supprimer tous les filtres",
+        "removeFilter": "Supprimer le filtre {{filter}}",
+        "caption": "Chaînes de la TV en direct",
+        "count_one": "{{number}} chaîne",
+        "count_many": "{{number}} de chaînes",
+        "count_other": "{{number}} chaînes",
+        "empty": "Aucune chaîne pour le moment. Ajoutez d’abord une source.",
+        "noMatch": "Aucune chaîne ne correspond.",
+        "columns": {
+          "number": "N°",
+          "name": "Chaîne",
+          "place": "Pays · langue",
+          "category": "Catégorie",
+          "sources": "Sources",
+          "status": "État",
+          "enabled": "Activée"
+        },
+        "inSource": "Source : {{name}}",
+        "sourcesValue_one": "{{number}} (active : {{name}})",
+        "sourcesValue_many": "{{number}} (active : {{name}})",
+        "sourcesValue_other": "{{number}} (active : {{name}})",
+        "status": {
+          "available": "Disponible",
+          "disturbed": "Perturbée",
+          "missing": "Disparue",
+          "no_source": "Sans source",
+          "inactive": "Désactivée",
+          "new": "Nouvelle"
+        },
+        "statusSince": {
+          "disturbed": "Perturbée depuis {{time}}",
+          "missing": "Disparue depuis {{time}}"
+        },
+        "enabledLabel": "Chaîne {{name}} activée",
+        "enabled": "La chaîne « {{name}} » est de nouveau visible pour les spectateurs.",
+        "disabled": "La chaîne « {{name}} » est masquée pour toute nouvelle lecture.",
+        "ended_one": "La chaîne « {{name}} » est masquée ; {{count}} lecture a été arrêtée.",
+        "ended_many": "La chaîne « {{name}} » est masquée ; {{count}} de lectures ont été arrêtées.",
+        "ended_other": "La chaîne « {{name}} » est masquée ; {{count}} lectures ont été arrêtées.",
+        "disableTitle": "Masquer {{name}} ?",
+        "disableBody_one": "{{count}} spectateur continue de regarder, 12 heures au maximum. Masquer n’est pas une mesure de sécurité.",
+        "disableBody_many": "{{count}} de spectateurs continuent de regarder, 12 heures au maximum. Masquer n’est pas une mesure de sécurité.",
+        "disableBody_other": "{{count}} spectateurs continuent de regarder, 12 heures au maximum. Masquer n’est pas une mesure de sécurité.",
+        "disable": "Masquer",
+        "disableAndEnd": "Masquer et arrêter"
+      },
+      "editor": {
+        "close": "Fermer la chaîne",
+        "number": "N° {{number}}",
+        "enabled": "Activée",
+        "disabledSince": "Masquée depuis {{time}} ; les lectures en cours s’arrêtent au plus tard 12 heures après.",
+        "panels": {
+          "general": "Général",
+          "logo": "Logo",
+          "groups": "Groupes",
+          "streams": "Sources",
+          "technical": "Technique",
+          "availability": "Disponibilité",
+          "usage": "Utilisation"
+        },
+        "name": "Nom",
+        "resetName": "Revenir au nom de la source",
+        "numberLabel": "Numéro",
+        "country": "Pays",
+        "countryHelp": "Deux lettres, par exemple FR",
+        "language": "Langue",
+        "languageHelp": "Code de langue, par exemple fr",
+        "category": "Catégorie",
+        "noCategory": "Aucune",
+        "logo": "Logo",
+        "logoSource": "de la source",
+        "logoOwn": "adresse personnalisée",
+        "logoUrl": "Adresse personnalisée",
+        "logoUrlField": "Adresse du logo",
+        "logoUrlHelp": "Adresses publiques uniquement ; le serveur récupère l’image.",
+        "logoAfterSave": "Une adresse personnalisée s’affiche après l’enregistrement.",
+        "noGroups": "Aucun groupe",
+        "groupsHelp": "Les groupes proviennent des sources ; les groupes personnalisés viendront plus tard.",
+        "streamsSummary_one": "{{number}} source, active : {{name}}",
+        "streamsSummary_many": "{{number}} de sources, active : {{name}}",
+        "streamsSummary_other": "{{number}} sources, active : {{name}}",
+        "streamsHelp": "Si la première source tombe en panne, Slouchcat prend la suivante au prochain lancement de la chaîne.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "pas encore vérifiée",
+          "ok": "fonctionne",
+          "failing": "en panne",
+          "drm": "protégée contre la copie",
+          "encrypted": "chiffrée",
+          "local_not_allowed": "cible dans le réseau local non autorisée",
+          "unsupported": "non prise en charge"
+        },
+        "testLabel": "Tester {{name}}",
+        "up": "Monter",
+        "upLabel": "Monter {{name}}",
+        "down": "Descendre",
+        "downLabel": "Descendre {{name}}",
+        "notMeasured": "pas encore mesuré",
+        "noAudio": "La chaîne n’a pas de son",
+        "noVideo": "La chaîne n’a pas d’image",
+        "availabilitySummary_one": "{{state}}, {{count}} panne en 7 jours",
+        "availabilitySummary_many": "{{state}}, {{count}} de pannes en 7 jours",
+        "availabilitySummary_other": "{{state}}, {{count}} pannes en 7 jours",
+        "openDiagnostics": "Ouvrir le diagnostic",
+        "favorites_one": "{{number}} favori",
+        "favorites_many": "{{number}} de favoris",
+        "favorites_other": "{{number}} favoris",
+        "save": "Enregistrer",
+        "saved": "Chaîne « {{name}} » enregistrée.",
+        "endNow": "Arrêter tout de suite…",
+        "endNowTitle": "Arrêter immédiatement tout ce qui passe sur {{name}} ?",
+        "endNowBody_one": "{{count}} spectateur voit « Chaîne indisponible ». La chaîne est aussi masquée.",
+        "endNowBody_many": "{{count}} de spectateurs voient « Chaîne indisponible ». La chaîne est aussi masquée.",
+        "endNowBody_other": "{{count}} spectateurs voient « Chaîne indisponible ». La chaîne est aussi masquée.",
+        "endNowAction": "Arrêter tout de suite",
+        "delete": "Supprimer la chaîne",
+        "deleteTitle": "Supprimer la chaîne « {{name}} » ?",
+        "deleteBody_one": "{{count}} profil l’a en favori ; ce favori sera perdu.",
+        "deleteBody_many": "{{count}} de profils l’ont en favori ; ces favoris seront perdus.",
+        "deleteBody_other": "{{count}} profils l’ont en favori ; ces favoris seront perdus.",
+        "deleted": "Chaîne « {{name}} » supprimée."
+      },
+      "streams": {
+        "title": "Flux actifs",
+        "intro": "Chaque chaîne que Slouchcat reçoit en ce moment, avec source, spectateurs et technique. Les lectures individuelles par appareil se trouvent sous Utilisateurs et appareils › Flux.",
+        "strip": "La réception en chiffres",
+        "transcodes": "Transcodages",
+        "incoming": "Bande passante entrante",
+        "incomingNote": "depuis les sources",
+        "filter": "Filtrer par état",
+        "all": "Tous",
+        "caption": "Entrées en cours",
+        "empty": "Slouchcat ne reçoit aucune chaîne en ce moment.",
+        "noneOfState": "Aucune entrée dans cet état en ce moment.",
+        "columns": {
+          "channel": "Chaîne",
+          "source": "Source active",
+          "state": "Réception",
+          "reason": "Motif",
+          "runtime": "Durée",
+          "viewers": "Spectateurs",
+          "bitrate": "Débit",
+          "actions": "Actions"
+        },
+        "mainSource": "{{name}} (source principale)",
+        "fallbackSource": "Source de secours {{rank}} : {{name}}",
+        "state": {
+          "connecting": "Connexion",
+          "running": "En cours",
+          "reconnecting": "En attente",
+          "disturbed": "Perturbée",
+          "grace": "Sursis"
+        },
+        "attempt": "Tentative {{n}} sur {{of}}",
+        "reason": {
+          "viewer": "Spectateur"
+        },
+        "viewers_one": "{{count}} spectateur",
+        "viewers_many": "{{count}} de spectateurs",
+        "viewers_other": "{{count}} spectateurs",
+        "reconnect": "Reconnecter",
+        "reconnectLabel": "Reconnecter {{name}}",
+        "reconnecting": "{{name}} se reconnecte.",
+        "stop": "Arrêter",
+        "stopLabel": "Arrêter la réception de {{name}}",
+        "stopTitle": "Arrêter la réception de {{name}} ?",
+        "stopBody_one": "{{count}} spectateur sera interrompu.",
+        "stopBody_many": "{{count}} de spectateurs seront interrompus.",
+        "stopBody_other": "{{count}} spectateurs seront interrompus.",
+        "stopped": "Réception de {{name}} arrêtée.",
+        "site": "Adresse de la source",
+        "transcoding": "Transcodage",
+        "direct_one": "{{count}} en lecture directe",
+        "direct_many": "{{count}} en lecture directe",
+        "direct_other": "{{count}} en lecture directe",
+        "transcoded_one": "{{count}} en transcodage",
+        "transcoded_many": "{{count}} en transcodage",
+        "transcoded_other": "{{count}} en transcodage",
+        "ring": "Tampon de démarrage",
+        "viewersTitle": "Spectateurs",
+        "noViewers": "Personne ne regarde en ce moment.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "lecture directe",
+          "audio_transcode": "son transcodé",
+          "video_transcode": "transcodé"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "sans son : pas de confinement pour la conversion"
+        }
+      },
+      "diagnostics": {
+        "title": "Surveillance et diagnostic",
+        "intro": "Chaînes injoignables, flux défectueux, reconnexions et journal. Textes sans identifiants, adresses limitées à l’hôte.",
+        "strip": "La surveillance en chiffres",
+        "now": "Perturbées maintenant",
+        "nothingNow": "Aucune chaîne n’est perturbée en ce moment.",
+        "days7": "7 derniers jours",
+        "days7Summary": "{{outages}} pannes · {{reconnects}} reconnexions",
+        "outagesValue_one": "{{number}} panne",
+        "outagesValue_many": "{{number}} de pannes",
+        "outagesValue_other": "{{number}} pannes",
+        "reconnectsValue_one": "{{number}} reconnexion",
+        "reconnectsValue_many": "{{number}} de reconnexions",
+        "reconnectsValue_other": "{{number}} reconnexions",
+        "alert": "Alerte",
+        "alertValue_one": "après {{count}} minute",
+        "alertValue_many": "après {{count}} de minutes",
+        "alertValue_other": "après {{count}} minutes",
+        "alertUsedOnly": "chaînes utilisées uniquement",
+        "columns": {
+          "channel": "Chaîne",
+          "state": "État",
+          "message": "Message",
+          "actions": "Actions"
+        },
+        "kind": {
+          "unreachable": "Injoignable",
+          "no_audio": "Pas de son",
+          "reconnecting": "Reconnexion"
+        },
+        "since": "depuis {{time}}",
+        "next": "prochaine tentative à {{time}}",
+        "check": "Vérifier",
+        "edit": "Modifier la chaîne",
+        "sources": "Sources",
+        "accessCheck": "Vérifier l’accès",
+        "accessCheckUntil": "Vérifier l’accès · prochaine tentative à {{time}}",
+        "patternA": "La source refuse une connexion supplémentaire (modèle A) · réception préventive suspendue jusqu’à {{time}}",
+        "patternB": "La source a coupé l’ancienne connexion (modèle B) · réception préventive suspendue jusqu’à {{time}}",
+        "restingRule": "Durées de suspension de la réception préventive : 30 minutes, 6 heures la deuxième fois, puis 24 heures. C’est un comportement d’exécution, pas un réglage par source ; un redémarrage l’efface.",
+        "heat": "Pannes par heure",
+        "perChannel": "Par chaîne",
+        "outages": "Pannes",
+        "reconnects": "Reconnexions",
+        "lastError": "Dernière erreur",
+        "log": {
+          "title": "Journal",
+          "kind": "Type",
+          "allKinds": "Tous",
+          "at": "Heure",
+          "event": "Événement",
+          "empty": "Aucune entrée.",
+          "more": "Charger plus"
+        },
+        "rules": {
+          "title": "Règles de surveillance",
+          "summary_one": "Alerte après {{count}} min · vérifications limitées",
+          "summary_many": "Alerte après {{count}} min · vérifications limitées",
+          "summary_other": "Alerte après {{count}} min · vérifications limitées",
+          "reconnect": {
+            "label": "Reconnexion",
+            "value": "paliers fixes de 1, 2, 5, 10 et 20 secondes, puis « perturbée » ; non réglable"
+          },
+          "stall": {
+            "label": "Blocage",
+            "value": "10 secondes sans données ; pour HLS, une fois et demie la durée cible si elle est plus longue"
+          },
+          "start": {
+            "label": "Délais de démarrage",
+            "value": "jusqu’au premier octet, 15 s par tentative ; jusqu’à « en cours », 15 à 45 s"
+          },
+          "notify": {
+            "label": "Prévenir l’administrateur",
+            "value_one": "quand une chaîne utilisée est perturbée plus de {{count}} minute ; une fois par source et par heure",
+            "value_many": "quand une chaîne utilisée est perturbée plus de {{count}} de minutes ; une fois par source et par heure",
+            "value_other": "quand une chaîne utilisée est perturbée plus de {{count}} minutes ; une fois par source et par heure"
+          },
+          "checks": {
+            "label": "Vérification des chaînes au repos",
+            "value": "uniquement les chaînes favorites d’un profil ; une vérification à la fois, jamais sur une source en cours de réception"
+          },
+          "noRoundRobin": "Une liste de 10 000 chaînes n’est pas vérifiée à tour de rôle."
+        },
+        "channelTitle": "Diagnostic {{name}}",
+        "checkNow": "Vérifier maintenant",
+        "checkHelp": "Se connecte une fois à chaque source, l’une après l’autre, et lit jusqu’à ce que le flux démarre, au plus jusqu’aux délais de démarrage.",
+        "copy": "Copier les détails techniques",
+        "copied": "Détails techniques copiés.",
+        "copyFailed": "Échec de la copie."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "réception démarrée",
+          "ingest_ended": "réception terminée",
+          "reconnect": "reconnexion",
+          "disturbed": "perturbée",
+          "recovered": "de nouveau disponible",
+          "precaution_resting": "réception préventive suspendue",
+          "single_stream": "mode connexion unique",
+          "access_check": "vérifier l’accès",
+          "import_done": "importation terminée",
+          "import_failed": "échec de l’importation"
+        }
+      }
+    },
     "editor": {
       "close": "Fermer",
       "openAdmin": "Ouvrir dans l’administration",
@@ -3486,6 +4291,7 @@
         "audiobook": "Livres audio",
         "podcast": "Podcasts",
         "radio": "Radio",
+        "live": "TV en direct",
         "unknown": "Nombre inconnu"
       },
       "kinds": {
@@ -3494,7 +4300,8 @@
         "extra": "Bonus",
         "audiobook": "Livre audio",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "TV en direct"
       },
       "partial": {
         "streams": "Des lectures manquent dans la liste tant que la requête n’a pas de nouveau abouti.",
@@ -3580,7 +4387,8 @@
         "stopBody": "La lecture de la station « {{station}} » s’arrête sur l’appareil en quelques secondes.",
         "stopConfirm": "Arrêter la radio",
         "stopped": "Radio du profil {{profile}} arrêtée."
-      }
+      },
+      "live": "Direct"
     },
     "podcasts": {
       "title": "Podcasts",
@@ -4049,11 +4857,13 @@
       "kind": {
         "library": "Bibliothèque",
         "radio": "Radio",
+        "livetv": "TV en direct",
         "collections": "Collections",
         "picks": "Choix"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "TV en direct",
         "collections": "Collections",
         "picks": "Choix des utilisateurs"
       },
@@ -4061,6 +4871,9 @@
         "stations_one": "{{number}} station",
         "stations_many": "{{number}} de stations",
         "stations_other": "{{number}} stations",
+        "channels_one": "{{number}} chaîne",
+        "channels_many": "{{number}} de chaînes",
+        "channels_other": "{{number}} chaînes",
         "collections_one": "{{number}} collection",
         "collections_many": "{{number}} de collections",
         "collections_other": "{{number}} collections",
@@ -4375,6 +5188,7 @@
       "overview": "Vue d’ensemble",
       "areas": {
         "media": "Médias",
+        "livetv": "TV en direct",
         "people": "Utilisateurs et appareils",
         "home": "Accueil",
         "automation": "Automatisation",
@@ -4413,6 +5227,9 @@
         "silent_one": "{{name}}, {{formatted}} webhook silencieux",
         "silent_many": "{{name}}, {{formatted}} de webhooks silencieux",
         "silent_other": "{{name}}, {{formatted}} webhooks silencieux",
+        "liveDisturbed_one": "{{name}}, {{formatted}} chaîne perturbée",
+        "liveDisturbed_many": "{{name}}, {{formatted}} de chaînes perturbées",
+        "liveDisturbed_other": "{{name}}, {{formatted}} chaînes perturbées",
         "integrations": "{{name}}, {{configured}} sur {{total}} configurées",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4477,6 +5294,21 @@
       },
       "audiobookSources": {
         "title": "Sources de livres audio"
+      },
+      "liveOverview": {
+        "title": "Vue d’ensemble"
+      },
+      "liveSources": {
+        "title": "Sources"
+      },
+      "liveChannels": {
+        "title": "Chaînes"
+      },
+      "liveStreams": {
+        "title": "Flux"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnostic"
       },
       "server": {
         "title": "Serveur"
@@ -4797,7 +5629,12 @@
         "tagsFailed_other": "{{count}} étiquettes non posées",
         "tagFailedEntry": "{{entry}} : {{reason}}",
         "toUntagged": "Voir les étiquettes manquantes"
-      }
+      },
+      "liveSetup": "Ajouter une source, vérifier les chaînes, autoriser des comptes",
+      "liveOpen": "Ouvrir la TV en direct",
+      "liveMore_one": "{{count}} autre signalement dans la TV en direct",
+      "liveMore_many": "{{count}} d’autres signalements dans la TV en direct",
+      "liveMore_other": "{{count}} autres signalements dans la TV en direct"
     },
     "integrations": {
       "title": "Intégrations",
@@ -5504,6 +6341,14 @@
         "limitFixed": "Limite : {{limit}}. Elle ne peut pas être modifiée ici pour les administrateurs.",
         "savedOn": "{{email}} peut désormais demander des titres.",
         "savedOff": "{{email}} ne peut plus demander de titres."
+      },
+      "live": {
+        "title": "TV en direct",
+        "switch": "TV en direct",
+        "chip": "TV en direct",
+        "help": "Le compte peut utiliser la TV en direct. Le profil principal décide pour ses profils.",
+        "revoke": "Les lectures de TV en direct en cours sur les profils s’arrêtent à l’enregistrement.",
+        "noAgeCheck": "La TV en direct n’a pas de contrôle d’âge. Les profils avec une limite d’âge voient toutes les chaînes si le profil principal les y autorise."
       }
     },
     "backup": {
@@ -5587,6 +6432,12 @@
         "title": "Le serveur redémarre",
         "body": "La sauvegarde (version {{version}}) a été vérifiée et sera appliquée au démarrage. Dès que le serveur répond de nouveau, la page de connexion s’ouvre.",
         "noSecrets": "La sauvegarde ne contient aucun identifiant d’accès : saisissez ensuite de nouveau les clés, le serveur de messagerie et le bot Telegram sous Intégrations."
+      },
+      "live": {
+        "title": "La TV en direct dans la sauvegarde",
+        "summary": "Sources et chaînes, sans tampons",
+        "holds": "Les enregistrements et les tampons ne font pas partie de la sauvegarde. Les sources, les chaînes, les correspondances et les programmations sont sauvegardées.",
+        "secrets": "Une sauvegarde sans secrets vide les identifiants des sources. Après une restauration, saisissez à nouveau les accès des sources."
       }
     },
     "restart": {
@@ -5830,7 +6681,8 @@
         "library": "Bibliothèque",
         "metadata": "Métadonnées",
         "delivery": "Envoi",
-        "system": "Système"
+        "system": "Système",
+        "livetv": "TV en direct"
       },
       "card": {
         "queued": "En attente",
@@ -6275,6 +7127,16 @@
           "name": "Supprimer une bibliothèque",
           "description": "Supprime une bibliothèque avec ses titres et tout ce qui s’y rattache, mais jamais un fichier ; sauvegarde d’abord la base de données.",
           "trigger": "« Supprimer la bibliothèque… » dans l’administration ; si l’exécution échoue, la bibliothèque est de nouveau là"
+        },
+        "livetv_sources_refresh": {
+          "name": "Actualiser la liste des chaînes",
+          "description": "Relit la liste des chaînes d’une source et met à jour ses chaînes ; les noms, logos, numéros et favoris personnalisés restent.",
+          "trigger": "« Actualiser » et l’ajout d’une source"
+        },
+        "livetv_logo_fetch": {
+          "name": "Récupérer les logos des chaînes",
+          "description": "Récupère les logos des chaînes via le serveur, à débit limité, et les enregistre.",
+          "trigger": "une importation avec des logos nouveaux ou modifiés"
         }
       },
       "tabs": {
@@ -6310,6 +7172,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Actualisation en pause",
+      "livetvPause": "La mise en pause arrête les importations et les vérifications, jamais la réception.",
       "filter": {
         "label": "Filtrer les types de tâches par état",
         "all": "Tous",
@@ -8810,6 +9673,372 @@
       "removed": "Retiré de Ma liste : {{title}}",
       "unwatched": "Coche retirée : {{title}}",
       "listed": "Ajoutés à Ma liste : {{count}}"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "TV en direct",
+      "count_one": "{{count, number}} chaîne",
+      "count_many": "{{count, number}} de chaînes",
+      "count_other": "{{count, number}} chaînes",
+      "label_one": "{{name}}, {{count, number}} chaîne",
+      "label_many": "{{name}}, {{count, number}} de chaînes",
+      "label_other": "{{name}}, {{count, number}} chaînes"
+    },
+    "tabs": {
+      "label": "Rubriques de la TV en direct",
+      "start": "Accueil",
+      "channels": "Chaînes",
+      "guide": "Guide",
+      "recordings": "Enregistrements",
+      "reminders": "Rappels"
+    },
+    "home": {
+      "title": "TV en direct",
+      "now": "En ce moment",
+      "soon": "À suivre",
+      "recent": "Regardées récemment",
+      "favorites": "Mes chaînes",
+      "genres": "Par genre",
+      "all": "Tout",
+      "allFavorites": "Toutes les chaînes favorites",
+      "clearRecent": "Effacer la liste",
+      "recentCleared": "La liste « Regardées récemment » est vide.",
+      "recentEmpty": "Les dernières chaînes regardées apparaissent ici.",
+      "favoritesEmpty": "Aucune chaîne favorite. Touchez le cœur dans la liste des chaînes.",
+      "entries": "Raccourcis",
+      "allChannels": "Toutes les chaînes",
+      "allChannelsHint": "Trouver, filtrer et regarder des chaînes",
+      "myChannelsHint": "Voir et ordonner vos chaînes favorites",
+      "guide": "Guide TV",
+      "noEpg": "Aucune donnée de programme pour les chaînes pour le moment. Vous pouvez quand même regarder.",
+      "empty": {
+        "title": "Aucune chaîne",
+        "body": "Les chaînes apparaissent ici dès que l’administrateur du serveur les a configurées."
+      }
+    },
+    "channels": {
+      "title": "Chaînes",
+      "count_one": "{{count, number}} chaîne",
+      "count_many": "{{count, number}} de chaînes",
+      "count_other": "{{count, number}} chaînes",
+      "countOf_one": "{{shown, number}} sur {{count, number}} chaîne",
+      "countOf_many": "{{shown, number}} sur {{count, number}} de chaînes",
+      "countOf_other": "{{shown, number}} sur {{count, number}} chaînes",
+      "search": "Rechercher des chaînes",
+      "searchPlaceholder": "Nom ou numéro",
+      "group": "Groupe",
+      "allChannels": "Toutes les chaînes",
+      "myChannels": "Mes chaînes",
+      "country": "Pays",
+      "language": "Langue",
+      "category": "Catégorie",
+      "view": {
+        "label": "Affichage",
+        "list": "Liste",
+        "tiles": "Vignettes"
+      },
+      "filters": {
+        "label": "Filtres",
+        "active": "Filtres actifs",
+        "reset": "Supprimer tous les filtres",
+        "remove": "Supprimer le filtre {{label}}",
+        "none": "Aucune valeur",
+        "clear": "Effacer la sélection",
+        "done": "Terminé",
+        "close": "Fermer les filtres",
+        "show_one": "Afficher {{count, number}} chaîne",
+        "show_many": "Afficher {{count, number}} de chaînes",
+        "show_other": "Afficher {{count, number}} chaînes",
+        "search": "Recherche : {{q}}",
+        "open_one": "Filtres ({{count}})",
+        "open_many": "Filtres ({{count}})",
+        "open_other": "Filtres ({{count}})"
+      },
+      "columns": {
+        "number": "N°",
+        "channel": "Chaîne",
+        "now": "Maintenant",
+        "next": "Ensuite"
+      },
+      "list": "Chaînes de la TV en direct",
+      "watch": "Regarder {{name}}",
+      "watchNumber": "Regarder {{number}} {{name}}",
+      "more": "En savoir plus sur {{name}}",
+      "menu": {
+        "watch": "Regarder",
+        "addFavorite": "Ajouter à « Mes chaînes »",
+        "removeFavorite": "Retirer de « Mes chaînes »"
+      },
+      "favorite": {
+        "add": "Ajouter {{name}} à « Mes chaînes »",
+        "remove": "Retirer {{name}} de « Mes chaînes »",
+        "added": "{{name}} est maintenant dans « Mes chaînes ».",
+        "removed": "{{name}} n’est plus dans « Mes chaînes ».",
+        "failed": "Échec. Veuillez réessayer.",
+        "undo": "Annuler"
+      },
+      "unavailable": "Indisponible pour le moment",
+      "disturbed": "Perturbée",
+      "noAudio": "Sans son",
+      "noVideo": "Son seul",
+      "groupHead_one": "{{group}} · {{count, number}} chaîne",
+      "groupHead_many": "{{group}} · {{count, number}} de chaînes",
+      "groupHead_other": "{{group}} · {{count, number}} chaînes",
+      "empty": {
+        "title": "Aucune chaîne",
+        "body": "Les chaînes apparaissent ici dès que l’administrateur du serveur les a configurées."
+      },
+      "noMatch": {
+        "title": "Aucune chaîne ne correspond aux filtres",
+        "action": "Supprimer les filtres"
+      },
+      "pageFailed": "Une partie de la liste n’a pas pu être chargée.",
+      "allCountries": "Tous les pays",
+      "allLanguages": "Toutes les langues"
+    },
+    "category": {
+      "general": "Généraliste",
+      "news": "Actualités",
+      "sports": "Sport",
+      "movies_series": "Films et séries",
+      "documentary": "Documentaire",
+      "kids": "Jeunesse",
+      "music": "Musique",
+      "culture": "Culture",
+      "regional": "Régional",
+      "entertainment": "Divertissement",
+      "other": "Autre"
+    },
+    "favorites": {
+      "title": "Mes chaînes",
+      "order": "Réorganiser",
+      "done": "Terminé",
+      "orderLabel": "Ordre de « Mes chaînes »",
+      "orderHint": "Alt+↑ et Alt+↓ déplacent la ligne.",
+      "moveUp": "Monter {{name}}",
+      "moveDown": "Descendre {{name}}",
+      "remove": "Retirer {{name}}",
+      "position": "{{name}}, position {{position}} sur {{count}}",
+      "empty": {
+        "title": "Aucune chaîne favorite",
+        "body": "Touchez le cœur dans la liste des chaînes.",
+        "action": "Aller aux chaînes"
+      },
+      "orderKept": "Ordre inchangé"
+    },
+    "epg": {
+      "none": "Aucune donnée de programme",
+      "noneButPlays": "Aucune donnée de programme · la chaîne fonctionne",
+      "now": "Maintenant",
+      "next": "Ensuite",
+      "from": "dès {{time}}",
+      "remaining": "{{minutes}} min restantes",
+      "past": "Terminée. Slouchcat ne propose pas les émissions manquées."
+    },
+    "guide": {
+      "jumpNow": "Maintenant",
+      "today": "Aujourd’hui",
+      "tomorrow": "Demain",
+      "primeTime": "Prime time",
+      "searchProgram": "Rechercher dans le guide"
+    },
+    "player": {
+      "label": "Lecteur TV en direct",
+      "toolbar": "Commandes",
+      "back": "Retour",
+      "title": "{{number}} {{name}}",
+      "live": "DIRECT",
+      "liveLabel": "Direct",
+      "backToLive": "Retour au direct",
+      "behind": "{{offset}} de retard sur le direct",
+      "since": "depuis {{time}}",
+      "notBeforeJoin": "Indisponible avant {{time}}",
+      "nextChannel": "Chaîne suivante",
+      "previousChannel": "Chaîne précédente",
+      "nextChannelNamed": "Chaîne suivante : {{channel}}",
+      "previousChannelNamed": "Chaîne précédente : {{channel}}",
+      "channelButton": "Chaîne",
+      "channelList": "Liste des chaînes",
+      "listOf": "Liste : {{name}}",
+      "listChoice": "Choisir la liste",
+      "current": "En cours de lecture",
+      "wrapped": "De retour au début : {{channel}}",
+      "listEmpty": "Cette liste ne contient aucune chaîne.",
+      "numberEntry": "Numéro de chaîne",
+      "noChannelNumber": "Aucune chaîne n° {{number}}",
+      "loading": "Chargement de {{channel}}",
+      "slow": "Plus long que d’habitude …",
+      "reconnecting": "Reconnexion …",
+      "retryIn": "Nouvel essai dans {{seconds}} s",
+      "fallback": "Passage à une source de secours.",
+      "retuned": "Chaîne de nouveau réglée",
+      "oldestGone": "La minute la plus ancienne a été supprimée. Lecture à partir de {{time}}.",
+      "pausedTooLong": "La lecture est restée en pause trop longtemps et a été relancée.",
+      "starting": {
+        "connecting": "Connexion à la source",
+        "waiting_picture": "En attente du début d’une image (longs groupes d’images)",
+        "waiting_transcode": "La conversion démarre",
+        "first_segment": "Préparation de la première partie",
+        "retrying": "Nouvel essai"
+      },
+      "info": "Infos",
+      "noAudio": "Cette chaîne n’a pas de son.",
+      "audio": "Audio",
+      "audioTrack": "Piste audio {{number}}",
+      "switchingAudio": "Changement de piste audio …",
+      "subtitles": "Sous-titres",
+      "subtitlesBrowser": "Les sous-titres arriveront avec une version ultérieure de Slouchcat.",
+      "subtitlesTeletext": "Cette chaîne envoie les sous-titres uniquement en télétexte. Slouchcat ne les affiche pas encore.",
+      "subtitlesNone": "Cette chaîne n’envoie pas de sous-titres.",
+      "separateTrack": "Cette source fournit {{track}} sur une piste séparée. Slouchcat ne l’affiche pas encore.",
+      "settings": "Réglages",
+      "quality": "Qualité",
+      "qualityOption": {
+        "auto": "Automatique",
+        "original": "Originale",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "{{quality}} au maximum pour ce profil",
+      "transcoded": "convertie",
+      "qualityTranscoded": "{{quality}}, convertie",
+      "fullscreen": "Plein écran",
+      "exitFullscreen": "Quitter le plein écran",
+      "help": "Raccourcis clavier",
+      "keys": {
+        "title": "Touches du lecteur TV en direct",
+        "zap": "Chaîne suivante ou précédente, aussi Page précédente et Page suivante",
+        "number": "Chaîne portant ce numéro",
+        "list": "Liste des chaînes",
+        "info": "Infos maintenant et ensuite",
+        "volume": "Monter ou baisser le volume",
+        "mute": "Couper ou rétablir le son",
+        "fullscreen": "Plein écran",
+        "audio": "Audio",
+        "quality": "Qualité",
+        "help": "Cette aide",
+        "back": "Fermer le menu, sinon quitter le lecteur"
+      },
+      "listFiltered": "Liste filtrée",
+      "audioButton": "Audio : {{track}}",
+      "qualityButton": "Qualité : {{quality}}",
+      "audioOmitted": "Le son de cette chaîne nécessite une conversion, et le confinement prévu pour celle-ci n’est pas disponible sur ce serveur. L’image est lue sans son."
+    },
+    "errors": {
+      "unreachable": "{{channel}} est injoignable pour le moment. Slouchcat continue d’essayer.",
+      "rightRevoked": "La TV en direct n’est plus activée pour ce profil.",
+      "noTimeshift": "La pause et le retour en arrière ne sont pas activés pour ce profil.",
+      "timeshiftUnavailable": "Le retour en arrière est impossible pour le moment.",
+      "notPlayable": "Cette chaîne ne peut pas être lue sur cet appareil.",
+      "transcodeOff": "Cette chaîne ne peut être lue sur cet appareil qu’avec conversion, et la conversion est désactivée sur ce serveur pour le moment.",
+      "gone": "Cette chaîne n’existe plus.",
+      "unavailable": "Cette chaîne n’est plus disponible.",
+      "busy": "Le serveur est occupé. Veuillez réessayer dans un instant.",
+      "sourceRefused": "Aucune autre connexion n’est possible pour cette chaîne pour le moment. Essayez une autre chaîne.",
+      "failed": "Une erreur s’est produite. Veuillez réessayer.",
+      "title": "Lecture impossible",
+      "retry": "Réessayer",
+      "otherChannel": "Autre chaîne",
+      "toStart": "Aller à l’accueil",
+      "back": "Retour"
+    },
+    "notFound": {
+      "title": "Introuvable",
+      "body": "Cela n’existe pas ici, ou plus.",
+      "action": "Aller à l’accueil"
+    },
+    "zap": {
+      "confirm": "Vous avez {{offset}} de retard sur le direct. Changer de chaîne l’annule.",
+      "pressAgain": "Appuyez à nouveau pour changer",
+      "switch": "Changer",
+      "stay": "Rester",
+      "dontAsk": "Ne plus demander"
+    },
+    "rec": {
+      "record": "Enregistrer",
+      "recording": "Enregistrement",
+      "scheduled": "Enregistrement programmé",
+      "series": "Enregistrer la série",
+      "plan": "Programmer l’enregistrement",
+      "edit": "Modifier l’enregistrement",
+      "padBefore": "Commencer plus tôt",
+      "padAfter": "Finir plus tard",
+      "keep": "Conserver",
+      "keepUntilDeleted": "jusqu’à suppression",
+      "keepLast_one": "{{count}} dernier épisode",
+      "keepLast_many": "les {{count}} derniers épisodes",
+      "keepLast_other": "les {{count}} derniers épisodes",
+      "episodesKnown": "Les épisodes sont reconnus. Ceux déjà enregistrés sont ignorés.",
+      "episodesUnknown": "Les épisodes ne peuvent pas être identifiés : les rediffusions sont aussi enregistrées.",
+      "startNowLive": "Enregistrer dès maintenant (direct)",
+      "untilStopped_one": "Jusqu’à mon arrêt ({{count}} heure au maximum)",
+      "untilStopped_many": "Jusqu’à mon arrêt ({{count}} d’heures au maximum)",
+      "untilStopped_other": "Jusqu’à mon arrêt ({{count}} heures au maximum)",
+      "startsNow": "L’enregistrement démarre maintenant ({{time}}), pas au début de l’émission.",
+      "mine": "Mes enregistrements",
+      "profiles": "Enregistrements de mes profils",
+      "upcoming": "À venir",
+      "seriesRules": "Séries",
+      "recurring": "Récurrents",
+      "state": {
+        "done": "Terminé",
+        "incomplete": "Incomplet",
+        "failed": "Échoué",
+        "rejected": "Non enregistré",
+        "running": "Enregistrement"
+      },
+      "gaps_one": "{{count}} lacune, {{minutes}} minutes au total",
+      "gaps_many": "{{count}} de lacunes, {{minutes}} minutes au total",
+      "gaps_other": "{{count}} lacunes, {{minutes}} minutes au total",
+      "reason": {
+        "unreachable": "La chaîne était injoignable.",
+        "quota": "L’espace de stockage du compte était plein.",
+        "serverDown": "Le serveur n’était pas en marche à ce moment-là.",
+        "storage": "Il n’y avait plus d’espace libre sur le serveur.",
+        "channelGone": "La chaîne n’existait plus."
+      },
+      "deletesOn": "Sera supprimé le {{date}}",
+      "quota": "Stockage du compte : {{used}} utilisés sur {{total}}"
+    },
+    "warn": {
+      "quota": "Cet enregistrement ne tiendra probablement pas dans l’espace de stockage du compte.",
+      "overlap": "Chevauche « {{title}} ». Les deux seront enregistrés.",
+      "channelGone": "{{channel}} n’est plus disponible.",
+      "timeChanged": "Nouvel horaire après un changement de programme : {{from}}–{{to}}."
+    },
+    "reminder": {
+      "set": "Me le rappeler",
+      "startsIn": "{{title}} commence dans {{minutes}} min sur {{channel}}",
+      "switchOn": "Regarder maintenant"
+    },
+    "profile": {
+      "block": "TV en direct",
+      "liveTv": "TV en direct",
+      "liveTvHelp": "Regarder la télévision et voir le programme.",
+      "recordings": "Enregistrements",
+      "recordingsHelp": "Enregistrer des émissions. Les enregistrements utilisent l’espace de stockage du compte.",
+      "timeshift": "Timeshift",
+      "timeshiftHelp": "Mettre en pause et revenir en arrière dans la TV en direct, jusqu’au moment où vous avez allumé.",
+      "needsLive": "Activez d’abord la TV en direct.",
+      "on": "activé",
+      "off": "désactivé",
+      "summary": "TV en direct : {{state}}",
+      "noAgeCheck": "La TV en direct montre tout ce que la chaîne diffuse. Slouchcat ne vérifie pas les classifications d’âge des chaînes ni des émissions.",
+      "capped": "Non activé pour votre compte. L’administrateur du serveur peut le modifier.",
+      "confirm": {
+        "title": "Activer la TV en direct pour {{name}} ?",
+        "body": "{{name}} verra alors toutes les chaînes et émissions, sans contrôle d’âge.",
+        "action": "Activer",
+        "cancel": "Annuler"
+      }
+    },
+    "tv": {
+      "arrangeHint": "OK saisit une ligne. Déplacez-la avec ↑ et ↓, OK la dépose, Retour annule.",
+      "channelsHint": "OK regarde · → cœur · Chaîne +/− une page · Chiffres : chaîne par numéro",
+      "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes"
     }
   }
 }

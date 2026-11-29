@@ -2337,6 +2337,749 @@
         "limit": "草稿已達 {{max}} 個步驟的上限。請先套用或捨棄，再繼續變更。"
       }
     },
+    "live": {
+      "on": "開",
+      "off": "關",
+      "secret": {
+        "set": "已設定",
+        "notSet": "未設定"
+      },
+      "responsibility": {
+        "title": "來源的使用責任",
+        "summary": "使用權 · 不計算連線數",
+        "v1": "你必須確認自己有權使用所新增的來源，並在家庭內分享。Slouchcat 不會檢查使用權。",
+        "v2": "Slouchcat 不會計算每個提供者的連線數，也不知道你的訂閱內容。提供者允許同時使用多少個連線，需要你自己留意。每個有人收看的頻道會占用一個連線；多位觀眾收看同一個頻道時會共用這個連線。",
+        "v5": "Slouchcat 不會播放受防拷保護的串流，也不會規避任何保護機制。",
+        "v6": "對於 Xtream 存取，Slouchcat 只會接收電視直播。提供者的電影和影集不會被匯入。"
+      },
+      "errors": {
+        "importRunning": "這個來源正在匯入。請在匯入完成後再試一次。",
+        "tooFast": "短時間內的要求過多。請稍候再試。",
+        "changed": "這個來源或頻道的狀況已有變動。請檢查數量後再確認一次。",
+        "hasSource": "這個頻道仍有來源。只能刪除沒有來源或已消失的頻道。",
+        "active": "這個頻道已啟用。請先將它關閉。",
+        "conflict": "目前的狀態無法執行這項操作。"
+      },
+      "code": {
+        "unknown": "錯誤（{{code}}）",
+        "not_a_playlist": "回應的內容不是頻道清單。",
+        "hls_manifest_not_list": "這不是頻道目錄，而是單一串流（HLS 資訊清單）。",
+        "too_large": "清單太大。",
+        "line_too_long": "有一行超過 64 KiB。",
+        "too_many_entries": "清單的項目太多。",
+        "truncated": "清單不完整（已中斷）。",
+        "list_incomplete": "清單明顯不完整。",
+        "unreachable": "無法連線到伺服器。",
+        "timeout": "無法連線到伺服器（逾時）。",
+        "auth_rejected": "登入遭拒（使用者名稱或密碼錯誤）。",
+        "local_not_allowed": "不允許連線到家用網路中的目標。",
+        "unsupported_scheme": "不支援這個通訊協定。",
+        "redirect_downgrade": "已拒絕從 https 重新導向到 http。",
+        "too_many_redirects": "重新導向次數過多。",
+        "http_status": "伺服器回應了錯誤。",
+        "invalid_response": "伺服器的回應無效。",
+        "too_deep": "清單參照其他清單的層級過深。",
+        "access_missing": "請重新輸入存取資訊：已儲存的登入資訊遺失了（例如從不含機密的備份還原後）。",
+        "interrupted": "匯入已中斷。",
+        "file_missing": "上傳的檔案已不存在。請重新上傳。",
+        "drm": "受防拷保護的串流（DRM）。",
+        "url_missing": "缺少網址。",
+        "bad_url": "網址無效。",
+        "name_missing": "缺少名稱。"
+      },
+      "duration": {
+        "days": "{{days}} 天 {{hours}} 小時",
+        "hours": "{{hours}} 小時 {{minutes}} 分鐘",
+        "minutes": "{{minutes}} 分鐘"
+      },
+      "category": {
+        "general": "綜合",
+        "news": "新聞",
+        "sports": "體育",
+        "movies_series": "電影和影集",
+        "documentary": "紀錄片",
+        "kids": "兒童",
+        "music": "音樂",
+        "culture": "文化",
+        "regional": "地方",
+        "entertainment": "娛樂",
+        "other": "其他"
+      },
+      "tech": {
+        "video": "畫面",
+        "audio": "聲音",
+        "subtitles": "字幕",
+        "bitrate": "位元率",
+        "segment": "區段長度",
+        "frames": "{{number}} 影格/秒",
+        "fields": "{{number}} 圖場/秒",
+        "mono": "單聲道",
+        "stereo": "立體聲",
+        "channels_other": "{{count}} 聲道",
+        "playability": "可播放性",
+        "playable": {
+          "transcode_only": "必須轉換才能播放",
+          "long_gop": "畫面群組較長：無法快速開始"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg 隔離",
+        "active": "已啟用",
+        "activeNote": "只在隔離環境中轉換",
+        "unavailable": "無法使用隔離",
+        "unavailableNote": "電視直播的轉換已關閉",
+        "noticeTitle": "無法使用隔離：電視直播的轉換已關閉",
+        "noticeBody": "{{reason}}電視直播只會以原始格式播放；裝置必須轉換才能播放的頻道，在該裝置上無法播放。沒有隔離就不會進行轉換。",
+        "reason": {
+          "landlock_missing": "主機的核心不支援 Landlock。",
+          "seccomp_missing": "主機的核心不支援 seccomp。",
+          "other": "無法在這個系統上為 FFmpeg 設定隔離。"
+        }
+      },
+      "setup": {
+        "title": "設定電視直播",
+        "body": "還沒有來源。依照以下步驟為家庭開通電視直播：",
+        "done": "已完成",
+        "steps": {
+          "source": "新增來源",
+          "channels": "檢查頻道",
+          "accounts": "為帳戶開通"
+        }
+      },
+      "attention": {
+        "title": "需要處理",
+        "none": "一切正常。",
+        "count_other": "{{count}} 則提示",
+        "kind": {
+          "channel_disturbed": "{{channel}} 自 {{time}} 起無法連線。",
+          "source_import_failed": "匯入「{{source}}」失敗：{{reason}}先前的清單仍然有效。",
+          "source_access_check": "來源「{{source}}」：請檢查存取資訊。{{reason}}",
+          "source_host_mismatch": "來源「{{source}}」指向原始站點以外的主機；登入資訊不會傳送到這些主機。",
+          "other": "電視直播自 {{time}} 起有提示。"
+        },
+        "link": {
+          "diagnostics": "開啟診斷",
+          "source": "查看來源",
+          "edit": "編輯來源"
+        },
+        "all": "電視直播中的全部"
+      },
+      "overview": {
+        "title": "電視直播",
+        "intro": "來源、頻道和接收狀態一目了然。",
+        "manageChannels": "管理頻道",
+        "strip": {
+          "label": "電視直播數據",
+          "state": "狀態",
+          "channels": "頻道",
+          "channelsValue": "{{active}} 個已啟用",
+          "channelsNote": "共 {{total}} 個 · {{disturbed}} 個訊號不穩",
+          "ingests": "接收端",
+          "ingestsNote": "與來源的連線",
+          "ofMax": "{{count}} / {{max}}",
+          "viewers": "觀眾",
+          "transcodes_other": "{{number}} 個轉換"
+        },
+        "state": {
+          "ready": "就緒",
+          "limited": "受限",
+          "limitedNote_other": "{{number}} 個頻道訊號不穩",
+          "noSource": "沒有來源"
+        },
+        "ingests": {
+          "title": "使用中的接收端",
+          "all": "所有接收端",
+          "failed": "在要求再次成功之前，接收端不會顯示。"
+        },
+        "resources": {
+          "title": "資源",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "Slouchcat 的記憶體",
+          "ring": "記憶體中的啟動緩衝",
+          "ringOf": "{{used}} / {{budget}}",
+          "missing": "–（這個系統上無法使用）"
+        }
+      },
+      "sources": {
+        "title": "來源",
+        "intro": "Slouchcat 用來建立頻道的頻道清單和串流。管理頁面只會顯示網址的通訊協定、主機和連接埠，絕不顯示登入資訊。",
+        "add": "新增來源",
+        "caption": "電視直播的來源",
+        "empty": "還沒有來源。請新增頻道清單（M3U）、Xtream 存取或單一串流。",
+        "columns": {
+          "name": "名稱",
+          "kind": "類型",
+          "channels": "頻道",
+          "import": "上次更新",
+          "next": "下次",
+          "actions": "動作"
+        },
+        "kind": {
+          "m3u_url": "M3U URL",
+          "m3u_file": "M3U 檔案",
+          "xtream": "Xtream",
+          "single": "單一串流"
+        },
+        "channelsValue": "{{active}} 個已啟用 / {{total}}",
+        "byHand": "僅限手動",
+        "importState": {
+          "never": "從未",
+          "running": "進行中…",
+          "ok": "正常",
+          "unchanged": "沒有變更",
+          "failed": "失敗"
+        },
+        "progress": "進行中… {{done}} / {{total}} 個項目",
+        "singleStream": "單一連線模式",
+        "accessCheck": "檢查存取",
+        "refresh": "立即更新",
+        "refreshLabel": "立即更新 {{name}}",
+        "refreshing": "正在更新「{{name}}」。",
+        "test": "測試",
+        "testLabel": "測試 {{name}}",
+        "testOf": "測試「{{name}}」",
+        "edit": "編輯",
+        "remove": "移除",
+        "removed": "已移除「{{name}}」。",
+        "lastRuns": "查看最近的匯入",
+        "failedTitle": "匯入「{{name}}」失敗：{{reason}}",
+        "failedBody": "先前的清單仍然有效。",
+        "removeTitle": "要移除來源「{{name}}」嗎？",
+        "removeBody_other": "{{count}} 個頻道來自這個來源；其中 {{orphans}} 個沒有其他來源。",
+        "orphans": {
+          "label_other": "這 {{count}} 個沒有其他來源的頻道要如何處理？",
+          "keep": "保留，不含來源並隱藏",
+          "delete": "刪除"
+        },
+        "removeRunning_other": "目前有 {{count}} 位觀眾正透過這個來源收看。播放將在 5 秒內結束。",
+        "removeKept": "保留的頻道會保留收藏和對應關係。",
+        "viewersChanged_other": "現在有 {{count}} 位觀眾正透過這個來源收看。請檢查後再確認一次。",
+        "details": {
+          "site": "網址",
+          "file": "上傳的檔案",
+          "access": "登入資訊",
+          "newChannels": "立即提供新頻道",
+          "groups": "群組",
+          "missing": "已消失的頻道",
+          "origins": "其他原始站點",
+          "hostMismatch": "清單指向原始站點以外的主機；登入資訊和標頭不會傳送到這些主機。",
+          "runs": "最近的匯入",
+          "noRuns": "還沒有匯入。"
+        }
+      },
+      "test": {
+        "failed": "測試失敗",
+        "line": "（第 {{line}} 行）",
+        "manifest": "要新增為單一串流嗎？",
+        "playlist": "已辨識頻道清單",
+        "xtream": "存取正常",
+        "stream": "已辨識串流",
+        "entries": "項目",
+        "groups": "群組",
+        "withLogo": "有標誌",
+        "liveChannels": "直播頻道",
+        "categories": "分類",
+        "reachable": "可連線",
+        "yes": "是",
+        "response": "回應時間",
+        "firstFrame": "第一個畫面出現於",
+        "seconds": "{{value}} 秒",
+        "noAudio": "未偵測到聲音"
+      },
+      "form": {
+        "newTitle": "新增來源",
+        "newIntro": "分步驟完成：選擇類型、輸入存取資訊、測試、檢查預覽、設定、套用。",
+        "editTitle": "變更來源",
+        "editIntro": "欄位與新增時相同。已儲存的網址和登入資訊可以覆寫，但無法讀取。",
+        "back": "來源",
+        "stepsLabel": "步驟",
+        "stepOf": "第 {{position}} 步，共 {{count}} 步 · {{title}}",
+        "steps": {
+          "kind": "類型",
+          "address": "網址和存取",
+          "test": "測試",
+          "preview": "預覽",
+          "settings": "設定",
+          "apply": "套用"
+        },
+        "next": "下一步",
+        "previous": "上一步",
+        "name": "名稱",
+        "nameHelp": "例如「有線電視業者」。",
+        "kind": {
+          "label": "來源類型",
+          "option": {
+            "m3u_url": "頻道清單網址（M3U/M3U8 URL）",
+            "m3u_file": "頻道清單檔案（M3U/M3U8）",
+            "xtream": "Xtream Codes 存取",
+            "single": "單一串流"
+          },
+          "help": {
+            "m3u_url": "提供者給了你一個頻道清單的網址。",
+            "m3u_file": "你有一個包含頻道的檔案。",
+            "xtream": "提供者給了你伺服器、使用者名稱和密碼。只會匯入電視直播，不會匯入電影和影集。",
+            "single": "一個頻道對應一個網址：HTTP(S)，格式為 MPEG-TS 或 HLS。"
+          }
+        },
+        "address": {
+          "url": "網址",
+          "urlHelp": "只會儲存，不會再次顯示；之後管理頁面只顯示通訊協定、主機和連接埠。",
+          "server": "伺服器",
+          "serverHelp": "提供者的 http(s)://host:port；之後只顯示通訊協定、主機和連接埠。",
+          "stored": "網址已儲存",
+          "replace": "輸入新網址"
+        },
+        "file": {
+          "label": "檔案",
+          "none": "還沒有檔案。",
+          "stored": "這個來源有一個已上傳的檔案。",
+          "uploaded": "已上傳 {{name}}（{{size}}）",
+          "pick": "選擇檔案",
+          "replace": "取代",
+          "help": ".m3u 或 .m3u8，最大 200 MiB。",
+          "tooLarge": "檔案超過 200 MiB。",
+          "missing": "請先選擇檔案。"
+        },
+        "access": {
+          "label": "使用者名稱和密碼",
+          "username": "使用者名稱",
+          "password": "密碼",
+          "optional": "僅適用於需要登入的網址。",
+          "change": "變更",
+          "remove": "移除",
+          "removing": "儲存時移除",
+          "keep": "保留"
+        },
+        "headers": {
+          "label": "標頭",
+          "none": "沒有標頭。",
+          "name": "標頭名稱",
+          "nameInvalid": "只能包含字母、數字和連字號，最多 64 個字元。",
+          "value": "值",
+          "newValue": "{{name}} 的新值",
+          "replace": "覆寫值",
+          "replaceLabel": "覆寫 {{name}} 的值",
+          "remove": "移除",
+          "removeLabel": "移除標頭 {{name}}",
+          "unnamed": "沒有名稱",
+          "add": "新增標頭"
+        },
+        "userAgent": {
+          "label": "User-Agent",
+          "default": "Slouchcat 預設",
+          "own": "自訂 User-Agent",
+          "value": "自訂 User-Agent",
+          "help": "與標頭一樣只能寫入；留空則保留已儲存的值。"
+        },
+        "origins": {
+          "label": "原始站點",
+          "help": "預設情況下，登入資訊和標頭只會傳送到所填網址的原始站點。其他原始站點需逐一新增；https 來源的機密資訊絕不會傳送到 http 原始站點。",
+          "none": "僅限網址本身的原始站點。",
+          "new": "其他原始站點",
+          "newHelp": "通訊協定、主機和連接埠，例如 https://cdn.example.net:443",
+          "add": "新增原始站點",
+          "remove": "移除",
+          "removeLabel": "移除原始站點 {{origin}}",
+          "invalid": "只能填寫通訊協定、主機和連接埠（http 或 https），不含路徑和使用者。"
+        },
+        "takeover": {
+          "newChannels": "立即提供新頻道",
+          "newChannelsHelp": "關閉時：新頻道會以停用狀態加入頻道清單，可用篩選條件「新」查看。",
+          "groups": "套用來源的群組",
+          "numbers": "套用來源的頻道編號",
+          "numbersHelp": "僅適用於新頻道；自訂編號保持不變。",
+          "refresh": "這個來源需手動更新（「立即更新」）。"
+        },
+        "test": {
+          "help": "Slouchcat 會擷取一次這個網址，不會變更任何頻道。",
+          "fix": "點「上一步」回到網址，再試一次。",
+          "asSingle": "新增為單一串流",
+          "first": "請先測試來源。"
+        },
+        "single": {
+          "label": "這個串流屬於哪裡？",
+          "new": "建立新頻道",
+          "add": "新增為現有頻道的備用來源",
+          "name": "頻道名稱",
+          "number": "編號",
+          "search": "搜尋頻道",
+          "channel": "頻道",
+          "pick": "選擇頻道"
+        },
+        "apply": {
+          "action": "儲存來源並套用頻道",
+          "excluded": "未套用的項目"
+        },
+        "panels": {
+          "general": "一般",
+          "address": "網址和存取",
+          "headers": "標頭和 User-Agent",
+          "origins": "原始站點",
+          "takeover": "套用"
+        },
+        "summary": {
+          "access": "已設定使用者名稱和密碼",
+          "noAccess": "不需登入",
+          "headers_other": "已設定 {{count}} 個標頭（{{names}}）",
+          "origins_other": "{{number}} 個其他原始站點",
+          "takeover": "新頻道{{newChannels}} · 群組{{groups}} · 編號{{numbers}}"
+        },
+        "saved": "已儲存「{{name}}」。",
+        "confirmTitle": "要重新建立這個來源的接收嗎？",
+        "confirmBody_other": "目前有 {{count}} 位觀眾正透過這個來源收看。變更後，播放將在 5 秒內結束並重新連線。",
+        "confirmAction": "變更",
+        "remove": "移除來源"
+      },
+      "import": {
+        "title": "匯入",
+        "heading": "匯入「{{name}}」 · {{time}}",
+        "intro": "匯入已變更或將會變更的內容。",
+        "back": "返回來源",
+        "strip": "匯入摘要",
+        "groups": "依類型分類的項目",
+        "group": {
+          "new": "新增",
+          "changed": "已變更",
+          "missing": "已消失",
+          "duplicate": "可能重複",
+          "faulty": "有錯誤的項目",
+          "unchanged": "沒有變更"
+        },
+        "keptAlways": "以下內容一律保留：自訂名稱、自訂標誌、群組、頻道編號、觀眾的收藏和對應關係。",
+        "missingNote": "已消失的頻道不會對觀眾顯示；其資訊仍會保存。",
+        "emptyGroup": "沒有這類項目。",
+        "firstOnly": "前 {{shown}} 個項目，共 {{total}} 個。",
+        "line": "第 {{line}} 行",
+        "take": "套用",
+        "takeLabel": "套用 {{name}}",
+        "channelId": "頻道 #{{id}}",
+        "columns": {
+          "name": "清單中的名稱",
+          "line": "行",
+          "reason": "原因",
+          "changes": "變更內容",
+          "kept": "保留內容",
+          "favorites": "收藏",
+          "duplicateOf": "推測的頻道",
+          "actions": "動作"
+        },
+        "change": {
+          "name_changed": "來源中的名稱已變更",
+          "url_changed": "網址已變更",
+          "logo_changed": "來源的標誌已變更",
+          "group_changed": "群組已變更",
+          "number_changed": "編號已變更",
+          "identity_conflict": "識別碼不明確"
+        },
+        "kept": {
+          "own_name": "保留你的名稱",
+          "own_logo": "保留你的標誌",
+          "own_number": "保留你的編號"
+        },
+        "outcome": {
+          "running": "進行中",
+          "ok": "正常",
+          "unchanged": "沒有變更",
+          "failed": "失敗",
+          "preview": "預覽"
+        },
+        "countsLine": "{{new}} 個新增 · {{changed}} 個已變更 · {{missing}} 個已消失",
+        "failedTitle": "無法讀取清單：{{reason}}",
+        "failedBody_other": "先前的 {{count}} 個頻道保持不變。",
+        "retry": "立即重試",
+        "delete": "刪除頻道…",
+        "deleteLabel": "刪除 {{name}}",
+        "deleteTitle": "要刪除頻道「{{name}}」嗎？",
+        "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
+        "deleted": "已刪除「{{name}}」。"
+      },
+      "channels": {
+        "title": "頻道",
+        "intro": "所有來源的全部頻道。點一下名稱即可開啟並編輯頻道。",
+        "add": "新增頻道",
+        "strip": "頻道數據",
+        "counts": {
+          "active": "已啟用",
+          "activeValue": "{{active}} / {{total}}"
+        },
+        "search": "搜尋頻道",
+        "searchPlaceholder": "名稱、編號或來源中的名稱",
+        "filters": {
+          "status": "狀態",
+          "source": "來源",
+          "category": "分類",
+          "sort": "排序",
+          "all": "全部",
+          "allSources": "所有來源",
+          "allCategories": "所有分類"
+        },
+        "sort": {
+          "number": "編號",
+          "name": "名稱",
+          "status": "狀態"
+        },
+        "activeFilters": "目前的篩選",
+        "resetFilters": "移除所有篩選",
+        "removeFilter": "移除篩選 {{filter}}",
+        "caption": "電視直播的頻道",
+        "count_other": "{{number}} 個頻道",
+        "empty": "還沒有頻道。請先新增來源。",
+        "noMatch": "沒有符合條件的頻道。",
+        "columns": {
+          "number": "編號",
+          "name": "頻道",
+          "place": "國家/地區 · 語言",
+          "category": "分類",
+          "sources": "來源",
+          "status": "狀態",
+          "enabled": "已啟用"
+        },
+        "inSource": "來源：{{name}}",
+        "sourcesValue_other": "{{number}}（目前：{{name}}）",
+        "status": {
+          "available": "可用",
+          "disturbed": "訊號不穩",
+          "missing": "已消失",
+          "no_source": "沒有來源",
+          "inactive": "已停用",
+          "new": "新"
+        },
+        "statusSince": {
+          "disturbed": "自 {{time}} 起訊號不穩",
+          "missing": "自 {{time}} 起已消失"
+        },
+        "enabledLabel": "{{name}} 已啟用",
+        "enabled": "「{{name}}」已重新對觀眾顯示。",
+        "disabled": "「{{name}}」已對所有新的播放隱藏。",
+        "ended_other": "「{{name}}」已隱藏；{{count}} 個播放已結束。",
+        "disableTitle": "要隱藏 {{name}} 嗎？",
+        "disableBody_other": "{{count}} 位觀眾會繼續收看，最長 12 小時。隱藏並不是安全措施。",
+        "disable": "隱藏",
+        "disableAndEnd": "隱藏並立即結束"
+      },
+      "editor": {
+        "close": "關閉頻道",
+        "number": "編號 {{number}}",
+        "enabled": "已啟用",
+        "disabledSince": "自 {{time}} 起隱藏；進行中的播放最晚會在 12 小時後結束。",
+        "panels": {
+          "general": "一般",
+          "logo": "標誌",
+          "groups": "群組",
+          "streams": "來源",
+          "technical": "技術資訊",
+          "availability": "可用性",
+          "usage": "使用情形"
+        },
+        "name": "名稱",
+        "resetName": "恢復為來源中的名稱",
+        "numberLabel": "編號",
+        "country": "國家/地區",
+        "countryHelp": "兩個字母，例如 CH",
+        "language": "語言",
+        "languageHelp": "語言代碼，例如 de",
+        "category": "分類",
+        "noCategory": "無",
+        "logo": "標誌",
+        "logoSource": "來自來源",
+        "logoOwn": "自訂網址",
+        "logoUrl": "自訂網址",
+        "logoUrlField": "標誌網址",
+        "logoUrlHelp": "僅限公開網址；伺服器會擷取圖片。",
+        "logoAfterSave": "自訂網址會在儲存後顯示。",
+        "noGroups": "沒有群組",
+        "groupsHelp": "群組來自來源；自訂群組將於日後提供。",
+        "streamsSummary_other": "{{number}} 個來源，目前：{{name}}",
+        "streamsHelp": "如果第一個來源發生故障，Slouchcat 會在下次開啟頻道時改用下一個來源。",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "尚未檢查",
+          "ok": "正常",
+          "failing": "故障",
+          "drm": "受防拷保護",
+          "encrypted": "已加密",
+          "local_not_allowed": "不允許連線到家用網路中的目標",
+          "unsupported": "不支援"
+        },
+        "testLabel": "測試 {{name}}",
+        "up": "上移",
+        "upLabel": "上移 {{name}}",
+        "down": "下移",
+        "downLabel": "下移 {{name}}",
+        "notMeasured": "尚未測量",
+        "noAudio": "頻道沒有聲音",
+        "noVideo": "頻道沒有畫面",
+        "availabilitySummary_other": "{{state}}，7 天內中斷 {{count}} 次",
+        "openDiagnostics": "開啟診斷",
+        "favorites_other": "{{number}} 個收藏",
+        "save": "儲存",
+        "saved": "已儲存「{{name}}」。",
+        "endNow": "立即結束…",
+        "endNowTitle": "要立即結束 {{name}} 上所有進行中的播放嗎？",
+        "endNowBody_other": "{{count}} 位觀眾會看到「頻道無法使用」。同時這個頻道會被隱藏。",
+        "endNowAction": "立即結束",
+        "delete": "刪除頻道",
+        "deleteTitle": "要刪除頻道「{{name}}」嗎？",
+        "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
+        "deleted": "已刪除「{{name}}」。"
+      },
+      "streams": {
+        "title": "使用中的串流",
+        "intro": "Slouchcat 目前接收的每個頻道，以及來源、觀眾和技術資訊。各裝置的個別播放請在「使用者與裝置 › 串流」中查看。",
+        "strip": "接收數據",
+        "transcodes": "轉換",
+        "incoming": "傳入頻寬",
+        "incomingNote": "來自來源",
+        "filter": "依狀態篩選",
+        "all": "全部",
+        "caption": "執行中的接收端",
+        "empty": "Slouchcat 目前沒有接收任何頻道。",
+        "noneOfState": "目前沒有處於這個狀態的接收端。",
+        "columns": {
+          "channel": "頻道",
+          "source": "目前的來源",
+          "state": "接收",
+          "reason": "原因",
+          "runtime": "已執行",
+          "viewers": "觀眾",
+          "bitrate": "位元率",
+          "actions": "動作"
+        },
+        "mainSource": "{{name}}（主要來源）",
+        "fallbackSource": "備用來源 {{rank}}：{{name}}",
+        "state": {
+          "connecting": "連線中",
+          "running": "執行中",
+          "reconnecting": "等待中",
+          "disturbed": "訊號不穩",
+          "grace": "寬限期"
+        },
+        "attempt": "第 {{n}} 次嘗試，共 {{of}} 次",
+        "reason": {
+          "viewer": "觀眾"
+        },
+        "viewers_other": "{{count}} 位觀眾",
+        "reconnect": "重新連線",
+        "reconnectLabel": "重新連線 {{name}}",
+        "reconnecting": "{{name}} 正在重新連線。",
+        "stop": "結束",
+        "stopLabel": "結束 {{name}} 的接收",
+        "stopTitle": "要結束 {{name}} 的接收嗎？",
+        "stopBody_other": "{{count}} 位觀眾的收看將會中斷。",
+        "stopped": "已結束 {{name}} 的接收。",
+        "site": "來源的網址",
+        "transcoding": "轉換",
+        "direct_other": "{{count}} 個直接播放",
+        "transcoded_other": "{{count}} 個已轉換",
+        "ring": "啟動緩衝",
+        "viewersTitle": "觀眾",
+        "noViewers": "目前沒有人在收看。",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "直接播放",
+          "audio_transcode": "聲音已轉換",
+          "video_transcode": "已轉換"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "無聲：沒有用於轉換的隔離環境"
+        }
+      },
+      "diagnostics": {
+        "title": "監控和診斷",
+        "intro": "無法連線的頻道、有問題的串流、重新連線和記錄。文字中不含登入資訊，網址只顯示主機。",
+        "strip": "監控數據",
+        "now": "目前訊號不穩",
+        "nothingNow": "目前沒有訊號不穩的頻道。",
+        "days7": "最近 7 天",
+        "days7Summary": "{{outages}} 次中斷 · {{reconnects}} 次重新連線",
+        "outagesValue_other": "{{number}} 次中斷",
+        "reconnectsValue_other": "{{number}} 次重新連線",
+        "alert": "提醒",
+        "alertValue_other": "{{count}} 分鐘後",
+        "alertUsedOnly": "僅限使用中的頻道",
+        "columns": {
+          "channel": "頻道",
+          "state": "狀態",
+          "message": "訊息",
+          "actions": "動作"
+        },
+        "kind": {
+          "unreachable": "無法連線",
+          "no_audio": "沒有聲音",
+          "reconnecting": "重新連線"
+        },
+        "since": "自 {{time}} 起",
+        "next": "下次嘗試 {{time}}",
+        "check": "檢查",
+        "edit": "編輯頻道",
+        "sources": "來源",
+        "accessCheck": "檢查存取",
+        "accessCheckUntil": "檢查存取 · 下次嘗試 {{time}}",
+        "patternA": "來源拒絕了新的連線（模式 A） · 預防性接收暫停至 {{time}}",
+        "patternB": "來源中斷了較早的連線（模式 B） · 預防性接收暫停至 {{time}}",
+        "restingRule": "預防性接收的暫停時間：30 分鐘，第二次 6 小時，之後 24 小時。這是執行期間的行為，不是每個來源的設定；重新啟動後會重設。",
+        "heat": "每小時中斷次數",
+        "perChannel": "依頻道",
+        "outages": "中斷",
+        "reconnects": "重新連線",
+        "lastError": "最近的錯誤",
+        "log": {
+          "title": "記錄",
+          "kind": "類型",
+          "allKinds": "全部",
+          "at": "時間",
+          "event": "事件",
+          "empty": "沒有項目。",
+          "more": "載入更多"
+        },
+        "rules": {
+          "title": "監控規則",
+          "summary_other": "{{count}} 分鐘後提醒 · 少量檢查",
+          "reconnect": {
+            "label": "重新連線",
+            "value": "固定間隔 1、2、5、10、20 秒，之後為「訊號不穩」；無法調整"
+          },
+          "stall": {
+            "label": "停滯",
+            "value": "10 秒沒有資料；對於 HLS，若目標時長的 1.5 倍更長，則以此為準"
+          },
+          "start": {
+            "label": "啟動時限",
+            "value": "每次嘗試收到第一個位元組前最長 15 秒；進入「執行中」前 15 到 45 秒"
+          },
+          "notify": {
+            "label": "通知管理員",
+            "value_other": "使用中的頻道訊號不穩超過 {{count}} 分鐘時；每個來源每小時一次"
+          },
+          "checks": {
+            "label": "檢查閒置頻道",
+            "value": "僅限任一個人資料收藏的頻道；一次只檢查一個，絕不檢查正在接收的來源"
+          },
+          "noRoundRobin": "包含 10,000 個頻道的清單不會被逐一輪流檢查。"
+        },
+        "channelTitle": "診斷 {{name}}",
+        "checkNow": "立即檢查",
+        "checkHelp": "依序連線到每個來源一次，並讀取資料直到串流開始執行，最長不超過啟動時限。",
+        "copy": "複製技術資訊",
+        "copied": "已複製技術資訊。",
+        "copyFailed": "複製失敗。"
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "已開始接收",
+          "ingest_ended": "已結束接收",
+          "reconnect": "重新連線",
+          "disturbed": "訊號不穩",
+          "recovered": "已恢復可用",
+          "precaution_resting": "預防性接收已暫停",
+          "single_stream": "單一連線模式",
+          "access_check": "檢查存取",
+          "import_done": "匯入完成",
+          "import_failed": "匯入失敗"
+        }
+      }
+    },
     "editor": {
       "close": "關閉",
       "openAdmin": "在管理中開啟",
@@ -3218,6 +3961,7 @@
         "audiobook": "有聲書",
         "podcast": "Podcast",
         "radio": "廣播",
+        "live": "電視直播",
         "unknown": "數量不明"
       },
       "kinds": {
@@ -3226,7 +3970,8 @@
         "extra": "花絮",
         "audiobook": "有聲書",
         "podcast": "Podcast",
-        "radio": "廣播"
+        "radio": "廣播",
+        "live": "電視直播"
       },
       "partial": {
         "streams": "在要求再次成功之前，清單中會缺少部分播放。",
@@ -3308,7 +4053,8 @@
         "stopBody": "「{{station}}」的播放會在幾秒內於裝置上停止。",
         "stopConfirm": "停止廣播",
         "stopped": "已停止 {{profile}} 的廣播。"
-      }
+      },
+      "live": "直播"
     },
     "podcasts": {
       "title": "Podcast",
@@ -3751,16 +4497,19 @@
       "kind": {
         "library": "媒體庫",
         "radio": "廣播",
+        "livetv": "電視直播",
         "collections": "合集",
         "picks": "推薦"
       },
       "name": {
         "radio": "廣播",
+        "livetv": "電視直播",
         "collections": "合集",
         "picks": "使用者推薦"
       },
       "content": {
         "stations_other": "{{number}} 個電台",
+        "channels_other": "{{number}} 個頻道",
         "collections_other": "{{number}} 個合集",
         "titles_other": "{{number}} 部作品"
       },
@@ -4055,6 +4804,7 @@
       "overview": "總覽",
       "areas": {
         "media": "媒體",
+        "livetv": "電視直播",
         "people": "使用者與裝置",
         "home": "首頁",
         "automation": "自動化",
@@ -4079,6 +4829,7 @@
         "jobsRunning_other": "{{name}}，{{formatted}} 個執行中",
         "jobsFailed_other": "{{name}}，{{formatted}} 個失敗",
         "silent_other": "{{name}}，{{formatted}} 個 Webhook 沒有動靜",
+        "liveDisturbed_other": "{{name}}，{{formatted}} 個頻道訊號不穩",
         "integrations": "{{name}}，已設定 {{configured}} / {{total}} 個",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4143,6 +4894,21 @@
       },
       "audiobookSources": {
         "title": "有聲書來源"
+      },
+      "liveOverview": {
+        "title": "總覽"
+      },
+      "liveSources": {
+        "title": "來源"
+      },
+      "liveChannels": {
+        "title": "頻道"
+      },
+      "liveStreams": {
+        "title": "串流"
+      },
+      "liveDiagnostics": {
+        "title": "診斷"
       },
       "server": {
         "title": "伺服器"
@@ -4431,7 +5197,10 @@
         "tagsFailed_other": "{{count}} 個標籤未設定",
         "tagFailedEntry": "{{entry}}：{{reason}}",
         "toUntagged": "查看缺少的標籤"
-      }
+      },
+      "liveSetup": "新增來源、檢查頻道、為帳戶開通",
+      "liveOpen": "開啟電視直播",
+      "liveMore_other": "電視直播中還有 {{count}} 則提示"
     },
     "integrations": {
       "title": "整合",
@@ -5106,6 +5875,14 @@
         "limitFixed": "限額：{{limit}}。管理員的限額無法在這裡變更。",
         "savedOn": "{{email}} 現在可以請求作品。",
         "savedOff": "{{email}} 已無法再請求作品。"
+      },
+      "live": {
+        "title": "電視直播",
+        "switch": "電視直播",
+        "chip": "電視直播",
+        "help": "這個帳戶可以使用電視直播。主個人資料會為其下的個人資料做決定。",
+        "revoke": "儲存時，這些個人資料進行中的電視直播播放將會結束。",
+        "noAgeCheck": "電視直播沒有年齡檢查。如果主個人資料允許，設有年齡限制的個人資料也能看到所有頻道。"
       }
     },
     "backup": {
@@ -5187,6 +5964,12 @@
         "title": "伺服器正在重新啟動",
         "body": "備份（版本 {{version}}）已通過檢查，將在啟動時匯入。伺服器再次回應後，就會開啟登入畫面。",
         "noSecrets": "這份備份不含憑證：之後請在「整合」中重新輸入金鑰、電子郵件伺服器和 Telegram 機器人。"
+      },
+      "live": {
+        "title": "備份中的電視直播",
+        "summary": "來源和頻道，不含緩衝",
+        "holds": "錄製內容和緩衝不包含在備份中。備份包括來源、頻道、對應關係和排程。",
+        "secrets": "不含機密的備份會清空來源的登入資訊。還原後，你需要重新輸入來源的存取資訊。"
       }
     },
     "restart": {
@@ -5412,7 +6195,8 @@
         "library": "媒體庫",
         "metadata": "中繼資料",
         "delivery": "傳送",
-        "system": "系統"
+        "system": "系統",
+        "livetv": "電視直播"
       },
       "card": {
         "queued": "佇列中",
@@ -5835,6 +6619,16 @@
           "name": "刪除媒體庫",
           "description": "刪除媒體庫及其作品和所有相關資料，但絕不刪除檔案；會先備份資料庫。",
           "trigger": "管理中的「刪除媒體庫…」；如果執行失敗，媒體庫會恢復"
+        },
+        "livetv_sources_refresh": {
+          "name": "更新頻道清單",
+          "description": "重新讀取來源的頻道清單並比對其中的頻道；自訂名稱、標誌、編號和收藏保持不變。",
+          "trigger": "「立即更新」和新增來源時"
+        },
+        "livetv_logo_fetch": {
+          "name": "擷取頻道標誌",
+          "description": "透過伺服器限速擷取頻道標誌並儲存。",
+          "trigger": "匯入中有新的或已變更的標誌時"
         }
       },
       "tabs": {
@@ -5866,6 +6660,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "已暫停更新",
+      "livetvPause": "暫停會停止匯入和檢查，但絕不會停止接收。",
       "filter": {
         "label": "依狀態篩選工作類型",
         "all": "全部",
@@ -8206,6 +9001,352 @@
       "removed": "已從我的片單移除：{{title}}",
       "unwatched": "已移除觀看標記：{{title}}",
       "listed": "已將 {{count}} 部作品加入我的片單"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "電視直播",
+      "count_other": "{{count, number}} 個頻道",
+      "label_other": "{{name}}，{{count, number}} 個頻道"
+    },
+    "tabs": {
+      "label": "電視直播區塊",
+      "start": "首頁",
+      "channels": "頻道",
+      "guide": "節目表",
+      "recordings": "錄製",
+      "reminders": "提醒"
+    },
+    "home": {
+      "title": "電視直播",
+      "now": "現正播出",
+      "soon": "即將播出",
+      "recent": "最近觀看",
+      "favorites": "我的頻道",
+      "genres": "依類型",
+      "all": "全部",
+      "allFavorites": "所有收藏的頻道",
+      "clearRecent": "清除清單",
+      "recentCleared": "「最近觀看」清單已清空。",
+      "recentEmpty": "你最近看過的頻道會顯示在這裡。",
+      "favoritesEmpty": "還沒有收藏的頻道。請點一下頻道清單中的愛心。",
+      "entries": "捷徑",
+      "allChannels": "所有頻道",
+      "allChannelsHint": "尋找、篩選並觀看頻道",
+      "myChannelsHint": "查看並排列你收藏的頻道",
+      "guide": "電視節目表",
+      "noEpg": "目前沒有這些頻道的節目資料。你仍然可以觀看。",
+      "empty": {
+        "title": "還沒有頻道",
+        "body": "伺服器管理員設定好後，頻道就會顯示在這裡。"
+      }
+    },
+    "channels": {
+      "title": "頻道",
+      "count_other": "{{count, number}} 個頻道",
+      "countOf_other": "{{shown, number}} / {{count, number}} 個頻道",
+      "search": "搜尋頻道",
+      "searchPlaceholder": "名稱或編號",
+      "group": "群組",
+      "allChannels": "所有頻道",
+      "myChannels": "我的頻道",
+      "country": "國家/地區",
+      "language": "語言",
+      "category": "分類",
+      "view": {
+        "label": "檢視",
+        "list": "清單",
+        "tiles": "圖磚"
+      },
+      "filters": {
+        "label": "篩選",
+        "active": "目前的篩選",
+        "reset": "移除所有篩選",
+        "remove": "移除篩選 {{label}}",
+        "none": "沒有值",
+        "clear": "清除選取",
+        "done": "完成",
+        "close": "關閉篩選",
+        "show_other": "顯示 {{count, number}} 個頻道",
+        "search": "搜尋：{{q}}",
+        "open_other": "篩選（{{count}}）"
+      },
+      "columns": {
+        "number": "編號",
+        "channel": "頻道",
+        "now": "現在",
+        "next": "接下來"
+      },
+      "list": "電視直播頻道",
+      "watch": "觀看 {{name}}",
+      "watchNumber": "觀看 {{number}} {{name}}",
+      "more": "關於 {{name}} 的更多資訊",
+      "menu": {
+        "watch": "觀看",
+        "addFavorite": "加入「我的頻道」",
+        "removeFavorite": "從「我的頻道」移除"
+      },
+      "favorite": {
+        "add": "將 {{name}} 加入「我的頻道」",
+        "remove": "將 {{name}} 從「我的頻道」移除",
+        "added": "{{name}} 已加入「我的頻道」。",
+        "removed": "{{name}} 已從「我的頻道」移除。",
+        "failed": "操作未成功。請再試一次。",
+        "undo": "復原"
+      },
+      "unavailable": "目前無法使用",
+      "disturbed": "訊號不穩",
+      "noAudio": "無聲音",
+      "noVideo": "僅聲音",
+      "groupHead_other": "{{group}} · {{count, number}} 個頻道",
+      "empty": {
+        "title": "沒有頻道",
+        "body": "伺服器管理員設定好後，頻道就會顯示在這裡。"
+      },
+      "noMatch": {
+        "title": "沒有符合篩選條件的頻道",
+        "action": "移除篩選"
+      },
+      "pageFailed": "清單的一部分無法載入。",
+      "allCountries": "所有國家/地區",
+      "allLanguages": "所有語言"
+    },
+    "category": {
+      "general": "綜合",
+      "news": "新聞",
+      "sports": "體育",
+      "movies_series": "電影和影集",
+      "documentary": "紀錄片",
+      "kids": "兒童",
+      "music": "音樂",
+      "culture": "文化",
+      "regional": "地方",
+      "entertainment": "娛樂",
+      "other": "其他"
+    },
+    "favorites": {
+      "title": "我的頻道",
+      "order": "調整順序",
+      "done": "完成",
+      "orderLabel": "「我的頻道」的順序",
+      "orderHint": "Alt+↑ 和 Alt+↓ 可移動該列。",
+      "moveUp": "上移 {{name}}",
+      "moveDown": "下移 {{name}}",
+      "remove": "移除 {{name}}",
+      "position": "{{name}}，第 {{position}} 個，共 {{count}} 個",
+      "empty": {
+        "title": "還沒有收藏的頻道",
+        "body": "請點一下頻道清單中的愛心。",
+        "action": "前往頻道"
+      },
+      "orderKept": "順序未變更"
+    },
+    "epg": {
+      "none": "沒有節目資料",
+      "noneButPlays": "沒有節目資料 · 頻道仍可播放",
+      "now": "現在",
+      "next": "接下來",
+      "from": "{{time}} 起",
+      "remaining": "還剩 {{minutes}} 分鐘",
+      "past": "這個節目已結束。Slouchcat 不提供錯過節目的回看。"
+    },
+    "guide": {
+      "jumpNow": "現在",
+      "today": "今天",
+      "tomorrow": "明天",
+      "primeTime": "黃金時段",
+      "searchProgram": "搜尋節目表"
+    },
+    "player": {
+      "label": "直播播放器",
+      "toolbar": "控制項",
+      "back": "返回",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "直播",
+      "backToLive": "回到直播",
+      "behind": "落後直播 {{offset}}",
+      "since": "自 {{time}} 起",
+      "notBeforeJoin": "{{time}} 之前無法使用",
+      "nextChannel": "下一個頻道",
+      "previousChannel": "上一個頻道",
+      "nextChannelNamed": "下一個頻道：{{channel}}",
+      "previousChannelNamed": "上一個頻道：{{channel}}",
+      "channelButton": "頻道",
+      "channelList": "頻道清單",
+      "listOf": "清單：{{name}}",
+      "listChoice": "選擇清單",
+      "current": "播放中",
+      "wrapped": "已回到開頭：{{channel}}",
+      "listEmpty": "這個清單中沒有頻道。",
+      "numberEntry": "頻道編號",
+      "noChannelNumber": "沒有編號為 {{number}} 的頻道",
+      "loading": "正在載入 {{channel}}",
+      "slow": "比平常花更多時間……",
+      "reconnecting": "正在重新連線……",
+      "retryIn": "{{seconds}} 秒後重試",
+      "fallback": "已切換到備用來源。",
+      "retuned": "已重新選台",
+      "oldestGone": "最早的一分鐘已被捨棄。將從 {{time}} 繼續。",
+      "pausedTooLong": "播放暫停過久，已重新開始。",
+      "starting": {
+        "connecting": "正在連線到來源",
+        "waiting_picture": "正在等待畫面開始（畫面群組較長）",
+        "waiting_transcode": "轉換即將開始",
+        "first_segment": "正在準備第一部分",
+        "retrying": "正在重試"
+      },
+      "info": "資訊",
+      "noAudio": "這個頻道沒有聲音。",
+      "audio": "音訊",
+      "audioTrack": "音軌 {{number}}",
+      "switchingAudio": "正在切換音軌……",
+      "subtitles": "字幕",
+      "subtitlesBrowser": "字幕將在 Slouchcat 的後續版本中提供。",
+      "subtitlesTeletext": "這個頻道只以圖文電視形式傳送字幕。Slouchcat 暫時還無法顯示。",
+      "subtitlesNone": "這個頻道沒有傳送字幕。",
+      "separateTrack": "這個來源將{{track}}作為獨立軌道提供。Slouchcat 暫時還無法顯示。",
+      "settings": "設定",
+      "quality": "畫質",
+      "qualityOption": {
+        "auto": "自動",
+        "original": "原始畫質",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "這個個人資料最高為 {{quality}}",
+      "transcoded": "已轉換",
+      "qualityTranscoded": "{{quality}}，已轉換",
+      "fullscreen": "全螢幕",
+      "exitFullscreen": "結束全螢幕",
+      "help": "鍵盤快速鍵",
+      "keys": {
+        "title": "直播播放器中的按鍵",
+        "zap": "下一個或上一個頻道，也可用 Page Up 和 Page Down",
+        "number": "此編號的頻道",
+        "list": "頻道清單",
+        "info": "目前和接下來的節目資訊",
+        "volume": "調高或調低音量",
+        "mute": "靜音或取消靜音",
+        "fullscreen": "全螢幕",
+        "audio": "音訊",
+        "quality": "畫質",
+        "help": "這份說明",
+        "back": "關閉選單，否則離開播放器"
+      },
+      "listFiltered": "已篩選的清單",
+      "audioButton": "音訊：{{track}}",
+      "qualityButton": "畫質：{{quality}}",
+      "audioOmitted": "此頻道的聲音需要轉換，但此伺服器上沒有用於轉換的隔離環境。畫面將無聲播放。"
+    },
+    "errors": {
+      "unreachable": "目前無法連線到 {{channel}}。Slouchcat 會持續嘗試。",
+      "rightRevoked": "這個個人資料已不再啟用電視直播。",
+      "noTimeshift": "這個個人資料未啟用暫停和倒轉。",
+      "timeshiftUnavailable": "目前無法倒轉。",
+      "notPlayable": "這個頻道無法在這部裝置上播放。",
+      "transcodeOff": "這個頻道必須經過轉換才能在這部裝置上播放，而這部伺服器目前已關閉轉換。",
+      "gone": "這個頻道已不存在。",
+      "unavailable": "這個頻道已無法使用。",
+      "busy": "伺服器忙碌中。請稍後再試。",
+      "sourceRefused": "這個頻道目前無法再建立連線。請試試其他頻道。",
+      "failed": "發生問題。請再試一次。",
+      "title": "無法播放",
+      "retry": "再試一次",
+      "otherChannel": "其他頻道",
+      "toStart": "前往首頁",
+      "back": "返回"
+    },
+    "notFound": {
+      "title": "找不到",
+      "body": "這裡沒有這個內容，或已不存在。",
+      "action": "前往首頁"
+    },
+    "zap": {
+      "confirm": "你落後直播 {{offset}}。切換頻道會失去這段時間。",
+      "pressAgain": "再按一次即可切換",
+      "switch": "切換",
+      "stay": "留在此處",
+      "dontAsk": "不再詢問"
+    },
+    "rec": {
+      "record": "錄製",
+      "recording": "錄製中",
+      "scheduled": "已排程錄製",
+      "series": "錄製整個系列",
+      "plan": "排程錄製",
+      "edit": "編輯錄製",
+      "padBefore": "提早開始",
+      "padAfter": "延後結束",
+      "keep": "保留",
+      "keepUntilDeleted": "直到你刪除",
+      "keepLast_other": "最近 {{count}} 集",
+      "episodesKnown": "可辨識各集。已錄製的集數會被略過。",
+      "episodesUnknown": "無法辨識各集：重播也會被錄製。",
+      "startNowLive": "從現在開始錄製（直播）",
+      "untilStopped_other": "直到我停止（最長 {{count}} 小時）",
+      "startsNow": "錄製將從現在（{{time}}）開始，而不是從節目開頭開始。",
+      "mine": "我的錄製",
+      "profiles": "我的個人資料的錄製",
+      "upcoming": "即將錄製",
+      "seriesRules": "系列",
+      "recurring": "重複",
+      "state": {
+        "done": "已完成",
+        "incomplete": "不完整",
+        "failed": "失敗",
+        "rejected": "未錄製",
+        "running": "錄製中"
+      },
+      "gaps_other": "{{count}} 處缺漏，共 {{minutes}} 分鐘",
+      "reason": {
+        "unreachable": "無法連線到該頻道。",
+        "quota": "帳戶儲存空間已滿。",
+        "serverDown": "當時伺服器沒有執行。",
+        "storage": "伺服器上沒有可用的儲存空間。",
+        "channelGone": "該頻道當時已不存在。"
+      },
+      "deletesOn": "將於 {{date}} 刪除",
+      "quota": "帳戶儲存空間：已使用 {{used}}，共 {{total}}"
+    },
+    "warn": {
+      "quota": "這個錄製可能無法放入帳戶的儲存空間。",
+      "overlap": "與「{{title}}」時間重疊。兩者都會被錄製。",
+      "channelGone": "{{channel}} 已無法使用。",
+      "timeChanged": "節目時間變更後的新時間：{{from}}–{{to}}。"
+    },
+    "reminder": {
+      "set": "提醒我",
+      "startsIn": "{{title}} 將在 {{minutes}} 分鐘後於 {{channel}} 開始",
+      "switchOn": "立即觀看"
+    },
+    "profile": {
+      "block": "電視直播",
+      "liveTv": "電視直播",
+      "liveTvHelp": "觀看電視並查看節目。",
+      "recordings": "錄製",
+      "recordingsHelp": "錄製節目。錄製內容會占用帳戶的儲存空間。",
+      "timeshift": "時移",
+      "timeshiftHelp": "暫停和倒轉電視直播，最多回到你開始收看的時刻。",
+      "needsLive": "請先開啟電視直播。",
+      "on": "開",
+      "off": "關",
+      "summary": "電視直播：{{state}}",
+      "noAgeCheck": "電視直播會顯示頻道播出的所有內容。Slouchcat 不會檢查頻道或節目的分級。",
+      "capped": "你的帳戶未啟用這項功能。伺服器管理員可以變更。",
+      "confirm": {
+        "title": "要為 {{name}} 開啟電視直播嗎？",
+        "body": "開啟後，{{name}} 將在沒有年齡檢查的情況下看到所有頻道和節目。",
+        "action": "開啟",
+        "cancel": "取消"
+      }
+    },
+    "tv": {
+      "arrangeHint": "按 OK 拿起一列。用 ↑ 和 ↓ 移動，按 OK 放下，按返回取消。",
+      "channelsHint": "OK 觀看・→ 愛心・頻道 +/− 翻一頁・數字鍵：依編號選頻道",
+      "playerHint": "↑ ↓ 切換頻道・← 頻道清單・→ 資訊・OK 操作"
     }
   }
 }

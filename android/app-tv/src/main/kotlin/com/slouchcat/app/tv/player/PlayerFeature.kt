@@ -194,7 +194,7 @@ class Playbacks private constructor(graph: TvGraph) {
 
 /** No screen saver while it plays (TV-BU); while it stands, the TV may dim and sleep. */
 @Composable
-private fun KeepScreenOn(playing: Boolean) {
+internal fun KeepScreenOn(playing: Boolean) {
     val view = LocalView.current
     DisposableEffect(view, playing) {
         view.keepScreenOn = playing
@@ -263,7 +263,7 @@ private val ENCODED = setOf(
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun VideoSurface(engine: Media3Engine, raised: Boolean) {
+internal fun VideoSurface(engine: Media3Engine, raised: Boolean) {
     val c = SlouchcatTheme.colors
     val text = c.tx.toArgb()
     val edge = c.bg.toArgb()

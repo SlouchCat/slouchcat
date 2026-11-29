@@ -1,0 +1,674 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { imageUrl } from '@/api/client';
+import { paths } from '@/app/paths';
+import { intlLocale } from '@/i18n';
+import {
+  FactList,
+  Notice,
+  SelectField,
+  Skeleton,
+  StationLogo,
+  StatusDot,
+  Text,
+  TextLink,
+} from '@/ui';
+import {
+  AriaButton,
+  BandPanel,
+  ConfirmDialog,
+  EditorDialog,
+  Form,
+  RadioGroup,
+  StatusRegion,
+  Switch,
+  TextField,
+  useStatusMessage,
+} from '@/ui/aria';
+import { DisableDialog, useDisableChannel } from './DisableDialog';
+import {
+  STATUS_DOT,
+  audioText,
+  clockText,
+  codeText,
+  kbpsText,
+  liveProblem,
+  siteText,
+  videoText,
+} from './format';
+import {
+  deleteLiveChannel,
+  endLiveChannelNow,
+  liveAdminKeys,
+  liveChannelQuery,
+  setLiveChannelStreams,
+  testLiveChannelStream,
+  updateLiveChannel,
+} from './queries';
+import { CATEGORIES } from './search';
+import { StreamFacts } from './TestResult';
+import type { AdminLiveChannel, AdminLiveStream, LiveCategory, LiveChannelUpdate } from './types';
+import { useNow } from './useNow';
+import styles from './Live.module.css';
+
+/** The editor of a channel (LA-06, `?edit=`), as the radio's station editor. */
+export function ChannelEditor({
+  channelId,
+  onClose,
+  onChanged,
+}: {
+  channelId: number;
+  onClose: () => void;
+  /**
+   * The table reads its rows anew; a message only when the editor closes with it (the dialog's
+   * own status region announces the others, not twice).
+   */
+  onChanged: (message?: string) => Promise<void> | void;
+}) {
+  const { t } = useTranslation();
+  const channel = useQuery(liveChannelQuery(channelId));
+  const data = channel.data;
+  return (
+    <EditorDialog
+      onClose={onClose}
+      title={data?.name ?? t('common.loading')}
+      subtitle={
+        data
+          ? [
+              data.number === undefined
+                ? undefined
+                : t('admin.live.editor.number', { number: data.number }),
+              t(`admin.live.channels.status.${data.status}`),
+            ]
+              .filter(Boolean)
+              .join(t('format.separator'))
+          : undefined
+      }
+      imageUrl={data?.logo.hash ? imageUrl(data.logo) : undefined}
+      imageShape="square"
+      closeLabel={t('admin.live.editor.close')}
+    >
+      {channel.isError ? (
+        <Notice tone="danger" title={liveProblem(t, channel.error)} />
+      ) : data ? (
+        <EditorForm key={`${data.id}`} channel={data} onClose={onClose} onChanged={onChanged} />
+      ) : (
+        <Skeleton shape="block" />
+      )}
+    </EditorDialog>
+  );
+}
+
+interface Draft {
+  name: string;
+  number: string;
+  country: string;
+  language: string;
+  category: LiveCategory | '';
+  logoMode: 'source' | 'url';
+  logoUrl: string;
+  noAudio: boolean;
+  noVideo: boolean;
+  /** The stream ids in their ranking, rank 1 first. */
+  order: number[];
+}
+
+const draftOf = (channel: AdminLiveChannel): Draft => ({
+  name: channel.name,
+  number: channel.number === undefined ? '' : String(channel.number),
+  country: channel.country ?? '',
+  language: channel.language ?? '',
+  category: channel.categories?.[0] ?? '',
+  logoMode: channel.locks.includes('logo') ? 'url' : 'source',
+  logoUrl: '',
+  noAudio: channel.noAudio ?? false,
+  noVideo: channel.noVideo ?? false,
+  order: [...channel.streams].sort((a, b) => a.rank - b.rank).map((stream) => stream.id),
+});
+
+/** What differs from the channel: a set field locks itself against the import (contract). */
+function patchOf(channel: AdminLiveChannel, draft: Draft): LiveChannelUpdate {
+  const patch: LiveChannelUpdate = {};
+  const name = draft.name.trim();
+  if (name !== '' && name !== channel.name) patch.name = name;
+  const number = draft.number === '' ? 0 : Number(draft.number);
+  if (number !== (channel.number ?? 0)) patch.number = number;
+  const country = draft.country.trim().toUpperCase();
+  if (country !== (channel.country ?? '')) patch.country = country;
+  const language = draft.language.trim().toLowerCase();
+  if (language !== (channel.language ?? '')) patch.language = language;
+  const category = channel.categories?.[0] ?? '';
+  if (draft.category !== category) patch.categories = draft.category === '' ? [] : [draft.category];
+  if (draft.logoMode === 'url' && draft.logoUrl.trim() !== '')
+    patch.logo = { mode: 'url', url: draft.logoUrl.trim() };
+  else if (draft.logoMode === 'source' && channel.locks.includes('logo'))
+    patch.logo = { mode: 'source' };
+  if (draft.noAudio !== (channel.noAudio ?? false)) patch.noAudio = draft.noAudio;
+  if (draft.noVideo !== (channel.noVideo ?? false)) patch.noVideo = draft.noVideo;
+  return patch;
+}
+
+const sameOrder = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
+function EditorForm({
+  channel,
+  onClose,
+  onChanged,
+}: {
+  channel: AdminLiveChannel;
+  onClose: () => void;
+  /**
+   * The table reads its rows anew; a message only when the editor closes with it (the dialog's
+   * own status region announces the others, not twice).
+   */
+  onChanged: (message?: string) => Promise<void> | void;
+}) {
+  const { t, i18n } = useTranslation();
+  const now = useNow();
+  const locale = intlLocale(i18n.language);
+  const number = new Intl.NumberFormat(locale);
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useStatusMessage();
+  const [draft, setDraft] = useState(() => draftOf(channel));
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+    setDraft((previous) => ({ ...previous, [key]: value }));
+  const patch = patchOf(channel, draft);
+  const stored = draftOf(channel).order;
+  const orderChanged = !sameOrder(draft.order, stored);
+  const dirty = Object.keys(patch).length > 0 || orderChanged;
+
+  const stored$ = async (next: AdminLiveChannel, text: string) => {
+    queryClient.setQueryData(liveChannelQuery(channel.id).queryKey, next);
+    setDraft(draftOf(next));
+    setMessage(text);
+    await onChanged();
+  };
+  const save = useMutation({
+    mutationFn: async () => {
+      let next = channel;
+      if (Object.keys(patch).length > 0) next = await updateLiveChannel(channel.id, patch);
+      if (orderChanged) next = await setLiveChannelStreams(channel.id, draft.order);
+      return next;
+    },
+    onSuccess: (next) => stored$(next, t('admin.live.editor.saved', { name: next.name })),
+  });
+  const resetName = useMutation({
+    mutationFn: () => updateLiveChannel(channel.id, { resetName: true }),
+    onSuccess: (next) => stored$(next, t('admin.live.editor.saved', { name: next.name })),
+  });
+  const disable = useDisableChannel({
+    onDone: async (text) => {
+      setMessage(text);
+      await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
+      await onChanged();
+    },
+  });
+  const enable = useMutation({
+    mutationFn: () => disable.update(channel.id, true),
+    onSuccess: async (next) => {
+      setMessage(t('admin.live.channels.enabled', { name: next.name }));
+      await onChanged();
+    },
+  });
+  const viewers = channel.running?.viewers ?? 0;
+  const [ending, setEnding] = useState(false);
+  const endNow = useMutation({
+    mutationFn: async () => {
+      if (channel.enabled) await updateLiveChannel(channel.id, { enabled: false });
+      return endLiveChannelNow(channel.id, viewers);
+    },
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
+      setMessage(
+        t('admin.live.channels.ended', { name: channel.name, count: result.viewersEnded }),
+      );
+      await onChanged();
+    },
+  });
+  const [deleting, setDeleting] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => deleteLiveChannel(channel.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
+      await onChanged(t('admin.live.editor.deleted', { name: channel.name }));
+      onClose();
+    },
+  });
+  const error =
+    save.error ?? resetName.error ?? enable.error ?? disable.error ?? endNow.error ?? remove.error;
+
+  const streams = draft.order
+    .map((id) => channel.streams.find((stream) => stream.id === id))
+    .filter((stream): stream is AdminLiveStream => stream !== undefined);
+  const move = (index: number, by: number) => {
+    const order = [...draft.order];
+    const [moved] = order.splice(index, 1);
+    if (moved === undefined) return;
+    order.splice(index + by, 0, moved);
+    set('order', order);
+  };
+  const deletable = channel.status === 'missing' || channel.status === 'no_source';
+  const technical = channel.technical;
+  const general = [
+    channel.name,
+    channel.number === undefined
+      ? undefined
+      : t('admin.live.editor.number', { number: channel.number }),
+    channel.country,
+    channel.language,
+    ...(channel.categories ?? []).map((category) => t(`admin.live.category.${category}`)),
+  ]
+    .filter(Boolean)
+    .join(t('format.separator'));
+
+  return (
+    <div className={styles.stack}>
+      <StatusRegion message={message} />
+      <div className={styles.spread}>
+        <span className={styles.state}>
+          <StatusDot state={STATUS_DOT[channel.status]} />
+          {t(`admin.live.channels.status.${channel.status}`)}
+        </span>
+        <Switch
+          isSelected={channel.enabled}
+          onChange={(on) => (on ? enable.mutate() : disable.ask(channel.id, channel.name))}
+        >
+          {t('admin.live.editor.enabled')}
+        </Switch>
+      </div>
+      {!channel.enabled && channel.disabledAt !== undefined && (
+        <Text tone="secondary">
+          {t('admin.live.editor.disabledSince', {
+            time: clockText(channel.disabledAt, now, locale),
+          })}
+        </Text>
+      )}
+      {error && <Notice tone="danger" title={liveProblem(t, error)} />}
+      <Form
+        className={styles.stack}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty) save.mutate();
+        }}
+      >
+        <BandPanel
+          collapsible
+          icon="tv"
+          title={t('admin.live.editor.panels.general')}
+          meta={general}
+        >
+          <div className={styles.stack}>
+            <div className={styles.fieldRow}>
+              <span className={styles.grow}>
+                <TextField
+                  name="name"
+                  label={t('admin.live.editor.name')}
+                  value={draft.name}
+                  onChange={(value) => set('name', value)}
+                  isRequired
+                />
+              </span>
+              {channel.locks.includes('name') && (
+                <AriaButton
+                  size="sm"
+                  isPending={resetName.isPending}
+                  onPress={() => resetName.mutate()}
+                >
+                  {t('admin.live.editor.resetName')}
+                </AriaButton>
+              )}
+            </div>
+            <div className={styles.fieldRow}>
+              <TextField
+                name="number"
+                label={t('admin.live.editor.numberLabel')}
+                inputMode="numeric"
+                value={draft.number}
+                onChange={(value) => set('number', value.replace(/\D/g, '').slice(0, 4))}
+              />
+              <TextField
+                name="country"
+                label={t('admin.live.editor.country')}
+                description={t('admin.live.editor.countryHelp')}
+                value={draft.country}
+                onChange={(value) => set('country', value.slice(0, 2))}
+              />
+              <TextField
+                name="language"
+                label={t('admin.live.editor.language')}
+                description={t('admin.live.editor.languageHelp')}
+                value={draft.language}
+                onChange={(value) => set('language', value.slice(0, 3))}
+              />
+            </div>
+            <SelectField<LiveCategory | ''>
+              label={t('admin.live.editor.category')}
+              value={draft.category}
+              options={[
+                { value: '', label: t('admin.live.editor.noCategory') },
+                ...CATEGORIES.map((category) => ({
+                  value: category,
+                  label: t(`admin.live.category.${category}`),
+                })),
+              ]}
+              onChange={(value) => set('category', value)}
+            />
+          </div>
+        </BandPanel>
+
+        <BandPanel
+          collapsible
+          icon="image"
+          title={t('admin.live.editor.panels.logo')}
+          meta={t(
+            channel.locks.includes('logo')
+              ? 'admin.live.editor.logoOwn'
+              : 'admin.live.editor.logoSource',
+          )}
+        >
+          <div className={styles.stack}>
+            <span className={styles.nameCell}>
+              <StationLogo
+                name={channel.name}
+                src={channel.logo.hash ? imageUrl(channel.logo) : undefined}
+                size="md"
+              />
+              <Text tone="secondary">{t('admin.live.editor.logoAfterSave')}</Text>
+            </span>
+            <RadioGroup
+              label={t('admin.live.editor.logo')}
+              orientation="vertical"
+              value={draft.logoMode}
+              onChange={(value) => set('logoMode', value === 'url' ? 'url' : 'source')}
+              options={[
+                { value: 'source', label: t('admin.live.editor.logoSource') },
+                { value: 'url', label: t('admin.live.editor.logoUrl') },
+              ]}
+            />
+            {draft.logoMode === 'url' && (
+              <TextField
+                name="logoUrl"
+                type="url"
+                label={t('admin.live.editor.logoUrlField')}
+                description={t('admin.live.editor.logoUrlHelp')}
+                value={draft.logoUrl}
+                onChange={(value) => set('logoUrl', value)}
+                autoComplete="off"
+                spellCheck="false"
+                mono
+              />
+            )}
+          </div>
+        </BandPanel>
+
+        <BandPanel
+          collapsible
+          icon="stack"
+          title={t('admin.live.editor.panels.groups')}
+          meta={
+            channel.groupNames?.join(t('format.listSeparator')) || t('admin.live.editor.noGroups')
+          }
+        >
+          <Text tone="secondary">
+            {channel.groupNames?.length
+              ? channel.groupNames.join(t('format.listSeparator'))
+              : t('admin.live.editor.noGroups')}
+          </Text>
+          <Text tone="secondary" variant="caption">
+            {t('admin.live.editor.groupsHelp')}
+          </Text>
+        </BandPanel>
+
+        <BandPanel
+          collapsible
+          icon="list"
+          title={t('admin.live.editor.panels.streams')}
+          meta={t('admin.live.editor.streamsSummary', {
+            count: channel.streams.length,
+            number: number.format(channel.streams.length),
+            name: streams[0]?.sourceName ?? '–',
+          })}
+        >
+          <div className={styles.stack}>
+            <Text tone="secondary">{t('admin.live.editor.streamsHelp')}</Text>
+            <ol className={styles.rows} aria-label={t('admin.live.editor.panels.streams')}>
+              {streams.map((stream, index) => (
+                <StreamRow
+                  key={stream.id}
+                  stream={stream}
+                  rank={index + 1}
+                  count={streams.length}
+                  onUp={() => move(index, -1)}
+                  onDown={() => move(index, 1)}
+                />
+              ))}
+            </ol>
+          </div>
+        </BandPanel>
+
+        <BandPanel
+          collapsible
+          icon="sliders"
+          title={t('admin.live.editor.panels.technical')}
+          meta={
+            [videoText(t, technical, locale), kbpsText(technical?.bitrateKbps, locale)]
+              .filter(Boolean)
+              .join(t('format.separator')) || t('admin.live.editor.notMeasured')
+          }
+        >
+          <div className={styles.stack}>
+            <FactList
+              facts={[
+                [t('admin.live.tech.video'), videoText(t, technical, locale) ?? '–'],
+                [t('admin.live.tech.audio'), audioText(t, technical) ?? '–'],
+                [
+                  t('admin.live.tech.subtitles'),
+                  technical?.subtitles?.length
+                    ? technical.subtitles.join(t('format.listSeparator'))
+                    : '–',
+                ],
+                [t('admin.live.tech.bitrate'), kbpsText(technical?.bitrateKbps, locale) ?? '–'],
+                [
+                  t('admin.live.tech.segment'),
+                  technical?.segmentSeconds === undefined
+                    ? '–'
+                    : t('admin.live.test.seconds', {
+                        value: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
+                          technical.segmentSeconds,
+                        ),
+                      }),
+                ],
+                ...(channel.playability ?? []).map(
+                  (entry) =>
+                    [
+                      t('admin.live.tech.playability'),
+                      t(`admin.live.tech.playable.${entry}`),
+                    ] as const,
+                ),
+              ]}
+            />
+            <Switch isSelected={draft.noAudio} onChange={(value) => set('noAudio', value)}>
+              {t('admin.live.editor.noAudio')}
+            </Switch>
+            <Switch isSelected={draft.noVideo} onChange={(value) => set('noVideo', value)}>
+              {t('admin.live.editor.noVideo')}
+            </Switch>
+          </div>
+        </BandPanel>
+
+        <BandPanel
+          collapsible
+          icon="activity"
+          title={t('admin.live.editor.panels.availability')}
+          meta={t('admin.live.editor.availabilitySummary', {
+            state: t(`admin.live.channels.status.${channel.status}`),
+            count: channel.availability?.outages7d ?? 0,
+          })}
+        >
+          <div className={styles.stack}>
+            <FactList
+              facts={[
+                [
+                  t('admin.live.diagnostics.outages'),
+                  number.format(channel.availability?.outages7d ?? 0),
+                ],
+                [
+                  t('admin.live.diagnostics.reconnects'),
+                  number.format(channel.availability?.reconnects7d ?? 0),
+                ],
+              ]}
+            />
+            <TextLink href={`${paths.adminLiveDiagnostics}?channel=${channel.id}`}>
+              {t('admin.live.editor.openDiagnostics')}
+            </TextLink>
+          </div>
+        </BandPanel>
+
+        <BandPanel
+          collapsible
+          icon="heart"
+          title={t('admin.live.editor.panels.usage')}
+          meta={t('admin.live.editor.favorites', {
+            count: channel.usage?.favorites ?? 0,
+            number: number.format(channel.usage?.favorites ?? 0),
+          })}
+        >
+          <Text tone="secondary">
+            {t('admin.live.editor.favorites', {
+              count: channel.usage?.favorites ?? 0,
+              number: number.format(channel.usage?.favorites ?? 0),
+            })}
+          </Text>
+        </BandPanel>
+
+        <div className={styles.footer}>
+          <span className={styles.actions}>
+            {viewers > 0 && (
+              <AriaButton variant="dangerQuiet" onPress={() => setEnding(true)}>
+                {t('admin.live.editor.endNow')}
+              </AriaButton>
+            )}
+            {deletable && (
+              <AriaButton variant="dangerQuiet" icon="trash" onPress={() => setDeleting(true)}>
+                {t('admin.live.editor.delete')}
+              </AriaButton>
+            )}
+          </span>
+          <span className={styles.actions}>
+            <AriaButton variant="secondary" onPress={onClose}>
+              {t('common.cancel')}
+            </AriaButton>
+            <AriaButton type="submit" variant="primary" isPending={save.isPending}>
+              {t('admin.live.editor.save')}
+            </AriaButton>
+          </span>
+        </div>
+      </Form>
+      <DisableDialog state={disable} />
+      <ConfirmDialog
+        isOpen={ending}
+        onOpenChange={setEnding}
+        tone="danger"
+        title={t('admin.live.editor.endNowTitle', { name: channel.name })}
+        body={t('admin.live.editor.endNowBody', { count: viewers })}
+        confirmLabel={t('admin.live.editor.endNowAction')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => endNow.mutate()}
+      />
+      <ConfirmDialog
+        isOpen={deleting}
+        onOpenChange={setDeleting}
+        tone="danger"
+        title={t('admin.live.editor.deleteTitle', { name: channel.name })}
+        body={t('admin.live.editor.deleteBody', { count: channel.usage?.favorites ?? 0 })}
+        confirmLabel={t('admin.live.editor.delete')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => remove.mutate()}
+      />
+    </div>
+  );
+}
+
+/**
+ * One stream in the ranking: its source, scheme, host and port (never the path, T-28), state,
+ * «Testen», «Nach oben» and «Nach unten». The ranking is saved with «Speichern».
+ */
+function StreamRow({
+  stream,
+  rank,
+  count,
+  onUp,
+  onDown,
+}: {
+  stream: AdminLiveStream;
+  rank: number;
+  count: number;
+  onUp: () => void;
+  onDown: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const now = useNow();
+  const locale = intlLocale(i18n.language);
+  const test = useMutation({ mutationFn: () => testLiveChannelStream(stream.id) });
+  const name = stream.nameInSource ?? stream.sourceName;
+  return (
+    <li className={styles.row}>
+      <span className={styles.rowHead}>
+        <StatusDot
+          state={
+            stream.state === 'ok' ? 'success' : stream.state === 'unknown' ? 'pending' : 'danger'
+          }
+        />
+        <span className={styles.rowTitle}>
+          {t('admin.live.editor.rank', { rank, name: stream.sourceName })}
+        </span>
+      </span>
+      <span className={styles.detail}>
+        {[
+          stream.nameInSource,
+          siteText(t, stream.site),
+          t(`admin.live.editor.streamState.${stream.state}`),
+          stream.stateSince === undefined ? undefined : clockText(stream.stateSince, now, locale),
+          stream.lastError ? codeText(t, stream.lastError) : undefined,
+        ]
+          .filter(Boolean)
+          .join(t('format.separator'))}
+      </span>
+      <span className={styles.actions}>
+        <AriaButton
+          size="sm"
+          icon="activity"
+          isPending={test.isPending}
+          aria-label={t('admin.live.editor.testLabel', { name })}
+          onPress={() => test.mutate()}
+        >
+          {t('admin.live.sources.test')}
+        </AriaButton>
+        <AriaButton
+          size="sm"
+          variant="ghost"
+          icon="chevronUp"
+          isDisabled={rank === 1}
+          aria-label={t('admin.live.editor.upLabel', { name })}
+          onPress={onUp}
+        >
+          {t('admin.live.editor.up')}
+        </AriaButton>
+        <AriaButton
+          size="sm"
+          variant="ghost"
+          icon="chevronDown"
+          isDisabled={rank === count}
+          aria-label={t('admin.live.editor.downLabel', { name })}
+          onPress={onDown}
+        >
+          {t('admin.live.editor.down')}
+        </AriaButton>
+      </span>
+      {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
+      {test.data && <StreamFacts test={test.data} />}
+    </li>
+  );
+}

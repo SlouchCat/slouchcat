@@ -36,6 +36,8 @@ import {
   setupStepOf,
 } from '@/features/setup/setupState';
 import { loadSpatialNavigation } from '@/ui';
+import { adminLiveRoutes } from './adminLiveRoutes';
+import { liveRoutes, liveWatchRoute } from './live/liveRoutes';
 import { AppLayout } from './AppLayout';
 import { paths } from './paths';
 import { RadioProvider } from './radio/RadioProvider';
@@ -852,6 +854,8 @@ export const routeTree = rootRoute.addChildren([
           podcastsRoute,
           podcastRoute,
           adminRadioRoute,
+          // concept 28: live TV in the administration (its own route file)
+          ...adminLiveRoutes(adminRoute),
           // admin M7
           picksRoute,
           collectionsAdminRoute,
@@ -903,8 +907,11 @@ export const routeTree = rootRoute.addChildren([
         discoverMoviesRoute,
         discoverSeriesRoute,
         discoverSearchRoute,
+        // concept 28: live TV for viewers (its own route file)
+        ...liveRoutes(chromeRoute),
       ]),
       playRoute,
+      liveWatchRoute(activeRoute),
       setupStepRoute,
     ]),
   ]),

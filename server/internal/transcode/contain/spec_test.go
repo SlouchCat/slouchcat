@@ -10,16 +10,21 @@ import (
 )
 
 func TestMinimalEnvKeepsOnlyPathLangTZAndHardware(t *testing.T) {
+	// The hardware variables are the list package transcode keeps for every ffmpeg (finding 9).
 	got := MinimalEnv([]string{
 		"PATH=/home/user/bin:/usr/bin", "LANG=de_CH.UTF-8", "TZ=Europe/Zurich",
 		"LIBVA_DRIVER_NAME=iHD", "LIBVA_DRIVERS_PATH=/usr/lib/dri", "NVIDIA_VISIBLE_DEVICES=all",
+		"CUDA_VISIBLE_DEVICES=0", "MFX_IMPL=hw", "ONEVPL_SEARCH_PATH=/usr/lib/vpl", "DRI_PRIME=1",
+		"MESA_LOADER_DRIVER_OVERRIDE=radeonsi", "RADV_PERFTEST=video_decode", "AMD_DEBUG=x", "VK_ICD_FILENAMES=/x.json",
 		"SLOUCHCAT_CONFIG_DIR=/config", "SLOUCHCAT_TMDB_API_KEY=secret", "http_proxy=http://proxy:3128",
 		"HTTPS_PROXY=http://proxy:3128", "no_proxy=localhost", "HOME=/config", "LD_PRELOAD=/evil.so",
 		"NOEQUALS",
 	})
 	want := []string{
 		"PATH=" + minimalPath, "LANG=C.UTF-8", "TZ=Europe/Zurich", "LIBVA_DRIVER_NAME=iHD",
-		"LIBVA_DRIVERS_PATH=/usr/lib/dri", "NVIDIA_VISIBLE_DEVICES=all",
+		"LIBVA_DRIVERS_PATH=/usr/lib/dri", "NVIDIA_VISIBLE_DEVICES=all", "CUDA_VISIBLE_DEVICES=0",
+		"MFX_IMPL=hw", "ONEVPL_SEARCH_PATH=/usr/lib/vpl", "DRI_PRIME=1", "MESA_LOADER_DRIVER_OVERRIDE=radeonsi",
+		"RADV_PERFTEST=video_decode", "AMD_DEBUG=x", "VK_ICD_FILENAMES=/x.json",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("MinimalEnv = %q, want %q", got, want)
@@ -29,8 +34,7 @@ func TestMinimalEnvKeepsOnlyPathLangTZAndHardware(t *testing.T) {
 func TestLaunchArgumentsRoundTrip(t *testing.T) {
 	in := launch{Spec: Spec{
 		Profile: ProfileForwarder, Args: []string{"-f", "mpegts", "-i", "pipe:0", "--", "-weird,arg"},
-		Inputs: []string{"/cache/a,b.ts"}, OutputDir: "/cache/live/s1", MaxFileSize: 8 << 20,
-		TCPPort: 41234, AddressSpace: 2 << 30, DenyProbe: "/config/secret.key",
+		Inputs: []string{"/cache/a,b.ts"}, TCPPort: 41234, AddressSpace: 2 << 30, DenyProbe: "/config/secret.key",
 	}, Target: "/usr/lib/jellyfin-ffmpeg/ffmpeg", PPID: 1}
 	out, err := parseLaunch(in.encode())
 	if err != nil {
@@ -38,7 +42,7 @@ func TestLaunchArgumentsRoundTrip(t *testing.T) {
 	}
 	in.FFmpeg = in.Target
 	if out.Profile != in.Profile || out.Target != in.Target || out.PPID != in.PPID ||
-		out.OutputDir != in.OutputDir || out.MaxFileSize != in.MaxFileSize || out.TCPPort != in.TCPPort ||
+		out.TCPPort != in.TCPPort ||
 		out.AddressSpace != in.AddressSpace || out.DenyProbe != in.DenyProbe ||
 		!slices.Equal(out.Args, in.Args) || !slices.Equal(out.Inputs, in.Inputs) {
 		t.Fatalf("round trip:\n got %+v\nwant %+v", out, in)
@@ -57,9 +61,7 @@ func TestLaunchRejectsInvalidArguments(t *testing.T) {
 		"relative target":        func(l *launch) { l.Target = "ffmpeg" },
 		"no deny probe":          func(l *launch) { l.DenyProbe = "" },
 		"unclean input":          func(l *launch) { l.Inputs = []string{"/cache/../config/secret.key"} },
-		"output without size":    func(l *launch) { l.OutputDir = "/cache/live" },
-		"size without output":    func(l *launch) { l.MaxFileSize = 1 },
-		"relative output dir":    func(l *launch) { l.OutputDir, l.MaxFileSize = "live", 1 },
+		"relative input":         func(l *launch) { l.Inputs = []string{"cache/a.ts"} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := ok()

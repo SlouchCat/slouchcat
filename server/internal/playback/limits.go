@@ -172,17 +172,33 @@ func (s *Service) admit(ctx context.Context, session model.Session, itemID strin
 	if err := s.endReplaced(ctx, session, itemID); err != nil {
 		return nil, nil, err
 	}
+	if err := s.checkStreams(ctx, session, limits.MaxStreams, accountMax, now); err != nil {
+		return nil, nil, err
+	}
+	s.starts.reserve(session.Profile.ID, session.Account.ID, 1)
+	return watch, &slot{s: s, key: key, profile: session.Profile.ID, account: session.Account.ID}, nil
+}
+
+// checkStreams counts the running streams of the profile (maxStreams) and of the account
+// (accountMax) under the start lock: file playback sessions active in ActiveWindow, the streams
+// reserved by starts without a row yet and the open live sessions (T-26). It returns a
+// *model.StreamLimitError when a limit is reached.
+func (s *Service) checkStreams(ctx context.Context, session model.Session, maxStreams, accountMax int, now time.Time) error {
 	resProfile, resAccount := s.starts.reserved(session.Profile.ID, session.Account.ID)
+	liveProfile, liveAccount := 0, 0
+	if l := s.liveTV(); l != nil {
+		liveProfile, liveAccount = l.ActiveStreams(session.Profile.ID, session.Account.ID)
+	}
 	activeAfter := now.Add(-ActiveWindow).UnixMilli()
-	if limits.MaxStreams > 0 {
+	if maxStreams > 0 {
 		n, err := s.read.CountActivePlaybackSessions(ctx, appq.CountActivePlaybackSessionsParams{
 			ProfileID: session.Profile.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("count active playback sessions: %w", err)
+			return fmt.Errorf("count active playback sessions: %w", err)
 		}
-		if running := int(n) + resProfile; running >= limits.MaxStreams {
-			return nil, nil, &model.StreamLimitError{MaxStreams: limits.MaxStreams, ActiveStreams: running}
+		if running := int(n) + resProfile + liveProfile; running >= maxStreams {
+			return &model.StreamLimitError{MaxStreams: maxStreams, ActiveStreams: running}
 		}
 	}
 	if accountMax > 0 {
@@ -190,14 +206,71 @@ func (s *Service) admit(ctx context.Context, session model.Session, itemID strin
 			AccountID: session.Account.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("count active playback sessions of account: %w", err)
+			return fmt.Errorf("count active playback sessions of account: %w", err)
 		}
-		if running := int(n) + resAccount; running >= accountMax {
-			return nil, nil, &model.StreamLimitError{MaxStreams: accountMax, ActiveStreams: running}
+		if running := int(n) + resAccount + liveAccount; running >= accountMax {
+			return &model.StreamLimitError{MaxStreams: accountMax, ActiveStreams: running}
 		}
 	}
+	return nil
+}
+
+// AdmitLive admits the start of a live session (concept 28, T-26, AK-L-076, -166, -283): live TV
+// counts to the same limits as file playback, under the same start lock. A profile whose watch
+// time of today is used up gets *model.WatchLimitError; a profile or account that runs its
+// maximum of streams, file and live together, *model.StreamLimitError. replace (may be nil) runs
+// under the start lock before the count: it ends the open live session of the same device and
+// profile, so it does not count (RD-10, AK-L-330). commit registers the live session under the
+// start lock and ends the reservation in the same step (register makes ActiveStreams count it);
+// release ends a reservation that was not used. Both are idempotent.
+func (s *Service) AdmitLive(ctx context.Context, session model.Session, replace func()) (commit func(register func()), release func(), err error) {
+	now := s.now()
+	limits := session.Profile.Effective
+	if limits.WatchLimitMinutes > 0 {
+		wt, err := s.watchTime(ctx, session.Profile.ID, limits.WatchLimitMinutes, now)
+		if err != nil {
+			return nil, nil, err
+		}
+		if wt.RemainingMinutes == 0 {
+			return nil, nil, &model.WatchLimitError{LimitMinutes: wt.LimitMinutes, UsedMinutes: wt.UsedMinutes}
+		}
+	}
+	accountMax := session.Account.Limits.MaxStreams
+	if limits.MaxStreams <= 0 && accountMax <= 0 {
+		if replace != nil {
+			replace()
+		}
+		return func(register func()) { register() }, func() {}, nil
+	}
+	key := startKey{id: session.Profile.ID}
+	if accountMax > 0 {
+		key = startKey{account: true, id: session.Account.ID}
+	}
+	unlock, err := s.starts.lock(ctx, key)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer unlock()
+	if replace != nil {
+		replace()
+	}
+	if err := s.checkStreams(ctx, session, limits.MaxStreams, accountMax, now); err != nil {
+		return nil, nil, err
+	}
 	s.starts.reserve(session.Profile.ID, session.Account.ID, 1)
-	return watch, &slot{s: s, key: key, profile: session.Profile.ID, account: session.Account.ID}, nil
+	sl := &slot{s: s, key: key, profile: session.Profile.ID, account: session.Account.ID}
+	var once sync.Once
+	commit = func(register func()) {
+		once.Do(func() {
+			// The insert takes the start lock without the request's context (slot.insert).
+			_ = sl.insert(ctx, func() error {
+				register()
+				return nil
+			})
+		})
+	}
+	release = func() { once.Do(sl.release) }
+	return commit, release, nil
 }
 
 // endReplaced ends the playback sessions a start of the browser session replaces, those of the
@@ -239,11 +312,19 @@ func startOfDay(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
 }
 
-// playedMs sums the played time of a profile in [from, to) from the raw progress events.
+// playedMs sums the played time of a profile in [from, to) from the raw progress events, the
+// listened radio and the watched live TV (T-26: the delivered segments, through LiveTV).
 func (s *Service) playedMs(ctx context.Context, profileID int64, from, to time.Time) (int64, error) {
 	ms, err := s.read.SumPlayedMs(ctx, appq.SumPlayedMsParams{ProfileID: profileID, FromMs: from.UnixMilli(), ToMs: to.UnixMilli()})
 	if err != nil {
 		return 0, fmt.Errorf("sum played time: %w", err)
+	}
+	if l := s.liveTV(); l != nil {
+		live, err := l.PlayedMs(ctx, profileID, from, to)
+		if err != nil {
+			return 0, fmt.Errorf("sum live watch time: %w", err)
+		}
+		ms += live
 	}
 	return ms, nil
 }
@@ -323,10 +404,22 @@ func (s *Service) WatchReport(ctx context.Context, session model.Session, profil
 		return model.WatchReport{}, fmt.Errorf("sum played time: %w", err)
 	}
 	perDay := map[string]int64{}
+	// Calendar days of the server's time zone, also across a DST change.
+	dayOf := func(quarter int64) string {
+		return startOfDay(time.UnixMilli(quarter * quarterHour).In(now.Location())).Format(time.DateOnly)
+	}
 	for _, q := range quarters {
-		// Calendar days of the server's time zone, also across a DST change.
-		day := startOfDay(time.UnixMilli(q.Quarter * quarterHour).In(now.Location())).Format(time.DateOnly)
-		perDay[day] += q.PlayedMs
+		perDay[dayOf(q.Quarter)] += q.PlayedMs
+	}
+	if l := s.liveTV(); l != nil {
+		// Live TV counts its delivered segments, without naming a channel (contract 1.46.0).
+		live, err := l.PlayedByQuarter(ctx, row.ID, first, today.AddDate(0, 0, 1))
+		if err != nil {
+			return model.WatchReport{}, fmt.Errorf("sum live watch time: %w", err)
+		}
+		for q, ms := range live {
+			perDay[dayOf(q)] += ms
+		}
 	}
 	out := model.WatchReport{ProfileID: row.ID, LimitMinutes: auth.ProfileLimits(row).Cap(session.Account.Limits).WatchLimitMinutes,
 		Days: make([]model.WatchDay, 0, days)}

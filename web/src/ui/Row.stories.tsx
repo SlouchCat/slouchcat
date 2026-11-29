@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { ChannelCard } from './ChannelCard';
 import { PosterCard } from './PosterCard';
 import { Row, RowList } from './Row';
 import { accents, titles } from './stories/fixtures';
@@ -73,6 +74,28 @@ export const FixedArrowsAllFit: Story = {
   render: () => (
     <RowList arrows="always" aria-label="Staffeln">
       {cards.slice(0, 3)}
+    </RowList>
+  ),
+};
+
+/**
+ * 16:9 channel tiles (concept 28 LS-01, `variant="landscape"`): one and a half posters wide, a
+ * row at every width. Made-up channels with initials (14 section 0.1).
+ */
+export const Landscape: Story = {
+  render: () => (
+    <RowList variant="landscape" aria-label="Zuletzt gesehen">
+      {[1, 2, 3, 4, 5, 6, 7].map((number) => (
+        <ChannelCard
+          key={number}
+          number={number}
+          name={`Testkanal ${number}`}
+          caption="Keine Programmdaten"
+          actionLabel="Einschalten"
+          href="#"
+          favorite={{ pressed: number < 3, label: `Testkanal ${number}`, onPress: () => undefined }}
+        />
+      ))}
     </RowList>
   ),
 };

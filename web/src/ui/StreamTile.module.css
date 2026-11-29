@@ -75,6 +75,12 @@
   --sc-kind-on: var(--sc-color-accent-amber-on);
 }
 
+/* Live TV (concept 28, LA-21): the one accent no other kind uses. */
+.live {
+  --sc-kind-base: var(--sc-color-accent-lime-base);
+  --sc-kind-on: var(--sc-color-accent-lime-on);
+}
+
 /* The square form (concept 18, 17.3): as high as a backdrop, the cover or logo in the middle on a
    blurred, darkened copy of itself; its own ground, independent of PosterCard. */
 .square {

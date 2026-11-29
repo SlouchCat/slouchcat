@@ -91,9 +91,19 @@ describe('table 10.3', () => {
     expect(isPlaying(radioReducer(paused, { type: 'resume' }))).toBe(true);
   });
 
+  // Concept 28, E-28-65 (a), LS-25, AK-L-217 and AK-L-284: live TV is a third sound and ends the
+  // radio before it tunes; it does not hold it paused for later.
+  it('ends the radio when the live player opens', () => {
+    const stopped = applyEvent(live(), 'liveStarts');
+    expect(stopped.phase).toBe('idle');
+    expect(stopped.station).toBeNull();
+    expect(isPlaying(stopped)).toBe(false);
+  });
+
   it('answers every event of the table', () => {
     expect(priority).toEqual({
       playStarts: 'stop',
+      liveStarts: 'stop',
       offlinePlayerStarts: 'stop',
       trailerOpens: 'pause',
       trailerCloses: 'resume',

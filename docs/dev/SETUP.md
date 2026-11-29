@@ -18,7 +18,9 @@ wird ohne Root unter `~/.local` installiert; die gepinnten Versionen stehen in `
 | Design-Werkzeuge (Grafik, Browser-Prüfung, MCP-Server), Design-Skills | `~/.local/share/slouchcat-design`, `~/.claude/skills` | `scripts/install-design-tools.sh`, `scripts/install-design-skills.sh` (`docs/dev/DESIGN-WERKZEUGE.md`) |
 | Gradle | Wrapper in `android/` | keine Installation nötig |
 
-Go-Upgrade: neues Tarball nach `~/.local/share/go` entpacken, `go.mod` und `.tool-versions` anpassen.
+Go-Upgrade: neues Tarball nach `~/.local/share/go` entpacken, die Zeile `toolchain` in `server/go.mod` und
+`relay/go.mod` (`go mod edit -toolchain=go1.X.Y`; die CI liest sie über `go-version-file`) und `.tool-versions`
+anpassen.
 
 ## Mit sudo (macht Marco im Terminal-Panel)
 
@@ -209,6 +211,15 @@ task web:e2e:durations RUNS="<id> <id> <id>"  # Dauertabelle aus drei grünen PR
   eine Umgebungsvariable schaltet das im normalen Build nie frei (Konzept 16, Plan 3.8). Katalog und
   Teststation liefert `web/e2e/radio-server.mjs` neun Ports unter dem App-Port (Standard 8088) aus
   `testdata/radio/catalog.json`. Das Docker-Image und `bin/slouchcat` tragen das Tag nie.
+- Seit Live-TV Stufe 1a (Konzept 28) trägt `bin/slouchcat-e2e` zusätzlich das Tag `livetest`, und
+  `task server:build:e2e` baut daneben den Quellen-Simulator `server/bin/livesim`. `web/e2e/start-server.mjs`
+  startet ihn drei Ports über dem App-Port (Standard 8100, `LIVE_SIM_BASE` in `web/e2e/env.ts`; fünfzehn
+  darunter wäre der frische Server des nächsten Shards)
+  mit den Strömen aus `task testdata:live` (fehlen sie, nur mit den synthetischen Sendern) und gibt dem
+  Server `SLOUCHCAT_TEST_LIVE_SIM` mit. Nur der Testbau liest die Variable und lässt Live-TV genau diese
+  Adresse und diesen Port auf Loopback erreichen, sonst nichts Lokales. Die Go-Tests gegen den
+  Simulator laufen mit `-tags livetest` (`task server:test:livetest`; in `task server:test` und in der
+  CI-Gruppe «rest» eingebaut).
 - Für die Wünsche (Konzept 25) startet `web/e2e/start-server.mjs` vier weitere Nachbauten im selben Prozess:
   `web/e2e/seerr-server.mjs` (Seerr, elf Ports unter dem App-Port) mit den Antworten, die Seerr 3.5.1 bei der
   Prüfung der echten Instanzen gab (Benutzerpflege, Limit, Anfragen, Titel). Der Testserver bekommt keine

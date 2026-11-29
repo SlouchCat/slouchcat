@@ -725,3 +725,122 @@ type RadioService interface {
 	EndProfile(ctx context.Context, profileID int64, by string) error
 	EndAccount(ctx context.Context, accountID int64) error
 }
+
+// LiveService is live TV for the viewers (concept 28 stage 1a, contract 1.46.0, ADR 0046). Every
+// method that takes the session acts for its active profile and checks first, in this order, the
+// right «Live-TV» of account and profile and then the visibility of the object (RT-12): without
+// the right, for a channel outside live_visible_channels and for a live session of another profile
+// it answers model.ErrNotFound, never a 403. Throttling (*model.LiveTooFastError), the server caps
+// (*model.LiveCapacityError) and states come only after these checks.
+type LiveService interface {
+	// Home returns the rows of the start page (LS-01): the channels watched last and the
+	// favourites, at most 24 each.
+	Home(ctx context.Context, session model.Session) (model.LiveHome, error)
+	// ListChannels and ChannelFacets read the visible channels; *model.ValidationError for a bad
+	// value, *model.LiveTooFastError for a search too often.
+	ListChannels(ctx context.Context, session model.Session, q model.LiveChannelQuery) (model.LiveChannelPage, error)
+	ChannelFacets(ctx context.Context, session model.Session, q model.LiveChannelQuery) (model.LiveChannelFacets, error)
+	Channel(ctx context.Context, session model.Session, channelID int64) (model.LiveChannel, error)
+	// Favorites returns the visible favourites in their order.
+	Favorites(ctx context.Context, session model.Session) ([]model.LiveChannel, error)
+	// SetFavoriteOrder stores the complete order of the visible favourites; another set is a
+	// *model.ValidationError on field channelIds.
+	SetFavoriteOrder(ctx context.Context, session model.Session, channelIDs []int64) error
+	AddFavorite(ctx context.Context, session model.Session, channelID int64) error
+	RemoveFavorite(ctx context.Context, session model.Session, channelID int64) error
+	// Recent returns the visible channels watched last, newest first (at most 20).
+	Recent(ctx context.Context, session model.Session) ([]model.LiveChannel, error)
+	ClearRecent(ctx context.Context, session model.Session) error
+	// ChannelLogo opens the stored logo of a channel (size w96, w256 or w512) as WebP or PNG. A
+	// channel without a stored logo is model.ErrNotFound; an administrator with the primary
+	// profile also gets disabled channels (S-4).
+	ChannelLogo(ctx context.Context, session model.Session, channelID int64, size string, webp bool) (model.StreamSource, error)
+
+	// CreateSession opens a live session on the device of the sign-in and tunes the channel; it
+	// waits up to 3 s for the first segment. Errors: model.ErrNotFound, *model.StreamLimitError,
+	// *model.WatchLimitError, *model.LiveTooFastError, *model.LiveCapacityError,
+	// model.ErrTranscodeBusy, *model.ValidationError (a track the channel has not).
+	CreateSession(ctx context.Context, session model.Session, req model.LiveSessionRequest) (model.LiveSession, error)
+	// Tune tunes another channel in the same live session. Besides the errors of CreateSession:
+	// model.ErrLiveSuperseded (a newer tune overtook this one), model.ErrLiveSessionGone (the own
+	// session ended) and a *model.LiveConflictError.
+	Tune(ctx context.Context, session model.Session, liveSessionID string, channelID int64) (model.LiveSession, error)
+	// Heartbeat keeps the live session alive. model.ErrLiveSessionGone when the own session ended
+	// or the right or the sign-in check (at most 30 s old) fails; *model.WatchLimitError when it
+	// ended at the daily limit.
+	Heartbeat(ctx context.Context, session model.Session, liveSessionID string, hb model.LiveHeartbeatRequest) (model.LiveHeartbeat, error)
+	// SetOutput starts a new output generation (quality, audio track, subtitle track).
+	SetOutput(ctx context.Context, session model.Session, liveSessionID string, out model.LiveOutput) (model.LiveSession, error)
+	// EndSession ends a live session of the profile (idempotent for an ended one).
+	EndSession(ctx context.Context, session model.Session, liveSessionID string) error
+	// EndLogin ends the live sessions of a sign-in at once (logout, profile switch, a device
+	// signed out); without it they end at the next check of the sign-in, at most 30 s later
+	// (AK-L-265). It returns the number ended.
+	EndLogin(loginID int64) int
+
+	// AuthorizePlay checks the live token lt of a playlist or segment request for the session and
+	// tune of the path: HMAC first, then the session in memory; a playlist request also checks the
+	// right and the sign-in at most 30 s old. Every failure is model.ErrNotFound (08 4.2).
+	AuthorizePlay(ctx context.Context, liveSessionID string, tune int, token string, playlist bool) (model.LiveGrant, error)
+	// Master and Media return the HLS playlists of the tune.
+	Master(ctx context.Context, g model.LiveGrant) ([]byte, error)
+	Media(ctx context.Context, g model.LiveGrant) ([]byte, error)
+	// Segment returns one MPEG-TS segment of an output generation (model.ErrNotFound outside the
+	// ring) and a channel that closes when the session ends, so the handler cuts a running write.
+	Segment(ctx context.Context, g model.LiveGrant, gen int, n int64) ([]byte, <-chan struct{}, error)
+}
+
+// LiveAdminService is the administration of live TV (x-visibility admin, concept 28 stage 1a):
+// receivers, diagnosis, sources and imports, channels and settings. No value it returns carries
+// an address, a user, a password or a header value of a source (T-28). Unknown ids are
+// model.ErrNotFound.
+type LiveAdminService interface {
+	Overview(ctx context.Context) (model.LiveOverview, error)
+	Ingests(ctx context.Context, q model.LiveIngestQuery) ([]model.LiveIngest, error)
+	// ReconnectIngest and StopIngest act on the running receiver of a channel (model.ErrNotFound
+	// without one).
+	ReconnectIngest(ctx context.Context, channelID int64) error
+	StopIngest(ctx context.Context, channelID int64) error
+	Diagnostics(ctx context.Context) (model.LiveDiagnostics, error)
+	Events(ctx context.Context, q model.LiveEventQuery) (model.LiveEventPage, error)
+
+	Sources(ctx context.Context) ([]model.LiveSource, error)
+	// TestSource tests a new source (sourceID 0) or an existing one with w overriding its fields;
+	// a list gives a preview run. *model.LiveTooFastError, *model.ValidationError.
+	TestSource(ctx context.Context, sourceID int64, w model.LiveSourceWrite) (model.LiveSourceTest, error)
+	// CreateSource adds a source; *model.ValidationError (an unsupported scheme on field url).
+	CreateSource(ctx context.Context, w model.LiveSourceWrite) (model.LiveSource, error)
+	Source(ctx context.Context, sourceID int64) (model.LiveSource, error)
+	// UpdateSource changes a source. A change of address, credentials, headers or origins needs
+	// confirm, the number of running viewers; otherwise a *model.LiveConflictError
+	// (confirm_running). confirm nil = not given.
+	UpdateSource(ctx context.Context, sourceID int64, w model.LiveSourceWrite, confirm *int) (model.LiveSource, error)
+	// DeleteSource removes a source, its orphaned channels too with deleteOrphans; confirm as
+	// UpdateSource; model.ErrLiveImportRunning during an import.
+	DeleteSource(ctx context.Context, sourceID int64, deleteOrphans bool, confirm *int) error
+	// RefreshSource queues the import job and returns its id; model.ErrLiveImportRunning.
+	RefreshSource(ctx context.Context, sourceID int64) (int64, error)
+	SourceImports(ctx context.Context, sourceID int64) ([]model.LiveImport, error)
+	Import(ctx context.Context, importID int64) (model.LiveImport, error)
+	ImportItems(ctx context.Context, importID int64, q model.LiveImportItemQuery) (model.LiveImportItemPage, error)
+	// Upload stores an uploaded list (kind m3u; the handler limits the body) for 1 hour.
+	Upload(ctx context.Context, kind string, r io.Reader) (model.LiveUpload, error)
+
+	AdminChannels(ctx context.Context, q model.AdminLiveChannelQuery) (model.AdminLiveChannelPage, error)
+	AdminChannel(ctx context.Context, channelID int64) (model.AdminLiveChannel, error)
+	// UpdateChannel changes a channel; a set field locks itself. *model.ValidationError.
+	UpdateChannel(ctx context.Context, channelID int64, u model.LiveChannelUpdate) (model.AdminLiveChannel, error)
+	// EndChannelNow ends the playback on a disabled or missing channel and returns the number of
+	// ended viewers; *model.LiveConflictError (active, changed).
+	EndChannelNow(ctx context.Context, channelID int64, confirm *int) (int, error)
+	// DeleteChannel deletes a channel without source; *model.LiveConflictError (has_source).
+	DeleteChannel(ctx context.Context, channelID int64) error
+	// SetChannelStreams stores the complete ranking of the channel's streams.
+	SetChannelStreams(ctx context.Context, channelID int64, streamIDs []int64) (model.AdminLiveChannel, error)
+	// TestStream checks one stream within 15 s; *model.LiveTooFastError.
+	TestStream(ctx context.Context, streamID int64) (model.LiveStreamTest, error)
+
+	Config(ctx context.Context) (model.LiveConfig, error)
+	// UpdateConfig changes the settings; *model.ValidationError for a value out of range.
+	UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error)
+}

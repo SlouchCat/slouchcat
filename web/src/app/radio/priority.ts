@@ -115,6 +115,11 @@ export const wantsSound = (state: RadioState) => state.phase !== 'idle' && state
 export type RadioEvent =
   /** A film, an episode, an audiobook or a podcast starts (`/play/$itemId`). */
   | 'playStarts'
+  /**
+   * The live player opens (`/live/watch/…`): live TV is a third sound and ends the radio before it
+   * tunes (concept 28, E-28-65 (a), LS-25); leaving it leaves no sound behind.
+   */
+  | 'liveStarts'
   /** The offline player opens (`/offline/play/…`, outside the provider: it unmounts). */
   | 'offlinePlayerStarts'
   | 'trailerOpens'
@@ -135,6 +140,7 @@ export type RadioReaction = 'stop' | 'pause' | 'resume' | 'keep';
 /** Table 10.3: what the radio does on each event. */
 export const priority: Readonly<Record<RadioEvent, RadioReaction>> = {
   playStarts: 'stop',
+  liveStarts: 'stop',
   offlinePlayerStarts: 'stop',
   trailerOpens: 'pause',
   trailerCloses: 'resume',

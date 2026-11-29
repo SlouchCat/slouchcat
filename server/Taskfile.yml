@@ -69,10 +69,38 @@ tasks:
         # package runs once more with the tag in the group "rest" (and in every local run), the
         # simulator's self-tests about 12 s under -race locally. Not the whole suite with the tag:
         # test builds swap files by tag (the simulator dialer), and the release paths stay tested
-        # by the run above.
+        # by the run above. The API runs once more with the tag only for its tests against the
+        # simulator (TestLiveSessionFlowSim and the other ...Sim tests: the server as main wires it).
         case "{{.GROUP}}" in
-          all|rest) ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/... ;;
+          all|rest)
+            ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
+            ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest -run 'Sim$' ./internal/api/ ;;
         esac
+
+  fuzz:live:
+    desc: >-
+      Fuzz the parsers of live TV (concept 28 AK-L-254) for FUZZTIME per target (default 60s): MPEG-TS
+      (aligner, analyzer, sections, PES header, picture), the ring, the segmenter, HLS playlists, M3U lists and
+      Xtream answers. The weekly CI run calls it; a found crash stays in testdata/fuzz of the package
+    vars:
+      FUZZTIME: '{{.FUZZTIME | default "60s"}}'
+    cmds:
+      - |
+        set -eu
+        while read -r pkg target; do
+          go test -run '^$' -fuzz "^${target}\$" -fuzztime "{{.FUZZTIME}}" -fuzzminimizetime 10s "$pkg"
+        done <<'EOF'
+        ./internal/live/mpegts FuzzAligner
+        ./internal/live/mpegts FuzzAnalyzer
+        ./internal/live/mpegts FuzzSection
+        ./internal/live/mpegts FuzzPESHeader
+        ./internal/live/mpegts FuzzPicture
+        ./internal/live/hub FuzzHub
+        ./internal/live/spool FuzzSegmenter
+        ./internal/live/ingest FuzzParsePlaylist
+        ./internal/live/catalog FuzzParseM3U
+        ./internal/live/catalog FuzzReadObjects
+        EOF
 
   test:livetest:
     desc: >-
@@ -80,6 +108,16 @@ tasks:
       the live tests against it) under the race detector; `test` without the tag skips those parts
     cmds:
       - ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
+      - go test -race -count=1 -tags livetest -run 'Sim$' ./internal/api/
+
+  test:livemedia:
+    desc: >-
+      Generate the live TV test streams (`task testdata:live`, ffmpeg) and check them against
+      testdata/live/expected.txt and through the simulator (tags livetest and livemedia); by hand
+      after a change of testdata/live/generate.sh, CI does not make the streams
+    cmds:
+      - task -d .. testdata:live
+      - go test -count=1 -tags livetest,livemedia ./internal/live/livetest/ -run 'TestGenerated'
 
   test:sandbox:
     desc: >-
@@ -105,6 +143,9 @@ tasks:
     cmds:
       # Documents, not packages, so it runs every time (milliseconds; AK-L-272, see lint).
       - scripts/live-exceptions-check.sh
+      # The self-check of the live TV tests (AK-L-309): twelve test kinds, nothing skipped, every
+      # test stream described. Files only, milliseconds.
+      - scripts/live-selfcheck.sh
       # Two steps for the same reason as in `test`: a failing script must not turn into an empty
       # package list.
       - |
@@ -122,10 +163,11 @@ tasks:
       - |
         set -eu
         fork=$(git merge-base "{{.BASE}}" HEAD)
-        changed=$(git diff --name-only "$fork" -- internal/live cmd/livesim; git ls-files --others --exclude-standard -- internal/live cmd/livesim)
+        changed=$(git diff --name-only "$fork" -- internal/live cmd/livesim internal/api cmd/slouchcat; git ls-files --others --exclude-standard -- internal/live cmd/livesim internal/api cmd/slouchcat)
         if [ -n "$changed" ]; then
-          go vet -tags livetest ./internal/live/... ./cmd/livesim/...
+          go vet -tags livetest ./internal/live/... ./cmd/livesim/... ./internal/api/ ./cmd/slouchcat/
           go test -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
+          go test -count=1 -tags livetest -run 'Sim$' ./internal/api/
         fi
 
   freeze:x-clients:
@@ -174,13 +216,16 @@ tasks:
 
   build:e2e:
     desc: >-
-      Build the e2e server binary bin/slouchcat-e2e with the tag radiotest (plan 3.8): the radio
-      reads its catalog URL from SLOUCHCAT_TEST_RADIO_CATALOG_URL and may dial the loopback. Only
-      the Playwright suite runs it; the image and bin/slouchcat never carry the tag
+      Build the e2e server binary bin/slouchcat-e2e with the tags radiotest (plan 3.8: the radio
+      reads its catalog URL from SLOUCHCAT_TEST_RADIO_CATALOG_URL and may dial the loopback) and
+      livetest (concept 28: live TV may reach the source simulator at SLOUCHCAT_TEST_LIVE_SIM, and
+      nothing else local), and the simulator bin/livesim that the suite starts next to it. Only
+      the Playwright suite runs them; the image and bin/slouchcat never carry a test tag
     env:
       CGO_ENABLED: "0"
     cmds:
-      - go build -tags radiotest -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/slouchcat-e2e ./cmd/slouchcat
+      - go build -tags radiotest,livetest -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/slouchcat-e2e ./cmd/slouchcat
+      - go build -tags livetest -trimpath -ldflags "-s -w" -o bin/livesim ./cmd/livesim
 
   dev:
     desc: Run the server in development mode with data under ../.dev
@@ -254,10 +299,13 @@ tasks:
         vars:
           CLI_ARGS: '-devices {{.CLI_ARGS}}'
 
+  # govulncheck in the version of server/go.mod (tool), not @latest: the same check locally and in
+  # CI (security review of stage 1a, S8). It needs network access for the vulnerability database
+  # (vuln.go.dev); the standard library counts in the version of the Go that runs it.
   vuln:
-    desc: Check dependencies for known vulnerabilities (needs network access)
+    desc: Check dependencies and the standard library for known vulnerabilities (needs network access)
     cmds:
-      - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - go tool govulncheck ./...
 
   ci:
     desc: Everything CI runs for the server, in order

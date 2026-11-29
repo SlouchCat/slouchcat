@@ -24,6 +24,7 @@ type Account struct {
 	MaxHeight      sql.NullInt64
 	MaxStreams     sql.NullInt64
 	CanRequest     int64
+	CanLiveTv      int64
 }
 
 type AccountChannel struct {
@@ -329,6 +330,7 @@ type Invitation struct {
 	WishMovieDays  sql.NullInt64
 	WishTvLimit    sql.NullInt64
 	WishTvDays     sql.NullInt64
+	CanLiveTv      int64
 }
 
 type InvitationLibrary struct {
@@ -554,6 +556,226 @@ type LibraryRoot struct {
 	Images    sql.NullString
 }
 
+type LiveChannel struct {
+	ID           int64
+	Name         string
+	NameNorm     string
+	SortKey      string
+	Number       sql.NullInt64
+	Country      sql.NullString
+	Language     sql.NullString
+	Enabled      int64
+	DisabledAt   sql.NullInt64
+	MissingSince sql.NullInt64
+	DeletedAt    sql.NullInt64
+	MergedInto   sql.NullInt64
+	NoAudio      int64
+	NoVideo      int64
+	LogoMode     string
+	LogoUrlEnc   sql.NullString
+	LogoState    string
+	LogoHash     sql.NullString
+	LogoTriedAt  sql.NullInt64
+	BitrateKbps  sql.NullInt64
+	CreatedAt    int64
+	UpdatedAt    int64
+}
+
+type LiveChannelCategory struct {
+	ChannelID int64
+	Category  string
+}
+
+type LiveChannelLock struct {
+	ChannelID int64
+	Field     string
+	LockedAt  int64
+}
+
+type LiveChannelStream struct {
+	ID               int64
+	ChannelID        int64
+	SourceID         int64
+	Rank             int64
+	XtreamStreamID   sql.NullInt64
+	TvgID            sql.NullString
+	UrlFp            sql.NullString
+	NameInSource     string
+	NameKey          string
+	GroupInSource    sql.NullString
+	NumberInSource   sql.NullInt64
+	TvgShiftMinutes  sql.NullInt64
+	UrlEnc           sql.NullString
+	Site             sql.NullString
+	Scheme           string
+	ListUserAgentEnc sql.NullString
+	ListRefererEnc   sql.NullString
+	LogoUrlEnc       sql.NullString
+	State            string
+	StateSince       int64
+	LastError        sql.NullString
+	LastOkAt         sql.NullInt64
+	Format           sql.NullString
+	Params           sql.NullString
+	ParamsAt         sql.NullInt64
+	SeenAt           int64
+	MissingSince     sql.NullInt64
+	CreatedAt        int64
+	UpdatedAt        int64
+}
+
+type LiveConfig struct {
+	ID                int64
+	MaxIngests        int64
+	RingBudgetMb      sql.NullInt64
+	GraceSeconds      int64
+	MaxSessions       int64
+	TranscodeSharePct int64
+	AlertAfterMinutes int64
+	AlertUsedOnly     int64
+	UpdatedAt         int64
+}
+
+type LiveFavorite struct {
+	ProfileID int64
+	ChannelID int64
+	Position  int64
+	CreatedAt int64
+}
+
+type LiveRecentChannel struct {
+	ProfileID int64
+	ChannelID int64
+	WatchedAt int64
+}
+
+type LiveSession struct {
+	ID         string
+	SessionID  sql.NullInt64
+	AccountID  int64
+	ProfileID  int64
+	DeviceID   sql.NullString
+	Kind       string
+	ChannelID  sql.NullInt64
+	TuneSeq    int64
+	StartedAt  int64
+	LastSeenAt int64
+	EndedAt    sql.NullInt64
+	EndedBy    sql.NullString
+}
+
+type LiveSessionTune struct {
+	SessionID string
+	Seq       int64
+	ChannelID int64
+	ShownAt   int64
+	EndedAt   sql.NullInt64
+}
+
+type LiveSource struct {
+	ID            int64
+	Kind          string
+	Name          string
+	Enabled       int64
+	UrlEnc        sql.NullString
+	Site          sql.NullString
+	UsernameEnc   sql.NullString
+	PasswordEnc   sql.NullString
+	UserAgentEnc  sql.NullString
+	FileSha256    sql.NullString
+	Etag          sql.NullString
+	LastModified  sql.NullString
+	ContentSha256 sql.NullString
+	NewEnabled    int64
+	TakeGroups    int64
+	TakeNumbers   int64
+	ImportState   string
+	ImportError   sql.NullString
+	LastImportAt  sql.NullInt64
+	LastSuccessAt sql.NullInt64
+	AccessState   string
+	AccessSince   sql.NullInt64
+	AccessRetryAt sql.NullInt64
+	RulesRev      int64
+	HostMismatch  int64
+	CreatedAt     int64
+	UpdatedAt     int64
+}
+
+type LiveSourceHeader struct {
+	SourceID int64
+	Name     string
+	ValueEnc string
+	Position int64
+}
+
+type LiveSourceImport struct {
+	ID          int64
+	SourceID    sql.NullInt64
+	Trigger     string
+	StartedAt   int64
+	FinishedAt  sql.NullInt64
+	Outcome     string
+	EntriesSeen sql.NullInt64
+	Counters    string
+	Error       sql.NullString
+	ErrorLine   sql.NullInt64
+}
+
+type LiveSourceImportItem struct {
+	ImportID  int64
+	Seq       int64
+	Kind      string
+	ChannelID sql.NullInt64
+	StreamID  sql.NullInt64
+	EntryName sql.NullString
+	Line      sql.NullInt64
+	Detail    sql.NullString
+	Excluded  int64
+}
+
+type LiveSourceOrigin struct {
+	SourceID  int64
+	Origin    string
+	AddedBy   string
+	CreatedAt int64
+}
+
+type LiveStreamEvent struct {
+	ID        int64
+	At        int64
+	ChannelID sql.NullInt64
+	StreamID  sql.NullInt64
+	SourceID  sql.NullInt64
+	Kind      string
+	Code      sql.NullString
+	Detail    sql.NullString
+}
+
+type LiveVisibleChannel struct {
+	ID          int64
+	Name        string
+	NameNorm    string
+	SortKey     string
+	Number      sql.NullInt64
+	Country     sql.NullString
+	Language    sql.NullString
+	NoAudio     int64
+	NoVideo     int64
+	LogoMode    string
+	LogoState   string
+	LogoHash    sql.NullString
+	BitrateKbps sql.NullInt64
+	CreatedAt   int64
+	UpdatedAt   int64
+}
+
+type LiveWatchTime struct {
+	ProfileID int64
+	Quarter   int64
+	PlayedMs  int64
+}
+
 type MediaFile struct {
 	ID              string
 	ItemID          string
@@ -741,6 +963,7 @@ type Profile struct {
 	SubtitleMode      string
 	SubtitleLanguages string
 	CanRequest        int64
+	CanLiveTv         int64
 }
 
 type ProfileLibrary struct {

@@ -2415,6 +2415,780 @@
         "limit": "Kladden har nået maksimum på {{max}} trin. Anvend eller kassér den, før du ændrer mere."
       }
     },
+    "live": {
+      "on": "til",
+      "off": "fra",
+      "secret": {
+        "set": "angivet",
+        "notSet": "ikke angivet"
+      },
+      "responsibility": {
+        "title": "Ansvar for kilder",
+        "summary": "Brugsrettigheder · ingen optælling af forbindelser",
+        "v1": "Du er ansvarlig for, at du må bruge de kilder, du indtaster, og dele dem i din husstand. Slouchcat kontrollerer ingen brugsrettigheder.",
+        "v2": "Slouchcat tæller ikke forbindelser pr. udbyder og kender ingen abonnementer. Du skal selv holde øje med, hvor mange samtidige forbindelser din udbyder tillader. Hver kanal, som nogen ser, optager én forbindelse; flere seere af samme kanal deler den.",
+        "v5": "Slouchcat afspiller ikke kopibeskyttede streams og omgår ingen beskyttelse.",
+        "v6": "Fra Xtream-adgange henter Slouchcat kun Live-tv. Udbyderens film og serier overtages ikke."
+      },
+      "errors": {
+        "importRunning": "En import af denne kilde kører lige nu. Prøv igen, når den er færdig.",
+        "tooFast": "For mange anmodninger på kort tid. Vent et øjeblik, og prøv igen.",
+        "changed": "I mellemtiden kører noget andet via denne kilde eller kanal. Kontrollér tallet, og bekræft igen.",
+        "hasSource": "Kanalen har stadig en kilde. Kun kanaler uden kilde eller forsvundne kanaler kan slettes.",
+        "active": "Kanalen er aktiveret. Slå den fra først.",
+        "conflict": "Det er ikke muligt i den nuværende tilstand."
+      },
+      "code": {
+        "unknown": "Fejl ({{code}})",
+        "not_a_playlist": "Svaret er ikke en kanalliste.",
+        "hls_manifest_not_list": "Dette er ikke et kanalkatalog, men en enkelt stream (HLS-manifest).",
+        "too_large": "Listen er for stor.",
+        "line_too_long": "En linje er længere end 64 KiB.",
+        "too_many_entries": "Listen har for mange poster.",
+        "truncated": "Listen er ufuldstændig (afbrudt).",
+        "list_incomplete": "Listen er påfaldende ufuldstændig.",
+        "unreachable": "Serveren kan ikke nås.",
+        "timeout": "Serveren kan ikke nås (timeout).",
+        "auth_rejected": "Login afvist (forkert brugernavn eller adgangskode).",
+        "local_not_allowed": "Mål på hjemmenetværket er ikke tilladt.",
+        "unsupported_scheme": "Protokollen understøttes ikke.",
+        "redirect_downgrade": "Omdirigering fra https til http afvist.",
+        "too_many_redirects": "For mange omdirigeringer.",
+        "http_status": "Serveren svarede med en fejl.",
+        "invalid_response": "Serverens svar er ugyldigt.",
+        "too_deep": "Listen henviser for dybt til yderligere lister.",
+        "access_missing": "Indtast adgangen igen: de gemte loginoplysninger mangler (for eksempel efter en sikkerhedskopi uden hemmeligheder).",
+        "interrupted": "Importen blev afbrudt.",
+        "file_missing": "Den uploadede fil findes ikke længere. Upload den igen.",
+        "drm": "Kopibeskyttet stream (DRM).",
+        "url_missing": "Adressen mangler.",
+        "bad_url": "Ugyldig adresse.",
+        "name_missing": "Navnet mangler."
+      },
+      "duration": {
+        "days": "{{days}} d. {{hours}} t",
+        "hours": "{{hours}} t {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "category": {
+        "general": "Generelt",
+        "news": "Nyheder",
+        "sports": "Sport",
+        "movies_series": "Film og serier",
+        "documentary": "Dokumentar",
+        "kids": "Børn",
+        "music": "Musik",
+        "culture": "Kultur",
+        "regional": "Regionalt",
+        "entertainment": "Underholdning",
+        "other": "Andet"
+      },
+      "tech": {
+        "video": "Billede",
+        "audio": "Lyd",
+        "subtitles": "Undertekster",
+        "bitrate": "Bitrate",
+        "segment": "Segmentlængde",
+        "frames": "{{number}} billeder/s",
+        "fields": "{{number}} halvbilleder/s",
+        "mono": "mono",
+        "stereo": "stereo",
+        "channels_one": "{{count}} kanal",
+        "channels_other": "{{count}} kanaler",
+        "playability": "Afspilbarhed",
+        "playable": {
+          "transcode_only": "kan kun afspilles med konvertering",
+          "long_gop": "lange billedgrupper: ingen hurtig start"
+        }
+      },
+      "containment": {
+        "label": "FFmpeg-indkapsling",
+        "active": "aktiv",
+        "activeNote": "Konvertering kun inden for indkapslingen",
+        "unavailable": "Indkapsling ikke tilgængelig",
+        "unavailableNote": "Konvertering til Live-tv slået fra",
+        "noticeTitle": "Indkapsling ikke tilgængelig: konvertering til Live-tv slået fra",
+        "noticeBody": "{{reason}} Live-tv afspilles kun i originalen; kanaler, som en enhed kun kan afspille med konvertering, kan ikke afspilles der. Der findes ingen konvertering uden indkapsling.",
+        "reason": {
+          "landlock_missing": "Værtens kerne tilbyder ikke Landlock.",
+          "seccomp_missing": "Værtens kerne tilbyder ikke seccomp.",
+          "other": "Indkapslingen af FFmpeg kan ikke sættes op på dette system."
+        }
+      },
+      "setup": {
+        "title": "Opsæt Live-tv",
+        "body": "Ingen kilde endnu. Sådan kommer Live-tv ind i husstanden:",
+        "done": "færdig",
+        "steps": {
+          "source": "Tilføj en kilde",
+          "channels": "Kontrollér kanalerne",
+          "accounts": "Giv konti adgang"
+        }
+      },
+      "attention": {
+        "title": "Kræver opmærksomhed",
+        "none": "Alt er i orden.",
+        "count_one": "{{count}} bemærkning",
+        "count_other": "{{count}} bemærkninger",
+        "kind": {
+          "channel_disturbed": "{{channel}} har ikke kunnet nås siden {{time}}.",
+          "source_import_failed": "Importen af »{{source}}« mislykkedes: {{reason}} Den tidligere liste forbliver aktiv.",
+          "source_access_check": "Kilden »{{source}}«: kontrollér adgangen. {{reason}}",
+          "source_host_mismatch": "Kilden »{{source}}« nævner værter uden for sine oprindelser; der sendes ingen loginoplysninger dertil.",
+          "other": "Live-tv har meldt noget siden {{time}}."
+        },
+        "link": {
+          "diagnostics": "Åbn diagnose",
+          "source": "Vis kilde",
+          "edit": "Rediger kilde"
+        },
+        "all": "Alle i Live-tv"
+      },
+      "overview": {
+        "title": "Live-tv",
+        "intro": "Status for kilder, kanaler og modtagelse på ét blik.",
+        "manageChannels": "Administrer kanaler",
+        "strip": {
+          "label": "Live-tv i tal",
+          "state": "Status",
+          "channels": "Kanaler",
+          "channelsValue": "{{active}} aktiveret",
+          "channelsNote": "af {{total}} · {{disturbed}} forstyrret",
+          "ingests": "Indgange",
+          "ingestsNote": "Forbindelser til kilder",
+          "ofMax": "{{count}} af {{max}}",
+          "viewers": "Seere",
+          "transcodes_one": "{{number}} konvertering",
+          "transcodes_other": "{{number}} konverteringer"
+        },
+        "state": {
+          "ready": "Klar",
+          "limited": "Begrænset",
+          "limitedNote_one": "{{number}} kanal forstyrret",
+          "limitedNote_other": "{{number}} kanaler forstyrret",
+          "noSource": "Ingen kilde"
+        },
+        "ingests": {
+          "title": "Aktive indgange",
+          "all": "Alle indgange",
+          "failed": "Indgangene mangler, indtil anmodningen lykkes igen."
+        },
+        "resources": {
+          "title": "Ressourcer",
+          "cpu": "CPU",
+          "gpu": "GPU",
+          "ram": "RAM brugt af Slouchcat",
+          "ring": "Startbuffere i hukommelsen",
+          "ringOf": "{{used}} af {{budget}}",
+          "missing": "– (ikke tilgængelig på dette system)"
+        }
+      },
+      "sources": {
+        "title": "Kilder",
+        "intro": "Kanallister og streams, som Slouchcat danner kanalerne ud fra. Administrationen viser kun adresser som skema, vært og port; loginoplysninger aldrig.",
+        "add": "Tilføj kilde",
+        "caption": "Kilder til Live-tv",
+        "empty": "Ingen kilde endnu. Tilføj en kanalliste (M3U), en Xtream-adgang eller en enkelt stream.",
+        "columns": {
+          "name": "Navn",
+          "kind": "Type",
+          "channels": "Kanaler",
+          "import": "Seneste opdatering",
+          "next": "Næste",
+          "actions": "Handlinger"
+        },
+        "kind": {
+          "m3u_url": "M3U-URL",
+          "m3u_file": "M3U-fil",
+          "xtream": "Xtream",
+          "single": "Enkelt stream"
+        },
+        "channelsValue": "{{active}} aktiveret / {{total}}",
+        "byHand": "kun manuelt",
+        "importState": {
+          "never": "aldrig",
+          "running": "kører…",
+          "ok": "i orden",
+          "unchanged": "uændret",
+          "failed": "mislykkedes"
+        },
+        "progress": "kører… {{done}} af {{total}} poster",
+        "singleStream": "Tilstand med én forbindelse",
+        "accessCheck": "Kontrollér adgang",
+        "refresh": "Opdater nu",
+        "refreshLabel": "Opdater {{name}} nu",
+        "refreshing": "»{{name}}« opdateres.",
+        "test": "Test",
+        "testLabel": "Test {{name}}",
+        "testOf": "Test af »{{name}}«",
+        "edit": "Rediger",
+        "remove": "Fjern",
+        "removed": "»{{name}}« er fjernet.",
+        "lastRuns": "Vis seneste importer",
+        "failedTitle": "Importen af »{{name}}« mislykkedes: {{reason}}",
+        "failedBody": "Den tidligere liste forbliver aktiv.",
+        "removeTitle": "Fjern kilden »{{name}}«?",
+        "removeBody_one": "{{count}} kanal kommer fra denne kilde; {{orphans}} af dem har ingen anden kilde.",
+        "removeBody_other": "{{count}} kanaler kommer fra denne kilde; {{orphans}} af dem har ingen anden kilde.",
+        "orphans": {
+          "label_one": "Hvad sker der med kanalen uden anden kilde?",
+          "label_other": "Hvad sker der med de {{count}} kanaler uden anden kilde?",
+          "keep": "Behold dem, uden kilde og skjult",
+          "delete": "Slet dem"
+        },
+        "removeRunning_one": "{{count}} seer bruger denne kilde lige nu. Afspilningen stopper inden for 5 sekunder.",
+        "removeRunning_other": "{{count}} seere bruger denne kilde lige nu. Afspilningerne stopper inden for 5 sekunder.",
+        "removeKept": "Favoritter og tildelinger bevares for de beholdte kanaler.",
+        "viewersChanged_one": "Nu bruger {{count}} seer denne kilde. Kontrollér, og bekræft igen.",
+        "viewersChanged_other": "Nu bruger {{count}} seere denne kilde. Kontrollér, og bekræft igen.",
+        "details": {
+          "site": "Adresse",
+          "file": "uploadet fil",
+          "access": "Loginoplysninger",
+          "newChannels": "Tilbyd nye kanaler med det samme",
+          "groups": "Grupper",
+          "missing": "Forsvundne kanaler",
+          "origins": "Yderligere oprindelser",
+          "hostMismatch": "Listen nævner værter uden for oprindelserne; der sendes ingen loginoplysninger og headere dertil.",
+          "runs": "Seneste importer",
+          "noRuns": "Ingen import endnu."
+        }
+      },
+      "test": {
+        "failed": "Testen mislykkedes",
+        "line": "(linje {{line}})",
+        "manifest": "Tilføj som enkelt stream?",
+        "playlist": "Kanalliste genkendt",
+        "xtream": "Adgang i orden",
+        "stream": "Stream genkendt",
+        "entries": "Poster",
+        "groups": "Grupper",
+        "withLogo": "med logo",
+        "liveChannels": "Live-kanaler",
+        "categories": "Kategorier",
+        "reachable": "Kan nås",
+        "yes": "ja",
+        "response": "Svartid",
+        "firstFrame": "Første billede efter",
+        "seconds": "{{value}} s",
+        "noAudio": "Ingen lyd fundet"
+      },
+      "form": {
+        "newTitle": "Tilføj kilde",
+        "newIntro": "Trin for trin: vælg typen, indtast adgangen, test, kontrollér forhåndsvisningen, indstil, overtag.",
+        "editTitle": "Rediger kilde",
+        "editIntro": "De samme felter som ved tilføjelse. Gemte adresser og loginoplysninger kan overskrives, men aldrig læses.",
+        "back": "Kilder",
+        "stepsLabel": "Trin",
+        "stepOf": "Trin {{position}} af {{count}} · {{title}}",
+        "steps": {
+          "kind": "Type",
+          "address": "Adresse og adgang",
+          "test": "Test",
+          "preview": "Forhåndsvisning",
+          "settings": "Indstillinger",
+          "apply": "Overtag"
+        },
+        "next": "Næste",
+        "previous": "Tilbage",
+        "name": "Navn",
+        "nameHelp": "For eksempel »Kabeludbyder«.",
+        "kind": {
+          "label": "Kildetype",
+          "option": {
+            "m3u_url": "Kanalliste som adresse (M3U/M3U8-URL)",
+            "m3u_file": "Kanalliste som fil (M3U/M3U8)",
+            "xtream": "Xtream Codes-adgang",
+            "single": "Enkelt stream"
+          },
+          "help": {
+            "m3u_url": "Udbyderen giver dig en adresse til en kanalliste.",
+            "m3u_file": "Du har en fil med kanaler.",
+            "xtream": "Udbyderen giver dig en server, et brugernavn og en adgangskode. Kun Live-tv overtages, ingen film og serier.",
+            "single": "Én adresse til én kanal: HTTP(S) med MPEG-TS eller HLS."
+          }
+        },
+        "address": {
+          "url": "Adresse",
+          "urlHelp": "Gemmes kun og vises aldrig igen; bagefter viser administrationen skema, vært og port.",
+          "server": "Server",
+          "serverHelp": "Udbyderens http(s)://host:port; bagefter kun skema, vært og port.",
+          "stored": "Adresse gemt",
+          "replace": "Indtast en ny adresse"
+        },
+        "file": {
+          "label": "Fil",
+          "none": "Ingen fil endnu.",
+          "stored": "Kilden har en uploadet fil.",
+          "uploaded": "{{name}} ({{size}}) uploadet",
+          "pick": "Vælg fil",
+          "replace": "Erstat",
+          "help": ".m3u eller .m3u8, højst 200 MiB.",
+          "tooLarge": "Filen er større end 200 MiB.",
+          "missing": "Vælg en fil først."
+        },
+        "access": {
+          "label": "Brugernavn og adgangskode",
+          "username": "Brugernavn",
+          "password": "Adgangskode",
+          "optional": "Kun til en adresse med login.",
+          "change": "Skift",
+          "remove": "Fjern",
+          "removing": "fjernes, når du gemmer",
+          "keep": "Behold"
+        },
+        "headers": {
+          "label": "Headere",
+          "none": "Ingen headere.",
+          "name": "Headernavn",
+          "nameInvalid": "Kun bogstaver, cifre og bindestreger, højst 64 tegn.",
+          "value": "Værdi",
+          "newValue": "Ny værdi for {{name}}",
+          "replace": "Overskriv værdi",
+          "replaceLabel": "Overskriv værdien af {{name}}",
+          "remove": "Fjern",
+          "removeLabel": "Fjern headeren {{name}}",
+          "unnamed": "uden navn",
+          "add": "Tilføj header"
+        },
+        "userAgent": {
+          "label": "User agent",
+          "default": "Slouchcats egen",
+          "own": "Egen user agent",
+          "value": "Egen user agent",
+          "help": "Kan kun skrives, ligesom en header; tom bevarer en gemt værdi."
+        },
+        "origins": {
+          "label": "Oprindelser",
+          "help": "Som standard sendes loginoplysninger og headere kun til oprindelsen for den indtastede adresse. Yderligere oprindelser tilføjer du én ad gangen; hemmelighederne fra en https-kilde sendes aldrig til en http-oprindelse.",
+          "none": "Kun adressens oprindelse.",
+          "new": "Yderligere oprindelse",
+          "newHelp": "Skema, vært og port, for eksempel https://cdn.example.net:443",
+          "add": "Tilføj oprindelse",
+          "remove": "Fjern",
+          "removeLabel": "Fjern oprindelsen {{origin}}",
+          "invalid": "Kun skema, vært og port (http eller https), uden sti og bruger."
+        },
+        "takeover": {
+          "newChannels": "Tilbyd nye kanaler med det samme",
+          "newChannelsHelp": "Fra: nye kanaler kommer deaktiveret ind i kanallisten, filteret »Ny«.",
+          "groups": "Overtag kildens grupper",
+          "numbers": "Overtag kildens kanalnumre",
+          "numbersHelp": "Gælder kun nye kanaler; egne numre bevares.",
+          "refresh": "Kilden opdateres manuelt (»Opdater nu«)."
+        },
+        "test": {
+          "help": "Slouchcat henter adressen én gang og ændrer ingen kanaler.",
+          "fix": "Gå »Tilbage« til adressen, og prøv igen.",
+          "asSingle": "Tilføj som enkelt stream",
+          "first": "Test kilden først."
+        },
+        "single": {
+          "label": "Hvor hører streamen til?",
+          "new": "Opret en ny kanal",
+          "add": "Tilføj som reservekilde til en eksisterende kanal",
+          "name": "Kanalens navn",
+          "number": "Nummer",
+          "search": "Søg efter kanaler",
+          "channel": "Kanal",
+          "pick": "Vælg en kanal"
+        },
+        "apply": {
+          "action": "Gem kilden, og overtag kanalerne",
+          "excluded": "Poster, der ikke overtages"
+        },
+        "panels": {
+          "general": "Generelt",
+          "address": "Adresse og adgang",
+          "headers": "Headere og user agent",
+          "origins": "Oprindelser",
+          "takeover": "Overtagelse"
+        },
+        "summary": {
+          "access": "bruger og adgangskode angivet",
+          "noAccess": "uden login",
+          "headers_one": "{{count}} header angivet ({{names}})",
+          "headers_other": "{{count}} headere angivet ({{names}})",
+          "origins_one": "{{number}} yderligere oprindelse",
+          "origins_other": "{{number}} yderligere oprindelser",
+          "takeover": "nye kanaler {{newChannels}} · grupper {{groups}} · numre {{numbers}}"
+        },
+        "saved": "»{{name}}« er gemt.",
+        "confirmTitle": "Genopret modtagelsen fra denne kilde?",
+        "confirmBody_one": "{{count}} seer bruger denne kilde lige nu. Med ændringen stopper afspilningen inden for 5 sekunder og opretter forbindelse igen.",
+        "confirmBody_other": "{{count}} seere bruger denne kilde lige nu. Med ændringen stopper afspilningerne inden for 5 sekunder og opretter forbindelse igen.",
+        "confirmAction": "Skift",
+        "remove": "Fjern kilde"
+      },
+      "import": {
+        "title": "Import",
+        "heading": "Import af »{{name}}« · {{time}}",
+        "intro": "Hvad en import har ændret eller ville ændre.",
+        "back": "Tilbage til kilden",
+        "strip": "Oversigt over importen",
+        "groups": "Poster efter type",
+        "group": {
+          "new": "Nye",
+          "changed": "Ændrede",
+          "missing": "Forsvundne",
+          "duplicate": "Mulige dubletter",
+          "faulty": "Fejlbehæftede poster",
+          "unchanged": "Uændrede"
+        },
+        "keptAlways": "Bevares altid: egne navne, egne logoer, grupper, kanalnumre, seernes favoritter og tildelinger.",
+        "missingNote": "Forsvundne kanaler er skjult for seerne; deres oplysninger forbliver gemt.",
+        "emptyGroup": "Ingen poster af denne type.",
+        "firstOnly": "De første {{shown}} af {{total}} poster.",
+        "line": "Linje {{line}}",
+        "take": "Overtag",
+        "takeLabel": "Overtag {{name}}",
+        "channelId": "Kanal #{{id}}",
+        "columns": {
+          "name": "Navn i listen",
+          "line": "Linje",
+          "reason": "Årsag",
+          "changes": "Hvad er ændret",
+          "kept": "Hvad bevares",
+          "favorites": "Favoritter",
+          "duplicateOf": "Formodet kanal",
+          "actions": "Handlinger"
+        },
+        "change": {
+          "name_changed": "Navnet i kilden er ændret",
+          "url_changed": "Adressen er ændret",
+          "logo_changed": "Kildens logo er ændret",
+          "group_changed": "Gruppen er ændret",
+          "number_changed": "Nummeret er ændret",
+          "identity_conflict": "Identitet tvetydig"
+        },
+        "kept": {
+          "own_name": "Dit navn bevares",
+          "own_logo": "Dit logo bevares",
+          "own_number": "Dit nummer bevares"
+        },
+        "outcome": {
+          "running": "kører",
+          "ok": "i orden",
+          "unchanged": "uændret",
+          "failed": "mislykkedes",
+          "preview": "forhåndsvisning"
+        },
+        "countsLine": "{{new}} nye · {{changed}} ændrede · {{missing}} forsvundne",
+        "failedTitle": "Listen kunne ikke læses: {{reason}}",
+        "failedBody_one": "Den hidtidige kanal forbliver uændret.",
+        "failedBody_other": "De hidtidige {{count}} kanaler forbliver uændrede.",
+        "retry": "Prøv igen nu",
+        "delete": "Slet kanal…",
+        "deleteLabel": "Slet {{name}}",
+        "deleteTitle": "Slet kanalen »{{name}}«?",
+        "deleteBody_one": "{{count}} profil har den som favorit; favoritten går tabt.",
+        "deleteBody_other": "{{count}} profiler har den som favorit; favoritterne går tabt.",
+        "deleted": "»{{name}}« er slettet."
+      },
+      "channels": {
+        "title": "Kanaler",
+        "intro": "Alle kanaler fra alle kilder. Klik på navnet for at redigere kanalen.",
+        "add": "Tilføj kanal",
+        "strip": "Kanaler i tal",
+        "counts": {
+          "active": "Aktiveret",
+          "activeValue": "{{active}} af {{total}}"
+        },
+        "search": "Søg efter kanaler",
+        "searchPlaceholder": "Navn, nummer eller navn i kilden",
+        "filters": {
+          "status": "Status",
+          "source": "Kilde",
+          "category": "Kategori",
+          "sort": "Sortér",
+          "all": "Alle",
+          "allSources": "Alle kilder",
+          "allCategories": "Alle kategorier"
+        },
+        "sort": {
+          "number": "Nummer",
+          "name": "Navn",
+          "status": "Status"
+        },
+        "activeFilters": "Aktive filtre",
+        "resetFilters": "Fjern alle filtre",
+        "removeFilter": "Fjern filteret {{filter}}",
+        "caption": "Kanaler i Live-tv",
+        "count_one": "{{number}} kanal",
+        "count_other": "{{number}} kanaler",
+        "empty": "Ingen kanaler endnu. Tilføj en kilde først.",
+        "noMatch": "Ingen kanal passer.",
+        "columns": {
+          "number": "Nr.",
+          "name": "Kanal",
+          "place": "Land · sprog",
+          "category": "Kategori",
+          "sources": "Kilder",
+          "status": "Status",
+          "enabled": "Aktiveret"
+        },
+        "inSource": "Kilde: {{name}}",
+        "sourcesValue_one": "{{number}} (aktiv: {{name}})",
+        "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "status": {
+          "available": "Tilgængelig",
+          "disturbed": "Forstyrret",
+          "missing": "Forsvundet",
+          "no_source": "Uden kilde",
+          "inactive": "Deaktiveret",
+          "new": "Ny"
+        },
+        "statusSince": {
+          "disturbed": "Forstyrret siden {{time}}",
+          "missing": "Forsvundet siden {{time}}"
+        },
+        "enabledLabel": "{{name}} aktiveret",
+        "enabled": "»{{name}}« er synlig for seerne igen.",
+        "disabled": "»{{name}}« er skjult for alt nyt.",
+        "ended_one": "»{{name}}« er skjult; {{count}} afspilning er stoppet.",
+        "ended_other": "»{{name}}« er skjult; {{count}} afspilninger er stoppet.",
+        "disableTitle": "Skjul {{name}}?",
+        "disableBody_one": "{{count}} seer fortsætter, højst 12 timer. At skjule er ikke en sikkerhedsforanstaltning.",
+        "disableBody_other": "{{count}} seere fortsætter, højst 12 timer. At skjule er ikke en sikkerhedsforanstaltning.",
+        "disable": "Skjul",
+        "disableAndEnd": "Skjul, og stop straks"
+      },
+      "editor": {
+        "close": "Luk kanal",
+        "number": "Nr. {{number}}",
+        "enabled": "Aktiveret",
+        "disabledSince": "Skjult siden {{time}}; igangværende afspilninger stopper senest 12 timer senere.",
+        "panels": {
+          "general": "Generelt",
+          "logo": "Logo",
+          "groups": "Grupper",
+          "streams": "Kilder",
+          "technical": "Teknik",
+          "availability": "Tilgængelighed",
+          "usage": "Brug"
+        },
+        "name": "Navn",
+        "resetName": "Tilbage til kildens navn",
+        "numberLabel": "Nummer",
+        "country": "Land",
+        "countryHelp": "To bogstaver, for eksempel DK",
+        "language": "Sprog",
+        "languageHelp": "Sprogkode, for eksempel da",
+        "category": "Kategori",
+        "noCategory": "Ingen",
+        "logo": "Logo",
+        "logoSource": "fra kilden",
+        "logoOwn": "egen adresse",
+        "logoUrl": "Egen adresse",
+        "logoUrlField": "Logoets adresse",
+        "logoUrlHelp": "Kun offentlige adresser; serveren henter billedet.",
+        "logoAfterSave": "En egen adresse vises, når du har gemt.",
+        "noGroups": "Ingen grupper",
+        "groupsHelp": "Grupperne kommer fra kilderne; egne grupper følger senere.",
+        "streamsSummary_one": "{{number}} kilde, aktiv: {{name}}",
+        "streamsSummary_other": "{{number}} kilder, aktiv: {{name}}",
+        "streamsHelp": "Hvis den første kilde svigter, bruger Slouchcat den næste, næste gang der tændes for kanalen.",
+        "rank": "{{rank}}. {{name}}",
+        "streamState": {
+          "unknown": "ikke kontrolleret endnu",
+          "ok": "i orden",
+          "failing": "svigter",
+          "drm": "kopibeskyttet",
+          "encrypted": "krypteret",
+          "local_not_allowed": "mål på hjemmenetværket er ikke tilladt",
+          "unsupported": "understøttes ikke"
+        },
+        "testLabel": "Test {{name}}",
+        "up": "Flyt op",
+        "upLabel": "Flyt {{name}} op",
+        "down": "Flyt ned",
+        "downLabel": "Flyt {{name}} ned",
+        "notMeasured": "ikke målt endnu",
+        "noAudio": "Kanalen har ingen lyd",
+        "noVideo": "Kanalen har intet billede",
+        "availabilitySummary_one": "{{state}}, {{count}} udfald på 7 dage",
+        "availabilitySummary_other": "{{state}}, {{count}} udfald på 7 dage",
+        "openDiagnostics": "Åbn diagnose",
+        "favorites_one": "{{number}} favorit",
+        "favorites_other": "{{number}} favoritter",
+        "save": "Gem",
+        "saved": "»{{name}}« er gemt.",
+        "endNow": "Stop straks…",
+        "endNowTitle": "Stop alt, der kører på {{name}}, straks?",
+        "endNowBody_one": "{{count}} seer ser »Kanalen er ikke tilgængelig«. Kanalen bliver samtidig skjult.",
+        "endNowBody_other": "{{count}} seere ser »Kanalen er ikke tilgængelig«. Kanalen bliver samtidig skjult.",
+        "endNowAction": "Stop straks",
+        "delete": "Slet kanal",
+        "deleteTitle": "Slet kanalen »{{name}}«?",
+        "deleteBody_one": "{{count}} profil har den som favorit; favoritten går tabt.",
+        "deleteBody_other": "{{count}} profiler har den som favorit; favoritterne går tabt.",
+        "deleted": "»{{name}}« er slettet."
+      },
+      "streams": {
+        "title": "Aktive streams",
+        "intro": "Alle kanaler, som Slouchcat modtager lige nu, med kilde, seere og teknik. Enkelte afspilninger pr. enhed finder du under Brugere & enheder › Streams.",
+        "strip": "Modtagelse i tal",
+        "transcodes": "Konverteringer",
+        "incoming": "Båndbredde ind",
+        "incomingNote": "fra kilderne",
+        "filter": "Filtrer efter status",
+        "all": "Alle",
+        "caption": "Igangværende indgange",
+        "empty": "Slouchcat modtager ingen kanal lige nu.",
+        "noneOfState": "Ingen indgang med denne status lige nu.",
+        "columns": {
+          "channel": "Kanal",
+          "source": "Aktiv kilde",
+          "state": "Modtagelse",
+          "reason": "Årsag",
+          "runtime": "Kørt i",
+          "viewers": "Seere",
+          "bitrate": "Bitrate",
+          "actions": "Handlinger"
+        },
+        "mainSource": "{{name}} (hovedkilde)",
+        "fallbackSource": "Reservekilde {{rank}}: {{name}}",
+        "state": {
+          "connecting": "Forbinder",
+          "running": "Kører",
+          "reconnecting": "Venter",
+          "disturbed": "Forstyrret",
+          "grace": "Henstand"
+        },
+        "attempt": "Forsøg {{n}} af {{of}}",
+        "reason": {
+          "viewer": "Seer"
+        },
+        "viewers_one": "{{count}} seer",
+        "viewers_other": "{{count}} seere",
+        "reconnect": "Forbind igen",
+        "reconnectLabel": "Forbind {{name}} igen",
+        "reconnecting": "{{name}} forbinder igen.",
+        "stop": "Stop",
+        "stopLabel": "Stop modtagelsen af {{name}}",
+        "stopTitle": "Stop modtagelsen af {{name}}?",
+        "stopBody_one": "{{count}} seer bliver afbrudt.",
+        "stopBody_other": "{{count}} seere bliver afbrudt.",
+        "stopped": "Modtagelsen af {{name}} er stoppet.",
+        "site": "Kildens adresse",
+        "transcoding": "Konvertering",
+        "direct_one": "{{count}} direkte",
+        "direct_other": "{{count}} direkte",
+        "transcoded_one": "{{count}} konverteret",
+        "transcoded_other": "{{count}} konverteret",
+        "ring": "Startbuffer",
+        "viewersTitle": "Seere",
+        "noViewers": "Ingen ser med lige nu.",
+        "viewer": "{{profile}} · {{account}}",
+        "mode": {
+          "original": "direkte",
+          "audio_transcode": "lyd konverteret",
+          "video_transcode": "konverteret"
+        },
+        "audioOmitted": {
+          "containment_unavailable": "uden lyd: ingen indkapsling til konverteringen"
+        }
+      },
+      "diagnostics": {
+        "title": "Overvågning og diagnose",
+        "intro": "Kanaler, der ikke kan nås, fejlbehæftede streams, genforbindelser og loggen. Tekster uden loginoplysninger, adresser kun som vært.",
+        "strip": "Overvågning i tal",
+        "now": "Forstyrret nu",
+        "nothingNow": "Ingen kanal er forstyrret lige nu.",
+        "days7": "Seneste 7 dage",
+        "days7Summary": "{{outages}} udfald · {{reconnects}} genforbindelser",
+        "outagesValue_one": "{{number}} udfald",
+        "outagesValue_other": "{{number}} udfald",
+        "reconnectsValue_one": "{{number}} genforbindelse",
+        "reconnectsValue_other": "{{number}} genforbindelser",
+        "alert": "Melding",
+        "alertValue_one": "efter {{count}} minut",
+        "alertValue_other": "efter {{count}} minutter",
+        "alertUsedOnly": "kun for kanaler i brug",
+        "columns": {
+          "channel": "Kanal",
+          "state": "Status",
+          "message": "Melding",
+          "actions": "Handlinger"
+        },
+        "kind": {
+          "unreachable": "Kan ikke nås",
+          "no_audio": "Ingen lyd",
+          "reconnecting": "Genforbinder"
+        },
+        "since": "siden {{time}}",
+        "next": "næste forsøg {{time}}",
+        "check": "Tjek",
+        "edit": "Rediger kanal",
+        "sources": "Kilder",
+        "accessCheck": "Kontrollér adgang",
+        "accessCheckUntil": "Kontrollér adgang · næste forsøg {{time}}",
+        "patternA": "Kilden afviser en yderligere forbindelse (mønster A) · forebyggende modtagelse er sat i bero indtil {{time}}",
+        "patternB": "Kilden afbrød den ældre forbindelse (mønster B) · forebyggende modtagelse er sat i bero indtil {{time}}",
+        "restingRule": "Pauser for forebyggende modtagelse: 30 minutter, anden gang 6 timer, derefter 24 timer. Det er adfærd under kørsel, ikke en indstilling pr. kilde; en genstart glemmer det.",
+        "heat": "Udfald pr. time",
+        "perChannel": "Pr. kanal",
+        "outages": "Udfald",
+        "reconnects": "Genforbindelser",
+        "lastError": "Seneste fejl",
+        "log": {
+          "title": "Log",
+          "kind": "Type",
+          "allKinds": "Alle",
+          "at": "Tid",
+          "event": "Hændelse",
+          "empty": "Ingen poster.",
+          "more": "Indlæs flere"
+        },
+        "rules": {
+          "title": "Regler for overvågning",
+          "summary_one": "Melding efter {{count}} min · få kontroller",
+          "summary_other": "Melding efter {{count}} min · få kontroller",
+          "reconnect": {
+            "label": "Genforbindelse",
+            "value": "fast trappe på 1, 2, 5, 10, 20 sekunder, derefter »forstyrret«; kan ikke justeres"
+          },
+          "stall": {
+            "label": "Stilstand",
+            "value": "10 sekunder uden data; ved HLS halvanden gang måltiden, hvis det er mere"
+          },
+          "start": {
+            "label": "Startfrister",
+            "value": "indtil den første byte 15 s pr. forsøg; indtil »kører« 15 til 45 s"
+          },
+          "notify": {
+            "label": "Giv administratoren besked",
+            "value_one": "når en kanal i brug er forstyrret i mere end {{count}} minut; én gang pr. kilde og time",
+            "value_other": "når en kanal i brug er forstyrret i mere end {{count}} minutter; én gang pr. kilde og time"
+          },
+          "checks": {
+            "label": "Kontrol af hvilende kanaler",
+            "value": "kun favoritkanaler for en hvilken som helst profil; én kontrol ad gangen, aldrig på en kilde, der modtages fra lige nu"
+          },
+          "noRoundRobin": "En liste med 10.000 kanaler kontrolleres ikke på skift."
+        },
+        "channelTitle": "Diagnose af {{name}}",
+        "checkNow": "Kontrollér nu",
+        "checkHelp": "Forbinder én gang til hver kilde efter tur og læser, indtil streamen kører, højst indtil startfristerne.",
+        "copy": "Kopiér tekniske oplysninger",
+        "copied": "Tekniske oplysninger er kopieret.",
+        "copyFailed": "Kopieringen mislykkedes."
+      },
+      "events": {
+        "kind": {
+          "ingest_started": "modtagelse startet",
+          "ingest_ended": "modtagelse stoppet",
+          "reconnect": "genforbindelse",
+          "disturbed": "forstyrret",
+          "recovered": "tilgængelig igen",
+          "precaution_resting": "forebyggende modtagelse sat i bero",
+          "single_stream": "tilstand med én forbindelse",
+          "access_check": "kontrollér adgang",
+          "import_done": "import færdig",
+          "import_failed": "import mislykkedes"
+        }
+      }
+    },
     "editor": {
       "close": "Luk",
       "openAdmin": "Åbn i administrationen",
@@ -3352,6 +4126,7 @@
         "audiobook": "Lydbøger",
         "podcast": "Podcasts",
         "radio": "Radio",
+        "live": "Live-tv",
         "unknown": "Antal ukendt"
       },
       "kinds": {
@@ -3360,7 +4135,8 @@
         "extra": "Ekstramateriale",
         "audiobook": "Lydbog",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "live": "Live-tv"
       },
       "partial": {
         "streams": "Afspilninger mangler i listen, indtil forespørgslen lykkes igen.",
@@ -3444,7 +4220,8 @@
         "stopBody": "Afspilningen af »{{station}}« stopper på enheden i løbet af få sekunder.",
         "stopConfirm": "Stop radioen",
         "stopped": "Radio for {{profile}} er stoppet."
-      }
+      },
+      "live": "Live"
     },
     "podcasts": {
       "title": "Podcasts",
@@ -3900,17 +4677,21 @@
       "kind": {
         "library": "Bibliotek",
         "radio": "Radio",
+        "livetv": "Live-tv",
         "collections": "Samlinger",
         "picks": "Anbefalinger"
       },
       "name": {
         "radio": "Radio",
+        "livetv": "Live-tv",
         "collections": "Samlinger",
         "picks": "Brugeranbefalinger"
       },
       "content": {
         "stations_one": "{{number}} station",
         "stations_other": "{{number}} stationer",
+        "channels_one": "{{number}} kanal",
+        "channels_other": "{{number}} kanaler",
         "collections_one": "{{number}} samling",
         "collections_other": "{{number}} samlinger",
         "titles_one": "{{number}} titel",
@@ -4215,6 +4996,7 @@
       "overview": "Overblik",
       "areas": {
         "media": "Medier",
+        "livetv": "Live-tv",
         "people": "Brugere & enheder",
         "home": "Startside",
         "automation": "Automatisering",
@@ -4246,6 +5028,8 @@
         "jobsFailed_other": "{{name}}, {{formatted}} mislykkedes",
         "silent_one": "{{name}}, {{formatted}} webhook tavs",
         "silent_other": "{{name}}, {{formatted}} webhooks tavse",
+        "liveDisturbed_one": "{{name}}, {{formatted}} kanal forstyrret",
+        "liveDisturbed_other": "{{name}}, {{formatted}} kanaler forstyrret",
         "integrations": "{{name}}, {{configured}} af {{total}} sat op",
         "ofTotal": "{{count}} / {{total}}"
       }
@@ -4310,6 +5094,21 @@
       },
       "audiobookSources": {
         "title": "Kilder til lydbøger"
+      },
+      "liveOverview": {
+        "title": "Overblik"
+      },
+      "liveSources": {
+        "title": "Kilder"
+      },
+      "liveChannels": {
+        "title": "Kanaler"
+      },
+      "liveStreams": {
+        "title": "Streams"
+      },
+      "liveDiagnostics": {
+        "title": "Diagnose"
       },
       "server": {
         "title": "Server"
@@ -4614,7 +5413,11 @@
         "tagsFailed_other": "{{count}} tags er ikke sat",
         "tagFailedEntry": "{{entry}}: {{reason}}",
         "toUntagged": "Se manglende tags"
-      }
+      },
+      "liveSetup": "Tilføj en kilde, kontrollér kanalerne, giv konti adgang",
+      "liveOpen": "Åbn Live-tv",
+      "liveMore_one": "{{count}} bemærkning mere i Live-tv",
+      "liveMore_other": "{{count}} bemærkninger mere i Live-tv"
     },
     "integrations": {
       "title": "Integrationer",
@@ -5305,6 +6108,14 @@
         "limitFixed": "Grænse: {{limit}}. For administratorer kan den ikke ændres her.",
         "savedOn": "{{email}} må nu anmode om titler.",
         "savedOff": "{{email}} må ikke længere anmode om titler."
+      },
+      "live": {
+        "title": "Live-tv",
+        "switch": "Live-tv",
+        "chip": "Live-tv",
+        "help": "Kontoen må bruge Live-tv. Hovedprofilen bestemmer for sine profiler.",
+        "revoke": "Igangværende Live-tv-afspilninger for profilerne stopper, når du gemmer.",
+        "noAgeCheck": "Live-tv har ingen alderskontrol. Profiler med aldersgrænse ser alle kanaler, når hovedprofilen tillader det."
       }
     },
     "backup": {
@@ -5387,6 +6198,12 @@
         "title": "Serveren genstarter",
         "body": "Sikkerhedskopien (version {{version}}) er kontrolleret og indlæses ved starten. Så snart serveren svarer igen, åbnes login.",
         "noSecrets": "Sikkerhedskopien indeholder ingen adgangsoplysninger: Indtast nøglerne, mailserveren og Telegram-botten påny under Integrationer bagefter."
+      },
+      "live": {
+        "title": "Live-tv i sikkerhedskopien",
+        "summary": "Kilder og kanaler, ingen buffere",
+        "holds": "Optagelser og buffere er ikke en del af sikkerhedskopien. Kilder, kanaler, tildelinger og planlægninger sikkerhedskopieres.",
+        "secrets": "En sikkerhedskopi uden hemmeligheder tømmer kildernes loginoplysninger. Efter en gendannelse skal du indtaste kildernes adgange igen."
       }
     },
     "restart": {
@@ -5621,7 +6438,8 @@
         "library": "Bibliotek",
         "metadata": "Metadata",
         "delivery": "Levering",
-        "system": "System"
+        "system": "System",
+        "livetv": "Live-tv"
       },
       "card": {
         "queued": "Venter",
@@ -6055,6 +6873,16 @@
           "name": "Slet bibliotek",
           "description": "Sletter et bibliotek med dets titler og alt, der hører til dem, aldrig en fil; først en sikkerhedskopi af databasen.",
           "trigger": "»Slet bibliotek…« i administrationen; mislykkes kørslen, er biblioteket tilbage"
+        },
+        "livetv_sources_refresh": {
+          "name": "Opdater kanalliste",
+          "description": "Læser en kildes kanalliste på ny og afstemmer dens kanaler; egne navne, logoer, numre og favoritter bevares.",
+          "trigger": "»Opdater nu« og når en kilde tilføjes"
+        },
+        "livetv_logo_fetch": {
+          "name": "Hent kanallogoer",
+          "description": "Henter kanalernes logoer begrænset via serveren og gemmer dem.",
+          "trigger": "en import med nye eller ændrede logoer"
         }
       },
       "tabs": {
@@ -6088,6 +6916,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Opdatering sat på pause",
+      "livetvPause": "At sætte på pause stopper importer og kontroller, men aldrig modtagelsen.",
       "filter": {
         "label": "Filtrer jobtyper efter tilstand",
         "all": "Alle",
@@ -8508,6 +9337,362 @@
       "removed": "Fjernet fra Min liste: {{title}}",
       "unwatched": "Markering fjernet: {{title}}",
       "listed": "{{count}} sat på Min liste"
+    }
+  },
+  "live": {
+    "nav": {
+      "title": "Live-tv",
+      "count_one": "{{count, number}} kanal",
+      "count_other": "{{count, number}} kanaler",
+      "label_one": "{{name}}, {{count, number}} kanal",
+      "label_other": "{{name}}, {{count, number}} kanaler"
+    },
+    "tabs": {
+      "label": "Områder i Live-tv",
+      "start": "Start",
+      "channels": "Kanaler",
+      "guide": "Programoversigt",
+      "recordings": "Optagelser",
+      "reminders": "Påmindelser"
+    },
+    "home": {
+      "title": "Live-tv",
+      "now": "Lige nu",
+      "soon": "Kommer snart",
+      "recent": "Set for nylig",
+      "favorites": "Mine kanaler",
+      "genres": "Efter genre",
+      "all": "Alle",
+      "allFavorites": "Alle favoritkanaler",
+      "clearRecent": "Ryd listen",
+      "recentCleared": "Listen »Set for nylig« er tom.",
+      "recentEmpty": "De kanaler, du sidst har set, vises her.",
+      "favoritesEmpty": "Ingen favoritkanaler endnu. Tryk på hjertet i kanallisten.",
+      "entries": "Genveje",
+      "allChannels": "Alle kanaler",
+      "allChannelsHint": "Find, filtrer og se kanaler",
+      "myChannelsHint": "Se og sortér dine favoritkanaler",
+      "guide": "Tv-guide",
+      "noEpg": "Der er lige nu ingen programdata til kanalerne. Du kan stadig se tv.",
+      "empty": {
+        "title": "Ingen kanaler endnu",
+        "body": "Kanalerne vises her, så snart serveradministratoren har sat dem op."
+      }
+    },
+    "channels": {
+      "title": "Kanaler",
+      "count_one": "{{count, number}} kanal",
+      "count_other": "{{count, number}} kanaler",
+      "countOf_one": "{{shown, number}} af {{count, number}} kanal",
+      "countOf_other": "{{shown, number}} af {{count, number}} kanaler",
+      "search": "Søg efter kanaler",
+      "searchPlaceholder": "Navn eller nummer",
+      "group": "Gruppe",
+      "allChannels": "Alle kanaler",
+      "myChannels": "Mine kanaler",
+      "country": "Land",
+      "language": "Sprog",
+      "category": "Kategori",
+      "view": {
+        "label": "Visning",
+        "list": "Liste",
+        "tiles": "Fliser"
+      },
+      "filters": {
+        "label": "Filtre",
+        "active": "Aktive filtre",
+        "reset": "Fjern alle filtre",
+        "remove": "Fjern filteret {{label}}",
+        "none": "Ingen værdier",
+        "clear": "Ryd valg",
+        "done": "Færdig",
+        "close": "Luk filtre",
+        "show_one": "Vis {{count, number}} kanal",
+        "show_other": "Vis {{count, number}} kanaler",
+        "search": "Søgning: {{q}}",
+        "open_one": "Filtre ({{count}})",
+        "open_other": "Filtre ({{count}})"
+      },
+      "columns": {
+        "number": "Nr.",
+        "channel": "Kanal",
+        "now": "Nu",
+        "next": "Næste"
+      },
+      "list": "Kanaler i Live-tv",
+      "watch": "Se {{name}}",
+      "watchNumber": "Se {{number}} {{name}}",
+      "more": "Mere om {{name}}",
+      "menu": {
+        "watch": "Se",
+        "addFavorite": "Føj til Mine kanaler",
+        "removeFavorite": "Fjern fra Mine kanaler"
+      },
+      "favorite": {
+        "add": "Føj {{name}} til Mine kanaler",
+        "remove": "Fjern {{name}} fra Mine kanaler",
+        "added": "{{name}} er nu i Mine kanaler.",
+        "removed": "{{name}} er ikke længere i Mine kanaler.",
+        "failed": "Det lykkedes ikke. Prøv igen.",
+        "undo": "Fortryd"
+      },
+      "unavailable": "Ikke tilgængelig lige nu",
+      "disturbed": "Forstyrret",
+      "noAudio": "Ingen lyd",
+      "noVideo": "Kun lyd",
+      "groupHead_one": "{{group}} · {{count, number}} kanal",
+      "groupHead_other": "{{group}} · {{count, number}} kanaler",
+      "empty": {
+        "title": "Ingen kanaler",
+        "body": "Kanalerne vises her, så snart serveradministratoren har sat dem op."
+      },
+      "noMatch": {
+        "title": "Ingen kanal passer til filtrene",
+        "action": "Fjern filtre"
+      },
+      "pageFailed": "En del af listen kunne ikke indlæses.",
+      "allCountries": "Alle lande",
+      "allLanguages": "Alle sprog"
+    },
+    "category": {
+      "general": "Generelt",
+      "news": "Nyheder",
+      "sports": "Sport",
+      "movies_series": "Film og serier",
+      "documentary": "Dokumentar",
+      "kids": "Børn",
+      "music": "Musik",
+      "culture": "Kultur",
+      "regional": "Regionalt",
+      "entertainment": "Underholdning",
+      "other": "Andet"
+    },
+    "favorites": {
+      "title": "Mine kanaler",
+      "order": "Omarranger",
+      "done": "Færdig",
+      "orderLabel": "Rækkefølgen af Mine kanaler",
+      "orderHint": "Alt+↑ og Alt+↓ flytter rækken.",
+      "moveUp": "Flyt {{name}} op",
+      "moveDown": "Flyt {{name}} ned",
+      "remove": "Fjern {{name}}",
+      "position": "{{name}}, plads {{position}} af {{count}}",
+      "empty": {
+        "title": "Ingen favoritkanaler endnu",
+        "body": "Tryk på hjertet i kanallisten.",
+        "action": "Gå til kanaler"
+      },
+      "orderKept": "Rækkefølgen er uændret"
+    },
+    "epg": {
+      "none": "Ingen programdata",
+      "noneButPlays": "Ingen programdata · kanalen afspilles stadig",
+      "now": "Nu",
+      "next": "Næste",
+      "from": "fra {{time}}",
+      "remaining": "{{minutes}} min tilbage",
+      "past": "Det er slut. Slouchcat tilbyder ikke programmer, du er gået glip af."
+    },
+    "guide": {
+      "jumpNow": "Nu",
+      "today": "I dag",
+      "tomorrow": "I morgen",
+      "primeTime": "Bedste sendetid",
+      "searchProgram": "Søg i programoversigten"
+    },
+    "player": {
+      "label": "Live-afspiller",
+      "toolbar": "Betjening",
+      "back": "Tilbage",
+      "title": "{{number}} {{name}}",
+      "live": "LIVE",
+      "liveLabel": "Live",
+      "backToLive": "Tilbage til live",
+      "behind": "{{offset}} efter live",
+      "since": "siden {{time}}",
+      "notBeforeJoin": "Ikke tilgængelig før {{time}}",
+      "nextChannel": "Næste kanal",
+      "previousChannel": "Forrige kanal",
+      "nextChannelNamed": "Næste kanal: {{channel}}",
+      "previousChannelNamed": "Forrige kanal: {{channel}}",
+      "channelButton": "Kanal",
+      "channelList": "Kanalliste",
+      "listOf": "Liste: {{name}}",
+      "listChoice": "Vælg liste",
+      "current": "Afspilles nu",
+      "wrapped": "Tilbage til start: {{channel}}",
+      "listEmpty": "Denne liste har ingen kanaler.",
+      "numberEntry": "Kanalnummer",
+      "noChannelNumber": "Ingen kanal med nummer {{number}}",
+      "loading": "Indlæser {{channel}}",
+      "slow": "Det tager længere tid end normalt …",
+      "reconnecting": "Opretter forbindelse igen …",
+      "retryIn": "Næste forsøg om {{seconds}} s",
+      "fallback": "Skiftede til en reservekilde.",
+      "retuned": "Indstillet igen",
+      "oldestGone": "Det ældste minut er droppet. Fortsætter fra {{time}}.",
+      "pausedTooLong": "Afspilningen var sat på pause for længe og er startet forfra.",
+      "starting": {
+        "connecting": "Opretter forbindelse til kilden",
+        "waiting_picture": "Venter på starten af et billede (lange billedgrupper)",
+        "waiting_transcode": "Konverteringen starter",
+        "first_segment": "Forbereder den første del",
+        "retrying": "Prøver igen"
+      },
+      "info": "Info",
+      "noAudio": "Denne kanal har ingen lyd.",
+      "audio": "Lyd",
+      "audioTrack": "Lydspor {{number}}",
+      "switchingAudio": "Skifter lydspor …",
+      "subtitles": "Undertekster",
+      "subtitlesBrowser": "Undertekster kommer med en senere version af Slouchcat.",
+      "subtitlesTeletext": "Denne kanal sender kun undertekster som tekst-tv. Slouchcat viser dem endnu ikke.",
+      "subtitlesNone": "Denne kanal sender ingen undertekster.",
+      "separateTrack": "Denne kilde leverer {{track}} som et separat spor. Slouchcat viser det endnu ikke.",
+      "settings": "Indstillinger",
+      "quality": "Kvalitet",
+      "qualityOption": {
+        "auto": "Automatisk",
+        "original": "Original",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p",
+        "360p": "360p"
+      },
+      "qualityCapped": "Højst {{quality}} for denne profil",
+      "transcoded": "konverteret",
+      "qualityTranscoded": "{{quality}}, konverteret",
+      "fullscreen": "Fuld skærm",
+      "exitFullscreen": "Afslut fuld skærm",
+      "help": "Tastaturgenveje",
+      "keys": {
+        "title": "Taster i live-afspilleren",
+        "zap": "Næste eller forrige kanal, også Page Up og Page Down",
+        "number": "Kanal med dette nummer",
+        "list": "Kanalliste",
+        "info": "Info om nu og næste",
+        "volume": "Højere eller lavere lyd",
+        "mute": "Slå lyden fra eller til",
+        "fullscreen": "Fuld skærm",
+        "audio": "Lyd",
+        "quality": "Kvalitet",
+        "help": "Denne hjælp",
+        "back": "Luk menuen, ellers forlad afspilleren"
+      },
+      "listFiltered": "Filtreret liste",
+      "audioButton": "Lyd: {{track}}",
+      "qualityButton": "Kvalitet: {{quality}}",
+      "audioOmitted": "Lyden på denne kanal kræver en konvertering, og indkapslingen til den er ikke tilgængelig på denne server. Billedet afspilles uden lyd."
+    },
+    "errors": {
+      "unreachable": "{{channel}} kan ikke nås lige nu. Slouchcat bliver ved med at prøve.",
+      "rightRevoked": "Live-tv er ikke længere aktiveret for denne profil.",
+      "noTimeshift": "Pause og tilbagespoling er ikke aktiveret for denne profil.",
+      "timeshiftUnavailable": "Det er ikke muligt at spole tilbage lige nu.",
+      "notPlayable": "Denne kanal kan ikke afspilles på denne enhed.",
+      "transcodeOff": "Denne kanal kan kun afspilles på denne enhed med konvertering, og konvertering er slået fra på denne server lige nu.",
+      "gone": "Denne kanal findes ikke mere.",
+      "unavailable": "Denne kanal er ikke længere tilgængelig.",
+      "busy": "Serveren er optaget. Prøv igen om lidt.",
+      "sourceRefused": "Ingen yderligere forbindelse er mulig for denne kanal lige nu. Prøv en anden kanal.",
+      "failed": "Noget gik galt. Prøv igen.",
+      "title": "Kan ikke afspilles",
+      "retry": "Prøv igen",
+      "otherChannel": "Anden kanal",
+      "toStart": "Gå til startsiden",
+      "back": "Tilbage"
+    },
+    "notFound": {
+      "title": "Ikke fundet",
+      "body": "Det findes ikke her, eller ikke længere.",
+      "action": "Gå til startsiden"
+    },
+    "zap": {
+      "confirm": "Du er {{offset}} efter live. Hvis du skifter kanal, går det tabt.",
+      "pressAgain": "Tryk igen for at skifte",
+      "switch": "Skift",
+      "stay": "Bliv",
+      "dontAsk": "Spørg ikke igen"
+    },
+    "rec": {
+      "record": "Optag",
+      "recording": "Optager",
+      "scheduled": "Optagelse planlagt",
+      "series": "Optag serie",
+      "plan": "Planlæg optagelse",
+      "edit": "Rediger optagelse",
+      "padBefore": "Start tidligere",
+      "padAfter": "Slut senere",
+      "keep": "Behold",
+      "keepUntilDeleted": "indtil du sletter",
+      "keepLast_one": "det seneste afsnit",
+      "keepLast_other": "de seneste {{count}} afsnit",
+      "episodesKnown": "Afsnit genkendes. Allerede optagede afsnit springes over.",
+      "episodesUnknown": "Afsnit kan ikke identificeres: genudsendelser optages også.",
+      "startNowLive": "Optag fra nu (live)",
+      "untilStopped_one": "Indtil jeg stopper (højst {{count}} time)",
+      "untilStopped_other": "Indtil jeg stopper (højst {{count}} timer)",
+      "startsNow": "Optagelsen starter nu ({{time}}), ikke ved programmets start.",
+      "mine": "Mine optagelser",
+      "profiles": "Mine profilers optagelser",
+      "upcoming": "Kommende",
+      "seriesRules": "Serier",
+      "recurring": "Tilbagevendende",
+      "state": {
+        "done": "Færdig",
+        "incomplete": "Ufuldstændig",
+        "failed": "Mislykkedes",
+        "rejected": "Ikke optaget",
+        "running": "Optager"
+      },
+      "gaps_one": "{{count}} hul, i alt {{minutes}} minutter",
+      "gaps_other": "{{count}} huller, i alt {{minutes}} minutter",
+      "reason": {
+        "unreachable": "Kanalen kunne ikke nås.",
+        "quota": "Kontoens lagerplads var fuld.",
+        "serverDown": "Serveren kørte ikke på det tidspunkt.",
+        "storage": "Der var ingen ledig lagerplads på serveren.",
+        "channelGone": "Kanalen fandtes ikke længere."
+      },
+      "deletesOn": "Slettes den {{date}}",
+      "quota": "Kontoens lagerplads: {{used}} af {{total}} brugt"
+    },
+    "warn": {
+      "quota": "Denne optagelse kan sandsynligvis ikke være på kontoens lagerplads.",
+      "overlap": "Overlapper »{{title}}«. Begge optages.",
+      "channelGone": "{{channel}} er ikke længere tilgængelig.",
+      "timeChanged": "Nyt tidspunkt efter en ændring i programmet: {{from}}–{{to}}."
+    },
+    "reminder": {
+      "set": "Påmind mig",
+      "startsIn": "{{title}} starter om {{minutes}} min på {{channel}}",
+      "switchOn": "Se nu"
+    },
+    "profile": {
+      "block": "Live-tv",
+      "liveTv": "Live-tv",
+      "liveTvHelp": "Se tv og programoversigten.",
+      "recordings": "Optagelser",
+      "recordingsHelp": "Optag programmer. Optagelserne bruger kontoens lagerplads.",
+      "timeshift": "Timeshift",
+      "timeshiftHelp": "Sæt live-tv på pause og spol tilbage, til du tændte for kanalen.",
+      "needsLive": "Slå først Live-tv til.",
+      "on": "til",
+      "off": "fra",
+      "summary": "Live-tv: {{state}}",
+      "noAgeCheck": "Live-tv viser alt, hvad kanalen sender. Slouchcat kontrollerer ikke aldersgrænser for kanaler eller programmer.",
+      "capped": "Ikke aktiveret for din konto. Serveradministratoren kan ændre det.",
+      "confirm": {
+        "title": "Slå Live-tv til for {{name}}?",
+        "body": "{{name}} ser så alle kanaler og programmer uden alderskontrol.",
+        "action": "Slå til",
+        "cancel": "Annuller"
+      }
+    },
+    "tv": {
+      "arrangeHint": "OK samler en række op. Flyt med ↑ og ↓, OK lægger ned, Tilbage annullerer.",
+      "channelsHint": "OK ser · → hjerte · Kanal +/− en side · Cifre: kanal efter nummer",
+      "playerHint": "↑ ↓ skift kanal · ← kanalliste · → info · OK betjening"
     }
   }
 }

@@ -1,0 +1,200 @@
+package com.slouchcat.app.mobile.live
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
+import com.slouchcat.app.mobile.testing.reveal
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveStartingReason
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.player.LiveError
+import com.slouchcat.core.player.LiveRules
+import com.slouchcat.core.player.LiveState
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private class PlayerCalls : LivePlayerEvents {
+    val calls = mutableListOf<String>()
+    override fun onZap(direction: Int) { calls += "zap:$direction" }
+    override fun onSelect(channel: LiveChannel) { calls += "select:${channel.id}" }
+    override fun onRetry() { calls += "retry" }
+    override fun onChooseList(list: LiveZapList) { calls += "list:$list" }
+    override fun onBack() { calls += "back" }
+    override fun onHome() { calls += "home" }
+}
+
+/** A phone on its side and a tablet upright, beside the two widths of the other pages. */
+private const val PHONE_ACROSS = "w915dp-h412dp-land"
+private const val TABLET_UPRIGHT = "w800dp-h1280dp"
+
+/**
+ * LS-07 «Live-Player» of the phone app (rule 8, concept 28 `14` 4.5, 4.8, 4.11, 4.12): upright the
+ * picture with the channel card and the channel list below, across the picture alone with the list
+ * from the right; every control labelled and at least 48 dp, ◂ and ▸ zap, a row switches, «Liste
+ * wählen», back; the loading and error pictures with their buttons.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class LivePlayerScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val events = PlayerCalls()
+    private val playing = LiveState(channel = CHANNELS[1], list = CHANNELS, since = 0, picture = true, playing = true)
+    private val ui = LivePlayerUi(list = LiveZapList.All, lists = listOf(LiveZapList.All, LiveZapList.Favorites), zap = CHANNELS, loading = false)
+
+    private fun show(state: LiveState = playing, ui: LivePlayerUi = this.ui, now: Long = 0) = compose.setContent {
+        SlouchcatTheme { LivePlayerScreen(state, ui, null, events, now = { now }, screenReader = true) }
+    }
+
+    private fun upright() {
+        show()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNode(hasContentDescription(s(R.string.live_player_nextChannel)) and hasClickAction()).performClick()
+        compose.onNode(hasContentDescription(s(R.string.live_player_previousChannel)) and hasClickAction()).performClick()
+        // The list under the picture: the channel that plays is marked, another switches.
+        compose.onNode(hasContentDescription(s(R.string.live_player_current), substring = true) and hasClickAction()).assertExists()
+        compose.reveal(compose.onNode(hasContentDescription(watch(CHANNELS[3]), substring = true) and hasClickAction())).performClick()
+        compose.reveal(compose.onNode(hasText(s(R.string.live_player_listOf, s(R.string.live_channels_allChannels))) and hasClickAction())).performClick()
+        compose.onNode(hasText(s(R.string.live_channels_myChannels)) and hasClickAction()).performClick()
+        compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()
+        assertEquals(listOf("zap:1", "zap:-1", "select:4", "list:Favorites", "back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun uprightPhone() = upright()
+
+    @Test @Config(qualifiers = TABLET_UPRIGHT)
+    fun uprightTablet() = upright()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun uprightPhoneLargeFont() = upright()
+
+    private fun across() {
+        show()
+        compose.assertEveryControlLabelledAndTappable()
+        // Across the list opens from the right over the picture; a row switches and closes it.
+        compose.onNode(hasContentDescription(s(R.string.live_player_channelList)) and hasClickAction()).performClick()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.reveal(compose.onNode(hasContentDescription(watch(CHANNELS[4]), substring = true) and hasClickAction())).performClick()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertDoesNotExist()
+        compose.onNode(hasContentDescription(s(R.string.live_player_nextChannel)) and hasClickAction()).performClick()
+        assertEquals(listOf("select:5", "zap:1"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun acrossPhone() = across()
+
+    @Test @Config(qualifiers = TABLET)
+    fun acrossTablet() = across()
+
+    @Test @Config(qualifiers = PHONE_ACROSS, fontScale = 2f)
+    fun acrossPhoneLargeFont() = across()
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun aSwitchShowsTheBannerAtOnceAndTheLoadingSignLater() {
+        val switching = LiveState(channel = CHANNELS[2], list = CHANNELS, since = 0)
+        show(switching, now = 100)
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        compose.onNodeWithTag(LivePlayerKeys.LOADING).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun uprightTheCardNamesTheNewChannelAtOnceAndTheLoadingSignFollows() {
+        show(LiveState(channel = CHANNELS[2], list = CHANNELS, since = 0), now = LiveRules.SPINNER_MS + 1)
+        compose.onNode(hasText(CHANNELS[2].name) and androidx.compose.ui.test.isHeading()).assertExists()
+        compose.onNode(hasText(s(R.string.live_player_loading, CHANNELS[2].name))).assertExists()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aSlowStartNamesTheServersReason() {
+        val slow = LiveState(channel = CHANNELS[2], list = CHANNELS, since = 0, startingReason = LiveStartingReason.CONNECTING)
+        show(slow, now = LiveRules.SLOW_MS + 1)
+        compose.onNode(hasText(s(R.string.live_player_slow), substring = true) and hasText(s(R.string.live_player_starting_connecting), substring = true)).assertExists()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aStallKeepsThePictureAndSaysItReconnects() {
+        show(playing.copy(reconnecting = true))
+        compose.onNode(hasText(s(R.string.live_player_reconnecting))).assertExists()
+    }
+
+    private fun error(error: LiveError, vararg buttons: Int) {
+        show(playing.copy(picture = false, playing = false, error = error, retryInSeconds = 20))
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        for (button in buttons) compose.onNode(hasText(s(button)) and hasClickAction()).performClick()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun unreachableOffersRetryAndAnotherChannel() {
+        error(LiveError.Unreachable, R.string.live_errors_retry, R.string.live_errors_otherChannel)
+        compose.onNode(hasText(s(R.string.live_errors_unreachable, CHANNELS[1].name))).assertExists()
+        compose.onNode(hasText(s(R.string.live_player_retryIn, "20"))).assertExists()
+        assertEquals(listOf("retry"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theStreamLimitLeadsBack() {
+        error(LiveError.StreamLimit, R.string.live_errors_back)
+        assertEquals(listOf("back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun aRevokedRightLeadsToTheStart() {
+        error(LiveError.RightRevoked, R.string.live_errors_toStart)
+        compose.onNode(hasText(s(R.string.live_errors_rightRevoked))).assertExists()
+        assertEquals(listOf("home"), events.calls)
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun anotherChannelAcrossOpensTheList() {
+        error(LiveError.NotPlayable, R.string.live_errors_otherChannel)
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aChannelWithoutItsSoundSaysSoQuietlyUpright() {
+        show(playing.copy(audioOmitted = true))
+        // A quiet note under the picture, no error picture: the picture plays.
+        compose.onNodeWithTag(LivePlayerKeys.AUDIO_OMITTED, useUnmergedTree = true).assertExists()
+        compose.onNode(hasText(s(R.string.live_player_audioOmitted))).assertExists()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun aChannelWithoutItsSoundSaysSoQuietlyAcross() {
+        show(playing.copy(audioOmitted = true))
+        compose.onNodeWithTag(LivePlayerKeys.AUDIO_OMITTED, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aTranscodeTheServerCannotRunOffersAnotherChannel() {
+        error(LiveError.TranscodeOff, R.string.live_errors_otherChannel)
+        compose.onNode(hasText(s(R.string.live_errors_transcodeOff))).assertExists()
+        compose.onNode(hasText(s(R.string.live_errors_retry))).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aChannelNoLongerOffered() {
+        show(LiveState(), ui.copy(missing = true))
+        compose.onNode(hasText(s(R.string.live_errors_gone))).assertExists()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()
+        assertEquals(listOf("back"), events.calls)
+    }
+}

@@ -490,3 +490,15 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Push-Weiterleitung und die Meldung `device_linked` per E-Mail und per Push mit `pushed_to` (Stichtag
   21. November 2026, 12:00 UTC). Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenAndroidCoversTheStage`, dass jede
   dieser Datenarten nach den späteren Migrationen vorhanden ist.
+- `livetv.sql`: Stand nach Stufe 1a von Konzept 28 (Migrationen 00087 bis 00090): `android.sql` bis 00090
+  migriert, dazu erfundene Zeilen von Live-TV: geänderte Einstellungen, drei Quellen (M3U-Adresse mit
+  Zugangsdaten, Kopfzeile und Ursprung der Verwaltung; Einzelstrom in «Zugang prüfen»; ausgeschaltetes
+  Xtream-Panel mit fehlgeschlagenem Import und abweichendem Host), drei Importläufe mit Einträgen, Sender
+  aktiv, ausgeschaltet, verschwunden und gelöscht (Grabstein), ein Sender mit eigener Logo-Adresse, Sperren
+  und Kategorien, Senderquellen in den Zuständen ok, failing, local_not_allowed, unknown und drm mit
+  gespeicherten Parametern, Favoriten und «Zuletzt gesehen», zwei beendete Live-Sitzungen mit Einstellungen,
+  Schauzeit je Viertelstunde und das Diagnoseprotokoll; das Recht «Live-TV» an Konten, Profilen und einer
+  Einladung. Jedes Geheimnis trägt den Platzhalter `v0:` einer Sicherung ohne Geheimnisse (RD-08), jeder
+  Host liegt unter `.invalid` (Stichtag 29. November 2026). Entstanden mit `slouchcat dump` nach den
+  Zeilen. `TestFrozenStatesMigrate` prüft mit `frozenLiveTVCoversTheStage`, dass jede dieser Datenarten
+  nach den späteren Migrationen vorhanden ist.

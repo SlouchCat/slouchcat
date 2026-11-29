@@ -1,0 +1,258 @@
+import type { TFunction } from 'i18next';
+import { isApiError } from '@/api/client';
+import { problemMessage } from '@/api/errors';
+import { formatBitrate } from '@/lib/format';
+import type { AdminLiveChannelStatus, LiveAttention, LiveEvent, LiveStreamParams } from './types';
+
+/** The dot of a channel's state (15 section 3.5, column «Zustand»). */
+export const STATUS_DOT = {
+  available: 'success',
+  disturbed: 'danger',
+  missing: 'warning',
+  no_source: 'warning',
+  inactive: 'pending',
+  new: 'active',
+} as const satisfies Record<AdminLiveChannelStatus, string>;
+
+/**
+ * Scheme, host and port of an address as the administration shows it (15 Grundsatz 5): «https ·
+ * iptv.example.net · 443». The server sends only `scheme://host[:port]` (T-28); a port it leaves
+ * out is the scheme's own. Never a path, never a query.
+ */
+export function siteParts(site: string | undefined): string[] | undefined {
+  if (!site) return undefined;
+  try {
+    const url = new URL(site);
+    const scheme = url.protocol.replace(/:$/, '');
+    const port = url.port || (scheme === 'https' ? '443' : scheme === 'http' ? '80' : '');
+    return [scheme, url.hostname, port].filter(Boolean);
+  } catch {
+    return undefined;
+  }
+}
+
+export const siteText = (t: TFunction, site: string | undefined) =>
+  siteParts(site)?.join(t('format.separator'));
+
+/** The codes the server stores for an import, a test or a stream; unknown ones keep their code. */
+const KNOWN_CODES = new Set([
+  'not_a_playlist',
+  'hls_manifest_not_list',
+  'too_large',
+  'line_too_long',
+  'too_many_entries',
+  'truncated',
+  'list_incomplete',
+  'unreachable',
+  'timeout',
+  'auth_rejected',
+  'local_not_allowed',
+  'unsupported_scheme',
+  'redirect_downgrade',
+  'too_many_redirects',
+  'http_status',
+  'invalid_response',
+  'too_deep',
+  'access_missing',
+  'interrupted',
+  'file_missing',
+  'drm',
+  'url_missing',
+  'bad_url',
+  'name_missing',
+]);
+
+/** A stable code of the server in words («Server nicht erreichbar (Zeitüberschreitung).»). */
+export function codeText(t: TFunction, code: string | undefined): string {
+  if (!code) return t('admin.live.code.unknown', { code: '–' });
+  return KNOWN_CODES.has(code)
+    ? t(`admin.live.code.${code}` as 'admin.live.code.timeout')
+    : t('admin.live.code.unknown', { code });
+}
+
+/**
+ * The message of a failed request: the live conflicts in their own words (`live_conflict` with its
+ * reason, an import that runs, too fast), every other problem as the app says it.
+ */
+export function liveProblem(t: TFunction, error: unknown): string {
+  if (isApiError(error)) {
+    if (error.code === 'live_import_running') return t('admin.live.errors.importRunning');
+    if (error.code === 'live_too_fast') return t('admin.live.errors.tooFast');
+    if (error.code === 'live_conflict') {
+      const reason = (error.problem as { reason?: unknown } | null)?.reason;
+      if (reason === 'confirm_running' || reason === 'changed')
+        return t('admin.live.errors.changed');
+      if (reason === 'has_source') return t('admin.live.errors.hasSource');
+      if (reason === 'active') return t('admin.live.errors.active');
+      return t('admin.live.errors.conflict');
+    }
+  }
+  return problemMessage(t, error);
+}
+
+/** The running viewers a 409 `confirm_running` names now (extension `viewers`). */
+export function conflictViewers(error: unknown): number | undefined {
+  if (!isApiError(error) || error.code !== 'live_conflict') return undefined;
+  const viewers = (error.problem as { viewers?: unknown } | null)?.viewers;
+  return typeof viewers === 'number' ? viewers : undefined;
+}
+
+/** The bit rate of a live stream (the contract counts kbit/s) as «8,1 Mbit/s». */
+export const kbpsText = (kbps: number | undefined, locale: string): string | undefined =>
+  kbps === undefined ? undefined : formatBitrate(kbps * 1000, locale);
+
+/** The picture of a stream: «H.264 · 1920 × 1080 · 50 Halbbilder/s». */
+export function videoText(
+  t: TFunction,
+  params: LiveStreamParams | undefined,
+  locale: string,
+): string | undefined {
+  const video = params?.video;
+  if (!video) return undefined;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  return [
+    video.codec ? codecName(video.codec) : undefined,
+    video.width && video.height ? `${video.width} × ${video.height}` : undefined,
+    video.fps !== undefined
+      ? t(video.interlaced ? 'admin.live.tech.fields' : 'admin.live.tech.frames', {
+          count: video.fps,
+          number: number.format(video.fps),
+        })
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(t('format.separator'));
+}
+
+/** The sound of a stream: «AAC Stereo (de), AC-3 5.1 (de)». */
+export function audioText(t: TFunction, params: LiveStreamParams | undefined): string | undefined {
+  const audio = params?.audio ?? [];
+  if (audio.length === 0) return undefined;
+  return audio
+    .map((track) =>
+      [
+        track.codec ? codecName(track.codec) : undefined,
+        track.channels === undefined
+          ? undefined
+          : track.channels === 1
+            ? t('admin.live.tech.mono')
+            : track.channels === 2
+              ? t('admin.live.tech.stereo')
+              : track.channels === 6
+                ? '5.1'
+                : track.channels === 8
+                  ? '7.1'
+                  : t('admin.live.tech.channels', { count: track.channels }),
+        track.language ? `(${track.language})` : undefined,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+    .join(t('format.listSeparator'));
+}
+
+/** ffprobe's names in the words of the administration (H.264, AC-3, MPEG-2). */
+const CODECS: Record<string, string> = {
+  h264: 'H.264',
+  hevc: 'HEVC',
+  mpeg2video: 'MPEG-2',
+  av1: 'AV1',
+  vp9: 'VP9',
+  aac: 'AAC',
+  ac3: 'AC-3',
+  eac3: 'E-AC-3',
+  mp2: 'MP2',
+  mp3: 'MP3',
+  opus: 'Opus',
+};
+export const codecName = (codec: string) => CODECS[codec] ?? codec.toUpperCase();
+
+/** A time of the server (Unix ms) as «20:12», or «Sa 28.11. 20:12» when not today. */
+export function clockText(at: number, now: number, locale: string): string {
+  const date = new Date(at);
+  const today = new Date(now).toDateString() === date.toDateString();
+  return new Intl.DateTimeFormat(
+    locale,
+    today
+      ? { hour: '2-digit', minute: '2-digit' }
+      : { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' },
+  ).format(date);
+}
+
+/** How long something runs: «1 Std. 41 Min.», «5 Min.», «3 Tage 20 Std.». */
+export function durationText(t: TFunction, ms: number): string {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = minutes % 60;
+  if (days > 0) return t('admin.live.duration.days', { days, hours });
+  if (hours > 0) return t('admin.live.duration.hours', { hours, minutes: rest });
+  return t('admin.live.duration.minutes', { minutes: rest });
+}
+
+/** The attention entries the client knows; another kind gets a general sentence (no enum). */
+const ATTENTION_KINDS = new Set([
+  'channel_disturbed',
+  'source_import_failed',
+  'source_access_check',
+  'source_host_mismatch',
+]);
+
+/** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
+export const attentionTone = (entry: LiveAttention): 'danger' | 'warning' =>
+  entry.kind === 'channel_disturbed' || entry.kind === 'source_access_check' ? 'danger' : 'warning';
+
+/** The sentence of an attention entry, built from its kind and fields. */
+export function attentionText(t: TFunction, entry: LiveAttention, time: string): string {
+  const values = {
+    channel: entry.channelName ?? '',
+    source: entry.sourceName ?? '',
+    time,
+    reason: entry.code ? codeText(t, entry.code) : '',
+  };
+  return ATTENTION_KINDS.has(entry.kind)
+    ? t(
+        `admin.live.attention.kind.${entry.kind}` as 'admin.live.attention.kind.channel_disturbed',
+        values,
+      )
+    : t('admin.live.attention.kind.other', values);
+}
+
+/** The known kinds of the log (LA-13); another kind keeps its name. */
+const EVENT_KINDS = new Set([
+  'ingest_started',
+  'ingest_ended',
+  'reconnect',
+  'disturbed',
+  'recovered',
+  'precaution_resting',
+  'single_stream',
+  'access_check',
+  'import_done',
+  'import_failed',
+]);
+
+/** One line of the log: what happened, with the channel or source, a reason and the host. */
+export function eventText(t: TFunction, event: LiveEvent): string {
+  const what = EVENT_KINDS.has(event.kind)
+    ? t(`admin.live.events.kind.${event.kind}` as 'admin.live.events.kind.reconnect')
+    : event.kind;
+  return [
+    event.channelName ?? event.sourceName,
+    what,
+    event.code ? codeText(t, event.code) : undefined,
+    event.host,
+  ]
+    .filter(Boolean)
+    .join(t('format.separator'));
+}
+
+/** «2 SRF zwei»: the number before the name, as the zap list shows it. */
+export const channelLabel = (ingest: {
+  number?: number;
+  channelName?: string;
+  channelId: number;
+}) =>
+  [ingest.number, ingest.channelName ?? `#${ingest.channelId}`]
+    .filter((part) => part !== undefined)
+    .join(' ');

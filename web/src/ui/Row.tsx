@@ -23,7 +23,8 @@ interface RowProps {
    * `chips`: items as wide as their content (genre chips) instead of one poster wide; `tiles`: two
    * posters wide (the library tiles of «Meine Medien», concept 15 P-7), from 768 px a grid that
    * fills the width (concept 21 P-9); `people`: one portrait
-   * card wide (CastCard, concept 21 P-7).
+   * card wide (CastCard, concept 21 P-7); `landscape`: a 16:9 tile one and a half posters wide
+   * (one and a quarter from 768 px), a row at every width (ChannelCard, concept 28 LS-01).
    */
   variant?: RowVariant;
   /**
@@ -45,13 +46,14 @@ interface RowProps {
 export type RowArrows = 'hover' | 'always' | 'none';
 
 /** What a row holds; each kind has its own width per item (Row.module.css). */
-type RowVariant = 'cards' | 'chips' | 'tiles' | 'people';
+type RowVariant = 'cards' | 'chips' | 'tiles' | 'people' | 'landscape';
 
 const ITEM_CLASS: Record<RowVariant, string | undefined> = {
   cards: styles.item,
   chips: styles.chip,
   tiles: styles.tile,
   people: styles.person,
+  landscape: styles.landscape,
 };
 
 /** The list of a kind that lays out its items itself (the grid of «Meine Medien», concept 21 P-9). */

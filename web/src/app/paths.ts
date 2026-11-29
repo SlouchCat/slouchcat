@@ -55,6 +55,23 @@ export const paths = {
   adminPodcast: (id: string) => `/admin/podcasts/${encodeURIComponent(id)}`,
   /** Webradio in the administration (concept 16, 11): catalog, relays, stations, settings. */
   adminRadio: '/admin/radio',
+  /** Live TV in the administration (concept 28, 15 section 1.1), an area of its own. */
+  adminLive: '/admin/live',
+  adminLiveSources: '/admin/live/sources',
+  adminLiveSourceNew: '/admin/live/sources/new',
+  adminLiveSource: (id: number) => `/admin/live/sources/${id}`,
+  adminLiveImport: (sourceId: number, importId: number) =>
+    `/admin/live/sources/${sourceId}/import/${importId}`,
+  adminLiveChannels: '/admin/live/channels',
+  adminLiveStreams: '/admin/live/streams',
+  adminLiveDiagnostics: '/admin/live/diagnostics',
+  /** Live TV for viewers (concept 28, 14 section 2): start, channels, favourites, the player. */
+  live: '/live',
+  liveChannels: '/live/channels',
+  liveFavorites: '/live/channels/favorites',
+  /** The live player; `list` is the zapping list it came from (14 section 4.8). */
+  liveWatch: (channelId: number, list?: string) =>
+    `/live/watch/${channelId}${list ? `?list=${encodeURIComponent(list)}` : ''}`,
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',
