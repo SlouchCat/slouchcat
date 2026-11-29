@@ -49,7 +49,7 @@ func TestParseM3UVariants(t *testing.T) {
 		"#EXTINF:-1,Film\nhttp://vod.example.invalid/movie/u/p/1.mkv\n" +
 		"#EXTINF:-1,Folge\nhttp://vod.example.invalid/series/u/p/2.mp4\n" +
 		"#EXTINF:-1,Datei\nfile:///etc/passwd\n" +
-		"#EXTINF:-1,Udp\nudp://@239.0.0.1:1234\n" +
+		"#EXTINF:-1,Rtsp\nrtsp://cam.example.invalid/live\n" +
 		"#EXTINF:-1 tvg-shift=\"-1.5\",Verschoben\nhttp://stream.example.invalid/g.ts\n"
 	l := parseString(t, list)
 	if !l.EPGURL || l.Charset != "utf-8" {

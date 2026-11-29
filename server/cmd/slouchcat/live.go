@@ -27,8 +27,9 @@ import (
 // administration (statistics, stream overview, dashboard).
 
 var (
-	_ api.LiveService      = liveViewer{}
-	_ api.LiveAdminService = (*live.Admin)(nil)
+	_ api.LiveService          = liveViewer{}
+	_ api.LiveAdminService     = (*live.Admin)(nil)
+	_ api.LiveNetTargetService = (*catalog.Service)(nil)
 )
 
 // liveViewer is api.LiveService: the channels and favourites of the Viewer and the sessions.
@@ -41,6 +42,8 @@ type liveViewer struct {
 type liveTV struct {
 	viewer liveViewer
 	admin  *live.Admin
+	// netTargets resolves fixed targets in the home network (stage H, resolveLiveNetTarget).
+	netTargets *catalog.Service
 	// run does the background work until ctx ends and returns when the streams and sessions are
 	// down; serve closes the transcode manager and the database only afterwards.
 	run func(ctx context.Context)
@@ -96,8 +99,12 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	}
 	running := &liveRunning{}
 	local, removeTargets := liveTestTargets(d.log)
+	// Network mode «host» or «own» (stage H, SM-11): the guard of every source and of the logos
+	// treats the IPv6 prefixes of the household as local, so they are reached only as fixed
+	// targets.
 	cat := catalog.New(d.db, d.keyring, catalog.Options{CacheDir: d.cfg.CacheDir, Queue: d.queue, Running: running,
-		Prober: catalog.NewStreamProber(liveTC), LocalTarget: local, Logger: d.log})
+		Prober: catalog.NewStreamProber(liveTC), LocalTarget: local, Logger: d.log,
+		HostNetwork: liveHostNetwork(d.cfg.LiveNetwork)})
 	rights := live.NewRights(d.log)
 	viewer := live.NewViewer(d.db, rights, cat, d.log)
 	sess := live.NewSessions(live.SessionOptions{DB: d.db, Key: d.keyring.Derive(live.TokenKeyLabel), Rights: rights,
@@ -110,7 +117,8 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	d.playback.SetLiveTV(sess)
 	d.admin.WithLiveWatch(sess)
 	containment := model.LiveContainment{Available: st.Available, Reason: transcode.ContainmentReason(st)}
-	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: d.db, Containment: containment, Share: share})
+	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: d.db, Containment: containment, Share: share,
+		Network: liveNetworkMode(d.cfg.LiveNetwork)})
 	d.admin.WithLive(la)
 	// The right «Live-TV» (RD-01, RD-05): a switch that goes off ends the playback at once, and a
 	// deletion of a profile or an account ends its sessions and locks new starts before its
@@ -124,7 +132,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	if err := la.ApplyShare(ctx); err != nil {
 		d.log.Warn("live transcode share not applied", "err", err)
 	}
-	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, run: func(ctx context.Context) {
+	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, netTargets: cat, run: func(ctx context.Context) {
 		defer removeTargets()
 		done := make(chan struct{})
 		go func() {
@@ -139,6 +147,23 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 		<-done
 		liveTC.Close()
 	}}, nil
+}
+
+// liveHostNetwork reports whether the server sits in the household's network with an interface
+// of its own: network mode «host» and «own» (macvlan, ipvlan) both, so the household's IPv6
+// prefixes are local in either (netguard.Rules.HostNetwork; S2 of the review of stage H). Only the
+// bridge network (empty) is not.
+func liveHostNetwork(mode string) bool { return mode != "" }
+
+// liveNetworkMode is the network mode of LiveOverview.network for SLOUCHCAT_LIVE_NETWORK.
+func liveNetworkMode(v string) string {
+	switch v {
+	case config.LiveNetworkHost:
+		return live.NetworkHost
+	case config.LiveNetworkOwn:
+		return live.NetworkOwn
+	}
+	return live.NetworkBridge
 }
 
 // liveRunning hands the stream management to the catalogue, which is built before it (the

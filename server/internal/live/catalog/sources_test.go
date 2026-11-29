@@ -89,8 +89,12 @@ func TestSourceValidation(t *testing.T) {
 		w    model.LiveSourceWrite
 		want string
 	}{
-		"ftp":          {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("ftp://f.example.invalid/l")}, "url:unsupported_scheme"},
-		"udp":          {model.LiveSourceWrite{Kind: ptr(kindSingle), Name: ptr("x"), URL: ptr("udp://@239.0.0.1:5000")}, "url:unsupported_scheme"},
+		"ftp": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("ftp://f.example.invalid/l")}, "url:unsupported_scheme"},
+		// Stage H: a udp stream is a single stream in the home network, received only at a fixed
+		// target; a list is fetched over http or https only.
+		"udp":          {model.LiveSourceWrite{Kind: ptr(kindSingle), Name: ptr("x"), URL: ptr("udp://@239.0.0.1:5000")}, "url:local_not_allowed"},
+		"udp list":     {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("udp://@239.0.0.1:5000")}, "url:unsupported_scheme"},
+		"udp port":     {model.LiveSourceWrite{Kind: ptr(kindSingle), Name: ptr("x"), URL: ptr("udp://@239.0.0.1:500")}, "url:invalid"},
 		"home network": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://192.168.1.20/l.m3u")}, "url:local_not_allowed"},
 		"metadata":     {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://169.254.169.254/")}, "url:local_not_allowed"},
 		"decimal host": {model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("x"), URL: ptr("http://2130706433/l.m3u")}, "url:local_not_allowed"},

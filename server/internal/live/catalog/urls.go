@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
@@ -136,6 +137,83 @@ func parseStreamURL(raw string) (parsedURL, string) {
 		return parsedURL{}, faultBadURL
 	}
 	return parsedURL{u: u}, ""
+}
+
+// Schemes of UDP reception (stage H, 05 2.3, 12 4.10).
+const (
+	schemeUDP = "udp"
+	schemeRTP = "rtp"
+)
+
+func udpScheme(scheme string) bool { return scheme == schemeUDP || scheme == schemeRTP }
+
+// udpEntry is the address of a udp or rtp entry (stage H, interpretation A-3) as
+// ingest.ParseUDPURL reads it, the one parser of these entries for the catalogue and the
+// receiver: udp://[sender@]group:port for a multicast group (with the sender of a
+// source-specific join, SSM), udp://sender@[bind]:port for a unicast stream from one sender (the
+// bind address ignored), a query ignored. The fixed target of the entry is its group with the
+// port, or for unicast its sender with the port.
+type udpEntry struct {
+	group  netip.Addr // the multicast group; invalid for unicast
+	sender netip.Addr // the SSM sender of a group or the unicast sender; invalid: none
+	port   uint16
+}
+
+// addr is the address a fixed target must hold: the group, or the sender of a unicast stream.
+func (e udpEntry) addr() netip.Addr {
+	if e.group.IsValid() {
+		return e.group
+	}
+	return e.sender
+}
+
+// site is scheme://address:port of the entry (the group or the sender), no secret: the summary
+// rows and the new evaluation of local_not_allowed read it (12 4.5).
+func (e udpEntry) site(scheme string) string {
+	if a := e.addr(); a.IsValid() {
+		return scheme + "://" + netip.AddrPortFrom(a, e.port).String()
+	}
+	return scheme + "://:" + strconv.Itoa(int(e.port))
+}
+
+// normalized is the form of the fingerprint: sender, group and port.
+func (e udpEntry) normalized(scheme string) string {
+	sender := ""
+	if e.sender.IsValid() {
+		sender = e.sender.String()
+	}
+	group := ""
+	if e.group.IsValid() {
+		group = e.group.String()
+	}
+	return scheme + "://" + sender + "@" + net.JoinHostPort(group, strconv.Itoa(int(e.port)))
+}
+
+// parseUDP reads a udp or rtp address with ingest.ParseUDPURL, so the catalogue stores exactly
+// the entries the receiver takes (C1 of the review of stage H); ok false for what it refuses.
+func parseUDP(u *url.URL) (udpEntry, bool) {
+	t, err := ingest.ParseUDPURL(u)
+	if err != nil {
+		return udpEntry{}, false
+	}
+	return udpEntry{group: t.Group, sender: t.Sender, port: t.Port}, true
+}
+
+// parseEntryURL checks the address of an entry or a single stream: http and https as
+// parseStreamURL, since stage H also udp and rtp (parseUDP). Logos stay http and https only.
+func parseEntryURL(raw string) (parsedURL, string) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" {
+		return parsedURL{}, faultBadURL
+	}
+	if scheme := strings.ToLower(u.Scheme); udpScheme(scheme) {
+		u.Scheme = scheme
+		if _, ok := parseUDP(u); !ok {
+			return parsedURL{}, faultBadURL
+		}
+		return parsedURL{u: u}, ""
+	}
+	return parseStreamURL(raw)
 }
 
 // LocalHost is the default of Options.LocalTarget: an IP address of netguard.Local or the name

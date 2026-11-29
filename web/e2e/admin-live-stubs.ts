@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 
-// Stubs of the live TV administration (concept 28, contract 1.46.0) for the admin-live specs: the
+// Stubs of the live TV administration (concept 28, contract 1.47.0) for the admin-live specs: the
 // pages run against Playwright routes until the services are wired to the server (P10a). Every
 // name and host is made up (`.invalid`, `example.*`); nothing here is a real channel or provider.
 
@@ -13,7 +13,30 @@ export const containmentUnavailable = {
   consequence: 'original_only',
 } as const;
 
-export function overview(options: { hasSource?: boolean; containment?: object } = {}) {
+/**
+ * The network of the container (stage H, `LiveOverview.network`): bridge mode, two interfaces of
+ * the test range, the second without multicast. Addresses are test values, never chosen (`17`).
+ */
+export function network(options: { mode?: string; multicastSuspectMissing?: boolean } = {}) {
+  return {
+    mode: options.mode ?? 'bridge',
+    interfaces: [
+      { name: 'eth0', addresses: ['192.168.1.5'], multicast: true },
+      { name: 'eth1', addresses: ['10.0.0.5'], multicast: false },
+    ],
+    multicastSuspectMissing: options.multicastSuspectMissing ?? false,
+  };
+}
+
+export function overview(
+  options: {
+    hasSource?: boolean;
+    containment?: object;
+    network?: object;
+    localTargets?: number;
+    localTargetSources?: number;
+  } = {},
+) {
   const hasSource = options.hasSource ?? true;
   return {
     counts: {
@@ -24,6 +47,12 @@ export function overview(options: { hasSource?: boolean; containment?: object } 
       viewers: hasSource ? 7 : 0,
       transcodes: hasSource ? 2 : 0,
       disturbed: hasSource ? 1 : 0,
+      ...(options.localTargets !== undefined
+        ? {
+            localTargets: options.localTargets,
+            localTargetSources: options.localTargetSources ?? 0,
+          }
+        : {}),
     },
     attention: hasSource
       ? [
@@ -47,6 +76,7 @@ export function overview(options: { hasSource?: boolean; containment?: object } 
       : {},
     setup: { hasSource, hasChannels: hasSource, accountsEnabled: hasSource ? 1 : 0 },
     containment: options.containment ?? { state: 'available' },
+    ...(options.network ? { network: options.network } : {}),
   };
 }
 
@@ -109,6 +139,30 @@ export const ingests = [
   },
 ];
 
+/**
+ * A receiver of a multicast group over RTP in the home network (stage H, `LiveIngest.udp`): its
+ * counters so far, with a receive buffer the host's rmem_max limited (12 4.10, R-H5).
+ */
+export const udpIngest = {
+  channelId: 31,
+  channelName: 'Testkanal Multicast',
+  number: 31,
+  source: { sourceName: 'Heimnetz Beispiel', rank: 1, site: 'rtp://239.10.0.1:5000' },
+  state: 'running',
+  reasons: ['viewer'],
+  since: minutesAgo(12),
+  viewers: 1,
+  udp: {
+    datagrams: 99_900,
+    lost: 100,
+    late: 4,
+    floodDropped: 0,
+    foreignDropped: 7,
+    invalidDropped: 2,
+    receiveBuffer: 425_984,
+  },
+};
+
 export const sources = [
   {
     id: 1,
@@ -150,6 +204,93 @@ export const sources = [
     counts: { channels: 120, active: 120, missing: 0, groups: 4, orphans: 120, orphanFavorites: 0 },
   },
 ];
+
+/**
+ * A source in the home network (stage H): a multicast stream with two confirmed groups, one of
+ * them from a hostname, listening on eth0, and a list whose entries point outside its targets.
+ */
+export const homeSource = {
+  id: 4,
+  kind: 'm3u_url',
+  name: 'Heimnetz Beispiel',
+  enabled: true,
+  site: 'https://iptv.example.invalid',
+  hasCredentials: false,
+  headerNames: [],
+  hasCustomUserAgent: false,
+  origins: [],
+  newChannelsEnabled: true,
+  takeGroups: true,
+  takeNumbers: true,
+  importState: 'ok',
+  lastImportAt: minutesAgo(30),
+  accessState: 'ok',
+  running: { viewers: 2 },
+  counts: { channels: 66, active: 64, missing: 0, groups: 3, orphans: 0, orphanFavorites: 0 },
+  listenInterface: 'eth0',
+  localTargets: [
+    {
+      id: 11,
+      protocol: 'tcp',
+      address: '192.168.1.20',
+      prefixLength: 32,
+      portFrom: 8080,
+      portTo: 8080,
+      wide: false,
+      hostname: 'nas.example.invalid',
+      confirmedAt: minutesAgo(300),
+    },
+    {
+      id: 12,
+      protocol: 'udp',
+      address: '239.10.0.1',
+      prefixLength: 32,
+      portFrom: 5000,
+      portTo: 5000,
+      wide: false,
+      confirmedAt: minutesAgo(300),
+    },
+  ],
+  localNotAllowed: [
+    { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 },
+    { network: '239.10.1.0/24', port: 5000, scheme: 'udp', entries: 3 },
+  ],
+};
+
+/** The answer of `resolveLiveNetTarget` for one address or network as the server forms it. */
+export function resolution(
+  host: string,
+  options: {
+    protocol?: string;
+    prefixLength?: number;
+    portFrom: number;
+    portTo?: number;
+    hostname?: boolean;
+    addresses?: string[];
+  },
+) {
+  const prefixLength = options.prefixLength ?? 32;
+  const portTo = options.portTo ?? options.portFrom;
+  const addressCount = 2 ** (32 - prefixLength);
+  const portCount = portTo - options.portFrom + 1;
+  return {
+    protocol: options.protocol ?? 'tcp',
+    host,
+    hostname: options.hostname ?? false,
+    addresses: (options.addresses ?? [host]).map((address) => ({
+      address,
+      prefixLength,
+      portFrom: options.portFrom,
+      portTo,
+      wide: addressCount > 1 || portCount > 1,
+      addressCount,
+      portCount,
+    })),
+    refused: [],
+    confirmToken: `token-${host}`,
+    expiresAt: NOW + 600_000,
+  };
+}
 
 export const imports = [
   {

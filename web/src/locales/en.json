@@ -2535,7 +2535,8 @@
           "source_import_failed": "Import «{{source}}» failed: {{reason}} The previous list stays active.",
           "source_access_check": "Source «{{source}}»: check the access. {{reason}}",
           "source_host_mismatch": "Source «{{source}}» names hosts outside its origins; no credentials go there.",
-          "other": "Live TV reports something since {{time}}."
+          "other": "Live TV reports something since {{time}}.",
+          "multicast_no_packets": "{{channel}} has received no multicast packets since {{time}}. The network for multicast is probably missing. See the installation guide."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2559,7 +2560,10 @@
           "ofMax": "{{count}} of {{max}}",
           "viewers": "Viewers",
           "transcodes_one": "{{number}} transcode",
-          "transcodes_other": "{{number}} transcodes"
+          "transcodes_other": "{{number}} transcodes",
+          "targets": "Fixed targets in the home network",
+          "targetsNote_one": "for {{number}} source",
+          "targetsNote_other": "for {{number}} sources"
         },
         "state": {
           "ready": "Ready",
@@ -2651,8 +2655,12 @@
           "origins": "Further origins",
           "hostMismatch": "The list names hosts outside the origins; no credentials and headers go there.",
           "runs": "Last imports",
-          "noRuns": "No import yet."
-        }
+          "noRuns": "No import yet.",
+          "targets": "Fixed targets in the home network",
+          "interface": "Interface"
+        },
+        "targets_one": "{{number}} fixed target in the home network",
+        "targets_other": "{{number}} fixed targets in the home network"
       },
       "test": {
         "failed": "Test failed",
@@ -2671,7 +2679,9 @@
         "response": "Response time",
         "firstFrame": "First picture after",
         "seconds": "{{value}} s",
-        "noAudio": "No sound detected"
+        "noAudio": "No sound detected",
+        "localHint": "The address is in the home network ({{address}}). Confirm it as a fixed target of this source.",
+        "notConnected": "Slouchcat made no connection for this."
       },
       "form": {
         "newTitle": "Add source",
@@ -2705,7 +2715,7 @@
             "m3u_url": "The provider gives you an address of a channel list.",
             "m3u_file": "You have a file with channels.",
             "xtream": "The provider gives you a server, a user name and a password. Only live TV is taken over, no films and series.",
-            "single": "One address for one channel: HTTP(S) with MPEG-TS or HLS."
+            "single": "One address for one channel: HTTP(S) with MPEG-TS or HLS; in the home network also UDP, RTP and multicast, for example udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2833,7 +2843,8 @@
           "missing": "Missing",
           "duplicate": "Possible duplicates",
           "faulty": "Faulty entries",
-          "unchanged": "Unchanged"
+          "unchanged": "Unchanged",
+          "blockedLocal": "Target in the home network not allowed"
         },
         "keptAlways": "Always kept: own names, own logos, groups, channel numbers, the viewers’ favourites and mappings.",
         "missingNote": "Missing channels are hidden from viewers; their details stay stored.",
@@ -2883,7 +2894,10 @@
         "deleteTitle": "Delete channel «{{name}}»?",
         "deleteBody_one": "{{count}} profile has it as a favourite; the favourite is lost.",
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
-        "deleted": "«{{name}}» is deleted."
+        "deleted": "«{{name}}» is deleted.",
+        "blockedLocal_one": "{{number}} entry points to a target in the home network outside the allowed ones.",
+        "blockedLocal_other": "{{number}} entries point to targets in the home network outside the allowed ones.",
+        "blockedLocalBody": "Slouchcat did not call them and never connects to them until you allow their target for this source."
       },
       "channels": {
         "title": "Channels",
@@ -3087,6 +3101,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "without sound: no containment for the conversion"
+        },
+        "udp": {
+          "title": "Receive over UDP",
+          "datagrams": "Datagrams received",
+          "loss": "Loss",
+          "lossValue": "{{lost}} missing in the RTP sequence ({{percent}}) · {{late}} late or twice",
+          "lossNone": "not measurable: UDP without RTP has no sequence numbers",
+          "dropped": "Dropped",
+          "droppedValue": "flood {{flood}} · sender not allowed {{foreign}} · invalid {{invalid}}",
+          "buffer": "Receive buffer granted",
+          "bufferValue": "{{granted}} of {{asked}}",
+          "bufferLimited": "limited by net.core.rmem_max of the host; packets get lost at peaks"
         }
       },
       "diagnostics": {
@@ -3185,7 +3211,155 @@
           "single_stream": "single-connection mode",
           "access_check": "check access",
           "import_done": "import done",
-          "import_failed": "import failed"
+          "import_failed": "import failed",
+          "net_target_confirmed": "fixed target confirmed",
+          "net_target_revoked": "fixed target revoked"
+        },
+        "target": "{{host}} · port {{port}}",
+        "by": "by {{account}}",
+        "targetRange": "{{host}} · ports {{from}}–{{to}}",
+        "fromHostname": "from {{hostname}}",
+        "udp": "datagrams {{datagrams}} · lost {{lost}} · dropped {{dropped}}"
+      },
+      "netTargets": {
+        "step": "2a · Fixed targets in the home network",
+        "panel": "Targets in the home network",
+        "intro": "Allow one by one each device in the home network that this source may reach: per target one address and one port, for example 192.168.1.20 and 9981 or the multicast group 239.10.0.1 and 5000. Slouchcat resolves a hostname when you check it and stores the addresses it finds.",
+        "none": "No targets in the home network.",
+        "label": "Fixed targets in the home network",
+        "fromHostname": "from {{hostname}}",
+        "wide": "Network or range",
+        "unsaved": "new, not saved yet",
+        "confirmed": "confirmed",
+        "changed": "Address changed",
+        "confirmAgain": "Confirm new address",
+        "confirmAgainLabel": "Confirm new address for {{target}}",
+        "revoke": "Revoke",
+        "revokeLabel": "Revoke target {{target}}",
+        "remove": "Remove",
+        "removeLabel": "Remove target {{target}}",
+        "add": "Add target",
+        "target": "Target (address or hostname)",
+        "targetHelp": "An address like 192.168.1.20, a multicast group like 239.10.0.1 or a hostname.",
+        "network": "Network",
+        "networkHelp": "At most 16 addresses: /28 for IPv4, /124 for IPv6, for example 192.168.1.16/28. Never with a gateway.",
+        "portLabel": "Port",
+        "portHelp": "One port; for UDP, RTP and multicast the port Slouchcat listens on, from 1024.",
+        "portRange": "Port or range",
+        "portRangeHelp": "At most 16 ports, for example 5000-5015; for UDP and RTP from 1024.",
+        "check": "Check",
+        "toWide": "Network instead of address …",
+        "toSingle": "Single address instead of network",
+        "max_one": "At most {{count}} target per source.",
+        "max_other": "At most {{count}} targets per source.",
+        "problem": {
+          "hostMissing": "Enter an address or a hostname.",
+          "networkNeedsWide": "This takes a single address. Allow a network with “Network instead of address …”.",
+          "rangeNeedsWide": "This takes a single port. Allow a range with “Network instead of address …”.",
+          "portInvalid": "Enter a port from 1 to 65535.",
+          "tooManyPorts": "At most 16 ports in a range."
+        },
+        "resolved": "Checked: {{host}}. Slouchcat made no connection for this.",
+        "resolvedHostname": "{{host}} resolved. The addresses are stored, not the name; if the resolution changes, the page asks again.",
+        "candidates": "Addresses that can be allowed",
+        "refusedLabel": "Addresses that can never be allowed",
+        "refusedChip": "never allowed",
+        "nothing": "None of these addresses can be allowed.",
+        "wideLabel": "Second confirmation",
+        "wideConfirm": "I allow {{addresses}} and {{ports}}. The channel list of this source may then reach every device in this range on these ports, even without you noticing.",
+        "addresses_one": "{{count}} address",
+        "addresses_other": "{{count}} addresses",
+        "portCount_one": "{{count}} port",
+        "portCount_other": "{{count}} ports",
+        "take_one": "Take as target",
+        "take_other": "Take {{count}} addresses as targets",
+        "takeNew_one": "Take new address",
+        "takeNew_other": "Take {{count}} new addresses",
+        "confirmLabel": "Confirmation",
+        "v3": "With this permission Slouchcat may call exactly these targets in your home network for this source. Only allow devices you know. Other sources and other parts of Slouchcat stay separated from the home network.",
+        "v3Udp": "A UDP or multicast source trusts every device in this network. A device in the home network can fake the picture and sound of this channel; profiles with an age limit see it too, and it gets recorded. A separate network (VLAN) for multicast is recommended.",
+        "v3Provider": "The provider of this list can reach the allowed targets through the entries of the list without you doing anything.",
+        "unconfirmed": "Confirm the new targets. Without the confirmation Slouchcat does not save them.",
+        "interface": "Interface for UDP, RTP and multicast",
+        "interfaceNone": "none chosen",
+        "noMulticast": "without multicast",
+        "interfaceGone": "{{name}} (no longer present)",
+        "interfaceHelp": "Slouchcat listens only on the address of this interface, never on all of them, and sends nothing there.",
+        "multicastMissing": "The network for multicast is probably missing. See the installation guide.",
+        "hostMode": "Network mode “host”: security consequences",
+        "hostModeBody": "Slouchcat shares the network of the host. The server then reaches services that listen only on 127.0.0.1 there, and the addresses of the host; Slouchcat never allows them as fixed targets. Protect such services with a sign-in, check SLOUCHCAT_TRUSTED_PROXIES and, where you can, give the container a network of its own instead of “host”.",
+        "mode": {
+          "bridge": "Network mode bridge",
+          "host": "Network mode “host”",
+          "own": "Own network of the container"
+        },
+        "port": "port {{port}}",
+        "ports": "ports {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: never allowed.",
+          "unspecified": "Unspecified address (0.0.0.0 or ::): never allowed.",
+          "link_local": "Link-local, including the metadata addresses: never allowed.",
+          "own_address": "Slouchcat’s own address: never allowed.",
+          "own_network": "Network of an own interface as a whole: never allowed.",
+          "host_address": "Address of the host in network mode “host”: never allowed.",
+          "gateway": "The network contains a gateway: never allowed. Allow single addresses.",
+          "too_wide": "Too large: at most 16 addresses (/28 for IPv4, /124 for IPv6) and 16 ports.",
+          "public": "Public address: it needs no permission.",
+          "unknown": "Not allowed ({{code}}).",
+          "reserved": "Reserved address (for example 240.0.0.0/4 or an IPv6 transition range): never allowed.",
+          "multicast": "Not allowed: a multicast control group (224.0.0.0/24, ff02::/16), a network only partly made of groups, or a group fetched over HTTP. Multicast works only with receive over UDP or RTP.",
+          "invalid": "Not a valid target: check the address, network and ports.",
+          "privileged_port": "Port below 1024: never allowed for receiving over UDP or RTP."
+        },
+        "errors": {
+          "unresolvable": "The hostname cannot be resolved.",
+          "tooWide": "Too large: at most 16 addresses (/28 for IPv4, /124 for IPv6) and 16 ports.",
+          "tooMany": "At most 16 targets per source.",
+          "confirmToken": "The confirmation expired, belongs to another source or no longer matches the resolution. Check the target again.",
+          "wideConfirm": "The second confirmation for the network or range is missing.",
+          "hostInvalid": "This is neither an address nor a hostname. Enter it without scheme, port and path, for example 192.168.1.20.",
+          "invalidTarget": "The network or the ports are invalid. A network starts at its first address, for example 192.168.1.16/28; a range goes from low to high.",
+          "incomplete": "A new target is missing details. Check it again.",
+          "duplicate": "This target is already in the list.",
+          "staleTarget": "A stored target no longer exists. Reload the page and check the list.",
+          "interface": "This interface does not exist (any more). Choose one from the list.",
+          "badUrl": "Invalid address. UDP and RTP only listen on ports from 1024.",
+          "protocol": "Choose how Slouchcat reaches the target: fetch over HTTP or receive over UDP or RTP.",
+          "privilegedPort": "UDP and RTP only listen on ports from 1024."
+        },
+        "toStep": "Back to step 2: confirm target",
+        "open": "Open targets in the home network",
+        "free": "Allow these targets",
+        "summary_one": "{{count}} confirmed",
+        "summary_other": "{{count}} confirmed",
+        "summaryNone": "none",
+        "summaryInterface": "interface {{name}}",
+        "revokeTitle_one": "Revoke fixed target?",
+        "revokeTitle_other": "Revoke {{count}} fixed targets?",
+        "revokeBody_one": "Slouchcat may no longer call {{targets}} for this source.",
+        "revokeBody_other": "Slouchcat may no longer call these {{count}} targets for this source: {{targets}}.",
+        "revokeRunning_one": "{{count}} viewer is watching through this source right now. Connections to the revoked targets end within 5 seconds.",
+        "revokeRunning_other": "{{count}} viewers are watching through this source right now. Connections to the revoked targets end within 5 seconds.",
+        "revokeIdle": "Nothing runs through this source right now.",
+        "revokeAction": "Revoke",
+        "outsideTitle": "Targets in the home network outside the allowed ones",
+        "outside_one": "{{number}} channel points to a target in the home network outside the allowed ones. Slouchcat never opens a connection to it.",
+        "outside_other": "{{number}} channels point to targets in the home network outside the allowed ones. Slouchcat never opens a connection to them.",
+        "outsideLabel": "Networks and ports outside the allowed ones",
+        "outsideEntries_one": "{{number}} channel",
+        "outsideEntries_other": "{{number}} channels",
+        "udpTitle": "A device in the home network can fake this channel",
+        "multicastMissingBody": "For multicast the container needs the network of the host (extra file compose.live-hostnet.yaml) or a network of its own. The installation guide shows both.",
+        "guide": "Installation guide: live TV from the home network",
+        "protocol": {
+          "label": "How does Slouchcat reach the target?",
+          "help": "A target allows exactly one kind. A device that needs both gets two targets.",
+          "tcp": "Fetch over HTTP or HTTPS (channel list, stream from a device)",
+          "udp": "Receive over UDP or RTP (multicast, sending device in the home network)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
         }
       }
     },

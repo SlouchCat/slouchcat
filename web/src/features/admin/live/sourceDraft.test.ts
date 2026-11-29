@@ -72,6 +72,34 @@ describe('writeOf (LA-03, secrets only writable)', () => {
     expect(touchesAccess({ url: 'https://a.invalid' })).toBe(true);
     expect(touchesAccess({ origins: [] })).toBe(true);
     expect(touchesAccess({ username: '' })).toBe(true);
+    // Fixed targets and the listening interface end the receivers too (contract 1.47.0).
+    expect(touchesAccess({ localTargets: [] })).toBe(true);
+    expect(touchesAccess({ listenInterface: 'eth0' })).toBe(true);
+  });
+
+  it('sends the targets and the interface only when they changed', () => {
+    const withTargets: LiveSource = {
+      ...stored,
+      listenInterface: 'eth0',
+      localTargets: [
+        {
+          id: 4,
+          protocol: 'udp',
+          address: '239.10.0.1',
+          prefixLength: 32,
+          portFrom: 5000,
+          portTo: 5000,
+          wide: false,
+          confirmedAt: 1,
+        },
+      ],
+    };
+    const draft = draftOfSource(withTargets);
+    expect(writeOf(draft, withTargets)).toEqual({});
+    expect(writeOf({ ...draft, targets: [], listenInterface: '' }, withTargets)).toEqual({
+      localTargets: [],
+      listenInterface: '',
+    });
   });
 });
 

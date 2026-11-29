@@ -170,6 +170,9 @@ type Options struct {
 	// on the routes of the live token lt (liveAuth).
 	Live      LiveService
 	LiveAdmin LiveAdminService
+	// LiveNetTargets resolves fixed targets in the home network (concept 28 stage H, contract
+	// 1.47.0); nil answers 501 on resolveLiveNetTarget.
+	LiveNetTargets LiveNetTargetService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.

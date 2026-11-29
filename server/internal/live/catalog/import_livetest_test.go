@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -42,7 +43,7 @@ func simHarness(t *testing.T) (*harness, *livetest.Sim, *livetest.Sensor) {
 	}
 	sensor := livetest.NewSensor(nil)
 	f := NewHTTPFetcher(FetcherOptions{
-		Control: sensor.Control(netguard.NewGuard().Control),
+		Control: sensor.Control(netguard.NewGuard(netguard.Rules{}).Control),
 		Refused: func(err error) bool {
 			return errors.Is(err, netguard.ErrRefused) || errors.Is(err, livetest.ErrForbiddenTarget)
 		},
@@ -202,6 +203,12 @@ func TestSimulatorStreamTest(t *testing.T) {
 	if res.Result != "single_stream" || res.Stream == nil || !res.Stream.Reachable || res.Stream.FirstFrameMs == nil ||
 		res.Stream.Params == nil || res.Stream.Params.VideoCodec != "h264" || len(res.Stream.Params.Audio) != 1 {
 		t.Fatalf("test %+v %+v %+v", res, res.Stream, res.Stream.Params)
+	}
+	// The simulator counts the close when its reader sees the client hang up, after TestSource
+	// returned: wait for it (as the tests of livetest do), a connection left open never gets there.
+	closed := time.Now().Add(3 * time.Second)
+	for sim.Stats("/ts/q-a").Open != 0 && time.Now().Before(closed) {
+		time.Sleep(10 * time.Millisecond)
 	}
 	if st := sim.Stats("/ts/q-a"); st.Requests != 1 || st.Open != 0 {
 		t.Errorf("simulator %+v", st)

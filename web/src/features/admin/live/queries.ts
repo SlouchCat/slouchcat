@@ -9,6 +9,7 @@ import type {
   LiveCategory,
   LiveChannelUpdate,
   LiveImportItemKind,
+  LiveNetTargetResolveRequest,
   LiveSourceTestRequest,
   LiveSourceWrite,
 } from './types';
@@ -135,6 +136,14 @@ export const deleteLiveSource = (sourceId: number, orphans: 'keep' | 'delete', c
 
 export const testLiveSource = (body: LiveSourceTestRequest) =>
   request(api.POST('/admin/live/source-tests', { body }));
+
+/**
+ * Resolves a fixed target in the home network once (stage H, LA-03 step 2a): the addresses to
+ * confirm with a token bound to this administrator for 10 minutes, and the refused ones with their
+ * reason. Nothing connects to the target; at most 10 a minute (429 `live_too_fast`).
+ */
+export const resolveLiveNetTarget = (body: LiveNetTargetResolveRequest) =>
+  request(api.POST('/admin/live/net-targets/resolve', { body }));
 
 export const refreshLiveSource = (sourceId: number) =>
   request(api.POST('/admin/live/sources/{sourceId}/refresh', { params: { path: { sourceId } } }));

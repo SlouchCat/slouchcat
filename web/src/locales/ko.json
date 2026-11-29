@@ -2455,7 +2455,8 @@
           "source_import_failed": "“{{source}}” 가져오기 실패: {{reason}} 기존 목록이 계속 사용돼요.",
           "source_access_check": "소스 “{{source}}”: 접속 정보를 확인하세요. {{reason}}",
           "source_host_mismatch": "소스 “{{source}}”이(가) 오리진 밖의 호스트를 지정해요. 그곳으로는 로그인 정보를 보내지 않아요.",
-          "other": "실시간 TV에서 {{time}}부터 알릴 내용이 있어요."
+          "other": "실시간 TV에서 {{time}}부터 알릴 내용이 있어요.",
+          "multicast_no_packets": "{{channel}} 채널이 {{time}}부터 멀티캐스트 패킷을 받지 못하고 있어요. 멀티캐스트용 네트워크가 없는 것 같아요. 설치 안내를 참고하세요."
         },
         "link": {
           "diagnostics": "진단 열기",
@@ -2478,7 +2479,9 @@
           "ingestsNote": "소스 접속",
           "ofMax": "{{max}}개 중 {{count}}개",
           "viewers": "시청자",
-          "transcodes_other": "트랜스코딩 {{number}}개"
+          "transcodes_other": "트랜스코딩 {{number}}개",
+          "targets": "홈 네트워크의 고정 대상",
+          "targetsNote_other": "소스 {{number}}개"
         },
         "state": {
           "ready": "준비됨",
@@ -2565,8 +2568,11 @@
           "origins": "추가 오리진",
           "hostMismatch": "목록이 오리진 밖의 호스트를 지정해요. 그곳으로는 로그인 정보와 헤더를 보내지 않아요.",
           "runs": "최근 가져오기",
-          "noRuns": "아직 가져오기가 없어요."
-        }
+          "noRuns": "아직 가져오기가 없어요.",
+          "targets": "홈 네트워크의 고정 대상",
+          "interface": "인터페이스"
+        },
+        "targets_other": "홈 네트워크의 고정 대상 {{number}}개"
       },
       "test": {
         "failed": "테스트 실패",
@@ -2585,7 +2591,9 @@
         "response": "응답 시간",
         "firstFrame": "첫 화면까지",
         "seconds": "{{value}}초",
-        "noAudio": "소리가 감지되지 않음"
+        "noAudio": "소리가 감지되지 않음",
+        "localHint": "이 주소는 홈 네트워크 안에 있어요({{address}}). 이 소스의 고정 대상으로 확정하세요.",
+        "notConnected": "이때 Slouchcat은 접속하지 않았어요."
       },
       "form": {
         "newTitle": "소스 추가",
@@ -2619,7 +2627,7 @@
             "m3u_url": "제공자가 채널 목록 주소를 알려 준 경우예요.",
             "m3u_file": "채널이 담긴 파일이 있는 경우예요.",
             "xtream": "제공자가 서버, 사용자 이름, 비밀번호를 알려 준 경우예요. 실시간 TV만 가져오며 영화와 시리즈는 가져오지 않아요.",
-            "single": "채널 하나의 주소: MPEG-TS 또는 HLS를 쓰는 HTTP(S)."
+            "single": "채널 하나의 주소: MPEG-TS 또는 HLS를 쓰는 HTTP(S). 홈 네트워크에서는 UDP, RTP, 멀티캐스트도 쓸 수 있어요(예: udp://@239.10.0.1:5000)."
           }
         },
         "address": {
@@ -2744,7 +2752,8 @@
           "missing": "사라짐",
           "duplicate": "중복 가능성",
           "faulty": "오류 있는 항목",
-          "unchanged": "변경 없음"
+          "unchanged": "변경 없음",
+          "blockedLocal": "홈 네트워크 안의 대상은 허용되지 않음"
         },
         "keptAlways": "항상 유지되는 것: 직접 정한 이름, 직접 정한 로고, 그룹, 채널 번호, 시청자의 즐겨찾기, 매핑.",
         "missingNote": "사라진 채널은 시청자에게 숨겨져요. 정보는 그대로 저장돼요.",
@@ -2792,7 +2801,9 @@
         "deleteLabel": "{{name}} 삭제",
         "deleteTitle": "채널 “{{name}}”을(를) 삭제할까요?",
         "deleteBody_other": "프로필 {{count}}개가 즐겨찾기에 추가했어요. 즐겨찾기가 사라져요.",
-        "deleted": "“{{name}}”을(를) 삭제했어요."
+        "deleted": "“{{name}}”을(를) 삭제했어요.",
+        "blockedLocal_other": "항목 {{number}}개가 허용되지 않은 홈 네트워크 안의 대상을 가리켜요.",
+        "blockedLocalBody": "Slouchcat은 이 항목에 접속한 적이 없고, 이 소스에서 해당 대상을 허용하기 전까지는 절대 접속하지 않아요."
       },
       "channels": {
         "title": "채널",
@@ -2983,6 +2994,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "소리 없음: 변환용 격리 환경 없음"
+        },
+        "udp": {
+          "title": "UDP 수신",
+          "datagrams": "받은 데이터그램",
+          "loss": "손실",
+          "lossValue": "RTP 시퀀스 누락 {{lost}}({{percent}}) · 지연 또는 중복 {{late}}",
+          "lossNone": "측정할 수 없음: RTP 없는 UDP에는 시퀀스 번호가 없어요",
+          "dropped": "폐기됨",
+          "droppedValue": "플러드 {{flood}} · 허용되지 않은 발신자 {{foreign}} · 잘못됨 {{invalid}}",
+          "buffer": "확보된 수신 버퍼",
+          "bufferValue": "{{asked}} 중 {{granted}}",
+          "bufferLimited": "호스트의 net.core.rmem_max로 제한됨. 트래픽이 몰릴 때 패킷이 손실돼요"
         }
       },
       "diagnostics": {
@@ -3076,7 +3099,144 @@
           "single_stream": "단일 접속 모드",
           "access_check": "접속 정보 확인",
           "import_done": "가져오기 완료",
-          "import_failed": "가져오기 실패"
+          "import_failed": "가져오기 실패",
+          "net_target_confirmed": "고정 대상 확정",
+          "net_target_revoked": "고정 대상 철회"
+        },
+        "target": "{{host}} · 포트 {{port}}",
+        "by": "작업자: {{account}}",
+        "targetRange": "{{host}} · 포트 {{from}}–{{to}}",
+        "fromHostname": "{{hostname}}에서",
+        "udp": "데이터그램 {{datagrams}} · 손실 {{lost}} · 폐기 {{dropped}}"
+      },
+      "netTargets": {
+        "step": "2a · 홈 네트워크의 고정 대상",
+        "panel": "홈 네트워크의 대상",
+        "intro": "이 소스가 접근해도 되는 홈 네트워크의 기기를 하나씩 허용하세요. 대상마다 주소와 포트를 하나씩 정해요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
+        "none": "홈 네트워크의 대상이 없어요.",
+        "label": "홈 네트워크의 고정 대상",
+        "fromHostname": "{{hostname}}에서",
+        "wide": "네트워크 또는 범위",
+        "unsaved": "새 항목, 아직 저장 안 됨",
+        "confirmed": "확정됨",
+        "changed": "주소 변경됨",
+        "confirmAgain": "새 주소 확정",
+        "confirmAgainLabel": "{{target}}의 새 주소 확정",
+        "revoke": "철회",
+        "revokeLabel": "대상 {{target}} 철회",
+        "remove": "제거",
+        "removeLabel": "대상 {{target}} 제거",
+        "add": "대상 추가",
+        "target": "대상(주소 또는 호스트 이름)",
+        "targetHelp": "192.168.1.20 같은 주소, 239.10.0.1 같은 멀티캐스트 그룹 또는 호스트 이름.",
+        "network": "네트워크",
+        "networkHelp": "주소는 최대 16개: IPv4는 /28, IPv6은 /124. 예: 192.168.1.16/28. 게이트웨이가 포함되면 안 돼요.",
+        "portLabel": "포트",
+        "portHelp": "포트 하나. UDP, RTP, 멀티캐스트에서는 Slouchcat이 수신 대기하는 포트이며 1024번 이상이어야 해요.",
+        "portRange": "포트 또는 범위",
+        "portRangeHelp": "포트는 최대 16개. 예: 5000-5015. UDP와 RTP는 1024번 이상이어야 해요.",
+        "check": "확인",
+        "toWide": "주소 대신 네트워크…",
+        "toSingle": "네트워크 대신 단일 주소",
+        "max_other": "소스당 대상은 최대 {{count}}개예요.",
+        "problem": {
+          "hostMissing": "주소나 호스트 이름을 입력하세요.",
+          "networkNeedsWide": "여기에는 주소 하나만 입력해요. 네트워크는 “주소 대신 네트워크…”에서 허용하세요.",
+          "rangeNeedsWide": "여기에는 포트 하나만 입력해요. 범위는 “주소 대신 네트워크…”에서 허용하세요.",
+          "portInvalid": "1부터 65535까지의 포트를 입력하세요.",
+          "tooManyPorts": "한 범위의 포트는 최대 16개예요."
+        },
+        "resolved": "확인함: {{host}}. 이때 Slouchcat은 접속하지 않았어요.",
+        "resolvedHostname": "{{host}} 조회 완료. 이름이 아니라 주소가 저장돼요. 조회 결과가 바뀌면 이 페이지에서 다시 물어봐요.",
+        "candidates": "허용할 수 있는 주소",
+        "refusedLabel": "허용할 수 없는 주소",
+        "refusedChip": "허용 불가",
+        "nothing": "이 주소는 모두 허용할 수 없어요.",
+        "wideLabel": "두 번째 확인",
+        "wideConfirm": "{{addresses}} 및 {{ports}} 허용에 동의해요. 그러면 이 소스의 채널 목록이 이 범위의 모든 기기에 이 포트로 접근할 수 있어요. 알아채지 못하는 사이에도 접근할 수 있어요.",
+        "addresses_other": "주소 {{count}}개",
+        "portCount_other": "포트 {{count}}개",
+        "take_other": "주소 {{count}}개를 대상으로 추가",
+        "takeNew_other": "새 주소 {{count}}개 반영",
+        "confirmLabel": "확인",
+        "v3": "이 허용으로 Slouchcat은 이 소스를 위해 홈 네트워크에서 정확히 이 대상들에만 접근할 수 있어요. 알고 있는 기기만 허용하세요. 다른 소스와 Slouchcat의 다른 부분은 계속 홈 네트워크와 분리돼요.",
+        "v3Udp": "UDP 또는 멀티캐스트 소스는 이 네트워크의 모든 기기를 신뢰해요. 홈 네트워크의 기기가 이 채널의 영상과 소리를 위조할 수 있어요. 위조된 내용은 연령 제한이 있는 프로필에도 보이고 녹화도 돼요. 멀티캐스트에는 별도 네트워크(VLAN)를 권장해요.",
+        "v3Provider": "이 목록의 제공자는 사용자가 아무것도 하지 않아도 목록의 항목을 통해 허용된 대상에 접근할 수 있어요.",
+        "unconfirmed": "새 대상을 확정하세요. 확정하지 않으면 Slouchcat이 저장하지 않아요.",
+        "interface": "UDP, RTP, 멀티캐스트용 인터페이스",
+        "interfaceNone": "선택 안 함",
+        "noMulticast": "멀티캐스트 없음",
+        "interfaceGone": "{{name}}(더 이상 없음)",
+        "interfaceHelp": "Slouchcat은 이 인터페이스의 주소에서만 수신 대기하고 모든 주소에서 대기하지 않으며, 그곳으로 아무것도 보내지 않아요.",
+        "multicastMissing": "멀티캐스트용 네트워크가 없는 것 같아요. 설치 안내를 참고하세요.",
+        "hostMode": "네트워크 모드 “host”: 보안상 영향",
+        "hostModeBody": "Slouchcat이 호스트의 네트워크를 함께 써요. 그러면 서버가 호스트에서 127.0.0.1에서만 수신 대기하는 서비스와 호스트의 주소에 접근할 수 있어요. Slouchcat은 이들을 고정 대상으로 절대 허용하지 않아요. 이런 서비스는 로그인으로 보호하고, SLOUCHCAT_TRUSTED_PROXIES를 확인하세요. 가능하면 “host” 대신 컨테이너 전용 네트워크를 쓰세요.",
+        "mode": {
+          "bridge": "네트워크 모드 bridge",
+          "host": "네트워크 모드 “host”",
+          "own": "컨테이너 전용 네트워크"
+        },
+        "port": "포트 {{port}}",
+        "ports": "포트 {{from}}–{{to}}",
+        "refused": {
+          "loopback": "루프백: 허용할 수 없어요.",
+          "unspecified": "지정되지 않은 주소(0.0.0.0 또는 ::): 허용할 수 없어요.",
+          "link_local": "링크 로컬(메타데이터 주소 포함): 허용할 수 없어요.",
+          "own_address": "Slouchcat 자신의 주소: 허용할 수 없어요.",
+          "own_network": "자체 인터페이스의 네트워크 전체: 허용할 수 없어요.",
+          "host_address": "네트워크 모드 “host”에서 호스트의 주소: 허용할 수 없어요.",
+          "gateway": "네트워크에 게이트웨이가 있어요: 허용할 수 없어요. 개별 주소를 허용하세요.",
+          "too_wide": "너무 넓어요: 주소는 최대 16개(IPv4는 /28, IPv6은 /124), 포트는 최대 16개예요.",
+          "public": "공인 주소: 허용이 필요 없어요.",
+          "unknown": "허용할 수 없어요({{code}}).",
+          "reserved": "예약된 주소(예: 240.0.0.0/4 또는 IPv6 전환 범위): 허용할 수 없어요.",
+          "multicast": "허용할 수 없어요: 멀티캐스트 제어 그룹(224.0.0.0/24, ff02::/16), 일부만 그룹으로 이루어진 네트워크, 또는 HTTP로 가져오는 그룹. 멀티캐스트는 UDP 또는 RTP 수신으로만 쓸 수 있어요.",
+          "invalid": "올바른 대상이 아니에요: 주소, 네트워크, 포트를 확인하세요.",
+          "privileged_port": "1024 미만 포트: UDP 또는 RTP 수신에는 허용할 수 없어요."
+        },
+        "errors": {
+          "unresolvable": "호스트 이름을 조회할 수 없어요.",
+          "tooWide": "너무 넓어요: 주소는 최대 16개(IPv4는 /28, IPv6은 /124), 포트는 최대 16개예요.",
+          "tooMany": "소스당 대상은 최대 16개예요.",
+          "confirmToken": "확인이 만료됐거나, 다른 소스의 확인이거나, 더 이상 조회 결과와 맞지 않아요. 대상을 다시 확인하세요.",
+          "wideConfirm": "네트워크 또는 범위에 대한 두 번째 확인이 없어요.",
+          "hostInvalid": "주소도 호스트 이름도 아니에요. 스킴, 포트, 경로 없이 입력하세요. 예: 192.168.1.20.",
+          "invalidTarget": "네트워크나 포트가 올바르지 않아요. 네트워크는 첫 번째 주소에서 시작해요(예: 192.168.1.16/28). 범위는 작은 값에서 큰 값 순서로 적어요.",
+          "incomplete": "새 대상에 필요한 정보가 빠졌어요. 다시 확인하세요.",
+          "duplicate": "이 대상은 이미 목록에 있어요.",
+          "staleTarget": "저장된 대상이 더 이상 없어요. 페이지를 새로 고치고 목록을 확인하세요.",
+          "interface": "이 인터페이스는 (더 이상) 없어요. 목록에서 하나를 선택하세요.",
+          "badUrl": "주소가 올바르지 않아요. UDP와 RTP는 1024번 이상의 포트에서만 수신 대기해요.",
+          "protocol": "Slouchcat이 대상에 접근하는 방식을 고르세요: HTTP로 가져오기 또는 UDP나 RTP로 수신.",
+          "privilegedPort": "UDP와 RTP는 1024번 이상의 포트에서만 수신 대기해요."
+        },
+        "toStep": "2단계로 돌아가기: 대상 확정",
+        "open": "홈 네트워크의 대상 열기",
+        "free": "이 대상 허용",
+        "summary_other": "{{count}}개 확정됨",
+        "summaryNone": "없음",
+        "summaryInterface": "인터페이스 {{name}}",
+        "revokeTitle_other": "고정 대상 {{count}}개를 철회할까요?",
+        "revokeBody_other": "Slouchcat은 이 소스를 위해 이 대상 {{count}}개에 더 이상 접근할 수 없어요: {{targets}}.",
+        "revokeRunning_other": "지금 시청자 {{count}}명이 이 소스로 시청 중이에요. 철회한 대상과의 접속은 5초 안에 끝나요.",
+        "revokeIdle": "지금 이 소스로 재생 중인 것이 없어요.",
+        "revokeAction": "철회",
+        "outsideTitle": "허용되지 않은 홈 네트워크의 대상",
+        "outside_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요. Slouchcat은 이 채널에 절대 접속하지 않아요.",
+        "outsideLabel": "허용되지 않은 네트워크와 포트",
+        "outsideEntries_other": "채널 {{number}}개",
+        "udpTitle": "홈 네트워크의 기기가 이 채널을 위조할 수 있어요",
+        "multicastMissingBody": "멀티캐스트를 쓰려면 컨테이너에 호스트의 네트워크(추가 파일 compose.live-hostnet.yaml)나 전용 네트워크가 필요해요. 두 방법 모두 설치 안내에 나와 있어요.",
+        "guide": "설치 안내: 홈 네트워크에서 받는 실시간 TV",
+        "protocol": {
+          "label": "Slouchcat이 대상에 어떻게 접근하나요?",
+          "help": "대상 하나에는 방식을 하나만 정할 수 있어요. 두 방식이 모두 필요한 기기는 대상을 두 개 만들어요.",
+          "tcp": "HTTP 또는 HTTPS로 가져오기(채널 목록, 기기의 스트림)",
+          "udp": "UDP 또는 RTP로 수신(멀티캐스트, 홈 네트워크의 송신 기기)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
         }
       }
     },

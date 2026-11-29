@@ -241,7 +241,9 @@
       "import": {
         "heading": "Import „{{name}}“ · {{time}}",
         "deleteTitle": "Sender „{{name}}“ löschen?",
-        "deleted": "„{{name}}“ ist gelöscht."
+        "deleted": "„{{name}}“ ist gelöscht.",
+        "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe.",
+        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz außerhalb der Freigabe."
       },
       "channels": {
         "enabled": "„{{name}}“ ist wieder für Zuschauer sichtbar.",
@@ -267,6 +269,31 @@
           },
           "noRoundRobin": "Eine Liste mit 10.000 Sendern wird nicht reihum geprüft."
         }
+      },
+      "netTargets": {
+        "problem": {
+          "networkNeedsWide": "Hier steht eine einzelne Adresse. Ein Netz gibst du über „Netz statt Adresse …“ frei.",
+          "rangeNeedsWide": "Hier steht ein einzelner Port. Einen Bereich gibst du über „Netz statt Adresse …“ frei."
+        },
+        "hostMode": "Netzmodus „host“: Sicherheitsfolgen",
+        "mode": {
+          "host": "Netzmodus „host“"
+        },
+        "refused": {
+          "host_address": "Adresse des Hosts im Netzmodus „host“: nie freigebbar.",
+          "too_wide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports."
+        },
+        "errors": {
+          "tooWide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports.",
+          "invalidTarget": "Netz oder Ports sind ungültig. Ein Netz beginnt an seiner ersten Adresse, zum Beispiel 192.168.1.16/28; ein Bereich geht von klein nach groß."
+        },
+        "outsideTitle": "Ziele im Heimnetz außerhalb der Freigabe",
+        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe. Slouchcat baut zu ihm nie eine Verbindung auf.",
+        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz außerhalb der Freigabe. Slouchcat baut zu ihnen nie eine Verbindung auf.",
+        "outsideLabel": "Netze und Ports außerhalb der Freigabe",
+        "hostModeBody": "Slouchcat teilt das Netz des Hosts. Dienste, die dort nur an 127.0.0.1 lauschen, und die Adressen des Hosts erreicht der Server dann; als feste Ziele gibt Slouchcat sie nie frei. Schütze solche Dienste mit einer Anmeldung, prüfe SLOUCHCAT_TRUSTED_PROXIES und nimm, wo es geht, ein eigenes Netz des Containers statt „host“.",
+        "revokeRunning_one": "Gerade schaut {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden.",
+        "revokeRunning_other": "Gerade schauen {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden."
       }
     },
     "editor": {

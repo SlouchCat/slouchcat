@@ -3,11 +3,12 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import { Notice, Skeleton, TextLink } from '@/ui';
+import { ButtonLink, Notice, Skeleton, TextLink } from '@/ui';
 import { AdminPage, AriaButton, StatusRegion, useStatusMessage } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
 import { clockText, codeText, liveProblem } from './format';
 import { ImportView } from './ImportView';
+import { targetsHref } from './netTargets';
 import { liveAdminKeys, liveImportQuery, liveSourceQuery, refreshLiveSource } from './queries';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
@@ -90,7 +91,17 @@ function ImportContent() {
         {data?.outcome === 'running' && (
           <Notice tone="info" title={t('admin.live.sources.importState.running')} />
         )}
-        {data && data.outcome !== 'failed' && <ImportView run={data} />}
+        {data && data.outcome !== 'failed' && (
+          <ImportView
+            run={data}
+            localNotAllowed={source.data?.localNotAllowed}
+            freeTargets={
+              <ButtonLink href={targetsHref(sourceId)} variant="secondary" icon="home">
+                {t('admin.live.netTargets.free')}
+              </ButtonLink>
+            }
+          />
+        )}
       </div>
     </AdminPage>
   );

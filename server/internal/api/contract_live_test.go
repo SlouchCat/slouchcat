@@ -239,16 +239,17 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 }
 
 // The live operations of stage 1a: exactly 45 (08 2.13), five of them binary routes in
-// binaryRoutes; viewers scoped with x-clients [app, tv] and 426, the administration admin without
-// x-clients; tags live and live-admin; contract version 1.46.0.
+// binaryRoutes, and resolveLiveNetTarget of stage H (contract 1.47.0, 18 4.6); viewers scoped with
+// x-clients [app, tv] and 426, the administration admin without x-clients; tags live and
+// live-admin; contract version 1.47.0.
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.46.0" {
-		t.Errorf("info.version %s, want 1.46.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.47.0" {
+		t.Errorf("info.version %s, want 1.47.0", v)
 	}
-	if len(ops) != 45 {
-		t.Errorf("%d live operations, want 45 (08 2.13 stage 1a)", len(ops))
+	if len(ops) != 46 {
+		t.Errorf("%d live operations, want 46 (08 2.13 stage 1a, 18 4.6 stage H)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
@@ -275,8 +276,8 @@ func TestLiveContractOperations(t *testing.T) {
 			}
 		}
 	}
-	// ADR 0009: no operation of a later stage (1b, 2, 3, H, 4, 5, 6) is described before its producer.
-	for _, later := range []string{"seekLiveSession", "switchLiveIngestSource", "applyHeldLiveSourceImport", "resolveLiveNetTarget",
+	// ADR 0009: no operation of a later stage (1b, 2, 3, 4, 5, 6) is described before its producer.
+	for _, later := range []string{"seekLiveSession", "switchLiveIngestSource", "applyHeldLiveSourceImport",
 		"bulkUpdateLiveChannels", "splitLiveChannelStream", "previewLiveChannelMerge", "mergeLiveChannels", "listLiveDuplicates",
 		"dismissLiveDuplicate", "uploadLiveChannelLogo", "listLiveGroups", "createLiveGroup", "getLiveGuide", "listLiveChannelProgrammes",
 		"getLiveProgramme", "searchLiveProgrammes", "getLiveProgrammeImage", "listLiveRecordings", "createLiveRecording",

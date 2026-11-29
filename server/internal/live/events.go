@@ -233,11 +233,38 @@ func (s *Service) Events(ctx context.Context, q model.LiveEventQuery) (model.Liv
 		e := model.LiveEvent{ID: row.ID, At: time.UnixMilli(row.At), Kind: row.Kind, ChannelID: row.ChannelID.Int64,
 			ChannelName: row.ChannelName, SourceID: row.SourceID.Int64, SourceName: row.SourceName, Code: row.Code.String}
 		if row.Detail.Valid {
+			// The host of a receiver event; for a fixed target confirmed or revoked by the
+			// catalogue (stage H, A-11) also its first port and the administrator.
+			// Since contract 1.47.0 also the last port and the hostname of a target, and the
+			// counters of a UDP or RTP receive (udpDetail).
 			var d struct {
-				Host string `json:"host"`
+				Host         string `json:"host"`
+				Port         int    `json:"port"`
+				PortTo       int    `json:"port_to"`
+				Hostname     string `json:"hostname"`
+				AccountEmail string `json:"account_email"`
+				UDP          *struct {
+					Datagrams int64 `json:"datagrams"`
+					Lost      int64 `json:"lost"`
+					Late      int64 `json:"late"`
+					Flood     int64 `json:"flood"`
+					Foreign   int64 `json:"foreign"`
+					Invalid   int64 `json:"invalid"`
+					Buffer    int   `json:"buffer"`
+				} `json:"udp"`
 			}
 			if json.Unmarshal([]byte(row.Detail.String), &d) == nil {
-				e.Host = d.Host
+				e.Host, e.AccountEmail, e.Hostname = d.Host, d.AccountEmail, d.Hostname
+				if d.Port >= 1 && d.Port <= 65535 {
+					e.Port = d.Port
+				}
+				if d.PortTo > e.Port && d.PortTo <= 65535 {
+					e.PortTo = d.PortTo
+				}
+				if u := d.UDP; u != nil {
+					e.UDP = &model.LiveUDPCounters{Datagrams: max(u.Datagrams, 0), Lost: max(u.Lost, 0), Late: max(u.Late, 0),
+						Flood: max(u.Flood, 0), Foreign: max(u.Foreign, 0), Invalid: max(u.Invalid, 0), ReceiveBuffer: max(u.Buffer, 0)}
+				}
 			}
 		}
 		page.Items = append(page.Items, e)

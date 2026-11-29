@@ -117,11 +117,25 @@ func (q *Queries) FinishLiveSourceImport(ctx context.Context, arg FinishLiveSour
 	return err
 }
 
+const getLiveAccountEmail = `-- name: GetLiveAccountEmail :one
+SELECT email FROM accounts WHERE id = ?
+`
+
+// The administrator of a confirmed or revoked fixed target, for the log of the administration
+// (SM-41, AK-L-270).
+func (q *Queries) GetLiveAccountEmail(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, getLiveAccountEmail, id)
+	var email string
+	err := row.Scan(&email)
+	return email, err
+}
+
 const getLiveChannelStreamTarget = `-- name: GetLiveChannelStreamTarget :one
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.xtream_stream_id, s.url_enc, s.site, s.scheme, s.state,
        s.list_user_agent_enc, s.list_referer_enc,
        src.kind AS source_kind, src.enabled AS source_enabled, src.url_enc AS source_url_enc,
-       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state
+       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state,
+       src.listen_interface
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 WHERE s.id = ?
@@ -147,6 +161,7 @@ type GetLiveChannelStreamTargetRow struct {
 	UserAgentEnc     sql.NullString
 	RulesRev         int64
 	AccessState      string
+	ListenInterface  sql.NullString
 }
 
 func (q *Queries) GetLiveChannelStreamTarget(ctx context.Context, id int64) (GetLiveChannelStreamTargetRow, error) {
@@ -172,12 +187,13 @@ func (q *Queries) GetLiveChannelStreamTarget(ctx context.Context, id int64) (Get
 		&i.UserAgentEnc,
 		&i.RulesRev,
 		&i.AccessState,
+		&i.ListenInterface,
 	)
 	return i, err
 }
 
 const getLiveSource = `-- name: GetLiveSource :one
-SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at FROM live_sources WHERE id = ?
+SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface FROM live_sources WHERE id = ?
 `
 
 func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, error) {
@@ -211,6 +227,7 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 		&i.HostMismatch,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ListenInterface,
 	)
 	return i, err
 }
@@ -370,7 +387,8 @@ const listLiveChannelStreamTargets = `-- name: ListLiveChannelStreamTargets :man
 SELECT s.id, s.source_id, s.rank, s.xtream_stream_id, s.url_enc, s.site, s.scheme, s.state,
        s.list_user_agent_enc, s.list_referer_enc,
        src.kind AS source_kind, src.enabled AS source_enabled, src.url_enc AS source_url_enc,
-       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state
+       src.username_enc, src.password_enc, src.user_agent_enc, src.rules_rev, src.access_state,
+       src.listen_interface
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 WHERE s.channel_id = ? AND s.missing_since IS NULL
@@ -396,6 +414,7 @@ type ListLiveChannelStreamTargetsRow struct {
 	UserAgentEnc     sql.NullString
 	RulesRev         int64
 	AccessState      string
+	ListenInterface  sql.NullString
 }
 
 // What a receiver needs to connect a channel (package live): its present source entries in rank
@@ -428,6 +447,7 @@ func (q *Queries) ListLiveChannelStreamTargets(ctx context.Context, channelID in
 			&i.UserAgentEnc,
 			&i.RulesRev,
 			&i.AccessState,
+			&i.ListenInterface,
 		); err != nil {
 			return nil, err
 		}
@@ -540,7 +560,7 @@ func (q *Queries) ListLiveSourceOrphans(ctx context.Context, sourceID int64) ([]
 
 const listLiveSources = `-- name: ListLiveSources :many
 
-SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at FROM live_sources ORDER BY name COLLATE NOCASE, id
+SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface FROM live_sources ORDER BY name COLLATE NOCASE, id
 `
 
 // Live TV sources (package store/liveq, concept 28, 07-datenmodell.md 3.2, 6, 10.3; owner: package
@@ -583,6 +603,7 @@ func (q *Queries) ListLiveSources(ctx context.Context) ([]LiveSource, error) {
 			&i.HostMismatch,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ListenInterface,
 		); err != nil {
 			return nil, err
 		}

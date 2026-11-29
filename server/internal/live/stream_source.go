@@ -78,7 +78,7 @@ func (s *Service) clientLocked(src *source, e Entry) (*ingest.Client, bool) {
 	}
 	if src.client == nil {
 		rev := e.RulesRev
-		src.client = s.newClient(ingest.Config{Current: func() bool { return src.current(rev) }})
+		src.client = s.newClient(ingest.Config{Current: func() bool { return src.current(rev) }, Rules: e.Rules})
 		src.clientRev = rev
 	}
 	return src.client, true

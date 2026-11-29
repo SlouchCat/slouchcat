@@ -112,7 +112,9 @@ func TestPrepare(t *testing.T) {
 			t.Errorf("%s: %v, want invalid_target", name, err)
 		}
 	}
-	// AK-L-031, AK-L-355: only http and https; the scheme is refused before any connection.
+	// AK-L-031, AK-L-355: only http and https, since stage H udp and rtp for the UDP receiver (a
+	// udp or rtp target without its listening interface is invalid); every other scheme is
+	// refused before any connection.
 	for _, raw := range []string{"file:///etc/passwd", "data:video/mp2t;base64,R0E=", "rtp://239.0.0.1:5000",
 		"udp://239.0.0.1:1234", "ftp://f.example.invalid/x.ts", "concat:http://a.example.invalid/x", "subfile:x",
 		"rtsp://a.example.invalid/x", "gopher://g.example.invalid/"} {

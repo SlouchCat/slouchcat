@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"net/netip"
 	"net/url"
 	"slices"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
 
@@ -44,22 +46,37 @@ type StreamProber struct {
 func NewStreamProber(ring RingProber) *StreamProber { return &StreamProber{Ring: ring} }
 
 // Probe receives t once and reports reachability, times and the parameters of the stream. A
-// failed receive is a LiveStreamTest with its stable code, not an error.
+// failed receive is a LiveStreamTest with its stable code, not an error. The connections use the
+// rules of the source (t.Rules): a stream in the home network is reached only at a fixed target.
+// A udp or rtp entry is checked against the targets first (12 4.10: a group or sender that is
+// no confirmed target is local_not_allowed, nothing is joined); a confirmed one is received by the
+// UDP receiver of package ingest on the listening interface of the source.
 func (p *StreamProber) Probe(ctx context.Context, t Target) (model.LiveStreamTest, error) {
 	u, err := url.Parse(t.URL.Reveal())
-	if err != nil || u.Host == "" {
+	var tg ingest.Target
+	switch {
+	case t.UDP != nil || udpScheme(t.Scheme):
+		if out, ok := probeUDP(t); !ok {
+			return out, nil
+		}
+		if err != nil {
+			return model.LiveStreamTest{Code: string(ingest.CodeInvalidTarget)}, nil
+		}
+		tg = ingest.Target{URL: u, Interface: t.ListenInterface}
+	case err != nil || u.Host == "":
 		return model.LiveStreamTest{Code: string(ingest.CodeInvalidTarget)}, nil
-	}
-	tg := ingest.Target{URL: u, Origins: t.Origins, Secure: t.Secure, Header: t.Credentials.Header, UserAgent: t.Credentials.UserAgent}
-	if t.SourceKind != kindXtream {
-		tg.Username, tg.Password = t.Credentials.Username, t.Credentials.Password
-	}
-	if tg.UserAgent == "" {
-		tg.UserAgent = t.ListUA
+	default:
+		tg = ingest.Target{URL: u, Origins: t.Origins, Secure: t.Secure, Header: t.Credentials.Header, UserAgent: t.Credentials.UserAgent}
+		if t.SourceKind != kindXtream {
+			tg.Username, tg.Password = t.Credentials.Username, t.Credentials.Password
+		}
+		if tg.UserAgent == "" {
+			tg.UserAgent = t.ListUA
+		}
 	}
 	newClient := p.client
 	if newClient == nil {
-		newClient = func() *ingest.Client { return ingest.NewClient(ingest.Config{}) }
+		newClient = func() *ingest.Client { return ingest.NewClient(ingest.Config{Rules: t.Rules}) }
 	}
 	c := newClient()
 	defer c.Close()
@@ -180,6 +197,30 @@ func (p *StreamProber) ringProbe(ctx context.Context, h *hub.Hub, params *model.
 		}
 		i++
 	}
+}
+
+// probeUDP checks a udp or rtp entry against the fixed targets of its source without a socket;
+// ok false: the answer is out, nothing is received.
+func probeUDP(t Target) (model.LiveStreamTest, bool) {
+	if t.UDP == nil {
+		return model.LiveStreamTest{Code: string(ingest.CodeInvalidTarget)}, false
+	}
+	g := netguard.NewGuard(t.Rules)
+	var err error
+	switch {
+	case t.UDP.Group.IsValid():
+		err = g.CheckGroup(netip.AddrPortFrom(t.UDP.Group, t.UDP.Port))
+	case t.UDP.Sender.IsValid():
+		if !inTargets(t.Rules.Targets, netguard.ProtoUDP, netip.AddrPortFrom(t.UDP.Sender, t.UDP.Port)) {
+			err = netguard.ErrRefused
+		}
+	default:
+		err = netguard.ErrRefused // a unicast stream from anyone: no target can allow it
+	}
+	if err != nil {
+		return model.LiveStreamTest{Code: string(ingest.CodeLocalNotAllowed)}, false
+	}
+	return model.LiveStreamTest{}, true
 }
 
 func ptrInt(v int) *int { return &v }

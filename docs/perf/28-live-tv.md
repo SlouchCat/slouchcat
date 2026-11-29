@@ -1,6 +1,7 @@
 # Konzept 28 «Live-TV»: Werte beim Bau
 
-Stand 29. November 2026, Stufe 1a «Sender schauen» (Zweig `claude/live-tv-sender`). Die Messungen der Stufe V
+Stand 29. November 2026, Stufe 1a «Sender schauen» (Zweig `claude/live-tv-sender`) und Stufe H «Quellen im
+Heimnetz» (Abschnitt unten). Die Messungen der Stufe V
 (`docs/planning/28-live-tv/18-umsetzungsplan.md` Abschnitt 2.2, V-1 bis V-13) und die Messungen während des Baus
 (`17` Abschnitt 8.2: `05` M-1, M-6, M-7, M-8, M-22, `13` M-2, M-5, M-6) hat Marco am 29. November 2026 gestrichen
 (dritter Nachtrag zu Frage 37); sie sind kein Tor und hier **nicht** gemacht. Was unten steht, sind Werte, die beim
@@ -19,9 +20,24 @@ Bau ohnehin angefallen sind: auf Marcos Rechner (28 Kerne, Kernel 7.0, NVENC), g
 | Löschen eines Profils mit drei Live-Sitzungen | weit unter der Grenze von 30 s, keine Anfrage daneben gestört | `TestLiveDeleteProfileWithSessions` unter `-race` (Teil von `AK-L-322`) | P10 |
 | Wöchentliches Fuzzing der Parser | 9 Ziele × 60 s plus Minimieren, rund 11 min in der Gruppe «rest» des wöchentlichen Laufs (geschätzt, noch kein Lauf) | `task server:fuzz:live` | P10 |
 
+### Stufe H «Quellen im Heimnetz» (Zweig `claude/live-tv-heimnetz`)
+
+Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner gegen den Simulator auf Loopback, kein Tor. V-6
+(`05` M-16) und `AK-L-044` (Verlust je Netzmodus auf CT) sind gestrichen.
+
+| Wert | Ergebnis | Wie gemessen | Paket |
+|---|---|---|---|
+| Empfangspuffer eines UDP-Empfängers | 4'194'304 von 4'194'304 Byte erhalten (der Rechner lässt die 4 MiB zu; im Container begrenzt `net.core.rmem_max` des Hosts, R-H5) | `TestUDPUnicastLoopback`, Feld `receiveBuffer` | P4 |
+| Verlustzähler gegen den Simulator | 981 Stetigkeitsfehler für 981 Lücken bei 1'001 ausgelassenen Paketen (Abweichung 0 %, Grenze ± 1 %, `AK-L-043`) | `TestUDPUnicastLoopback`, 50 % Verlust auf Befehl | P4 |
+| «läuft» nach dem ersten Datagramm | unter 5 s (Grenze `AK-L-043`); die Testläufe für Unicast UDP 7,6 s, RTP 4,5 s, Multicast 0,5 s je Test unter `-race` | `go test -race -tags livetest ./internal/live/ingest -run 'UDP\|RTP\|Multicast'`, 23 Tests in 27,8 s | P4 |
+| Ende nach dem Entzug eines Ziels | unter 5 s, Socket zu (`AK-L-340` (d)) | `TestUDPSourceRevoked` (UDP und RTP, 17 s mit `TestMulticastNoPackets` unter `-race`) | P6 |
+| Tests der API gegen den Simulator | `-run 'Sim$' ./internal/api/` mit `-race`: 36,6 s für alle Sim-Tests (1a und H, darunter `TestLiveHomeNetworkUDPSim`, `TestLiveNetTargetEndToEndSim`) | lokaler Lauf | P9 |
+| Wöchentliches Fuzzing der Parser | 11 Ziele (neu `FuzzRTP`) × 60 s, jetzt alle mit `-race`, plus Minimieren: rund 14 min (geschätzt, noch kein Lauf) | `task server:fuzz:live` | P9 |
+
 **Nicht gemessen (Not covered):** Umschaltzeiten nach `05` Abschnitt 8 (Benchmark ab Stufe 3), 20 Clients
 30 Minuten (`13` M-3), Umschaltlast über die API, RSS je FFmpeg und Backend (QSV, NVENC), Langläufe (72 Stunden,
-7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari).
+7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari); für Stufe H Paketverlust unter Last
+je Netzmodus (Bridge mit Port, «host», `macvlan`/`ipvlan`) auf CT, Multicast durch `vmbr` auf pve2.
 
 **Bekannte Grösse ohne Messung:** `getLivePlaySegment` liefert ein Segment als Kopie aus dem Ring (`[]byte`). Der
 Ring überschreibt sich laufend; eine Antwort, die während des Sendens aus dem Ring liest, müsste mitten im Segment

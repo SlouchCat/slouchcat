@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"sync"
 	"syscall"
 	"time"
 
@@ -19,9 +20,11 @@ import (
 
 // Fetching of the catalogue (lists, Xtream answers, logos): GET only, through a dialer that
 // refuses local addresses and the server's own after DNS resolution (T-5): the default dial
-// control is a netguard.Guard, as in live/ingest; the test build lets the simulator through with
-// netguard.AllowTestTarget. Host names in a numeric notation (2130706433, 0x7f000001, 127.1)
-// are refused before any lookup, on redirects too.
+// control is a netguard.Guard, as in live/ingest, one per source and rule revision with the
+// source's fixed targets (SM-02, stage H), and one without targets for requests of no source
+// (logos, which never use a target, security 4.9). The test build lets the simulator through
+// with netguard.AllowTestTarget and netguard.MapTestTarget. Host names in a numeric notation
+// (2130706433, 0x7f000001, 127.1) are refused before any lookup, on redirects too.
 
 const (
 	maxRedirects     = 5 // 04 14.9, AK-L-051
@@ -48,9 +51,20 @@ func (c Credentials) empty() bool {
 	return c.Username == "" && c.Password == "" && len(c.Header) == 0 && c.UserAgent == ""
 }
 
+// Scope is the source and rule revision a request is made for (SM-02): each source has its own
+// transport with a guard of its Rules, replaced when RulesRev rises, so no source dials over a
+// connection another source or an older revision opened.
+type Scope struct {
+	SourceID, RulesRev int64
+	Rules              netguard.Rules
+}
+
 // Request is one GET.
 type Request struct {
 	URL string
+	// Scope is the source of the request; the zero Scope (a logo) gets the transport of no
+	// source, which reaches public addresses only.
+	Scope Scope
 	// Origins receive Credentials (scheme://host:port, see origin); every other origin, after a
 	// redirect too, gets only User-Agent (the default one) and Accept (04 10.5).
 	Origins     []string
@@ -100,21 +114,39 @@ func fetchCode(err error) string {
 
 // FetcherOptions configure NewHTTPFetcher.
 type FetcherOptions struct {
-	// Control is the dial control of every connection (nil: the Control of a netguard.Guard).
+	// Control replaces the guard as the dial control of every connection (tests with an open
+	// fetcher; nil: the netguard.Guard of the request's scope).
 	Control func(network, address string, c syscall.RawConn) error
+	// Next runs after the guard (the target sensor of the tests); ignored with Control.
+	Next func(network, address string, c syscall.RawConn) error
 	// Refused reports a dial error of Control as a refused target (nil: netguard.ErrRefused).
 	Refused func(error) bool
 	// RootCAs replaces the system roots (tests with the simulator's certificate); the
 	// certificate check is never switched off (E-28-06 (a)).
 	RootCAs   *x509.CertPool
 	UserAgent string // default "Slouchcat"
+	// HostNetwork is network mode "host" or "own" for the requests of no source (logos): their
+	// guard treats the household's IPv6 prefixes as local like the guards of the sources
+	// (catalog.Options.HostNetwork; C8 and S1 of the review of stage H).
+	HostNetwork bool
 }
 
 // HTTPFetcher is the Fetcher of the server.
 type HTTPFetcher struct {
-	client  *http.Client
+	o       FetcherOptions
+	public  *http.Client
 	refused func(error) bool
 	ua      string
+
+	mu      sync.Mutex
+	sources map[int64]*sourceClient
+}
+
+// sourceClient is the client of a source at one rule revision.
+type sourceClient struct {
+	rev    int64
+	client *http.Client
+	tr     *http.Transport
 }
 
 type originsKey struct{}
@@ -122,10 +154,6 @@ type originsKey struct{}
 // NewHTTPFetcher returns the fetcher: no proxy from the environment (the guard checks the
 // address it dials), at most 5 redirects, only http and https, never from https to http.
 func NewHTTPFetcher(o FetcherOptions) *HTTPFetcher {
-	control := o.Control
-	if control == nil {
-		control = netguard.NewGuard().Control
-	}
 	refused := o.Refused
 	if refused == nil {
 		refused = func(err error) bool { return errors.Is(err, netguard.ErrRefused) }
@@ -134,19 +162,70 @@ func NewHTTPFetcher(o FetcherOptions) *HTTPFetcher {
 	if ua == "" {
 		ua = defaultUserAgent
 	}
-	d := &net.Dialer{Timeout: connectTimeout, KeepAlive: 30 * time.Second, Control: control}
+	f := &HTTPFetcher{o: o, refused: refused, ua: ua, sources: map[int64]*sourceClient{}}
+	f.public, _ = f.newClient(f.publicRules())
+	return f
+}
+
+// publicRules are the rules of the requests of no source: public addresses only, in network
+// mode "host" or "own" with the household's IPv6 prefixes local.
+func (f *HTTPFetcher) publicRules() netguard.Rules {
+	return netguard.Rules{HostNetwork: f.o.HostNetwork}
+}
+
+// newClient returns a client with its own transport and a guard of rules.
+func (f *HTTPFetcher) newClient(rules netguard.Rules) (*http.Client, *http.Transport) {
+	d := &net.Dialer{Timeout: connectTimeout, KeepAlive: 30 * time.Second}
+	dial := d.DialContext
+	if f.o.Control != nil {
+		d.Control = f.o.Control
+	} else {
+		dial = netguard.NewGuard(rules).DialContext(d, f.o.Next)
+	}
 	tr := &http.Transport{
-		DialContext:           d.DialContext,
-		TLSClientConfig:       &tls.Config{RootCAs: o.RootCAs, MinVersion: tls.VersionTLS12},
+		DialContext:           dial,
+		TLSClientConfig:       &tls.Config{RootCAs: f.o.RootCAs, MinVersion: tls.VersionTLS12},
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: headerTimeout,
 		MaxIdleConns:          8,
 		IdleConnTimeout:       30 * time.Second,
 		ForceAttemptHTTP2:     true,
 	}
-	f := &HTTPFetcher{refused: refused, ua: ua}
-	f.client = &http.Client{Transport: tr, CheckRedirect: f.checkRedirect}
-	return f
+	return &http.Client{Transport: tr, CheckRedirect: f.checkRedirect}, tr
+}
+
+// clientFor returns the client of the request's scope: the client of no source, or the one of
+// the source at its rule revision, made anew (and the previous one's idle connections closed)
+// when the revision rose. A request of an older revision than the current one is refused with
+// codeInterrupted: the rules it was prepared with no longer hold.
+func (f *HTTPFetcher) clientFor(s Scope) (*http.Client, error) {
+	if s.SourceID == 0 {
+		return f.public, nil
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cur := f.sources[s.SourceID]
+	switch {
+	case cur != nil && cur.rev == s.RulesRev:
+		return cur.client, nil
+	case cur != nil && cur.rev > s.RulesRev:
+		return nil, &FetchError{Code: codeInterrupted}
+	case cur != nil:
+		cur.tr.CloseIdleConnections()
+	}
+	c, tr := f.newClient(s.Rules)
+	f.sources[s.SourceID] = &sourceClient{rev: s.RulesRev, client: c, tr: tr}
+	return c, nil
+}
+
+// Forget drops the client of a removed source and closes its idle connections.
+func (f *HTTPFetcher) Forget(sourceID int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if cur := f.sources[sourceID]; cur != nil {
+		cur.tr.CloseIdleConnections()
+		delete(f.sources, sourceID)
+	}
 }
 
 type fetchContext struct {
@@ -212,6 +291,10 @@ func (f *HTTPFetcher) Get(ctx context.Context, r Request) (*Response, error) {
 	if numericHost(u.Hostname()) {
 		return nil, &FetchError{Code: codeLocalNotAllowed}
 	}
+	client, err := f.clientFor(r.Scope)
+	if err != nil {
+		return nil, err
+	}
 	fc := fetchContext{origins: r.Origins, cred: r.Credentials, accept: r.Accept}
 	req, err := http.NewRequestWithContext(context.WithValue(ctx, originsKey{}, fc), http.MethodGet, u.String(), nil)
 	if err != nil {
@@ -224,7 +307,7 @@ func (f *HTTPFetcher) Get(ctx context.Context, r Request) (*Response, error) {
 	if r.LastModified != "" {
 		req.Header.Set("If-Modified-Since", r.LastModified)
 	}
-	resp, err := f.client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, f.classify(netguard.Clean(err))
 	}

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
@@ -22,10 +23,29 @@ import { AdminOnly } from './AdminOnly';
 import { conflictViewers, liveProblem, siteText } from './format';
 import { ImportView, type Excluded } from './ImportView';
 import {
+  ListenInterfaceField,
+  NetTargetList,
+  NetworkHints,
+  type TargetPrefill,
+} from './NetTargetList';
+import {
+  hasNewTargets,
+  hostOf,
+  listFromInternet,
+  localScheme,
+  netTargetProblem,
+  protocolOfScheme,
+  protocolText,
+  revokedTargets,
+  TARGETS_ID,
+  targetText,
+} from './netTargets';
+import {
   createLiveSource,
   liveAdminKeys,
   liveChannelsSource,
   liveImportQuery,
+  liveOverviewQuery,
   liveSourceQuery,
   testLiveSource,
   updateLiveSource,
@@ -108,14 +128,26 @@ function NewSource() {
     if (key !== 'newChannelsEnabled' && key !== 'takeGroups' && key !== 'takeNumbers')
       setTested(null);
   };
+  // Step 2a (stage H) stands in step 2 once the address, the test or the preview points to the
+  // home network; the address the test named is taken into the adder.
+  const [targetsShown, setTargetsShown] = useState(false);
+  const [prefill, setPrefill] = useState<{ value: TargetPrefill; key: number }>();
+  const [targetsUnconfirmed, setTargetsUnconfirmed] = useState(false);
+  const showTargets =
+    targetsShown || draft.targets.length > 0 || localScheme(draft.url) !== undefined;
   const steps = STEPS.filter((step) => step !== 'settings' || takesChannels(draft.kind));
   const [step, setStep] = useState<Step>('kind');
   const index = steps.indexOf(step);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  // Back to step 2a: the focus goes to the target the test named, else to the heading of 2a.
+  const jump = useRef<'field' | 'heading' | null>(null);
+  const targetsHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // The focus goes to the step's heading after a change of step, not when the page opens.
-    if (moved.current) heading.current?.focus();
+    if (jump.current === 'heading') targetsHeading.current?.focus();
+    else if (jump.current === null && moved.current) heading.current?.focus();
+    jump.current = null;
   }, [step]);
   const go = (next: Step) => {
     moved.current = true;
@@ -179,6 +211,10 @@ function NewSource() {
       setFileMissing(true);
       return false;
     }
+    if (from === 'address' && hasNewTargets(draft.targets) && !draft.targetsConfirmed) {
+      setTargetsUnconfirmed(true);
+      return false;
+    }
     if (from === 'test') return okTest;
     if (from === 'preview' && draft.kind === 'single')
       return single.mode === 'new' ? true : single.channelId !== '';
@@ -199,6 +235,14 @@ function NewSource() {
     const previous = steps[index - 1];
     if (previous) go(previous);
   };
+  /** «Ziel bestätigen» from the test or «Diese Ziele freigeben» from the preview: back to 2a. */
+  const toTargets = (value?: TargetPrefill) => {
+    setTargetsShown(true);
+    if (value) setPrefill((was) => ({ value, key: (was?.key ?? 0) + 1 }));
+    jump.current = value ? 'field' : 'heading';
+    go('address');
+  };
+  const localHint = tested?.localHint;
 
   const unsaved = useUnsavedChanges(draft.name !== '' && created === undefined);
 
@@ -253,6 +297,25 @@ function NewSource() {
               <OriginFields draft={draft} set={set} />
             </>
           )}
+          {showTargets && (
+            <section className={styles.stack} aria-labelledby="live-source-targets">
+              <h3
+                id="live-source-targets"
+                ref={targetsHeading}
+                tabIndex={-1}
+                className={`${styles.sectionTitle} ${styles.focusTitle}`}
+              >
+                {t('admin.live.netTargets.step')}
+              </h3>
+              <HomeNetworkFields
+                key={prefill?.key ?? 0}
+                draft={draft}
+                set={set}
+                prefill={prefill?.value}
+                showUnconfirmed={targetsUnconfirmed}
+              />
+            </section>
+          )}
         </>
       );
       break;
@@ -274,7 +337,24 @@ function NewSource() {
             <SourceTestResult
               result={tested}
               actions={
-                tested.result === 'error' && tested.error === 'hls_manifest_not_list' ? (
+                tested.result === 'error' && tested.error === 'local_not_allowed' ? (
+                  <AriaButton
+                    icon="home"
+                    onPress={() =>
+                      toTargets(
+                        localHint
+                          ? {
+                              host: localHint.hostname ?? localHint.address,
+                              ...(localHint.port !== undefined ? { port: localHint.port } : {}),
+                              protocol: protocolOfScheme(localHint.scheme),
+                            }
+                          : undefined,
+                      )
+                    }
+                  >
+                    {t('admin.live.netTargets.toStep')}
+                  </AriaButton>
+                ) : tested.result === 'error' && tested.error === 'hls_manifest_not_list' ? (
                   <AriaButton
                     onPress={() => {
                       setDraft((previous) => ({ ...previous, kind: 'single' }));
@@ -302,6 +382,7 @@ function NewSource() {
             importId={tested?.previewImportId}
             excluded={excluded}
             onExcludedChange={setExcluded}
+            onFreeTargets={() => toTargets()}
           />
         );
       break;
@@ -320,7 +401,7 @@ function NewSource() {
                 : []),
             ]}
           />
-          {create.error && <Notice tone="danger" title={liveProblem(t, create.error)} />}
+          {create.error && <Notice tone="danger" title={netTargetProblem(t, create.error)} />}
         </>
       );
       break;
@@ -385,10 +466,13 @@ function PreviewRun({
   importId,
   excluded,
   onExcludedChange,
+  onFreeTargets,
 }: {
   importId: number | undefined;
   excluded: Excluded;
   onExcludedChange: (next: Excluded) => void;
+  /** «Diese Ziele freigeben»: back to step 2a (LA-04, stage H). */
+  onFreeTargets: () => void;
 }) {
   const { t } = useTranslation();
   const run = useQuery({ ...liveImportQuery(importId ?? 0), enabled: importId !== undefined });
@@ -396,7 +480,18 @@ function PreviewRun({
     return <Text tone="secondary">{t('admin.live.form.test.first')}</Text>;
   if (run.isError) return <Notice tone="danger" title={liveProblem(t, run.error)} />;
   if (!run.data) return <Skeleton shape="block" />;
-  return <ImportView run={run.data} excluded={excluded} onExcludedChange={onExcludedChange} />;
+  return (
+    <ImportView
+      run={run.data}
+      excluded={excluded}
+      onExcludedChange={onExcludedChange}
+      freeTargets={
+        <AriaButton icon="home" onPress={onFreeTargets}>
+          {t('admin.live.netTargets.free')}
+        </AriaButton>
+      }
+    />
+  );
 }
 
 /** Step 4 of a single stream: a new channel with name and number, or a further stream of one. */
@@ -532,13 +627,44 @@ function EditSource({ source }: { source: LiveSource }) {
     onError: () => queryClient.invalidateQueries({ queryKey: liveSourceQuery(source.id).queryKey }),
   });
   const [asking, setAsking] = useState(false);
+  // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben») and when its
+  // new targets wait for the confirmation; else it stays folded with its summary.
+  const [targetsOpen, setTargetsOpen] = useState(() => window.location.hash === `#${TARGETS_ID}`);
+  const [targetsUnconfirmed, setTargetsUnconfirmed] = useState(false);
+  const [prefill, setPrefill] = useState<{ value: TargetPrefill; key: number }>();
+  const revoked = revokedTargets(draft.targets, source.localTargets);
+  const [revoking, setRevoking] = useState(false);
   const onSave = () => {
-    if (touchesAccess(body) && viewers > 0) setAsking(true);
+    if (hasNewTargets(draft.targets) && !draft.targetsConfirmed) {
+      setTargetsUnconfirmed(true);
+      setTargetsOpen(true);
+      return;
+    }
+    // Revoking a target always asks, with the viewers that end within 5 seconds (04 14.1).
+    if (revoked.length > 0) setRevoking(true);
+    else if (touchesAccess(body) && viewers > 0) setAsking(true);
     else save.mutate(body);
   };
+  useEffect(() => {
+    if (window.location.hash === `#${TARGETS_ID}`)
+      document.getElementById(TARGETS_ID)?.scrollIntoView({ block: 'start' });
+  }, []);
   const test = useMutation({
     mutationFn: () => testLiveSource({ ...writeOf(draft, source), sourceId: source.id }),
   });
+  const localHint = test.data?.localHint;
+  const toTargets = () => {
+    setTargetsOpen(true);
+    if (localHint)
+      setPrefill((was) => ({
+        value: {
+          host: localHint.hostname ?? localHint.address,
+          ...(localHint.port !== undefined ? { port: localHint.port } : {}),
+          protocol: protocolOfScheme(localHint.scheme),
+        },
+        key: (was?.key ?? 0) + 1,
+      }));
+  };
   const [removing, setRemoving] = useState(false);
   const changed = conflictViewers(save.error);
 
@@ -581,9 +707,20 @@ function EditSource({ source }: { source: LiveSource }) {
         <BackLink />
         <StatusRegion message={message} />
         {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
-        {test.data && <SourceTestResult result={test.data} />}
+        {test.data && (
+          <SourceTestResult
+            result={test.data}
+            actions={
+              test.data.result === 'error' && test.data.error === 'local_not_allowed' ? (
+                <AriaButton icon="home" onPress={toTargets}>
+                  {t('admin.live.netTargets.open')}
+                </AriaButton>
+              ) : undefined
+            }
+          />
+        )}
         {save.error && (
-          <Notice tone="danger" title={liveProblem(t, save.error)}>
+          <Notice tone="danger" title={netTargetProblem(t, save.error)}>
             {changed !== undefined && t('admin.live.sources.viewersChanged', { count: changed })}
           </Notice>
         )}
@@ -636,6 +773,25 @@ function EditSource({ source }: { source: LiveSource }) {
             </BandPanel>
           </>
         )}
+        <div id={TARGETS_ID} className={styles.anchor}>
+          <BandPanel
+            collapsible
+            icon="home"
+            title={t('admin.live.netTargets.panel')}
+            meta={targetsSummary(t, source)}
+            isExpanded={targetsOpen}
+            onExpandedChange={setTargetsOpen}
+          >
+            <HomeNetworkFields
+              key={prefill?.key ?? 0}
+              draft={draft}
+              set={set}
+              source={source}
+              prefill={prefill?.value}
+              showUnconfirmed={targetsUnconfirmed}
+            />
+          </BandPanel>
+        </div>
         {takesChannels(source.kind) && (
           <BandPanel
             collapsible
@@ -674,6 +830,30 @@ function EditSource({ source }: { source: LiveSource }) {
         cancelLabel={t('common.cancel')}
         onConfirm={() => save.mutate(body)}
       />
+      <ConfirmDialog
+        isOpen={revoking}
+        onOpenChange={setRevoking}
+        tone="danger"
+        title={t('admin.live.netTargets.revokeTitle', { count: revoked.length })}
+        body={[
+          t('admin.live.netTargets.revokeBody', {
+            count: revoked.length,
+            targets: revoked
+              .map((target) =>
+                [protocolText(t, target.protocol), targetText(t, target)].join(
+                  t('format.separator'),
+                ),
+              )
+              .join(t('format.listSeparator')),
+          }),
+          viewers > 0
+            ? t('admin.live.netTargets.revokeRunning', { count: viewers })
+            : t('admin.live.netTargets.revokeIdle'),
+        ].join(' ')}
+        confirmLabel={t('admin.live.netTargets.revokeAction')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => save.mutate(body)}
+      />
       <RemoveSourceDialog
         source={removing ? source : null}
         onClose={() => setRemoving(false)}
@@ -685,5 +865,67 @@ function EditSource({ source }: { source: LiveSource }) {
       />
       <ConfirmDialog {...unsaved.dialog} />
     </AdminPage>
+  );
+}
+
+/** «2 bestätigt · Schnittstelle eth0» or «keine» in the band of «Ziele im Heimnetz». */
+function targetsSummary(t: TFunction, source: LiveSource): string {
+  const count = source.localTargets?.length ?? 0;
+  return [
+    count === 0
+      ? t('admin.live.netTargets.summaryNone')
+      : t('admin.live.netTargets.summary', { count }),
+    source.listenInterface
+      ? t('admin.live.netTargets.summaryInterface', { name: source.listenInterface })
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(t('format.separator'));
+}
+
+/**
+ * Step 2a and the panel «Ziele im Heimnetz» (stage H): the fixed targets of the source, the
+ * interface its UDP, RTP and multicast streams listen on, and the hints of the network mode.
+ */
+function HomeNetworkFields({
+  draft,
+  set,
+  source,
+  prefill,
+  showUnconfirmed,
+}: {
+  draft: SourceDraft;
+  set: SetDraft;
+  source?: LiveSource;
+  prefill?: TargetPrefill;
+  showUnconfirmed: boolean;
+}) {
+  const overview = useQuery(liveOverviewQuery);
+  const network = overview.data?.network;
+  const address = source && !draft.replaceUrl ? source.site : draft.url;
+  const udp =
+    localScheme(address) !== undefined ||
+    (source?.localNotAllowed ?? []).some((row) => row.scheme === 'udp' || row.scheme === 'rtp');
+  return (
+    <div className={styles.stack}>
+      <NetworkHints network={network} />
+      <NetTargetList
+        targets={draft.targets}
+        onTargetsChange={(targets) => set('targets', targets)}
+        confirmed={draft.targetsConfirmed}
+        onConfirmedChange={(confirmed) => set('targetsConfirmed', confirmed)}
+        udp={udp}
+        fromInternet={listFromInternet(draft.kind, hostOf(address), draft.targets)}
+        showUnconfirmed={showUnconfirmed}
+        prefill={prefill}
+        {...(source ? { sourceId: source.id } : {})}
+        recheck={source !== undefined}
+      />
+      <ListenInterfaceField
+        value={draft.listenInterface}
+        onChange={(value) => set('listenInterface', value)}
+        network={network}
+      />
+    </div>
   );
 }

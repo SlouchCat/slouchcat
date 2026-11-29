@@ -31,6 +31,11 @@ Flags: `-listen` (Standard `127.0.0.1:8190`), `-tls-listen` (HTTPS mit selbst si
 mit `-base <url>` (schreibt die M3U-Korpora und endet). Beim Start meldet `livesim` eine Zeile
 `msg=listening addr=http://… channels=…`.
 
+UDP-Sender (Stufe H, Abschnitt «UDP, RTP und Multicast» unten): `-udp 127.0.0.1:5000` (MPEG-TS in
+UDP), `-rtp 127.0.0.1:5002` (MPEG-TS in RTP), `-multicast 239.255.0.1:5004` mit `-multicast-if lo`
+(Standard) und `-multicast-rtp`, dazu `-udp-channel <sender>` (Standard: der erste) und `-udp-loss <n>`
+(jedes n-te Paket fehlt). Je Sender eine Zeile `msg="udp sending" flag=… to=… from=… channel=…`.
+
 ### Auf dev (CT 192) für Abnahmen
 
 ```bash
@@ -123,8 +128,32 @@ Adresse jeder Verbindung, bevor sie aufgebaut wird, hält jedes verbotene Ziel a
 was `netguard.Local` ablehnt, ausser Loopback) und zählt es, ohne zu verbinden. `StartDNS` beantwortet
 einen Namen abwechselnd mit den gegebenen Adressen (TTL 0, DNS-Rebinding).
 
+## UDP, RTP und Multicast (Stufe H)
+
+`Sim.StartUDP(UDPOptions{Channel, To, From, Interface, RTP})` spielt die Live-Zeitachse eines Senders
+als Datagramme zu je sieben TS-Paketen (1316 Byte), auf Wunsch in RTP (Version 2, Nutzlasttyp 33,
+fortlaufende Folgenummer). `To` ist der Empfänger (Unicast) oder Gruppe mit Port. Eine Gruppe sendet
+der Simulator mit **TTL 0** und eingeschaltetem Loopback über `Interface` (Standard `lo`): Kein
+Datagramm verlässt den Rechner. Linux tritt einer Gruppe auf `lo` bei und stellt sie zu, obwohl `lo`
+ohne Merkmal MULTICAST läuft, sobald die Schnittstelle ausdrücklich genannt ist (`IP_MULTICAST_IF`
+beim Sender, Beitritt mit Schnittstellennummer beim Empfänger). Darum laufen die Tests im CI auf `lo`;
+`TestMulticastOnInterface` in `internal/live/ingest` prüft zusätzlich eine echte Schnittstelle mit
+MULTICAST und IPv4-Adresse und **schlägt fehl**, wenn der Rechner keine hat (kein Überspringen).
+
+| Befehl | Wirkung |
+|---|---|
+| `SetLoss(n)` | jedes n-te TS-Paket fehlt (UDP), bei RTP jedes n-te Datagramm (seine Folgenummer ist verbraucht); 0 heilt |
+| `SetSpoof(adresse, n)` | nach jedem n-ten Datagramm eines mit Füllpaketen von `adresse` (auf Loopback steht jede Adresse aus `127.0.0.0/8` für einen gefälschten Absender; echtes Fälschen bräuchte einen rohen Socket) |
+| `Flood(n)` | n Datagramme mit Füllpaketen sofort, vom eigenen Absender: über der Flutgrenze des Empfängers |
+| `Stats()` | `Datagrams`, `Bytes`, `Packets`, `LostPackets`, `LostJumps` (Sprünge des Continuity Counters auf den Spuren: so viele Fehler zählt der Empfänger; PAT und PMT schreibt er für sein Programm neu), `LostDatagrams`, `Spoofed`, `Flooded`, **`Back`** |
+
+`Back` zählt, was an den Sockets des Senders ankommt, bei einer Gruppe auch jedes Datagramm an die
+Gruppe von einer fremden Adresse (der Sender tritt der Gruppe selbst bei): «gesendet vom Empfänger».
+Der Empfänger schreibt nie auf seinen Socket, `Back` bleibt also 0 (`AK-L-043`, `AK-L-239`).
+Steuerbefehle über `/_sim/` gibt es für die UDP-Sender nicht; `livesim` nimmt die Flags oben.
+
 Selbsttests: `task server:test:livetest` (mit `-race`); `task server:check:fast` prüft das Paket,
 wenn sich eine seiner Dateien geändert hat.
 
-Nicht gebaut (spätere Stufen, Regel 11): UDP, RTP und Multicast (Stufe H), RTSP und RTMP (Stufe L),
-DASH, HLS mit fMP4 und AES-128 (Stufe W), XMLTV und EPG (Stufe 2).
+Nicht gebaut (spätere Stufen, Regel 11): RTSP und RTMP (Stufe L), DASH, HLS mit fMP4 und AES-128
+(Stufe W), XMLTV und EPG (Stufe 2).

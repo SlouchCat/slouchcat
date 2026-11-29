@@ -168,3 +168,27 @@ LIMIT @lim OFFSET @off;
 -- name: CountLiveSourceImportItems :one
 SELECT count(*) FROM live_source_import_items
 WHERE import_id = @import_id AND (CAST(@kinds AS TEXT) = '[]' OR kind IN (SELECT value FROM json_each(@kinds)));
+
+-- name: ListLiveSourceStreamSites :many
+-- The site (scheme, host, port; no secret) and state of every entry of a source: when the fixed
+-- targets of the source change, the service sets local_not_allowed anew from the site, without
+-- decrypting an address (concept 28 stage H, 12 4.5).
+SELECT id, site, scheme, xtream_stream_id, state FROM live_channel_streams WHERE source_id = ? ORDER BY id;
+
+-- name: SetLiveChannelStreamLocal :exec
+-- An entry enters or leaves local_not_allowed after a change of the fixed targets of its source.
+UPDATE live_channel_streams
+SET state = CASE WHEN CAST(@local_not_allowed AS INTEGER) = 1 THEN 'local_not_allowed'
+                 WHEN state = 'local_not_allowed' THEN 'unknown' ELSE state END,
+    state_since = CASE WHEN (CAST(@local_not_allowed AS INTEGER) = 1) <> (state = 'local_not_allowed') THEN @now
+                       ELSE state_since END,
+    updated_at = @now
+WHERE id = @id;
+
+-- name: ListLiveSourceLocalSites :many
+-- The present entries of a source that point to the home network outside its fixed targets, per
+-- site, for the summary rows per network and port (LiveSource.localNotAllowed, 12 4.5).
+SELECT site, scheme, count(*) AS entries
+FROM live_channel_streams
+WHERE source_id = ? AND state = 'local_not_allowed' AND missing_since IS NULL AND site IS NOT NULL
+GROUP BY site, scheme;

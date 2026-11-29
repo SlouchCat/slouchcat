@@ -70,6 +70,10 @@ const (
 	// CodeInvalidTarget: the target itself is unusable (no host, a forbidden or malformed
 	// header); no connection is made.
 	CodeInvalidTarget Code = "invalid_target"
+	// CodePortInUse: the listening port of a UDP or RTP unicast source is held by another socket
+	// on the same address (another program, or a socket bound to all addresses); the server's
+	// own receivers on one address and port share their socket (udp_share.go).
+	CodePortInUse Code = "port_in_use"
 	// CodeSourceChanged: the source's rule revision is no longer current, or its client was
 	// closed (source removed or changed, T-29): the receiver ends and drops its values.
 	CodeSourceChanged Code = "source_changed"

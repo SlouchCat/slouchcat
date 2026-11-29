@@ -656,6 +656,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			// Live TV (concept 28 stage 1a): viewers and administration.
 			Live:      liveSvc.viewer,
 			LiveAdmin: liveSvc.admin,
+			// Stage H: fixed targets in the home network (resolveLiveNetTarget).
+			LiveNetTargets: liveSvc.netTargets,
 
 			Integrations: integrationSvc,
 		}),

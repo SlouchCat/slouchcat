@@ -1,4 +1,5 @@
 import type { HeaderDraft } from './HeaderNameList';
+import { draftsOfTargets, writeOfTargets, type NetTargetDraft } from './netTargets';
 import type { LiveSource, LiveSourceKind, LiveSourceWrite } from './types';
 
 /** The kinds of stage 1a in the order of step 1 (15 section 3.3); later kinds come with their stage. */
@@ -38,6 +39,12 @@ export interface SourceDraft {
   newChannelsEnabled: boolean;
   takeGroups: boolean;
   takeNumbers: boolean;
+  /** The fixed targets in the home network (stage H, LA-03 step 2a): stored and new ones. */
+  targets: NetTargetDraft[];
+  /** V-3 is ticked for the new targets; without it nothing is saved. */
+  targetsConfirmed: boolean;
+  /** The interface UDP, RTP and multicast listen on; empty = none chosen. */
+  listenInterface: string;
 }
 
 export const emptyDraft = (): SourceDraft => ({
@@ -56,6 +63,9 @@ export const emptyDraft = (): SourceDraft => ({
   newChannelsEnabled: true,
   takeGroups: true,
   takeNumbers: true,
+  targets: [],
+  targetsConfirmed: false,
+  listenInterface: '',
 });
 
 /** The form of a stored source: its settings, the names of its headers, no secret. */
@@ -80,6 +90,9 @@ export const draftOfSource = (source: LiveSource): SourceDraft => ({
   newChannelsEnabled: source.newChannelsEnabled,
   takeGroups: source.takeGroups,
   takeNumbers: source.takeNumbers,
+  targets: draftsOfTargets(source.localTargets),
+  targetsConfirmed: false,
+  listenInterface: source.listenInterface ?? '',
 });
 
 /** Addresses, access and headers belong to these kinds; a file has none (15 section 3.3). */
@@ -129,6 +142,11 @@ export function writeOf(draft: SourceDraft, source?: LiveSource): LiveSourceWrit
   } else if (draft.upload) {
     body.uploadId = draft.upload.id;
   }
+  // Every kind may point to the home network, an uploaded list too (12 4.5).
+  const targets = writeOfTargets(draft.targets, source ? (source.localTargets ?? []) : undefined);
+  if (targets) body.localTargets = targets;
+  if (draft.listenInterface !== (source?.listenInterface ?? ''))
+    body.listenInterface = draft.listenInterface;
   if (takesChannels(draft.kind)) {
     if (!source || draft.newChannelsEnabled !== source.newChannelsEnabled)
       body.newChannelsEnabled = draft.newChannelsEnabled;
@@ -139,8 +157,9 @@ export function writeOf(draft: SourceDraft, source?: LiveSource): LiveSourceWrit
 }
 
 /**
- * A change of address, credentials, headers, user agent or origins ends every receiver of the
- * source within 5 seconds and needs the confirmation with the number of viewers (15 section 3.3).
+ * A change of address, credentials, headers, user agent, origins, fixed targets or the listening
+ * interface ends every receiver of the source within 5 seconds and needs the confirmation with
+ * the number of viewers (15 section 3.3, contract 1.47.0).
  */
 export const touchesAccess = (body: LiveSourceWrite) =>
   body.url !== undefined ||
@@ -149,6 +168,8 @@ export const touchesAccess = (body: LiveSourceWrite) =>
   body.headers !== undefined ||
   body.userAgent !== undefined ||
   body.origins !== undefined ||
+  body.localTargets !== undefined ||
+  body.listenInterface !== undefined ||
   body.uploadId !== undefined;
 
 /** A `http(s)://host[:port]` origin as typed; anything with a path or a user is refused. */

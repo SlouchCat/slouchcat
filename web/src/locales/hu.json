@@ -2535,7 +2535,8 @@
           "source_import_failed": "Sikertelen importálás („{{source}}”): {{reason}} Az eddigi lista aktív marad.",
           "source_access_check": "„{{source}}” forrás: ellenőrizze a hozzáférést. {{reason}}",
           "source_host_mismatch": "„{{source}}” forrás az eredetein kívüli gazdagépeket nevez meg; oda nem kerülnek hozzáférési adatok.",
-          "other": "Az Élő TV {{time}} óta jelez valamit."
+          "other": "Az Élő TV {{time}} óta jelez valamit.",
+          "multicast_no_packets": "{{channel}} csatorna {{time}} óta nem kap multicastcsomagokat. Valószínűleg hiányzik a multicasthoz szükséges hálózat. Lásd a telepítési útmutatót."
         },
         "link": {
           "diagnostics": "Diagnosztika megnyitása",
@@ -2559,7 +2560,10 @@
           "ofMax": "{{count}} / {{max}}",
           "viewers": "Nézők",
           "transcodes_one": "{{number}} átkódolás",
-          "transcodes_other": "{{number}} átkódolás"
+          "transcodes_other": "{{number}} átkódolás",
+          "targets": "Rögzített célok az otthoni hálózatban",
+          "targetsNote_one": "{{number}} forrásnál",
+          "targetsNote_other": "{{number}} forrásnál"
         },
         "state": {
           "ready": "Üzemkész",
@@ -2651,8 +2655,12 @@
           "origins": "További eredetek",
           "hostMismatch": "A lista az eredeteken kívüli gazdagépeket nevez meg; oda nem kerülnek hozzáférési adatok és fejlécek.",
           "runs": "Legutóbbi importálások",
-          "noRuns": "Még nem volt importálás."
-        }
+          "noRuns": "Még nem volt importálás.",
+          "targets": "Rögzített célok az otthoni hálózatban",
+          "interface": "Interfész"
+        },
+        "targets_one": "{{number}} rögzített cél az otthoni hálózatban",
+        "targets_other": "{{number}} rögzített cél az otthoni hálózatban"
       },
       "test": {
         "failed": "Sikertelen teszt",
@@ -2671,7 +2679,9 @@
         "response": "Válaszidő",
         "firstFrame": "Első kép megjelenése",
         "seconds": "{{value}} mp",
-        "noAudio": "Nem észlelhető hang"
+        "noAudio": "Nem észlelhető hang",
+        "localHint": "A cím az otthoni hálózatban van ({{address}}). Erősítse meg ennek a forrásnak a rögzített céljaként.",
+        "notConnected": "A Slouchcat ennek során nem létesített kapcsolatot."
       },
       "form": {
         "newTitle": "Forrás hozzáadása",
@@ -2705,7 +2715,7 @@
             "m3u_url": "A szolgáltató egy csatornalista címét adja meg.",
             "m3u_file": "Van egy fájlja a csatornákkal.",
             "xtream": "A szolgáltató kiszolgálót, felhasználónevet és jelszót ad. Csak az élő TV kerül átvételre, filmek és sorozatok nem.",
-            "single": "Egy cím egy csatornához: HTTP(S) MPEG-TS-sel vagy HLS-sel."
+            "single": "Egy cím egy csatornához: HTTP(S) MPEG-TS-sel vagy HLS-sel; az otthoni hálózatban UDP, RTP és multicast is, például udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2833,7 +2843,8 @@
           "missing": "Eltűnt",
           "duplicate": "Lehetséges ismétlődések",
           "faulty": "Hibás bejegyzések",
-          "unchanged": "Változatlan"
+          "unchanged": "Változatlan",
+          "blockedLocal": "Az otthoni hálózatban lévő cél nem engedélyezett"
         },
         "keptAlways": "Mindig megmarad: a saját nevek, a saját logók, a csoportok, a csatornaszámok, a nézők kedvencei és a hozzárendelések.",
         "missingNote": "Az eltűnt csatornák rejtve vannak a nézők elől; az adataik tárolva maradnak.",
@@ -2883,7 +2894,10 @@
         "deleteTitle": "Törli a csatornát: „{{name}}”?",
         "deleteBody_one": "{{count}} profil kedvencként jelölte; a kedvenc elvész.",
         "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
-        "deleted": "„{{name}}” törölve."
+        "deleted": "„{{name}}” törölve.",
+        "blockedLocal_one": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célra mutat.",
+        "blockedLocal_other": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
+        "blockedLocalBody": "A Slouchcat nem hívta meg őket, és addig soha nem kapcsolódik hozzájuk, amíg nem engedélyezi a céljukat ennél a forrásnál."
       },
       "channels": {
         "title": "Csatornák",
@@ -3087,6 +3101,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "hang nélkül: nincs elszigetelés az átalakításhoz"
+        },
+        "udp": {
+          "title": "Vétel UDP-n keresztül",
+          "datagrams": "Fogadott datagramok",
+          "loss": "Veszteség",
+          "lossValue": "Az RTP-sorozatból hiányzik: {{lost}} ({{percent}}) · késve vagy kétszer: {{late}}",
+          "lossNone": "nem mérhető: az RTP nélküli UDP-nek nincsenek sorszámai",
+          "dropped": "Eldobva",
+          "droppedValue": "elárasztás {{flood}} · idegen feladó {{foreign}} · érvénytelen {{invalid}}",
+          "buffer": "Kapott vételi puffer",
+          "bufferValue": "{{granted}} / {{asked}}",
+          "bufferLimited": "a gazdagép net.core.rmem_max értéke korlátozza; csúcsoknál csomagok vesznek el"
         }
       },
       "diagnostics": {
@@ -3185,7 +3211,155 @@
           "single_stream": "egykapcsolatos mód",
           "access_check": "hozzáférés ellenőrzése",
           "import_done": "importálás kész",
-          "import_failed": "importálás sikertelen"
+          "import_failed": "importálás sikertelen",
+          "net_target_confirmed": "rögzített cél megerősítve",
+          "net_target_revoked": "rögzített cél visszavonva"
+        },
+        "target": "{{host}} · port {{port}}",
+        "by": "{{account}} által",
+        "targetRange": "{{host}} · portok {{from}}–{{to}}",
+        "fromHostname": "feloldva innen: {{hostname}}",
+        "udp": "datagramok {{datagrams}} · elveszett {{lost}} · eldobott {{dropped}}"
+      },
+      "netTargets": {
+        "step": "2a · Rögzített célok az otthoni hálózatban",
+        "panel": "Célok az otthoni hálózatban",
+        "intro": "Egyenként engedélyezze az otthoni hálózat minden olyan eszközét, amelyet ez a forrás elérhet: célonként egy címet és egy portot, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicast-csoport és 5000. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és a talált címeket tárolja.",
+        "none": "Nincsenek célok az otthoni hálózatban.",
+        "label": "Rögzített célok az otthoni hálózatban",
+        "fromHostname": "feloldva innen: {{hostname}}",
+        "wide": "Hálózat vagy tartomány",
+        "unsaved": "új, még nincs mentve",
+        "confirmed": "megerősítve",
+        "changed": "A cím megváltozott",
+        "confirmAgain": "Új cím megerősítése",
+        "confirmAgainLabel": "Új cím megerősítése: {{target}}",
+        "revoke": "Visszavonás",
+        "revokeLabel": "Cél visszavonása: {{target}}",
+        "remove": "Eltávolítás",
+        "removeLabel": "Cél eltávolítása: {{target}}",
+        "add": "Cél hozzáadása",
+        "target": "Cél (cím vagy gazdagépnév)",
+        "targetHelp": "Egy cím, például 192.168.1.20, egy multicast-csoport, például 239.10.0.1, vagy egy gazdagépnév.",
+        "network": "Hálózat",
+        "networkHelp": "Legfeljebb 16 cím: IPv4 esetén /28, IPv6 esetén /124, például 192.168.1.16/28. Átjáróval soha.",
+        "portLabel": "Port",
+        "portHelp": "Egy port; UDP, RTP és multicast esetén az a port, amelyen a Slouchcat figyel, 1024-től.",
+        "portRange": "Port vagy tartomány",
+        "portRangeHelp": "Legfeljebb 16 port, például 5000-5015; UDP és RTP esetén 1024-től.",
+        "check": "Ellenőrzés",
+        "toWide": "Hálózat cím helyett…",
+        "toSingle": "Egyetlen cím hálózat helyett",
+        "max_one": "Legfeljebb {{count}} cél forrásonként.",
+        "max_other": "Legfeljebb {{count}} cél forrásonként.",
+        "problem": {
+          "hostMissing": "Adjon meg egy címet vagy egy gazdagépnevet.",
+          "networkNeedsWide": "Ide egyetlen cím kerül. Hálózatot a „Hálózat cím helyett…” lehetőséggel engedélyezhet.",
+          "rangeNeedsWide": "Ide egyetlen port kerül. Tartományt a „Hálózat cím helyett…” lehetőséggel engedélyezhet.",
+          "portInvalid": "Adjon meg egy portot 1 és 65535 között.",
+          "tooManyPorts": "Egy tartományban legfeljebb 16 port lehet."
+        },
+        "resolved": "Ellenőrizve: {{host}}. A Slouchcat ennek során nem létesített kapcsolatot.",
+        "resolvedHostname": "Feloldva: {{host}}. A címek tárolódnak, nem a név; ha a feloldás megváltozik, az oldal újra rákérdez.",
+        "candidates": "Engedélyezhető címek",
+        "refusedLabel": "Soha nem engedélyezhető címek",
+        "refusedChip": "soha nem engedélyezhető",
+        "nothing": "E címek egyike sem engedélyezhető.",
+        "wideLabel": "Második megerősítés",
+        "wideConfirm": "Engedélyezem: {{addresses}} és {{ports}}. Így ennek a forrásnak a csatornalistája ebben a tartományban minden eszközt elérhet ezeken a portokon, akár anélkül is, hogy észrevenné.",
+        "addresses_one": "{{count}} cím",
+        "addresses_other": "{{count}} cím",
+        "portCount_one": "{{count}} port",
+        "portCount_other": "{{count}} port",
+        "take_one": "Átvétel célként",
+        "take_other": "{{count}} cím átvétele célként",
+        "takeNew_one": "Új cím átvétele",
+        "takeNew_other": "{{count}} új cím átvétele",
+        "confirmLabel": "Megerősítés",
+        "v3": "Ezzel az engedéllyel a Slouchcat ennél a forrásnál pontosan ezeket a célokat hívhatja meg az otthoni hálózatában. Csak olyan eszközöket engedélyezzen, amelyeket ismer. A többi forrás és a Slouchcat többi része továbbra is elkülönül az otthoni hálózattól.",
+        "v3Udp": "Egy UDP- vagy multicastforrás e hálózat minden eszközében megbízik. Az otthoni hálózat egy eszköze meghamisíthatja ennek a csatornának a képét és hangját; ezt a korhatáros profilok is látják, és felvétel is készül róla. Multicasthoz külön hálózat (VLAN) ajánlott.",
+        "v3Provider": "A lista szolgáltatója a lista bejegyzésein keresztül elérheti az engedélyezett célokat anélkül, hogy Ön bármit tenne.",
+        "unconfirmed": "Erősítse meg az új célokat. Megerősítés nélkül a Slouchcat nem menti őket.",
+        "interface": "Interfész UDP-hez, RTP-hez és multicasthoz",
+        "interfaceNone": "nincs kiválasztva",
+        "noMulticast": "multicast nélkül",
+        "interfaceGone": "{{name}} (már nem létezik)",
+        "interfaceHelp": "A Slouchcat csak ennek az interfésznek a címén figyel, soha nem az összesen, és oda semmit sem küld.",
+        "multicastMissing": "Valószínűleg hiányzik a multicasthoz szükséges hálózat. Lásd a telepítési útmutatót.",
+        "hostMode": "Hálózati mód: „host” – biztonsági következmények",
+        "hostModeBody": "A Slouchcat a gazdagép hálózatát használja. A szerver ekkor eléri azokat a szolgáltatásokat, amelyek ott csak a 127.0.0.1 címen figyelnek, valamint a gazdagép címeit; ezeket a Slouchcat rögzített célként soha nem engedélyezi. Védje az ilyen szolgáltatásokat bejelentkezéssel, ellenőrizze a SLOUCHCAT_TRUSTED_PROXIES beállítást, és ahol lehet, adjon a konténernek saját hálózatot a „host” helyett.",
+        "mode": {
+          "bridge": "Hálózati mód: bridge",
+          "host": "Hálózati mód: „host”",
+          "own": "A konténer saját hálózata"
+        },
+        "port": "port {{port}}",
+        "ports": "portok {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: soha nem engedélyezhető.",
+          "unspecified": "Meghatározatlan cím (0.0.0.0 vagy ::): soha nem engedélyezhető.",
+          "link_local": "Link-local, benne a metaadat-címek: soha nem engedélyezhető.",
+          "own_address": "A Slouchcat saját címe: soha nem engedélyezhető.",
+          "own_network": "Saját interfész teljes hálózata: soha nem engedélyezhető.",
+          "host_address": "A gazdagép címe „host” hálózati módban: soha nem engedélyezhető.",
+          "gateway": "A hálózat átjárót tartalmaz: soha nem engedélyezhető. Egyes címeket engedélyezzen.",
+          "too_wide": "Túl nagy: legfeljebb 16 cím (IPv4 esetén /28, IPv6 esetén /124) és 16 port.",
+          "public": "Nyilvános cím: nincs szüksége engedélyre.",
+          "unknown": "Nem engedélyezhető ({{code}}).",
+          "reserved": "Fenntartott cím (például 240.0.0.0/4 vagy egy IPv6-os átmeneti tartomány): soha nem engedélyezhető.",
+          "multicast": "Soha nem engedélyezhető: multicast vezérlőcsoport (224.0.0.0/24, ff02::/16), csak részben csoportokból álló hálózat, vagy HTTP-n keresztül lekért csoport. A multicast csak UDP-n vagy RTP-n keresztüli vétellel működik.",
+          "invalid": "Nem érvényes cél: ellenőrizze a címet, a hálózatot és a portokat.",
+          "privileged_port": "1024 alatti port: UDP-n vagy RTP-n keresztüli vételhez soha nem engedélyezhető."
+        },
+        "errors": {
+          "unresolvable": "A gazdagépnév nem oldható fel.",
+          "tooWide": "Túl nagy: legfeljebb 16 cím (IPv4 esetén /28, IPv6 esetén /124) és 16 port.",
+          "tooMany": "Legfeljebb 16 cél forrásonként.",
+          "confirmToken": "A megerősítés lejárt, egy másik forráshoz tartozik, vagy már nem egyezik a feloldással. Ellenőrizze újra a célt.",
+          "wideConfirm": "Hiányzik a hálózat vagy a tartomány második megerősítése.",
+          "hostInvalid": "Ez sem nem cím, sem nem gazdagépnév. Séma, port és útvonal nélkül adja meg, például 192.168.1.20.",
+          "invalidTarget": "A hálózat vagy a portok érvénytelenek. A hálózat az első címénél kezdődik, például 192.168.1.16/28; a tartomány kisebbtől nagyobb felé halad.",
+          "incomplete": "Egy új célnál hiányoznak adatok. Ellenőrizze újra.",
+          "duplicate": "Ez a cél már szerepel a listában.",
+          "staleTarget": "Egy mentett cél már nem létezik. Töltse be újra az oldalt, és ellenőrizze a listát.",
+          "interface": "Ez az interfész (már) nem létezik. Válasszon egyet a listából.",
+          "badUrl": "Érvénytelen cím. Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
+          "protocol": "Válassza ki, hogyan éri el a Slouchcat a célt: lekérés HTTP-n keresztül vagy vétel UDP-n vagy RTP-n keresztül.",
+          "privilegedPort": "Az UDP és az RTP csak 1024-től kezdődő portokon figyel."
+        },
+        "toStep": "Vissza a 2. lépéshez: cél megerősítése",
+        "open": "Otthoni hálózati célok megnyitása",
+        "free": "E célok engedélyezése",
+        "summary_one": "{{count}} megerősítve",
+        "summary_other": "{{count}} megerősítve",
+        "summaryNone": "nincs",
+        "summaryInterface": "interfész: {{name}}",
+        "revokeTitle_one": "Visszavonja a rögzített célt?",
+        "revokeTitle_other": "Visszavonja a rögzített célokat ({{count}})?",
+        "revokeBody_one": "A Slouchcat ennél a forrásnál többé nem hívhatja meg a következőt: {{targets}}.",
+        "revokeBody_other": "A Slouchcat ennél a forrásnál többé nem hívhatja meg ezeket a célokat ({{count}}): {{targets}}.",
+        "revokeRunning_one": "Jelenleg {{count}} néző néz ezen a forráson keresztül. A visszavont célokhoz fűződő kapcsolatok 5 másodpercen belül megszakadnak.",
+        "revokeRunning_other": "Jelenleg {{count}} néző néz ezen a forráson keresztül. A visszavont célokhoz fűződő kapcsolatok 5 másodpercen belül megszakadnak.",
+        "revokeIdle": "Jelenleg semmi sem fut ezen a forráson keresztül.",
+        "revokeAction": "Visszavonás",
+        "outsideTitle": "Otthoni hálózati célok az engedélyezetteken kívül",
+        "outside_one": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutat. A Slouchcat soha nem kapcsolódik hozzá.",
+        "outside_other": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutat. A Slouchcat soha nem kapcsolódik hozzájuk.",
+        "outsideLabel": "Hálózatok és portok az engedélyezetteken kívül",
+        "outsideEntries_one": "{{number}} csatorna",
+        "outsideEntries_other": "{{number}} csatorna",
+        "udpTitle": "Az otthoni hálózat egy eszköze meghamisíthatja ezt a csatornát",
+        "multicastMissingBody": "Multicasthoz a konténernek a gazdagép hálózatára (compose.live-hostnet.yaml kiegészítő fájl) vagy saját hálózatra van szüksége. A telepítési útmutató mindkettőt bemutatja.",
+        "guide": "Telepítési útmutató: élő TV az otthoni hálózatból",
+        "protocol": {
+          "label": "Hogyan éri el a Slouchcat a célt?",
+          "help": "Egy cél pontosan egy módot enged. Ha egy eszköznek mindkettő kell, két célt kap.",
+          "tcp": "Lekérés HTTP-n vagy HTTPS-en keresztül (csatornalista, stream egy eszközről)",
+          "udp": "Vétel UDP-n vagy RTP-n keresztül (multicast, sugárzó eszköz az otthoni hálózatban)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
         }
       }
     },

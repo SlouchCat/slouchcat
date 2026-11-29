@@ -32,8 +32,9 @@ var forbiddenHeaders = []string{"Host", "Content-Length", "Transfer-Encoding", "
 // before the connection and drops the Target when the source changes (T-28, T-29): URL, header
 // values, user and password are secrets. Nothing here is ever logged; errors carry the site only.
 type Target struct {
-	// URL is the stream address of the channel (http or https). User info in it is taken as
-	// Username and Password and never sent as part of the address.
+	// URL is the stream address of the channel: http or https, since stage H also udp or rtp
+	// (ParseUDPURL, received by the UDP receiver). User info in an http or https address is taken
+	// as Username and Password and never sent as part of the address.
 	URL *url.URL
 	// Origins are the fixed origins of the source ("https://host:443", see Origin): Header,
 	// Username and Password go to these and nowhere else; every other origin, after a redirect
@@ -52,6 +53,10 @@ type Target struct {
 	UserAgent string
 	// Program selects the program of a multi-program stream (0: the first of the PAT).
 	Program uint16
+	// Interface and Bitrate are for a udp or rtp address only (UDPTarget): the listening
+	// interface of the source and the bitrate of the channel measured before, for the flood limit.
+	Interface string
+	Bitrate   int64
 }
 
 // Xtream is a live stream of an Xtream panel (05 2.2, security SM-20): the stream address is

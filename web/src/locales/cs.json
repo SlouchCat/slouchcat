@@ -2695,7 +2695,8 @@
           "source_import_failed": "Import zdroje „{{source}}“ selhal: {{reason}} Dosavadní seznam zůstává aktivní.",
           "source_access_check": "Zdroj „{{source}}“: zkontrolujte přístup. {{reason}}",
           "source_host_mismatch": "Zdroj „{{source}}“ uvádí hostitele mimo své původy; přístupové údaje tam neodcházejí.",
-          "other": "Živé TV hlásí problém od {{time}}."
+          "other": "Živé TV hlásí problém od {{time}}.",
+          "multicast_no_packets": "Kanál {{channel}} od {{time}} nepřijímá žádné multicastové pakety. Pravděpodobně chybí síť pro multicast. Viz návod k instalaci."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
@@ -2721,7 +2722,12 @@
           "transcodes_one": "{{number}} překódování",
           "transcodes_few": "{{number}} překódování",
           "transcodes_many": "{{number}} překódování",
-          "transcodes_other": "{{number}} překódování"
+          "transcodes_other": "{{number}} překódování",
+          "targets": "Pevné cíle v domácí síti",
+          "targetsNote_one": "pro {{number}} zdroj",
+          "targetsNote_few": "pro {{number}} zdroje",
+          "targetsNote_many": "pro {{number}} zdroje",
+          "targetsNote_other": "pro {{number}} zdrojů"
         },
         "state": {
           "ready": "Připraveno",
@@ -2823,8 +2829,14 @@
           "origins": "Další původy",
           "hostMismatch": "Seznam uvádí hostitele mimo původy; přístupové údaje ani hlavičky tam neodcházejí.",
           "runs": "Poslední importy",
-          "noRuns": "Zatím žádný import."
-        }
+          "noRuns": "Zatím žádný import.",
+          "targets": "Pevné cíle v domácí síti",
+          "interface": "Rozhraní"
+        },
+        "targets_one": "{{number}} pevný cíl v domácí síti",
+        "targets_few": "{{number}} pevné cíle v domácí síti",
+        "targets_many": "{{number}} pevného cíle v domácí síti",
+        "targets_other": "{{number}} pevných cílů v domácí síti"
       },
       "test": {
         "failed": "Test selhal",
@@ -2843,7 +2855,9 @@
         "response": "Doba odezvy",
         "firstFrame": "První snímek po",
         "seconds": "{{value}} s",
-        "noAudio": "Zvuk nerozpoznán"
+        "noAudio": "Zvuk nerozpoznán",
+        "localHint": "Adresa je v domácí síti ({{address}}). Potvrďte ji jako pevný cíl tohoto zdroje.",
+        "notConnected": "Slouchcat při tom nenavázal žádné spojení."
       },
       "form": {
         "newTitle": "Přidat zdroj",
@@ -2877,7 +2891,7 @@
             "m3u_url": "Poskytovatel vám dá adresu seznamu kanálů.",
             "m3u_file": "Máte soubor s kanály.",
             "xtream": "Poskytovatel vám dá server, uživatelské jméno a heslo. Převezme se jen živé TV, žádné filmy ani seriály.",
-            "single": "Jedna adresa pro jeden kanál: HTTP(S) s MPEG-TS nebo HLS."
+            "single": "Jedna adresa pro jeden kanál: HTTP(S) s MPEG-TS nebo HLS; v domácí síti také UDP, RTP a multicast, například udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -3011,7 +3025,8 @@
           "missing": "Zmizelé",
           "duplicate": "Možné duplicity",
           "faulty": "Chybné položky",
-          "unchanged": "Beze změny"
+          "unchanged": "Beze změny",
+          "blockedLocal": "Cíl v domácí síti není povolen"
         },
         "keptAlways": "Vždy zůstává: vlastní názvy, vlastní loga, skupiny, čísla kanálů, oblíbené diváků a přiřazení.",
         "missingNote": "Zmizelé kanály jsou před diváky skryté; jejich údaje zůstávají uložené.",
@@ -3065,7 +3080,12 @@
         "deleteBody_few": "{{count}} profily ho mají v oblíbených; tyto položky se ztratí.",
         "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
         "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
-        "deleted": "„{{name}}“ je smazán."
+        "deleted": "„{{name}}“ je smazán.",
+        "blockedLocal_one": "{{number}} položka odkazuje na cíl v domácí síti mimo povolené.",
+        "blockedLocal_few": "{{number}} položky odkazují na cíle v domácí síti mimo povolené.",
+        "blockedLocal_many": "{{number}} položky odkazuje na cíle v domácí síti mimo povolené.",
+        "blockedLocal_other": "{{number}} položek odkazuje na cíle v domácí síti mimo povolené.",
+        "blockedLocalBody": "Slouchcat je nevolal a nikdy se k nim nepřipojí, dokud jejich cíl pro tento zdroj nepovolíte."
       },
       "channels": {
         "title": "Kanály",
@@ -3295,6 +3315,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "bez zvuku: chybí izolace pro převod"
+        },
+        "udp": {
+          "title": "Příjem přes UDP",
+          "datagrams": "Přijaté datagramy",
+          "loss": "Ztráta",
+          "lossValue": "V sekvenci RTP chybí {{lost}} ({{percent}}) · pozdě nebo dvakrát {{late}}",
+          "lossNone": "nelze měřit: UDP bez RTP nemá pořadová čísla",
+          "dropped": "Zahozeno",
+          "droppedValue": "zahlcení {{flood}} · cizí odesílatel {{foreign}} · neplatné {{invalid}}",
+          "buffer": "Přidělená přijímací vyrovnávací paměť",
+          "bufferValue": "{{granted}} z {{asked}}",
+          "bufferLimited": "omezeno parametrem net.core.rmem_max hostitele; při špičkách se pakety ztrácejí"
         }
       },
       "diagnostics": {
@@ -3403,7 +3435,177 @@
           "single_stream": "režim jednoho spojení",
           "access_check": "zkontrolovat přístup",
           "import_done": "import dokončen",
-          "import_failed": "import selhal"
+          "import_failed": "import selhal",
+          "net_target_confirmed": "pevný cíl potvrzen",
+          "net_target_revoked": "pevný cíl odvolán"
+        },
+        "target": "{{host}} · port {{port}}",
+        "by": "účet: {{account}}",
+        "targetRange": "{{host}} · porty {{from}}–{{to}}",
+        "fromHostname": "z názvu {{hostname}}",
+        "udp": "datagramy {{datagrams}} · ztraceno {{lost}} · zahozeno {{dropped}}"
+      },
+      "netTargets": {
+        "step": "2a · Pevné cíle v domácí síti",
+        "panel": "Cíle v domácí síti",
+        "intro": "Povolte jednotlivě každé zařízení v domácí síti, které tento zdroj smí oslovit: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 9981 nebo multicastovou skupinu 239.10.0.1 a 5000. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
+        "none": "Žádné cíle v domácí síti.",
+        "label": "Pevné cíle v domácí síti",
+        "fromHostname": "z názvu {{hostname}}",
+        "wide": "Síť nebo rozsah",
+        "unsaved": "nový, zatím neuložený",
+        "confirmed": "potvrzeno",
+        "changed": "Adresa se změnila",
+        "confirmAgain": "Potvrdit novou adresu",
+        "confirmAgainLabel": "Potvrdit novou adresu pro {{target}}",
+        "revoke": "Odvolat",
+        "revokeLabel": "Odvolat cíl {{target}}",
+        "remove": "Odebrat",
+        "removeLabel": "Odebrat cíl {{target}}",
+        "add": "Přidat cíl",
+        "target": "Cíl (adresa nebo název hostitele)",
+        "targetHelp": "Adresa jako 192.168.1.20, multicastová skupina jako 239.10.0.1 nebo název hostitele.",
+        "network": "Síť",
+        "networkHelp": "Nejvýše 16 adres: /28 u IPv4, /124 u IPv6, například 192.168.1.16/28. Nikdy s bránou.",
+        "portLabel": "Port",
+        "portHelp": "Jeden port; u UDP, RTP a multicastu port, na kterém Slouchcat naslouchá, od 1024.",
+        "portRange": "Port nebo rozsah",
+        "portRangeHelp": "Nejvýše 16 portů, například 5000-5015; u UDP a RTP od 1024.",
+        "check": "Zkontrolovat",
+        "toWide": "Síť místo adresy…",
+        "toSingle": "Jedna adresa místo sítě",
+        "max_one": "Nejvýše {{count}} cíl na zdroj.",
+        "max_few": "Nejvýše {{count}} cíle na zdroj.",
+        "max_many": "Nejvýše {{count}} cíle na zdroj.",
+        "max_other": "Nejvýše {{count}} cílů na zdroj.",
+        "problem": {
+          "hostMissing": "Zadejte adresu nebo název hostitele.",
+          "networkNeedsWide": "Sem patří jedna adresa. Síť povolíte přes „Síť místo adresy…“.",
+          "rangeNeedsWide": "Sem patří jeden port. Rozsah povolíte přes „Síť místo adresy…“.",
+          "portInvalid": "Zadejte port od 1 do 65535.",
+          "tooManyPorts": "Nejvýše 16 portů v jednom rozsahu."
+        },
+        "resolved": "Zkontrolováno: {{host}}. Slouchcat při tom nenavázal žádné spojení.",
+        "resolvedHostname": "Název {{host}} přeložen. Ukládají se adresy, ne název; když se překlad změní, stránka se zeptá znovu.",
+        "candidates": "Adresy, které lze povolit",
+        "refusedLabel": "Adresy, které nelze nikdy povolit",
+        "refusedChip": "nikdy nelze povolit",
+        "nothing": "Žádnou z těchto adres nelze povolit.",
+        "wideLabel": "Druhé potvrzení",
+        "wideConfirm": "Povoluji {{addresses}} a {{ports}}. Seznam kanálů tohoto zdroje pak smí oslovit každé zařízení v tomto rozsahu na těchto portech, i bez vašeho vědomí.",
+        "addresses_one": "{{count}} adresa",
+        "addresses_few": "{{count}} adresy",
+        "addresses_many": "{{count}} adresy",
+        "addresses_other": "{{count}} adres",
+        "portCount_one": "{{count}} port",
+        "portCount_few": "{{count}} porty",
+        "portCount_many": "{{count}} portu",
+        "portCount_other": "{{count}} portů",
+        "take_one": "Převzít jako cíl",
+        "take_few": "Převzít {{count}} adresy jako cíle",
+        "take_many": "Převzít {{count}} adresy jako cíle",
+        "take_other": "Převzít {{count}} adres jako cíle",
+        "takeNew_one": "Převzít novou adresu",
+        "takeNew_few": "Převzít {{count}} nové adresy",
+        "takeNew_many": "Převzít {{count}} nové adresy",
+        "takeNew_other": "Převzít {{count}} nových adres",
+        "confirmLabel": "Potvrzení",
+        "v3": "S tímto povolením smí Slouchcat pro tento zdroj oslovovat právě tyto cíle ve vaší domácí síti. Povolte jen zařízení, která znáte. Ostatní zdroje a ostatní části Slouchcatu zůstávají od domácí sítě oddělené.",
+        "v3Udp": "Zdroj UDP nebo multicast důvěřuje každému zařízení v této síti. Zařízení v domácí síti může podvrhnout obraz a zvuk tohoto kanálu; uvidí to i profily s věkovým omezením a nahraje se to. Doporučuje se samostatná síť (VLAN) pro multicast.",
+        "v3Provider": "Poskytovatel tohoto seznamu může přes položky seznamu oslovit povolené cíle, aniž byste cokoli udělali.",
+        "unconfirmed": "Potvrďte nové cíle. Bez potvrzení je Slouchcat neuloží.",
+        "interface": "Rozhraní pro UDP, RTP a multicast",
+        "interfaceNone": "žádné nevybráno",
+        "noMulticast": "bez multicastu",
+        "interfaceGone": "{{name}} (už neexistuje)",
+        "interfaceHelp": "Slouchcat naslouchá jen na adrese tohoto rozhraní, nikdy na všech, a nic tam neodesílá.",
+        "multicastMissing": "Pravděpodobně chybí síť pro multicast. Viz návod k instalaci.",
+        "hostMode": "Síťový režim „host“: dopady na bezpečnost",
+        "hostModeBody": "Slouchcat sdílí síť hostitele. Server pak dosáhne na služby, které tam naslouchají jen na 127.0.0.1, i na adresy hostitele; jako pevné cíle je Slouchcat nikdy nepovolí. Chraňte takové služby přihlášením, zkontrolujte SLOUCHCAT_TRUSTED_PROXIES a kde to jde, dejte kontejneru místo „host“ vlastní síť.",
+        "mode": {
+          "bridge": "Síťový režim bridge",
+          "host": "Síťový režim „host“",
+          "own": "Vlastní síť kontejneru"
+        },
+        "port": "port {{port}}",
+        "ports": "porty {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: nikdy nelze povolit.",
+          "unspecified": "Neurčená adresa (0.0.0.0 nebo ::): nikdy nelze povolit.",
+          "link_local": "Link-local, včetně adres metadat: nikdy nelze povolit.",
+          "own_address": "Vlastní adresa Slouchcatu: nikdy nelze povolit.",
+          "own_network": "Síť vlastního rozhraní jako celek: nikdy nelze povolit.",
+          "host_address": "Adresa hostitele v síťovém režimu „host“: nikdy nelze povolit.",
+          "gateway": "Síť obsahuje bránu: nikdy nelze povolit. Povolte jednotlivé adresy.",
+          "too_wide": "Příliš velké: nejvýše 16 adres (/28 u IPv4, /124 u IPv6) a 16 portů.",
+          "public": "Veřejná adresa: nepotřebuje povolení.",
+          "unknown": "Nelze povolit ({{code}}).",
+          "reserved": "Rezervovaná adresa (například 240.0.0.0/4 nebo přechodový rozsah pro IPv6): nikdy nelze povolit.",
+          "multicast": "Nikdy nelze povolit: řídicí skupinu pro multicast (224.0.0.0/24, ff02::/16), síť, která se jen zčásti skládá ze skupin, ani skupinu stahovanou přes HTTP. Multicast funguje jen s příjmem přes UDP nebo RTP.",
+          "invalid": "Neplatný cíl: zkontrolujte adresu, síť a porty.",
+          "privileged_port": "Port pod 1024: pro příjem přes UDP nebo RTP nikdy nelze povolit."
+        },
+        "errors": {
+          "unresolvable": "Název hostitele nelze přeložit.",
+          "tooWide": "Příliš velké: nejvýše 16 adres (/28 u IPv4, /124 u IPv6) a 16 portů.",
+          "tooMany": "Nejvýše 16 cílů na zdroj.",
+          "confirmToken": "Potvrzení vypršelo, patří k jinému zdroji nebo už neodpovídá překladu. Zkontrolujte cíl znovu.",
+          "wideConfirm": "Chybí druhé potvrzení pro síť nebo rozsah.",
+          "hostInvalid": "Toto není adresa ani název hostitele. Zadejte ji bez schématu, portu a cesty, například 192.168.1.20.",
+          "invalidTarget": "Síť nebo porty jsou neplatné. Síť začíná svou první adresou, například 192.168.1.16/28; rozsah jde od nižšího k vyššímu.",
+          "incomplete": "U nového cíle chybí údaje. Zkontrolujte ho znovu.",
+          "duplicate": "Tento cíl už v seznamu je.",
+          "staleTarget": "Uložený cíl už neexistuje. Načtěte stránku znovu a zkontrolujte seznam.",
+          "interface": "Toto rozhraní (už) neexistuje. Vyberte jedno ze seznamu.",
+          "badUrl": "Neplatná adresa. UDP a RTP naslouchají jen na portech od 1024.",
+          "protocol": "Vyberte, jak Slouchcat cíl osloví: stahování přes HTTP, nebo příjem přes UDP či RTP.",
+          "privilegedPort": "UDP a RTP naslouchají jen na portech od 1024."
+        },
+        "toStep": "Zpět na krok 2: potvrdit cíl",
+        "open": "Otevřít cíle v domácí síti",
+        "free": "Povolit tyto cíle",
+        "summary_one": "potvrzeno: {{count}}",
+        "summary_few": "potvrzeno: {{count}}",
+        "summary_many": "potvrzeno: {{count}}",
+        "summary_other": "potvrzeno: {{count}}",
+        "summaryNone": "žádné",
+        "summaryInterface": "rozhraní {{name}}",
+        "revokeTitle_one": "Odvolat pevný cíl?",
+        "revokeTitle_few": "Odvolat {{count}} pevné cíle?",
+        "revokeTitle_many": "Odvolat {{count}} pevného cíle?",
+        "revokeTitle_other": "Odvolat {{count}} pevných cílů?",
+        "revokeBody_one": "Slouchcat už pro tento zdroj nesmí oslovovat {{targets}}.",
+        "revokeBody_few": "Slouchcat už pro tento zdroj nesmí oslovovat tyto cíle ({{count}}): {{targets}}.",
+        "revokeBody_many": "Slouchcat už pro tento zdroj nesmí oslovovat tyto cíle ({{count}}): {{targets}}.",
+        "revokeBody_other": "Slouchcat už pro tento zdroj nesmí oslovovat tyto cíle ({{count}}): {{targets}}.",
+        "revokeRunning_one": "Přes tento zdroj teď sleduje {{count}} divák. Spojení s odvolanými cíli skončí do 5 sekund.",
+        "revokeRunning_few": "Přes tento zdroj teď sledují {{count}} diváci. Spojení s odvolanými cíli skončí do 5 sekund.",
+        "revokeRunning_many": "Přes tento zdroj teď sleduje {{count}} diváka. Spojení s odvolanými cíli skončí do 5 sekund.",
+        "revokeRunning_other": "Přes tento zdroj teď sleduje {{count}} diváků. Spojení s odvolanými cíli skončí do 5 sekund.",
+        "revokeIdle": "Přes tento zdroj teď nic neběží.",
+        "revokeAction": "Odvolat",
+        "outsideTitle": "Cíle v domácí síti mimo povolené",
+        "outside_one": "{{number}} kanál odkazuje na cíl v domácí síti mimo povolené. Slouchcat se k němu nikdy nepřipojí.",
+        "outside_few": "{{number}} kanály odkazují na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
+        "outside_many": "{{number}} kanálu odkazuje na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
+        "outside_other": "{{number}} kanálů odkazuje na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
+        "outsideLabel": "Sítě a porty mimo povolené",
+        "outsideEntries_one": "{{number}} kanál",
+        "outsideEntries_few": "{{number}} kanály",
+        "outsideEntries_many": "{{number}} kanálu",
+        "outsideEntries_other": "{{number}} kanálů",
+        "udpTitle": "Zařízení v domácí síti může tento kanál podvrhnout",
+        "multicastMissingBody": "Pro multicast potřebuje kontejner síť hostitele (doplňkový soubor compose.live-hostnet.yaml) nebo vlastní síť. Návod k instalaci ukazuje obojí.",
+        "guide": "Návod k instalaci: živé TV z domácí sítě",
+        "protocol": {
+          "label": "Jak Slouchcat cíl osloví?",
+          "help": "Cíl povoluje právě jeden způsob. Zařízení, které potřebuje oba, dostane dva cíle.",
+          "tcp": "Stahování přes HTTP nebo HTTPS (seznam kanálů, stream ze zařízení)",
+          "udp": "Příjem přes UDP nebo RTP (multicast, vysílající zařízení v domácí síti)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
         }
       }
     },

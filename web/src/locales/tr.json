@@ -2535,7 +2535,8 @@
           "source_import_failed": "“{{source}}” içe aktarması başarısız oldu: {{reason}} Önceki liste etkin kalır.",
           "source_access_check": "“{{source}}” kaynağı: erişimi kontrol edin. {{reason}}",
           "source_host_mismatch": "“{{source}}” kaynağı, kökenlerinin dışındaki ana makineleri belirtiyor; oraya erişim bilgisi gönderilmez.",
-          "other": "Canlı TV şu zamandan beri bir şey bildiriyor: {{time}}."
+          "other": "Canlı TV şu zamandan beri bir şey bildiriyor: {{time}}.",
+          "multicast_no_packets": "{{channel}} kanalı {{time}} saatinden beri hiç multicast paketi almıyor. Muhtemelen multicast için gereken ağ eksik. Kurulum kılavuzuna bakın."
         },
         "link": {
           "diagnostics": "Tanılamayı aç",
@@ -2559,7 +2560,10 @@
           "ofMax": "{{count}} / {{max}}",
           "viewers": "İzleyiciler",
           "transcodes_one": "{{number}} kod dönüştürme",
-          "transcodes_other": "{{number}} kod dönüştürme"
+          "transcodes_other": "{{number}} kod dönüştürme",
+          "targets": "Ev ağındaki sabit hedefler",
+          "targetsNote_one": "{{number}} kaynakta",
+          "targetsNote_other": "{{number}} kaynakta"
         },
         "state": {
           "ready": "Hazır",
@@ -2651,8 +2655,12 @@
           "origins": "Diğer kökenler",
           "hostMismatch": "Liste, kökenlerin dışındaki ana makineleri belirtiyor; oraya erişim bilgisi ve üst bilgi gönderilmez.",
           "runs": "Son içe aktarmalar",
-          "noRuns": "Henüz içe aktarma yok."
-        }
+          "noRuns": "Henüz içe aktarma yok.",
+          "targets": "Ev ağındaki sabit hedefler",
+          "interface": "Arabirim"
+        },
+        "targets_one": "Ev ağında {{number}} sabit hedef",
+        "targets_other": "Ev ağında {{number}} sabit hedef"
       },
       "test": {
         "failed": "Test başarısız",
@@ -2671,7 +2679,9 @@
         "response": "Yanıt süresi",
         "firstFrame": "İlk görüntü süresi",
         "seconds": "{{value}} sn",
-        "noAudio": "Ses algılanmadı"
+        "noAudio": "Ses algılanmadı",
+        "localHint": "Adres ev ağında ({{address}}). Bunu bu kaynağın sabit hedefi olarak onaylayın.",
+        "notConnected": "Slouchcat bu sırada hiçbir bağlantı kurmadı."
       },
       "form": {
         "newTitle": "Kaynak ekle",
@@ -2705,7 +2715,7 @@
             "m3u_url": "Sağlayıcı size bir kanal listesinin adresini verir.",
             "m3u_file": "Kanalları içeren bir dosyanız var.",
             "xtream": "Sağlayıcı size bir sunucu, kullanıcı adı ve şifre verir. Yalnızca Canlı TV alınır, film ve diziler alınmaz.",
-            "single": "Bir kanal için bir adres: MPEG-TS veya HLS ile HTTP(S)."
+            "single": "Bir kanal için bir adres: MPEG-TS veya HLS ile HTTP(S); ev ağında ayrıca UDP, RTP ve multicast, örneğin udp://@239.10.0.1:5000."
           }
         },
         "address": {
@@ -2833,7 +2843,8 @@
           "missing": "Kaybolan",
           "duplicate": "Olası kopyalar",
           "faulty": "Hatalı kayıtlar",
-          "unchanged": "Değişmeyen"
+          "unchanged": "Değişmeyen",
+          "blockedLocal": "Ev ağındaki hedefe izin verilmiyor"
         },
         "keptAlways": "Her zaman korunur: kendi adlarınız, kendi logolarınız, gruplar, kanal numaraları, izleyicilerin favorileri ve atamalar.",
         "missingNote": "Kaybolan kanallar izleyicilerden gizlenir; bilgileri kayıtlı kalır.",
@@ -2883,7 +2894,10 @@
         "deleteTitle": "“{{name}}” kanalı silinsin mi?",
         "deleteBody_one": "{{count}} profilde favori olarak kayıtlı; favori kaybolur.",
         "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
-        "deleted": "“{{name}}” silindi."
+        "deleted": "“{{name}}” silindi.",
+        "blockedLocal_one": "{{number}} kayıt, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor.",
+        "blockedLocal_other": "{{number}} kayıt, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
+        "blockedLocalBody": "Slouchcat bunları çağırmadı ve siz bu kaynak için hedeflerine izin verene kadar onlara asla bağlanmaz."
       },
       "channels": {
         "title": "Kanallar",
@@ -3087,6 +3101,18 @@
         },
         "audioOmitted": {
           "containment_unavailable": "sessiz: dönüştürme için yalıtım yok"
+        },
+        "udp": {
+          "title": "UDP üzerinden alım",
+          "datagrams": "Alınan datagramlar",
+          "loss": "Kayıp",
+          "lossValue": "RTP sırasında eksik: {{lost}} ({{percent}}) · geç veya iki kez gelen: {{late}}",
+          "lossNone": "ölçülemez: RTP olmadan UDP’de sıra numarası yoktur",
+          "dropped": "Atılan",
+          "droppedValue": "taşkın {{flood}} · yabancı gönderen {{foreign}} · geçersiz {{invalid}}",
+          "buffer": "Verilen alım arabelleği",
+          "bufferValue": "{{granted}} / {{asked}}",
+          "bufferLimited": "ana makinenin net.core.rmem_max değeriyle sınırlı; yoğun anlarda paketler kaybolur"
         }
       },
       "diagnostics": {
@@ -3185,7 +3211,155 @@
           "single_stream": "tek bağlantı modu",
           "access_check": "erişimi kontrol et",
           "import_done": "içe aktarma bitti",
-          "import_failed": "içe aktarma başarısız"
+          "import_failed": "içe aktarma başarısız",
+          "net_target_confirmed": "sabit hedef onaylandı",
+          "net_target_revoked": "sabit hedefin izni kaldırıldı"
+        },
+        "target": "{{host}} · bağlantı noktası {{port}}",
+        "by": "{{account}} tarafından",
+        "targetRange": "{{host}} · bağlantı noktaları {{from}}–{{to}}",
+        "fromHostname": "çözümlenen ad: {{hostname}}",
+        "udp": "datagram {{datagrams}} · kayıp {{lost}} · atılan {{dropped}}"
+      },
+      "netTargets": {
+        "step": "2a · Ev ağındaki sabit hedefler",
+        "panel": "Ev ağındaki hedefler",
+        "intro": "Bu kaynağın erişebileceği ev ağındaki her cihaza tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
+        "none": "Ev ağında hedef yok.",
+        "label": "Ev ağındaki sabit hedefler",
+        "fromHostname": "çözümlenen ad: {{hostname}}",
+        "wide": "Ağ veya aralık",
+        "unsaved": "yeni, henüz kaydedilmedi",
+        "confirmed": "onaylandı",
+        "changed": "Adres değişti",
+        "confirmAgain": "Yeni adresi onayla",
+        "confirmAgainLabel": "{{target}} için yeni adresi onayla",
+        "revoke": "İzni kaldır",
+        "revokeLabel": "{{target}} hedefinin iznini kaldır",
+        "remove": "Kaldır",
+        "removeLabel": "{{target}} hedefini kaldır",
+        "add": "Hedef ekle",
+        "target": "Hedef (adres veya ana makine adı)",
+        "targetHelp": "192.168.1.20 gibi bir adres, 239.10.0.1 gibi bir multicast grubu ya da bir ana makine adı.",
+        "network": "Ağ",
+        "networkHelp": "En fazla 16 adres: IPv4 için /28, IPv6 için /124, örneğin 192.168.1.16/28. Ağ geçidi içeren ağlar asla kabul edilmez.",
+        "portLabel": "Bağlantı noktası",
+        "portHelp": "Tek bir bağlantı noktası; UDP, RTP ve multicast için Slouchcat’in dinlediği bağlantı noktası, 1024 ve üzeri.",
+        "portRange": "Bağlantı noktası veya aralık",
+        "portRangeHelp": "En fazla 16 bağlantı noktası, örneğin 5000-5015; UDP ve RTP için 1024 ve üzeri.",
+        "check": "Kontrol et",
+        "toWide": "Adres yerine ağ…",
+        "toSingle": "Ağ yerine tek adres",
+        "max_one": "Kaynak başına en fazla {{count}} hedef.",
+        "max_other": "Kaynak başına en fazla {{count}} hedef.",
+        "problem": {
+          "hostMissing": "Bir adres veya ana makine adı girin.",
+          "networkNeedsWide": "Buraya tek bir adres girilir. Bir ağa “Adres yerine ağ…” ile izin verebilirsiniz.",
+          "rangeNeedsWide": "Buraya tek bir bağlantı noktası girilir. Bir aralığa “Adres yerine ağ…” ile izin verebilirsiniz.",
+          "portInvalid": "1 ile 65535 arasında bir bağlantı noktası girin.",
+          "tooManyPorts": "Bir aralıkta en fazla 16 bağlantı noktası olabilir."
+        },
+        "resolved": "Kontrol edildi: {{host}}. Slouchcat bu sırada hiçbir bağlantı kurmadı.",
+        "resolvedHostname": "Çözümlendi: {{host}}. Ad değil, adresler kaydedilir; çözümleme değişirse sayfa yeniden sorar.",
+        "candidates": "İzin verilebilecek adresler",
+        "refusedLabel": "Asla izin verilemeyecek adresler",
+        "refusedChip": "asla izin verilmez",
+        "nothing": "Bu adreslerin hiçbirine izin verilemez.",
+        "wideLabel": "İkinci onay",
+        "wideConfirm": "{{addresses}} ve {{ports}} için izin veriyorum. Böylece bu kaynağın kanal listesi, siz fark etmeden bile bu aralıktaki her cihaza bu bağlantı noktalarından erişebilir.",
+        "addresses_one": "{{count}} adres",
+        "addresses_other": "{{count}} adres",
+        "portCount_one": "{{count}} bağlantı noktası",
+        "portCount_other": "{{count}} bağlantı noktası",
+        "take_one": "Hedef olarak al",
+        "take_other": "{{count}} adresi hedef olarak al",
+        "takeNew_one": "Yeni adresi al",
+        "takeNew_other": "{{count}} yeni adresi al",
+        "confirmLabel": "Onay",
+        "v3": "Bu izinle Slouchcat, bu kaynak için ev ağınızdaki tam olarak bu hedefleri çağırabilir. Yalnızca tanıdığınız cihazlara izin verin. Diğer kaynaklar ve Slouchcat’in diğer bölümleri ev ağından ayrı kalır.",
+        "v3Udp": "Bir UDP veya multicast kaynağı bu ağdaki her cihaza güvenir. Ev ağındaki bir cihaz bu kanal için sahte görüntü ve ses gönderebilir; bunu yaş sınırı olan profiller de görür ve kayıtlara da girer. Multicast için ayrı bir ağ (VLAN) önerilir.",
+        "v3Provider": "Bu listenin sağlayıcısı, siz hiçbir şey yapmadan listenin kayıtları üzerinden izin verilen hedeflere erişebilir.",
+        "unconfirmed": "Yeni hedefleri onaylayın. Onay olmadan Slouchcat bunları kaydetmez.",
+        "interface": "UDP, RTP ve multicast için arabirim",
+        "interfaceNone": "seçilmedi",
+        "noMulticast": "multicast olmadan",
+        "interfaceGone": "{{name}} (artık yok)",
+        "interfaceHelp": "Slouchcat yalnızca bu arabirimin adresini dinler, asla hepsini dinlemez ve oraya hiçbir şey göndermez.",
+        "multicastMissing": "Muhtemelen multicast için gereken ağ eksik. Kurulum kılavuzuna bakın.",
+        "hostMode": "Ağ modu “host”: güvenlik sonuçları",
+        "hostModeBody": "Slouchcat ana makinenin ağını paylaşır. Sunucu bu durumda orada yalnızca 127.0.0.1 üzerinde dinleyen hizmetlere ve ana makinenin adreslerine erişir; Slouchcat bunlara sabit hedef olarak asla izin vermez. Bu tür hizmetleri oturum açmayla koruyun, SLOUCHCAT_TRUSTED_PROXIES ayarını kontrol edin ve mümkünse konteynere “host” yerine kendi ağını verin.",
+        "mode": {
+          "bridge": "Ağ modu: bridge",
+          "host": "Ağ modu: “host”",
+          "own": "Konteynerin kendi ağı"
+        },
+        "port": "bağlantı noktası {{port}}",
+        "ports": "bağlantı noktaları {{from}}–{{to}}",
+        "refused": {
+          "loopback": "Loopback: asla izin verilmez.",
+          "unspecified": "Belirtilmemiş adres (0.0.0.0 veya ::): asla izin verilmez.",
+          "link_local": "Link-local, meta veri adresleri dahil: asla izin verilmez.",
+          "own_address": "Slouchcat’in kendi adresi: asla izin verilmez.",
+          "own_network": "Kendi arabirimlerinden birinin tüm ağı: asla izin verilmez.",
+          "host_address": "“host” ağ modunda ana makinenin adresi: asla izin verilmez.",
+          "gateway": "Ağ bir ağ geçidi içeriyor: asla izin verilmez. Tek tek adreslere izin verin.",
+          "too_wide": "Çok büyük: en fazla 16 adres (IPv4 için /28, IPv6 için /124) ve 16 bağlantı noktası.",
+          "public": "Genel adres: izin gerektirmez.",
+          "unknown": "İzin verilemez ({{code}}).",
+          "reserved": "Ayrılmış adres (örneğin 240.0.0.0/4 veya bir IPv6 geçiş aralığı): asla izin verilmez.",
+          "multicast": "Asla izin verilmez: bir multicast denetim grubu (224.0.0.0/24, ff02::/16), yalnızca kısmen gruplardan oluşan bir ağ veya HTTP üzerinden alınan bir grup. Multicast yalnızca UDP veya RTP üzerinden alımla çalışır.",
+          "invalid": "Geçerli bir hedef değil: adresi, ağı ve bağlantı noktalarını kontrol edin.",
+          "privileged_port": "1024’ün altındaki bağlantı noktası: UDP veya RTP üzerinden alım için asla izin verilmez."
+        },
+        "errors": {
+          "unresolvable": "Ana makine adı çözümlenemiyor.",
+          "tooWide": "Çok büyük: en fazla 16 adres (IPv4 için /28, IPv6 için /124) ve 16 bağlantı noktası.",
+          "tooMany": "Kaynak başına en fazla 16 hedef.",
+          "confirmToken": "Onayın süresi doldu, başka bir kaynağa ait veya artık çözümlemeyle eşleşmiyor. Hedefi yeniden kontrol edin.",
+          "wideConfirm": "Ağ veya aralık için ikinci onay eksik.",
+          "hostInvalid": "Bu bir adres veya ana makine adı değil. Şema, bağlantı noktası ve yol olmadan girin, örneğin 192.168.1.20.",
+          "invalidTarget": "Ağ veya bağlantı noktaları geçersiz. Bir ağ ilk adresinden başlar, örneğin 192.168.1.16/28; bir aralık küçükten büyüğe gider.",
+          "incomplete": "Yeni bir hedefin bilgileri eksik. Hedefi yeniden kontrol edin.",
+          "duplicate": "Bu hedef zaten listede.",
+          "staleTarget": "Kaydedilmiş bir hedef artık yok. Sayfayı yeniden yükleyin ve listeyi kontrol edin.",
+          "interface": "Bu arabirim (artık) yok. Listeden bir arabirim seçin.",
+          "badUrl": "Geçersiz adres. UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
+          "protocol": "Slouchcat’in hedefe nasıl ulaşacağını seçin: HTTP üzerinden çekme veya UDP ya da RTP üzerinden alım.",
+          "privilegedPort": "UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler."
+        },
+        "toStep": "2. adıma dön: hedefi onayla",
+        "open": "Ev ağındaki hedefleri aç",
+        "free": "Bu hedeflere izin ver",
+        "summary_one": "{{count}} onaylı",
+        "summary_other": "{{count}} onaylı",
+        "summaryNone": "yok",
+        "summaryInterface": "arabirim {{name}}",
+        "revokeTitle_one": "Sabit hedefin izni kaldırılsın mı?",
+        "revokeTitle_other": "{{count}} sabit hedefin izni kaldırılsın mı?",
+        "revokeBody_one": "Slouchcat artık bu kaynak için {{targets}} hedefini çağıramaz.",
+        "revokeBody_other": "Slouchcat artık bu kaynak için şu {{count}} hedefi çağıramaz: {{targets}}.",
+        "revokeRunning_one": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. İzni kaldırılan hedeflere olan bağlantılar 5 saniye içinde sona erer.",
+        "revokeRunning_other": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. İzni kaldırılan hedeflere olan bağlantılar 5 saniye içinde sona erer.",
+        "revokeIdle": "Şu anda bu kaynak üzerinden hiçbir şey oynatılmıyor.",
+        "revokeAction": "İzni kaldır",
+        "outsideTitle": "Ev ağında izin verilenlerin dışındaki hedefler",
+        "outside_one": "{{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor. Slouchcat ona asla bağlanmaz.",
+        "outside_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor. Slouchcat bunlara asla bağlanmaz.",
+        "outsideLabel": "İzin verilenlerin dışındaki ağlar ve bağlantı noktaları",
+        "outsideEntries_one": "{{number}} kanal",
+        "outsideEntries_other": "{{number}} kanal",
+        "udpTitle": "Ev ağındaki bir cihaz bu kanal için sahte yayın gönderebilir",
+        "multicastMissingBody": "Multicast için konteynerin ana makinenin ağına (ek dosya compose.live-hostnet.yaml) veya kendi ağına ihtiyacı vardır. Kurulum kılavuzu her ikisini de gösterir.",
+        "guide": "Kurulum kılavuzu: ev ağından Canlı TV",
+        "protocol": {
+          "label": "Slouchcat hedefe nasıl ulaşır?",
+          "help": "Bir hedef tam olarak tek bir yönteme izin verir. İkisine de ihtiyaç duyan bir cihaz iki hedef alır.",
+          "tcp": "HTTP veya HTTPS üzerinden çekme (kanal listesi, bir cihazdan yayın)",
+          "udp": "UDP veya RTP üzerinden alım (multicast, ev ağında yayın yapan cihaz)",
+          "short": {
+            "tcp": "HTTP",
+            "udp": "UDP/RTP"
+          }
         }
       }
     },

@@ -299,9 +299,10 @@ jobs:
           GOFLAGS: -count=1
           TEST_GROUP: ${{ matrix.group }}
 
-      # The weekly run fuzzes the parsers of live TV (MPEG-TS, the ring, HLS, M3U, Xtream), 60 s
-      # per target (concept 28 AK-L-254): about 11 minutes, in the group "rest", whose tests take
-      # about 6. Pull requests only run the seed corpora, as unit tests.
+      # The weekly run fuzzes the parsers of live TV (MPEG-TS, the ring, the segmenter, HLS, RTP,
+      # M3U, Xtream), 11 targets with -race, 60 s each (concept 28 AK-L-254): about 14 minutes
+      # (estimate, no weekly run yet), in the group "rest", whose tests take about 6. Pull requests
+      # only run the seed corpora, as unit tests.
       - name: Fuzz the parsers of live TV (weekly run)
         if: github.event_name == 'schedule' && matrix.group == 'rest'
         timeout-minutes: 20

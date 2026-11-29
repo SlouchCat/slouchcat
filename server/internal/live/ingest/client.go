@@ -37,6 +37,11 @@ type Config struct {
 	// is one); false ends the receive with CodeSourceChanged. nil: always current.
 	Current func() bool
 
+	// Rules are the fixed targets of the source in this rule revision and the network mode
+	// (stage H, security 4.5): the guard lets a local address through only inside a target. The
+	// zero value is the rule of a source without targets: public addresses only.
+	Rules netguard.Rules
+
 	// Test hooks of the package's own tests: next runs after the guard in the dialer (the
 	// simulator's target sensor), resolver replaces the system resolver (DNS rebinding).
 	next     func(network, address string, c syscall.RawConn) error
@@ -44,8 +49,8 @@ type Config struct {
 }
 
 // Client is the network access of one source and rule revision (security 4.1 and 4.2): its own
-// guarded dialer (netguard.Guard: public addresses only in stage 1a, checked at every connection
-// after the name is resolved), its own HTTP transport (no pool shared with another source), no
+// guarded dialer (netguard.Guard: public addresses and the source's fixed targets, checked at
+// every connection after the name is resolved), its own HTTP transport (no pool shared with another source), no
 // proxy from the environment, TLS always verified, no decompression, at most five redirects, only
 // http and https, never from https to http, and on every change of origin only User-Agent and
 // Accept. Close ends it: idle and running connections close and every receiver on it ends with
@@ -64,21 +69,12 @@ var errSourceChanged = errors.New("source changed")
 
 // NewClient returns the client of a source.
 func NewClient(cfg Config) *Client {
-	c := &Client{guard: netguard.NewGuard(), current: cfg.Current}
+	c := &Client{guard: netguard.NewGuard(cfg.Rules), current: cfg.Current}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
-	control := c.guard.Control
-	if next := cfg.next; next != nil {
-		control = func(network, address string, rc syscall.RawConn) error {
-			if err := c.guard.Control(network, address, rc); err != nil {
-				return err
-			}
-			return next(network, address, rc)
-		}
-	}
-	d := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second, Control: control, Resolver: cfg.resolver}
+	d := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second, Resolver: cfg.resolver}
 	c.tr = &http.Transport{
 		Proxy:                  nil, // the guard checks the address it dials
-		DialContext:            d.DialContext,
+		DialContext:            c.guard.DialContext(d, cfg.next),
 		ForceAttemptHTTP2:      true,
 		MaxIdleConns:           8,
 		MaxIdleConnsPerHost:    4,

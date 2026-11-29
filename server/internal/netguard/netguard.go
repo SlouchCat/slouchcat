@@ -9,9 +9,11 @@
 // errors name only the scheme and host of a URL (Clean, CLAUDE.md rule 10). The package has no
 // database access.
 //
-// Live TV (concept 28) dials through a Guard per source (guard.go): the same address classes,
-// plus the server's own addresses, decided on the dialled address only; its test build lets
-// exactly the source simulator through (guard_livetest.go).
+// Live TV (concept 28) dials through a Guard per source and rule revision (guard.go): the same
+// address classes, plus the server's own addresses, decided on the dialled address only; a local
+// address passes only inside a fixed target of the source (stage H), and some never
+// (Confirmable). Its test build lets exactly the source simulator through and maps the home
+// network addresses of the tests to it (guard_livetest.go).
 package netguard
 
 import (

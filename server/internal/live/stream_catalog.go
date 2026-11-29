@@ -95,7 +95,7 @@ func (r *CatalogResolver) Entries(ctx context.Context, channelID int64) ([]Entry
 	for _, t := range ts {
 		p := params[t.StreamID]
 		e := Entry{StreamID: t.StreamID, SourceID: t.SourceID, Rank: t.Rank, SourceName: names[t.StreamID], Site: t.Site,
-			RulesRev: t.RulesRev, AccessRetryAt: retry[t.SourceID],
+			RulesRev: t.RulesRev, AccessRetryAt: retry[t.SourceID], Rules: t.Rules,
 			GOP: seconds(p.MaxGOPSeconds), Segment: seconds(p.SegmentSeconds), BitrateKbps: p.BitrateKbps}
 		if e.BitrateKbps == 0 {
 			e.BitrateKbps = int(ch.BitrateKbps)
@@ -113,6 +113,9 @@ func (r *CatalogResolver) Entries(ctx context.Context, channelID int64) ([]Entry
 			if !ok {
 				e.Skip = "invalid_target"
 			}
+			// The flood limit of a UDP source is twice the peak bitrate measured before (0: the
+			// receiver measures it itself).
+			tg.Bitrate = int64(e.BitrateKbps) * 1000
 			e.Target = tg
 		}
 		out = append(out, e)
@@ -122,9 +125,16 @@ func (r *CatalogResolver) Entries(ctx context.Context, channelID int64) ([]Entry
 
 // targetOf builds the receiver target of a catalogue entry: the credentials and headers of the
 // source go only to its fixed origins (T-28); the User-Agent and Referer of the list entry stand in
-// when the source names none.
+// when the source names none. A udp or rtp entry is received on the listening interface of its
+// source and carries nothing else; without an interface it is not usable.
 func targetOf(t catalog.Target) (ingest.Target, bool) {
 	u, err := url.Parse(t.URL.Reveal())
+	if t.UDP != nil || t.Scheme == "udp" || t.Scheme == "rtp" {
+		if t.UDP == nil || err != nil || t.ListenInterface == "" {
+			return ingest.Target{}, false
+		}
+		return ingest.Target{URL: u, Interface: t.ListenInterface}, true
+	}
 	if err != nil || u.Host == "" {
 		return ingest.Target{}, false
 	}

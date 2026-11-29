@@ -84,9 +84,12 @@ type xtreamResult struct {
 }
 
 // fetchXtream logs in, reads the live categories and the live streams.
-// Own headers and User-Agent of the source go to its fixed origins only (Request.Origins).
-func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount, origins []string, cred Credentials) (*xtreamResult, error) {
-	get := func(u string, limit int64) (io.ReadCloser, error) { return xtreamGet(ctx, f, u, limit, origins, cred) }
+// Own headers and User-Agent of the source go to its fixed origins only (Request.Origins); every
+// request uses the transport of the source and rule revision (scope, SM-02).
+func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount, scope Scope, origins []string, cred Credentials) (*xtreamResult, error) {
+	get := func(u string, limit int64) (io.ReadCloser, error) {
+		return xtreamGet(ctx, f, u, limit, scope, origins, cred)
+	}
 	login, err := get(a.apiURL(""), maxXtreamLoginBytes)
 	if err != nil {
 		return nil, err
@@ -171,8 +174,8 @@ func fetchXtream(ctx context.Context, f Fetcher, a xtreamAccount, origins []stri
 	return res, nil
 }
 
-func xtreamGet(ctx context.Context, f Fetcher, u string, limit int64, origins []string, cred Credentials) (io.ReadCloser, error) {
-	resp, err := f.Get(ctx, Request{URL: u, Accept: acceptJSON, MaxBytes: limit, Origins: origins, Credentials: cred})
+func xtreamGet(ctx context.Context, f Fetcher, u string, limit int64, scope Scope, origins []string, cred Credentials) (io.ReadCloser, error) {
+	resp, err := f.Get(ctx, Request{URL: u, Scope: scope, Accept: acceptJSON, MaxBytes: limit, Origins: origins, Credentials: cred})
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,10 @@ import type { LiveAttention } from './types';
 
 /** Where an entry of «Braucht Aufmerksamkeit» leads (15 section 3.1). */
 function attentionHref(entry: LiveAttention): string {
-  if (entry.kind === 'channel_disturbed' && entry.channelId !== undefined)
+  if (
+    (entry.kind === 'channel_disturbed' || entry.kind === 'multicast_no_packets') &&
+    entry.channelId !== undefined
+  )
     return `${paths.adminLiveDiagnostics}?channel=${entry.channelId}`;
   if (entry.sourceId !== undefined) {
     return entry.kind === 'source_import_failed'
@@ -22,6 +25,7 @@ const LINK_KEY = {
   source_import_failed: 'admin.live.attention.link.source',
   source_access_check: 'admin.live.attention.link.edit',
   source_host_mismatch: 'admin.live.attention.link.edit',
+  multicast_no_packets: 'admin.live.attention.link.diagnostics',
 } as const;
 
 /**

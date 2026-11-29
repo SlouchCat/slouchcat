@@ -77,3 +77,25 @@ export const GroupedHiddenLabel: Story = {
     );
   },
 };
+
+/**
+ * With a description (a form field of the administration): the label above the select, the
+ * sentence under it and linked to it, so a long label does not squeeze the select on a phone.
+ */
+export const WithDescription: Story = {
+  render: function Render() {
+    const [value, setValue] = useState('');
+    return (
+      <SelectField
+        label="Schnittstelle für UDP, RTP und Multicast"
+        description="Slouchcat lauscht nur an der Adresse dieser Schnittstelle, nie an allen, und sendet dort nichts."
+        value={value}
+        options={[
+          { value: '', label: 'keine gewählt' },
+          { value: 'eth0', label: 'eth0 · 192.168.1.5' },
+        ]}
+        onChange={setValue}
+      />
+    );
+  },
+};

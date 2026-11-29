@@ -12,6 +12,7 @@ import { AdminOnly } from './AdminOnly';
 import { liveHints } from './attention';
 import { channelLabel, kbpsText, liveProblem } from './format';
 import { ContainmentNotice, containmentTile } from './containment';
+import { NetworkHints } from './NetTargetList';
 import { LIVE_POLL_MS, liveConfigQuery, liveIngestsQuery, liveOverviewQuery } from './queries';
 import { Responsibility } from './Responsibility';
 import type { LiveIngest, LiveOverview, StripTile } from './types';
@@ -90,6 +91,7 @@ function OverviewContent() {
           href: paths.adminLiveStreams,
         },
         containmentTile(t, data?.containment),
+        ...(counts?.localTargets !== undefined ? [targetsTile(t, data, number)] : []),
       ]}
     />
   );
@@ -126,6 +128,7 @@ function OverviewContent() {
         )}
         {overview.isPending && <Skeleton shape="block" />}
         {data && <ContainmentNotice containment={data.containment} />}
+        {data && <NetworkHints network={data.network} />}
         {data && !data.setup.hasSource && <SetupBand setup={data.setup} />}
         {data && data.setup.hasSource && (
           <div className={styles.panels}>
@@ -173,6 +176,36 @@ function stateTile(
       tone: 'warning' as const,
     };
   return { ...base, value: t('admin.live.overview.state.ready'), tone: 'success' as const };
+}
+
+/**
+ * «Feste Ziele im Heimnetz: 2 bei 1 Quelle» with the network mode (LA-01, stage H); the hints of
+ * the mode stand above the cards.
+ */
+function targetsTile(
+  t: TFunction,
+  data: LiveOverview | undefined,
+  number: Intl.NumberFormat,
+): StripTile {
+  const targets = data?.counts.localTargets ?? 0;
+  const sources = data?.counts.localTargetSources ?? 0;
+  const mode = t(`admin.live.netTargets.mode.${data?.network?.mode ?? 'bridge'}`);
+  return {
+    key: 'targets',
+    label: t('admin.live.overview.strip.targets'),
+    value: number.format(targets),
+    note:
+      targets === 0
+        ? mode
+        : [
+            t('admin.live.overview.strip.targetsNote', {
+              count: sources,
+              number: number.format(sources),
+            }),
+            mode,
+          ].join(t('format.separator')),
+    href: paths.adminLiveSources,
+  };
 }
 
 /**

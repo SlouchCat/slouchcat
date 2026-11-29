@@ -228,7 +228,8 @@
   font-weight: var(--sc-font-weight-semibold);
 }
 
-.stepTitle:focus-visible {
+.stepTitle:focus-visible,
+.focusTitle:focus-visible {
   outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
   outline-offset: var(--sc-focus-ring-offset);
 }
@@ -256,6 +257,70 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--sc-space-3);
+}
+
+/*
+ * Fixed targets in the home network (LA-03 step 2a): one row per target with its badges and
+ * actions; the adder and what a resolution found stand framed below the list.
+ */
+.target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2) var(--sc-space-3);
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+}
+
+.target > :first-child {
+  flex: 1 1 14rem;
+}
+
+.adder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+}
+
+/* The error of an adder field, in front of its help (both are its description). */
+.fieldError {
+  display: block;
+  color: var(--sc-color-state-danger);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+/* The port beside the target: a narrow field (single port) or a little wider (a range). */
+.portField {
+  flex: 0 1 10rem;
+  min-width: 8rem;
+}
+
+.rangeField {
+  flex: 0 1 14rem;
+  min-width: 10rem;
+}
+
+/*
+ * Text in a fold-out of a table (LA-02): the table may be wider than the page on a phone and
+ * scroll sideways; this text keeps to the width the page shows (`.page` is the container).
+ */
+.fitPage {
+  max-inline-size: calc(100cqi - 2 * var(--sc-space-4) - 2px);
+}
+
+.anchor {
+  scroll-margin-block-start: var(--sc-space-6);
+}
+
+.resolution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
 }
 
 /* Receivers (LA-12): one card per channel in a grid, ←/→ and ↑/↓ between their buttons. */

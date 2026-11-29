@@ -3,10 +3,12 @@ package catalog
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -41,7 +44,7 @@ type Prober interface {
 var ErrProbeUnavailable = errors.New("live catalog: stream probe not available")
 
 // SourceChange is told after the commit that removed a source or changed its rules (address,
-// credentials, headers, origins): every receiver of the source ends within 5 s and connects again
+// credentials, headers, origins, fixed targets, listening interface): every receiver of the source ends within 5 s and connects again
 // with RulesRev, or not at all when Removed (T-29, 07 10.3).
 type SourceChange struct {
 	SourceID int64
@@ -72,6 +75,19 @@ type Options struct {
 	// LocalHost). Stage 1a stores such entries as "Ziel im Heimnetz nicht freigegeben" and never
 	// connects there; the test build allows the simulator on loopback.
 	LocalTarget func(host string) bool
+	// HostNetwork is network mode "host" or "own" (SLOUCHCAT_LIVE_NETWORK, wired by main): the
+	// rules of every source and of the logo fetches make the household's IPv6 prefixes local
+	// (netguard.Rules.HostNetwork, SM-11).
+	HostNetwork bool
+	// Gateways returns the gateways of the routing tables, which no network of a fixed target may
+	// hold (nil: netguard.Gateways; tests inject them, AK-L-352 (d)).
+	Gateways func() ([]netip.Addr, error)
+	// LookupHost resolves the hostname of a fixed target once, when the administrator confirms it
+	// (nil: the resolver of the system).
+	LookupHost func(ctx context.Context, host string) ([]netip.Addr, error)
+	// Interfaces returns the network interfaces a UDP or RTP source may listen on (nil:
+	// netguard.Interfaces).
+	Interfaces func() ([]netguard.Interface, error)
 	// MemTotal is the memory of the server in bytes for the automatic ring budget (nil:
 	// /proc/meminfo).
 	MemTotal func() int64
@@ -93,8 +109,14 @@ type Service struct {
 	local    func(string) bool
 	memTotal func() int64
 	cacheDir string
-	now      func() time.Time
-	log      *slog.Logger
+	// Fixed targets in the home network (nettargets.go).
+	netKey     []byte
+	hostNet    bool
+	gateways   func() ([]netip.Addr, error)
+	lookup     func(ctx context.Context, host string) ([]netip.Addr, error)
+	interfaces func() ([]netguard.Interface, error)
+	now        func() time.Time
+	log        *slog.Logger
 
 	mu        sync.Mutex
 	sourceFns []func(SourceChange)
@@ -102,12 +124,23 @@ type Service struct {
 	progress  map[int64]model.LiveProgress
 	lastTest  time.Time
 	testing   bool
+	// resolves are the calls of resolveLiveNetTarget per administrator in the last minute;
+	// imports cancel the running import of a source when its rules change; testScope numbers
+	// the transports of the tests (negative, never a source id).
+	resolves map[int64][]time.Time
+	// spent are the targets of confirmTokens a save used, until the tokens expire (spendTokens).
+	spent     map[[sha256.Size]byte]time.Time
+	imports   map[int64]context.CancelCauseFunc
+	testScope int64
 
 	// lastApply is the duration of the last write transaction of an import (AK-L-049, -324).
 	lastApply time.Duration
 	// applyFault is a seam for tests: called before every write of an import; an error aborts the
 	// transaction (AK-L-324).
 	applyFault func() error
+	// beforeSourceWrite is a seam for tests: called in UpdateSource after the write was checked
+	// and before its transaction (C6, another save in between).
+	beforeSourceWrite func()
 }
 
 // New returns the catalogue on db with the key ring of the server.
@@ -116,9 +149,20 @@ func New(db *store.DB, keys *secrets.Keyring, o Options) *Service {
 		db: db, read: liveq.New(db.Read), keys: keys, fpKey: keys.Derive("live-url-fp"),
 		fetch: o.Fetcher, queue: o.Queue, running: o.Running, prober: o.Prober, local: o.LocalTarget,
 		memTotal: o.MemTotal, now: o.Now, log: o.Logger, progress: map[int64]model.LiveProgress{},
+		netKey: keys.Derive(netTargetKeyLabel), hostNet: o.HostNetwork, gateways: o.Gateways, lookup: o.LookupHost,
+		interfaces: o.Interfaces, resolves: map[int64][]time.Time{}, spent: map[[sha256.Size]byte]time.Time{}, imports: map[int64]context.CancelCauseFunc{},
+	}
+	if s.gateways == nil {
+		s.gateways = netguard.Gateways
+	}
+	if s.lookup == nil {
+		s.lookup = lookupHost
+	}
+	if s.interfaces == nil {
+		s.interfaces = netguard.Interfaces
 	}
 	if s.fetch == nil {
-		s.fetch = NewHTTPFetcher(FetcherOptions{})
+		s.fetch = NewHTTPFetcher(FetcherOptions{HostNetwork: o.HostNetwork})
 	}
 	if s.local == nil {
 		s.local = LocalHost

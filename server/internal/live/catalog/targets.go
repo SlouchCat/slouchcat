@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
@@ -59,6 +61,24 @@ type Target struct {
 	// AccessMissing: the source holds the placeholder of a backup without secrets or values
 	// another key wrote; it is not connected until the access is entered again (AK-L-329).
 	AccessMissing bool
+	// Stage H. Scheme of the entry: http, https, udp or rtp. UDP is the reception of a udp or rtp
+	// entry (nil for http and https), received on ListenInterface, the interface of the source
+	// ("" = none chosen: no UDP reception). Rules are the fixed targets of the source at RulesRev
+	// for the guard of every connection and the group check of its receivers (netguard.NewGuard,
+	// SM-01, SM-02, 12 4.10).
+	Scheme          string
+	UDP             *UDPTarget
+	ListenInterface string
+	Rules           netguard.Rules
+}
+
+// UDPTarget is the reception of a udp or rtp entry (stage H, interpretation A-3): a multicast
+// group (with the sender of a source-specific join, if the entry names one) or a unicast stream
+// from one sender, on Port of the listening interface.
+type UDPTarget struct {
+	Group  netip.Addr // invalid for unicast
+	Sender netip.Addr // the SSM sender of a group or the allowed unicast sender; invalid: none
+	Port   uint16
 }
 
 // LogValue gives the stream, source and site only.
@@ -83,6 +103,7 @@ func (s *Service) Targets(ctx context.Context, channelID int64) ([]Target, error
 			Site: r.Site, Scheme: r.Scheme, State: r.State, ListUserAgentEnc: r.ListUserAgentEnc, ListRefererEnc: r.ListRefererEnc,
 			SourceKind: r.SourceKind, SourceEnabled: r.SourceEnabled, SourceUrlEnc: r.SourceUrlEnc, UsernameEnc: r.UsernameEnc,
 			PasswordEnc: r.PasswordEnc, UserAgentEnc: r.UserAgentEnc, RulesRev: r.RulesRev, AccessState: r.AccessState,
+			ListenInterface: r.ListenInterface,
 		})
 		if err != nil {
 			return nil, err
@@ -103,11 +124,15 @@ func (s *Service) StreamTarget(ctx context.Context, streamID int64) (Target, err
 
 func (s *Service) target(ctx context.Context, r liveq.GetLiveChannelStreamTargetRow) (Target, error) {
 	t := Target{StreamID: r.ID, ChannelID: r.ChannelID, SourceID: r.SourceID, Rank: int(r.Rank), SourceKind: r.SourceKind,
-		Site: r.Site.String, RulesRev: r.RulesRev, State: r.State, Enabled: r.SourceEnabled == 1}
+		Site: r.Site.String, RulesRev: r.RulesRev, State: r.State, Enabled: r.SourceEnabled == 1, Scheme: r.Scheme,
+		ListenInterface: r.ListenInterface.String}
 	src, err := s.loadSource(ctx, s.read, r.SourceID)
 	if err != nil {
 		return Target{}, err
 	}
+	// The rules of the revision the row was read with; a change since then raised the revision,
+	// which the receiver checks before every connection (T-29).
+	t.Rules = s.rules(storedTargets(src.targets))
 	t.AccessMissing = src.missing
 	t.Origins = src.originList()
 	t.Secure = src.secure()
@@ -129,6 +154,13 @@ func (s *Service) target(ctx context.Context, r liveq.GetLiveChannelStreamTarget
 		}
 	default:
 		t.URL = secretURL(open(r.UrlEnc, "url_enc"))
+	}
+	if udpScheme(r.Scheme) {
+		if u, err := url.Parse(t.URL.Reveal()); err == nil {
+			if e, ok := parseUDP(u); ok {
+				t.UDP = &UDPTarget{Group: e.group, Sender: e.sender, Port: e.port}
+			}
+		}
 	}
 	return t, nil
 }

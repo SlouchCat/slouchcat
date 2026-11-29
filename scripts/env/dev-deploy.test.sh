@@ -23,6 +23,11 @@ printf 'testdata/media/\n' >"$R/.gitignore"
 git -C "$R" init -q -b main
 git -C "$R" -c user.name=Test -c user.email=t@example.test add -A
 git -C "$R" -c user.name=Test -c user.email=t@example.test commit -qm init
+# A branch from before stage H of live TV: its commit has no compose.live-hostnet.yaml.
+git -C "$R" branch claude/old-base
+cp "$here/../../deploy/compose.live-hostnet.yaml" "$R/deploy/"
+git -C "$R" -c user.name=Test -c user.email=t@example.test add deploy/compose.live-hostnet.yaml
+git -C "$R" -c user.name=Test -c user.email=t@example.test commit -qm hostnet
 git -C "$R" branch claude/feature-a
 git -C "$R" branch claude/feature-b
 git -C "$R" branch 1.2.3-hotfix
@@ -39,7 +44,8 @@ echo "--- PASS: TestSandboxHasATestPerRow (0.06s)"
 [ -e "$FAKE_DIR/go_noguard" ] || echo "--- PASS: TestSandboxCoversEveryOutwardSite (0.61s)"
 echo "--- PASS: TestSandboxSwitchIsWired (0.02s)"
 EOF
-# Knobs: refresh_fails, refresh_no_marker (the refresh leaves no config/sandbox-required), occ_race
+# Knobs: refresh_fails, refresh_no_marker (the refresh leaves no config/sandbox-required),
+# refresh_no_env_last (the refresh leaves compose.env.yaml not last in COMPOSE_FILE), occ_race
 # (another session writes the occupancy right before the claim).
 cat >"$work/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
@@ -54,9 +60,11 @@ case "$cmd" in
   "bash -s -- dev --no-start"*)
     head -1 >"$FAKE_DIR/refresh_stdin"
     if [ -e "$FAKE_DIR/refresh_fails" ]; then rc=1; else
-      sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=1.45.0/' "$FAKE_DIR/deploy/.env"
+      # Like refresh.sh: the version and COMPOSE_FILE come anew from production.
+      sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=1.45.0/; s/^COMPOSE_FILE=.*/COMPOSE_FILE=compose.yaml:compose.env.yaml/' "$FAKE_DIR/deploy/.env"
       mkdir -p "$FAKE_DIR/deploy/config"; touch "$FAKE_DIR/deploy/config/sandbox-required"
       [ ! -e "$FAKE_DIR/refresh_no_marker" ] || rm -f "$FAKE_DIR/deploy/config/sandbox-required"
+      [ ! -e "$FAKE_DIR/refresh_no_env_last" ] || sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=compose.env.yaml:compose.yaml/' "$FAKE_DIR/deploy/.env"
     fi ;;
   "pct exec 192 -- "*)
     eval "set -- ${cmd#pct exec 192 -- }"
@@ -73,7 +81,9 @@ esac
 timeout 0.3 cat >/dev/null || true
 exit "$rc"
 EOF
-# The docker of dev. Knobs: build_fails, config_jq, term_on_down, kill_reader_on_up.
+# The docker of dev. Knobs: build_fails, config_jq, term_on_down, kill_reader_on_up. Its compose
+# config follows COMPOSE_FILE of dev's .env: with compose.live-hostnet.yaml (and the file there)
+# network mode host without ports, otherwise the bridge network with 8096.
 cat >"$work/inner/docker" <<'EOF'
 #!/usr/bin/env bash
 printf 'docker %s (in %s)\n' "$*" "${PWD#"$FAKE_DIR"}" >>"$FAKE_LOG"
@@ -81,9 +91,13 @@ envval() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) 
 case "$1 $2" in
   "compose config")
     filter='.'; [ ! -e "$FAKE_DIR/config_jq" ] || filter=$(cat "$FAKE_DIR/config_jq")
-    jq -n --arg v "$(envval SLOUCHCAT_VERSION)" '{name: "slouchcat", services: {slouchcat: {image: ("ghcr.io/slouchcat/slouchcat:" + $v),
+    hn=false
+    case ":$(envval COMPOSE_FILE):" in *:compose.live-hostnet.yaml:*) [ ! -f "$FAKE_DIR/deploy/compose.live-hostnet.yaml" ] || hn=true ;; esac
+    jq -n --arg v "$(envval SLOUCHCAT_VERSION)" --argjson hn "$hn" '{name: "slouchcat", services: {slouchcat: {image: ("ghcr.io/slouchcat/slouchcat:" + $v),
       environment: {SLOUCHCAT_SANDBOX: "on", SLOUCHCAT_INSTANCE_NAME: "Dev"},
-      volumes: [{type: "bind", source: "/srv/media", target: "/media", read_only: true}]}}}' | jq "$filter" ;;
+      volumes: [{type: "bind", source: "/srv/media", target: "/media", read_only: true}]}}}
+      | if $hn then .services.slouchcat.network_mode = "host" | .services.slouchcat.environment.SLOUCHCAT_LIVE_NETWORK = "host"
+        else .services.slouchcat.ports = [{target: 8096, published: "8096", protocol: "tcp"}] end' | jq "$filter" ;;
   "compose up")
     touch "$FAKE_DIR/up"
     if [ -e "$FAKE_DIR/kill_reader_on_up" ]; then
@@ -130,6 +144,8 @@ fresh() {
   printf 'services:\n  slouchcat:\n    environment:\n      SLOUCHCAT_SANDBOX: "on"\n      SLOUCHCAT_INSTANCE_NAME: "Dev"\n' >"$D/compose.env.yaml"
   printf 'SLOUCHCAT_VERSION=1.45.0\nCOMPOSE_FILE=compose.yaml:compose.env.yaml\nSECRET=abc\n' >"$D/.env"
   chmod 600 "$D/.env"
+  printf 'services: {}\n' >"$D/compose.yaml"
+  chmod 640 "$D/compose.yaml"
   touch "$D/config/sandbox-required"
 }
 OCC() { printf '%s' "$D/dev-occupancy.json"; }
@@ -179,11 +195,22 @@ has "1 VERSION is the tag" "^docker build -f .*/root/build-claude-feature-a-$sho
 has "1 the refresh runs without start" '^ssh root@pve bash -s -- dev --no-start$' "$FAKE_LOG"
 grep -q '^#!/usr/bin/env bash' "$FAKE_DIR/refresh_stdin" && pass "1 refresh.sh is piped to the host" || fail "1 refresh.sh not piped"
 has "1 checks that CT 192 is dev first" 'CT 192 is dev: compose.env.yaml names the instance Dev' "$OUT"
-order=$(grep -oE 'compose.env.yaml$|flock|^go test|^docker build|--no-start|SLOUCHCAT_VERSION=|^docker compose config|^docker compose up -d' "$FAKE_LOG" | uniq | tr '\n' ';')
-[ "$order" = "compose.env.yaml;flock;go test;docker build;--no-start;SLOUCHCAT_VERSION=;docker compose config;docker compose up -d;flock;" ] &&
-  pass "1 order: dev?, claim, guards, build, refresh, image, check, start, occupancy" || fail "1 order: $order"
+order=$(grep -oE 'compose.env.yaml$|flock|^go test|^docker build|--no-start|SLOUCHCAT_VERSION=|COMPOSE_FILE=|^docker compose config|^docker compose up -d' "$FAKE_LOG" | uniq | tr '\n' ';')
+[ "$order" = "compose.env.yaml;flock;go test;docker build;--no-start;SLOUCHCAT_VERSION=;COMPOSE_FILE=;docker compose config;docker compose up -d;flock;" ] &&
+  pass "1 order: dev?, claim, guards, build, refresh, image, live network, check, start, occupancy" || fail "1 order: $order"
 has "1 healthz checked" 'ok +healthz: version claude-feature-a-[0-9a-f]+, sandbox true, name Dev' "$OUT"
 grep -q "^SLOUCHCAT_VERSION=claude-feature-a-$short$" "$D/.env" && pass "1 the .env of dev names the tag" || fail "1 .env of dev" "$D/.env"
+# Live TV network (ADR 0051): the commit has compose.live-hostnet.yaml, so host by default; the
+# refresh wrote COMPOSE_FILE anew without it, the deployment puts it back before compose.env.yaml.
+has "1 names the live TV network" 'ok +live TV network: host \(the commit' "$OUT"
+grep -qx 'COMPOSE_FILE=compose.yaml:compose.live-hostnet.yaml:compose.env.yaml' "$D/.env" &&
+  pass "1 COMPOSE_FILE names the host network right before compose.env.yaml, after the refresh" || fail "1 COMPOSE_FILE" "$D/.env"
+[ "$(grep -c '^COMPOSE_FILE=' "$D/.env")" = 1 ] && pass "1 one COMPOSE_FILE line" || fail "1 COMPOSE_FILE lines" "$D/.env"
+cmp -s "$D/compose.live-hostnet.yaml" "$R/deploy/compose.live-hostnet.yaml" &&
+  [ "$(stat -c %a "$D/compose.live-hostnet.yaml")" = 640 ] &&
+  pass "1 the commit's compose.live-hostnet.yaml is on dev, mode of compose.yaml" || fail "1 compose.live-hostnet.yaml on dev"
+has "1 bolt (c) checks the network" 'ok +bolt \(c\): .*network host$' "$OUT"
+[ -z "$(find "$D" -maxdepth 1 -name '*.deploy*')" ] && pass "1 no temporary files left" || fail "1 temporary files left in the deploy folder"
 grep -q '^SECRET=abc$' "$D/.env" && [ "$(stat -c %a "$D/.env")" = 600 ] && pass "1 the rest of .env and its mode stay" || fail "1 .env changed otherwise"
 occ_is "1 occupancy running" .state running
 occ_is "1 occupancy names the branch" .branch claude/feature-a
@@ -236,6 +263,12 @@ cp "$work/occ-a.json" "$(OCC)"
 run claude/feature-a --keep-data
 [ "$RC" = 0 ] && pass "4 --keep-data for the same branch" || fail "4 exit $RC" "$OUT"
 hasnt "4 no refresh" 'dev --no-start' "$FAKE_LOG"
+grep -qx 'COMPOSE_FILE=compose.yaml:compose.live-hostnet.yaml:compose.env.yaml' "$D/.env" &&
+  pass "4 the host network is in COMPOSE_FILE without a refresh" || fail "4 COMPOSE_FILE" "$D/.env"
+# Once more with --keep-data: still named once (idempotent).
+run claude/feature-a --keep-data
+[ "$RC" = 0 ] && grep -qx 'COMPOSE_FILE=compose.yaml:compose.live-hostnet.yaml:compose.env.yaml' "$D/.env" &&
+  pass "4 a second --keep-data names it once" || fail "4 second --keep-data: exit $RC" "$D/.env"
 fresh
 cp "$work/occ-a.json" "$(OCC)"
 run claude/feature-b --replace --keep-data
@@ -391,6 +424,57 @@ has "12 names bolt (b)" 'FAIL +bolt \(b\): dev has no config/sandbox-required; n
 hasnt "12 starts nothing" 'compose up -d' "$FAKE_LOG"
 hasnt "12 does not even ask compose" 'compose config' "$FAKE_LOG"
 occ_is "12 occupancy: stopped" .state stopped
+
+# 13. The live TV network (concept 28 stage H, ADR 0051): explicit choice, bolt (c) checks it.
+fresh
+cp "$work/occ-a.json" "$(OCC)"
+run claude/feature-a --live-network bridge
+[ "$RC" = 0 ] && pass "13 --live-network bridge deploys" || fail "13 exit $RC" "$OUT"
+grep -qx 'COMPOSE_FILE=compose.yaml:compose.env.yaml' "$D/.env" && [ ! -e "$D/compose.live-hostnet.yaml" ] &&
+  pass "13 no host network: not in COMPOSE_FILE, no file" || fail "13 COMPOSE_FILE" "$D/.env"
+has "13 bolt (c) checks the bridge network" 'ok +bolt \(c\): .*network bridge$' "$OUT"
+# From host back to bridge with --keep-data: the name and the file go.
+run claude/feature-a --keep-data
+run claude/feature-a --keep-data --live-network bridge
+[ "$RC" = 0 ] && grep -qx 'COMPOSE_FILE=compose.yaml:compose.env.yaml' "$D/.env" && [ ! -e "$D/compose.live-hostnet.yaml" ] &&
+  pass "13b host back to bridge with --keep-data" || fail "13b exit $RC" "$D/.env"
+fresh
+run claude/old-base
+[ "$RC" = 0 ] && pass "13c a commit without compose.live-hostnet.yaml deploys" || fail "13c exit $RC" "$OUT"
+has "13c and stays in the bridge network" 'ok +live TV network: bridge' "$OUT"
+grep -qx 'COMPOSE_FILE=compose.yaml:compose.env.yaml' "$D/.env" && pass "13c COMPOSE_FILE without it" || fail "13c COMPOSE_FILE" "$D/.env"
+fresh
+run claude/old-base --live-network host
+[ "$RC" != 0 ] && pass "13d --live-network host without the file in the commit stops" || fail "13d exit $RC" "$OUT"
+has "13d says why" 'has no deploy/compose.live-hostnet.yaml' "$OUT"
+[ ! -s "$FAKE_LOG" ] && pass "13d before anything reaches dev" || fail "13d called something" "$FAKE_LOG"
+fresh
+run claude/feature-a --live-network
+[ "$RC" = 2 ] && pass "13e --live-network without a value is a usage error" || fail "13e exit $RC" "$OUT"
+run claude/feature-a --live-network own
+[ "$RC" = 2 ] && pass "13e --live-network own is a usage error" || fail "13e own: exit $RC" "$OUT"
+fresh
+run claude/feature-a --dry-run
+has "13f the dry run names the live TV network" 'live TV network host \(copy deploy/compose.live-hostnet.yaml' "$OUT"
+# Bolt (c) for the network: what docker compose config shows must be what the run chose.
+config_refused 13g '.services.slouchcat.ports = [{target: 8096, published: "8096"}]' 'published ports in network mode host'
+config_refused 13h '.services.caddy = {image: "caddy"}' 'another service beside slouchcat in network mode host'
+config_refused 13i 'del(.services.slouchcat.network_mode)' 'network mode bridge and SLOUCHCAT_LIVE_NETWORK host, not host'
+config_refused 13j '.services.slouchcat.environment.SLOUCHCAT_LIVE_NETWORK = ""' 'network mode host and SLOUCHCAT_LIVE_NETWORK none, not host'
+fresh
+printf '%s\n' '.services.slouchcat.network_mode = "host"' >"$FAKE_DIR/config_jq"
+run claude/feature-a --live-network bridge
+[ "$RC" != 0 ] && pass "13k bridge chosen, host shown: stops" || fail "13k exit $RC" "$OUT"
+has "13k says why" 'network mode host and SLOUCHCAT_LIVE_NETWORK none, not the bridge network' "$OUT"
+hasnt "13k starts nothing" 'compose up -d' "$FAKE_LOG"
+# A COMPOSE_FILE without compose.env.yaml last (bolt (a)) is never rewritten.
+fresh
+touch "$FAKE_DIR/refresh_no_env_last"
+run claude/feature-a
+[ "$RC" != 0 ] && pass "13l COMPOSE_FILE without compose.env.yaml last stops" || fail "13l exit $RC" "$OUT"
+has "13l says why" 'could not put compose.live-hostnet.yaml' "$OUT"
+hasnt "13l starts nothing" 'compose up -d' "$FAKE_LOG"
+[ ! -e "$D/compose.live-hostnet.yaml" ] && pass "13l no file written" || fail "13l file written"
 
 if [ "$failures" -gt 0 ]; then
   echo "dev-deploy.test.sh: $failures check(s) failed" >&2
