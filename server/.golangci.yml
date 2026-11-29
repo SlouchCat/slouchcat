@@ -71,6 +71,17 @@ linters:
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/wishq
               desc: the wish tables are read and written only by package wishes (concept 25, architecture 2.3)
+        liveq:
+          # The live TV tables (concept 28, architecture T-24 and 3.2): only the live packages
+          # read and write them; the others ask the services of package live. store/liveq does not
+          # exist before stage 1a; the rule holds from its first file on.
+          files:
+            - $all
+            - "!**/internal/live/**"
+            - "!**/internal/store/**"
+          deny:
+            - pkg: github.com/slouchcat/slouchcat/server/internal/store/liveq
+              desc: the live TV tables are read and written only by the packages below internal/live (concept 28, architecture T-24)
         arr:
           # Radarr and Sonarr (concept 25 section 2.6, CLAUDE.md rule 11): only package wishes sets
           # the profile tag and reads the download progress; nothing else of the server calls them.
@@ -132,6 +143,15 @@ linters:
         - pattern: ^exec\.(Command|CommandContext|LookPath)$
           pkg: ^os/exec$
           msg: external processes run only through internal/transcode (and docker compose in cmd/updater, ADR 0024), with exec.CommandContext and an argument list (CLAUDE.md rule 3)
+        # Concept 28 (architecture 10.8, security 6.3 point 4, A-11): replacing or spawning a
+        # process by system call is the contained launcher of live ffmpeg in internal/transcode,
+        # and nowhere else. The exclusion for internal/transcode below covers it.
+        - pattern: ^(syscall|unix)\.(Exec|ForkExec)$
+          pkg: ^(syscall|golang\.org/x/sys/unix)$
+          msg: processes are replaced or spawned by system call only in internal/transcode (contained launcher of live ffmpeg, concept 28 A-11, CLAUDE.md rule 3)
+        - pattern: ^os\.StartProcess$
+          pkg: ^os$
+          msg: processes are started only through internal/transcode with exec.CommandContext (concept 28 A-11, CLAUDE.md rule 3)
         # ADR 0032 (concept 20 section 11): files below a root are deleted only through
         # paths.Remove and paths.RemoveEmptyDir, which check the path, refuse symlinks and never
         # delete recursively. The deletes in the cache and of a download's own files say so at

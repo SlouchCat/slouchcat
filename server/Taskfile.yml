@@ -32,6 +32,8 @@ tasks:
       # A group in testgroups.txt that names a package which no longer exists would run no tests
       # and still pass. Here that is a red lint instead.
       - scripts/testgroups.sh --check
+      # The release-binary check (concept 28, SM-26) is only as good as this test of it.
+      - scripts/release-binary-check_selftest.sh
 
   test:
     desc: >-
@@ -131,6 +133,13 @@ tasks:
       CGO_ENABLED: "0"
     cmds:
       - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/slouchcat ./cmd/slouchcat
+      # No test tag and no test package in the release binary (concept 28, SM-26, AK-L-255).
+      - scripts/release-binary-check.sh bin/slouchcat
+
+  build:check:selftest:
+    desc: Check scripts/release-binary-check.sh, which `build` and the image rely on, against throwaway binaries
+    cmds:
+      - scripts/release-binary-check_selftest.sh
 
   build:e2e:
     desc: >-

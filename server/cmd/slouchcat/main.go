@@ -257,7 +257,7 @@ func reexec(log *slog.Logger) {
 	exe, err := os.Executable()
 	if err == nil {
 		log.Info("restarting")
-		err = syscall.Exec(exe, os.Args, os.Environ()) //nolint:gosec // G204: the server's own binary with its own arguments
+		err = syscall.Exec(exe, os.Args, os.Environ()) //nolint:gosec,forbidigo // G204: the server's own binary with its own arguments; the restart replaces the server with itself (A-4), no external program
 	}
 	log.Error("restart failed; exiting for the container to start again", "err", err)
 }

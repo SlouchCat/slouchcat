@@ -59,7 +59,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     test -n "${TARGETARCH}" \
  && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
-      -o /out/slouchcat ./cmd/slouchcat
+      -o /out/slouchcat ./cmd/slouchcat \
+ && scripts/release-binary-check.sh /out/slouchcat
 
 # ---------------------------------------------------------------------------
 # Stage 3: runtime image
