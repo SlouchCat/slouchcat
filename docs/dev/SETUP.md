@@ -248,6 +248,12 @@ CI prüft weiterhin alles.
 | 2. Vor dem Pull Request | einmal, auf dem fertigen Zweig, durch den Koordinator | `task ci` grün, Belege in den PR, `docs/dev/CURRENT_STATUS.md` aktualisieren |
 | 3. GitHub CI | jeder PR, jeder Commit auf main, wöchentlich main | alles (`.github/workflows/ci.yml`), Merge nur mit grünem Gate `ci`; ein Commit auf main, den ein grüner PR-Lauf schon vollständig geprüft hat, übernimmt dessen Ergebnis (ADR 0013) |
 
+**Dev** (CT 192, `docs/dev/UMGEBUNGEN.md`) gehört zu Stufe 1: Ein Zweig auf dev braucht keinen Pull
+Request und keine CI. Dazu kommen vor jedem Einspielen die Wächter des Testbetriebs (Konzept 29,
+Abschnitt 8.4): `scripts/env/dev-deploy.sh` lässt `go test ./... -run '^TestSandbox' -count=1` für
+genau den eingespielten Commit laufen und baut bei Rot nicht. `task check:fast` allein reicht dafür
+nicht, weil es nur geänderte Pakete prüft und den Listentest auslassen könnte.
+
 - Nach `task ci` folgende Korrekturen brauchen kein zweites `task ci`. `task check:fast` und die
   gezielten Tests genügen, weil die CI den neuen Stand vollständig prüft.
 - Ein Verifier oder Reviewer wiederholt keinen Lauf auf derselben Commit-SHA. Er liest die Belege und

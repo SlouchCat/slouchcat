@@ -132,6 +132,8 @@ tasks:
       - .tool-versions
       - Taskfile.yml
       - scripts/ci-failures*.sh
+      - scripts/env/*.sh
+      - scripts/proxmox/*.sh
       - server/tools/ciworkflows/**/*
       # The map of affected jobs is checked against the files these read (affected-jobs.test.sh:
       # the readers of its search, and the paths whose change it decides).
@@ -314,10 +316,22 @@ tasks:
         [ "$have" = "$want" ] || echo "note: actionlint $have, .tool-versions pins $want" >&2
         command -v shellcheck >/dev/null || echo "note: shellcheck is not installed, run: blocks are not checked" >&2
         actionlint
+      # The environment scripts (concept 29) run as root on the Proxmox host: shellcheck them too,
+      # the way actionlint's run: blocks are, when shellcheck is installed.
+      - |
+        if command -v shellcheck >/dev/null; then
+          shellcheck -x scripts/env/*.sh scripts/proxmox/*.sh
+        else
+          echo "note: shellcheck is not installed, scripts/env and scripts/proxmox are not checked" >&2
+        fi
       - cd server && go run ./tools/ciworkflows/cmd/ciworkflows ../.github/workflows/ci.yml ../.github/ci-informational-jobs.txt
       - .github/scripts/already-tested.test.sh
       - .github/scripts/affected-jobs.test.sh
       - scripts/ci-failures.test.sh
+      - scripts/env/refresh.test.sh
+      - scripts/env/setup-target.test.sh
+      - scripts/env/dev-deploy.test.sh
+      - scripts/proxmox/create-container.test.sh
 
   # zizmor's audit of the workflows, offline (no token, no network), for a person or an agent
   # before a workflow change; not a CI check yet. pipx install zizmor (version: see the skill

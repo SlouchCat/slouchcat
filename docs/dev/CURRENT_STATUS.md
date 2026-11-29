@@ -1,11 +1,60 @@
 # Aktueller Stand
 
+## Konzept 29 Stufe 2: Container test und dev, Auffrischen, Einspielen auf dev (29. November 2026)
+
+Zweig `claude/drei-umgebungen-stufe-2`. Stufe 2 von Konzept 29 «Drei Umgebungen»
+(`docs/planning/29-drei-umgebungen.md`, Abschnitte 10 bis 12, 14 und 20; Frage 38). Kein Code des
+Servers, kein Vertrag, keine Migration: Skripte, die Anleitung `docs/dev/UMGEBUNGEN.md` und die
+Container selbst. **Gebaut und auf der ersten Kopie abgenommen, Pull Request gegen `main`.**
+
+- **Skripte:** `scripts/env/refresh.sh` (Kopie von produktiv nach test oder dev in zehn
+  Schritten, Schnappschuss der Wurzelplatte von CT 190, die drei Riegel, `--target-version`,
+  `--no-start`, `--dry-run`), `scripts/env/setup-target.sh` (die Datei `compose.env.yaml` des
+  Ziels), `scripts/env/dev-deploy.sh` (Zweig-Image auf dev: Wächter, Bau auf dev, Auffrischen,
+  Belegung), `scripts/proxmox/create-container.sh` mit `setup-env.sh` (ersetzt
+  `create-testserver.sh`). Vier Selbsttests gegen Attrappen und `shellcheck -x` laufen in
+  `task ci:workflows`; Änderungen unter `scripts/env/` und `scripts/proxmox/` lösen den Job `server`
+  aus.
+- **Auf `pve2`:** CT 191 `slouchcat-test` (192.168.1.72) und CT 192 `slouchcat-dev`
+  (192.168.1.156) angelegt, die Datenplatte von CT 190 und das NAS nur lesbar darin. CT 190 heisst
+  `slouchcat-prod`, umbenannt ohne Neustart. Der Sicherungsauftrag nimmt 191 und 192 aus. Am Router
+  nichts geändert, die Namen entstanden von selbst.
+- **Laufend:** test mit 1.45.0 (Kopie vom 29. November 2026, Testbetrieb, Name «Test», Kanal
+  `candidate`), dev mit einem Zweig-Image (zuletzt `claude/drei-umgebungen-stufe-3`; Testbetrieb,
+  Name «Dev»).
+  Produktiv unverändert auf 1.44.1: kein Neustart, kein Docker-Befehl, keine Änderung an `.env`.
+- **Abnahme:** jedes Kriterium aus Abschnitt 14 mit Beleg in `UMGEBUNGEN.md`, «Abnahme von
+  Stufe 2»: `healthz` beider Kopien, Testnachrichten 409 `sandbox`, eine Zustellung endet
+  übersprungen mit dem Grund `sandbox`, ein Wunsch 409 und Seerr vorher wie nachher 174 Wünsche,
+  der Podcast-Ordner auf dem NAS unverändert und für die Kopie nicht schreibbar, die drei
+  Gegenproben, das Zweig-Image auf dev, `--replace`, der rote Wächter.
+- **Abweichungen vom Papier** (Abschnitt 20, B-1 bis B-13), die wichtigsten: Die Kopie läuft mit
+  1.45.0 statt der Version von produktiv; der Ziel-Container steht während des Kopierens; die
+  kopierte Warteschlange enthielt keine wartende Zustellung, darum eine auf der Kopie erzeugte;
+  «am Handy kommt nichts an» ist über einen Mitschnitt belegt, nicht am Gerät.
+- **Reviews, getrennt vom Bau:** zwei Reviews der ersten Fassung (drei schwere Befunde: rohe
+  `.env` im Ziel nach einem Abbruch, ein Link im Ziel führt root des Hosts nach produktiv,
+  `dev-deploy.sh` vertraute einer Adresse; alle behoben), Nachprüfung «PASS WITH REMARKS» (zehn
+  Anmerkungen, eingearbeitet), Review der Korrektur «APPROVE WITH CHANGES» (sieben Punkte,
+  eingearbeitet), Review des letzten Commits `6766cee5` «APPROVE» (zwei Punkte offen, siehe
+  unten), Prüfung der Dokumente gegen die Protokolle «PASS WITH REMARKS» (eingearbeitet).
+- **Bei Marco:** CT 190 über die Update-Funktion auf 1.45.0 heben (erst dann entfällt
+  `--target-version`); das Aufräumen von CT 190; am Handy nachsehen, dass von test und dev nichts
+  ankommt; den ersten Lauf der Sicherung ansehen. Die ganze Liste, auch die Reste des Baus auf
+  `pve2` und feste Adressen, steht in `UMGEBUNGEN.md`, «Was bei Marco bleibt».
+- **Offen:** die Last auf dem NAS mit drei Instanzen ist nicht gemessen; ein Abbruch mitten im
+  Auffrischen ist nur gegen Attrappen geprüft, und das Aufräumen danach hat für `pct stop` und
+  `pct start` keine Zeitgrenze. In CT 191 liegen bis zum Ende von Stufe 3 die Werkzeuge der
+  Abnahme. Folgearbeit am Server (Abschnitt 20): Reihenfolge
+  der Prüfungen der Testmail, der Grund `sandbox` in den Operationen für Jobs. Stufe 3 folgt.
+
 ## Konzept 29 Stufe 1: Testbetrieb, Name der Instanz, Update-Kanal (29. November 2026)
 
 Zweig `claude/drei-umgebungen-stufe-1`. Stufe 1 von Konzept 29 «Drei Umgebungen»
 (`docs/planning/29-drei-umgebungen.md`, Abschnitt 14 und 20; Frage 38; ADR 0056, ADR 0057, Nachtrag
 vom 28. November 2026 zu ADR 0024). Vertrag **1.45.0** (additiv), keine Migration, Versionsstellen
-auf 1.45.0. **Gebaut, Pull Request gegen `main`.** Marcos Auftrag vom 29. November 2026 («Bitte mach
+auf 1.45.0. **Gemergt und veröffentlicht:** PR #247, Merge `07cb1f2e`, Tag `v1.45.0`, Release-Lauf
+46206302693. Marcos Auftrag vom 29. November 2026 («Bitte mach
 alles 100% autonom fertig. CI-Test regelmässig überprüfen etc. Am Ende sagst: FERTIG»; Nachtrag zu
 Frage 38 im Entscheidungsprotokoll) deckt Merge bei grünem Gate `ci`, Tag `v1.45.0` und Release. Es
 ist das letzte Release auf dem alten Weg (der Tag wird sofort «latest»). Stufe 2 und 3 folgen in
@@ -51,8 +100,8 @@ eigenen Pull Requests.
   gesperrt, `getMe` bleibt (aus der Doku, nicht am echten Dienst geprüft); `Health` ist der Ort der
   Felder; `SLOUCHCAT_ANILIST` wird in `compose.yaml` nicht durchgereicht (nicht behoben).
 - **Offen:** nach dem Release `task server:freeze:x-clients REF=v1.45.0`. CT 190 hebt Marco selbst
-  über die Update-Funktion auf 1.45.0. Stufe 2 und 3 sind nicht gebaut. Für sie vorgemerkt: Server und Begleiter können bei einer alten
-  `compose.updater.yaml` verschiedene Kanäle lesen. Folgearbeit: Durchreichen von
+  über die Update-Funktion auf 1.45.0. Stufe 2 steht oben, Stufe 3 folgt. Vorgemerkt bleibt: Server und Begleiter können bei einer alten
+  `compose.updater.yaml` verschiedene Kanäle lesen (das Auffrischen prüft seit Stufe 2, dass beide denselben ausweisen). Folgearbeit: Durchreichen von
   `SLOUCHCAT_ANILIST`, `SLOUCHCAT_WORKERS`.
 
 ## CI-Optimierung M9: Pull Requests prüfen nur, was ihre Änderung erreichen kann (28. November 2026, PR #245)
