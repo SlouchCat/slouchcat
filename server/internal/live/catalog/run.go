@@ -522,9 +522,9 @@ func testCode(code string) string {
 		return code
 	case codeLineTooLong, codeTooManyEntries:
 		return codeTooLarge
-	case codeTruncated, codeInvalidResponse, codeTooDeep, codeFileMissing:
+	case codeTruncated, codeInvalidResponse, codeTooDeep, codeFileMissing, "not_a_stream", "no_picture", "playlist_invalid":
 		return codeNotAPlaylist
-	case codeRedirectDowngrade:
+	case codeRedirectDowngrade, "https_downgrade", "unsupported":
 		return codeUnsupportedScheme
 	}
 	return codeUnreachable

@@ -185,3 +185,54 @@ func TestSimulatorFileAndAddress(t *testing.T) {
 		t.Errorf("%d logos stored", n)
 	}
 }
+
+// TestSimulatorStreamTest (AK-L-036, LTV-003.05): «Quelle testen, ohne sie zu speichern» for a
+// single stream writes no row, names codec and tracks from the stream (the size needs a
+// decodable picture, which the synthetic channels of the simulator do not carry), makes exactly one
+// connection and closes it; the stored channel keeps its id when its address changes; a page
+// that is no stream gives a stable code; «Senderquelle testen» works on a stored entry.
+func TestSimulatorStreamTest(t *testing.T) {
+	h, sim, _ := simHarness(t)
+	h.svc.prober = NewStreamProber(nil)
+	before := h.count(`SELECT (SELECT count(*) FROM live_sources) + (SELECT count(*) FROM live_channels) + (SELECT count(*) FROM live_source_imports)`)
+	res, err := h.svc.TestSource(h.ctx, 0, model.LiveSourceWrite{Kind: ptr(kindSingle), URL: ptr(sim.URL("/ts/q-a"))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Result != "single_stream" || res.Stream == nil || !res.Stream.Reachable || res.Stream.FirstFrameMs == nil ||
+		res.Stream.Params == nil || res.Stream.Params.VideoCodec != "h264" || len(res.Stream.Params.Audio) != 1 {
+		t.Fatalf("test %+v %+v %+v", res, res.Stream, res.Stream.Params)
+	}
+	if st := sim.Stats("/ts/q-a"); st.Requests != 1 || st.Open != 0 {
+		t.Errorf("simulator %+v", st)
+	}
+	if after := h.count(`SELECT (SELECT count(*) FROM live_sources) + (SELECT count(*) FROM live_channels) + (SELECT count(*) FROM live_source_imports)`); after != before {
+		t.Errorf("a test without saving wrote %d rows", after-before)
+	}
+	h.svc.lastTest = h.svc.lastTest.Add(-testInterval)
+	res, err = h.svc.TestSource(h.ctx, 0, model.LiveSourceWrite{Kind: ptr(kindSingle), URL: ptr(sim.URL("/hls/q-a/index.m3u8"))})
+	if err != nil || res.Result != "single_stream" || res.Stream.Params == nil || res.Stream.Params.VideoCodec != "h264" {
+		t.Errorf("HLS-TS: %+v %v", res, err)
+	}
+	h.svc.lastTest = h.svc.lastTest.Add(-testInterval)
+	res, err = h.svc.TestSource(h.ctx, 0, model.LiveSourceWrite{Kind: ptr(kindSingle), URL: ptr(sim.URL("/m3u/html-login.m3u"))})
+	if err != nil || res.Result != "error" || res.Error != codeNotAPlaylist {
+		t.Errorf("html page: %+v %v", res, err)
+	}
+	src, err := h.svc.CreateSource(h.ctx, model.LiveSourceWrite{Kind: ptr(kindSingle), Name: ptr("Einzel"), URL: ptr(sim.URL("/ts/q-b"))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch := int64(h.count(`SELECT channel_id FROM live_channel_streams WHERE source_id = ?`, src.ID))
+	if _, err := h.svc.UpdateSource(h.ctx, src.ID, model.LiveSourceWrite{URL: ptr(sim.URL("/ts/q-c"))}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	if got := int64(h.count(`SELECT channel_id FROM live_channel_streams WHERE source_id = ?`, src.ID)); got != ch {
+		t.Errorf("channel id changed with the address: %d -> %d", ch, got)
+	}
+	h.svc.lastTest = h.svc.lastTest.Add(-testInterval)
+	st, err := h.svc.TestStream(h.ctx, int64(h.count(`SELECT id FROM live_channel_streams WHERE source_id = ?`, src.ID)))
+	if err != nil || !st.Reachable || st.Code != "" || sim.Stats("/ts/q-c").Requests != 1 {
+		t.Errorf("stream test %+v %v", st, err)
+	}
+}
