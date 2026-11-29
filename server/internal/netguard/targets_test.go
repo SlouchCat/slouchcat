@@ -135,7 +135,7 @@ func TestConfirmable(t *testing.T) {
 		{target("192.0.0.8/32", 80, 80), ""},
 		{target("239.1.1.0/28", 5000, 5000), ""},
 		{target("ff05::1:3/128", 5000, 5000), ""},
-		// the gateway of the container network, single address and port (warning in the dialog)
+		// a gateway as a single address and port in network mode host (warning in the dialog)
 		{target("172.17.0.1/32", 2375, 2375), ""},
 		{target("192.168.1.1/32", 80, 80), ""},
 		{target("172.17.0.1/32", 2375, 2376), ReasonGateway},
@@ -167,18 +167,47 @@ func TestConfirmable(t *testing.T) {
 		{target("ff02::fb/128", 5353, 5353), ReasonMulticast},
 		{target("8.8.8.8/32", 53, 53), ReasonPublic},
 		{target("203.0.113.0/28", 80, 80), ReasonPublic},
+		// every address of a range is checked, not only the first and the last
+		{target("fd00:ec2::250/124", 80, 80), ReasonLinkLocal},
 		{target("192.168.1.20/28", 80, 80), ReasonInvalid},
 		{target("192.168.1.20/32", 0, 0), ReasonInvalid},
 		{target("192.168.1.20/32", 90, 80), ReasonInvalid},
 		{Target{}, ReasonInvalid},
 	} {
-		if got := confirmable(c.t, gateways, ifs); got != c.want {
+		if got := confirmable(c.t, Env{Gateways: gateways, Interfaces: ifs, HostNetwork: true}); got != c.want {
 			t.Errorf("confirmable(%v %v) = %q, want %q", c.t.Prefix, c.t.Ports, got, c.want)
 		}
 	}
-	// The exported form reads the interfaces of this machine: loopback is on every one.
-	if got := Confirmable(netip.MustParsePrefix("127.0.0.1/32"), Ports{80, 80}, nil); got != ReasonLoopback {
+	if got := Confirmable(netip.MustParsePrefix("127.0.0.1/32"), Ports{80, 80}, Env{}); got != ReasonLoopback {
 		t.Errorf("Confirmable(loopback) = %q", got)
+	}
+}
+
+// S5 of the review of stage H: in the bridge network of a container the networks of its
+// interfaces are container networks (other containers, the Docker host as their gateway): no
+// target may touch one, not even the gateway as a single address with a single port.
+func TestConfirmableBridge(t *testing.T) {
+	ifs := []Interface{
+		{Name: "lo", Loopback: true, Prefixes: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
+		{Name: "eth0", Prefixes: []netip.Prefix{netip.MustParsePrefix("172.17.0.2/16"), netip.MustParsePrefix("fd12:3456::2/64"),
+			netip.MustParsePrefix("fe80::42:acff:fe11:2/64")}},
+	}
+	env := Env{Gateways: []netip.Addr{netip.MustParseAddr("172.17.0.1")}, Interfaces: ifs}
+	for _, c := range []struct {
+		t    Target
+		want Reason
+	}{
+		{target("172.17.0.1/32", 2375, 2375), ReasonOwnNetwork},
+		{target("172.17.0.3/32", 80, 80), ReasonOwnNetwork},
+		{target("172.17.5.16/28", 80, 80), ReasonOwnNetwork},
+		{target("fd12:3456::20/128", 80, 80), ReasonOwnNetwork},
+		{target("192.168.1.20/32", 9981, 9981), ""},
+		{target("fd99::20/128", 80, 80), ""},
+		{target("239.1.1.1/32", 5000, 5000), ""},
+	} {
+		if got := confirmable(c.t, env); got != c.want {
+			t.Errorf("bridge: confirmable(%v %v) = %q, want %q", c.t.Prefix, c.t.Ports, got, c.want)
+		}
 	}
 }
 
@@ -186,6 +215,9 @@ func TestValidGroup(t *testing.T) {
 	for a, ok := range map[string]bool{
 		"239.1.1.1": true, "224.0.1.1": true, "224.0.0.1": false, "224.0.0.251": false,
 		"ff05::1:3": true, "ff0e::1": true, "ff02::1": false, "ff02::fb": false,
+		// scope 0, 1 and 2 never, also with the flags of a transient or prefix-based group
+		"ff00::1": false, "ff01::1": false, "ff11::1": false, "ff12::1": false, "ff32::1": false,
+		"ff15::1": true, "ff3e::1": true, "ff18::1": true,
 		"192.168.1.20": false, "::ffff:239.1.1.1": true,
 	} {
 		if got := ValidGroup(netip.MustParseAddr(a)); got != ok {
@@ -223,5 +255,95 @@ func TestInterfaces(t *testing.T) {
 		return i.Loopback && slices.Contains(i.Prefixes, netip.MustParsePrefix("127.0.0.1/8"))
 	}) {
 		t.Errorf("no loopback interface with 127.0.0.1/8 in %v", ifs)
+	}
+}
+
+// S2 of the review of stage H: in network mode "host" or "own" the household's IPv6 networks are
+// the prefixes of the interfaces and the on-link routes; a /128 is widened to its /64; link-local,
+// multicast, loopback and routes over a gateway are no such network.
+func TestHostPrefixes(t *testing.T) {
+	routes := "20010db8000000000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000258 00000001 00000000 00000001 eth0\n" +
+		"20010db8000100000000000000000000 30 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001 eth0\n" +
+		"20010db8000200000000000000000005 80 00000000000000000000000000000000 00 00000000000000000000000000000000 00000000 00000001 00000000 80200001 eth0\n" +
+		"00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe800000000000000000000000000001 00000400 00000002 00000000 00000003 eth0\n" +
+		"20010db8000900000000000000000000 40 00000000000000000000000000000000 00 fe800000000000000000000000000001 00000400 00000002 00000000 00000003 eth0\n" +
+		"fe800000000000000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001 eth0\n" +
+		"ff000000000000000000000000000000 08 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001 eth0\n" +
+		"20010db8000300000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001 lo\n" +
+		"20010db8000400000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 ffffffff 00000001 00000000 00200200 eth0\n"
+	got := parseIPv6OnLink(strings.NewReader(routes))
+	want := []netip.Prefix{netip.MustParsePrefix("2001:db8::/64"), netip.MustParsePrefix("2001:db8:1::/48"),
+		netip.MustParsePrefix("2001:db8:2::5/128"), netip.MustParsePrefix("fe80::/64"), netip.MustParsePrefix("ff00::/8")}
+	if !slices.Equal(got, want) {
+		t.Errorf("parseIPv6OnLink = %v, want %v", got, want)
+	}
+	ifs := []Interface{
+		{Name: "lo", Loopback: true, Prefixes: []netip.Prefix{netip.MustParsePrefix("::1/128")}},
+		{Name: "eth0", Prefixes: []netip.Prefix{netip.MustParsePrefix("192.168.1.5/24"), netip.MustParsePrefix("2001:db8:7::1d22/128"),
+			netip.MustParsePrefix("2001:db8:8::5/64"), netip.MustParsePrefix("fe80::1/64")}},
+	}
+	hp := HostPrefixes(ifs)
+	for _, p := range []string{"2001:db8:7::/64", "2001:db8:8::/64"} {
+		if !slices.Contains(hp, netip.MustParsePrefix(p)) {
+			t.Errorf("HostPrefixes %v without %s", hp, p)
+		}
+	}
+	for _, p := range hp {
+		if !p.Addr().Is6() || p.Bits() > 64 || p.Addr().IsLinkLocalUnicast() || p.Addr().IsMulticast() || p.Contains(netip.IPv6Loopback()) {
+			t.Errorf("HostPrefixes holds %s", p)
+		}
+	}
+}
+
+// S3 of the review of stage H: a unicast sender passes Check and is neither a gateway nor in a
+// container network; in network mode host the network of the listening interface is the
+// household's.
+func TestCheckSender(t *testing.T) {
+	home := netip.MustParseAddr("192.168.1.20")
+	ifs := []Interface{
+		{Name: "lo", Loopback: true, Prefixes: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}},
+		{Name: "eth0", Prefixes: []netip.Prefix{netip.MustParsePrefix("192.168.1.5/24")}},
+		{Name: "docker0", Prefixes: []netip.Prefix{netip.MustParsePrefix("172.17.0.1/16")}},
+	}
+	targets := []Target{target("192.168.1.20/32", 5000, 5000), target("192.168.1.1/32", 5000, 5000),
+		target("172.17.0.3/32", 5000, 5000)}
+	host := &Guard{hostNet: true, targets: targets, ifs: ifs, gateways: []netip.Addr{netip.MustParseAddr("192.168.1.1")},
+		own: []netip.Addr{netip.MustParseAddr("192.168.1.5"), netip.MustParseAddr("172.17.0.1")}}
+	for addr, ok := range map[string]bool{
+		"192.168.1.20:5000": true,
+		"192.168.1.20:5001": false, // outside the target
+		"192.168.1.1:5000":  false, // the router
+		"172.17.0.3:5000":   false, // a container on docker0
+		"192.168.1.21:5000": false,
+	} {
+		if err := host.CheckSender(netip.MustParseAddrPort(addr), "eth0"); (err == nil) != ok {
+			t.Errorf("host: CheckSender(%s) = %v, want allowed %v", addr, err, ok)
+		}
+	}
+	if err := host.CheckSender(netip.AddrPortFrom(home, 5000), "eth1"); err == nil {
+		t.Error("host: a sender in the network of another interface than the listening one passed")
+	}
+	bridge := &Guard{targets: targets, ifs: ifs[:2]}
+	if err := bridge.CheckSender(netip.AddrPortFrom(home, 5000), "eth0"); err == nil {
+		t.Error("bridge: a sender in the network of the container's interface passed")
+	}
+}
+
+// S-small of the review of stage H: a guard reads its own addresses again every refreshEvery,
+// so an address the server lost (or got) holds for at most that long.
+func TestGuardRefreshesItsAddresses(t *testing.T) {
+	a := netip.MustParseAddr("10.77.0.9")
+	g := NewGuard(Rules{Targets: []Target{target("10.77.0.9/32", 80, 80)}})
+	g.mu.Lock()
+	g.own = append(g.own, a) // as if the server had this address when the guard was made
+	g.mu.Unlock()
+	if err := g.Check(netip.AddrPortFrom(a, 80)); err == nil {
+		t.Fatal("own address passed")
+	}
+	g.mu.Lock()
+	g.at = g.at.Add(-refreshEvery)
+	g.mu.Unlock()
+	if err := g.Check(netip.AddrPortFrom(a, 80)); err != nil {
+		t.Errorf("after the refresh: %v", err)
 	}
 }

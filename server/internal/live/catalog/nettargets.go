@@ -410,13 +410,13 @@ func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetT
 	if len(prefixes) > maxResolved {
 		prefixes = prefixes[:maxResolved]
 	}
-	gws, _ := s.gateways() // unreadable tables: the rule of .1 and .254 still holds (A-6)
+	env := s.confirmEnv()
 	res := model.LiveNetTargetResolution{Host: host, Hostname: hostname != "",
 		Addresses: []model.LiveNetTargetCandidate{}, Refused: []model.LiveNetTargetRefused{}}
 	var cands []netTarget
 	for _, p := range prefixes {
 		t := netTarget{prefix: p, ports: ports}
-		if r := netguard.Confirmable(p, ports, gws); r != "" {
+		if r := netguard.Confirmable(p, ports, env); r != "" {
 			res.Refused = append(res.Refused, model.LiveNetTargetRefused{Address: t.display(), Reason: string(r)})
 			continue
 		}
@@ -430,6 +430,15 @@ func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetT
 		res.ConfirmToken, res.ExpiresAt = s.confirmToken(adminID, exp, hostname, cands), exp
 	}
 	return res, nil
+}
+
+// confirmEnv is what netguard.Confirmable decides on: the gateways (unreadable tables: the rule
+// of .1 and .254 still holds, A-6), the interfaces of the server (Options.Interfaces, the same
+// list the listening interface is chosen from) and the network mode.
+func (s *Service) confirmEnv() netguard.Env {
+	gws, _ := s.gateways()
+	ifs, _ := s.interfaces()
+	return netguard.Env{Gateways: gws, Interfaces: ifs, HostNetwork: s.hostNet}
 }
 
 // resolveSlot allows 10 resolutions per minute per administrator (429 live_too_fast).
@@ -515,7 +524,7 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 	if len(list) > maxNetTargets {
 		return nil, false, verr.Add("localTargets", "too_many")
 	}
-	gws, _ := s.gateways()
+	env := s.confirmEnv()
 	out := make([]netTarget, 0, len(list))
 	added := false
 	for i, w := range list {
@@ -562,7 +571,7 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID int64,
 			continue
 		}
 		t.hostname = hostname
-		if r := netguard.Confirmable(p, ports, gws); r != "" {
+		if r := netguard.Confirmable(p, ports, env); r != "" {
 			verr = verr.Add(field, string(r))
 			continue
 		}

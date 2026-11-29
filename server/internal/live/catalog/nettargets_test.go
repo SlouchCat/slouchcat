@@ -183,25 +183,16 @@ func TestResolveNetTarget(t *testing.T) {
 	if fmt.Sprint(refused) != fmt.Sprint(want) {
 		t.Errorf("reasons %v, want %v", refused, want)
 	}
-	// (f) An address of the server's own interfaces (read by netguard, not injected) is never a
-	// target; the networks of the interfaces as a whole are covered by the tests of netguard.
-	ifs, _ := netguard.Interfaces()
-	own := netip.Addr{}
-	for _, i := range ifs {
-		for _, p := range i.Prefixes {
-			if a := p.Addr(); !i.Loopback && a.Is4() && netguard.Local(a) && !own.IsValid() {
-				own = a
-			}
-		}
-	}
-	if own.IsValid() {
-		res, err := n.resolve(own.String(), nil, 9981, nil)
-		if err != nil || len(res.Refused) != 1 || res.Refused[0].Reason != "own_address" {
-			t.Errorf("own address %s: %+v %v", own, res, err)
+	// (f) An address of the server's own interfaces (Options.Interfaces) is never a target, and in
+	// the bridge network no address of a container network either (S5), the gateway of the
+	// container network included; the networks of the interfaces as a whole are covered by the
+	// tests of netguard.
+	for addr, reason := range map[string]string{"172.31.255.2": "own_address", "172.31.255.1": "own_network"} {
+		res, err := n.resolve(addr, nil, 9981, nil)
+		if err != nil || len(res.Refused) != 1 || res.Refused[0].Reason != reason {
+			t.Errorf("(f) %s: %+v %v, want %s", addr, res, err, reason)
 		}
 		n.advance(10 * time.Second)
-	} else {
-		t.Log("no local IPv4 address on this machine: the own address is checked by netguard only")
 	}
 	// The gateway alone, with one port, is a target (04 10.9).
 	if res, err := n.resolve("192.168.1.1", nil, 80, nil); err != nil || len(res.Addresses) != 1 {

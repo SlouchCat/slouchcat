@@ -6,7 +6,9 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"sync"
 	"syscall"
+	"time"
 )
 
 // ControlFunc is the signature of net.Dialer.Control.
@@ -47,11 +49,19 @@ type Rules struct {
 	// Targets are the fixed targets the administrator confirmed (empty: public addresses only,
 	// the rule of every source without targets and of stage 1a).
 	Targets []Target
-	// HostNetwork is network mode "host" (A-9, SM-11): the server's own addresses are the
-	// host's, and the IPv6 prefixes of the host's interfaces count as local, so a global IPv6
-	// address in the household's network is reached only as a fixed target.
+	// HostNetwork is network mode "host" or "own" (A-9, SM-11): the server sits in the
+	// household's network with its own interface, so the IPv6 prefixes of its interfaces and the
+	// on-link IPv6 routes count as local, and a global IPv6 address in the household's network
+	// is reached only as a fixed target. False is the bridge network of a container, whose
+	// interface networks are container networks (Confirmable, CheckSender).
 	HostNetwork bool
 }
+
+// refreshEvery is how often a Guard reads the interfaces and routes again (SM-01): a guard lives
+// for one rule revision of its source, which may be days, while an address, a prefix or a
+// gateway may change under it (a new router advertisement, a DHCP lease). Interpretation of the
+// build: a periodic read in Check instead of a watch of the kernel's netlink messages.
+const refreshEvery = 30 * time.Second
 
 // Guard is the dial check of one live TV source and rule revision (concept 28, architecture
 // T-5 and 10.9, security 4.1, 4.4 and 4.5): it sits in net.Dialer.Control of that source's
@@ -61,40 +71,81 @@ type Rules struct {
 // only, never on a name.
 //
 // Never reached, whatever the targets say: the server's own addresses (read from its interfaces
-// when the guard is made; in network mode "host" the host's), loopback, "this network" and the
-// unspecified address, link-local with the metadata addresses, the ranges that are never public
-// nor confirmable (NAT64, Teredo, 6to4, reserved) and, over TCP, multicast. A public address
-// passes. Any other local address passes only when a fixed target of the source contains it
-// with its port. Check is the one place that lets a local address through.
+// when the guard is made and again every refreshEvery; in network mode "host" the host's),
+// loopback, "this network" and the unspecified address, link-local with the metadata addresses,
+// the ranges that are never public nor confirmable (NAT64, Teredo, 6to4, reserved) and, over
+// TCP, multicast. A public address passes. Any other local address passes only when a fixed
+// target of the source contains it with its port. Check is the one place that lets a local
+// address through.
 //
 // Unlike Clients.For and LocalHost, a Guard never decides on a lookup of its own: the package
 // live never uses those two (security 4.1 point 2; checked by TestLiveUsesOnlyTheGuard).
 type Guard struct {
+	targets []Target
+	hostNet bool
+	// live: own, hostNets, ifs and gateways are read from the machine (NewGuard) and read again
+	// every refreshEvery; a Guard a test builds by hand keeps its values.
+	live bool
+
+	mu       sync.Mutex
+	at       time.Time
 	own      []netip.Addr
 	hostNets []netip.Prefix
-	targets  []Target
+	ifs      []Interface
+	gateways []netip.Addr
 }
 
 // NewGuard returns the guard of a source and rule revision. Each source and rule revision gets
 // its own guard and transport (SM-02), so no source dials over a connection another one opened.
 // A target that is malformed or wider than the limits is dropped: it allows nothing.
 func NewGuard(r Rules) *Guard {
-	g := &Guard{}
-	ifs, _ := Interfaces() // a failed read leaves the list empty; a container's addresses are local anyway
-	for _, ifc := range ifs {
-		for _, p := range ifc.Prefixes {
-			g.own = append(g.own, p.Addr())
-			if r.HostNetwork && !ifc.Loopback && p.Addr().Is6() {
-				g.hostNets = append(g.hostNets, p.Masked())
-			}
-		}
-	}
+	g := &Guard{hostNet: r.HostNetwork, live: true}
 	for _, t := range r.Targets {
 		if t, ok := normalize(t); ok && sizeReason(t) == "" {
 			g.targets = append(g.targets, t)
 		}
 	}
+	g.mu.Lock()
+	g.loadLocked(time.Now())
+	g.mu.Unlock()
 	return g
+}
+
+// loadLocked reads the interfaces, the gateways and, in network mode "host" or "own", the
+// prefixes of the household's network (HostPrefixes). A failed read leaves a list empty; a
+// container's addresses are local anyway.
+func (g *Guard) loadLocked(now time.Time) {
+	ifs, _ := Interfaces()
+	gws, _ := Gateways()
+	g.at, g.ifs, g.gateways, g.own, g.hostNets = now, ifs, gws, nil, nil
+	for _, ifc := range ifs {
+		for _, p := range ifc.Prefixes {
+			g.own = append(g.own, p.Addr())
+		}
+	}
+	if g.hostNet {
+		g.hostNets = HostPrefixes(ifs)
+	}
+}
+
+// state returns the server's own addresses and the host prefixes, read again when they are
+// older than refreshEvery.
+func (g *Guard) state() (own []netip.Addr, hostNets []netip.Prefix) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if now := time.Now(); g.live && now.Sub(g.at) >= refreshEvery {
+		g.loadLocked(now)
+	}
+	return g.own, g.hostNets
+}
+
+func (g *Guard) network() (ifs []Interface, gateways []netip.Addr) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if now := time.Now(); g.live && now.Sub(g.at) >= refreshEvery {
+		g.loadLocked(now)
+	}
+	return g.ifs, g.gateways
 }
 
 // Check reports whether a connection to ap may be made: nil for a public address that is none
@@ -107,7 +158,8 @@ func (g *Guard) Check(ap netip.AddrPort) error {
 		// Only the test build (tag livetest) lets the source simulator on loopback through.
 		return nil
 	}
-	if slices.Contains(g.own, a) {
+	own, hostNets := g.state()
+	if slices.Contains(own, a) {
 		return fmt.Errorf("%w: own address %s", ErrRefused, a)
 	}
 	if neverReason(a) != "" || a.IsMulticast() {
@@ -116,7 +168,7 @@ func (g *Guard) Check(ap netip.AddrPort) error {
 	if slices.ContainsFunc(g.targets, func(t Target) bool { return t.Contains(ap) }) {
 		return nil
 	}
-	if Local(a) || slices.ContainsFunc(g.hostNets, func(p netip.Prefix) bool { return p.Contains(a) }) {
+	if Local(a) || slices.ContainsFunc(hostNets, func(p netip.Prefix) bool { return p.Contains(a) }) {
 		return fmt.Errorf("%w: %s", ErrRefused, a)
 	}
 	return nil
@@ -131,6 +183,39 @@ func (g *Guard) CheckGroup(group netip.AddrPort) error {
 	}
 	if !slices.ContainsFunc(g.targets, func(t Target) bool { return t.Contains(group) }) {
 		return fmt.Errorf("%w: group %s not confirmed", ErrRefused, a)
+	}
+	return nil
+}
+
+// CheckSender reports whether the receiver of a UDP or RTP unicast source may take datagrams
+// from sender on the port it listens on, on the interface listen (security 4.10, S3 of the
+// review of stage H): the sender with the port must pass Check (a fixed target, never an own
+// address), and it is never a gateway of the routing tables (in a bridge network the Docker
+// host, else the household's router) nor an address in a container network: in the bridge
+// network every network of the server's interfaces, in network mode "host" or "own" every
+// network of an interface other than listen (docker0, the default network of the container).
+func (g *Guard) CheckSender(sender netip.AddrPort, listen string) error {
+	a := sender.Addr().Unmap()
+	sender = netip.AddrPortFrom(a, sender.Port())
+	if testTarget(sender) {
+		return nil
+	}
+	if err := g.Check(sender); err != nil {
+		return err
+	}
+	ifs, gateways := g.network()
+	if slices.Contains(gateways, a) {
+		return fmt.Errorf("%w: gateway %s as sender", ErrRefused, a)
+	}
+	for _, ifc := range ifs {
+		if ifc.Loopback || (g.hostNet && ifc.Name == listen) {
+			continue
+		}
+		for _, p := range ifc.Prefixes {
+			if !p.Addr().IsLinkLocalUnicast() && p.Masked().Contains(a) {
+				return fmt.Errorf("%w: %s in a container network", ErrRefused, a)
+			}
+		}
 	}
 	return nil
 }
@@ -181,19 +266,30 @@ const (
 	ReasonGateway    Reason = "gateway"     // a network or a range of ports with a gateway in it
 )
 
-// Confirmable reports whether the administrator may confirm prefix with ports as a fixed target
-// (security 4.4 and 4.5): "" if so, else the reason. gateways are the gateways of the routing
-// tables (Gateways). A gateway is confirmable only as a single address with a single port; in a
-// bridge network the household's router is invisible, so every IPv4 network with an address
-// ending in .1 or .254 counts as one with a gateway (interpretation of the build, A-6). The
-// interfaces are read at each call (Interfaces). Whether a network or a range of ports has had
-// its second confirmation is the caller's to check.
-func Confirmable(prefix netip.Prefix, ports Ports, gateways []netip.Addr) Reason {
-	ifs, _ := Interfaces()
-	return confirmable(Target{Prefix: prefix, Ports: ports}, gateways, ifs)
+// Env is what Confirmable decides on besides the target: the gateways of the routing tables
+// (Gateways), the server's interfaces (Interfaces) and the network mode (Rules.HostNetwork).
+type Env struct {
+	Gateways    []netip.Addr
+	Interfaces  []Interface
+	HostNetwork bool
 }
 
-func confirmable(t Target, gateways []netip.Addr, ifs []Interface) Reason {
+// Confirmable reports whether the administrator may confirm prefix with ports as a fixed target
+// (security 4.4 and 4.5): "" if so, else the reason. Every address of the target is checked, not
+// only its first and last. In the bridge network of a container (env.HostNetwork false) no
+// target may touch a network of the server's interfaces, the gateway of the container network
+// (the Docker host) included: they are container networks, never the household's (S5). In
+// network mode "host" or "own" a target may lie in such a network, but never hold a whole one
+// or an own address; a gateway is confirmable only as a single address with a single port.
+// There the household's router is visible; in a bridge network it is not, so every IPv4 network
+// with an address ending in .1 or .254 counts as one with a gateway (interpretation of the
+// build, A-6). Whether a network or a range of ports has had its second confirmation is the
+// caller's to check.
+func Confirmable(prefix netip.Prefix, ports Ports, env Env) Reason {
+	return confirmable(Target{Prefix: prefix, Ports: ports}, env)
+}
+
+func confirmable(t Target, env Env) Reason {
 	t, ok := normalize(t)
 	if !ok {
 		return ReasonInvalid
@@ -205,21 +301,30 @@ func confirmable(t Target, gateways []netip.Addr, ifs []Interface) Reason {
 		}
 		return sizeReason(t)
 	}
-	for _, a := range []netip.Addr{first, last} {
+	addrs := []netip.Addr{first, last}
+	if sizeReason(t) == "" { // at most 16 addresses: each one
+		addrs = addrs[:0]
+		for a := first; t.Prefix.Contains(a); a = a.Next() {
+			addrs = append(addrs, a)
+		}
+	}
+	for _, a := range addrs {
 		if r := neverReason(a); r != "" {
 			return r
 		}
 	}
-	if !Local(first) || !Local(last) {
+	if slices.ContainsFunc(addrs, func(a netip.Addr) bool { return !Local(a) }) {
 		return ReasonPublic
 	}
-	for _, ifc := range ifs {
+	for _, ifc := range env.Interfaces {
 		for _, p := range ifc.Prefixes {
 			switch {
 			case t.Prefix.Bits() <= p.Bits() && t.Prefix.Contains(p.Masked().Addr()):
 				return ReasonOwnNetwork
 			case t.Prefix.Contains(p.Addr()):
 				return ReasonOwnAddress
+			case !env.HostNetwork && !ifc.Loopback && !p.Addr().IsLinkLocalUnicast() && p.Masked().Overlaps(t.Prefix):
+				return ReasonOwnNetwork // a container network (S5)
 			}
 		}
 	}
@@ -227,7 +332,7 @@ func confirmable(t Target, gateways []netip.Addr, ifs []Interface) Reason {
 		return r
 	}
 	single := t.Prefix.IsSingleIP()
-	for _, gw := range gateways {
+	for _, gw := range env.Gateways {
 		if t.Prefix.Contains(gw.Unmap()) && (!single || t.Ports.First != t.Ports.Last) {
 			return ReasonGateway
 		}
@@ -243,20 +348,23 @@ func confirmable(t Target, gateways []netip.Addr, ifs []Interface) Reason {
 }
 
 // ValidGroup reports a multicast group a UDP source may join (security 4.10): in 224.0.0.0/4
-// but not in 224.0.0.0/24, in ff00::/8 but not in ff02::/16 (the control groups).
+// but not in 224.0.0.0/24 (the control groups), in ff00::/8 with a scope above link-local
+// (RFC 4291 2.7: the low four bits of the second byte; reserved 0, interface-local 1 and
+// link-local 2 never, whatever the flags, so ff02::/16 and the transient ff12::/16 too).
 func ValidGroup(a netip.Addr) bool {
 	a = a.Unmap()
 	switch {
+	case !a.IsMulticast():
+		return false
 	case a.Is4():
-		return a.IsMulticast() && !controlGroup4.Contains(a)
+		return !controlGroup4.Contains(a)
 	default:
-		return a.IsMulticast() && !controlGroup6.Contains(a)
+		return a.As16()[1]&0x0F > 2
 	}
 }
 
 var (
 	controlGroup4 = netip.MustParsePrefix("224.0.0.0/24")
-	controlGroup6 = netip.MustParsePrefix("ff02::/16")
 	thisNetwork   = netip.MustParsePrefix("0.0.0.0/8")
 	// neverPrefixes are the ranges of localPrefixes that no fixed target may name besides "this
 	// network" (security 4.4): the IPv6 forms that embed an IPv4 address the guard cannot see, deprecated

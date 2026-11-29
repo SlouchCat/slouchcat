@@ -135,3 +135,66 @@ func parseIPv6Route(r io.Reader) []netip.Addr {
 	}
 	return out
 }
+
+// Flags of /proc/net/ipv6_route besides rtfGateway: a route that refuses (unreachable,
+// prohibit, blackhole).
+const rtfReject = 0x200
+
+// HostPrefixes are the IPv6 networks of the household as the server sees them in network mode
+// "host" or "own" (SM-11, R-5, S2 of the review of stage H): the prefixes of its interfaces but
+// loopback and the on-link routes of /proc/net/ipv6_route (no gateway: the devices on those are
+// neighbours), global and unique-local only. A prefix longer than /64 (an address handed out as
+// /128 by DHCPv6, the local route of an own address) is widened to its /64, the size of an IPv6
+// network in a household. A network of the household behind a router of its own (another VLAN)
+// is not on-link and not found here: its global addresses look public (docs/INSTALLATION.md).
+func HostPrefixes(ifs []Interface) []netip.Prefix {
+	var out []netip.Prefix
+	add := func(p netip.Prefix) {
+		a := p.Addr()
+		if !a.Is6() || a.Is4In6() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast() || a.IsUnspecified() || p.Bits() == 0 {
+			return
+		}
+		if p.Bits() > 64 {
+			p = netip.PrefixFrom(a, 64)
+		}
+		if p = p.Masked(); !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	for _, ifc := range ifs {
+		if ifc.Loopback {
+			continue
+		}
+		for _, p := range ifc.Prefixes {
+			add(p)
+		}
+	}
+	if f, err := os.Open(ipv6RouteFile); err == nil {
+		for _, p := range parseIPv6OnLink(f) {
+			add(p)
+		}
+		_ = f.Close()
+	}
+	return out
+}
+
+// parseIPv6OnLink reads the on-link routes of /proc/net/ipv6_route: destination and length of
+// every route without a gateway that does not refuse, on an interface other than lo.
+func parseIPv6OnLink(r io.Reader) []netip.Prefix {
+	var out []netip.Prefix
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		if len(f) < 10 || f[9] == "lo" {
+			continue
+		}
+		dst, err1 := hex.DecodeString(f[0])
+		bits, err2 := strconv.ParseUint(f[1], 16, 8)
+		flags, err3 := strconv.ParseUint(f[8], 16, 32)
+		if err1 != nil || err2 != nil || err3 != nil || len(dst) != 16 || bits > 128 || flags&(rtfGateway|rtfReject) != 0 {
+			continue
+		}
+		out = append(out, netip.PrefixFrom(netip.AddrFrom16([16]byte(dst)), int(bits)))
+	}
+	return out
+}
