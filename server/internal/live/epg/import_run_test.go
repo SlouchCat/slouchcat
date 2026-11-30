@@ -339,6 +339,55 @@ func TestImpStaleAfterOutage(t *testing.T) {
 	}
 }
 
+// C4 of the review of stage 2: an open that fails for another reason than a wrong version or a
+// damaged file (here a directory stands where epg.db belongs, SQLITE_CANTOPEN) removes nothing;
+// the service is degraded (ErrLiveEPGRebuilding) and opens the file again after a minute, with
+// its programmes.
+func TestImpOpenErrorKeepsFile(t *testing.T) {
+	h := newImpHarness(t)
+	id := h.urlSource("Programm", h.put("/g.xml", impGuide{channels: 2, base: impNow, hours: 4}.bytes()))
+	h.channel("Eins", id, "ch-001.invalid")
+	h.importNow(id, payload{Trigger: triggerManual})
+	programmes := h.epgCount(`SELECT count(*) FROM epg_programmes`)
+	if programmes == 0 {
+		t.Fatal("no programmes")
+	}
+	path := h.svc.epgPath
+	_ = h.svc.Close()
+	if err := os.Rename(path, path+".aside"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.open()
+	if _, err := h.svc.File(); !errors.Is(err, model.ErrLiveEPGRebuilding) {
+		t.Fatalf("degraded File() = %v", err)
+	}
+	if err := h.svc.RunImport(h.ctx, id, payload{Trigger: triggerManual, Reread: true}); !errors.Is(err, model.ErrLiveEPGRebuilding) {
+		t.Errorf("import while degraded = %v", err)
+	}
+	if fi, err := os.Stat(path); err != nil || !fi.IsDir() {
+		t.Fatalf("what stood at the path was removed: %v", err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+".aside", path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.File(); !errors.Is(err, model.ErrLiveEPGRebuilding) {
+		t.Errorf("opened again within a minute: %v", err)
+	}
+	h.advance(epgRetry)
+	if _, err := h.svc.File(); err != nil {
+		t.Fatalf("after a minute: %v", err)
+	}
+	if h.svc.rebuilt || h.epgCount(`SELECT count(*) FROM epg_programmes`) != programmes {
+		t.Error("the programmes did not survive the failed open")
+	}
+}
+
 // TestImpRebuildAndReconcile (AK-L-118 part, R-8, RD-23): a file that is no database and a file of
 // another version are rebuilt at the start, every source reads its file again; the rows of a
 // source deleted meanwhile go at the start; deleting a source removes its data and files.

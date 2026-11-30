@@ -90,7 +90,11 @@ type sourceStats struct {
 
 func (s *Service) stats(ctx context.Context) (sourceStats, error) {
 	st := sourceStats{epg: map[int64]epgq.ImpSourceStatsRow{}, mapped: map[int64]int{}}
-	rows, err := epgq.New(s.epg.Read).ImpSourceStats(ctx)
+	db, err := s.file()
+	if err != nil {
+		return st, err
+	}
+	rows, err := epgq.New(db.Read).ImpSourceStats(ctx)
 	if err != nil {
 		return st, fmt.Errorf("live epg source numbers: %w", err)
 	}
@@ -607,7 +611,11 @@ func (s *Service) DeleteEPGSource(ctx context.Context, epgSourceID int64) error 
 	s.removeSourceFiles(epgSourceID)
 	// The programme data go after the commit, in small transactions: the source is gone, and the
 	// check at the start finishes what a stop interrupts (RD-23).
-	return s.dropSourceData(context.WithoutCancel(ctx), epgSourceID)
+	db, err := s.file()
+	if err != nil {
+		return nil // the check at the next open drops the data of the deleted source (RD-23)
+	}
+	return s.dropSourceData(context.WithoutCancel(ctx), db, epgSourceID)
 }
 
 // RefreshEPGSource queues an import by hand («Jetzt laden», refreshLiveEpgSource) and returns its

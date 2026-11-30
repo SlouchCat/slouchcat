@@ -19,7 +19,11 @@ func (s *Service) Prune(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	before := s.now().Add(-time.Duration(lookback) * time.Hour).UnixMilli()
-	w := epgq.New(s.epg.Write)
+	db, err := s.file()
+	if err != nil {
+		return 0, err
+	}
+	w := epgq.New(db.Write)
 	var total int64
 	loop := func(what string, fn func() (int64, error)) error {
 		for {
@@ -75,7 +79,7 @@ func (s *Service) Prune(ctx context.Context) (int64, error) {
 	}
 	for _, id := range held {
 		if !known[id] {
-			if err := s.dropSourceData(ctx, id); err != nil {
+			if err := s.dropSourceData(ctx, db, id); err != nil {
 				return total, err
 			}
 			total++

@@ -93,14 +93,19 @@ type Service struct {
 	db      *store.DB
 	read    *liveq.Queries
 	keys    *secrets.Keyring
-	epg     *store.EPGDB
 	epgPath string
-	rebuilt bool
 	targets Targets
 	queue   *jobs.Queue
 	o       Options
 	now     func() time.Time
 	log     *slog.Logger
+
+	// epg is the open epg.db; nil while the service is degraded (file), tried again at the
+	// earliest epgRetry after epgTried.
+	epgMu    sync.Mutex
+	epg      *store.EPGDB
+	epgTried time.Time
+	rebuilt  bool // the last open rebuilt epg.db
 
 	mu       sync.Mutex
 	runs     map[int64]context.CancelCauseFunc // the running import of each source
@@ -114,8 +119,9 @@ type Service struct {
 	afterSwap func(n int) // called after the n-th swap transaction of an import
 }
 
-// Open opens epg.db (rebuilt when its version differs or the file is no database), removes in
-// it what belongs to no source any more (RD-23) and returns the service. The caller closes it.
+// Open opens epg.db (rebuilt when its version or schema differs or the file is no database or
+// damaged), removes in it what belongs to no source any more (RD-23) and returns the service. The
+// caller closes it. Another error at the open leaves the file and the service degraded (file).
 func Open(ctx context.Context, db *store.DB, keys *secrets.Keyring, o Options) (*Service, error) {
 	if o.Targets == nil {
 		return nil, errors.New("live epg: no catalogue")
@@ -139,20 +145,70 @@ func Open(ctx context.Context, db *store.DB, keys *secrets.Keyring, o Options) (
 		return nil, err
 	}
 	s.epgPath = path
-	if s.epg, s.rebuilt, err = openEPG(ctx, path, s.log); err != nil {
-		return nil, err
+	edb, rebuilt, err := openEPG(ctx, path, s.log)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, err
+		}
+		s.degraded(err)
+		return s, nil
 	}
-	if err := s.reconcile(ctx); err != nil {
-		return nil, errors.Join(err, s.epg.Close())
+	if err := s.reconcile(ctx, edb, rebuilt); err != nil {
+		return nil, errors.Join(err, edb.Close())
 	}
+	s.epg, s.rebuilt = edb, rebuilt
 	return s, nil
 }
 
-// Close closes epg.db.
-func (s *Service) Close() error { return s.epg.Close() }
+// epgRetry is the pause between two tries to open epg.db while the service is degraded.
+const epgRetry = time.Minute
 
-// File returns the open epg.db (EPGFile of the guide).
-func (s *Service) File() (*store.EPGDB, error) { return s.epg, nil }
+// degraded records that epg.db could not be opened for another reason than a wrong version or a
+// damaged file: the file stays as it is (C4 of the review of stage 2).
+func (s *Service) degraded(err error) {
+	s.epgTried = s.now()
+	s.log.Warn("live epg.db not opened: programme data unavailable", "reason", err.Error())
+}
+
+// file returns the open epg.db. While the service is degraded (busy, no permission, a full or
+// failing disk at the open) every call returns model.ErrLiveEPGRebuilding, and the file is opened
+// again at most once per epgRetry; the playback never needs it (AK-L-113).
+func (s *Service) file() (*store.EPGDB, error) {
+	s.epgMu.Lock()
+	defer s.epgMu.Unlock()
+	if s.epg != nil {
+		return s.epg, nil
+	}
+	if s.now().Sub(s.epgTried) < epgRetry {
+		return nil, model.ErrLiveEPGRebuilding
+	}
+	ctx := context.Background()
+	db, rebuilt, err := openEPG(ctx, s.epgPath, s.log)
+	if err != nil {
+		s.degraded(err)
+		return nil, model.ErrLiveEPGRebuilding
+	}
+	if err := s.reconcile(ctx, db, rebuilt); err != nil {
+		s.degraded(err)
+		return nil, errors.Join(model.ErrLiveEPGRebuilding, db.Close())
+	}
+	s.epg, s.rebuilt = db, rebuilt
+	return db, nil
+}
+
+// Close closes epg.db.
+func (s *Service) Close() error {
+	s.epgMu.Lock()
+	defer s.epgMu.Unlock()
+	if s.epg == nil {
+		return nil
+	}
+	return s.epg.Close()
+}
+
+// File returns the open epg.db (EPGFile of the guide), model.ErrLiveEPGRebuilding while the
+// service is degraded.
+func (s *Service) File() (*store.EPGDB, error) { return s.file() }
 
 // OnImported registers fn, called after every import that changed programme data of a source
 // (livetv.epg.reconcile of the reminders follows it, 09 3.1).
@@ -185,15 +241,16 @@ func epgPath(cacheDir, configDir string) (string, error) {
 	return filepath.Join(configDir, epgFileOnNetwork), nil
 }
 
-// openEPG opens epg.db and rebuilds it once when its schema version differs or the file is no
-// SQLite database (ADR 0049, plan risk R-8): the file and its -wal and -shm go, the schema comes
-// new. rebuilt reports that.
+// openEPG opens epg.db and rebuilds it once when its schema version or schema differs, or the
+// file is no SQLite database or damaged (ADR 0049, plan risk R-8): the file and its -wal and -shm
+// go, the schema comes new. rebuilt reports that. Any other error (busy, no permission, a full or
+// failing disk) keeps the file and is returned.
 func openEPG(ctx context.Context, path string, log *slog.Logger) (db *store.EPGDB, rebuilt bool, err error) {
 	db, err = store.OpenEPG(ctx, path)
 	if err == nil {
 		return db, false, nil
 	}
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || !errors.Is(err, store.ErrEPGVersion) && !errors.Is(err, store.ErrEPGCorrupt) {
 		return nil, false, err
 	}
 	// Another version or a broken file: the data come again from the sources. The reason is the
@@ -214,8 +271,8 @@ func openEPG(ctx context.Context, path string, log *slog.Logger) (db *store.EPGD
 // reconcile runs at the start (RD-23): the rows of sources deleted while epg.db was not reachable
 // go, the stage of every interrupted import goes, a running source ends failed (its job runs
 // again after its lease), and after a rebuild every source reads its file again.
-func (s *Service) reconcile(ctx context.Context) error {
-	w := epgq.New(s.epg.Write)
+func (s *Service) reconcile(ctx context.Context, db *store.EPGDB, rebuilt bool) error {
+	w := epgq.New(db.Write)
 	if _, err := w.ImpClearAllStage(ctx); err != nil {
 		return fmt.Errorf("live epg: clear stage: %w", err)
 	}
@@ -233,7 +290,7 @@ func (s *Service) reconcile(ctx context.Context) error {
 	}
 	for _, id := range held {
 		if !known[id] {
-			if err := s.dropSourceData(ctx, id); err != nil {
+			if err := s.dropSourceData(ctx, db, id); err != nil {
 				return err
 			}
 		}
@@ -246,7 +303,7 @@ func (s *Service) reconcile(ctx context.Context) error {
 		return fmt.Errorf("live epg: recover imports: %w", err)
 	}
 	s.removeStrayFiles(known)
-	if !s.rebuilt {
+	if !rebuilt {
 		return nil
 	}
 	if err := q.ClearLiveEPGSourceValidators(ctx); err != nil {
@@ -262,8 +319,8 @@ func (s *Service) reconcile(ctx context.Context) error {
 
 // dropSourceData removes the EPG channels and programmes of a source from epg.db, 500 programmes
 // per transaction (the suggestions go with the channels).
-func (s *Service) dropSourceData(ctx context.Context, sourceID int64) error {
-	w := epgq.New(s.epg.Write)
+func (s *Service) dropSourceData(ctx context.Context, db *store.EPGDB, sourceID int64) error {
+	w := epgq.New(db.Write)
 	for {
 		n, err := w.ImpDeleteSourceProgrammes(ctx, sourceID)
 		if err != nil {

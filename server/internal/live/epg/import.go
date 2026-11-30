@@ -12,6 +12,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg/xmltv"
+	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/epgq"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
@@ -173,7 +174,11 @@ func (s *Service) collect(ctx context.Context, src liveq.LiveEpgSource, p payloa
 	now := s.now()
 	pctx, stopParse := context.WithCancel(ctx)
 	defer stopParse()
-	st := &stager{s: s, ctx: ctx, stop: stopParse, source: src.ID, now: now.UnixMilli(), days: days, chans: map[string]int64{},
+	edb, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	st := &stager{s: s, db: edb, ctx: ctx, stop: stopParse, source: src.ID, now: now.UnixMilli(), days: days, chans: map[string]int64{},
 		titles: map[titleKey]bool{}}
 	rep, perr := xmltv.Parse(pctx, f, fi.Size(), xmltv.Options{Zone: zone, ShiftMinutes: int(src.ShiftMinutes),
 		Lang: s.lang(src.PreferredLang.String), Now: now, Days: days, LookbackHours: lookback}, st.sink())
@@ -319,7 +324,7 @@ func (s *Service) hold(ctx context.Context, st *stager, r *run, days int) (bool,
 		return false, nil // nothing mapped yet: the run stores the EPG channels only
 	}
 	from, to := st.now, st.now+int64(days)*dayMs
-	w := epgq.New(s.epg.Write)
+	w := epgq.New(st.db.Write)
 	after, err := w.ImpCountStage(ctx, epgq.ImpCountStageParams{SourceID: st.source, FromUtc: from, ToUtc: to})
 	if err != nil {
 		return false, fmt.Errorf("count live epg stage: %w", err)
@@ -362,7 +367,11 @@ type swapUnit struct {
 // the staged ones (09 3.5); programmes outside the window stay. Units go together into one
 // transaction up to 500 rows. It returns the number of programmes written.
 func (s *Service) swap(ctx context.Context, sourceID int64) (int, error) {
-	w := epgq.New(s.epg.Write)
+	db, err := s.file()
+	if err != nil {
+		return 0, err
+	}
+	w := epgq.New(db.Write)
 	chans, err := w.ImpStageChannels(ctx, sourceID)
 	if err != nil {
 		return 0, fmt.Errorf("list live epg stage: %w", err)
@@ -436,7 +445,11 @@ func floorDiv(a, b int64) int64 {
 
 // clearStage empties the stage of a source.
 func (s *Service) clearStage(ctx context.Context, sourceID int64) error {
-	if _, err := epgq.New(s.epg.Write).ImpClearStage(ctx, sourceID); err != nil {
+	db, err := s.file()
+	if err != nil {
+		return err
+	}
+	if _, err := epgq.New(db.Write).ImpClearStage(ctx, sourceID); err != nil {
 		return fmt.Errorf("clear live epg stage: %w", err)
 	}
 	return nil
@@ -563,7 +576,11 @@ func (s *Service) endRun(ctx context.Context, src liveq.LiveEpgSource, runID int
 
 // epgTx runs fn in one transaction of epg.db with statements prepared once.
 func (s *Service) epgTx(ctx context.Context, fn func(q *epgq.Queries) error) error {
-	tx, err := s.epg.Write.BeginTx(ctx, nil)
+	db, err := s.file()
+	if err != nil {
+		return err
+	}
+	tx, err := db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin live epg.db transaction: %w", err)
 	}
@@ -586,6 +603,7 @@ type titleKey struct{ kind, text string }
 // and stages them in batches of 500.
 type stager struct {
 	s       *Service
+	db      *store.EPGDB // epg.db of the import
 	ctx     context.Context //nolint:containedctx // the context of the one import
 	stop    context.CancelFunc
 	err     error // an error of the server in Wanted
@@ -673,7 +691,7 @@ func (st *stager) storeChannels() error {
 		}
 	}
 	if len(st.chans) == 0 {
-		rows, err := epgq.New(st.s.epg.Write).ImpListChannels(st.ctx, st.source)
+		rows, err := epgq.New(st.db.Write).ImpListChannels(st.ctx, st.source)
 		if err != nil {
 			return fmt.Errorf("list live epg channels: %w", err)
 		}
@@ -694,7 +712,7 @@ func (st *stager) programme(p xmltv.Programme) error {
 	if !ok {
 		// Mapped before the import, declared later or never in the file (09 3.3 point 3).
 		var err error
-		if id, err = epgq.New(st.s.epg.Write).ImpEnsureChannel(st.ctx, epgq.ImpEnsureChannelParams{SourceID: st.source,
+		if id, err = epgq.New(st.db.Write).ImpEnsureChannel(st.ctx, epgq.ImpEnsureChannelParams{SourceID: st.source,
 			XmltvID: p.Channel, Now: st.now}); err != nil {
 			return fmt.Errorf("live epg channel: %w", err)
 		}

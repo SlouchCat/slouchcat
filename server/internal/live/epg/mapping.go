@@ -281,7 +281,11 @@ func (m *Mapping) load(ctx context.Context, s *Service, importing int64) (*mapSt
 		st.sources = append(st.sources, ms)
 		st.byID[r.ID] = ms
 	}
-	rows, err := epgq.New(s.epg.Read).MapChannels(ctx)
+	db, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := epgq.New(db.Read).MapChannels(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list live epg channels: %w", err)
 	}
@@ -701,7 +705,11 @@ func (m *Mapping) EPGMappings(ctx context.Context, q model.LiveEPGMappingQuery) 
 	if err != nil {
 		return model.LiveEPGMappingPage{}, fmt.Errorf("list live channels: %w", err)
 	}
-	sugg, err := epgq.New(s.epg.Read).MapSuggestedChannels(ctx)
+	db, err := s.file()
+	if err != nil {
+		return model.LiveEPGMappingPage{}, err
+	}
+	sugg, err := epgq.New(db.Read).MapSuggestedChannels(ctx)
 	if err != nil {
 		return model.LiveEPGMappingPage{}, fmt.Errorf("list live epg suggestions: %w", err)
 	}
@@ -778,7 +786,11 @@ func (m *Mapping) details(ctx context.Context, s *Service, rows []liveq.ListLive
 	if err != nil {
 		return nil, err
 	}
-	eq := epgq.New(s.epg.Read)
+	db, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	eq := epgq.New(db.Read)
 	keys, err := eq.MapChannels(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list live epg channels: %w", err)
@@ -904,7 +916,11 @@ func (m *Mapping) mappingOf(ctx context.Context, s *Service, channelID int64) (m
 		}
 		suggested := map[int64]bool{}
 		if !r.Mode.Valid {
-			list, err := epgq.New(s.epg.Read).MapSuggestionsOf(ctx, []int64{channelID})
+			db, err := s.file()
+			if err != nil {
+				return model.LiveEPGMapping{}, err
+			}
+			list, err := epgq.New(db.Read).MapSuggestionsOf(ctx, []int64{channelID})
 			if err != nil {
 				return model.LiveEPGMapping{}, fmt.Errorf("list live epg suggestions: %w", err)
 			}
@@ -1011,7 +1027,11 @@ func (m *Mapping) epgChannel(ctx context.Context, s *Service, sourceID int64, xm
 	if _, err := s.read.GetLiveEPGSource(ctx, sourceID); err != nil {
 		return "", "source"
 	}
-	rows, err := epgq.New(s.epg.Read).ImpListChannels(ctx, sourceID)
+	db, err := s.file()
+	if err != nil {
+		return "", "not_found"
+	}
+	rows, err := epgq.New(db.Read).ImpListChannels(ctx, sourceID)
 	if err != nil {
 		return "", "not_found"
 	}
@@ -1057,7 +1077,11 @@ func (m *Mapping) AcceptEPGSuggestions(ctx context.Context, a model.LiveEPGSugge
 	if s == nil {
 		return 0, errNotAttached
 	}
-	eq := epgq.New(s.epg.Read)
+	db, err := s.file()
+	if err != nil {
+		return 0, err
+	}
+	eq := epgq.New(db.Read)
 	ids := a.ChannelIDs
 	if a.AllRank != 0 {
 		if a.AllRank != mapRankUnique {
@@ -1156,7 +1180,11 @@ func (m *Mapping) SearchEPGChannels(ctx context.Context, q string, limit int) ([
 	if folded == "" {
 		folded = "\x00" // no name matches; the id and the names may
 	}
-	eq := epgq.New(s.epg.Read)
+	db, err := s.file()
+	if err != nil {
+		return nil, err
+	}
+	eq := epgq.New(db.Read)
 	rows, err := eq.MapSearchChannels(ctx, epgq.MapSearchChannelsParams{Folded: folded, Needle: strings.ToLower(q), Lim: int64(limit)})
 	if err != nil {
 		return nil, fmt.Errorf("search live epg channels: %w", err)
