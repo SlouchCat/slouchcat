@@ -91,6 +91,10 @@ type LiveChannel struct {
 	// GroupIDs are the groups of the channel (stage 1b, contract 1.48.0): for the viewers only the
 	// visible ones, for the administration all; nil = absent (a server without groups).
 	GroupIDs []int64
+	// Stage 2 (contract 1.49.0): HasEPG says the channel has programme data; Now and Next are the
+	// programme running now and the next one, only with LiveChannelQuery.Now (nil = none).
+	HasEPG    bool
+	Now, Next *LiveProgrammeBrief
 }
 
 // LiveChannelQuery holds the filters of listLiveChannels and getLiveChannelFacets.
@@ -104,6 +108,8 @@ type LiveChannelQuery struct {
 	// none.
 	Groups []int64
 	IDs    []int64
+	// Now adds the programme running now and the next one (stage 2, contract 1.49.0).
+	Now    bool
 	Sort   string // number (default), name
 	Offset int
 	Limit  int
@@ -130,9 +136,14 @@ type LiveChannelFacets struct {
 	Group []LiveGroupFacet
 }
 
-// LiveHome is the start page of live TV (LS-01) in stage 1a.
+// LiveHome is the start page of live TV (LS-01) in stage 1a. Since stage 2 (contract 1.49.0)
+// EPGAvailable says programme data exist for a visible channel; Now («Läuft jetzt»), Soon (start in
+// the next 60 minutes) and Genres (the next 3 hours) are answered only with it.
 type LiveHome struct {
 	Recent, Favorites []LiveChannel
+	EPGAvailable      bool
+	Now, Soon         []LiveProgrammeCard
+	Genres            []LiveGenreCount
 }
 
 // LiveOutput is the output a live session asks for; nil fields keep the current value.
@@ -231,6 +242,11 @@ type LiveAttention struct {
 	SourceName  string
 	Code        string
 	Since       time.Time
+	// Stage 2 (contract 1.49.0): the EPG source of epg_import_failed and epg_held, and the number
+	// of channels_without_epg; zero = absent.
+	EPGSourceID   int64
+	EPGSourceName string
+	Count         *int
 }
 
 // LiveOverview is the administration overview (LA-01).
@@ -252,6 +268,12 @@ type LiveOverview struct {
 	// Duplicates is the number of duplicate suggestions (stage 1b, contract 1.48.0); nil = not
 	// reported.
 	Duplicates *int
+	// Stage 2 (contract 1.49.0): the number of EPG sources and of enabled channels without
+	// programme data (nil = not reported), whether an EPG source exists, and the card
+	// «Programmdaten» (nil = absent).
+	EPGSources, ChannelsWithoutEPG *int
+	HasEPG                         bool
+	EPG                            *LiveOverviewEPG
 }
 
 // LiveStreamParams are the stored parameters of a stream.
@@ -432,6 +454,9 @@ type LiveSource struct {
 	RefreshAtMinute     *int
 	NextRefreshAt       time.Time
 	GuardIncomplete     bool
+	// EPGOffer is scheme, host and port of the XMLTV address the list names (url-tvg, stage 2,
+	// Z-6); empty = none or taken by an EPG source already.
+	EPGOffer string
 }
 
 // LiveProgress is the progress of a running import.
@@ -618,6 +643,8 @@ type AdminLiveChannel struct {
 	Outages7d      *int
 	Reconnects7d   *int
 	Favorites      *int // usage
+	// EPG is the mapping of the channel to an EPG channel (stage 2, contract 1.49.0); nil = none.
+	EPG *LiveEPGMappingState
 }
 
 // LiveChannelUpdate changes a channel; nil fields are unchanged. Number 0 removes the number, an
@@ -648,10 +675,16 @@ type LiveConfig struct {
 	TranscodeSharePct     int
 	AlertAfterMinutes     int
 	AlertUsedOnly         bool
+	// Stage 2 (contract 1.49.0, 07 3.1): the preview in days, the look-back in hours and whether
+	// programme images are loaded.
+	EPGDays, EPGLookbackHours int
+	EPGImages                 bool
 }
 
 // LiveConfigUpdate changes the settings; nil fields are unchanged.
 type LiveConfigUpdate struct {
 	GraceSeconds, MaxIngests, RingBudgetMB, MaxSessions, TranscodeSharePct, AlertAfterMinutes *int
 	AlertUsedOnly                                                                             *bool
+	EPGDays, EPGLookbackHours                                                                 *int // stage 2
+	EPGImages                                                                                 *bool
 }

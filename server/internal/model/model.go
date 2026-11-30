@@ -1260,6 +1260,7 @@ type Notification struct {
 	Item      ItemSummary  // the new episode, the title of a wish; zero for a wish entry without a title
 	Parent    *ItemSummary // the followed series or podcast, nil when not visible
 	Wish      *NotificationWish
+	Live      *NotificationLive // the kinds live_* (concept 28 stage 2, contract 1.49.0)
 }
 
 // NotificationWish is the wish of an inbox entry about a wish (concept 25, 06-benachrichtigungen.md

@@ -71,9 +71,25 @@ func (s *server) ListNotifications(ctx context.Context, req gen.ListNotification
 			parent := toItemRef(session.Profile.ID, *n.Parent)
 			g.Parent = &parent
 		}
+		g.Live = toNotificationLive(n.Live)
 		out.Notifications = append(out.Notifications, g)
 	}
 	return gen.ListNotifications200JSONResponse(out), nil
+}
+
+// toNotificationLive maps the live TV part of an entry of a kind live_* (concept 28 stage 2,
+// contract 1.49.0); nil for every other kind.
+func toNotificationLive(l *model.NotificationLive) *gen.NotificationLive {
+	if l == nil {
+		return nil
+	}
+	out := &gen.NotificationLive{Ref: l.Ref, Title: optString(l.Title), ChannelId: optInt64(l.ChannelID),
+		ChannelName: optString(l.ChannelName), At: optMs(l.At), PreviousAt: optMs(l.PreviousAt), Reason: optString(l.Reason)}
+	if l.LeadMinutes != nil {
+		lead := gen.LiveReminderLead(*l.LeadMinutes)
+		out.LeadMinutes = &lead
+	}
+	return out
 }
 
 func (s *server) MarkNotificationRead(ctx context.Context, req gen.MarkNotificationReadRequestObject) (gen.MarkNotificationReadResponseObject, error) {

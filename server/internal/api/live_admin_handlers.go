@@ -45,10 +45,15 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 	out.Counts.LocalTargets, out.Counts.LocalTargetSources = &o.LocalTargets, &o.LocalTargetSources
 	out.Counts.Duplicates = o.Duplicates
 	out.Network = toLiveNetwork(o.Network)
+	out.Counts.EpgSources, out.Counts.ChannelsWithoutEpg, out.Setup.HasEpg = o.EPGSources, o.ChannelsWithoutEPG, &o.HasEPG
+	if e := o.EPG; e != nil {
+		out.Epg = &gen.LiveOverviewEpg{AsOf: optMs(e.AsOf), Until: optMs(e.Until), Sources: e.Sources, Warnings: e.Warnings}
+	}
 	for _, a := range o.Attention {
 		out.Attention = append(out.Attention, gen.LiveAttention{Kind: a.Kind, ChannelId: optInt64(a.ChannelID),
 			ChannelName: optString(a.ChannelName), SourceId: optInt64(a.SourceID), SourceName: optString(a.SourceName),
-			Code: optString(a.Code), Since: a.Since.UnixMilli()})
+			Code: optString(a.Code), Since: a.Since.UnixMilli(), EpgSourceId: optInt64(a.EPGSourceID),
+			EpgSourceName: optString(a.EPGSourceName), Count: a.Count})
 	}
 	if o.CPUPct != nil || o.GPUPct != nil || o.RAMBytes != nil || o.RingBytes != nil {
 		out.Resources = &gen.LiveResources{CpuPct: o.CPUPct, GpuPct: o.GPUPct, RamBytes: o.RAMBytes, RingBytes: o.RingBytes}
@@ -174,6 +179,9 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
 	out.GuardIncomplete = optTrue(src.GuardIncomplete)
+	if src.EPGOffer != "" {
+		out.EpgOffer = &gen.LiveEpgOffer{Site: src.EPGOffer}
+	}
 	// Every source with a list has a refresh, also by hand only (everyMinutes 0) with its kept
 	// minute of the day; a single stream and an uploaded file have none (07 3.2).
 	if src.RefreshEveryMinutes > 0 || src.RefreshAtMinute != nil || src.Kind == "m3u_url" || src.Kind == "xtream" {
@@ -340,6 +348,8 @@ func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
 	if c.Favorites != nil {
 		out.Usage = &gen.LiveChannelUsage{Favorites: *c.Favorites}
 	}
+	out.HasEpg, out.Now, out.Next = base.HasEpg, base.Now, base.Next
+	out.Epg = toLiveEPGMappingState(c.EPG)
 	return out
 }
 
@@ -369,6 +379,7 @@ func toLiveConfig(c model.LiveConfig) gen.LiveConfig {
 	r.EffectiveRingBudgetMb = optPositive(c.EffectiveRingBudgetMB)
 	out.Monitoring.AlertAfterMinutes = gen.LiveConfigMonitoringAlertAfterMinutes(c.AlertAfterMinutes)
 	out.Monitoring.AlertUsedOnly = c.AlertUsedOnly
+	out.Epg.Days, out.Epg.LookbackHours, out.Epg.ProgrammeImages = c.EPGDays, c.EPGLookbackHours, c.EPGImages
 	return out
 }
 
@@ -384,6 +395,9 @@ func fromLiveConfigUpdate(b gen.LiveConfigUpdate) model.LiveConfigUpdate {
 			out.AlertAfterMinutes = &v
 		}
 		out.AlertUsedOnly = m.AlertUsedOnly
+	}
+	if e := b.Epg; e != nil {
+		out.EPGDays, out.EPGLookbackHours, out.EPGImages = e.Days, e.LookbackHours, e.ProgrammeImages
 	}
 	return out
 }

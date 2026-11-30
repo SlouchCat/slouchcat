@@ -178,24 +178,31 @@ func (s *server) getLiveChannelLogo(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", src.ModTime, src.File)
 }
 
-// uploadLiveFile takes an M3U file the administrator uploads (x-visibility admin): the raw body,
-// at most model.MaxLiveUploadBytes (largeBodies). The service recognises the content and keeps
+// uploadLiveFile takes an M3U or XMLTV file the administrator uploads (x-visibility admin): the
+// raw body, at most model.MaxLiveUploadBytes, an XMLTV file model.MaxLiveXMLTVUploadBytes
+// (largeBodies). The service recognises the content and keeps
 // the file 1 hour; a body over the limit answers 413 body_too_large.
 func (s *server) uploadLiveFile(w http.ResponseWriter, r *http.Request) {
 	if s.opts.LiveAdmin == nil {
 		s.p.mapError(w, r, model.ErrNotImplemented)
 		return
 	}
+	// Since contract 1.49.0 also an XMLTV file of at most 1 GiB (stage 2, largeBodies).
 	kind := chi.URLParam(r, "kind")
-	if kind != "m3u" {
+	limit, tooLarge := int64(model.MaxLiveUploadBytes), "The file is larger than 200 MiB."
+	switch kind {
+	case "m3u":
+	case "xmltv":
+		limit, tooLarge = model.MaxLiveXMLTVUploadBytes, "The file is larger than 1 GiB."
+	default:
 		s.p.write(w, r, http.StatusNotFound, "not_found", "")
 		return
 	}
-	up, err := s.opts.LiveAdmin.Upload(r.Context(), kind, io.LimitReader(r.Body, model.MaxLiveUploadBytes+1))
+	up, err := s.opts.LiveAdmin.Upload(r.Context(), kind, io.LimitReader(r.Body, limit+1))
 	var maxErr *http.MaxBytesError
 	switch {
 	case errors.As(err, &maxErr), errors.Is(err, model.ErrLiveUploadTooLarge):
-		s.p.write(w, r, http.StatusRequestEntityTooLarge, "body_too_large", "The file is larger than 200 MiB.")
+		s.p.write(w, r, http.StatusRequestEntityTooLarge, "body_too_large", tooLarge)
 		return
 	case err != nil:
 		s.p.mapLiveError(w, r, err)

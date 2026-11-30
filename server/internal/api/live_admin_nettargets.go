@@ -24,8 +24,13 @@ func (s *server) ResolveLiveNetTarget(ctx context.Context, req gen.ResolveLiveNe
 		return s.liveProblem(ctx, model.ErrNotImplemented), nil
 	}
 	b := deref(req.Body)
+	owner := model.LiveNetOwnerSource
+	if b.Owner != nil {
+		owner = string(*b.Owner)
+	}
 	res, err := s.opts.LiveNetTargets.Resolve(ctx, adminAccountID(ctx), model.LiveNetTargetResolve{SourceID: deref(b.SourceId),
-		Protocol: string(b.Protocol), Host: b.Host, PrefixLength: b.PrefixLength, PortFrom: b.PortFrom, PortTo: b.PortTo})
+		Owner: owner, EPGSourceID: deref(b.EpgSourceId), Protocol: string(b.Protocol), Host: b.Host, PrefixLength: b.PrefixLength,
+		PortFrom: b.PortFrom, PortTo: b.PortTo})
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}

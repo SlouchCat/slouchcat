@@ -13,7 +13,10 @@ import "time"
 // The protocols of a fixed target (contract LiveNetProtocol).
 const (
 	LiveNetProtoTCP = "tcp"
-	LiveNetProtoUDP = "udp"
+	// LiveNetOwnerSource and LiveNetOwnerEPGSource are the owners of fixed targets (stage 2).
+	LiveNetOwnerSource    = "source"
+	LiveNetOwnerEPGSource = "epg_source"
+	LiveNetProtoUDP       = "udp"
 )
 
 // LiveNetTarget is a stored fixed target of a source.
@@ -44,7 +47,11 @@ type LiveNetTargetWrite struct {
 // LiveNetTargetResolve is the request of resolveLiveNetTarget. SourceID binds the token to the
 // source the target is for; 0 is a new source.
 type LiveNetTargetResolve struct {
-	SourceID     int64
+	SourceID int64
+	// Owner is LiveNetOwnerSource (the default) or LiveNetOwnerEPGSource (stage 2, contract
+	// 1.49.0); with the latter EPGSourceID binds the token to the EPG source, 0 = a new one.
+	Owner        string
+	EPGSourceID  int64
 	Protocol     string
 	Host         string // an address or a hostname
 	PrefixLength *int   // nil = one address

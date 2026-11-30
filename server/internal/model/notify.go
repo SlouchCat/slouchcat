@@ -97,6 +97,9 @@ type ChannelSettingUpdate struct {
 	Enabled      bool
 	Events       []string
 	EmailAddress *string
+	// LiveTitles is the switch of the active profile for titles in reminders outside the bell
+	// (concept 28 stage 2, SM-56); nil = unchanged.
+	LiveTitles *bool
 }
 
 // PushSubscription is a push subscription without its secrets.

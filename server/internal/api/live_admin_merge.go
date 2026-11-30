@@ -27,7 +27,7 @@ func fromLiveMergeRequest(b gen.LiveMergeRequest) model.LiveMergeRequest {
 	}
 	if t := b.Take; t != nil {
 		out.TakeName, out.TakeLogo, out.TakeNumber = deref(t.Name), deref(t.Logo), deref(t.Number)
-		out.TakeCountryLanguageCategories = deref(t.CountryLanguageCategories)
+		out.TakeCountryLanguageCategories, out.TakeEPG = deref(t.CountryLanguageCategories), deref(t.Epg)
 	}
 	return out
 }
