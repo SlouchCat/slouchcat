@@ -4699,12 +4699,12 @@
           "full": "Plná vyrovnávací paměť",
           "fullValue": "asi {{size}}",
           "fullNote": "{{duration}} při 8 Mbit/s",
-          "fits": "Místo pro",
+          "fits": "Pojme celkem",
           "fitsValue_one": "{{number}} plnou vyrovnávací paměť",
           "fitsValue_few": "{{number}} plné vyrovnávací paměti",
           "fitsValue_many": "{{number}} plné vyrovnávací paměti",
           "fitsValue_other": "{{number}} plných vyrovnávacích pamětí",
-          "fitsNote": "v rámci limitu a volného místa",
+          "fitsNote": "včetně běžících vyrovnávacích pamětí, omezeno limitem a volným místem",
           "card": "Nastavení",
           "maxMinutes": "Nejdelší časový posun na diváka",
           "maxMinutesHelp": "Divák může přetočit zpět nejvýše o tolik, nikdy před okamžik, kdy se naladil. Změna se projeví hned, i u běžících vyrovnávacích pamětí.",
@@ -4837,7 +4837,8 @@
             "ok": "Prošlo:",
             "failed": "Neprošlo:",
             "warning": "Prošlo s upozorněním:",
-            "skipped": "Nezkontrolováno:"
+            "skipped": "Nezkontrolováno:",
+            "doubt": "Nelze prokázat:"
           },
           "check": {
             "writable": "Složka existuje a lze do ní zapisovat",
@@ -4910,7 +4911,7 @@
           },
           "notResponding": "Disk neodpovídá. Zkontrolujte připojení a pak znovu složku.",
           "notRespondingNote": "neodpovídá",
-          "needsConfirmation": "Všechny kontroly prošly. Složka potřebuje vaše potvrzení.",
+          "needsConfirmation": "Ne vše lze prokázat. Složka potřebuje vaše potvrzení.",
           "renewal": {
             "titleDrive": "Je připojen správný disk?",
             "titleMarker": "Složka patří jinému umístění úložiště",
@@ -4930,7 +4931,9 @@
             "confirmLabel": "Potvrzení",
             "confirm": "Toto je správná složka na správném disku. Slouchcat ji smí nastavit pro časový posun.",
             "required": "Nejdřív potvrďte, že je připojen správný disk.",
-            "changed": "Složka se od kontroly změnila, například proto, že byl připojen disk. Zkontrolujte ji znovu."
+            "changed": "Složka se od kontroly změnila, například proto, že byl připojen disk. Zkontrolujte ji znovu.",
+            "rowDrive": "Nelze prokázat, že jde o správný disk.",
+            "rowMarker": "Ve složce je soubor značky jiného umístění úložiště."
           }
         }
       }
@@ -11916,9 +11919,9 @@
       "positionLive": "{{time}}, živě",
       "positionPaused": "{{time}}, pozastaveno, {{offset}} za živým vysíláním",
       "shiftedPill": "−{{offset}} · Zpět na živé vysílání",
-      "shiftedLabel": "{{offset}} za živým vysíláním, zpět na živé vysílání",
+      "shiftedLabel": "{{pill}}, {{offset}} za živým vysíláním",
       "pausedPill": "Pozastaveno · −{{offset}}",
-      "pausedLabel": "Pozastaveno, {{offset}} za živým vysíláním, zpět na živé vysílání",
+      "pausedLabel": "{{pill}}, {{offset}} za živým vysíláním, zpět na živé vysílání",
       "sinceMax": "od {{time}} (nejvýše {{duration}})",
       "liveEdge": "Živě {{time}}",
       "programmeFrom": "od {{time}} {{title}}",

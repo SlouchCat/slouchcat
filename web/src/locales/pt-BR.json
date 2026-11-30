@@ -4507,10 +4507,10 @@
           "full": "Um buffer cheio",
           "fullValue": "cerca de {{size}}",
           "fullNote": "{{duration}} a 8 Mbit/s",
-          "fits": "Espaço para",
+          "fits": "Capacidade total de",
           "fitsValue_one": "{{number}} buffer cheio",
           "fitsValue_other": "{{number}} buffers cheios",
-          "fitsNote": "dentro do limite total e do espaço livre",
+          "fitsNote": "contando os buffers em execução, dentro do limite total e do espaço",
           "card": "Configurações",
           "maxMinutes": "Duração máxima por espectador",
           "maxMinutesHelp": "É até onde um espectador pode retroceder, no máximo, nunca antes do momento em que sintonizou. Uma alteração vale na hora, também para os buffers em execução.",
@@ -4640,7 +4640,8 @@
             "ok": "Passou:",
             "failed": "Falhou:",
             "warning": "Passou com aviso:",
-            "skipped": "Não verificada:"
+            "skipped": "Não verificada:",
+            "doubt": "Impossível comprovar:"
           },
           "check": {
             "writable": "A pasta existe e é gravável",
@@ -4713,7 +4714,7 @@
           },
           "notResponding": "A unidade não responde. Confira a conexão e depois verifique a pasta de novo.",
           "notRespondingNote": "não responde",
-          "needsConfirmation": "Todas as verificações foram aprovadas. A pasta precisa da sua confirmação.",
+          "needsConfirmation": "Nem tudo pode ser comprovado. A pasta precisa da sua confirmação.",
           "renewal": {
             "titleDrive": "O disco certo está montado?",
             "titleMarker": "A pasta pertence a outro local de armazenamento",
@@ -4733,7 +4734,9 @@
             "required": "Primeiro confirme que o disco certo está montado.",
             "changed": "A pasta mudou desde a verificação, por exemplo porque um disco foi montado. Verifique-a de novo.",
             "markerWarnTitle": "Outro servidor ainda usa a pasta?",
-            "markerWarn": "Então escolha outra pasta. Só confirme se ninguém mais precisar dela."
+            "markerWarn": "Então escolha outra pasta. Só confirme se ninguém mais precisar dela.",
+            "rowDrive": "Não é possível comprovar se é o disco certo.",
+            "rowMarker": "A pasta contém o arquivo marcador de outro local de armazenamento."
           },
           "failed_many": "{{number}} de verificações falharam."
         }
@@ -11486,9 +11489,9 @@
       "positionLive": "{{time}}, ao vivo",
       "positionPaused": "{{time}}, pausado, {{offset}} atrás do ao vivo",
       "shiftedPill": "−{{offset}} · Voltar ao vivo",
-      "shiftedLabel": "{{offset}} atrás do ao vivo, voltar ao vivo",
+      "shiftedLabel": "{{pill}}, {{offset}} atrás do ao vivo",
       "pausedPill": "Pausado · −{{offset}}",
-      "pausedLabel": "Pausado, {{offset}} atrás do ao vivo, voltar ao vivo",
+      "pausedLabel": "{{pill}}, {{offset}} atrás do ao vivo, voltar ao vivo",
       "sinceMax": "a partir de {{time}} (no máximo {{duration}})",
       "liveEdge": "Ao vivo {{time}}",
       "programmeFrom": "a partir de {{time}} {{title}}",

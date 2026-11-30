@@ -4123,9 +4123,9 @@
           "full": "가득 찬 버퍼 하나",
           "fullValue": "약 {{size}}",
           "fullNote": "8Mbit/s에서 {{duration}}",
-          "fits": "수용 가능",
+          "fits": "전체 수용 가능",
           "fitsValue_other": "가득 찬 버퍼 {{number}}개",
-          "fitsNote": "상한과 여유 공간 이내",
+          "fitsNote": "실행 중인 버퍼 포함, 상한과 여유 공간 이내",
           "card": "설정",
           "maxMinutes": "시청자당 최대 타임시프트 시간",
           "maxMinutesHelp": "시청자가 되감을 수 있는 최대 길이예요. 채널을 튼 시점 이전으로는 절대 되감을 수 없어요. 변경하면 바로 적용되고, 실행 중인 버퍼에도 적용돼요.",
@@ -4249,7 +4249,8 @@
             "ok": "통과:",
             "failed": "통과 못 함:",
             "warning": "참고 사항과 함께 통과:",
-            "skipped": "검사 안 함:"
+            "skipped": "검사 안 함:",
+            "doubt": "증명할 수 없음:"
           },
           "check": {
             "writable": "폴더가 있고 쓸 수 있음",
@@ -4322,7 +4323,7 @@
           },
           "notResponding": "드라이브가 응답하지 않아요. 연결을 확인한 뒤 폴더를 다시 검사하세요.",
           "notRespondingNote": "응답 없음",
-          "needsConfirmation": "모든 검사를 통과했어요. 이 폴더는 확인이 필요해요.",
+          "needsConfirmation": "모든 것을 증명할 수는 없어요. 이 폴더는 확인이 필요해요.",
           "renewal": {
             "titleDrive": "올바른 드라이브가 마운트되어 있나요?",
             "titleMarker": "이 폴더는 다른 저장 위치의 폴더예요",
@@ -4342,7 +4343,9 @@
             "confirmLabel": "확인",
             "confirm": "올바른 드라이브의 올바른 폴더예요. Slouchcat이 이 폴더를 타임시프트용으로 설정해도 돼요.",
             "required": "먼저 올바른 드라이브가 마운트되어 있는지 확인하세요.",
-            "changed": "검사 이후 폴더가 바뀌었어요. 예를 들어 드라이브가 마운트된 경우예요. 다시 검사하세요."
+            "changed": "검사 이후 폴더가 바뀌었어요. 예를 들어 드라이브가 마운트된 경우예요. 다시 검사하세요.",
+            "rowDrive": "올바른 드라이브인지 증명할 수 없어요.",
+            "rowMarker": "폴더에 다른 저장 위치의 마커 파일이 있어요."
           }
         }
       }
@@ -10626,9 +10629,9 @@
       "positionLive": "{{time}}, 라이브",
       "positionPaused": "{{time}}, 일시정지됨, 라이브보다 {{offset}} 늦음",
       "shiftedPill": "−{{offset}} · 라이브로 돌아가기",
-      "shiftedLabel": "라이브보다 {{offset}} 늦음, 라이브로 돌아가기",
+      "shiftedLabel": "{{pill}}, 라이브보다 {{offset}} 늦음",
       "pausedPill": "일시정지 · −{{offset}}",
-      "pausedLabel": "일시정지됨, 라이브보다 {{offset}} 늦음, 라이브로 돌아가기",
+      "pausedLabel": "{{pill}}, 라이브보다 {{offset}} 늦음, 라이브로 돌아가기",
       "sinceMax": "{{time}}부터(최대 {{duration}})",
       "liveEdge": "라이브 {{time}}",
       "programmeFrom": "{{time}}부터 {{title}}",

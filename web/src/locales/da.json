@@ -4315,10 +4315,10 @@
           "full": "En fuld buffer",
           "fullValue": "cirka {{size}}",
           "fullNote": "{{duration}} ved 8 Mbit/s",
-          "fits": "Plads til",
+          "fits": "Rummer i alt",
           "fitsValue_one": "{{number}} fuld buffer",
           "fitsValue_other": "{{number}} fulde buffere",
-          "fitsNote": "inden for loftet og den ledige plads",
+          "fitsNote": "kørende buffere medregnet, begrænset af loftet og pladsen",
           "card": "Indstillinger",
           "maxMinutes": "Længste timeshift pr. seer",
           "maxMinutesHelp": "Så langt kan en seer højst spole tilbage, aldrig længere end til det tidspunkt, hvor seeren tændte for kanalen. En ændring gælder med det samme, også for kørende buffere.",
@@ -4445,7 +4445,8 @@
             "ok": "Bestået:",
             "failed": "Ikke bestået:",
             "warning": "Bestået med en bemærkning:",
-            "skipped": "Ikke kontrolleret:"
+            "skipped": "Ikke kontrolleret:",
+            "doubt": "Kan ikke bevises:"
           },
           "check": {
             "writable": "Mappen findes og er skrivbar",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "Drevet svarer ikke. Kontrollér forbindelsen, og kontrollér så mappen igen.",
           "notRespondingNote": "svarer ikke",
-          "needsConfirmation": "Alle kontroller bestået. Mappen kræver din bekræftelse.",
+          "needsConfirmation": "Ikke alt kan bevises. Mappen kræver din bekræftelse.",
           "renewal": {
             "titleDrive": "Er det rigtige drev monteret?",
             "titleMarker": "Mappen hører til en anden lagerplacering",
@@ -4538,7 +4539,9 @@
             "confirmLabel": "Bekræftelse",
             "confirm": "Det er den rigtige mappe på det rigtige drev. Slouchcat må sætte den op til Timeshift.",
             "required": "Bekræft først, at det rigtige drev er monteret.",
-            "changed": "Mappen har ændret sig siden kontrollen, for eksempel fordi et drev er blevet monteret. Kontrollér den igen."
+            "changed": "Mappen har ændret sig siden kontrollen, for eksempel fordi et drev er blevet monteret. Kontrollér den igen.",
+            "rowDrive": "Det kan ikke bevises, at det er det rigtige drev.",
+            "rowMarker": "Mappen indeholder markørfilen fra en anden lagerplacering."
           }
         }
       }
@@ -11056,9 +11059,9 @@
       "positionLive": "{{time}}, live",
       "positionPaused": "{{time}}, på pause, {{offset}} efter live",
       "shiftedPill": "−{{offset}} · Tilbage til live",
-      "shiftedLabel": "{{offset}} efter live, tilbage til live",
+      "shiftedLabel": "{{pill}}, {{offset}} efter live",
       "pausedPill": "På pause · −{{offset}}",
-      "pausedLabel": "På pause, {{offset}} efter live, tilbage til live",
+      "pausedLabel": "{{pill}}, {{offset}} efter live, tilbage til live",
       "sinceMax": "fra {{time}} (højst {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "fra {{time}} {{title}}",

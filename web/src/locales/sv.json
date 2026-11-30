@@ -4315,10 +4315,10 @@
           "full": "En full buffert",
           "fullValue": "ungefär {{size}}",
           "fullNote": "{{duration}} vid 8 Mbit/s",
-          "fits": "Plats för",
+          "fits": "Rymmer totalt",
           "fitsValue_one": "{{number}} full buffert",
           "fitsValue_other": "{{number}} fulla buffertar",
-          "fitsNote": "inom taket och det lediga utrymmet",
+          "fitsNote": "buffertar som körs medräknade, begränsat av taket och utrymmet",
           "card": "Inställningar",
           "maxMinutes": "Längsta timeshift per tittare",
           "maxMinutesHelp": "Så långt kan en tittare spola tillbaka som mest, aldrig längre än till när tittaren satte på kanalen. En ändring gäller direkt, även för buffertar som redan körs.",
@@ -4445,7 +4445,8 @@
             "ok": "Godkänd:",
             "failed": "Misslyckades:",
             "warning": "Godkänd med en anmärkning:",
-            "skipped": "Inte kontrollerad:"
+            "skipped": "Inte kontrollerad:",
+            "doubt": "Går inte att bevisa:"
           },
           "check": {
             "writable": "Mappen finns och är skrivbar",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "Disken svarar inte. Kontrollera anslutningen och sedan mappen igen.",
           "notRespondingNote": "svarar inte",
-          "needsConfirmation": "Alla kontroller godkända. Mappen behöver din bekräftelse.",
+          "needsConfirmation": "Allt går inte att bevisa. Mappen behöver din bekräftelse.",
           "renewal": {
             "titleDrive": "Är rätt enhet monterad?",
             "titleMarker": "Mappen hör till en annan lagringsplats",
@@ -4538,7 +4539,9 @@
             "required": "Bekräfta först att rätt enhet är monterad.",
             "changed": "Mappen har ändrats sedan kontrollen, till exempel för att en enhet har monterats. Kontrollera den igen.",
             "markerWarnTitle": "Använder en annan server fortfarande mappen?",
-            "markerWarn": "Välj i så fall en annan mapp. Bekräfta bara om ingen behöver den längre."
+            "markerWarn": "Välj i så fall en annan mapp. Bekräfta bara om ingen behöver den längre.",
+            "rowDrive": "Det går inte att bevisa att det är rätt enhet.",
+            "rowMarker": "Mappen innehåller markeringsfilen från en annan lagringsplats."
           }
         }
       }
@@ -11056,9 +11059,9 @@
       "positionLive": "{{time}}, live",
       "positionPaused": "{{time}}, pausad, {{offset}} efter live",
       "shiftedPill": "−{{offset}} · Tillbaka till live",
-      "shiftedLabel": "{{offset}} efter live, tillbaka till live",
+      "shiftedLabel": "{{pill}}, {{offset}} efter live",
       "pausedPill": "Pausad · −{{offset}}",
-      "pausedLabel": "Pausad, {{offset}} efter live, tillbaka till live",
+      "pausedLabel": "{{pill}}, {{offset}} efter live, tillbaka till live",
       "sinceMax": "från {{time}} (högst {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "från {{time}} {{title}}",

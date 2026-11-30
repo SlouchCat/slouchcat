@@ -4315,10 +4315,10 @@
           "full": "Een volle buffer",
           "fullValue": "ongeveer {{size}}",
           "fullNote": "{{duration}} bij 8 Mbit/s",
-          "fits": "Ruimte voor",
+          "fits": "Biedt in totaal ruimte voor",
           "fitsValue_one": "{{number}} volle buffer",
           "fitsValue_other": "{{number}} volle buffers",
-          "fitsNote": "binnen de limiet en de vrije ruimte",
+          "fitsNote": "actieve buffers meegeteld, begrensd door de limiet en de ruimte",
           "card": "Instellingen",
           "maxMinutes": "Langste timeshift per kijker",
           "maxMinutesHelp": "Zo ver kan een kijker maximaal terugspoelen, nooit verder dan het moment van afstemmen. Een wijziging geldt direct, ook voor actieve buffers.",
@@ -4445,7 +4445,8 @@
             "ok": "Geslaagd:",
             "failed": "Mislukt:",
             "warning": "Geslaagd met een opmerking:",
-            "skipped": "Niet gecontroleerd:"
+            "skipped": "Niet gecontroleerd:",
+            "doubt": "Niet te bewijzen:"
           },
           "check": {
             "writable": "Map bestaat en is beschrijfbaar",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "De schijf reageert niet. Controleer de verbinding en daarna de map opnieuw.",
           "notRespondingNote": "reageert niet",
-          "needsConfirmation": "Alle controles geslaagd. De map heeft je bevestiging nodig.",
+          "needsConfirmation": "Niet alles is te bewijzen. De map heeft je bevestiging nodig.",
           "renewal": {
             "titleDrive": "Is de juiste schijf gekoppeld?",
             "titleMarker": "De map hoort bij een andere opslaglocatie",
@@ -4538,7 +4539,9 @@
             "required": "Bevestig eerst dat de juiste schijf gekoppeld is.",
             "changed": "De map is sinds de controle veranderd, bijvoorbeeld omdat er een schijf is gekoppeld. Controleer hem opnieuw.",
             "markerWarnTitle": "Gebruikt een andere server de map nog?",
-            "markerWarn": "Kies dan een andere map. Bevestig alleen als niemand hem meer nodig heeft."
+            "markerWarn": "Kies dan een andere map. Bevestig alleen als niemand hem meer nodig heeft.",
+            "rowDrive": "Of het de juiste schijf is, valt niet te bewijzen.",
+            "rowMarker": "In de map staat het markeringsbestand van een andere opslaglocatie."
           }
         }
       }
@@ -11056,9 +11059,9 @@
       "positionLive": "{{time}}, live",
       "positionPaused": "{{time}}, gepauzeerd, {{offset}} achter op live",
       "shiftedPill": "−{{offset}} · Terug naar live",
-      "shiftedLabel": "{{offset}} achter op live, terug naar live",
+      "shiftedLabel": "{{pill}}, {{offset}} achter op live",
       "pausedPill": "Gepauzeerd · −{{offset}}",
-      "pausedLabel": "Gepauzeerd, {{offset}} achter op live, terug naar live",
+      "pausedLabel": "{{pill}}, {{offset}} achter op live, terug naar live",
       "sinceMax": "vanaf {{time}} (maximaal {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "vanaf {{time}} {{title}}",

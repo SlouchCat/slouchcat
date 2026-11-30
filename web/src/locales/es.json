@@ -4507,11 +4507,11 @@
           "full": "Un búfer lleno",
           "fullValue": "unos {{size}}",
           "fullNote": "{{duration}} a 8 Mbit/s",
-          "fits": "Hay espacio para",
+          "fits": "Capacidad total para",
           "fitsValue_one": "{{number}} búfer lleno",
           "fitsValue_many": "{{number}} de búferes llenos",
           "fitsValue_other": "{{number}} búferes llenos",
-          "fitsNote": "dentro del tope y del espacio libre",
+          "fitsNote": "incluidos los búferes activos, limitado por el tope y el espacio",
           "card": "Ajustes",
           "maxMinutes": "Duración máxima por espectador",
           "maxMinutesHelp": "Es lo máximo que puede retroceder un espectador, nunca más allá del momento en que sintonizó. Un cambio surte efecto al instante, también en los búferes activos.",
@@ -4641,7 +4641,8 @@
             "ok": "Superada:",
             "failed": "No superada:",
             "warning": "Superada con aviso:",
-            "skipped": "Sin comprobar:"
+            "skipped": "Sin comprobar:",
+            "doubt": "No se puede demostrar:"
           },
           "check": {
             "writable": "La carpeta existe y admite escritura",
@@ -4714,7 +4715,7 @@
           },
           "notResponding": "La unidad no responde. Revisa la conexión y vuelve a comprobar la carpeta.",
           "notRespondingNote": "no responde",
-          "needsConfirmation": "Todas las comprobaciones superadas. La carpeta necesita tu confirmación.",
+          "needsConfirmation": "No todo se puede demostrar. La carpeta necesita tu confirmación.",
           "renewal": {
             "titleDrive": "¿Está montado el disco correcto?",
             "titleMarker": "La carpeta pertenece a otra ubicación de almacenamiento",
@@ -4734,7 +4735,9 @@
             "confirmLabel": "Confirmación",
             "confirm": "Esta es la carpeta correcta en el disco correcto. Slouchcat puede configurarla para Timeshift.",
             "required": "Confirma primero que está montado el disco correcto.",
-            "changed": "La carpeta ha cambiado desde la comprobación, por ejemplo porque se ha montado un disco. Vuelve a comprobarla."
+            "changed": "La carpeta ha cambiado desde la comprobación, por ejemplo porque se ha montado un disco. Vuelve a comprobarla.",
+            "rowDrive": "No se puede demostrar que sea el disco correcto.",
+            "rowMarker": "La carpeta contiene el archivo marcador de otra ubicación de almacenamiento."
           }
         }
       }
@@ -11486,9 +11489,9 @@
       "positionLive": "{{time}}, en directo",
       "positionPaused": "{{time}}, en pausa, {{offset}} por detrás del directo",
       "shiftedPill": "−{{offset}} · Volver al directo",
-      "shiftedLabel": "{{offset}} por detrás del directo, volver al directo",
+      "shiftedLabel": "{{pill}}, {{offset}} por detrás del directo",
       "pausedPill": "En pausa · −{{offset}}",
-      "pausedLabel": "En pausa, {{offset}} por detrás del directo, volver al directo",
+      "pausedLabel": "{{pill}}, {{offset}} por detrás del directo, volver al directo",
       "sinceMax": "desde las {{time}} (como máximo {{duration}})",
       "liveEdge": "Directo {{time}}",
       "programmeFrom": "desde las {{time}} {{title}}",

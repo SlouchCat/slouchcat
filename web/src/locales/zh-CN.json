@@ -4123,9 +4123,9 @@
           "full": "一个装满的缓冲区",
           "fullValue": "约 {{size}}",
           "fullNote": "按 8 Mbit/s 计为 {{duration}}",
-          "fits": "可容纳",
+          "fits": "总共可容纳",
           "fitsValue_other": "{{number}} 个装满的缓冲区",
-          "fitsNote": "在上限和可用空间之内",
+          "fitsNote": "包括运行中的缓冲区，受上限和空间限制",
           "card": "设置",
           "maxMinutes": "每位观众的最长时移时长",
           "maxMinutesHelp": "观众最多能回退这么久，但绝不会早于其开始收看的时刻。更改立即生效，对运行中的缓冲区同样有效。",
@@ -4249,7 +4249,8 @@
             "ok": "已通过：",
             "failed": "未通过：",
             "warning": "通过但有提示：",
-            "skipped": "未检查："
+            "skipped": "未检查：",
+            "doubt": "无法证明："
           },
           "check": {
             "writable": "文件夹存在且可写",
@@ -4322,7 +4323,7 @@
           },
           "notResponding": "驱动器没有响应。请检查连接，然后重新检查该文件夹。",
           "notRespondingNote": "无响应",
-          "needsConfirmation": "所有检查均已通过。该文件夹需要你确认。",
+          "needsConfirmation": "并非所有内容都能证明。该文件夹需要你确认。",
           "renewal": {
             "titleDrive": "挂载的驱动器正确吗？",
             "titleMarker": "该文件夹属于另一个存储位置",
@@ -4342,7 +4343,9 @@
             "required": "请先确认挂载的驱动器正确。",
             "changed": "自检查以来该文件夹已发生变化，例如挂载了某个驱动器。请重新检查。",
             "markerWarnTitle": "是否还有其他服务器在使用该文件夹？",
-            "markerWarn": "那就请选择其他文件夹。只有确定已无人需要它时才确认。"
+            "markerWarn": "那就请选择其他文件夹。只有确定已无人需要它时才确认。",
+            "rowDrive": "无法证明这是正确的驱动器。",
+            "rowMarker": "该文件夹中有另一个存储位置的标记文件。"
           }
         }
       }
@@ -10626,9 +10629,9 @@
       "positionLive": "{{time}}，直播",
       "positionPaused": "{{time}}，已暂停，落后直播 {{offset}}",
       "shiftedPill": "−{{offset}} · 回到直播",
-      "shiftedLabel": "落后直播 {{offset}}，回到直播",
+      "shiftedLabel": "{{pill}}，落后直播 {{offset}}",
       "pausedPill": "已暂停 · −{{offset}}",
-      "pausedLabel": "已暂停，落后直播 {{offset}}，回到直播",
+      "pausedLabel": "{{pill}}，落后直播 {{offset}}，回到直播",
       "sinceMax": "自 {{time}} 起（最长 {{duration}}）",
       "liveEdge": "直播 {{time}}",
       "programmeFrom": "{{time}} 起 {{title}}",

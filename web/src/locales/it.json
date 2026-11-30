@@ -4507,11 +4507,11 @@
           "full": "Un buffer pieno",
           "fullValue": "circa {{size}}",
           "fullNote": "{{duration}} a 8 Mbit/s",
-          "fits": "C’è posto per",
+          "fits": "Capacità totale di",
           "fitsValue_one": "{{number}} buffer pieno",
           "fitsValue_many": "{{number}} di buffer pieni",
           "fitsValue_other": "{{number}} buffer pieni",
-          "fitsNote": "entro il limite complessivo e lo spazio libero",
+          "fitsNote": "buffer attivi inclusi, entro il limite complessivo e lo spazio",
           "card": "Impostazioni",
           "maxMinutes": "Durata massima per spettatore",
           "maxMinutesHelp": "Uno spettatore può tornare indietro al massimo di questa durata, mai prima del momento in cui ha sintonizzato il canale. Una modifica ha effetto subito, anche sui buffer attivi.",
@@ -4641,7 +4641,8 @@
             "ok": "Superato:",
             "failed": "Non superato:",
             "warning": "Superato con avviso:",
-            "skipped": "Non controllato:"
+            "skipped": "Non controllato:",
+            "doubt": "Non dimostrabile:"
           },
           "check": {
             "writable": "La cartella esiste ed è scrivibile",
@@ -4714,7 +4715,7 @@
           },
           "notResponding": "L’unità non risponde. Controlla la connessione, poi controlla di nuovo la cartella.",
           "notRespondingNote": "non risponde",
-          "needsConfirmation": "Tutti i controlli superati. La cartella richiede la tua conferma.",
+          "needsConfirmation": "Non tutto si può dimostrare. La cartella richiede la tua conferma.",
           "renewal": {
             "titleDrive": "È montato il disco giusto?",
             "titleMarker": "La cartella appartiene a un’altra posizione di archiviazione",
@@ -4734,7 +4735,9 @@
             "confirmLabel": "Conferma",
             "confirm": "Questa è la cartella giusta sul disco giusto. Slouchcat può configurarla per Timeshift.",
             "required": "Prima conferma che è montato il disco giusto.",
-            "changed": "La cartella è cambiata dopo il controllo, per esempio perché è stato montato un disco. Controllala di nuovo."
+            "changed": "La cartella è cambiata dopo il controllo, per esempio perché è stato montato un disco. Controllala di nuovo.",
+            "rowDrive": "Non si può dimostrare che sia il disco giusto.",
+            "rowMarker": "Nella cartella c’è il file marcatore di un’altra posizione di archiviazione."
           }
         }
       }
@@ -11486,9 +11489,9 @@
       "positionLive": "{{time}}, in diretta",
       "positionPaused": "{{time}}, in pausa, {{offset}} indietro rispetto alla diretta",
       "shiftedPill": "−{{offset}} · Torna alla diretta",
-      "shiftedLabel": "{{offset}} indietro rispetto alla diretta, torna alla diretta",
+      "shiftedLabel": "{{pill}}, {{offset}} indietro rispetto alla diretta",
       "pausedPill": "In pausa · −{{offset}}",
-      "pausedLabel": "In pausa, {{offset}} indietro rispetto alla diretta, torna alla diretta",
+      "pausedLabel": "{{pill}}, {{offset}} indietro rispetto alla diretta, torna alla diretta",
       "sinceMax": "dalle {{time}} (al massimo {{duration}})",
       "liveEdge": "Diretta {{time}}",
       "programmeFrom": "dalle {{time}} {{title}}",

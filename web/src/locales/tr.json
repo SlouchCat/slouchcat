@@ -4315,10 +4315,10 @@
           "full": "Dolu bir ara bellek",
           "fullValue": "yaklaşık {{size}}",
           "fullNote": "8 Mbit/sn hızında {{duration}}",
-          "fits": "Kapasite",
+          "fits": "Toplam kapasite",
           "fitsValue_one": "{{number}} dolu ara bellek",
           "fitsValue_other": "{{number}} dolu ara bellek",
-          "fitsNote": "üst sınır ve boş alan içinde",
+          "fitsNote": "çalışan ara bellekler dahil, üst sınır ve alanla sınırlı",
           "card": "Ayarlar",
           "maxMinutes": "İzleyici başına en uzun zaman kaydırma",
           "maxMinutesHelp": "Bir izleyici en fazla bu kadar geri sarabilir; kanala girdiği andan öncesine asla gidemez. Değişiklik hemen, çalışan ara belleklerde de geçerli olur.",
@@ -4445,7 +4445,8 @@
             "ok": "Başarılı:",
             "failed": "Başarısız:",
             "warning": "Başarılı, not var:",
-            "skipped": "Denetlenmedi:"
+            "skipped": "Denetlenmedi:",
+            "doubt": "Kanıtlanamıyor:"
           },
           "check": {
             "writable": "Klasör var ve yazılabilir",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "Sürücü yanıt vermiyor. Bağlantıyı, ardından klasörü yeniden denetleyin.",
           "notRespondingNote": "yanıt vermiyor",
-          "needsConfirmation": "Tüm denetimler geçildi. Klasör için onayınız gerekiyor.",
+          "needsConfirmation": "Her şey kanıtlanamıyor. Klasör için onayınız gerekiyor.",
           "renewal": {
             "titleDrive": "Doğru sürücü bağlı mı?",
             "titleMarker": "Klasör başka bir depolama konumuna ait",
@@ -4538,7 +4539,9 @@
             "required": "Önce doğru sürücünün bağlı olduğunu onaylayın.",
             "changed": "Klasör denetimden bu yana değişti; örneğin bir sürücü bağlandı. Klasörü yeniden denetleyin.",
             "markerWarnTitle": "Klasörü başka bir sunucu hâlâ kullanıyor mu?",
-            "markerWarn": "Öyleyse başka bir klasör seçin. Yalnızca artık kimse ona ihtiyaç duymuyorsa onaylayın."
+            "markerWarn": "Öyleyse başka bir klasör seçin. Yalnızca artık kimse ona ihtiyaç duymuyorsa onaylayın.",
+            "rowDrive": "Doğru sürücü olup olmadığı kanıtlanamıyor.",
+            "rowMarker": "Klasörde başka bir depolama konumunun işaret dosyası var."
           }
         }
       }
@@ -11056,9 +11059,9 @@
       "positionLive": "{{time}}, canlı",
       "positionPaused": "{{time}}, duraklatıldı, canlının {{offset}} gerisinde",
       "shiftedPill": "−{{offset}} · Canlıya dön",
-      "shiftedLabel": "Canlının {{offset}} gerisinde, canlıya dön",
+      "shiftedLabel": "{{pill}}, canlının {{offset}} gerisinde",
       "pausedPill": "Duraklatıldı · −{{offset}}",
-      "pausedLabel": "Duraklatıldı, canlının {{offset}} gerisinde, canlıya dön",
+      "pausedLabel": "{{pill}}, canlının {{offset}} gerisinde, canlıya dön",
       "sinceMax": "{{time}} itibarıyla (en fazla {{duration}})",
       "liveEdge": "Canlı {{time}}",
       "programmeFrom": "{{time}} başlangıçlı {{title}}",

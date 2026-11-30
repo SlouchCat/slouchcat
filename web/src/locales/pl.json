@@ -4699,10 +4699,10 @@
           "full": "Pełny bufor",
           "fullValue": "około {{size}}",
           "fullNote": "{{duration}} przy 8 Mbit/s",
-          "fits": "Miejsce na",
+          "fits": "Pomieści łącznie",
           "fitsValue_one": "{{number}} pełny bufor",
           "fitsValue_other": "{{number}} pełnego bufora",
-          "fitsNote": "w granicach limitu i wolnego miejsca",
+          "fitsNote": "z działającymi buforami, w granicach limitu i miejsca",
           "card": "Ustawienia",
           "maxMinutes": "Maksymalny czas przesunięcia na widza",
           "maxMinutesHelp": "Widz może przewinąć wstecz najwyżej o tyle, nigdy przed chwilę włączenia kanału. Zmiana działa od razu, także dla działających buforów.",
@@ -4835,7 +4835,8 @@
             "ok": "Zaliczone:",
             "failed": "Niezaliczone:",
             "warning": "Zaliczone z uwagą:",
-            "skipped": "Niesprawdzone:"
+            "skipped": "Niesprawdzone:",
+            "doubt": "Nie da się udowodnić:"
           },
           "check": {
             "writable": "Folder istnieje i jest zapisywalny",
@@ -4908,7 +4909,7 @@
           },
           "notResponding": "Nośnik nie odpowiada. Sprawdź połączenie, a potem ponownie folder.",
           "notRespondingNote": "nie odpowiada",
-          "needsConfirmation": "Wszystkie kontrole zaliczone. Folder wymaga potwierdzenia.",
+          "needsConfirmation": "Nie wszystko da się udowodnić. Folder wymaga potwierdzenia.",
           "renewal": {
             "titleDrive": "Czy zamontowano właściwy dysk?",
             "titleMarker": "Folder należy do innego miejsca przechowywania",
@@ -4928,7 +4929,9 @@
             "required": "Najpierw potwierdź, że zamontowano właściwy dysk.",
             "changed": "Folder zmienił się od kontroli, na przykład dlatego, że zamontowano dysk. Sprawdź go ponownie.",
             "markerWarnTitle": "Czy inny serwer nadal używa tego folderu?",
-            "markerWarn": "W takim razie wybierz inny folder. Potwierdź tylko wtedy, gdy nikt go już nie potrzebuje."
+            "markerWarn": "W takim razie wybierz inny folder. Potwierdź tylko wtedy, gdy nikt go już nie potrzebuje.",
+            "rowDrive": "Nie da się udowodnić, że to właściwy dysk.",
+            "rowMarker": "W folderze jest plik znacznika innego miejsca przechowywania."
           },
           "failed_few": "{{number}} kontrole niezaliczone.",
           "failed_many": "{{number}} kontroli niezaliczonych."
@@ -11916,9 +11919,9 @@
       "positionLive": "{{time}}, na żywo",
       "positionPaused": "{{time}}, wstrzymano, {{offset}} za transmisją",
       "shiftedPill": "−{{offset}} · Wróć do transmisji",
-      "shiftedLabel": "{{offset}} za transmisją, wróć do transmisji",
+      "shiftedLabel": "{{pill}}, {{offset}} za transmisją",
       "pausedPill": "Wstrzymano · −{{offset}}",
-      "pausedLabel": "Wstrzymano, {{offset}} za transmisją, wróć do transmisji",
+      "pausedLabel": "{{pill}}, {{offset}} za transmisją, wróć do transmisji",
       "sinceMax": "od {{time}} (najwyżej {{duration}})",
       "liveEdge": "Na żywo {{time}}",
       "programmeFrom": "od {{time}} {{title}}",

@@ -4507,11 +4507,11 @@
           "full": "Un tampon plein",
           "fullValue": "environ {{size}}",
           "fullNote": "{{duration}} à 8 Mbit/s",
-          "fits": "Place pour",
+          "fits": "Capacité totale de",
           "fitsValue_one": "{{number}} tampon plein",
           "fitsValue_many": "{{number}} de tampons pleins",
           "fitsValue_other": "{{number}} tampons pleins",
-          "fitsNote": "dans la limite du plafond et de l’espace libre",
+          "fitsNote": "tampons actifs compris, dans la limite du plafond et de l’espace",
           "card": "Réglages",
           "maxMinutes": "Durée maximale par spectateur",
           "maxMinutesHelp": "C’est la durée maximale du retour en arrière pour un spectateur, jamais avant le moment où il a allumé. Une modification agit tout de suite, y compris sur les tampons actifs.",
@@ -4641,7 +4641,8 @@
             "ok": "Réussi :",
             "failed": "Échec :",
             "warning": "Réussi avec une remarque :",
-            "skipped": "Non vérifié :"
+            "skipped": "Non vérifié :",
+            "doubt": "Impossible à prouver :"
           },
           "check": {
             "writable": "Dossier présent et accessible en écriture",
@@ -4714,7 +4715,7 @@
           },
           "notResponding": "Le volume ne répond pas. Vérifiez la connexion, puis vérifiez à nouveau le dossier.",
           "notRespondingNote": "ne répond pas",
-          "needsConfirmation": "Toutes les vérifications sont réussies. Le dossier nécessite votre confirmation.",
+          "needsConfirmation": "Tout ne peut pas être prouvé. Le dossier nécessite votre confirmation.",
           "renewal": {
             "titleDrive": "Le bon disque est-il monté ?",
             "titleMarker": "Le dossier appartient à un autre emplacement de stockage",
@@ -4734,7 +4735,9 @@
             "confirmLabel": "Confirmation",
             "confirm": "C’est le bon dossier sur le bon disque. Slouchcat peut le configurer pour Timeshift.",
             "required": "Confirmez d’abord que le bon disque est monté.",
-            "changed": "Le dossier a changé depuis la vérification, par exemple parce qu’un disque a été monté. Vérifiez-le à nouveau."
+            "changed": "Le dossier a changé depuis la vérification, par exemple parce qu’un disque a été monté. Vérifiez-le à nouveau.",
+            "rowDrive": "Impossible de prouver qu’il s’agit du bon disque.",
+            "rowMarker": "Le dossier contient le fichier-marqueur d’un autre emplacement de stockage."
           }
         }
       }
@@ -11486,9 +11489,9 @@
       "positionLive": "{{time}}, en direct",
       "positionPaused": "{{time}}, en pause, {{offset}} de retard sur le direct",
       "shiftedPill": "−{{offset}} · Retour au direct",
-      "shiftedLabel": "{{offset}} de retard sur le direct, retour au direct",
+      "shiftedLabel": "{{pill}}, {{offset}} de retard sur le direct",
       "pausedPill": "En pause · −{{offset}}",
-      "pausedLabel": "En pause, {{offset}} de retard sur le direct, retour au direct",
+      "pausedLabel": "{{pill}}, {{offset}} de retard sur le direct, retour au direct",
       "sinceMax": "dès {{time}} (au plus {{duration}})",
       "liveEdge": "Direct {{time}}",
       "programmeFrom": "dès {{time}} {{title}}",

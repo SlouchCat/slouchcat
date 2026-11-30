@@ -4315,10 +4315,10 @@
           "full": "Täysi puskuri",
           "fullValue": "noin {{size}}",
           "fullNote": "{{duration}} nopeudella 8 Mbit/s",
-          "fits": "Tilaa",
+          "fits": "Riittää yhteensä",
           "fitsValue_one": "{{number}} täydelle puskurille",
           "fitsValue_other": "{{number}} täydelle puskurille",
-          "fitsNote": "ylärajan ja vapaan tilan puitteissa",
+          "fitsNote": "käynnissä olevat puskurit mukaan lukien, yläraja ja tila rajoittavat",
           "card": "Asetukset",
           "maxMinutes": "Pisin aikasiirto katsojaa kohti",
           "maxMinutesHelp": "Näin pitkälle katsoja voi enintään kelata taaksepäin, ei koskaan virittäytymishetkeä kauemmas. Muutos vaikuttaa heti, myös käynnissä oleviin puskureihin.",
@@ -4445,7 +4445,8 @@
             "ok": "Läpäisty:",
             "failed": "Epäonnistui:",
             "warning": "Läpäisty huomautuksella:",
-            "skipped": "Ei tarkistettu:"
+            "skipped": "Ei tarkistettu:",
+            "doubt": "Ei todistettavissa:"
           },
           "check": {
             "writable": "Kansio on olemassa ja siihen voi kirjoittaa",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "Levy ei vastaa. Tarkista yhteys ja sitten kansio uudelleen.",
           "notRespondingNote": "ei vastaa",
-          "needsConfirmation": "Kaikki tarkistukset läpäisty. Kansio vaatii vahvistuksen.",
+          "needsConfirmation": "Kaikkea ei voida todistaa. Kansio vaatii vahvistuksen.",
           "renewal": {
             "titleDrive": "Onko oikea asema liitetty?",
             "titleMarker": "Kansio kuuluu toiseen tallennuspaikkaan",
@@ -4538,7 +4539,9 @@
             "confirmLabel": "Vahvistus",
             "confirm": "Tämä on oikea kansio oikealla asemalla. Slouchcat saa määrittää sen aikasiirtoa varten.",
             "required": "Vahvista ensin, että oikea asema on liitetty.",
-            "changed": "Kansio on muuttunut tarkistuksen jälkeen, esimerkiksi koska asema on liitetty. Tarkista se uudelleen."
+            "changed": "Kansio on muuttunut tarkistuksen jälkeen, esimerkiksi koska asema on liitetty. Tarkista se uudelleen.",
+            "rowDrive": "Sitä, onko asema oikea, ei voida todistaa.",
+            "rowMarker": "Kansiossa on toisen tallennuspaikan merkkitiedosto."
           }
         }
       }
@@ -11056,9 +11059,9 @@
       "positionLive": "{{time}}, live",
       "positionPaused": "{{time}}, tauolla, {{offset}} livestä jäljessä",
       "shiftedPill": "−{{offset}} · Takaisin liveen",
-      "shiftedLabel": "{{offset}} livestä jäljessä, takaisin liveen",
+      "shiftedLabel": "{{pill}}, {{offset}} livestä jäljessä",
       "pausedPill": "Tauolla · −{{offset}}",
-      "pausedLabel": "Tauolla, {{offset}} livestä jäljessä, takaisin liveen",
+      "pausedLabel": "{{pill}}, {{offset}} livestä jäljessä, takaisin liveen",
       "sinceMax": "alkaen {{time}} (enintään {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "{{time}} alkaen {{title}}",

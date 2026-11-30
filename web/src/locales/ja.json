@@ -4123,9 +4123,9 @@
           "full": "満杯のバッファー",
           "fullValue": "約{{size}}",
           "fullNote": "8 Mbit/sで{{duration}}",
-          "fits": "収容可能数",
+          "fits": "合計収容可能数",
           "fitsValue_other": "満杯のバッファー{{number}}件分",
-          "fitsNote": "上限と空き容量の範囲内",
+          "fitsNote": "稼働中のバッファーを含む、上限と空き容量の範囲内",
           "card": "設定",
           "maxMinutes": "視聴者ごとの最長タイムシフト時間",
           "maxMinutesHelp": "視聴者が巻き戻せる最大の長さです。ただし、選局した時点より前に戻ることはできません。変更はすぐに反映され、稼働中のバッファーにも適用されます。",
@@ -4249,7 +4249,8 @@
             "ok": "合格：",
             "failed": "不合格：",
             "warning": "注意事項つきで合格：",
-            "skipped": "未チェック："
+            "skipped": "未チェック：",
+            "doubt": "証明できません："
           },
           "check": {
             "writable": "フォルダーがあり、書き込み可能",
@@ -4322,7 +4323,7 @@
           },
           "notResponding": "ドライブが応答しません。接続を確認してから、もう一度フォルダーを確認してください。",
           "notRespondingNote": "応答なし",
-          "needsConfirmation": "すべてのチェックに合格しました。このフォルダーには確認が必要です。",
+          "needsConfirmation": "すべてを証明できるわけではありません。このフォルダーには確認が必要です。",
           "renewal": {
             "titleDrive": "正しいドライブがマウントされていますか？",
             "titleMarker": "このフォルダーは別の保存場所のものです",
@@ -4342,7 +4343,9 @@
             "confirmLabel": "確認",
             "confirm": "これは正しいドライブ上の正しいフォルダーです。Slouchcatがタイムシフト用に設定することを許可します。",
             "required": "まず、正しいドライブがマウントされていることを確認してください。",
-            "changed": "チェック後にフォルダーが変わりました。たとえばドライブがマウントされた場合です。もう一度確認してください。"
+            "changed": "チェック後にフォルダーが変わりました。たとえばドライブがマウントされた場合です。もう一度確認してください。",
+            "rowDrive": "正しいドライブかどうかは証明できません。",
+            "rowMarker": "フォルダーに別の保存場所のマーカーファイルがあります。"
           }
         }
       }
@@ -10626,9 +10629,9 @@
       "positionLive": "{{time}}、ライブ",
       "positionPaused": "{{time}}、一時停止中、ライブより{{offset}}遅れ",
       "shiftedPill": "−{{offset}} · ライブに戻る",
-      "shiftedLabel": "ライブより{{offset}}遅れ、ライブに戻る",
+      "shiftedLabel": "{{pill}}、ライブより{{offset}}遅れ",
       "pausedPill": "一時停止中 · −{{offset}}",
-      "pausedLabel": "一時停止中、ライブより{{offset}}遅れ、ライブに戻る",
+      "pausedLabel": "{{pill}}、ライブより{{offset}}遅れ、ライブに戻る",
       "sinceMax": "{{time}}から（最長{{duration}}）",
       "liveEdge": "ライブ {{time}}",
       "programmeFrom": "{{time}}から {{title}}",

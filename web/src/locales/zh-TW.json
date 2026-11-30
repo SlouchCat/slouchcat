@@ -4123,9 +4123,9 @@
           "full": "一個裝滿的緩衝區",
           "fullValue": "約 {{size}}",
           "fullNote": "以 8 Mbit/s 計為 {{duration}}",
-          "fits": "可容納",
+          "fits": "總共可容納",
           "fitsValue_other": "{{number}} 個裝滿的緩衝區",
-          "fitsNote": "在上限和可用空間之內",
+          "fitsNote": "包括執行中的緩衝區，受上限和空間限制",
           "card": "設定",
           "maxMinutes": "每位觀眾的最長時移時間",
           "maxMinutesHelp": "觀眾最多能倒轉這麼久，但絕不會早於其開始收看的時刻。變更會立即生效，對執行中的緩衝區也一樣。",
@@ -4249,7 +4249,8 @@
             "ok": "已通過：",
             "failed": "未通過：",
             "warning": "通過但有提示：",
-            "skipped": "未檢查："
+            "skipped": "未檢查：",
+            "doubt": "無法證明："
           },
           "check": {
             "writable": "資料夾存在且可寫入",
@@ -4322,7 +4323,7 @@
           },
           "notResponding": "磁碟機沒有回應。請檢查連線，然後重新檢查該資料夾。",
           "notRespondingNote": "沒有回應",
-          "needsConfirmation": "所有檢查均已通過。該資料夾需要你確認。",
+          "needsConfirmation": "並非所有內容都能證明。該資料夾需要你確認。",
           "renewal": {
             "titleDrive": "掛載的磁碟機正確嗎？",
             "titleMarker": "該資料夾屬於另一個儲存位置",
@@ -4342,7 +4343,9 @@
             "required": "請先確認掛載的磁碟機正確。",
             "changed": "自檢查以來該資料夾已有變更，例如掛載了某個磁碟機。請重新檢查。",
             "markerWarnTitle": "是否還有其他伺服器在使用該資料夾？",
-            "markerWarn": "那就請選擇其他資料夾。只有確定已無人需要它時才確認。"
+            "markerWarn": "那就請選擇其他資料夾。只有確定已無人需要它時才確認。",
+            "rowDrive": "無法證明這是正確的磁碟機。",
+            "rowMarker": "該資料夾中有另一個儲存位置的標記檔案。"
           }
         }
       }
@@ -10626,9 +10629,9 @@
       "positionLive": "{{time}}，直播",
       "positionPaused": "{{time}}，已暫停，落後直播 {{offset}}",
       "shiftedPill": "−{{offset}} · 回到直播",
-      "shiftedLabel": "落後直播 {{offset}}，回到直播",
+      "shiftedLabel": "{{pill}}，落後直播 {{offset}}",
       "pausedPill": "已暫停 · −{{offset}}",
-      "pausedLabel": "已暫停，落後直播 {{offset}}，回到直播",
+      "pausedLabel": "{{pill}}，落後直播 {{offset}}，回到直播",
       "sinceMax": "自 {{time}} 起（最長 {{duration}}）",
       "liveEdge": "直播 {{time}}",
       "programmeFrom": "{{time}} 起 {{title}}",

@@ -4315,10 +4315,10 @@
           "full": "En full buffer",
           "fullValue": "omtrent {{size}}",
           "fullNote": "{{duration}} ved 8 Mbit/s",
-          "fits": "Plass til",
+          "fits": "Rommer totalt",
           "fitsValue_one": "{{number}} full buffer",
           "fitsValue_other": "{{number}} fulle buffere",
-          "fitsNote": "innenfor taket og den ledige plassen",
+          "fitsNote": "kjørende buffere medregnet, begrenset av taket og plassen",
           "card": "Innstillinger",
           "maxMinutes": "Lengste timeshift per seer",
           "maxMinutesHelp": "Så langt kan en seer høyst spole tilbake, aldri lenger enn til da seeren slo på kanalen. En endring gjelder med en gang, også for kjørende buffere.",
@@ -4445,7 +4445,8 @@
             "ok": "Bestått:",
             "failed": "Ikke bestått:",
             "warning": "Bestått med en merknad:",
-            "skipped": "Ikke sjekket:"
+            "skipped": "Ikke sjekket:",
+            "doubt": "Kan ikke bevises:"
           },
           "check": {
             "writable": "Mappen finnes og er skrivbar",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "Disken svarer ikke. Sjekk tilkoblingen, og sjekk så mappen på nytt.",
           "notRespondingNote": "svarer ikke",
-          "needsConfirmation": "Alle kontrollene er bestått. Mappen trenger bekreftelsen din.",
+          "needsConfirmation": "Ikke alt kan bevises. Mappen trenger bekreftelsen din.",
           "renewal": {
             "titleDrive": "Er riktig stasjon montert?",
             "titleMarker": "Mappen hører til et annet lagringssted",
@@ -4538,7 +4539,9 @@
             "confirmLabel": "Bekreftelse",
             "confirm": "Dette er riktig mappe på riktig stasjon. Slouchcat kan sette den opp for Timeshift.",
             "required": "Bekreft først at riktig stasjon er montert.",
-            "changed": "Mappen har endret seg siden kontrollen, for eksempel fordi en stasjon er blitt montert. Sjekk den på nytt."
+            "changed": "Mappen har endret seg siden kontrollen, for eksempel fordi en stasjon er blitt montert. Sjekk den på nytt.",
+            "rowDrive": "Det kan ikke bevises at det er riktig stasjon.",
+            "rowMarker": "Mappen inneholder markørfilen til et annet lagringssted."
           }
         }
       }
@@ -11056,9 +11059,9 @@
       "positionLive": "{{time}}, direkte",
       "positionPaused": "{{time}}, på pause, {{offset}} bak direkte",
       "shiftedPill": "−{{offset}} · Tilbake til direkte",
-      "shiftedLabel": "{{offset}} bak direkte, tilbake til direkte",
+      "shiftedLabel": "{{pill}}, {{offset}} bak direkte",
       "pausedPill": "På pause · −{{offset}}",
-      "pausedLabel": "På pause, {{offset}} bak direkte, tilbake til direkte",
+      "pausedLabel": "{{pill}}, {{offset}} bak direkte, tilbake til direkte",
       "sinceMax": "fra {{time}} (høyst {{duration}})",
       "liveEdge": "Direkte {{time}}",
       "programmeFrom": "fra {{time}} {{title}}",

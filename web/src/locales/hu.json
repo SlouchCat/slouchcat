@@ -4315,10 +4315,10 @@
           "full": "Egy teli puffer",
           "fullValue": "kb. {{size}}",
           "fullNote": "{{duration}} 8 Mbit/s mellett",
-          "fits": "Ennyi fér el",
+          "fits": "Összesen elfér",
           "fitsValue_one": "{{number}} teli puffer",
           "fitsValue_other": "{{number}} teli puffer",
-          "fitsNote": "a korláton és a szabad helyen belül",
+          "fitsNote": "a futó pufferekkel együtt, a korlát és a hely határán belül",
           "card": "Beállítások",
           "maxMinutes": "Legnagyobb időeltolás nézőnként",
           "maxMinutesHelp": "Egy néző legfeljebb ennyit tekerhet vissza, de soha nem a behangolása elé. A módosítás azonnal érvényes, a futó pufferekre is.",
@@ -4445,7 +4445,8 @@
             "ok": "Sikeres:",
             "failed": "Sikertelen:",
             "warning": "Sikeres, megjegyzéssel:",
-            "skipped": "Nincs ellenőrizve:"
+            "skipped": "Nincs ellenőrizve:",
+            "doubt": "Nem bizonyítható:"
           },
           "check": {
             "writable": "A mappa létezik és írható",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "Az adathordozó nem válaszol. Ellenőrizze a kapcsolatot, majd ellenőrizze újra a mappát.",
           "notRespondingNote": "nem válaszol",
-          "needsConfirmation": "Minden ellenőrzés sikeres. A mappához megerősítés szükséges.",
+          "needsConfirmation": "Nem minden bizonyítható. A mappához megerősítés szükséges.",
           "renewal": {
             "titleDrive": "A megfelelő meghajtó van csatlakoztatva?",
             "titleMarker": "A mappa egy másik tárolási helyhez tartozik",
@@ -4538,7 +4539,9 @@
             "confirmLabel": "Megerősítés",
             "confirm": "Ez a megfelelő mappa a megfelelő meghajtón. A Slouchcat beállíthatja az időeltoláshoz.",
             "required": "Először erősítse meg, hogy a megfelelő meghajtó van csatlakoztatva.",
-            "changed": "A mappa az ellenőrzés óta megváltozott, például mert csatlakoztattak egy meghajtót. Ellenőrizze újra."
+            "changed": "A mappa az ellenőrzés óta megváltozott, például mert csatlakoztattak egy meghajtót. Ellenőrizze újra.",
+            "rowDrive": "Nem bizonyítható, hogy a megfelelő meghajtóról van szó.",
+            "rowMarker": "A mappában egy másik tárolási hely jelölőfájlja van."
           }
         }
       }
@@ -11056,9 +11059,9 @@
       "positionLive": "{{time}}, élő",
       "positionPaused": "{{time}}, szüneteltetve, {{offset}} az élőadás mögött",
       "shiftedPill": "−{{offset}} · Vissza az élőhöz",
-      "shiftedLabel": "{{offset}} az élőadás mögött, vissza az élőhöz",
+      "shiftedLabel": "{{pill}}, {{offset}} az élőadás mögött",
       "pausedPill": "Szüneteltetve · −{{offset}}",
-      "pausedLabel": "Szüneteltetve, {{offset}} az élőadás mögött, vissza az élőhöz",
+      "pausedLabel": "{{pill}}, {{offset}} az élőadás mögött, vissza az élőhöz",
       "sinceMax": "innen: {{time}} (legfeljebb {{duration}})",
       "liveEdge": "Élő {{time}}",
       "programmeFrom": "Kezdete: {{time}} {{title}}",
