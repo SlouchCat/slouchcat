@@ -103,9 +103,12 @@ data class TrimStats(val kept: Int, val dropped: Int, val components: Int)
  * `x-clients` yet and the visibilities decide; from contract 1.42.0 on every `account` and
  * `scoped` operation carries the list, `public` ones never do, and the administration has neither.
  *
- * Besides it rewrites two forms the Kotlin generator cannot handle: `oneOf: [X, {type: "null"}]`
- * becomes X with `nullable: true`, and `additionalProperties: true` next to `properties` goes (the
- * client ignores unknown fields anyway).
+ * Besides it rewrites three forms the Kotlin generator cannot handle: `oneOf: [X, {type: "null"}]`
+ * becomes X with `nullable: true`, `additionalProperties: true` next to `properties` goes (the
+ * client ignores unknown fields anyway), and the inline enumeration of a parameter named like a
+ * Kotlin keyword (`when` of `searchLiveProgrammes`, contract 1.49.0) becomes a schema of its own,
+ * `<OperationId><Name>` (the generator names an inline one after the escaped keyword and writes the
+ * backticks as HTML entities, which does not compile). The name on the wire stays.
  */
 object OpenApiTrimmer {
     private val methods = setOf("get", "put", "post", "delete", "patch", "head", "options", "trace")
@@ -113,7 +116,7 @@ object OpenApiTrimmer {
     @Suppress("UNCHECKED_CAST")
     fun trim(root: MutableMap<String, Any?>, client: String, visibilities: Set<String>): TrimStats {
         val paths = root["paths"] as MutableMap<String, Any?>
-        val components = root["components"] as MutableMap<String, Any?>? ?: mutableMapOf()
+        val components = root.getOrPut("components") { mutableMapOf<String, Any?>() } as MutableMap<String, Any?>
         var kept = 0
         var dropped = 0
         val pathIter = paths.entries.iterator()
@@ -163,6 +166,7 @@ object OpenApiTrimmer {
         }
         components.entries.removeIf { (it.value as Map<*, *>).isEmpty() }
 
+        hoistKeywordEnums(paths, components)
         normalize(root)
         val info = root["info"] as MutableMap<String, Any?>
         info["description"] = "Cut for client '$client': $kept operations kept, $dropped dropped."
@@ -173,6 +177,35 @@ object OpenApiTrimmer {
     fun keeps(op: Map<String, Any?>, client: String, visibilities: Set<String>): Boolean {
         val clients = op["x-clients"] as List<String>?
         return if (clients != null) client in clients else op["x-visibility"] in visibilities
+    }
+
+    /** The hard keywords of Kotlin, which the generator escapes with backticks. */
+    private val kotlinKeywords = setOf(
+        "as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface",
+        "is", "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias",
+        "typeof", "val", "var", "when", "while",
+    )
+
+    @Suppress("UNCHECKED_CAST")
+    private fun hoistKeywordEnums(paths: Map<String, Any?>, components: MutableMap<String, Any?>) {
+        for (item in paths.values) {
+            val ops = item as Map<String, Any?>
+            for ((method, op) in ops) {
+                if (method !in methods) continue
+                val operation = op as Map<String, Any?>
+                val operationId = operation["operationId"] as String? ?: continue
+                for (param in operation["parameters"] as List<Any?>? ?: emptyList()) {
+                    val p = param as? MutableMap<String, Any?> ?: continue
+                    val name = p["name"] as String? ?: continue
+                    val schema = p["schema"] as Map<String, Any?>? ?: continue
+                    if (name !in kotlinKeywords || !schema.containsKey("enum")) continue
+                    val hoisted = operationId.replaceFirstChar { it.uppercase() } + name.replaceFirstChar { it.uppercase() }
+                    val schemas = components.getOrPut("schemas") { mutableMapOf<String, Any?>() } as MutableMap<String, Any?>
+                    schemas[hoisted] = schema
+                    p["schema"] = mutableMapOf<String, Any?>("\$ref" to "#/components/schemas/$hoisted")
+                }
+            }
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
