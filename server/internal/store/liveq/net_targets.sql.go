@@ -26,7 +26,7 @@ const countLiveNetTargets = `-- name: CountLiveNetTargets :one
 SELECT count(*) FROM live_net_targets WHERE source_id = ?
 `
 
-func (q *Queries) CountLiveNetTargets(ctx context.Context, sourceID int64) (int64, error) {
+func (q *Queries) CountLiveNetTargets(ctx context.Context, sourceID sql.NullInt64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countLiveNetTargets, sourceID)
 	var count int64
 	err := row.Scan(&count)
@@ -39,7 +39,7 @@ DELETE FROM live_net_targets WHERE id = ?1 AND source_id = ?2
 
 type DeleteLiveNetTargetParams struct {
 	ID       int64
-	SourceID int64
+	SourceID sql.NullInt64
 }
 
 // Revoking one target (LA-03 step 2a).
@@ -56,7 +56,7 @@ DELETE FROM live_net_targets WHERE source_id = ?
 `
 
 // Replacing the whole list of a source: the service deletes and inserts again in one transaction.
-func (q *Queries) DeleteLiveNetTargets(ctx context.Context, sourceID int64) (int64, error) {
+func (q *Queries) DeleteLiveNetTargets(ctx context.Context, sourceID sql.NullInt64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteLiveNetTargets, sourceID)
 	if err != nil {
 		return 0, err
@@ -65,12 +65,12 @@ func (q *Queries) DeleteLiveNetTargets(ctx context.Context, sourceID int64) (int
 }
 
 const getLiveNetTarget = `-- name: GetLiveNetTarget :one
-SELECT id, source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE id = ?1 AND source_id = ?2
+SELECT id, source_id, epg_source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE id = ?1 AND source_id = ?2
 `
 
 type GetLiveNetTargetParams struct {
 	ID       int64
-	SourceID int64
+	SourceID sql.NullInt64
 }
 
 func (q *Queries) GetLiveNetTarget(ctx context.Context, arg GetLiveNetTargetParams) (LiveNetTarget, error) {
@@ -79,6 +79,7 @@ func (q *Queries) GetLiveNetTarget(ctx context.Context, arg GetLiveNetTargetPara
 	err := row.Scan(
 		&i.ID,
 		&i.SourceID,
+		&i.EpgSourceID,
 		&i.Proto,
 		&i.Family,
 		&i.Address,
@@ -102,7 +103,7 @@ RETURNING id
 `
 
 type InsertLiveNetTargetParams struct {
-	SourceID        int64
+	SourceID        sql.NullInt64
 	Proto           string
 	Family          int64
 	Address         string
@@ -135,7 +136,7 @@ func (q *Queries) InsertLiveNetTarget(ctx context.Context, arg InsertLiveNetTarg
 }
 
 const listAllLiveNetTargets = `-- name: ListAllLiveNetTargets :many
-SELECT id, source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets ORDER BY source_id, proto, family, address, prefix_len, port_from, id
+SELECT id, source_id, epg_source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets ORDER BY source_id, proto, family, address, prefix_len, port_from, id
 `
 
 // The targets of every source, for the guards per source and rule version.
@@ -151,6 +152,7 @@ func (q *Queries) ListAllLiveNetTargets(ctx context.Context) ([]LiveNetTarget, e
 		if err := rows.Scan(
 			&i.ID,
 			&i.SourceID,
+			&i.EpgSourceID,
 			&i.Proto,
 			&i.Family,
 			&i.Address,
@@ -177,7 +179,7 @@ func (q *Queries) ListAllLiveNetTargets(ctx context.Context) ([]LiveNetTarget, e
 
 const listLiveNetTargets = `-- name: ListLiveNetTargets :many
 
-SELECT id, source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE source_id = ? ORDER BY proto, family, address, prefix_len, port_from, id
+SELECT id, source_id, epg_source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE source_id = ? ORDER BY proto, family, address, prefix_len, port_from, id
 `
 
 // Fixed targets in the home network of a live TV source and its receiving interface (package
@@ -187,7 +189,7 @@ SELECT id, source_id, proto, family, address, prefix_len, port_from, port_to, ho
 // the schema cannot (at most 16 rows per source, no gateway, nothing that can never be confirmed)
 // and raises live_sources.rules_rev with BumpLiveSourceRules in the same transaction as every
 // change here. Times are Unix milliseconds.
-func (q *Queries) ListLiveNetTargets(ctx context.Context, sourceID int64) ([]LiveNetTarget, error) {
+func (q *Queries) ListLiveNetTargets(ctx context.Context, sourceID sql.NullInt64) ([]LiveNetTarget, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveNetTargets, sourceID)
 	if err != nil {
 		return nil, err
@@ -199,6 +201,7 @@ func (q *Queries) ListLiveNetTargets(ctx context.Context, sourceID int64) ([]Liv
 		if err := rows.Scan(
 			&i.ID,
 			&i.SourceID,
+			&i.EpgSourceID,
 			&i.Proto,
 			&i.Family,
 			&i.Address,

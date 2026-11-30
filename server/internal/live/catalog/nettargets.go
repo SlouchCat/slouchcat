@@ -166,7 +166,7 @@ func (s *Service) sourceTargets(ctx context.Context, q *liveq.Queries, sourceID 
 	if sourceID == 0 {
 		return nil, nil
 	}
-	rows, err := q.ListLiveNetTargets(ctx, sourceID)
+	rows, err := q.ListLiveNetTargets(ctx, nullInt(sourceID))
 	if err != nil {
 		return nil, fmt.Errorf("list live net targets: %w", err)
 	}
@@ -746,7 +746,7 @@ func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID i
 		if slices.ContainsFunc(in.targets, func(t netTarget) bool { return t.id == c.id }) {
 			continue
 		}
-		if _, err := q.DeleteLiveNetTarget(ctx, liveq.DeleteLiveNetTargetParams{ID: c.id, SourceID: sourceID}); err != nil {
+		if _, err := q.DeleteLiveNetTarget(ctx, liveq.DeleteLiveNetTargetParams{ID: c.id, SourceID: nullInt(sourceID)}); err != nil {
 			return nil, fmt.Errorf("delete live net target: %w", err)
 		}
 		events = append(events, netTargetEvent{kind: eventNetRevoked, t: c})
@@ -759,7 +759,7 @@ func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID i
 		if t.prefix.Addr().Is4() {
 			family = 4
 		}
-		p := liveq.InsertLiveNetTargetParams{SourceID: sourceID, Proto: string(t.proto), Family: family, Address: t.prefix.Addr().String(),
+		p := liveq.InsertLiveNetTargetParams{SourceID: nullInt(sourceID), Proto: string(t.proto), Family: family, Address: t.prefix.Addr().String(),
 			PrefixLen: int64(t.prefix.Bits()), PortFrom: int64(t.ports.First), PortTo: int64(t.ports.Last),
 			Hostname: nullString(t.hostname), ConfirmedBy: nullInt(in.adminID), ConfirmedAt: now}
 		if t.wide {
