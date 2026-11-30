@@ -235,11 +235,14 @@ export function ImportView({
           })}
           actions={freeTargets}
         >
-          {localNotAllowed && localNotAllowed.length > 0 ? (
-            <LocalNotAllowedRows rows={localNotAllowed} />
-          ) : (
-            t('admin.live.import.blockedLocalBody')
-          )}
+          <div className={styles.stack}>
+            <span>{t('admin.live.notPermitted.body')}</span>
+            {localNotAllowed && localNotAllowed.length > 0 ? (
+              <LocalNotAllowedRows rows={localNotAllowed} />
+            ) : (
+              <span>{t('admin.live.import.blockedLocalBody')}</span>
+            )}
+          </div>
         </Notice>
       )}
       {(run.counts.groupsSkipped ?? 0) > 0 && (

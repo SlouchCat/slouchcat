@@ -7,13 +7,14 @@ import {
   isMulticast,
   listFromInternet,
   localScheme,
+  mostlyNotPermitted,
   netTargetProblem,
   protocolOfScheme,
   revokedTargets,
   writeOfTargets,
   type NetTargetDraft,
 } from './netTargets';
-import type { LiveNetTarget } from './types';
+import type { LiveNetTarget, LiveSource } from './types';
 
 const nas: LiveNetTarget = {
   id: 7,
@@ -42,6 +43,45 @@ const group: NetTargetDraft = {
   protocol: 'udp',
   confirmToken: 'token-1',
 };
+
+describe('mostlyNotPermitted (the rule of source_not_permitted, contract 1.50.0)', () => {
+  const source = (counts: Partial<LiveSource['counts']>, enabled = true): LiveSource => ({
+    id: 1,
+    kind: 'm3u_url',
+    name: 'Testquelle',
+    enabled,
+    importState: 'ok',
+    accessState: 'ok',
+    hasCredentials: false,
+    headerNames: [],
+    origins: [],
+    newChannelsEnabled: true,
+    takeGroups: true,
+    takeNumbers: true,
+    counts: {
+      channels: 10,
+      active: 10,
+      missing: 0,
+      groups: 0,
+      orphans: 0,
+      orphanFavorites: 0,
+      ...counts,
+    },
+  });
+
+  it('counts from half of the channels that are not missing', () => {
+    expect(mostlyNotPermitted(source({ notPermitted: 10 }))).toBe(true);
+    expect(mostlyNotPermitted(source({ notPermitted: 5 }))).toBe(true);
+    expect(mostlyNotPermitted(source({ notPermitted: 4 }))).toBe(false);
+    expect(mostlyNotPermitted(source({ notPermitted: 4, missing: 2 }))).toBe(true);
+  });
+
+  it('is quiet without a blocked channel, for a source that is off and an older server', () => {
+    expect(mostlyNotPermitted(source({ notPermitted: 0, channels: 0, active: 0 }))).toBe(false);
+    expect(mostlyNotPermitted(source({ notPermitted: 10 }, false))).toBe(false);
+    expect(mostlyNotPermitted(source({}))).toBe(false);
+  });
+});
 
 describe('writeOfTargets (LA-03 step 2a)', () => {
   it('sends nothing while the stored targets stay', () => {

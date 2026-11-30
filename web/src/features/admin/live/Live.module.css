@@ -313,8 +313,9 @@
   max-inline-size: calc(100cqi - 2 * var(--sc-space-4) - 2px);
 }
 
+/* The target of a jump link stands below the fixed header, so its focus is not covered. */
 .anchor {
-  scroll-margin-block-start: var(--sc-space-6);
+  scroll-margin-block-start: calc(var(--sc-size-header-height) + var(--sc-space-6));
 }
 
 .resolution {

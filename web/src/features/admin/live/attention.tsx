@@ -4,6 +4,7 @@ import { TextLink } from '@/ui';
 import type { Hint } from '../server/parts';
 import { epgMappingHref, epgSourceHref } from './epgFormat';
 import { attentionText, attentionTone, clockText } from './format';
+import { targetsHref } from './netTargets';
 import type { LiveAttention } from './types';
 
 /** Where an entry of «Braucht Aufmerksamkeit» leads (15 section 3.1). */
@@ -21,6 +22,8 @@ function attentionHref(entry: LiveAttention): string {
   )
     return `${paths.adminLiveDiagnostics}?channel=${entry.channelId}`;
   if (entry.sourceId !== undefined) {
+    // Targets that are not confirmed (stage 3): straight to «Ziele im Heimnetz» of the source.
+    if (entry.kind === 'source_not_permitted') return targetsHref(entry.sourceId);
     // A failed or held back import opens the source's last runs (LA-02), the way to LA-04.
     return entry.kind === 'source_import_failed' || entry.kind === 'source_held'
       ? `${paths.adminLiveSources}?open=${entry.sourceId}`
@@ -41,6 +44,7 @@ const LINK_KEY = {
   channels_without_epg: 'admin.live.attention.link.mapping',
   reminders_paused: 'admin.live.attention.link.jobs',
   channel_deferred: 'admin.live.attention.link.streams',
+  source_not_permitted: 'admin.live.netTargets.open',
 } as const;
 
 /**

@@ -44,6 +44,7 @@ function OverviewContent() {
 
   const value = (count: number | undefined) => (count === undefined ? '–' : number.format(count));
   const counts = data?.counts;
+  const notPermitted = counts?.channelsNotPermitted ?? 0;
   const status = (
     <StatusStrip
       label={t('admin.live.overview.strip.label')}
@@ -58,10 +59,20 @@ function OverviewContent() {
               })
             : '–',
           note: counts
-            ? t('admin.live.overview.strip.channelsNote', {
-                total: number.format(counts.channels),
-                disturbed: number.format(counts.disturbed),
-              })
+            ? [
+                t('admin.live.overview.strip.channelsNote', {
+                  total: number.format(counts.channels),
+                  disturbed: number.format(counts.disturbed),
+                }),
+                ...(notPermitted > 0
+                  ? [
+                      t('admin.live.notPermitted.badge', {
+                        count: notPermitted,
+                        number: number.format(notPermitted),
+                      }),
+                    ]
+                  : []),
+              ].join(t('format.separator'))
             : undefined,
           href: paths.adminLiveChannels,
         },
@@ -168,16 +179,33 @@ function stateTile(
   if (!data) return { ...base, value: '–' };
   if (!data.setup.hasSource)
     return { ...base, value: t('admin.live.overview.state.noSource'), tone: 'warning' as const };
-  if (data.counts.disturbed > 0)
+  // Channels nobody can watch because their targets are not confirmed are no outage, but live TV
+  // is not «Bereit» either (contract 1.50.0).
+  const { disturbed, channelsNotPermitted: notPermitted = 0 } = data.counts;
+  if (disturbed > 0 || notPermitted > 0)
     return {
       ...base,
       value: t('admin.live.overview.state.limited'),
-      note: t('admin.live.overview.state.limitedNote', {
-        count: data.counts.disturbed,
-        number: number.format(data.counts.disturbed),
-      }),
+      note: [
+        ...(disturbed > 0
+          ? [
+              t('admin.live.overview.state.limitedNote', {
+                count: disturbed,
+                number: number.format(disturbed),
+              }),
+            ]
+          : []),
+        ...(notPermitted > 0
+          ? [
+              t('admin.live.overview.state.notPermittedNote', {
+                count: notPermitted,
+                number: number.format(notPermitted),
+              }),
+            ]
+          : []),
+      ].join(t('format.separator')),
       tone: 'warning' as const,
-      href: paths.adminLiveDiagnostics,
+      href: disturbed > 0 ? paths.adminLiveDiagnostics : paths.adminLiveSources,
     };
   // The missing containment limits live TV (E-28-04 (b)): the state says so, not «Bereit».
   if (data.containment.state !== 'available')

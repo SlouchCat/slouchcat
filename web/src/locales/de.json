@@ -2559,7 +2559,9 @@
           "channels_without_epg_one": "{{count}} aktiver Sender ohne Programmdaten.",
           "channels_without_epg_other": "{{count}} aktive Sender ohne Programmdaten.",
           "reminders_paused": "Erinnerungen warten: Die Jobart «Erinnerung zustellen» ist pausiert.",
-          "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist."
+          "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist.",
+          "source_not_permitted_one": "{{count, number}} Sender von «{{source}}» ist nicht freigegeben und lässt sich nicht schauen, bis du das Ziel im Heimnetz freigibst.",
+          "source_not_permitted_other": "{{count, number}} Sender von «{{source}}» sind nicht freigegeben und lassen sich nicht schauen, bis du die Ziele im Heimnetz freigibst."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2600,6 +2602,8 @@
           "limited": "Eingeschränkt",
           "limitedNote_one": "{{number}} Sender gestört",
           "limitedNote_other": "{{number}} Sender gestört",
+          "notPermittedNote_one": "{{number}} Sender nicht freigegeben",
+          "notPermittedNote_other": "{{number}} Sender nicht freigegeben",
           "noSource": "Keine Quelle"
         },
         "ingests": {
@@ -4251,6 +4255,13 @@
         "attempts_other": "{{count}} Versuche",
         "next": "nächster Versuch {{time}}",
         "comesBack": "Slouchcat startet ihn von selbst, sobald die Zulassung 60 Sekunden lang gelänge."
+      },
+      "notPermitted": {
+        "title_one": "{{number}} Sender von «{{name}}» ist nicht freigegeben.",
+        "title_other": "{{number}} Sender von «{{name}}» sind nicht freigegeben.",
+        "body": "Das ist keine Störung: Die Adressen liegen im Heimnetz, und dafür fehlt deine Freigabe. Schauen ist erst möglich, wenn du die Ziele freigibst. Bis dahin steht bei den Zuschauern «Nicht freigegeben».",
+        "badge_one": "{{number}} nicht freigegeben",
+        "badge_other": "{{number}} nicht freigegeben"
       }
     },
     "editor": {

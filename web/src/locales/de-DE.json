@@ -216,7 +216,9 @@
           "source_held": "Die neue Liste von „{{source}}“ ist zurückgehalten: Zu viel hat sich auf einmal geändert. Die bisherigen Sender bleiben.",
           "epg_import_failed": "Programmdaten „{{source}}“ konnten nicht geladen werden: {{reason}} Die bisherigen Programmdaten bleiben.",
           "epg_held": "Die neue Datei von „{{source}}“ ist zurückgehalten: Sie hat viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben.",
-          "reminders_paused": "Erinnerungen warten: Die Jobart „Erinnerung zustellen“ ist pausiert."
+          "reminders_paused": "Erinnerungen warten: Die Jobart „Erinnerung zustellen“ ist pausiert.",
+          "source_not_permitted_one": "{{count, number}} Sender von „{{source}}“ ist nicht freigegeben und lässt sich nicht schauen, bis du das Ziel im Heimnetz freigibst.",
+          "source_not_permitted_other": "{{count, number}} Sender von „{{source}}“ sind nicht freigegeben und lassen sich nicht schauen, bis du die Ziele im Heimnetz freigibst."
         }
       },
       "sources": {
@@ -443,6 +445,11 @@
         "reason": {
           "scheduledNamed": "Zeitplan „{{name}}“"
         }
+      },
+      "notPermitted": {
+        "title_one": "{{number}} Sender von „{{name}}“ ist nicht freigegeben.",
+        "title_other": "{{number}} Sender von „{{name}}“ sind nicht freigegeben.",
+        "body": "Das ist keine Störung: Die Adressen liegen im Heimnetz, und dafür fehlt deine Freigabe. Schauen ist erst möglich, wenn du die Ziele freigibst. Bis dahin steht bei den Zuschauern „Nicht freigegeben“."
       }
     },
     "editor": {

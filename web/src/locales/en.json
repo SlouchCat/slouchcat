@@ -2559,7 +2559,9 @@
           "channels_without_epg_one": "{{count}} active channel without programme data.",
           "channels_without_epg_other": "{{count}} active channels without programme data.",
           "reminders_paused": "Reminders are waiting: the job type «Deliver a reminder» is paused.",
-          "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room."
+          "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room.",
+          "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed and cannot be watched until you allow its target in the home network.",
+          "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed and cannot be watched until you allow their targets in the home network."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2600,6 +2602,8 @@
           "limited": "Limited",
           "limitedNote_one": "{{number}} channel disturbed",
           "limitedNote_other": "{{number}} channels disturbed",
+          "notPermittedNote_one": "{{number}} channel not allowed",
+          "notPermittedNote_other": "{{number}} channels not allowed",
           "noSource": "No source"
         },
         "ingests": {
@@ -4251,6 +4255,13 @@
         "attempts_other": "{{count}} attempts",
         "next": "next attempt {{time}}",
         "comesBack": "Slouchcat starts it by itself once admission would succeed for 60 seconds."
+      },
+      "notPermitted": {
+        "title_one": "{{number}} channel of “{{name}}” is not allowed.",
+        "title_other": "{{number}} channels of “{{name}}” are not allowed.",
+        "body": "This is not an outage: the addresses are in the home network, and you have not allowed them yet. Watching is only possible once you allow the targets. Until then, viewers see “Not allowed”.",
+        "badge_one": "{{number}} not allowed",
+        "badge_other": "{{number}} not allowed"
       }
     },
     "editor": {

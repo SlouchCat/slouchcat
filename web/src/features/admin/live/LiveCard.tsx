@@ -25,7 +25,7 @@ export function LiveCard({ live, overview }: { live: DashboardLive; overview?: L
           [
             t('admin.live.overview.strip.state'),
             t(
-              live.disturbed > 0
+              live.disturbed > 0 || (overview?.counts.channelsNotPermitted ?? 0) > 0
                 ? 'admin.live.overview.state.limited'
                 : 'admin.live.overview.state.ready',
             ),

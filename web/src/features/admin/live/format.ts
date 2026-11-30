@@ -115,6 +115,9 @@ const KNOWN_CODES = new Set([
 export function codeText(t: TFunction, code: string | undefined, of?: 'epg'): string {
   if (!code) return t('admin.live.code.unknown', { code: '–' });
   if (of === 'epg' && code === 'too_large') return t('admin.live.code.epgTooLarge');
+  // The start of a channel that ended because none of its targets is confirmed (LA-12): the same
+  // words as at its streams.
+  if (code === 'live_channel_not_permitted') return t('admin.live.code.local_not_allowed');
   return KNOWN_CODES.has(code)
     ? t(`admin.live.code.${code}` as 'admin.live.code.timeout')
     : t('admin.live.code.unknown', { code });
@@ -262,6 +265,8 @@ const ATTENTION_KINDS = new Set([
   'reminders_paused',
   // Reception (stage 3, contract 1.50.0): a permanent or scheduled channel deferred > 10 min.
   'channel_deferred',
+  // At least half of the channels of a source wait for «Ziele im Heimnetz» (stage 3).
+  'source_not_permitted',
 ]);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */

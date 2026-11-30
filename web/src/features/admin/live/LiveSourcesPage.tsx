@@ -20,7 +20,8 @@ import { AdminOnly } from './AdminOnly';
 import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import { PRELOAD_ID, protocolText, targetsHref } from './netTargets';
+import { mostlyNotPermitted, PRELOAD_ID, protocolText, targetsHref } from './netTargets';
+import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   liveAdminKeys,
   liveSourceImportsQuery,
@@ -138,11 +139,24 @@ function SourcesContent() {
     {
       key: 'channels',
       header: t('admin.live.sources.columns.channels'),
-      cell: (source) =>
-        t('admin.live.sources.channelsValue', {
-          active: number.format(source.counts.active),
-          total: number.format(source.counts.channels),
-        }),
+      cell: (source) => (
+        <span className={styles.nameText}>
+          {t('admin.live.sources.channelsValue', {
+            active: number.format(source.counts.active),
+            total: number.format(source.counts.channels),
+          })}
+          {(source.counts.notPermitted ?? 0) > 0 && (
+            <span className={styles.badges}>
+              <Chip tone="warning">
+                {t('admin.live.notPermitted.badge', {
+                  count: source.counts.notPermitted ?? 0,
+                  number: number.format(source.counts.notPermitted ?? 0),
+                })}
+              </Chip>
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: 'import',
@@ -254,6 +268,17 @@ function SourcesContent() {
           >
             {t('admin.live.sources.heldBody')}
           </Notice>
+        ))}
+        {list.filter(mostlyNotPermitted).map((source) => (
+          <NotPermittedNotice
+            key={`targets-${source.id}`}
+            source={source}
+            action={
+              <ButtonLink href={targetsHref(source.id)} variant="secondary" icon="home">
+                {t('admin.live.netTargets.open')}
+              </ButtonLink>
+            }
+          />
         ))}
         {single.map((source) => (
           <Notice

@@ -30,10 +30,12 @@ import {
   type TargetPrefill,
 } from './NetTargetList';
 import {
+  focusFold,
   hasNewTargets,
   hostOf,
   listFromInternet,
   localScheme,
+  mostlyNotPermitted,
   netTargetProblem,
   protocolOfScheme,
   protocolText,
@@ -42,6 +44,7 @@ import {
   TARGETS_ID,
   targetText,
 } from './netTargets';
+import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   createLiveSource,
   liveAdminKeys,
@@ -660,15 +663,20 @@ function EditSource({ source }: { source: LiveSource }) {
       queryClient.setQueryData(liveSourceQuery(source.id).queryKey, next);
       setDraft(draftOfSource(next));
       setMessage(t('admin.live.form.saved', { name: next.name }));
+      // What was saved points to targets that are not confirmed: the fold with the problem opens.
+      if (mostlyNotPermitted(next) && !mostlyNotPermitted(source)) setTargetsOpen(true);
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.sources });
     },
     // A changed number of viewers: the source anew, so the question names the new number.
     onError: () => queryClient.invalidateQueries({ queryKey: liveSourceQuery(source.id).queryKey }),
   });
   const [asking, setAsking] = useState(false);
-  // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben») and when its
-  // new targets wait for the confirmation; else it stays folded with its summary.
-  const [targetsOpen, setTargetsOpen] = useState(() => window.location.hash === `#${TARGETS_ID}`);
+  // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben»), when its new
+  // targets wait for the confirmation, and when all or most channels cannot be watched without
+  // one (a fold with a problem opens itself); else it stays folded with its summary.
+  const [targetsOpen, setTargetsOpen] = useState(
+    () => window.location.hash === `#${TARGETS_ID}` || mostlyNotPermitted(source),
+  );
   // «Vorladen» opens for its jump link (`#vorladen`, LA-13) and when the source seems to allow
   // only one connection while its switch is on (a fold with a problem opens itself).
   const [preloadOpen, setPreloadOpen] = useState(
@@ -692,10 +700,8 @@ function EditSource({ source }: { source: LiveSource }) {
     else save.mutate(body);
   };
   useEffect(() => {
-    if (window.location.hash === `#${TARGETS_ID}`)
-      document.getElementById(TARGETS_ID)?.scrollIntoView({ block: 'start' });
-    if (window.location.hash === `#${PRELOAD_ID}`)
-      document.getElementById(PRELOAD_ID)?.scrollIntoView({ block: 'start' });
+    const asked = window.location.hash.slice(1);
+    if (asked === TARGETS_ID || asked === PRELOAD_ID) focusFold(asked);
   }, []);
   const test = useMutation({
     mutationFn: () => testLiveSource({ ...writeOf(draft, source), sourceId: source.id }),
@@ -754,6 +760,22 @@ function EditSource({ source }: { source: LiveSource }) {
       <div className={styles.page}>
         <BackLink />
         <StatusRegion message={message} />
+        {mostlyNotPermitted(source) && (
+          <NotPermittedNotice
+            source={source}
+            action={
+              <AriaButton
+                icon="home"
+                onPress={() => {
+                  setTargetsOpen(true);
+                  focusFold(TARGETS_ID);
+                }}
+              >
+                {t('admin.live.netTargets.open')}
+              </AriaButton>
+            }
+          />
+        )}
         <EpgOfferNotice source={source} />
         {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
         {test.data && (

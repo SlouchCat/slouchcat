@@ -7,6 +7,7 @@ import type {
   LiveNetTargetCandidate,
   LiveNetProtocol,
   LiveNetTargetWrite,
+  LiveSource,
   LiveSourceKind,
 } from './types';
 
@@ -18,6 +19,26 @@ export const PRELOAD_ID = 'vorladen';
 
 /** «Quelle ändern» with «Ziele im Heimnetz» open («Diese Ziele freigeben», 12 4.5). */
 export const targetsHref = (sourceId: number) => `${paths.adminLiveSource(sourceId)}#${TARGETS_ID}`;
+
+/**
+ * Moves to a fold of «Quelle ändern» (`#heimnetz`, `#vorladen`): its band at the top of the view,
+ * the focus on its button, so the keyboard and a screen reader go on in the section.
+ */
+export function focusFold(id: string): void {
+  const fold = document.getElementById(id);
+  fold?.scrollIntoView({ block: 'start' });
+  fold?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
+}
+
+/**
+ * All or most channels of an enabled source wait for «Ziele im Heimnetz»: the rule of the server's
+ * attention `source_not_permitted` (at least half of the channels that are not missing). A server
+ * before contract 1.50.0 sends no count.
+ */
+export function mostlyNotPermitted({ enabled, counts }: LiveSource): boolean {
+  const blocked = counts.notPermitted ?? 0;
+  return enabled && blocked > 0 && 2 * blocked >= counts.channels - counts.missing;
+}
 
 /** The installation guide on the home network: the compose files and the consequences of «host». */
 export const NET_GUIDE =
