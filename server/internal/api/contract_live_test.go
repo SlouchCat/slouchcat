@@ -210,16 +210,16 @@ var liveAdminRegistry = map[string]adminCall{
 		body: `{}`, ownerStatus: http.StatusUnprocessableEntity},
 	"runLiveEpgAutoMapping": {contract: "POST /admin/live/epg/mappings/auto", path: "/admin/live/epg/mappings/auto", ownerStatus: http.StatusOK},
 	"searchLiveEpgChannels": {contract: "GET /admin/live/epg/channels", path: "/admin/live/epg/channels?q=fiktiv&limit=10", ownerStatus: http.StatusOK},
-	// Stage 3 (contract 1.50.0) through the fake of livereceptionfake_test.go until the catalogue
-	// and the live service serve the reception (P8): a new schedule, the default schedule cannot
-	// be deleted, an unknown schedule and a channel without a running receiver answer 404.
+	// Stage 3 (contract 1.50.0) through the catalogue and the stream management: a new schedule,
+	// an unknown schedule and a channel without a running receiver answer 404 (the default
+	// schedule's 409 is in TestLiveReceptionSchedules).
 	"listLiveSchedules": {contract: "GET /admin/live/schedules", path: "/admin/live/schedules", ownerStatus: http.StatusOK},
 	"createLiveSchedule": {contract: "POST /admin/live/schedules", path: "/admin/live/schedules",
 		body: `{"name":"Fiktiv-Morgens","windows":[{"weekdays":[1,2,3,4,5],"from":"06:00","to":"09:00"}]}`, ownerStatus: http.StatusCreated},
 	"updateLiveSchedule": {contract: "PATCH /admin/live/schedules/{scheduleId}", path: "/admin/live/schedules/9999", body: `{"name":"Neu"}`,
 		ownerStatus: http.StatusNotFound},
-	"deleteLiveSchedule": {contract: "DELETE /admin/live/schedules/{scheduleId}", path: fmt.Sprint("/admin/live/schedules/", liveFakeSchedule),
-		ownerStatus: http.StatusConflict},
+	"deleteLiveSchedule": {contract: "DELETE /admin/live/schedules/{scheduleId}", path: "/admin/live/schedules/9999",
+		ownerStatus: http.StatusNotFound},
 	"switchLiveIngestSource": {contract: "POST /admin/live/ingests/{channelId}/next-source", path: "/admin/live/ingests/9999/next-source",
 		ownerStatus: http.StatusNotFound},
 }

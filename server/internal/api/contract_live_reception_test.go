@@ -14,8 +14,9 @@ import (
 
 // Contract tests of the reception of live TV, concept 28 stage 3 (contract 1.50.0): the shape of
 // the additive fields (AK-L-286: the app fields are optional, the hold reasons only with their
-// producer, ADR 0009), the header Server-Timing, the schedule operations and the switch to the next
-// source against the fake of livereceptionfake_test.go, and the mapping of the stage 3 fields.
+// producer, ADR 0009), the header Server-Timing, the schedule operations of the catalogue and the
+// switch to the next source of the stream management on the real services of the fixture, and the
+// mapping of the stage 3 fields.
 
 // kotlinKeywords are the hard keywords of Kotlin; the Android generator needs a workaround for a
 // property or parameter with such a name (android/tools TrimOpenApi), so the contract avoids them.
@@ -76,26 +77,49 @@ func TestLiveReceptionContractShape(t *testing.T) {
 	}
 }
 
-// The schedules of LA-09 through the handlers: windows as «HH:MM» with 24:00 and over midnight,
-// 422 for a time outside the form, the default schedule cannot be deleted, a deleted one names the
-// channels that fell back.
+// The schedules of LA-09 through the handlers on the catalogue: windows as «HH:MM» with 24:00 and
+// over midnight, 422 for a time outside the form, the default schedule (the one of the default
+// strategy scheduled) cannot be deleted, a deleted one names the channels that fell back to the
+// default.
 func TestLiveReceptionSchedules(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
 	h := pf.h
 	var list []gen.LiveSchedule
+	rec := send(t, h, http.MethodGet, BasePath+"/admin/live/schedules", "p18", "", nil)
+	decode(t, rec, &list)
+	if rec.Code != http.StatusOK || len(list) != 0 {
+		t.Fatalf("schedules of a fresh server: %d %s", rec.Code, rec.Body.String())
+	}
+	create := func(body string) gen.LiveSchedule {
+		t.Helper()
+		rec := send(t, h, http.MethodPost, BasePath+"/admin/live/schedules", "p18", body, nil)
+		var sc gen.LiveSchedule
+		decode(t, rec, &sc)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+		}
+		return sc
+	}
+	evening := create(`{"name":"Fiktiv-Abends","timeZone":"Europe/Zurich","windows":[{"weekdays":[1,2,3,4,5],"from":"18:00","to":"23:30"},` +
+		`{"weekdays":[6,7],"from":"22:00","to":"02:00"}]}`)
+	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/config", "p18",
+		fmt.Sprintf(`{"reception":{"defaultStrategy":"scheduled","defaultScheduleId":%d}}`, evening.Id), nil); rec.Code != http.StatusOK {
+		t.Fatalf("default schedule: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := send(t, h, http.MethodPatch, BasePath+fmt.Sprint("/admin/live/channels/", liveChannel2), "p18",
+		fmt.Sprintf(`{"strategy":"scheduled","scheduleId":%d}`, evening.Id), nil); rec.Code != http.StatusOK {
+		t.Fatalf("channel on the schedule: %d %s", rec.Code, rec.Body.String())
+	}
 	decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/schedules", "p18", "", nil), &list)
-	if len(list) != 1 || list[0].Id != liveFakeSchedule || !list[0].IsDefault || list[0].ChannelCount != 1 || len(list[0].Windows) != 2 ||
+	if len(list) != 1 || list[0].Id != evening.Id || !list[0].IsDefault || list[0].ChannelCount != 1 || len(list[0].Windows) != 2 ||
 		list[0].Windows[0].From != "18:00" || list[0].Windows[0].To != "23:30" || list[0].Windows[1].From != "22:00" || list[0].Windows[1].To != "02:00" {
 		t.Fatalf("schedules %+v", list)
 	}
-	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/schedules", "p18",
-		`{"name":"Fiktiv-Nacht","timeZone":"Europe/Zurich","windows":[{"weekdays":[5,6],"from":"20:00","to":"24:00"}]}`, nil)
-	var sc gen.LiveSchedule
-	decode(t, rec, &sc)
-	if rec.Code != http.StatusCreated || sc.Name != "Fiktiv-Nacht" || sc.TimeZone != "Europe/Zurich" || sc.IsDefault ||
-		len(sc.Windows) != 1 || sc.Windows[0].To != "24:00" || !slices.Equal(sc.Windows[0].Weekdays, []int{5, 6}) {
-		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	sc := create(`{"name":"Fiktiv-Nacht","timeZone":"Europe/Zurich","windows":[{"weekdays":[5,6],"from":"20:00","to":"24:00"}]}`)
+	if sc.Name != "Fiktiv-Nacht" || sc.TimeZone != "Europe/Zurich" || sc.IsDefault || len(sc.Windows) != 1 || sc.Windows[0].To != "24:00" ||
+		!slices.Equal(sc.Windows[0].Weekdays, []int{5, 6}) {
+		t.Fatalf("create %+v", sc)
 	}
 	for name, body := range map[string]string{
 		"start at 24:00":    `{"name":"A","windows":[{"weekdays":[1],"from":"24:00","to":"01:00"}]}`,
@@ -103,8 +127,9 @@ func TestLiveReceptionSchedules(t *testing.T) {
 		"no clock":          `{"name":"A","windows":[{"weekdays":[1],"from":"8:00","to":"09:00"}]}`,
 		"start is the end":  `{"name":"A","windows":[{"weekdays":[1],"from":"09:00","to":"09:00"}]}`,
 		"without a window":  `{"name":"A","windows":[]}`,
-		"name of another":   `{"name":"Fiktiv-Abends","windows":[{"weekdays":[1],"from":"08:00","to":"09:00"}]}`,
+		"name of another":   `{"name":"fiktiv-abends","windows":[{"weekdays":[1],"from":"08:00","to":"09:00"}]}`,
 		"unknown time zone": `{"name":"A","timeZone":"Mars/Olympus","windows":[{"weekdays":[1],"from":"08:00","to":"09:00"}]}`,
+		"weekday 8":         `{"name":"A","windows":[{"weekdays":[8],"from":"08:00","to":"09:00"}]}`,
 	} {
 		if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/schedules", "p18", body, nil); rec.Code != http.StatusUnprocessableEntity ||
 			problemCode(t, rec) != "validation_failed" {
@@ -117,33 +142,42 @@ func TestLiveReceptionSchedules(t *testing.T) {
 	if rec.Code != http.StatusOK || sc.Name != "Fiktiv-Nacht" || len(sc.Windows) != 1 || sc.Windows[0].From != "23:00" || sc.Windows[0].To != "01:00" {
 		t.Errorf("update: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = send(t, h, http.MethodDelete, fmt.Sprint(BasePath, "/admin/live/schedules/", liveFakeSchedule), "p18", "", nil)
+	rec = send(t, h, http.MethodDelete, fmt.Sprint(BasePath, "/admin/live/schedules/", evening.Id), "p18", "", nil)
 	var p gen.Problem
 	decode(t, rec, &p)
 	if rec.Code != http.StatusConflict || p.Code != "live_conflict" || p.Reason == nil || *p.Reason != model.LiveConflictDefaultSchedule {
 		t.Errorf("delete the default schedule: %d %s, want 409 default_schedule", rec.Code, rec.Body.String())
 	}
+	// Channel 1 on «Fiktiv-Nacht»: the delete sets it back to the default in its transaction.
+	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/channels/"+liveCh1, "p18",
+		fmt.Sprintf(`{"strategy":"scheduled","scheduleId":%d}`, sc.Id), nil); rec.Code != http.StatusOK {
+		t.Fatalf("channel 1 on the schedule: %d %s", rec.Code, rec.Body.String())
+	}
 	rec = send(t, h, http.MethodDelete, path, "p18", "", nil)
 	var deleted gen.LiveScheduleDeleted
 	decode(t, rec, &deleted)
-	if rec.Code != http.StatusOK || deleted.ChannelsReset != 0 {
-		t.Errorf("delete: %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || deleted.ChannelsReset != 1 {
+		t.Errorf("delete: %d %s, want 200 with one channel reset", rec.Code, rec.Body.String())
+	}
+	var ch gen.AdminLiveChannel
+	decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/channels/"+liveCh1, "p18", "", nil), &ch)
+	if ch.Strategy == nil || *ch.Strategy != gen.LiveChannelStrategy(model.LiveStrategyDefault) || ch.ScheduleId != nil {
+		t.Errorf("channel 1 after the delete: strategy %v schedule %v, want the default", ch.Strategy, ch.ScheduleId)
 	}
 	if rec := send(t, h, http.MethodPatch, path, "p18", `{"name":"Weg"}`, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("update of a deleted schedule: %d, want 404", rec.Code)
 	}
 }
 
-// switchLiveIngestSource without a further source is 409 no_other_source (W-2); without the
-// reception services the five operations answer 501.
+// switchLiveIngestSource of a channel without a running receiver is 404 (the fixture's streams
+// never connect; 409 no_other_source (W-2) and the switch itself run against the simulator in
+// TestLiveReceptionSim); without the reception services the five operations answer 501.
 func TestLiveReceptionSwitchAndWithoutServices(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
-	rec := send(t, pf.h, http.MethodPost, BasePath+"/admin/live/ingests/"+liveCh1+"/next-source", "p18", "", nil)
-	var p gen.Problem
-	decode(t, rec, &p)
-	if rec.Code != http.StatusConflict || p.Reason == nil || *p.Reason != model.LiveConflictNoOtherSource {
-		t.Errorf("switch without a further source: %d %s, want 409 no_other_source", rec.Code, rec.Body.String())
+	if rec := send(t, pf.h, http.MethodPost, BasePath+"/admin/live/ingests/"+liveCh1+"/next-source", "p18", "", nil); rec.Code != http.StatusNotFound ||
+		problemCode(t, rec) != "not_found" {
+		t.Errorf("switch without a receiver: %d %s, want 404", rec.Code, rec.Body.String())
 	}
 	o := pf.opts
 	o.LiveSchedules, o.LiveSourceSwitch = nil, nil

@@ -81,6 +81,8 @@ type liveServices struct {
 	mapping *epg.Mapping
 	guide   *epg.Guide
 	rem     *reminder.Service
+	// Stage 3: the reports of the reception to the administrators (nil without notify).
+	alerts *live.NotifyAlerts
 }
 
 // api returns the services as the API takes them.
@@ -106,6 +108,12 @@ func (l *liveServices) wireEPG(o *Options, n *notify.Service) {
 	if n != nil {
 		o.LiveNotifyTitle = n
 	}
+}
+
+// wireReception sets the services of stage 3 in o as main does: the reception schedules of the
+// catalogue and the switch of a receiver to its next source in the stream management.
+func (l *liveServices) wireReception(o *Options) {
+	o.LiveSchedules, o.LiveSourceSwitch = l.cat, l.streams
 }
 
 // registerEPGJobs registers the job types of stage 2 on r as main does.
@@ -183,9 +191,27 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 	viewer := live.NewViewer(f.DB, rights, cat, log)
 	sess := live.NewSessions(live.SessionOptions{DB: f.DB, Key: keys.Derive(live.TokenKeyLabel), Rights: rights, Channels: viewer,
 		Playback: pb, Logger: log})
-	streams := live.New(live.Options{Resolver: live.NewCatalogResolver(cat, f.DB), DB: f.DB, Owners: sess, Logger: log})
+	// Stage 3 as in main: the reception runs on the clock of Run (DB is set) and reports over notify.
+	lo := live.Options{Resolver: live.NewCatalogResolver(cat, f.DB), DB: f.DB, Owners: sess, Logger: log}
+	var alerts *live.NotifyAlerts
+	if o.notify != nil {
+		alerts = live.NewNotifyAlerts(f.DB, o.notify, log)
+		lo.Alerts = alerts
+	}
+	streams := live.New(lo)
 	running.s = streams
 	streams.Watch(cat)
+	cat.OnReceptionChange(func(c catalog.ReceptionChange) {
+		if c.SourceID != 0 {
+			streams.SourceTouched(c.SourceID)
+		}
+		if c.All {
+			streams.Reconcile(nil)
+		} else if len(c.Channels) > 0 {
+			streams.Reconcile(c.Channels)
+		}
+	})
+	cat.SetSourceHints(streams.SourceHint)
 	sess.Bind(streams)
 	pb.SetLiveTV(sess)
 	// Stage 2 as in main, on a cache of its own: a second set of services on the same database
@@ -227,9 +253,12 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		cancel()
 		<-done
 		<-done
+		if alerts != nil {
+			alerts.Wait()
+		}
 	})
 	return &liveServices{cat: cat, streams: streams, sess: sess, viewer: viewer, admin: la, rights: rights, epg: epgSvc, mapping: mapping,
-		guide: guide, rem: rem}
+		guide: guide, rem: rem, alerts: alerts}
 }
 
 type fixtureRunning struct{ s *live.Service }
