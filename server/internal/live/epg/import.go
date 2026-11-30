@@ -65,6 +65,7 @@ type run struct {
 	before, after int
 	kept          int
 	fetched       bool   // the file came from the source in this run
+	stopped       bool   // stopped from outside (shutdown, pause, cancel): next_fetch stays, no message
 	file          string // the file read, to be kept as the cached file or held file
 	validators    *liveq.SetLiveEPGSourceValidatorsParams
 }
@@ -73,12 +74,16 @@ func failed(code string) *run { return &run{outcome: outcomeFailed, code: code, 
 
 // RunImport imports source epgSourceID now (the handler of livetv.epg.import). A failed fetch or
 // parse ends the run failed with a stable code; only model.ErrNotFound and errors of the server
-// itself (database, cache) are errors.
+// itself (database, cache) are errors. A run stopped from outside (ctx ends: a shutdown, a pause
+// of the type or of its window, a cancel) ends interrupted without moving the next fetch and
+// without a message, and returns the error of ctx, so that the worker hands the job back and it
+// runs again (C2 of the review of stage 2, AK-L-116).
 func (s *Service) RunImport(ctx context.Context, epgSourceID int64, p payload) error {
 	src, err := s.read.GetLiveEPGSource(ctx, epgSourceID)
 	if err != nil {
 		return notFound(err)
 	}
+	outer := ctx
 	ctx, cancel := context.WithTimeout(ctx, importDeadline)
 	defer cancel()
 	ctx, untrack := s.track(ctx, epgSourceID)
@@ -103,6 +108,13 @@ func (s *Service) RunImport(ctx context.Context, epgSourceID int64, p payload) e
 		return err
 	}
 	r, err := s.collect(ctx, src, p)
+	if outer.Err() != nil {
+		_ = s.clearStage(context.WithoutCancel(ctx), epgSourceID)
+		_ = os.Remove(s.sourceFile(epgSourceID) + ".part") // a fetched file goes; the next run fetches again
+		stopped := failed(codeInterrupted)
+		stopped.stopped = true
+		return errors.Join(outer.Err(), s.endRun(context.WithoutCancel(ctx), src, runID, stopped))
+	}
 	if err != nil {
 		// An error of the server itself: the run ends failed, the source never stays running.
 		_ = s.clearStage(context.WithoutCancel(ctx), epgSourceID)
@@ -509,7 +521,9 @@ func (s *Service) endRun(ctx context.Context, src liveq.LiveEpgSource, runID int
 	}
 	success := r.outcome == outcomeOK || r.outcome == outcomeUnchanged
 	next := src.NextFetchAt
-	if src.EveryMinutes.Valid && (r.fetched || r.outcome == outcomeFailed) {
+	// A run stopped from outside or interrupted by a change of the source keeps the next fetch:
+	// the job runs again, or the change queued a run of its own (C1, C2 of the review).
+	if src.EveryMinutes.Valid && (r.fetched || r.outcome == outcomeFailed) && !r.stopped && r.code != codeInterrupted {
 		next = nullInt(s.now().Add(time.Duration(src.EveryMinutes.Int64)*time.Minute).UnixMilli(), true)
 	}
 	// The files first: a renamed cached file belongs to the validators stored below.
@@ -567,7 +581,7 @@ func (s *Service) endRun(ctx context.Context, src liveq.LiveEpgSource, runID int
 			fn(ctx, src.ID)
 		}
 	case outcomeFailed, outcomeHeld:
-		if s.o.Failed != nil {
+		if s.o.Failed != nil && !r.stopped {
 			s.o.Failed(ctx, src.ID, src.Name, reason.String)
 		}
 	}
@@ -603,7 +617,7 @@ type titleKey struct{ kind, text string }
 // and stages them in batches of 500.
 type stager struct {
 	s       *Service
-	db      *store.EPGDB // epg.db of the import
+	db      *store.EPGDB    // epg.db of the import
 	ctx     context.Context //nolint:containedctx // the context of the one import
 	stop    context.CancelFunc
 	err     error // an error of the server in Wanted

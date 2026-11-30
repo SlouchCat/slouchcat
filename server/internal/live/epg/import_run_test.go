@@ -2,6 +2,7 @@ package epg
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -336,6 +337,124 @@ func TestImpStaleAfterOutage(t *testing.T) {
 	}
 	if h.epgCount(`SELECT count(*) FROM epg_programmes`) != n {
 		t.Error("the outage removed programmes")
+	}
+}
+
+// impClaim claims the queued import of a source as the worker of the pool epg would.
+func (h *impHarness) impClaim(id int64) *jobs.Job {
+	h.t.Helper()
+	j, err := h.reg.Queue().Claim(h.ctx, "epg-test", []string{JobImport})
+	if err != nil || j == nil {
+		h.t.Fatalf("claim: %v %v", j, err)
+	}
+	var p payload
+	if err := json.Unmarshal(j.Payload, &p); err != nil || p.EPGSourceID != id {
+		h.t.Fatalf("claimed %s", j.Payload)
+	}
+	return j
+}
+
+// C1 of the review of stage 2: a new import asked for while an import of the source runs (a
+// change of the mapping during the run) is a queued job of its own, not lost on the running one.
+func TestImpReimportDuringRunIsQueued(t *testing.T) {
+	var during func(ctx context.Context)
+	h := newImpHarness(t, func(h *impHarness) {
+		h.options = func(o *Options) {
+			o.AutoMap = func(ctx context.Context, _ int64) error {
+				if during != nil {
+					during(ctx)
+				}
+				return nil
+			}
+		}
+	})
+	id := h.urlSource("Programm", h.put("/g.xml", impGuide{channels: 2, base: impNow, hours: 4}.bytes()))
+	h.channel("Eins", id, "ch-001.invalid")
+	h.exec(`DELETE FROM jobs`)
+	if _, err := h.svc.RefreshEPGSource(h.ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	j := h.impClaim(id)
+	var asked int64
+	during = func(ctx context.Context) {
+		during = nil
+		var err error
+		if asked, err = h.svc.enqueue(ctx, id, payload{Trigger: TriggerMapping, Reread: true}, importPriority); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := h.svc.handleImport(h.ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	if asked == 0 || asked == j.ID {
+		t.Fatalf("the wish during the run landed on the running job %d (got %d)", j.ID, asked)
+	}
+	next, err := h.reg.Queue().Get(h.ctx, asked)
+	if err != nil || next.State != jobs.StateQueued || !strings.Contains(string(next.Payload), TriggerMapping) {
+		t.Fatalf("queued after the run: %+v %s %v", next, next.Payload, err)
+	}
+}
+
+// C2 of the review of stage 2 (AK-L-116, a real cancellation): a shutdown or a pause in the
+// middle of an import keeps the old state, ends the run interrupted without moving the next
+// fetch and without a message to the administrators, and hands the job back; run again, the
+// planner's job is still due and ends successfully.
+func TestImpStopDuringRunRunsAgain(t *testing.T) {
+	var during func()
+	h := newImpHarness(t, func(h *impHarness) {
+		h.options = func(o *Options) {
+			o.AutoMap = func(context.Context, int64) error {
+				if during != nil {
+					during()
+				}
+				return nil
+			}
+		}
+	})
+	g := impGuide{channels: 2, base: impNow, hours: 30}
+	id := h.urlSource("Programm", h.put("/g.xml", g.bytes()))
+	h.channel("Eins", id, "ch-001.invalid")
+	h.importNow(id, payload{Trigger: triggerCreate})
+	hash, due := h.programmeHash(), h.source(id).NextFetchAt
+	g.prefix = "Neu"
+	h.put("/g.xml", g.bytes())
+	h.advance(due.Sub(h.clock()) + time.Minute)
+	h.exec(`DELETE FROM jobs`)
+	if ids, err := h.svc.runPoll(h.ctx, h.reg.Queue(), pollPriority); err != nil || len(ids) != 1 {
+		t.Fatalf("poll %v %v", ids, err)
+	}
+	j := h.impClaim(id)
+	ctx, stop := context.WithCancel(h.ctx)
+	during = func() { during = nil; stop() }
+	err := h.svc.handleImport(ctx, j)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("a stopped import returned %v", err)
+	}
+	if r := h.lastRun(id); r.Outcome != outcomeFailed || r.Error != codeInterrupted {
+		t.Errorf("stopped run %+v", r)
+	}
+	if h.programmeHash() != hash {
+		t.Error("the old state did not stay")
+	}
+	if next := h.source(id).NextFetchAt; !next.Equal(due) {
+		t.Errorf("next fetch moved from %v to %v", due, next)
+	}
+	if len(h.failed) != 0 {
+		t.Errorf("messages to the administrators %v", h.failed)
+	}
+	if _, err := os.Stat(h.svc.sourceFile(id) + ".part"); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the fetched part file stayed")
+	}
+	// The worker hands the job back; it runs again and is still due.
+	if err := h.reg.Queue().Release(h.ctx, "epg-test", j.ID); err != nil {
+		t.Fatal(err)
+	}
+	j = h.impClaim(id)
+	if err := h.svc.handleImport(h.ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.lastRun(id); r.Outcome != outcomeOK || h.programmeHash() == hash {
+		t.Errorf("run again %+v", r)
 	}
 }
 

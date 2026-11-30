@@ -193,6 +193,15 @@ func (s *Service) handleImport(ctx context.Context, j *jobs.Job) error {
 		jobs.Skip(ctx)
 		return nil
 	}
+	// From here on a wish for another run of this source (a change of the mapping, of the source
+	// or of its targets) queues a job of its own instead of landing on this running one, which
+	// has read its payload already (C1 of the review of stage 2). The pool epg has one worker, so
+	// that job waits until this one ended.
+	if j.ID != 0 && s.queue != nil {
+		if _, err := s.queue.ReleaseRunningKey(ctx, j.ID, j.Payload); err != nil {
+			return err
+		}
+	}
 	err = s.RunImport(ctx, p.EPGSourceID, p)
 	if errors.Is(err, model.ErrNotFound) {
 		jobs.Skip(ctx)
