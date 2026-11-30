@@ -361,3 +361,111 @@
 .heat {
   overflow-x: auto;
 }
+
+/* Stage 1b: the steps of «Sender zusammenführen» (LA-07) as framed groups of one form. */
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sc-space-3) var(--sc-space-4) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+}
+
+.fieldset > legend {
+  padding: 0 var(--sc-space-1);
+}
+
+/* Step 4, the summary the server read: what follows from the merge. */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+}
+
+/* The channels of a suggestion (LA-07), one under the other. */
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
+/* The search results of the group editor (LA-08): a framed list that scrolls on its own. */
+.pickList {
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+}
+
+/* The chosen channels of a group, each with its button to take it out; a long choice scrolls in
+   its own frame instead of pushing «Speichern» far down. */
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  max-height: 10rem;
+  margin: 0;
+  padding: var(--sc-space-1) 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chosenItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+  padding-inline-start: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-full);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* «Uhrzeit» of the refresh: a time needs no full column. */
+.timeField {
+  max-width: 12rem;
+}
+
+/* LA-05: nine columns; below this width the table scrolls sideways instead of squeezing the
+   names (about 11 rem stay for them). 60 rem still fit beside the sidebar at 1280 px. */
+.wideTable {
+  --sc-table-fixed-min-width: 60rem;
+}
+
+/* Row actions (LA-07, LA-08): buttons in their column from 768 px, below a menu at the row's
+   name, so no action hides beyond the sideways scroll of a phone. */
+.rowName {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+
+@media (width < 768px) {
+  .wideOnly {
+    display: none;
+  }
+}
+
+@media (width >= 768px) {
+  .narrowOnly {
+    display: none;
+  }
+}
+
+/* LA-02: the actions of a source stay on one line. */
+.noWrap {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* Step 1 of the merge: options that wrap onto two lines keep apart (390 px). */
+.keepChoice label + label {
+  margin-top: var(--sc-space-2);
+}

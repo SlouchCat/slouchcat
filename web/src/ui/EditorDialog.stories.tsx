@@ -55,3 +55,16 @@ export const Landscape: Story = {
     </>
   ),
 };
+
+/** Something without a picture (a channel group, LA-08): the head has no picture place. */
+export const WithoutImage: Story = {
+  args: { title: 'Gruppe «Abends» bearbeiten', subtitle: 'eigene', imageShape: 'none' },
+  render: (args) => (
+    <>
+      <AriaButton icon="pen" iconOnly aria-label="Gruppe bearbeiten" />
+      <EditorDialog {...args}>
+        <p>Inhalt</p>
+      </EditorDialog>
+    </>
+  ),
+};

@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
@@ -121,6 +122,7 @@ type Service struct {
 	mu        sync.Mutex
 	sourceFns []func(SourceChange)
 	chanFns   []func(ChannelChange)
+	endFns    []func(ReceiverEnd) // merge and split (merge.go)
 	progress  map[int64]model.LiveProgress
 	lastTest  time.Time
 	testing   bool
@@ -133,6 +135,11 @@ type Service struct {
 	imports   map[int64]context.CancelCauseFunc
 	testScope int64
 
+	// logoMu keeps an uploaded logo and the logo job of the same channel apart (logo_upload.go);
+	// logoSem holds the decodeSlots of logos decoded at once (logo.go).
+	logoMu  sync.Mutex
+	logoSem chan struct{}
+
 	// lastApply is the duration of the last write transaction of an import (AK-L-049, -324).
 	lastApply time.Duration
 	// applyFault is a seam for tests: called before every write of an import; an error aborts the
@@ -141,6 +148,15 @@ type Service struct {
 	// beforeSourceWrite is a seam for tests: called in UpdateSource after the write was checked
 	// and before its transaction (C6, another save in between).
 	beforeSourceWrite func()
+	// beforeHeldStart is a seam for tests: called in applyHeld after the kept list was checked and
+	// before the run starts (another run in between).
+	beforeHeldStart func()
+
+	// writes counts the committed write transactions (inTx); the cached number of duplicate
+	// suggestions of the overview holds while it stays (DuplicateCount).
+	writes   atomic.Uint64
+	dupMu    sync.Mutex
+	dupCount dupCount
 }
 
 // New returns the catalogue on db with the key ring of the server.
@@ -151,6 +167,7 @@ func New(db *store.DB, keys *secrets.Keyring, o Options) *Service {
 		memTotal: o.MemTotal, now: o.Now, log: o.Logger, progress: map[int64]model.LiveProgress{},
 		netKey: keys.Derive(netTargetKeyLabel), hostNet: o.HostNetwork, gateways: o.Gateways, lookup: o.LookupHost,
 		interfaces: o.Interfaces, resolves: map[int64][]time.Time{}, spent: map[[sha256.Size]byte]time.Time{}, imports: map[int64]context.CancelCauseFunc{},
+		logoSem: make(chan struct{}, decodeSlots),
 	}
 	if s.gateways == nil {
 		s.gateways = netguard.Gateways
@@ -245,6 +262,7 @@ func (s *Service) inTx(ctx context.Context, fn func(q *liveq.Queries) error) err
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit live transaction: %w", err)
 	}
+	s.writes.Add(1)
 	return nil
 }
 

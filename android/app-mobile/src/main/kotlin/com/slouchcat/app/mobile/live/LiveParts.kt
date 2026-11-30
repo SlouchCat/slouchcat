@@ -49,6 +49,7 @@ import com.slouchcat.core.design.gutter
 import com.slouchcat.core.media.ImageSet
 import com.slouchcat.core.media.ImageSource
 import com.slouchcat.core.player.ServerPaths
+import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.strings.R
 import okhttp3.HttpUrl
 import java.util.Locale
@@ -335,3 +336,21 @@ private const val LOGO_RATIO = 0.64f
 
 /** The size of the logo the app asks for (`w256`, the server's size of a channel logo). */
 private const val LOGO_WIDTH = 256
+
+/**
+ * The name of a zap list or an entry of the facet «Gruppe»: «Alle Sender», «Meine Sender», a group
+ * by its name («Gruppe» when the way here did not carry it); a filtered list by the entry of
+ * «Gruppe» it holds, else «Gefilterte Liste».
+ */
+@Composable
+fun zapListName(list: LiveZapList): String = when (list) {
+    LiveZapList.All -> stringResource(R.string.live_channels_allChannels)
+    LiveZapList.Favorites -> stringResource(R.string.live_channels_myChannels)
+    LiveZapList.Recent -> stringResource(R.string.live_home_recent)
+    is LiveZapList.Group -> list.name.ifBlank { stringResource(R.string.live_channels_group) }
+    is LiveZapList.Filtered -> when {
+        list.query.favorites -> stringResource(R.string.live_channels_myChannels)
+        list.query.group != null -> list.groupName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.live_channels_group)
+        else -> stringResource(R.string.live_player_listFiltered)
+    }
+}

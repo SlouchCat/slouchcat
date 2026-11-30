@@ -173,7 +173,7 @@ class LiveTvFeature(
         }
         composable<LiveChannelsRoute> { entry ->
             val route = entry.toRoute<LiveChannelsRoute>()
-            val vm = viewModel { LiveChannelsViewModel(graph.session, repository(graph), route.query) }
+            val vm = viewModel { LiveChannelsViewModel(graph.session, repository(graph), route.query, route.groupName) }
             val ui by vm.ui.collectAsStateWithLifecycle()
             val channels by vm.channels.collectAsStateWithLifecycle()
             val snackbar = listMessages(vm.messages)
@@ -186,11 +186,11 @@ class LiveTvFeature(
                     override fun onSearch(text: String) = vm.onSearch(text)
                     override fun onCountry(code: String?) = vm.onCountry(code)
                     override fun onLanguage(code: String?) = vm.onLanguage(code)
-                    override fun onFavoritesOnly(on: Boolean) = vm.onFavoritesOnly(on)
+                    override fun onList(list: LiveZapList) = vm.onList(list)
                     override fun onClear() = vm.onClear()
                     override fun onFavorite(channel: LiveChannel) = vm.onFavorite(channel)
-                    // The zap list is the current filtering (`14` 3.2).
-                    override fun onWatch(channel: LiveChannel) = watch(channel, LiveZapList.of(vm.ui.value.query))
+                    // The zap list is the current filtering (`14` 3.2), a group alone zaps through the group (`14` 4.8).
+                    override fun onWatch(channel: LiveChannel) = watch(channel, vm.zapList())
                     override fun onNearEnd() = vm.onNearEnd()
                     override fun onRetry() = vm.retry()
                 },

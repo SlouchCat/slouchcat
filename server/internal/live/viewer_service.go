@@ -135,8 +135,12 @@ func (v *Viewer) Channel(ctx context.Context, session model.Session, channelID i
 	if err != nil {
 		return model.LiveChannel{}, fmt.Errorf("live favourites: %w", err)
 	}
+	groups, err := v.read.ListLiveVisibleGroupIDsOf(ctx, channelID)
+	if err != nil {
+		return model.LiveChannel{}, fmt.Errorf("live channel groups: %w", err)
+	}
 	c := viewerChannel(liveq.ListLiveVisibleChannelsRow(row))
-	c.Categories = cats
+	c.Categories, c.GroupIDs = cats, visibleGroupIDs(groups)
 	for _, f := range favs {
 		c.Favorite = c.Favorite || f.ChannelID == channelID
 	}

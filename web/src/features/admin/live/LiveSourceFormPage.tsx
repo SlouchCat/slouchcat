@@ -20,7 +20,7 @@ import {
   useUnsavedChanges,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
-import { conflictViewers, liveProblem, siteText } from './format';
+import { conflictViewers, liveProblem, refreshText, siteText } from './format';
 import { ImportView, type Excluded } from './ImportView';
 import {
   ListenInterfaceField,
@@ -57,6 +57,7 @@ import {
   AddressFields,
   HeaderFields,
   OriginFields,
+  RefreshFields,
   TakeoverFields,
   type SetDraft,
 } from './SourceFields';
@@ -65,6 +66,7 @@ import {
   draftOfSource,
   emptyDraft,
   hasAddress,
+  refreshes,
   takesChannels,
   touchesAccess,
   writeOf,
@@ -125,7 +127,13 @@ function NewSource() {
   const set: SetDraft = (key, value) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
     // A change of what was tested asks for a new test.
-    if (key !== 'newChannelsEnabled' && key !== 'takeGroups' && key !== 'takeNumbers')
+    if (
+      key !== 'newChannelsEnabled' &&
+      key !== 'takeGroups' &&
+      key !== 'takeNumbers' &&
+      key !== 'refreshEvery' &&
+      key !== 'refreshAt'
+    )
       setTested(null);
   };
   // Step 2a (stage H) stands in step 2 once the address, the test or the preview points to the
@@ -387,7 +395,24 @@ function NewSource() {
         );
       break;
     case 'settings':
-      body = <TakeoverFields draft={draft} set={set} />;
+      body = (
+        <>
+          {refreshes(draft.kind) && (
+            <section className={styles.stack} aria-labelledby="live-source-refresh">
+              <h3 id="live-source-refresh" className={styles.sectionTitle}>
+                {t('admin.live.form.panels.refresh')}
+              </h3>
+              <RefreshFields draft={draft} set={set} />
+            </section>
+          )}
+          <section className={styles.stack} aria-labelledby="live-source-takeover">
+            <h3 id="live-source-takeover" className={styles.sectionTitle}>
+              {t('admin.live.form.panels.takeover')}
+            </h3>
+            <TakeoverFields draft={draft} set={set} />
+          </section>
+        </>
+      );
       break;
     case 'apply':
       body = (
@@ -602,7 +627,8 @@ function EditSourceLoader() {
  */
 function EditSource({ source }: { source: LiveSource }) {
   const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  const locale = intlLocale(i18n.language);
+  const number = new Intl.NumberFormat(locale);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -792,6 +818,16 @@ function EditSource({ source }: { source: LiveSource }) {
             />
           </BandPanel>
         </div>
+        {refreshes(source.kind) && (
+          <BandPanel
+            collapsible
+            icon="refresh"
+            title={t('admin.live.form.panels.refresh')}
+            meta={refreshText(t, source.refresh, locale)}
+          >
+            <RefreshFields draft={draft} set={set} source={source} />
+          </BandPanel>
+        )}
         {takesChannels(source.kind) && (
           <BandPanel
             collapsible

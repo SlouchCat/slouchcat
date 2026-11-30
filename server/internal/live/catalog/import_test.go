@@ -58,6 +58,8 @@ func TestImportKeepsIdentityAndHandData(t *testing.T) {
 	rev = append(rev, lines[len(lines)-3], lines[len(lines)-2]) // a double of the last entry
 	rev = append(rev, lines[len(lines)-3], lines[len(lines)-2])
 	h.put("/list.m3u", "#EXTM3U\n"+strings.Join(rev, "\n")+"\n")
+	// Every name changes: the guard of stage 1b would hold the run (TestHeldListChangesNothing).
+	h.exec(`UPDATE live_sources SET guard_incomplete = 0 WHERE id = ?`, src.ID)
 	im := h.runImport(src.ID)
 	if im.Outcome != "ok" || im.Counts["new"] != 5 || im.Counts["missing"] != 5 || im.Counts["duplicates"] != 2 || im.Counts["changed"] != 45 {
 		t.Fatalf("second import %+v", im)
@@ -257,8 +259,9 @@ func TestImportRenumberedNothingMoves(t *testing.T) {
 }
 
 // TestImportFailuresChangeNothing (AK-L-021, AK-L-256): HTML, an empty answer, a cut file, a line
-// of 10 MB, 300'000 entries, 90 % fewer entries and a timeout leave every table as it was, with a
-// stable code; a valid list afterwards is taken normally.
+// of 10 MB, 300'000 entries and a timeout leave every table as it was, with a stable code; a valid
+// list afterwards is taken normally. A list with 90 % fewer entries is held since stage 1b
+// (TestHeldListChangesNothing).
 func TestImportFailuresChangeNothing(t *testing.T) {
 	h := newHarness(t)
 	u := h.put("/l.m3u", m3u(streamBase, 100, nil))
@@ -282,7 +285,6 @@ func TestImportFailuresChangeNothing(t *testing.T) {
 		{"cut", m3u(streamBase, 100, nil)[:3000], codeTruncated},
 		{"long line", "#EXTM3U\n#EXTINF:-1," + strings.Repeat("x", 10<<20) + "\nhttp://s.example.invalid/1\n", codeLineTooLong},
 		{"300000 entries", huge.String(), codeTooManyEntries},
-		{"90 % fewer", m3u(streamBase, 10, nil), codeListIncomplete},
 	} {
 		h.put("/l.m3u", c.body)
 		im := h.runImport(src.ID)
@@ -392,7 +394,7 @@ func TestApplyReadsLocksInTheTransaction(t *testing.T) {
 	ex, locks, favs, _ := h.svc.readState(h.ctx, src.ID)
 	pl := h.svc.compare(lr.list, nil, nil, ex, locks, favs)
 	h.exec(`INSERT INTO live_channel_locks (channel_id, field, locked_at) VALUES (?, 'name', 1)`, ids["s001.invalid"])
-	run, srcRow, err := h.svc.startRun(h.ctx, src.ID, "manual")
+	run, srcRow, err := h.svc.startRun(h.ctx, src.ID, "manual", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -406,7 +408,9 @@ func TestApplyReadsLocksInTheTransaction(t *testing.T) {
 		t.Error("an unlocked name did not follow")
 	}
 
-	// A fault in the middle of the write: nothing of the run stays.
+	// A fault in the middle of the write: nothing of the run stays. Every name changes: past the
+	// guard of stage 1b (TestHeldListChangesNothing).
+	h.exec(`UPDATE live_sources SET guard_incomplete = 0 WHERE id = ?`, src.ID)
 	h.put("/l.m3u", m3u(streamBase, 25, func(_ int, name, _, _ *string) bool { *name += " x"; return true }))
 	hash := h.tableHash()
 	calls := 0
@@ -620,5 +624,47 @@ func TestImportServerErrorEndsTheRun(t *testing.T) {
 	}
 	if im := h.runImport(src.ID); im.Outcome != "ok" {
 		t.Fatalf("the next import: %+v", im)
+	}
+}
+
+// comparePlan reads the list of the source as a run would and returns the comparison.
+func (h *harness) comparePlan(sourceID int64) *plan {
+	h.t.Helper()
+	row, err := h.svc.loadSource(h.ctx, h.svc.read, sourceID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	sp, _ := h.svc.specOf(row)
+	sp.sha = ""
+	lr, err := h.svc.readList(h.ctx, sp)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	ex, locks, favs, err := h.svc.readState(h.ctx, sourceID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return h.svc.compare(lr.list, nil, nil, ex, locks, favs)
+}
+
+// TestCompareCountsStageOneRenames: the comparison counts the stage 1 hits and those of them with
+// a new name (07 7.3 step 3 (b)); hits of stage 2 or 3 and new entries do not count.
+func TestCompareCountsStageOneRenames(t *testing.T) {
+	h := newHarness(t)
+	u := h.put("/l.m3u", m3u(streamBase, 20, nil))
+	src := h.createURLSource("L", u)
+	h.runImport(src.ID)
+	h.put("/l.m3u", m3u(streamBase, 22, func(i int, name, tvg, _ *string) bool {
+		switch {
+		case i <= 3:
+			*name += " neu" // stage 1 (tvg-id and address), renamed
+		case i <= 5:
+			*tvg, *name = "", *name+" anders" // stage 2 (address), renamed: not a stage 1 hit
+		}
+		return true
+	}))
+	pl := h.comparePlan(src.ID)
+	if pl.stage1 != 15+3 || pl.stage1Renamed != 3 {
+		t.Errorf("stage 1 hits %d, renamed %d; want 18, 3", pl.stage1, pl.stage1Renamed)
 	}
 }

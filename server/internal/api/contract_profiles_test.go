@@ -1411,6 +1411,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	}
 	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
 	pf.opts.LiveNetTargets = pf.live.cat // stage H: the catalogue resolves fixed targets
+	pf.live.wireManage(&pf.opts)         // stage 1b: the catalogue manages groups, duplicates, logos and held lists
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

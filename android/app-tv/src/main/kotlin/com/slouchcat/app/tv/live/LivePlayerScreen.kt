@@ -454,16 +454,6 @@ private fun LivePill(modifier: Modifier = Modifier) {
     }
 }
 
-/** The name of a zap list («Liste: Meine Sender»). */
-@Composable
-private fun listName(list: LiveZapList): String = stringResource(
-    when (list) {
-        LiveZapList.All -> R.string.live_channels_allChannels
-        LiveZapList.Favorites -> R.string.live_channels_myChannels
-        LiveZapList.Recent -> R.string.live_home_recent
-        is LiveZapList.Filtered -> R.string.live_channels_filters_active
-    },
-)
 
 /**
  * The channel list over the picture (`ChannelZapList`, `14` 6.4 TV: a column on the left): the list
@@ -511,7 +501,7 @@ private fun ZapPanel(
     ) {
         Text(title, style = TvType.h2, color = c.tx, modifier = Modifier.semantics { heading() })
         TvButton(
-            stringResource(R.string.live_player_listOf, listName(list)),
+            stringResource(R.string.live_player_listOf, zapListName(list)),
             onClick = events::onCycleList,
             icon = SlouchcatIcon.Sort.vector,
             kind = TvButtonKind.Ghost,

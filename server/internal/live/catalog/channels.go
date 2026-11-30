@@ -34,6 +34,7 @@ type channelView struct {
 	row        liveq.ListAdminLiveChannelRowsRow
 	streams    []liveq.ListAdminLiveChannelStreamsRow
 	categories []string
+	groupIDs   []int64 // every group of the channel in the order of the groups
 	status     string
 	since      time.Time
 }
@@ -110,6 +111,15 @@ func (s *Service) channelViews(ctx context.Context) ([]*channelView, error) {
 			v.categories = append(v.categories, c.Category)
 		}
 	}
+	members, err := s.read.ListAllLiveGroupMemberships(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live group memberships: %w", err)
+	}
+	for _, m := range members {
+		if v := byID[m.ChannelID]; v != nil {
+			v.groupIDs = append(v.groupIDs, m.GroupID)
+		}
+	}
 	for _, v := range views {
 		v.classify()
 	}
@@ -156,6 +166,9 @@ func matchChannel(v *channelView, q model.AdminLiveChannelQuery, needle string) 
 		return false
 	}
 	if q.Group != "" && !slices.Contains(v.groups(), q.Group) {
+		return false
+	}
+	if len(q.GroupIDs) > 0 && !slices.ContainsFunc(v.groupIDs, func(g int64) bool { return slices.Contains(q.GroupIDs, g) }) {
 		return false
 	}
 	if len(q.Countries) > 0 && !slices.Contains(q.Countries, r.Country.String) {
@@ -207,7 +220,8 @@ func rowModel(v *channelView) model.AdminLiveChannelRow {
 	r := v.row
 	m := model.AdminLiveChannelRow{ID: r.ID, Number: int(r.Number.Int64), Name: r.Name, LogoHash: logoHash(r.LogoState, r.LogoHash),
 		GroupNames: v.groups(), Country: r.Country.String, Language: r.Language.String, Categories: v.categories,
-		StreamCount: len(v.streams), Enabled: r.Enabled == 1, Status: v.status, StatusSince: v.since}
+		StreamCount: len(v.streams), Enabled: r.Enabled == 1, Status: v.status, StatusSince: v.since,
+		GroupIDs: nonNil(v.groupIDs)}
 	if f := v.first(); f != nil {
 		m.SourceName = f.SourceName
 		if !f.MissingSince.Valid {
@@ -215,6 +229,14 @@ func rowModel(v *channelView) model.AdminLiveChannelRow {
 		}
 	}
 	return m
+}
+
+// nonNil returns ids, an empty slice for none: the field is present on a server with groups.
+func nonNil(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
 }
 
 func logoHash(state string, h sql.NullString) string {
@@ -246,6 +268,10 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 	if err != nil {
 		return model.AdminLiveChannel{}, fmt.Errorf("count live favourites: %w", err)
 	}
+	groupIDs, err := s.read.ListLiveChannelGroupIDs(ctx, channelID)
+	if err != nil {
+		return model.AdminLiveChannel{}, fmt.Errorf("list live channel groups: %w", err)
+	}
 	v := &channelView{row: liveq.ListAdminLiveChannelRowsRow{ID: c.ID, Name: c.Name, SortKey: c.SortKey, Number: c.Number,
 		Country: c.Country, Language: c.Language, Enabled: c.Enabled, DisabledAt: c.DisabledAt, MissingSince: c.MissingSince,
 		LogoHash: c.LogoHash, LogoState: c.LogoState, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}, categories: cats}
@@ -260,8 +286,8 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 	out := model.AdminLiveChannel{
 		LiveChannel: model.LiveChannel{ID: c.ID, Number: int(c.Number.Int64), Name: c.Name, Country: c.Country.String,
 			Language: c.Language.String, Categories: cats, State: "unknown", NoAudio: c.NoAudio == 1, NoVideo: c.NoVideo == 1,
-			LogoHash: logoHash(c.LogoState, c.LogoHash)},
-		Enabled: c.Enabled == 1, DisabledAt: msTime(c.DisabledAt), Status: v.status, MissingSince: msTime(c.MissingSince),
+			LogoHash: logoHash(c.LogoState, c.LogoHash), GroupIDs: nonNil(groupIDs)},
+		LogoMode: c.LogoMode, Enabled: c.Enabled == 1, DisabledAt: msTime(c.DisabledAt), Status: v.status, MissingSince: msTime(c.MissingSince),
 		GroupNames: v.groups(), Locks: locks, Favorites: &f, Technical: technical(streams),
 	}
 	switch v.status {
@@ -409,8 +435,13 @@ func (s *Service) UpdateChannel(ctx context.Context, channelID int64, u model.Li
 				lock["logo"] = true
 			}
 		default:
-			verr = verr.Add("logoMode", "invalid") // upload: stage 1b
+			verr = verr.Add("logoMode", "invalid") // upload only through uploadLiveChannelLogo
 		}
+	}
+	var groupIDs []int64
+	if u.GroupIDs != nil {
+		groupIDs = slices.Compact(slices.Sorted(slices.Values(*u.GroupIDs)))
+		lock["groups"] = true
 	}
 	if verr != nil {
 		return model.AdminLiveChannel{}, verr
@@ -427,6 +458,11 @@ func (s *Service) UpdateChannel(ctx context.Context, channelID int64, u model.Li
 				if err := q.InsertLiveChannelCategory(ctx, liveq.InsertLiveChannelCategoryParams{ChannelID: channelID, Category: cat}); err != nil {
 					return fmt.Errorf("replace live categories: %w", err)
 				}
+			}
+		}
+		if u.GroupIDs != nil {
+			if err := setChannelGroups(ctx, q, channelID, groupIDs); err != nil {
+				return err
 			}
 		}
 		for f := range lock {

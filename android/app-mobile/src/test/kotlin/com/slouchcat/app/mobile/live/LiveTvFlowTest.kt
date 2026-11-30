@@ -23,6 +23,7 @@ import com.slouchcat.app.mobile.shell.ShellRegistry
 import com.slouchcat.app.mobile.shell.ShellTopBar
 import com.slouchcat.app.mobile.shell.TopDestination
 import com.slouchcat.app.mobile.shell.features
+import com.slouchcat.app.mobile.testing.reveal
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveRights
 import com.slouchcat.core.browse.testing.EMAIL
@@ -33,7 +34,9 @@ import com.slouchcat.core.browse.testing.FakeServers
 import com.slouchcat.core.browse.testing.FakeTokens
 import com.slouchcat.core.browse.testing.HTTPS_SERVER
 import com.slouchcat.core.browse.testing.PRIMARY
+import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.browse.testing.testChannel
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.player.testing.FakeEngine
 import com.slouchcat.core.player.testing.FakeLiveServer
@@ -183,6 +186,50 @@ class LiveTvFlowTest {
 
     @Test @Config(qualifiers = TABLET)
     fun fromTheEntryToThePlayerAndBackOutTablet() = walk()
+
+    /** Stage 1b (`14` 3.2, 4.8): a group of LD-09 is the list the player zaps through; Back leads out again. */
+    private fun throughAGroup() {
+        // The even channels in «Testgruppe Süd».
+        live.channels = (1L..8L).map { id -> testChannel(id, groupIds = listOfNotNull(1L.takeIf { id % 2 == 0L })) }
+        live.groups = listOf(TestGroup(1, "Testgruppe Süd"))
+        openLiveTv()
+        compose.onNode(hasText(s(R.string.live_home_allChannels)) and hasClickAction()).performClick()
+        waitFor(hasText(s(R.string.live_channels_title)) and isHeading())
+        compose.onNode(hasText(s(R.string.live_channels_filters_label)) and hasClickAction()).performClick()
+        waitFor(hasText("Testgruppe Süd") and hasClickAction())
+        compose.reveal(compose.onNode(hasText("Testgruppe Süd") and hasClickAction())).performClick()
+        until { "channels::null:null:false:0:group=1" in live.calls }
+        val show = pluralOf(R.plurals.live_channels_filters_show, 4)
+        waitFor(hasText(show) and hasClickAction())
+        compose.onNode(hasText(show) and hasClickAction()).performClick()
+        val head = context.resources.getQuantityString(R.plurals.live_channels_groupHead, 4, "4", "Testgruppe Süd")
+        waitFor(hasText(head.uppercase()) and isHeading())
+        compose.onNode(hasContentDescription(watch(live.channels[1]), substring = true) and hasClickAction()).performClick()
+        until { engines.singleOrNull()?.loads?.isNotEmpty() == true }
+        assertEquals("create:2", server.calls.first())
+        // Upright the list under the picture names the group (across it sits in the closed panel).
+        if (context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+            waitFor(hasText(s(R.string.live_player_listOf, "Testgruppe Süd")))
+        }
+        waitFor(hasContentDescription(s(R.string.live_player_nextChannel)) and hasClickAction())
+        // Through the group: after 2 comes 4, not 3.
+        compose.onNode(hasContentDescription(s(R.string.live_player_nextChannel)) and hasClickAction()).performClick()
+        until { "tune:4" in server.calls }
+        back()
+        waitFor(hasText(head.uppercase()) and isHeading())
+        until { engines.single().released && "end:s-1" in server.calls }
+        back()
+        waitFor(hasText("home page"))
+        back()
+        compose.waitForIdle()
+        assertTrue(compose.activity.isFinishing)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aGroupOfTheFiltersIsTheListThePlayerZapsThroughPhone() = throughAGroup()
+
+    @Test @Config(qualifiers = TABLET)
+    fun aGroupOfTheFiltersIsTheListThePlayerZapsThroughTablet() = throughAGroup()
 
     /** The player on the favourite channel 4 (a card of «Meine Sender» on the start page). */
     private fun watchFavourite(favourites: List<Long> = listOf(4)) {

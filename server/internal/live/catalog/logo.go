@@ -85,7 +85,8 @@ func (s *Service) handleLogos(ctx context.Context, _ *jobs.Job) error {
 				return err
 			}
 			raw := s.logoAddress(ctx, r)
-			state, hash := "failed", ""
+			var img image.Image
+			state := "failed"
 			if raw != "" {
 				if u, err := url.Parse(raw); err == nil {
 					if wait := logoPace - time.Since(last[u.Host]); wait > 0 {
@@ -93,21 +94,47 @@ func (s *Service) handleLogos(ctx context.Context, _ *jobs.Job) error {
 					}
 					last[u.Host] = time.Now()
 				}
-				if h, err := s.fetchLogo(ctx, r.ID, raw); err == nil {
-					state, hash = "ok", h
-				} else {
+				var err error
+				if img, err = s.fetchLogo(ctx, raw); err != nil {
 					s.log.Info("live logo not stored", "channel", r.ID, "code", fetchCode(err))
 				}
 			} else if r.LogoMode == "source" {
 				state = "none"
 			}
-			if err := wq.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{ID: r.ID, LogoState: state, LogoHash: nullString(hash),
-				Now: sql.NullInt64{Int64: s.nowMs(), Valid: true}}); err != nil {
-				return fmt.Errorf("store live logo state: %w", err)
+			if err := s.setQueuedLogo(ctx, wq, r, img, state); err != nil {
+				return err
 			}
 			done++
 		}
 	}
+}
+
+// setQueuedLogo stores the fetched image of a queued logo (img nil: the state alone) unless the
+// administrator uploaded an own logo meanwhile: logoMu orders it with UploadLogo, so an upload
+// is never replaced by a fetch that began before it.
+func (s *Service) setQueuedLogo(ctx context.Context, wq *liveq.Queries, r liveq.ListQueuedLiveLogosRow, img image.Image, state string) error {
+	s.logoMu.Lock()
+	defer s.logoMu.Unlock()
+	if cur, err := s.read.GetLiveChannel(ctx, r.ID); err == nil && cur.LogoMode == "upload" && r.LogoMode != "upload" {
+		return nil
+	}
+	hash := ""
+	if img != nil {
+		h, err := s.storeLogo(r.ID, img)
+		if err != nil {
+			s.log.Info("live logo not stored", "channel", r.ID, "code", fetchCode(err))
+		} else {
+			state, hash = "ok", h
+		}
+	}
+	if err := wq.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{ID: r.ID, LogoState: state, LogoHash: nullString(hash),
+		Now: sql.NullInt64{Int64: s.nowMs(), Valid: true}}); err != nil {
+		return fmt.Errorf("store live logo state: %w", err)
+	}
+	if hash != "" {
+		s.pruneLogos(r.ID, hash)
+	}
+	return nil
 }
 
 // logoAddress is the own address of the administrator or the logo of the first source entry.
@@ -127,34 +154,35 @@ func (s *Service) logoAddress(ctx context.Context, r liveq.ListQueuedLiveLogosRo
 	return v
 }
 
-// fetchLogo loads, checks and stores one logo and returns its hash.
-func (s *Service) fetchLogo(ctx context.Context, channelID int64, raw string) (string, error) {
+// fetchLogo loads and checks one logo and returns the decoded image.
+func (s *Service) fetchLogo(ctx context.Context, raw string) (image.Image, error) {
 	pu, fault := parseStreamURL(raw)
 	if fault != "" {
-		return "", &FetchError{Code: codeUnsupportedScheme}
+		return nil, &FetchError{Code: codeUnsupportedScheme}
 	}
 	if s.local(pu.u.Hostname()) {
-		return "", &FetchError{Code: codeLocalNotAllowed}
+		return nil, &FetchError{Code: codeLocalNotAllowed}
 	}
 	ctx, cancel := context.WithTimeout(ctx, logoTimeout)
 	defer cancel()
 	resp, err := s.fetch.Get(ctx, Request{URL: pu.u.String(), Accept: acceptImage, MaxBytes: maxLogoBytes})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if resp.Body == nil {
-		return "", &FetchError{Code: codeInvalidResponse}
+		return nil, &FetchError{Code: codeInvalidResponse}
 	}
 	data, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	img, err := decodeLogo(data)
+	release, err := s.decodeSlot(ctx)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return s.storeLogo(channelID, img)
+	defer release()
+	return decodeLogo(data)
 }
 
 // decodeLogo checks the header first (size, format), then decodes the whole image in Go.
@@ -183,8 +211,10 @@ func decodeLogo(data []byte) (image.Image, error) {
 	return img, nil
 }
 
-// storeLogo writes the PNG widths and removes older logos of the channel. The largest width is
-// scaled from the decoded image itself, without a full copy of it; the smaller ones from that.
+// storeLogo writes the PNG widths of the logo; the older logos of the channel stay until
+// pruneLogos after the commit that names the new hash, so a failed write keeps the logo the row
+// still names. The largest width is scaled from the decoded image itself, without a full copy of
+// it; the smaller ones from that.
 func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
 	src := largestLogo(img, LogoSizes[len(LogoSizes)-1])
 	var full bytes.Buffer
@@ -197,7 +227,6 @@ func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	old, _ := os.ReadDir(dir)
 	for _, w := range LogoSizes {
 		var b bytes.Buffer
 		if err := png.Encode(&b, scaleBox(src, w)); err != nil {
@@ -211,12 +240,36 @@ func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
 			return "", fmt.Errorf("store live logo: %w", err)
 		}
 	}
+	return hash, nil
+}
+
+// pruneLogos removes every logo file of the channel but those of hash, after the commit that
+// stored hash (review of stage 1b, finding 4).
+func (s *Service) pruneLogos(channelID int64, hash string) {
+	dir, err := s.cachePath(filepath.Join("logos", strconv.FormatInt(channelID, 10)), "")
+	if err != nil {
+		return
+	}
+	old, _ := os.ReadDir(dir)
 	for _, e := range old {
 		if len(e.Name()) < 16 || e.Name()[:16] != hash {
 			_ = os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
-	return hash, nil
+}
+
+// decodeSlots bounds the logos decoded and encoded at once (uploads and the logo job): each may
+// take up to 16 megapixels in memory (security review of stage 1b, finding 4).
+const decodeSlots = 2
+
+// decodeSlot waits for a free slot of logoSem; release frees it.
+func (s *Service) decodeSlot(ctx context.Context) (release func(), err error) {
+	select {
+	case s.logoSem <- struct{}{}:
+		return func() { <-s.logoSem }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // largestLogo returns img as NRGBA within a square of w pixels: a small image is copied (at most

@@ -278,7 +278,8 @@ fun ControlChip(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TvIcon(icon, TvDimens.Browse.Icon)
-            Text(text, style = TvType.bodyStrong, maxLines = 1)
+            // Too long for the room it gets: cut with «…», the icon after it stays.
+            Text(text, style = TvType.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (menu) TvIcon(SlouchcatIcon.Down, TvDimens.Button.Icon)
         }
     }

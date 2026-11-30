@@ -2456,7 +2456,8 @@
           "source_access_check": "ソース「{{source}}」：アクセス情報を確認してください。{{reason}}",
           "source_host_mismatch": "ソース「{{source}}」がオリジン外のホストを指定しています。そこへは認証情報を送りません。",
           "other": "ライブTVから{{time}}以降のお知らせがあります。",
-          "multicast_no_packets": "{{channel}}は{{time}}以降、マルチキャストのパケットを受信していません。マルチキャスト用のネットワークがない可能性があります。インストールガイドを参照してください。"
+          "multicast_no_packets": "{{channel}}は{{time}}以降、マルチキャストのパケットを受信していません。マルチキャスト用のネットワークがない可能性があります。インストールガイドを参照してください。",
+          "source_held": "「{{source}}」の新しいリストを保留しています。一度に変更された内容が多すぎます。これまでのチャンネルはそのまま残ります。"
         },
         "link": {
           "diagnostics": "診断を開く",
@@ -2531,7 +2532,8 @@
           "running": "実行中…",
           "ok": "正常",
           "unchanged": "変更なし",
-          "failed": "失敗"
+          "failed": "失敗",
+          "held": "保留中"
         },
         "progress": "実行中… {{total}}件中{{done}}件",
         "singleStream": "単一接続モード",
@@ -2570,9 +2572,13 @@
           "runs": "最近のインポート",
           "noRuns": "インポートはまだありません。",
           "targets": "ホームネットワーク内の固定接続先",
-          "interface": "インターフェイス"
+          "interface": "インターフェイス",
+          "refresh": "更新"
         },
-        "targets_other": "ホームネットワーク内の固定接続先{{number}}件"
+        "targets_other": "ホームネットワーク内の固定接続先{{number}}件",
+        "nextUnknown": "計算中",
+        "heldTitle": "「{{name}}」の新しいリストを保留しています。",
+        "heldBody": "一度に変更された内容が多すぎます。Slouchcatは何も取り込んでいません。これまでのチャンネルはそのまま残ります。最新のインポートで判断してください。"
       },
       "test": {
         "failed": "テスト失敗",
@@ -2697,7 +2703,7 @@
           "groups": "ソースのグループを取り込む",
           "numbers": "ソースのチャンネル番号を取り込む",
           "numbersHelp": "新しいチャンネルにのみ適用されます。独自の番号はそのまま残ります。",
-          "refresh": "このソースは手動で更新します（「今すぐ更新」）。"
+          "guard": "不完全なリストからの保護は常に有効です。チャンネルの3分の1を超える数がなくなるか、10分の1を超える数の名前が一度に変わると、Slouchcatはリストを保留して確認します。"
         },
         "test": {
           "help": "Slouchcatはアドレスに1回アクセスするだけで、チャンネルは変更しません。",
@@ -2724,7 +2730,8 @@
           "address": "アドレスとアクセス情報",
           "headers": "ヘッダーとユーザーエージェント",
           "origins": "オリジン",
-          "takeover": "取り込み"
+          "takeover": "取り込み",
+          "refresh": "更新"
         },
         "summary": {
           "access": "ユーザーとパスワードを設定済み",
@@ -2737,7 +2744,13 @@
         "confirmTitle": "このソースの受信を再構築しますか？",
         "confirmBody_other": "現在、{{count}}人の視聴者がこのソースで視聴中です。変更すると、再生は5秒以内に終了して再接続されます。",
         "confirmAction": "変更",
-        "remove": "ソースを外す"
+        "remove": "ソースを外す",
+        "refresh": {
+          "every": "自動で更新",
+          "suggestion": "推奨：24時間ごと、Xtreamは12時間ごと。",
+          "at": "時刻",
+          "atHelp": "空欄：時刻を指定しません。サーバーの時刻が基準です。"
+        }
       },
       "import": {
         "title": "インポート",
@@ -2753,7 +2766,8 @@
           "duplicate": "重複の可能性",
           "faulty": "不正な項目",
           "unchanged": "変更なし",
-          "blockedLocal": "ホームネットワーク内の接続先は許可されていません"
+          "blockedLocal": "ホームネットワーク内の接続先は許可されていません",
+          "wouldMiss": "消える見込み"
         },
         "keptAlways": "常に保持されるもの：独自の名前、独自のロゴ、グループ、チャンネル番号、視聴者のお気に入り、割り当て。",
         "missingNote": "消失したチャンネルは視聴者には表示されません。情報は保存されたままです。",
@@ -2784,14 +2798,16 @@
         "kept": {
           "own_name": "独自の名前を保持",
           "own_logo": "独自のロゴを保持",
-          "own_number": "独自の番号を保持"
+          "own_number": "独自の番号を保持",
+          "own_groups": "独自のグループを保持"
         },
         "outcome": {
           "running": "実行中",
           "ok": "正常",
           "unchanged": "変更なし",
           "failed": "失敗",
-          "preview": "プレビュー"
+          "preview": "プレビュー",
+          "held": "保留中"
         },
         "countsLine": "新規{{new}}件 · 変更{{changed}}件 · 消失{{missing}}件",
         "failedTitle": "リストを読み込めませんでした：{{reason}}",
@@ -2803,7 +2819,25 @@
         "deleteBody_other": "{{count}}件のプロフィールがお気に入りに登録しています。お気に入りは失われます。",
         "deleted": "「{{name}}」を削除しました。",
         "blockedLocal_other": "{{number}}件の項目が、許可されていないホームネットワーク内の接続先を指しています。",
-        "blockedLocalBody": "Slouchcatはこれらにアクセスしておらず、このソースでその接続先を許可するまで接続することはありません。"
+        "blockedLocalBody": "Slouchcatはこれらにアクセスしておらず、このソースでその接続先を許可するまで接続することはありません。",
+        "held": {
+          "renamed_other": "新しいリストでは、{{before}}チャンネル中{{after}}チャンネルの名前が一度に変わっています。Slouchcatはリストを保留し、何も変更していません。",
+          "keep": "このままにする",
+          "applying": "「{{name}}」のリストを取り込んでいます。",
+          "applied": "リストを取り込んでいます。進行状況はソースで確認できます。",
+          "toSource": "ソースへ",
+          "missing": "新しいリストのチャンネル数は以前より{{share}}%少なくなっています。Slouchcatはリストを保留し、チャンネルを非表示にしていません。",
+          "applyMissing_other": "それでも取り込み、{{number}}チャンネルを非表示にする…",
+          "applyRenamed_other": "それでも取り込み、{{number}}件の名前を変更する…",
+          "bodyMissing": "それでも取り込むと、これらのチャンネルは視聴者に表示されなくなります。情報は保存されたままです。このままにすると、次回の更新まで何も変わりません。",
+          "bodyRenamed": "それでも取り込むと、これらのチャンネルの名前は新しいリストのものになります。独自の名前はそのまま残ります。このままにすると、次回の更新まで何も変わりません。",
+          "confirmTitle": "「{{name}}」のリストをこのまま取り込みますか？",
+          "confirmMissing_other": "{{number}}チャンネルが新しいリストになく、視聴者に表示されなくなります。お気に入り、番号、グループは保存され、チャンネルが戻ると再び有効になります。",
+          "confirmRenamed_other": "{{number}}チャンネルの名前が新しいリストのものになります。独自の名前はそのまま残ります。",
+          "confirmAction": "取り込む"
+        },
+        "wouldMissNote": "これらのチャンネルは新しいリストにありません。リストが保留中の間は、視聴者に引き続き表示されます。",
+        "groupsSkipped_other": "新しいグループ{{number}}件を作成していません（1回の実行につき最大{{max}}件）。次回の実行で作成されます。"
       },
       "channels": {
         "title": "チャンネル",
@@ -2823,7 +2857,9 @@
           "sort": "並べ替え",
           "all": "すべて",
           "allSources": "すべてのソース",
-          "allCategories": "すべてのカテゴリー"
+          "allCategories": "すべてのカテゴリー",
+          "group": "グループ",
+          "allGroups": "すべてのグループ"
         },
         "sort": {
           "number": "番号",
@@ -2844,7 +2880,8 @@
           "category": "カテゴリー",
           "sources": "ソース",
           "status": "状態",
-          "enabled": "有効"
+          "enabled": "有効",
+          "choose": "選択"
         },
         "inSource": "ソース：{{name}}",
         "sourcesValue_other": "{{number}}（使用中：{{name}}）",
@@ -2867,7 +2904,15 @@
         "disableTitle": "{{name}}を非表示にしますか？",
         "disableBody_other": "{{count}}人の視聴者は最長12時間まで視聴を続けられます。非表示はセキュリティ対策ではありません。",
         "disable": "非表示",
-        "disableAndEnd": "非表示にしてすぐに終了"
+        "disableAndEnd": "非表示にしてすぐに終了",
+        "tabs": {
+          "label": "チャンネル、グループ、重複",
+          "channels": "チャンネル",
+          "groups": "グループ",
+          "duplicates": "重複"
+        },
+        "chooseLabel": "{{name}}を選択",
+        "chooseLoaded": "リストのチャンネルをすべて選択"
       },
       "editor": {
         "close": "チャンネルを閉じる",
@@ -2900,7 +2945,7 @@
         "logoUrlHelp": "公開アドレスのみ。画像はサーバーが取得します。",
         "logoAfterSave": "独自のアドレスは保存後に表示されます。",
         "noGroups": "グループなし",
-        "groupsHelp": "グループはソースから取り込まれます。独自のグループは今後対応予定です。",
+        "groupsHelp": "独自のグループとソースのグループです。ここで選んだグループは、更新後もチャンネルに残ります。",
         "streamsSummary_other": "{{number}}件のソース、使用中：{{name}}",
         "streamsHelp": "最初のソースが停止すると、Slouchcatは次回の選局時に次のソースを使います。",
         "rank": "{{rank}}. {{name}}",
@@ -2933,7 +2978,27 @@
         "delete": "チャンネルを削除",
         "deleteTitle": "チャンネル「{{name}}」を削除しますか？",
         "deleteBody_other": "{{count}}件のプロフィールがお気に入りに登録しています。お気に入りは失われます。",
-        "deleted": "「{{name}}」を削除しました。"
+        "deleted": "「{{name}}」を削除しました。",
+        "groups": "チャンネルのグループ",
+        "groupHidden": "視聴者には非表示",
+        "noGroupsYet": "グループはまだありません。",
+        "toGroups": "グループを作成",
+        "logoUpload": "ファイルをアップロード",
+        "logoUploaded": "アップロードしたファイル",
+        "logoPick": "ファイルを選択",
+        "logoReplace": "別のファイルを選択",
+        "logoPicked": "選択済み：{{name}}。「保存」でアップロードされます。",
+        "logoStored": "アップロードしたロゴが保存されています。",
+        "logoNone": "ファイルはまだ選択されていません。",
+        "logoUploadHelp": "PNGのみ、10 MB以下、各辺4096ピクセル以下。Slouchcatは適用前に画像を確認します。",
+        "logoTooLarge": "ファイルが10 MBを超えています。",
+        "split": "別のチャンネルとして分離",
+        "splitLabel": "{{name}}を別のチャンネルとして分離",
+        "splitTitle": "「{{name}}」を別のチャンネルとして分離しますか？",
+        "splitBody": "このソースは、リスト上の名前で新しいチャンネルになります。お気に入りは「{{name}}」に残ります。",
+        "splitViewers_other": "チャンネルが現在このソースで再生されている場合、{{count}}件の再生が5秒以内に終了します。",
+        "splitAction": "分離",
+        "splitDone": "「{{name}}」は別のチャンネルになりました。"
       },
       "streams": {
         "title": "アクティブなストリーム",
@@ -3238,6 +3303,176 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "手動のみ",
+        "weekly": "毎週",
+        "hours_other": "{{count}}時間ごと",
+        "minutes_other": "{{count}}分ごと",
+        "at": "{{time}}を起点に{{every}}"
+      },
+      "bulk": {
+        "label": "一括編集",
+        "chosen_other": "{{number}}件を選択中",
+        "allChosen_other": "該当する{{number}}件をすべて選択中",
+        "chooseAll_other": "該当する{{number}}件をすべて選択",
+        "clear": "選択を解除",
+        "button": {
+          "enable": "有効化",
+          "disable": "無効化",
+          "add_group": "グループに追加…",
+          "remove_group": "グループから外す…",
+          "country": "国…",
+          "language": "言語…",
+          "category": "カテゴリー…",
+          "numbers": "番号を割り当て…",
+          "merge": "統合…"
+        },
+        "title": {
+          "enable": "チャンネルを有効化",
+          "disable": "チャンネルを無効化",
+          "add_group": "グループに追加",
+          "remove_group": "グループから外す",
+          "country": "国を設定",
+          "language": "言語を設定",
+          "category": "カテゴリー",
+          "numbers": "番号を割り当て"
+        },
+        "appliesTo_other": "{{number}}チャンネルに適用されます。",
+        "appliesToMatches_other": "{{number}}チャンネルに適用されます（フィルターに該当するすべて）。",
+        "apply": "適用",
+        "assign": "番号を割り当て",
+        "enableBody": "チャンネルが視聴者に表示されます。ソースのないチャンネルはオフのままです。",
+        "disableBody": "無効化すると、新たな視聴に対してチャンネルがすぐに非表示になりますが、再生中のものは終了しません。再生は視聴者が離れるまで、最長12時間続きます。すぐに終了するには、個々のチャンネルで操作してください。",
+        "group": "グループ",
+        "noGroups": "グループはまだありません。「グループ」タブで作成してください。",
+        "countryHelp": "2文字。例：CH。空欄にすると国を削除します。",
+        "languageHelp": "言語コード。例：de。空欄にすると言語を削除します。",
+        "categoryMode": "操作",
+        "categoryAdd": "カテゴリーを追加",
+        "categoryRemove": "カテゴリーを削除",
+        "start": "開始番号",
+        "step": "間隔",
+        "existing": "既存の番号",
+        "overwrite": "上書きする",
+        "fill": "空欄のみ埋める",
+        "order": "現在の並び順（{{sort}}）で割り当てます。番号で順序が決まり、番号のないチャンネルはその後に名前順で並びます。",
+        "changed_other": "{{number}}チャンネルを変更しました。",
+        "numbered_other": "{{number}}件の番号を割り当てました。",
+        "more": "…ほか{{number}}件。",
+        "numberTaken": "{{name}}：番号はすでに{{other}}に割り当てられています。",
+        "menu": "操作…",
+        "numbersAll": "すべての番号を割り当て…",
+        "refused_other": "何も割り当てていません：{{number}}チャンネルで番号が合いません。",
+        "outOfRange": "{{name}}：番号が範囲外です（最大{{max}}）。",
+        "rowError": "{{name}}：この番号は使えません。",
+        "numberMin": "1以上にしてください。",
+        "tooMany": "フィルターに一致するチャンネルが{{max}}件を超えています。条件を絞り込んで、もう一度お試しください。"
+      },
+      "groups": {
+        "intro": "グループは視聴者向けにチャンネルを整理するものです。権限ではありません。ライブTVを視聴できる人には、有効なチャンネルがすべて表示されます。",
+        "add": "グループを追加",
+        "addTitle": "グループを追加",
+        "editTitle": "グループ「{{name}}」を編集",
+        "caption": "チャンネルグループ",
+        "empty": "グループはありません。",
+        "columns": {
+          "name": "名前",
+          "origin": "由来",
+          "channels": "チャンネル",
+          "visible": "視聴者に表示",
+          "order": "順序",
+          "actions": "操作"
+        },
+        "own": "独自",
+        "fromSource": "ソース「{{name}}」から",
+        "sourceKey": "カテゴリー「{{key}}」",
+        "visibleLabel": "{{name}}を視聴者に表示",
+        "shown": "「{{name}}」は視聴者に表示されます。",
+        "hidden": "「{{name}}」は視聴者に表示されません。",
+        "edit": "編集",
+        "editLabel": "{{name}}を編集",
+        "delete": "削除",
+        "deleteLabel": "{{name}}を削除",
+        "deleteTitle": "グループ「{{name}}」を削除しますか？",
+        "deleteBody_other": "{{number}}チャンネルはそのまま残り、グループだけがなくなります。",
+        "deleted": "グループ「{{name}}」を削除しました。",
+        "sourceNote": "ソースのグループは、名前の変更（独自の名前は更新後も残ります）と非表示はできますが、ソースが提供している間は削除できません。",
+        "name": "名前",
+        "nameKept": "独自の名前は更新後も残ります。",
+        "nameMissing": "グループの名前を入力してください。",
+        "visible": "視聴者に表示",
+        "channels": "グループのチャンネル",
+        "search": "チャンネルを検索",
+        "results_other": "{{number}}件",
+        "chosen_other": "選択済み：{{number}}チャンネル",
+        "noneChosen": "チャンネルはまだ選択されていません。",
+        "unpick": "{{name}}をグループから外す",
+        "sourceChannels": "このグループのチャンネルはソース「{{name}}」から提供されています。グループの名前変更と非表示ができます。",
+        "save": "保存",
+        "saved": "グループ「{{name}}」を保存しました。",
+        "close": "グループの編集を閉じる",
+        "strip": "グループの数値",
+        "countAll": "グループ",
+        "countVisible": "視聴者に表示中",
+        "countOwn": "独自",
+        "hide": "視聴者に非表示",
+        "show": "視聴者に表示"
+      },
+      "duplicates": {
+        "intro": "Slouchcatは、同じ内容を映していると思われるチャンネルを見つけます。何をまとめるかはご自身で決めてください。",
+        "caption": "重複の可能性",
+        "empty": "重複の可能性はありません。",
+        "columns": {
+          "channels": "チャンネル",
+          "reason": "理由",
+          "keep": "提案",
+          "actions": "操作"
+        },
+        "reason": {
+          "epg_id": "同じEPG ID「{{id}}」",
+          "name": "整理後の名前が同じ",
+          "stream": "同じストリームアドレス"
+        },
+        "stays": "「{{name}}」を残す",
+        "merge": "統合…",
+        "mergeLabel": "{{names}}を統合",
+        "dismiss": "重複ではない",
+        "dismissLabel": "{{names}}：重複ではない",
+        "dismissed": "{{names}}は重複ではないとSlouchcatが記憶しました。",
+        "firstOnly": "{{total}}件中、最初の{{shown}}件の提案。",
+        "byHand": "その他のチャンネルは手動で統合します。「チャンネル」タブで2つ以上選び、「統合…」を押してください。元に戻すには、チャンネルの「ソース」→「別のチャンネルとして分離」を使います。",
+        "strip": "重複の数値",
+        "suggestions": "提案",
+        "dismissTitle": "{{names}}を「重複ではない」として記憶しますか？",
+        "dismissBody": "今後、Slouchcatはこれらのチャンネルの統合を提案しません。この操作は元に戻せません。手動での統合は引き続き可能です。"
+      },
+      "merge": {
+        "title": "チャンネルを統合",
+        "step1": "1 · どのチャンネルを残しますか？",
+        "step2": "2 · 残すチャンネルに何を引き継ぎますか？",
+        "step3": "3 · この順序のソース",
+        "step4": "4 · 概要",
+        "noNumber": "番号なし",
+        "field": {
+          "name": "名前",
+          "logo": "ロゴ",
+          "number": "番号",
+          "countryLanguageCategories": "国、言語、カテゴリー"
+        },
+        "from": "「{{name}}」から",
+        "logoOf": "「{{name}}」のロゴ",
+        "unionGroups": "グループをまとめる",
+        "unionGroupsOn": "残すチャンネルは、統合するチャンネルのすべてのグループに入ります。",
+        "unionGroupsOff": "残すチャンネルは「{{name}}」のグループだけを保持します。",
+        "stays": "「{{name}}」を残します。",
+        "becomesMain": "「{{name}}」がメインソースになります。",
+        "becomesBackup": "「{{name}}」が予備ソース{{rank}}になります。",
+        "favoritesMoved_other": "{{number}}件のお気に入りが「{{name}}」に移ります。",
+        "duplicatesDropped_other": "プロフィールに残すチャンネルがすでにあるため、重複した{{number}}件の登録はなくなります。",
+        "viewers_other": "現在{{number}}人の視聴者が、なくなるチャンネルのいずれかを視聴しています。統合すると、再生は5秒以内に終了します。",
+        "action": "統合",
+        "done_other": "「{{name}}」のソースは{{number}}件になりました（この順序）。"
       }
     },
     "editor": {
@@ -6783,12 +7018,17 @@
         "livetv_sources_refresh": {
           "name": "チャンネルリストを更新",
           "description": "ソースのチャンネルリストを読み込み直し、チャンネルを照合します。独自の名前、ロゴ、番号、お気に入りはそのまま残ります。",
-          "trigger": "「今すぐ更新」とソースの追加"
+          "trigger": "「今すぐ更新」、ソースの追加、ソースのスケジュール、「それでもリストを取り込む」"
         },
         "livetv_logo_fetch": {
           "name": "チャンネルロゴを取得",
           "description": "チャンネルのロゴを、速度を抑えてサーバー経由で取得し、保存します。",
           "trigger": "新しいロゴまたは変更されたロゴを含むインポート"
+        },
+        "livetv_sources_poll": {
+          "name": "スケジュールによるチャンネルリスト",
+          "description": "毎分、更新時期になったソースを確認し、それぞれの更新を開始します。",
+          "trigger": "毎分のスケジュール：「自動で更新」が設定されたソース"
         }
       },
       "tabs": {
@@ -9345,7 +9585,7 @@
       "slow": "いつもより時間がかかっています…",
       "reconnecting": "再接続中…",
       "retryIn": "次の試行まで{{seconds}}秒",
-      "fallback": "バックアップのソースに切り替えました。",
+      "fallback": "予備ソースに切り替えました。",
       "retuned": "再度選局しました",
       "oldestGone": "最も古い1分間が破棄されました。{{time}}から再開します。",
       "pausedTooLong": "一時停止が長すぎたため、再生をやり直しました。",

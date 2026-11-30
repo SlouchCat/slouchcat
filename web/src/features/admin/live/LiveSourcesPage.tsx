@@ -17,7 +17,7 @@ import {
   type DataColumn,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
-import { clockText, codeText, liveProblem, siteText } from './format';
+import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
 import { protocolText, targetsHref } from './netTargets';
 import {
@@ -118,8 +118,8 @@ function SourcesContent() {
     {
       key: 'next',
       header: t('admin.live.sources.columns.next'),
-      // An automatic refresh comes with stage 1b; until then only by hand.
-      cell: () => t('admin.live.sources.byHand'),
+      // The refresh on a schedule (stage 1b): the next run, else «nur von Hand».
+      cell: (source) => <NextRefresh source={source} />,
     },
     {
       key: 'actions',
@@ -127,7 +127,7 @@ function SourcesContent() {
       hideHeader: true,
       align: 'end',
       cell: (source) => (
-        <span className={styles.actions}>
+        <span className={`${styles.actions} ${styles.noWrap}`}>
           <AriaButton
             variant="ghost"
             size="sm"
@@ -162,6 +162,7 @@ function SourcesContent() {
 
   const list = sources.data ?? [];
   const failed = list.filter((source) => source.importState === 'failed');
+  const held = list.filter((source) => source.importState === 'held');
 
   return (
     <AdminPage
@@ -193,6 +194,21 @@ function SourcesContent() {
             }
           >
             {t('admin.live.sources.failedBody')}
+          </Notice>
+        ))}
+        {held.map((source) => (
+          <Notice
+            key={source.id}
+            tone="warning"
+            live={false}
+            title={t('admin.live.sources.heldTitle', { name: source.name })}
+            actions={
+              <TextLink href={`${paths.adminLiveSources}?open=${source.id}`}>
+                {t('admin.live.sources.lastRuns')}
+              </TextLink>
+            }
+          >
+            {t('admin.live.sources.heldBody')}
           </Notice>
         ))}
         {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
@@ -306,7 +322,12 @@ function ImportState({ source }: { source: LiveSource }) {
         {targetsBadge}
       </span>
     );
-  const tone = source.importState === 'failed' ? 'danger' : 'success';
+  const tone =
+    source.importState === 'failed'
+      ? 'danger'
+      : source.importState === 'held'
+        ? 'warning'
+        : 'success';
   return (
     <span className={styles.nameText}>
       <span className={styles.state}>
@@ -360,6 +381,7 @@ function SourceDetails({ source }: { source: LiveSource }) {
             t('admin.live.sources.details.access'),
             t(source.hasCredentials ? 'admin.live.secret.set' : 'admin.live.secret.notSet'),
           ],
+          [t('admin.live.sources.details.refresh'), refreshText(t, source.refresh, locale)],
           [t('admin.live.sources.details.newChannels'), onOff(source.newChannelsEnabled)],
           [t('admin.live.sources.details.groups'), number.format(source.counts.groups)],
           [t('admin.live.sources.details.missing'), number.format(source.counts.missing)],
@@ -391,7 +413,15 @@ function SourceDetails({ source }: { source: LiveSource }) {
           {runs.data.slice(0, 5).map((run) => (
             <li key={run.id} className={styles.row}>
               <span className={styles.rowHead}>
-                <StatusDot state={run.outcome === 'failed' ? 'danger' : 'success'} />
+                <StatusDot
+                  state={
+                    run.outcome === 'failed'
+                      ? 'danger'
+                      : run.outcome === 'held'
+                        ? 'warning'
+                        : 'success'
+                  }
+                />
                 <TextLink href={paths.adminLiveImport(source.id, run.id)}>
                   {[
                     clockText(run.startedAt, now, locale),
@@ -453,5 +483,24 @@ function OutsideTargets({ source }: { source: LiveSource }) {
         </ButtonLink>
       </span>
     </section>
+  );
+}
+
+/** «Nächste»: the next run on the schedule with its interval, or «nur von Hand» (stage 1b). */
+function NextRefresh({ source }: { source: LiveSource }) {
+  const { t, i18n } = useTranslation();
+  const now = useNow();
+  const locale = intlLocale(i18n.language);
+  const refresh = source.refresh;
+  if (!refresh || refresh.everyMinutes === 0) return <>{t('admin.live.sources.byHand')}</>;
+  return (
+    <span className={styles.nameText}>
+      <span>
+        {refresh.next === undefined
+          ? t('admin.live.sources.nextUnknown')
+          : clockText(refresh.next, now, locale)}
+      </span>
+      <span className={styles.sub}>{refreshText(t, refresh, locale)}</span>
+    </span>
   );
 }

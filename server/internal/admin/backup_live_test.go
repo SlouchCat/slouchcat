@@ -32,7 +32,11 @@ func (st *stack) seedLive(t *testing.T) []string {
 	exec(t, st.db.Write,
 		`INSERT INTO live_source_origins (source_id, origin, added_by, created_at) VALUES (1, 'https://fake-host-1.example.invalid:443', 'default', 1)`,
 		`INSERT INTO live_channels (id, name, name_norm, sort_key, number, logo_mode, logo_url_enc, created_at, updated_at)
-		   VALUES (1, 'Sender', 'sender', 'sender', 1, 'url', 'v2:placeholder-for-the-update', 1, 1)`)
+		   VALUES (1, 'Sender', 'sender', 'sender', 1, 'url', 'v2:placeholder-for-the-update', 1, 1)`,
+		// Stage 1b: a group of the source and an own group, both with the channel (no secrets).
+		`INSERT INTO live_groups (id, name, source_id, source_key, position, created_at, updated_at)
+		   VALUES (1, 'Gruppe', 1, 'Gruppe', 0, 1, 1), (2, 'Eigene', NULL, NULL, 1, 1, 1)`,
+		`INSERT INTO live_group_channels (group_id, channel_id, origin) VALUES (1, 1, 'source'), (2, 1, 'manual')`)
 	for _, q := range []struct {
 		sql  string
 		args []any
@@ -56,7 +60,8 @@ func (st *stack) seedLive(t *testing.T) []string {
 // TestBackupWithoutSecretsLivePlaceholder (AK-L-247, AK-L-329, RD-08): every encrypted live value
 // of the copy is the placeholder v0:, not NULL; the CHECK rules, integrity_check and
 // foreign_key_check pass; a byte search finds neither a test value nor v2: ciphertext; the live
-// database keeps its values; a backup with secrets keeps them too.
+// database keeps its values; a backup with secrets keeps them too. The groups of stage 1b stay in
+// the copy without secrets.
 func TestBackupWithoutSecretsLivePlaceholder(t *testing.T) {
 	ctx := context.Background()
 	st := newStack(t, "0.9.0")
@@ -74,6 +79,7 @@ func TestBackupWithoutSecretsLivePlaceholder(t *testing.T) {
 		`SELECT count(*) FROM live_channel_streams WHERE list_referer_enc IS NULL`:                                                             1,
 		`SELECT count(*) FROM live_channels WHERE logo_url_enc = 'v0:'`:                                                                        1,
 		`SELECT count(*) FROM live_sources WHERE site = 'https://fake-host-1.example.invalid'`:                                                 1,
+		`SELECT count(*) FROM live_group_channels gc JOIN live_groups g ON g.id = gc.group_id WHERE gc.channel_id = 1`:                         2,
 	} {
 		if got := count(t, db, query); got != want {
 			t.Errorf("%s = %d, want %d", query, got, want)

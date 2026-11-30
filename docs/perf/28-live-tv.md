@@ -1,7 +1,7 @@
 # Konzept 28 «Live-TV»: Werte beim Bau
 
-Stand 29. November 2026, Stufe 1a «Sender schauen» (Zweig `claude/live-tv-sender`) und Stufe H «Quellen im
-Heimnetz» (Abschnitt unten). Die Messungen der Stufe V
+Stand 30. November 2026, Stufe 1a «Sender schauen» (Zweig `claude/live-tv-sender`), Stufe H «Quellen im
+Heimnetz» und Stufe 1b «Senderverwaltung erweitert» (Abschnitte unten). Die Messungen der Stufe V
 (`docs/planning/28-live-tv/18-umsetzungsplan.md` Abschnitt 2.2, V-1 bis V-13) und die Messungen während des Baus
 (`17` Abschnitt 8.2: `05` M-1, M-6, M-7, M-8, M-22, `13` M-2, M-5, M-6) hat Marco am 29. November 2026 gestrichen
 (dritter Nachtrag zu Frage 37); sie sind kein Tor und hier **nicht** gemacht. Was unten steht, sind Werte, die beim
@@ -34,10 +34,24 @@ Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner gegen den Simu
 | Tests der API gegen den Simulator | `-run 'Sim$' ./internal/api/` mit `-race`: 36,6 s für alle Sim-Tests (1a und H, darunter `TestLiveHomeNetworkUDPSim`, `TestLiveNetTargetEndToEndSim`) | lokaler Lauf | P9 |
 | Wöchentliches Fuzzing der Parser | 11 Ziele (neu `FuzzRTP`) × 60 s, jetzt alle mit `-race`, plus Minimieren: rund 14 min (geschätzt, noch kein Lauf) | `task server:fuzz:live` | P9 |
 
+### Stufe 1b «Senderverwaltung erweitert» (Zweig `claude/live-tv-gruppen`)
+
+Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner (28 Kerne), kein Tor. Die CT-Zeiten von
+`AK-L-058` und `AK-L-052` sind gestrichen.
+
+| Wert | Ergebnis | Wie gemessen | Paket |
+|---|---|---|---|
+| Neun Massenaktionen auf 500 Sendern (aktivieren, deaktivieren, Gruppe, Land, Sprache, Kategorie), je eine Schreibtransaktion | 1,2 s (Bericht P3); im Nachlauf von P6 0,59 s für den ganzen Test ohne `-race`, 19,2 s unter `-race` mit dem Aufbau der 500 Sender; Grenze im Test 5 s | `TestBulkFiveHundred` | P3, P6 |
+| Duplikat-Vorschläge über 10'000 Sender je Anfrage | unter 2 s (Grenze im Test); im Nachlauf von P6 0,52 s für den ganzen Test ohne `-race` | `TestDuplicatesTenThousand` | P5, P6 |
+| Import einer Liste mit 10'000 Einträgen nach Stufe 1b (Gruppenpflege im Import) | 0,60 s für den einen Schreibvorgang der Quelle (RD-03, Grenze im Test 2 s; in 1a 0,56 s) | `TestImportTenThousandOneTransaction` | P3, P6 |
+| Zusammenführen Ende zu Ende über die API | Empfänger des aufgegebenen Senders schon bei der ersten Abfrage nach der Antwort zu (Grenze 5 s); der ganze Test 28,7 s unter `-race`, fast alles Warten auf «läuft» und den Herzschlag (höchstens ein Aufruf je 2 s) | `TestLiveMergeEndToEndSim` | P6 |
+| Zurückgehaltene Liste Ende zu Ende über die API (1'000 Einträge, dann 100) | 21,3 s unter `-race` für drei Läufe und die Abfragen | `TestLiveHeldListEndToEndSim` | P6 |
+
 **Nicht gemessen (Not covered):** Umschaltzeiten nach `05` Abschnitt 8 (Benchmark ab Stufe 3), 20 Clients
 30 Minuten (`13` M-3), Umschaltlast über die API, RSS je FFmpeg und Backend (QSV, NVENC), Langläufe (72 Stunden,
 7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari); für Stufe H Paketverlust unter Last
-je Netzmodus (Bridge mit Port, «host», `macvlan`/`ipvlan`) auf CT, Multicast durch `vmbr` auf pve2.
+je Netzmodus (Bridge mit Port, «host», `macvlan`/`ipvlan`) auf CT, Multicast durch `vmbr` auf pve2; für Stufe 1b
+die Zeiten der Massenbearbeitung und der Duplikate mit 10'000 Sendern auf CT 190.
 
 **Bekannte Grösse ohne Messung:** `getLivePlaySegment` liefert ein Segment als Kopie aus dem Ring (`[]byte`). Der
 Ring überschreibt sich laufend; eine Antwort, die während des Sendens aus dem Ring liest, müsste mitten im Segment

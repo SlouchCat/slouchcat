@@ -26,7 +26,8 @@ import (
 // Runs of an import, previews and the job types (07 7.3, 08 3.7, R-2).
 
 const (
-	// JobRefresh imports a source ("Jetzt aktualisieren"; by hand only in stage 1a, R-2).
+	// JobRefresh imports a source: "Jetzt aktualisieren", the planner JobPoll (stage 1b) and
+	// «Liste trotzdem so übernehmen» of a held run.
 	JobRefresh = "livetv.sources.refresh"
 	// JobLogo loads the queued channel logos.
 	JobLogo = "livetv.logo.fetch"
@@ -42,14 +43,21 @@ const (
 type refreshPayload struct {
 	SourceID int64  `json:"sourceId"`
 	Trigger  string `json:"trigger"`
+	// HeldImportID is the held run whose list a run with trigger apply_held applies.
+	HeldImportID int64 `json:"heldImportId,omitempty"`
 }
 
-// RegisterJobs registers the two job types and the cleanup of expired uploads and previews
+// RegisterJobs registers the three job types and the cleanup of expired uploads and previews
 // (jobs.prune).
 func (s *Service) RegisterJobs(r *jobs.Registry) {
 	r.Register(jobs.Type{
 		Name: JobRefresh, Group: jobGroup, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerManual,
 		Priority: jobs.ManualPriority, Handler: s.handleRefresh, Run: s.runAllRefresh,
+	})
+	atStart := time.Duration(0) // sources due while the server was down run at once
+	r.Register(jobs.Type{
+		Name: JobPoll, Group: jobGroup, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerSchedule,
+		Priority: pollPriority, Run: s.runPoll, Every: pollEvery, StartDelay: &atStart,
 	})
 	r.Register(jobs.Type{
 		Name: JobLogo, Group: jobGroup, Pool: jobs.PoolDownload, Trigger: jobs.TriggerEvent,
@@ -89,6 +97,14 @@ func (s *Service) enqueueRefresh(ctx context.Context, q *jobs.Queue, sourceID in
 	if _, err := q.RaiseQueuedPriority(ctx, id, prio); err != nil {
 		return 0, err
 	}
+	// A refresh of the planner that waits for its time under the same key runs now, as this one
+	// (AK-L-046: by hand and on schedule at once give one run).
+	if _, err := q.PullQueuedForward(ctx, id); err != nil {
+		return 0, err
+	}
+	if _, err := q.SetQueuedPayload(ctx, id, payload); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 
@@ -123,8 +139,17 @@ func (s *Service) handleRefresh(ctx context.Context, j *jobs.Job) error {
 	if p.Trigger == "" {
 		p.Trigger = "manual"
 	}
-	_, err := s.RunImport(ctx, p.SourceID, p.Trigger)
-	if errors.Is(err, model.ErrNotFound) || errors.Is(err, model.ErrLiveImportRunning) {
+	var err error
+	switch {
+	case p.Trigger == triggerApplyHeld:
+		_, err = s.applyHeld(ctx, p.SourceID, p.HeldImportID)
+	case p.Trigger == triggerSchedule && !s.scheduledDue(ctx, p.SourceID):
+		jobs.Skip(ctx)
+		return nil
+	default:
+		_, err = s.RunImport(ctx, p.SourceID, p.Trigger)
+	}
+	if errors.Is(err, model.ErrNotFound) || errors.Is(err, model.ErrLiveImportRunning) || errors.Is(err, model.ErrLiveConflict) {
 		jobs.Skip(ctx)
 		return nil
 	}
@@ -288,14 +313,17 @@ func (s *Service) setProgress(id int64, done, total int) {
 
 // RunImport imports source sourceID now (the handler of JobRefresh) and returns the id of the
 // run. A failed fetch or parse ends the run as failed with a stable code and changes no channel
-// (LTV-018.20, AK-L-021); only ErrNotFound, ErrLiveImportRunning and database errors are errors.
+// (LTV-018.20, AK-L-021); a list the guard of 07 7.3 step 3 holds ends held and changes no channel
+// either (stage 1b). Only ErrNotFound, ErrLiveImportRunning and database errors are errors.
 func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, importDeadline)
 	defer cancel()
-	run, src, err := s.startRun(ctx, sourceID, trigger)
+	run, src, err := s.startRun(ctx, sourceID, trigger, nil)
 	if err != nil {
 		return 0, err
 	}
+	held := false
+	defer func() { s.runEnded(ctx, sourceID, held) }()
 	defer s.setProgress(sourceID, 0, 0)
 	ctx, stop := s.trackImport(ctx, sourceID)
 	defer stop()
@@ -347,8 +375,15 @@ func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string)
 	}
 	pl := s.compare(lr.list, lr.account(), sp.scope.Rules.Targets, ex, locks, favs)
 	pl.hostMis = lr.hostMis
-	if pl.incomplete() {
-		return run.id, s.failRun(context.WithoutCancel(ctx), run, codeListIncomplete, 0, pl)
+	if why := holdReason(pl, src.GuardIncomplete == 1); why != nil {
+		// The validators stay those of the applied list: the next run reads this list again.
+		held = true
+		hd := heldData{previewData: previewData{Kind: src.Kind, Base: lr.base, HostMis: lr.hostMis, Categories: lr.categories, List: lr.list},
+			RulesRev: src.RulesRev, ETag: lr.etag, LastModified: lr.lm, SHA256: lr.sha}
+		if err := s.holdRun(context.WithoutCancel(ctx), run, pl, why, hd); err != nil {
+			return abort(err)
+		}
+		return run.id, nil
 	}
 	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, validators); err != nil {
 		if ctx.Err() != nil || errors.Is(err, errRulesChanged) {
@@ -391,12 +426,24 @@ func (s *Service) cancelImport(sourceID int64) {
 }
 
 // startRun marks the source running (a conditional update: one run at a time) and records the
-// run.
-func (s *Service) startRun(ctx context.Context, sourceID int64, trigger string) (importRun, *sourceRow, error) {
+// run. check, when not nil, runs in the transaction that marks the source running, so nothing
+// else runs between it and the run: an error of check leaves the source and its runs as they were
+// and is the error of startRun.
+func (s *Service) startRun(ctx context.Context, sourceID int64, trigger string, check func(q *liveq.Queries) error) (importRun, *sourceRow, error) {
 	wq := liveq.New(s.db.Write)
-	n, err := wq.StartLiveSourceImport(ctx, sourceID)
+	var n int64
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
+		var err error
+		if n, err = q.StartLiveSourceImport(ctx, sourceID); err != nil {
+			return fmt.Errorf("start live import: %w", err)
+		}
+		if n == 0 || check == nil {
+			return nil
+		}
+		return check(q)
+	})
 	if err != nil {
-		return importRun{}, nil, fmt.Errorf("start live import: %w", err)
+		return importRun{}, nil, err
 	}
 	if n == 0 {
 		if _, err := s.read.GetLiveSource(ctx, sourceID); err != nil {
@@ -721,10 +768,12 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 	if err != nil || json.Unmarshal([]byte(plain), &pd) != nil || pd.List == nil {
 		return 0, verr.Add("previewImportId", "not_found")
 	}
-	run, src, err := s.startRun(ctx, sourceID, trigger)
+	run, src, err := s.startRun(ctx, sourceID, trigger, nil)
 	if err != nil {
 		return 0, err
 	}
+	held := false
+	defer func() { s.runEnded(ctx, sourceID, held) }()
 	lr := &listRead{list: pd.List, base: pd.Base, hostMis: pd.HostMis}
 	ex, locks, favs, err := s.readState(ctx, sourceID)
 	if err != nil {
@@ -737,8 +786,13 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 			pl.items[i].excluded = true
 		}
 	}
-	if pl.incomplete() {
-		return run.id, s.failRun(context.WithoutCancel(ctx), run, codeListIncomplete, 0, pl)
+	if why := holdReason(pl, src.GuardIncomplete == 1); why != nil {
+		held = true
+		pd.Kind = src.Kind
+		if err := s.holdRun(context.WithoutCancel(ctx), run, pl, why, heldData{previewData: pd, RulesRev: src.RulesRev}); err != nil {
+			return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
+		}
+		return run.id, nil
 	}
 	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, nil); err != nil {
 		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
@@ -779,11 +833,25 @@ func (s *Service) Import(ctx context.Context, importID int64) (model.LiveImport,
 func importModel(r liveq.LiveSourceImport) model.LiveImport {
 	var c counters
 	_ = json.Unmarshal([]byte(r.Counters), &c)
+	// The reason of a held run sits next to the counters (SetLiveSourceImportHeld).
+	var h struct {
+		Kind   string `json:"held_kind"`
+		Before int    `json:"held_before"`
+		After  int    `json:"held_after"`
+	}
+	_ = json.Unmarshal([]byte(r.Counters), &h)
+	var held *model.LiveHeldReason
+	if r.Outcome == "held" && h.Kind != "" {
+		held = &model.LiveHeldReason{Kind: h.Kind, Before: h.Before, After: h.After}
+	}
+	counts := map[string]int{"new": c.New, "changed": c.Changed, "missing": c.Missing, "duplicates": c.Duplicates,
+		"faulty": c.Faulty, "unchanged": c.Unchanged, "blockedLocal": c.BlockedLocal, "drm": c.DRM}
+	if c.GroupsSkipped > 0 {
+		counts["groupsSkipped"] = c.GroupsSkipped
+	}
 	return model.LiveImport{
 		ID: r.ID, Trigger: r.Trigger, Outcome: r.Outcome, StartedAt: time.UnixMilli(r.StartedAt), FinishedAt: msTime(r.FinishedAt),
-		Counts: map[string]int{"new": c.New, "changed": c.Changed, "missing": c.Missing, "duplicates": c.Duplicates,
-			"faulty": c.Faulty, "unchanged": c.Unchanged, "blockedLocal": c.BlockedLocal, "drm": c.DRM},
-		Error: r.Error.String, ErrorLine: int(r.ErrorLine.Int64),
+		Counts: counts, Error: r.Error.String, ErrorLine: int(r.ErrorLine.Int64), HeldReason: held,
 	}
 }
 

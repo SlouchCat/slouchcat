@@ -90,6 +90,11 @@ RETURNING override_pause;
 -- priority (a backfill started by hand brings a delayed job of the same key forward).
 UPDATE jobs SET run_after = @now, updated_at = @now WHERE id = @id AND state = 'queued' AND run_after > @now;
 
+-- name: PullQueuedJobForwardTo :execrows
+-- Moves the start of a job that no worker has claimed to @run_after when that is earlier (a planner
+-- that finds its waiting job under the key due sooner after a shorter interval).
+UPDATE jobs SET run_after = @run_after, updated_at = @now WHERE id = @id AND state = 'queued' AND run_after > @run_after;
+
 -- name: RaiseQueuedJobPriorityByKey :execrows
 -- RaiseQueuedJobPriority for the waiting job that holds an idempotency key, inside the caller's
 -- transaction (an event that finds a job of a bulk run under its key raises it to its own rung).

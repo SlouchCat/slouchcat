@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
@@ -195,6 +196,14 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 		ImportState: r.ImportState, ImportError: r.ImportError.String, LastImportAt: msTime(r.LastImportAt),
 		AccessState: r.AccessState, AccessRetryAt: msTime(r.AccessRetryAt), HostMismatch: r.HostMismatch == 1,
 		LocalTargets: targetModels(r.targets), ListenInterface: r.ListenInterface.String,
+		RefreshEveryMinutes: int(r.RefreshMinutes.Int64), GuardIncomplete: r.GuardIncomplete == 1,
+	}
+	if r.RefreshAtMinute.Valid {
+		at := int(r.RefreshAtMinute.Int64)
+		m.RefreshAtMinute = &at
+	}
+	if r.RefreshMinutes.Valid {
+		m.NextRefreshAt = msTime(r.NextRefreshAt)
 	}
 	for _, h := range r.headers {
 		m.HeaderNames = append(m.HeaderNames, h.name)
@@ -260,6 +269,10 @@ type sourceInput struct {
 	adminID                       int64
 	// tokens are the confirmTokens of the new targets, spent when they are stored.
 	tokens []tokenUse
+	// Stage 1b: the interval in minutes (0: by hand only) and the minute of the day (-1: any
+	// time) of the refresh on a schedule.
+	refreshMinutes, refreshAt int64
+	refreshChanged            bool
 }
 
 // rulesChanged: the change ends the receivers of the source (07 10.3, 04 10.9).
@@ -322,6 +335,7 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 	if !slices.Contains([]string{kindURL, kindFile, kindXtream, kindSingle}, in.kind) {
 		verr = verr.Add("kind", "required")
 	}
+	verr = resolveRefresh(in, w, cur, verr)
 	if w.Name != nil {
 		in.name = strings.TrimSpace(*w.Name)
 	}
@@ -583,6 +597,17 @@ func (s *Service) writeSecrets(ctx context.Context, q *liveq.Queries, id int64, 
 	return nil
 }
 
+// writeRefresh stores the interval and the minute of the day of a source with its next run
+// counted from base (in the caller's transaction).
+func (s *Service) writeRefresh(ctx context.Context, q *liveq.Queries, id int64, in *sourceInput, base time.Time, now int64) error {
+	every, at, next := s.refreshColumns(in.refreshMinutes, in.refreshAt, base)
+	if err := q.SetLiveSourceRefresh(ctx, liveq.SetLiveSourceRefreshParams{ID: id, RefreshMinutes: every, RefreshAtMinute: at,
+		NextRefreshAt: next, Now: now}); err != nil {
+		return fmt.Errorf("store live source refresh: %w", err)
+	}
+	return nil
+}
+
 // CreateSource adds a source (createLiveSource, LA-03 step 6): from a preview run it applies
 // exactly that state; a single stream gets its channel right away; any other source is queued
 // for its first import.
@@ -623,6 +648,13 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 			if err := q.SetLiveSourceListenInterface(ctx, liveq.SetLiveSourceListenInterfaceParams{ID: id,
 				ListenInterface: nullString(in.listen), Now: p.Now}); err != nil {
 				return fmt.Errorf("store live listen interface: %w", err)
+			}
+		}
+		if in.refreshChanged {
+			// The first import sets the next run from its end; until then the interval counts
+			// from now.
+			if err := s.writeRefresh(ctx, q, id, in, s.now(), p.Now); err != nil {
+				return err
 			}
 		}
 		if err := s.spendTokens(in.tokens); err != nil {
@@ -725,6 +757,13 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 			NewEnabled: boolInt(in.newEnabled), TakeGroups: boolInt(in.takeGroups), TakeNumbers: boolInt(in.takeNums), Now: now}); err != nil {
 			return fmt.Errorf("update live source: %w", err)
 		}
+		if in.takeGroups && cur.TakeGroups == 0 {
+			// The groups come from the stored entries: a list that stays the same (304, the same
+			// checksum, an uploaded file) never reaches the import that would build them.
+			if _, err := s.syncSourceGroups(ctx, q, id, true, now); err != nil {
+				return err
+			}
+		}
 		if in.secretsChanged() {
 			if err := s.writeSecrets(ctx, q, id, in); err != nil {
 				return err
@@ -734,6 +773,17 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 			if err := q.SetLiveSourceListenInterface(ctx, liveq.SetLiveSourceListenInterfaceParams{ID: id,
 				ListenInterface: nullString(in.listen), Now: now}); err != nil {
 				return fmt.Errorf("store live listen interface: %w", err)
+			}
+		}
+		if in.refreshChanged {
+			// The interval counts from the end of the last run (interpretation B-6); a source
+			// never imported counts from now.
+			base := s.now()
+			if cur.LastImportAt.Valid {
+				base = time.UnixMilli(cur.LastImportAt.Int64)
+			}
+			if err := s.writeRefresh(ctx, q, id, in, base, now); err != nil {
+				return err
 			}
 		}
 		if in.targetsChanged {
@@ -774,8 +824,11 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 		"address_changed", in.urlChanged, "credentials_changed", in.credChanged, "user_agent_changed", in.uaChanged,
 		"headers_changed", in.headersChanged, "origins_changed", in.originsChanged, "origins", len(in.adminOrigins),
 		"file_changed", in.fileChange, "net_targets", len(in.targets), "net_targets_changed", in.targetsChanged,
-		"listen_interface", in.listen, "rules_rev", rev)
+		"listen_interface", in.listen, "rules_rev", rev, "refresh_minutes", in.refreshMinutes, "refresh_at_minute", in.refreshAt)
 	s.logTargets(ctx, id, in.adminID, events)
+	if in.refreshChanged {
+		s.pollSource(ctx, id)
+	}
 	if rev > 0 {
 		s.cancelImport(id)
 		s.tellSource(SourceChange{SourceID: id, RulesRev: rev})
@@ -891,6 +944,9 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 		} else if err := q.DisableLiveSourceOrphans(ctx, liveq.DisableLiveSourceOrphansParams{SourceID: id, Now: now}); err != nil {
 			return fmt.Errorf("disable live orphans: %w", err)
 		}
+		if err := detachSourceGroups(ctx, q, id, now); err != nil {
+			return err
+		}
 		n, err := q.DeleteLiveSource(ctx, id)
 		if err != nil {
 			return fmt.Errorf("delete live source: %w", err)
@@ -915,6 +971,7 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 	if p, err := s.cachePath("sources", sourceFile(id)); err == nil {
 		_ = os.Remove(p)
 	}
+	s.dropHeld(id)
 	s.tellSource(SourceChange{SourceID: id, Removed: true})
 	for _, c := range tombstones {
 		s.tellChannel(ChannelChange{ChannelID: c, Deleted: true})

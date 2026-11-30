@@ -1,0 +1,85 @@
+-- Merge, split and the uploaded logo of live TV channels (concept 28 stage 1b, LA-06, LA-07,
+-- 07 7.4). A merge runs in one transaction: the source entries move to the channel that stays,
+-- profile data moves without doubles (UPDATE OR IGNORE, RD-11), the given up channels become
+-- tombstones with merged_into.
+
+-- name: MoveLiveChannelStream :execrows
+UPDATE live_channel_streams SET channel_id = @channel_id, rank = @rank, updated_at = @now WHERE id = @id;
+
+-- name: ListLiveMergeFavoriteProfiles :many
+SELECT profile_id FROM live_favorites WHERE channel_id = @channel_id;
+
+-- name: ListLiveMergeRecentProfiles :many
+SELECT profile_id FROM live_recent_channels WHERE channel_id = @channel_id;
+
+-- name: MoveLiveMergeFavorites :exec
+-- A profile that has the channel that stays already keeps its own favourite (and its position).
+UPDATE OR IGNORE live_favorites SET channel_id = @to_channel WHERE channel_id = @from_channel;
+
+-- name: KeepLatestLiveMergeRecent :exec
+-- Before the move: a profile that watched both channels keeps the later time.
+UPDATE live_recent_channels
+SET watched_at = max(live_recent_channels.watched_at,
+                     COALESCE((SELECT r.watched_at FROM live_recent_channels r
+                               WHERE r.profile_id = live_recent_channels.profile_id AND r.channel_id = @from_channel), 0))
+WHERE live_recent_channels.channel_id = @to_channel;
+
+-- name: MoveLiveMergeRecent :exec
+UPDATE OR IGNORE live_recent_channels SET channel_id = @to_channel WHERE channel_id = @from_channel;
+
+-- name: UniteLiveMergeGroups :exec
+-- The groups of a given up channel become groups of the channel that stays, with their origin.
+INSERT OR IGNORE INTO live_group_channels (group_id, channel_id, origin)
+SELECT g.group_id, @to_channel, g.origin FROM live_group_channels g WHERE g.channel_id = @from_channel;
+
+-- name: SetLiveChannelMergedInto :exec
+-- Only information for the diagnosis (07 10.4); the CHECK of the table needs the tombstone first.
+UPDATE live_channels SET merged_into = @merged_into WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: UpdateLiveMergeKeep :exec
+-- The values the channel that stays takes over; it is no longer missing once a present source
+-- entry came with the merge.
+UPDATE live_channels
+SET name = @name, name_norm = @name_norm, sort_key = @sort_key, number = sqlc.narg('number'),
+    country = sqlc.narg('country'), language = sqlc.narg('language'), logo_mode = @logo_mode,
+    logo_url_enc = sqlc.narg('logo_url_enc'), logo_state = @logo_state, logo_hash = sqlc.narg('logo_hash'),
+    missing_since = CASE WHEN EXISTS (SELECT 1 FROM live_channel_streams s
+                                      WHERE s.channel_id = live_channels.id AND s.missing_since IS NULL)
+                         THEN NULL ELSE missing_since END,
+    updated_at = @now
+WHERE live_channels.id = @id AND live_channels.deleted_at IS NULL;
+
+-- name: GetLiveSplitStream :one
+SELECT id, channel_id, source_id, name_in_source, group_in_source, logo_url_enc, missing_since
+FROM live_channel_streams WHERE id = @id AND channel_id = @channel_id;
+
+-- name: InsertLiveSplitChannel :one
+-- The new channel of a split source entry: the name in its source, missing when the entry is.
+INSERT INTO live_channels (name, name_norm, sort_key, country, language, enabled, disabled_at, missing_since,
+                           logo_state, created_at, updated_at)
+VALUES (@name, @name_norm, @sort_key, sqlc.narg('country'), sqlc.narg('language'), @enabled, sqlc.narg('disabled_at'),
+        sqlc.narg('missing_since'), @logo_state, @now, @now)
+RETURNING id;
+
+-- name: SetLiveSplitOldMissing :exec
+-- The old channel after a split: missing once none of its remaining source entries is present
+-- (03 DR-16, like MarkLiveSourceChannelsMissing), no longer missing while one is (like
+-- UpdateLiveMergeKeep).
+UPDATE live_channels
+SET missing_since = CASE WHEN EXISTS (SELECT 1 FROM live_channel_streams s
+                                      WHERE s.channel_id = live_channels.id AND s.missing_since IS NULL)
+                         THEN NULL ELSE COALESCE(missing_since, @now) END,
+    updated_at = @now
+WHERE live_channels.id = @id AND live_channels.deleted_at IS NULL;
+
+-- name: AddLiveSplitSourceGroup :exec
+-- The new channel joins the group of its source entry, when the source delivers one.
+INSERT OR IGNORE INTO live_group_channels (group_id, channel_id, origin)
+SELECT g.id, @channel_id, 'source' FROM live_groups g WHERE g.source_id = @source_id AND g.source_key = @source_key;
+
+-- name: SetLiveChannelUploadedLogo :execrows
+-- The own logo of the administrator (uploadLiveChannelLogo): stored as PNG under its hash.
+UPDATE live_channels
+SET logo_mode = 'upload', logo_url_enc = NULL, logo_state = 'ok', logo_hash = @logo_hash, logo_tried_at = @now,
+    updated_at = @now
+WHERE id = @id AND deleted_at IS NULL;

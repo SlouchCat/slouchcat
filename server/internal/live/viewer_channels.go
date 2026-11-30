@@ -73,16 +73,34 @@ func (v *Viewer) entries(ctx context.Context, profileID int64) ([]catalogEntry, 
 	for _, c := range cats {
 		byCat[c.ChannelID] = append(byCat[c.ChannelID], c.Category)
 	}
+	members, err := v.read.ListLiveVisibleGroupMemberships(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live channel groups: %w", err)
+	}
+	byGroup := map[int64][]int64{}
+	for _, m := range members {
+		byGroup[m.ChannelID] = append(byGroup[m.ChannelID], m.GroupID)
+	}
 	out := make([]catalogEntry, 0, len(rows))
 	for _, r := range rows {
 		e := catalogEntry{LiveChannel: viewerChannel(r), nameNorm: r.NameNorm, sortKey: r.SortKey, favPos: -1}
 		e.Categories = byCat[r.ID]
+		e.GroupIDs = visibleGroupIDs(byGroup[r.ID])
 		if p, ok := pos[r.ID]; ok {
 			e.Favorite, e.favPos = true, p
 		}
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// visibleGroupIDs returns the visible groups of a channel; an empty list for none, since this
+// server has groups (contract 1.48.0: absent only on a server without groups).
+func visibleGroupIDs(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
 }
 
 // catalog returns every visible channel of entries as model values.
@@ -105,6 +123,9 @@ type channelFilter struct {
 	countries, languages, category map[string]bool
 	favorites                      bool
 	ids                            map[int64]bool
+	// groups keeps the channels of these groups; a hidden or unknown group matches no channel
+	// (no oracle, like ids). nil = no group filter.
+	groups map[int64]bool
 }
 
 // facets of a channelFilter: the facet whose own selection a count ignores.
@@ -113,6 +134,7 @@ const (
 	facetCountry
 	facetLanguage
 	facetCategory
+	facetGroup
 )
 
 // newChannelFilter validates q; *model.ValidationError for an unknown category or sort order.
@@ -147,6 +169,12 @@ func newChannelFilter(q model.LiveChannelQuery) (channelFilter, error) {
 			f.ids[id] = true
 		}
 	}
+	if len(q.Groups) > 0 {
+		f.groups = make(map[int64]bool, len(q.Groups))
+		for _, id := range q.Groups {
+			f.groups[id] = true
+		}
+	}
 	return f, nil
 }
 
@@ -157,7 +185,8 @@ func (f channelFilter) match(e catalogEntry, skip int) bool {
 		f.favorites && !e.Favorite,
 		f.q != "" && !strings.Contains(e.nameNorm, f.q) && (f.number == 0 || e.Number != f.number),
 		skip != facetCountry && len(f.countries) > 0 && !f.countries[strings.ToLower(e.Country)],
-		skip != facetLanguage && len(f.languages) > 0 && !f.languages[strings.ToLower(e.Language)]:
+		skip != facetLanguage && len(f.languages) > 0 && !f.languages[strings.ToLower(e.Language)],
+		skip != facetGroup && f.groups != nil && !slices.ContainsFunc(e.GroupIDs, func(g int64) bool { return f.groups[g] }):
 		return false
 	}
 	if skip != facetCategory && len(f.category) > 0 {
@@ -221,8 +250,9 @@ func sortEntries(es []catalogEntry, sort string) {
 	})
 }
 
-// ChannelFacets counts the visible channels per country, language and category under the filters
-// of q; each facet ignores its own selection. A value without channels is left out.
+// ChannelFacets counts the visible channels per country, language, category and visible group
+// under the filters of q; each facet ignores its own selection. A value without channels is left
+// out; the groups keep their order (stage 1b).
 func (v *Viewer) ChannelFacets(ctx context.Context, session model.Session, q model.LiveChannelQuery) (model.LiveChannelFacets, error) {
 	if err := v.rights.Check(session); err != nil {
 		return model.LiveChannelFacets{}, err
@@ -236,7 +266,11 @@ func (v *Viewer) ChannelFacets(ctx context.Context, session model.Session, q mod
 	if err != nil {
 		return model.LiveChannelFacets{}, err
 	}
-	country, language, category := map[string]int{}, map[string]int{}, map[string]int{}
+	groups, err := v.read.ListLiveVisibleGroups(ctx)
+	if err != nil {
+		return model.LiveChannelFacets{}, fmt.Errorf("list live groups: %w", err)
+	}
+	country, language, category, group := map[string]int{}, map[string]int{}, map[string]int{}, map[int64]int{}
 	for _, e := range es {
 		if e.Country != "" && f.match(e, facetCountry) {
 			country[strings.ToLower(e.Country)]++
@@ -249,8 +283,20 @@ func (v *Viewer) ChannelFacets(ctx context.Context, session model.Session, q mod
 				category[c]++
 			}
 		}
+		if f.match(e, facetGroup) {
+			for _, g := range e.GroupIDs {
+				group[g]++
+			}
+		}
 	}
-	return model.LiveChannelFacets{Country: facetCounts(country), Language: facetCounts(language), Category: facetCounts(category)}, nil
+	out := model.LiveChannelFacets{Country: facetCounts(country), Language: facetCounts(language), Category: facetCounts(category),
+		Group: []model.LiveGroupFacet{}}
+	for _, g := range groups {
+		if n := group[g.ID]; n > 0 {
+			out.Group = append(out.Group, model.LiveGroupFacet{ID: g.ID, Name: g.Name, Count: n})
+		}
+	}
+	return out, nil
 }
 
 // facetCounts orders the counts: most channels first, then by value.

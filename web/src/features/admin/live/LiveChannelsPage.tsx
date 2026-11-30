@@ -23,20 +23,46 @@ import {
 import {
   AdminPage,
   AriaButton,
+  BulkBar,
   DataTable,
+  SelectCheck,
   StatusRegion,
   StatusStrip,
   Switch,
+  Tabs,
+  useSearchSelection,
   useStatusMessage,
   type DataColumn,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
+import { BULK_ACTIONS, BulkDialog, type BulkAction, type BulkTarget } from './BulkDialog';
 import { ChannelEditor } from './ChannelEditor';
 import { DisableDialog, useDisableChannel } from './DisableDialog';
+import { DuplicatesTab } from './DuplicatesTab';
 import { STATUS_DOT, clockText, liveProblem } from './format';
-import { liveChannelsSource, liveSourcesQuery, type LiveChannelFilter } from './queries';
-import { CATEGORIES, CHANNEL_SORTS, CHANNEL_STATUSES, type LiveChannelsSearch } from './search';
-import type { AdminLiveChannelRow, AdminLiveChannelStatus } from './types';
+import { GroupsTab } from './GroupsTab';
+import { MergeDialog } from './MergeDialog';
+import {
+  liveAdminKeys,
+  liveChannelsSource,
+  liveDuplicatesQuery,
+  liveGroupsQuery,
+  liveSourcesQuery,
+  type LiveChannelFilter,
+} from './queries';
+import {
+  CATEGORIES,
+  CHANNEL_SORTS,
+  CHANNEL_STATUSES,
+  CHANNEL_TABS,
+  type LiveChannelsSearch,
+} from './search';
+import type {
+  AdminLiveChannelRow,
+  AdminLiveChannelStatus,
+  LiveBulkFilter,
+  LiveGroup,
+} from './types';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
 
@@ -45,7 +71,37 @@ const route = getRouteApi('/_authed/_active/_chrome/admin/live/channels');
 /** Typing waits this long before the table follows. */
 const DEBOUNCE_MS = 300;
 
-/** LA-05, the channels (concept 28, 15 section 3.5, stage 1a; bulk editing and numbers 1b). */
+/** The filters of the table without its order: what «Alle 412 Treffer» chooses. */
+function filterOf(filter: LiveChannelFilter): LiveBulkFilter {
+  const rest = { ...filter };
+  delete rest.sort;
+  return rest;
+}
+
+/** At most this many channels merge at once (contract `mergeIds`, keep included). */
+const MERGE_MAX = 20;
+
+/**
+ * The chosen rows of the table: their ids, or every match of the filters («Alle 412 Treffer
+ * auswählen»). A choice belongs to the filters it was made under; another filter starts empty.
+ */
+interface Choice {
+  key: string;
+  ids: ReadonlySet<number>;
+  all: boolean;
+}
+
+/** What the merge dialog holds: the channels and, from a suggestion, the one that stays. */
+interface Merging {
+  ids: number[];
+  keepId?: number;
+}
+
+/**
+ * LA-05, the channels (concept 28, 15 section 3.5, stage 1a), since stage 1b with the tabs
+ * «Gruppen» (LA-08) and «Duplikate» (LA-07), the choice of rows with the BulkBar and «Nummern
+ * vergeben …».
+ */
 export function LiveChannelsPage() {
   const { t } = useTranslation();
   return (
@@ -85,6 +141,7 @@ function ChannelsContent() {
       ...(search.status ? { status: [search.status] } : {}),
       ...(search.source ? { source: [search.source] } : {}),
       ...(search.group ? { group: search.group } : {}),
+      ...(search.groupId ? { groupId: [search.groupId] } : {}),
       ...(search.country ? { country: [search.country] } : {}),
       ...(search.language ? { language: [search.language] } : {}),
       ...(search.category ? { category: [search.category] } : {}),
@@ -99,6 +156,40 @@ function ChannelsContent() {
   const total = paged.total;
   const counts = first.data?.counts;
   const sources = useQuery(liveSourcesQuery);
+  const groups = useQuery(liveGroupsQuery);
+  const duplicates = useQuery(liveDuplicatesQuery);
+  const [tab, selectTab] = useSearchSelection('tab', CHANNEL_TABS, 'channels', {
+    normalise: true,
+  });
+  const [addingGroup, setAddingGroup] = useState(false);
+
+  // The choice of rows belongs to the filters; the order of the table does not change it.
+  const bulkFilter: LiveBulkFilter = useMemo(() => filterOf(filter), [filter]);
+  const choiceKey = JSON.stringify(bulkFilter);
+  const [choiceState, setChoice] = useState<Choice>({ key: '', ids: new Set(), all: false });
+  const choice: Choice =
+    choiceState.key === choiceKey ? choiceState : { key: choiceKey, ids: new Set(), all: false };
+  const chosen = choice.all ? total : choice.ids.size;
+  const toggle = (id: number, on: boolean) =>
+    setChoice(() => {
+      const ids = new Set(choice.ids);
+      if (on) ids.add(id);
+      else ids.delete(id);
+      return { key: choiceKey, ids, all: false };
+    });
+  const clearChoice = () => setChoice({ key: choiceKey, ids: new Set(), all: false });
+  const target: BulkTarget = choice.all ? { filter: bulkFilter } : { ids: [...choice.ids] };
+  // The rows read so far (a virtual table reads page by page as it scrolls).
+  const loaded = paged.slots.flatMap((row) => (row ? [row.id] : []));
+  const allLoadedChosen = loaded.length > 0 && loaded.every((id) => choice.ids.has(id));
+  const [bulk, setBulk] = useState<{ action: BulkAction; target: BulkTarget; count: number }>();
+  const [merging, setMerging] = useState<Merging>();
+  const afterChange = async (text: string) => {
+    setMessage(text);
+    await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
+    await queryClient.invalidateQueries({ queryKey: liveAdminKeys.groups });
+    await queryClient.invalidateQueries({ queryKey: liveAdminKeys.duplicates });
+  };
 
   const disable = useDisableChannel({
     onDone: async (text) => {
@@ -144,6 +235,17 @@ function ChannelsContent() {
     ...(search.group
       ? [{ key: 'group', label: search.group, onRemove: () => setSearch({ group: undefined }) }]
       : []),
+    ...(search.groupId
+      ? [
+          {
+            key: 'groupId',
+            label:
+              groups.data?.find((group) => group.id === search.groupId)?.name ??
+              `#${search.groupId}`,
+            onRemove: () => setSearch({ groupId: undefined }),
+          },
+        ]
+      : []),
     ...(search.category
       ? [
           {
@@ -177,6 +279,36 @@ function ChannelsContent() {
   }));
 
   const columns: DataColumn<AdminLiveChannelRow>[] = [
+    {
+      key: 'choose',
+      header: t('admin.live.channels.columns.choose'),
+      // The box in the header chooses every row read so far (15 section 3.5).
+      headerContent: (
+        <SelectCheck
+          label={t('admin.live.channels.chooseLoaded')}
+          isSelected={choice.all || allLoadedChosen}
+          isDisabled={loaded.length === 0}
+          onChange={(on) =>
+            setChoice(
+              on
+                ? { key: choiceKey, ids: new Set([...choice.ids, ...loaded]), all: false }
+                : { key: choiceKey, ids: new Set(), all: false },
+            )
+          }
+        />
+      ),
+      width: '3rem',
+      cell: (row) => (
+        <SelectCheck
+          label={t('admin.live.channels.chooseLabel', { name: row.name })}
+          isSelected={choice.all || choice.ids.has(row.id)}
+          // While every match is chosen a single row cannot leave the choice; «Auswahl
+          // aufheben» starts again.
+          isDisabled={choice.all}
+          onChange={(on) => toggle(row.id, on)}
+        />
+      ),
+    },
     {
       key: 'number',
       header: t('admin.live.channels.columns.number'),
@@ -273,139 +405,143 @@ function ChannelsContent() {
   ];
 
   const failure = enable.error ?? disable.error;
-  return (
-    <AdminPage
-      title={t('admin.live.channels.title')}
-      help={t('admin.live.channels.intro')}
-      titleRef={titleRef}
-      status={
-        counts && (
-          <StatusStrip
-            label={t('admin.live.channels.strip')}
-            tiles={[
-              {
-                key: 'active',
-                label: t('admin.live.channels.counts.active'),
-                value: t('admin.live.channels.counts.activeValue', {
-                  active: number.format(counts.active),
-                  total: number.format(counts.total),
-                }),
-              },
-              ...(['disturbed', 'new', 'missing'] as const).map((status) => ({
-                key: status,
-                label: t(`admin.live.channels.status.${status}`),
-                value: number.format(counts.byStatus[status] ?? 0),
-                tone:
-                  status === 'disturbed' && (counts.byStatus[status] ?? 0) > 0
-                    ? ('warning' as const)
-                    : undefined,
-              })),
-            ]}
-          />
-        )
-      }
-      actions={
-        <ButtonLink href={paths.adminLiveSourceNew} variant="secondary" icon="plus">
-          {t('admin.live.channels.add')}
-        </ButtonLink>
-      }
-    >
-      <div className={styles.page}>
-        <StatusRegion message={message} />
-        <div className={styles.filters}>
-          <SearchField
-            label={t('admin.live.channels.search')}
-            placeholder={t('admin.live.channels.searchPlaceholder')}
-            value={text}
-            onChange={setText}
-            showLabel
-          />
-          <SelectField<AdminLiveChannelStatus | ''>
-            label={t('admin.live.channels.filters.status')}
-            value={search.status ?? ''}
-            options={[
-              { value: '', label: t('admin.live.channels.filters.all') },
-              ...CHANNEL_STATUSES.map((status) => ({
-                value: status,
-                label: t(`admin.live.channels.status.${status}`),
-              })),
-            ]}
-            onChange={(status) => setSearch({ status: status === '' ? undefined : status })}
-          />
-          <SelectField
-            label={t('admin.live.channels.filters.source')}
-            value={search.source === undefined ? '' : String(search.source)}
-            options={[
-              { value: '', label: t('admin.live.channels.filters.allSources') },
-              ...(sources.data ?? []).map((entry) => ({
-                value: String(entry.id),
-                label: entry.name,
-              })),
-            ]}
-            onChange={(value) => setSearch({ source: value === '' ? undefined : Number(value) })}
-          />
-          <SelectField
-            label={t('admin.live.channels.filters.category')}
-            value={search.category ?? ''}
-            options={[
-              { value: '', label: t('admin.live.channels.filters.allCategories') },
-              ...CATEGORIES.map((category) => ({
-                value: category,
-                label: t(`admin.live.category.${category}`),
-              })),
-            ]}
-            onChange={(value) =>
-              setSearch({ category: CATEGORIES.find((category) => category === value) })
-            }
-          />
-          <SelectField
-            label={t('admin.live.channels.filters.sort')}
-            value={search.sort ?? 'number'}
-            options={CHANNEL_SORTS.map((sort) => ({
-              value: sort,
-              label: t(`admin.live.channels.sort.${sort}`),
-            }))}
-            onChange={(value) =>
-              setSearch({
-                sort: value === 'number' ? undefined : CHANNEL_SORTS.find((sort) => sort === value),
-              })
-            }
-          />
-        </div>
-        {active.length > 0 && (
-          <ActiveFilters
-            label={t('admin.live.channels.activeFilters')}
-            filters={active}
-            resetLabel={t('admin.live.channels.resetFilters')}
-            onReset={() => {
-              setText('');
-              void navigate({ search: () => ({}), replace: true });
-            }}
-          />
-        )}
-        {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
-        {first.isError && (
-          <Notice
-            tone="danger"
-            title={liveProblem(t, first.error)}
-            actions={
-              <AriaButton icon="refresh" onPress={() => void first.refetch()}>
-                {t('common.retry')}
-              </AriaButton>
-            }
-          />
-        )}
-        {first.isPending ? (
-          <Skeleton shape="block" />
-        ) : total === 0 ? (
+  const groupList = groups.data ?? [];
+  const duplicateCount = duplicates.data?.total ?? 0;
+  const openBulk = (action: BulkAction, whole = false) =>
+    setBulk({
+      action,
+      target: whole ? { filter: bulkFilter } : target,
+      count: whole ? total : chosen,
+    });
+  const bulkActions = [
+    ...BULK_ACTIONS.map((action) => ({
+      id: action,
+      label: t(`admin.live.bulk.button.${action}`),
+    })),
+    {
+      id: 'merge',
+      label: t('admin.live.bulk.button.merge'),
+      disabled: choice.all || chosen < 2 || chosen > MERGE_MAX,
+    },
+  ];
+  const onBulkAction = (id: string) => {
+    if (id === 'merge') setMerging({ ids: [...choice.ids] });
+    else {
+      const action = BULK_ACTIONS.find((entry) => entry === id);
+      if (action) openBulk(action);
+    }
+  };
+
+  const channelsTab = (
+    <div className={styles.page}>
+      <div className={styles.filters}>
+        <SearchField
+          label={t('admin.live.channels.search')}
+          placeholder={t('admin.live.channels.searchPlaceholder')}
+          value={text}
+          onChange={setText}
+          showLabel
+        />
+        <SelectField<AdminLiveChannelStatus | ''>
+          label={t('admin.live.channels.filters.status')}
+          value={search.status ?? ''}
+          options={[
+            { value: '', label: t('admin.live.channels.filters.all') },
+            ...CHANNEL_STATUSES.map((status) => ({
+              value: status,
+              label: t(`admin.live.channels.status.${status}`),
+            })),
+          ]}
+          onChange={(status) => setSearch({ status: status === '' ? undefined : status })}
+        />
+        <SelectField
+          label={t('admin.live.channels.filters.source')}
+          value={search.source === undefined ? '' : String(search.source)}
+          options={[
+            { value: '', label: t('admin.live.channels.filters.allSources') },
+            ...(sources.data ?? []).map((entry) => ({
+              value: String(entry.id),
+              label: entry.name,
+            })),
+          ]}
+          onChange={(value) => setSearch({ source: value === '' ? undefined : Number(value) })}
+        />
+        <SelectField
+          label={t('admin.live.channels.filters.group')}
+          value={search.groupId === undefined ? '' : String(search.groupId)}
+          options={[
+            { value: '', label: t('admin.live.channels.filters.allGroups') },
+            ...(groups.data ?? []).map((group) => ({
+              value: String(group.id),
+              label: group.name,
+            })),
+          ]}
+          onChange={(value) => setSearch({ groupId: value === '' ? undefined : Number(value) })}
+        />
+        <SelectField
+          label={t('admin.live.channels.filters.category')}
+          value={search.category ?? ''}
+          options={[
+            { value: '', label: t('admin.live.channels.filters.allCategories') },
+            ...CATEGORIES.map((category) => ({
+              value: category,
+              label: t(`admin.live.category.${category}`),
+            })),
+          ]}
+          onChange={(value) =>
+            setSearch({ category: CATEGORIES.find((category) => category === value) })
+          }
+        />
+        <SelectField
+          label={t('admin.live.channels.filters.sort')}
+          value={search.sort ?? 'number'}
+          options={CHANNEL_SORTS.map((sort) => ({
+            value: sort,
+            label: t(`admin.live.channels.sort.${sort}`),
+          }))}
+          onChange={(value) =>
+            setSearch({
+              sort: value === 'number' ? undefined : CHANNEL_SORTS.find((sort) => sort === value),
+            })
+          }
+        />
+      </div>
+      {active.length > 0 && (
+        <ActiveFilters
+          label={t('admin.live.channels.activeFilters')}
+          filters={active}
+          resetLabel={t('admin.live.channels.resetFilters')}
+          onReset={() => {
+            setText('');
+            void navigate({ search: () => ({}), replace: true });
+          }}
+        />
+      )}
+      {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
+      {first.isError && (
+        <Notice
+          tone="danger"
+          title={liveProblem(t, first.error)}
+          actions={
+            <AriaButton icon="refresh" onPress={() => void first.refetch()}>
+              {t('common.retry')}
+            </AriaButton>
+          }
+        />
+      )}
+      {first.isPending ? (
+        <Skeleton shape="block" />
+      ) : total === 0 ? (
+        <Text tone="secondary">
+          {active.length > 0 ? t('admin.live.channels.noMatch') : t('admin.live.channels.empty')}
+        </Text>
+      ) : (
+        <>
           <Text tone="secondary">
-            {active.length > 0 ? t('admin.live.channels.noMatch') : t('admin.live.channels.empty')}
+            {t('admin.live.channels.count', { count: total, number: number.format(total) })}
           </Text>
-        ) : (
-          <>
-            <Text tone="secondary">
-              {t('admin.live.channels.count', { count: total, number: number.format(total) })}
-            </Text>
+          {/* Nine columns need more than the 48 rem a fixed table takes by default. */}
+          <div className={styles.wideTable}>
             <DataTable
               caption={t('admin.live.channels.caption')}
               columns={columns}
@@ -415,31 +551,215 @@ function ChannelsContent() {
               virtual
               onRange={setSpan}
             />
-            {paged.failed && (
-              <Notice
-                tone="danger"
-                title={t('library.page.pageFailed')}
-                actions={
-                  <AriaButton icon="refresh" onPress={paged.retry}>
-                    {t('common.retry')}
-                  </AriaButton>
+          </div>
+          {paged.failed && (
+            <Notice
+              tone="danger"
+              title={t('library.page.pageFailed')}
+              actions={
+                <AriaButton icon="refresh" onPress={paged.retry}>
+                  {t('common.retry')}
+                </AriaButton>
+              }
+            />
+          )}
+        </>
+      )}
+      <BulkBar
+        label={t('admin.live.bulk.label')}
+        count={
+          chosen === 0
+            ? undefined
+            : choice.all
+              ? t('admin.live.bulk.allChosen', { count: total, number: number.format(total) })
+              : t('admin.live.bulk.chosen', { count: chosen, number: number.format(chosen) })
+        }
+        scope={
+          // Every match only once every row read so far is chosen (15 section 3.5).
+          !choice.all && allLoadedChosen && loaded.length < total ? (
+            <AriaButton
+              size="sm"
+              variant="ghost"
+              onPress={() => setChoice({ key: choiceKey, ids: choice.ids, all: true })}
+            >
+              {t('admin.live.bulk.chooseAll', { count: total, number: number.format(total) })}
+            </AriaButton>
+          ) : undefined
+        }
+        actions={bulkActions}
+        onAction={onBulkAction}
+        menuLabel={t('admin.live.bulk.menu')}
+        clearLabel={t('admin.live.bulk.clear')}
+        onClear={clearChoice}
+      />
+    </div>
+  );
+
+  return (
+    <AdminPage
+      title={t('admin.live.channels.title')}
+      help={t(`admin.live.${tab}.intro` as 'admin.live.channels.intro')}
+      titleRef={titleRef}
+      status={
+        tab === 'groups'
+          ? groups.data && <GroupsStrip groups={groups.data} />
+          : tab === 'duplicates'
+            ? duplicates.data && (
+                <StatusStrip
+                  label={t('admin.live.duplicates.strip')}
+                  tiles={[
+                    {
+                      key: 'suggestions',
+                      label: t('admin.live.duplicates.suggestions'),
+                      value: number.format(duplicateCount),
+                      tone: duplicateCount > 0 ? ('warning' as const) : undefined,
+                    },
+                  ]}
+                />
+              )
+            : counts && (
+                <StatusStrip
+                  label={t('admin.live.channels.strip')}
+                  tiles={[
+                    {
+                      key: 'active',
+                      label: t('admin.live.channels.counts.active'),
+                      value: t('admin.live.channels.counts.activeValue', {
+                        active: number.format(counts.active),
+                        total: number.format(counts.total),
+                      }),
+                    },
+                    ...(['disturbed', 'new', 'missing'] as const).map((status) => ({
+                      key: status,
+                      label: t(`admin.live.channels.status.${status}`),
+                      value: number.format(counts.byStatus[status] ?? 0),
+                      tone:
+                        status === 'disturbed' && (counts.byStatus[status] ?? 0) > 0
+                          ? ('warning' as const)
+                          : undefined,
+                    })),
+                  ]}
+                />
+              )
+      }
+      actions={
+        tab === 'groups' ? (
+          <AriaButton variant="primary" icon="plus" onPress={() => setAddingGroup(true)}>
+            {t('admin.live.groups.add')}
+          </AriaButton>
+        ) : tab === 'channels' ? (
+          <>
+            <ButtonLink href={paths.adminLiveSourceNew} variant="primary" icon="plus">
+              {t('admin.live.channels.add')}
+            </ButtonLink>
+            <AriaButton
+              variant="secondary"
+              icon="list"
+              isDisabled={total === 0}
+              onPress={() => openBulk('numbers', true)}
+            >
+              {t('admin.live.bulk.numbersAll')}
+            </AriaButton>
+          </>
+        ) : undefined
+      }
+    >
+      <StatusRegion message={message} />
+      <Tabs
+        label={t('admin.live.channels.tabs.label')}
+        selectedKey={tab}
+        onSelectionChange={selectTab}
+        tabs={[
+          { id: 'channels', label: t('admin.live.channels.tabs.channels'), content: channelsTab },
+          {
+            id: 'groups',
+            label: t('admin.live.channels.tabs.groups'),
+            count: groups.data ? number.format(groupList.length) : undefined,
+            content: (
+              <GroupsTab
+                onMessage={setMessage}
+                adding={addingGroup}
+                onAddingChange={setAddingGroup}
+              />
+            ),
+          },
+          {
+            id: 'duplicates',
+            label: t('admin.live.channels.tabs.duplicates'),
+            count: duplicates.data ? number.format(duplicateCount) : undefined,
+            tone: duplicateCount > 0 ? 'warning' : undefined,
+            content: (
+              <DuplicatesTab
+                onMessage={setMessage}
+                onMerge={(duplicate) =>
+                  setMerging({
+                    ids: duplicate.channels.map((channel) => channel.id),
+                    keepId: duplicate.keepId,
+                  })
                 }
               />
-            )}
-          </>
-        )}
-      </div>
+            ),
+          },
+        ]}
+      />
       <DisableDialog state={disable} />
+      {bulk && (
+        <BulkDialog
+          action={bulk.action}
+          target={bulk.target}
+          count={bulk.count}
+          sort={search.sort ?? 'number'}
+          groups={groupList}
+          onClose={() => setBulk(undefined)}
+          onDone={afterChange}
+        />
+      )}
+      {merging && (
+        <MergeDialog
+          ids={merging.ids}
+          keepId={merging.keepId}
+          onClose={() => setMerging(undefined)}
+          onMerged={async (text) => {
+            clearChoice();
+            await afterChange(text);
+          }}
+        />
+      )}
       {search.edit !== undefined && (
         <ChannelEditor
           channelId={search.edit}
           onClose={() => setSearch({ edit: undefined })}
           onChanged={async (text) => {
             if (text) setMessage(text);
-            await queryClient.invalidateQueries({ queryKey: source.key.slice(0, 3) });
+            await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
+            await queryClient.invalidateQueries({ queryKey: liveAdminKeys.duplicates });
           }}
         />
       )}
     </AdminPage>
+  );
+}
+
+/** The head of LA-08: how many groups, how many viewers see, how many are own. */
+function GroupsStrip({ groups }: { groups: readonly LiveGroup[] }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  return (
+    <StatusStrip
+      label={t('admin.live.groups.strip')}
+      tiles={[
+        { key: 'all', label: t('admin.live.groups.countAll'), value: number.format(groups.length) },
+        {
+          key: 'visible',
+          label: t('admin.live.groups.countVisible'),
+          value: number.format(groups.filter((group) => group.visible).length),
+        },
+        {
+          key: 'own',
+          label: t('admin.live.groups.countOwn'),
+          value: number.format(groups.filter((group) => group.origin === 'own').length),
+        },
+      ]}
+    />
   );
 }

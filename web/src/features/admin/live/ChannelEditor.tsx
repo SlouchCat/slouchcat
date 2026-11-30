@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageUrl } from '@/api/client';
 import { paths } from '@/app/paths';
@@ -17,6 +17,7 @@ import {
 import {
   AriaButton,
   BandPanel,
+  CheckboxGroup,
   ConfirmDialog,
   EditorDialog,
   Form,
@@ -24,12 +25,15 @@ import {
   StatusRegion,
   Switch,
   TextField,
+  afterDialogsClosed,
+  focusTitleIfLost,
   useStatusMessage,
 } from '@/ui/aria';
 import { DisableDialog, useDisableChannel } from './DisableDialog';
 import {
   STATUS_DOT,
   audioText,
+  conflictViewers,
   clockText,
   codeText,
   kbpsText,
@@ -40,11 +44,15 @@ import {
 import {
   deleteLiveChannel,
   endLiveChannelNow,
+  LIVE_LOGO_MAX_BYTES,
   liveAdminKeys,
   liveChannelQuery,
+  liveGroupsQuery,
   setLiveChannelStreams,
+  splitLiveChannelStream,
   testLiveChannelStream,
   updateLiveChannel,
+  uploadLiveChannelLogo,
 } from './queries';
 import { CATEGORIES } from './search';
 import { StreamFacts } from './TestResult';
@@ -106,8 +114,12 @@ interface Draft {
   country: string;
   language: string;
   category: LiveCategory | '';
-  logoMode: 'source' | 'url';
+  logoMode: 'source' | 'url' | 'upload';
   logoUrl: string;
+  /** A picked logo file (stage 1b); it goes up with «Speichern». */
+  logoFile?: File;
+  /** The groups of the channel, own ones and those of the lists (stage 1b). */
+  groupIds: number[];
   noAudio: boolean;
   noVideo: boolean;
   /** The stream ids in their ranking, rank 1 first. */
@@ -120,8 +132,9 @@ const draftOf = (channel: AdminLiveChannel): Draft => ({
   country: channel.country ?? '',
   language: channel.language ?? '',
   category: channel.categories?.[0] ?? '',
-  logoMode: channel.locks.includes('logo') ? 'url' : 'source',
+  logoMode: channel.logoMode ?? (channel.locks.includes('logo') ? 'url' : 'source'),
   logoUrl: '',
+  groupIds: [...(channel.groupIds ?? [])],
   noAudio: channel.noAudio ?? false,
   noVideo: channel.noVideo ?? false,
   order: [...channel.streams].sort((a, b) => a.rank - b.rank).map((stream) => stream.id),
@@ -142,12 +155,19 @@ function patchOf(channel: AdminLiveChannel, draft: Draft): LiveChannelUpdate {
   if (draft.category !== category) patch.categories = draft.category === '' ? [] : [draft.category];
   if (draft.logoMode === 'url' && draft.logoUrl.trim() !== '')
     patch.logo = { mode: 'url', url: draft.logoUrl.trim() };
-  else if (draft.logoMode === 'source' && channel.locks.includes('logo'))
+  else if (
+    draft.logoMode === 'source' &&
+    (channel.logoMode ? channel.logoMode !== 'source' : channel.locks.includes('logo'))
+  )
     patch.logo = { mode: 'source' };
+  if (!sameSet(draft.groupIds, channel.groupIds ?? [])) patch.groupIds = draft.groupIds;
   if (draft.noAudio !== (channel.noAudio ?? false)) patch.noAudio = draft.noAudio;
   if (draft.noVideo !== (channel.noVideo ?? false)) patch.noVideo = draft.noVideo;
   return patch;
 }
+
+const sameSet = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
 
 const sameOrder = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
@@ -177,7 +197,11 @@ function EditorForm({
   const patch = patchOf(channel, draft);
   const stored = draftOf(channel).order;
   const orderChanged = !sameOrder(draft.order, stored);
-  const dirty = Object.keys(patch).length > 0 || orderChanged;
+  const upload = draft.logoMode === 'upload' ? draft.logoFile : undefined;
+  const dirty = Object.keys(patch).length > 0 || orderChanged || upload !== undefined;
+  const groups = useQuery(liveGroupsQuery);
+  const file = useRef<HTMLInputElement>(null);
+  const [tooLarge, setTooLarge] = useState(false);
 
   const stored$ = async (next: AdminLiveChannel, text: string) => {
     queryClient.setQueryData(liveChannelQuery(channel.id).queryKey, next);
@@ -190,6 +214,7 @@ function EditorForm({
       let next = channel;
       if (Object.keys(patch).length > 0) next = await updateLiveChannel(channel.id, patch);
       if (orderChanged) next = await setLiveChannelStreams(channel.id, draft.order);
+      if (upload) next = await uploadLiveChannelLogo(channel.id, upload);
       return next;
     },
     onSuccess: (next) => stored$(next, t('admin.live.editor.saved', { name: next.name })),
@@ -236,8 +261,29 @@ function EditorForm({
       onClose();
     },
   });
+  const [splitting, setSplitting] = useState<AdminLiveStream | null>(null);
+  const streamList = useRef<HTMLOListElement>(null);
+  const split = useMutation({
+    mutationFn: (stream: AdminLiveStream) => splitLiveChannelStream(channel.id, stream.id, viewers),
+    onSuccess: async (created) => {
+      const next = await queryClient.fetchQuery({ ...liveChannelQuery(channel.id), staleTime: 0 });
+      await stored$(next, t('admin.live.editor.splitDone', { name: created.name }));
+      // The button that asked is gone with the stream; the focus goes to the list of streams.
+      await afterDialogsClosed();
+      focusTitleIfLost(streamList);
+    },
+  });
   const error =
-    save.error ?? resetName.error ?? enable.error ?? disable.error ?? endNow.error ?? remove.error;
+    save.error ??
+    resetName.error ??
+    enable.error ??
+    disable.error ??
+    endNow.error ??
+    remove.error ??
+    split.error;
+  const groupNames = (groups.data ?? [])
+    .filter((group) => draft.groupIds.includes(group.id))
+    .map((group) => group.name);
 
   const streams = draft.order
     .map((id) => channel.streams.find((stream) => stream.id === id))
@@ -363,9 +409,11 @@ function EditorForm({
           icon="image"
           title={t('admin.live.editor.panels.logo')}
           meta={t(
-            channel.locks.includes('logo')
-              ? 'admin.live.editor.logoOwn'
-              : 'admin.live.editor.logoSource',
+            channel.logoMode === 'upload'
+              ? 'admin.live.editor.logoUploaded'
+              : channel.logoMode === 'url' || (!channel.logoMode && channel.locks.includes('logo'))
+                ? 'admin.live.editor.logoOwn'
+                : 'admin.live.editor.logoSource',
           )}
         >
           <div className={styles.stack}>
@@ -381,12 +429,52 @@ function EditorForm({
               label={t('admin.live.editor.logo')}
               orientation="vertical"
               value={draft.logoMode}
-              onChange={(value) => set('logoMode', value === 'url' ? 'url' : 'source')}
+              onChange={(value) =>
+                set('logoMode', value === 'url' || value === 'upload' ? value : 'source')
+              }
               options={[
                 { value: 'source', label: t('admin.live.editor.logoSource') },
                 { value: 'url', label: t('admin.live.editor.logoUrl') },
+                { value: 'upload', label: t('admin.live.editor.logoUpload') },
               ]}
             />
+            {draft.logoMode === 'upload' && (
+              <div className={styles.stack}>
+                <span className={styles.state}>
+                  <AriaButton size="sm" icon="plus" onPress={() => file.current?.click()}>
+                    {draft.logoFile
+                      ? t('admin.live.editor.logoReplace')
+                      : t('admin.live.editor.logoPick')}
+                  </AriaButton>
+                  <Text tone="secondary">
+                    {draft.logoFile
+                      ? t('admin.live.editor.logoPicked', { name: draft.logoFile.name })
+                      : channel.logoMode === 'upload'
+                        ? t('admin.live.editor.logoStored')
+                        : t('admin.live.editor.logoNone')}
+                  </Text>
+                </span>
+                <input
+                  ref={file}
+                  type="file"
+                  accept="image/png"
+                  hidden
+                  aria-label={t('admin.live.editor.logoPick')}
+                  onChange={(event) => {
+                    const picked = event.currentTarget.files?.[0];
+                    // The same file again is a new choice.
+                    event.currentTarget.value = '';
+                    if (!picked) return;
+                    setTooLarge(picked.size > LIVE_LOGO_MAX_BYTES);
+                    if (picked.size <= LIVE_LOGO_MAX_BYTES) set('logoFile', picked);
+                  }}
+                />
+                <Text tone="secondary" variant="caption">
+                  {t('admin.live.editor.logoUploadHelp')}
+                </Text>
+                {tooLarge && <Notice tone="danger">{t('admin.live.editor.logoTooLarge')}</Notice>}
+              </div>
+            )}
             {draft.logoMode === 'url' && (
               <TextField
                 name="logoUrl"
@@ -411,14 +499,39 @@ function EditorForm({
             channel.groupNames?.join(t('format.listSeparator')) || t('admin.live.editor.noGroups')
           }
         >
-          <Text tone="secondary">
-            {channel.groupNames?.length
-              ? channel.groupNames.join(t('format.listSeparator'))
-              : t('admin.live.editor.noGroups')}
-          </Text>
-          <Text tone="secondary" variant="caption">
-            {t('admin.live.editor.groupsHelp')}
-          </Text>
+          {groups.isError ? (
+            <Notice tone="danger" title={liveProblem(t, groups.error)} />
+          ) : !groups.data ? (
+            <Skeleton shape="block" />
+          ) : groups.data.length === 0 ? (
+            <Text tone="secondary">
+              {t('admin.live.editor.noGroupsYet')}{' '}
+              <TextLink href={`${paths.adminLiveChannels}?tab=groups`}>
+                {t('admin.live.editor.toGroups')}
+              </TextLink>
+            </Text>
+          ) : (
+            <div className={styles.stack}>
+              <CheckboxGroup
+                label={t('admin.live.editor.groups')}
+                description={
+                  groupNames.length > 0
+                    ? groupNames.join(t('format.listSeparator'))
+                    : t('admin.live.editor.noGroups')
+                }
+                value={draft.groupIds.map(String)}
+                onChange={(values) => set('groupIds', values.map(Number))}
+                options={groups.data.map((group) => ({
+                  value: String(group.id),
+                  label: group.name,
+                  ...(group.visible ? {} : { description: t('admin.live.editor.groupHidden') }),
+                }))}
+              />
+              <Text tone="secondary" variant="caption">
+                {t('admin.live.editor.groupsHelp')}
+              </Text>
+            </div>
+          )}
         </BandPanel>
 
         <BandPanel
@@ -433,7 +546,12 @@ function EditorForm({
         >
           <div className={styles.stack}>
             <Text tone="secondary">{t('admin.live.editor.streamsHelp')}</Text>
-            <ol className={styles.rows} aria-label={t('admin.live.editor.panels.streams')}>
+            <ol
+              ref={streamList}
+              tabIndex={-1}
+              className={`${styles.rows} ${styles.focusTitle}`}
+              aria-label={t('admin.live.editor.panels.streams')}
+            >
               {streams.map((stream, index) => (
                 <StreamRow
                   key={stream.id}
@@ -442,6 +560,11 @@ function EditorForm({
                   count={streams.length}
                   onUp={() => move(index, -1)}
                   onDown={() => move(index, 1)}
+                  onSplit={
+                    channel.streams.length > 1 && !orderChanged
+                      ? () => setSplitting(stream)
+                      : undefined
+                  }
                 />
               ))}
             </ol>
@@ -578,6 +701,27 @@ function EditorForm({
         onConfirm={() => endNow.mutate()}
       />
       <ConfirmDialog
+        isOpen={splitting !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSplitting(null);
+        }}
+        title={t('admin.live.editor.splitTitle', {
+          name: splitting ? (splitting.nameInSource ?? splitting.sourceName) : '',
+        })}
+        body={[
+          t('admin.live.editor.splitBody', { name: channel.name }),
+          ...(viewers > 0 ? [t('admin.live.editor.splitViewers', { count: viewers })] : []),
+        ].join(' ')}
+        confirmLabel={t('admin.live.editor.splitAction')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => {
+          if (splitting) split.mutate(splitting);
+        }}
+      />
+      {conflictViewers(split.error) !== undefined && (
+        <Notice tone="warning" title={t('admin.live.errors.changed')} />
+      )}
+      <ConfirmDialog
         isOpen={deleting}
         onOpenChange={setDeleting}
         tone="danger"
@@ -601,12 +745,15 @@ function StreamRow({
   count,
   onUp,
   onDown,
+  onSplit,
 }: {
   stream: AdminLiveStream;
   rank: number;
   count: number;
   onUp: () => void;
   onDown: () => void;
+  /** «Als eigenen Sender abtrennen» (stage 1b); absent for the only stream of a channel. */
+  onSplit?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
@@ -666,6 +813,16 @@ function StreamRow({
         >
           {t('admin.live.editor.down')}
         </AriaButton>
+        {onSplit && (
+          <AriaButton
+            size="sm"
+            variant="ghost"
+            aria-label={t('admin.live.editor.splitLabel', { name })}
+            onPress={onSplit}
+          >
+            {t('admin.live.editor.split')}
+          </AriaButton>
+        )}
       </span>
       {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
       {test.data && <StreamFacts test={test.data} />}

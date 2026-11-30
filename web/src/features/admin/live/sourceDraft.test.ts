@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { draftOfSource, emptyDraft, originOf, touchesAccess, writeOf } from './sourceDraft';
+import {
+  draftOfSource,
+  emptyDraft,
+  minuteOfTime,
+  originOf,
+  timeOfMinute,
+  touchesAccess,
+  writeOf,
+} from './sourceDraft';
 import type { LiveSource } from './types';
 
 const stored: LiveSource = {
@@ -114,5 +122,44 @@ describe('originOf', () => {
     expect(originOf('https://user:pw@cdn.example.invalid')).toBeUndefined();
     expect(originOf('udp://239.0.0.1:5000')).toBeUndefined();
     expect(originOf('kein Ursprung')).toBeUndefined();
+  });
+});
+
+describe('the refresh on a schedule (LA-03 step 5, stage 1b)', () => {
+  it('leaves the interval of a new source to the server unless it is chosen', () => {
+    const draft = { ...emptyDraft(), name: 'Liste', url: 'https://iptv.example.invalid/a.m3u' };
+    expect(writeOf(draft).refreshEveryMinutes).toBeUndefined();
+    expect(writeOf({ ...draft, refreshEvery: 360, refreshAt: '06:00' })).toMatchObject({
+      refreshEveryMinutes: 360,
+      refreshAtMinute: 360,
+    });
+    expect(writeOf({ ...draft, refreshEvery: 0 }).refreshEveryMinutes).toBe(0);
+  });
+
+  it('sends only what changed of a stored schedule; «nur von Hand» keeps the time', () => {
+    const scheduled: LiveSource = { ...stored, refresh: { everyMinutes: 720, atMinute: 300 } };
+    const draft = draftOfSource(scheduled);
+    expect(draft.refreshEvery).toBe(720);
+    expect(draft.refreshAt).toBe('05:00');
+    expect(writeOf(draft, scheduled)).toEqual({});
+    expect(writeOf({ ...draft, refreshAt: '' }, scheduled)).toEqual({ refreshAtMinute: -1 });
+    expect(writeOf({ ...draft, refreshEvery: 0 }, scheduled)).toEqual({ refreshEveryMinutes: 0 });
+    // «nur von Hand» as the server sends it: 0 minutes, the time of day kept.
+    const byHand: LiveSource = { ...stored, refresh: { everyMinutes: 0, atMinute: 300 } };
+    expect(writeOf(draftOfSource(byHand), byHand)).toEqual({});
+  });
+
+  it('gives a file and a single stream no schedule', () => {
+    expect(writeOf({ ...emptyDraft(), kind: 'm3u_file', refreshEvery: 360 })).not.toHaveProperty(
+      'refreshEveryMinutes',
+    );
+  });
+
+  it('reads and writes a time of day', () => {
+    expect(timeOfMinute(0)).toBe('00:00');
+    expect(timeOfMinute(1439)).toBe('23:59');
+    expect(minuteOfTime('06:30')).toBe(390);
+    expect(minuteOfTime('')).toBe(-1);
+    expect(minuteOfTime('25:00')).toBe(-1);
   });
 });

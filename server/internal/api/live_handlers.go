@@ -24,6 +24,7 @@ const (
 	defaultLiveChannelPage = 100
 	maxLiveChannelPage     = 200
 	maxLiveChannelIDs      = 200
+	maxLiveGroupFilter     = 50 // parameter group (contract 1.48.0)
 )
 
 // liveProblem answers a live operation's error: the live problems of 08 3.1 (liveProblemFor),
@@ -133,6 +134,16 @@ func optTrue(b bool) *bool {
 	return &b
 }
 
+// optIDs maps a list of ids that is absent as nil (a server without groups) and present, also
+// empty, otherwise (contract 1.48.0 groupIds).
+func optIDs(v []int64) *[]int64 {
+	if v == nil {
+		return nil
+	}
+	out := append([]int64{}, v...)
+	return &out
+}
+
 func toLiveChannel(c model.LiveChannel) gen.LiveChannel {
 	state := c.State
 	if state == "" {
@@ -140,7 +151,8 @@ func toLiveChannel(c model.LiveChannel) gen.LiveChannel {
 	}
 	return gen.LiveChannel{Id: c.ID, Number: optPositive(c.Number), Name: c.Name, Country: optString(c.Country),
 		Language: optString(c.Language), Categories: toLiveCategories(c.Categories), State: gen.LiveChannelState(state),
-		NoAudio: optTrue(c.NoAudio), NoVideo: optTrue(c.NoVideo), Favorite: c.Favorite, Logo: liveLogo(c.ID, c.LogoHash)}
+		NoAudio: optTrue(c.NoAudio), NoVideo: optTrue(c.NoVideo), Favorite: c.Favorite, Logo: liveLogo(c.ID, c.LogoHash),
+		GroupIds: optIDs(c.GroupIDs)}
 }
 
 func toLiveChannels(list []model.LiveChannel) []gen.LiveChannel {
@@ -159,10 +171,23 @@ func toLiveFacetCounts(list []model.LiveFacetCount) []gen.LiveFacetCount {
 	return out
 }
 
-// liveChannelQuery maps the filters of listLiveChannels and getLiveChannelFacets.
-func liveChannelQuery(q *string, country, language *[]string, category *[]gen.LiveCategory, favorites *bool) model.LiveChannelQuery {
+// toLiveGroupFacets maps the group facet (contract 1.48.0); nil leaves it out of the answer.
+func toLiveGroupFacets(list []model.LiveGroupFacet) *[]gen.LiveGroupFacet {
+	if list == nil {
+		return nil
+	}
+	out := make([]gen.LiveGroupFacet, 0, len(list))
+	for _, g := range list {
+		out = append(out, gen.LiveGroupFacet{Id: g.ID, Name: g.Name, Count: g.Count})
+	}
+	return &out
+}
+
+// liveChannelQuery maps the filters of listLiveChannels and getLiveChannelFacets; group since
+// contract 1.48.0.
+func liveChannelQuery(q *string, country, language *[]string, category *[]gen.LiveCategory, favorites *bool, group *[]int64) model.LiveChannelQuery {
 	return model.LiveChannelQuery{Q: deref(q), Countries: deref(country), Languages: deref(language),
-		Categories: fromLiveCategories(category), Favorites: deref(favorites)}
+		Categories: fromLiveCategories(category), Favorites: deref(favorites), Groups: deref(group)}
 }
 
 func toLiveTracks(list []model.LiveTrack) []gen.LiveTrack {
@@ -271,6 +296,9 @@ func (s *server) ListLiveChannels(ctx context.Context, req gen.ListLiveChannelsR
 	if err == nil && len(deref(pr.Ids)) > maxLiveChannelIDs {
 		err = (&model.ValidationError{}).Add("ids", "too_many")
 	}
+	if err == nil && len(deref(pr.Group)) > maxLiveGroupFilter {
+		err = (&model.ValidationError{}).Add("group", "too_many")
+	}
 	if err != nil {
 		// The right comes before the values (08 3.1, AK-L-346): without it the answer is the
 		// same 404 as for every live operation, never a 422.
@@ -279,7 +307,7 @@ func (s *server) ListLiveChannels(ctx context.Context, req gen.ListLiveChannelsR
 		}
 		return s.liveProblem(ctx, err), nil
 	}
-	q := liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites)
+	q := liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites, pr.Group)
 	q.IDs, q.Offset, q.Limit = deref(pr.Ids), offset, limit
 	if pr.Sort != nil {
 		q.Sort = string(*pr.Sort)
@@ -297,12 +325,20 @@ func (s *server) GetLiveChannelFacets(ctx context.Context, req gen.GetLiveChanne
 		return s.liveProblem(ctx, err), nil
 	}
 	pr := req.Params
-	f, err := s.opts.Live.ChannelFacets(ctx, session, liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites))
+	if len(deref(pr.Group)) > maxLiveGroupFilter {
+		// The right comes before the values, as in ListLiveChannels.
+		err := error((&model.ValidationError{}).Add("group", "too_many"))
+		if !session.LiveRights().TV {
+			err = model.ErrNotFound
+		}
+		return s.liveProblem(ctx, err), nil
+	}
+	f, err := s.opts.Live.ChannelFacets(ctx, session, liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites, pr.Group))
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
 	return gen.GetLiveChannelFacets200JSONResponse{Country: toLiveFacetCounts(f.Country), Language: toLiveFacetCounts(f.Language),
-		Category: toLiveFacetCounts(f.Category)}, nil
+		Category: toLiveFacetCounts(f.Category), Group: toLiveGroupFacets(f.Group)}, nil
 }
 
 func (s *server) GetLiveChannel(ctx context.Context, req gen.GetLiveChannelRequestObject) (gen.GetLiveChannelResponseObject, error) {

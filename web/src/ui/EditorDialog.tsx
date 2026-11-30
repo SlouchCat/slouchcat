@@ -13,8 +13,11 @@ interface EditorDialogProps {
   subtitle?: ReactNode;
   /** The small picture before the heading (a poster or a still), decorative. */
   imageUrl?: string;
-  /** Shape of that picture; `square` for the cover of an audiobook. */
-  imageShape?: 'portrait' | 'landscape' | 'square';
+  /**
+   * Shape of that picture; `square` for the cover of an audiobook; `none` for an editor of
+   * something without a picture (a channel group): the head has no picture place at all.
+   */
+  imageShape?: 'portrait' | 'landscape' | 'square' | 'none';
   /** A link next to the heading («In der Verwaltung öffnen»). */
   link?: ReactNode;
   closeLabel: string;
@@ -53,9 +56,11 @@ export function EditorDialog({
       <Modal className={styles.modal}>
         <Dialog className={styles.dialog}>
           <div className={styles.head}>
-            <span className={styles.thumb} data-shape={imageShape} aria-hidden="true">
-              {imageUrl && <img src={imageUrl} alt="" referrerPolicy="no-referrer" />}
-            </span>
+            {imageShape !== 'none' && (
+              <span className={styles.thumb} data-shape={imageShape} aria-hidden="true">
+                {imageUrl && <img src={imageUrl} alt="" referrerPolicy="no-referrer" />}
+              </span>
+            )}
             <div className={styles.heading}>
               <Heading slot="title" className={styles.title}>
                 {title}

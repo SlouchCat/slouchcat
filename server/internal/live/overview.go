@@ -128,6 +128,15 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		}
 		out.LocalTargets = int(n)
 	}
+	if a.Catalog != nil {
+		// The suggestions are computed per request (07 7.4); the overview takes the number the
+		// catalogue keeps until its next write.
+		n, err := a.DuplicateCount(ctx)
+		if err != nil {
+			return model.LiveOverview{}, err
+		}
+		out.Duplicates = &n
+	}
 	for _, src := range sources {
 		if len(src.LocalTargets) > 0 {
 			out.LocalTargetSources++
@@ -156,6 +165,12 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		}
 		if src.AccessState == "check" {
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_access_check", SourceID: src.ID,
+				SourceName: src.Name, Since: since})
+		}
+		if src.ImportState == "held" {
+			// Stage 1b (07 7.3 step 3): the last list was held back and waits for «Liste trotzdem
+			// so übernehmen» (applyHeldLiveSourceImport).
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_held", SourceID: src.ID,
 				SourceName: src.Name, Since: since})
 		}
 		if src.HostMismatch {

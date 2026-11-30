@@ -87,6 +87,7 @@ func newSimLive(t *testing.T) *simLive {
 	}
 	o := pf.opts
 	o.Live, o.LiveAdmin = ls.api()
+	ls.wireManage(&o) // stage 1b: the channel management of the catalogue that reaches the simulator
 	s.h = NewHandler(o)
 	return s
 }

@@ -1,0 +1,397 @@
+package catalog
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Merging channels (previewLiveChannelMerge, mergeLiveChannels; LA-07, 07 7.4, RD-11). Only on
+// command (LTV-006.18). One transaction: the source entries of the given up channels move to the
+// channel that stays in the chosen ranking, the chosen values are taken over and locked, the groups
+// are united unless unionGroups is false, favourites and «zuletzt gesehen» move with UPDATE OR
+// IGNORE (doubles fall away), dismissed pairs follow the channel that stays, and the given up
+// channels become tombstones with merged_into. Their receivers end within 5 s after the commit, so
+// a channel never has two receivers on one source entry (T-2, interpretation B-9): that needs the
+// confirmation of their viewers like a change of a source. Reminders, schedules and the EPG mapping
+// come with stages 2 and 5 (interpretation B-10).
+
+const maxMergeChannels = 20 // contract LiveMergeRequest.mergeIds
+
+// ReceiverEnd is told after the commit of a merge or a split (interpretation B-9): the receiver
+// of ChannelID ends within 5 s, viewers included. StreamID 0: the channel was merged into another
+// one, every receiver of it ends. Otherwise the source entry StreamID moved to a new channel: the
+// receiver of ChannelID ends only while it runs on that entry and connects again with its next one.
+type ReceiverEnd struct {
+	ChannelID int64
+	StreamID  int64
+}
+
+// StreamRunning is the optional part of Running a split asks: the viewers on the receiver of a
+// channel while it runs on streamID. Without it a split asks for the viewers of the whole channel.
+type StreamRunning interface {
+	StreamViewers(channelID, streamID int64) int
+}
+
+// OnReceiverEnd adds a listener of ReceiverEnd (same rules as OnSourceChange).
+func (s *Service) OnReceiverEnd(fn func(ReceiverEnd)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.endFns = append(s.endFns, fn)
+}
+
+func (s *Service) tellEnd(e ReceiverEnd) {
+	s.mu.Lock()
+	fns := slices.Clone(s.endFns)
+	s.mu.Unlock()
+	for _, fn := range fns {
+		fn(e)
+	}
+}
+
+// mergePlan is what a merge does, computed before its transaction.
+type mergePlan struct {
+	keep    liveq.LiveChannel
+	byID    map[int64]liveq.LiveChannel
+	streams map[int64][]int64 // per channel, in rank order
+	order   []int64           // the ranking after the merge
+	moved   int               // favourites that move
+	dropped int               // favourites and recent entries that fall away
+}
+
+// PreviewMerge says what MergeChannels would do and changes nothing.
+func (s *Service) PreviewMerge(ctx context.Context, req model.LiveMergeRequest) (model.LiveMergePreview, error) {
+	p, err := s.planMerge(ctx, s.read, req)
+	if err != nil {
+		return model.LiveMergePreview{}, err
+	}
+	return model.LiveMergePreview{KeepID: req.KeepID, FavoritesMoved: p.moved, DuplicatesDropped: p.dropped,
+		RunningViewers: s.mergeViewers(req.MergeIDs), StreamIDs: p.order}, nil
+}
+
+// mergeViewers counts the viewers on the receivers of the channels that are given up.
+func (s *Service) mergeViewers(ids []int64) int {
+	if s.running == nil {
+		return 0
+	}
+	n := 0
+	for _, id := range ids {
+		n += s.running.ChannelViewers(id)
+	}
+	return n
+}
+
+// planMerge checks the request (422 for anything the administrator chose wrong, also an unknown
+// or deleted channel) and computes the ranking and the numbers of the summary.
+func (s *Service) planMerge(ctx context.Context, q *liveq.Queries, req model.LiveMergeRequest) (*mergePlan, error) {
+	var verr *model.ValidationError
+	if req.KeepID < 1 {
+		verr = verr.Add("keepId", "invalid")
+	}
+	if len(req.MergeIDs) < 1 || len(req.MergeIDs) > maxMergeChannels {
+		verr = verr.Add("mergeIds", "invalid")
+	}
+	in := map[int64]bool{req.KeepID: true}
+	for _, id := range req.MergeIDs {
+		if id < 1 || in[id] {
+			verr = verr.Add("mergeIds", "invalid") // keepId among them, or a channel twice
+			break
+		}
+		in[id] = true
+	}
+	for field, id := range map[string]int64{"take.name": req.TakeName, "take.logo": req.TakeLogo, "take.number": req.TakeNumber,
+		"take.countryLanguageCategories": req.TakeCountryLanguageCategories} {
+		if id != 0 && !in[id] {
+			verr = verr.Add(field, "invalid")
+		}
+	}
+	if verr != nil {
+		return nil, verr
+	}
+	p := &mergePlan{byID: map[int64]liveq.LiveChannel{}, streams: map[int64][]int64{}}
+	all := append([]int64{req.KeepID}, req.MergeIDs...)
+	for i, id := range all {
+		c, err := q.GetLiveChannel(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			field := "mergeIds"
+			if i == 0 {
+				field = "keepId"
+			}
+			return nil, verr.Add(field, "invalid")
+		}
+		if err != nil {
+			return nil, fmt.Errorf("get live channel: %w", err)
+		}
+		p.byID[id] = c
+		ids, err := q.ListLiveChannelStreamIDs(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("list live streams: %w", err)
+		}
+		p.streams[id] = ids
+		p.order = append(p.order, ids...)
+	}
+	p.keep = p.byID[req.KeepID]
+	if req.StreamOrder != nil {
+		a, b := slices.Clone(p.order), slices.Clone(req.StreamOrder)
+		slices.Sort(a)
+		slices.Sort(b)
+		if !slices.Equal(a, b) {
+			return nil, verr.Add("streamOrder", "invalid")
+		}
+		p.order = slices.Clone(req.StreamOrder)
+	}
+	// Favourites and recent entries: a profile keeps one per channel (RD-11); the first given up
+	// channel in the order of mergeIds wins, as UPDATE OR IGNORE in the transaction.
+	for i, list := range []func(context.Context, int64) ([]int64, error){q.ListLiveMergeFavoriteProfiles, q.ListLiveMergeRecentProfiles} {
+		have := map[int64]bool{}
+		for _, id := range all {
+			profiles, err := list(ctx, id)
+			if err != nil {
+				return nil, fmt.Errorf("list live profile data: %w", err)
+			}
+			for _, pr := range profiles {
+				switch {
+				case have[pr]:
+					p.dropped++
+				case id != req.KeepID && i == 0:
+					p.moved++
+				}
+				have[pr] = true
+			}
+		}
+	}
+	return p, nil
+}
+
+// MergeChannels merges req.MergeIDs into req.KeepID (see the top of the file); confirm is the
+// number of viewers on the receivers of the given up channels (always required, 0 included).
+func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest, confirm *int) (model.AdminLiveChannel, error) {
+	p, err := s.planMerge(ctx, s.read, req)
+	if err != nil {
+		return model.AdminLiveChannel{}, err
+	}
+	if n := s.mergeViewers(req.MergeIDs); confirm == nil || *confirm != n {
+		return model.AdminLiveChannel{}, &model.LiveConflictError{Reason: model.LiveConflictConfirmRunning, Viewers: n}
+	}
+	keep := p.keep
+	upd := liveq.UpdateLiveMergeKeepParams{ID: keep.ID, Name: keep.Name, NameNorm: keep.NameNorm, SortKey: keep.SortKey,
+		Number: keep.Number, Country: keep.Country, Language: keep.Language, LogoMode: keep.LogoMode, LogoUrlEnc: keep.LogoUrlEnc,
+		LogoState: keep.LogoState, LogoHash: keep.LogoHash}
+	if t := req.TakeName; t != 0 && t != keep.ID {
+		c := p.byID[t]
+		upd.Name, upd.NameNorm, upd.SortKey = c.Name, c.NameNorm, c.SortKey
+	}
+	if t := req.TakeNumber; t != 0 && t != keep.ID {
+		upd.Number = p.byID[t].Number
+	}
+	if t := req.TakeCountryLanguageCategories; t != 0 && t != keep.ID {
+		upd.Country, upd.Language = p.byID[t].Country, p.byID[t].Language
+	}
+	if t := req.TakeLogo; t != 0 && t != keep.ID {
+		if err := s.takeLogo(&upd, p.byID[t]); err != nil {
+			return model.AdminLiveChannel{}, err
+		}
+	}
+	locks := []string{"streams"} // the ranking is the administrator's now
+	for field, t := range map[string]int64{"name": req.TakeName, "logo": req.TakeLogo, "number": req.TakeNumber,
+		"country": req.TakeCountryLanguageCategories, "language": req.TakeCountryLanguageCategories,
+		"categories": req.TakeCountryLanguageCategories} {
+		if t != 0 {
+			locks = append(locks, field)
+		}
+	}
+	if !req.UnionGroups {
+		locks = append(locks, "groups") // an import does not add the groups of the moved entries
+	}
+	given := map[int64]bool{}
+	for _, id := range req.MergeIDs {
+		given[id] = true
+	}
+	err = s.inTx(ctx, func(q *liveq.Queries) error {
+		now := s.nowMs()
+		upd.Now = now
+		// The same channels and source entries as planned, else an import came in between.
+		for id, want := range p.streams {
+			if _, err := q.GetLiveChannel(ctx, id); err != nil {
+				return &model.LiveConflictError{Reason: model.LiveConflictChanged}
+			}
+			have, err := q.ListLiveChannelStreamIDs(ctx, id)
+			if err != nil {
+				return fmt.Errorf("list live streams: %w", err)
+			}
+			if !slices.Equal(have, want) {
+				return &model.LiveConflictError{Reason: model.LiveConflictChanged}
+			}
+		}
+		var cats []string
+		if t := req.TakeCountryLanguageCategories; t != 0 && t != keep.ID {
+			var err error
+			if cats, err = q.ListLiveChannelCategories(ctx, t); err != nil {
+				return fmt.Errorf("list live categories: %w", err)
+			}
+		}
+		for i, id := range p.order {
+			if _, err := q.MoveLiveChannelStream(ctx, liveq.MoveLiveChannelStreamParams{ID: id, ChannelID: keep.ID, Rank: int64(i + 1), Now: now}); err != nil {
+				return fmt.Errorf("move live stream: %w", err)
+			}
+		}
+		for _, id := range req.MergeIDs {
+			if err := s.mergeOne(ctx, q, keep.ID, id, given, req.UnionGroups, now); err != nil {
+				return err
+			}
+		}
+		if err := q.UpdateLiveMergeKeep(ctx, upd); err != nil {
+			return fmt.Errorf("update live channel: %w", err)
+		}
+		if cats != nil {
+			if err := q.DeleteLiveChannelCategories(ctx, keep.ID); err != nil {
+				return fmt.Errorf("replace live categories: %w", err)
+			}
+			for _, c := range cats {
+				if err := q.InsertLiveChannelCategory(ctx, liveq.InsertLiveChannelCategoryParams{ChannelID: keep.ID, Category: c}); err != nil {
+					return fmt.Errorf("replace live categories: %w", err)
+				}
+			}
+		}
+		for _, f := range locks {
+			if err := q.LockLiveChannelField(ctx, liveq.LockLiveChannelFieldParams{ChannelID: keep.ID, Field: f, Now: now}); err != nil {
+				return fmt.Errorf("lock live channel: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return model.AdminLiveChannel{}, err
+	}
+	for _, id := range req.MergeIDs {
+		s.tellChannel(ChannelChange{ChannelID: id, Deleted: true})
+		s.tellEnd(ReceiverEnd{ChannelID: id})
+		if s.cacheDir != "" {
+			_ = os.RemoveAll(filepath.Join(s.cacheDir, "logos", strconv.FormatInt(id, 10)))
+		}
+	}
+	s.log.WarnContext(ctx, "live channels merged", "keep_id", keep.ID, "merged_ids", req.MergeIDs, "streams", len(p.order),
+		"union_groups", req.UnionGroups)
+	if upd.LogoState == "queued" {
+		s.queueLogos(ctx)
+	}
+	return s.AdminChannel(ctx, keep.ID)
+}
+
+// mergeOne moves the profile data, groups and dismissed pairs of one given up channel to keep and
+// makes it a tombstone.
+func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64, given map[int64]bool, union bool, now int64) error {
+	if err := q.KeepLatestLiveMergeRecent(ctx, liveq.KeepLatestLiveMergeRecentParams{FromChannel: id, ToChannel: keep}); err != nil {
+		return fmt.Errorf("merge live recent: %w", err)
+	}
+	if err := q.MoveLiveMergeRecent(ctx, liveq.MoveLiveMergeRecentParams{FromChannel: id, ToChannel: keep}); err != nil {
+		return fmt.Errorf("merge live recent: %w", err)
+	}
+	if err := q.MoveLiveMergeFavorites(ctx, liveq.MoveLiveMergeFavoritesParams{FromChannel: id, ToChannel: keep}); err != nil {
+		return fmt.Errorf("merge live favourites: %w", err)
+	}
+	if union {
+		if err := q.UniteLiveMergeGroups(ctx, liveq.UniteLiveMergeGroupsParams{FromChannel: id, ToChannel: keep}); err != nil {
+			return fmt.Errorf("unite live groups: %w", err)
+		}
+	}
+	pairs, err := q.ListLiveChannelDismissals(ctx, id)
+	if err != nil {
+		return fmt.Errorf("list live dismissals: %w", err)
+	}
+	for _, d := range pairs {
+		if d.Other == keep || given[d.Other] {
+			continue
+		}
+		pr := pairOf(keep, d.Other)
+		if err := q.DismissLiveDuplicatePair(ctx, liveq.DismissLiveDuplicatePairParams{ChannelA: pr.a, ChannelB: pr.b, Now: d.CreatedAt}); err != nil {
+			return fmt.Errorf("move live dismissal: %w", err)
+		}
+	}
+	if err := s.tombstone(ctx, q, id, now); err != nil { // deletes its groups and its pairs too
+		return err
+	}
+	if err := q.SetLiveChannelMergedInto(ctx, liveq.SetLiveChannelMergedIntoParams{ID: id, MergedInto: sql.NullInt64{Int64: keep, Valid: true}}); err != nil {
+		return fmt.Errorf("mark live channel merged: %w", err)
+	}
+	return nil
+}
+
+// takeLogo sets the logo of channel from on the channel that stays: an own address is encrypted
+// anew for its row (07 6.2), a stored logo is copied under the same hash; what cannot be copied
+// is fetched again, an uploaded one that cannot falls back to the logo of the source.
+func (s *Service) takeLogo(upd *liveq.UpdateLiveMergeKeepParams, from liveq.LiveChannel) error {
+	upd.LogoMode, upd.LogoUrlEnc, upd.LogoState, upd.LogoHash = from.LogoMode, sql.NullString{}, from.LogoState, from.LogoHash
+	if from.LogoMode == "url" {
+		plain, err := s.open(from.LogoUrlEnc, tableChannel, "logo_url_enc", from.ID)
+		if err != nil || plain == "" {
+			upd.LogoMode, upd.LogoState, upd.LogoHash = "source", "queued", sql.NullString{}
+			return nil //nolint:nilerr // an address this key cannot read is «Zugang fehlt»: the logo of the source instead
+		}
+		if upd.LogoUrlEnc, err = s.seal(plain, tableChannel, "logo_url_enc", upd.ID); err != nil {
+			return err
+		}
+	}
+	if from.LogoState != "ok" || !from.LogoHash.Valid {
+		if from.LogoMode == "upload" {
+			upd.LogoMode = "source"
+		}
+		upd.LogoState, upd.LogoHash = "queued", sql.NullString{}
+		return nil
+	}
+	if err := s.copyLogo(from.ID, upd.ID, from.LogoHash.String); err != nil {
+		s.log.Info("live logo not copied", "channel", upd.ID, "err", err)
+		if upd.LogoMode == "upload" {
+			upd.LogoMode = "source"
+		}
+		upd.LogoState, upd.LogoHash = "queued", sql.NullString{}
+	}
+	return nil
+}
+
+// copyLogo copies the stored widths of a logo to another channel.
+func (s *Service) copyLogo(from, to int64, hash string) error {
+	s.logoMu.Lock()
+	defer s.logoMu.Unlock()
+	dir, err := s.cachePath(filepath.Join("logos", strconv.FormatInt(to, 10)), "")
+	if err != nil {
+		return err
+	}
+	for _, w := range LogoSizes {
+		src, err := s.LogoFile(from, hash, w)
+		if err != nil {
+			return err
+		}
+		b, err := os.ReadFile(src) //nolint:gosec // G304: a path below the cache built from ids and a hex hash
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(dir, filepath.Base(src))
+		if err := os.WriteFile(dst+".part", b, 0o600); err != nil { //nolint:gosec // G703: below the cache, the name from ids and a hex hash (LogoFile)
+			return err
+		}
+		if err := os.Rename(dst+".part", dst); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// queueLogos queues the logo job (livetv.logo.fetch) once.
+func (s *Service) queueLogos(ctx context.Context) {
+	if s.queue == nil {
+		return
+	}
+	if _, err := s.queue.Enqueue(ctx, jobs.NewJob{Type: JobLogo, Priority: logoPriority, IdempotencyKey: JobLogo}); err != nil {
+		s.log.Warn("queue live logos", "err", err)
+	}
+}

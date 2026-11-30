@@ -548,7 +548,7 @@ private fun Below(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SlouchcatButton(
-                    stringResource(R.string.live_player_listOf, listName(ui.list)),
+                    stringResource(R.string.live_player_listOf, zapListName(ui.list)),
                     onClick = onChoose,
                     kind = ButtonKind.Ghost,
                     small = true,
@@ -618,7 +618,7 @@ private fun SidePanel(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, even
             .semantics { paneTitle = title },
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            SlouchcatButton(stringResource(R.string.live_player_listOf, listName(ui.list)), onClick = onChoose, kind = ButtonKind.Ghost, small = true, trailingIcon = SlouchcatIcon.Down, modifier = Modifier.weight(1f, fill = false))
+            SlouchcatButton(stringResource(R.string.live_player_listOf, zapListName(ui.list)), onClick = onChoose, kind = ButtonKind.Ghost, small = true, trailingIcon = SlouchcatIcon.Down, modifier = Modifier.weight(1f, fill = false))
             Box(Modifier.weight(1f))
             SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.common_close), onClick = onClose)
         }
@@ -644,7 +644,7 @@ private fun SidePanel(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, even
     }
 }
 
-/** «Liste wählen»: the list it came from, «Alle Sender», «Meine Sender»; the chosen one ticked. */
+/** «Liste wählen»: the list it came from, «Alle Sender», «Meine Sender», the groups (stage 1b); the chosen one ticked. */
 @Composable
 private fun ListSheet(ui: LivePlayerUi, events: LivePlayerEvents, onClose: () -> Unit) {
     val title = stringResource(R.string.live_player_listChoice)
@@ -653,7 +653,7 @@ private fun ListSheet(ui: LivePlayerUi, events: LivePlayerEvents, onClose: () ->
         for (list in ui.lists) {
             val chosen = list == ui.list
             ListRow(
-                listName(list),
+                zapListName(list),
                 icon = SlouchcatIcon.List,
                 onClick = {
                     onClose()
@@ -670,16 +670,6 @@ private fun ListSheet(ui: LivePlayerUi, events: LivePlayerEvents, onClose: () ->
     }
 }
 
-/** The name of a zap list («Liste: Meine Sender»). */
-@Composable
-private fun listName(list: LiveZapList): String = stringResource(
-    when (list) {
-        LiveZapList.All -> R.string.live_channels_allChannels
-        LiveZapList.Favorites -> R.string.live_channels_myChannels
-        LiveZapList.Recent -> R.string.live_home_recent
-        is LiveZapList.Filtered -> R.string.live_player_listFiltered
-    },
-)
 
 /** The picture upright (`14` 4.5: «Bild oben 16:9»). */
 private const val PICTURE_RATIO = 16f / 9f

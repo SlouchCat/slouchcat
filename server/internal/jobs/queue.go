@@ -594,6 +594,17 @@ func (q *Queue) PullQueuedForward(ctx context.Context, id int64) (bool, error) {
 	return n == 1, nil
 }
 
+// PullQueuedForwardTo moves the start of a job that no worker has claimed yet to at when it waits
+// for a later start, keeping its priority and attempts, and reports whether it did. A claimed,
+// finished or earlier job stays as it is.
+func (q *Queue) PullQueuedForwardTo(ctx context.Context, id int64, at time.Time) (bool, error) {
+	n, err := q.q.PullQueuedJobForwardTo(ctx, systemq.PullQueuedJobForwardToParams{RunAfter: at.UnixMilli(), Now: q.now().UnixMilli(), ID: id})
+	if err != nil {
+		return false, fmt.Errorf("pull job %d forward: %w", id, err)
+	}
+	return n == 1, nil
+}
+
 // ListActive returns the queued and running jobs of typ, oldest first.
 func (q *Queue) ListActive(ctx context.Context, typ string) ([]Job, error) {
 	rows, err := q.q.ListActiveJobsByType(ctx, typ)

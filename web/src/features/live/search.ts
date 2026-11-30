@@ -1,8 +1,8 @@
 import type { components } from '@slouchcat/api-client';
 
 // The channel list of live TV keeps its filters in the URL (concept 28, 14 section 3.2:
-// `/live/channels?q=&country=&lang=&category=&fav=`), so Back restores them and a link can be
-// shared. Several values of a filter are a comma-separated list, as on the radio page. Kept apart
+// `/live/channels?group=&q=&country=&lang=&category=&fav=`), so Back restores them and a link can
+// be shared. Several values of a filter are a comma-separated list, as on the radio page. Kept apart
 // from the pages: the router imports it for `validateSearch` without loading a page's chunk.
 
 export type LiveCategory = components['schemas']['LiveCategory'];
@@ -35,8 +35,13 @@ export interface LiveChannelsSearch {
   country?: string;
   lang?: string;
   category?: string;
-  /** Only the profile's favourites (the group «Meine Sender»). */
+  /** Only the profile's favourites (the entry «Meine Sender» of the facet «Gruppe»). */
   fav?: true;
+  /**
+   * Only the channels of this group (`LiveGroupFacet.id`, stage 1b): the facet «Gruppe» holds one
+   * entry, so a group and «Meine Sender» never combine.
+   */
+  group?: number;
   /** `tiles`; absent = the list. */
   view?: 'tiles';
 }
@@ -59,6 +64,12 @@ const normalise: Record<LiveFacetKey, (value: string) => string> = {
 const isTrue = (value: unknown) =>
   value === true || value === 'true' || value === 1 || value === '1';
 
+/** A group id of the URL (the router may read `?group=4` as a number or as a text). */
+function groupId(value: unknown): number | undefined {
+  const id = typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
 function facetList(facet: LiveFacetKey, value: unknown): string[] {
   if (typeof value !== 'string') return [];
   const values = value
@@ -78,7 +89,9 @@ export function validateLiveChannelsSearch(search: Record<string, unknown>): Liv
     const values = facetList(facet, search[facet]);
     if (values.length > 0) params[facet] = values.join(',');
   }
-  if (isTrue(search.fav)) params.fav = true;
+  const group = groupId(search.group);
+  if (group !== undefined) params.group = group;
+  else if (isTrue(search.fav)) params.fav = true;
   if (search.view === 'tiles') params.view = 'tiles';
   return params;
 }
@@ -102,7 +115,10 @@ export function withValues(
 
 /** Whether anything narrows the list. */
 export const hasLiveFilter = (search: LiveChannelsSearch): boolean =>
-  search.q !== undefined || search.fav === true || LIVE_FACETS.some((facet) => search[facet]);
+  search.q !== undefined ||
+  search.fav === true ||
+  search.group !== undefined ||
+  LIVE_FACETS.some((facet) => search[facet]);
 
 /** The filters of `listLiveChannels` and `getLiveChannelFacets` for the URL state. */
 export function liveQueryParams(search: LiveChannelsSearch) {
@@ -112,6 +128,7 @@ export function liveQueryParams(search: LiveChannelsSearch) {
     language?: string[];
     category?: LiveCategory[];
     favorites?: boolean;
+    group?: number[];
   } = {};
   if (search.q) params.q = search.q;
   const country = valuesOf(search, 'country');
@@ -121,6 +138,7 @@ export function liveQueryParams(search: LiveChannelsSearch) {
   const category = valuesOf(search, 'category') as LiveCategory[];
   if (category.length > 0) params.category = category;
   if (search.fav) params.favorites = true;
+  if (search.group !== undefined) params.group = [search.group];
   return params;
 }
 
@@ -128,7 +146,8 @@ export type LiveQueryParams = ReturnType<typeof liveQueryParams>;
 
 /**
  * Where the player came from (14 section 4.8): the zapping list follows it. `fav` = «Meine
- * Sender», `all` = every channel by number, otherwise the filter of the channel list.
+ * Sender», `all` = every channel by number, `group:<id>` = the channels of a group (stage 1b),
+ * otherwise the filter of the channel list.
  */
 export interface LiveWatchSearch {
   list?: string;
@@ -137,18 +156,34 @@ export interface LiveWatchSearch {
 /** The zapping list of the player for a channel list's filter (`?list=`). */
 export function listOf(search: LiveChannelsSearch): string | undefined {
   if (!hasLiveFilter(search)) return undefined;
-  if (search.fav && !search.q && !LIVE_FACETS.some((facet) => search[facet])) return 'fav';
+  const only = !search.q && !LIVE_FACETS.some((facet) => search[facet]);
+  if (only && search.group !== undefined) return groupList(search.group);
+  if (only && search.fav) return 'fav';
   const parts = new URLSearchParams();
+  if (search.group !== undefined) parts.set('group', String(search.group));
   if (search.q) parts.set('q', search.q);
   for (const facet of LIVE_FACETS) if (search[facet]) parts.set(facet, search[facet]);
   if (search.fav) parts.set('fav', '1');
   return parts.toString();
 }
 
+/** The zapping list of one group. */
+export const groupList = (id: number) => `group:${id}`;
+
+/** The group of a zapping list `group:<id>`; any other list has none. */
+export function groupOfList(list: string | undefined): number | undefined {
+  const match = list ? /^group:(\d{1,15})$/.exec(list) : null;
+  return match ? groupId(match[1]) : undefined;
+}
+
 /** The channel list's filter a zapping list stands for; `fav` and `all` are named lists. */
 export function searchOfList(list: string | undefined): LiveChannelsSearch {
   if (!list || list === 'all') return {};
   if (list === 'fav') return { fav: true };
+  if (list.startsWith('group:')) {
+    const group = groupOfList(list);
+    return group === undefined ? {} : { group };
+  }
   return validateLiveChannelsSearch(Object.fromEntries(new URLSearchParams(list)));
 }
 

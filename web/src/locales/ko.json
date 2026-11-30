@@ -2456,7 +2456,8 @@
           "source_access_check": "소스 “{{source}}”: 접속 정보를 확인하세요. {{reason}}",
           "source_host_mismatch": "소스 “{{source}}”이(가) 오리진 밖의 호스트를 지정해요. 그곳으로는 로그인 정보를 보내지 않아요.",
           "other": "실시간 TV에서 {{time}}부터 알릴 내용이 있어요.",
-          "multicast_no_packets": "{{channel}} 채널이 {{time}}부터 멀티캐스트 패킷을 받지 못하고 있어요. 멀티캐스트용 네트워크가 없는 것 같아요. 설치 안내를 참고하세요."
+          "multicast_no_packets": "{{channel}} 채널이 {{time}}부터 멀티캐스트 패킷을 받지 못하고 있어요. 멀티캐스트용 네트워크가 없는 것 같아요. 설치 안내를 참고하세요.",
+          "source_held": "소스 “{{source}}”의 새 목록을 보류했어요. 한꺼번에 너무 많이 바뀌었어요. 기존 채널은 그대로 남아요."
         },
         "link": {
           "diagnostics": "진단 열기",
@@ -2531,7 +2532,8 @@
           "running": "진행 중…",
           "ok": "정상",
           "unchanged": "변경 없음",
-          "failed": "실패"
+          "failed": "실패",
+          "held": "보류됨"
         },
         "progress": "진행 중… 항목 {{total}}개 중 {{done}}개",
         "singleStream": "단일 접속 모드",
@@ -2570,9 +2572,13 @@
           "runs": "최근 가져오기",
           "noRuns": "아직 가져오기가 없어요.",
           "targets": "홈 네트워크의 고정 대상",
-          "interface": "인터페이스"
+          "interface": "인터페이스",
+          "refresh": "새로 고침"
         },
-        "targets_other": "홈 네트워크의 고정 대상 {{number}}개"
+        "targets_other": "홈 네트워크의 고정 대상 {{number}}개",
+        "nextUnknown": "계산 중",
+        "heldTitle": "소스 “{{name}}”의 새 목록을 보류했어요.",
+        "heldBody": "한꺼번에 너무 많이 바뀌었어요. Slouchcat은 아무것도 적용하지 않았고 기존 채널은 그대로 남아요. 최근 가져오기에서 결정하세요."
       },
       "test": {
         "failed": "테스트 실패",
@@ -2697,7 +2703,7 @@
           "groups": "소스의 그룹 사용",
           "numbers": "소스의 채널 번호 사용",
           "numbersHelp": "새 채널에만 적용돼요. 직접 정한 번호는 그대로 남아요.",
-          "refresh": "이 소스는 직접 새로 고쳐요(“지금 새로 고침”)."
+          "guard": "불완전한 목록에 대한 보호는 항상 켜져 있어요. 채널의 3분의 1 넘게 빠지거나 10분의 1 넘게 한꺼번에 이름이 바뀌면 Slouchcat이 목록을 보류하고 확인을 요청해요."
         },
         "test": {
           "help": "Slouchcat은 주소에 한 번 접속할 뿐 채널은 바꾸지 않아요.",
@@ -2724,7 +2730,8 @@
           "address": "주소와 접속 정보",
           "headers": "헤더와 사용자 에이전트",
           "origins": "오리진",
-          "takeover": "적용"
+          "takeover": "적용",
+          "refresh": "새로 고침"
         },
         "summary": {
           "access": "사용자와 비밀번호 설정됨",
@@ -2737,7 +2744,13 @@
         "confirmTitle": "이 소스의 수신을 다시 구성할까요?",
         "confirmBody_other": "지금 시청자 {{count}}명이 이 소스로 시청 중이에요. 변경하면 재생이 5초 안에 끝나고 다시 접속해요.",
         "confirmAction": "변경",
-        "remove": "소스 제거"
+        "remove": "소스 제거",
+        "refresh": {
+          "every": "자동 새로 고침",
+          "suggestion": "추천: 24시간마다, Xtream은 12시간마다.",
+          "at": "시각",
+          "atHelp": "비워 두면 시각을 정하지 않아요. 서버 시각이 기준이에요."
+        }
       },
       "import": {
         "title": "가져오기",
@@ -2753,7 +2766,8 @@
           "duplicate": "중복 가능성",
           "faulty": "오류 있는 항목",
           "unchanged": "변경 없음",
-          "blockedLocal": "홈 네트워크 안의 대상은 허용되지 않음"
+          "blockedLocal": "홈 네트워크 안의 대상은 허용되지 않음",
+          "wouldMiss": "사라질 예정"
         },
         "keptAlways": "항상 유지되는 것: 직접 정한 이름, 직접 정한 로고, 그룹, 채널 번호, 시청자의 즐겨찾기, 매핑.",
         "missingNote": "사라진 채널은 시청자에게 숨겨져요. 정보는 그대로 저장돼요.",
@@ -2784,14 +2798,16 @@
         "kept": {
           "own_name": "직접 정한 이름 유지",
           "own_logo": "직접 정한 로고 유지",
-          "own_number": "직접 정한 번호 유지"
+          "own_number": "직접 정한 번호 유지",
+          "own_groups": "직접 정한 그룹 유지"
         },
         "outcome": {
           "running": "진행 중",
           "ok": "정상",
           "unchanged": "변경 없음",
           "failed": "실패",
-          "preview": "미리보기"
+          "preview": "미리보기",
+          "held": "보류됨"
         },
         "countsLine": "신규 {{new}} · 변경 {{changed}} · 사라짐 {{missing}}",
         "failedTitle": "목록을 읽지 못했어요: {{reason}}",
@@ -2803,7 +2819,25 @@
         "deleteBody_other": "프로필 {{count}}개가 즐겨찾기에 추가했어요. 즐겨찾기가 사라져요.",
         "deleted": "“{{name}}”을(를) 삭제했어요.",
         "blockedLocal_other": "항목 {{number}}개가 허용되지 않은 홈 네트워크 안의 대상을 가리켜요.",
-        "blockedLocalBody": "Slouchcat은 이 항목에 접속한 적이 없고, 이 소스에서 해당 대상을 허용하기 전까지는 절대 접속하지 않아요."
+        "blockedLocalBody": "Slouchcat은 이 항목에 접속한 적이 없고, 이 소스에서 해당 대상을 허용하기 전까지는 절대 접속하지 않아요.",
+        "held": {
+          "renamed_other": "새 목록에서 채널 {{before}}개 중 {{after}}개의 이름이 한꺼번에 바뀌었어요. Slouchcat이 목록을 보류했고 아무것도 바꾸지 않았어요.",
+          "keep": "그대로 두기",
+          "applying": "“{{name}}”의 목록을 적용하는 중이에요.",
+          "applied": "목록을 적용하는 중이에요. 진행 상황은 소스에서 볼 수 있어요.",
+          "toSource": "소스로 이동",
+          "missing": "새 목록의 채널이 이전보다 {{share}}% 적어요. Slouchcat이 목록을 보류했고 어떤 채널도 숨기지 않았어요.",
+          "applyMissing_other": "그래도 적용하고 채널 {{number}}개 숨기기…",
+          "applyRenamed_other": "그래도 적용하고 이름 {{number}}개 바꾸기…",
+          "bodyMissing": "그래도 적용하면 이 채널들이 시청자에게서 사라져요. 정보는 그대로 저장돼요. 그대로 두면 다음 새로 고침까지 모든 것이 지금처럼 유지돼요.",
+          "bodyRenamed": "그래도 적용하면 이 채널들은 새 목록의 이름을 받아요. 직접 정한 이름은 유지돼요. 그대로 두면 다음 새로 고침까지 모든 것이 지금처럼 유지돼요.",
+          "confirmTitle": "“{{name}}”의 목록을 그래도 이대로 적용할까요?",
+          "confirmMissing_other": "채널 {{number}}개가 새 목록에 없어서 시청자에게서 사라져요. 즐겨찾기, 번호, 그룹은 저장되어 있다가 채널이 돌아오면 다시 적용돼요.",
+          "confirmRenamed_other": "채널 {{number}}개가 새 목록의 이름을 받아요. 직접 정한 이름은 유지돼요.",
+          "confirmAction": "적용"
+        },
+        "wouldMissNote": "이 채널들은 새 목록에 없어요. 목록이 보류된 동안에는 시청자에게 계속 보여요.",
+        "groupsSkipped_other": "새 그룹 {{number}}개를 만들지 않았어요(한 번 실행에 최대 {{max}}개). 다음 실행 때 만들어져요."
       },
       "channels": {
         "title": "채널",
@@ -2823,7 +2857,9 @@
           "sort": "정렬",
           "all": "전체",
           "allSources": "모든 소스",
-          "allCategories": "모든 카테고리"
+          "allCategories": "모든 카테고리",
+          "group": "그룹",
+          "allGroups": "모든 그룹"
         },
         "sort": {
           "number": "번호",
@@ -2844,7 +2880,8 @@
           "category": "카테고리",
           "sources": "소스",
           "status": "상태",
-          "enabled": "활성"
+          "enabled": "활성",
+          "choose": "선택"
         },
         "inSource": "소스: {{name}}",
         "sourcesValue_other": "{{number}}(사용 중: {{name}})",
@@ -2867,7 +2904,15 @@
         "disableTitle": "{{name}}을(를) 숨길까요?",
         "disableBody_other": "시청자 {{count}}명은 최대 12시간까지 계속 시청할 수 있어요. 숨기기는 보안 수단이 아니에요.",
         "disable": "숨기기",
-        "disableAndEnd": "숨기고 바로 종료"
+        "disableAndEnd": "숨기고 바로 종료",
+        "tabs": {
+          "label": "채널, 그룹, 중복",
+          "channels": "채널",
+          "groups": "그룹",
+          "duplicates": "중복"
+        },
+        "chooseLabel": "{{name}} 선택",
+        "chooseLoaded": "목록의 모든 채널 선택"
       },
       "editor": {
         "close": "채널 닫기",
@@ -2900,7 +2945,7 @@
         "logoUrlHelp": "공개 주소만 가능해요. 이미지는 서버가 가져와요.",
         "logoAfterSave": "직접 지정한 주소는 저장한 뒤에 표시돼요.",
         "noGroups": "그룹 없음",
-        "groupsHelp": "그룹은 소스에서 가져와요. 직접 만드는 그룹은 나중에 추가될 예정이에요.",
+        "groupsHelp": "직접 만든 그룹과 소스의 그룹이에요. 여기서 고른 그룹은 새로 고침 후에도 채널에 남아요.",
         "streamsSummary_other": "소스 {{number}}개, 사용 중: {{name}}",
         "streamsHelp": "첫 번째 소스가 중단되면 Slouchcat은 다음에 채널을 켤 때 그다음 소스를 사용해요.",
         "rank": "{{rank}}. {{name}}",
@@ -2933,7 +2978,27 @@
         "delete": "채널 삭제",
         "deleteTitle": "채널 “{{name}}”을(를) 삭제할까요?",
         "deleteBody_other": "프로필 {{count}}개가 즐겨찾기에 추가했어요. 즐겨찾기가 사라져요.",
-        "deleted": "“{{name}}”을(를) 삭제했어요."
+        "deleted": "“{{name}}”을(를) 삭제했어요.",
+        "groups": "채널의 그룹",
+        "groupHidden": "시청자에게 숨김",
+        "noGroupsYet": "아직 그룹이 없어요.",
+        "toGroups": "그룹 만들기",
+        "logoUpload": "파일 업로드",
+        "logoUploaded": "업로드한 파일",
+        "logoPick": "파일 선택",
+        "logoReplace": "다른 파일 선택",
+        "logoPicked": "선택함: {{name}}. “저장”을 누르면 업로드돼요.",
+        "logoStored": "업로드한 로고가 저장되어 있어요.",
+        "logoNone": "아직 선택한 파일이 없어요.",
+        "logoUploadHelp": "PNG만 가능하며 최대 10MB, 한 변 최대 4096픽셀이에요. Slouchcat이 적용하기 전에 이미지를 확인해요.",
+        "logoTooLarge": "파일이 10MB보다 커요.",
+        "split": "별도 채널로 분리",
+        "splitLabel": "{{name}} 별도 채널로 분리",
+        "splitTitle": "“{{name}}”을(를) 별도 채널로 분리할까요?",
+        "splitBody": "이 소스는 목록에 있는 이름으로 새 채널이 돼요. 즐겨찾기는 “{{name}}”에 남아요.",
+        "splitViewers_other": "채널이 지금 이 소스로 재생 중이면 재생 {{count}}개가 5초 안에 끝나요.",
+        "splitAction": "분리",
+        "splitDone": "“{{name}}”은(는) 이제 별도 채널이에요."
       },
       "streams": {
         "title": "활성 스트림",
@@ -3238,6 +3303,176 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "직접만",
+        "weekly": "매주",
+        "hours_other": "{{count}}시간마다",
+        "minutes_other": "{{count}}분마다",
+        "at": "{{time}} 기준 {{every}}"
+      },
+      "bulk": {
+        "label": "일괄 편집",
+        "chosen_other": "{{number}}개 선택됨",
+        "allChosen_other": "결과 {{number}}개 모두 선택됨",
+        "chooseAll_other": "결과 {{number}}개 모두 선택",
+        "clear": "선택 해제",
+        "button": {
+          "enable": "활성화",
+          "disable": "비활성화",
+          "add_group": "그룹에 추가…",
+          "remove_group": "그룹에서 제거…",
+          "country": "국가…",
+          "language": "언어…",
+          "category": "카테고리…",
+          "numbers": "번호 지정…",
+          "merge": "합치기…"
+        },
+        "title": {
+          "enable": "채널 활성화",
+          "disable": "채널 비활성화",
+          "add_group": "그룹에 추가",
+          "remove_group": "그룹에서 제거",
+          "country": "국가 설정",
+          "language": "언어 설정",
+          "category": "카테고리",
+          "numbers": "번호 지정"
+        },
+        "appliesTo_other": "채널 {{number}}개에 적용돼요.",
+        "appliesToMatches_other": "채널 {{number}}개에 적용돼요(필터에 맞는 모든 결과).",
+        "apply": "적용",
+        "assign": "번호 지정",
+        "enableBody": "채널이 시청자에게 표시돼요. 소스가 없는 채널은 꺼진 상태로 남아요.",
+        "disableBody": "비활성화하면 새로 시청하려는 사람에게 채널이 바로 숨겨지지만 진행 중인 것은 끝내지 않아요. 재생은 시청자가 나갈 때까지, 최대 12시간 이어져요. 바로 끝내려면 개별 채널에서 하세요.",
+        "group": "그룹",
+        "noGroups": "아직 그룹이 없어요. “그룹” 탭에서 그룹을 만드세요.",
+        "countryHelp": "두 글자, 예: CH. 비워 두면 국가가 제거돼요.",
+        "languageHelp": "언어 코드, 예: de. 비워 두면 언어가 제거돼요.",
+        "categoryMode": "작업",
+        "categoryAdd": "카테고리 추가",
+        "categoryRemove": "카테고리 제거",
+        "start": "시작 번호",
+        "step": "간격",
+        "existing": "기존 번호",
+        "overwrite": "덮어쓰기",
+        "fill": "빈 번호만 채우기",
+        "order": "현재 정렬 순서({{sort}})대로 지정해요. 번호가 순서를 정하고, 번호가 없는 채널은 그 뒤에 가나다순으로 와요.",
+        "changed_other": "채널 {{number}}개를 변경했어요.",
+        "numbered_other": "번호 {{number}}개를 지정했어요.",
+        "more": "… 외 {{number}}개.",
+        "numberTaken": "{{name}}: 번호가 이미 {{other}}에 지정되어 있어요.",
+        "menu": "작업…",
+        "numbersAll": "모든 번호 지정…",
+        "refused_other": "아무것도 지정하지 않았어요: 채널 {{number}}개의 번호가 맞지 않아요.",
+        "outOfRange": "{{name}}: 번호가 범위를 벗어났어요(최대 {{max}}).",
+        "rowError": "{{name}}: 이 번호는 쓸 수 없어요.",
+        "numberMin": "1 이상이어야 해요.",
+        "tooMany": "필터에 맞는 채널이 {{max}}개를 넘어요. 필터를 좁혀서 다시 시도하세요."
+      },
+      "groups": {
+        "intro": "그룹은 시청자를 위해 채널을 정리해요. 권한이 아니에요. 실시간 TV를 볼 수 있는 사람은 모든 활성 채널을 봐요.",
+        "add": "그룹 추가",
+        "addTitle": "그룹 추가",
+        "editTitle": "“{{name}}” 그룹 편집",
+        "caption": "채널 그룹",
+        "empty": "그룹이 없어요.",
+        "columns": {
+          "name": "이름",
+          "origin": "출처",
+          "channels": "채널",
+          "visible": "시청자에게 표시",
+          "order": "순서",
+          "actions": "작업"
+        },
+        "own": "직접 만듦",
+        "fromSource": "소스 “{{name}}”에서",
+        "sourceKey": "카테고리 “{{key}}”",
+        "visibleLabel": "{{name}} 시청자에게 표시",
+        "shown": "“{{name}}” 그룹이 시청자에게 표시돼요.",
+        "hidden": "“{{name}}” 그룹이 시청자에게 숨겨졌어요.",
+        "edit": "편집",
+        "editLabel": "{{name}} 편집",
+        "delete": "삭제",
+        "deleteLabel": "{{name}} 삭제",
+        "deleteTitle": "“{{name}}” 그룹을 삭제할까요?",
+        "deleteBody_other": "채널 {{number}}개는 남고 그룹만 사라져요.",
+        "deleted": "“{{name}}” 그룹을 삭제했어요.",
+        "sourceNote": "소스의 그룹은 이름을 바꾸고(직접 정한 이름은 새로 고침 후에도 남아요) 숨길 수 있지만, 소스가 제공하는 동안에는 삭제할 수 없어요.",
+        "name": "이름",
+        "nameKept": "직접 정한 이름은 새로 고침 후에도 남아요.",
+        "nameMissing": "그룹 이름을 입력하세요.",
+        "visible": "시청자에게 표시",
+        "channels": "그룹의 채널",
+        "search": "채널 검색",
+        "results_other": "결과 {{number}}개",
+        "chosen_other": "선택함: 채널 {{number}}개",
+        "noneChosen": "아직 선택한 채널이 없어요.",
+        "unpick": "{{name}} 그룹에서 빼기",
+        "sourceChannels": "이 그룹의 채널은 소스 “{{name}}”에서 제공해요. 그룹 이름을 바꾸거나 숨길 수 있어요.",
+        "save": "저장",
+        "saved": "“{{name}}” 그룹을 저장했어요.",
+        "close": "그룹 편집 닫기",
+        "strip": "그룹 지표",
+        "countAll": "그룹",
+        "countVisible": "시청자에게 보임",
+        "countOwn": "직접 만듦",
+        "hide": "시청자에게 숨기기",
+        "show": "시청자에게 표시"
+      },
+      "duplicates": {
+        "intro": "Slouchcat은 같은 내용을 보여 주는 것으로 보이는 채널을 찾아요. 무엇을 합칠지는 직접 결정하세요.",
+        "caption": "중복 가능성",
+        "empty": "중복 가능성이 있는 채널이 없어요.",
+        "columns": {
+          "channels": "채널",
+          "reason": "이유",
+          "keep": "제안",
+          "actions": "작업"
+        },
+        "reason": {
+          "epg_id": "같은 EPG ID “{{id}}”",
+          "name": "정리 후 같은 이름",
+          "stream": "같은 스트림 주소"
+        },
+        "stays": "“{{name}}” 유지",
+        "merge": "합치기…",
+        "mergeLabel": "{{names}} 합치기",
+        "dismiss": "중복 아님",
+        "dismissLabel": "{{names}}: 중복 아님",
+        "dismissed": "Slouchcat이 기억해요: {{names}}은(는) 중복이 아니에요.",
+        "firstOnly": "제안 {{total}}개 중 처음 {{shown}}개.",
+        "byHand": "다른 채널은 직접 합치세요. “채널” 탭에서 두 개 이상 고른 뒤 “합치기…”를 누르세요. 되돌리려면 채널의 “소스”에서 → “별도 채널로 분리”를 누르세요.",
+        "strip": "중복 지표",
+        "suggestions": "제안",
+        "dismissTitle": "{{names}}을(를) “중복 아님”으로 기억할까요?",
+        "dismissBody": "이후 Slouchcat이 이 채널들을 합치도록 제안하지 않아요. 되돌릴 수 없어요. 직접 합치는 것은 계속 할 수 있어요."
+      },
+      "merge": {
+        "title": "채널 합치기",
+        "step1": "1 · 어느 채널을 남길까요?",
+        "step2": "2 · 남는 채널이 무엇을 가져올까요?",
+        "step3": "3 · 이 순서의 소스",
+        "step4": "4 · 요약",
+        "noNumber": "번호 없음",
+        "field": {
+          "name": "이름",
+          "logo": "로고",
+          "number": "번호",
+          "countryLanguageCategories": "국가, 언어, 카테고리"
+        },
+        "from": "“{{name}}”에서",
+        "logoOf": "“{{name}}”의 로고",
+        "unionGroups": "그룹 합치기",
+        "unionGroupsOn": "남는 채널이 합쳐지는 채널의 모든 그룹에 들어가요.",
+        "unionGroupsOff": "남는 채널은 “{{name}}”의 그룹만 유지해요.",
+        "stays": "“{{name}}”이(가) 남아요.",
+        "becomesMain": "“{{name}}”이(가) 기본 소스가 돼요.",
+        "becomesBackup": "“{{name}}”은(는) 예비 소스 {{rank}}번이 돼요.",
+        "favoritesMoved_other": "즐겨찾기 {{number}}개가 “{{name}}”(으)로 옮겨져요.",
+        "duplicatesDropped_other": "프로필에 남는 채널이 이미 있어서 중복 항목 {{number}}개가 없어져요.",
+        "viewers_other": "지금 시청자 {{number}}명이 없어지는 채널 중 하나를 보고 있어요. 합치면 5초 안에 재생이 끝나요.",
+        "action": "합치기",
+        "done_other": "“{{name}}”의 소스가 이제 이 순서로 {{number}}개예요."
       }
     },
     "editor": {
@@ -6783,12 +7018,17 @@
         "livetv_sources_refresh": {
           "name": "채널 목록 새로 고침",
           "description": "소스의 채널 목록을 다시 읽고 채널을 맞춰요. 직접 정한 이름, 로고, 번호와 즐겨찾기는 그대로 남아요.",
-          "trigger": "“지금 새로 고침”과 소스 추가"
+          "trigger": "“지금 새로 고침”, 소스 추가, 소스의 일정, “그래도 목록 적용”"
         },
         "livetv_logo_fetch": {
           "name": "채널 로고 가져오기",
           "description": "채널 로고를 속도를 제한해 서버를 통해 가져와 저장해요.",
           "trigger": "새 로고나 바뀐 로고가 있는 가져오기"
+        },
+        "livetv_sources_poll": {
+          "name": "일정에 따른 채널 목록",
+          "description": "매분 어느 소스가 새로 고칠 때가 되었는지 확인하고 각 소스의 새로 고침을 시작해요.",
+          "trigger": "매분 일정: “자동 새로 고침”이 켜진 소스"
         }
       },
       "tabs": {

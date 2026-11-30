@@ -43,6 +43,7 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 	out.Counts.Ingests, out.Counts.Viewers, out.Counts.Disturbed, out.Counts.Transcodes = o.Ingests, o.Viewers, o.Disturbed, o.Transcodes
 	out.Setup.HasSource, out.Setup.HasChannels, out.Setup.AccountsEnabled = o.HasSource, o.HasChannels, o.AccountsEnabled
 	out.Counts.LocalTargets, out.Counts.LocalTargetSources = &o.LocalTargets, &o.LocalTargetSources
+	out.Counts.Duplicates = o.Duplicates
 	out.Network = toLiveNetwork(o.Network)
 	for _, a := range o.Attention {
 		out.Attention = append(out.Attention, gen.LiveAttention{Kind: a.Kind, ChannelId: optInt64(a.ChannelID),
@@ -172,6 +173,12 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	}
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
+	out.GuardIncomplete = optTrue(src.GuardIncomplete)
+	// Every source with a list has a refresh, also by hand only (everyMinutes 0) with its kept
+	// minute of the day; a single stream and an uploaded file have none (07 3.2).
+	if src.RefreshEveryMinutes > 0 || src.RefreshAtMinute != nil || src.Kind == "m3u_url" || src.Kind == "xtream" {
+		out.Refresh = &gen.LiveSourceRefresh{EveryMinutes: src.RefreshEveryMinutes, AtMinute: src.RefreshAtMinute, Next: optMs(src.NextRefreshAt)}
+	}
 	return out
 }
 
@@ -181,7 +188,8 @@ func fromLiveSourceWrite(b gen.LiveSourceWrite, adminID int64) model.LiveSourceW
 	out := model.LiveSourceWrite{Name: b.Name, URL: b.Url, Username: b.Username, Password: b.Password, UserAgent: b.UserAgent,
 		UploadID: b.UploadId, PreviewImportID: b.PreviewImportId, ExcludeEntries: deref(b.ExcludeEntries), Origins: b.Origins,
 		NewChannelsEnabled: b.NewChannelsEnabled, TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled,
-		LocalTargets: fromLiveNetTargetWrites(b.LocalTargets), ListenInterface: b.ListenInterface, AdminID: adminID}
+		LocalTargets: fromLiveNetTargetWrites(b.LocalTargets), ListenInterface: b.ListenInterface, AdminID: adminID,
+		RefreshEveryMinutes: b.RefreshEveryMinutes, RefreshAtMinute: b.RefreshAtMinute}
 	if b.Kind != nil {
 		kind := string(*b.Kind)
 		out.Kind = &kind
@@ -239,6 +247,14 @@ func toLiveImport(im model.LiveImport) gen.LiveImport {
 	c := &out.Counts
 	c.New, c.Changed, c.Missing, c.Duplicates = count("new"), count("changed"), count("missing"), count("duplicates")
 	c.Faulty, c.Unchanged, c.BlockedLocal, c.Drm = count("faulty"), count("unchanged"), count("blockedLocal"), count("drm")
+	c.GroupsSkipped = count("groupsSkipped")
+	if h := im.HeldReason; h != nil {
+		out.HeldReason = &struct {
+			After  int                          `json:"after"`
+			Before int                          `json:"before"`
+			Kind   gen.LiveImportHeldReasonKind `json:"kind"`
+		}{After: h.After, Before: h.Before, Kind: gen.LiveImportHeldReasonKind(h.Kind)}
+	}
 	return out
 }
 
@@ -276,7 +292,7 @@ func toAdminLiveChannelRow(r model.AdminLiveChannelRow) gen.AdminLiveChannelRow 
 	return gen.AdminLiveChannelRow{Id: r.ID, Number: optPositive(r.Number), Name: r.Name, SourceName: optString(r.SourceName),
 		Logo: &logo, GroupNames: optStrings(r.GroupNames), Country: optString(r.Country), Language: optString(r.Language),
 		Categories: toLiveCategories(r.Categories), StreamCount: r.StreamCount, ActiveSourceName: optString(r.ActiveSourceName),
-		Enabled: r.Enabled, Status: gen.AdminLiveChannelStatus(r.Status), StatusSince: optMs(r.StatusSince)}
+		Enabled: r.Enabled, Status: gen.AdminLiveChannelStatus(r.Status), StatusSince: optMs(r.StatusSince), GroupIds: optIDs(r.GroupIDs)}
 }
 
 func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
@@ -286,9 +302,13 @@ func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
 		Enabled: c.Enabled, DisabledAt: optMs(c.DisabledAt), Status: gen.AdminLiveChannelStatus(c.Status), MissingSince: optMs(c.MissingSince),
 		DisturbedSince: optMs(c.DisturbedSince), SourceName: optString(c.SourceName), GroupNames: optStrings(c.GroupNames),
 		Locks: make([]gen.AdminLiveChannelLock, 0, len(c.Locks)), Streams: make([]gen.AdminLiveStream, 0, len(c.Streams)),
-		Technical: toLiveStreamParams(c.Technical)}
+		Technical: toLiveStreamParams(c.Technical), GroupIds: base.GroupIds}
 	if c.RunningViewers != nil {
 		out.Running = &gen.LiveRunning{Viewers: *c.RunningViewers}
+	}
+	if c.LogoMode != "" {
+		mode := gen.AdminLiveChannelLogoMode(c.LogoMode)
+		out.LogoMode = &mode
 	}
 	if len(c.Playability) > 0 {
 		p := make([]gen.AdminLiveChannelPlayability, 0, len(c.Playability))
@@ -333,6 +353,10 @@ func fromLiveChannelUpdate(b gen.LiveChannelUpdate) model.LiveChannelUpdate {
 	if b.Logo != nil {
 		mode := string(b.Logo.Mode)
 		out.LogoMode, out.LogoURL = &mode, b.Logo.Url
+	}
+	if b.GroupIds != nil {
+		groups := append([]int64{}, *b.GroupIds...)
+		out.GroupIDs = &groups
 	}
 	return out
 }
@@ -482,7 +506,7 @@ func (s *server) TestLiveSource(ctx context.Context, req gen.TestLiveSourceReque
 		Headers: b.Headers, UserAgent: b.UserAgent, UploadId: b.UploadId, PreviewImportId: b.PreviewImportId,
 		ExcludeEntries: b.ExcludeEntries, Single: b.Single, Origins: b.Origins, NewChannelsEnabled: b.NewChannelsEnabled,
 		TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled, LocalTargets: b.LocalTargets,
-		ListenInterface: b.ListenInterface}, adminAccountID(ctx))
+		ListenInterface: b.ListenInterface, RefreshEveryMinutes: b.RefreshEveryMinutes, RefreshAtMinute: b.RefreshAtMinute}, adminAccountID(ctx))
 	t, err := s.opts.LiveAdmin.TestSource(ctx, deref(b.SourceId), w)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
@@ -591,6 +615,19 @@ func (s *server) ListLiveSourceImportItems(ctx context.Context, req gen.ListLive
 	return out, nil
 }
 
+// ApplyHeldLiveSourceImport takes over a held back list anyway (contract 1.48.0) through
+// Options.LiveHeldImports; nil answers 501.
+func (s *server) ApplyHeldLiveSourceImport(ctx context.Context, req gen.ApplyHeldLiveSourceImportRequestObject) (gen.ApplyHeldLiveSourceImportResponseObject, error) {
+	if s.opts.LiveHeldImports == nil {
+		return s.liveProblem(ctx, model.ErrNotImplemented), nil
+	}
+	id, err := s.opts.LiveHeldImports.ApplyHeldImport(ctx, req.ImportId)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.ApplyHeldLiveSourceImport202JSONResponse{JobId: id}, nil
+}
+
 func (s *server) ListAdminLiveChannels(ctx context.Context, req gen.ListAdminLiveChannelsRequestObject) (gen.ListAdminLiveChannelsResponseObject, error) {
 	if err := s.liveAdmin(); err != nil {
 		return s.liveProblem(ctx, err), nil
@@ -600,7 +637,7 @@ func (s *server) ListAdminLiveChannels(ctx context.Context, req gen.ListAdminLiv
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	q := model.AdminLiveChannelQuery{Q: deref(pr.Q), SourceIDs: deref(pr.Source), Group: deref(pr.Group), Countries: deref(pr.Country),
+	q := model.AdminLiveChannelQuery{Q: deref(pr.Q), SourceIDs: deref(pr.Source), Group: deref(pr.Group), GroupIDs: deref(pr.GroupId), Countries: deref(pr.Country),
 		Languages: deref(pr.Language), Categories: fromLiveCategories(pr.Category), Offset: offset, Limit: limit}
 	for _, st := range deref(pr.Status) {
 		q.Statuses = append(q.Statuses, string(st))
@@ -728,6 +765,9 @@ func (e liveProblem) VisitListLiveSourceImportsResponse(w http.ResponseWriter) e
 }
 func (e liveProblem) VisitGetLiveSourceImportResponse(w http.ResponseWriter) error { return e.visit(w) }
 func (e liveProblem) VisitListLiveSourceImportItemsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitApplyHeldLiveSourceImportResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
 func (e liveProblem) VisitListAdminLiveChannelsResponse(w http.ResponseWriter) error {

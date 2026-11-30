@@ -5,6 +5,7 @@ import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelFacets
 import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveFacetCount
+import com.slouchcat.core.api.generated.models.LiveGroupFacet
 import com.slouchcat.core.api.generated.models.LiveHome
 import com.slouchcat.core.api.generated.models.LiveImageRef
 import com.slouchcat.core.media.Page
@@ -17,7 +18,10 @@ import okhttp3.HttpUrl
  * apps: channels with invented names (never real stations), a repository over a list in memory.
  */
 
-/** A channel of the tests: «Testsender [id]», number [id] unless given, country CH, language de. */
+/**
+ * A channel of the tests: «Testsender [id]», number [id] unless given, country CH, language de;
+ * [groupIds] its visible groups (`null`: a server without groups, before contract 1.48.0).
+ */
 fun testChannel(
     id: Long,
     number: Int? = id.toInt(),
@@ -26,6 +30,7 @@ fun testChannel(
     state: LiveChannelState = LiveChannelState.OK,
     country: String = "CH",
     language: String = "de",
+    groupIds: List<Long>? = null,
 ) = LiveChannel(
     id = id,
     name = name,
@@ -35,15 +40,21 @@ fun testChannel(
     number = number,
     country = country,
     language = language,
+    groupIds = groupIds,
 )
+
+/** A group of the tests: «Testgruppe [id]» (the channels name it in `groupIds`). */
+data class TestGroup(val id: Long, val name: String = "Testgruppe $id")
 
 /**
  * A live repository over [channels]: the filters as the server applies them (search in name and
- * number, country, language, favourites), the favourites in [favoriteOrder], [recent] newest first.
- * [refuse] makes every call answer it; [refuseWrites] only the changes.
+ * number, country, language, favourites, group), the favourites in [favoriteOrder], [recent] newest
+ * first. [groups]: the visible groups in their order; `null` is a server before contract 1.48.0
+ * (no facet `group`). [refuse] makes every call answer it; [refuseWrites] only the changes.
  */
 class FakeLive(
     var channels: List<LiveChannel> = (1L..8L).map { testChannel(it, country = if (it % 2 == 0L) "DE" else "CH") },
+    var groups: List<TestGroup>? = null,
 ) : LiveRepository {
     val calls = mutableListOf<String>()
     var favoriteOrder: MutableList<Long> = channels.filter { it.favorite }.map { it.id }.toMutableList()
@@ -58,7 +69,9 @@ class FakeLive(
         (text.isEmpty() || c.name.contains(text, ignoreCase = true) || c.number?.toString()?.startsWith(text) == true) &&
             (query.country == null || c.country == query.country) &&
             (query.language == null || c.language == query.language) &&
-            (!query.favorites || c.favorite)
+            (!query.favorites || c.favorite) &&
+            // An unknown or hidden group matches no channel (no oracle, contract 1.48.0).
+            (query.group == null || (groups?.any { it.id == query.group } == true && query.group in c.groupIds.orEmpty()))
     }
 
     override suspend fun home(server: HttpUrl): ApiResult<LiveHome> {
@@ -68,7 +81,7 @@ class FakeLive(
     }
 
     override suspend fun channels(server: HttpUrl, query: LiveQuery, offset: Int, limit: Int): ApiResult<Page<LiveChannel>> {
-        calls += "channels:${query.text}:${query.country}:${query.language}:${query.favorites}:$offset"
+        calls += "channels:${query.text}:${query.country}:${query.language}:${query.favorites}:$offset" + (query.group?.let { ":group=$it" } ?: "")
         refuse?.let { return it }
         val all = filtered(query)
         return ApiResult.Ok(Page(all.drop(offset).take(limit), all.size))
@@ -85,7 +98,9 @@ class FakeLive(
         refuse?.let { return it }
         val all = filtered(LiveQuery(text = query.text, favorites = query.favorites))
         fun counts(of: (LiveChannel) -> String?) = all.mapNotNull(of).groupingBy { it }.eachCount().map { (v, n) -> LiveFacetCount(v, n) }
-        return ApiResult.Ok(LiveChannelFacets(country = counts { it.country }, language = counts { it.language }, category = emptyList()))
+        // The groups in their order with their channels under the other filters; empty ones left out.
+        val group = groups?.map { g -> LiveGroupFacet(g.id, g.name, all.count { g.id in it.groupIds.orEmpty() }) }?.filter { it.count > 0 }
+        return ApiResult.Ok(LiveChannelFacets(country = counts { it.country }, language = counts { it.language }, category = emptyList(), group = group))
     }
 
     override suspend fun favorites(server: HttpUrl): ApiResult<List<LiveChannel>> {

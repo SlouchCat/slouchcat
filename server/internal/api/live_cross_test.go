@@ -367,8 +367,8 @@ func TestLiveDeleteProfileWithSessions(t *testing.T) {
 	t.Logf("deleted in %s", elapsed)
 }
 
-// AK-L-288: stage 1a has exactly the live job types livetv.sources.refresh and livetv.logo.fetch
-// (R-2); pausing one breaks no playback.
+// AK-L-288: the live job types are livetv.sources.refresh and livetv.logo.fetch (stage 1a, R-2)
+// and the planner livetv.sources.poll (stage 1b); pausing one breaks no playback.
 func TestLiveJobTypes(t *testing.T) {
 	t.Parallel()
 	pf := newProfileFixture(t)
@@ -385,8 +385,8 @@ func TestLiveJobTypes(t *testing.T) {
 		}
 	}
 	slices.Sort(live)
-	if !slices.Equal(live, []string{"livetv.logo.fetch", "livetv.sources.refresh"}) {
-		t.Errorf("live job types %v, want [livetv.logo.fetch livetv.sources.refresh]", live)
+	if !slices.Equal(live, []string{"livetv.logo.fetch", "livetv.sources.poll", "livetv.sources.refresh"}) {
+		t.Errorf("live job types %v, want [livetv.logo.fetch livetv.sources.poll livetv.sources.refresh]", live)
 	}
 	for _, jt := range live {
 		if rec := send(t, pf.h, http.MethodPost, BasePath+"/admin/job-types/"+jt+"/pause", "p18", "", nil); rec.Code >= 300 {

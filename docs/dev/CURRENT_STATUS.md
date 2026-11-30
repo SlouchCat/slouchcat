@@ -202,7 +202,122 @@ ein Nicht-Ziel.
     durch `vmbr` auf pve2 ankommt (IGMP-Snooping); ob die Init7-Liste in 16 Ziele zu je /28 passt (R-H7, offene Frage);
     Updater-Begleiter und Caddy im Modus «host» (R-H4, offene Frage an Marco); der Empfangspuffer hängt ohne
     `CAP_NET_ADMIN` an `net.core.rmem_max` des Hosts (R-H5, der erreichte Wert steht in `receiveBuffer`).
-- **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev, danach 1b.
+- **Stufe 1b «Senderverwaltung erweitert»: Server, Web, TV-App und Handy-App gebaut (30. November 2026, Zweig
+  `claude/live-tv-gruppen`, gestapelt auf Stufe H; Vertrag 1.48.0 additiv, noch ohne Versionscommit; Migration
+  00092), nur gegen den Simulator geprüft, Reviews (Code, Sicherheit, Gestaltung) eingearbeitet:** Gruppen als
+  Tabelle (`live_groups`,
+  `live_group_channels`): Gruppen aus der Liste (`group-title`, Xtream-Kategorie) und eigene; anlegen, umbenennen,
+  ausblenden, ordnen, löschen; ein Sender in mehreren Gruppen, je Gruppe einmal; Sperre `groups`. Massenbearbeitung
+  der Senderliste (aktivieren, deaktivieren, Gruppe, Land, Sprache, Kategorie, «Nummern vergeben») in Stapeln zu
+  500 in **einer** Schreibtransaktion. Duplikat-Vorschläge je Anfrage (gleiche EPG-Kennung über Quellen, gleicher
+  gefalteter Name, gleiche Adresse), «Kein Duplikat» (`live_duplicate_dismissals`), Zusammenführen mit Vorschau
+  und Abtrennen einer Senderquelle. Eigenes Logo je Sender als PNG-Upload. Aktualisierung nach Zeitplan je Quelle
+  (Jobart `livetv.sources.poll`), zurückgehaltene Liste mit «Liste trotzdem so übernehmen» (Lauf `apply_held`).
+  Zuschauer: Filter und Facette «Gruppe» an `listLiveChannels` und `getLiveChannelFacets`, `LiveChannel.groupIds`
+  (additiv, `x-clients` unverändert). 13 neue Verwaltungsoperationen ohne `x-clients`, davon
+  `uploadLiveChannelLogo` als Binärroute mit eigener Körpergrenze 10 MiB. Pakete und Commits: P1 Migration
+  (`e175fff8`), P2 Vertrag (`ca4833a3`), P3 Gruppen, Massenbearbeitung, Zuschauerfilter (`c8d05b6b` bis
+  `c5d15216`), P4 Zeitplan und zurückgehaltene Liste (`be42f570`, `e7a9e260`), P5 Duplikate, Zusammenführen,
+  Abtrennen, Logo (`07f6ab8c` bis `f69391b6`), P6 Teil 1 Verdrahtung und Querschnitt (`fdef527e` bis
+  `6ec779b8`), P7 Web-Verwaltung (`3db7cd96`, `5cb6c8f3`), P8 Web-Zuschauer (`28cea363`, `ac9aa315`), P9 Kern und
+  TV-App (`b0c6d493`, `a33d75b6`), P10 Handy-App (`2cb2fe8c`, `88e50a3a`), Korrekturen aus den Reviews (`d1910a3b`
+  bis `e8416149`), P6 Teil 2 e2e gegen den echten Server (dieser Stand).
+  - **Festlegungen des Koordinators (30. November 2026, nicht Marcos Wort):** (1) **eine** Facette «Gruppe» mit
+    «Alle Sender», «Meine Sender» und den sichtbaren Gruppen, je mit Zahl unter der Suche; Gruppe und «Meine
+    Sender» kombinieren nie, in Web, TV-App und Handy-App gleich; eine gefilterte Zapping-Liste heisst nach ihrem
+    Eintrag (Gruppe oder «Meine Sender»), nur ohne einen «Gefilterte Liste». (2) «Nummern vergeben» ist **alles
+    oder nichts** (`15` 3.5): Hält ein Sender ausserhalb der Nummerierung eine Nummer oder liegt sie über 9999,
+    ändert sich kein Sender, die Antwort ist 409 mit `changed: 0` und jeder Zeile in `errors`; die Verwaltung
+    zeigt den Grund je Zeile. (3) Eigene Logos **nur PNG** (B-13 abgewichen, siehe unten). (4) Der Planer
+    `livetv.sources.poll` läuft **alle 5 Minuten** und reiht jede Quelle, die vor seinem nächsten Lauf fällig
+    wird, **mit Verzögerung bis zur Fälligkeit** ein (B-5 abgewichen, siehe unten).
+  - **Korrekturen aus den Reviews:** Gruppen folgen `take_groups` sofort, auch bei unveränderter Liste, höchstens
+    1000 neue Gruppen je Import (Rest in `counts.groupsSkipped`, additiv), 00092 kürzt übernommene Namen wie der
+    Import, `UpdateGroup` liest in seiner Schreibtransaktion (`d1910a3b`); Duplikate um ein «Kein Duplikat»-Paar
+    gehen nicht verloren, Abtrennen setzt `missing_since`, die Übersicht zählt die Vorschläge aus einem
+    Zwischenstand von höchstens 30 s (`d2b6838c`); das alte Logo bleibt, bis das neue geschrieben ist, höchstens
+    zwei Logos werden zugleich umgerechnet (`c6ed1bad`); «Liste trotzdem so übernehmen» prüft Lauf und Regeln in
+    der Transaktion, der Planer zieht einen wartenden Lauf vor, ein fälliges Intervall reiht beim Speichern sofort
+    ein, `everyMinutes 0` heisst «nur von Hand» (`b90b8ad0`); «Nummern vergeben» in einem Durchgang O(n), Filter
+    über 10'000 Sender 422 `too_many` (`55c7a15a`); je Änderung der Senderverwaltung eine WARN-Zeile nur mit
+    Kennungen und Zahlen (`0fbfcac5`); ein Test ohne Schlaf (`66fe9c52`); Begriffe der Übersetzung (`a1ea1f20`,
+    `5aefef1f`); aus der Gestaltungsprüfung: Spaltenbreiten und Kopf-Auswahl der Tabelle, BulkBar mit Menü
+    «Aktionen …» unter 48 rem, Kopf folgt dem Reiter, «Alle Nummern vergeben …» nur bei den Sendern, Rückfrage vor
+    «Liste trotzdem so übernehmen» und vor «Kein Duplikat», Optionen des Zusammenführens mit Nummer, Quelle und
+    Logo, Zeilenmenü unter 768 px (`63929744`, `e89473f0`, `e8416149`).
+  - **Verdrahtung (P6):** `cmd/slouchcat` gibt den Katalog als die fünf Dienste der Senderverwaltung an die API;
+    die Attrappe aus P2 (`livegroupsfake_test.go`) ist gelöscht, der Vertragstest läuft über den echten Katalog
+    (R-7; die Selbstprüfung schlägt fehl, falls die Datei zurückkommt). Die Brücke zur Stromverwaltung reicht
+    `StreamViewers` durch: Ein Abtrennen fragt nur die Zuschauer der abgetrennten Senderquelle. Die Übersicht LA-01
+    nennt eine zurückgehaltene Quelle (`source_held`) und zählt die Duplikat-Vorschläge (`counts.duplicates`).
+  - **Vertrag 1.48.0, Nachtrag P6 (unveröffentlicht):** `uploadLiveChannelLogo` nimmt nur PNG (Entscheid aus P5);
+    JPEG, WebP und SVG antworten 422 `unsupported_format`, die Anfragetypen `image/jpeg` und `image/webp` sind
+    gestrichen. Das widerspricht B-13 des Arbeitsplans («PNG, JPEG, WebP») und ist so gewollt: Logos sind seit 1a
+    nur PNG.
+  - **Prüfwege:** wie H; dazu `internal/api/live_groups_cross_test.go` (403 für Nicht-Administratoren an allen 13,
+    gleiches 404 unbekannter Kennungen und eines Grabsteins, 501 ohne Dienste, Gruppenfilter der Zuschauer ohne
+    verborgene Gruppe, keine Geheimnisse), `live_groups_cross_sim_livetest_test.go` (Zusammenführen Ende zu Ende mit
+    zwei Quellen: der Empfänger des aufgegebenen Senders endet innert 5 s, der Zuschauer des bleibenden Senders läuft
+    weiter, genau eine offene Verbindung am Simulator; zurückgehaltene Liste von `CorpusShrunk` über `held` bis
+    `apply_held`), der eingefrorene Stand `testdata/db/livetv-gruppen.sql` (`frozenLiveTVGruppenCoversTheStage`) und
+    `scripts/live-selfcheck.sh` mit 26 Tests der Stufe 1b. **Gegen den echten Server mit dem Simulator (P6 Teil
+    2):** `web/e2e/live-groups-server.spec.ts` startet einen eigenen Server (`fresh-server.ts`, erreicht nur den
+    Simulator des Laufs), legt per API die Quelle `valid-100` (87 Sender, `group-title` «Testgruppe 01» mit 43 und
+    «Testgruppe 02» mit 44) und einen Einzelstrom mit dem Namen ihres ersten Senders an und prüft im Browser mit
+    der Tastatur, in Chromium und Firefox: (a) LA-08 zeigt genau die zwei Gruppen der Quelle mit Herkunft, Zahl und
+    ohne «Löschen»; (b) LA-05 «Nummern vergeben» vergibt 501 bis 503, eine Nummerierung, die auf Nummern anderer
+    Sender trifft, antwortet 409, nennt jede Zeile mit Grund und ändert keine Nummer; (c) LA-07 schlägt die zwei
+    Sender gleichen Namens vor, das Zusammenführen nennt den einen Zuschauer des aufgegebenen Senders und sendet
+    `confirm=1`, danach ein Sender mit zwei Quellen; (d) LS-02 «Gruppe» listet «Alle Sender 87», «Meine Sender 0»
+    und die Gruppen mit 43 und 44, die Wahl fragt den Server nach der Gruppe, seine Antwort sind genau die 44
+    Sender der Gruppe (Abgleich mit `listAdminLiveChannels?groupId`); (e) der Player zappt mit N und P innerhalb
+    der Gruppe und rund an ihr Ende, die Listenwahl nennt die Gruppe und wechselt zur anderen. Kein Teil ging nur
+    gegen die Attrappen; am Produkt war nichts zu ändern. Die Attrappen der Specs (`admin-live-stubs.ts`,
+    `live-stubs.ts`) sind mit `satisfies` an die erzeugten Typen des Vertrags gebunden (Quellen, Läufe mit
+    `refresh` und `groupsSkipped`, Zeilen, Gruppen, Duplikate, die 409 von «Nummern vergeben», Senderseiten und
+    Facetten): Weicht eine ab, schlägt `tsc` in `web:check:fast` fehl. Gefunden und behoben: Duplikate ohne
+    `logo.url` (der Vertrag verlangt die Adresse). Belegt mit `go test -race -tags livetest` für
+    `./internal/live/...` und `./internal/api/` (gezielt), `go test ./internal/api/ ./internal/store/
+    ./cmd/slouchcat/...`, golangci-lint mit und ohne Tag `livetest` für die berührten Pakete.
+  - **Auslegungen der Bau-Session (nicht Marcos Wort), aus dem Arbeitsplan B-1 bis B-13 und den Paketen:** B-1
+    Zuschauer bekommen Gruppen in 1b in allen drei Clients; B-2 die Apps zeigen den Gruppenfilter nur, wenn die
+    Antwort `facets.group` trägt; B-3 eine unbekannte oder verborgene Gruppe im Zuschauerfilter ergibt eine leere
+    Liste, nie 404 oder 422, und ein Sender trägt nur seine sichtbaren Gruppen; B-4 `guardIncomplete` nur lesbar,
+    immer an; **B-5 abgewichen:** der Planer `livetv.sources.poll` läuft alle 5 Minuten (die kleinste Spanne des
+    Jobsystems, `jobs.MinEvery`), nicht jede Minute; er reiht jede Quelle, die vor seinem nächsten Lauf fällig
+    wird, mit einer Verzögerung bis zur Fälligkeit ein: nie früher, höchstens so spät, wie ein Arbeiter den Job
+    nimmt (`AK-L-046`); «jetzt aktualisieren» bei wartendem Zeitplan-Job zieht diesen vor (ein Lauf); B-6
+    `refreshAtMinute` in der Zeitzone der Jobfenster, das Intervall zählt ab Ende des letzten Laufs; B-7 bestehende
+    Quellen bleiben nach der Migration «nur von Hand», neue Listen per Adresse alle 24 h, Xtream alle 12 h; B-8 nur
+    der jüngste zurückgehaltene Lauf lässt sich übernehmen (sonst 409 `not_held`, geänderte Regeln 409 `changed`),
+    die gelesene Liste liegt versiegelt unter `<cache>/live/held` bis zum nächsten Lauf; zurückgehalten wird bei mehr
+    als einem Drittel fehlender Senderquellen oder mehr als 10 % (mindestens 3) umbenannten Treffern der Stufe 1;
+    B-9 Zusammenführen verlangt immer `?confirm=<Zuschauer>` (auch 0) und beendet die Empfänger der aufgegebenen
+    Sender innert 5 s, Abtrennen fragt nur, wenn ein Empfänger auf dieser Senderquelle läuft; B-10 `set_strategy`,
+    `take.epg`, `scheduledMoved`, Erinnerungen und Termine fehlen bis Stufe 2, 3 und 5; B-11 übernommene Gruppen nach
+    Name geordnet, eigene hinten; B-12 `listAdminLiveChannels` mit neuem `groupId`, `group` (Name) bleibt; **B-13
+    abgewichen:** nur PNG (siehe oben), die Kopfzeile wird vor dem Entpacken gegen die Grenzen aus 1a geprüft,
+    gespeichert wird das neu kodierte PNG in drei Breiten, ein laufender Logo-Abruf ersetzt nie ein hochgeladenes
+    Logo. Weiter aus den Paketen: Die Regel «kein Intervall für Einzelstrom und Datei» sitzt an der Spalte, darum kein
+    Neubau von `live_sources` (R-1, P1). Eine Gruppe, die eine Quelle noch liefert, lässt sich nicht löschen (409
+    `from_source`), ein neuer Name sperrt sie (`nameLocked`); beim Löschen einer Quelle werden ihre Gruppen in
+    derselben Transaktion zu eigenen; ein Grabstein verlässt jede Gruppe und verliert seine «Kein Duplikat»-Paare
+    (P3, P5). Jede Massenänderung sperrt das geänderte Feld; «Nummern vergeben» alles oder nichts in einem
+    Durchgang: eine Nummer, die ein Sender ausserhalb behält, ist ein Eintrag `number_taken` mit `otherChannelId`,
+    über 9999 `out_of_range`, dann 409 und kein Sender geändert (P3, Festlegung (2)). Vorschlag «bleibt» = der
+    Sender mit Nummer und den meisten Favoriten; Favoriten und «zuletzt» wandern ohne Doppel mit, beim Abtrennen
+    bleiben sie beim alten Sender (P5). Zusammenführen und Vorschau antworten
+    einem unbekannten oder gelöschten Sender mit 422 (der Vertrag nennt es eine falsche Anfrage), die übrigen
+    Operationen mit dem gleichen 404 (P6). **403 statt 404 für Nicht-Administratoren** wie in 1a und H (offene Frage
+    an Marco, `AK-L-045`).
+  - **Not covered (Stufe 1b):** CT-Zeiten von `AK-L-058` (≤ 5 s auf CT 190) und `AK-L-052` (10'000 Sender); die
+    Geräteteile von `AK-L-296` und `-297`; «Planung folgt» in `AK-L-057` (Stufe 5); EPG-Zuordnung beim
+    Zusammenführen (Stufe 2); Strategie in der Massenbearbeitung (Stufe 3); Safari, iPhone, iPad (E-28-12 (b));
+    Prüfliste (12) und (13) nur in Marcos Abnahme auf dev; die App-Ausgaben bis zum gebündelten App-Release; das
+    Bild im Player gegen den echten Server (die e2e-Prüfung belegt Wechsel und Liste, nicht die Wiedergabe). Noch
+    offen: Versionscommit 1.48.0, `task ci`, Pull Request, dev-deploy.
+- **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev; Stufe 1b
+  gestapelt darauf (Versionscommit 1.48.0, `task ci`, Pull Request).
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.

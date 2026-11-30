@@ -1,8 +1,15 @@
 import type { Page, Route } from '@playwright/test';
+import type { components } from '@slouchcat/api-client';
 
 // Stubs of the live TV administration (concept 28, contract 1.47.0) for the admin-live specs: the
 // pages run against Playwright routes until the services are wired to the server (P10a). Every
 // name and host is made up (`.invalid`, `example.*`); nothing here is a real channel or provider.
+// The sources, runs, rows, groups, duplicates and the 409 of «Nummern vergeben» are checked
+// against the contract's schemas (`satisfies`, tsc of web:check:fast), so they cannot drift from
+// the server; live-groups-server.spec.ts runs stage 1b against the real one.
+
+/** The contract's schemas: the stubs of stage 1b are checked against them (`satisfies`). */
+type Schemas = components['schemas'];
 
 const NOW = Date.now();
 export const minutesAgo = (minutes: number) => NOW - minutes * 60_000;
@@ -177,6 +184,7 @@ export const sources = [
     newChannelsEnabled: true,
     takeGroups: true,
     takeNumbers: true,
+    refresh: { everyMinutes: 0 },
     importState: 'ok',
     lastImportAt: minutesAgo(60),
     accessState: 'ok',
@@ -196,6 +204,7 @@ export const sources = [
     newChannelsEnabled: true,
     takeGroups: true,
     takeNumbers: true,
+    refresh: { everyMinutes: 0 },
     importState: 'failed',
     importError: 'timeout',
     lastImportAt: minutesAgo(200),
@@ -203,7 +212,7 @@ export const sources = [
     runtime: { singleStream: { since: minutesAgo(10), until: minutesAgo(-20) } },
     counts: { channels: 120, active: 120, missing: 0, groups: 4, orphans: 120, orphanFavorites: 0 },
   },
-];
+] satisfies Schemas['LiveSource'][];
 
 /**
  * A source in the home network (stage H): a multicast stream with two confirmed groups, one of
@@ -222,6 +231,7 @@ export const homeSource = {
   newChannelsEnabled: true,
   takeGroups: true,
   takeNumbers: true,
+  refresh: { everyMinutes: 0 },
   importState: 'ok',
   lastImportAt: minutesAgo(30),
   accessState: 'ok',
@@ -255,7 +265,7 @@ export const homeSource = {
     { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 },
     { network: '239.10.1.0/24', port: 5000, scheme: 'udp', entries: 3 },
   ],
-};
+} satisfies Schemas['LiveSource'];
 
 /** The answer of `resolveLiveNetTarget` for one address or network as the server forms it. */
 export function resolution(
@@ -301,7 +311,7 @@ export const imports = [
     finishedAt: minutesAgo(59),
     counts: { new: 3, changed: 12, missing: 1, duplicates: 2, faulty: 4, unchanged: 396 },
   },
-];
+] satisfies Schemas['LiveImport'][];
 
 export const importItems: Record<string, object[]> = {
   new: [
@@ -339,7 +349,7 @@ export function channelRow(id: number) {
     status: id === 15 ? 'disturbed' : 'available',
     ...(id === 15 ? { statusSince: minutesAgo(29) } : {}),
     logo: { hash: `logo${id}`, url: `/api/v1/live/channels/${id}/logo/w256` },
-  };
+  } satisfies Schemas['AdminLiveChannelRow'];
 }
 
 export function channel(id: number, running = 0) {
@@ -489,3 +499,137 @@ export async function stubLive(
   await page.route('**/api/v1/live/channels/*/logo/**', (route) => route.fulfill({ status: 404 }));
   return calls;
 }
+
+// Stage 1b (contract 1.48.0): groups, duplicates, merging, the schedule and the held list. Made up
+// names only; P6 checks the same pages against the real server later.
+
+/** The groups of LA-08: two from the list of «Kabel Beispiel», one own, one hidden. */
+export const groups: Schemas['LiveGroup'][] = [
+  {
+    id: 1,
+    name: 'Schweiz',
+    origin: 'source',
+    sourceId: 1,
+    sourceName: 'Kabel Beispiel',
+    sourceKey: 'CH | Allgemein',
+    visible: true,
+    position: 0,
+    channelCount: 6,
+  },
+  {
+    id: 2,
+    name: 'Nachrichten',
+    origin: 'source',
+    sourceId: 1,
+    sourceName: 'Kabel Beispiel',
+    sourceKey: 'News',
+    visible: true,
+    position: 1,
+    channelCount: 4,
+  },
+  { id: 3, name: 'Abends', origin: 'own', visible: true, position: 2, channelCount: 2 },
+  { id: 4, name: 'Archiv', origin: 'own', visible: false, position: 3, channelCount: 0 },
+];
+
+/** Two suggestions of LA-07: the same EPG id across two sources, and the same name. */
+export const duplicates = {
+  items: [
+    {
+      channels: [
+        {
+          id: 1,
+          number: 1,
+          name: 'Testkanal 1',
+          sourceName: 'Kabel Beispiel',
+          enabled: true,
+          favorites: 12,
+          logo: { hash: 'logo1', url: '/api/v1/live/channels/1/logo/w256' },
+        },
+        {
+          id: 2,
+          name: 'Testkanal 1 HD',
+          sourceName: 'Beispielanbieter Xtream',
+          enabled: true,
+          favorites: 4,
+          logo: { url: '/api/v1/live/channels/2/logo/w256' },
+        },
+      ],
+      reasons: ['epg_id'],
+      epgId: 'Testkanal1.invalid',
+      keepId: 1,
+    },
+    {
+      channels: [
+        {
+          id: 3,
+          number: 3,
+          name: 'Testkanal 3',
+          sourceName: 'Kabel Beispiel',
+          enabled: true,
+          favorites: 0,
+          logo: { url: '/api/v1/live/channels/3/logo/w256' },
+        },
+        {
+          id: 4,
+          name: 'Testkanal Drei',
+          sourceName: 'Beispielanbieter Xtream',
+          enabled: false,
+          favorites: 0,
+          logo: { url: '/api/v1/live/channels/4/logo/w256' },
+        },
+      ],
+      reasons: ['name', 'stream'],
+      keepId: 3,
+    },
+  ],
+  total: 2,
+  offset: 0,
+} satisfies Schemas['LiveDuplicatePage'];
+
+/** A channel of a merge with one stream of its own (`id` 100 + channel id). */
+export function mergeChannel(id: number, options: { number?: number; favorites?: number } = {}) {
+  const base = channel(id, id === 2 ? 2 : 0);
+  return {
+    ...base,
+    number: options.number,
+    name: id === 2 ? 'Testkanal 1 HD' : `Testkanal ${id}`,
+    usage: { favorites: options.favorites ?? 0 },
+    groupIds: id === 1 ? [1] : [2],
+    streams: [
+      {
+        ...base.streams[id === 2 ? 1 : 0],
+        id: 100 + id,
+        rank: 1,
+        nameInSource: id === 2 ? 'Testkanal 1 HD Xtream' : `Testkanal ${id} CH`,
+      },
+    ],
+  };
+}
+
+/** The 409 of an «assign_numbers» that changed nothing (all or nothing, contract 1.48.0). */
+export const assignRefused = {
+  changed: 0,
+  errors: [
+    { channelId: 3, code: 'number_taken', otherChannelId: 40 },
+    { channelId: 2, code: 'out_of_range' },
+  ],
+} satisfies Schemas['LiveBulkResult'];
+
+/** A held run of LA-04 (stage 1b): 61 % of the streams missing. */
+export const heldImport = {
+  id: 12,
+  trigger: 'schedule',
+  outcome: 'held',
+  startedAt: minutesAgo(30),
+  finishedAt: minutesAgo(29),
+  counts: {
+    new: 0,
+    changed: 0,
+    missing: 251,
+    duplicates: 0,
+    faulty: 0,
+    unchanged: 161,
+    groupsSkipped: 3,
+  },
+  heldReason: { kind: 'missing', before: 412, after: 161 },
+} satisfies Schemas['LiveImport'];

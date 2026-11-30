@@ -2536,7 +2536,8 @@
           "source_access_check": "Source «{{source}}»: check the access. {{reason}}",
           "source_host_mismatch": "Source «{{source}}» names hosts outside its origins; no credentials go there.",
           "other": "Live TV reports something since {{time}}.",
-          "multicast_no_packets": "{{channel}} has received no multicast packets since {{time}}. The network for multicast is probably missing. See the installation guide."
+          "multicast_no_packets": "{{channel}} has received no multicast packets since {{time}}. The network for multicast is probably missing. See the installation guide.",
+          "source_held": "The new list of «{{source}}» is held back: too much changed at once. The previous channels stay."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2614,7 +2615,8 @@
           "running": "running …",
           "ok": "fine",
           "unchanged": "unchanged",
-          "failed": "failed"
+          "failed": "failed",
+          "held": "held back"
         },
         "progress": "running … {{done}} of {{total}} entries",
         "singleStream": "Single-connection mode",
@@ -2657,10 +2659,14 @@
           "runs": "Last imports",
           "noRuns": "No import yet.",
           "targets": "Fixed targets in the home network",
-          "interface": "Interface"
+          "interface": "Interface",
+          "refresh": "Refresh"
         },
         "targets_one": "{{number}} fixed target in the home network",
-        "targets_other": "{{number}} fixed targets in the home network"
+        "targets_other": "{{number}} fixed targets in the home network",
+        "nextUnknown": "being calculated",
+        "heldTitle": "The new list of «{{name}}» is held back.",
+        "heldBody": "Too much changed at once. Slouchcat took nothing over; the previous channels stay. You decide in the last import."
       },
       "test": {
         "failed": "Test failed",
@@ -2785,7 +2791,7 @@
           "groups": "Take over the source’s groups",
           "numbers": "Take over the source’s channel numbers",
           "numbersHelp": "Applies to new channels only; own numbers stay.",
-          "refresh": "The source is refreshed by hand («Refresh now»)."
+          "guard": "Protection against incomplete lists is always on: when more than a third of the channels is missing or more than a tenth changes its name at once, Slouchcat holds the list back and asks."
         },
         "test": {
           "help": "Slouchcat fetches the address once and changes no channel.",
@@ -2812,7 +2818,8 @@
           "address": "Address and access",
           "headers": "Headers and user agent",
           "origins": "Origins",
-          "takeover": "Takeover"
+          "takeover": "Takeover",
+          "refresh": "Refresh"
         },
         "summary": {
           "access": "user and password set",
@@ -2828,7 +2835,13 @@
         "confirmBody_one": "{{count}} viewer runs over this source now. With the change the playback ends within 5 seconds and connects anew.",
         "confirmBody_other": "{{count}} viewers run over this source now. With the change the playbacks end within 5 seconds and connect anew.",
         "confirmAction": "Change",
-        "remove": "Remove source"
+        "remove": "Remove source",
+        "refresh": {
+          "every": "Refresh automatically",
+          "suggestion": "Suggested: every 24 hours, for Xtream every 12 hours.",
+          "at": "Time of day",
+          "atHelp": "Empty: at any time. The server’s time applies."
+        }
       },
       "import": {
         "title": "Import",
@@ -2844,7 +2857,8 @@
           "duplicate": "Possible duplicates",
           "faulty": "Faulty entries",
           "unchanged": "Unchanged",
-          "blockedLocal": "Target in the home network not allowed"
+          "blockedLocal": "Target in the home network not allowed",
+          "wouldMiss": "Would go"
         },
         "keptAlways": "Always kept: own names, own logos, groups, channel numbers, the viewers’ favourites and mappings.",
         "missingNote": "Missing channels are hidden from viewers; their details stay stored.",
@@ -2875,14 +2889,16 @@
         "kept": {
           "own_name": "Your name stays",
           "own_logo": "Your logo stays",
-          "own_number": "Your number stays"
+          "own_number": "Your number stays",
+          "own_groups": "Your groups stay"
         },
         "outcome": {
           "running": "running",
           "ok": "fine",
           "unchanged": "unchanged",
           "failed": "failed",
-          "preview": "preview"
+          "preview": "preview",
+          "held": "held back"
         },
         "countsLine": "{{new}} new · {{changed}} changed · {{missing}} missing",
         "failedTitle": "The list could not be read: {{reason}}",
@@ -2897,7 +2913,31 @@
         "deleted": "«{{name}}» is deleted.",
         "blockedLocal_one": "{{number}} entry points to a target in the home network outside the allowed ones.",
         "blockedLocal_other": "{{number}} entries point to targets in the home network outside the allowed ones.",
-        "blockedLocalBody": "Slouchcat did not call them and never connects to them until you allow their target for this source."
+        "blockedLocalBody": "Slouchcat did not call them and never connects to them until you allow their target for this source.",
+        "held": {
+          "missing": "The new list has {{share}}% fewer channels than before. Slouchcat held it back and hid no channel.",
+          "renamed_one": "{{after}} of {{before}} channels in the new list changed its name at once. Slouchcat held it back and changed nothing.",
+          "renamed_other": "{{after}} of {{before}} channels in the new list changed their name at once. Slouchcat held it back and changed nothing.",
+          "keep": "Leave it",
+          "applying": "The list of «{{name}}» is being taken over.",
+          "applied": "The list is being taken over. The source shows the progress.",
+          "toSource": "To the source",
+          "applyMissing_one": "Take over anyway and hide {{number}} channel …",
+          "applyMissing_other": "Take over anyway and hide {{number}} channels …",
+          "applyRenamed_one": "Take over anyway and change {{number}} name …",
+          "applyRenamed_other": "Take over anyway and change {{number}} names …",
+          "bodyMissing": "If you take it over anyway, these channels go for the viewers; their settings stay stored. If you leave it, everything stays as it was until the next refresh.",
+          "bodyRenamed": "If you take it over anyway, these channels get the name from the new list; own names stay. If you leave it, everything stays as it was until the next refresh.",
+          "confirmTitle": "Take over the list of «{{name}}» anyway?",
+          "confirmMissing_one": "{{number}} channel is missing from the new list and goes for the viewers. Favourites, number and groups stay stored and apply again when it comes back.",
+          "confirmMissing_other": "{{number}} channels are missing from the new list and go for the viewers. Favourites, numbers and groups stay stored and apply again when the channels come back.",
+          "confirmRenamed_one": "{{number}} channel gets the name from the new list. Own names stay.",
+          "confirmRenamed_other": "{{number}} channels get the name from the new list. Own names stay.",
+          "confirmAction": "Take over"
+        },
+        "wouldMissNote": "These channels are missing from the new list. While the list is held back, viewers still see them.",
+        "groupsSkipped_one": "{{number}} new group not created (at most {{max}} per run). It follows with the next run.",
+        "groupsSkipped_other": "{{number}} new groups not created (at most {{max}} per run). They follow with the next run."
       },
       "channels": {
         "title": "Channels",
@@ -2917,7 +2957,9 @@
           "sort": "Sort",
           "all": "All",
           "allSources": "All sources",
-          "allCategories": "All categories"
+          "allCategories": "All categories",
+          "group": "Group",
+          "allGroups": "All groups"
         },
         "sort": {
           "number": "Number",
@@ -2939,7 +2981,8 @@
           "category": "Category",
           "sources": "Sources",
           "status": "State",
-          "enabled": "Enabled"
+          "enabled": "Enabled",
+          "choose": "Choice"
         },
         "inSource": "Source: {{name}}",
         "sourcesValue_one": "{{number}} (active: {{name}})",
@@ -2965,7 +3008,15 @@
         "disableBody_one": "{{count}} viewer goes on, at most 12 hours. Hiding is no security measure.",
         "disableBody_other": "{{count}} viewers go on, at most 12 hours. Hiding is no security measure.",
         "disable": "Hide",
-        "disableAndEnd": "Hide and end at once"
+        "disableAndEnd": "Hide and end at once",
+        "tabs": {
+          "label": "Channels, groups and duplicates",
+          "channels": "Channels",
+          "groups": "Groups",
+          "duplicates": "Duplicates"
+        },
+        "chooseLabel": "Choose {{name}}",
+        "chooseLoaded": "Choose every channel of the list"
       },
       "editor": {
         "close": "Close channel",
@@ -2998,7 +3049,7 @@
         "logoUrlHelp": "Public addresses only; the server fetches the picture.",
         "logoAfterSave": "An own address shows after saving.",
         "noGroups": "No groups",
-        "groupsHelp": "Groups come from the sources; own groups follow later.",
+        "groupsHelp": "Own groups and groups from sources. What you choose here the channel keeps at refreshes too.",
         "streamsSummary_one": "{{number}} source, active: {{name}}",
         "streamsSummary_other": "{{number}} sources, active: {{name}}",
         "streamsHelp": "When the first source fails, Slouchcat takes the next one at the next tune-in.",
@@ -3036,7 +3087,28 @@
         "deleteTitle": "Delete channel «{{name}}»?",
         "deleteBody_one": "{{count}} profile has it as a favourite; the favourite is lost.",
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
-        "deleted": "«{{name}}» is deleted."
+        "deleted": "«{{name}}» is deleted.",
+        "groups": "Groups of the channel",
+        "groupHidden": "hidden from viewers",
+        "noGroupsYet": "No groups yet.",
+        "toGroups": "Add groups",
+        "logoUpload": "Upload a file",
+        "logoUploaded": "uploaded file",
+        "logoPick": "Choose file",
+        "logoReplace": "Choose another file",
+        "logoPicked": "Chosen: {{name}}. It is uploaded with «Save».",
+        "logoStored": "An uploaded logo is stored.",
+        "logoNone": "No file chosen yet.",
+        "logoUploadHelp": "PNG only, at most 10 MB and 4096 pixels a side. Slouchcat checks the picture before it applies.",
+        "logoTooLarge": "The file is larger than 10 MB.",
+        "split": "Split off as its own channel",
+        "splitLabel": "Split off {{name}} as its own channel",
+        "splitTitle": "Split off «{{name}}» as its own channel?",
+        "splitBody": "The source becomes a new channel with its name from the list. Favourites stay with «{{name}}».",
+        "splitViewers_one": "If the channel runs over this source now, {{count}} playback ends within 5 seconds.",
+        "splitViewers_other": "If the channel runs over this source now, {{count}} playbacks end within 5 seconds.",
+        "splitAction": "Split off",
+        "splitDone": "«{{name}}» is now a channel of its own."
       },
       "streams": {
         "title": "Active streams",
@@ -3361,6 +3433,193 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "by hand only",
+        "weekly": "weekly",
+        "hours_one": "every hour",
+        "hours_other": "every {{count}} hours",
+        "minutes_one": "every minute",
+        "minutes_other": "every {{count}} minutes",
+        "at": "{{every}} at {{time}}"
+      },
+      "bulk": {
+        "label": "Bulk editing",
+        "chosen_one": "{{number}} chosen",
+        "chosen_other": "{{number}} chosen",
+        "allChosen_one": "All {{number}} matches chosen",
+        "allChosen_other": "All {{number}} matches chosen",
+        "chooseAll_one": "Choose {{number}} match",
+        "chooseAll_other": "Choose all {{number}} matches",
+        "clear": "Clear choice",
+        "button": {
+          "enable": "Enable",
+          "disable": "Disable",
+          "add_group": "Add to group …",
+          "remove_group": "Remove from group …",
+          "country": "Country …",
+          "language": "Language …",
+          "category": "Category …",
+          "numbers": "Assign numbers …",
+          "merge": "Merge …"
+        },
+        "title": {
+          "enable": "Enable channels",
+          "disable": "Disable channels",
+          "add_group": "Add to group",
+          "remove_group": "Remove from group",
+          "country": "Set country",
+          "language": "Set language",
+          "category": "Category",
+          "numbers": "Assign numbers"
+        },
+        "appliesTo_one": "Applies to {{number}} channel.",
+        "appliesTo_other": "Applies to {{number}} channels.",
+        "appliesToMatches_one": "Applies to {{number}} channel (every match of the filters).",
+        "appliesToMatches_other": "Applies to {{number}} channels (every match of the filters).",
+        "apply": "Apply",
+        "assign": "Assign numbers",
+        "enableBody": "The channels become visible to viewers; channels without a source stay off.",
+        "disableBody": "Disabling hides the channels at once for everything new and ends nothing that runs: playback goes on until the viewer leaves, at most 12 hours. You can end it at once in the single channel.",
+        "group": "Group",
+        "noGroups": "No groups yet. Add one in the tab «Groups».",
+        "countryHelp": "Two letters, for example CH. Empty removes the country.",
+        "languageHelp": "Language code, for example de. Empty removes the language.",
+        "categoryMode": "What happens",
+        "categoryAdd": "Add category",
+        "categoryRemove": "Remove category",
+        "start": "Numbers from",
+        "step": "Step",
+        "existing": "Existing numbers",
+        "overwrite": "overwrite",
+        "fill": "fill empty ones only",
+        "order": "In the current order ({{sort}}). The number sets the order; channels without a number follow alphabetically.",
+        "changed_one": "{{number}} channel changed.",
+        "changed_other": "{{number}} channels changed.",
+        "numbered_one": "{{number}} number assigned.",
+        "numbered_other": "{{number}} numbers assigned.",
+        "numberTaken": "{{name}}: number already given to {{other}}.",
+        "more": "… and {{number}} more.",
+        "menu": "Actions …",
+        "numbersAll": "Assign all numbers …",
+        "refused_one": "Nothing assigned: the number does not fit for {{number}} channel.",
+        "refused_other": "Nothing assigned: the numbers do not fit for {{number}} channels.",
+        "outOfRange": "{{name}}: number out of range (at most {{max}}).",
+        "rowError": "{{name}}: number not possible.",
+        "numberMin": "At least 1.",
+        "tooMany": "The filters match more than {{max}} channels. Narrow them and try again."
+      },
+      "groups": {
+        "intro": "Groups order channels for the viewers. They are no rights: whoever may watch live TV sees every active channel.",
+        "add": "Add group",
+        "addTitle": "Add group",
+        "editTitle": "Edit group «{{name}}»",
+        "close": "Close group editing",
+        "caption": "Channel groups",
+        "empty": "No groups.",
+        "columns": {
+          "name": "Name",
+          "origin": "Origin",
+          "channels": "Channels",
+          "visible": "Visible to viewers",
+          "order": "Order",
+          "actions": "Actions"
+        },
+        "own": "own",
+        "fromSource": "from source «{{name}}»",
+        "sourceKey": "category «{{key}}»",
+        "visibleLabel": "{{name}} visible to viewers",
+        "shown": "«{{name}}» is visible to viewers.",
+        "hidden": "«{{name}}» is hidden from viewers.",
+        "edit": "Edit",
+        "editLabel": "Edit {{name}}",
+        "delete": "Delete",
+        "deleteLabel": "Delete {{name}}",
+        "deleteTitle": "Delete group «{{name}}»?",
+        "deleteBody_one": "The {{number}} channel stays; only the group goes.",
+        "deleteBody_other": "The {{number}} channels stay; only the group goes.",
+        "deleted": "Group «{{name}}» is deleted.",
+        "sourceNote": "Groups from sources can be renamed (the own name stays at refreshes) and hidden, but not deleted while the source delivers them.",
+        "name": "Name",
+        "nameKept": "The own name stays at refreshes.",
+        "nameMissing": "Give the group a name.",
+        "visible": "Visible to viewers",
+        "channels": "Channels of the group",
+        "search": "Search channels",
+        "results_one": "{{number}} match",
+        "results_other": "{{number}} matches",
+        "chosen_one": "Chosen: {{number}} channel",
+        "chosen_other": "Chosen: {{number}} channels",
+        "noneChosen": "No channel chosen yet.",
+        "unpick": "Take {{name}} out of the group",
+        "sourceChannels": "The source «{{name}}» delivers the channels of this group. You can rename and hide the group.",
+        "save": "Save",
+        "saved": "Group «{{name}}» is saved.",
+        "strip": "Groups in numbers",
+        "countAll": "Groups",
+        "countVisible": "Visible to viewers",
+        "countOwn": "Own",
+        "hide": "Hide from viewers",
+        "show": "Show to viewers"
+      },
+      "duplicates": {
+        "intro": "Slouchcat spots channels that probably show the same. You decide what belongs together.",
+        "caption": "Possible duplicates",
+        "empty": "No possible duplicates.",
+        "columns": {
+          "channels": "Channels",
+          "reason": "Reason",
+          "keep": "Suggestion",
+          "actions": "Actions"
+        },
+        "reason": {
+          "epg_id": "same EPG id «{{id}}»",
+          "name": "same name after cleaning",
+          "stream": "same stream address"
+        },
+        "stays": "«{{name}}» stays",
+        "merge": "Merge …",
+        "mergeLabel": "Merge {{names}}",
+        "dismiss": "No duplicate",
+        "dismissLabel": "{{names}}: no duplicate",
+        "dismissed": "Slouchcat remembers: {{names}} are no duplicates.",
+        "firstOnly": "The first {{shown}} of {{total}} suggestions.",
+        "byHand": "You merge other channels by hand: choose two or more in the tab «Channels» and press «Merge …». To undo: in the channel under «Sources» → «Split off as its own channel».",
+        "strip": "Duplicates in numbers",
+        "suggestions": "Suggestions",
+        "dismissTitle": "Remember {{names}} as «No duplicate»?",
+        "dismissBody": "Slouchcat will no longer suggest merging these channels. This cannot be undone; you can still merge them by hand."
+      },
+      "merge": {
+        "title": "Merge channels",
+        "step1": "1 · Which channel stays?",
+        "step2": "2 · What does the channel that stays take over?",
+        "step3": "3 · Sources in this order",
+        "step4": "4 · Summary",
+        "noNumber": "no number",
+        "field": {
+          "name": "Name",
+          "logo": "Logo",
+          "number": "Number",
+          "countryLanguageCategories": "Country, language, category"
+        },
+        "from": "from «{{name}}»",
+        "logoOf": "Logo of «{{name}}»",
+        "unionGroups": "Unite the groups",
+        "unionGroupsOn": "The channel that stays goes into every group of the merged channels.",
+        "unionGroupsOff": "The channel that stays keeps only the groups of «{{name}}».",
+        "stays": "«{{name}}» stays.",
+        "becomesMain": "«{{name}}» becomes the main source.",
+        "becomesBackup": "«{{name}}» becomes fallback source {{rank}}.",
+        "favoritesMoved_one": "{{number}} favourite moves to «{{name}}».",
+        "favoritesMoved_other": "{{number}} favourites move to «{{name}}».",
+        "duplicatesDropped_one": "{{number}} double entry falls away because the profile has the channel that stays already.",
+        "duplicatesDropped_other": "{{number}} double entries fall away because the profiles have the channel that stays already.",
+        "viewers_one": "{{number}} viewer is watching one of the given up channels. With the merge the playback ends within 5 seconds.",
+        "viewers_other": "{{number}} viewers are watching one of the given up channels. With the merge the playbacks end within 5 seconds.",
+        "action": "Merge",
+        "done_one": "«{{name}}» now has {{number}} source.",
+        "done_other": "«{{name}}» now has {{number}} sources in this ranking."
       }
     },
     "editor": {
@@ -7051,12 +7310,17 @@
         "livetv_sources_refresh": {
           "name": "Refresh channel list",
           "description": "Reads the channel list of a source anew and matches its channels; own names, logos, numbers and favourites stay.",
-          "trigger": "«Refresh now» and adding a source"
+          "trigger": "«Refresh now», adding a source, its schedule and «Take over the list anyway»"
         },
         "livetv_logo_fetch": {
           "name": "Fetch channel logos",
           "description": "Fetches the channels’ logos, throttled, through the server and stores them.",
           "trigger": "an import with new or changed logos"
+        },
+        "livetv_sources_poll": {
+          "name": "Channel lists on schedule",
+          "description": "Checks every minute which sources are due and starts a refresh for each of them.",
+          "trigger": "Schedule every minute: sources with «Refresh automatically»"
         }
       },
       "tabs": {
@@ -9705,7 +9969,7 @@
       "slow": "Taking longer than usual …",
       "reconnecting": "Reconnecting …",
       "retryIn": "Next attempt in {{seconds}} s",
-      "fallback": "Switched to a backup source.",
+      "fallback": "Switched to a fallback source.",
       "retuned": "Tuned in again",
       "oldestGone": "The oldest minute has been dropped. Continuing from {{time}}.",
       "pausedTooLong": "Playback was paused for too long and has been restarted.",

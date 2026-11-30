@@ -26,16 +26,25 @@ export const CATEGORIES = [
 ] as const satisfies readonly LiveCategory[];
 
 export const CHANNEL_SORTS = ['number', 'name', 'status'] as const;
+
+/** The tabs of LA-05: the channels, the groups (LA-08) and the duplicates (LA-07), stage 1b. */
+export const CHANNEL_TABS = ['channels', 'groups', 'duplicates'] as const;
+export type ChannelTab = (typeof CHANNEL_TABS)[number];
 export type ChannelSort = (typeof CHANNEL_SORTS)[number];
 
 /** What the channel table keeps in the address (filters in the URL, 15 section 3.5). */
 export interface LiveChannelsSearch {
+  /** The tab (`?tab=groups`, `?tab=duplicates`); absent = the channels. */
+  tab?: ChannelTab;
   /** The channel whose editor is open (LA-06, `?edit=`). */
   edit?: number;
   q?: string;
   status?: AdminLiveChannelStatus;
   source?: number;
+  /** A group by its name in the list (stage 1a links). */
   group?: string;
+  /** A group by its id (stage 1b, the filter «Gruppe»). */
+  groupId?: number;
   country?: string;
   language?: string;
   category?: LiveCategory;
@@ -56,12 +65,15 @@ const defined = <T extends object>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 
 export function liveChannelsSearch(search: Record<string, unknown>): LiveChannelsSearch {
+  const tab = oneOf(CHANNEL_TABS, search.tab);
   return defined({
+    tab: tab === 'channels' ? undefined : tab,
     edit: id(search.edit),
     q: text(search.q, 200),
     status: oneOf(CHANNEL_STATUSES, search.status),
     source: id(search.source),
     group: text(search.group, 500),
+    groupId: id(search.groupId),
     country:
       typeof search.country === 'string' && /^[A-Z]{2}$/.test(search.country)
         ? search.country

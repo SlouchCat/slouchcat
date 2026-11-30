@@ -2,6 +2,7 @@ package com.slouchcat.app.mobile.live
 
 import com.slouchcat.core.browse.testing.FakeLive
 import com.slouchcat.core.browse.testing.HTTP_SERVER
+import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.testChannel
 import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveZapList
@@ -81,6 +82,41 @@ class LivePlayerViewModelTest {
         runCurrent()
         assertFalse(vm.ui.value.missing)
         assertEquals("create:99", server.calls.single())
+        vm.end()
+        runCurrent()
+    }
+
+    @Test
+    fun fromAGroupThroughTheGroupAndTheGroupsInTheChoice() = runTest(dispatcher) {
+        // Stage 1b (`14` 4.8 «aus einer Gruppe durch die Gruppe»): the even channels in group 1, 1 and 2 in group 2.
+        live.channels = (1L..8L).map { id -> testChannel(id, groupIds = listOfNotNull(1L.takeIf { id % 2 == 0L }, 2L.takeIf { id <= 2 })) }
+        live.groups = listOf(TestGroup(1, "Testgruppe Süd"), TestGroup(2, "Testgruppe Nord"))
+        val route = LiveWatchRoute.of(4, LiveZapList.Group(1, "Testgruppe Süd"))
+        assertEquals(LiveWatchRoute.GROUP, route.list)
+        assertEquals(LiveZapList.Group(1, "Testgruppe Süd"), route.zapList)
+        val vm = vm(route)
+        runCurrent()
+        assertEquals(listOf(2L, 4L, 6L, 8L), vm.state.value.list.map { it.id })
+        assertEquals(
+            listOf(LiveZapList.Group(1, "Testgruppe Süd"), LiveZapList.All, LiveZapList.Favorites, LiveZapList.Group(2, "Testgruppe Nord")),
+            vm.ui.value.lists,
+        )
+        vm.zap(1)
+        runCurrent()
+        assertEquals(6L, vm.state.value.channel?.id)
+        vm.chooseList(LiveZapList.Group(2, "Testgruppe Nord"))
+        runCurrent()
+        assertEquals(listOf(1L, 2L), vm.ui.value.zap.map { it.id })
+        assertEquals(listOf(1L, 2L), vm.state.value.list.map { it.id })
+        vm.end()
+        runCurrent()
+    }
+
+    @Test
+    fun aServerWithoutGroupsOffersTheListsOfStage1a() = runTest(dispatcher) {
+        val vm = vm(LiveWatchRoute.of(3, LiveZapList.All))
+        runCurrent()
+        assertEquals(listOf(LiveZapList.All, LiveZapList.Favorites), vm.ui.value.lists)
         vm.end()
         runCurrent()
     }

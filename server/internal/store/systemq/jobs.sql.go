@@ -1408,6 +1408,26 @@ func (q *Queries) PullQueuedJobForward(ctx context.Context, arg PullQueuedJobFor
 	return result.RowsAffected()
 }
 
+const pullQueuedJobForwardTo = `-- name: PullQueuedJobForwardTo :execrows
+UPDATE jobs SET run_after = ?1, updated_at = ?2 WHERE id = ?3 AND state = 'queued' AND run_after > ?1
+`
+
+type PullQueuedJobForwardToParams struct {
+	RunAfter int64
+	Now      int64
+	ID       int64
+}
+
+// Moves the start of a job that no worker has claimed to @run_after when that is earlier (a planner
+// that finds its waiting job under the key due sooner after a shorter interval).
+func (q *Queries) PullQueuedJobForwardTo(ctx context.Context, arg PullQueuedJobForwardToParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, pullQueuedJobForwardTo, arg.RunAfter, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const raiseQueuedJobForPlayback = `-- name: RaiseQueuedJobForPlayback :one
 UPDATE jobs
 SET priority = max(priority, CAST(?1 AS INTEGER)),

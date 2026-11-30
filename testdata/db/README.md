@@ -502,3 +502,14 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Host liegt unter `.invalid` (Stichtag 29. November 2026). Entstanden mit `slouchcat dump` nach den
   Zeilen. `TestFrozenStatesMigrate` prüft mit `frozenLiveTVCoversTheStage`, dass jede dieser Datenarten
   nach den späteren Migrationen vorhanden ist.
+- `livetv-gruppen.sql`: Stand nach Stufe 1b von Konzept 28 (Migration 00092): `livetv-heimnetz.sql` bis 00092
+  migriert (die Übernahme legt die Gruppen «Nachrichten» und «Sport» der M3U-Quelle an), dazu erfundene Zeilen
+  der Senderverwaltung: «Nachrichten» von Hand in «Schweiz» umbenannt (Name gesperrt), eine eigene sichtbare
+  Gruppe mit drei Sendern von Hand und eine eigene verborgene mit dem ausgeschalteten Sender, ein Sender mit
+  gesperrten Gruppen, ein Grabstein einer Zusammenführung (`merged_into`), ein Paar «Kein Duplikat», ein
+  eigenes Logo (`logo_mode = upload` mit Sperre `logo`), die Aktualisierung nach Zeitplan zweier Quellen (alle
+  6 Stunden um 03:00, das ausgeschaltete Xtream-Panel alle 12 Stunden) und drei Läufe der zurückgehaltenen
+  Liste: zurückgehalten wegen Umbenennungen, danach `apply_held`, der jüngste zurückgehalten wegen fehlender
+  Senderquellen mit der Quelle im Zustand `held` (Stichtag 30. November 2026, 12:00 UTC). Entstanden mit
+  `slouchcat dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit `frozenLiveTVGruppenCoversTheStage`,
+  dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.
