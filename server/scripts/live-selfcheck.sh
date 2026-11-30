@@ -414,6 +414,7 @@ stage_4=(
   "Ende zu Ende 4|web/e2e/live-timeshift-server.spec.ts|grep:startFreshServer"
   "Querschnitt 4|server/internal/api/live_timeshift_cross_test.go|TestLiveTimeshiftAdminOnly"
   "Querschnitt 4|server/internal/api/live_timeshift_cross_test.go|TestLiveTimeshiftSeekMatrix"
+  "Querschnitt 4|server/internal/api/live_timeshift_cross_test.go|TestLiveTimeshiftSegmentStorageUnavailable"
   "Querschnitt 4|server/internal/api/contract_live_timeshift_test.go|TestLiveTimeshiftStorageSandbox"
   "Regel 13|server/internal/live/storage/storage_test.go|TestSandboxTimeshiftLocationStaysInCache"
   "Regel 13|server/internal/live/storage/cleanup_test.go|TestSandboxTimeshiftCleanupStaysInCache"
