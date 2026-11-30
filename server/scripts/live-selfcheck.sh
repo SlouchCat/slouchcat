@@ -10,6 +10,9 @@
 #   4. stage H (home network, UDP, RTP, multicast; plan of stage H, section 3): every acceptance
 #      criterion with a CI part names its test, and the test exists. A row "grep:TEXT" instead of
 #      a function checks a task: the file must contain TEXT.
+#   5. stage 1b (channel management: groups, bulk changes, duplicates, merge and split, own logos,
+#      the refresh on a schedule and the held list; plan of stage 1b, section 3): the same for its
+#      acceptance criteria, and the test fake of the contract (livegroupsfake_test.go) is gone.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -119,9 +122,51 @@ for row in "${stage_h[@]}"; do
   fi
 done
 
+# 5. Stage 1b: AK-L | file below the repository | test function. The parts without CI (the CT
+#    times of AK-L-058 and -052, «Planung folgt» of AK-L-057 with stage 5, the device parts of
+#    AK-L-296 and -297) stand under «Not covered» in docs/dev/CURRENT_STATUS.md.
+stage_1b=(
+  "AK-L-046|server/internal/live/catalog/schedule_test.go|TestScheduledRefresh"
+  "AK-L-046|server/internal/live/catalog/schedule_test.go|TestNextRefresh"
+  "AK-L-046|server/internal/live/catalog/import_test.go|TestRefreshIsOneJob"
+  "AK-L-046|server/internal/live/catalog/schedule_test.go|TestHeldListChangesNothing"
+  "AK-L-046|server/internal/live/catalog/schedule_livetest_test.go|TestSimulatorShrunkListHeld"
+  "AK-L-046|server/internal/api/live_groups_cross_sim_livetest_test.go|TestLiveHeldListEndToEndSim"
+  "AK-L-048|server/internal/live/catalog/merge_test.go|TestDuplicateSuggestions"
+  "AK-L-048|server/internal/live/catalog/merge_test.go|TestMergeChannels"
+  "AK-L-053|server/internal/live/catalog/groups_test.go|TestGroupsOfTheList"
+  "AK-L-053|server/internal/live/catalog/groups_test.go|TestGroupAdministration"
+  "AK-L-055|server/internal/live/catalog/bulk_test.go|TestBulkAssignNumbers"
+  "AK-L-055|server/internal/live/catalog/logo_upload_test.go|TestUploadLogo"
+  "AK-L-055|server/internal/live/catalog/logo_upload_test.go|FuzzDecodeUploadedLogo"
+  "AK-L-057|server/internal/live/catalog/merge_test.go|TestMergeChannels"
+  "AK-L-057|server/internal/live/catalog/merge_test.go|TestSplitStream"
+  "AK-L-057|server/internal/live/stream_merge_livetest_test.go|TestReceiverEndedOnMerge"
+  "AK-L-057|server/internal/live/stream_merge_livetest_test.go|TestReceiverEndedOnSplit"
+  "AK-L-057|server/internal/api/live_groups_cross_sim_livetest_test.go|TestLiveMergeEndToEndSim"
+  "AK-L-058|server/internal/live/catalog/bulk_test.go|TestBulkFiveHundred"
+  "AK-L-058|server/internal/live/viewer_test.go|TestBulkFiveHundredInTheViewerFilters"
+  "AK-L-245|server/internal/api/live_groups_cross_test.go|TestLiveManageThroughTheCatalogue"
+  "AK-L-266|server/internal/api/live_groups_cross_test.go|TestLiveViewerGroupFilterHidesHiddenGroups"
+  "AK-L-266|server/internal/api/live_groups_cross_test.go|TestLiveManageUnknownIDs404"
+  "AK-L-279|server/internal/store/migration00092_test.go|TestMigration00092LiveChannelManagement"
+  "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
+  "Regression 1b|server/internal/store/frozen_livetv_gruppen_test.go|frozenLiveTVGruppenCoversTheStage"
+)
+for row in "${stage_1b[@]}"; do
+  IFS='|' read -r ak file fn <<<"$row"
+  if [ ! -f "$root/$file" ]; then
+    fail "$ak: $file is missing"
+  elif ! grep -qE "^func $fn\(" "$root/$file"; then
+    fail "$ak: $file has no func $fn"
+  fi
+done
+[ ! -e "$root/server/internal/api/livegroupsfake_test.go" ] ||
+  fail "stage 1b: the test fake livegroupsfake_test.go still stands in for the catalogue (plan of stage 1b, R-7)"
+
 if [ "$failures" -gt 0 ]; then
   echo "live-selfcheck: $failures finding(s)" >&2
   exit 1
 fi
 echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described," \
-  "${#stage_h[@]} tests of stage H"
+  "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b"
