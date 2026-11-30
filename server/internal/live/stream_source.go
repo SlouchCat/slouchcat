@@ -205,9 +205,10 @@ func (src *source) dropPlaceLocked(st *stream) {
 
 // takePlaceLocked notes that the source took the connection of st. One place that became free is
 // gone with it: the one st counted on, else the one of its own last connection, else the oldest one
-// that counts for nobody.
+// that counts for nobody, else the oldest one another viewer waits for (third review of stage 3,
+// N1): that viewer no longer counts on it, so a durable channel gives way at his next refusal.
 func (src *source) takePlaceLocked(st *stream) {
-	taken := -1
+	taken, claimed := -1, -1
 	for i, c := range src.closes {
 		switch {
 		case !c.place:
@@ -215,6 +216,9 @@ func (src *source) takePlaceLocked(st *stream) {
 			src.closes[i].place, src.closes[i].by = false, nil
 			return
 		case c.by.waitsLocked():
+			if claimed < 0 {
+				claimed = i
+			}
 		case taken < 0, c.st == st && src.closes[taken].st != st:
 			taken = i
 		}
@@ -225,8 +229,11 @@ func (src *source) takePlaceLocked(st *stream) {
 			return
 		}
 	}
-	if taken >= 0 {
+	switch {
+	case taken >= 0:
 		src.closes[taken].place = false
+	case claimed >= 0:
+		src.closes[claimed].place, src.closes[claimed].by = false, nil
 	}
 }
 

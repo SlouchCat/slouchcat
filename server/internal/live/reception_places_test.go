@@ -181,16 +181,26 @@ func TestPlacesLateRelease(t *testing.T) {
 		want      []int64
 	}{
 		"two durable channels: only the one started last": {permanent: []int64{1, 2}, want: []int64{2}},
-		"a check and a durable channel: only the check":   {permanent: []int64{1}, check: true},
+		"a check and a durable channel: only the check":   {check: true},
 		"after a switch: the viewer's own old place":      {permanent: []int64{1}, switched: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, p, w := placesEnv(t, 5, 2, c.permanent...)
 			if c.check {
+				// The check first: none starts beside a stream of its source (N8), a durable
+				// channel starts beside a check.
 				if _, err := e.s.acquireKind(t.Context(), 3, holdCheck, checkOwner); err != nil {
 					t.Fatal(err)
 				}
 				e.settle()
+				e.store.strategy(1, StrategyPermanent, 0)
+				e.s.Reconcile(nil)
+				e.tick(time.Second)
+				e.settle()
+				if e.running()[1] == nil {
+					t.Fatal("the durable channel does not run beside the check")
+				}
+				e.clock.Add(int64(time.Hour))
 			}
 			if c.switched {
 				old := e.tune(3, "s1")
@@ -372,4 +382,33 @@ func TestPlacesNoTryWhileWatched(t *testing.T) {
 	}
 	e.ticks(2)
 	rcpEventually(t, "the permanent channel is back", func() bool { return len(e.deferred()) == 0 && e.running()[1] != nil })
+}
+
+// TestPlacesTakenByAnother (third review of stage 3, N1): the place a waiting viewer counts on goes
+// to another viewer of the same source, who connects at once. The waiting viewer no longer counts on
+// it: at his next refusal a durable channel gives way, and his third attempt connects.
+func TestPlacesTakenByAnother(t *testing.T) {
+	e, p, w := placesEnv(t, 6, 2, 1)
+	old := e.tune(3, "s1")
+	e.connected(old)
+	old.Release(EndOther)
+	e.gone(3)
+	h := e.tune(4, "s1")
+	w.waits(t, 1)
+	e.wantDeferred("while the viewer waits for the place of channel 3")
+	// The place of channel 3 is free at the provider; another viewer takes it before the next try.
+	e.clock.Add(int64(3 * time.Second))
+	p.mu.Lock()
+	p.delay = 0
+	p.mu.Unlock()
+	e.connected(e.tune(5, "s2"))
+	w.advance(0)
+	rcpEventually(t, "the second attempt", func() bool { return p.triesOf(4) == 2 })
+	w.waits(t, 1)
+	e.wantDeferred("after the second refusal", 1)
+	w.advance(2 * time.Second)
+	e.connected(h)
+	if n := p.triesOf(4); n != 3 {
+		t.Fatalf("%d attempts, want 3", n)
+	}
 }
