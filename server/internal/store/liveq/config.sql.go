@@ -58,7 +58,8 @@ SET max_ingests = ?1, ring_budget_mb = ?2, grace_seconds = ?3,
     default_strategy = ?11, default_schedule_id = ?12,
     preload_global = ?13, preload_per_direction = ?14, preload_max = ?15,
     automatic_keep = ?16, automatic_favorites = ?17,
-    idle_check_hours = ?18, idle_check_others = ?19, updated_at = ?20
+    idle_check_hours = ?18, idle_check_others = ?19,
+    timeshift_max_minutes = ?20, timeshift_cap_bytes = ?21, updated_at = ?22
 WHERE id = 1
 `
 
@@ -82,13 +83,16 @@ type UpdateLiveConfigParams struct {
 	AutomaticFavorites  int64
 	IdleCheckHours      sql.NullInt64
 	IdleCheckOthers     int64
+	TimeshiftMaxMinutes int64
+	TimeshiftCapBytes   sql.NullInt64
 	Now                 int64
 }
 
 // The epg_* columns are the guide window and the programme images of stage 2 (migration 00094).
 // ring_budget_mb NULL: an eighth of the memory, at most 512 MB (04 14.3). The reception columns are
 // stage 3 (migration 00096): default_schedule_id only with 'scheduled', idle_check_hours NULL is no
-// checks.
+// checks. The timeshift columns are stage 4 (migration 00098): timeshift_cap_bytes NULL is the
+// factory cap of the location (live_storage.cap_bytes of the row timeshift, W-7).
 func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigParams) error {
 	_, err := q.db.ExecContext(ctx, updateLiveConfig,
 		arg.MaxIngests,
@@ -110,6 +114,8 @@ func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigPara
 		arg.AutomaticFavorites,
 		arg.IdleCheckHours,
 		arg.IdleCheckOthers,
+		arg.TimeshiftMaxMinutes,
+		arg.TimeshiftCapBytes,
 		arg.Now,
 	)
 	return err
