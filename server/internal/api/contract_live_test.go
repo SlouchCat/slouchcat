@@ -355,8 +355,8 @@ func TestLiveContractOperations(t *testing.T) {
 	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.51.0" {
 		t.Errorf("info.version %s, want 1.51.0", v)
 	}
-	if len(ops) != 95 {
-		t.Errorf("%d live operations, want 95 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4)", len(ops))
+	if len(ops) != 96 {
+		t.Errorf("%d live operations, want 96 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
