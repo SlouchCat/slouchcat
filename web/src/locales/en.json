@@ -9940,7 +9940,7 @@
       "slow": "Taking longer than usual …",
       "reconnecting": "Reconnecting …",
       "retryIn": "Next attempt in {{seconds}} s",
-      "fallback": "Switched to a backup source.",
+      "fallback": "Switched to a fallback source.",
       "retuned": "Tuned in again",
       "oldestGone": "The oldest minute has been dropped. Continuing from {{time}}.",
       "pausedTooLong": "Playback was paused for too long and has been restarted.",
