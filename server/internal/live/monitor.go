@@ -160,7 +160,9 @@ func (m *monitor) returns(now time.Time) {
 // outages reports the permanent and scheduled channels without reception for outageAfter: a held
 // stream that lost its connection or never ran, or a channel the reception keeps on its extended
 // ladder after the stream ended. At most one report per source and hour (notify debounces too);
-// resting and deferred channels are no outage (the reception reports a deferral itself).
+// resting and deferred channels are no outage (the reception reports a deferral itself), and
+// neither is a channel whose targets in the home network are not confirmed (CodeNotPermitted): the
+// attention source_not_permitted names its source.
 func (m *monitor) outages(now time.Time) {
 	s := m.s
 	k := s.k.mon
@@ -188,7 +190,7 @@ func (m *monitor) outages(now time.Time) {
 	}
 	if r := s.rcp; r != nil {
 		for id, o := range r.outage {
-			if kind, ok := r.want[id]; seen[id] || !ok || !kind.durable() {
+			if kind, ok := r.want[id]; seen[id] || !ok || !kind.durable() || o.code == CodeNotPermitted {
 				continue
 			}
 			seen[id] = true

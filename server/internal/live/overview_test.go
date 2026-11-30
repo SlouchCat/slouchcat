@@ -2,6 +2,7 @@ package live
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -72,6 +73,15 @@ func TestOverviewNotPermitted(t *testing.T) {
 		}
 	}
 	check("after the import", "1 Heimnetz 3", 3, 3, "not_permitted")
+	// A permanent channel without a confirmed target is no disturbance in the overview either.
+	s.mu.Lock()
+	s.rcp.want = map[int64]holdKind{1: holdPermanent}
+	s.rcp.outage[1] = &outageMark{since: s.now(), code: CodeNotPermitted}
+	s.mu.Unlock()
+	if o, err := a.Overview(t.Context()); err != nil || o.Disturbed != 0 ||
+		slices.ContainsFunc(o.Attention, func(at model.LiveAttention) bool { return at.Kind == "channel_disturbed" }) {
+		t.Errorf("disturbed %d, attention %+v, %v", o.Disturbed, o.Attention, err)
+	}
 	exec(`INSERT INTO live_channel_streams (channel_id, source_id, rank, name_in_source, name_key, scheme, url_enc,
 		state, state_since, seen_at, created_at, updated_at) VALUES (1, 2, 2, 'n1', 'n1', 'http', 'v1:x', 'ok', 1, 1, 1, 1)`)
 	check("another source serves channel 1", "1 Heimnetz 3", 3, 2, "ok")
@@ -96,9 +106,7 @@ func TestOverviewReception(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s, res := offline(t, 5, db)
-	// A check follows the switch «Vorladen für Sender dieser Quelle» (review of stage 3, S1).
-	res.setEntries(2, []Entry{{StreamID: 2, SourceID: 2, Rank: 1, RulesRev: 1, Site: "http://a.invalid:80", PreloadEnabled: true}})
+	s, _ := offline(t, 5, db)
 	keys, err := secrets.Load(t.TempDir(), discardViewerLog())
 	if err != nil {
 		t.Fatal(err)
