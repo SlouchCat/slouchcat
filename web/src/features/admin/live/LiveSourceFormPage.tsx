@@ -37,6 +37,7 @@ import {
   netTargetProblem,
   protocolOfScheme,
   protocolText,
+  PRELOAD_ID,
   revokedTargets,
   TARGETS_ID,
   targetText,
@@ -58,6 +59,7 @@ import {
   AddressFields,
   HeaderFields,
   OriginFields,
+  PreloadFields,
   RefreshFields,
   TakeoverFields,
   type SetDraft,
@@ -73,8 +75,10 @@ import {
   writeOf,
   type SourceDraft,
 } from './sourceDraft';
+import { precautionText } from './receptionFormat';
 import { SourceTestResult } from './TestResult';
 import type { LiveSource, LiveSourceTest, LiveSourceWrite } from './types';
+import { useNow } from './useNow';
 import styles from './Live.module.css';
 
 const editRoute = getRouteApi('/_authed/_active/_chrome/admin/live/sources/$sourceId');
@@ -133,7 +137,8 @@ function NewSource() {
       key !== 'takeGroups' &&
       key !== 'takeNumbers' &&
       key !== 'refreshEvery' &&
-      key !== 'refreshAt'
+      key !== 'refreshAt' &&
+      key !== 'preloadEnabled'
     )
       setTested(null);
   };
@@ -412,6 +417,12 @@ function NewSource() {
             </h3>
             <TakeoverFields draft={draft} set={set} />
           </section>
+          <section className={styles.stack} aria-labelledby="live-source-preload">
+            <h3 id="live-source-preload" className={styles.sectionTitle}>
+              {t('admin.live.form.panels.preload')}
+            </h3>
+            <PreloadFields draft={draft} set={set} />
+          </section>
         </>
       );
       break;
@@ -628,6 +639,7 @@ function EditSourceLoader() {
  */
 function EditSource({ source }: { source: LiveSource }) {
   const { t, i18n } = useTranslation();
+  const clock = useNow();
   const locale = intlLocale(i18n.language);
   const number = new Intl.NumberFormat(locale);
   const navigate = useNavigate();
@@ -657,6 +669,13 @@ function EditSource({ source }: { source: LiveSource }) {
   // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben») and when its
   // new targets wait for the confirmation; else it stays folded with its summary.
   const [targetsOpen, setTargetsOpen] = useState(() => window.location.hash === `#${TARGETS_ID}`);
+  // «Vorladen» opens for its jump link (`#vorladen`, LA-13) and when the source seems to allow
+  // only one connection while its switch is on (a fold with a problem opens itself).
+  const [preloadOpen, setPreloadOpen] = useState(
+    () =>
+      window.location.hash === `#${PRELOAD_ID}` ||
+      (source.hint === 'single_connection' && source.preloadEnabled === true),
+  );
   const [targetsUnconfirmed, setTargetsUnconfirmed] = useState(false);
   const [prefill, setPrefill] = useState<{ value: TargetPrefill; key: number }>();
   const revoked = revokedTargets(draft.targets, source.localTargets);
@@ -675,6 +694,8 @@ function EditSource({ source }: { source: LiveSource }) {
   useEffect(() => {
     if (window.location.hash === `#${TARGETS_ID}`)
       document.getElementById(TARGETS_ID)?.scrollIntoView({ block: 'start' });
+    if (window.location.hash === `#${PRELOAD_ID}`)
+      document.getElementById(PRELOAD_ID)?.scrollIntoView({ block: 'start' });
   }, []);
   const test = useMutation({
     mutationFn: () => testLiveSource({ ...writeOf(draft, source), sourceId: source.id }),
@@ -844,6 +865,18 @@ function EditSource({ source }: { source: LiveSource }) {
             <TakeoverFields draft={draft} set={set} source={source} />
           </BandPanel>
         )}
+        <div id={PRELOAD_ID} className={styles.anchor}>
+          <BandPanel
+            collapsible
+            icon="activity"
+            title={t('admin.live.form.panels.preload')}
+            meta={precautionText(t, source, clock, locale, true)}
+            isExpanded={preloadOpen}
+            onExpandedChange={setPreloadOpen}
+          >
+            <PreloadFields draft={draft} set={set} source={source} />
+          </BandPanel>
+        </div>
         <span>
           <AriaButton variant="dangerQuiet" icon="trash" onPress={() => setRemoving(true)}>
             {t('admin.live.form.remove')}

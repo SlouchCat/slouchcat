@@ -13,6 +13,9 @@ import type {
 /** The anchor of «Ziele im Heimnetz» in «Quelle ändern» (`#heimnetz`, LA-02 and LA-04 link it). */
 export const TARGETS_ID = 'heimnetz';
 
+/** The anchor of «Vorladen» in «Quelle ändern» (`#vorladen`, LA-13 links it, stage 3). */
+export const PRELOAD_ID = 'vorladen';
+
 /** «Quelle ändern» with «Ziele im Heimnetz» open («Diese Ziele freigeben», 12 4.5). */
 export const targetsHref = (sourceId: number) => `${paths.adminLiveSource(sourceId)}#${TARGETS_ID}`;
 

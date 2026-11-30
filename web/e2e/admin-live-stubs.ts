@@ -871,3 +871,145 @@ export const offerSource = {
   ...sources[0],
   epgOffer: { site: 'https://epg.example.invalid' },
 } satisfies Schemas['LiveSource'];
+
+// Stage 3 «Empfang und Umschalten» (contract 1.50.0): the strategies, the schedules, the switch
+// «Vorladen für Sender dieser Quelle» and the deferred channels. Made up names only; P8 checks
+// LA-09 against the real server (live-reception-server.spec.ts).
+
+/** The settings with the reception of stage 3, as a server of 1.50.0 answers them by default. */
+export const receptionConfig = {
+  ...config,
+  reception: {
+    ...config.reception,
+    defaultStrategy: 'on_demand',
+    preload: true,
+    preloadPerDirection: 1,
+    preloadMax: 4,
+    automaticKeep: 3,
+    automaticFavorites: true,
+  },
+  monitoring: { ...config.monitoring, idleCheckHours: 6, checkOthers: false },
+} satisfies Schemas['LiveConfig'];
+
+/** The schedules of LA-09: «Abends» for three channels, «Wochenende» for none. */
+export const schedules = [
+  {
+    id: 1,
+    name: 'Abends',
+    timeZone: 'Europe/Zurich',
+    windows: [
+      { weekdays: [1, 2, 3, 4, 5], from: '18:00', to: '23:30' },
+      { weekdays: [6, 7], from: '10:00', to: '24:00' },
+    ],
+    channelCount: 3,
+    isDefault: false,
+  },
+  {
+    id: 2,
+    name: 'Wochenende',
+    timeZone: 'Europe/Zurich',
+    windows: [{ weekdays: [6, 7], from: '08:00', to: '12:00' }],
+    channelCount: 0,
+    isDefault: false,
+  },
+] satisfies Schemas['LiveSchedule'][];
+
+/**
+ * The sources of stage 3: «Kabel Beispiel» with its switch on and running, «Beispielanbieter
+ * Xtream» with its switch on, resting after pattern A and the hint of a single connection.
+ */
+export const receptionSources = [
+  { ...sources[0], preloadEnabled: true },
+  {
+    ...sources[1],
+    preloadEnabled: true,
+    hint: 'single_connection',
+    runtime: {
+      precautionResting: { since: minutesAgo(13), until: minutesAgo(-17), pattern: 'rejection' },
+    },
+  },
+] satisfies Schemas['LiveSource'][];
+
+/** A permanent channel that gave way to a viewer, and one on the schedule «Abends». */
+export const deferredIngest = {
+  channelId: 3,
+  channelName: 'Testkanal Drei',
+  number: 3,
+  state: 'deferred',
+  reasons: ['permanent'],
+  since: minutesAgo(5),
+  viewers: 0,
+  deferred: { cause: 'yielded', since: minutesAgo(5), attempts: 0 },
+} satisfies Schemas['LiveIngest'];
+
+export const scheduledIngest = {
+  channelId: 4,
+  channelName: 'Testkanal Vier',
+  number: 4,
+  source: { sourceName: 'Kabel Beispiel', rank: 1, site: 'https://iptv.example.invalid' },
+  state: 'running',
+  reasons: ['scheduled'],
+  scheduleName: 'Abends',
+  since: minutesAgo(40),
+  viewers: 0,
+} satisfies Schemas['LiveIngest'];
+
+export const receptionIngests = [...ingests, deferredIngest, scheduledIngest];
+
+/** The channels with a strategy of their own (LA-09 «Ausnahmen je Sender»). */
+export function receptionRow(id: number) {
+  return {
+    ...channelRow(id),
+    strategy: id === 4 ? 'scheduled' : 'permanent',
+    ...(id === 4 ? { scheduleId: 1 } : {}),
+  } satisfies Schemas['AdminLiveChannelRow'];
+}
+
+/** The overview of stage 3: one deferred permanent channel, more than half the receivers taken. */
+export const receptionOverview = {
+  ...overview(),
+  counts: { ...overview().counts, precautionIngests: 2 },
+  attention: [
+    ...overview().attention,
+    {
+      kind: 'channel_deferred',
+      channelId: 3,
+      channelName: 'Testkanal Drei',
+      code: 'yielded',
+      since: minutesAgo(12),
+    },
+  ],
+  deferredPermanent: { count: 1, overHalf: true },
+} satisfies Schemas['LiveOverview'];
+
+/** LA-13 of stage 3: a stall, the deferred channel and the switches of the last 7 days. */
+export const receptionDiagnostics = {
+  ...diagnostics,
+  now: [
+    ...diagnostics.now,
+    {
+      channelId: 18,
+      name: 'Testkanal Standbild',
+      kind: 'frozen',
+      since: minutesAgo(3),
+    } satisfies Schemas['LiveDisturbance'],
+  ],
+  sources: [
+    {
+      ...diagnostics.sources[0],
+      preloadEnabled: true,
+      hint: 'single_connection',
+    },
+  ],
+  deferred: [
+    {
+      channelId: 3,
+      name: 'Testkanal Drei',
+      cause: 'capacity',
+      since: minutesAgo(5),
+      attempts: 2,
+      nextAttempt: minutesAgo(-1),
+    },
+  ] satisfies Schemas['LiveDeferredChannel'][],
+  days7: { ...diagnostics.days7, switches: 6 },
+};

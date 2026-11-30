@@ -1,6 +1,6 @@
 import type { components } from '@slouchcat/api-client';
 
-// The schemas of live TV in the administration (contract 1.49.0), named once for the pages.
+// The schemas of live TV in the administration (contract 1.50.0), named once for the pages.
 type Schemas = components['schemas'];
 
 export type LiveOverview = Schemas['LiveOverview'];
@@ -81,6 +81,17 @@ export type LiveEpgOffer = Schemas['LiveEpgOffer'];
 export type LiveOverviewEpg = Schemas['LiveOverviewEpg'];
 export type LiveConfig = Schemas['LiveConfig'];
 export type LiveConfigUpdate = Schemas['LiveConfigUpdate'];
+// Reception: strategies, schedules, deferral and the preload switch (stage 3, contract 1.50.0).
+export type LiveStrategy = Schemas['LiveStrategy'];
+export type LiveChannelStrategy = Schemas['LiveChannelStrategy'];
+export type LiveStrategyFilter = Schemas['LiveStrategyFilter'];
+export type LiveSchedule = Schemas['LiveSchedule'];
+export type LiveScheduleWindow = Schemas['LiveScheduleWindow'];
+export type LiveScheduleWrite = Schemas['LiveScheduleWrite'];
+export type LiveDeferral = Schemas['LiveDeferral'];
+export type LiveDeferralCause = Schemas['LiveDeferralCause'];
+export type LiveDeferredChannel = Schemas['LiveDeferredChannel'];
+export type LiveSourceHint = Schemas['LiveSourceHint'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

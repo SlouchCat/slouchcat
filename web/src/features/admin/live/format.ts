@@ -5,6 +5,7 @@ import { formatBitrate } from '@/lib/format';
 import type {
   AdminLiveChannelStatus,
   LiveAttention,
+  LiveIngestState,
   LiveSourceRefresh,
   LiveEvent,
   LiveStreamParams,
@@ -20,6 +21,16 @@ export const STATUS_DOT = {
   inactive: 'pending',
   new: 'active',
 } as const satisfies Record<AdminLiveChannelStatus, string>;
+
+/** The dot of a receiver's state (LA-12 «Empfang»; «zurückgestellt» since stage 3). */
+export const INGEST_DOT = {
+  running: 'success',
+  connecting: 'active',
+  reconnecting: 'warning',
+  grace: 'pending',
+  disturbed: 'danger',
+  deferred: 'warning',
+} as const satisfies Record<LiveIngestState, string>;
 
 /**
  * Scheme, host and port of an address as the administration shows it (15 Grundsatz 5): «https ·
@@ -90,6 +101,11 @@ const KNOWN_CODES = new Set([
   'not_xmltv',
   // A held file or an upload without room above the reserve of the cache volume.
   'disk_reserve',
+  // The causes of a deferral (stage 3, `LiveDeferralCause`, the code of the event `deferred`).
+  'capacity',
+  'source_rejected',
+  'memory',
+  'yielded',
 ]);
 
 /**
@@ -122,6 +138,9 @@ export function liveProblem(t: TFunction, error: unknown): string {
         return t('admin.live.errors.changed');
       if (reason === 'has_source') return t('admin.live.errors.hasSource');
       if (reason === 'active') return t('admin.live.errors.active');
+      // Stage 3: the schedule of the default, a channel without a further source.
+      if (reason === 'default_schedule') return t('admin.live.errors.defaultSchedule');
+      if (reason === 'no_other_source') return t('admin.live.errors.noOtherSource');
       return t('admin.live.errors.conflict');
     }
   }
@@ -241,6 +260,8 @@ const ATTENTION_KINDS = new Set([
   'epg_held',
   'channels_without_epg',
   'reminders_paused',
+  // Reception (stage 3, contract 1.50.0): a permanent or scheduled channel deferred > 10 min.
+  'channel_deferred',
 ]);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
@@ -278,6 +299,21 @@ const EVENT_KINDS = new Set([
   'import_failed',
   'net_target_confirmed',
   'net_target_revoked',
+  // Reception, fallback, monitoring and checks (stage 3).
+  'deferred',
+  'resumed',
+  'resume_failed',
+  'source_switched',
+  'quarantine',
+  'frozen',
+  'no_audio',
+  'no_video',
+  'low_bitrate',
+  'cc_errors',
+  'params_changed',
+  'still_picture',
+  'check_ok',
+  'check_failed',
 ]);
 
 /**

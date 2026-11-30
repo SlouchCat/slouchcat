@@ -1,4 +1,4 @@
-import { useMutation, useQueries } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
@@ -6,20 +6,30 @@ import { Notice, SelectField, Text } from '@/ui';
 import { AriaButton, Form, FormDialog, RadioGroup, TextField } from '@/ui/aria';
 import { formErrors } from '@/api/errors';
 import { liveProblem } from './format';
-import { bulkUpdateLiveChannels, liveChannelQuery } from './queries';
+import {
+  bulkUpdateLiveChannels,
+  liveChannelQuery,
+  liveConfigQuery,
+  liveSchedulesQuery,
+} from './queries';
+import { CHANNEL_STRATEGIES, channelStrategyText } from './receptionFormat';
 import { CATEGORIES, type ChannelSort } from './search';
 import type {
   LiveBulkFilter,
   LiveBulkRequest,
   LiveBulkResult,
   LiveCategory,
+  LiveChannelStrategy,
   LiveGroup,
+  LiveSchedule,
+  LiveStrategy,
 } from './types';
 import styles from './Live.module.css';
 
 /**
  * The actions of the BulkBar (LA-05, stage 1b), each with its own small dialog. «Kategorie …» holds
- * adding and removing in one dialog; the receiving strategy («Empfang …») follows in stage 3.
+ * adding and removing in one dialog; «Empfang …» sets the reception strategy (stage 3,
+ * `set_strategy`, with the schedule of «Nach Zeitplan»).
  */
 export const BULK_ACTIONS = [
   'enable',
@@ -29,6 +39,7 @@ export const BULK_ACTIONS = [
   'country',
   'language',
   'category',
+  'strategy',
   'numbers',
 ] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
@@ -57,6 +68,9 @@ interface Draft {
   start: string;
   step: string;
   overwrite: boolean;
+  strategy: LiveChannelStrategy;
+  /** The schedule of «Nach Zeitplan»; '' = none chosen. */
+  scheduleId: string;
 }
 
 const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
@@ -86,7 +100,11 @@ export function BulkDialog({
     start: '1',
     step: '1',
     overwrite: true,
+    strategy: 'default',
+    scheduleId: '',
   }));
+  const schedules = useQuery({ ...liveSchedulesQuery, enabled: action === 'strategy' });
+  const config = useQuery({ ...liveConfigQuery, enabled: action === 'strategy' });
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
   // «Nummern vergeben» is all or nothing: the rows whose number does not fit, nothing applied.
@@ -112,6 +130,15 @@ export function BulkDialog({
           ...base,
           action: draft.categoryMode === 'add' ? 'add_category' : 'remove_category',
           value: draft.category,
+        };
+      case 'strategy':
+        return {
+          ...base,
+          action: 'set_strategy',
+          value: draft.strategy,
+          ...(draft.strategy === 'scheduled' && draft.scheduleId !== ''
+            ? { scheduleId: Number(draft.scheduleId) }
+            : {}),
         };
       case 'numbers':
         return {
@@ -149,6 +176,9 @@ export function BulkDialog({
   });
 
   const noGroup = (action === 'add_group' || action === 'remove_group') && groups.length === 0;
+  // «Nach Zeitplan» needs a schedule (422 `scheduleId` `required` otherwise).
+  const noSchedule =
+    action === 'strategy' && draft.strategy === 'scheduled' && draft.scheduleId === '';
   const startValid = Number(draft.start) >= 1 && Number(draft.step) >= 1;
   const errors = apply.error
     ? formErrors(t, apply.error, { 'numbers.start': 'start', 'numbers.step': 'step' })
@@ -157,7 +187,7 @@ export function BulkDialog({
   const tooMany = errors?.fields.filter !== undefined;
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (noGroup || (action === 'numbers' && !startValid)) return;
+    if (noGroup || noSchedule || (action === 'numbers' && !startValid)) return;
     apply.mutate();
   };
 
@@ -174,7 +204,15 @@ export function BulkDialog({
         onSubmit={onSubmit}
         validationErrors={tooMany ? undefined : errors?.fields}
       >
-        <BulkFields action={action} draft={draft} set={set} groups={groups} sort={sort} />
+        <BulkFields
+          action={action}
+          draft={draft}
+          set={set}
+          groups={groups}
+          sort={sort}
+          schedules={schedules.data ?? []}
+          defaultStrategy={config.data?.reception.defaultStrategy}
+        />
         {noGroup && <Text tone="secondary">{t('admin.live.bulk.noGroups')}</Text>}
         <Text>
           {t('ids' in target ? 'admin.live.bulk.appliesTo' : 'admin.live.bulk.appliesToMatches', {
@@ -190,7 +228,8 @@ export function BulkDialog({
           />
         ) : (
           apply.error &&
-          Object.keys(errors?.fields ?? {}).length === 0 && (
+          // «Empfang …» has no text field: a refused schedule (422 `scheduleId`) says so here.
+          (action === 'strategy' || Object.keys(errors?.fields ?? {}).length === 0) && (
             <Notice tone="danger" title={liveProblem(t, apply.error)} />
           )
         )}
@@ -204,7 +243,7 @@ export function BulkDialog({
               type="submit"
               variant="primary"
               isPending={apply.isPending}
-              isDisabled={noGroup}
+              isDisabled={noGroup || noSchedule}
             >
               {/* The button says what it does: «Deaktivieren», not «Anwenden». */}
               {action === 'enable' || action === 'disable'
@@ -224,12 +263,16 @@ function BulkFields({
   set,
   groups,
   sort,
+  schedules,
+  defaultStrategy,
 }: {
   action: BulkAction;
   draft: Draft;
   set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
   groups: readonly LiveGroup[];
   sort: ChannelSort;
+  schedules: readonly LiveSchedule[];
+  defaultStrategy: LiveStrategy | undefined;
 }) {
   const { t } = useTranslation();
   switch (action) {
@@ -292,6 +335,46 @@ function BulkFields({
             }))}
             onChange={(value) => set('category', value)}
           />
+        </>
+      );
+    case 'strategy':
+      return (
+        <>
+          <RadioGroup
+            label={t('admin.live.bulk.strategy')}
+            orientation="vertical"
+            value={draft.strategy}
+            onChange={(value) => {
+              const strategy = CHANNEL_STRATEGIES.find((entry) => entry === value) ?? 'default';
+              set('strategy', strategy);
+              if (strategy === 'scheduled' && draft.scheduleId === '' && schedules[0])
+                set('scheduleId', String(schedules[0].id));
+            }}
+            options={CHANNEL_STRATEGIES.map((strategy) => ({
+              value: strategy,
+              label:
+                strategy === 'default'
+                  ? channelStrategyText(t, 'default', defaultStrategy)
+                  : t(`admin.live.reception.strategy.${strategy}`),
+            }))}
+          />
+          {draft.strategy === 'scheduled' &&
+            (schedules.length === 0 ? (
+              <Text tone="secondary">{t('admin.live.bulk.noSchedules')}</Text>
+            ) : (
+              <SelectField
+                label={t('admin.live.bulk.schedule')}
+                value={draft.scheduleId}
+                options={schedules.map((schedule) => ({
+                  value: String(schedule.id),
+                  label: schedule.name,
+                }))}
+                onChange={(value) => set('scheduleId', value)}
+              />
+            ))}
+          {(draft.strategy === 'permanent' || draft.strategy === 'scheduled') && (
+            <Text tone="secondary">{t('admin.live.responsibility.v4')}</Text>
+          )}
         </>
       );
     case 'numbers':

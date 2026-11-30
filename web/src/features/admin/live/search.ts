@@ -1,4 +1,9 @@
-import type { AdminLiveChannelStatus, LiveCategory, LiveEpgMappingMode } from './types';
+import type {
+  AdminLiveChannelStatus,
+  LiveCategory,
+  LiveEpgMappingMode,
+  LiveStrategyFilter,
+} from './types';
 
 /** The states of the filter «Zustand» of LA-05, in the order of the concept (15 section 3.5). */
 export const CHANNEL_STATUSES = [
@@ -27,6 +32,16 @@ export const CATEGORIES = [
 
 export const CHANNEL_SORTS = ['number', 'name', 'status'] as const;
 
+/** The filter «Empfang» of LA-05 (stage 3): Standard, an own strategy, or one of the four. */
+export const STRATEGY_FILTERS = [
+  'default',
+  'custom',
+  'permanent',
+  'automatic',
+  'on_demand',
+  'scheduled',
+] as const satisfies readonly LiveStrategyFilter[];
+
 /** The tabs of LA-05: the channels, the groups (LA-08) and the duplicates (LA-07), stage 1b. */
 export const CHANNEL_TABS = ['channels', 'groups', 'duplicates'] as const;
 export type ChannelTab = (typeof CHANNEL_TABS)[number];
@@ -48,6 +63,8 @@ export interface LiveChannelsSearch {
   country?: string;
   language?: string;
   category?: LiveCategory;
+  /** The reception (stage 3, `?strategy=custom` from LA-09). */
+  strategy?: LiveStrategyFilter;
   sort?: ChannelSort;
 }
 
@@ -83,6 +100,7 @@ export function liveChannelsSearch(search: Record<string, unknown>): LiveChannel
         ? search.language
         : undefined,
     category: oneOf(CATEGORIES, search.category),
+    strategy: oneOf(STRATEGY_FILTERS, search.strategy),
     sort: oneOf(CHANNEL_SORTS, search.sort),
   });
 }
@@ -128,4 +146,14 @@ export function liveEpgSearch(search: Record<string, unknown>): LiveEpgSearch {
     open: id(search.open),
     offer: id(search.offer),
   });
+}
+
+/** The tabs of LA-09 «Empfang» (stage 3): the strategy, the schedules and the exceptions. */
+export const RECEPTION_TABS = ['strategy', 'schedules', 'exceptions'] as const;
+export type ReceptionTab = (typeof RECEPTION_TABS)[number];
+
+/** What «Empfang» keeps in the address: the tab (`?tab=schedules`); absent = the strategy. */
+export function liveReceptionSearch(search: Record<string, unknown>): { tab?: ReceptionTab } {
+  const tab = oneOf(RECEPTION_TABS, search.tab);
+  return defined({ tab: tab === 'strategy' ? undefined : tab });
 }

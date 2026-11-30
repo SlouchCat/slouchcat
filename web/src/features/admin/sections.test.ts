@@ -38,6 +38,7 @@ describe('the areas (build plan section 1)', () => {
         'liveSources',
         'liveChannels',
         'liveEpg',
+        'liveReception',
         'liveStreams',
         'liveDiagnostics',
       ],
@@ -46,7 +47,7 @@ describe('the areas (build plan section 1)', () => {
       automation: ['jobs', 'integrations', 'notifications'],
       system: ['stats', 'backup', 'server'],
     });
-    expect(adminSections).toHaveLength(28);
+    expect(adminSections).toHaveLength(29);
     // The sections are listed area by area, so the sheet and the palette keep the plan's order.
     expect(adminSections.map((entry) => entry.key)).toEqual(
       adminAreas.flatMap((area) => sectionsOf(area).map((entry) => entry.key)),

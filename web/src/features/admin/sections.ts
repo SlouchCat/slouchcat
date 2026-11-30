@@ -46,6 +46,7 @@ export interface AdminSection {
     | 'liveSources'
     | 'liveChannels'
     | 'liveEpg'
+    | 'liveReception'
     | 'liveStreams'
     | 'liveDiagnostics'
     | 'accounts'
@@ -88,12 +89,13 @@ export const adminSections: readonly AdminSection[] = [
   { key: 'radio', href: paths.adminRadio, icon: 'radio', area: 'media' },
   // A page of its own in the area since the redesign; «Metadaten» keeps its link to it.
   { key: 'audiobookSources', href: paths.adminAudiobookSources, icon: 'book', area: 'media' },
-  // Live TV (concept 28, 15 section 1.1): the pages of stages 1a and 2; a page of a later stage
+  // Live TV (concept 28, 15 section 1.1): the pages of stages 1a to 3; a page of a later stage
   // is missing until it is built (no empty tab).
   { key: 'liveOverview', href: paths.adminLive, icon: 'grid', area: 'livetv' },
   { key: 'liveSources', href: paths.adminLiveSources, icon: 'list', area: 'livetv' },
   { key: 'liveChannels', href: paths.adminLiveChannels, icon: 'tv', area: 'livetv' },
   { key: 'liveEpg', href: paths.adminLiveEpg, icon: 'book', area: 'livetv' },
+  { key: 'liveReception', href: paths.adminLiveReception, icon: 'sliders', area: 'livetv' },
   { key: 'liveStreams', href: paths.adminLiveStreams, icon: 'play', area: 'livetv' },
   { key: 'liveDiagnostics', href: paths.adminLiveDiagnostics, icon: 'activity', area: 'livetv' },
   { key: 'accounts', href: paths.adminAccounts, icon: 'users', area: 'people' },

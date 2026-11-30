@@ -75,7 +75,17 @@ function OverviewContent() {
                   max: number.format(config.data.reception.maxIngests),
                 })
               : value(counts?.ingests),
-          note: t('admin.live.overview.strip.ingestsNote'),
+          note:
+            (data?.deferredPermanent?.count ?? 0) > 0
+              ? [
+                  t('admin.live.overview.strip.ingestsNote'),
+                  t('admin.live.overview.strip.ingestsDeferred', {
+                    count: data?.deferredPermanent?.count ?? 0,
+                    number: number.format(data?.deferredPermanent?.count ?? 0),
+                  }),
+                ].join(t('format.separator'))
+              : t('admin.live.overview.strip.ingestsNote'),
+          tone: (data?.deferredPermanent?.count ?? 0) > 0 ? ('warning' as const) : undefined,
           href: paths.adminLiveStreams,
         },
         {
@@ -245,7 +255,26 @@ function SetupBand({ setup }: { setup: LiveOverview['setup'] }) {
 
 function AttentionCard({ overview, now }: { overview: LiveOverview; now: number }) {
   const { t, i18n } = useTranslation();
-  const hints = liveHints(t, overview.attention, now, intlLocale(i18n.language));
+  const hints = [
+    ...liveHints(t, overview.attention, now, intlLocale(i18n.language)),
+    // Permanent and scheduled channels take more than half of the receivers (stage 3, 04 8.2).
+    ...(overview.deferredPermanent?.overHalf
+      ? [
+          {
+            key: 'over_half',
+            place: 'overview' as const,
+            tone: 'warning' as const,
+            title: t('admin.live.reception.overHalfTitle'),
+            body: t('admin.live.reception.overHalfBody'),
+            action: (
+              <TextLink href={`${paths.adminLiveReception}?tab=exceptions`}>
+                {t('admin.live.attention.link.reception')}
+              </TextLink>
+            ),
+          },
+        ]
+      : []),
+  ];
   return (
     <DashCard
       icon="warning"
@@ -406,6 +435,18 @@ function ResourcesCard({ overview, budgetMb }: { overview: LiveOverview; budgetM
                     }),
             ),
           ],
+          // The cost of preloading, «automatisch» and checks (stage 3, 15 section 3.1 item 7).
+          ...(overview.counts.precautionIngests === undefined
+            ? []
+            : ([
+                [
+                  t('admin.live.overview.resources.precaution'),
+                  t('admin.live.overview.resources.precautionValue', {
+                    count: overview.counts.precautionIngests,
+                    number: new Intl.NumberFormat(locale).format(overview.counts.precautionIngests),
+                  }),
+                ],
+              ] as const)),
         ]}
       />
     </DashCard>

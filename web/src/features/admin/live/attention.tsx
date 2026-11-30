@@ -13,6 +13,8 @@ function attentionHref(entry: LiveAttention): string {
     return entry.epgSourceId === undefined ? paths.adminLiveEpg : epgSourceHref(entry.epgSourceId);
   if (entry.kind === 'channels_without_epg') return epgMappingHref('missing');
   if (entry.kind === 'reminders_paused') return `${paths.adminJobs}?tab=livetv`;
+  // A deferred permanent channel (stage 3): the receivers, where it shows with its cause.
+  if (entry.kind === 'channel_deferred') return paths.adminLiveStreams;
   if (
     (entry.kind === 'channel_disturbed' || entry.kind === 'multicast_no_packets') &&
     entry.channelId !== undefined
@@ -38,6 +40,7 @@ const LINK_KEY = {
   epg_held: 'admin.live.attention.link.epgSource',
   channels_without_epg: 'admin.live.attention.link.mapping',
   reminders_paused: 'admin.live.attention.link.jobs',
+  channel_deferred: 'admin.live.attention.link.streams',
 } as const;
 
 /**

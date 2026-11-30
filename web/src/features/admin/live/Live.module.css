@@ -435,7 +435,7 @@
 /* LA-05: nine columns; below this width the table scrolls sideways instead of squeezing the
    names (about 11 rem stay for them). 60 rem still fit beside the sidebar at 1280 px. */
 .wideTable {
-  --sc-table-fixed-min-width: 60rem;
+  --sc-table-fixed-min-width: 68rem;
 }
 
 /* Row actions (LA-07, LA-08): buttons in their column from 768 px, below a menu at the row's

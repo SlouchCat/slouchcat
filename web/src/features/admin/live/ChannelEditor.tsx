@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { imageUrl } from '@/api/client';
+import { imageUrl, isApiError } from '@/api/client';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import {
@@ -48,16 +48,25 @@ import {
   LIVE_LOGO_MAX_BYTES,
   liveAdminKeys,
   liveChannelQuery,
+  liveConfigQuery,
   liveGroupsQuery,
+  liveSchedulesQuery,
   setLiveChannelStreams,
   splitLiveChannelStream,
   testLiveChannelStream,
   updateLiveChannel,
   uploadLiveChannelLogo,
 } from './queries';
+import { CHANNEL_STRATEGIES, channelStrategyText } from './receptionFormat';
 import { CATEGORIES } from './search';
 import { StreamFacts } from './TestResult';
-import type { AdminLiveChannel, AdminLiveStream, LiveCategory, LiveChannelUpdate } from './types';
+import type {
+  AdminLiveChannel,
+  AdminLiveStream,
+  LiveCategory,
+  LiveChannelStrategy,
+  LiveChannelUpdate,
+} from './types';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
 
@@ -126,6 +135,10 @@ interface Draft {
   noVideo: boolean;
   /** The stream ids in their ranking, rank 1 first. */
   order: number[];
+  /** The reception (stage 3): «Standard» or an own strategy; a schedule with «Nach Zeitplan». */
+  strategy: LiveChannelStrategy;
+  /** 0 = no schedule chosen yet. */
+  scheduleId: number;
 }
 
 const draftOf = (channel: AdminLiveChannel): Draft => ({
@@ -140,6 +153,8 @@ const draftOf = (channel: AdminLiveChannel): Draft => ({
   noAudio: channel.noAudio ?? false,
   noVideo: channel.noVideo ?? false,
   order: [...channel.streams].sort((a, b) => a.rank - b.rank).map((stream) => stream.id),
+  strategy: channel.strategy ?? 'default',
+  scheduleId: channel.scheduleId ?? 0,
 });
 
 /** What differs from the channel: a set field locks itself against the import (contract). */
@@ -165,6 +180,14 @@ function patchOf(channel: AdminLiveChannel, draft: Draft): LiveChannelUpdate {
   if (!sameSet(draft.groupIds, channel.groupIds ?? [])) patch.groupIds = draft.groupIds;
   if (draft.noAudio !== (channel.noAudio ?? false)) patch.noAudio = draft.noAudio;
   if (draft.noVideo !== (channel.noVideo ?? false)) patch.noVideo = draft.noVideo;
+  const strategy = channel.strategy ?? 'default';
+  if (
+    draft.strategy !== strategy ||
+    (draft.strategy === 'scheduled' && draft.scheduleId !== (channel.scheduleId ?? 0))
+  ) {
+    patch.strategy = draft.strategy;
+    if (draft.strategy === 'scheduled' && draft.scheduleId > 0) patch.scheduleId = draft.scheduleId;
+  }
   return patch;
 }
 
@@ -202,6 +225,11 @@ function EditorForm({
   const upload = draft.logoMode === 'upload' ? draft.logoFile : undefined;
   const dirty = Object.keys(patch).length > 0 || orderChanged || upload !== undefined;
   const groups = useQuery(liveGroupsQuery);
+  const config = useQuery(liveConfigQuery);
+  const schedules = useQuery(liveSchedulesQuery);
+  // «Empfang» stays folded; it opens itself when it holds what keeps «Speichern» from saving.
+  const [receptionOpen, setReceptionOpen] = useState(false);
+  const needsSchedule = draft.strategy === 'scheduled' && draft.scheduleId === 0;
   const file = useRef<HTMLInputElement>(null);
   const [tooLarge, setTooLarge] = useState(false);
 
@@ -338,6 +366,10 @@ function EditorForm({
         className={styles.stack}
         onSubmit={(event) => {
           event.preventDefault();
+          if (needsSchedule) {
+            setReceptionOpen(true);
+            return;
+          }
           if (dirty) save.mutate();
         }}
       >
@@ -577,6 +609,82 @@ function EditorForm({
 
         <BandPanel
           collapsible
+          icon="activity"
+          title={t('admin.live.editor.panels.reception')}
+          meta={channelStrategyText(
+            t,
+            channel.strategy,
+            config.data?.reception.defaultStrategy,
+            schedules.data?.find((schedule) => schedule.id === channel.scheduleId)?.name,
+          )}
+          isExpanded={receptionOpen || needsSchedule || scheduleRefused(save.error)}
+          onExpandedChange={setReceptionOpen}
+        >
+          <div className={styles.stack}>
+            <RadioGroup
+              label={t('admin.live.editor.reception')}
+              orientation="vertical"
+              value={draft.strategy}
+              onChange={(value) => {
+                const strategy = CHANNEL_STRATEGIES.find((entry) => entry === value) ?? 'default';
+                setDraft((previous) => ({
+                  ...previous,
+                  strategy,
+                  scheduleId:
+                    strategy === 'scheduled' && previous.scheduleId === 0
+                      ? (schedules.data?.[0]?.id ?? 0)
+                      : previous.scheduleId,
+                }));
+              }}
+              options={CHANNEL_STRATEGIES.map((strategy) => ({
+                value: strategy,
+                label:
+                  strategy === 'default'
+                    ? channelStrategyText(t, 'default', config.data?.reception.defaultStrategy)
+                    : t(`admin.live.reception.strategy.${strategy}`),
+              }))}
+            />
+            {draft.strategy === 'scheduled' &&
+              ((schedules.data ?? []).length === 0 ? (
+                <Text>
+                  {t('admin.live.bulk.noSchedules')}{' '}
+                  <TextLink href={`${paths.adminLiveReception}?tab=schedules`}>
+                    {t('admin.live.editor.toReception')}
+                  </TextLink>
+                </Text>
+              ) : (
+                <SelectField
+                  label={t('admin.live.editor.schedule')}
+                  value={String(draft.scheduleId)}
+                  options={[
+                    ...(draft.scheduleId === 0
+                      ? [{ value: '0', label: t('admin.live.reception.settings.scheduleRequired') }]
+                      : []),
+                    ...(schedules.data ?? []).map((schedule) => ({
+                      value: String(schedule.id),
+                      label: schedule.name,
+                    })),
+                  ]}
+                  onChange={(value) => set('scheduleId', Number(value))}
+                />
+              ))}
+            {needsSchedule && (
+              <Notice tone="danger" title={t('admin.live.reception.settings.scheduleRequired')} />
+            )}
+            {(draft.strategy === 'permanent' || draft.strategy === 'scheduled') && (
+              <Notice tone="info" live={false} title={t('admin.live.responsibility.v4')} />
+            )}
+            <Text tone="secondary" variant="caption">
+              {t('admin.live.editor.receptionHelp')}
+            </Text>
+            <Text tone="secondary" variant="caption">
+              {t('admin.live.editor.receptionYield')}
+            </Text>
+          </div>
+        </BandPanel>
+
+        <BandPanel
+          collapsible
           icon="sliders"
           title={t('admin.live.editor.panels.technical')}
           meta={
@@ -738,6 +846,10 @@ function EditorForm({
     </div>
   );
 }
+
+/** A 422 of the schedule (`scheduleId` `required` or `not_found`): the fold «Empfang» opens. */
+const scheduleRefused = (error: unknown) =>
+  isApiError(error) && (error.problem?.errors ?? []).some((entry) => entry.field === 'scheduleId');
 
 /**
  * One stream in the ranking: its source, scheme, host and port (never the path, T-28), state,

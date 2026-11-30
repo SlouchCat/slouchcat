@@ -18,7 +18,7 @@ import {
   type DataColumn,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
-import { STATUS_DOT, clockText, codeText, eventText, liveProblem } from './format';
+import { STATUS_DOT, channelLabel, clockText, codeText, eventText, liveProblem } from './format';
 import {
   LIVE_POLL_MS,
   liveChannelQuery,
@@ -27,9 +27,11 @@ import {
   liveEventsQuery,
   testLiveChannelStream,
 } from './queries';
+import { deferralText } from './receptionFormat';
 import { StreamFacts } from './TestResult';
 import type {
   AdminLiveChannel,
+  LiveDeferredChannel,
   LiveDisturbance,
   LiveEvent,
   LiveSourceDiagnosis,
@@ -43,8 +45,13 @@ const route = getRouteApi('/_authed/_active/_chrome/admin/live/diagnostics');
 /** The log shows this many entries, then «Mehr laden» as many again. */
 const EVENTS_PAGE = 50;
 
-/** Most severe first (15 section 3.13, «Jetzt»). */
-const SEVERITY = { unreachable: 0, no_audio: 1, reconnecting: 2 } as const;
+/** Most severe first (15 section 3.13, «Jetzt»); a stall since stage 3. */
+const SEVERITY = {
+  unreachable: 0,
+  frozen: 1,
+  no_audio: 2,
+  reconnecting: 3,
+} as const satisfies Record<LiveDisturbance['kind'], number>;
 
 /** The kinds of the log's filter (`LiveEvent.kind`, the known ones). */
 const EVENT_KINDS = [
@@ -60,9 +67,28 @@ const EVENT_KINDS = [
   'import_failed',
   'net_target_confirmed',
   'net_target_revoked',
+  // Reception, fallback sources, monitoring and checks (stage 3).
+  'deferred',
+  'resumed',
+  'resume_failed',
+  'source_switched',
+  'quarantine',
+  'frozen',
+  'no_audio',
+  'no_video',
+  'low_bitrate',
+  'cc_errors',
+  'params_changed',
+  'still_picture',
+  'check_ok',
+  'check_failed',
 ] as const;
 
-/** LA-13, monitoring and diagnosis, basic part (concept 28, 15 section 3.13, stage 1a). */
+/**
+ * LA-13, monitoring and diagnosis (concept 28, 15 section 3.13, stage 1a); since stage 3 the stall,
+ * the deferred permanent channels with their cause, the switches to a fallback source and the
+ * hint of a source that seems to allow only one connection.
+ */
 export function LiveDiagnosticsPage() {
   const { t } = useTranslation();
   return (
@@ -95,7 +121,9 @@ function DiagnosticsContent() {
       header: t('admin.live.diagnostics.columns.state'),
       cell: (entry) => (
         <span className={styles.state}>
-          <StatusDot state={entry.kind === 'unreachable' ? 'danger' : 'warning'} />
+          <StatusDot
+            state={entry.kind === 'unreachable' || entry.kind === 'frozen' ? 'danger' : 'warning'}
+          />
           {t(`admin.live.diagnostics.kind.${entry.kind}`)}
         </span>
       ),
@@ -158,12 +186,32 @@ function DiagnosticsContent() {
                   })
                 : '–',
               note: now7
-                ? t('admin.live.diagnostics.reconnectsValue', {
-                    count: now7.reconnects,
-                    number: number.format(now7.reconnects),
-                  })
+                ? [
+                    t('admin.live.diagnostics.reconnectsValue', {
+                      count: now7.reconnects,
+                      number: number.format(now7.reconnects),
+                    }),
+                    ...(now7.switches === undefined
+                      ? []
+                      : [
+                          t('admin.live.diagnostics.switchesValue', {
+                            count: now7.switches,
+                            number: number.format(now7.switches),
+                          }),
+                        ]),
+                  ].join(t('format.separator'))
                 : undefined,
             },
+            ...(data?.deferred === undefined
+              ? []
+              : [
+                  {
+                    key: 'deferred',
+                    label: t('admin.live.diagnostics.deferred'),
+                    value: number.format(data.deferred.length),
+                    tone: data.deferred.length > 0 ? ('warning' as const) : undefined,
+                  },
+                ]),
             {
               key: 'alert',
               label: t('admin.live.diagnostics.alert'),
@@ -211,6 +259,9 @@ function DiagnosticsContent() {
                 rowKey={(entry) => String(entry.channelId)}
               />
             )}
+            {(data.deferred?.length ?? 0) > 0 && (
+              <DeferredNow channels={data.deferred ?? []} now={now} />
+            )}
             <SourcesNow sources={data.sources} now={now} />
           </section>
         )}
@@ -219,10 +270,20 @@ function DiagnosticsContent() {
             collapsible
             icon="chart"
             title={t('admin.live.diagnostics.days7')}
-            meta={t('admin.live.diagnostics.days7Summary', {
-              outages: number.format(data.days7.outages),
-              reconnects: number.format(data.days7.reconnects),
-            })}
+            meta={[
+              t('admin.live.diagnostics.days7Summary', {
+                outages: number.format(data.days7.outages),
+                reconnects: number.format(data.days7.reconnects),
+              }),
+              ...(data.days7.switches === undefined
+                ? []
+                : [
+                    t('admin.live.diagnostics.switchesValue', {
+                      count: data.days7.switches,
+                      number: number.format(data.days7.switches),
+                    }),
+                  ]),
+            ].join(t('format.separator'))}
           >
             <div className={styles.stack}>
               <div className={styles.heat}>
@@ -334,7 +395,8 @@ function SourcesNow({ sources, now }: { sources: readonly LiveSourceDiagnosis[];
     (source) =>
       source.accessState === 'check' ||
       source.runtime?.precautionResting !== undefined ||
-      source.runtime?.singleStream !== undefined,
+      source.runtime?.singleStream !== undefined ||
+      source.hint !== undefined,
   );
   if (shown.length === 0) return null;
   return (
@@ -345,6 +407,14 @@ function SourcesNow({ sources, now }: { sources: readonly LiveSourceDiagnosis[];
           <li key={source.sourceId} className={styles.row}>
             <span className={styles.rowTitle}>{source.name}</span>
             <span className={styles.detail}>{sourceLine(t, source, now, locale)}</span>
+            {source.hint === 'single_connection' && (
+              <span className={styles.detail}>
+                {t('admin.live.precaution.hint', { name: source.name })}{' '}
+                <TextLink href={`${paths.adminLiveSource(source.sourceId)}#vorladen`}>
+                  {t('admin.live.sources.edit')}
+                </TextLink>
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -382,6 +452,41 @@ function sourceLine(
     );
   if (source.runtime?.singleStream) parts.push(t('admin.live.sources.singleStream'));
   return parts.join(t('format.separator'));
+}
+
+/**
+ * The permanent and scheduled channels «zurückgestellt» right now (stage 3, E-28-30 (a)): the
+ * cause, since when, the attempts and the next one, and the way to the channel.
+ */
+function DeferredNow({ channels, now }: { channels: readonly LiveDeferredChannel[]; now: number }) {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  return (
+    <>
+      <h3 className={styles.sectionTitle}>{t('admin.live.diagnostics.deferred')}</h3>
+      <ul className={styles.rows}>
+        {channels.map((channel) => (
+          <li key={channel.channelId} className={styles.row}>
+            <span className={styles.rowHead}>
+              <StatusDot state="warning" />
+              <span className={styles.rowTitle}>
+                {channelLabel({ channelId: channel.channelId, channelName: channel.name })}
+              </span>
+            </span>
+            <span className={styles.detail}>{deferralText(t, channel, now, locale)}</span>
+            <span className={styles.actions}>
+              <TextLink href={`${paths.adminLiveChannels}?edit=${channel.channelId}`}>
+                {t('admin.live.diagnostics.edit')}
+              </TextLink>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Text tone="secondary" variant="caption">
+        {t('admin.live.deferral.comesBack')}
+      </Text>
+    </>
+  );
 }
 
 /** The log, newest first, filtered by kind and by the channel of `?channel=`. */

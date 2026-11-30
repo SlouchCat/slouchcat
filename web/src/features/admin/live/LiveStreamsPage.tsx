@@ -19,6 +19,7 @@ import {
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
 import {
+  INGEST_DOT,
   audioText,
   channelLabel,
   codeText,
@@ -36,8 +37,11 @@ import {
   liveIngestsQuery,
   reconnectLiveIngest,
   stopLiveIngest,
+  switchLiveIngestSource,
 } from './queries';
+import { deferralText } from './receptionFormat';
 import type { LiveIngest, LiveIngestState, LiveUdpCounters } from './types';
+import { useNow } from './useNow';
 import styles from './Live.module.css';
 
 /** The states of the filter in the order of the concept (15 section 3.12). */
@@ -46,19 +50,16 @@ const STATES = [
   'connecting',
   'reconnecting',
   'grace',
+  'deferred',
   'disturbed',
 ] as const satisfies readonly LiveIngestState[];
 type Filter = 'all' | LiveIngestState;
 
-const DOT = {
-  running: 'success',
-  connecting: 'active',
-  reconnecting: 'warning',
-  grace: 'pending',
-  disturbed: 'danger',
-} as const satisfies Record<LiveIngestState, string>;
-
-/** LA-12, the receivers Slouchcat runs now (concept 28, 15 section 3.12, stage 1a). */
+/**
+ * LA-12, the receivers Slouchcat runs now (concept 28, 15 section 3.12, stage 1a); since stage 3
+ * the permanent and scheduled channels «zurückgestellt» with their cause, the hold reasons of the
+ * strategies and «Zur nächsten Quelle wechseln».
+ */
 export function LiveStreamsPage() {
   const { t } = useTranslation();
   return (
@@ -74,6 +75,7 @@ function StreamsContent() {
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const queryClient = useQueryClient();
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const clock = useNow();
   const [message, setMessage] = useStatusMessage();
   const [stopping, setStopping] = useState<LiveIngest | null>(null);
   const ingests = useQuery({
@@ -91,6 +93,13 @@ function StreamsContent() {
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.ingests });
     },
   });
+  const nextSource = useMutation({
+    mutationFn: (ingest: LiveIngest) => switchLiveIngestSource(ingest.channelId),
+    onSuccess: async (_data, ingest) => {
+      setMessage(t('admin.live.streams.switching', { name: channelLabel(ingest) }));
+      await queryClient.invalidateQueries({ queryKey: liveAdminKeys.ingests });
+    },
+  });
   const stop = useMutation({
     mutationFn: (ingest: LiveIngest) => stopLiveIngest(ingest.channelId),
     onSuccess: async (_data, ingest) => {
@@ -102,6 +111,7 @@ function StreamsContent() {
   });
 
   const list = ingests.data ?? [];
+  const now = ingests.dataUpdatedAt || clock;
   const shown = filter === 'all' ? list : list.filter((ingest) => ingest.state === filter);
   const viewers = list.reduce((sum, ingest) => sum + ingest.viewers, 0);
   const transcoded = list.reduce((sum, ingest) => sum + (ingest.transcodes?.transcoded ?? 0), 0);
@@ -135,11 +145,14 @@ function StreamsContent() {
       cell: (ingest) => (
         <span className={styles.nameText}>
           <span className={styles.state}>
-            <StatusDot state={DOT[ingest.state]} />
+            <StatusDot state={INGEST_DOT[ingest.state]} />
             {t(`admin.live.streams.state.${ingest.state}`)}
           </span>
+          {ingest.deferred && (
+            <span className={styles.detail}>{deferralText(t, ingest.deferred, now, locale)}</span>
+          )}
           {(ingest.attempt || ingest.error) && (
-            <span className={styles.sub}>
+            <span className={styles.detail}>
               {[
                 ingest.attempt
                   ? t('admin.live.streams.attempt', { n: ingest.attempt.n, of: ingest.attempt.of })
@@ -158,7 +171,11 @@ function StreamsContent() {
       header: t('admin.live.streams.columns.reason'),
       cell: (ingest) =>
         ingest.reasons
-          .map((reason) => t(`admin.live.streams.reason.${reason}`))
+          .map((reason) =>
+            reason === 'scheduled' && ingest.scheduleName
+              ? t('admin.live.streams.reason.scheduledNamed', { name: ingest.scheduleName })
+              : t(`admin.live.streams.reason.${reason}`),
+          )
           .join(t('format.listSeparator')) || '–',
     },
     {
@@ -185,15 +202,32 @@ function StreamsContent() {
       align: 'end',
       cell: (ingest) => (
         <span className={styles.actions}>
-          <AriaButton
-            variant="ghost"
-            size="sm"
-            icon="refresh"
-            aria-label={t('admin.live.streams.reconnectLabel', { name: channelLabel(ingest) })}
-            onPress={() => reconnect.mutate(ingest)}
-          >
-            {t('admin.live.streams.reconnect')}
-          </AriaButton>
+          {/* A deferred channel has no connection to renew or to move (it comes back by itself). */}
+          {ingest.state !== 'deferred' && (
+            <AriaButton
+              variant="ghost"
+              size="sm"
+              icon="refresh"
+              aria-label={t('admin.live.streams.reconnectLabel', { name: channelLabel(ingest) })}
+              onPress={() => reconnect.mutate(ingest)}
+            >
+              {t('admin.live.streams.reconnect')}
+            </AriaButton>
+          )}
+          {ingest.state !== 'deferred' && (
+            <AriaButton
+              variant="ghost"
+              size="sm"
+              icon="next"
+              isPending={
+                nextSource.isPending && nextSource.variables?.channelId === ingest.channelId
+              }
+              aria-label={t('admin.live.streams.nextSourceLabel', { name: channelLabel(ingest) })}
+              onPress={() => nextSource.mutate(ingest)}
+            >
+              {t('admin.live.streams.nextSource')}
+            </AriaButton>
+          )}
           <AriaButton
             variant="dangerQuiet"
             size="sm"
@@ -207,7 +241,7 @@ function StreamsContent() {
     },
   ];
 
-  const failure = reconnect.error ?? stop.error;
+  const failure = reconnect.error ?? nextSource.error ?? stop.error;
   return (
     <AdminPage
       title={t('admin.live.streams.title')}

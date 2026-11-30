@@ -22,6 +22,8 @@ import type {
   LiveImportItemKind,
   LiveMergeRequest,
   LiveNetTargetResolveRequest,
+  LiveScheduleWrite,
+  LiveStrategyFilter,
   LiveSourceTestRequest,
   LiveSourceWrite,
 } from './types';
@@ -44,6 +46,7 @@ export const liveAdminKeys = {
   duplicates: ['admin', 'live', 'duplicates'] as const,
   epgSources: ['admin', 'live', 'epg', 'sources'] as const,
   epgMappings: ['admin', 'live', 'epg', 'mappings'] as const,
+  schedules: ['admin', 'live', 'schedules'] as const,
 };
 
 export const liveOverviewQuery = queryOptions({
@@ -196,6 +199,8 @@ export interface LiveChannelFilter {
   country?: string[];
   language?: string[];
   category?: LiveCategory[];
+  /** The reception (stage 3): `default`, `custom` (LA-09 «Ausnahmen») or one strategy. */
+  strategy?: LiveStrategyFilter[];
   sort?: 'number' | 'name' | 'status';
 }
 
@@ -252,6 +257,15 @@ export const testLiveChannelStream = (streamId: number) =>
 export const reconnectLiveIngest = (channelId: number) =>
   request(
     api.POST('/admin/live/ingests/{channelId}/reconnect', { params: { path: { channelId } } }),
+  );
+
+/**
+ * «Zur nächsten Quelle wechseln» (LA-12, stage 3): the receiver takes the next stream in rank; the
+ * viewers stay. 409 `live_conflict` `no_other_source` when there is none; nothing changes then.
+ */
+export const switchLiveIngestSource = (channelId: number) =>
+  request(
+    api.POST('/admin/live/ingests/{channelId}/next-source', { params: { path: { channelId } } }),
   );
 
 export const stopLiveIngest = (channelId: number) =>
@@ -493,4 +507,40 @@ export const liveEpgChannelsQuery = (q: string) =>
     queryFn: ({ signal }) =>
       request(api.GET('/admin/live/epg/channels', { params: { query: { q } }, signal })),
     enabled: q.length >= 2,
+  });
+
+// Reception (stage 3, contract 1.50.0): the named schedules of LA-09.
+
+/** The schedules by name, with their windows and the number of channels on them. */
+export const liveSchedulesQuery = queryOptions({
+  queryKey: liveAdminKeys.schedules,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/schedules', { signal })),
+});
+
+export const createLiveSchedule = (body: LiveScheduleWrite) =>
+  request(api.POST('/admin/live/schedules', { body }));
+
+/** Only sent fields change; `windows` replaces every window. */
+export const updateLiveSchedule = (scheduleId: number, body: LiveScheduleWrite) =>
+  request(
+    api.PATCH('/admin/live/schedules/{scheduleId}', { params: { path: { scheduleId } }, body }),
+  );
+
+/** Its channels fall back to «Standard» in the same step; 409 `default_schedule` for the default. */
+export const deleteLiveSchedule = (scheduleId: number) =>
+  request(api.DELETE('/admin/live/schedules/{scheduleId}', { params: { path: { scheduleId } } }));
+
+/** How many channels have this strategy filter (one row read, the total counts). */
+export const liveStrategyCountQuery = (strategy: LiveStrategyFilter) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.channels, 'strategyCount', strategy] as const,
+    queryFn: async ({ signal }) =>
+      (
+        await request(
+          api.GET('/admin/live/channels', {
+            params: { query: { strategy: [strategy], limit: 1 } },
+            signal,
+          }),
+        )
+      ).total,
   });

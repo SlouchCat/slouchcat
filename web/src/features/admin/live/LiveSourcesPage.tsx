@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
@@ -20,7 +20,7 @@ import { AdminOnly } from './AdminOnly';
 import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import { protocolText, targetsHref } from './netTargets';
+import { PRELOAD_ID, protocolText, targetsHref } from './netTargets';
 import {
   liveAdminKeys,
   liveSourceImportsQuery,
@@ -28,6 +28,7 @@ import {
   refreshLiveSource,
   testLiveSource,
 } from './queries';
+import { precautionText } from './receptionFormat';
 import { RemoveSourceDialog } from './RemoveSourceDialog';
 import { Responsibility } from './Responsibility';
 import { SourceTestResult } from './TestResult';
@@ -39,6 +40,31 @@ const route = getRouteApi('/_authed/_active/_chrome/admin/live/sources');
 
 /** While an import of a source runs, the list asks again this often for its progress. */
 const IMPORT_POLL_MS = 2000;
+/** How long the list waits at most for a refresh asked for here to begin (the job may queue). */
+const AWAIT_RUN_MS = 10 * 60_000;
+
+/** A refresh asked for here, by source: the end of its last import then, and until when to wait. */
+type Awaited = ReadonlyMap<number, { lastImportAt: number; until: number }>;
+
+/**
+ * The list asks again while an import runs, and after «Jetzt aktualisieren» until the source shows
+ * a newer end of an import: the refresh is a job that a worker starts a moment later, so the state
+ * right after the request is still the old one (stage 2 open point, Z-11; as LA-10 since
+ * 8ee20076). At most AWAIT_RUN_MS per request.
+ */
+export function sourcesPolling(
+  sources: readonly LiveSource[] | undefined,
+  awaiting: Awaited,
+  now: number,
+): boolean {
+  return (sources ?? []).some((source) => {
+    if (source.importState === 'running') return true;
+    const asked = awaiting.get(source.id);
+    return (
+      asked !== undefined && (source.lastImportAt ?? 0) === asked.lastImportAt && now < asked.until
+    );
+  });
+}
 
 /** LA-02, the sources (concept 28, 15 section 3.2, stage 1a). */
 export function LiveSourcesPage() {
@@ -59,10 +85,11 @@ function SourcesContent() {
   const search = route.useSearch();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [message, setMessage] = useStatusMessage();
+  const [awaiting, setAwaiting] = useState<Awaited>(() => new Map());
   const sources = useQuery({
     ...liveSourcesQuery,
     refetchInterval: (query) =>
-      query.state.data?.some((source) => source.importState === 'running') ? IMPORT_POLL_MS : false,
+      sourcesPolling(query.state.data, awaiting, Date.now()) ? IMPORT_POLL_MS : false,
   });
   // A source that was just added or that a link names stands open (eben Angelegtes ist offen).
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -77,6 +104,12 @@ function SourcesContent() {
   const refresh = useMutation({
     mutationFn: (source: LiveSource) => refreshLiveSource(source.id),
     onSuccess: async (_job, source) => {
+      setAwaiting((was) =>
+        new Map(was).set(source.id, {
+          lastImportAt: source.lastImportAt ?? 0,
+          until: Date.now() + AWAIT_RUN_MS,
+        }),
+      );
       setMessage(t('admin.live.sources.refreshing', { name: source.name }));
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.sources });
     },
@@ -123,6 +156,12 @@ function SourcesContent() {
       cell: (source) => <NextRefresh source={source} />,
     },
     {
+      key: 'preload',
+      header: t('admin.live.sources.columns.preload'),
+      // The switch «Vorladen für Sender dieser Quelle» (stage 3): changed in LA-03 or LA-09.
+      cell: (source) => <PreloadState source={source} />,
+    },
+    {
       key: 'actions',
       header: t('admin.live.sources.columns.actions'),
       hideHeader: true,
@@ -164,6 +203,10 @@ function SourcesContent() {
   const list = sources.data ?? [];
   const failed = list.filter((source) => source.importState === 'failed');
   const held = list.filter((source) => source.importState === 'held');
+  // Stage 3: a source with its switch on that refused a further connection (15 V-7).
+  const single = list.filter(
+    (source) => source.preloadEnabled === true && source.hint === 'single_connection',
+  );
 
   return (
     <AdminPage
@@ -211,6 +254,19 @@ function SourcesContent() {
           >
             {t('admin.live.sources.heldBody')}
           </Notice>
+        ))}
+        {single.map((source) => (
+          <Notice
+            key={`single-${source.id}`}
+            tone="warning"
+            live={false}
+            title={t('admin.live.precaution.hint', { name: source.name })}
+            actions={
+              <TextLink href={`${paths.adminLiveSource(source.id)}#${PRELOAD_ID}`}>
+                {t('admin.live.sources.edit')}
+              </TextLink>
+            }
+          />
         ))}
         {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
         {tested && (
@@ -367,6 +423,18 @@ function SourceDetails({ source }: { source: LiveSource }) {
   const locale = intlLocale(i18n.language);
   const number = new Intl.NumberFormat(locale);
   const runs = useQuery(liveSourceImportsQuery(source.id));
+  // A new end of an import (the list asks again after «Jetzt aktualisieren») brings its runs anew.
+  const queryClient = useQueryClient();
+  const attempt = `${source.importState}:${source.lastImportAt ?? 0}`;
+  const shownAttempt = useRef(attempt);
+  useEffect(() => {
+    if (shownAttempt.current === attempt) return;
+    shownAttempt.current = attempt;
+    void queryClient.invalidateQueries({
+      queryKey: liveSourceImportsQuery(source.id).queryKey,
+      exact: true,
+    });
+  }, [attempt, queryClient, source.id]);
   const onOff = (value: boolean) => t(value ? 'admin.live.on' : 'admin.live.off');
   return (
     <div className={styles.stack}>
@@ -396,6 +464,7 @@ function SourceDetails({ source }: { source: LiveSource }) {
           ...(source.listenInterface
             ? ([[t('admin.live.sources.details.interface'), source.listenInterface]] as const)
             : []),
+          [t('admin.live.sources.details.preload'), precautionText(t, source, now, locale)],
         ]}
       />
       {source.hostMismatch && (
@@ -503,6 +572,39 @@ function NextRefresh({ source }: { source: LiveSource }) {
           : clockText(refresh.next, now, locale)}
       </span>
       <span className={styles.sub}>{refreshText(t, refresh, locale)}</span>
+    </span>
+  );
+}
+
+/**
+ * «Vorladen» (LA-02, stage 3): «an» or «aus», the badge «vorsorglicher Empfang ruht bis 20:28»
+ * while it rests, and «Nur eine Verbindung?» when the source refused a further connection or cut
+ * the older one with the switch on (`hint: single_connection`; the notice above the table leads to
+ * the switch).
+ */
+function PreloadState({ source }: { source: LiveSource }) {
+  const { t, i18n } = useTranslation();
+  const now = useNow();
+  const locale = intlLocale(i18n.language);
+  const on = source.preloadEnabled === true;
+  const resting = on ? source.runtime?.precautionResting : undefined;
+  return (
+    <span className={styles.nameText}>
+      <span>{t(on ? 'admin.live.on' : 'admin.live.off')}</span>
+      {resting && (
+        <span className={styles.badges}>
+          <Chip tone="warning">
+            {t('admin.live.precaution.restingBadge', {
+              time: resting.until === undefined ? '–' : clockText(resting.until, now, locale),
+            })}
+          </Chip>
+        </span>
+      )}
+      {on && source.hint === 'single_connection' && (
+        <span className={styles.badges}>
+          <Chip tone="warning">{t('admin.live.precaution.hintChip')}</Chip>
+        </span>
+      )}
     </span>
   );
 }
