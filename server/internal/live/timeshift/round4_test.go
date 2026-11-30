@@ -162,19 +162,18 @@ func TestTimeshiftTrimEmptyPiece(t *testing.T) {
 	r.advance(60*time.Second, b)
 	r.quiet(b)
 	b.mu.Lock()
-	empty := &piece{n: b.pieces[0].n - 1, closed: true}
-	if empty.n < 1 {
-		empty.n = 1000 // a number that no segment has
-	}
+	first := b.pieces[0]
+	b.dropLocked() // its segments go: as if a gap right after its keyframe had left it empty
+	empty := &piece{n: first.n, size: first.size, closed: true}
 	b.pieces = append([]*piece{empty}, b.pieces...)
 	b.mu.Unlock()
 	b.trim(20 * time.Second)
 	b.mu.Lock()
 	span := b.liveEndLocked().Sub(b.segs[0].At)
-	first := b.pieces[0]
+	head := b.pieces[0]
 	b.mu.Unlock()
-	if first == empty || span > 40*time.Second {
-		t.Fatalf("the window holds %s, first piece %d", span, first.n)
+	if head == empty || span > 40*time.Second {
+		t.Fatalf("the window holds %s, first piece %d", span, head.n)
 	}
 }
 
@@ -342,5 +341,82 @@ func TestTimeshiftShedThenRoomAtOnce(t *testing.T) {
 		if _, err := b.Read(s); err != nil {
 			t.Fatalf("segment %d (piece %d) after the shed: %v", s.Seq, s.Piece, err)
 		}
+	}
+}
+
+// TestTimeshiftShedFeedSilent: nothing comes from the source between the shed and the room: the
+// feed still hears of the shed with its next push, so no segment points into the piece that was
+// skipped, every segment reads, and the window rolls (review H-D, 10 3.3). This was the cause of a
+// red run of TestTimeshiftShedThenRoomAtOnce: there the feed may read the few frames after the shed
+// only once the writer went on.
+func TestTimeshiftShedFeedSilent(t *testing.T) {
+	// Long pieces: a feed that did not hear of the shed would go on in the skipped piece until
+	// its end, and the live edge would stand that long.
+	r := newRig(t, func(o *Options) { o.PieceDuration = 30 * time.Second })
+	r.g.SetFrameBytes(60_000, 20_000)
+	g := r.gate()
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(20*time.Second, b)
+	base := 1<<30 + r.pool.Stats().Bytes + int64(15*perSecond(b))
+	r.space.set(func(s *fakeSpace) { s.base, s.reserve = base, 1<<30 })
+	r.write(45*time.Second + 500*time.Millisecond)
+	waitFor(t, "the writer to wait", b.stalled)
+	waitFor(t, "the backlog", func() bool { return b.q.size() > 2<<20 })
+	waitFor(t, "the feed to read all there is", func() bool { return feedIdle(b) })
+	last := b.Segments()[len(b.Segments())-1].Seq
+	waitFor(t, "the limit", func() bool { return g.fire(edgeLimit) == 1 })
+	r.space.set(func(s *fakeSpace) { s.base, s.reserve = 0, 0 })
+	waitFor(t, "the writer to go on", func() bool {
+		g.fire(r.pool.o.Tick)
+		return !b.stalled()
+	})
+	// The next keyframe starts a new piece: the live edge goes on at once, not only at the end
+	// of the piece that was skipped.
+	r.advance(80*time.Second, b)
+	for _, s := range b.Segments() {
+		if s.Seq <= last {
+			continue
+		}
+		if _, err := b.Read(s); err != nil {
+			t.Fatalf("segment %d (piece %d) after the shed: %v", s.Seq, s.Piece, err)
+		}
+	}
+	b.trim(20 * time.Second)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	have := map[int]bool{}
+	for _, p := range b.pieces {
+		have[p.n] = true
+	}
+	for _, s := range b.segs {
+		if !have[s.Piece] {
+			t.Fatalf("segment %d of piece %d, which is not in the buffer", s.Seq, s.Piece)
+		}
+	}
+	if span := b.liveEndLocked().Sub(b.segs[0].At); span > 40*time.Second {
+		t.Fatalf("the window holds %s after trim(20 s)", span)
+	}
+}
+
+// feedIdle reports whether the feed of b has read everything the hub holds: its backlog stays the
+// same for a while (the writer waits, so only the feed could change it).
+func feedIdle(b *Buffer) bool {
+	n := b.q.size()
+	time.Sleep(50 * time.Millisecond)
+	return n > 0 && b.q.size() == n
+}
+
+// TestTimeshiftLateShedTimer: the timer of an earlier wait that fires late sheds nothing of a later
+// wait (review N-n).
+func TestTimeshiftLateShedTimer(t *testing.T) {
+	q := &queue{wake: make(chan struct{}, 1), give: func(int64) {}}
+	first := q.wait()
+	q.resume()
+	q.wait()
+	q.push(item{kind: itemData, data: []byte("x")})
+	q.shedAll(first)
+	if ok, _ := q.push(item{kind: itemData, data: []byte("y")}); q.size() != 2 || !ok {
+		t.Fatal("a late timer shed the backlog of the next wait")
 	}
 }

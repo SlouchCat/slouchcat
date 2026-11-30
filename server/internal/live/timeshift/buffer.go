@@ -221,7 +221,7 @@ func (b *Buffer) dropLocked() *piece {
 	p := b.pieces[0]
 	b.pieces = b.pieces[1:]
 	k := 0
-	for k < len(b.segs) && b.segs[k].Piece == p.n {
+	for k < len(b.segs) && b.segs[k].Piece <= p.n { // no segment outlives its piece
 		k++
 	}
 	b.segs = append(b.segs[:0:0], b.segs[k:]...)
@@ -436,16 +436,20 @@ type queue struct {
 	// the writer goes on: nothing is taken (review M-G); skipped tells the writer that the piece it
 	// waited to start lost its data (review H-C).
 	waiting, shedding, skipped bool
-	gen                        int
-	wake                       chan struct{}
-	give                       func(n int64) // returns bytes to the budget
+	// notice: a shed the feed has not heard of yet; its next push is refused, so it drops its open
+	// segment and starts a new piece instead of going on in the piece that was skipped.
+	notice bool
+	gen    int
+	wake   chan struct{}
+	give   func(n int64) // returns bytes to the budget
 }
 
 // push adds it; false once the queue is closed, and while the writer waits after shedAll
 // (shedding true): then it is not added, and the feed starts anew at the next keyframe.
 func (q *queue) push(it item) (ok, shedding bool) {
 	q.mu.Lock()
-	closed, shedding := q.closed, q.shedding
+	closed, shedding := q.closed, q.shedding || q.notice
+	q.notice = false
 	if !closed && !shedding {
 		q.items = append(q.items, it)
 		q.bytes += int64(len(it.data))
@@ -453,13 +457,6 @@ func (q *queue) push(it item) (ok, shedding bool) {
 	q.mu.Unlock()
 	q.signal()
 	return !closed && !shedding, shedding
-}
-
-// refusing reports whether push takes nothing now.
-func (q *queue) refusing() bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	return q.closed || q.shedding
 }
 
 // wait notes that the writer waits for room from now on and returns the round.
@@ -499,7 +496,7 @@ func (q *queue) shedAll(gen int) {
 		for _, it := range q.items {
 			n += int64(len(it.data))
 		}
-		q.items, q.shedding, q.skipped = nil, true, true
+		q.items, q.shedding, q.skipped, q.notice = nil, true, true, true
 		q.bytes -= n
 	}
 	q.mu.Unlock()
@@ -687,11 +684,6 @@ func (f *feed) breakHere() {
 // it is dropped and the feed waits for the next keyframe.
 func (f *feed) push(it item) bool {
 	n := int64(len(it.data))
-	if f.q.refusing() { // the buffer ended, or its writer waits and gave the backlog back
-		f.open = nil
-		f.breakHere()
-		return false
-	}
 	if n > 0 {
 		if f.q.size()+n > MaxBacklog || !f.b.p.takeBacklog(n) {
 			f.breakHere()
@@ -700,13 +692,19 @@ func (f *feed) push(it item) bool {
 	}
 	if ok, shed := f.q.push(it); !ok {
 		f.b.p.giveBacklog(n)
-		if shed { // what waited is gone: no segment over it, a new piece at the next keyframe
-			f.open = nil
-			f.breakHere()
+		if shed { // the buffer ended, or its writer waits and gave the backlog back
+			f.dropOpen()
 		}
 		return false // or the buffer ended
 	}
 	return true
+}
+
+// dropOpen drops the open segment after a shed: what it covered is gone, so no segment over it,
+// and a new piece at the next keyframe.
+func (f *feed) dropOpen() {
+	f.open = nil
+	f.breakHere()
 }
 
 // complete hands the segment o, ending at end in its piece, to the writer.
@@ -906,6 +904,10 @@ func (b *Buffer) publish(seg Segment) {
 	if b.ended {
 		b.mu.Unlock()
 		return
+	}
+	if p, _ := b.pieceLocked(seg.Piece); p == nil {
+		b.mu.Unlock()
+		return // its piece was never written (skipped after a shed): nothing to list (review H-D)
 	}
 	if seg.Discontinuity {
 		b.discSeq++
