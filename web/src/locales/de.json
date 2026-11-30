@@ -4190,6 +4190,7 @@
           "idleCheckEvery_other": "alle {{count}} Stunden",
           "idleCheckOff": "aus",
           "checkOthers": "Übrige ruhende Sender prüfen",
+          "idleCheckSix": "Bei 6 Stunden wird ein Lieblingssender bis zu viermal am Tag geprüft.",
           "checkOthersHelp": "Höchstens einmal je Tag und Sender, in einem Nachtfenster. Eine Liste mit 10’000 Sendern wird nicht reihum geprüft.",
           "cardSources": "Quellen",
           "sourcesHelp": "Einstellung des Vorladens, kein Anbieterlimit. Nach Ändern oder Testen einer Quelle ruht ihr vorsorglicher Empfang wieder höchstens 30 Minuten.",

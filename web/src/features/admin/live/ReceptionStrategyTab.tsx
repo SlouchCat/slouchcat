@@ -33,6 +33,8 @@ const GRACE_SECONDS = [15, 30, 45, 60, 90, 120, 180, 240, 300] as const;
 /** «Arbeitsspeicher für Startpuffer»: 0 = automatic, otherwise 64 MB to 8 GB (04 14.3). */
 const RING_BUDGETS = [0, 64, 128, 256, 512, 1024, 2048, 4096, 8192] as const;
 const IDLE_CHECK_HOURS = [6, 24, 0] as const;
+/** «Ruhende Sender prüfen» every 24 hours from the factory (05 9.5, Marco on 30 November 2026). */
+const IDLE_CHECK_DEFAULT = 24;
 const PER_DIRECTION = [0, 1, 2] as const;
 const PRELOAD_MAX = Array.from({ length: 17 }, (_, index) => index);
 const AUTOMATIC_KEEP = Array.from({ length: 11 }, (_, index) => index);
@@ -71,7 +73,7 @@ export function draftOf(config: LiveConfig, sources: readonly LiveSource[]): Rec
     graceSeconds: reception.graceSeconds,
     maxIngests: String(reception.maxIngests),
     ringBudgetMb: reception.ringBudgetMb,
-    idleCheckHours: config.monitoring.idleCheckHours ?? 6,
+    idleCheckHours: config.monitoring.idleCheckHours ?? IDLE_CHECK_DEFAULT,
     checkOthers: config.monitoring.checkOthers ?? false,
     sources: Object.fromEntries(
       sources.map((source) => [source.id, source.preloadEnabled ?? false]),
@@ -458,7 +460,15 @@ function StrategyForm({
       <BandPanel title={t('admin.live.reception.settings.cardChecks')} icon="clock">
         <SettingRow
           label={t('admin.live.reception.settings.idleCheck')}
-          help={t('admin.live.reception.settings.idleCheckHelp')}
+          help={[
+            t('admin.live.reception.settings.idleCheckHelp'),
+            // Every 6 hours checks a favourite up to four times a day (15 LA-09).
+            draft.idleCheckHours === 6
+              ? t('admin.live.reception.settings.idleCheckSix')
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           <SelectField
             label={t('admin.live.reception.settings.idleCheck')}
@@ -472,7 +482,10 @@ function StrategyForm({
                   : t('admin.live.reception.settings.idleCheckEvery', { count: hours }),
             }))}
             onChange={(value) =>
-              set('idleCheckHours', IDLE_CHECK_HOURS.find((hours) => String(hours) === value) ?? 6)
+              set(
+                'idleCheckHours',
+                IDLE_CHECK_HOURS.find((hours) => String(hours) === value) ?? IDLE_CHECK_DEFAULT,
+              )
             }
           />
         </SettingRow>

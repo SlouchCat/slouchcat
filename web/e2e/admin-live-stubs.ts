@@ -980,7 +980,7 @@ export const receptionConfig = {
     automaticKeep: 3,
     automaticFavorites: true,
   },
-  monitoring: { ...config.monitoring, idleCheckHours: 6, checkOthers: false },
+  monitoring: { ...config.monitoring, idleCheckHours: 24, checkOthers: false },
 } satisfies Schemas['LiveConfig'];
 
 /** The schedules of LA-09: «Abends» for three channels, «Wochenende» for none. */

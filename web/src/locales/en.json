@@ -4190,6 +4190,7 @@
           "idleCheckEvery_other": "every {{count}} hours",
           "idleCheckOff": "off",
           "checkOthers": "Check the other resting channels",
+          "idleCheckSix": "Every 6 hours means a favourite channel is checked up to four times a day.",
           "checkOthersHelp": "At most once a day per channel, in a night window. A list of 10,000 channels is not checked in turn.",
           "cardSources": "Sources",
           "sourcesHelp": "A setting of the preload, no provider limit. After a source is changed or tested, its precautionary reception rests for at most 30 minutes again.",
