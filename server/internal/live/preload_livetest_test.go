@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -510,4 +511,33 @@ func TestPreloadManySwitches(t *testing.T) {
 	se.idle(5 * time.Second)
 	se.checkNoLock(t, 1)
 	l.check()
+}
+
+// TestPreloadNoticeSourceSwitched is the session part of LS-07 and AK-L-100: the main source of a
+// channel breaks, the stream goes on from the fallback, the viewer stays in his session and the
+// heartbeat carries the notice source_switched while the fallback lasts.
+func TestPreloadNoticeSourceSwitched(t *testing.T) {
+	se := newSessEnv(t, sessOpt{})
+	se.liveChannel(1, "ma", time.Second, livetest.Channel{Burst: true})
+	if err := se.sim.AddChannel(livetest.Channel{Name: "mb", Burst: true, Loop: synthLoop(t, "mb",
+		livetest.SynthOptions{GOP: time.Second, Duration: 4 * time.Second})}); err != nil {
+		t.Fatal(err)
+	}
+	ea, eb := se.entry(1, "ma", 1, 1), se.entry(1, "mb", 2, 1)
+	eb.Rank = 2
+	se.res.setEntries(1, []Entry{ea, eb})
+	v := se.mustCreate(se.login(se.profile("A", model.PlaybackLimits{})), 1)
+	v.waitSegments(1, 10*time.Second)
+	if hb, err := v.beat(true); err != nil || slices.Contains(hb.Notices, NoticeSourceSwitched) {
+		t.Fatalf("before the break: %+v %v", hb, err)
+	}
+	_ = se.sim.SetFault("ma", livetest.Fault{Status: 503})
+	if n := se.sim.Drop("ma"); n != 1 {
+		t.Fatalf("dropped %d", n)
+	}
+	eventually(t, 5*time.Second, "the notice source_switched in the same tune", func() bool {
+		se.clock.advance(2 * time.Second) // the heartbeat throttle on the session clock
+		hb, err := v.beat(true)
+		return err == nil && hb.State == stateLive && hb.Tune == v.ls.Tune && slices.Contains(hb.Notices, NoticeSourceSwitched)
+	})
 }
