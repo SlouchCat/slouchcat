@@ -15,6 +15,8 @@ import com.slouchcat.core.media.toLoadable
 import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveRepository
 import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.media.data.knowsGuide
+import com.slouchcat.core.media.data.withNowNext
 import com.slouchcat.core.session.SessionManager
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -49,17 +51,28 @@ sealed interface LiveListMessage {
     data object Failed : LiveListMessage
 }
 
-/** What LS-01 «Live-TV-Start» shows in stage 1a (`14` 3.1: Zuletzt gesehen, Meine Sender, Einstiege). */
+/**
+ * What LS-01 «Live-TV-Start» shows (`14` 3.1): since stage 2 «Jetzt im Fernsehen», «Gleich im
+ * Fernsehen» and «Nach Genre» from the programme data, Zuletzt gesehen and Meine Sender with what
+ * runs on them, the shortcuts.
+ */
 data class LiveStart(
     val home: LiveHome,
     /** How many channels the profile sees; 0: «Noch keine Sender». */
     val total: Int,
-)
+) {
+    /** The server has the programme guide (contract 1.49.0): the tabs Programm and Erinnerungen, the shortcut to the guide. */
+    val guide: Boolean get() = home.knowsGuide
+
+    /** A server with the guide that has programme data for no visible channel: the note «keine Programmdaten» instead of the rows. */
+    val noProgrammeData: Boolean get() = home.epgAvailable == false
+}
 
 /**
- * LS-01 (concept 28 `14` 3.1, stage 1a without the rows of the programme guide): the channels seen
- * last and the favourites (`getLiveHome`), and how many channels there are. [onClearRecent] empties
- * «Zuletzt gesehen». [onShown]: back from the player, read again without a spinner.
+ * LS-01 (concept 28 `14` 3.1): the rows of `getLiveHome` (since stage 2 with «Jetzt», «Gleich» and
+ * the genres; the channels seen last and the favourites get what runs on them through
+ * `nowNext`), and how many channels there are. [onClearRecent] empties «Zuletzt gesehen».
+ * [onShown]: back from the player, read again without a spinner.
  */
 class LiveStartViewModel(
     private val session: SessionManager,
@@ -95,12 +108,19 @@ class LiveStartViewModel(
                 home !is ApiResult.Ok -> failure(home)
                 count !is ApiResult.Ok -> failure(count)
                 count.value.total == 0 -> Loadable.Empty
-                else -> Loadable.Ready(LiveStart(home.value, count.value.total))
+                else -> Loadable.Ready(LiveStart(withNow(server, home.value), count.value.total))
             }
             // A failed read again keeps what the page shows.
             if (loaded is Loadable.Failed && _state.value is Loadable.Ready) return@launch
             _state.value = loaded
         }
+    }
+
+    /** Zuletzt gesehen and Meine Sender with what runs on them, on a server with the programme guide. */
+    private suspend fun withNow(server: okhttp3.HttpUrl, home: LiveHome): LiveHome {
+        if (!home.knowsGuide) return home
+        val known = repository.withNowNext(server, (home.recent + home.favorites).distinctBy { it.id }).associateBy { it.id }
+        return home.copy(recent = home.recent.map { known[it.id] ?: it }, favorites = home.favorites.map { known[it.id] ?: it })
     }
 
     fun onClearRecent() {
@@ -155,7 +175,7 @@ data class LiveChannelsUi(
 }
 
 /**
- * LS-02 «Senderübersicht» (`14` 3.2, stage 1a without now and next): every channel the profile
+ * LS-02 «Senderübersicht» (`14` 3.2; since stage 2 with now and next): every channel the profile
  * sees in pages, by number; a search in name and number, a country, a language and the facet
  * «Gruppe» (all, «Meine Sender» or, since stage 1b, one group); the heart changes at once and goes
  * back when the server refuses. The choices of the filters come with their counts under the
@@ -173,7 +193,8 @@ class LiveChannelsViewModel(
 
     private val pager = PageLoader<LiveChannel, LiveChannel>(viewModelScope, pageSize = PAGE, map = { it }, key = { it.id }) { offset, limit ->
         val server = session.server ?: return@PageLoader ApiResult.Offline
-        repository.channels(server, _ui.value.query, offset, limit)
+        // With now and next (stage 2, `14` LS-02 «Jetzt · Danach»); an older server sends neither.
+        repository.channels(server, _ui.value.query, offset, limit, now = true)
     }
 
     /** Hearts changed on this page, until the list is read again. */
@@ -338,7 +359,8 @@ class LiveFavoritesViewModel(
     private fun load() {
         val server = session.server ?: return
         viewModelScope.launch {
-            val loaded = repository.favorites(server).toLoadable { it.isEmpty() }
+            val loaded = repository.favorites(server).let { if (it is ApiResult.Ok) ApiResult.Ok(repository.withNowNext(server, it.value)) else it }
+                .toLoadable { it.isEmpty() }
             if (loaded is Loadable.Failed && _state.value is Loadable.Ready) return@launch
             _state.value = loaded
         }
