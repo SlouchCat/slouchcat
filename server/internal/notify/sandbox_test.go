@@ -91,8 +91,9 @@ func (e *chanEnv) assertSandboxSkipped(t *testing.T, wantDeliveries int) {
 }
 
 // Every channel and the events «invitation accepted», «device linked», «live reminder» (concept 28
-// stage 2) and the live reports «outage» and «zurückgestellt» (stage 3): in sandbox mode the
-// delivery ends skipped with the reason and nothing is sent; with the switch off the fake is called.
+// stage 2), the live reports «outage» and «zurückgestellt» (stage 3) and «Speicher» (stage 4): in
+// sandbox mode the delivery ends skipped with the reason and nothing is sent; with the switch off
+// the fake is called.
 func TestSandboxDeliveriesSkipped(t *testing.T) {
 	t.Parallel()
 	channels := []struct {
@@ -146,6 +147,12 @@ func TestSandboxDeliveriesSkipped(t *testing.T) {
 		{"live deferred", func(e *chanEnv) error {
 			e.svc.LiveDeferred(context.Background(), 7, "Testsender A", "yielded", e.now.Add(-11*time.Minute))
 			e.svc.LiveDeferredAtStart(context.Background(), 2)
+			return nil
+		}},
+		// The report «Speicher» of the location «Timeshift» (concept 28 stage 4, 04 10.2).
+		{"live storage", func(e *chanEnv) error {
+			e.svc.LiveStorageProblem(context.Background(), model.LiveStorageRoleTimeshift, model.LiveStorageFull, 1_000_000_000,
+				5_000_000_000, e.now.Add(-time.Minute))
 			return nil
 		}},
 	}

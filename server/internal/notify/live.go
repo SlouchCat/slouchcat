@@ -305,3 +305,45 @@ func (s *Service) LiveDeferredAtStart(ctx context.Context, n int) {
 		s.log.WarnContext(ctx, "notify live deferrals at start", "count", n, "err", err)
 	}
 }
+
+// The report «Speicher» of live TV (concept 28 stage 4, 04 10.2, 10 10.3, 15 LA-24; the hook
+// storage.Notifier, which the location calls once per event in a goroutine of its own): a
+// storage location that is low, full, missing or unwritable goes to the administrators through the
+// event errors. The text names the location by its role with the free space and the reserve, never
+// its path, which may name a share or a user (AK-L-155). The source live:storage:<role>:<health>
+// holds each health for an hour (04 10.2), so «voll» after «fast voll» in the same hour still goes
+// out (interpretation of the build session). A failure to send is logged.
+
+// liveStorageHealths are the healths with a report; ready has none.
+var liveStorageHealths = map[string]bool{
+	model.LiveStorageLow: true, model.LiveStorageFull: true, model.LiveStorageMissing: true, model.LiveStorageUnwritable: true,
+}
+
+// LiveStorageProblem tells the administrators that the storage location of role (stage 4: only
+// timeshift) has been in health since since, with freeBytes free and a reserve of reserveBytes
+// (only the texts of low and full name the numbers; a missing location has none).
+func (s *Service) LiveStorageProblem(ctx context.Context, role, health string, freeBytes, reserveBytes int64, since time.Time) {
+	if role != model.LiveStorageRoleTimeshift || !liveStorageHealths[health] {
+		return
+	}
+	lang := s.ownerLanguage(ctx)
+	v := vars{"time": since.In(s.loc).Format(liveTimeLayout), "free": liveStorageSize(lang, freeBytes),
+		"reserve": liveStorageSize(lang, reserveBytes)}
+	if err := s.Emit(ctx, model.Event{
+		Type: model.EventErrors, Source: "live:storage:" + role + ":" + health,
+		Subject: text(lang, "live_storage_"+health+"_subject"), Body: text(lang, "live_storage_"+health+"_body", v),
+		Link: "/admin/live/storage?tab=storage",
+	}); err != nil {
+		s.log.WarnContext(ctx, "notify live storage", "role", role, "health", health, "err", err)
+	}
+}
+
+// liveStorageSize writes b bytes in whole GB from 1 GB on, else in whole MB (decimal units like the
+// administration pages); whole numbers need no decimal separator of the language.
+func liveStorageSize(lang string, b int64) string {
+	const gb, mb = 1_000_000_000, 1_000_000
+	if n := (max(b, 0) + mb/2) / mb; n < 1000 {
+		return text(lang, "live_storage_mb", vars{"count": n})
+	}
+	return text(lang, "live_storage_gb", vars{"count": (b + gb/2) / gb})
+}

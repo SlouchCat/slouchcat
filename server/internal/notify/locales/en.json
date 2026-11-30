@@ -85,5 +85,15 @@
   "live_deferred_memory": "The channel {{channel}} has been deferred since {{time}}: it could not start because the operating system has too little memory. Slouchcat starts it by itself once there is room.",
   "live_deferred_yielded": "The channel {{channel}} has been deferred since {{time}}: it ran without viewers and made room for a new viewer. Slouchcat starts it by itself once there is room.",
   "live_deferred_start_subject": "Permanent channels deferred after the start",
-  "live_deferred_start_body": "After the start of the server, permanent channels are deferred (number: {{count}}). They could not start yet; Slouchcat starts them by itself once there is room or their source allows a connection."
+  "live_deferred_start_body": "After the start of the server, permanent channels are deferred (number: {{count}}). They could not start yet; Slouchcat starts them by itself once there is room or their source allows a connection.",
+  "live_storage_low_subject": "Live TV: storage location “Timeshift” almost full",
+  "live_storage_low_body": "Since {{time}} the storage location “Timeshift” has only {{free}} free; the reserve is {{reserve}}. Timeshift still works normally. Free up space or choose a larger drive under Administration › Live TV › Timeshift and storage.",
+  "live_storage_full_subject": "Live TV: storage location “Timeshift” full",
+  "live_storage_full_body": "The storage location “Timeshift” has been full since {{time}}: {{free}} free, the reserve is {{reserve}}. Slouchcat shortens the largest buffers, and new viewers watch without timeshift. Live playback carries on. Free up space: once there has been enough room for 60 seconds, new buffers start by themselves.",
+  "live_storage_missing_subject": "Live TV: storage location “Timeshift” missing",
+  "live_storage_missing_body": "The storage location “Timeshift” has been missing since {{time}}; perhaps a drive is not mounted. Slouchcat writes to no other folder, and everyone keeps watching live without timeshift. Once the location is back, new buffers start by themselves after 60 seconds. More under Administration › Live TV › Timeshift and storage.",
+  "live_storage_unwritable_subject": "Live TV: storage location “Timeshift” not writable",
+  "live_storage_unwritable_body": "Since {{time}} Slouchcat cannot create files in the storage location “Timeshift” and does not switch to another folder; everyone keeps watching live without timeshift. Check the permissions of the folder under Administration › Live TV › Timeshift and storage.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }
