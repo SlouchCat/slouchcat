@@ -2478,8 +2478,7 @@
         "capacity": "The limit is reached.",
         "source_rejected": "The source refuses a further connection.",
         "memory": "Too little memory.",
-        "yielded": "Gave way to a viewer.",
-        "invalid_target": "Invalid target. For UDP, RTP and multicast, check the interface of the source."
+        "yielded": "Gave way to a viewer."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -3498,7 +3497,9 @@
           "interface": "This interface does not exist (any more). Choose one from the list.",
           "badUrl": "Invalid address. UDP and RTP only listen on ports from 1024.",
           "protocol": "Choose how Slouchcat reaches the target: fetch over HTTP or receive over UDP or RTP.",
-          "privilegedPort": "UDP and RTP only listen on ports from 1024."
+          "privilegedPort": "UDP and RTP only listen on ports from 1024.",
+          "tooFast_one": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more second, then choose “{{check}}” again. Targets you have taken stay.",
+          "tooFast_other": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more seconds, then choose “{{check}}” again. Targets you have taken stay."
         },
         "toStep": "Back to step 2: confirm target",
         "open": "Open targets in the home network",
@@ -3542,12 +3543,13 @@
           "check": "Choose “{{check}}”, then “{{take}}”.",
           "save": "Confirm the permission and choose “{{save}}”.",
           "interface": "Below, at “{{field}}”, choose the interface the stream arrives on.",
-          "group": "Enter a group from one of these networks. Allow several consecutive groups with “{{wide}}”, at most {{prefix}} per target.",
+          "group": "Enter a group from one of these networks. With “{{wide}}” one target covers several consecutive groups, at most {{prefix}}, and if needed a range of at most {{ports}} adjacent ports.",
           "sender": "From one of these networks, enter the address the stream comes from.",
           "port": "Use the port of the same row and reception over UDP or RTP.",
           "checkWide": "Choose “{{check}}”. For a network, then give the second confirmation. Then choose “{{take}}”.",
           "several": "For each further target, start again with the address. You can save several targets together, at the latest {{minutes}} minutes after the first “{{check}}”.",
-          "revokeFirst": "Below, first revoke a target you do not need. “{{add}}” then appears again."
+          "revokeFirst": "Below, first revoke a target you do not need. “{{add}}” then appears again.",
+          "widen": "If entries wait on another port, add it to a target: revoke the target and enter it again with a port range that covers both ports. This works if there are at most {{ports}} ports from the lowest to the highest."
         },
         "progress": "Confirmed targets: {{confirmed}} of at most {{max}}",
         "unsavedCount": "not saved yet: {{number}}",
@@ -3560,7 +3562,9 @@
           "title": "Many groups",
           "size": "A /24 network consists of 16 /28 networks. Their last number starts at 0, 16, 32 and so on up to 240.",
           "each": "Each /28 network is a target of its own with its own second confirmation. Use only the networks you really need.",
-          "limit": "More than {{max}} targets per source are not possible. They cover exactly one /24 network with one port. No target is then left for a second /24 network or a further port.",
+          "limit": "More than {{max}} targets per source are not possible. With one port they cover exactly one /24 network.",
+          "ports": "A target can also cover a range of at most {{ports}} adjacent ports. The {{max}} targets then cover the same /24 network with every port of that range. No target is left for a second /24 network or for ports further apart.",
+          "rate": "“{{check}}” works at most {{max}} times a minute. With more networks, wait a minute after {{max}} checks before you check the next ones.",
           "v6": "For IPv6, Slouchcat shows /64 networks. A target covers at most one /124 network, which is 16 addresses. So even {{max}} targets never cover a whole /64 network. Use only the groups or small networks you really need."
         },
         "limitTitle": "All {{max}} targets of this source are in use",
@@ -4186,11 +4190,11 @@
           "cardChecks": "Check of resting channels",
           "idleCheck": "Check resting channels",
           "idleCheckHelp": "Favourite channels and channels with a schedule before their window; one check at a time, never at a source that is being received.",
+          "idleCheckSix": "Every 6 hours means a favourite channel is checked up to four times a day.",
           "idleCheckEvery_one": "every hour",
           "idleCheckEvery_other": "every {{count}} hours",
           "idleCheckOff": "off",
           "checkOthers": "Check the other resting channels",
-          "idleCheckSix": "Every 6 hours means a favourite channel is checked up to four times a day.",
           "checkOthersHelp": "At most once a day per channel, in a night window. A list of 10,000 channels is not checked in turn.",
           "cardSources": "Sources",
           "sourcesHelp": "A setting of the preload, no provider limit. After a source is changed or tested, its precautionary reception rests for at most 30 minutes again.",

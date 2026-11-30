@@ -2478,8 +2478,7 @@
         "capacity": "Obergrenze erreicht.",
         "source_rejected": "Die Quelle lehnt eine weitere Verbindung ab.",
         "memory": "Zu wenig Arbeitsspeicher.",
-        "yielded": "Hat einem Zuschauer Platz gemacht.",
-        "invalid_target": "Ungültiges Ziel. Prüfe bei UDP, RTP und Multicast die Schnittstelle der Quelle."
+        "yielded": "Hat einem Zuschauer Platz gemacht."
       },
       "duration": {
         "days": "{{days}} Tage {{hours}} Std.",
@@ -3498,7 +3497,9 @@
           "interface": "Diese Schnittstelle gibt es nicht (mehr). Wähle eine aus der Liste.",
           "badUrl": "Ungültige Adresse. UDP und RTP lauschen nur an Ports ab 1024.",
           "protocol": "Wähle, wie Slouchcat das Ziel erreicht: Abruf über HTTP oder Empfang über UDP oder RTP.",
-          "privilegedPort": "UDP und RTP lauschen nur an Ports ab 1024."
+          "privilegedPort": "UDP und RTP lauschen nur an Ports ab 1024.",
+          "tooFast_one": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunde und wähle dann wieder «{{check}}». Übernommene Ziele bleiben.",
+          "tooFast_other": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunden und wähle dann wieder «{{check}}». Übernommene Ziele bleiben."
         },
         "toStep": "Zurück zu Schritt 2: Ziel bestätigen",
         "open": "Ziele im Heimnetz öffnen",
@@ -3542,12 +3543,13 @@
           "check": "Wähle «{{check}}» und danach «{{take}}».",
           "save": "Bestätige die Freigabe und wähle «{{save}}».",
           "interface": "Wähle unten bei «{{field}}» die Schnittstelle, an der der Stream ankommt.",
-          "group": "Trage eine Gruppe aus einem dieser Netze ein. Mehrere aufeinanderfolgende Gruppen gibst du über «{{wide}}» frei, höchstens {{prefix}} je Ziel.",
+          "group": "Trage eine Gruppe aus einem dieser Netze ein. Über «{{wide}}» umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens {{prefix}}, und bei Bedarf einen Bereich von höchstens {{ports}} nebeneinanderliegenden Ports.",
           "sender": "Trage aus einem dieser Netze die Adresse ein, von der der Stream kommt.",
           "port": "Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.",
           "checkWide": "Wähle «{{check}}». Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann «{{take}}».",
           "several": "Für jedes weitere Ziel beginnst du wieder mit dem Eintragen. Du kannst mehrere Ziele zusammen speichern, spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
-          "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «{{add}}» wieder."
+          "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «{{add}}» wieder.",
+          "widen": "Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum grössten Port höchstens {{ports}} Ports liegen."
         },
         "progress": "Bestätigte Ziele: {{confirmed}} von höchstens {{max}}",
         "unsavedCount": "noch nicht gespeichert: {{number}}",
@@ -3560,7 +3562,9 @@
           "title": "Viele Gruppen",
           "size": "Ein Netz /24 besteht aus 16 Netzen /28. Ihre letzte Zahl beginnt bei 0, 16, 32 und so weiter bis 240.",
           "each": "Jedes Netz /28 ist ein eigenes Ziel mit eigener zweiter Bestätigung. Nimm nur die Netze, die du wirklich brauchst.",
-          "limit": "Mehr als {{max}} Ziele je Quelle gehen nicht. Sie decken genau ein Netz /24 mit einem Port. Für ein zweites Netz /24 oder einen weiteren Port ist dann kein Ziel mehr frei.",
+          "limit": "Mehr als {{max}} Ziele je Quelle gehen nicht. Mit einem Port decken sie genau ein Netz /24.",
+          "ports": "Ein Ziel kann auch einen Bereich von höchstens {{ports}} Ports umfassen, die nebeneinander liegen. Dann decken die {{max}} Ziele dasselbe Netz /24 mit allen Ports dieses Bereichs. Für ein zweites Netz /24 oder für Ports, die weiter auseinanderliegen, ist kein Ziel mehr frei.",
+          "rate": "«{{check}}» geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst.",
           "v6": "Bei IPv6 zeigt Slouchcat Netze /64. Ein Ziel umfasst höchstens ein Netz /124, also 16 Adressen. Auch {{max}} Ziele decken darum nie ein ganzes Netz /64. Nimm nur die Gruppen oder kleinen Netze, die du wirklich brauchst."
         },
         "limitTitle": "Alle {{max}} Ziele dieser Quelle sind vergeben",
@@ -4186,11 +4190,11 @@
           "cardChecks": "Prüfung ruhender Sender",
           "idleCheck": "Ruhende Sender prüfen",
           "idleCheckHelp": "Lieblingssender und Sender mit Zeitplan vor ihrem Fenster; eine Prüfung zugleich, nie bei einer Quelle, von der gerade empfangen wird.",
+          "idleCheckSix": "Bei 6 Stunden wird ein Lieblingssender bis zu viermal am Tag geprüft.",
           "idleCheckEvery_one": "jede Stunde",
           "idleCheckEvery_other": "alle {{count}} Stunden",
           "idleCheckOff": "aus",
           "checkOthers": "Übrige ruhende Sender prüfen",
-          "idleCheckSix": "Bei 6 Stunden wird ein Lieblingssender bis zu viermal am Tag geprüft.",
           "checkOthersHelp": "Höchstens einmal je Tag und Sender, in einem Nachtfenster. Eine Liste mit 10’000 Sendern wird nicht reihum geprüft.",
           "cardSources": "Quellen",
           "sourcesHelp": "Einstellung des Vorladens, kein Anbieterlimit. Nach Ändern oder Testen einer Quelle ruht ihr vorsorglicher Empfang wieder höchstens 30 Minuten.",

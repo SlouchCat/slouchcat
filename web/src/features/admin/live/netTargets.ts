@@ -3,7 +3,6 @@ import { isApiError } from '@/api/client';
 import { paths } from '@/app/paths';
 import { liveProblem } from './format';
 import type {
-  LiveAttention,
   LiveLocalNotAllowed,
   LiveNetTarget,
   LiveNetTargetCandidate,
@@ -45,15 +44,13 @@ export const anythingWaits = (source: LiveSource): boolean =>
   waitingChannels(source) > 0 || waitingEntries(source) > 0;
 
 /**
- * The sources the server names in `source_not_permitted`: at least half of their channels wait.
- * The server decides it (rule 12): the half is of channels no count of a source tells.
+ * The source needs «Ziele im Heimnetz»: the server says at least half of its channels wait
+ * (`LiveSource.notPermittedAttention`, the same decision as `source_not_permitted` of LA-01). The
+ * server decides it (rule 12): the half is of channels no count of a source tells. Absent on an
+ * older server, then no notice.
  */
-export const mostlyWaiting = (attention: readonly LiveAttention[]): ReadonlySet<number> =>
-  new Set(
-    attention.flatMap((entry) =>
-      entry.kind === 'source_not_permitted' && entry.sourceId !== undefined ? [entry.sourceId] : [],
-    ),
-  );
+export const needsTargets = (source: LiveSource): boolean =>
+  source.notPermittedAttention === true && waitingChannels(source) > 0;
 
 /**
  * The port and protocol of the adder when the source waits for exactly one network and port;
@@ -120,6 +117,8 @@ export const MAX_TARGETS = 16;
 export const MAX_SPAN = 16;
 /** A checked target is to be saved within this many minutes (`resolveLiveNetTarget`). */
 export const CONFIRM_MINUTES = 10;
+/** At most this many checks a minute per administrator (`resolveLiveNetTarget`, 429, 08 8). */
+export const CHECKS_PER_MINUTE = 10;
 
 /**
  * One fixed target of the form (LA-03 step 2a): a stored one of the source, kept by its id, or a
@@ -377,6 +376,13 @@ export function netTargetField(error: unknown): 'host' | 'port' | undefined {
  * error of a target in the words of step 2a, every other problem as the live pages say it.
  */
 export function netTargetProblem(t: TFunction, error: unknown): string {
+  // Ten checks a minute (08 8): how long to wait, from `Retry-After`, else the whole minute.
+  if (isApiError(error) && error.status === 429 && error.code === 'live_too_fast')
+    return t('admin.live.netTargets.errors.tooFast', {
+      check: t('admin.live.netTargets.check'),
+      max: CHECKS_PER_MINUTE,
+      count: Math.max(1, Math.ceil((error.retryAfterMs ?? 60_000) / 1000)),
+    });
   if (isApiError(error) && error.code === 'validation_failed') {
     for (const entry of error.problem?.errors ?? []) {
       const known = fieldError(entry.field, entry.code);

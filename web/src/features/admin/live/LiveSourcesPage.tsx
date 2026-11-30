@@ -20,7 +20,7 @@ import { AdminOnly } from './AdminOnly';
 import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import { PRELOAD_ID, protocolText, targetsHref, waitingChannels } from './netTargets';
+import { needsTargets, PRELOAD_ID, protocolText, targetsHref, waitingChannels } from './netTargets';
 import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   liveAdminKeys,
@@ -34,7 +34,6 @@ import { RemoveSourceDialog } from './RemoveSourceDialog';
 import { Responsibility } from './Responsibility';
 import { SourceTestResult } from './TestResult';
 import type { LiveSource, LiveSourceTest } from './types';
-import { useMostlyWaiting } from './useMostlyWaiting';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
 
@@ -216,7 +215,7 @@ function SourcesContent() {
   ];
 
   const list = useMemo(() => sources.data ?? [], [sources.data]);
-  const mostly = useMostlyWaiting(list);
+  const mostly = list.filter(needsTargets);
   const failed = list.filter((source) => source.importState === 'failed');
   const held = list.filter((source) => source.importState === 'held');
   // Stage 3: a source with its switch on that refused a further connection (15 V-7).
@@ -274,21 +273,19 @@ function SourcesContent() {
         {/* A region of its own, always there: a notice that comes after an import is announced
             without the other messages of the page. */}
         <StatusRegion>
-          {mostly.size > 0 && (
+          {mostly.length > 0 && (
             <div className={styles.stack}>
-              {list
-                .filter((source) => mostly.has(source.id))
-                .map((source) => (
-                  <NotPermittedNotice
-                    key={source.id}
-                    source={source}
-                    action={
-                      <ButtonLink href={targetsHref(source.id)} variant="secondary" icon="home">
-                        {t('admin.live.netTargets.free')}
-                      </ButtonLink>
-                    }
-                  />
-                ))}
+              {mostly.map((source) => (
+                <NotPermittedNotice
+                  key={source.id}
+                  source={source}
+                  action={
+                    <ButtonLink href={targetsHref(source.id)} variant="secondary" icon="home">
+                      {t('admin.live.netTargets.free')}
+                    </ButtonLink>
+                  }
+                />
+              ))}
             </div>
           )}
         </StatusRegion>
@@ -341,7 +338,7 @@ function SourcesContent() {
             rows={list}
             rowKey={(source) => String(source.id)}
             expand={{
-              render: (source) => <SourceDetails source={source} noticed={mostly.has(source.id)} />,
+              render: (source) => <SourceDetails source={source} noticed={needsTargets(source)} />,
               expandedKeys: open,
               onExpandedChange: (key, expanded) =>
                 setOpen((was) => {

@@ -65,6 +65,7 @@ export function ImportView({
   excluded,
   onExcludedChange,
   source,
+  previewRows,
   freeTargets,
 }: {
   run: LiveImport;
@@ -73,6 +74,8 @@ export function ImportView({
   onExcludedChange?: (next: Excluded) => void;
   /** The stored source of the run: what is blocked now; none for a preview. */
   source?: LiveSource;
+  /** A preview: the networks and ports of its entries outside the targets (`LiveSourceTest`). */
+  previewRows?: readonly LiveLocalNotAllowed[];
   /** «Diese Ziele freigeben»: the way to step 2a of the source. */
   freeTargets?: ReactNode;
 }) {
@@ -207,9 +210,9 @@ export function ImportView({
 
   const total = items.data?.total ?? 0;
   const blocked = run.counts.blockedLocal ?? 0;
-  // A preview has no source yet. A stored run names what is blocked now: an old run stays what it
-  // was, and the targets may be allowed since.
-  const rows = source?.localNotAllowed ?? [];
+  // A preview has no source yet: its test names the networks and ports (15 3.4). A stored run
+  // names what is blocked now: an old run stays what it was, and the targets may be allowed since.
+  const rows = source ? (source.localNotAllowed ?? []) : (previewRows ?? []);
   const entries = source ? waitingEntries(source) : 0;
   const now = preview || (source !== undefined && anythingWaits(source));
   return (
@@ -349,7 +352,8 @@ function BlockedNotice({
     >
       <div className={styles.stack}>
         <span>{t('admin.live.import.blockedLocalBody', values)}</span>
-        {state === 'preview' && (
+        {/* Without the rows of the test (an older server, a preview read again): where they are. */}
+        {state === 'preview' && rows.length === 0 && (
           <span>
             {t('admin.live.import.blockedLocalWhere', {
               panel: t('admin.live.netTargets.panel'),

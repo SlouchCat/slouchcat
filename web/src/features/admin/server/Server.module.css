@@ -67,6 +67,17 @@
   font-size: var(--sc-font-size-sm);
 }
 
+/* On a phone or by touch the way on of a hint is a target of 44 px (LA-01 «Diese Ziele freigeben»);
+   a mouse from 768 px keeps the line of text. */
+@media (width < 48rem), (pointer: coarse) {
+  .hintAction > a {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-block-size: var(--sc-control-height);
+  }
+}
+
 .meter {
   display: flex;
   flex-direction: column;

@@ -308,7 +308,9 @@
         },
         "errors": {
           "tooWide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports.",
-          "invalidTarget": "Netz oder Ports sind ungültig. Ein Netz beginnt an seiner ersten Adresse, zum Beispiel 192.168.1.16/28; ein Bereich geht von klein nach groß."
+          "invalidTarget": "Netz oder Ports sind ungültig. Ein Netz beginnt an seiner ersten Adresse, zum Beispiel 192.168.1.16/28; ein Bereich geht von klein nach groß.",
+          "tooFast_one": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunde und wähle dann wieder „{{check}}“. Übernommene Ziele bleiben.",
+          "tooFast_other": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunden und wähle dann wieder „{{check}}“. Übernommene Ziele bleiben."
         },
         "outsideTitle": "Ziele im Heimnetz außerhalb der Freigabe",
         "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
@@ -319,7 +321,12 @@
         "revokeRunning_other": "Gerade schauen {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden.",
         "steps": {
           "check": "Wähle „{{check}}“ und danach „{{take}}“.",
-          "save": "Bestätige die Freigabe und wähle „{{save}}“."
+          "save": "Bestätige die Freigabe und wähle „{{save}}“.",
+          "group": "Trage eine Gruppe aus einem dieser Netze ein. Über „{{wide}}“ umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens {{prefix}}, und bei Bedarf einen Bereich von höchstens {{ports}} nebeneinanderliegenden Ports.",
+          "widen": "Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum größten Port höchstens {{ports}} Ports liegen."
+        },
+        "many": {
+          "rate": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst."
         }
       },
       "bulk": {

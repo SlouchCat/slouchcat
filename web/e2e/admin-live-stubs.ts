@@ -284,6 +284,8 @@ export const blockedSource = {
   lastImportAt: minutesAgo(1),
   running: { viewers: 0 },
   counts: { ...homeSource.counts, channels: 1_204, active: 1_204, notPermitted: 1_204 },
+  // At least half of its channels wait: the server says so at the source (S-11).
+  notPermittedAttention: true,
   listenInterface: undefined,
   localTargets: [],
   localNotAllowed: [{ network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 1_204 }],
@@ -343,6 +345,8 @@ export function multicastSource(
     name: 'Multicast Beispiel',
     running: { viewers: 0 },
     counts: { ...homeSource.counts, channels: 242, active: 242, notPermitted: waiting },
+    // As the server decides it: at least one and at least half of the 242 channels wait.
+    notPermittedAttention: waiting > 0 && waiting * 2 >= 242,
     listenInterface,
     localTargets: [...targets],
     localNotAllowed:

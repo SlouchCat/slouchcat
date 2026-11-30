@@ -3,8 +3,10 @@ import { intlLocale } from '@/i18n';
 import { Notice, Text } from '@/ui';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
 import {
+  CHECKS_PER_MINUTE,
   CONFIRM_MINUTES,
   isV6Row,
+  MAX_SPAN,
   MAX_TARGETS,
   waitingRowsByKind,
   type WaitingRows,
@@ -124,6 +126,11 @@ function Steps({
           {t('admin.live.netTargets.steps.revokeFirst', { add: t('admin.live.netTargets.add') })}
         </li>
       )}
+      {/* A target holds a network and a range of ports at once (12 4.5): a further port that lies
+          next to the ones of a target needs no further place. */}
+      {full && waiting !== undefined && (
+        <li>{t('admin.live.netTargets.steps.widen', { ports: MAX_SPAN })}</li>
+      )}
       {overUdp && listenInterface === '' && (
         <li>
           {t('admin.live.netTargets.steps.interface', {
@@ -136,6 +143,7 @@ function Steps({
         <li>
           {t('admin.live.netTargets.steps.group', {
             wide: t('admin.live.netTargets.toWide'),
+            ports: MAX_SPAN,
             prefix: [
               ...(waiting.rows.some((row) => !isV6Row(row)) ? ['/28'] : []),
               ...(waiting.rows.some(isV6Row) ? ['/124'] : []),
@@ -160,8 +168,9 @@ function Steps({
 
 /**
  * How far the targets of a source reach over multicast groups, only from the size of the shown
- * network: 16 targets of 16 addresses are one /24 with one port. An IPv6 row is a /64, which no
- * number of targets covers.
+ * network: 16 targets of 16 addresses are one /24, with one port or with a range of at most 16
+ * adjacent ports in each target (12 4.5). An IPv6 row is a /64, which no number of targets covers.
+ * Ten checks a minute (08 8): with more networks, a minute's wait after ten.
  */
 function ManyGroups({ rows }: { rows: readonly LiveLocalNotAllowed[] }) {
   const { t } = useTranslation();
@@ -177,9 +186,16 @@ function ManyGroups({ rows }: { rows: readonly LiveLocalNotAllowed[] }) {
             <li>{t('admin.live.netTargets.many.size')}</li>
             <li>{t('admin.live.netTargets.many.each')}</li>
             <li>{t('admin.live.netTargets.many.limit', { max })}</li>
+            <li>{t('admin.live.netTargets.many.ports', { max, ports: MAX_SPAN })}</li>
           </>
         )}
         {rows.some(isV6Row) && <li>{t('admin.live.netTargets.many.v6', { max })}</li>}
+        <li>
+          {t('admin.live.netTargets.many.rate', {
+            check: t('admin.live.netTargets.check'),
+            max: CHECKS_PER_MINUTE,
+          })}
+        </li>
       </ul>
     </>
   );

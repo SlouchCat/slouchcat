@@ -39,6 +39,7 @@ import {
   localScheme,
   MAX_TARGETS,
   missesInterface,
+  needsTargets,
   netTargetProblem,
   protocolOf,
   protocolOfScheme,
@@ -87,8 +88,7 @@ import {
 } from './sourceDraft';
 import { precautionText } from './receptionFormat';
 import { SourceTestResult } from './TestResult';
-import type { LiveSource, LiveSourceTest, LiveSourceWrite } from './types';
-import { useMostlyWaiting } from './useMostlyWaiting';
+import type { LiveLocalNotAllowed, LiveSource, LiveSourceTest, LiveSourceWrite } from './types';
 import { useNow } from './useNow';
 import { WaitingTargets } from './WaitingTargets';
 import styles from './Live.module.css';
@@ -181,9 +181,15 @@ function NewSource() {
   };
 
   const [tested, setTested] = useState<LiveSourceTest | null>(null);
+  // The networks and ports of the last preview outside the targets of its request (15 3.4): for
+  // the preview and for step 2a. They stay while targets are added, until the next test.
+  const [previewRows, setPreviewRows] = useState<readonly LiveLocalNotAllowed[]>([]);
   const test = useMutation({
     mutationFn: (body: LiveSourceWrite) => testLiveSource(body),
-    onSuccess: (result) => setTested(result),
+    onSuccess: (result) => {
+      setTested(result);
+      setPreviewRows(result.localNotAllowed ?? []);
+    },
   });
   const [excluded, setExcluded] = useState<Excluded>(new Set());
   const [single, setSingle] = useState<SingleChoice>({
@@ -337,6 +343,7 @@ function NewSource() {
                 key={prefill?.key ?? 0}
                 draft={draft}
                 set={set}
+                previewRows={previewRows}
                 prefill={prefill?.value}
                 showUnconfirmed={targetsUnconfirmed}
               />
@@ -406,6 +413,7 @@ function NewSource() {
         ) : (
           <PreviewRun
             importId={tested?.previewImportId}
+            rows={previewRows}
             excluded={excluded}
             onExcludedChange={setExcluded}
             onFreeTargets={() => toTargets()}
@@ -513,11 +521,14 @@ function NewSource() {
 /** Step 4 of a list: what the import would change, with «übernehmen» per new entry (LA-04). */
 function PreviewRun({
   importId,
+  rows,
   excluded,
   onExcludedChange,
   onFreeTargets,
 }: {
   importId: number | undefined;
+  /** The networks and ports of the entries outside the targets (`LiveSourceTest`). */
+  rows: readonly LiveLocalNotAllowed[];
   excluded: Excluded;
   onExcludedChange: (next: Excluded) => void;
   /** «Diese Ziele freigeben»: back to step 2a (LA-04, stage H). */
@@ -532,6 +543,7 @@ function PreviewRun({
   return (
     <ImportView
       run={run.data}
+      previewRows={rows}
       excluded={excluded}
       onExcludedChange={onExcludedChange}
       freeTargets={
@@ -665,8 +677,6 @@ function EditSource({ source }: { source: LiveSource }) {
   const dirty = Object.keys(body).length > 0;
   const unsaved = useUnsavedChanges(dirty);
   const viewers = source.running?.viewers ?? 0;
-  const shown = useMemo(() => [source], [source]);
-  const mostly = useMostlyWaiting(shown);
 
   const save = useMutation({
     mutationFn: (write: LiveSourceWrite) =>
@@ -800,7 +810,7 @@ function EditSource({ source }: { source: LiveSource }) {
         {/* The way back first, as in LA-04. A phone has no room for it there: the button of the
             notice must stand above the save bar before anything is scrolled. */}
         {!phone && <BackLink />}
-        {mostly.has(source.id) && (
+        {needsTargets(source) && (
           <NotPermittedNotice
             source={source}
             action={
@@ -1041,12 +1051,15 @@ function HomeNetworkFields({
   draft,
   set,
   source,
+  previewRows = [],
   prefill,
   showUnconfirmed,
 }: {
   draft: SourceDraft;
   set: SetDraft;
   source?: LiveSource;
+  /** A new source: the networks and ports of its last preview (15 3.4), for want of stored ones. */
+  previewRows?: readonly LiveLocalNotAllowed[];
   prefill?: TargetPrefill;
   showUnconfirmed: boolean;
 }) {
@@ -1054,7 +1067,7 @@ function HomeNetworkFields({
   const overview = useQuery(liveOverviewQuery);
   const network = overview.data?.network;
   const address = source && !draft.replaceUrl ? source.site : draft.url;
-  const rows = source?.localNotAllowed ?? [];
+  const rows = source ? (source.localNotAllowed ?? []) : previewRows;
   const typedUdp = localScheme(address) !== undefined;
   const udp = typedUdp || rows.some((row) => protocolOfScheme(row.scheme) === 'udp');
   const suggestion = waitingSuggestion(rows);
@@ -1068,10 +1081,10 @@ function HomeNetworkFields({
       ));
   return (
     <div className={styles.homeNetwork}>
-      {source && anythingWaits(source) && (
+      {(source ? anythingWaits(source) : rows.length > 0) && (
         <WaitingTargets
           rows={rows}
-          confirmed={source.localTargets?.length ?? 0}
+          confirmed={source?.localTargets?.length ?? 0}
           unsaved={draft.targets.filter((target) => target.kind === 'new').length}
           full={draft.targets.length >= MAX_TARGETS}
           listenInterface={draft.listenInterface}

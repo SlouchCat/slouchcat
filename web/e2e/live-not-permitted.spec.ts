@@ -281,6 +281,97 @@ test('LA-01 and LA-02: the count, the notice and the jump to «Ziele im Heimnetz
   await expectNoFocusTrap(page, 120);
 });
 
+/** 55 failed imports of other sources, every one newer than the blocked source (QA case 1). */
+const failedImports = Array.from({ length: 55 }, (_, index) => ({
+  kind: 'source_import_failed',
+  sourceId: 100 + index,
+  sourceName: `Fehlimport ${index + 1}`,
+  code: 'timeout',
+  since: minutesAgo(index),
+})) satisfies Schemas['LiveAttention'][];
+
+test('more than 50 newer entries: LA-01, LA-02 and LA-03 keep the hint and the way @keyboard', async ({
+  page,
+}) => {
+  // The server keeps `source_not_permitted` beyond its 50 entries (S-11); LA-02 and LA-03 take the
+  // decision from the source, so neither an overview of 50 newer entries nor a failed overview
+  // hides it there.
+  let answer: 'all' | 'cut' | 'failed' = 'all';
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/overview') {
+      if (answer === 'failed') return 500;
+      return {
+        ...blockedOverview,
+        attention:
+          answer === 'all'
+            ? [
+                ...failedImports,
+                ...blockedOverview.attention.map((entry) => ({ ...entry, since: minutesAgo(90) })),
+              ]
+            : failedImports.slice(0, 50),
+      } satisfies Schemas['LiveOverview'];
+    }
+    if (path === '/ingests') return ingests;
+    if (path === '/config') return config;
+    if (path === '/sources') return [blockedSource];
+    if (path === '/sources/5') return blockedSource;
+    if (path.endsWith('/imports')) return imports;
+    return undefined;
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/admin/live');
+  const attention = page.getByRole('list', { name: 'Braucht Aufmerksamkeit' });
+  await expect(attention.getByRole('listitem')).toHaveCount(56);
+  await expect(
+    attention
+      .getByRole('listitem')
+      .filter({ hasText: /«Heimliste Beispiel» sind nicht freigegeben/ }),
+  ).toHaveCount(1);
+  await resetFocus(page);
+  await tabTo(page, attention.getByRole('link', { name: 'Diese Ziele freigeben' }), 160);
+  await page.keyboard.press('Enter');
+  await expectInTargets(page, 5);
+  await expect(page.getByText(NOTICE)).toBeVisible();
+
+  for (const which of ['cut', 'failed'] as const) {
+    answer = which;
+    await page.goto('/admin/live/sources');
+    const notice = page.getByRole('status').filter({ hasText: 'nicht freigegeben' });
+    await expect(notice.getByText(NOTICE)).toBeVisible();
+    await resetFocus(page);
+    await tabTo(page, notice.getByRole('link', { name: 'Diese Ziele freigeben' }), 60);
+    await page.keyboard.press('Enter');
+    await expectInTargets(page, 5);
+    await expect(page.getByText(NOTICE)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Diese Ziele freigeben' })).toBeVisible();
+  }
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+});
+
+test('LA-01 on a phone: «Diese Ziele freigeben» is a target of 44 px', async ({ page }) => {
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/overview') return blockedOverview;
+    if (path === '/ingests') return ingests;
+    if (path === '/config') return config;
+    if (path === '/sources') return [blockedSource];
+    return undefined;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/admin/live');
+  const link = page
+    .getByRole('list', { name: 'Braucht Aufmerksamkeit' })
+    .getByRole('link', { name: 'Diese Ziele freigeben' });
+  await expect(link).toBeVisible();
+  const box = await link.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
 test('LA-03: from the notice to the network and port, a target, and the notice is gone @keyboard', async ({
   page,
 }) => {
@@ -571,6 +662,107 @@ test('a new source and its import: the notice stands where the administrator lan
   await tabTo(page, page.getByRole('link', { name: 'Diese Ziele freigeben' }), 80);
   await page.keyboard.press('Enter');
   await expectInTargets(page, 5);
+});
+
+test('a new list: the preview and step 2a name the networks and ports before saving @keyboard', async ({
+  page,
+}) => {
+  // The test of the new list names its entries outside the targets per network and port (S-12,
+  // 15 3.4); invented groups of MCAST-TEST-NET only.
+  const rows = [
+    { network: '233.252.0.0/24', port: 5510, scheme: 'udp', entries: 242 },
+  ] satisfies Schemas['LiveLocalNotAllowed'][];
+  const run = {
+    ...imports[0],
+    outcome: 'preview',
+    counts: { new: 242, blockedLocal: 242 },
+  } satisfies Schemas['LiveImport'];
+  await stubLive(page, (method, path, url, route) => {
+    if (method === 'POST' && path === '/source-tests')
+      return {
+        result: 'playlist',
+        playlist: { entries: 242, groups: 0, withLogo: 0 },
+        previewImportId: 9,
+        localNotAllowed: rows,
+      } satisfies Schemas['LiveSourceTest'];
+    if (method === 'POST' && path === '/net-targets/resolve') {
+      const body = route.request().postDataJSON() as Schemas['LiveNetTargetResolveRequest'];
+      return resolution(body.host, { ...body, protocol: body.protocol });
+    }
+    if (method !== 'GET') return undefined;
+    if (path === '/sources') return [];
+    if (path === '/imports/9') return run;
+    if (path === '/imports/9/items') {
+      const items = importItems[url.searchParams.get('kind') ?? 'new'] ?? [];
+      return { items, total: items.length, offset: 0 };
+    }
+    if (path === '/overview') return overview({ network: network() });
+    return undefined;
+  });
+  await page.goto('/admin/live/sources/new');
+  const next = page.getByRole('button', { name: 'Weiter' });
+  await next.press('Enter');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Multicast neu');
+  await page
+    .getByRole('textbox', { name: 'Adresse', exact: true })
+    .fill('https://iptv.example.invalid/gruppen.m3u');
+  await next.press('Enter');
+  await expect(next).toBeEnabled();
+  await next.press('Enter');
+
+  // The preview: the network and the port with their number, never an address.
+  await expect(page.getByText(/^242 Einträge zeigen auf Ziele im Heimnetz/)).toBeVisible();
+  const outside = page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
+  await expect(outside.getByRole('listitem')).toHaveText([/^udp · 233\.252\.0\.0\/24 · Port 5510/]);
+  await expect(page.getByText(/siehst du nach dem Speichern/)).toHaveCount(0);
+  await resetFocus(page);
+  await tabTo(page, page.getByRole('button', { name: 'Diese Ziele freigeben' }), 40);
+  await page.keyboard.press('Enter');
+
+  // Step 2a: the same rows, the steps for groups, the port of the row; nothing is stored yet.
+  const heading = page.getByRole('heading', { name: '2a · Feste Ziele im Heimnetz', exact: true });
+  await expectFocusOn(page, heading);
+  const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
+  await expect(
+    waiting.getByText('Bestätigte Ziele: 0 von höchstens 16 · 242 Einträge warten', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(waiting.getByRole('listitem').first()).toHaveText(
+    /^udp · 233\.252\.0\.0\/24 · Port 5510242 Sender$/,
+  );
+  await expect(waiting).toContainText('Wähle unten bei «Schnittstelle für UDP, RTP und Multicast»');
+  await expect(waiting).not.toContainText('Gerät');
+  await expect(page.getByRole('textbox', { name: 'Port', exact: true })).toHaveValue('5510');
+  const host = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
+  await tabTo(page, host, 60);
+  await tabTo(page, page.getByRole('button', { name: 'Netz statt Adresse …' }), 6);
+  await page.keyboard.press('Enter');
+  const net = page.getByRole('textbox', { name: 'Netz', exact: true });
+  await net.fill('233.252.0.0/28');
+  await net.press('Enter');
+  await tabTo(
+    page,
+    page.getByRole('checkbox', { name: /Ich gebe 16 Adressen und 1 Port frei/ }),
+    8,
+  );
+  await page.keyboard.press('Space');
+  await tabTo(page, page.getByRole('button', { name: 'Als Ziel übernehmen' }), 4);
+  await page.keyboard.press('Enter');
+  await expect(
+    waiting.getByText(
+      'Bestätigte Ziele: 0 von höchstens 16 · 242 Einträge warten · noch nicht gespeichert: 1',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
 });
 
 /** LA-06 of a channel whose every stream is blocked. */

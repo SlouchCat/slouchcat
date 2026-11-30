@@ -33,12 +33,31 @@ test.use({ serviceWorkers: 'block' });
 type Schemas = components['schemas'];
 
 /** «Quelle ändern» of `source`; a save stores the targets as the server does. */
-async function open(page: Page, source: Schemas['LiveSource']) {
+async function open(
+  page: Page,
+  source: Schemas['LiveSource'],
+  /** The checks the server takes before it answers one with 429 (10 a minute, 08 8). */
+  checksBeforeTooFast = Number.POSITIVE_INFINITY,
+) {
   let stored = source;
-  const calls = await stubLive(page, (method, path, _url, route) => {
+  let checks = 0;
+  const calls = await stubLive(page, async (method, path, _url, route) => {
     if (method === 'GET' && path === `/sources/${source.id}`) return stored;
     if (method === 'GET' && path === '/sources') return [stored];
     if (method === 'GET' && path === '/overview') return overview({ network: network() });
+    if (
+      method === 'POST' &&
+      path === '/net-targets/resolve' &&
+      (checks += 1) === checksBeforeTooFast + 1
+    ) {
+      await route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '42' },
+        contentType: 'application/problem+json',
+        json: { type: 'about:blank', title: 'too fast', status: 429, code: 'live_too_fast' },
+      });
+      return 'handled';
+    }
     if (method === 'POST' && path === '/net-targets/resolve')
       return resolution(
         (route.request().postDataJSON() as Schemas['LiveNetTargetResolveRequest']).host,
@@ -82,16 +101,20 @@ const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 const GROUP_STEPS = [
-  'Trage eine Gruppe aus einem dieser Netze ein. Mehrere aufeinanderfolgende Gruppen gibst du über «Netz statt Adresse …» frei, höchstens /28 je Ziel.',
+  'Trage eine Gruppe aus einem dieser Netze ein. Über «Netz statt Adresse …» umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens /28, und bei Bedarf einen Bereich von höchstens 16 nebeneinanderliegenden Ports.',
   'Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.',
   'Wähle «Prüfen». Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann «Als Ziel übernehmen».',
   'Für jedes weitere Ziel beginnst du wieder mit dem Eintragen. Du kannst mehrere Ziele zusammen speichern, spätestens 10 Minuten nach dem ersten «Prüfen».',
   'Bestätige die Freigabe und wähle «Speichern».',
 ];
+const RATE =
+  '«Prüfen» geht höchstens 10-mal je Minute. Bei mehr Netzen wartest du nach 10 Prüfungen eine Minute, bevor du die nächsten prüfst.';
 const MANY_GROUPS = [
   'Ein Netz /24 besteht aus 16 Netzen /28. Ihre letzte Zahl beginnt bei 0, 16, 32 und so weiter bis 240.',
   'Jedes Netz /28 ist ein eigenes Ziel mit eigener zweiter Bestätigung. Nimm nur die Netze, die du wirklich brauchst.',
-  'Mehr als 16 Ziele je Quelle gehen nicht. Sie decken genau ein Netz /24 mit einem Port. Für ein zweites Netz /24 oder einen weiteren Port ist dann kein Ziel mehr frei.',
+  'Mehr als 16 Ziele je Quelle gehen nicht. Mit einem Port decken sie genau ein Netz /24.',
+  'Ein Ziel kann auch einen Bereich von höchstens 16 Ports umfassen, die nebeneinander liegen. Dann decken die 16 Ziele dasselbe Netz /24 mit allen Ports dieses Bereichs. Für ein zweites Netz /24 oder für Ports, die weiter auseinanderliegen, ist kein Ziel mehr frei.',
+  RATE,
 ];
 
 test('242 groups, one of 16 networks confirmed: what to do, and the next one by keyboard @keyboard', async ({
@@ -173,7 +196,7 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
   await expect(
     page.getByText('2 bestätigt · 214 Sender warten · Schnittstelle eth0'),
   ).toBeVisible();
-  await expect(waiting.getByRole('listitem')).toHaveCount(1 + 5 + 3);
+  await expect(waiting.getByRole('listitem')).toHaveCount(1 + 5 + 5);
   expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
     localTargets: [
       { id: 100 },
@@ -194,7 +217,8 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
 test('the other 15 networks one after the other, saved together, then nothing waits @keyboard', async ({
   page,
 }) => {
-  const { calls, waiting } = await open(page, multicastSource([groupTarget(0)]));
+  // The server takes ten checks a minute: the eleventh is refused once with 429 `live_too_fast`.
+  const { calls, waiting } = await open(page, multicastSource([groupTarget(0)]), 10);
   await host(page).focus();
   for (let index = 1; index < 16; index += 1) {
     // Every network on its own: its own check, its own second confirmation.
@@ -202,6 +226,19 @@ test('the other 15 networks one after the other, saved together, then nothing wa
     const net = page.getByRole('textbox', { name: 'Netz', exact: true });
     await net.fill(`233.252.0.${index * 16}/28`);
     await net.press('Enter');
+    if (index === 11) {
+      // How long to wait, from Retry-After; what was taken stays, the network stays typed.
+      await expect(
+        page.getByText(
+          '«Prüfen» geht höchstens 10-mal je Minute. Warte noch 42 Sekunden und wähle dann wieder «Prüfen». Übernommene Ziele bleiben.',
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(list(page).getByRole('listitem')).toHaveCount(11);
+      await expect(net).toHaveValue('233.252.0.176/28');
+      await expectFocusOn(page, net);
+      await net.press('Enter');
+    }
     const take = page.getByRole('button', { name: 'Als Ziel übernehmen' });
     await expect(take).toBeDisabled();
     const second = page.getByRole('checkbox', { name: /Ich gebe 16 Adressen und 1 Port frei/ });
@@ -233,7 +270,7 @@ test('the other 15 networks one after the other, saved together, then nothing wa
   // One save with the kept target and 15 new ones, each with its own token and confirmation.
   const patches = calls.filter((call) => call.method === 'PATCH');
   expect(patches).toHaveLength(1);
-  const sent = (patches[0]!.body as Schemas['LiveSourceWrite']).localTargets!;
+  const sent = (patches[0].body as Schemas['LiveSourceWrite']).localTargets!;
   expect(sent).toHaveLength(16);
   expect(new Set(sent.slice(1).map((target) => target.confirmToken)).size).toBe(15);
   expect(sent.slice(1).every((target) => target.wideConfirm === '16,1')).toBe(true);
@@ -278,6 +315,10 @@ test('the limit is reached and entries still wait: said clearly, one target make
   await expect(waiting.getByRole('listitem').nth(1)).toHaveText(
     'Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «Ziel hinzufügen» wieder.',
   );
+  // A further port next to the one of a target needs no further place (12 4.5).
+  await expect(waiting.getByRole('listitem').nth(2)).toHaveText(
+    'Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum grössten Port höchstens 16 Ports liegen.',
+  );
   await expect(page.getByRole('button', { name: 'Prüfen' })).toHaveCount(0);
   await expect(host(page)).toHaveCount(0);
   for (const width of [390, 768]) {
@@ -297,6 +338,27 @@ test('the limit is reached and entries still wait: said clearly, one target make
   await expectVisibleFocus(page);
   await tabTo(page, host(page), 40);
   await expect(waiting.getByText('Alle 16 Ziele dieser Quelle sind vergeben')).toHaveCount(0);
+
+  // The same network again, now with both ports in one range: still 16 targets.
+  await tabTo(page, page.getByRole('button', { name: 'Netz statt Adresse …' }), 6);
+  await page.keyboard.press('Enter');
+  const net = page.getByRole('textbox', { name: 'Netz', exact: true });
+  await net.fill('233.252.0.0/28');
+  const ports = page.getByRole('textbox', { name: 'Port oder Bereich' });
+  await ports.fill('5510-5520');
+  await ports.press('Enter');
+  await tabTo(
+    page,
+    page.getByRole('checkbox', { name: /Ich gebe 16 Adressen und 11 Ports frei/ }),
+    8,
+  );
+  await page.keyboard.press('Space');
+  await tabTo(page, page.getByRole('button', { name: 'Als Ziel übernehmen' }), 4);
+  await page.keyboard.press('Enter');
+  await expect(list(page).getByRole('listitem')).toHaveCount(16);
+  await expect(
+    list(page).getByText('233.252.0.0/28 · Ports 5510–5520', { exact: false }),
+  ).toBeVisible();
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 });
@@ -393,9 +455,10 @@ test('IPv6: a /64 is shown, a /124 is the most per target, and no false count of
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
     /^udp · ff0e::\/64 · Port 5510/,
-    'Trage eine Gruppe aus einem dieser Netze ein. Mehrere aufeinanderfolgende Gruppen gibst du über «Netz statt Adresse …» frei, höchstens /124 je Ziel.',
+    'Trage eine Gruppe aus einem dieser Netze ein. Über «Netz statt Adresse …» umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens /124, und bei Bedarf einen Bereich von höchstens 16 nebeneinanderliegenden Ports.',
     ...GROUP_STEPS.slice(1),
     'Bei IPv6 zeigt Slouchcat Netze /64. Ein Ziel umfasst höchstens ein Netz /124, also 16 Adressen. Auch 16 Ziele decken darum nie ein ganzes Netz /64. Nimm nur die Gruppen oder kleinen Netze, die du wirklich brauchst.',
+    RATE,
   ]);
   await expect(waiting).not.toContainText('/28');
   await expect(waiting).not.toContainText('/24');

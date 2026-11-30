@@ -8,7 +8,7 @@ import {
   listFromInternet,
   localScheme,
   missesInterface,
-  mostlyWaiting,
+  needsTargets,
   netTargetProblem,
   protocolOfScheme,
   revokedTargets,
@@ -79,13 +79,17 @@ describe('channels that wait for a confirmation (contract 1.50.0)', () => {
     expect(waitingChannels(source(undefined))).toBe(0);
   });
 
-  it('takes «at least half» from the server, never from the counts of the source', () => {
-    expect([
-      ...mostlyWaiting([
-        { kind: 'source_not_permitted', sourceId: 4, since: 1, count: 2 },
-        { kind: 'source_import_failed', sourceId: 5, since: 1 },
-      ]),
-    ]).toEqual([4]);
+  it('takes «at least half» from the source as the server says it, never from its counts', () => {
+    const attention = (notPermitted: number, flag?: boolean, enabled = true) => ({
+      ...source(notPermitted, enabled),
+      ...(flag === undefined ? {} : { notPermittedAttention: flag }),
+    });
+    expect(needsTargets(attention(5, true))).toBe(true);
+    // The counts alone never decide it: 9 of 10 without the flag is no notice.
+    expect(needsTargets(attention(9, false))).toBe(false);
+    expect(needsTargets(attention(9))).toBe(false);
+    expect(needsTargets(attention(0, true))).toBe(false);
+    expect(needsTargets(attention(5, true, false))).toBe(false);
   });
 
   it('suggests port and protocol only for exactly one row, never an address', () => {
@@ -247,5 +251,28 @@ describe('netTargetProblem (422 of the resolution and of a save)', () => {
     expect(netTargetProblem(t, invalid('localTargets[0]', 'something_new'))).toBe(
       'admin.live.netTargets.errors.invalidTarget',
     );
+  });
+
+  it('says how long to wait after ten checks in a minute (429 `live_too_fast`)', () => {
+    const tooFast = (retryAfterMs: number | null) =>
+      new ApiError(
+        429,
+        {
+          type: 'about:blank',
+          title: 'too fast',
+          status: 429,
+          code: 'live_too_fast',
+        },
+        retryAfterMs,
+      );
+    const said = (key: string, values?: { count?: number; max?: number }) =>
+      `${key}:${values?.max ?? ''}:${values?.count ?? ''}`;
+    const tv = said as unknown as TFunction;
+    expect(netTargetProblem(tv, tooFast(42_000))).toBe(
+      'admin.live.netTargets.errors.tooFast:10:42',
+    );
+    // Without Retry-After the window is a minute.
+    expect(netTargetProblem(tv, tooFast(null))).toBe('admin.live.netTargets.errors.tooFast:10:60');
+    expect(netTargetProblem(tv, tooFast(1))).toBe('admin.live.netTargets.errors.tooFast:10:1');
   });
 });
