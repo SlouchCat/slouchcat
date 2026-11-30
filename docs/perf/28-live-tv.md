@@ -93,6 +93,7 @@ gestrichen und **nicht gemessen**.
 |---|---|---|---|
 | Ende zu Ende gegen den Simulator (Prüfliste (1) bis (5), Stücke 2 s) | 31 s ohne `-race`; drei Läufe aller `TestLiveTimeshift…` der API unter `-race` 154 s | `go test -tags livetest ./internal/api -run TestLiveTimeshiftSim`, `-race -count=3 -run TestLiveTimeshift` | P9 |
 | e2e gegen den echten Server mit Simulator (Stücke 60 s) | 9 Tests in 1,0 min (Chromium 7, Firefox 2) | `task e2e:quick -- --project=firefox e2e/live-timeshift-server.spec.ts`, Port 9397 | P9 |
+| Paket `internal/api` ganz unter `-race` (Käfig, 24 Kerne, P5 lief daneben) | **604 s**, also knapp über der Vorgabefrist von `go test` (10 min); mit `-timeout 25m` grün. Das Task-Ziel hat eigene Fristen; keine Frist geändert | `go test -race -count=1 -timeout 25m ./internal/api/` | P9 |
 | Umschalten bis der alte Puffer gelöscht ist | unter 2 s (Grenze von `AK-L-010`) | `TestLiveTimeshiftSim`, e2e (3) | P9 |
 | Tests der API ohne Simulator mit dem echten Speicherort in der Fixture | `-run 'TestLive\|TestContract\|TestBinary\|TestXClients\|TestSandbox'` 44,7 s | ein Lauf ohne `-race` | P9 |
 

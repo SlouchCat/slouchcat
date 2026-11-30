@@ -666,7 +666,8 @@ ein Nicht-Ziel.
     Selbstprüfung schlägt fehl, falls sie zurückkommt); die Fixture des Vertrags verdrahtet beides wie `main`, mit
     Test-Freiplatz und eigener Tabelle der Einhängepunkte. Vertragsnachträge (additiv): `_HLS_skip` an
     `getLivePlayMedia`, das Fenster der Pufferliste, die Segmentadressen eines Puffers (`seg/{2^30+k}/{n}`) und
-    `startPosition` von `seekLiveSession` relativ zur nächsten Liste. Nur der e2e-Bau (Tag `livetest`) liest den
+    `startPosition` von `seekLiveSession` relativ zur nächsten Liste; ein Puffersegment, dessen Ort gerade nicht antwortet,
+    ist 503 `live_storage_unavailable` mit `Retry-After: 5` statt 500 (`08` 3.1; Retry-After ist Auslegung der Bau-Session). Nur der e2e-Bau (Tag `livetest`) liest den
     freien Platz aus der Datei von `SLOUCHCAT_TEST_LIVE_FREE` (Test-Freiplatz, O-7).
   - **Prüfwege (P9):** `internal/api/live_timeshift_cross_test.go` (403 `forbidden` mit gleichem Körper an allen
     sieben Operationen des Orts für jedes Profil ausser dem Hauptprofil eines Administrators, ohne Pfad im Körper und
