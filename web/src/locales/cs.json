@@ -3652,8 +3652,8 @@
       "netTargets": {
         "step": "2a · Pevné cíle v domácí síti",
         "panel": "Cíle v domácí síti",
-        "intro": "Povolte jednotlivě každé zařízení v domácí síti, které tento zdroj smí oslovit: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 9981 nebo multicastovou skupinu 239.10.0.1 a 5000. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
-        "none": "Žádné cíle v domácí síti.",
+        "intro": "Povolte jednotlivě každý cíl v domácí síti, který tento zdroj smí oslovit: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 9981 nebo multicastovou skupinu 239.10.0.1 a 5000. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
+        "none": "Zatím nejsou povoleny žádné cíle.",
         "label": "Pevné cíle v domácí síti",
         "fromHostname": "z názvu {{hostname}}",
         "wide": "Síť nebo rozsah",
@@ -3763,7 +3763,11 @@
           "interface": "Toto rozhraní (už) neexistuje. Vyberte jedno ze seznamu.",
           "badUrl": "Neplatná adresa. UDP a RTP naslouchají jen na portech od 1024.",
           "protocol": "Vyberte, jak Slouchcat cíl osloví: stahování přes HTTP, nebo příjem přes UDP či RTP.",
-          "privilegedPort": "UDP a RTP naslouchají jen na portech od 1024."
+          "privilegedPort": "UDP a RTP naslouchají jen na portech od 1024.",
+          "tooFast_one": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekundu a pak znovu zvolte „{{check}}“. Už přidané cíle zůstanou.",
+          "tooFast_few": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekundy a pak znovu zvolte „{{check}}“. Už přidané cíle zůstanou.",
+          "tooFast_many": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekundy a pak znovu zvolte „{{check}}“. Už přidané cíle zůstanou.",
+          "tooFast_other": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekund a pak znovu zvolte „{{check}}“. Už přidané cíle zůstanou."
         },
         "toStep": "Zpět na krok 2: potvrdit cíl",
         "open": "Otevřít cíle v domácí síti",
@@ -3817,8 +3821,42 @@
         "steps": {
           "device": "Zadejte zařízení z této sítě s tímto portem; u více řádků každé zvlášť.",
           "check": "Zvolte „{{check}}“ a potom „{{take}}“.",
-          "save": "Potvrďte povolení a zvolte „{{save}}“."
-        }
+          "save": "Potvrďte povolení a zvolte „{{save}}“.",
+          "interface": "Níže v poli „{{field}}“ zvolte rozhraní, na které stream přichází.",
+          "group": "Zadejte multicastovou skupinu z jedné z těchto sítí. Pomocí „{{wide}}“ zahrne jeden cíl několik po sobě jdoucích skupin, nejvýše {{prefix}}, a v případě potřeby rozsah nejvýše {{ports}} sousedních portů.",
+          "sender": "Zadejte z jedné z těchto sítí adresu odesílatele, ze které stream přichází.",
+          "port": "Použijte port ze stejného řádku a příjem přes UDP nebo RTP.",
+          "checkWide": "Zvolte „{{check}}“. U sítě pak dejte druhé potvrzení. Potom zvolte „{{take}}“.",
+          "several": "U každého dalšího cíle začněte znovu zadáním. Více cílů můžete uložit najednou, nejpozději {{minutes}} minut po prvním „{{check}}“.",
+          "revokeFirst": "Níže nejprve odvolejte cíl, který nepotřebujete. Potom se znovu objeví „{{add}}“.",
+          "widen": "Pokud položky čekají na jiném portu, zahrňte ho do cíle: odvolejte cíl a zadejte ho znovu s rozsahem portů, který zahrne oba porty. To jde, pokud je od nejnižšího po nejvyšší port nejvýše {{ports}} portů."
+        },
+        "progress": "Potvrzené cíle: {{confirmed}} z nejvýše {{max}}",
+        "unsavedCount": "zatím neuloženo: {{number}}",
+        "kinds": {
+          "http": "Stahování přes HTTP nebo HTTPS",
+          "multicast": "Multicastové skupiny přes UDP nebo RTP",
+          "udp": "UDP nebo RTP přímo z adresy odesílatele"
+        },
+        "many": {
+          "title": "Mnoho skupin",
+          "size": "Síť /24 se skládá z 16 sítí /28. Jejich poslední číslo začíná na 0, 16, 32 a tak dále až do 240.",
+          "each": "Každá síť /28 je samostatný cíl s vlastním druhým potvrzením. Použijte jen sítě, které opravdu potřebujete.",
+          "limit": "Více než {{max}} cílů na zdroj nejde. S jedním portem pokryjí přesně jednu síť /24.",
+          "ports": "Cíl může také zahrnovat rozsah nejvýše {{ports}} sousedních portů. Pak {{max}} cílů pokryje stejnou síť /24 se všemi porty tohoto rozsahu. Pro druhou síť /24 nebo pro porty, které leží dál od sebe, už žádný cíl nezbývá.",
+          "rate": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. U více sítí počkejte po {{max}} kontrolách minutu, než zkontrolujete další.",
+          "v6": "U IPv6 zobrazuje Slouchcat sítě /64. Cíl zahrnuje nejvýše jednu síť /124, tedy 16 adres. Proto ani {{max}} cílů nikdy nepokryje celou síť /64. Použijte jen skupiny nebo malé sítě, které opravdu potřebujete."
+        },
+        "limitTitle": "Všech {{max}} cílů tohoto zdroje je obsazeno",
+        "limitBody_one": "{{number}} položka stále leží mimo ně a zůstává zablokovaná. Více cílů pro jeden zdroj Slouchcat nepovolí.",
+        "limitBody_few": "{{number}} položky stále leží mimo ně a zůstávají zablokované. Více cílů pro jeden zdroj Slouchcat nepovolí.",
+        "limitBody_many": "{{number}} položky stále leží mimo ně a zůstává zablokováno. Více cílů pro jeden zdroj Slouchcat nepovolí.",
+        "limitBody_other": "{{number}} položek stále leží mimo ně a zůstává zablokováno. Více cílů pro jeden zdroj Slouchcat nepovolí.",
+        "limitUnsaved": "Všech {{max}} cílů je obsazeno. Po uložení uvidíte, zda ještě čekají nějaké položky.",
+        "maxNext": "Chcete-li přidat další cíl, nejprve jeden odvolejte nebo odeberte.",
+        "interfaceMissing": "Není zvoleno rozhraní",
+        "interfaceMissingBody": "Bez rozhraní Slouchcat pro tento zdroj nepřijímá nic přes UDP, RTP ani multicast, a to ani z potvrzených cílů.",
+        "summaryNoInterface": "chybí rozhraní"
       },
       "refresh": {
         "byHand": "jen ručně",
@@ -4532,6 +4570,7 @@
           "cardChecks": "Kontrola nečinných kanálů",
           "idleCheck": "Kontrolovat nečinné kanály",
           "idleCheckHelp": "Oblíbené kanály a kanály s plánem před jejich časovým oknem; vždy jedna kontrola, nikdy u zdroje, ze kterého se právě přijímá.",
+          "idleCheckSix": "Při intervalu 6 hodin se oblíbený kanál kontroluje až čtyřikrát denně.",
           "idleCheckEvery_one": "každou hodinu",
           "idleCheckEvery_few": "každé {{count}} hodiny",
           "idleCheckEvery_many": "každých {{count}} hodiny",
@@ -4682,7 +4721,11 @@
         "waitingEntries_one": "{{number}} položka čeká",
         "waitingEntries_few": "{{number}} položky čekají",
         "waitingEntries_many": "{{number}} položky čeká",
-        "waitingEntries_other": "{{number}} položek čeká"
+        "waitingEntries_other": "{{number}} položek čeká",
+        "stillWaiting_one": "{{number}} položka ještě čeká na povolení.",
+        "stillWaiting_few": "{{number}} položky ještě čekají na povolení.",
+        "stillWaiting_many": "{{number}} položky ještě čeká na povolení.",
+        "stillWaiting_other": "{{number}} položek ještě čeká na povolení."
       }
     },
     "editor": {
@@ -11560,7 +11603,10 @@
       "at": "V {{time}}",
       "actions": "Akce pro {{title}}",
       "preview": "Náhled",
-      "chooseTime": "Vyberte čas"
+      "chooseTime": "Vyberte čas",
+      "overlayHint": "Enter: běžící pořad přehraje, u budoucího ukáže podrobnosti · Esc nebo G zavře",
+      "overlaySwitchHint": "Enter přehraje {{channel}} · Esc nebo G zavře",
+      "cellSwitch": "{{cell}}, Enter přepne na tento kanál"
     },
     "player": {
       "label": "Přehrávač živé TV",
@@ -11785,7 +11831,9 @@
       "channelsHint": "OK přehraje · → srdce · Kanál +/− o stránku · Číslice: kanál podle čísla",
       "playerHint": "↑ ↓ změna kanálu · ← seznam kanálů · → info · OK ovládání",
       "guideHint": "OK zobrazí pořad · OK na kanálu přehraje · Kanál +/− o stránku · Číslice: kanál podle čísla",
-      "guideOverlayHint": "OK: běžící pořad přehraje, u budoucího ukáže podrobnosti · Zpět nebo Guide zavře"
+      "guideOverlayHint": "OK: běžící pořad přehraje, u budoucího ukáže podrobnosti · Zpět nebo Guide zavře",
+      "reminderHint": "OK: přehrát teď",
+      "guideOverlaySwitchHint": "OK přehraje {{channel}} · Zpět nebo Guide zavře"
     },
     "programme": {
       "channelProgramme": "Program kanálu",

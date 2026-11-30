@@ -3268,8 +3268,8 @@
       "netTargets": {
         "step": "2a · 家庭网络中的固定目标",
         "panel": "家庭网络中的目标",
-        "intro": "请逐个允许此源可以访问的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000。对于主机名，Slouchcat 会在检查时解析，并保存找到的地址。",
-        "none": "家庭网络中没有目标。",
+        "intro": "请逐个允许此源可以访问的家庭网络目标：每个目标一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000。对于主机名，Slouchcat 会在检查时解析，并保存找到的地址。",
+        "none": "尚未允许任何目标。",
         "label": "家庭网络中的固定目标",
         "fromHostname": "来自 {{hostname}}",
         "wide": "网段或范围",
@@ -3364,7 +3364,8 @@
           "interface": "此网络接口不存在（或已不存在）。请从列表中选择一个。",
           "badUrl": "地址无效。UDP 和 RTP 只在 1024 及以上的端口上监听。",
           "protocol": "请选择 Slouchcat 访问目标的方式：通过 HTTP 获取，或通过 UDP 或 RTP 接收。",
-          "privilegedPort": "UDP 和 RTP 只在 1024 及以上的端口上监听。"
+          "privilegedPort": "UDP 和 RTP 只在 1024 及以上的端口上监听。",
+          "tooFast_other": "“{{check}}”每分钟最多可用 {{max}} 次。请再等 {{count}} 秒，然后再次选择“{{check}}”。已添加的目标会保留。"
         },
         "toStep": "返回第 2 步：确认目标",
         "open": "打开家庭网络中的目标",
@@ -3400,8 +3401,39 @@
         "steps": {
           "device": "输入此网络中的设备和此端口；如有多行，请逐一输入各个设备。",
           "check": "选择“{{check}}”，然后选择“{{take}}”。",
-          "save": "确认许可，然后选择“{{save}}”。"
-        }
+          "save": "确认许可，然后选择“{{save}}”。",
+          "interface": "在下方的“{{field}}”中，选择串流到达的网络接口。",
+          "group": "输入这些网段之一中的组播组。通过“{{wide}}”，一个目标可涵盖多个连续的组播组，最多 {{prefix}}，必要时还可涵盖最多 {{ports}} 个相邻端口的范围。",
+          "sender": "输入串流来源的发送方地址，该地址须位于这些网段之一。",
+          "port": "使用同一行中的端口，并通过 UDP 或 RTP 接收。",
+          "checkWide": "选择“{{check}}”。如果是网段，接着进行二次确认。然后选择“{{take}}”。",
+          "several": "每添加一个目标，都从输入地址重新开始。你可以一起保存多个目标，但最晚须在第一次“{{check}}”后 {{minutes}} 分钟内保存。",
+          "revokeFirst": "请先在下方撤销一个不需要的目标。之后“{{add}}”会再次出现。",
+          "widen": "如果有条目在另一个端口上等待，请将该端口纳入目标：撤销该目标，然后用涵盖两个端口的端口范围重新输入。前提是从最小端口到最大端口最多 {{ports}} 个端口。"
+        },
+        "progress": "已确认的目标：{{confirmed}} 个，最多 {{max}} 个",
+        "unsavedCount": "尚未保存：{{number}}",
+        "kinds": {
+          "http": "通过 HTTP 或 HTTPS 获取",
+          "multicast": "通过 UDP 或 RTP 接收的组播组",
+          "udp": "直接来自发送方地址的 UDP 或 RTP"
+        },
+        "many": {
+          "title": "组播组较多时",
+          "size": "一个 /24 网段由 16 个 /28 网段组成。它们的最后一个数字依次从 0、16、32 开始，直到 240。",
+          "each": "每个 /28 网段都是一个独立的目标，各自需要二次确认。只使用真正需要的网段。",
+          "limit": "每个源最多只能有 {{max}} 个目标。若只用一个端口，它们正好涵盖一个 /24 网段。",
+          "ports": "一个目标也可以涵盖最多 {{ports}} 个相邻端口的范围。这样，{{max}} 个目标就以该范围内的所有端口涵盖同一个 /24 网段。第二个 /24 网段或相距更远的端口就没有可用的目标了。",
+          "rate": "“{{check}}”每分钟最多可用 {{max}} 次。网段更多时，每检查 {{max}} 次后请等待一分钟，再检查后面的网段。",
+          "v6": "对于 IPv6，Slouchcat 显示 /64 网段。一个目标最多涵盖一个 /124 网段，即 16 个地址。因此，即使 {{max}} 个目标也无法涵盖整个 /64 网段。只使用真正需要的组播组或小网段。"
+        },
+        "limitTitle": "此源的 {{max}} 个目标已全部占用",
+        "limitBody_other": "仍有 {{number}} 个条目位于这些目标之外，继续被阻止。Slouchcat 不允许一个源有更多目标。",
+        "limitUnsaved": "{{max}} 个目标已全部占用。保存后可以看到是否仍有条目在等待。",
+        "maxNext": "要添加新目标，请先撤销或移除一个目标。",
+        "interfaceMissing": "未选择网络接口",
+        "interfaceMissingBody": "没有网络接口时，Slouchcat 不会为此源通过 UDP、RTP 或组播接收任何内容，即使来自已确认的目标也是如此。",
+        "summaryNoInterface": "缺少网络接口"
       },
       "refresh": {
         "byHand": "仅手动",
@@ -3968,6 +4000,7 @@
           "cardChecks": "检查空闲频道",
           "idleCheck": "检查空闲频道",
           "idleCheckHelp": "收藏的频道，以及处于时间窗口之前的按计划频道；每次只检查一个，绝不检查正在接收的源。",
+          "idleCheckSix": "设为 6 小时时，收藏的频道每天最多检查四次。",
           "idleCheckEvery_other": "每 {{count}} 小时",
           "idleCheckOff": "关",
           "checkOthers": "检查其余空闲频道",
@@ -4085,7 +4118,8 @@
         "label": "未获允许",
         "stillBlocked_other": "{{number}} 个频道尚未获得允许。",
         "waiting_other": "{{number}} 个频道正在等待",
-        "waitingEntries_other": "{{number}} 个条目正在等待"
+        "waitingEntries_other": "{{number}} 个条目正在等待",
+        "stillWaiting_other": "仍有 {{number}} 个条目在等待允许。"
       }
     },
     "editor": {
@@ -10261,7 +10295,10 @@
       "at": "{{time}} 的节目",
       "actions": "{{title}} 的操作",
       "preview": "预览",
-      "chooseTime": "选择时间"
+      "chooseTime": "选择时间",
+      "overlayHint": "Enter：正在播出的节目直接观看，未播出的显示详情・按 Esc 或 G 关闭",
+      "overlaySwitchHint": "Enter 观看 {{channel}}・按 Esc 或 G 关闭",
+      "cellSwitch": "{{cell}}，按 Enter 切换到此频道"
     },
     "player": {
       "label": "直播播放器",
@@ -10477,7 +10514,9 @@
       "channelsHint": "OK 观看・→ 爱心・频道 +/− 翻一页・数字键：按编号选频道",
       "playerHint": "↑ ↓ 切换频道・← 频道列表・→ 信息・OK 操作",
       "guideHint": "OK 查看节目・在频道上按 OK 观看・频道 +/− 翻一页・数字键：按编号选频道",
-      "guideOverlayHint": "OK：正在播出的节目直接观看，未播出的显示详情・按返回或 Guide 关闭"
+      "guideOverlayHint": "OK：正在播出的节目直接观看，未播出的显示详情・按返回或 Guide 关闭",
+      "reminderHint": "OK：立即观看",
+      "guideOverlaySwitchHint": "OK 观看 {{channel}}・按返回或 Guide 关闭"
     },
     "programme": {
       "channelProgramme": "频道节目单",

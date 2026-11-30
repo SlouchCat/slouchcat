@@ -3396,8 +3396,8 @@
       "netTargets": {
         "step": "2a · Kiinteät kohteet kotiverkossa",
         "panel": "Kotiverkon kohteet",
-        "intro": "Salli yksitellen jokainen kotiverkon laite, johon tämä lähde saa ottaa yhteyden: kohdetta kohden yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000. Isäntänimen Slouchcat selvittää tarkistuksen yhteydessä ja tallentaa löytyneet osoitteet.",
-        "none": "Ei kotiverkon kohteita.",
+        "intro": "Salli yksitellen jokainen kotiverkon kohde, johon tämä lähde saa ottaa yhteyden: kohdetta kohden yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000. Isäntänimen Slouchcat selvittää tarkistuksen yhteydessä ja tallentaa löytyneet osoitteet.",
+        "none": "Kohteita ei ole vielä sallittu.",
         "label": "Kiinteät kohteet kotiverkossa",
         "fromHostname": "isäntänimestä {{hostname}}",
         "wide": "Verkko tai alue",
@@ -3497,7 +3497,9 @@
           "interface": "Tätä liitäntää ei ole (enää). Valitse liitäntä listasta.",
           "badUrl": "Virheellinen osoite. UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen.",
           "protocol": "Valitse, miten Slouchcat tavoittaa kohteen: haku HTTP:llä tai vastaanotto UDP:llä tai RTP:llä.",
-          "privilegedPort": "UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen."
+          "privilegedPort": "UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen.",
+          "tooFast_one": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Odota vielä {{count}} sekunti ja valitse sitten uudelleen ”{{check}}”. Jo lisätyt kohteet säilyvät.",
+          "tooFast_other": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Odota vielä {{count}} sekuntia ja valitse sitten uudelleen ”{{check}}”. Jo lisätyt kohteet säilyvät."
         },
         "toStep": "Takaisin vaiheeseen 2: vahvista kohde",
         "open": "Avaa kotiverkon kohteet",
@@ -3539,8 +3541,40 @@
         "steps": {
           "device": "Anna tämän verkon laite ja tämä portti; jos rivejä on useita, jokainen erikseen.",
           "check": "Valitse ”{{check}}” ja sitten ”{{take}}”.",
-          "save": "Vahvista lupa ja valitse ”{{save}}”."
-        }
+          "save": "Vahvista lupa ja valitse ”{{save}}”.",
+          "interface": "Valitse alempana kohdassa ”{{field}}” liitäntä, johon lähetysvirta saapuu.",
+          "group": "Anna multicast-ryhmä jostakin näistä verkoista. Valinnalla ”{{wide}}” yksi kohde kattaa useita peräkkäisiä ryhmiä, enintään {{prefix}}, ja tarvittaessa enintään {{ports}} vierekkäisen portin alueen.",
+          "sender": "Anna jostakin näistä verkoista lähettäjän osoite, josta lähetysvirta tulee.",
+          "port": "Käytä saman rivin porttia ja vastaanottoa UDP:n tai RTP:n kautta.",
+          "checkWide": "Valitse ”{{check}}”. Anna verkolle sen jälkeen toinen vahvistus. Valitse sitten ”{{take}}”.",
+          "several": "Aloita jokaisen uuden kohteen kohdalla taas syöttämisestä. Useita kohteita voi tallentaa yhdessä viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
+          "revokeFirst": "Peru alempana ensin tarpeettoman kohteen lupa. Sen jälkeen ”{{add}}” näkyy taas.",
+          "widen": "Jos merkinnät odottavat toisessa portissa, lisää se johonkin kohteeseen: peru kohteen lupa ja anna kohde uudelleen porttialueella, joka kattaa molemmat portit. Tämä onnistuu, jos pienimmästä suurimpaan porttiin on enintään {{ports}} porttia."
+        },
+        "progress": "Vahvistetut kohteet: {{confirmed}}, enintään {{max}}",
+        "unsavedCount": "tallentamatta: {{number}}",
+        "kinds": {
+          "http": "Nouto HTTP:n tai HTTPS:n kautta",
+          "multicast": "Multicast-ryhmät UDP:n tai RTP:n kautta",
+          "udp": "UDP tai RTP suoraan lähettäjän osoitteesta"
+        },
+        "many": {
+          "title": "Paljon ryhmiä",
+          "size": "/24-verkko koostuu 16:sta /28-verkosta. Niiden viimeinen luku alkaa arvoista 0, 16, 32 ja niin edelleen 240:een asti.",
+          "each": "Jokainen /28-verkko on oma kohteensa, jolla on oma toinen vahvistus. Käytä vain verkkoja, joita todella tarvitaan.",
+          "limit": "Lähdettä kohden ei voi olla yli {{max}} kohdetta. Yhdellä portilla ne kattavat tasan yhden /24-verkon.",
+          "ports": "Kohde voi kattaa myös enintään {{ports}} vierekkäisen portin alueen. Silloin {{max}} kohdetta kattaa saman /24-verkon kaikilla tämän alueen porteilla. Toiselle /24-verkolle tai kauempana toisistaan oleville porteille ei jää kohdetta.",
+          "rate": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Jos verkkoja on enemmän, odota {{max}} tarkistuksen jälkeen minuutti ennen seuraavien tarkistamista.",
+          "v6": "IPv6:ssa Slouchcat näyttää /64-verkkoja. Kohde kattaa enintään yhden /124-verkon eli 16 osoitetta. Siksi edes {{max}} kohdetta ei koskaan kata kokonaista /64-verkkoa. Käytä vain ryhmiä tai pieniä verkkoja, joita todella tarvitaan."
+        },
+        "limitTitle": "Tämän lähteen kaikki {{max}} kohdetta ovat käytössä",
+        "limitBody_one": "{{number}} merkintä on yhä niiden ulkopuolella ja pysyy estettynä. Slouchcat ei salli lähteelle enempää kohteita.",
+        "limitBody_other": "{{number}} merkintää on yhä niiden ulkopuolella ja pysyy estettyinä. Slouchcat ei salli lähteelle enempää kohteita.",
+        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako merkintöjä vielä.",
+        "maxNext": "Uutta kohdetta varten peru ensin jonkin kohteen lupa tai poista kohde.",
+        "interfaceMissing": "Liitäntää ei ole valittu",
+        "interfaceMissingBody": "Ilman liitäntää Slouchcat ei vastaanota tälle lähteelle mitään UDP:n, RTP:n tai multicastin kautta, ei edes vahvistetuista kohteista.",
+        "summaryNoInterface": "liitäntä puuttuu"
       },
       "refresh": {
         "byHand": "vain käsin",
@@ -4156,6 +4190,7 @@
           "cardChecks": "Lepäävien kanavien tarkistus",
           "idleCheck": "Tarkista lepäävät kanavat",
           "idleCheckHelp": "Suosikkikanavat ja aikataulun mukaiset kanavat ennen aikaikkunaansa; yksi tarkistus kerrallaan, ei koskaan lähteessä, josta parhaillaan vastaanotetaan.",
+          "idleCheckSix": "6 tunnin välein suosikkikanava tarkistetaan enintään neljä kertaa päivässä.",
           "idleCheckEvery_one": "kerran tunnissa",
           "idleCheckEvery_other": "{{count}} tunnin välein",
           "idleCheckOff": "pois",
@@ -4284,7 +4319,9 @@
         "waiting_one": "{{number}} kanava odottaa",
         "waiting_other": "{{number}} kanavaa odottaa",
         "waitingEntries_one": "{{number}} merkintä odottaa",
-        "waitingEntries_other": "{{number}} merkintää odottaa"
+        "waitingEntries_other": "{{number}} merkintää odottaa",
+        "stillWaiting_one": "{{number}} merkintä odottaa vielä lupaa.",
+        "stillWaiting_other": "{{number}} merkintää odottaa vielä lupaa."
       }
     },
     "editor": {
@@ -10694,7 +10731,10 @@
       "at": "Klo {{time}}",
       "actions": "Toiminnot: {{title}}",
       "preview": "Esikatselu",
-      "chooseTime": "Valitse kellonaika"
+      "chooseTime": "Valitse kellonaika",
+      "overlayHint": "Enter: katso käynnissä oleva ohjelma, tulevasta näytetään tiedot · Esc tai G sulkee",
+      "overlaySwitchHint": "Enter katsoo kanavaa {{channel}} · Esc tai G sulkee",
+      "cellSwitch": "{{cell}}, Enter vaihtaa tälle kanavalle"
     },
     "player": {
       "label": "Live-soitin",
@@ -10913,7 +10953,9 @@
       "channelsHint": "OK katsoo · → sydän · Kanava +/− yksi sivu · Numerot: kanava numerolla",
       "playerHint": "↑ ↓ vaihda kanavaa · ← kanavalista · → tiedot · OK ohjaimet",
       "guideHint": "OK näyttää ohjelman · OK kanavan kohdalla katsoo · Kanava +/− yksi sivu · Numerot: kanava numerolla",
-      "guideOverlayHint": "OK: katso käynnissä oleva ohjelma, tulevasta näytetään tiedot · Takaisin tai Guide sulkee"
+      "guideOverlayHint": "OK: katso käynnissä oleva ohjelma, tulevasta näytetään tiedot · Takaisin tai Guide sulkee",
+      "reminderHint": "OK: katso nyt",
+      "guideOverlaySwitchHint": "OK katsoo kanavaa {{channel}} · Takaisin tai Guide sulkee"
     },
     "programme": {
       "channelProgramme": "Kanavan ohjelmisto",

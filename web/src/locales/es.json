@@ -3524,8 +3524,8 @@
       "netTargets": {
         "step": "2a · Destinos fijos en la red doméstica",
         "panel": "Destinos en la red doméstica",
-        "intro": "Permite uno a uno cada dispositivo de la red doméstica al que esta fuente pueda acceder: para cada destino, una dirección y un puerto, por ejemplo 192.168.1.20 y 9981 o el grupo multicast 239.10.0.1 y 5000. Si introduces un nombre de host, Slouchcat lo resuelve al comprobarlo y guarda las direcciones encontradas.",
-        "none": "No hay destinos en la red doméstica.",
+        "intro": "Permite uno a uno cada destino de la red doméstica al que esta fuente pueda acceder: una dirección y un puerto por destino, por ejemplo 192.168.1.20 y 9981 o el grupo multicast 239.10.0.1 y 5000. Si introduces un nombre de host, Slouchcat lo resuelve al comprobarlo y guarda las direcciones encontradas.",
+        "none": "Aún no hay destinos permitidos.",
         "label": "Destinos fijos en la red doméstica",
         "fromHostname": "de {{hostname}}",
         "wide": "Red o rango",
@@ -3630,7 +3630,10 @@
           "interface": "Esta interfaz no existe (o ya no existe). Elige una de la lista.",
           "badUrl": "Dirección no válida. UDP y RTP solo escuchan en puertos a partir del 1024.",
           "protocol": "Elige cómo llega Slouchcat al destino: obtención por HTTP o recepción por UDP o RTP.",
-          "privilegedPort": "UDP y RTP solo escuchan en puertos a partir del 1024."
+          "privilegedPort": "UDP y RTP solo escuchan en puertos a partir del 1024.",
+          "tooFast_one": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} segundo más y vuelve a elegir «{{check}}». Los destinos que ya has añadido se mantienen.",
+          "tooFast_many": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} de segundos más y vuelve a elegir «{{check}}». Los destinos que ya has añadido se mantienen.",
+          "tooFast_other": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} segundos más y vuelve a elegir «{{check}}». Los destinos que ya has añadido se mantienen."
         },
         "toStep": "Volver al paso 2: confirmar destino",
         "open": "Abrir destinos en la red doméstica",
@@ -3678,8 +3681,41 @@
         "steps": {
           "device": "Introduce el dispositivo de esta red con este puerto; si hay varias filas, cada uno por separado.",
           "check": "Elige «{{check}}» y después «{{take}}».",
-          "save": "Confirma el permiso y elige «{{save}}»."
-        }
+          "save": "Confirma el permiso y elige «{{save}}».",
+          "interface": "Más abajo, en «{{field}}», elige la interfaz por la que llega la transmisión.",
+          "group": "Introduce un grupo multicast de una de estas redes. Con «{{wide}}», un destino abarca varios grupos consecutivos, como máximo {{prefix}}, y si hace falta un rango de como máximo {{ports}} puertos contiguos.",
+          "sender": "Introduce, de una de estas redes, la dirección del emisor desde la que llega la transmisión.",
+          "port": "Usa el puerto de la misma fila y la recepción por UDP o RTP.",
+          "checkWide": "Elige «{{check}}». Si es una red, da después la segunda confirmación. Luego elige «{{take}}».",
+          "several": "Para cada destino adicional, vuelve a empezar introduciendo la dirección. Puedes guardar varios destinos juntos, como muy tarde {{minutes}} minutos después del primer «{{check}}».",
+          "revokeFirst": "Más abajo, revoca primero un destino que no necesites. Después vuelve a aparecer «{{add}}».",
+          "widen": "Si hay entradas esperando en otro puerto, inclúyelo en un destino: revoca el destino y vuelve a introducirlo con un rango de puertos que abarque ambos puertos. Esto funciona si del puerto más bajo al más alto hay como máximo {{ports}} puertos."
+        },
+        "progress": "Destinos confirmados: {{confirmed}} de un máximo de {{max}}",
+        "unsavedCount": "aún sin guardar: {{number}}",
+        "kinds": {
+          "http": "Obtención por HTTP o HTTPS",
+          "multicast": "Grupos multicast por UDP o RTP",
+          "udp": "UDP o RTP directamente desde una dirección del emisor"
+        },
+        "many": {
+          "title": "Muchos grupos",
+          "size": "Una red /24 consta de 16 redes /28. Su último número empieza en 0, 16, 32 y así sucesivamente hasta 240.",
+          "each": "Cada red /28 es un destino propio con su propia segunda confirmación. Usa solo las redes que de verdad necesites.",
+          "limit": "No es posible tener más de {{max}} destinos por fuente. Con un puerto abarcan exactamente una red /24.",
+          "ports": "Un destino también puede abarcar un rango de como máximo {{ports}} puertos contiguos. Entonces los {{max}} destinos abarcan la misma red /24 con todos los puertos de ese rango. No queda ningún destino para una segunda red /24 ni para puertos más separados entre sí.",
+          "rate": "«{{check}}» funciona como máximo {{max}} veces por minuto. Con más redes, espera un minuto después de {{max}} comprobaciones antes de comprobar las siguientes.",
+          "v6": "En IPv6, Slouchcat muestra redes /64. Un destino abarca como máximo una red /124, es decir, 16 direcciones. Por eso ni siquiera {{max}} destinos abarcan nunca una red /64 entera. Usa solo los grupos o las redes pequeñas que de verdad necesites."
+        },
+        "limitTitle": "Los {{max}} destinos de esta fuente están en uso",
+        "limitBody_one": "{{number}} entrada sigue fuera de ellos y permanece bloqueada. Slouchcat no admite más destinos para una fuente.",
+        "limitBody_many": "{{number}} de entradas siguen fuera de ellos y permanecen bloqueadas. Slouchcat no admite más destinos para una fuente.",
+        "limitBody_other": "{{number}} entradas siguen fuera de ellos y permanecen bloqueadas. Slouchcat no admite más destinos para una fuente.",
+        "limitUnsaved": "Los {{max}} destinos están en uso. Después de guardar verás si aún hay entradas esperando.",
+        "maxNext": "Para añadir otro destino, primero revoca o quita uno.",
+        "interfaceMissing": "Ninguna interfaz elegida",
+        "interfaceMissingBody": "Sin interfaz, Slouchcat no recibe nada por UDP, RTP o multicast para esta fuente, ni siquiera de destinos confirmados.",
+        "summaryNoInterface": "falta la interfaz"
       },
       "refresh": {
         "byHand": "solo a mano",
@@ -4344,6 +4380,7 @@
           "cardChecks": "Comprobación de canales en reposo",
           "idleCheck": "Comprobar canales en reposo",
           "idleCheckHelp": "Canales favoritos y canales con programación antes de su franja horaria; una comprobación a la vez, nunca en una fuente que se está recibiendo.",
+          "idleCheckSix": "Con un intervalo de 6 horas, un canal favorito se comprueba hasta cuatro veces al día.",
           "idleCheckEvery_one": "cada hora",
           "idleCheckEvery_many": "cada {{count}} de horas",
           "idleCheckEvery_other": "cada {{count}} horas",
@@ -4483,7 +4520,10 @@
         "waiting_other": "{{number}} canales en espera",
         "waitingEntries_one": "{{number}} entrada en espera",
         "waitingEntries_many": "{{number}} de entradas en espera",
-        "waitingEntries_other": "{{number}} entradas en espera"
+        "waitingEntries_other": "{{number}} entradas en espera",
+        "stillWaiting_one": "{{number}} entrada sigue esperando el permiso.",
+        "stillWaiting_many": "{{number}} de entradas siguen esperando el permiso.",
+        "stillWaiting_other": "{{number}} entradas siguen esperando el permiso."
       }
     },
     "editor": {
@@ -11127,7 +11167,10 @@
       "at": "A las {{time}}",
       "actions": "Acciones para {{title}}",
       "preview": "Vista previa",
-      "chooseTime": "Elegir hora"
+      "chooseTime": "Elegir hora",
+      "overlayHint": "Intro: ver un programa en emisión; en uno futuro, mostrar los detalles · Esc o G cierra",
+      "overlaySwitchHint": "Intro: ver {{channel}} · Esc o G cierra",
+      "cellSwitch": "{{cell}}, Intro cambia a este canal"
     },
     "player": {
       "label": "Reproductor de TV en directo",
@@ -11349,7 +11392,9 @@
       "channelsHint": "OK ver · → corazón · Canal +/− una página · Cifras: canal por número",
       "playerHint": "↑ ↓ cambiar de canal · ← lista de canales · → información · OK controles",
       "guideHint": "OK muestra el programa · OK en el canal ver · Canal +/− una página · Cifras: canal por número",
-      "guideOverlayHint": "OK: ver un programa en emisión; en uno futuro, mostrar los detalles · Atrás o Guide cierra"
+      "guideOverlayHint": "OK: ver un programa en emisión; en uno futuro, mostrar los detalles · Atrás o Guide cierra",
+      "reminderHint": "OK: ver ahora",
+      "guideOverlaySwitchHint": "OK: ver {{channel}} · Atrás o Guide cierra"
     },
     "programme": {
       "channelProgramme": "Programación del canal",

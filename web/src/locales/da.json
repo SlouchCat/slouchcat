@@ -3396,8 +3396,8 @@
       "netTargets": {
         "step": "2a · Faste mål på hjemmenetværket",
         "panel": "Mål på hjemmenetværket",
-        "intro": "Tillad hver enhed på hjemmenetværket, som denne kilde må nå, én ad gangen: pr. mål én adresse og én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000. Slouchcat slår et værtsnavn op, når du kontrollerer det, og gemmer de fundne adresser.",
-        "none": "Ingen mål på hjemmenetværket.",
+        "intro": "Tillad hvert mål på hjemmenetværket, som denne kilde må nå, ét ad gangen: pr. mål én adresse og én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000. Slouchcat slår et værtsnavn op, når du kontrollerer det, og gemmer de fundne adresser.",
+        "none": "Ingen mål tilladt endnu.",
         "label": "Faste mål på hjemmenetværket",
         "fromHostname": "fra {{hostname}}",
         "wide": "Netværk eller område",
@@ -3497,7 +3497,9 @@
           "interface": "Dette interface findes ikke (længere). Vælg et fra listen.",
           "badUrl": "Ugyldig adresse. UDP og RTP lytter kun på porte fra 1024.",
           "protocol": "Vælg, hvordan Slouchcat når målet: hentning via HTTP eller modtagelse via UDP eller RTP.",
-          "privilegedPort": "UDP og RTP lytter kun på porte fra 1024."
+          "privilegedPort": "UDP og RTP lytter kun på porte fra 1024.",
+          "tooFast_one": "»{{check}}« virker højst {{max}} gange i minuttet. Vent {{count}} sekund mere, og vælg så »{{check}}« igen. Mål, du allerede har tilføjet, bliver stående.",
+          "tooFast_other": "»{{check}}« virker højst {{max}} gange i minuttet. Vent {{count}} sekunder mere, og vælg så »{{check}}« igen. Mål, du allerede har tilføjet, bliver stående."
         },
         "toStep": "Tilbage til trin 2: bekræft mål",
         "open": "Åbn mål på hjemmenetværket",
@@ -3539,8 +3541,40 @@
         "steps": {
           "device": "Angiv enheden fra dette netværk med denne port; ved flere rækker hver for sig.",
           "check": "Vælg »{{check}}« og derefter »{{take}}«.",
-          "save": "Bekræft tilladelsen, og vælg »{{save}}«."
-        }
+          "save": "Bekræft tilladelsen, og vælg »{{save}}«.",
+          "interface": "Vælg nedenfor ved »{{field}}« det netværksinterface, som streamen kommer ind på.",
+          "group": "Angiv en multicastgruppe fra et af disse netværk. Med »{{wide}}« omfatter ét mål flere grupper i træk, højst {{prefix}}, og om nødvendigt et område på højst {{ports}} tilstødende porte.",
+          "sender": "Angiv fra et af disse netværk den afsenderadresse, som streamen kommer fra.",
+          "port": "Brug porten fra samme række og modtagelse via UDP eller RTP.",
+          "checkWide": "Vælg »{{check}}«. Ved et netværk giver du derefter den anden bekræftelse. Vælg så »{{take}}«.",
+          "several": "For hvert yderligere mål begynder du forfra med at angive det. Du kan gemme flere mål samlet, senest {{minutes}} minutter efter første gang, du valgte »{{check}}«.",
+          "revokeFirst": "Tilbagekald først et mål nedenfor, som du ikke har brug for. Derefter vises »{{add}}« igen.",
+          "widen": "Venter poster på en anden port, så tag den med i et mål: Tilbagekald målet, og angiv det igen med et portområde, der omfatter begge porte. Det kan lade sig gøre, hvis der højst er {{ports}} porte fra den laveste til den højeste."
+        },
+        "progress": "Bekræftede mål: {{confirmed}} af højst {{max}}",
+        "unsavedCount": "ikke gemt endnu: {{number}}",
+        "kinds": {
+          "http": "Hentning via HTTP eller HTTPS",
+          "multicast": "Multicastgrupper via UDP eller RTP",
+          "udp": "UDP eller RTP direkte fra en afsenderadresse"
+        },
+        "many": {
+          "title": "Mange grupper",
+          "size": "Et /24-netværk består af 16 /28-netværk. Deres sidste tal begynder ved 0, 16, 32 og så videre op til 240.",
+          "each": "Hvert /28-netværk er et selvstændigt mål med sin egen anden bekræftelse. Brug kun de netværk, du virkelig har brug for.",
+          "limit": "Mere end {{max}} mål pr. kilde er ikke muligt. Med én port dækker de præcis ét /24-netværk.",
+          "ports": "Et mål kan også omfatte et område på højst {{ports}} tilstødende porte. Så dækker de {{max}} mål det samme /24-netværk med alle porte i dette område. Der er ikke flere mål til et andet /24-netværk eller til porte, der ligger længere fra hinanden.",
+          "rate": "»{{check}}« virker højst {{max}} gange i minuttet. Med flere netværk venter du et minut efter {{max}} kontroller, før du kontrollerer de næste.",
+          "v6": "Ved IPv6 viser Slouchcat /64-netværk. Et mål omfatter højst ét /124-netværk, altså 16 adresser. Derfor dækker selv {{max}} mål aldrig et helt /64-netværk. Brug kun de grupper eller små netværk, du virkelig har brug for."
+        },
+        "limitTitle": "Alle {{max}} mål for denne kilde er i brug",
+        "limitBody_one": "{{number}} post ligger stadig uden for dem og forbliver blokeret. Slouchcat tillader ikke flere mål for én kilde.",
+        "limitBody_other": "{{number}} poster ligger stadig uden for dem og forbliver blokerede. Slouchcat tillader ikke flere mål for én kilde.",
+        "limitUnsaved": "Alle {{max}} mål er i brug. Når du har gemt, kan du se, om der stadig venter poster.",
+        "maxNext": "Tilbagekald eller fjern først et mål for at tilføje et nyt.",
+        "interfaceMissing": "Intet netværksinterface valgt",
+        "interfaceMissingBody": "Uden netværksinterface modtager Slouchcat intet via UDP, RTP eller multicast for denne kilde, heller ikke fra bekræftede mål.",
+        "summaryNoInterface": "netværksinterface mangler"
       },
       "refresh": {
         "byHand": "kun manuelt",
@@ -4156,6 +4190,7 @@
           "cardChecks": "Kontrol af hvilende kanaler",
           "idleCheck": "Kontrollér hvilende kanaler",
           "idleCheckHelp": "Favoritkanaler og kanaler med tidsplan før deres tidsvindue; én kontrol ad gangen, aldrig på en kilde, der modtages fra lige nu.",
+          "idleCheckSix": "Med et interval på 6 timer kontrolleres en favoritkanal op til fire gange om dagen.",
           "idleCheckEvery_one": "hver time",
           "idleCheckEvery_other": "hver {{count}}. time",
           "idleCheckOff": "fra",
@@ -4284,7 +4319,9 @@
         "waiting_one": "{{number}} kanal venter",
         "waiting_other": "{{number}} kanaler venter",
         "waitingEntries_one": "{{number}} post venter",
-        "waitingEntries_other": "{{number}} poster venter"
+        "waitingEntries_other": "{{number}} poster venter",
+        "stillWaiting_one": "{{number}} post venter stadig på tilladelse.",
+        "stillWaiting_other": "{{number}} poster venter stadig på tilladelse."
       }
     },
     "editor": {
@@ -10694,7 +10731,10 @@
       "at": "Kl. {{time}}",
       "actions": "Handlinger for {{title}}",
       "preview": "Forhåndsvisning",
-      "chooseTime": "Vælg tidspunkt"
+      "chooseTime": "Vælg tidspunkt",
+      "overlayHint": "Enter: se et program, der vises nu, et kommende viser detaljer · Esc eller G lukker",
+      "overlaySwitchHint": "Enter ser {{channel}} · Esc eller G lukker",
+      "cellSwitch": "{{cell}}, Enter skifter til denne kanal"
     },
     "player": {
       "label": "Live-afspiller",
@@ -10913,7 +10953,9 @@
       "channelsHint": "OK ser · → hjerte · Kanal +/− en side · Cifre: kanal efter nummer",
       "playerHint": "↑ ↓ skift kanal · ← kanalliste · → info · OK betjening",
       "guideHint": "OK viser programmet · OK på kanalen ser · Kanal +/− en side · Cifre: kanal efter nummer",
-      "guideOverlayHint": "OK: se et program, der vises nu, et kommende viser detaljer · Tilbage eller Guide lukker"
+      "guideOverlayHint": "OK: se et program, der vises nu, et kommende viser detaljer · Tilbage eller Guide lukker",
+      "reminderHint": "OK: se nu",
+      "guideOverlaySwitchHint": "OK ser {{channel}} · Tilbage eller Guide lukker"
     },
     "programme": {
       "channelProgramme": "Kanalens program",

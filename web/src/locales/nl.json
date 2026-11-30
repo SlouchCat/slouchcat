@@ -3396,8 +3396,8 @@
       "netTargets": {
         "step": "2a · Vaste doelen in het thuisnetwerk",
         "panel": "Doelen in het thuisnetwerk",
-        "intro": "Sta elk apparaat in het thuisnetwerk dat deze bron mag bereiken één voor één toe: per doel een adres en een poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
-        "none": "Geen doelen in het thuisnetwerk.",
+        "intro": "Sta elk doel in het thuisnetwerk dat deze bron mag bereiken één voor één toe: per doel een adres en een poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
+        "none": "Nog geen doelen toegestaan.",
         "label": "Vaste doelen in het thuisnetwerk",
         "fromHostname": "via {{hostname}}",
         "wide": "Netwerk of bereik",
@@ -3497,7 +3497,9 @@
           "interface": "Deze interface bestaat niet (meer). Kies er een uit de lijst.",
           "badUrl": "Ongeldig adres. UDP en RTP luisteren alleen op poorten vanaf 1024.",
           "protocol": "Kies hoe Slouchcat het doel bereikt: ophalen via HTTP of ontvangen via UDP of RTP.",
-          "privilegedPort": "UDP en RTP luisteren alleen op poorten vanaf 1024."
+          "privilegedPort": "UDP en RTP luisteren alleen op poorten vanaf 1024.",
+          "tooFast_one": "“{{check}}” werkt maximaal {{max}} keer per minuut. Wacht nog {{count}} seconde en kies dan opnieuw “{{check}}”. Doelen die je al hebt overgenomen, blijven staan.",
+          "tooFast_other": "“{{check}}” werkt maximaal {{max}} keer per minuut. Wacht nog {{count}} seconden en kies dan opnieuw “{{check}}”. Doelen die je al hebt overgenomen, blijven staan."
         },
         "toStep": "Terug naar stap 2: doel bevestigen",
         "open": "Doelen in het thuisnetwerk openen",
@@ -3539,8 +3541,40 @@
         "steps": {
           "device": "Voer het apparaat uit dit netwerk met deze poort in; bij meerdere regels elk apart.",
           "check": "Kies “{{check}}” en daarna “{{take}}”.",
-          "save": "Bevestig de toestemming en kies “{{save}}”."
-        }
+          "save": "Bevestig de toestemming en kies “{{save}}”.",
+          "interface": "Kies hieronder bij “{{field}}” de interface waarop de stream binnenkomt.",
+          "group": "Voer een multicastgroep uit een van deze netwerken in. Met “{{wide}}” omvat één doel meerdere opeenvolgende groepen, maximaal {{prefix}}, en zo nodig een bereik van maximaal {{ports}} aangrenzende poorten.",
+          "sender": "Voer uit een van deze netwerken het afzenderadres in waar de stream vandaan komt.",
+          "port": "Gebruik de poort van dezelfde regel en ontvangst via UDP of RTP.",
+          "checkWide": "Kies “{{check}}”. Geef bij een netwerk daarna de tweede bevestiging. Kies dan “{{take}}”.",
+          "several": "Begin voor elk volgend doel weer met invoeren. Je kunt meerdere doelen samen opslaan, uiterlijk {{minutes}} minuten na de eerste keer “{{check}}”.",
+          "revokeFirst": "Trek hieronder eerst een doel in dat je niet nodig hebt. Daarna verschijnt “{{add}}” weer.",
+          "widen": "Wachten er items op een andere poort, neem die dan op in een doel: trek het doel in en voer het opnieuw in met een poortbereik dat beide poorten omvat. Dat kan als er van de laagste tot de hoogste poort maximaal {{ports}} poorten liggen."
+        },
+        "progress": "Bevestigde doelen: {{confirmed}} van maximaal {{max}}",
+        "unsavedCount": "nog niet opgeslagen: {{number}}",
+        "kinds": {
+          "http": "Ophalen via HTTP of HTTPS",
+          "multicast": "Multicastgroepen via UDP of RTP",
+          "udp": "UDP of RTP rechtstreeks van een afzenderadres"
+        },
+        "many": {
+          "title": "Veel groepen",
+          "size": "Een /24-netwerk bestaat uit 16 /28-netwerken. Hun laatste getal begint bij 0, 16, 32 enzovoort tot 240.",
+          "each": "Elk /28-netwerk is een apart doel met een eigen tweede bevestiging. Gebruik alleen de netwerken die je echt nodig hebt.",
+          "limit": "Meer dan {{max}} doelen per bron kan niet. Met één poort dekken ze precies één /24-netwerk.",
+          "ports": "Een doel kan ook een bereik van maximaal {{ports}} aangrenzende poorten omvatten. De {{max}} doelen dekken dan hetzelfde /24-netwerk met alle poorten van dat bereik. Voor een tweede /24-netwerk of voor poorten die verder uit elkaar liggen, is geen doel meer vrij.",
+          "rate": "“{{check}}” werkt maximaal {{max}} keer per minuut. Wacht bij meer netwerken na {{max}} controles een minuut voordat je de volgende controleert.",
+          "v6": "Bij IPv6 toont Slouchcat /64-netwerken. Een doel omvat maximaal één /124-netwerk, dus 16 adressen. Ook {{max}} doelen dekken daarom nooit een heel /64-netwerk. Gebruik alleen de groepen of kleine netwerken die je echt nodig hebt."
+        },
+        "limitTitle": "Alle {{max}} doelen van deze bron zijn in gebruik",
+        "limitBody_one": "{{number}} item ligt nog buiten deze doelen en blijft geblokkeerd. Slouchcat staat niet meer doelen per bron toe.",
+        "limitBody_other": "{{number}} items liggen nog buiten deze doelen en blijven geblokkeerd. Slouchcat staat niet meer doelen per bron toe.",
+        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog items wachten.",
+        "maxNext": "Trek eerst een doel in of haal er een weg om een nieuw doel toe te voegen.",
+        "interfaceMissing": "Geen interface gekozen",
+        "interfaceMissingBody": "Zonder interface ontvangt Slouchcat voor deze bron niets via UDP, RTP of multicast, ook niet van bevestigde doelen.",
+        "summaryNoInterface": "interface ontbreekt"
       },
       "refresh": {
         "byHand": "alleen met de hand",
@@ -4156,6 +4190,7 @@
           "cardChecks": "Controle van rustende zenders",
           "idleCheck": "Rustende zenders controleren",
           "idleCheckHelp": "Favoriete zenders en zenders met een schema vóór hun tijdvenster; één controle tegelijk, nooit bij een bron waarvan nu wordt ontvangen.",
+          "idleCheckSix": "Bij een interval van 6 uur wordt een favoriete zender tot vier keer per dag gecontroleerd.",
           "idleCheckEvery_one": "elk uur",
           "idleCheckEvery_other": "elke {{count}} uur",
           "idleCheckOff": "uit",
@@ -4284,7 +4319,9 @@
         "waiting_one": "{{number}} zender wacht",
         "waiting_other": "{{number}} zenders wachten",
         "waitingEntries_one": "{{number}} item wacht",
-        "waitingEntries_other": "{{number}} items wachten"
+        "waitingEntries_other": "{{number}} items wachten",
+        "stillWaiting_one": "{{number}} item wacht nog op toestemming.",
+        "stillWaiting_other": "{{number}} items wachten nog op toestemming."
       }
     },
     "editor": {
@@ -10694,7 +10731,10 @@
       "at": "Om {{time}}",
       "actions": "Acties voor {{title}}",
       "preview": "Voorbeeld",
-      "chooseTime": "Kies een tijd"
+      "chooseTime": "Kies een tijd",
+      "overlayHint": "Enter: een lopend programma bekijken, bij een toekomstig de details · Esc of G sluit",
+      "overlaySwitchHint": "Enter kijkt naar {{channel}} · Esc of G sluit",
+      "cellSwitch": "{{cell}}, Enter schakelt naar deze zender"
     },
     "player": {
       "label": "Live-tv-speler",
@@ -10913,7 +10953,9 @@
       "channelsHint": "OK kijkt · → hartje · Zender +/− een pagina · Cijfers: zender op nummer",
       "playerHint": "↑ ↓ zender wisselen · ← zenderlijst · → info · OK bediening",
       "guideHint": "OK toont het programma · OK op de zender kijkt · Zender +/− een pagina · Cijfers: zender op nummer",
-      "guideOverlayHint": "OK: een lopend programma bekijken, bij een toekomstig de details · Terug of Guide sluit"
+      "guideOverlayHint": "OK: een lopend programma bekijken, bij een toekomstig de details · Terug of Guide sluit",
+      "reminderHint": "OK: nu kijken",
+      "guideOverlaySwitchHint": "OK kijkt naar {{channel}} · Terug of Guide sluit"
     },
     "programme": {
       "channelProgramme": "Programma van de zender",

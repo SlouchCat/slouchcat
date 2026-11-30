@@ -3396,8 +3396,8 @@
       "netTargets": {
         "step": "2a · Ev ağındaki sabit hedefler",
         "panel": "Ev ağındaki hedefler",
-        "intro": "Bu kaynağın erişebileceği ev ağındaki her cihaza tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
-        "none": "Ev ağında hedef yok.",
+        "intro": "Bu kaynağın erişebileceği ev ağındaki her hedefe tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
+        "none": "Henüz izin verilen hedef yok.",
         "label": "Ev ağındaki sabit hedefler",
         "fromHostname": "çözümlenen ad: {{hostname}}",
         "wide": "Ağ veya aralık",
@@ -3497,7 +3497,9 @@
           "interface": "Bu arabirim (artık) yok. Listeden bir arabirim seçin.",
           "badUrl": "Geçersiz adres. UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
           "protocol": "Slouchcat’in hedefe nasıl ulaşacağını seçin: HTTP üzerinden çekme veya UDP ya da RTP üzerinden alım.",
-          "privilegedPort": "UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler."
+          "privilegedPort": "UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
+          "tooFast_one": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Eklediğiniz hedefler korunur.",
+          "tooFast_other": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Eklediğiniz hedefler korunur."
         },
         "toStep": "2. adıma dön: hedefi onayla",
         "open": "Ev ağındaki hedefleri aç",
@@ -3539,8 +3541,40 @@
         "steps": {
           "device": "Bu ağdaki cihazı bu bağlantı noktasıyla girin; birden çok satır varsa her cihazı ayrı ayrı girin.",
           "check": "Önce “{{check}}”, ardından “{{take}}” seçeneğini seçin.",
-          "save": "İzni onaylayın ve “{{save}}” seçeneğini seçin."
-        }
+          "save": "İzni onaylayın ve “{{save}}” seçeneğini seçin.",
+          "interface": "Aşağıda “{{field}}” alanında yayının geldiği arabirimi seçin.",
+          "group": "Bu ağlardan birinden bir multicast grubu girin. “{{wide}}” ile bir hedef, en fazla {{prefix}} olmak üzere ardışık birden çok grubu ve gerekirse en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralığı kapsar.",
+          "sender": "Bu ağlardan birinden yayının geldiği gönderen adresini girin.",
+          "port": "Aynı satırdaki bağlantı noktasını ve UDP veya RTP üzerinden alımı kullanın.",
+          "checkWide": "“{{check}}” seçeneğini seçin. Bir ağ için ardından ikinci onayı verin. Sonra “{{take}}” seçeneğini seçin.",
+          "several": "Her yeni hedef için yeniden girişle başlayın. Birden çok hedefi birlikte kaydedebilirsiniz; bunu en geç ilk “{{check}}” işleminden {{minutes}} dakika sonra yapın.",
+          "revokeFirst": "Aşağıda önce ihtiyacınız olmayan bir hedefin iznini kaldırın. Ardından “{{add}}” yeniden görünür.",
+          "widen": "Liste kayıtları başka bir bağlantı noktasında bekliyorsa onu bir hedefe ekleyin: hedefin iznini kaldırın ve hedefi her iki bağlantı noktasını kapsayan bir bağlantı noktası aralığıyla yeniden girin. Bu, en küçükten en büyüğe en fazla {{ports}} bağlantı noktası varsa mümkündür."
+        },
+        "progress": "Onaylanan hedefler: {{confirmed}} / en fazla {{max}}",
+        "unsavedCount": "henüz kaydedilmedi: {{number}}",
+        "kinds": {
+          "http": "HTTP veya HTTPS üzerinden alma",
+          "multicast": "UDP veya RTP üzerinden multicast grupları",
+          "udp": "Doğrudan bir gönderen adresinden UDP veya RTP"
+        },
+        "many": {
+          "title": "Çok sayıda grup",
+          "size": "Bir /24 ağı 16 adet /28 ağından oluşur. Bunların son sayısı 0, 16, 32’den başlar ve bu şekilde 240’a kadar devam eder.",
+          "each": "Her /28 ağı, kendi ikinci onayı olan ayrı bir hedeftir. Yalnızca gerçekten ihtiyacınız olan ağları kullanın.",
+          "limit": "Kaynak başına {{max}} hedeften fazlası mümkün değildir. Tek bağlantı noktasıyla tam olarak bir /24 ağını kapsarlar.",
+          "ports": "Bir hedef, en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralığı da kapsayabilir. O zaman {{max}} hedef aynı /24 ağını bu aralığın tüm bağlantı noktalarıyla kapsar. İkinci bir /24 ağı veya birbirinden daha uzak bağlantı noktaları için hedef kalmaz.",
+          "rate": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. Daha fazla ağ varsa {{max}} denetimden sonra sonrakileri denetlemeden önce bir dakika bekleyin.",
+          "v6": "IPv6’da Slouchcat /64 ağlarını gösterir. Bir hedef en fazla bir /124 ağını, yani 16 adresi kapsar. Bu yüzden {{max}} hedef bile hiçbir zaman bütün bir /64 ağını kapsamaz. Yalnızca gerçekten ihtiyacınız olan grupları veya küçük ağları kullanın."
+        },
+        "limitTitle": "Bu kaynağın {{max}} hedefinin tümü kullanımda",
+        "limitBody_one": "{{number}} liste kaydı hâlâ bunların dışında ve engelli kalıyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitBody_other": "{{number}} liste kaydı hâlâ bunların dışında ve engelli kalıyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra bekleyen liste kaydı olup olmadığını görürsünüz.",
+        "maxNext": "Başka bir hedef eklemek için önce birinin iznini kaldırın veya birini kaldırın.",
+        "interfaceMissing": "Arabirim seçilmedi",
+        "interfaceMissingBody": "Arabirim olmadan Slouchcat bu kaynak için UDP, RTP veya multicast üzerinden hiçbir şey almaz, onaylanmış hedeflerden bile.",
+        "summaryNoInterface": "arabirim eksik"
       },
       "refresh": {
         "byHand": "yalnızca elle",
@@ -4156,6 +4190,7 @@
           "cardChecks": "Duran kanalların denetimi",
           "idleCheck": "Duran kanalları denetle",
           "idleCheckHelp": "Favori kanallar ve zamanlaması olan kanallar, zaman aralıklarından önce; aynı anda tek denetim, o anda alım yapılan bir kaynakta asla.",
+          "idleCheckSix": "6 saat ayarında favori bir kanal günde en fazla dört kez denetlenir.",
           "idleCheckEvery_one": "saatte bir",
           "idleCheckEvery_other": "{{count}} saatte bir",
           "idleCheckOff": "kapalı",
@@ -4284,7 +4319,9 @@
         "waiting_one": "{{number}} kanal bekliyor",
         "waiting_other": "{{number}} kanal bekliyor",
         "waitingEntries_one": "{{number}} liste kaydı bekliyor",
-        "waitingEntries_other": "{{number}} liste kaydı bekliyor"
+        "waitingEntries_other": "{{number}} liste kaydı bekliyor",
+        "stillWaiting_one": "{{number}} liste kaydı hâlâ izin bekliyor.",
+        "stillWaiting_other": "{{number}} liste kaydı hâlâ izin bekliyor."
       }
     },
     "editor": {
@@ -10694,7 +10731,10 @@
       "at": "Saat {{time}}",
       "actions": "{{title}} için işlemler",
       "preview": "Önizleme",
-      "chooseTime": "Saat seçin"
+      "chooseTime": "Saat seçin",
+      "overlayHint": "Enter: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Esc veya G kapatır",
+      "overlaySwitchHint": "Enter {{channel}} kanalını açar · Esc veya G kapatır",
+      "cellSwitch": "{{cell}}, Enter bu kanala geçer"
     },
     "player": {
       "label": "Canlı oynatıcı",
@@ -10913,7 +10953,9 @@
       "channelsHint": "OK izler · → kalp · Kanal +/− bir sayfa · Rakamlar: numarayla kanal",
       "playerHint": "↑ ↓ kanal değiştir · ← kanal listesi · → bilgi · OK kumandalar",
       "guideHint": "OK programı gösterir · Kanalda OK izler · Kanal +/− bir sayfa · Rakamlar: numarayla kanal",
-      "guideOverlayHint": "OK: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Geri veya Guide kapatır"
+      "guideOverlayHint": "OK: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Geri veya Guide kapatır",
+      "reminderHint": "OK: şimdi izle",
+      "guideOverlaySwitchHint": "OK {{channel}} kanalını açar · Geri veya Guide kapatır"
     },
     "programme": {
       "channelProgramme": "Kanal yayın akışı",

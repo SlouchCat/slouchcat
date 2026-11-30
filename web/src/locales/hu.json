@@ -3396,8 +3396,8 @@
       "netTargets": {
         "step": "2a · Rögzített célok az otthoni hálózatban",
         "panel": "Célok az otthoni hálózatban",
-        "intro": "Egyenként engedélyezze az otthoni hálózat minden olyan eszközét, amelyet ez a forrás elérhet: célonként egy címet és egy portot, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicast-csoport és 5000. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és a talált címeket tárolja.",
-        "none": "Nincsenek célok az otthoni hálózatban.",
+        "intro": "Egyenként engedélyezze az otthoni hálózat minden olyan célját, amelyet ez a forrás elérhet: célonként egy címet és egy portot, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicastcsoport és 5000. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és a talált címeket tárolja.",
+        "none": "Még nincs engedélyezett cél.",
         "label": "Rögzített célok az otthoni hálózatban",
         "fromHostname": "feloldva innen: {{hostname}}",
         "wide": "Hálózat vagy tartomány",
@@ -3497,7 +3497,9 @@
           "interface": "Ez az interfész (már) nem létezik. Válasszon egyet a listából.",
           "badUrl": "Érvénytelen cím. Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
           "protocol": "Válassza ki, hogyan éri el a Slouchcat a célt: lekérés HTTP-n keresztül vagy vétel UDP-n vagy RTP-n keresztül.",
-          "privilegedPort": "Az UDP és az RTP csak 1024-től kezdődő portokon figyel."
+          "privilegedPort": "Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
+          "tooFast_one": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már hozzáadott célok megmaradnak.",
+          "tooFast_other": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már hozzáadott célok megmaradnak."
         },
         "toStep": "Vissza a 2. lépéshez: cél megerősítése",
         "open": "Otthoni hálózati célok megnyitása",
@@ -3539,8 +3541,40 @@
         "steps": {
           "device": "Adja meg az ebben a hálózatban lévő eszközt ezzel a porttal; több sor esetén mindegyiket külön.",
           "check": "Válassza a következőt: „{{check}}”, majd: „{{take}}”.",
-          "save": "Erősítse meg az engedélyt, és válassza a következőt: „{{save}}”."
-        }
+          "save": "Erősítse meg az engedélyt, és válassza a következőt: „{{save}}”.",
+          "interface": "Lent az „{{field}}” mezőben válassza ki azt az interfészt, amelyen a stream érkezik.",
+          "group": "Adjon meg egy multicastcsoportot ezen hálózatok egyikéből. A „{{wide}}” lehetőséggel egy cél több egymást követő csoportot is lefed, legfeljebb {{prefix}} méretig, és szükség esetén egy legfeljebb {{ports}} szomszédos portból álló tartományt.",
+          "sender": "Adja meg ezen hálózatok egyikéből a küldő címét, ahonnan a stream érkezik.",
+          "port": "Használja ugyanannak a sornak a portját és az UDP-n vagy RTP-n keresztüli vételt.",
+          "checkWide": "Válassza a következőt: „{{check}}”. Hálózat esetén ezután adja meg a második megerősítést. Majd válassza a következőt: „{{take}}”.",
+          "several": "Minden további célnál kezdje újra a megadással. Több célt együtt is menthet, legkésőbb {{minutes}} perccel az első „{{check}}” után.",
+          "revokeFirst": "Lent először vonjon vissza egy célt, amelyre nincs szüksége. Ezután újra megjelenik a következő: „{{add}}”.",
+          "widen": "Ha bejegyzések egy másik porton várnak, vegye fel azt egy célba: vonja vissza a célt, és adja meg újra egy olyan porttartománnyal, amely mindkét portot lefedi. Ez akkor működik, ha a legkisebbtől a legnagyobb portig legfeljebb {{ports}} port van."
+        },
+        "progress": "Megerősített célok: {{confirmed}} / legfeljebb {{max}}",
+        "unsavedCount": "még nincs mentve: {{number}}",
+        "kinds": {
+          "http": "Lekérés HTTP-n vagy HTTPS-en keresztül",
+          "multicast": "Multicastcsoportok UDP-n vagy RTP-n keresztül",
+          "udp": "UDP vagy RTP közvetlenül egy küldő címéről"
+        },
+        "many": {
+          "title": "Sok csoport",
+          "size": "Egy /24-es hálózat 16 darab /28-as hálózatból áll. Ezek utolsó száma 0-nál, 16-nál, 32-nél és így tovább 240-ig kezdődik.",
+          "each": "Minden /28-as hálózat külön cél, saját második megerősítéssel. Csak azokat a hálózatokat használja, amelyekre valóban szüksége van.",
+          "limit": "Forrásonként legfeljebb {{max}} cél lehetséges. Egy porttal pontosan egy /24-es hálózatot fednek le.",
+          "ports": "Egy cél egy legfeljebb {{ports}} szomszédos portból álló tartományt is lefedhet. Ekkor a {{max}} cél ugyanazt a /24-es hálózatot fedi le a tartomány összes portjával. Egy második /24-es hálózathoz vagy egymástól távolabb eső portokhoz nem marad szabad cél.",
+          "rate": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Több hálózat esetén {{max}} ellenőrzés után várjon egy percet, mielőtt a következőket ellenőrzi.",
+          "v6": "IPv6 esetén a Slouchcat /64-es hálózatokat mutat. Egy cél legfeljebb egy /124-es hálózatot fed le, azaz 16 címet. Ezért még {{max}} cél sem fed le soha egy teljes /64-es hálózatot. Csak azokat a csoportokat vagy kis hálózatokat használja, amelyekre valóban szüksége van."
+        },
+        "limitTitle": "A forrás mind a {{max}} célja foglalt",
+        "limitBody_one": "{{number}} bejegyzés még kívül esik rajtuk, és zárolva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitBody_other": "{{number}} bejegyzés még kívül esik rajtuk, és zárolva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitUnsaved": "Mind a {{max}} cél foglalt. Mentés után látja, hogy várnak-e még bejegyzések.",
+        "maxNext": "Új cél hozzáadásához előbb vonjon vissza vagy távolítson el egyet.",
+        "interfaceMissing": "Nincs kiválasztott interfész",
+        "interfaceMissingBody": "Interfész nélkül a Slouchcat ehhez a forráshoz semmit sem fogad UDP-n, RTP-n vagy multicaston keresztül, még a megerősített célokból sem.",
+        "summaryNoInterface": "hiányzik az interfész"
       },
       "refresh": {
         "byHand": "csak kézzel",
@@ -4156,6 +4190,7 @@
           "cardChecks": "Szünetelő csatornák ellenőrzése",
           "idleCheck": "Szünetelő csatornák ellenőrzése",
           "idleCheckHelp": "Kedvenc csatornák és ütemezéssel rendelkező csatornák az időablakuk előtt; egyszerre egy ellenőrzés, soha nem olyan forrásnál, amelyből éppen vétel folyik.",
+          "idleCheckSix": "6 órás beállításnál a Slouchcat egy kedvenc csatornát naponta legfeljebb négyszer ellenőriz.",
           "idleCheckEvery_one": "óránként",
           "idleCheckEvery_other": "{{count}} óránként",
           "idleCheckOff": "ki",
@@ -4284,7 +4319,9 @@
         "waiting_one": "{{number}} csatorna vár",
         "waiting_other": "{{number}} csatorna vár",
         "waitingEntries_one": "{{number}} bejegyzés vár",
-        "waitingEntries_other": "{{number}} bejegyzés vár"
+        "waitingEntries_other": "{{number}} bejegyzés vár",
+        "stillWaiting_one": "{{number}} bejegyzés még engedélyre vár.",
+        "stillWaiting_other": "{{number}} bejegyzés még engedélyre vár."
       }
     },
     "editor": {
@@ -10694,7 +10731,10 @@
       "at": "{{time}} órakor",
       "actions": "Műveletek: {{title}}",
       "preview": "Előnézet",
-      "chooseTime": "Időpont kiválasztása"
+      "chooseTime": "Időpont kiválasztása",
+      "overlayHint": "Enter: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Esc vagy G bezárja",
+      "overlaySwitchHint": "Enter megnézi: {{channel}} · Esc vagy G bezárja",
+      "cellSwitch": "{{cell}}, Enter átvált erre a csatornára"
     },
     "player": {
       "label": "Élő lejátszó",
@@ -10913,7 +10953,9 @@
       "channelsHint": "OK megnézi · → szív · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
       "playerHint": "↑ ↓ csatornaváltás · ← csatornalista · → infó · OK vezérlők",
       "guideHint": "OK megmutatja a műsort · OK a csatornán megnézi · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
-      "guideOverlayHint": "OK: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Vissza vagy Guide bezárja"
+      "guideOverlayHint": "OK: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Vissza vagy Guide bezárja",
+      "reminderHint": "OK: bekapcsolás",
+      "guideOverlaySwitchHint": "OK megnézi: {{channel}} · Vissza vagy Guide bezárja"
     },
     "programme": {
       "channelProgramme": "A csatorna műsora",

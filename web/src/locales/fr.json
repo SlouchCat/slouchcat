@@ -3524,8 +3524,8 @@
       "netTargets": {
         "step": "2a · Cibles fixes dans le réseau local",
         "panel": "Cibles dans le réseau local",
-        "intro": "Autorisez un à un chaque appareil du réseau local que cette source a le droit de joindre : pour chaque cible, une adresse et un port, par exemple 192.168.1.20 et 9981 ou le groupe multicast 239.10.0.1 et 5000. Lors de la vérification, Slouchcat résout un nom d’hôte et enregistre les adresses trouvées.",
-        "none": "Aucune cible dans le réseau local.",
+        "intro": "Autorisez une à une chaque cible du réseau local que cette source a le droit de joindre : une adresse et un port par cible, par exemple 192.168.1.20 et 9981 ou le groupe multicast 239.10.0.1 et 5000. Lors de la vérification, Slouchcat résout un nom d’hôte et enregistre les adresses trouvées.",
+        "none": "Aucune cible autorisée pour l’instant.",
         "label": "Cibles fixes dans le réseau local",
         "fromHostname": "depuis {{hostname}}",
         "wide": "Réseau ou plage",
@@ -3630,7 +3630,10 @@
           "interface": "Cette interface n’existe pas (ou plus). Choisissez-en une dans la liste.",
           "badUrl": "Adresse non valide. UDP et RTP n’écoutent que sur les ports à partir de 1024.",
           "protocol": "Choisissez comment Slouchcat atteint la cible : récupération via HTTP ou réception via UDP ou RTP.",
-          "privilegedPort": "UDP et RTP n’écoutent que sur les ports à partir de 1024."
+          "privilegedPort": "UDP et RTP n’écoutent que sur les ports à partir de 1024.",
+          "tooFast_one": "« {{check}} » fonctionne au plus {{max}} fois par minute. Patientez encore {{count}} seconde, puis choisissez de nouveau « {{check}} ». Les cibles déjà ajoutées sont conservées.",
+          "tooFast_many": "« {{check}} » fonctionne au plus {{max}} fois par minute. Patientez encore {{count}} de secondes, puis choisissez de nouveau « {{check}} ». Les cibles déjà ajoutées sont conservées.",
+          "tooFast_other": "« {{check}} » fonctionne au plus {{max}} fois par minute. Patientez encore {{count}} secondes, puis choisissez de nouveau « {{check}} ». Les cibles déjà ajoutées sont conservées."
         },
         "toStep": "Retour à l’étape 2 : confirmer la cible",
         "open": "Ouvrir les cibles du réseau local",
@@ -3678,8 +3681,41 @@
         "steps": {
           "device": "Saisissez l’appareil de ce réseau avec ce port ; s’il y a plusieurs lignes, saisissez chaque appareil séparément.",
           "check": "Choisissez « {{check}} », puis « {{take}} ».",
-          "save": "Confirmez l’autorisation et choisissez « {{save}} »."
-        }
+          "save": "Confirmez l’autorisation et choisissez « {{save}} ».",
+          "interface": "Plus bas, dans « {{field}} », choisissez l’interface sur laquelle arrive le flux.",
+          "group": "Saisissez un groupe multicast de l’un de ces réseaux. Avec « {{wide}} », une cible couvre plusieurs groupes consécutifs, {{prefix}} au maximum, et si nécessaire une plage de {{ports}} ports adjacents au maximum.",
+          "sender": "Saisissez l’adresse de l’émetteur d’où provient le flux ; elle appartient à l’un de ces réseaux.",
+          "port": "Utilisez le port de la même ligne et la réception via UDP ou RTP.",
+          "checkWide": "Choisissez « {{check}} ». Pour un réseau, donnez ensuite la seconde confirmation. Choisissez ensuite « {{take}} ».",
+          "several": "Pour chaque cible supplémentaire, recommencez par la saisie. Vous pouvez enregistrer plusieurs cibles ensemble, au plus tard {{minutes}} minutes après le premier « {{check}} ».",
+          "revokeFirst": "Plus bas, révoquez d’abord une cible dont vous n’avez pas besoin. « {{add}} » réapparaît ensuite.",
+          "widen": "Si des entrées attendent sur un autre port, intégrez-le à une cible : révoquez la cible et saisissez-la de nouveau avec une plage de ports qui couvre les deux ports. Cela fonctionne s’il y a au plus {{ports}} ports du plus petit au plus grand."
+        },
+        "progress": "Cibles confirmées : {{confirmed}} sur {{max}} au maximum",
+        "unsavedCount": "pas encore enregistrées : {{number}}",
+        "kinds": {
+          "http": "Récupération via HTTP ou HTTPS",
+          "multicast": "Groupes multicast via UDP ou RTP",
+          "udp": "UDP ou RTP directement depuis une adresse de l’émetteur"
+        },
+        "many": {
+          "title": "Nombreux groupes",
+          "size": "Un réseau /24 se compose de 16 réseaux /28. Leur dernier nombre commence à 0, 16, 32 et ainsi de suite jusqu’à 240.",
+          "each": "Chaque réseau /28 est une cible à part, avec sa propre seconde confirmation. N’utilisez que les réseaux dont vous avez vraiment besoin.",
+          "limit": "Plus de {{max}} cibles par source, ce n’est pas possible. Avec un seul port, elles couvrent exactement un réseau /24.",
+          "ports": "Une cible peut aussi couvrir une plage de {{ports}} ports adjacents au maximum. Les {{max}} cibles couvrent alors le même réseau /24 avec tous les ports de cette plage. Il ne reste aucune cible pour un second réseau /24 ni pour des ports plus éloignés les uns des autres.",
+          "rate": "« {{check}} » fonctionne au plus {{max}} fois par minute. Avec davantage de réseaux, attendez une minute après {{max}} vérifications avant de vérifier les suivants.",
+          "v6": "En IPv6, Slouchcat affiche des réseaux /64. Une cible couvre au plus un réseau /124, soit 16 adresses. Même {{max}} cibles ne couvrent donc jamais un réseau /64 entier. N’utilisez que les groupes ou petits réseaux dont vous avez vraiment besoin."
+        },
+        "limitTitle": "Les {{max}} cibles de cette source sont toutes utilisées",
+        "limitBody_one": "{{number}} entrée reste en dehors et demeure bloquée. Slouchcat n’autorise pas davantage de cibles pour une source.",
+        "limitBody_many": "{{number}} d’entrées restent en dehors et demeurent bloquées. Slouchcat n’autorise pas davantage de cibles pour une source.",
+        "limitBody_other": "{{number}} entrées restent en dehors et demeurent bloquées. Slouchcat n’autorise pas davantage de cibles pour une source.",
+        "limitUnsaved": "Les {{max}} cibles sont toutes utilisées. Après l’enregistrement, vous verrez si des entrées attendent encore.",
+        "maxNext": "Pour ajouter une autre cible, révoquez ou retirez-en d’abord une.",
+        "interfaceMissing": "Aucune interface choisie",
+        "interfaceMissingBody": "Sans interface, Slouchcat ne reçoit rien via UDP, RTP ou multicast pour cette source, pas même depuis les cibles confirmées.",
+        "summaryNoInterface": "interface manquante"
       },
       "refresh": {
         "byHand": "manuellement",
@@ -4344,6 +4380,7 @@
           "cardChecks": "Vérification des chaînes au repos",
           "idleCheck": "Vérifier les chaînes au repos",
           "idleCheckHelp": "Chaînes favorites et chaînes planifiées avant leur plage horaire ; une vérification à la fois, jamais sur une source en cours de réception.",
+          "idleCheckSix": "Avec un intervalle de 6 heures, une chaîne favorite est vérifiée jusqu’à quatre fois par jour.",
           "idleCheckEvery_one": "toutes les {{count}} h",
           "idleCheckEvery_many": "toutes les {{count}} heures",
           "idleCheckEvery_other": "toutes les {{count}} heures",
@@ -4483,7 +4520,10 @@
         "waiting_other": "{{number}} chaînes en attente",
         "waitingEntries_one": "{{number}} entrée en attente",
         "waitingEntries_many": "{{number}} d’entrées en attente",
-        "waitingEntries_other": "{{number}} entrées en attente"
+        "waitingEntries_other": "{{number}} entrées en attente",
+        "stillWaiting_one": "{{number}} entrée attend encore l’autorisation.",
+        "stillWaiting_many": "{{number}} d’entrées attendent encore l’autorisation.",
+        "stillWaiting_other": "{{number}} entrées attendent encore l’autorisation."
       }
     },
     "editor": {
@@ -11127,7 +11167,10 @@
       "at": "À {{time}}",
       "actions": "Actions pour {{title}}",
       "preview": "Aperçu",
-      "chooseTime": "Choisir une heure"
+      "chooseTime": "Choisir une heure",
+      "overlayHint": "Entrée : regarder une émission en cours, ou voir les détails d’une émission à venir · Échap ou G ferme",
+      "overlaySwitchHint": "Entrée regarde {{channel}} · Échap ou G ferme",
+      "cellSwitch": "{{cell}}, Entrée bascule sur cette chaîne"
     },
     "player": {
       "label": "Lecteur TV en direct",
@@ -11349,7 +11392,9 @@
       "channelsHint": "OK regarde · → cœur · Chaîne +/− une page · Chiffres : chaîne par numéro",
       "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes",
       "guideHint": "OK affiche l’émission · OK sur la chaîne regarde · Chaîne +/− une page · Chiffres : chaîne par numéro",
-      "guideOverlayHint": "OK : regarder une émission en cours, ou voir les détails d’une émission à venir · Retour ou Guide ferme"
+      "guideOverlayHint": "OK : regarder une émission en cours, ou voir les détails d’une émission à venir · Retour ou Guide ferme",
+      "reminderHint": "OK : regarder maintenant",
+      "guideOverlaySwitchHint": "OK regarde {{channel}} · Retour ou Guide ferme"
     },
     "programme": {
       "channelProgramme": "Programme de la chaîne",

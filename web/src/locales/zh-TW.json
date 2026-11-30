@@ -3268,8 +3268,8 @@
       "netTargets": {
         "step": "2a · 家用網路中的固定目標",
         "panel": "家用網路中的目標",
-        "intro": "請逐一允許這個來源可以存取的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000。對於主機名稱，Slouchcat 會在檢查時解析，並儲存找到的位址。",
-        "none": "家用網路中沒有目標。",
+        "intro": "請逐一允許這個來源可以存取的家用網路目標：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000。對於主機名稱，Slouchcat 會在檢查時解析，並儲存找到的位址。",
+        "none": "尚未允許任何目標。",
         "label": "家用網路中的固定目標",
         "fromHostname": "來自 {{hostname}}",
         "wide": "網段或範圍",
@@ -3364,7 +3364,8 @@
           "interface": "這個網路介面不存在（或已不存在）。請從清單中選擇一個。",
           "badUrl": "位址無效。UDP 和 RTP 只會在 1024 以上的連接埠監聽。",
           "protocol": "請選擇 Slouchcat 存取目標的方式：透過 HTTP 擷取，或透過 UDP 或 RTP 接收。",
-          "privilegedPort": "UDP 和 RTP 只會在 1024 以上的連接埠監聽。"
+          "privilegedPort": "UDP 和 RTP 只會在 1024 以上的連接埠監聽。",
+          "tooFast_other": "「{{check}}」每分鐘最多可用 {{max}} 次。請再等 {{count}} 秒，然後再次選擇「{{check}}」。已新增的目標會保留。"
         },
         "toStep": "返回步驟 2：確認目標",
         "open": "開啟家用網路中的目標",
@@ -3400,8 +3401,39 @@
         "steps": {
           "device": "輸入這個網路中的裝置和這個連接埠；如有多列，請逐一輸入各個裝置。",
           "check": "選擇「{{check}}」，然後選擇「{{take}}」。",
-          "save": "確認許可，然後選擇「{{save}}」。"
-        }
+          "save": "確認許可，然後選擇「{{save}}」。",
+          "interface": "在下方的「{{field}}」中，選擇串流到達的網路介面。",
+          "group": "輸入這些網段之一中的群播群組。透過「{{wide}}」，一個目標可涵蓋多個連續的群播群組，最多 {{prefix}}，必要時還可涵蓋最多 {{ports}} 個相鄰連接埠的範圍。",
+          "sender": "輸入串流來源的傳送端位址，該位址須位於這些網段之一。",
+          "port": "使用同一列中的連接埠，並透過 UDP 或 RTP 接收。",
+          "checkWide": "選擇「{{check}}」。如果是網段，接著進行第二次確認。然後選擇「{{take}}」。",
+          "several": "每新增一個目標，都從輸入位址重新開始。你可以一起儲存多個目標，但最晚須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
+          "revokeFirst": "請先在下方撤銷一個不需要的目標。之後「{{add}}」會再次出現。",
+          "widen": "如果有項目在另一個連接埠上等待，請將該連接埠納入目標：撤銷該目標，然後用涵蓋兩個連接埠的連接埠範圍重新輸入。前提是從最小到最大的連接埠最多 {{ports}} 個。"
+        },
+        "progress": "已確認的目標：{{confirmed}} 個，最多 {{max}} 個",
+        "unsavedCount": "尚未儲存：{{number}}",
+        "kinds": {
+          "http": "透過 HTTP 或 HTTPS 擷取",
+          "multicast": "透過 UDP 或 RTP 接收的群播群組",
+          "udp": "直接來自傳送端位址的 UDP 或 RTP"
+        },
+        "many": {
+          "title": "群播群組較多時",
+          "size": "一個 /24 網段由 16 個 /28 網段組成。它們的最後一個數字依序從 0、16、32 開始，直到 240。",
+          "each": "每個 /28 網段都是一個獨立的目標，各自需要第二次確認。只使用真正需要的網段。",
+          "limit": "每個來源最多只能有 {{max}} 個目標。若只用一個連接埠，它們正好涵蓋一個 /24 網段。",
+          "ports": "一個目標也可以涵蓋最多 {{ports}} 個相鄰連接埠的範圍。這樣，{{max}} 個目標就以該範圍內的所有連接埠涵蓋同一個 /24 網段。第二個 /24 網段或相距更遠的連接埠就沒有可用的目標了。",
+          "rate": "「{{check}}」每分鐘最多可用 {{max}} 次。網段更多時，每檢查 {{max}} 次後請等待一分鐘，再檢查後面的網段。",
+          "v6": "對於 IPv6，Slouchcat 會顯示 /64 網段。一個目標最多涵蓋一個 /124 網段，即 16 個位址。因此，即使 {{max}} 個目標也無法涵蓋整個 /64 網段。只使用真正需要的群播群組或小網段。"
+        },
+        "limitTitle": "這個來源的 {{max}} 個目標已全部占用",
+        "limitBody_other": "仍有 {{number}} 個項目位於這些目標之外，繼續遭到封鎖。Slouchcat 不允許一個來源有更多目標。",
+        "limitUnsaved": "{{max}} 個目標已全部占用。儲存後可以看到是否仍有項目在等待。",
+        "maxNext": "若要新增目標，請先撤銷或移除一個目標。",
+        "interfaceMissing": "未選擇網路介面",
+        "interfaceMissingBody": "沒有網路介面時，Slouchcat 不會為這個來源透過 UDP、RTP 或群播接收任何內容，即使來自已確認的目標也是如此。",
+        "summaryNoInterface": "缺少網路介面"
       },
       "refresh": {
         "byHand": "僅限手動",
@@ -3968,6 +4000,7 @@
           "cardChecks": "檢查閒置頻道",
           "idleCheck": "檢查閒置頻道",
           "idleCheckHelp": "收藏的頻道，以及處於時段之前的依排程頻道；一次只檢查一個，絕不檢查正在接收的來源。",
+          "idleCheckSix": "設為 6 小時時，收藏的頻道每天最多檢查四次。",
           "idleCheckEvery_other": "每 {{count}} 小時",
           "idleCheckOff": "關",
           "checkOthers": "檢查其餘閒置頻道",
@@ -4085,7 +4118,8 @@
         "label": "未獲允許",
         "stillBlocked_other": "{{number}} 個頻道尚未獲得允許。",
         "waiting_other": "{{number}} 個頻道正在等待",
-        "waitingEntries_other": "{{number}} 個項目正在等待"
+        "waitingEntries_other": "{{number}} 個項目正在等待",
+        "stillWaiting_other": "仍有 {{number}} 個項目在等待允許。"
       }
     },
     "editor": {
@@ -10261,7 +10295,10 @@
       "at": "{{time}} 的節目",
       "actions": "{{title}} 的操作",
       "preview": "預覽",
-      "chooseTime": "選擇時間"
+      "chooseTime": "選擇時間",
+      "overlayHint": "Enter：現正播出的節目直接觀看，尚未播出的顯示詳細資訊・按 Esc 或 G 關閉",
+      "overlaySwitchHint": "Enter 觀看 {{channel}}・按 Esc 或 G 關閉",
+      "cellSwitch": "{{cell}}，按 Enter 切換到這個頻道"
     },
     "player": {
       "label": "直播播放器",
@@ -10477,7 +10514,9 @@
       "channelsHint": "OK 觀看・→ 愛心・頻道 +/− 翻一頁・數字鍵：依編號選頻道",
       "playerHint": "↑ ↓ 切換頻道・← 頻道清單・→ 資訊・OK 操作",
       "guideHint": "OK 查看節目・在頻道上按 OK 觀看・頻道 +/− 翻一頁・數字鍵：依編號選頻道",
-      "guideOverlayHint": "OK：現正播出的節目直接觀看，尚未播出的顯示詳細資訊・按返回或 Guide 關閉"
+      "guideOverlayHint": "OK：現正播出的節目直接觀看，尚未播出的顯示詳細資訊・按返回或 Guide 關閉",
+      "reminderHint": "OK：立即觀看",
+      "guideOverlaySwitchHint": "OK 觀看 {{channel}}・按返回或 Guide 關閉"
     },
     "programme": {
       "channelProgramme": "頻道節目表",
