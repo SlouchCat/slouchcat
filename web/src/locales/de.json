@@ -10688,6 +10688,7 @@
       "reconnecting": "Verbindung wird wiederhergestellt …",
       "retryIn": "Nächster Versuch in {{seconds}} s",
       "fallback": "Auf eine Ersatzquelle umgeschaltet.",
+      "fallbackBadge": "Ersatzquelle",
       "retuned": "Neu eingeschaltet",
       "oldestGone": "Die älteste Minute ist weggefallen. Weiter ab {{time}}.",
       "pausedTooLong": "Die Wiedergabe war zu lange angehalten und wurde neu gestartet.",
