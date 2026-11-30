@@ -3,6 +3,7 @@
 package live
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,10 +47,24 @@ func TestReceiverEndedOnSplit(t *testing.T) {
 		t.Fatal("viewers on the wrong entry")
 	}
 	requests := len(e.sim.Requests("/ts/b"))
+	// ReceiverEnded decides under the lock of the service before it returns: a kick of the
+	// connection or a new ladder shows at once in the wrapped cancel and the flag, no sleep needed.
+	var kicks atomic.Int32
+	e.svc.mu.Lock()
+	st := e.svc.streams[1]
+	if st == nil || st.connCancel == nil {
+		e.svc.mu.Unlock()
+		t.Fatal("no connection of channel 1")
+	}
+	orig := st.connCancel
+	st.connCancel = func(cause error) { kicks.Add(1); orig(cause) }
+	e.svc.mu.Unlock()
 	e.svc.ReceiverEnded(catalog.ReceiverEnd{ChannelID: 1, StreamID: 12})
-	time.Sleep(200 * time.Millisecond) // nothing may happen; give a wrong reconnect the time to show
-	if len(e.sim.Requests("/ts/b")) != requests || e.sim.ChannelStats("b").Open != 1 {
-		t.Fatal("a split of another entry touched the receiver")
+	e.svc.mu.Lock()
+	same, reset := e.svc.streams[1] == st, st.resetLadder
+	e.svc.mu.Unlock()
+	if kicks.Load() != 0 || reset || !same || len(e.sim.Requests("/ts/b")) != requests || e.sim.ChannelStats("b").Open != 1 {
+		t.Fatalf("a split of another entry touched the receiver: %d kicks, ladder reset %v, same stream %v", kicks.Load(), reset, same)
 	}
 
 	e.res.setEntries(1, []Entry{second}) // entry 11 is a channel of its own now
