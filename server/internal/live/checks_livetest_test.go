@@ -12,6 +12,11 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
+// Every test of this file runs in parallel with the others: each has its own simulator, service and
+// knobs, and most of its time is waiting for scaled thresholds, not CPU (internal/live took 420 of the
+// 600 s Go allows a package in the livetest run). The checks for leaked goroutines stay in serial
+// tests (stream_livetest_test.go, preload_livetest_test.go), which never run beside these.
+
 // TestCheckRestingChannels proves these parts of AK-L-092 against the simulator: at most one check at
 // a time with the pause (5 s, scaled) between two; 0 check connections to a source a stream receives
 // from and to one whose precautionary reception rests; a favourite is checked, a channel that
@@ -23,6 +28,7 @@ import (
 // streaming 9.5 and architecture 5.3 (the deadlines of the start instead, TestCheckFailure), and
 // channels with a recording come with stage 5.
 func TestCheckRestingChannels(t *testing.T) {
+	t.Parallel()
 	obs := &monObs{}
 	st := &monStore{favs: []int64{1, 2, 3}, all: []int64{1, 2, 3, 4, 5}}
 	e := newEnv(t, speed, monWith(speed, obs, func(k *monKnobs) {
@@ -111,6 +117,7 @@ func TestCheckRestingChannels(t *testing.T) {
 // TestCheckFailure: a check of a channel whose source answers 503 ends with check_failed after one
 // attempt, without a ladder; idle_check_hours 0 checks nothing.
 func TestCheckFailure(t *testing.T) {
+	t.Parallel()
 	obs := &monObs{}
 	st := &monStore{favs: []int64{1}}
 	e := newEnv(t, speed, monWith(speed, obs, func(k *monKnobs) { k.store = st }))
@@ -136,6 +143,7 @@ func TestCheckFailure(t *testing.T) {
 // TestCheckBeforeWindow: a channel with the strategy «zeitgesteuert» is checked once before its
 // window, also when it is no favourite.
 func TestCheckBeforeWindow(t *testing.T) {
+	t.Parallel()
 	obs := &monObs{}
 	rs := rcpPermanent()
 	now := time.Now().UTC()
@@ -164,6 +172,7 @@ func TestCheckBeforeWindow(t *testing.T) {
 // checks. With the switch of every source off a favourite, a channel before its window and another
 // resting channel are checked, while a preload and «automatisch» make 0 connections.
 func TestCheckIgnoresSourceSwitch(t *testing.T) {
+	t.Parallel()
 	obs := &monObs{}
 	rs := rcpPermanent()
 	now := time.Now().UTC()
