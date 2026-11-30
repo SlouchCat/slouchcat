@@ -103,6 +103,11 @@ a.main:hover {
   white-space: normal;
 }
 
+/* «Keine Programmdaten · Sender läuft trotzdem» wraps instead of being cut. */
+.row[data-state='gap'] .title {
+  white-space: normal;
+}
+
 .reminder {
   display: inline-flex;
   align-items: center;
