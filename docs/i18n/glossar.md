@@ -160,6 +160,15 @@ Spalten: `de` (Schweiz, Quelle) | `en` (Vorlage für Weblate) | die zwanzig Ziel
 | Grafikchip | Graphics chip | Processeur graphique | Procesador gráfico | Chip grafico | Grafische chip | Chip gráfico | Chip gráfico | Układ graficzny | Grafikkrets | Grafikchip | Grafikkbrikke | Näytönohjain | Grafický čip | Grafikus chip | Grafik yongası | Графический процессор | Графічний процесор | GPU | GPU | GPU | 顯示晶片 |
 | Sperre, gesperrt (Feld) | Lock, locked | Verrouiller, verrouillé | Bloquear, bloqueado | Blocca, bloccato | Vergrendelen, vergrendeld | Bloquear, bloqueado | Bloquear, bloqueado | Zablokuj, zablokowane | Lås, låst | Lås, låst | Lås, låst | Lukitse, lukittu | Zamknout, zamčeno | Zárolás, zárolt | Kilitle, kilitli | Заблокировать, заблокировано | Заблокувати, заблоковано | ロック、ロック中 | 잠금, 잠김 | 锁定、已锁定 | 鎖定、已鎖定 |
 | Ausblenden / Einblenden | Hide / Show | Masquer / Afficher | Ocultar / Mostrar | Nascondi / Mostra | Verbergen / Tonen | Ocultar / Mostrar | Ocultar / Mostrar | Ukryj / Pokaż | Dölj / Visa | Skjul / Vis | Skjul / Vis | Piilota / Näytä | Skrýt / Zobrazit | Elrejtés / Megjelenítés | Gizle / Göster | Скрыть / Показать | Приховати / Показати | 非表示 / 表示 | 숨기기 / 표시 | 隐藏 / 显示 | 隱藏 / 顯示 |
+| Zusammenführen (Sender, Live-TV) | Merge | Fusionner | Fusionar | Unisci | Samenvoegen | Unir | Unir | Scal | Slå ihop | Slå sammen | Slå sammen | Yhdistä | Sloučit | Egyesítés | Birleştir | Объединить | Об’єднати | 統合 | 합치기 | 合并 | 合併 |
+| Abtrennen (Senderquelle als eigener Sender) | Split off | Détacher | Separar | Separa | Afsplitsen | Separar | Separar | Wydziel | Bryt ut | Udskil | Skill ut | Erota | Oddělit | Leválasztás | Ayır | Выделить | Виділити | 分離 | 분리 | 拆分 | 分離 |
+| zurückgehalten (neue Senderliste) | held back | retenue | retenida | trattenuto | tegengehouden | retida | retida | wstrzymano | tillbakahållen | tilbageholdt | holdt tilbake | pidätetty | zadrženo | visszatartva | bekletiliyor | отложено | відкладено | 保留中 | 보류됨 | 已暂缓 | 已暫緩 |
+| Ersatzquelle | Fallback source | Source de secours | Fuente de respaldo | Sorgente di riserva | Reservebron | Fonte reserva | Fonte de reserva | Źródło zapasowe | Reservkälla | Reservekilde | Reservekilde | Varalähde | Záložní zdroj | Tartalék forrás | Yedek kaynak | Резервный источник | Резервне джерело | 予備ソース | 예비 소스 | 备用源 | 備用來源 |
+| Massenbearbeitung | Bulk editing | Modification groupée | Edición en bloque | Modifica multipla | Bulkbewerking | Edição em massa | Edição em lote | Edycja zbiorcza | Massredigering | Masseredigering | Masseredigering | Joukkomuokkaus | Hromadné úpravy | Tömeges szerkesztés | Toplu düzenleme | Массовое изменение | Масове редагування | 一括編集 | 일괄 편집 | 批量编辑 | 批次編輯 |
+
+Die fünf Begriffe der Senderverwaltung von Live-TV (Konzept 28, Stufe 1b) stehen so in `admin.live` und
+`live.player`. «Ersatzquelle» heisst im Englischen «fallback source», nie «backup source»: «Backup» ist
+die Sicherung (oben); im Japanischen ebenso «予備ソース», nicht «バックアップ».
 
 ## 7. Allgemeine Aktionen und Zustände
 
