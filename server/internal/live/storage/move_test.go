@@ -100,6 +100,26 @@ func TestStorageMoveBackKeepsRunningBuffer(t *testing.T) {
 	}
 }
 
+// The use of the location in use leaves out a buffer that still runs at an earlier one: the cap
+// does not count it there either.
+func TestStorageUsePerLocation(t *testing.T) {
+	r := newRig(t).start()
+	pool := timeshift.NewPool(timeshift.Options{Space: r.m, Now: r.m.o.Now, Logger: slog.New(slog.DiscardHandler)})
+	t.Cleanup(pool.Close)
+	r.m.SetBuffers(pool)
+	r.running(pool)
+	l, err := r.m.Storage(t.Context())
+	must(t, err)
+	if l.Locations[0].UsedBytes == 0 {
+		t.Fatalf("location %+v", l.Locations[0])
+	}
+	moved, err := r.m.SetLocation(t.Context(), r.other, "")
+	must(t, err)
+	if moved.UsedBytes != 0 || pool.Stats().Bytes == 0 {
+		t.Fatalf("the new location uses %d bytes, all %d", moved.UsedBytes, pool.Stats().Bytes)
+	}
+}
+
 // A restart in the middle of a move (LTV-019.19): the start sweep empties the location of the row
 // and touches nothing else there. After A→B→A that includes the buffers of every earlier id.
 func TestStorageRestartAfterMove(t *testing.T) {

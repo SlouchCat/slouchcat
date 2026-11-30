@@ -77,7 +77,7 @@ func (m *Manager) location() model.LiveStorageLocation {
 	}
 	if b := m.sessionBuffers(); b != nil {
 		st := b.Stats()
-		out.UsedBytes, out.Buffers, out.CapBytes, out.CapReached = st.Bytes, st.Buffers, st.EffectiveCap, st.CapReached
+		out.UsedBytes, out.Buffers, out.CapBytes, out.CapReached = st.PlaceBytes, st.Buffers, st.EffectiveCap, st.CapReached
 	}
 	out.NotResponding = m.notResponding(loc.Path)
 	return out

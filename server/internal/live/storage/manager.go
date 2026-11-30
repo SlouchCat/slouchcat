@@ -490,5 +490,23 @@ func (m *Manager) Health() (string, time.Time) {
 	return loc.Health, loc.HealthSince
 }
 
-// FactoryCap is the factory cap of the location in use (W-7); 0 without a location.
-func (m *Manager) FactoryCap() int64 { return m.snapshot().CapBytes }
+// FactoryCap is the factory cap of p (W-7): that of the location in use when p is its folder, also
+// under an earlier id, else the one p had; 0 for an unknown location.
+func (m *Manager) FactoryCap(p timeshift.Place) int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if p == (timeshift.Place{}) || m.cur.ID != 0 && m.cur.Path == p.Root.Dir() {
+		return m.cur.CapBytes
+	}
+	return m.old[p.ID].CapBytes
+}
+
+// Volume is the device number of p at its last check; 0 is unknown.
+func (m *Manager) Volume(p timeshift.Place) int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cur.ID != 0 && m.cur.Path == p.Root.Dir() {
+		return m.cur.DeviceNo
+	}
+	return m.old[p.ID].DeviceNo
+}

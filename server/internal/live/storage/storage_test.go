@@ -278,15 +278,15 @@ func TestStorageFirstStart(t *testing.T) {
 			t.Errorf("%s has mode %o, want %o", filepath.Base(p), fi.Mode().Perm(), mode)
 		}
 	}
-	if p := r.place(); p.ID != row.ID || p.Root.Dir() != dir || r.m.FactoryCap() != 50*gb {
-		t.Fatalf("place %+v, cap %d", p, r.m.FactoryCap())
+	if p := r.place(); p.ID != row.ID || p.Root.Dir() != dir || r.m.FactoryCap(r.place()) != 50*gb {
+		t.Fatalf("place %+v, cap %d", p, r.m.FactoryCap(r.place()))
 	}
 
 	r.set(func() { r.free = 100 * gb }) // the cap stays as it was at the set-up (W-7)
 	r.m = r.manager(false)
 	r.start()
 	again := r.row()
-	if again.ID != row.ID || again.MarkerID != row.MarkerID || r.m.FactoryCap() != 50*gb {
+	if again.ID != row.ID || again.MarkerID != row.MarkerID || r.m.FactoryCap(r.place()) != 50*gb {
 		t.Fatalf("after the restart %+v, was %+v", again, row)
 	}
 }
@@ -295,7 +295,7 @@ func TestStorageFactoryCap(t *testing.T) {
 	r := newRig(t)
 	r.free = 100 * gb
 	r.start()
-	if got := r.m.FactoryCap(); got != 20*gb {
+	if got := r.m.FactoryCap(r.place()); got != 20*gb {
 		t.Fatalf("factory cap %d, want 20 %% of the free space", got)
 	}
 }
@@ -672,10 +672,13 @@ func TestStorageMove(t *testing.T) {
 	l, err := r.m.SetLocation(t.Context(), r.other, "")
 	must(t, err)
 	second := r.place()
-	if l.Path != r.other || l.CapBytes != 40*gb || r.m.FactoryCap() != 40*gb || second.ID <= first.ID || second.Root.Dir() != r.other {
+	if l.Path != r.other || l.CapBytes != 40*gb || r.m.FactoryCap(r.place()) != 40*gb || second.ID <= first.ID || second.Root.Dir() != r.other {
 		t.Fatalf("location %+v, place %+v, was %+v", l, second, first)
 	}
 	wantFiles(t, r.other, markerName)
+	if got := r.m.FactoryCap(first); got != 50*gb || r.m.Volume(first) != factory.DeviceNo.Int64 || r.m.FactoryCap(timeshift.Place{}) != 40*gb {
+		t.Fatalf("the location before has the cap %d on volume %d, want its own", got, r.m.Volume(first))
+	}
 	must(t, r.m.Room(first, 1))
 	r.m.Failed(first, syscall.EIO) // an earlier location says nothing about the one in use
 	r.wantHealth(HealthReady)

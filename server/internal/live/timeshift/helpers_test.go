@@ -42,6 +42,7 @@ type fakeSpace struct {
 	fixed    int64                  // >0: the free space regardless of the pool
 	free     func() int64           // the free space, instead of base and fixed
 	freeOf   map[int64]func() int64 // the free space of single places, by ID
+	volume   int64                  // one volume for every place
 	others   []Place                // earlier places, which running buffers still use
 	reserve  int64
 	cap      int64
@@ -50,8 +51,9 @@ type fakeSpace struct {
 	failed   []error
 	poolSize func() int64
 	rooms    int
-	onRoom   func() // runs before every room check
-	onDo     func() // runs after every step
+	onRoom   func()           // runs before every room check
+	onRoomOf map[int64]func() // the same for single places, by ID
+	onDo     func()           // runs after every step
 	hang     bool
 }
 
@@ -66,10 +68,13 @@ func (s *fakeSpace) Place() (Place, error) {
 
 func (s *fakeSpace) Room(p Place, need int64) error {
 	s.mu.Lock()
-	hook := s.onRoom
+	hook, hookOf := s.onRoom, s.onRoomOf[p.ID]
 	s.mu.Unlock()
 	if hook != nil {
 		hook()
+	}
+	if hookOf != nil {
+		hookOf()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -125,10 +130,20 @@ func (s *fakeSpace) Health() (string, time.Time) {
 	return s.health, s.since
 }
 
-func (s *fakeSpace) FactoryCap() int64 {
+func (s *fakeSpace) FactoryCap(Place) int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.cap
+}
+
+// Volume: each place is a volume of its own, unless volume says otherwise.
+func (s *fakeSpace) Volume(p Place) int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.volume != 0 {
+		return s.volume
+	}
+	return p.ID
 }
 
 func (s *fakeSpace) set(fn func(s *fakeSpace)) {
@@ -296,6 +311,17 @@ func diskBytes(t *testing.T, dir string) int64 {
 		}
 	}
 	return sum
+}
+
+// content is the stream time in the window of b, without the run-up (piece 0), which goes anyway.
+func content(b *Buffer) time.Duration {
+	var d time.Duration
+	for _, s := range b.Segments() {
+		if s.Piece > 0 {
+			d += s.Duration
+		}
+	}
+	return d
 }
 
 // waitFor polls cond until it holds; it fails the test after 10 s.

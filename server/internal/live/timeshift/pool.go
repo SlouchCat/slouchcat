@@ -19,10 +19,14 @@ import (
 // buffers, the reserve before each piece, the deletions, the sweeps and the recovery after a
 // failure of the location. Its methods may be called from any goroutine.
 type Pool struct {
-	o      Options
-	bytes  atomic.Int64 // the pieces on disk, deletions in progress included
-	avg    atomic.Int64 // the size of the last closed piece (the room a new piece asks for)
-	roomMu sync.Mutex   // one room check at a time: the shrinking of one does not race another
+	o   Options
+	avg atomic.Int64 // the size of the last closed piece (the room a new piece asks for)
+
+	roomMu sync.Mutex
+	rooms  map[string]*sync.Mutex // one room check at a time per volume (roomKey)
+
+	useMu sync.Mutex
+	use   map[string]*usage // by the path of the location
 
 	sweepMu sync.Mutex // one sweep at a time: a folder one of them deleted may exist again
 
@@ -39,7 +43,7 @@ type Pool struct {
 	freed       chan struct{} // closed and replaced when a folder name is free again
 	closed      bool
 	lostAt      time.Time // buffers ended on the location; zero = none waiting for recovery
-	lastPlace   int64     // the ID of the location in use at the last look
+	lastPlace   string    // the path of the location in use at the last look
 	notAlive    map[Owner]time.Time
 	orphanSeen  map[string]time.Time // folder (path) without an active tune since
 	orphanBytes int64
@@ -80,7 +84,8 @@ func NewPool(o Options) *Pool {
 	if o.OrphanTick <= 0 {
 		o.OrphanTick = time.Minute
 	}
-	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]bool{}, freed: make(chan struct{}), lateAt: map[string]int{}, notAlive: map[Owner]time.Time{},
+	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]bool{}, freed: make(chan struct{}), lateAt: map[string]int{},
+		rooms: map[string]*sync.Mutex{}, use: map[string]*usage{}, notAlive: map[Owner]time.Time{},
 		orphanSeen: map[string]time.Time{}}
 	p.after = func(d time.Duration, fn func()) func() bool { return time.AfterFunc(d, fn).Stop }
 	p.SetSettings(o.MaxMinutes, o.CapBytes)
@@ -113,17 +118,6 @@ func (p *Pool) window() time.Duration {
 	return time.Duration(p.maxMinutes) * time.Minute
 }
 
-// effectiveCap is the cap in force: the setting, else the factory cap of the location; 0 = none.
-func (p *Pool) effectiveCap() int64 {
-	p.mu.Lock()
-	c := p.capBytes
-	p.mu.Unlock()
-	if c > 0 {
-		return c
-	}
-	return p.o.Space.FactoryCap()
-}
-
 // capRecent is how long the cap counts as reached after it last left no room: a buffer asks for
 // room with every piece, so under a cap that keeps shortening the state stays on.
 const capRecent = 2 * PieceDuration
@@ -137,10 +131,24 @@ func (p *Pool) atCap() {
 
 // Stats returns the sums for the administration.
 func (p *Pool) Stats() Stats {
-	cp := p.effectiveCap()
+	place, err := p.o.Space.Place()
+	cp := p.effectiveCap(place)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return Stats{Bytes: p.bytes.Load(), Buffers: len(p.open), OrphanBytes: p.orphanBytes, OrphanBuffers: p.orphanCount,
+	path := place.Root.Dir()
+	if err != nil {
+		path = p.lastPlace // missing: what was there still counts
+	}
+	var sum, here int64
+	p.useMu.Lock()
+	for at, u := range p.use {
+		sum += u.bytes
+		if at == path {
+			here = u.bytes
+		}
+	}
+	p.useMu.Unlock()
+	return Stats{Bytes: sum, PlaceBytes: here, Buffers: len(p.open), OrphanBytes: p.orphanBytes, OrphanBuffers: p.orphanCount,
 		LastCleanup: p.lastCleanup, MaxMinutes: p.maxMinutes, CapBytes: p.capBytes, EffectiveCap: cp,
 		CapReached: !p.capAt.IsZero() && p.o.Now().Sub(p.capAt) < capRecent}
 }
@@ -196,7 +204,7 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 	b := &Buffer{p: p, owner: owner, place: place, dir: owner.Dir(), at: at, changed: make(chan struct{}),
 		done: make(chan struct{}), finished: make(chan struct{}), deleted: make(chan struct{}),
 		q: &queue{wake: make(chan struct{}, 1), give: p.giveBacklog}, slots: make(chan struct{}, readSlots)}
-	if err := p.room(nil, p.pieceNeed()); err != nil {
+	if err := p.room(place, nil, p.pieceNeed()); err != nil {
 		p.lost(err)
 		return nil, err
 	}
@@ -273,7 +281,7 @@ func (p *Pool) take(owner Owner) (Place, error) {
 		}
 		if err != nil || !p.busy[owner.Dir()] {
 			if err == nil {
-				p.lastPlace = place.ID
+				p.lastPlace = place.Root.Dir()
 				p.busy[owner.Dir()] = true
 			}
 			p.mu.Unlock()
@@ -289,108 +297,6 @@ func (p *Pool) take(owner Owner) (Place, error) {
 		case <-freed:
 		case <-late:
 			return Place{}, errors.Join(ErrStorageMissing, errOccupied)
-		}
-	}
-}
-
-// room makes room for need bytes before a new piece of b (nil: a new buffer): the cap over all
-// buffers and the reserve of the location (10 9, 10.2). It shortens the largest buffer that keeps
-// at least MinKeep, then the requesting buffer stops growing (its own oldest piece goes). A new
-// buffer without room is refused, and so is a piece below the reserve with nothing left to drop.
-func (p *Pool) room(b *Buffer, need int64) error {
-	p.roomMu.Lock()
-	defer p.roomMu.Unlock()
-	for {
-		place := p.placeOf(b)
-		cp := p.effectiveCap()
-		overCap := cp > 0 && p.bytes.Load()+need > cp
-		var err error
-		if overCap {
-			p.atCap()
-		} else {
-			err = p.o.Space.Room(place, need)
-			if err == nil {
-				return nil
-			}
-			if !errors.Is(err, ErrStorageFull) {
-				return err
-			}
-		}
-		done, stuck := p.shrinkLargest()
-		if !done && b != nil {
-			done, stuck = b.roll()
-		}
-		if stuck != nil {
-			return errors.Join(ErrStorageMissing, stuck)
-		}
-		if done {
-			continue
-		}
-		if b != nil {
-			if overCap {
-				return nil // a buffer of one piece may pass the cap by that piece
-			}
-			return err
-		}
-		if err == nil {
-			err = fmt.Errorf("timeshift: cap of %d bytes reached: %w", cp, ErrStorageFull)
-		}
-		return err
-	}
-}
-
-// placeOf is the place of b, or the location in use for a new buffer.
-func (p *Pool) placeOf(b *Buffer) Place {
-	if b != nil {
-		return b.place
-	}
-	pl, _ := p.o.Space.Place()
-	return pl
-}
-
-// shrinkLargest shortens the largest buffer that keeps at least MinKeep by its oldest piece; its
-// results are those of Buffer.shrink.
-func (p *Pool) shrinkLargest() (bool, error) {
-	p.mu.Lock()
-	list := p.buffersLocked()
-	p.mu.Unlock()
-	type sized struct {
-		b *Buffer
-		n int64
-	}
-	all := make([]sized, 0, len(list))
-	for _, b := range list {
-		all = append(all, sized{b, b.Bytes()})
-	}
-	slices.SortFunc(all, func(x, y sized) int {
-		switch {
-		case x.n > y.n:
-			return -1
-		case x.n < y.n:
-			return 1
-		}
-		return 0
-	})
-	for _, s := range all {
-		if ok, err := s.b.shrink(p.o.MinKeep); ok {
-			return true, err
-		}
-	}
-	return false, nil
-}
-
-// enforceCap shortens buffers while the pieces lie over the cap (a lowered cap acts at once).
-func (p *Pool) enforceCap() {
-	p.roomMu.Lock()
-	defer p.roomMu.Unlock()
-	for {
-		cp := p.effectiveCap()
-		if cp <= 0 || p.bytes.Load() <= cp {
-			return
-		}
-		p.atCap()
-		if ok, stuck := p.shrinkLargest(); !ok || stuck != nil {
-			return
 		}
 	}
 }
@@ -491,7 +397,7 @@ func (p *Pool) tick(now time.Time) {
 	p.mu.Lock()
 	var fail, dead []*Buffer
 	for o, b := range p.open {
-		if bad && b.place.ID == p.lastPlace {
+		if bad && b.place.Root.Dir() == p.lastPlace {
 			fail = append(fail, b)
 			continue
 		}
@@ -507,7 +413,7 @@ func (p *Pool) tick(now time.Time) {
 		}
 	}
 	if pl, err := p.o.Space.Place(); err == nil {
-		p.lastPlace = pl.ID
+		p.lastPlace = pl.Root.Dir()
 	}
 	recovered := false
 	if !p.lostAt.IsZero() && (health == model.LiveStorageReady || health == model.LiveStorageLow) &&

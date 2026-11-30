@@ -135,3 +135,102 @@ func TestTimeshiftOneOwner(t *testing.T) {
 		}
 	}
 }
+
+// TestTimeshiftShortensOnlyItsLocation: tight space at one location shortens no buffer at another:
+// the reserve counts per volume, the cap per location (10 1 and 9, DR-07, LTV-019.10).
+func TestTimeshiftShortensOnlyItsLocation(t *testing.T) {
+	for _, limit := range []string{"reserve", "cap"} {
+		t.Run(limit, func(t *testing.T) {
+			r := newRig(t, nil)
+			r.g.SetFrameBytes(60_000, 20_000)
+			r.write(5 * time.Second)
+			a := r.open(sessA, 1)
+			r.advance(100*time.Second, a)
+			dirB := r.moveTo(2)
+			b := r.open(sessB, 1)
+			r.advance(60*time.Second, a, b)
+			rate, startA, startB := float64(a.Bytes())/160, a.WindowStart(), b.WindowStart()
+			switch limit {
+			case "reserve": // tight at B
+				r.space.set(func(s *fakeSpace) {
+					s.reserve = 1 << 20
+					s.freeOf = map[int64]func() int64{1: func() int64 { return 1 << 40 },
+						2: func() int64 { return int64(80*rate) + s.reserve - diskBytes(t, dirB) }}
+				})
+			case "cap": // each location below it, the two together above
+				r.pool.SetSettings(60, int64(200*rate))
+				r.advance(12*time.Second, a, b)
+				if !b.WindowStart().Equal(startB) {
+					t.Fatal("B was shortened for what lies at A")
+				}
+				r.pool.SetSettings(60, int64(300*rate))
+			}
+			r.advance(40*time.Second, a, b)
+			if !a.WindowStart().Equal(startA) {
+				t.Fatal("A was shortened for what is tight at B")
+			}
+			if limit == "reserve" && !b.WindowStart().After(startB) {
+				t.Fatal("B was not shortened")
+			}
+		})
+	}
+}
+
+// TestTimeshiftSharedVolume: two locations on one volume share its reserve, so tight space
+// shortens the largest buffer of both; each keeps a cap of its own.
+func TestTimeshiftSharedVolume(t *testing.T) {
+	r := newRig(t, nil)
+	r.space.volume = 7
+	r.write(5 * time.Second)
+	a := r.open(sessA, 1)
+	r.advance(100*time.Second, a)
+	dirB := r.moveTo(2)
+	b := r.open(sessB, 1)
+	r.advance(15*time.Second, a, b)
+	r.quiet(a, b)
+	startA, startB := a.WindowStart(), b.WindowStart()
+	const need = 1000
+	used := func() int64 { return diskBytes(t, r.dir) + diskBytes(t, dirB) }
+	total := used() + need - 1 + 1<<20 // one byte short of the need above the reserve
+	r.space.set(func(s *fakeSpace) { s.reserve, s.free = 1<<20, func() int64 { return total - used() } })
+	if err := r.pool.room(b.place, nil, need); err != nil {
+		t.Fatal(err)
+	}
+	if !a.WindowStart().After(startA) || !b.WindowStart().Equal(startB) {
+		t.Fatal("the larger buffer on the same volume was not the one shortened")
+	}
+
+	// The cap is each location's own: B is over it, and only B could be shortened for it.
+	startA = a.WindowStart()
+	r.space.set(func(s *fakeSpace) { s.free = nil })
+	r.pool.capBytes = r.pool.used(b.place)
+	if err := r.pool.room(b.place, nil, need); !errors.Is(err, ErrStorageFull) {
+		t.Fatalf("room over the cap: %v", err)
+	}
+	if !a.WindowStart().Equal(startA) {
+		t.Fatal("A was shortened for the cap of B")
+	}
+}
+
+// TestTimeshiftHangingLocation: a room check that hangs at one location does not hold up the
+// buffers at another, nor a change of the settings there.
+func TestTimeshiftHangingLocation(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	a := r.open(sessA, 1)
+	r.advance(8*time.Second, a)
+	r.moveTo(2)
+	b := r.open(sessB, 1)
+	r.advance(4*time.Second, a, b)
+	in, gate := make(chan struct{}, 64), make(chan struct{})
+	t.Cleanup(sync.OnceFunc(func() { close(gate) }))
+	r.space.set(func(s *fakeSpace) {
+		s.onRoomOf = map[int64]func(){1: func() { in <- struct{}{}; <-gate }}
+	})
+	r.write(12 * time.Second)
+	<-in
+	r.advance(40*time.Second, b)
+	if b.isEnded() || content(b) < 30*time.Second {
+		t.Fatalf("B has %s (%v)", content(b), b.Err())
+	}
+}

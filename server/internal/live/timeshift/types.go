@@ -122,6 +122,9 @@ type Space interface {
 	// (max of reserve_bytes and reserve_pct of the volume). nil, or an error wrapping
 	// ErrStorageFull (the free space would fall below the reserve) or ErrStorageMissing.
 	Room(p Place, need int64) error
+	// Volume identifies the volume of p (its device number): locations with the same number share
+	// their free space. 0 is unknown.
+	Volume(p Place) int64
 	// Do runs fn, one short step on the file system of p, one at a time per location. When fn
 	// does not return in time, Do returns an error wrapping ErrNotResponding and fn may still run:
 	// the caller must not read what it writes. Until it returns, every further step on that
@@ -132,9 +135,10 @@ type Space interface {
 	Failed(p Place, err error)
 	// Health is the health of the location in use (model.LiveStorageReady …) and since when.
 	Health() (health string, since time.Time)
-	// FactoryCap is the factory cap of the location in use (live_storage.cap_bytes of the row
-	// timeshift, W-7); 0 when none is known.
-	FactoryCap() int64
+	// FactoryCap is the factory cap of p, the location in use or an earlier one
+	// (live_storage.cap_bytes of the row timeshift, W-7); 0 when none is known. The zero Place
+	// stands for the location in use, also while it is missing.
+	FactoryCap(p Place) int64
 }
 
 // Budget is the byte budget of the live service (admission.go fulfils it, P5): the backlog of a
@@ -190,8 +194,11 @@ type Chunk struct {
 
 // Stats are the sums of the pool for the administration (no buffer per profile or channel).
 type Stats struct {
-	Bytes   int64 // the pieces of all buffers on disk, deletions in progress included
-	Buffers int   // open buffers
+	Bytes int64 // the pieces of all buffers on disk, deletions in progress included
+	// PlaceBytes is the part of Bytes at the location in use, which the cap counts; buffers may
+	// still run at an earlier one.
+	PlaceBytes int64
+	Buffers    int // open buffers
 	// Orphans are folders of the own pattern without an active tune at the last scan.
 	OrphanBytes   int64
 	OrphanBuffers int

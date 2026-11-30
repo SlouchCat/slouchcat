@@ -296,7 +296,7 @@ func (b *Buffer) removePieces(list []*piece) (stuck error) {
 			}
 		}
 		if err == nil || !b.keep(p.size) {
-			b.p.bytes.Add(-p.size)
+			b.p.add(b.place, -p.size)
 		}
 	}
 	return stuck
@@ -344,7 +344,7 @@ func (b *Buffer) end(err error) {
 		if derr != nil {
 			b.p.log().Warn("live timeshift: buffer not fully deleted", "buffer", b.dir, "bytes", n, "error", derr)
 		}
-		b.p.bytes.Add(-size)
+		b.p.add(b.place, -size)
 		b.p.gone(b)
 		close(b.deleted)
 	}()
@@ -645,7 +645,7 @@ func (w *writer) startPiece(it item) error {
 		return err
 	}
 	b := w.b
-	if err := b.p.room(b, b.p.pieceNeed()); err != nil {
+	if err := b.p.room(b.place, b, b.p.pieceNeed()); err != nil {
 		return err
 	}
 	var f *os.File
@@ -683,7 +683,7 @@ func (w *writer) write(data []byte) error {
 		w.b.mu.Lock()
 		w.cur.size += int64(n)
 		w.b.mu.Unlock()
-		w.b.p.bytes.Add(int64(n))
+		w.b.p.add(w.b.place, int64(n))
 		if len(w.block) == BlockSize {
 			if err := w.flush(); err != nil {
 				return err
