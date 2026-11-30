@@ -307,7 +307,8 @@ class FakeLive(
     override suspend fun favorites(server: HttpUrl): ApiResult<List<LiveChannel>> {
         calls += "favorites"
         refuse?.let { return it }
-        return ApiResult.Ok(favoriteOrder.mapNotNull { id -> channels.firstOrNull { it.id == id }?.let(::withFavorites) })
+        // A server with the guide names `hasEpg` on every channel (contract 1.49.0), as `getLiveFavorites` does.
+        return ApiResult.Ok(favoriteOrder.mapNotNull { id -> channels.firstOrNull { it.id == id }?.let(::withFavorites)?.let { c -> if (guideKnown) c.copy(hasEpg = c.id in programmes) else c } })
     }
 
     override suspend fun setFavorite(server: HttpUrl, channelId: Long, on: Boolean): ApiResult<Unit> {

@@ -359,8 +359,12 @@ class LiveFavoritesViewModel(
     private fun load() {
         val server = session.server ?: return
         viewModelScope.launch {
-            val loaded = repository.favorites(server).let { if (it is ApiResult.Ok) ApiResult.Ok(repository.withNowNext(server, it.value)) else it }
-                .toLoadable { it.isEmpty() }
+            // Now and next only from a server with the guide: from contract 1.49.0 every channel names
+            // `hasEpg`, before it no channel does, and an older server is asked nothing more
+            // (`docs/dev/VERTRAEGLICHKEIT.md`).
+            val loaded = repository.favorites(server).let { answer ->
+                if (answer is ApiResult.Ok && answer.value.any { it.hasEpg != null }) ApiResult.Ok(repository.withNowNext(server, answer.value)) else answer
+            }.toLoadable { it.isEmpty() }
             if (loaded is Loadable.Failed && _state.value is Loadable.Ready) return@launch
             _state.value = loaded
         }

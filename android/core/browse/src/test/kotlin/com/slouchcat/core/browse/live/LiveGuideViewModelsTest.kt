@@ -291,6 +291,11 @@ class LiveGuideViewModelsTest {
         assertEquals(running.title, start.home.recent.first().now?.title)
         assertNull("a channel without programme data has no now", start.home.recent.last().now)
         assertTrue(start.home.favorites.single().now != null)
+        // «Meine Sender» with what runs now on a server with the guide.
+        val favorites = LiveFavoritesViewModel(ready(), live)
+        settle()
+        assertTrue((favorites.state.value as Loadable.Ready).value.single().now != null)
+        assertTrue(live.calls.any { it.startsWith("now:") })
     }
 
     @Test
@@ -306,6 +311,12 @@ class LiveGuideViewModelsTest {
         val channels = LiveChannelsViewModel(ready(), live)
         settle()
         assertTrue((channels.channels.value.items as Loadable.Ready).value.all { it.now == null && it.hasEpg == null })
+        // «Meine Sender» asks no now and next there either.
+        live.favoriteOrder = mutableListOf(2, 3)
+        val favorites = LiveFavoritesViewModel(ready(), live)
+        settle()
+        assertEquals(listOf(2L, 3L), (favorites.state.value as Loadable.Ready).value.map { it.id })
+        assertFalse("no now and next on an older server", live.calls.any { it.startsWith("now:") })
         // LiveAccess says «no guide» there, and «guide» on a server with it, only with the right.
         val rights: suspend (okhttp3.HttpUrl) -> ApiResult<SessionInfo> = { ApiResult.Ok(sessionInfo().copy(live = LiveRights(tv = true))) }
         val older = LiveAccess(ready(), backgroundScope, { live.home(it) }, rights)
