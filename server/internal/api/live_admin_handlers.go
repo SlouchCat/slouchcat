@@ -174,7 +174,9 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
 	out.GuardIncomplete = optTrue(src.GuardIncomplete)
-	if src.RefreshEveryMinutes > 0 {
+	// Every source with a list has a refresh, also by hand only (everyMinutes 0) with its kept
+	// minute of the day; a single stream and an uploaded file have none (07 3.2).
+	if src.RefreshEveryMinutes > 0 || src.RefreshAtMinute != nil || src.Kind == "m3u_url" || src.Kind == "xtream" {
 		out.Refresh = &gen.LiveSourceRefresh{EveryMinutes: src.RefreshEveryMinutes, AtMinute: src.RefreshAtMinute, Next: optMs(src.NextRefreshAt)}
 	}
 	return out

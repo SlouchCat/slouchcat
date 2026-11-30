@@ -63,25 +63,51 @@ func (s *Service) runPoll(ctx context.Context, q *jobs.Queue, prio int) ([]int64
 	}
 	ids := make([]int64, 0, len(rows))
 	for _, r := range rows {
-		delay := max(time.UnixMilli(r.NextRefreshAt.Int64).Sub(now), 0)
-		payload, _ := json.Marshal(refreshPayload{SourceID: r.ID, Trigger: triggerSchedule})
-		id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobRefresh, Priority: prio, IdempotencyKey: refreshKey(r.ID),
-			Payload: payload, Delay: delay, MaxAttempts: 1})
+		id, err := s.queueDue(ctx, q, prio, r.ID, time.UnixMilli(r.NextRefreshAt.Int64), now)
 		if err != nil {
-			return ids, fmt.Errorf("enqueue %s: %w", JobRefresh, err)
-		}
-		if _, err := q.RaiseQueuedPriority(ctx, id, prio); err != nil {
 			return ids, err
-		}
-		if delay == 0 {
-			// A refresh queued for a later time before the interval was shortened runs now.
-			if _, err := q.PullQueuedForward(ctx, id); err != nil {
-				return ids, err
-			}
 		}
 		ids = append(ids, id)
 	}
 	return ids, nil
+}
+
+// queueDue queues the refresh of a source due at due, delayed up to then. A refresh that waits
+// under the key of the source for a later time (queued before the interval was shortened) is
+// brought forward to due, never later.
+func (s *Service) queueDue(ctx context.Context, q *jobs.Queue, prio int, sourceID int64, due, now time.Time) (int64, error) {
+	delay := max(due.Sub(now), 0)
+	payload, _ := json.Marshal(refreshPayload{SourceID: sourceID, Trigger: triggerSchedule})
+	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobRefresh, Priority: prio, IdempotencyKey: refreshKey(sourceID),
+		Payload: payload, Delay: delay, MaxAttempts: 1})
+	if err != nil {
+		return 0, fmt.Errorf("enqueue %s: %w", JobRefresh, err)
+	}
+	if _, err := q.RaiseQueuedPriority(ctx, id, prio); err != nil {
+		return 0, err
+	}
+	if _, err := q.PullQueuedForwardTo(ctx, id, now.Add(delay)); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// pollSource is the planner for one source after its interval was saved: a next run due before
+// the next run of the planner is queued now, not up to pollEvery later (review of stage 1b,
+// finding 6).
+func (s *Service) pollSource(ctx context.Context, sourceID int64) {
+	if s.queue == nil {
+		return
+	}
+	src, err := s.read.GetLiveSource(ctx, sourceID)
+	now := s.now()
+	if err != nil || src.Enabled == 0 || !src.RefreshMinutes.Valid || !src.NextRefreshAt.Valid ||
+		src.NextRefreshAt.Int64 > now.Add(pollAhead).UnixMilli() {
+		return
+	}
+	if _, err := s.queueDue(ctx, s.queue, pollPriority, sourceID, time.UnixMilli(src.NextRefreshAt.Int64), now); err != nil {
+		s.log.WarnContext(ctx, "live refresh not queued", "source_id", sourceID, "err", err)
+	}
 }
 
 // scheduledDue reports whether a refresh of the planner is still due when it starts: a run by hand
@@ -385,7 +411,21 @@ func (s *Service) applyHeld(ctx context.Context, sourceID, heldID int64) (int64,
 	if err != nil {
 		return 0, err
 	}
-	run, src, err := s.startRun(ctx, sourceID, triggerApplyHeld)
+	if s.beforeHeldStart != nil {
+		s.beforeHeldStart()
+	}
+	// No other run between the check and this one, and the rules are still those the list was read
+	// under: checked in the transaction that marks the source running, so a refusal leaves no
+	// failed run and the state of the source as it was (review of stage 1b, finding 5).
+	run, src, err := s.startRun(ctx, sourceID, triggerApplyHeld, func(q *liveq.Queries) error {
+		if prev, err := q.LatestLiveSourceRunBefore(ctx, liveq.LatestLiveSourceRunBeforeParams{SourceID: nullInt(sourceID), Before: math.MaxInt64}); err != nil || prev != heldID {
+			return &model.LiveConflictError{Reason: model.LiveConflictNotHeld}
+		}
+		if cur, err := q.GetLiveSource(ctx, sourceID); err != nil || cur.RulesRev != hd.RulesRev {
+			return &model.LiveConflictError{Reason: model.LiveConflictChanged}
+		}
+		return nil
+	})
 	if err != nil {
 		return 0, err
 	}
@@ -395,10 +435,7 @@ func (s *Service) applyHeld(ctx context.Context, sourceID, heldID int64) (int64,
 	refuse := func(cause error) (int64, error) {
 		return run.id, errors.Join(cause, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
 	}
-	// No other run between the check and this one; the rules are those the list was read under.
-	if prev, err := s.read.LatestLiveSourceRunBefore(ctx, liveq.LatestLiveSourceRunBeforeParams{SourceID: nullInt(sourceID), Before: run.id}); err != nil || prev != heldID {
-		return refuse(&model.LiveConflictError{Reason: model.LiveConflictNotHeld})
-	}
+	// The rules may still change between that transaction and the source read here.
 	if src.RulesRev != hd.RulesRev {
 		return refuse(&model.LiveConflictError{Reason: model.LiveConflictChanged})
 	}

@@ -826,6 +826,9 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 		"file_changed", in.fileChange, "net_targets", len(in.targets), "net_targets_changed", in.targetsChanged,
 		"listen_interface", in.listen, "rules_rev", rev, "refresh_minutes", in.refreshMinutes, "refresh_at_minute", in.refreshAt)
 	s.logTargets(ctx, id, in.adminID, events)
+	if in.refreshChanged {
+		s.pollSource(ctx, id)
+	}
 	if rev > 0 {
 		s.cancelImport(id)
 		s.tellSource(SourceChange{SourceID: id, RulesRev: rev})

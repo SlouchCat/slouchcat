@@ -148,6 +148,9 @@ type Service struct {
 	// beforeSourceWrite is a seam for tests: called in UpdateSource after the write was checked
 	// and before its transaction (C6, another save in between).
 	beforeSourceWrite func()
+	// beforeHeldStart is a seam for tests: called in applyHeld after the kept list was checked and
+	// before the run starts (another run in between).
+	beforeHeldStart func()
 
 	// writes counts the committed write transactions (inTx); the cached number of duplicate
 	// suggestions of the overview holds while it stays (DuplicateCount).

@@ -318,7 +318,7 @@ func (s *Service) setProgress(id int64, done, total int) {
 func (s *Service) RunImport(ctx context.Context, sourceID int64, trigger string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, importDeadline)
 	defer cancel()
-	run, src, err := s.startRun(ctx, sourceID, trigger)
+	run, src, err := s.startRun(ctx, sourceID, trigger, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -426,12 +426,24 @@ func (s *Service) cancelImport(sourceID int64) {
 }
 
 // startRun marks the source running (a conditional update: one run at a time) and records the
-// run.
-func (s *Service) startRun(ctx context.Context, sourceID int64, trigger string) (importRun, *sourceRow, error) {
+// run. check, when not nil, runs in the transaction that marks the source running, so nothing
+// else runs between it and the run: an error of check leaves the source and its runs as they were
+// and is the error of startRun.
+func (s *Service) startRun(ctx context.Context, sourceID int64, trigger string, check func(q *liveq.Queries) error) (importRun, *sourceRow, error) {
 	wq := liveq.New(s.db.Write)
-	n, err := wq.StartLiveSourceImport(ctx, sourceID)
+	var n int64
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
+		var err error
+		if n, err = q.StartLiveSourceImport(ctx, sourceID); err != nil {
+			return fmt.Errorf("start live import: %w", err)
+		}
+		if n == 0 || check == nil {
+			return nil
+		}
+		return check(q)
+	})
 	if err != nil {
-		return importRun{}, nil, fmt.Errorf("start live import: %w", err)
+		return importRun{}, nil, err
 	}
 	if n == 0 {
 		if _, err := s.read.GetLiveSource(ctx, sourceID); err != nil {
@@ -756,7 +768,7 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 	if err != nil || json.Unmarshal([]byte(plain), &pd) != nil || pd.List == nil {
 		return 0, verr.Add("previewImportId", "not_found")
 	}
-	run, src, err := s.startRun(ctx, sourceID, trigger)
+	run, src, err := s.startRun(ctx, sourceID, trigger, nil)
 	if err != nil {
 		return 0, err
 	}

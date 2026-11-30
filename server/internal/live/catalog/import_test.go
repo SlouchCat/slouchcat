@@ -394,7 +394,7 @@ func TestApplyReadsLocksInTheTransaction(t *testing.T) {
 	ex, locks, favs, _ := h.svc.readState(h.ctx, src.ID)
 	pl := h.svc.compare(lr.list, nil, nil, ex, locks, favs)
 	h.exec(`INSERT INTO live_channel_locks (channel_id, field, locked_at) VALUES (?, 'name', 1)`, ids["s001.invalid"])
-	run, srcRow, err := h.svc.startRun(h.ctx, src.ID, "manual")
+	run, srcRow, err := h.svc.startRun(h.ctx, src.ID, "manual", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

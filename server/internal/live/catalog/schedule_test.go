@@ -423,3 +423,89 @@ func TestHeldPreview(t *testing.T) {
 		t.Errorf("held preview applied: %+v", h.lastRun(src.ID))
 	}
 }
+
+// TestApplyHeldAfterAnotherRun: a run that ends between the check of the held list and the start
+// of apply_held makes the take-over a conflict not_held without a run of its own: no failed run
+// «interrupted», the state of the source stays that of the run in between (review of stage 1b,
+// finding 5).
+func TestApplyHeldAfterAnotherRun(t *testing.T) {
+	h := newHarness(t, withQueue)
+	full := m3u(streamBase, 100, nil)
+	src := h.createURLSource("Liste", h.put("/l.m3u", full))
+	h.exec(`DELETE FROM jobs`)
+	h.runImport(src.ID)
+	h.put("/l.m3u", m3u(streamBase, 39, nil))
+	held := h.runImport(src.ID)
+	if held.Outcome != "held" {
+		t.Fatalf("not held: %+v", held)
+	}
+	var between model.LiveImport
+	h.svc.beforeHeldStart = func() {
+		h.put("/l.m3u", full)
+		between = h.runImport(src.ID)
+	}
+	if _, err := h.svc.applyHeld(h.ctx, src.ID, held.ID); conflictReason(err) != model.LiveConflictNotHeld {
+		t.Fatalf("apply_held after another run: %v", err)
+	}
+	if last := h.lastRun(src.ID); last.ID != between.ID || between.Outcome == "failed" {
+		t.Errorf("newest run %+v, the run in between %+v", last, between)
+	}
+	if n := h.count(`SELECT count(*) FROM live_source_imports WHERE source_id = ? AND trigger = ?`, src.ID, triggerApplyHeld); n != 0 {
+		t.Errorf("%d runs apply_held", n)
+	}
+	if s, _ := h.svc.Source(h.ctx, src.ID); s.ImportState != between.Outcome || s.ImportError != "" {
+		t.Errorf("source %s %q, want %s", s.ImportState, s.ImportError, between.Outcome)
+	}
+}
+
+// TestShorterIntervalPullsForward: a refresh of the planner that waits for a later time is brought
+// forward when the source is due sooner, and saving an interval whose next run is due queues the
+// refresh at once instead of at the next run of the planner (review of stage 1b, finding 6).
+func TestShorterIntervalPullsForward(t *testing.T) {
+	t0 := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
+	clk := &testClock{t: t0}
+	h := newHarness(t, withClock(clk))
+	q := h.reg.Queue()
+	src := h.createURLSource("Liste", h.put("/l.m3u", m3u(streamBase, 3, nil)))
+	h.exec(`DELETE FROM jobs`)
+	h.runImport(src.ID)
+	waiting := func() []jobs.Job {
+		t.Helper()
+		js, err := q.ListActive(h.ctx, JobRefresh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return js
+	}
+
+	// Queued for the end of the look-ahead, then due a minute after now.
+	due := t0.Add(24 * time.Hour)
+	clk.set(due.Add(-pollAhead + time.Second))
+	if _, err := h.svc.runPoll(h.ctx, q, pollPriority); err != nil {
+		t.Fatal(err)
+	}
+	if js := waiting(); len(js) != 1 || !js[0].RunAfter.Equal(due) {
+		t.Fatalf("planned %+v", js)
+	}
+	sooner := clk.now().Add(time.Minute)
+	h.exec(`UPDATE live_sources SET next_refresh_at = ? WHERE id = ?`, sooner.UnixMilli(), src.ID)
+	if _, err := h.svc.runPoll(h.ctx, q, pollPriority); err != nil {
+		t.Fatal(err)
+	}
+	if js := waiting(); len(js) != 1 || !js[0].RunAfter.Equal(sooner) {
+		t.Errorf("after the source was due sooner: %+v, want %s", js, sooner)
+	}
+
+	// An interval of an hour saved three hours after the last run: due at once.
+	h.exec(`DELETE FROM jobs`)
+	clk.set(t0.Add(3 * time.Hour))
+	if _, err := h.svc.UpdateSource(h.ctx, src.ID, model.LiveSourceWrite{RefreshEveryMinutes: ptr(60)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if js := waiting(); len(js) != 1 || js[0].RunAfter.After(clk.now()) {
+		t.Fatalf("after saving a due interval: %+v", js)
+	}
+	if h.runJob() == nil || h.lastRun(src.ID).Trigger != triggerSchedule {
+		t.Errorf("the due refresh did not run: %+v", h.lastRun(src.ID))
+	}
+}

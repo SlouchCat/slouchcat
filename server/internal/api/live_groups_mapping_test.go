@@ -196,3 +196,28 @@ func TestLiveAdminGroupMapping(t *testing.T) {
 		t.Errorf("channel updates %+v", spy.updates)
 	}
 }
+
+// TestLiveSourceRefreshByHand: a list or Xtream source by hand only answers refresh with
+// everyMinutes 0 and its kept minute of the day; a single stream and an uploaded file answer none
+// (review of stage 1b, finding 9).
+func TestLiveSourceRefreshByHand(t *testing.T) {
+	at := 360
+	for _, c := range []struct {
+		src  model.LiveSource
+		want bool
+	}{
+		{model.LiveSource{Kind: "m3u_url", RefreshAtMinute: &at}, true},
+		{model.LiveSource{Kind: "xtream"}, true},
+		{model.LiveSource{Kind: "single"}, false},
+		{model.LiveSource{Kind: "m3u_file"}, false},
+	} {
+		r := toLiveSource(c.src).Refresh
+		if (r != nil) != c.want {
+			t.Errorf("%s: refresh %+v", c.src.Kind, r)
+			continue
+		}
+		if r != nil && (r.EveryMinutes != 0 || r.Next != nil || (c.src.RefreshAtMinute != nil && (r.AtMinute == nil || *r.AtMinute != at))) {
+			t.Errorf("%s: refresh %+v", c.src.Kind, r)
+		}
+	}
+}

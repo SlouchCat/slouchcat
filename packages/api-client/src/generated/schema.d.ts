@@ -16026,11 +16026,14 @@ export interface components {
         };
         /**
          * @description Since contract 1.48.0 (stage 1b, LTV-018.01, LA-03 step 5). The refresh of a source on a schedule
-         *     (job type `livetv.sources.poll`); absent = only by hand. The interval counts from the end of the
-         *     last run; `atMinute` moves the run to the next matching time of day in the time zone of the job
+         *     (job type `livetv.sources.poll`); present for every list and Xtream source, absent for a single
+         *     stream and an uploaded file. `everyMinutes` 0 = only by hand (no `next`); `atMinute` stays then,
+         *     so the form shows the time of day kept for the next interval. The interval counts from the end of
+         *     the last run; `atMinute` moves the run to the next matching time of day in the time zone of the job
          *     windows of the server.
          */
         LiveSourceRefresh: {
+            /** @description 0 = only by hand, else 60 to 10080. */
             everyMinutes: number;
             /** @description Minute of the day (0 = 00:00); absent = any time. */
             atMinute?: number;
