@@ -133,7 +133,7 @@ export function EpgMappingTab({
       key: 'channel',
       header: t('admin.live.epg.mapping.columns.channel'),
       rowHeader: true,
-      width: '22%',
+      width: '17%',
       cell: (mapping) => (
         <span className={styles.nameCell}>
           <StationLogo
@@ -153,7 +153,7 @@ export function EpgMappingTab({
     {
       key: 'target',
       header: t('admin.live.epg.mapping.columns.target'),
-      width: '24%',
+      width: '21%',
       cell: (mapping) => {
         const best = mapping.suggestions?.[0];
         if (mapping.mode === 'suggested' && best)
@@ -176,7 +176,7 @@ export function EpgMappingTab({
     {
       key: 'reason',
       header: t('admin.live.epg.mapping.columns.reason'),
-      width: '14%',
+      width: '13%',
       cell: (mapping) => (
         <span className={styles.nameText}>
           <span>{mappingReason(t, mapping) ?? '–'}</span>
@@ -204,9 +204,9 @@ export function EpgMappingTab({
       header: t('admin.live.epg.mapping.columns.actions'),
       hideHeader: true,
       align: 'end',
-      width: '15rem',
+      width: '16rem',
       cell: (mapping) => (
-        <span className={`${styles.actions} ${styles.noWrap}`}>
+        <span className={styles.actions}>
           {mapping.mode === 'suggested' && (mapping.suggestions?.length ?? 0) > 0 && (
             <AriaButton
               size="sm"
@@ -346,7 +346,7 @@ export function EpgMappingTab({
           <Text tone="secondary">
             {t('admin.live.epg.mapping.count', { count: total, number: number.format(total) })}
           </Text>
-          <div className={styles.wideTable}>
+          <div className={styles.mappingTable}>
             <DataTable
               caption={t('admin.live.epg.mapping.caption')}
               columns={columns}

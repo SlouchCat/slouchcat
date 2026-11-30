@@ -490,3 +490,9 @@
   color: var(--sc-color-text-muted);
   font-size: var(--sc-font-size-xs);
 }
+
+/* LA-11: six columns with two buttons; below this width the table scrolls sideways instead of
+   squeezing the preview of the next programmes to a word per line. */
+.mappingTable {
+  --sc-table-fixed-min-width: 72rem;
+}

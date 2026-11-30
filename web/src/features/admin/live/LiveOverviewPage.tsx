@@ -10,6 +10,7 @@ import { AdminPage, AriaButton, DashCard, StatusStrip } from '@/ui/aria';
 import { HintList } from '../server/parts';
 import { AdminOnly } from './AdminOnly';
 import { liveHints } from './attention';
+import { dayText } from './epgFormat';
 import { channelLabel, clockText, kbpsText, liveProblem } from './format';
 import { ContainmentNotice, containmentTile } from './containment';
 import { NetworkHints } from './NetTargetList';
@@ -298,7 +299,7 @@ function EpgCard({ overview, now }: { overview: LiveOverview; now: number }) {
             ],
             [
               t('admin.live.overview.epg.until'),
-              epg?.until === undefined ? '–' : clockText(epg.until, now, locale),
+              epg?.until === undefined ? '–' : dayText(epg.until, locale),
             ],
             [t('admin.live.overview.epg.sources'), number.format(sources)],
             [t('admin.live.overview.epg.warnings'), number.format(epg?.warnings ?? 0)],

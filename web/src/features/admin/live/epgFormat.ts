@@ -170,3 +170,9 @@ export function heldText(
     before: number.format(held.before ?? 0),
   });
 }
+
+/** «Mo., 7.12.»: the day the programme data reach until (LA-10 «Reicht bis»), without a time. */
+export const dayText = (at: number, locale: string) =>
+  new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'numeric' }).format(
+    new Date(at),
+  );

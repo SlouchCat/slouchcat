@@ -20,8 +20,6 @@ import {
   ConfirmDialog,
   DataTable,
   Form,
-  RankHint,
-  RankSelect,
   SettingRow,
   Switch,
   afterRender,
@@ -30,7 +28,7 @@ import {
   type DataColumn,
 } from '@/ui/aria';
 import { EpgSourceDialog } from './EpgSourceDialog';
-import { EPG_STATE_DOT, counterTexts, heldText, shiftText } from './epgFormat';
+import { EPG_STATE_DOT, counterTexts, dayText, heldText, shiftText } from './epgFormat';
 import { EpgTestResult } from './EpgTestResult';
 import { clockText, codeText, intervalText, liveProblem, siteText } from './format';
 import {
@@ -154,7 +152,6 @@ export function EpgSourcesTab({
   const failed = list.filter((source) => source.state === 'failed');
   const held = list.filter((source) => source.state === 'held');
   const offers = (channelSources.data ?? []).filter((source) => source.epgOffer);
-  const hint = 'live-epg-order-hint';
 
   const columns: DataColumn<LiveEpgSource>[] = [
     {
@@ -196,38 +193,15 @@ export function EpgSourcesTab({
     {
       key: 'until',
       header: t('admin.live.epg.sources.columns.until'),
-      cell: (source) => (source.until === undefined ? '–' : clockText(source.until, now, locale)),
+      cell: (source) => (source.until === undefined ? '–' : dayText(source.until, locale)),
     },
-    ...(list.length > 1
-      ? [
-          {
-            key: 'order',
-            header: t('admin.live.epg.sources.columns.order'),
-            cell: (source: LiveEpgSource) => {
-              const index = list.findIndex((entry) => entry.id === source.id);
-              return (
-                <RankSelect
-                  name={source.name}
-                  position={index}
-                  count={list.length}
-                  describedBy={hint}
-                  isDisabled={order.isPending}
-                  onChange={(to) =>
-                    order.mutate(rankTo(list, index, to, 'move').map((entry) => entry.id))
-                  }
-                />
-              );
-            },
-          } satisfies DataColumn<LiveEpgSource>,
-        ]
-      : []),
     {
       key: 'actions',
       header: t('admin.live.epg.sources.columns.actions'),
       hideHeader: true,
       align: 'end',
       cell: (source) => (
-        <span className={`${styles.actions} ${styles.noWrap}`}>
+        <span className={styles.actions}>
           <AriaButton
             variant="ghost"
             size="sm"
@@ -252,6 +226,21 @@ export function EpgSourcesTab({
             rowName={source.name}
             items={[
               { id: 'edit', label: t('admin.live.epg.sources.edit'), icon: 'pen' },
+              // The order of the automatic mapping (09 2.1), only with more than one source.
+              ...(list.length > 1
+                ? [
+                    {
+                      id: 'up',
+                      label: t('admin.live.editor.up'),
+                      disabled: list[0]?.id === source.id,
+                    },
+                    {
+                      id: 'down',
+                      label: t('admin.live.editor.down'),
+                      disabled: list.at(-1)?.id === source.id,
+                    },
+                  ]
+                : []),
               {
                 id: 'remove',
                 label: t('admin.live.epg.sources.remove'),
@@ -261,6 +250,14 @@ export function EpgSourcesTab({
             ]}
             onAction={(id) => {
               if (id === 'edit') onDialogChange({ kind: 'edit', source });
+              if (id === 'up' || id === 'down') {
+                const index = list.findIndex((entry) => entry.id === source.id);
+                order.mutate(
+                  rankTo(list, index, index + (id === 'up' ? -1 : 1), 'move').map(
+                    (entry) => entry.id,
+                  ),
+                );
+              }
               if (id === 'remove') setRemoving(source);
             }}
           />
@@ -370,12 +367,9 @@ export function EpgSourcesTab({
       ) : (
         <>
           {list.length > 1 && (
-            <>
-              <Text tone="secondary" variant="caption">
-                {t('admin.live.epg.sources.orderHelp')}
-              </Text>
-              <RankHint id={hint} />
-            </>
+            <Text tone="secondary" variant="caption">
+              {t('admin.live.epg.sources.orderHelp')}
+            </Text>
           )}
           <DataTable
             caption={t('admin.live.epg.sources.caption')}

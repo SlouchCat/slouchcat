@@ -6,7 +6,7 @@ import { intlLocale } from '@/i18n';
 import { FactList, Notice, Text } from '@/ui';
 import { AriaButton, BandPanel, afterRender, focusTitleIfLost } from '@/ui/aria';
 import { EpgChannelSearch } from './EpgChannelSearch';
-import { mappingReason, mappingTarget } from './epgFormat';
+import { dayText, mappingReason, mappingTarget } from './epgFormat';
 import { clockText, liveProblem } from './format';
 import {
   acceptLiveEpgSuggestions,
@@ -117,7 +117,7 @@ export function ChannelEpgPanel({
                 ] as const)
               : []),
             ...(state?.until !== undefined
-              ? ([[t('admin.live.epg.editor.until'), clockText(state.until, now, locale)]] as const)
+              ? ([[t('admin.live.epg.editor.until'), dayText(state.until, locale)]] as const)
               : []),
           ]}
         />

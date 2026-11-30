@@ -406,11 +406,14 @@ export function NetTargetList({
               description={
                 <FieldHelp
                   error={hostError}
-                  help={t(
+                  help={
                     entry.wide
-                      ? 'admin.live.netTargets.networkHelp'
-                      : 'admin.live.netTargets.targetHelp',
-                  )}
+                      ? t('admin.live.netTargets.networkHelp')
+                      : // An EPG source has no multicast group: its intro gives the example.
+                        epgSource
+                        ? ''
+                        : t('admin.live.netTargets.targetHelp')
+                  }
                 />
               }
               value={entry.host}
@@ -432,11 +435,16 @@ export function NetTargetList({
               description={
                 <FieldHelp
                   error={portError}
-                  help={t(
-                    entry.wide
-                      ? 'admin.live.netTargets.portRangeHelp'
-                      : 'admin.live.netTargets.portHelp',
-                  )}
+                  help={
+                    // The help speaks of UDP and RTP, which an EPG source never uses (Z-5).
+                    epgSource
+                      ? ''
+                      : t(
+                          entry.wide
+                            ? 'admin.live.netTargets.portRangeHelp'
+                            : 'admin.live.netTargets.portHelp',
+                        )
+                  }
                 />
               }
               value={entry.port}

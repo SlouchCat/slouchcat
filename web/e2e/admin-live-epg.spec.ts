@@ -83,6 +83,11 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
       list = list.map((source) => (source.id === 1 ? { ...source, shiftMinutes: 60 } : source));
       return list[0];
     }
+    if (method === 'PUT' && path === '/epg/sources/order') {
+      const ids = (calls.at(-1)?.body as { epgSourceIds: number[] }).epgSourceIds;
+      list = ids.map((id, position) => ({ ...list.find((source) => source.id === id)!, position }));
+      return list;
+    }
     if (method === 'DELETE' && path === '/epg/sources/2') {
       list = list.filter((source) => source.id !== 2);
       return 204;
@@ -243,6 +248,17 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
   expect(
     calls.find((call) => call.method === 'PATCH' && call.url === '/epg/sources/1')?.body,
   ).toEqual({ shiftMinutes: 60 });
+
+  // The order of the automatic mapping: «Nach oben» in the row's menu (09 2.1).
+  await table
+    .getByRole('button', { name: 'Weitere Aktionen für Programmdaten Xtream' })
+    .press('Enter');
+  await page.getByRole('menuitem', { name: 'Nach oben' }).press('Enter');
+  await expect(page.getByText('Reihenfolge gespeichert.')).toBeVisible();
+  expect(calls.find((call) => call.url === '/epg/sources/order')?.body).toEqual({
+    epgSourceIds: [2, 1, 3, 9],
+  });
+  await expect(table.getByRole('rowheader').first()).toHaveText('Programmdaten Xtream');
 
   // «Entfernen …» asks with what goes and how many channels were mapped.
   await table
