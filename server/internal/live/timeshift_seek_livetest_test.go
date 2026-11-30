@@ -84,7 +84,10 @@ func TestTimeshiftPlaySeekRefused(t *testing.T) {
 	now := time.Now()
 	for name, call := range map[string]func() error{
 		"other profile": func() error { _, err := te.sess.Seek(context.Background(), b, a.ls.ID, now); return err },
-		"unknown":       func() error { _, err := te.sess.Seek(context.Background(), a.login, "01J9FAKE00000000000000000X", now); return err },
+		"unknown": func() error {
+			_, err := te.sess.Seek(context.Background(), a.login, "01J9FAKE00000000000000000X", now)
+			return err
+		},
 		"no right": func() error {
 			l := a.login
 			l.Profile.CanLiveTimeshift = false

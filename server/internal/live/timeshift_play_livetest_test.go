@@ -228,3 +228,40 @@ func TestTimeshiftPlayShiftedState(t *testing.T) {
 		}
 	}
 }
+
+// 04 10.3, 12 9.2 «Sicherung ohne Haken» (interpretation 3 of P5): when only «Timeshift» goes
+// without the hook of auth, the next playlist request after 30 s drops the buffer; the session
+// plays on from the ring.
+func TestTimeshiftPlayRecheckDropsTheBuffer(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	p := te.profile("A", model.PlaybackLimits{})
+	v := te.mustCreate(te.timeshiftLogin(p), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	v.waitList(3, 10*time.Second)
+	te.exec(`UPDATE profiles SET can_live_timeshift = 0 WHERE id = ?`, p.ID)
+	te.clock.advance(te.tm.recheck + time.Second)
+	if _, err := v.list(false); err != nil {
+		t.Fatalf("playlist after the recheck: %v", err)
+	}
+	select {
+	case <-b.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("the buffer stays without the right")
+	}
+	te.waitGone(te.folder(v, 1), 2*time.Second)
+	if !te.sess.Alive(v.ls.ID) {
+		t.Fatal("the session ended with the right «Timeshift»")
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if l, err := v.list(false); err == nil && len(l.segs) > 0 && l.segs[0].gen < bufferGenBase {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no list from the ring after the right went")
+		}
+	}
+	if r, _ := te.tuneOf(v).buf.view(60); r.Enabled || r.Reason != model.LiveTimeshiftNoRight {
+		t.Errorf("timeshift after the recheck: %+v", r)
+	}
+}

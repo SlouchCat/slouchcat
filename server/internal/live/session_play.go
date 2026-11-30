@@ -74,8 +74,9 @@ func (s *Sessions) current(id string, seq int) (*liveSession, *tune) {
 }
 
 // recheck checks right and sign-in of the session when the last check is older than 30 s
-// (04 10.3, 08 4.2); a failure ends the session (revoked or logout) and is returned. A database
-// error keeps the session and is only logged.
+// (04 10.3, 08 4.2); a failure ends the session (revoked or logout) and is returned. When only
+// «Timeshift» went (a change without the hook of auth, 12 9.2) the buffer goes and the session
+// plays on from the ring. A database error keeps the session and is only logged.
 func (s *Sessions) recheck(ctx context.Context, ss *liveSession) error {
 	now := s.now()
 	ss.mu.Lock()
@@ -101,6 +102,9 @@ func (s *Sessions) recheck(ctx context.Context, ss *liveSession) error {
 		by = endedByRevoked
 	}
 	if by == "" {
+		if !model.LiveTimeshiftOf(true, true, row.AccountTimeshift == 1, row.ProfileTimeshift == 1) {
+			s.dropTimeshift(func(o *liveSession) bool { return o == ss && o.tsRight })
+		}
 		return nil
 	}
 	s.finish(ss, by, EndOther)
