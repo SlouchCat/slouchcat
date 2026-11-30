@@ -391,6 +391,14 @@ Umwandlung.
 wären entpackt rund 600 MB je Logo, die neue Grenze hält eines bei rund 64 MB. Die Fachpapiere sind nicht umgeschrieben;
 die Abweichung steht hier und in `docs/dev/CURRENT_STATUS.md` (Stufe 1a).
 
+**Nachtrag beim Bau der Stufe 1b (30. November 2026, Auslegung der Bau-Session, nicht dein Wort):** Zwei Punkte sind
+anders gebaut als im Arbeitsplan der Stufe 1b. (1) Der Planer `livetv.sources.poll` läuft alle 5 Minuten, der
+kleinsten Spanne des Jobsystems, nicht jede Minute; er reiht jede Quelle, die vor seinem nächsten Lauf fällig wird,
+mit einer Verzögerung bis zu ihrer Zeit ein. So startet eine Aktualisierung nie früher und höchstens so spät, wie ein
+Arbeiter den Job nimmt (`AK-L-046` «höchstens 1 Minute später», Test `TestScheduledRefresh` mit eingestellter Uhr). (2) Der Logo-Upload nimmt nur PNG
+(wie die Logos aus 1a), nicht PNG, JPEG und WebP; andere Formate antworten 422 `unsupported_format` (Vertrag 1.48.0).
+Sonst ist 1b gebaut wie oben beschrieben; der Stand steht in `docs/dev/CURRENT_STATUS.md` (Stufe 1b).
+
 ### 4.4 Stufe 2: Programmzeitschrift
 
 **Ziel in einem Satz für dich:** Zu jedem Sender siehst du, was läuft und was kommt, kannst im Programm blättern
