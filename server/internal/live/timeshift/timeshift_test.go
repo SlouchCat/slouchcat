@@ -16,6 +16,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
 
 // The session buffer of concept 28 stage 4 (10-timeshift.md; AK-L-009 and -010 file parts, -025,
@@ -519,6 +520,88 @@ func TestTimeshiftSweep(t *testing.T) {
 	r.space.set(func(s *fakeSpace) { s.missing = true })
 	if _, err := r.pool.Sweep(context.Background()); !errors.Is(err, ErrStorageMissing) {
 		t.Fatalf("sweep without own marker: %v", err)
+	}
+}
+
+// TestTimeshiftSweepSameFolder: a running buffer stays while its folder is the location in use
+// under another ID or another path, for the clock and for the cleanup (review of stage 4, item
+// 14). A folder of that name is an orphan again once the buffer is gone: nothing is protected for
+// good.
+func TestTimeshiftSweepSameFolder(t *testing.T) {
+	for name, alias := range map[string]func(t *testing.T, dir string) string{
+		"another ID": func(_ *testing.T, dir string) string { return dir },
+		"another path": func(t *testing.T, dir string) string {
+			link := filepath.Join(t.TempDir(), "link")
+			if err := os.Symlink(dir, link); err != nil {
+				t.Fatal(err)
+			}
+			return link
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, nil)
+			r.write(5 * time.Second)
+			b := r.open(sessA, 1)
+			r.advance(10*time.Second, b)
+			before := files(t, r.dir)
+			root, err := paths.NewRoot(alias(t, r.dir))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.space.set(func(s *fakeSpace) { s.place = Place{ID: 3, Root: root} })
+			r.pool.sweepOrphans(t0)
+			r.pool.sweepOrphans(t0.Add(2 * OrphanAfter))
+			if _, err := r.pool.Cleanup(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got := files(t, r.dir); len(before) == 0 || !equalStrings(got, before) {
+				t.Fatalf("files %v, before %v", got, before)
+			}
+			if s := r.pool.Stats(); s.OrphanBuffers != 0 {
+				t.Fatalf("stats %+v", s)
+			}
+
+			b.Close()
+			<-b.Deleted()
+			left := filepath.Join(r.dir, b.dir)
+			if err := os.MkdirAll(left, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(left, "000001.ts"), []byte("left"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if c, err := r.pool.Cleanup(context.Background()); err != nil || c.Buffers != 1 || exists(left) {
+				t.Fatalf("a leftover of an ended buffer stays: %+v %v", c, err)
+			}
+		})
+	}
+}
+
+// TestTimeshiftSweepWhileOpening: a sweep does not delete the folder of a buffer that is just
+// being opened, and a refused buffer protects nothing.
+func TestTimeshiftSweepWhileOpening(t *testing.T) {
+	r := newRig(t, nil)
+	owner := Owner{Session: sessA, Tune: 1}
+	dir := filepath.Join(r.dir, owner.Dir())
+	swept := 0
+	r.space.set(func(s *fakeSpace) {
+		s.onRoom = func() {
+			if err := os.Mkdir(dir, 0o700); err != nil {
+				t.Error(err)
+			}
+			if c, err := r.pool.Cleanup(context.Background()); err != nil || c.Buffers != 0 || !exists(dir) {
+				t.Errorf("the folder of an opening buffer went: %+v %v", c, err)
+			}
+			swept++
+			r.space.set(func(s *fakeSpace) { s.missing = true })
+		}
+	})
+	if _, err := r.pool.Open(owner, r.h, r.now); !errors.Is(err, ErrStorageMissing) || swept != 1 {
+		t.Fatalf("open: %v, swept %d", err, swept)
+	}
+	r.space.set(func(s *fakeSpace) { s.missing, s.onRoom = false, nil })
+	if c, err := r.pool.Cleanup(context.Background()); err != nil || c.Buffers != 1 || exists(dir) {
+		t.Fatalf("a refused buffer still protects its folder: %+v %v", c, err)
 	}
 }
 

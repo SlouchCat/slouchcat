@@ -46,6 +46,7 @@ type fakeSpace struct {
 	failed   []error
 	poolSize func() int64
 	rooms    int
+	onRoom   func() // runs before every room check
 }
 
 func (s *fakeSpace) Place() (Place, error) {
@@ -58,6 +59,12 @@ func (s *fakeSpace) Place() (Place, error) {
 }
 
 func (s *fakeSpace) Room(p Place, need int64) error {
+	s.mu.Lock()
+	hook := s.onRoom
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rooms++

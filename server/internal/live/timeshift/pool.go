@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -23,16 +24,22 @@ type Pool struct {
 	avg    atomic.Int64 // the size of the last closed piece (the room a new piece asks for)
 	roomMu sync.Mutex   // one room check at a time: the shrinking of one does not race another
 
-	mu          sync.Mutex
-	maxMinutes  int
-	capBytes    int64
-	open        map[Owner]*Buffer
-	deleting    map[string]bool // folders whose deletion runs
+	sweepMu sync.Mutex // one sweep at a time: a folder one of them deleted may exist again
+
+	mu         sync.Mutex
+	maxMinutes int
+	capBytes   int64
+	open       map[Owner]*Buffer
+	// busy counts the buffers per folder name, from before the folder exists until its files are
+	// gone. The name (session and tune) belongs to one buffer, so it alone protects a folder: a
+	// location has another ID after every move, and links, bind mounts or a share mounted twice
+	// show one folder under several paths, device and inode numbers.
+	busy        map[string]int
 	closed      bool
 	lostAt      time.Time // buffers ended on the location; zero = none waiting for recovery
 	lastPlace   int64     // the ID of the location in use at the last look
 	notAlive    map[Owner]time.Time
-	orphanSeen  map[string]time.Time // folder (place ID and name) without an active tune since
+	orphanSeen  map[string]time.Time // folder (path) without an active tune since
 	orphanBytes int64
 	orphanCount int
 	lastCleanup time.Time
@@ -62,7 +69,7 @@ func NewPool(o Options) *Pool {
 	if o.OrphanTick <= 0 {
 		o.OrphanTick = time.Minute
 	}
-	p := &Pool{o: o, open: map[Owner]*Buffer{}, deleting: map[string]bool{}, notAlive: map[Owner]time.Time{},
+	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]int{}, notAlive: map[Owner]time.Time{},
 		orphanSeen: map[string]time.Time{}}
 	p.SetSettings(o.MaxMinutes, o.CapBytes)
 	return p
@@ -166,7 +173,14 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		return nil, fmt.Errorf("timeshift: buffer of %s open: %w", owner.Dir(), ErrOwner)
 	}
 	p.lastPlace = place.ID
+	p.busy[owner.Dir()]++
 	p.mu.Unlock()
+	opened := false
+	defer func() {
+		if !opened {
+			p.release(owner.Dir())
+		}
+	}()
 	b := &Buffer{p: p, owner: owner, place: place, dir: owner.Dir(), at: at, changed: make(chan struct{}),
 		done: make(chan struct{}), finished: make(chan struct{}), deleted: make(chan struct{})}
 	if err := p.room(nil, p.pieceNeed()); err != nil {
@@ -193,6 +207,7 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		return nil, ErrClosed
 	}
 	p.open[owner] = b
+	opened = true
 	p.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	b.cancel = cancel
@@ -310,7 +325,7 @@ func (p *Pool) enforceCap() {
 	}
 }
 
-// ended takes an ended buffer out of the open ones; its folder counts as deleting until gone.
+// ended takes an ended buffer out of the open ones; its folder stays busy until gone.
 func (p *Pool) ended(b *Buffer, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -318,7 +333,6 @@ func (p *Pool) ended(b *Buffer, err error) {
 		delete(p.open, b.owner)
 	}
 	delete(p.notAlive, b.owner)
-	p.deleting[folderKey(b.place.ID, b.dir)] = true
 	p.wg.Add(1)
 	if err != nil && (errors.Is(err, ErrStorageFull) || errors.Is(err, ErrStorageMissing)) && p.lostAt.IsZero() {
 		p.lostAt = p.o.Now()
@@ -340,13 +354,18 @@ func (p *Pool) lost(err error) {
 
 // gone is called when the files of an ended buffer are deleted.
 func (p *Pool) gone(b *Buffer) {
-	p.mu.Lock()
-	delete(p.deleting, folderKey(b.place.ID, b.dir))
-	p.mu.Unlock()
+	p.release(b.dir)
 	p.wg.Done()
 }
 
-func folderKey(place int64, dir string) string { return fmt.Sprintf("%d/%s", place, dir) }
+// release ends the protection of the folder name dir by one buffer.
+func (p *Pool) release(dir string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.busy[dir]--; p.busy[dir] <= 0 {
+		delete(p.busy, dir)
+	}
+}
 
 // Close ends every buffer (shutdown) and waits until their files are deleted.
 func (p *Pool) Close() {
@@ -455,13 +474,15 @@ func (p *Pool) Cleanup(ctx context.Context) (model.LiveStorageCleanup, error) { 
 
 // sweep deletes folders without an active tune for at least after and returns what went.
 func (p *Pool) sweep(now time.Time, after time.Duration) model.LiveStorageCleanup {
-	places := map[int64]Place{}
+	p.sweepMu.Lock()
+	defer p.sweepMu.Unlock()
+	places := map[string]Place{} // by path: after a move and back two IDs are one folder
 	if pl, err := p.o.Space.Place(); err == nil {
-		places[pl.ID] = pl
+		places[pl.Root.Dir()] = pl
 	}
 	p.mu.Lock()
 	for _, b := range p.open {
-		places[b.place.ID] = b.place
+		places[b.place.Root.Dir()] = b.place
 	}
 	p.mu.Unlock()
 	res := model.LiveStorageCleanup{At: now}
@@ -475,14 +496,9 @@ func (p *Pool) sweep(now time.Time, after time.Duration) model.LiveStorageCleanu
 			continue
 		}
 		for _, dir := range dirs {
-			key := folderKey(pl.ID, dir)
+			key := path.Join(pl.Root.Dir(), dir)
 			p.mu.Lock()
-			active := p.deleting[key]
-			for _, b := range p.open {
-				if b.place.ID == pl.ID && b.dir == dir {
-					active = true
-				}
-			}
+			active := p.busy[dir] > 0
 			first, ok := p.orphanSeen[key]
 			if !active && !ok {
 				p.orphanSeen[key], first = now, now
