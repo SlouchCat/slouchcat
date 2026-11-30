@@ -38,6 +38,67 @@ type knobs struct {
 	firstByte, stall time.Duration
 	// scale divides deadline 2 (it is computed from stream time, which the simulator speeds up).
 	scale float64
+
+	// Stage 3: fallback sources, monitoring and checks (fallback.go, monitor.go, checks.go).
+	mon monKnobs
+}
+
+// monKnobs are the timings and thresholds of the fallback sources, the monitoring of a stream
+// and the checks of resting channels (architecture 5.3, 14.1, 14.2, 14.8, 14.11; streaming 9.2,
+// 9.5). They are starting values (M-15), not settings.
+type monKnobs struct {
+	// quarantine are the periods a failed source entry of a stream is skipped (30 s, 5 min,
+	// 30 min); a healthy run resets them.
+	quarantine []time.Duration
+	// returnAfter: a stream on a fallback without a consumer goes back to the main entry at the
+	// earliest after this long (10 min).
+	returnAfter time.Duration
+	// warnMissing, stallMissing: an announced video or audio track without data warns after
+	// 15 s and counts as a stall after 60 s.
+	warnMissing, stallMissing time.Duration
+	// rateSpan is the span over which the current bitrate, the share of continuity errors and
+	// the rate of picture packets are measured.
+	rateSpan time.Duration
+	// lowWindow and lowShare: a bitrate below 20 % of the stored mean for 30 s warns.
+	lowWindow time.Duration
+	lowShare  float64
+	// ccWindow and ccShare: continuity errors above 1 % of the packets for 30 s warn.
+	ccWindow time.Duration
+	ccShare  float64
+	// stillWindow and stillShare: picture packets below 5 % of the usual for 60 s are the
+	// suspicion «stehendes Bild» (a note only, E-28-31 (a)).
+	stillWindow time.Duration
+	stillShare  float64
+	// outageAfter, outageEvery: a permanent or scheduled channel without reception for 10 min is
+	// reported, at most once per source and hour (E-28-32 (A)).
+	outageAfter, outageEvery time.Duration
+	// checkPause is the least pause between two checks of resting channels (5 s), checkLead how
+	// long before the window of a schedule its channel is checked (30 min), checkPlan how often
+	// the candidates are read (1 min); checkNight the hours of the night window of the check of
+	// the other channels (02:00 to 05:00 in checkZone, the zone of the server).
+	checkPause, checkLead, checkPlan time.Duration
+	checkNight                       [2]int
+	checkZone                        *time.Location
+
+	// seams of the tests: store replaces the reads of the monitor (default: the database), and
+	// observe sees every event of the fallback, the monitoring and the checks.
+	store   monitorStore
+	observe func(channelID int64, kind, code string)
+}
+
+func defaultMonKnobs() monKnobs {
+	return monKnobs{
+		quarantine:  []time.Duration{30 * time.Second, 5 * time.Minute, 30 * time.Minute},
+		returnAfter: 10 * time.Minute,
+		warnMissing: 15 * time.Second, stallMissing: time.Minute,
+		rateSpan:  2 * time.Second,
+		lowWindow: 30 * time.Second, lowShare: 0.2,
+		ccWindow: 30 * time.Second, ccShare: 0.01,
+		stillWindow: time.Minute, stillShare: 0.05,
+		outageAfter: 10 * time.Minute, outageEvery: time.Hour,
+		checkPause: 5 * time.Second, checkLead: 30 * time.Minute, checkPlan: time.Minute,
+		checkNight: [2]int{2, 5}, checkZone: time.Local,
+	}
 }
 
 func defaultKnobs() knobs {
@@ -55,6 +116,7 @@ func defaultKnobs() knobs {
 		firstByte:     ingest.DefaultFirstByte,
 		stall:         ingest.DefaultStall,
 		scale:         1,
+		mon:           defaultMonKnobs(),
 	}
 }
 

@@ -1,0 +1,153 @@
+//go:build livetest
+
+package live
+
+import (
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// TestCheckRestingChannels is AK-L-092: favourites are checked, at most one at a time with the pause
+// between two, each within the deadline of the start; never a channel at a source a stream receives
+// from, never one whose source rests (pattern A or B), never one that deserves no check while the
+// other channels are off; with them on (night window) every other channel once a day.
+func TestCheckRestingChannels(t *testing.T) {
+	obs := &monObs{}
+	st := &monStore{favs: []int64{1, 2, 3}, all: []int64{1, 2, 3, 4, 5}}
+	e := newEnv(t, speed, monWith(speed, obs, func(k *monKnobs) {
+		k.store = st
+		k.checkNight = [2]int{0, 24}
+	}))
+	for i, n := range []string{"a", "b", "c", "d"} {
+		e.channel(int64(i+1), n, int64(i+1), burst, time.Second)
+	}
+	e.channel(5, "e", 3, burst, time.Second) // channel 3 and 5 share source 3
+	e.acquire(5, "viewer")
+	e.svc.mu.Lock()
+	e.svc.sourceLocked(2).restingUntil = time.Now().Add(time.Hour) // pattern A on source 2
+	e.svc.mu.Unlock()
+
+	// concurrent connections of channels 1 to 4 (5 is the viewer)
+	var mu sync.Mutex
+	peak := 0
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(time.Millisecond):
+			}
+			e.mu.Lock()
+			n := e.open[1] + e.open[2] + e.open[3] + e.open[4]
+			e.mu.Unlock()
+			mu.Lock()
+			peak = max(peak, n)
+			mu.Unlock()
+		}
+	})
+	defer func() {
+		close(stop)
+		wg.Wait()
+	}()
+
+	e.res.setConfig(func(c *model.LiveConfig) { c.IdleCheckHours = 6 })
+	e.svc.Reconcile(nil)
+	ok := obs.wait(t, 5*time.Second, 1, EventCheckOK, checkFavorite)
+	time.Sleep(10 * e.svc.k.mon.checkPause)
+	for _, id := range []int64{2, 3, 4} {
+		if n := len(e.attemptsOf(id)); n != 0 {
+			t.Fatalf("channel %d: %d check connections", id, n)
+		}
+	}
+	if n := obs.count(1, EventCheckOK); n != 1 {
+		t.Fatalf("channel 1 checked %d times", n)
+	}
+	eventually(t, 5*time.Second, "the check stream ends", func() bool { return e.streams() == 1 })
+
+	// The other channels: channel 4 once, after the pause; 2 and 3 still not.
+	e.res.setConfig(func(c *model.LiveConfig) { c.CheckOthers = true })
+	e.svc.Reconcile(nil)
+	other := obs.wait(t, 5*time.Second, 4, EventCheckOK, checkOther)
+	if d := other.at.Sub(ok.at); d < e.svc.k.mon.checkPause {
+		t.Fatalf("second check %v after the first, pause %v", d, e.svc.k.mon.checkPause)
+	}
+	time.Sleep(10 * e.svc.k.mon.checkPause)
+	if n := obs.count(4, EventCheckOK); n != 1 {
+		t.Fatalf("channel 4 checked %d times in a day", n)
+	}
+	for _, id := range []int64{2, 3} {
+		if n := len(e.attemptsOf(id)); n != 0 {
+			t.Fatalf("channel %d: %d check connections", id, n)
+		}
+	}
+	if n := obs.count(1, EventCheckOK) + obs.count(1, EventCheckFailed); n != 1 {
+		t.Fatalf("channel 1 checked %d times", n)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if peak != 1 {
+		t.Fatalf("%d checks at once", peak)
+	}
+	for _, id := range []int64{1, 4} {
+		if n := len(e.attemptsOf(id)); n != 1 {
+			t.Fatalf("channel %d: %d connections", id, n)
+		}
+	}
+}
+
+// TestCheckFailure: a check of a channel whose source answers 503 ends with check_failed after one
+// attempt, without a ladder; idle_check_hours 0 checks nothing.
+func TestCheckFailure(t *testing.T) {
+	obs := &monObs{}
+	st := &monStore{favs: []int64{1}}
+	e := newEnv(t, speed, monWith(speed, obs, func(k *monKnobs) { k.store = st }))
+	e.channel(1, "a", 1, burst, time.Second)
+	time.Sleep(500 * time.Millisecond)
+	if n := len(e.attemptsOf(1)); n != 0 {
+		t.Fatalf("checks are off: %d connections", n)
+	}
+	_ = e.sim.SetFault("a", livetest.Fault{Status: 503})
+	e.res.setConfig(func(c *model.LiveConfig) { c.IdleCheckHours = 24 })
+	e.svc.Reconcile(nil)
+	start := time.Now()
+	ev := obs.wait(t, 5*time.Second, 1, EventCheckFailed, "")
+	if d, max := ev.at.Sub(start), e.svc.k.firstByte+e.svc.k.runningDeadline(0); d > max {
+		t.Fatalf("check failed after %v, deadline %v", d, max)
+	}
+	time.Sleep(10 * e.svc.k.ladder[len(e.svc.k.ladder)-1])
+	if n := e.sim.Stats("/ts/a").Requests; n != 1 {
+		t.Fatalf("%d requests of a failed check", n)
+	}
+}
+
+// TestCheckBeforeWindow: a channel with the strategy «zeitgesteuert» is checked once before its
+// window, also when it is no favourite.
+func TestCheckBeforeWindow(t *testing.T) {
+	obs := &monObs{}
+	rs := rcpPermanent()
+	now := time.Now().UTC()
+	start := (now.Hour()*60 + now.Minute() + 10) % minutesPerDay
+	end := (start + 5) % minutesPerDay
+	if end == 0 {
+		end = minutesPerDay
+	}
+	rs.set(func(p *receptionPlan) {
+		p.Schedules[7] = Schedule{ID: 7, Name: "Abend", Zone: time.UTC, Windows: []ScheduleWindow{{Weekdays: 0x7F, Start: start, End: end}}}
+	})
+	rs.strategy(1, StrategyScheduled, 7)
+	e := newEnv(t, speed, rcpWith(rs, speed), monWith(speed, obs, func(k *monKnobs) { k.store = &monStore{} }))
+	e.channel(1, "a", 1, burst, time.Second)
+	e.res.setConfig(func(c *model.LiveConfig) { c.IdleCheckHours = 24 })
+	e.svc.Reconcile(nil)
+	obs.wait(t, 5*time.Second, 1, EventCheckOK, checkSchedule)
+	time.Sleep(10 * e.svc.k.mon.checkPause)
+	if n := obs.count(1, EventCheckOK); n != 1 {
+		t.Fatalf("checked %d times before the window", n)
+	}
+}

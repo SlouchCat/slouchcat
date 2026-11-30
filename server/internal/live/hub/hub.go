@@ -226,15 +226,19 @@ func (h *Hub) write(r *ring, p []byte, arrival time.Time) (err error) {
 	return nil
 }
 
-// track keeps the per-track counters: packets, last arrival, scrambling on video and audio.
+// track keeps the per-track counters: packets with payload, their last arrival, scrambling on
+// video and audio.
 func (h *Hub) track(hd mpegts.Header) {
 	st := h.es[hd.PID]
 	if st == nil {
 		return
 	}
+	if !hd.HasPayload {
+		return // an adaptation field alone (a PCR, stuffing) is no data of the track (streaming 9.1)
+	}
 	st.packets++
 	st.last = h.arrival
-	if !hd.HasPayload || st.kind != mpegts.KindVideo && st.kind != mpegts.KindAudio {
+	if st.kind != mpegts.KindVideo && st.kind != mpegts.KindAudio {
 		return // scrambling counts only on video and audio (architecture 3.2 point 5)
 	}
 	switch {

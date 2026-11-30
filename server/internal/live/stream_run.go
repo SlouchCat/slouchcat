@@ -5,6 +5,7 @@ import (
 	"errors"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
@@ -54,6 +55,18 @@ type stream struct {
 	paramsOf    int64            // the entry whose parameters this stream wrote (T-22, stream_params.go)
 	udp         *ingest.UDPStats // the counters of the last UDP or RTP receive (stage H); nil: none
 	udpLive     udpStatser       // the UDP or RTP receiver running now; nil: none
+
+	// Stage 3: fallback sources (fallback.go) and monitoring (monitor.go).
+	known       []Entry               // the entries of the last pick in rank order, without targets
+	quar        map[int64]*quarantine // failed entries of this stream, by entry
+	mainID      int64                 // the first usable entry in rank at the last pick
+	forceEntry  int64                 // the entry of the next attempt (a command, the return)
+	switchWhy   string                // the code of the next event source_switched
+	switches    int                   // changes to another entry since the start
+	switchedAt  time.Time             // the last change to another entry
+	frozenBy    string                // what ended the attempt as a stall: clock, no_audio, no_video
+	downSince   time.Time             // when the stream lost its connection; zero while it runs
+	paramsSince time.Time             // a new section: the parameters count from then on
 }
 
 func (st *stream) isReady() bool {
@@ -165,8 +178,23 @@ func (st *stream) loop() *StreamError {
 			st.lastErr = string(code)
 			if !kicked && code != ingest.CodeSourceChanged {
 				s.noteEntryLocked(st, string(code))
+				if st.downSince.IsZero() {
+					st.downSince = now
+				}
 			}
 		}
+		if code == ingest.CodeStalled && !kicked {
+			// A stall (05 9.2): no data or an HLS list that stands (the receive), a clock that stands
+			// (the watch); a track without data ended it after its own event.
+			switch by := st.frozenBy; by {
+			case "", "clock":
+				if by == "" {
+					by = "no_data"
+				}
+				s.monEvent(st, EventFrozen, by, st.siteDetail())
+			}
+		}
+		st.frozenBy = ""
 		if ran {
 			rejectTries = 0
 		}
@@ -193,7 +221,13 @@ func (st *stream) loop() *StreamError {
 			s.mu.Unlock()
 			return nil
 		case permanent(code):
-			return &StreamError{Code: CodeUnreachable}
+			// A retry does not heal it: this entry is done for the stream; another entry may serve.
+			s.mu.Lock()
+			other := st.hasOtherLocked(st.cur.StreamID, now)
+			s.mu.Unlock()
+			if !other {
+				return &StreamError{Code: CodeUnreachable}
+			}
 		case code == ingest.CodeInvalidData:
 			s.log.Error("live source delivers invalid data", "channel_id", st.channelID, "source_id", e.SourceID,
 				"stack", string(stackOf(ie)))
@@ -250,7 +284,9 @@ func (st *stream) loop() *StreamError {
 				s.mu.Unlock()
 				return &StreamError{Code: CodeRejected}
 			}
-			if code == ingest.CodeAuthRejected && s.accessRejectLocked(src, st, e.RulesRev, now) {
+			if code == ingest.CodeAuthRejected && s.accessRejectLocked(src, st, e.RulesRev, now) &&
+				!st.hasOtherLocked(st.cur.StreamID, now) {
+				// «Zugang prüfen» skips the source; without another entry the stream ends.
 				s.mu.Unlock()
 				return &StreamError{Code: CodeRejected}
 			}
@@ -265,6 +301,12 @@ func (st *stream) loop() *StreamError {
 		if once {
 			return &StreamError{Code: startCode(code)}
 		}
+
+		// The failed entry goes into quarantine; the next attempt takes the next entry in rank
+		// (fallback.go).
+		s.mu.Lock()
+		st.failedLocked(string(code), healthy, permanent(code), now)
+		s.mu.Unlock()
 
 		// The ladder: 1, 2, 5, 10, 20 s, reset after 60 s of healthy running (04 5.3).
 		ladder++
@@ -290,7 +332,8 @@ func (st *stream) loop() *StreamError {
 }
 
 // pick resolves the channel's entries for this attempt and takes the first usable one in rank
-// order. ok false: resolve again (an entry raced with a change of its source).
+// order outside quarantine (fallback.go). ok false: resolve again (an entry raced with a change of
+// its source).
 func (st *stream) pick() (Entry, bool, *StreamError) {
 	s := st.s
 	entries, err := s.res.Entries(st.ctx, st.channelID)
@@ -305,6 +348,8 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	local := false
+	var usable []Entry
+	known := make([]Entry, 0, len(entries))
 	for _, e := range entries {
 		if e.Skip != "" {
 			// «Ziel im Heimnetz nicht freigegeben» is never connected (12 4.5); the end of the
@@ -312,13 +357,24 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 			local = local || e.Skip == "local_not_allowed"
 			continue
 		}
-		src := s.sourceLocked(e.SourceID)
-		if now.Before(src.accessUntil) || now.Before(e.AccessRetryAt) || !st.entryAllowedLocked(e) {
-			continue
+		k := e
+		k.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
+		known = append(known, k)
+		if st.usableLocked(e, now) {
+			usable = append(usable, e)
 		}
+	}
+	st.known = known
+	why := st.switchWhy
+	st.switchWhy = ""
+	if e, ok := st.chooseLocked(usable, now); ok {
+		prev := st.cur
 		cur := e
-		cur.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
+		cur.Target = ingest.Target{}
 		st.cur = cur
+		if prev.StreamID != 0 && prev.StreamID != cur.StreamID {
+			st.switchedLocked(prev.Rank, why, now)
+		}
 		return e, true, nil
 	}
 	if local {
@@ -382,6 +438,7 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	s.mu.Unlock()
 
 	udp, group := udpEntry(e)
+	var hls atomic.Bool // the source answered with a playlist
 	firstByte := s.k.firstByte
 	if udp {
 		firstByte = s.k.stall // a UDP source without a datagram for 10 s is still (12 4.10)
@@ -391,6 +448,7 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 		NewSource: newSource,
 		Events: ingest.Events{
 			Connect:   func() { st.onConnect(src) },
+			Format:    func(f ingest.Format) { hls.Store(f == ingest.FormatHLS) },
 			FirstByte: func() { st.onFirstByte() },
 			Running:   func() { st.onRunning(src) },
 		},
@@ -399,7 +457,8 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	if err != nil {
 		return err, false
 	}
-	stop := st.watch(cancel)
+	noAudio, noVideo := s.trackFlags(ctx, st.channelID)
+	stop := st.watch(cancel, newSignal(s.k.mon, noAudio, noVideo, e.BitrateKbps), &hls)
 	defer stop()
 	u, isUDP := rec.(udpStatser)
 	if isUDP && udp {
@@ -452,6 +511,7 @@ func (st *stream) onRunning(src *source) {
 	defer s.mu.Unlock()
 	st.running = s.now()
 	st.attempt, st.nextTry = 0, time.Time{}
+	st.downSince = time.Time{}
 	delete(s.noPackets, st.channelID)
 	s.accessOKLocked(src)
 	s.noteEntryLocked(st, "")
@@ -470,9 +530,12 @@ func (st *stream) onRunning(src *source) {
 }
 
 // watch checks the running receive once a second: a clock that stands while bytes flow ends the
-// attempt like a stall (04 9 «Eingefrorener Strom»), and a bitrate above the reservation reserves
-// the ring anew if the budget allows (T-7).
-func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
+// attempt like a stall (04 9 «Eingefrorener Strom»), the signal g looks at the tracks, the rates
+// and the parameters (monitor.go), and a bitrate above the reservation reserves the ring anew if
+// the budget allows (T-7). An HLS source delivers in bursts: its clock counts as standing only
+// when segments still arrived a stall limit after it stood; a list that does not advance is the
+// stall of the receiver, after the larger of the stall limit and 1.5 target durations (05 9.2).
+func (st *stream) watch(cancel context.CancelCauseFunc, g *signal, hls *atomic.Bool) (stop func()) {
 	s := st.s
 	every := max(time.Duration(float64(time.Second)/s.k.scale), 10*time.Millisecond)
 	var mu sync.Mutex
@@ -502,9 +565,38 @@ func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
 		runningSince := st.running
 		running := !runningSince.IsZero()
 		ring := st.ring
+		paramsSince := st.paramsSince
 		s.mu.Unlock()
+		if running && paramsSince.After(runningSince) {
+			runningSince = paramsSince
+		}
 		s.noteParams(st, stats, runningSince, s.now())
-		if running && !stats.ClockAdvance.IsZero() && now.Sub(stats.ClockAdvance) > s.k.stall {
+		if running {
+			if fs := g.observe(stats, now); len(fs) > 0 {
+				stall := false
+				s.mu.Lock()
+				for _, f := range fs {
+					if f.params {
+						st.paramsOf, st.paramsSince = 0, s.now() // a new probe of the parameters
+					}
+					if f.stall && !stall {
+						stall, st.frozenBy = true, f.kind
+					}
+					s.monEvent(st, f.kind, f.code, f.detail)
+				}
+				s.mu.Unlock()
+				if stall {
+					cancel(errFrozen)
+				}
+			}
+		}
+		if running && !stats.ClockAdvance.IsZero() && now.Sub(stats.ClockAdvance) > s.k.stall &&
+			(!hls.Load() || stats.LastArrival.Sub(stats.ClockAdvance) > s.k.stall) {
+			s.mu.Lock()
+			if st.frozenBy == "" {
+				st.frozenBy = "clock"
+			}
+			s.mu.Unlock()
 			cancel(errFrozen)
 		}
 		if running && hub.NeedsResize(stats.PeakBitrate, st.length, ring) {
