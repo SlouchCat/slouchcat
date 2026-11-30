@@ -471,6 +471,48 @@ func (q *Queries) ListLiveChannelStreamTargets(ctx context.Context, channelID in
 	return items, nil
 }
 
+const listLiveNotPermittedChannels = `-- name: ListLiveNotPermittedChannels :many
+SELECT DISTINCT s.channel_id, s.source_id
+FROM live_channel_streams s
+JOIN live_visible_channels c ON c.id = s.channel_id
+WHERE s.missing_since IS NULL AND s.state = 'local_not_allowed'
+  AND NOT EXISTS (SELECT 1 FROM live_channel_streams o
+                  WHERE o.channel_id = s.channel_id AND o.missing_since IS NULL AND o.state <> 'local_not_allowed')
+ORDER BY s.channel_id, s.source_id
+`
+
+type ListLiveNotPermittedChannelsRow struct {
+	ChannelID int64
+	SourceID  int64
+}
+
+// The one rule for every count of not_permitted (contract 1.50.0): the visible channels (enabled,
+// not missing, not deleted) the viewers see as not_permitted, because every present entry is
+// local_not_allowed (model.LiveHealthOf), each with every source it has a present entry of. Per
+// source the rows count; the overview counts each channel once.
+func (q *Queries) ListLiveNotPermittedChannels(ctx context.Context) ([]ListLiveNotPermittedChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveNotPermittedChannels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveNotPermittedChannelsRow{}
+	for rows.Next() {
+		var i ListLiveNotPermittedChannelsRow
+		if err := rows.Scan(&i.ChannelID, &i.SourceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveSourceHeaders = `-- name: ListLiveSourceHeaders :many
 SELECT source_id, name, value_enc, position FROM live_source_headers WHERE source_id = ? ORDER BY position, name
 `
@@ -638,11 +680,8 @@ SELECT s.source_id,
        count(DISTINCT s.channel_id) AS channels,
        count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL THEN c.id END) AS active,
        count(DISTINCT CASE WHEN c.missing_since IS NOT NULL THEN c.id END) AS missing,
-       count(DISTINCT CASE WHEN c.missing_since IS NULL AND s.missing_since IS NULL AND s.state = 'local_not_allowed'
-             AND NOT EXISTS (SELECT 1 FROM live_channel_streams o
-                             WHERE o.channel_id = s.channel_id AND o.source_id = s.source_id
-                               AND o.missing_since IS NULL AND o.state <> 'local_not_allowed')
-             THEN c.id END) AS not_permitted,
+       count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL AND s.missing_since IS NULL
+             THEN c.id END) AS offered,
        (SELECT count(*) FROM live_groups g WHERE g.source_id = s.source_id) AS group_count
 FROM live_channel_streams s
 JOIN live_channels c ON c.id = s.channel_id
@@ -651,17 +690,17 @@ GROUP BY s.source_id
 `
 
 type LiveSourceChannelCountsRow struct {
-	SourceID     int64
-	Channels     int64
-	Active       int64
-	Missing      int64
-	NotPermitted int64
-	GroupCount   int64
+	SourceID   int64
+	Channels   int64
+	Active     int64
+	Missing    int64
+	Offered    int64
+	GroupCount int64
 }
 
 // Numbers of LA-02 per source: channels, active, missing, groups of the list (the groups the source
-// delivers, live_groups, stage 1b); not_permitted: channels that are not missing and whose every
-// present entry of this source is local_not_allowed (stage 3, contract 1.50.0).
+// delivers, live_groups, stage 1b); offered: visible channels with a present entry of the source, the
+// denominator of source_not_permitted (stage 3, ListLiveNotPermittedChannels).
 func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChannelCountsRow, error) {
 	rows, err := q.db.QueryContext(ctx, liveSourceChannelCounts)
 	if err != nil {
@@ -676,7 +715,7 @@ func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChan
 			&i.Channels,
 			&i.Active,
 			&i.Missing,
-			&i.NotPermitted,
+			&i.Offered,
 			&i.GroupCount,
 		); err != nil {
 			return nil, err

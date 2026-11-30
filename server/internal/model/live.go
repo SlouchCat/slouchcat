@@ -468,9 +468,10 @@ type LiveSource struct {
 	RunningViewers                                              *int // nil = not reported
 	Runtime                                                     *LiveSourceRuntime
 	Channels, Active, Missing, Groups, Orphans, OrphanFavorites int
-	// NotPermitted counts the channels whose every entry of the source is local_not_allowed
-	// (contract 1.50.0).
-	NotPermitted int
+	// NotPermitted counts the visible channels with a present entry of the source that the viewers
+	// see as not_permitted (contract 1.50.0), Offered all visible channels with one: the
+	// denominator of the attention source_not_permitted.
+	NotPermitted, Offered int
 	// Stage H (contract 1.47.0): the fixed targets in the home network, the interface UDP and RTP
 	// listen on, and the entries of the list outside the targets counted per network and port.
 	LocalTargets    []LiveNetTarget

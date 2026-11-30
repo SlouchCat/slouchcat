@@ -15,8 +15,9 @@ import (
 // TestOverviewNotPermitted (contract 1.50.0): a source whose channels are mostly targets in the home
 // network that are not confirmed is in «Braucht Aufmerksamkeit» with its id and the number, the
 // source and the overview count the channels, and the viewers see the channel as not_permitted, not
-// as disturbed. Another source that serves the channel changes what the viewers see, not the entry
-// of the source. Everything follows the database at the next read.
+// as disturbed. A channel that another source serves does not count; exactly half is enough, of the
+// visible channels with a present entry of the source. Everything follows the database at the next
+// read.
 func TestOverviewNotPermitted(t *testing.T) {
 	db := openDB(t)
 	exec := func(q string) {
@@ -84,12 +85,84 @@ func TestOverviewNotPermitted(t *testing.T) {
 	}
 	exec(`INSERT INTO live_channel_streams (channel_id, source_id, rank, name_in_source, name_key, scheme, url_enc,
 		state, state_since, seen_at, created_at, updated_at) VALUES (1, 2, 2, 'n1', 'n1', 'http', 'v1:x', 'ok', 1, 1, 1, 1)`)
-	check("another source serves channel 1", "1 Heimnetz 3", 3, 2, "ok")
+	check("another source serves channel 1, exactly half of the 4 channels", "1 Heimnetz 2", 2, 2, "ok")
 	exec(`UPDATE live_sources SET enabled = 0 WHERE id = 1`)
-	check("the source is off", "", 3, 2, "ok")
+	check("the source is off", "", 2, 2, "ok")
 	exec(`UPDATE live_sources SET enabled = 1 WHERE id = 1`)
-	exec(`UPDATE live_channel_streams SET state = 'unknown' WHERE source_id = 1 AND channel_id <= 2`)
-	check("the minority is blocked", "", 1, 1, "unknown")
+	exec(`UPDATE live_channels SET enabled = 0, disabled_at = 1 WHERE id = 2`)
+	check("a disabled channel counts in neither number: 1 of 3", "", 1, 1, "ok")
+	exec(`UPDATE live_channels SET enabled = 0, disabled_at = 1 WHERE id = 4`)
+	check("exactly half again: 1 of 2", "1 Heimnetz 1", 1, 1, "ok")
+	exec(`UPDATE live_channel_streams SET missing_since = 1 WHERE source_id = 1 AND channel_id = 1`)
+	check("channel 1 is only of the other source now: 1 of 1", "1 Heimnetz 1", 1, 1, "ok")
+	exec(`UPDATE live_channel_streams SET state = 'unknown' WHERE source_id = 1`)
+	check("nothing is blocked", "", 0, 0, "ok")
+}
+
+// TestNotPermittedCountsOneRule (contract 1.50.0): every count of not_permitted is what the viewers
+// see. A channel blocked at two sources counts at both and once in the overview; a channel with a
+// working stream of another source, a disabled, a missing and a deleted one count nowhere.
+func TestNotPermittedCountsOneRule(t *testing.T) {
+	db := openDB(t)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Write.ExecContext(t.Context(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	exec(`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at) VALUES (1, 'single', 'Q1', 'v1:x', 0, 0),
+		(2, 'single', 'Q2', 'v1:x', 0, 0)`)
+	exec(`INSERT INTO live_channels (id, name, name_norm, sort_key, enabled, disabled_at, missing_since, deleted_at, created_at, updated_at) VALUES
+		(1, 'nur Q1', 'a', 'a', 1, NULL, NULL, NULL, 0, 0), (2, 'beide', 'b', 'b', 1, NULL, NULL, NULL, 0, 0),
+		(3, 'Q2 läuft', 'c', 'c', 1, NULL, NULL, NULL, 0, 0), (4, 'aus', 'd', 'd', 0, 1, NULL, NULL, 0, 0),
+		(5, 'fehlt', 'e', 'e', 1, NULL, 1, NULL, 0, 0), (6, 'gelöscht', 'f', 'f', 0, 1, NULL, 1, 0, 0)`)
+	for _, st := range []struct {
+		channel, source int
+		state           string
+	}{{1, 1, "local_not_allowed"}, {2, 1, "local_not_allowed"}, {2, 2, "local_not_allowed"}, {3, 1, "local_not_allowed"},
+		{3, 2, "ok"}, {4, 1, "local_not_allowed"}, {5, 1, "local_not_allowed"}, {6, 1, "local_not_allowed"}} {
+		exec(fmt.Sprintf(`INSERT INTO live_channel_streams (channel_id, source_id, rank, name_in_source, name_key, scheme, url_enc,
+			state, state_since, seen_at, created_at, updated_at)
+			VALUES (%d, %d, %d, 'n', 'n', 'http', 'v1:x', '%s', 1, 1, 1, 1)`, st.channel, st.source, st.source, st.state))
+	}
+	s, _ := offline(t, 5, db)
+	keys, err := secrets.Load(t.TempDir(), discardViewerLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewAdmin(AdminOptions{Catalog: catalog.New(db, keys, catalog.Options{Logger: discardViewerLog()}), Streams: s, DB: db})
+	o, err := a.Overview(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := liveq.New(db.Read).ListLiveVisibleChannels(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, r := range list {
+		if viewerChannel(r).State == model.LiveHealthNotPermitted {
+			seen++
+		}
+	}
+	if o.NotPermitted == nil || *o.NotPermitted != seen || seen != 2 {
+		t.Fatalf("overview %v, the viewers see %d, want 2 for both", o.NotPermitted, seen)
+	}
+	for id, want := range map[int64][2]int{1: {2, 3}, 2: {1, 2}} { // not permitted, offered
+		src, err := a.Source(t.Context(), id)
+		if err != nil || src.NotPermitted != want[0] || src.Offered != want[1] {
+			t.Errorf("source %d: %d of %d, want %d of %d, %v", id, src.NotPermitted, src.Offered, want[0], want[1], err)
+		}
+	}
+	counts := map[int64]int{}
+	for _, at := range o.Attention {
+		if at.Kind == "source_not_permitted" {
+			counts[at.SourceID] = *at.Count
+		}
+	}
+	if len(counts) != 2 || counts[1] != 2 || counts[2] != 1 { // 2 of 3, and exactly half: 1 of 2
+		t.Errorf("attention %v, want 2 for source 1 and 1 for source 2", counts)
+	}
 }
 
 // The overview of stage 3 (concept 28, LA-01, AK-L-201 part, AK-L-212 part «Puffer»): the

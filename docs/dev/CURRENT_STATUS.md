@@ -569,8 +569,13 @@ ein Nicht-Ziel.
       Platz oder seine Quelle wartet, beginnt dort nichts Vorsorgliches; «automatisch» pausiert.
     - **Auslegung der Bau-Session, `not_permitted`:** Vertrag 1.50.0 additiv: `LiveChannelState` `not_permitted`,
       Startfehler `live_channel_not_permitted`, `LiveSource.counts.notPermitted`,
-      `LiveOverview.counts.channelsNotPermitted` und `source_not_permitted` in «Braucht Aufmerksamkeit» (ab der Hälfte
-      der nicht verschwundenen Sender einer eingeschalteten Quelle); keine Ausfallmeldung und kein «gestört».
+      `LiveOverview.counts.channelsNotPermitted` und `source_not_permitted` in «Braucht Aufmerksamkeit»; dazu
+      `AdminLiveChannelStatus`, `LiveIngestState` und `LiveDisturbance.kind` je mit `not_permitted` und
+      `AdminLiveChannelRow.notPermittedStreams`. Keine Ausfallmeldung und kein «gestört». Ein Sender mit einem
+      blockierten und einem laufenden Strom ist «Verfügbar», seine Zeile zählt die blockierten (`model.LiveHealthOf`).
+      Alle Zahlen folgen einer Abfrage: nur Sender, die Zuschauer als `not_permitted` sehen. Für die Hälfte zählen die
+      eingeschalteten, nicht verschwundenen und nicht gelöschten Sender mit einem vorhandenen Strom der Quelle.
+      Offen: Die Vorschau vor dem Speichern nennt nur die Zahl `blockedLocal`, keine Netze und Ports.
     - **Auslegung der Bau-Session, Rest:** `Server-Timing` nur für Administratoren; `zapUiOpen` verlängert das Vorladen
       höchstens bis 10 Minuten nach dem letzten Wechsel; Meldungen gelten erst, wenn sie angenommen sind; Nachtfenster
       und unbekannte Zonen richten sich nach der Zone der Jobfenster.

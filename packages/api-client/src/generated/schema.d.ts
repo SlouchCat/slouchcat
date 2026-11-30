@@ -16428,9 +16428,10 @@ export interface components {
                  */
                 precautionIngests?: number;
                 /**
-                 * @description Since contract 1.50.0. Enabled channels the viewers see as `not_permitted`
-                 *     (`LiveChannelState`): every present stream is a target in the home network that is not
-                 *     confirmed.
+                 * @description Since contract 1.50.0. Channels the viewers see as `not_permitted`
+                 *     (`LiveChannelState`), by the same rule as `LiveSource.counts.notPermitted`, each
+                 *     counted once, also when several of its sources are blocked. So it can be less than
+                 *     the sum over the sources.
                  */
                 channelsNotPermitted?: number;
             };
@@ -16493,10 +16494,11 @@ export interface components {
              *     `reminders_paused` (the job type `livetv.reminder.fire` is paused: reminders wait); since
              *     contract 1.50.0 `channel_deferred` (a permanent or scheduled channel has been «zurückgestellt»
              *     for more than 10 minutes, `channelId`, `channelName`, `code` the cause of
-             *     `LiveDeferral.cause`) and `source_not_permitted` (at least half of the channels of an
-             *     enabled source are targets in the home network that are not confirmed, `sourceId`,
-             *     `sourceName`, `count` = `LiveSource.counts.notPermitted`; the fix is «Ziele im Heimnetz»
-             *     of that source).
+             *     `LiveDeferral.cause`) and `source_not_permitted` (an enabled source: at least one and at
+             *     least half of its channels are `not_permitted` for the viewers, `sourceId`, `sourceName`,
+             *     `count` = `LiveSource.counts.notPermitted`; the half is of the channels that are enabled,
+             *     not missing, not deleted and have a present entry of this source, not of
+             *     `counts.channels` or `counts.active`; the fix is «Ziele im Heimnetz» of that source).
              */
             kind: string;
             /**
@@ -16781,9 +16783,12 @@ export interface components {
                 orphans: number;
                 orphanFavorites: number;
                 /**
-                 * @description Since contract 1.50.0. Channels that are not missing and whose every present entry of
-                 *     this source is `local_not_allowed` («Ziel im Heimnetz nicht freigegeben»); they need a
-                 *     confirmed target in `localTargets`. `localNotAllowed` names the networks and ports.
+                 * @description Since contract 1.50.0. Channels with a present entry of this source that the viewers
+                 *     see as `not_permitted` (`LiveChannelState`): enabled, not missing, not deleted, and
+                 *     every present entry of every source is `local_not_allowed`. A disabled channel or one
+                 *     that another source serves does not count. A channel blocked at several sources
+                 *     counts at each of them. `localNotAllowed` names the networks and ports of the list of
+                 *     this source.
                  */
                 notPermitted?: number;
             };

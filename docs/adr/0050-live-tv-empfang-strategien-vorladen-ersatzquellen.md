@@ -164,11 +164,28 @@ Auslegungen der Bau-Session (nicht Marcos Wort):
   Prüfung, die nicht laufen konnte oder einem Zuschauer wich, ist kein Ergebnis, und der Sender behält seinen Platz.
 - **Auslegung der Bau-Session, `not_permitted`** (`12` 4.5, Fund von Marco auf dev): Sind alle vorhandenen Ströme
   eines Senders `local_not_allowed`, sehen Zuschauer den Zustand `not_permitted` statt «gestört», und der Start endet
-  mit `live_channel_not_permitted`. «Braucht Aufmerksamkeit» nennt mit `source_not_permitted` eine eingeschaltete
-  Quelle, sobald mindestens die Hälfte ihrer nicht verschwundenen Sender betroffen ist; dazu kommen die Zahlen
-  `notPermitted` je Quelle und `channelsNotPermitted` in der Übersicht. Alles liest der Server bei jeder Abfrage aus
-  der Datenbank. Eine fehlende Bestätigung ist kein Ausfall: keine Ausfallmeldung, kein «gestört» in der Übersicht.
-  Fällt die Quelle danach wirklich aus, zählen die 10 Minuten ab diesem Ausfall.
+  mit `live_channel_not_permitted`. Eine fehlende Bestätigung ist kein Ausfall: keine Ausfallmeldung, kein «gestört»
+  in der Übersicht. Fällt die Quelle danach wirklich aus, zählen die 10 Minuten ab diesem Ausfall.
+- **Eine Regel für den Zustand eines Senders** (`model.LiveHealthOf`; `15` LA-05, LA-06): Zuschauer, Senderliste,
+  Filter, Zahlen und Senderansicht folgen ihr. Es entscheidet der erste vorhandene Strom, der nicht blockiert ist,
+  weil der Server einen blockierten nie verbindet. `15` LA-05 verlangt «Ziel im Heimnetz nicht freigegeben» als
+  eigenen Zustand und Filter (`AdminLiveChannelStatus` `not_permitted`).
+  **Auslegung der Bau-Session:** Für einen Sender mit einem blockierten und einem laufenden Strom nennt `15` keinen
+  Zustand. Er ist «Verfügbar», denn er ist kein Ausfall. Die Zeile zählt seine blockierten Ströme
+  (`notPermittedStreams`) und nennt nie eine blockierte Quelle als aktive, und LA-06 zeigt den Zustand jedes Stroms.
+  Der Filter findet nur Sender, bei denen alles blockiert ist. Wartet ein Dauersender auf die Bestätigung, steht in
+  LA-12 (`LiveIngestState`) und in LA-13 (`LiveDisturbance.kind`) `not_permitted` statt «gestört» oder «nicht
+  erreichbar».
+- **Eine Regel für alle Zahlen** (Design-Review; Abfrage `ListLiveNotPermittedChannels`): Ein Sender zählt bei einer
+  Quelle, wenn er eingeschaltet, nicht verschwunden und nicht gelöscht ist, einen vorhandenen Strom dieser Quelle hat
+  und die Zuschauer ihn als `not_permitted` sehen. `channelsNotPermitted` zählt jeden Sender einmal, auch bei mehreren
+  blockierten Quellen. `source_not_permitted` erscheint für eine eingeschaltete Quelle, wenn mindestens ein Sender und
+  mindestens die Hälfte betroffen sind.
+  **Auslegung der Bau-Session, Nenner:** die eingeschalteten, nicht verschwundenen und nicht gelöschten Sender mit
+  einem vorhandenen Strom der Quelle. `counts.active` passt nicht, weil es auch Sender zählt, deren Strom aus dieser
+  Quelle verschwunden ist. Folge: Kommen neue Sender ausgeschaltet herein, erscheint der Eintrag erst nach dem
+  Einschalten. `localNotAllowed` der Quelle nennt Netze und Ports schon direkt nach dem Import. Alle Zahlen liest der
+  Server bei jeder Abfrage aus der Datenbank.
 - **Auslegung der Bau-Session, Meldungen (S3, L11):** Eine Meldung gilt erst als gemacht, wenn `NotifyAlerts` sie
   angenommen hat; sonst kommt sie beim nächsten Tick wieder. Die Zurückstellungen eines Ticks gehen zusammen weiter,
   mit weiterhin einer Meldung je Sender. Sender ohne bekannte Quelle teilen sich keine Ausfallmeldung.

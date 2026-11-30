@@ -160,10 +160,15 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			return model.LiveOverview{}, fmt.Errorf("count live net targets: %w", err)
 		}
 		out.LocalTargets = int(n)
-		if n, err = a.read.CountLiveChannelsNotPermitted(ctx); err != nil {
-			return model.LiveOverview{}, fmt.Errorf("count live channels not permitted: %w", err)
+		rows, err := a.read.ListLiveNotPermittedChannels(ctx)
+		if err != nil {
+			return model.LiveOverview{}, fmt.Errorf("list live channels not permitted: %w", err)
 		}
-		blocked := int(n)
+		channels := map[int64]bool{} // each once, also with several blocked sources
+		for _, r := range rows {
+			channels[r.ChannelID] = true
+		}
+		blocked := len(channels)
 		out.NotPermitted = &blocked
 	}
 	if a.Catalog != nil {
@@ -216,8 +221,9 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_held", SourceID: src.ID,
 				SourceName: src.Name, Since: since})
 		}
-		if n := src.NotPermitted; src.Enabled && n > 0 && 2*n >= src.Channels-src.Missing {
-			// At least half of the channels wait for «Ziele im Heimnetz» of this source: a missing
+		if n := src.NotPermitted; src.Enabled && n > 0 && 2*n >= src.Offered {
+			// At least half of the visible channels the source still delivers are not_permitted for
+			// the viewers and wait for «Ziele im Heimnetz» of this source: a missing
 			// confirmation, not an outage. From the database at every read, so it shows right after
 			// the import and goes right after the confirmation.
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_not_permitted", SourceID: src.ID,
