@@ -81,11 +81,20 @@ func (v *Viewer) entries(ctx context.Context, profileID int64) ([]catalogEntry, 
 	for _, m := range members {
 		byGroup[m.ChannelID] = append(byGroup[m.ChannelID], m.GroupID)
 	}
+	mapped, err := v.read.GuideListChannelEPG(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live channel programme data: %w", err)
+	}
+	hasEPG := make(map[int64]bool, len(mapped))
+	for _, m := range mapped {
+		hasEPG[m.ChannelID] = true
+	}
 	out := make([]catalogEntry, 0, len(rows))
 	for _, r := range rows {
 		e := catalogEntry{LiveChannel: viewerChannel(r), nameNorm: r.NameNorm, sortKey: r.SortKey, favPos: -1}
 		e.Categories = byCat[r.ID]
 		e.GroupIDs = visibleGroupIDs(byGroup[r.ID])
+		e.HasEPG = hasEPG[r.ID]
 		if p, ok := pos[r.ID]; ok {
 			e.Favorite, e.favPos = true, p
 		}
@@ -225,7 +234,40 @@ func (v *Viewer) ListChannels(ctx context.Context, session model.Session, q mode
 	for _, e := range shown[min(q.Offset, len(shown)):min(q.Offset+limit, len(shown))] {
 		page.Items = append(page.Items, e.LiveChannel)
 	}
+	if q.Now && v.programmes != nil {
+		if err := v.programmes.FillNowNext(ctx, page.Items); err != nil {
+			// The channels play without programme data (AK-L-113): the list stays, without now.
+			v.log.Warn("live channel list without programme data", "error", err)
+			for i := range page.Items {
+				page.Items[i].Now, page.Items[i].Next = nil, nil
+			}
+		}
+	}
 	return page, nil
+}
+
+// GuideChannels returns every visible channel of the favourites and groups filter in the order of
+// listLiveChannels, with HasEPG, for the programme guide (stage 2, epg.Channels): without the
+// right model.ErrNotFound; a hidden or unknown group matches no channel.
+func (v *Viewer) GuideChannels(ctx context.Context, session model.Session, favorites bool, groups []int64) ([]model.LiveChannel, error) {
+	if err := v.rights.Check(session); err != nil {
+		return nil, err
+	}
+	f, err := newChannelFilter(model.LiveChannelQuery{Favorites: favorites, Groups: groups})
+	if err != nil {
+		return nil, err
+	}
+	es, err := v.entries(ctx, session.Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	shown := slices.DeleteFunc(es, func(e catalogEntry) bool { return !f.match(e, facetNone) })
+	sortEntries(shown, "")
+	out := make([]model.LiveChannel, 0, len(shown))
+	for _, e := range shown {
+		out = append(out, e.LiveChannel)
+	}
+	return out, nil
 }
 
 // sortEntries orders es for sort (number when empty).

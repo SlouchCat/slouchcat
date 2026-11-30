@@ -1,11 +1,14 @@
 package live
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,11 +32,25 @@ type Viewer struct {
 	write  *liveq.Queries
 	rights *Rights
 	logos  LogoFiles
-	log    *slog.Logger
-	now    func() time.Time
+	// programmes adds the programme data of stage 2 (package live/epg); nil: none.
+	programmes Programmes
+	log        *slog.Logger
+	now        func() time.Time
 
 	searchMu sync.Mutex
 	search   map[int64]*ratelimit.Limiter // per profile (08 8: 5 per second, burst 10)
+}
+
+// Programmes is the programme guide as the channel list and the start page need it (stage 2,
+// contract 1.49.0; epg.Guide). Both get channels the viewer service checked already; a failure
+// leaves the programme fields out and never the channels: the channels play without programme
+// data (AK-L-113).
+type Programmes interface {
+	// FillNowNext sets LiveChannel.Now and Next of the channels with programme data.
+	FillNowNext(ctx context.Context, channels []model.LiveChannel) error
+	// HomeRows returns EPGAvailable, Now, Soon and Genres of the start page for the visible
+	// channels in their order.
+	HomeRows(ctx context.Context, channels []model.LiveChannel) (model.LiveHome, error)
 }
 
 // LogoFiles finds the stored logo of a channel (catalog.Service.LogoFile): the PNG in width w for
@@ -71,6 +88,17 @@ func (v *Viewer) WithClock(now func() time.Time) *Viewer {
 	return v
 }
 
+// WithProgrammes adds the programme guide (stage 2) and returns the receiver.
+func (v *Viewer) WithProgrammes(p Programmes) *Viewer {
+	v.programmes = p
+	return v
+}
+
+// CheckRight is the right check of every viewer operation (Rights.Check), for the programme guide.
+func (v *Viewer) CheckRight(session model.Session) error {
+	return v.rights.Check(session)
+}
+
 // allowSearch takes one search of the profile from its bucket; *model.LiveTooFastError when it is
 // empty.
 func (v *Viewer) allowSearch(profileID int64) error {
@@ -87,8 +115,10 @@ func (v *Viewer) allowSearch(profileID int64) error {
 	return nil
 }
 
-// Home returns the rows of the start page in stage 1a (LS-01): the channels watched last and the
-// favourites, at most 24 each.
+// Home returns the rows of the start page (LS-01): the channels watched last and the favourites,
+// at most 24 each, and since stage 2 the programme rows «Läuft jetzt», «Demnächst» and «Nach Genre»
+// over the visible channels, favourites first. Without programme data, or when they cannot be
+// read, the programme rows are absent and the channel rows stay.
 func (v *Viewer) Home(ctx context.Context, session model.Session) (model.LiveHome, error) {
 	if err := v.rights.Check(session); err != nil {
 		return model.LiveHome{}, err
@@ -101,7 +131,35 @@ func (v *Viewer) Home(ctx context.Context, session model.Session) (model.LiveHom
 	if err != nil {
 		return model.LiveHome{}, err
 	}
-	return model.LiveHome{Recent: recent[:min(len(recent), homeRow)], Favorites: favs[:min(len(favs), homeRow)]}, nil
+	out := model.LiveHome{Recent: recent[:min(len(recent), homeRow)], Favorites: favs[:min(len(favs), homeRow)]}
+	if v.programmes == nil {
+		return out, nil
+	}
+	es, err := v.entries(ctx, session.Profile.ID)
+	if err != nil {
+		return model.LiveHome{}, err
+	}
+	sortEntries(es, "")
+	slices.SortStableFunc(es, func(a, b catalogEntry) int { return cmp.Compare(favOrder(a), favOrder(b)) })
+	chans := make([]model.LiveChannel, 0, len(es))
+	for _, e := range es {
+		chans = append(chans, e.LiveChannel)
+	}
+	rows, err := v.programmes.HomeRows(ctx, chans)
+	if err != nil {
+		v.log.Warn("live start page without programme data", "error", err)
+		return out, nil
+	}
+	out.EPGAvailable, out.Now, out.Soon, out.Genres = rows.EPGAvailable, rows.Now, rows.Soon, rows.Genres
+	return out, nil
+}
+
+// favOrder sorts the favourites first, in their order.
+func favOrder(e catalogEntry) int {
+	if e.favPos < 0 {
+		return math.MaxInt
+	}
+	return e.favPos
 }
 
 // VisibleChannelCount is the number of channels a profile sees: the count of the entry «Live-TV»
@@ -141,6 +199,12 @@ func (v *Viewer) Channel(ctx context.Context, session model.Session, channelID i
 	}
 	c := viewerChannel(liveq.ListLiveVisibleChannelsRow(row))
 	c.Categories, c.GroupIDs = cats, visibleGroupIDs(groups)
+	switch _, err := v.read.GuideGetChannelEPG(ctx, channelID); {
+	case err == nil:
+		c.HasEPG = true
+	case !errors.Is(err, sql.ErrNoRows):
+		return model.LiveChannel{}, fmt.Errorf("live channel programme data: %w", err)
+	}
 	for _, f := range favs {
 		c.Favorite = c.Favorite || f.ChannelID == channelID
 	}
