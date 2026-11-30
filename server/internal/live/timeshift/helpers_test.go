@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -37,8 +38,11 @@ type fakeSpace struct {
 	mu       sync.Mutex
 	place    Place
 	missing  bool
-	base     int64 // 0 = unlimited
-	fixed    int64 // >0: the free space regardless of the pool
+	base     int64                  // 0 = unlimited
+	fixed    int64                  // >0: the free space regardless of the pool
+	free     func() int64           // the free space, instead of base and fixed
+	freeOf   map[int64]func() int64 // the free space of single places, by ID
+	others   []Place                // earlier places, which running buffers still use
 	reserve  int64
 	cap      int64
 	health   string
@@ -47,6 +51,7 @@ type fakeSpace struct {
 	poolSize func() int64
 	rooms    int
 	onRoom   func() // runs before every room check
+	onDo     func() // runs after every step
 	hang     bool
 }
 
@@ -69,11 +74,15 @@ func (s *fakeSpace) Room(p Place, need int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rooms++
-	if s.missing || p.ID != s.place.ID {
+	if s.missing || p.ID != s.place.ID && !slices.ContainsFunc(s.others, func(o Place) bool { return o.ID == p.ID }) {
 		return fmt.Errorf("fake: %w", ErrStorageMissing)
 	}
 	var free int64
 	switch {
+	case s.freeOf[p.ID] != nil:
+		free = s.freeOf[p.ID]()
+	case s.free != nil:
+		free = s.free()
 	case s.fixed > 0:
 		free = s.fixed
 	case s.base > 0:
@@ -90,10 +99,13 @@ func (s *fakeSpace) Room(p Place, need int64) error {
 // Do runs fn, or leaves it out like a share that hangs.
 func (s *fakeSpace) Do(_ Place, fn func() error) error {
 	s.mu.Lock()
-	hang := s.hang
+	hang, hook := s.hang, s.onDo
 	s.mu.Unlock()
 	if hang {
 		return fmt.Errorf("fake: %w", ErrNotResponding)
+	}
+	if hook != nil {
+		defer hook()
 	}
 	return fn()
 }

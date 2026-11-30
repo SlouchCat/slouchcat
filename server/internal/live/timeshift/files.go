@@ -3,10 +3,12 @@ package timeshift
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"regexp"
+	"slices"
 
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
@@ -112,7 +114,7 @@ func removeFile(p Place, rel string) (int64, error) {
 // empty. A file of another name or a symlink stays, and with it the folder (SM-32). Each file is
 // a step of its own, so a long deletion does not hold up the checks of the location.
 func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error) {
-	names, err := step(s, p, func() ([]string, error) { return paths.ReadDirNames(p.Root, dir, 0) })
+	names, err := listNames(s, p, dir, piecePattern)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return 0, 0, nil
@@ -121,9 +123,6 @@ func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error)
 	}
 	var first error
 	for _, name := range names {
-		if !piecePattern.MatchString(name) {
-			continue
-		}
 		n, err := step(s, p, func() (int64, error) { return removeFile(p, path.Join(dir, name)) })
 		if errors.Is(err, ErrNotResponding) {
 			return files, bytes, err
@@ -144,22 +143,63 @@ func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error)
 	return files, bytes, first
 }
 
-// dirSize sums the pieces of a buffer folder.
-func dirSize(p Place, dir string) int64 {
-	names, err := paths.ReadDirNames(p.Root, dir, 0)
+// listStep is how many entries one step reads. Only the steps are bounded in time, not a listing
+// or a deletion as a whole, so any number of files is cleaned up in the end.
+const listStep = 256
+
+// listNames lists the entries of the folder rel whose names match, in steps.
+func listNames(s Space, p Place, rel string, match *regexp.Regexp) ([]string, error) {
+	d, err := step(s, p, func() (*os.File, error) {
+		r, err := paths.Open(p.Root)
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		return r.Open(rel)
+	})
 	if err != nil {
-		return 0
+		return nil, err
 	}
-	keep := names[:0]
-	for _, n := range names {
-		if piecePattern.MatchString(n) {
-			keep = append(keep, n)
+	var out []string
+	for {
+		names, err := step(s, p, func() ([]string, error) { return d.Readdirnames(listStep) })
+		if errors.Is(err, ErrNotResponding) {
+			return nil, err // the step still holds d
+		}
+		for _, n := range names {
+			if match.MatchString(n) {
+				out = append(out, n)
+			}
+		}
+		if err != nil || len(names) == 0 {
+			if errors.Is(err, io.EOF) {
+				err = nil
+			}
+			return out, errors.Join(err, s.Do(p, d.Close))
 		}
 	}
-	entries, err := paths.LstatAll(p.Root, dir, keep)
+}
+
+// lstatAll looks at the entries names of the folder rel in steps, without following a symlink.
+func lstatAll(s Space, p Place, rel string, names []string) ([]fs.DirEntry, error) {
+	var out []fs.DirEntry
+	for part := range slices.Chunk(names, listStep) {
+		entries, err := step(s, p, func() ([]fs.DirEntry, error) { return paths.LstatAll(p.Root, rel, part) })
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, entries...)
+	}
+	return out, nil
+}
+
+// dirSize sums the pieces of a buffer folder; 0 when it cannot be read.
+func dirSize(s Space, p Place, dir string) int64 {
+	names, err := listNames(s, p, dir, piecePattern)
 	if err != nil {
 		return 0
 	}
+	entries, _ := lstatAll(s, p, dir, names)
 	var sum int64
 	for _, e := range entries {
 		if fi, err := e.Info(); err == nil && fi.Mode().IsRegular() {
@@ -171,18 +211,12 @@ func dirSize(p Place, dir string) int64 {
 
 // bufferDirs lists the folders of the own pattern below the place: real directories only, never a
 // symlink of that name.
-func bufferDirs(p Place) ([]string, error) {
-	names, err := paths.ReadDirNames(p.Root, ".", 0)
+func bufferDirs(s Space, p Place) ([]string, error) {
+	names, err := listNames(s, p, ".", ownerPattern)
 	if err != nil {
 		return nil, err
 	}
-	keep := names[:0]
-	for _, n := range names {
-		if ownerPattern.MatchString(n) {
-			keep = append(keep, n)
-		}
-	}
-	entries, err := paths.LstatAll(p.Root, ".", keep)
+	entries, err := lstatAll(s, p, ".", names)
 	if err != nil {
 		return nil, err
 	}

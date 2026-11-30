@@ -514,16 +514,13 @@ func (p *Pool) sweep(now time.Time, after time.Duration) model.LiveStorageCleanu
 	var leftBytes int64
 	left := 0
 	for _, pl := range places {
-		dirs, err := step(p.o.Space, pl, func() ([]string, error) { return bufferDirs(pl) })
+		dirs, err := bufferDirs(p.o.Space, pl)
 		if err != nil {
 			p.log().Warn("live timeshift: location not readable", "error", err)
 			res.NotResponding = res.NotResponding || errors.Is(err, ErrNotResponding)
 			continue
 		}
-		size := func(dir string) int64 {
-			n, _ := step(p.o.Space, pl, func() (int64, error) { return dirSize(pl, dir), nil })
-			return n
-		}
+		size := func(dir string) int64 { return dirSize(p.o.Space, pl, dir) }
 		for _, dir := range dirs {
 			key := path.Join(pl.Root.Dir(), dir)
 			p.mu.Lock()
