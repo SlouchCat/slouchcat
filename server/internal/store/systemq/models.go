@@ -870,15 +870,17 @@ type MyMedium struct {
 }
 
 type Notification struct {
-	ID        int64
-	ProfileID int64
-	Kind      string
-	ItemID    sql.NullString
-	ParentID  sql.NullString
-	WishID    sql.NullInt64
-	DedupeKey string
-	CreatedAt int64
-	ReadAt    sql.NullInt64
+	ID         int64
+	ProfileID  int64
+	Kind       string
+	ItemID     sql.NullString
+	ParentID   sql.NullString
+	WishID     sql.NullInt64
+	LiveRef    sql.NullString
+	LiveDetail sql.NullString
+	DedupeKey  string
+	CreatedAt  int64
+	ReadAt     sql.NullInt64
 }
 
 type PairingVoucher struct {
@@ -1008,6 +1010,7 @@ type Profile struct {
 	SubtitleLanguages string
 	CanRequest        int64
 	CanLiveTv         int64
+	LiveNotifyTitles  int64
 }
 
 type ProfileLibrary struct {
