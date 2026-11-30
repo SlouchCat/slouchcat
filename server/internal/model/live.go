@@ -29,6 +29,10 @@ var (
 	ErrLiveCapacity = errors.New("live: capacity reached")
 	// ErrLiveUploadTooLarge: an uploaded list is larger than MaxLiveUploadBytes (413).
 	ErrLiveUploadTooLarge = errors.New("live: upload too large")
+	// ErrLiveStorageUnavailable: the location «Timeshift» does not answer while a segment of a
+	// session buffer is read (503 live_storage_unavailable with Retry-After, 08 3.1); the segment is
+	// still in the window, so it is no 404.
+	ErrLiveStorageUnavailable = errors.New("live: storage location unavailable")
 )
 
 // MaxLiveUploadBytes caps an uploaded M3U file (uploadLiveFile, 04 14.9).

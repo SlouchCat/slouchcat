@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/api/gen"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // Cross-cutting tests of the personal timeshift (concept 28 stage 4, contract 1.51.0) over the
@@ -185,4 +188,49 @@ func liveStorageNow(t *testing.T, h http.Handler) (gen.LiveStorageLocation, gen.
 		t.Fatalf("getLiveStorage: %d %s %v", rec.Code, rec.Body.String(), err)
 	}
 	return st.Locations[0], st.Orphans
+}
+
+// segmentStub is the live service of the fixture whose every token is valid and whose segments
+// answer err: what the sessions answer for a segment of a buffer whose location does not answer
+// (live.Sessions.bufferSegment wraps timeshift.ErrNotResponding in it).
+type segmentStub struct {
+	LiveService
+	err error
+}
+
+func (segmentStub) AuthorizePlay(_ context.Context, id string, tune int, _ string, _ bool) (model.LiveGrant, error) {
+	return model.LiveGrant{SessionID: id, Tune: tune}, nil
+}
+
+func (s segmentStub) Segment(context.Context, model.LiveGrant, int, int64) ([]byte, <-chan struct{}, error) {
+	return nil, nil, s.err
+}
+
+// A segment of a session buffer whose location «Timeshift» does not answer is still in the window:
+// 503 live_storage_unavailable with Retry-After and no-store (contract 1.51.0, 08 3.1), never a
+// 500 and never the 404 of a segment that is gone; a gone segment stays 404 (review L-6 of P6).
+func TestLiveTimeshiftSegmentStorageUnavailable(t *testing.T) {
+	t.Parallel()
+	pf := liveFixture(t)
+	path := BasePath + "/live/play/" + liveUnknownSession + "/1/seg/1073741824/3?lt=x"
+	for _, c := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{fmt.Errorf("read a segment of the session buffer: %w: %w", model.ErrLiveStorageUnavailable, errors.New("timeshift: storage not responding")),
+			http.StatusServiceUnavailable, "live_storage_unavailable"},
+		{model.ErrNotFound, http.StatusNotFound, "not_found"},
+	} {
+		o := pf.opts
+		o.Live = segmentStub{LiveService: pf.opts.Live, err: c.err}
+		rec := sendPlain(t, NewHandler(o), path, nil)
+		if rec.Code != c.status || problemCode(t, rec) != c.code {
+			t.Errorf("%v: %d %s, want %d %s", c.err, rec.Code, rec.Body.String(), c.status, c.code)
+		}
+		if c.status == http.StatusServiceUnavailable &&
+			(rec.Header().Get("Retry-After") != "5" || rec.Header().Get("Cache-Control") != "no-store") {
+			t.Errorf("503 headers %v, want Retry-After 5 and no-store", rec.Header())
+		}
+	}
 }

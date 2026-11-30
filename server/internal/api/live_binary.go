@@ -143,16 +143,28 @@ func (s *server) getLivePlaySegment(w http.ResponseWriter, r *http.Request) {
 }
 
 // liveRouteError answers an error of a playlist or segment: model.ErrNotFound and a gone session
-// are 404 like a bad token (the client asks the heartbeat), everything else a 500.
+// are 404 like a bad token (the client asks the heartbeat); a location «Timeshift» that does not
+// answer is 503 live_storage_unavailable with Retry-After (contract 1.51.0, the segment stays in
+// the window); everything else a 500.
 func (s *server) liveRouteError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, context.Canceled):
 	case errors.Is(err, model.ErrNotFound), errors.Is(err, model.ErrLiveSessionGone):
 		s.p.write(w, r, http.StatusNotFound, "not_found", "")
+	case errors.Is(err, model.ErrLiveStorageUnavailable):
+		w.Header().Set("Retry-After", strconv.Itoa(liveStorageRetrySeconds))
+		w.Header().Set("Cache-Control", "no-store")
+		s.p.write(w, r, http.StatusServiceUnavailable, "live_storage_unavailable",
+			"The timeshift location does not answer now; try the segment again.")
 	default:
 		s.p.internal(w, r, err)
 	}
 }
+
+// liveStorageRetrySeconds is the Retry-After of a segment whose location does not answer: a
+// share that reconnects takes 15 to 60 s (10 10.1), the buffer waits 20 s for a step; 5 s lets the
+// client try again soon without asking more than the heartbeat does (interpretation of the build).
+const liveStorageRetrySeconds = 5
 
 // liveLogoSizes are the sizes of a channel logo (contract LiveImageSize).
 var liveLogoSizes = map[string]bool{"w96": true, "w256": true, "w512": true}

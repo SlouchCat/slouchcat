@@ -249,7 +249,7 @@ func (s *Sessions) bufferSegment(ctx context.Context, ss *liveSession, t *tune, 
 	data, err := b.Read(seg)
 	switch {
 	case errors.Is(err, timeshift.ErrNotResponding):
-		return nil, nil, fmt.Errorf("read a segment of the session buffer: %w", err)
+		return nil, nil, fmt.Errorf("read a segment of the session buffer: %w: %w", model.ErrLiveStorageUnavailable, err)
 	case err != nil:
 		return nil, nil, model.ErrNotFound
 	}

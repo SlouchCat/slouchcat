@@ -19256,6 +19256,22 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description Since contract 1.51.0 (concept 28 stage 4, 08 3.1 `live_storage_unavailable`, 10 10.3). A segment of
+         *     the session buffer lies in the window, but the location «Timeshift» does not answer now (a disk
+         *     that spins up, a network share that reconnects): `live_storage_unavailable` with `Retry-After` in
+         *     seconds. The segment is not gone, the session runs on; the client tries it again or goes on with
+         *     the next one. Never for a segment outside the window or without a right (that is 404).
+         */
+        LivePlayStorageUnavailable: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description Film (`movie`) or series (`show`) of TMDB. */
@@ -32977,6 +32993,7 @@ export interface operations {
             };
             404: components["responses"]["LivePlayNotFound"];
             426: components["responses"]["AppTooOld"];
+            503: components["responses"]["LivePlayStorageUnavailable"];
         };
     };
     getLiveOverview: {
