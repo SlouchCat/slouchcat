@@ -324,9 +324,9 @@ export function ImportView({
 /**
  * Entries of a run outside the fixed targets (12 4.5): in a preview and while they are blocked
  * with the way to allow them, networks and ports when the source knows them. A run whose entries
- * are allowed by now only says what it was.
+ * are allowed by now only says what it was. «Testen» of an existing source shows it as a preview.
  */
-function BlockedNotice({
+export function BlockedNotice({
   count,
   rows,
   state,

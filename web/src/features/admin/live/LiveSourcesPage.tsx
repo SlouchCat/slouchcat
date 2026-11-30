@@ -307,6 +307,11 @@ function SourcesContent() {
           <SourceTestResult
             result={tested.result}
             title={t('admin.live.sources.testOf', { name: tested.source.name })}
+            freeTargets={
+              <ButtonLink href={targetsHref(tested.source.id)} variant="secondary" icon="home">
+                {t('admin.live.netTargets.free')}
+              </ButtonLink>
+            }
           />
         )}
         {sources.isError && (

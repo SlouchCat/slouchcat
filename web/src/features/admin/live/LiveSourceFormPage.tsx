@@ -840,6 +840,17 @@ function EditSource({ source }: { source: LiveSource }) {
                 </AriaButton>
               ) : undefined
             }
+            freeTargets={
+              <AriaButton
+                icon="home"
+                onPress={() => {
+                  setTargetsOpen(true);
+                  focusFold(TARGETS_ID);
+                }}
+              >
+                {t('admin.live.netTargets.free')}
+              </AriaButton>
+            }
           />
         )}
         {save.error && (
