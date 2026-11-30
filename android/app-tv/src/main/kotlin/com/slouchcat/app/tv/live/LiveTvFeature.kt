@@ -33,7 +33,6 @@ import com.slouchcat.app.tv.shell.TvScope
 import com.slouchcat.app.tv.shell.isRoute
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveGroupFacet
 import com.slouchcat.core.api.generated.models.SessionInfo
 import com.slouchcat.core.browse.live.LiveChannelsViewModel
 import com.slouchcat.core.browse.live.LiveFavoritesViewModel
@@ -168,8 +167,7 @@ class LiveTvFeature(
                     override fun onSearch(text: String) = vm.onSearch(text)
                     override fun onCountry(code: String?) = vm.onCountry(code)
                     override fun onLanguage(code: String?) = vm.onLanguage(code)
-                    override fun onFavoritesOnly(on: Boolean) = vm.onFavoritesOnly(on)
-                    override fun onGroup(group: LiveGroupFacet?) = vm.onGroup(group)
+                    override fun onList(list: LiveZapList) = vm.onList(list)
                     override fun onClear() = vm.onClear()
                     override fun onFavorite(channel: LiveChannel) = vm.onFavorite(channel)
                     // The zap list is the current filtering (`14` 3.2), a group alone zaps through the group (`14` 4.8).

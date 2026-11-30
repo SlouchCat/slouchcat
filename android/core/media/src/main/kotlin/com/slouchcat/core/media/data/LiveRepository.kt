@@ -16,9 +16,10 @@ import okhttp3.HttpUrl
 
 /**
  * The filter of the channel list (`14` 3.2): a search in name and number, a country, a language,
- * «Meine Sender», since stage 1b a group ([group], `LiveGroupFacet.id`). Every value goes to the
- * server unchanged; the server answers only the channels the profile sees (`live_visible_channels`,
- * rule 12); an unknown or hidden group matches no channel.
+ * and the facet «Gruppe» (`14` LS-02: «Alle Sender · Meine Sender · Gruppen»): [favorites] or,
+ * since stage 1b, a group ([group], `LiveGroupFacet.id`), never both (the page model keeps them
+ * apart). Every value goes to the server unchanged; the server answers only the channels the
+ * profile sees (`live_visible_channels`, rule 12); an unknown or hidden group matches no channel.
  */
 data class LiveQuery(
     val text: String = "",
@@ -29,8 +30,8 @@ data class LiveQuery(
 ) {
     val unfiltered: Boolean get() = text.isBlank() && country == null && language == null && !favorites && group == null
 
-    /** How many filters other than the search are set (the button «Filter (2)»). */
-    val filters: Int get() = listOf(country != null, language != null, favorites, group != null).count { it }
+    /** How many filters other than the search are set (the button «Filter (2)»); «Gruppe» counts once. */
+    val filters: Int get() = listOf(country != null, language != null, favorites || group != null).count { it }
 }
 
 /**
@@ -161,23 +162,27 @@ sealed interface LiveZapList {
 
     data object Recent : LiveZapList
 
-    /** The channels of the group [id] by number; [name] is what the channel list says («Liste: Schweiz»). */
+    /**
+     * The channels of the group [id] by number; [name] is what the channel list says («Liste:
+     * Schweiz»), blank when the way here did not carry it (the page then says «Gruppe»).
+     */
     data class Group(val id: Long, val name: String) : LiveZapList
 
-    data class Filtered(val query: LiveQuery) : LiveZapList
+    /** The filtered channel list of LS-02; [groupName]: the name of [LiveQuery.group], the entry of «Gruppe» it names. */
+    data class Filtered(val query: LiveQuery, val groupName: String? = null) : LiveZapList
 
     companion object {
         /**
-         * The list of [query]: the filtered one, or all, «Meine Sender» and the group [groupName]
-         * when nothing else filters. Without the name of the group it stays the filtered list.
+         * The list of [query]: all, «Meine Sender» or the group (named [groupName]) when nothing
+         * else filters, else the filtered one, which keeps the name of its group.
          */
         fun of(query: LiveQuery, groupName: String? = null): LiveZapList {
             val group = query.group
             return when {
                 query.unfiltered -> All
                 query == LiveQuery(favorites = true) -> Favorites
-                group != null && groupName != null && query == LiveQuery(group = group) -> Group(group, groupName)
-                else -> Filtered(query)
+                group != null && query == LiveQuery(group = group) -> Group(group, groupName.orEmpty())
+                else -> Filtered(query, groupName.takeIf { group != null })
             }
         }
     }

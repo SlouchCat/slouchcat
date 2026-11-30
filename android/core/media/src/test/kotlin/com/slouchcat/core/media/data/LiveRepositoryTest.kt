@@ -67,11 +67,14 @@ class LiveRepositoryTest {
     @Test
     fun aGroupAloneIsTheZapListOfTheGroup() {
         assertEquals(LiveZapList.Group(7, "Testgruppe Nord"), LiveZapList.of(LiveQuery(group = 7), "Testgruppe Nord"))
-        // Without its name, or with another filter, it stays the filtered list.
-        assertEquals(LiveZapList.Filtered(LiveQuery(group = 7)), LiveZapList.of(LiveQuery(group = 7)))
-        assertEquals(LiveZapList.Filtered(LiveQuery(country = "CH", group = 7)), LiveZapList.of(LiveQuery(country = "CH", group = 7), "Testgruppe Nord"))
+        // Without its name the group stays (the page says «Gruppe»); with another filter it is the filtered list with the name.
+        assertEquals(LiveZapList.Group(7, ""), LiveZapList.of(LiveQuery(group = 7)))
+        assertEquals(LiveZapList.Filtered(LiveQuery(country = "CH", group = 7), "Testgruppe Nord"), LiveZapList.of(LiveQuery(country = "CH", group = 7), "Testgruppe Nord"))
+        assertEquals(LiveZapList.Filtered(LiveQuery(country = "CH", favorites = true)), LiveZapList.of(LiveQuery(country = "CH", favorites = true), "Testgruppe Nord"))
         assertTrue(LiveQuery().unfiltered)
+        // «Gruppe» is one filter.
         assertEquals(2, LiveQuery(country = "CH", group = 7).filters)
+        assertEquals(1, LiveQuery(favorites = true).filters)
     }
 
     @Test

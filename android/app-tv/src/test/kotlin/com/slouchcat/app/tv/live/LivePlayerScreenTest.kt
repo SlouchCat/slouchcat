@@ -18,6 +18,7 @@ import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveStartingReason
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveError
 import com.slouchcat.core.player.LiveState
@@ -156,6 +157,23 @@ class LivePlayerScreenTest {
         remote.back()
         compose.onNodeWithTag(LivePlayerKeys.PANEL).assertDoesNotExist()
         assertTrue(backLeaves())
+    }
+
+    @Test
+    fun theListSaysTheEntryOfGroupItCameFrom() {
+        // A group without its name on the way here: «Liste: Gruppe», never «Liste: ».
+        var shown by mutableStateOf(ui.copy(list = LiveZapList.Group(1, ""), lists = listOf(LiveZapList.Group(1, ""), LiveZapList.All)))
+        remote.show { LivePlayerScreen(playing, shown, null, Events(), autoHide = false, now = { clock }) }
+        remote.left()
+        remote.up(3)
+        remote.assertFocused(s(R.string.live_player_listOf, s(R.string.live_channels_group)))
+        // A filtered list with «Meine Sender» or a group says that entry, not «Aktive Filter».
+        shown = shown.copy(list = LiveZapList.Filtered(LiveQuery(country = "CH", favorites = true)))
+        remote.settle()
+        remote.assertFocused(s(R.string.live_player_listOf, s(R.string.live_channels_myChannels)))
+        shown = shown.copy(list = LiveZapList.Filtered(LiveQuery(country = "CH", group = 1), "Testgruppe Süd"))
+        remote.settle()
+        remote.assertFocused(s(R.string.live_player_listOf, "Testgruppe Süd"))
     }
 
     @Test

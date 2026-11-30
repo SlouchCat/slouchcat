@@ -101,12 +101,16 @@ class LiveTvFlowTest {
         remote.ok()
         remote.assertFocused(s(R.string.live_channels_group))
         remote.ok()
-        remote.down()
+        remote.assertFocused(s(R.string.live_channels_allChannels))
+        remote.down(2)
         remote.assertFocused("Testgruppe Süd")
         remote.ok()
         until { "channels::null:null:false:0:group=1" in live.calls }
         remote.back()
         pages.waitFor(compose.activity.resources.getQuantityString(R.plurals.live_channels_groupHead, 4, "4", "Testgruppe Süd"))
+        // Below the chips «Filter entfernen» (its own line beside the preview), then the list.
+        remote.down()
+        remote.assertFocused(s(R.string.live_channels_noMatch_action))
         remote.down()
         remote.assertFocused("Testsender 2")
         remote.ok()

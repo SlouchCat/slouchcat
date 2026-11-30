@@ -152,29 +152,47 @@ class LiveViewModelsTest {
         val live = grouped()
         val vm = LiveChannelsViewModel(ready(), live)
         settle()
-        // The groups in the order of the administration, each with its count; one without a channel left out.
-        assertEquals(listOf(2L to 3, 1L to 4), vm.ui.value.groups?.map { it.id to it.count })
-        assertEquals(LiveZapList.All, vm.zapList())
-        vm.onGroup(vm.ui.value.groups!!.first { it.id == 1L })
+        // One facet «Gruppe»: all, «Meine Sender», then the groups in the order of the administration,
+        // each with its count; one without a channel left out.
+        live.favoriteOrder = mutableListOf(1, 2)
+        vm.onSearch("Testsender")
         settle()
+        assertEquals(
+            listOf(LiveZapList.All to 8, LiveZapList.Favorites to 2, LiveZapList.Group(2, "Testgruppe Nord") to 3, LiveZapList.Group(1, "Testgruppe Süd") to 4),
+            vm.ui.value.lists.map { it.list to it.count },
+        )
+        assertEquals(LiveZapList.All, vm.ui.value.list)
+        // «Meine Sender» is an entry of the facet: a group replaces it, and the other way round.
+        vm.onList(LiveZapList.Favorites)
+        settle()
+        assertEquals(LiveZapList.Favorites, vm.ui.value.list)
+        assertEquals(listOf(1L, 2L), vm.channels.value.loaded.map { it.id })
+        // With the search the player gets the filtered list named by its entry («Liste: Meine Sender»).
+        assertEquals(LiveZapList.Filtered(LiveQuery(text = "Testsender", favorites = true)), vm.zapList())
+        vm.onList(LiveZapList.Group(1, "Testgruppe Süd"))
+        settle()
+        assertFalse(vm.ui.value.query.favorites)
         assertEquals(listOf(1L, 3L, 5L, 7L), vm.channels.value.loaded.map { it.id })
         assertEquals("Testgruppe Süd", vm.ui.value.groupName)
+        assertEquals(LiveZapList.Group(1, "Testgruppe Süd"), vm.ui.value.list)
         assertEquals(1, vm.ui.value.query.filters)
-        assertTrue("channels::null:null:false:0:group=1" in live.calls)
+        assertTrue("channels:Testsender:null:null:false:0:group=1" in live.calls)
+        vm.onSearch("")
+        settle()
         // A group alone: the player zaps through the group (`14` 4.8).
         assertEquals(LiveZapList.Group(1, "Testgruppe Süd"), vm.zapList())
         // With a search the list is the filtered one.
         vm.onSearch("Testsender 7")
         settle()
         assertEquals(listOf(7L), vm.channels.value.loaded.map { it.id })
-        assertEquals(LiveZapList.Filtered(LiveQuery(text = "Testsender 7", group = 1)), vm.zapList())
+        assertEquals(LiveZapList.Filtered(LiveQuery(text = "Testsender 7", group = 1), "Testgruppe Süd"), vm.zapList())
         // A search that hides the group from the facet keeps its name.
         vm.onSearch("Testsender 2")
         settle()
         assertEquals(Loadable.Empty, vm.channels.value.items)
         assertEquals(listOf(2L), vm.ui.value.groups?.map { it.id })
         assertEquals("Testgruppe Süd", vm.ui.value.groupName)
-        vm.onGroup(null)
+        vm.onList(LiveZapList.All)
         settle()
         assertNull(vm.ui.value.groupName)
         assertEquals(listOf(2L), vm.channels.value.loaded.map { it.id })
@@ -201,10 +219,11 @@ class LiveViewModelsTest {
 
     @Test
     fun aServerWithoutGroupsHasNoGroupFilter() = runTest(dispatcher) {
-        // Before contract 1.48.0: no facet `group` (`docs/dev/VERTRAEGLICHKEIT.md`).
+        // Before contract 1.48.0: no facet `group` (`docs/dev/VERTRAEGLICHKEIT.md`); «Gruppe» offers all and «Meine Sender».
         val vm = LiveChannelsViewModel(ready(), FakeLive())
         settle()
         assertNull(vm.ui.value.groups)
+        assertEquals(listOf(LiveZapList.All, LiveZapList.Favorites), vm.ui.value.lists.map { it.list })
         assertEquals(8, vm.channels.value.loaded.size)
         // A server with groups but none with a channel: an empty facet, still a server with groups.
         val none = LiveChannelsViewModel(ready(), FakeLive(groups = listOf(TestGroup(3))))

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -82,13 +83,11 @@ import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvMotion
 import com.slouchcat.app.tv.ui.TvNote
 import com.slouchcat.app.tv.ui.TvSideMenu
-import com.slouchcat.app.tv.ui.TvSwitch
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelState
-import com.slouchcat.core.api.generated.models.LiveGroupFacet
 import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
 import com.slouchcat.core.browse.live.LiveStart
@@ -259,10 +258,8 @@ interface LiveChannelsEvents {
     fun onSearch(text: String)
     fun onCountry(code: String?)
     fun onLanguage(code: String?)
-    fun onFavoritesOnly(on: Boolean)
-
-    /** A group of the facet, `null` for every group (stage 1b). */
-    fun onGroup(group: LiveGroupFacet?)
+    /** An entry of «Gruppe»: every channel, «Meine Sender» or a group (stage 1b). */
+    fun onList(list: LiveZapList)
     fun onClear()
     fun onFavorite(channel: LiveChannel)
     fun onWatch(channel: LiveChannel)
@@ -275,9 +272,9 @@ private enum class ChannelsMenu { Filters, Group, Country, Language, Search }
 
 /**
  * LS-02 «Senderübersicht» (`14` 3.2 TV, mockup `#/live/channels`): the head with the count («3 von
- * 16 Sendern»), the search with the TV keyboard, the filters as a side menu from the right (Gruppe
- * since stage 1b and only when the server sends groups, Land, Sprache, Meine Sender), with a
- * group the head of the group («Schweiz · 6 Sender»), then the channels as big rows (one row = one
+ * 16 Sendern»), the search with the TV keyboard, the filters as a side menu from the right (Gruppe:
+ * «Alle Sender · Meine Sender · Gruppen» since stage 1b, Land, Sprache), with a group the head of
+ * the group («Schweiz · 6 Sender»), then the channels as big rows (one row = one
  * focus) with the heart at the end (→), and on the right the preview of the focused channel. OK
  * switches on, Kanal +/− moves a page of seven rows, digits jump to the channel with that number.
  * Back closes a menu first.
@@ -316,9 +313,11 @@ fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server:
                 else -> pluralCount(R.plurals.live_channels_countOf, all, channels.total.toString())
             }
             LiveHead(stringResource(R.string.live_channels_title), count, LiveTab.Channels, focus, events::onTab)
-            Row(
+            // A row that wraps: «Filter entfernen» goes below when the three chips do not fit beside the preview.
+            FlowRow(
                 Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l),
                 horizontalArrangement = Arrangement.spacedBy(TvDimens.m),
+                verticalArrangement = Arrangement.spacedBy(TvDimens.m),
             ) {
                 ControlChip(
                     if (query.text.isBlank()) stringResource(R.string.live_channels_search) else stringResource(R.string.live_channels_filters_search, query.text),
@@ -340,7 +339,7 @@ fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server:
                 )
                 if (!query.unfiltered) {
                     ControlChip(
-                        stringResource(R.string.live_channels_filters_reset),
+                        stringResource(R.string.live_channels_noMatch_action),
                         SlouchcatIcon.Close.vector,
                         onClick = events::onClear,
                         ghost = true,
@@ -348,10 +347,12 @@ fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server:
                     )
                 }
             }
-            val groupName = ui.groupName
-            if (query.group != null && groupName != null && channels.items is Loadable.Ready) {
+            if (query.group != null) {
+                // The line stays while the list loads (no jump): the name alone until the count is known.
+                val name = zapListName(ui.list)
+                val known = channels.items is Loadable.Ready || channels.items == Loadable.Empty
                 Text(
-                    pluralCount(R.plurals.live_channels_groupHead, channels.total, groupName),
+                    if (known) pluralCount(R.plurals.live_channels_groupHead, channels.total, name) else name,
                     style = TvType.largeStrong,
                     color = SlouchcatTheme.colors.tx,
                     maxLines = 1,
@@ -407,7 +408,6 @@ fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server:
                 from = choice
                 menu = choice
             },
-            onFavorites = { events.onFavoritesOnly(!query.favorites) },
             onDismiss = {
                 menu = null
                 focus.restore()
@@ -416,16 +416,18 @@ fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server:
         ChannelsMenu.Group -> ChoiceMenu(
             stringResource(R.string.live_channels_group),
             "group",
-            ui.groups.orEmpty(),
-            query.group?.toString(),
-            key = { it.id.toString() },
+            ui.lists,
+            listKey(ui.list),
+            key = { listKey(it.list) },
             count = { it.count },
-            name = { it.name },
-            onPick = { group ->
-                events.onGroup(group)
+            name = { zapListName(it.list) },
+            onPick = { option ->
+                events.onList(option?.list ?: LiveZapList.All)
                 menu = ChannelsMenu.Filters
             },
             onDismiss = { menu = ChannelsMenu.Filters },
+            // «Alle Sender» is the first entry: no «Auswahl aufheben» (`14` LS-02).
+            clearable = false,
         )
         ChannelsMenu.Country -> ChoiceMenu(
             stringResource(R.string.live_channels_country),
@@ -662,32 +664,25 @@ private fun ChannelPreview(channel: LiveChannel, server: HttpUrl?, modifier: Mod
 }
 
 /**
- * The filters of LS-02 (`ltv02FilterHtml`): Gruppe (first, as in the mockup; only when the server
- * sends groups, stage 1b), Land and Sprache open their choice, «Meine Sender» switches.
+ * The filters of LS-02 (`ltv02FilterHtml`): Gruppe («Alle Sender · Meine Sender · Gruppen», one
+ * facet, `14` LS-02), Land and Sprache open their choice.
  */
 @Composable
-private fun FiltersMenu(ui: LiveChannelsUi, start: ChannelsMenu?, onChoice: (ChannelsMenu) -> Unit, onFavorites: () -> Unit, onDismiss: () -> Unit) {
+private fun FiltersMenu(ui: LiveChannelsUi, start: ChannelsMenu?, onChoice: (ChannelsMenu) -> Unit, onDismiss: () -> Unit) {
     val initial = remember { FocusRequester() }
     val query = ui.query
-    val groups = ui.groups != null
     // The focus starts on the entry the choice came back from, else on the first one.
-    val first = when {
-        start == ChannelsMenu.Country || start == ChannelsMenu.Language -> start
-        groups -> ChannelsMenu.Group
-        else -> ChannelsMenu.Country
-    }
+    val first = if (start == ChannelsMenu.Country || start == ChannelsMenu.Language) start else ChannelsMenu.Group
     fun Modifier.startFocus(entry: ChannelsMenu) = if (entry == first) focusRequester(initial) else this
     TvSideMenu(stringResource(R.string.live_channels_filters_label), onDismiss = onDismiss, initialFocus = initial) {
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
-            if (groups) {
-                TvMenuItem(
-                    stringResource(R.string.live_channels_group),
-                    onClick = { onChoice(ChannelsMenu.Group) },
-                    icon = SlouchcatIcon.List.vector,
-                    subtitle = ui.groupName.takeIf { query.group != null },
-                    modifier = Modifier.startFocus(ChannelsMenu.Group).testTag(LiveKeys.filter("group")),
-                )
-            }
+            TvMenuItem(
+                stringResource(R.string.live_channels_group),
+                onClick = { onChoice(ChannelsMenu.Group) },
+                icon = SlouchcatIcon.List.vector,
+                subtitle = zapListName(ui.list),
+                modifier = Modifier.startFocus(ChannelsMenu.Group).testTag(LiveKeys.filter("group")),
+            )
             TvMenuItem(
                 stringResource(R.string.live_channels_country),
                 onClick = { onChoice(ChannelsMenu.Country) },
@@ -702,12 +697,6 @@ private fun FiltersMenu(ui: LiveChannelsUi, start: ChannelsMenu?, onChoice: (Cha
                 subtitle = query.language?.let { liveLanguageName(it) },
                 modifier = Modifier.startFocus(ChannelsMenu.Language).testTag(LiveKeys.filter("language")),
             )
-            TvSwitch(
-                stringResource(R.string.live_channels_myChannels),
-                checked = query.favorites,
-                onCheckedChange = { onFavorites() },
-                modifier = Modifier.testTag(LiveKeys.filter("favorites")),
-            )
         }
         TvButton(
             stringResource(R.string.live_channels_filters_done),
@@ -720,8 +709,9 @@ private fun FiltersMenu(ui: LiveChannelsUi, start: ChannelsMenu?, onChoice: (Cha
 }
 
 /**
- * The choice of a group, a country or a language with its counts; «Auswahl aufheben» first, the
- * chosen one ([chosen] is its [key]) focused.
+ * The choice of the group facet, a country or a language with its counts; [clearable]: «Auswahl
+ * aufheben» first. The chosen one ([chosen] is its [key]) has the focus; a chosen value the list
+ * no longer holds (a search hides its channels) leaves it on the first entry.
  */
 @Composable
 private fun <T> ChoiceMenu(
@@ -730,33 +720,35 @@ private fun <T> ChoiceMenu(
     values: List<T>,
     chosen: String?,
     key: (T) -> String,
-    count: (T) -> Int,
+    count: (T) -> Int?,
     name: @Composable (T) -> String,
     onPick: (T?) -> Unit,
     onDismiss: () -> Unit,
+    clearable: Boolean = true,
 ) {
     val initial = remember { FocusRequester() }
-    // A chosen value the facet no longer lists (a search hides its channels): the focus starts on «Auswahl aufheben».
-    val listed = chosen != null && values.any { key(it) == chosen }
+    val start = chosen?.takeIf { c -> values.any { key(it) == c } } ?: if (clearable) null else values.firstOrNull()?.let(key)
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = initial) {
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
-            TvMenuItem(
-                stringResource(R.string.live_channels_filters_clear),
-                onClick = { onPick(null) },
-                chevron = false,
-                selected = chosen == null,
-                modifier = Modifier.testTag(LiveKeys.option(tag, null)).then(if (!listed) Modifier.focusRequester(initial) else Modifier),
-            )
+            if (clearable) {
+                TvMenuItem(
+                    stringResource(R.string.live_channels_filters_clear),
+                    onClick = { onPick(null) },
+                    chevron = false,
+                    selected = chosen == null,
+                    modifier = Modifier.testTag(LiveKeys.option(tag, null)).then(if (start == null) Modifier.focusRequester(initial) else Modifier),
+                )
+            }
             if (values.isEmpty()) Text(stringResource(R.string.live_channels_filters_none), style = TvType.body, color = SlouchcatTheme.colors.tx2)
             for (value in values) {
                 val id = key(value)
                 TvMenuItem(
                     name(value),
                     onClick = { onPick(value) },
-                    subtitle = pluralCount(R.plurals.live_channels_count, count(value)),
+                    subtitle = count(value)?.let { pluralCount(R.plurals.live_channels_count, it) },
                     chevron = false,
                     selected = chosen == id,
-                    modifier = Modifier.testTag(LiveKeys.option(tag, id)).then(if (chosen == id) Modifier.focusRequester(initial) else Modifier),
+                    modifier = Modifier.testTag(LiveKeys.option(tag, id)).then(if (start == id) Modifier.focusRequester(initial) else Modifier),
                 )
             }
         }

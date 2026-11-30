@@ -28,7 +28,7 @@ data object LiveFavoritesRoute
 /**
  * LS-07 «Live-Player» (`14` 4.5; mockup `#/live/watch/:id`): [channelId] and the zap list it came
  * from ([list]: `all`, `fav`, `recent`, `group` with [group] and [groupName] (stage 1b), `filter`
- * with [q], [country], [language], [favorites], [group]).
+ * with [q], [country], [language], [favorites], [group] and its [groupName]).
  */
 @Serializable
 data class LiveWatchRoute(
@@ -45,8 +45,9 @@ data class LiveWatchRoute(
         get() = when (list) {
             FAVORITES -> LiveZapList.Favorites
             RECENT -> LiveZapList.Recent
+            // Without a name the page says «Gruppe» (a blank name).
             GROUP -> if (group != null) LiveZapList.Group(group, groupName.orEmpty()) else LiveZapList.All
-            FILTER -> LiveZapList.of(LiveQuery(text = q, country = country, language = language, favorites = favorites, group = group))
+            FILTER -> LiveZapList.of(LiveQuery(text = q, country = country, language = language, favorites = favorites, group = group), groupName)
             else -> LiveZapList.All
         }
 
@@ -63,7 +64,7 @@ data class LiveWatchRoute(
             LiveZapList.Favorites -> LiveWatchRoute(channelId, FAVORITES)
             LiveZapList.Recent -> LiveWatchRoute(channelId, RECENT)
             is LiveZapList.Group -> LiveWatchRoute(channelId, GROUP, group = list.id, groupName = list.name)
-            is LiveZapList.Filtered -> LiveWatchRoute(channelId, FILTER, list.query.text, list.query.country, list.query.language, list.query.favorites, list.query.group)
+            is LiveZapList.Filtered -> LiveWatchRoute(channelId, FILTER, list.query.text, list.query.country, list.query.language, list.query.favorites, list.query.group, list.groupName)
         }
     }
 }

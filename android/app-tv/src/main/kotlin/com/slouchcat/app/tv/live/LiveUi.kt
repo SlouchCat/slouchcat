@@ -59,6 +59,7 @@ import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatTokens
+import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.NumberEntry
 import com.slouchcat.core.player.ServerPaths
@@ -81,6 +82,31 @@ enum class LiveTab { Start, Channels }
 fun channelLogo(server: HttpUrl?, channel: LiveChannel): String? {
     if (channel.logo.hash == null) return null
     return server?.let { ServerPaths.absolute(it, channel.logo.url) }
+}
+
+/**
+ * The name of a zap list or an entry of the facet «Gruppe»: «Alle Sender», «Meine Sender», a group
+ * by its name («Gruppe» when the way here did not carry it); a filtered list by the entry of
+ * «Gruppe» it holds, else «Aktive Filter».
+ */
+@Composable
+fun zapListName(list: LiveZapList): String = when (list) {
+    LiveZapList.All -> stringResource(R.string.live_channels_allChannels)
+    LiveZapList.Favorites -> stringResource(R.string.live_channels_myChannels)
+    LiveZapList.Recent -> stringResource(R.string.live_home_recent)
+    is LiveZapList.Group -> list.name.ifBlank { stringResource(R.string.live_channels_group) }
+    is LiveZapList.Filtered -> when {
+        list.query.favorites -> stringResource(R.string.live_channels_myChannels)
+        list.query.group != null -> list.groupName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.live_channels_group)
+        else -> stringResource(R.string.live_channels_filters_active)
+    }
+}
+
+/** The key of an entry of «Gruppe» in the tags of the tests and the focus of its choice. */
+fun listKey(list: LiveZapList): String = when (list) {
+    LiveZapList.Favorites -> "fav"
+    is LiveZapList.Group -> "g${list.id}"
+    else -> "all"
 }
 
 /** «12 SRF 1», or the name alone without a number. */

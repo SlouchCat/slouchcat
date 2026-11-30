@@ -14,6 +14,7 @@ import com.slouchcat.app.mobile.testing.reveal
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveStartingReason
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveError
 import com.slouchcat.core.player.LiveRules
@@ -192,14 +193,19 @@ class LivePlayerScreenTest {
     }
 
     /** Stage 1b (`14` 4.8): from a group through the group; the choice offers all, «Meine Sender» and the groups. */
+    private val members = CHANNELS.filter { it.id % 2 == 0L }.map { it.copy(groupIds = listOf(1)) }
     private val fromGroup = ui.copy(
         list = LiveZapList.Group(1, "Testgruppe Süd"),
         lists = listOf(LiveZapList.Group(1, "Testgruppe Süd"), LiveZapList.All, LiveZapList.Favorites, LiveZapList.Group(2, "Testgruppe Nord")),
+        // Only the channels of the group: the list proves the zap list, not only its name.
+        zap = members,
     )
 
     private fun theListChoiceOffersTheGroups(across: Boolean) {
-        show(ui = fromGroup)
+        show(playing.copy(channel = members[0], list = members), ui = fromGroup)
         if (across) compose.onNode(hasContentDescription(s(R.string.live_player_channelList)) and hasClickAction()).performClick()
+        for (channel in members) compose.reveal(compose.onNode(hasContentDescription(watch(channel), substring = true) and hasClickAction())).assertExists()
+        compose.onNode(hasContentDescription(watch(CHANNELS[0]), substring = true) and hasClickAction()).assertDoesNotExist()
         compose.reveal(compose.onNode(hasText(s(R.string.live_player_listOf, "Testgruppe Süd")) and hasClickAction())).performClick()
         compose.onNode(hasText(s(R.string.live_player_listChoice)) and isHeading()).assertIsDisplayed()
         compose.assertEveryControlLabelledAndTappableWhenScrolled()
@@ -225,6 +231,20 @@ class LivePlayerScreenTest {
 
     @Test @Config(qualifiers = PHONE, fontScale = 2f)
     fun theListChoiceOffersTheGroupsUprightPhoneLargeFont() = theListChoiceOffersTheGroups(across = false)
+
+    @Test @Config(qualifiers = PHONE)
+    fun theListSaysTheEntryOfGroupItCameFrom() {
+        // A group without its name on the way here: «Liste: Gruppe», never «Liste: ».
+        show(ui = ui.copy(list = LiveZapList.Group(1, ""), lists = listOf(LiveZapList.Group(1, ""), LiveZapList.All)))
+        compose.reveal(compose.onNode(hasText(s(R.string.live_player_listOf, s(R.string.live_channels_group))) and hasClickAction())).assertExists()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aFilteredListSaysItsEntryOfGroup() {
+        // «Meine Sender» with a country: «Liste: Meine Sender», not «Gefilterte Liste».
+        show(ui = ui.copy(list = LiveZapList.Filtered(LiveQuery(country = "CH", favorites = true)), lists = listOf(LiveZapList.Filtered(LiveQuery(country = "CH", favorites = true)), LiveZapList.All)))
+        compose.reveal(compose.onNode(hasText(s(R.string.live_player_listOf, s(R.string.live_channels_myChannels))) and hasClickAction())).assertExists()
+    }
 
     @Test @Config(qualifiers = PHONE)
     fun aChannelNoLongerOffered() {

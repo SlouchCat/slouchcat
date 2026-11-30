@@ -118,30 +118,49 @@ class LiveStartViewModel(
     }
 }
 
+/** An entry of the facet «Gruppe» of LS-02: every channel, «Meine Sender» or a group, with its count (`null`: not known yet). */
+data class LiveListOption(val list: LiveZapList, val count: Int?)
+
 /** What LS-02 shows besides the list: the filter, its choices with counts, all channels together. */
 data class LiveChannelsUi(
     val query: LiveQuery = LiveQuery(),
     val countries: List<LiveFacetCount> = emptyList(),
     val languages: List<LiveFacetCount> = emptyList(),
     /**
-     * The visible groups with their counts in the order of the administration (stage 1b); `null`
-     * while unknown and on a server without groups (before contract 1.48.0): then no group filter.
+     * The visible groups with their counts under the search in the order of the administration
+     * (stage 1b); `null` while unknown and on a server without groups (before contract 1.48.0).
      */
     val groups: List<LiveGroupFacet>? = null,
     /** The name of the chosen group ([LiveQuery.group]); it stays when a search hides the group's facet. */
     val groupName: String? = null,
+    /** How many channels the search finds, and how many of them are in «Meine Sender» (the counts of the facet «Gruppe»). */
+    val allCount: Int? = null,
+    val favoritesCount: Int? = null,
     /** How many channels the profile sees without a filter («3 von 16 Sendern»); `null` until known. */
     val all: Int? = null,
     /** The channels behind a heart that waits for the server. */
     val busy: Set<Long> = emptySet(),
-)
+) {
+    /**
+     * The facet «Gruppe» (`14` LS-02, plan U-2): «Alle Sender», «Meine Sender», then the visible
+     * groups with a channel; on a server without groups only the first two.
+     */
+    val lists: List<LiveListOption>
+        get() = listOf(LiveListOption(LiveZapList.All, allCount), LiveListOption(LiveZapList.Favorites, favoritesCount)) +
+            groups.orEmpty().map { LiveListOption(LiveZapList.Group(it.id, it.name), it.count) }
+
+    /** The chosen entry of «Gruppe»: «Meine Sender», the group (by its name, blank while unknown) or every channel. */
+    val list: LiveZapList
+        get() = query.group?.let { LiveZapList.Group(it, groupName.orEmpty()) } ?: if (query.favorites) LiveZapList.Favorites else LiveZapList.All
+}
 
 /**
  * LS-02 «Senderübersicht» (`14` 3.2, stage 1a without now and next): every channel the profile
- * sees in pages, by number; a search in name and number, a country, a language, «Meine Sender»,
- * since stage 1b a group; the heart changes at once and goes back when the server refuses. The
- * countries, languages and groups of the filter menu come with their counts
- * (`getLiveChannelFacets`); without the facet of the groups there is no group filter.
+ * sees in pages, by number; a search in name and number, a country, a language and the facet
+ * «Gruppe» (all, «Meine Sender» or, since stage 1b, one group); the heart changes at once and goes
+ * back when the server refuses. The choices of the filters come with their counts under the
+ * search (`getLiveChannelFacets`, the totals of all and of «Meine Sender»); without the facet of
+ * the groups «Gruppe» offers only all and «Meine Sender».
  */
 class LiveChannelsViewModel(
     private val session: SessionManager,
@@ -192,10 +211,16 @@ class LiveChannelsViewModel(
 
     fun onLanguage(code: String?) = change { it.copy(language = code) }
 
-    fun onFavoritesOnly(on: Boolean) = change { it.copy(favorites = on) }
+    /** «Meine Sender» on (instead of a group) or off. */
+    fun onFavoritesOnly(on: Boolean) = if (on) onList(LiveZapList.Favorites) else change { it.copy(favorites = false) }
 
-    /** A group of the facet, or `null` for every group («Auswahl aufheben»). */
-    fun onGroup(group: LiveGroupFacet?) = change(group?.name) { it.copy(group = group?.id) }
+    /** An entry of «Gruppe»: every channel, «Meine Sender» or a group; one at a time. */
+    fun onList(list: LiveZapList) = when (list) {
+        LiveZapList.All -> change { it.copy(favorites = false, group = null) }
+        LiveZapList.Favorites -> change { it.copy(favorites = true, group = null) }
+        is LiveZapList.Group -> change(list.name) { it.copy(favorites = false, group = list.id) }
+        LiveZapList.Recent, is LiveZapList.Filtered -> Unit
+    }
 
     /** «Filter entfernen»: search and every filter. */
     fun onClear() = change { LiveQuery() }
@@ -206,7 +231,7 @@ class LiveChannelsViewModel(
     private fun change(groupName: String? = _ui.value.groupName, edit: (LiveQuery) -> LiveQuery) {
         val next = edit(_ui.value.query)
         if (next == _ui.value.query) return
-        val facetsChange = next.text != _ui.value.query.text || next.favorites != _ui.value.query.favorites
+        val facetsChange = next.text != _ui.value.query.text
         _ui.update { it.copy(query = next, groupName = groupName.takeIf { next.group != null }) }
         hearts.value = emptyMap()
         pager.refresh()
@@ -215,9 +240,15 @@ class LiveChannelsViewModel(
 
     private fun loadFacets() {
         val server = session.server ?: return
-        val query = _ui.value.query
+        // Under the search only: «Gruppe» is one facet, its counts ignore its own choice.
+        val search = LiveQuery(text = _ui.value.query.text)
         viewModelScope.launch {
-            val facets = (repository.facets(server, query) as? ApiResult.Ok)?.value ?: return@launch
+            val all = (repository.channels(server, search, 0, 1) as? ApiResult.Ok)?.value?.total
+            val favorites = (repository.channels(server, search.copy(favorites = true), 0, 1) as? ApiResult.Ok)?.value?.total
+            if (search.text != _ui.value.query.text) return@launch
+            _ui.update { it.copy(allCount = all, favoritesCount = favorites) }
+            val facets = (repository.facets(server, search) as? ApiResult.Ok)?.value ?: return@launch
+            if (search.text != _ui.value.query.text) return@launch
             _ui.update {
                 it.copy(
                     countries = facets.country.sortedByDescending { c -> c.count },
