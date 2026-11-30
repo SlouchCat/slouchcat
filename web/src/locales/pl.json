@@ -2721,7 +2721,8 @@
           "channels_without_epg_many": "{{count}} aktywnych kanałów bez danych programowych.",
           "channels_without_epg_other": "{{count}} aktywnego kanału bez danych programowych.",
           "reminders_paused": "Przypomnienia czekają: typ zadania „Dostarcz przypomnienie” jest wstrzymany.",
-          "channel_deferred": "Kanał {{channel}} jest odłożony od {{time}}: {{reason}} Slouchcat uruchomi go sam, gdy zwolni się miejsce."
+          "channel_deferred": "Kanał {{channel}} jest odłożony od {{time}}: {{reason}} Slouchcat uruchomi go sam, gdy zwolni się miejsce.",
+          "storage_problem": "Miejsce przechowywania „Timeshift” zgłasza problem od {{time}}."
         },
         "link": {
           "diagnostics": "Otwórz diagnostykę",
@@ -2731,9 +2732,16 @@
           "mapping": "Otwórz przypisania",
           "jobs": "Otwórz zadania w tle",
           "streams": "Otwórz strumienie",
-          "reception": "Otwórz odbiór"
+          "reception": "Otwórz odbiór",
+          "storage": "Otwórz pamięć masową"
         },
-        "all": "Wszystkie w telewizji na żywo"
+        "all": "Wszystkie w telewizji na żywo",
+        "storage": {
+          "low": "Miejsce przechowywania „Timeshift” jest prawie pełne od {{time}}.",
+          "full": "Miejsce przechowywania „Timeshift” jest pełne od {{time}}. Nowe bufory nie powstają, oglądanie na żywo trwa dalej.",
+          "missing": "Od {{time}} nie można znaleźć miejsca przechowywania „Timeshift”. Nowe bufory nie powstają, oglądanie na żywo trwa dalej.",
+          "unwritable": "Od {{time}} nie można zapisywać w miejscu przechowywania „Timeshift”. Nowe bufory nie powstają, oglądanie na żywo trwa dalej."
+        }
       },
       "overview": {
         "title": "Telewizja na żywo",
@@ -2761,7 +2769,12 @@
           "ingestsDeferred_one": "w tym odłożone: {{number}}",
           "ingestsDeferred_few": "w tym odłożone: {{number}}",
           "ingestsDeferred_many": "w tym odłożone: {{number}}",
-          "ingestsDeferred_other": "w tym odłożone: {{number}}"
+          "ingestsDeferred_other": "w tym odłożone: {{number}}",
+          "timeshift": "Timeshift",
+          "timeshiftNote_one": "{{number}} bufor działa",
+          "timeshiftNote_few": "{{number}} bufory działają",
+          "timeshiftNote_many": "{{number}} buforów działa",
+          "timeshiftNote_other": "{{number}} bufora działa"
         },
         "state": {
           "ready": "Gotowe",
@@ -2789,7 +2802,9 @@
           "precautionValue_one": "{{number}} odbiornik bez widzów",
           "precautionValue_few": "{{number}} odbiorniki bez widzów",
           "precautionValue_many": "{{number}} odbiorników bez widzów",
-          "precautionValue_other": "{{number}} odbiornika bez widzów"
+          "precautionValue_other": "{{number}} odbiornika bez widzów",
+          "timeshift": "Bufory Timeshift",
+          "timeshiftOf": "Bufory Timeshift: {{usage}}"
         },
         "epg": {
           "title": "Dane programowe",
@@ -3486,7 +3501,8 @@
         },
         "nextSource": "Zmień źródło",
         "nextSourceLabel": "{{name}}: przełącz na następne źródło",
-        "switching": "{{name}} przełącza się na następne źródło."
+        "switching": "{{name}} przełącza się na następne źródło.",
+        "shifted": "z przesunięciem czasowym"
       },
       "diagnostics": {
         "title": "Monitorowanie i diagnostyka",
@@ -4625,6 +4641,223 @@
         "attempts_other": "{{count}} próby",
         "next": "następna próba: {{time}}",
         "comesBack": "Slouchcat uruchomi go sam, gdy przez 60 sekund uruchomienie byłoby możliwe."
+      },
+      "storage": {
+        "title": "Timeshift i pamięć masowa",
+        "intro": "Jak daleko widzowie mogą przewijać wstecz, ile miejsca zajmują ich bufory i gdzie się znajdują. Widać tylko sumy, nigdy bufor pojedynczego profilu.",
+        "tabs": {
+          "label": "Widok",
+          "timeshift": "Timeshift",
+          "storage": "Pamięć"
+        },
+        "toStorage": "Do pamięci",
+        "health": {
+          "ready": "Gotowe",
+          "low": "Prawie pełne",
+          "full": "Pełne",
+          "missing": "Nie znaleziono",
+          "unwritable": "Niezapisywalne"
+        },
+        "problem": {
+          "low": {
+            "title": "Miejsce przechowywania „Timeshift” jest prawie pełne",
+            "body": "Wolne miejsce zbliża się do rezerwy. Zwolnij miejsce lub wybierz większy nośnik. Timeshift działa jeszcze normalnie."
+          },
+          "full": {
+            "title": "Miejsce przechowywania „Timeshift” jest pełne",
+            "body": "Wolne miejsce osiągnęło rezerwę. Slouchcat przestaje zapisywać do buforów; nowi widzowie oglądają bez przesunięcia czasowego. Oglądanie na żywo trwa dalej. Zwolnij miejsce: nowe bufory ruszą same po 60 sekundach."
+          },
+          "missing": {
+            "title": "Nie znaleziono miejsca przechowywania „Timeshift”",
+            "body": "Slouchcat nie może znaleźć folderu, jego pliku znacznika ani nośnika, na którym go skonfigurowano. Być może dysk nie jest zamontowany. Slouchcat nie zapisuje ani na dysku pod punktem montowania, ani w żadnym innym folderze. Wszyscy oglądają dalej na żywo, bez przesunięcia czasowego. Gdy dysk wróci, nowe bufory ruszą same po 60 sekundach. Jeśli brakuje tylko pliku znacznika, na przykład po opróżnieniu pamięci podręcznej, skonfiguruj miejsce od nowa przez „Zmień miejsce…”."
+          },
+          "unwritable": {
+            "title": "Miejsce przechowywania „Timeshift” nie jest zapisywalne",
+            "body": "Slouchcat nie może tworzyć plików w folderze i nie przechodzi do innego. Wszyscy oglądają dalej na żywo, bez przesunięcia czasowego. Sprawdź uprawnienia folderu. Gdy miejsce będzie w porządku przez 60 sekund, nowe bufory ruszą same."
+          }
+        },
+        "minutes_one": "{{count}} minuta",
+        "minutes_few": "{{count}} minuty",
+        "minutes_many": "{{count}} minut",
+        "minutes_other": "{{count}} minuty",
+        "hours_one": "{{count}} godzina",
+        "hours_few": "{{count}} godziny",
+        "hours_many": "{{count}} godzin",
+        "hours_other": "{{count}} godziny",
+        "timeshift": {
+          "principleTitle": "Każdy widz ma własny bufor",
+          "principle": "Bufor zaczyna się w chwili włączenia kanału. Przy zmianie kanału i po zakończeniu odtwarzania Slouchcat go usuwa. Nie ma wspólnego bufora ani archiwum. Krótki bufor startowy do szybkiego przełączania (15 sekund, przy długich segmentach do 30 sekund) jest od tego oddzielny; jego długości nie można ustawić.",
+          "figures": "Timeshift w liczbach",
+          "buffers": "Działające bufory",
+          "buffersNote": "po jednym na widza",
+          "used": "Zajęte",
+          "usedNote": "z maksymalnie {{cap}}",
+          "full": "Pełny bufor",
+          "fullValue": "około {{size}}",
+          "fullNote": "{{duration}} przy 8 Mbit/s",
+          "fits": "Miejsce na",
+          "fitsValue_one": "{{number}} pełny bufor",
+          "fitsValue_few": "{{number}} pełne bufory",
+          "fitsValue_many": "{{number}} pełnych buforów",
+          "fitsValue_other": "{{number}} pełnego bufora",
+          "fitsNote": "w granicach limitu",
+          "card": "Ustawienia",
+          "maxMinutes": "Maksymalny czas przesunięcia na widza",
+          "maxMinutesHelp": "Widz może przewinąć wstecz najwyżej o tyle, nigdy przed chwilę włączenia kanału. Zmiana działa od razu, także dla działających buforów.",
+          "factory": "{{value}} (domyślnie)",
+          "cap": "Limit wszystkich buforów",
+          "capHelp": "Wszystkie bufory razem zajmują najwyżej tyle. Domyślnie obowiązuje mniejsza wartość: 50 GB lub 20% miejsca, które było wolne przy konfiguracji miejsca przechowywania.",
+          "capFactory": "Domyślnie",
+          "capFactoryValue": "Domyślnie ({{size}})",
+          "capOwn": "Własna wartość",
+          "capGb": "Własny limit w GB",
+          "capRoom": "Na nośniku jest miejsce na bufory do {{room}}, rezerwa jest już odjęta.",
+          "capRange": "Podaj limit w GB, co najmniej {{min}}.",
+          "capAboveTitle": "Limit jest większy niż dostępne miejsce",
+          "capAbove": "Miejsce na bufory jest tylko do {{room}}. Limit można mimo to zapisać. Wcześniej zadziała rezerwa: Slouchcat nigdy nie zapisuje w miejscu, które musi pozostać wolne.",
+          "reached": "Gdy limit zostanie osiągnięty",
+          "reachedHelp": "Slouchcat najpierw skraca najstarszą część największego bufora, nigdy poniżej 5 minut. Widzowie, których to dotyczy, zobaczą krótszą granicę przewijania wstecz. Jeśli to nie wystarczy, nowi widzowie oglądają bez przesunięcia czasowego. Oglądanie na żywo trwa dalej.",
+          "rights": "Kto może używać Timeshift",
+          "rightsHelp": "Ustawia się to dla każdego konta; profil główny decyduje za swoje profile.",
+          "rightsValue_one": "{{number}} z {{count}} konta z telewizją na żywo",
+          "rightsValue_few": "{{number}} z {{count}} kont z telewizją na żywo",
+          "rightsValue_many": "{{number}} z {{count}} kont z telewizją na żywo",
+          "rightsValue_other": "{{number}} z {{count}} konta z telewizją na żywo",
+          "toAccounts": "Do kont",
+          "saved": "Zapisano ustawienia Timeshift.",
+          "missing": "Ten serwer nie udostępnia ustawień Timeshift.",
+          "reachedSummary": "najpierw skracany jest największy bufor"
+        },
+        "location": {
+          "startBuffer": "Bufor startowy",
+          "startBufferHelp": "Bufor startowy zawsze znajduje się w pamięci operacyjnej. Można ustawić tylko jego rozmiar, miejsca przechowywania nie ma.",
+          "changeSize": "Zmień rozmiar",
+          "place": "Miejsce",
+          "memory": "Pamięć operacyjna serwera",
+          "startBufferUsage": "Zajętość bufora startowego",
+          "timeshiftUsage": "Zajętość buforów Timeshift",
+          "usageOf": "{{used}} z maksymalnie {{max}}",
+          "timeshift": "Timeshift",
+          "since": "{{state}} od {{time}}",
+          "kind": "Typ",
+          "kinds": {
+            "memory": "Dysk RAM (tmpfs)",
+            "network": "Dysk sieciowy ({{type}})",
+            "unknown": "nieznany"
+          },
+          "free": "Wolne na nośniku",
+          "freeOf": "{{free}} z {{total}}",
+          "reserve": "Zawsze pozostaje wolne",
+          "buffers": "Działające bufory",
+          "lastCheck": "Ostatnio sprawdzono",
+          "check": "Sprawdź",
+          "checking": "Sprawdzanie…",
+          "checked": "Sprawdzono miejsce przechowywania „Timeshift”: {{state}}.",
+          "change": "Zmień miejsce…",
+          "changeCap": "Zmień limit",
+          "none": "Dla Timeshift nie skonfigurowano miejsca przechowywania. Nowi widzowie oglądają bez przesunięcia czasowego. Wybierz folder."
+        },
+        "limits": {
+          "title": "Rezerwa i pełne nośniki",
+          "summary": "{{reserve}} pozostaje wolne",
+          "reserve": "Zawsze pozostaje wolna większa z dwóch wartości: 5 GB lub 5% nośnika. Poniżej niej Slouchcat nie zapisuje nowych części buforów.",
+          "warn": "Slouchcat ostrzega, gdy wolnego miejsca jest mniej niż rezerwa plus kolejne 10% nośnika. Obie wartości są stałe.",
+          "fallback": "Slouchcat zapisuje tylko w wybranym folderze. Gdy folder jest pełny lub go brak, Slouchcat nie przechodzi do innego: oglądanie na żywo trwa bez przesunięcia czasowego, a administratorzy dostają powiadomienie."
+        },
+        "cleanup": {
+          "title": "Porządkowanie",
+          "none": "Brak osieroconych plików",
+          "orphans": "Osierocone pliki: {{size}}",
+          "last": "ostatnio {{time}}",
+          "body": "Po awarii mogą zostać pliki buforów. Slouchcat usuwa je sam przy starcie, a poza tym po 60 sekundach bez odtwarzania. Nigdy nie rusza działających buforów ani cudzych plików.",
+          "run": "Uporządkuj teraz",
+          "running": "Porządkowanie…",
+          "done_one": "Usunięto {{number}} osierocony bufor ({{size}}).",
+          "done_few": "Usunięto {{number}} osierocone bufory ({{size}}).",
+          "done_many": "Usunięto {{number}} osieroconych buforów ({{size}}).",
+          "done_other": "Usunięto {{number}} osieroconego bufora ({{size}}).",
+          "doneNone": "Nie było nic do uporządkowania."
+        },
+        "move": {
+          "title": "Zmień miejsce przechowywania „Timeshift”",
+          "stepsLabel": "Kroki",
+          "steps": {
+            "folder": "Nowy folder",
+            "checks": "Kontrole",
+            "contents": "Działające bufory",
+            "confirm": "Potwierdź"
+          },
+          "heading": "Krok {{n}} z {{total}} · {{step}}",
+          "folderHelp": "Do wyboru są foldery zamontowane w kontenerze z prawem zapisu. Slouchcat sprawdza wybrany folder, zanim cokolwiek się zmieni.",
+          "folders": "Foldery dla Timeshift",
+          "current": "obecne miejsce",
+          "freeOn": "{{free}} wolne",
+          "empty": "Nie znaleziono folderów.",
+          "onlyCurrent": "W kontenerze nie ma innego folderu zamontowanego z prawem zapisu. Zamontuj folder w pliku Compose i uruchom kontener ponownie.",
+          "sandboxTitle": "W trybie testowym możliwy jest tylko folder pamięci podręcznej",
+          "sandbox": "Ten serwer jest kopią. Aby nie dotykał folderów oryginału, Timeshift może tu korzystać tylko z folderu pamięci podręcznej serwera.",
+          "checking": "Slouchcat sprawdza folder…",
+          "allPassed": "Wszystkie kontrole zaliczone.",
+          "passedWithHint": "Wszystkie kontrole zaliczone, z uwagą.",
+          "failed_one": "{{number}} kontrola niezaliczona.",
+          "failed_few": "{{number}} kontrole niezaliczone.",
+          "failed_many": "{{number}} kontroli niezaliczonych.",
+          "failed_other": "{{number}} kontroli niezaliczonej.",
+          "result": {
+            "ok": "Zaliczone:",
+            "failed": "Niezaliczone:",
+            "warning": "Zaliczone z uwagą:",
+            "skipped": "Niesprawdzone:"
+          },
+          "check": {
+            "writable": "Folder istnieje i jest zapisywalny",
+            "space": "Dość wolnego miejsca",
+            "kind": "Rozpoznano typ nośnika",
+            "mounted": "Nośnik jest zamontowany",
+            "not_media": "To nie folder multimediów ani /config",
+            "not_same": "To nie obecne miejsce",
+            "other": "Dalsza kontrola ({{name}})"
+          },
+          "spaceDetail": "{{free}} wolne, z tego {{reserve}} zawsze pozostaje wolne",
+          "whyTitle": "Dlaczego zmiana nie jest możliwa?",
+          "whyNext": "Napraw to na serwerze i sprawdź ponownie albo wybierz inny folder.",
+          "again": "Sprawdź ponownie",
+          "code": {
+            "missing": "Slouchcat nie może znaleźć folderu lub go otworzyć.",
+            "unwritable": "Slouchcat nie może utworzyć pliku w folderze. Sprawdź jego uprawnienia i czy nie jest zamontowany tylko do odczytu.",
+            "below_reserve": "Wolne miejsce nie przekracza rezerwy.",
+            "not_mounted": "Nie zamontowano tu żadnego nośnika. Slouchcat nigdy nie zapisuje na dysku pod punktem montowania.",
+            "media": "Folder nakłada się na folder biblioteki.",
+            "config": "Folder nakłada się na /config.",
+            "same": "Timeshift już znajduje się w tym folderze.",
+            "other": "Kontrola nie została zaliczona ({{code}})."
+          },
+          "tmpfsTitle": "Dysk RAM: tylko dla krótkich buforów i niewielu widzów",
+          "tmpfs": "Jego zawartość wlicza się do pamięci kontenera. Przy 8 Mbit/s {{size}} mieści około {{minutes}} minut, łącznie dla wszystkich widzów.",
+          "networkTitle": "Dysk sieciowy: możliwy, ale niezalecany",
+          "network": "Jeśli połączenie na chwilę się zerwie, w buforze powstanie luka. Zalecany jest dysk SSD w serwerze.",
+          "contents": "Działające bufory zostają w starym miejscu, aż się skończą. Nowe powstają w nowym miejscu.",
+          "capAgain": "Jeśli obowiązuje limit domyślny, Slouchcat przelicza go na nowo dla nowego miejsca.",
+          "old": "Poprzednie miejsce",
+          "new": "Nowe miejsce",
+          "confirm": "Od teraz Timeshift zapisuje nowe bufory w tym folderze:",
+          "next": "Dalej",
+          "submit": "Zmień miejsce",
+          "submitting": "Zmiana…",
+          "done": "Timeshift znajduje się teraz w {{path}}.",
+          "notCandidate": "Ten folder nie jest już do wyboru. Wróć i wybierz ponownie.",
+          "changed": "Folder nie przechodzi już kontroli. Wróć i sprawdź go ponownie.",
+          "skippedDetail": "Niesprawdzone, bo inna kontrola nie została zaliczona",
+          "renew": {
+            "label": "Skonfiguruj tu ponownie",
+            "check": "Nie znaleziono miejsca przechowywania, można je skonfigurować od nowa",
+            "contents": "Slouchcat tworzy w tym folderze nowy plik znacznika. W nieodnalezionym miejscu przechowywania nie działa już żaden bufor. Gdy miejsce będzie w porządku przez 60 sekund, nowe bufory ruszą same.",
+            "confirm": "Slouchcat konfiguruje Timeshift w tym folderze od nowa:",
+            "submit": "Skonfiguruj od nowa",
+            "submitting": "Konfigurowanie…",
+            "done": "Timeshift został skonfigurowany od nowa w {{path}}."
+          }
+        }
       }
     },
     "editor": {
@@ -6741,6 +6974,9 @@
       },
       "liveReception": {
         "title": "Odbiór"
+      },
+      "liveStorage": {
+        "title": "Timeshift i pamięć masowa"
       }
     },
     "server": {
@@ -7807,7 +8043,14 @@
         "chip": "TV na żywo",
         "help": "Konto może korzystać z telewizji na żywo. Profil główny decyduje za swoje profile.",
         "revoke": "Trwające odtwarzanie telewizji na żywo w profilach zakończy się przy zapisie.",
-        "noAgeCheck": "Telewizja na żywo nie ma kontroli wieku. Profile z ograniczeniem wiekowym widzą wszystkie kanały, jeśli profil główny im na to pozwoli."
+        "noAgeCheck": "Telewizja na żywo nie ma kontroli wieku. Profile z ograniczeniem wiekowym widzą wszystkie kanały, jeśli profil główny im na to pozwoli.",
+        "on": "włączona",
+        "off": "wyłączona",
+        "summaryOn": "włączona · funkcja Timeshift {{state}}",
+        "timeshift": "Timeshift",
+        "timeshiftHelp": "Wstrzymywanie i przewijanie wstecz, do chwili włączenia kanału.",
+        "timeshiftLocked": "Timeshift wymaga opcji „Telewizja na żywo”. Najpierw włącz telewizję na żywo.",
+        "timeshiftRevoke": "Przy zapisie Slouchcat usuwa działające bufory profili. Kto akurat ogląda, ogląda dalej na żywo."
       }
     },
     "backup": {
@@ -11581,13 +11824,31 @@
         "quality": "Jakość",
         "help": "Ta pomoc",
         "back": "Zamknij menu, w przeciwnym razie opuść odtwarzacz",
-        "guide": "Program na obrazie"
+        "guide": "Program na obrazie",
+        "pause": "Wstrzymaj lub wznów, także spacją",
+        "seek": "10 sekund wstecz lub naprzód, z Shift 60 sekund",
+        "toLive": "Wróć do transmisji, także klawiszem End"
       },
       "listFiltered": "Przefiltrowana lista",
       "audioButton": "Dźwięk: {{track}}",
       "qualityButton": "Jakość: {{quality}}",
       "audioOmitted": "Dźwięk tego kanału wymaga konwersji, a izolacja potrzebna do niej jest na tym serwerze niedostępna. Obraz jest odtwarzany bez dźwięku.",
-      "guide": "Program"
+      "guide": "Program",
+      "seekBar": "Przesunięcie czasowe",
+      "position": "{{time}}, {{offset}} za transmisją",
+      "positionLive": "{{time}}, na żywo",
+      "positionPaused": "{{time}}, wstrzymano",
+      "shiftedPill": "−{{offset}} · Wróć do transmisji",
+      "shiftedLabel": "{{offset}} za transmisją, wróć do transmisji",
+      "pausedPill": "Wstrzymano · −{{offset}}",
+      "pausedLabel": "Wstrzymano, {{offset}} za transmisją, wróć do transmisji",
+      "sinceMax": "od {{time}} (najwyżej {{duration}})",
+      "liveEdge": "Na żywo {{time}}",
+      "programmeFrom": "od {{time}} {{title}}",
+      "programmeLater": "{{title}} {{time}} (później)",
+      "programmeProgress": "Postęp programu",
+      "seeking": "Przechodzenie do {{time}}…",
+      "shortened": "Przesunięcie czasowe zostało skrócone: wstecz tylko do {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} jest teraz nieosiągalny. Slouchcat wciąż próbuje.",
@@ -11617,7 +11878,10 @@
       "pressAgain": "Naciśnij ponownie, aby zmienić",
       "switch": "Zmień",
       "stay": "Zostań",
-      "dontAsk": "Nie pytaj ponownie"
+      "dontAsk": "Nie pytaj ponownie",
+      "title": "Przełączyć na kanał: {{channel}}?",
+      "confirmPaused": "Odtwarzanie jest wstrzymane, {{offset}} za transmisją. Zmiana kanału to odrzuci.",
+      "thisDevice": "Dotyczy tylko tego urządzenia."
     },
     "rec": {
       "record": "Nagraj",
@@ -11716,7 +11980,8 @@
         "body": "{{name}} zobaczy wtedy wszystkie kanały i programy bez sprawdzania wieku.",
         "action": "Włącz",
         "cancel": "Anuluj"
-      }
+      },
+      "summaryTimeshift": "Funkcja Timeshift: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK podnosi wiersz. Przesuń go przyciskami ↑ i ↓, OK odkłada, Wstecz anuluje.",

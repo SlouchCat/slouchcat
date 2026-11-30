@@ -2721,7 +2721,8 @@
           "channels_without_epg_many": "{{count}} aktivního kanálu bez dat o programu.",
           "channels_without_epg_other": "{{count}} aktivních kanálů bez dat o programu.",
           "reminders_paused": "Připomínky čekají: typ úlohy „Doručit připomínku“ je pozastaven.",
-          "channel_deferred": "Kanál {{channel}} je od {{time}} odsunut: {{reason}} Slouchcat ho spustí sám, jakmile bude místo."
+          "channel_deferred": "Kanál {{channel}} je od {{time}} odsunut: {{reason}} Slouchcat ho spustí sám, jakmile bude místo.",
+          "storage_problem": "Umístění úložiště „Časový posun“ hlásí od {{time}} problém."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
@@ -2731,9 +2732,16 @@
           "mapping": "Otevřít přiřazení",
           "jobs": "Otevřít úlohy na pozadí",
           "streams": "Otevřít streamy",
-          "reception": "Otevřít příjem"
+          "reception": "Otevřít příjem",
+          "storage": "Otevřít úložiště"
         },
-        "all": "Vše v živé TV"
+        "all": "Vše v živé TV",
+        "storage": {
+          "low": "Umístění úložiště „Časový posun“ je od {{time}} téměř plné.",
+          "full": "Umístění úložiště „Časový posun“ je od {{time}} plné. Nové vyrovnávací paměti nevznikají, živé vysílání běží dál.",
+          "missing": "Umístění úložiště „Časový posun“ chybí od {{time}}. Nové vyrovnávací paměti nevznikají, živé vysílání běží dál.",
+          "unwritable": "Do umístění úložiště „Časový posun“ nelze od {{time}} zapisovat. Nové vyrovnávací paměti nevznikají, živé vysílání běží dál."
+        }
       },
       "overview": {
         "title": "Živé TV",
@@ -2761,7 +2769,12 @@
           "ingestsDeferred_one": "z toho odsunuto: {{number}}",
           "ingestsDeferred_few": "z toho odsunuto: {{number}}",
           "ingestsDeferred_many": "z toho odsunuto: {{number}}",
-          "ingestsDeferred_other": "z toho odsunuto: {{number}}"
+          "ingestsDeferred_other": "z toho odsunuto: {{number}}",
+          "timeshift": "Časový posun",
+          "timeshiftNote_one": "Běží {{number}} vyrovnávací paměť",
+          "timeshiftNote_few": "Běží {{number}} vyrovnávací paměti",
+          "timeshiftNote_many": "Běží {{number}} vyrovnávací paměti",
+          "timeshiftNote_other": "Běží {{number}} vyrovnávacích pamětí"
         },
         "state": {
           "ready": "Připraveno",
@@ -2789,7 +2802,9 @@
           "precautionValue_one": "{{number}} vstup bez diváků",
           "precautionValue_few": "{{number}} vstupy bez diváků",
           "precautionValue_many": "{{number}} vstupu bez diváků",
-          "precautionValue_other": "{{number}} vstupů bez diváků"
+          "precautionValue_other": "{{number}} vstupů bez diváků",
+          "timeshift": "Vyrovnávací paměti časového posunu",
+          "timeshiftOf": "Vyrovnávací paměti časového posunu: {{usage}}"
         },
         "epg": {
           "title": "Data o programu",
@@ -3486,7 +3501,8 @@
         },
         "nextSource": "Přepnout zdroj",
         "nextSourceLabel": "{{name}}: přepnout na další zdroj",
-        "switching": "{{name}} přepíná na další zdroj."
+        "switching": "{{name}} přepíná na další zdroj.",
+        "shifted": "s časovým posunem"
       },
       "diagnostics": {
         "title": "Monitorování a diagnostika",
@@ -4625,6 +4641,223 @@
         "attempts_other": "{{count}} pokusů",
         "next": "další pokus {{time}}",
         "comesBack": "Slouchcat ho spustí sám, jakmile by spuštění bylo možné 60 sekund v kuse."
+      },
+      "storage": {
+        "title": "Časový posun a úložiště",
+        "intro": "Jak daleko mohou diváci přetáčet zpět, kolik místa jejich vyrovnávací paměti zabírají a kde jsou uložené. Vidíte jen součty, nikdy vyrovnávací paměť jednotlivého profilu.",
+        "tabs": {
+          "label": "Zobrazení",
+          "timeshift": "Časový posun",
+          "storage": "Úložiště"
+        },
+        "toStorage": "K úložišti",
+        "health": {
+          "ready": "Připraveno",
+          "low": "Téměř plné",
+          "full": "Plné",
+          "missing": "Chybí",
+          "unwritable": "Nelze zapisovat"
+        },
+        "problem": {
+          "low": {
+            "title": "Umístění úložiště „Časový posun“ je téměř plné",
+            "body": "Volné místo se blíží rezervě. Uvolněte místo nebo zvolte větší disk. Časový posun zatím funguje normálně."
+          },
+          "full": {
+            "title": "Umístění úložiště „Časový posun“ je plné",
+            "body": "Volné místo dosáhlo rezervy. Slouchcat přestává zapisovat do vyrovnávacích pamětí; noví diváci sledují bez časového posunu. Živé vysílání běží dál. Uvolněte místo: nové vyrovnávací paměti se po 60 sekundách spustí samy."
+          },
+          "missing": {
+            "title": "Umístění úložiště „Časový posun“ chybí",
+            "body": "Slouchcat nemůže najít složku, její soubor značky ani disk, na kterém byla nastavena. Možná není disk připojen. Slouchcat nezapisuje ani na disk pod přípojným bodem, ani do žádné jiné složky. Všichni sledují dál živě, bez časového posunu. Až bude disk zpět, nové vyrovnávací paměti se po 60 sekundách spustí samy. Chybí-li jen soubor značky, například po vyprázdnění mezipaměti, nastavte umístění znovu přes „Změnit umístění…“."
+          },
+          "unwritable": {
+            "title": "Do umístění úložiště „Časový posun“ nelze zapisovat",
+            "body": "Slouchcat nemůže ve složce vytvářet soubory a nepřepíná se do jiné složky. Všichni sledují dál živě, bez časového posunu. Zkontrolujte oprávnění složky. Až bude umístění 60 sekund v pořádku, nové vyrovnávací paměti se spustí samy."
+          }
+        },
+        "minutes_one": "{{count}} minuta",
+        "minutes_few": "{{count}} minuty",
+        "minutes_many": "{{count}} minuty",
+        "minutes_other": "{{count}} minut",
+        "hours_one": "{{count}} hodina",
+        "hours_few": "{{count}} hodiny",
+        "hours_many": "{{count}} hodiny",
+        "hours_other": "{{count}} hodin",
+        "timeshift": {
+          "principleTitle": "Každý divák má vlastní vyrovnávací paměť",
+          "principle": "Vyrovnávací paměť začíná naladěním kanálu. Při přepnutí kanálu a na konci přehrávání ji Slouchcat smaže. Neexistuje společná vyrovnávací paměť ani archiv. Krátká startovací vyrovnávací paměť pro rychlé přepínání (15 sekund, u dlouhých segmentů až 30 sekund) je od toho oddělená; její délku nelze nastavit.",
+          "figures": "Časový posun v číslech",
+          "buffers": "Běžící vyrovnávací paměti",
+          "buffersNote": "jedna na diváka",
+          "used": "Využito",
+          "usedNote": "z nejvýše {{cap}}",
+          "full": "Plná vyrovnávací paměť",
+          "fullValue": "asi {{size}}",
+          "fullNote": "{{duration}} při 8 Mbit/s",
+          "fits": "Místo pro",
+          "fitsValue_one": "{{number}} plnou vyrovnávací paměť",
+          "fitsValue_few": "{{number}} plné vyrovnávací paměti",
+          "fitsValue_many": "{{number}} plné vyrovnávací paměti",
+          "fitsValue_other": "{{number}} plných vyrovnávacích pamětí",
+          "fitsNote": "v rámci limitu",
+          "card": "Nastavení",
+          "maxMinutes": "Nejdelší časový posun na diváka",
+          "maxMinutesHelp": "Divák může přetočit zpět nejvýše o tolik, nikdy před okamžik, kdy se naladil. Změna se projeví hned, i u běžících vyrovnávacích pamětí.",
+          "factory": "{{value}} (výchozí)",
+          "cap": "Limit všech vyrovnávacích pamětí",
+          "capHelp": "Všechny vyrovnávací paměti dohromady zabírají nejvýše tolik. Ve výchozím nastavení platí menší hodnota: 50 GB nebo 20 % místa, které bylo volné při nastavení umístění úložiště.",
+          "capFactory": "Výchozí",
+          "capFactoryValue": "Výchozí ({{size}})",
+          "capOwn": "Vlastní hodnota",
+          "capGb": "Vlastní limit v GB",
+          "capRoom": "Na disku je místo pro vyrovnávací paměti do {{room}}, rezerva je už odečtena.",
+          "capRange": "Zadejte limit v GB, nejméně {{min}}.",
+          "capAboveTitle": "Limit je větší než dostupné místo",
+          "capAbove": "Místo pro vyrovnávací paměti je jen do {{room}}. Limit můžete přesto uložit. Dříve zasáhne rezerva: Slouchcat nikdy nezapisuje do místa, které musí zůstat volné.",
+          "reached": "Když je limit dosažen",
+          "reachedHelp": "Slouchcat nejdřív zkrátí nejstarší část největší vyrovnávací paměti, nikdy pod 5 minut. Diváci, kterých se to týká, uvidí kratší hranici přetáčení zpět. Pokud to nestačí, noví diváci sledují bez časového posunu. Živé vysílání běží dál.",
+          "rights": "Kdo smí používat časový posun",
+          "rightsHelp": "Nastavuje se to pro každý účet; hlavní profil rozhoduje za své profily.",
+          "rightsValue_one": "{{number}} z {{count}} účtu s živou TV",
+          "rightsValue_few": "{{number}} z {{count}} účtů s živou TV",
+          "rightsValue_many": "{{number}} z {{count}} účtu s živou TV",
+          "rightsValue_other": "{{number}} z {{count}} účtů s živou TV",
+          "toAccounts": "K účtům",
+          "saved": "Nastavení časového posunu uloženo.",
+          "missing": "Tento server neposkytuje nastavení časového posunu.",
+          "reachedSummary": "nejdřív se zkracuje největší vyrovnávací paměť"
+        },
+        "location": {
+          "startBuffer": "Startovací vyrovnávací paměť",
+          "startBufferHelp": "Startovací vyrovnávací paměť je vždy v operační paměti. Nastavit lze jen její velikost, umístění úložiště nemá.",
+          "changeSize": "Změnit velikost",
+          "place": "Umístění",
+          "memory": "Operační paměť serveru",
+          "startBufferUsage": "Využití startovací vyrovnávací paměti",
+          "timeshiftUsage": "Využití vyrovnávacích pamětí časového posunu",
+          "usageOf": "{{used}} z nejvýše {{max}}",
+          "timeshift": "Časový posun",
+          "since": "{{state}} od {{time}}",
+          "kind": "Typ",
+          "kinds": {
+            "memory": "RAM disk (tmpfs)",
+            "network": "Síťový disk ({{type}})",
+            "unknown": "neznámý"
+          },
+          "free": "Volno na disku",
+          "freeOf": "{{free}} z {{total}}",
+          "reserve": "Vždy zůstane volné",
+          "buffers": "Běžící vyrovnávací paměti",
+          "lastCheck": "Naposledy zkontrolováno",
+          "check": "Zkontrolovat",
+          "checking": "Kontrola…",
+          "checked": "Umístění úložiště „Časový posun“ zkontrolováno: {{state}}.",
+          "change": "Změnit umístění…",
+          "changeCap": "Změnit limit",
+          "none": "Pro časový posun není nastaveno žádné umístění úložiště. Noví diváci sledují bez časového posunu. Zvolte složku."
+        },
+        "limits": {
+          "title": "Rezerva a plné disky",
+          "summary": "{{reserve}} zůstává volných",
+          "reserve": "Vždy zůstane volná větší z hodnot: 5 GB nebo 5 % disku. Pod ní Slouchcat nezapisuje nové části vyrovnávacích pamětí.",
+          "warn": "Slouchcat upozorní, jakmile je volné méně než rezerva plus dalších 10 % disku. Obě hodnoty jsou pevné.",
+          "fallback": "Slouchcat zapisuje jen do složky, kterou jste zvolili. Je-li plná nebo chybí, nepřepíná se do jiné: živé vysílání běží dál bez časového posunu a správci dostanou zprávu."
+        },
+        "cleanup": {
+          "title": "Úklid",
+          "none": "Žádné osiřelé soubory",
+          "orphans": "Osiřelé soubory: {{size}}",
+          "last": "naposledy {{time}}",
+          "body": "Po pádu mohou zůstat soubory vyrovnávacích pamětí. Slouchcat je při spuštění smaže sám, jinak po 60 sekundách bez přehrávání. Běžících vyrovnávacích pamětí ani cizích souborů se nikdy nedotkne.",
+          "run": "Uklidit hned",
+          "running": "Úklid…",
+          "done_one": "Smazána {{number}} osiřelá vyrovnávací paměť ({{size}}).",
+          "done_few": "Smazány {{number}} osiřelé vyrovnávací paměti ({{size}}).",
+          "done_many": "Smazáno {{number}} osiřelé vyrovnávací paměti ({{size}}).",
+          "done_other": "Smazáno {{number}} osiřelých vyrovnávacích pamětí ({{size}}).",
+          "doneNone": "Nebylo co uklízet."
+        },
+        "move": {
+          "title": "Změnit umístění úložiště „Časový posun“",
+          "stepsLabel": "Kroky",
+          "steps": {
+            "folder": "Nová složka",
+            "checks": "Kontroly",
+            "contents": "Běžící vyrovnávací paměti",
+            "confirm": "Potvrdit"
+          },
+          "heading": "Krok {{n}} z {{total}} · {{step}}",
+          "folderHelp": "K výběru jsou složky, které jsou v kontejneru připojené s právem zápisu. Slouchcat zvolenou složku zkontroluje, než se cokoli změní.",
+          "folders": "Složky pro časový posun",
+          "current": "současné umístění",
+          "freeOn": "{{free}} volných",
+          "empty": "Nebyly nalezeny žádné složky.",
+          "onlyCurrent": "V kontejneru není s právem zápisu připojena žádná jiná složka. Připojte složku v souboru Compose a kontejner restartujte.",
+          "sandboxTitle": "V testovacím režimu je možná jen složka mezipaměti",
+          "sandbox": "Tento server je kopie. Aby se nedotýkal složek originálu, smí být časový posun jen ve složce mezipaměti tohoto serveru.",
+          "checking": "Slouchcat kontroluje složku…",
+          "allPassed": "Všechny kontroly prošly.",
+          "passedWithHint": "Všechny kontroly prošly, s upozorněním.",
+          "failed_one": "{{number}} kontrola neprošla.",
+          "failed_few": "{{number}} kontroly neprošly.",
+          "failed_many": "{{number}} kontroly neprošlo.",
+          "failed_other": "{{number}} kontrol neprošlo.",
+          "result": {
+            "ok": "Prošlo:",
+            "failed": "Neprošlo:",
+            "warning": "Prošlo s upozorněním:",
+            "skipped": "Nezkontrolováno:"
+          },
+          "check": {
+            "writable": "Složka existuje a lze do ní zapisovat",
+            "space": "Dost volného místa",
+            "kind": "Typ disku rozpoznán",
+            "mounted": "Disk je připojen",
+            "not_media": "Není to složka médií ani /config",
+            "not_same": "Není to současné umístění",
+            "other": "Další kontrola ({{name}})"
+          },
+          "spaceDetail": "{{free}} volných, z toho {{reserve}} vždy zůstane volných",
+          "whyTitle": "Proč změna nejde?",
+          "whyNext": "Opravte to na serveru a zkontrolujte znovu, nebo zvolte jinou složku.",
+          "again": "Zkontrolovat znovu",
+          "code": {
+            "missing": "Slouchcat složku nenajde nebo ji nemůže otevřít.",
+            "unwritable": "Slouchcat ve složce nemůže vytvořit soubor. Zkontrolujte její oprávnění a zda není připojena jen pro čtení.",
+            "below_reserve": "Volné místo nepřesahuje rezervu.",
+            "not_mounted": "Není tu připojen žádný disk. Slouchcat nikdy nezapisuje na disk pod přípojným bodem.",
+            "media": "Složka se překrývá se složkou knihovny.",
+            "config": "Složka se překrývá s /config.",
+            "same": "Časový posun je v této složce už uložen.",
+            "other": "Kontrola neprošla ({{code}})."
+          },
+          "tmpfsTitle": "RAM disk: jen pro krátké vyrovnávací paměti a málo diváků",
+          "tmpfs": "Jeho obsah se počítá do paměti kontejneru. Při 8 Mbit/s se do {{size}} vejde asi {{minutes}} minut, dohromady pro všechny diváky.",
+          "networkTitle": "Síťový disk: lze použít, ale nedoporučuje se",
+          "network": "Pokud se spojení na chvíli přeruší, bude ve vyrovnávací paměti mezera. Doporučen je SSD v serveru.",
+          "contents": "Běžící vyrovnávací paměti zůstanou ve starém umístění, dokud neskončí. Nové vzniknou v novém umístění.",
+          "capAgain": "Platí-li výchozí limit, Slouchcat ho pro nové umístění spočítá znovu.",
+          "old": "Dosavadní umístění",
+          "new": "Nové umístění",
+          "confirm": "Časový posun od teď zapisuje nové vyrovnávací paměti do této složky:",
+          "next": "Další",
+          "submit": "Změnit umístění",
+          "submitting": "Změna…",
+          "done": "Časový posun je teď uložen v {{path}}.",
+          "notCandidate": "Tuto složku už nelze zvolit. Vraťte se a zvolte znovu.",
+          "changed": "Složka už kontrolami neprochází. Vraťte se a zkontrolujte ji znovu.",
+          "skippedDetail": "Nezkontrolováno, protože jiná kontrola neprošla",
+          "renew": {
+            "label": "Nastavit tady znovu",
+            "check": "Umístění chybí a lze ho nastavit znovu",
+            "contents": "Slouchcat v této složce vytvoří nový soubor značky. V chybějícím umístění už neběží žádná vyrovnávací paměť. Až bude umístění 60 sekund v pořádku, nové vyrovnávací paměti se spustí samy.",
+            "confirm": "Slouchcat v této složce znovu nastaví časový posun:",
+            "submit": "Nastavit znovu",
+            "submitting": "Nastavení…",
+            "done": "Časový posun je znovu nastaven v {{path}}."
+          }
+        }
       }
     },
     "editor": {
@@ -6741,6 +6974,9 @@
       },
       "liveReception": {
         "title": "Příjem"
+      },
+      "liveStorage": {
+        "title": "Časový posun a úložiště"
       }
     },
     "server": {
@@ -7807,7 +8043,14 @@
         "chip": "Živé TV",
         "help": "Účet smí používat živé TV. Hlavní profil rozhoduje za své profily.",
         "revoke": "Probíhající přehrávání živé TV v profilech skončí při uložení.",
-        "noAgeCheck": "Živé TV nemá kontrolu věku. Profily s věkovým omezením vidí všechny kanály, pokud jim to hlavní profil povolí."
+        "noAgeCheck": "Živé TV nemá kontrolu věku. Profily s věkovým omezením vidí všechny kanály, pokud jim to hlavní profil povolí.",
+        "on": "zapnuto",
+        "off": "vypnuto",
+        "summaryOn": "zapnuto · časový posun {{state}}",
+        "timeshift": "Časový posun",
+        "timeshiftHelp": "Pozastavení a přetáčení zpět až do okamžiku, kdy se divák naladil.",
+        "timeshiftLocked": "Časový posun vyžaduje „Živé TV“. Nejdřív zapněte živé TV.",
+        "timeshiftRevoke": "Při uložení Slouchcat smaže běžící vyrovnávací paměti profilů. Kdo právě sleduje, sleduje dál živě."
       }
     },
     "backup": {
@@ -11581,13 +11824,31 @@
         "quality": "Kvalita",
         "help": "Tato nápověda",
         "back": "Zavře nabídku, jinak opustí přehrávač",
-        "guide": "Průvodce přes obraz"
+        "guide": "Průvodce přes obraz",
+        "pause": "Pozastavit nebo pokračovat, také mezerníkem",
+        "seek": "10 sekund zpět nebo vpřed, se Shiftem 60 sekund",
+        "toLive": "Zpět na živé vysílání, také klávesou End"
       },
       "listFiltered": "Filtrovaný seznam",
       "audioButton": "Zvuk: {{track}}",
       "qualityButton": "Kvalita: {{quality}}",
       "audioOmitted": "Zvuk této stanice vyžaduje převod a izolace pro něj není na tomto serveru k dispozici. Obraz běží bez zvuku.",
-      "guide": "Průvodce"
+      "guide": "Průvodce",
+      "seekBar": "Časový posun",
+      "position": "{{time}}, {{offset}} za živým vysíláním",
+      "positionLive": "{{time}}, živě",
+      "positionPaused": "{{time}}, pozastaveno",
+      "shiftedPill": "−{{offset}} · Zpět na živé vysílání",
+      "shiftedLabel": "{{offset}} za živým vysíláním, zpět na živé vysílání",
+      "pausedPill": "Pozastaveno · −{{offset}}",
+      "pausedLabel": "Pozastaveno, {{offset}} za živým vysíláním, zpět na živé vysílání",
+      "sinceMax": "od {{time}} (nejvýše {{duration}})",
+      "liveEdge": "Živě {{time}}",
+      "programmeFrom": "od {{time}} {{title}}",
+      "programmeLater": "{{title}} {{time}} (později)",
+      "programmeProgress": "Průběh pořadu",
+      "seeking": "Přeskakuje se na {{time}}…",
+      "shortened": "Časový posun byl zkrácen: zpět jen do {{time}}."
     },
     "errors": {
       "unreachable": "Kanál {{channel}} teď není dostupný. Slouchcat to zkouší dál.",
@@ -11617,7 +11878,10 @@
       "pressAgain": "Stiskněte znovu pro přepnutí",
       "switch": "Přepnout",
       "stay": "Zůstat",
-      "dontAsk": "Už se neptat"
+      "dontAsk": "Už se neptat",
+      "title": "Přepnout na kanál: {{channel}}?",
+      "confirmPaused": "Přehrávání je pozastaveno, {{offset}} za živým vysíláním. Přepnutím kanálu o to přijdete.",
+      "thisDevice": "Platí jen na tomto zařízení."
     },
     "rec": {
       "record": "Nahrát",
@@ -11716,7 +11980,8 @@
         "body": "Profil {{name}} pak uvidí všechny kanály a pořady bez kontroly věku.",
         "action": "Zapnout",
         "cancel": "Zrušit"
-      }
+      },
+      "summaryTimeshift": "Časový posun: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK zvedne řádek. Posuňte ho pomocí ↑ a ↓, OK ho položí, Zpět zruší.",

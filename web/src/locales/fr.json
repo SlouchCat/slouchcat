@@ -2640,7 +2640,8 @@
           "channels_without_epg_many": "{{count}} de chaînes actives sans données de programme.",
           "channels_without_epg_other": "{{count}} chaînes actives sans données de programme.",
           "reminders_paused": "Des rappels sont en attente : le type de tâche « Envoyer un rappel » est en pause.",
-          "channel_deferred": "La chaîne {{channel}} est reportée depuis {{time}} : {{reason}} Slouchcat la relance automatiquement dès qu’il y a de la place."
+          "channel_deferred": "La chaîne {{channel}} est reportée depuis {{time}} : {{reason}} Slouchcat la relance automatiquement dès qu’il y a de la place.",
+          "storage_problem": "L’emplacement de stockage « Timeshift » signale un problème depuis {{time}}."
         },
         "link": {
           "diagnostics": "Ouvrir le diagnostic",
@@ -2650,9 +2651,16 @@
           "mapping": "Ouvrir les correspondances",
           "jobs": "Ouvrir les tâches en arrière-plan",
           "streams": "Ouvrir les flux",
-          "reception": "Ouvrir la réception"
+          "reception": "Ouvrir la réception",
+          "storage": "Ouvrir le stockage"
         },
-        "all": "Tout voir"
+        "all": "Tout voir",
+        "storage": {
+          "low": "L’emplacement de stockage « Timeshift » est presque plein depuis {{time}}.",
+          "full": "L’emplacement de stockage « Timeshift » est plein depuis {{time}}. Aucun nouveau tampon ne démarre, la lecture en direct continue.",
+          "missing": "L’emplacement de stockage « Timeshift » est introuvable depuis {{time}}. Aucun nouveau tampon ne démarre, la lecture en direct continue.",
+          "unwritable": "L’emplacement de stockage « Timeshift » n’est plus accessible en écriture depuis {{time}}. Aucun nouveau tampon ne démarre, la lecture en direct continue."
+        }
       },
       "overview": {
         "title": "TV en direct",
@@ -2677,7 +2685,11 @@
           "targetsNote_other": "pour {{number}} sources",
           "ingestsDeferred_one": "dont {{number}} reportée",
           "ingestsDeferred_many": "dont {{number}} reportées",
-          "ingestsDeferred_other": "dont {{number}} reportées"
+          "ingestsDeferred_other": "dont {{number}} reportées",
+          "timeshift": "Timeshift",
+          "timeshiftNote_one": "{{number}} tampon actif",
+          "timeshiftNote_many": "{{number}} de tampons actifs",
+          "timeshiftNote_other": "{{number}} tampons actifs"
         },
         "state": {
           "ready": "Prêt",
@@ -2703,7 +2715,9 @@
           "precaution": "Réception préventive",
           "precautionValue_one": "{{number}} entrée sans spectateurs",
           "precautionValue_many": "{{number}} d’entrées sans spectateurs",
-          "precautionValue_other": "{{number}} entrées sans spectateurs"
+          "precautionValue_other": "{{number}} entrées sans spectateurs",
+          "timeshift": "Tampons Timeshift",
+          "timeshiftOf": "Tampons Timeshift : {{usage}}"
         },
         "epg": {
           "title": "Données de programme",
@@ -3369,7 +3383,8 @@
         },
         "nextSource": "Changer de source",
         "nextSourceLabel": "{{name}} : passer à la source suivante",
-        "switching": "{{name}} passe à la source suivante."
+        "switching": "{{name}} passe à la source suivante.",
+        "shifted": "en décalage temporel"
       },
       "diagnostics": {
         "title": "Surveillance et diagnostic",
@@ -4436,6 +4451,217 @@
         "attempts_other": "{{count}} tentatives",
         "next": "prochaine tentative : {{time}}",
         "comesBack": "Slouchcat relance automatiquement la chaîne dès que l’admission est possible pendant 60 secondes d’affilée."
+      },
+      "storage": {
+        "title": "Timeshift et stockage",
+        "intro": "Jusqu’où les spectateurs peuvent revenir en arrière, quelle place leurs tampons occupent et où ils sont stockés. Vous ne voyez que des totaux, jamais le tampon d’un profil.",
+        "tabs": {
+          "label": "Affichage",
+          "timeshift": "Timeshift",
+          "storage": "Stockage"
+        },
+        "toStorage": "Vers le stockage",
+        "health": {
+          "ready": "Prêt",
+          "low": "Presque plein",
+          "full": "Plein",
+          "missing": "Introuvable",
+          "unwritable": "Écriture impossible"
+        },
+        "problem": {
+          "low": {
+            "title": "L’emplacement de stockage « Timeshift » est presque plein",
+            "body": "L’espace libre approche de la réserve. Libérez de la place ou choisissez un volume plus grand. Timeshift fonctionne encore normalement."
+          },
+          "full": {
+            "title": "L’emplacement de stockage « Timeshift » est plein",
+            "body": "L’espace libre a atteint la réserve. Slouchcat n’écrit plus dans les tampons ; les nouveaux spectateurs regardent sans décalage temporel. La lecture en direct continue. Libérez de la place : de nouveaux tampons démarrent d’eux-mêmes après 60 secondes."
+          },
+          "missing": {
+            "title": "L’emplacement de stockage « Timeshift » est introuvable",
+            "body": "Slouchcat ne trouve ni le dossier, ni son fichier-marqueur, ni le volume sur lequel il avait été configuré. Un disque n’est peut-être pas monté. Slouchcat n’écrit ni sur le disque situé en dessous ni dans un autre dossier. Tout le monde continue en direct sans décalage temporel. Dès que le disque est de retour, de nouveaux tampons démarrent d’eux-mêmes après 60 secondes. Si seul le fichier-marqueur manque, par exemple après un vidage du cache, reconfigurez l’emplacement avec « Changer d’emplacement… »."
+          },
+          "unwritable": {
+            "title": "L’emplacement de stockage « Timeshift » n’est pas accessible en écriture",
+            "body": "Slouchcat ne peut pas créer de fichiers dans le dossier et ne bascule pas vers un autre. Tout le monde continue en direct sans décalage temporel. Vérifiez les droits du dossier. Une fois l’emplacement de nouveau en ordre pendant 60 secondes, de nouveaux tampons démarrent d’eux-mêmes."
+          }
+        },
+        "minutes_one": "{{count}} minute",
+        "minutes_many": "{{count}} de minutes",
+        "minutes_other": "{{count}} minutes",
+        "hours_one": "{{count}} heure",
+        "hours_many": "{{count}} d’heures",
+        "hours_other": "{{count}} heures",
+        "timeshift": {
+          "principleTitle": "Chaque spectateur a son propre tampon",
+          "principle": "Le tampon commence quand le spectateur allume la chaîne. Slouchcat le supprime au changement de chaîne et à la fin de la lecture. Il n’y a ni tampon partagé ni archive. Le court tampon de démarrage pour changer vite de chaîne (15 secondes, jusqu’à 30 secondes avec de longs segments) est distinct ; sa durée n’est pas réglable.",
+          "figures": "Timeshift en chiffres",
+          "buffers": "Tampons actifs",
+          "buffersNote": "un par spectateur",
+          "used": "Occupé",
+          "usedNote": "sur {{cap}} au maximum",
+          "full": "Un tampon plein",
+          "fullValue": "environ {{size}}",
+          "fullNote": "{{duration}} à 8 Mbit/s",
+          "fits": "Place pour",
+          "fitsValue_one": "{{number}} tampon plein",
+          "fitsValue_many": "{{number}} de tampons pleins",
+          "fitsValue_other": "{{number}} tampons pleins",
+          "fitsNote": "dans le plafond",
+          "card": "Réglages",
+          "maxMinutes": "Durée maximale par spectateur",
+          "maxMinutesHelp": "C’est la durée maximale du retour en arrière pour un spectateur, jamais avant le moment où il a allumé. Une modification agit tout de suite, y compris sur les tampons actifs.",
+          "factory": "{{value}} (par défaut)",
+          "cap": "Plafond de tous les tampons",
+          "capHelp": "Tous les tampons ensemble occupent au plus cette valeur. Par défaut, la plus petite valeur s’applique : 50 Go ou 20 % de l’espace qui était libre lors de la configuration de l’emplacement.",
+          "capFactory": "Par défaut",
+          "capFactoryValue": "Par défaut ({{size}})",
+          "capOwn": "Valeur personnalisée",
+          "capGb": "Plafond personnalisé en Go",
+          "capRoom": "Sur le volume, tous les tampons ensemble peuvent occuper jusqu’à {{room}}, la réserve est déjà déduite.",
+          "capRange": "Saisissez le plafond en Go, au moins {{min}}.",
+          "capAboveTitle": "Le plafond dépasse l’espace disponible",
+          "capAbove": "Il n’y a de place que pour {{room}} de tampons au total. Vous pouvez quand même enregistrer le plafond. La réserve s’applique en premier : Slouchcat n’écrit jamais dans l’espace qui doit rester libre.",
+          "reached": "Quand le plafond est atteint",
+          "reachedHelp": "Slouchcat raccourcit d’abord la partie la plus ancienne du plus grand tampon, jamais en dessous de 5 minutes. Les spectateurs concernés voient la limite de retour en arrière réduite. Si cela ne suffit pas, les nouveaux spectateurs regardent sans décalage temporel. La lecture en direct continue.",
+          "rights": "Qui peut utiliser Timeshift",
+          "rightsHelp": "Vous le définissez par compte ; le profil principal décide pour ses profils.",
+          "rightsValue_one": "{{number}} sur {{count}} compte avec la TV en direct",
+          "rightsValue_many": "{{number}} sur {{count}} de comptes avec la TV en direct",
+          "rightsValue_other": "{{number}} sur {{count}} comptes avec la TV en direct",
+          "toAccounts": "Vers les comptes",
+          "saved": "Timeshift enregistré.",
+          "missing": "Ce serveur ne fournit aucun réglage pour Timeshift.",
+          "reachedSummary": "le plus grand tampon est raccourci en premier"
+        },
+        "location": {
+          "startBuffer": "Tampon de démarrage",
+          "startBufferHelp": "Le tampon de démarrage est toujours en mémoire. Seule sa taille est réglable, il n’a pas d’emplacement de stockage.",
+          "changeSize": "Modifier la taille",
+          "place": "Emplacement",
+          "memory": "Mémoire du serveur",
+          "startBufferUsage": "Occupation du tampon de démarrage",
+          "timeshiftUsage": "Occupation des tampons Timeshift",
+          "usageOf": "{{used}} sur {{max}} au maximum",
+          "timeshift": "Timeshift",
+          "since": "{{state}} depuis {{time}}",
+          "kind": "Type",
+          "kinds": {
+            "memory": "Disque RAM (tmpfs)",
+            "network": "Partage réseau ({{type}})",
+            "unknown": "inconnu"
+          },
+          "free": "Libre sur le volume",
+          "freeOf": "{{free}} sur {{total}}",
+          "reserve": "Reste toujours libre",
+          "buffers": "Tampons actifs",
+          "lastCheck": "Dernière vérification",
+          "check": "Vérifier",
+          "checking": "Vérification…",
+          "checked": "Emplacement de stockage « Timeshift » vérifié : {{state}}.",
+          "change": "Changer d’emplacement…",
+          "changeCap": "Modifier le plafond",
+          "none": "Aucun emplacement de stockage n’est configuré pour Timeshift. Les nouveaux spectateurs regardent sans décalage temporel. Choisissez un dossier."
+        },
+        "limits": {
+          "title": "Réserve et volumes pleins",
+          "summary": "{{reserve}} restent libres",
+          "reserve": "La plus grande des deux valeurs reste toujours libre : 5 Go ou 5 % du volume. En dessous, Slouchcat n’écrit plus de nouvelles parties de tampon.",
+          "warn": "Slouchcat prévient dès que l’espace libre est inférieur à la réserve plus 10 % supplémentaires du volume. Les deux valeurs sont fixes.",
+          "fallback": "Slouchcat n’écrit que dans le dossier que vous avez choisi. S’il est plein ou introuvable, il ne bascule pas ailleurs : la lecture en direct continue sans décalage temporel, et les administrateurs reçoivent un message."
+        },
+        "cleanup": {
+          "title": "Nettoyage",
+          "none": "Aucun fichier orphelin",
+          "orphans": "Fichiers orphelins : {{size}}",
+          "last": "dernier nettoyage {{time}}",
+          "body": "Des fichiers de tampon peuvent subsister après un plantage. Slouchcat les supprime de lui-même au démarrage, sinon après 60 secondes sans lecture. Il ne touche jamais aux tampons actifs ni aux fichiers d’autrui.",
+          "run": "Nettoyer maintenant",
+          "running": "Nettoyage…",
+          "done_one": "{{number}} tampon orphelin supprimé ({{size}}).",
+          "done_many": "{{number}} de tampons orphelins supprimés ({{size}}).",
+          "done_other": "{{number}} tampons orphelins supprimés ({{size}}).",
+          "doneNone": "Il n’y avait rien à nettoyer."
+        },
+        "move": {
+          "title": "Changer l’emplacement de stockage « Timeshift »",
+          "stepsLabel": "Étapes",
+          "steps": {
+            "folder": "Nouveau dossier",
+            "checks": "Vérifications",
+            "contents": "Tampons actifs",
+            "confirm": "Confirmer"
+          },
+          "heading": "Étape {{n}} sur {{total}} · {{step}}",
+          "folderHelp": "Vous pouvez choisir parmi les dossiers montés en écriture dans le conteneur. Slouchcat vérifie le dossier choisi avant que quoi que ce soit ne change.",
+          "folders": "Dossiers pour Timeshift",
+          "current": "emplacement actuel",
+          "freeOn": "{{free}} libres",
+          "empty": "Aucun dossier trouvé.",
+          "onlyCurrent": "Aucun autre dossier n’est monté en écriture dans le conteneur. Montez un dossier dans le fichier Compose et redémarrez le conteneur.",
+          "sandboxTitle": "En mode test, seul le dossier de cache est possible",
+          "sandbox": "Ce serveur est une copie. Pour qu’il ne touche jamais aux dossiers de l’original, Timeshift ne peut utiliser ici que le dossier de cache du serveur.",
+          "checking": "Slouchcat vérifie le dossier…",
+          "allPassed": "Toutes les vérifications sont réussies.",
+          "passedWithHint": "Toutes les vérifications sont réussies, avec une remarque.",
+          "failed_one": "{{number}} vérification a échoué.",
+          "failed_many": "{{number}} de vérifications ont échoué.",
+          "failed_other": "{{number}} vérifications ont échoué.",
+          "result": {
+            "ok": "Réussi :",
+            "failed": "Échec :",
+            "warning": "Réussi avec une remarque :",
+            "skipped": "Non vérifié :"
+          },
+          "check": {
+            "writable": "Dossier présent et accessible en écriture",
+            "space": "Assez d’espace libre",
+            "kind": "Type de volume reconnu",
+            "mounted": "Volume monté",
+            "not_media": "Ni dossier de médias ni /config",
+            "not_same": "Pas l’emplacement actuel",
+            "other": "Autre vérification ({{name}})"
+          },
+          "spaceDetail": "{{free}} libres, dont {{reserve}} restent toujours libres",
+          "whyTitle": "Pourquoi le changement est-il impossible ?",
+          "whyNext": "Corrigez cela sur le serveur et vérifiez de nouveau, ou choisissez un autre dossier.",
+          "again": "Vérifier de nouveau",
+          "code": {
+            "missing": "Slouchcat ne trouve pas le dossier ou ne peut pas l’ouvrir.",
+            "unwritable": "Slouchcat ne peut pas créer de fichier dans le dossier. Vérifiez ses droits et s’il est monté en lecture seule.",
+            "below_reserve": "L’espace libre ne dépasse pas la réserve.",
+            "not_mounted": "Aucun volume n’est monté ici. Slouchcat n’écrit jamais sur le disque situé en dessous.",
+            "media": "Le dossier chevauche le dossier d’une bibliothèque.",
+            "config": "Le dossier chevauche /config.",
+            "same": "Timeshift est déjà stocké dans ce dossier.",
+            "other": "La vérification a échoué ({{code}})."
+          },
+          "tmpfsTitle": "Disque RAM : seulement pour des tampons courts et peu de spectateurs",
+          "tmpfs": "Son contenu compte dans la mémoire du conteneur. À 8 Mbit/s, {{size}} contiennent environ {{minutes}} minutes, pour tous les spectateurs ensemble.",
+          "networkTitle": "Partage réseau : possible, mais déconseillé",
+          "network": "Si la connexion tombe un instant, le tampon présente un trou. Un SSD dans le serveur est recommandé.",
+          "contents": "Les tampons actifs restent à l’ancien emplacement jusqu’à leur fin. Les nouveaux sont créés au nouvel emplacement.",
+          "capAgain": "Si le plafond par défaut s’applique, Slouchcat le recalcule pour le nouvel emplacement.",
+          "old": "Emplacement précédent",
+          "new": "Nouvel emplacement",
+          "confirm": "À partir de maintenant, Timeshift écrit les nouveaux tampons dans ce dossier :",
+          "next": "Suivant",
+          "submit": "Changer d’emplacement",
+          "submitting": "Changement…",
+          "done": "Timeshift est maintenant stocké dans {{path}}.",
+          "notCandidate": "Ce dossier n’est plus proposé. Revenez en arrière et choisissez de nouveau.",
+          "changed": "Le dossier ne réussit plus les vérifications. Revenez en arrière et vérifiez-le de nouveau.",
+          "skippedDetail": "Non vérifié, car une autre vérification a échoué",
+          "renew": {
+            "label": "Reconfigurer ici",
+            "check": "L’emplacement est introuvable et peut être reconfiguré",
+            "contents": "Slouchcat crée un nouveau fichier-marqueur dans ce dossier. Plus aucun tampon n’est actif à l’emplacement introuvable. Une fois l’emplacement en ordre pendant 60 secondes, de nouveaux tampons démarrent d’eux-mêmes.",
+            "confirm": "Slouchcat reconfigure Timeshift dans ce dossier :",
+            "submit": "Reconfigurer",
+            "submitting": "Configuration…",
+            "done": "Timeshift est reconfiguré dans {{path}}."
+          }
+        }
       }
     },
     "editor": {
@@ -6461,6 +6687,9 @@
       },
       "liveReception": {
         "title": "Réception"
+      },
+      "liveStorage": {
+        "title": "Timeshift et stockage"
       }
     },
     "server": {
@@ -7494,7 +7723,14 @@
         "chip": "TV en direct",
         "help": "Le compte peut utiliser la TV en direct. Le profil principal décide pour ses profils.",
         "revoke": "Les lectures de TV en direct en cours sur les profils s’arrêtent à l’enregistrement.",
-        "noAgeCheck": "La TV en direct n’a pas de contrôle d’âge. Les profils avec une limite d’âge voient toutes les chaînes si le profil principal les y autorise."
+        "noAgeCheck": "La TV en direct n’a pas de contrôle d’âge. Les profils avec une limite d’âge voient toutes les chaînes si le profil principal les y autorise.",
+        "on": "activé",
+        "off": "désactivé",
+        "summaryOn": "activé · Timeshift {{state}}",
+        "timeshift": "Timeshift",
+        "timeshiftHelp": "Pause et retour en arrière, jusqu’au moment où le spectateur a allumé.",
+        "timeshiftLocked": "Timeshift nécessite la « TV en direct ». Activez d’abord la TV en direct.",
+        "timeshiftRevoke": "À l’enregistrement, Slouchcat supprime les tampons actifs des profils. Les personnes qui regardent continuent en direct."
       }
     },
     "backup": {
@@ -11158,13 +11394,31 @@
         "quality": "Qualité",
         "help": "Cette aide",
         "back": "Fermer le menu, sinon quitter le lecteur",
-        "guide": "Guide sur l’image"
+        "guide": "Guide sur l’image",
+        "pause": "Pause ou reprise, aussi avec la barre d’espace",
+        "seek": "Reculer ou avancer de 10 secondes, de 60 secondes avec Maj",
+        "toLive": "Retour au direct, aussi avec la touche Fin"
       },
       "listFiltered": "Liste filtrée",
       "audioButton": "Audio : {{track}}",
       "qualityButton": "Qualité : {{quality}}",
       "audioOmitted": "Le son de cette chaîne nécessite une conversion, et le confinement prévu pour celle-ci n’est pas disponible sur ce serveur. L’image est lue sans son.",
-      "guide": "Guide"
+      "guide": "Guide",
+      "seekBar": "Décalage temporel",
+      "position": "{{time}}, {{offset}} de retard sur le direct",
+      "positionLive": "{{time}}, en direct",
+      "positionPaused": "{{time}}, en pause",
+      "shiftedPill": "−{{offset}} · Retour au direct",
+      "shiftedLabel": "{{offset}} de retard sur le direct, retour au direct",
+      "pausedPill": "En pause · −{{offset}}",
+      "pausedLabel": "En pause, {{offset}} de retard sur le direct, retour au direct",
+      "sinceMax": "dès {{time}} (au plus {{duration}})",
+      "liveEdge": "Direct {{time}}",
+      "programmeFrom": "dès {{time}} {{title}}",
+      "programmeLater": "{{title}} {{time}} (plus tard)",
+      "programmeProgress": "Progression de l’émission",
+      "seeking": "Saut à {{time}}…",
+      "shortened": "Le décalage temporel a été raccourci : retour possible jusqu’à {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} est injoignable pour le moment. Slouchcat continue d’essayer.",
@@ -11194,7 +11448,10 @@
       "pressAgain": "Appuyez à nouveau pour changer",
       "switch": "Changer",
       "stay": "Rester",
-      "dontAsk": "Ne plus demander"
+      "dontAsk": "Ne plus demander",
+      "title": "Passer à {{channel}} ?",
+      "confirmPaused": "La lecture est en pause, avec {{offset}} de retard sur le direct. Changer de chaîne fait perdre ce décalage.",
+      "thisDevice": "Ne s’applique qu’à cet appareil."
     },
     "rec": {
       "record": "Enregistrer",
@@ -11290,7 +11547,8 @@
         "body": "{{name}} verra alors toutes les chaînes et émissions, sans contrôle d’âge.",
         "action": "Activer",
         "cancel": "Annuler"
-      }
+      },
+      "summaryTimeshift": "Timeshift : {{state}}"
     },
     "tv": {
       "arrangeHint": "OK saisit une ligne. Déplacez-la avec ↑ et ↓, OK la dépose, Retour annule.",

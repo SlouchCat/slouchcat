@@ -2478,7 +2478,8 @@
           "epg_held": "「{{source}}」的新檔案已暫緩：其中的節目比之前少很多。先前的節目資料仍然保留。",
           "channels_without_epg_other": "{{count}} 個已啟用的頻道沒有節目資料。",
           "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。",
-          "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。"
+          "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。",
+          "storage_problem": "儲存位置「時移」自 {{time}} 起出現問題。"
         },
         "link": {
           "diagnostics": "開啟診斷",
@@ -2488,9 +2489,16 @@
           "mapping": "開啟對應關係",
           "jobs": "開啟背景工作",
           "streams": "開啟串流",
-          "reception": "開啟接收"
+          "reception": "開啟接收",
+          "storage": "開啟儲存空間"
         },
-        "all": "電視直播中的全部"
+        "all": "電視直播中的全部",
+        "storage": {
+          "low": "儲存位置「時移」自 {{time}} 起空間幾乎已滿。",
+          "full": "儲存位置「時移」自 {{time}} 起已滿。不會再建立新的緩衝區，直播會繼續播放。",
+          "missing": "自 {{time}} 起找不到儲存位置「時移」。不會再建立新的緩衝區，直播會繼續播放。",
+          "unwritable": "儲存位置「時移」自 {{time}} 起無法寫入。不會再建立新的緩衝區，直播會繼續播放。"
+        }
       },
       "overview": {
         "title": "電視直播",
@@ -2509,7 +2517,9 @@
           "transcodes_other": "{{number}} 個轉換",
           "targets": "家用網路中的固定目標",
           "targetsNote_other": "涉及 {{number}} 個來源",
-          "ingestsDeferred_other": "其中 {{number}} 個已延後"
+          "ingestsDeferred_other": "其中 {{number}} 個已延後",
+          "timeshift": "時移",
+          "timeshiftNote_other": "{{number}} 個緩衝區執行中"
         },
         "state": {
           "ready": "就緒",
@@ -2531,7 +2541,9 @@
           "ringOf": "{{used}} / {{budget}}",
           "missing": "–（這個系統上無法使用）",
           "precaution": "預防性接收",
-          "precautionValue_other": "{{number}} 個沒有觀眾的接收端"
+          "precautionValue_other": "{{number}} 個沒有觀眾的接收端",
+          "timeshift": "時移緩衝區",
+          "timeshiftOf": "時移緩衝區：{{usage}}"
         },
         "epg": {
           "title": "節目資料",
@@ -3135,7 +3147,8 @@
         },
         "nextSource": "切換來源",
         "nextSourceLabel": "{{name}}：切換到下一個來源",
-        "switching": "{{name}} 正在切換到下一個來源。"
+        "switching": "{{name}} 正在切換到下一個來源。",
+        "shifted": "時移中"
       },
       "diagnostics": {
         "title": "監控和診斷",
@@ -4058,6 +4071,205 @@
         "attempts_other": "{{count}} 次嘗試",
         "next": "下次嘗試 {{time}}",
         "comesBack": "一旦能連續 60 秒成功啟動，Slouchcat 就會自動啟動它。"
+      },
+      "storage": {
+        "title": "時移與儲存空間",
+        "intro": "設定觀眾最多能倒轉多久、緩衝區占用多少空間，以及存放在哪裡。這裡只顯示總計，絕不會顯示任何個人資料的緩衝區。",
+        "tabs": {
+          "label": "檢視",
+          "timeshift": "時移",
+          "storage": "儲存空間"
+        },
+        "toStorage": "前往儲存空間",
+        "health": {
+          "ready": "就緒",
+          "low": "幾乎已滿",
+          "full": "已滿",
+          "missing": "找不到",
+          "unwritable": "無法寫入"
+        },
+        "problem": {
+          "low": {
+            "title": "儲存位置「時移」幾乎已滿",
+            "body": "可用空間已接近預留空間。請釋出空間，或選擇更大的磁碟機。時移目前仍可正常使用。"
+          },
+          "full": {
+            "title": "儲存位置「時移」已滿",
+            "body": "可用空間已降到預留空間。Slouchcat 會停止寫入緩衝區，新的觀眾將在沒有時移的情況下觀看，直播會繼續播放。釋出空間 60 秒後，會自動建立新的緩衝區。"
+          },
+          "missing": {
+            "title": "找不到儲存位置「時移」",
+            "body": "Slouchcat 找不到該資料夾、它的標記檔案，或之前設定時所用的磁碟機。可能是某個磁碟機沒有掛載。Slouchcat 既不會寫入底層的磁碟，也不會寫入任何其他資料夾。所有人都會在沒有時移的情況下繼續觀看直播。磁碟機恢復 60 秒後，會自動建立新的緩衝區。如果只是缺少標記檔案（例如清空快取之後），請用「變更位置…」重新設定該位置。"
+          },
+          "unwritable": {
+            "title": "儲存位置「時移」無法寫入",
+            "body": "Slouchcat 無法在該資料夾中建立檔案，也不會改用其他資料夾。所有人都會在沒有時移的情況下繼續觀看直播。請檢查資料夾的權限。該位置恢復正常滿 60 秒後，會自動建立新的緩衝區。"
+          }
+        },
+        "minutes_other": "{{count}} 分鐘",
+        "hours_other": "{{count}} 小時",
+        "timeshift": {
+          "principleTitle": "每位觀眾都有自己的緩衝區",
+          "principle": "緩衝區從觀眾開始收看時建立。切換頻道和播放結束時，Slouchcat 會將其刪除。沒有共用的緩衝區，也沒有封存檔。用於快速切換頻道的簡短的啟動緩衝（15 秒，區段較長時最多 30 秒）是獨立的，其長度無法設定。",
+          "figures": "時移概況",
+          "buffers": "執行中的緩衝區",
+          "buffersNote": "每位觀眾一個",
+          "used": "已占用",
+          "usedNote": "上限 {{cap}}",
+          "full": "一個裝滿的緩衝區",
+          "fullValue": "約 {{size}}",
+          "fullNote": "以 8 Mbit/s 計為 {{duration}}",
+          "fits": "可容納",
+          "fitsValue_other": "{{number}} 個裝滿的緩衝區",
+          "fitsNote": "在上限之內",
+          "card": "設定",
+          "maxMinutes": "每位觀眾的最長時移時間",
+          "maxMinutesHelp": "觀眾最多能倒轉這麼久，但絕不會早於其開始收看的時刻。變更會立即生效，對執行中的緩衝區也一樣。",
+          "factory": "{{value}}（預設）",
+          "cap": "所有緩衝區的上限",
+          "capHelp": "所有緩衝區加起來最多占用這麼多空間。預設取較小的值：50 GB，或設定儲存位置時可用空間的 20%。",
+          "capFactory": "預設",
+          "capFactoryValue": "預設（{{size}}）",
+          "capOwn": "自訂值",
+          "capGb": "自訂上限（GB）",
+          "capRoom": "這個磁碟機最多可為緩衝區提供 {{room}}，預留空間已扣除。",
+          "capRange": "請以 GB 為單位輸入上限，至少為 {{min}}。",
+          "capAboveTitle": "上限大於可用空間",
+          "capAbove": "緩衝區最多只有 {{room}} 的空間。你仍然可以儲存這個上限。預留空間會先生效：Slouchcat 絕不會寫入必須保留不用的空間。",
+          "reached": "達到上限時",
+          "reachedHelp": "Slouchcat 會先縮短最大緩衝區中最早的部分，但絕不會使緩衝區短於 5 分鐘。受影響的觀眾會看到較短的倒轉範圍。如果仍然不夠，新的觀眾將在沒有時移的情況下觀看。直播會繼續播放。",
+          "rights": "誰可以使用時移",
+          "rightsHelp": "依帳戶設定；帳戶下的各個個人資料由主個人資料決定。",
+          "rightsValue_other": "{{count}} 個啟用電視直播的帳戶中有 {{number}} 個",
+          "toAccounts": "前往帳戶",
+          "saved": "時移設定已儲存。",
+          "missing": "這部伺服器沒有提供時移設定。",
+          "reachedSummary": "最大的緩衝區最先縮短"
+        },
+        "location": {
+          "startBuffer": "啟動緩衝",
+          "startBufferHelp": "啟動緩衝一律放在記憶體中。只能設定它的大小，沒有儲存位置。",
+          "changeSize": "變更大小",
+          "place": "位置",
+          "memory": "伺服器的記憶體",
+          "startBufferUsage": "啟動緩衝的使用量",
+          "timeshiftUsage": "時移緩衝區的使用量",
+          "usageOf": "上限 {{max}}，已用 {{used}}",
+          "timeshift": "時移",
+          "since": "{{state}}，自 {{time}} 起",
+          "kind": "類型",
+          "kinds": {
+            "memory": "RAM 磁碟（tmpfs）",
+            "network": "網路磁碟機（{{type}}）",
+            "unknown": "未知"
+          },
+          "free": "磁碟機上的可用空間",
+          "freeOf": "共 {{total}}，可用 {{free}}",
+          "reserve": "一律保留不用",
+          "buffers": "執行中的緩衝區",
+          "lastCheck": "上次檢查",
+          "check": "檢查",
+          "checking": "檢查中…",
+          "checked": "已檢查儲存位置「時移」：{{state}}。",
+          "change": "變更位置…",
+          "changeCap": "變更上限",
+          "none": "尚未為時移設定儲存位置。新的觀眾將在沒有時移的情況下觀看。請選擇一個資料夾。"
+        },
+        "limits": {
+          "title": "預留空間與已滿的磁碟機",
+          "summary": "{{reserve}} 保留不用",
+          "reserve": "一律保留不用的是以下兩者中較大的值：5 GB，或磁碟機的 5%。低於此值時，Slouchcat 不再寫入新的緩衝區內容。",
+          "warn": "可用空間低於預留空間再加磁碟機的 10% 時，Slouchcat 會發出警告。這兩個值都是固定的。",
+          "fallback": "Slouchcat 只會寫入你選擇的資料夾。資料夾已滿或找不到時，它不會改用其他位置：直播會在沒有時移的情況下繼續播放，管理員會收到通知。"
+        },
+        "cleanup": {
+          "title": "清理",
+          "none": "沒有孤立的檔案",
+          "orphans": "孤立的檔案：{{size}}",
+          "last": "上次 {{time}}",
+          "body": "當機後可能會殘留緩衝區檔案。Slouchcat 會在啟動時自動刪除，其餘情況下會在 60 秒沒有播放後自動刪除。它絕不會動執行中的緩衝區或不屬於 Slouchcat 的檔案。",
+          "run": "立即清理",
+          "running": "清理中…",
+          "done_other": "已刪除 {{number}} 個孤立的緩衝區（{{size}}）。",
+          "doneNone": "沒有需要清理的內容。"
+        },
+        "move": {
+          "title": "變更儲存位置「時移」",
+          "stepsLabel": "步驟",
+          "steps": {
+            "folder": "新資料夾",
+            "checks": "檢查",
+            "contents": "執行中的緩衝區",
+            "confirm": "確認"
+          },
+          "heading": "第 {{n}} 步，共 {{total}} 步 · {{step}}",
+          "folderHelp": "可以選擇在容器中以可寫入方式掛載的資料夾。在變更任何內容之前，Slouchcat 會先檢查所選的資料夾。",
+          "folders": "時移可用的資料夾",
+          "current": "目前位置",
+          "freeOn": "可用 {{free}}",
+          "empty": "找不到資料夾。",
+          "onlyCurrent": "容器中沒有其他以可寫入方式掛載的資料夾。請在 Compose 檔案中掛載一個資料夾，然後重新啟動容器。",
+          "sandboxTitle": "測試模式下只能使用快取資料夾",
+          "sandbox": "這部伺服器是一份副本。為避免動到原伺服器的資料夾，時移在這裡只能使用這部伺服器的快取資料夾。",
+          "checking": "Slouchcat 正在檢查資料夾…",
+          "allPassed": "所有檢查皆通過。",
+          "passedWithHint": "所有檢查皆通過，但有提示。",
+          "failed_other": "有 {{number}} 項檢查未通過。",
+          "result": {
+            "ok": "已通過：",
+            "failed": "未通過：",
+            "warning": "通過但有提示：",
+            "skipped": "未檢查："
+          },
+          "check": {
+            "writable": "資料夾存在且可寫入",
+            "space": "可用空間充足",
+            "kind": "已辨識磁碟機類型",
+            "mounted": "磁碟機已掛載",
+            "not_media": "既不是媒體資料夾，也不是 /config",
+            "not_same": "不是目前的位置",
+            "other": "其他檢查（{{name}}）"
+          },
+          "spaceDetail": "可用 {{free}}，其中 {{reserve}} 一律保留不用",
+          "whyTitle": "為什麼無法變更？",
+          "whyNext": "請在伺服器上排除問題後重新檢查，或選擇其他資料夾。",
+          "again": "重新檢查",
+          "code": {
+            "missing": "Slouchcat 找不到該資料夾，或無法開啟。",
+            "unwritable": "Slouchcat 無法在該資料夾中建立檔案。請檢查其權限，以及是否以唯讀方式掛載。",
+            "below_reserve": "可用空間沒有超過預留空間。",
+            "not_mounted": "這裡沒有掛載磁碟機。Slouchcat 絕不會寫入底層的磁碟。",
+            "media": "該資料夾與某個媒體庫的資料夾重疊。",
+            "config": "該資料夾與 /config 重疊。",
+            "same": "時移已經存放在這個資料夾中。",
+            "other": "檢查未通過（{{code}}）。"
+          },
+          "tmpfsTitle": "RAM 磁碟：僅適用於較短的緩衝區和少數觀眾",
+          "tmpfs": "其內容會計入容器的記憶體。以 8 Mbit/s 計算，{{size}} 約可容納 {{minutes}} 分鐘，所有觀眾合計。",
+          "networkTitle": "網路磁碟機：可行，但不建議",
+          "network": "如果連線短暫中斷，緩衝區會出現缺口。建議在伺服器中使用 SSD。",
+          "contents": "執行中的緩衝區會留在舊位置，直到結束。新的緩衝區建立在新位置。",
+          "capAgain": "如果使用的是預設上限，Slouchcat 會針對新位置重新計算。",
+          "old": "原本的位置",
+          "new": "新位置",
+          "confirm": "從現在起，時移會將新的緩衝區寫入這個資料夾：",
+          "next": "下一步",
+          "submit": "變更位置",
+          "submitting": "變更中…",
+          "done": "時移現在存放在 {{path}}。",
+          "notCandidate": "這個資料夾已無法選擇。請返回重新選擇。",
+          "changed": "這個資料夾已無法通過檢查。請返回重新檢查。",
+          "skippedDetail": "因另一項檢查未通過而未檢查",
+          "renew": {
+            "label": "在此重新設定",
+            "check": "找不到該位置，可以重新設定",
+            "contents": "Slouchcat 會在這個資料夾中建立新的標記檔案。找不到的位置上已沒有執行中的緩衝區。該位置恢復正常滿 60 秒後，會自動建立新的緩衝區。",
+            "confirm": "Slouchcat 將在這個資料夾中重新設定時移：",
+            "submit": "重新設定",
+            "submitting": "設定中…",
+            "done": "已在 {{path}} 重新設定時移。"
+          }
+        }
       }
     },
     "editor": {
@@ -5901,6 +6113,9 @@
       },
       "liveReception": {
         "title": "接收"
+      },
+      "liveStorage": {
+        "title": "時移與儲存空間"
       }
     },
     "server": {
@@ -6868,7 +7083,14 @@
         "chip": "電視直播",
         "help": "這個帳戶可以使用電視直播。主個人資料會為其下的個人資料做決定。",
         "revoke": "儲存時，這些個人資料進行中的電視直播播放將會結束。",
-        "noAgeCheck": "電視直播沒有年齡檢查。如果主個人資料允許，設有年齡限制的個人資料也能看到所有頻道。"
+        "noAgeCheck": "電視直播沒有年齡檢查。如果主個人資料允許，設有年齡限制的個人資料也能看到所有頻道。",
+        "on": "開",
+        "off": "關",
+        "summaryOn": "開 · 時移：{{state}}",
+        "timeshift": "時移",
+        "timeshiftHelp": "可暫停和倒轉，最多回到開始收看的時刻。",
+        "timeshiftLocked": "時移需要「電視直播」。請先開啟電視直播。",
+        "timeshiftRevoke": "儲存時，Slouchcat 會刪除這些個人資料執行中的緩衝區。正在收看的人會繼續收看直播。"
       }
     },
     "backup": {
@@ -10312,13 +10534,31 @@
         "quality": "畫質",
         "help": "這份說明",
         "back": "關閉選單，否則離開播放器",
-        "guide": "在畫面上顯示節目表"
+        "guide": "在畫面上顯示節目表",
+        "pause": "暫停或繼續，也可用空白鍵",
+        "seek": "倒轉或快轉 10 秒，按住 Shift 為 60 秒",
+        "toLive": "回到直播，也可用 End 鍵"
       },
       "listFiltered": "已篩選的清單",
       "audioButton": "音訊：{{track}}",
       "qualityButton": "畫質：{{quality}}",
       "audioOmitted": "此頻道的聲音需要轉換，但此伺服器上沒有用於轉換的隔離環境。畫面將無聲播放。",
-      "guide": "節目表"
+      "guide": "節目表",
+      "seekBar": "時移",
+      "position": "{{time}}，落後直播 {{offset}}",
+      "positionLive": "{{time}}，直播",
+      "positionPaused": "{{time}}，已暫停",
+      "shiftedPill": "−{{offset}} · 回到直播",
+      "shiftedLabel": "落後直播 {{offset}}，回到直播",
+      "pausedPill": "已暫停 · −{{offset}}",
+      "pausedLabel": "已暫停，落後直播 {{offset}}，回到直播",
+      "sinceMax": "自 {{time}} 起（最長 {{duration}}）",
+      "liveEdge": "直播 {{time}}",
+      "programmeFrom": "{{time}} 起 {{title}}",
+      "programmeLater": "{{title}} {{time}}（稍後）",
+      "programmeProgress": "節目進度",
+      "seeking": "正在跳到 {{time}}…",
+      "shortened": "時移已縮短：現在最多可倒轉到 {{time}}。"
     },
     "errors": {
       "unreachable": "目前無法連線到 {{channel}}。Slouchcat 會持續嘗試。",
@@ -10348,7 +10588,10 @@
       "pressAgain": "再按一次即可切換",
       "switch": "切換",
       "stay": "留在此處",
-      "dontAsk": "不再詢問"
+      "dontAsk": "不再詢問",
+      "title": "要切換到 {{channel}} 嗎？",
+      "confirmPaused": "播放已暫停，落後直播 {{offset}}。切換頻道會失去這段時間。",
+      "thisDevice": "僅對這個裝置有效。"
     },
     "rec": {
       "record": "錄製",
@@ -10438,7 +10681,8 @@
         "body": "開啟後，{{name}} 將在沒有年齡檢查的情況下看到所有頻道和節目。",
         "action": "開啟",
         "cancel": "取消"
-      }
+      },
+      "summaryTimeshift": "時移：{{state}}"
     },
     "tv": {
       "arrangeHint": "按 OK 拿起一列。用 ↑ 和 ↓ 移動，按 OK 放下，按返回取消。",
