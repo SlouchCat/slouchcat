@@ -80,13 +80,12 @@ type monKnobs struct {
 	checkPause, checkLead, checkPlan time.Duration
 	checkNight                       [2]int
 	checkZone                        *time.Location
-	// Bounds of the checks (review of stage 3, S1): the favourites of the profiles that watched
-	// live TV within checkActive (14 days) only, at most checkCap checks of favourites and other
+	// Bounds of the checks (review of stage 3, S1): at most checkCap checks of favourites and other
 	// channels per cycle of idle_check_hours, and at least checkSourceGap (10 min) before one of
 	// them at a source that was checked; a check before a window does not wait for it. A time, never
 	// a number of connections per source (rule 11).
-	checkActive, checkSourceGap time.Duration
-	checkCap                    int
+	checkSourceGap time.Duration
+	checkCap       int
 
 	// seams of the tests: store replaces the reads of the monitor (default: the database), and
 	// observe sees every event of the fallback, the monitoring and the checks.
@@ -105,8 +104,8 @@ func defaultMonKnobs() monKnobs {
 		stillWindow: time.Minute, stillShare: 0.05,
 		outageAfter: 10 * time.Minute, outageEvery: time.Hour,
 		checkPause: 5 * time.Second, checkLead: 30 * time.Minute, checkPlan: time.Minute,
-		checkNight:  [2]int{2, 5},
-		checkActive: 14 * 24 * time.Hour, checkSourceGap: 10 * time.Minute, checkCap: 20,
+		checkNight:     [2]int{2, 5},
+		checkSourceGap: 10 * time.Minute, checkCap: 20,
 	}
 }
 

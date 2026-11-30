@@ -1410,23 +1410,6 @@ func TestReceptionStore(t *testing.T) {
 	if !slices.Equal(favs, []int64{2, 3}) {
 		t.Fatalf("favourites %v", favs)
 	}
-	// The favourites of the checks: only of profiles that watched since (review of stage 3, S1).
-	ms := sqlMonitorStore{q: liveq.New(db.Read)}
-	for _, c := range []struct {
-		since int64
-		want  []int64
-	}{{0, []int64{1, 2, 3}}, {2, nil}} {
-		got, err := ms.favorites(ctx, time.UnixMilli(c.since))
-		if err != nil || !slices.Equal(got, c.want) {
-			t.Fatalf("check favourites since %d: %v %v, want %v", c.since, got, err, c.want)
-		}
-	}
-	if _, err := db.Write.ExecContext(ctx, `UPDATE live_sessions SET last_seen_at = 10 WHERE profile_id = 7`); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := ms.favorites(ctx, time.UnixMilli(2)); !slices.Equal(got, []int64{2, 3}) {
-		t.Fatalf("check favourites of the profile active since 2: %v", got)
-	}
 	// The resolver: the switch of the entry's source and the strategy in force.
 	res := &CatalogResolver{read: liveq.New(db.Read)}
 	ch, err := res.Channel(ctx, 1)

@@ -20,16 +20,15 @@ import (
 // run as part of the reception clock (interpretation Z-3), in memory (Z-9), and only for channels
 // that deserve them:
 //
-//   - the favourites of the profiles that watched live TV within the last 14 days, every
-//     idle_check_hours (6 or 24; 0 turns every check off);
+//   - the favourites of any profile, every idle_check_hours (6 or 24; 0 turns every check off);
 //   - a channel with the strategy «zeitgesteuert» once before its window (checkLead, 30 min);
 //   - every other visible channel only when the administrator turned idle_check_others on, then at
 //     most once a day per channel in the night window (02:00 to 05:00, interpretation Z-7).
 //
 // At most one check at a time with at least 5 s between two. The brakes of the review of stage 3
 // (S1; a time, never a number of connections per source, rule 11): at most 20 checks of favourites
-// and other channels per cycle of idle_check_hours, half of them for each while the others are
-// turned on, so neither takes all turns; at least 10 minutes before such a check at a source that
+// and other channels together per cycle of idle_check_hours, however many favourites a viewer
+// marks, half of them for each while the others are turned on, so neither takes all turns; at least 10 minutes before such a check at a source that
 // was checked. A check before a window is bound by neither: more than three channels of one source
 // would not fit into its 30 minutes. The one checked longest ago is next, a channel that could not
 // be checked keeps its turn, and channels never checked start in another order after each start of
@@ -207,7 +206,7 @@ func (c *checker) load(now time.Time) {
 	if cfg.IdleCheckHours <= 0 || st == nil {
 		return
 	}
-	if c.favs, err = st.favorites(ctx, now.Add(-s.k.mon.checkActive)); err != nil && ctx.Err() == nil {
+	if c.favs, err = st.favorites(ctx); err != nil && ctx.Err() == nil {
 		s.log.Warn("live check favourites", "err", err)
 	}
 	if cfg.CheckOthers && c.night(now) {
@@ -247,10 +246,12 @@ func (c *checker) nextLocked(now time.Time, starts map[int64]time.Time) (candida
 		c.cycleAt = now
 		clear(c.cycleN)
 	}
+	// The cap holds for both together, also when the others are turned on within a cycle.
+	cycle := c.cycleN[checkFavorite] + c.cycleN[checkOther]
 	var cands []candidate
 	add := func(id int64, why string, prio int, due func(last time.Time, ok bool) bool) {
 		last, ok := c.last[id]
-		if (prio > 0 && c.cycleN[why] >= c.capOf(why)) || now.Before(c.notBefore[id]) {
+		if (prio > 0 && (c.cycleN[why] >= c.capOf(why) || cycle >= k.checkCap)) || now.Before(c.notBefore[id]) {
 			return
 		}
 		if due(last, ok) && c.restingLocked(id) {

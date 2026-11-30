@@ -63,16 +63,12 @@ func (q *Queries) ListLiveCheckChannels(ctx context.Context) ([]int64, error) {
 const listLiveCheckFavorites = `-- name: ListLiveCheckFavorites :many
 SELECT DISTINCT f.channel_id FROM live_favorites f
 JOIN live_visible_channels c ON c.id = f.channel_id
-WHERE EXISTS (SELECT 1 FROM live_sessions ls
-              WHERE ls.profile_id = f.profile_id AND ls.kind = 'live' AND ls.last_seen_at >= ?1)
 ORDER BY f.channel_id
 `
 
-// The visible channels that are a favourite of a profile that watched live TV since @since (a live
-// session seen since then; streaming 9.5 rule 1, review of stage 3 S1: favourites of profiles
-// nobody uses are not checked).
-func (q *Queries) ListLiveCheckFavorites(ctx context.Context, since int64) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveCheckFavorites, since)
+// The visible channels that are a favourite of any profile (streaming 9.5 rule 1).
+func (q *Queries) ListLiveCheckFavorites(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveCheckFavorites)
 	if err != nil {
 		return nil, err
 	}

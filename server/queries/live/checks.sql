@@ -8,13 +8,9 @@
 SELECT no_audio, no_video FROM live_channels WHERE id = ?;
 
 -- name: ListLiveCheckFavorites :many
--- The visible channels that are a favourite of a profile that watched live TV since @since (a live
--- session seen since then; streaming 9.5 rule 1, review of stage 3 S1: favourites of profiles
--- nobody uses are not checked).
+-- The visible channels that are a favourite of any profile (streaming 9.5 rule 1).
 SELECT DISTINCT f.channel_id FROM live_favorites f
 JOIN live_visible_channels c ON c.id = f.channel_id
-WHERE EXISTS (SELECT 1 FROM live_sessions ls
-              WHERE ls.profile_id = f.profile_id AND ls.kind = 'live' AND ls.last_seen_at >= @since)
 ORDER BY f.channel_id;
 
 -- name: ListLiveCheckChannels :many
