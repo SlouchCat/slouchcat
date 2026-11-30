@@ -1,7 +1,9 @@
 package timeshift
 
 import (
+	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -88,7 +90,7 @@ func TestTimeshiftRulesNextPiece(t *testing.T) {
 	c := newRules(r, a, b, d)
 	c.run("grow", 20*time.Second)
 	c.cap = int64(3 * 55 * perSecond(a))
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	c.run("at the cap", 2*time.Minute)
 	var sum time.Duration
 	heard := false
@@ -112,7 +114,7 @@ func TestTimeshiftRulesNewSession(t *testing.T) {
 	c.run("alone", 80*time.Second)
 	rate := perSecond(a)
 	c.cap = int64(75 * rate)
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	c.check("shortened")
 	before := a.Segments()[0].Seq
 	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, r.h, r.now); !errors.Is(err, ErrStorageFull) {
@@ -124,7 +126,7 @@ func TestTimeshiftRulesNewSession(t *testing.T) {
 	c.run("after the refusal", 30*time.Second)
 
 	c.cap = int64(115 * rate)
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	c.run("a larger cap", 60*time.Second)
 	b := r.open(sessB, 1)
 	before = a.Segments()[0].Seq
@@ -145,7 +147,7 @@ func TestTimeshiftRulesYoung(t *testing.T) {
 	c := newRules(r, a)
 	c.run("alone", 70*time.Second)
 	c.cap = int64(120 * perSecond(a))
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	b := r.open(sessB, 1)
 	c.bufs = append(c.bufs, b)
 	r.advance(6*time.Second, a, b)
@@ -166,7 +168,7 @@ func TestTimeshiftRulesBitrate(t *testing.T) {
 	c := newRules(r, a, b)
 	c.run("single", 40*time.Second)
 	c.cap = int64(2 * 110 * perSecond(a))
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	c.run("at the cap", 100*time.Second)
 	r.g.SetFrameBytes(120_000, 40_000)
 	c.run("double", 2*time.Minute)
@@ -186,7 +188,7 @@ func TestTimeshiftRulesCapLowered(t *testing.T) {
 	c.run("two", 50*time.Second)
 	rate, before := perSecond(a), b.WindowStart()
 	c.cap = int64(155 * rate)
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	c.check("lowered")
 	if !b.WindowStart().Equal(before) || content(b) < 40*time.Second {
 		t.Fatal("the smaller buffer was shortened first, or could not be")
@@ -211,7 +213,7 @@ func TestTimeshiftRulesCapBelowLeast(t *testing.T) {
 	r.advance(16*time.Second, a, b, young)
 	r.quiet(a, b, young)
 	had := content(young)
-	r.pool.SetSettings(60, 1)
+	r.settings(60, 1)
 	for _, x := range []*Buffer{a, b} {
 		if w := content(x); x.isEnded() || w < 30*time.Second || w > 42*time.Second {
 			t.Fatalf("buffer %s has %s (%v)", x.dir, w, x.Err())
@@ -298,7 +300,7 @@ func TestTimeshiftRulesBreaks(t *testing.T) {
 	c.run("grow", 20*time.Second)
 	// What admit asks for, without the margin for the keyframes of the longest piece.
 	c.cap = int64(2 * 50 * 1.02 * perSecond(a))
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	for i := range 12 {
 		c.run("break", time.Duration(12+4*(i%3))*time.Second)
 		r.h.Discontinuity()
@@ -315,7 +317,7 @@ func TestTimeshiftRulesSwitch(t *testing.T) {
 	c := newRules(r, a, b)
 	c.run("grow", 60*time.Second)
 	c.cap = int64(112 * perSecond(a))
-	r.pool.SetSettings(60, c.cap)
+	r.settings(60, c.cap)
 	c.run("at the cap", 40*time.Second)
 
 	in, gate := make(chan struct{}), make(chan struct{})
@@ -340,8 +342,9 @@ func TestTimeshiftRulesSwitch(t *testing.T) {
 	c.run("switched", 90*time.Second)
 }
 
-// TestTimeshiftRoomWaits: room waits for an ended buffer that is being deleted instead of
-// answering that there is none, and gives up after its limit.
+// TestTimeshiftRoomWaits: room waits for an ended buffer that is being deleted for as long as the
+// deletion runs, also longer than the 20 s it once gave up after, and shortens nobody meanwhile
+// (review H2: space counts once it is deleted).
 func TestTimeshiftRoomWaits(t *testing.T) {
 	r := bigRig(t)
 	g := r.gate()
@@ -351,28 +354,149 @@ func TestTimeshiftRoomWaits(t *testing.T) {
 	r.quiet(a, b)
 	r.pool.capBytes = a.Bytes() + b.Bytes()
 	need := a.Bytes()
-	if err := r.pool.room(b, need); !errors.Is(err, errCap) || g.pending(freeLimit) != 0 {
+	if err := r.pool.room(b, need); !errors.Is(err, errCap) {
 		t.Fatalf("room with nothing to wait for: %v", err)
 	}
 	gate := make(chan struct{})
 	open := sync.OnceFunc(func() { close(gate) })
 	t.Cleanup(open)
 	r.space.set(func(s *fakeSpace) { s.onDo = func() { <-gate } })
+	first, window := b.Segments()[0].Seq, content(b)
 	a.Close()
 	res := make(chan error, 1)
-	room := func() { res <- r.pool.room(b, need) }
-	go room()
-	waitFor(t, "room to wait", func() bool { return g.fire(freeLimit) == 1 })
-	if err := <-res; !errors.Is(err, errCap) {
-		t.Fatalf("after the limit: %v", err)
+	go func() { res <- r.pool.room(b, need) }()
+	waitFor(t, "the deletion to start", func() bool {
+		r.pool.useMu.Lock()
+		defer r.pool.useMu.Unlock()
+		return r.pool.use[r.dir].freeing > 0
+	})
+	// Any limit of 20 s runs out, while room is waiting.
+	for range 50 {
+		g.fire(20 * time.Second)
+		select {
+		case err := <-res:
+			t.Fatalf("room gave up while the deletion runs: %v", err)
+		case <-time.After(2 * time.Millisecond):
+		}
 	}
-	go room()
-	waitFor(t, "room to wait again", func() bool { return g.pending(freeLimit) == 1 })
+	if b.Segments()[0].Seq != first || content(b) != window {
+		t.Fatal("B was shortened while A was being deleted")
+	}
 	open()
 	if err := <-res; err != nil {
 		t.Fatalf("after the deletion: %v", err)
 	}
-	if w := content(b); w == 0 || b.isEnded() {
-		t.Fatalf("B was shortened to %s", w)
+}
+
+// TestTimeshiftPromisesReturn: a buffer that ends before its piece got a file gives its promise
+// back (review H1): what is promised to nobody would shrink every window that follows.
+func TestTimeshiftPromisesReturn(t *testing.T) {
+	r := newRig(t, nil)
+	g := r.gate()
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	open := g.hold("create", b)
+	r.write(4 * time.Second)
+	<-g.in
+	b.Close()
+	open()
+	<-b.Deleted()
+	r.pool.at(b.place, func(u *usage) {
+		if u.grant != 0 || u.bytes != 0 {
+			t.Fatalf("%d bytes promised and %d counted after the end", u.grant, u.bytes)
+		}
+	})
+}
+
+// TestTimeshiftLeftCounted: what an ended buffer could not delete stays counted until a sweep
+// deletes it (review M1): the cap and the reserve count the disk, not the hope.
+func TestTimeshiftLeftCounted(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(30*time.Second, b)
+	r.quiet(b)
+	dir := filepath.Join(r.dir, b.dir)
+	size, disk := r.pool.Stats().Bytes, diskBytes(t, r.dir)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	b.Close()
+	<-b.Deleted()
+	if got := r.pool.Stats().Bytes; got < disk || got > size {
+		t.Fatalf("%d bytes counted, %d on the disk", got, disk)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.pool.Cleanup(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.pool.Stats().Bytes; got != 0 || exists(dir) {
+		t.Fatalf("%d bytes counted after the sweep", got)
+	}
+}
+
+// TestTimeshiftDeleteFails: a piece that cannot be deleted stops the shortening (review M2): the
+// buffer loses that one piece and no more, the location hears of it, and the room is refused.
+func TestTimeshiftDeleteFails(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	a := r.open(sessA, 1)
+	r.advance(80*time.Second, a)
+	b := r.open(sessB, 1)
+	r.advance(12*time.Second, a, b)
+	r.quiet(a, b)
+	dir := filepath.Join(r.dir, a.dir)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	before := content(a)
+	r.pool.capBytes = r.pool.Stats().Bytes
+	if err := r.pool.room(b, b.pieceNeed()); !errors.Is(err, errCap) {
+		t.Fatalf("room: %v", err)
+	}
+	if got := content(a); got < before-12*time.Second {
+		t.Fatalf("A shortened from %s to %s without any space coming free", before, got)
+	}
+	r.space.mu.Lock()
+	failed := len(r.space.failed)
+	r.space.mu.Unlock()
+	if failed == 0 {
+		t.Fatal("the location did not hear of the failed deletion")
+	}
+}
+
+// TestTimeshiftSettingsDoNotWait: new settings take effect without waiting for a location that
+// hangs (review M7): the administration answers, and the buffers follow in the background.
+func TestTimeshiftSettingsDoNotWait(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(80*time.Second, b)
+	r.quiet(b)
+	gate := make(chan struct{})
+	open := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(open)
+	r.space.set(func(s *fakeSpace) { s.onDo = func() { <-gate } })
+	done := make(chan struct{})
+	go func() {
+		r.pool.SetSettings(15, 1)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("SetSettings waits for the location")
+	}
+	if s := r.pool.Stats(); s.MaxMinutes != 15 || s.CapBytes != 1 {
+		t.Fatalf("stats %+v", s)
+	}
+	open()
+	r.idle()
+	if w := content(b); w > 42*time.Second {
+		t.Fatalf("the cap did not shorten the buffer: %s", w)
 	}
 }

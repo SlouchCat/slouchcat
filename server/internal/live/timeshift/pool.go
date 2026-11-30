@@ -39,7 +39,10 @@ type Pool struct {
 	// share mounted twice show one folder under several paths, device and inode numbers.
 	busy        map[string]string // the value is the path where a buffer uses it, "" for a sweep
 	freed       chan struct{}     // closed and replaced when a folder name is free again
+	space       chan struct{}     // closed and replaced when space may have come free (freedSpace)
 	closed      bool
+	adjusting   bool      // adjust runs
+	adjustAgain bool      // the settings changed since adjust looked
 	lostAt      time.Time // buffers ended on the location; zero = none waiting for recovery
 	lastPlace   string    // the path of the location in use at the last look
 	notAlive    map[Owner]time.Time
@@ -85,7 +88,7 @@ func NewPool(o Options) *Pool {
 		o.OrphanTick = time.Minute
 	}
 	p := &Pool{o: o, open: map[Owner]*Buffer{}, members: map[*Buffer]bool{}, running: map[string]bool{},
-		busy: map[string]string{}, freed: make(chan struct{}), lateAt: map[string]int{},
+		busy: map[string]string{}, freed: make(chan struct{}), space: make(chan struct{}), lateAt: map[string]int{},
 		rooms: map[string]*sync.Mutex{}, use: map[string]*usage{}, notAlive: map[Owner]time.Time{},
 		orphanSeen: map[int64]map[string]time.Time{}}
 	p.ctx, p.stop = context.WithCancel(context.Background())
@@ -99,18 +102,51 @@ func (p *Pool) log() *slog.Logger { return p.o.Logger }
 // SetSettings takes the longest time shift (15, 30, 60, 120 or 240 minutes; anything else is the
 // factory 60) and the cap over all buffers (0 = the factory cap of the location). Both act at
 // once: a shorter window drops the surplus pieces now, a lower cap shortens the largest buffers.
+// It does not wait for the disk: that runs in the background (adjust).
 func (p *Pool) SetSettings(maxMinutes int, capBytes int64) {
 	if !slices.Contains(MaxMinutesChoices, maxMinutes) {
 		maxMinutes = DefaultMaxMinutes
 	}
 	p.mu.Lock()
 	p.maxMinutes, p.capBytes, p.capAt = maxMinutes, max(capBytes, 0), time.Time{}
-	list := p.buffersLocked()
 	p.mu.Unlock()
-	for _, b := range list {
-		b.trim(p.window())
+	p.freedSpace() // who waits for room looks again
+	p.adjust()
+}
+
+// adjust brings the buffers to the settings in a goroutine of its own, once more for every change
+// that comes while it runs: a location that hangs holds up neither the administration nor the
+// next change.
+func (p *Pool) adjust() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return
 	}
-	p.enforceCap()
+	p.adjustAgain = true
+	if p.adjusting {
+		return
+	}
+	p.adjusting = true
+	p.wg.Add(1)
+	go func() {
+		defer p.wg.Done()
+		for {
+			p.mu.Lock()
+			if !p.adjustAgain || p.closed {
+				p.adjusting = false
+				p.mu.Unlock()
+				return
+			}
+			p.adjustAgain = false
+			list := p.buffersLocked()
+			p.mu.Unlock()
+			for _, b := range list {
+				b.trim(p.window())
+			}
+			p.enforceCap()
+		}
+	}()
 }
 
 // window is the longest time shift in force.

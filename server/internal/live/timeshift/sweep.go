@@ -135,6 +135,7 @@ func (p *Pool) sweep(pl Place, now time.Time, after time.Duration) (res swept) {
 		seen[dir] = since
 		if take {
 			files, n, err := removeDir(do, pl, dir)
+			p.cleared(pl, dir, n, err == nil)
 			p.release(dir)
 			res.notResponding = res.notResponding || errors.Is(err, ErrNotResponding)
 			if files > 0 || err == nil {
@@ -177,4 +178,20 @@ func (p *Pool) orphan(pl Place, dir string, now time.Time, after time.Duration) 
 		p.busy[dir] = ""
 	}
 	return since, false, take
+}
+
+// cleared takes what a sweep deleted of the folder dir at pl off the bytes that an ended buffer
+// left there: all of them when the folder is gone.
+func (p *Pool) cleared(pl Place, dir string, n int64, all bool) {
+	p.at(pl, func(u *usage) {
+		left := u.left[dir]
+		if !all {
+			left = min(left, n)
+		}
+		u.bytes -= left
+		if u.left[dir] -= left; u.left[dir] <= 0 {
+			delete(u.left, dir)
+		}
+	})
+	p.freedSpace()
 }

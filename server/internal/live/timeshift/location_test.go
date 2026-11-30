@@ -158,12 +158,12 @@ func TestTimeshiftShortensOnlyItsLocation(t *testing.T) {
 						2: func() int64 { return int64(80*rate) + s.reserve - diskBytes(t, dirB) }}
 				})
 			case "cap": // each location below it, the two together above
-				r.pool.SetSettings(60, int64(200*rate))
+				r.settings(60, int64(200*rate))
 				r.advance(12*time.Second, a, b)
 				if !b.WindowStart().Equal(startB) {
 					t.Fatal("B was shortened for what lies at A")
 				}
-				r.pool.SetSettings(60, int64(300*rate))
+				r.settings(60, int64(300*rate))
 			}
 			r.advance(40*time.Second, a, b)
 			if !a.WindowStart().Equal(startA) {

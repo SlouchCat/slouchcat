@@ -49,8 +49,9 @@ type Buffer struct {
 	err     error // why it ended on its own (storage); nil while running or closed by its owner
 	ended   bool  // closed or failed: nothing is delivered any more
 	left    int64 // bytes of dropped pieces that could not be deleted; they go with the folder
-	counted bool  // the end took the bytes of the buffer off the pool
+	failed  bool  // a piece could not be deleted: shortening it frees nothing
 	done    chan struct{}
+	drops   sync.WaitGroup // deletions of dropped pieces
 }
 
 // Owner is the tune the buffer belongs to.
@@ -239,18 +240,17 @@ func (b *Buffer) trim(window time.Duration) {
 		}
 	}
 	b.mu.Unlock()
-	_ = b.removePieces(gone)
+	b.removePieces(gone)
 }
 
 // shrink drops the oldest piece when the window keeps at least keep of the stream afterwards (the
 // cap and the reserve, 10 9): never the piece written to, never the last complete one. Outages of
-// the source do not count. It reports whether it did; the error
-// (ErrNotResponding) says that the piece is still on the disk and more would not help.
-func (b *Buffer) shrink(keep time.Duration) (bool, error) {
+// the source do not count. It reports whether it did; the deletion of the piece runs on its own.
+func (b *Buffer) shrink(keep time.Duration) bool {
 	b.mu.Lock()
 	if b.ended || len(b.pieces) < 3 || b.pieces[0].n == 0 {
 		b.mu.Unlock()
-		return false, nil
+		return false
 	}
 	var left time.Duration
 	for _, s := range b.segs {
@@ -260,26 +260,35 @@ func (b *Buffer) shrink(keep time.Duration) (bool, error) {
 	}
 	if left < keep {
 		b.mu.Unlock()
-		return false, nil
+		return false
 	}
 	p := b.dropLocked()
 	b.notices = appendNotice(b.notices, NoticeShortened)
 	b.mu.Unlock()
-	return true, b.removePieces([]*piece{p})
+	b.removePieces([]*piece{p})
+	return true
 }
 
 // roll drops the own oldest piece of a buffer also below the least window (only for squeeze). The
-// piece just finished stays, so the window never ends wholly. Its results are those of shrink.
-func (b *Buffer) roll() (bool, error) {
+// piece just finished stays, so the window never ends wholly.
+func (b *Buffer) roll() bool {
 	b.mu.Lock()
 	if b.ended || len(b.pieces) < 2 || b.pieces[0].n == 0 {
 		b.mu.Unlock()
-		return false, nil
+		return false
 	}
 	p := b.dropLocked()
 	b.notices = appendNotice(b.notices, NoticeShortened)
 	b.mu.Unlock()
-	return true, b.removePieces([]*piece{p})
+	b.removePieces([]*piece{p})
+	return true
+}
+
+// stuck reports whether a piece of b could not be deleted.
+func (b *Buffer) stuck() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.failed
 }
 
 func appendNotice(list []Notice, n Notice) []Notice {
@@ -291,33 +300,45 @@ func appendNotice(list []Notice, n Notice) []Notice {
 	return append(list, n)
 }
 
-// removePieces deletes dropped pieces and counts their bytes off the pool. A piece that cannot be
-// deleted stays counted until the folder goes with the end of the buffer. The error is
-// ErrNotResponding or nil.
-func (b *Buffer) removePieces(list []*piece) (stuck error) {
-	for _, p := range list {
-		_, err := removePiece(b.p.o.Space.Do, b.place, b.dir, p.n)
-		if err != nil {
-			b.p.log().Warn("live timeshift: piece not deleted", "buffer", b.dir, "piece", p.n, "error", err)
-			if errors.Is(err, ErrNotResponding) {
-				stuck = err
+// removePieces deletes dropped pieces in a goroutine of its own, so neither the writer nor a room
+// check waits for the disk. Their bytes count as being freed until then and come off the pool once
+// deleted. A piece that cannot be deleted stays counted, with the folder at the end of the buffer;
+// the location hears of a failure that is no hang (10 10.3).
+func (b *Buffer) removePieces(list []*piece) {
+	if len(list) == 0 {
+		return
+	}
+	var size int64
+	for _, x := range list {
+		size += x.size
+	}
+	p := b.p
+	p.at(b.place, func(u *usage) { u.freeing += size })
+	b.drops.Add(1)
+	go func() {
+		defer b.drops.Done()
+		for _, x := range list {
+			_, err := removePiece(p.o.Space.Do, b.place, b.dir, x.n)
+			p.at(b.place, func(u *usage) {
+				u.freeing -= x.size
+				if err == nil {
+					u.bytes -= x.size
+				}
+			})
+			if err == nil {
+				continue
+			}
+			p.log().Warn("live timeshift: piece not deleted", "buffer", b.dir, "piece", x.n, "error", err)
+			b.mu.Lock()
+			b.left += x.size
+			b.failed = true
+			b.mu.Unlock()
+			if !errors.Is(err, ErrNotResponding) {
+				p.o.Space.Failed(b.place, err)
 			}
 		}
-		if err == nil || !b.keep(p.size) {
-			b.p.add(b.place, -p.size)
-		}
-	}
-	return stuck
-}
-
-// keep leaves n bytes that could not be deleted to the end of the buffer; false when it was.
-func (b *Buffer) keep(n int64) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if !b.counted {
-		b.left += n
-	}
-	return !b.counted
+		p.freedSpace()
+	}()
 }
 
 // end ends the buffer once: with err nil by its owner, else on its own (storage, pool closed).
@@ -338,27 +359,41 @@ func (b *Buffer) end(err error) {
 	b.cancel()
 	b.q.discard()
 	b.p.ended(b, err)
-	go func() {
-		<-b.finished
-		_, n, derr := removeDir(b.p.o.Space.Do, b.place, b.dir)
-		b.mu.Lock()
-		size := b.left
-		b.counted = true
-		for _, p := range b.pieces {
-			size += p.size
+	go b.deleteAll()
+}
+
+// deleteAll deletes the files of the ended buffer once its writer returned and its dropped pieces
+// are deleted. What it deletes comes off the pool; what stays (a share that is away, a folder that
+// cannot be written) stays counted with its folder until a sweep deletes it.
+func (b *Buffer) deleteAll() {
+	<-b.finished
+	b.drops.Wait()
+	b.mu.Lock()
+	size := b.left
+	for _, x := range b.pieces {
+		size += x.size
+	}
+	b.pieces, b.segs = nil, nil
+	b.mu.Unlock()
+	p := b.p
+	p.at(b.place, func(u *usage) { u.freeing += size })
+	_, n, err := removeDir(p.o.Space.Do, b.place, b.dir)
+	kept := int64(0)
+	if err != nil {
+		kept = max(size-n, 0)
+		p.log().Warn("live timeshift: buffer not fully deleted", "buffer", b.dir, "bytes", n, "error", err)
+	}
+	p.at(b.place, func(u *usage) {
+		u.bytes -= size - kept
+		u.freeing -= size
+		u.dying--
+		if kept > 0 {
+			u.left[b.dir] += kept
 		}
-		b.pieces, b.segs = nil, nil
-		b.mu.Unlock()
-		if derr != nil {
-			b.p.log().Warn("live timeshift: buffer not fully deleted", "buffer", b.dir, "bytes", n, "error", derr)
-		}
-		b.p.at(b.place, func(u *usage) {
-			u.bytes -= size
-			u.dying--
-		})
-		b.p.gone(b)
-		close(b.deleted)
-	}()
+	})
+	p.gone(b)
+	close(b.deleted)
+	p.freedSpace()
 }
 
 // --- writing ---------------------------------------------------------------------------------
@@ -614,6 +649,7 @@ type writer struct {
 }
 
 func (w *writer) run() error {
+	defer w.b.p.settle(w.b) // also when the piece never got its file
 	defer func() { _ = w.closeFile() }()
 	for {
 		it, ok := w.q.take()
@@ -695,9 +731,11 @@ func (w *writer) write(data []byte) error {
 	}
 	for len(data) > 0 {
 		n := min(len(data), BlockSize-len(w.block))
+		if err := w.b.p.spend(w.b, int64(n)); err != nil {
+			return err
+		}
 		w.block = append(w.block, data[:n]...)
 		data = data[n:]
-		w.b.p.spend(w.b, int64(n))
 		w.b.mu.Lock()
 		w.cur.size += int64(n)
 		w.b.mu.Unlock()
@@ -801,6 +839,6 @@ func (b *Buffer) publish(seg Segment) {
 	}
 	b.signalLocked()
 	b.mu.Unlock()
-	_ = b.removePieces(gone)
+	b.removePieces(gone)
 	b.trim(b.p.window())
 }

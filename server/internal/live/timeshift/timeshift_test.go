@@ -201,7 +201,7 @@ func TestTimeshiftWindow(t *testing.T) {
 	check(30 * time.Minute)
 	first := b.Segments()[0]
 
-	r.pool.SetSettings(15, 0) // shorter: at once
+	r.settings(15, 0) // shorter: at once
 	check(15 * time.Minute)
 	now := b.Segments()[0]
 	if now.Seq <= first.Seq {
@@ -218,7 +218,7 @@ func TestTimeshiftWindow(t *testing.T) {
 		r.advance(time.Minute, b)
 		check(15 * time.Minute)
 	}
-	r.pool.SetSettings(60, 0) // longer: grows from now on, nothing comes back
+	r.settings(60, 0) // longer: grows from now on, nothing comes back
 	ws := b.WindowStart()
 	r.advance(5*time.Minute, b)
 	if got := b.WindowStart(); !got.Equal(ws) {
@@ -245,7 +245,7 @@ func TestTimeshiftWindow(t *testing.T) {
 		b.mu.Unlock()
 		return r.pool.Stats().Bytes == disk
 	})
-	r.pool.SetSettings(45, 0)
+	r.settings(45, 0)
 	if r.pool.Stats().MaxMinutes != DefaultMaxMinutes {
 		t.Fatal("a value off the list is not the factory 60")
 	}
@@ -265,7 +265,7 @@ func TestTimeshiftCap(t *testing.T) {
 	r.advance(10*time.Second, a, b)
 	aBefore, bBefore := a.WindowStart(), b.WindowStart()
 	limit := a.least() + b.least()
-	r.pool.SetSettings(60, limit)
+	r.settings(60, limit)
 
 	maxOver := int64(0)
 	for range 20 {
@@ -296,7 +296,7 @@ func TestTimeshiftCap(t *testing.T) {
 	}
 
 	// Nothing shrinkable is left: a new tune gets no buffer, the running ones stay.
-	r.pool.SetSettings(60, 1)
+	r.settings(60, 1)
 	_, err := r.pool.Open(Owner{Session: sessC, Tune: 1}, r.h, r.now)
 	if !errors.Is(err, ErrStorageFull) || ReasonOf(err) != ReasonStorageFull {
 		t.Fatalf("open at the cap: %v", err)
@@ -622,7 +622,7 @@ func TestTimeshiftNotResponding(t *testing.T) {
 	}
 	before := list()
 	r.space.set(func(s *fakeSpace) { s.hang = true })
-	r.pool.SetSettings(60, 1)
+	r.settings(60, 1)
 	if got := list(); got != before-1 {
 		t.Fatalf("%d pieces, want %d", got, before-1)
 	}
@@ -656,13 +656,13 @@ func TestTimeshiftCapReached(t *testing.T) {
 	}
 	// Room for three more pieces: more than the writer still has in its queue, less than a minute.
 	limit := r.pool.Stats().Bytes * 3 / 2
-	r.pool.SetSettings(60, limit)
+	r.settings(60, limit)
 	if r.pool.Stats().CapReached {
 		t.Fatal("reached below the cap")
 	}
 	r.advance(time.Minute, b)
 	waitFor(t, "the cap to be reached", func() bool { return r.pool.Stats().CapReached })
-	r.pool.SetSettings(60, 100*limit)
+	r.settings(60, 100*limit)
 	if r.pool.Stats().CapReached {
 		t.Fatal("reached after the cap was raised")
 	}
@@ -677,7 +677,7 @@ func TestTimeshiftCapReached(t *testing.T) {
 	b.Close()
 	<-b.Deleted()
 	r.space.set(func(s *fakeSpace) { s.fixed, s.reserve = 0, 0 })
-	r.pool.SetSettings(60, 1)
+	r.settings(60, 1)
 	if r.pool.Stats().CapReached {
 		t.Fatal("reached by an empty pool")
 	}
@@ -817,7 +817,7 @@ func TestTimeshiftCursor(t *testing.T) {
 	if len(pieces) == 0 {
 		t.Fatal("the cursor did not cross into another piece")
 	}
-	r.pool.SetSettings(15, 0)
+	r.settings(15, 0)
 	b.mu.Lock()
 	b.dropLocked()
 	b.mu.Unlock()

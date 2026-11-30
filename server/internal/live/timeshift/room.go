@@ -34,10 +34,16 @@ import (
 // usage is what the buffers of one location take.
 type usage struct {
 	place Place
-	bytes int64 // their pieces, deletions in progress included
+	bytes int64 // their pieces, deletions in progress and leftovers included
 	block int64 // the part of bytes that is not on the disk yet
 	grant int64 // promised to running pieces and not written yet
-	dying int   // ended buffers whose files are not gone yet
+	dying int   // ended buffers whose deletion has not finished
+	// freeing is the part of bytes whose deletion runs: it is space only once it finished, and
+	// until then nobody is shortened for it.
+	freeing int64
+	// left are the bytes of folders that could not be deleted, by folder name: they stay counted
+	// until a sweep deletes them.
+	left map[string]int64
 }
 
 // at changes the usage of pl.
@@ -46,14 +52,11 @@ func (p *Pool) at(pl Place, fn func(u *usage)) {
 	defer p.useMu.Unlock()
 	u := p.use[pl.Root.Dir()]
 	if u == nil {
-		u = &usage{place: pl}
+		u = &usage{place: pl, left: map[string]int64{}}
 		p.use[pl.Root.Dir()] = u
 	}
 	fn(u)
 }
-
-// add counts n bytes at pl.
-func (p *Pool) add(pl Place, n int64) { p.at(pl, func(u *usage) { u.bytes += n }) }
 
 // grant promises n bytes to the running piece of b.
 func (p *Pool) grant(b *Buffer, n int64) {
@@ -63,18 +66,19 @@ func (p *Pool) grant(b *Buffer, n int64) {
 	})
 }
 
-// settle ends what is promised to the piece of b.
+// settle ends what is promised to the piece of b; once more is without effect.
 func (p *Pool) settle(b *Buffer) {
 	p.at(b.place, func(u *usage) {
 		u.grant -= b.grant
 		b.grant = 0
 	})
+	p.freedSpace()
 }
 
 // spend counts n bytes that the running piece of b takes, out of its promise. A piece that
-// outgrows it gets more like a new piece does; without room it goes on all the same.
-func (p *Pool) spend(b *Buffer, n int64) {
-	for done := false; !done; {
+// outgrows it asks for more like a new piece does and writes nothing without it.
+func (p *Pool) spend(b *Buffer, n int64) error {
+	for {
 		short := int64(0)
 		p.at(b.place, func(u *usage) {
 			if short = n - b.grant; short > 0 {
@@ -84,15 +88,30 @@ func (p *Pool) spend(b *Buffer, n int64) {
 			u.grant -= n
 			u.bytes += n
 			u.block += n
-			done = true
 		})
-		if !done {
-			more := max(short, b.more)
-			if err := p.room(b, more); err != nil {
-				p.grant(b, more)
-			}
+		if short <= 0 {
+			return nil
+		}
+		if err := p.room(b, max(short, b.more)); err != nil {
+			return err
 		}
 	}
+}
+
+// freedSpace wakes everyone who waits for room: a deletion finished, a promise ended, a setting
+// changed.
+func (p *Pool) freedSpace() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	close(p.space)
+	p.space = make(chan struct{})
+}
+
+// spaceChanged is closed at the next freedSpace.
+func (p *Pool) spaceChanged() <-chan struct{} {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.space
 }
 
 // sameLocation: after a move and back one folder has several IDs.
@@ -134,68 +153,60 @@ func (p *Pool) effectiveCap(pl Place) int64 {
 // errCap: the cap leaves no room.
 var errCap = fmt.Errorf("timeshift: cap reached: %w", ErrStorageFull)
 
-// freeLimit is how long room waits for the deletions of ended buffers.
-const freeLimit = 20 * time.Second
-
 // room promises need more bytes to the running piece of b: below the cap of its location and
 // above the reserve of its volume (10 9, 10.2). It shortens the largest buffers that keep at
-// least MinKeep, and when none does it waits for buffers that are being deleted (a viewer who
-// switches the channel near the cap). ErrStorageFull when there still is no room; then nothing is
-// promised.
+// least MinKeep, one piece at a time, and waits for each deletion: space counts only once it is
+// deleted, and while a deletion runs that would help (a piece just dropped, a viewer who switched
+// the channel) nobody else is shortened. It never waits under lockRoom. ErrStorageFull when there
+// is no room and nothing to wait for; then nothing is promised.
 func (p *Pool) room(b *Buffer, need int64) error {
-	var late chan struct{}
 	for {
-		p.mu.Lock()
-		freed := p.freed
-		p.mu.Unlock()
-		err := p.tryRoom(b, need)
-		if !errors.Is(err, ErrStorageFull) || !p.dying(b.place, errors.Is(err, errCap)) {
+		changed := p.spaceChanged()
+		wait, err := p.tryRoom(b, need)
+		if !wait {
 			return err
-		}
-		if late == nil {
-			late = make(chan struct{})
-			defer p.after(freeLimit, func() { close(late) })()
 		}
 		select {
-		case <-freed:
+		case <-changed:
 		case <-b.done:
 			return ErrClosed
-		case <-late:
-			return err
 		}
 	}
 }
 
-// dying reports whether an ended buffer is being deleted at the location of pl, or with the
-// reserve on its volume.
-func (p *Pool) dying(pl Place, locationOnly bool) bool {
+// pendingAt reports whether a deletion runs at a place of in.
+func (p *Pool) pendingAt(in func(Place) bool) bool {
 	p.useMu.Lock()
 	defer p.useMu.Unlock()
 	for _, u := range p.use {
-		if u.dying > 0 && (sameLocation(u.place, pl) || !locationOnly && p.sameVolume(u.place, pl)) {
+		if (u.dying > 0 || u.freeing > 0) && in(u.place) {
 			return true
 		}
 	}
 	return false
 }
 
-func (p *Pool) tryRoom(b *Buffer, need int64) error {
+// tryRoom promises need to b if it fits, else shortens one buffer; wait says that a deletion runs
+// that may make room.
+func (p *Pool) tryRoom(b *Buffer, need int64) (wait bool, err error) {
 	defer p.lockRoom(b.place)()
-	for {
-		err := p.promise(b, need)
-		if !errors.Is(err, ErrStorageFull) {
-			return err
-		}
-		done, stuck := p.shrinkLargest(func(x Place) bool {
-			return sameLocation(x, b.place) || !errors.Is(err, errCap) && p.sameVolume(x, b.place)
-		})
-		if stuck != nil {
-			return errors.Join(ErrStorageMissing, stuck)
-		}
-		if !done {
-			return err
-		}
+	if b.isEnded() {
+		return false, ErrClosed
 	}
+	err = p.promise(b, need)
+	if !errors.Is(err, ErrStorageFull) {
+		return false, err
+	}
+	in := func(x Place) bool {
+		return sameLocation(x, b.place) || !errors.Is(err, errCap) && p.sameVolume(x, b.place)
+	}
+	if p.pendingAt(in) {
+		return true, nil
+	}
+	if p.shrinkLargest(in) {
+		return true, nil
+	}
+	return false, err
 }
 
 // promise grants need bytes to b if they fit now; the caller holds lockRoom. It adds up what is
@@ -235,14 +246,7 @@ func (p *Pool) pending(pl Place) (n int64) {
 // last complete one, then its piece passes the cap, and below the reserve b ends. AK-L-128 and
 // AK-L-152 are not met here.
 func (p *Pool) squeeze(b *Buffer, need int64, full error) error {
-	for {
-		dropped, stuck := b.roll()
-		if stuck != nil {
-			return errors.Join(ErrStorageMissing, stuck)
-		}
-		if !dropped {
-			break
-		}
+	for b.roll() {
 		if full = p.room(b, need); !errors.Is(full, ErrStorageFull) {
 			return full
 		}
@@ -342,8 +346,9 @@ func (p *Pool) admit(b *Buffer) error {
 }
 
 // shrinkLargest shortens the largest buffer at the places of in that keeps at least MinKeep by its
-// oldest piece; its results are those of Buffer.shrink.
-func (p *Pool) shrinkLargest(in func(Place) bool) (bool, error) {
+// oldest piece, whose deletion then runs. A buffer whose deletion failed is shortened no more: its
+// window would shrink without any space coming free (the location heard of the failure).
+func (p *Pool) shrinkLargest(in func(Place) bool) bool {
 	p.mu.Lock()
 	list := p.buffersLocked()
 	p.mu.Unlock()
@@ -353,21 +358,22 @@ func (p *Pool) shrinkLargest(in func(Place) bool) (bool, error) {
 	}
 	all := make([]sized, 0, len(list))
 	for _, b := range list {
-		if in(b.place) {
+		if in(b.place) && !b.stuck() {
 			all = append(all, sized{b, b.Bytes()})
 		}
 	}
 	slices.SortFunc(all, func(x, y sized) int { return cmp.Or(cmp.Compare(y.n, x.n), cmp.Compare(x.b.dir, y.b.dir)) })
 	for _, s := range all {
-		if ok, err := s.b.shrink(p.o.MinKeep); ok {
-			return true, err
+		if s.b.shrink(p.o.MinKeep) {
+			return true
 		}
 	}
-	return false, nil
+	return false
 }
 
 // enforceCap shortens buffers while their location lies over its cap with what is promised (a
-// lowered cap acts at once, by the same rule).
+// lowered cap acts at once, by the same rule), one piece at a time: it waits for each deletion, so
+// a deletion that fails or hangs shortens nothing further.
 func (p *Pool) enforceCap() {
 	p.mu.Lock()
 	places := map[string]Place{}
@@ -381,16 +387,26 @@ func (p *Pool) enforceCap() {
 }
 
 func (p *Pool) enforceCapAt(place Place) {
-	defer p.lockRoom(place)()
+	here := func(x Place) bool { return sameLocation(x, place) }
 	for {
-		cp := p.effectiveCap(place)
-		over := false
-		p.at(place, func(u *usage) { over = cp > 0 && u.bytes+u.grant > cp })
-		if !over {
+		changed := p.spaceChanged()
+		wait := func() bool {
+			defer p.lockRoom(place)()
+			cp := p.effectiveCap(place)
+			over := false
+			p.at(place, func(u *usage) { over = cp > 0 && u.bytes+u.grant > cp })
+			if !over {
+				return false
+			}
+			p.atCap()
+			return p.pendingAt(here) || p.shrinkLargest(here)
+		}()
+		if !wait {
 			return
 		}
-		p.atCap()
-		if ok, stuck := p.shrinkLargest(func(x Place) bool { return sameLocation(x, place) }); !ok || stuck != nil {
+		select {
+		case <-changed:
+		case <-p.ctx.Done():
 			return
 		}
 	}

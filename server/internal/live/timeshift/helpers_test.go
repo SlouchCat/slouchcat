@@ -402,3 +402,27 @@ const (
 	sessC = "01JDZ8Q4C0CCCCCCCCCCCCCCCC"
 	sessD = "01JDZ8Q4D0DDDDDDDDDDDDDDDD"
 )
+
+// settings changes the settings and waits until the buffers follow them: the adjustment in the
+// background ran and no deletion is pending.
+func (r *rig) settings(maxMinutes int, capBytes int64) {
+	r.t.Helper()
+	r.pool.SetSettings(maxMinutes, capBytes)
+	r.idle()
+}
+
+// idle waits until no adjustment and no deletion of the pool runs.
+func (r *rig) idle() {
+	r.t.Helper()
+	waitFor(r.t, "the pool to settle", func() bool {
+		r.pool.mu.Lock()
+		busy := r.pool.adjusting
+		r.pool.mu.Unlock()
+		r.pool.useMu.Lock()
+		defer r.pool.useMu.Unlock()
+		for _, u := range r.pool.use {
+			busy = busy || u.freeing > 0
+		}
+		return !busy
+	})
+}
