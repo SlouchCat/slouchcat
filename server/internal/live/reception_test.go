@@ -953,6 +953,54 @@ func TestReceptionResumeBeforePrecaution(t *testing.T) {
 	}
 }
 
+// TestReceptionSwitchedHoldsFollowTheSwitch (review of stage 3, M4; E-28-02 (b)): a preload or
+// «automatisch» that hangs itself on the stream of a viewer from a source with the switch off ends
+// with the viewer instead of keeping that connection; «automatisch» starts again on the entry of a
+// source with the switch on.
+func TestReceptionSwitchedHoldsFollowTheSwitch(t *testing.T) {
+	e := rcpNew(t, 3, 4)
+	off := e.res.chans[3].entries[0]
+	off.StreamID, off.SourceID, off.PreloadEnabled = 31, 31, false
+	on := e.res.chans[3].entries[0]
+	on.StreamID, on.SourceID, on.Rank = 32, 32, 2
+	e.res.setEntries(3, []Entry{off, on})
+	source := func() int64 {
+		e.s.mu.Lock()
+		defer e.s.mu.Unlock()
+		if st := e.s.streams[3]; st != nil && !st.ending {
+			return st.cur.SourceID
+		}
+		return 0
+	}
+
+	v := e.viewer(3, "s3")
+	p, err := e.s.acquireKind(t.Context(), 3, holdPreload, "s9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Release(EndOther)
+	if p.Err() == nil {
+		t.Fatal("the preload keeps the connection to a source with the switch off")
+	}
+	e.gone(3)
+
+	e.store.strategy(3, StrategyAutomatic, 0)
+	release, _ := e.s.AdmitSession(t.Context())
+	defer release()
+	v = e.viewer(3, "s3")
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	if got := e.running()[3]; !slices.Equal(got, []string{ReasonViewer, ReasonAutomatic}) || source() != 31 {
+		t.Fatalf("with the viewer: %v on source %d", got, source())
+	}
+	v.Release(EndByViewer)
+	e.tick(time.Second)
+	e.settle()
+	if got := e.running()[3]; !slices.Equal(got, []string{ReasonAutomatic}) || source() != 32 {
+		t.Fatalf("«automatisch» after the viewer: %v on source %d, want source 32", got, source())
+	}
+}
+
 // TestReceptionStaggeredStart is the CI part of AK-L-280 and AK-L-065 (without recordings): 20
 // permanent channels on 2 sources start by themselves after the start of the server, at most
 // 2 starts a second and never two at once on the same source; those the caps do not carry are

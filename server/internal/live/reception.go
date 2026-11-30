@@ -380,10 +380,11 @@ func (r *reception) restingLocked(st *stream) bool {
 
 // attachLocked hangs the wanted hold of the channel on its stream when one runs anyway (a viewer
 // started it): no second connection, and a deferred channel runs again (5.3 restart rule 4).
+// «Automatisch» hangs itself only on a stream it may keep (switchedAllowedLocked).
 func (r *reception) attachLocked(channelID int64, kind holdKind) bool {
 	s := r.s
 	st := s.streams[channelID]
-	if st == nil || st.ending || st.hidden {
+	if st == nil || st.ending || st.hidden || (kind.switched() && !st.switchedAllowedLocked()) {
 		return false
 	}
 	r.held[channelID] = s.addHoldLocked(st, kind, receptionOwner)

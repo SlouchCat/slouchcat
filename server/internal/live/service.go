@@ -349,6 +349,20 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 				s.mu.Unlock()
 				return nil, model.ErrNotFound
 			}
+			if kind.switched() && !st.switchedAllowedLocked() {
+				// The stream receives from a source with the switch off (a viewer started it):
+				// a preload or «automatisch» does not hang itself on it. Without a hold (grace)
+				// it ends, and the new stream takes an entry of a source with the switch on.
+				if len(st.holds) > 0 {
+					s.mu.Unlock()
+					return nil, ErrPrecautionRefused
+				}
+				s.endLocked(st, nil, "precaution")
+				done := st.done
+				s.mu.Unlock()
+				waitDone(ctx, done, s.k.endWait)
+				continue
+			}
 			h := s.addHoldLocked(st, kind, owner)
 			if kind == holdViewer {
 				s.attachViewerLocked(st)
@@ -500,6 +514,17 @@ func (s *Service) dropHoldLocked(h *Hold, e End) {
 		return
 	}
 	delete(st.holds, h)
+	if len(st.holds) > 0 && !st.ending && !st.switchedAllowedLocked() {
+		// Only preloads and «automatisch» are left on a source with the switch off: they end
+		// (E-28-02 (b); review of stage 3, M4). The reception and the preloading start them again
+		// on an entry of a source with the switch on, if the channel has one.
+		for o := range st.holds {
+			o.gone = true
+			o.err = &StreamError{Code: CodeUnavailable}
+			close(o.done)
+		}
+		clear(st.holds)
+	}
 	if len(st.holds) > 0 || st.ending {
 		return
 	}

@@ -239,6 +239,23 @@ func (st *stream) entryAllowedLocked(e Entry) bool {
 	return e.PreloadEnabled || !st.switchedOnlyLocked()
 }
 
+// switchedAllowedLocked reports whether holds of the switched kinds (preload, «automatisch») may
+// be on the stream: its current entry comes from a source with the switch «Vorladen für Sender
+// dieser Quelle» on, or another hold (a viewer, a durable channel, a check) keeps the stream anyway
+// (E-28-02 (b); review of stage 3, M4). They never keep a connection to a source with the switch
+// off by themselves.
+func (st *stream) switchedAllowedLocked() bool {
+	if st.cur.PreloadEnabled {
+		return true
+	}
+	for h := range st.holds {
+		if !h.kind.switched() {
+			return true
+		}
+	}
+	return false
+}
+
 // keepsAgainstLocked decides pattern B (architecture 5.3): st broke right after other built a
 // connection to the same source. st keeps the one connection when it has a consumer, or when it is
 // a durable channel and other serves no consumer; otherwise the newer connection stays (a durable
