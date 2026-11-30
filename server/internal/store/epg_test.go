@@ -237,6 +237,116 @@ func TestOpenEPGWrongVersion(t *testing.T) {
 	}
 }
 
+// S5 of the review of stage 2: a file of the current version whose schema was changed (a view, a
+// trigger, a changed table) is refused with ErrEPGVersion and rebuilt; both pools run with
+// trusted_schema off.
+func TestOpenEPGChangedSchema(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for name, change := range map[string]string{
+		"view":          "CREATE VIEW epg_x AS SELECT 1",
+		"trigger":       "CREATE TRIGGER epg_x AFTER INSERT ON epg_images BEGIN DELETE FROM epg_titles; END",
+		"changed table": "ALTER TABLE epg_images ADD COLUMN extra TEXT",
+		"dropped index": "DROP INDEX epg_programmes_icon",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "epg.db")
+			db, err := OpenEPG(ctx, path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, pool := range []*sql.DB{db.Write, db.Read} {
+				var trusted int
+				if err := pool.QueryRowContext(ctx, "PRAGMA trusted_schema").Scan(&trusted); err != nil || trusted != 0 {
+					t.Errorf("trusted_schema = %d, %v", trusted, err)
+				}
+			}
+			if _, err := db.Write.ExecContext(ctx, change); err != nil {
+				t.Fatal(err)
+			}
+			_ = db.Close()
+			if db, err := OpenEPG(ctx, path); !errors.Is(err, ErrEPGVersion) {
+				if db != nil {
+					_ = db.Close()
+				}
+				t.Fatalf("OpenEPG = %v, want ErrEPGVersion", err)
+			}
+		})
+	}
+	// The same schema opens again.
+	path := filepath.Join(t.TempDir(), "epg.db")
+	db, err := OpenEPG(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	openTestEPG(t, path)
+}
+
+// C4 of the review of stage 2: a file that is no database is ErrEPGCorrupt (the caller rebuilds
+// it); an error of the file system is neither ErrEPGCorrupt nor ErrEPGVersion (the file stays).
+func TestOpenEPGCorruptAndOtherErrors(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	junk := filepath.Join(dir, "junk.db")
+	if err := os.WriteFile(junk, []byte(strings.Repeat("kein SQLite ", 1000)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := OpenEPG(ctx, junk); !errors.Is(err, ErrEPGCorrupt) {
+		if db != nil {
+			_ = db.Close()
+		}
+		t.Fatalf("junk: %v, want ErrEPGCorrupt", err)
+	}
+	// A damaged page: the header stays, a page of a table is overwritten.
+	path := filepath.Join(dir, "epg.db")
+	db, err := OpenEPG(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2000 {
+		if _, err := db.Write.ExecContext(ctx, "INSERT INTO epg_titles (kind, text, text_norm) VALUES ('title', ?, ?)",
+			fmt.Sprintf("Titel %d %s", i, strings.Repeat("x", 100)), "t"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Write.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy(b[len(b)-3*4096:], strings.Repeat("\xff", 4096))
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := OpenEPG(ctx, path); !errors.Is(err, ErrEPGCorrupt) {
+		if db != nil {
+			_ = db.Close()
+		}
+		t.Fatalf("damaged page: %v, want ErrEPGCorrupt", err)
+	}
+	// No permission on the directory: another error, the file is not touched.
+	if os.Geteuid() != 0 {
+		locked := filepath.Join(t.TempDir(), "locked")
+		if err := os.Mkdir(locked, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(locked, 0o500); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+		_, err := OpenEPG(ctx, filepath.Join(locked, "epg.db"))
+		if err == nil || errors.Is(err, ErrEPGCorrupt) || errors.Is(err, ErrEPGVersion) {
+			t.Fatalf("no permission: %v", err)
+		}
+	}
+}
+
 // epg.db is a store of its own (E-28-24 (a), AK-L-118 part): slouchcat.db holds none of its
 // tables, and a write transaction held on epg.db does not block a write to slouchcat.db.
 func TestEPGSeparateFromMainDatabase(t *testing.T) {
