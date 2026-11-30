@@ -98,9 +98,10 @@ func (s *Service) yieldLocked(st *stream, sourceID int64) {
 				if !st.isReady() {
 					// A restart that gives way before it runs: the channel was not received in
 					// between, so it stays deferred since then and is reported (E-28-32; second
-					// review of stage 3, finding 9). It is no failed restart (5.3 rule 3).
+					// review of stage 3, finding 9). It is no failed restart (5.3 rule 3), so the
+					// log says it was deferred again (third review, N4).
 					d.Cause, d.sourceID, d.ring, d.fitSince = cause, sourceID, st.ring, time.Time{}
-					r.event(st.channelID, EventResumeFailed, cause, map[string]any{"attempts": d.Attempts})
+					r.event(st.channelID, EventDeferred, cause, nil)
 					return
 				}
 				r.resumedLocked(st.channelID, d) // it ran: giving way now is a new deferral

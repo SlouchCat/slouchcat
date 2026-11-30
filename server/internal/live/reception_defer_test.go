@@ -54,7 +54,7 @@ func TestDeferredBehindDurableBlocksNothing(t *testing.T) {
 // TestDisplacedRestartIsReported (second review of stage 3, finding 9; E-28-32 (A), 04 5.3 rule 3):
 // a deferred channel whose restarts give way to viewers again and again before they run was never
 // received in between. It has been deferred since the first time, keeps its number of failed
-// restarts, and is reported after 10 minutes. A restart that ran ends the deferral: giving way after
+// restarts, is logged as deferred again (not as a failed restart), and is reported after 10 minutes. A restart that ran ends the deferral: giving way after
 // that is a new one.
 func TestDisplacedRestartIsReported(t *testing.T) {
 	e := rcpNew(t, 3, 1)
@@ -86,6 +86,15 @@ func TestDisplacedRestartIsReported(t *testing.T) {
 		if d == nil || !d.Since.Equal(first.Since) || d.Attempts != 2 || d.Cause != DeferYielded {
 			t.Fatalf("after %d restarts that gave way: %+v, want since %v and 2 failed restarts", displaced, d, first.Since)
 		}
+	}
+	// The log calls it what it is: the channel gave way again, no restart failed (third review of
+	// stage 3, N4).
+	e.s.mu.Lock()
+	_, failed := e.s.ev.last[eventKey{channel: 1, kind: EventResumeFailed}]
+	again := e.s.ev.last[eventKey{channel: 1, kind: EventDeferred}]
+	e.s.mu.Unlock()
+	if failed || !again.After(first.Since) {
+		t.Fatalf("events: resume_failed %v, last deferred %v, want no failed restart and a deferral after %v", failed, again, first.Since)
 	}
 	e.tick(time.Second)
 	e.alerts.mu.Lock()
