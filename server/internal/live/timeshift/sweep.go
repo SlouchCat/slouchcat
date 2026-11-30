@@ -20,7 +20,9 @@ import (
 func (p *Pool) Sweep(context.Context) (model.LiveStorageCleanup, error) {
 	now := p.o.Now()
 	p.background("earlier", func() { p.sweepEarlier(now, 0) })
-	if _, err := p.o.Space.Place(); err != nil {
+	if _, err := p.o.Space.Place(); errors.Is(err, ErrNotResponding) {
+		return model.LiveStorageCleanup{At: now, NotResponding: true}, nil // it could not look
+	} else if err != nil {
 		return model.LiveStorageCleanup{}, err
 	}
 	return p.sweepCurrent(now, 0), nil

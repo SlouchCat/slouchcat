@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // TestTimeshiftOldFolderOnReturn: a share comes back with the folder of the tune on it, because it
@@ -275,4 +277,51 @@ func TestTimeshiftFolderChecked(t *testing.T) {
 	if got := files(t, r.dir); len(got) != 0 || exists(filepath.Join(r.dir, sessA+"-1")) {
 		t.Fatalf("written without the marker: %v", got)
 	}
+}
+
+// TestTimeshiftLocationSlow: a location that does not answer for a while (a share that reconnects,
+// 10 10.1) costs the buffer a gap, not the buffer: no new piece and no new buffer while it hangs,
+// and once it answers the buffer goes on with a discontinuity (O-2). It ends only when the location
+// turns missing.
+func TestTimeshiftLocationSlow(t *testing.T) {
+	r := newRig(t, func(o *Options) { o.Tick = 5 * time.Millisecond })
+	r.g.SetFrameBytes(60_000, 20_000) // 220 KB/s: the backlog of 16 MiB holds about 75 s
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(25*time.Second, b)
+	rooms := func() int {
+		r.space.mu.Lock()
+		defer r.space.mu.Unlock()
+		return r.space.rooms
+	}
+	r.space.set(func(s *fakeSpace) { s.slow = true })
+	before := rooms()
+	r.write(90 * time.Second)
+	waitFor(t, "the writer to ask again and again", func() bool { return rooms() > before+5 })
+	if b.isEnded() {
+		t.Fatalf("the buffer ended while the location did not answer: %v", b.Err())
+	}
+	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, r.h, r.now); !errors.Is(err, ErrNotResponding) {
+		t.Fatalf("open while the location does not answer: %v", err)
+	}
+	last := b.Segments()[len(b.Segments())-1].Seq
+	if b.q.size() < MaxBacklog/2 {
+		t.Fatalf("backlog %d: the stream did not overrun it", b.q.size())
+	}
+	r.space.set(func(s *fakeSpace) { s.slow = false })
+	waitFor(t, "the backlog to reach the disk", func() bool { return b.q.size() == 0 })
+	r.advance(20*time.Second, b)
+	if b.isEnded() {
+		t.Fatalf("ended: %v", b.Err())
+	}
+	gap := false
+	for _, s := range b.Segments() {
+		gap = gap || s.Seq > last && s.Discontinuity
+	}
+	if !gap {
+		t.Fatal("no discontinuity after the gap")
+	}
+	r.space.set(func(s *fakeSpace) { s.health, s.since = model.LiveStorageMissing, r.now })
+	r.pool.tick(r.now)
+	waitFor(t, "the buffer to end with the location", b.isEnded)
 }

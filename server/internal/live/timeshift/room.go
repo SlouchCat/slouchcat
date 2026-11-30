@@ -159,18 +159,28 @@ var errCap = fmt.Errorf("timeshift: cap reached: %w", ErrStorageFull)
 // deleted, and while a deletion runs that would help (a piece just dropped, a viewer who switched
 // the channel) nobody else is shortened. It never waits under lockRoom. ErrStorageFull when there
 // is no room and nothing to wait for; then nothing is promised.
+//
+// A location that does not answer gets no new piece either; room asks again every Tick until it
+// answers or the buffer ends (the location counts as missing only after its hang limit, O-2).
 func (p *Pool) room(b *Buffer, need int64) error {
 	for {
 		changed := p.spaceChanged()
 		wait, err := p.tryRoom(b, need)
-		if !wait {
+		again, stop := make(chan struct{}), func() bool { return false }
+		switch {
+		case errors.Is(err, ErrNotResponding):
+			stop = p.after(p.o.Tick, func() { close(again) })
+		case !wait:
 			return err
 		}
 		select {
 		case <-changed:
+		case <-again:
 		case <-b.done:
+			stop()
 			return ErrClosed
 		}
+		stop()
 	}
 }
 

@@ -44,6 +44,7 @@ type Pool struct {
 	adjusting   bool      // adjust runs
 	adjustAgain bool      // the settings changed since adjust looked
 	lostAt      time.Time // buffers ended on the location; zero = none waiting for recovery
+	badAt       time.Time // the last tick that found the location missing, unwritable or not responding
 	lastPlace   string    // the path of the location in use at the last look
 	notAlive    map[Owner]time.Time
 	orphanSeen  map[int64]map[string]time.Time // by place ID: folder without an active tune since
@@ -254,6 +255,10 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		return nil, err
 	}
 	if err != nil {
+		if errors.Is(err, ErrNotResponding) || errors.Is(err, ErrStorageMissing) {
+			p.lost(err)
+			return nil, errors.Join(ErrStorageMissing, err) // the location knows it already
+		}
 		p.o.Space.Failed(place, err)
 		if errors.Is(err, errNoSpace) {
 			return nil, errors.Join(ErrStorageFull, err)
@@ -449,12 +454,16 @@ func (p *Pool) tick(now time.Time) {
 			delete(p.notAlive, o)
 		}
 	}
-	if pl, err := p.o.Space.Place(); err == nil {
+	pl, perr := p.o.Space.Place()
+	if perr == nil {
 		p.lastPlace = pl.Root.Dir()
 	}
+	if bad || perr != nil { // missing, unwritable or not responding
+		p.badAt = now
+	}
 	recovered := false
-	if !p.lostAt.IsZero() && (health == model.LiveStorageReady || health == model.LiveStorageLow) &&
-		now.Sub(later(since, p.lostAt)) >= RecoverAfter {
+	if !p.lostAt.IsZero() && perr == nil && (health == model.LiveStorageReady || health == model.LiveStorageLow) &&
+		now.Sub(later(later(since, p.lostAt), p.badAt)) >= RecoverAfter {
 		p.lostAt, recovered = time.Time{}, true
 	}
 	p.mu.Unlock()

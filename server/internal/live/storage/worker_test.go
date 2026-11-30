@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,7 +39,7 @@ func (r *rig) within(what string, fn func()) {
 // often they ask, the answers say so, another folder is not affected, and the location comes back.
 func TestStorageHangs(t *testing.T) {
 	r := newRig(t)
-	r.m.stepTimeout = time.Second
+	r.m.stepTimeout, r.m.hangLimit = time.Second, 3*time.Second
 	r.start()
 	pool := timeshift.NewPool(timeshift.Options{Space: r.m, Now: r.m.o.Now, Logger: slog.New(slog.DiscardHandler)})
 	t.Cleanup(pool.Close)
@@ -60,12 +61,18 @@ func TestStorageHangs(t *testing.T) {
 		}
 	})
 	for range 20 {
+		// O-2: shown at once, missing only after the hang limit.
 		r.within("check", func() {
-			if l := r.check(); !l.NotResponding || l.Health != HealthMissing {
+			if l := r.check(); !l.NotResponding || l.Health != HealthReady {
 				t.Errorf("location %+v", l)
 			}
 		})
-		wantErr(t, r.room(p, 1), timeshift.ErrStorageMissing)
+		err := r.room(p, 1)
+		wantErr(t, err, timeshift.ErrStorageMissing)
+		wantErr(t, err, timeshift.ErrNotResponding)
+		if _, err := r.m.Place(); !errors.Is(err, timeshift.ErrNotResponding) {
+			t.Errorf("place while it hangs: %v", err)
+		}
 		start := time.Now()
 		if err := r.m.Do(p, func() error { t.Error("ran beside the stuck step"); return nil }); !errors.Is(err, timeshift.ErrNotResponding) {
 			t.Errorf("step: %v", err)
@@ -99,6 +106,10 @@ func TestStorageHangs(t *testing.T) {
 		if r.hung != 1 {
 			t.Errorf("%d steps hang, want 1", r.hung)
 		}
+	})
+	r.wait("the location to turn missing after the hang limit", func() bool {
+		h, _ := r.m.Health()
+		return h == HealthMissing
 	})
 
 	release()
@@ -146,4 +157,27 @@ func TestStorageSlowIsNotStuck(t *testing.T) {
 	if l := r.check(); l.NotResponding || l.Health != HealthReady {
 		t.Fatalf("location %+v", l)
 	}
+}
+
+// Review H3: a busy disk whose steps each return in time is no failure, however long the queue:
+// only the run of one step counts.
+func TestStorageBusyIsNotStuck(t *testing.T) {
+	r := newRig(t)
+	r.m.stepTimeout = time.Second
+	r.start()
+	p := r.place()
+	r.set(func() { r.delay = 300 * time.Millisecond })
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for range 8 {
+		wg.Go(func() { errs <- r.room(p, 1) })
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("room on a busy disk: %v", err)
+		}
+	}
+	r.wantHealth(HealthReady)
 }

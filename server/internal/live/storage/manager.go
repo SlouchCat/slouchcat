@@ -95,6 +95,7 @@ type Manager struct {
 	info func(*os.File) (folderInfo, error) // dirInfo; tests replace it
 
 	stepTimeout time.Duration // tests shorten it
+	hangLimit   time.Duration // tests shorten it
 
 	setMu sync.Mutex // serialises Start, the checks and SetLocation
 
@@ -126,7 +127,7 @@ func New(db *store.DB, o Options) *Manager {
 		o.Logger = slog.Default()
 	}
 	return &Manager{db: db, read: liveq.New(db.Read), o: o, info: dirInfo, old: map[int64]Location{}, left: map[int64]bool{},
-		stepTimeout: stepTimeout, workers: map[string]*worker{},
+		stepTimeout: stepTimeout, hangLimit: hangLimit, workers: map[string]*worker{},
 		notified: map[string]bool{}, dirty: make(chan struct{}, 1)}
 }
 
@@ -320,7 +321,11 @@ func (m *Manager) check(ctx context.Context) error {
 	}
 	e, err := step(m, loc.Path, func(ctx context.Context) (examined, error) { return m.examine(ctx, loc) })
 	if hangs(err) {
-		e = examined{health: HealthMissing, dev: loc.DeviceNo}
+		// A folder that does not answer is shown at once (notResponding) and missing only after
+		// hangLimit: a share that reconnects costs a gap, not the buffers (O-2, 10 10.1, 10.3).
+		m.hanging(loc.ID, loc.Path)
+		m.o.Logger.WarnContext(ctx, "live storage not responding", "location_id", loc.ID)
+		return m.save(ctx)
 	}
 	health, free, total := e.health, e.free, e.total
 	if err != nil {
@@ -447,11 +452,15 @@ func toInt64(v uint64) int64 {
 
 func usable(health string) bool { return health != HealthMissing && health != HealthUnwritable }
 
-// Place returns the location in use while it is neither missing nor unwritable.
+// Place returns the location in use while it is neither missing nor unwritable, and not while it
+// does not respond: no new buffer starts there then.
 func (m *Manager) Place() (timeshift.Place, error) {
 	loc := m.snapshot()
 	if loc.ID == 0 || !usable(loc.Health) {
 		return timeshift.Place{}, fmt.Errorf("live storage %s: %w", loc.Health, timeshift.ErrStorageMissing)
+	}
+	if m.notResponding(loc.Path) {
+		return timeshift.Place{}, fmt.Errorf("live storage: %w", errors.Join(timeshift.ErrStorageMissing, timeshift.ErrNotResponding))
 	}
 	root, err := paths.NewRoot(loc.Path)
 	if err != nil {
@@ -481,6 +490,10 @@ func (m *Manager) Room(p timeshift.Place, need int64) (spare int64, err error) {
 		return s, err
 	})
 	free, total := s.free, s.total
+	if hangs(err) {
+		m.hanging(p.ID, loc.Path)
+		return 0, errors.Join(timeshift.ErrStorageMissing, err)
+	}
 	if err != nil {
 		m.found(p.ID, HealthMissing, 0, 0)
 		return 0, errors.Join(timeshift.ErrStorageMissing, err)
@@ -495,14 +508,16 @@ func (m *Manager) Room(p timeshift.Place, need int64) (spare int64, err error) {
 	return spare, nil
 }
 
-// Failed takes a write error on p (10 10.3): a full disk is «full», anything else «unwritable».
+// Failed takes a write error on p (10 10.3): a full disk is «full», anything else «unwritable». A
+// write that hangs makes the location missing only after hangLimit.
 func (m *Manager) Failed(p timeshift.Place, err error) {
+	if hangs(err) {
+		m.hanging(p.ID, p.Root.Dir())
+		return
+	}
 	health := HealthUnwritable
-	switch {
-	case noSpace(err):
+	if noSpace(err) {
 		health = HealthFull
-	case hangs(err):
-		health = HealthMissing
 	}
 	m.o.Logger.Warn("live storage write", "location_id", p.ID, "health", health, "err", err)
 	m.found(p.ID, health, 0, 0)
@@ -523,8 +538,12 @@ func (m *Manager) found(id int64, health string, free, total uint64) {
 	}
 }
 
-// Health is the health of the location in use and since when.
+// Health is the health of the location in use and since when; a folder whose step has run for
+// hangLimit is missing from then on.
 func (m *Manager) Health() (string, time.Time) {
+	if loc := m.snapshot(); loc.ID != 0 {
+		m.hanging(loc.ID, loc.Path)
+	}
 	loc := m.snapshot()
 	return loc.Health, loc.HealthSince
 }

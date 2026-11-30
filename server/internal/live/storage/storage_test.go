@@ -53,6 +53,7 @@ type rig struct {
 	dev         int64                    // is added to the device number
 	hang        map[string]chan struct{} // the free space of these folders waits for the channel
 	hung        int                      // how many calls did
+	delay       time.Duration            // every call of the free space takes this long (a busy disk)
 }
 
 func (r *rig) LiveStorageProblem(_ context.Context, role, health string, free, reserve int64, _ time.Time) {
@@ -95,6 +96,11 @@ func (r *rig) manager(sandbox bool) *Manager {
 		Free: func(dir string) (uint64, uint64, error) {
 			r.mu.Lock()
 			defer r.mu.Unlock()
+			if d := r.delay; d > 0 {
+				r.mu.Unlock()
+				time.Sleep(d)
+				r.mu.Lock()
+			}
 			if ch := r.hang[dir]; ch != nil {
 				r.hung++
 				r.mu.Unlock()

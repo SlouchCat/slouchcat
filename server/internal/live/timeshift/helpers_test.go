@@ -58,6 +58,7 @@ type fakeSpace struct {
 	onDo        func()           // runs after every step
 	hang        bool
 	markerGone  bool // the checked steps fail, the others not: a mount that went since the last look
+	slow        bool // the location does not answer: Place and Room say so (a share that reconnects)
 }
 
 func (s *fakeSpace) Place() (Place, error) {
@@ -65,6 +66,9 @@ func (s *fakeSpace) Place() (Place, error) {
 	defer s.mu.Unlock()
 	if s.missing {
 		return Place{}, fmt.Errorf("fake: %w", ErrStorageMissing)
+	}
+	if s.slow {
+		return Place{}, fmt.Errorf("fake: %w", errors.Join(ErrStorageMissing, ErrNotResponding))
 	}
 	return s.place, nil
 }
@@ -82,6 +86,9 @@ func (s *fakeSpace) Room(p Place, need int64) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rooms++
+	if s.slow {
+		return 0, fmt.Errorf("fake: %w", errors.Join(ErrStorageMissing, ErrNotResponding))
+	}
 	if s.missing || p.ID != s.place.ID && !slices.ContainsFunc(s.others, func(o Place) bool { return o.ID == p.ID }) {
 		return 0, fmt.Errorf("fake: %w", ErrStorageMissing)
 	}

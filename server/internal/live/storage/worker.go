@@ -12,8 +12,14 @@ import (
 
 // stepTimeout bounds one step on the file system of a location. A hanging network share never
 // returns from a system call; a sleeping hard disk needs 5 to 15 seconds (10 10.1), so the bound
-// lies above that.
+// lies above that. A step that runs longer makes the location «not responding» (shown at once).
 const stepTimeout = 20 * time.Second
+
+// hangLimit is how long a step may run before the location counts as missing and its buffers end.
+// A network share that reconnects takes 15 to 60 seconds (10 10.1) and costs a gap in the buffers
+// then, not the buffers (10 10.3); the bound lies above that, like the write limit of a buffer
+// (interpretation of the build session, no value of the concept).
+const hangLimit = 75 * time.Second
 
 // worker runs the steps on one folder, one at a time.
 type worker struct {
@@ -41,25 +47,40 @@ func (m *Manager) worker(path string) *worker {
 // notResponding reports whether a step on the folder path hangs.
 func (m *Manager) notResponding(path string) bool { return m.worker(path).stuck(m.stepTimeout) }
 
-// step runs fn on the folder path and returns its result. It waits at most stepTimeout for an
-// earlier step and as long for fn, then it returns timeshift.ErrNotResponding. A system call that
-// hangs cannot be ended, so its goroutine stays, but it keeps the slot: until it returns every
-// further step on the folder is refused at once, and no second one hangs. ctx ends when the caller
-// gives up; fn checks it before it writes, so nothing is written late. fn never runs another step
-// on the same folder.
+// hanging makes the location in use with the id missing once a step on its folder path has run
+// for hangLimit; before that it only does not respond (O-2).
+func (m *Manager) hanging(id int64, path string) {
+	if m.worker(path).stuck(m.hangLimit) {
+		m.found(id, HealthMissing, 0, 0)
+	}
+}
+
+// step runs fn on the folder path and returns its result. It waits for the steps before it as long
+// as they make progress: only the run of one step counts, not the queue, so a busy disk is no
+// failure (review H3). A step that runs stepTimeout makes the caller give up with
+// timeshift.ErrNotResponding. A system call that hangs cannot be ended, so its goroutine stays, but
+// it keeps the slot: until it returns every further step on the folder is refused at once, and no
+// second one hangs. ctx ends when the caller gives up; fn checks it before it writes, so nothing
+// is written late. fn never runs another step on the same folder.
 func step[T any](m *Manager, path string, fn func(ctx context.Context) (T, error)) (T, error) {
 	var zero T
 	hangs := fmt.Errorf("live storage: %w", timeshift.ErrNotResponding)
 	w := m.worker(path)
-	if w.stuck(m.stepTimeout) {
-		return zero, hangs
-	}
-	wait := time.NewTimer(m.stepTimeout)
-	defer wait.Stop()
-	select {
-	case w.slot <- struct{}{}:
-	case <-wait.C:
-		return zero, hangs
+	for got := false; !got; {
+		if w.stuck(m.stepTimeout) {
+			return zero, hangs
+		}
+		wait := m.stepTimeout // between two steps: look again
+		if since := w.since.Load(); since != 0 {
+			wait = max(m.stepTimeout-time.Since(time.Unix(0, since)), time.Millisecond)
+		}
+		t := time.NewTimer(wait)
+		select {
+		case w.slot <- struct{}{}:
+			got = true
+		case <-t.C:
+		}
+		t.Stop()
 	}
 	w.since.Store(time.Now().UnixNano())
 	ctx, cancel := context.WithCancel(context.Background())
