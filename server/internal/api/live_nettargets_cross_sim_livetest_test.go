@@ -119,9 +119,10 @@ func TestLiveNetTargetEndToEndSim(t *testing.T) {
 	}
 	refused := func(what string, s gen.LiveSession) {
 		t.Helper()
-		if s.State != gen.LiveSessionStateStartFailed || s.StartError == nil || s.StartError.Code != gen.LiveSourceUnreachable {
+		if s.State != gen.LiveSessionStateStartFailed || s.StartError == nil || s.StartError.Code != gen.LiveChannelNotPermitted ||
+			s.Channel == nil || s.Channel.State != gen.LiveChannelStateNotPermitted {
 			b, _ := json.Marshal(s)
-			t.Errorf("%s: %s, want start_failed source_unreachable", what, b)
+			t.Errorf("%s: %s, want start_failed live_channel_not_permitted", what, b)
 		}
 	}
 

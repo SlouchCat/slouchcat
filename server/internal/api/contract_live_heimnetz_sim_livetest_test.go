@@ -166,7 +166,8 @@ func TestLiveHomeNetworkUDPSim(t *testing.T) {
 	var refused gen.LiveSession
 	decode(t, rec, &refused)
 	if rec.Code != http.StatusCreated || refused.State != gen.LiveSessionStateStartFailed || refused.StartError == nil ||
-		refused.StartError.Code != gen.LiveSourceUnreachable {
+		refused.StartError.Code != gen.LiveChannelNotPermitted || refused.Channel == nil ||
+		refused.Channel.State != gen.LiveChannelStateNotPermitted {
 		t.Errorf("session on the other device: %d %s", rec.Code, rec.Body.String())
 	}
 	if n := sim.TCP().Accepted - accepted; n != 0 {
