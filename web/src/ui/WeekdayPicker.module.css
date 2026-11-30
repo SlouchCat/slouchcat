@@ -45,3 +45,8 @@
   border-style: dashed;
   cursor: default;
 }
+
+/* No day chosen: the rings of the days take the danger colour, next to the message. */
+[data-invalid] > .group .chip:not([data-selected]) {
+  border-color: var(--sc-color-state-danger);
+}

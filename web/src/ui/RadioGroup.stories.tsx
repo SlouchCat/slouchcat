@@ -103,3 +103,40 @@ export const VerticalFocused: Story = {
   render: VerticalInSettingRow,
   tags: ['press:Tab+ArrowDown'],
 };
+
+/**
+ * Each option with its own line under the label (LA-09 «Standard für alle Sender»): the line
+ * describes its radio button (`aria-describedby`), so a screen reader says what the choice does.
+ */
+const WithDescriptionsInSettingRow = () => (
+  <div style={{ width: '48rem' }}>
+    <SettingRow
+      label="Standard für alle Sender"
+      help="Gilt für jeden Sender ohne eigene Strategie."
+    >
+      <RadioGroup
+        name="strategy"
+        label="Standard für alle Sender"
+        hideLabel
+        orientation="vertical"
+        defaultValue="on_demand"
+        options={[
+          {
+            value: 'permanent',
+            label: 'Dauerhaft',
+            description: 'Rund um die Uhr, auch ohne Zuschauer.',
+          },
+          {
+            value: 'automatic',
+            label: 'Automatisch',
+            description: 'Die meistgenutzten Sender, solange jemand schaut.',
+          },
+          { value: 'on_demand', label: 'Bei Bedarf', description: 'Erst, wenn jemand schaut.' },
+          { value: 'scheduled', label: 'Nach Zeitplan', description: 'In festen Zeitfenstern.' },
+        ]}
+      />
+    </SettingRow>
+  </div>
+);
+
+export const VerticalWithDescriptions: Story = { render: WithDescriptionsInSettingRow };

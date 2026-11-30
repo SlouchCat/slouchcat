@@ -1,4 +1,4 @@
-import type { Key, ReactNode } from 'react';
+import { useEffect, useRef, type Key, type ReactNode } from 'react';
 import { Tab, TabList, TabPanel, Tabs as AriaTabs } from 'react-aria-components';
 import styles from './Tabs.module.css';
 import { VisuallyHidden } from './VisuallyHidden';
@@ -51,8 +51,32 @@ export function Tabs({
   panelClassName,
   isDisabled,
 }: TabsProps) {
+  // On a phone the tab list scrolls sideways: the selected tab is moved fully into the box, so a
+  // tab chosen by the address or by a link is never cut at the edge (design review stage 3).
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const reveal = () => {
+      const tab = box.querySelector<HTMLElement>('[data-selected]');
+      if (!tab || box.scrollWidth <= box.clientWidth) return;
+      // The padding of the box leaves room for the focus ring; the tab keeps it.
+      const pad = parseFloat(getComputedStyle(box).paddingInlineEnd) || 0;
+      const outer = box.getBoundingClientRect();
+      const inner = tab.getBoundingClientRect();
+      if (inner.right > outer.right - pad) box.scrollLeft += inner.right - outer.right + pad;
+      else if (inner.left < outer.left + pad) box.scrollLeft -= outer.left + pad - inner.left;
+    };
+    reveal();
+    // The counts of the tabs arrive later and widen the list: reveal again when it grows.
+    const list = box.firstElementChild;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [selectedKey]);
   const list = (
-    <div className={styles.scroller}>
+    <div ref={scroller} className={styles.scroller}>
       <TabList
         aria-label={label}
         className={`${styles.list} ${head === undefined ? '' : styles.inHead}`}

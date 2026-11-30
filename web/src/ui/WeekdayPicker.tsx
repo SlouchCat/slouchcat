@@ -51,7 +51,9 @@ export function WeekdayPicker({
   const labelId = useId();
   const errorId = useId();
   return (
-    <div className={fieldStyles.field}>
+    // `aria-invalid` is not a state of a toolbar: the message describes the group, and the chips
+    // show it with the danger colour of their ring.
+    <div className={fieldStyles.field} data-invalid={errorMessage ? true : undefined}>
       <span id={labelId} className={hideLabel ? fieldStyles.hiddenLabel : fieldStyles.label}>
         {label}
       </span>
