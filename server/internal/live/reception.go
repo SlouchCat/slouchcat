@@ -187,6 +187,13 @@ func (s *Service) SourceTouched(sourceID int64) {
 func (r *reception) tick(ctx context.Context, now time.Time) {
 	s := r.s
 	plan, fresh := r.loadPlan(ctx, now)
+	if fresh {
+		// The caps of the admission as configured now: the criterion of a deferral reads them,
+		// and a raised cap must bring deferred channels back without another request.
+		if _, err := s.config(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("live reception config", "err", err)
+		}
+	}
 	s.mu.Lock()
 	if fresh {
 		r.plan = plan

@@ -1114,3 +1114,25 @@ func TestReceptionIngests(t *testing.T) {
 		t.Fatalf("filtered %+v", only)
 	}
 }
+
+// TestReceptionCapRaised: a channel deferred for capacity comes back after a raised cap without
+// any other request, once the criterion held for 60 s.
+func TestReceptionCapRaised(t *testing.T) {
+	e := rcpNew(t, 3, 2)
+	e.rcpFill(1, 2, 3)
+	if d := e.deferral(3); d == nil || d.Cause != DeferCapacity {
+		t.Fatalf("deferral %+v", e.s.Deferrals())
+	}
+	e.res.setConfig(func(c *model.LiveConfig) { c.MaxIngests = 3 })
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	e.tick(30 * time.Second)
+	if e.running()[3] != nil {
+		t.Fatal("back before 60 s")
+	}
+	e.tick(30 * time.Second)
+	e.settle()
+	if got := e.running()[3]; !slices.Equal(got, []string{ReasonPermanent}) {
+		t.Fatalf("channel 3: %v", got)
+	}
+}
