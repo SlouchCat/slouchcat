@@ -102,9 +102,18 @@ func TestGuideProgrammeImages(t *testing.T) {
 	if err != nil || len(page.Items) != 3 || page.Items[0].ImageKey != "" || f.count(good) != 0 {
 		t.Fatalf("search before = %+v, %v", page.Items, err)
 	}
+	// The details wait guideImageWait for the fetch they start; a slower one (decoding and three
+	// widths under -race on a busy runner) comes with the next request, as for a viewer.
 	p, err := h.g.Programme(h.ctx, h.adult, ref(0))
+	for deadline := time.Now().Add(60 * time.Second); err == nil && p.ImageKey == "" && time.Now().Before(deadline); {
+		time.Sleep(100 * time.Millisecond)
+		p, err = h.g.Programme(h.ctx, h.adult, ref(0))
+	}
 	if err != nil || p.ImageKey != imageKey(good) {
 		t.Fatalf("details = %q, %v", p.ImageKey, err)
+	}
+	if n := f.count(good); n != 1 {
+		t.Fatalf("image fetched %d times, want 1", n)
 	}
 	for size, want := range map[string][2]int{"w320": {320, 180}, "w640": {640, 360}, "w1280": {1280, 720}} {
 		src, err := h.g.ProgrammeImage(h.ctx, h.adult, p.ImageKey, size, true)
