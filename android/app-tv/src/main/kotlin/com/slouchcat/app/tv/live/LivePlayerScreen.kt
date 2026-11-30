@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,13 +49,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.IconAction
 import com.slouchcat.app.tv.browse.ProgressBar
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.app.tv.ui.OnRemoteKey
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
@@ -61,12 +68,12 @@ import com.slouchcat.app.tv.ui.TvBusy
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvRemoteKeys
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveStartingReason
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -100,6 +107,12 @@ interface LivePlayerEvents {
 
     /** The banner shows: read now and next again (stage 2). */
     fun onBanner() = Unit
+
+    /**
+     * The channel list, the controls with «Nächster Sender» or the programme guide over the picture
+     * opened ([open]) or all closed (stage 3, `zapUiOpen`, `05` 6): the server preloads again.
+     */
+    fun onZapUi(open: Boolean) = Unit
 }
 
 /** Focus keys and test tags of the live player. */
@@ -121,6 +134,7 @@ object LivePlayerKeys {
     const val LEAVE = "live-leave"
     const val LIVE = "live-pill"
     const val AUDIO_OMITTED = "live-audio-omitted"
+    const val FALLBACK = "live-fallback"
     const val GUIDE = "live-guide"
     const val GUIDE_OVERLAY = "live-guide-overlay"
     fun zap(id: Long) = "live-zap-$id"
@@ -153,6 +167,13 @@ fun LivePlayerScreen(
     guide: (@Composable (onClose: () -> Unit) -> Unit)? = null,
     /** A reminder notice shows (`14` 3.13): OK on the picture switches to its channel instead of showing the controls. */
     onReminder: (() -> Unit)? = null,
+    /** The channel of that notice: on the picture a screen reader says what OK does. */
+    reminderChannel: LiveChannel? = null,
+    /**
+     * Whether OK on the picture switches to the channel of the notice right now (nothing else open,
+     * no number typed): the notice says «OK: einschalten» only then.
+     */
+    onReminderOk: (Boolean) -> Unit = {},
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -162,15 +183,40 @@ fun LivePlayerScreen(
     var guideOpen by remember { mutableStateOf(false) }
     // Every key is a sign of life: the controls and the banner stay a while after the last one.
     var touched by remember { mutableIntStateOf(0) }
-    val channel = state.channel
+    val channel = state.channel?.let { state.shown(it) }
     val error = state.error ?: LiveError.Gone.takeIf { ui.missing }
+    // The channel list or the guide is open over the picture: an error waits behind it, the focus stays.
+    val covered = panel || guideOpen
+    // Where the focus belongs while nothing is open: the picture, or the first button of the error picture.
+    val start = when {
+        error == null -> LivePlayerKeys.SURFACE
+        error in RETRYABLE -> LivePlayerKeys.RETRY
+        error in LIMITS || error == LiveError.RightRevoked -> LivePlayerKeys.LEAVE
+        // Not allowed, source refused, gone, not playable: «Anderer Sender» first.
+        else -> LivePlayerKeys.OTHER
+    }
+    // While nothing else is open, OK on the picture belongs to the notice of a reminder: it says so.
+    val reminderSwitches = reminderChannel?.let { watchLabel(it) }.takeIf { !controls && !panel && !guideOpen && error == null }
     val list = state.list.ifEmpty { ui.zap }
+    // Where the channel list starts: on the chosen channel; it may not be in this list, or the list
+    // is empty, then on «Liste: …». Read when it opens: a button that did not recompose since holds
+    // an older [openPanel].
+    val listStart by rememberUpdatedState(list.firstOrNull { it.id == channel?.id }?.let { LivePlayerKeys.zap(it.id) } ?: LivePlayerKeys.LIST_CHOICE)
     val numbers = rememberNumberInput({ ui.all.ifEmpty { list } }) { events.onSelect(it) }
+    val reminderOk = onReminder != null && reminderSwitches != null && !numbers.active
+    val reportReminderOk by rememberUpdatedState(onReminderOk)
+    LaunchedEffect(reminderOk) { reportReminderOk(reminderOk) }
+    DisposableEffect(Unit) { onDispose { reportReminderOk(false) } }
 
     // The banner of the new channel at every switch (`14` 4.10: 5 s).
     LaunchedEffect(channel?.id) { info = true }
     // The sound needs a transcode the server cannot run: the banner says so once it is known.
     LaunchedEffect(state.audioOmitted) { if (state.audioOmitted) info = true }
+    // A fallback source (stage 3): the banner shows its sign «Ersatzquelle» for a while (mockup `tvpPhase`).
+    LaunchedEffect(state.fallback) { if (state.fallback) info = true }
+    // Whatever switches channels is open: the heartbeat says so (`zapUiOpen`), the server preloads again.
+    val zapUi = panel || controls || guideOpen
+    LaunchedEffect(zapUi) { events.onZapUi(zapUi) }
     LaunchedEffect(info, panel) {
         if (info && !panel) events.onBanner()
         if (!info || panel) return@LaunchedEffect
@@ -194,7 +240,7 @@ fun LivePlayerScreen(
     fun hide() {
         controls = false
         panel = false
-        focus.focus(LivePlayerKeys.SURFACE)
+        focus.focus(start)
     }
 
     fun openGuide() {
@@ -209,7 +255,7 @@ fun LivePlayerScreen(
         panel = true
         controls = false
         info = false
-        channel?.let { focus.focus(LivePlayerKeys.zap(it.id)) }
+        focus.focus(listStart)
     }
 
     if (remoteKeys != null) {
@@ -260,51 +306,50 @@ fun LivePlayerScreen(
                 .focusProperties { canFocus = error == null && !controls && !panel && !guideOpen }
                 .focusKey(focus, LivePlayerKeys.SURFACE)
                 .testTag(LivePlayerKeys.SURFACE)
-                .semantics { contentDescription = channel?.name.orEmpty() }
+                .semantics {
+                    contentDescription = channel?.name.orEmpty()
+                    if (onReminder != null && reminderSwitches != null) {
+                        onClick(label = reminderSwitches) {
+                            onReminder()
+                            true
+                        }
+                    }
+                }
                 .focusable(),
         )
         if (error == null && channel != null) Loading(state, now, Modifier.align(Alignment.Center))
-        if (error != null) {
+        if (error != null && !covered) {
             ErrorPicture(channel, error, state.retryInSeconds, server, focus, events, onOther = ::openPanel, modifier = Modifier.align(Alignment.Center))
         }
         if (info && error == null && channel != null && !panel) {
-            Banner(channel, ui.nowNext?.takeIf { it.id == channel.id }, server, state.audioOmitted, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
+            Banner(channel, ui.nowNext?.takeIf { it.id == channel.id }, server, state.audioOmitted, state.fallback, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
         }
         if (controls && error == null) {
             Controls(focus, events, onPanel = ::openPanel, onInfo = { info = !info }, onGuide = if (guide != null) ::openGuide else null, modifier = Modifier.align(Alignment.BottomCenter))
         }
         if (panel) {
-            ZapPanel(list, channel, ui.list, server, focus, events, onClose = ::hide, modifier = Modifier.align(Alignment.CenterStart))
+            ZapPanel(list, state, ui.list, server, focus, events, onClose = ::hide, modifier = Modifier.align(Alignment.CenterStart))
         }
         NumberBox(numbers, ui.all.ifEmpty { list }, server, Modifier.align(Alignment.TopEnd).padding(top = TvDimens.safeY, end = TvDimens.safeX).testTag(LiveKeys.NUMBER))
         if (guideOpen && guide != null) {
             Box(Modifier.fillMaxSize().testTag(LivePlayerKeys.GUIDE_OVERLAY)) {
                 guide {
                     guideOpen = false
-                    focus.focus(if (controls) LivePlayerKeys.GUIDE else LivePlayerKeys.SURFACE)
+                    focus.focus(if (controls) LivePlayerKeys.GUIDE else start)
                 }
             }
         }
     }
-    val start = when {
-        error == null -> LivePlayerKeys.SURFACE
-        error in RETRYABLE -> LivePlayerKeys.RETRY
-        error in LIMITS || error == LiveError.RightRevoked -> LivePlayerKeys.LEAVE
-        // Not reachable, other source refused, gone, not playable: «Anderer Sender» first.
-        else -> LivePlayerKeys.OTHER
+    // A new error picture: its first button, not the button the last picture had. It takes the place
+    // of the controls, so the first Back leaves the player. Behind the channel list or the guide it
+    // waits: closing them leads to its button ([hide]).
+    LaunchedEffect(error) {
+        if (error != null) {
+            controls = false
+            if (!covered) focus.focus(start)
+        }
     }
-    // A new error picture: its first button, not the button the last picture had.
-    LaunchedEffect(error) { if (error != null) focus.focus(start) }
-    focus.StartFocus(
-        when {
-            error == null -> LivePlayerKeys.SURFACE
-            error in RETRYABLE -> LivePlayerKeys.RETRY
-            error in LIMITS || error == LiveError.RightRevoked -> LivePlayerKeys.LEAVE
-            // Not reachable, other source refused, gone, not playable: «Anderer Sender» first.
-            else -> LivePlayerKeys.OTHER
-        },
-        error,
-    )
+    focus.StartFocus(start, error.takeUnless { covered })
 }
 
 /** A key of the player (mockup `tvpKey`): `true` when taken. */
@@ -425,9 +470,11 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
  * The info banner (`NowNextBanner`, `14` 4.10): number, logo, name, Jetzt and Danach («Keine
  * Programmdaten» in stage 1a); the quiet notes «Dieser Sender hat keinen Ton.» and, when the sound
  * needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders braucht eine Umwandlung …».
+ * Since stage 3 the sign «Ersatzquelle» beside the name while the stream plays from a fallback
+ * source ([fallback], `14` 4.12; mockup `tvpBannerHtml`: a quiet mark, no frame, no address).
  */
 @Composable
-private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?, audioOmitted: Boolean, modifier: Modifier) {
+private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -441,31 +488,57 @@ private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
             channel.number?.let { Text(it.toString(), style = TvType.h1, color = c.tx) }
             ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
-            Text(channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (channel.state == LiveChannelState.DISTURBED) StateLine(channel)
+            Text(channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (fallback) FallbackSign()
+            if (channel.status == LiveChannelStatus.Disturbed) StateLine(channel)
         }
-        val running = (nowNext ?: channel).now
-        val next = (nowNext ?: channel).next
-        Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.live_epg_now).uppercase(), style = TvType.section, color = c.tx2)
-            if (running == null) {
-                Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
-            } else {
-                // Since stage 2 (`14` 4.10): «Jetzt 20:10–22:00 Happy Day» with the progress.
-                Text(programmeRange(running), style = TvType.large, color = c.tx2, maxLines = 1)
-                Text(running.title, style = TvType.largeStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            }
-        }
-        if (running != null) running.progressAt(rememberNow())?.let { ProgressBar(it, TvDimens.Browse.ProfileList / 2) }
-        if (next != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.live_epg_next).uppercase(), style = TvType.section, color = c.tx2)
-                Text(clockText(next.start), style = TvType.large, color = c.tx2, maxLines = 1)
-                Text(next.title, style = TvType.large, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            }
-        }
+        // A channel without its confirmation does not play: who can change it, in place of Jetzt and Danach.
+        if (channel.status == LiveChannelStatus.NotPermitted) NotPermittedLine() else BannerNowNext(nowNext ?: channel)
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = TvType.body, color = c.tx2)
         if (audioOmitted) Text(stringResource(R.string.live_player_audioOmitted), style = TvType.body, color = c.tx2, modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED))
+    }
+}
+
+/** Jetzt with its progress and Danach of the banner (since stage 2, `14` 4.10: «Jetzt 20:10–22:00 Happy Day»). */
+@Composable
+private fun BannerNowNext(channel: LiveChannel) {
+    val c = SlouchcatTheme.colors
+    val running = channel.now
+    val next = channel.next
+    Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.live_epg_now).uppercase(), style = TvType.section, color = c.tx2)
+        if (running == null) {
+            Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
+        } else {
+            Text(programmeRange(running), style = TvType.large, color = c.tx2, maxLines = 1)
+            Text(running.title, style = TvType.largeStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        }
+    }
+    if (running != null) running.progressAt(rememberNow())?.let { ProgressBar(it, TvDimens.Browse.ProfileList / 2) }
+    if (next != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.live_epg_next).uppercase(), style = TvType.section, color = c.tx2)
+            Text(clockText(next.start), style = TvType.large, color = c.tx2, maxLines = 1)
+            Text(next.title, style = TvType.large, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        }
+    }
+}
+
+/**
+ * «↻ Ersatzquelle» of the banner: the symbol and the word in the quiet colour of the info. A screen
+ * reader hears it once from the toast, not again from the banner, a polite live region that opens
+ * with it: the sign itself is silent.
+ */
+@Composable
+private fun FallbackSign(modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Row(
+        modifier.clearAndSetSemantics { testTag = LivePlayerKeys.FALLBACK },
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TvIcon(SlouchcatIcon.Refresh, TvDimens.Browse.Icon, tint = c.tx2)
+        Text(stringResource(R.string.live_player_fallbackBadge), style = TvType.label, color = c.tx2, maxLines = 1)
     }
 }
 
@@ -526,7 +599,7 @@ private fun LivePill(modifier: Modifier = Modifier) {
 @Composable
 private fun ZapPanel(
     channels: List<LiveChannel>,
-    current: LiveChannel?,
+    player: LiveState,
     list: LiveZapList,
     server: HttpUrl?,
     focus: com.slouchcat.app.tv.ui.FocusMemory,
@@ -535,6 +608,7 @@ private fun ZapPanel(
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
+    val current = player.channel
     val state = rememberLazyListState(initialFirstVisibleItemIndex = channels.indexOfFirst { it.id == current?.id }.coerceAtLeast(0))
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.live_player_channelList)
@@ -575,10 +649,13 @@ private fun ZapPanel(
             Text(stringResource(R.string.live_player_listEmpty), style = TvType.body, color = c.tx2)
         } else {
             LazyColumn(state = state, contentPadding = PaddingValues(bottom = TvDimens.safeY), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
-                itemsIndexed(channels, key = { _, channel -> channel.id }) { _, channel ->
-                    val playing = channel.id == current?.id
+                itemsIndexed(channels, key = { _, entry -> entry.id }) { _, entry ->
+                    // The chosen channel as the session knows it; after a failed start it does not play.
+                    val channel = player.shown(entry)
+                    val chosen = channel.id == current?.id
+                    val playing = player.plays(entry)
                     val label = listOfNotNull(
-                        channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name),
+                        watchLabel(channel),
                         stringResource(R.string.live_player_current).takeIf { playing },
                         stringResource(R.string.live_channels_myChannels).takeIf { channel.favorite },
                     ).joinToString(", ")
@@ -587,10 +664,10 @@ private fun ZapPanel(
                         server = server,
                         onClick = {
                             onClose()
-                            if (!playing) events.onSelect(channel)
+                            if (!chosen) events.onSelect(channel)
                         },
                         number = channel.number?.toString(),
-                        current = playing,
+                        current = chosen,
                         label = label,
                         modifier = Modifier.focusKey(focus, LivePlayerKeys.zap(channel.id)).testTag(LivePlayerKeys.zap(channel.id)),
                     )
@@ -616,6 +693,7 @@ private fun ErrorPicture(
     val name = channel?.name.orEmpty()
     val text = when (error) {
         LiveError.Unreachable -> stringResource(R.string.live_errors_unreachable, name)
+        LiveError.NotPermitted -> stringResource(R.string.live_errors_notPermitted)
         LiveError.SourceRefused -> stringResource(R.string.live_errors_sourceRefused)
         LiveError.Busy -> stringResource(R.string.live_errors_busy)
         LiveError.StreamLimit -> stringResource(R.string.player_streamLimit_bodyUnknown)
@@ -644,7 +722,8 @@ private fun ErrorPicture(
             else -> null
         }
         if (title != null) Text(title, style = TvType.largeStrong, color = c.tx)
-        Text(text, style = TvType.large, color = c.tx2)
+        if (error == LiveError.NotPermitted) TvIcon(LiveChannelStatus.NotPermitted.icon, TvDimens.Browse.Icon, tint = c.tx2)
+        Text(text, style = TvType.large, color = c.tx2, textAlign = TextAlign.Center)
         if (retryIn != null && error == LiveError.Unreachable) Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = TvType.body, color = c.tx2)
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             val retry = @Composable { primary: Boolean ->
@@ -663,7 +742,8 @@ private fun ErrorPicture(
                     retry(false)
                 }
                 LiveError.Busy, LiveError.Network -> retry(true)
-                LiveError.Gone, LiveError.NotPlayable, LiveError.TranscodeOff -> other(true)
+                // «Erneut versuchen» would never help: the administrator has to allow the source first.
+                LiveError.NotPermitted, LiveError.Gone, LiveError.NotPlayable, LiveError.TranscodeOff -> other(true)
                 LiveError.StreamLimit, LiveError.WatchLimit -> TvButton(stringResource(R.string.live_errors_back), onClick = events::onBack, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, LivePlayerKeys.LEAVE).testTag(LivePlayerKeys.LEAVE))
                 LiveError.RightRevoked -> TvButton(stringResource(R.string.live_errors_toStart), onClick = events::onHome, icon = SlouchcatIcon.Home.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, LivePlayerKeys.LEAVE).testTag(LivePlayerKeys.LEAVE))
             }

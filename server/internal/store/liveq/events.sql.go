@@ -53,6 +53,30 @@ func (q *Queries) CountLiveStreamEvents(ctx context.Context, arg CountLiveStream
 	return count, err
 }
 
+const getLiveAlertNames = `-- name: GetLiveAlertNames :one
+SELECT CAST(coalesce((SELECT c.name FROM live_channels c WHERE c.id = ?1), '') AS TEXT) AS channel_name,
+       CAST(coalesce((SELECT s.name FROM live_sources s WHERE s.id = ?2), '') AS TEXT) AS source_name
+`
+
+type GetLiveAlertNamesParams struct {
+	ChannelID int64
+	SourceID  int64
+}
+
+type GetLiveAlertNamesRow struct {
+	ChannelName string
+	SourceName  string
+}
+
+// The names a report of the reception to the administrators gives (stage 3): the channel and,
+// with a source id other than 0, the source; empty when it is gone.
+func (q *Queries) GetLiveAlertNames(ctx context.Context, arg GetLiveAlertNamesParams) (GetLiveAlertNamesRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveAlertNames, arg.ChannelID, arg.SourceID)
+	var i GetLiveAlertNamesRow
+	err := row.Scan(&i.ChannelName, &i.SourceName)
+	return i, err
+}
+
 const getLiveChannelForStream = `-- name: GetLiveChannelForStream :one
 SELECT id, name, CAST(coalesce(number, 0) AS INTEGER) AS number,
        CAST(enabled = 1 AND missing_since IS NULL AND deleted_at IS NULL AS INTEGER) AS visible,
@@ -237,7 +261,7 @@ func (q *Queries) ListLiveChannelStreamParams(ctx context.Context, channelID int
 const listLiveOutageEvents = `-- name: ListLiveOutageEvents :many
 SELECT e.at, e.channel_id, e.kind, e.code
 FROM live_stream_events e
-WHERE e.at >= ?1 AND e.kind IN ('disturbed', 'reconnect')
+WHERE e.at >= ?1 AND e.kind IN ('disturbed', 'reconnect', 'source_switched')
 ORDER BY e.at
 `
 
@@ -248,7 +272,8 @@ type ListLiveOutageEventsRow struct {
 	Code      sql.NullString
 }
 
-// Outages and reconnects since the given time for the 7 days of the diagnosis (LA-13).
+// Outages, reconnects and switches to another source entry (stage 3) since the given time for the
+// 7 days of the diagnosis (LA-13).
 func (q *Queries) ListLiveOutageEvents(ctx context.Context, since int64) ([]ListLiveOutageEventsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveOutageEvents, since)
 	if err != nil {
@@ -278,17 +303,18 @@ func (q *Queries) ListLiveOutageEvents(ctx context.Context, since int64) ([]List
 }
 
 const listLiveSourceAccess = `-- name: ListLiveSourceAccess :many
-SELECT id, name, access_state, access_retry_at FROM live_sources ORDER BY name, id
+SELECT id, name, access_state, access_retry_at, preload_enabled FROM live_sources ORDER BY name, id
 `
 
 type ListLiveSourceAccessRow struct {
-	ID            int64
-	Name          string
-	AccessState   string
-	AccessRetryAt sql.NullInt64
+	ID             int64
+	Name           string
+	AccessState    string
+	AccessRetryAt  sql.NullInt64
+	PreloadEnabled int64
 }
 
-// The access state of every source for the diagnosis.
+// The access state and the switch preload (stage 3) of every source for the diagnosis.
 func (q *Queries) ListLiveSourceAccess(ctx context.Context) ([]ListLiveSourceAccessRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourceAccess)
 	if err != nil {
@@ -303,6 +329,7 @@ func (q *Queries) ListLiveSourceAccess(ctx context.Context) ([]ListLiveSourceAcc
 			&i.Name,
 			&i.AccessState,
 			&i.AccessRetryAt,
+			&i.PreloadEnabled,
 		); err != nil {
 			return nil, err
 		}

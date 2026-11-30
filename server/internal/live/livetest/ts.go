@@ -49,14 +49,16 @@ type Loop struct {
 	dur90     int64
 	ref90     int64 // PCR base of the first PCR
 
-	pat, pmt  []byte // the first PAT and PMT packet, put in front of segments and bursts
-	pmtPID    uint16
-	pcrPID    uint16
-	videoPID  uint16
-	audioPIDs []uint16
-	streams   []ES
-	ccCount   map[uint16]int // packets with payload per PID in one pass (without skipped ones)
-	skip      []bool         // packets left out: the tail of a track that would overlap the next pass
+	pat, pmt []byte // the first PAT and PMT packet, put in front of segments and bursts
+	// pmtNoAudio is the PMT without the sound tracks, one version on (Fault.StripAudio).
+	pmtNoAudio []byte
+	pmtPID     uint16
+	pcrPID     uint16
+	videoPID   uint16
+	audioPIDs  []uint16
+	streams    []ES
+	ccCount    map[uint16]int // packets with payload per PID in one pass (without skipped ones)
+	skip       []bool         // packets left out: the tail of a track that would overlap the next pass
 
 	segMu sync.Mutex
 	segs  map[time.Duration][]loopSeg
@@ -218,7 +220,33 @@ func ParseLoop(name string, data []byte) (*Loop, error) {
 	if len(l.keyframes) == 0 {
 		l.keyframes = []int{0}
 	}
+	l.pmtNoAudio = stripAudio(l.pmt, l.pmtPID)
 	return l, nil
+}
+
+// stripAudio returns the PMT packet pmt without its sound tracks and with the next version
+// number, as one packet with payload on pid (its continuity counter is set when it is sent).
+func stripAudio(pmt []byte, pid uint16) []byte {
+	s := section(packetPayload(pmt))
+	if len(s) < 16 {
+		return slices.Clone(pmt)
+	}
+	body := s[:len(s)-4] // without the CRC
+	i := 12 + (int(body[10]&0x0F)<<8 | int(body[11]))
+	out := slices.Clone(body[:min(i, len(body))])
+	for i+5 <= len(body) {
+		n := 5 + (int(body[i+3]&0x0F)<<8 | int(body[i+4]))
+		if !isAudio(body[i]) {
+			out = append(out, body[i:min(i+n, len(body))]...)
+		}
+		i += n
+	}
+	version := (out[5]>>1 + 1) & 0x1F
+	out[5] = out[5]&0xC1 | version<<1
+	sec := finishSection(out)
+	p := []byte{0x47, 0x40 | byte(pid>>8&0x1F), byte(pid & 0xFF), 0x10, 0x00}
+	p = append(p, sec...)
+	return append(p, fill(PacketSize-len(p), 0xFF)...)
 }
 
 // Duration is the length of one pass of the loop.

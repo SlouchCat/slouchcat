@@ -2584,7 +2584,9 @@
         "v1": "Odpovídáte za to, že zadané zdroje smíte používat a sdílet ve své domácnosti. Slouchcat práva k užití nekontroluje.",
         "v2": "Slouchcat nepočítá spojení podle poskytovatele a nezná žádná předplatná. Kolik současných spojení váš poskytovatel povoluje, musíte hlídat sami. Každý sledovaný kanál zabírá jedno spojení; více diváků stejného kanálu ho sdílí.",
         "v5": "Slouchcat nepřehrává streamy chráněné proti kopírování a neobchází žádnou ochranu.",
-        "v6": "Z přístupů Xtream přebírá Slouchcat jen živé TV. Filmy a seriály poskytovatele se nepřebírají."
+        "v6": "Z přístupů Xtream přebírá Slouchcat jen živé TV. Filmy a seriály poskytovatele se nepřebírají.",
+        "v4": "Každý kanál přijímaný trvale, s přednačítáním nebo podle plánu zabírá jedno spojení se zdrojem, i bez diváků.",
+        "v7": "Přístup jen s jedním spojením? Pak nechte „Přednačítání kanálů tohoto zdroje“ vypnuté; to je výchozí stav z výroby. Slouchcat pak pro kanály tohoto zdroje nic preventivně nepřijímá. Slouchcat nepočítá spojení a nezná limity poskytovatelů."
       },
       "errors": {
         "importRunning": "Probíhá import tohoto zdroje. Zkuste to znovu, až skončí.",
@@ -2592,7 +2594,9 @@
         "changed": "Mezitím přes tento zdroj nebo kanál běží něco jiného. Zkontrolujte počet a potvrďte znovu.",
         "hasSource": "Kanál má stále zdroj. Smazat lze jen kanály bez zdroje nebo zmizelé kanály.",
         "active": "Kanál je aktivní. Nejdřív ho vypněte.",
-        "conflict": "V současném stavu to nejde."
+        "conflict": "V současném stavu to nejde.",
+        "noOtherSource": "Tento kanál nemá další zdroj, na který by Slouchcat mohl teď přepnout.",
+        "defaultSchedule": "Výchozí plán nelze smazat. Nejprve zvolte jiné výchozí nastavení."
       },
       "code": {
         "unknown": "Chyba ({{code}})",
@@ -2626,7 +2630,11 @@
         "charset_unknown": "Neznámá znaková sada.",
         "not_xmltv": "Soubor není ve formátu XMLTV.",
         "epgTooLarge": "Soubor s daty o programu je příliš velký.",
-        "disk_reserve": "V úložišti není pro tento soubor dost místa."
+        "disk_reserve": "V úložišti není pro tento soubor dost místa.",
+        "capacity": "Je dosažen limit.",
+        "source_rejected": "Zdroj odmítá další spojení.",
+        "memory": "Málo operační paměti.",
+        "yielded": "Uvolnil místo divákovi."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -2712,7 +2720,12 @@
           "channels_without_epg_few": "{{count}} aktivní kanály bez dat o programu.",
           "channels_without_epg_many": "{{count}} aktivního kanálu bez dat o programu.",
           "channels_without_epg_other": "{{count}} aktivních kanálů bez dat o programu.",
-          "reminders_paused": "Připomínky čekají: typ úlohy „Doručit připomínku“ je pozastaven."
+          "reminders_paused": "Připomínky čekají: typ úlohy „Doručit připomínku“ je pozastaven.",
+          "channel_deferred": "Kanál {{channel}} je od {{time}} odsunut: {{reason}} Slouchcat ho spustí sám, jakmile bude místo.",
+          "source_not_permitted_one": "{{count, number}} kanál ze zdroje „{{source}}“ není povolen. Sledování bude možné, až povolíte přístup v domácí síti.",
+          "source_not_permitted_few": "{{count, number}} kanály ze zdroje „{{source}}“ nejsou povoleny. Sledování bude možné, až povolíte přístup v domácí síti.",
+          "source_not_permitted_many": "{{count, number}} kanálu ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti.",
+          "source_not_permitted_other": "{{count, number}} kanálů ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
@@ -2720,7 +2733,9 @@
           "edit": "Upravit zdroj",
           "epgSource": "Otevřít data o programu",
           "mapping": "Otevřít přiřazení",
-          "jobs": "Otevřít úlohy na pozadí"
+          "jobs": "Otevřít úlohy na pozadí",
+          "streams": "Otevřít streamy",
+          "reception": "Otevřít příjem"
         },
         "all": "Vše v živé TV"
       },
@@ -2746,7 +2761,11 @@
           "targetsNote_one": "pro {{number}} zdroj",
           "targetsNote_few": "pro {{number}} zdroje",
           "targetsNote_many": "pro {{number}} zdroje",
-          "targetsNote_other": "pro {{number}} zdrojů"
+          "targetsNote_other": "pro {{number}} zdrojů",
+          "ingestsDeferred_one": "z toho odsunuto: {{number}}",
+          "ingestsDeferred_few": "z toho odsunuto: {{number}}",
+          "ingestsDeferred_many": "z toho odsunuto: {{number}}",
+          "ingestsDeferred_other": "z toho odsunuto: {{number}}"
         },
         "state": {
           "ready": "Připraveno",
@@ -2755,6 +2774,7 @@
           "limitedNote_few": "{{number}} kanály s poruchou",
           "limitedNote_many": "{{number}} kanálu s poruchou",
           "limitedNote_other": "{{number}} kanálů s poruchou",
+          "notPermittedNote": "Nepovolené kanály",
           "noSource": "Žádný zdroj"
         },
         "ingests": {
@@ -2769,7 +2789,12 @@
           "ram": "RAM Slouchcat",
           "ring": "Startovací vyrovnávací paměti v RAM",
           "ringOf": "{{used}} z {{budget}}",
-          "missing": "– (v tomto systému nedostupné)"
+          "missing": "– (v tomto systému nedostupné)",
+          "precaution": "Preventivní příjem",
+          "precautionValue_one": "{{number}} vstup bez diváků",
+          "precautionValue_few": "{{number}} vstupy bez diváků",
+          "precautionValue_many": "{{number}} vstupu bez diváků",
+          "precautionValue_other": "{{number}} vstupů bez diváků"
         },
         "epg": {
           "title": "Data o programu",
@@ -2794,7 +2819,8 @@
           "channels": "Kanály",
           "import": "Poslední aktualizace",
           "next": "Další",
-          "actions": "Akce"
+          "actions": "Akce",
+          "preload": "Přednačítání"
         },
         "kind": {
           "m3u_url": "URL M3U",
@@ -2862,7 +2888,8 @@
           "noRuns": "Zatím žádný import.",
           "targets": "Pevné cíle v domácí síti",
           "interface": "Rozhraní",
-          "refresh": "Aktualizace"
+          "refresh": "Aktualizace",
+          "preload": "Přednačítání kanálů tohoto zdroje"
         },
         "targets_one": "{{number}} pevný cíl v domácí síti",
         "targets_few": "{{number}} pevné cíle v domácí síti",
@@ -3023,7 +3050,8 @@
           "headers": "Hlavičky a user agent",
           "origins": "Původy",
           "takeover": "Převzetí",
-          "refresh": "Aktualizace"
+          "refresh": "Aktualizace",
+          "preload": "Přednačítání"
         },
         "summary": {
           "access": "uživatel a heslo nastaveny",
@@ -3125,12 +3153,8 @@
         "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
         "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
         "deleted": "„{{name}}“ je smazán.",
-        "blockedLocal_one": "{{number}} položka odkazuje na cíl v domácí síti mimo povolené.",
-        "blockedLocal_few": "{{number}} položky odkazují na cíle v domácí síti mimo povolené.",
-        "blockedLocal_many": "{{number}} položky odkazuje na cíle v domácí síti mimo povolené.",
-        "blockedLocal_other": "{{number}} položek odkazuje na cíle v domácí síti mimo povolené.",
-        "blockedLocalBody": "Slouchcat je nevolal a nikdy se k nim nepřipojí, dokud jejich cíl pro tento zdroj nepovolíte.",
         "held": {
+          "missing": "Nový seznam má o {{share}} % méně kanálů než dosud. Slouchcat ho zadržel a žádné kanály neskryl.",
           "renamed_one": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
           "renamed_few": "V novém seznamu mají {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
           "renamed_many": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
@@ -3139,7 +3163,6 @@
           "applying": "Seznam zdroje „{{name}}“ se přebírá.",
           "applied": "Seznam se přebírá. Průběh uvidíte u zdroje.",
           "toSource": "Ke zdroji",
-          "missing": "Nový seznam má o {{share}} % méně kanálů než dosud. Slouchcat ho zadržel a žádné kanály neskryl.",
           "applyMissing_one": "Přesto převzít a skrýt {{number}} kanál…",
           "applyMissing_few": "Přesto převzít a skrýt {{number}} kanály…",
           "applyMissing_many": "Přesto převzít a skrýt {{number}} kanálu…",
@@ -3165,7 +3188,20 @@
         "groupsSkipped_one": "{{number}} nová skupina nebyla vytvořena (nejvýše {{max}} na jeden běh). Přijde na řadu při dalším běhu.",
         "groupsSkipped_few": "{{number}} nové skupiny nebyly vytvořeny (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
         "groupsSkipped_many": "{{number}} nové skupiny nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
-        "groupsSkipped_other": "{{number}} nových skupin nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu."
+        "groupsSkipped_other": "{{number}} nových skupin nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
+        "blockedLocalWhere": "Po uložení zobrazí zdroj sítě a porty v části „{{panel}}“.",
+        "blockedLocal_one": "{{number}} kanál odkazuje na cíl v domácí síti mimo povolené.",
+        "blockedLocal_few": "{{number}} kanály odkazují na cíle v domácí síti mimo povolené.",
+        "blockedLocal_many": "{{number}} kanálu odkazuje na cíle v domácí síti mimo povolené.",
+        "blockedLocal_other": "{{number}} kanálů odkazuje na cíle v domácí síti mimo povolené.",
+        "blockedLocalBody_one": "Tento kanál bude možné sledovat až po povolení jeho cíle.",
+        "blockedLocalBody_few": "Tyto kanály bude možné sledovat až po povolení jejich cílů.",
+        "blockedLocalBody_many": "Tyto kanály bude možné sledovat až po povolení jejich cílů.",
+        "blockedLocalBody_other": "Tyto kanály bude možné sledovat až po povolení jejich cílů.",
+        "blockedLocalPast_one": "Při tomto importu odkazoval {{number}} kanál na cíl v domácí síti mimo povolené.",
+        "blockedLocalPast_few": "Při tomto importu odkazovaly {{number}} kanály na cíle v domácí síti mimo povolené.",
+        "blockedLocalPast_many": "Při tomto importu odkazovalo {{number}} kanálu na cíle v domácí síti mimo povolené.",
+        "blockedLocalPast_other": "Při tomto importu odkazovalo {{number}} kanálů na cíle v domácí síti mimo povolené."
       },
       "channels": {
         "title": "Kanály",
@@ -3187,7 +3223,11 @@
           "allSources": "Všechny zdroje",
           "allCategories": "Všechny kategorie",
           "group": "Skupina",
-          "allGroups": "Všechny skupiny"
+          "allGroups": "Všechny skupiny",
+          "strategy": "Příjem",
+          "allStrategies": "Vše",
+          "default": "Výchozí",
+          "custom": "Vlastní strategie"
         },
         "sort": {
           "number": "Číslo",
@@ -3212,20 +3252,26 @@
           "sources": "Zdroje",
           "status": "Stav",
           "enabled": "Aktivní",
-          "choose": "Výběr"
+          "choose": "Výběr",
+          "strategy": "Příjem"
         },
         "inSource": "Zdroj: {{name}}",
         "sourcesValue_one": "{{number}} (aktivní: {{name}})",
         "sourcesValue_few": "{{number}} (aktivní: {{name}})",
         "sourcesValue_many": "{{number}} (aktivní: {{name}})",
         "sourcesValue_other": "{{number}} (aktivní: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream není povolen",
+        "notPermittedStreams_few": "{{number}} streamy nejsou povoleny",
+        "notPermittedStreams_many": "{{number}} streamu není povoleno",
+        "notPermittedStreams_other": "{{number}} streamů není povoleno",
         "status": {
           "available": "Dostupný",
           "disturbed": "Porucha",
           "missing": "Zmizelý",
           "no_source": "Bez zdroje",
           "inactive": "Neaktivní",
-          "new": "Nový"
+          "new": "Nový",
+          "not_permitted": "Cíl v domácí síti není povolen"
         },
         "statusSince": {
           "disturbed": "Porucha od {{time}}",
@@ -3267,7 +3313,8 @@
           "technical": "Technika",
           "availability": "Dostupnost",
           "usage": "Využití",
-          "epg": "Data o programu"
+          "epg": "Data o programu",
+          "reception": "Příjem"
         },
         "name": "Název",
         "resetName": "Vrátit název ze zdroje",
@@ -3288,8 +3335,14 @@
         "noGroups": "Žádné skupiny",
         "groupsHelp": "Vlastní skupiny a skupiny ze zdrojů. Co zde vyberete, si kanál ponechá i při aktualizacích.",
         "streamsSummary_one": "{{number}} zdroj, aktivní: {{name}}",
+        "streamsSummary_few": "{{number}} zdroje, aktivní: {{name}}",
+        "streamsSummary_many": "{{number}} zdroje, aktivní: {{name}}",
         "streamsSummary_other": "{{number}} zdrojů, aktivní: {{name}}",
-        "streamsHelp": "Když první zdroj selže, Slouchcat při dalším zapnutí použije další.",
+        "streamsSummaryBlocked_one": "{{number}} zdroj, nepovolený",
+        "streamsSummaryBlocked_few": "{{number}} zdroje, žádný povolený",
+        "streamsSummaryBlocked_many": "{{number}} zdroje, žádný povolený",
+        "streamsSummaryBlocked_other": "{{number}} zdrojů, žádný povolený",
+        "streamsHelp": "Když první zdroj selže, Slouchcat přepne na další.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "zatím nezkontrolováno",
@@ -3309,20 +3362,28 @@
         "noAudio": "Kanál nemá zvuk",
         "noVideo": "Kanál nemá obraz",
         "availabilitySummary_one": "{{state}}, {{count}} výpadek za 7 dní",
+        "availabilitySummary_few": "{{state}}, {{count}} výpadky za 7 dní",
+        "availabilitySummary_many": "{{state}}, {{count}} výpadku za 7 dní",
         "availabilitySummary_other": "{{state}}, {{count}} výpadků za 7 dní",
         "openDiagnostics": "Otevřít diagnostiku",
         "favorites_one": "{{number}}× v oblíbených",
+        "favorites_few": "{{number}}× v oblíbených",
+        "favorites_many": "{{number}}× v oblíbených",
         "favorites_other": "{{number}}× v oblíbených",
         "save": "Uložit",
         "saved": "„{{name}}“ je uložen.",
         "endNow": "Ukončit hned…",
         "endNowTitle": "Hned ukončit vše, co běží na kanálu {{name}}?",
         "endNowBody_one": "{{count}} divák uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
+        "endNowBody_few": "{{count}} diváci uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
+        "endNowBody_many": "{{count}} diváka uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
         "endNowBody_other": "{{count}} diváků uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
         "endNowAction": "Ukončit hned",
         "delete": "Smazat kanál",
         "deleteTitle": "Smazat kanál „{{name}}“?",
         "deleteBody_one": "{{count}} profil ho má v oblíbených; tato položka se ztratí.",
+        "deleteBody_few": "{{count}} profily ho mají v oblíbených; tyto položky se ztratí.",
+        "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
         "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
         "deleted": "„{{name}}“ je smazán.",
         "groups": "Skupiny kanálu",
@@ -3343,21 +3404,16 @@
         "splitTitle": "Oddělit „{{name}}“ jako samostatný kanál?",
         "splitBody": "Ze zdroje se stane nový kanál s názvem ze seznamu. Oblíbené zůstanou u „{{name}}“.",
         "splitViewers_one": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
+        "splitViewers_few": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
+        "splitViewers_many": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
         "splitViewers_other": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
         "splitAction": "Oddělit",
         "splitDone": "„{{name}}“ je teď samostatný kanál.",
-        "streamsSummary_few": "{{number}} zdroje, aktivní: {{name}}",
-        "streamsSummary_many": "{{number}} zdroje, aktivní: {{name}}",
-        "availabilitySummary_few": "{{state}}, {{count}} výpadky za 7 dní",
-        "availabilitySummary_many": "{{state}}, {{count}} výpadku za 7 dní",
-        "favorites_few": "{{number}}× v oblíbených",
-        "favorites_many": "{{number}}× v oblíbených",
-        "endNowBody_few": "{{count}} diváci uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
-        "endNowBody_many": "{{count}} diváka uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
-        "deleteBody_few": "{{count}} profily ho mají v oblíbených; tyto položky se ztratí.",
-        "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
-        "splitViewers_few": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
-        "splitViewers_many": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund."
+        "reception": "Strategie",
+        "receptionHelp": "Přednačítání řídí nastavení v části Příjem a přepínač „Přednačítání kanálů tohoto zdroje“; přepínač platí pro „Automaticky“, ne pro „Trvale“ a „Podle plánu“.",
+        "receptionYield": "Běžící trvalý kanál bez diváků uvolní místo novému divákovi a je pak „odsunutý“; s divákem neustoupí nikdy.",
+        "schedule": "Plán",
+        "toReception": "Plány v části Příjem"
       },
       "streams": {
         "title": "Aktivní streamy",
@@ -3388,11 +3444,19 @@
           "running": "Běží",
           "reconnecting": "Čeká",
           "disturbed": "Porucha",
-          "grace": "Odklad"
+          "grace": "Odklad",
+          "deferred": "Odsunuto",
+          "not_permitted": "Cíl v domácí síti není povolen"
         },
         "attempt": "Pokus {{n}} z {{of}}",
         "reason": {
-          "viewer": "Divák"
+          "viewer": "Divák",
+          "permanent": "Trvale",
+          "scheduled": "Plán",
+          "scheduledNamed": "Plán „{{name}}“",
+          "automatic": "Automaticky",
+          "preload": "Přednačteno",
+          "check": "Kontrola"
         },
         "viewers_one": "{{count}} divák",
         "viewers_few": "{{count}} diváci",
@@ -3442,7 +3506,10 @@
           "buffer": "Přidělená přijímací vyrovnávací paměť",
           "bufferValue": "{{granted}} z {{asked}}",
           "bufferLimited": "omezeno parametrem net.core.rmem_max hostitele; při špičkách se pakety ztrácejí"
-        }
+        },
+        "nextSource": "Přepnout zdroj",
+        "nextSourceLabel": "{{name}}: přepnout na další zdroj",
+        "switching": "{{name}} přepíná na další zdroj."
       },
       "diagnostics": {
         "title": "Monitorování a diagnostika",
@@ -3475,7 +3542,9 @@
         "kind": {
           "unreachable": "Nedostupný",
           "no_audio": "Bez zvuku",
-          "reconnecting": "Opětovné připojení"
+          "reconnecting": "Opětovné připojení",
+          "frozen": "Zaseknutí",
+          "not_permitted": "Cíl v domácí síti není povolen"
         },
         "since": "od {{time}}",
         "next": "další pokus {{time}}",
@@ -3528,7 +3597,7 @@
           },
           "checks": {
             "label": "Kontrola nečinných kanálů",
-            "value": "jen oblíbené kanály některého profilu; vždy jedna kontrola, nikdy u zdroje, ze kterého se právě přijímá"
+            "value": "oblíbené kanály a kanály s plánem před jejich časovým oknem, ostatní jen po zapnutí v části Příjem; vždy jedna kontrola, 5 sekund pauza, nikdy u zdroje, ze kterého se právě přijímá nebo jehož preventivní příjem je pozastaven"
           },
           "noRoundRobin": "Seznam s 10 000 kanály se nekontroluje postupně dokola."
         },
@@ -3537,7 +3606,13 @@
         "checkHelp": "Postupně se jednou připojí ke každému zdroji a čte, dokud stream neběží, nejdéle po dobu lhůt spuštění.",
         "copy": "Kopírovat technické údaje",
         "copied": "Technické údaje zkopírovány.",
-        "copyFailed": "Kopírování se nepodařilo."
+        "copyFailed": "Kopírování se nepodařilo.",
+        "deferred": "Odsunuto",
+        "switchesValue_one": "{{number}} přepnutí zdroje",
+        "switchesValue_few": "{{number}} přepnutí zdroje",
+        "switchesValue_many": "{{number}} přepnutí zdroje",
+        "switchesValue_other": "{{number}} přepnutí zdroje",
+        "switches": "Přepnutí zdroje"
       },
       "events": {
         "kind": {
@@ -3552,7 +3627,21 @@
           "import_done": "import dokončen",
           "import_failed": "import selhal",
           "net_target_confirmed": "pevný cíl potvrzen",
-          "net_target_revoked": "pevný cíl odvolán"
+          "net_target_revoked": "pevný cíl odvolán",
+          "deferred": "odsunuto",
+          "resumed": "znovu běží",
+          "resume_failed": "restart selhal",
+          "source_switched": "zdroj přepnut",
+          "quarantine": "zdroj dočasně zablokován",
+          "frozen": "zaseknutí",
+          "no_audio": "bez zvuku",
+          "no_video": "bez obrazu",
+          "low_bitrate": "propad datového toku",
+          "cc_errors": "chyby čítače ve streamu",
+          "params_changed": "nové parametry streamu",
+          "still_picture": "podezření na zamrzlý obraz",
+          "check_ok": "kontrola úspěšná",
+          "check_failed": "kontrola selhala"
         },
         "target": "{{host}} · port {{port}}",
         "by": "účet: {{account}}",
@@ -3563,8 +3652,7 @@
       "netTargets": {
         "step": "2a · Pevné cíle v domácí síti",
         "panel": "Cíle v domácí síti",
-        "intro": "Povolte jednotlivě každé zařízení v domácí síti, které tento zdroj smí oslovit: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 9981 nebo multicastovou skupinu 239.10.0.1 a 5000. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
-        "none": "Žádné cíle v domácí síti.",
+        "none": "Zatím nejsou povoleny žádné cíle.",
         "label": "Pevné cíle v domácí síti",
         "fromHostname": "z názvu {{hostname}}",
         "wide": "Síť nebo rozsah",
@@ -3674,7 +3762,11 @@
           "interface": "Toto rozhraní (už) neexistuje. Vyberte jedno ze seznamu.",
           "badUrl": "Neplatná adresa. UDP a RTP naslouchají jen na portech od 1024.",
           "protocol": "Vyberte, jak Slouchcat cíl osloví: stahování přes HTTP, nebo příjem přes UDP či RTP.",
-          "privilegedPort": "UDP a RTP naslouchají jen na portech od 1024."
+          "privilegedPort": "UDP a RTP naslouchají jen na portech od 1024.",
+          "tooFast_one": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekundu a pak znovu zvolte „{{check}}“. Již převzaté cíle zůstanou v seznamu.",
+          "tooFast_few": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekundy a pak znovu zvolte „{{check}}“. Již převzaté cíle zůstanou v seznamu.",
+          "tooFast_many": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekundy a pak znovu zvolte „{{check}}“. Již převzaté cíle zůstanou v seznamu.",
+          "tooFast_other": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. Počkejte ještě {{count}} sekund a pak znovu zvolte „{{check}}“. Již převzaté cíle zůstanou v seznamu."
         },
         "toStep": "Zpět na krok 2: potvrdit cíl",
         "open": "Otevřít cíle v domácí síti",
@@ -3700,15 +3792,16 @@
         "revokeIdle": "Přes tento zdroj teď nic neběží.",
         "revokeAction": "Odvolat",
         "outsideTitle": "Cíle v domácí síti mimo povolené",
-        "outside_one": "{{number}} kanál odkazuje na cíl v domácí síti mimo povolené. Slouchcat se k němu nikdy nepřipojí.",
-        "outside_few": "{{number}} kanály odkazují na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
-        "outside_many": "{{number}} kanálu odkazuje na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
-        "outside_other": "{{number}} kanálů odkazuje na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
+        "outside_one": "{{number}} kanál odkazuje na cíl v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
+        "outside_few": "{{number}} kanály odkazují na cíle v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
+        "outside_many": "{{number}} kanálu odkazuje na cíle v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
+        "outside_other": "{{number}} kanálů odkazuje na cíle v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
         "outsideLabel": "Sítě a porty mimo povolené",
         "outsideEntries_one": "{{number}} kanál",
         "outsideEntries_few": "{{number}} kanály",
         "outsideEntries_many": "{{number}} kanálu",
         "outsideEntries_other": "{{number}} kanálů",
+        "noNetwork": "Slouchcat pro tyto kanály nezná žádnou síť. Adresa a port jsou v seznamu kanálů.",
         "udpTitle": "Zařízení v domácí síti může tento kanál podvrhnout",
         "multicastMissingBody": "Pro multicast potřebuje kontejner síť hostitele (doplňkový soubor compose.live-hostnet.yaml) nebo vlastní síť. Návod k instalaci ukazuje obojí.",
         "guide": "Návod k instalaci: živé TV z domácí sítě",
@@ -3723,7 +3816,72 @@
           },
           "epgOnly": "Jen stahování přes HTTP nebo HTTPS: tak si zdroj EPG stahuje svůj soubor."
         },
-        "epgIntro": "Povolte jednotlivě každé zařízení v domácí síti, ze kterého tento zdroj EPG stahuje svůj soubor: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 8080. Název hostitele Slouchcat při kontrole přeloží. Loopback a samotný server nejsou povoleny nikdy."
+        "epgIntro": "Povolte jednotlivě každé zařízení v domácí síti, ze kterého tento zdroj EPG stahuje svůj soubor: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 8080. Název hostitele Slouchcat při kontrole přeloží. Loopback a samotný server nejsou povoleny nikdy.",
+        "steps": {
+          "device": "Zadejte zařízení z této sítě s tímto portem; u více řádků každé zvlášť.",
+          "check": "Zvolte „{{check}}“ a potom „{{take}}“.",
+          "save": "Potvrďte povolení a zvolte „{{save}}“.",
+          "interface": "Níže v poli „{{field}}“ zvolte rozhraní, na které stream přichází.",
+          "group": "Zadejte multicastovou skupinu z jedné z těchto sítí. Pomocí „{{wide}}“ zahrne jeden cíl několik po sobě jdoucích skupin, nejvýše {{prefix}}, a v případě potřeby rozsah nejvýše {{ports}} sousedních portů.",
+          "sender": "Zadejte z jedné z těchto sítí adresu odesílatele, ze které stream přichází.",
+          "port": "Použijte port ze stejného řádku a příjem přes UDP nebo RTP.",
+          "checkWide": "Zvolte „{{check}}“. U sítě pak dejte druhé potvrzení. Potom zvolte „{{take}}“.",
+          "revokeFirst": "Níže nejprve odvolejte cíl, který nepotřebujete. Potom se znovu objeví „{{add}}“.",
+          "several": "Každý další cíl zadejte stejným způsobem.",
+          "together": "Více cílů můžete uložit najednou, nejpozději {{minutes}} minut po prvním použití „{{check}}“.",
+          "saveWizard": "Potvrďte povolení a zvolte „{{next}}“. Cíle se uloží teprve pomocí „{{apply}}“, nejpozději {{minutes}} minut po prvním použití „{{check}}“.",
+          "afterRevoke": "Po odvolání se znovu objeví „{{add}}“ s kroky pro zadání cíle.",
+          "widenGroup_one": "Váš cíl ({{ports}}): pokud v jeho síti leží kanály na portu {{port}}, odvolejte ho a zadejte ho znovu s rozsahem {{from}}–{{to}}.",
+          "widenGroup_few": "Z vašich {{count}} cílů ({{ports}}) odvolejte každý, v jehož síti leží kanály na portu {{port}}, a zadejte ho znovu s rozsahem {{from}}–{{to}}.",
+          "widenGroup_many": "Z vašich {{count}} cílů ({{ports}}) odvolejte každý, v jehož síti leží kanály na portu {{port}}, a zadejte ho znovu s rozsahem {{from}}–{{to}}.",
+          "widenGroup_other": "Z vašich {{count}} cílů ({{ports}}) odvolejte každý, v jehož síti leží kanály na portu {{port}}, a zadejte ho znovu s rozsahem {{from}}–{{to}}.",
+          "widenFar_one": "Váš cíl ({{ports}}) nemůže zahrnout port {{port}}: rozsah obsahující obojí by měl více než {{span}} portů.",
+          "widenFar_few": "Vaše {{count}} cíle ({{ports}}) nemohou zahrnout port {{port}}: rozsah obsahující obojí by měl více než {{span}} portů.",
+          "widenFar_many": "Vaše {{count}} cíle ({{ports}}) nemohou zahrnout port {{port}}: rozsah obsahující obojí by měl více než {{span}} portů.",
+          "widenFar_other": "Vašich {{count}} cílů ({{ports}}) nemůže zahrnout port {{port}}: rozsah obsahující obojí by měl více než {{span}} portů.",
+          "whichUnknown_one": "Vaše cíle pokrývají celou síť {{network}}. Které z nich obsahují kanály na portu {{port}}, Slouchcat neukazuje: v případě pochybností všechny bez tohoto portu ({{count}}).",
+          "whichUnknown_few": "Vaše cíle pokrývají celou síť {{network}}. Které z nich obsahují kanály na portu {{port}}, Slouchcat neukazuje: v případě pochybností všechny bez tohoto portu ({{count}}).",
+          "whichUnknown_many": "Vaše cíle pokrývají celou síť {{network}}. Které z nich obsahují kanály na portu {{port}}, Slouchcat neukazuje: v případě pochybností všechny bez tohoto portu ({{count}}).",
+          "whichUnknown_other": "Vaše cíle pokrývají celou síť {{network}}. Které z nich obsahují kanály na portu {{port}}, Slouchcat neukazuje: v případě pochybností všechny bez tohoto portu ({{count}}).",
+          "outside": "Vaše cíle nepokrývají celou síť {{network}}: kanály na portu {{port}} mohou ležet také mimo ně a pak potřebují další cíl.",
+          "roomAtLimit": "Místo pro něj bude teprve, až odvoláte cíl, který nepotřebujete, nebo nahradíte jednotlivé adresy sítí {{prefix}}.",
+          "rangeNote": "Rozsah povoluje také všechny porty mezi svým začátkem a koncem. Když odvoláte cíl, příjem, který přes něj běží, skončí do 5 sekund po uložení.",
+          "portRange": "Použijte rozsah {{from}}–{{to}}, který už je v poli, a příjem přes UDP nebo RTP. Zahrnuje port {{port}} a porty vašich ostatních cílů v této síti."
+        },
+        "progress": "Potvrzené cíle: {{confirmed}} z nejvýše {{max}}",
+        "unsavedCount": "zatím neuloženo: {{number}}",
+        "kinds": {
+          "http": "Stahování přes HTTP nebo HTTPS",
+          "multicast": "Multicastové skupiny přes UDP nebo RTP",
+          "udp": "UDP nebo RTP přímo z adresy odesílatele"
+        },
+        "many": {
+          "title": "Mnoho skupin",
+          "size": "Síť /24 se skládá z 16 sítí /28. Jejich poslední číslo začíná na 0, 16, 32 a tak dále až do 240.",
+          "each": "Každá síť /28 je samostatný cíl s vlastním druhým potvrzením. Použijte jen sítě, které opravdu potřebujete.",
+          "limit": "Více než {{max}} cílů na zdroj nejde. S jedním portem pokryjí přesně jednu síť /24.",
+          "ports": "Cíl může také zahrnovat rozsah nejvýše {{ports}} sousedních portů. Pak {{max}} cílů pokryje stejnou síť /24 se všemi porty tohoto rozsahu. Pro druhou síť /24 nebo pro porty, které leží dál od sebe, už žádný cíl nezbývá.",
+          "rate": "„{{check}}“ funguje nejvýše {{max}}krát za minutu. U více sítí počkejte po {{max}} kontrolách minutu, než zkontrolujete další.",
+          "v6": "U IPv6 zobrazuje Slouchcat sítě /64. Cíl zahrnuje nejvýše jednu síť /124, tedy 16 adres. Proto ani {{max}} cílů nikdy nepokryje celou síť /64. Použijte jen skupiny nebo malé sítě, které opravdu potřebujete."
+        },
+        "limitTitle": "Všech {{max}} cílů tohoto zdroje je obsazeno",
+        "maxNext": "Chcete-li přidat další cíl, nejprve jeden odvolejte nebo odeberte.",
+        "interfaceMissing": "Není zvoleno rozhraní",
+        "interfaceMissingBody": "Bez rozhraní Slouchcat pro tento zdroj nepřijímá nic přes UDP, RTP ani multicast, a to ani z potvrzených cílů.",
+        "summaryNoInterface": "chybí rozhraní",
+        "intro": "Povolte každý cíl v domácí síti, na který smí tento zdroj přistupovat. Cíl je jedna adresa s jedním portem, například 192.168.1.20 a 9981 nebo multicastová skupina 239.10.0.1 a 5000; pomocí „{{wide}}“ také malá síť nebo rozsah portů. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
+        "own": "Vaše cíle v {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_few": "{{count}} ({{ports}})",
+        "ownGroup_many": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} kanál stále leží mimo tyto cíle a zůstává zablokován. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitBody_few": "{{number}} kanály stále leží mimo tyto cíle a zůstávají zablokovány. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitBody_many": "{{number}} kanálu stále leží mimo tyto cíle a zůstává zablokováno. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitBody_other": "{{number}} kanálů stále leží mimo tyto cíle a zůstává zablokováno. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitUnsaved": "Všech {{max}} cílů je obsazeno. Po uložení uvidíte, zda ještě nějaké kanály čekají.",
+        "takeSingle": "Převzít jako cíl",
+        "takeNewSingle": "Převzít novou adresu"
       },
       "refresh": {
         "byHand": "jen ručně",
@@ -3762,7 +3920,8 @@
           "language": "Jazyk…",
           "category": "Kategorie…",
           "numbers": "Přidělit čísla…",
-          "merge": "Sloučit…"
+          "merge": "Sloučit…",
+          "strategy": "Příjem…"
         },
         "title": {
           "enable": "Aktivovat kanály",
@@ -3772,7 +3931,8 @@
           "country": "Nastavit zemi",
           "language": "Nastavit jazyk",
           "category": "Kategorie",
-          "numbers": "Přidělit čísla"
+          "numbers": "Přidělit čísla",
+          "strategy": "Příjem"
         },
         "appliesTo_one": "Platí pro {{number}} kanál.",
         "appliesTo_few": "Platí pro {{number}} kanály.",
@@ -3807,8 +3967,8 @@
         "numbered_few": "{{number}} čísla přidělena.",
         "numbered_many": "{{number}} čísla přiděleno.",
         "numbered_other": "{{number}} čísel přiděleno.",
-        "more": "… a {{number}} dalších.",
         "numberTaken": "{{name}}: číslo už má {{other}}.",
+        "more": "… a {{number}} dalších.",
         "menu": "Akce…",
         "numbersAll": "Přidělit všechna čísla…",
         "refused_one": "Nic nepřiděleno: u {{number}} kanálu číslo nesedí.",
@@ -3818,13 +3978,17 @@
         "outOfRange": "{{name}}: číslo mimo rozsah (nejvýše {{max}}).",
         "rowError": "{{name}}: číslo není možné.",
         "numberMin": "Alespoň 1.",
-        "tooMany": "Filtrům odpovídá více než {{max}} kanálů. Zužte je a zkuste to znovu."
+        "tooMany": "Filtrům odpovídá více než {{max}} kanálů. Zužte je a zkuste to znovu.",
+        "strategy": "Strategie",
+        "schedule": "Plán",
+        "noSchedules": "Zatím žádný plán. Vytvořte ho v části Příjem › Plány."
       },
       "groups": {
         "intro": "Skupiny řadí kanály pro diváky. Nejsou to oprávnění: kdo smí sledovat živé TV, vidí všechny aktivní kanály.",
         "add": "Přidat skupinu",
         "addTitle": "Přidat skupinu",
         "editTitle": "Upravit skupinu „{{name}}“",
+        "close": "Zavřít úpravy skupiny",
         "caption": "Skupiny kanálů",
         "empty": "Žádné skupiny.",
         "columns": {
@@ -3871,7 +4035,6 @@
         "sourceChannels": "Kanály této skupiny dodává zdroj „{{name}}“. Skupinu můžete přejmenovat a skrýt.",
         "save": "Uložit",
         "saved": "Skupina „{{name}}“ je uložena.",
-        "close": "Zavřít úpravy skupiny",
         "strip": "Skupiny v číslech",
         "countAll": "Skupiny",
         "countVisible": "Viditelné pro diváky",
@@ -4353,6 +4516,241 @@
           "save": "Uložit nastavení",
           "saved": "Nastavení uloženo."
         }
+      },
+      "reception": {
+        "title": "Příjem",
+        "intro": "Jak Slouchcat přijímá kanály: trvale, automaticky, na vyžádání nebo podle plánu, k tomu přednačítání, plány a výjimky pro jednotlivé kanály. Trvalý příjem neznamená nahrávání.",
+        "tabs": {
+          "label": "Příjem",
+          "strategy": "Strategie",
+          "schedules": "Plány",
+          "exceptions": "Výjimky"
+        },
+        "strategy": {
+          "on_demand": "Na vyžádání",
+          "permanent": "Trvale",
+          "automatic": "Automaticky",
+          "scheduled": "Podle plánu",
+          "default": "Výchozí pro server"
+        },
+        "lower": {
+          "on_demand": "na vyžádání",
+          "permanent": "trvale",
+          "automatic": "automaticky",
+          "scheduled": "podle plánu"
+        },
+        "defaultOf": "Výchozí ({{strategy}})",
+        "scheduledWith": "Podle plánu „{{name}}“",
+        "explain": {
+          "permanent": "Slouchcat přijímá kanál nepřetržitě, i bez diváků.",
+          "automatic": "Dokud někdo v domácnosti sleduje živé TV, drží server připravené nejsledovanější kanály za posledních 14 dní, a ještě 10 minut potom.",
+          "on_demand": "Příjem až ve chvíli, kdy někdo sleduje.",
+          "scheduled": "Příjem v časových oknech plánu (karta „Plány“), i bez diváků; mimo ně jako „Na vyžádání“.",
+          "permanentDefault": "Každý aktivní kanál bez vlastní strategie se přijímá nepřetržitě, i bez diváků, a zabírá jeden vstup a jedno připojení ke svému zdroji."
+        },
+        "settings": {
+          "cardDefault": "Strategie příjmu",
+          "default": "Výchozí pro všechny kanály",
+          "defaultHelp": "Platí pro každý kanál bez vlastní strategie (karta „Výjimky“).",
+          "defaultSchedule": "Výchozí plán",
+          "noSchedule": "Zatím žádný plán. Nejprve nějaký vytvořte.",
+          "toSchedules": "K plánům",
+          "scheduleRequired": "Zvolte plán.",
+          "cardPreload": "Přednačítání",
+          "preload": "Přednačítání (globálně)",
+          "preloadHelp": "Vyp.: žádné přednačítání a žádné „automaticky“ pro všechny zdroje. Zap.: jen pro zdroje se zapnutým „Přednačítání kanálů tohoto zdroje“ (níže).",
+          "perDirection": "Přednačítat sousední kanály",
+          "perDirectionHelp": "V každém směru seznamu kanálů, kterým někdo přepíná.",
+          "perDirectionNone": "žádné",
+          "perDirectionValue": "{{count}} před a {{count}} za",
+          "preloadMax": "Přednačtené kanály celkem",
+          "preloadMaxHelp": "0 až 16, pro všechny diváky dohromady.",
+          "noTranscode": "Přednačítání jen otevře příjem. Překódování pro zařízení začne, až když někdo sleduje.",
+          "switchOnly": "Přednačítání a „automaticky“ platí jen u zdrojů s „Přednačítání kanálů tohoto zdroje: zap.“ (níže).",
+          "resting": "Když zdroj odmítne další spojení, jeho preventivní příjem se sám pozastaví (na 30 minut, při opakování déle); diagnostika to ukáže.",
+          "cardAutomatic": "Automaticky",
+          "automaticKeep": "Kanály připravené v režimu „automaticky“",
+          "automaticKeepHelp": "0 až 10: nejsledovanější kanály za posledních 14 dní.",
+          "automaticFavorites": "Nejdřív oblíbené kanály sledujících profilů",
+          "automaticFavoritesHelp": "Oblíbené kanály profilů, které právě sledují, mají přednost před nejsledovanějšími.",
+          "cardIngests": "Vstupy a startovací vyrovnávací paměť",
+          "grace": "Držet příjem i po odchodu posledního diváka",
+          "graceHelp": "Platí jen tehdy, když divák odejde sám (stop, zavřená aplikace, 60 sekund bez známky života). Po přepnutí kanálu nebo na konci časového okna příjem skončí hned.",
+          "seconds_one": "{{count}} sekunda",
+          "seconds_few": "{{count}} sekundy",
+          "seconds_many": "{{count}} sekundy",
+          "seconds_other": "{{count}} sekund",
+          "minutes_one": "{{count}} minuta",
+          "minutes_few": "{{count}} minuty",
+          "minutes_many": "{{count}} minuty",
+          "minutes_other": "{{count}} minut",
+          "maxIngests": "Vstupy celkem",
+          "maxIngestsHelp": "1 až 200. Každý přijímaný kanál zabírá jeden vstup.",
+          "maxIngestsRange": "Zadejte číslo od 1 do 200.",
+          "ringBudget": "Paměť pro startovací vyrovnávací paměti",
+          "ringBudgetHelp": "Startovací vyrovnávací paměť je vždy v operační paměti; nastavit lze jen její velikost.",
+          "ringAuto": "Automaticky: osmina operační paměti, nejvýš 512 MB (teď {{size}})",
+          "restart": "Po restartu server sám znovu spustí příjem trvale a podle plánu přijímaných kanálů, nejvýš dvě spuštění za sekundu.",
+          "noEnd": "Změna nastavení neukončí probíhající přehrávání.",
+          "cardChecks": "Kontrola nečinných kanálů",
+          "idleCheck": "Kontrolovat nečinné kanály",
+          "idleCheckHelp": "Oblíbené kanály a kanály s plánem před jejich časovým oknem; vždy jedna kontrola, nikdy u zdroje, ze kterého se právě přijímá.",
+          "idleCheckEvery_one": "každou hodinu",
+          "idleCheckEvery_few": "každé {{count}} hodiny",
+          "idleCheckEvery_many": "každých {{count}} hodiny",
+          "idleCheckEvery_other": "každých {{count}} hodin",
+          "idleCheckOff": "vyp.",
+          "checkOthers": "Kontrolovat ostatní nečinné kanály",
+          "checkOthersHelp": "Nejvýš jednou denně u každého kanálu, v nočním okně. Seznam s 10 000 kanály se nekontroluje postupně dokola.",
+          "cardSources": "Zdroje",
+          "sourcesHelp": "Nastavení přednačítání, ne limit poskytovatele. Po změně nebo otestování zdroje se jeho preventivní příjem znovu pozastaví nejvýš na 30 minut.",
+          "sourcesNone": "Zatím žádný zdroj.",
+          "sourceSwitch": "Přednačítání kanálů zdroje „{{name}}“",
+          "toDiagnostics": "Diagnostika",
+          "saved": "Nastavení příjmu uloženo.",
+          "sourcesMeta": "Přednačítání: {{number}} z {{max}} zdrojů",
+          "sourcesMetaNone": "Přednačítání: žádný zdroj",
+          "idleCheckSix": "Každých 6 hodin: Slouchcat zkontroluje oblíbený kanál až čtyřikrát denně."
+        },
+        "overHalfTitle": "Kanály přijímané trvale a podle plánu zabírají víc než polovinu vstupů.",
+        "overHalfBody": "Když některý z nich běží bez diváka, uvolní místo novým divákům; trvalý příjem pak má mezery.",
+        "schedules": {
+          "add": "Vytvořit plán",
+          "caption": "Plány",
+          "columns": {
+            "name": "Název",
+            "times": "Časy",
+            "channels": "Kanály",
+            "actions": "Akce"
+          },
+          "empty": "Zatím žádný plán. Plán určuje, kdy Slouchcat přijímá kanály s volbou „Podle plánu“.",
+          "isDefault": "Výchozí",
+          "edit": "Upravit",
+          "editLabel": "Upravit {{name}}",
+          "delete": "Smazat",
+          "deleteLabel": "Smazat {{name}}",
+          "deleteTitle": "Smazat plán „{{name}}“?",
+          "deleteBody_one": "Plán „{{name}}“ používá {{number}} kanál. Vrátí se k výchozímu nastavení.",
+          "deleteBody_few": "Plán „{{name}}“ používají {{number}} kanály. Vrátí se k výchozímu nastavení.",
+          "deleteBody_many": "Plán „{{name}}“ používá {{number}} kanálu. Vrátí se k výchozímu nastavení.",
+          "deleteBody_other": "Plán „{{name}}“ používá {{number}} kanálů. Vrátí se k výchozímu nastavení.",
+          "deleteBodyNone": "Plán „{{name}}“ nepoužívá žádný kanál.",
+          "deleted_one": "Plán „{{name}}“ smazán; {{number}} kanál se znovu řídí výchozím nastavením.",
+          "deleted_few": "Plán „{{name}}“ smazán; {{number}} kanály se znovu řídí výchozím nastavením.",
+          "deleted_many": "Plán „{{name}}“ smazán; {{number}} kanálu se znovu řídí výchozím nastavením.",
+          "deleted_other": "Plán „{{name}}“ smazán; {{number}} kanálů se znovu řídí výchozím nastavením.",
+          "defaultLocked": "Výchozí plán nelze smazat. Nejprve zvolte jiné výchozí nastavení.",
+          "independent": "Plány nezávisí na přepínači zdroje: kdo přijímá kanál podle plánu, nastavil ho tak záměrně.",
+          "titleNew": "Vytvořit plán",
+          "titleEdit": "Změnit plán „{{name}}“",
+          "name": "Název",
+          "window": "Časové okno {{n}}",
+          "weekdays": "Dny v týdnu",
+          "from": "Od",
+          "to": "Do",
+          "toHelp": "Okno, které končí dřív, než začíná, přesahuje přes půlnoc do dalšího dne.",
+          "addWindow": "Přidat okno",
+          "removeWindow": "Odebrat časové okno {{n}}",
+          "timeZone": "Časové pásmo: {{zone}}",
+          "timeZoneServer": "Časové pásmo: podle serveru",
+          "noDay": "Zvolte aspoň jeden den.",
+          "sameTime": "Začátek a konec jsou stejné.",
+          "badTime": "Zadejte čas.",
+          "windowsInvalid": "Jedno z časových oken není platné.",
+          "create": "Vytvořit",
+          "save": "Uložit",
+          "created": "Plán „{{name}}“ vytvořen.",
+          "saved": "Plán „{{name}}“ uložen.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}",
+          "midnight": "do půlnoci (24:00)"
+        },
+        "exceptions": {
+          "strip": "Výjimky v číslech",
+          "permanent": "Trvale",
+          "scheduled": "Podle plánu",
+          "deferred": "Odsunuto",
+          "channels_one": "{{number}} kanál",
+          "channels_few": "{{number}} kanály",
+          "channels_many": "{{number}} kanálu",
+          "channels_other": "{{number}} kanálů",
+          "permanentNote": "s „Podle plánu“ dohromady {{count}} z {{max}} vstupů",
+          "caption": "Kanály s vlastní strategií",
+          "columns": {
+            "channel": "Kanál",
+            "strategy": "Strategie",
+            "state": "Stav",
+            "actions": "Akce"
+          },
+          "empty": "Všechny kanály se řídí výchozím nastavením.",
+          "count_one": "{{number}} kanál s vlastní strategií",
+          "count_few": "{{number}} kanály s vlastní strategií",
+          "count_many": "{{number}} kanálu s vlastní strategií",
+          "count_other": "{{number}} kanálů s vlastní strategií",
+          "reset": "Vrátit na výchozí",
+          "resetLabel": "{{name}}: vrátit na výchozí",
+          "resetDone": "{{name}} se znovu řídí výchozím nastavením.",
+          "notReceived": "právě se nepřijímá",
+          "toChannels": "Změnit v seznamu kanálů"
+        }
+      },
+      "precaution": {
+        "off": "vyp.",
+        "running": "zap. · běží",
+        "restingA": "zap. · pozastaveno do {{time}} · vzor A: zdroj odmítl další spojení",
+        "restingB": "zap. · pozastaveno do {{time}} · vzor B: zdroj ukončil starší spojení; režim jednoho spojení",
+        "summaryOff": "vyp.",
+        "summaryRunning": "zap., běží",
+        "summaryRestingA": "zap., pozastaveno do {{time}} (vzor A)",
+        "summaryRestingB": "zap., pozastaveno do {{time}} (vzor B)",
+        "restingBadge": "preventivní příjem pozastaven do {{time}}",
+        "hintChip": "Jen jedno spojení?",
+        "hint": "Přístup jen s jedním spojením: vypněte přednačítání pro „{{name}}“. Zdroj odmítl další spojení nebo ukončil to starší.",
+        "label": "Přednačítání kanálů tohoto zdroje",
+        "help": "Zap.: Slouchcat smí kanály tohoto zdroje přijímat preventivně, aniž by je někdo sledoval (přednačítání sousedních kanálů, strategie „automaticky“). Na „Trvale“ a „Podle plánu“, diváky a kontroly přepínač nemá vliv. Má-li kanál streamy z více zdrojů, přednačte ho Slouchcat přes první stream, jehož zdroj má přepínač zapnutý.",
+        "notLimit": "Je to nastavení přednačítání, ne limit poskytovatele. Slouchcat nepočítá spojení. Zapněte ho, jen pokud váš přístup povoluje více současných spojení.",
+        "global": "Přednačítání pro všechny zdroje: Příjem"
+      },
+      "deferral": {
+        "yielded": "odsunuto od {{time}}: uvolnil místo divákovi",
+        "capacity": "odsunuto od {{time}}: nemohl se spustit, je dosažen limit",
+        "source_rejected": "odsunuto od {{time}}: nemohl se spustit, zdroj odmítá",
+        "memory": "odsunuto od {{time}}: nemohl se spustit, málo operační paměti",
+        "attempts_one": "{{count}} pokus",
+        "attempts_few": "{{count}} pokusy",
+        "attempts_many": "{{count}} pokusu",
+        "attempts_other": "{{count}} pokusů",
+        "next": "další pokus {{time}}",
+        "comesBack": "Slouchcat ho spustí sám, jakmile by spuštění bylo možné 60 sekund v kuse."
+      },
+      "notPermitted": {
+        "body": "Nejde o poruchu. Sledování bude možné, až povolíte přístup v domácí síti.",
+        "title_one": "{{number}} kanál ze zdroje „{{name}}“ není povolen.",
+        "title_few": "{{number}} kanály ze zdroje „{{name}}“ nejsou povoleny.",
+        "title_many": "{{number}} kanálu ze zdroje „{{name}}“ není povoleno.",
+        "title_other": "{{number}} kanálů ze zdroje „{{name}}“ není povoleno.",
+        "badge_one": "{{number}} nepovolený",
+        "badge_few": "{{number}} nepovolené",
+        "badge_many": "{{number}} nepovoleného",
+        "badge_other": "{{number}} nepovolených",
+        "label": "Nepovoleno",
+        "stillBlocked_one": "{{number}} kanál zatím není povolen.",
+        "stillBlocked_few": "{{number}} kanály zatím nejsou povoleny.",
+        "stillBlocked_many": "{{number}} kanálu zatím není povoleno.",
+        "stillBlocked_other": "{{number}} kanálů zatím není povoleno.",
+        "waiting_one": "{{number}} kanál čeká",
+        "waiting_few": "{{number}} kanály čekají",
+        "waiting_many": "{{number}} kanálu čeká",
+        "waiting_other": "{{number}} kanálů čeká",
+        "stillWaiting_one": "{{number}} kanál stále čeká na povolení.",
+        "stillWaiting_few": "{{number}} kanály stále čekají na povolení.",
+        "stillWaiting_many": "{{number}} kanálu stále čeká na povolení.",
+        "stillWaiting_other": "{{number}} kanálů stále čeká na povolení.",
+        "stillWaitingAll_one": "Včetně vypnutých: {{number}}.",
+        "stillWaitingAll_few": "Včetně vypnutých: {{number}}.",
+        "stillWaitingAll_many": "Včetně vypnutých: {{number}}.",
+        "stillWaitingAll_other": "Včetně vypnutých: {{number}}."
       }
     },
     "editor": {
@@ -6466,6 +6864,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Příjem"
       }
     },
     "server": {
@@ -11119,6 +11520,8 @@
       },
       "unavailable": "Teď nedostupný",
       "disturbed": "Rušený signál",
+      "notPermitted": "Zatím nepovoleno",
+      "notPermittedText": "Platí pro všechny profily. Správce serveru to může změnit.",
       "noAudio": "Bez zvuku",
       "noVideo": "Jen zvuk",
       "groupHead_one": "{{group}} · {{count, number}} kanál",
@@ -11225,7 +11628,10 @@
       "at": "V {{time}}",
       "actions": "Akce pro {{title}}",
       "preview": "Náhled",
-      "chooseTime": "Vyberte čas"
+      "chooseTime": "Vyberte čas",
+      "overlayHint": "Enter: běžící pořad přehraje, u budoucího ukáže podrobnosti · Esc nebo G zavře",
+      "overlaySwitchHint": "Enter přehraje {{channel}} · Esc nebo G zavře",
+      "cellSwitch": "{{cell}}, Enter přepne na tento kanál"
     },
     "player": {
       "label": "Přehrávač živé TV",
@@ -11256,6 +11662,7 @@
       "reconnecting": "Znovu se připojuje …",
       "retryIn": "Další pokus za {{seconds}} s",
       "fallback": "Přepnuto na záložní zdroj.",
+      "fallbackBadge": "Záložní zdroj",
       "retuned": "Kanál znovu naladěn",
       "oldestGone": "Nejstarší minuta byla zahozena. Pokračuje se od {{time}}.",
       "pausedTooLong": "Přehrávání bylo příliš dlouho pozastaveno a bylo restartováno.",
@@ -11322,12 +11729,14 @@
       "transcodeOff": "Tento kanál lze na tomto zařízení přehrát jen s převodem a převod je na tomto serveru právě vypnutý.",
       "gone": "Tento kanál už neexistuje.",
       "unavailable": "Tento kanál už není dostupný.",
+      "notPermitted": "Tento kanál zatím není povolen. Platí to pro všechny profily. Správce serveru to může změnit.",
       "busy": "Server je zaneprázdněný. Zkuste to za chvíli znovu.",
       "sourceRefused": "Pro tento kanál teď není možné další připojení. Zkuste jiný kanál.",
       "failed": "Něco se pokazilo. Zkuste to prosím znovu.",
       "title": "Nelze přehrát",
       "retry": "Zkusit znovu",
       "otherChannel": "Jiný kanál",
+      "manageSources": "Spravovat zdroje",
       "toStart": "Přejít na úvod",
       "back": "Zpět"
     },
@@ -11447,7 +11856,9 @@
       "channelsHint": "OK přehraje · → srdce · Kanál +/− o stránku · Číslice: kanál podle čísla",
       "playerHint": "↑ ↓ změna kanálu · ← seznam kanálů · → info · OK ovládání",
       "guideHint": "OK zobrazí pořad · OK na kanálu přehraje · Kanál +/− o stránku · Číslice: kanál podle čísla",
-      "guideOverlayHint": "OK: běžící pořad přehraje, u budoucího ukáže podrobnosti · Zpět nebo Guide zavře"
+      "guideOverlayHint": "OK: běžící pořad přehraje, u budoucího ukáže podrobnosti · Zpět nebo Guide zavře",
+      "reminderHint": "OK: přehrát teď",
+      "guideOverlaySwitchHint": "OK přehraje {{channel}} · Zpět nebo Guide zavře"
     },
     "programme": {
       "channelProgramme": "Program kanálu",

@@ -75,5 +75,15 @@
   "live_reminder_earlier": "According to the earlier schedule: the programme can no longer be found unambiguously in the current guide.",
   "live_epg_failed_subject": "Programme data not loaded: {{source}}",
   "live_epg_failed_body": "The programme data of the source {{source}} could not be loaded (reason: {{code}}). The previous programme data stay.",
-  "live_epg_held_body": "The new file of the source {{source}} was held back (reason: {{code}}): it has no programmes or far fewer than before. The previous programme data stay. Under Administration › Live TV it can be applied anyway."
+  "live_epg_held_body": "The new file of the source {{source}} was held back (reason: {{code}}): it has no programmes or far fewer than before. The previous programme data stay. Under Administration › Live TV it can be applied anyway.",
+  "live_outage_subject": "Channel down: {{channel}}",
+  "live_outage_body": "The channel {{channel}} has not been received since {{time}} (source {{source}}). Slouchcat keeps trying by itself.",
+  "live_outage_body_channel": "The channel {{channel}} has not been received since {{time}}. Slouchcat keeps trying by itself.",
+  "live_deferred_subject": "Permanent channel deferred: {{channel}}",
+  "live_deferred_capacity": "The channel {{channel}} has been deferred since {{time}}: it could not start because the limit of receivers or the memory for the buffers is reached. Slouchcat starts it by itself once there is room.",
+  "live_deferred_source_rejected": "The channel {{channel}} has been deferred since {{time}}: it could not start because the source refuses a further connection. Slouchcat starts it by itself once no other connection to the source has been open for 60 seconds.",
+  "live_deferred_memory": "The channel {{channel}} has been deferred since {{time}}: it could not start because the operating system has too little memory. Slouchcat starts it by itself once there is room.",
+  "live_deferred_yielded": "The channel {{channel}} has been deferred since {{time}}: it ran without viewers and made room for a new viewer. Slouchcat starts it by itself once there is room.",
+  "live_deferred_start_subject": "Permanent channels deferred after the start",
+  "live_deferred_start_body": "After the start of the server, permanent channels are deferred (number: {{count}}). They could not start yet; Slouchcat starts them by itself once there is room or their source allows a connection."
 }

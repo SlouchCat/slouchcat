@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Laut früherem Programm: Die Sendung ist im aktuellen Programm nicht mehr eindeutig zu finden.",
   "live_epg_failed_subject": "Programmdaten nicht geladen: {{source}}",
   "live_epg_failed_body": "Die Programmdaten der Quelle {{source}} konnten nicht geladen werden (Grund: {{code}}). Die bisherigen Programmdaten bleiben.",
-  "live_epg_held_body": "Die neue Datei der Quelle {{source}} wurde zurückgehalten (Grund: {{code}}): Sie enthält keine oder viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben. Unter Verwaltung › Live-TV lässt sie sich trotzdem übernehmen."
+  "live_epg_held_body": "Die neue Datei der Quelle {{source}} wurde zurückgehalten (Grund: {{code}}): Sie enthält keine oder viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben. Unter Verwaltung › Live-TV lässt sie sich trotzdem übernehmen.",
+  "live_outage_subject": "Sender ausgefallen: {{channel}}",
+  "live_outage_body": "Der Sender {{channel}} wird seit {{time}} nicht empfangen (Quelle {{source}}). Slouchcat versucht es von selbst weiter.",
+  "live_outage_body_channel": "Der Sender {{channel}} wird seit {{time}} nicht empfangen. Slouchcat versucht es von selbst weiter.",
+  "live_deferred_subject": "Dauersender zurückgestellt: {{channel}}",
+  "live_deferred_capacity": "Der Sender {{channel}} ist seit {{time}} zurückgestellt: Er konnte nicht starten, weil die Obergrenze der Eingangsströme oder der Speicher für die Puffer erreicht ist. Slouchcat startet ihn von selbst, sobald Platz ist.",
+  "live_deferred_source_rejected": "Der Sender {{channel}} ist seit {{time}} zurückgestellt: Er konnte nicht starten, weil die Quelle eine weitere Verbindung ablehnt. Slouchcat startet ihn von selbst, sobald 60 Sekunden lang keine andere Verbindung zur Quelle offen ist.",
+  "live_deferred_memory": "Der Sender {{channel}} ist seit {{time}} zurückgestellt: Er konnte nicht starten, weil das Betriebssystem zu wenig Arbeitsspeicher hat. Slouchcat startet ihn von selbst, sobald Platz ist.",
+  "live_deferred_yielded": "Der Sender {{channel}} ist seit {{time}} zurückgestellt: Er lief ohne Zuschauer und hat einem neuen Zuschauer Platz gemacht. Slouchcat startet ihn von selbst, sobald Platz ist.",
+  "live_deferred_start_subject": "Dauersender nach dem Start zurückgestellt",
+  "live_deferred_start_body": "Nach dem Start des Servers sind Dauersender zurückgestellt (Anzahl: {{count}}). Sie konnten noch nicht starten; Slouchcat startet sie von selbst, sobald Platz ist oder ihre Quelle eine Verbindung zulässt."
 }

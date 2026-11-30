@@ -3,7 +3,8 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { formatBytes } from '@/lib/format';
-import { Chip, Notice, SelectField, Text } from '@/ui';
+import { paths } from '@/app/paths';
+import { Chip, Notice, SelectField, Text, TextLink } from '@/ui';
 import { AriaButton, RadioGroup, Switch, TextField } from '@/ui/aria';
 import { REFRESH_INTERVALS, intervalText, liveProblem, siteText } from './format';
 import { HeaderNameList } from './HeaderNameList';
@@ -372,6 +373,40 @@ export function RefreshFields({ draft, set }: FieldsProps) {
           />
         </span>
       )}
+    </div>
+  );
+}
+
+/**
+ * «Vorladen für Sender dieser Quelle» (LA-03 step 5, stage 3; E-28-02 (b), E-28-29 (b)): one switch,
+ * off by default, never a number. It lets the preload of neighbours and «automatisch» use this
+ * source; not «Dauerhaft» and «Nach Zeitplan», viewers and checks. With the hint of a source that
+ * refused a further connection, and the way to the global settings (LA-09).
+ */
+export function PreloadFields({ draft, set, source }: FieldsProps) {
+  const { t } = useTranslation();
+  return (
+    <div className={styles.stack}>
+      <Switch isSelected={draft.preloadEnabled} onChange={(on) => set('preloadEnabled', on)}>
+        {t('admin.live.precaution.label')}
+      </Switch>
+      <Text tone="secondary" variant="caption">
+        {t('admin.live.precaution.help')}
+      </Text>
+      <Text tone="secondary" variant="caption">
+        {t('admin.live.precaution.notLimit')}
+      </Text>
+      {source?.hint === 'single_connection' && draft.preloadEnabled && (
+        <Notice
+          tone="warning"
+          live={false}
+          title={t('admin.live.precaution.hint', { name: source.name })}
+        />
+      )}
+      <Text tone="secondary" variant="caption">
+        {t('admin.live.responsibility.v7')}{' '}
+        <TextLink href={paths.adminLiveReception}>{t('admin.live.precaution.global')}</TextLink>
+      </Text>
     </div>
   );
 }

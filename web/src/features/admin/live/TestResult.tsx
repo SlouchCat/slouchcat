@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { FactList, Notice } from '@/ui';
 import { audioText, codeText, kbpsText, videoText } from './format';
+import { BlockedNotice } from './ImportView';
 import type { LiveSourceTest, LiveStreamTest } from './types';
 
 /**
@@ -14,12 +15,43 @@ export function SourceTestResult({
   result,
   title,
   actions,
+  freeTargets,
 }: {
   result: LiveSourceTest;
   /** «Test ‹Kabelanbieter Schweiz›» on the sources page; the step names it in the form. */
   title?: string;
   /** «Als Einzelstrom anlegen» for an HLS manifest entered as a list. */
   actions?: ReactNode;
+  /**
+   * «Testen» of an existing source: «Diese Ziele freigeben». With it, the networks and ports of
+   * the list outside the targets follow the result as in the preview of a new source (15 3.4).
+   */
+  freeTargets?: ReactNode;
+}) {
+  const rows = result.localNotAllowed ?? [];
+  if (freeTargets === undefined || rows.length === 0)
+    return <TestNotice result={result} title={title} actions={actions} />;
+  return (
+    <>
+      <TestNotice result={result} title={title} actions={actions} />
+      <BlockedNotice
+        count={rows.reduce((sum, row) => sum + row.entries, 0)}
+        rows={rows}
+        state="preview"
+        action={freeTargets}
+      />
+    </>
+  );
+}
+
+function TestNotice({
+  result,
+  title,
+  actions,
+}: {
+  result: LiveSourceTest;
+  title: string | undefined;
+  actions: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));

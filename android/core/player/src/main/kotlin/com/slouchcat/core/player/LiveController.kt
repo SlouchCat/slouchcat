@@ -2,12 +2,15 @@ package com.slouchcat.core.player
 
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSession
 import com.slouchcat.core.api.generated.models.LiveSessionState
 import com.slouchcat.core.api.generated.models.LiveStartError
 import com.slouchcat.core.api.generated.models.LiveStartingReason
+import com.slouchcat.core.api.generated.models.LiveTuneRequest
+import com.slouchcat.core.api.generated.models.LiveZapList
 import com.slouchcat.core.api.generated.models.PlaybackCapabilities
 import com.slouchcat.core.api.log.Log
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +32,13 @@ import kotlinx.coroutines.withContext
 enum class LiveError {
     /** No first byte, no picture or no first segment within the start deadlines (`live_source_*`, `live_start_timeout`). */
     Unreachable,
+
+    /**
+     * Every source of the channel waits for the confirmation of the administrator
+     * (`live_channel_not_permitted`, contract 1.50.0): no outage, the server connected to nothing, and
+     * trying again does not help. Only «Anderer Sender».
+     */
+    NotPermitted,
 
     /** The source refuses a further connection (`live_source_rejected`, `04` 5.3). */
     SourceRefused,
@@ -71,6 +81,13 @@ sealed interface LiveMessage {
 
     /** Back from the background after the session ended: the same channel is tuned again («Neu eingeschaltet»). */
     data object Retuned : LiveMessage
+
+    /**
+     * The server switched the stream to a fallback source and the session plays on (heartbeat notice
+     * `source_switched`, contract 1.50.0): «Auf eine Ersatzquelle umgeschaltet.», once per session
+     * (`14` 4.12). The sign in the info follows [LiveState.fallback].
+     */
+    data object SourceSwitched : LiveMessage
 }
 
 /**
@@ -102,8 +119,49 @@ data class LiveState(
      * `audio_needs_transcode`). A quiet hint, no error.
      */
     val audioOmitted: Boolean = false,
+    /**
+     * The channel plays from a fallback source (the heartbeat's notice `source_switched`, since
+     * contract 1.50.0): the small sign «Ersatzquelle» in the info, no error. Always `false` on a
+     * server before 1.50.0.
+     */
+    val fallback: Boolean = false,
+    /**
+     * The state of [channel] in the newest answer since its choice: the session's, or one read
+     * beside it ([LiveController.onRead]), whichever came last. `null` before the first: then an
+     * entry's own state counts, the chosen one may come from an older list.
+     */
+    val known: LiveChannelState? = null,
+    /** An error for another reason came after the newest answer: a lock read before it no longer shows. */
+    val lockOutdated: Boolean = false,
 ) {
     val active: Boolean get() = channel != null
+
+    /**
+     * [entry] (a row of the channel list or of the guide over the picture, the channel with now and
+     * next) as the player knows it: a list read earlier keeps an old state, so the chosen channel
+     * takes the newest one ([known]), an outage as much as none. Only the lock is corrected beyond
+     * that: a start that failed for want of a confirmation says so whatever was read, a picture
+     * proves a lock wrong, and beside another error, which says why the channel does not play, an
+     * older lock goes. Every other channel stays as it is.
+     */
+    fun shown(entry: LiveChannel): LiveChannel {
+        if (entry.id != channel?.id) return entry
+        val newest = known ?: entry.state
+        val state = when {
+            error == LiveError.NotPermitted -> LiveChannelState.NOT_PERMITTED
+            newest == LiveChannelState.NOT_PERMITTED && (lockOutdated || error == null && picture) -> LiveChannelState.UNKNOWN
+            else -> newest
+        }
+        return entry.copy(state = state)
+    }
+
+    /**
+     * «Läuft gerade» for [entry]: the chosen channel without an error, whatever the list says of it.
+     * Only before the session has answered for a channel that shows the lock it says nothing yet:
+     * a row never has the lock and the sign of playing at once.
+     */
+    fun plays(entry: LiveChannel): Boolean =
+        entry.id == channel?.id && error == null && shown(entry).state != LiveChannelState.NOT_PERMITTED
 }
 
 /**
@@ -119,6 +177,12 @@ data class LiveState(
  * [LiveRules.BACKGROUND_END_MS] the session ends, and [onForeground] tunes the same channel again
  * ([LiveMessage.Retuned]).
  *
+ * Since contract 1.50.0 (stage 3, `05` 6) every create and tune names the list ([start], [setList])
+ * and how the channel was chosen (next, previous, direct), the heartbeat whether the channel list
+ * is open ([setZapUiOpen]), and the heartbeat's `source_switched` becomes [LiveState.fallback] and
+ * once per session [LiveMessage.SourceSwitched]. A server before 1.50.0 ignores the first two and
+ * never sends the notice: the session runs as before.
+ *
  * [scope] lives as long as the controller; [finalScope] outlives it for the last `endLiveSession`.
  * [rightCheck]: whether the profile still has the right «Live-TV» (`null`: unknown), asked when a
  * new session after `live_session_gone` answers 404.
@@ -131,6 +195,8 @@ class LiveController(
     private val capabilities: suspend () -> PlaybackCapabilities?,
     private val clock: () -> Long = System::currentTimeMillis,
     private val rightCheck: suspend () -> Boolean? = { null },
+    /** A monotonic clock in ms for the measuring hook (`05` 8.5): from the command to the first picture. */
+    private val elapsed: () -> Long = { System.nanoTime() / NANOS_PER_MS },
 ) {
     private val mutable = MutableStateFlow(LiveState())
     val state: StateFlow<LiveState> = mutable.asStateFlow()
@@ -162,38 +228,97 @@ class LiveController(
     private var endedInBackground = false
     private var closed = false
 
+    /** The list the server preloads the neighbours of (`05` 6); `null`: not named (the server takes all channels). */
+    private var zapList: LiveZapList? = null
+
+    /** The channel list or the zap overlay is open: the heartbeat says so (`zapUiOpen`). */
+    private var zapUiOpen = false
+
+    /** When the last heartbeat went out ([elapsed]); an opened zap list sends one early, not more often. */
+    private var beatAt = Long.MIN_VALUE
+
+    /** The session whose switch to a fallback source was told ([LiveMessage.SourceSwitched] once per session). */
+    private var fallbackTold: String? = null
+
+    /** The measuring hook: when the latest choice was made, how, and when its answer came ([elapsed]). */
+    private var chosenAt = 0L
+    private var chosenHow = LiveTuneRequest.Direction.DIRECT
+    private var answeredAt: Long? = null
+
     init {
         scope.launch { engine.events.collect { signal -> if (signal.load == loadId) onEvent(signal.event) } }
     }
 
-    /** Plays [channel]; [list] is the zap list (the list it was chosen from). */
-    fun start(channel: LiveChannel, list: List<LiveChannel>) {
+    /**
+     * Plays [channel]; [list] is the zap list (the list it was chosen from), [zapList] the same list
+     * as the server names it, for the preload of its neighbours (`null`: not named).
+     */
+    fun start(channel: LiveChannel, list: List<LiveChannel>, zapList: LiveZapList? = null) {
+        this.zapList = zapList
         mutable.update { it.copy(list = list) }
         select(channel)
     }
 
-    /** Replaces the zap list (the list of the channel list was changed), the channel stays. */
-    fun setList(list: List<LiveChannel>) = mutable.update { it.copy(list = list) }
+    /**
+     * Replaces the zap list (the list of the channel list was changed and read, [onRead]), the
+     * channel stays; the server hears it at the next tune.
+     */
+    fun setList(list: List<LiveChannel>, zapList: LiveZapList? = this.zapList) {
+        this.zapList = zapList
+        mutable.update { it.copy(list = list) }
+        onRead(list)
+    }
+
+    /**
+     * The server just answered [channels] beside the session (now and next, a list, the guide over
+     * the picture): when the chosen one is among them, its state there is the newest. Called as each
+     * answer arrives, never again for one shown later: the order of the answers is their age.
+     */
+    fun onRead(channels: List<LiveChannel>) = mutable.update { state ->
+        val read = channels.firstOrNull { it.id == state.channel?.id } ?: return@update state
+        state.copy(known = read.state, lockOutdated = false)
+    }
+
+    /**
+     * The channel list or the zap overlay of the player opened or closed (`05` 6): the heartbeat says
+     * so while it is open, and an opening sends one at once (the server starts its preload again),
+     * unless a heartbeat went out less than [LiveRules.STARTING_POLL_MS] ago.
+     */
+    fun setZapUiOpen(open: Boolean) {
+        if (zapUiOpen == open) return
+        zapUiOpen = open
+        if (!open || closed || session == null) return
+        if (beatAt != Long.MIN_VALUE && elapsed() - beatAt < LiveRules.STARTING_POLL_MS) return
+        scope.launch { beat() }
+    }
 
     /** Next (+1) or previous (-1) channel of the zap list, as a ring. */
     fun zap(direction: Int) {
         val current = mutable.value
         val step = LiveRules.step(current.list, current.channel?.id, direction) ?: return
         if (step.wrapped) channel.trySend(LiveMessage.Wrapped(step.channel, toStart = direction > 0))
-        select(step.channel)
+        choose(step.channel, if (direction > 0) LiveTuneRequest.Direction.NEXT else LiveTuneRequest.Direction.PREVIOUS)
     }
 
     /** Switches to [channel] (from the list, the zap keys, a number). The same channel without an error stays. */
-    fun select(channel: LiveChannel) {
+    fun select(channel: LiveChannel) = choose(channel, LiveTuneRequest.Direction.DIRECT)
+
+    private fun choose(channel: LiveChannel, direction: LiveTuneRequest.Direction) {
         val current = mutable.value
         if (current.channel?.id == channel.id && current.error == null && (session != null || creating != null)) return
         val mine = ++seq
         // The old picture goes at once: black and the banner of the new channel.
         stopPicture()
+        // Another channel: what was heard of the one before says nothing. The same once more keeps it.
+        val same = current.channel?.id == channel.id
         mutable.update {
-            it.copy(channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false)
+            it.copy(
+                channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false, fallback = false,
+                known = it.known.takeIf { same }, lockOutdated = it.lockOutdated && same,
+            )
         }
-        request(mine, channel)
+        chosen(direction)
+        request(mine, channel, direction)
     }
 
     /** «Erneut versuchen»: the channel once more (a new session when the old one is gone). */
@@ -203,7 +328,8 @@ class LiveController(
         val mine = ++seq
         stopPicture()
         mutable.update { it.copy(since = clock(), picture = false, startingReason = null, reconnecting = false, retryInSeconds = null) }
-        request(mine, current)
+        chosen(LiveTuneRequest.Direction.DIRECT)
+        request(mine, current, LiveTuneRequest.Direction.DIRECT)
     }
 
     /** The app went to the background or the screen went off: pause, and end the session after [LiveRules.BACKGROUND_END_MS]. */
@@ -229,7 +355,8 @@ class LiveController(
             channel.trySend(LiveMessage.Retuned)
             val mine = ++seq
             mutable.update { it.copy(since = clock(), picture = false, error = null, startingReason = null) }
-            request(mine, current)
+            chosen(LiveTuneRequest.Direction.DIRECT)
+            request(mine, current, LiveTuneRequest.Direction.DIRECT)
         } else if (mutable.value.error == null) {
             engine.play()
         }
@@ -247,7 +374,14 @@ class LiveController(
         return end
     }
 
-    private fun request(mine: Long, channel: LiveChannel) {
+    /** t0 of the measuring hook: the command, before the bucket or a create holds the tune back. */
+    private fun chosen(direction: LiveTuneRequest.Direction) {
+        chosenAt = elapsed()
+        chosenHow = direction
+        answeredAt = null
+    }
+
+    private fun request(mine: Long, channel: LiveChannel, direction: LiveTuneRequest.Direction) {
         scope.launch {
             creating?.join()
             if (mine != seq || closed) return@launch
@@ -262,7 +396,7 @@ class LiveController(
                 if (wait > 0) delay(wait)
                 if (mine != seq || closed) return@launch
                 bucket.take()
-                tune(current, mine, channel)
+                tune(current, mine, channel, direction)
             }
         }
     }
@@ -270,7 +404,7 @@ class LiveController(
     private suspend fun create(mine: Long, channel: LiveChannel) {
         val caps = runCatching { capabilities() }.getOrNull()
         // To its end even when the page goes: a late session is ended at once (below).
-        val result = withContext(NonCancellable) { server.create(channel.id, caps) }
+        val result = withContext(NonCancellable) { server.create(channel.id, caps, zapList) }
         if (closed) {
             (result as? ApiResult.Ok)?.value?.let { late -> finalScope.launch { server.end(late.id) } }
             return
@@ -286,8 +420,8 @@ class LiveController(
         }
     }
 
-    private suspend fun tune(current: LiveSession, mine: Long, channel: LiveChannel) {
-        val result = server.tune(current.id, channel.id)
+    private suspend fun tune(current: LiveSession, mine: Long, channel: LiveChannel, direction: LiveTuneRequest.Direction) {
+        val result = server.tune(current.id, channel.id, direction, zapList)
         if (closed || session?.id != current.id) return
         when (result) {
             is ApiResult.Ok -> if (mine == seq) {
@@ -298,11 +432,11 @@ class LiveController(
                 result.code == SUPERSEDED -> Unit
                 result.status == HTTP_GONE -> {
                     dropSession()
-                    if (mine == seq) request(mine, channel)
+                    if (mine == seq) request(mine, channel, direction)
                 }
                 result.status == HTTP_TOO_MANY && mine == seq -> {
                     delay((result.retryAfterSeconds ?: 1L) * 1000L)
-                    if (mine == seq && !closed) tune(current, mine, channel)
+                    if (mine == seq && !closed) tune(current, mine, channel, direction)
                 }
                 mine == seq -> fail(refusal(result))
                 else -> Unit
@@ -316,9 +450,11 @@ class LiveController(
         tunedSeq = mine
         reloads = 0
         loadedTune = null
+        answeredAt = elapsed()
         mutable.update {
             it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null, audioOmitted = audioOmitted(tuned.decision))
         }
+        onRead(listOfNotNull(tuned.channel))
         when (tuned.state) {
             LiveSessionState.LIVE -> load(tuned.playlistUrl, tuned)
             LiveSessionState.START_FAILED -> fail(startError(tuned.startError, tuned.decision))
@@ -355,7 +491,8 @@ class LiveController(
 
     private suspend fun beat() {
         val current = session ?: return
-        val answer = server.heartbeat(current.id, mutable.value.wantsToPlay)
+        beatAt = elapsed()
+        val answer = server.heartbeat(current.id, mutable.value.wantsToPlay, zapUiOpen)
         if (closed || session?.id != current.id) return
         when (answer) {
             is ApiResult.Ok -> onBeat(current, answer.value)
@@ -372,8 +509,16 @@ class LiveController(
 
     private fun onBeat(current: LiveSession, beat: LiveHeartbeat) {
         // Only the latest choice: a beat while a further tune is on its way speaks of the tune before.
-        val omitted = if (tunedSeq == seq) beat.notices.orEmpty().contains(LiveHeartbeat.Notices.AUDIO_NEEDS_TRANSCODE) else mutable.value.audioOmitted
-        mutable.update { it.copy(startingReason = beat.startingReason, retryInSeconds = beat.retryInSeconds, audioOmitted = omitted) }
+        // A notice this app does not know (a newer server) reads as UNKNOWN_DEFAULT_OPEN_API and changes nothing.
+        val latest = tunedSeq == seq
+        val notices = beat.notices.orEmpty()
+        val omitted = if (latest) notices.contains(LiveHeartbeat.Notices.AUDIO_NEEDS_TRANSCODE) else mutable.value.audioOmitted
+        val fallback = if (latest) notices.contains(LiveHeartbeat.Notices.SOURCE_SWITCHED) else mutable.value.fallback
+        mutable.update { it.copy(startingReason = beat.startingReason, retryInSeconds = beat.retryInSeconds, audioOmitted = omitted, fallback = fallback) }
+        if (fallback && latest && fallbackTold != current.id) {
+            fallbackTold = current.id
+            channel.trySend(LiveMessage.SourceSwitched)
+        }
         when (beat.state) {
             LiveSessionState.LIVE -> {
                 val renewed = beat.playlistUrl
@@ -403,12 +548,16 @@ class LiveController(
         val mine = ++seq
         stopPicture()
         mutable.update { it.copy(since = clock(), picture = false) }
-        request(mine, current)
+        chosen(LiveTuneRequest.Direction.DIRECT)
+        request(mine, current, LiveTuneRequest.Direction.DIRECT)
     }
 
     private fun onEvent(event: EngineEvent) {
         when (event) {
-            EngineEvent.FirstFrame -> mutable.update { it.copy(picture = true, reconnecting = false) }
+            EngineEvent.FirstFrame -> {
+                if (!mutable.value.picture) firstFrame()
+                mutable.update { it.copy(picture = true, reconnecting = false) }
+            }
             is EngineEvent.Playing -> mutable.update { it.copy(playing = event.playing) }
             is EngineEvent.WantsToPlay -> mutable.update { it.copy(wantsToPlay = event.play) }
             // A stall after the first picture: the picture stays, «Verbindung wird wiederhergestellt».
@@ -440,6 +589,24 @@ class LiveController(
         }
     }
 
+    /**
+     * The measuring hook of `05` 8.5 (AK-L-086, no target value): from the command (t0) to the answer
+     * of `create` or `tune` and to Media3's `onRenderedFirstFrame` (t1), in ms of the monotonic clock,
+     * with the tune and how it was chosen; only numbers and fixed names (rule 10). The server's
+     * partial times of the same tune are the line «server timing» of [ApiLiveServer].
+     */
+    private fun firstFrame() {
+        val now = elapsed()
+        Log.i(
+            TAG,
+            "first frame",
+            "tune" to mutable.value.session?.tune,
+            "direction" to chosenHow.value,
+            "answerMs" to answeredAt?.let { it - chosenAt },
+            "frameMs" to now - chosenAt,
+        )
+    }
+
     private fun stopPicture() {
         engine.stop()
         loadId = NO_LOAD
@@ -448,7 +615,7 @@ class LiveController(
 
     private fun fail(error: LiveError) {
         stopPicture()
-        mutable.update { it.copy(error = error, playing = false, reconnecting = false) }
+        mutable.update { it.copy(error = error, playing = false, reconnecting = false, lockOutdated = error != LiveError.NotPermitted) }
     }
 
     /** The session ended on the server's side: no `endLiveSession` of ours. */
@@ -504,19 +671,24 @@ class LiveController(
         /** Matches no event, not even those of [PlayerEngine.stop]. */
         private const val NO_LOAD = -1L
 
+        private const val NANOS_PER_MS = 1_000_000L
+
         /** The reason of a decision that needs a transcode on a server without containment. */
         const val CONTAINMENT_UNAVAILABLE = "containment_unavailable"
 
         /**
          * The picture of a failed start (`LiveStartError.code`). A refused transcode whose [decision]
          * names [CONTAINMENT_UNAVAILABLE] is «Umwandlung nicht verfügbar» (`14` 4.12), not «ausgelastet».
+         * A code this app does not know (a newer server), or none, is the general error: never an
+         * outage of the channel (`docs/dev/VERTRAEGLICHKEIT.md`).
          */
         fun startError(error: LiveStartError?, decision: LiveDecision? = null): LiveError = when (error?.code) {
             LiveStartError.Code.TRANSCODE_BUSY if decision?.reason == CONTAINMENT_UNAVAILABLE -> LiveError.TranscodeOff
             LiveStartError.Code.LIVE_SOURCE_REJECTED -> LiveError.SourceRefused
             LiveStartError.Code.TRANSCODE_BUSY, LiveStartError.Code.LIVE_CAPACITY -> LiveError.Busy
             LiveStartError.Code.LIVE_SOURCE_UNREACHABLE, LiveStartError.Code.LIVE_SOURCE_NO_PICTURE, LiveStartError.Code.LIVE_START_TIMEOUT -> LiveError.Unreachable
-            else -> LiveError.Unreachable
+            LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED -> LiveError.NotPermitted
+            LiveStartError.Code.UNKNOWN_DEFAULT_OPEN_API, null -> LiveError.Failed
         }
     }
 }

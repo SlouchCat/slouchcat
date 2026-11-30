@@ -25,7 +25,8 @@ const (
 // maxBulkIDs is the most channels one request names (contract LiveBulkRequest.ids).
 const maxBulkIDs = 10000
 
-// bulkLock is the lock an action sets; enable and disable lock nothing.
+// bulkLock is the lock an action sets; enable and disable lock nothing, and neither does
+// set_strategy: the import never writes the strategy (stage 3).
 var bulkLock = map[string]string{
 	model.LiveBulkAddGroup: "groups", model.LiveBulkRemoveGroup: "groups",
 	model.LiveBulkSetCountry: "country", model.LiveBulkSetLanguage: "language",
@@ -58,6 +59,11 @@ func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequ
 			changed, res.Errors, err = assignNumbers(ctx, q, ids, req, now)
 			return err
 		}
+		if req.Action == model.LiveBulkSetStrategy {
+			if err := checkSchedule(ctx, q, bulkSchedule(req, value)); err != nil {
+				return err
+			}
+		}
 		if changed, err = bulkApply(ctx, q, ids, req, value, now); err != nil {
 			return err
 		}
@@ -77,6 +83,9 @@ func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequ
 		for _, id := range changed {
 			s.tellChannel(ChannelChange{ChannelID: id, Enabled: req.Action == model.LiveBulkEnable})
 		}
+	}
+	if req.Action == model.LiveBulkSetStrategy {
+		s.tellReception(ReceptionChange{Channels: changed})
 	}
 	return res, nil
 }
@@ -112,6 +121,13 @@ func (s *Service) checkBulk(ctx context.Context, req *model.LiveBulkRequest) (st
 	case model.LiveBulkAddCategory, model.LiveBulkRemoveCategory:
 		if !slices.Contains(Categories, value) {
 			verr = verr.Add("value", "invalid_value")
+		}
+	case model.LiveBulkSetStrategy: // stage 3, «Empfang …» of the BulkBar
+		switch {
+		case !slices.Contains(channelStrategies, value):
+			verr = verr.Add("value", "invalid_value")
+		case value == model.LiveStrategyScheduled && req.ScheduleID <= 0:
+			verr = verr.Add("scheduleId", "required")
 		}
 	case model.LiveBulkAssignNumbers:
 		switch {
@@ -202,6 +218,10 @@ func bulkApply(ctx context.Context, q *liveq.Queries, ids []int64, req model.Liv
 			got, err = q.BulkAddLiveChannelCategory(ctx, liveq.BulkAddLiveChannelCategoryParams{Category: value, Ids: b})
 		case model.LiveBulkRemoveCategory:
 			got, err = q.BulkRemoveLiveChannelCategory(ctx, liveq.BulkRemoveLiveChannelCategoryParams{Category: value, Ids: b})
+		case model.LiveBulkSetStrategy:
+			got, err = q.BulkSetLiveChannelStrategy(ctx, liveq.BulkSetLiveChannelStrategyParams{
+				Strategy: sql.NullString{String: value, Valid: value != model.LiveStrategyDefault}, ScheduleID: bulkSchedule(req, value),
+				Now: now, Ids: b})
 		}
 		if err != nil {
 			return nil, fmt.Errorf("live bulk %s: %w", req.Action, err)
@@ -214,6 +234,15 @@ func bulkApply(ctx context.Context, q *liveq.Queries, ids []int64, req model.Liv
 		}
 	}
 	return out, nil
+}
+
+// bulkSchedule is the schedule set_strategy stores: the one of the request with scheduled, none
+// otherwise.
+func bulkSchedule(req model.LiveBulkRequest, value string) sql.NullInt64 {
+	if value != model.LiveStrategyScheduled {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: req.ScheduleID, Valid: true}
 }
 
 // assignNumbers gives the channels ids (in their order) the numbers start, start+step, … (the

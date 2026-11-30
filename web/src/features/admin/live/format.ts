@@ -5,6 +5,8 @@ import { formatBitrate } from '@/lib/format';
 import type {
   AdminLiveChannelStatus,
   LiveAttention,
+  LiveIngest,
+  LiveIngestState,
   LiveSourceRefresh,
   LiveEvent,
   LiveStreamParams,
@@ -19,7 +21,26 @@ export const STATUS_DOT = {
   no_source: 'warning',
   inactive: 'pending',
   new: 'active',
+  // Waits for «Ziele im Heimnetz», no outage (contract 1.50.0).
+  not_permitted: 'warning',
 } as const satisfies Record<AdminLiveChannelStatus, string>;
+
+/** The dot of a receiver's state (LA-12 «Empfang»; «zurückgestellt» since stage 3). */
+export const INGEST_DOT = {
+  running: 'success',
+  connecting: 'active',
+  reconnecting: 'warning',
+  grace: 'pending',
+  disturbed: 'danger',
+  deferred: 'warning',
+  not_permitted: 'warning',
+} as const satisfies Record<LiveIngestState, string>;
+
+/**
+ * A channel that waits for a confirmation stands in the list of the receivers but has none and
+ * takes no place (contract 1.50.0).
+ */
+export const hasReceiver = (ingest: Pick<LiveIngest, 'state'>) => ingest.state !== 'not_permitted';
 
 /**
  * Scheme, host and port of an address as the administration shows it (15 Grundsatz 5): «https ·
@@ -90,6 +111,11 @@ const KNOWN_CODES = new Set([
   'not_xmltv',
   // A held file or an upload without room above the reserve of the cache volume.
   'disk_reserve',
+  // The causes of a deferral (stage 3, `LiveDeferralCause`, the code of the event `deferred`).
+  'capacity',
+  'source_rejected',
+  'memory',
+  'yielded',
 ]);
 
 /**
@@ -99,6 +125,9 @@ const KNOWN_CODES = new Set([
 export function codeText(t: TFunction, code: string | undefined, of?: 'epg'): string {
   if (!code) return t('admin.live.code.unknown', { code: '–' });
   if (of === 'epg' && code === 'too_large') return t('admin.live.code.epgTooLarge');
+  // The start of a channel that ended because none of its targets is confirmed (LA-12): the same
+  // words as at its streams.
+  if (code === 'live_channel_not_permitted') return t('admin.live.code.local_not_allowed');
   return KNOWN_CODES.has(code)
     ? t(`admin.live.code.${code}` as 'admin.live.code.timeout')
     : t('admin.live.code.unknown', { code });
@@ -122,6 +151,9 @@ export function liveProblem(t: TFunction, error: unknown): string {
         return t('admin.live.errors.changed');
       if (reason === 'has_source') return t('admin.live.errors.hasSource');
       if (reason === 'active') return t('admin.live.errors.active');
+      // Stage 3: the schedule of the default, a channel without a further source.
+      if (reason === 'default_schedule') return t('admin.live.errors.defaultSchedule');
+      if (reason === 'no_other_source') return t('admin.live.errors.noOtherSource');
       return t('admin.live.errors.conflict');
     }
   }
@@ -241,6 +273,10 @@ const ATTENTION_KINDS = new Set([
   'epg_held',
   'channels_without_epg',
   'reminders_paused',
+  // Reception (stage 3, contract 1.50.0): a permanent or scheduled channel deferred > 10 min.
+  'channel_deferred',
+  // At least half of the channels of a source wait for «Ziele im Heimnetz» (stage 3).
+  'source_not_permitted',
 ]);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
@@ -278,6 +314,21 @@ const EVENT_KINDS = new Set([
   'import_failed',
   'net_target_confirmed',
   'net_target_revoked',
+  // Reception, fallback, monitoring and checks (stage 3).
+  'deferred',
+  'resumed',
+  'resume_failed',
+  'source_switched',
+  'quarantine',
+  'frozen',
+  'no_audio',
+  'no_video',
+  'low_bitrate',
+  'cc_errors',
+  'params_changed',
+  'still_picture',
+  'check_ok',
+  'check_failed',
 ]);
 
 /**

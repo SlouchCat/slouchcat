@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"runtime/debug"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // stream is the one receiver of a channel (T-2): one connection, one ring, any number of holds.
@@ -54,6 +57,20 @@ type stream struct {
 	paramsOf    int64            // the entry whose parameters this stream wrote (T-22, stream_params.go)
 	udp         *ingest.UDPStats // the counters of the last UDP or RTP receive (stage H); nil: none
 	udpLive     udpStatser       // the UDP or RTP receiver running now; nil: none
+
+	// Stage 3: fallback sources (fallback.go) and monitoring (monitor.go).
+	known       []Entry               // the entries of the last pick in rank order, without targets
+	quar        map[int64]*quarantine // failed entries of this stream, by entry
+	mainID      int64                 // the first usable entry in rank at the last pick
+	forceEntry  int64                 // the entry of the next attempt (a command, the return)
+	switchWhy   string                // the code of the next event source_switched
+	switches    int                   // changes to another entry since the start
+	switchedAt  time.Time             // the last change to another entry
+	frozenBy    string                // what ended the attempt as a stall: clock, no_audio, no_video
+	downSince   time.Time             // when the stream lost its connection; zero while it runs
+	paramsSince time.Time             // a new section: the parameters count from then on
+	restart     bool                  // started as the restart of a deferred channel (restartingLocked)
+	placeFor    *stream               // this stream ends: the viewer's stream its place counts for (claimPlaceLocked)
 }
 
 func (st *stream) isReady() bool {
@@ -116,6 +133,7 @@ func (st *stream) loop() *StreamError {
 	s := st.s
 	ladder := 0      // attempts on the ladder since the last healthy run
 	rejectTries := 0 // further attempts after a rejection of pattern A
+	gaveWay := false // a durable channel gave way in this series of attempts
 	displaced := false
 	stale := 0 // entries older than the known rule revision in a row
 	for {
@@ -165,10 +183,25 @@ func (st *stream) loop() *StreamError {
 			st.lastErr = string(code)
 			if !kicked && code != ingest.CodeSourceChanged {
 				s.noteEntryLocked(st, string(code))
+				if st.downSince.IsZero() {
+					st.downSince = now
+				}
 			}
 		}
+		if code == ingest.CodeStalled && !kicked {
+			// A stall (05 9.2): no data or an HLS list that stands (the receive), a clock that stands
+			// (the watch); a track without data ended it after its own event.
+			switch by := st.frozenBy; by {
+			case "", "clock":
+				if by == "" {
+					by = "no_data"
+				}
+				s.monEvent(st, EventFrozen, by, st.siteDetail())
+			}
+		}
+		st.frozenBy = ""
 		if ran {
-			rejectTries = 0
+			rejectTries, gaveWay = 0, false
 		}
 		if healthy {
 			ladder = 0
@@ -193,7 +226,13 @@ func (st *stream) loop() *StreamError {
 			s.mu.Unlock()
 			return nil
 		case permanent(code):
-			return &StreamError{Code: CodeUnreachable}
+			// A retry does not heal it: this entry is done for the stream; another entry may serve.
+			s.mu.Lock()
+			other := st.hasOtherLocked(st.cur.StreamID, now)
+			s.mu.Unlock()
+			if !other {
+				return &StreamError{Code: CodeUnreachable}
+			}
 		case code == ingest.CodeInvalidData:
 			s.log.Error("live source delivers invalid data", "channel_id", st.channelID, "source_id", e.SourceID,
 				"stack", string(stackOf(ie)))
@@ -210,7 +249,7 @@ func (st *stream) loop() *StreamError {
 				s.markPatternLocked(src, st, patternDisplacement, now)
 			}
 			var wait <-chan struct{}
-			if other != nil && len(st.holds) > 0 {
+			if other != nil && st.keepsAgainstLocked(other) {
 				s.endLocked(other, &StreamError{Code: CodeRejected}, "displaced")
 				wait = other.done
 			}
@@ -224,15 +263,44 @@ func (st *stream) loop() *StreamError {
 
 		if ie != nil && ie.Rejection() {
 			s.mu.Lock()
+			if st.precautionOnlyLocked() || st.restartingLocked() {
+				// A precautionary attempt (the restart of a deferred channel counts as one) that is refused drops silently, without a retry and
+				// never with «Zugang prüfen»; with another connection open it is pattern A (5.3).
+				if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
+					s.markPatternLocked(src, st, patternRejection, now)
+				}
+				s.mu.Unlock()
+				return &StreamError{Code: CodeRejected}
+			}
 			if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
-				// Pattern A: the source refuses a further connection. Nothing of lower rank
-				// holds a connection in stage 1a (streams without a hold gave way before the
-				// attempt), so try again after 1 s and 2 s, then give up without a lock.
+				// Pattern A: the source refuses a further connection. What is precautionary on
+				// the source gives way first (giveWayLocked). A durable channel gives way only
+				// for a viewer no place becomes free for, one in a series of attempts: at once,
+				// or when all of them failed, so that the viewer's next one gets its connection.
+				// The attempts come after 1 s and 2 s, at most three in all (AK-L-335), then it
+				// gives up without a lock.
 				s.markPatternLocked(src, st, patternRejection, now)
-				if rejectTries < len(s.k.rejectRetries) {
+				last := rejectTries >= len(s.k.rejectRetries)
+				var waits []<-chan struct{}
+				if !last {
+					waits = s.giveWayLocked(st, src)
+				}
+				if !gaveWay && st.waitsLocked() && (last || !src.claimPlaceLocked(st, now, s.k.patternWindow)) {
+					if o := s.lastDurableLocked(st, src); o != nil {
+						gaveWay = true
+						if !last {
+							o.placeFor = st
+						}
+						waits = append(waits, s.deferForLocked(o, src))
+					}
+				}
+				if !last {
 					d := s.k.rejectRetries[rejectTries]
 					rejectTries++
 					s.mu.Unlock()
+					for _, w := range waits {
+						st.waitEnd(w)
+					}
 					if !st.sleep(d) {
 						return nil
 					}
@@ -241,13 +309,30 @@ func (st *stream) loop() *StreamError {
 				s.mu.Unlock()
 				return &StreamError{Code: CodeRejected}
 			}
-			if code == ingest.CodeAuthRejected && s.accessRejectLocked(src, st, e.RulesRev, now) {
+			if code == ingest.CodeAuthRejected && s.accessRejectLocked(src, st, e.RulesRev, now) &&
+				!st.hasOtherLocked(st.cur.StreamID, now) {
+				// «Zugang prüfen» skips the source; without another entry the stream ends.
 				s.mu.Unlock()
 				return &StreamError{Code: CodeRejected}
 			}
 			s.mu.Unlock()
 		}
-		rejectTries = 0
+		rejectTries, gaveWay = 0, false
+
+		// Preloads and checks have no ladder: one attempt, then the end (04 5.3).
+		s.mu.Lock()
+		src.dropPlaceLocked(st)
+		once := st.oneAttemptLocked()
+		s.mu.Unlock()
+		if once {
+			return &StreamError{Code: startCode(code)}
+		}
+
+		// The failed entry goes into quarantine; the next attempt takes the next entry in rank
+		// (fallback.go).
+		s.mu.Lock()
+		st.failedLocked(string(code), healthy, permanent(code), now)
+		s.mu.Unlock()
 
 		// The ladder: 1, 2, 5, 10, 20 s, reset after 60 s of healthy running (04 5.3).
 		ladder++
@@ -273,9 +358,11 @@ func (st *stream) loop() *StreamError {
 }
 
 // pick resolves the channel's entries for this attempt and takes the first usable one in rank
-// order. ok false: resolve again (an entry raced with a change of its source).
+// order outside quarantine (fallback.go). ok false: resolve again (an entry raced with a change of
+// its source).
 func (st *stream) pick() (Entry, bool, *StreamError) {
 	s := st.s
+	rev := s.switchRev.Load()
 	entries, err := s.res.Entries(st.ctx, st.channelID)
 	if err != nil {
 		if st.ctx.Err() != nil {
@@ -287,38 +374,83 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	local := false
+	if s.switchRev.Load() != rev {
+		return Entry{}, false, nil // the entries may have changed since the read (entriesChanged)
+	}
+	var usable []Entry
+	known := make([]Entry, 0, len(entries))
 	for _, e := range entries {
 		if e.Skip != "" {
-			// «Ziel im Heimnetz nicht freigegeben» is never connected (12 4.5); the end of the
-			// stream names it in the log of the diagnosis (LA-12).
-			local = local || e.Skip == "local_not_allowed"
 			continue
 		}
-		src := s.sourceLocked(e.SourceID)
-		if now.Before(src.accessUntil) || now.Before(e.AccessRetryAt) {
-			continue
+		k := e
+		k.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
+		known = append(known, k)
+		if st.usableLocked(e, now) {
+			usable = append(usable, e)
 		}
+	}
+	st.known = known
+	why := st.switchWhy
+	st.switchWhy = ""
+	if e, ok := st.chooseLocked(usable, now); ok {
+		prev := st.cur
 		cur := e
-		cur.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
+		cur.Target = ingest.Target{}
 		st.cur = cur
+		if prev.StreamID != 0 && prev.StreamID != cur.StreamID {
+			st.switchedLocked(prev.Rank, why, now)
+		}
 		return e, true, nil
 	}
-	if local {
-		return Entry{}, false, &StreamError{Code: CodeUnavailable, cause: "local_not_allowed"}
+	return Entry{}, false, unusable(entries)
+}
+
+// unusable is the end of a stream none of whose entries can be connected to now, by the rule of
+// model.LiveHealthOf: not_permitted when every entry that counts waits for the confirmation of its
+// target in the home network, which is never connected (12 4.5). An entry of a source that is off or
+// without its access does not count. The end names local_not_allowed in the log of the diagnosis
+// (LA-12) when any entry that counts is.
+func unusable(entries []Entry) *StreamError {
+	var states []string
+	skipped := true
+	for _, e := range entries {
+		switch e.Skip {
+		case "source_disabled", "access_missing":
+		case "":
+			skipped = false
+			states = append(states, "unknown")
+		default:
+			states = append(states, e.Skip)
+		}
 	}
-	return Entry{}, false, &StreamError{Code: CodeUnavailable}
+	switch health, _, blocked := model.LiveHealthOf(states); {
+	case health == model.LiveHealthNotPermitted:
+		return &StreamError{Code: CodeNotPermitted, cause: model.LiveStreamBlocked, skipped: skipped}
+	case blocked > 0:
+		return &StreamError{Code: CodeUnavailable, cause: model.LiveStreamBlocked, skipped: skipped}
+	}
+	return &StreamError{Code: CodeUnavailable, skipped: skipped}
 }
 
 // prepare makes room for a connection to the source of e (04 5.3 «Vor einem Verbindungsaufbau»):
 // streams of the same source without a hold end first and the server waits for the end of their
-// connection, at most 1 s. In single-stream operation no second connection is opened: a holder
-// gets «Quelle lehnt eine weitere Verbindung ab». A nil client: resolve again.
+// connection, at most 1 s. In single-stream operation a viewer or a durable channel gets the one
+// connection from what ranks below it on the source (giveWayLocked, lastDurableLocked); a holder
+// that cannot gets
+// «Quelle lehnt eine weitere Verbindung ab» while another connection is open. A nil client:
+// resolve again.
 func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 	s := st.s
 	s.mu.Lock()
 	src := s.sourceLocked(e.SourceID)
 	var waits []<-chan struct{}
+	if src.single(s.now()) {
+		waits = s.giveWayLocked(st, src)
+		if o := s.lastDurableLocked(st, src); o != nil {
+			waits = append(waits, s.deferForLocked(o, src))
+		}
+	}
 	for _, o := range s.streams {
 		if o == st || o.cur.SourceID != e.SourceID {
 			continue
@@ -326,7 +458,7 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 		if !o.ending && len(o.holds) == 0 {
 			s.endLocked(o, &StreamError{Code: CodeCapacity}, "connection")
 		}
-		if o.ending {
+		if o.ending && !slices.Contains(waits, o.done) {
 			waits = append(waits, o.done)
 		}
 	}
@@ -344,6 +476,55 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 		return src, nil, nil
 	}
 	return src, c, nil
+}
+
+// restartingLocked reports the restart of a deferred channel before it ran, without a consumer: it
+// counts as a precautionary attempt, so it frees nothing and does not retry at once (04 5.3 rule 2,
+// AK-L-337).
+func (st *stream) restartingLocked() bool {
+	return st.restart && !st.isReady() && st.consumersLocked() == 0
+}
+
+// giveWayLocked ends the streams on the source that are precautionary or without a hold, so that a
+// viewer or a durable channel that starts gets a connection of a source that gives no further one
+// (patterns A and B, 5.3; NF-3, AK-L-334, AK-L-335). A precautionary attempt, the restart of a
+// deferred channel included, ends nothing. It returns the ends to wait for.
+func (s *Service) giveWayLocked(st *stream, src *source) (waits []<-chan struct{}) {
+	if st.stepLocked() < stepDurable || st.restartingLocked() {
+		return nil
+	}
+	for _, o := range s.streams {
+		if o != st && o.cur.SourceID == src.id && !o.ending && o.stepLocked() < stepDurable {
+			s.endLocked(o, &StreamError{Code: CodeRejected}, causeGaveWay)
+			waits = append(waits, o.done)
+		}
+	}
+	return waits
+}
+
+// lastDurableLocked returns the durable channel that gives way on the source for a viewer on st: of
+// those without a consumer that are connected, the one started last (8.2, AK-L-335). nil without
+// one, and for a stream without a consumer (a durable channel never gives way for another one).
+func (s *Service) lastDurableLocked(st *stream, src *source) *stream {
+	if st.consumersLocked() == 0 {
+		return nil
+	}
+	var last *stream
+	for o := range src.open {
+		if o != st && !o.ending && o.cur.SourceID == src.id && o.stepLocked() == stepDurable &&
+			(last == nil || o.newestLocked(true).After(last.newestLocked(true))) {
+			last = o
+		}
+	}
+	return last
+}
+
+// deferForLocked ends the durable channel of o for a viewer who needs its connection: it is deferred
+// (cause source, 5.3) and comes back by itself. It returns its end to wait for.
+func (s *Service) deferForLocked(o *stream, src *source) <-chan struct{} {
+	s.yieldLocked(o, src.id)
+	s.endLocked(o, &StreamError{Code: CodeRejected}, causeGaveWay)
+	return o.done
 }
 
 // receive makes one connection attempt and receives until it ends. kicked: a command ended it
@@ -365,6 +546,7 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	s.mu.Unlock()
 
 	udp, group := udpEntry(e)
+	var hls atomic.Bool // the source answered with a playlist
 	firstByte := s.k.firstByte
 	if udp {
 		firstByte = s.k.stall // a UDP source without a datagram for 10 s is still (12 4.10)
@@ -374,7 +556,8 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 		NewSource: newSource,
 		Events: ingest.Events{
 			Connect:   func() { st.onConnect(src) },
-			FirstByte: func() { st.onFirstByte() },
+			Format:    func(f ingest.Format) { hls.Store(f == ingest.FormatHLS) },
+			FirstByte: func() { st.onFirstByte(src) },
 			Running:   func() { st.onRunning(src) },
 		},
 	}
@@ -382,7 +565,8 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	if err != nil {
 		return err, false
 	}
-	stop := st.watch(cancel)
+	noAudio, noVideo := s.trackFlags(ctx, st.channelID)
+	stop := st.watch(cancel, newSignal(s.k.mon, noAudio, noVideo, e.BitrateKbps), &hls)
 	defer stop()
 	u, isUDP := rec.(udpStatser)
 	if isUDP && udp {
@@ -393,7 +577,10 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	err = rec.Run(ctx, st.hub)
 	s.mu.Lock()
 	if _, ok := src.open[st]; ok {
-		src.closedLocked(st, s.now(), s.k.patternWindow)
+		// A connection we closed before its first byte counts as taken: the source had not refused
+		// it, and it may hold its place.
+		place := st.gotByte || ingest.CodeOf(err) == ingest.CodeStopped
+		src.closedLocked(st, place, s.now(), s.k.patternWindow)
 	}
 	if isUDP && udp {
 		st.udpLive = nil
@@ -423,9 +610,10 @@ func (st *stream) onConnect(src *source) {
 	}
 }
 
-func (st *stream) onFirstByte() {
+func (st *stream) onFirstByte(src *source) {
 	st.s.mu.Lock()
 	st.gotByte = true
+	src.takePlaceLocked(st)
 	st.s.mu.Unlock()
 }
 
@@ -435,6 +623,7 @@ func (st *stream) onRunning(src *source) {
 	defer s.mu.Unlock()
 	st.running = s.now()
 	st.attempt, st.nextTry = 0, time.Time{}
+	st.downSince = time.Time{}
 	delete(s.noPackets, st.channelID)
 	s.accessOKLocked(src)
 	s.noteEntryLocked(st, "")
@@ -453,9 +642,12 @@ func (st *stream) onRunning(src *source) {
 }
 
 // watch checks the running receive once a second: a clock that stands while bytes flow ends the
-// attempt like a stall (04 9 «Eingefrorener Strom»), and a bitrate above the reservation reserves
-// the ring anew if the budget allows (T-7).
-func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
+// attempt like a stall (04 9 «Eingefrorener Strom»), the signal g looks at the tracks, the rates
+// and the parameters (monitor.go), and a bitrate above the reservation reserves the ring anew if
+// the budget allows (T-7). An HLS source delivers in bursts: its clock counts as standing only
+// when segments still arrived a stall limit after it stood; a list that does not advance is the
+// stall of the receiver, after the larger of the stall limit and 1.5 target durations (05 9.2).
+func (st *stream) watch(cancel context.CancelCauseFunc, g *signal, hls *atomic.Bool) (stop func()) {
 	s := st.s
 	every := max(time.Duration(float64(time.Second)/s.k.scale), 10*time.Millisecond)
 	var mu sync.Mutex
@@ -485,9 +677,38 @@ func (st *stream) watch(cancel context.CancelCauseFunc) (stop func()) {
 		runningSince := st.running
 		running := !runningSince.IsZero()
 		ring := st.ring
+		paramsSince := st.paramsSince
 		s.mu.Unlock()
+		if running && paramsSince.After(runningSince) {
+			runningSince = paramsSince
+		}
 		s.noteParams(st, stats, runningSince, s.now())
-		if running && !stats.ClockAdvance.IsZero() && now.Sub(stats.ClockAdvance) > s.k.stall {
+		if running {
+			if fs := g.observe(stats, now); len(fs) > 0 {
+				stall := false
+				s.mu.Lock()
+				for _, f := range fs {
+					if f.params {
+						st.paramsOf, st.paramsSince = 0, s.now() // a new probe of the parameters
+					}
+					if f.stall && !stall {
+						stall, st.frozenBy = true, f.kind
+					}
+					s.monEvent(st, f.kind, f.code, f.detail)
+				}
+				s.mu.Unlock()
+				if stall {
+					cancel(errFrozen)
+				}
+			}
+		}
+		if running && !stats.ClockAdvance.IsZero() && now.Sub(stats.ClockAdvance) > s.k.stall &&
+			(!hls.Load() || stats.LastArrival.Sub(stats.ClockAdvance) > s.k.stall) {
+			s.mu.Lock()
+			if st.frozenBy == "" {
+				st.frozenBy = "clock"
+			}
+			s.mu.Unlock()
 			cancel(errFrozen)
 		}
 		if running && hub.NeedsResize(stats.PeakBitrate, st.length, ring) {
@@ -533,10 +754,16 @@ func (st *stream) grow(bytes int64) {
 
 // sleep waits d or until the stream is woken or ends; false when it ends.
 func (st *stream) sleep(d time.Duration) bool {
-	t := time.NewTimer(d)
-	defer t.Stop()
+	var due <-chan time.Time
+	if st.s.k.after != nil {
+		due = st.s.k.after(d)
+	} else {
+		t := time.NewTimer(d)
+		defer t.Stop()
+		due = t.C
+	}
 	select {
-	case <-t.C:
+	case <-due:
 	case <-st.wake:
 	case <-st.ctx.Done():
 		return false
@@ -571,8 +798,9 @@ func (st *stream) finish() {
 	}
 	for _, src := range s.sources {
 		if _, ok := src.open[st]; ok {
-			src.closedLocked(st, s.now(), s.k.patternWindow)
+			src.closedLocked(st, st.gotByte, s.now(), s.k.patternWindow)
 		}
+		src.dropPlaceLocked(st)
 		if src.lastConnector == st {
 			src.lastConnector = nil
 		}

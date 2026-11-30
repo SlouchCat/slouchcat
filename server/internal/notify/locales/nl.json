@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Volgens de eerdere programmagegevens: het programma staat niet meer eenduidig in de huidige gids.",
   "live_epg_failed_subject": "Programmagegevens niet geladen: {{source}}",
   "live_epg_failed_body": "De programmagegevens van de bron {{source}} konden niet worden geladen (reden: {{code}}). De vorige programmagegevens blijven staan.",
-  "live_epg_held_body": "Het nieuwe bestand van de bron {{source}} is tegengehouden (reden: {{code}}): het bevat geen of veel minder programma’s dan eerst. De vorige programmagegevens blijven staan. Onder Beheer › Live-tv kun je het toch overnemen."
+  "live_epg_held_body": "Het nieuwe bestand van de bron {{source}} is tegengehouden (reden: {{code}}): het bevat geen of veel minder programma’s dan eerst. De vorige programmagegevens blijven staan. Onder Beheer › Live-tv kun je het toch overnemen.",
+  "live_outage_subject": "Zender uitgevallen: {{channel}}",
+  "live_outage_body": "De zender {{channel}} wordt sinds {{time}} niet ontvangen (bron {{source}}). Slouchcat blijft het zelf proberen.",
+  "live_outage_body_channel": "De zender {{channel}} wordt sinds {{time}} niet ontvangen. Slouchcat blijft het zelf proberen.",
+  "live_deferred_subject": "Permanente zender uitgesteld: {{channel}}",
+  "live_deferred_capacity": "De zender {{channel}} is sinds {{time}} uitgesteld: hij kon niet starten omdat de limiet van ontvangers of het geheugen voor de buffers is bereikt. Slouchcat start hem zelf zodra er ruimte is.",
+  "live_deferred_source_rejected": "De zender {{channel}} is sinds {{time}} uitgesteld: hij kon niet starten omdat de bron een extra verbinding weigert. Slouchcat start hem zelf zodra er 60 seconden lang geen andere verbinding met de bron open is.",
+  "live_deferred_memory": "De zender {{channel}} is sinds {{time}} uitgesteld: hij kon niet starten omdat het besturingssysteem te weinig geheugen heeft. Slouchcat start hem zelf zodra er ruimte is.",
+  "live_deferred_yielded": "De zender {{channel}} is sinds {{time}} uitgesteld: hij liep zonder kijkers en heeft plaatsgemaakt voor een nieuwe kijker. Slouchcat start hem zelf zodra er ruimte is.",
+  "live_deferred_start_subject": "Permanente zenders uitgesteld na de start",
+  "live_deferred_start_body": "Na de start van de server zijn permanente zenders uitgesteld (aantal: {{count}}). Ze konden nog niet starten; Slouchcat start ze zelf zodra er ruimte is of hun bron een verbinding toelaat."
 }

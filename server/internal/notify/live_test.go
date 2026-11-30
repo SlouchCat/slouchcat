@@ -308,3 +308,72 @@ func TestLiveEPGFailed(t *testing.T) {
 func systemqProfile(e *chanEnv, titles bool) systemq.NotifyLiveProfileRow {
 	return systemq.NotifyLiveProfileRow{ID: e.f.P18.ID, AccountID: e.f.Account.ID, Language: "de", LiveNotifyTitles: boolInt(titles), HasRight: 1}
 }
+
+// The reports of the live reception (concept 28 stage 3, AK-L-099, E-28-32 (A)): an outage once per
+// source and hour, also after 100 outages of the same source; «Dauersender zurückgestellt» once per
+// channel and hour with the text of its cause; the report after the start once with the number.
+// They go to the administrators through the event errors, name channel and source and never a
+// programme, an address or a credential.
+func TestLiveAlerts(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	e.enable(t, e.owner(), model.ChannelEmail, model.EventErrors)
+	e.restart(false, WithLocation(time.UTC))
+	ctx := context.Background()
+	since := e.now.Add(-20 * time.Minute)
+	for range 100 {
+		e.svc.LiveOutage(ctx, 7, "Testsender A", 3, "Testquelle", since)
+	}
+	e.svc.LiveOutage(ctx, 8, "Testsender B", 3, "Testquelle", since) // the same source within the hour
+	e.svc.LiveOutage(ctx, 9, "Testsender C", 4, "", since)
+	d := e.wishDeliveries(t, model.EventErrors)
+	if len(d) != 2 {
+		t.Fatalf("outage deliveries = %+v, want one per source", d)
+	}
+	v := vars{"channel": "Testsender A", "source": "Testquelle", "time": "07:40"}
+	if want := localeText(t, "de", "live_outage_body", v); d[0].body != want {
+		t.Errorf("outage body = %q, want %q", d[0].body, want)
+	}
+	if want := localeText(t, "de", "live_outage_subject", v); d[0].subject != want || d[0].link != "/admin/live/diagnostics?channel=7" {
+		t.Errorf("outage subject %q link %q", d[0].subject, d[0].link)
+	}
+	if want := localeText(t, "de", "live_outage_body_channel", vars{"channel": "Testsender C", "time": "07:40"}); d[1].body != want {
+		t.Errorf("outage body without a source = %q, want %q", d[1].body, want)
+	}
+	e.now = e.now.Add(61 * time.Minute)
+	e.svc.LiveOutage(ctx, 7, "Testsender A", 3, "Testquelle", since)
+	if d := e.wishDeliveries(t, model.EventErrors); len(d) != 3 {
+		t.Fatalf("after an hour: %d deliveries, want 3", len(d))
+	}
+
+	since = e.now.Add(-12 * time.Minute)
+	e.svc.LiveDeferred(ctx, 7, "Testsender A", "yielded", since)
+	e.svc.LiveDeferred(ctx, 7, "Testsender A", "capacity", since) // the same channel within the hour
+	e.svc.LiveDeferred(ctx, 8, "Testsender B", "source_rejected", since)
+	e.svc.LiveDeferred(ctx, 9, "Testsender C", "unheard_of", since)
+	d = e.wishDeliveries(t, model.EventErrors)[3:]
+	if len(d) != 3 {
+		t.Fatalf("deferral deliveries = %+v, want one per channel", d)
+	}
+	for i, c := range []struct{ channel, key string }{{"Testsender A", "live_deferred_yielded"},
+		{"Testsender B", "live_deferred_source_rejected"}, {"Testsender C", "live_deferred_capacity"}} {
+		v := vars{"channel": c.channel, "time": "08:49"}
+		if want := localeText(t, "de", c.key, v); d[i].body != want {
+			t.Errorf("deferral %d body = %q, want %q", i, d[i].body, want)
+		}
+		if want := localeText(t, "de", "live_deferred_subject", v); d[i].subject != want || d[i].link != "/admin/live/streams" {
+			t.Errorf("deferral %d subject %q link %q", i, d[i].subject, d[i].link)
+		}
+	}
+
+	e.svc.LiveDeferredAtStart(ctx, 0)
+	e.svc.LiveDeferredAtStart(ctx, 3)
+	e.svc.LiveDeferredAtStart(ctx, 3)
+	d = e.wishDeliveries(t, model.EventErrors)[6:]
+	if len(d) != 1 {
+		t.Fatalf("deliveries after the start = %+v, want one", d)
+	}
+	if want := localeText(t, "de", "live_deferred_start_body", vars{"count": 3}); d[0].body != want {
+		t.Errorf("start body = %q, want %q", d[0].body, want)
+	}
+}

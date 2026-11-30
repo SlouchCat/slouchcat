@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Podle dřívějšího programu: pořad už v aktuálním programu nelze jednoznačně najít.",
   "live_epg_failed_subject": "Programová data nenačtena: {{source}}",
   "live_epg_failed_body": "Programová data ze zdroje {{source}} se nepodařilo načíst (důvod: {{code}}). Dosavadní programová data zůstávají.",
-  "live_epg_held_body": "Nový soubor ze zdroje {{source}} byl zadržen (důvod: {{code}}): neobsahuje žádné pořady nebo jich obsahuje mnohem méně než dosud. Dosavadní programová data zůstávají. V části Správa › Živé TV ho můžete přesto použít."
+  "live_epg_held_body": "Nový soubor ze zdroje {{source}} byl zadržen (důvod: {{code}}): neobsahuje žádné pořady nebo jich obsahuje mnohem méně než dosud. Dosavadní programová data zůstávají. V části Správa › Živé TV ho můžete přesto použít.",
+  "live_outage_subject": "Kanál nefunguje: {{channel}}",
+  "live_outage_body": "Kanál {{channel}} se od {{time}} nepřijímá (zdroj {{source}}). Slouchcat to sám zkouší dál.",
+  "live_outage_body_channel": "Kanál {{channel}} se od {{time}} nepřijímá. Slouchcat to sám zkouší dál.",
+  "live_deferred_subject": "Trvalý kanál odsunut: {{channel}}",
+  "live_deferred_capacity": "Kanál {{channel}} je od {{time}} odsunut: nemohl se spustit, protože byl dosažen limit vstupů nebo paměti pro buffery. Slouchcat ho spustí sám, jakmile bude místo.",
+  "live_deferred_source_rejected": "Kanál {{channel}} je od {{time}} odsunut: nemohl se spustit, protože zdroj odmítá další připojení. Slouchcat ho spustí sám, jakmile ke zdroji 60 sekund nebude otevřené žádné jiné připojení.",
+  "live_deferred_memory": "Kanál {{channel}} je od {{time}} odsunut: nemohl se spustit, protože operační systém má příliš málo paměti. Slouchcat ho spustí sám, jakmile bude místo.",
+  "live_deferred_yielded": "Kanál {{channel}} je od {{time}} odsunut: běžel bez diváků a uvolnil místo novému divákovi. Slouchcat ho spustí sám, jakmile bude místo.",
+  "live_deferred_start_subject": "Trvalé kanály po spuštění odsunuty",
+  "live_deferred_start_body": "Po spuštění serveru jsou trvalé kanály odsunuty (počet: {{count}}). Zatím se nemohly spustit; Slouchcat je spustí sám, jakmile bude místo nebo jejich zdroj povolí připojení."
 }

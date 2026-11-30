@@ -13,6 +13,7 @@ import type { DashboardLive, LiveOverview } from './types';
 export function LiveCard({ live, overview }: { live: DashboardLive; overview?: LiveOverview }) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  const notPermitted = overview?.counts.channelsNotPermitted ?? 0;
   const containment = live.containment ?? overview?.containment;
   return (
     <DashCard
@@ -25,7 +26,7 @@ export function LiveCard({ live, overview }: { live: DashboardLive; overview?: L
           [
             t('admin.live.overview.strip.state'),
             t(
-              live.disturbed > 0
+              live.disturbed > 0 || notPermitted > 0
                 ? 'admin.live.overview.state.limited'
                 : 'admin.live.overview.state.ready',
             ),
@@ -33,6 +34,10 @@ export function LiveCard({ live, overview }: { live: DashboardLive; overview?: L
           [t('admin.live.overview.strip.ingests'), number.format(live.ingests)],
           [t('admin.live.overview.strip.viewers'), number.format(live.viewers)],
           [t('admin.live.channels.status.disturbed'), number.format(live.disturbed)],
+          // The reason for «Eingeschränkt» without a disturbed channel (contract 1.50.0).
+          ...(notPermitted > 0
+            ? ([[t('admin.live.notPermitted.label'), number.format(notPermitted)]] as const)
+            : []),
           ...(containment
             ? ([
                 [

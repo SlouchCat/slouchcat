@@ -13,8 +13,8 @@ const statsEvery = 500 * time.Millisecond
 // StreamStats are the figures of one track of the PMT (streaming 9.1).
 type StreamStats struct {
 	mpegts.Stream
-	Packets   int64
-	LastData  time.Time // arrival of its last packet; zero when none came
+	Packets   int64     // packets with payload
+	LastData  time.Time // arrival of its last packet with payload; zero when none came
 	CCErrors  int64
 	Scrambled bool // video or audio scrambled for at least ScrambledAfter
 }
@@ -54,6 +54,9 @@ type Stats struct {
 
 	LastArrival  time.Time // arrival of the last write
 	ClockAdvance time.Time // arrival when the clock last moved forward (frozen stream)
+	// Position is the stream time of the timeline now (continuous across discontinuities): the
+	// monitoring measures bitrates against it, not against arrival time (streaming 9.1).
+	Position time.Duration
 
 	Readers int
 	Gaps    int64 // gaps of all readers (overtaken)
@@ -114,6 +117,7 @@ func (h *Hub) measure() {
 	s.Sections, s.Discontinuities = h.sections, h.discs
 	s.Program, s.HaveProgram, s.Video = h.prog, h.haveProg, h.video
 	s.ClockAdvance, s.LastArrival = h.advanced, h.arrival
+	s.Position = mpegts.Duration(h.now)
 	if !h.statsAt.IsZero() && h.arrival.Sub(h.statsAt) < statsEvery && len(s.Streams) == len(h.prog.Streams) {
 		return
 	}

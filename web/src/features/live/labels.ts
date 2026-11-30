@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { imageUrl } from '@/api/client';
 import { currentLanguage, intlLocale } from '@/i18n';
+import type { ChannelStatusInfo } from '@/ui';
 import type { LiveChannel } from './queries';
 import { clockOf, MINUTE, progressOf, rangeOf } from './time';
 
@@ -54,11 +55,50 @@ export function channelProgress(
   return { value, label: t('live.epg.remaining', { minutes }) };
 }
 
-/** A disturbed channel: the word «Gestört» and «Gerade nicht erreichbar» (14 section 3.2). */
-export const channelDisturbed = (t: TFunction, channel: LiveChannel) =>
-  channel.state === 'disturbed'
-    ? { label: t('live.channels.disturbed'), text: t('live.channels.unavailable') }
-    : undefined;
+/**
+ * Why a channel does not play: «Gestört» and «Gerade nicht erreichbar» (14 section 3.2), or «Noch
+ * nicht freigegeben» when it waits for a confirmation of the administrator (contract 1.50.0): for
+ * every profile, so no right of the profile and no age limit, and who can change it (never an
+ * address, a host or the source's name). Every other
+ * state, also one a newer server adds, says nothing, as `unknown` does.
+ */
+export function channelStatus(t: TFunction, channel: LiveChannel): ChannelStatusInfo | undefined {
+  switch (channel.state) {
+    case 'disturbed':
+      return {
+        kind: 'disturbed',
+        label: t('live.channels.disturbed'),
+        text: t('live.channels.unavailable'),
+      };
+    case 'not_permitted':
+      return {
+        kind: 'notPermitted',
+        label: t('live.channels.notPermitted'),
+        text: t('live.channels.notPermittedText'),
+      };
+    default:
+      return undefined;
+  }
+}
+
+/** Nobody can watch the channel now (`not_permitted`): nothing «läuft» on it. */
+export const isBlocked = (channel: Pick<LiveChannel, 'state'>) => channel.state === 'not_permitted';
+
+/**
+ * The status beside a programme: «Noch nicht freigegeben» of every programme that is not over, also
+ * a coming one beside «Erinnern»; «Gestört» only of the running one, it may be gone by then.
+ */
+export function programmeStatus(
+  t: TFunction,
+  channel: LiveChannel,
+  running: boolean,
+): ChannelStatusInfo | undefined {
+  return running || isBlocked(channel) ? channelStatus(t, channel) : undefined;
+}
+
+/** A channel without programme data plays all the same, unless nobody can watch it. */
+export const noProgrammeText = (t: TFunction, channel: LiveChannel) =>
+  t(channel.hasEpg === false && !isBlocked(channel) ? 'live.epg.noneButPlays' : 'live.epg.none');
 
 /**
  * What a press on a channel's tile or row does («Einschalten»): hidden text after the name, so the

@@ -161,6 +161,9 @@ type LiveSessionRequest struct {
 	// InterlacedOK is PlaybackCapabilities.interlacedOk: the player shows interlaced video itself.
 	InterlacedOK bool
 	Output       LiveOutput
+	// ZapList is the list the client switches through, for the preload of the neighbours (stage 3,
+	// contract 1.50.0); nil = not named.
+	ZapList *LiveZapList
 }
 
 // LiveTrack is an audio or subtitle track of a live session.
@@ -197,12 +200,17 @@ type LiveSession struct {
 	Decision         LiveDecision
 	Audio, Subtitles []LiveTrack
 	Qualities        []string
+	// Timing are the partial times of this tune for the header Server-Timing of createLiveSession
+	// and tuneLiveSession (stage 3, contract 1.50.0); nil = none.
+	Timing []LiveTiming
 }
 
 // LiveHeartbeatRequest is what the player reports.
 type LiveHeartbeatRequest struct {
 	Playing          bool // absent in the request = true
 	PositionDateTime time.Time
+	// ZapUIOpen says the channel list or the zap overlay is open (stage 3, contract 1.50.0).
+	ZapUIOpen bool
 }
 
 // LiveHeartbeat is the state the heartbeat answers.
@@ -212,7 +220,7 @@ type LiveHeartbeat struct {
 	StartError            string
 	ExpiresInSeconds      int
 	LiveEdge              time.Time
-	Notices               []string // transcode_too_slow, retry_in
+	Notices               []string // transcode_too_slow, retry_in, audio_needs_transcode; source_switched since stage 3
 	RetryInSeconds        int
 	RemainingWatchMinutes *int
 	// Token is a new live token lt for Tune after 11 hours; empty = unchanged.
@@ -274,6 +282,13 @@ type LiveOverview struct {
 	EPGSources, ChannelsWithoutEPG *int
 	HasEPG                         bool
 	EPG                            *LiveOverviewEPG
+	// Stage 3 (contract 1.50.0): the receivers without a viewer for preload, automatic or a check,
+	// and the card of the deferred permanent channels; nil = not reported.
+	PrecautionIngests *int
+	DeferredPermanent *LiveDeferredPermanent
+	// NotPermitted is the number of channels the viewers see as not_permitted (contract 1.50.0);
+	// nil = not reported.
+	NotPermitted *int
 }
 
 // LiveStreamParams are the stored parameters of a stream.
@@ -330,6 +345,10 @@ type LiveIngest struct {
 	// UDP are the counters of a receiver of a UDP or RTP source so far (stage H; contract 1.47.0);
 	// nil for HTTP and HLS.
 	UDP *LiveUDPCounters
+	// Stage 3 (contract 1.50.0): the deferral of a channel in state deferred (nil otherwise) and
+	// the schedule of a channel with the strategy scheduled.
+	Deferred     *LiveDeferral
+	ScheduleName string
 }
 
 // LiveUDPCounters are the counters of a receive from a UDP or RTP source (stage H, security
@@ -363,6 +382,9 @@ type LiveSourceDiagnosis struct {
 	AccessState   string
 	AccessRetryAt time.Time
 	Runtime       *LiveSourceRuntime
+	// Stage 3 (contract 1.50.0): the switch preload of the source and the hint single_connection.
+	PreloadEnabled bool
+	Hint           string
 }
 
 // LiveChannelDiagnosis are the numbers of a channel over 7 days.
@@ -380,6 +402,10 @@ type LiveDiagnostics struct {
 	Outages, Reconnects int
 	Heat                [][]int // 7 days × 24 hours
 	PerChannel          []LiveChannelDiagnosis
+	// Stage 3 (contract 1.50.0): the deferred channels now and the switches to a fallback source in
+	// 7 days (nil = not reported).
+	Deferred []LiveDeferredChannel
+	Switches *int
 }
 
 // LiveEventQuery filters listLiveEvents.
@@ -442,6 +468,11 @@ type LiveSource struct {
 	RunningViewers                                              *int // nil = not reported
 	Runtime                                                     *LiveSourceRuntime
 	Channels, Active, Missing, Groups, Orphans, OrphanFavorites int
+	// NotPermitted counts the visible channels with a present entry of the source that the viewers
+	// see as not_permitted (contract 1.50.0), Offered all visible channels with one: the
+	// denominator of the attention source_not_permitted.
+	// NotPermittedAttention decides from them.
+	NotPermitted, Offered int
 	// Stage H (contract 1.47.0): the fixed targets in the home network, the interface UDP and RTP
 	// listen on, and the entries of the list outside the targets counted per network and port.
 	LocalTargets    []LiveNetTarget
@@ -457,6 +488,10 @@ type LiveSource struct {
 	// EPGOffer is scheme, host and port of the XMLTV address the list names (url-tvg, stage 2,
 	// Z-6); empty = none or taken by an EPG source already.
 	EPGOffer string
+	// Stage 3 (contract 1.50.0): the switch «Vorladen für Sender dieser Quelle» and the hint
+	// single_connection (empty = none).
+	PreloadEnabled bool
+	Hint           string
 }
 
 // LiveProgress is the progress of a running import.
@@ -492,6 +527,8 @@ type LiveSourceWrite struct {
 	// RefreshAtMinute -1 = any time, otherwise 0 to 1439. Nil = unchanged (on create: the default).
 	RefreshEveryMinutes *int
 	RefreshAtMinute     *int
+	// PreloadEnabled is the switch preload of the source (stage 3); nil = unchanged (on create: off).
+	PreloadEnabled *bool
 }
 
 // LiveStreamTest is the result of one check of a stream; it carries no address.
@@ -517,6 +554,10 @@ type LiveSourceTest struct {
 	Stream          *LiveStreamTest
 	PreviewImportID int64
 	LocalHint       *LiveLocalHint // stage H: only for an address the request itself names (12 O-10)
+	// LocalNotAllowed are the rows of LiveSource.LocalNotAllowed as they would be after the import of
+	// the preview, with the targets of the request (contract 1.50.0, 15 3.4). Only in this answer,
+	// never stored or logged.
+	LocalNotAllowed []LiveLocalNotAllowed
 }
 
 // LiveImport is an import run or a preview.
@@ -576,6 +617,9 @@ type AdminLiveChannelQuery struct {
 	Countries  []string
 	Languages  []string
 	Categories []string
+	// Strategies keeps the channels with these strategies (stage 3): LiveStrategyDefault,
+	// LiveStrategyCustom or a strategy.
+	Strategies []string
 	Sort       string // number (default), name, status
 	Offset     int
 	Limit      int
@@ -594,10 +638,16 @@ type AdminLiveChannelRow struct {
 	Categories       []string
 	StreamCount      int
 	ActiveSourceName string
-	Enabled          bool
-	Status           string
-	StatusSince      time.Time
-	GroupIDs         []int64 // stage 1b: all groups of the channel; nil = absent
+	// NotPermittedStreams counts the present entries that are LiveStreamBlocked (contract 1.50.0).
+	NotPermittedStreams int
+	Enabled             bool
+	Status              string
+	StatusSince         time.Time
+	GroupIDs            []int64 // stage 1b: all groups of the channel; nil = absent
+	// Stage 3: the strategy (LiveStrategyDefault or an exception; empty = absent) and the schedule
+	// of the strategy scheduled.
+	Strategy   string
+	ScheduleID int64
 }
 
 // AdminLiveChannelPage is one page of the channel table.
@@ -645,6 +695,9 @@ type AdminLiveChannel struct {
 	Favorites      *int // usage
 	// EPG is the mapping of the channel to an EPG channel (stage 2, contract 1.49.0); nil = none.
 	EPG *LiveEPGMappingState
+	// Stage 3 (contract 1.50.0): the strategy (as AdminLiveChannelRow) and its schedule.
+	Strategy   string
+	ScheduleID int64
 }
 
 // LiveChannelUpdate changes a channel; nil fields are unchanged. Number 0 removes the number, an
@@ -663,6 +716,10 @@ type LiveChannelUpdate struct {
 	LogoURL    *string
 	// GroupIDs is the whole set of groups of the channel and sets the lock groups (stage 1b).
 	GroupIDs *[]int64
+	// Strategy sets the reception strategy (stage 3; LiveStrategyDefault back to the default),
+	// ScheduleID its schedule with LiveStrategyScheduled.
+	Strategy   *string
+	ScheduleID *int64
 }
 
 // LiveConfig holds the settings of stage 1a (table live_config).
@@ -679,6 +736,17 @@ type LiveConfig struct {
 	// programme images are loaded.
 	EPGDays, EPGLookbackHours int
 	EPGImages                 bool
+	// Stage 3 (contract 1.50.0, 07 3.1): the default strategy (empty = a server without stage 3,
+	// the fields are left out) with its schedule, the global preload and its caps, «automatisch»,
+	// and the checks of idle channels every IdleCheckHours (0 = off) with CheckOthers.
+	DefaultStrategy                 string
+	DefaultScheduleID               int64
+	Preload                         bool
+	PreloadPerDirection, PreloadMax int
+	AutomaticKeep                   int
+	AutomaticFavorites              bool
+	IdleCheckHours                  int
+	CheckOthers                     bool
 }
 
 // LiveConfigUpdate changes the settings; nil fields are unchanged.
@@ -687,4 +755,9 @@ type LiveConfigUpdate struct {
 	AlertUsedOnly                                                                             *bool
 	EPGDays, EPGLookbackHours                                                                 *int // stage 2
 	EPGImages                                                                                 *bool
+	// Stage 3: DefaultScheduleID with DefaultStrategy scheduled; IdleCheckHours 0 = off.
+	DefaultStrategy                                                *string
+	DefaultScheduleID                                              *int64
+	Preload, AutomaticFavorites, CheckOthers                       *bool
+	PreloadPerDirection, PreloadMax, AutomaticKeep, IdleCheckHours *int
 }

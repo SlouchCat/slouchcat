@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -63,6 +64,8 @@ class LivePlayerScreenTest {
         override fun onCycleList() { calls += "list" }
         override fun onBack() { calls += "back" }
         override fun onHome() { calls += "home" }
+        val zapUi = mutableListOf<Boolean>()
+        override fun onZapUi(open: Boolean) { zapUi += open }
     }
 
     private var clock = 0L
@@ -269,6 +272,60 @@ class LivePlayerScreenTest {
         compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
         compose.onNodeWithText(s(R.string.live_player_audioOmitted), useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+    }
+
+    /**
+     * Stage 3 (`14` 4.12 «Ersatzquelle aktiv», mockup `tvpBannerHtml`): no error picture; the banner
+     * opens with the sign «Ersatzquelle» beside the name, → shows it again while it lasts, and it goes
+     * when the stream is back on its main source.
+     */
+    @Test
+    fun aFallbackSourceIsASignInTheBanner() {
+        var state by mutableStateOf(playing)
+        remote.show { LivePlayerScreen(state, ui, null, Events(), autoHide = false, now = { clock }) }
+        compose.onNodeWithTag(LivePlayerKeys.FALLBACK, useUnmergedTree = true).assertDoesNotExist()
+        remote.right()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertDoesNotExist()
+        state = playing.copy(fallback = true)
+        remote.settle()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        compose.onNodeWithTag(LivePlayerKeys.FALLBACK, useUnmergedTree = true).assertIsDisplayed()
+        // The banner is a polite live region: the sign is silent there, the toast says it once.
+        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText(s(R.string.live_player_fallbackBadge), substring = true)).assertDoesNotExist()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+        // The picture keeps the focus: the keys go on working.
+        remote.assertFocused(channels[1].name)
+        remote.right()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertDoesNotExist()
+        remote.right()
+        compose.onNodeWithTag(LivePlayerKeys.FALLBACK, useUnmergedTree = true).assertIsDisplayed()
+        state = playing
+        remote.settle()
+        compose.onNodeWithTag(LivePlayerKeys.FALLBACK, useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(backLeaves())
+    }
+
+    /** Stage 3 (`05` 6, `zapUiOpen`): the channel list, the controls and the guide say they are open, and closed again. */
+    @Test
+    fun whatSwitchesChannelsSaysWhenItIsOpen() {
+        val events = Events()
+        remote.show { LivePlayerScreen(playing, ui, null, events, autoHide = false, now = { clock }, guide = { close -> com.slouchcat.app.tv.ui.TvButton(s(R.string.common_close), onClick = close, modifier = androidx.compose.ui.Modifier.testTag("guide-close")) }) }
+        assertEquals(listOf(false), events.zapUi)
+        remote.left()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+        remote.back()
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+        remote.back()
+        remote.press(Key.Guide)
+        compose.onNodeWithTag(LivePlayerKeys.GUIDE_OVERLAY).assertIsDisplayed()
+        compose.onNodeWithTag("guide-close").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        remote.settle()
+        compose.onNodeWithTag(LivePlayerKeys.GUIDE_OVERLAY).assertDoesNotExist()
+        assertEquals(listOf(false, true, false, true, false, true, false), events.zapUi)
+        // Nothing open any more: the picture has the focus, Back leaves.
+        remote.assertFocused(channels[1].name)
+        assertTrue(backLeaves())
     }
 
     @Test

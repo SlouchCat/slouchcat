@@ -60,6 +60,7 @@ import com.slouchcat.core.browse.live.LiveDayUi
 import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -300,8 +301,9 @@ interface LiveDayEvents {
 /**
  * LS-15 «Senderprogramm» on the TV (`14` 3.15, mockup `#/live/guide/channel/:id`): logo, number and
  * name, «Einschalten» and the heart; the days (today and the next six) as buttons; the programmes
- * of the day from 00:00, the running one marked and with the start focus, past ones on a quieter
- * ground, gaps as rows of their own («20:00–24:00 · Keine Programmdaten»). Without programme data:
+ * of the day from 00:00, the running one marked and with the start focus (which scrolls the head
+ * away: the rows say the status of the channel themselves), past ones on a quieter ground, gaps
+ * as rows of their own («20:00–24:00 · Keine Programmdaten»). Without programme data:
  * «Für diesen Sender gibt es keine Programmdaten.» and «Einschalten». OK on a programme opens its
  * details ([details]).
  */
@@ -320,6 +322,7 @@ fun LiveDayScreen(
     val channel = ui.channel
     val day = (ui.programme as? Loadable.Ready)?.value
     val entries = day?.propertyEntries.orEmpty()
+    val notPermitted = channel?.notPermitted == true
     val running = entries.mapNotNull { it.programme }.firstOrNull { it.timeAt(now) == ProgrammeTime.Running }
         ?: entries.mapNotNull { it.programme }.firstOrNull { it.timeAt(now) == ProgrammeTime.Future }
     LazyColumn(
@@ -331,6 +334,8 @@ fun LiveDayScreen(
         item(key = "head") {
             Column {
                 LiveHead(channel?.let { channelTitle(it) } ?: stringResource(R.string.live_programme_channelProgramme), null, LiveTab.Guide, focus, events::onTab, guide = true)
+                // Above «Einschalten»: why the channel does not play (as on the phone).
+                if (channel != null) StatusNote(channel, Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l))
                 Row(
                     Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l),
                     horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
@@ -338,7 +343,7 @@ fun LiveDayScreen(
                 ) {
                     if (channel != null) {
                         ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
-                        TvButton(stringResource(R.string.live_reminder_switchOn), onClick = { events.onWatch(channel) }, icon = SlouchcatIcon.Play.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, DayKeys.WATCH).testTag(DayKeys.WATCH))
+                        TvButton(stringResource(R.string.live_reminder_switchOn), onClick = { events.onWatch(channel) }, icon = SlouchcatIcon.Play.vector, kind = if (notPermitted) TvButtonKind.Standard else TvButtonKind.Primary, modifier = Modifier.focusKey(focus, DayKeys.WATCH).testTag(DayKeys.WATCH))
                         IconAction(
                             if (channel.favorite) SlouchcatIcon.HeartOn.vector else SlouchcatIcon.Heart.vector,
                             stringResource(if (channel.favorite) R.string.live_channels_favorite_remove else R.string.live_channels_favorite_add, channel.name),
@@ -381,7 +386,7 @@ fun LiveDayScreen(
                         )
                     }
                 } else {
-                    dayEntries(value.propertyEntries, server, now, focus) { open = it }
+                    dayEntries(value.propertyEntries, channel, server, now, focus) { open = it }
                 }
             }
             else -> item(key = "state") {
@@ -394,7 +399,8 @@ fun LiveDayScreen(
         // Item 0 is the head; the running row a little below the top, the day buttons in sight when it is early.
         if (running != null && index >= 0) list.scrollToItem((index + 1 - DAY_LEAD).coerceAtLeast(0))
     }
-    focus.StartFocus(running?.let { DayKeys.row(it.ref) } ?: DayKeys.WATCH, ui.programme::class, ui.day)
+    // Without a programme to start on: «Einschalten», or the day for a channel that waits for its confirmation.
+    focus.StartFocus(running?.let { DayKeys.row(it.ref) } ?: if (notPermitted) DayKeys.day(ui.day) else DayKeys.WATCH, ui.programme::class, ui.day)
     open?.let { ref ->
         details(ref) {
             open = null
@@ -405,6 +411,7 @@ fun LiveDayScreen(
 
 private fun LazyListScope.dayEntries(
     entries: List<com.slouchcat.core.api.generated.models.LiveDayEntry>,
+    channel: LiveChannel?,
     server: HttpUrl?,
     now: Long,
     focus: FocusMemory,
@@ -413,7 +420,7 @@ private fun LazyListScope.dayEntries(
     items(entries, key = { it.programme?.ref ?: "gap-${it.gapFrom}" }) { entry ->
         val p = entry.programme
         if (p != null) {
-            ProgrammeRow(p, null, server, now, onClick = { onOpen(p.ref) }, modifier = Modifier.focusKey(focus, DayKeys.row(p.ref)).testTag(DayKeys.row(p.ref)), outer = Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX))
+            ProgrammeRow(p, null, server, now, onClick = { onOpen(p.ref) }, modifier = Modifier.focusKey(focus, DayKeys.row(p.ref)).testTag(DayKeys.row(p.ref)), of = channel, outer = Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX))
         } else {
             val from = entry.gapFrom
             val to = entry.gapTo

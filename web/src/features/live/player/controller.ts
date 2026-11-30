@@ -2,6 +2,7 @@ import type { components } from '@slouchcat/api-client';
 import { isApiError } from '@/api/client';
 import { problemExtension } from '@/api/errors';
 import type { LiveEngine, LiveEngineEvents } from './engine';
+import { LiveMeter, type LiveTuneDirection } from './measure';
 
 // The live session of the player (concept 28, 04 T-9, 08 section 3): one session per player, a
 // tune per channel, the heartbeat every 10 s, and the one engine that plays the playlist of the
@@ -9,17 +10,36 @@ import type { LiveEngine, LiveEngineEvents } from './engine';
 // page reads its state with useSyncExternalStore. The server decides (rule 12): the controller
 // only shows what the session's state says.
 
+type LiveChannel = components['schemas']['LiveChannel'];
 export type LiveSession = components['schemas']['LiveSession'];
 export type LiveHeartbeat = components['schemas']['LiveHeartbeat'];
 export type LiveStartingReason = components['schemas']['LiveStartingReason'];
 type PlaybackCapabilities = components['schemas']['PlaybackCapabilities'];
 type LiveOutputRequest = components['schemas']['LiveOutputRequest'];
+export type LiveZapList = components['schemas']['LiveZapList'];
+
+/** How a channel was chosen (contract 1.50.0): the preload of the server looks ahead with it. */
+export interface LiveTuneHow {
+  direction: LiveTuneDirection;
+  zapList?: LiveZapList;
+}
+
+/** The session of an answer and the raw header `Server-Timing` (for the measuring hooks). */
+export interface LiveAnswer {
+  session: LiveSession;
+  serverTiming?: string;
+}
 
 /** What the server is asked; the page passes the real client, a test a fake. */
 export interface LiveApi {
-  create(channelId: number, capabilities: PlaybackCapabilities): Promise<LiveSession>;
-  tune(sessionId: string, channelId: number): Promise<LiveSession>;
-  heartbeat(sessionId: string, playing: boolean): Promise<LiveHeartbeat>;
+  create(
+    channelId: number,
+    capabilities: PlaybackCapabilities,
+    zapList?: LiveZapList,
+  ): Promise<LiveAnswer>;
+  tune(sessionId: string, channelId: number, how: LiveTuneHow): Promise<LiveAnswer>;
+  /** `zapUiOpen`: the channel list is open, the server preloads again (contract 1.50.0). */
+  heartbeat(sessionId: string, playing: boolean, zapUiOpen: boolean): Promise<LiveHeartbeat>;
   output(sessionId: string, output: LiveOutputRequest): Promise<LiveSession>;
   /** Ends the session (keepalive, the page may be going away). */
   end(sessionId: string): void;
@@ -30,6 +50,7 @@ export type LiveErrorKind =
   | 'notFound'
   | 'gone'
   | 'unreachable'
+  | 'notPermitted'
   | 'sourceRefused'
   | 'busy'
   | 'transcodeOff'
@@ -64,6 +85,25 @@ export interface LiveSnapshot {
   /** With `reconnecting`: seconds to the next attempt of the server. */
   retryIn?: number;
   error?: LiveError;
+  /** The first picture of this tune was on screen. */
+  picture?: boolean;
+  /**
+   * The state of the chosen channel in the newest answer since its choice: the session's, or one
+   * read beside it (`onRead`), whichever came last. Before the first one an entry's own counts.
+   */
+  known?: LiveChannel['state'];
+  /** An error for another reason came after that answer: a lock it had no longer shows. */
+  lockOutdated?: boolean;
+  /**
+   * The receiver of the tune plays from a fallback source (heartbeat notice `source_switched`,
+   * LS-07): the info shows the sign «Ersatzquelle» while it lasts.
+   */
+  onFallback?: boolean;
+  /**
+   * Counts the sessions that switched to a fallback source: it grows once per session, the page
+   * shows the toast «Auf eine Ersatzquelle umgeschaltet.» then (14 section 4.12).
+   */
+  fallbackToasts: number;
 }
 
 /** The heartbeat of a running session (contract: `heartbeatSeconds`, 10). */
@@ -72,6 +112,8 @@ export const HEARTBEAT_MS = 10_000;
 export const STARTING_POLL_MS = 2_000;
 /** Commands closer together than this are one: fast zapping tunes only the last channel (4.8). */
 export const TUNE_SETTLE_MS = 300;
+/** The server takes one heartbeat every 2 s; an opened channel list asks no sooner. */
+const HEARTBEAT_SPACING_MS = 2_000;
 /** The server allows one tune per second with a burst of 5 (04 14.4). */
 const TUNE_SPACING_MS = 1_000;
 const TUNE_BURST = 5;
@@ -92,9 +134,28 @@ const START_ERRORS: Record<string, LiveErrorKind> = {
   live_source_no_picture: 'unreachable',
   live_start_timeout: 'unreachable',
   live_source_rejected: 'sourceRefused',
+  // A missing confirmation, not an outage (contract 1.50.0): no «Erneut versuchen».
+  live_channel_not_permitted: 'notPermitted',
   live_capacity: 'busy',
   transcode_busy: 'busy',
 };
+
+/**
+ * An entry (a row of the channel list or of the guide over the picture, the channel with now and
+ * next) as the player knows it, the rule of the apps (`LiveState.shown`): a list read earlier keeps
+ * an old state, so the chosen channel takes the newest one. Only the lock is corrected beyond that:
+ * a start that failed for want of a confirmation says so whatever was read, a picture proves a lock
+ * wrong, and beside another error, which says why the channel does not play, an older lock goes.
+ * Every other channel stays as it is.
+ */
+export function shownChannel(snapshot: LiveSnapshot, entry: LiveChannel): LiveChannel {
+  if (entry.id !== snapshot.channelId) return entry;
+  const { error, picture, lockOutdated } = snapshot;
+  const newest = snapshot.known ?? entry.state;
+  if (error?.kind === 'notPermitted') return { ...entry, state: 'not_permitted' };
+  const refuted = newest === 'not_permitted' && (lockOutdated || (!error && picture));
+  return { ...entry, state: refuted ? 'unknown' : newest };
+}
 
 /** The error picture of a start that failed (`startError`), with the session's decision. */
 export function startErrorKind(code: string, session?: LiveSession): LiveErrorKind {
@@ -116,6 +177,7 @@ export class LiveController {
   private loadedTune = 0;
   private loadedUrl = '';
   private wanted: number;
+  private direction: LiveTuneDirection = 'direct';
   private requested: number | null = null;
   private inFlight = false;
   private settleTimer: number | undefined;
@@ -126,12 +188,20 @@ export class LiveController {
   private started = false;
   /** A session the server said is gone was opened again once; a second loss is an error. */
   private reopened = false;
+  private video: HTMLVideoElement | null = null;
+  private readonly meter = new LiveMeter();
+  private zapUiOpen = false;
+  private zapList: LiveZapList | undefined;
+  private lastBeat = Number.NEGATIVE_INFINITY;
+  /** The session whose switch to a fallback source was told (once per session). */
+  private fallbackTold: string | null = null;
 
   constructor(channelId: number, opts: LiveControllerOptions) {
     this.opts = opts;
     this.now = opts.now ?? (() => performance.now());
     this.wanted = channelId;
-    this.snapshot = { channelId, phase: 'switching', since: this.now() };
+    this.snapshot = { channelId, phase: 'switching', since: this.now(), fallbackToasts: 0 };
+    this.meter.command(channelId, 'direct', this.snapshot.since);
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -149,10 +219,12 @@ export class LiveController {
   /** Attaches the video element: the one engine is made here, once. */
   attach(video: HTMLVideoElement | null): void {
     if (!video || this.enginePromise) return;
+    this.video = video;
     this.enginePromise = this.opts
       .engine(video, {
         onNetworkError: () => void this.beat(),
         onMediaError: () => this.fail({ kind: 'notPlayable' }),
+        onLoaded: (what) => this.meter.loaded(this.loadedTune, what, this.now()),
       })
       .then((engine) => {
         if (this.destroyed) {
@@ -173,21 +245,31 @@ export class LiveController {
     this.request(this.wanted, true);
   }
 
-  /** Tunes a channel: the banner changes at once, the server is asked once the keys settle. */
-  watch(channelId: number): void {
+  /**
+   * Tunes a channel: the banner changes at once, the server is asked once the keys settle.
+   * `direction` says how it was chosen (the next or previous of the list, else directly).
+   */
+  watch(channelId: number, direction: LiveTuneDirection = 'direct'): void {
     if (this.destroyed) return;
     if (channelId === this.wanted && this.snapshot.phase !== 'error') return;
     this.wanted = channelId;
+    this.direction = direction;
+    const at = this.now();
+    this.meter.command(channelId, direction, at);
     // The old picture goes at once, never a still picture of the old channel (4.11).
     this.engine?.stop();
     this.loadedTune = 0;
     this.set({
       channelId,
       phase: 'switching',
-      since: this.now(),
+      since: at,
       startingReason: undefined,
       retryIn: undefined,
       error: undefined,
+      picture: undefined,
+      ...(channelId !== this.snapshot.channelId && { known: undefined, lockOutdated: undefined }),
+      // The next heartbeat says whether the new channel plays from a fallback source.
+      onFallback: undefined,
     });
     window.clearTimeout(this.settleTimer);
     this.settleTimer = window.setTimeout(() => this.request(channelId), TUNE_SETTLE_MS);
@@ -198,15 +280,53 @@ export class LiveController {
     this.reopened = false;
     this.engine?.stop();
     this.loadedTune = 0;
-    this.set({ phase: 'switching', since: this.now(), error: undefined, retryIn: undefined });
+    this.set({
+      phase: 'switching',
+      since: this.now(),
+      error: undefined,
+      picture: undefined,
+      retryIn: undefined,
+    });
     this.request(this.wanted, this.sessionId === null);
+  }
+
+  /**
+   * The server just answered these channels beside the session (a list, now and next, the guide
+   * over the picture): the chosen one's state there is the newest. Called as each answer arrives,
+   * never for one shown later, so the order of the calls is the age of the answers.
+   */
+  readonly onRead = (channels: readonly LiveChannel[]): void => {
+    const read = channels.find((channel) => channel.id === this.snapshot.channelId);
+    if (read && !this.destroyed) this.set({ known: read.state, lockOutdated: undefined });
+  };
+
+  /**
+   * The list the viewer switches through (contract 1.50.0): named with the next tune, so the
+   * server preloads the neighbours in it; a tune without it keeps the list named last.
+   */
+  setZapList(list: LiveZapList): void {
+    this.zapList = list;
+  }
+
+  /**
+   * The channel list is open or closed (contract 1.50.0 `zapUiOpen`): opening it tells the
+   * server at once (at most one heartbeat every 2 s), so the preload of the neighbours starts
+   * again; while it stays open every heartbeat says so.
+   */
+  setZapUiOpen(open: boolean): void {
+    if (open === this.zapUiOpen) return;
+    this.zapUiOpen = open;
+    if (!open || this.destroyed || !this.sessionId) return;
+    const wait = Math.max(0, this.lastBeat + HEARTBEAT_SPACING_MS - this.now());
+    this.scheduleBeat(wait);
   }
 
   /** The first picture of the current tune is on screen. */
   onPlaying(): void {
     this.playing = true;
+    if (this.loadedTune) this.meter.frame(this.loadedTune, this.now(), 'playing');
     if (this.snapshot.phase === 'starting' || this.snapshot.phase === 'reconnecting') {
-      this.set({ phase: 'live', startingReason: undefined, retryIn: undefined });
+      this.set({ phase: 'live', picture: true, startingReason: undefined, retryIn: undefined });
     }
   }
 
@@ -266,16 +386,23 @@ export class LiveController {
     this.inFlight = true;
     this.tuneTimes.push(this.now());
     try {
-      const session =
+      const zapList = this.zapList;
+      const { session, serverTiming } =
         create || !this.sessionId
-          ? await this.opts.api.create(channelId, this.opts.capabilities())
-          : await this.opts.api.tune(this.sessionId, channelId);
+          ? await this.opts.api.create(channelId, this.opts.capabilities(), zapList)
+          : await this.opts.api.tune(this.sessionId, channelId, {
+              direction: this.direction,
+              zapList,
+            });
       if (this.destroyed) {
         if (create) this.opts.api.end(session.id);
         return;
       }
       this.sessionId = session.id;
-      if (channelId === this.wanted) this.accept(session);
+      if (channelId === this.wanted) {
+        this.meter.answer(channelId, session.tune, serverTiming, this.now());
+        this.accept(session);
+      }
     } catch (error) {
       if (this.destroyed) return;
       if (isApiError(error, 409) && error.code === 'live_superseded') return;
@@ -312,11 +439,13 @@ export class LiveController {
     this.reopened = true;
     this.engine?.stop();
     this.loadedTune = 0;
+    this.set({ picture: undefined });
     this.request(this.wanted, true);
   }
 
   private accept(session: LiveSession): void {
     this.set({ session });
+    if (session.channel) this.onRead([session.channel]);
     this.applyState(session.state, session, session.startingReason, undefined);
   }
 
@@ -358,6 +487,7 @@ export class LiveController {
     this.loadedTune = session.tune;
     this.loadedUrl = session.playlistUrl;
     this.engine.load(this.opts.url(session.playlistUrl), session.startPosition);
+    this.meter.watchFrame(this.video, session.tune, this.engine.reportsLoads);
   }
 
   private scheduleBeat(ms: number): void {
@@ -368,10 +498,12 @@ export class LiveController {
   private async beat(): Promise<void> {
     if (this.destroyed || !this.sessionId) return;
     const id = this.sessionId;
+    this.lastBeat = this.now();
     try {
-      const beat = await this.opts.api.heartbeat(id, this.playing);
+      const beat = await this.opts.api.heartbeat(id, this.playing, this.zapUiOpen);
       if (this.destroyed || id !== this.sessionId) return;
       this.reopened = false;
+      this.fallback(id, beat.notices?.includes('source_switched') ?? false);
       const session = this.snapshot.session;
       if (session && beat.state === 'live' && session.state !== 'live') {
         this.set({ session: { ...session, state: 'live' } });
@@ -428,6 +560,21 @@ export class LiveController {
     }
   }
 
+  /**
+   * The notice `source_switched` (contract 1.50.0): the sign lasts as long as the notice, the
+   * toast comes once per session (14 section 4.12). A notice the player does not know is ignored.
+   */
+  private fallback(sessionId: string, on: boolean): void {
+    if (this.snapshot.phase === 'switching') return;
+    const toast = on && this.fallbackTold !== sessionId;
+    if (toast) this.fallbackTold = sessionId;
+    if (on === (this.snapshot.onFallback ?? false) && !toast) return;
+    this.set({
+      onFallback: on,
+      ...(toast && { fallbackToasts: this.snapshot.fallbackToasts + 1 }),
+    });
+  }
+
   private problem(error: unknown, first: boolean): void {
     if (isApiError(error, 404)) {
       this.fail({ kind: first ? 'notFound' : 'gone' });
@@ -453,7 +600,7 @@ export class LiveController {
   private fail(error: LiveError): void {
     this.engine?.stop();
     this.loadedTune = 0;
-    this.set({ phase: 'error', error });
+    this.set({ phase: 'error', error, lockOutdated: error.kind !== 'notPermitted' });
     // The session stays and may tune again; its heartbeat keeps it.
     if (this.sessionId) this.scheduleBeat(HEARTBEAT_MS);
   }

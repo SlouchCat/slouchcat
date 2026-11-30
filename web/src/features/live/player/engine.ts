@@ -13,6 +13,8 @@ export interface LiveEngineEvents {
   onNetworkError(): void;
   /** The browser cannot decode the stream (after one recovery attempt). */
   onMediaError(): void;
+  /** The playlist or a segment of the current playlist is loaded (the measuring hooks). */
+  onLoaded?(what: 'list' | 'segment'): void;
 }
 
 export interface LiveEngine {
@@ -22,6 +24,8 @@ export interface LiveEngine {
   swap(url: string): void;
   /** Stops loading: the old channel's picture goes at once (14 section 4.11). */
   stop(): void;
+  /** Whether `onLoaded` reports the loads (hls.js; the platform player of Safari does not). */
+  readonly reportsLoads: boolean;
   /** Loads on after a network error the server says is over. */
   retry(): void;
   destroy(): void;
@@ -40,6 +44,7 @@ function nativeEngine(video: HTMLVideoElement, events: LiveEngineEvents): LiveEn
   created += 1;
   count(video, 'liveEngines', created);
   return {
+    reportsLoads: false,
     load: (url) => {
       video.src = url;
       void video.play().catch(() => undefined);
@@ -76,8 +81,10 @@ async function hlsJsEngine(video: HTMLVideoElement, events: LiveEngineEvents): P
   hls.on(Hls.Events.FRAG_LOADED, () => {
     fragments += 1;
     count(video, 'liveFragments', fragments);
+    events.onLoaded?.('segment');
   });
   hls.on(Hls.Events.MANIFEST_PARSED, () => {
+    events.onLoaded?.('list');
     hls.startLoad(start);
     void video.play().catch(() => undefined);
   });
@@ -97,6 +104,7 @@ async function hlsJsEngine(video: HTMLVideoElement, events: LiveEngineEvents): P
   });
   hls.attachMedia(video);
   return {
+    reportsLoads: true,
     load: (url, startPosition) => {
       mediaRecovered = false;
       // The start of the new playlist, once its manifest is parsed.

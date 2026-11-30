@@ -526,6 +526,8 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 		if cur, err = s.loadSource(ctx, s.read, sourceID); err != nil {
 			return model.LiveSourceTest{}, err
 		}
+		// Testing a stored source starts its resting period again at 30 minutes (04 5.3, stage 3).
+		defer s.tellReception(ReceptionChange{SourceID: sourceID})
 	}
 	if cur == nil && w.Name == nil {
 		name := "test"
@@ -623,7 +625,7 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 	if err != nil {
 		return model.LiveSourceTest{}, err
 	}
-	out := model.LiveSourceTest{PreviewImportID: previewID}
+	out := model.LiveSourceTest{PreviewImportID: previewID, LocalNotAllowed: localRows(pl.local)}
 	entries, groups, logos := len(lr.list.Entries), map[string]bool{}, 0
 	for _, e := range lr.list.Entries {
 		if e.Group != "" {

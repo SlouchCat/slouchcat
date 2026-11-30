@@ -303,6 +303,9 @@ type liveSession struct {
 	done        chan struct{}
 	res         *transcode.LiveReservation
 	resBuf      func()
+	// zapList is the list the client switches through, as it named it last (stage 3: the
+	// preloading of the neighbours); nil = all channels by number.
+	zapList *model.LiveZapList
 }
 
 // endState reports whether the session ended and why.
@@ -335,6 +338,7 @@ func tooFast() error { return &model.LiveTooFastError{RetryAfter: tooFastRetry} 
 // device and profile ends first, under the same start lock), then the first tune, which waits up
 // to 3 s for the first segment.
 func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req model.LiveSessionRequest) (model.LiveSession, error) {
+	start := time.Now()
 	if err := s.rights.Check(session); err != nil {
 		return model.LiveSession{}, err
 	}
@@ -362,6 +366,10 @@ func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req
 		tuneLimit: s.newLimiter("live-tune", tunePerSecond, tuneBurst), outputLimit: s.newLimiter("live-output", outputPerSecond, outputBurst),
 		beatLimit: s.newLimiter("live-heartbeat", heartbeatPerSecond, heartbeatBurst), segSlots: make(chan struct{}, SegmentRequests),
 		output: req.Output, heartbeat: now, playing: true, lastSegment: now, checked: now, touched: now, done: make(chan struct{})}
+	if req.ZapList != nil {
+		z := *req.ZapList
+		ss.zapList = &z
+	}
 	if req.Capabilities != nil {
 		ss.deviceName = req.Capabilities.Name
 	}
@@ -408,7 +416,7 @@ func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req
 			return model.LiveSession{}, fmt.Errorf("insert live session: %w", err)
 		}
 	}
-	out, err := s.tune(ctx, ss, ch)
+	out, err := s.tune(ctx, ss, ch, model.LiveTuneDirect, start)
 	if err != nil && !errors.Is(err, model.ErrLiveSuperseded) {
 		s.finish(ss, endedByClient, EndOther)
 	}
@@ -488,8 +496,12 @@ func goneErr(endedBy string) error {
 
 // Tune implements api.LiveService: right, own session, channel, throttle per session and
 // profile; then the tune, which waits up to 3 s for the first segment and answers
-// model.ErrLiveSuperseded when a newer tune overtakes it.
-func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionID string, channelID int64) (model.LiveSession, error) {
+// model.ErrLiveSuperseded when a newer tune overtakes it. The direction and the zap list of req
+// serve the preloading of the neighbours (stage 3, preload.go): a tune without a zap list keeps
+// the list the session named last.
+func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionID string, req model.LiveTuneRequest) (model.LiveSession, error) {
+	start := time.Now()
+	channelID := req.ChannelID
 	if err := s.rights.Check(session); err != nil {
 		return model.LiveSession{}, err
 	}
@@ -504,7 +516,17 @@ func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionI
 	if !ss.tuneLimit.Allow() || !s.allowProfileTune(ss.profileID) {
 		return model.LiveSession{}, tooFast()
 	}
-	return s.tune(ctx, ss, ch)
+	if req.ZapList != nil {
+		ss.mu.Lock()
+		z := *req.ZapList
+		ss.zapList = &z
+		ss.mu.Unlock()
+	}
+	dir := req.Direction
+	if dir == "" {
+		dir = model.LiveTuneDirect
+	}
+	return s.tune(ctx, ss, ch, dir, start)
 }
 
 // SetOutput implements api.LiveService: a new output generation of the current tune with the
@@ -601,6 +623,9 @@ func (s *Sessions) finish(ss *liveSession, by string, e End) {
 	ss.res, ss.resBuf = nil, nil
 	close(ss.done)
 	ss.mu.Unlock()
+	if zp, ok := s.streams.(zapper); ok {
+		zp.zapEnded(ss.id) // its preloads end before its own hold
+	}
 	now := s.now()
 	if t != nil {
 		t.stop(e)

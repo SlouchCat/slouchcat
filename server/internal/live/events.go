@@ -4,11 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
@@ -42,6 +46,7 @@ type eventLog struct {
 type eventKey struct {
 	channel int64
 	kind    string
+	pid     uint16 // the track the event names; 0: none
 }
 
 func newEventLog(s *Service) *eventLog {
@@ -142,6 +147,9 @@ func (l *eventLog) enqueue(fn func(context.Context, *liveq.Queries) error) {
 func (s *Service) event(st *stream, kind, code string, detail map[string]any) {
 	now := s.now()
 	k := eventKey{channel: st.channelID, kind: kind}
+	if pid, ok := detail["pid"].(uint16); ok {
+		k.pid = pid // the same kind on another track is another event (review of stage 3, L12)
+	}
 	if t, ok := s.ev.last[k]; ok && now.Sub(t) < time.Second {
 		return
 	}
@@ -272,9 +280,18 @@ func (s *Service) Events(ctx context.Context, q model.LiveEventQuery) (model.Liv
 	return page, nil
 }
 
-// Diagnostics returns the diagnosis page (getLiveDiagnostics, LA-13 basic part): the channels
-// disturbed now from memory, the sources with «Zugang prüfen» and what the server learned of them,
-// and the outages and reconnects of 7 days from the log.
+// Disturbance kinds of LiveDiagnostics.now (LiveDisturbance.kind).
+const (
+	disturbReconnecting = "reconnecting" // the stream tries again on its ladder
+	disturbFrozen       = "frozen"       // stage 3: the last attempt ended as a stall (05 9.1, 9.2)
+	disturbUnreachable  = "unreachable"  // stage 3: a durable channel without a stream on its extended ladder
+)
+
+// Diagnostics returns the diagnosis page (getLiveDiagnostics, LA-13): the channels disturbed now
+// from memory (since stage 3 also a stall and the durable channels on their extended ladder), the
+// deferred channels, the sources with «Zugang prüfen», what the server learned of them, their
+// switch preload and the hint single_connection, and the outages, reconnects and switches to
+// another source entry of 7 days from the log.
 func (s *Service) Diagnostics(ctx context.Context) (model.LiveDiagnostics, error) {
 	now := s.now()
 	d := model.LiveDiagnostics{Now: []model.LiveDisturbance{}, Sources: []model.LiveSourceDiagnosis{},
@@ -287,8 +304,23 @@ func (s *Service) Diagnostics(ctx context.Context) (model.LiveDiagnostics, error
 		if st.ending || (st.state != StateReconnecting && st.state != StateDisturbed) {
 			continue
 		}
-		d.Now = append(d.Now, model.LiveDisturbance{ChannelID: st.channelID, Name: st.ch.Name, Kind: "reconnecting",
+		kind := disturbReconnecting
+		if st.lastErr == string(ingest.CodeStalled) {
+			kind = disturbFrozen
+		}
+		d.Now = append(d.Now, model.LiveDisturbance{ChannelID: st.channelID, Name: st.ch.Name, Kind: kind,
 			Since: st.stateSince, NextAttempt: st.nextTry})
+	}
+	if r := s.rcp; r != nil {
+		for ch, o := range r.outage {
+			if s.streams[ch] == nil {
+				x := model.LiveDisturbance{ChannelID: ch, Kind: disturbUnreachable, Since: o.since, NextAttempt: o.next}
+				if o.code == CodeNotPermitted { // a missing confirmation, no outage (15 LA-13)
+					x.Kind, x.NextAttempt = model.LiveHealthNotPermitted, time.Time{}
+				}
+				d.Now = append(d.Now, x)
+			}
+		}
 	}
 	runtimes := map[int64]*model.LiveSourceRuntime{}
 	for id, src := range s.sources {
@@ -296,23 +328,46 @@ func (s *Service) Diagnostics(ctx context.Context) (model.LiveDiagnostics, error
 			runtimes[id] = r
 		}
 	}
+	reception := s.rcp != nil
 	s.mu.Unlock()
-	sort.Slice(d.Now, func(i, j int) bool { return d.Now[i].Since.Before(d.Now[j].Since) })
+	sort.Slice(d.Now, func(i, j int) bool {
+		if !d.Now[i].Since.Equal(d.Now[j].Since) {
+			return d.Now[i].Since.Before(d.Now[j].Since)
+		}
+		return d.Now[i].ChannelID < d.Now[j].ChannelID
+	})
+	if reception {
+		d.Deferred = []model.LiveDeferredChannel{}
+		for _, x := range s.Deferrals() {
+			d.Deferred = append(d.Deferred, model.LiveDeferredChannel{ChannelID: x.ChannelID, LiveDeferral: model.LiveDeferral{
+				Cause: x.Cause, Since: x.Since, Attempts: x.Attempts, NextAttempt: x.NextAttempt}})
+		}
+	}
 	if s.db == nil {
 		return d, nil
 	}
 	r := liveq.New(s.db.Read)
+	if err := s.nameDiagnostics(ctx, r, &d); err != nil {
+		return d, err
+	}
 	srcs, err := r.ListLiveSourceAccess(ctx)
 	if err != nil {
 		return d, err
 	}
 	for _, row := range srcs {
-		sd := model.LiveSourceDiagnosis{SourceID: row.ID, Name: row.Name, AccessState: row.AccessState, Runtime: runtimes[row.ID]}
+		sd := model.LiveSourceDiagnosis{SourceID: row.ID, Name: row.Name, AccessState: row.AccessState, Runtime: runtimes[row.ID],
+			PreloadEnabled: row.PreloadEnabled == 1}
 		if row.AccessRetryAt.Valid {
 			sd.AccessRetryAt = time.UnixMilli(row.AccessRetryAt.Int64)
 		}
+		// The hint as Service.SourceHint gives it, only where the switch is on (E-28-02 (b)).
+		if sd.PreloadEnabled && sd.Runtime != nil {
+			sd.Hint = HintSingleConnection
+		}
 		d.Sources = append(d.Sources, sd)
 	}
+	switches := 0
+	d.Switches = &switches
 	loc := now.Location()
 	y, m, dd := now.In(loc).Date()
 	firstDay := time.Date(y, m, dd, 0, 0, 0, 0, loc).AddDate(0, 0, -6)
@@ -322,6 +377,10 @@ func (s *Service) Diagnostics(ctx context.Context) (model.LiveDiagnostics, error
 	}
 	per := map[int64]*model.LiveChannelDiagnosis{}
 	for _, e := range evs {
+		if e.Kind == EventSourceSwitched {
+			switches++ // by itself or by hand; no row of perChannel
+			continue
+		}
 		t := time.UnixMilli(e.At).In(loc)
 		day := int(t.Sub(firstDay).Hours() / 24)
 		var c *model.LiveChannelDiagnosis
@@ -384,4 +443,147 @@ func (s *Service) Diagnostics(ctx context.Context) (model.LiveDiagnostics, error
 		return a.ChannelID < b.ChannelID
 	})
 	return d, nil
+}
+
+// nameDiagnostics fills in the channel names of the disturbances and deferrals that come from the
+// reception (they have no stream, so no channel of their own).
+func (s *Service) nameDiagnostics(ctx context.Context, r *liveq.Queries, d *model.LiveDiagnostics) error {
+	var ids []int64
+	for _, x := range d.Now {
+		if x.Name == "" {
+			ids = append(ids, x.ChannelID)
+		}
+	}
+	for _, x := range d.Deferred {
+		ids = append(ids, x.ChannelID)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := r.ListLiveChannelNames(ctx, ids)
+	if err != nil {
+		return err
+	}
+	names := make(map[int64]string, len(rows))
+	for _, n := range rows {
+		names[n.ID] = n.Name
+	}
+	for i := range d.Now {
+		if d.Now[i].Name == "" {
+			d.Now[i].Name = names[d.Now[i].ChannelID]
+		}
+	}
+	for i := range d.Deferred {
+		d.Deferred[i].Name = names[d.Deferred[i].ChannelID]
+	}
+	return nil
+}
+
+// The reports of the reception to the administrators (E-28-32 (A), architecture 10.2): Alerts
+// over a notifier (notify.Service), wired by main as Options.Alerts. The reception and the
+// monitoring give ids; NotifyAlerts looks up the names of channel and source and hands the report
+// on in a goroutine of its own, so the reception clock never waits for the database or the
+// notifier (Alerts: «calls never block»). The debouncing per source, channel and hour is in the
+// notifier; a report of a channel that is gone is dropped.
+
+// AlertNotifier is what the reports go to, with names: no programme, no address, no credential.
+type AlertNotifier interface {
+	LiveOutage(ctx context.Context, channelID int64, channel string, sourceID int64, source string, since time.Time)
+	LiveDeferred(ctx context.Context, channelID int64, channel, cause string, since time.Time)
+	LiveDeferredAtStart(ctx context.Context, n int)
+}
+
+// Bounds of the reports under way: at most alertSlots at once (more are dropped with a log line;
+// at most one per source or channel and hour reaches the administrator anyway), each at most
+// alertTimeout.
+const (
+	alertSlots   = 8
+	alertTimeout = 30 * time.Second
+)
+
+var _ Alerts = (*NotifyAlerts)(nil)
+
+// NotifyAlerts implements Alerts over an AlertNotifier. The zero value is not usable; NewNotifyAlerts.
+type NotifyAlerts struct {
+	db    *store.DB
+	n     AlertNotifier
+	log   *slog.Logger
+	slots chan struct{}
+	wg    sync.WaitGroup
+}
+
+// NewNotifyAlerts returns the reports over n; db gives the names (nil: none, the reports name no
+// channel and are dropped).
+func NewNotifyAlerts(db *store.DB, n AlertNotifier, log *slog.Logger) *NotifyAlerts {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &NotifyAlerts{db: db, n: n, log: log, slots: make(chan struct{}, alertSlots)}
+}
+
+// Outage implements Alerts.
+func (a *NotifyAlerts) Outage(ctx context.Context, channelID, sourceID int64, since time.Time) bool {
+	return a.run(ctx, func(ctx context.Context) {
+		channel, source, ok := a.names(ctx, channelID, sourceID)
+		if ok {
+			a.n.LiveOutage(ctx, channelID, channel, sourceID, source, since)
+		}
+	})
+}
+
+// Deferred implements Alerts: the reports of one tick in one goroutine, one after the other, so a
+// burst of deferrals takes one place under way, not one each (review of stage 3, S3).
+func (a *NotifyAlerts) Deferred(ctx context.Context, reports []DeferredReport) bool {
+	reports = slices.Clone(reports)
+	return a.run(ctx, func(ctx context.Context) {
+		for _, r := range reports {
+			channel, _, ok := a.names(ctx, r.ChannelID, 0)
+			if ok {
+				a.n.LiveDeferred(ctx, r.ChannelID, channel, r.Cause, r.Since)
+			}
+		}
+	})
+}
+
+// DeferredAtStart implements Alerts.
+func (a *NotifyAlerts) DeferredAtStart(ctx context.Context, n int) {
+	a.run(ctx, func(ctx context.Context) { a.n.LiveDeferredAtStart(ctx, n) })
+}
+
+// Wait waits until the reports under way are handed on (tests, the shutdown).
+func (a *NotifyAlerts) Wait() { a.wg.Wait() }
+
+// run hands fn to a goroutine of its own, detached from the cancel of ctx; false when too many are
+// under way (the report is not taken).
+func (a *NotifyAlerts) run(ctx context.Context, fn func(context.Context)) bool {
+	select {
+	case a.slots <- struct{}{}:
+	default:
+		a.log.WarnContext(ctx, "live alert dropped: too many under way")
+		return false
+	}
+	a.wg.Add(1)
+	ctx = context.WithoutCancel(ctx)
+	go func() {
+		defer a.wg.Done()
+		defer func() { <-a.slots }()
+		ctx, cancel := context.WithTimeout(ctx, alertTimeout)
+		defer cancel()
+		fn(ctx)
+	}()
+	return true
+}
+
+// names returns the name of the channel and of the source (sourceID 0: none); ok is false when the
+// channel is gone or cannot be read.
+func (a *NotifyAlerts) names(ctx context.Context, channelID, sourceID int64) (channel, source string, ok bool) {
+	if a.db == nil {
+		return "", "", false
+	}
+	row, err := liveq.New(a.db.Read).GetLiveAlertNames(ctx, liveq.GetLiveAlertNamesParams{ChannelID: channelID, SourceID: sourceID})
+	if err != nil {
+		a.log.WarnContext(ctx, "live alert names", "channel_id", channelID, "source_id", sourceID, "err", err)
+		return "", "", false
+	}
+	return row.ChannelName, row.SourceName, row.ChannelName != ""
 }

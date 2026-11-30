@@ -111,6 +111,11 @@
   background-color: var(--sc-color-surface-1);
 }
 
+/* A part of a line that does not break inside (a network, «Port 5520»). */
+.keep {
+  white-space: nowrap;
+}
+
 .rowHead {
   display: flex;
   flex-wrap: wrap;
@@ -287,6 +292,13 @@
   background-color: var(--sc-color-bg-elevated);
 }
 
+/* Instead of the adder's fields: the source has as many targets as it may have. */
+.limit {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-text-body-size);
+}
+
 /* The error of an adder field, in front of its help (both are its description). */
 .fieldError {
   display: block;
@@ -313,8 +325,41 @@
   max-inline-size: calc(100cqi - 2 * var(--sc-space-4) - 2px);
 }
 
+/* «Ziele im Heimnetz» (LA-03 step 2a): what waits, the targets and the interface, with more room
+   between them than within. Outside the compact density its running text would be larger than its
+   titles and fill a phone with the steps. */
+.homeNetwork {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .homeNetwork {
+    --sc-text-body-size: var(--sc-font-size-md);
+  }
+}
+
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+/* The steps from a waiting network and port to a confirmed target, as large as the text above. */
+.guide {
+  display: grid;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding-inline-start: var(--sc-space-6);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-text-body-size);
+  line-height: var(--sc-font-line-height-normal);
+}
+
+/* The target of a jump link stands below the fixed header, so its focus is not covered. */
 .anchor {
-  scroll-margin-block-start: var(--sc-space-6);
+  scroll-margin-block-start: calc(var(--sc-size-header-height) + var(--sc-space-6));
 }
 
 .resolution {
@@ -432,10 +477,17 @@
   max-width: 12rem;
 }
 
-/* LA-05: nine columns; below this width the table scrolls sideways instead of squeezing the
-   names (about 11 rem stay for them). 60 rem still fit beside the sidebar at 1280 px. */
+/* LA-05: nine columns, 40 rem of them fixed and 30 % for two more; below this width the table
+   scrolls sideways instead of squeezing the names. Where it scrolls anyway it is wider, so about
+   13 rem stay for logo and name; beside the sidebar at 1440 px it still fits without scrolling. */
 .wideTable {
-  --sc-table-fixed-min-width: 60rem;
+  --sc-table-fixed-min-width: 68rem;
+}
+
+@container (width < 68rem) {
+  .wideTable {
+    --sc-table-fixed-min-width: 76rem;
+  }
 }
 
 /* Row actions (LA-07, LA-08): buttons in their column from 768 px, below a menu at the row's

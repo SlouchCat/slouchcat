@@ -49,6 +49,18 @@ type Fault struct {
 	CorruptEvery   int           // destroy the sync byte of every n-th packet
 	CutAfter       time.Duration // close every stream that long after it started
 	FreezePlaylist bool          // HLS: the media playlist stops advancing
+
+	// The faults of the monitoring (stage 3, streaming 9.1 and 9.2), on HTTP-TS and UDP only.
+	// NoVideo drops the payload of the picture PID (the PMT still lists it); the PCR it carries
+	// stays as an adaptation field alone, so the clock goes on.
+	NoVideo bool
+	// VideoShare, 0 < VideoShare < 1, keeps that share of the picture packets that continue a
+	// PES (the first packet of every picture stays, the counters stay continuous): the bitrate
+	// falls, and below 5 % the picture packets look like a still picture.
+	VideoShare float64
+	// StripAudio takes the sound tracks out of the PMT (a new version) and drops their packets:
+	// «Ton-PID verschwindet aus der PMT», a change of the parameters, no outage.
+	StripAudio bool
 }
 
 type channel struct {
@@ -280,6 +292,7 @@ type tsReader struct {
 	cc    map[uint16]byte
 	disc  map[uint16]bool // PIDs still waiting for their discontinuity indicator
 	count int
+	share float64 // VideoShare: the share of the picture packets owed so far
 }
 
 func (r *tsReader) packet(eras []era, f Fault, dst []byte) []byte {
@@ -299,8 +312,22 @@ func (r *tsReader) packet(eras []era, f Fault, dst []byte) []byte {
 	}
 	r.count++
 	pid := packetPID(src)
-	if f.NoAudio && slices.Contains(l.audioPIDs, pid) {
+	if (f.NoAudio || f.StripAudio) && slices.Contains(l.audioPIDs, pid) {
 		return dst
+	}
+	if f.StripAudio && pid == l.pmtPID {
+		src = l.pmtNoAudio
+	}
+	if pid == l.videoPID && l.videoPID != 0 {
+		switch {
+		case f.NoVideo:
+			return r.clockOnly(dst, src, e.shift+int64(pass)*l.dur90)
+		case f.VideoShare > 0 && f.VideoShare < 1 && src[1]&0x40 == 0:
+			if r.share += f.VideoShare; r.share < 1 {
+				return dst
+			}
+			r.share--
+		}
 	}
 	if f.Freeze {
 		return append(dst, nullPacket...)
@@ -327,6 +354,26 @@ func (r *tsReader) packet(eras []era, f Fault, dst []byte) []byte {
 		p[0] = 0x00
 	}
 	return dst
+}
+
+// clockOnly appends the PCR of a picture packet as an adaptation field alone (NoVideo): no payload,
+// no random access indicator, the continuity counter does not count it. Without a PCR it appends
+// nothing.
+func (r *tsReader) clockOnly(dst, src []byte, shift int64) []byte {
+	if _, ok := packetPCR(src); !ok {
+		return dst
+	}
+	p := fill(PacketSize, 0xFF)
+	p[0], p[1], p[2] = 0x47, src[1]&0x1F, src[2]
+	cc, seen := r.cc[packetPID(src)]
+	if !seen {
+		cc = src[3] & 0x0F
+	}
+	p[3] = 0x20 | (cc-1)&0x0F // adaptation field only: the counter stays on the last payload packet
+	p[4], p[5] = PacketSize-5, 0x10
+	copy(p[6:12], src[6:12])
+	shiftTimestamps(p, shift)
+	return append(dst, p...)
 }
 
 // serveTS plays a channel as HTTP-TS. access overrides the channel's access group (Xtream).
@@ -366,7 +413,11 @@ func (s *Sim) serveTS(c *conn, _ *http.Request, name, access string) {
 	if burst {
 		l := eras[r.k.era].loop
 		buf = append(buf, l.pat...)
-		buf = append(buf, l.pmt...)
+		if f.StripAudio {
+			buf = append(buf, l.pmtNoAudio...)
+		} else {
+			buf = append(buf, l.pmt...)
+		}
 		r.cc[PIDPAT] = (l.pat[3] + 1) & 0x0F
 		r.cc[l.pmtPID] = (l.pmt[3] + 1) & 0x0F
 	}

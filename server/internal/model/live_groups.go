@@ -53,6 +53,7 @@ const (
 	LiveBulkAddCategory    = "add_category"
 	LiveBulkRemoveCategory = "remove_category"
 	LiveBulkAssignNumbers  = "assign_numbers"
+	LiveBulkSetStrategy    = "set_strategy" // stage 3: Value a strategy, ScheduleID with scheduled
 )
 
 // LiveBulkRequest is one action on the channels IDs or on every channel of Filter (exactly one of
@@ -62,8 +63,10 @@ type LiveBulkRequest struct {
 	Filter  *AdminLiveChannelQuery // offset and limit are unused
 	Action  string
 	GroupID int64  // add_group, remove_group
-	Value   string // set_country, set_language, add_category, remove_category
-	Sort    string // assign_numbers: number (default), name, status
+	Value   string // set_country, set_language, add_category, remove_category, set_strategy
+	// ScheduleID is the schedule of set_strategy with LiveStrategyScheduled (stage 3).
+	ScheduleID int64
+	Sort       string // assign_numbers: number (default), name, status
 	// NumberStart, NumberStep and NumberOverwrite configure assign_numbers (0 is invalid; the
 	// handler maps an absent step to 1).
 	NumberStart, NumberStep int

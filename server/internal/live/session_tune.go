@@ -81,6 +81,10 @@ type tune struct {
 	delivered  map[segKey]struct{}
 	restarts   []time.Time
 	beatGaps   int64 // Gaps of the ffmpeg input at the last heartbeat (notice transcode_too_slow)
+	// The marks of the partial times of the answer (Server-Timing, streaming 8.5), monotonic: the
+	// request came, the hold was admitted, the stream ran, the path was decided, the first
+	// segment was cut. Zero: not yet.
+	tStart, tAdmit, tReady, tParams, tSegment time.Time
 }
 
 type output struct {
@@ -116,7 +120,9 @@ func (o *output) stop() {
 
 // tune switches the session to channel ch: the old tune ends (no grace: switching is no leaving,
 // T-17), the new one takes a hold and starts; the answer waits up to 3 s for the first segment.
-func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChannel) (model.LiveSession, error) {
+// dir is the direction of the switch for the preloading; start is when the request came (the
+// partial times of the answer).
+func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChannel, dir string, start time.Time) (model.LiveSession, error) {
 	ss.mu.Lock()
 	if ss.ended {
 		ss.mu.Unlock()
@@ -144,6 +150,8 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 		go s.retire(ss, old, now)
 	}
 	hold, err := s.streams.Acquire(ctx, ch.ID, ss.id)
+	admitted := time.Now()
+	s.zapped(ss, seq, ch.ID, dir)
 	if err != nil {
 		if errors.Is(err, ErrShuttingDown) {
 			err = &model.LiveCapacityError{}
@@ -155,7 +163,8 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 	// at is the wall clock like the arrival times of the hub (the rewind limit, streaming 3.7).
 	t := &tune{s: s, ss: ss, seq: seq, channel: ch, at: time.Now(), hold: hold, ctx: tctx, cancel: cancel,
 		poke: make(chan bool, 1), done: make(chan struct{}), settled: make(chan struct{}), token: tok,
-		issued: time.Unix(now.Unix(), 0), state: stateStarting, reason: reasonConnecting, delivered: map[segKey]struct{}{}}
+		issued: time.Unix(now.Unix(), 0), state: stateStarting, reason: reasonConnecting, delivered: map[segKey]struct{}{},
+		tStart: start, tAdmit: admitted}
 	ss.mu.Lock()
 	if ss.closed || ss.seq != seq {
 		closed := ss.closed
@@ -197,7 +206,55 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 		ss.superseded = nil
 	}
 	ss.mu.Unlock()
-	return s.view(ss, t), nil
+	ls := s.view(ss, t)
+	ls.Timing = t.timing(time.Now())
+	return ls, nil
+}
+
+// zapped reports the switch of a session to the preloading of the stream management (after the
+// hold of the new channel, so that its preload can go).
+func (s *Sessions) zapped(ss *liveSession, seq int, channelID int64, dir string) {
+	zp, ok := s.streams.(zapper)
+	if !ok {
+		return
+	}
+	ss.mu.Lock()
+	ended, list := ss.ended, ss.zapList
+	ss.mu.Unlock()
+	if ended {
+		return
+	}
+	l, _ := s.channels.(zapLister)
+	zp.zapped(zap{session: ss.id, seq: seq, channel: channelID, dir: dir, list: newZapList(l, ss.login, list)})
+}
+
+// timing returns the partial times of the tune up to now (Server-Timing, 05 8.5): admit (rights,
+// the old tune, the admission and the hold), receive (until the stream ran: tables and a first
+// keyframe; next to nothing for a channel received already or preloaded), params (until the path
+// was decided), segment (until the first segment) and total; a part not reached yet is left out.
+func (t *tune) timing(now time.Time) []model.LiveTiming {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := []model.LiveTiming{{Name: model.LiveTimingAdmit, Duration: t.tAdmit.Sub(t.tStart)}}
+	if !t.tReady.IsZero() {
+		out = append(out, model.LiveTiming{Name: model.LiveTimingReceive, Duration: t.tReady.Sub(t.tAdmit)})
+		if !t.tParams.IsZero() {
+			out = append(out, model.LiveTiming{Name: model.LiveTimingParams, Duration: t.tParams.Sub(t.tReady)})
+			if !t.tSegment.IsZero() {
+				out = append(out, model.LiveTiming{Name: model.LiveTimingSegment, Duration: t.tSegment.Sub(t.tParams)})
+			}
+		}
+	}
+	return append(out, model.LiveTiming{Name: model.LiveTimingTotal, Duration: now.Sub(t.tStart)})
+}
+
+// mark sets a mark of the partial times once.
+func (t *tune) mark(at *time.Time) {
+	t.mu.Lock()
+	if at.IsZero() {
+		*at = time.Now()
+	}
+	t.mu.Unlock()
 }
 
 // halt cancels the tune and lets go of its hold; its goroutine ends on its own.
@@ -245,10 +302,12 @@ func (t *tune) run() {
 	if !t.waitStream(start) {
 		return
 	}
+	t.mark(&t.tReady)
 	t.setReason(reasonFirstSegment)
 	first := true
 	for t.ctx.Err() == nil {
 		dec := t.decide()
+		t.mark(&t.tParams)
 		// Only the first output is bound to the 90 s of the start; a later one (SetOutput, a new
 		// section) waits for its units and buffers as long as the tune lasts.
 		octx := t.ctx
@@ -403,7 +462,7 @@ func liveStartCode(code string) string {
 	switch code {
 	case CodeNoPicture, CodeInvalidData:
 		return CodeNoPicture
-	case CodeRejected, CodeCapacity, startTimeout, transcodeBusy:
+	case CodeRejected, CodeCapacity, CodeNotPermitted, startTimeout, transcodeBusy:
 		return code
 	}
 	return CodeUnreachable
@@ -436,6 +495,9 @@ func (t *tune) setReason(r string) {
 func (t *tune) setLive() {
 	t.mu.Lock()
 	t.state, t.reason = stateLive, ""
+	if t.tSegment.IsZero() {
+		t.tSegment = time.Now()
+	}
 	if !t.isSettled {
 		t.isSettled = true
 		close(t.settled)

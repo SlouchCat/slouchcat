@@ -280,6 +280,11 @@
   font-weight: var(--sc-font-weight-semibold);
 }
 
+/* In line with the text of the programme row below it. */
+.phoneStatus {
+  padding-inline: var(--sc-space-3);
+}
+
 .programmeList {
   display: grid;
   max-width: var(--sc-size-content-max);

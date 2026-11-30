@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -165,15 +166,72 @@ func (s *Service) loadSource(ctx context.Context, q *liveq.Queries, id int64) (*
 	return r, nil
 }
 
+// SourcesWithoutAccess returns the sources whose access is not there (Target.AccessMissing, AK-L-329):
+// a value of theirs is the placeholder of a backup without secrets, or another key wrote it. The
+// server never connects to them, so their entries do not count for the health of a channel
+// (model.LiveHealthOf). An entry whose own value is the placeholder is found by the queries; one that
+// only another key wrote, below a source without any value of its own, is not.
+func (s *Service) SourcesWithoutAccess(ctx context.Context) ([]int64, error) {
+	rows, err := s.read.ListLiveSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live sources: %w", err)
+	}
+	headers, err := s.read.ListLiveSourceHeaderValues(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live source headers: %w", err)
+	}
+	missing := map[int64]bool{}
+	for _, h := range headers {
+		if _, err := s.open(sql.NullString{String: h.ValueEnc, Valid: true}, tableHeaders, headerColumn(h.Name), h.SourceID); err != nil {
+			missing[h.SourceID] = true
+		}
+	}
+	out := []int64{}
+	for _, r := range rows {
+		for column, v := range map[string]sql.NullString{"url_enc": r.UrlEnc, "username_enc": r.UsernameEnc,
+			"password_enc": r.PasswordEnc, "user_agent_enc": r.UserAgentEnc} {
+			if _, err := s.open(v, tableSources, column, r.ID); err != nil {
+				missing[r.ID] = true
+			}
+		}
+		if missing[r.ID] {
+			out = append(out, r.ID)
+		}
+	}
+	return out, nil
+}
+
+// NotPermitted lists the visible channels the viewers see as not_permitted, each with every source
+// it has an entry of that counts (the one rule for every count, model.LiveHealthOf).
+func (s *Service) NotPermitted(ctx context.Context) ([]liveq.ListLiveNotPermittedChannelsRow, error) {
+	none, err := s.SourcesWithoutAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
+	noAccess, err := json.Marshal(none)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.read.ListLiveNotPermittedChannels(ctx, string(noAccess))
+	if err != nil {
+		return nil, fmt.Errorf("list live channels not permitted: %w", err)
+	}
+	return rows, nil
+}
+
 // Sources lists every source with its numbers (listLiveSources, LA-02).
 func (s *Service) Sources(ctx context.Context) ([]model.LiveSource, error) {
 	rows, err := s.read.ListLiveSources(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list live sources: %w", err)
 	}
+	counts, err := s.sourceCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]model.LiveSource, 0, len(rows))
 	for _, row := range rows {
-		m, err := s.Source(ctx, row.ID)
+		m, err := s.sourceModel(ctx, row.ID, counts)
 		if err != nil {
 			return nil, err
 		}
@@ -182,8 +240,56 @@ func (s *Service) Sources(ctx context.Context) ([]model.LiveSource, error) {
 	return out, nil
 }
 
+// SetSourceHints names the hint of a source with preload on (LiveSource.Hint, stage 3): the live
+// service knows whether the source refused a further connection or cut the older one
+// (single_connection, 04 5.3). Main sets it once at start; nil names no hint.
+func (s *Service) SetSourceHints(fn func(sourceID int64) string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sourceHint = fn
+}
+
+func (s *Service) hintOf() func(int64) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sourceHint
+}
+
 // Source returns one source without secrets (getLiveSource).
 func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error) {
+	counts, err := s.sourceCounts(ctx)
+	if err != nil {
+		return model.LiveSource{}, err
+	}
+	return s.sourceModel(ctx, id, counts)
+}
+
+// sourceCounts are the numbers of every source that read all its channels, read once for a list.
+type sourceCounts struct {
+	channels     map[int64]liveq.LiveSourceChannelCountsRow
+	notPermitted map[int64]int
+}
+
+func (s *Service) sourceCounts(ctx context.Context) (sourceCounts, error) {
+	out := sourceCounts{channels: map[int64]liveq.LiveSourceChannelCountsRow{}, notPermitted: map[int64]int{}}
+	rows, err := s.read.LiveSourceChannelCounts(ctx)
+	if err != nil {
+		return out, fmt.Errorf("count live source channels: %w", err)
+	}
+	for _, c := range rows {
+		out.channels[c.SourceID] = c
+	}
+	blocked, err := s.NotPermitted(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, b := range blocked {
+		out.notPermitted[b.SourceID]++
+	}
+	return out, nil
+}
+
+func (s *Service) sourceModel(ctx context.Context, id int64, counts sourceCounts) (model.LiveSource, error) {
 	r, err := s.loadSource(ctx, s.read, id)
 	if err != nil {
 		return model.LiveSource{}, err
@@ -197,6 +303,10 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 		AccessState: r.AccessState, AccessRetryAt: msTime(r.AccessRetryAt), HostMismatch: r.HostMismatch == 1,
 		LocalTargets: targetModels(r.targets), ListenInterface: r.ListenInterface.String,
 		RefreshEveryMinutes: int(r.RefreshMinutes.Int64), GuardIncomplete: r.GuardIncomplete == 1,
+		PreloadEnabled: r.PreloadEnabled == 1,
+	}
+	if hint := s.hintOf(); hint != nil && m.PreloadEnabled {
+		m.Hint = hint(id) // single_connection, only for a source with the switch on (15 V-7)
 	}
 	if r.RefreshAtMinute.Valid {
 		at := int(r.RefreshAtMinute.Int64)
@@ -229,15 +339,9 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 		v := s.running.SourceViewers(id)
 		m.RunningViewers = &v
 	}
-	counts, err := s.read.LiveSourceChannelCounts(ctx)
-	if err != nil {
-		return model.LiveSource{}, fmt.Errorf("count live source channels: %w", err)
-	}
-	for _, c := range counts {
-		if c.SourceID == id {
-			m.Channels, m.Active, m.Missing, m.Groups = int(c.Channels), int(c.Active), int(c.Missing), int(c.GroupCount)
-		}
-	}
+	c := counts.channels[id]
+	m.Channels, m.Active, m.Missing, m.Groups = int(c.Channels), int(c.Active), int(c.Missing), int(c.GroupCount)
+	m.Offered, m.NotPermitted = int(c.Offered), counts.notPermitted[id]
 	orphans, err := s.read.ListLiveSourceOrphans(ctx, id)
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("list live source orphans: %w", err)
@@ -262,6 +366,7 @@ type sourceInput struct {
 	headers                                    []header
 	adminOrigins                               []string
 	enabled, newEnabled, takeGroups, takeNums  bool
+	preload                                    bool // stage 3: «Vorladen für Sender dieser Quelle»
 	uploadID                                   string
 	previewID                                  int64
 	exclude                                    []int
@@ -319,6 +424,7 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 		in.headers = slices.Clone(cur.headers)
 		in.adminOrigins = cur.adminOrigins()
 		in.enabled, in.newEnabled, in.takeGroups, in.takeNums = cur.Enabled == 1, cur.NewEnabled == 1, cur.TakeGroups == 1, cur.TakeNumbers == 1
+		in.preload = cur.PreloadEnabled == 1
 		if cur.url != "" {
 			in.url, _ = url.Parse(cur.url)
 		}
@@ -440,7 +546,8 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 	for _, b := range []struct {
 		v   *bool
 		dst *bool
-	}{{w.Enabled, &in.enabled}, {w.NewChannelsEnabled, &in.newEnabled}, {w.TakeGroups, &in.takeGroups}, {w.TakeNumbers, &in.takeNums}} {
+	}{{w.Enabled, &in.enabled}, {w.NewChannelsEnabled, &in.newEnabled}, {w.TakeGroups, &in.takeGroups}, {w.TakeNumbers, &in.takeNums},
+		{w.PreloadEnabled, &in.preload}} {
 		if b.v != nil {
 			*b.dst = *b.v
 		}
@@ -638,7 +745,7 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 		p := liveq.InsertLiveSourceParams{
 			Kind: in.kind, Name: in.name, Enabled: boolInt(in.enabled), NewEnabled: boolInt(in.newEnabled),
 			TakeGroups: boolInt(in.takeGroups), TakeNumbers: boolInt(in.takeNums), Now: s.nowMs(),
-			FileSha256: nullString(fileSHA),
+			FileSha256: nullString(fileSHA), PreloadEnabled: boolInt(in.preload), // off unless asked (E-28-29 (b))
 		}
 		if in.url != nil {
 			p.UrlEnc = nullString(secrets.Placeholder)
@@ -685,7 +792,7 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 	// administrator did with the sources (SM-41). The site only, never an address or a secret.
 	s.log.WarnContext(ctx, "live source created", "source_id", id, "kind", in.kind, "name", in.name, "site", siteOf(in.url),
 		"origins", len(in.adminOrigins), "headers", len(in.headers), "credentials", in.user != "" || in.pass != "",
-		"net_targets", len(in.targets), "listen_interface", in.listen)
+		"net_targets", len(in.targets), "listen_interface", in.listen, "preload", in.preload)
 	if in.kind == kindFile {
 		if err := s.adoptUpload(in.uploadID, id); err != nil {
 			return model.LiveSource{}, err
@@ -763,7 +870,8 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 	err = s.inTx(ctx, func(q *liveq.Queries) error {
 		now := s.nowMs()
 		if err := q.SetLiveSourceSettings(ctx, liveq.SetLiveSourceSettingsParams{ID: id, Name: in.name, Enabled: boolInt(in.enabled),
-			NewEnabled: boolInt(in.newEnabled), TakeGroups: boolInt(in.takeGroups), TakeNumbers: boolInt(in.takeNums), Now: now}); err != nil {
+			NewEnabled: boolInt(in.newEnabled), TakeGroups: boolInt(in.takeGroups), TakeNumbers: boolInt(in.takeNums),
+			PreloadEnabled: boolInt(in.preload), Now: now}); err != nil {
 			return fmt.Errorf("update live source: %w", err)
 		}
 		if in.takeGroups && cur.TakeGroups == 0 {
@@ -833,8 +941,12 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 		"address_changed", in.urlChanged, "credentials_changed", in.credChanged, "user_agent_changed", in.uaChanged,
 		"headers_changed", in.headersChanged, "origins_changed", in.originsChanged, "origins", len(in.adminOrigins),
 		"file_changed", in.fileChange, "net_targets", len(in.targets), "net_targets_changed", in.targetsChanged,
-		"listen_interface", in.listen, "rules_rev", rev, "refresh_minutes", in.refreshMinutes, "refresh_at_minute", in.refreshAt)
+		"listen_interface", in.listen, "rules_rev", rev, "refresh_minutes", in.refreshMinutes, "refresh_at_minute", in.refreshAt,
+		"preload", in.preload)
 	s.logTargets(ctx, id, in.adminID, events)
+	// A change of the source starts its resting period again at 30 minutes (04 5.3); a change of
+	// the switch reaches the reception of its channels.
+	s.tellReception(ReceptionChange{SourceID: id, All: in.preload != (cur.PreloadEnabled == 1)})
 	if in.refreshChanged {
 		s.pollSource(ctx, id)
 	}

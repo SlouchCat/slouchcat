@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/admin"
 	"github.com/slouchcat/slouchcat/server/internal/api"
@@ -35,7 +36,11 @@ import (
 // programme guide: the EPG sources with their import into epg.db (job types livetv.epg.poll and
 // livetv.epg.import in the pool epg), the mapping of channels to EPG channels, the guide of the
 // viewers with the programme images, and the reminders of the profiles (livetv.reminder.fire,
-// livetv.epg.reconcile) in the bell and on the channels of the account.
+// livetv.epg.reconcile) in the bell and on the channels of the account. Stage 3 (ADR 0050) adds the
+// reception: the strategies per channel and the named schedules of the catalogue, the clock of the
+// reception in the stream management (permanent, scheduled and automatic channels, deferral,
+// preloading of the neighbours, fallback sources, monitoring and checks of resting channels) and
+// its reports to the administrators over notify.
 
 var (
 	_ api.LiveService          = liveViewer{}
@@ -55,6 +60,10 @@ var (
 	_ api.LiveEPGSourceService    = (*epg.Service)(nil)
 	_ api.LiveEPGMappingService   = (*epg.Mapping)(nil)
 	_ live.AdminEPG               = (*epg.Service)(nil)
+	// Stage 3 (contract 1.50.0): the reception schedules and the switch to the next source.
+	_ api.LiveScheduleService     = (*catalog.Service)(nil)
+	_ api.LiveSourceSwitchService = (*live.Service)(nil)
+	_ live.AlertNotifier          = (*notify.Service)(nil)
 )
 
 // liveViewer is api.LiveService: the channels and favourites of the Viewer and the sessions.
@@ -77,6 +86,10 @@ type liveTV struct {
 	reminders  *reminder.Service
 	epgSources *epg.Service
 	mappings   *epg.Mapping
+	// Stage 3: the reception schedules of the catalogue (LA-09) and the switch of a receiver to its
+	// next source in the stream management (LA-12).
+	schedules    *catalog.Service
+	sourceSwitch *live.Service
 	// run does the background work until ctx ends and returns when the streams and sessions are
 	// down; serve closes the transcode manager and the database only afterwards.
 	run func(ctx context.Context)
@@ -97,7 +110,8 @@ type liveDeps struct {
 	caps     transcode.Capabilities
 	auth     *auth.Service
 	admin    *admin.Service
-	// notify writes the reminders and tells the administrators of a failed EPG run (stage 2).
+	// notify writes the reminders and tells the administrators of a failed EPG run (stage 2), of an
+	// outage of a permanent or scheduled channel and of a deferred permanent channel (stage 3).
 	notify *notify.Service
 	// language is the language of the server, the preferred language of the titles of an EPG
 	// source without one.
@@ -150,9 +164,35 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	viewer := live.NewViewer(d.db, rights, cat, d.log)
 	sess := live.NewSessions(live.SessionOptions{DB: d.db, Key: d.keyring.Derive(live.TokenKeyLabel), Rights: rights,
 		Channels: viewer, Playback: d.playback, Budget: budget, Transcoder: tc, Host: d.caps, Logger: d.log})
-	streams := live.New(live.Options{Resolver: live.NewCatalogResolver(cat, d.db), DB: d.db, Owners: sess, Logger: d.log})
+	// Stage 3: with DB the reception runs on its clock inside Run; its reports reach the
+	// administrators over notify (debounced there per source, channel and hour).
+	alerts := live.NewNotifyAlerts(d.db, d.notify, d.log)
+	// The night window of the checks and the fallback zone of a schedule follow the job windows.
+	jobZone := func() *time.Location {
+		if d.queue == nil {
+			return nil
+		}
+		return d.queue.Location()
+	}
+	streams := live.New(live.Options{Resolver: live.NewCatalogResolver(cat, d.db), DB: d.db, Owners: sess, Alerts: alerts,
+		Location: jobZone, Logger: d.log})
 	running.s = streams
 	streams.Watch(cat)
+	// A change of a strategy, a schedule, the default, the switch of a source or the settings of
+	// preloading and monitoring takes effect within 5 s; a changed or tested source forgets what
+	// patterns A and B taught (04 5.3). The hint single_connection of a source comes from the
+	// stream management.
+	cat.OnReceptionChange(func(c catalog.ReceptionChange) {
+		if c.SourceID != 0 {
+			streams.SourceTouched(c.SourceID)
+		}
+		if c.All {
+			streams.Reconcile(nil)
+		} else if len(c.Channels) > 0 {
+			streams.Reconcile(c.Channels)
+		}
+	})
+	cat.SetSourceHints(streams.SourceHint)
 	sess.Bind(streams)
 	// One limit system with file playback (T-26) and the watch time in the statistics.
 	d.playback.SetLiveTV(sess)
@@ -205,7 +245,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 		d.log.Warn("live transcode share not applied", "err", err)
 	}
 	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, netTargets: cat, manage: cat, programmes: guide, reminders: rem,
-		epgSources: epgSvc, mappings: mapping, run: func(ctx context.Context) {
+		epgSources: epgSvc, mappings: mapping, schedules: cat, sourceSwitch: streams, run: func(ctx context.Context) {
 			defer removeTargets()
 			done := make(chan struct{})
 			go func() {
@@ -218,6 +258,9 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 				d.log.Warn("live sessions stopped", "err", err)
 			}
 			<-done
+			// The reception clock stopped with streams.Run; the reports under way reach notify
+			// before the database closes.
+			alerts.Wait()
 			liveTC.Close()
 		}, close: func() error {
 			guide.Close() // the image fetches write into epg.db (C9 of the review of stage 2)

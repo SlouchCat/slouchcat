@@ -75,5 +75,15 @@
   "live_reminder_earlier": "根据之前的节目单：当前节目单中已无法明确找到该节目。",
   "live_epg_failed_subject": "节目单数据未加载：{{source}}",
   "live_epg_failed_body": "无法加载来源 {{source}} 的节目单数据（原因：{{code}}）。之前的节目单数据保持不变。",
-  "live_epg_held_body": "来源 {{source}} 的新文件已被暂缓（原因：{{code}}）：其中没有节目，或节目比之前少得多。之前的节目单数据保持不变。仍可在“管理 › 电视直播”中应用。"
+  "live_epg_held_body": "来源 {{source}} 的新文件已被暂缓（原因：{{code}}）：其中没有节目，或节目比之前少得多。之前的节目单数据保持不变。仍可在“管理 › 电视直播”中应用。",
+  "live_outage_subject": "频道中断：{{channel}}",
+  "live_outage_body": "频道 {{channel}} 自 {{time}} 起无法接收（源：{{source}}）。Slouchcat 会继续自动重试。",
+  "live_outage_body_channel": "频道 {{channel}} 自 {{time}} 起无法接收。Slouchcat 会继续自动重试。",
+  "live_deferred_subject": "常驻频道已推迟：{{channel}}",
+  "live_deferred_capacity": "频道 {{channel}} 自 {{time}} 起已推迟：已达到接收数上限或缓冲区内存上限，因此无法启动。一有空位，Slouchcat 会自动启动它。",
+  "live_deferred_source_rejected": "频道 {{channel}} 自 {{time}} 起已推迟：源拒绝了额外的连接，因此无法启动。只要 60 秒内没有其他连接到该源，Slouchcat 就会自动启动它。",
+  "live_deferred_memory": "频道 {{channel}} 自 {{time}} 起已推迟：操作系统内存不足，因此无法启动。一有空位，Slouchcat 会自动启动它。",
+  "live_deferred_yielded": "频道 {{channel}} 自 {{time}} 起已推迟：它在无人观看时运行，已为新的观众让出位置。一有空位，Slouchcat 会自动启动它。",
+  "live_deferred_start_subject": "启动后常驻频道已推迟",
+  "live_deferred_start_body": "服务器启动后，有常驻频道已推迟（数量：{{count}}）。它们暂时无法启动；一有空位或其源允许连接，Slouchcat 会自动启动它们。"
 }

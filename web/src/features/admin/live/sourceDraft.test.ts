@@ -111,6 +111,29 @@ describe('writeOf (LA-03, secrets only writable)', () => {
   });
 });
 
+describe('the preload switch (stage 3, E-28-02 (b), E-28-29 (b))', () => {
+  it('starts off for a new source and is sent only when switched on', () => {
+    expect(emptyDraft().preloadEnabled).toBe(false);
+    const base = { ...emptyDraft(), name: 'Liste', url: 'https://iptv.example.invalid/a.m3u' };
+    expect(writeOf(base)).not.toHaveProperty('preloadEnabled');
+    expect(writeOf({ ...base, preloadEnabled: true }).preloadEnabled).toBe(true);
+  });
+
+  it('sends a change of a stored source and asks no confirmation for it', () => {
+    const draft = draftOfSource(stored);
+    expect(draft.preloadEnabled).toBe(false);
+    const body = writeOf({ ...draft, preloadEnabled: true }, stored);
+    expect(body).toEqual({ preloadEnabled: true });
+    expect(touchesAccess(body)).toBe(false);
+    expect(
+      writeOf(draftOfSource({ ...stored, preloadEnabled: true }), {
+        ...stored,
+        preloadEnabled: true,
+      }),
+    ).toEqual({});
+  });
+});
+
 describe('originOf', () => {
   it('takes scheme, host and port only', () => {
     expect(originOf('https://cdn.example.invalid:443')).toBe('https://cdn.example.invalid');

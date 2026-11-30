@@ -60,6 +60,12 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 	if ended, by := ss.endState(); ended {
 		return model.LiveHeartbeat{}, goneErr(by)
 	}
+	if hb.ZapUIOpen {
+		// The channel list or the zap overlay is open: the preloading starts again (05 6).
+		if zp, ok := s.streams.(zapper); ok {
+			zp.zapUIOpen(ss.id)
+		}
+	}
 	out := model.LiveHeartbeat{State: stateStarting, ExpiresInSeconds: int(HeartbeatTimeout / time.Second)}
 	if t != nil {
 		st := t.status()
@@ -84,6 +90,11 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 		}
 		renew := now.Sub(t.issued) >= s.tm.renewAfter
 		t.mu.Unlock()
+		// The stream of the tune runs on a fallback source (LS-07 «Ersatzquelle»); the client
+		// shows its toast once per session and the sign in the info while the notice lasts.
+		if t.hold.OnFallback() {
+			out.Notices = append(out.Notices, NoticeSourceSwitched)
+		}
 		if st.state == stateReconnecting {
 			// «Nächster Versuch in 20 s» (08 3.4): the wait of the stream's ladder.
 			if hs := t.hold.Status(); hs.RetryIn > 0 {

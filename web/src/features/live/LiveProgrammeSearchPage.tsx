@@ -23,7 +23,7 @@ import {
   SpatialPage,
 } from '@/ui';
 import { groupParams, groupValue, withGroup, type LiveProgrammeSearch } from './guideSearch';
-import { channelLogo, channelProgress } from './labels';
+import { channelLogo, channelProgress, isBlocked, programmeStatus } from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import {
@@ -138,6 +138,7 @@ export function LiveProgrammeSearchPage() {
     const running = isRunning(item.start, item.stop, now);
     const set = reminders.get(item.ref);
     const future = item.start > now;
+    const playing = running && !isBlocked(item.channel);
     return (
       <li key={item.ref}>
         <ProgrammeRow
@@ -150,9 +151,10 @@ export function LiveProgrammeSearchPage() {
             logoUrl: channelLogo(item.channel),
           }}
           meta={metaOf(t, item)}
-          state={running ? 'live' : future ? 'upcoming' : 'past'}
-          stateText={running ? t('live.epg.running') : undefined}
-          progress={running ? channelProgress(t, item, now) : undefined}
+          state={playing ? 'live' : running || future ? 'upcoming' : 'past'}
+          stateText={playing ? t('live.epg.running') : undefined}
+          progress={playing ? channelProgress(t, item, now) : undefined}
+          status={running || future ? programmeStatus(t, item.channel, running) : undefined}
           reminder={
             set ? t('live.reminders.reminds', { lead: leadLabel(t, set.leadMinutes) }) : undefined
           }

@@ -2350,7 +2350,9 @@
         "v1": "你需要确保自己有权使用所添加的源，并在家庭内共享。Slouchcat 不检查使用权。",
         "v2": "Slouchcat 不统计每个提供商的连接数，也不了解你的订阅。提供商允许同时使用多少个连接，需要你自己留意。每个正在观看的频道占用一个连接；多位观众观看同一频道时共用这个连接。",
         "v5": "Slouchcat 不播放受复制保护的串流，也不绕过任何保护措施。",
-        "v6": "对于 Xtream 访问，Slouchcat 只接收电视直播。提供商的电影和剧集不会被导入。"
+        "v6": "对于 Xtream 访问，Slouchcat 只接收电视直播。提供商的电影和剧集不会被导入。",
+        "v4": "常驻接收、预加载或按计划接收的每个频道都会占用一个与源的连接，即使没有观众也是如此。",
+        "v7": "访问只允许一个连接？那就让“预加载此源的频道”保持关闭；这是出厂设置。这样 Slouchcat 就不会为此源的频道预先加载任何内容。Slouchcat 不统计连接数，也不了解提供商的限制。"
       },
       "errors": {
         "importRunning": "此源正在导入。导入完成后请重试。",
@@ -2358,7 +2360,9 @@
         "changed": "此源或频道上的情况已发生变化。请检查数量后再次确认。",
         "hasSource": "该频道仍有源。只能删除没有源的频道或已消失的频道。",
         "active": "该频道已启用。请先将其关闭。",
-        "conflict": "当前状态下无法执行此操作。"
+        "conflict": "当前状态下无法执行此操作。",
+        "noOtherSource": "此频道目前没有可供 Slouchcat 切换的其他源。",
+        "defaultSchedule": "默认设置所用的计划无法删除。请先选择其他默认设置。"
       },
       "code": {
         "unknown": "错误（{{code}}）",
@@ -2392,7 +2396,11 @@
         "charset_unknown": "未知的字符集。",
         "not_xmltv": "该文件不是 XMLTV 文件。",
         "epgTooLarge": "节目数据文件过大。",
-        "disk_reserve": "存储空间不足，无法存放此文件。"
+        "disk_reserve": "存储空间不足，无法存放此文件。",
+        "capacity": "已达到上限。",
+        "source_rejected": "源拒绝新的连接。",
+        "memory": "内存不足。",
+        "yielded": "已为一位观众让出位置。"
       },
       "duration": {
         "days": "{{days}} 天 {{hours}} 小时",
@@ -2469,7 +2477,9 @@
           "epg_import_failed": "无法加载节目数据“{{source}}”：{{reason}}之前的节目数据仍然保留。",
           "epg_held": "“{{source}}”的新文件已暂缓：其中的节目比之前少很多。之前的节目数据仍然保留。",
           "channels_without_epg_other": "{{count}} 个已启用的频道没有节目数据。",
-          "reminders_paused": "提醒正在等待：任务类型“发送提醒”已暂停。"
+          "reminders_paused": "提醒正在等待：任务类型“发送提醒”已暂停。",
+          "channel_deferred": "{{channel}} 自 {{time}} 起已推迟：{{reason}}一有空位，Slouchcat 就会自动启动它。",
+          "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许。只有在你允许访问家庭网络中的目标后才能观看。"
         },
         "link": {
           "diagnostics": "打开诊断",
@@ -2477,7 +2487,9 @@
           "edit": "编辑源",
           "epgSource": "打开节目数据",
           "mapping": "打开对应关系",
-          "jobs": "打开后台任务"
+          "jobs": "打开后台任务",
+          "streams": "打开串流",
+          "reception": "打开接收"
         },
         "all": "电视直播中的全部"
       },
@@ -2497,12 +2509,14 @@
           "viewers": "观众",
           "transcodes_other": "{{number}} 个转换",
           "targets": "家庭网络中的固定目标",
-          "targetsNote_other": "涉及 {{number}} 个源"
+          "targetsNote_other": "涉及 {{number}} 个源",
+          "ingestsDeferred_other": "其中 {{number}} 个已推迟"
         },
         "state": {
           "ready": "就绪",
           "limited": "受限",
           "limitedNote_other": "{{number}} 个频道信号不稳",
+          "notPermittedNote": "有频道未获允许",
           "noSource": "没有源"
         },
         "ingests": {
@@ -2517,7 +2531,9 @@
           "ram": "Slouchcat 的内存",
           "ring": "内存中的启动缓冲",
           "ringOf": "{{used}} / {{budget}}",
-          "missing": "–（此系统上不可用）"
+          "missing": "–（此系统上不可用）",
+          "precaution": "预防性接收",
+          "precautionValue_other": "{{number}} 个无观众的接收端"
         },
         "epg": {
           "title": "节目数据",
@@ -2542,7 +2558,8 @@
           "channels": "频道",
           "import": "上次更新",
           "next": "下次",
-          "actions": "操作"
+          "actions": "操作",
+          "preload": "预加载"
         },
         "kind": {
           "m3u_url": "M3U URL",
@@ -2598,7 +2615,8 @@
           "noRuns": "还没有导入。",
           "targets": "家庭网络中的固定目标",
           "interface": "网络接口",
-          "refresh": "更新"
+          "refresh": "更新",
+          "preload": "预加载此源的频道"
         },
         "targets_other": "家庭网络中的 {{number}} 个固定目标",
         "nextUnknown": "正在计算",
@@ -2756,7 +2774,8 @@
           "headers": "请求头和 User-Agent",
           "origins": "来源地址",
           "takeover": "采用",
-          "refresh": "更新"
+          "refresh": "更新",
+          "preload": "预加载"
         },
         "summary": {
           "access": "已设置用户名和密码",
@@ -2843,15 +2862,13 @@
         "deleteTitle": "要删除频道“{{name}}”吗？",
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
         "deleted": "已删除“{{name}}”。",
-        "blockedLocal_other": "{{number}} 个条目指向家庭网络中未获允许的目标。",
-        "blockedLocalBody": "Slouchcat 未访问这些条目；在你为此源允许其目标之前，也绝不会连接它们。",
         "held": {
+          "missing": "新列表的频道比之前少 {{share}}%。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
           "renamed_other": "新列表中 {{before}} 个频道里有 {{after}} 个同时改了名称。Slouchcat 已暂缓该列表，没有做任何更改。",
           "keep": "保持不变",
           "applying": "正在采用“{{name}}”的列表。",
           "applied": "正在采用列表。可在源中查看进度。",
           "toSource": "前往源",
-          "missing": "新列表的频道比之前少 {{share}}%。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
           "applyMissing_other": "仍然采用并隐藏 {{number}} 个频道…",
           "applyRenamed_other": "仍然采用并更改 {{number}} 个名称…",
           "bodyMissing": "如果仍然采用，这些频道将对观众消失；其信息仍会保存。如果保持不变，在下次更新之前一切照旧。",
@@ -2862,7 +2879,11 @@
           "confirmAction": "采用"
         },
         "wouldMissNote": "这些频道不在新列表中。只要列表处于暂缓状态，观众仍能看到它们。",
-        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。"
+        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。",
+        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。",
+        "blockedLocal_other": "{{number}} 个频道指向家庭网络中未获允许的目标。",
+        "blockedLocalBody_other": "目标获得允许后，才能观看相关频道。",
+        "blockedLocalPast_other": "这次导入中，有 {{number}} 个频道指向家庭网络中未获允许的目标。"
       },
       "channels": {
         "title": "频道",
@@ -2884,7 +2905,11 @@
           "allSources": "所有源",
           "allCategories": "所有分类",
           "group": "分组",
-          "allGroups": "所有分组"
+          "allGroups": "所有分组",
+          "strategy": "接收",
+          "allStrategies": "全部",
+          "default": "默认",
+          "custom": "自定义策略"
         },
         "sort": {
           "number": "编号",
@@ -2906,17 +2931,20 @@
           "sources": "源",
           "status": "状态",
           "enabled": "已启用",
-          "choose": "选择"
+          "choose": "选择",
+          "strategy": "接收"
         },
         "inSource": "源：{{name}}",
         "sourcesValue_other": "{{number}}（当前：{{name}}）",
+        "notPermittedStreams_other": "{{number}} 个串流未获允许",
         "status": {
           "available": "可用",
           "disturbed": "信号不稳",
           "missing": "已消失",
           "no_source": "没有源",
           "inactive": "已停用",
-          "new": "新"
+          "new": "新",
+          "not_permitted": "家庭网络中的目标未获允许"
         },
         "statusSince": {
           "disturbed": "自 {{time}} 起信号不稳",
@@ -2952,7 +2980,8 @@
           "technical": "技术信息",
           "availability": "可用性",
           "usage": "使用情况",
-          "epg": "节目数据"
+          "epg": "节目数据",
+          "reception": "接收"
         },
         "name": "名称",
         "resetName": "恢复为源中的名称",
@@ -2973,7 +3002,8 @@
         "noGroups": "没有分组",
         "groupsHelp": "自定义分组和来自源的分组。在这里选择的分组，频道在更新后也会保留。",
         "streamsSummary_other": "{{number}} 个源，当前：{{name}}",
-        "streamsHelp": "如果第一个源出现故障，Slouchcat 会在下次打开频道时使用下一个源。",
+        "streamsSummaryBlocked_other": "{{number}} 个源，未获允许",
+        "streamsHelp": "如果第一个源出现故障，Slouchcat 会切换到下一个源。",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "尚未检查",
@@ -2981,7 +3011,7 @@
           "failing": "故障",
           "drm": "受复制保护",
           "encrypted": "已加密",
-          "local_not_allowed": "不允许访问家庭网络中的目标",
+          "local_not_allowed": "家庭网络中的目标未获允许",
           "unsupported": "不支持"
         },
         "testLabel": "测试 {{name}}",
@@ -3024,7 +3054,12 @@
         "splitBody": "该源会成为一个新频道，使用列表中的名称。收藏保留在“{{name}}”。",
         "splitViewers_other": "如果频道当前通过此源播放，{{count}} 个播放会在 5 秒内结束。",
         "splitAction": "拆分",
-        "splitDone": "“{{name}}”现在是独立频道。"
+        "splitDone": "“{{name}}”现在是独立频道。",
+        "reception": "策略",
+        "receptionHelp": "预加载由“接收”下的设置和“预加载此源的频道”开关决定；它适用于“自动”，不适用于“常驻”和“按计划”。",
+        "receptionYield": "正在运行但没有观众的常驻频道会为新观众让出位置，此时显示为“已推迟”；有观众时绝不会让出。",
+        "schedule": "计划",
+        "toReception": "“接收”下的计划"
       },
       "streams": {
         "title": "活动串流",
@@ -3055,11 +3090,19 @@
           "running": "运行中",
           "reconnecting": "等待中",
           "disturbed": "信号不稳",
-          "grace": "宽限期"
+          "grace": "宽限期",
+          "deferred": "已推迟",
+          "not_permitted": "家庭网络中的目标未获允许"
         },
         "attempt": "第 {{n}} 次尝试，共 {{of}} 次",
         "reason": {
-          "viewer": "观众"
+          "viewer": "观众",
+          "permanent": "常驻",
+          "scheduled": "计划",
+          "scheduledNamed": "计划“{{name}}”",
+          "automatic": "自动",
+          "preload": "已预加载",
+          "check": "检查"
         },
         "viewers_other": "{{count}} 位观众",
         "reconnect": "重新连接",
@@ -3097,7 +3140,10 @@
           "buffer": "已获得的接收缓冲区",
           "bufferValue": "{{granted}} / {{asked}}",
           "bufferLimited": "受主机的 net.core.rmem_max 限制；流量高峰时会丢包"
-        }
+        },
+        "nextSource": "切换源",
+        "nextSourceLabel": "{{name}}：切换到下一个源",
+        "switching": "{{name}} 正在切换到下一个源。"
       },
       "diagnostics": {
         "title": "监控和诊断",
@@ -3121,7 +3167,9 @@
         "kind": {
           "unreachable": "无法连接",
           "no_audio": "没有声音",
-          "reconnecting": "重新连接"
+          "reconnecting": "重新连接",
+          "frozen": "停滞",
+          "not_permitted": "家庭网络中的目标未获允许"
         },
         "since": "自 {{time}} 起",
         "next": "下次尝试 {{time}}",
@@ -3168,7 +3216,7 @@
           },
           "checks": {
             "label": "检查空闲频道",
-            "value": "仅限任一个人资料收藏的频道；每次只检查一个，绝不检查正在接收的源"
+            "value": "收藏的频道，以及处于时间窗口之前的按计划频道；其余频道仅在“接收”中开启时检查；每次只检查一个，间隔 5 秒，绝不检查正在接收或预防性接收已暂停的源"
           },
           "noRoundRobin": "包含 10,000 个频道的列表不会被逐一轮流检查。"
         },
@@ -3177,7 +3225,10 @@
         "checkHelp": "依次连接每个源一次，并读取数据直到串流开始运行，最长不超过启动时限。",
         "copy": "复制技术信息",
         "copied": "已复制技术信息。",
-        "copyFailed": "复制失败。"
+        "copyFailed": "复制失败。",
+        "deferred": "已推迟",
+        "switchesValue_other": "{{number}} 次源切换",
+        "switches": "源切换"
       },
       "events": {
         "kind": {
@@ -3192,7 +3243,21 @@
           "import_done": "导入完成",
           "import_failed": "导入失败",
           "net_target_confirmed": "已确认固定目标",
-          "net_target_revoked": "已撤销固定目标"
+          "net_target_revoked": "已撤销固定目标",
+          "deferred": "已推迟",
+          "resumed": "已恢复运行",
+          "resume_failed": "重启失败",
+          "source_switched": "已切换源",
+          "quarantine": "源暂时被屏蔽",
+          "frozen": "停滞",
+          "no_audio": "没有声音",
+          "no_video": "没有画面",
+          "low_bitrate": "码率骤降",
+          "cc_errors": "串流中出现连续性错误",
+          "params_changed": "新的串流参数",
+          "still_picture": "疑似静止画面",
+          "check_ok": "检查成功",
+          "check_failed": "检查失败"
         },
         "target": "{{host}} · 端口 {{port}}",
         "by": "操作者：{{account}}",
@@ -3203,8 +3268,7 @@
       "netTargets": {
         "step": "2a · 家庭网络中的固定目标",
         "panel": "家庭网络中的目标",
-        "intro": "请逐个允许此源可以访问的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000。对于主机名，Slouchcat 会在检查时解析，并保存找到的地址。",
-        "none": "家庭网络中没有目标。",
+        "none": "尚未允许任何目标。",
         "label": "家庭网络中的固定目标",
         "fromHostname": "来自 {{hostname}}",
         "wide": "网段或范围",
@@ -3299,7 +3363,8 @@
           "interface": "此网络接口不存在（或已不存在）。请从列表中选择一个。",
           "badUrl": "地址无效。UDP 和 RTP 只在 1024 及以上的端口上监听。",
           "protocol": "请选择 Slouchcat 访问目标的方式：通过 HTTP 获取，或通过 UDP 或 RTP 接收。",
-          "privilegedPort": "UDP 和 RTP 只在 1024 及以上的端口上监听。"
+          "privilegedPort": "UDP 和 RTP 只在 1024 及以上的端口上监听。",
+          "tooFast_other": "“{{check}}”每分钟最多可用 {{max}} 次。请再等待 {{count}} 秒，然后再次选择“{{check}}”。已添加的目标会保留在列表中。"
         },
         "toStep": "返回第 2 步：确认目标",
         "open": "打开家庭网络中的目标",
@@ -3313,9 +3378,10 @@
         "revokeIdle": "目前没有内容通过此源播放。",
         "revokeAction": "撤销",
         "outsideTitle": "家庭网络中未获允许的目标",
-        "outside_other": "{{number}} 个频道指向家庭网络中未获允许的目标。Slouchcat 绝不会连接它们。",
+        "outside_other": "{{number}} 个频道指向家庭网络中未获允许的目标。未经允许，Slouchcat 不会连接。",
         "outsideLabel": "未获允许的网段和端口",
         "outsideEntries_other": "{{number}} 个频道",
+        "noNetwork": "Slouchcat 不知道这些频道所在的网络。地址和端口在频道列表中。",
         "udpTitle": "家庭网络中的设备可以伪造此频道",
         "multicastMissingBody": "要使用组播，容器需要使用主机的网络（附加文件 compose.live-hostnet.yaml）或独立的网络。安装指南介绍了这两种方式。",
         "guide": "安装指南：来自家庭网络的电视直播",
@@ -3330,7 +3396,57 @@
           },
           "epgOnly": "仅通过 HTTP 或 HTTPS 获取：EPG 源以这种方式获取文件。"
         },
-        "epgIntro": "请逐个允许此 EPG 源从中获取文件的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 8080。对于主机名，Slouchcat 会在检查时解析。Loopback 和服务器本身始终不允许。"
+        "epgIntro": "请逐个允许此 EPG 源从中获取文件的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 8080。对于主机名，Slouchcat 会在检查时解析。Loopback 和服务器本身始终不允许。",
+        "steps": {
+          "device": "输入此网络中的设备和此端口；如有多行，请逐一输入各个设备。",
+          "check": "选择“{{check}}”，然后选择“{{take}}”。",
+          "save": "确认许可，然后选择“{{save}}”。",
+          "interface": "在下方的“{{field}}”中，选择串流到达的网络接口。",
+          "group": "输入这些网段之一中的组播组。通过“{{wide}}”，一个目标可涵盖多个连续的组播组，最多 {{prefix}}，必要时还可涵盖最多 {{ports}} 个相邻端口的范围。",
+          "sender": "输入串流来源的发送方地址，该地址须位于这些网段之一。",
+          "port": "使用同一行中的端口，并通过 UDP 或 RTP 接收。",
+          "checkWide": "选择“{{check}}”。如果是网段，接着进行二次确认。然后选择“{{take}}”。",
+          "revokeFirst": "请先在下方撤销一个不需要的目标。之后“{{add}}”会再次出现。",
+          "several": "其余每个目标都按同样方式输入。",
+          "together": "多个目标可以一起保存，但最迟须在第一次“{{check}}”后 {{minutes}} 分钟内保存。",
+          "saveWizard": "确认许可，然后选择“{{next}}”。目标要到选择“{{apply}}”时才会保存，最迟须在第一次“{{check}}”后 {{minutes}} 分钟内完成。",
+          "afterRevoke": "撤销后，“{{add}}”会再次出现，并附有输入目标的步骤。",
+          "widenGroup_other": "你有 {{count}} 个使用{{ports}} 的目标：凡网段内有端口 {{port}} 上频道的目标，请撤销并使用范围 {{from}}–{{to}} 重新输入。",
+          "widenFar_other": "你的 {{count}} 个使用{{ports}} 的目标无法容纳端口 {{port}}：同时包含两者的范围将超过 {{span}} 个端口。",
+          "whichUnknown_other": "你的目标涵盖整个 {{network}}。Slouchcat 不显示其中哪些包含端口 {{port}} 上的频道：如有疑问，就处理所有 {{count}} 个没有此端口的目标。",
+          "outside": "你的目标没有涵盖整个 {{network}}：端口 {{port}} 上的频道也可能位于其外，此时需要再添加一个目标。",
+          "roomAtLimit": "只有撤销一个不需要的目标，或用一个 {{prefix}} 网段取代单个地址后，才有空位添加它。",
+          "rangeNote": "范围也会允许其间的所有端口。撤销目标后，经由它进行的接收将在保存后 5 秒内结束。",
+          "portRange": "使用字段中已填入的范围 {{from}}–{{to}}，并通过 UDP 或 RTP 接收。该范围涵盖端口 {{port}} 以及你在此网段中其他目标的端口。"
+        },
+        "progress": "已确认的目标：{{confirmed}} 个，最多 {{max}} 个",
+        "unsavedCount": "尚未保存：{{number}}",
+        "kinds": {
+          "http": "通过 HTTP 或 HTTPS 获取",
+          "multicast": "通过 UDP 或 RTP 接收的组播组",
+          "udp": "直接来自发送方地址的 UDP 或 RTP"
+        },
+        "many": {
+          "title": "组播组较多时",
+          "size": "一个 /24 网段由 16 个 /28 网段组成。它们的最后一个数字依次从 0、16、32 开始，直到 240。",
+          "each": "每个 /28 网段都是一个独立的目标，各自需要二次确认。只使用真正需要的网段。",
+          "limit": "每个源最多只能有 {{max}} 个目标。若只用一个端口，它们正好涵盖一个 /24 网段。",
+          "ports": "一个目标也可以涵盖最多 {{ports}} 个相邻端口的范围。这样，{{max}} 个目标就以该范围内的所有端口涵盖同一个 /24 网段。第二个 /24 网段或相距更远的端口就没有可用的目标了。",
+          "rate": "“{{check}}”每分钟最多可用 {{max}} 次。网段更多时，每检查 {{max}} 次后请等待一分钟，再检查后面的网段。",
+          "v6": "对于 IPv6，Slouchcat 显示 /64 网段。一个目标最多涵盖一个 /124 网段，即 16 个地址。因此，即使 {{max}} 个目标也无法涵盖整个 /64 网段。只使用真正需要的组播组或小网段。"
+        },
+        "limitTitle": "此源的 {{max}} 个目标已全部占用",
+        "maxNext": "要添加新目标，请先撤销或移除一个目标。",
+        "interfaceMissing": "未选择网络接口",
+        "interfaceMissingBody": "没有网络接口时，Slouchcat 不会为此源通过 UDP、RTP 或组播接收任何内容，即使来自已确认的目标也是如此。",
+        "summaryNoInterface": "缺少网络接口",
+        "intro": "请逐一允许此源可以访问的家庭网络目标。一个目标是一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000；通过“{{wide}}”，也可以是一个小网段或一个端口范围。Slouchcat 会在检查时解析主机名，并保存找到的地址。",
+        "own": "你在 {{network}} 中的目标：{{groups}}。",
+        "ownGroup_other": "{{count}} 个使用{{ports}}",
+        "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
+        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
+        "takeSingle": "设为目标",
+        "takeNewSingle": "采用新地址"
       },
       "refresh": {
         "byHand": "仅手动",
@@ -3354,7 +3470,8 @@
           "language": "语言…",
           "category": "分类…",
           "numbers": "分配编号…",
-          "merge": "合并…"
+          "merge": "合并…",
+          "strategy": "接收…"
         },
         "title": {
           "enable": "启用频道",
@@ -3364,7 +3481,8 @@
           "country": "设置国家/地区",
           "language": "设置语言",
           "category": "分类",
-          "numbers": "分配编号"
+          "numbers": "分配编号",
+          "strategy": "接收"
         },
         "appliesTo_other": "适用于 {{number}} 个频道。",
         "appliesToMatches_other": "适用于 {{number}} 个频道（筛选条件的全部结果）。",
@@ -3387,21 +3505,25 @@
         "order": "按当前排序（{{sort}}）。编号决定顺序；没有编号的频道按字母顺序排在后面。",
         "changed_other": "已更改 {{number}} 个频道。",
         "numbered_other": "已分配 {{number}} 个编号。",
-        "more": "… 以及另外 {{number}} 个。",
         "numberTaken": "{{name}}：编号已分配给 {{other}}。",
+        "more": "… 以及另外 {{number}} 个。",
         "menu": "操作…",
         "numbersAll": "分配所有编号…",
         "refused_other": "未分配任何编号：{{number}} 个频道的编号不合适。",
         "outOfRange": "{{name}}：编号超出范围（最多 {{max}}）。",
         "rowError": "{{name}}：无法使用此编号。",
         "numberMin": "至少为 1。",
-        "tooMany": "筛选条件匹配的频道超过 {{max}} 个。请缩小范围后重试。"
+        "tooMany": "筛选条件匹配的频道超过 {{max}} 个。请缩小范围后重试。",
+        "strategy": "策略",
+        "schedule": "计划",
+        "noSchedules": "还没有计划。请在“接收”›“计划”中添加。"
       },
       "groups": {
         "intro": "分组用于为观众整理频道。分组不是权限：凡是可以观看电视直播的人，都能看到所有已启用的频道。",
         "add": "添加分组",
         "addTitle": "添加分组",
         "editTitle": "编辑分组“{{name}}”",
+        "close": "关闭分组编辑",
         "caption": "频道分组",
         "empty": "没有分组。",
         "columns": {
@@ -3439,7 +3561,6 @@
         "sourceChannels": "此分组的频道由源“{{name}}”提供。你可以重命名和隐藏该分组。",
         "save": "保存",
         "saved": "已保存分组“{{name}}”。",
-        "close": "关闭分组编辑",
         "strip": "分组数据",
         "countAll": "分组",
         "countVisible": "对观众可见",
@@ -3819,6 +3940,199 @@
           "save": "保存设置",
           "saved": "已保存设置。"
         }
+      },
+      "reception": {
+        "title": "接收",
+        "intro": "Slouchcat 如何接收频道：常驻、自动、按需或按计划，另外还有预加载、计划和各频道的例外。常驻接收不等于录制。",
+        "tabs": {
+          "label": "接收",
+          "strategy": "策略",
+          "schedules": "计划",
+          "exceptions": "例外"
+        },
+        "strategy": {
+          "on_demand": "按需",
+          "permanent": "常驻",
+          "automatic": "自动",
+          "scheduled": "按计划",
+          "default": "服务器默认"
+        },
+        "lower": {
+          "on_demand": "按需",
+          "permanent": "常驻",
+          "automatic": "自动",
+          "scheduled": "按计划"
+        },
+        "defaultOf": "默认（{{strategy}}）",
+        "scheduledWith": "按计划“{{name}}”",
+        "explain": {
+          "permanent": "即使没有观众，Slouchcat 也会全天候接收该频道。",
+          "automatic": "只要家庭中有人在看电视直播，服务器就会让过去 14 天最常观看的频道保持就绪，并在之后继续保留 10 分钟。",
+          "on_demand": "有人观看时才接收。",
+          "scheduled": "在计划的时间窗口内接收（“计划”选项卡），即使没有观众；窗口之外与“按需”相同。",
+          "permanentDefault": "每个没有自定义策略的已启用频道都会全天候接收，即使没有观众；每个频道占用一个接收端和一个到其源的连接。"
+        },
+        "settings": {
+          "cardDefault": "接收策略",
+          "default": "所有频道的默认设置",
+          "defaultHelp": "适用于没有自定义策略的所有频道（“例外”选项卡）。",
+          "defaultSchedule": "默认设置的计划",
+          "noSchedule": "还没有计划。请先添加一个。",
+          "toSchedules": "前往计划",
+          "scheduleRequired": "请选择一个计划。",
+          "cardPreload": "预加载",
+          "preload": "预加载（全局）",
+          "preloadHelp": "关：所有源都不预加载，也不使用“自动”。开：仅限开启了“预加载此源的频道”的源（见下方）。",
+          "perDirection": "预加载相邻频道",
+          "perDirectionHelp": "按切换频道列表的每个方向分别计算。",
+          "perDirectionNone": "无",
+          "perDirectionValue": "前 {{count}} 个，后 {{count}} 个",
+          "preloadMax": "预加载频道总数",
+          "preloadMaxHelp": "0 到 16，所有观众合计。",
+          "noTranscode": "预加载只会打开接收。为设备进行的转换要等有人观看时才开始。",
+          "switchOnly": "预加载和“自动”只对“预加载此源的频道：开”的源生效（见下方）。",
+          "resting": "如果某个源拒绝新的连接，该源的预防性接收会自动暂停（30 分钟，重复发生时更久）；诊断中会显示。",
+          "cardAutomatic": "自动",
+          "automaticKeep": "“自动”保持就绪的频道",
+          "automaticKeepHelp": "0 到 10：过去 14 天最常观看的频道。",
+          "automaticFavorites": "优先观看中个人资料收藏的频道",
+          "automaticFavoritesHelp": "正在观看的个人资料所收藏的频道，排在最常观看的频道之前。",
+          "cardIngests": "接收端和启动缓冲",
+          "grace": "最后一位观众离开后保持接收",
+          "graceHelp": "仅在观众主动离开时适用（停止、关闭应用、60 秒没有响应）。切换频道或时间窗口结束后，接收会立即结束。",
+          "seconds_other": "{{count}} 秒",
+          "minutes_other": "{{count}} 分钟",
+          "maxIngests": "接收端总数",
+          "maxIngestsHelp": "1 到 200。每个接收中的频道占用一个接收端。",
+          "maxIngestsRange": "请输入 1 到 200 之间的数字。",
+          "ringBudget": "启动缓冲的内存",
+          "ringBudgetHelp": "启动缓冲始终位于内存中；只能设置其大小。",
+          "ringAuto": "自动：内存的八分之一，最多 512 MB（当前 {{size}}）",
+          "restart": "重启后，服务器会自动重新接收常驻和按计划接收的频道，每秒最多启动两个。",
+          "noEnd": "更改设置不会结束正在进行的播放。",
+          "cardChecks": "检查空闲频道",
+          "idleCheck": "检查空闲频道",
+          "idleCheckHelp": "收藏的频道，以及处于时间窗口之前的按计划频道；每次只检查一个，绝不检查正在接收的源。",
+          "idleCheckEvery_other": "每 {{count}} 小时",
+          "idleCheckOff": "关",
+          "checkOthers": "检查其余空闲频道",
+          "checkOthersHelp": "每个频道每天最多一次，在夜间时间窗口内进行。包含 10,000 个频道的列表不会被逐一轮流检查。",
+          "cardSources": "源",
+          "sourcesHelp": "这是预加载的设置，不是提供商限制。更改或测试某个源后，它的预防性接收会再次暂停最多 30 分钟。",
+          "sourcesNone": "还没有源。",
+          "sourceSwitch": "预加载“{{name}}”的频道",
+          "toDiagnostics": "诊断",
+          "saved": "已保存接收设置。",
+          "sourcesMeta": "预加载：{{max}} 个源中的 {{number}} 个",
+          "sourcesMetaNone": "预加载：无源",
+          "idleCheckSix": "每 6 小时：Slouchcat 每天最多检查一个收藏频道四次。"
+        },
+        "overHalfTitle": "常驻和按计划接收的频道占用了一半以上的接收端。",
+        "overHalfBody": "其中没有观众的频道会为新观众让出位置；常驻接收因此会出现中断。",
+        "schedules": {
+          "add": "添加计划",
+          "caption": "计划",
+          "columns": {
+            "name": "名称",
+            "times": "时间",
+            "channels": "频道",
+            "actions": "操作"
+          },
+          "empty": "还没有计划。计划决定 Slouchcat 何时接收设为“按计划”的频道。",
+          "isDefault": "默认",
+          "edit": "编辑",
+          "editLabel": "编辑 {{name}}",
+          "delete": "删除",
+          "deleteLabel": "删除 {{name}}",
+          "deleteTitle": "要删除计划“{{name}}”吗？",
+          "deleteBody_other": "{{number}} 个频道使用“{{name}}”。它们将恢复为默认设置。",
+          "deleteBodyNone": "没有频道使用“{{name}}”。",
+          "deleted_other": "已删除计划“{{name}}”；{{number}} 个频道重新采用默认设置。",
+          "defaultLocked": "默认设置所用的计划无法删除。请先选择其他默认设置。",
+          "independent": "计划不受源的开关影响：按计划接收的频道是特意这样设置的。",
+          "titleNew": "添加计划",
+          "titleEdit": "更改计划“{{name}}”",
+          "name": "名称",
+          "window": "时间窗口 {{n}}",
+          "weekdays": "星期",
+          "from": "开始",
+          "to": "结束",
+          "toHelp": "结束早于开始的时间窗口会跨过午夜，持续到第二天。",
+          "addWindow": "添加时间窗口",
+          "removeWindow": "移除时间窗口 {{n}}",
+          "timeZone": "时区：{{zone}}",
+          "timeZoneServer": "时区：服务器时区",
+          "noDay": "请至少选择一天。",
+          "sameTime": "开始和结束时间相同。",
+          "badTime": "请输入时间。",
+          "windowsInvalid": "有一个时间窗口无效。",
+          "create": "添加",
+          "save": "保存",
+          "created": "已添加计划“{{name}}”。",
+          "saved": "已保存计划“{{name}}”。",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}",
+          "midnight": "到午夜为止（24:00）"
+        },
+        "exceptions": {
+          "strip": "例外数据",
+          "permanent": "常驻",
+          "scheduled": "按计划",
+          "deferred": "已推迟",
+          "channels_other": "{{number}} 个频道",
+          "permanentNote": "与“按计划”合计占用 {{max}} 个接收端中的 {{count}} 个",
+          "caption": "使用自定义策略的频道",
+          "columns": {
+            "channel": "频道",
+            "strategy": "策略",
+            "state": "状态",
+            "actions": "操作"
+          },
+          "empty": "所有频道都采用默认设置。",
+          "count_other": "{{number}} 个频道使用自定义策略",
+          "reset": "恢复默认",
+          "resetLabel": "将 {{name}} 恢复默认",
+          "resetDone": "{{name}} 已重新采用默认设置。",
+          "notReceived": "目前未接收",
+          "toChannels": "在频道列表中更改"
+        }
+      },
+      "precaution": {
+        "off": "关",
+        "running": "开 · 运行中",
+        "restingA": "开 · 暂停至 {{time}} · 模式 A：源拒绝了新的连接",
+        "restingB": "开 · 暂停至 {{time}} · 模式 B：源断开了较早的连接；单连接模式",
+        "summaryOff": "关",
+        "summaryRunning": "开，运行中",
+        "summaryRestingA": "开，暂停至 {{time}}（模式 A）",
+        "summaryRestingB": "开，暂停至 {{time}}（模式 B）",
+        "restingBadge": "预防性接收暂停至 {{time}}",
+        "hintChip": "只有一个连接？",
+        "hint": "访问只允许一个连接：请关闭“{{name}}”的预加载。该源拒绝了新的连接，或断开了较早的连接。",
+        "label": "预加载此源的频道",
+        "help": "开：即使没人观看，Slouchcat 也可以预防性地接收此源的频道（预加载相邻频道、“自动”策略）。此开关不影响“常驻”和“按计划”、观众和检查。如果一个频道有来自多个源的串流，Slouchcat 会通过第一个所属源已开启此开关的串流来预加载它。",
+        "notLimit": "这是预加载的设置，不是提供商限制。Slouchcat 不统计连接数。仅当你的访问允许同时使用多个连接时才开启。",
+        "global": "所有源的预加载：接收"
+      },
+      "deferral": {
+        "yielded": "自 {{time}} 起已推迟：已为一位观众让出位置",
+        "capacity": "自 {{time}} 起已推迟：无法启动，已达到上限",
+        "source_rejected": "自 {{time}} 起已推迟：无法启动，源拒绝连接",
+        "memory": "自 {{time}} 起已推迟：无法启动，内存不足",
+        "attempts_other": "{{count}} 次尝试",
+        "next": "下次尝试 {{time}}",
+        "comesBack": "一旦连续 60 秒都能成功启动，Slouchcat 就会自动启动它。"
+      },
+      "notPermitted": {
+        "body": "这不是故障。只有在你允许访问家庭网络中的目标后才能观看。",
+        "title_other": "“{{name}}”的 {{number}} 个频道未获允许。",
+        "badge_other": "{{number}} 个未获允许",
+        "label": "未获允许",
+        "stillBlocked_other": "{{number}} 个频道尚未获得允许。",
+        "waiting_other": "{{number}} 个频道正在等待",
+        "stillWaiting_other": "仍有 {{number}} 个频道在等待许可。",
+        "stillWaitingAll_other": "包括已关闭的频道：{{number}} 个。"
       }
     },
     "editor": {
@@ -5659,6 +5973,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "接收"
       }
     },
     "server": {
@@ -9886,6 +10203,8 @@
       },
       "unavailable": "暂时无法使用",
       "disturbed": "信号不稳",
+      "notPermitted": "尚未获允许",
+      "notPermittedText": "这适用于所有个人资料。服务器管理员可以更改。",
       "noAudio": "无声音",
       "noVideo": "仅声音",
       "groupHead_other": "{{group}} · {{count, number}} 个频道",
@@ -9989,7 +10308,10 @@
       "at": "{{time}} 的节目",
       "actions": "{{title}} 的操作",
       "preview": "预览",
-      "chooseTime": "选择时间"
+      "chooseTime": "选择时间",
+      "overlayHint": "Enter：正在播出的节目直接观看，未播出的显示详情・按 Esc 或 G 关闭",
+      "overlaySwitchHint": "Enter 观看 {{channel}}・按 Esc 或 G 关闭",
+      "cellSwitch": "{{cell}}，按 Enter 切换到此频道"
     },
     "player": {
       "label": "直播播放器",
@@ -10020,6 +10342,7 @@
       "reconnecting": "正在重新连接……",
       "retryIn": "{{seconds}} 秒后重试",
       "fallback": "已切换到备用源。",
+      "fallbackBadge": "备用源",
       "retuned": "已重新选台",
       "oldestGone": "最早的一分钟已被丢弃。将从 {{time}} 继续。",
       "pausedTooLong": "播放暂停时间过长，已重新开始。",
@@ -10086,12 +10409,14 @@
       "transcodeOff": "此频道只有经过转换才能在此设备上播放，而此服务器目前已关闭转换。",
       "gone": "此频道已不存在。",
       "unavailable": "此频道已不可用。",
+      "notPermitted": "此频道尚未获得允许。这适用于所有个人资料。服务器管理员可以更改。",
       "busy": "服务器繁忙。请稍后重试。",
       "sourceRefused": "此频道目前无法再建立连接。请尝试其他频道。",
       "failed": "出了点问题。请重试。",
       "title": "无法播放",
       "retry": "重试",
       "otherChannel": "其他频道",
+      "manageSources": "管理源",
       "toStart": "前往首页",
       "back": "返回"
     },
@@ -10202,7 +10527,9 @@
       "channelsHint": "OK 观看・→ 爱心・频道 +/− 翻一页・数字键：按编号选频道",
       "playerHint": "↑ ↓ 切换频道・← 频道列表・→ 信息・OK 操作",
       "guideHint": "OK 查看节目・在频道上按 OK 观看・频道 +/− 翻一页・数字键：按编号选频道",
-      "guideOverlayHint": "OK：正在播出的节目直接观看，未播出的显示详情・按返回或 Guide 关闭"
+      "guideOverlayHint": "OK：正在播出的节目直接观看，未播出的显示详情・按返回或 Guide 关闭",
+      "reminderHint": "OK：立即观看",
+      "guideOverlaySwitchHint": "OK 观看 {{channel}}・按返回或 Guide 关闭"
     },
     "programme": {
       "channelProgramme": "频道节目单",

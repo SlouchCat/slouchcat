@@ -70,7 +70,6 @@ import com.slouchcat.core.player.DataStoreDeviceSettingsStore
 import com.slouchcat.core.player.DeviceFactsReader
 import com.slouchcat.core.player.DeviceType
 import com.slouchcat.core.player.LiveController
-import com.slouchcat.core.player.LiveMessage
 import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.LiveServer
 import com.slouchcat.core.player.Media3Engine
@@ -458,13 +457,7 @@ class LiveTvFeature(
         val snackbar = remember { SnackbarHostState() }
         val resources = LocalResources.current
         LaunchedEffect(vm) {
-            vm.messages.collect { message ->
-                val text = when (message) {
-                    is LiveMessage.Wrapped -> resources.getString(R.string.live_player_wrapped, listOfNotNull(message.channel.number?.toString(), message.channel.name).joinToString(" "))
-                    LiveMessage.Retuned -> resources.getString(R.string.live_player_retuned)
-                }
-                snackbar.showSnackbar(text)
-            }
+            vm.messages.collect { message -> snackbar.showSnackbar(resources.livePlayerText(message)) }
         }
         val across = LocalWindowInfo.current.containerSize.let { it.width > it.height }
         LiveWindow(across = across, playing = state.playing)
@@ -475,10 +468,11 @@ class LiveTvFeature(
         // «Programm» as a sheet from below with «Jetzt und danach» (`14` 4.9 Handy-App); a channel switches in this player.
         val guideSheet: (@Composable (() -> Unit) -> Unit)? = if (!guideKnown) null else { close ->
             val list = route.zapList.takeIf { it == LiveZapList.All || it == LiveZapList.Favorites || it is LiveZapList.Group } ?: LiveZapList.All
-            val guideVm = viewModel(key = "live-guide-sheet") { LiveGuideViewModel(graph.session, repository(graph), spanMinutes = PHONE_GUIDE_SPAN_MINUTES, initial = list) }
+            val guideVm = viewModel(key = "live-guide-sheet") { LiveGuideViewModel(graph.session, repository(graph), spanMinutes = PHONE_GUIDE_SPAN_MINUTES, initial = list, onRead = vm.live::onRead) }
             val guideUi by guideVm.ui.collectAsStateWithLifecycle()
             LiveGuideSheet(
-                ui = guideUi,
+                // The chosen channel as the session knows it, like the rows under the picture.
+                ui = remember(guideUi, state) { guideUi.withChannels(state::shown) },
                 server = graph.session.server,
                 events = guideEvents(
                     guideVm,
@@ -516,6 +510,7 @@ class LiveTvFeature(
                 override fun onBack() = navigator.back()
                 override fun onHome() = navigator.toHome()
                 override fun onDetails(ref: String) = leaveFor(ref)
+                override fun onZapUi(open: Boolean) = vm.setZapUiOpen(open)
             },
             guide = guideSheet,
         )

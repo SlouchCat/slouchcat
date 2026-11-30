@@ -12,7 +12,7 @@ import (
 
 const getLiveConfig = `-- name: GetLiveConfig :one
 
-SELECT id, max_ingests, ring_budget_mb, grace_seconds, max_sessions, transcode_share_pct, alert_after_minutes, alert_used_only, updated_at, epg_days, epg_lookback_hours, epg_images FROM live_config WHERE id = 1
+SELECT id, max_ingests, ring_budget_mb, grace_seconds, max_sessions, transcode_share_pct, alert_after_minutes, alert_used_only, updated_at, epg_days, epg_lookback_hours, epg_images, default_strategy, default_schedule_id, preload_global, preload_per_direction, preload_max, automatic_keep, automatic_favorites, idle_check_hours, idle_check_others FROM live_config WHERE id = 1
 `
 
 // Live TV settings (package store/liveq, concept 28, 07-datenmodell.md 3.1; owner: package live,
@@ -34,6 +34,15 @@ func (q *Queries) GetLiveConfig(ctx context.Context) (LiveConfig, error) {
 		&i.EpgDays,
 		&i.EpgLookbackHours,
 		&i.EpgImages,
+		&i.DefaultStrategy,
+		&i.DefaultScheduleID,
+		&i.PreloadGlobal,
+		&i.PreloadPerDirection,
+		&i.PreloadMax,
+		&i.AutomaticKeep,
+		&i.AutomaticFavorites,
+		&i.IdleCheckHours,
+		&i.IdleCheckOthers,
 	)
 	return i, err
 }
@@ -43,26 +52,41 @@ UPDATE live_config
 SET max_ingests = ?1, ring_budget_mb = ?2, grace_seconds = ?3,
     max_sessions = ?4, transcode_share_pct = ?5,
     alert_after_minutes = ?6, alert_used_only = ?7,
-    epg_days = ?8, epg_lookback_hours = ?9, epg_images = ?10, updated_at = ?11
+    epg_days = ?8, epg_lookback_hours = ?9, epg_images = ?10,
+    default_strategy = ?11, default_schedule_id = ?12,
+    preload_global = ?13, preload_per_direction = ?14, preload_max = ?15,
+    automatic_keep = ?16, automatic_favorites = ?17,
+    idle_check_hours = ?18, idle_check_others = ?19, updated_at = ?20
 WHERE id = 1
 `
 
 type UpdateLiveConfigParams struct {
-	MaxIngests        int64
-	RingBudgetMb      sql.NullInt64
-	GraceSeconds      int64
-	MaxSessions       int64
-	TranscodeSharePct int64
-	AlertAfterMinutes int64
-	AlertUsedOnly     int64
-	EpgDays           int64
-	EpgLookbackHours  int64
-	EpgImages         int64
-	Now               int64
+	MaxIngests          int64
+	RingBudgetMb        sql.NullInt64
+	GraceSeconds        int64
+	MaxSessions         int64
+	TranscodeSharePct   int64
+	AlertAfterMinutes   int64
+	AlertUsedOnly       int64
+	EpgDays             int64
+	EpgLookbackHours    int64
+	EpgImages           int64
+	DefaultStrategy     string
+	DefaultScheduleID   sql.NullInt64
+	PreloadGlobal       int64
+	PreloadPerDirection int64
+	PreloadMax          int64
+	AutomaticKeep       int64
+	AutomaticFavorites  int64
+	IdleCheckHours      sql.NullInt64
+	IdleCheckOthers     int64
+	Now                 int64
 }
 
 // The epg_* columns are the guide window and the programme images of stage 2 (migration 00094).
-// ring_budget_mb NULL: an eighth of the memory, at most 512 MB (04 14.3).
+// ring_budget_mb NULL: an eighth of the memory, at most 512 MB (04 14.3). The reception columns are
+// stage 3 (migration 00096): default_schedule_id only with 'scheduled', idle_check_hours NULL is no
+// checks.
 func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigParams) error {
 	_, err := q.db.ExecContext(ctx, updateLiveConfig,
 		arg.MaxIngests,
@@ -75,6 +99,15 @@ func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigPara
 		arg.EpgDays,
 		arg.EpgLookbackHours,
 		arg.EpgImages,
+		arg.DefaultStrategy,
+		arg.DefaultScheduleID,
+		arg.PreloadGlobal,
+		arg.PreloadPerDirection,
+		arg.PreloadMax,
+		arg.AutomaticKeep,
+		arg.AutomaticFavorites,
+		arg.IdleCheckHours,
+		arg.IdleCheckOthers,
 		arg.Now,
 	)
 	return err

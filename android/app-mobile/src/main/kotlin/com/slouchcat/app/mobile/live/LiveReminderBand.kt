@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,14 +21,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveReminder
 import com.slouchcat.core.browse.live.LiveReminderWatch
+import com.slouchcat.core.browse.live.LiveChannelStatus
+import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
@@ -50,7 +56,8 @@ import kotlinx.coroutines.delay
 
 /**
  * The band of a due reminder (`14` 3.13): the bell, «Tatort beginnt in 5 Min. auf SRF 1»,
- * «Einschalten» and ×. Said by the screen reader when it appears.
+ * «Einschalten» and ×. Said by the screen reader when it appears. «Einschalten» stands beside the
+ * text where there is room for it, else below ([TextAndButton]).
  */
 @Composable
 fun LiveReminderBand(reminder: LiveReminder, now: Long, onWatch: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
@@ -67,25 +74,66 @@ fun LiveReminderBand(reminder: LiveReminder, now: Long, onWatch: () -> Unit, onC
             .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
             .semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite }
             .testTag(LiveReminderBandKeys.BAND),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SlouchcatIconImage(SlouchcatIcon.Bell, contentDescription = null, size = 20.dp, tint = c.accent)
-        Text(
-            // At the start (lead «zum Beginn», or late): «… beginnt jetzt auf …», never «in 0 Min.».
-            if (minutes <= 0) {
-                stringResource(R.string.live_reminder_startsNow, reminder.programme.title, reminder.channel.name)
-            } else {
-                stringResource(R.string.live_reminder_startsIn, reminder.programme.title, minutes.toString(), reminder.channel.name)
-            },
-            style = SlouchcatType.bodySmall,
-            color = c.tx,
-            modifier = Modifier.weight(1f),
-        )
-        Box(Modifier.testTag(LiveReminderBandKeys.WATCH)) {
-            SlouchcatButton(stringResource(R.string.live_reminder_switchOn), onClick = onWatch, small = true, leadingIcon = SlouchcatIcon.Play)
+        TextAndButton(Modifier.weight(1f)) {
+            Column {
+                Text(
+                    // At the start (lead «zum Beginn», or late): «… beginnt jetzt auf …», never «in 0 Min.».
+                    if (minutes <= 0) {
+                        stringResource(R.string.live_reminder_startsNow, reminder.programme.title, reminder.channel.name)
+                    } else {
+                        stringResource(R.string.live_reminder_startsIn, reminder.programme.title, minutes.toString(), reminder.channel.name)
+                    },
+                    style = SlouchcatType.bodySmall,
+                    color = c.tx,
+                )
+                // Narrow beside the button: only the word.
+                if (reminder.channel.notPermitted) StatusMark(LiveChannelStatus.NotPermitted)
+            }
+            Box(Modifier.testTag(LiveReminderBandKeys.WATCH)) {
+                SlouchcatButton(
+                    stringResource(R.string.live_reminder_switchOn),
+                    onClick = onWatch,
+                    kind = if (reminder.channel.notPermitted) ButtonKind.Secondary else ButtonKind.Primary,
+                    small = true,
+                    leadingIcon = SlouchcatIcon.Play,
+                )
+            }
         }
         SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.common_close), onClick = onClose, modifier = Modifier.testTag(LiveReminderBandKeys.CLOSE))
+    }
+}
+
+/**
+ * The text and the button of the band ([content], in this order): side by side, or the button below
+ * when the width left for the text is less than its longest word needs (its minimum intrinsic width:
+ * narrower, the word would break), or when the text gets so many short lines there that the band is
+ * lower with the button below. This follows the width of the band, the font and the language alike.
+ */
+@Composable
+private fun TextAndButton(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (text, button), constraints ->
+        val width = constraints.maxWidth
+        val gap = GAP.roundToPx()
+        val placedButton = button.measure(Constraints(maxWidth = width))
+        val beside = width - gap - placedButton.width
+        if (text.minIntrinsicWidth(Constraints.Infinity) <= beside && text.minIntrinsicHeight(beside) <= text.minIntrinsicHeight(width) + placedButton.height) {
+            val placedText = text.measure(Constraints(maxWidth = beside))
+            val height = maxOf(placedText.height, placedButton.height)
+            layout(width, height) {
+                placedText.placeRelative(0, (height - placedText.height) / 2)
+                placedButton.placeRelative(width - placedButton.width, (height - placedButton.height) / 2)
+            }
+        } else {
+            val placedText = text.measure(Constraints(maxWidth = width))
+            layout(width, placedText.height + placedButton.height) {
+                placedText.placeRelative(0, 0)
+                placedButton.placeRelative(0, placedText.height)
+            }
+        }
     }
 }
 
@@ -120,3 +168,6 @@ object LiveReminderBandKeys {
 }
 
 private val BAND_MAX = 640.dp
+
+/** Between the parts of the band. */
+private val GAP = 10.dp

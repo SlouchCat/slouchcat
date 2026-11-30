@@ -52,6 +52,8 @@ export interface SourceDraft {
   targetsConfirmed: boolean;
   /** The interface UDP, RTP and multicast listen on; empty = none chosen. */
   listenInterface: string;
+  /** «Vorladen für Sender dieser Quelle» (stage 3, E-28-02 (b)); off by default, only a switch. */
+  preloadEnabled: boolean;
 }
 
 export const emptyDraft = (): SourceDraft => ({
@@ -74,6 +76,8 @@ export const emptyDraft = (): SourceDraft => ({
   targets: [],
   targetsConfirmed: false,
   listenInterface: '',
+  // A new source preloads nothing until the administrator says so (E-28-29 (b)).
+  preloadEnabled: false,
 });
 
 /** The form of a stored source: its settings, the names of its headers, no secret. */
@@ -103,6 +107,7 @@ export const draftOfSource = (source: LiveSource): SourceDraft => ({
   targets: draftsOfTargets(source.localTargets),
   targetsConfirmed: false,
   listenInterface: source.listenInterface ?? '',
+  preloadEnabled: source.preloadEnabled ?? false,
 });
 
 /** Addresses, access and headers belong to these kinds; a file has none (15 section 3.3). */
@@ -175,6 +180,9 @@ export function writeOf(draft: SourceDraft, source?: LiveSource): LiveSourceWrit
   if (targets) body.localTargets = targets;
   if (draft.listenInterface !== (source?.listenInterface ?? ''))
     body.listenInterface = draft.listenInterface;
+  // Absent on create is off; on update only a change is sent (no rule version, no question).
+  if (source ? draft.preloadEnabled !== (source.preloadEnabled ?? false) : draft.preloadEnabled)
+    body.preloadEnabled = draft.preloadEnabled;
   if (takesChannels(draft.kind)) {
     if (!source || draft.newChannelsEnabled !== source.newChannelsEnabled)
       body.newChannelsEnabled = draft.newChannelsEnabled;

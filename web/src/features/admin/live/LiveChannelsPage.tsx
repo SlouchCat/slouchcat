@@ -45,16 +45,20 @@ import { MergeDialog } from './MergeDialog';
 import {
   liveAdminKeys,
   liveChannelsSource,
+  liveConfigQuery,
   liveDuplicatesQuery,
   liveGroupsQuery,
+  liveSchedulesQuery,
   liveSourcesQuery,
   type LiveChannelFilter,
 } from './queries';
+import { channelStrategyText } from './receptionFormat';
 import {
   CATEGORIES,
   CHANNEL_SORTS,
   CHANNEL_STATUSES,
   CHANNEL_TABS,
+  STRATEGY_FILTERS,
   type LiveChannelsSearch,
 } from './search';
 import type {
@@ -145,6 +149,7 @@ function ChannelsContent() {
       ...(search.country ? { country: [search.country] } : {}),
       ...(search.language ? { language: [search.language] } : {}),
       ...(search.category ? { category: [search.category] } : {}),
+      ...(search.strategy ? { strategy: [search.strategy] } : {}),
       ...(search.sort && search.sort !== 'number' ? { sort: search.sort } : {}),
     }),
     [search],
@@ -158,6 +163,12 @@ function ChannelsContent() {
   const sources = useQuery(liveSourcesQuery);
   const groups = useQuery(liveGroupsQuery);
   const duplicates = useQuery(liveDuplicatesQuery);
+  const config = useQuery(liveConfigQuery);
+  const schedules = useQuery(liveSchedulesQuery);
+  const strategyLabel = (value: (typeof STRATEGY_FILTERS)[number]) =>
+    value === 'default' || value === 'custom'
+      ? t(`admin.live.channels.filters.${value}`)
+      : t(`admin.live.reception.strategy.${value}`);
   const [tab, selectTab] = useSearchSelection('tab', CHANNEL_TABS, 'channels', {
     normalise: true,
   });
@@ -252,6 +263,15 @@ function ChannelsContent() {
             key: 'category',
             label: t(`admin.live.category.${search.category}`),
             onRemove: () => setSearch({ category: undefined }),
+          },
+        ]
+      : []),
+    ...(search.strategy
+      ? [
+          {
+            key: 'strategy',
+            label: strategyLabel(search.strategy),
+            onRemove: () => setSearch({ strategy: undefined }),
           },
         ]
       : []),
@@ -362,14 +382,39 @@ function ChannelsContent() {
       key: 'sources',
       header: t('admin.live.channels.columns.sources'),
       width: '15%',
+      cell: (row) => (
+        <span className={styles.nameText}>
+          {row.activeSourceName
+            ? t('admin.live.channels.sourcesValue', {
+                count: row.streamCount,
+                number: number.format(row.streamCount),
+                name: row.activeSourceName,
+              })
+            : number.format(row.streamCount)}
+          {/* Blocked streams of a channel that runs on another one; else the state says it. */}
+          {row.notPermittedStreams !== undefined && row.status !== 'not_permitted' && (
+            <span className={styles.detail}>
+              {t('admin.live.channels.notPermittedStreams', {
+                count: row.notPermittedStreams,
+                number: number.format(row.notPermittedStreams),
+              })}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'strategy',
+      header: t('admin.live.channels.columns.strategy'),
+      width: '9rem',
+      // «Dauerhaft» or «Standard (bei Bedarf)» (stage 3, 15 section 3.5).
       cell: (row) =>
-        row.activeSourceName
-          ? t('admin.live.channels.sourcesValue', {
-              count: row.streamCount,
-              number: number.format(row.streamCount),
-              name: row.activeSourceName,
-            })
-          : number.format(row.streamCount),
+        channelStrategyText(
+          t,
+          row.strategy,
+          config.data?.reception.defaultStrategy,
+          schedules.data?.find((schedule) => schedule.id === row.scheduleId)?.name,
+        ),
     },
     {
       key: 'status',
@@ -493,6 +538,17 @@ function ChannelsContent() {
           }
         />
         <SelectField
+          label={t('admin.live.channels.filters.strategy')}
+          value={search.strategy ?? ''}
+          options={[
+            { value: '', label: t('admin.live.channels.filters.allStrategies') },
+            ...STRATEGY_FILTERS.map((value) => ({ value, label: strategyLabel(value) })),
+          ]}
+          onChange={(value) =>
+            setSearch({ strategy: STRATEGY_FILTERS.find((entry) => entry === value) })
+          }
+        />
+        <SelectField
           label={t('admin.live.channels.filters.sort')}
           value={search.sort ?? 'number'}
           options={CHANNEL_SORTS.map((sort) => ({
@@ -540,7 +596,7 @@ function ChannelsContent() {
           <Text tone="secondary">
             {t('admin.live.channels.count', { count: total, number: number.format(total) })}
           </Text>
-          {/* Nine columns need more than the 48 rem a fixed table takes by default. */}
+          {/* Ten columns need more than the 48 rem a fixed table takes by default. */}
           <div className={styles.wideTable}>
             <DataTable
               caption={t('admin.live.channels.caption')}
@@ -629,12 +685,22 @@ function ChannelsContent() {
                         total: number.format(counts.total),
                       }),
                     },
-                    ...(['disturbed', 'new', 'missing'] as const).map((status) => ({
+                    ...(
+                      [
+                        'disturbed',
+                        ...((counts.byStatus.not_permitted ?? 0) > 0
+                          ? (['not_permitted'] as const)
+                          : []),
+                        'new',
+                        'missing',
+                      ] as const
+                    ).map((status) => ({
                       key: status,
                       label: t(`admin.live.channels.status.${status}`),
                       value: number.format(counts.byStatus[status] ?? 0),
                       tone:
-                        status === 'disturbed' && (counts.byStatus[status] ?? 0) > 0
+                        (status === 'disturbed' || status === 'not_permitted') &&
+                        (counts.byStatus[status] ?? 0) > 0
                           ? ('warning' as const)
                           : undefined,
                     })),

@@ -51,6 +51,7 @@
 
 /* A tile of a StatusStrip: 56 px high, the label above a smaller number (concept 12, S-4). */
 .compact {
+  container-type: inline-size;
   justify-content: center;
   gap: 0;
   min-height: calc(var(--sc-space-12) + var(--sc-space-2));
@@ -60,6 +61,21 @@
 .compact .value {
   order: 0;
   font-size: var(--sc-font-size-lg);
+}
+
+/* Narrow tiles (a phone, three beside the sidebar at 768 px): a long word stays inside. Numbers
+   and short words keep their size. */
+@container (max-width: 10rem) {
+  .compact .value[data-long] {
+    font-size: var(--sc-font-size-md);
+  }
+
+  .compact .value[data-long],
+  .compact .note {
+    hyphens: auto;
+    hyphenate-limit-chars: 12;
+    overflow-wrap: anywhere;
+  }
 }
 
 .compact .label {

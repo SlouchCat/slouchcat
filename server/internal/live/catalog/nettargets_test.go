@@ -496,6 +496,10 @@ func TestImportLocalSummary(t *testing.T) {
 	if fmt.Sprint(s.LocalNotAllowed) != want {
 		t.Errorf("summary %v, want %s", s.LocalNotAllowed, want)
 	}
+	// Right after the import every channel counts as not permitted (contract 1.50.0).
+	if s.NotPermitted != 503 || s.Channels != 503 {
+		t.Errorf("%d of %d channels not permitted after the import, want all 503", s.NotPermitted, s.Channels)
+	}
 	b2, _ := json.Marshal(s)
 	if bytes.Contains(b2, []byte("10.0.0.7")) {
 		t.Error("the summary names an address")
@@ -539,8 +543,8 @@ func TestImportLocalSummary(t *testing.T) {
 	}
 	s, _ = n.svc.Source(n.ctx, src.ID)
 	want = "[{10.0.0.0/24 2 http 250} {10.0.0.0/24 1 http 249} {239.1.1.0/24 5000 rtp 1}]"
-	if fmt.Sprint(s.LocalNotAllowed) != want {
-		t.Errorf("summary %v, want %s", s.LocalNotAllowed, want)
+	if fmt.Sprint(s.LocalNotAllowed) != want || s.NotPermitted != 500 {
+		t.Errorf("summary %v, %d not permitted, want %s and 500", s.LocalNotAllowed, s.NotPermitted, want)
 	}
 	// The receivers get the reception of the udp entries with the rules of the source.
 	ids := n.channelIDs(src.ID)

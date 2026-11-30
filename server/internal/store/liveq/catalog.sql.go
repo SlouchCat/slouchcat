@@ -193,7 +193,7 @@ func (q *Queries) GetLiveChannelStreamTarget(ctx context.Context, id int64) (Get
 }
 
 const getLiveSource = `-- name: GetLiveSource :one
-SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site FROM live_sources WHERE id = ?
+SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site, preload_enabled FROM live_sources WHERE id = ?
 `
 
 func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, error) {
@@ -233,31 +233,34 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 		&i.NextRefreshAt,
 		&i.GuardIncomplete,
 		&i.EpgOfferSite,
+		&i.PreloadEnabled,
 	)
 	return i, err
 }
 
 const insertLiveSource = `-- name: InsertLiveSource :one
 INSERT INTO live_sources (kind, name, enabled, url_enc, site, username_enc, password_enc, file_sha256,
-                          new_enabled, take_groups, take_numbers, created_at, updated_at)
+                          new_enabled, take_groups, take_numbers, preload_enabled, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6,
-        ?7, ?8, ?9, ?10, ?11, ?12, ?12)
+        ?7, ?8, ?9, ?10, ?11,
+        ?12, ?13, ?13)
 RETURNING id
 `
 
 type InsertLiveSourceParams struct {
-	Kind        string
-	Name        string
-	Enabled     int64
-	UrlEnc      sql.NullString
-	Site        sql.NullString
-	UsernameEnc sql.NullString
-	PasswordEnc sql.NullString
-	FileSha256  sql.NullString
-	NewEnabled  int64
-	TakeGroups  int64
-	TakeNumbers int64
-	Now         int64
+	Kind           string
+	Name           string
+	Enabled        int64
+	UrlEnc         sql.NullString
+	Site           sql.NullString
+	UsernameEnc    sql.NullString
+	PasswordEnc    sql.NullString
+	FileSha256     sql.NullString
+	NewEnabled     int64
+	TakeGroups     int64
+	TakeNumbers    int64
+	PreloadEnabled int64
+	Now            int64
 }
 
 // The encrypted values follow with SetLiveSourceSecrets in the same transaction, once the row id
@@ -275,6 +278,7 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 		arg.NewEnabled,
 		arg.TakeGroups,
 		arg.TakeNumbers,
+		arg.PreloadEnabled,
 		arg.Now,
 	)
 	var id int64
@@ -467,6 +471,89 @@ func (q *Queries) ListLiveChannelStreamTargets(ctx context.Context, channelID in
 	return items, nil
 }
 
+const listLiveNotPermittedChannels = `-- name: ListLiveNotPermittedChannels :many
+WITH counted AS (
+    SELECT s.channel_id, s.source_id, s.state
+    FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+    WHERE s.missing_since IS NULL AND src.enabled = 1
+      AND s.source_id NOT IN (SELECT j.value FROM json_each(CAST(?1 AS TEXT)) j)
+      AND COALESCE(s.url_enc, '') NOT GLOB 'v0:*' AND COALESCE(s.list_user_agent_enc, '') NOT GLOB 'v0:*'
+      AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
+)
+SELECT DISTINCT n.channel_id, n.source_id
+FROM counted n
+JOIN live_visible_channels c ON c.id = n.channel_id
+WHERE n.channel_id IN (SELECT o.channel_id FROM counted o
+                       GROUP BY o.channel_id HAVING sum(o.state <> 'local_not_allowed') = 0)
+ORDER BY n.channel_id, n.source_id
+`
+
+type ListLiveNotPermittedChannelsRow struct {
+	ChannelID int64
+	SourceID  int64
+}
+
+// The one rule for every count of not_permitted (contract 1.50.0): the visible channels (enabled,
+// not missing, not deleted) the viewers see as not_permitted, because every entry that counts is
+// local_not_allowed (model.LiveHealthOf; no_access as in viewer.sql), each with every source it has
+// such an entry of. Per source the rows count; the overview counts each channel once.
+func (q *Queries) ListLiveNotPermittedChannels(ctx context.Context, noAccess string) ([]ListLiveNotPermittedChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveNotPermittedChannels, noAccess)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveNotPermittedChannelsRow{}
+	for rows.Next() {
+		var i ListLiveNotPermittedChannelsRow
+		if err := rows.Scan(&i.ChannelID, &i.SourceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveSourceHeaderValues = `-- name: ListLiveSourceHeaderValues :many
+SELECT source_id, name, value_enc FROM live_source_headers ORDER BY source_id, position, name
+`
+
+type ListLiveSourceHeaderValuesRow struct {
+	SourceID int64
+	Name     string
+	ValueEnc string
+}
+
+// Every encrypted header value (catalog.SourcesWithoutAccess: can all of them be read?).
+func (q *Queries) ListLiveSourceHeaderValues(ctx context.Context) ([]ListLiveSourceHeaderValuesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveSourceHeaderValues)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveSourceHeaderValuesRow{}
+	for rows.Next() {
+		var i ListLiveSourceHeaderValuesRow
+		if err := rows.Scan(&i.SourceID, &i.Name, &i.ValueEnc); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveSourceHeaders = `-- name: ListLiveSourceHeaders :many
 SELECT source_id, name, value_enc, position FROM live_source_headers WHERE source_id = ? ORDER BY position, name
 `
@@ -565,7 +652,7 @@ func (q *Queries) ListLiveSourceOrphans(ctx context.Context, sourceID int64) ([]
 
 const listLiveSources = `-- name: ListLiveSources :many
 
-SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site FROM live_sources ORDER BY name COLLATE NOCASE, id
+SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site, preload_enabled FROM live_sources ORDER BY name COLLATE NOCASE, id
 `
 
 // Live TV sources (package store/liveq, concept 28, 07-datenmodell.md 3.2, 6, 10.3; owner: package
@@ -614,6 +701,7 @@ func (q *Queries) ListLiveSources(ctx context.Context) ([]LiveSource, error) {
 			&i.NextRefreshAt,
 			&i.GuardIncomplete,
 			&i.EpgOfferSite,
+			&i.PreloadEnabled,
 		); err != nil {
 			return nil, err
 		}
@@ -633,6 +721,8 @@ SELECT s.source_id,
        count(DISTINCT s.channel_id) AS channels,
        count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL THEN c.id END) AS active,
        count(DISTINCT CASE WHEN c.missing_since IS NOT NULL THEN c.id END) AS missing,
+       count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL AND s.missing_since IS NULL
+             THEN c.id END) AS offered,
        (SELECT count(*) FROM live_groups g WHERE g.source_id = s.source_id) AS group_count
 FROM live_channel_streams s
 JOIN live_channels c ON c.id = s.channel_id
@@ -645,11 +735,13 @@ type LiveSourceChannelCountsRow struct {
 	Channels   int64
 	Active     int64
 	Missing    int64
+	Offered    int64
 	GroupCount int64
 }
 
 // Numbers of LA-02 per source: channels, active, missing, groups of the list (the groups the source
-// delivers, live_groups, stage 1b).
+// delivers, live_groups, stage 1b); offered: visible channels with a present entry of the source, the
+// denominator of source_not_permitted (stage 3, ListLiveNotPermittedChannels).
 func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChannelCountsRow, error) {
 	rows, err := q.db.QueryContext(ctx, liveSourceChannelCounts)
 	if err != nil {
@@ -664,6 +756,7 @@ func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChan
 			&i.Channels,
 			&i.Active,
 			&i.Missing,
+			&i.Offered,
 			&i.GroupCount,
 		); err != nil {
 			return nil, err
@@ -756,20 +849,22 @@ func (q *Queries) SetLiveSourceSecrets(ctx context.Context, arg SetLiveSourceSec
 const setLiveSourceSettings = `-- name: SetLiveSourceSettings :exec
 UPDATE live_sources
 SET name = ?1, enabled = ?2, new_enabled = ?3, take_groups = ?4,
-    take_numbers = ?5, updated_at = ?6
-WHERE id = ?7
+    take_numbers = ?5, preload_enabled = ?6, updated_at = ?7
+WHERE id = ?8
 `
 
 type SetLiveSourceSettingsParams struct {
-	Name        string
-	Enabled     int64
-	NewEnabled  int64
-	TakeGroups  int64
-	TakeNumbers int64
-	Now         int64
-	ID          int64
+	Name           string
+	Enabled        int64
+	NewEnabled     int64
+	TakeGroups     int64
+	TakeNumbers    int64
+	PreloadEnabled int64
+	Now            int64
+	ID             int64
 }
 
+// preload_enabled: "Vorladen fuer Sender dieser Quelle" (stage 3, E-28-02 (b)), only a switch.
 func (q *Queries) SetLiveSourceSettings(ctx context.Context, arg SetLiveSourceSettingsParams) error {
 	_, err := q.db.ExecContext(ctx, setLiveSourceSettings,
 		arg.Name,
@@ -777,6 +872,7 @@ func (q *Queries) SetLiveSourceSettings(ctx context.Context, arg SetLiveSourceSe
 		arg.NewEnabled,
 		arg.TakeGroups,
 		arg.TakeNumbers,
+		arg.PreloadEnabled,
 		arg.Now,
 		arg.ID,
 	)

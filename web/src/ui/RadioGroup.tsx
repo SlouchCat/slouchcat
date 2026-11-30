@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import {
   FieldError,
   Label,
@@ -14,6 +14,11 @@ interface Option {
   label: string;
   /** Shown but not selectable (a rating above the account's ceiling). */
   isDisabled?: boolean;
+  /**
+   * A short line under the label of this option (`vertical` only): what the choice does. It
+   * describes the radio button (`aria-describedby`) and is not part of its name.
+   */
+  description?: string;
 }
 
 interface RadioGroupProps extends Omit<AriaRadioGroupProps, 'className' | 'children' | 'style'> {
@@ -46,6 +51,7 @@ export function RadioGroup({
   ...rest
 }: RadioGroupProps) {
   const vertical = orientation === 'vertical';
+  const id = useId();
   return (
     <AriaRadioGroup
       className={`${styles.field} ${inline ? styles.inline : ''}`}
@@ -59,17 +65,32 @@ export function RadioGroup({
         </Text>
       )}
       <div className={vertical ? styles.radios : styles.segments}>
-        {options.map((option) => (
-          <Radio
-            key={option.value}
-            value={option.value}
-            isDisabled={option.isDisabled}
-            className={vertical ? styles.radio : styles.segment}
-          >
-            {vertical && <span className={styles.dot} aria-hidden="true" />}
-            {option.label}
-          </Radio>
-        ))}
+        {options.map((option) => {
+          const radio = (
+            <Radio
+              key={option.value}
+              value={option.value}
+              isDisabled={option.isDisabled}
+              className={vertical ? styles.radio : styles.segment}
+              aria-describedby={
+                vertical && option.description ? `${id}-${option.value}` : undefined
+              }
+            >
+              {vertical && <span className={styles.dot} aria-hidden="true" />}
+              {option.label}
+            </Radio>
+          );
+          return vertical && option.description ? (
+            <div key={option.value} className={styles.radioOption}>
+              {radio}
+              <span id={`${id}-${option.value}`} className={styles.radioDescription}>
+                {option.description}
+              </span>
+            </div>
+          ) : (
+            radio
+          );
+        })}
       </div>
       <FieldError className={styles.error} />
     </AriaRadioGroup>

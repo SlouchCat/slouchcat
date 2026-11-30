@@ -1,7 +1,8 @@
 # Konzept 28 «Live-TV»: Werte beim Bau
 
 Stand 30. November 2026, Stufe 1a «Sender schauen» (Zweig `claude/live-tv-sender`), Stufe H «Quellen im
-Heimnetz», Stufe 1b «Senderverwaltung erweitert» und Stufe 2 «Programmzeitschrift» (Abschnitte unten). Die Messungen der Stufe V
+Heimnetz», Stufe 1b «Senderverwaltung erweitert», Stufe 2 «Programmzeitschrift» und Stufe 3 «Empfang und
+Umschalten» (Abschnitte unten). Die Messungen der Stufe V
 (`docs/planning/28-live-tv/18-umsetzungsplan.md` Abschnitt 2.2, V-1 bis V-13) und die Messungen während des Baus
 (`17` Abschnitt 8.2: `05` M-1, M-6, M-7, M-8, M-22, `13` M-2, M-5, M-6) hat Marco am 29. November 2026 gestrichen
 (dritter Nachtrag zu Frage 37); sie sind kein Tor und hier **nicht** gemacht. Was unten steht, sind Werte, die beim
@@ -61,13 +62,36 @@ entfallen als Tor.
 | Ende zu Ende gegen den Simulator: Liste, EPG-Quelle über die API, Import, Zuordnung, Raster, Erinnerung, Eintrag in der Glocke | 1,1 s | `TestLiveEPGSimEndToEnd` (`go test -tags livetest ./internal/api -run Sim`) | P10 |
 | Start des Servers mit `epg.db` | Datei beim ersten Start angelegt (leer 4 KiB plus WAL), sauberes Ende ohne Fehlerzeile | Rauchtest mit `bin/slouchcat serve` auf leeren Ordnern | P10 |
 
-**Nicht gemessen (Not covered):** Umschaltzeiten nach `05` Abschnitt 8 (Benchmark ab Stufe 3), 20 Clients
-30 Minuten (`13` M-3), Umschaltlast über die API, RSS je FFmpeg und Backend (QSV, NVENC), Langläufe (72 Stunden,
-7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari); für Stufe H Paketverlust unter Last
-je Netzmodus (Bridge mit Port, «host», `macvlan`/`ipvlan`) auf CT, Multicast durch `vmbr` auf pve2; für Stufe 1b
-die Zeiten der Massenbearbeitung und der Duplikate mit 10'000 Sendern auf CT 190; für Stufe 2 die Zahlen von
-`AK-L-118` (Grösse und Zeit auf CT 190), `AK-L-304`, der CT-Teil von `AK-L-023` und die Laufzeit einer Erinnerung
-bis zum Gerät (`09` M-8, Push im Testbetrieb gesperrt).
+### Stufe 3 «Empfang und Umschalten» (Zweig `claude/live-tv-empfang`)
+
+Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner (28 Kerne) gegen den Simulator, kein Tor. V-8,
+`05` M-1, M-12, M-13, M-15, M-17 und `13` M-2, M-6, M-7 sind gestrichen; das Benchmark-Protokoll mit Median und
+Streuung (Prüfliste (4)) gibt es nicht (Z-10). Die Umschaltzeiten unten zeigen nur, dass die Messhaken Werte
+schreiben; sie belegen keinen Zielwert aus `05` 8.
+
+| Wert | Ergebnis | Wie gemessen | Paket |
+|---|---|---|---|
+| Umschalten auf einen vorgeladenen Nachbarn (`Server-Timing` `total`) | 115 bis 198 ms | `TestPreloadTiming`, vier Wechsel, Simulator zehnfach schneller als Echtzeit (`sessSpeed`) | P4 |
+| Umschalten auf einen kalten Sender (`Server-Timing` `total`) | 124 bis 130 ms; im Simulator auf Loopback fast gleich schnell wie vorgeladen, weil der Anlauf einer Quelle dort kaum Zeit kostet | `TestPreloadTiming` | P4 |
+| Dauersender nach dem Start des Servers | läuft 0,9 bis 1,9 s nach dem Aufbau der Dienste (erster Tick der Uhr plus Anlauf) | `TestLiveReceptionPermanentAtBootSim` unter `-race` und ohne | P8 |
+| Wirkung einer Strategieänderung über die API | Empfänger mit Grund `permanent` innerhalb von 2 s (Grenze 5 s) | `TestLiveReceptionThroughTheAPI`, Fixture ohne Simulator | P8 |
+| Wiederanlauf zurückgestellter Dauersender nach höherer Obergrenze | rund 62 s (60 s ununterbrochene Zulassung, dann der nächste Tick) | `TestLiveReceptionDeferralSim` | P8 |
+| Ersatzquelle nach Abbruch der Hauptquelle mit Zuschauer | unter 5 s bis zur Verbindung der Ersatzquelle, Herzschlag mit `source_switched` | `TestLiveReceptionFallbackSim` | P8 |
+| Tests der API gegen den Simulator, Stufe 3 | sieben Tests in 79 s unter `-race` (parallel; der Wiederanlauf mit 60 s bestimmt die Dauer) | `go test -race -tags livetest ./internal/api -run 'TestLiveReception.*Sim'` | P8 |
+| Laufzeit von `internal/live` im livetest-Lauf unter `-race`, 4 Kerne (`taskset 4-7`) | **403 s** auf `ec67955b`, **256 s** auf `e0b8c41d`; dazwischen nur mit dem Flag 303 s. Davon `TestCheckWholeDay` vorher 94 s, `TestChannelHealthEveryCombination` 34 s; die zwei DB-Tests mit `checkptr` 132 s, ohne 58 s. Rest 208 s serielle Tests, meist Simulator in Echtzeit | livetest-Lauf von `internal/live` je Stand; Ursachen: `-gcflags='modernc.org/...=-d=checkptr=0'` fehlte nur im livetest-Lauf (`02e349c6`), Tests liefen nacheinander (`02e349c6`, `d23ab85c`; Überwachung wieder seriell `e0b8c41d`). Quelle: Bericht des Server-Agenten vom 30. November 2026, je ein Lauf | Abschluss |
+| Muster-, Prüf- und Platz-Tests unter `-race`, Gegenlauf des vierten Reviews | 24 Kerne, `-count=5`: 197,5 s für 38 Tests, 0 DATA RACE; Nachbildung der CI mit 4 Kernen, mit `TestMonitor`, `-count=3`: 331,1 s, 0 DATA RACE | `go test -race -tags livetest -run '^(TestLadder\|TestPattern\|TestCheck\|…)'` auf einem Auszug von `e0b8c41d`. Quelle: viertes Code-Review der Stufe 3 | Review |
+| Auswahl der nächsten Prüfung unter 10'000 Sendern | 0,6 ms, davon 0,2 µs unter der Sperre der Stromverwaltung | ein Lauf auf dem Entwicklungsrechner, kein Zielwert; Messweg nicht im Repo. Quelle: Bericht des Server-Agenten zum zweiten Review | Review-Fix |
+| Liste der Quellen mit 10'000 Sendern und 20 Quellen | 373 ms vor, 159 ms nach `55d46e63` (die zwei Zählabfragen laufen einmal für die Liste statt je Quelle) | gemessen vom zweiten Code-Review, nach dem Fix nicht nachgemessen. Quelle: Commit `55d46e63` | Review-Fix |
+
+**Nicht gemessen (Not covered):** Umschaltzeiten nach `05` Abschnitt 8 mit Median und Streuung gegen echte Quellen
+(Stufe 3 hat nur die Haken), 20 Clients 30 Minuten (`13` M-3), Umschaltlast über die API, RSS je FFmpeg und Backend
+(QSV, NVENC), Langläufe (72 Stunden, 7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari);
+für Stufe H Paketverlust unter Last je Netzmodus (Bridge mit Port, «host», `macvlan`/`ipvlan`) auf CT, Multicast durch
+`vmbr` auf pve2; für Stufe 1b die Zeiten der Massenbearbeitung und der Duplikate mit 10'000 Sendern auf CT 190; für
+Stufe 2 die Zahlen von `AK-L-118` (Grösse und Zeit auf CT 190), `AK-L-304`, der CT-Teil von `AK-L-023` und die
+Laufzeit einer Erinnerung bis zum Gerät (`09` M-8, Push im Testbetrieb gesperrt); für Stufe 3 die Langläufe
+(`AK-L-103` 24 Stunden, `-305`, `-306` 72 Stunden und 7 Tage), 1'000 Wechsel auf CT (`-302`), Überlast (`13` M-7) und
+echte Anbieter mit nur einer Verbindung.
 
 **Bekannte Grösse ohne Messung:** `getLivePlaySegment` liefert ein Segment als Kopie aus dem Ring (`[]byte`). Der
 Ring überschreibt sich laufend; eine Antwort, die während des Sendens aus dem Ring liest, müsste mitten im Segment

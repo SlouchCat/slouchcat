@@ -194,6 +194,10 @@ type Options struct {
 	LiveNotifyTitle LiveNotifyTitlesService
 	LiveEPGSources  LiveEPGSourceService
 	LiveEPGMappings LiveEPGMappingService
+	// The reception of stage 3 (contract 1.50.0): the named schedules and the switch to the next
+	// source of a receiver; a nil service answers 501 on its operations.
+	LiveSchedules    LiveScheduleService
+	LiveSourceSwitch LiveSourceSwitchService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.

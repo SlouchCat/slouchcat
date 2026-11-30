@@ -9,6 +9,7 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
+  ChannelStatus,
   ChoiceChips,
   Notice,
   ProgrammeRow,
@@ -19,7 +20,15 @@ import {
   SpatialPage,
   StationLogo,
 } from '@/ui';
-import { channelLogo, channelProgress, channelTitle, favoriteOf } from './labels';
+import {
+  channelLogo,
+  channelProgress,
+  channelStatus,
+  channelTitle,
+  favoriteOf,
+  isBlocked,
+  programmeStatus,
+} from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import { dayProgrammeQuery, remindersQuery } from './programmes';
@@ -65,6 +74,8 @@ export function LiveChannelProgrammePage() {
   const { toggle, status } = useFavoriteToggle();
   const data = programme.data;
   const head = data?.channel ?? channel.data;
+  const blocked = head !== undefined && isBlocked(head);
+  const headStatus = head && channelStatus(t, head);
   useDocumentTitle(head ? channelTitle(head) : t('live.programme.channelProgramme'));
 
   // The running programme comes into view once, when the day opens (14 section 3.15).
@@ -100,7 +111,8 @@ export function LiveChannelProgrammePage() {
               <SpatialGroup className={styles.actions} ordered>
                 <SpatialButtonLink
                   focusKey={WATCH_KEY}
-                  variant="primary"
+                  // It may be allowed since the list was read: still there, but not the first.
+                  variant={isBlocked(head) ? 'secondary' : 'primary'}
                   icon="play"
                   href={paths.liveWatch(head.id)}
                 >
@@ -117,6 +129,7 @@ export function LiveChannelProgrammePage() {
               </SpatialGroup>
             </div>
           )}
+          {headStatus && <ChannelStatus status={headStatus} />}
           <p className={styles.dayLine}>{t('live.programme.channelProgramme')}</p>
         </div>
         {status}
@@ -180,6 +193,11 @@ export function LiveChannelProgrammePage() {
               }
               const running = isRunning(item.start, item.stop, now);
               const past = !running && item.start < now;
+              // Nobody can watch the channel: nothing on it runs, but what is on stays marked
+              // (14 section 3.15) by its ground and «Jetzt», the time of the programme.
+              const playing = running && !blocked;
+              // The head is out of view in the evening, so the rows say why it does not play.
+              const status = past || !head ? undefined : programmeStatus(t, head, running);
               const set = byRef.get(item.ref);
               return (
                 <li key={item.ref} data-running={running ? '' : undefined}>
@@ -190,9 +208,17 @@ export function LiveChannelProgrammePage() {
                     meta={item.flags?.includes('new') ? t('live.epg.new') : undefined}
                     state={running ? 'live' : past ? 'past' : 'upcoming'}
                     stateText={
-                      running ? t('live.epg.running') : past ? t('live.epg.ended') : undefined
+                      playing
+                        ? t('live.epg.running')
+                        : running
+                          ? t('live.epg.now')
+                          : past
+                            ? t('live.epg.ended')
+                            : undefined
                     }
-                    progress={running ? channelProgress(t, item, now) : undefined}
+                    progress={playing ? channelProgress(t, item, now) : undefined}
+                    status={running ? status : undefined}
+                    statusMark={running ? undefined : status}
                     reminder={
                       set
                         ? t('live.reminders.reminds', { lead: leadLabel(t, set.leadMinutes) })

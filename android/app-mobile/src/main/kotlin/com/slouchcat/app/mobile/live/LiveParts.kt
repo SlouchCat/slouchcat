@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,14 +35,21 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveListMessage
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.design.SlouchcatChip
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
@@ -87,16 +96,39 @@ fun watchLabel(channel: LiveChannel): String =
     channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) }
         ?: stringResource(R.string.live_channels_watch, channel.name)
 
+/** The word of a status: «Gestört», «Noch nicht freigegeben». */
+@Composable
+fun statusWord(status: LiveChannelStatus): String = stringResource(
+    when (status) {
+        LiveChannelStatus.Disturbed -> R.string.live_channels_disturbed
+        LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermitted
+    },
+)
+
+/** What a status means: «Gerade nicht erreichbar», «Gilt für alle Profile. …». */
+@Composable
+private fun statusText(status: LiveChannelStatus): String = stringResource(
+    when (status) {
+        LiveChannelStatus.Disturbed -> R.string.live_channels_unavailable
+        LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermittedText
+    },
+)
+
+/** The status of a channel as a screen reader says it: «Noch nicht freigegeben · Gilt für alle Profile. …». */
+@Composable
+fun statusLine(status: LiveChannelStatus): String = statusWord(status) + stringResource(R.string.format_separator) + statusText(status)
+
 /**
- * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar»;
- * since stage 2 what runs now («Tagesschau, 20:00–20:15»), else «Keine Programmdaten».
+ * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar» or
+ * «Noch nicht freigegeben · Gilt für alle Profile. …» ([LiveChannelStatus]); since stage 2 what runs
+ * now («Tagesschau, 20:00–20:15»), else «Keine Programmdaten».
  */
 @Composable
 fun channelLine(channel: LiveChannel): String {
     val now = channel.now
+    val status = channel.status
     return when {
-        channel.state == LiveChannelState.DISTURBED ->
-            stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
+        status != null -> statusLine(status)
         now != null -> listOf(now.title, programmeRange(now)).joinToString(", ")
         else -> stringResource(R.string.live_epg_none)
     }
@@ -201,7 +233,8 @@ private fun ChannelNumber(channel: LiveChannel) {
 /**
  * A channel of a list (`ChannelRow`, mockup `lh02Row` on the phone, two lines): number, logo, name,
  * below it the line of the channel; the heart at the end. A tap on the row switches it on;
- * [current]: the channel that plays (marked, «Läuft gerade»). [onFavorite] `null`: no heart.
+ * [current]: the chosen channel (marked); [playing]: it plays («Läuft gerade»), not after a failed
+ * start. [onFavorite] `null`: no heart.
  */
 @Composable
 fun ChannelRow(
@@ -212,14 +245,16 @@ fun ChannelRow(
     onFavorite: (() -> Unit)? = null,
     busy: Boolean = false,
     current: Boolean = false,
+    playing: Boolean = current,
     /** Since stage 2 (`14` LS-02 «Menü ⋯»): the sheet of the channel. */
     onMenu: (() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val line = channelLine(channel)
+    val watch = watchLabel(channel)
     val label = listOfNotNull(
-        watchLabel(channel),
-        stringResource(R.string.live_player_current).takeIf { current },
+        watch,
+        stringResource(R.string.live_player_current).takeIf { playing },
         line,
     ).joinToString(", ")
     Row(
@@ -233,7 +268,8 @@ fun ChannelRow(
             Modifier
                 .weight(1f)
                 .heightIn(min = 64.dp)
-                .clickable(role = Role.Button, onClickLabel = label, onClick = onWatch)
+                // What a tap does, not the whole label again.
+                .clickable(role = Role.Button, onClickLabel = watch, onClick = onWatch)
                 .semantics(mergeDescendants = true) {
                     contentDescription = label
                     if (current) selected = true
@@ -248,7 +284,7 @@ fun ChannelRow(
                 Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 ChannelStateLine(channel)
             }
-            if (current) SlouchcatIconImage(SlouchcatIcon.Play, contentDescription = null, size = 16.dp, tint = c.tx)
+            if (playing) SlouchcatIconImage(SlouchcatIcon.Play, contentDescription = null, size = 16.dp, tint = c.tx)
         }
         if (onFavorite != null) {
             val heart = stringResource(if (channel.favorite) R.string.live_channels_favorite_remove else R.string.live_channels_favorite_add, channel.name)
@@ -270,14 +306,20 @@ fun ChannelRow(
 /**
  * The line under a channel name, the same on card, row, banner and info card (`14` 3.2): a
  * disturbed channel shows the sign and the word «Gestört», then «Gerade nicht erreichbar», all in
- * the warning colour; since stage 2 what runs now (title, «20:10–22:00», the progress, `14` 4.2
+ * the warning colour; a channel without its confirmation the calm line of [NotPermittedLine]; since
+ * stage 2 what runs now (title, «20:10–22:00», the progress, `14` 4.2
  * Handy: «Danach» is left out); else «Keine Programmdaten» (muted).
  */
 @Composable
 fun ChannelStateLine(channel: LiveChannel, now: Long = rememberNow()) {
     val c = SlouchcatTheme.colors
     val running = channel.now
-    if (channel.state != LiveChannelState.DISTURBED && running != null) {
+    val status = channel.status
+    if (status != null) {
+        StatusLine(status)
+        return
+    }
+    if (running != null) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(running.title, style = SlouchcatType.caption, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -287,10 +329,17 @@ fun ChannelStateLine(channel: LiveChannel, now: Long = rememberNow()) {
         }
         return
     }
-    if (channel.state != LiveChannelState.DISTURBED) {
-        Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** A status as a line: an outage in the warning colour on one line, a missing confirmation as [NotPermittedLine]. */
+@Composable
+fun StatusLine(status: LiveChannelStatus) {
+    if (status == LiveChannelStatus.NotPermitted) {
+        NotPermittedLine()
         return
     }
+    val c = SlouchcatTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 14.dp, tint = c.warn)
         Text(stringResource(R.string.live_channels_disturbed), style = SlouchcatType.label, color = c.warn, maxLines = 1)
@@ -305,6 +354,59 @@ fun ChannelStateLine(channel: LiveChannel, now: Long = rememberNow()) {
 }
 
 /**
+ * «Noch nicht freigegeben · Gilt für alle Profile. …» with a lock (contract 1.50.0): a missing
+ * confirmation, no outage, so never the warning colour. One running text that keeps all its words
+ * (on a card or with a large font over several lines), the lock beside the first line; no line
+ * starts with the dot.
+ */
+@Composable
+fun NotPermittedLine(modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.height(with(LocalDensity.current) { SlouchcatType.caption.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
+            StatusSign(LiveChannelStatus.NotPermitted)
+        }
+        val word = statusWord(LiveChannelStatus.NotPermitted)
+        val rest = stringResource(R.string.format_separator).replaceFirst(' ', NO_BREAK_SPACE) + statusText(LiveChannelStatus.NotPermitted)
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = c.tx, fontWeight = FontWeight.SemiBold)) { append(word) }
+                append(rest)
+            },
+            style = SlouchcatType.caption,
+            color = c.tx2,
+        )
+    }
+}
+
+/**
+ * Only the sign and the word of a status, in a row among many, whose label says the whole line
+ * ([statusLine]). The web shows that line in such a row and keeps the short sign for the column of
+ * its guide; here it would take most of every row.
+ */
+@Composable
+fun StatusMark(status: LiveChannelStatus, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.height(with(LocalDensity.current) { SlouchcatType.label.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
+            StatusSign(status)
+        }
+        Text(statusWord(status), style = SlouchcatType.label, color = if (status == LiveChannelStatus.Disturbed) c.warn else c.tx)
+    }
+}
+
+/** The sign of a status, as large as its text (also with a large font): the warning, or the quiet lock. Silent. */
+@Composable
+fun StatusSign(status: LiveChannelStatus, modifier: Modifier = Modifier, size: TextUnit = 14.sp) {
+    val c = SlouchcatTheme.colors
+    val dp = with(LocalDensity.current) { size.toDp() }
+    when (status) {
+        LiveChannelStatus.Disturbed -> SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, modifier = modifier, size = dp, tint = c.warn)
+        LiveChannelStatus.NotPermitted -> SlouchcatIconImage(SlouchcatIcon.Lock, contentDescription = null, modifier = modifier, size = dp, tint = c.tx2)
+    }
+}
+
+/**
  * The card of a channel in a row of LS-01 (`hpChCard`): number, logo and name at the top, the line
  * of the channel below; a heart on a favourite. A tap switches it on.
  */
@@ -313,7 +415,8 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onWatch: () -> Unit, mod
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(14.dp)
     val line = channelLine(channel)
-    val label = "${watchLabel(channel)}, $line"
+    val watch = watchLabel(channel)
+    val label = "$watch, $line"
     Column(
         modifier
             .width(CARD_WIDTH)
@@ -321,7 +424,7 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onWatch: () -> Unit, mod
             .clip(shape)
             .background(c.s1)
             .border(BorderStroke(1.dp, c.line), shape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onWatch)
+            .clickable(role = Role.Button, onClickLabel = watch, onClick = onWatch)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -357,6 +460,9 @@ fun LiveShortcut(title: String, hint: String, icon: SlouchcatIcon, onClick: () -
         Text(hint, style = SlouchcatType.caption, color = c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** Before the dot between a status and what it means: the dot stays with the word before it, as on the web. */
+private const val NO_BREAK_SPACE = '\u00A0'
 
 /** The width of a card of LS-01 (`.hp-cc`). */
 val CARD_WIDTH = 220.dp

@@ -36,4 +36,17 @@ export const Upcoming: Story = {
   args: { time: 'ab 21:45', progress: undefined, actionLabel: 'Details' },
 };
 
+/** On a channel that is not allowed yet: neither progress nor «running», the time stays. */
+export const NotPermitted: Story = {
+  args: {
+    progress: undefined,
+    actionLabel: 'Details',
+    status: {
+      kind: 'notPermitted',
+      label: 'Noch nicht freigegeben',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+  },
+};
+
 export const Focused: Story = { tags: ['press:Tab'] };

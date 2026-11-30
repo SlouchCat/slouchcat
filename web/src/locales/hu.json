@@ -2428,7 +2428,9 @@
         "v1": "Ön felel azért, hogy a megadott forrásokat használhatja és megoszthatja a háztartásában. A Slouchcat nem ellenőrzi a felhasználási jogokat.",
         "v2": "A Slouchcat nem számolja a kapcsolatokat szolgáltatónként, és nem ismer előfizetéseket. Azt, hogy a szolgáltató egyszerre hány kapcsolatot enged, Önnek kell szem előtt tartania. Minden nézett csatorna egy kapcsolatot foglal le; ugyanannak a csatornának több nézője közösen használja.",
         "v5": "A Slouchcat nem játssza le a másolásvédett streameket, és semmilyen védelmet nem kerül meg.",
-        "v6": "Az Xtream-hozzáférésekből a Slouchcat csak az élő TV-t veszi át. A szolgáltató filmjeit és sorozatait nem veszi át."
+        "v6": "Az Xtream-hozzáférésekből a Slouchcat csak az élő TV-t veszi át. A szolgáltató filmjeit és sorozatait nem veszi át.",
+        "v4": "Minden állandóan, előtöltéssel vagy ütemezés szerint vett csatorna lefoglal egy kapcsolatot a forráshoz, nézők nélkül is.",
+        "v7": "Csak egy kapcsolattal rendelkező hozzáférés? Akkor hagyja kikapcsolva az „A forrás csatornáinak előtöltése” beállítást; ez a gyári beállítás. A Slouchcat ekkor semmit sem vesz megelőzően ennek a forrásnak a csatornáiból. A Slouchcat nem számolja a kapcsolatokat, és nem ismer szolgáltatói korlátokat."
       },
       "errors": {
         "importRunning": "Ennek a forrásnak az importálása éppen fut. Próbálja újra, ha befejeződött.",
@@ -2436,7 +2438,9 @@
         "changed": "Időközben valami más fut ezen a forráson vagy csatornán. Ellenőrizze a számot, és erősítse meg újra.",
         "hasSource": "A csatornának még van forrása. Csak a forrás nélküli vagy az eltűnt csatornák törölhetők.",
         "active": "A csatorna engedélyezve van. Előbb kapcsolja ki.",
-        "conflict": "Ez a jelenlegi állapotban nem lehetséges."
+        "conflict": "Ez a jelenlegi állapotban nem lehetséges.",
+        "noOtherSource": "Ennek a csatornának nincs másik forrása, amelyre a Slouchcat most átválthatna.",
+        "defaultSchedule": "Az alapértelmezett ütemezés nem törölhető. Előbb válasszon másik alapértelmezést."
       },
       "code": {
         "unknown": "Hiba ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Ismeretlen karakterkészlet.",
         "not_xmltv": "A fájl nem XMLTV-fájl.",
         "epgTooLarge": "A műsoradat-fájl túl nagy.",
-        "disk_reserve": "A tárhelyen nincs elég hely ehhez a fájlhoz."
+        "disk_reserve": "A tárhelyen nincs elég hely ehhez a fájlhoz.",
+        "capacity": "A felső határ elérve.",
+        "source_rejected": "A forrás elutasít egy további kapcsolatot.",
+        "memory": "Kevés a memória.",
+        "yielded": "Átadta a helyét egy nézőnek."
       },
       "duration": {
         "days": "{{days}} nap {{hours}} óra",
@@ -2550,7 +2558,10 @@
           "epg_held": "„{{source}}” forrás új fájlja visszatartva: sokkal kevesebb műsort tartalmaz, mint eddig. Az eddigi műsoradat megmarad.",
           "channels_without_epg_one": "{{count}} aktív csatorna műsoradat nélkül.",
           "channels_without_epg_other": "{{count}} aktív csatorna műsoradat nélkül.",
-          "reminders_paused": "Az emlékeztetők várakoznak: az „Emlékeztető kézbesítése” feladattípus szünetel."
+          "reminders_paused": "Az emlékeztetők várakoznak: az „Emlékeztető kézbesítése” feladattípus szünetel.",
+          "channel_deferred": "A(z) {{channel}} csatorna {{time}} óta félre van téve: {{reason}} A Slouchcat magától elindítja, amint lesz hely.",
+          "source_not_permitted_one": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
+          "source_not_permitted_other": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban."
         },
         "link": {
           "diagnostics": "Diagnosztika megnyitása",
@@ -2558,7 +2569,9 @@
           "edit": "Forrás szerkesztése",
           "epgSource": "Műsoradat megnyitása",
           "mapping": "Hozzárendelések megnyitása",
-          "jobs": "Háttérfeladatok megnyitása"
+          "jobs": "Háttérfeladatok megnyitása",
+          "streams": "Streamek megnyitása",
+          "reception": "Vétel megnyitása"
         },
         "all": "Mind az Élő TV-ben"
       },
@@ -2580,13 +2593,16 @@
           "transcodes_other": "{{number}} átkódolás",
           "targets": "Rögzített célok az otthoni hálózatban",
           "targetsNote_one": "{{number}} forrásnál",
-          "targetsNote_other": "{{number}} forrásnál"
+          "targetsNote_other": "{{number}} forrásnál",
+          "ingestsDeferred_one": "ebből félretéve: {{number}}",
+          "ingestsDeferred_other": "ebből félretéve: {{number}}"
         },
         "state": {
           "ready": "Üzemkész",
           "limited": "Korlátozott",
           "limitedNote_one": "{{number}} csatorna zavart",
           "limitedNote_other": "{{number}} csatorna zavart",
+          "notPermittedNote": "Nem engedélyezett csatornák",
           "noSource": "Nincs forrás"
         },
         "ingests": {
@@ -2601,7 +2617,10 @@
           "ram": "A Slouchcat RAM-használata",
           "ring": "Indítási pufferek a memóriában",
           "ringOf": "{{used}} / {{budget}}",
-          "missing": "– (ezen a rendszeren nem érhető el)"
+          "missing": "– (ezen a rendszeren nem érhető el)",
+          "precaution": "Megelőző vétel",
+          "precautionValue_one": "{{number}} bemenet nézők nélkül",
+          "precautionValue_other": "{{number}} bemenet nézők nélkül"
         },
         "epg": {
           "title": "Műsoradat",
@@ -2626,7 +2645,8 @@
           "channels": "Csatornák",
           "import": "Utolsó frissítés",
           "next": "Következő",
-          "actions": "Műveletek"
+          "actions": "Műveletek",
+          "preload": "Előtöltés"
         },
         "kind": {
           "m3u_url": "M3U-URL",
@@ -2686,7 +2706,8 @@
           "noRuns": "Még nem volt importálás.",
           "targets": "Rögzített célok az otthoni hálózatban",
           "interface": "Interfész",
-          "refresh": "Frissítés"
+          "refresh": "Frissítés",
+          "preload": "A forrás csatornáinak előtöltése"
         },
         "targets_one": "{{number}} rögzített cél az otthoni hálózatban",
         "targets_other": "{{number}} rögzített cél az otthoni hálózatban",
@@ -2845,7 +2866,8 @@
           "headers": "Fejlécek és User-Agent",
           "origins": "Eredetek",
           "takeover": "Átvétel",
-          "refresh": "Frissítés"
+          "refresh": "Frissítés",
+          "preload": "Előtöltés"
         },
         "summary": {
           "access": "felhasználó és jelszó beállítva",
@@ -2937,17 +2959,14 @@
         "deleteBody_one": "{{count}} profil kedvencként jelölte; a kedvenc elvész.",
         "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
         "deleted": "„{{name}}” törölve.",
-        "blockedLocal_one": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célra mutat.",
-        "blockedLocal_other": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
-        "blockedLocalBody": "A Slouchcat nem hívta meg őket, és addig soha nem kapcsolódik hozzájuk, amíg nem engedélyezi a céljukat ennél a forrásnál.",
         "held": {
+          "missing": "Az új listában kevesebb a csatorna, mint eddig (csökkenés: {{share}}%). A Slouchcat visszatartotta a listát, és egyetlen csatornát sem rejtett el.",
           "renamed_one": "Az új listában {{before}} csatornából {{after}} egyszerre más nevet kapott. A Slouchcat visszatartotta a listát, és semmit sem módosított.",
           "renamed_other": "Az új listában {{before}} csatornából {{after}} egyszerre más nevet kapott. A Slouchcat visszatartotta a listát, és semmit sem módosított.",
           "keep": "Eddigi megtartása",
           "applying": "„{{name}}” forrás listájának átvétele folyamatban.",
           "applied": "A lista átvétele folyamatban. Az előrehaladás a forrásnál látható.",
           "toSource": "Ugrás a forráshoz",
-          "missing": "Az új listában kevesebb a csatorna, mint eddig (csökkenés: {{share}}%). A Slouchcat visszatartotta a listát, és egyetlen csatornát sem rejtett el.",
           "applyMissing_one": "Átvétel mégis, {{number}} csatorna elrejtése…",
           "applyMissing_other": "Átvétel mégis, {{number}} csatorna elrejtése…",
           "applyRenamed_one": "Átvétel mégis, {{number}} név módosítása…",
@@ -2963,7 +2982,14 @@
         },
         "wouldMissNote": "Ezek a csatornák hiányoznak az új listából. Amíg a lista vissza van tartva, a nézők továbbra is látják őket.",
         "groupsSkipped_one": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jön létre.",
-        "groupsSkipped_other": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jönnek létre."
+        "groupsSkipped_other": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jönnek létre.",
+        "blockedLocalWhere": "Mentés után a forrás a hálózatokat és a portokat itt mutatja: „{{panel}}”.",
+        "blockedLocal_one": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutat.",
+        "blockedLocal_other": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
+        "blockedLocalBody_one": "Ez a csatorna csak akkor nézhető, ha a célja engedélyezve van.",
+        "blockedLocalBody_other": "Ezek a csatornák csak akkor nézhetők, ha a céljaik engedélyezve vannak.",
+        "blockedLocalPast_one": "Ennél az importálásnál {{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutatott.",
+        "blockedLocalPast_other": "Ennél az importálásnál {{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutatott."
       },
       "channels": {
         "title": "Csatornák",
@@ -2985,7 +3011,11 @@
           "allSources": "Összes forrás",
           "allCategories": "Összes kategória",
           "group": "Csoport",
-          "allGroups": "Összes csoport"
+          "allGroups": "Összes csoport",
+          "strategy": "Vétel",
+          "allStrategies": "Mind",
+          "default": "Alapértelmezett",
+          "custom": "Saját stratégia"
         },
         "sort": {
           "number": "Szám",
@@ -3008,18 +3038,22 @@
           "sources": "Források",
           "status": "Állapot",
           "enabled": "Engedélyezve",
-          "choose": "Kijelölés"
+          "choose": "Kijelölés",
+          "strategy": "Vétel"
         },
         "inSource": "Forrás: {{name}}",
         "sourcesValue_one": "{{number}} (aktív: {{name}})",
         "sourcesValue_other": "{{number}} (aktív: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream nem engedélyezett",
+        "notPermittedStreams_other": "{{number}} stream nem engedélyezett",
         "status": {
           "available": "Elérhető",
           "disturbed": "Zavart",
           "missing": "Eltűnt",
           "no_source": "Forrás nélkül",
           "inactive": "Letiltva",
-          "new": "Új"
+          "new": "Új",
+          "not_permitted": "Az otthoni hálózatban lévő cél nem engedélyezett"
         },
         "statusSince": {
           "disturbed": "Zavart {{time}} óta",
@@ -3057,7 +3091,8 @@
           "technical": "Technika",
           "availability": "Elérhetőség",
           "usage": "Használat",
-          "epg": "Műsoradat"
+          "epg": "Műsoradat",
+          "reception": "Vétel"
         },
         "name": "Név",
         "resetName": "Vissza a forrásban szereplő névhez",
@@ -3079,7 +3114,9 @@
         "groupsHelp": "Saját csoportok és a forrásokból származó csoportok. Amit itt kiválaszt, azt a csatorna a frissítések során is megtartja.",
         "streamsSummary_one": "{{number}} forrás, aktív: {{name}}",
         "streamsSummary_other": "{{number}} forrás, aktív: {{name}}",
-        "streamsHelp": "Ha az első forrás kiesik, a Slouchcat a következő behangoláskor a következőt használja.",
+        "streamsSummaryBlocked_one": "{{number}} forrás, nem engedélyezett",
+        "streamsSummaryBlocked_other": "{{number}} forrás, egyik sem engedélyezett",
+        "streamsHelp": "Ha az első forrás kiesik, a Slouchcat a következőre vált.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "még nincs ellenőrizve",
@@ -3135,7 +3172,12 @@
         "splitViewers_one": "Ha a csatorna most ezen a forráson keresztül fut, {{count}} lejátszás 5 másodpercen belül véget ér.",
         "splitViewers_other": "Ha a csatorna most ezen a forráson keresztül fut, {{count}} lejátszás 5 másodpercen belül véget ér.",
         "splitAction": "Leválasztás",
-        "splitDone": "„{{name}}” mostantól önálló csatorna."
+        "splitDone": "„{{name}}” mostantól önálló csatorna.",
+        "reception": "Stratégia",
+        "receptionHelp": "Az előtöltést a Vétel alatti beállítások és „A forrás csatornáinak előtöltése” kapcsoló szabályozza; az „Automatikusan” stratégiára vonatkozik, az „Állandóan” és az „Ütemezés szerint” stratégiára nem.",
+        "receptionYield": "A nézők nélkül futó állandó csatorna átadja a helyét egy új nézőnek, és ekkor „félretéve” állapotú; ha van nézője, soha nem adja át a helyét.",
+        "schedule": "Ütemezés",
+        "toReception": "Ütemezések a Vétel alatt"
       },
       "streams": {
         "title": "Aktív streamek",
@@ -3166,11 +3208,19 @@
           "running": "Fut",
           "reconnecting": "Várakozik",
           "disturbed": "Zavart",
-          "grace": "Türelmi idő"
+          "grace": "Türelmi idő",
+          "deferred": "Félretéve",
+          "not_permitted": "Az otthoni hálózatban lévő cél nem engedélyezett"
         },
         "attempt": "{{n}}. próbálkozás / {{of}}",
         "reason": {
-          "viewer": "Néző"
+          "viewer": "Néző",
+          "permanent": "Állandóan",
+          "scheduled": "Ütemezés",
+          "scheduledNamed": "Ütemezés: „{{name}}”",
+          "automatic": "Automatikusan",
+          "preload": "Előtöltve",
+          "check": "Ellenőrzés"
         },
         "viewers_one": "{{count}} néző",
         "viewers_other": "{{count}} néző",
@@ -3212,7 +3262,10 @@
           "buffer": "Kapott vételi puffer",
           "bufferValue": "{{granted}} / {{asked}}",
           "bufferLimited": "a gazdagép net.core.rmem_max értéke korlátozza; csúcsoknál csomagok vesznek el"
-        }
+        },
+        "nextSource": "Forrásváltás",
+        "nextSourceLabel": "{{name}}: váltás a következő forrásra",
+        "switching": "{{name}}: váltás a következő forrásra folyamatban."
       },
       "diagnostics": {
         "title": "Felügyelet és diagnosztika",
@@ -3239,7 +3292,9 @@
         "kind": {
           "unreachable": "Nem érhető el",
           "no_audio": "Nincs hang",
-          "reconnecting": "Újracsatlakozás"
+          "reconnecting": "Újracsatlakozás",
+          "frozen": "Elakadás",
+          "not_permitted": "Az otthoni hálózatban lévő cél nem engedélyezett"
         },
         "since": "{{time}} óta",
         "next": "következő próbálkozás: {{time}}",
@@ -3288,7 +3343,7 @@
           },
           "checks": {
             "label": "Szünetelő csatornák ellenőrzése",
-            "value": "csak bármely profil kedvenc csatornái; egyszerre egy ellenőrzés, soha nem olyan forrásnál, amelyből éppen vétel folyik"
+            "value": "kedvenc csatornák és ütemezéssel rendelkező csatornák az időablakuk előtt, a többi csak akkor, ha a Vétel alatt be van kapcsolva; egyszerre egy ellenőrzés, 5 másodperc szünettel, soha nem olyan forrásnál, amelyből éppen vétel folyik, vagy amelynek megelőző vétele szünetel"
           },
           "noRoundRobin": "Egy 10 000 csatornás listát nem ellenőriz sorban."
         },
@@ -3297,7 +3352,11 @@
         "checkHelp": "Sorban egyszer csatlakozik minden forráshoz, és addig olvas, amíg a stream elindul, legfeljebb az indítási határidőkig.",
         "copy": "Technikai adatok másolása",
         "copied": "Technikai adatok másolva.",
-        "copyFailed": "A másolás nem sikerült."
+        "copyFailed": "A másolás nem sikerült.",
+        "deferred": "Félretéve",
+        "switchesValue_one": "{{number}} forrásváltás",
+        "switchesValue_other": "{{number}} forrásváltás",
+        "switches": "Forrásváltások"
       },
       "events": {
         "kind": {
@@ -3312,7 +3371,21 @@
           "import_done": "importálás kész",
           "import_failed": "importálás sikertelen",
           "net_target_confirmed": "rögzített cél megerősítve",
-          "net_target_revoked": "rögzített cél visszavonva"
+          "net_target_revoked": "rögzített cél visszavonva",
+          "deferred": "félretéve",
+          "resumed": "ismét fut",
+          "resume_failed": "újraindítás sikertelen",
+          "source_switched": "forrás váltva",
+          "quarantine": "forrás ideiglenesen letiltva",
+          "frozen": "elakadás",
+          "no_audio": "nincs hang",
+          "no_video": "nincs kép",
+          "low_bitrate": "a bitráta beesett",
+          "cc_errors": "számlálóhibák a streamben",
+          "params_changed": "új streamparaméterek",
+          "still_picture": "állókép gyanúja",
+          "check_ok": "ellenőrzés sikeres",
+          "check_failed": "ellenőrzés sikertelen"
         },
         "target": "{{host}} · port {{port}}",
         "by": "{{account}} által",
@@ -3323,8 +3396,7 @@
       "netTargets": {
         "step": "2a · Rögzített célok az otthoni hálózatban",
         "panel": "Célok az otthoni hálózatban",
-        "intro": "Egyenként engedélyezze az otthoni hálózat minden olyan eszközét, amelyet ez a forrás elérhet: célonként egy címet és egy portot, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicast-csoport és 5000. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és a talált címeket tárolja.",
-        "none": "Nincsenek célok az otthoni hálózatban.",
+        "none": "Még nincs engedélyezett cél.",
         "label": "Rögzített célok az otthoni hálózatban",
         "fromHostname": "feloldva innen: {{hostname}}",
         "wide": "Hálózat vagy tartomány",
@@ -3424,7 +3496,9 @@
           "interface": "Ez az interfész (már) nem létezik. Válasszon egyet a listából.",
           "badUrl": "Érvénytelen cím. Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
           "protocol": "Válassza ki, hogyan éri el a Slouchcat a célt: lekérés HTTP-n keresztül vagy vétel UDP-n vagy RTP-n keresztül.",
-          "privilegedPort": "Az UDP és az RTP csak 1024-től kezdődő portokon figyel."
+          "privilegedPort": "Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
+          "tooFast_one": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már átvett célok a listában maradnak.",
+          "tooFast_other": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már átvett célok a listában maradnak."
         },
         "toStep": "Vissza a 2. lépéshez: cél megerősítése",
         "open": "Otthoni hálózati célok megnyitása",
@@ -3442,11 +3516,12 @@
         "revokeIdle": "Jelenleg semmi sem fut ezen a forráson keresztül.",
         "revokeAction": "Visszavonás",
         "outsideTitle": "Otthoni hálózati célok az engedélyezetteken kívül",
-        "outside_one": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutat. A Slouchcat soha nem kapcsolódik hozzá.",
-        "outside_other": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutat. A Slouchcat soha nem kapcsolódik hozzájuk.",
+        "outside_one": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutat. Engedély nélkül a Slouchcat nem kapcsolódik.",
+        "outside_other": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutat. Engedély nélkül a Slouchcat nem kapcsolódik.",
         "outsideLabel": "Hálózatok és portok az engedélyezetteken kívül",
         "outsideEntries_one": "{{number}} csatorna",
         "outsideEntries_other": "{{number}} csatorna",
+        "noNetwork": "A Slouchcat nem ismer hálózatot ezekhez a csatornákhoz. A cím és a port a csatornalistában található.",
         "udpTitle": "Az otthoni hálózat egy eszköze meghamisíthatja ezt a csatornát",
         "multicastMissingBody": "Multicasthoz a konténernek a gazdagép hálózatára (compose.live-hostnet.yaml kiegészítő fájl) vagy saját hálózatra van szüksége. A telepítési útmutató mindkettőt bemutatja.",
         "guide": "Telepítési útmutató: élő TV az otthoni hálózatból",
@@ -3461,7 +3536,62 @@
           },
           "epgOnly": "Csak lekérés HTTP-n vagy HTTPS-en keresztül: így kéri le az EPG-forrás a fájlját."
         },
-        "epgIntro": "Egyenként engedélyezze az otthoni hálózat minden olyan eszközét, amelyről ez az EPG-forrás a fájlját lekéri: célonként egy címet és egy portot, például 192.168.1.20 és 8080. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja. A loopback és maga a kiszolgáló soha nem engedélyezett."
+        "epgIntro": "Egyenként engedélyezze az otthoni hálózat minden olyan eszközét, amelyről ez az EPG-forrás a fájlját lekéri: célonként egy címet és egy portot, például 192.168.1.20 és 8080. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja. A loopback és maga a kiszolgáló soha nem engedélyezett.",
+        "steps": {
+          "device": "Adja meg az ebben a hálózatban lévő eszközt ezzel a porttal; több sor esetén mindegyiket külön.",
+          "check": "Válassza a következőt: „{{check}}”, majd: „{{take}}”.",
+          "save": "Erősítse meg az engedélyt, és válassza a következőt: „{{save}}”.",
+          "interface": "Lent az „{{field}}” mezőben válassza ki azt az interfészt, amelyen a stream érkezik.",
+          "group": "Adjon meg egy multicastcsoportot ezen hálózatok egyikéből. A „{{wide}}” lehetőséggel egy cél több egymást követő csoportot is lefed, legfeljebb {{prefix}} méretig, és szükség esetén egy legfeljebb {{ports}} szomszédos portból álló tartományt.",
+          "sender": "Adja meg ezen hálózatok egyikéből a küldő címét, ahonnan a stream érkezik.",
+          "port": "Használja ugyanannak a sornak a portját és az UDP-n vagy RTP-n keresztüli vételt.",
+          "checkWide": "Válassza a következőt: „{{check}}”. Hálózat esetén ezután adja meg a második megerősítést. Majd válassza a következőt: „{{take}}”.",
+          "revokeFirst": "Lent először vonjon vissza egy célt, amelyre nincs szüksége. Ezután újra megjelenik a következő: „{{add}}”.",
+          "several": "Minden további célt ugyanígy adjon meg.",
+          "together": "Több célt együtt is menthet, legkésőbb {{minutes}} perccel az első ellenőrzés („{{check}}”) után.",
+          "saveWizard": "Erősítse meg az engedélyt, és válassza a következőt: „{{next}}”. A célokat csak ez menti: „{{apply}}”, legkésőbb {{minutes}} perccel az első ellenőrzés („{{check}}”) után.",
+          "afterRevoke": "A visszavonás után újra megjelenik a következő: „{{add}}”, a cél megadásának lépéseivel.",
+          "widenGroup_one": "Az Ön célja ({{ports}}): ha a hálózatában vannak csatornák ezen a porton ({{port}}), vonja vissza, és adja meg újra ezzel a tartománnyal ({{from}}–{{to}}).",
+          "widenGroup_other": "Az Ön {{count}} célja ({{ports}}): vonja vissza mindegyiket, amelynek a hálózatában csatornák vannak ezen a porton ({{port}}), és adja meg újra ezzel a tartománnyal ({{from}}–{{to}}).",
+          "widenFar_one": "Az Ön célja ({{ports}}) nem tudja felvenni ezt a portot ({{port}}): egy mindkettőt tartalmazó tartomány több mint {{span}} portból állna.",
+          "widenFar_other": "Az Ön {{count}} célja ({{ports}}) nem tudja felvenni ezt a portot ({{port}}): egy mindkettőt tartalmazó tartomány több mint {{span}} portból állna.",
+          "whichUnknown_one": "Céljai a teljes hálózatot lefedik ({{network}}). A Slouchcat nem mutatja meg, melyikük tartalmazza a csatornákat ezen a porton ({{port}}): kétség esetén az összes célt e port nélkül ({{count}}).",
+          "whichUnknown_other": "Céljai a teljes hálózatot lefedik ({{network}}). A Slouchcat nem mutatja meg, melyikük tartalmazza a csatornákat ezen a porton ({{port}}): kétség esetén az összes célt e port nélkül ({{count}}).",
+          "outside": "Céljai nem fedik le a teljes hálózatot ({{network}}): az ezen a porton ({{port}}) lévő csatornák rajtuk kívül is lehetnek, és akkor további célra van szükségük.",
+          "roomAtLimit": "Ehhez csak akkor lesz hely, ha visszavon egy célt, amelyre nincs szüksége, vagy az egyes címeket egy hálózattal ({{prefix}}) helyettesíti.",
+          "rangeNote": "Egy tartomány a köztes portokat is engedélyezi. Ha visszavon egy célt, az azon keresztül futó vétel a mentés után 5 másodpercen belül megszakad.",
+          "portRange": "Használja ehhez a mezőben már szereplő tartományt ({{from}}–{{to}}) és az UDP-n vagy RTP-n keresztüli vételt. Ez lefedi a portot ({{port}}) és az ebben a hálózatban lévő többi célja portjait."
+        },
+        "progress": "Megerősített célok: {{confirmed}} / legfeljebb {{max}}",
+        "unsavedCount": "még nincs mentve: {{number}}",
+        "kinds": {
+          "http": "Lekérés HTTP-n vagy HTTPS-en keresztül",
+          "multicast": "Multicastcsoportok UDP-n vagy RTP-n keresztül",
+          "udp": "UDP vagy RTP közvetlenül egy küldő címéről"
+        },
+        "many": {
+          "title": "Sok csoport",
+          "size": "Egy /24-es hálózat 16 darab /28-as hálózatból áll. Ezek utolsó száma 0-nál, 16-nál, 32-nél és így tovább 240-ig kezdődik.",
+          "each": "Minden /28-as hálózat külön cél, saját második megerősítéssel. Csak azokat a hálózatokat használja, amelyekre valóban szüksége van.",
+          "limit": "Forrásonként legfeljebb {{max}} cél lehetséges. Egy porttal pontosan egy /24-es hálózatot fednek le.",
+          "ports": "Egy cél egy legfeljebb {{ports}} szomszédos portból álló tartományt is lefedhet. Ekkor a {{max}} cél ugyanazt a /24-es hálózatot fedi le a tartomány összes portjával. Egy második /24-es hálózathoz vagy egymástól távolabb eső portokhoz nem marad szabad cél.",
+          "rate": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Több hálózat esetén {{max}} ellenőrzés után várjon egy percet, mielőtt a következőket ellenőrzi.",
+          "v6": "IPv6 esetén a Slouchcat /64-es hálózatokat mutat. Egy cél legfeljebb egy /124-es hálózatot fed le, azaz 16 címet. Ezért még {{max}} cél sem fed le soha egy teljes /64-es hálózatot. Csak azokat a csoportokat vagy kis hálózatokat használja, amelyekre valóban szüksége van."
+        },
+        "limitTitle": "A forrás mind a {{max}} célja foglalt",
+        "maxNext": "Új cél hozzáadásához előbb vonjon vissza vagy távolítson el egyet.",
+        "interfaceMissing": "Nincs kiválasztott interfész",
+        "interfaceMissingBody": "Interfész nélkül a Slouchcat ehhez a forráshoz semmit sem fogad UDP-n, RTP-n vagy multicaston keresztül, még a megerősített célokból sem.",
+        "summaryNoInterface": "hiányzik az interfész",
+        "intro": "Engedélyezze az otthoni hálózat minden olyan célját, amelyet ez a forrás elérhet. Egy cél egy cím egy porttal, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicastcsoport és 5000; a „{{wide}}” lehetőséggel egy kis hálózat vagy egy porttartomány is. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és menti a talált címeket.",
+        "own": "Céljai a hálózatban ({{network}}): {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitBody_other": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitUnsaved": "Mind a {{max}} cél foglalt. Mentés után látja, hogy várnak-e még csatornák.",
+        "takeSingle": "Átvétel célként",
+        "takeNewSingle": "Új cím átvétele"
       },
       "refresh": {
         "byHand": "csak kézzel",
@@ -3490,7 +3620,8 @@
           "language": "Nyelv…",
           "category": "Kategória…",
           "numbers": "Számok kiosztása…",
-          "merge": "Egyesítés…"
+          "merge": "Egyesítés…",
+          "strategy": "Vétel…"
         },
         "title": {
           "enable": "Csatornák engedélyezése",
@@ -3500,7 +3631,8 @@
           "country": "Ország beállítása",
           "language": "Nyelv beállítása",
           "category": "Kategória",
-          "numbers": "Számok kiosztása"
+          "numbers": "Számok kiosztása",
+          "strategy": "Vétel"
         },
         "appliesTo_one": "{{number}} csatornára vonatkozik.",
         "appliesTo_other": "{{number}} csatornára vonatkozik.",
@@ -3527,8 +3659,8 @@
         "changed_other": "{{number}} csatorna módosítva.",
         "numbered_one": "{{number}} szám kiosztva.",
         "numbered_other": "{{number}} szám kiosztva.",
-        "more": "… és még {{number}}.",
         "numberTaken": "{{name}}: a számot már {{other}} kapta.",
+        "more": "… és még {{number}}.",
         "menu": "Műveletek…",
         "numbersAll": "Összes szám kiosztása…",
         "refused_one": "Nincs kiosztás: {{number}} csatornánál nem megfelelő a szám.",
@@ -3536,13 +3668,17 @@
         "outOfRange": "{{name}}: a szám a tartományon kívül esik (legfeljebb {{max}}).",
         "rowError": "{{name}}: a szám nem lehetséges.",
         "numberMin": "Legalább 1.",
-        "tooMany": "A szűrők több mint {{max}} csatornára illenek. Szűkítse őket, és próbálja újra."
+        "tooMany": "A szűrők több mint {{max}} csatornára illenek. Szűkítse őket, és próbálja újra.",
+        "strategy": "Stratégia",
+        "schedule": "Ütemezés",
+        "noSchedules": "Még nincs ütemezés. Hozzon létre egyet itt: Vétel › Ütemezések."
       },
       "groups": {
         "intro": "A csoportok a nézők számára rendezik a csatornákat. Nem jogosultságok: aki nézhet élő TV-t, minden aktív csatornát lát.",
         "add": "Csoport hozzáadása",
         "addTitle": "Csoport hozzáadása",
         "editTitle": "„{{name}}” csoport szerkesztése",
+        "close": "Csoportszerkesztés bezárása",
         "caption": "Csatornacsoportok",
         "empty": "Nincsenek csoportok.",
         "columns": {
@@ -3583,7 +3719,6 @@
         "sourceChannels": "A csoport csatornáit „{{name}}” forrás szolgáltatja. A csoportot átnevezheti és elrejtheti.",
         "save": "Mentés",
         "saved": "„{{name}}” csoport mentve.",
-        "close": "Csoportszerkesztés bezárása",
         "strip": "Csoportok számokban",
         "countAll": "Csoportok",
         "countVisible": "Látható a nézőknek",
@@ -3997,6 +4132,213 @@
           "save": "Beállítások mentése",
           "saved": "Beállítások mentve."
         }
+      },
+      "reception": {
+        "title": "Vétel",
+        "intro": "Hogyan veszi a Slouchcat a csatornákat: állandóan, automatikusan, igény szerint vagy ütemezés szerint, ehhez jön az előtöltés, az ütemezések és a csatornánkénti kivételek. Az állandó vétel nem felvétel.",
+        "tabs": {
+          "label": "Vétel",
+          "strategy": "Stratégia",
+          "schedules": "Ütemezések",
+          "exceptions": "Kivételek"
+        },
+        "strategy": {
+          "on_demand": "Igény szerint",
+          "permanent": "Állandóan",
+          "automatic": "Automatikusan",
+          "scheduled": "Ütemezés szerint",
+          "default": "Kiszolgáló alapértelmezése"
+        },
+        "lower": {
+          "on_demand": "igény szerint",
+          "permanent": "állandóan",
+          "automatic": "automatikusan",
+          "scheduled": "ütemezés szerint"
+        },
+        "defaultOf": "Alapértelmezett ({{strategy}})",
+        "scheduledWith": "Ütemezés szerint: „{{name}}”",
+        "explain": {
+          "permanent": "A Slouchcat éjjel-nappal veszi a csatornát, nézők nélkül is.",
+          "automatic": "Amíg a háztartásban valaki élő TV-t néz, a kiszolgáló készenlétben tartja az elmúlt 14 nap legnézettebb csatornáit, és utána még 10 percig.",
+          "on_demand": "Vétel csak akkor, ha valaki néz.",
+          "scheduled": "Vétel egy ütemezés időablakaiban („Ütemezések” lap), nézők nélkül is; azokon kívül úgy, mint „Igény szerint”.",
+          "permanentDefault": "A Slouchcat minden saját stratégia nélküli aktív csatornát éjjel-nappal vesz, nézők nélkül is; mindegyik lefoglal egy bemenetet és egy kapcsolatot a forrásához."
+        },
+        "settings": {
+          "cardDefault": "Vételi stratégia",
+          "default": "Alapértelmezés minden csatornához",
+          "defaultHelp": "Minden saját stratégia nélküli csatornára vonatkozik („Kivételek” lap).",
+          "defaultSchedule": "Alapértelmezett ütemezés",
+          "noSchedule": "Még nincs ütemezés. Előbb hozzon létre egyet.",
+          "toSchedules": "Ütemezésekhez",
+          "scheduleRequired": "Válasszon ütemezést.",
+          "cardPreload": "Előtöltés",
+          "preload": "Előtöltés (globális)",
+          "preloadHelp": "Ki: egyik forrásnál sincs előtöltés és „automatikusan”. Be: csak azoknál a forrásoknál, amelyeknél „A forrás csatornáinak előtöltése” be van kapcsolva (lent).",
+          "perDirection": "Szomszédos csatornák előtöltése",
+          "perDirectionHelp": "A csatornalista mindkét irányában, amerre valaki kapcsolgat.",
+          "perDirectionNone": "nincs",
+          "perDirectionValue": "{{count}} előtte és {{count}} utána",
+          "preloadMax": "Előtöltött csatornák összesen",
+          "preloadMaxHelp": "0 és 16 között, az összes nézőre együtt.",
+          "noTranscode": "Az előtöltés csak a vételt nyitja meg. Egy eszköz átkódolása csak akkor indul, ha valaki néz.",
+          "switchOnly": "Az előtöltés és az „automatikusan” csak azoknál a forrásoknál hat, amelyeknél „A forrás csatornáinak előtöltése: be” (lent).",
+          "resting": "Ha egy forrás elutasít egy további kapcsolatot, a forrás megelőző vétele magától szünetel (30 percig, ismétlődéskor tovább); a diagnosztika mutatja.",
+          "cardAutomatic": "Automatikusan",
+          "automaticKeep": "Az „automatikusan” által készenlétben tartott csatornák",
+          "automaticKeepHelp": "0 és 10 között: az elmúlt 14 nap legnézettebb csatornái.",
+          "automaticFavorites": "Először az éppen néző profilok kedvenc csatornái",
+          "automaticFavoritesHelp": "Az éppen néző profilok kedvenc csatornái a legnézettebbek elé kerülnek.",
+          "cardIngests": "Bemenetek és indítási puffer",
+          "grace": "Vétel megtartása az utolsó néző távozása után",
+          "graceHelp": "Csak akkor érvényes, ha egy néző magától távozik (leállítás, bezárt alkalmazás, 60 másodperc életjel nélkül). Csatornaváltás vagy egy időablak vége után a vétel azonnal véget ér.",
+          "seconds_one": "{{count}} másodperc",
+          "seconds_other": "{{count}} másodperc",
+          "minutes_one": "{{count}} perc",
+          "minutes_other": "{{count}} perc",
+          "maxIngests": "Bemenetek összesen",
+          "maxIngestsHelp": "1 és 200 között. Minden vett csatorna lefoglal egy bemenetet.",
+          "maxIngestsRange": "Adjon meg egy számot 1 és 200 között.",
+          "ringBudget": "Memória az indítási puffereknek",
+          "ringBudgetHelp": "Az indítási puffer mindig a memóriában van; csak a mérete állítható.",
+          "ringAuto": "Automatikus: a memória nyolcada, legfeljebb 512 MB (most {{size}})",
+          "restart": "Újraindítás után a kiszolgáló magától folytatja az állandóan és ütemezés szerint vett csatornák vételét, másodpercenként legfeljebb két indítással.",
+          "noEnd": "A beállítások módosítása nem állítja le a folyamatban lévő lejátszást.",
+          "cardChecks": "Szünetelő csatornák ellenőrzése",
+          "idleCheck": "Szünetelő csatornák ellenőrzése",
+          "idleCheckHelp": "Kedvenc csatornák és ütemezéssel rendelkező csatornák az időablakuk előtt; egyszerre egy ellenőrzés, soha nem olyan forrásnál, amelyből éppen vétel folyik.",
+          "idleCheckEvery_one": "óránként",
+          "idleCheckEvery_other": "{{count}} óránként",
+          "idleCheckOff": "ki",
+          "checkOthers": "A többi szünetelő csatorna ellenőrzése",
+          "checkOthersHelp": "Csatornánként legfeljebb naponta egyszer, egy éjszakai időablakban. Egy 10 000 csatornás listát nem ellenőriz sorban.",
+          "cardSources": "Források",
+          "sourcesHelp": "Az előtöltés beállítása, nem szolgáltatói korlát. Egy forrás módosítása vagy tesztelése után a megelőző vétele ismét legfeljebb 30 percig szünetel.",
+          "sourcesNone": "Még nincs forrás.",
+          "sourceSwitch": "Csatornák előtöltése: „{{name}}”",
+          "toDiagnostics": "Diagnosztika",
+          "saved": "A vétel beállításai mentve.",
+          "sourcesMeta": "Előtöltés: {{number}} / {{max}} forrás",
+          "sourcesMetaNone": "Előtöltés: egy forrásnál sem",
+          "idleCheckSix": "6 óránként: a Slouchcat egy kedvenc csatornát naponta legfeljebb négyszer ellenőriz."
+        },
+        "overHalfTitle": "Az állandóan és ütemezés szerint vett csatornák a bemenetek több mint felét foglalják le.",
+        "overHalfBody": "Ha közülük egy néző nélkül fut, átadja a helyét az új nézőknek; az állandó vételben ilyenkor hézagok vannak.",
+        "schedules": {
+          "add": "Ütemezés létrehozása",
+          "caption": "Ütemezések",
+          "columns": {
+            "name": "Név",
+            "times": "Időpontok",
+            "channels": "Csatornák",
+            "actions": "Műveletek"
+          },
+          "empty": "Még nincs ütemezés. Az ütemezés határozza meg, mikor veszi a Slouchcat az „Ütemezés szerint” beállítású csatornákat.",
+          "isDefault": "Alapértelmezett",
+          "edit": "Szerkesztés",
+          "editLabel": "{{name}} szerkesztése",
+          "delete": "Törlés",
+          "deleteLabel": "{{name}} törlése",
+          "deleteTitle": "Törli ezt az ütemezést: „{{name}}”?",
+          "deleteBody_one": "{{number}} csatorna használja ezt: „{{name}}”. Visszaáll az alapértelmezésre.",
+          "deleteBody_other": "{{number}} csatorna használja ezt: „{{name}}”. Visszaállnak az alapértelmezésre.",
+          "deleteBodyNone": "Egy csatorna sem használja ezt: „{{name}}”.",
+          "deleted_one": "Ütemezés törölve: „{{name}}”; {{number}} csatorna ismét az alapértelmezést követi.",
+          "deleted_other": "Ütemezés törölve: „{{name}}”; {{number}} csatorna ismét az alapértelmezést követi.",
+          "defaultLocked": "Az alapértelmezett ütemezés nem törölhető. Előbb válasszon másik alapértelmezést.",
+          "independent": "Az ütemezések nem függnek a forrás kapcsolójától: aki egy csatornát ütemezés szerint vesz, szándékosan állította be így.",
+          "titleNew": "Ütemezés létrehozása",
+          "titleEdit": "Ütemezés módosítása: „{{name}}”",
+          "name": "Név",
+          "window": "{{n}}. időablak",
+          "weekdays": "A hét napjai",
+          "from": "Ettől",
+          "to": "Eddig",
+          "toHelp": "Ha egy időablak a kezdete előtt ér véget, éjfélen át a következő napba nyúlik.",
+          "addWindow": "Időablak hozzáadása",
+          "removeWindow": "{{n}}. időablak eltávolítása",
+          "timeZone": "Időzóna: {{zone}}",
+          "timeZoneServer": "Időzóna: a kiszolgálóé",
+          "noDay": "Válasszon legalább egy napot.",
+          "sameTime": "A kezdet és a vég azonos.",
+          "badTime": "Adjon meg egy időpontot.",
+          "windowsInvalid": "Az egyik időablak érvénytelen.",
+          "create": "Létrehozás",
+          "save": "Mentés",
+          "created": "Ütemezés létrehozva: „{{name}}”.",
+          "saved": "Ütemezés mentve: „{{name}}”.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}",
+          "midnight": "éjfélig (24:00)"
+        },
+        "exceptions": {
+          "strip": "Kivételek számokban",
+          "permanent": "Állandóan",
+          "scheduled": "Ütemezés szerint",
+          "deferred": "Félretéve",
+          "channels_one": "{{number}} csatorna",
+          "channels_other": "{{number}} csatorna",
+          "permanentNote": "az „Ütemezés szerint” csatornákkal együtt {{count}} / {{max}} bemenet",
+          "caption": "Saját stratégiájú csatornák",
+          "columns": {
+            "channel": "Csatorna",
+            "strategy": "Stratégia",
+            "state": "Állapot",
+            "actions": "Műveletek"
+          },
+          "empty": "Minden csatorna az alapértelmezést követi.",
+          "count_one": "{{number}} saját stratégiájú csatorna",
+          "count_other": "{{number}} saját stratégiájú csatorna",
+          "reset": "Vissza az alapértelmezésre",
+          "resetLabel": "{{name}}: vissza az alapértelmezésre",
+          "resetDone": "{{name}} ismét az alapértelmezést követi.",
+          "notReceived": "most nincs vétel",
+          "toChannels": "Módosítás a csatornalistában"
+        }
+      },
+      "precaution": {
+        "off": "ki",
+        "running": "be · fut",
+        "restingA": "be · szünetel eddig: {{time}} · A minta: a forrás elutasított egy további kapcsolatot",
+        "restingB": "be · szünetel eddig: {{time}} · B minta: a forrás bontotta a régebbi kapcsolatot; egykapcsolatos mód",
+        "summaryOff": "ki",
+        "summaryRunning": "be, fut",
+        "summaryRestingA": "be, szünetel eddig: {{time}} (A minta)",
+        "summaryRestingB": "be, szünetel eddig: {{time}} (B minta)",
+        "restingBadge": "a megelőző vétel szünetel eddig: {{time}}",
+        "hintChip": "Csak egy kapcsolat?",
+        "hint": "Csak egy kapcsolattal rendelkező hozzáférés: kapcsolja ki az előtöltést ennél: „{{name}}”. A forrás elutasított egy további kapcsolatot, vagy bontotta a régebbit.",
+        "label": "A forrás csatornáinak előtöltése",
+        "help": "Be: a Slouchcat megelőzően veheti a forrás csatornáit akkor is, ha senki sem néz (szomszédos csatornák előtöltése, „automatikusan” stratégia). A kapcsoló nem érinti az „Állandóan” és az „Ütemezés szerint” stratégiát, a nézőket és az ellenőrzéseket. Ha egy csatornának több forrásból vannak streamjei, a Slouchcat az első olyan streamen keresztül tölti elő, amelynek forrásánál a kapcsoló be van kapcsolva.",
+        "notLimit": "Ez az előtöltés beállítása, nem szolgáltatói korlát. A Slouchcat nem számolja a kapcsolatokat. Csak akkor kapcsolja be, ha a hozzáférése egyszerre több kapcsolatot is enged.",
+        "global": "Előtöltés minden forráshoz: Vétel"
+      },
+      "deferral": {
+        "yielded": "félretéve {{time}} óta: átadta a helyét egy nézőnek",
+        "capacity": "félretéve {{time}} óta: nem tudott elindulni, a felső határ elérve",
+        "source_rejected": "félretéve {{time}} óta: nem tudott elindulni, a forrás elutasítja",
+        "memory": "félretéve {{time}} óta: nem tudott elindulni, kevés a memória",
+        "attempts_one": "{{count}} próbálkozás",
+        "attempts_other": "{{count}} próbálkozás",
+        "next": "következő próbálkozás: {{time}}",
+        "comesBack": "A Slouchcat magától elindítja, amint az indítás 60 másodpercen át sikerülne."
+      },
+      "notPermitted": {
+        "body": "Ez nem üzemzavar. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
+        "title_one": "„{{name}}” forrás: {{number}} csatorna nem engedélyezett.",
+        "title_other": "„{{name}}” forrás: {{number}} csatorna nem engedélyezett.",
+        "badge_one": "{{number}} nem engedélyezett",
+        "badge_other": "{{number}} nem engedélyezett",
+        "label": "Nem engedélyezett",
+        "stillBlocked_one": "{{number}} csatorna még nem engedélyezett.",
+        "stillBlocked_other": "{{number}} csatorna még nem engedélyezett.",
+        "waiting_one": "{{number}} csatorna vár",
+        "waiting_other": "{{number}} csatorna vár",
+        "stillWaiting_one": "{{number}} csatorna még engedélyre vár.",
+        "stillWaiting_other": "{{number}} csatorna még engedélyre vár.",
+        "stillWaitingAll_one": "A kikapcsoltakkal együtt: {{number}}.",
+        "stillWaitingAll_other": "A kikapcsoltakkal együtt: {{number}}."
       }
     },
     "editor": {
@@ -5928,6 +6270,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Vétel"
       }
     },
     "server": {
@@ -10297,6 +10642,8 @@
       },
       "unavailable": "Jelenleg nem elérhető",
       "disturbed": "Zavart",
+      "notPermitted": "Még nem engedélyezett",
+      "notPermittedText": "Minden profilra vonatkozik. A kiszolgáló-adminisztrátor megváltoztathatja.",
       "noAudio": "Nincs hang",
       "noVideo": "Csak hang",
       "groupHead_one": "{{group}} · {{count, number}} csatorna",
@@ -10401,7 +10748,10 @@
       "at": "{{time}} órakor",
       "actions": "Műveletek: {{title}}",
       "preview": "Előnézet",
-      "chooseTime": "Időpont kiválasztása"
+      "chooseTime": "Időpont kiválasztása",
+      "overlayHint": "Enter: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Esc vagy G bezárja",
+      "overlaySwitchHint": "Enter megnézi: {{channel}} · Esc vagy G bezárja",
+      "cellSwitch": "{{cell}}, Enter átvált erre a csatornára"
     },
     "player": {
       "label": "Élő lejátszó",
@@ -10432,6 +10782,7 @@
       "reconnecting": "Újracsatlakozás …",
       "retryIn": "Következő próbálkozás {{seconds}} mp múlva",
       "fallback": "Átváltottunk tartalék forrásra.",
+      "fallbackBadge": "Tartalék forrás",
       "retuned": "Újra behangolva",
       "oldestGone": "A legrégebbi perc el lett dobva. Folytatás innen: {{time}}.",
       "pausedTooLong": "A lejátszás túl sokáig állt, ezért újraindult.",
@@ -10498,12 +10849,14 @@
       "transcodeOff": "Ez a csatorna ezen az eszközön csak átalakítással játszható le, az átalakítás pedig most ki van kapcsolva ezen a kiszolgálón.",
       "gone": "Ez a csatorna már nem létezik.",
       "unavailable": "Ez a csatorna már nem érhető el.",
+      "notPermitted": "Ez a csatorna még nem engedélyezett. Ez minden profilra vonatkozik. A kiszolgáló-adminisztrátor megváltoztathatja.",
       "busy": "A kiszolgáló elfoglalt. Próbálja újra egy kis idő múlva.",
       "sourceRefused": "Ehhez a csatornához most nem lehetséges további kapcsolat. Próbáljon másik csatornát.",
       "failed": "Hiba történt. Próbálja újra.",
       "title": "Nem játszható le",
       "retry": "Újrapróbálás",
       "otherChannel": "Másik csatorna",
+      "manageSources": "Források kezelése",
       "toStart": "Ugrás a kezdőlapra",
       "back": "Vissza"
     },
@@ -10617,7 +10970,9 @@
       "channelsHint": "OK megnézi · → szív · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
       "playerHint": "↑ ↓ csatornaváltás · ← csatornalista · → infó · OK vezérlők",
       "guideHint": "OK megmutatja a műsort · OK a csatornán megnézi · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
-      "guideOverlayHint": "OK: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Vissza vagy Guide bezárja"
+      "guideOverlayHint": "OK: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Vissza vagy Guide bezárja",
+      "reminderHint": "OK: bekapcsolás",
+      "guideOverlaySwitchHint": "OK megnézi: {{channel}} · Vissza vagy Guide bezárja"
     },
     "programme": {
       "channelProgramme": "A csatorna műsora",

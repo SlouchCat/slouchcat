@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AppLink } from './AppLink';
+import { ChannelStatus, ChannelStatusMark, type ChannelStatusInfo } from './ChannelStatus';
 import { Icon } from './Icon';
 import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
@@ -27,6 +28,13 @@ interface ProgrammeRowProps {
   stateText?: string;
   /** The progress of a running programme, 0 … 100, with its spoken text. */
   progress?: { value: number; label: string };
+  /** Why the channel does not play, also beside a coming programme. */
+  status?: ChannelStatusInfo;
+  /**
+   * The same in short for the many rows of one channel (LS-15): the sign and the word, what it
+   * means is spoken.
+   */
+  statusMark?: ChannelStatusInfo;
   /** A reminder is set: its sign and its text («Erinnert 5 Min. vorher»). */
   reminder?: string;
   /** The details; absent for a line without programme data. */
@@ -45,6 +53,8 @@ export function ProgrammeRow({
   state = 'upcoming',
   stateText,
   progress,
+  status,
+  statusMark,
   reminder,
   href,
   actions,
@@ -79,8 +89,14 @@ export function ProgrammeRow({
             )}
           </span>
         )}
+        {statusMark && <ChannelStatusMark status={statusMark} />}
         {progress && <ProgressBar value={progress.value} label={progress.label} />}
       </span>
+      {status && (
+        <span className={styles.status}>
+          <ChannelStatus status={status} />
+        </span>
+      )}
     </>
   );
   return (

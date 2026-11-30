@@ -273,6 +273,102 @@ export const homeSource = {
   ],
 } satisfies Schemas['LiveSource'];
 
+/**
+ * A list just added whose every channel points to the home network, with no confirmed target
+ * (contract 1.50.0): nobody can watch them, and nothing is broken.
+ */
+export const blockedSource = {
+  ...homeSource,
+  id: 5,
+  name: 'Heimliste Beispiel',
+  lastImportAt: minutesAgo(1),
+  running: { viewers: 0 },
+  counts: { ...homeSource.counts, channels: 1_204, active: 1_204, notPermitted: 1_204 },
+  // At least half of its channels wait: the server says so at the source (S-11).
+  notPermittedAttention: true,
+  listenInterface: undefined,
+  localTargets: [],
+  localNotAllowed: [{ network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 1_204 }],
+} satisfies Schemas['LiveSource'];
+
+/** LA-01 with the blocked source: the count and the entry of «Braucht Aufmerksamkeit». */
+export const blockedOverview = {
+  ...overview({ network: network() }),
+  counts: {
+    ...overview().counts,
+    channels: 1_616,
+    activeChannels: 1_602,
+    disturbed: 0,
+    channelsNotPermitted: 1_204,
+    localTargets: 0,
+    localTargetSources: 0,
+  },
+  attention: [
+    {
+      kind: 'source_not_permitted',
+      sourceId: 5,
+      sourceName: 'Heimliste Beispiel',
+      count: 1_204,
+      since: minutesAgo(1),
+    },
+  ],
+} satisfies Schemas['LiveOverview'];
+
+/**
+ * A list of 242 multicast groups with one port, all invented and in MCAST-TEST-NET (233.252.0.0/24,
+ * RFC 5771, for documentation): 233.252.0.4 to 233.252.0.245. The first /28 holds 12 of them, the
+ * last one 6, every other 16.
+ */
+export const GROUPS = {
+  network: '233.252.0.0/24',
+  port: 5510,
+  addresses: Array.from({ length: 242 }, (_, index) => index + 4),
+} as const;
+
+/** Its source with the given fixed targets: what waits follows from them, as the server counts. */
+export function multicastSource(
+  targets: readonly Schemas['LiveNetTarget'][],
+  listenInterface: string | undefined = 'eth0',
+) {
+  const covered = new Set(
+    targets
+      .filter((target) => target.protocol === 'udp' && target.portFrom === GROUPS.port)
+      .flatMap((target) => {
+        const first = Number(target.address.split('.')[3]);
+        return Array.from({ length: 2 ** (32 - target.prefixLength) }, (_, index) => first + index);
+      }),
+  );
+  const waiting = GROUPS.addresses.filter((group) => !covered.has(group)).length;
+  return {
+    ...homeSource,
+    id: 6,
+    name: 'Multicast Beispiel',
+    running: { viewers: 0 },
+    counts: { ...homeSource.counts, channels: 242, active: 242, notPermitted: waiting },
+    // As the server decides it: at least one and at least half of the 242 channels wait.
+    notPermittedAttention: waiting > 0 && waiting * 2 >= 242,
+    listenInterface,
+    localTargets: [...targets],
+    localNotAllowed:
+      waiting > 0
+        ? [{ network: GROUPS.network, port: GROUPS.port, scheme: 'udp', entries: waiting }]
+        : [],
+  } satisfies Schemas['LiveSource'];
+}
+
+/** The stored target of the /28 of `GROUPS` that begins at `16 * index`. */
+export const groupTarget = (index: number) =>
+  ({
+    id: 100 + index,
+    protocol: 'udp',
+    address: `233.252.0.${index * 16}`,
+    prefixLength: 28,
+    portFrom: GROUPS.port,
+    portTo: GROUPS.port,
+    wide: true,
+    confirmedAt: minutesAgo(30 - index),
+  }) satisfies Schemas['LiveNetTarget'];
+
 /** The answer of `resolveLiveNetTarget` for one address or network as the server forms it. */
 export function resolution(
   host: string,
@@ -871,3 +967,145 @@ export const offerSource = {
   ...sources[0],
   epgOffer: { site: 'https://epg.example.invalid' },
 } satisfies Schemas['LiveSource'];
+
+// Stage 3 «Empfang und Umschalten» (contract 1.50.0): the strategies, the schedules, the switch
+// «Vorladen für Sender dieser Quelle» and the deferred channels. Made up names only; P8 checks
+// LA-09 against the real server (live-reception-server.spec.ts).
+
+/** The settings with the reception of stage 3, as a server of 1.50.0 answers them by default. */
+export const receptionConfig = {
+  ...config,
+  reception: {
+    ...config.reception,
+    defaultStrategy: 'on_demand',
+    preload: true,
+    preloadPerDirection: 1,
+    preloadMax: 4,
+    automaticKeep: 3,
+    automaticFavorites: true,
+  },
+  monitoring: { ...config.monitoring, idleCheckHours: 24, checkOthers: false },
+} satisfies Schemas['LiveConfig'];
+
+/** The schedules of LA-09: «Abends» for three channels, «Wochenende» for none. */
+export const schedules = [
+  {
+    id: 1,
+    name: 'Abends',
+    timeZone: 'Europe/Zurich',
+    windows: [
+      { weekdays: [1, 2, 3, 4, 5], from: '18:00', to: '23:30' },
+      { weekdays: [6, 7], from: '10:00', to: '24:00' },
+    ],
+    channelCount: 3,
+    isDefault: false,
+  },
+  {
+    id: 2,
+    name: 'Wochenende',
+    timeZone: 'Europe/Zurich',
+    windows: [{ weekdays: [6, 7], from: '08:00', to: '12:00' }],
+    channelCount: 0,
+    isDefault: false,
+  },
+] satisfies Schemas['LiveSchedule'][];
+
+/**
+ * The sources of stage 3: «Kabel Beispiel» with its switch on and running, «Beispielanbieter
+ * Xtream» with its switch on, resting after pattern A and the hint of a single connection.
+ */
+export const receptionSources = [
+  { ...sources[0], preloadEnabled: true },
+  {
+    ...sources[1],
+    preloadEnabled: true,
+    hint: 'single_connection',
+    runtime: {
+      precautionResting: { since: minutesAgo(13), until: minutesAgo(-17), pattern: 'rejection' },
+    },
+  },
+] satisfies Schemas['LiveSource'][];
+
+/** A permanent channel that gave way to a viewer, and one on the schedule «Abends». */
+export const deferredIngest = {
+  channelId: 3,
+  channelName: 'Testkanal Drei',
+  number: 3,
+  state: 'deferred',
+  reasons: ['permanent'],
+  since: minutesAgo(5),
+  viewers: 0,
+  deferred: { cause: 'yielded', since: minutesAgo(5), attempts: 0 },
+} satisfies Schemas['LiveIngest'];
+
+export const scheduledIngest = {
+  channelId: 4,
+  channelName: 'Testkanal Vier',
+  number: 4,
+  source: { sourceName: 'Kabel Beispiel', rank: 1, site: 'https://iptv.example.invalid' },
+  state: 'running',
+  reasons: ['scheduled'],
+  scheduleName: 'Abends',
+  since: minutesAgo(40),
+  viewers: 0,
+} satisfies Schemas['LiveIngest'];
+
+export const receptionIngests = [...ingests, deferredIngest, scheduledIngest];
+
+/** The channels with a strategy of their own (LA-09 «Ausnahmen je Sender»). */
+export function receptionRow(id: number) {
+  return {
+    ...channelRow(id),
+    strategy: id === 4 ? 'scheduled' : 'permanent',
+    ...(id === 4 ? { scheduleId: 1 } : {}),
+  } satisfies Schemas['AdminLiveChannelRow'];
+}
+
+/** The overview of stage 3: one deferred permanent channel, more than half the receivers taken. */
+export const receptionOverview = {
+  ...overview(),
+  counts: { ...overview().counts, precautionIngests: 2 },
+  attention: [
+    ...overview().attention,
+    {
+      kind: 'channel_deferred',
+      channelId: 3,
+      channelName: 'Testkanal Drei',
+      code: 'yielded',
+      since: minutesAgo(12),
+    },
+  ],
+  deferredPermanent: { count: 1, overHalf: true },
+} satisfies Schemas['LiveOverview'];
+
+/** LA-13 of stage 3: a stall, the deferred channel and the switches of the last 7 days. */
+export const receptionDiagnostics = {
+  ...diagnostics,
+  now: [
+    ...diagnostics.now,
+    {
+      channelId: 18,
+      name: 'Testkanal Standbild',
+      kind: 'frozen',
+      since: minutesAgo(3),
+    } satisfies Schemas['LiveDisturbance'],
+  ],
+  sources: [
+    {
+      ...diagnostics.sources[0],
+      preloadEnabled: true,
+      hint: 'single_connection',
+    },
+  ],
+  deferred: [
+    {
+      channelId: 3,
+      name: 'Testkanal Drei',
+      cause: 'capacity',
+      since: minutesAgo(5),
+      attempts: 2,
+      nextAttempt: minutesAgo(-1),
+    },
+  ] satisfies Schemas['LiveDeferredChannel'][],
+  days7: { ...diagnostics.days7, switches: 6 },
+};

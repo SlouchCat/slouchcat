@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppLink } from './AppLink';
+import { ChannelStatusMark, type ChannelStatusInfo } from './ChannelStatus';
 import { Icon } from './Icon';
 import { StationLogo } from './StationLogo';
 import { VisuallyHidden } from './VisuallyHidden';
@@ -37,6 +38,8 @@ export interface GuideCell {
   /** Spoken name: channel, title, time, state, marks. */
   label: string;
   state: GuideCellState;
+  /** Nobody can watch the channel: a running programme looks like a coming one. */
+  blocked?: boolean;
   /** How far a running programme is, 0 … 100. */
   progress?: number;
   /** The profile set a reminder (its sign; the name says it too). */
@@ -48,6 +51,8 @@ export interface GuideRow {
   number?: number;
   name: string;
   logoUrl?: string;
+  /** Why the channel does not play, under its name. */
+  status?: ChannelStatusInfo;
   /**
    * The channel column tunes the channel: a link to the player, or without one a button that
    * calls `onWatch` (the overlay in the player); `watchLabel` follows the name («einschalten»).
@@ -136,7 +141,15 @@ function ChannelName({ row }: { row: GuideRow }) {
     <>
       <span className={styles.number}>{row.number ?? ''}</span>
       <StationLogo name={row.name} src={row.logoUrl} size="sm" />
-      <span className={styles.name}>{row.name}</span>
+      <span className={styles.names}>
+        <span className={styles.name}>{row.name}</span>
+        {row.status && (
+          // A tablet and a phone show only the sign, on the corner of the channel's field.
+          <span className={styles.status} title={row.status.label}>
+            <ChannelStatusMark status={row.status} />
+          </span>
+        )}
+      </span>
       <VisuallyHidden>{` ${row.watchLabel}`}</VisuallyHidden>
     </>
   );
@@ -393,7 +406,7 @@ export function GuideGrid({
                         tabIndex={id === tabStop ? 0 : -1}
                         aria-label={cell.label}
                         data-cell={id}
-                        data-state={cell.state}
+                        data-state={cell.blocked && cell.state === 'live' ? 'upcoming' : cell.state}
                         className={styles.cell}
                         style={{
                           insetInlineStart: `${left}px`,

@@ -4,6 +4,8 @@ import com.slouchcat.core.browse.testing.FakeLive
 import com.slouchcat.core.browse.testing.HTTP_SERVER
 import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.api.generated.models.LiveTuneRequest.Direction
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveController
 import com.slouchcat.core.player.testing.FakeEngine
@@ -23,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.slouchcat.core.api.generated.models.LiveZapList as ContractZapList
 
 /** The page model of LS-07 (concept 28 `14` 4.8): the zap list it came from, the other lists, LAST_CHANNEL, a channel gone. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,6 +112,57 @@ class LivePlayerViewModelTest {
         vm.cycleList()
         runCurrent()
         assertEquals(LiveZapList.Group(1, "Testgruppe Süd"), vm.ui.value.list)
+        vm.end()
+        runCurrent()
+    }
+
+    @Test
+    fun theServerHearsTheListTheDirectionAndAnOpenChannelList() = runTest(dispatcher) {
+        // Stage 3 (`05` 6, contract 1.50.0): the list as the server names it, for its preload.
+        live.channels = (1L..8L).map { id -> testChannel(id, groupIds = listOfNotNull(1L.takeIf { id % 2 == 0L })) }
+        live.groups = listOf(TestGroup(1, "Testgruppe Süd"))
+        val vm = vm(LiveWatchRoute.of(4, LiveZapList.Group(1, "Testgruppe Süd")))
+        runCurrent()
+        val group = ContractZapList(ContractZapList.Kind.GROUP, groupId = 1)
+        assertEquals(listOf<ContractZapList?>(group), server.zapLists)
+        vm.zap(-1)
+        runCurrent()
+        assertEquals(Direction.PREVIOUS, server.directions.last())
+        // «Liste: Alle Sender»: the next tune names all channels.
+        vm.cycleList()
+        runCurrent()
+        vm.zap(1)
+        runCurrent()
+        assertEquals(Direction.NEXT, server.directions.last())
+        assertEquals(ContractZapList(ContractZapList.Kind.ALL), server.zapLists.last())
+        vm.last()
+        runCurrent()
+        assertEquals(Direction.DIRECT, server.directions.last())
+        // The channel list opens: one heartbeat says it at once.
+        vm.setZapUiOpen(true)
+        runCurrent()
+        assertEquals(listOf(true), server.zapUiOpen)
+        vm.end()
+        runCurrent()
+    }
+
+    /** What is read after the session's answer is newer: «Jetzt und Danach» of the banner and another list. */
+    @Test
+    fun anOutageReadAfterTheSessionsAnswerShows() = runTest(dispatcher) {
+        val vm = vm(LiveWatchRoute(2))
+        runCurrent()
+        val row = vm.ui.value.zap.first { it.id == 2L }
+        assertEquals(LiveChannelState.OK, vm.state.value.shown(row).state)
+        val calm = live.channels
+        live.channels = calm.map { if (it.id == 2L) it.copy(state = LiveChannelState.DISTURBED) else it }
+        vm.refreshNow()
+        runCurrent()
+        assertEquals(LiveChannelState.DISTURBED, vm.state.value.shown(row).state)
+        live.channels = calm
+        vm.cycleList()
+        vm.cycleList()
+        runCurrent()
+        assertEquals(LiveChannelState.OK, vm.state.value.shown(row).state)
         vm.end()
         runCurrent()
     }

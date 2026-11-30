@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
@@ -39,7 +40,15 @@ func (r *CatalogResolver) Channel(ctx context.Context, channelID int64) (Channel
 	if err != nil {
 		return Channel{}, fmt.Errorf("get live channel: %w", err)
 	}
-	return Channel{ID: row.ID, Name: row.Name, Number: int(row.Number), Visible: row.Visible == 1}, nil
+	ch := Channel{ID: row.ID, Name: row.Name, Number: int(row.Number), Visible: row.Visible == 1}
+	st, err := r.read.GetLiveChannelStrategy(ctx, channelID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Channel{}, fmt.Errorf("get live channel strategy: %w", err)
+	}
+	if Strategy(st.Strategy) != StrategyOnDemand {
+		ch.Strategy, ch.ScheduleID = Strategy(st.Strategy), st.ScheduleID
+	}
+	return ch, nil
 }
 
 // Config implements Resolver.
@@ -91,11 +100,15 @@ func (r *CatalogResolver) Entries(ctx context.Context, channelID int64) ([]Entry
 			retry[a.ID] = time.UnixMilli(a.AccessRetryAt.Int64)
 		}
 	}
+	switched, err := r.read.ListLivePreloadSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live preload sources: %w", err)
+	}
 	out := make([]Entry, 0, len(ts))
 	for _, t := range ts {
 		p := params[t.StreamID]
 		e := Entry{StreamID: t.StreamID, SourceID: t.SourceID, Rank: t.Rank, SourceName: names[t.StreamID], Site: t.Site,
-			RulesRev: t.RulesRev, AccessRetryAt: retry[t.SourceID], Rules: t.Rules,
+			RulesRev: t.RulesRev, AccessRetryAt: retry[t.SourceID], Rules: t.Rules, PreloadEnabled: slices.Contains(switched, t.SourceID),
 			GOP: seconds(p.MaxGOPSeconds), Segment: seconds(p.SegmentSeconds), BitrateKbps: p.BitrateKbps}
 		if e.BitrateKbps == 0 {
 			e.BitrateKbps = int(ch.BitrateKbps)
@@ -105,7 +118,7 @@ func (r *CatalogResolver) Entries(ctx context.Context, channelID int64) ([]Entry
 			e.Skip = "source_disabled"
 		case t.AccessMissing:
 			e.Skip = "access_missing"
-		case t.State == "local_not_allowed" || t.State == "drm" || t.State == "unsupported" || t.State == "encrypted":
+		case !model.LiveStreamConnects(t.State):
 			e.Skip = t.State
 		}
 		if e.Skip == "" {
@@ -201,7 +214,7 @@ func (s *Service) StreamViewers(channelID, streamID int64) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if st := s.streams[channelID]; st != nil && !st.ending && st.cur.StreamID == streamID {
-		return len(st.holds)
+		return st.viewersLocked()
 	}
 	return 0
 }

@@ -275,6 +275,57 @@ func (q *Queries) BulkSetLiveChannelLanguage(ctx context.Context, arg BulkSetLiv
 	return items, nil
 }
 
+const bulkSetLiveChannelStrategy = `-- name: BulkSetLiveChannelStrategy :many
+UPDATE live_channels SET strategy = ?1, schedule_id = ?2, updated_at = ?3
+WHERE id IN (/*SLICE:ids*/?) AND deleted_at IS NULL
+  AND (strategy IS NOT ?1 OR schedule_id IS NOT ?2)
+RETURNING id
+`
+
+type BulkSetLiveChannelStrategyParams struct {
+	Strategy   sql.NullString
+	ScheduleID sql.NullInt64
+	Now        int64
+	Ids        []int64
+}
+
+// set_strategy (stage 3, contract 1.50.0): NULL is "Standard", schedule_id only with 'scheduled'.
+func (q *Queries) BulkSetLiveChannelStrategy(ctx context.Context, arg BulkSetLiveChannelStrategyParams) ([]int64, error) {
+	query := bulkSetLiveChannelStrategy
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Strategy)
+	queryParams = append(queryParams, arg.ScheduleID)
+	queryParams = append(queryParams, arg.Now)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countLiveChannelFavorites = `-- name: CountLiveChannelFavorites :one
 SELECT count(*) FROM live_favorites WHERE channel_id = ?
 `
@@ -366,7 +417,7 @@ func (q *Queries) FirstLiveChannelStreamName(ctx context.Context, channelID int6
 }
 
 const getLiveChannel = `-- name: GetLiveChannel :one
-SELECT id, name, name_norm, sort_key, number, country, language, enabled, disabled_at, missing_since, deleted_at, merged_into, no_audio, no_video, logo_mode, logo_url_enc, logo_state, logo_hash, logo_tried_at, bitrate_kbps, created_at, updated_at FROM live_channels WHERE id = ? AND deleted_at IS NULL
+SELECT id, name, name_norm, sort_key, number, country, language, enabled, disabled_at, missing_since, deleted_at, merged_into, no_audio, no_video, logo_mode, logo_url_enc, logo_state, logo_hash, logo_tried_at, bitrate_kbps, created_at, updated_at, strategy, schedule_id FROM live_channels WHERE id = ? AND deleted_at IS NULL
 `
 
 func (q *Queries) GetLiveChannel(ctx context.Context, id int64) (LiveChannel, error) {
@@ -395,6 +446,8 @@ func (q *Queries) GetLiveChannel(ctx context.Context, id int64) (LiveChannel, er
 		&i.BitrateKbps,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Strategy,
+		&i.ScheduleID,
 	)
 	return i, err
 }
@@ -427,7 +480,7 @@ func (q *Queries) InsertLiveChannelCategory(ctx context.Context, arg InsertLiveC
 const listAdminLiveChannelRows = `-- name: ListAdminLiveChannelRows :many
 
 SELECT id, name, sort_key, number, country, language, enabled, disabled_at, missing_since, logo_hash,
-       logo_state, created_at, updated_at
+       logo_state, created_at, updated_at, strategy, schedule_id
 FROM live_channels
 WHERE deleted_at IS NULL
 `
@@ -446,6 +499,8 @@ type ListAdminLiveChannelRowsRow struct {
 	LogoState    string
 	CreatedAt    int64
 	UpdatedAt    int64
+	Strategy     sql.NullString
+	ScheduleID   sql.NullInt64
 }
 
 // The administration of channels (package store/liveq, concept 28, 07-datenmodell.md 3.3, 7.2, 10.4;
@@ -475,6 +530,8 @@ func (q *Queries) ListAdminLiveChannelRows(ctx context.Context) ([]ListAdminLive
 			&i.LogoState,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Strategy,
+			&i.ScheduleID,
 		); err != nil {
 			return nil, err
 		}
@@ -491,7 +548,9 @@ func (q *Queries) ListAdminLiveChannelRows(ctx context.Context) ([]ListAdminLive
 
 const listAdminLiveChannelStreams = `-- name: ListAdminLiveChannelStreams :many
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.name_in_source, s.group_in_source, s.site, s.scheme,
-       s.format, s.state, s.state_since, s.last_error, s.missing_since, src.name AS source_name
+       s.format, s.state, s.state_since, s.last_error, s.missing_since, src.name AS source_name, src.enabled AS source_enabled,
+       CAST(COALESCE(s.url_enc, '') GLOB 'v0:*' OR COALESCE(s.list_user_agent_enc, '') GLOB 'v0:*'
+            OR COALESCE(s.list_referer_enc, '') GLOB 'v0:*' AS INTEGER) AS no_value
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 ORDER BY s.channel_id, s.rank, s.id
@@ -512,6 +571,8 @@ type ListAdminLiveChannelStreamsRow struct {
 	LastError     sql.NullString
 	MissingSince  sql.NullInt64
 	SourceName    string
+	SourceEnabled int64
+	NoValue       int64
 }
 
 func (q *Queries) ListAdminLiveChannelStreams(ctx context.Context) ([]ListAdminLiveChannelStreamsRow, error) {
@@ -538,6 +599,8 @@ func (q *Queries) ListAdminLiveChannelStreams(ctx context.Context) ([]ListAdminL
 			&i.LastError,
 			&i.MissingSince,
 			&i.SourceName,
+			&i.SourceEnabled,
+			&i.NoValue,
 		); err != nil {
 			return nil, err
 		}
@@ -696,7 +759,9 @@ func (q *Queries) ListLiveChannelStreamIDs(ctx context.Context, channelID int64)
 const listLiveChannelStreamsAdmin = `-- name: ListLiveChannelStreamsAdmin :many
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.name_in_source, s.group_in_source, s.site, s.scheme,
        s.format, s.state, s.state_since, s.last_error, s.missing_since, s.params, s.params_at,
-       src.name AS source_name
+       src.name AS source_name, src.enabled AS source_enabled,
+       CAST(COALESCE(s.url_enc, '') GLOB 'v0:*' OR COALESCE(s.list_user_agent_enc, '') GLOB 'v0:*'
+            OR COALESCE(s.list_referer_enc, '') GLOB 'v0:*' AS INTEGER) AS no_value
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 WHERE s.channel_id = ?
@@ -720,6 +785,8 @@ type ListLiveChannelStreamsAdminRow struct {
 	Params        sql.NullString
 	ParamsAt      sql.NullInt64
 	SourceName    string
+	SourceEnabled int64
+	NoValue       int64
 }
 
 func (q *Queries) ListLiveChannelStreamsAdmin(ctx context.Context, channelID int64) ([]ListLiveChannelStreamsAdminRow, error) {
@@ -748,6 +815,8 @@ func (q *Queries) ListLiveChannelStreamsAdmin(ctx context.Context, channelID int
 			&i.Params,
 			&i.ParamsAt,
 			&i.SourceName,
+			&i.SourceEnabled,
+			&i.NoValue,
 		); err != nil {
 			return nil, err
 		}
@@ -880,6 +949,31 @@ func (q *Queries) SetLiveChannelNumber(ctx context.Context, arg SetLiveChannelNu
 	return err
 }
 
+const setLiveChannelStrategy = `-- name: SetLiveChannelStrategy :exec
+UPDATE live_channels SET strategy = ?1, schedule_id = ?2, updated_at = ?3
+WHERE id = ?4 AND deleted_at IS NULL
+`
+
+type SetLiveChannelStrategyParams struct {
+	Strategy   sql.NullString
+	ScheduleID sql.NullInt64
+	Now        int64
+	ID         int64
+}
+
+// The reception strategy of LA-06 "Empfang" (stage 3): NULL follows the default ("Standard"),
+// schedule_id only with 'scheduled' (CHECK of migration 00096). The import never writes it, so it
+// takes no lock.
+func (q *Queries) SetLiveChannelStrategy(ctx context.Context, arg SetLiveChannelStrategyParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveChannelStrategy,
+		arg.Strategy,
+		arg.ScheduleID,
+		arg.Now,
+		arg.ID,
+	)
+	return err
+}
+
 const setLiveChannelStreamRank = `-- name: SetLiveChannelStreamRank :exec
 UPDATE live_channel_streams SET rank = ?1, updated_at = ?2 WHERE id = ?3 AND channel_id = ?4
 `
@@ -904,7 +998,8 @@ func (q *Queries) SetLiveChannelStreamRank(ctx context.Context, arg SetLiveChann
 const tombstoneLiveChannel = `-- name: TombstoneLiveChannel :execrows
 UPDATE live_channels
 SET deleted_at = ?1, number = NULL, disabled_at = COALESCE(disabled_at, ?1), enabled = 0,
-    logo_mode = 'source', logo_url_enc = NULL, logo_state = 'none', logo_hash = NULL, updated_at = ?1
+    logo_mode = 'source', logo_url_enc = NULL, logo_state = 'none', logo_hash = NULL, strategy = NULL,
+    schedule_id = NULL, updated_at = ?1
 WHERE id = ?2 AND deleted_at IS NULL
 `
 
@@ -914,7 +1009,8 @@ type TombstoneLiveChannelParams struct {
 }
 
 // The tombstone of a deleted channel (07 10.4): the row stays for references from sessions and
-// the diagnosis; number, logo and secrets go.
+// the diagnosis; number, logo, secrets and the reception strategy go (stage 3: a tombstone holds no
+// schedule and is never received).
 func (q *Queries) TombstoneLiveChannel(ctx context.Context, arg TombstoneLiveChannelParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, tombstoneLiveChannel, arg.Now, arg.ID)
 	if err != nil {

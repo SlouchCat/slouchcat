@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { notificationsQuery, useMarkReadMutation } from '@/features/discover/queries';
-import { Button, ButtonLink, Icon } from '@/ui';
+import { channelStatus } from '@/features/live/labels';
+import { reminderChannelQuery } from '@/features/live/queries';
+import { Button, ButtonLink, ChannelStatus, Icon } from '@/ui';
 import styles from './ReminderBand.module.css';
 
 /** A reminder is worth the band until this long after its programme began (09 10.4: missed). */
@@ -25,7 +27,9 @@ function closedIds(): number[] {
  * the app is open, a band at the top with «Einschalten» and «Schliessen» that pushes the page down
  * (as in the apps); it stays until one is pressed (its text is a live region; the band takes no
  * focus). It reads the newest entry of the bell, which the header asks for every 30 s anyway
- * (`notificationsQuery`): no request of its own, no new server operation. Either button marks the entry read; the bell keeps it.
+ * (`notificationsQuery`). Either button marks the entry read; the bell keeps it. While it shows, it
+ * reads its channel once, so it does not offer a channel first that nobody can watch now; without
+ * an answer it is the band as it is.
  */
 export function ReminderBand() {
   const { t } = useTranslation();
@@ -40,10 +44,17 @@ export function ReminderBand() {
 
   const entry = inbox.data?.notifications[0];
   const live = entry?.kind === 'live_reminder' ? entry.live : undefined;
-  if (!entry || !live || live.at === undefined || entry.readAt || closed.includes(entry.id)) {
-    return null;
-  }
-  if (now > live.at + RELEVANT_MS) return null;
+  const shown =
+    entry !== undefined &&
+    live?.at !== undefined &&
+    !entry.readAt &&
+    !closed.includes(entry.id) &&
+    now <= live.at + RELEVANT_MS;
+  const channel = useQuery({
+    ...reminderChannelQuery(live?.channelId ?? 0, entry?.id ?? 0),
+    enabled: shown && live?.channelId !== undefined,
+  });
+  if (!shown || live?.at === undefined) return null;
 
   const close = () => {
     const next = [...closed, entry.id];
@@ -59,18 +70,25 @@ export function ReminderBand() {
   };
   const text =
     minutes > 0 ? t('live.reminder.startsIn', values) : t('live.reminder.startsNow', values);
+  const status = channel.data ? channelStatus(t, channel.data) : undefined;
+  const blocked = status?.kind === 'notPermitted' ? status : undefined;
 
   return (
-    // The text alone is the live region (read once when it comes); the buttons stand beside it.
+    // The texts alone are live regions (read once when they come); the buttons stand beside them.
     <div className={styles.band} data-testid="reminder-band">
       <Icon name="reminder" />
-      <p className={styles.text} role="status">
-        {text}
-      </p>
+      <div className={styles.text}>
+        <p className={styles.what} role="status">
+          {text}
+        </p>
+        {/* It comes after the text: a region of its own, so the text is not read again. */}
+        <div role="status">{blocked && <ChannelStatus status={blocked} />}</div>
+      </div>
       <div className={styles.actions}>
         {live.channelId !== undefined && (
           <ButtonLink
-            variant="primary"
+            // It may be allowed since: still there, but not the first.
+            variant={blocked ? 'secondary' : 'primary'}
             size="sm"
             icon="play"
             href={paths.liveWatch(live.channelId)}

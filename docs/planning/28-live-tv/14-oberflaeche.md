@@ -420,6 +420,10 @@ erreichbar»; einschalten ist möglich (Player zeigt 4.12). Ein vom Administrato
 der Quelle **verschwundener** Sender fehlt dagegen ganz (404); Favoriten, Nummer und Planungen bleiben
 gespeichert und wirken wieder, wenn er zurückkommt (`03` DR-16).
 
+**So gebaut (Stufe 3, 30. November 2026):** Ein Sender, dessen Ströme alle auf ein noch nicht bestätigtes Ziel im
+Heimnetz zeigen, ist nicht «Gestört», sondern «Noch nicht freigegeben» (Schloss ohne Warnfarbe). Das ist eine
+Auslegung der Bau-Session; alle Stellen stehen in Abschnitt 16.
+
 ### 3.3 LS-03 Meine Sender
 
 **Zweck:** persönliche Favoriten in eigener Reihenfolge. Sie bestimmen die Reihenfolge auf LS-01 und
@@ -804,7 +808,7 @@ Bildschirmleser):
 | Serie geplant | ●● in `live.record` |
 | Erinnerung | Symbol `reminder` |
 | Warnung | ⚠ in `state.warning` |
-| keine Programmdaten | Schraffur `live.cell.gap` (Streifen, Kontrast der Streifen zum Grund ≥ 3:1) mit Text «Keine Programmdaten»; ganze Zeile ohne Daten zusätzlich «Sender läuft trotzdem» |
+| keine Programmdaten | Schraffur `live.cell.gap` (Streifen, Kontrast der Streifen zum Grund ≥ 3:1) mit Text «Keine Programmdaten»; ganze Zeile ohne Daten zusätzlich «Sender läuft trotzdem» (**so gebaut, Stufe 3:** bei einem Sender «Noch nicht freigegeben» entfällt «Sender läuft trotzdem», weil er nicht läuft; «Keine Programmdaten» bleibt; Abschnitt 16) |
 
 **Virtuelles Scrollen bei 10'000 Sendern:** Zeilen sind virtuell (wie `VirtualList`): gezeichnet werden
 nur sichtbare Zeilen plus ein Rand von etwa einer Bildschirmhöhe. Zeitlich lädt der Client die
@@ -1238,6 +1242,7 @@ Fokus liegt am TV auf dem ersten Knopf.
 | Auf diesem Gerät nicht abspielbar (Format, keine Umwandlung erlaubt) | «Dieser Sender lässt sich auf diesem Gerät nicht abspielen.» | «Anderer Sender» |
 | Server ausgelastet (Obergrenze der Eingänge oder Live-Sitzungen, `04` 14.1, 14.4). Nur noch, wenn auch kein laufender Dauersender **ohne Abnehmer** weichen kann: ein solcher wird für den neuen Zuschauer zurückgestellt (entschieden am 28. November 2026, E-28-30 (a); zu LTV-002 eine Abweichung vom Auftrag auf Marcos Wort (E-28-30, 28. November 2026)). Ein Dauersender mit Zuschauer oder Aufnahme weicht nie; für den Zuschauer, der dadurch seinen Sender bekommt, gibt es kein Fehlerbild | «Der Server ist gerade ausgelastet. Versuche es gleich nochmals.» (die Ursache nennt der Player nicht) | «Erneut versuchen» |
 | Quelle lehnt weitere Verbindung ab (`04` 5.3) | «Für diesen Sender ist gerade keine weitere Verbindung möglich. Versuche einen anderen Sender.» | «Anderer Sender» · «Erneut versuchen» |
+| **So gebaut (Stufe 3):** Ziel im Heimnetz nicht bestätigt (Startcode `live_channel_not_permitted`, Abschnitt 16) | «Dieser Sender ist noch nicht freigegeben. Das gilt für alle Profile. Der Server-Admin kann das ändern.» | «Anderer Sender»; im Web für das Hauptprofil eines Administrators zusätzlich «Quellen verwalten» (LA-02); die Apps haben keinen Weg in die Verwaltung |
 | Sender ohne Ton (vom Admin so gekennzeichnet) | kein Fehler; Info «Dieser Sender hat keinen Ton.» | – |
 | Netz langsam | bestehendes `useSlowConnection` | – |
 
@@ -1529,7 +1534,7 @@ Vorschläge; Gliederung `live.<bereich>.<name>`.
 | `live.player.loading` | {{channel}} wird geladen | Loading {{channel}} |
 | `live.player.slow` | Dauert länger als üblich … | Taking longer than usual … |
 | `live.player.reconnecting` | Verbindung wird wiederhergestellt … | Reconnecting … |
-| `live.player.fallback` | Auf eine Ersatzquelle umgeschaltet. | Switched to a backup source. |
+| `live.player.fallback` | Auf eine Ersatzquelle umgeschaltet. | Switched to a fallback source. |
 | `live.errors.unreachable` | {{channel}} ist gerade nicht erreichbar. Slouchcat versucht es weiter. | {{channel}} is not reachable right now. Slouchcat keeps trying. |
 | `live.errors.rightRevoked` | Live-TV ist für dieses Profil nicht mehr freigegeben. | Live TV is no longer enabled for this profile. |
 | `live.errors.noTimeshift` | Anhalten und Zurückspulen sind für dieses Profil nicht freigegeben. | Pausing and rewinding are not enabled for this profile. |
@@ -1885,3 +1890,46 @@ freigegeben, keine Baufreigabe; nichts gebaut.
 - **Nach Review 8** (`anhang/reviews/review-8-nachzug-antworten.md`): LS-21: beim PIN-Ersatz endet die
   Profilwahl, nicht die Anmeldung, die Clients zeigen wieder die Profilauswahl (RN-06); «App-Ausgaben dürfen kurz
   nach dem Server-Release folgen» (Einleitung und Abschnitt 2) – beides als «Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen» (RN-10).
+
+## 16. So gebaut: «Noch nicht freigegeben» (Stufe 3, 30. November 2026)
+
+Nachtrag nach dem Bau, Zweig `claude/live-tv-empfang`, Vertrag 1.50.0. **Anlass:** Marcos Fund auf dev am
+30. November 2026: Bei einer Quelle, deren Einträge auf noch nicht bestätigte Ziele im Heimnetz zeigen, standen alle
+Sender auf «Gestört». Dieses Dokument kannte dafür keinen Zustand; `12` 4.5 und `15` LA-04, LA-05 kennen
+«Ziel im Heimnetz nicht freigegeben» nur in der Verwaltung. **Alles in diesem Abschnitt ist Auslegung der
+Bau-Session, nicht Marcos Wort.** Die Regeln des Servers stehen in ADR 0050 (Nachtrag nach den Reviews der Stufe 3).
+
+**Zustand:** Zeigen alle vorhandenen Ströme eines Senders auf ein Ziel, das nicht bestätigt ist
+(`local_not_allowed`), ist er für Zuschauer `not_permitted` (`LiveChannelState`), und ein Start endet mit
+`live_channel_not_permitted`. Das ist kein Ausfall: kein «Gestört», keine Ausfallmeldung. Ein Sender mit einem
+gesperrten und einem laufenden Strom bleibt schaubar und zeigt nichts davon.
+
+**Darstellung, in Web, TV-App und Handy-App gleich:** ein Schloss ohne Warnfarbe und das Wort «Noch nicht
+freigegeben»; wo Platz ist, dahinter «Gilt für alle Profile. Der Server-Admin kann das ändern.» Der Punkt «·»
+zwischen Wort und Satz beginnt nie eine Zeile. Wo nur Zeichen und Wort Platz haben, sagt die Ansage den Satz mit.
+«Gestört» bleibt ein eigener Zustand mit Warnpunkt. Einschalten bleibt überall möglich; der Player zeigt dann den
+Fehler aus 4.12. Bei einem gesperrten Sender entfallen «Läuft», die Restminuten und der Fortschritt; die Zeiten
+der Sendung bleiben. Der Zustand gilt für jede Sendung, die noch nicht vorbei ist, auch für künftige; «Gestört»
+steht wie bisher nur bei der laufenden.
+
+| Stelle | So gebaut |
+|---|---|
+| 3.1 LS-01 | Karten und Kacheln zeigen Schloss und Wort; am TV auch die Karten «Gleich im Fernsehen» und die Vorschau der fokussierten Karte. |
+| 3.2 LS-02 | Zeile und Kachel zeigen den Zustand dort, wo sonst «Gestört» steht; die Handy-App auch im Raster ab 700 dp (Zeichen unter dem Logo). |
+| 3.5 LS-05, 3.6 LS-06 | Treffer der Suche und Details zeigen den Zustand. In den Details der Apps ist «Einschalten» zweitrangig, am TV liegt der erste Fokus auf «Senderprogramm» (ohne Senderprogramm auf «Erinnern»). Zeilen der Suche, der Erinnerungen und der weiteren Ausstrahlungen zeigen in den Apps nur Zeichen und Wort, im Web die ganze Zeile. |
+| 3.13 LS-13 | Erinnerungszeilen zeigen den Zustand. Das Erinnerungsband (Web und Handy-App) liest den Sender beim Erscheinen frisch, zeigt den Zustand unter dem Text und macht «Einschalten» zweitrangig; Text und Knöpfe bleiben. Am TV schaltet OK über dem Bild weiter um, auch zu einem gesperrten Sender, wie 3.13 es verlangt; darunter steht «OK: einschalten», nur solange OK wirklich umschaltet. |
+| 3.15 LS-15 | Der Kopf nennt den Zustand. Die laufende Sendung bleibt markiert («Jetzt», ohne «Läuft») und wird beim Öffnen in Sicht gescrollt; sie und die künftigen Zeilen tragen Zeichen und Ansage, damit der Zustand auch ohne den Kopf im Bild zu erkennen ist. |
+| 4.1 LS-04 Raster (Web) | Die Senderspalte zeigt Schloss und Wort, unter 1024 px nur das Zeichen. Die laufende Zelle eines gesperrten Senders sieht wie eine künftige aus, ohne Fortschrittslinie. Zeile ohne Programmdaten: «Sender läuft trotzdem» entfällt (Tabelle oben). |
+| 4.2 LS-04 Handy, 4.3 LS-04 TV | «Jetzt und danach» ohne «Läuft» und ohne Fortschritt. Am TV nennt der Kopf des Programms den Zustand zuerst; ist das Beschreibungsfeld leer, steht der Satz dort. Die Tagesseite zeigt den Zustand über «Einschalten». |
+| 4.8 Senderwechsel | Die Senderliste im Player zeigt das Schloss nach derselben Regel wie das Bild: Eine frische Antwort der Sitzung widerlegt ein altes Schloss, der Fehler `live_channel_not_permitted` zeigt es immer. Die aktuelle Zeile bleibt markiert und fokussiert, sagt bei einem Fehler aber nicht «Läuft gerade». Im Web nennt das Banner den Zustand nur beim Umschalten und beim Start, danach gilt die Sitzung; neben dem Schloss steht kein «LIVE». |
+| 4.9 Programm-Überlagerung | Verhalten wie 4.9: Enter bzw. OK auf der laufenden Sendung eines gesperrten Senders schaltet um. Der Hinweis sagt das: Web «Enter schaltet {Sender} ein · Esc oder G schliesst», TV «OK schaltet {Sender} ein · Zurück oder Guide schliesst»; der Zellname im Web endet mit «Enter schaltet um». Auf Touch fehlt die Hinweiszeile, dort sagt es nur der Zellname. |
+| 4.10 Info-Einblendung | Folgt der Regel aus 4.8; die Handy-App wiederholt den Zustand dort nicht, solange das Fehlerbild ihn schon nennt. |
+| 4.12 Fehlerzustände | Eigene Zeile in der Tabelle von 4.12. Im Web stehen neben dem Fehler weder «LIVE» noch die Zeit. Ist die Senderliste oder das Programm offen, ist das Fehlerbild ausgeblendet; am TV will es dann keinen Fokus. |
+
+**Offen, als Frage an Marco in der Liste der Bau-Session (gebaut wie im Konzept):** Soll OK bzw. Enter auf einem
+gesperrten Sender im Programm über dem Bild (4.9) und beim TV-Erinnerungshinweis (3.13) etwas anderes tun als
+umschalten? Heute verschwindet das laufende Bild, und es erscheint das Fehlerbild.
+
+**Gemeldet, nicht geändert:** 4.2 verlangt auf dem quer gehaltenen Handy die Liste; die Handy-App zeigt ab 700 dp
+schon vor Stufe 3 das Raster.
+

@@ -446,6 +446,17 @@ vorgeladen, und fällt eine Quelle aus, wechselt Slouchcat selbst auf die nächs
 | **Verträglichkeit** | neue Vertragsfassung; additiv |
 | **Grösse** | **gross** (vier Strategien, Vorladen mit Schalter je Quelle, Zurückstellen, Überwachung, lange Messläufe auf CT 190); mit den Hinweisen im Player der beiden Apps etwas grösser als in Fassung 3 |
 
+**So gebaut (30. November 2026, Zweig `claude/live-tv-empfang`, Vertrag 1.50.0, Migration 00096):** Wie oben, mit
+diesen Abweichungen (Auslegungen der Bau-Session, nicht dein Wort; Einzelheiten in `docs/dev/CURRENT_STATUS.md` und
+ADR 0050): Zeitpläne, «automatisch», Wiederanlauf und Prüfungen laufen als Uhr im Live-Dienst, nicht als Jobarten
+(Z-3); die Sicht `live_visible_channels` wird nicht neu angelegt (Z-2, `07` 11.2); globales Vorladen als eigene
+Spalte `preload_global` und «Übrige ruhende Sender prüfen» als `idle_check_others` (Z-1, Z-7); «Abnehmer» sind bis
+Stufe 5 nur Zuschauer, alle Aufnahmeteile kommen mit Stufe 5 (Z-4); `preload_max` gilt für den ganzen Server;
+Zurückgestellt und Quarantäne sind flüchtig (Z-9); das stehende Bild ist nur ein Verdacht im Protokoll (Stufe E).
+V-8 und die Messungen sind gestrichen: Es gibt Messhaken (`Server-Timing`, Web und Android) und ein Protokoll der
+Zeiten aus dem Simulator in `docs/perf/28-live-tv.md`, kein Benchmark mit Zielwerten (Z-10). ADR 0050 ist
+geschrieben.
+
 ### 4.6 Stufe H: Quellen im Heimnetz, UDP, RTP und Multicast
 
 **Ziel in einem Satz für dich:** Quellen in deinem Heimnetz und Ströme über UDP, RTP und Multicast lassen sich

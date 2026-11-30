@@ -183,6 +183,51 @@ Korrektur der Zeiten einer Quelle, nicht der Versatz zu UTC, den eine Datei schr
 | bewusst ohne (Programmdaten) | deliberately without | aucune, volontairement | ninguna, a propósito | nessuna, di proposito | bewust zonder | nenhuma, de propósito | nenhuma, de propósito | celowo bez | medvetet utan | bevidst uden | bevisst uten | tarkoituksella ilman | záměrně bez | szándékosan nincs | bilerek yok | намеренно без | свідомо без | 意図的になし | 의도적으로 없음 | 刻意不设 | 刻意不設 |
 | Verschiebung (Zeit einer Quelle) | Shift | Correction horaire | Ajuste horario | Spostamento | Verschuiving | Ajuste de horário | Ajuste de hora | Korekta czasu | Förskjutning | Forskydning | Forskyvning | Siirto | Korekce času | Időkorrekció | Zaman düzeltmesi | Коррекция времени | Зсув | 時刻補正 | 시간 보정 | 时间调整 | 時間調整 |
 
+Der Empfang von Live-TV (Konzept 28, Stufe 3, `admin.live.reception`, `admin.live.precaution`,
+`admin.live.deferral` und die Servertexte `live_deferred_*`). «zurückgestellt» (ein Dauersender, der einem
+Zuschauer Platz gemacht hat oder nicht starten konnte und von selbst wiederkommt) ist ein anderes Wort als
+«zurückgehalten» (oben), als «Karenz» und als der Zustand «Wartet» derselben Spalte; darum fr «reportée»
+statt «en attente», ru «в очереди» statt «в ожидании», ja «延期中» statt «待機中». «Zeitplan» ist dasselbe
+Wort wie bei den Zeitplänen der Hintergrundjobs. Die Strategien stehen als Zustand oder Auswahl, im
+Spanischen, Italienischen und Portugiesischen in der Form von «estrategia» (weiblich).
+«nicht freigegeben» ist eine fehlende Freigabe des Administrators und keine Störung: dasselbe Verb wie
+«Ziele freigeben» in `admin.live.netTargets`, nie «gestört» oder «nicht erreichbar» und nicht das Wort für
+«für dein Konto nicht freigeschaltet» (`live.profile.capped`). Ausnahme: Im Tschechischen und Ungarischen
+ist es dasselbe Verb (povolit, engedélyezni); dort geht das Verb von `admin.live.netTargets` vor.
+Für Zuschauer heisst der Zustand «noch nicht freigegeben»; dazu steht immer, dass er für alle Profile
+gilt und der Server-Admin ihn ändern kann. Dieser Satz darf sich nicht auf den Sender beziehen lassen
+(«gültig» oder «geeignet für alle Profile»): fr «S’applique à …», tr «Bu, …», ru «Это касается …»,
+uk «Це стосується …», zh-CN «这适用于 …», zh-TW «這適用於 …». «Zugriff im Heimnetz freigeben» meint nur die
+Ziele dort, nie das ganze Heimnetz. «Gruppe» heisst in `admin.live.netTargets` immer eine Multicast-Gruppe
+und nie wie die Gruppen der Senderlisten (`admin.live.groups`); «Absender» ist die Adresse, von der ein
+Stream über UDP oder RTP direkt kommt, und nie eine Gruppe. «Schnittstelle» heisst wie im Feld
+`admin.live.netTargets.interface`. «Stream» heisst in `admin.live` wie im Abschnitt mit der Zeile
+«Stream», nur im Finnischen «lähetysvirta» statt «suoratoisto». Listeneinträge heissen dort, wo das Wort
+allein auch «Aufnahme» bedeutet und Zuschauen oder Warten gemeint ist, ru «записи списка», uk «записи
+списку», tr «liste kayıtları».
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Eingänge (Eingangsströme) | Receivers | Entrées | Entradas | Ingressi | Ingangen | Receptores | Recetores | Odbiorniki | Mottagare | Indgange | Innganger | Vastaanotot | Vstupy | Bemenetek | Girişler | Входы | Входи | 受信 | 수신 | 接收端 | 接收端 |
+| Empfang (Seite und Begriff) | Reception | Réception | Recepción | Ricezione | Ontvangst | Recepção | Receção | Odbiór | Mottagning | Modtagelse | Mottak | Vastaanotto | Příjem | Vétel | Alım | Прием | Приймання | 受信 | 수신 | 接收 | 接收 |
+| Vorladen | Preload | Préchargement (précharger) | Precarga (precargar) | Precarica (precaricare) | Vooraf laden | Pré-carga (pré-carregar) | Pré-carga (pré-carregar) | Wstępne ładowanie | Förladdning | Forhåndsindlæsning | Forhåndslasting | Esilataus | Přednačítání | Előtöltés | Ön yükleme | Предзагрузка | Передзавантаження | 先読み | 미리 불러오기 | 预加载 | 預先載入 |
+| vorsorglicher Empfang | precautionary reception | réception préventive | recepción preventiva | ricezione preventiva | preventieve ontvangst | recepção preventiva | receção preventiva | odbiór zapobiegawczy | förebyggande mottagning | forebyggende modtagelse | forebyggende mottak | ennakoiva vastaanotto | preventivní příjem | megelőző vétel | önleyici alım | упреждающий прием | запобіжне приймання | 事前受信 | 사전 수신 | 预防性接收 | 預防性接收 |
+| zurückgestellt (Sender, kommt von selbst wieder) | deferred | reportée | aplazado | rinviato | uitgesteld | adiado | adiado | odłożony | uppskjuten | udsat | utsatt | lykätty | odsunuto | félretéve | ertelendi | в очереди | у черзі | 延期中 | 연기됨 | 已推迟 | 已延後 |
+| nicht freigegeben (Sender, dessen Ziel im Heimnetz nicht bestätigt ist) | not allowed | non autorisée | no permitido | non consentito | niet toegestaan | não permitido | não permitido | niedozwolony | inte tillåten | ikke tilladt | ikke tillatt | ei sallittu | nepovoleno | nem engedélyezett | izin verilmedi | не разрешен | не дозволено | 未許可 | 허용되지 않음 | 未获允许 | 未獲允許 |
+| Gruppe (Multicast-Gruppe, Ziel im Heimnetz; nie die Gruppe einer Senderliste) | group (multicast group) | groupe multicast | grupo multicast | gruppo multicast | multicastgroep | grupo multicast | grupo multicast | grupa multicast | multicastgrupp | multicastgruppe | multicastgruppe | multicast-ryhmä | multicastová skupina | multicastcsoport | multicast grubu | группа мультикаста | група мультикасту | マルチキャストグループ | 멀티캐스트 그룹 | 组播组 | 群播群組 |
+| Absenderadresse (UDP oder RTP direkt von einem Gerät, keine Gruppe) | sender address | adresse de l’émetteur | dirección del emisor | indirizzo del mittente | afzenderadres | endereço do remetente | endereço do emissor | adres nadawcy | avsändaradress | afsenderadresse | avsenderadresse | lähettäjän osoite | adresa odesílatele | küldő címe | gönderen adresi | адрес отправителя | адреса відправника | 送信元アドレス | 발신 주소 | 发送方地址 | 傳送端位址 |
+| Schnittstelle (Netzwerkschnittstelle für UDP, RTP und Multicast) | interface | interface | interfaz | interfaccia | interface | interface | interface | interfejs | gränssnitt | netværksinterface | grensesnitt | liitäntä | rozhraní | interfész | arabirim | интерфейс | інтерфейс | インターフェイス | 인터페이스 | 网络接口 | 網路介面 |
+| Zeitplan (benannt, mit Zeitfenstern) | Schedule | Planification | Programación | Pianificazione | Schema | Agendamento | Agendamento | Harmonogram | Schema | Tidsplan | Tidsplan | Aikataulu | Plán | Ütemezés | Zamanlama | Расписание | Розклад | スケジュール | 일정 | 计划 | 排程 |
+| Zeitfenster | Window | Plage horaire | Franja horaria | Fascia oraria | Tijdvenster | Janela de horário | Janela horária | Okno czasowe | Tidsfönster | Tidsvindue | Tidsvindu | Aikaikkuna | Časové okno | Időablak | Zaman aralığı | Временное окно | Часове вікно | 時間枠 | 시간 범위 | 时间窗口 | 時段 |
+| Dauerhaft (Strategie) | Permanent | Permanent | Permanente | Permanente | Permanent | Permanente | Permanente | Stale | Permanent | Permanent | Permanent | Pysyvä | Trvale | Állandóan | Kalıcı | Постоянно | Постійно | 常時 | 상시 | 常驻 | 常駐 |
+| Bei Bedarf (Strategie) | On demand | À la demande | Bajo demanda | Su richiesta | Op aanvraag | Sob demanda | A pedido | Na żądanie | Vid behov | Efter behov | Ved behov | Tarvittaessa | Na vyžádání | Igény szerint | İhtiyaç halinde | По требованию | На вимогу | 必要時 | 필요할 때 | 按需 | 依需求 |
+| Nach Zeitplan (Strategie) | On a schedule | Planifié | Programada | Pianificata | Volgens schema | Agendada | Agendada | Według harmonogramu | Enligt schema | Efter tidsplan | Etter tidsplan | Aikataulun mukaan | Podle plánu | Ütemezés szerint | Zamanlamaya göre | По расписанию | За розкладом | スケジュール指定 | 일정에 따라 | 按计划 | 依排程 |
+| Automatisch (Strategie) | Automatic | Automatique | Automática | Automatica | Automatisch | Automática | Automática | Automatycznie | Automatisk | Automatisk | Automatisk | Automaattinen | Automaticky | Automatikusan | Otomatik | Автоматически | Автоматично | 自動 | 자동 | 自动 | 自動 |
+| ruht (vorsorglicher Empfang einer Quelle) | rests | suspendue | en pausa | sospesa | rust | em pausa | suspensa | wstrzymany | vilar | er sat i bero | hviler | on tauolla | pozastaven | szünetel | duruyor | приостановлен | призупинено | 休止 | 쉼 | 暂停 | 暫停 |
+| Stillstand (Strom) | Stall | Blocage | Bloqueo | Blocco | Stilstand | Travamento | Paragem | Zastój | Stopp | Stilstand | Stillstand | Pysähtyminen | Zaseknutí | Elakadás | Takılma | Остановка | Зупинка | 停止 | 멈춤 | 停滞 | 停滯 |
+| Quellwechsel | Source switch | Changement de source | Cambio de fuente | Cambio di sorgente | Bronwissel | Troca de fonte | Mudança de fonte | Zmiana źródła | Källbyte | Kildeskift | Kildebytte | Lähteen vaihto | Přepnutí zdroje | Forrásváltás | Kaynak değişimi | Смена источника | Зміна джерела | ソース切り替え | 소스 전환 | 源切换 | 來源切換 |
+| Prüfung ruhender Sender | Check of resting channels | Vérification des chaînes au repos | Comprobación de canales en reposo | Controllo dei canali inattivi | Controle van rustende zenders | Verificação de canais em repouso | Verificação de canais em repouso | Sprawdzanie nieużywanych kanałów | Kontroll av vilande kanaler | Kontrol af hvilende kanaler | Kontroll av hvilende kanaler | Lepäävien kanavien tarkistus | Kontrola nečinných kanálů | Szünetelő csatornák ellenőrzése | Duran kanalların denetimi | Проверка неактивных каналов | Перевірка неактивних каналів | 休止中のチャンネルの確認 | 쉬고 있는 채널 확인 | 检查空闲频道 | 檢查閒置頻道 |
+
 ## 7. Allgemeine Aktionen und Zustände
 
 | de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |

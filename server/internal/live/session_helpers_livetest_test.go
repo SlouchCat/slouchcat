@@ -323,7 +323,7 @@ func (se *sessEnv) mustCreate(login model.Session, channelID int64) *viewer {
 }
 
 func (v *viewer) tune(channelID int64) error {
-	ls, err := v.se.sess.Tune(context.Background(), v.login, v.ls.ID, channelID)
+	ls, err := v.se.sess.Tune(context.Background(), v.login, v.ls.ID, model.LiveTuneRequest{ChannelID: channelID})
 	if err == nil {
 		v.ls = ls
 	}

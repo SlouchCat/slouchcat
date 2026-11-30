@@ -1,15 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ChannelZapList } from './ChannelZapList';
+import { ChannelZapList, type ZapChannel } from './ChannelZapList';
 
 const noop = () => undefined;
 
-const disturbed = { label: 'Gestört', text: 'Gerade nicht erreichbar' };
+const disturbed: ZapChannel['status'] = {
+  kind: 'disturbed',
+  label: 'Gestört',
+  text: 'Gerade nicht erreichbar',
+};
 
 // Made-up channels with initials (concept 28, 14 section 0.1); no programme data before stage 2.
 const channels = [
   { id: 1, number: 1, name: 'Testkanal Eins' },
   { id: 2, number: 2, name: 'Testkanal Zwei' },
-  { id: 3, number: 3, name: 'Testkanal Info', disturbed },
+  { id: 3, number: 3, name: 'Testkanal Info', status: disturbed },
   { id: 10, number: 10, name: 'Beispiel Erstes' },
   { id: 13, number: 13, name: 'Kultur Beispiel' },
 ].map((channel) => ({

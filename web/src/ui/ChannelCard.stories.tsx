@@ -37,7 +37,18 @@ export const Favorite: Story = {
 
 /** The server reports it disturbed (concept 28, 14 section 3.2). */
 export const Disturbed: Story = {
-  args: { disturbed: { label: 'Gestört', text: 'Gerade nicht erreichbar' } },
+  args: { status: { kind: 'disturbed', label: 'Gestört', text: 'Gerade nicht erreichbar' } },
+};
+
+/** A missing confirmation, not an outage (contract 1.50.0): a lock, no warning colour. */
+export const NotPermitted: Story = {
+  args: {
+    status: {
+      kind: 'notPermitted',
+      label: 'Noch nicht freigegeben',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+  },
 };
 
 /** Stage 2: the title running now with its progress (LS-01 «Zuletzt gesehen»). */

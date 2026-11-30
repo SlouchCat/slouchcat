@@ -7016,7 +7016,8 @@ export interface paths {
          * Open a live session and tune a channel (contract 1.46.0)
          * @description Since contract 1.46.0 (concept 28 04 9, T-9). Tunes exactly one channel (`channelId`); the
          *     device comes from the sign-in, never from the request, and a session of the same profile on the
-         *     same device ends before the stream limits count (RD-10). The answer waits up to 3 seconds for
+         *     same device ends before the stream limits count (RD-10). Since contract 1.50.0 `zapList` names
+         *     the list the client switches through, for the preload of its neighbours (05 6). The answer waits up to 3 seconds for
          *     the first segment: with it `state` is `live`, otherwise `starting` with `startingReason` and the
          *     same `playlistUrl`. The client loads the playlist only once a response or a heartbeat reports
          *     `live`. A start that fails later is no error status but `state: start_failed` with `startError`
@@ -7047,6 +7048,8 @@ export interface paths {
          *     reservations of the stream limits and the transcode budget stay. Waits like
          *     `createLiveSession`. A newer tune of the same session ends a waiting older one at once with 409
          *     `live_superseded` (RB-15); the client drops that answer. A disabled channel cannot be tuned (404).
+         *     Since contract 1.50.0 `direction` and `zapList` say how the client switched and through which
+         *     list, for the preload of the neighbours (05 6); a server before 1.50.0 ignores both.
          */
         post: operations["tuneLiveSession"];
         delete?: never;
@@ -7231,7 +7234,9 @@ export interface paths {
         /**
          * The running receivers with viewers and technical data (contract 1.46.0)
          * @description Since contract 1.46.0 (LA-12). One receiver per channel, with its hold reasons, viewers and stream
-         *     parameters; the source is named by name, rank and site only (scheme, host and port, T-28).
+         *     parameters; the source is named by name, rank and site only (scheme, host and port, T-28). Since
+         *     contract 1.50.0 also the permanent and scheduled channels «zurückgestellt» (`state` deferred
+         *     with `deferred`), the new hold reasons and the schedule name.
          */
         get: operations["listLiveIngests"];
         put?: never;
@@ -7256,6 +7261,30 @@ export interface paths {
          * @description Since contract 1.46.0 (LA-12). 404 when the channel has no running receiver.
          */
         post: operations["reconnectLiveIngest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/ingests/{channelId}/next-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch the receiver of a channel to its next source (contract 1.50.0)
+         * @description Since contract 1.50.0 (concept 28 stage 3, LA-12 «Zur nächsten Quelle wechseln»). The receiver
+         *     connects the next stream of the channel in rank after the one it uses; the viewers stay in their
+         *     session and get the notice `source_switched`. 404 when the channel has no running receiver,
+         *     409 `live_conflict` (`reason: no_other_source`) when the channel has no further stream outside
+         *     quarantine; nothing changes then.
+         */
+        post: operations["switchLiveIngestSource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7600,7 +7629,9 @@ export interface paths {
          *     name of a group of the list (`group-title` of the M3U). `counts` gives the active and total
          *     numbers and the number per status under the other filters. Since contract 1.48.0 (stage 1b)
          *     `groupId` keeps the channels of these groups (`LiveGroup.id`, also hidden ones; several values
-         *     combine with OR) and every row names its groups in `groupIds`.
+         *     combine with OR) and every row names its groups in `groupIds`. Since contract 1.50.0 (stage 3)
+         *     `strategy` keeps the channels with this reception strategy: `default` the ones that follow the
+         *     default, `custom` every other one (LA-09 «Ausnahmen je Sender»), or one strategy.
          */
         get: operations["listAdminLiveChannels"];
         put?: never;
@@ -7642,7 +7673,11 @@ export interface paths {
          *     administration offers «sofort beenden» (`endLiveChannelNow`). A number another channel holds
          *     answers 422 (`number` `number_taken`). Since contract 1.48.0 `groupIds` sets the whole set of
          *     groups of the channel and the lock `groups` (an unknown group answers 422 `groupIds`
-         *     `not_found`); an own logo comes only through `uploadLiveChannelLogo`.
+         *     `not_found`); an own logo comes only through `uploadLiveChannelLogo`. Since contract 1.50.0
+         *     (stage 3, LA-06 «Empfang») `strategy` sets the reception strategy of the channel (`default`
+         *     follows the default again); `scheduled` needs `scheduleId` (422 `scheduleId` `required`, an
+         *     unknown schedule `not_found`), every other strategy drops the schedule. The change takes
+         *     effect within 5 seconds and ends no running playback.
          */
         patch: operations["updateLiveChannel"];
         trace?: never;
@@ -8295,6 +8330,60 @@ export interface paths {
         patch: operations["updateLiveConfig"];
         trace?: never;
     };
+    "/admin/live/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reception schedules with the number of their channels (contract 1.50.0)
+         * @description Since contract 1.50.0 (concept 28 stage 3, LA-09 «Zeitpläne», 07 3.4). Every schedule by name,
+         *     with its windows, its time zone and the number of channels with the strategy `scheduled` on it.
+         */
+        get: operations["listLiveSchedules"];
+        put?: never;
+        /**
+         * Add a reception schedule (contract 1.50.0)
+         * @description Since contract 1.50.0 (LA-09 «Zeitplan anlegen»). `name` and at least one window are required;
+         *     the time zone is the one of the server unless `timeZone` names another.
+         */
+        post: operations["createLiveSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a reception schedule; its channels fall back to the default (contract 1.50.0)
+         * @description Since contract 1.50.0 (LA-09, 07 3.4). Sets the channels of the schedule back to «Standard» in the
+         *     same step and deletes the schedule with its windows; the answer names how many channels fell
+         *     back. The default schedule cannot be deleted (409 `live_conflict`, `reason: default_schedule`;
+         *     nothing changes).
+         */
+        delete: operations["deleteLiveSchedule"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a reception schedule or change its windows (contract 1.50.0)
+         * @description Since contract 1.50.0 (LA-09). Only sent fields change; `windows` replaces every window. The
+         *     channels on the schedule follow the new windows within 5 seconds; a running playback ends never.
+         */
+        patch: operations["updateLiveSchedule"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8385,7 +8474,8 @@ export interface components {
             };
             /**
              * @description Since contract 1.46.0: the reason of `live_conflict` (`confirm_running`, `active`, `changed`,
-             *     `has_source`, `session_kind`). Absent for other problems.
+             *     `has_source`, `session_kind`; since 1.48.0 `from_source`, `not_held`, `last_stream`; since
+             *     1.50.0 `default_schedule`, `no_other_source`). Absent for other problems.
              */
             reason?: string;
             /**
@@ -16022,10 +16112,17 @@ export interface components {
         LiveCategory: "general" | "news" | "sports" | "movies_series" | "documentary" | "kids" | "music" | "culture" | "regional" | "entertainment" | "other";
         /**
          * @description Health of the channel on the server: `disturbed` when a stream fails longer than the threshold.
-         *     A disturbed channel stays visible and may be tuned (LS-02).
+         *     A disturbed channel stays visible and may be tuned (LS-02). `not_permitted` since contract
+         *     1.50.0: every stream of the channel that counts points to the home network outside the fixed
+         *     targets the administrator confirmed («Ziel im Heimnetz nicht freigegeben», 12 4.5). That is a
+         *     missing confirmation, not an outage: the server never connects, and a tune ends with
+         *     `live_channel_not_permitted`. A stream counts when it is present, its source is turned on and
+         *     the access of the source is there; the first one the server connects to decides. Without a
+         *     stream that counts the state is `unknown`. A client that does not know the value treats it
+         *     like `unknown`.
          * @enum {string}
          */
-        LiveChannelState: "ok" | "disturbed" | "unknown";
+        LiveChannelState: "ok" | "disturbed" | "unknown" | "not_permitted";
         /**
          * @default number
          * @enum {string}
@@ -16128,11 +16225,35 @@ export interface components {
             channelId: number;
             capabilities?: components["schemas"]["PlaybackCapabilities"];
             output?: components["schemas"]["LiveOutputRequest"];
+            zapList?: components["schemas"]["LiveZapList"];
+        };
+        /**
+         * @description Since contract 1.50.0 (05 6). The channel list the client switches through, so the server
+         *     preloads the neighbours of the channel in this list: `all` (every visible channel in the order
+         *     of their numbers), `group` (the visible group `groupId`) or `favorites` (the favourites of the
+         *     active profile in their order). Absent = `all`. A hidden or unknown group preloads nothing.
+         */
+        LiveZapList: {
+            /** @enum {string} */
+            kind: "all" | "group" | "favorites";
+            /**
+             * Format: int64
+             * @description With `kind` group.
+             */
+            groupId?: number;
         };
         /** @description Exactly one channel. */
         LiveTuneRequest: {
             /** Format: int64 */
             channelId: number;
+            /**
+             * @description Since contract 1.50.0. How the client switched: to the next or the previous channel of
+             *     `zapList`, or directly (number, list, search); the preload looks ahead in this direction
+             *     (05 6). Absent = `direct`.
+             * @enum {string}
+             */
+            direction?: "next" | "previous" | "direct";
+            zapList?: components["schemas"]["LiveZapList"];
         };
         /** @enum {string} */
         LiveQuality: "auto" | "original" | "1080p" | "720p" | "480p" | "360p";
@@ -16162,10 +16283,12 @@ export interface components {
              * @description `live_source_unreachable`: no first byte within deadline 1 (15 s) on every stream.
              *     `live_source_no_picture`: no tables and keyframe within deadline 2. `live_start_timeout`: no
              *     first segment within deadline 3 or 90 s in total. `live_source_rejected`: the source refuses a
-             *     further connection (04 5.3).
+             *     further connection (04 5.3). `live_channel_not_permitted` (since contract 1.50.0): every
+             *     stream of the channel is a target in the home network the administrator has not confirmed
+             *     (`LiveChannelState` `not_permitted`); nothing was connected, and trying again does not help.
              * @enum {string}
              */
-            code: "live_source_unreachable" | "live_source_no_picture" | "live_start_timeout" | "live_source_rejected" | "transcode_busy" | "live_capacity";
+            code: "live_source_unreachable" | "live_source_no_picture" | "live_start_timeout" | "live_source_rejected" | "transcode_busy" | "live_capacity" | "live_channel_not_permitted";
         };
         LiveTrack: {
             index: number;
@@ -16237,6 +16360,11 @@ export interface components {
              * @description Program date-time of the playback position, Unix ms.
              */
             positionDateTime?: number;
+            /**
+             * @description Since contract 1.50.0. The channel list or the zap overlay of the player is open; the
+             *     preload of the neighbours starts again (05 6). Absent = closed.
+             */
+            zapUiOpen?: boolean;
         };
         LiveHeartbeat: {
             state: components["schemas"]["LiveSessionState"];
@@ -16249,7 +16377,12 @@ export interface components {
              * @description Program date-time of the newest segment, Unix ms.
              */
             liveEdge?: number;
-            notices?: ("transcode_too_slow" | "retry_in" | "audio_needs_transcode")[];
+            /**
+             * @description Since contract 1.50.0 also `source_switched`: the receiver switched to a fallback source of
+             *     the channel and the session plays on (LS-07 «Ersatzquelle»; the client shows it once per
+             *     session). A client ignores a notice it does not know.
+             */
+            notices?: ("transcode_too_slow" | "retry_in" | "audio_needs_transcode" | "source_switched")[];
             /** @description With state `reconnecting` («Nächster Versuch in 20 s»). */
             retryInSeconds?: number;
             /** @description For a profile with a daily limit. */
@@ -16292,8 +16425,24 @@ export interface components {
                 epgSources?: number;
                 /** @description Since contract 1.49.0. Enabled channels without programme data («12 aktive Sender ohne Programmdaten»). */
                 channelsWithoutEpg?: number;
+                /**
+                 * @description Since contract 1.50.0. Receivers that run without a viewer for preload, the strategy
+                 *     `automatic` or a check («Vorsorglicher Empfang: 2 Eingänge ohne Zuschauer», LA-01).
+                 */
+                precautionIngests?: number;
+                /**
+                 * @description Since contract 1.50.0. Channels the viewers see as `not_permitted`
+                 *     (`LiveChannelState`), by the same rule as `LiveSource.counts.notPermitted`, each
+                 *     counted once, also when several of its sources are blocked. So it can be less than
+                 *     the sum over the sources.
+                 */
+                channelsNotPermitted?: number;
             };
-            /** @description «Braucht Aufmerksamkeit», newest first. */
+            /**
+             * @description «Braucht Aufmerksamkeit», newest first. At most 50 entries, the newest ones; since contract
+             *     1.50.0 an entry `source_not_permitted` is never cut, however old it is, so only more than 50
+             *     of those make the list longer.
+             */
             attention: components["schemas"]["LiveAttention"][];
             resources?: components["schemas"]["LiveResources"];
             setup: {
@@ -16307,6 +16456,17 @@ export interface components {
             containment: components["schemas"]["LiveContainmentState"];
             network?: components["schemas"]["LiveNetwork"];
             epg?: components["schemas"]["LiveOverviewEpg"];
+            deferredPermanent?: components["schemas"]["LiveDeferredPermanent"];
+        };
+        /**
+         * @description Since contract 1.50.0 (LA-01, 04 8.2, E-28-30 (a)). `count` permanent and scheduled channels
+         *     (in their window) are «zurückgestellt» right now; `overHalf` says the permanent and scheduled
+         *     channels take more than half of the receivers (`maxIngests`), so one without a consumer gives
+         *     way to new viewers and the permanent reception has gaps.
+         */
+        LiveDeferredPermanent: {
+            count: number;
+            overHalf: boolean;
         };
         /**
          * @description Since contract 1.47.0 (stage H, LA-01, LA-03 step 2a). The network mode of the container from
@@ -16338,7 +16498,14 @@ export interface components {
              *     source was held back, `applyHeldLiveSourceImport`); since contract 1.49.0
              *     `epg_import_failed` and `epg_held` (the last run of an EPG source, `epgSourceId`),
              *     `channels_without_epg` (enabled channels without programme data, `count`) and
-             *     `reminders_paused` (the job type `livetv.reminder.fire` is paused: reminders wait).
+             *     `reminders_paused` (the job type `livetv.reminder.fire` is paused: reminders wait); since
+             *     contract 1.50.0 `channel_deferred` (a permanent or scheduled channel has been «zurückgestellt»
+             *     for more than 10 minutes, `channelId`, `channelName`, `code` the cause of
+             *     `LiveDeferral.cause`) and `source_not_permitted` (an enabled source: at least one and at
+             *     least half of its channels are `not_permitted` for the viewers, `sourceId`, `sourceName`,
+             *     `count` = `LiveSource.counts.notPermitted`; the half is of the channels that are enabled,
+             *     not missing, not deleted and have a present entry of this source, not of
+             *     `counts.channels` or `counts.active`; the fix is «Ziele im Heimnetz» of that source).
              */
             kind: string;
             /**
@@ -16362,15 +16529,44 @@ export interface components {
             since: number;
         };
         /**
-         * @description Why a receiver runs (T-17). In stage 1a only viewers hold a receiver.
+         * @description Why a receiver runs (T-17). `viewer` since contract 1.46.0; since contract 1.50.0 (stage 3)
+         *     `permanent` (strategy «dauerhaft»), `scheduled` (in a window of its schedule), `automatic` (in
+         *     the ranking of «automatisch»), `preload` (a neighbour of a viewer's channel) and `check` (a
+         *     check of an idle channel). Recordings follow in stage 5.
          * @enum {string}
          */
-        LiveHoldReason: "viewer";
+        LiveHoldReason: "viewer" | "permanent" | "scheduled" | "automatic" | "preload" | "check";
         /**
-         * @description «grace» = the last viewer left, the receiver runs on for the grace time.
+         * @description «grace» = the last viewer left, the receiver runs on for the grace time. Since contract 1.50.0
+         *     `deferred` («zurückgestellt»): a permanent or scheduled channel that could not start, or one
+         *     without a consumer that gave way to a viewer; it comes back by itself (`LiveIngest.deferred`);
+         *     and `not_permitted` («Ziel im Heimnetz nicht freigegeben»): a permanent or scheduled channel
+         *     that waits for the confirmation of its targets in the home network, with the error
+         *     `live_channel_not_permitted`. It has no receiver and is no outage.
          * @enum {string}
          */
-        LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace";
+        LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace" | "deferred" | "not_permitted";
+        /**
+         * @description Since contract 1.50.0 (04 5.3, 8.2, E-28-30 (a), SM-58). Why a permanent or scheduled channel is
+         *     «zurückgestellt»: `capacity` (the cap of receivers or the byte budget is reached), `source_rejected`
+         *     (the source refuses a further connection), `memory` (the operating system has too little
+         *     memory) or `yielded` (it gave way to a viewer).
+         * @enum {string}
+         */
+        LiveDeferralCause: "capacity" | "source_rejected" | "memory" | "yielded";
+        /**
+         * @description Since contract 1.50.0. A deferred receiver: since when, the start attempts so far and the next
+         *     one. It starts by itself once admission would succeed for 60 seconds (after a refused source:
+         *     60 seconds without another connection to it).
+         */
+        LiveDeferral: {
+            cause: components["schemas"]["LiveDeferralCause"];
+            /** Format: int64 */
+            since: number;
+            attempts: number;
+            /** Format: int64 */
+            nextAttempt?: number;
+        };
         /** @description Stored parameters of a stream (LA-06 «Technik»). */
         LiveStreamParams: {
             video?: components["schemas"]["LiveVideoParams"];
@@ -16413,6 +16609,9 @@ export interface components {
             error?: string;
             viewersDetail?: components["schemas"]["LiveIngestViewer"][];
             udp?: components["schemas"]["LiveUdpCounters"];
+            deferred?: components["schemas"]["LiveDeferral"];
+            /** @description Since contract 1.50.0. The schedule of a channel with the strategy `scheduled`. */
+            scheduleName?: string;
         };
         /**
          * @description Runtime state of a source from memory, not a setting and not stored; empty after a restart
@@ -16426,9 +16625,16 @@ export interface components {
             /** @description Channels disturbed right now. */
             now: components["schemas"]["LiveDisturbance"][];
             sources: components["schemas"]["LiveSourceDiagnosis"][];
+            /**
+             * @description Since contract 1.50.0 (LA-13). The permanent and scheduled channels «zurückgestellt» right
+             *     now, with the cause; from memory, empty after a restart.
+             */
+            deferred?: components["schemas"]["LiveDeferredChannel"][];
             days7: {
                 outages: number;
                 reconnects: number;
+                /** @description Since contract 1.50.0. Switches to a fallback source (by itself or by hand). */
+                switches?: number;
                 /** @description Outages per hour, 7 rows (oldest day first) of 24 hours. */
                 heat: number[][];
             };
@@ -16444,7 +16650,14 @@ export interface components {
              *     `ingest_ended`, `reconnect`, `disturbed`, `recovered`, `precaution_resting`, `single_stream`,
              *     `access_check`, `import_done`, `import_failed`; since contract 1.47.0 `net_target_confirmed`
              *     and `net_target_revoked` (a fixed target in the home network, with `host`, `port` and
-             *     `accountEmail`).
+             *     `accountEmail`); since contract 1.50.0 (stage 3) the reception: `deferred` and
+             *     `resume_failed` (`code` the cause of LiveDeferralCause), `resumed`; the fallback sources:
+             *     `source_switched` (to a fallback or back, by itself or by hand) and `quarantine` (a source
+             *     entry of the channel rests in quarantine); the monitoring: `frozen` (no data, the clock or
+             *     the HLS list stands still), `no_audio`, `no_video`, `low_bitrate`, `cc_errors`,
+             *     `params_changed` and `still_picture` (a suspicion only, the stream stays); the checks of
+             *     resting channels: `check_ok`, `check_failed` (`code`). These name the host of the source
+             *     only.
              */
             kind: string;
             /** Format: int64 */
@@ -16576,7 +16789,25 @@ export interface components {
                 groups: number;
                 orphans: number;
                 orphanFavorites: number;
+                /**
+                 * @description Since contract 1.50.0. Channels with an entry of this source that counts and that the
+                 *     viewers see as `not_permitted` (`LiveChannelState`): enabled, not missing, not deleted,
+                 *     and every entry that counts, of every source, is `local_not_allowed`. A disabled
+                 *     channel or one that another source serves does not count, and a source that is off or
+                 *     without its access has none. A channel blocked at several sources
+                 *     counts at each of them. `localNotAllowed` names the networks and ports of the list of
+                 *     this source.
+                 */
+                notPermitted?: number;
             };
+            /**
+             * @description Since contract 1.50.0. This source needs «Ziele im Heimnetz»: it is turned on, and at least
+             *     one and at least half of the channels it offers are `not_permitted` for the viewers
+             *     (`counts.notPermitted`). The same decision as the entry `source_not_permitted` of
+             *     `LiveOverview.attention`, so a page of the source needs no overview. Always present,
+             *     `false` without the need; decided at every read. Absent on an older server.
+             */
+            notPermittedAttention?: boolean;
             /**
              * @description Since contract 1.47.0 (stage H). The fixed targets in the home network confirmed for this
              *     source; every connection of the source (list, channel, redirect, variant, segment, key) may
@@ -16605,6 +16836,15 @@ export interface components {
             readonly guardIncomplete?: boolean;
             /** @description Since contract 1.49.0. Absent when the list names no XMLTV address or an EPG source takes it already. */
             epgOffer?: components["schemas"]["LiveEpgOffer"];
+            /**
+             * @description Since contract 1.50.0 (E-28-02 (b), E-28-29 (b), 07 3.2). «Vorladen für Sender dieser Quelle»:
+             *     precautionary reception without a consumer (the preload of neighbours and the strategy
+             *     `automatic`) may use streams of this source. Not for permanent and scheduled channels,
+             *     viewers and checks. Off by default, for every source. Only a switch: there is no number of
+             *     connections per source.
+             */
+            preloadEnabled?: boolean;
+            hint?: components["schemas"]["LiveSourceHint"];
         };
         /**
          * @description Since contract 1.48.0 (stage 1b, LTV-018.01, LA-03 step 5). The refresh of a source on a schedule
@@ -16829,6 +17069,12 @@ export interface components {
             takeGroups?: boolean;
             takeNumbers?: boolean;
             enabled?: boolean;
+            /**
+             * @description Since contract 1.50.0. «Vorladen für Sender dieser Quelle»; absent on create = off, on update =
+             *     unchanged. No rule version: needs no confirmation and ends no viewer; switched off, the
+             *     preloaded and `automatic` receivers of the source end. A test ignores it.
+             */
+            preloadEnabled?: boolean;
         };
         /** @description A new source (fields of `LiveSourceWrite`) or an existing one (`sourceId`; given fields override). */
         LiveSourceTestRequest: components["schemas"]["LiveSourceWrite"] & {
@@ -16857,6 +17103,16 @@ export interface components {
              * @description A run with outcome `preview`, kept 1 hour; read with `getLiveSourceImport`.
              */
             previewImportId?: number;
+            /**
+             * @description Since contract 1.50.0 (15 3.4, 12 4.5). Only with `previewImportId`: the entries of the
+             *     list in the home network outside the fixed targets, per network (/24 or /64), port and
+             *     scheme, the rows `LiveSource.localNotAllowed` would have after this import. The targets of
+             *     the request count as confirmed, without any in the request the stored ones of the source.
+             *     An entry the list names twice counts once, so the sum can be less than
+             *     `LiveImport.counts.blockedLocal`. Never an address. Absent without such entries. Only in
+             *     this answer, nothing of it is stored or logged.
+             */
+            localNotAllowed?: components["schemas"]["LiveLocalNotAllowed"][];
             localHint?: components["schemas"]["LiveLocalHint"];
         };
         /**
@@ -16955,8 +17211,17 @@ export interface components {
             /** Format: int64 */
             jobId: number;
         };
-        /** @enum {string} */
-        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new";
+        /**
+         * @description The state of LA-05, its filter and the key of `AdminLiveChannelPage.counts.byStatus`. Since
+         *     contract 1.50.0 `not_permitted` («Ziel im Heimnetz nicht freigegeben»): every stream of an
+         *     enabled channel that counts (`LiveChannelState`) is `local_not_allowed`. That is a missing
+         *     confirmation, not an outage, as for the viewers. With a further stream that is not blocked,
+         *     that one decides the state, and `AdminLiveChannelRow.notPermittedStreams` and
+         *     `AdminLiveChannel.streams[].state` show the blocked ones. Without a stream that counts the
+         *     health is unknown, which is `available` here.
+         * @enum {string}
+         */
+        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new" | "not_permitted";
         /** @description One row of `listAdminLiveChannels`, only the columns of LA-05 (RD-28). */
         AdminLiveChannelRow: {
             /** Format: int64 */
@@ -16973,11 +17238,27 @@ export interface components {
             language?: string;
             categories?: components["schemas"]["LiveCategory"][];
             streamCount: number;
+            /**
+             * @description The source of the stream that decides the state (`LiveChannelState`); absent without one
+             *     that counts and when that one is blocked (`local_not_allowed`).
+             */
             activeSourceName?: string;
+            /**
+             * @description Since contract 1.50.0. Streams that count (`LiveChannelState`) and are `local_not_allowed`
+             *     («Ziel im Heimnetz nicht freigegeben»), whatever the status; absent without one. With `status` `available`
+             *     the channel runs on another stream and is no outage.
+             */
+            notPermittedStreams?: number;
             enabled: boolean;
             status: components["schemas"]["AdminLiveChannelStatus"];
             /** Format: int64 */
             statusSince?: number;
+            strategy?: components["schemas"]["LiveChannelStrategy"];
+            /**
+             * Format: int64
+             * @description Since contract 1.50.0. The schedule of the strategy `scheduled`.
+             */
+            scheduleId?: number;
         };
         AdminLiveChannelPage: {
             items: components["schemas"]["AdminLiveChannelRow"][];
@@ -17053,6 +17334,12 @@ export interface components {
             usage?: components["schemas"]["LiveChannelUsage"];
             /** @description Since contract 1.49.0 (LA-06 «Programmdaten»). Absent without a mapping. */
             epg?: components["schemas"]["LiveEpgMappingState"];
+            strategy?: components["schemas"]["LiveChannelStrategy"];
+            /**
+             * Format: int64
+             * @description Since contract 1.50.0. The schedule of the strategy `scheduled`.
+             */
+            scheduleId?: number;
         };
         /**
          * @description Partial update; only sent fields change, and a set field locks itself against the import.
@@ -17074,6 +17361,12 @@ export interface components {
             enabled?: boolean;
             noAudio?: boolean;
             noVideo?: boolean;
+            strategy?: components["schemas"]["LiveChannelStrategy"];
+            /**
+             * Format: int64
+             * @description Since contract 1.50.0. With `strategy` scheduled (`LiveSchedule.id`).
+             */
+            scheduleId?: number;
             logo?: {
                 /** @enum {string} */
                 mode: "source" | "url";
@@ -17133,21 +17426,29 @@ export interface components {
             country?: string[];
             language?: string[];
             category?: components["schemas"]["LiveCategory"][];
+            /** @description Since contract 1.50.0. As the parameter `strategy` of `listAdminLiveChannels`. */
+            strategy?: components["schemas"]["LiveStrategyFilter"][];
         };
         /**
          * @description One action of the `BulkBar` (LA-05) on `ids` or on every channel of `filter`, exactly one of the
          *     two. `groupId` for `add_group` and `remove_group`; `value` for `set_country` (ISO 3166-1
          *     alpha-2, empty removes), `set_language` (ISO 639-1, empty removes), `add_category` and
-         *     `remove_category` (a `LiveCategory`); `numbers` and `sort` for `assign_numbers`. The receiving
-         *     strategy (`set_strategy`) follows in stage 3.
+         *     `remove_category` (a `LiveCategory`); `numbers` and `sort` for `assign_numbers`. Since contract
+         *     1.50.0 `set_strategy` with `value` a `LiveChannelStrategy` (`default` back to the default) and,
+         *     for `scheduled`, `scheduleId` (422 `scheduleId` `required` or `not_found`).
          */
         LiveBulkRequest: {
             ids?: number[];
             filter?: components["schemas"]["LiveBulkFilter"];
             /** @enum {string} */
-            action: "enable" | "disable" | "add_group" | "remove_group" | "set_country" | "set_language" | "add_category" | "remove_category" | "assign_numbers";
+            action: "enable" | "disable" | "add_group" | "remove_group" | "set_country" | "set_language" | "add_category" | "remove_category" | "assign_numbers" | "set_strategy";
             /** Format: int64 */
             groupId?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.50.0. For `set_strategy` with `value` scheduled.
+             */
+            scheduleId?: number;
             value?: string;
             /**
              * @description The order for `assign_numbers` («in der aktuellen Sortierung»).
@@ -17283,12 +17584,43 @@ export interface components {
                 maxSessions: number;
                 /** @description Share of the transcode budget live TV may take. */
                 transcodeSharePct: number;
+                defaultStrategy?: components["schemas"]["LiveStrategy"];
+                /**
+                 * Format: int64
+                 * @description Since contract 1.50.0. The schedule of the default `scheduled`.
+                 */
+                defaultScheduleId?: number;
+                /**
+                 * @description Since contract 1.50.0. Preload globally (on by default, E-28-29 (b)); off = no preload and
+                 *     no `automatic` for any source. On, it acts only on sources with `preloadEnabled`.
+                 */
+                preload?: boolean;
+                /** @description Since contract 1.50.0. Neighbours per session and direction (default 1). */
+                preloadPerDirection?: number;
+                /** @description Since contract 1.50.0. Preloaded channels together (default 4). */
+                preloadMax?: number;
+                /** @description Since contract 1.50.0. Channels the strategy `automatic` keeps ready (N, default 3). */
+                automaticKeep?: number;
+                /** @description Since contract 1.50.0. The favourites of the watching profiles first (default on). */
+                automaticFavorites?: boolean;
             };
             monitoring: {
                 /** @enum {integer} */
                 alertAfterMinutes: 5 | 10 | 15 | 30 | 60;
                 /** @description Report only disturbed channels that somebody watches. */
                 alertUsedOnly: boolean;
+                /**
+                 * @description Since contract 1.50.0 (05 9.5). How often idle favourites and channels with a schedule
+                 *     before their window are checked, in hours; 0 = no checks (default 24). A channel is never
+                 *     checked again before this time passed.
+                 * @enum {integer}
+                 */
+                idleCheckHours?: 0 | 6 | 24;
+                /**
+                 * @description Since contract 1.50.0. Check the other idle channels too, at most once a day per channel in
+                 *     a night window (default off).
+                 */
+                checkOthers?: boolean;
             };
             /**
              * @description Since contract 1.49.0 (stage 2, LA-10, 09 2.6, 2.7, 9). `days` the preview (1 to 14, default 7),
@@ -17301,7 +17633,12 @@ export interface components {
                 programmeImages: boolean;
             };
         };
-        /** @description Any subset of `LiveConfig`; `ringBudgetMb` 0 = automatic, otherwise 64 to 8192. */
+        /**
+         * @description Any subset of `LiveConfig`; `ringBudgetMb` 0 = automatic, otherwise 64 to 8192. Since contract
+         *     1.50.0 the reception (`defaultStrategy` `scheduled` needs `defaultScheduleId`: 422
+         *     `defaultScheduleId` `required` or `not_found`) and the checks of idle channels; a change takes
+         *     effect within 5 seconds and ends no running playback.
+         */
         LiveConfigUpdate: {
             reception?: {
                 graceSeconds?: number;
@@ -17309,11 +17646,42 @@ export interface components {
                 ringBudgetMb?: number;
                 maxSessions?: number;
                 transcodeSharePct?: number;
+                defaultStrategy?: components["schemas"]["LiveStrategy"];
+                /**
+                 * Format: int64
+                 * @description Since contract 1.50.0. The schedule of the default `scheduled`.
+                 */
+                defaultScheduleId?: number;
+                /**
+                 * @description Since contract 1.50.0. Preload globally (on by default, E-28-29 (b)); off = no preload and
+                 *     no `automatic` for any source. On, it acts only on sources with `preloadEnabled`.
+                 */
+                preload?: boolean;
+                /** @description Since contract 1.50.0. Neighbours per session and direction (default 1). */
+                preloadPerDirection?: number;
+                /** @description Since contract 1.50.0. Preloaded channels together (default 4). */
+                preloadMax?: number;
+                /** @description Since contract 1.50.0. Channels the strategy `automatic` keeps ready (N, default 3). */
+                automaticKeep?: number;
+                /** @description Since contract 1.50.0. The favourites of the watching profiles first (default on). */
+                automaticFavorites?: boolean;
             };
             monitoring?: {
                 /** @enum {integer} */
                 alertAfterMinutes?: 5 | 10 | 15 | 30 | 60;
                 alertUsedOnly?: boolean;
+                /**
+                 * @description Since contract 1.50.0 (05 9.5). How often idle favourites and channels with a schedule
+                 *     before their window are checked, in hours; 0 = no checks (default 24). A channel is never
+                 *     checked again before this time passed.
+                 * @enum {integer}
+                 */
+                idleCheckHours?: 0 | 6 | 24;
+                /**
+                 * @description Since contract 1.50.0. Check the other idle channels too, at most once a day per channel in
+                 *     a night window (default off).
+                 */
+                checkOthers?: boolean;
             };
             /** @description Since contract 1.49.0. */
             epg?: {
@@ -17321,6 +17689,70 @@ export interface components {
                 lookbackHours?: number;
                 programmeImages?: boolean;
             };
+        };
+        /**
+         * @description Since contract 1.50.0 (04 6.1, 6.2, LA-09). The reception strategy: `on_demand` («bei Bedarf»,
+         *     only while somebody watches), `permanent` («dauerhaft», around the clock without a viewer),
+         *     `automatic` (while somebody in the household watches live TV, the most watched channels of the
+         *     last 14 days are kept ready, and for 10 minutes after) and `scheduled` («nach Zeitplan», in the
+         *     windows of a schedule). Permanent reception is no recording.
+         * @enum {string}
+         */
+        LiveStrategy: "on_demand" | "permanent" | "automatic" | "scheduled";
+        /**
+         * @description Since contract 1.50.0. The strategy of a channel: `default` follows
+         *     `LiveConfig.reception.defaultStrategy` («Standard»), any other value is an exception of this
+         *     channel.
+         * @enum {string}
+         */
+        LiveChannelStrategy: "default" | "on_demand" | "permanent" | "automatic" | "scheduled";
+        /**
+         * @description Since contract 1.50.0. A filter of the channel table: `default`, `custom` (every channel whose
+         *     strategy is not `default`) or one strategy.
+         * @enum {string}
+         */
+        LiveStrategyFilter: "default" | "custom" | "on_demand" | "permanent" | "automatic" | "scheduled";
+        /**
+         * @description Since contract 1.50.0 (07 3.4). A weekly window of a schedule in its time zone: on the
+         *     `weekdays` (1 = Monday to 7 = Sunday) from `from` to `to` (`HH:MM`, `to` 24:00 = midnight). A
+         *     `to` before `from` ends on the next day (over midnight); `from` equal to `to` answers 422.
+         */
+        LiveScheduleWindow: {
+            weekdays: number[];
+            from: string;
+            to: string;
+        };
+        /**
+         * @description Since contract 1.50.0 (LA-09 «Zeitpläne»). A named reception schedule with its windows, the
+         *     number of channels that use it and whether it is the default schedule (it cannot be deleted
+         *     then).
+         */
+        LiveSchedule: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description IANA name of the zone of the windows; the zone of the server unless set otherwise. */
+            timeZone: string;
+            windows: components["schemas"]["LiveScheduleWindow"][];
+            channelCount: number;
+            /** @description The schedule is `LiveConfig.reception.defaultScheduleId`. */
+            isDefault: boolean;
+        };
+        /**
+         * @description Since contract 1.50.0. Create (`name` and `windows` required) or change a schedule; absent fields
+         *     stay unchanged and `windows` replaces the whole list. A schedule needs at least one window (422
+         *     `windows`), a name of another schedule answers 422 (`name` `taken`), an unknown zone 422
+         *     (`timeZone`). A change takes effect within 5 seconds.
+         */
+        LiveScheduleWrite: {
+            name?: string;
+            /** @description IANA name; absent on create = the zone of the server. */
+            timeZone?: string;
+            windows?: components["schemas"]["LiveScheduleWindow"][];
+        };
+        /** @description Since contract 1.50.0. The channels of the deleted schedule fell back to «Standard». */
+        LiveScheduleDeleted: {
+            channelsReset: number;
         };
         /**
          * @description Since contract 1.49.0 (stage 2, 09 6.2, OT-28-31). `<channelId>-<startMs>-<titleHash>`: the channel,
@@ -17868,8 +18300,16 @@ export interface components {
             /** Format: int64 */
             channelId: number;
             name: string;
-            /** @enum {string} */
-            kind: "unreachable" | "no_audio" | "reconnecting";
+            /**
+             * @description Since contract 1.50.0 also `frozen`: the transport stands still (no data, the clock of the
+             *     stream stands or an HLS list does not move on, 05 9.1). A still picture with moving data is
+             *     not detected (stage E). `no_audio` since 1.50.0 also for announced sound without data.
+             *     `not_permitted` since 1.50.0 («Ziel im Heimnetz nicht freigegeben»): a permanent or
+             *     scheduled channel waits for the confirmation of its targets. It is no outage, was never
+             *     connected and has no retry that helps (`nextAttempt` is absent).
+             * @enum {string}
+             */
+            kind: "unreachable" | "frozen" | "no_audio" | "reconnecting" | "not_permitted";
             /** Format: int64 */
             since: number;
             /** Format: int64 */
@@ -17883,6 +18323,28 @@ export interface components {
             /** Format: int64 */
             accessRetryAt?: number;
             runtime?: components["schemas"]["LiveSourceRuntime"];
+            /** @description Since contract 1.50.0. As `LiveSource.preloadEnabled`. */
+            preloadEnabled?: boolean;
+            hint?: components["schemas"]["LiveSourceHint"];
+        };
+        /**
+         * @description Since contract 1.50.0 (E-28-02 (b), 15 V-7). `single_connection`: the source has
+         *     `preloadEnabled` and refused a further connection or cut the older one (pattern A or B);
+         *     «Zugang mit nur einer Verbindung: Vorladen für diese Quelle ausschalten». Absent otherwise.
+         * @enum {string}
+         */
+        LiveSourceHint: "single_connection";
+        /** @description Since contract 1.50.0. A channel «zurückgestellt» right now (LA-13, LA-09 «Ausnahmen»). */
+        LiveDeferredChannel: {
+            /** Format: int64 */
+            channelId: number;
+            name: string;
+            cause: components["schemas"]["LiveDeferralCause"];
+            /** Format: int64 */
+            since: number;
+            attempts: number;
+            /** Format: int64 */
+            nextAttempt?: number;
         };
         LiveChannelDiagnosis: {
             /** Format: int64 */
@@ -18215,7 +18677,9 @@ export interface components {
          *     enabled; `changed`: the number of viewers changed; `has_source`: the channel still has a source;
          *     `session_kind`: the session cannot be tuned; since contract 1.48.0 `from_source`: the group
          *     comes from a source that still delivers it, `not_held`: the import run is not the newest held
-         *     one, `last_stream`: the only stream of a channel), `live_superseded` (a newer tune of the same session
+         *     one, `last_stream`: the only stream of a channel; since contract 1.50.0 `default_schedule`: the
+         *     schedule is the default, `no_other_source`: the channel has no further source to switch to),
+         *     `live_superseded` (a newer tune of the same session
          *     overtook this waiting answer) or `live_import_running` (an import of the source runs).
          */
         LiveConflict: {
@@ -18401,6 +18865,8 @@ export interface components {
         LiveGroupFilter: number[];
         /** @description Group id (`LiveGroup.id`). */
         LiveGroupID: number;
+        /** @description Schedule id (`LiveSchedule.id`, since contract 1.50.0). */
+        LiveScheduleID: number;
     };
     requestBodies: never;
     headers: never;
@@ -31651,6 +32117,16 @@ export interface operations {
             /** @description The live session. */
             201: {
                 headers: {
+                    /**
+                     * @description Since contract 1.50.0 (05 8.5, AK-L-086). The partial times of the server in milliseconds,
+                     *     fixed names and numbers only: `admit` (rights, limits and throttling), `receive` (until
+                     *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
+                     *     the first segment of the session is ready) and `total`; a part that did not happen is
+                     *     absent, for example `receive` of a channel already received. For the measuring hooks of
+                     *     the clients, no target value. Only for the main profile of an administrator: the
+                     *     times tell whether somebody else receives the channel already.
+                     */
+                    "Server-Timing"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -31705,6 +32181,16 @@ export interface operations {
             /** @description The live session with the new tune. */
             200: {
                 headers: {
+                    /**
+                     * @description Since contract 1.50.0 (05 8.5, AK-L-086). The partial times of the server in milliseconds,
+                     *     fixed names and numbers only: `admit` (rights, limits and throttling), `receive` (until
+                     *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
+                     *     the first segment of the session is ready) and `total`; a part that did not happen is
+                     *     absent, for example `receive` of a channel already received. For the measuring hooks of
+                     *     the clients, no target value. Only for the main profile of an administrator: the
+                     *     times tell whether somebody else receives the channel already.
+                     */
+                    "Server-Timing"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -32001,6 +32487,31 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveNotFound"];
+        };
+    };
+    switchLiveIngestSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`), stable across imports. */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
         };
     };
     stopLiveIngest: {
@@ -32468,6 +32979,8 @@ export interface operations {
             query?: {
                 /** @description Search in the folded name and the number. */
                 q?: components["parameters"]["LiveQ"];
+                /** @description Since contract 1.50.0. Several values combine with OR. */
+                strategy?: components["schemas"]["LiveStrategyFilter"][];
                 status?: components["schemas"]["AdminLiveChannelStatus"][];
                 source?: number[];
                 group?: string;
@@ -33497,6 +34010,113 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    listLiveSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSchedule"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    createLiveSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveScheduleWrite"];
+            };
+        };
+        responses: {
+            /** @description The schedule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    deleteLiveSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Schedule id (`LiveSchedule.id`, since contract 1.50.0). */
+                scheduleId: components["parameters"]["LiveScheduleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveScheduleDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+        };
+    };
+    updateLiveSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Schedule id (`LiveSchedule.id`, since contract 1.50.0). */
+                scheduleId: components["parameters"]["LiveScheduleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveScheduleWrite"];
+            };
+        };
+        responses: {
+            /** @description The schedule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
             422: components["responses"]["LiveValidationFailed"];
         };
     };

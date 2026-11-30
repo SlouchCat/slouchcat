@@ -2428,7 +2428,9 @@
         "v1": "Du ansvarar för att du får använda källorna du anger och dela dem i ditt hushåll. Slouchcat kontrollerar inga användningsrättigheter.",
         "v2": "Slouchcat räknar inga anslutningar per leverantör och känner inte till några abonnemang. Hur många samtidiga anslutningar din leverantör tillåter får du själv hålla koll på. Varje kanal som någon tittar på tar en anslutning; flera tittare på samma kanal delar på den.",
         "v5": "Slouchcat spelar inte upp kopieringsskyddade strömmar och kringgår inget skydd.",
-        "v6": "Från Xtream-åtkomster hämtar Slouchcat bara live-tv. Leverantörens filmer och serier hämtas inte."
+        "v6": "Från Xtream-åtkomster hämtar Slouchcat bara live-tv. Leverantörens filmer och serier hämtas inte.",
+        "v4": "Varje kanal som tas emot permanent, förladdad eller enligt schema tar en anslutning till källan, även utan tittare.",
+        "v7": "Åtkomst med bara en anslutning? Låt då ”Förladda kanaler från den här källan” vara avstängt; det är fabriksinställningen. Slouchcat förladdar då ingenting för kanaler från den här källan. Slouchcat räknar inga anslutningar och känner inte till några leverantörsgränser."
       },
       "errors": {
         "importRunning": "En import av den här källan pågår. Försök igen när den är klar.",
@@ -2436,7 +2438,9 @@
         "changed": "Under tiden går något annat via den här källan eller kanalen. Kontrollera antalet och bekräfta igen.",
         "hasSource": "Kanalen har fortfarande en källa. Bara kanaler utan källa eller försvunna kanaler kan tas bort.",
         "active": "Kanalen är aktiverad. Stäng av den först.",
-        "conflict": "Det går inte i nuvarande läge."
+        "conflict": "Det går inte i nuvarande läge.",
+        "noOtherSource": "Den här kanalen har ingen annan källa som Slouchcat kan byta till just nu.",
+        "defaultSchedule": "Standardens schema kan inte tas bort. Välj en annan standard först."
       },
       "code": {
         "unknown": "Fel ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Okänd teckenuppsättning.",
         "not_xmltv": "Filen är ingen XMLTV-fil.",
         "epgTooLarge": "Filen med programdata är för stor.",
-        "disk_reserve": "Det finns inte tillräckligt med plats i lagringsutrymmet för den här filen."
+        "disk_reserve": "Det finns inte tillräckligt med plats i lagringsutrymmet för den här filen.",
+        "capacity": "Gränsen är nådd.",
+        "source_rejected": "Källan nekar ytterligare en anslutning.",
+        "memory": "För lite minne.",
+        "yielded": "Gav plats åt en tittare."
       },
       "duration": {
         "days": "{{days}} d {{hours}} tim",
@@ -2550,7 +2558,10 @@
           "epg_held": "Den nya filen från ”{{source}}” hålls tillbaka: den har mycket färre program än tidigare. Tidigare programdata finns kvar.",
           "channels_without_epg_one": "{{count}} aktiv kanal utan programdata.",
           "channels_without_epg_other": "{{count}} aktiva kanaler utan programdata.",
-          "reminders_paused": "Påminnelser väntar: jobbtypen ”Leverera påminnelse” är pausad."
+          "reminders_paused": "Påminnelser väntar: jobbtypen ”Leverera påminnelse” är pausad.",
+          "channel_deferred": "{{channel}} är uppskjuten sedan {{time}}: {{reason}} Slouchcat startar den av sig själv så snart det finns plats.",
+          "source_not_permitted_one": "{{count, number}} kanal från ”{{source}}” är inte tillåten. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
+          "source_not_permitted_other": "{{count, number}} kanaler från ”{{source}}” är inte tillåtna. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket."
         },
         "link": {
           "diagnostics": "Öppna diagnos",
@@ -2558,7 +2569,9 @@
           "edit": "Redigera källan",
           "epgSource": "Öppna programdata",
           "mapping": "Öppna kopplingar",
-          "jobs": "Öppna bakgrundsjobb"
+          "jobs": "Öppna bakgrundsjobb",
+          "streams": "Öppna strömmar",
+          "reception": "Öppna mottagning"
         },
         "all": "Alla i live-tv"
       },
@@ -2580,13 +2593,16 @@
           "transcodes_other": "{{number}} konverteringar",
           "targets": "Fasta mål i hemnätverket",
           "targetsNote_one": "för {{number}} källa",
-          "targetsNote_other": "för {{number}} källor"
+          "targetsNote_other": "för {{number}} källor",
+          "ingestsDeferred_one": "varav {{number}} uppskjuten",
+          "ingestsDeferred_other": "varav {{number}} uppskjutna"
         },
         "state": {
           "ready": "Redo",
           "limited": "Begränsat",
           "limitedNote_one": "{{number}} kanal störd",
           "limitedNote_other": "{{number}} kanaler störda",
+          "notPermittedNote": "Kanaler inte tillåtna",
           "noSource": "Ingen källa"
         },
         "ingests": {
@@ -2601,7 +2617,10 @@
           "ram": "RAM för Slouchcat",
           "ring": "Startbuffertar i minnet",
           "ringOf": "{{used}} av {{budget}}",
-          "missing": "– (inte tillgängligt på det här systemet)"
+          "missing": "– (inte tillgängligt på det här systemet)",
+          "precaution": "Förebyggande mottagning",
+          "precautionValue_one": "{{number}} mottagare utan tittare",
+          "precautionValue_other": "{{number}} mottagare utan tittare"
         },
         "epg": {
           "title": "Programdata",
@@ -2626,7 +2645,8 @@
           "channels": "Kanaler",
           "import": "Senaste uppdatering",
           "next": "Nästa",
-          "actions": "Åtgärder"
+          "actions": "Åtgärder",
+          "preload": "Förladdning"
         },
         "kind": {
           "m3u_url": "M3U-URL",
@@ -2686,7 +2706,8 @@
           "noRuns": "Ingen import än.",
           "targets": "Fasta mål i hemnätverket",
           "interface": "Gränssnitt",
-          "refresh": "Uppdatering"
+          "refresh": "Uppdatering",
+          "preload": "Förladda kanaler från den här källan"
         },
         "targets_one": "{{number}} fast mål i hemnätverket",
         "targets_other": "{{number}} fasta mål i hemnätverket",
@@ -2845,7 +2866,8 @@
           "headers": "Rubriker och User-Agent",
           "origins": "Ursprung",
           "takeover": "Överföring",
-          "refresh": "Uppdatering"
+          "refresh": "Uppdatering",
+          "preload": "Förladdning"
         },
         "summary": {
           "access": "användare och lösenord angivna",
@@ -2937,17 +2959,14 @@
         "deleteBody_one": "{{count}} profil har den som favorit; favoriten försvinner.",
         "deleteBody_other": "{{count}} profiler har den som favorit; favoriterna försvinner.",
         "deleted": "”{{name}}” har tagits bort.",
-        "blockedLocal_one": "{{number}} post pekar på ett mål i hemnätverket utanför de tillåtna.",
-        "blockedLocal_other": "{{number}} poster pekar på mål i hemnätverket utanför de tillåtna.",
-        "blockedLocalBody": "Slouchcat har inte anropat dem och ansluter aldrig till dem förrän du tillåter deras mål för den här källan.",
         "held": {
+          "missing": "Den nya listan har {{share}} % färre kanaler än tidigare. Slouchcat har hållit tillbaka den och inte dolt någon kanal.",
           "renamed_one": "I den nya listan har {{after}} av {{before}} kanaler bytt namn samtidigt. Slouchcat har hållit tillbaka den och inte ändrat något.",
           "renamed_other": "I den nya listan har {{after}} av {{before}} kanaler bytt namn samtidigt. Slouchcat har hållit tillbaka den och inte ändrat något.",
           "keep": "Låt vara",
           "applying": "Listan från ”{{name}}” förs över.",
           "applied": "Listan förs över. Förloppet syns vid källan.",
           "toSource": "Till källan",
-          "missing": "Den nya listan har {{share}} % färre kanaler än tidigare. Slouchcat har hållit tillbaka den och inte dolt någon kanal.",
           "applyMissing_one": "För över ändå och dölj {{number}} kanal…",
           "applyMissing_other": "För över ändå och dölj {{number}} kanaler…",
           "applyRenamed_one": "För över ändå och ändra {{number}} namn…",
@@ -2963,7 +2982,14 @@
         },
         "wouldMissNote": "De här kanalerna saknas i den nya listan. Så länge listan hålls tillbaka ser tittarna dem fortfarande.",
         "groupsSkipped_one": "{{number}} ny grupp har inte skapats (högst {{max}} per import). Den skapas vid nästa import.",
-        "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import."
+        "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import.",
+        "blockedLocalWhere": "När du har sparat visar källan nätverken och portarna under ”{{panel}}”.",
+        "blockedLocal_one": "{{number}} kanal pekar på ett mål i hemnätverket utanför de tillåtna.",
+        "blockedLocal_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna.",
+        "blockedLocalBody_one": "Den här kanalen går att titta på först när dess mål har tillåtits.",
+        "blockedLocalBody_other": "De här kanalerna går att titta på först när deras mål har tillåtits.",
+        "blockedLocalPast_one": "I den här importen pekade {{number}} kanal på ett mål i hemnätverket utanför de tillåtna.",
+        "blockedLocalPast_other": "I den här importen pekade {{number}} kanaler på mål i hemnätverket utanför de tillåtna."
       },
       "channels": {
         "title": "Kanaler",
@@ -2985,7 +3011,11 @@
           "allSources": "Alla källor",
           "allCategories": "Alla kategorier",
           "group": "Grupp",
-          "allGroups": "Alla grupper"
+          "allGroups": "Alla grupper",
+          "strategy": "Mottagning",
+          "allStrategies": "Alla",
+          "default": "Standard",
+          "custom": "Egen strategi"
         },
         "sort": {
           "number": "Nummer",
@@ -3008,18 +3038,22 @@
           "sources": "Källor",
           "status": "Läge",
           "enabled": "Aktiverad",
-          "choose": "Markering"
+          "choose": "Markering",
+          "strategy": "Mottagning"
         },
         "inSource": "Källa: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
         "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "notPermittedStreams_one": "{{number}} ström inte tillåten",
+        "notPermittedStreams_other": "{{number}} strömmar inte tillåtna",
         "status": {
           "available": "Tillgänglig",
           "disturbed": "Störd",
           "missing": "Försvunnen",
           "no_source": "Utan källa",
           "inactive": "Avaktiverad",
-          "new": "Ny"
+          "new": "Ny",
+          "not_permitted": "Mål i hemnätverket är inte tillåtet"
         },
         "statusSince": {
           "disturbed": "Störd sedan {{time}}",
@@ -3057,7 +3091,8 @@
           "technical": "Teknik",
           "availability": "Tillgänglighet",
           "usage": "Användning",
-          "epg": "Programdata"
+          "epg": "Programdata",
+          "reception": "Mottagning"
         },
         "name": "Namn",
         "resetName": "Tillbaka till källans namn",
@@ -3079,7 +3114,9 @@
         "groupsHelp": "Egna grupper och grupper från källor. Det du väljer här behåller kanalen även vid uppdateringar.",
         "streamsSummary_one": "{{number}} källa, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} källor, aktiv: {{name}}",
-        "streamsHelp": "Om den första källan slutar fungera tar Slouchcat nästa vid nästa inställning.",
+        "streamsSummaryBlocked_one": "{{number}} källa, inte tillåten",
+        "streamsSummaryBlocked_other": "{{number}} källor, ingen tillåten",
+        "streamsHelp": "Om den första källan slutar fungera byter Slouchcat till nästa.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "inte kontrollerad än",
@@ -3135,7 +3172,12 @@
         "splitViewers_one": "Om kanalen just nu går via den här källan avslutas {{count}} uppspelning inom 5 sekunder.",
         "splitViewers_other": "Om kanalen just nu går via den här källan avslutas {{count}} uppspelningar inom 5 sekunder.",
         "splitAction": "Bryt ut",
-        "splitDone": "”{{name}}” är nu en egen kanal."
+        "splitDone": "”{{name}}” är nu en egen kanal.",
+        "reception": "Strategi",
+        "receptionHelp": "Förladdning styrs av inställningarna under Mottagning och reglaget ”Förladda kanaler från den här källan”; det gäller för ”Automatisk”, inte för ”Permanent” och ”Enligt schema”.",
+        "receptionYield": "En permanent kanal som körs utan tittare ger plats åt en ny tittare och kallas då ”uppskjuten”; med en tittare viker den aldrig undan.",
+        "schedule": "Schema",
+        "toReception": "Scheman under Mottagning"
       },
       "streams": {
         "title": "Aktiva strömmar",
@@ -3166,11 +3208,19 @@
           "running": "Körs",
           "reconnecting": "Väntar",
           "disturbed": "Störd",
-          "grace": "Respit"
+          "grace": "Respit",
+          "deferred": "Uppskjuten",
+          "not_permitted": "Mål i hemnätverket är inte tillåtet"
         },
         "attempt": "Försök {{n}} av {{of}}",
         "reason": {
-          "viewer": "Tittare"
+          "viewer": "Tittare",
+          "permanent": "Permanent",
+          "scheduled": "Schema",
+          "scheduledNamed": "Schema ”{{name}}”",
+          "automatic": "Automatisk",
+          "preload": "Förladdad",
+          "check": "Kontroll"
         },
         "viewers_one": "{{count}} tittare",
         "viewers_other": "{{count}} tittare",
@@ -3212,7 +3262,10 @@
           "buffer": "Beviljad mottagningsbuffert",
           "bufferValue": "{{granted}} av {{asked}}",
           "bufferLimited": "begränsas av värdens net.core.rmem_max; vid toppar går paket förlorade"
-        }
+        },
+        "nextSource": "Byt källa",
+        "nextSourceLabel": "{{name}}: byt till nästa källa",
+        "switching": "{{name}} byter till nästa källa."
       },
       "diagnostics": {
         "title": "Övervakning och diagnos",
@@ -3239,7 +3292,9 @@
         "kind": {
           "unreachable": "Kan inte nås",
           "no_audio": "Inget ljud",
-          "reconnecting": "Återansluter"
+          "reconnecting": "Återansluter",
+          "frozen": "Stopp",
+          "not_permitted": "Mål i hemnätverket är inte tillåtet"
         },
         "since": "sedan {{time}}",
         "next": "nästa försök {{time}}",
@@ -3288,7 +3343,7 @@
           },
           "checks": {
             "label": "Kontroll av vilande kanaler",
-            "value": "bara favoritkanaler i någon profil; en kontroll i taget, aldrig hos en källa som det just tas emot från"
+            "value": "favoritkanaler och kanaler med schema före sitt tidsfönster, övriga bara om det är påslaget under Mottagning; en kontroll i taget, 5 sekunders paus, aldrig hos en källa som det just tas emot från eller vars förebyggande mottagning vilar"
           },
           "noRoundRobin": "En lista med 10 000 kanaler kontrolleras inte i tur och ordning."
         },
@@ -3297,7 +3352,11 @@
         "checkHelp": "Ansluter en gång till varje källa i tur och ordning och läser tills strömmen körs, högst fram till starttidsgränserna.",
         "copy": "Kopiera tekniska uppgifter",
         "copied": "Tekniska uppgifter har kopierats.",
-        "copyFailed": "Det gick inte att kopiera."
+        "copyFailed": "Det gick inte att kopiera.",
+        "deferred": "Uppskjutna",
+        "switchesValue_one": "{{number}} källbyte",
+        "switchesValue_other": "{{number}} källbyten",
+        "switches": "Källbyten"
       },
       "events": {
         "kind": {
@@ -3312,7 +3371,21 @@
           "import_done": "import klar",
           "import_failed": "import misslyckades",
           "net_target_confirmed": "fast mål bekräftat",
-          "net_target_revoked": "fast mål återkallat"
+          "net_target_revoked": "fast mål återkallat",
+          "deferred": "uppskjuten",
+          "resumed": "körs igen",
+          "resume_failed": "omstart misslyckades",
+          "source_switched": "källa bytt",
+          "quarantine": "källa tillfälligt spärrad",
+          "frozen": "stopp",
+          "no_audio": "inget ljud",
+          "no_video": "ingen bild",
+          "low_bitrate": "bithastigheten rasade",
+          "cc_errors": "räknarfel i strömmen",
+          "params_changed": "nya strömparametrar",
+          "still_picture": "misstänkt stillbild",
+          "check_ok": "kontroll lyckades",
+          "check_failed": "kontroll misslyckades"
         },
         "target": "{{host}} · port {{port}}",
         "by": "av {{account}}",
@@ -3323,8 +3396,7 @@
       "netTargets": {
         "step": "2a · Fasta mål i hemnätverket",
         "panel": "Mål i hemnätverket",
-        "intro": "Tillåt varje enhet i hemnätverket som den här källan får nå, en i taget: per mål en adress och en port, till exempel 192.168.1.20 och 9981 eller multicastgruppen 239.10.0.1 och 5000. Slouchcat slår upp ett värdnamn när du kontrollerar det och sparar de adresser som hittas.",
-        "none": "Inga mål i hemnätverket.",
+        "none": "Inga mål tillåtna än.",
         "label": "Fasta mål i hemnätverket",
         "fromHostname": "från {{hostname}}",
         "wide": "Nätverk eller intervall",
@@ -3424,7 +3496,9 @@
           "interface": "Det här gränssnittet finns inte (längre). Välj ett i listan.",
           "badUrl": "Ogiltig adress. UDP och RTP lyssnar bara på portar från 1024.",
           "protocol": "Välj hur Slouchcat når målet: hämtning via HTTP eller mottagning via UDP eller RTP.",
-          "privilegedPort": "UDP och RTP lyssnar bara på portar från 1024."
+          "privilegedPort": "UDP och RTP lyssnar bara på portar från 1024.",
+          "tooFast_one": "”{{check}}” fungerar högst {{max}} gånger per minut. Vänta {{count}} sekund till och välj sedan ”{{check}}” igen. Mål som du redan har lagt till finns kvar i listan.",
+          "tooFast_other": "”{{check}}” fungerar högst {{max}} gånger per minut. Vänta {{count}} sekunder till och välj sedan ”{{check}}” igen. Mål som du redan har lagt till finns kvar i listan."
         },
         "toStep": "Tillbaka till steg 2: bekräfta mål",
         "open": "Öppna mål i hemnätverket",
@@ -3442,11 +3516,12 @@
         "revokeIdle": "Inget går via den här källan just nu.",
         "revokeAction": "Återkalla",
         "outsideTitle": "Mål i hemnätverket utanför de tillåtna",
-        "outside_one": "{{number}} kanal pekar på ett mål i hemnätverket utanför de tillåtna. Slouchcat ansluter aldrig till det.",
-        "outside_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna. Slouchcat ansluter aldrig till dem.",
+        "outside_one": "{{number}} kanal pekar på ett mål i hemnätverket utanför de tillåtna. Slouchcat ansluter inte utan tillstånd.",
+        "outside_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna. Slouchcat ansluter inte utan tillstånd.",
         "outsideLabel": "Nätverk och portar utanför de tillåtna",
         "outsideEntries_one": "{{number}} kanal",
         "outsideEntries_other": "{{number}} kanaler",
+        "noNetwork": "Slouchcat känner inte till något nätverk för de här kanalerna. Adressen och porten finns i kanallistan.",
         "udpTitle": "En enhet i hemnätverket kan förfalska den här kanalen",
         "multicastMissingBody": "För multicast behöver containern värdens nätverk (tilläggsfilen compose.live-hostnet.yaml) eller ett eget nätverk. Installationsguiden visar båda.",
         "guide": "Installationsguide: live-tv från hemnätverket",
@@ -3461,7 +3536,62 @@
           },
           "epgOnly": "Bara hämtning via HTTP eller HTTPS: så hämtar en EPG-källa sin fil."
         },
-        "epgIntro": "Tillåt varje enhet i hemnätverket som den här EPG-källan hämtar sin fil från, en i taget: en adress och en port per mål, till exempel 192.168.1.20 och 8080. Ett värdnamn slår Slouchcat upp vid kontrollen. Loopback och själva servern är aldrig tillåtna."
+        "epgIntro": "Tillåt varje enhet i hemnätverket som den här EPG-källan hämtar sin fil från, en i taget: en adress och en port per mål, till exempel 192.168.1.20 och 8080. Ett värdnamn slår Slouchcat upp vid kontrollen. Loopback och själva servern är aldrig tillåtna.",
+        "steps": {
+          "device": "Ange enheten från det här nätverket med den här porten; vid flera rader var och en för sig.",
+          "check": "Välj ”{{check}}” och sedan ”{{take}}”.",
+          "save": "Bekräfta tillståndet och välj ”{{save}}”.",
+          "interface": "Välj nedan, vid ”{{field}}”, det gränssnitt som strömmen kommer in på.",
+          "group": "Ange en multicastgrupp från ett av de här nätverken. Med ”{{wide}}” omfattar ett mål flera på varandra följande grupper, högst {{prefix}}, och vid behov ett intervall på högst {{ports}} intilliggande portar.",
+          "sender": "Ange avsändaradressen som strömmen kommer från, ur ett av de här nätverken.",
+          "port": "Använd porten på samma rad och mottagning via UDP eller RTP.",
+          "checkWide": "Välj ”{{check}}”. För ett nätverk ger du sedan den andra bekräftelsen. Välj därefter ”{{take}}”.",
+          "revokeFirst": "Återkalla först ett mål nedan som du inte behöver. Därefter visas ”{{add}}” igen.",
+          "several": "Ange varje ytterligare mål på samma sätt.",
+          "together": "Du kan spara flera mål tillsammans, senast {{minutes}} minuter efter första ”{{check}}”.",
+          "saveWizard": "Bekräfta tillståndet och välj ”{{next}}”. Målen sparas först med ”{{apply}}”, senast {{minutes}} minuter efter första ”{{check}}”.",
+          "afterRevoke": "När du har återkallat visas ”{{add}}” igen, med stegen för att ange ett mål.",
+          "widenGroup_one": "Ditt mål med {{ports}}: om dess nätverk innehåller kanaler på port {{port}}, återkalla det och ange det igen med intervallet {{from}}–{{to}}.",
+          "widenGroup_other": "Dina {{count}} mål med {{ports}}: återkalla vart och ett vars nätverk innehåller kanaler på port {{port}}, och ange det igen med intervallet {{from}}–{{to}}.",
+          "widenFar_one": "Ditt mål med {{ports}} kan inte ta med port {{port}}: ett intervall med båda skulle ha fler än {{span}} portar.",
+          "widenFar_other": "Dina {{count}} mål med {{ports}} kan inte ta med port {{port}}: ett intervall med båda skulle ha fler än {{span}} portar.",
+          "whichUnknown_one": "Dina mål täcker hela {{network}}. Slouchcat visar inte vilka av dem som innehåller kanalerna på port {{port}}: vid tvekan alla {{count}} utan den porten.",
+          "whichUnknown_other": "Dina mål täcker hela {{network}}. Slouchcat visar inte vilka av dem som innehåller kanalerna på port {{port}}: vid tvekan alla {{count}} utan den porten.",
+          "outside": "Dina mål täcker inte hela {{network}}: kanaler på port {{port}} kan också ligga utanför dem och behöver då ytterligare ett mål.",
+          "roomAtLimit": "Det finns plats för det först när du återkallar ett mål som du inte behöver, eller ersätter enskilda adresser med ett {{prefix}}-nätverk.",
+          "rangeNote": "Ett intervall tillåter även alla portar däremellan. När du återkallar ett mål avslutas pågående mottagning via det inom 5 sekunder efter att du har sparat.",
+          "portRange": "Använd intervallet {{from}}–{{to}} som redan står i fältet, och mottagning via UDP eller RTP. Det omfattar port {{port}} och portarna för dina andra mål i det här nätverket."
+        },
+        "progress": "Bekräftade mål: {{confirmed}} av högst {{max}}",
+        "unsavedCount": "inte sparade än: {{number}}",
+        "kinds": {
+          "http": "Hämtning via HTTP eller HTTPS",
+          "multicast": "Multicastgrupper via UDP eller RTP",
+          "udp": "UDP eller RTP direkt från en avsändaradress"
+        },
+        "many": {
+          "title": "Många grupper",
+          "size": "Ett /24-nätverk består av 16 /28-nätverk. Deras sista tal börjar på 0, 16, 32 och så vidare upp till 240.",
+          "each": "Varje /28-nätverk är ett eget mål med en egen andra bekräftelse. Använd bara de nätverk som du verkligen behöver.",
+          "limit": "Fler än {{max}} mål per källa går inte. Med en port täcker de exakt ett /24-nätverk.",
+          "ports": "Ett mål kan också omfatta ett intervall på högst {{ports}} intilliggande portar. Då täcker de {{max}} målen samma /24-nätverk med alla portar i det intervallet. För ett andra /24-nätverk eller för portar som ligger längre isär finns inget mål kvar.",
+          "rate": "”{{check}}” fungerar högst {{max}} gånger per minut. Med fler nätverk väntar du en minut efter {{max}} kontroller innan du kontrollerar nästa.",
+          "v6": "För IPv6 visar Slouchcat /64-nätverk. Ett mål omfattar högst ett /124-nätverk, alltså 16 adresser. Därför täcker inte ens {{max}} mål någonsin ett helt /64-nätverk. Använd bara de grupper eller små nätverk som du verkligen behöver."
+        },
+        "limitTitle": "Alla {{max}} mål för den här källan används",
+        "maxNext": "Återkalla eller ta bort ett mål först om du vill lägga till ett till.",
+        "interfaceMissing": "Inget gränssnitt valt",
+        "interfaceMissingBody": "Utan gränssnitt tar Slouchcat inte emot något via UDP, RTP eller multicast för den här källan, inte ens från bekräftade mål.",
+        "summaryNoInterface": "gränssnitt saknas",
+        "intro": "Tillåt varje mål i hemnätverket som den här källan får nå. Ett mål är en adress med en port, till exempel 192.168.1.20 och 9981 eller multicastgruppen 239.10.0.1 och 5000; med ”{{wide}}” även ett litet nätverk eller ett intervall av portar. Ett värdnamn slår Slouchcat upp när du kontrollerar det, och de adresser som hittas sparas.",
+        "own": "Dina mål i {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} med {{ports}}",
+        "ownGroup_other": "{{count}} med {{ports}}",
+        "limitBody_one": "{{number}} kanal ligger fortfarande utanför dem och förblir blockerad. Slouchcat tillåter inte fler mål för en källa.",
+        "limitBody_other": "{{number}} kanaler ligger fortfarande utanför dem och förblir blockerade. Slouchcat tillåter inte fler mål för en källa.",
+        "limitUnsaved": "Alla {{max}} mål används. När du har sparat ser du om några kanaler fortfarande väntar.",
+        "takeSingle": "Använd som mål",
+        "takeNewSingle": "Använd ny adress"
       },
       "refresh": {
         "byHand": "bara manuellt",
@@ -3490,7 +3620,8 @@
           "language": "Språk…",
           "category": "Kategori…",
           "numbers": "Tilldela nummer…",
-          "merge": "Slå ihop…"
+          "merge": "Slå ihop…",
+          "strategy": "Mottagning…"
         },
         "title": {
           "enable": "Aktivera kanaler",
@@ -3500,7 +3631,8 @@
           "country": "Ange land",
           "language": "Ange språk",
           "category": "Kategori",
-          "numbers": "Tilldela nummer"
+          "numbers": "Tilldela nummer",
+          "strategy": "Mottagning"
         },
         "appliesTo_one": "Gäller {{number}} kanal.",
         "appliesTo_other": "Gäller {{number}} kanaler.",
@@ -3527,8 +3659,8 @@
         "changed_other": "{{number}} kanaler har ändrats.",
         "numbered_one": "{{number}} nummer har tilldelats.",
         "numbered_other": "{{number}} nummer har tilldelats.",
-        "more": "… och {{number}} till.",
         "numberTaken": "{{name}}: numret är redan tilldelat {{other}}.",
+        "more": "… och {{number}} till.",
         "menu": "Åtgärder…",
         "numbersAll": "Tilldela alla nummer…",
         "refused_one": "Inget tilldelat: numret passar inte för {{number}} kanal.",
@@ -3536,13 +3668,17 @@
         "outOfRange": "{{name}}: numret ligger utanför intervallet (högst {{max}}).",
         "rowError": "{{name}}: numret går inte.",
         "numberMin": "Minst 1.",
-        "tooMany": "Filtren träffar fler än {{max}} kanaler. Begränsa dem och försök igen."
+        "tooMany": "Filtren träffar fler än {{max}} kanaler. Begränsa dem och försök igen.",
+        "strategy": "Strategi",
+        "schedule": "Schema",
+        "noSchedules": "Inget schema än. Lägg till ett under Mottagning › Scheman."
       },
       "groups": {
         "intro": "Grupper ordnar kanalerna för tittarna. De är inga behörigheter: den som får titta på live-tv ser alla aktiva kanaler.",
         "add": "Lägg till grupp",
         "addTitle": "Lägg till grupp",
         "editTitle": "Redigera gruppen ”{{name}}”",
+        "close": "Stäng gruppredigeringen",
         "caption": "Kanalgrupper",
         "empty": "Inga grupper.",
         "columns": {
@@ -3583,7 +3719,6 @@
         "sourceChannels": "Källan ”{{name}}” levererar kanalerna i den här gruppen. Du kan byta namn på gruppen och dölja den.",
         "save": "Spara",
         "saved": "Gruppen ”{{name}}” har sparats.",
-        "close": "Stäng gruppredigeringen",
         "strip": "Grupper i siffror",
         "countAll": "Grupper",
         "countVisible": "Synliga för tittarna",
@@ -3997,6 +4132,213 @@
           "save": "Spara inställningar",
           "saved": "Inställningarna har sparats."
         }
+      },
+      "reception": {
+        "title": "Mottagning",
+        "intro": "Hur Slouchcat tar emot kanaler: permanent, automatiskt, vid behov eller enligt schema, plus förladdning, scheman och undantag per kanal. Permanent mottagning är ingen inspelning.",
+        "tabs": {
+          "label": "Mottagning",
+          "strategy": "Strategi",
+          "schedules": "Scheman",
+          "exceptions": "Undantag"
+        },
+        "strategy": {
+          "on_demand": "Vid behov",
+          "permanent": "Permanent",
+          "automatic": "Automatisk",
+          "scheduled": "Enligt schema",
+          "default": "Serverns standard"
+        },
+        "lower": {
+          "on_demand": "vid behov",
+          "permanent": "permanent",
+          "automatic": "automatisk",
+          "scheduled": "enligt schema"
+        },
+        "defaultOf": "Standard ({{strategy}})",
+        "scheduledWith": "Enligt schemat ”{{name}}”",
+        "explain": {
+          "permanent": "Slouchcat tar emot kanalen dygnet runt, även utan tittare.",
+          "automatic": "Så länge någon i hushållet tittar på live-tv håller servern de mest sedda kanalerna från de senaste 14 dagarna redo, och i 10 minuter efteråt.",
+          "on_demand": "Mottagning först när någon tittar.",
+          "scheduled": "Mottagning i tidsfönstren i ett schema (fliken ”Scheman”), även utan tittare; utanför dem som ”Vid behov”.",
+          "permanentDefault": "Varje aktiv kanal utan egen strategi tas emot dygnet runt, även utan tittare, och tar en mottagare och en anslutning till sin källa."
+        },
+        "settings": {
+          "cardDefault": "Mottagningsstrategi",
+          "default": "Standard för alla kanaler",
+          "defaultHelp": "Gäller för varje kanal utan egen strategi (fliken ”Undantag”).",
+          "defaultSchedule": "Standardens schema",
+          "noSchedule": "Inget schema än. Lägg till ett först.",
+          "toSchedules": "Till scheman",
+          "scheduleRequired": "Välj ett schema.",
+          "cardPreload": "Förladdning",
+          "preload": "Förladdning (globalt)",
+          "preloadHelp": "Av: ingen förladdning och ingen ”automatisk” för någon källa. På: bara för källor där ”Förladda kanaler från den här källan” är påslaget (nedan).",
+          "perDirection": "Förladda närliggande kanaler",
+          "perDirectionHelp": "Per riktning i kanallistan som någon zappar igenom.",
+          "perDirectionNone": "inga",
+          "perDirectionValue": "{{count}} före och {{count}} efter",
+          "preloadMax": "Förladdade kanaler totalt",
+          "preloadMaxHelp": "0 till 16, för alla tittare tillsammans.",
+          "noTranscode": "Förladdning öppnar bara mottagningen. En konvertering för en enhet startar först när någon tittar.",
+          "switchOnly": "Förladdning och ”automatisk” gäller bara för källor med ”Förladda kanaler från den här källan: på” (nedan).",
+          "resting": "Om en källa nekar ytterligare en anslutning vilar den förebyggande mottagningen för den källan av sig själv (30 minuter, längre vid upprepning); diagnosen visar det.",
+          "cardAutomatic": "Automatisk",
+          "automaticKeep": "Kanaler som hålls redo vid ”automatisk”",
+          "automaticKeepHelp": "0 till 10: de mest sedda kanalerna från de senaste 14 dagarna.",
+          "automaticFavorites": "Favoritkanaler för tittande profiler först",
+          "automaticFavoritesHelp": "Favoritkanalerna för de profiler som tittar just nu kommer före de mest sedda.",
+          "cardIngests": "Mottagare och startbuffert",
+          "grace": "Behåll mottagningen när den sista tittaren har gått",
+          "graceHelp": "Gäller bara när en tittare går av sig själv (stopp, appen stängd, 60 sekunder utan livstecken). Efter ett kanalbyte eller när ett tidsfönster tar slut avslutas mottagningen direkt.",
+          "seconds_one": "{{count}} sekund",
+          "seconds_other": "{{count}} sekunder",
+          "minutes_one": "{{count}} minut",
+          "minutes_other": "{{count}} minuter",
+          "maxIngests": "Mottagare totalt",
+          "maxIngestsHelp": "1 till 200. Varje kanal som tas emot tar en mottagare.",
+          "maxIngestsRange": "Ange ett tal från 1 till 200.",
+          "ringBudget": "Minne för startbuffertar",
+          "ringBudgetHelp": "Startbufferten ligger alltid i minnet; bara storleken kan ställas in.",
+          "ringAuto": "Automatiskt: en åttondel av minnet, högst 512 MB (nu {{size}})",
+          "restart": "Efter en omstart återupptar servern själv mottagningen av permanenta kanaler och kanaler enligt schema, högst två starter per sekund.",
+          "noEnd": "Ingen ändrad inställning avslutar en pågående uppspelning.",
+          "cardChecks": "Kontroll av vilande kanaler",
+          "idleCheck": "Kontrollera vilande kanaler",
+          "idleCheckHelp": "Favoritkanaler och kanaler med schema före sitt tidsfönster; en kontroll i taget, aldrig hos en källa som det just tas emot från.",
+          "idleCheckEvery_one": "varje timme",
+          "idleCheckEvery_other": "med {{count}} timmars mellanrum",
+          "idleCheckOff": "av",
+          "checkOthers": "Kontrollera övriga vilande kanaler",
+          "checkOthersHelp": "Högst en gång per dag och kanal, i ett nattfönster. En lista med 10 000 kanaler kontrolleras inte i tur och ordning.",
+          "cardSources": "Källor",
+          "sourcesHelp": "En inställning för förladdning, ingen leverantörsgräns. När en källa har ändrats eller testats vilar dess förebyggande mottagning igen i högst 30 minuter.",
+          "sourcesNone": "Ingen källa än.",
+          "sourceSwitch": "Förladda kanaler från ”{{name}}”",
+          "toDiagnostics": "Diagnos",
+          "saved": "Mottagningen har sparats.",
+          "sourcesMeta": "Förladdning för {{number}} av {{max}} källor",
+          "sourcesMetaNone": "Förladdning för ingen källa",
+          "idleCheckSix": "Med 6 timmars mellanrum: Slouchcat kontrollerar en favoritkanal upp till fyra gånger om dagen."
+        },
+        "overHalfTitle": "Permanenta kanaler och kanaler enligt schema tar mer än hälften av mottagarna.",
+        "overHalfBody": "Om en av dem körs utan tittare ger den plats åt nya tittare; den permanenta mottagningen får då luckor.",
+        "schedules": {
+          "add": "Lägg till schema",
+          "caption": "Scheman",
+          "columns": {
+            "name": "Namn",
+            "times": "Tider",
+            "channels": "Kanaler",
+            "actions": "Åtgärder"
+          },
+          "empty": "Inget schema än. Ett schema bestämmer när Slouchcat tar emot kanaler med ”Enligt schema”.",
+          "isDefault": "Standard",
+          "edit": "Redigera",
+          "editLabel": "Redigera {{name}}",
+          "delete": "Ta bort",
+          "deleteLabel": "Ta bort {{name}}",
+          "deleteTitle": "Ta bort schemat ”{{name}}”?",
+          "deleteBody_one": "{{number}} kanal använder ”{{name}}”. Den återgår till standarden.",
+          "deleteBody_other": "{{number}} kanaler använder ”{{name}}”. De återgår till standarden.",
+          "deleteBodyNone": "Ingen kanal använder ”{{name}}”.",
+          "deleted_one": "Schemat ”{{name}}” har tagits bort; {{number}} kanal följer standarden igen.",
+          "deleted_other": "Schemat ”{{name}}” har tagits bort; {{number}} kanaler följer standarden igen.",
+          "defaultLocked": "Standardens schema kan inte tas bort. Välj en annan standard först.",
+          "independent": "Scheman beror inte på källans reglage: den som tar emot en kanal enligt schema har ställt in det med avsikt.",
+          "titleNew": "Lägg till schema",
+          "titleEdit": "Ändra schemat ”{{name}}”",
+          "name": "Namn",
+          "window": "Tidsfönster {{n}}",
+          "weekdays": "Veckodagar",
+          "from": "Från",
+          "to": "Till",
+          "toHelp": "Ett fönster som slutar innan det börjar sträcker sig över midnatt in i nästa dag.",
+          "addWindow": "Lägg till tidsfönster",
+          "removeWindow": "Ta bort tidsfönster {{n}}",
+          "timeZone": "Tidszon: {{zone}}",
+          "timeZoneServer": "Tidszon: serverns",
+          "noDay": "Välj minst en dag.",
+          "sameTime": "Start och slut är samma.",
+          "badTime": "Ange en tid.",
+          "windowsInvalid": "Ett tidsfönster är ogiltigt.",
+          "create": "Lägg till",
+          "save": "Spara",
+          "created": "Schemat ”{{name}}” har lagts till.",
+          "saved": "Schemat ”{{name}}” har sparats.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}",
+          "midnight": "till midnatt (24:00)"
+        },
+        "exceptions": {
+          "strip": "Undantag i siffror",
+          "permanent": "Permanent",
+          "scheduled": "Enligt schema",
+          "deferred": "Uppskjutna",
+          "channels_one": "{{number}} kanal",
+          "channels_other": "{{number}} kanaler",
+          "permanentNote": "med ”Enligt schema” {{count}} av {{max}} mottagare",
+          "caption": "Kanaler med egen strategi",
+          "columns": {
+            "channel": "Kanal",
+            "strategy": "Strategi",
+            "state": "Läge",
+            "actions": "Åtgärder"
+          },
+          "empty": "Alla kanaler följer standarden.",
+          "count_one": "{{number}} kanal med egen strategi",
+          "count_other": "{{number}} kanaler med egen strategi",
+          "reset": "Tillbaka till standard",
+          "resetLabel": "{{name}} tillbaka till standard",
+          "resetDone": "{{name}} följer standarden igen.",
+          "notReceived": "tas inte emot just nu",
+          "toChannels": "Ändra i kanallistan"
+        }
+      },
+      "precaution": {
+        "off": "av",
+        "running": "på · körs",
+        "restingA": "på · vilar till {{time}} · mönster A: källan nekade ytterligare en anslutning",
+        "restingB": "på · vilar till {{time}} · mönster B: källan kopplade bort den äldre anslutningen; läge med en anslutning",
+        "summaryOff": "av",
+        "summaryRunning": "på, körs",
+        "summaryRestingA": "på, vilar till {{time}} (mönster A)",
+        "summaryRestingB": "på, vilar till {{time}} (mönster B)",
+        "restingBadge": "förebyggande mottagning vilar till {{time}}",
+        "hintChip": "Bara en anslutning?",
+        "hint": "Åtkomst med bara en anslutning: stäng av förladdning för ”{{name}}”. Källan har nekat ytterligare en anslutning eller kopplat bort den äldre.",
+        "label": "Förladda kanaler från den här källan",
+        "help": "På: Slouchcat får ta emot kanaler från den här källan i förebyggande syfte, utan att någon tittar (förladdning av närliggande kanaler, strategin ”automatisk”). Reglaget påverkar inte ”Permanent” och ”Enligt schema”, tittare eller kontroller. Har en kanal strömmar från flera källor förladdar Slouchcat den via den första strömmen vars källa har reglaget påslaget.",
+        "notLimit": "Det här är en inställning för förladdning, ingen leverantörsgräns. Slouchcat räknar inga anslutningar. Slå bara på det om din åtkomst tillåter flera samtidiga anslutningar.",
+        "global": "Förladdning för alla källor: Mottagning"
+      },
+      "deferral": {
+        "yielded": "uppskjuten sedan {{time}}: gav plats åt en tittare",
+        "capacity": "uppskjuten sedan {{time}}: kunde inte starta, gränsen är nådd",
+        "source_rejected": "uppskjuten sedan {{time}}: kunde inte starta, källan nekar",
+        "memory": "uppskjuten sedan {{time}}: kunde inte starta, för lite minne",
+        "attempts_one": "{{count}} försök",
+        "attempts_other": "{{count}} försök",
+        "next": "nästa försök {{time}}",
+        "comesBack": "Slouchcat startar den av sig själv när en start har varit möjlig i 60 sekunder i sträck."
+      },
+      "notPermitted": {
+        "body": "Det är inget avbrott. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
+        "title_one": "{{number}} kanal från ”{{name}}” är inte tillåten.",
+        "title_other": "{{number}} kanaler från ”{{name}}” är inte tillåtna.",
+        "badge_one": "{{number}} inte tillåten",
+        "badge_other": "{{number}} inte tillåtna",
+        "label": "Inte tillåtna",
+        "stillBlocked_one": "{{number}} kanal är inte tillåten än.",
+        "stillBlocked_other": "{{number}} kanaler är inte tillåtna än.",
+        "waiting_one": "{{number}} kanal väntar",
+        "waiting_other": "{{number}} kanaler väntar",
+        "stillWaiting_one": "{{number}} kanal väntar fortfarande på tillstånd.",
+        "stillWaiting_other": "{{number}} kanaler väntar fortfarande på tillstånd.",
+        "stillWaitingAll_one": "Med de avstängda: {{number}}.",
+        "stillWaitingAll_other": "Med de avstängda: {{number}}."
       }
     },
     "editor": {
@@ -5928,6 +6270,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Mottagning"
       }
     },
     "server": {
@@ -10297,6 +10642,8 @@
       },
       "unavailable": "Inte tillgänglig just nu",
       "disturbed": "Störd",
+      "notPermitted": "Inte tillåten än",
+      "notPermittedText": "Gäller alla profiler. Serveradministratören kan ändra det.",
       "noAudio": "Inget ljud",
       "noVideo": "Bara ljud",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
@@ -10401,7 +10748,10 @@
       "at": "Kl. {{time}}",
       "actions": "Åtgärder för {{title}}",
       "preview": "Förhandsvisning",
-      "chooseTime": "Välj tid"
+      "chooseTime": "Välj tid",
+      "overlayHint": "Enter: titta på ett pågående program, ett kommande visar detaljer · Esc eller G stänger",
+      "overlaySwitchHint": "Enter tittar på {{channel}} · Esc eller G stänger",
+      "cellSwitch": "{{cell}}, Enter byter till den här kanalen"
     },
     "player": {
       "label": "Live-spelare",
@@ -10432,6 +10782,7 @@
       "reconnecting": "Återansluter …",
       "retryIn": "Nästa försök om {{seconds}} s",
       "fallback": "Bytte till en reservkälla.",
+      "fallbackBadge": "Reservkälla",
       "retuned": "Ställde in igen",
       "oldestGone": "Den äldsta minuten har tagits bort. Fortsätter från {{time}}.",
       "pausedTooLong": "Uppspelningen var pausad för länge och har startats om.",
@@ -10498,12 +10849,14 @@
       "transcodeOff": "Den här kanalen kan bara spelas upp på den här enheten med konvertering, och konvertering är avstängd på den här servern just nu.",
       "gone": "Den här kanalen finns inte längre.",
       "unavailable": "Den här kanalen är inte längre tillgänglig.",
+      "notPermitted": "Den här kanalen är inte tillåten än. Det gäller alla profiler. Serveradministratören kan ändra det.",
       "busy": "Servern är upptagen. Försök igen om en stund.",
       "sourceRefused": "Ingen ytterligare anslutning är möjlig för den här kanalen just nu. Prova en annan kanal.",
       "failed": "Något gick fel. Försök igen.",
       "title": "Kan inte spelas upp",
       "retry": "Försök igen",
       "otherChannel": "Annan kanal",
+      "manageSources": "Hantera källor",
       "toStart": "Gå till startsidan",
       "back": "Tillbaka"
     },
@@ -10617,7 +10970,9 @@
       "channelsHint": "OK tittar · → hjärta · Kanal +/− en sida · Siffror: kanal efter nummer",
       "playerHint": "↑ ↓ byt kanal · ← kanallista · → info · OK reglage",
       "guideHint": "OK visar programmet · OK på kanalen tittar · Kanal +/− en sida · Siffror: kanal efter nummer",
-      "guideOverlayHint": "OK: titta på ett pågående program, ett kommande visar detaljer · Tillbaka eller Guide stänger"
+      "guideOverlayHint": "OK: titta på ett pågående program, ett kommande visar detaljer · Tillbaka eller Guide stänger",
+      "reminderHint": "OK: titta nu",
+      "guideOverlaySwitchHint": "OK tittar på {{channel}} · Tillbaka eller Guide stänger"
     },
     "programme": {
       "channelProgramme": "Kanalens tablå",

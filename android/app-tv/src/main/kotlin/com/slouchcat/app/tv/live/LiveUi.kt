@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.res.stringResource
@@ -40,7 +42,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -52,18 +58,21 @@ import com.slouchcat.app.tv.browse.ProgressBar
 import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.ui.CardShape
 import com.slouchcat.app.tv.ui.FocusMemory
+import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvImage
+import com.slouchcat.app.tv.ui.TvNote
 import com.slouchcat.app.tv.ui.TvMotion
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.minutesLeft
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -123,16 +132,59 @@ fun listKey(list: LiveZapList): String = when (list) {
 fun channelTitle(channel: LiveChannel): String =
     channel.number?.let { stringResource(R.string.live_player_title, it.toString(), channel.name) } ?: channel.name
 
+/** What OK on [channel] does, as its label says it («12 SRF 1 einschalten»). */
+@Composable
+fun watchLabel(channel: LiveChannel): String =
+    channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) }
+        ?: stringResource(R.string.live_channels_watch, channel.name)
+
+/** The word of a status: «Gestört», «Noch nicht freigegeben». */
+@Composable
+fun statusWord(status: LiveChannelStatus): String = stringResource(
+    when (status) {
+        LiveChannelStatus.Disturbed -> R.string.live_channels_disturbed
+        LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermitted
+    },
+)
+
+/** What a status means: «Gerade nicht erreichbar», «Gilt für alle Profile. …». */
+@Composable
+fun statusText(status: LiveChannelStatus): String = stringResource(
+    when (status) {
+        LiveChannelStatus.Disturbed -> R.string.live_channels_unavailable
+        LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermittedText
+    },
+)
+
+/** The status of a channel as a screen reader says it: the word, then what it means. */
+@Composable
+fun statusLine(status: LiveChannelStatus): String = statusWord(status) + stringResource(R.string.format_separator) + statusText(status)
+
+/** A status in a few words, where a line has no room for both: «Gerade nicht erreichbar», «Noch nicht freigegeben». */
+@Composable
+fun statusShort(status: LiveChannelStatus): String = when (status) {
+    LiveChannelStatus.Disturbed -> statusText(status)
+    LiveChannelStatus.NotPermitted -> statusWord(status)
+}
+
+/** The sign of a status: a warning for an outage, a lock for a missing confirmation. */
+val LiveChannelStatus.icon: SlouchcatIcon
+    get() = when (this) {
+        LiveChannelStatus.Disturbed -> SlouchcatIcon.Alert
+        LiveChannelStatus.NotPermitted -> SlouchcatIcon.Lock
+    }
+
 /**
- * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar»,
+ * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar» or
+ * «Noch nicht freigegeben · Gilt für alle Profile. …» ([LiveChannelStatus]),
  * since stage 2 what runs now («Jetzt: Testsendung, 20:10–22:00»), or «Keine Programmdaten».
  */
 @Composable
 fun channelLine(channel: LiveChannel): String {
     val running = channel.now
+    val status = channel.status
     return when {
-        channel.state == LiveChannelState.DISTURBED ->
-            stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
+        status != null -> statusLine(status)
         running != null -> stringResource(R.string.live_epg_now) + ": " + running.title + ", " + programmeRange(running)
         else -> stringResource(R.string.live_epg_none)
     }
@@ -280,13 +332,19 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onClick: () -> Unit, mod
 /**
  * The line under a channel name, the same on card, row and banner (`14` 3.2): a disturbed channel
  * shows the sign and the word «Gestört», then «Gerade nicht erreichbar», all in the warning colour;
- * else «Keine Programmdaten» (muted, ≥ 8:1). [ink] replaces both colours where the line sits on a
- * light ground (a focused row: the mockup's `.is-f .ltv-now.warn`).
+ * a channel without its confirmation the calm line of [NotPermittedLine]; else «Keine
+ * Programmdaten» (muted, ≥ 8:1). [ink] replaces the colours where the line sits on a light ground
+ * (a focused row: the mockup's `.is-f .ltv-now.warn`).
  */
 @Composable
 fun StateLine(channel: LiveChannel, modifier: Modifier = Modifier, ink: Color? = null) {
     val c = SlouchcatTheme.colors
-    if (channel.state != LiveChannelState.DISTURBED) {
+    val status = channel.status
+    if (status == LiveChannelStatus.NotPermitted) {
+        NotPermittedLine(modifier, ink)
+        return
+    }
+    if (status == null) {
         val running = channel.now
         if (running == null) {
             Text(stringResource(R.string.live_epg_none), style = TvType.small, color = ink ?: c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
@@ -312,6 +370,62 @@ fun StateLine(channel: LiveChannel, modifier: Modifier = Modifier, ink: Color? =
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * «Noch nicht freigegeben · Gilt für alle Profile. …» with a lock (contract 1.50.0): a missing
+ * confirmation, no outage, so never the warning colour. One running text that keeps all its words
+ * (on a card over several lines), the lock beside the first line; no line starts with the dot.
+ * [ink] as in [StateLine].
+ */
+@Composable
+fun NotPermittedLine(modifier: Modifier = Modifier, ink: Color? = null) {
+    val c = SlouchcatTheme.colors
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+        Box(Modifier.height(with(LocalDensity.current) { TvType.small.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
+            TvIcon(LiveChannelStatus.NotPermitted.icon, TvDimens.Browse.Icon, tint = ink ?: c.tx2)
+        }
+        val word = statusWord(LiveChannelStatus.NotPermitted)
+        val rest = stringResource(R.string.format_separator).replaceFirst(' ', NO_BREAK_SPACE) + statusText(LiveChannelStatus.NotPermitted)
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = ink ?: c.tx, fontWeight = FontWeight.SemiBold)) { append(word) }
+                append(rest)
+            },
+            style = TvType.small,
+            color = ink ?: c.tx2,
+        )
+    }
+}
+
+/**
+ * Only the sign and the word of a status, in a row among many, whose label says the whole line
+ * ([statusLine]). The web shows that line in such a row and keeps the short sign for the column of
+ * its guide; here the column of the title has no room for it. [ink] as in [StateLine].
+ */
+@Composable
+fun StatusMark(status: LiveChannelStatus, modifier: Modifier = Modifier, ink: Color? = null) {
+    val c = SlouchcatTheme.colors
+    val disturbed = status == LiveChannelStatus.Disturbed
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+        Box(Modifier.height(with(LocalDensity.current) { TvType.label.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
+            TvIcon(status.icon, TvDimens.Browse.Icon, tint = ink ?: if (disturbed) c.warn else c.tx2)
+        }
+        Text(statusWord(status), style = TvType.label, color = ink ?: if (disturbed) c.warn else c.tx)
+    }
+}
+
+/**
+ * The note of a channel that does not play, in its preview, on its day page and in the details of a
+ * programme ([status] for the time of that programme, [statusAt]); without a status nothing.
+ */
+@Composable
+fun StatusNote(channel: LiveChannel, modifier: Modifier = Modifier, status: LiveChannelStatus? = channel.status) {
+    when (status) {
+        LiveChannelStatus.Disturbed -> TvNote(stringResource(R.string.live_errors_unreachable, channel.name), modifier, tone = NoteTone.Warn, small = true)
+        LiveChannelStatus.NotPermitted -> TvNote(stringResource(R.string.live_errors_notPermitted), modifier, icon = status.icon.vector, small = true, iconSize = TvDimens.Browse.Icon)
+        null -> Unit
     }
 }
 
@@ -504,6 +618,9 @@ fun programmeState(p: LiveProgrammeBrief, now: Long): String {
 }
 
 private const val MINUTE_MS = 60_000L
+
+/** Before the dot between a status and what it means: the dot stays with the word before it, as on the web. */
+private const val NO_BREAK_SPACE = '\u00A0'
 
 /** Focus keys and test tags of the live TV pages. */
 object LiveKeys {

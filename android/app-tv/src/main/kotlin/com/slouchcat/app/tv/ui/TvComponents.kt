@@ -261,7 +261,7 @@ enum class NoteTone { Plain, Warn, Bad }
 
 /** `.tnote`: a framed note with an icon; not focusable (it is read, not used). */
 @Composable
-fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false) {
+fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false, iconSize: Dp = if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon) {
     val c = SlouchcatTheme.colors
     val frame = when (tone) {
         NoteTone.Plain -> c.frame
@@ -279,7 +279,7 @@ fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTon
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(if (small) TvDimens.m else TvDimens.l),
     ) {
-        TvIcon(icon, if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon, tint = if (tone == NoteTone.Plain) c.tx2 else frame)
+        TvIcon(icon, iconSize, tint = if (tone == NoteTone.Plain) c.tx2 else frame)
         Text(text, style = if (small) TvType.small else TvType.body, color = c.tx2, modifier = Modifier.weight(1f))
     }
 }

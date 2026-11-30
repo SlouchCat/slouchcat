@@ -28,9 +28,6 @@ const (
 var Categories = []string{"general", "news", "sports", "movies_series", "documentary", "kids", "music", "culture",
 	"regional", "entertainment", "other"}
 
-// disturbedStates are the states of a first source entry that make a channel "gestört".
-var disturbedStates = []string{"failing", "drm", "encrypted", "unsupported", "local_not_allowed"}
-
 type channelView struct {
 	row        liveq.ListAdminLiveChannelRowsRow
 	streams    []liveq.ListAdminLiveChannelStreamsRow
@@ -38,6 +35,28 @@ type channelView struct {
 	groupIDs   []int64 // every group of the channel in the order of the groups
 	status     string
 	since      time.Time
+	health     string  // of its entries (model.LiveHealthOf), whatever the status
+	blocked    int     // the entries that count and are model.LiveStreamBlocked
+	noAccess   []int64 // the sources whose access is not there
+}
+
+// decides is the source entry that decides the health of the channel, nil when none counts: present,
+// of a source that is on and whose access is there (model.LiveHealthOf). It sets health and blocked.
+func (v *channelView) decides() *liveq.ListAdminLiveChannelStreamsRow {
+	var counted []*liveq.ListAdminLiveChannelStreamsRow
+	var states []string
+	for i := range v.streams {
+		st := &v.streams[i]
+		if !st.MissingSince.Valid && st.SourceEnabled == 1 && st.NoValue == 0 && !slices.Contains(v.noAccess, st.SourceID) {
+			counted = append(counted, st)
+			states = append(states, st.State)
+		}
+	}
+	i := 0
+	if v.health, i, v.blocked = model.LiveHealthOf(states); i < 0 {
+		return nil
+	}
+	return counted[i]
 }
 
 // first is the first present source entry, else the first one.
@@ -66,7 +85,7 @@ func (v *channelView) groups() []string {
 // classify sets the status of LA-05 (contract AdminLiveChannelStatus).
 func (v *channelView) classify() {
 	r := v.row
-	f := v.first()
+	f := v.decides()
 	switch {
 	case r.MissingSince.Valid:
 		v.status, v.since = "missing", msTime(r.MissingSince)
@@ -76,8 +95,8 @@ func (v *channelView) classify() {
 		v.status, v.since = "new", msTime(r.DisabledAt) // came disabled from the import (new_enabled off)
 	case r.Enabled == 0:
 		v.status, v.since = "inactive", msTime(r.DisabledAt)
-	case f != nil && slices.Contains(disturbedStates, f.State):
-		v.status, v.since = "disturbed", time.UnixMilli(f.StateSince)
+	case v.health == model.LiveHealthDisturbed || v.health == model.LiveHealthNotPermitted:
+		v.status, v.since = v.health, time.UnixMilli(f.StateSince)
 	default:
 		v.status = "available"
 	}
@@ -96,10 +115,14 @@ func (s *Service) channelViews(ctx context.Context) ([]*channelView, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list live categories: %w", err)
 	}
+	noAccess, err := s.SourcesWithoutAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
 	byID := make(map[int64]*channelView, len(rows))
 	views := make([]*channelView, len(rows))
 	for i, r := range rows {
-		views[i] = &channelView{row: r}
+		views[i] = &channelView{row: r, noAccess: noAccess}
 		byID[r.ID] = views[i]
 	}
 	for _, st := range streams {
@@ -181,6 +204,9 @@ func matchChannel(v *channelView, q model.AdminLiveChannelQuery, needle string) 
 	if len(q.Categories) > 0 && !slices.ContainsFunc(v.categories, func(c string) bool { return slices.Contains(q.Categories, c) }) {
 		return false
 	}
+	if len(q.Strategies) > 0 && !matchStrategy(r.Strategy, q.Strategies) {
+		return false
+	}
 	if needle == "" {
 		return true
 	}
@@ -190,6 +216,28 @@ func matchChannel(v *channelView, q model.AdminLiveChannelQuery, needle string) 
 	return slices.ContainsFunc(v.streams, func(s liveq.ListAdminLiveChannelStreamsRow) bool {
 		return strings.Contains(nameNorm(s.NameInSource), needle)
 	})
+}
+
+// matchStrategy: the filter strategy of LA-05 and LA-09 «Ausnahmen je Sender» (stage 3): default
+// keeps the channels that follow the default, custom every exception, a strategy its channels.
+func matchStrategy(st sql.NullString, filter []string) bool {
+	return slices.ContainsFunc(filter, func(f string) bool {
+		switch f {
+		case model.LiveStrategyDefault:
+			return !st.Valid
+		case model.LiveStrategyCustom:
+			return st.Valid
+		}
+		return st.Valid && st.String == f
+	})
+}
+
+// strategyOf is the strategy of a channel in the contract: LiveStrategyDefault for «Standard».
+func strategyOf(st sql.NullString) string {
+	if !st.Valid {
+		return model.LiveStrategyDefault
+	}
+	return st.String
 }
 
 // sortChannels: by number (channels without one after, by name; E-28-17 (A)), by name or by
@@ -222,12 +270,14 @@ func rowModel(v *channelView) model.AdminLiveChannelRow {
 	m := model.AdminLiveChannelRow{ID: r.ID, Number: int(r.Number.Int64), Name: r.Name, LogoHash: logoHash(r.LogoState, r.LogoHash),
 		GroupNames: v.groups(), Country: r.Country.String, Language: r.Language.String, Categories: v.categories,
 		StreamCount: len(v.streams), Enabled: r.Enabled == 1, Status: v.status, StatusSince: v.since,
-		GroupIDs: nonNil(v.groupIDs)}
+		GroupIDs: nonNil(v.groupIDs), Strategy: strategyOf(r.Strategy), ScheduleID: r.ScheduleID.Int64,
+		NotPermittedStreams: v.blocked}
 	if f := v.first(); f != nil {
 		m.SourceName = f.SourceName
-		if !f.MissingSince.Valid {
-			m.ActiveSourceName = f.SourceName
-		}
+	}
+	// A blocked entry is never connected, so its source is never the active one.
+	if f := v.decides(); f != nil && f.State != model.LiveStreamBlocked {
+		m.ActiveSourceName = f.SourceName
 	}
 	return m
 }
@@ -275,12 +325,16 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 	}
 	v := &channelView{row: liveq.ListAdminLiveChannelRowsRow{ID: c.ID, Name: c.Name, SortKey: c.SortKey, Number: c.Number,
 		Country: c.Country, Language: c.Language, Enabled: c.Enabled, DisabledAt: c.DisabledAt, MissingSince: c.MissingSince,
-		LogoHash: c.LogoHash, LogoState: c.LogoState, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}, categories: cats}
+		LogoHash: c.LogoHash, LogoState: c.LogoState, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Strategy: c.Strategy,
+		ScheduleID: c.ScheduleID}, categories: cats}
+	if v.noAccess, err = s.SourcesWithoutAccess(ctx); err != nil {
+		return model.AdminLiveChannel{}, err
+	}
 	for _, st := range streams {
 		v.streams = append(v.streams, liveq.ListAdminLiveChannelStreamsRow{ID: st.ID, ChannelID: st.ChannelID, SourceID: st.SourceID,
 			Rank: st.Rank, NameInSource: st.NameInSource, GroupInSource: st.GroupInSource, Site: st.Site, Scheme: st.Scheme,
 			Format: st.Format, State: st.State, StateSince: st.StateSince, LastError: st.LastError, MissingSince: st.MissingSince,
-			SourceName: st.SourceName})
+			SourceName: st.SourceName, SourceEnabled: st.SourceEnabled, NoValue: st.NoValue})
 	}
 	v.classify()
 	f := int(favs)
@@ -290,14 +344,13 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 			LogoHash: logoHash(c.LogoState, c.LogoHash), GroupIDs: nonNil(groupIDs)},
 		LogoMode: c.LogoMode, Enabled: c.Enabled == 1, DisabledAt: msTime(c.DisabledAt), Status: v.status, MissingSince: msTime(c.MissingSince),
 		GroupNames: v.groups(), Locks: locks, Favorites: &f, Technical: technical(streams),
+		Strategy: strategyOf(c.Strategy), ScheduleID: c.ScheduleID.Int64,
 	}
 	switch v.status {
-	case "disturbed":
-		out.State, out.DisturbedSince = "disturbed", v.since
-	case "available":
-		if first := v.first(); first != nil && first.State == "ok" {
-			out.State = "ok"
-		}
+	case model.LiveHealthDisturbed:
+		out.State, out.DisturbedSince = v.health, v.since
+	case model.LiveHealthNotPermitted, "available":
+		out.State = v.health
 	}
 	if first := v.first(); first != nil {
 		out.SourceName = first.SourceName
@@ -466,12 +519,18 @@ func (s *Service) UpdateChannel(ctx context.Context, channelID int64, u model.Li
 		groupIDs = slices.Compact(slices.Sorted(slices.Values(*u.GroupIDs)))
 		lock["groups"] = true
 	}
+	st, sched, stChanged, verr := channelStrategy(c, u, verr)
 	if verr != nil {
 		return model.AdminLiveChannel{}, verr
 	}
 	err = s.inTx(ctx, func(q *liveq.Queries) error {
 		if err := q.UpdateLiveChannelAdmin(ctx, p); err != nil {
 			return fmt.Errorf("update live channel: %w", err)
+		}
+		if stChanged {
+			if err := setChannelStrategy(ctx, q, channelID, st, sched, now); err != nil {
+				return err
+			}
 		}
 		if u.Categories != nil {
 			if err := q.DeleteLiveChannelCategories(ctx, channelID); err != nil {
@@ -506,12 +565,78 @@ func (s *Service) UpdateChannel(ctx context.Context, channelID int64, u model.Li
 	if enabledChanged {
 		s.tellChannel(ChannelChange{ChannelID: channelID, Enabled: p.Enabled == 1})
 	}
+	if stChanged {
+		s.log.WarnContext(ctx, "live channel reception changed", "channel_id", channelID, "strategy", strategyOf(st),
+			"schedule_id", sched.Int64)
+		s.tellReception(ReceptionChange{Channels: []int64{channelID}})
+	}
 	if logoQueued && s.queue != nil {
 		if _, err := s.queue.Enqueue(ctx, jobs.NewJob{Type: JobLogo, Priority: logoPriority, IdempotencyKey: JobLogo}); err != nil {
 			s.log.Warn("queue live logos", "err", err)
 		}
 	}
 	return s.AdminChannel(ctx, channelID)
+}
+
+// channelStrategies are the values of LiveChannelUpdate.Strategy and of set_strategy.
+var channelStrategies = []string{model.LiveStrategyDefault, model.LiveStrategyOnDemand, model.LiveStrategyPermanent,
+	model.LiveStrategyAutomatic, model.LiveStrategyScheduled}
+
+// channelStrategy merges the strategy and the schedule of u with the channel (LA-06 «Empfang»,
+// stage 3): default is NULL, scheduled needs a schedule (scheduleId required), every other
+// strategy drops it; a schedule alone changes the schedule of a scheduled channel. Whether the
+// schedule exists is checked in the transaction (setChannelStrategy).
+func channelStrategy(c liveq.LiveChannel, u model.LiveChannelUpdate, verr *model.ValidationError) (sql.NullString, sql.NullInt64, bool, *model.ValidationError) {
+	st, sched := c.Strategy, c.ScheduleID
+	if u.Strategy == nil && u.ScheduleID == nil {
+		return st, sched, false, verr
+	}
+	if u.Strategy != nil {
+		if !slices.Contains(channelStrategies, *u.Strategy) {
+			return st, sched, false, verr.Add("strategy", "invalid")
+		}
+		st = sql.NullString{String: *u.Strategy, Valid: *u.Strategy != model.LiveStrategyDefault}
+	}
+	if st.String != model.LiveStrategyScheduled || !st.Valid {
+		if u.Strategy == nil { // a schedule for a channel that is not scheduled
+			return st, sched, false, verr.Add("scheduleId", "invalid")
+		}
+		return st, sql.NullInt64{}, st != c.Strategy || c.ScheduleID.Valid, verr
+	}
+	if u.ScheduleID != nil {
+		sched = sql.NullInt64{Int64: *u.ScheduleID, Valid: *u.ScheduleID > 0}
+	}
+	if !sched.Valid {
+		return st, sched, false, verr.Add("scheduleId", "required")
+	}
+	return st, sched, st != c.Strategy || sched != c.ScheduleID, verr
+}
+
+// setChannelStrategy stores the strategy of one channel; an unknown schedule is a
+// *model.ValidationError scheduleId not_found.
+func setChannelStrategy(ctx context.Context, q *liveq.Queries, channelID int64, st sql.NullString, sched sql.NullInt64, now int64) error {
+	if err := checkSchedule(ctx, q, sched); err != nil {
+		return err
+	}
+	if err := q.SetLiveChannelStrategy(ctx, liveq.SetLiveChannelStrategyParams{ID: channelID, Strategy: st, ScheduleID: sched, Now: now}); err != nil {
+		return fmt.Errorf("set live channel strategy: %w", err)
+	}
+	return nil
+}
+
+// checkSchedule answers a *model.ValidationError scheduleId not_found for a schedule that does not
+// exist; an invalid sched is no schedule.
+func checkSchedule(ctx context.Context, q *liveq.Queries, sched sql.NullInt64) error {
+	if !sched.Valid {
+		return nil
+	}
+	if _, err := q.GetLiveSchedule(ctx, sched.Int64); errors.Is(err, sql.ErrNoRows) {
+		var verr *model.ValidationError
+		return verr.Add("scheduleId", "not_found")
+	} else if err != nil {
+		return fmt.Errorf("read live schedule: %w", err)
+	}
+	return nil
 }
 
 // DeleteChannel makes a tombstone of a channel without a present source entry

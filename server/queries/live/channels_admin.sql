@@ -5,13 +5,15 @@
 
 -- name: ListAdminLiveChannelRows :many
 SELECT id, name, sort_key, number, country, language, enabled, disabled_at, missing_since, logo_hash,
-       logo_state, created_at, updated_at
+       logo_state, created_at, updated_at, strategy, schedule_id
 FROM live_channels
 WHERE deleted_at IS NULL;
 
 -- name: ListAdminLiveChannelStreams :many
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.name_in_source, s.group_in_source, s.site, s.scheme,
-       s.format, s.state, s.state_since, s.last_error, s.missing_since, src.name AS source_name
+       s.format, s.state, s.state_since, s.last_error, s.missing_since, src.name AS source_name, src.enabled AS source_enabled,
+       CAST(COALESCE(s.url_enc, '') GLOB 'v0:*' OR COALESCE(s.list_user_agent_enc, '') GLOB 'v0:*'
+            OR COALESCE(s.list_referer_enc, '') GLOB 'v0:*' AS INTEGER) AS no_value
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 ORDER BY s.channel_id, s.rank, s.id;
@@ -25,7 +27,9 @@ SELECT * FROM live_channels WHERE id = ? AND deleted_at IS NULL;
 -- name: ListLiveChannelStreamsAdmin :many
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.name_in_source, s.group_in_source, s.site, s.scheme,
        s.format, s.state, s.state_since, s.last_error, s.missing_since, s.params, s.params_at,
-       src.name AS source_name
+       src.name AS source_name, src.enabled AS source_enabled,
+       CAST(COALESCE(s.url_enc, '') GLOB 'v0:*' OR COALESCE(s.list_user_agent_enc, '') GLOB 'v0:*'
+            OR COALESCE(s.list_referer_enc, '') GLOB 'v0:*' AS INTEGER) AS no_value
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 WHERE s.channel_id = ?
@@ -58,6 +62,13 @@ SET name = @name, name_norm = @name_norm, sort_key = @sort_key, number = sqlc.na
     disabled_at = sqlc.narg('disabled_at'), no_audio = @no_audio, no_video = @no_video,
     logo_mode = @logo_mode, logo_url_enc = sqlc.narg('logo_url_enc'), logo_state = @logo_state,
     updated_at = @now
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: SetLiveChannelStrategy :exec
+-- The reception strategy of LA-06 "Empfang" (stage 3): NULL follows the default ("Standard"),
+-- schedule_id only with 'scheduled' (CHECK of migration 00096). The import never writes it, so it
+-- takes no lock.
+UPDATE live_channels SET strategy = sqlc.narg('strategy'), schedule_id = sqlc.narg('schedule_id'), updated_at = @now
 WHERE id = @id AND deleted_at IS NULL;
 
 -- name: FirstLiveChannelStreamName :one
@@ -93,10 +104,12 @@ DELETE FROM live_channel_streams WHERE channel_id = ?;
 
 -- name: TombstoneLiveChannel :execrows
 -- The tombstone of a deleted channel (07 10.4): the row stays for references from sessions and
--- the diagnosis; number, logo and secrets go.
+-- the diagnosis; number, logo, secrets and the reception strategy go (stage 3: a tombstone holds no
+-- schedule and is never received).
 UPDATE live_channels
 SET deleted_at = @now, number = NULL, disabled_at = COALESCE(disabled_at, @now), enabled = 0,
-    logo_mode = 'source', logo_url_enc = NULL, logo_state = 'none', logo_hash = NULL, updated_at = @now
+    logo_mode = 'source', logo_url_enc = NULL, logo_state = 'none', logo_hash = NULL, strategy = NULL,
+    schedule_id = NULL, updated_at = @now
 WHERE id = @id AND deleted_at IS NULL;
 
 -- name: ListQueuedLiveLogos :many
@@ -148,6 +161,13 @@ RETURNING channel_id;
 -- name: BulkRemoveLiveChannelCategory :many
 DELETE FROM live_channel_categories WHERE category = @category AND channel_id IN (sqlc.slice('ids'))
 RETURNING channel_id;
+
+-- name: BulkSetLiveChannelStrategy :many
+-- set_strategy (stage 3, contract 1.50.0): NULL is "Standard", schedule_id only with 'scheduled'.
+UPDATE live_channels SET strategy = sqlc.narg('strategy'), schedule_id = sqlc.narg('schedule_id'), updated_at = @now
+WHERE id IN (sqlc.slice('ids')) AND deleted_at IS NULL
+  AND (strategy IS NOT sqlc.narg('strategy') OR schedule_id IS NOT sqlc.narg('schedule_id'))
+RETURNING id;
 
 -- name: BulkLockLiveChannelField :exec
 INSERT INTO live_channel_locks (channel_id, field, locked_at)

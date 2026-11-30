@@ -202,3 +202,29 @@ test('the switch «Aktiv» asks when something runs; the editor by keyboard @key
   await resetFocus(page);
   await expectNoFocusTrap(page);
 });
+
+test('at 768 px the name of a channel stays out of «Land · Sprache»', async ({ page }) => {
+  const rows = [{ ...channelRow(1), name: 'Testkanal Nachrichten HD' }];
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/sources') return sources;
+    if (path === '/channels')
+      return { items: rows, total: 1, offset: 0, counts: { active: 1, total: 1, byStatus: {} } };
+    return undefined;
+  });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/admin/live/channels');
+  const row = page
+    .getByRole('table', { name: 'Sender von Live-TV' })
+    .getByRole('row', { name: /Testkanal Nachrichten HD/ });
+  await expect(row).toContainText('CH · de');
+  const gap = await row.evaluate((element) => {
+    const name = element.querySelector('th')!;
+    const place = document.createRange();
+    place.selectNodeContents(name.nextElementSibling!);
+    return (
+      place.getBoundingClientRect().left - name.querySelector('a')!.getBoundingClientRect().right
+    );
+  });
+  expect(gap).toBeGreaterThan(0);
+});

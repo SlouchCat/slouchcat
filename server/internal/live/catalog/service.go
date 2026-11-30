@@ -128,9 +128,13 @@ type Service struct {
 	chanFns   []func(ChannelChange)
 	epgFns    []func(context.Context, int64) // the EPG mapping (stage 2, OnEPGMapping in importer.go)
 	endFns    []func(ReceiverEnd)            // merge and split (merge.go)
-	progress  map[int64]model.LiveProgress
-	lastTest  time.Time
-	testing   bool
+	// receptionFns hear the changes of the reception and sourceHint names the hint of a source
+	// (stage 3, schedules.go, sources.go).
+	receptionFns []func(ReceptionChange)
+	sourceHint   func(sourceID int64) string
+	progress     map[int64]model.LiveProgress
+	lastTest     time.Time
+	testing      bool
 	// resolves are the calls of resolveLiveNetTarget per administrator in the last minute;
 	// imports cancel the running import of a source when its rules change; testScope numbers
 	// the transports of the tests (negative, never a source id).

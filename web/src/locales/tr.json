@@ -2428,7 +2428,9 @@
         "v1": "Girdiğiniz kaynakları kullanma ve hanenizde paylaşma hakkınızın olmasından siz sorumlusunuz. Slouchcat kullanım haklarını denetlemez.",
         "v2": "Slouchcat sağlayıcı başına bağlantı saymaz ve abonelik bilmez. Sağlayıcınızın aynı anda kaç bağlantıya izin verdiğini sizin takip etmeniz gerekir. İzlenen her kanal bir bağlantı kullanır; aynı kanalı izleyen birden çok kişi bu bağlantıyı paylaşır.",
         "v5": "Slouchcat kopya korumalı yayınları oynatmaz ve hiçbir korumayı aşmaz.",
-        "v6": "Slouchcat, Xtream erişimlerinden yalnızca Canlı TV’yi alır. Sağlayıcının filmleri ve dizileri alınmaz."
+        "v6": "Slouchcat, Xtream erişimlerinden yalnızca Canlı TV’yi alır. Sağlayıcının filmleri ve dizileri alınmaz.",
+        "v4": "Kalıcı olarak, ön yüklemeyle veya zamanlamaya göre alınan her kanal, izleyici olmasa da kaynağa bir bağlantı kullanır.",
+        "v7": "Erişiminiz yalnızca tek bağlantılı mı? O zaman “Bu kaynağın kanalları için ön yükleme” ayarını kapalı bırakın; bu fabrika ayarıdır. Slouchcat bu durumda bu kaynağın kanalları için önleyici olarak hiçbir şey almaz. Slouchcat bağlantı saymaz ve sağlayıcı sınırlarını bilmez."
       },
       "errors": {
         "importRunning": "Bu kaynak şu anda içe aktarılıyor. İçe aktarma bittikten sonra tekrar deneyin.",
@@ -2436,7 +2438,9 @@
         "changed": "Bu arada bu kaynak veya kanal üzerinden başka bir şey çalışıyor. Sayıyı kontrol edip yeniden onaylayın.",
         "hasSource": "Kanalın hâlâ bir kaynağı var. Yalnızca kaynağı olmayan veya kaybolan kanallar silinebilir.",
         "active": "Kanal etkin. Önce kapatın.",
-        "conflict": "Mevcut durumda bu mümkün değil."
+        "conflict": "Mevcut durumda bu mümkün değil.",
+        "noOtherSource": "Bu kanalın, Slouchcat’in şu anda geçebileceği başka bir kaynağı yok.",
+        "defaultSchedule": "Varsayılan zamanlama silinemez. Önce başka bir varsayılan seçin."
       },
       "code": {
         "unknown": "Hata ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Bilinmeyen karakter kümesi.",
         "not_xmltv": "Dosya bir XMLTV dosyası değil.",
         "epgTooLarge": "Program verisi dosyası çok büyük.",
-        "disk_reserve": "Depolama alanında bu dosya için yeterli yer yok."
+        "disk_reserve": "Depolama alanında bu dosya için yeterli yer yok.",
+        "capacity": "Üst sınıra ulaşıldı.",
+        "source_rejected": "Kaynak ek bir bağlantıyı reddediyor.",
+        "memory": "Bellek yetersiz.",
+        "yielded": "Bir izleyiciye yer açtı."
       },
       "duration": {
         "days": "{{days}} gün {{hours}} sa",
@@ -2550,7 +2558,10 @@
           "epg_held": "“{{source}}” kaynağının yeni dosyası bekletiliyor: öncekinden çok daha az program içeriyor. Önceki program verisi kalır.",
           "channels_without_epg_one": "Program verisi olmayan {{count}} etkin kanal.",
           "channels_without_epg_other": "Program verisi olmayan {{count}} etkin kanal.",
-          "reminders_paused": "Hatırlatıcılar bekliyor: “Hatırlatıcıyı ilet” görev türü duraklatıldı."
+          "reminders_paused": "Hatırlatıcılar bekliyor: “Hatırlatıcıyı ilet” görev türü duraklatıldı.",
+          "channel_deferred": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: {{reason}} Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
+          "source_not_permitted_one": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
+          "source_not_permitted_other": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur."
         },
         "link": {
           "diagnostics": "Tanılamayı aç",
@@ -2558,7 +2569,9 @@
           "edit": "Kaynağı düzenle",
           "epgSource": "Program verisini aç",
           "mapping": "Eşleştirmeleri aç",
-          "jobs": "Arka plan görevlerini aç"
+          "jobs": "Arka plan görevlerini aç",
+          "streams": "Yayınları aç",
+          "reception": "Alımı aç"
         },
         "all": "Canlı TV’de tümü"
       },
@@ -2580,13 +2593,16 @@
           "transcodes_other": "{{number}} kod dönüştürme",
           "targets": "Ev ağındaki sabit hedefler",
           "targetsNote_one": "{{number}} kaynakta",
-          "targetsNote_other": "{{number}} kaynakta"
+          "targetsNote_other": "{{number}} kaynakta",
+          "ingestsDeferred_one": "bunların {{number}} tanesi ertelendi",
+          "ingestsDeferred_other": "bunların {{number}} tanesi ertelendi"
         },
         "state": {
           "ready": "Hazır",
           "limited": "Kısıtlı",
           "limitedNote_one": "{{number}} kanal sorunlu",
           "limitedNote_other": "{{number}} kanal sorunlu",
+          "notPermittedNote": "İzin verilmeyen kanallar",
           "noSource": "Kaynak yok"
         },
         "ingests": {
@@ -2601,7 +2617,10 @@
           "ram": "Slouchcat’in RAM’i",
           "ring": "Bellekteki başlatma ara bellekleri",
           "ringOf": "{{used}} / {{budget}}",
-          "missing": "– (bu sistemde kullanılamıyor)"
+          "missing": "– (bu sistemde kullanılamıyor)",
+          "precaution": "Önleyici alım",
+          "precautionValue_one": "İzleyicisiz {{number}} giriş",
+          "precautionValue_other": "İzleyicisiz {{number}} giriş"
         },
         "epg": {
           "title": "Program verisi",
@@ -2626,7 +2645,8 @@
           "channels": "Kanallar",
           "import": "Son yenileme",
           "next": "Sonraki",
-          "actions": "İşlemler"
+          "actions": "İşlemler",
+          "preload": "Ön yükleme"
         },
         "kind": {
           "m3u_url": "M3U URL’si",
@@ -2686,7 +2706,8 @@
           "noRuns": "Henüz içe aktarma yok.",
           "targets": "Ev ağındaki sabit hedefler",
           "interface": "Arabirim",
-          "refresh": "Yenileme"
+          "refresh": "Yenileme",
+          "preload": "Bu kaynağın kanalları için ön yükleme"
         },
         "targets_one": "Ev ağında {{number}} sabit hedef",
         "targets_other": "Ev ağında {{number}} sabit hedef",
@@ -2845,7 +2866,8 @@
           "headers": "Üst bilgiler ve User-Agent",
           "origins": "Kökenler",
           "takeover": "Alma",
-          "refresh": "Yenileme"
+          "refresh": "Yenileme",
+          "preload": "Ön yükleme"
         },
         "summary": {
           "access": "kullanıcı ve şifre ayarlandı",
@@ -2937,17 +2959,14 @@
         "deleteBody_one": "{{count}} profilde favori olarak kayıtlı; favori kaybolur.",
         "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
         "deleted": "“{{name}}” silindi.",
-        "blockedLocal_one": "{{number}} kayıt, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor.",
-        "blockedLocal_other": "{{number}} kayıt, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
-        "blockedLocalBody": "Slouchcat bunları çağırmadı ve siz bu kaynak için hedeflerine izin verene kadar onlara asla bağlanmaz.",
         "held": {
+          "missing": "Yeni listede öncekine göre %{{share}} daha az kanal var. Slouchcat listeyi bekletti ve hiçbir kanalı gizlemedi.",
           "renamed_one": "Yeni listede {{before}} kanaldan {{after}} tanesinin adı aynı anda değişti. Slouchcat listeyi bekletti ve hiçbir şeyi değiştirmedi.",
           "renamed_other": "Yeni listede {{before}} kanaldan {{after}} tanesinin adı aynı anda değişti. Slouchcat listeyi bekletti ve hiçbir şeyi değiştirmedi.",
           "keep": "Böyle bırak",
           "applying": "“{{name}}” kaynağının listesi alınıyor.",
           "applied": "Liste alınıyor. İlerlemeyi kaynakta görebilirsiniz.",
           "toSource": "Kaynağa git",
-          "missing": "Yeni listede öncekine göre %{{share}} daha az kanal var. Slouchcat listeyi bekletti ve hiçbir kanalı gizlemedi.",
           "applyMissing_one": "Yine de al ve {{number}} kanalı gizle…",
           "applyMissing_other": "Yine de al ve {{number}} kanalı gizle…",
           "applyRenamed_one": "Yine de al ve {{number}} adı değiştir…",
@@ -2963,7 +2982,14 @@
         },
         "wouldMissNote": "Bu kanallar yeni listede yok. Liste bekletildiği sürece izleyiciler onları görmeye devam eder.",
         "groupsSkipped_one": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
-        "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur."
+        "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
+        "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir.",
+        "blockedLocal_one": "{{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor.",
+        "blockedLocal_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
+        "blockedLocalBody_one": "Bu kanal ancak hedefine izin verildikten sonra izlenebilir.",
+        "blockedLocalBody_other": "Bu kanallar ancak hedeflerine izin verildikten sonra izlenebilir.",
+        "blockedLocalPast_one": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyordu.",
+        "blockedLocalPast_other": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyordu."
       },
       "channels": {
         "title": "Kanallar",
@@ -2985,7 +3011,11 @@
           "allSources": "Tüm kaynaklar",
           "allCategories": "Tüm kategoriler",
           "group": "Grup",
-          "allGroups": "Tüm gruplar"
+          "allGroups": "Tüm gruplar",
+          "strategy": "Alım",
+          "allStrategies": "Tümü",
+          "default": "Varsayılan",
+          "custom": "Kendi stratejisi"
         },
         "sort": {
           "number": "Numara",
@@ -3008,18 +3038,22 @@
           "sources": "Kaynaklar",
           "status": "Durum",
           "enabled": "Etkin",
-          "choose": "Seçim"
+          "choose": "Seçim",
+          "strategy": "Alım"
         },
         "inSource": "Kaynak: {{name}}",
         "sourcesValue_one": "{{number}} (etkin: {{name}})",
         "sourcesValue_other": "{{number}} (etkin: {{name}})",
+        "notPermittedStreams_one": "İzin verilmeyen yayın: {{number}}",
+        "notPermittedStreams_other": "İzin verilmeyen yayın: {{number}}",
         "status": {
           "available": "Mevcut",
           "disturbed": "Sorunlu",
           "missing": "Kaybolan",
           "no_source": "Kaynaksız",
           "inactive": "Devre dışı",
-          "new": "Yeni"
+          "new": "Yeni",
+          "not_permitted": "Ev ağındaki hedefe izin verilmiyor"
         },
         "statusSince": {
           "disturbed": "Şu zamandan beri sorunlu: {{time}}",
@@ -3057,7 +3091,8 @@
           "technical": "Teknik",
           "availability": "Erişilebilirlik",
           "usage": "Kullanım",
-          "epg": "Program verisi"
+          "epg": "Program verisi",
+          "reception": "Alım"
         },
         "name": "Ad",
         "resetName": "Kaynaktaki ada dön",
@@ -3079,7 +3114,9 @@
         "groupsHelp": "Kendi gruplarınız ve kaynaklardan gelen gruplar. Burada seçtiklerinizi kanal yenilemelerde de korur.",
         "streamsSummary_one": "{{number}} kaynak, etkin: {{name}}",
         "streamsSummary_other": "{{number}} kaynak, etkin: {{name}}",
-        "streamsHelp": "İlk kaynak çalışmazsa Slouchcat bir sonraki açılışta sıradakini kullanır.",
+        "streamsSummaryBlocked_one": "{{number}} kaynak, izin verilmedi",
+        "streamsSummaryBlocked_other": "{{number}} kaynak, hiçbirine izin verilmedi",
+        "streamsHelp": "İlk kaynak çalışmazsa Slouchcat sıradakine geçer.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "henüz denetlenmedi",
@@ -3135,7 +3172,12 @@
         "splitViewers_one": "Kanal şu anda bu kaynak üzerinden oynatılıyorsa {{count}} oynatma 5 saniye içinde sona erer.",
         "splitViewers_other": "Kanal şu anda bu kaynak üzerinden oynatılıyorsa {{count}} oynatma 5 saniye içinde sona erer.",
         "splitAction": "Ayır",
-        "splitDone": "“{{name}}” artık ayrı bir kanal."
+        "splitDone": "“{{name}}” artık ayrı bir kanal.",
+        "reception": "Strateji",
+        "receptionHelp": "Ön yüklemeyi Alım altındaki ayarlar ve “Bu kaynağın kanalları için ön yükleme” anahtarı belirler; anahtar “Otomatik” için geçerlidir, “Kalıcı” ve “Zamanlamaya göre” için geçerli değildir.",
+        "receptionYield": "İzleyicisi olmadan çalışan kalıcı bir kanal yeni bir izleyiciye yer açar ve ardından “ertelendi” durumuna geçer; izleyicisi varken asla yer açmaz.",
+        "schedule": "Zamanlama",
+        "toReception": "Alım altındaki zamanlamalar"
       },
       "streams": {
         "title": "Etkin yayınlar",
@@ -3166,11 +3208,19 @@
           "running": "Çalışıyor",
           "reconnecting": "Bekliyor",
           "disturbed": "Sorunlu",
-          "grace": "Bekleme süresi"
+          "grace": "Bekleme süresi",
+          "deferred": "Ertelendi",
+          "not_permitted": "Ev ağındaki hedefe izin verilmiyor"
         },
         "attempt": "Deneme {{n}} / {{of}}",
         "reason": {
-          "viewer": "İzleyici"
+          "viewer": "İzleyici",
+          "permanent": "Kalıcı",
+          "scheduled": "Zamanlama",
+          "scheduledNamed": "Zamanlama: “{{name}}”",
+          "automatic": "Otomatik",
+          "preload": "Ön yüklendi",
+          "check": "Denetim"
         },
         "viewers_one": "{{count}} izleyici",
         "viewers_other": "{{count}} izleyici",
@@ -3212,7 +3262,10 @@
           "buffer": "Verilen alım arabelleği",
           "bufferValue": "{{granted}} / {{asked}}",
           "bufferLimited": "ana makinenin net.core.rmem_max değeriyle sınırlı; yoğun anlarda paketler kaybolur"
-        }
+        },
+        "nextSource": "Kaynağı değiştir",
+        "nextSourceLabel": "{{name}}: sonraki kaynağa geç",
+        "switching": "{{name}} sonraki kaynağa geçiyor."
       },
       "diagnostics": {
         "title": "İzleme ve tanılama",
@@ -3239,7 +3292,9 @@
         "kind": {
           "unreachable": "Erişilemiyor",
           "no_audio": "Ses yok",
-          "reconnecting": "Yeniden bağlanma"
+          "reconnecting": "Yeniden bağlanma",
+          "frozen": "Takılma",
+          "not_permitted": "Ev ağındaki hedefe izin verilmiyor"
         },
         "since": "{{time}} itibarıyla",
         "next": "sonraki deneme: {{time}}",
@@ -3288,7 +3343,7 @@
           },
           "checks": {
             "label": "Duran kanalların denetimi",
-            "value": "yalnızca herhangi bir profilin favori kanalları; aynı anda tek denetim, o anda alım yapılan bir kaynakta asla"
+            "value": "favori kanallar ve zamanlaması olan kanallar, zaman aralıklarından önce; diğerleri yalnızca Alım altında açıksa; aynı anda tek denetim, 5 saniye ara, o anda alım yapılan veya önleyici alımı duran bir kaynakta asla"
           },
           "noRoundRobin": "10.000 kanallık bir liste sırayla denetlenmez."
         },
@@ -3297,7 +3352,11 @@
         "checkHelp": "Her kaynağa sırayla bir kez bağlanır ve yayın çalışana kadar, en fazla başlatma süreleri boyunca okur.",
         "copy": "Teknik bilgileri kopyala",
         "copied": "Teknik bilgiler kopyalandı.",
-        "copyFailed": "Kopyalanamadı."
+        "copyFailed": "Kopyalanamadı.",
+        "deferred": "Ertelenenler",
+        "switchesValue_one": "{{number}} kaynak değişimi",
+        "switchesValue_other": "{{number}} kaynak değişimi",
+        "switches": "Kaynak değişimleri"
       },
       "events": {
         "kind": {
@@ -3312,7 +3371,21 @@
           "import_done": "içe aktarma bitti",
           "import_failed": "içe aktarma başarısız",
           "net_target_confirmed": "sabit hedef onaylandı",
-          "net_target_revoked": "sabit hedefin izni kaldırıldı"
+          "net_target_revoked": "sabit hedefin izni kaldırıldı",
+          "deferred": "ertelendi",
+          "resumed": "yeniden çalışıyor",
+          "resume_failed": "yeniden başlatma başarısız",
+          "source_switched": "kaynak değiştirildi",
+          "quarantine": "kaynak geçici olarak engellendi",
+          "frozen": "takılma",
+          "no_audio": "ses yok",
+          "no_video": "görüntü yok",
+          "low_bitrate": "bit hızı düştü",
+          "cc_errors": "yayında sayaç hataları",
+          "params_changed": "yeni yayın parametreleri",
+          "still_picture": "donmuş görüntü şüphesi",
+          "check_ok": "denetim başarılı",
+          "check_failed": "denetim başarısız"
         },
         "target": "{{host}} · bağlantı noktası {{port}}",
         "by": "{{account}} tarafından",
@@ -3323,8 +3396,7 @@
       "netTargets": {
         "step": "2a · Ev ağındaki sabit hedefler",
         "panel": "Ev ağındaki hedefler",
-        "intro": "Bu kaynağın erişebileceği ev ağındaki her cihaza tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
-        "none": "Ev ağında hedef yok.",
+        "none": "Henüz izin verilen hedef yok.",
         "label": "Ev ağındaki sabit hedefler",
         "fromHostname": "çözümlenen ad: {{hostname}}",
         "wide": "Ağ veya aralık",
@@ -3424,7 +3496,9 @@
           "interface": "Bu arabirim (artık) yok. Listeden bir arabirim seçin.",
           "badUrl": "Geçersiz adres. UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
           "protocol": "Slouchcat’in hedefe nasıl ulaşacağını seçin: HTTP üzerinden çekme veya UDP ya da RTP üzerinden alım.",
-          "privilegedPort": "UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler."
+          "privilegedPort": "UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
+          "tooFast_one": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Daha önce aldığınız hedefler listede kalır.",
+          "tooFast_other": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Daha önce aldığınız hedefler listede kalır."
         },
         "toStep": "2. adıma dön: hedefi onayla",
         "open": "Ev ağındaki hedefleri aç",
@@ -3442,11 +3516,12 @@
         "revokeIdle": "Şu anda bu kaynak üzerinden hiçbir şey oynatılmıyor.",
         "revokeAction": "İzni kaldır",
         "outsideTitle": "Ev ağında izin verilenlerin dışındaki hedefler",
-        "outside_one": "{{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor. Slouchcat ona asla bağlanmaz.",
-        "outside_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor. Slouchcat bunlara asla bağlanmaz.",
+        "outside_one": "{{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor. Slouchcat izin olmadan bağlanmaz.",
+        "outside_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor. Slouchcat izin olmadan bağlanmaz.",
         "outsideLabel": "İzin verilenlerin dışındaki ağlar ve bağlantı noktaları",
         "outsideEntries_one": "{{number}} kanal",
         "outsideEntries_other": "{{number}} kanal",
+        "noNetwork": "Slouchcat bu kanallar için bir ağ bilmiyor. Adres ve bağlantı noktası kanal listesindedir.",
         "udpTitle": "Ev ağındaki bir cihaz bu kanal için sahte yayın gönderebilir",
         "multicastMissingBody": "Multicast için konteynerin ana makinenin ağına (ek dosya compose.live-hostnet.yaml) veya kendi ağına ihtiyacı vardır. Kurulum kılavuzu her ikisini de gösterir.",
         "guide": "Kurulum kılavuzu: ev ağından Canlı TV",
@@ -3461,7 +3536,62 @@
           },
           "epgOnly": "Yalnızca HTTP veya HTTPS üzerinden çekme: EPG kaynağı dosyasını bu şekilde alır."
         },
-        "epgIntro": "Bu EPG kaynağının dosyasını çektiği ev ağındaki her cihaza tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 8080. Slouchcat bir ana makine adını kontrol sırasında çözümler. Loopback ve sunucunun kendisine asla izin verilmez."
+        "epgIntro": "Bu EPG kaynağının dosyasını çektiği ev ağındaki her cihaza tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 8080. Slouchcat bir ana makine adını kontrol sırasında çözümler. Loopback ve sunucunun kendisine asla izin verilmez.",
+        "steps": {
+          "device": "Bu ağdaki cihazı bu bağlantı noktasıyla girin; birden çok satır varsa her cihazı ayrı ayrı girin.",
+          "check": "Önce “{{check}}”, ardından “{{take}}” seçeneğini seçin.",
+          "save": "İzni onaylayın ve “{{save}}” seçeneğini seçin.",
+          "interface": "Aşağıda “{{field}}” alanında yayının geldiği arabirimi seçin.",
+          "group": "Bu ağlardan birinden bir multicast grubu girin. “{{wide}}” ile bir hedef, en fazla {{prefix}} olmak üzere ardışık birden çok grubu ve gerekirse en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralığı kapsar.",
+          "sender": "Bu ağlardan birinden yayının geldiği gönderen adresini girin.",
+          "port": "Aynı satırdaki bağlantı noktasını ve UDP veya RTP üzerinden alımı kullanın.",
+          "checkWide": "“{{check}}” seçeneğini seçin. Bir ağ için ardından ikinci onayı verin. Sonra “{{take}}” seçeneğini seçin.",
+          "revokeFirst": "Aşağıda önce ihtiyacınız olmayan bir hedefin iznini kaldırın. Ardından “{{add}}” yeniden görünür.",
+          "several": "Sonraki her hedefi aynı şekilde girin.",
+          "together": "Birden çok hedefi, ilk “{{check}}” işleminden en geç {{minutes}} dakika sonrasına kadar birlikte kaydedebilirsiniz.",
+          "saveWizard": "İzni onaylayın ve “{{next}}” seçeneğini seçin. Hedefler ancak “{{apply}}” ile kaydedilir; bunu ilk “{{check}}” işleminden en geç {{minutes}} dakika sonra yapın.",
+          "afterRevoke": "İzni kaldırdıktan sonra “{{add}}” yeniden görünür ve bir hedef girme adımlarını gösterir.",
+          "widenGroup_one": "Hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar varsa hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
+          "widenGroup_other": "{{count}} hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar bulunan her hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
+          "widenFar_one": "Hedefiniz ({{ports}}), {{port}} numaralı bağlantı noktasını kapsayamaz: ikisini de içeren bir aralık {{span}} bağlantı noktasından fazla olurdu.",
+          "widenFar_other": "{{count}} hedefiniz ({{ports}}), {{port}} numaralı bağlantı noktasını kapsayamaz: ikisini de içeren bir aralık {{span}} bağlantı noktasından fazla olurdu.",
+          "whichUnknown_one": "Hedefleriniz {{network}} ağının tamamını kapsıyor. Slouchcat, {{port}} numaralı bağlantı noktasındaki kanalların bunlardan hangilerinde olduğunu göstermez: emin değilseniz bunu, bu bağlantı noktası olmayan {{count}} hedefin tümüne uygulayın.",
+          "whichUnknown_other": "Hedefleriniz {{network}} ağının tamamını kapsıyor. Slouchcat, {{port}} numaralı bağlantı noktasındaki kanalların bunlardan hangilerinde olduğunu göstermez: emin değilseniz bunu, bu bağlantı noktası olmayan {{count}} hedefin tümüne uygulayın.",
+          "outside": "Hedefleriniz {{network}} ağının tamamını kapsamıyor: {{port}} numaralı bağlantı noktasındaki kanallar bunların dışında da olabilir ve bu durumda ek bir hedef gerekir.",
+          "roomAtLimit": "Bunun için ancak ihtiyacınız olmayan bir hedefin iznini kaldırdığınızda ya da tek tek adresleri bir {{prefix}} ağıyla değiştirdiğinizde yer açılır.",
+          "rangeNote": "Bir aralık, aradaki tüm bağlantı noktalarına da izin verir. Bir hedefin iznini kaldırdığınızda, onun üzerinden süren alımlar kaydettikten sonra 5 saniye içinde sona erer.",
+          "portRange": "Bunun için alanda zaten yazılı olan {{from}}–{{to}} aralığını ve UDP veya RTP üzerinden alımı kullanın. Bu aralık, {{port}} numaralı bağlantı noktasını ve bu ağdaki diğer hedeflerinizin bağlantı noktalarını kapsar."
+        },
+        "progress": "Onaylanan hedefler: {{confirmed}} / en fazla {{max}}",
+        "unsavedCount": "henüz kaydedilmedi: {{number}}",
+        "kinds": {
+          "http": "HTTP veya HTTPS üzerinden alma",
+          "multicast": "UDP veya RTP üzerinden multicast grupları",
+          "udp": "Doğrudan bir gönderen adresinden UDP veya RTP"
+        },
+        "many": {
+          "title": "Çok sayıda grup",
+          "size": "Bir /24 ağı 16 adet /28 ağından oluşur. Bunların son sayısı 0, 16, 32’den başlar ve bu şekilde 240’a kadar devam eder.",
+          "each": "Her /28 ağı, kendi ikinci onayı olan ayrı bir hedeftir. Yalnızca gerçekten ihtiyacınız olan ağları kullanın.",
+          "limit": "Kaynak başına {{max}} hedeften fazlası mümkün değildir. Tek bağlantı noktasıyla tam olarak bir /24 ağını kapsarlar.",
+          "ports": "Bir hedef, en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralığı da kapsayabilir. O zaman {{max}} hedef aynı /24 ağını bu aralığın tüm bağlantı noktalarıyla kapsar. İkinci bir /24 ağı veya birbirinden daha uzak bağlantı noktaları için hedef kalmaz.",
+          "rate": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. Daha fazla ağ varsa {{max}} denetimden sonra sonrakileri denetlemeden önce bir dakika bekleyin.",
+          "v6": "IPv6’da Slouchcat /64 ağlarını gösterir. Bir hedef en fazla bir /124 ağını, yani 16 adresi kapsar. Bu yüzden {{max}} hedef bile hiçbir zaman bütün bir /64 ağını kapsamaz. Yalnızca gerçekten ihtiyacınız olan grupları veya küçük ağları kullanın."
+        },
+        "limitTitle": "Bu kaynağın {{max}} hedefinin tümü kullanımda",
+        "maxNext": "Başka bir hedef eklemek için önce birinin iznini kaldırın veya birini kaldırın.",
+        "interfaceMissing": "Arabirim seçilmedi",
+        "interfaceMissingBody": "Arabirim olmadan Slouchcat bu kaynak için UDP, RTP veya multicast üzerinden hiçbir şey almaz, onaylanmış hedeflerden bile.",
+        "summaryNoInterface": "arabirim eksik",
+        "intro": "Bu kaynağın ulaşabileceği, ev ağındaki her hedefe izin verin. Bir hedef, tek bağlantı noktasıyla tek bir adrestir; örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. “{{wide}}” ile küçük bir ağ veya bir bağlantı noktası aralığı da olabilir. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
+        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
+        "takeSingle": "Hedef olarak al",
+        "takeNewSingle": "Yeni adresi al"
       },
       "refresh": {
         "byHand": "yalnızca elle",
@@ -3490,7 +3620,8 @@
           "language": "Dil…",
           "category": "Kategori…",
           "numbers": "Numara ver…",
-          "merge": "Birleştir…"
+          "merge": "Birleştir…",
+          "strategy": "Alım…"
         },
         "title": {
           "enable": "Kanalları etkinleştir",
@@ -3500,7 +3631,8 @@
           "country": "Ülkeyi ayarla",
           "language": "Dili ayarla",
           "category": "Kategori",
-          "numbers": "Numara ver"
+          "numbers": "Numara ver",
+          "strategy": "Alım"
         },
         "appliesTo_one": "{{number}} kanal için geçerlidir.",
         "appliesTo_other": "{{number}} kanal için geçerlidir.",
@@ -3527,8 +3659,8 @@
         "changed_other": "{{number}} kanal değiştirildi.",
         "numbered_one": "{{number}} numara verildi.",
         "numbered_other": "{{number}} numara verildi.",
-        "more": "… ve {{number}} tane daha.",
         "numberTaken": "{{name}}: numara zaten şuna verilmiş: {{other}}.",
+        "more": "… ve {{number}} tane daha.",
         "menu": "İşlemler…",
         "numbersAll": "Tüm numaraları ver…",
         "refused_one": "Hiçbir numara verilmedi: {{number}} kanal için numara uymuyor.",
@@ -3536,13 +3668,17 @@
         "outOfRange": "{{name}}: numara aralık dışında (en fazla {{max}}).",
         "rowError": "{{name}}: numara mümkün değil.",
         "numberMin": "En az 1.",
-        "tooMany": "Filtreler {{max}} kanaldan fazlasıyla eşleşiyor. Filtreleri daraltıp tekrar deneyin."
+        "tooMany": "Filtreler {{max}} kanaldan fazlasıyla eşleşiyor. Filtreleri daraltıp tekrar deneyin.",
+        "strategy": "Strateji",
+        "schedule": "Zamanlama",
+        "noSchedules": "Henüz zamanlama yok. Alım › Zamanlamalar altında bir zamanlama oluşturun."
       },
       "groups": {
         "intro": "Gruplar kanalları izleyiciler için düzenler. Gruplar birer yetki değildir: canlı TV izleme izni olan herkes tüm etkin kanalları görür.",
         "add": "Grup ekle",
         "addTitle": "Grup ekle",
         "editTitle": "“{{name}}” grubunu düzenle",
+        "close": "Grup düzenlemeyi kapat",
         "caption": "Kanal grupları",
         "empty": "Grup yok.",
         "columns": {
@@ -3583,7 +3719,6 @@
         "sourceChannels": "Bu grubun kanallarını “{{name}}” kaynağı sağlar. Grubu yeniden adlandırabilir ve gizleyebilirsiniz.",
         "save": "Kaydet",
         "saved": "“{{name}}” grubu kaydedildi.",
-        "close": "Grup düzenlemeyi kapat",
         "strip": "Rakamlarla gruplar",
         "countAll": "Gruplar",
         "countVisible": "İzleyicilere görünür",
@@ -3997,6 +4132,213 @@
           "save": "Ayarları kaydet",
           "saved": "Ayarlar kaydedildi."
         }
+      },
+      "reception": {
+        "title": "Alım",
+        "intro": "Slouchcat kanalları nasıl alır: kalıcı olarak, otomatik, ihtiyaç halinde veya zamanlamaya göre; ayrıca ön yükleme, zamanlamalar ve kanal bazında istisnalar. Kalıcı alım kayıt anlamına gelmez.",
+        "tabs": {
+          "label": "Alım",
+          "strategy": "Strateji",
+          "schedules": "Zamanlamalar",
+          "exceptions": "İstisnalar"
+        },
+        "strategy": {
+          "on_demand": "İhtiyaç halinde",
+          "permanent": "Kalıcı",
+          "automatic": "Otomatik",
+          "scheduled": "Zamanlamaya göre",
+          "default": "Sunucu varsayılanı"
+        },
+        "lower": {
+          "on_demand": "ihtiyaç halinde",
+          "permanent": "kalıcı",
+          "automatic": "otomatik",
+          "scheduled": "zamanlamaya göre"
+        },
+        "defaultOf": "Varsayılan ({{strategy}})",
+        "scheduledWith": "Zamanlamaya göre: “{{name}}”",
+        "explain": {
+          "permanent": "Slouchcat kanalı, izleyici olmasa da günün her saatinde alır.",
+          "automatic": "Hanede biri Canlı TV izlediği sürece sunucu, son 14 günün en çok izlenen kanallarını hazır tutar; izleme bittikten sonra da 10 dakika daha.",
+          "on_demand": "Alım ancak biri izlediğinde başlar.",
+          "scheduled": "Bir zamanlamanın zaman aralıklarında alım (“Zamanlamalar” sekmesi), izleyici olmasa da; bunların dışında “İhtiyaç halinde” gibi.",
+          "permanentDefault": "Kendi stratejisi olmayan her etkin kanal, izleyici olmasa da günün her saatinde alınır ve bir giriş ile kaynağına bir bağlantı kullanır."
+        },
+        "settings": {
+          "cardDefault": "Alım stratejisi",
+          "default": "Tüm kanallar için varsayılan",
+          "defaultHelp": "Kendi stratejisi olmayan her kanal için geçerlidir (“İstisnalar” sekmesi).",
+          "defaultSchedule": "Varsayılan zamanlama",
+          "noSchedule": "Henüz zamanlama yok. Önce bir zamanlama oluşturun.",
+          "toSchedules": "Zamanlamalara git",
+          "scheduleRequired": "Bir zamanlama seçin.",
+          "cardPreload": "Ön yükleme",
+          "preload": "Ön yükleme (genel)",
+          "preloadHelp": "Kapalı: hiçbir kaynak için ön yükleme ve “otomatik” yok. Açık: yalnızca “Bu kaynağın kanalları için ön yükleme” açık olan kaynaklar için (aşağıda).",
+          "perDirection": "Komşu kanalları ön yükle",
+          "perDirectionHelp": "Birinin kanal değiştirdiği kanal listesinin her yönü için.",
+          "perDirectionNone": "yok",
+          "perDirectionValue": "{{count}} önce ve {{count}} sonra",
+          "preloadMax": "Toplam ön yüklenen kanal",
+          "preloadMaxHelp": "0 ile 16 arası, tüm izleyiciler için toplam.",
+          "noTranscode": "Ön yükleme yalnızca alımı açar. Bir cihaz için kod dönüştürme ancak biri izlediğinde başlar.",
+          "switchOnly": "Ön yükleme ve “otomatik” yalnızca “Bu kaynağın kanalları için ön yükleme: açık” olan kaynaklarda etkilidir (aşağıda).",
+          "resting": "Bir kaynak ek bir bağlantıyı reddederse o kaynağın önleyici alımı kendiliğinden durur (30 dakika, tekrarlanırsa daha uzun); tanılama bunu gösterir.",
+          "cardAutomatic": "Otomatik",
+          "automaticKeep": "“Otomatik” ile hazır tutulan kanallar",
+          "automaticKeepHelp": "0 ile 10 arası: son 14 günün en çok izlenen kanalları.",
+          "automaticFavorites": "Önce izleyen profillerin favori kanalları",
+          "automaticFavoritesHelp": "Şu anda izleyen profillerin favori kanalları, en çok izlenenlerden önce gelir.",
+          "cardIngests": "Girişler ve başlatma ara belleği",
+          "grace": "Son izleyici ayrıldıktan sonra alımı sürdür",
+          "graceHelp": "Yalnızca bir izleyici kendiliğinden ayrıldığında geçerlidir (durdurma, uygulama kapatıldı, 60 saniye boyunca yaşam belirtisi yok). Kanal değişiminden veya bir zaman aralığının bitiminden sonra alım hemen sona erer.",
+          "seconds_one": "{{count}} saniye",
+          "seconds_other": "{{count}} saniye",
+          "minutes_one": "{{count}} dakika",
+          "minutes_other": "{{count}} dakika",
+          "maxIngests": "Toplam giriş",
+          "maxIngestsHelp": "1 ile 200 arası. Alınan her kanal bir giriş kullanır.",
+          "maxIngestsRange": "1 ile 200 arasında bir sayı girin.",
+          "ringBudget": "Başlatma ara bellekleri için bellek",
+          "ringBudgetHelp": "Başlatma ara belleği her zaman bellekte durur; yalnızca boyutu ayarlanabilir.",
+          "ringAuto": "Otomatik: belleğin sekizde biri, en fazla 512 MB (şu an {{size}})",
+          "restart": "Yeniden başlatmadan sonra sunucu, kalıcı olarak ve zamanlamaya göre alınan kanalları kendiliğinden yeniden alır; saniyede en fazla iki başlatma.",
+          "noEnd": "Bir ayar değişikliği süren oynatmaları sonlandırmaz.",
+          "cardChecks": "Duran kanalların denetimi",
+          "idleCheck": "Duran kanalları denetle",
+          "idleCheckHelp": "Favori kanallar ve zamanlaması olan kanallar, zaman aralıklarından önce; aynı anda tek denetim, o anda alım yapılan bir kaynakta asla.",
+          "idleCheckEvery_one": "saatte bir",
+          "idleCheckEvery_other": "{{count}} saatte bir",
+          "idleCheckOff": "kapalı",
+          "checkOthers": "Diğer duran kanalları denetle",
+          "checkOthersHelp": "Kanal başına günde en fazla bir kez, bir gece aralığında. 10.000 kanallık bir liste sırayla denetlenmez.",
+          "cardSources": "Kaynaklar",
+          "sourcesHelp": "Ön yükleme ayarıdır, sağlayıcı sınırı değildir. Bir kaynak değiştirildikten veya test edildikten sonra önleyici alımı yeniden en fazla 30 dakika durur.",
+          "sourcesNone": "Henüz kaynak yok.",
+          "sourceSwitch": "“{{name}}” kanalları için ön yükleme",
+          "toDiagnostics": "Tanılama",
+          "saved": "Alım ayarları kaydedildi.",
+          "sourcesMeta": "Ön yükleme: {{max}} kaynaktan {{number}} tanesi",
+          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta",
+          "idleCheckSix": "6 saatte bir: Slouchcat bir favori kanalı günde en fazla dört kez denetler."
+        },
+        "overHalfTitle": "Kalıcı olarak ve zamanlamaya göre alınan kanallar girişlerin yarısından fazlasını kullanıyor.",
+        "overHalfBody": "Bunlardan biri izleyicisiz çalışırsa yeni izleyicilere yer açar; kalıcı alımda o zaman boşluklar oluşur.",
+        "schedules": {
+          "add": "Zamanlama oluştur",
+          "caption": "Zamanlamalar",
+          "columns": {
+            "name": "Ad",
+            "times": "Saatler",
+            "channels": "Kanallar",
+            "actions": "İşlemler"
+          },
+          "empty": "Henüz zamanlama yok. Zamanlama, Slouchcat’in “Zamanlamaya göre” kanalları ne zaman alacağını belirler.",
+          "isDefault": "Varsayılan",
+          "edit": "Düzenle",
+          "editLabel": "Düzenle: {{name}}",
+          "delete": "Sil",
+          "deleteLabel": "Sil: {{name}}",
+          "deleteTitle": "“{{name}}” zamanlaması silinsin mi?",
+          "deleteBody_one": "{{number}} kanal “{{name}}” zamanlamasını kullanıyor. Kanal varsayılana döner.",
+          "deleteBody_other": "{{number}} kanal “{{name}}” zamanlamasını kullanıyor. Bu kanallar varsayılana döner.",
+          "deleteBodyNone": "Hiçbir kanal “{{name}}” zamanlamasını kullanmıyor.",
+          "deleted_one": "“{{name}}” zamanlaması silindi; {{number}} kanal yeniden varsayılanı izliyor.",
+          "deleted_other": "“{{name}}” zamanlaması silindi; {{number}} kanal yeniden varsayılanı izliyor.",
+          "defaultLocked": "Varsayılan zamanlama silinemez. Önce başka bir varsayılan seçin.",
+          "independent": "Zamanlamalar kaynağın anahtarına bağlı değildir: bir kanalı zamanlamaya göre alan kişi bunu bilerek böyle ayarlamıştır.",
+          "titleNew": "Zamanlama oluştur",
+          "titleEdit": "“{{name}}” zamanlamasını değiştir",
+          "name": "Ad",
+          "window": "{{n}}. zaman aralığı",
+          "weekdays": "Haftanın günleri",
+          "from": "Başlangıç",
+          "to": "Bitiş",
+          "toHelp": "Başlangıcından önce biten bir aralık gece yarısını aşarak ertesi güne uzanır.",
+          "addWindow": "Aralık ekle",
+          "removeWindow": "{{n}}. zaman aralığını kaldır",
+          "timeZone": "Saat dilimi: {{zone}}",
+          "timeZoneServer": "Saat dilimi: sunucununki",
+          "noDay": "En az bir gün seçin.",
+          "sameTime": "Başlangıç ve bitiş aynı.",
+          "badTime": "Bir saat girin.",
+          "windowsInvalid": "Bir zaman aralığı geçerli değil.",
+          "create": "Oluştur",
+          "save": "Kaydet",
+          "created": "“{{name}}” zamanlaması oluşturuldu.",
+          "saved": "“{{name}}” zamanlaması kaydedildi.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}",
+          "midnight": "gece yarısına kadar (24:00)"
+        },
+        "exceptions": {
+          "strip": "Rakamlarla istisnalar",
+          "permanent": "Kalıcı",
+          "scheduled": "Zamanlamaya göre",
+          "deferred": "Ertelendi",
+          "channels_one": "{{number}} kanal",
+          "channels_other": "{{number}} kanal",
+          "permanentNote": "“Zamanlamaya göre” ile birlikte {{max}} girişin {{count}} tanesi",
+          "caption": "Kendi stratejisi olan kanallar",
+          "columns": {
+            "channel": "Kanal",
+            "strategy": "Strateji",
+            "state": "Durum",
+            "actions": "İşlemler"
+          },
+          "empty": "Tüm kanallar varsayılanı izliyor.",
+          "count_one": "Kendi stratejisi olan {{number}} kanal",
+          "count_other": "Kendi stratejisi olan {{number}} kanal",
+          "reset": "Varsayılana dön",
+          "resetLabel": "{{name}}: varsayılana dön",
+          "resetDone": "{{name}} yeniden varsayılanı izliyor.",
+          "notReceived": "şu anda alınmıyor",
+          "toChannels": "Kanal listesinde değiştir"
+        }
+      },
+      "precaution": {
+        "off": "kapalı",
+        "running": "açık · çalışıyor",
+        "restingA": "açık · şu zamana kadar duruyor: {{time}} · A örüntüsü: kaynak ek bir bağlantıyı reddetti",
+        "restingB": "açık · şu zamana kadar duruyor: {{time}} · B örüntüsü: kaynak eski bağlantıyı kesti; tek bağlantı modu",
+        "summaryOff": "kapalı",
+        "summaryRunning": "açık, çalışıyor",
+        "summaryRestingA": "açık, şu zamana kadar duruyor: {{time}} (A örüntüsü)",
+        "summaryRestingB": "açık, şu zamana kadar duruyor: {{time}} (B örüntüsü)",
+        "restingBadge": "önleyici alım şu zamana kadar duruyor: {{time}}",
+        "hintChip": "Yalnızca tek bağlantı mı?",
+        "hint": "Yalnızca tek bağlantılı erişim: “{{name}}” için ön yüklemeyi kapatın. Kaynak ek bir bağlantıyı reddetti veya eski bağlantıyı kesti.",
+        "label": "Bu kaynağın kanalları için ön yükleme",
+        "help": "Açık: Slouchcat bu kaynağın kanallarını, kimse izlemese de önleyici olarak alabilir (komşu kanalların ön yüklemesi, “otomatik” stratejisi). Anahtar “Kalıcı” ve “Zamanlamaya göre” stratejilerini, izleyicileri ve denetimleri etkilemez. Bir kanalın birden çok kaynaktan yayınları varsa Slouchcat onu, kaynağında anahtar açık olan ilk yayın üzerinden ön yükler.",
+        "notLimit": "Bu bir ön yükleme ayarıdır, sağlayıcı sınırı değildir. Slouchcat bağlantı saymaz. Yalnızca erişiminiz aynı anda birden çok bağlantıya izin veriyorsa açın.",
+        "global": "Tüm kaynaklar için ön yükleme: Alım"
+      },
+      "deferral": {
+        "yielded": "{{time}} saatinden beri ertelenmiş: bir izleyiciye yer açtı",
+        "capacity": "{{time}} saatinden beri ertelenmiş: başlatılamadı, üst sınıra ulaşıldı",
+        "source_rejected": "{{time}} saatinden beri ertelenmiş: başlatılamadı, kaynak reddediyor",
+        "memory": "{{time}} saatinden beri ertelenmiş: başlatılamadı, bellek yetersiz",
+        "attempts_one": "{{count}} deneme",
+        "attempts_other": "{{count}} deneme",
+        "next": "sonraki deneme: {{time}}",
+        "comesBack": "Kabul 60 saniye boyunca başarılı olacak duruma gelir gelmez Slouchcat kanalı kendiliğinden başlatır."
+      },
+      "notPermitted": {
+        "body": "Bu bir arıza değil. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
+        "title_one": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
+        "title_other": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
+        "badge_one": "İzin verilmeyen: {{number}}",
+        "badge_other": "İzin verilmeyen: {{number}}",
+        "label": "İzin verilmedi",
+        "stillBlocked_one": "{{number}} kanala henüz izin verilmedi.",
+        "stillBlocked_other": "{{number}} kanala henüz izin verilmedi.",
+        "waiting_one": "{{number}} kanal bekliyor",
+        "waiting_other": "{{number}} kanal bekliyor",
+        "stillWaiting_one": "{{number}} kanal hâlâ izin bekliyor.",
+        "stillWaiting_other": "{{number}} kanal hâlâ izin bekliyor.",
+        "stillWaitingAll_one": "Kapalı olanlarla birlikte: {{number}}.",
+        "stillWaitingAll_other": "Kapalı olanlarla birlikte: {{number}}."
       }
     },
     "editor": {
@@ -5928,6 +6270,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Alım"
       }
     },
     "server": {
@@ -10297,6 +10642,8 @@
       },
       "unavailable": "Şu anda kullanılamıyor",
       "disturbed": "Parazitli",
+      "notPermitted": "Henüz izin verilmedi",
+      "notPermittedText": "Bu, tüm profiller için geçerlidir. Sunucu yöneticisi bunu değiştirebilir.",
       "noAudio": "Ses yok",
       "noVideo": "Yalnızca ses",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
@@ -10401,7 +10748,10 @@
       "at": "Saat {{time}}",
       "actions": "{{title}} için işlemler",
       "preview": "Önizleme",
-      "chooseTime": "Saat seçin"
+      "chooseTime": "Saat seçin",
+      "overlayHint": "Enter: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Esc veya G kapatır",
+      "overlaySwitchHint": "Enter {{channel}} kanalını açar · Esc veya G kapatır",
+      "cellSwitch": "{{cell}}, Enter bu kanala geçer"
     },
     "player": {
       "label": "Canlı oynatıcı",
@@ -10432,6 +10782,7 @@
       "reconnecting": "Yeniden bağlanıyor …",
       "retryIn": "Sonraki deneme {{seconds}} sn sonra",
       "fallback": "Yedek kaynağa geçildi.",
+      "fallbackBadge": "Yedek kaynak",
       "retuned": "Yeniden ayarlandı",
       "oldestGone": "En eski dakika atıldı. {{time}} konumundan devam ediliyor.",
       "pausedTooLong": "Oynatma çok uzun süre duraklatıldı ve yeniden başlatıldı.",
@@ -10498,12 +10849,14 @@
       "transcodeOff": "Bu kanal bu cihazda yalnızca dönüştürmeyle oynatılabilir ve dönüştürme bu sunucuda şu anda kapalı.",
       "gone": "Bu kanal artık yok.",
       "unavailable": "Bu kanal artık kullanılamıyor.",
+      "notPermitted": "Bu kanala henüz izin verilmedi. Bu, tüm profiller için geçerlidir. Sunucu yöneticisi bunu değiştirebilir.",
       "busy": "Sunucu meşgul. Lütfen kısa süre sonra tekrar deneyin.",
       "sourceRefused": "Bu kanal için şu anda başka bağlantı kurulamıyor. Başka bir kanal deneyin.",
       "failed": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
       "title": "Oynatılamıyor",
       "retry": "Tekrar dene",
       "otherChannel": "Başka kanal",
+      "manageSources": "Kaynakları yönet",
       "toStart": "Başlangıca git",
       "back": "Geri"
     },
@@ -10617,7 +10970,9 @@
       "channelsHint": "OK izler · → kalp · Kanal +/− bir sayfa · Rakamlar: numarayla kanal",
       "playerHint": "↑ ↓ kanal değiştir · ← kanal listesi · → bilgi · OK kumandalar",
       "guideHint": "OK programı gösterir · Kanalda OK izler · Kanal +/− bir sayfa · Rakamlar: numarayla kanal",
-      "guideOverlayHint": "OK: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Geri veya Guide kapatır"
+      "guideOverlayHint": "OK: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Geri veya Guide kapatır",
+      "reminderHint": "OK: şimdi izle",
+      "guideOverlaySwitchHint": "OK {{channel}} kanalını açar · Geri veya Guide kapatır"
     },
     "programme": {
       "channelProgramme": "Kanal yayın akışı",

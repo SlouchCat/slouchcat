@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { AppLink } from './AppLink';
+import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
 import { Icon } from './Icon';
 import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
 import { StationLogo } from './StationLogo';
-import { StatusDot } from './StatusDot';
 import { VisuallyHidden } from './VisuallyHidden';
 import styles from './ChannelRow.module.css';
 
@@ -24,14 +24,17 @@ interface ChannelRowProps {
   /** The line under the name («Keine Programmdaten» until the programme guide, stage 2). */
   caption?: string;
   /**
-   * The server reports the channel disturbed: it stays visible and can be tuned (LS-02); the word
-   * «Gestört» with its sign and «Gerade nicht erreichbar» take the place of the caption.
+   * Why the channel does not play («Gestört · Gerade nicht erreichbar», «Noch nicht freigegeben»): it
+   * stays visible and can be tuned (LS-02); the line takes the place of the caption.
    */
-  disturbed?: { label: string; text: string };
+  status?: ChannelStatusInfo;
   /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */
   progress?: { value: number; label: string };
-  /** The channel plays in the player (the player's channel list). */
-  current?: { label: string };
+  /**
+   * The channel chosen in the player (the player's channel list); `label` says that it plays
+   * («Läuft gerade»), absent beside an error.
+   */
+  current?: { label?: string };
   /** What a press does («Einschalten»), for screen readers only, after the name. */
   actionLabel: string;
   /** A link to the player (the channel lists) … */
@@ -112,7 +115,7 @@ export function ChannelRow({
   name,
   logoUrl,
   caption,
-  disturbed,
+  status,
   progress,
   current,
   actionLabel,
@@ -129,18 +132,15 @@ export function ChannelRow({
       <span className={styles.text}>
         <span className={styles.name}>{name}</span>
         <VisuallyHidden>{` ${actionLabel} `}</VisuallyHidden>
-        {disturbed ? (
-          <span className={styles.disturbed}>
-            <StatusDot state="warning" />
-            <span className={styles.badge}>{disturbed.label}</span>
-            <span>{disturbed.text}</span>
-          </span>
+        {status ? (
+          <ChannelStatus status={status} />
         ) : (
           caption && <span className={styles.caption}>{caption}</span>
         )}
-        {progress && !disturbed && <ProgressBar value={progress.value} label={progress.label} />}
+        {progress && !status && <ProgressBar value={progress.value} label={progress.label} />}
       </span>
-      {current && (
+      {/* A channel that is not allowed is chosen, but it does not play. */}
+      {current?.label !== undefined && status?.kind !== 'notPermitted' && (
         <span className={styles.current}>
           <Icon name="volume" size="sm" />
           {current.label}
@@ -149,12 +149,7 @@ export function ChannelRow({
     </>
   );
   return (
-    <div
-      className={styles.row}
-      data-variant={variant}
-      data-current={current ? '' : undefined}
-      data-disturbed={disturbed ? '' : undefined}
-    >
+    <div className={styles.row} data-variant={variant} data-current={current ? '' : undefined}>
       {href !== undefined ? (
         <WatchLink href={href} focusKey={focusKey}>
           {body}

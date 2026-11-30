@@ -2,8 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
-import { SpatialButton, SpatialButtonLink, SpatialGroup, type GuideCell } from '@/ui';
-import { channelTitle } from './labels';
+import {
+  ChannelStatus,
+  SpatialButton,
+  SpatialButtonLink,
+  SpatialGroup,
+  type GuideCell,
+} from '@/ui';
+import { channelTitle, programmeStatus } from './labels';
 import { programmeQuery, type LiveGuideRow, type LiveReminder } from './programmes';
 import { rangeOf } from './time';
 import type { ReminderTarget } from './useReminderDialog';
@@ -66,6 +72,7 @@ export function GuidePreview({
   );
   const summary = [cell.title, channel, range].join(' · ');
   const running = cell.start <= now && now < cell.stop;
+  const status = cell.stop > now ? programmeStatus(t, row.channel, running) : undefined;
 
   return (
     <details
@@ -79,6 +86,7 @@ export function GuidePreview({
       </summary>
       {open && (
         <div className={styles.previewBody}>
+          {status && <ChannelStatus status={status} />}
           {data?.subtitle && <p className={styles.subtitle}>{data.subtitle}</p>}
           {data?.description && <p className={styles.previewText}>{data.description}</p>}
           <SpatialGroup className={styles.actions} ordered>

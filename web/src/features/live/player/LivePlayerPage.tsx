@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { api, apiUrl, request } from '@/api/client';
 import { paths } from '@/app/paths';
 import { useRadio } from '@/app/radio/useRadio';
+import { useActiveSession } from '@/app/session';
 import { useControlsVisibility } from '@/features/player/useControlsVisibility';
 import { useFullscreen } from '@/features/player/useFullscreen';
 import { useVolume } from '@/features/player/useVolume';
@@ -22,8 +23,10 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
   Button,
+  ButtonLink,
   ChannelNumberEntry,
   ChannelZapList,
+  Chip,
   Icon,
   LiveIndicator,
   NowNextBanner,
@@ -33,7 +36,7 @@ import {
 import { MenuButton, VolumeControl } from '@/ui/aria';
 import {
   channelCaption,
-  channelDisturbed,
+  channelStatus,
   channelLogo,
   channelTitle,
   channelWatchAction,
@@ -50,11 +53,17 @@ import { groupList, groupOfList, liveQueryParams, searchOfList } from '../search
 import { clockOf, rangeOf } from '../time';
 import { liveApi } from './api';
 import { liveCapabilities } from './capabilities';
-import { LiveController, type LiveSnapshot, type LiveStartingReason } from './controller';
+import {
+  LiveController,
+  shownChannel,
+  type LiveSnapshot,
+  type LiveStartingReason,
+} from './controller';
 import { createLiveEngine } from './engine';
 import { liveKeyAction, LIVE_KEY_HELP } from './keymap';
 import { ProgrammeOverlay } from './ProgrammeOverlay';
-import { byNumber, entryComplete, neighbour } from './zapping';
+import type { LiveTuneDirection } from './measure';
+import { byNumber, entryComplete, neighbour, serverZapList } from './zapping';
 import styles from './LivePlayer.module.css';
 
 const route = getRouteApi('/_authed/_active/live/watch/$channelId');
@@ -65,6 +74,8 @@ const BANNER_MS = 5_000;
 const NUMBER_MS = 2_000;
 /** «Kein Sender mit Nummer …» and «Wieder am Anfang» stay this long. */
 const NOTE_MS = 2_000;
+/** The toast «Auf eine Ersatzquelle umgeschaltet.» stays as long as the banner it comes with. */
+const FALLBACK_NOTE_MS = BANNER_MS;
 /** From here a start shows the loading picture, from `SLOW_MS` «Dauert länger» (4.11). */
 const LOADING_MS = 500;
 const SLOW_MS = 3_000;
@@ -92,6 +103,7 @@ function shownPhase(snapshot: LiveSnapshot, now: number) {
  * (E-28-65 (a)); leaving it ends the session and leaves no mini player.
  */
 export function LivePlayerPage() {
+  const session = useActiveSession();
   const { t, i18n } = useTranslation();
   const language = intlLocale(i18n.language);
   const { channelId: param } = route.useParams();
@@ -112,6 +124,9 @@ export function LivePlayerPage() {
         url: apiUrl,
       }),
   );
+  // The list the server preloads the neighbours in (contract 1.50.0), named with each tune. The
+  // first session is created in the effect below this one, so it carries the list as well.
+  useEffect(() => controller.setZapList(serverZapList(searchOfList(list))), [controller, list]);
   const pendingEnd = useRef<number | undefined>(undefined);
   const { stop: stopRadio } = radio;
   useEffect(() => {
@@ -156,7 +171,10 @@ export function LivePlayerPage() {
           params: { query: { ...zapParams, offset: pageParam, limit: ZAP_PAGE, now: true } },
           signal,
         }),
-      ),
+      ).then((page) => {
+        controller.onRead(page.items);
+        return page;
+      }),
     initialPageParam: 0,
     getNextPageParam: (last) => {
       const next = last.offset + last.items.length;
@@ -225,7 +243,10 @@ export function LivePlayerPage() {
           params: { query: { ids: [snapshot.channelId], now: true } },
           signal,
         }),
-      ),
+      ).then((page) => {
+        controller.onRead(page.items);
+        return page;
+      }),
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
@@ -259,6 +280,8 @@ export function LivePlayerPage() {
   const bannerShown = now < banner.until || phase !== 'live';
 
   const [overlay, setOverlay] = useState<Overlay>('none');
+  // While the channel list is open the server preloads again (contract 1.50.0 `zapUiOpen`).
+  useEffect(() => controller.setZapUiOpen(overlay === 'list'), [controller, overlay]);
   const listButton = useRef<HTMLButtonElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
   const guideButton = useRef<HTMLButtonElement>(null);
@@ -276,19 +299,30 @@ export function LivePlayerPage() {
   };
   const [note, setNote] = useState<{ text: string; until: number } | null>(null);
   const say = useCallback(
-    (text: string) => setNote({ text, until: performance.now() + NOTE_MS }),
+    (text: string, ms = NOTE_MS) => setNote({ text, until: performance.now() + ms }),
     [],
   );
+  // A fallback source (heartbeat notice `source_switched`, LS-07): the toast once per session,
+  // with the banner and its sign «Ersatzquelle» (14 section 4.12).
+  const [fallbackToasts, setFallbackToasts] = useState(snapshot.fallbackToasts);
+  if (fallbackToasts !== snapshot.fallbackToasts) {
+    setFallbackToasts(snapshot.fallbackToasts);
+    setNote({ text: t('live.player.fallback'), until: now + FALLBACK_NOTE_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+  }
 
   const tune = useCallback(
-    (id: number) => {
+    (id: number, direction: LiveTuneDirection = 'direct') => {
+      // The command's time is the switch's t0 (05 section 8.5): the controller hears it now,
+      // the address follows.
+      controller.watch(id, direction);
       void navigate({
         params: { channelId: String(id) },
         search: list ? { list } : {},
         replace: true,
       });
     },
-    [list, navigate],
+    [controller, list, navigate],
   );
   const zapStep = useCallback(
     (step: -1 | 1) => {
@@ -297,7 +331,7 @@ export function LivePlayerPage() {
       if (next.wrapped) {
         say(t('live.player.wrapped', { channel: channelTitle(next.channel) }));
       }
-      tune(next.channel.id);
+      tune(next.channel.id, step > 0 ? 'next' : 'previous');
     },
     [say, snapshot.channelId, t, tune, zapList],
   );
@@ -443,13 +477,14 @@ export function LivePlayerPage() {
   const clock = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(
     new Date(),
   );
+  // The chosen channel as the session knows it: the list may be older than it.
   const zapChannels: ZapChannel[] = zapList.map((entry) => ({
     id: entry.id,
     number: entry.number,
     name: entry.name,
     logoUrl: channelLogo(entry),
     caption: channelCaption(t, entry),
-    disturbed: channelDisturbed(t, entry),
+    status: channelStatus(t, shownChannel(snapshot, entry)),
     actionLabel: channelWatchAction(t),
   }));
   const notes = [
@@ -457,8 +492,13 @@ export function LivePlayerPage() {
     ...(omitted ? [t('live.player.audioOmitted')] : []),
     ...(decision?.cappedTo ? [t('live.player.qualityCapped', { quality: decision.cappedTo })] : []),
   ];
+  // While the player tunes, the banner says what is known of the channel; as soon as the session
+  // plays or reconnects, the player itself says how it is.
+  const tuning = snapshot.phase === 'switching' || snapshot.phase === 'starting';
+  const bannerStatus =
+    tuning && airing ? channelStatus(t, shownChannel(snapshot, airing)) : undefined;
   // «Jetzt 20:10–22:00 Beispielshow», «Danach 22:00 Nachrichten»; without programme data the
-  // channel plays all the same (14 section 4.10).
+  // channel plays all the same (14 section 4.10), unless nobody can watch it.
   const bannerLines =
     airing?.now || airing?.next
       ? [
@@ -479,7 +519,13 @@ export function LivePlayerPage() {
               ]
             : []),
         ]
-      : [{ text: t('live.epg.noneButPlays') }];
+      : [
+          {
+            text: t(
+              bannerStatus?.kind === 'notPermitted' ? 'live.epg.none' : 'live.epg.noneButPlays',
+            ),
+          },
+        ];
   const errorText = (() => {
     const error = snapshot.error;
     if (!error) return '';
@@ -503,11 +549,18 @@ export function LivePlayerPage() {
     }
   })();
   const errorKind = snapshot.error?.kind;
+  const canAdminister = session.account.role === 'admin' && session.profile.isPrimary;
   const otherChannel =
     errorKind &&
-    ['unreachable', 'sourceRefused', 'gone', 'transcodeOff', 'notPlayable', 'unsupported'].includes(
-      errorKind,
-    );
+    [
+      'unreachable',
+      'notPermitted',
+      'sourceRefused',
+      'gone',
+      'transcodeOff',
+      'notPlayable',
+      'unsupported',
+    ].includes(errorKind);
   const canRetry =
     errorKind && ['unreachable', 'sourceRefused', 'busy', 'failed'].includes(errorKind);
 
@@ -594,7 +647,7 @@ export function LivePlayerPage() {
       )}
 
       {phase === 'error' && (
-        <div className={styles.center} role="alert" data-testid="live-error">
+        <div className={`${styles.center} ${styles.error}`} role="alert" data-testid="live-error">
           {channel && (
             <NowNextBanner
               number={channel.number}
@@ -618,6 +671,12 @@ export function LivePlayerPage() {
               >
                 {t('live.errors.otherChannel')}
               </Button>
+            )}
+            {errorKind === 'notPermitted' && canAdminister && (
+              // Who may open the administration gets the way there; the server decides (12).
+              <ButtonLink href={paths.adminLiveSources} variant="secondary" icon="settings">
+                {t('live.errors.manageSources')}
+              </ButtonLink>
             )}
             {errorKind === 'rightRevoked' && (
               <Button variant="primary" onPress={() => void navigate({ to: '/' })}>
@@ -683,7 +742,8 @@ export function LivePlayerPage() {
             }
             channels={zapChannels}
             currentId={snapshot.channelId}
-            currentLabel={t('live.player.current')}
+            // Beside an error nothing runs: the channel is only the chosen one (4.8).
+            currentLabel={phase === 'error' ? undefined : t('live.player.current')}
             emptyText={t('live.player.listEmpty')}
             onChoose={(id) => {
               setOverlay('none');
@@ -718,6 +778,8 @@ export function LivePlayerPage() {
         <ProgrammeOverlay
           group={guideGroup}
           channelId={snapshot.channelId}
+          shown={(entry) => shownChannel(snapshot, entry)}
+          onRead={controller.onRead}
           onTune={(id) => {
             closeOverlay();
             tune(id);
@@ -734,7 +796,13 @@ export function LivePlayerPage() {
               name={channel.name}
               logoUrl={channelLogo(channel, 'w256')}
               lines={bannerLines}
+              status={bannerStatus}
               notes={notes}
+              badges={
+                snapshot.onFallback ? (
+                  <Chip tone="info">{t('live.player.fallbackBadge')}</Chip>
+                ) : undefined
+              }
             />
           </div>
         )}
@@ -773,12 +841,17 @@ export function LivePlayerPage() {
               <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
               <Icon name="chevronRight" size="sm" />
             </Button>
-            <span className={styles.separator} aria-hidden="true" />
-            <LiveIndicator
-              text={t('live.player.live')}
-              label={t('live.player.liveLabel')}
-              time={clock}
-            />
+            {/* Nothing is live beside an error or the lock of the channel it switches to. */}
+            {phase !== 'error' && bannerStatus?.kind !== 'notPermitted' && (
+              <>
+                <span className={styles.separator} aria-hidden="true" />
+                <LiveIndicator
+                  text={t('live.player.live')}
+                  label={t('live.player.liveLabel')}
+                  time={clock}
+                />
+              </>
+            )}
             <span className={styles.spacer} />
             <VolumeControl
               volume={volume.volume}

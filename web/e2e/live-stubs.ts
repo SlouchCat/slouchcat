@@ -14,7 +14,7 @@ export interface StubChannel {
   country?: string;
   language?: string;
   categories?: components['schemas']['LiveChannel']['categories'];
-  state: 'ok' | 'disturbed' | 'unknown';
+  state: components['schemas']['LiveChannelState'];
   favorite: boolean;
   logo: { url: string };
   /** The visible groups of the channel (contract 1.48.0); absent on a server without groups. */

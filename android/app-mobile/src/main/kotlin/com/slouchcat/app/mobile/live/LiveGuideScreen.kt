@@ -57,13 +57,16 @@ import com.slouchcat.app.mobile.audio.Choice
 import com.slouchcat.app.mobile.common.LoadableContent
 import com.slouchcat.app.mobile.media.MediaEmpty
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveGuideRow
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveGuideUi
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.minutesLeft
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.status
+import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.Note
@@ -129,6 +132,7 @@ object LiveGuideKeys {
 
     fun day(index: Int) = "live-guide-day-$index"
     fun head(channelId: Long) = "live-guide-head-$channelId"
+    fun sign(channelId: Long) = "live-guide-sign-$channelId"
     fun now(channelId: Long) = "live-guide-now-$channelId"
     fun next(channelId: Long) = "live-guide-next-$channelId"
     fun time(minutes: Int) = "live-guide-time-$minutes"
@@ -327,11 +331,16 @@ private fun GuideNotes(ui: LiveGuideUi) {
     if (note != null) Note(note, Modifier.padding(horizontal = gutter(), vertical = 8.dp))
 }
 
+/** A channel without any programme data: «Sender läuft trotzdem» only where it may run (not without its confirmation). */
+@Composable
+private fun noProgrammes(channel: LiveChannel): String =
+    stringResource(if (channel.status == LiveChannelStatus.NotPermitted) R.string.live_epg_none else R.string.live_epg_noneButPlays)
+
 /**
  * A channel of «Jetzt und danach» (`hp-gr`): number, logo and name (a tap switches it on), a
- * disturbed one with its warning; the programme at [point] with its time and, at «Jetzt», the
- * progress and «noch 12 Min.»; ⋯ the sheet; «Danach 22:00 Titel». Without a programme at the point
- * «Keine Programmdaten» (and «Sender läuft trotzdem» without any programme data).
+ * disturbed one with its warning, one without its confirmation with the lock; the programme at
+ * [point] with its time and, at «Jetzt», the progress and «noch 12 Min.» (not without the
+ * confirmation); ⋯ the sheet; «Danach 22:00 Titel». Without a programme at the point «Keine Programmdaten» (and «Sender läuft trotzdem» without any programme data).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -343,12 +352,14 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val watch = watchLabel(channel)
+            val status = channel.status
+            val said = listOfNotNull(watch, status?.let { statusLine(it) }).joinToString(", ")
             Row(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClickLabel = watch, onClick = { events.onWatch(channel) })
-                    .semantics(mergeDescendants = true) { contentDescription = watch }
+                    .semantics(mergeDescendants = true) { contentDescription = said }
                     .padding(start = gutter(), end = 8.dp)
                     .testTag(LiveGuideKeys.head(channel.id)),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -356,8 +367,12 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
             ) {
                 channel.number?.let { Text(it.toString(), style = SlouchcatType.label, color = c.tx2) }
                 ChannelLogo(channel, server, width = 40.dp)
-                Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (channel.state == LiveChannelState.DISTURBED) {
+                // The sentence of a missing confirmation needs a line of its own, under the name.
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status == LiveChannelStatus.NotPermitted) NotPermittedLine()
+                }
+                if (status == LiveChannelStatus.Disturbed) {
                     SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 14.dp, tint = c.warn)
                     Text(stringResource(R.string.live_channels_unavailable), style = SlouchcatType.caption, color = c.warn, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -366,7 +381,7 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
         }
         if (current == null) {
             Text(
-                stringResource(if (row.programmes.isEmpty()) R.string.live_epg_noneButPlays else R.string.live_epg_none),
+                if (row.programmes.isEmpty()) noProgrammes(channel) else stringResource(R.string.live_epg_none),
                 style = SlouchcatType.caption,
                 color = c.tx2,
                 modifier = Modifier.padding(horizontal = gutter(), vertical = 6.dp),
@@ -374,7 +389,7 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
         } else {
             val range = programmeRange(current)
             val line = when {
-                live -> listOfNotNull(range, current.minutesLeft(now)?.let { stringResource(R.string.live_epg_remaining, it.toString()) }).joinToString(sep)
+                live -> listOfNotNull(range, current.minutesLeft(now).takeUnless { channel.notPermitted }?.let { stringResource(R.string.live_epg_remaining, it.toString()) }).joinToString(sep)
                 else -> stringResource(R.string.live_guide_at, clockText(point)) + sep + range
             }
             Column(
@@ -395,7 +410,7 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
             ) {
                 Text(current.title, style = SlouchcatType.strong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(line, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (live && current.timeAt(now) == ProgrammeTime.Running) current.progressAt(now)?.let { ProgrammeProgress(it) }
+                if (live && !channel.notPermitted && current.timeAt(now) == ProgrammeTime.Running) current.progressAt(now)?.let { ProgrammeProgress(it) }
             }
         }
         if (next != null) {
@@ -450,19 +465,25 @@ private fun GuideGrid(ui: LiveGuideUi, rows: List<LiveGuideRow>, server: HttpUrl
                 Box(Modifier.height(GRID_AXIS))
                 for (row in rows) {
                     val watch = watchLabel(row.channel)
+                    val status = row.channel.status
+                    val said = listOfNotNull(watch, status?.let { statusLine(it) }).joinToString(", ")
                     Row(
                         Modifier
                             .width(GRID_HEAD)
                             .height(GRID_ROW)
                             .clickable(role = Role.Button, onClickLabel = watch, onClick = { events.onWatch(row.channel) })
-                            .semantics(mergeDescendants = true) { contentDescription = watch }
+                            .semantics(mergeDescendants = true) { contentDescription = said }
                             .padding(start = gutter(), end = 6.dp)
                             .testTag(LiveGuideKeys.head(row.channel.id)),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         row.channel.number?.let { Text(it.toString(), style = SlouchcatType.label, color = c.tx2) }
-                        ChannelLogo(row.channel, server, width = 40.dp)
+                        // The narrow column has room for the sign; the sheet of a cell has the words.
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            ChannelLogo(row.channel, server, width = 40.dp)
+                            if (status != null) StatusSign(status, Modifier.testTag(LiveGuideKeys.sign(row.channel.id)))
+                        }
                     }
                 }
             }
@@ -509,7 +530,7 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
             // «Keine Programmdaten» with the stripes of a gap (`14` 4.1, the web's `live.cell.gap`); the text on a plate.
             Box(Modifier.fillMaxSize().padding(horizontal = 1.dp).clip(shape).background(c.s1).drawBehind { stripes(GAP_STRIPE) }, contentAlignment = Alignment.CenterStart) {
                 Text(
-                    stringResource(R.string.live_epg_noneButPlays),
+                    noProgrammes(row.channel),
                     style = SlouchcatType.caption,
                     color = c.tx2,
                     modifier = Modifier.keepInView(scroll, 0.dp).padding(horizontal = 10.dp).background(c.s1, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
@@ -523,9 +544,12 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
             val x = GRID_DP_PER_MINUTE * ((a - from) / MINUTE_MS).toInt()
             val w = (GRID_DP_PER_MINUTE * ((b - a) / MINUTE_MS).toInt() - 2.dp).coerceAtLeast(GRID_MIN_CELL)
             val time = p.timeAt(now)
+            // What is on by the clock does not «run» on a channel that waits for its confirmation: it
+            // looks like one to come. The label says the status the channel column shows (an outage only of what runs).
+            val runs = time == ProgrammeTime.Running && !row.channel.notPermitted
             val label = stringResource(
-                if (time == ProgrammeTime.Running) R.string.live_guide_cellNow else R.string.live_guide_cell,
-                row.channel.name,
+                if (runs) R.string.live_guide_cellNow else R.string.live_guide_cell,
+                listOfNotNull(row.channel.name, row.channel.statusAt(time)?.let { statusWord(it) }).joinToString(", "),
                 p.title,
                 programmeRange(p),
             )
@@ -536,7 +560,7 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
                     .fillMaxHeight()
                     .clip(shape)
                     .background(if (time == ProgrammeTime.Past) c.s1 else c.s2)
-                    .then(if (time == ProgrammeTime.Running) Modifier.border(1.dp, c.accent, shape) else Modifier)
+                    .then(if (runs) Modifier.border(1.dp, c.accent, shape) else Modifier)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.live_guide_actions, p.title), onClick = { events.onMenu(p.ref) })
                     .semantics(mergeDescendants = true) { contentDescription = label }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -547,7 +571,7 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
                     Text(p.title, style = SlouchcatType.label, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(clockText(p.start), style = SlouchcatType.caption, color = c.tx2, maxLines = 1)
                 }
-                if (time == ProgrammeTime.Running) p.progressAt(now)?.let { ProgrammeProgress(it) }
+                if (runs) p.progressAt(now)?.let { ProgrammeProgress(it) }
             }
         }
         if (now in from until to) {

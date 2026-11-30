@@ -72,7 +72,6 @@ import com.slouchcat.app.tv.search.rememberTypingMode
 import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.ui.CardShape
 import com.slouchcat.app.tv.ui.FocusMemory
-import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.StartFocus
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
@@ -87,7 +86,6 @@ import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveProgrammeCard
 import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
@@ -731,9 +729,7 @@ private fun ChannelPreview(channel: LiveChannel, server: HttpUrl?, modifier: Mod
         Text(channelTitle(channel), style = TvType.h2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val origin = listOfNotNull(channel.country?.let { liveCountryName(it) }, channel.language?.let { liveLanguageName(it) })
         if (origin.isNotEmpty()) Text(origin.joinToString(stringResource(R.string.format_separator)), style = TvType.body, color = c.tx2)
-        if (channel.state == LiveChannelState.DISTURBED) {
-            TvNote(stringResource(R.string.live_errors_unreachable, channel.name), tone = NoteTone.Warn, small = true)
-        }
+        StatusNote(channel)
         Text(stringResource(R.string.live_epg_now).uppercase(), style = TvType.section, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
         val running = channel.now
         if (running == null) {

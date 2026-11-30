@@ -131,8 +131,8 @@ func TestUDPSourceRevoked(t *testing.T) {
 			e.res.setEntries(1, []Entry{e.udpEntryOf(1, scheme, g, port, 2, false)})
 			t0 := time.Now()
 			e.svc.SourceChanged(1, 2, false)
-			if c := waitHoldEnd(t, h, 5*time.Second); c != CodeUnavailable {
-				t.Fatalf("revoked target: %q, want %q", c, CodeUnavailable)
+			if c := waitHoldEnd(t, h, 5*time.Second); c != CodeNotPermitted {
+				t.Fatalf("revoked target: %q, want %q", c, CodeNotPermitted)
 			}
 			eventually(t, 5*time.Second-time.Since(t0), "socket closed", func() bool { return udpBound(t, port) == base })
 			eventually(t, time.Second, "no stream", func() bool { return e.streams() == 0 })

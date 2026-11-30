@@ -237,3 +237,71 @@ func (s *Service) LiveEPGFailed(ctx context.Context, epgSourceID int64, name, co
 		s.log.WarnContext(ctx, "notify live epg failure", "epg_source_id", epgSourceID, "code", code, "err", err)
 	}
 }
+
+// The reports of the live reception to the administrators (concept 28 stage 3, E-28-32 (A),
+// architecture 10.2, 15 LA-24; live.Alerts through live.NotifyAlerts, which looks up the names):
+// event errors on the channels of the administrators, never the bell of a profile. They name
+// channel and source, never a programme, an address or a credential (interpretation Z-8). The
+// dedupe of Emit holds each source of the event for an hour: an outage once per live source and
+// hour (live:source:<id>), «Dauersender zurückgestellt» once per channel and hour
+// (live:deferred:<id>), the report after the start once (live:deferred_start). A failure to send
+// is logged.
+
+// liveDeferredCauses are the causes of a deferral with a text of their own; another cause reads
+// like capacity.
+var liveDeferredCauses = map[string]bool{"capacity": true, "source_rejected": true, "memory": true, "yielded": true}
+
+// LiveOutage tells the administrators that the permanent or scheduled channel channelID named
+// channel has not been received from the source sourceID named source since since. An empty
+// source leaves the source out of the text.
+func (s *Service) LiveOutage(ctx context.Context, channelID int64, channel string, sourceID int64, source string, since time.Time) {
+	lang := s.ownerLanguage(ctx)
+	v := vars{"channel": channel, "source": source, "time": since.In(s.loc).Format(liveTimeLayout)}
+	body := "live_outage_body"
+	if source == "" {
+		body = "live_outage_body_channel"
+	}
+	src := "live:source:" + strconv.FormatInt(sourceID, 10)
+	if sourceID == 0 {
+		src = "live:channel:" + strconv.FormatInt(channelID, 10)
+	}
+	if err := s.Emit(ctx, model.Event{
+		Type: model.EventErrors, Source: src, Subject: text(lang, "live_outage_subject", v), Body: text(lang, body, v),
+		Link: "/admin/live/diagnostics?channel=" + strconv.FormatInt(channelID, 10),
+	}); err != nil {
+		s.log.WarnContext(ctx, "notify live outage", "channel_id", channelID, "source_id", sourceID, "err", err)
+	}
+}
+
+// LiveDeferred tells the administrators that the permanent or scheduled channel channelID named
+// channel has been «zurückgestellt» since since for cause (capacity, source_rejected, memory,
+// yielded).
+func (s *Service) LiveDeferred(ctx context.Context, channelID int64, channel, cause string, since time.Time) {
+	lang := s.ownerLanguage(ctx)
+	v := vars{"channel": channel, "time": since.In(s.loc).Format(liveTimeLayout)}
+	if !liveDeferredCauses[cause] {
+		cause = "capacity"
+	}
+	if err := s.Emit(ctx, model.Event{
+		Type: model.EventErrors, Source: "live:deferred:" + strconv.FormatInt(channelID, 10),
+		Subject: text(lang, "live_deferred_subject", v), Body: text(lang, "live_deferred_"+cause, v), Link: "/admin/live/streams",
+	}); err != nil {
+		s.log.WarnContext(ctx, "notify live deferral", "channel_id", channelID, "cause", cause, "err", err)
+	}
+}
+
+// LiveDeferredAtStart tells the administrators once after the start of the server that n
+// permanent or scheduled channels are «zurückgestellt».
+func (s *Service) LiveDeferredAtStart(ctx context.Context, n int) {
+	if n <= 0 {
+		return
+	}
+	lang := s.ownerLanguage(ctx)
+	v := vars{"count": n}
+	if err := s.Emit(ctx, model.Event{
+		Type: model.EventErrors, Source: "live:deferred_start",
+		Subject: text(lang, "live_deferred_start_subject", v), Body: text(lang, "live_deferred_start_body", v), Link: "/admin/live/streams",
+	}); err != nil {
+		s.log.WarnContext(ctx, "notify live deferrals at start", "count", n, "err", err)
+	}
+}

@@ -134,8 +134,35 @@ func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (mod
 	return cfg, nil
 }
 
-// maxAttention is the most entries of «Braucht Aufmerksamkeit» (contract maxItems).
+// maxAttention is the most entries of «Braucht Aufmerksamkeit» besides cutAttention.
 const maxAttention = 50
+
+// attentionNotPermitted is the kind of the entry of a source that needs «Ziele im Heimnetz».
+const attentionNotPermitted = "source_not_permitted"
+
+// cutAttention keeps the newest entries of a sorted list, at most maxAttention, and every source that
+// needs «Ziele im Heimnetz»: its channels wait for the administrator until he acts, however old the
+// entry is (S-11). Only more than maxAttention such sources make the list longer.
+func cutAttention(list []model.LiveAttention) []model.LiveAttention {
+	room := maxAttention
+	for _, a := range list {
+		if a.Kind == attentionNotPermitted {
+			room--
+		}
+	}
+	out := make([]model.LiveAttention, 0, min(len(list), maxAttention))
+	for _, a := range list {
+		switch {
+		case a.Kind == attentionNotPermitted:
+		case room <= 0:
+			continue
+		default:
+			room--
+		}
+		out = append(out, a)
+	}
+	return out
+}
 
 // Overview implements api.LiveAdminService (getLiveOverview, LA-01).
 func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
@@ -161,6 +188,18 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		}
 		out.LocalTargets = int(n)
 	}
+	if a.read != nil && a.Catalog != nil {
+		rows, err := a.NotPermitted(ctx)
+		if err != nil {
+			return model.LiveOverview{}, err
+		}
+		channels := map[int64]bool{} // each once, also with several blocked sources
+		for _, r := range rows {
+			channels[r.ChannelID] = true
+		}
+		blocked := len(channels)
+		out.NotPermitted = &blocked
+	}
 	if a.Catalog != nil {
 		// The suggestions are computed per request (07 7.4); the overview takes the number the
 		// catalogue keeps until its next write.
@@ -179,14 +218,19 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 	if err != nil {
 		return model.LiveOverview{}, err
 	}
-	out.Ingests = len(ingests)
+	now := a.Service.now() // the clock of the deferrals
 	for _, in := range ingests {
-		if in.State == StateDisturbed {
+		switch {
+		case in.State == StateDisturbed:
 			out.Disturbed++
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "channel_disturbed", ChannelID: in.ChannelID,
 				ChannelName: in.ChannelName, SourceName: in.SourceName, Code: in.Error, Since: in.Since})
+		case in.State == StateDeferred && in.Deferred != nil && now.Sub(in.Deferred.Since) >= a.deferAttention():
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "channel_deferred", ChannelID: in.ChannelID,
+				ChannelName: in.ChannelName, Code: in.Deferred.Cause, Since: in.Deferred.Since})
 		}
 	}
+	a.receptionOverview(&out)
 	for _, src := range sources {
 		since := src.LastImportAt
 		if since.IsZero() {
@@ -206,6 +250,14 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_held", SourceID: src.ID,
 				SourceName: src.Name, Since: since})
 		}
+		if n := src.NotPermitted; src.NotPermittedAttention() {
+			// At least half of the visible channels the source still delivers are not_permitted for
+			// the viewers and wait for «Ziele im Heimnetz» of this source: a missing
+			// confirmation, not an outage. From the database at every read, so it shows right after
+			// the import and goes right after the confirmation.
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: attentionNotPermitted, SourceID: src.ID,
+				SourceName: src.Name, Count: &n, Since: since})
+		}
 		if src.HostMismatch {
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_host_mismatch", SourceID: src.ID,
 				SourceName: src.Name, Since: since})
@@ -218,9 +270,7 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 	out.Attention = append(out.Attention, noPackets...)
 	out.Network = a.networkState(len(noPackets) > 0)
 	slices.SortStableFunc(out.Attention, func(x, y model.LiveAttention) int { return y.Since.Compare(x.Since) })
-	if len(out.Attention) > maxAttention {
-		out.Attention = out.Attention[:maxAttention]
-	}
+	out.Attention = cutAttention(out.Attention)
 	viewers, transcodes := a.viewers()
 	out.Viewers, out.Transcodes = viewers, &transcodes
 	a.mu.Lock()
@@ -231,6 +281,55 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		out.RAMBytes = &rss
 	}
 	return out, nil
+}
+
+// receptionOverview adds the receivers and the reception of stage 3 to the overview (LA-01,
+// contract 1.50.0): ingests counts the receivers (a deferred channel has none), precautionIngests
+// those held only for preload, «automatisch» or a check, and deferredPermanent the deferred
+// permanent and scheduled channels with overHalf: the channels the strategies want received
+// durably are more than half of the cap of receivers (04 8.2, 15 LA-01). Without the reception
+// (no database) the card is left out.
+func (a *Admin) receptionOverview(out *model.LiveOverview) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	precaution := 0
+	for _, st := range a.streams {
+		if st.ending {
+			continue
+		}
+		out.Ingests++
+		if st.precautionOnlyLocked() {
+			precaution++
+		}
+	}
+	out.PrecautionIngests = &precaution
+	r := a.rcp
+	if r == nil {
+		return
+	}
+	card := &model.LiveDeferredPermanent{}
+	for ch, d := range r.deferred {
+		if !d.resuming && a.streams[ch] == nil {
+			card.Count++
+		}
+	}
+	durable := 0
+	for _, kind := range r.want {
+		if kind.durable() {
+			durable++
+		}
+	}
+	card.OverHalf = a.limits.maxIngests > 0 && 2*durable > a.limits.maxIngests
+	out.DeferredPermanent = card
+}
+
+// deferAttention is how long a channel is deferred before «Braucht Aufmerksamkeit» names it: the
+// time after which the administrator gets a report (10 min, E-28-32 (A)).
+func (a *Admin) deferAttention() time.Duration {
+	if a.rcp != nil {
+		return a.rcp.k.alertAfter
+	}
+	return defaultRcpKnobs().alertAfter
 }
 
 // epgOverview adds the programme data of stage 2 to the overview (LA-01, contract 1.49.0): the
@@ -366,7 +465,14 @@ func (a *Admin) DashboardLive(ctx context.Context) (*model.DashboardLive, error)
 	if err != nil {
 		return nil, err
 	}
-	d := &model.DashboardLive{Ingests: len(ingests), Containment: a.containment}
+	d := &model.DashboardLive{Containment: a.containment}
+	a.mu.Lock()
+	for _, st := range a.streams {
+		if !st.ending {
+			d.Ingests++ // a deferred channel (stage 3) has no receiver
+		}
+	}
+	a.mu.Unlock()
 	for _, in := range ingests {
 		if in.State == StateDisturbed && in.Viewers > 0 {
 			d.Disturbed++

@@ -1,4 +1,5 @@
 import { AppLink } from './AppLink';
+import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
 import { useSpatialItem } from './spatial';
 import { StationLogo } from './StationLogo';
 import { VisuallyHidden } from './VisuallyHidden';
@@ -19,6 +20,8 @@ interface ProgrammeCardProps {
   imageUrl?: string;
   /** How far a running programme is, 0 … 100. */
   progress?: number;
+  /** Why the channel does not play; under the time, which stays. */
+  status?: ChannelStatusInfo;
   /** What a press does («Einschalten», «Details»), for screen readers after the title. */
   actionLabel: string;
   href: string;
@@ -31,6 +34,7 @@ export function ProgrammeCard({
   time,
   imageUrl,
   progress,
+  status,
   actionLabel,
   href,
   focusKey,
@@ -62,6 +66,7 @@ export function ProgrammeCard({
         <span className={styles.title}>{title}</span>
         <VisuallyHidden>{` ${actionLabel} `}</VisuallyHidden>
         <span className={styles.time}>{time}</span>
+        {status && <ChannelStatus status={status} />}
       </AppLink>
     </div>
   );

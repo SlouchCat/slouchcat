@@ -1505,6 +1505,11 @@ in `04`, `16`, `18`, Untertitel «nicht erfüllt bis E» in `04` 7.4 und `16` (D
 
 ## Änderungen gegenüber der vorigen Fassung
 
+Nachtrag vom 30. November 2026: Der Widerspruch zwischen `07` 3.1 (`idle_check_hours` ab Werk 6) und `AK-L-092`
+war in keiner der 69 Fragen enthalten. Deine Antwort, wörtlich: «Mach 24h, das reicht.» (über die
+Koordinator-Session; `04-entscheidungen.md`, fünfter Nachtrag zu Frage 37). Ab Werk gilt 24 Stunden, 6 und «aus»
+bleiben wählbar. NF-1 gilt unverändert: Prüfungen hängen nicht am Schalter «Vorladen für Sender dieser Quelle».
+
 Fassung 5 → 6 (29. November 2026): Marco hat «Konzept freigegeben» gesagt. Kopf und Kurzfassung sagen das;
 offen ist nur noch die Baufreigabe je Stufe. Im Abschnitt «Deine Antworten vom 28. November 2026» ist der Satz
 zum Stand ergänzt. Keine Antwort, keine Vorgabe und keine Zählung geändert; die Abschnitte «Das Wichtigste

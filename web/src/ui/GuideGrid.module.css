@@ -30,6 +30,19 @@
     block-size: 1px;
     white-space: nowrap;
   }
+
+  /* Its sign stays: the word wraps to the next line, which this box cuts off. */
+  .channelLink .status {
+    position: absolute;
+    inset-block-start: var(--sc-space-1);
+    inset-inline-end: var(--sc-space-1);
+    overflow: hidden;
+    inline-size: var(--sc-space-5);
+    block-size: var(--sc-space-5);
+    border-radius: var(--sc-radius-sm);
+    background-color: var(--sc-color-bg-base);
+    text-align: center;
+  }
 }
 
 .grid {
@@ -140,6 +153,7 @@
 }
 
 .channelLink {
+  position: relative;
   display: grid;
   inline-size: 100%;
   border: 0;
@@ -170,6 +184,11 @@
   font-size: var(--sc-font-size-sm);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+.names {
+  display: grid;
+  min-width: 0;
 }
 
 .name {
