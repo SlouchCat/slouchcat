@@ -205,7 +205,8 @@
     },
     "live": {
       "code": {
-        "too_large": "Die Liste ist zu groß."
+        "too_large": "Die Liste ist zu groß.",
+        "epgTooLarge": "Die Programmdatei ist zu groß."
       },
       "attention": {
         "kind": {
@@ -988,6 +989,10 @@
       },
       "push": {
         "ios": "Auf iPhone und iPad gibt es Web-Push nur in der installierten App: im Teilen-Menü „Zum Home-Bildschirm“ wählen und Slouchcat von dort öffnen."
+      },
+      "liveTitles": {
+        "label": "Titel und Sender in Meldungen nach außen nennen",
+        "pinLocked": "Dieses Profil hat eine PIN: Meldungen nach außen nennen nie Titel und Sender."
       }
     }
   },
@@ -1093,7 +1098,8 @@
       "overlap": "Überschneidet sich mit „{{title}}“. Beide werden aufgenommen."
     },
     "reminder": {
-      "failed": "Die Erinnerung ließ sich nicht speichern. Versuche es nochmals."
+      "failed": "Die Erinnerung ließ sich nicht speichern. Versuche es nochmals.",
+      "dialogTitle": "Erinnern an „{{title}}“"
     },
     "reminders": {
       "empty": {

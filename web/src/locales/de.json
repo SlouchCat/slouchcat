@@ -2468,7 +2468,8 @@
         "nested_compression": "Die Datei ist mehrfach gepackt. Slouchcat entpackt nur eine Schicht.",
         "zip_entries": "Das Zip-Archiv muss genau eine Datei enthalten.",
         "charset_unknown": "Unbekannter Zeichensatz.",
-        "not_xmltv": "Die Datei ist keine XMLTV-Datei."
+        "not_xmltv": "Die Datei ist keine XMLTV-Datei.",
+        "epgTooLarge": "Die Programmdatei ist zu gross."
       },
       "duration": {
         "days": "{{days}} Tage {{hours}} Std.",
@@ -7194,7 +7195,8 @@
         "backlog": "Stau ca. {{duration}}",
         "free": "frei",
         "noEstimate": "ohne Schätzung",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Programmdaten"
       },
       "pausedBanner": {
         "title_one": "{{count}} Job pausiert",
@@ -9328,7 +9330,12 @@
       "testSent": "Testnachricht gesendet.",
       "unsaved": "Ungespeicherte Änderungen",
       "enabledHelp": "Gilt für das ganze Konto mit allen Profilen.",
-      "noEvents": "Keine"
+      "noEvents": "Keine",
+      "liveTitles": {
+        "label": "Titel und Sender in Meldungen nach aussen nennen",
+        "help": "Gilt nur für dieses Profil. Mit dem Schalter nennen E-Mail, Push und Telegram bei Erinnerungen Titel und Sender, ohne ihn nur die Uhrzeit. Die Glocke in Slouchcat nennt sie immer.",
+        "pinLocked": "Dieses Profil hat eine PIN: Meldungen nach aussen nennen nie Titel und Sender."
+      }
     }
   },
   "announcements": {
@@ -10376,7 +10383,16 @@
       "cell": "{{channel}}, {{title}}, {{time}}",
       "cellNow": "{{channel}}, {{title}}, {{time}}, läuft",
       "notInGroup": "{{channel}} gehört nicht zur gewählten Gruppe.",
-      "timeChange": "Zeitumstellung"
+      "timeChange": "Zeitumstellung",
+      "withReminder": "{{cell}}, Erinnerung {{reminder}}",
+      "previousPage": "Vorherige Sender",
+      "nextPage": "Weitere Sender",
+      "tools": "Tag, Uhrzeit und Gruppe",
+      "keys": "Im Raster: Pfeiltasten von Sendung zu Sendung · Enter Details · Leertaste einschalten · E erinnern · Pos1 jetzt · Strg+←/→ 2 Stunden · Alt+Bild↑/↓ ein Tag · Tab verlässt das Raster",
+      "otherTimeTitle": "Uhrzeit wählen",
+      "jump": "Springen",
+      "at": "Um {{time}}",
+      "actions": "Aktionen für {{title}}"
     },
     "player": {
       "label": "Live-Player",
@@ -10455,12 +10471,14 @@
         "audio": "Ton",
         "quality": "Qualität",
         "help": "Diese Hilfe",
-        "back": "Menü schliessen, sonst Player verlassen"
+        "back": "Menü schliessen, sonst Player verlassen",
+        "guide": "Programm über dem Bild"
       },
       "listFiltered": "Gefilterte Liste",
       "audioButton": "Ton: {{track}}",
       "qualityButton": "Qualität: {{quality}}",
-      "audioOmitted": "Der Ton dieses Senders braucht eine Umwandlung, und die Sperre dafür ist auf diesem Server nicht verfügbar. Das Bild läuft ohne Ton."
+      "audioOmitted": "Der Ton dieses Senders braucht eine Umwandlung, und die Sperre dafür ist auf diesem Server nicht verfügbar. Das Bild läuft ohne Ton.",
+      "guide": "Programm"
     },
     "errors": {
       "unreachable": "{{channel}} ist gerade nicht erreichbar. Slouchcat versucht es weiter.",
@@ -10557,7 +10575,11 @@
       "past": "Diese Sendung hat schon begonnen. Erinnerungen gibt es nur für künftige Sendungen.",
       "noEpg": "Für Sender ohne Programmdaten gibt es keine Erinnerungen.",
       "limit": "Du hast schon 200 offene Erinnerungen. Entferne zuerst eine.",
-      "failed": "Die Erinnerung liess sich nicht speichern. Versuche es nochmals."
+      "failed": "Die Erinnerung liess sich nicht speichern. Versuche es nochmals.",
+      "dialogTitle": "Erinnern an «{{title}}»",
+      "lead": "Zeitpunkt",
+      "undo": "Rückgängig",
+      "setLabel": "An {{title}} erinnern"
     },
     "profile": {
       "block": "Live-TV",
@@ -10596,7 +10618,9 @@
       "year": "Jahr",
       "seasonEpisode": "Staffel {{season}}, Folge {{episode}}",
       "episodeOnly": "Folge {{episode}}",
-      "details": "Details zu {{title}}"
+      "details": "Details zu {{title}}",
+      "watchLabel": "{{title}} auf {{channel}} einschalten",
+      "open": "Details"
     },
     "reminders": {
       "title": "Erinnerungen",
@@ -10610,7 +10634,10 @@
       "empty": {
         "title": "Keine Erinnerungen",
         "body": "Öffne eine Sendung und wähle «Erinnern»."
-      }
+      },
+      "edit": "Ändern",
+      "remove": "Entfernen",
+      "hint": "Zur Zeit der Erinnerung erscheint ein Eintrag in der Glocke, dazu eine Nachricht über die Meldewege deines Kontos. Vergangene Erinnerungen verschwinden nach Sendungsbeginn."
     },
     "search": {
       "title": "Programm durchsuchen",
@@ -10624,7 +10651,10 @@
       "none": "Keine Sendung gefunden.",
       "missing_one": "Für {{count, number}} Sender gibt es keine Programmdaten.",
       "missing_other": "Für {{count, number}} Sender gibt es keine Programmdaten.",
-      "inGuide": "Im TV-Programm suchen: «{{q}}»"
+      "inGuide": "Im TV-Programm suchen: «{{q}}»",
+      "filters": "Suche und Filter",
+      "count_one": "{{count, number}} Sendung",
+      "count_other": "{{count, number}} Sendungen"
     },
     "channelProgramme": {
       "noEpg": "Für diesen Sender gibt es keine Programmdaten.",

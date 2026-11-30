@@ -2468,7 +2468,8 @@
         "nested_compression": "The file is packed more than once. Slouchcat unpacks one layer only.",
         "zip_entries": "The zip archive must contain exactly one file.",
         "charset_unknown": "Unknown character set.",
-        "not_xmltv": "The file is not an XMLTV file."
+        "not_xmltv": "The file is not an XMLTV file.",
+        "epgTooLarge": "The programme data file is too large."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -7194,7 +7195,8 @@
         "backlog": "backlog about {{duration}}",
         "free": "free",
         "noEstimate": "no estimate",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Programme data"
       },
       "pausedBanner": {
         "title_one": "{{count}} job paused",
@@ -9328,7 +9330,12 @@
       "testSent": "Test message sent.",
       "unsaved": "Unsaved changes",
       "enabledHelp": "Applies to the whole account with all its profiles.",
-      "noEvents": "None"
+      "noEvents": "None",
+      "liveTitles": {
+        "label": "Name title and channel in messages outside Slouchcat",
+        "help": "Applies to this profile only. With the switch on, e-mail, push and Telegram name title and channel in reminders; without it only the time. The bell in Slouchcat always names them.",
+        "pinLocked": "This profile has a PIN: messages outside Slouchcat never name title and channel."
+      }
     }
   },
   "announcements": {
@@ -10376,7 +10383,16 @@
       "cell": "{{channel}}, {{title}}, {{time}}",
       "cellNow": "{{channel}}, {{title}}, {{time}}, on now",
       "notInGroup": "{{channel}} is not in the chosen group.",
-      "timeChange": "Clock change"
+      "timeChange": "Clock change",
+      "withReminder": "{{cell}}, reminder {{reminder}}",
+      "previousPage": "Previous channels",
+      "nextPage": "More channels",
+      "tools": "Day, time and group",
+      "keys": "In the grid: arrow keys from programme to programme · Enter details · Space watch · E remind me · Home now · Ctrl+←/→ 2 hours · Alt+Page Up/Down one day · Tab leaves the grid",
+      "otherTimeTitle": "Choose a time",
+      "jump": "Jump",
+      "at": "At {{time}}",
+      "actions": "Actions for {{title}}"
     },
     "player": {
       "label": "Live player",
@@ -10455,12 +10471,14 @@
         "audio": "Audio",
         "quality": "Quality",
         "help": "This help",
-        "back": "Close the menu, otherwise leave the player"
+        "back": "Close the menu, otherwise leave the player",
+        "guide": "Guide over the picture"
       },
       "listFiltered": "Filtered list",
       "audioButton": "Audio: {{track}}",
       "qualityButton": "Quality: {{quality}}",
-      "audioOmitted": "The sound of this channel needs a conversion, and the containment for it is not available on this server. The picture plays without sound."
+      "audioOmitted": "The sound of this channel needs a conversion, and the containment for it is not available on this server. The picture plays without sound.",
+      "guide": "Guide"
     },
     "errors": {
       "unreachable": "{{channel}} is not reachable right now. Slouchcat keeps trying.",
@@ -10557,7 +10575,11 @@
       "past": "This programme has already started. Reminders exist only for future programmes.",
       "noEpg": "There are no reminders for channels without programme data.",
       "limit": "You already have 200 open reminders. Remove one first.",
-      "failed": "The reminder could not be saved. Please try again."
+      "failed": "The reminder could not be saved. Please try again.",
+      "dialogTitle": "Remind me of “{{title}}”",
+      "lead": "When",
+      "undo": "Undo",
+      "setLabel": "Remind me of {{title}}"
     },
     "profile": {
       "block": "Live TV",
@@ -10596,7 +10618,9 @@
       "year": "Year",
       "seasonEpisode": "Season {{season}}, episode {{episode}}",
       "episodeOnly": "Episode {{episode}}",
-      "details": "Details of {{title}}"
+      "details": "Details of {{title}}",
+      "watchLabel": "Watch {{title}} on {{channel}}",
+      "open": "Details"
     },
     "reminders": {
       "title": "Reminders",
@@ -10610,7 +10634,10 @@
       "empty": {
         "title": "No reminders",
         "body": "Open a programme and choose “Remind me”."
-      }
+      },
+      "edit": "Change",
+      "remove": "Remove",
+      "hint": "When a reminder is due, an entry appears in the bell, and a message goes out on your account's channels. Past reminders disappear once the programme has started."
     },
     "search": {
       "title": "Search the guide",
@@ -10624,7 +10651,10 @@
       "none": "No programme found.",
       "missing_one": "There is no programme data for {{count, number}} channel.",
       "missing_other": "There is no programme data for {{count, number}} channels.",
-      "inGuide": "Search the TV guide: “{{q}}”"
+      "inGuide": "Search the TV guide: “{{q}}”",
+      "filters": "Search and filters",
+      "count_one": "{{count, number}} programme",
+      "count_other": "{{count, number}} programmes"
     },
     "channelProgramme": {
       "noEpg": "There is no programme data for this channel.",
