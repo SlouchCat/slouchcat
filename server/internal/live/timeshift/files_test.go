@@ -2,9 +2,11 @@ package timeshift
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -52,5 +54,15 @@ func TestTimeshiftManyFiles(t *testing.T) {
 	}
 	if before-1 <= n/listStep {
 		t.Fatalf("%d names were listed in %d steps", n, before-1)
+	}
+}
+
+// A full quota is a full location for the buffers as for the location itself (review N3).
+func TestTimeshiftQuotaIsFull(t *testing.T) {
+	if !noSpace(syscall.EDQUOT) || !noSpace(syscall.ENOSPC) || noSpace(syscall.EIO) {
+		t.Fatal("quota, space or I/O judged wrong")
+	}
+	if ReasonOf(errors.Join(ErrStorageFull, syscall.EDQUOT)) != ReasonStorageFull {
+		t.Fatal("reason")
 	}
 }

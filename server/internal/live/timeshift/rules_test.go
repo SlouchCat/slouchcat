@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 )
 
 // The rules of the cap and the reserve, all at once (10 9, 10.3; 04 8.3, 10.10, 14.6; DR-07;
@@ -644,5 +646,20 @@ func TestTimeshiftEndsOneAtATime(t *testing.T) {
 	r.idle()
 	if n := ended(); n != 2 {
 		t.Fatalf("%d ended, want 2", n)
+	}
+}
+
+// TestTimeshiftUnknownBitrate: before the hub measured anything a buffer plans with what the ring of
+// its channel was reserved for (the stored peak bitrate, T-7), not with 8 Mbit/s (review M6).
+func TestTimeshiftUnknownBitrate(t *testing.T) {
+	r := newRig(t, nil)
+	h, err := hub.New(hub.Config{Bytes: hub.Reservation(25_000_000, hub.MinLength), Length: hub.MinLength})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { h.Close(nil) })
+	b := &Buffer{p: r.pool, h: h}
+	if rate, _ := b.pace(); rate < 25_000_000/8*0.99 || rate > 25_000_000/8*1.01 {
+		t.Fatalf("plans with %.0f bytes a second", rate)
 	}
 }

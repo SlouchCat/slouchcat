@@ -3,6 +3,7 @@ package timeshift
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -41,13 +42,15 @@ func TestTimeshiftOldFolderOnReturn(t *testing.T) {
 		t.Fatalf("the location is blamed: %v", r.space.failed)
 	}
 	r.advance(6*time.Second, n)
+	// The run-up (piece 0) goes while the test looks: a file that went is no old one.
 	for _, f := range files(t, r.dir) {
-		if data, err := os.ReadFile(filepath.Join(r.dir, f)); err != nil || string(data) == "old" {
+		data, err := os.ReadFile(filepath.Join(r.dir, f))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) || string(data) == "old" {
 			t.Fatalf("old file %s: %v", f, err)
 		}
 	}
 	for _, s := range n.Segments() {
-		if _, err := n.Read(s); err != nil {
+		if _, err := n.Read(s); err != nil && (s.Piece != 0 || !errors.Is(err, ErrGone)) {
 			t.Fatal(err)
 		}
 	}
@@ -232,6 +235,16 @@ func TestTimeshiftHangingLocation(t *testing.T) {
 	})
 	r.write(12 * time.Second)
 	<-in
+	set := make(chan struct{})
+	go func() {
+		r.pool.SetSettings(30, 0)
+		close(set)
+	}()
+	select {
+	case <-set:
+	case <-time.After(5 * time.Second):
+		t.Fatal("new settings wait for the location that hangs")
+	}
 	r.advance(40*time.Second, b)
 	if b.isEnded() || content(b) < 30*time.Second {
 		t.Fatalf("B has %s (%v)", content(b), b.Err())

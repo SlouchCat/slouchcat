@@ -130,10 +130,12 @@ func TestTimeshiftCloseDeletes(t *testing.T) {
 		t.Fatalf("%d pieces after 2 min", n)
 	}
 	seg := b.Segments()[0]
-	size := r.pool.Stats().Bytes
-	if size <= 0 || size != b.Bytes() {
-		t.Fatalf("pool bytes %d, buffer bytes %d", size, b.Bytes())
-	}
+	// The writer may still write what came last: compare once it wrote it (review M10).
+	var size int64
+	waitFor(t, "the writer to write its backlog", func() bool {
+		size = r.pool.Stats().Bytes
+		return b.q.size() == 0 && size == b.Bytes() && size > 0
+	})
 	start := time.Now()
 	b.Close()
 	select {

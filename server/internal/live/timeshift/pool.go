@@ -182,6 +182,12 @@ func (p *Pool) Stats() Stats {
 		path = p.lastPlace // missing: what was there still counts
 	}
 	var sum, here int64
+	buffers := 0
+	for _, b := range p.open {
+		if b.place.Root.Dir() == path {
+			buffers++
+		}
+	}
 	p.useMu.Lock()
 	for at, u := range p.use {
 		sum += u.bytes
@@ -190,7 +196,7 @@ func (p *Pool) Stats() Stats {
 		}
 	}
 	p.useMu.Unlock()
-	return Stats{Bytes: sum, PlaceBytes: here, Buffers: len(p.open), OrphanBytes: p.orphanBytes, OrphanBuffers: p.orphanCount,
+	return Stats{Bytes: sum, PlaceBytes: here, Buffers: len(p.open), PlaceBuffers: buffers, OrphanBytes: p.orphanBytes, OrphanBuffers: p.orphanCount,
 		LastCleanup: p.lastCleanup, MaxMinutes: p.maxMinutes, CapBytes: p.capBytes, EffectiveCap: cp,
 		CapReached: !p.capAt.IsZero() && p.o.Now().Sub(p.capAt) < capRecent}
 }
@@ -263,7 +269,7 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 			return nil, errors.Join(ErrStorageMissing, err) // the location knows it already
 		}
 		p.o.Space.Failed(place, err)
-		if errors.Is(err, errNoSpace) {
+		if noSpace(err) {
 			return nil, errors.Join(ErrStorageFull, err)
 		}
 		return nil, errors.Join(ErrStorageMissing, err)

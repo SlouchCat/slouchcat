@@ -277,6 +277,9 @@ func bufferDirs(do steps, p Place) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(entries) < len(names) { // an entry that could not be looked at: not looked through (N2)
+		return nil, fmt.Errorf("timeshift: %d of %d folders not readable", len(names)-len(entries), len(names))
+	}
 	out := make([]string, 0, len(entries))
 	for _, e := range entries {
 		if e.Type()&fs.ModeType == fs.ModeDir {

@@ -17,7 +17,8 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 )
 
-// running opens a buffer that writes on the location in use and waits for its first segment.
+// running opens a buffer that writes on the location in use and waits for its first segment after
+// the run-up.
 func (r *rig) running(pool *timeshift.Pool) *timeshift.Buffer {
 	r.t.Helper()
 	h, err := hub.New(hub.Config{Bytes: 16 << 20, Length: hub.MaxLength})
@@ -35,7 +36,11 @@ func (r *rig) running(pool *timeshift.Pool) *timeshift.Buffer {
 	b, err := pool.Open(timeshift.Owner{Session: ulid.Make().String(), Tune: 1}, h, at)
 	must(r.t, err)
 	write(15 * time.Second)
-	r.wait("the first segment", func() bool { return len(b.Segments()) > 0 })
+	// The run-up (piece 0) goes once piece 1 has a segment: wait for that, so the window stays.
+	r.wait("the first segment after the run-up", func() bool {
+		segs := b.Segments()
+		return len(segs) > 0 && segs[0].Piece > 0
+	})
 	return b
 }
 
@@ -110,13 +115,14 @@ func TestStorageUsePerLocation(t *testing.T) {
 	r.running(pool)
 	l, err := r.m.Storage(t.Context())
 	must(t, err)
-	if l.Locations[0].UsedBytes == 0 {
+	if l.Locations[0].UsedBytes == 0 || l.Locations[0].Buffers != 1 {
 		t.Fatalf("location %+v", l.Locations[0])
 	}
 	moved, err := r.m.SetLocation(t.Context(), r.other, "")
 	must(t, err)
-	if moved.UsedBytes != 0 || pool.Stats().Bytes == 0 {
-		t.Fatalf("the new location uses %d bytes, all %d", moved.UsedBytes, pool.Stats().Bytes)
+	// Bytes and buffers of the location in use only (review N1); the totals stay.
+	if st := pool.Stats(); moved.UsedBytes != 0 || moved.Buffers != 0 || st.Bytes == 0 || st.Buffers != 1 {
+		t.Fatalf("the new location uses %d bytes in %d buffers, all %+v", moved.UsedBytes, moved.Buffers, st)
 	}
 }
 

@@ -214,6 +214,8 @@ type Stats struct {
 	// still run at an earlier one.
 	PlaceBytes int64
 	Buffers    int // open buffers
+	// PlaceBuffers is the part of Buffers at the location in use (review N1).
+	PlaceBuffers int
 	// Orphans are folders of the own pattern without an active tune at the last scan.
 	OrphanBytes   int64
 	OrphanBuffers int

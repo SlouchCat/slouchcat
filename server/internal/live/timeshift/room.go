@@ -383,7 +383,9 @@ func (p *Pool) pending(pl Place) (n int64) {
 }
 
 // pace is the byte rate (per second) and the longest length of a piece to plan with for b: what
-// the hub measures now, and more if a piece still in the window had more.
+// the hub measures now, and more if a piece still in the window had more (a piece that outgrows
+// its promise asks for more). Before anything is measured it is what the ring of the channel was
+// reserved for, the stored peak bitrate (T-7, review M6), not a fixed 8 Mbit/s.
 func (b *Buffer) pace() (rate float64, piece time.Duration) {
 	st := b.h.Stats()
 	rate, piece = float64(st.Bitrate)/8, b.p.o.PieceDuration+st.MaxGOP
@@ -399,7 +401,10 @@ func (b *Buffer) pace() (rate float64, piece time.Duration) {
 			rate, piece = max(rate, float64(x.size)/d.Seconds()), max(piece, d)
 		}
 	}
-	if rate == 0 { // nothing measured yet
+	if rate == 0 && st.Length > 0 { // nothing measured yet
+		rate = float64(st.Capacity) / st.Length.Seconds() / hub.ReserveFactor
+	}
+	if rate == 0 {
 		rate = hub.DefaultBitrate / 8
 	}
 	return rate, piece

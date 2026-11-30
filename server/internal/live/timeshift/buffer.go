@@ -803,7 +803,7 @@ func (w *writer) fail(err error) error {
 		return err // the step was late and has ended the buffer
 	}
 	w.b.p.o.Space.Failed(w.b.place, err)
-	if errors.Is(err, errNoSpace) || errors.Is(err, io.ErrShortWrite) {
+	if noSpace(err) || errors.Is(err, io.ErrShortWrite) {
 		return errors.Join(ErrStorageFull, err)
 	}
 	return errors.Join(ErrStorageMissing, err)

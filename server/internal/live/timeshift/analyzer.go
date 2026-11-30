@@ -1,6 +1,7 @@
 package timeshift
 
 import (
+	"errors"
 	"syscall"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
@@ -8,6 +9,9 @@ import (
 
 // errNoSpace is the write error of a full disk.
 var errNoSpace error = syscall.ENOSPC
+
+// noSpace reports whether err means a full disk or a full quota (as the location judges it, N3).
+func noSpace(err error) bool { return errors.Is(err, errNoSpace) || errors.Is(err, syscall.EDQUOT) }
 
 // analyzer follows the tables and continuity counters of the stream, so a piece or segment that
 // starts at an ordinary keyframe gets PAT and PMT with counters that fit the packets after them.

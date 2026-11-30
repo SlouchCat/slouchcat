@@ -348,6 +348,15 @@ func TestTimeshiftWriteHangs(t *testing.T) {
 			if !hasNotice(a.Notices(), NoticeUnavailable) {
 				t.Fatal("no timeshift_unavailable")
 			}
+			r.space.mu.Lock()
+			heard := len(r.space.failed) > 0 && errors.Is(r.space.failed[len(r.space.failed)-1], ErrNotResponding)
+			r.space.mu.Unlock()
+			if !heard {
+				t.Fatal("the location did not hear of the step that hangs")
+			}
+			if g := r.pool.Stats(); g.Bytes < diskBytes(t, filepath.Join(r.dir, a.dir)) {
+				t.Fatalf("%d bytes counted, less than on the disk", g.Bytes)
+			}
 			if n, held := bud.inUse(), int64(hub.BlockSize); n > held {
 				t.Fatalf("%d bytes of the budget taken by a writer that hangs, want at most %d", n, held)
 			}
