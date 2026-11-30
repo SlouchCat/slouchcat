@@ -35,31 +35,28 @@ type channelView struct {
 	groupIDs   []int64 // every group of the channel in the order of the groups
 	status     string
 	since      time.Time
-	health     string // of its entries (model.LiveHealthOf), whatever the status
-	blocked    int    // the present entries that are model.LiveStreamBlocked
+	health     string  // of its entries (model.LiveHealthOf), whatever the status
+	blocked    int     // the entries that count and are model.LiveStreamBlocked
+	noAccess   []int64 // the sources whose access is not there
 }
 
-// decides is the source entry that decides the health of the channel: the first present one that
-// is not blocked, else the first (model.LiveHealthOf). It sets health and blocked.
+// decides is the source entry that decides the health of the channel, nil when none counts: present,
+// of a source that is on and whose access is there (model.LiveHealthOf). It sets health and blocked.
 func (v *channelView) decides() *liveq.ListAdminLiveChannelStreamsRow {
-	var present []*liveq.ListAdminLiveChannelStreamsRow
+	var counted []*liveq.ListAdminLiveChannelStreamsRow
+	var states []string
 	for i := range v.streams {
-		if !v.streams[i].MissingSince.Valid {
-			present = append(present, &v.streams[i])
+		st := &v.streams[i]
+		if !st.MissingSince.Valid && st.SourceEnabled == 1 && st.NoValue == 0 && !slices.Contains(v.noAccess, st.SourceID) {
+			counted = append(counted, st)
+			states = append(states, st.State)
 		}
-	}
-	if f := v.first(); len(present) == 0 && f != nil {
-		present = append(present, f)
-	}
-	states := make([]string, len(present))
-	for i, st := range present {
-		states[i] = st.State
 	}
 	i := 0
 	if v.health, i, v.blocked = model.LiveHealthOf(states); i < 0 {
 		return nil
 	}
-	return present[i]
+	return counted[i]
 }
 
 // first is the first present source entry, else the first one.
@@ -118,10 +115,14 @@ func (s *Service) channelViews(ctx context.Context) ([]*channelView, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list live categories: %w", err)
 	}
+	noAccess, err := s.SourcesWithoutAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
 	byID := make(map[int64]*channelView, len(rows))
 	views := make([]*channelView, len(rows))
 	for i, r := range rows {
-		views[i] = &channelView{row: r}
+		views[i] = &channelView{row: r, noAccess: noAccess}
 		byID[r.ID] = views[i]
 	}
 	for _, st := range streams {
@@ -275,7 +276,7 @@ func rowModel(v *channelView) model.AdminLiveChannelRow {
 		m.SourceName = f.SourceName
 	}
 	// A blocked entry is never connected, so its source is never the active one.
-	if f := v.decides(); f != nil && !f.MissingSince.Valid && f.State != model.LiveStreamBlocked {
+	if f := v.decides(); f != nil && f.State != model.LiveStreamBlocked {
 		m.ActiveSourceName = f.SourceName
 	}
 	return m
@@ -326,11 +327,14 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 		Country: c.Country, Language: c.Language, Enabled: c.Enabled, DisabledAt: c.DisabledAt, MissingSince: c.MissingSince,
 		LogoHash: c.LogoHash, LogoState: c.LogoState, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Strategy: c.Strategy,
 		ScheduleID: c.ScheduleID}, categories: cats}
+	if v.noAccess, err = s.SourcesWithoutAccess(ctx); err != nil {
+		return model.AdminLiveChannel{}, err
+	}
 	for _, st := range streams {
 		v.streams = append(v.streams, liveq.ListAdminLiveChannelStreamsRow{ID: st.ID, ChannelID: st.ChannelID, SourceID: st.SourceID,
 			Rank: st.Rank, NameInSource: st.NameInSource, GroupInSource: st.GroupInSource, Site: st.Site, Scheme: st.Scheme,
 			Format: st.Format, State: st.State, StateSince: st.StateSince, LastError: st.LastError, MissingSince: st.MissingSince,
-			SourceName: st.SourceName})
+			SourceName: st.SourceName, SourceEnabled: st.SourceEnabled, NoValue: st.NoValue})
 	}
 	v.classify()
 	f := int(favs)

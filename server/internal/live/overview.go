@@ -160,9 +160,11 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			return model.LiveOverview{}, fmt.Errorf("count live net targets: %w", err)
 		}
 		out.LocalTargets = int(n)
-		rows, err := a.read.ListLiveNotPermittedChannels(ctx)
+	}
+	if a.read != nil && a.Catalog != nil {
+		rows, err := a.NotPermitted(ctx)
 		if err != nil {
-			return model.LiveOverview{}, fmt.Errorf("list live channels not permitted: %w", err)
+			return model.LiveOverview{}, err
 		}
 		channels := map[int64]bool{} // each once, also with several blocked sources
 		for _, r := range rows {

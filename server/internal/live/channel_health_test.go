@@ -26,8 +26,8 @@ func TestChannelHealthOneRule(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	exec(`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at) VALUES (1, 'single', 'Q1', 'v1:x', 0, 0),
-		(2, 'single', 'Q2', 'v1:x', 0, 0)`)
+	exec(`INSERT INTO live_sources (id, kind, name, file_sha256, created_at, updated_at) VALUES (1, 'm3u_file', 'Q1', hex(zeroblob(32)), 0, 0),
+		(2, 'm3u_file', 'Q2', hex(zeroblob(32)), 0, 0)`)
 	const blocked = model.LiveStreamBlocked
 	cases := []struct {
 		streams               string // in rank order, source 1 then 2; «-» before a state: missing
@@ -81,7 +81,7 @@ func TestChannelHealthOneRule(t *testing.T) {
 	for _, r := range page.Items {
 		rows[r.ID] = r
 	}
-	list, err := liveq.New(db.Read).ListLiveVisibleChannels(t.Context())
+	list, err := liveq.New(db.Read).ListLiveVisibleChannels(t.Context(), "[]")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestChannelHealthOneRule(t *testing.T) {
 	want := map[string][]int64{} // by status of the administration
 	for i, c := range cases {
 		id := int64(i + 1)
-		one, err := liveq.New(db.Read).GetLiveVisibleChannel(t.Context(), id)
+		one, err := liveq.New(db.Read).GetLiveVisibleChannel(t.Context(), liveq.GetLiveVisibleChannelParams{NoAccess: "[]", ID: id})
 		if err != nil {
 			t.Fatal(err)
 		}

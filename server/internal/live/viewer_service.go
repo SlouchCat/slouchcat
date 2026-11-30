@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -32,6 +33,8 @@ type Viewer struct {
 	write  *liveq.Queries
 	rights *Rights
 	logos  LogoFiles
+	// access knows the sources whose access is not there; nil: every access is there.
+	access AccessSource
 	// programmes adds the programme data of stage 2 (package live/epg); nil: none.
 	programmes Programmes
 	log        *slog.Logger
@@ -59,6 +62,12 @@ type LogoFiles interface {
 	LogoFile(channelID int64, hash string, w int) (string, error)
 }
 
+// AccessSource names the sources whose access is not there (catalog.Service): their entries do not
+// count for the state of a channel (model.LiveHealthOf).
+type AccessSource interface {
+	SourcesWithoutAccess(ctx context.Context) ([]int64, error)
+}
+
 // Limits of the viewer operations.
 const (
 	// recentKeep is the length of «Zuletzt gesehen» (DR-15).
@@ -78,8 +87,35 @@ func NewViewer(db *store.DB, rights *Rights, logos LogoFiles, log *slog.Logger) 
 	if log == nil {
 		log = slog.Default()
 	}
+	access, _ := logos.(AccessSource)
 	return &Viewer{db: db.Write, read: liveq.New(db.Read), write: liveq.New(db.Write), rights: rights, logos: logos,
-		log: log, now: time.Now, search: map[int64]*ratelimit.Limiter{}}
+		access: access, log: log, now: time.Now, search: map[int64]*ratelimit.Limiter{}}
+}
+
+// noAccess is the JSON array of the sources whose access is not there, as the queries take it.
+func (v *Viewer) noAccess(ctx context.Context) (string, error) {
+	if v.access == nil {
+		return "[]", nil
+	}
+	ids, err := v.access.SourcesWithoutAccess(ctx)
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(ids)
+	return string(b), err
+}
+
+// oneChannel returns a visible channel without its categories, groups and favourite mark.
+func (v *Viewer) oneChannel(ctx context.Context, channelID int64) (model.LiveChannel, error) {
+	noAccess, err := v.noAccess(ctx)
+	if err != nil {
+		return model.LiveChannel{}, err
+	}
+	row, err := v.read.GetLiveVisibleChannel(ctx, liveq.GetLiveVisibleChannelParams{NoAccess: noAccess, ID: channelID})
+	if err != nil {
+		return model.LiveChannel{}, viewerNotFound(err, "get live channel")
+	}
+	return viewerChannel(liveq.ListLiveVisibleChannelsRow(row)), nil
 }
 
 // WithClock replaces the clock (tests) and returns the receiver.
@@ -181,9 +217,9 @@ func (v *Viewer) Channel(ctx context.Context, session model.Session, channelID i
 	if err := v.rights.Check(session); err != nil {
 		return model.LiveChannel{}, err
 	}
-	row, err := v.read.GetLiveVisibleChannel(ctx, channelID)
+	c, err := v.oneChannel(ctx, channelID)
 	if err != nil {
-		return model.LiveChannel{}, viewerNotFound(err, "get live channel")
+		return model.LiveChannel{}, err
 	}
 	cats, err := v.read.ListLiveVisibleChannelCategoriesOf(ctx, channelID)
 	if err != nil {
@@ -197,7 +233,6 @@ func (v *Viewer) Channel(ctx context.Context, session model.Session, channelID i
 	if err != nil {
 		return model.LiveChannel{}, fmt.Errorf("live channel groups: %w", err)
 	}
-	c := viewerChannel(liveq.ListLiveVisibleChannelsRow(row))
 	c.Categories, c.GroupIDs = cats, visibleGroupIDs(groups)
 	switch _, err := v.read.GuideGetChannelEPG(ctx, channelID); {
 	case err == nil:
@@ -215,7 +250,7 @@ func (v *Viewer) Channel(ctx context.Context, session model.Session, channelID i
 // (DR-15). The live sessions call it with the first delivered segment of a tune; previews and
 // preloading do not count. A channel that is not visible is left alone.
 func (v *Viewer) MarkWatched(ctx context.Context, profileID, channelID int64) error {
-	if _, err := v.read.GetLiveVisibleChannel(ctx, channelID); err != nil {
+	if _, err := v.read.GetLiveVisibleChannelLogo(ctx, channelID); err != nil {
 		return viewerNotFound(err, "get live channel")
 	}
 	tx, err := v.db.BeginTx(ctx, nil)

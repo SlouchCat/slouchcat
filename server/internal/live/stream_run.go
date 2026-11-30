@@ -11,6 +11,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // stream is the one receiver of a channel (T-2): one connection, one ring, any number of holds.
@@ -376,18 +377,12 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 	if s.switchRev.Load() != rev {
 		return Entry{}, false, nil // the switch of a source may have changed since the read
 	}
-	local, other := false, false // entries that are local_not_allowed, and all others
 	var usable []Entry
 	known := make([]Entry, 0, len(entries))
 	for _, e := range entries {
 		if e.Skip != "" {
-			// «Ziel im Heimnetz nicht freigegeben» is never connected (12 4.5); the end of the
-			// stream names it in the log of the diagnosis (LA-12).
-			local = local || e.Skip == "local_not_allowed"
-			other = other || e.Skip != "local_not_allowed"
 			continue
 		}
-		other = true
 		k := e
 		k.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
 		known = append(known, k)
@@ -408,13 +403,32 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 		}
 		return e, true, nil
 	}
-	if local && !other {
-		return Entry{}, false, &StreamError{Code: CodeNotPermitted, cause: "local_not_allowed"}
+	return Entry{}, false, unusable(entries)
+}
+
+// unusable is the end of a stream none of whose entries can be connected to now, by the rule of
+// model.LiveHealthOf: not_permitted when every entry that counts waits for the confirmation of its
+// target in the home network, which is never connected (12 4.5). An entry of a source that is off or
+// without its access does not count. The end names local_not_allowed in the log of the diagnosis
+// (LA-12) when any entry that counts is.
+func unusable(entries []Entry) *StreamError {
+	var states []string
+	for _, e := range entries {
+		switch e.Skip {
+		case "source_disabled", "access_missing":
+		case "":
+			states = append(states, "unknown")
+		default:
+			states = append(states, e.Skip)
+		}
 	}
-	if local {
-		return Entry{}, false, &StreamError{Code: CodeUnavailable, cause: "local_not_allowed"}
+	switch health, _, blocked := model.LiveHealthOf(states); {
+	case health == model.LiveHealthNotPermitted:
+		return &StreamError{Code: CodeNotPermitted, cause: model.LiveStreamBlocked}
+	case blocked > 0:
+		return &StreamError{Code: CodeUnavailable, cause: model.LiveStreamBlocked}
 	}
-	return Entry{}, false, &StreamError{Code: CodeUnavailable}
+	return &StreamError{Code: CodeUnavailable}
 }
 
 // prepare makes room for a connection to the source of e (04 5.3 «Vor einem Verbindungsaufbau»):

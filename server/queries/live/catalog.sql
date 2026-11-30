@@ -76,6 +76,10 @@ SELECT * FROM live_source_headers WHERE source_id = ? ORDER BY position, name;
 -- name: ListAllLiveSourceHeaders :many
 SELECT source_id, name FROM live_source_headers ORDER BY source_id, position, name;
 
+-- name: ListLiveSourceHeaderValues :many
+-- Every encrypted header value (catalog.SourcesWithoutAccess: can all of them be read?).
+SELECT source_id, name, value_enc FROM live_source_headers ORDER BY source_id, position, name;
+
 -- name: DeleteLiveSourceHeaders :exec
 DELETE FROM live_source_headers WHERE source_id = ?;
 
@@ -112,16 +116,23 @@ GROUP BY s.source_id;
 
 -- name: ListLiveNotPermittedChannels :many
 -- The one rule for every count of not_permitted (contract 1.50.0): the visible channels (enabled,
--- not missing, not deleted) the viewers see as not_permitted, because every present entry is
--- local_not_allowed (model.LiveHealthOf), each with every source it has a present entry of. Per
--- source the rows count; the overview counts each channel once.
-SELECT DISTINCT s.channel_id, s.source_id
-FROM live_channel_streams s
-JOIN live_visible_channels c ON c.id = s.channel_id
-WHERE s.missing_since IS NULL AND s.state = 'local_not_allowed'
-  AND NOT EXISTS (SELECT 1 FROM live_channel_streams o
-                  WHERE o.channel_id = s.channel_id AND o.missing_since IS NULL AND o.state <> 'local_not_allowed')
-ORDER BY s.channel_id, s.source_id;
+-- not missing, not deleted) the viewers see as not_permitted, because every entry that counts is
+-- local_not_allowed (model.LiveHealthOf; no_access as in viewer.sql), each with every source it has
+-- such an entry of. Per source the rows count; the overview counts each channel once.
+WITH counted AS (
+    SELECT s.channel_id, s.source_id, s.state
+    FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+    WHERE s.missing_since IS NULL AND src.enabled = 1
+      AND s.source_id NOT IN (SELECT j.value FROM json_each(CAST(@no_access AS TEXT)) j)
+      AND COALESCE(s.url_enc, '') NOT GLOB 'v0:*' AND COALESCE(s.list_user_agent_enc, '') NOT GLOB 'v0:*'
+      AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
+)
+SELECT DISTINCT n.channel_id, n.source_id
+FROM counted n
+JOIN live_visible_channels c ON c.id = n.channel_id
+WHERE n.channel_id IN (SELECT o.channel_id FROM counted o
+                       GROUP BY o.channel_id HAVING sum(o.state <> 'local_not_allowed') = 0)
+ORDER BY n.channel_id, n.source_id;
 
 -- name: ListLiveSourceOrphans :many
 -- The channels whose every source entry comes from this source (S-6, the removal question).

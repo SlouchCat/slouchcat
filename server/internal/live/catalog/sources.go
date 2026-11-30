@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -165,6 +166,59 @@ func (s *Service) loadSource(ctx context.Context, q *liveq.Queries, id int64) (*
 	return r, nil
 }
 
+// SourcesWithoutAccess returns the sources whose access is not there (Target.AccessMissing, AK-L-329):
+// a value of theirs is the placeholder of a backup without secrets, or another key wrote it. The
+// server never connects to them, so their entries do not count for the health of a channel
+// (model.LiveHealthOf). An entry whose own value is the placeholder is found by the queries; one that
+// only another key wrote, below a source without any value of its own, is not.
+func (s *Service) SourcesWithoutAccess(ctx context.Context) ([]int64, error) {
+	rows, err := s.read.ListLiveSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live sources: %w", err)
+	}
+	headers, err := s.read.ListLiveSourceHeaderValues(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list live source headers: %w", err)
+	}
+	missing := map[int64]bool{}
+	for _, h := range headers {
+		if _, err := s.open(sql.NullString{String: h.ValueEnc, Valid: true}, tableHeaders, headerColumn(h.Name), h.SourceID); err != nil {
+			missing[h.SourceID] = true
+		}
+	}
+	out := []int64{}
+	for _, r := range rows {
+		for column, v := range map[string]sql.NullString{"url_enc": r.UrlEnc, "username_enc": r.UsernameEnc,
+			"password_enc": r.PasswordEnc, "user_agent_enc": r.UserAgentEnc} {
+			if _, err := s.open(v, tableSources, column, r.ID); err != nil {
+				missing[r.ID] = true
+			}
+		}
+		if missing[r.ID] {
+			out = append(out, r.ID)
+		}
+	}
+	return out, nil
+}
+
+// NotPermitted lists the visible channels the viewers see as not_permitted, each with every source
+// it has an entry of that counts (the one rule for every count, model.LiveHealthOf).
+func (s *Service) NotPermitted(ctx context.Context) ([]liveq.ListLiveNotPermittedChannelsRow, error) {
+	none, err := s.SourcesWithoutAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
+	noAccess, err := json.Marshal(none)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.read.ListLiveNotPermittedChannels(ctx, string(noAccess))
+	if err != nil {
+		return nil, fmt.Errorf("list live channels not permitted: %w", err)
+	}
+	return rows, nil
+}
+
 // Sources lists every source with its numbers (listLiveSources, LA-02).
 func (s *Service) Sources(ctx context.Context) ([]model.LiveSource, error) {
 	rows, err := s.read.ListLiveSources(ctx)
@@ -258,9 +312,9 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 			m.Offered = int(c.Offered)
 		}
 	}
-	blocked, err := s.read.ListLiveNotPermittedChannels(ctx)
+	blocked, err := s.NotPermitted(ctx)
 	if err != nil {
-		return model.LiveSource{}, fmt.Errorf("list live channels not permitted: %w", err)
+		return model.LiveSource{}, err
 	}
 	for _, b := range blocked {
 		if b.SourceID == id {

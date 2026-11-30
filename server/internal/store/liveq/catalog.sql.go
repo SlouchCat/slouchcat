@@ -472,13 +472,20 @@ func (q *Queries) ListLiveChannelStreamTargets(ctx context.Context, channelID in
 }
 
 const listLiveNotPermittedChannels = `-- name: ListLiveNotPermittedChannels :many
-SELECT DISTINCT s.channel_id, s.source_id
-FROM live_channel_streams s
-JOIN live_visible_channels c ON c.id = s.channel_id
-WHERE s.missing_since IS NULL AND s.state = 'local_not_allowed'
-  AND NOT EXISTS (SELECT 1 FROM live_channel_streams o
-                  WHERE o.channel_id = s.channel_id AND o.missing_since IS NULL AND o.state <> 'local_not_allowed')
-ORDER BY s.channel_id, s.source_id
+WITH counted AS (
+    SELECT s.channel_id, s.source_id, s.state
+    FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+    WHERE s.missing_since IS NULL AND src.enabled = 1
+      AND s.source_id NOT IN (SELECT j.value FROM json_each(CAST(?1 AS TEXT)) j)
+      AND COALESCE(s.url_enc, '') NOT GLOB 'v0:*' AND COALESCE(s.list_user_agent_enc, '') NOT GLOB 'v0:*'
+      AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
+)
+SELECT DISTINCT n.channel_id, n.source_id
+FROM counted n
+JOIN live_visible_channels c ON c.id = n.channel_id
+WHERE n.channel_id IN (SELECT o.channel_id FROM counted o
+                       GROUP BY o.channel_id HAVING sum(o.state <> 'local_not_allowed') = 0)
+ORDER BY n.channel_id, n.source_id
 `
 
 type ListLiveNotPermittedChannelsRow struct {
@@ -487,11 +494,11 @@ type ListLiveNotPermittedChannelsRow struct {
 }
 
 // The one rule for every count of not_permitted (contract 1.50.0): the visible channels (enabled,
-// not missing, not deleted) the viewers see as not_permitted, because every present entry is
-// local_not_allowed (model.LiveHealthOf), each with every source it has a present entry of. Per
-// source the rows count; the overview counts each channel once.
-func (q *Queries) ListLiveNotPermittedChannels(ctx context.Context) ([]ListLiveNotPermittedChannelsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveNotPermittedChannels)
+// not missing, not deleted) the viewers see as not_permitted, because every entry that counts is
+// local_not_allowed (model.LiveHealthOf; no_access as in viewer.sql), each with every source it has
+// such an entry of. Per source the rows count; the overview counts each channel once.
+func (q *Queries) ListLiveNotPermittedChannels(ctx context.Context, noAccess string) ([]ListLiveNotPermittedChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveNotPermittedChannels, noAccess)
 	if err != nil {
 		return nil, err
 	}
@@ -500,6 +507,40 @@ func (q *Queries) ListLiveNotPermittedChannels(ctx context.Context) ([]ListLiveN
 	for rows.Next() {
 		var i ListLiveNotPermittedChannelsRow
 		if err := rows.Scan(&i.ChannelID, &i.SourceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveSourceHeaderValues = `-- name: ListLiveSourceHeaderValues :many
+SELECT source_id, name, value_enc FROM live_source_headers ORDER BY source_id, position, name
+`
+
+type ListLiveSourceHeaderValuesRow struct {
+	SourceID int64
+	Name     string
+	ValueEnc string
+}
+
+// Every encrypted header value (catalog.SourcesWithoutAccess: can all of them be read?).
+func (q *Queries) ListLiveSourceHeaderValues(ctx context.Context) ([]ListLiveSourceHeaderValuesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveSourceHeaderValues)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveSourceHeaderValuesRow{}
+	for rows.Next() {
+		var i ListLiveSourceHeaderValuesRow
+		if err := rows.Scan(&i.SourceID, &i.Name, &i.ValueEnc); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

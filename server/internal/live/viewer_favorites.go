@@ -111,7 +111,7 @@ func (v *Viewer) visibleChannel(ctx context.Context, session model.Session, chan
 	if err := v.rights.Check(session); err != nil {
 		return err
 	}
-	if _, err := v.read.GetLiveVisibleChannel(ctx, channelID); err != nil {
+	if _, err := v.read.GetLiveVisibleChannelLogo(ctx, channelID); err != nil {
 		return viewerNotFound(err, "get live channel")
 	}
 	return nil

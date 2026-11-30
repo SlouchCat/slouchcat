@@ -544,10 +544,11 @@ func TestAccessStateNeverDropped(t *testing.T) {
 
 // TestNotPermitted (contract 1.50.0): a channel whose every entry is a target in the home network
 // that is not confirmed ends with a code of its own, without a connection, and the session passes it
-// on; with another entry that is not usable either it stays «nicht verfügbar», and an entry that is
-// usable is taken.
+// on. An entry of a source that is off or without its access does not count (second review of stage
+// 3, finding 7), so only such entries are «nicht verfügbar», as is a channel with an entry the server
+// cannot use (DRM); an entry that is usable is taken.
 func TestNotPermitted(t *testing.T) {
-	s, res := offline(t, 3, nil)
+	s, res := offline(t, 6, nil)
 	entry := func(id int64, skip string) Entry {
 		return Entry{StreamID: id, SourceID: id, Rank: int(id), RulesRev: 1, Skip: skip, Site: "http://a.invalid:80"}
 	}
@@ -558,7 +559,10 @@ func TestNotPermitted(t *testing.T) {
 		want    string // "" : it connects
 	}{
 		{"every entry", 1, []Entry{entry(1, "local_not_allowed"), entry(2, "local_not_allowed")}, CodeNotPermitted},
-		{"another reason too", 2, []Entry{entry(1, "local_not_allowed"), entry(2, "source_disabled")}, CodeUnavailable},
+		{"another reason too", 2, []Entry{entry(1, "local_not_allowed"), entry(2, "drm")}, CodeUnavailable},
+		{"the other source is off", 4, []Entry{entry(1, "local_not_allowed"), entry(2, "source_disabled")}, CodeNotPermitted},
+		{"the other source has no access", 5, []Entry{entry(1, "access_missing"), entry(2, "local_not_allowed")}, CodeNotPermitted},
+		{"only a source that is off", 6, []Entry{entry(1, "source_disabled")}, CodeUnavailable},
 		{"a usable entry", 3, []Entry{entry(1, "local_not_allowed"), entry(2, "")}, ""},
 	} {
 		res.setEntries(c.channel, c.entries)

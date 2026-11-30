@@ -28,8 +28,12 @@ const (
 func viewerChannel(r liveq.ListLiveVisibleChannelsRow) model.LiveChannel {
 	c := model.LiveChannel{ID: r.ID, Number: int(r.Number.Int64), Name: r.Name, Country: r.Country.String,
 		Language: r.Language.String, NoAudio: r.NoAudio == 1, NoVideo: r.NoVideo == 1}
-	// The query picks the entry that decides; local_not_allowed only when every present entry is.
-	c.State, _, _ = model.LiveHealthOf([]string{r.StreamState})
+	// The query picks the entry that decides, "" without one that counts.
+	var states []string
+	if r.StreamState != "" {
+		states = append(states, r.StreamState)
+	}
+	c.State, _, _ = model.LiveHealthOf(states)
 	if r.LogoState == "ok" || r.LogoState == "queued" {
 		c.LogoHash = r.LogoHash.String
 	}
@@ -45,7 +49,11 @@ type catalogEntry struct {
 
 // entries returns every visible channel with its categories and the favourite marks of profileID.
 func (v *Viewer) entries(ctx context.Context, profileID int64) ([]catalogEntry, error) {
-	rows, err := v.read.ListLiveVisibleChannels(ctx)
+	noAccess, err := v.noAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := v.read.ListLiveVisibleChannels(ctx, noAccess)
 	if err != nil {
 		return nil, fmt.Errorf("list live channels: %w", err)
 	}

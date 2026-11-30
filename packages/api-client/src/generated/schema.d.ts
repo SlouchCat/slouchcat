@@ -16113,10 +16113,13 @@ export interface components {
         /**
          * @description Health of the channel on the server: `disturbed` when a stream fails longer than the threshold.
          *     A disturbed channel stays visible and may be tuned (LS-02). `not_permitted` since contract
-         *     1.50.0: every present stream of the channel points to the home network outside the fixed
+         *     1.50.0: every stream of the channel that counts points to the home network outside the fixed
          *     targets the administrator confirmed («Ziel im Heimnetz nicht freigegeben», 12 4.5). That is a
          *     missing confirmation, not an outage: the server never connects, and a tune ends with
-         *     `live_channel_not_permitted`. A client that does not know the value treats it like `unknown`.
+         *     `live_channel_not_permitted`. A stream counts when it is present, its source is turned on and
+         *     the access of the source is there; the first one the server connects to decides. Without a
+         *     stream that counts the state is `unknown`. A client that does not know the value treats it
+         *     like `unknown`.
          * @enum {string}
          */
         LiveChannelState: "ok" | "disturbed" | "unknown" | "not_permitted";
@@ -16783,10 +16786,11 @@ export interface components {
                 orphans: number;
                 orphanFavorites: number;
                 /**
-                 * @description Since contract 1.50.0. Channels with a present entry of this source that the viewers
-                 *     see as `not_permitted` (`LiveChannelState`): enabled, not missing, not deleted, and
-                 *     every present entry of every source is `local_not_allowed`. A disabled channel or one
-                 *     that another source serves does not count. A channel blocked at several sources
+                 * @description Since contract 1.50.0. Channels with an entry of this source that counts and that the
+                 *     viewers see as `not_permitted` (`LiveChannelState`): enabled, not missing, not deleted,
+                 *     and every entry that counts, of every source, is `local_not_allowed`. A disabled
+                 *     channel or one that another source serves does not count, and a source that is off or
+                 *     without its access has none. A channel blocked at several sources
                  *     counts at each of them. `localNotAllowed` names the networks and ports of the list of
                  *     this source.
                  */
@@ -17187,11 +17191,12 @@ export interface components {
         };
         /**
          * @description The state of LA-05, its filter and the key of `AdminLiveChannelPage.counts.byStatus`. Since
-         *     contract 1.50.0 `not_permitted` («Ziel im Heimnetz nicht freigegeben»): every present stream of
-         *     an enabled channel is `local_not_allowed`. That is a missing confirmation, not an outage, as
-         *     for the viewers (`LiveChannelState`). With a further stream that is not blocked, that one
-         *     decides the state, and `AdminLiveChannelRow.notPermittedStreams` and
-         *     `AdminLiveChannel.streams[].state` show the blocked ones.
+         *     contract 1.50.0 `not_permitted` («Ziel im Heimnetz nicht freigegeben»): every stream of an
+         *     enabled channel that counts (`LiveChannelState`) is `local_not_allowed`. That is a missing
+         *     confirmation, not an outage, as for the viewers. With a further stream that is not blocked,
+         *     that one decides the state, and `AdminLiveChannelRow.notPermittedStreams` and
+         *     `AdminLiveChannel.streams[].state` show the blocked ones. Without a stream that counts the
+         *     health is unknown, which is `available` here.
          * @enum {string}
          */
         AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new" | "not_permitted";
@@ -17211,11 +17216,14 @@ export interface components {
             language?: string;
             categories?: components["schemas"]["LiveCategory"][];
             streamCount: number;
-            /** @description The source of the first present stream that is not blocked (`local_not_allowed`); absent without one. */
+            /**
+             * @description The source of the stream that decides the state (`LiveChannelState`); absent without one
+             *     that counts and when that one is blocked (`local_not_allowed`).
+             */
             activeSourceName?: string;
             /**
-             * @description Since contract 1.50.0. Present streams that are `local_not_allowed` («Ziel im Heimnetz
-             *     nicht freigegeben»), whatever the status; absent without one. With `status` `available`
+             * @description Since contract 1.50.0. Streams that count (`LiveChannelState`) and are `local_not_allowed`
+             *     («Ziel im Heimnetz nicht freigegeben»), whatever the status; absent without one. With `status` `available`
              *     the channel runs on another stream and is no outage.
              */
             notPermittedStreams?: number;

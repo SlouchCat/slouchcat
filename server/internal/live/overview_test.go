@@ -26,8 +26,8 @@ func TestOverviewNotPermitted(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	exec(`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at) VALUES (1, 'single', 'Heimnetz', 'v1:x', 0, 0),
-		(2, 'single', 'Andere', 'v1:x', 0, 0)`)
+	exec(`INSERT INTO live_sources (id, kind, name, file_sha256, created_at, updated_at) VALUES (1, 'm3u_file', 'Heimnetz', hex(zeroblob(32)), 0, 0),
+		(2, 'm3u_file', 'Andere', hex(zeroblob(32)), 0, 0)`)
 	for i := 1; i <= 4; i++ {
 		exec(fmt.Sprintf(`INSERT INTO live_channels (id, name, name_norm, sort_key, created_at, updated_at)
 			VALUES (%d, 'Testsender %d', 't%d', 't%d', 0, 0)`, i, i, i, i))
@@ -63,7 +63,7 @@ func TestOverviewNotPermitted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		row, err := liveq.New(db.Read).GetLiveVisibleChannel(t.Context(), 1)
+		row, err := liveq.New(db.Read).GetLiveVisibleChannel(t.Context(), liveq.GetLiveVisibleChannelParams{NoAccess: "[]", ID: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +87,7 @@ func TestOverviewNotPermitted(t *testing.T) {
 		state, state_since, seen_at, created_at, updated_at) VALUES (1, 2, 2, 'n1', 'n1', 'http', 'v1:x', 'ok', 1, 1, 1, 1)`)
 	check("another source serves channel 1, exactly half of the 4 channels", "1 Heimnetz 2", 2, 2, "ok")
 	exec(`UPDATE live_sources SET enabled = 0 WHERE id = 1`)
-	check("the source is off", "", 2, 2, "ok")
+	check("the source is off, its entries count for nothing", "", 0, 0, "ok")
 	exec(`UPDATE live_sources SET enabled = 1 WHERE id = 1`)
 	exec(`UPDATE live_channels SET enabled = 0, disabled_at = 1 WHERE id = 2`)
 	check("a disabled channel counts in neither number: 1 of 3", "", 1, 1, "ok")
@@ -110,8 +110,8 @@ func TestNotPermittedCountsOneRule(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	exec(`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at) VALUES (1, 'single', 'Q1', 'v1:x', 0, 0),
-		(2, 'single', 'Q2', 'v1:x', 0, 0)`)
+	exec(`INSERT INTO live_sources (id, kind, name, file_sha256, created_at, updated_at) VALUES (1, 'm3u_file', 'Q1', hex(zeroblob(32)), 0, 0),
+		(2, 'm3u_file', 'Q2', hex(zeroblob(32)), 0, 0)`)
 	exec(`INSERT INTO live_channels (id, name, name_norm, sort_key, enabled, disabled_at, missing_since, deleted_at, created_at, updated_at) VALUES
 		(1, 'nur Q1', 'a', 'a', 1, NULL, NULL, NULL, 0, 0), (2, 'beide', 'b', 'b', 1, NULL, NULL, NULL, 0, 0),
 		(3, 'Q2 läuft', 'c', 'c', 1, NULL, NULL, NULL, 0, 0), (4, 'aus', 'd', 'd', 0, 1, NULL, NULL, 0, 0),
@@ -135,7 +135,7 @@ func TestNotPermittedCountsOneRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := liveq.New(db.Read).ListLiveVisibleChannels(t.Context())
+	list, err := liveq.New(db.Read).ListLiveVisibleChannels(t.Context(), "[]")
 	if err != nil {
 		t.Fatal(err)
 	}
