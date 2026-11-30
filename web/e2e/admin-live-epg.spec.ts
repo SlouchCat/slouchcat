@@ -119,13 +119,18 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
   await expect(table.getByRole('row', { name: /Programmdaten Xtream/ })).toContainText(
     'Programmdaten vom',
   );
-  // The hints are folded, their summary in the head; Enter opens them.
+  // The hints fold away with their summary in the head; a failed or held import is an error,
+  // so they open themselves (Marco's rule). Enter folds them, and again opens them.
   const hints = page.getByRole('button', { name: /^3 Hinweise/ });
-  await expect(hints).toHaveAttribute('aria-expanded', 'false');
+  await expect(hints).toHaveAttribute('aria-expanded', 'true');
   await expect(
     page.getByText('1 Import fehlgeschlagen · 1 Datei zurückgehalten · 1 Angebot einer Liste'),
   ).toBeVisible();
   await hints.press('Enter');
+  await expect(hints).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Trotzdem übernehmen' })).toHaveCount(0);
+  await hints.press('Enter');
+  await expect(hints).toHaveAttribute('aria-expanded', 'true');
   // A failed import leaves the old data; TV runs on (09 3.6).
   await expect(
     page.getByText('Import «Programmdaten Xtream» fehlgeschlagen: Server nicht erreichbar'),
@@ -301,6 +306,35 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
 
   await resetFocus(page);
   await expectNoFocusTrap(page, 160);
+});
+
+test('LA-10: hints without a failed or held import stay folded, one that fails opens them', async ({
+  page,
+}) => {
+  let list = epgSources.filter((source) => source.state === 'ok');
+  await stubLive(page, (method, path, url) => {
+    if (method === 'GET' && path === '/sources') return [offerSource, sources[1]];
+    if (method === 'GET' && path === '/overview') return overview();
+    if (method === 'GET' && path === '/config') return config;
+    if (method === 'GET' && path === '/epg/sources') return list;
+    if (method === 'GET' && path === '/epg/mappings')
+      return epgMappingPage(url.searchParams.getAll('mode'));
+    if (method === 'GET' && /^\/epg\/sources\/\d+\/imports$/.test(path)) return epgImports;
+    return undefined;
+  });
+  await page.goto('/admin/live/epg');
+  // Only the offer of a list: nothing went wrong, so the hints stay folded with their summary.
+  const hints = page.getByRole('button', { name: /^1 Hinweis/ });
+  await expect(hints).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('1 Angebot einer Liste', { exact: true })).toBeVisible();
+  // An import fails meanwhile: on the next visit the hints open themselves.
+  list = epgSources.filter((source) => source.state !== 'held');
+  await page.reload();
+  const opened = page.getByRole('button', { name: /^2 Hinweise/ });
+  await expect(opened).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    page.getByText('Import «Programmdaten Xtream» fehlgeschlagen: Server nicht erreichbar'),
+  ).toBeVisible();
 });
 
 test('LA-10: no EPG source yet, and LA-01 «Programmdaten» with its attention @keyboard', async ({

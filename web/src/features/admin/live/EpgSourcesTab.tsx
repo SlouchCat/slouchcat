@@ -136,7 +136,8 @@ export function EpgSourcesTab({
   });
   const [removing, setRemoving] = useState<LiveEpgSource | null>(null);
   // The hints above the table fold away with their summary in the head (Marco's rule); a run
-  // that needs the reader («Läufe ansehen») opens its row below.
+  // that needs the reader («Läufe ansehen») opens its row below. A failed or held import is an
+  // error, and a folded section with an error opens itself (Marco's rule; set below).
   const [hintsOpen, setHintsOpen] = useState(false);
   const remove = useMutation({
     mutationFn: (source: LiveEpgSource) => deleteLiveEpgSource(source.id),
@@ -156,6 +157,17 @@ export function EpgSourcesTab({
   const held = list.filter((source) => source.state === 'held');
   const offers = (channelSources.data ?? []).filter((source) => source.epgOffer);
   const hintCount = failed.length + held.length + offers.length;
+  // Opens when a failed or held import is there (also on the first load); the reader may fold it
+  // again, and it stays folded until the failed or held sources change.
+  const troubleKey = [...failed, ...held]
+    .map((source) => `${source.id}:${source.state}`)
+    .sort()
+    .join(',');
+  const [troubleSeen, setTroubleSeen] = useState('');
+  if (troubleKey !== troubleSeen) {
+    setTroubleSeen(troubleKey);
+    if (troubleKey !== '') setHintsOpen(true);
+  }
   // «1 Import fehlgeschlagen · 1 Datei zurückgehalten · 1 Angebot einer Liste» in the head.
   const hintSummary = [
     failed.length > 0
