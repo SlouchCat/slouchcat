@@ -6,6 +6,7 @@ import com.slouchcat.core.api.generated.models.LiveRights
 import com.slouchcat.core.api.generated.models.SessionInfo
 import com.slouchcat.core.browse.testing.CHILD
 import com.slouchcat.core.browse.testing.FakeLive
+import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.session
 import com.slouchcat.core.browse.testing.settle
 import com.slouchcat.core.browse.testing.testChannel
@@ -13,7 +14,10 @@ import com.slouchcat.core.media.LiveAccess
 import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.data.LiveQuery
+import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.media.data.all
+import com.slouchcat.core.media.data.zapList
+import com.slouchcat.core.media.data.zapLists
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -135,6 +139,90 @@ class LiveViewModelsTest {
         settle()
         assertTrue(vm.channels.value.loaded.first { it.id == 5L }.favorite)
         assertEquals(LiveListMessage.Failed, messages.last())
+    }
+
+    /** Eight channels: the odd ones in group 1, 1 to 3 in group 2 as well; group 3 has none. */
+    private fun grouped() = FakeLive(
+        channels = (1L..8L).map { id -> testChannel(id, groupIds = listOfNotNull(1L.takeIf { id % 2 == 1L }, 2L.takeIf { id <= 3 })) },
+        groups = listOf(TestGroup(2, "Testgruppe Nord"), TestGroup(1, "Testgruppe Süd"), TestGroup(3)),
+    )
+
+    @Test
+    fun theChannelsFilterByAGroupOfTheFacetAndZapThroughIt() = runTest(dispatcher) {
+        val live = grouped()
+        val vm = LiveChannelsViewModel(ready(), live)
+        settle()
+        // The groups in the order of the administration, each with its count; one without a channel left out.
+        assertEquals(listOf(2L to 3, 1L to 4), vm.ui.value.groups?.map { it.id to it.count })
+        assertEquals(LiveZapList.All, vm.zapList())
+        vm.onGroup(vm.ui.value.groups!!.first { it.id == 1L })
+        settle()
+        assertEquals(listOf(1L, 3L, 5L, 7L), vm.channels.value.loaded.map { it.id })
+        assertEquals("Testgruppe Süd", vm.ui.value.groupName)
+        assertEquals(1, vm.ui.value.query.filters)
+        assertTrue("channels::null:null:false:0:group=1" in live.calls)
+        // A group alone: the player zaps through the group (`14` 4.8).
+        assertEquals(LiveZapList.Group(1, "Testgruppe Süd"), vm.zapList())
+        // With a search the list is the filtered one.
+        vm.onSearch("Testsender 7")
+        settle()
+        assertEquals(listOf(7L), vm.channels.value.loaded.map { it.id })
+        assertEquals(LiveZapList.Filtered(LiveQuery(text = "Testsender 7", group = 1)), vm.zapList())
+        // A search that hides the group from the facet keeps its name.
+        vm.onSearch("Testsender 2")
+        settle()
+        assertEquals(Loadable.Empty, vm.channels.value.items)
+        assertEquals(listOf(2L), vm.ui.value.groups?.map { it.id })
+        assertEquals("Testgruppe Süd", vm.ui.value.groupName)
+        vm.onGroup(null)
+        settle()
+        assertNull(vm.ui.value.groupName)
+        assertEquals(listOf(2L), vm.channels.value.loaded.map { it.id })
+        vm.onClear()
+        settle()
+        assertEquals(8, vm.channels.value.loaded.size)
+    }
+
+    @Test
+    fun aGroupFromTheRouteGetsItsNameFromTheFacet() = runTest(dispatcher) {
+        val vm = LiveChannelsViewModel(ready(), grouped(), LiveQuery(group = 2))
+        settle()
+        assertEquals(listOf(1L, 2L, 3L), vm.channels.value.loaded.map { it.id })
+        assertEquals("Testgruppe Nord", vm.ui.value.groupName)
+    }
+
+    @Test
+    fun anUnknownOrHiddenGroupIsAnEmptyList() = runTest(dispatcher) {
+        val vm = LiveChannelsViewModel(ready(), grouped(), LiveQuery(group = 99))
+        settle()
+        assertEquals(Loadable.Empty, vm.channels.value.items)
+        assertNull(vm.ui.value.groupName)
+    }
+
+    @Test
+    fun aServerWithoutGroupsHasNoGroupFilter() = runTest(dispatcher) {
+        // Before contract 1.48.0: no facet `group` (`docs/dev/VERTRAEGLICHKEIT.md`).
+        val vm = LiveChannelsViewModel(ready(), FakeLive())
+        settle()
+        assertNull(vm.ui.value.groups)
+        assertEquals(8, vm.channels.value.loaded.size)
+        // A server with groups but none with a channel: an empty facet, still a server with groups.
+        val none = LiveChannelsViewModel(ready(), FakeLive(groups = listOf(TestGroup(3))))
+        settle()
+        assertEquals(emptyList<Any>(), none.ui.value.groups)
+    }
+
+    @Test
+    fun theZapListOfAGroupAndTheListsOfThePlayer() = runTest(dispatcher) {
+        val live = grouped()
+        val server = "http://192.0.2.10:8096/".toHttpUrl()
+        assertEquals(listOf(1L, 2L, 3L), (live.zapList(server, LiveZapList.Group(2, "Testgruppe Nord")) as ApiResult.Ok).value.map { it.id })
+        assertEquals(
+            listOf(LiveZapList.All, LiveZapList.Favorites, LiveZapList.Group(2, "Testgruppe Nord"), LiveZapList.Group(1, "Testgruppe Süd")),
+            live.zapLists(server, LiveZapList.All),
+        )
+        // Without groups on the server: the lists of stage 1a.
+        assertEquals(listOf(LiveZapList.All, LiveZapList.Favorites), FakeLive().zapLists(server, LiveZapList.All))
     }
 
     @Test

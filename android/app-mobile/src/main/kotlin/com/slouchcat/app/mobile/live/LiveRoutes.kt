@@ -27,7 +27,8 @@ data object LiveFavoritesRoute
 
 /**
  * LS-07 «Live-Player» (`14` 4.5; mockup `#/live/watch/:id`): [channelId] and the zap list it came
- * from ([list]: `all`, `fav`, `recent`, `filter` with [q], [country], [language], [favorites]).
+ * from ([list]: `all`, `fav`, `recent`, `group` with [group] and [groupName] (stage 1b), `filter`
+ * with [q], [country], [language], [favorites], [group]).
  */
 @Serializable
 data class LiveWatchRoute(
@@ -37,12 +38,15 @@ data class LiveWatchRoute(
     val country: String? = null,
     val language: String? = null,
     val favorites: Boolean = false,
+    val group: Long? = null,
+    val groupName: String? = null,
 ) {
     val zapList: LiveZapList
         get() = when (list) {
             FAVORITES -> LiveZapList.Favorites
             RECENT -> LiveZapList.Recent
-            FILTER -> LiveZapList.of(LiveQuery(text = q, country = country, language = language, favorites = favorites))
+            GROUP -> if (group != null) LiveZapList.Group(group, groupName.orEmpty()) else LiveZapList.All
+            FILTER -> LiveZapList.of(LiveQuery(text = q, country = country, language = language, favorites = favorites, group = group))
             else -> LiveZapList.All
         }
 
@@ -50,6 +54,7 @@ data class LiveWatchRoute(
         const val ALL = "all"
         const val FAVORITES = "fav"
         const val RECENT = "recent"
+        const val GROUP = "group"
         const val FILTER = "filter"
 
         /** The player on [channelId] with [list] as its zap list. */
@@ -57,7 +62,8 @@ data class LiveWatchRoute(
             LiveZapList.All -> LiveWatchRoute(channelId)
             LiveZapList.Favorites -> LiveWatchRoute(channelId, FAVORITES)
             LiveZapList.Recent -> LiveWatchRoute(channelId, RECENT)
-            is LiveZapList.Filtered -> LiveWatchRoute(channelId, FILTER, list.query.text, list.query.country, list.query.language, list.query.favorites)
+            is LiveZapList.Group -> LiveWatchRoute(channelId, GROUP, group = list.id, groupName = list.name)
+            is LiveZapList.Filtered -> LiveWatchRoute(channelId, FILTER, list.query.text, list.query.country, list.query.language, list.query.favorites, list.query.group)
         }
     }
 }

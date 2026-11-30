@@ -15,26 +15,29 @@ import okhttp3.Call
 import okhttp3.HttpUrl
 
 /**
- * The filter of the channel list (`14` 3.2, the part of stage 1a): a search in name and number, a
- * country, a language, «Meine Sender». Every value goes to the server unchanged; the server answers
- * only the channels the profile sees (`live_visible_channels`, rule 12).
+ * The filter of the channel list (`14` 3.2): a search in name and number, a country, a language,
+ * «Meine Sender», since stage 1b a group ([group], `LiveGroupFacet.id`). Every value goes to the
+ * server unchanged; the server answers only the channels the profile sees (`live_visible_channels`,
+ * rule 12); an unknown or hidden group matches no channel.
  */
 data class LiveQuery(
     val text: String = "",
     val country: String? = null,
     val language: String? = null,
     val favorites: Boolean = false,
+    val group: Long? = null,
 ) {
-    val unfiltered: Boolean get() = text.isBlank() && country == null && language == null && !favorites
+    val unfiltered: Boolean get() = text.isBlank() && country == null && language == null && !favorites && group == null
 
     /** How many filters other than the search are set (the button «Filter (2)»). */
-    val filters: Int get() = listOf(country != null, language != null, favorites).count { it }
+    val filters: Int get() = listOf(country != null, language != null, favorites, group != null).count { it }
 }
 
 /**
  * The channels of live TV for the active profile (concept 28 stage 1a, contract 1.46.0; web
  * `features/live`): the start page, the channels in pages, the countries and languages with their
- * counts, the favourites in the profile's order, the channels seen last. Without the right
+ * counts, since contract 1.48.0 (stage 1b) the visible groups with theirs, the favourites in the
+ * profile's order, the channels seen last. Without the right
  * «Live-TV» every operation answers 404 (never 403). Watching (`createLiveSession` …) belongs to
  * the player (`:core:player`, `LiveServer`).
  */
@@ -48,7 +51,11 @@ interface LiveRepository {
     /** `getLiveChannel`: one channel the profile sees (404: not, or no longer). */
     suspend fun channel(server: HttpUrl, channelId: Long): ApiResult<LiveChannel>
 
-    /** `getLiveChannelFacets` of [query]. */
+    /**
+     * `getLiveChannelFacets` of [query]. `group` is `null` on a server before contract 1.48.0: then
+     * there is no group filter (`docs/dev/VERTRAEGLICHKEIT.md`); an empty list is a server with
+     * groups of which none has a channel here.
+     */
     suspend fun facets(server: HttpUrl, query: LiveQuery): ApiResult<LiveChannelFacets>
 
     /** `listLiveFavorites` in the profile's order. */
@@ -78,6 +85,7 @@ class ApiLiveRepository(private val api: ApiCaller, private val http: Call.Facto
             country = query.country?.let(::listOf),
             language = query.language?.let(::listOf),
             favorites = if (query.favorites) true else null,
+            group = query.group?.let(::listOf),
             sort = LiveChannelSort.NUMBER,
             offset = offset,
             limit = limit.coerceIn(1, MAX_LIMIT),
@@ -143,7 +151,8 @@ object LiveRepositoryPages {
 
 /**
  * The list the player zaps through (`14` 4.8: «Nächster Sender» follows the list it came from):
- * every channel, «Meine Sender», «Zuletzt gesehen», or the filtered channel list of LS-02.
+ * every channel, «Meine Sender», «Zuletzt gesehen», a group (stage 1b: «aus einer Gruppe durch die
+ * Gruppe»), or the filtered channel list of LS-02.
  */
 sealed interface LiveZapList {
     data object All : LiveZapList
@@ -152,14 +161,24 @@ sealed interface LiveZapList {
 
     data object Recent : LiveZapList
 
+    /** The channels of the group [id] by number; [name] is what the channel list says («Liste: Schweiz»). */
+    data class Group(val id: Long, val name: String) : LiveZapList
+
     data class Filtered(val query: LiveQuery) : LiveZapList
 
     companion object {
-        /** The list of [query]: the filtered one, or all and «Meine Sender» when nothing else filters. */
-        fun of(query: LiveQuery): LiveZapList = when {
-            query.unfiltered -> All
-            query == LiveQuery(favorites = true) -> Favorites
-            else -> Filtered(query)
+        /**
+         * The list of [query]: the filtered one, or all, «Meine Sender» and the group [groupName]
+         * when nothing else filters. Without the name of the group it stays the filtered list.
+         */
+        fun of(query: LiveQuery, groupName: String? = null): LiveZapList {
+            val group = query.group
+            return when {
+                query.unfiltered -> All
+                query == LiveQuery(favorites = true) -> Favorites
+                group != null && groupName != null && query == LiveQuery(group = group) -> Group(group, groupName)
+                else -> Filtered(query)
+            }
         }
     }
 }
@@ -169,5 +188,19 @@ suspend fun LiveRepository.zapList(server: HttpUrl, list: LiveZapList): ApiResul
     LiveZapList.All -> all(server, LiveQuery())
     LiveZapList.Favorites -> favorites(server)
     LiveZapList.Recent -> recent(server)
+    is LiveZapList.Group -> all(server, LiveQuery(group = list.id))
     is LiveZapList.Filtered -> all(server, list.query)
+}
+
+/**
+ * The lists the channel list of the player offers (`14` 4.8, LS-07 «Alle · Meine Sender · Gruppe …»):
+ * [first], every channel, «Meine Sender», then the visible groups with a channel in their order.
+ * Without groups on the server (before contract 1.48.0) or when the facets fail: no group.
+ */
+suspend fun LiveRepository.zapLists(server: HttpUrl, first: LiveZapList): List<LiveZapList> {
+    val groups = (facets(server, LiveQuery()) as? ApiResult.Ok)?.value?.group.orEmpty()
+        .filter { it.count > 0 }
+        .map { LiveZapList.Group(it.id, it.name) }
+    // A group once: the one it came from keeps its place (and its name) at the front.
+    return (listOf(first, LiveZapList.All, LiveZapList.Favorites) + groups).distinctBy { if (it is LiveZapList.Group) it.id else it }
 }

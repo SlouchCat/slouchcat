@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveFacetCount
+import com.slouchcat.core.api.generated.models.LiveGroupFacet
 import com.slouchcat.core.api.generated.models.LiveHome
 import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
@@ -13,6 +14,7 @@ import com.slouchcat.core.media.Paged
 import com.slouchcat.core.media.toLoadable
 import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveRepository
+import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.session.SessionManager
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -121,6 +123,13 @@ data class LiveChannelsUi(
     val query: LiveQuery = LiveQuery(),
     val countries: List<LiveFacetCount> = emptyList(),
     val languages: List<LiveFacetCount> = emptyList(),
+    /**
+     * The visible groups with their counts in the order of the administration (stage 1b); `null`
+     * while unknown and on a server without groups (before contract 1.48.0): then no group filter.
+     */
+    val groups: List<LiveGroupFacet>? = null,
+    /** The name of the chosen group ([LiveQuery.group]); it stays when a search hides the group's facet. */
+    val groupName: String? = null,
     /** How many channels the profile sees without a filter («3 von 16 Sendern»); `null` until known. */
     val all: Int? = null,
     /** The channels behind a heart that waits for the server. */
@@ -129,16 +138,18 @@ data class LiveChannelsUi(
 
 /**
  * LS-02 «Senderübersicht» (`14` 3.2, stage 1a without now and next): every channel the profile
- * sees in pages, by number; a search in name and number, a country, a language, «Meine Sender»;
- * the heart changes at once and goes back when the server refuses. The countries and languages of
- * the filter menu come with their counts (`getLiveChannelFacets`).
+ * sees in pages, by number; a search in name and number, a country, a language, «Meine Sender»,
+ * since stage 1b a group; the heart changes at once and goes back when the server refuses. The
+ * countries, languages and groups of the filter menu come with their counts
+ * (`getLiveChannelFacets`); without the facet of the groups there is no group filter.
  */
 class LiveChannelsViewModel(
     private val session: SessionManager,
     private val repository: LiveRepository,
     initial: LiveQuery = LiveQuery(),
+    initialGroupName: String? = null,
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(LiveChannelsUi(query = initial))
+    private val _ui = MutableStateFlow(LiveChannelsUi(query = initial, groupName = initialGroupName.takeIf { initial.group != null }))
     val ui: StateFlow<LiveChannelsUi> = _ui.asStateFlow()
 
     private val pager = PageLoader<LiveChannel, LiveChannel>(viewModelScope, pageSize = PAGE, map = { it }, key = { it.id }) { offset, limit ->
@@ -183,14 +194,20 @@ class LiveChannelsViewModel(
 
     fun onFavoritesOnly(on: Boolean) = change { it.copy(favorites = on) }
 
+    /** A group of the facet, or `null` for every group («Auswahl aufheben»). */
+    fun onGroup(group: LiveGroupFacet?) = change(group?.name) { it.copy(group = group?.id) }
+
     /** «Filter entfernen»: search and every filter. */
     fun onClear() = change { LiveQuery() }
 
-    private fun change(edit: (LiveQuery) -> LiveQuery) {
+    /** The zap list of the player from this page: the current filtering (`14` 3.2), a group by its name. */
+    fun zapList(): LiveZapList = _ui.value.let { LiveZapList.of(it.query, it.groupName) }
+
+    private fun change(groupName: String? = _ui.value.groupName, edit: (LiveQuery) -> LiveQuery) {
         val next = edit(_ui.value.query)
         if (next == _ui.value.query) return
         val facetsChange = next.text != _ui.value.query.text || next.favorites != _ui.value.query.favorites
-        _ui.update { it.copy(query = next) }
+        _ui.update { it.copy(query = next, groupName = groupName.takeIf { next.group != null }) }
         hearts.value = emptyMap()
         pager.refresh()
         if (facetsChange) loadFacets()
@@ -201,7 +218,15 @@ class LiveChannelsViewModel(
         val query = _ui.value.query
         viewModelScope.launch {
             val facets = (repository.facets(server, query) as? ApiResult.Ok)?.value ?: return@launch
-            _ui.update { it.copy(countries = facets.country.sortedByDescending { c -> c.count }, languages = facets.language.sortedByDescending { c -> c.count }) }
+            _ui.update {
+                it.copy(
+                    countries = facets.country.sortedByDescending { c -> c.count },
+                    languages = facets.language.sortedByDescending { c -> c.count },
+                    // The groups keep the order of the administration; a server without groups sends none.
+                    groups = facets.group,
+                    groupName = it.groupName ?: facets.group?.firstOrNull { g -> g.id == it.query.group }?.name,
+                )
+            }
         }
     }
 
