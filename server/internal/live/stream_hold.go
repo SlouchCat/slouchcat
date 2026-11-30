@@ -55,6 +55,9 @@ type StreamError struct {
 	// cause is the code of the end in the log when it says more than Code (local_not_allowed: an
 	// entry of the channel is a target in the home network that is not confirmed).
 	cause string
+	// skipped: no entry of the channel could be connected to at all (Entry.Skip), so only a change
+	// of the catalogue helps (unusable).
+	skipped bool
 }
 
 func (e *StreamError) Error() string { return "live stream: " + e.Code }

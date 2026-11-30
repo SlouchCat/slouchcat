@@ -115,6 +115,9 @@ type outageMark struct {
 	since, next time.Time
 	attempts    int
 	code        string
+	// skipped: no entry could be connected to (StreamError.skipped): it waits for a change of the
+	// catalogue, a confirmation, an interface or a source turned on (recheckSkipped).
+	skipped bool
 }
 
 func newReception(s *Service, store receptionStore, k rcpKnobs) *reception {
@@ -202,7 +205,7 @@ func (r *reception) tick(ctx context.Context, now time.Time) {
 		if _, err := s.config(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("live reception config", "err", err)
 		}
-		r.recheckPermitted(ctx)
+		r.recheckSkipped(ctx)
 	}
 	s.mu.Lock()
 	if fresh {
@@ -226,28 +229,33 @@ func (r *reception) tick(ctx context.Context, now time.Time) {
 	r.alert(ctx, now)
 }
 
-// recheckPermitted forgets the wait of the channels whose targets are confirmed now, so that they
-// connect at once (5.3 «verbindet … sofort neu»; second review of stage 3, finding 8). It asks the
-// resolver beside the starts: a channel that still waits takes none of the two starts a second. It
-// runs with every plan, so also after SourceChanged, SourceTouched and Reconcile, and at least once
-// a minute for a list whose import changed an address.
-func (r *reception) recheckPermitted(ctx context.Context) {
+// recheckSkipped forgets the wait of the channels that had no entry to connect to and have one now,
+// so that they connect at once (5.3 «verbindet … sofort neu»; second review of stage 3, finding 8):
+// a confirmed target, a chosen interface, a source turned on. One whose reason changed tries again
+// as well, so that its state is right. It asks the resolver beside the starts: a channel that still
+// waits takes none of the two starts a second. A channel with an entry to connect to keeps its
+// extended ladder. It runs with every plan, so also after SourceChanged, SourceTouched and
+// Reconcile, and at least once a minute for a list whose import changed an address.
+func (r *reception) recheckSkipped(ctx context.Context) {
 	s := r.s
 	s.mu.Lock()
-	var waiting []int64
+	waiting := map[int64]string{}
 	for ch, o := range r.outage {
-		if o.code == CodeNotPermitted {
-			waiting = append(waiting, ch)
+		if o.skipped {
+			waiting[ch] = o.code
 		}
 	}
 	s.mu.Unlock()
-	for _, ch := range waiting {
+	for ch, code := range waiting {
 		entries, err := s.res.Entries(ctx, ch)
-		if err != nil || unusable(entries).Code == CodeNotPermitted {
+		if err != nil {
+			continue
+		}
+		if now := unusable(entries); now.skipped && now.Code == code {
 			continue
 		}
 		s.mu.Lock()
-		if o := r.outage[ch]; o != nil && o.code == CodeNotPermitted {
+		if o := r.outage[ch]; o != nil && o.skipped && o.code == code {
 			delete(r.outage, ch)
 		}
 		s.mu.Unlock()
@@ -471,8 +479,8 @@ func (r *reception) endedLocked(ch int64, kind holdKind, h *Hold, now time.Time)
 		o.code = code
 		o.next = now.Add(r.outageWait(o, now))
 		o.attempts++
-		if code == CodeNotPermitted {
-			// The confirmation may have come since the attempt read its entries: ask once more.
+		if o.skipped = h.st.endErr != nil && h.st.endErr.skipped; o.skipped {
+			// The change it waits for may have come since the attempt read its entries: ask once more.
 			r.dirty.Store(true)
 		}
 	}

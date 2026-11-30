@@ -329,3 +329,93 @@ func TestMulticastTargetsOneByOne(t *testing.T) {
 		return len(e.s.streams) == 0
 	})
 }
+
+// TestMulticastWithoutInterface (S-13 of the design review of stage 3) records what is shown for a
+// confirmed multicast target of a source without a listening interface. Its streams left
+// not_permitted, but the resolver skips them as invalid_target, so nothing is ever joined. Nothing
+// names the missing interface. The concept does not say what to show: 12 4.10 and 15 2a make the
+// listening address a part of the target, ADR 0051 made the interface a field of its own, and no
+// paper has a state for a source without one. Choosing the interface is a change of the source, so
+// the permanent channel that waited connects within 5 s (04 5.3 «verbindet … sofort neu»).
+func TestMulticastWithoutInterface(t *testing.T) {
+	e := newMCEnv(t, "")
+	if err := e.confirm(0, mcPort); err != nil {
+		t.Fatalf("a target without an interface: %v", err)
+	}
+	e.wantBlocked("16 groups confirmed", mcGroups-16)
+	watched, permanent := e.group(1), e.group(2)
+	e.exec(`UPDATE live_channels SET strategy = 'permanent' WHERE id = ?`, permanent)
+
+	entries, err := NewCatalogResolver(e.cat, e.db).Entries(t.Context(), watched)
+	if err != nil || len(entries) != 1 || entries[0].Skip != "invalid_target" {
+		t.Fatalf("entries %+v %v, want one skipped as invalid_target", entries, err)
+	}
+	c, err := e.viewer.oneChannel(t.Context(), watched)
+	if err != nil || c.State != model.LiveHealthUnknown {
+		t.Errorf("the viewers see %s %v, want unknown", c.State, err)
+	}
+	h, err := e.s.Acquire(t.Context(), watched, "viewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rcpEventually(t, "the start ends", func() bool { return h.Err() != nil })
+	code := codeOfErr(h.Err())
+	if code != CodeUnavailable {
+		t.Errorf("the stream of a viewer ends with %s, want %s", code, CodeUnavailable)
+	}
+	if got := liveStartCode(code); got != CodeUnreachable {
+		t.Errorf("the viewer gets %s, want %s", got, CodeUnreachable)
+	}
+	d, err := e.cat.AdminChannel(t.Context(), watched)
+	if err != nil || d.Status != "available" || len(d.Streams) != 1 || d.Streams[0].State != "unknown" {
+		t.Errorf("LA-05 and LA-06: %s %+v %v, want available with an unknown stream", d.Status, d.Streams, err)
+	}
+
+	e.s.Reconcile(nil)
+	var mark *outageMark
+	e.within("the permanent channel waits", func() bool {
+		e.s.mu.Lock()
+		defer e.s.mu.Unlock()
+		mark = e.s.rcp.outage[permanent]
+		return mark != nil
+	})
+	ins, err := e.admin.Ingests(t.Context(), model.LiveIngestQuery{})
+	if err != nil || len(ins) != 1 || ins[0].ChannelID != permanent || ins[0].State != StateDisturbed || ins[0].Error != CodeUnavailable {
+		t.Errorf("LA-12: %+v %v, want disturbed with %s", ins, err, CodeUnavailable)
+	}
+	diag, err := e.admin.Diagnostics(t.Context())
+	if err != nil || len(diag.Now) != 1 || diag.Now[0].ChannelID != permanent || diag.Now[0].Kind != disturbUnreachable {
+		t.Errorf("LA-13: %+v %v, want %s", diag.Now, err, disturbUnreachable)
+	}
+	o, err := e.admin.Overview(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kinds []string
+	for _, a := range o.Attention {
+		kinds = append(kinds, a.Kind+" "+a.Code)
+	}
+	slices.Sort(kinds)
+	if want := []string{"channel_disturbed " + CodeUnavailable, "source_not_permitted "}; o.Disturbed != 1 || !slices.Equal(kinds, want) {
+		t.Errorf("the overview: %d disturbed, attention %q, want 1 and %q", o.Disturbed, kinds, want)
+	}
+	e.mu.Lock()
+	joined := len(e.checks)
+	e.mu.Unlock()
+	if joined != 0 {
+		t.Errorf("%d groups were joined without an interface", joined)
+	}
+
+	if _, err := e.cat.UpdateSource(t.Context(), 1, model.LiveSourceWrite{ListenInterface: ptrTo("eth-test"), AdminID: e.adminID}, ptrTo(0)); err != nil {
+		t.Fatal(err)
+	}
+	h, err = e.s.Acquire(t.Context(), watched, "viewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rcpEventually(t, "the viewer is served with the interface", func() bool { return h.Err() != nil || h.st.isReady() })
+	if h.Err() != nil {
+		t.Errorf("with the interface: %v", h.Err())
+	}
+	e.within("the permanent channel connects", func() bool { return e.connects(permanent) == 1 })
+}

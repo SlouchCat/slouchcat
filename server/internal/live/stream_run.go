@@ -413,10 +413,12 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 // (LA-12) when any entry that counts is.
 func unusable(entries []Entry) *StreamError {
 	var states []string
+	skipped := true
 	for _, e := range entries {
 		switch e.Skip {
 		case "source_disabled", "access_missing":
 		case "":
+			skipped = false
 			states = append(states, "unknown")
 		default:
 			states = append(states, e.Skip)
@@ -424,11 +426,11 @@ func unusable(entries []Entry) *StreamError {
 	}
 	switch health, _, blocked := model.LiveHealthOf(states); {
 	case health == model.LiveHealthNotPermitted:
-		return &StreamError{Code: CodeNotPermitted, cause: model.LiveStreamBlocked}
+		return &StreamError{Code: CodeNotPermitted, cause: model.LiveStreamBlocked, skipped: skipped}
 	case blocked > 0:
-		return &StreamError{Code: CodeUnavailable, cause: model.LiveStreamBlocked}
+		return &StreamError{Code: CodeUnavailable, cause: model.LiveStreamBlocked, skipped: skipped}
 	}
-	return &StreamError{Code: CodeUnavailable}
+	return &StreamError{Code: CodeUnavailable, skipped: skipped}
 }
 
 // prepare makes room for a connection to the source of e (04 5.3 «Vor einem Verbindungsaufbau»):
