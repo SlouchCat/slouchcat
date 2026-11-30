@@ -4372,9 +4372,23 @@
         "limits": {
           "title": "Reserve en volle schijven",
           "summary": "{{reserve}} blijft vrij",
-          "reserve": "Altijd vrij blijft de grootste waarde: 5 GB of 5% van de schijf. Daaronder schrijft Slouchcat geen nieuwe bufferdelen.",
-          "warn": "Slouchcat waarschuwt zodra er minder vrij is dan de reserve plus nog eens 10% van de schijf. Beide waarden liggen vast.",
+          "reserve": "De reserve onder “Grenzen” blijft altijd vrij; standaard de grootste waarde van 5 GB en 5% van de schijf. Daaronder schrijft Slouchcat geen nieuwe bufferdelen.",
+          "warn": "Slouchcat waarschuwt zodra er minder vrij is dan de reserve plus nog eens 10% van de schijf. Deze drempel ligt vast.",
           "fallback": "Slouchcat schrijft alleen naar de map die je hebt gekozen. Is die vol of ontbreekt hij, dan wijkt Slouchcat niet uit: live kijken gaat zonder timeshift door en beheerders krijgen een melding."
+        },
+        "reserve": {
+          "title": "Grenzen",
+          "bytes": "Altijd vrij laten: Timeshift, in GB",
+          "bytesHelp": "Standaard 5 GB. De grootste van de twee waarden blijft vrij.",
+          "pct": "Altijd vrij laten: Timeshift, in % van de schijf",
+          "pctHelp": "Standaard 5%. Een geheel getal van 0 tot 50.",
+          "inForce": "Op deze schijf blijft zo {{size}} vrij.",
+          "range": "Voer de GB in als getal vanaf 0 (hoogstens drie decimalen) en het aandeel als geheel getal van 0 tot {{max}}.",
+          "saved": "Reserve voor Timeshift opgeslagen.",
+          "noRoomTitle": "Boven deze reserve blijft geen ruimte over voor Timeshift",
+          "noRoom": "Nieuwe kijkers kijken dan zonder timeshift en lopende buffers krijgen geen nieuwe delen meer.",
+          "noneTitle": "Geen reserve",
+          "none": "Met 0 GB en 0% mag Timeshift de hele schijf vullen. Staat de map in de cache, dan is er ook geen ruimte meer voor het omzetten van films en voor downloads."
         },
         "cleanup": {
           "title": "Opruimen",

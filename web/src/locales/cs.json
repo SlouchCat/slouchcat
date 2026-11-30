@@ -4760,9 +4760,23 @@
         "limits": {
           "title": "Rezerva a plné disky",
           "summary": "{{reserve}} zůstává volných",
-          "reserve": "Vždy zůstane volná větší z hodnot: 5 GB nebo 5 % disku. Pod ní Slouchcat nezapisuje nové části vyrovnávacích pamětí.",
-          "warn": "Slouchcat upozorní, jakmile je volné méně než rezerva plus dalších 10 % disku. Obě hodnoty jsou pevné.",
+          "reserve": "Vždy zůstane volná rezerva z části „Meze“, výchozí je větší z hodnot 5 GB a 5 % disku. Pod ní Slouchcat nezapisuje nové části vyrovnávacích pamětí.",
+          "warn": "Slouchcat upozorní, jakmile je volné méně než rezerva plus dalších 10 % disku. Tento práh je pevný.",
           "fallback": "Slouchcat zapisuje jen do složky, kterou jste zvolili. Je-li plná nebo chybí, nepřepíná se do jiné: živé vysílání běží dál bez časového posunu a správci dostanou zprávu."
+        },
+        "reserve": {
+          "title": "Meze",
+          "bytes": "Ponechat volné nejméně: časový posun, v GB",
+          "bytesHelp": "Výchozí 5 GB. Volná zůstane větší z obou hodnot.",
+          "pct": "Ponechat volné nejméně: časový posun, v % disku",
+          "pctHelp": "Výchozí 5 %. Celé číslo od 0 do 50.",
+          "inForce": "Na tomto disku tak zůstane volných {{size}}.",
+          "range": "Zadejte GB jako číslo od 0 (nejvýše tři desetinná místa) a podíl jako celé číslo od 0 do {{max}}.",
+          "saved": "Rezerva pro časový posun uložena.",
+          "noRoomTitle": "Nad touto rezervou nezbývá místo pro časový posun",
+          "noRoom": "Noví diváci pak sledují bez časového posunu a běžící vyrovnávací paměti už nedostávají nové části.",
+          "noneTitle": "Bez rezervy",
+          "none": "S 0 GB a 0 % smí časový posun zaplnit celý disk. Leží-li složka v mezipaměti, chybí pak místo i pro převod filmů a pro stahování."
         },
         "cleanup": {
           "title": "Úklid",

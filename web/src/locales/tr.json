@@ -4372,9 +4372,23 @@
         "limits": {
           "title": "Rezerv ve dolu sürücüler",
           "summary": "{{reserve}} boş kalır",
-          "reserve": "Her zaman büyük olan değer boş kalır: 5 GB ya da sürücünün %5’i. Bunun altında Slouchcat yeni ara bellek parçaları yazmaz.",
-          "warn": "Slouchcat, boş alan rezerv ile sürücünün ek %10’unun toplamının altına düştüğünde uyarır. Her iki değer de sabittir.",
+          "reserve": "“Sınırlar” altında ayarlanan rezerv her zaman boş kalır; varsayılan olarak 5 GB ile sürücünün %5’inden büyük olanıdır. Bunun altında Slouchcat yeni ara bellek parçaları yazmaz.",
+          "warn": "Slouchcat, boş alan rezerv ile sürücünün ek %10’unun toplamının altına düştüğünde uyarır. Bu eşik sabittir.",
           "fallback": "Slouchcat yalnızca seçtiğiniz klasöre yazar. Klasör doluysa ya da yoksa başka bir yere geçmez: canlı yayın zaman kaydırması olmadan sürer ve yöneticilere bir bildirim gider."
+        },
+        "reserve": {
+          "title": "Sınırlar",
+          "bytes": "Her zaman boş bırak: zaman kaydırma, GB",
+          "bytesHelp": "Varsayılan 5 GB. İki değerden büyük olan boş kalır.",
+          "pct": "Her zaman boş bırak: zaman kaydırma, sürücünün %’si",
+          "pctHelp": "Varsayılan %5. 0 ile 50 arasında bir tam sayı.",
+          "inForce": "Bu sürücüde böylece {{size}} boş kalır.",
+          "range": "GB’yi 0’dan başlayan bir sayı olarak (en fazla üç ondalık basamak), payı ise 0 ile {{max}} arasında bir tam sayı olarak girin.",
+          "saved": "Zaman kaydırma rezervi kaydedildi.",
+          "noRoomTitle": "Bu rezervin üstünde zaman kaydırma için yer kalmıyor",
+          "noRoom": "Yeni izleyiciler bu durumda zaman kaydırması olmadan izler ve çalışan ara belleklere yeni parça yazılmaz.",
+          "noneTitle": "Rezerv yok",
+          "none": "0 GB ve %0 ile zaman kaydırma sürücünün tamamını doldurabilir. Klasör önbellekteyse filmlerin dönüştürülmesine ve indirmelere de yer kalmaz."
         },
         "cleanup": {
           "title": "Temizle",

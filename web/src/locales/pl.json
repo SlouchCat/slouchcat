@@ -4760,9 +4760,23 @@
         "limits": {
           "title": "Rezerwa i pełne nośniki",
           "summary": "{{reserve}} pozostaje wolne",
-          "reserve": "Zawsze pozostaje wolna większa z dwóch wartości: 5 GB lub 5% nośnika. Poniżej niej Slouchcat nie zapisuje nowych części buforów.",
-          "warn": "Slouchcat ostrzega, gdy wolnego miejsca jest mniej niż rezerwa plus kolejne 10% nośnika. Obie wartości są stałe.",
+          "reserve": "Zawsze pozostaje wolna rezerwa z sekcji „Granice”; domyślnie większa z wartości 5 GB i 5% nośnika. Poniżej niej Slouchcat nie zapisuje nowych części buforów.",
+          "warn": "Slouchcat ostrzega, gdy wolnego miejsca jest mniej niż rezerwa plus kolejne 10% nośnika. Ten próg jest stały.",
           "fallback": "Slouchcat zapisuje tylko w wybranym folderze. Gdy folder jest pełny lub go brak, Slouchcat nie przechodzi do innego: oglądanie na żywo trwa bez przesunięcia czasowego, a administratorzy dostają powiadomienie."
+        },
+        "reserve": {
+          "title": "Granice",
+          "bytes": "Zawsze zostaw wolne: Timeshift, w GB",
+          "bytesHelp": "Domyślnie 5 GB. Wolna pozostaje większa z obu wartości.",
+          "pct": "Zawsze zostaw wolne: Timeshift, w % nośnika",
+          "pctHelp": "Domyślnie 5%. Liczba całkowita od 0 do 50.",
+          "inForce": "Na tym nośniku pozostanie więc wolne {{size}}.",
+          "range": "Podaj GB jako liczbę od 0 (najwyżej trzy miejsca po przecinku), a udział jako liczbę całkowitą od 0 do {{max}}.",
+          "saved": "Zapisano rezerwę dla Timeshift.",
+          "noRoomTitle": "Powyżej tej rezerwy nie zostaje miejsca na Timeshift",
+          "noRoom": "Nowi widzowie oglądają wtedy bez przesunięcia czasowego, a działające bufory nie dostają nowych części.",
+          "noneTitle": "Bez rezerwy",
+          "none": "Przy 0 GB i 0% Timeshift może zapełnić cały nośnik. Jeśli folder leży w pamięci podręcznej, zabraknie wtedy także miejsca na konwersję filmów i na pobrane pliki."
         },
         "cleanup": {
           "title": "Porządkowanie",

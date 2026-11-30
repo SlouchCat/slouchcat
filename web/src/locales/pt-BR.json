@@ -4566,9 +4566,23 @@
         "limits": {
           "title": "Reserva e unidades cheias",
           "summary": "{{reserve}} ficam livres",
-          "reserve": "Fica sempre livre o maior de dois valores: 5 GB ou 5% da unidade. Abaixo disso, o Slouchcat não grava novas partes de buffer.",
-          "warn": "O Slouchcat avisa assim que houver menos espaço livre que a reserva mais outros 10% da unidade. Os dois valores são fixos.",
+          "reserve": "A reserva definida em “Limites” fica sempre livre; por padrão, o maior valor entre 5 GB e 5% da unidade. Abaixo disso, o Slouchcat não grava novas partes de buffer.",
+          "warn": "O Slouchcat avisa assim que houver menos espaço livre que a reserva mais outros 10% da unidade. Esse limiar é fixo.",
           "fallback": "O Slouchcat grava só na pasta que você escolheu. Se ela estiver cheia ou não for encontrada, ele não usa outra: a transmissão ao vivo continua sem retrocesso, e os administradores recebem um aviso."
+        },
+        "reserve": {
+          "title": "Limites",
+          "bytes": "Deixar sempre livre: Timeshift, em GB",
+          "bytesHelp": "Padrão: 5 GB. Fica livre o maior dos dois valores.",
+          "pct": "Deixar sempre livre: Timeshift, em % da unidade",
+          "pctHelp": "Padrão: 5%. Um número inteiro de 0 a 50.",
+          "inForce": "Nesta unidade, ficam livres {{size}}.",
+          "range": "Informe os GB como número a partir de 0 (no máximo três casas decimais) e a parcela como número inteiro de 0 a {{max}}.",
+          "saved": "Reserva do Timeshift salva.",
+          "noRoomTitle": "Acima dessa reserva não sobra espaço para o Timeshift",
+          "noRoom": "Novos espectadores passam a assistir sem retrocesso, e os buffers em andamento não recebem novas partes.",
+          "noneTitle": "Sem reserva",
+          "none": "Com 0 GB e 0%, o Timeshift pode encher a unidade inteira. Se a pasta estiver no cache, também falta espaço para a conversão de filmes e para os downloads."
         },
         "cleanup": {
           "title": "Limpeza",

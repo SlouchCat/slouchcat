@@ -4372,9 +4372,23 @@
         "limits": {
           "title": "Reserve og fulle disker",
           "summary": "{{reserve}} holdes ledig",
-          "reserve": "Den største verdien holdes alltid ledig: 5 GB eller 5 % av disken. Under den skriver Slouchcat ingen nye bufferdeler.",
-          "warn": "Slouchcat varsler så snart det er mindre ledig enn reserven pluss ytterligere 10 % av disken. Begge verdiene er faste.",
+          "reserve": "Reserven under «Grenser» holdes alltid ledig; som standard den største verdien av 5 GB og 5 % av disken. Under den skriver Slouchcat ingen nye bufferdeler.",
+          "warn": "Slouchcat varsler så snart det er mindre ledig enn reserven pluss ytterligere 10 % av disken. Denne terskelen er fast.",
           "fallback": "Slouchcat skriver bare til mappen du har valgt. Er den full eller mangler den, bytter ikke Slouchcat til en annen: Direktevisningen fortsetter uten tidsforskyvning, og administratorer får en melding."
+        },
+        "reserve": {
+          "title": "Grenser",
+          "bytes": "Hold alltid ledig: Timeshift, i GB",
+          "bytesHelp": "5 GB som standard. Den største av de to verdiene holdes ledig.",
+          "pct": "Hold alltid ledig: Timeshift, i % av disken",
+          "pctHelp": "5 % som standard. Et heltall fra 0 til 50.",
+          "inForce": "På denne disken holdes dermed {{size}} ledig.",
+          "range": "Oppgi GB som et tall fra 0 (høyst tre desimaler) og andelen som et heltall fra 0 til {{max}}.",
+          "saved": "Reserven for Timeshift er lagret.",
+          "noRoomTitle": "Over denne reserven er det ingen plass til Timeshift",
+          "noRoom": "Nye seere ser da uten tidsforskyvning, og pågående buffere får ingen nye deler.",
+          "noneTitle": "Ingen reserve",
+          "none": "Med 0 GB og 0 % kan Timeshift fylle hele disken. Ligger mappen i hurtigbufferen, mangler det da også plass til omkoding av filmer og til nedlastinger."
         },
         "cleanup": {
           "title": "Rydd opp",

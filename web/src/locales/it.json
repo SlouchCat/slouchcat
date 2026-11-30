@@ -4566,9 +4566,23 @@
         "limits": {
           "title": "Riserva e unità piene",
           "summary": "{{reserve}} restano liberi",
-          "reserve": "Resta sempre libero il valore maggiore tra 5 GB e il 5% dell’unità. Sotto questa soglia Slouchcat non scrive nuove parti di buffer.",
-          "warn": "Slouchcat avvisa appena lo spazio libero scende sotto la riserva più un altro 10% dell’unità. Entrambi i valori sono fissi.",
+          "reserve": "Resta sempre libera la riserva impostata in «Limiti»; il valore predefinito è il maggiore tra 5 GB e il 5% dell’unità. Sotto questa soglia Slouchcat non scrive nuove parti di buffer.",
+          "warn": "Slouchcat avvisa appena lo spazio libero scende sotto la riserva più un altro 10% dell’unità. Questa soglia è fissa.",
           "fallback": "Slouchcat scrive solo nella cartella che hai scelto. Se è piena o manca, non passa a un’altra: la diretta continua senza time shift e gli amministratori ricevono un avviso."
+        },
+        "reserve": {
+          "title": "Limiti",
+          "bytes": "Lascia sempre libero: Timeshift, in GB",
+          "bytesHelp": "Predefinito: 5 GB. Resta libero il maggiore dei due valori.",
+          "pct": "Lascia sempre libero: Timeshift, in % dell’unità",
+          "pctHelp": "Predefinito: 5%. Un numero intero da 0 a 50.",
+          "inForce": "Su questa unità restano così liberi {{size}}.",
+          "range": "Inserisci i GB come numero da 0 (al massimo tre decimali) e la quota come numero intero da 0 a {{max}}.",
+          "saved": "Riserva per Timeshift salvata.",
+          "noRoomTitle": "Sopra questa riserva non resta spazio per Timeshift",
+          "noRoom": "I nuovi spettatori guardano allora senza time shift e i buffer in corso non ricevono nuove parti.",
+          "noneTitle": "Nessuna riserva",
+          "none": "Con 0 GB e 0% Timeshift può riempire tutta l’unità. Se la cartella è nella cache, manca allora anche lo spazio per la conversione dei film e per i download."
         },
         "cleanup": {
           "title": "Pulizia",

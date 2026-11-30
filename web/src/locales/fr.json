@@ -4566,9 +4566,23 @@
         "limits": {
           "title": "Réserve et volumes pleins",
           "summary": "{{reserve}} restent libres",
-          "reserve": "La plus grande des deux valeurs reste toujours libre : 5 Go ou 5 % du volume. En dessous, Slouchcat n’écrit plus de nouvelles parties de tampon.",
-          "warn": "Slouchcat prévient dès que l’espace libre est inférieur à la réserve plus 10 % supplémentaires du volume. Les deux valeurs sont fixes.",
+          "reserve": "La réserve définie sous « Limites » reste toujours libre ; par défaut, la plus grande des deux valeurs : 5 Go ou 5 % du volume. En dessous, Slouchcat n’écrit plus de nouvelles parties de tampon.",
+          "warn": "Slouchcat prévient dès que l’espace libre est inférieur à la réserve plus 10 % supplémentaires du volume. Ce seuil est fixe.",
           "fallback": "Slouchcat n’écrit que dans le dossier que vous avez choisi. S’il est plein ou introuvable, il ne bascule pas ailleurs : la lecture en direct continue sans décalage temporel, et les administrateurs reçoivent un message."
+        },
+        "reserve": {
+          "title": "Limites",
+          "bytes": "Toujours laisser libre : Timeshift, en Go",
+          "bytesHelp": "5 Go par défaut. La plus grande des deux valeurs reste libre.",
+          "pct": "Toujours laisser libre : Timeshift, en % du volume",
+          "pctHelp": "5 % par défaut. Un nombre entier de 0 à 50.",
+          "inForce": "Sur ce volume, {{size}} restent ainsi libres.",
+          "range": "Saisissez les Go sous forme de nombre à partir de 0 (trois décimales au plus) et la part sous forme de nombre entier de 0 à {{max}}.",
+          "saved": "Réserve de Timeshift enregistrée.",
+          "noRoomTitle": "Au-dessus de cette réserve, il ne reste plus de place pour Timeshift",
+          "noRoom": "Les nouveaux spectateurs regardent alors sans décalage temporel, et les tampons en cours ne reçoivent plus de nouvelles parties.",
+          "noneTitle": "Aucune réserve",
+          "none": "Avec 0 Go et 0 %, Timeshift peut remplir tout le volume. Si le dossier se trouve dans le cache, il ne reste alors plus de place non plus pour la conversion des films ni pour les téléchargements."
         },
         "cleanup": {
           "title": "Nettoyage",

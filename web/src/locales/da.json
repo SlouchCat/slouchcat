@@ -4372,9 +4372,23 @@
         "limits": {
           "title": "Reserve og fulde drev",
           "summary": "{{reserve}} forbliver ledige",
-          "reserve": "Den største værdi forbliver altid ledig: 5 GB eller 5 % af drevet. Under den skriver Slouchcat ingen nye bufferdele.",
-          "warn": "Slouchcat advarer, så snart der er mindre ledigt end reserven plus yderligere 10 % af drevet. Begge værdier er faste.",
+          "reserve": "Reserven under »Grænser« forbliver altid ledig; som standard den største værdi af 5 GB og 5 % af drevet. Under den skriver Slouchcat ingen nye bufferdele.",
+          "warn": "Slouchcat advarer, så snart der er mindre ledigt end reserven plus yderligere 10 % af drevet. Denne tærskel er fast.",
           "fallback": "Slouchcat skriver kun til den mappe, du har valgt. Er den fuld eller mangler den, skifter Slouchcat ikke til en anden: Live-visningen fortsætter uden tidsforskydning, og administratorer får en besked."
+        },
+        "reserve": {
+          "title": "Grænser",
+          "bytes": "Hold altid ledigt: Timeshift, i GB",
+          "bytesHelp": "5 GB som standard. Den største af de to værdier forbliver ledig.",
+          "pct": "Hold altid ledigt: Timeshift, i % af drevet",
+          "pctHelp": "5 % som standard. Et helt tal fra 0 til 50.",
+          "inForce": "På dette drev forbliver {{size}} dermed ledige.",
+          "range": "Angiv GB som et tal fra 0 (højst tre decimaler) og andelen som et helt tal fra 0 til {{max}}.",
+          "saved": "Reserven til Timeshift er gemt.",
+          "noRoomTitle": "Over denne reserve er der ingen plads til Timeshift",
+          "noRoom": "Nye seere ser så uden tidsforskydning, og igangværende buffere får ingen nye dele.",
+          "noneTitle": "Ingen reserve",
+          "none": "Med 0 GB og 0 % må Timeshift fylde hele drevet. Ligger mappen i cachen, mangler der så også plads til omkodning af film og til downloads."
         },
         "cleanup": {
           "title": "Ryd op",

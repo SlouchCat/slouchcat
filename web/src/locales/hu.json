@@ -4372,9 +4372,23 @@
         "limits": {
           "title": "Tartalék és teli adathordozók",
           "summary": "Szabadon marad: {{reserve}}",
-          "reserve": "Mindig a nagyobb érték marad szabadon: 5 GB vagy az adathordozó 5%-a. Ez alatt a Slouchcat nem ír új pufferrészeket.",
-          "warn": "A Slouchcat figyelmeztet, ha kevesebb a szabad hely, mint a tartalék plusz az adathordozó további 10%-a. Mindkét érték rögzített.",
+          "reserve": "Mindig szabadon marad a „Határok” alatt beállított tartalék, alapértelmezés szerint 5 GB és az adathordozó 5%-a közül a nagyobb. Ez alatt a Slouchcat nem ír új pufferrészeket.",
+          "warn": "A Slouchcat figyelmeztet, ha kevesebb a szabad hely, mint a tartalék plusz az adathordozó további 10%-a. Ez a küszöb rögzített.",
           "fallback": "A Slouchcat csak a kiválasztott mappába ír. Ha az tele van vagy hiányzik, nem vált másikra: az élő adás időeltolás nélkül megy tovább, az adminisztrátorok pedig értesítést kapnak."
+        },
+        "reserve": {
+          "title": "Határok",
+          "bytes": "Mindig szabadon hagyandó: időeltolás, GB-ban",
+          "bytesHelp": "Alapértelmezés: 5 GB. A két érték közül a nagyobb marad szabadon.",
+          "pct": "Mindig szabadon hagyandó: időeltolás, az adathordozó %-ában",
+          "pctHelp": "Alapértelmezés: 5%. Egész szám 0 és 50 között.",
+          "inForce": "Ezen az adathordozón így {{size}} marad szabadon.",
+          "range": "A GB-ot 0-tól kezdődő számként adja meg (legfeljebb három tizedesjeggyel), az arányt pedig 0 és {{max}} közötti egész számként.",
+          "saved": "Az időeltolás tartaléka mentve.",
+          "noRoomTitle": "E tartalék felett nem marad hely az időeltolásnak",
+          "noRoom": "Az új nézők ekkor időeltolás nélkül néznek, a futó pufferek pedig nem kapnak új részeket.",
+          "noneTitle": "Nincs tartalék",
+          "none": "0 GB és 0% esetén az időeltolás az egész adathordozót megtöltheti. Ha a mappa a gyorsítótárban van, akkor a filmek átalakításához és a letöltésekhez sem marad hely."
         },
         "cleanup": {
           "title": "Takarítás",

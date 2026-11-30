@@ -4566,9 +4566,23 @@
         "limits": {
           "title": "Reserva e unidades cheias",
           "summary": "{{reserve}} ficam livres",
-          "reserve": "Fica sempre livre o maior de dois valores: 5 GB ou 5% da unidade. Abaixo disso, o Slouchcat não escreve novas partes de buffer.",
-          "warn": "O Slouchcat avisa assim que houver menos espaço livre do que a reserva mais outros 10% da unidade. Os dois valores são fixos.",
+          "reserve": "A reserva definida em «Limites» fica sempre livre; por predefinição, o maior valor entre 5 GB e 5% da unidade. Abaixo disso, o Slouchcat não escreve novas partes de buffer.",
+          "warn": "O Slouchcat avisa assim que houver menos espaço livre do que a reserva mais outros 10% da unidade. Este limiar é fixo.",
           "fallback": "O Slouchcat escreve apenas na pasta que escolheu. Se estiver cheia ou em falta, não passa para outra: a emissão em direto continua sem retrocesso e os administradores recebem um aviso."
+        },
+        "reserve": {
+          "title": "Limites",
+          "bytes": "Deixar sempre livre: Timeshift, em GB",
+          "bytesHelp": "Predefinido: 5 GB. Fica livre o maior dos dois valores.",
+          "pct": "Deixar sempre livre: Timeshift, em % da unidade",
+          "pctHelp": "Predefinido: 5%. Um número inteiro de 0 a 50.",
+          "inForce": "Nesta unidade, ficam assim livres {{size}}.",
+          "range": "Introduza os GB como número a partir de 0 (no máximo três casas decimais) e a parte como número inteiro de 0 a {{max}}.",
+          "saved": "Reserva do Timeshift guardada.",
+          "noRoomTitle": "Acima desta reserva não sobra espaço para o Timeshift",
+          "noRoom": "Os novos espectadores veem então sem retrocesso, e os buffers em curso não recebem novas partes.",
+          "noneTitle": "Sem reserva",
+          "none": "Com 0 GB e 0%, o Timeshift pode encher a unidade inteira. Se a pasta estiver na cache, falta então também espaço para a conversão de filmes e para as transferências."
         },
         "cleanup": {
           "title": "Limpeza",

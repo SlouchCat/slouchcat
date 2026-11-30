@@ -4566,9 +4566,23 @@
         "limits": {
           "title": "Reserva y unidades llenas",
           "summary": "Quedan libres {{reserve}}",
-          "reserve": "Siempre queda libre el mayor de dos valores: 5 GB o el 5 % de la unidad. Por debajo, Slouchcat no escribe partes nuevas de búfer.",
-          "warn": "Slouchcat avisa en cuanto queda menos espacio libre que la reserva más otro 10 % de la unidad. Ambos valores son fijos.",
+          "reserve": "Siempre queda libre la reserva de «Límites»; de forma predeterminada, el mayor valor entre 5 GB y el 5 % de la unidad. Por debajo, Slouchcat no escribe partes nuevas de búfer.",
+          "warn": "Slouchcat avisa en cuanto queda menos espacio libre que la reserva más otro 10 % de la unidad. Este umbral es fijo.",
           "fallback": "Slouchcat solo escribe en la carpeta que has elegido. Si está llena o no se encuentra, no cambia a otra: el directo continúa sin desfase temporal y los administradores reciben un aviso."
+        },
+        "reserve": {
+          "title": "Límites",
+          "bytes": "Dejar libre como mínimo: Timeshift, en GB",
+          "bytesHelp": "Predeterminado: 5 GB. Queda libre el mayor de los dos valores.",
+          "pct": "Dejar libre como mínimo: Timeshift, en % de la unidad",
+          "pctHelp": "Predeterminado: 5 %. Un número entero de 0 a 50.",
+          "inForce": "Así quedan libres {{size}} en esta unidad.",
+          "range": "Introduce los GB como número desde 0 (como máximo tres decimales) y la proporción como número entero de 0 a {{max}}.",
+          "saved": "Reserva de Timeshift guardada.",
+          "noRoomTitle": "Por encima de esta reserva no queda espacio para Timeshift",
+          "noRoom": "Los nuevos espectadores verán entonces sin desfase temporal y los búferes en curso no recibirán partes nuevas.",
+          "noneTitle": "Sin reserva",
+          "none": "Con 0 GB y 0 %, Timeshift puede llenar toda la unidad. Si la carpeta está en la caché, tampoco quedará espacio para convertir películas ni para las descargas."
         },
         "cleanup": {
           "title": "Limpieza",

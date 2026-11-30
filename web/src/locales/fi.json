@@ -4372,9 +4372,23 @@
         "limits": {
           "title": "Varatila ja täydet levyt",
           "summary": "{{reserve}} pysyy vapaana",
-          "reserve": "Vapaana pysyy aina suurempi arvo: 5 Gt tai 5 % levystä. Jos vapaata on vähemmän, Slouchcat ei kirjoita uusia puskurin osia.",
-          "warn": "Slouchcat varoittaa heti, kun vapaata on vähemmän kuin varatila ja lisäksi 10 % levystä. Molemmat arvot ovat kiinteitä.",
+          "reserve": "Vapaana pysyy aina kohdan ”Rajat” varatila, oletuksena suurempi arvoista 5 Gt ja 5 % levystä. Jos vapaata on vähemmän, Slouchcat ei kirjoita uusia puskurin osia.",
+          "warn": "Slouchcat varoittaa heti, kun vapaata on vähemmän kuin varatila ja lisäksi 10 % levystä. Tämä kynnys on kiinteä.",
           "fallback": "Slouchcat kirjoittaa vain valitsemaasi kansioon. Jos se on täynnä tai puuttuu, Slouchcat ei siirry toiseen: live-katselu jatkuu ilman aikasiirtoa, ja ylläpitäjät saavat ilmoituksen."
+        },
+        "reserve": {
+          "title": "Rajat",
+          "bytes": "Jätä aina vapaaksi: aikasiirto, gigatavuina",
+          "bytesHelp": "Oletus 5 Gt. Vapaana pysyy suurempi arvoista.",
+          "pct": "Jätä aina vapaaksi: aikasiirto, % levystä",
+          "pctHelp": "Oletus 5 %. Kokonaisluku 0–50.",
+          "inForce": "Tälle levylle jää näin vapaaksi {{size}}.",
+          "range": "Anna gigatavut lukuna 0:sta alkaen (enintään kolme desimaalia) ja osuus kokonaislukuna 0–{{max}}.",
+          "saved": "Aikasiirron varatila tallennettu.",
+          "noRoomTitle": "Tämän varatilan yläpuolella ei ole tilaa aikasiirrolle",
+          "noRoom": "Uudet katsojat katsovat silloin ilman aikasiirtoa, eivätkä käynnissä olevat puskurit saa uusia osia.",
+          "noneTitle": "Ei varatilaa",
+          "none": "Arvoilla 0 Gt ja 0 % aikasiirto saa täyttää koko levyn. Jos kansio on välimuistissa, tilaa ei jää myöskään elokuvien muuntamiselle eikä latauksille."
         },
         "cleanup": {
           "title": "Siivous",
