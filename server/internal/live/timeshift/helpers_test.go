@@ -47,6 +47,7 @@ type fakeSpace struct {
 	poolSize func() int64
 	rooms    int
 	onRoom   func() // runs before every room check
+	hang     bool
 }
 
 func (s *fakeSpace) Place() (Place, error) {
@@ -84,6 +85,17 @@ func (s *fakeSpace) Room(p Place, need int64) error {
 		return fmt.Errorf("fake: below the reserve: %w", ErrStorageFull)
 	}
 	return nil
+}
+
+// Do runs fn, or leaves it out like a share that hangs.
+func (s *fakeSpace) Do(_ Place, fn func() error) error {
+	s.mu.Lock()
+	hang := s.hang
+	s.mu.Unlock()
+	if hang {
+		return fmt.Errorf("fake: %w", ErrNotResponding)
+	}
+	return fn()
 }
 
 func (s *fakeSpace) Failed(_ Place, err error) {
@@ -220,6 +232,20 @@ func (r *rig) advance(d time.Duration, bs ...*Buffer) {
 				defer b.mu.Unlock()
 				return !b.liveEndLocked().Before(r.now.Add(-8 * time.Second))
 			})
+		}
+	}
+}
+
+// quiet ends the stream and waits until the feed and the writer of every buffer of bs returned:
+// from then on only the test changes the pool. The buffers stay open.
+func (r *rig) quiet(bs ...*Buffer) {
+	r.t.Helper()
+	r.h.Close(nil)
+	for _, b := range bs {
+		select {
+		case <-b.finished:
+		case <-time.After(10 * time.Second):
+			r.t.Fatalf("buffer %s still writes", b.dir)
 		}
 	}
 }

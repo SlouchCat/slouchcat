@@ -43,6 +43,8 @@ type Buffer struct {
 	notices []Notice
 	err     error // why it ended on its own (storage); nil while running or closed by its owner
 	ended   bool  // closed or failed: nothing is delivered any more
+	left    int64 // bytes of dropped pieces that could not be deleted; they go with the folder
+	counted bool  // the end took the bytes of the buffer off the pool
 	done    chan struct{}
 }
 
@@ -236,43 +238,42 @@ func (b *Buffer) trim(window time.Duration) {
 		}
 	}
 	b.mu.Unlock()
-	b.removePieces(gone)
+	_ = b.removePieces(gone)
 }
 
 // shrink drops the oldest piece when the window keeps at least keep afterwards (the cap, 10 9):
-// never the piece written to, never the last complete one. It reports the bytes freed.
-func (b *Buffer) shrink(keep time.Duration) (int64, bool) {
+// never the piece written to, never the last complete one. It reports whether it did; the error
+// (ErrNotResponding) says that the piece is still on the disk and more would not help.
+func (b *Buffer) shrink(keep time.Duration) (bool, error) {
 	b.mu.Lock()
 	if b.ended || len(b.pieces) < 3 || b.pieces[0].n == 0 {
 		b.mu.Unlock()
-		return 0, false
+		return false, nil
 	}
 	start, ok := b.pieceStartLocked(b.pieces[1].n)
 	if !ok || b.liveEndLocked().Sub(start) < keep {
 		b.mu.Unlock()
-		return 0, false
+		return false, nil
 	}
 	p := b.dropLocked()
 	b.notices = appendNotice(b.notices, NoticeShortened)
 	b.mu.Unlock()
-	b.removePieces([]*piece{p})
-	return p.size, true
+	return true, b.removePieces([]*piece{p})
 }
 
 // roll drops the own oldest piece of a buffer that finds no room for its next one: its window
 // stops growing instead of growing over the cap. The piece just finished stays, so the window
-// never ends wholly.
-func (b *Buffer) roll() (int64, bool) {
+// never ends wholly. Its results are those of shrink.
+func (b *Buffer) roll() (bool, error) {
 	b.mu.Lock()
 	if b.ended || len(b.pieces) < 2 || b.pieces[0].n == 0 {
 		b.mu.Unlock()
-		return 0, false
+		return false, nil
 	}
 	p := b.dropLocked()
 	b.notices = appendNotice(b.notices, NoticeShortened)
 	b.mu.Unlock()
-	b.removePieces([]*piece{p})
-	return p.size, true
+	return true, b.removePieces([]*piece{p})
 }
 
 func appendNotice(list []Notice, n Notice) []Notice {
@@ -284,15 +285,33 @@ func appendNotice(list []Notice, n Notice) []Notice {
 	return append(list, n)
 }
 
-// removePieces deletes dropped pieces and counts their bytes off the pool.
-func (b *Buffer) removePieces(list []*piece) {
+// removePieces deletes dropped pieces and counts their bytes off the pool. A piece that cannot be
+// deleted stays counted until the folder goes with the end of the buffer. The error is
+// ErrNotResponding or nil.
+func (b *Buffer) removePieces(list []*piece) (stuck error) {
 	for _, p := range list {
-		if _, err := removePiece(b.place, b.dir, p.n); err != nil {
+		_, err := removePiece(b.p.o.Space, b.place, b.dir, p.n)
+		if err != nil {
 			b.p.log().Warn("live timeshift: piece not deleted", "buffer", b.dir, "piece", p.n, "error", err)
-			continue
+			if errors.Is(err, ErrNotResponding) {
+				stuck = err
+			}
 		}
-		b.p.bytes.Add(-p.size)
+		if err == nil || !b.keep(p.size) {
+			b.p.bytes.Add(-p.size)
+		}
 	}
+	return stuck
+}
+
+// keep leaves n bytes that could not be deleted to the end of the buffer; false when it was.
+func (b *Buffer) keep(n int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.counted {
+		b.left += n
+	}
+	return !b.counted
 }
 
 // end ends the buffer once: with err nil by its owner, else on its own (storage, pool closed).
@@ -314,9 +333,10 @@ func (b *Buffer) end(err error) {
 	b.p.ended(b, err)
 	go func() {
 		<-b.finished
-		_, n, derr := removeDir(b.place, b.dir)
+		_, n, derr := removeDir(b.p.o.Space, b.place, b.dir)
 		b.mu.Lock()
-		var size int64
+		size := b.left
+		b.counted = true
 		for _, p := range b.pieces {
 			size += p.size
 		}
@@ -741,6 +761,6 @@ func (b *Buffer) publish(seg Segment) {
 	}
 	b.signalLocked()
 	b.mu.Unlock()
-	b.removePieces(gone)
+	_ = b.removePieces(gone)
 	b.trim(b.p.window())
 }

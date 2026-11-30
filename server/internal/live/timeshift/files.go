@@ -72,8 +72,23 @@ func openPiece(p Place, dir string, n int) (*os.File, error) {
 }
 
 // removePiece deletes one piece and returns its size; a missing piece is no error.
-func removePiece(p Place, dir string, n int) (int64, error) {
-	return removeFile(p, piecePath(dir, n))
+func removePiece(s Space, p Place, dir string, n int) (int64, error) {
+	return step(s, p, func() (int64, error) { return removeFile(p, piecePath(dir, n)) })
+}
+
+// step runs fn as one step on the file system of p (Space.Do) and returns its result. The result
+// of a step that did not return in time is never read.
+func step[T any](s Space, p Place, fn func() (T, error)) (T, error) {
+	var zero T
+	res := new(T)
+	err := s.Do(p, func() (err error) {
+		*res, err = fn()
+		return err
+	})
+	if errors.Is(err, ErrNotResponding) {
+		return zero, err
+	}
+	return *res, err
 }
 
 func removeFile(p Place, rel string) (int64, error) {
@@ -94,9 +109,10 @@ func removeFile(p Place, rel string) (int64, error) {
 }
 
 // removeDir deletes the pieces of a buffer folder one by one and then the folder when it is
-// empty. A file of another name or a symlink stays, and with it the folder (SM-32).
-func removeDir(p Place, dir string) (files int, bytes int64, err error) {
-	names, err := paths.ReadDirNames(p.Root, dir, 0)
+// empty. A file of another name or a symlink stays, and with it the folder (SM-32). Each file is
+// a step of its own, so a long deletion does not hold up the checks of the location.
+func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error) {
+	names, err := step(s, p, func() ([]string, error) { return paths.ReadDirNames(p.Root, dir, 0) })
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return 0, 0, nil
@@ -108,7 +124,10 @@ func removeDir(p Place, dir string) (files int, bytes int64, err error) {
 		if !piecePattern.MatchString(name) {
 			continue
 		}
-		n, err := removeFile(p, path.Join(dir, name))
+		n, err := step(s, p, func() (int64, error) { return removeFile(p, path.Join(dir, name)) })
+		if errors.Is(err, ErrNotResponding) {
+			return files, bytes, err
+		}
 		if err != nil {
 			if first == nil && !errors.Is(err, paths.ErrNotRegular) {
 				first = err
@@ -118,7 +137,8 @@ func removeDir(p Place, dir string) (files int, bytes int64, err error) {
 		files++
 		bytes += n
 	}
-	if err := paths.RemoveEmptyDir(p.Root, dir); err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
+	err = s.Do(p, func() error { return paths.RemoveEmptyDir(p.Root, dir) })
+	if err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
 		first = err
 	}
 	return files, bytes, first

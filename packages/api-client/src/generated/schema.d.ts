@@ -8474,6 +8474,12 @@ export interface paths {
          *     `listLiveStorageCandidates` is 422 (`path` `not_candidate`). In sandbox mode a folder other than
          *     the one below the cache answers 409 `sandbox` and writes no probe there (ADR 0057, W-3). Only the
          *     role `timeshift`; any other role is 404.
+         *
+         *     A path that was the location before and is not proven to be the same folder carries `renewal`:
+         *     it may be the disk below a missing drive. Nothing is written to it then, not even the probe
+         *     (`writable` goes by the rights), and `setLiveStorageLocation` needs `renewal.confirmation`. A
+         *     file system that does not answer within 20 seconds fails `writable`, `space`, `kind` and
+         *     `mounted` with the code `not_responding`.
          */
         post: operations["validateLiveStorageLocation"];
         delete?: never;
@@ -8493,7 +8499,10 @@ export interface paths {
         /**
          * Set or change the location of a role (contract 1.51.0)
          * @description Since contract 1.51.0 (LA-16, 10 10). Only after every check of `validateLiveStorageLocation`
-         *     passed, otherwise 422 (`path` `not_candidate` or the name of the failed check). New session
+         *     passed, otherwise 422 (`path` `not_candidate`, `not_responding` or the name of the failed
+         *     check). A folder with a `renewal` is refused without its `confirmation` (422 `confirmation`
+         *     `required`) and with one for another state of the folder (`changed`: check again); the server
+         *     compares it with the folder it opens and writes nothing before. New session
          *     buffers go to the new location; running ones stay at the old one until they end. The factory
          *     cap is computed again for the new location. In sandbox mode a folder other than the one below
          *     the cache answers 409 `sandbox` (W-3). Only the role `timeshift`; any other role is 404.
@@ -18689,6 +18698,18 @@ export interface components {
             capBytes: number;
             /** @description Running session buffers. */
             buffers: number;
+            /**
+             * @description In the last two minutes the cap left no room for a piece or a new buffer, so buffers were
+             *     shortened, stopped growing or were refused. `usedBytes` does not show it: it lies below
+             *     `capBytes` again after each shortening. Absent means false.
+             */
+            capReached?: boolean;
+            /**
+             * @description The file system has not answered for 20 seconds (a network share that hangs). `freeBytes`
+             *     and `totalBytes` are then not known, and a check in that time answers `missing`. Absent
+             *     means false.
+             */
+            notResponding?: boolean;
         };
         /**
          * @description Since contract 1.51.0 (getLiveStorage, LA-16). Sums only: no buffer per profile, account or
@@ -18719,10 +18740,20 @@ export interface components {
             totalBytes?: number;
             /** @description The location in use. */
             current: boolean;
+            /**
+             * @description The file system does not answer; its type, space and rights are not known. Absent means
+             *     false.
+             */
+            notResponding?: boolean;
         };
         /** @description Since contract 1.51.0. A path of `listLiveStorageCandidates`. */
         LiveStoragePathRequest: {
             path: string;
+            /**
+             * @description `LiveStorageRenewal.confirmation`, only after the administrator confirmed the folder. Only
+             *     `setLiveStorageLocation` reads it.
+             */
+            confirmation?: string;
         };
         /**
          * @description Since contract 1.51.0. One check of 15 LA-16: `writable` exists and a write probe succeeds,
@@ -18744,10 +18775,36 @@ export interface components {
             /** Format: int64 */
             reserveBytes?: number;
         };
-        /** @description Since contract 1.51.0. `ok` when every check passed; `setLiveStorageLocation` then accepts the path. */
+        /**
+         * @description Since contract 1.51.0. `ok` when every check passed; `setLiveStorageLocation` then accepts the
+         *     path, with `renewal` only together with its confirmation.
+         */
         LiveStorageValidation: {
             ok: boolean;
             checks: components["schemas"]["LiveStorageCheck"][];
+            renewal?: components["schemas"]["LiveStorageRenewal"];
+        };
+        /**
+         * @description Since contract 1.51.0. The path was the location before, and the folder is not proven to be the
+         *     same: it may be the disk below a missing drive. The administrator confirms explicitly that the
+         *     right drive is there. `reason`: `no_proof` the marker is lost; type and device number fit, which
+         *     proves nothing (an emptied cache, but also another disk that took the number);
+         *     `other_device` the marker is lost and the device number differs (another disk, or the same one
+         *     after a remount); `other_file_system` another type than at the set-up (a missing network drive
+         *     above all); `other_marker` the marker of another location.
+         */
+        LiveStorageRenewal: {
+            /** @enum {string} */
+            reason: "no_proof" | "other_device" | "other_file_system" | "other_marker";
+            /** @description The file system now. */
+            fsType?: string;
+            /** @description The file system at the set-up. */
+            previousFsType?: string;
+            /**
+             * @description Goes back with `setLiveStorageLocation` after the confirmation. It holds for the folder as it
+             *     is now; a mount, a marker or a restart of the server that changes the folder ends it.
+             */
+            confirmation: string;
         };
         /** @description Since contract 1.51.0. What `cleanupLiveStorage` removed. */
         LiveStorageCleanup: {
@@ -18756,6 +18813,8 @@ export interface components {
             bytes: number;
             /** Format: int64 */
             at: number;
+            /** @description A location did not answer, so files may be left. Absent means false. */
+            notResponding?: boolean;
         };
         LiveAvailability: {
             outages7d?: number;

@@ -49,8 +49,10 @@ type rig struct {
 	free, total uint64
 	mounts      []Mount
 	mountID     int
-	fsType      string // overrides what the descriptor says
-	dev         int64  // is added to the device number
+	fsType      string                   // overrides what the descriptor says
+	dev         int64                    // is added to the device number
+	hang        map[string]chan struct{} // the free space of these folders waits for the channel
+	hung        int                      // how many calls did
 }
 
 func (r *rig) LiveStorageProblem(_ context.Context, role, health string, free, reserve int64, _ time.Time) {
@@ -90,9 +92,15 @@ func (r *rig) manager(sandbox bool) *Manager {
 	m := New(r.db, Options{CacheDir: r.cache, ConfigDir: r.config, Sandbox: sandbox, Notifier: r,
 		MediaRoots: func(context.Context) ([]string, error) { return []string{r.media}, nil },
 		Logger:     slog.New(slog.DiscardHandler),
-		Free: func(string) (uint64, uint64, error) {
+		Free: func(dir string) (uint64, uint64, error) {
 			r.mu.Lock()
 			defer r.mu.Unlock()
+			if ch := r.hang[dir]; ch != nil {
+				r.hung++
+				r.mu.Unlock()
+				<-ch
+				r.mu.Lock()
+			}
 			return r.free, r.total, nil
 		},
 		Mounts: func() ([]Mount, error) {
@@ -207,6 +215,27 @@ func wantFiles(t *testing.T, dir string, want ...string) {
 	}
 }
 
+// untouched reports every change of the entries of dirs from now on until the returned function
+// runs. A list of files does not show a probe that was created and deleted; the time of the folder
+// does.
+func untouched(t *testing.T, dirs ...string) func() {
+	t.Helper()
+	old := time.Unix(1_000_000_000, 0)
+	for _, d := range dirs {
+		must(t, os.Chtimes(d, old, old))
+	}
+	return func() {
+		t.Helper()
+		for _, d := range dirs {
+			fi, err := os.Stat(d)
+			must(t, err)
+			if !fi.ModTime().Equal(old) {
+				t.Errorf("something was written in %s", filepath.Base(d))
+			}
+		}
+	}
+}
+
 func checksOf(v model.LiveStorageValidation) map[string]model.LiveStorageCheck {
 	out := map[string]model.LiveStorageCheck{}
 	for _, c := range v.Checks {
@@ -217,9 +246,14 @@ func checksOf(v model.LiveStorageValidation) map[string]model.LiveStorageCheck {
 
 func wantField(t *testing.T, err error, code string) {
 	t.Helper()
+	wantFieldOf(t, err, "path", code)
+}
+
+func wantFieldOf(t *testing.T, err error, field, code string) {
+	t.Helper()
 	var v *model.ValidationError
-	if !errors.As(err, &v) || len(v.Fields) != 1 || v.Fields[0] != (model.FieldError{Field: "path", Code: code}) {
-		t.Fatalf("error %v, want path %s", err, code)
+	if !errors.As(err, &v) || len(v.Fields) != 1 || v.Fields[0] != (model.FieldError{Field: field, Code: code}) {
+		t.Fatalf("error %v, want %s %s", err, field, code)
 	}
 }
 
@@ -378,7 +412,7 @@ func TestStorageAnotherDevice(t *testing.T) {
 		t.Fatalf("device %d, want %d", got, first+7)
 	}
 
-	_, err := r.m.SetLocation(t.Context(), r.other)
+	_, err := r.m.SetLocation(t.Context(), r.other, "")
 	must(t, err)
 	r.set(func() { r.dev = 8 })
 	r.check()
@@ -558,7 +592,7 @@ func TestStorageCandidates(t *testing.T) {
 	for _, p := range []string{r.media, r.config, "/", "relative", r.other + "/", r.other + "/../other", filepath.Join(r.base, "alias")} {
 		_, err := r.m.Validate(t.Context(), p)
 		wantField(t, err, "not_candidate")
-		_, err = r.m.SetLocation(t.Context(), p)
+		_, err = r.m.SetLocation(t.Context(), p, "")
 		wantField(t, err, "not_candidate")
 	}
 }
@@ -592,7 +626,7 @@ func TestStorageValidate(t *testing.T) {
 				t.Fatalf("space %+v", s)
 			}
 			if !c.ok {
-				_, err = r.m.SetLocation(t.Context(), r.other)
+				_, err = r.m.SetLocation(t.Context(), r.other, "")
 				wantField(t, err, c.check)
 			}
 			if after := files(t, r.base); !slices.Equal(after, before) {
@@ -607,6 +641,7 @@ func TestStorageValidate(t *testing.T) {
 func TestStorageNoWriteWhereForbidden(t *testing.T) {
 	r := newRig(t).start()
 	before := files(t, r.base)
+	check := untouched(t, r.other, r.config, r.row().Path)
 	for name, v := range map[string]model.LiveStorageValidation{
 		model.LiveStorageCheckNotMedia: r.m.validate(r.other, []string{r.other}, r.mounts),
 		model.LiveStorageCheckMounted:  r.m.validate(filepath.Join(r.base, "config"), nil, nil),
@@ -617,8 +652,9 @@ func TestStorageNoWriteWhereForbidden(t *testing.T) {
 		}
 	}
 	r.set(func() { r.mounts = r.mounts[:2] })
-	_, err := r.m.prepare(r.other)
+	_, err := r.m.prepare(r.other, "")
 	wantErr(t, err, errNotMounted)
+	check()
 	if after := files(t, r.base); !slices.Equal(after, before) {
 		t.Fatalf("files %v, before %v", after, before)
 	}
@@ -629,11 +665,11 @@ func TestStorageNoWriteWhereForbidden(t *testing.T) {
 func TestStorageMove(t *testing.T) {
 	r := newRig(t).start()
 	first, factory := r.place(), r.row()
-	_, err := r.m.SetLocation(t.Context(), factory.Path)
+	_, err := r.m.SetLocation(t.Context(), factory.Path, "")
 	wantField(t, err, model.LiveStorageCheckNotSame)
 
 	r.set(func() { r.free = 200 * gb })
-	l, err := r.m.SetLocation(t.Context(), r.other)
+	l, err := r.m.SetLocation(t.Context(), r.other, "")
 	must(t, err)
 	second := r.place()
 	if l.Path != r.other || l.CapBytes != 40*gb || r.m.FactoryCap() != 40*gb || second.ID <= first.ID || second.Root.Dir() != r.other {
@@ -644,7 +680,7 @@ func TestStorageMove(t *testing.T) {
 	r.m.Failed(first, syscall.EIO) // an earlier location says nothing about the one in use
 	r.wantHealth(HealthReady)
 
-	_, err = r.m.SetLocation(t.Context(), factory.Path)
+	_, err = r.m.SetLocation(t.Context(), factory.Path, "")
 	must(t, err)
 	if third := r.place(); third.ID <= second.ID || r.row().MarkerID != factory.MarkerID {
 		t.Fatalf("place %+v, marker %s, was %s", third, r.row().MarkerID, factory.MarkerID)
@@ -662,8 +698,17 @@ func TestStorageSetUpAgain(t *testing.T) {
 	r.m = r.manager(false)
 	r.start()
 	r.wantHealth(HealthMissing)
-	wantFiles(t, r.cache)
-	_, err := r.m.SetLocation(t.Context(), row.Path)
+	check := untouched(t, r.cache)
+	v, err := r.m.Validate(t.Context(), row.Path)
+	must(t, err)
+	if !v.OK || v.Renewal == nil || v.Renewal.Reason != model.LiveStorageRenewalNoProof {
+		t.Fatalf("validation %+v, renewal %+v", v, v.Renewal)
+	}
+	_, err = r.m.SetLocation(t.Context(), row.Path, "")
+	wantFieldOf(t, err, "confirmation", "required")
+	check()
+	wantFiles(t, r.cache) // not even the folder
+	_, err = r.m.SetLocation(t.Context(), row.Path, v.Renewal.Confirmation)
 	must(t, err)
 	if again := r.row(); again.ID <= row.ID || again.MarkerID == row.MarkerID {
 		t.Fatalf("row %+v, was %+v", again, row)
@@ -717,10 +762,11 @@ func TestStorageWithPool(t *testing.T) {
 // copied database; another folder is neither opened nor written to.
 func TestSandboxTimeshiftLocationStaysInCache(t *testing.T) {
 	r := newRig(t).start()
-	_, err := r.m.SetLocation(t.Context(), r.other)
+	_, err := r.m.SetLocation(t.Context(), r.other, "")
 	must(t, err)
 	outside := r.place()
 	before := files(t, r.other)
+	check := untouched(t, r.other, r.media)
 
 	r.m = r.manager(true)
 	info := r.m.info
@@ -747,15 +793,16 @@ func TestSandboxTimeshiftLocationStaysInCache(t *testing.T) {
 	for _, p := range []string{r.other, r.media, factory + "/.."} {
 		_, err = r.m.Validate(t.Context(), p)
 		wantErr(t, err, model.ErrSandbox)
-		_, err = r.m.SetLocation(t.Context(), p)
+		_, err = r.m.SetLocation(t.Context(), p, "")
 		wantErr(t, err, model.ErrSandbox)
 	}
-	_, err = r.m.prepare(r.other)
+	_, err = r.m.prepare(r.other, "")
 	wantErr(t, err, model.ErrSandbox)
+	check()
 	wantFiles(t, r.other, before...)
 	wantFiles(t, r.media)
 
-	_, err = r.m.SetLocation(t.Context(), factory)
+	_, err = r.m.SetLocation(t.Context(), factory, "")
 	must(t, err)
 	if p := r.place(); p.Root.Dir() != factory {
 		t.Fatalf("place %+v", p)

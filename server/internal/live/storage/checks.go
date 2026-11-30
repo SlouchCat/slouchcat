@@ -1,6 +1,9 @@
 package storage
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -58,6 +61,10 @@ func (m *Manager) openFolder(path string) (folder, error) {
 	if err := m.allowed(path); err != nil {
 		return folder{}, err
 	}
+	return m.open(path)
+}
+
+func (m *Manager) open(path string) (folder, error) {
 	root, err := paths.NewRoot(path)
 	if err != nil {
 		return folder{}, err
@@ -80,6 +87,19 @@ func (m *Manager) openFolder(path string) (folder, error) {
 	return folder{r: r, root: root, path: path, info: info}, nil
 }
 
+// look opens the folder path without writing. The folder of the factory may not exist yet (an
+// emptied cache): then it opens the folder it would be created in, and f.path is not path.
+func (m *Manager) look(path string) (f folder, err error) {
+	f, err = m.openFolder(path)
+	if path != m.factoryDir() || !errors.Is(err, fs.ErrNotExist) {
+		return f, err
+	}
+	if f, err = m.open(filepath.Dir(path)); errors.Is(err, fs.ErrNotExist) {
+		f, err = m.open(m.o.CacheDir)
+	}
+	return f, err
+}
+
 // allowed refuses every folder but the one of the factory in sandbox mode (W-3, ADR 0057).
 func (m *Manager) allowed(path string) error {
 	if m.o.Sandbox && path != m.factoryDir() {
@@ -88,10 +108,12 @@ func (m *Manager) allowed(path string) error {
 	return nil
 }
 
-// mounted reports whether f lies on the mount of its own path, so it is no empty mount point. The
-// folder of the factory is part of the cache of the server and no mount of its own.
+// mounted reports whether f is a mount of its own. It proves a missing drive only where nothing is
+// mounted: the bind mount of a container also shows the folder of the host below a drive that is
+// missing there (renewal decides that). The folder of the factory is part of the cache of the
+// server and no mount of its own.
 func (m *Manager) mounted(f folder) bool {
-	if f.path == m.factoryDir() {
+	if within(f.path, m.o.CacheDir) {
 		return true
 	}
 	mounts, err := m.o.Mounts()
@@ -153,33 +175,35 @@ func writeMarker(f folder, id string) error {
 	if err := paths.Remove(f.root, markerName); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("marker: %w", err)
 	}
-	if err := createFile(f.r, markerName, id+"\n"); err != nil {
+	if err := createFile(f.r, markerName, id+"\n", true); err != nil {
 		return fmt.Errorf("marker: %w", err)
 	}
 	return nil
 }
 
-// createFile creates the file name (0600) with content and syncs it.
-func createFile(r *os.Root, name, content string) error {
+// createFile creates the file name (0600) with content. Only the marker is synced: for the probe a
+// sync would wait for everything else that is being written to a busy volume.
+func createFile(r *os.Root, name, content string, sync bool) error {
 	w, err := r.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
 	if err != nil {
 		return err
 	}
 	_, err = w.WriteString(content)
-	if err == nil {
+	if err == nil && sync {
 		err = w.Sync()
 	}
 	return errors.Join(err, w.Close())
 }
 
 // probe writes and deletes a file of its own name; a leftover of a crash goes first.
-func (m *Manager) probe(f folder) error {
-	m.probeMu.Lock()
-	defer m.probeMu.Unlock()
+func (m *Manager) probe(ctx context.Context, f folder) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := paths.Remove(f.root, probeName); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("write probe: %w", err)
 	}
-	err := createFile(f.r, probeName, "probe\n")
+	err := createFile(f.r, probeName, "probe\n", false)
 	if errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("write probe: %w", err) // not the own file
 	}
@@ -192,27 +216,117 @@ func (m *Manager) probe(f folder) error {
 	return nil
 }
 
-// prepare sets up the folder path: mounted, a write probe, the marker, the reserve and the cap of
-// the factory (W-7). The caller inserts the row. A folder that running buffers still use from an
-// earlier time keeps its marker, so they go on.
-func (m *Manager) prepare(path string) (Location, error) {
-	f, err := m.openFolder(path)
+// previous returns the location that path last was, if this server knows one: the one in use or an
+// earlier one since the start.
+func (m *Manager) previous(path string) (prev Location, ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cur.ID != 0 && m.cur.Path == path {
+		return m.cur, true
+	}
+	for _, l := range m.old {
+		if l.Path == path && l.ID > prev.ID {
+			prev, ok = l, true
+		}
+	}
+	return prev, ok
+}
+
+// renewal compares the folder f, opened with look for path, with what the location at path was. It
+// returns nil for a folder that never was one and for one that still carries its marker on its
+// type of file system. Everything else may be the disk below a missing drive («nie auf die Platte
+// darunter», 15 LA-16, SM-33), because a container shows that as a mount too. Type and device
+// number cannot prove the opposite: without the missing disk the next one may take its number
+// (sda, dm-0). They cannot disprove it either: the number of btrfs, ZFS, NFS or tmpfs changes with
+// every mount. So the administrator decides, and the reason says what differs. The confirmation
+// holds only for the folder as it is now.
+func (m *Manager) renewal(path string, f folder) *model.LiveStorageRenewal {
+	prev, ok := m.previous(path)
+	if !ok {
+		return nil
+	}
+	id, err := "", fs.ErrNotExist
+	if f.path == path {
+		id, err = readMarker(f.r)
+	}
+	out := &model.LiveStorageRenewal{FSType: f.info.fsType, PreviousFSType: prev.FSType}
+	switch {
+	case f.info.fsType != prev.FSType:
+		out.Reason = model.LiveStorageRenewalOtherFS
+	case err == nil && id == prev.MarkerID:
+		return nil
+	case err == nil:
+		out.Reason = model.LiveStorageRenewalOtherMarker
+	case f.info.dev != prev.DeviceNo:
+		out.Reason = model.LiveStorageRenewalOtherDevice
+	default:
+		out.Reason = model.LiveStorageRenewalNoProof
+	}
+	sum := sha256.Sum256(fmt.Appendf(nil, "%d|%q|%s|%q|%s|%d|%d", prev.ID, path, out.Reason, id, f.info.fsType, f.info.dev, f.info.mountID))
+	out.Confirmation = hex.EncodeToString(sum[:16])
+	return out
+}
+
+// confirmError refuses a folder that needs a confirmation (renewal): code required without one,
+// changed with one for another state of the folder.
+type confirmError struct{ code string }
+
+func (e confirmError) Error() string { return "live storage: confirmation " + e.code }
+
+// prepare sets up the folder path as one step: mounted, confirmed where renewal asks for it, a
+// write probe, the marker, the reserve and the cap of the factory (W-7). Nothing is written before
+// the confirmation, and everything is judged on the folder it then writes to. The caller inserts
+// the row. A folder that running buffers still use from an earlier time keeps its marker, so they
+// go on.
+func (m *Manager) prepare(path, confirmation string) (Location, error) {
+	return step(m, path, func(ctx context.Context) (Location, error) { return m.setUp(ctx, path, confirmation) })
+}
+
+func (m *Manager) setUp(ctx context.Context, path, confirmation string) (Location, error) {
+	f, err := m.look(path)
 	if err != nil {
 		return Location{}, err
 	}
-	defer f.close()
+	defer func() { f.close() }()
 	if !m.mounted(f) {
 		return Location{}, errNotMounted
+	}
+	if re := m.renewal(path, f); re != nil && confirmation != re.Confirmation {
+		if confirmation == "" {
+			return Location{}, confirmError{"required"}
+		}
+		return Location{}, confirmError{"changed"}
+	}
+	if err := ctx.Err(); err != nil {
+		return Location{}, err
+	}
+	if path == m.factoryDir() {
+		if err := m.makeFactoryDir(); err != nil {
+			return Location{}, err
+		}
+		made, err := m.openFolder(path)
+		if err != nil {
+			return Location{}, err
+		}
+		judged := f
+		f = made
+		judged.close()
+		if made.info != judged.info {
+			return Location{}, confirmError{"changed"} // another mount since the folder was judged
+		}
 	}
 	free, total, err := m.o.Free(path)
 	if err != nil {
 		return Location{}, err
 	}
-	if err := m.probe(f); err != nil {
+	if err := m.probe(ctx, f); err != nil {
 		return Location{}, err
 	}
 	id, err := readMarker(f.r)
 	if err != nil || !m.knownMarker(path, id) {
+		if err := ctx.Err(); err != nil {
+			return Location{}, err
+		}
 		id = ulid.Make().String()
 		if err := writeMarker(f, id); err != nil {
 			return Location{}, err

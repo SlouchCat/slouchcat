@@ -99,7 +99,7 @@ func (f *liveTimeshiftFake) Validate(_ context.Context, path string) (model.Live
 	return f.validate(path)
 }
 
-func (f *liveTimeshiftFake) SetLocation(_ context.Context, path string) (model.LiveStorageLocation, error) {
+func (f *liveTimeshiftFake) SetLocation(_ context.Context, path, _ string) (model.LiveStorageLocation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	v, err := f.validate(path)

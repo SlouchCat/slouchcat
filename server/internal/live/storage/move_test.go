@@ -79,7 +79,7 @@ func TestStorageMoveBackKeepsRunningBuffer(t *testing.T) {
 			b := r.running(pool)
 			seg := b.Segments()[0]
 			for _, p := range []string{r.other, factory} {
-				_, err := r.m.SetLocation(t.Context(), p)
+				_, err := r.m.SetLocation(t.Context(), p, "")
 				must(t, err)
 			}
 			orphan := filepath.Join(factory, timeshift.Owner{Session: ulid.Make().String(), Tune: 1}.Dir())
@@ -117,7 +117,7 @@ func TestStorageRestartAfterMove(t *testing.T) {
 			in, moves = factory, []string{r.other, factory}
 		}
 		for _, p := range moves {
-			_, err := r.m.SetLocation(t.Context(), p)
+			_, err := r.m.SetLocation(t.Context(), p, "")
 			must(t, err)
 		}
 		r.running(crashed)

@@ -69,6 +69,11 @@ type LiveStorageLocation struct {
 	ReserveBytes int64
 	CapBytes     int64 // the cap in force over all session buffers
 	Buffers      int   // running session buffers
+	// CapReached: in the last two minutes the cap left no room for a piece or a new buffer.
+	CapReached bool
+	// NotResponding: the file system does not answer (a network share that hangs). The numbers are
+	// then not known, and a check in that time answers «missing».
+	NotResponding bool
 }
 
 // LiveStorageOrphans are files of ended buffers that are still on the location.
@@ -92,6 +97,8 @@ type LiveStorageCandidate struct {
 	FreeBytes  int64
 	TotalBytes int64
 	Current    bool // the location in use
+	// NotResponding: the file system does not answer; type, space and rights are not known.
+	NotResponding bool
 }
 
 // Names of the checks of validateLiveStorageLocation (15 LA-16).
@@ -117,8 +124,28 @@ type LiveStorageCheck struct {
 
 // LiveStorageValidation is the answer of validateLiveStorageLocation.
 type LiveStorageValidation struct {
-	OK     bool // every check passed; setLiveStorageLocation accepts the path
+	OK     bool // every check passed; setLiveStorageLocation accepts the path, with Renewal only confirmed
 	Checks []LiveStorageCheck
+	// Renewal is set when path was the location and is not proven to be the same folder.
+	Renewal *LiveStorageRenewal
+}
+
+// Reasons of LiveStorageRenewal.
+const (
+	LiveStorageRenewalNoProof     = "no_proof"          // the marker is lost; type and device number fit, which proves nothing
+	LiveStorageRenewalOtherDevice = "other_device"      // the marker is lost and the device number differs (also after a remount)
+	LiveStorageRenewalOtherFS     = "other_file_system" // another type of file system than at the set-up
+	LiveStorageRenewalOtherMarker = "other_marker"      // the marker of another location
+)
+
+// LiveStorageRenewal is what differs at a path that was the location before. The folder may be the
+// disk below a missing drive, so the administrator confirms that it is the right one.
+type LiveStorageRenewal struct {
+	Reason         string
+	FSType         string // now
+	PreviousFSType string // at the set-up
+	// Confirmation goes back with setLiveStorageLocation; it holds for the folder as it is now.
+	Confirmation string
 }
 
 // LiveStorageCleanup is what cleanupLiveStorage removed.
@@ -126,4 +153,6 @@ type LiveStorageCleanup struct {
 	Buffers int
 	Bytes   int64
 	At      time.Time
+	// NotResponding: the location did not answer, so files may be left.
+	NotResponding bool
 }

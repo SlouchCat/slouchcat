@@ -2,10 +2,12 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
@@ -26,6 +28,8 @@ const (
 	codeMedia        = "media"         // not_media: a media folder
 	codeConfig       = "config"        // not_media: /config
 	codeSame         = "same"          // not_same
+
+	codeNotResponding = "not_responding" // writable, space, kind, mounted: the file system does not answer
 )
 
 const (
@@ -67,14 +71,15 @@ func (m *Manager) location() model.LiveStorageLocation {
 		Health: loc.Health, HealthSince: loc.HealthSince, LastCheck: loc.CheckedAt, ReserveBytes: loc.ReserveBytes,
 		CapBytes: loc.CapBytes}
 	if loc.ID != 0 && loc.Health != HealthMissing && m.allowed(loc.Path) == nil {
-		if free, total, err := m.o.Free(loc.Path); err == nil {
+		if free, total, err := m.free(loc.Path); err == nil {
 			out.FreeBytes, out.TotalBytes, out.ReserveBytes = toInt64(free), toInt64(total), reserveOf(loc, total)
 		}
 	}
 	if b := m.sessionBuffers(); b != nil {
 		st := b.Stats()
-		out.UsedBytes, out.Buffers, out.CapBytes = st.Bytes, st.Buffers, st.EffectiveCap
+		out.UsedBytes, out.Buffers, out.CapBytes, out.CapReached = st.Bytes, st.Buffers, st.EffectiveCap, st.CapReached
 	}
+	out.NotResponding = m.notResponding(loc.Path)
 	return out
 }
 
@@ -83,9 +88,9 @@ func (m *Manager) location() model.LiveStorageLocation {
 // nor a media folder. In sandbox mode only the folder of the factory (W-3).
 func (m *Manager) Candidates(ctx context.Context) ([]model.LiveStorageCandidate, error) {
 	cur := m.snapshot()
-	out := []model.LiveStorageCandidate{m.candidate(m.factoryDir(), cur)}
 	if m.o.Sandbox {
-		return out, nil
+		c, _ := m.candidate(m.factoryDir(), cur)
+		return []model.LiveStorageCandidate{c}, nil
 	}
 	mounts, err := m.o.Mounts()
 	if err != nil {
@@ -104,31 +109,50 @@ func (m *Manager) Candidates(ctx context.Context) ([]model.LiveStorageCandidate,
 			slices.ContainsFunc(taken, func(d string) bool { return shares(p, d, mounts) }) {
 			continue
 		}
-		if root, err := paths.NewRoot(p); err == nil && paths.MayDeleteIn(root, ".") == nil {
-			found = append(found, p)
-		}
+		found = append(found, p)
 	}
 	slices.Sort(found)
-	for _, p := range slices.Compact(found) {
-		if len(out) == maxCandidates {
-			break
+	found = append([]string{m.factoryDir()}, slices.Compact(found)...)
+	found = found[:min(len(found), maxCandidates)]
+	// Side by side, so that several shares that hang cost the time of one.
+	list, writable := make([]model.LiveStorageCandidate, len(found)), make([]bool, len(found))
+	var wg sync.WaitGroup
+	for i, p := range found {
+		wg.Go(func() { list[i], writable[i] = m.candidate(p, cur) })
+	}
+	wg.Wait()
+	var out []model.LiveStorageCandidate
+	for i, c := range list {
+		if i == 0 || writable[i] {
+			out = append(out, c)
 		}
-		out = append(out, m.candidate(p, cur))
 	}
 	return out, nil
 }
 
-// candidate describes the folder p; what cannot be read stays empty.
-func (m *Manager) candidate(p string, cur Location) model.LiveStorageCandidate {
-	c := model.LiveStorageCandidate{Path: p, Current: cur.Path == p}
-	if f, err := m.openFolder(p); err == nil {
-		c.FSType = f.info.fsType
-		f.close()
+// candidate describes the folder p in one step and reports whether the server may write there.
+// What cannot be read stays empty; one that does not answer stays in the list and says so.
+func (m *Manager) candidate(p string, cur Location) (model.LiveStorageCandidate, bool) {
+	type seen struct {
+		c        model.LiveStorageCandidate
+		writable bool
 	}
-	if free, total, err := m.o.Free(p); err == nil {
-		c.FreeBytes, c.TotalBytes = toInt64(free), toInt64(total)
+	base := model.LiveStorageCandidate{Path: p, Current: cur.Path == p}
+	s, err := step(m, p, func(context.Context) (seen, error) {
+		s := seen{c: base}
+		if f, err := m.openFolder(p); err == nil {
+			s.c.FSType, s.writable = f.info.fsType, paths.MayDeleteIn(f.root, ".") == nil
+			f.close()
+		}
+		if free, total, err := m.o.Free(p); err == nil {
+			s.c.FreeBytes, s.c.TotalBytes = toInt64(free), toInt64(total)
+		}
+		return s, nil
+	})
+	if hangs(err) {
+		return model.LiveStorageCandidate{Path: p, Current: base.Current, NotResponding: true}, true // the step may still read base
 	}
-	return c
+	return s.c, s.writable
 }
 
 func (m *Manager) mediaRoots(ctx context.Context) ([]string, error) {
@@ -205,72 +229,113 @@ func (m *Manager) Validate(ctx context.Context, path string) (model.LiveStorageV
 }
 
 // validate checks the candidate path. The write probe comes last and only where the server may
-// write: in a mounted folder that is no media folder. The location in use passes not_same while
-// it is missing, so the administrator can set it up again (a lost marker, an emptied cache).
+// write: in a mounted folder that is no media folder and needs no confirmation (renewal).
+// Otherwise nothing is written, not even the folder of the factory; where only the confirmation is
+// missing, «writable» goes by the rights, and the set-up probes after it. The location in use
+// passes not_same while it is missing, so the administrator can set it up again (a lost marker, an
+// emptied cache).
 func (m *Manager) validate(path string, media []string, mounts []Mount) model.LiveStorageValidation {
-	failed := func(c *model.LiveStorageCheck, code string) { c.OK, c.Code = false, code }
-	writable := model.LiveStorageCheck{Name: model.LiveStorageCheckWritable, OK: true}
-	space := model.LiveStorageCheck{Name: model.LiveStorageCheckSpace, OK: true}
-	kind := model.LiveStorageCheck{Name: model.LiveStorageCheckKind, OK: true}
-	mounted := model.LiveStorageCheck{Name: model.LiveStorageCheckMounted, OK: true}
 	notMedia := model.LiveStorageCheck{Name: model.LiveStorageCheckNotMedia, OK: true}
 	notSame := model.LiveStorageCheck{Name: model.LiveStorageCheckNotSame, OK: true}
-
 	if slices.ContainsFunc(media, func(d string) bool { return shares(path, d, mounts) }) {
-		failed(&notMedia, codeMedia)
+		fail(&notMedia, codeMedia)
 	} else if shares(path, m.o.ConfigDir, mounts) {
-		failed(&notMedia, codeConfig)
+		fail(&notMedia, codeConfig)
 	}
 	if cur := m.snapshot(); cur.ID != 0 && cur.Path == path && cur.Health != HealthMissing {
-		failed(&notSame, codeSame)
+		fail(&notSame, codeSame)
 	}
-	var err error
-	if path == m.factoryDir() && notMedia.OK {
-		err = m.makeFactoryDir()
-	}
-	var f folder
-	if err == nil {
-		f, err = m.openFolder(path)
-	}
-	if err != nil {
-		failed(&writable, codeMissing)
-		failed(&kind, codeMissing)
-		failed(&mounted, codeNotMounted)
-	} else {
-		defer f.close()
-		kind.FSType = f.info.fsType
-		switch {
-		case f.info.fsType == FSTmpfs:
-			kind.Warning, kind.Code = true, codeTmpfs
-		case paths.FSType(f.info.fsType).IsNetwork():
-			kind.Warning, kind.Code = true, codeNetwork
-		}
-		if !m.mounted(f) {
-			failed(&mounted, codeNotMounted)
-		}
-		if !mounted.OK || !notMedia.OK || !notSame.OK {
-			failed(&writable, codeNotChecked)
-		} else if m.probe(f) != nil {
-			failed(&writable, codeUnwritable)
+	s, err := step(m, path, func(ctx context.Context) (folderChecks, error) {
+		return m.checkFolder(ctx, path, notMedia.OK && notSame.OK), nil
+	})
+	if hangs(err) {
+		s = newFolderChecks()
+		for _, c := range []*model.LiveStorageCheck{&s.writable, &s.space, &s.kind, &s.mounted} {
+			fail(c, codeNotResponding)
 		}
 	}
-	if free, total, err := m.o.Free(path); err != nil {
-		failed(&space, codeBelowReserve)
-	} else {
-		fb, reserve := toInt64(free), reserveOf(Location{ReserveBytes: defaultReserveBytes, ReservePct: defaultReservePct}, total)
-		space.FreeBytes, space.ReserveBytes = &fb, &reserve
-		if fb <= reserve {
-			failed(&space, codeBelowReserve)
-		}
-	}
-	out := model.LiveStorageValidation{Checks: []model.LiveStorageCheck{writable, space, kind, mounted, notMedia, notSame}}
+	out := model.LiveStorageValidation{Renewal: s.renewal,
+		Checks: []model.LiveStorageCheck{s.writable, s.space, s.kind, s.mounted, notMedia, notSame}}
 	out.OK = !slices.ContainsFunc(out.Checks, func(c model.LiveStorageCheck) bool { return !c.OK })
 	return out
 }
 
+func fail(c *model.LiveStorageCheck, code string) { c.OK, c.Code = false, code }
+
+// folderChecks are the checks that read the file system of a folder.
+type folderChecks struct {
+	writable, space, kind, mounted model.LiveStorageCheck
+	renewal                        *model.LiveStorageRenewal
+}
+
+func newFolderChecks() folderChecks {
+	return folderChecks{writable: model.LiveStorageCheck{Name: model.LiveStorageCheckWritable, OK: true},
+		space:   model.LiveStorageCheck{Name: model.LiveStorageCheckSpace, OK: true},
+		kind:    model.LiveStorageCheck{Name: model.LiveStorageCheckKind, OK: true},
+		mounted: model.LiveStorageCheck{Name: model.LiveStorageCheckMounted, OK: true}}
+}
+
+// checkFolder runs them for path as one step; mayWrite is false when another check failed.
+func (m *Manager) checkFolder(ctx context.Context, path string, mayWrite bool) folderChecks {
+	s := newFolderChecks()
+	f, err := m.look(path)
+	if err == nil {
+		defer func() { f.close() }()
+		if s.renewal = m.renewal(path, f); s.renewal == nil && f.path != path && mayWrite && ctx.Err() == nil {
+			var made folder
+			if err = m.makeFactoryDir(); err == nil {
+				made, err = m.openFolder(path)
+			}
+			if err == nil {
+				f.close()
+				f = made
+			}
+		}
+	}
+	if err != nil {
+		fail(&s.writable, codeMissing)
+		fail(&s.kind, codeMissing)
+		fail(&s.mounted, codeNotMounted)
+	} else {
+		s.kind.FSType = f.info.fsType
+		switch {
+		case f.info.fsType == FSTmpfs:
+			s.kind.Warning, s.kind.Code = true, codeTmpfs
+		case paths.FSType(f.info.fsType).IsNetwork():
+			s.kind.Warning, s.kind.Code = true, codeNetwork
+		}
+		if !m.mounted(f) {
+			fail(&s.mounted, codeNotMounted)
+		}
+		switch {
+		case !s.mounted.OK || !mayWrite:
+			fail(&s.writable, codeNotChecked)
+		case s.renewal != nil && paths.MayDeleteIn(f.root, ".") != nil,
+			s.renewal == nil && m.probe(ctx, f) != nil:
+			fail(&s.writable, codeUnwritable)
+		}
+	}
+	if free, total, err := m.o.Free(path); err != nil && (f.r == nil || f.path == path) {
+		fail(&s.space, codeBelowReserve)
+	} else {
+		if err != nil { // the folder does not exist yet
+			free, total, err = m.o.Free(f.path)
+		}
+		fb, reserve := toInt64(free), reserveOf(Location{ReserveBytes: defaultReserveBytes, ReservePct: defaultReservePct}, total)
+		s.space.FreeBytes, s.space.ReserveBytes = &fb, &reserve
+		if err != nil || fb <= reserve {
+			fail(&s.space, codeBelowReserve)
+		}
+	}
+	return s
+}
+
 // SetLocation moves the location to path after every check passed. New buffers start there, with
-// the factory cap computed again (W-7); running ones stay at the old location until they end.
-func (m *Manager) SetLocation(ctx context.Context, path string) (model.LiveStorageLocation, error) {
+// the factory cap computed again (W-7); running ones stay at the old location until they end. A
+// folder that Validate answers with a renewal needs its confirmation: a *model.ValidationError
+// (confirmation required, or changed when the folder is not what was confirmed), and nothing is
+// written.
+func (m *Manager) SetLocation(ctx context.Context, path, confirmation string) (model.LiveStorageLocation, error) {
 	m.setMu.Lock()
 	defer m.setMu.Unlock()
 	v, err := m.Validate(ctx, path)
@@ -279,12 +344,21 @@ func (m *Manager) SetLocation(ctx context.Context, path string) (model.LiveStora
 	}
 	// «not_checked» is never alone: the check that failed names the cause.
 	for _, c := range v.Checks {
+		if !c.OK && c.Code == codeNotResponding {
+			return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("path", codeNotResponding)
+		}
 		if !c.OK && c.Code != codeNotChecked {
 			return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("path", c.Name)
 		}
 	}
-	loc, err := m.prepare(path)
-	if err != nil { // the folder changed since the checks
+	loc, err := m.prepare(path, confirmation)
+	var confirm confirmError
+	switch {
+	case errors.As(err, &confirm):
+		return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("confirmation", confirm.code)
+	case hangs(err):
+		return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("path", codeNotResponding)
+	case err != nil: // the folder changed since the checks
 		m.o.Logger.WarnContext(ctx, "live storage move", "err", err)
 		return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("path", model.LiveStorageCheckWritable)
 	}

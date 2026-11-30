@@ -1073,8 +1073,10 @@ type LiveStorageService interface {
 	// sandbox mode (no write probe there).
 	Validate(ctx context.Context, path string) (model.LiveStorageValidation, error)
 	// SetLocation moves the location to path after every check passed: *model.ValidationError
-	// (path not_candidate or the name of the failed check), model.ErrSandbox as Validate.
-	SetLocation(ctx context.Context, path string) (model.LiveStorageLocation, error)
+	// (path not_candidate, not_responding or the name of the failed check), model.ErrSandbox as
+	// Validate. A folder with a renewal needs its confirmation: *model.ValidationError
+	// (confirmation required or changed), before anything is written.
+	SetLocation(ctx context.Context, path, confirmation string) (model.LiveStorageLocation, error)
 	// Check checks the location now and answers it with its health.
 	Check(ctx context.Context) (model.LiveStorageLocation, error)
 	// Cleanup removes the files of ended session buffers now and answers what it removed.

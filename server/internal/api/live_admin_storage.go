@@ -31,7 +31,7 @@ func toLiveStorageLocation(l model.LiveStorageLocation) gen.LiveStorageLocation 
 	return gen.LiveStorageLocation{Role: gen.LiveStorageRole(l.Role), Path: l.Path, FsType: optString(l.FSType),
 		Health: gen.LiveStorageHealth(l.Health), HealthSince: optMs(l.HealthSince), LastCheck: optMs(l.LastCheck),
 		FreeBytes: l.FreeBytes, TotalBytes: optInt64(l.TotalBytes), UsedBytes: l.UsedBytes, ReserveBytes: l.ReserveBytes,
-		CapBytes: l.CapBytes, Buffers: l.Buffers}
+		CapBytes: l.CapBytes, Buffers: l.Buffers, CapReached: optTrue(l.CapReached), NotResponding: optTrue(l.NotResponding)}
 }
 
 func toLiveStorage(st model.LiveStorage) gen.LiveStorage {
@@ -49,6 +49,10 @@ func toLiveStorageValidation(v model.LiveStorageValidation) gen.LiveStorageValid
 	for _, c := range v.Checks {
 		out.Checks = append(out.Checks, gen.LiveStorageCheck{Name: gen.LiveStorageCheckName(c.Name), Ok: c.OK, Warning: optTrue(c.Warning),
 			Code: optString(c.Code), FsType: optString(c.FSType), FreeBytes: c.FreeBytes, ReserveBytes: c.ReserveBytes})
+	}
+	if r := v.Renewal; r != nil {
+		out.Renewal = &gen.LiveStorageRenewal{Reason: gen.LiveStorageRenewalReason(r.Reason), FsType: optString(r.FSType),
+			PreviousFsType: optString(r.PreviousFSType), Confirmation: r.Confirmation}
 	}
 	return out
 }
@@ -114,7 +118,7 @@ func (s *server) ListLiveStorageCandidates(ctx context.Context, _ gen.ListLiveSt
 	out := make(gen.ListLiveStorageCandidates200JSONResponse, 0, len(list))
 	for _, c := range list {
 		out = append(out, gen.LiveStorageCandidate{Path: c.Path, FsType: optString(c.FSType), FreeBytes: c.FreeBytes,
-			TotalBytes: optInt64(c.TotalBytes), Current: c.Current})
+			TotalBytes: optInt64(c.TotalBytes), Current: c.Current, NotResponding: optTrue(c.NotResponding)})
 	}
 	return out, nil
 }
@@ -136,7 +140,8 @@ func (s *server) SetLiveStorageLocation(ctx context.Context, req gen.SetLiveStor
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	l, err := svc.SetLocation(ctx, deref(req.Body).Path)
+	body := deref(req.Body)
+	l, err := svc.SetLocation(ctx, body.Path, deref(body.Confirmation))
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
@@ -164,7 +169,8 @@ func (s *server) CleanupLiveStorage(ctx context.Context, _ gen.CleanupLiveStorag
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	return gen.CleanupLiveStorage200JSONResponse{Buffers: c.Buffers, Bytes: c.Bytes, At: c.At.UnixMilli()}, nil
+	return gen.CleanupLiveStorage200JSONResponse{Buffers: c.Buffers, Bytes: c.Bytes, At: c.At.UnixMilli(),
+		NotResponding: optTrue(c.NotResponding)}, nil
 }
 
 func (e liveProblem) VisitGetLiveStorageResponse(w http.ResponseWriter) error { return e.visit(w) }

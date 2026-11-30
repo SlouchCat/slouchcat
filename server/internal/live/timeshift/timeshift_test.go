@@ -605,6 +605,98 @@ func TestTimeshiftSweepWhileOpening(t *testing.T) {
 	}
 }
 
+// TestTimeshiftNotResponding: on a location that hangs, a lower cap drops one piece and not every
+// piece down to the least, the cleanup says that it could not look, and the bytes that could not
+// be deleted stay counted until the buffer ends.
+func TestTimeshiftNotResponding(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(2*time.Minute, b)
+	r.quiet(b)
+	pieces, bytes := len(files(t, r.dir)), r.pool.Stats().Bytes
+	list := func() int {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return len(b.pieces)
+	}
+	before := list()
+	r.space.set(func(s *fakeSpace) { s.hang = true })
+	r.pool.SetSettings(60, 1)
+	if got := list(); got != before-1 {
+		t.Fatalf("%d pieces, want %d", got, before-1)
+	}
+	if got := r.pool.Stats().Bytes; got != bytes {
+		t.Fatalf("%d bytes counted, want %d: nothing was deleted", got, bytes)
+	}
+	if c, err := r.pool.Cleanup(context.Background()); err != nil || !c.NotResponding || c.Buffers != 0 {
+		t.Fatalf("cleanup %+v %v", c, err)
+	}
+	if got := len(files(t, r.dir)); got != pieces {
+		t.Fatalf("%d files, want %d", got, pieces)
+	}
+	r.space.set(func(s *fakeSpace) { s.hang = false })
+	b.Close()
+	<-b.Deleted()
+	if got := r.pool.Stats().Bytes; got != 0 || len(files(t, r.dir)) != 0 {
+		t.Fatalf("%d bytes counted, files %v after the end", got, files(t, r.dir))
+	}
+}
+
+// TestTimeshiftCapReached: the state is on while the cap keeps shortening, although the bytes lie
+// below the cap after each time; it goes 2 minutes later, at once with a new cap, and the reserve
+// does not set it.
+func TestTimeshiftCapReached(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(time.Minute, b)
+	if r.pool.Stats().CapReached {
+		t.Fatal("reached without a cap")
+	}
+	// Room for three more pieces: more than the writer still has in its queue, less than a minute.
+	limit := r.pool.Stats().Bytes * 3 / 2
+	r.pool.SetSettings(60, limit)
+	if r.pool.Stats().CapReached {
+		t.Fatal("reached below the cap")
+	}
+	r.advance(time.Minute, b)
+	waitFor(t, "the cap to be reached", func() bool { return r.pool.Stats().CapReached })
+	r.pool.SetSettings(60, 100*limit)
+	if r.pool.Stats().CapReached {
+		t.Fatal("reached after the cap was raised")
+	}
+	r.space.set(func(s *fakeSpace) { s.fixed, s.reserve = 1, 1 })
+	r.advance(30*time.Second, b)
+	r.quiet(b)
+	if r.pool.Stats().CapReached {
+		t.Fatal("the reserve counts as the cap")
+	}
+
+	// Nothing writes any more: a refused buffer sets the state, and it goes after two minutes.
+	b.Close()
+	<-b.Deleted()
+	r.space.set(func(s *fakeSpace) { s.fixed, s.reserve = 0, 0 })
+	r.pool.SetSettings(60, 1)
+	if r.pool.Stats().CapReached {
+		t.Fatal("reached by an empty pool")
+	}
+	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, r.h, r.now); !errors.Is(err, ErrStorageFull) {
+		t.Fatalf("open over the cap: %v", err)
+	}
+	for _, step := range []struct {
+		after time.Duration
+		want  bool
+	}{{0, true}, {capRecent - time.Second, true}, {time.Second, false}} {
+		r.mu.Lock()
+		r.clock = r.clock.Add(step.after)
+		r.mu.Unlock()
+		if got := r.pool.Stats().CapReached; got != step.want {
+			t.Fatalf("reached %t at %s, want %t", got, r.clockNow().Format(time.TimeOnly), step.want)
+		}
+	}
+}
+
 func equalStrings(a, b []string) bool {
 	if len(a) != len(b) {
 		return false

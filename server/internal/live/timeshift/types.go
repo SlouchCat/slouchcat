@@ -62,6 +62,9 @@ var (
 	ErrStorageFull = errors.New("timeshift: storage full")
 	// ErrStorageMissing: the location is missing, unwritable, carries another marker or file system.
 	ErrStorageMissing = errors.New("timeshift: storage missing")
+	// ErrNotResponding: the file system of the location does not answer (a network share that
+	// hangs); the call went on without it.
+	ErrNotResponding = errors.New("timeshift: storage not responding")
 	// ErrClosed: the buffer or the pool is closed.
 	ErrClosed = errors.New("timeshift: closed")
 	// ErrGone: the segment or entry is not in the window (dropped, never there).
@@ -119,6 +122,11 @@ type Space interface {
 	// (max of reserve_bytes and reserve_pct of the volume). nil, or an error wrapping
 	// ErrStorageFull (the free space would fall below the reserve) or ErrStorageMissing.
 	Room(p Place, need int64) error
+	// Do runs fn, one short step on the file system of p, one at a time per location. When fn
+	// does not return in time, Do returns an error wrapping ErrNotResponding and fn may still run:
+	// the caller must not read what it writes. Until it returns, every further step on that
+	// location is refused at once, so at most one is ever stuck.
+	Do(p Place, fn func() error) error
 	// Failed reports a write error on p: the location takes its health (full on ENOSPC,
 	// unwritable otherwise) and the administrators get the notice «Speicher».
 	Failed(p Place, err error)
@@ -191,6 +199,10 @@ type Stats struct {
 	MaxMinutes    int
 	CapBytes      int64 // the setting; 0 = the factory cap
 	EffectiveCap  int64 // the cap in force; 0 = none known
+	// CapReached: in the last capRecent the cap left no room for a piece or a new buffer, so
+	// buffers were shortened, stopped growing or were refused. Bytes alone do not show it: they
+	// lie below the cap again after each shortening.
+	CapReached bool
 }
 
 // Options configure a Pool.

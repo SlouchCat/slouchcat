@@ -94,8 +94,12 @@ type Manager struct {
 	o    Options
 	info func(*os.File) (folderInfo, error) // dirInfo; tests replace it
 
-	setMu   sync.Mutex // serialises Start, the checks and SetLocation
-	probeMu sync.Mutex // one write probe at a time: it has a fixed name
+	stepTimeout time.Duration // tests shorten it
+
+	setMu sync.Mutex // serialises Start, the checks and SetLocation
+
+	workersMu sync.Mutex
+	workers   map[string]*worker // by folder; the folders are locations and candidates
 
 	mu       sync.Mutex
 	cur      Location           // the location in use; ID 0: the set-up of the factory failed
@@ -121,6 +125,7 @@ func New(db *store.DB, o Options) *Manager {
 		o.Logger = slog.Default()
 	}
 	return &Manager{db: db, read: liveq.New(db.Read), o: o, info: dirInfo, old: map[int64]Location{},
+		stepTimeout: stepTimeout, workers: map[string]*worker{},
 		notified: map[string]bool{}, dirty: make(chan struct{}, 1)}
 }
 
@@ -177,18 +182,17 @@ func (m *Manager) Run(ctx context.Context) {
 
 // setupFactory creates <cache>/live/timeshift and its row. Called under setMu.
 func (m *Manager) setupFactory(ctx context.Context) error {
-	err := m.makeFactoryDir()
-	var loc Location
-	if err == nil {
-		loc, err = m.prepare(m.factoryDir())
-	}
+	loc, err := m.prepare(m.factoryDir(), "")
 	if err == nil {
 		return m.use(ctx, loc)
 	}
 	m.o.Logger.WarnContext(ctx, "live storage set-up", "err", err)
 	health := HealthUnwritable
-	if noSpace(err) {
+	switch {
+	case noSpace(err):
 		health = HealthFull
+	case hangs(err):
+		health = HealthMissing
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -223,7 +227,7 @@ func (m *Manager) use(ctx context.Context, loc Location) error {
 	if err != nil {
 		return fmt.Errorf("live storage: save location: %w", err)
 	}
-	free, total, _ := m.o.Free(loc.Path)
+	free, total, _ := m.free(loc.Path)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.cur.ID != 0 {
@@ -276,40 +280,55 @@ func (m *Manager) check(ctx context.Context) error {
 	if loc.ID == 0 {
 		return m.setupFactory(ctx)
 	}
-	health, dev, free, total, err := m.examine(loc)
+	e, err := step(m, loc.Path, func(ctx context.Context) (examined, error) { return m.examine(ctx, loc) })
+	if hangs(err) {
+		e = examined{health: HealthMissing, dev: loc.DeviceNo}
+	}
+	health, free, total := e.health, e.free, e.total
 	if err != nil {
 		m.o.Logger.WarnContext(ctx, "live storage", "location_id", loc.ID, "health", health, "err", err)
 	}
 	m.mu.Lock()
-	m.cur.DeviceNo, m.cur.CheckedAt = dev, m.o.Now()
+	m.cur.DeviceNo, m.cur.CheckedAt = e.dev, m.o.Now()
 	m.setHealthLocked(health, free, total)
 	m.mu.Unlock()
 	return m.save(ctx)
 }
 
+// examined is what the full check of a location found.
+type examined struct {
+	health      string
+	dev         int64
+	free, total uint64
+}
+
 // examine is the full check of loc with the write probe; err says why it is not usable.
-func (m *Manager) examine(loc Location) (health string, dev int64, free, total uint64, err error) {
-	if dev, err = m.verify(loc); err != nil {
-		return HealthMissing, loc.DeviceNo, 0, 0, err
+func (m *Manager) examine(ctx context.Context, loc Location) (e examined, err error) {
+	e = examined{health: HealthMissing, dev: loc.DeviceNo}
+	if e.dev, err = m.verify(loc); err != nil {
+		e.dev = loc.DeviceNo
+		return e, err
 	}
-	if free, total, err = m.o.Free(loc.Path); err != nil {
-		return HealthMissing, dev, 0, 0, err
+	if e.free, e.total, err = m.o.Free(loc.Path); err != nil {
+		return e, err
 	}
 	f, err := m.openFolder(loc.Path)
 	if err != nil {
-		return HealthMissing, dev, free, total, err
+		return e, err
 	}
 	defer f.close()
-	if f.info.dev != dev {
-		return HealthMissing, dev, 0, 0, errNotMounted // unmounted since verify: no probe there
+	if f.info.dev != e.dev {
+		return e, errNotMounted // unmounted since verify: no probe there
 	}
-	switch err = m.probe(f); {
+	switch err = m.probe(ctx, f); {
 	case noSpace(err):
-		return HealthFull, dev, free, total, err
+		e.health = HealthFull
 	case err != nil:
-		return HealthUnwritable, dev, free, total, err
+		e.health = HealthUnwritable
+	default:
+		e.health = spaceHealth(loc, e.free, e.total)
 	}
-	return spaceHealth(loc, free, total), dev, free, total, nil
+	return e, err
 }
 
 // save writes what the checks found of the location in use. Called under setMu.
@@ -416,11 +435,14 @@ func (m *Manager) Room(p timeshift.Place, need int64) error {
 	if !ok {
 		return fmt.Errorf("live storage %d: %w", p.ID, timeshift.ErrStorageMissing)
 	}
-	_, err := m.verify(loc)
-	var free, total uint64
-	if err == nil {
-		free, total, err = m.o.Free(loc.Path)
-	}
+	type space struct{ free, total uint64 }
+	s, err := step(m, loc.Path, func(context.Context) (s space, err error) {
+		if _, err = m.verify(loc); err == nil {
+			s.free, s.total, err = m.o.Free(loc.Path)
+		}
+		return s, err
+	})
+	free, total := s.free, s.total
 	if err != nil {
 		m.found(p.ID, HealthMissing, 0, 0)
 		return errors.Join(timeshift.ErrStorageMissing, err)
@@ -437,8 +459,11 @@ func (m *Manager) Room(p timeshift.Place, need int64) error {
 // Failed takes a write error on p (10 10.3): a full disk is «full», anything else «unwritable».
 func (m *Manager) Failed(p timeshift.Place, err error) {
 	health := HealthUnwritable
-	if noSpace(err) {
+	switch {
+	case noSpace(err):
 		health = HealthFull
+	case hangs(err):
+		health = HealthMissing
 	}
 	m.o.Logger.Warn("live storage write", "location_id", p.ID, "health", health, "err", err)
 	m.found(p.ID, health, 0, 0)
