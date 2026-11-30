@@ -335,7 +335,9 @@ func TestGuideProgrammeImageNeedsVisibleProgramme(t *testing.T) {
 // guideFetchFn adapts a function to catalog.Fetcher.
 type guideFetchFn func(ctx context.Context, r catalog.Request) (*catalog.Response, error)
 
-func (f guideFetchFn) Get(ctx context.Context, r catalog.Request) (*catalog.Response, error) { return f(ctx, r) }
+func (f guideFetchFn) Get(ctx context.Context, r catalog.Request) (*catalog.Response, error) {
+	return f(ctx, r)
+}
 
 // guideRecorder keeps the log records of the image store.
 type guideRecorder struct {
