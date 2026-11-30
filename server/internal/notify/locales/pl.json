@@ -85,5 +85,15 @@
   "live_deferred_memory": "Kanał {{channel}} jest odłożony od {{time}}: nie mógł się uruchomić, bo system operacyjny ma za mało pamięci. Slouchcat sam go uruchomi, gdy zwolni się miejsce.",
   "live_deferred_yielded": "Kanał {{channel}} jest odłożony od {{time}}: działał bez widzów i zwolnił miejsce dla nowego widza. Slouchcat sam go uruchomi, gdy zwolni się miejsce.",
   "live_deferred_start_subject": "Kanały stałe odłożone po uruchomieniu",
-  "live_deferred_start_body": "Po uruchomieniu serwera kanały stałe są odłożone (liczba: {{count}}). Nie mogły się jeszcze uruchomić; Slouchcat sam je uruchomi, gdy zwolni się miejsce lub ich źródło pozwoli na połączenie."
+  "live_deferred_start_body": "Po uruchomieniu serwera kanały stałe są odłożone (liczba: {{count}}). Nie mogły się jeszcze uruchomić; Slouchcat sam je uruchomi, gdy zwolni się miejsce lub ich źródło pozwoli na połączenie.",
+  "live_storage_low_subject": "Telewizja na żywo: miejsce przechowywania „Timeshift” prawie pełne",
+  "live_storage_low_body": "Od {{time}} w miejscu przechowywania „Timeshift” zostało tylko {{free}} wolnego miejsca; rezerwa wynosi {{reserve}}. Timeshift działa jeszcze normalnie. Zwolnij miejsce lub wybierz większy dysk w sekcji Administracja › Telewizja na żywo › Timeshift i pamięć masowa.",
+  "live_storage_full_subject": "Telewizja na żywo: miejsce przechowywania „Timeshift” pełne",
+  "live_storage_full_body": "Miejsce przechowywania „Timeshift” jest pełne od {{time}}: wolne {{free}}, rezerwa {{reserve}}. Slouchcat skraca największe bufory, a nowi widzowie oglądają bez przesunięcia czasowego. Oglądanie na żywo trwa dalej. Zwolnij miejsce: gdy przez 60 sekund będzie dość miejsca, nowe bufory uruchomią się same.",
+  "live_storage_missing_subject": "Telewizja na żywo: brak miejsca przechowywania „Timeshift”",
+  "live_storage_missing_body": "Od {{time}} nie można znaleźć miejsca przechowywania „Timeshift”; może któryś dysk nie jest zamontowany. Slouchcat nie zapisuje w żadnym innym folderze, a wszyscy oglądają dalej na żywo bez przesunięcia czasowego. Gdy miejsce przechowywania znów będzie dostępne, nowe bufory uruchomią się same po 60 sekundach. Więcej w sekcji Administracja › Telewizja na żywo › Timeshift i pamięć masowa.",
+  "live_storage_unwritable_subject": "Telewizja na żywo: nie można zapisywać w miejscu przechowywania „Timeshift”",
+  "live_storage_unwritable_body": "Od {{time}} Slouchcat nie może tworzyć plików w miejscu przechowywania „Timeshift” i nie przechodzi do żadnego innego folderu; wszyscy oglądają dalej na żywo bez przesunięcia czasowego. Sprawdź uprawnienia folderu w sekcji Administracja › Telewizja na żywo › Timeshift i pamięć masowa.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

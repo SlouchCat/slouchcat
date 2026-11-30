@@ -85,5 +85,15 @@
   "live_deferred_memory": "Kanalen {{channel}} har været udsat siden {{time}}: den kunne ikke starte, fordi styresystemet har for lidt hukommelse. Slouchcat starter den af sig selv, så snart der er plads.",
   "live_deferred_yielded": "Kanalen {{channel}} har været udsat siden {{time}}: den kørte uden seere og gav plads til en ny seer. Slouchcat starter den af sig selv, så snart der er plads.",
   "live_deferred_start_subject": "Permanente kanaler udsat efter starten",
-  "live_deferred_start_body": "Efter at serveren er startet, er permanente kanaler udsat (antal: {{count}}). De kunne ikke starte endnu; Slouchcat starter dem af sig selv, så snart der er plads, eller deres kilde tillader en forbindelse."
+  "live_deferred_start_body": "Efter at serveren er startet, er permanente kanaler udsat (antal: {{count}}). De kunne ikke starte endnu; Slouchcat starter dem af sig selv, så snart der er plads, eller deres kilde tillader en forbindelse.",
+  "live_storage_low_subject": "Live-tv: lagerplaceringen »Timeshift« er næsten fuld",
+  "live_storage_low_body": "Siden {{time}} har lagerplaceringen »Timeshift« kun {{free}} ledig plads; reserven er {{reserve}}. Timeshift kører stadig normalt. Frigør plads, eller vælg et større drev under Administration › Live-tv › Timeshift og lager.",
+  "live_storage_full_subject": "Live-tv: lagerplaceringen »Timeshift« er fuld",
+  "live_storage_full_body": "Lagerplaceringen »Timeshift« har været fuld siden {{time}}: {{free}} ledig, reserven er {{reserve}}. Slouchcat afkorter de største buffere, og nye seere ser uden tidsforskydning. Live-visningen fortsætter. Frigør plads: Når der har været nok plads i 60 sekunder, starter nye buffere af sig selv.",
+  "live_storage_missing_subject": "Live-tv: lagerplaceringen »Timeshift« mangler",
+  "live_storage_missing_body": "Lagerplaceringen »Timeshift« har manglet siden {{time}}; måske er et drev ikke monteret. Slouchcat skriver ikke til nogen anden mappe, og alle ser videre live uden tidsforskydning. Når placeringen er tilbage, starter nye buffere af sig selv efter 60 sekunder. Mere under Administration › Live-tv › Timeshift og lager.",
+  "live_storage_unwritable_subject": "Live-tv: lagerplaceringen »Timeshift« er ikke skrivbar",
+  "live_storage_unwritable_body": "Siden {{time}} kan Slouchcat ikke oprette filer i lagerplaceringen »Timeshift« og skifter ikke til en anden mappe; alle ser videre live uden tidsforskydning. Tjek mappens rettigheder under Administration › Live-tv › Timeshift og lager.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

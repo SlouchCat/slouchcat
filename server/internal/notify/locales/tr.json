@@ -85,5 +85,15 @@
   "live_deferred_memory": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: işletim sisteminde yeterli bellek olmadığı için başlatılamadı. Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
   "live_deferred_yielded": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: izleyicisiz çalışıyordu ve yeni bir izleyiciye yer açtı. Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
   "live_deferred_start_subject": "Sunucu başladıktan sonra kalıcı kanallar ertelendi",
-  "live_deferred_start_body": "Sunucu başladıktan sonra kalıcı kanallar ertelendi (sayı: {{count}}). Henüz başlatılamadılar; Slouchcat yer açılır açılmaz veya kaynakları bir bağlantıya izin verdiğinde onları kendiliğinden başlatır."
+  "live_deferred_start_body": "Sunucu başladıktan sonra kalıcı kanallar ertelendi (sayı: {{count}}). Henüz başlatılamadılar; Slouchcat yer açılır açılmaz veya kaynakları bir bağlantıya izin verdiğinde onları kendiliğinden başlatır.",
+  "live_storage_low_subject": "Canlı TV: “Zaman kaydırma” depolama konumu neredeyse dolu",
+  "live_storage_low_body": "“Zaman kaydırma” depolama konumunda {{time}} saatinden beri yalnızca {{free}} boş alan kaldı; rezerv {{reserve}}. Zaman kaydırma şimdilik normal çalışıyor. Yer açın ya da Yönetim › Canlı TV › Zaman kaydırma ve depolama bölümünden daha büyük bir sürücü seçin.",
+  "live_storage_full_subject": "Canlı TV: “Zaman kaydırma” depolama konumu dolu",
+  "live_storage_full_body": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri dolu: {{free}} boş, rezerv {{reserve}}. Slouchcat en büyük ara bellekleri kısaltıyor, yeni izleyiciler zaman kaydırması olmadan izliyor. Canlı yayın sürüyor. Yer açın: 60 saniye boyunca yeterli yer olduğunda yeni ara bellekler kendiliğinden başlar.",
+  "live_storage_missing_subject": "Canlı TV: “Zaman kaydırma” depolama konumu bulunamıyor",
+  "live_storage_missing_body": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bulunamıyor; bir sürücü bağlanmamış olabilir. Slouchcat başka hiçbir klasöre yazmıyor, herkes canlı yayını zaman kaydırması olmadan izlemeye devam ediyor. Konum geri geldiğinde yeni ara bellekler 60 saniye sonra kendiliğinden başlar. Ayrıntılar: Yönetim › Canlı TV › Zaman kaydırma ve depolama.",
+  "live_storage_unwritable_subject": "Canlı TV: “Zaman kaydırma” depolama konumuna yazılamıyor",
+  "live_storage_unwritable_body": "Slouchcat {{time}} saatinden beri “Zaman kaydırma” depolama konumunda dosya oluşturamıyor ve başka bir klasöre geçmiyor; herkes canlı yayını zaman kaydırması olmadan izlemeye devam ediyor. Klasörün izinlerini Yönetim › Canlı TV › Zaman kaydırma ve depolama bölümünden kontrol edin.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

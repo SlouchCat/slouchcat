@@ -85,5 +85,15 @@
   "live_deferred_memory": "Kanalen {{channel}} är uppskjuten sedan {{time}}: den kunde inte starta eftersom operativsystemet har för lite minne. Slouchcat startar den på egen hand så snart det finns plats.",
   "live_deferred_yielded": "Kanalen {{channel}} är uppskjuten sedan {{time}}: den gick utan tittare och lämnade plats åt en ny tittare. Slouchcat startar den på egen hand så snart det finns plats.",
   "live_deferred_start_subject": "Permanenta kanaler uppskjutna efter starten",
-  "live_deferred_start_body": "Efter att servern startat är permanenta kanaler uppskjutna (antal: {{count}}). De kunde inte starta än; Slouchcat startar dem på egen hand så snart det finns plats eller deras källa tillåter en anslutning."
+  "live_deferred_start_body": "Efter att servern startat är permanenta kanaler uppskjutna (antal: {{count}}). De kunde inte starta än; Slouchcat startar dem på egen hand så snart det finns plats eller deras källa tillåter en anslutning.",
+  "live_storage_low_subject": "Live-tv: lagringsplatsen ”Timeshift” är nästan full",
+  "live_storage_low_body": "Sedan {{time}} har lagringsplatsen ”Timeshift” bara {{free}} ledigt; reserven är {{reserve}}. Timeshift fungerar fortfarande normalt. Frigör utrymme eller välj en större enhet under Administration › Live-tv › Timeshift och lagring.",
+  "live_storage_full_subject": "Live-tv: lagringsplatsen ”Timeshift” är full",
+  "live_storage_full_body": "Lagringsplatsen ”Timeshift” har varit full sedan {{time}}: {{free}} ledigt, reserven är {{reserve}}. Slouchcat kortar de största buffertarna, och nya tittare tittar utan tidsförskjutning. Live-tittandet fortsätter. Frigör utrymme: när det har funnits tillräckligt med utrymme i 60 sekunder startar nya buffertar av sig själva.",
+  "live_storage_missing_subject": "Live-tv: lagringsplatsen ”Timeshift” saknas",
+  "live_storage_missing_body": "Lagringsplatsen ”Timeshift” har saknats sedan {{time}}; kanske är en enhet inte monterad. Slouchcat skriver inte till någon annan mapp, och alla fortsätter titta live utan tidsförskjutning. När lagringsplatsen är tillbaka startar nya buffertar av sig själva efter 60 sekunder. Mer under Administration › Live-tv › Timeshift och lagring.",
+  "live_storage_unwritable_subject": "Live-tv: lagringsplatsen ”Timeshift” är inte skrivbar",
+  "live_storage_unwritable_body": "Sedan {{time}} kan Slouchcat inte skapa filer på lagringsplatsen ”Timeshift” och byter inte till någon annan mapp; alla fortsätter titta live utan tidsförskjutning. Kontrollera mappens behörigheter under Administration › Live-tv › Timeshift och lagring.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

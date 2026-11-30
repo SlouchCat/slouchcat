@@ -85,5 +85,15 @@
   "live_deferred_memory": "Kanava {{channel}} on ollut lykättynä kello {{time}} lähtien: se ei voinut käynnistyä, koska käyttöjärjestelmällä on liian vähän muistia. Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
   "live_deferred_yielded": "Kanava {{channel}} on ollut lykättynä kello {{time}} lähtien: se oli käynnissä ilman katsojia ja teki tilaa uudelle katsojalle. Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
   "live_deferred_start_subject": "Pysyviä kanavia lykätty käynnistyksen jälkeen",
-  "live_deferred_start_body": "Palvelimen käynnistyksen jälkeen pysyviä kanavia on lykättynä (määrä: {{count}}). Ne eivät vielä voineet käynnistyä; Slouchcat käynnistää ne itsestään heti, kun tilaa on tai niiden lähde sallii yhteyden."
+  "live_deferred_start_body": "Palvelimen käynnistyksen jälkeen pysyviä kanavia on lykättynä (määrä: {{count}}). Ne eivät vielä voineet käynnistyä; Slouchcat käynnistää ne itsestään heti, kun tilaa on tai niiden lähde sallii yhteyden.",
+  "live_storage_low_subject": "Live-TV: tallennuspaikka ”Aikasiirto” on lähes täynnä",
+  "live_storage_low_body": "Tallennuspaikassa ”Aikasiirto” on ollut {{time}} alkaen vapaana enää {{free}}; varatila on {{reserve}}. Aikasiirto toimii vielä normaalisti. Vapauta tilaa tai valitse suurempi levy kohdassa Hallinta › Live-TV › Aikasiirto ja tallennustila.",
+  "live_storage_full_subject": "Live-TV: tallennuspaikka ”Aikasiirto” on täynnä",
+  "live_storage_full_body": "Tallennuspaikka ”Aikasiirto” on ollut täynnä {{time}} alkaen: vapaana {{free}}, varatila on {{reserve}}. Slouchcat lyhentää suurimpia puskureita, ja uudet katsojat katsovat ilman aikasiirtoa. Live-katselu jatkuu. Vapauta tilaa: kun tilaa on ollut riittävästi 60 sekunnin ajan, uudet puskurit käynnistyvät itsestään.",
+  "live_storage_missing_subject": "Live-TV: tallennuspaikka ”Aikasiirto” puuttuu",
+  "live_storage_missing_body": "Tallennuspaikka ”Aikasiirto” on puuttunut {{time}} alkaen; ehkä jokin asema ei ole liitettynä. Slouchcat ei kirjoita mihinkään muuhun kansioon, ja kaikki jatkavat live-katselua ilman aikasiirtoa. Kun tallennuspaikka on taas käytettävissä, uudet puskurit käynnistyvät itsestään 60 sekunnin kuluttua. Lisätietoja kohdassa Hallinta › Live-TV › Aikasiirto ja tallennustila.",
+  "live_storage_unwritable_subject": "Live-TV: tallennuspaikkaan ”Aikasiirto” ei voi kirjoittaa",
+  "live_storage_unwritable_body": "Slouchcat ei ole {{time}} alkaen voinut luoda tiedostoja tallennuspaikkaan ”Aikasiirto” eikä siirry mihinkään muuhun kansioon; kaikki jatkavat live-katselua ilman aikasiirtoa. Tarkista kansion oikeudet kohdassa Hallinta › Live-TV › Aikasiirto ja tallennustila.",
+  "live_storage_gb": "{{count}} Gt",
+  "live_storage_mb": "{{count}} Mt"
 }
