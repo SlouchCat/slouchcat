@@ -156,3 +156,40 @@ func TestTimeshiftPlaySeekTranscode(t *testing.T) {
 		t.Errorf("third seek in 10 s: %v", err)
 	}
 }
+
+// AK-L-126 (server part), 10 4 «Ein Qualitäts- oder Spurwechsel ändert die Rückspulgrenze nicht»: a
+// new output generation of the tune keeps its buffer, its rewind limit and the numbers of its list.
+func TestTimeshiftPlayOutputKeepsTheLimit(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	l := v.waitList(3, 10*time.Second)
+	limit := b.WindowStart()
+	tn := te.tuneOf(v)
+	tn.mu.Lock()
+	out := tn.out
+	tn.mu.Unlock()
+	track := 0
+	if _, err := te.sess.SetOutput(context.Background(), v.login, v.ls.ID, model.LiveOutput{AudioTrack: &track}); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		tn.mu.Lock()
+		changed := tn.out != out
+		tn.mu.Unlock()
+		if changed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no new output generation")
+		}
+	}
+	hb := te.beatUntil(v, true, 5*time.Second, func(hb model.LiveHeartbeat) bool { return !hb.WindowStart.IsZero() })
+	after, err := v.list(false)
+	if err != nil || tn.buf.buffer() != b || !b.WindowStart().Equal(limit) || !hb.WindowStart.Equal(limit) ||
+		len(after.segs) == 0 || after.segs[0].num != l.segs[0].num || after.segs[0].gen != l.segs[0].gen {
+		t.Errorf("after the change: buffer kept %v, limit %v (was %v, heartbeat %v), list %+v (was %+v) %v",
+			tn.buf.buffer() == b, b.WindowStart(), limit, hb.WindowStart, after.segs, l.segs, err)
+	}
+}
