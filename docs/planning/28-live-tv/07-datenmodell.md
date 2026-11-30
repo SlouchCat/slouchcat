@@ -302,7 +302,7 @@ CREATE TABLE live_config (
     max_sessions             INTEGER NOT NULL DEFAULT 20 CHECK (max_sessions BETWEEN 1 AND 200),
     transcode_share_pct      INTEGER NOT NULL DEFAULT 50 CHECK (transcode_share_pct BETWEEN 0 AND 100), -- 04 14.7
     -- Überwachung (04 5.3, 10.2, 14.2, 14.8; 15 LA-13)
-    idle_check_hours         INTEGER DEFAULT 6 CHECK (idle_check_hours IS NULL OR idle_check_hours IN (6, 24)),
+    idle_check_hours         INTEGER DEFAULT 24 CHECK (idle_check_hours IS NULL OR idle_check_hours IN (6, 24)),
                              -- NULL: aus. Stufe 3
     alert_after_minutes      INTEGER NOT NULL DEFAULT 10 CHECK (alert_after_minutes IN (5, 10, 15, 30, 60)),
     alert_used_only          INTEGER NOT NULL DEFAULT 1 CHECK (alert_used_only IN (0, 1)),           -- E-28-32 (A)
@@ -340,6 +340,15 @@ INSERT INTO live_config (id, updated_at) VALUES (1, 0);   -- konstante Zeit wie 
   Tag im Nachtfenster, Z-7). Die Regel «`scheduled` braucht einen Zeitplan» prüft für die Vorgabe ebenfalls die
   Datenbank (Spalten-CHECK an `default_schedule_id` wie an `live_channels.schedule_id`, Muster 00067). Die Sicht
   `live_visible_channels` bleibt, wie sie ist (Z-2, 11.2).
+- **Werkswert 24 (Marcos Wort vom 30. November 2026: «Mach 24h, das reicht.»; Migration 00097):** 00096 war auf dev
+  schon gelaufen und bleibt unverändert, auch ihr Spalten-DEFAULT 6. Er füllte nur die eine bestehende Zeile, und eine
+  weitere entsteht nie; ein Neubau der Tabelle ist deshalb nicht nötig. 00097 setzt 6 auf 24 nur dort, wo
+  `updated_at` = 0 ist (nie gespeichert). Gespeicherte Werte bleiben, auch 6 und NULL. **Grenze, gemeldet:** Die Tags
+  v1.46.0 bis v1.49.0 enthalten `live_config` (00087), aber nicht 00096. Wer dort eine Live-Einstellung gespeichert hat,
+  bekommt durch 00096 den Wert 6, ohne ihn gewählt zu haben, und behält ihn, weil `updated_at` nicht 0 ist.
+- **`live_channel_checks` (Migration 00097, Auslegung der Bau-Session):** je Sender die letzte Prüfung
+  (`channel_id`, `checked_at`, `reason` mit `favorite`, `other` oder `schedule`), geschrieben vor dem Verbinden. Nur so
+  hält `AK-L-092` über einen Neustart. Das Ereignisprotokoll reicht dafür nicht, weil es Einträge verwerfen darf.
 - `default_schedule_id` ohne Löschweitergabe: Ein Zeitplan, der Vorgabe ist, lässt sich nicht löschen (409,
   `08`). Die Regel «Strategie `scheduled` braucht einen Zeitplan» prüft der Dienst für die Vorgabe; für Sender
   prüft sie die Datenbank (`live_channels`).

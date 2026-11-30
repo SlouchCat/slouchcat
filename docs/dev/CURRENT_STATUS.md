@@ -466,7 +466,7 @@ ein Nicht-Ziel.
     Stand nach «Jetzt laden» zeigen (nicht geprüft, nicht geändert).
 - **Stufe 3 «Empfang und Umschalten»: Server, Web, TV-App und Handy-App gebaut, der Server verdrahtet
   (30. November 2026, Zweig `claude/live-tv-empfang`, gestapelt auf Stufe 2 (PR #256); Vertrag 1.50.0 additiv, noch
-  ohne Versionscommit; Migration 00096), nur gegen den Simulator geprüft; Befunde der Reviews des Servers behoben:**
+  ohne Versionscommit; Migrationen 00096 und 00097), nur gegen den Simulator geprüft; Befunde der Reviews des Servers behoben:**
   Strategien je
   Sender und als Vorgabe («bei Bedarf», «dauerhaft», «zeitgesteuert» mit benannten Zeitplänen, «automatisch»),
   Zurückstellen ungeschauter Dauersender mit Wiederanlauf, Neustart-Staffel, Vorladen der Nachbarn (global an, je
@@ -504,13 +504,13 @@ ein Nicht-Ziel.
     Obergrenze, Ersatzquelle mit `source_switched` im Herzschlag und nur dem Host im Protokoll, 409
     `no_other_source` während der Quarantäne, Wechsel durch den Administrator mit Zuschauer, Vorladen eines Nachbarn
     nur aus einer Quelle mit Schalter an), der eingefrorene Stand `testdata/db/livetv-empfang.sql`
-    (`frozenLiveTVEmpfangCoversTheStage`) und `scripts/live-selfcheck.sh` mit 73 Tests der Stufe 3 (die Testart
+    (`frozenLiveTVEmpfangCoversTheStage`) und `scripts/live-selfcheck.sh` mit 77 Tests der Stufe 3 (die Testart
     «Performance» nennt jetzt `TestPreloadTiming`). Regel 13: Empfang, Prüfungen und Ersatzquellen sind GET wie in
     1a; Meldungen gehen nur über `notify.deliver` (`TestSandboxDeliveriesSkipped` mit Ausfall und «zurückgestellt»);
     `TestSandboxCoversEveryOutwardSite` grün. Belegt mit `go test ./internal/api -run 'TestLiveReception|TestContract'`,
     `go test -race -tags livetest ./internal/api -run 'TestLiveReception.*Sim'` (sieben Tests, 79 s),
     `go test ./internal/sandboxguard/... ./cmd/slouchcat/... ./internal/notify/...`, `TestFrozenStatesMigrate`, der
-    Selbstprüfung und einem Start und Ende des Servers auf leeren Ordnern (00096 läuft, keine Warnung).
+    Selbstprüfung und einem Start und Ende des Servers auf leeren Ordnern (00096 läuft, keine Warnung; vor 00097).
   - **Auslegungen der Bau-Session (nicht Marcos Wort), aus dem Arbeitsplan Z-1 bis Z-12:** Z-1 globales Vorladen
     als eigene Spalte `preload_global` (ab Werk an; aus heisst auch kein «automatisch»); Z-2 die Sicht
     `live_visible_channels` wird nicht neu angelegt; Z-3 Zeitpläne, «automatisch», Wiederanlauf und Prüfungen als Uhr
@@ -559,12 +559,7 @@ ein Nicht-Ziel.
     die dem Konzept widersprachen: Prüfungen hingen am Schalter der Quelle (NF-1, DR-29, LTV-017.04), ein Wiederanlauf
     machte Vorsorgliches frei (`04` 5.3 Regel 2, `AK-L-337`), und Dauersender wichen zugleich mit Vorsorglichem (NF-3,
     `AK-L-334`, `AK-L-335`). Einzelheiten und Begründungen stehen im Nachtrag von ADR 0050.
-    - **Auslegung der Bau-Session, Bremsen der Prüfungen:** zusammen höchstens 20 Prüfungen je Durchgang, je zur
-      Hälfte, wenn die übrigen Sender eingeschaltet sind; 10 Minuten Abstand je Quelle. Für die Prüfung vor einem
-      Fenster gelten Deckel und Abstand nicht. Der am längsten nicht geprüfte Sender kommt zuerst. Geprüft werden die
-      Favoriten irgendeines Profils; die Grenze von 14 Tagen ist zurückgenommen (`05` 9.5 Regel 1, `15` LA-13). Auch
-      wenn ein Zuschauer jeden Sender als Favorit markiert, sind es im Werkszustand 80 Verbindungen in vier Durchgängen
-      und höchstens 100 in beliebigen 24 Stunden, auch an einer einzigen Quelle (`TestCheckFavoritesFlood`).
+    - **Prüfungen:** Werkswert und Grenzen stehen unten beim zweiten Review.
     - **Auslegung der Bau-Session, Wiederanlauf (M3):** Solange ein zurückgestellter Dauersender auf einen möglichen
       Platz oder seine Quelle wartet, beginnt dort nichts Vorsorgliches; «automatisch» pausiert.
     - **Auslegung der Bau-Session, `not_permitted`:** Vertrag 1.50.0 additiv: `LiveChannelState` `not_permitted`,
@@ -575,14 +570,29 @@ ein Nicht-Ziel.
       blockierten und einem laufenden Strom ist «Verfügbar», seine Zeile zählt die blockierten (`model.LiveHealthOf`).
       Alle Zahlen folgen einer Abfrage: nur Sender, die Zuschauer als `not_permitted` sehen. Für die Hälfte zählen die
       eingeschalteten, nicht verschwundenen und nicht gelöschten Sender mit einem vorhandenen Strom der Quelle.
-      Offen: Die Vorschau vor dem Speichern nennt nur die Zahl `blockedLocal`, keine Netze und Ports.
-    - **Auslegung der Bau-Session, Rest:** `Server-Timing` nur für Administratoren; `zapUiOpen` verlängert das Vorladen
+    - **Auslegung der Bau-Session, Rest:** `Server-Timing` nur für das Hauptprofil eines Administrators; `zapUiOpen` verlängert das Vorladen
       höchstens bis 10 Minuten nach dem letzten Wechsel; Meldungen gelten erst, wenn sie angenommen sind; Nachtfenster
       und unbekannte Zonen richten sich nach der Zone der Jobfenster.
-    - **Offen, Marco entscheidet:** `AK-L-092` ist nur zum Teil belegt. Es verlangt «Zahl der Prüfungen in 24 h ≤ Zahl
-      der berechtigten Sender» (`17`); mit dem Werkswert `idle_check_hours` = 6 (`07`) wird ein Favorit aber bis zu
-      viermal am Tag geprüft. Werkswert und Migration bleiben. `TestCheckRestingChannels` nennt die belegten Teile,
-      `live-selfcheck.sh` sagt, dass das Kriterium nur zum Teil belegt ist.
+  - **Zweites Review des Servers (30. November 2026), Befunde 1 bis 10, der 24-Stunden-Entscheid und S-11 bis S-13
+    umgesetzt, noch nicht unabhängig nachgeprüft:** `f2e999e9`, `df1ca659`, `661c8bf0`, `45ba9f45`, `1794a6f9`,
+    `6d4d118d`, `0659c8aa`, `5f12088c`, `7a9eb8fb`, `55d46e63`, `8e489722`, `3d128275`, `dec620f9`, `3ceea800`,
+    `a0c42efb`. Regeln, Auslegungen und geprüfte Stellen stehen im zweiten Nachtrag von ADR 0050.
+    - **Marcos Entscheid:** ruhende Sender ab Werk alle 24 Stunden prüfen («Mach 24h, das reicht.»; Migration 00097, ein
+      von Hand gespeicherter Wert bleibt). Der letzte Prüfzeitpunkt je Sender ist gespeichert (`live_channel_checks`).
+      Der eingefrorene Stand der Stufe 3 steht auf 00097.
+    - **`AK-L-092` ist nicht ganz erfüllt.** Belegt ist alles ausser «jede höchstens 10 s» (widerspricht `05` 9.5 und
+      `04` 5.3, gemeldet, nicht gebaut) und Sendern mit Aufnahme (Stufe 5). **`AK-L-361`** ist nur zum Teil belegt: Der
+      Zähler «Vorladen mangels Platz unterlassen» fehlt.
+    - **Multicast:** 242 erfundene Gruppen (MCAST-TEST-NET), 16 Netze nacheinander bestätigt. Ein wartender Dauersender
+      verbindet innert 5 s. Ein laufender verbindet bei jeder Änderung der Ziele einmal neu, weil das Konzept es so
+      verlangt. Empfänger im Test verbinden nirgends; echten Empfang belegt er nicht.
+    - **Offen für Marco:** Installationen, die unter v1.46.0 bis v1.49.0 eine Live-Einstellung gespeichert haben,
+      bekommen mit 00096 den Wert 6 und behalten ihn (00097 ändert nur `updated_at` = 0); wann ein Dauersender bei
+      verzögerter Freigabe weicht (Festlegung des Koordinators, gebaut);
+      die Dauer 10 s in `AK-L-092`; der Zustand eines Senders, dessen einzige Quelle aus ist; der Zustand bei fehlender
+      Schnittstelle (S-13).
+    - **Offen für das Web:** der Werkswert 6 in Vorgabe, Stubs und Test, dazu der Hinweis, dass ein Favorit bei
+      6 Stunden bis zu viermal am Tag geprüft wird.
   - **Not covered (Stufe 3):** V-8 und die Messungen `05` M-1, M-12, M-13, M-15, M-17, `13` M-1, M-2, M-6, M-7; das
     Benchmark-Protokoll mit Median und Streuung (`AK-L-082` bis `-085`, Prüfliste (4)); `AK-L-103` (24 Stunden ohne
     Fehlalarm), `-301`, `-302` (1'000 Wechsel auf CT; der CI-Kurzlauf mit 100 Wechseln ist `TestPreloadManySwitches`),

@@ -83,7 +83,7 @@ Benachrichtigungssystem (E-28-32 (A)), Gelerntes wird nicht über einen Neustart
    über 1 % über 30 s nur als Vermerk; ein Parameterwechsel gibt eine neue Probe. Das stehende Bild ist nur ein
    Verdacht im Protokoll; Dekodieren kommt erst mit Stufe E (E-28-31 (a)). Der Startpuffer bleibt ein Ring im
    Arbeitsspeicher, keine Datei, kein Archiv.
-10. **Prüfungen ruhender Sender:** Favoriten im Takt `idle_check_hours` (6, 24 oder aus), Zeitplan-Sender vor ihrem
+10. **Prüfungen ruhender Sender:** Favoriten im Takt `idle_check_hours` (ab Werk 24, auch 6 oder aus), Zeitplan-Sender vor ihrem
     Fenster; die übrigen nur mit dem Schalter `idle_check_others` (ab Werk aus, Z-7), einmal je Tag im Nachtfenster.
     Eine Prüfung zugleich, mindestens 5 s Pause, nie an einer Quelle mit laufendem oder ruhendem vorsorglichem
     Empfang. Ein Import prüft nichts.
@@ -127,9 +127,10 @@ Benachrichtigungssystem (E-28-32 (A)), Gelerntes wird nicht über einen Neustart
 Was Konzept und Abnahmekriterien schon festlegen:
 
 - **Eine Quelle gibt keine weitere Verbindung** (Muster A, Ein-Strom-Betrieb; NF-3, `AK-L-334`, `AK-L-335`): Für einen
-  Zuschauer oder einen startenden Dauersender weicht zuerst alles Vorsorgliche dieser Quelle. Erst wenn davon nichts
-  da ist und nur für einen Zuschauer weicht der zuletzt gestartete Dauersender ohne Zuschauer, einer je Versuch. Er ist
-  danach zurückgestellt mit der Ursache «Quelle» (`04` 5.3). Höchstens drei Versuche.
+  Zuschauer oder einen startenden Dauersender weicht zuerst alles Vorsorgliche dieser Quelle. Nur für einen Zuschauer
+  und zuletzt weicht der zuletzt gestartete Dauersender ohne Zuschauer, höchstens einer je Versuchsreihe. Er ist danach
+  zurückgestellt mit der Ursache «Quelle» (`04` 5.3). Höchstens drei Versuche. Wann er bei einem spät frei werdenden
+  Platz weicht, steht im zweiten Nachtrag. Bei Muster B gilt 5.3 unverändert.
 - **Wiederanlauf** (`04` 5.3 Regel 2, `AK-L-337`): Er gibt nichts frei, und eine abgelehnte Verbindung ist genau ein
   Versuch, ohne «Zugang prüfen». Jeder Fehlschlag wartet die Leiter von 60 s, 5 und 15 Minuten ab, und der Server
   merkt sich die echte Grösse des Rings.
@@ -141,34 +142,14 @@ Auslegungen der Bau-Session (nicht Marcos Wort):
 - **Auslegung der Bau-Session, M3:** Solange ein zurückgestellter Dauersender auf einen Platz wartet, den er neben den
   anderen Dauersendern bekommen kann, beginnt kein Vorladen, kein «automatisch» und keine Prüfung, und «automatisch»
   pausiert. Bei der Ursache «Quelle» gilt das nur für diese Quelle. Ein Dauersender, der nie passt, sperrt nichts.
-- **Auslegung der Bau-Session, Bremsen der Prüfungen (S1):** Geprüft werden die Favoriten irgendeines Profils (`05`
-  9.5 Regel 1, `15` LA-13), auch ohne eine einzige Live-Sitzung. Je Durchgang von `idle_check_hours` laufen zusammen
-  höchstens 20 Prüfungen von Favoriten und übrigen Sendern. Sind die übrigen eingeschaltet, bekommt jede der beiden
-  Gruppen die Hälfte. Bei mehr Favoriten dauert eine Runde deshalb länger als ein Durchgang. Vor einer solchen Prüfung
-  vergehen mindestens 10 Minuten seit der letzten an derselben Quelle. Das ist eine Zeit, keine Zahl von Verbindungen
-  (Regel 11).
-- **Grenze gegen einen Scan (S1):** Markiert ein Zuschauer jeden Sender als Favorit, begrenzen schon Deckel und Abstand
-  die Verbindungen (`TestCheckFavoritesFlood`). Im Werkszustand (6 h) sind es 80 in vier Durchgängen und höchstens 100
-  in beliebigen 24 Stunden, die fünf Durchgänge berühren können; bei 24 h sind es 20 und höchstens 40. Liegen alle
-  Sender auf einer Quelle, gilt dieselbe Tageszahl auch für sie, und der Abstand erlaubt höchstens 6 in einer Stunde.
-  Dazu kommen die Prüfungen vor Fenstern, die nur der Administrator einrichtet. Deckel und Abstand liegen im Speicher
-  (Z-9): Jeder Neustart beginnt einen neuen Durchgang mit höchstens 20 weiteren Prüfungen.
-- **Offen, Marco entscheidet (`AK-L-092`):** Der Werkswert `idle_check_hours` = 6 (`07`) und «Zahl der Prüfungen in
-  24 h ≤ Zahl der berechtigten Sender» (`17`) widersprechen sich, denn ein Favorit wird bis zu viermal am Tag geprüft.
-  Werkswert und Migration bleiben. `TestCheckRestingChannels` belegt `AK-L-092` nur zum Teil und nennt in seinem
-  Kommentar, welche Teile das sind.
-- **Auslegung der Bau-Session, Prüfung vor einem Fenster:** Für sie gelten Deckel und Abstand nicht, weil sonst nur
-  etwa drei Sender je Quelle in die 30 Minuten davor passen (`05` 9.5 Regel 1). Eine zugleich und 5 s Pause gelten.
-- **Auslegung der Bau-Session, Reihenfolge der Prüfungen:** Der am längsten nicht geprüfte Sender kommt zuerst. Nie
-  geprüfte kommen nach jedem Start des Servers in anderer Reihenfolge, weil der Stand nur im Speicher liegt (Z-9). Eine
-  Prüfung, die nicht laufen konnte oder einem Zuschauer wich, ist kein Ergebnis, und der Sender behält seinen Platz.
+- **Prüfungen (S1):** Takt, Bremsen und `AK-L-092` stehen im zweiten Nachtrag; er ersetzt die erste Fassung.
 - **Auslegung der Bau-Session, `not_permitted`** (`12` 4.5, Fund von Marco auf dev): Sind alle vorhandenen Ströme
   eines Senders `local_not_allowed`, sehen Zuschauer den Zustand `not_permitted` statt «gestört», und der Start endet
   mit `live_channel_not_permitted`. Eine fehlende Bestätigung ist kein Ausfall: keine Ausfallmeldung, kein «gestört»
   in der Übersicht. Fällt die Quelle danach wirklich aus, zählen die 10 Minuten ab diesem Ausfall.
 - **Eine Regel für den Zustand eines Senders** (`model.LiveHealthOf`; `15` LA-05, LA-06): Zuschauer, Senderliste,
-  Filter, Zahlen und Senderansicht folgen ihr. Es entscheidet der erste vorhandene Strom, der nicht blockiert ist,
-  weil der Server einen blockierten nie verbindet. `15` LA-05 verlangt «Ziel im Heimnetz nicht freigegeben» als
+  Filter, Zahlen und Senderansicht folgen ihr. Es entscheidet der erste Strom, den der Server verbindet, unter denen,
+  die zählen (zweiter Nachtrag). `15` LA-05 verlangt «Ziel im Heimnetz nicht freigegeben» als
   eigenen Zustand und Filter (`AdminLiveChannelStatus` `not_permitted`).
   **Auslegung der Bau-Session:** Für einen Sender mit einem blockierten und einem laufenden Strom nennt `15` keinen
   Zustand. Er ist «Verfügbar», denn er ist kein Ausfall. Die Zeile zählt seine blockierten Ströme
@@ -191,7 +172,82 @@ Auslegungen der Bau-Session (nicht Marcos Wort):
   mit weiterhin einer Meldung je Sender. Sender ohne bekannte Quelle teilen sich keine Ausfallmeldung.
 - **Auslegung der Bau-Session, `zapUiOpen` (S4):** Es verlängert das Vorladen höchstens bis 10 Minuten nach dem
   letzten Wechsel.
-- **Auslegung der Bau-Session, `Server-Timing` (S2):** Die Kopfzeile bekommen nur Administratoren, weil die Zeiten
+- **Auslegung der Bau-Session, `Server-Timing` (S2):** Die Kopfzeile bekommt nur das Hauptprofil eines Administrators
+  (wie die Verwaltung, ADR 0005, ADR 0014), weil die Zeiten
   verraten, ob schon jemand anders den Sender empfängt.
 - **Auslegung der Bau-Session, Zeitzone (L6):** Das Nachtfenster und ein Zeitplan mit unbekannter Zone richten sich
   nach der Zone der Jobfenster.
+
+## Zweiter Nachtrag: zweites Review und Werkswert 24 Stunden (30. November 2026)
+
+**Marcos Entscheid:** Ruhende Sender werden ab Werk alle 24 Stunden geprüft («Mach 24h, das reicht.», über die
+Koordinator-Session; `04-entscheidungen.md`, fünfter Nachtrag zu Frage 37). Migration 00097, Einzelheiten in `07` 3.1.
+NF-1 und DR-29 gelten weiter: Der Schalter «Vorladen für Sender dieser Quelle» gilt nicht für Prüfungen.
+
+Was Konzept und Abnahmekriterien schon festlegen, jetzt auch im Code:
+
+- **Schalter aus** (E-28-02 (b), NF-2, `04` 5.3 und 6.1, `AK-L-358`): Bei Sendern mit mehreren Quellen verlässt
+  Vorsorgliches eine Quelle, deren Schalter ausgeht. Es läuft über die nächste mit eingeschaltetem Schalter weiter oder
+  endet.
+- **Karenz** (`04` 5.3 «Freigabe»): Ein abgelehntes Vorladen oder «automatisch» beendet keine Karenz. Solange
+  «automatisch» pausiert oder die Quelle ruht, hängt sich nichts Vorsorgliches an den Strom eines Zuschauers.
+- **Sofort neu verbinden** (`04` 5.3): Ein wartender Dauersender verbindet innert 5 s, sobald er einen Strom hat, den
+  der Server verbinden kann. Das gilt nach einer Freigabe, einer gewählten Schnittstelle und dem Einschalten einer
+  Quelle. Ein Sender mit verbindbarem Strom behält seine Leiter. **Jede** Änderung der festen Ziele, auch ein
+  zusätzliches, ist ein neuer Regelstand und beendet die Empfänger der Quelle (`04` 5.1 und T-29, `12` SM-47). Ein
+  laufender Dauersender behält seinen Halt, verbindet aber einmal neu (`TestMulticastTargetsOneByOne`).
+- **Zurückgestellt** (E-28-32 (A)): Ein Wiederanlauf, der weicht, bevor er läuft, setzt weder Beginn noch Zahl der
+  Fehlversuche zurück, und der Sender wird nach 10 Minuten gemeldet.
+
+Auslegungen der Bau-Session (nicht Marcos Wort):
+
+- **Wann ein Dauersender bei Muster A weicht.** Geprüft: E-28-30 (a), NF-3, DR-28, `04` 5.3 «Ablehnungen» und 8.2,
+  `AK-L-334` (b) und `AK-L-335`; keine Stelle regelt die verzögerte Freigabe. Festlegung des Koordinators der
+  Bau-Session, noch offen in der Liste für Marco: Wird für den Zuschauer ein Platz frei, wartet er darauf. Als Platz
+  zählt eine eigene Verbindung, die gerade endet oder in den letzten 10 s endete und die die Quelle angenommen hatte.
+  Nur ohne einen solchen Platz weicht der zuletzt gestartete Dauersender sofort. Scheitern alle drei Versuche, bekommt
+  der Zuschauer `live_source_rejected`, und erst dann weicht ein Dauersender. Ein Platz zählt nur für einen Zuschauer,
+  und einer, den seither eine andere Verbindung belegt hat, für keinen. Wir merken uns dafür nur die Enden unserer
+  eigenen Verbindungen, im Speicher; eine Zahl je Quelle gibt es nicht.
+- **Kein Sperren durch eine Zurückstellung, die nicht enden kann** (zu M3): Solange ein anderer Dauersender mit der
+  Quelle verbunden ist, hält ein dort zurückgestellter nichts Vorsorgliches fern.
+- **Grenzen der Prüfungen:** Der Takt ist der kleinste Abstand zwischen zwei Prüfungen eines Senders, bei den übrigen
+  mindestens 24 Stunden. Ein Favorit mit einem Fenster in dieser Zeit wartet auf die Prüfung davor. Kommt sie zwei
+  Takte lang nicht, wird er als Favorit geprüft. Höchstens 20 Prüfungen von Favoriten und übrigen Sendern in einem
+  beliebigen Takt, je zur Hälfte, wenn die übrigen eingeschaltet sind: ab Werk höchstens 20 in beliebigen 24 Stunden,
+  bei 6 Stunden 80 (`TestCheckFavoritesFlood`). 10 Minuten Abstand je Quelle, auch nach jedem Start des Servers für
+  jede Quelle. Für Prüfungen vor einem Fenster gelten Deckel und Abstand nicht, sie warten nach dem Start eine Minute.
+  Das sind Zeiten, keine Zahl von Verbindungen je Quelle (Regel 11).
+- **Gespeicherte letzte Prüfung:** Z-9 («flüchtig») gilt nicht mehr für den letzten Prüfzeitpunkt. Er steht in
+  `live_channel_checks`, geschrieben vor dem Verbinden; ohne ihn läuft keine Prüfung. Eine Prüfung, die verbunden war
+  und dann wich, zählt (früher behielt der Sender seinen Platz), hat aber kein Ergebnis. Eine ohne Verbindung zählt
+  nicht.
+- **Reihenfolge:** Die Quellen kommen reihum. Eine Quelle in ihren 10 Minuten fällt vor der Auswahl weg. Innerhalb einer
+  Quelle kommt der Sender dran, der am längsten nicht geprüft wurde. Die Auswahl unter 10'000 Sendern dauerte auf dem
+  Entwicklungsrechner 0,6 ms, davon 0,2 µs unter der Sperre der Stromverwaltung (ein Lauf, kein Zielwert).
+- **`AK-L-092` ist nicht ganz erfüllt.** `TestCheckWholeDay` belegt mit echtem Katalog, Werkswert 24 und gestellter Uhr
+  mehr als zwei Tage über drei Arten von Neustart (mitten in einer Prüfung, jede Minute, alle 14 Minuten): höchstens eine Prüfung zugleich, mindestens 5 s Pause, keine an
+  empfangenen oder ruhenden Quellen, 10'000 Sender nicht reihum, je Sender höchstens eine in beliebigen 24 Stunden
+  (auch mit «übrige») und keine durch den Import. Mit 6 Stunden sind die Zahlen verletzt; der Test sieht das. **Offen**
+  sind «jede höchstens 10 s» (`17`), das `05` 9.5 und `04` 5.3 widerspricht und deshalb nicht gebaut ist, und Sender mit
+  Aufnahme (Stufe 5).
+- **`AK-L-361` ist nur zum Teil belegt:** Den Zähler «Vorladen mangels Platz unterlassen» gibt es nicht, und das
+  Konzept nennt keinen Ort, der ihn zeigt.
+- **Welche Ströme zählen** (`model.LiveHealthOf`): vorhandene Ströme eingeschalteter Quellen, deren Zugang da ist. Es
+  entscheidet der erste davon, den der Server verbindet; ein Sender mit einem DRM-Strom und einem laufenden ist nicht
+  mehr «gestört». Zählt keiner, ist der Sender für Zuschauer `unknown` und in der Verwaltung «Verfügbar», wie bei jedem
+  unbekannten Zustand. `14` und `15` nennen keinen Zustand für einen Sender, dessen einzige Quelle ausgeschaltet ist.
+  «Ohne Quelle» passt nicht, weil die Verwaltung dann das Löschen anbietet. Grenze: Ein Eintrag, den nur ein fremder
+  Schlüssel lesbar machte, fällt nicht auf, wenn seine Quelle keine eigenen Geheimnisse hat.
+- **`source_not_permitted` (S-11):** Der Entscheid steht je Quelle in `LiveSource.notPermittedAttention`, aus derselben
+  Funktion wie in der Übersicht. Das Kürzen auf 50 Einträge entfernt ihn nie. Deshalb hat die Liste im Vertrag keine
+  feste Höchstzahl mehr.
+- **Vorschau (S-12, `15` 3.4, `12` 4.5):** `LiveSourceTest.localNotAllowed` nennt Netze (/24, /64) und Ports, nie eine
+  Adresse, und steht nur in dieser Antwort. Ein doppelter Eintrag zählt wie nach dem Import einmal.
+- **Widerspruch, gemeldet und nicht gebaut (S-13):** Ein bestätigtes Multicast-Ziel ohne Schnittstelle ist
+  `invalid_target`. `12` 4.10 und `15` 2a rechnen die Lauschadresse zum Ziel, dieses Projekt hat sie seit ADR 0051 als
+  eigenes Feld, und kein Papier nennt einen Zustand dafür. Was heute erscheint, hält `TestMulticastWithoutInterface`
+  fest: für Zuschauer `unknown` und beim Start `live_source_unreachable`, in der Verwaltung «Verfügbar», bei einem
+  Dauersender `disturbed` mit `live_channel_unavailable` (LA-12 und Übersicht) und `unreachable` (LA-13).
+- **Überholtes Umschalten:** Ein Tune, den ein neuerer überholt hat, lenkt das Vorladen nicht mehr um (Fund beim
+  Wiederherstellen des Tests mit überlappenden Umschaltungen).

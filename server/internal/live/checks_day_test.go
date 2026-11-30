@@ -153,8 +153,8 @@ const (
 
 // TestCheckWholeDay is AK-L-092 as a whole day, or rather two, under a set clock: on a migrated
 // database with the factory settings, with lists imported by the catalogue, the checks go over
-// several restarts of the server, a clean one, one in the middle of a check, one every few minutes
-// for hours and a loop of one a minute. It checks every number of the criterion:
+// several restarts of the server: one in the middle of a check, a loop of one a minute, and one every
+// 14 minutes for hours. It checks every number of the criterion:
 //
 //   - at most one check at a time, at least 5 s between two;
 //   - 0 check connections to a source that is received from, 0 to one whose precautionary reception

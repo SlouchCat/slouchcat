@@ -986,6 +986,11 @@ Regeln für ruhende Sender, damit Prüfungen nicht zur Last werden:
 4. Eine Liste mit 10'000 Sendern wird nicht reihum geprüft: Schon bei 10 Sekunden je Sender wären das 28 Stunden
    Dauerlast beim Anbieter.
 5. Ein Import probiert keine Adresse aus.
+6. **Takt:** ab Werk alle 24 Stunden (Marcos Wort vom 30. November 2026: «Mach 24h, das reicht.»), wählbar sind auch
+   6 Stunden und «aus». Auslegung der Bau-Session: Der Takt ist der kleinste Abstand zwischen zwei Prüfungen eines
+   Senders, aus welchem Grund auch immer, auch über einen Neustart. Ein Favorit mit einem Fenster in dieser Zeit wartet
+   auf die Prüfung vor dem Fenster. Liegen zwei Fenster näher beieinander als der Takt, gibt es vor dem zweiten keine
+   Prüfung. Regel 1 sagt, für welche Sender es Prüfungen gibt, nicht, dass vor jedem Fenster eine kommt.
 
 ### 9.6 Meldewege
 

@@ -640,6 +640,7 @@ im Entwurf (entschieden am 28. November 2026, E-28-67 (a))):
 | Eingangsströme insgesamt | **8** | 1 bis 200 | `04` 14.1 |
 | Arbeitsspeicher für Startpuffer (Byte-Budget) | **ein Achtel des Arbeitsspeichers, höchstens 512 MB** | 64 MB bis 8 GB; der Startpuffer liegt immer im Arbeitsspeicher, einstellbar ist nur die Grösse (E-28-10 (b)) | `04` 14.3 |
 | Empfang vor einer Aufnahme starten (Aufwärmzeit) | **30 Sekunden vor Beginn des Vorlaufs** (wirksam mindestens die gespeicherte Bildgruppe plus 10 s) | 10 bis 120 Sekunden | `04` 14.1, `11` 3.3 |
+| Ruhende Sender prüfen | **alle 24 Stunden** | alle 6 Stunden · alle 24 Stunden · aus; bei 6 Stunden wird ein Favorit bis zu viermal am Tag geprüft | Marcos Wort vom 30. November 2026; `05` 9.5 |
 | Übrige ruhende Sender prüfen (global) | **aus**; an: höchstens einmal je Tag und Sender in einem Nachtfenster | an/aus | `05` 9.5 |
 
 Sätze unter den Feldern:
@@ -823,7 +824,7 @@ entfernt oder ändert die Quelle (Grundsatz 6).
    | Stillstand | 10 Sekunden ohne Daten; bei HLS-Quellen der grössere Wert aus 10 Sekunden und dem Anderthalbfachen der Zieldauer | `04` 14.1 |
    | Startfristen | bis zum ersten Byte 15 s je Versuch; bis «läuft» gespeicherte Bildgruppe plus 5 s (15 bis 45 s); bis zum ersten Segment einer Sitzung zusätzlich, zusammen höchstens 90 s | `04` 14.1 |
    | Administrator benachrichtigen | wenn ein dauerhaft oder nach Zeitplan empfangener Sender oder der Sender einer laufenden oder in 30 Minuten beginnenden Aufnahme länger als **10 Minuten** gestört ist; einmal je Quelle und Stunde | `04` 10.2, 14.8; E-28-32 (A), F-19 |
-   | Prüfung ruhender Sender | nicht bei Quellen, deren vorsorglicher Empfang gerade ruht; nur Lieblingssender irgendeines Profils, Sender mit Aufnahme in 24 Stunden (und 30 Minuten vor Beginn), Sender mit Zeitplan vor dem Fenster; übrige nur, wenn global eingeschaltet (LA-09), dann einmal je Tag im Nachtfenster; eine Prüfung endet, sobald der Strom läuft, spätestens mit den Startfristen; eine zugleich, 5 Sekunden Pause; nie bei einer Quelle, von der gerade empfangen wird | `05` 9.5, `04` 14.2 |
+   | Prüfung ruhender Sender | je Sender ab Werk höchstens einmal in 24 Stunden (Takt aus LA-09, Marcos Wort vom 30. November 2026), auch über einen Neustart; nicht bei Quellen, deren vorsorglicher Empfang gerade ruht; nur Lieblingssender irgendeines Profils, Sender mit Aufnahme in 24 Stunden (und 30 Minuten vor Beginn), Sender mit Zeitplan vor dem Fenster; übrige nur, wenn global eingeschaltet (LA-09), dann einmal je Tag im Nachtfenster; eine Prüfung endet, sobald der Strom läuft, spätestens mit den Startfristen; eine zugleich, 5 Sekunden Pause; nie bei einer Quelle, von der gerade empfangen wird | `05` 9.5, `04` 14.2 |
 
    Satz: «Eine Liste mit 10'000 Sendern wird nicht reihum geprüft.»
 
