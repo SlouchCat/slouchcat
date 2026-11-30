@@ -251,3 +251,24 @@ Auslegungen der Bau-Session (nicht Marcos Wort):
   Dauersender `disturbed` mit `live_channel_unavailable` (LA-12 und Übersicht) und `unreachable` (LA-13).
 - **Überholtes Umschalten:** Ein Tune, den ein neuerer überholt hat, lenkt das Vorladen nicht mehr um (Fund beim
   Wiederherstellen des Tests mit überlappenden Umschaltungen).
+
+## Dritter Nachtrag: drittes Review (30. November 2026)
+
+Keine neue Regel; drei Stellen folgen jetzt im Code dem, was oben steht (Commits `c3a5d866`, `abd240a5`,
+`369b7e4e`). Auslegungen der Bau-Session wie im zweiten Nachtrag, nicht Marcos Wort.
+
+- **Ein belegter Platz zählt für keinen Zuschauer** (N1, zweiter Nachtrag «Wann ein Dauersender bei Muster A
+  weicht»): Belegt eine andere Verbindung den Platz, auf den ein Zuschauer wartet, verliert er den Anspruch, und
+  beim nächsten Nein weicht der zuletzt gestartete Dauersender. Vorher wartete der Zuschauer weiter und scheiterte
+  nach drei Versuchen (`TestPlacesTakenByAnother`). Grenze: Hatte der Anbieter in Wahrheit einen Platz mehr, weicht
+  der Dauersender unnötig; die Zahl kennt Slouchcat nicht (Regel 11).
+- **Ein Wiederanlauf, der weicht, bevor er läuft,** steht im Protokoll als `deferred`, nicht als `resume_failed`
+  (N4, E-28-32 (A)); Beginn und Zahl der Fehlversuche bleiben (`TestDisplacedRestartIsReported`).
+- **Keine Prüfung neben einer empfangenen Quelle, auch im Wettlauf** (N8, `AK-L-092`): Der Start einer Prüfung
+  fragt unter derselben Sperre wie der Start eines Stroms noch einmal, ob von der Quelle gerade empfangen wird. Ein
+  Dauersender startet dagegen auch neben einer Prüfung; die Prüfung weicht zuerst (`04` 8.2,
+  `TestCheckNotBesideReceivedSource`).
+- **Offene Frage, nicht geändert (F-3):** Startet ein Zuschauer genau den Sender, den eine Prüfung gleich prüfen
+  will, hängt sich die Prüfung an seinen Strom. Es entsteht keine Prüfverbindung, aber ein `check_ok` auf dem Strom
+  eines Zuschauers.
+

@@ -395,6 +395,29 @@ Zusatzdatei (`04` 10.6; entschieden am 28. November 2026, E-28-34: eigenes Netz 
 bestätigt, sonst Netzmodus «host»); fehlt sie vermutlich, zeigt der Schritt «Vermutlich fehlt das Netz für
 Multicast. Siehe Installationsanleitung.»
 
+**So gebaut (Stufe 3, 30. November 2026): Anleitung für wartende Einträge.** Auslegung der Bau-Session, nicht Marcos
+Wort; keine Grenze ist geändert. Über dem Formular stehen die wartenden Einträge der Quelle als Zeilen «Art · Netz
+/24 bzw. /64 · Port · Zahl», nie eine Adresse der Liste (`12` 4.5), dazu «n bestätigt» von höchstens 16 und wie
+viele Einträge noch warten; die Zahl stimmt nach dem Speichern ohne Neuladen. Darunter Schritte je Art der
+Zeilen: für HTTP das Gerät mit Port eintragen; für Multicast die Schnittstelle wählen (falls keine gewählt ist),
+eine Gruppe eintragen oder über «Netz statt Adresse …» ein Netz bis /28 (IPv6 /124) und bei Bedarf einen Bereich bis
+16 nebeneinanderliegender Ports, prüfen, die zweite Bestätigung geben, V-3 bestätigen und speichern; für Unicast über
+UDP oder RTP die Absenderadresse. Gemischte Quellen bekommen die Schritte je Art getrennt. Bei vielen Gruppen
+erklärt ein eigener Teil, dass ein /24 aus 16 Netzen /28 besteht, jedes ein eigenes Ziel mit eigener zweiter
+Bestätigung ist und 16 Ziele genau ein /24 decken (mit einem Port oder einem Portbereich); bei IPv6 fehlt diese
+Rechnung, weil 16 × /124 kein /64 decken. «Prüfen» geht höchstens 10-mal je Minute (`08`
+`resolveLiveNetTarget`); die Anleitung sagt das, und eine Antwort 429 `live_too_fast` nennt die Wartezeit aus
+`Retry-After`. Mehrere Ziele lassen sich nacheinander eintragen und zusammen speichern, spätestens 10 Minuten
+nach dem ersten «Prüfen» (so lange gilt eine Prüfung). Sind 16 Ziele vergeben,
+fehlen Feld und Knopf, und die Seite sagt, wie es weitergeht. Fehlt bei UDP- oder RTP-Zielen die Schnittstelle,
+steht ein eigener Hinweis da, und der Aufklapper ist offen (ohne Schnittstelle empfängt die Quelle nichts über
+UDP, RTP oder Multicast; ADR 0050, S-13). **Laut Konzept** (`04` 5.1, T-29, `12` SM-47) verbindet jede Änderung der
+Ziele die laufenden Empfänger der Quelle einmal neu, auch ein zusätzliches Ziel.
+Der grosse Hinweis in LA-02 und LA-03 erscheint, wenn mindestens ein und mindestens die Hälfte der Sender der
+Quelle «nicht freigegeben» sind (`LiveSource.notPermittedAttention`, dieselbe Regel wie `source_not_permitted` in
+LA-01); die Anleitung in LA-03 steht schon ab einem wartenden Eintrag da, auch für ausgeschaltete Sender und für
+gesperrte Ersatzströme.
+
 **Schritt 3 · Testen** (Knopf «Testen», auch später in LA-02 und im Ändern-Modus): Slouchcat ruft die
 Adresse einmal ab und zeigt das Ergebnis als `Notice` mit `FactList`:
 
@@ -492,6 +515,15 @@ Erhalten bleiben immer (Text im Kopf der Seite, LTV-018): eigene Namen, eigene L
 Kanalnummern, Favoriten der Zuschauer, EPG-Zuordnungen, geplante Aufnahmen. Ändert ein Import die Adresse
 eines laufenden Senders, bleibt die laufende Verbindung bestehen; die neue gilt ab der nächsten (`04` 9).
 
+**So gebaut (Stufe 3, 30. November 2026), «Ziel im Heimnetz nicht freigegeben»:** Die Vorschau nennt Netze
+(/24, /64) und Ports mit der Zahl der Einträge aus `LiveSourceTest.localNotAllowed` (Vertrag 1.50.0, höchstens 100
+Zeilen, ein doppelter Eintrag zählt einmal). Das gilt beim Anlegen (Vorschau und danach Schritt 2a) und bei «Testen»
+einer bestehenden Quelle in LA-02 und im Ändern-Modus von LA-03. Die Zeilen stehen nur in der Antwort des Tests; der
+Server speichert sie nicht, nach einem Neuladen sind sie weg. Gespeichert gilt `LiveSource.localNotAllowed`. Der
+Knopf heisst wie hier «Diese Ziele freigeben» und öffnet Schritt 2a. Zeigt die eingetragene Adresse selbst ins
+Heimnetz, heisst der Knopf am Testergebnis «Ziele im Heimnetz öffnen». Ein gespeicherter Lauf fordert nur dann zum
+Freigeben auf, wenn die Quelle jetzt noch gesperrte Einträge hat (Auslegungen der Bau-Session).
+
 ### 3.5 LA-05 Sender
 
 **Aufbau:** Kopf «Sender · 584 aktiv von 10'354»; Hauptaktionen «Sender hinzufügen» (= Einzelstrom,
@@ -519,6 +551,13 @@ Aktiv · Inaktiv · Neu · Gestört · Verschwunden · Ohne Quelle · Ziel nicht
 | Aktiv | `Switch` |
 
 Sortierung: Nummer (Vorgabe), Name, Zustand. Klick auf die Zeile = LA-06.
+
+**So gebaut (Stufe 3, 30. November 2026), Auslegung der Bau-Session:** Der Filter heisst wie der Zustand in der
+Spalte «Ziel im Heimnetz nicht freigegeben», nicht kurz «Ziel nicht freigegeben»; so tragen Filter und Zeile
+denselben Text. Er findet nur Sender, bei denen alle vorhandenen Ströme auf ein nicht bestätigtes Ziel zeigen
+(`AdminLiveChannelStatus` `not_permitted`). Ein Sender mit einem gesperrten und einem laufenden Strom ist
+«Verfügbar»; seine Zeile zählt die gesperrten Ströme («1 Stream nicht freigegeben»), und LA-06 zeigt den Zustand
+jedes Stroms (ADR 0050, `model.LiveHealthOf`).
 
 **Aktiv-Schalter aus** (`04` T-29): Der Sender ist sofort für alles Neue unsichtbar; laufende
 Wiedergaben und Aufnahmen laufen weiter. Läuft gerade etwas, öffnet sich ein kleiner Dialog: «SRF zwei
