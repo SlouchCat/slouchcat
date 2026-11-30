@@ -39,8 +39,14 @@ import {
   channelWatchAction,
 } from '../labels';
 import { LiveNotFound } from '../LiveNotFound';
-import { liveChannelListQuery, liveChannelQuery, liveKeys, type LiveChannel } from '../queries';
-import { liveQueryParams, searchOfList } from '../search';
+import {
+  liveChannelListQuery,
+  liveChannelQuery,
+  liveFacetsQuery,
+  liveKeys,
+  type LiveChannel,
+} from '../queries';
+import { groupList, groupOfList, liveQueryParams, searchOfList } from '../search';
 import { liveApi } from './api';
 import { liveCapabilities } from './capabilities';
 import { LiveController, type LiveSnapshot, type LiveStartingReason } from './controller';
@@ -77,11 +83,11 @@ function shownPhase(snapshot: LiveSnapshot, now: number) {
 
 /**
  * LS-07, the live player (concept 28, 14 sections 4.5 to 4.12) in stage 1a: watch, zap (buttons,
- * N/P and Page↑/Page↓, the channel list on C, digits), the info banner, sound, quality and full
- * screen; the subtitles button says why it is off in the browser (stage E). Pause, seeking and
- * recording need the stages 4 and 5. One session, one hls.js instance and one video element over
- * every switch. Opening it ends the radio and an audiobook (E-28-65 (a)); leaving it ends the
- * session and leaves no mini player.
+ * N/P and Page↑/Page↓, the channel list on C, digits; since stage 1b through a group as well),
+ * the info banner, sound, quality and full screen; the subtitles button says why it is off in the
+ * browser (stage E). Pause, seeking and recording need the stages 4 and 5. One session, one hls.js
+ * instance and one video element over every switch. Opening it ends the radio and an audiobook
+ * (E-28-65 (a)); leaving it ends the session and leaves no mini player.
  */
 export function LivePlayerPage() {
   const { t, i18n } = useTranslation();
@@ -160,6 +166,26 @@ export function LivePlayerPage() {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
   const zapList = useMemo(() => zap.data?.pages.flatMap((page) => page.items) ?? [], [zap.data]);
+  // The lists to choose (14 LS-07 «Alle · Meine Sender · Gruppe …»): the visible groups with a
+  // channel; a server without groups (before contract 1.48.0) has none.
+  const groupFacets = useQuery(liveFacetsQuery({}));
+  const zapGroup = groupOfList(list);
+  const listValue =
+    list === 'fav' ? 'fav' : zapGroup !== undefined ? String(zapGroup) : list ? 'own' : 'all';
+  const listOptions = useMemo(() => {
+    const groups = (groupFacets.data?.group ?? []).filter((group) => group.count > 0);
+    const options = [
+      { value: 'all', label: t('live.channels.allChannels') },
+      { value: 'fav', label: t('live.channels.myChannels') },
+      ...groups.map((group) => ({ value: String(group.id), label: group.name })),
+    ];
+    // The group it came from stays, «Gruppe» while its name is unknown.
+    if (zapGroup !== undefined && !groups.some((group) => group.id === zapGroup)) {
+      options.push({ value: String(zapGroup), label: t('live.channels.group') });
+    }
+    if (listValue === 'own') options.push({ value: 'own', label: t('live.player.listFiltered') });
+    return options;
+  }, [groupFacets.data, listValue, t, zapGroup]);
   // Every channel for the number entry: the zapping list may be the favourites.
   const all = useQuery(liveChannelListQuery({}, ZAP_PAGE));
   const known = useMemo(() => {
@@ -571,21 +597,21 @@ export function LivePlayerPage() {
             title={t('live.player.channelList')}
             closeLabel={t('common.close')}
             listChoice={
-              <SelectField<'all' | 'fav' | 'own'>
+              <SelectField<string>
                 label={t('live.player.listChoice')}
-                value={list === 'fav' ? 'fav' : list ? 'own' : 'all'}
-                options={[
-                  { value: 'all', label: t('live.channels.allChannels') },
-                  { value: 'fav', label: t('live.channels.myChannels') },
-                  ...(list && list !== 'fav' && list !== 'all'
-                    ? [{ value: 'own' as const, label: t('live.player.listFiltered') }]
-                    : []),
-                ]}
+                value={listValue}
+                options={listOptions}
                 onChange={(value) => {
-                  if (value === 'own') return;
+                  if (value === 'own' || value === listValue) return;
+                  const next =
+                    value === 'fav'
+                      ? 'fav'
+                      : value === 'all'
+                        ? undefined
+                        : groupList(Number(value));
                   void navigate({
                     params: { channelId: String(snapshot.channelId) },
-                    search: value === 'fav' ? { list: 'fav' } : {},
+                    search: next ? { list: next } : {},
                     replace: true,
                   });
                 }}

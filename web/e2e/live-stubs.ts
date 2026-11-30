@@ -14,6 +14,14 @@ export interface StubChannel {
   state: 'ok' | 'disturbed' | 'unknown';
   favorite: boolean;
   logo: { url: string };
+  /** The visible groups of the channel (contract 1.48.0); absent on a server without groups. */
+  groupIds?: number[];
+}
+
+/** A visible group of the stubs, named like the simulator's `group-title`s (stage 1b). */
+export interface StubGroup {
+  id: number;
+  name: string;
 }
 
 /** A made-up channel; without a logo hash the page shows the initials and asks for nothing. */
@@ -107,19 +115,24 @@ export function channelPage(all: readonly StubChannel[], url: URL) {
   const q = url.searchParams.get('q')?.toLowerCase();
   const countries = url.searchParams.getAll('country');
   const favorites = url.searchParams.get('favorites') === 'true';
+  const groups = url.searchParams.getAll('group').map(Number);
   const offset = Number(url.searchParams.get('offset') ?? 0);
   const limit = Number(url.searchParams.get('limit') ?? 100);
   const matching = all.filter(
     (entry) =>
       (!q || entry.name.toLowerCase().includes(q) || String(entry.number) === q) &&
       (countries.length === 0 || countries.includes(entry.country ?? '')) &&
-      (!favorites || entry.favorite),
+      (!favorites || entry.favorite) &&
+      (groups.length === 0 || groups.some((id) => entry.groupIds?.includes(id))),
   );
   return { items: matching.slice(offset, offset + limit), total: matching.length, offset };
 }
 
-/** The facets of `getLiveChannelFacets` for a list of channels. */
-export function facets(all: readonly StubChannel[]) {
+/**
+ * The facets of `getLiveChannelFacets` for a list of channels; with `groups` (contract 1.48.0)
+ * also the visible groups that hold a channel of the list, in their order.
+ */
+export function facets(all: readonly StubChannel[], groups?: readonly StubGroup[]) {
   const count = (values: string[]) =>
     [...new Set(values)].map((value) => ({
       value,
@@ -129,6 +142,14 @@ export function facets(all: readonly StubChannel[]) {
     country: count(all.map((entry) => entry.country ?? '')),
     language: count(all.map((entry) => entry.language ?? '')),
     category: count(all.flatMap((entry) => entry.categories ?? [])),
+    ...(groups && {
+      group: groups
+        .map((group) => ({
+          ...group,
+          count: all.filter((entry) => entry.groupIds?.includes(group.id)).length,
+        }))
+        .filter((group) => group.count > 0),
+    }),
   };
 }
 

@@ -5,6 +5,7 @@ import {
   liveQueryParams,
   searchOfList,
   validateLiveChannelsSearch,
+  groupOfList,
   validateLiveWatchSearch,
   withValues,
 } from './search';
@@ -65,5 +66,31 @@ describe('channel list search', () => {
     expect(searchOfList('all')).toEqual({});
     expect(validateLiveWatchSearch({ list: 'fav' })).toEqual({ list: 'fav' });
     expect(validateLiveWatchSearch({ list: 'nonsense=1' })).toEqual({});
+  });
+
+  it('keeps one entry of «Gruppe»: a group or «Meine Sender», never both (stage 1b)', () => {
+    expect(validateLiveChannelsSearch({ group: 4 })).toEqual({ group: 4 });
+    expect(validateLiveChannelsSearch({ group: '17' })).toEqual({ group: 17 });
+    // A group wins over «Meine Sender»; nonsense is dropped.
+    expect(validateLiveChannelsSearch({ group: 4, fav: '1' })).toEqual({ group: 4 });
+    for (const group of [0, -3, 1.5, 'x', '4a', '', null]) {
+      expect(validateLiveChannelsSearch({ group })).toEqual({});
+    }
+    expect(hasLiveFilter({ group: 4 })).toBe(true);
+    expect(liveQueryParams({ group: 4, country: 'CH' })).toEqual({ group: [4], country: ['CH'] });
+  });
+
+  it('zaps through a group as `group:<id>` and keeps it in a filtered list', () => {
+    expect(listOf({ group: 4 })).toBe('group:4');
+    expect(listOf({ group: 4, view: 'tiles' })).toBe('group:4');
+    expect(searchOfList('group:4')).toEqual({ group: 4 });
+    expect(groupOfList('group:4')).toBe(4);
+    expect(groupOfList('fav')).toBeUndefined();
+    expect(validateLiveWatchSearch({ list: 'group:4' })).toEqual({ list: 'group:4' });
+    expect(validateLiveWatchSearch({ list: 'group:x' })).toEqual({});
+    expect(validateLiveWatchSearch({ list: 'group:0' })).toEqual({});
+    const filtered = listOf({ group: 4, q: 'srf' });
+    expect(filtered).toBe('group=4&q=srf');
+    expect(searchOfList(filtered)).toEqual({ q: 'srf', group: 4 });
   });
 });

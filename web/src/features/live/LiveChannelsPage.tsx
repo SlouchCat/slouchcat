@@ -17,7 +17,6 @@ import {
   ChannelRow,
   Notice,
   SearchField,
-  SelectField,
   Skeleton,
   SpatialButton,
   SpatialGroup,
@@ -25,7 +24,7 @@ import {
   VirtualList,
   type ActiveFilter,
 } from '@/ui';
-import { FacetSelect, type FacetOption } from '@/ui/aria';
+import { FacetChoice, FacetSelect, type FacetOption } from '@/ui/aria';
 import {
   categoryName,
   channelCaption,
@@ -68,6 +67,10 @@ const VIEWS = ['list', 'tiles'] as const;
 /** A tile's name and line under its 16:9 picture, in px. */
 const TILE_TEXT_HEIGHT = 52;
 
+/** The entries of the facet «Gruppe» that are no group. */
+const ALL = 'all';
+const FAV = 'fav';
+
 /** The facet of the contract behind a filter of the URL. */
 const FACET_OF: Record<LiveFacetKey, Exclude<keyof LiveChannelFacets, 'group'>> = {
   country: 'country',
@@ -107,12 +110,29 @@ function facetOptions(
   return options;
 }
 
+/** The entry of «Gruppe» the URL names: every channel, «Meine Sender» or the id of a group. */
+const groupValue = (search: LiveChannelsSearch) =>
+  search.group !== undefined ? String(search.group) : search.fav ? FAV : ALL;
+
+/** The search with another entry of «Gruppe»; a group and «Meine Sender» never combine. */
+function withGroup(search: LiveChannelsSearch, value: string): LiveChannelsSearch {
+  const next = { ...search };
+  delete next.fav;
+  delete next.group;
+  if (value === FAV) next.fav = true;
+  else if (value !== ALL) next.group = Number(value);
+  return next;
+}
+
 /**
  * LS-02, every channel of live TV (concept 28, 14 section 3.2): search by name and number, the
- * group «Meine Sender», country, language and category, as a list or as tiles. The filter lives
- * in the URL, so Back restores it; the list is virtual (10'000 channels). A row tunes its channel,
- * and the player zaps through the same filter (`?list=`). The client applies no rule of its own:
- * it shows what the server lists (rule 12). The programme columns come with stage 2.
+ * facet «Gruppe» (every channel, «Meine Sender» or, since stage 1b, one group, each with its
+ * count under the search), country, language and category, as a list or as tiles. With a group
+ * a head names it and its channels. The filter lives in the URL, so Back restores it; the list is
+ * virtual (10'000 channels). A row tunes its channel, and the player zaps through the same filter
+ * (`?list=`). The client applies no rule of its own: it shows what the server lists (rule 12). A
+ * server without groups (before contract 1.48.0) leaves «Alle Sender» and «Meine Sender». The
+ * programme columns come with stage 2.
  */
 export function LiveChannelsPage() {
   const { t, i18n } = useTranslation();
@@ -159,6 +179,33 @@ export function LiveChannelsPage() {
   const list = listOf(search);
   const tiles = search.view === 'tiles';
 
+  // «Gruppe» is one facet: its counts follow the search only, never its own choice or the others.
+  const underSearch = useMemo(() => (search.q ? { q: search.q } : {}), [search.q]);
+  const groupFacets = useQuery(liveFacetsQuery(underSearch));
+  const allCount = useQuery(liveChannelListQuery(underSearch, 1));
+  const favCount = useQuery(liveChannelListQuery({ ...underSearch, favorites: true }, 1));
+  const groups = groupFacets.data?.group ?? [];
+  const chosenGroup = search.group;
+  const listed = chosenGroup !== undefined && groups.some((group) => group.id === chosenGroup);
+  // A group the search hides keeps its name: every visible group of the unfiltered offer.
+  const named = useQuery({
+    ...liveFacetsQuery({}),
+    enabled: chosenGroup !== undefined && groupFacets.isSuccess && !listed,
+  });
+  const groupName =
+    chosenGroup === undefined
+      ? undefined
+      : ([...groups, ...(named.data?.group ?? [])].find((group) => group.id === chosenGroup)
+          ?.name ?? t('live.channels.group'));
+  const groupOptions: FacetOption[] = [
+    { value: ALL, label: t('live.channels.allChannels'), count: allCount.data?.total },
+    { value: FAV, label: t('live.channels.myChannels'), count: favCount.data?.total },
+    ...groups.map((group) => ({ value: String(group.id), label: group.name, count: group.count })),
+  ];
+  if (chosenGroup !== undefined && !listed && groupName !== undefined) {
+    groupOptions.push({ value: String(chosenGroup), label: groupName, count: 0 });
+  }
+
   if (isApiError(first.error, 404)) return <LiveNotFound />;
 
   // The active filters as chips.
@@ -170,13 +217,8 @@ export function LiveChannelsPage() {
       removeLabel: t('live.channels.filters.remove', { label }),
       onRemove: () => go(next()),
     });
-  if (search.fav) {
-    remove(t('live.channels.myChannels'), () => {
-      const next = { ...search };
-      delete next.fav;
-      return next;
-    });
-  }
+  if (search.fav) remove(t('live.channels.myChannels'), () => withGroup(search, ALL));
+  if (groupName !== undefined) remove(groupName, () => withGroup(search, ALL));
   for (const facet of LIVE_FACETS) {
     for (const value of valuesOf(search, facet)) {
       remove(valueLabel(t, language, facet, value), () =>
@@ -242,19 +284,15 @@ export function LiveChannelsPage() {
             />
           </SpatialGroup>
           <SpatialGroup focusKey="live-facets" className={styles.facets} ordered>
-            <SelectField<'all' | 'fav'>
+            <FacetChoice
               label={t('live.channels.group')}
-              value={search.fav ? 'fav' : 'all'}
-              options={[
-                { value: 'all', label: t('live.channels.allChannels') },
-                { value: 'fav', label: t('live.channels.myChannels') },
-              ]}
-              onChange={(group) => {
-                const next = { ...search };
-                if (group === 'fav') next.fav = true;
-                else delete next.fav;
-                go(next);
-              }}
+              options={groupOptions}
+              value={groupValue(search)}
+              allValue={ALL}
+              fallbackLabel={t('live.channels.group')}
+              onChange={(value) => go(withGroup(search, value))}
+              doneLabel={t('live.channels.filters.done')}
+              sheet={sheet}
               focusKey="live-group"
             />
             {LIVE_FACETS.map((facet) => (
@@ -305,6 +343,15 @@ export function LiveChannelsPage() {
           />
         </section>
         {status}
+
+        {groupName !== undefined && (
+          // The line stays while the list loads (no jump): the name alone until the count is known.
+          <h2 className={styles.sectionTitle} data-testid="live-group-head">
+            {first.isSuccess
+              ? t('live.channels.groupHead', { group: groupName, count: total })
+              : groupName}
+          </h2>
+        )}
 
         {first.isError && <Notice tone="danger" title={problemMessage(t, first.error)} />}
 

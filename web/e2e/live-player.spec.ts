@@ -16,6 +16,8 @@ import {
   SESSION,
   stubViewer,
   type Call,
+  type StubChannel,
+  type StubGroup,
 } from './live-stubs';
 
 // LS-07, the live player (concept 28, 14 sections 4.5 to 4.12; stage 1a) by keyboard (rule 8,
@@ -28,7 +30,7 @@ import {
 
 test.use({ serviceWorkers: 'block' });
 
-const channels = [1, 2, 3, 11, 12, 120].map((id) => channel(id));
+const defaultChannels = [1, 2, 3, 11, 12, 120].map((id) => channel(id));
 
 interface Stub {
   calls: Call[];
@@ -37,14 +39,19 @@ interface Stub {
 
 async function stubPlayer(
   page: import('@playwright/test').Page,
-  options: { tuneAnswer?: (channelId: number, tune: number) => Record<string, unknown> } = {},
+  options: {
+    tuneAnswer?: (channelId: number, tune: number) => Record<string, unknown>;
+    channels?: StubChannel[];
+    groups?: StubGroup[];
+  } = {},
 ): Promise<Stub> {
+  const channels = options.channels ?? defaultChannels;
   await liveRight(page, true);
   let tune = 0;
   const tuned: number[] = [];
   const calls = await stubViewer(page, (method, path, url, body) => {
     if (method === 'GET' && path === '/channels') return channelPage(channels, url);
-    if (method === 'GET' && path === '/channels/facets') return facets(channels);
+    if (method === 'GET' && path === '/channels/facets') return facets(channels, options.groups);
     if (method === 'GET' && path === '/home') return { recent: [], favorites: [] };
     const one = /^\/channels\/(\d+)$/.exec(path);
     if (method === 'GET' && one) return channels.find((entry) => entry.id === Number(one[1]));
@@ -198,6 +205,80 @@ test('zapping by keys and the channel list, one session, no time shift @keyboard
     .toBe(true);
 });
 
+test('zapping through a group and the choice of the list (stage 1b) @keyboard', async ({
+  page,
+}) => {
+  // The simulator's `group-title`s: 1–6 in «Testgruppe 01», 6–12 in «Testgruppe 02».
+  const all = Array.from({ length: 12 }, (_, i) =>
+    channel(i + 1, { groupIds: [...(i < 6 ? [1] : []), ...(i >= 5 ? [2] : [])] }),
+  );
+  const stub = await stubPlayer(page, {
+    channels: all,
+    groups: [
+      { id: 1, name: 'Testgruppe 01' },
+      { id: 2, name: 'Testgruppe 02' },
+    ],
+  });
+  await page.goto('/live/watch/11?list=group:2');
+  await expect(page.getByRole('heading', { level: 1, name: '11 Testkanal 11' })).toBeVisible();
+  // The zapping list is the group: it asks the server for the group's channels.
+  await expect
+    .poll(() => stub.calls.some((call) => /^\/channels\?group=2&/.test(call.url)))
+    .toBe(true);
+
+  // N goes on within the group and round to its start, with a note.
+  await page.keyboard.press('n');
+  await expect(page).toHaveURL(/\/live\/watch\/12\?list=group%3A2$/);
+  // Faster presses tune only the last channel (14 section 4.8): wait for this one first.
+  await expect.poll(() => stub.tunes()).toEqual([11, 12]);
+  await page.keyboard.press('n');
+  await expect(page).toHaveURL(/\/live\/watch\/6\?list=group%3A2$/);
+  await expect(page.getByText('Wieder am Anfang: 6 Testkanal 6')).toBeVisible();
+  await expect.poll(() => stub.tunes()).toEqual([11, 12, 6]);
+
+  // C: the channel list holds the group, the choice names it.
+  await page.keyboard.press('c');
+  const list = page.getByRole('region', { name: 'Senderliste' });
+  await expect(list).toBeVisible();
+  await expect(list.getByRole('button', { name: /einschalten/i })).toHaveCount(7);
+  const choice = list.getByRole('combobox', { name: 'Liste wählen' });
+  await expect(choice.locator('option:checked')).toHaveText('Testgruppe 02');
+  await expect(choice.locator('option')).toHaveText([
+    'Alle Sender',
+    'Meine Sender',
+    'Testgruppe 01',
+    'Testgruppe 02',
+  ]);
+  // Shift+Tab reaches the choice from the list; another group zaps through that one.
+  await expectFocusOn(page, list.getByRole('button', { name: '6 Testkanal 6 einschalten' }));
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusOn(page, choice);
+  await choice.selectOption({ label: 'Testgruppe 01' });
+  await expect(page).toHaveURL(/\/live\/watch\/6\?list=group%3A1$/);
+  await expect(list.getByRole('button', { name: /einschalten/i })).toHaveCount(6);
+  await expectFocusOn(page, choice);
+  // «Alle Sender»: every channel by number, no list in the address.
+  await choice.selectOption({ label: 'Alle Sender' });
+  await expect(page).toHaveURL(/\/live\/watch\/6$/);
+  await expect(list.getByRole('button', { name: /einschalten/i })).toHaveCount(12);
+  await expectNoFocusTrap(page);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press('n');
+  await expect(page).toHaveURL(/\/live\/watch\/7$/);
+});
+
+test('an unknown group of the address says «Gruppe»', async ({ page }) => {
+  await stubPlayer(page, { channels: [channel(1, { groupIds: [3] })], groups: [] });
+  await page.goto('/live/watch/1?list=group:3');
+  await expect(page.getByRole('heading', { level: 1, name: '1 Testkanal 1' })).toBeVisible();
+  await page.keyboard.press('c');
+  const choice = page
+    .getByRole('region', { name: 'Senderliste' })
+    .getByRole('combobox', { name: 'Liste wählen' });
+  await expect(choice.locator('option:checked')).toHaveText('Gruppe');
+});
+
 test('error pictures of the server, «Anderer Sender» opens the list @keyboard', async ({
   page,
 }) => {
@@ -256,7 +337,7 @@ test('a channel whose sound needs a transcode plays without it and says so', asy
 test('a busy server and an invisible channel', async ({ page }) => {
   await liveRight(page, true);
   await stubViewer(page, (method, path, url) => {
-    if (method === 'GET' && path === '/channels') return channelPage(channels, url);
+    if (method === 'GET' && path === '/channels') return channelPage(defaultChannels, url);
     return undefined;
   });
   await page.route('**/api/v1/live/sessions', (route) =>
