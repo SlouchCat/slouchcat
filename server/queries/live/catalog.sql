@@ -12,9 +12,10 @@ SELECT * FROM live_sources WHERE id = ?;
 -- The encrypted values follow with SetLiveSourceSecrets in the same transaction, once the row id
 -- they are bound to exists; until then the columns hold the placeholder 'v0:'.
 INSERT INTO live_sources (kind, name, enabled, url_enc, site, username_enc, password_enc, file_sha256,
-                          new_enabled, take_groups, take_numbers, created_at, updated_at)
+                          new_enabled, take_groups, take_numbers, preload_enabled, created_at, updated_at)
 VALUES (@kind, @name, @enabled, sqlc.narg('url_enc'), sqlc.narg('site'), sqlc.narg('username_enc'),
-        sqlc.narg('password_enc'), sqlc.narg('file_sha256'), @new_enabled, @take_groups, @take_numbers, @now, @now)
+        sqlc.narg('password_enc'), sqlc.narg('file_sha256'), @new_enabled, @take_groups, @take_numbers,
+        @preload_enabled, @now, @now)
 RETURNING id;
 
 -- name: SetLiveSourceSecrets :exec
@@ -32,9 +33,10 @@ WHERE id = @id;
 UPDATE live_sources SET rules_rev = rules_rev + 1, updated_at = @now WHERE id = @id RETURNING rules_rev;
 
 -- name: SetLiveSourceSettings :exec
+-- preload_enabled: "Vorladen fuer Sender dieser Quelle" (stage 3, E-28-02 (b)), only a switch.
 UPDATE live_sources
 SET name = @name, enabled = @enabled, new_enabled = @new_enabled, take_groups = @take_groups,
-    take_numbers = @take_numbers, updated_at = @now
+    take_numbers = @take_numbers, preload_enabled = @preload_enabled, updated_at = @now
 WHERE id = @id;
 
 -- name: SetLiveSourceFile :exec

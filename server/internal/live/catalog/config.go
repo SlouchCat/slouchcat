@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -21,6 +22,10 @@ const (
 
 var alertMinutes = []int{5, 10, 15, 30, 60}
 
+// defaultStrategies are the values of LiveConfig.DefaultStrategy: «Standard» is no default itself.
+var defaultStrategies = []string{model.LiveStrategyOnDemand, model.LiveStrategyPermanent, model.LiveStrategyAutomatic,
+	model.LiveStrategyScheduled}
+
 // Config returns the settings.
 func (s *Service) Config(ctx context.Context) (model.LiveConfig, error) {
 	c, err := s.read.GetLiveConfig(ctx)
@@ -37,6 +42,10 @@ func (s *Service) configModel(c liveq.LiveConfig) model.LiveConfig {
 		AlertUsedOnly: c.AlertUsedOnly == 1,
 		// Stage 2 (contract 1.49.0, 09 2.6, 2.7, 9): the guide window and the programme images.
 		EPGDays: int(c.EpgDays), EPGLookbackHours: int(c.EpgLookbackHours), EPGImages: c.EpgImages == 1,
+		// Stage 3 (contract 1.50.0, 07 3.1, LA-09): the reception and the checks of idle channels.
+		DefaultStrategy: c.DefaultStrategy, DefaultScheduleID: c.DefaultScheduleID.Int64, Preload: c.PreloadGlobal == 1,
+		PreloadPerDirection: int(c.PreloadPerDirection), PreloadMax: int(c.PreloadMax), AutomaticKeep: int(c.AutomaticKeep),
+		AutomaticFavorites: c.AutomaticFavorites == 1, IdleCheckHours: int(c.IdleCheckHours.Int64), CheckOthers: c.IdleCheckOthers == 1,
 	}
 	if c.RingBudgetMb.Valid {
 		out.RingBudgetMB = int(c.RingBudgetMb.Int64)
@@ -54,17 +63,44 @@ func (s *Service) autoRingMB() int {
 }
 
 // UpdateConfig changes the given settings; a value out of range is a *model.ValidationError
-// (the field name of the contract, code out_of_range). RingBudgetMB 0 means automatic.
+// (the field name of the contract, code out_of_range). RingBudgetMB 0 means automatic. Stage 3:
+// the default strategy scheduled needs a schedule (defaultScheduleId required or not_found), any
+// other default drops it; IdleCheckHours 0 turns the checks off. Every change is told to the live
+// service (ReceptionChange for every channel), which applies it within 5 s and ends no playback.
 func (s *Service) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error) {
-	cur, err := s.read.GetLiveConfig(ctx)
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
+		cur, err := q.GetLiveConfig(ctx)
+		if err != nil {
+			return fmt.Errorf("get live config: %w", err)
+		}
+		p, err := configUpdate(ctx, q, cur, u)
+		if err != nil {
+			return err
+		}
+		p.Now = s.nowMs()
+		if err := q.UpdateLiveConfig(ctx, p); err != nil {
+			return fmt.Errorf("update live config: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return model.LiveConfig{}, fmt.Errorf("get live config: %w", err)
+		return model.LiveConfig{}, err
 	}
+	s.tellReception(ReceptionChange{All: true})
+	return s.Config(ctx)
+}
+
+// configUpdate merges u into cur. The schedule of the default is looked up in the transaction of
+// the write, so a schedule deleted in between answers not_found and never the foreign key.
+func configUpdate(ctx context.Context, q *liveq.Queries, cur liveq.LiveConfig, u model.LiveConfigUpdate) (liveq.UpdateLiveConfigParams, error) {
 	p := liveq.UpdateLiveConfigParams{
 		MaxIngests: cur.MaxIngests, RingBudgetMb: cur.RingBudgetMb, GraceSeconds: cur.GraceSeconds,
 		MaxSessions: cur.MaxSessions, TranscodeSharePct: cur.TranscodeSharePct,
 		AlertAfterMinutes: cur.AlertAfterMinutes, AlertUsedOnly: cur.AlertUsedOnly, EpgDays: cur.EpgDays,
-		EpgLookbackHours: cur.EpgLookbackHours, EpgImages: cur.EpgImages, Now: s.nowMs(),
+		EpgLookbackHours: cur.EpgLookbackHours, EpgImages: cur.EpgImages,
+		DefaultStrategy: cur.DefaultStrategy, DefaultScheduleID: cur.DefaultScheduleID, PreloadGlobal: cur.PreloadGlobal,
+		PreloadPerDirection: cur.PreloadPerDirection, PreloadMax: cur.PreloadMax, AutomaticKeep: cur.AutomaticKeep,
+		AutomaticFavorites: cur.AutomaticFavorites, IdleCheckHours: cur.IdleCheckHours, IdleCheckOthers: cur.IdleCheckOthers,
 	}
 	var verr *model.ValidationError
 	set := func(field string, v *int, lo, hi int, dst *int64) {
@@ -106,11 +142,63 @@ func (s *Service) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (m
 	if u.AlertUsedOnly != nil {
 		p.AlertUsedOnly = boolInt(*u.AlertUsedOnly)
 	}
+	set("preloadPerDirection", u.PreloadPerDirection, 0, 2, &p.PreloadPerDirection)
+	set("preloadMax", u.PreloadMax, 0, 16, &p.PreloadMax)
+	set("automaticKeep", u.AutomaticKeep, 0, 10, &p.AutomaticKeep)
+	for _, b := range []struct {
+		v   *bool
+		dst *int64
+	}{{u.Preload, &p.PreloadGlobal}, {u.AutomaticFavorites, &p.AutomaticFavorites}, {u.CheckOthers, &p.IdleCheckOthers}} {
+		if b.v != nil {
+			*b.dst = boolInt(*b.v)
+		}
+	}
+	if u.IdleCheckHours != nil {
+		switch h := *u.IdleCheckHours; h {
+		case 0:
+			p.IdleCheckHours = sql.NullInt64{}
+		case 6, 24:
+			p.IdleCheckHours = sql.NullInt64{Int64: int64(h), Valid: true}
+		default:
+			verr = verr.Add("idleCheckHours", "out_of_range")
+		}
+	}
+	verr, err := defaultReception(ctx, q, &p, u, verr)
+	if err != nil {
+		return p, err
+	}
 	if verr != nil {
-		return model.LiveConfig{}, verr
+		return p, verr
 	}
-	if err := liveq.New(s.db.Write).UpdateLiveConfig(ctx, p); err != nil {
-		return model.LiveConfig{}, fmt.Errorf("update live config: %w", err)
+	return p, nil
+}
+
+// defaultReception sets the default strategy and its schedule of u in p (CHECK of migration
+// 00096: a schedule exactly with scheduled).
+func defaultReception(ctx context.Context, q *liveq.Queries, p *liveq.UpdateLiveConfigParams, u model.LiveConfigUpdate,
+	verr *model.ValidationError) (*model.ValidationError, error) {
+	if u.DefaultStrategy != nil {
+		if !slices.Contains(defaultStrategies, *u.DefaultStrategy) {
+			return verr.Add("defaultStrategy", "invalid_value"), nil
+		}
+		p.DefaultStrategy = *u.DefaultStrategy
 	}
-	return s.Config(ctx)
+	if p.DefaultStrategy != model.LiveStrategyScheduled {
+		p.DefaultScheduleID = sql.NullInt64{} // any other default drops the schedule
+		return verr, nil
+	}
+	id := p.DefaultScheduleID.Int64
+	if u.DefaultScheduleID != nil {
+		id = *u.DefaultScheduleID
+	}
+	if id <= 0 {
+		return verr.Add("defaultScheduleId", "required"), nil
+	}
+	if _, err := q.GetLiveSchedule(ctx, id); errors.Is(err, sql.ErrNoRows) {
+		return verr.Add("defaultScheduleId", "not_found"), nil
+	} else if err != nil {
+		return verr, fmt.Errorf("read live schedule: %w", err)
+	}
+	p.DefaultScheduleID = sql.NullInt64{Int64: id, Valid: true}
+	return verr, nil
 }

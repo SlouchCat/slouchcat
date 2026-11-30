@@ -240,25 +240,27 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 
 const insertLiveSource = `-- name: InsertLiveSource :one
 INSERT INTO live_sources (kind, name, enabled, url_enc, site, username_enc, password_enc, file_sha256,
-                          new_enabled, take_groups, take_numbers, created_at, updated_at)
+                          new_enabled, take_groups, take_numbers, preload_enabled, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6,
-        ?7, ?8, ?9, ?10, ?11, ?12, ?12)
+        ?7, ?8, ?9, ?10, ?11,
+        ?12, ?13, ?13)
 RETURNING id
 `
 
 type InsertLiveSourceParams struct {
-	Kind        string
-	Name        string
-	Enabled     int64
-	UrlEnc      sql.NullString
-	Site        sql.NullString
-	UsernameEnc sql.NullString
-	PasswordEnc sql.NullString
-	FileSha256  sql.NullString
-	NewEnabled  int64
-	TakeGroups  int64
-	TakeNumbers int64
-	Now         int64
+	Kind           string
+	Name           string
+	Enabled        int64
+	UrlEnc         sql.NullString
+	Site           sql.NullString
+	UsernameEnc    sql.NullString
+	PasswordEnc    sql.NullString
+	FileSha256     sql.NullString
+	NewEnabled     int64
+	TakeGroups     int64
+	TakeNumbers    int64
+	PreloadEnabled int64
+	Now            int64
 }
 
 // The encrypted values follow with SetLiveSourceSecrets in the same transaction, once the row id
@@ -276,6 +278,7 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 		arg.NewEnabled,
 		arg.TakeGroups,
 		arg.TakeNumbers,
+		arg.PreloadEnabled,
 		arg.Now,
 	)
 	var id int64
@@ -758,20 +761,22 @@ func (q *Queries) SetLiveSourceSecrets(ctx context.Context, arg SetLiveSourceSec
 const setLiveSourceSettings = `-- name: SetLiveSourceSettings :exec
 UPDATE live_sources
 SET name = ?1, enabled = ?2, new_enabled = ?3, take_groups = ?4,
-    take_numbers = ?5, updated_at = ?6
-WHERE id = ?7
+    take_numbers = ?5, preload_enabled = ?6, updated_at = ?7
+WHERE id = ?8
 `
 
 type SetLiveSourceSettingsParams struct {
-	Name        string
-	Enabled     int64
-	NewEnabled  int64
-	TakeGroups  int64
-	TakeNumbers int64
-	Now         int64
-	ID          int64
+	Name           string
+	Enabled        int64
+	NewEnabled     int64
+	TakeGroups     int64
+	TakeNumbers    int64
+	PreloadEnabled int64
+	Now            int64
+	ID             int64
 }
 
+// preload_enabled: "Vorladen fuer Sender dieser Quelle" (stage 3, E-28-02 (b)), only a switch.
 func (q *Queries) SetLiveSourceSettings(ctx context.Context, arg SetLiveSourceSettingsParams) error {
 	_, err := q.db.ExecContext(ctx, setLiveSourceSettings,
 		arg.Name,
@@ -779,6 +784,7 @@ func (q *Queries) SetLiveSourceSettings(ctx context.Context, arg SetLiveSourceSe
 		arg.NewEnabled,
 		arg.TakeGroups,
 		arg.TakeNumbers,
+		arg.PreloadEnabled,
 		arg.Now,
 		arg.ID,
 	)
