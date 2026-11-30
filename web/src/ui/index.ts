@@ -45,7 +45,7 @@ export { dismissHeroPrepaint, HeroCarousel, HERO_PLAY_KEY, type HeroSlide } from
 export { Icon, type IconName } from './Icon';
 export { InboxEntry } from './InboxEntry';
 export { LetterBar } from './LetterBar';
-export { LiveIndicator } from './LiveIndicator';
+export { LiveIndicator, LiveShiftIndicator } from './LiveIndicator';
 export { DisclosureTile } from './DisclosureTile';
 export { LibraryTile, type LibraryTileCover } from './LibraryTile';
 export { InstanceBadge } from './InstanceBadge';

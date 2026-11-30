@@ -1,0 +1,164 @@
+/* The time shift bar: the track of `SeekBar` between the rewind limit and live, with the words
+   of the programmes over it and of its limits under it. */
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-space-1);
+  min-inline-size: 0;
+  font-size: var(--sc-font-size-xs);
+}
+
+.programmes,
+.limits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--sc-space-4);
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.programmes {
+  flex-wrap: nowrap;
+  font-size: var(--sc-font-size-sm);
+}
+
+.programme,
+.next {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.programme {
+  color: var(--sc-color-text-primary);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+}
+
+/* Before the own tuning there is nothing: hatched as a gap of the guide, never a target. */
+.stub {
+  flex: 0 0 8%;
+  block-size: var(--sc-space-2);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-color-surface-1);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--sc-color-live-cell-gap) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+.seek {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: var(--sc-space-6);
+  border-radius: var(--sc-radius-sm);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.track {
+  position: relative;
+  inline-size: 100%;
+  block-size: var(--sc-space-1);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-state-track);
+  transition: block-size var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+.seek:hover .track,
+.seek:focus-visible .track,
+.seek[data-dragging] .track {
+  block-size: var(--sc-space-2);
+}
+
+.played {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background-color: var(--sc-accent);
+}
+
+/* The start of a programme: a notch through the track, as a chapter of the video player. */
+.mark {
+  position: absolute;
+  inset-block: calc(-1 * var(--sc-space-1));
+  inline-size: 2px;
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-text-primary);
+  transform: translateX(-50%);
+}
+
+/* Always visible: on a touch screen the thumb is what one takes hold of. */
+.thumb {
+  position: absolute;
+  top: 50%;
+  inline-size: var(--sc-space-3);
+  block-size: var(--sc-space-3);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-text-primary);
+  transform: translate(-50%, -50%);
+  transition: scale var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+.seek:hover .thumb,
+.seek:focus-visible .thumb,
+.seek[data-dragging] .thumb {
+  scale: 1.3;
+}
+
+.field {
+  position: absolute;
+  bottom: calc(100% + var(--sc-space-2));
+  z-index: var(--sc-z-raised);
+  display: grid;
+  gap: var(--sc-space-1);
+  justify-items: center;
+  inline-size: 10rem;
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-bg-overlay);
+  color: var(--sc-color-text-primary);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Over the words of the programmes, not on them. */
+.programmes + .row .field {
+  bottom: calc(100% + var(--sc-space-6));
+}
+
+.fieldTime {
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.fieldProgramme {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: var(--sc-font-line-height-snug);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.edge {
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

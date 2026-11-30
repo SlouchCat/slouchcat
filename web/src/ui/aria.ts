@@ -103,6 +103,13 @@ export {
   type PlayerChromeStep,
   type PlayerChromeTab,
 } from './PlayerChrome';
+// The time shift bar of the live player (concept 28, 14 section 6.5).
+export {
+  LIVE_SEEK_LONG_STEP_SECONDS,
+  LIVE_SEEK_STEP_SECONDS,
+  LiveSeekBar,
+  type LiveSeekBarMark,
+} from './LiveSeekBar';
 export { PlayerPanel, PlayerPanelAnchor, pressClosedPanel } from './PlayerPanel';
 export type { PlayerStepCard } from './PlayerStep';
 export {
