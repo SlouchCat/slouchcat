@@ -193,6 +193,8 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
 	out.Counts.NotPermitted = &src.NotPermitted
+	needsTargets := src.NotPermittedAttention()
+	out.NotPermittedAttention = &needsTargets
 	out.GuardIncomplete = optTrue(src.GuardIncomplete)
 	if src.EPGOffer != "" {
 		out.EpgOffer = &gen.LiveEpgOffer{Site: src.EPGOffer}

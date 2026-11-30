@@ -16438,7 +16438,11 @@ export interface components {
                  */
                 channelsNotPermitted?: number;
             };
-            /** @description «Braucht Aufmerksamkeit», newest first. */
+            /**
+             * @description «Braucht Aufmerksamkeit», newest first. At most 50 entries, the newest ones; since contract
+             *     1.50.0 an entry `source_not_permitted` is never cut, however old it is, so only more than 50
+             *     of those make the list longer.
+             */
             attention: components["schemas"]["LiveAttention"][];
             resources?: components["schemas"]["LiveResources"];
             setup: {
@@ -16796,6 +16800,14 @@ export interface components {
                  */
                 notPermitted?: number;
             };
+            /**
+             * @description Since contract 1.50.0. This source needs «Ziele im Heimnetz»: it is turned on, and at least
+             *     one and at least half of the channels it offers are `not_permitted` for the viewers
+             *     (`counts.notPermitted`). The same decision as the entry `source_not_permitted` of
+             *     `LiveOverview.attention`, so a page of the source needs no overview. Always present,
+             *     `false` without the need; decided at every read. Absent on an older server.
+             */
+            notPermittedAttention?: boolean;
             /**
              * @description Since contract 1.47.0 (stage H). The fixed targets in the home network confirmed for this
              *     source; every connection of the source (list, channel, redirect, variant, segment, key) may

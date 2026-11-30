@@ -57,3 +57,12 @@ func LiveHealthOf(states []string) (health string, decides, blocked int) {
 	}
 	return LiveHealthUnknown, decides, blocked
 }
+
+// NotPermittedAttention reports whether the source needs «Ziele im Heimnetz» (attention
+// source_not_permitted, LiveSource.notPermittedAttention): it is turned on, and at least one and at
+// least half of the visible channels it still delivers are not_permitted for the viewers. The one
+// place of this decision. It is made from the database at every read, so it is there right after an
+// import or a revocation and gone right after the confirmation.
+func (s LiveSource) NotPermittedAttention() bool {
+	return s.Enabled && s.NotPermitted > 0 && 2*s.NotPermitted >= s.Offered
+}

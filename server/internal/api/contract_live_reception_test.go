@@ -225,6 +225,20 @@ func TestLiveAdminNotPermitted(t *testing.T) {
 			t.Errorf("detail %s, %s, disturbed since %v", d.Status, d.State, d.DisturbedSince)
 		}
 	}
+	// S-11: the decision of source_not_permitted per source, always present.
+	for _, c := range []struct {
+		src  model.LiveSource
+		want bool
+	}{
+		{model.LiveSource{Enabled: true, NotPermitted: 2, Offered: 4}, true},
+		{model.LiveSource{Enabled: true, NotPermitted: 1, Offered: 3}, false},
+		{model.LiveSource{Enabled: true}, false},
+		{model.LiveSource{NotPermitted: 4, Offered: 4}, false},
+	} {
+		if got := toLiveSource(c.src).NotPermittedAttention; got == nil || *got != c.want {
+			t.Errorf("notPermittedAttention of %d of %d (on: %v): %v, want %v", c.src.NotPermitted, c.src.Offered, c.src.Enabled, got, c.want)
+		}
+	}
 	if !gen.LiveIngestState("not_permitted").Valid() || !gen.LiveDisturbanceKind("not_permitted").Valid() {
 		t.Error("not_permitted is missing in LiveIngestState or LiveDisturbance.kind")
 	}

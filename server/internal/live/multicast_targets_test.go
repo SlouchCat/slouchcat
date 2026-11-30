@@ -214,6 +214,9 @@ func (e *mcEnv) wantBlocked(step string, n int) {
 		rows = []model.LiveLocalNotAllowed{{Network: mcNet + "0/24", Port: mcPort, Scheme: "udp", Entries: n}}
 	}
 	attention := slices.ContainsFunc(o.Attention, func(a model.LiveAttention) bool { return a.Kind == "source_not_permitted" && *a.Count == n })
+	if src.NotPermittedAttention() != attention {
+		e.t.Fatalf("%s: the source says attention %v, the overview %v", step, src.NotPermittedAttention(), attention)
+	}
 	if seen != n || src.NotPermitted != n || o.NotPermitted == nil || *o.NotPermitted != n ||
 		fmt.Sprint(src.LocalNotAllowed) != fmt.Sprint(rows) || attention != (n > 0 && 2*n >= mcGroups) {
 		e.t.Fatalf("%s: the viewers see %d, the source says %d and %v, the overview %d, attention %v; want %d of %d", step, seen,
@@ -313,9 +316,16 @@ func TestMulticastTargetsOneByOne(t *testing.T) {
 		t.Fatalf("after the 17th target: %d targets, %v", len(src.LocalTargets), err)
 	}
 	e.wantBlocked("after the 17th target", 0)
-	for id := range holds {
-		if n := e.connects(id); n == 0 {
-			t.Errorf("channel %d: no connection", id)
-		}
+
+	// A revocation of every target blocks all of them again at once, and the receivers end.
+	if _, err := e.cat.UpdateSource(t.Context(), 1, model.LiveSourceWrite{LocalTargets: &[]model.LiveNetTargetWrite{}, AdminID: e.adminID},
+		ptrTo(0)); err != nil {
+		t.Fatal(err)
 	}
+	e.wantBlocked("after the revocation", mcGroups)
+	e.within("no channel is received", func() bool {
+		e.s.mu.Lock()
+		defer e.s.mu.Unlock()
+		return len(e.s.streams) == 0
+	})
 }

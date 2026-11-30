@@ -29900,8 +29900,10 @@ components:
                 the sum over the sources.
         attention:
           type: array
-          maxItems: 50
-          description: «Braucht Aufmerksamkeit», newest first.
+          description: |
+            «Braucht Aufmerksamkeit», newest first. At most 50 entries, the newest ones; since contract
+            1.50.0 an entry `source_not_permitted` is never cut, however old it is, so only more than 50
+            of those make the list longer.
           items:
             $ref: "#/components/schemas/LiveAttention"
         resources:
@@ -30468,6 +30470,14 @@ components:
                 without its access has none. A channel blocked at several sources
                 counts at each of them. `localNotAllowed` names the networks and ports of the list of
                 this source.
+        notPermittedAttention:
+          type: boolean
+          description: |
+            Since contract 1.50.0. This source needs «Ziele im Heimnetz»: it is turned on, and at least
+            one and at least half of the channels it offers are `not_permitted` for the viewers
+            (`counts.notPermitted`). The same decision as the entry `source_not_permitted` of
+            `LiveOverview.attention`, so a page of the source needs no overview. Always present,
+            `false` without the need; decided at every read. Absent on an older server.
         localTargets:
           type: array
           maxItems: 16

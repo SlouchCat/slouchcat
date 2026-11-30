@@ -134,8 +134,35 @@ func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (mod
 	return cfg, nil
 }
 
-// maxAttention is the most entries of «Braucht Aufmerksamkeit» (contract maxItems).
+// maxAttention is the most entries of «Braucht Aufmerksamkeit» besides cutAttention.
 const maxAttention = 50
+
+// attentionNotPermitted is the kind of the entry of a source that needs «Ziele im Heimnetz».
+const attentionNotPermitted = "source_not_permitted"
+
+// cutAttention keeps the newest entries of a sorted list, at most maxAttention, and every source that
+// needs «Ziele im Heimnetz»: its channels wait for the administrator until he acts, however old the
+// entry is (S-11). Only more than maxAttention such sources make the list longer.
+func cutAttention(list []model.LiveAttention) []model.LiveAttention {
+	room := maxAttention
+	for _, a := range list {
+		if a.Kind == attentionNotPermitted {
+			room--
+		}
+	}
+	out := make([]model.LiveAttention, 0, min(len(list), maxAttention))
+	for _, a := range list {
+		switch {
+		case a.Kind == attentionNotPermitted:
+		case room <= 0:
+			continue
+		default:
+			room--
+		}
+		out = append(out, a)
+	}
+	return out
+}
 
 // Overview implements api.LiveAdminService (getLiveOverview, LA-01).
 func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
@@ -223,12 +250,12 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_held", SourceID: src.ID,
 				SourceName: src.Name, Since: since})
 		}
-		if n := src.NotPermitted; src.Enabled && n > 0 && 2*n >= src.Offered {
+		if n := src.NotPermitted; src.NotPermittedAttention() {
 			// At least half of the visible channels the source still delivers are not_permitted for
 			// the viewers and wait for «Ziele im Heimnetz» of this source: a missing
 			// confirmation, not an outage. From the database at every read, so it shows right after
 			// the import and goes right after the confirmation.
-			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_not_permitted", SourceID: src.ID,
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: attentionNotPermitted, SourceID: src.ID,
 				SourceName: src.Name, Count: &n, Since: since})
 		}
 		if src.HostMismatch {
@@ -243,9 +270,7 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 	out.Attention = append(out.Attention, noPackets...)
 	out.Network = a.networkState(len(noPackets) > 0)
 	slices.SortStableFunc(out.Attention, func(x, y model.LiveAttention) int { return y.Since.Compare(x.Since) })
-	if len(out.Attention) > maxAttention {
-		out.Attention = out.Attention[:maxAttention]
-	}
+	out.Attention = cutAttention(out.Attention)
 	viewers, transcodes := a.viewers()
 	out.Viewers, out.Transcodes = viewers, &transcodes
 	a.mu.Lock()

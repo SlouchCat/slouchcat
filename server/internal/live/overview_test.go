@@ -242,3 +242,81 @@ func TestOverviewReception(t *testing.T) {
 		t.Fatalf("over half: %+v %v", o.DeferredPermanent, err)
 	}
 }
+
+// TestSourceNotPermittedNeverCut (S-11 of the design review of stage 3): whether a source needs
+// «Ziele im Heimnetz» is decided in one place, for LiveSource.notPermittedAttention and for the
+// attention list. The list is cut to its newest entries, but never loses a source that needs them,
+// however old its last import is: 51 newer entries and three such sources. The decision changes
+// right after a confirmation and right after a revocation.
+func TestSourceNotPermittedNeverCut(t *testing.T) {
+	db := openDB(t)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := db.Write.ExecContext(t.Context(), q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	const affected, newer = 3, 51
+	for id := 1; id <= affected+newer; id++ {
+		state, at := "ok", 1000+id
+		if id > affected {
+			state, at = "failed", 1_000_000+id
+		}
+		exec(`INSERT INTO live_sources (id, kind, name, file_sha256, import_state, last_import_at, created_at, updated_at)
+			VALUES (?, 'm3u_file', ?, hex(zeroblob(32)), ?, ?, 0, 0)`, id, fmt.Sprintf("Q%02d", id), state, at)
+	}
+	for id := 1; id <= 2*affected; id++ { // two channels per affected source, both blocked
+		exec(`INSERT INTO live_channels (id, name, name_norm, sort_key, created_at, updated_at) VALUES (?, 'S', ?, 's', 0, 0)`, id, fmt.Sprint(id))
+		exec(`INSERT INTO live_channel_streams (channel_id, source_id, rank, name_in_source, name_key, scheme, url_enc,
+			state, state_since, seen_at, created_at, updated_at) VALUES (?, ?, 1, 'n', 'n', 'http', 'v1:x', 'local_not_allowed', 1, 1, 1, 1)`,
+			id, 1+(id-1)/2)
+	}
+	s, _ := offline(t, 1, db)
+	keys, err := secrets.Load(t.TempDir(), discardViewerLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewAdmin(AdminOptions{Catalog: catalog.New(db, keys, catalog.Options{Logger: discardViewerLog()}), Streams: s, DB: db})
+	check := func(step string, want ...int64) {
+		t.Helper()
+		o, err := a.Overview(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var listed []int64
+		others := 0
+		for i, at := range o.Attention {
+			if i > 0 && at.Since.After(o.Attention[i-1].Since) {
+				t.Errorf("%s: entry %d is newer than the one before", step, i)
+			}
+			if at.Kind == "source_not_permitted" {
+				listed = append(listed, at.SourceID)
+				continue
+			}
+			others++
+			if newest := int64(affected + newer - others + 1); at.SourceID != newest {
+				t.Errorf("%s: other entry %d is source %d, want the newest, %d", step, others, at.SourceID, newest)
+			}
+		}
+		slices.Sort(listed)
+		if !slices.Equal(listed, want) || len(o.Attention) != maxAttention {
+			t.Errorf("%s: sources %v in %d entries, want %v in %d", step, listed, len(o.Attention), want, maxAttention)
+		}
+		list, err := a.Sources(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, src := range list {
+			if got := src.NotPermittedAttention(); got != slices.Contains(want, src.ID) {
+				t.Errorf("%s: source %d says %v", step, src.ID, got)
+			}
+		}
+	}
+	check("after the import", 1, 2, 3)
+	exec(`UPDATE live_channel_streams SET state = 'unknown' WHERE source_id = 2`)
+	check("right after the confirmation of source 2", 1, 3)
+	exec(`UPDATE live_channel_streams SET state = 'local_not_allowed' WHERE source_id = 2 AND channel_id = 3`)
+	check("after a revocation that blocks exactly half of source 2", 1, 2, 3)
+	exec(`UPDATE live_sources SET enabled = 0 WHERE id = 1`)
+	check("source 1 is off", 2, 3)
+}

@@ -471,6 +471,7 @@ type LiveSource struct {
 	// NotPermitted counts the visible channels with a present entry of the source that the viewers
 	// see as not_permitted (contract 1.50.0), Offered all visible channels with one: the
 	// denominator of the attention source_not_permitted.
+	// NotPermittedAttention decides from them.
 	NotPermitted, Offered int
 	// Stage H (contract 1.47.0): the fixed targets in the home network, the interface UDP and RTP
 	// listen on, and the entries of the list outside the targets counted per network and port.
