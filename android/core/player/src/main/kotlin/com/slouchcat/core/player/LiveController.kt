@@ -2,6 +2,7 @@ package com.slouchcat.core.player
 
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSession
@@ -126,6 +127,30 @@ data class LiveState(
     val fallback: Boolean = false,
 ) {
     val active: Boolean get() = channel != null
+
+    /**
+     * [entry] (a row of the channel list, the channel with now and next) as the player knows it: a
+     * list read earlier keeps an old state, so the chosen channel takes the one of [channel] (the
+     * session's answer). A start that failed for want of a confirmation says so whatever was read
+     * before, and a picture proves an old lock wrong. Every other channel stays as it is.
+     */
+    fun shown(entry: LiveChannel): LiveChannel {
+        val fresh = channel?.takeIf { it.id == entry.id } ?: return entry
+        val state = when {
+            error == LiveError.NotPermitted -> LiveChannelState.NOT_PERMITTED
+            error == null && picture && fresh.state == LiveChannelState.NOT_PERMITTED -> LiveChannelState.UNKNOWN
+            else -> fresh.state
+        }
+        return entry.copy(state = state)
+    }
+
+    /**
+     * «Läuft gerade» for [entry]: the chosen channel without an error, whatever the list says of it.
+     * Only before the session has answered for a channel that shows the lock it says nothing yet:
+     * a row never has the lock and the sign of playing at once.
+     */
+    fun plays(entry: LiveChannel): Boolean =
+        entry.id == channel?.id && error == null && shown(entry).state != LiveChannelState.NOT_PERMITTED
 }
 
 /**

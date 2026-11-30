@@ -25,3 +25,17 @@ val LiveChannel.status: LiveChannelStatus?
         LiveChannelState.NOT_PERMITTED -> LiveChannelStatus.NotPermitted
         LiveChannelState.OK, LiveChannelState.UNKNOWN, LiveChannelState.UNKNOWN_DEFAULT_OPEN_API -> null
     }
+
+/** The channel waits for the confirmation of the administrator: nothing «runs» there for a viewer. */
+val LiveChannel.notPermitted: Boolean get() = status == LiveChannelStatus.NotPermitted
+
+/**
+ * What a programme at [time] shows of its channel's [status]: an outage only where it runs now (it
+ * may be over by a later one), a missing confirmation also where it is to come; nothing where it
+ * is past.
+ */
+fun LiveChannel.statusAt(time: ProgrammeTime): LiveChannelStatus? = when (time) {
+    ProgrammeTime.Running -> status
+    ProgrammeTime.Future -> status.takeIf { it == LiveChannelStatus.NotPermitted }
+    ProgrammeTime.Past -> null
+}

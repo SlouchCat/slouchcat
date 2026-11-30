@@ -69,6 +69,22 @@ class LiveGuideViewModelsTest {
         programmes = (1L..3L).associateWith { testDay(it, midnight) }.toMutableMap()
     }
 
+    /** The preview of the TV: `null` while the description is read, empty when there is none, so the page can tell them apart. */
+    @Test
+    fun thePreviewIsNullWhileItIsReadAndEmptyWithoutADescription() = runTest(dispatcher) {
+        val vm = LiveGuideViewModel(ready(), guide(), clock)
+        settle()
+        val programme = vm.ui.value.loaded.first().programmes.first()
+        vm.onPreview(programme.ref)
+        assertNull(vm.ui.value.previewText)
+        settle()
+        assertEquals("Beschreibung von ${programme.title}", vm.ui.value.previewText)
+        vm.onPreview("gone")
+        assertNull(vm.ui.value.previewText)
+        settle()
+        assertEquals("", vm.ui.value.previewText)
+    }
+
     @Test
     fun theGuideOpensAroundNowAndMovesByTheHalfHour() = runTest(dispatcher) {
         val live = guide()

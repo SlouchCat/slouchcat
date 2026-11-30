@@ -135,7 +135,10 @@ data class LiveGuideUi(
     val rebuilding: Boolean = false,
     /** The lists of «Gruppe»: all, «Meine Sender», the visible groups. */
     val lists: List<LiveZapList> = listOf(LiveZapList.All, LiveZapList.Favorites),
-    /** The programme the focus rests on ([LiveGuideViewModel.onPreview]) and its description, for the preview of the TV (`14` 4.3). */
+    /**
+     * The programme the focus rests on ([LiveGuideViewModel.onPreview]) and its description, for the
+     * preview of the TV (`14` 4.3): `null` while it is read, empty when there is none.
+     */
     val previewRef: String? = null,
     val previewText: String? = null,
 ) {
@@ -241,7 +244,7 @@ class LiveGuideViewModel(
         if (ref == null) return
         previewing = viewModelScope.launch {
             delay(PREVIEW_SETTLE_MS)
-            val text = (repository.programme(server, ref) as? ApiResult.Ok)?.value?.description
+            val text = (repository.programme(server, ref) as? ApiResult.Ok)?.value?.description.orEmpty()
             _ui.update { if (it.previewRef == ref) it.copy(previewText = text) else it }
         }
     }

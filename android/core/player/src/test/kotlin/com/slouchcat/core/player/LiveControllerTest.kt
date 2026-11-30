@@ -1,6 +1,7 @@
 package com.slouchcat.core.player
 
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSessionState
@@ -125,6 +126,35 @@ class LiveControllerTest {
         later.start(channels[0], channels)
         advanceTimeBy(LiveRules.STARTING_POLL_MS + 1)
         assertEquals(LiveError.NotPermitted, later.state.value.error)
+    }
+
+    /** The row of the chosen channel follows the session, not the list read earlier, in both directions. */
+    @Test
+    fun theChosenRowTakesItsStateFromTheSession() = runTest {
+        val locked = channels[0].copy(state = LiveChannelState.NOT_PERMITTED)
+        val server = FakeLiveServer().apply { tuneState = LiveSessionState.STARTING }
+        val engine = FakeEngine { testScheduler.currentTime }
+        val live = controller(server, engine)
+        // The list still has the lock. Before the answer: the lock, and no «Läuft gerade» beside it.
+        live.start(locked, listOf(locked, channels[1]))
+        assertEquals(LiveChannelState.NOT_PERMITTED, live.state.value.shown(locked).state)
+        assertFalse(live.state.value.plays(locked))
+        // The session answers with the state of now: no old lock hides a channel that plays.
+        runCurrent()
+        assertEquals(LiveChannelState.OK, live.state.value.shown(locked).state)
+        assertTrue(live.state.value.plays(locked))
+        assertFalse(live.state.value.plays(channels[1]))
+        assertEquals(channels[1], live.state.value.shown(channels[1]))
+        // The other direction: a list from before says nothing, the start fails. No «Läuft gerade».
+        val failed = LiveState(channel = channels[0], error = LiveError.NotPermitted)
+        assertEquals(LiveChannelState.NOT_PERMITTED, failed.shown(channels[0]).state)
+        for (error in LiveError.entries) assertFalse(error.name, failed.copy(error = error).plays(channels[0]))
+        // A picture proves an old lock wrong, also one the session's answer still had.
+        val playing = LiveState(channel = locked, picture = true)
+        assertEquals(LiveChannelState.UNKNOWN, playing.shown(locked).state)
+        assertTrue(playing.plays(locked))
+        // The rest of the entry (now and next) stays the one of the list.
+        assertEquals(locked.name, playing.shown(locked).name)
     }
 
     /** Every code has its picture; one of a newer server (or none) is the general error, never an outage. */
