@@ -92,8 +92,11 @@ type Options struct {
 	// MemTotal is the memory of the server in bytes for the automatic ring budget (nil:
 	// /proc/meminfo).
 	MemTotal func() int64
-	Now      func() time.Time
-	Logger   *slog.Logger
+	// Free returns the free and the total bytes of the volume of dir (nil: VolumeFree); an upload
+	// that would end below the reserve of the cache volume is refused (SM-53).
+	Free   func(dir string) (free, total uint64, err error)
+	Now    func() time.Time
+	Logger *slog.Logger
 }
 
 // Service is the catalogue. Its methods behind the administration operations satisfy the
@@ -109,6 +112,7 @@ type Service struct {
 	prober   Prober
 	local    func(string) bool
 	memTotal func() int64
+	free     func(dir string) (free, total uint64, err error)
 	cacheDir string
 	// Fixed targets in the home network (nettargets.go).
 	netKey     []byte
@@ -189,6 +193,9 @@ func New(db *store.DB, keys *secrets.Keyring, o Options) *Service {
 	}
 	if s.memTotal == nil {
 		s.memTotal = procMemTotal
+	}
+	if s.free = o.Free; s.free == nil {
+		s.free = VolumeFree
 	}
 	if s.now == nil {
 		s.now = time.Now

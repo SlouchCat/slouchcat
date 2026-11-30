@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
@@ -52,6 +54,11 @@ func (s *Service) Upload(_ context.Context, kind string, r io.Reader) (model.Liv
 	if err != nil {
 		return model.LiveUpload{}, err
 	}
+	// The upload must fit without touching the reserve of the cache volume (SM-53): an XMLTV file
+	// of 1 GiB can sit next to the cached, the fetched and the held file of a source.
+	if err := s.reserveFor(filepath.Dir(final), k.limit); err != nil {
+		return model.LiveUpload{}, err
+	}
 	part := final + ".part"
 	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: below <cache>/live
 	if err != nil {
@@ -74,6 +81,43 @@ func (s *Service) Upload(_ context.Context, kind string, r io.Reader) (model.Liv
 		return model.LiveUpload{}, fmt.Errorf("store live upload: %w", err)
 	}
 	return model.LiveUpload{ID: id, Bytes: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
+}
+
+// The reserve of the cache volume (SM-53, RT-13): the larger of 5 GB and 5 % of the volume, as the
+// timeshift folder on the same volume (13 5.5; interpretation of the build session). Package
+// live/epg checks the same reserve before an import and before it keeps a held file.
+const (
+	reserveMin     = 5_000_000_000
+	reservePercent = 5
+)
+
+// BelowReserve reports whether a volume with free of total bytes holds less than its reserve once
+// need more bytes are written.
+func BelowReserve(free, total, need uint64) bool {
+	return free < need || free-need < max(uint64(reserveMin), total/100*reservePercent)
+}
+
+// VolumeFree is statfs of dir: the bytes available to the server and the size of the volume.
+func VolumeFree(dir string) (free, total uint64, err error) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(dir, &st); err != nil {
+		return 0, 0, err
+	}
+	bs := uint64(st.Bsize) //nolint:gosec // G115: the block size is positive
+	return st.Bavail * bs, st.Blocks * bs, nil
+}
+
+// reserveFor refuses an upload of up to need bytes into dir below the reserve: a validation error
+// of the file (disk_reserve, the code of an import that stops at the reserve).
+func (s *Service) reserveFor(dir string, need int64) error {
+	free, total, err := s.free(dir)
+	if err != nil {
+		return fmt.Errorf("store live upload: free space: %w", err)
+	}
+	if BelowReserve(free, total, uint64(need)) { //nolint:gosec // G115: the limits are positive
+		return (*model.ValidationError)(nil).Add("file", "disk_reserve")
+	}
+	return nil
 }
 
 // uploadPath returns the file of an M3U upload that has not expired.

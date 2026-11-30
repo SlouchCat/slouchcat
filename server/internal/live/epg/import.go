@@ -455,6 +455,16 @@ func (s *Service) window(ctx context.Context) (days, lookback int, err error) {
 // cached file of an applied run, the next fetch, at most 10 runs, the hooks and the message to
 // the administrators.
 func (s *Service) endRun(ctx context.Context, src liveq.LiveEpgSource, runID int64, r *run) error {
+	// A held file sits next to the cached file and the next fetch (09 3.6): below the reserve of
+	// the volume it is not kept and the run ends at the reserve (SM-53).
+	if r.outcome == outcomeHeld && src.Kind != kindFile && r.file != "" && r.file != s.heldFile(src.ID) {
+		if err := s.checkReserve(); err != nil {
+			r.outcome, r.code, r.held = outcomeFailed, codeReserve, ""
+			if !errors.Is(err, errReserve) {
+				r.code = codeInternal
+			}
+		}
+	}
 	now := s.nowMs()
 	counters := map[string]int{}
 	end := liveq.EndLiveEPGImportParams{ID: runID, Now: nullInt(now, true), Outcome: r.outcome, Error: nullString(r.code),

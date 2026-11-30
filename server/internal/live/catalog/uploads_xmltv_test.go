@@ -49,3 +49,39 @@ func TestUploadXMLTV(t *testing.T) {
 		t.Error("an unknown kind was stored")
 	}
 }
+
+// S2 of the review: an upload that would end below the reserve of the cache volume is refused
+// before a byte is written (disk_reserve), an XMLTV file with room for its 1 GiB limit, an M3U
+// list with room for its 200 MiB.
+func TestUploadBelowReserve(t *testing.T) {
+	var free uint64
+	h := newHarness(t, func(_ *harness, o *Options) {
+		o.Free = func(string) (uint64, uint64, error) { return free, 1 << 40, nil }
+	})
+	reserve := uint64(max(reserveMin, (1<<40)/100*reservePercent))
+	body := `<?xml version="1.0"?><tv/>`
+	for _, c := range []struct {
+		kind  string
+		free  uint64
+		valid bool
+	}{
+		{"xmltv", reserve + model.MaxLiveXMLTVUploadBytes - 1, false},
+		{"xmltv", reserve + model.MaxLiveXMLTVUploadBytes, true},
+		{"m3u", reserve + maxListBytes - 1, false},
+		{"m3u", 0, false},
+	} {
+		free = c.free
+		_, err := h.svc.Upload(h.ctx, c.kind, strings.NewReader(body))
+		var verr *model.ValidationError
+		if got := errors.As(err, &verr); got == c.valid {
+			t.Errorf("%s with %d free: %v", c.kind, c.free, err)
+		}
+		if !c.valid && (verr == nil || !strings.Contains(verr.Error(), "disk_reserve")) {
+			t.Errorf("%s: not disk_reserve: %v", c.kind, err)
+		}
+	}
+	entries, _ := os.ReadDir(h.svc.cacheDir + "/uploads")
+	if len(entries) != 1 {
+		t.Errorf("%d files in the uploads, want the one accepted", len(entries))
+	}
+}

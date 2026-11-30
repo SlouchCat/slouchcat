@@ -10,6 +10,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg/xmltv"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 func impFieldCodes(err error) map[string]string {
@@ -268,6 +269,43 @@ func TestImpHeldAndAccept(t *testing.T) {
 	h.importNow(id, payload{Trigger: triggerManual})
 	if r := h.lastRun(id); r.Outcome != outcomeHeld || r.Held.Kind != heldNoProgrammes {
 		t.Errorf("no programmes %+v", r)
+	}
+}
+
+// S2 of the review: below the reserve a held file is not kept next to the cached file; the run
+// ends at the reserve, the fetched file is removed and the old state stays.
+func TestImpHeldBelowReserve(t *testing.T) {
+	h := newImpHarness(t)
+	id := h.urlSource("Programm", h.put("/g.xml", impGuide{channels: 1, base: impNow, hours: 2}.bytes()))
+	src, err := h.svc.read.GetLiveEPGSource(h.ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var runID int64
+	if err := h.svc.inTx(h.ctx, func(q *liveq.Queries) error {
+		runID, err = q.InsertLiveEPGImport(h.ctx, liveq.InsertLiveEPGImportParams{SourceID: id, Now: impNow.UnixMilli()})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	part := h.svc.sourceFile(id) + ".part"
+	if err := os.WriteFile(part, []byte("<tv/>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	h.free = 4_000_000_000 // under 5 GB
+	h.mu.Unlock()
+	if err := h.svc.endRun(h.ctx, src, runID, &run{outcome: outcomeHeld, held: heldShrunk, offset: -1, file: part, fetched: true}); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.lastRun(id); r.Outcome != outcomeFailed || r.Error != codeReserve {
+		t.Fatalf("held below the reserve: %+v", r)
+	}
+	if _, err := os.Stat(h.svc.heldFile(id)); !errors.Is(err, os.ErrNotExist) {
+		t.Error("a held file below the reserve")
+	}
+	if _, err := os.Stat(part); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the fetched file stayed")
 	}
 }
 

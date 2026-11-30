@@ -14,8 +14,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -132,7 +130,7 @@ func Open(ctx context.Context, db *store.DB, keys *secrets.Keyring, o Options) (
 		o.Pause = 10 * time.Millisecond
 	}
 	if o.Free == nil {
-		o.Free = volumeFree
+		o.Free = catalog.VolumeFree
 	}
 	s := &Service{db: db, read: liveq.New(db.Read), keys: keys, targets: o.Targets, queue: o.Queue, o: o, now: o.Now,
 		log: o.Logger.With("component", "live_epg"), runs: map[int64]context.CancelCauseFunc{}}
@@ -344,39 +342,22 @@ func fileSourceID(name string) (int64, bool) {
 	return 0, false
 }
 
-// The reserve of the cache volume (SM-53, RT-13): the larger of 5 GB and 5 % of the volume, as
-// the timeshift folder on the same volume (13 5.5; interpretation of the build session).
-const (
-	reserveMin     = 5_000_000_000
-	reservePercent = 5
-)
-
 // errReserve ends an import whose volume is below its reserve; the old state stays.
 var errReserve = errors.New("live epg: cache volume below its reserve")
 
 // checkReserve fails with errReserve when the volume of epg.db and of the cached files holds less
-// than its reserve.
+// than its reserve (catalog.BelowReserve, the same reserve as the uploads).
 func (s *Service) checkReserve() error {
 	for _, dir := range []string{filepath.Dir(s.epgPath), s.epgDir()} {
 		free, total, err := s.o.Free(dir)
 		if err != nil {
 			return fmt.Errorf("live epg: free space: %w", err)
 		}
-		if free < max(uint64(reserveMin), total/100*reservePercent) {
+		if catalog.BelowReserve(free, total, 0) {
 			return errReserve
 		}
 	}
 	return nil
-}
-
-// volumeFree is statfs of dir.
-func volumeFree(dir string) (free, total uint64, err error) {
-	var st unix.Statfs_t
-	if err := unix.Statfs(dir, &st); err != nil {
-		return 0, 0, err
-	}
-	bs := uint64(st.Bsize) //nolint:gosec // G115: the block size is positive
-	return st.Bavail * bs, st.Blocks * bs, nil
 }
 
 func (s *Service) nowMs() int64 { return s.now().UnixMilli() }
