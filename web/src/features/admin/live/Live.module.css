@@ -469,3 +469,24 @@
 .keepChoice label + label {
   margin-top: var(--sc-space-2);
 }
+
+/* A hit of the EPG channel search (LA-11 «Ändern …», LA-06): name, source and the next two
+   programmes, «Zuordnen» at the end; on a phone the button goes below. */
+.hit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sc-space-3);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+}
+
+/* The warnings of an import run in plain words (LA-10, 09 4). */
+.warnings {
+  margin: 0;
+  padding-inline-start: var(--sc-space-4);
+  color: var(--sc-color-text-muted);
+  font-size: var(--sc-font-size-xs);
+}

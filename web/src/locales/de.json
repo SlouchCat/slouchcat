@@ -2463,7 +2463,12 @@
         "drm": "Kopiergeschützter Stream (DRM).",
         "url_missing": "Adresse fehlt.",
         "bad_url": "Ungültige Adresse.",
-        "name_missing": "Name fehlt."
+        "name_missing": "Name fehlt.",
+        "format_unknown": "Format nicht erkannt.",
+        "nested_compression": "Die Datei ist mehrfach gepackt. Slouchcat entpackt nur eine Schicht.",
+        "zip_entries": "Das Zip-Archiv muss genau eine Datei enthalten.",
+        "charset_unknown": "Unbekannter Zeichensatz.",
+        "not_xmltv": "Die Datei ist keine XMLTV-Datei."
       },
       "duration": {
         "days": "{{days}} Tage {{hours}} Std.",
@@ -2522,7 +2527,8 @@
         "steps": {
           "source": "Quelle hinzufügen",
           "channels": "Sender prüfen",
-          "accounts": "Konten freischalten"
+          "accounts": "Konten freischalten",
+          "epg": "Programmdaten hinzufügen"
         }
       },
       "attention": {
@@ -2537,12 +2543,20 @@
           "source_host_mismatch": "Quelle «{{source}}» nennt Hosts ausserhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten.",
           "other": "Live-TV meldet etwas seit {{time}}.",
           "multicast_no_packets": "{{channel}} empfängt seit {{time}} keine Pakete über Multicast. Vermutlich fehlt das Netz für Multicast. Siehe Installationsanleitung.",
-          "source_held": "Die neue Liste von «{{source}}» ist zurückgehalten: Zu viel hat sich auf einmal geändert. Die bisherigen Sender bleiben."
+          "source_held": "Die neue Liste von «{{source}}» ist zurückgehalten: Zu viel hat sich auf einmal geändert. Die bisherigen Sender bleiben.",
+          "epg_import_failed": "Programmdaten «{{source}}» konnten nicht geladen werden: {{reason}} Die bisherigen Programmdaten bleiben.",
+          "epg_held": "Die neue Datei von «{{source}}» ist zurückgehalten: Sie hat viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben.",
+          "channels_without_epg_one": "{{count}} aktiver Sender ohne Programmdaten.",
+          "channels_without_epg_other": "{{count}} aktive Sender ohne Programmdaten.",
+          "reminders_paused": "Erinnerungen warten: Die Jobart «Erinnerung zustellen» ist pausiert."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
           "source": "Quelle ansehen",
-          "edit": "Quelle bearbeiten"
+          "edit": "Quelle bearbeiten",
+          "epgSource": "Programmdaten öffnen",
+          "mapping": "Zuordnungen öffnen",
+          "jobs": "Hintergrundjobs öffnen"
         },
         "all": "Alle in Live-TV"
       },
@@ -2586,6 +2600,16 @@
           "ring": "Startpuffer im Arbeitsspeicher",
           "ringOf": "{{used}} von {{budget}}",
           "missing": "– (nicht verfügbar auf diesem System)"
+        },
+        "epg": {
+          "title": "Programmdaten",
+          "open": "EPG öffnen",
+          "none": "Noch keine Programmdaten. Das Fernsehen läuft trotzdem.",
+          "asOf": "Stand",
+          "until": "Reicht bis",
+          "sources": "Quellen",
+          "warnings": "Warnungen",
+          "without": "Aktive Sender ohne Programmdaten"
         }
       },
       "sources": {
@@ -3030,7 +3054,8 @@
           "streams": "Quellen",
           "technical": "Technik",
           "availability": "Verfügbarkeit",
-          "usage": "Nutzung"
+          "usage": "Nutzung",
+          "epg": "Programmdaten"
         },
         "name": "Name",
         "resetName": "Zurück zum Namen der Quelle",
@@ -3431,8 +3456,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Nur Abruf über HTTP oder HTTPS: So holt eine EPG-Quelle ihre Datei."
+        },
+        "epgIntro": "Gib jedes Gerät im Heimnetz einzeln frei, von dem diese EPG-Quelle ihre Datei holt: je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 8080. Einen Hostnamen löst Slouchcat beim Prüfen auf. Nie erlaubt sind Loopback und der Server selbst."
       },
       "refresh": {
         "byHand": "nur von Hand",
@@ -3601,7 +3628,8 @@
           "name": "Name",
           "logo": "Logo",
           "number": "Nummer",
-          "countryLanguageCategories": "Land, Sprache, Kategorie"
+          "countryLanguageCategories": "Land, Sprache, Kategorie",
+          "epg": "Programmdaten von"
         },
         "from": "von «{{name}}»",
         "logoOf": "Logo von «{{name}}»",
@@ -3620,6 +3648,344 @@
         "action": "Zusammenführen",
         "done_one": "«{{name}}» hat jetzt {{number}} Quelle.",
         "done_other": "«{{name}}» hat jetzt {{number}} Quellen in dieser Rangfolge."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Programmdaten für Programm, Erinnerungen und Programmsuche. Ein Ausfall stört das Fernsehen nicht.",
+        "tabs": {
+          "label": "Quellen und Zuordnungen der Programmdaten",
+          "sources": "Quellen",
+          "mapping": "Zuordnungen"
+        },
+        "kind": {
+          "url": "XMLTV-Adresse",
+          "file": "XMLTV-Datei",
+          "xtream": "vom Xtream-Zugang"
+        },
+        "state": {
+          "new": "noch nie geladen",
+          "ok": "erfolgreich",
+          "unchanged": "unverändert",
+          "failed": "fehlgeschlagen",
+          "held": "zurückgehalten",
+          "running": "lädt …"
+        },
+        "outcome": {
+          "running": "läuft",
+          "ok": "erfolgreich",
+          "unchanged": "unverändert",
+          "failed": "fehlgeschlagen",
+          "held": "zurückgehalten"
+        },
+        "fileMissing": "Datei fehlt, bitte neu hochladen",
+        "shift": {
+          "none": "keine",
+          "minutes_one": "{{count}} Min.",
+          "minutes_other": "{{count}} Min.",
+          "hours_one": "{{count}} Std.",
+          "hours_other": "{{count}} Std.",
+          "hoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+          "later": "{{duration}} später",
+          "earlier": "{{duration}} früher"
+        },
+        "sources": {
+          "add": "EPG-Quelle hinzufügen",
+          "caption": "EPG-Quellen",
+          "columns": {
+            "name": "Name",
+            "kind": "Art",
+            "every": "Intervall",
+            "state": "Letzter Import",
+            "channels": "Kanäle",
+            "programmes": "Sendungen",
+            "until": "Reicht bis",
+            "order": "Reihenfolge",
+            "actions": "Aktionen"
+          },
+          "byUpload": "nur durch neuen Upload",
+          "load": "Jetzt laden",
+          "loadLabel": "«{{name}}» jetzt laden",
+          "test": "Testen",
+          "testLabel": "«{{name}}» testen",
+          "edit": "Bearbeiten",
+          "remove": "Entfernen …",
+          "loading": "«{{name}}»: Slouchcat lädt die Programmdaten jetzt.",
+          "accepting": "«{{name}}»: Slouchcat übernimmt die zurückgehaltene Datei.",
+          "ordered": "Reihenfolge gespeichert.",
+          "removed": "EPG-Quelle «{{name}}» entfernt.",
+          "created": "«{{name}}» angelegt. Slouchcat lädt die Programmdaten jetzt zum ersten Mal.",
+          "saved": "«{{name}}» gespeichert.",
+          "failedTitle": "Import «{{name}}» fehlgeschlagen: {{reason}}",
+          "failedBody": "Die bisherigen Programmdaten bleiben aktiv, sie reichen bis {{until}}. Das Fernsehen läuft ungestört.",
+          "failedBodyEmpty": "Von dieser Quelle gibt es noch keine Programmdaten. Das Fernsehen läuft ungestört.",
+          "retry": "Jetzt erneut laden",
+          "showRuns": "Läufe ansehen",
+          "heldTitle": "«{{name}}»: neue Datei zurückgehalten",
+          "heldBody": "Die neue Datei hat viel weniger Sendungen als bisher. Slouchcat behält die bisherigen Programmdaten, bis du entscheidest. Übernimmst du die Datei trotzdem, ersetzt sie die bisherigen.",
+          "acceptHeld": "Trotzdem übernehmen",
+          "testOf": "Test «{{name}}»",
+          "empty": "Noch keine Programmdaten. Ohne sie läuft Fernsehen trotzdem, aber Programm, Erinnerungen und Programmsuche fehlen.",
+          "orderHelp": "Die Reihenfolge zählt nur für die automatische Zuordnung: Slouchcat sucht die Kennung eines Senders zuerst in der obersten Quelle.",
+          "stale": "Programmdaten vom {{time}}",
+          "removeTitle": "EPG-Quelle «{{name}}» entfernen?",
+          "removeData": "{{channels}} Kanäle und {{programmes}} Sendungen dieser Quelle verschwinden aus dem Programm.",
+          "removeMapped_one": "{{number}} Sender ist ihr zugeordnet. Er steht danach ohne Zuordnung, und die automatische Zuordnung sucht für ihn neu.",
+          "removeMapped_other": "{{number}} Sender sind ihr zugeordnet. Sie stehen danach ohne Zuordnung, und die automatische Zuordnung sucht für sie neu.",
+          "removeTv": "Das Fernsehen selbst läuft weiter.",
+          "removeAction": "Entfernen",
+          "keptOld": "Die bisherigen Programmdaten bleiben.",
+          "runCounts": "{{channels}} Kanäle · {{programmes}} Sendungen übernommen",
+          "details": {
+            "site": "Adresse",
+            "file": "hochgeladene Datei",
+            "xtream": "über die Quelle «{{name}}»",
+            "times": "Zeiten",
+            "next": "Nächster Abruf",
+            "asOf": "Letzter erfolgreicher Import",
+            "mapped": "Zugeordnete Sender",
+            "runs": "Letzte Läufe",
+            "noRuns": "Noch keine Läufe."
+          }
+        },
+        "offer": {
+          "title": "Die Liste «{{name}}» nennt Programmdaten",
+          "body": "Adresse der Programmdaten: {{site}}. Slouchcat ruft sie nie von selbst ab, nur wenn du sie als EPG-Quelle anlegst, und nur im Internet, nie im Heimnetz.",
+          "action": "EPG-Quelle anlegen"
+        },
+        "form": {
+          "addTitle": "EPG-Quelle hinzufügen",
+          "addSubtitle": "Programmdaten im Format XMLTV",
+          "editTitle": "EPG-Quelle «{{name}}» ändern",
+          "close": "Schliessen",
+          "name": "Name",
+          "nameHelp": "Unter diesem Namen erscheint die Quelle in der Verwaltung.",
+          "nameMissing": "Gib der Quelle einen Namen.",
+          "kind": "Woher kommen die Programmdaten?",
+          "kindHelp": {
+            "url": "Slouchcat holt die Datei regelmässig von dieser Adresse.",
+            "file": "Eine Datei, die du hochlädst. Sie ändert sich erst mit einem neuen Upload.",
+            "xtream": "Slouchcat holt die Programmdaten über denselben Xtream-Zugang wie die Senderliste. Die Zugangsdaten stehen nur dort."
+          },
+          "offerName": "Programmdaten aus «{{name}}»",
+          "offerLabel": "Adresse aus der Liste «{{name}}»",
+          "offerChip": "aus der Liste",
+          "offerHelp": "Nur Adressen im Internet. Slouchcat ruft sie erst ab, wenn du die Quelle anlegst.",
+          "offerOther": "Andere Adresse eingeben",
+          "url": "Adresse der XMLTV-Datei",
+          "urlHelp": "http oder https. Gepackte Dateien (gzip, zip, bzip2) liest Slouchcat selbst. Nach dem Speichern erscheinen nur noch Schema, Host und Port.",
+          "urlMissing": "Gib die Adresse der XMLTV-Datei ein.",
+          "file": "XMLTV-Datei",
+          "fileStored": "Eine Datei ist gespeichert.",
+          "fileHelp": "Höchstens 1 GB, auch gepackt (gzip, zip mit genau einer Datei, bzip2). Slouchcat erkennt das Format am Inhalt.",
+          "fileTooLarge": "Die Datei ist grösser als 1 GB.",
+          "xtream": "Xtream-Zugang",
+          "xtreamHelp": "Die Programmdaten kommen über die Zugangsdaten dieser Quelle; ihre festen Ziele im Heimnetz gelten auch hier.",
+          "xtreamPick": "Zugang wählen",
+          "xtreamMissing": "Wähle den Xtream-Zugang.",
+          "noXtream": "Es gibt noch keine Xtream-Quelle. Lege sie zuerst unter «Quellen» an.",
+          "panels": {
+            "times": "Abruf und Zeiten"
+          },
+          "noInterval": "nur durch neuen Upload",
+          "zoneSummary": "Zeiten ohne Angabe: {{zone}}",
+          "shiftSummary": "Verschiebung: {{shift}}",
+          "every": "Aktualisieren",
+          "everyHelp": "Vorgabe: alle 24 Stunden. Die meisten Quellen erneuern ihre Daten einmal am Tag.",
+          "zone": "Zeiten ohne Angabe gelten als",
+          "zoneHelp": "Gilt nur für Zeiten ohne Versatz. XMLTV verlangt dann UTC; Slouchcat errät die Zone nie.",
+          "zoneUtc": "UTC (Vorgabe)",
+          "shift": "Verschiebung",
+          "shiftHelp": "Nur für Quellen mit falschen Zeiten. Wirkt auf alle Zeiten dieser Quelle. Prüfe das Ergebnis mit «Quelle testen».",
+          "testTitle": "Quelle testen",
+          "testHelp": "Slouchcat liest höchstens die ersten 5 MB, speichert nichts und zeigt, was laut dieser Quelle jetzt läuft.",
+          "save": "Speichern",
+          "create": "Quelle anlegen",
+          "revokeImport": "Ein laufender Import dieser Quelle bricht ab."
+        },
+        "test": {
+          "action": "Quelle testen",
+          "failed": "Test fehlgeschlagen",
+          "ok": "Programmdaten erkannt",
+          "offset": "(bei Byte {{offset}} der entpackten Datei)",
+          "compression": "Kompression",
+          "packed": {
+            "none": "nicht gepackt",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Gelesen",
+          "truncated": "nur der Anfang der Datei",
+          "channels": "Kanäle",
+          "programmes": "Sendungen",
+          "span": "Zeitraum",
+          "spanValue": "{{from}} bis {{to}}",
+          "offsets": "Versatz in der Datei",
+          "noOffsets": "keiner; Zeiten gelten als {{zone}}",
+          "nowTitle": "Laut dieser Quelle läuft jetzt",
+          "nowNone": "Im gelesenen Teil läuft gerade nichts.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "gerade nichts"
+        },
+        "held": {
+          "noProgrammes": "Zurückgehalten: keine Sendungen für zugeordnete Sender",
+          "shrunk": "Zurückgehalten: nur {{after}} statt {{before}} Sendungen"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} Sendung ohne Titel übersprungen",
+          "title_missing_other": "{{number}} Sendungen ohne Titel übersprungen",
+          "start_invalid_one": "{{number}} Sendung mit unlesbarem Beginn übersprungen",
+          "start_invalid_other": "{{number}} Sendungen mit unlesbarem Beginn übersprungen",
+          "stop_before_start_one": "{{number}} Sendung mit Ende vor Beginn übersprungen",
+          "stop_before_start_other": "{{number}} Sendungen mit Ende vor Beginn übersprungen",
+          "too_long_one": "{{number}} Sendung über 24 Stunden übersprungen",
+          "too_long_other": "{{number}} Sendungen über 24 Stunden übersprungen",
+          "very_short_one": "{{number}} Sendung kürzer als 1 Minute",
+          "very_short_other": "{{number}} Sendungen kürzer als 1 Minute",
+          "end_derived_one": "{{number}} Sendung ohne Ende: Ende aus der nächsten Sendung abgeleitet",
+          "end_derived_other": "{{number}} Sendungen ohne Ende: Ende aus der nächsten Sendung abgeleitet",
+          "end_unknown_one": "{{number}} Sendung mit unbekanntem Ende",
+          "end_unknown_other": "{{number}} Sendungen mit unbekanntem Ende",
+          "time_derived_one": "{{number}} Zeit in der Lücke der Sommerzeit verschoben ({{zone}})",
+          "time_derived_other": "{{number}} Zeiten in der Lücke der Sommerzeit verschoben ({{zone}})",
+          "time_ambiguous_one": "{{number}} Zeit in der doppelten Stunde der Zeitumstellung gedeutet ({{zone}})",
+          "time_ambiguous_other": "{{number}} Zeiten in der doppelten Stunde der Zeitumstellung gedeutet ({{zone}})",
+          "overlap_one": "{{number}} Überschneidung",
+          "overlap_other": "{{number}} Überschneidungen",
+          "duplicate_one": "{{number}} doppelte Sendung entfernt",
+          "duplicate_other": "{{number}} doppelte Sendungen entfernt",
+          "unknown_channel_one": "{{number}} Sendung für einen unbekannten Kanal übersprungen",
+          "unknown_channel_other": "{{number}} Sendungen für unbekannte Kanäle übersprungen",
+          "control_chars_one": "{{number}} unzulässiges Steuerzeichen entfernt",
+          "control_chars_other": "{{number}} unzulässige Steuerzeichen entfernt",
+          "truncated_one": "{{number}} zu lange Angabe gekürzt",
+          "truncated_other": "{{number}} zu lange Angaben gekürzt",
+          "over_daily_cap_one": "{{number}} Sendung über 500 je Sender und Tag übersprungen",
+          "over_daily_cap_other": "{{number}} Sendungen über 500 je Sender und Tag übersprungen",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "EPG-Kanal suchen",
+          "placeholder": "zum Beispiel «ZDFinfo»",
+          "min": "Gib mindestens zwei Zeichen ein.",
+          "none": "Kein EPG-Kanal gefunden.",
+          "results": "Treffer",
+          "noNext": "keine Sendungen in den nächsten Stunden",
+          "pick": "Zuordnen",
+          "pickLabel": "«{{name}}»: {{channel}} aus «{{source}}» zuordnen",
+          "help": "Je Sender gilt genau eine Quelle. Die Wahl gilt als «von Hand» und übersteht jede Aktualisierung.",
+          "title": "EPG-Kanal für «{{name}}» wählen",
+          "subtitle": "Suche über alle Kanäle aller EPG-Quellen"
+        },
+        "mapping": {
+          "intro": "Welche Programmdaten zu welchem Sender gehören. Je Sender genau ein EPG-Kanal.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "gleiche Xtream-Kennung",
+            "tvg_id": "gleiche Kennung (tvg-id)",
+            "suggestion": "Vorschlag bestätigt",
+            "admin": "von Hand gewählt",
+            "rank": "Name ähnlich (Rang {{rank}})",
+            "none": "bewusst ohne Programmdaten",
+            "missing": "kein passender Kanal gefunden"
+          },
+          "columns": {
+            "channel": "Sender",
+            "target": "Zuordnung",
+            "mode": "Art",
+            "reason": "Grund",
+            "preview": "Vorschau",
+            "actions": "Aktionen"
+          },
+          "mode": {
+            "auto": "automatisch",
+            "suggested": "unsicher",
+            "manual": "von Hand",
+            "missing": "fehlt",
+            "none": "bewusst ohne",
+            "orphaned": "verwaist"
+          },
+          "filter": {
+            "label": "Zuordnungen filtern",
+            "all": "Alle",
+            "auto": "Automatisch sicher",
+            "suggested": "Unsicher",
+            "manual": "Von Hand",
+            "missing": "Fehlt",
+            "none": "Bewusst ohne",
+            "orphaned": "Verwaist"
+          },
+          "inactive": "inaktiv",
+          "suggestion": "Vorschlag: {{target}}",
+          "noTarget": "nicht zugeordnet",
+          "orphanedSince": "fehlt in der Quelle seit {{time}}",
+          "noPreview": "keine Sendungen in den nächsten Stunden",
+          "confirm": "Bestätigen",
+          "confirmLabel": "Vorschlag für «{{name}}» bestätigen",
+          "change": "Ändern …",
+          "changeLabel": "Zuordnung von «{{name}}» ändern",
+          "remove": "Zuordnung entfernen",
+          "without": "Ohne Programmdaten",
+          "confirmed": "Zuordnung für «{{name}}» bestätigt; sie gilt jetzt als «von Hand».",
+          "acceptedAll_one": "{{number}} Vorschlag übernommen.",
+          "acceptedAll_other": "{{number}} Vorschläge übernommen.",
+          "removed": "Zuordnung von «{{name}}» entfernt.",
+          "withoutDone": "«{{name}}» bleibt bewusst ohne Programmdaten.",
+          "saved": "«{{name}}» ist jetzt «{{target}}» zugeordnet.",
+          "waiting_one": "{{number}} Vorschlag wartet auf deine Prüfung",
+          "waiting_other": "{{number}} Vorschläge warten auf deine Prüfung",
+          "waitingBody": "Bei einem Vorschlag stimmt nur der Name. Slouchcat ordnet nach dem Namen nie selbst zu, damit kein Sender still falsche Programmdaten bekommt. Bestätige einzeln oder übernimm alle eindeutigen.",
+          "showSuggested": "Vorschläge ansehen",
+          "acceptAll": "Alle sicheren übernehmen",
+          "acceptAllTitle": "Alle eindeutigen Vorschläge übernehmen?",
+          "acceptAllBody": "Jeder Vorschlag, bei dem genau ein EPG-Kanal denselben Namen trägt (Rang 90), wird zu einer Zuordnung «von Hand». Sie übersteht jede Aktualisierung. Prüfe die Vorschläge vorher in der Liste.",
+          "acceptAllAction": "Übernehmen",
+          "search": "Sender suchen",
+          "searchPlaceholder": "Name des Senders",
+          "noMatch": "Keine Zuordnung passt zu Filter und Suche.",
+          "empty": "Noch keine Sender. Füge zuerst eine Quelle hinzu.",
+          "showAll": "Alle anzeigen",
+          "count_one": "{{number}} Sender",
+          "count_other": "{{number}} Sender",
+          "caption": "Zuordnungen der Sender",
+          "oneSource": "Je Sender gilt genau eine Quelle. Zuordnungen von Hand überstehen jede Aktualisierung von Quellen und Programmdaten.",
+          "auto": "Automatisch zuordnen",
+          "autoDone_one": "{{mapped}} Sender zugeordnet, {{remaining}} bleibt ohne.",
+          "autoDone_other": "{{mapped}} Sender zugeordnet, {{remaining}} bleiben ohne."
+        },
+        "editor": {
+          "suggestion": "Vorschlag",
+          "until": "Programmdaten bis",
+          "none": "Dieser Sender hat bewusst keine Programmdaten.",
+          "next": "Die nächsten Sendungen",
+          "noNext": "Keine Programmdaten in dieser Zeit.",
+          "confirm": "Vorschlag übernehmen",
+          "change": "Anderen EPG-Kanal wählen"
+        },
+        "settings": {
+          "title": "Einstellungen",
+          "daysMeta_one": "Vorschau {{count}} Tag",
+          "daysMeta_other": "Vorschau {{count}} Tage",
+          "lookbackMeta_one": "Rückschau {{count}} Std.",
+          "lookbackMeta_other": "Rückschau {{count}} Std.",
+          "daysValue_one": "{{count}} Tag",
+          "daysValue_other": "{{count}} Tage",
+          "lookbackValue_one": "{{count}} Stunde",
+          "lookbackValue_other": "{{count}} Stunden",
+          "imagesOn": "Sendungsbilder an",
+          "imagesOff": "Sendungsbilder aus",
+          "days": "Vorschauzeitraum",
+          "daysHelp": "So weit in die Zukunft zeigt das Programm. Sendungen, die später beginnen, übernimmt Slouchcat nicht.",
+          "lookback": "Rückschau",
+          "lookbackHelp": "So lange bleiben vergangene Sendungen sichtbar, zum Beispiel als «lief um …».",
+          "images": "Sendungsbilder laden",
+          "imagesHelp": "Slouchcat holt Bilder zu Sendungen selbst, nur aus dem Internet, und gibt sie über den Server weiter. Aus: keine Sendungsbilder, weniger Abrufe.",
+          "tvRuns": "Ein Ausfall der Programmdaten beeinträchtigt das Fernsehen nicht. Nur Programm, Erinnerungen und Programmsuche können dann veraltet sein.",
+          "backup": "Die Programmdaten liegen in einer eigenen Datei und sind nicht Teil der Sicherung. Nach einer Wiederherstellung lädt Slouchcat sie neu; hochgeladene Dateien lädst du neu hoch.",
+          "save": "Einstellungen speichern",
+          "saved": "Einstellungen gespeichert."
+        }
       }
     },
     "editor": {
@@ -5548,6 +5914,9 @@
       },
       "wishes": {
         "title": "Wünsche"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6636,7 +7005,8 @@
         "title": "Live-TV in der Sicherung",
         "summary": "Quellen und Sender, keine Puffer",
         "holds": "Aufnahmen und Puffer sind nicht Teil der Sicherung. Gesichert werden Quellen, Sender, Zuordnungen und Planungen.",
-        "secrets": "Eine Sicherung ohne Geheimnisse leert die Zugangsdaten der Quellen. Nach einer Wiederherstellung gibst du die Zugänge der Quellen neu ein."
+        "secrets": "Eine Sicherung ohne Geheimnisse leert die Zugangsdaten der Quellen. Nach einer Wiederherstellung gibst du die Zugänge der Quellen neu ein.",
+        "epg": "Programmdaten liegen in einer eigenen Datei und werden nach einer Wiederherstellung neu geladen."
       }
     },
     "restart": {
@@ -7321,6 +7691,26 @@
           "name": "Senderlisten nach Zeitplan",
           "description": "Prüft jede Minute, welche Quellen fällig sind, und startet für jede fällige Quelle eine Aktualisierung.",
           "trigger": "Zeitplan jede Minute: Quellen mit «Automatisch aktualisieren»"
+        },
+        "livetv_epg_poll": {
+          "name": "Programmdaten nach Zeitplan",
+          "description": "Prüft, welche EPG-Quellen fällig sind, und startet für jede fällige Quelle einen Import.",
+          "trigger": "Zeitplan alle 15 Minuten: EPG-Quellen mit Intervall"
+        },
+        "livetv_epg_import": {
+          "name": "Programmdaten laden",
+          "description": "Holt die Datei einer EPG-Quelle, liest sie Stück für Stück und ersetzt die Sendungen je Sender. Ein Fehler lässt die bisherigen Programmdaten stehen.",
+          "trigger": "Intervall der EPG-Quelle, «Jetzt laden», das Anlegen einer Quelle und «Trotzdem übernehmen»"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Erinnerungen an Programmänderungen anpassen",
+          "description": "Gleicht nach einem Import die Erinnerungen mit den neuen Programmdaten ab: Verschobene Sendungen nehmen ihre Erinnerung mit, verschwundene melden sich.",
+          "trigger": "nach jedem Import von Programmdaten"
+        },
+        "livetv_reminder_fire": {
+          "name": "Erinnerung zustellen",
+          "description": "Meldet eine Sendung vor ihrem Beginn in der Glocke und auf den Kanälen des Kontos.",
+          "trigger": "je Erinnerung zum gewählten Zeitpunkt"
         }
       },
       "tabs": {
@@ -7354,7 +7744,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualisierung pausiert",
-      "livetvPause": "Pausieren hält Importe und Prüfungen an, nie den Empfang.",
+      "livetvPause": "Pausieren hält Importe, Prüfungen und Erinnerungen an, nie den Empfang.",
       "filter": {
         "label": "Jobarten nach Zustand filtern",
         "all": "Alle",
@@ -8862,7 +9252,8 @@
         "wish_status": "Wünsche: freigegeben, abgelehnt, fehlgeschlagen",
         "wish_review": "Wünsche: Freigabe nötig",
         "help": "Wofür eine Nachricht kommt.",
-        "helpAdmin": "Wofür eine Nachricht kommt. «Fehler» und «Wünsche: Freigabe nötig» gibt es nur für Administratoren."
+        "helpAdmin": "Wofür eine Nachricht kommt. «Fehler» und «Wünsche: Freigabe nötig» gibt es nur für Administratoren.",
+        "live_reminder": "Live-TV: Erinnerungen"
       },
       "unavailable": {
         "body": "Der Hauptbenutzer richtet diesen Kanal in der Verwaltung unter Integrationen ein.",

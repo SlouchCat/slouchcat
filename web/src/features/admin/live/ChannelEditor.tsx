@@ -29,6 +29,7 @@ import {
   focusTitleIfLost,
   useStatusMessage,
 } from '@/ui/aria';
+import { ChannelEpgPanel } from './ChannelEpgPanel';
 import { DisableDialog, useDisableChannel } from './DisableDialog';
 import {
   STATUS_DOT,
@@ -533,6 +534,8 @@ function EditorForm({
             </div>
           )}
         </BandPanel>
+
+        <ChannelEpgPanel channel={channel} onMessage={setMessage} />
 
         <BandPanel
           collapsible

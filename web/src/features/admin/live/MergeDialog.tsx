@@ -16,13 +16,14 @@ import {
   rankTo,
   useStatusMessage,
 } from '@/ui/aria';
+import { epgSummary } from './ChannelEpgPanel';
 import { conflictViewers, liveProblem, siteText } from './format';
 import { liveChannelQuery, mergeLiveChannels, previewLiveChannelMerge } from './queries';
 import type { AdminLiveChannel, AdminLiveStream, LiveMergeRequest } from './types';
 import styles from './Live.module.css';
 
-/** The fields the channel that stays may take from another one (LA-07 step 2; EPG in stage 2). */
-const TAKE_FIELDS = ['name', 'logo', 'number', 'countryLanguageCategories'] as const;
+/** The fields the channel that stays may take from another one (LA-07 step 2; EPG since stage 2). */
+const TAKE_FIELDS = ['name', 'logo', 'number', 'epg', 'countryLanguageCategories'] as const;
 type TakeField = (typeof TAKE_FIELDS)[number];
 
 interface MergeDialogProps {
@@ -176,6 +177,9 @@ function MergeForm({
         return channel.number === undefined
           ? t('admin.live.merge.noNumber')
           : t('admin.live.editor.number', { number: channel.number });
+      case 'epg':
+        // «Programmdaten von»: the mapping the one that stays takes over (B-10 of stage 1b).
+        return epgSummary(t, channel.epg);
       case 'countryLanguageCategories':
         return (
           [

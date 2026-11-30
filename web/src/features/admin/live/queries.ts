@@ -11,6 +11,14 @@ import type {
   LiveBulkRequest,
   LiveBulkResult,
   LiveGroupWrite,
+  LiveConfigUpdate,
+  LiveEpgMappingMode,
+  LiveEpgMappingPage,
+  LiveEpgMapping,
+  LiveEpgMappingWrite,
+  LiveEpgSourceTestRequest,
+  LiveEpgSourceWrite,
+  LiveEpgSuggestionAccept,
   LiveImportItemKind,
   LiveMergeRequest,
   LiveNetTargetResolveRequest,
@@ -34,6 +42,8 @@ export const liveAdminKeys = {
   channels: ['admin', 'live', 'channels'] as const,
   groups: ['admin', 'live', 'groups'] as const,
   duplicates: ['admin', 'live', 'duplicates'] as const,
+  epgSources: ['admin', 'live', 'epg', 'sources'] as const,
+  epgMappings: ['admin', 'live', 'epg', 'mappings'] as const,
 };
 
 export const liveOverviewQuery = queryOptions({
@@ -55,6 +65,10 @@ export const liveConfigQuery = queryOptions({
   queryKey: [...liveAdminKeys.all, 'config'] as const,
   queryFn: ({ signal }) => request(api.GET('/admin/live/config', { signal })),
 });
+
+/** Changes one or more sections of the settings (LA-10 «Einstellungen» since stage 2). */
+export const updateLiveConfig = (body: LiveConfigUpdate) =>
+  request(api.PATCH('/admin/live/config', { body }));
 
 /** The filter of the log (LA-13): a channel, a kind, the last so many entries. */
 export interface LiveEventFilter {
@@ -157,10 +171,13 @@ export const refreshLiveSource = (sourceId: number) =>
 /** Uploads an M3U file (at most 200 MiB, `04` 14.9) as the raw body; the server keeps it 1 hour. */
 export const LIVE_UPLOAD_MAX_BYTES = 200 * 1024 * 1024;
 
-export const uploadLiveFile = (file: File) =>
+/** An XMLTV file of an EPG source (stage 2, LA-10): raw or packed, at most 1 GiB. */
+export const LIVE_XMLTV_MAX_BYTES = 1024 * 1024 * 1024;
+
+export const uploadLiveFile = (file: File, kind: 'm3u' | 'xmltv' = 'm3u') =>
   request(
     api.PUT('/admin/live/uploads/{kind}', {
-      params: { path: { kind: 'm3u' } },
+      params: { path: { kind } },
       // openapi-fetch sends a Blob as it is; its type knows the binary body only as a string.
       body: file as unknown as string,
       bodySerializer: (body: unknown) => body as Blob,
@@ -367,4 +384,113 @@ export const liveChannelPickQuery = (q: string) =>
           signal,
         }),
       ),
+  });
+
+// Programme data (stage 2, contract 1.49.0): the EPG sources of LA-10 and the mapping of LA-11.
+
+/** The EPG sources in the order of the automatic mapping, without their addresses (T-28). */
+export const liveEpgSourcesQuery = queryOptions({
+  queryKey: liveAdminKeys.epgSources,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/epg/sources', { signal })),
+});
+
+/** The newest ten import runs of an EPG source, newest first. */
+export const liveEpgImportsQuery = (epgSourceId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.epgSources, epgSourceId, 'imports'] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/epg/sources/{epgSourceId}/imports', {
+          params: { path: { epgSourceId } },
+          signal,
+        }),
+      ),
+  });
+
+export const createLiveEpgSource = (body: LiveEpgSourceWrite) =>
+  request(api.POST('/admin/live/epg/sources', { body }));
+
+export const updateLiveEpgSource = (epgSourceId: number, body: LiveEpgSourceWrite) =>
+  request(
+    api.PATCH('/admin/live/epg/sources/{epgSourceId}', {
+      params: { path: { epgSourceId } },
+      body,
+    }),
+  );
+
+export const deleteLiveEpgSource = (epgSourceId: number) =>
+  request(
+    api.DELETE('/admin/live/epg/sources/{epgSourceId}', { params: { path: { epgSourceId } } }),
+  );
+
+/** Reads at most the first 5 MiB and stores nothing; six a minute (429 `live_too_fast`). */
+export const testLiveEpgSource = (body: LiveEpgSourceTestRequest) =>
+  request(api.POST('/admin/live/epg/source-tests', { body }));
+
+/** The whole order of the EPG sources, first = tried first by the automatic mapping. */
+export const setLiveEpgSourceOrder = (epgSourceIds: number[]) =>
+  request(api.PUT('/admin/live/epg/sources/order', { body: { epgSourceIds } }));
+
+/** «Jetzt laden»: the job `livetv.epg.import` with manual priority. */
+export const refreshLiveEpgSource = (epgSourceId: number) =>
+  request(
+    api.POST('/admin/live/epg/sources/{epgSourceId}/refresh', {
+      params: { path: { epgSourceId } },
+    }),
+  );
+
+/** «Trotzdem übernehmen»: the file of the newest held run, without the check (09 3.6). */
+export const acceptHeldLiveEpgImport = (epgSourceId: number) =>
+  request(
+    api.POST('/admin/live/epg/sources/{epgSourceId}/accept-held', {
+      params: { path: { epgSourceId } },
+    }),
+  );
+
+/** The filter of LA-11: modes (several combine with OR) and the folded channel name. */
+export interface LiveEpgMappingFilter {
+  mode?: LiveEpgMappingMode[];
+  q?: string;
+}
+
+/** Every channel's mapping of the filter, read page by page as the virtual table scrolls. */
+export const liveEpgMappingsSource = (
+  filter: LiveEpgMappingFilter,
+): PagedSource<LiveEpgMappingPage, LiveEpgMapping> => ({
+  key: [...liveAdminKeys.epgMappings, 'list', filter],
+  fetch: (offset, limit, signal) =>
+    request(
+      api.GET('/admin/live/epg/mappings', {
+        params: { query: { ...filter, offset, limit } },
+        signal,
+      }),
+    ),
+  items: (page) => page.items,
+  total: (page) => page.total,
+  id: (mapping) => mapping.channelId,
+});
+
+/** «Bestätigen» of chosen suggestions, or «Alle sicheren übernehmen» (`allRank: 90`). */
+export const acceptLiveEpgSuggestions = (body: LiveEpgSuggestionAccept) =>
+  request(api.POST('/admin/live/epg/mappings/accept-suggestions', { body }));
+
+/** «Automatisch zuordnen»: only channels without a mapping, only by an id. */
+export const runLiveEpgAutoMapping = () => request(api.POST('/admin/live/epg/mappings/auto', {}));
+
+/** A mapping by hand (`manual`) or «Ohne Programmdaten» (`none`); one per channel (DR-19). */
+export const setLiveEpgMapping = (channelId: number, body: LiveEpgMappingWrite) =>
+  request(
+    api.PUT('/admin/live/epg/mappings/{channelId}', { params: { path: { channelId } }, body }),
+  );
+
+export const removeLiveEpgMapping = (channelId: number) =>
+  request(api.DELETE('/admin/live/epg/mappings/{channelId}', { params: { path: { channelId } } }));
+
+/** The EPG channels of every source that match `q` (at least 2 characters), with two programmes. */
+export const liveEpgChannelsQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.all, 'epg', 'channels', q] as const,
+    queryFn: ({ signal }) =>
+      request(api.GET('/admin/live/epg/channels', { params: { query: { q } }, signal })),
+    enabled: q.length >= 2,
   });

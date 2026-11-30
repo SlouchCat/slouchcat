@@ -17,6 +17,7 @@ import {
   type DataColumn,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
+import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
 import { protocolText, targetsHref } from './netTargets';
@@ -401,6 +402,7 @@ function SourceDetails({ source }: { source: LiveSource }) {
         <Text tone="secondary">{t('admin.live.sources.details.hostMismatch')}</Text>
       )}
       {(source.localNotAllowed?.length ?? 0) > 0 && <OutsideTargets source={source} />}
+      <EpgOfferNotice source={source} />
       <h3 className={styles.sectionTitle}>{t('admin.live.sources.details.runs')}</h3>
       {runs.isPending ? (
         <Skeleton shape="block" />

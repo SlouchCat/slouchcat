@@ -1,4 +1,4 @@
-import type { AdminLiveChannelStatus, LiveCategory } from './types';
+import type { AdminLiveChannelStatus, LiveCategory, LiveEpgMappingMode } from './types';
 
 /** The states of the filter «Zustand» of LA-05, in the order of the concept (15 section 3.5). */
 export const CHANNEL_STATUSES = [
@@ -90,4 +90,42 @@ export function liveChannelsSearch(search: Record<string, unknown>): LiveChannel
 /** LA-13 for one channel (`?channel=`). */
 export function liveDiagnosticsSearch(search: Record<string, unknown>): { channel?: number } {
   return defined({ channel: id(search.channel) });
+}
+
+/** The tabs of «EPG» (15 section 1.1, stage 2): the EPG sources (LA-10) and the mapping (LA-11). */
+export const EPG_TABS = ['sources', 'mapping'] as const;
+export type EpgTab = (typeof EPG_TABS)[number];
+
+/** The filters of LA-11 in the order of the concept (15 section 3.11, 09 5.5). */
+export const EPG_MAPPING_MODES = [
+  'auto',
+  'suggested',
+  'manual',
+  'missing',
+  'none',
+  'orphaned',
+] as const satisfies readonly LiveEpgMappingMode[];
+
+/** What «EPG» keeps in the address. */
+export interface LiveEpgSearch {
+  /** The tab (`?tab=mapping`); absent = the EPG sources. */
+  tab?: EpgTab;
+  /** The filter of LA-11 (`?mode=missing` from the overview). */
+  mode?: LiveEpgMappingMode;
+  q?: string;
+  /** An EPG source that stands open (eben Angelegtes ist offen, a link of the overview). */
+  open?: number;
+  /** «EPG-Quelle anlegen» from the XMLTV address a list names (Z-6): the source of that list. */
+  offer?: number;
+}
+
+export function liveEpgSearch(search: Record<string, unknown>): LiveEpgSearch {
+  const tab = oneOf(EPG_TABS, search.tab);
+  return defined({
+    tab: tab === 'sources' ? undefined : tab,
+    mode: oneOf(EPG_MAPPING_MODES, search.mode),
+    q: text(search.q, 200),
+    open: id(search.open),
+    offer: id(search.offer),
+  });
 }

@@ -67,6 +67,12 @@ const KNOWN_CODES = new Set([
   'url_missing',
   'bad_url',
   'name_missing',
+  // Programme data (stage 2, `LiveEpgSourceTest.error`, the runs of an EPG source).
+  'format_unknown',
+  'nested_compression',
+  'zip_entries',
+  'charset_unknown',
+  'not_xmltv',
 ]);
 
 /** A stable code of the server in words («Server nicht erreichbar (Zeitüberschreitung).»). */
@@ -205,6 +211,11 @@ const ATTENTION_KINDS = new Set([
   'source_host_mismatch',
   'multicast_no_packets',
   'source_held',
+  // Programme data (stage 2, contract 1.49.0).
+  'epg_import_failed',
+  'epg_held',
+  'channels_without_epg',
+  'reminders_paused',
 ]);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
@@ -215,7 +226,8 @@ export const attentionTone = (entry: LiveAttention): 'danger' | 'warning' =>
 export function attentionText(t: TFunction, entry: LiveAttention, time: string): string {
   const values = {
     channel: entry.channelName ?? '',
-    source: entry.sourceName ?? '',
+    source: entry.sourceName ?? entry.epgSourceName ?? '',
+    count: entry.count ?? 0,
     time,
     reason: entry.code ? codeText(t, entry.code) : '',
   };

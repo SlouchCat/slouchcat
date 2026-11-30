@@ -1,6 +1,6 @@
 import type { components } from '@slouchcat/api-client';
 
-// The schemas of live TV in the administration (contract 1.48.0), named once for the pages.
+// The schemas of live TV in the administration (contract 1.49.0), named once for the pages.
 type Schemas = components['schemas'];
 
 export type LiveOverview = Schemas['LiveOverview'];
@@ -61,6 +61,26 @@ export type LiveDuplicate = Schemas['LiveDuplicate'];
 export type LiveDuplicateChannel = Schemas['LiveDuplicateChannel'];
 export type LiveDuplicatePage = Schemas['LiveDuplicatePage'];
 export type LiveSourceRefresh = Schemas['LiveSourceRefresh'];
+// Programme data: EPG sources, their imports and the mapping (stage 2, contract 1.49.0).
+export type LiveEpgSource = Schemas['LiveEpgSource'];
+export type LiveEpgSourceKind = Schemas['LiveEpgSourceKind'];
+export type LiveEpgSourceState = Schemas['LiveEpgSourceState'];
+export type LiveEpgSourceWrite = Schemas['LiveEpgSourceWrite'];
+export type LiveEpgSourceTest = Schemas['LiveEpgSourceTest'];
+export type LiveEpgSourceTestRequest = Schemas['LiveEpgSourceTestRequest'];
+export type LiveEpgImport = Schemas['LiveEpgImport'];
+export type LiveEpgProgrammePreview = Schemas['LiveEpgProgrammePreview'];
+export type LiveEpgMapping = Schemas['LiveEpgMapping'];
+export type LiveEpgMappingMode = Schemas['LiveEpgMappingMode'];
+export type LiveEpgMappingPage = Schemas['LiveEpgMappingPage'];
+export type LiveEpgMappingState = Schemas['LiveEpgMappingState'];
+export type LiveEpgMappingWrite = Schemas['LiveEpgMappingWrite'];
+export type LiveEpgSuggestionAccept = Schemas['LiveEpgSuggestionAccept'];
+export type LiveEpgChannel = Schemas['LiveEpgChannel'];
+export type LiveEpgOffer = Schemas['LiveEpgOffer'];
+export type LiveOverviewEpg = Schemas['LiveOverviewEpg'];
+export type LiveConfig = Schemas['LiveConfig'];
+export type LiveConfigUpdate = Schemas['LiveConfigUpdate'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

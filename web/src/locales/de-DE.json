@@ -212,7 +212,10 @@
           "source_import_failed": "Import „{{source}}“ fehlgeschlagen: {{reason}} Die bisherige Liste bleibt aktiv.",
           "source_access_check": "Quelle „{{source}}“: Zugang prüfen. {{reason}}",
           "source_host_mismatch": "Quelle „{{source}}“ nennt Hosts außerhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten.",
-          "source_held": "Die neue Liste von „{{source}}“ ist zurückgehalten: Zu viel hat sich auf einmal geändert. Die bisherigen Sender bleiben."
+          "source_held": "Die neue Liste von „{{source}}“ ist zurückgehalten: Zu viel hat sich auf einmal geändert. Die bisherigen Sender bleiben.",
+          "epg_import_failed": "Programmdaten „{{source}}“ konnten nicht geladen werden: {{reason}} Die bisherigen Programmdaten bleiben.",
+          "epg_held": "Die neue Datei von „{{source}}“ ist zurückgehalten: Sie hat viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben.",
+          "reminders_paused": "Erinnerungen warten: Die Jobart „Erinnerung zustellen“ ist pausiert."
         }
       },
       "sources": {
@@ -344,6 +347,57 @@
         "done_other": "„{{name}}“ hat jetzt {{number}} Quellen in dieser Rangfolge.",
         "viewers_one": "Gerade schaut {{number}} Zuschauer einen der aufgegebenen Sender. Mit dem Zusammenführen endet die Wiedergabe innerhalb von 5 Sekunden.",
         "viewers_other": "Gerade schauen {{number}} Zuschauer einen der aufgegebenen Sender. Mit dem Zusammenführen enden die Wiedergaben innerhalb von 5 Sekunden."
+      },
+      "epg": {
+        "sources": {
+          "loadLabel": "„{{name}}“ jetzt laden",
+          "testLabel": "„{{name}}“ testen",
+          "loading": "„{{name}}“: Slouchcat lädt die Programmdaten jetzt.",
+          "accepting": "„{{name}}“: Slouchcat übernimmt die zurückgehaltene Datei.",
+          "removed": "EPG-Quelle „{{name}}“ entfernt.",
+          "created": "„{{name}}“ angelegt. Slouchcat lädt die Programmdaten jetzt zum ersten Mal.",
+          "saved": "„{{name}}“ gespeichert.",
+          "failedTitle": "Import „{{name}}“ fehlgeschlagen: {{reason}}",
+          "heldTitle": "„{{name}}“: neue Datei zurückgehalten",
+          "testOf": "Test „{{name}}“",
+          "removeTitle": "EPG-Quelle „{{name}}“ entfernen?",
+          "details": {
+            "xtream": "über die Quelle „{{name}}“"
+          }
+        },
+        "offer": {
+          "title": "Die Liste „{{name}}“ nennt Programmdaten"
+        },
+        "form": {
+          "editTitle": "EPG-Quelle „{{name}}“ ändern",
+          "close": "Schließen",
+          "kindHelp": {
+            "url": "Slouchcat holt die Datei regelmäßig von dieser Adresse."
+          },
+          "offerName": "Programmdaten aus „{{name}}“",
+          "offerLabel": "Adresse aus der Liste „{{name}}“",
+          "fileTooLarge": "Die Datei ist größer als 1 GB.",
+          "noXtream": "Es gibt noch keine Xtream-Quelle. Lege sie zuerst unter „Quellen“ an.",
+          "shiftHelp": "Nur für Quellen mit falschen Zeiten. Wirkt auf alle Zeiten dieser Quelle. Prüfe das Ergebnis mit „Quelle testen“."
+        },
+        "search": {
+          "placeholder": "zum Beispiel „ZDFinfo“",
+          "pickLabel": "„{{name}}“: {{channel}} aus „{{source}}“ zuordnen",
+          "help": "Je Sender gilt genau eine Quelle. Die Wahl gilt als „von Hand“ und übersteht jede Aktualisierung.",
+          "title": "EPG-Kanal für „{{name}}“ wählen"
+        },
+        "mapping": {
+          "confirmLabel": "Vorschlag für „{{name}}“ bestätigen",
+          "changeLabel": "Zuordnung von „{{name}}“ ändern",
+          "confirmed": "Zuordnung für „{{name}}“ bestätigt; sie gilt jetzt als „von Hand“.",
+          "removed": "Zuordnung von „{{name}}“ entfernt.",
+          "withoutDone": "„{{name}}“ bleibt bewusst ohne Programmdaten.",
+          "saved": "„{{name}}“ ist jetzt „{{target}}“ zugeordnet.",
+          "acceptAllBody": "Jeder Vorschlag, bei dem genau ein EPG-Kanal denselben Namen trägt (Rang 90), wird zu einer Zuordnung „von Hand“. Sie übersteht jede Aktualisierung. Prüfe die Vorschläge vorher in der Liste."
+        },
+        "settings": {
+          "lookbackHelp": "So lange bleiben vergangene Sendungen sichtbar, zum Beispiel als „lief um …“."
+        }
       }
     },
     "editor": {
@@ -744,6 +798,9 @@
         },
         "livetv_sources_poll": {
           "trigger": "Zeitplan jede Minute: Quellen mit „Automatisch aktualisieren“"
+        },
+        "livetv_epg_import": {
+          "trigger": "Intervall der EPG-Quelle, „Jetzt laden“, das Anlegen einer Quelle und „Trotzdem übernehmen“"
         }
       }
     },

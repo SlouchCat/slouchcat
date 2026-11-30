@@ -63,6 +63,8 @@ export const paths = {
   adminLiveImport: (sourceId: number, importId: number) =>
     `/admin/live/sources/${sourceId}/import/${importId}`,
   adminLiveChannels: '/admin/live/channels',
+  /** The programme data (stage 2): `?tab=mapping` is LA-11. */
+  adminLiveEpg: '/admin/live/epg',
   adminLiveStreams: '/admin/live/streams',
   adminLiveDiagnostics: '/admin/live/diagnostics',
   /** Live TV for viewers (concept 28, 14 section 2): start, channels, favourites, the player. */
