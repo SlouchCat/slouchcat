@@ -86,28 +86,11 @@ func TestPreviewLocalSummary(t *testing.T) {
 		}
 	}
 	for _, table := range []string{"live_source_imports", "live_source_import_items"} {
-		rows, err := n.db.Read.QueryContext(n.ctx, `SELECT * FROM `+table)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cols, _ := rows.Columns()
-		for rows.Next() {
-			vals := make([]any, len(cols))
-			ptrs := make([]any, len(cols))
-			for i := range vals {
-				ptrs[i] = &vals[i]
-			}
-			if err := rows.Scan(ptrs...); err != nil {
-				t.Fatal(err)
-			}
-			if text := fmt.Sprint(vals...); strings.Contains(text, "233.252") || strings.Contains(text, "10.0.0.") {
+		for _, text := range n.rowTexts(table) {
+			if strings.Contains(text, "233.252") || strings.Contains(text, "10.0.0.") {
 				t.Errorf("%s stores a network: %s", table, text)
 			}
 		}
-		if err := rows.Err(); err != nil {
-			t.Fatal(err)
-		}
-		_ = rows.Close()
 	}
 	// The files of the previews hold the list for the import, encrypted: no address in plain text.
 	err = filepath.WalkDir(n.cache, func(path string, d os.DirEntry, err error) error {
@@ -123,4 +106,35 @@ func TestPreviewLocalSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// rowTexts returns every row of a table as text.
+func (n *netHarness) rowTexts(table string) (out []string) {
+	n.t.Helper()
+	rows, err := n.db.Read.QueryContext(n.ctx, `SELECT * FROM `+table)
+	if err != nil {
+		n.t.Fatal(err)
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		n.t.Fatal(err)
+	}
+	for rows.Next() {
+		vals, ptrs := make([]any, len(cols)), make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			n.t.Fatal(err)
+		}
+		out = append(out, fmt.Sprint(vals...))
+	}
+	if err := rows.Err(); err != nil {
+		n.t.Fatal(err)
+	}
+	if len(out) == 0 {
+		n.t.Fatalf("%s has no rows to look at", table)
+	}
+	return out
 }
