@@ -4,7 +4,8 @@ import { api, request } from '@/api/client';
 import type { PagedSource } from '@/lib/pagedList';
 import type { LiveQueryParams } from './search';
 
-// The viewer's API calls of live TV (contract 1.46.0, concept 28 08 section 3). Every call answers
+// The viewer's API calls of live TV (contract 1.46.0, concept 28 08 section 3); since contract
+// 1.49.0 (stage 2) the channels come with what runs now and next (`now=true`). Every call answers
 // 404 without the effective right «Live-TV» (rule 12: the server decides, never 403); the pages
 // show «Nicht gefunden» then.
 
@@ -34,7 +35,12 @@ export const liveChannelsSource = (
 ): PagedSource<LiveChannelPage, LiveChannel> => ({
   key: [...liveKeys.channels, params],
   fetch: (offset, limit, signal) =>
-    request(api.GET('/live/channels', { params: { query: { ...params, offset, limit } }, signal })),
+    request(
+      api.GET('/live/channels', {
+        params: { query: { ...params, offset, limit, now: true } },
+        signal,
+      }),
+    ),
   items: (page) => page.items,
   total: (page) => page.total,
   id: (channel) => channel.id,
@@ -45,7 +51,9 @@ export const liveChannelListQuery = (params: LiveQueryParams, limit = 200) =>
   queryOptions({
     queryKey: [...liveKeys.channels, 'all', params, limit] as const,
     queryFn: ({ signal }): Promise<LiveChannelPage> =>
-      request(api.GET('/live/channels', { params: { query: { ...params, limit } }, signal })),
+      request(
+        api.GET('/live/channels', { params: { query: { ...params, limit, now: true } }, signal }),
+      ),
   });
 
 export const liveFacetsQuery = (params: LiveQueryParams) =>

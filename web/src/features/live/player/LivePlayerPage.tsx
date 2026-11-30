@@ -47,11 +47,13 @@ import {
   type LiveChannel,
 } from '../queries';
 import { groupList, groupOfList, liveQueryParams, searchOfList } from '../search';
+import { clockOf, rangeOf } from '../time';
 import { liveApi } from './api';
 import { liveCapabilities } from './capabilities';
 import { LiveController, type LiveSnapshot, type LiveStartingReason } from './controller';
 import { createLiveEngine } from './engine';
 import { liveKeyAction, LIVE_KEY_HELP } from './keymap';
+import { ProgrammeOverlay } from './ProgrammeOverlay';
 import { byNumber, entryComplete, neighbour } from './zapping';
 import styles from './LivePlayer.module.css';
 
@@ -70,7 +72,7 @@ const SLOW_MS = 3_000;
 const ZAP_PAGE = 200;
 const ZAP_MAX = 2_000;
 
-type Overlay = 'none' | 'list' | 'help';
+type Overlay = 'none' | 'list' | 'help' | 'guide';
 
 /** The phase as the picture shows it, with the times of 14 section 4.11. */
 function shownPhase(snapshot: LiveSnapshot, now: number) {
@@ -151,7 +153,7 @@ export function LivePlayerPage() {
     queryFn: ({ pageParam, signal }) =>
       request(
         api.GET('/live/channels', {
-          params: { query: { ...zapParams, offset: pageParam, limit: ZAP_PAGE } },
+          params: { query: { ...zapParams, offset: pageParam, limit: ZAP_PAGE, now: true } },
           signal,
         }),
       ),
@@ -213,6 +215,21 @@ export function LivePlayerPage() {
     (snapshot.session?.channel?.id === snapshot.channelId ? snapshot.session.channel : undefined) ??
     fallback.data;
   useDocumentTitle(channel ? channelTitle(channel) : t('live.player.label'));
+  // What runs now and next on the tuned channel (stage 2, 14 section 4.10), read again every
+  // minute: the zapping list's copy grows old while one watches.
+  const onAir = useQuery({
+    queryKey: [...liveKeys.channels, 'banner', snapshot.channelId] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/live/channels', {
+          params: { query: { ids: [snapshot.channelId], now: true } },
+          signal,
+        }),
+      ),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+  const airing = onAir.data?.items.find((entry) => entry.id === snapshot.channelId) ?? channel;
 
   // A clock: the times of 4.11 and the wall clock beside «LIVE».
   const [now, setNow] = useState(() => performance.now());
@@ -244,11 +261,17 @@ export function LivePlayerPage() {
   const [overlay, setOverlay] = useState<Overlay>('none');
   const listButton = useRef<HTMLButtonElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
+  const guideButton = useRef<HTMLButtonElement>(null);
   const closeOverlay = () => {
     const from = overlay;
     setOverlay('none');
     requestAnimationFrame(() =>
-      (from === 'help' ? helpButton.current : listButton.current)?.focus(),
+      (from === 'help'
+        ? helpButton.current
+        : from === 'guide'
+          ? guideButton.current
+          : listButton.current
+      )?.focus(),
     );
   };
   const [note, setNote] = useState<{ text: string; until: number } | null>(null);
@@ -370,6 +393,10 @@ export function LivePlayerPage() {
       case 'channelList':
         setOverlay((open) => (open === 'list' ? 'none' : 'list'));
         break;
+      case 'guide':
+        if (overlay === 'guide') closeOverlay();
+        else setOverlay('guide');
+        break;
       case 'info':
         showBanner();
         break;
@@ -430,6 +457,29 @@ export function LivePlayerPage() {
     ...(omitted ? [t('live.player.audioOmitted')] : []),
     ...(decision?.cappedTo ? [t('live.player.qualityCapped', { quality: decision.cappedTo })] : []),
   ];
+  // «Jetzt 20:10–22:00 Beispielshow», «Danach 22:00 Nachrichten»; without programme data the
+  // channel plays all the same (14 section 4.10).
+  const bannerLines =
+    airing?.now || airing?.next
+      ? [
+          ...(airing.now
+            ? [
+                {
+                  label: t('live.epg.now'),
+                  text: `${rangeOf(t, airing.now.start, airing.now.stop, language)} ${airing.now.title}`,
+                },
+              ]
+            : [{ label: t('live.epg.now'), text: t('live.epg.none') }]),
+          ...(airing.next
+            ? [
+                {
+                  label: t('live.epg.next'),
+                  text: `${clockOf(airing.next.start, language)} ${airing.next.title}`,
+                },
+              ]
+            : []),
+        ]
+      : [{ text: t('live.epg.noneButPlays') }];
   const errorText = (() => {
     const error = snapshot.error;
     if (!error) return '';
@@ -475,6 +525,9 @@ export function LivePlayerPage() {
     buttons[to]?.focus();
   };
 
+  // The overlay shows the group of the zapping list; a filter of the channel list shows all.
+  const guideGroup =
+    zapGroup !== undefined ? { group: [zapGroup] } : list === 'fav' ? { favorites: true } : {};
   const controlsShown = !idle || overlay !== 'none' || phase !== 'live' || audioOpen || qualityOpen;
 
   return (
@@ -505,7 +558,7 @@ export function LivePlayerPage() {
 
       <header
         className={styles.top}
-        data-shown={controlsShown && overlay !== 'list' ? '' : undefined}
+        data-shown={controlsShown && overlay !== 'list' && overlay !== 'guide' ? '' : undefined}
       >
         <Button variant="ghost" icon="back" onPress={goBack}>
           {t('live.player.back')}
@@ -661,6 +714,18 @@ export function LivePlayerPage() {
         </section>
       )}
 
+      {overlay === 'guide' && (
+        <ProgrammeOverlay
+          group={guideGroup}
+          channelId={snapshot.channelId}
+          onTune={(id) => {
+            closeOverlay();
+            tune(id);
+          }}
+          onClose={closeOverlay}
+        />
+      )}
+
       <div className={styles.bottom}>
         {bannerShown && channel && phase !== 'error' && overlay === 'none' && (
           <div className={styles.banner} data-testid="live-banner">
@@ -668,7 +733,7 @@ export function LivePlayerPage() {
               number={channel.number}
               name={channel.name}
               logoUrl={channelLogo(channel, 'w256')}
-              lines={[{ text: t('live.epg.noneButPlays') }]}
+              lines={bannerLines}
               notes={notes}
             />
           </div>
@@ -730,6 +795,15 @@ export function LivePlayerPage() {
               aria-expanded={overlay === 'list'}
               onPress={() => setOverlay((open) => (open === 'list' ? 'none' : 'list'))}
             />
+            <Button
+              ref={guideButton}
+              variant="ghost"
+              icon="grid"
+              aria-expanded={overlay === 'guide'}
+              onPress={() => (overlay === 'guide' ? closeOverlay() : setOverlay('guide'))}
+            >
+              <span className={styles.wideLabel}>{t('live.player.guide')}</span>
+            </Button>
             {(tracks?.audio.length ?? 0) > 1 && (
               <MenuButton
                 label={<span className={styles.wideLabel}>{audioName(audioIndex)}</span>}

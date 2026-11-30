@@ -322,3 +322,45 @@
     margin-inline-start: var(--sc-space-3);
   }
 }
+
+/* The guide over the picture (14 section 4.9): the picture stays, darkened under it. */
+.guide {
+  position: absolute;
+  inset: 0;
+  z-index: var(--sc-z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-6);
+  overflow: auto;
+  background-color: var(--sc-color-scrim-solid);
+}
+
+.guideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.guideBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-space-4);
+  align-items: start;
+}
+
+@media (width >= 1024px) {
+  .guideBody:has(.guideSide) {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+.guideSide {
+  display: grid;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+}

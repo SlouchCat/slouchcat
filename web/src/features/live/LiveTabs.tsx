@@ -3,12 +3,14 @@ import { paths } from '@/app/paths';
 import { Icon, SpatialButtonLink, SpatialGroup } from '@/ui';
 import styles from './Live.module.css';
 
-/** The pages of live TV built in stage 1a; the guide, recordings and reminders follow. */
-export type LiveTab = 'start' | 'channels';
+/** The pages of live TV built so far (stages 1a and 2); the recordings follow with stage 5. */
+export type LiveTab = 'start' | 'channels' | 'guide' | 'reminders';
 
 const TABS: readonly { tab: LiveTab; href: string }[] = [
   { tab: 'start', href: paths.live },
   { tab: 'channels', href: paths.liveChannels },
+  { tab: 'guide', href: paths.liveGuide },
+  { tab: 'reminders', href: paths.liveReminders },
 ];
 
 /**

@@ -74,6 +74,22 @@ export const paths = {
   /** The live player; `list` is the zapping list it came from (14 section 4.8). */
   liveWatch: (channelId: number, list?: string) =>
     `/live/watch/${channelId}${list ? `?list=${encodeURIComponent(list)}` : ''}`,
+  /** The programme guide (LS-04, stage 2); `day`, `time` and the group in the query. */
+  liveGuide: '/live/guide',
+  /** The search of the programme guide (LS-05); `q`, `when`, `genre` and the group. */
+  liveGuideSearch: (search: { q?: string; genre?: string; when?: string } = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(search).filter((entry): entry is [string, string] => Boolean(entry[1])),
+    ).toString();
+    return `/live/guide/search${query ? `?${query}` : ''}`;
+  },
+  /** The details of a programme (LS-06) by its `programmeRef`. */
+  liveProgramme: (ref: string) => `/live/programs/${encodeURIComponent(ref)}`,
+  /** The programme of one channel on one day (LS-15); without a day today. */
+  liveChannelProgramme: (channelId: number, day?: string) =>
+    `/live/guide/channel/${channelId}${day ? `?day=${day}` : ''}`,
+  /** The reminders of the active profile (LS-13). */
+  liveReminders: '/live/reminders',
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',

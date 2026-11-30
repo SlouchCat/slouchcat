@@ -28,6 +28,7 @@ import { FacetChoice, FacetSelect, type FacetOption } from '@/ui/aria';
 import {
   categoryName,
   channelCaption,
+  channelProgress,
   channelDisturbed,
   channelLogo,
   channelWatchAction,
@@ -397,6 +398,7 @@ export function LiveChannelsPage() {
                 name={channel.name}
                 logoUrl={channelLogo(channel)}
                 caption={caption(channel)}
+                progress={channelProgress(t, channel.now)}
                 disturbed={disturbedOf(channel)}
                 actionLabel={watchAction}
                 href={paths.liveWatch(channel.id, list)}
@@ -427,6 +429,7 @@ export function LiveChannelsPage() {
                 name={channel.name}
                 logoUrl={channelLogo(channel, 'w256')}
                 caption={caption(channel)}
+                progress={channelProgress(t, channel.now)}
                 disturbed={disturbedOf(channel)}
                 actionLabel={watchAction}
                 href={paths.liveWatch(channel.id, list)}

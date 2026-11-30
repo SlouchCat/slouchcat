@@ -5,7 +5,8 @@ import { VOLUME_STEP } from '@/ui/aria';
 // beside the video player's (`features/player/keymap.ts`): 0–9 are channel numbers here, because a
 // jump in per cent means nothing for live TV; N/P and Page↑/Page↓ change the channel, C opens the
 // channel list. Pause and seeking (Space, K, ←/→, L) need the right «Timeshift» (stage 4): without
-// it they only say so. The recording (R) and the guide (G) come with their stages.
+// it they only say so. G opens the guide over the picture (stage 2); the recording (R) comes with
+// stage 5.
 
 export type LiveKeyAction =
   | { kind: 'zap'; step: -1 | 1 }
@@ -16,6 +17,7 @@ export type LiveKeyAction =
   | {
       kind:
         | 'channelList'
+        | 'guide'
         | 'info'
         | 'mute'
         | 'audio'
@@ -34,6 +36,7 @@ const letters: Record<string, LiveKeyAction> = {
   n: { kind: 'zap', step: 1 },
   p: { kind: 'zap', step: -1 },
   c: { kind: 'channelList' },
+  g: { kind: 'guide' },
   i: { kind: 'info' },
   m: { kind: 'mute' },
   t: { kind: 'audio' },
@@ -79,6 +82,7 @@ export const LIVE_KEY_HELP = [
   { keys: ['N', 'P'], text: 'zap' },
   { keys: ['0–9'], text: 'number' },
   { keys: ['C'], text: 'list' },
+  { keys: ['G'], text: 'guide' },
   { keys: ['I'], text: 'info' },
   { keys: ['↑', '↓'], text: 'volume' },
   { keys: ['M'], text: 'mute' },

@@ -1,10 +1,16 @@
 import { createRoute, lazyRouteComponent, type AnyRoute } from '@tanstack/react-router';
+import {
+  validateLiveChannelProgrammeSearch,
+  validateLiveGuideSearch,
+  validateLiveProgrammeSearch,
+} from '@/features/live/guideSearch';
 import { validateLiveChannelsSearch, validateLiveWatchSearch } from '@/features/live/search';
 import { loadSpatialNavigation } from '@/ui';
 
 /**
- * The pages of live TV for viewers (concept 28, 14 section 2, stage 1a) below the app header:
- * the start, the channels and «Meine Sender». Without the effective right the server answers 404
+ * The pages of live TV for viewers (concept 28, 14 section 2) below the app header: the start,
+ * the channels and «Meine Sender» (stage 1a), the guide, its search, the details of a programme,
+ * the programme of a channel and the reminders (stage 2). Without the effective right the server answers 404
  * and the pages show «Nicht gefunden» (rule 12). The router only mounts them.
  */
 export function liveRoutes<TParent extends AnyRoute>(parent: TParent) {
@@ -31,7 +37,57 @@ export function liveRoutes<TParent extends AnyRoute>(parent: TParent) {
       'LiveFavoritesPage',
     ),
   });
-  return [start, channels, favorites] as const;
+  const guide = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/guide',
+    // day, time and the group; anything else is dropped.
+    validateSearch: validateLiveGuideSearch,
+    component: lazyRouteComponent(() => import('@/features/live/LiveGuidePage'), 'LiveGuidePage'),
+  });
+  const guideSearch = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/guide/search',
+    validateSearch: validateLiveProgrammeSearch,
+    component: lazyRouteComponent(
+      () => import('@/features/live/LiveProgrammeSearchPage'),
+      'LiveProgrammeSearchPage',
+    ),
+  });
+  const channelProgramme = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/guide/channel/$channelId',
+    validateSearch: validateLiveChannelProgrammeSearch,
+    component: lazyRouteComponent(
+      () => import('@/features/live/LiveChannelProgrammePage'),
+      'LiveChannelProgrammePage',
+    ),
+  });
+  const programme = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/programs/$programmeRef',
+    component: lazyRouteComponent(
+      () => import('@/features/live/LiveProgrammePage'),
+      'LiveProgrammePage',
+    ),
+  });
+  const reminders = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/reminders',
+    component: lazyRouteComponent(
+      () => import('@/features/live/LiveRemindersPage'),
+      'LiveRemindersPage',
+    ),
+  });
+  return [
+    start,
+    channels,
+    favorites,
+    guide,
+    guideSearch,
+    channelProgramme,
+    programme,
+    reminders,
+  ] as const;
 }
 
 /**

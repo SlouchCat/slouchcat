@@ -19,6 +19,11 @@ export interface StubChannel {
   logo: { url: string };
   /** The visible groups of the channel (contract 1.48.0); absent on a server without groups. */
   groupIds?: number[];
+  /** The channel has programme data (contract 1.49.0); absent on an older server. */
+  hasEpg?: boolean;
+  /** What runs now and next (contract 1.49.0, `listLiveChannels` with `now=true`). */
+  now?: StubProgramme;
+  next?: StubProgramme;
 }
 
 /** A visible group of the stubs, named like the simulator's `group-title`s (stage 1b). */
@@ -189,3 +194,130 @@ export function liveSession(
     ...overrides,
   };
 }
+
+// ---- The programme guide (contract 1.49.0, stage 2) ----------------------------------------------
+// Programmes are made up and placed around a fixed clock of the test (`page.clock`), so a grid,
+// a running programme and its progress never depend on when the test runs.
+
+export type StubProgramme = components['schemas']['LiveProgrammeBrief'];
+type ProgrammeCard = components['schemas']['LiveProgrammeCard'];
+
+export const MINUTE = 60_000;
+
+/** 8 hex digits of a title, as the server's ref names them (OT-28-31); any stable value will do. */
+function titleHash(title: string): string {
+  let hash = 0x811c9dc5;
+  for (const char of title) hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, '0');
+}
+
+/** A programme of a channel: `start` and `stop` in Unix milliseconds. */
+export function programme(
+  channelId: number,
+  title: string,
+  start: number,
+  stop: number | undefined,
+  extra: Partial<StubProgramme> = {},
+): StubProgramme {
+  return {
+    ref: `${channelId}-${start}-${titleHash(title)}`,
+    title,
+    start,
+    ...(stop === undefined ? { flags: ['end_unknown'] } : { stop }),
+    ...extra,
+  } satisfies StubProgramme;
+}
+
+/** The channel of a programme's ref. */
+export const channelOfRef = (ref: string) => Number(ref.split('-')[0]);
+
+/** The programmes of the channels, by channel id. */
+export type Schedule = ReadonlyMap<number, readonly StubProgramme[]>;
+
+/** A page of `getLiveGuide`: the programmes of each channel that touch the window. */
+export function guidePage(all: readonly StubChannel[], schedule: Schedule, url: URL) {
+  const from = Number(url.searchParams.get('from'));
+  const to = Number(url.searchParams.get('to'));
+  const page = channelPage(all, url);
+  return {
+    from,
+    to,
+    total: page.total,
+    offset: page.offset,
+    rows: page.items.map((entry) => ({
+      channel: { ...entry, hasEpg: entry.hasEpg ?? true },
+      programmes: (schedule.get(entry.id) ?? []).filter(
+        (item) => item.start < to && (item.stop ?? Infinity) > from,
+      ),
+    })),
+  } satisfies components['schemas']['LiveGuide'];
+}
+
+/** A programme with its channel, as the rows of the start page and the search hits carry it. */
+export function card(of: StubChannel, item: StubProgramme, genres?: string[]): ProgrammeCard {
+  return { ...item, channel: of, ...(genres && { genres }) } satisfies ProgrammeCard;
+}
+
+/** The day of a channel (`listLiveChannelProgrammes`): programmes and the gaps between them. */
+export function dayProgramme(of: StubChannel, schedule: Schedule, day: string, dayStart: number) {
+  const dayEnd = dayStart + 24 * 60 * MINUTE;
+  const items = (schedule.get(of.id) ?? []).filter(
+    (item) => item.start < dayEnd && (item.stop ?? item.start) > dayStart,
+  );
+  const entries: components['schemas']['LiveDayEntry'][] = [];
+  let edge = dayStart;
+  for (const item of items) {
+    if (item.start > edge) entries.push({ gapFrom: edge, gapTo: item.start });
+    entries.push({ programme: item });
+    edge = Math.max(edge, item.stop ?? item.start);
+  }
+  if (items.length > 0 && edge < dayEnd) entries.push({ gapFrom: edge, gapTo: dayEnd });
+  return {
+    channel: of,
+    day,
+    tz: 'Europe/Zurich',
+    hasEpg: of.hasEpg ?? items.length > 0,
+    entries,
+  } satisfies components['schemas']['LiveDayProgramme'];
+}
+
+/** The details of a programme (`getLiveProgramme`). */
+export function programmeDetails(
+  of: StubChannel,
+  item: StubProgramme,
+  now: number,
+  extra: Partial<components['schemas']['LiveProgramme']> = {},
+) {
+  const state = (item.stop ?? Infinity) <= now ? 'past' : item.start <= now ? 'live' : 'upcoming';
+  return {
+    ...item,
+    channel: of,
+    state,
+    actions: { watch: state === 'live', remind: state === 'upcoming' && of.hasEpg !== false },
+    ...extra,
+  } satisfies components['schemas']['LiveProgramme'];
+}
+
+/** A reminder of the active profile (`LiveReminder`). */
+export function reminder(
+  id: string,
+  of: StubChannel,
+  item: StubProgramme,
+  leadMinutes: components['schemas']['LiveReminderLead'] = 5,
+  extra: Partial<components['schemas']['LiveReminder']> = {},
+) {
+  return {
+    id,
+    leadMinutes,
+    remindAt: item.start - leadMinutes * MINUTE,
+    state: 'planned',
+    matchState: 'exact',
+    programme: item,
+    channel: of,
+    ...extra,
+  } satisfies components['schemas']['LiveReminder'];
+}
+
+/** A page of `listLiveReminders`. */
+export const reminderPage = (items: components['schemas']['LiveReminder'][]) =>
+  ({ items, total: items.length, offset: 0 }) satisfies components['schemas']['LiveReminderPage'];
