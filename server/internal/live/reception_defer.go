@@ -109,8 +109,9 @@ func (d *Deferral) ringLocked() int64 {
 
 // deferralWaitsLocked reports whether a deferred channel waits for what a precautionary start would
 // take: its source (sourceID, for the cause source), or a place it gets once the viewers leave. A
-// channel that does not fit beside the other durable ones waits for nothing and blocks nothing.
-// sourceID 0: only the place (the pause of «automatisch»).
+// channel that does not fit beside the other durable ones waits for nothing and blocks nothing, and
+// neither does one whose source another durable channel is connected to: its criterion cannot hold
+// (second review of stage 3, finding 4). sourceID 0: only the place (the pause of «automatisch»).
 func (s *Service) deferralWaitsLocked(sourceID int64) bool {
 	if s.rcp == nil || len(s.rcp.deferred) == 0 {
 		return false
@@ -124,13 +125,23 @@ func (s *Service) deferralWaitsLocked(sourceID int64) bool {
 	}
 	for _, d := range s.rcp.deferred {
 		if d.Cause == DeferSourceRejected {
-			if sourceID != 0 && d.sourceID == sourceID {
+			if sourceID != 0 && d.sourceID == sourceID && !s.sourceLocked(sourceID).durableOpenLocked() {
 				return true
 			}
 			continue
 		}
 		if ingests < s.limits.maxIngests && float64(rings-s.buffers+d.ringLocked()) <= ringShare*float64(s.limits.budget) &&
 			rings+d.ringLocked() <= s.limits.budget {
+			return true
+		}
+	}
+	return false
+}
+
+// durableOpenLocked reports a durable channel with an open connection to the source.
+func (src *source) durableOpenLocked() bool {
+	for st := range src.open {
+		if !st.ending && st.durableLocked() {
 			return true
 		}
 	}
