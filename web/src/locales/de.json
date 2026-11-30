@@ -2857,7 +2857,8 @@
           "duplicate": "Mögliche Duplikate",
           "faulty": "Fehlerhafte Einträge",
           "unchanged": "Unverändert",
-          "blockedLocal": "Ziel im Heimnetz nicht freigegeben"
+          "blockedLocal": "Ziel im Heimnetz nicht freigegeben",
+          "wouldMiss": "Würden verschwinden"
         },
         "keptAlways": "Erhalten bleiben immer: eigene Namen, eigene Logos, Gruppen, Kanalnummern, Favoriten der Zuschauer und Zuordnungen.",
         "missingNote": "Verschwundene Sender sind für Zuschauer ausgeblendet; ihre Angaben bleiben gespeichert.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
         "blockedLocalBody": "Slouchcat hat sie nicht aufgerufen und verbindet sie nie, bis du ihr Ziel für diese Quelle freigibst.",
         "held": {
-          "missing": "Die neue Liste hat {{percent}} weniger Sender als bisher. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet.",
+          "missing": "Die neue Liste hat {{share}} % weniger Sender als bisher. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet.",
           "renamed_one": "In der neuen Liste hat {{after}} von {{before}} Sendern zugleich einen anderen Namen. Slouchcat hat sie zurückgehalten und nichts geändert.",
           "renamed_other": "In der neuen Liste haben {{after}} von {{before}} Sendern zugleich einen anderen Namen. Slouchcat hat sie zurückgehalten und nichts geändert.",
-          "body": "Übernimmst du sie trotzdem, wendet Slouchcat genau diese Liste an. Lässt du es so, bleibt alles wie bisher, bis zur nächsten Aktualisierung.",
-          "apply": "Liste trotzdem so übernehmen",
           "keep": "So lassen",
           "applying": "Die Liste von «{{name}}» wird übernommen.",
           "applied": "Die Liste wird übernommen. Den Fortschritt siehst du bei der Quelle.",
-          "toSource": "Zur Quelle"
-        }
+          "toSource": "Zur Quelle",
+          "applyMissing_one": "Trotzdem übernehmen und {{number}} Sender ausblenden …",
+          "applyMissing_other": "Trotzdem übernehmen und {{number}} Sender ausblenden …",
+          "applyRenamed_one": "Trotzdem übernehmen und {{number}} Namen ändern …",
+          "applyRenamed_other": "Trotzdem übernehmen und {{number}} Namen ändern …",
+          "bodyMissing": "Übernimmst du sie trotzdem, verschwinden diese Sender für die Zuschauer; ihre Angaben bleiben gespeichert. Lässt du es so, bleibt alles wie bisher bis zur nächsten Aktualisierung.",
+          "bodyRenamed": "Übernimmst du sie trotzdem, bekommen diese Sender den Namen aus der neuen Liste; eigene Namen bleiben. Lässt du es so, bleibt alles wie bisher bis zur nächsten Aktualisierung.",
+          "confirmTitle": "Liste von «{{name}}» trotzdem so übernehmen?",
+          "confirmMissing_one": "{{number}} Sender fehlt in der neuen Liste und verschwindet für die Zuschauer. Favoriten, Nummer und Gruppen bleiben gespeichert und wirken wieder, wenn er zurückkommt.",
+          "confirmMissing_other": "{{number}} Sender fehlen in der neuen Liste und verschwinden für die Zuschauer. Favoriten, Nummern und Gruppen bleiben gespeichert und wirken wieder, wenn die Sender zurückkommen.",
+          "confirmRenamed_one": "{{number}} Sender bekommt den Namen aus der neuen Liste. Eigene Namen bleiben.",
+          "confirmRenamed_other": "{{number}} Sender bekommen den Namen aus der neuen Liste. Eigene Namen bleiben.",
+          "confirmAction": "Übernehmen"
+        },
+        "wouldMissNote": "Diese Sender fehlen in der neuen Liste. Solange die Liste zurückgehalten ist, bleiben sie für Zuschauer sichtbar.",
+        "groupsSkipped_one": "{{number}} neue Gruppe nicht angelegt (höchstens {{max}} je Lauf). Sie folgt beim nächsten Lauf.",
+        "groupsSkipped_other": "{{number}} neue Gruppen nicht angelegt (höchstens {{max}} je Lauf). Sie folgen beim nächsten Lauf."
       },
       "channels": {
         "title": "Sender",
@@ -3001,7 +3015,8 @@
           "groups": "Gruppen",
           "duplicates": "Duplikate"
         },
-        "chooseLabel": "{{name}} auswählen"
+        "chooseLabel": "{{name}} auswählen",
+        "chooseLoaded": "Alle Sender der Liste auswählen"
       },
       "editor": {
         "close": "Sender schliessen",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "Gilt für {{number}} Sender (alle Treffer der Filter).",
         "apply": "Anwenden",
         "assign": "Nummern vergeben",
-        "close": "Schliessen",
         "enableBody": "Die Sender werden für Zuschauer sichtbar; Sender ohne Quelle bleiben aus.",
         "disableBody": "Deaktivieren macht die Sender sofort für alles Neue unsichtbar und beendet nichts Laufendes: Wiedergaben laufen weiter, bis der Zuschauer geht, höchstens 12 Stunden. Sofort beenden kannst du im einzelnen Sender.",
         "group": "Gruppe",
@@ -3484,18 +3498,23 @@
         "changed_other": "{{number}} Sender geändert.",
         "numbered_one": "{{number}} Nummer vergeben.",
         "numbered_other": "{{number}} Nummern vergeben.",
-        "partial_one": "{{number}} Sender blieb unverändert:",
-        "partial_other": "{{number}} Sender blieben unverändert:",
-        "numberTaken": "{{name}}: Nummer {{number}} hat schon {{other}}.",
-        "otherError": "{{name}}: nicht geändert ({{code}}).",
-        "more": "… und {{number}} weitere."
+        "numberTaken": "{{name}}: Nummer schon vergeben an {{other}}.",
+        "more": "… und {{number}} weitere.",
+        "menu": "Aktionen …",
+        "numbersAll": "Alle Nummern vergeben …",
+        "refused_one": "Nichts vergeben: Für {{number}} Sender passt die Nummer nicht.",
+        "refused_other": "Nichts vergeben: Für {{number}} Sender passen die Nummern nicht.",
+        "outOfRange": "{{name}}: Nummer ausserhalb des Bereichs (höchstens {{max}}).",
+        "rowError": "{{name}}: Nummer nicht möglich.",
+        "numberMin": "Mindestens 1.",
+        "tooMany": "Die Filter treffen mehr als {{max}} Sender. Grenze sie ein und versuche es noch einmal."
       },
       "groups": {
         "intro": "Gruppen ordnen Sender für die Zuschauer. Sie sind keine Rechte: Wer Live-TV darf, sieht alle aktiven Sender.",
         "add": "Gruppe hinzufügen",
         "addTitle": "Gruppe hinzufügen",
         "editTitle": "Gruppe «{{name}}» bearbeiten",
-        "close": "Gruppe schliessen",
+        "close": "Gruppenbearbeitung schliessen",
         "caption": "Sendergruppen",
         "empty": "Keine Gruppen.",
         "columns": {
@@ -3535,7 +3554,13 @@
         "unpick": "{{name}} aus der Gruppe nehmen",
         "sourceChannels": "Die Sender dieser Gruppe liefert die Quelle «{{name}}». Du kannst die Gruppe umbenennen und ausblenden.",
         "save": "Speichern",
-        "saved": "Gruppe «{{name}}» ist gespeichert."
+        "saved": "Gruppe «{{name}}» ist gespeichert.",
+        "strip": "Gruppen in Zahlen",
+        "countAll": "Gruppen",
+        "countVisible": "Für Zuschauer sichtbar",
+        "countOwn": "Eigene",
+        "hide": "Für Zuschauer ausblenden",
+        "show": "Für Zuschauer einblenden"
       },
       "duplicates": {
         "intro": "Slouchcat erkennt Sender, die vermutlich dasselbe zeigen. Du entscheidest, was zusammengehört.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: kein Duplikat",
         "dismissed": "Slouchcat merkt sich: {{names}} sind keine Duplikate.",
         "firstOnly": "Die ersten {{shown}} von {{total}} Vorschlägen.",
-        "byHand": "Weitere Sender führst du von Hand zusammen: im Reiter «Sender» zwei oder mehr wählen und «Zusammenführen …» drücken. Rückgängig: im Sender unter «Quellen» → «Als eigenen Sender abtrennen»."
+        "byHand": "Weitere Sender führst du von Hand zusammen: im Reiter «Sender» zwei oder mehr wählen und «Zusammenführen …» drücken. Rückgängig: im Sender unter «Quellen» → «Als eigenen Sender abtrennen».",
+        "strip": "Duplikate in Zahlen",
+        "suggestions": "Vorschläge",
+        "dismissTitle": "{{names}} als «Kein Duplikat» merken?",
+        "dismissBody": "Slouchcat schlägt diese Sender danach nicht mehr zum Zusammenführen vor. Das lässt sich nicht rückgängig machen; von Hand zusammenführen kannst du sie weiterhin."
       },
       "merge": {
         "title": "Sender zusammenführen",

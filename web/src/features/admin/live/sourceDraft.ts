@@ -185,9 +185,12 @@ export function writeOf(draft: SourceDraft, source?: LiveSource): LiveSourceWrit
     const every = draft.refreshEvery;
     if (every !== undefined && every !== (source ? (source.refresh?.everyMinutes ?? 0) : -1))
       body.refreshEveryMinutes = every;
-    const at =
-      (draft.refreshEvery ?? defaultRefresh(draft.kind)) === 0 ? -1 : minuteOfTime(draft.refreshAt);
-    if (at !== (source?.refresh?.atMinute ?? -1)) body.refreshAtMinute = at;
+    // «nur von Hand» keeps the stored time of day (the server keeps it too); it is sent only with
+    // an interval.
+    if ((draft.refreshEvery ?? defaultRefresh(draft.kind)) > 0) {
+      const at = minuteOfTime(draft.refreshAt);
+      if (at !== (source?.refresh?.atMinute ?? -1)) body.refreshAtMinute = at;
+    }
   }
   return body;
 }

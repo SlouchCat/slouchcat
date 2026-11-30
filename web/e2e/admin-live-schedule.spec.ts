@@ -73,18 +73,33 @@ test('sources: the next run, a held list, its import with «trotzdem übernehmen
     page.getByRole('heading', { level: 1, name: /Import «Beispielanbieter Xtream»/ }),
   ).toBeVisible();
   await expect(
-    // The share as the language writes it («61%» in de-CH).
     page.getByText(
-      /^Die neue Liste hat 61\s?% weniger Sender als bisher\. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet\.$/,
+      /^Die neue Liste hat 61 % weniger Sender als bisher\. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet\.$/,
     ),
   ).toBeVisible();
   const keep = page.getByRole('link', { name: 'So lassen' });
   await expect(keep).toHaveAttribute('href', '/admin/live/sources?open=2');
-  const apply = page.getByRole('button', { name: 'Liste trotzdem so übernehmen' });
+  // New groups beyond 1000 a run wait for the next run.
+  await expect(
+    page.getByText(/^3 neue Gruppen nicht angelegt \(höchstens 1.000 je Lauf\)/),
+  ).toBeVisible();
+  // The tile says what would happen, not what happened.
+  await expect(page.getByRole('group', { name: 'Zusammenfassung des Imports' })).toContainText(
+    'Würden verschwinden',
+  );
+  // Taking it over names the 251 channels on its button and asks first.
+  const apply = page.getByRole('button', {
+    name: 'Trotzdem übernehmen und 251 Sender ausblenden …',
+  });
   await resetFocus(page);
   await tabTo(page, apply, 40);
   await expectVisibleFocus(page);
   await page.keyboard.press('Enter');
+  const ask = page.getByRole('alertdialog', {
+    name: 'Liste von «Beispielanbieter Xtream» trotzdem so übernehmen?',
+  });
+  await expect(ask).toContainText('251 Sender fehlen in der neuen Liste');
+  await ask.getByRole('button', { name: 'Übernehmen' }).press('Enter');
   await expect(
     page.getByText('Die Liste von «Beispielanbieter Xtream» wird übernommen.'),
   ).toBeVisible();

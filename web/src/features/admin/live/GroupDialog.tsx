@@ -52,7 +52,7 @@ export function GroupDialog({
           : t('admin.live.groups.addTitle')
       }
       subtitle={group ? originText(t, group) : t('admin.live.groups.own')}
-      imageShape="square"
+      imageShape="none"
       closeLabel={t('admin.live.groups.close')}
     >
       {members.isError ? (

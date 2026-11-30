@@ -2948,7 +2948,8 @@
           "duplicate": "Doublons possibles",
           "faulty": "Entrées erronées",
           "unchanged": "Inchangées",
-          "blockedLocal": "Cible dans le réseau local non autorisée"
+          "blockedLocal": "Cible dans le réseau local non autorisée",
+          "wouldMiss": "Disparaîtraient"
         },
         "keptAlways": "Toujours conservés : noms et logos personnalisés, groupes, numéros de chaîne, favoris des spectateurs et correspondances.",
         "missingNote": "Les chaînes disparues sont masquées pour les spectateurs ; leurs informations restent enregistrées.",
@@ -3008,17 +3009,35 @@
         "blockedLocal_other": "{{number}} entrées pointent vers des cibles du réseau local hors autorisation.",
         "blockedLocalBody": "Slouchcat ne les a pas appelées et ne s’y connectera jamais tant que vous n’aurez pas autorisé leur cible pour cette source.",
         "held": {
-          "missing": "La nouvelle liste compte {{percent}} de chaînes en moins qu’avant. Slouchcat l’a retenue et n’a masqué aucune chaîne.",
           "renamed_one": "Dans la nouvelle liste, {{after}} chaîne sur {{before}} change de nom à la fois. Slouchcat l’a retenue et n’a rien modifié.",
           "renamed_many": "Dans la nouvelle liste, {{after}} de chaînes sur {{before}} changent de nom à la fois. Slouchcat l’a retenue et n’a rien modifié.",
           "renamed_other": "Dans la nouvelle liste, {{after}} chaînes sur {{before}} changent de nom à la fois. Slouchcat l’a retenue et n’a rien modifié.",
-          "body": "Si vous la reprenez quand même, Slouchcat applique exactement cette liste. Si vous la laissez ainsi, tout reste en l’état jusqu’à la prochaine actualisation.",
-          "apply": "Reprendre quand même la liste",
           "keep": "Laisser ainsi",
           "applying": "La liste de la source « {{name}} » est en cours de reprise.",
           "applied": "La liste est en cours de reprise. La source affiche la progression.",
-          "toSource": "Vers la source"
-        }
+          "toSource": "Vers la source",
+          "missing": "La nouvelle liste compte {{share}} % de chaînes en moins qu’avant. Slouchcat l’a retenue et n’a masqué aucune chaîne.",
+          "applyMissing_one": "Reprendre quand même et masquer {{number}} chaîne…",
+          "applyMissing_many": "Reprendre quand même et masquer {{number}} de chaînes…",
+          "applyMissing_other": "Reprendre quand même et masquer {{number}} chaînes…",
+          "applyRenamed_one": "Reprendre quand même et modifier {{number}} nom…",
+          "applyRenamed_many": "Reprendre quand même et modifier {{number}} de noms…",
+          "applyRenamed_other": "Reprendre quand même et modifier {{number}} noms…",
+          "bodyMissing": "Si vous la reprenez quand même, ces chaînes disparaissent pour les spectateurs ; leurs informations restent enregistrées. Si vous la laissez ainsi, rien ne change jusqu’à la prochaine actualisation.",
+          "bodyRenamed": "Si vous la reprenez quand même, ces chaînes prennent le nom de la nouvelle liste ; les noms personnalisés restent. Si vous la laissez ainsi, rien ne change jusqu’à la prochaine actualisation.",
+          "confirmTitle": "Reprendre quand même la liste de la source « {{name}} » ?",
+          "confirmMissing_one": "{{number}} chaîne manque dans la nouvelle liste et disparaît pour les spectateurs. Favoris, numéro et groupes restent enregistrés et s’appliquent de nouveau à son retour.",
+          "confirmMissing_many": "{{number}} de chaînes manquent dans la nouvelle liste et disparaissent pour les spectateurs. Favoris, numéros et groupes restent enregistrés et s’appliquent de nouveau au retour des chaînes.",
+          "confirmMissing_other": "{{number}} chaînes manquent dans la nouvelle liste et disparaissent pour les spectateurs. Favoris, numéros et groupes restent enregistrés et s’appliquent de nouveau au retour des chaînes.",
+          "confirmRenamed_one": "{{number}} chaîne prend le nom de la nouvelle liste. Les noms personnalisés restent.",
+          "confirmRenamed_many": "{{number}} de chaînes prennent le nom de la nouvelle liste. Les noms personnalisés restent.",
+          "confirmRenamed_other": "{{number}} chaînes prennent le nom de la nouvelle liste. Les noms personnalisés restent.",
+          "confirmAction": "Reprendre"
+        },
+        "wouldMissNote": "Ces chaînes manquent dans la nouvelle liste. Tant que la liste est retenue, elles restent visibles pour les spectateurs.",
+        "groupsSkipped_one": "{{number}} nouveau groupe non créé (au plus {{max}} par importation). Il sera créé à la prochaine importation.",
+        "groupsSkipped_many": "{{number}} de nouveaux groupes non créés (au plus {{max}} par passage). Ils suivront au prochain passage.",
+        "groupsSkipped_other": "{{number}} nouveaux groupes non créés (au plus {{max}} par importation). Ils seront créés à la prochaine importation."
       },
       "channels": {
         "title": "Chaînes",
@@ -3100,7 +3119,8 @@
           "groups": "Groupes",
           "duplicates": "Doublons"
         },
-        "chooseLabel": "Sélectionner {{name}}"
+        "chooseLabel": "Sélectionner {{name}}",
+        "chooseLoaded": "Sélectionner toutes les chaînes de la liste"
       },
       "editor": {
         "close": "Fermer la chaîne",
@@ -3596,7 +3616,6 @@
         "appliesToMatches_other": "S’applique à {{number}} chaînes (tous les résultats des filtres).",
         "apply": "Appliquer",
         "assign": "Attribuer les numéros",
-        "close": "Fermer",
         "enableBody": "Les chaînes deviennent visibles pour les spectateurs ; les chaînes sans source restent désactivées.",
         "disableBody": "La désactivation masque aussitôt les chaînes pour toute nouvelle lecture et n’interrompt rien de ce qui est en cours : les lectures continuent jusqu’à ce que le spectateur parte, 12 heures au maximum. Pour arrêter immédiatement, passez par la chaîne elle-même.",
         "group": "Groupe",
@@ -3618,19 +3637,23 @@
         "numbered_one": "{{number}} numéro attribué.",
         "numbered_many": "{{number}} de numéros attribués.",
         "numbered_other": "{{number}} numéros attribués.",
-        "partial_one": "{{number}} chaîne est restée inchangée :",
-        "partial_many": "{{number}} de chaînes sont restées inchangées :",
-        "partial_other": "{{number}} chaînes sont restées inchangées :",
-        "numberTaken": "{{name}} : le numéro {{number}} est déjà attribué à {{other}}.",
-        "otherError": "{{name}} : aucune modification ({{code}}).",
-        "more": "… et {{number}} autres."
+        "more": "… et {{number}} autres.",
+        "numberTaken": "{{name}} : numéro déjà attribué à {{other}}.",
+        "menu": "Actions…",
+        "numbersAll": "Attribuer tous les numéros…",
+        "refused_one": "Rien n’a été attribué : le numéro ne convient pas pour {{number}} chaîne.",
+        "refused_many": "Rien n’a été attribué : les numéros ne conviennent pas pour {{number}} de chaînes.",
+        "refused_other": "Rien n’a été attribué : les numéros ne conviennent pas pour {{number}} chaînes.",
+        "outOfRange": "{{name}} : numéro hors plage (au plus {{max}}).",
+        "rowError": "{{name}} : numéro impossible.",
+        "numberMin": "Au moins 1.",
+        "tooMany": "Les filtres trouvent plus de {{max}} chaînes. Affinez-les et réessayez."
       },
       "groups": {
         "intro": "Les groupes organisent les chaînes pour les spectateurs. Ce ne sont pas des droits : toute personne autorisée à regarder la TV en direct voit toutes les chaînes actives.",
         "add": "Ajouter un groupe",
         "addTitle": "Ajouter un groupe",
         "editTitle": "Modifier le groupe « {{name}} »",
-        "close": "Fermer le groupe",
         "caption": "Groupes de chaînes",
         "empty": "Aucun groupe.",
         "columns": {
@@ -3673,7 +3696,14 @@
         "unpick": "Retirer {{name}} du groupe",
         "sourceChannels": "La source « {{name}} » fournit les chaînes de ce groupe. Vous pouvez renommer et masquer le groupe.",
         "save": "Enregistrer",
-        "saved": "Groupe « {{name}} » enregistré."
+        "saved": "Groupe « {{name}} » enregistré.",
+        "close": "Fermer le groupe",
+        "strip": "Les groupes en chiffres",
+        "countAll": "Groupes",
+        "countVisible": "Visibles aux spectateurs",
+        "countOwn": "Personnels",
+        "hide": "Masquer aux spectateurs",
+        "show": "Afficher aux spectateurs"
       },
       "duplicates": {
         "intro": "Slouchcat repère les chaînes qui diffusent probablement la même chose. C’est vous qui décidez de ce qui va ensemble.",
@@ -3697,7 +3727,11 @@
         "dismissLabel": "{{names}} : pas un doublon",
         "dismissed": "Slouchcat retient que {{names}} ne sont pas des doublons.",
         "firstOnly": "Les {{shown}} premières suggestions sur {{total}}.",
-        "byHand": "Les autres chaînes se fusionnent à la main : dans l’onglet « Chaînes », sélectionnez-en deux ou plus et appuyez sur « Fusionner… ». Pour annuler : dans la chaîne, sous « Sources » → « Détacher en chaîne distincte »."
+        "byHand": "Les autres chaînes se fusionnent à la main : dans l’onglet « Chaînes », sélectionnez-en deux ou plus et appuyez sur « Fusionner… ». Pour annuler : dans la chaîne, sous « Sources » → « Détacher en chaîne distincte ».",
+        "strip": "Les doublons en chiffres",
+        "suggestions": "Suggestions",
+        "dismissTitle": "Marquer {{names}} comme « Pas un doublon » ?",
+        "dismissBody": "Slouchcat ne proposera plus de fusionner ces chaînes. Cette action est irréversible ; vous pouvez toujours les fusionner à la main."
       },
       "merge": {
         "title": "Fusionner des chaînes",

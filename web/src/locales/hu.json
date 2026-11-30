@@ -2857,7 +2857,8 @@
           "duplicate": "Lehetséges ismétlődések",
           "faulty": "Hibás bejegyzések",
           "unchanged": "Változatlan",
-          "blockedLocal": "Az otthoni hálózatban lévő cél nem engedélyezett"
+          "blockedLocal": "Az otthoni hálózatban lévő cél nem engedélyezett",
+          "wouldMiss": "Eltűnnének"
         },
         "keptAlways": "Mindig megmarad: a saját nevek, a saját logók, a csoportok, a csatornaszámok, a nézők kedvencei és a hozzárendelések.",
         "missingNote": "Az eltűnt csatornák rejtve vannak a nézők elől; az adataik tárolva maradnak.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
         "blockedLocalBody": "A Slouchcat nem hívta meg őket, és addig soha nem kapcsolódik hozzájuk, amíg nem engedélyezi a céljukat ennél a forrásnál.",
         "held": {
-          "missing": "Az új listában kevesebb csatorna van, mint eddig (hiány: {{percent}}). A Slouchcat visszatartotta, és egy csatornát sem rejtett el.",
           "renamed_one": "Az új listában {{before}} csatornából {{after}} egyszerre más nevet kapott. A Slouchcat visszatartotta a listát, és semmit sem módosított.",
           "renamed_other": "Az új listában {{before}} csatornából {{after}} egyszerre más nevet kapott. A Slouchcat visszatartotta a listát, és semmit sem módosított.",
-          "body": "Ha mégis átveszi, a Slouchcat pontosan ezt a listát alkalmazza. Ha így hagyja, minden marad a régiben a következő frissítésig.",
-          "apply": "Lista átvétele mégis",
           "keep": "Eddigi megtartása",
           "applying": "„{{name}}” forrás listájának átvétele folyamatban.",
           "applied": "A lista átvétele folyamatban. Az előrehaladás a forrásnál látható.",
-          "toSource": "Ugrás a forráshoz"
-        }
+          "toSource": "Ugrás a forráshoz",
+          "missing": "Az új listában kevesebb a csatorna, mint eddig (csökkenés: {{share}}%). A Slouchcat visszatartotta a listát, és egyetlen csatornát sem rejtett el.",
+          "applyMissing_one": "Átvétel mégis, {{number}} csatorna elrejtése…",
+          "applyMissing_other": "Átvétel mégis, {{number}} csatorna elrejtése…",
+          "applyRenamed_one": "Átvétel mégis, {{number}} név módosítása…",
+          "applyRenamed_other": "Átvétel mégis, {{number}} név módosítása…",
+          "bodyMissing": "Ha mégis átveszi, ezek a csatornák eltűnnek a nézők elől; az adataik tárolva maradnak. Ha így hagyja, a következő frissítésig minden marad a régiben.",
+          "bodyRenamed": "Ha mégis átveszi, ezek a csatornák az új lista szerinti nevet kapják; a saját nevek megmaradnak. Ha így hagyja, a következő frissítésig minden marad a régiben.",
+          "confirmTitle": "Mégis így veszi át „{{name}}” forrás listáját?",
+          "confirmMissing_one": "{{number}} csatorna hiányzik az új listából, és eltűnik a nézők elől. A kedvencek, a szám és a csoportok tárolva maradnak, és újra érvényesek lesznek, ha a csatorna visszatér.",
+          "confirmMissing_other": "{{number}} csatorna hiányzik az új listából, és eltűnik a nézők elől. A kedvencek, a számok és a csoportok tárolva maradnak, és újra érvényesek lesznek, ha a csatornák visszatérnek.",
+          "confirmRenamed_one": "{{number}} csatorna az új lista szerinti nevet kapja. A saját nevek megmaradnak.",
+          "confirmRenamed_other": "{{number}} csatorna az új lista szerinti nevet kapja. A saját nevek megmaradnak.",
+          "confirmAction": "Átvétel"
+        },
+        "wouldMissNote": "Ezek a csatornák hiányoznak az új listából. Amíg a lista vissza van tartva, a nézők továbbra is látják őket.",
+        "groupsSkipped_one": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jön létre.",
+        "groupsSkipped_other": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jönnek létre."
       },
       "channels": {
         "title": "Csatornák",
@@ -3001,7 +3015,8 @@
           "groups": "Csoportok",
           "duplicates": "Ismétlődések"
         },
-        "chooseLabel": "{{name}} kijelölése"
+        "chooseLabel": "{{name}} kijelölése",
+        "chooseLoaded": "A lista összes csatornájának kijelölése"
       },
       "editor": {
         "close": "Csatorna bezárása",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "{{number}} csatornára vonatkozik (a szűrők összes találata).",
         "apply": "Alkalmazás",
         "assign": "Számok kiosztása",
-        "close": "Bezárás",
         "enableBody": "A csatornák láthatóvá válnak a nézők számára; a forrás nélküli csatornák kikapcsolva maradnak.",
         "disableBody": "A letiltás azonnal elrejti a csatornákat minden új megtekintés elől, és semmi futót nem állít le: a lejátszás addig folytatódik, amíg a néző ki nem lép, legfeljebb 12 óráig. Azonnal leállítani az egyes csatornánál lehet.",
         "group": "Csoport",
@@ -3484,18 +3498,22 @@
         "changed_other": "{{number}} csatorna módosítva.",
         "numbered_one": "{{number}} szám kiosztva.",
         "numbered_other": "{{number}} szám kiosztva.",
-        "partial_one": "{{number}} csatorna változatlan maradt:",
-        "partial_other": "{{number}} csatorna változatlan maradt:",
-        "numberTaken": "{{name}}: ezt a számot már {{other}} használja: {{number}}.",
-        "otherError": "{{name}}: nem módosult ({{code}}).",
-        "more": "… és még {{number}}."
+        "more": "… és még {{number}}.",
+        "numberTaken": "{{name}}: a számot már {{other}} kapta.",
+        "menu": "Műveletek…",
+        "numbersAll": "Összes szám kiosztása…",
+        "refused_one": "Nincs kiosztás: {{number}} csatornánál nem megfelelő a szám.",
+        "refused_other": "Nincs kiosztás: {{number}} csatornánál nem megfelelők a számok.",
+        "outOfRange": "{{name}}: a szám a tartományon kívül esik (legfeljebb {{max}}).",
+        "rowError": "{{name}}: a szám nem lehetséges.",
+        "numberMin": "Legalább 1.",
+        "tooMany": "A szűrők több mint {{max}} csatornára illenek. Szűkítse őket, és próbálja újra."
       },
       "groups": {
         "intro": "A csoportok a nézők számára rendezik a csatornákat. Nem jogosultságok: aki nézhet élő TV-t, minden aktív csatornát lát.",
         "add": "Csoport hozzáadása",
         "addTitle": "Csoport hozzáadása",
         "editTitle": "„{{name}}” csoport szerkesztése",
-        "close": "Csoport bezárása",
         "caption": "Csatornacsoportok",
         "empty": "Nincsenek csoportok.",
         "columns": {
@@ -3535,7 +3553,14 @@
         "unpick": "{{name}} kivétele a csoportból",
         "sourceChannels": "A csoport csatornáit „{{name}}” forrás szolgáltatja. A csoportot átnevezheti és elrejtheti.",
         "save": "Mentés",
-        "saved": "„{{name}}” csoport mentve."
+        "saved": "„{{name}}” csoport mentve.",
+        "close": "Csoportszerkesztés bezárása",
+        "strip": "Csoportok számokban",
+        "countAll": "Csoportok",
+        "countVisible": "Látható a nézőknek",
+        "countOwn": "Saját",
+        "hide": "Elrejtés a nézők elől",
+        "show": "Megjelenítés nézőknek"
       },
       "duplicates": {
         "intro": "A Slouchcat felismeri azokat a csatornákat, amelyek valószínűleg ugyanazt mutatják. Ön dönti el, mi tartozik össze.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: nem ismétlődés",
         "dismissed": "A Slouchcat megjegyzi: {{names}} nem ismétlődések.",
         "firstOnly": "Az első {{shown}} javaslat (összesen {{total}}).",
-        "byHand": "További csatornákat kézzel egyesíthet: a „Csatornák” lapon jelöljön ki kettőt vagy többet, és válassza az „Egyesítés…” lehetőséget. Visszavonás: a csatornánál a „Források” résznél → „Leválasztás önálló csatornaként”."
+        "byHand": "További csatornákat kézzel egyesíthet: a „Csatornák” lapon jelöljön ki kettőt vagy többet, és válassza az „Egyesítés…” lehetőséget. Visszavonás: a csatornánál a „Források” résznél → „Leválasztás önálló csatornaként”.",
+        "strip": "Ismétlődések számokban",
+        "suggestions": "Javaslatok",
+        "dismissTitle": "Megjegyzi „Nem ismétlődés” jelöléssel: {{names}}?",
+        "dismissBody": "A Slouchcat ezután nem javasolja többé ezeknek a csatornáknak az egyesítését. Ez nem vonható vissza; kézzel továbbra is egyesítheti őket."
       },
       "merge": {
         "title": "Csatornák egyesítése",

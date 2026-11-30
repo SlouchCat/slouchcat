@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Notice, SelectField, Text } from '@/ui';
 import { AriaButton, Form, FormDialog, RadioGroup, TextField } from '@/ui/aria';
+import { formErrors } from '@/api/errors';
 import { liveProblem } from './format';
 import { bulkUpdateLiveChannels, liveChannelQuery } from './queries';
 import { CATEGORIES, type ChannelSort } from './search';
@@ -88,7 +89,8 @@ export function BulkDialog({
   }));
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
-  const [partial, setPartial] = useState<LiveBulkResult | null>(null);
+  // «Nummern vergeben» is all or nothing: the rows whose number does not fit, nothing applied.
+  const [refused, setRefused] = useState<LiveBulkResult | null>(null);
 
   const body = (): LiveBulkRequest => {
     // `sort` is the order «Nummern vergeben» counts in; the other actions ignore it.
@@ -126,6 +128,11 @@ export function BulkDialog({
   const apply = useMutation({
     mutationFn: () => bulkUpdateLiveChannels(body()),
     onSuccess: async (result) => {
+      if (result.refused) {
+        setRefused(result);
+        return;
+      }
+      setRefused(null);
       const message =
         action === 'numbers'
           ? t('admin.live.bulk.numbered', {
@@ -137,13 +144,17 @@ export function BulkDialog({
               number: number.format(result.changed),
             });
       await onDone(message);
-      if (result.errors.length > 0) setPartial(result);
-      else onClose();
+      onClose();
     },
   });
 
   const noGroup = (action === 'add_group' || action === 'remove_group') && groups.length === 0;
   const startValid = Number(draft.start) >= 1 && Number(draft.step) >= 1;
+  const errors = apply.error
+    ? formErrors(t, apply.error, { 'numbers.start': 'start', 'numbers.step': 'step' })
+    : undefined;
+  // More matches than one change may touch (10'000): a sentence of its own, no code.
+  const tooMany = errors?.fields.filter !== undefined;
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (noGroup || (action === 'numbers' && !startValid)) return;
@@ -158,45 +169,51 @@ export function BulkDialog({
       }}
       title={t(`admin.live.bulk.title.${action}`)}
     >
-      {partial ? (
-        <div className={styles.stack}>
-          <BulkErrors result={partial} />
-          <span className={styles.footer}>
-            <span />
-            <AriaButton variant="primary" onPress={onClose}>
-              {t('admin.live.bulk.close')}
+      <Form
+        className={styles.stack}
+        onSubmit={onSubmit}
+        validationErrors={tooMany ? undefined : errors?.fields}
+      >
+        <BulkFields action={action} draft={draft} set={set} groups={groups} sort={sort} />
+        {noGroup && <Text tone="secondary">{t('admin.live.bulk.noGroups')}</Text>}
+        <Text>
+          {t('ids' in target ? 'admin.live.bulk.appliesTo' : 'admin.live.bulk.appliesToMatches', {
+            count,
+            number: number.format(count),
+          })}
+        </Text>
+        {refused && <BulkErrors result={refused} />}
+        {tooMany ? (
+          <Notice
+            tone="danger"
+            title={t('admin.live.bulk.tooMany', { max: number.format(BULK_MAX) })}
+          />
+        ) : (
+          apply.error &&
+          Object.keys(errors?.fields ?? {}).length === 0 && (
+            <Notice tone="danger" title={liveProblem(t, apply.error)} />
+          )
+        )}
+        <span className={styles.footer}>
+          <span />
+          <span className={styles.actions}>
+            <AriaButton variant="ghost" onPress={onClose}>
+              {t('common.cancel')}
+            </AriaButton>
+            <AriaButton
+              type="submit"
+              variant="primary"
+              isPending={apply.isPending}
+              isDisabled={noGroup}
+            >
+              {/* The button says what it does: «Deaktivieren», not «Anwenden». */}
+              {action === 'enable' || action === 'disable'
+                ? t(`admin.live.bulk.button.${action}`)
+                : t(action === 'numbers' ? 'admin.live.bulk.assign' : 'admin.live.bulk.apply')}
             </AriaButton>
           </span>
-        </div>
-      ) : (
-        <Form className={styles.stack} onSubmit={onSubmit}>
-          <BulkFields action={action} draft={draft} set={set} groups={groups} sort={sort} />
-          {noGroup && <Text tone="secondary">{t('admin.live.bulk.noGroups')}</Text>}
-          <Text>
-            {t('ids' in target ? 'admin.live.bulk.appliesTo' : 'admin.live.bulk.appliesToMatches', {
-              count,
-              number: number.format(count),
-            })}
-          </Text>
-          {apply.error && <Notice tone="danger" title={liveProblem(t, apply.error)} />}
-          <span className={styles.footer}>
-            <span />
-            <span className={styles.actions}>
-              <AriaButton variant="ghost" onPress={onClose}>
-                {t('common.cancel')}
-              </AriaButton>
-              <AriaButton
-                type="submit"
-                variant="primary"
-                isPending={apply.isPending}
-                isDisabled={noGroup}
-              >
-                {t(action === 'numbers' ? 'admin.live.bulk.assign' : 'admin.live.bulk.apply')}
-              </AriaButton>
-            </span>
-          </span>
-        </Form>
-      )}
+        </span>
+      </Form>
     </FormDialog>
   );
 }
@@ -287,6 +304,7 @@ function BulkFields({
               inputMode="numeric"
               value={draft.start}
               onChange={(value) => set('start', digits(value, 4))}
+              validate={(value) => (Number(value) >= 1 ? null : t('admin.live.bulk.numberMin'))}
               isRequired
               autoFocus
             />
@@ -296,6 +314,7 @@ function BulkFields({
               inputMode="numeric"
               value={draft.step}
               onChange={(value) => set('step', digits(value, 3))}
+              validate={(value) => (Number(value) >= 1 ? null : t('admin.live.bulk.numberMin'))}
               isRequired
             />
           </div>
@@ -317,12 +336,19 @@ function BulkFields({
   }
 }
 
-/** At most this many channels a partial result names one by one. */
+/** The highest channel number (contract `numbers.start` maximum). */
+const NUMBER_MAX = 9999;
+
+/** At most this many channels one change touches (contract, «Alle Treffer»). */
+const BULK_MAX = 10_000;
+
+/** At most this many refused channels the dialog names one by one. */
 const NAMED_ERRORS = 10;
 
 /**
- * What stayed unchanged in a partial success: «Testkanal 5: Nummer 12 hat schon Testkanal 40.»
- * The names come from the channels themselves (the result carries ids only).
+ * Why «Nummern vergeben» changed nothing, one line per row: «Testkanal 5: Nummer schon vergeben
+ * an Testkanal 40.», «… ausserhalb des Bereichs». The names come from the channels themselves
+ * (the result carries ids only); a code the client does not know gets a sentence, never the code.
  */
 function BulkErrors({ result }: { result: LiveBulkResult }) {
   const { t, i18n } = useTranslation();
@@ -342,9 +368,8 @@ function BulkErrors({ result }: { result: LiveBulkResult }) {
   const nameOf = (id: number) => channelOf(id)?.name ?? t('admin.live.import.channelId', { id });
   return (
     <Notice
-      tone="warning"
-      live={false}
-      title={t('admin.live.bulk.partial', {
+      tone="danger"
+      title={t('admin.live.bulk.refused', {
         count: result.errors.length,
         number: number.format(result.errors.length),
       })}
@@ -355,13 +380,14 @@ function BulkErrors({ result }: { result: LiveBulkResult }) {
             {error.code === 'number_taken' && error.otherChannelId !== undefined
               ? t('admin.live.bulk.numberTaken', {
                   name: nameOf(error.channelId),
-                  number: channelOf(error.otherChannelId)?.number ?? '–',
                   other: nameOf(error.otherChannelId),
                 })
-              : t('admin.live.bulk.otherError', {
-                  name: nameOf(error.channelId),
-                  code: error.code,
-                })}
+              : error.code === 'out_of_range'
+                ? t('admin.live.bulk.outOfRange', {
+                    name: nameOf(error.channelId),
+                    max: number.format(NUMBER_MAX),
+                  })
+                : t('admin.live.bulk.rowError', { name: nameOf(error.channelId) })}
           </li>
         ))}
       </ul>

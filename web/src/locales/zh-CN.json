@@ -2766,7 +2766,8 @@
           "duplicate": "可能重复",
           "faulty": "有错误的条目",
           "unchanged": "无变化",
-          "blockedLocal": "家庭网络中的目标未获允许"
+          "blockedLocal": "家庭网络中的目标未获允许",
+          "wouldMiss": "将会消失"
         },
         "keptAlways": "以下内容始终保留：自定义名称、自定义台标、分组、频道编号、观众的收藏和对应关系。",
         "missingNote": "已消失的频道对观众隐藏；其信息仍会保存。",
@@ -2820,15 +2821,23 @@
         "blockedLocal_other": "{{number}} 个条目指向家庭网络中未获允许的目标。",
         "blockedLocalBody": "Slouchcat 未访问这些条目；在你为此源允许其目标之前，也绝不会连接它们。",
         "held": {
-          "missing": "新列表的频道比之前少了 {{percent}}。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
           "renamed_other": "新列表中 {{before}} 个频道里有 {{after}} 个同时改了名称。Slouchcat 已暂缓该列表，没有做任何更改。",
-          "body": "如果仍然采用，Slouchcat 会完全按照此列表执行。如果保持不变，在下次更新之前一切照旧。",
-          "apply": "仍然采用此列表",
           "keep": "保持不变",
           "applying": "正在采用“{{name}}”的列表。",
           "applied": "正在采用列表。可在源中查看进度。",
-          "toSource": "前往源"
-        }
+          "toSource": "前往源",
+          "missing": "新列表的频道比之前少 {{share}}%。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
+          "applyMissing_other": "仍然采用并隐藏 {{number}} 个频道…",
+          "applyRenamed_other": "仍然采用并更改 {{number}} 个名称…",
+          "bodyMissing": "如果仍然采用，这些频道将对观众消失；其信息仍会保存。如果保持不变，在下次更新之前一切照旧。",
+          "bodyRenamed": "如果仍然采用，这些频道将使用新列表中的名称；自定义名称保持不变。如果保持不变，在下次更新之前一切照旧。",
+          "confirmTitle": "仍然按原样采用“{{name}}”的列表？",
+          "confirmMissing_other": "{{number}} 个频道不在新列表中，将对观众消失。收藏、编号和分组仍会保存，频道回来后会再次生效。",
+          "confirmRenamed_other": "{{number}} 个频道将使用新列表中的名称。自定义名称保持不变。",
+          "confirmAction": "采用"
+        },
+        "wouldMissNote": "这些频道不在新列表中。只要列表处于暂缓状态，观众仍能看到它们。",
+        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。"
       },
       "channels": {
         "title": "频道",
@@ -2902,7 +2911,8 @@
           "groups": "分组",
           "duplicates": "重复项"
         },
-        "chooseLabel": "选择 {{name}}"
+        "chooseLabel": "选择 {{name}}",
+        "chooseLoaded": "选择列表中的所有频道"
       },
       "editor": {
         "close": "关闭频道",
@@ -3332,7 +3342,6 @@
         "appliesToMatches_other": "适用于 {{number}} 个频道（筛选条件的全部结果）。",
         "apply": "应用",
         "assign": "分配编号",
-        "close": "关闭",
         "enableBody": "这些频道将对观众可见；没有源的频道保持停用。",
         "disableBody": "停用会立即对所有新播放隐藏这些频道，但不会结束正在进行的播放：播放会持续到观众离开，最长 12 小时。如需立即结束，请在单个频道中操作。",
         "group": "分组",
@@ -3350,17 +3359,21 @@
         "order": "按当前排序（{{sort}}）。编号决定顺序；没有编号的频道按字母顺序排在后面。",
         "changed_other": "已更改 {{number}} 个频道。",
         "numbered_other": "已分配 {{number}} 个编号。",
-        "partial_other": "{{number}} 个频道未更改：",
-        "numberTaken": "{{name}}：编号 {{number}} 已被 {{other}} 使用。",
-        "otherError": "{{name}}：未更改（{{code}}）。",
-        "more": "… 以及另外 {{number}} 个。"
+        "more": "… 以及另外 {{number}} 个。",
+        "numberTaken": "{{name}}：编号已分配给 {{other}}。",
+        "menu": "操作…",
+        "numbersAll": "分配所有编号…",
+        "refused_other": "未分配任何编号：{{number}} 个频道的编号不合适。",
+        "outOfRange": "{{name}}：编号超出范围（最多 {{max}}）。",
+        "rowError": "{{name}}：无法使用此编号。",
+        "numberMin": "至少为 1。",
+        "tooMany": "筛选条件匹配的频道超过 {{max}} 个。请缩小范围后重试。"
       },
       "groups": {
         "intro": "分组用于为观众整理频道。分组不是权限：凡是可以观看电视直播的人，都能看到所有已启用的频道。",
         "add": "添加分组",
         "addTitle": "添加分组",
         "editTitle": "编辑分组“{{name}}”",
-        "close": "关闭分组",
         "caption": "频道分组",
         "empty": "没有分组。",
         "columns": {
@@ -3397,7 +3410,14 @@
         "unpick": "将 {{name}} 移出分组",
         "sourceChannels": "此分组的频道由源“{{name}}”提供。你可以重命名和隐藏该分组。",
         "save": "保存",
-        "saved": "已保存分组“{{name}}”。"
+        "saved": "已保存分组“{{name}}”。",
+        "close": "关闭分组编辑",
+        "strip": "分组数据",
+        "countAll": "分组",
+        "countVisible": "对观众可见",
+        "countOwn": "自定义",
+        "hide": "对观众隐藏",
+        "show": "对观众显示"
       },
       "duplicates": {
         "intro": "Slouchcat 会找出可能播放相同内容的频道。由你决定哪些属于同一个频道。",
@@ -3421,7 +3441,11 @@
         "dismissLabel": "{{names}}：不是重复项",
         "dismissed": "Slouchcat 已记住：{{names}} 不是重复项。",
         "firstOnly": "前 {{shown}} 条建议，共 {{total}} 条。",
-        "byHand": "其他频道请手动合并：在“频道”选项卡中选择两个或更多频道，然后点击“合并…”。如需撤销：在频道的“源”下 → “拆分为独立频道”。"
+        "byHand": "其他频道请手动合并：在“频道”选项卡中选择两个或更多频道，然后点击“合并…”。如需撤销：在频道的“源”下 → “拆分为独立频道”。",
+        "strip": "重复项数据",
+        "suggestions": "建议",
+        "dismissTitle": "将 {{names}} 记为“不是重复项”？",
+        "dismissBody": "之后 Slouchcat 不会再建议合并这些频道。此操作无法撤销；你仍可以手动合并它们。"
       },
       "merge": {
         "title": "合并频道",

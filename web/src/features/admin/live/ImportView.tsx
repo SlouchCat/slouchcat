@@ -42,6 +42,9 @@ const COUNT_OF: Record<LiveImportItemKind, keyof LiveImport['counts']> = {
   faulty: 'faulty',
 };
 
+/** The most new groups one import run creates (server, contract 1.48.0). */
+const GROUPS_PER_RUN = 1000;
+
 /** What a preview leaves out: the entries of «Neu» not ticked «übernehmen». */
 export type Excluded = ReadonlySet<number>;
 
@@ -69,6 +72,11 @@ export function ImportView({
   const { t, i18n } = useTranslation();
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
   const preview = run.outcome === 'preview';
+  // A held run applied nothing: its «Verschwunden» are channels that would go (stage 1b).
+  const groupLabel = (kind: LiveImportItemKind) =>
+    run.outcome === 'held' && kind === 'missing'
+      ? t('admin.live.import.group.wouldMiss')
+      : t(`admin.live.import.group.${kind}`);
   const [group, setGroup] = useState<LiveImportItemKind>('new');
   const count = (kind: LiveImportItemKind) => run.counts[COUNT_OF[kind]] ?? 0;
   const items = useQuery(liveImportItemsQuery(run.id, group));
@@ -200,7 +208,7 @@ export function ImportView({
         tiles={[
           ...GROUPS.map((kind) => ({
             key: kind,
-            label: t(`admin.live.import.group.${kind}`),
+            label: groupLabel(kind),
             value: number.format(count(kind)),
             tone: kind === 'faulty' && count(kind) > 0 ? ('warning' as const) : undefined,
           })),
@@ -234,13 +242,31 @@ export function ImportView({
           )}
         </Notice>
       )}
+      {(run.counts.groupsSkipped ?? 0) > 0 && (
+        // At most 1000 new groups a run (server); the rest waits for the next run.
+        <Notice
+          tone="info"
+          live={false}
+          title={t('admin.live.import.groupsSkipped', {
+            count: run.counts.groupsSkipped ?? 0,
+            number: number.format(run.counts.groupsSkipped ?? 0),
+            max: number.format(GROUPS_PER_RUN),
+          })}
+        />
+      )}
       <Text tone="secondary">{t('admin.live.import.keptAlways')}</Text>
-      {group === 'missing' && <Text tone="secondary">{t('admin.live.import.missingNote')}</Text>}
+      {group === 'missing' && (
+        <Text tone="secondary">
+          {run.outcome === 'held'
+            ? t('admin.live.import.wouldMissNote')
+            : t('admin.live.import.missingNote')}
+        </Text>
+      )}
       <ToggleToolbar
         label={t('admin.live.import.groups')}
         options={GROUPS.map((kind) => ({
           value: kind,
-          label: t(`admin.live.import.group.${kind}`),
+          label: groupLabel(kind),
           count: number.format(count(kind)),
         }))}
         value={group}
@@ -263,7 +289,7 @@ export function ImportView({
             </Text>
           )}
           <DataTable
-            caption={t(`admin.live.import.group.${group}`)}
+            caption={groupLabel(group)}
             columns={columns}
             rows={items.data?.items ?? []}
             rowKey={(item) => String(item.seq)}

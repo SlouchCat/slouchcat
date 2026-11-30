@@ -2766,7 +2766,8 @@
           "duplicate": "可能重複",
           "faulty": "有錯誤的項目",
           "unchanged": "沒有變更",
-          "blockedLocal": "家用網路中的目標未獲允許"
+          "blockedLocal": "家用網路中的目標未獲允許",
+          "wouldMiss": "將會消失"
         },
         "keptAlways": "以下內容一律保留：自訂名稱、自訂標誌、群組、頻道編號、觀眾的收藏和對應關係。",
         "missingNote": "已消失的頻道不會對觀眾顯示；其資訊仍會保存。",
@@ -2820,15 +2821,23 @@
         "blockedLocal_other": "{{number}} 個項目指向家用網路中未獲允許的目標。",
         "blockedLocalBody": "Slouchcat 沒有存取這些項目；在你為這個來源允許其目標之前，也絕不會連線到它們。",
         "held": {
-          "missing": "新清單的頻道比先前少了 {{percent}}。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
           "renamed_other": "新清單中 {{before}} 個頻道裡有 {{after}} 個同時改了名稱。Slouchcat 已暫緩這份清單，沒有做任何變更。",
-          "body": "如果仍要套用，Slouchcat 會完全依照這份清單執行。如果維持現狀，在下次更新之前一切照舊。",
-          "apply": "仍然套用此清單",
           "keep": "維持現狀",
           "applying": "正在套用「{{name}}」的清單。",
           "applied": "正在套用清單。可在來源中查看進度。",
-          "toSource": "前往來源"
-        }
+          "toSource": "前往來源",
+          "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
+          "applyMissing_other": "仍要套用並隱藏 {{number}} 個頻道…",
+          "applyRenamed_other": "仍要套用並變更 {{number}} 個名稱…",
+          "bodyMissing": "如果仍要套用，這些頻道將不再對觀眾顯示；其資訊仍會保存。如果維持現狀，在下次更新前一切照舊。",
+          "bodyRenamed": "如果仍要套用，這些頻道將使用新清單中的名稱；自訂名稱維持不變。如果維持現狀，在下次更新前一切照舊。",
+          "confirmTitle": "仍要照這樣套用「{{name}}」的清單嗎？",
+          "confirmMissing_other": "{{number}} 個頻道不在新清單中，將不再對觀眾顯示。收藏、編號和群組仍會保存，頻道回來後會再次生效。",
+          "confirmRenamed_other": "{{number}} 個頻道將使用新清單中的名稱。自訂名稱維持不變。",
+          "confirmAction": "套用"
+        },
+        "wouldMissNote": "這些頻道不在新清單中。只要清單仍在暫緩中，觀眾就仍看得到它們。",
+        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。"
       },
       "channels": {
         "title": "頻道",
@@ -2902,7 +2911,8 @@
           "groups": "群組",
           "duplicates": "重複項目"
         },
-        "chooseLabel": "選取 {{name}}"
+        "chooseLabel": "選取 {{name}}",
+        "chooseLoaded": "選取清單中的所有頻道"
       },
       "editor": {
         "close": "關閉頻道",
@@ -3332,7 +3342,6 @@
         "appliesToMatches_other": "適用於 {{number}} 個頻道（篩選條件的所有結果）。",
         "apply": "套用",
         "assign": "指派編號",
-        "close": "關閉",
         "enableBody": "這些頻道會對觀眾顯示；沒有來源的頻道維持停用。",
         "disableBody": "停用會立即對所有新的播放隱藏這些頻道，但不會結束進行中的播放：播放會持續到觀眾離開，最長 12 小時。如需立即結束，請在個別頻道中操作。",
         "group": "群組",
@@ -3350,17 +3359,21 @@
         "order": "依目前的排序（{{sort}}）。編號決定順序；沒有編號的頻道依字母順序排在後面。",
         "changed_other": "已變更 {{number}} 個頻道。",
         "numbered_other": "已指派 {{number}} 個編號。",
-        "partial_other": "{{number}} 個頻道未變更：",
-        "numberTaken": "{{name}}：編號 {{number}} 已由 {{other}} 使用。",
-        "otherError": "{{name}}：未變更（{{code}}）。",
-        "more": "… 以及另外 {{number}} 個。"
+        "more": "… 以及另外 {{number}} 個。",
+        "numberTaken": "{{name}}：編號已指派給 {{other}}。",
+        "menu": "動作…",
+        "numbersAll": "指派所有編號…",
+        "refused_other": "未指派任何編號：{{number}} 個頻道的編號不合適。",
+        "outOfRange": "{{name}}：編號超出範圍（最多 {{max}}）。",
+        "rowError": "{{name}}：無法使用這個編號。",
+        "numberMin": "至少為 1。",
+        "tooMany": "篩選條件符合的頻道超過 {{max}} 個。請縮小範圍後再試一次。"
       },
       "groups": {
         "intro": "群組用來為觀眾整理頻道。群組不是權限：凡是可以收看電視直播的人，都能看到所有已啟用的頻道。",
         "add": "新增群組",
         "addTitle": "新增群組",
         "editTitle": "編輯群組「{{name}}」",
-        "close": "關閉群組",
         "caption": "頻道群組",
         "empty": "沒有群組。",
         "columns": {
@@ -3397,7 +3410,14 @@
         "unpick": "將 {{name}} 移出群組",
         "sourceChannels": "這個群組的頻道由來源「{{name}}」提供。你可以重新命名和隱藏這個群組。",
         "save": "儲存",
-        "saved": "已儲存群組「{{name}}」。"
+        "saved": "已儲存群組「{{name}}」。",
+        "close": "關閉群組編輯",
+        "strip": "群組數據",
+        "countAll": "群組",
+        "countVisible": "對觀眾可見",
+        "countOwn": "自訂",
+        "hide": "對觀眾隱藏",
+        "show": "對觀眾顯示"
       },
       "duplicates": {
         "intro": "Slouchcat 會找出可能播放相同內容的頻道。由你決定哪些屬於同一個頻道。",
@@ -3421,7 +3441,11 @@
         "dismissLabel": "{{names}}：不是重複項目",
         "dismissed": "Slouchcat 已記住：{{names}} 不是重複項目。",
         "firstOnly": "前 {{shown}} 個建議，共 {{total}} 個。",
-        "byHand": "其他頻道請手動合併：在「頻道」分頁中選取兩個以上的頻道，然後按下「合併…」。如需復原：在頻道的「來源」下 → 「分離為獨立頻道」。"
+        "byHand": "其他頻道請手動合併：在「頻道」分頁中選取兩個以上的頻道，然後按下「合併…」。如需復原：在頻道的「來源」下 → 「分離為獨立頻道」。",
+        "strip": "重複項目數據",
+        "suggestions": "建議",
+        "dismissTitle": "要將 {{names}} 記為「不是重複項目」嗎？",
+        "dismissBody": "之後 Slouchcat 不會再建議合併這些頻道。此操作無法復原；你仍可以手動合併它們。"
       },
       "merge": {
         "title": "合併頻道",

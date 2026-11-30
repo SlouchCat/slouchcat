@@ -127,7 +127,7 @@ function SourcesContent() {
       hideHeader: true,
       align: 'end',
       cell: (source) => (
-        <span className={styles.actions}>
+        <span className={`${styles.actions} ${styles.noWrap}`}>
           <AriaButton
             variant="ghost"
             size="sm"
@@ -492,7 +492,7 @@ function NextRefresh({ source }: { source: LiveSource }) {
   const now = useNow();
   const locale = intlLocale(i18n.language);
   const refresh = source.refresh;
-  if (!refresh) return <>{t('admin.live.sources.byHand')}</>;
+  if (!refresh || refresh.everyMinutes === 0) return <>{t('admin.live.sources.byHand')}</>;
   return (
     <span className={styles.nameText}>
       <span>

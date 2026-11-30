@@ -177,6 +177,7 @@ export const sources = [
     newChannelsEnabled: true,
     takeGroups: true,
     takeNumbers: true,
+    refresh: { everyMinutes: 0 },
     importState: 'ok',
     lastImportAt: minutesAgo(60),
     accessState: 'ok',
@@ -196,6 +197,7 @@ export const sources = [
     newChannelsEnabled: true,
     takeGroups: true,
     takeNumbers: true,
+    refresh: { everyMinutes: 0 },
     importState: 'failed',
     importError: 'timeout',
     lastImportAt: minutesAgo(200),
@@ -222,6 +224,7 @@ export const homeSource = {
   newChannelsEnabled: true,
   takeGroups: true,
   takeNumbers: true,
+  refresh: { everyMinutes: 0 },
   importState: 'ok',
   lastImportAt: minutesAgo(30),
   accessState: 'ok',
@@ -596,6 +599,15 @@ export function mergeChannel(id: number, options: { number?: number; favorites?:
   };
 }
 
+/** The 409 of an «assign_numbers» that changed nothing (all or nothing, contract 1.48.0). */
+export const assignRefused = {
+  changed: 0,
+  errors: [
+    { channelId: 3, code: 'number_taken', otherChannelId: 40 },
+    { channelId: 2, code: 'out_of_range' },
+  ],
+};
+
 /** A held run of LA-04 (stage 1b): 61 % of the streams missing. */
 export const heldImport = {
   id: 12,
@@ -603,6 +615,14 @@ export const heldImport = {
   outcome: 'held',
   startedAt: minutesAgo(30),
   finishedAt: minutesAgo(29),
-  counts: { new: 0, changed: 0, missing: 251, duplicates: 0, faulty: 0, unchanged: 161 },
+  counts: {
+    new: 0,
+    changed: 0,
+    missing: 251,
+    duplicates: 0,
+    faulty: 0,
+    unchanged: 161,
+    groupsSkipped: 3,
+  },
   heldReason: { kind: 'missing', before: 412, after: 161 },
 };

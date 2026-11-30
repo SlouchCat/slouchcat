@@ -76,6 +76,12 @@ test('duplicates: «Kein Duplikat» and «Zusammenführen …» in four steps @k
   await tabTo(page, dismiss, 60);
   await expectVisibleFocus(page);
   await page.keyboard.press('Enter');
+  // It cannot be taken back, so it asks first.
+  const ask = page.getByRole('alertdialog', {
+    name: 'Testkanal 3, Testkanal Drei als «Kein Duplikat» merken?',
+  });
+  await expect(ask).toContainText('Das lässt sich nicht rückgängig machen');
+  await ask.getByRole('button', { name: 'Kein Duplikat' }).press('Enter');
   await expect(
     page.getByText('Slouchcat merkt sich: Testkanal 3, Testkanal Drei sind keine Duplikate.'),
   ).toBeVisible();
@@ -94,7 +100,7 @@ test('duplicates: «Kein Duplikat» and «Zusammenführen …» in four steps @k
   // Step 2: the name comes from the other channel; the groups are united.
   await dialog
     .getByRole('combobox', { name: 'Name' })
-    .selectOption({ label: 'von «Testkanal 1 HD»' });
+    .selectOption({ label: 'von «Testkanal 1 HD» · ohne Nummer · Beispielanbieter Xtream' });
   await expect(dialog.getByRole('switch', { name: 'Gruppen vereinigen' })).toBeChecked();
   // Step 3: the ranking of the streams; the other channel's stream moves to place 1.
   await dialog

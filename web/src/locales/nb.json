@@ -2857,7 +2857,8 @@
           "duplicate": "Mulige duplikater",
           "faulty": "Feilaktige oppføringer",
           "unchanged": "Uendret",
-          "blockedLocal": "Mål i hjemmenettverket er ikke tillatt"
+          "blockedLocal": "Mål i hjemmenettverket er ikke tillatt",
+          "wouldMiss": "Ville forsvinne"
         },
         "keptAlways": "Beholdes alltid: egne navn, egne logoer, grupper, kanalnumre, seernes favoritter og tilordninger.",
         "missingNote": "Forsvunne kanaler er skjult for seerne; opplysningene deres forblir lagret.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} oppføringer peker på mål i hjemmenettverket utenfor de tillatte.",
         "blockedLocalBody": "Slouchcat har ikke kalt dem og kobler seg aldri til dem før du tillater målet deres for denne kilden.",
         "held": {
-          "missing": "Den nye listen har {{percent}} færre kanaler enn før. Slouchcat har holdt den tilbake og ikke skjult noen kanaler.",
           "renamed_one": "I den nye listen har {{after}} av {{before}} kanaler byttet navn samtidig. Slouchcat har holdt den tilbake og ikke endret noe.",
           "renamed_other": "I den nye listen har {{after}} av {{before}} kanaler byttet navn samtidig. Slouchcat har holdt den tilbake og ikke endret noe.",
-          "body": "Overtar du den likevel, bruker Slouchcat nøyaktig denne listen. Lar du den være, blir alt som før til neste oppdatering.",
-          "apply": "Overta listen likevel",
           "keep": "La være",
           "applying": "Listen fra «{{name}}» overtas.",
           "applied": "Listen overtas. Fremdriften ser du ved kilden.",
-          "toSource": "Til kilden"
-        }
+          "toSource": "Til kilden",
+          "missing": "Den nye listen har {{share}} % færre kanaler enn før. Slouchcat har holdt den tilbake og ikke skjult noen kanal.",
+          "applyMissing_one": "Overta likevel og skjul {{number}} kanal…",
+          "applyMissing_other": "Overta likevel og skjul {{number}} kanaler…",
+          "applyRenamed_one": "Overta likevel og endre {{number}} navn…",
+          "applyRenamed_other": "Overta likevel og endre {{number}} navn…",
+          "bodyMissing": "Overtar du den likevel, forsvinner disse kanalene for seerne; opplysningene deres forblir lagret. Lar du den være, blir alt som før til neste oppdatering.",
+          "bodyRenamed": "Overtar du den likevel, får disse kanalene navnet fra den nye listen; egne navn beholdes. Lar du den være, blir alt som før til neste oppdatering.",
+          "confirmTitle": "Overta listen fra «{{name}}» likevel?",
+          "confirmMissing_one": "{{number}} kanal mangler i den nye listen og forsvinner for seerne. Favoritter, nummer og grupper forblir lagret og gjelder igjen når den kommer tilbake.",
+          "confirmMissing_other": "{{number}} kanaler mangler i den nye listen og forsvinner for seerne. Favoritter, numre og grupper forblir lagret og gjelder igjen når kanalene kommer tilbake.",
+          "confirmRenamed_one": "{{number}} kanal får navnet fra den nye listen. Egne navn beholdes.",
+          "confirmRenamed_other": "{{number}} kanaler får navnet fra den nye listen. Egne navn beholdes.",
+          "confirmAction": "Overta"
+        },
+        "wouldMissNote": "Disse kanalene mangler i den nye listen. Så lenge listen er holdt tilbake, forblir de synlige for seerne.",
+        "groupsSkipped_one": "{{number}} ny gruppe ikke opprettet (høyst {{max}} per import). Den følger ved neste import.",
+        "groupsSkipped_other": "{{number}} nye grupper ikke opprettet (høyst {{max}} per import). De følger ved neste import."
       },
       "channels": {
         "title": "Kanaler",
@@ -3001,7 +3015,8 @@
           "groups": "Grupper",
           "duplicates": "Duplikater"
         },
-        "chooseLabel": "Velg {{name}}"
+        "chooseLabel": "Velg {{name}}",
+        "chooseLoaded": "Velg alle kanalene i listen"
       },
       "editor": {
         "close": "Lukk kanal",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "Gjelder {{number}} kanaler (alle treff for filtrene).",
         "apply": "Bruk",
         "assign": "Tildel numre",
-        "close": "Lukk",
         "enableBody": "Kanalene blir synlige for seerne; kanaler uten kilde forblir slått av.",
         "disableBody": "Å slå av skjuler kanalene straks for alt nytt og stopper ikke noe som pågår: avspillinger fortsetter til seeren går, maks. 12 timer. Du kan stoppe straks i den enkelte kanalen.",
         "group": "Gruppe",
@@ -3484,18 +3498,22 @@
         "changed_other": "{{number}} kanaler endret.",
         "numbered_one": "{{number}} nummer tildelt.",
         "numbered_other": "{{number}} numre tildelt.",
-        "partial_one": "{{number}} kanal ble ikke endret:",
-        "partial_other": "{{number}} kanaler ble ikke endret:",
-        "numberTaken": "{{name}}: {{other}} har allerede nummer {{number}}.",
-        "otherError": "{{name}}: ikke endret ({{code}}).",
-        "more": "… og {{number}} til."
+        "more": "… og {{number}} til.",
+        "numberTaken": "{{name}}: nummeret er allerede gitt til {{other}}.",
+        "menu": "Handlinger…",
+        "numbersAll": "Tildel alle numre…",
+        "refused_one": "Ingenting tildelt: nummeret passer ikke for {{number}} kanal.",
+        "refused_other": "Ingenting tildelt: numrene passer ikke for {{number}} kanaler.",
+        "outOfRange": "{{name}}: nummeret er utenfor området (høyst {{max}}).",
+        "rowError": "{{name}}: nummeret er ikke mulig.",
+        "numberMin": "Minst 1.",
+        "tooMany": "Filtrene treffer flere enn {{max}} kanaler. Snevre dem inn og prøv igjen."
       },
       "groups": {
         "intro": "Grupper ordner kanalene for seerne. De er ikke tilganger: Den som har lov til å se direkte-TV, ser alle aktive kanaler.",
         "add": "Legg til gruppe",
         "addTitle": "Legg til gruppe",
         "editTitle": "Rediger gruppen «{{name}}»",
-        "close": "Lukk gruppe",
         "caption": "Kanalgrupper",
         "empty": "Ingen grupper.",
         "columns": {
@@ -3535,7 +3553,14 @@
         "unpick": "Ta {{name}} ut av gruppen",
         "sourceChannels": "Kilden «{{name}}» leverer kanalene i denne gruppen. Du kan gi gruppen nytt navn og skjule den.",
         "save": "Lagre",
-        "saved": "Gruppen «{{name}}» er lagret."
+        "saved": "Gruppen «{{name}}» er lagret.",
+        "close": "Lukk redigering av gruppen",
+        "strip": "Grupper i tall",
+        "countAll": "Grupper",
+        "countVisible": "Synlige for seerne",
+        "countOwn": "Egne",
+        "hide": "Skjul for seerne",
+        "show": "Vis for seerne"
       },
       "duplicates": {
         "intro": "Slouchcat finner kanaler som trolig viser det samme. Du bestemmer hva som hører sammen.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: ikke duplikat",
         "dismissed": "Slouchcat husker: {{names}} er ikke duplikater.",
         "firstOnly": "De første {{shown}} av {{total}} forslag.",
-        "byHand": "Andre kanaler slår du sammen for hånd: velg to eller flere i fanen «Kanaler» og trykk på «Slå sammen…». Angre: i kanalen under «Kilder» → «Skill ut som egen kanal»."
+        "byHand": "Andre kanaler slår du sammen for hånd: velg to eller flere i fanen «Kanaler» og trykk på «Slå sammen…». Angre: i kanalen under «Kilder» → «Skill ut som egen kanal».",
+        "strip": "Duplikater i tall",
+        "suggestions": "Forslag",
+        "dismissTitle": "Husk {{names}} som «Ikke duplikat»?",
+        "dismissBody": "Slouchcat foreslår deretter ikke lenger å slå sammen disse kanalene. Dette kan ikke angres; du kan fortsatt slå dem sammen for hånd."
       },
       "merge": {
         "title": "Slå sammen kanaler",

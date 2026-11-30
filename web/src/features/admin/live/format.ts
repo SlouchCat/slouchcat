@@ -320,7 +320,8 @@ export function refreshText(
   refresh: LiveSourceRefresh | undefined,
   locale: string,
 ): string {
-  if (!refresh) return t('admin.live.refresh.byHand');
+  // Every list by address and Xtream has a schedule; 0 minutes is «nur von Hand».
+  if (!refresh || refresh.everyMinutes === 0) return t('admin.live.refresh.byHand');
   const every = intervalText(t, refresh.everyMinutes);
   return refresh.atMinute === undefined
     ? every

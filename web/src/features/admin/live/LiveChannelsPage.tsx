@@ -57,7 +57,12 @@ import {
   CHANNEL_TABS,
   type LiveChannelsSearch,
 } from './search';
-import type { AdminLiveChannelRow, AdminLiveChannelStatus, LiveBulkFilter } from './types';
+import type {
+  AdminLiveChannelRow,
+  AdminLiveChannelStatus,
+  LiveBulkFilter,
+  LiveGroup,
+} from './types';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
 
@@ -174,6 +179,9 @@ function ChannelsContent() {
     });
   const clearChoice = () => setChoice({ key: choiceKey, ids: new Set(), all: false });
   const target: BulkTarget = choice.all ? { filter: bulkFilter } : { ids: [...choice.ids] };
+  // The rows read so far (a virtual table reads page by page as it scrolls).
+  const loaded = paged.slots.flatMap((row) => (row ? [row.id] : []));
+  const allLoadedChosen = loaded.length > 0 && loaded.every((id) => choice.ids.has(id));
   const [bulk, setBulk] = useState<{ action: BulkAction; target: BulkTarget; count: number }>();
   const [merging, setMerging] = useState<Merging>();
   const afterChange = async (text: string) => {
@@ -274,7 +282,21 @@ function ChannelsContent() {
     {
       key: 'choose',
       header: t('admin.live.channels.columns.choose'),
-      hideHeader: true,
+      // The box in the header chooses every row read so far (15 section 3.5).
+      headerContent: (
+        <SelectCheck
+          label={t('admin.live.channels.chooseLoaded')}
+          isSelected={choice.all || allLoadedChosen}
+          isDisabled={loaded.length === 0}
+          onChange={(on) =>
+            setChoice(
+              on
+                ? { key: choiceKey, ids: new Set([...choice.ids, ...loaded]), all: false }
+                : { key: choiceKey, ids: new Set(), all: false },
+            )
+          }
+        />
+      ),
       width: '3rem',
       cell: (row) => (
         <SelectCheck
@@ -391,11 +413,24 @@ function ChannelsContent() {
       target: whole ? { filter: bulkFilter } : target,
       count: whole ? total : chosen,
     });
-  const bulkButton = (action: BulkAction) => (
-    <AriaButton key={action} size="sm" onPress={() => openBulk(action)}>
-      {t(`admin.live.bulk.button.${action}`)}
-    </AriaButton>
-  );
+  const bulkActions = [
+    ...BULK_ACTIONS.map((action) => ({
+      id: action,
+      label: t(`admin.live.bulk.button.${action}`),
+    })),
+    {
+      id: 'merge',
+      label: t('admin.live.bulk.button.merge'),
+      disabled: choice.all || chosen < 2 || chosen > MERGE_MAX,
+    },
+  ];
+  const onBulkAction = (id: string) => {
+    if (id === 'merge') setMerging({ ids: [...choice.ids] });
+    else {
+      const action = BULK_ACTIONS.find((entry) => entry === id);
+      if (action) openBulk(action);
+    }
+  };
 
   const channelsTab = (
     <div className={styles.page}>
@@ -505,15 +540,18 @@ function ChannelsContent() {
           <Text tone="secondary">
             {t('admin.live.channels.count', { count: total, number: number.format(total) })}
           </Text>
-          <DataTable
-            caption={t('admin.live.channels.caption')}
-            columns={columns}
-            rows={paged.slots}
-            rowKey={(row) => String(row.id)}
-            layout="fixed"
-            virtual
-            onRange={setSpan}
-          />
+          {/* Nine columns need more than the 48 rem a fixed table takes by default. */}
+          <div className={styles.wideTable}>
+            <DataTable
+              caption={t('admin.live.channels.caption')}
+              columns={columns}
+              rows={paged.slots}
+              rowKey={(row) => String(row.id)}
+              layout="fixed"
+              virtual
+              onRange={setSpan}
+            />
+          </div>
           {paged.failed && (
             <Notice
               tone="danger"
@@ -527,80 +565,91 @@ function ChannelsContent() {
           )}
         </>
       )}
-      {chosen > 0 && (
-        <BulkBar
-          label={t('admin.live.bulk.label')}
-          count={
-            choice.all
+      <BulkBar
+        label={t('admin.live.bulk.label')}
+        count={
+          chosen === 0
+            ? undefined
+            : choice.all
               ? t('admin.live.bulk.allChosen', { count: total, number: number.format(total) })
               : t('admin.live.bulk.chosen', { count: chosen, number: number.format(chosen) })
-          }
-          scope={
-            !choice.all && chosen < total ? (
-              <AriaButton
-                size="sm"
-                variant="ghost"
-                onPress={() => setChoice({ key: choiceKey, ids: choice.ids, all: true })}
-              >
-                {t('admin.live.bulk.chooseAll', { count: total, number: number.format(total) })}
-              </AriaButton>
-            ) : undefined
-          }
-          clearLabel={t('admin.live.bulk.clear')}
-          onClear={clearChoice}
-        >
-          {BULK_ACTIONS.map(bulkButton)}
-          <AriaButton
-            size="sm"
-            isDisabled={choice.all || chosen < 2 || chosen > MERGE_MAX}
-            onPress={() => setMerging({ ids: [...choice.ids] })}
-          >
-            {t('admin.live.bulk.button.merge')}
-          </AriaButton>
-        </BulkBar>
-      )}
+        }
+        scope={
+          // Every match only once every row read so far is chosen (15 section 3.5).
+          !choice.all && allLoadedChosen && loaded.length < total ? (
+            <AriaButton
+              size="sm"
+              variant="ghost"
+              onPress={() => setChoice({ key: choiceKey, ids: choice.ids, all: true })}
+            >
+              {t('admin.live.bulk.chooseAll', { count: total, number: number.format(total) })}
+            </AriaButton>
+          ) : undefined
+        }
+        actions={bulkActions}
+        onAction={onBulkAction}
+        menuLabel={t('admin.live.bulk.menu')}
+        clearLabel={t('admin.live.bulk.clear')}
+        onClear={clearChoice}
+      />
     </div>
   );
 
   return (
     <AdminPage
       title={t('admin.live.channels.title')}
-      help={t('admin.live.channels.intro')}
+      help={t(`admin.live.${tab}.intro` as 'admin.live.channels.intro')}
       titleRef={titleRef}
       status={
-        counts && (
-          <StatusStrip
-            label={t('admin.live.channels.strip')}
-            tiles={[
-              {
-                key: 'active',
-                label: t('admin.live.channels.counts.active'),
-                value: t('admin.live.channels.counts.activeValue', {
-                  active: number.format(counts.active),
-                  total: number.format(counts.total),
-                }),
-              },
-              ...(['disturbed', 'new', 'missing'] as const).map((status) => ({
-                key: status,
-                label: t(`admin.live.channels.status.${status}`),
-                value: number.format(counts.byStatus[status] ?? 0),
-                tone:
-                  status === 'disturbed' && (counts.byStatus[status] ?? 0) > 0
-                    ? ('warning' as const)
-                    : undefined,
-              })),
-            ]}
-          />
-        )
+        tab === 'groups'
+          ? groups.data && <GroupsStrip groups={groups.data} />
+          : tab === 'duplicates'
+            ? duplicates.data && (
+                <StatusStrip
+                  label={t('admin.live.duplicates.strip')}
+                  tiles={[
+                    {
+                      key: 'suggestions',
+                      label: t('admin.live.duplicates.suggestions'),
+                      value: number.format(duplicateCount),
+                      tone: duplicateCount > 0 ? ('warning' as const) : undefined,
+                    },
+                  ]}
+                />
+              )
+            : counts && (
+                <StatusStrip
+                  label={t('admin.live.channels.strip')}
+                  tiles={[
+                    {
+                      key: 'active',
+                      label: t('admin.live.channels.counts.active'),
+                      value: t('admin.live.channels.counts.activeValue', {
+                        active: number.format(counts.active),
+                        total: number.format(counts.total),
+                      }),
+                    },
+                    ...(['disturbed', 'new', 'missing'] as const).map((status) => ({
+                      key: status,
+                      label: t(`admin.live.channels.status.${status}`),
+                      value: number.format(counts.byStatus[status] ?? 0),
+                      tone:
+                        status === 'disturbed' && (counts.byStatus[status] ?? 0) > 0
+                          ? ('warning' as const)
+                          : undefined,
+                    })),
+                  ]}
+                />
+              )
       }
       actions={
         tab === 'groups' ? (
           <AriaButton variant="primary" icon="plus" onPress={() => setAddingGroup(true)}>
             {t('admin.live.groups.add')}
           </AriaButton>
-        ) : (
+        ) : tab === 'channels' ? (
           <>
-            <ButtonLink href={paths.adminLiveSourceNew} variant="secondary" icon="plus">
+            <ButtonLink href={paths.adminLiveSourceNew} variant="primary" icon="plus">
               {t('admin.live.channels.add')}
             </ButtonLink>
             <AriaButton
@@ -609,10 +658,10 @@ function ChannelsContent() {
               isDisabled={total === 0}
               onPress={() => openBulk('numbers', true)}
             >
-              {t('admin.live.bulk.button.numbers')}
+              {t('admin.live.bulk.numbersAll')}
             </AriaButton>
           </>
-        )
+        ) : undefined
       }
     >
       <StatusRegion message={message} />
@@ -688,5 +737,29 @@ function ChannelsContent() {
         />
       )}
     </AdminPage>
+  );
+}
+
+/** The head of LA-08: how many groups, how many viewers see, how many are own. */
+function GroupsStrip({ groups }: { groups: readonly LiveGroup[] }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  return (
+    <StatusStrip
+      label={t('admin.live.groups.strip')}
+      tiles={[
+        { key: 'all', label: t('admin.live.groups.countAll'), value: number.format(groups.length) },
+        {
+          key: 'visible',
+          label: t('admin.live.groups.countVisible'),
+          value: number.format(groups.filter((group) => group.visible).length),
+        },
+        {
+          key: 'own',
+          label: t('admin.live.groups.countOwn'),
+          value: number.format(groups.filter((group) => group.origin === 'own').length),
+        },
+      ]}
+    />
   );
 }

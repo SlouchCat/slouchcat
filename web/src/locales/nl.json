@@ -2857,7 +2857,8 @@
           "duplicate": "Mogelijke dubbele",
           "faulty": "Foutieve items",
           "unchanged": "Ongewijzigd",
-          "blockedLocal": "Doel in het thuisnetwerk niet toegestaan"
+          "blockedLocal": "Doel in het thuisnetwerk niet toegestaan",
+          "wouldMiss": "Zouden verdwijnen"
         },
         "keptAlways": "Altijd behouden: eigen namen, eigen logo’s, groepen, zendernummers, favorieten van de kijkers en koppelingen.",
         "missingNote": "Verdwenen zenders zijn verborgen voor kijkers; hun gegevens blijven opgeslagen.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} items verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
         "blockedLocalBody": "Slouchcat heeft ze niet aangeroepen en maakt er nooit verbinding mee, totdat je hun doel voor deze bron toestaat.",
         "held": {
-          "missing": "De nieuwe lijst heeft {{percent}} minder zenders dan eerst. Slouchcat heeft hem tegengehouden en geen zenders verborgen.",
           "renamed_one": "In de nieuwe lijst heeft {{after}} van de {{before}} zenders tegelijk een andere naam. Slouchcat heeft hem tegengehouden en niets gewijzigd.",
           "renamed_other": "In de nieuwe lijst hebben {{after}} van de {{before}} zenders tegelijk een andere naam. Slouchcat heeft hem tegengehouden en niets gewijzigd.",
-          "body": "Neem je hem toch over, dan past Slouchcat precies deze lijst toe. Laat je het zo, dan blijft alles zoals het was tot de volgende vernieuwing.",
-          "apply": "Lijst toch overnemen",
           "keep": "Zo laten",
           "applying": "De lijst van “{{name}}” wordt overgenomen.",
           "applied": "De lijst wordt overgenomen. De voortgang zie je bij de bron.",
-          "toSource": "Naar de bron"
-        }
+          "toSource": "Naar de bron",
+          "missing": "De nieuwe lijst heeft {{share}}% minder zenders dan voorheen. Slouchcat heeft hem tegengehouden en geen zender verborgen.",
+          "applyMissing_one": "Toch overnemen en {{number}} zender verbergen…",
+          "applyMissing_other": "Toch overnemen en {{number}} zenders verbergen…",
+          "applyRenamed_one": "Toch overnemen en {{number}} naam wijzigen…",
+          "applyRenamed_other": "Toch overnemen en {{number}} namen wijzigen…",
+          "bodyMissing": "Neem je hem toch over, dan verdwijnen deze zenders voor de kijkers; hun gegevens blijven opgeslagen. Laat je het zo, dan blijft alles zoals het was tot de volgende vernieuwing.",
+          "bodyRenamed": "Neem je hem toch over, dan krijgen deze zenders de naam uit de nieuwe lijst; eigen namen blijven. Laat je het zo, dan blijft alles zoals het was tot de volgende vernieuwing.",
+          "confirmTitle": "Lijst van “{{name}}” toch zo overnemen?",
+          "confirmMissing_one": "{{number}} zender ontbreekt in de nieuwe lijst en verdwijnt voor de kijkers. Favorieten, nummer en groepen blijven opgeslagen en gelden weer als hij terugkomt.",
+          "confirmMissing_other": "{{number}} zenders ontbreken in de nieuwe lijst en verdwijnen voor de kijkers. Favorieten, nummers en groepen blijven opgeslagen en gelden weer als de zenders terugkomen.",
+          "confirmRenamed_one": "{{number}} zender krijgt de naam uit de nieuwe lijst. Eigen namen blijven.",
+          "confirmRenamed_other": "{{number}} zenders krijgen de naam uit de nieuwe lijst. Eigen namen blijven.",
+          "confirmAction": "Overnemen"
+        },
+        "wouldMissNote": "Deze zenders ontbreken in de nieuwe lijst. Zolang de lijst is tegengehouden, blijven ze zichtbaar voor kijkers.",
+        "groupsSkipped_one": "{{number}} nieuwe groep niet aangemaakt (hoogstens {{max}} per import). Die volgt bij de volgende import.",
+        "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import."
       },
       "channels": {
         "title": "Zenders",
@@ -3001,7 +3015,8 @@
           "groups": "Groepen",
           "duplicates": "Dubbele zenders"
         },
-        "chooseLabel": "{{name}} selecteren"
+        "chooseLabel": "{{name}} selecteren",
+        "chooseLoaded": "Alle zenders van de lijst selecteren"
       },
       "editor": {
         "close": "Zender sluiten",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "Geldt voor {{number}} zenders (alle resultaten van de filters).",
         "apply": "Toepassen",
         "assign": "Nummers toekennen",
-        "close": "Sluiten",
         "enableBody": "De zenders worden zichtbaar voor kijkers; zenders zonder bron blijven uit.",
         "disableBody": "Uitschakelen verbergt de zenders meteen voor alles wat nieuw begint en beëindigt niets wat loopt: afspeelsessies lopen door tot de kijker stopt, maximaal 12 uur. Meteen beëindigen kan in de afzonderlijke zender.",
         "group": "Groep",
@@ -3484,18 +3498,22 @@
         "changed_other": "{{number}} zenders gewijzigd.",
         "numbered_one": "{{number}} nummer toegekend.",
         "numbered_other": "{{number}} nummers toegekend.",
-        "partial_one": "{{number}} zender bleef ongewijzigd:",
-        "partial_other": "{{number}} zenders bleven ongewijzigd:",
-        "numberTaken": "{{name}}: {{other}} heeft nummer {{number}} al.",
-        "otherError": "{{name}}: niet gewijzigd ({{code}}).",
-        "more": "… en nog {{number}}."
+        "more": "… en nog {{number}}.",
+        "numberTaken": "{{name}}: nummer al toegekend aan {{other}}.",
+        "menu": "Acties…",
+        "numbersAll": "Alle nummers toekennen…",
+        "refused_one": "Niets toegekend: voor {{number}} zender past het nummer niet.",
+        "refused_other": "Niets toegekend: voor {{number}} zenders passen de nummers niet.",
+        "outOfRange": "{{name}}: nummer buiten bereik (hoogstens {{max}}).",
+        "rowError": "{{name}}: nummer niet mogelijk.",
+        "numberMin": "Minstens 1.",
+        "tooMany": "De filters vinden meer dan {{max}} zenders. Beperk ze en probeer het opnieuw."
       },
       "groups": {
         "intro": "Groepen ordenen zenders voor de kijkers. Het zijn geen rechten: wie live-tv mag kijken, ziet alle actieve zenders.",
         "add": "Groep toevoegen",
         "addTitle": "Groep toevoegen",
         "editTitle": "Groep “{{name}}” bewerken",
-        "close": "Groep sluiten",
         "caption": "Zendergroepen",
         "empty": "Geen groepen.",
         "columns": {
@@ -3535,7 +3553,14 @@
         "unpick": "{{name}} uit de groep halen",
         "sourceChannels": "De zenders van deze groep komen uit de bron “{{name}}”. Je kunt de groep hernoemen en verbergen.",
         "save": "Opslaan",
-        "saved": "Groep “{{name}}” is opgeslagen."
+        "saved": "Groep “{{name}}” is opgeslagen.",
+        "close": "Groepsbewerking sluiten",
+        "strip": "Groepen in cijfers",
+        "countAll": "Groepen",
+        "countVisible": "Zichtbaar voor kijkers",
+        "countOwn": "Eigen",
+        "hide": "Verbergen voor kijkers",
+        "show": "Tonen aan kijkers"
       },
       "duplicates": {
         "intro": "Slouchcat herkent zenders die waarschijnlijk hetzelfde uitzenden. Jij beslist wat bij elkaar hoort.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: niet dubbel",
         "dismissed": "Slouchcat onthoudt: {{names}} zijn niet dubbel.",
         "firstOnly": "De eerste {{shown}} van {{total}} voorstellen.",
-        "byHand": "Andere zenders voeg je met de hand samen: kies er op het tabblad “Zenders” twee of meer en druk op “Samenvoegen…”. Ongedaan maken: in de zender onder “Bronnen” → “Afsplitsen als eigen zender”."
+        "byHand": "Andere zenders voeg je met de hand samen: kies er op het tabblad “Zenders” twee of meer en druk op “Samenvoegen…”. Ongedaan maken: in de zender onder “Bronnen” → “Afsplitsen als eigen zender”.",
+        "strip": "Dubbele zenders in cijfers",
+        "suggestions": "Voorstellen",
+        "dismissTitle": "{{names}} onthouden als “Niet dubbel”?",
+        "dismissBody": "Slouchcat stelt daarna niet meer voor om deze zenders samen te voegen. Dit kan niet ongedaan worden gemaakt; met de hand samenvoegen kan nog steeds."
       },
       "merge": {
         "title": "Zenders samenvoegen",

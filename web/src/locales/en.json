@@ -2857,7 +2857,8 @@
           "duplicate": "Possible duplicates",
           "faulty": "Faulty entries",
           "unchanged": "Unchanged",
-          "blockedLocal": "Target in the home network not allowed"
+          "blockedLocal": "Target in the home network not allowed",
+          "wouldMiss": "Would go"
         },
         "keptAlways": "Always kept: own names, own logos, groups, channel numbers, the viewers’ favourites and mappings.",
         "missingNote": "Missing channels are hidden from viewers; their details stay stored.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} entries point to targets in the home network outside the allowed ones.",
         "blockedLocalBody": "Slouchcat did not call them and never connects to them until you allow their target for this source.",
         "held": {
-          "missing": "The new list has {{percent}} fewer channels than before. Slouchcat held it back and hid no channel.",
+          "missing": "The new list has {{share}}% fewer channels than before. Slouchcat held it back and hid no channel.",
           "renamed_one": "{{after}} of {{before}} channels in the new list changed its name at once. Slouchcat held it back and changed nothing.",
           "renamed_other": "{{after}} of {{before}} channels in the new list changed their name at once. Slouchcat held it back and changed nothing.",
-          "body": "If you take it over anyway, Slouchcat applies exactly this list. If you leave it, everything stays as it was until the next refresh.",
-          "apply": "Take over the list anyway",
           "keep": "Leave it",
           "applying": "The list of «{{name}}» is being taken over.",
           "applied": "The list is being taken over. The source shows the progress.",
-          "toSource": "To the source"
-        }
+          "toSource": "To the source",
+          "applyMissing_one": "Take over anyway and hide {{number}} channel …",
+          "applyMissing_other": "Take over anyway and hide {{number}} channels …",
+          "applyRenamed_one": "Take over anyway and change {{number}} name …",
+          "applyRenamed_other": "Take over anyway and change {{number}} names …",
+          "bodyMissing": "If you take it over anyway, these channels go for the viewers; their settings stay stored. If you leave it, everything stays as it was until the next refresh.",
+          "bodyRenamed": "If you take it over anyway, these channels get the name from the new list; own names stay. If you leave it, everything stays as it was until the next refresh.",
+          "confirmTitle": "Take over the list of «{{name}}» anyway?",
+          "confirmMissing_one": "{{number}} channel is missing from the new list and goes for the viewers. Favourites, number and groups stay stored and apply again when it comes back.",
+          "confirmMissing_other": "{{number}} channels are missing from the new list and go for the viewers. Favourites, numbers and groups stay stored and apply again when the channels come back.",
+          "confirmRenamed_one": "{{number}} channel gets the name from the new list. Own names stay.",
+          "confirmRenamed_other": "{{number}} channels get the name from the new list. Own names stay.",
+          "confirmAction": "Take over"
+        },
+        "wouldMissNote": "These channels are missing from the new list. While the list is held back, viewers still see them.",
+        "groupsSkipped_one": "{{number}} new group not created (at most {{max}} per run). It follows with the next run.",
+        "groupsSkipped_other": "{{number}} new groups not created (at most {{max}} per run). They follow with the next run."
       },
       "channels": {
         "title": "Channels",
@@ -3001,7 +3015,8 @@
           "groups": "Groups",
           "duplicates": "Duplicates"
         },
-        "chooseLabel": "Choose {{name}}"
+        "chooseLabel": "Choose {{name}}",
+        "chooseLoaded": "Choose every channel of the list"
       },
       "editor": {
         "close": "Close channel",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "Applies to {{number}} channels (every match of the filters).",
         "apply": "Apply",
         "assign": "Assign numbers",
-        "close": "Close",
         "enableBody": "The channels become visible to viewers; channels without a source stay off.",
         "disableBody": "Disabling hides the channels at once for everything new and ends nothing that runs: playback goes on until the viewer leaves, at most 12 hours. You can end it at once in the single channel.",
         "group": "Group",
@@ -3484,18 +3498,23 @@
         "changed_other": "{{number}} channels changed.",
         "numbered_one": "{{number}} number assigned.",
         "numbered_other": "{{number}} numbers assigned.",
-        "partial_one": "{{number}} channel stayed unchanged:",
-        "partial_other": "{{number}} channels stayed unchanged:",
-        "numberTaken": "{{name}}: {{other}} has number {{number}} already.",
-        "otherError": "{{name}}: not changed ({{code}}).",
-        "more": "… and {{number}} more."
+        "numberTaken": "{{name}}: number already given to {{other}}.",
+        "more": "… and {{number}} more.",
+        "menu": "Actions …",
+        "numbersAll": "Assign all numbers …",
+        "refused_one": "Nothing assigned: the number does not fit for {{number}} channel.",
+        "refused_other": "Nothing assigned: the numbers do not fit for {{number}} channels.",
+        "outOfRange": "{{name}}: number out of range (at most {{max}}).",
+        "rowError": "{{name}}: number not possible.",
+        "numberMin": "At least 1.",
+        "tooMany": "The filters match more than {{max}} channels. Narrow them and try again."
       },
       "groups": {
         "intro": "Groups order channels for the viewers. They are no rights: whoever may watch live TV sees every active channel.",
         "add": "Add group",
         "addTitle": "Add group",
         "editTitle": "Edit group «{{name}}»",
-        "close": "Close group",
+        "close": "Close group editing",
         "caption": "Channel groups",
         "empty": "No groups.",
         "columns": {
@@ -3535,7 +3554,13 @@
         "unpick": "Take {{name}} out of the group",
         "sourceChannels": "The source «{{name}}» delivers the channels of this group. You can rename and hide the group.",
         "save": "Save",
-        "saved": "Group «{{name}}» is saved."
+        "saved": "Group «{{name}}» is saved.",
+        "strip": "Groups in numbers",
+        "countAll": "Groups",
+        "countVisible": "Visible to viewers",
+        "countOwn": "Own",
+        "hide": "Hide from viewers",
+        "show": "Show to viewers"
       },
       "duplicates": {
         "intro": "Slouchcat spots channels that probably show the same. You decide what belongs together.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: no duplicate",
         "dismissed": "Slouchcat remembers: {{names}} are no duplicates.",
         "firstOnly": "The first {{shown}} of {{total}} suggestions.",
-        "byHand": "You merge other channels by hand: choose two or more in the tab «Channels» and press «Merge …». To undo: in the channel under «Sources» → «Split off as its own channel»."
+        "byHand": "You merge other channels by hand: choose two or more in the tab «Channels» and press «Merge …». To undo: in the channel under «Sources» → «Split off as its own channel».",
+        "strip": "Duplicates in numbers",
+        "suggestions": "Suggestions",
+        "dismissTitle": "Remember {{names}} as «No duplicate»?",
+        "dismissBody": "Slouchcat will no longer suggest merging these channels. This cannot be undone; you can still merge them by hand."
       },
       "merge": {
         "title": "Merge channels",
@@ -3581,7 +3610,7 @@
         "unionGroupsOff": "The channel that stays keeps only the groups of «{{name}}».",
         "stays": "«{{name}}» stays.",
         "becomesMain": "«{{name}}» becomes the main source.",
-        "becomesBackup": "«{{name}}» becomes backup source {{rank}}.",
+        "becomesBackup": "«{{name}}» becomes fallback source {{rank}}.",
         "favoritesMoved_one": "{{number}} favourite moves to «{{name}}».",
         "favoritesMoved_other": "{{number}} favourites move to «{{name}}».",
         "duplicatesDropped_one": "{{number}} double entry falls away because the profile has the channel that stays already.",

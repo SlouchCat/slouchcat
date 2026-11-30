@@ -2857,7 +2857,8 @@
           "duplicate": "Möjliga dubbletter",
           "faulty": "Felaktiga poster",
           "unchanged": "Oförändrade",
-          "blockedLocal": "Mål i hemnätverket är inte tillåtet"
+          "blockedLocal": "Mål i hemnätverket är inte tillåtet",
+          "wouldMiss": "Skulle försvinna"
         },
         "keptAlways": "Alltid kvar: egna namn, egna logotyper, grupper, kanalnummer, tittarnas favoriter och kopplingar.",
         "missingNote": "Försvunna kanaler är dolda för tittarna; deras uppgifter finns kvar.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} poster pekar på mål i hemnätverket utanför de tillåtna.",
         "blockedLocalBody": "Slouchcat har inte anropat dem och ansluter aldrig till dem förrän du tillåter deras mål för den här källan.",
         "held": {
-          "missing": "Den nya listan har {{percent}} färre kanaler än tidigare. Slouchcat har hållit tillbaka den och inte dolt någon kanal.",
           "renamed_one": "I den nya listan har {{after}} av {{before}} kanaler bytt namn samtidigt. Slouchcat har hållit tillbaka den och inte ändrat något.",
           "renamed_other": "I den nya listan har {{after}} av {{before}} kanaler bytt namn samtidigt. Slouchcat har hållit tillbaka den och inte ändrat något.",
-          "body": "För du över den ändå tillämpar Slouchcat exakt den här listan. Låter du den vara blir allt som förut fram till nästa uppdatering.",
-          "apply": "För över listan ändå",
           "keep": "Låt vara",
           "applying": "Listan från ”{{name}}” förs över.",
           "applied": "Listan förs över. Förloppet syns vid källan.",
-          "toSource": "Till källan"
-        }
+          "toSource": "Till källan",
+          "missing": "Den nya listan har {{share}} % färre kanaler än tidigare. Slouchcat har hållit tillbaka den och inte dolt någon kanal.",
+          "applyMissing_one": "För över ändå och dölj {{number}} kanal…",
+          "applyMissing_other": "För över ändå och dölj {{number}} kanaler…",
+          "applyRenamed_one": "För över ändå och ändra {{number}} namn…",
+          "applyRenamed_other": "För över ändå och ändra {{number}} namn…",
+          "bodyMissing": "För du över den ändå försvinner de här kanalerna för tittarna; deras uppgifter finns kvar. Låter du den vara förblir allt som förut till nästa uppdatering.",
+          "bodyRenamed": "För du över den ändå får de här kanalerna namnet från den nya listan; egna namn finns kvar. Låter du den vara förblir allt som förut till nästa uppdatering.",
+          "confirmTitle": "För över listan från ”{{name}}” ändå?",
+          "confirmMissing_one": "{{number}} kanal saknas i den nya listan och försvinner för tittarna. Favoriter, nummer och grupper finns kvar och gäller igen när den kommer tillbaka.",
+          "confirmMissing_other": "{{number}} kanaler saknas i den nya listan och försvinner för tittarna. Favoriter, nummer och grupper finns kvar och gäller igen när kanalerna kommer tillbaka.",
+          "confirmRenamed_one": "{{number}} kanal får namnet från den nya listan. Egna namn finns kvar.",
+          "confirmRenamed_other": "{{number}} kanaler får namnet från den nya listan. Egna namn finns kvar.",
+          "confirmAction": "För över"
+        },
+        "wouldMissNote": "De här kanalerna saknas i den nya listan. Så länge listan hålls tillbaka ser tittarna dem fortfarande.",
+        "groupsSkipped_one": "{{number}} ny grupp har inte skapats (högst {{max}} per import). Den skapas vid nästa import.",
+        "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import."
       },
       "channels": {
         "title": "Kanaler",
@@ -3001,7 +3015,8 @@
           "groups": "Grupper",
           "duplicates": "Dubbletter"
         },
-        "chooseLabel": "Markera {{name}}"
+        "chooseLabel": "Markera {{name}}",
+        "chooseLoaded": "Markera alla kanaler i listan"
       },
       "editor": {
         "close": "Stäng kanal",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "Gäller {{number}} kanaler (alla träffar för filtren).",
         "apply": "Tillämpa",
         "assign": "Tilldela nummer",
-        "close": "Stäng",
         "enableBody": "Kanalerna blir synliga för tittarna; kanaler utan källa förblir avstängda.",
         "disableBody": "Att avaktivera döljer kanalerna direkt för allt nytt och avslutar inget som pågår: uppspelningar fortsätter tills tittaren lämnar, högst 12 timmar. Du kan avsluta direkt i den enskilda kanalen.",
         "group": "Grupp",
@@ -3484,18 +3498,22 @@
         "changed_other": "{{number}} kanaler har ändrats.",
         "numbered_one": "{{number}} nummer har tilldelats.",
         "numbered_other": "{{number}} nummer har tilldelats.",
-        "partial_one": "{{number}} kanal förblev oförändrad:",
-        "partial_other": "{{number}} kanaler förblev oförändrade:",
-        "numberTaken": "{{name}}: {{other}} har redan nummer {{number}}.",
-        "otherError": "{{name}}: inte ändrad ({{code}}).",
-        "more": "… och {{number}} till."
+        "more": "… och {{number}} till.",
+        "numberTaken": "{{name}}: numret är redan tilldelat {{other}}.",
+        "menu": "Åtgärder…",
+        "numbersAll": "Tilldela alla nummer…",
+        "refused_one": "Inget tilldelat: numret passar inte för {{number}} kanal.",
+        "refused_other": "Inget tilldelat: numren passar inte för {{number}} kanaler.",
+        "outOfRange": "{{name}}: numret ligger utanför intervallet (högst {{max}}).",
+        "rowError": "{{name}}: numret går inte.",
+        "numberMin": "Minst 1.",
+        "tooMany": "Filtren träffar fler än {{max}} kanaler. Begränsa dem och försök igen."
       },
       "groups": {
         "intro": "Grupper ordnar kanalerna för tittarna. De är inga behörigheter: den som får titta på live-tv ser alla aktiva kanaler.",
         "add": "Lägg till grupp",
         "addTitle": "Lägg till grupp",
         "editTitle": "Redigera gruppen ”{{name}}”",
-        "close": "Stäng grupp",
         "caption": "Kanalgrupper",
         "empty": "Inga grupper.",
         "columns": {
@@ -3535,7 +3553,14 @@
         "unpick": "Ta bort {{name}} från gruppen",
         "sourceChannels": "Källan ”{{name}}” levererar kanalerna i den här gruppen. Du kan byta namn på gruppen och dölja den.",
         "save": "Spara",
-        "saved": "Gruppen ”{{name}}” har sparats."
+        "saved": "Gruppen ”{{name}}” har sparats.",
+        "close": "Stäng gruppredigeringen",
+        "strip": "Grupper i siffror",
+        "countAll": "Grupper",
+        "countVisible": "Synliga för tittarna",
+        "countOwn": "Egna",
+        "hide": "Dölj för tittarna",
+        "show": "Visa för tittarna"
       },
       "duplicates": {
         "intro": "Slouchcat hittar kanaler som troligen visar samma sak. Du bestämmer vad som hör ihop.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: ingen dubblett",
         "dismissed": "Slouchcat kommer ihåg: {{names}} är inga dubbletter.",
         "firstOnly": "De första {{shown}} av {{total}} förslag.",
-        "byHand": "Andra kanaler slår du ihop för hand: markera två eller fler på fliken ”Kanaler” och tryck på ”Slå ihop…”. Ångra: i kanalen under ”Källor” → ”Bryt ut som egen kanal”."
+        "byHand": "Andra kanaler slår du ihop för hand: markera två eller fler på fliken ”Kanaler” och tryck på ”Slå ihop…”. Ångra: i kanalen under ”Källor” → ”Bryt ut som egen kanal”.",
+        "strip": "Dubbletter i siffror",
+        "suggestions": "Förslag",
+        "dismissTitle": "Komma ihåg {{names}} som ”Ingen dubblett”?",
+        "dismissBody": "Slouchcat föreslår sedan inte längre att de här kanalerna slås ihop. Det går inte att ångra; för hand kan du fortfarande slå ihop dem."
       },
       "merge": {
         "title": "Slå ihop kanaler",

@@ -136,17 +136,17 @@ describe('the refresh on a schedule (LA-03 step 5, stage 1b)', () => {
     expect(writeOf({ ...draft, refreshEvery: 0 }).refreshEveryMinutes).toBe(0);
   });
 
-  it('sends only what changed of a stored schedule; «nur von Hand» drops the time', () => {
+  it('sends only what changed of a stored schedule; «nur von Hand» keeps the time', () => {
     const scheduled: LiveSource = { ...stored, refresh: { everyMinutes: 720, atMinute: 300 } };
     const draft = draftOfSource(scheduled);
     expect(draft.refreshEvery).toBe(720);
     expect(draft.refreshAt).toBe('05:00');
     expect(writeOf(draft, scheduled)).toEqual({});
     expect(writeOf({ ...draft, refreshAt: '' }, scheduled)).toEqual({ refreshAtMinute: -1 });
-    expect(writeOf({ ...draft, refreshEvery: 0 }, scheduled)).toEqual({
-      refreshEveryMinutes: 0,
-      refreshAtMinute: -1,
-    });
+    expect(writeOf({ ...draft, refreshEvery: 0 }, scheduled)).toEqual({ refreshEveryMinutes: 0 });
+    // «nur von Hand» as the server sends it: 0 minutes, the time of day kept.
+    const byHand: LiveSource = { ...stored, refresh: { everyMinutes: 0, atMinute: 300 } };
+    expect(writeOf(draftOfSource(byHand), byHand)).toEqual({});
   });
 
   it('gives a file and a single stream no schedule', () => {

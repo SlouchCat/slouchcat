@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageUrl } from '@/api/client';
 import { intlLocale } from '@/i18n';
 import { Notice, Skeleton, StationLogo, Text } from '@/ui';
-import { AriaButton, DataTable, type DataColumn } from '@/ui/aria';
+import { ActionMenu, AriaButton, ConfirmDialog, DataTable, type DataColumn } from '@/ui/aria';
 import { liveProblem } from './format';
 import {
   DUPLICATES_LIMIT,
@@ -48,6 +48,8 @@ export function DuplicatesTab({
     },
   });
 
+  // «Kein Duplikat» cannot be taken back (the contract has no operation for it): it asks first.
+  const [dismissing, setDismissing] = useState<LiveDuplicate | null>(null);
   const reasonText = (duplicate: LiveDuplicate) =>
     duplicate.reasons
       .map((reason) =>
@@ -65,33 +67,45 @@ export function DuplicatesTab({
       header: t('admin.live.duplicates.columns.channels'),
       rowHeader: true,
       cell: (duplicate) => (
-        <span className={styles.pair}>
-          {duplicate.channels.map((channel) => (
-            <span key={channel.id} className={styles.nameCell}>
-              <StationLogo
-                name={channel.name}
-                src={channel.logo.hash ? imageUrl(channel.logo) : undefined}
-                size="sm"
-              />
-              <span className={styles.nameText}>
-                <span>{channel.name}</span>
-                <span className={styles.sub}>
-                  {[
-                    channel.number === undefined
-                      ? undefined
-                      : t('admin.live.editor.number', { number: channel.number }),
-                    channel.sourceName,
-                    t('admin.live.editor.favorites', {
-                      count: channel.favorites,
-                      number: number.format(channel.favorites),
-                    }),
-                  ]
-                    .filter(Boolean)
-                    .join(t('format.separator'))}
+        <span className={styles.rowName}>
+          <span className={styles.pair}>
+            {duplicate.channels.map((channel) => (
+              <span key={channel.id} className={styles.nameCell}>
+                <StationLogo
+                  name={channel.name}
+                  src={channel.logo.hash ? imageUrl(channel.logo) : undefined}
+                  size="sm"
+                />
+                <span className={styles.nameText}>
+                  <span>{channel.name}</span>
+                  <span className={styles.sub}>
+                    {[
+                      channel.number === undefined
+                        ? undefined
+                        : t('admin.live.editor.number', { number: channel.number }),
+                      channel.sourceName,
+                      t('admin.live.editor.favorites', {
+                        count: channel.favorites,
+                        number: number.format(channel.favorites),
+                      }),
+                    ]
+                      .filter(Boolean)
+                      .join(t('format.separator'))}
+                  </span>
                 </span>
               </span>
-            </span>
-          ))}
+            ))}
+          </span>
+          <span className={styles.narrowOnly}>
+            <ActionMenu
+              rowName={names(duplicate)}
+              items={[
+                { id: 'merge', label: t('admin.live.duplicates.merge') },
+                { id: 'dismiss', label: t('admin.live.duplicates.dismiss') },
+              ]}
+              onAction={(id) => (id === 'merge' ? onMerge(duplicate) : setDismissing(duplicate))}
+            />
+          </span>
         </span>
       ),
     },
@@ -117,7 +131,7 @@ export function DuplicatesTab({
       align: 'end',
       width: '17rem',
       cell: (duplicate) => (
-        <span className={styles.actions}>
+        <span className={`${styles.actions} ${styles.wideOnly}`}>
           <AriaButton
             size="sm"
             aria-label={t('admin.live.duplicates.mergeLabel', { names: names(duplicate) })}
@@ -130,7 +144,7 @@ export function DuplicatesTab({
             variant="ghost"
             isPending={dismiss.isPending && dismiss.variables === duplicate}
             aria-label={t('admin.live.duplicates.dismissLabel', { names: names(duplicate) })}
-            onPress={() => dismiss.mutate(duplicate)}
+            onPress={() => setDismissing(duplicate)}
           >
             {t('admin.live.duplicates.dismiss')}
           </AriaButton>
@@ -142,7 +156,6 @@ export function DuplicatesTab({
   const page = duplicates.data;
   return (
     <div className={styles.stack}>
-      <Text tone="secondary">{t('admin.live.duplicates.intro')}</Text>
       {dismiss.error && <Notice tone="danger" title={liveProblem(t, dismiss.error)} />}
       {duplicates.isError && (
         <Notice
@@ -181,6 +194,21 @@ export function DuplicatesTab({
       <Text tone="secondary" variant="caption">
         {t('admin.live.duplicates.byHand')}
       </Text>
+      <ConfirmDialog
+        isOpen={dismissing !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setDismissing(null);
+        }}
+        title={t('admin.live.duplicates.dismissTitle', {
+          names: dismissing ? names(dismissing) : '',
+        })}
+        body={t('admin.live.duplicates.dismissBody')}
+        confirmLabel={t('admin.live.duplicates.dismiss')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => {
+          if (dismissing) dismiss.mutate(dismissing);
+        }}
+      />
     </div>
   );
 }

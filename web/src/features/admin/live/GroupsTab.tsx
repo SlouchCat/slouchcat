@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Notice, Skeleton, Text, VisuallyHidden } from '@/ui';
 import {
+  ActionMenu,
   AriaButton,
   ConfirmDialog,
   DataTable,
@@ -96,7 +97,53 @@ export function GroupsTab({
       key: 'name',
       header: t('admin.live.groups.columns.name'),
       rowHeader: true,
-      cell: (group) => group.name,
+      cell: (group) => {
+        const index = list.findIndex((entry) => entry.id === group.id);
+        return (
+          <span className={styles.rowName}>
+            {group.name}
+            <span className={styles.narrowOnly}>
+              <ActionMenu
+                rowName={group.name}
+                items={[
+                  { id: 'edit', label: t('admin.live.groups.edit'), icon: 'pen' },
+                  {
+                    id: 'visible',
+                    label: t(group.visible ? 'admin.live.groups.hide' : 'admin.live.groups.show'),
+                  },
+                  { id: 'up', label: t('admin.live.editor.up'), disabled: index === 0 },
+                  {
+                    id: 'down',
+                    label: t('admin.live.editor.down'),
+                    disabled: index === list.length - 1,
+                  },
+                  ...(group.origin === 'own'
+                    ? [
+                        {
+                          id: 'delete',
+                          label: t('admin.live.groups.delete'),
+                          icon: 'trash' as const,
+                          danger: true,
+                        },
+                      ]
+                    : []),
+                ]}
+                onAction={(id) => {
+                  if (id === 'edit') setEditing(group);
+                  if (id === 'visible') visible.mutate({ group, on: !group.visible });
+                  if (id === 'up' || id === 'down')
+                    order.mutate(
+                      rankTo(list, index, index + (id === 'up' ? -1 : 1), 'move').map(
+                        (entry) => entry.id,
+                      ),
+                    );
+                  if (id === 'delete') setDeleting(group);
+                }}
+              />
+            </span>
+          </span>
+        );
+      },
     },
     {
       key: 'origin',
@@ -149,7 +196,7 @@ export function GroupsTab({
       align: 'end',
       width: '13rem',
       cell: (group) => (
-        <span className={styles.actions}>
+        <span className={`${styles.actions} ${styles.wideOnly}`}>
           <AriaButton
             size="sm"
             variant="ghost"
@@ -178,7 +225,6 @@ export function GroupsTab({
   const open = adding ? null : editing;
   return (
     <div className={styles.stack}>
-      <Text tone="secondary">{t('admin.live.groups.intro')}</Text>
       {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
       {groups.isError && (
         <Notice

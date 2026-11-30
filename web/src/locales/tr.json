@@ -2857,7 +2857,8 @@
           "duplicate": "Olası kopyalar",
           "faulty": "Hatalı kayıtlar",
           "unchanged": "Değişmeyen",
-          "blockedLocal": "Ev ağındaki hedefe izin verilmiyor"
+          "blockedLocal": "Ev ağındaki hedefe izin verilmiyor",
+          "wouldMiss": "Kaybolacak"
         },
         "keptAlways": "Her zaman korunur: kendi adlarınız, kendi logolarınız, gruplar, kanal numaraları, izleyicilerin favorileri ve atamalar.",
         "missingNote": "Kaybolan kanallar izleyicilerden gizlenir; bilgileri kayıtlı kalır.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} kayıt, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
         "blockedLocalBody": "Slouchcat bunları çağırmadı ve siz bu kaynak için hedeflerine izin verene kadar onlara asla bağlanmaz.",
         "held": {
-          "missing": "Yeni listede öncekine göre {{percent}} daha az kanal var. Slouchcat listeyi bekletti ve hiçbir kanalı gizlemedi.",
           "renamed_one": "Yeni listede {{before}} kanaldan {{after}} tanesinin adı aynı anda değişti. Slouchcat listeyi bekletti ve hiçbir şeyi değiştirmedi.",
           "renamed_other": "Yeni listede {{before}} kanaldan {{after}} tanesinin adı aynı anda değişti. Slouchcat listeyi bekletti ve hiçbir şeyi değiştirmedi.",
-          "body": "Listeyi yine de alırsanız Slouchcat tam olarak bu listeyi uygular. Böyle bırakırsanız bir sonraki yenilemeye kadar her şey olduğu gibi kalır.",
-          "apply": "Listeyi yine de al",
           "keep": "Böyle bırak",
           "applying": "“{{name}}” kaynağının listesi alınıyor.",
           "applied": "Liste alınıyor. İlerlemeyi kaynakta görebilirsiniz.",
-          "toSource": "Kaynağa git"
-        }
+          "toSource": "Kaynağa git",
+          "missing": "Yeni listede öncekine göre %{{share}} daha az kanal var. Slouchcat listeyi bekletti ve hiçbir kanalı gizlemedi.",
+          "applyMissing_one": "Yine de al ve {{number}} kanalı gizle…",
+          "applyMissing_other": "Yine de al ve {{number}} kanalı gizle…",
+          "applyRenamed_one": "Yine de al ve {{number}} adı değiştir…",
+          "applyRenamed_other": "Yine de al ve {{number}} adı değiştir…",
+          "bodyMissing": "Listeyi yine de alırsanız bu kanallar izleyiciler için kaybolur; bilgileri kayıtlı kalır. Böyle bırakırsanız bir sonraki yenilemeye kadar her şey olduğu gibi kalır.",
+          "bodyRenamed": "Listeyi yine de alırsanız bu kanallar yeni listedeki adı alır; kendi verdiğiniz adlar korunur. Böyle bırakırsanız bir sonraki yenilemeye kadar her şey olduğu gibi kalır.",
+          "confirmTitle": "“{{name}}” listesi yine de bu haliyle alınsın mı?",
+          "confirmMissing_one": "{{number}} kanal yeni listede yok ve izleyiciler için kaybolur. Favoriler, numara ve gruplar kayıtlı kalır; kanal geri geldiğinde yeniden geçerli olur.",
+          "confirmMissing_other": "{{number}} kanal yeni listede yok ve izleyiciler için kaybolur. Favoriler, numaralar ve gruplar kayıtlı kalır; kanallar geri geldiğinde yeniden geçerli olur.",
+          "confirmRenamed_one": "{{number}} kanal yeni listedeki adı alır. Kendi verdiğiniz adlar korunur.",
+          "confirmRenamed_other": "{{number}} kanal yeni listedeki adı alır. Kendi verdiğiniz adlar korunur.",
+          "confirmAction": "Al"
+        },
+        "wouldMissNote": "Bu kanallar yeni listede yok. Liste bekletildiği sürece izleyiciler onları görmeye devam eder.",
+        "groupsSkipped_one": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
+        "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur."
       },
       "channels": {
         "title": "Kanallar",
@@ -3001,7 +3015,8 @@
           "groups": "Gruplar",
           "duplicates": "Kopyalar"
         },
-        "chooseLabel": "{{name}} kanalını seç"
+        "chooseLabel": "{{name}} kanalını seç",
+        "chooseLoaded": "Listedeki tüm kanalları seç"
       },
       "editor": {
         "close": "Kanalı kapat",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "{{number}} kanal için geçerlidir (filtrelerin tüm sonuçları).",
         "apply": "Uygula",
         "assign": "Numara ver",
-        "close": "Kapat",
         "enableBody": "Kanallar izleyicilere görünür olur; kaynağı olmayan kanallar kapalı kalır.",
         "disableBody": "Devre dışı bırakmak kanalları tüm yeni izlemeler için hemen gizler ve süren hiçbir şeyi sonlandırmaz: oynatmalar izleyici çıkana kadar, en fazla 12 saat sürer. Hemen sonlandırmak için tek tek kanala gidin.",
         "group": "Grup",
@@ -3484,18 +3498,22 @@
         "changed_other": "{{number}} kanal değiştirildi.",
         "numbered_one": "{{number}} numara verildi.",
         "numbered_other": "{{number}} numara verildi.",
-        "partial_one": "{{number}} kanal değişmeden kaldı:",
-        "partial_other": "{{number}} kanal değişmeden kaldı:",
-        "numberTaken": "{{name}}: {{number}} numarası zaten {{other}} kanalında.",
-        "otherError": "{{name}}: değiştirilmedi ({{code}}).",
-        "more": "… ve {{number}} tane daha."
+        "more": "… ve {{number}} tane daha.",
+        "numberTaken": "{{name}}: numara zaten şuna verilmiş: {{other}}.",
+        "menu": "İşlemler…",
+        "numbersAll": "Tüm numaraları ver…",
+        "refused_one": "Hiçbir numara verilmedi: {{number}} kanal için numara uymuyor.",
+        "refused_other": "Hiçbir numara verilmedi: {{number}} kanal için numaralar uymuyor.",
+        "outOfRange": "{{name}}: numara aralık dışında (en fazla {{max}}).",
+        "rowError": "{{name}}: numara mümkün değil.",
+        "numberMin": "En az 1.",
+        "tooMany": "Filtreler {{max}} kanaldan fazlasıyla eşleşiyor. Filtreleri daraltıp tekrar deneyin."
       },
       "groups": {
         "intro": "Gruplar kanalları izleyiciler için düzenler. Gruplar birer yetki değildir: canlı TV izleme izni olan herkes tüm etkin kanalları görür.",
         "add": "Grup ekle",
         "addTitle": "Grup ekle",
         "editTitle": "“{{name}}” grubunu düzenle",
-        "close": "Grubu kapat",
         "caption": "Kanal grupları",
         "empty": "Grup yok.",
         "columns": {
@@ -3535,7 +3553,14 @@
         "unpick": "{{name}} kanalını gruptan çıkar",
         "sourceChannels": "Bu grubun kanallarını “{{name}}” kaynağı sağlar. Grubu yeniden adlandırabilir ve gizleyebilirsiniz.",
         "save": "Kaydet",
-        "saved": "“{{name}}” grubu kaydedildi."
+        "saved": "“{{name}}” grubu kaydedildi.",
+        "close": "Grup düzenlemeyi kapat",
+        "strip": "Rakamlarla gruplar",
+        "countAll": "Gruplar",
+        "countVisible": "İzleyicilere görünür",
+        "countOwn": "Kendi",
+        "hide": "İzleyicilerden gizle",
+        "show": "İzleyicilere göster"
       },
       "duplicates": {
         "intro": "Slouchcat büyük olasılıkla aynı yayını gösteren kanalları tanır. Neyin bir arada olduğuna siz karar verirsiniz.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: kopya değil",
         "dismissed": "Slouchcat bunu hatırlar: {{names}} kopya değil.",
         "firstOnly": "{{total}} öneriden ilk {{shown}} tanesi.",
-        "byHand": "Diğer kanalları elle birleştirirsiniz: “Kanallar” sekmesinde iki veya daha fazla kanal seçip “Birleştir…” düğmesine basın. Geri almak için: kanalda “Kaynaklar” altında → “Ayrı kanal olarak ayır”."
+        "byHand": "Diğer kanalları elle birleştirirsiniz: “Kanallar” sekmesinde iki veya daha fazla kanal seçip “Birleştir…” düğmesine basın. Geri almak için: kanalda “Kaynaklar” altında → “Ayrı kanal olarak ayır”.",
+        "strip": "Rakamlarla kopyalar",
+        "suggestions": "Öneriler",
+        "dismissTitle": "{{names}} “Kopya değil” olarak hatırlansın mı?",
+        "dismissBody": "Slouchcat bundan sonra bu kanalları birleştirme için önermez. Bu geri alınamaz; onları elle birleştirmeye devam edebilirsiniz."
       },
       "merge": {
         "title": "Kanalları birleştir",

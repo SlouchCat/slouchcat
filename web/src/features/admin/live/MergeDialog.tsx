@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQueries, useQuery } from '@tanstack/react-query';
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
-import { Notice, SelectField, Skeleton, Text } from '@/ui';
+import { imageUrl } from '@/api/client';
+import { Notice, SelectField, Skeleton, StationLogo, Text } from '@/ui';
 import {
   AriaButton,
   Form,
@@ -10,8 +11,10 @@ import {
   RadioGroup,
   RankHint,
   RankSelect,
+  StatusRegion,
   Switch,
   rankTo,
+  useStatusMessage,
 } from '@/ui/aria';
 import { conflictViewers, liveProblem, siteText } from './format';
 import { liveChannelQuery, mergeLiveChannels, previewLiveChannelMerge } from './queries';
@@ -185,6 +188,17 @@ function MergeForm({
         );
     }
   };
+  // «von «Testkanal 1» · Nr. 1 · Kabel Beispiel»: two channels may have the same name.
+  const optionOf = (channel: AdminLiveChannel) =>
+    [
+      t('admin.live.merge.from', { name: channel.name }),
+      channel.number === undefined
+        ? t('admin.live.merge.noNumber')
+        : t('admin.live.editor.number', { number: channel.number }),
+      channel.sourceName ?? channel.streams[0]?.sourceName,
+    ]
+      .filter(Boolean)
+      .join(t('format.separator'));
   const favoritesOf = (channel: AdminLiveChannel) =>
     t('admin.live.editor.favorites', {
       count: channel.usage?.favorites ?? 0,
@@ -198,8 +212,11 @@ function MergeForm({
 
   return (
     <Form className={styles.stack} onSubmit={onSubmit}>
-      <fieldset className={styles.fieldset}>
-        <legend className={styles.sectionTitle}>{t('admin.live.merge.step1')}</legend>
+      {/* Step 1 is the radio group itself: its name is the step, read once (no legend too). */}
+      <div className={`${styles.fieldset} ${styles.keepChoice}`}>
+        <span className={styles.sectionTitle} aria-hidden="true">
+          {t('admin.live.merge.step1')}
+        </span>
         <RadioGroup
           label={t('admin.live.merge.step1')}
           hideLabel
@@ -220,25 +237,40 @@ function MergeForm({
               .join(t('format.separator')),
           }))}
         />
-      </fieldset>
+      </div>
 
       <fieldset className={styles.fieldset}>
         <legend className={styles.sectionTitle}>{t('admin.live.merge.step2')}</legend>
         <div className={styles.stack}>
           {TAKE_FIELDS.map((field) => {
             const from = take[field] ?? keep;
+            const chosen = channelOf(from);
             return (
-              <SelectField
-                key={field}
-                label={t(`admin.live.merge.field.${field}`)}
-                value={String(from)}
-                description={valueOf(field, channelOf(from))}
-                options={channels.map((channel) => ({
-                  value: String(channel.id),
-                  label: t('admin.live.merge.from', { name: channel.name }),
-                }))}
-                onChange={(value) => setTake((was) => ({ ...was, [field]: Number(value) }))}
-              />
+              <div key={field} className={styles.stack}>
+                <SelectField
+                  label={t(`admin.live.merge.field.${field}`)}
+                  value={String(from)}
+                  description={field === 'logo' ? undefined : valueOf(field, chosen)}
+                  options={channels.map((channel) => ({
+                    value: String(channel.id),
+                    label: optionOf(channel),
+                  }))}
+                  onChange={(value) => setTake((was) => ({ ...was, [field]: Number(value) }))}
+                />
+                {field === 'logo' && (
+                  // The logo itself, not words about it.
+                  <span className={styles.nameCell}>
+                    <StationLogo
+                      name={chosen.name}
+                      src={chosen.logo.hash ? imageUrl(chosen.logo) : undefined}
+                      size="md"
+                    />
+                    <Text tone="secondary" variant="caption">
+                      {valueOf(field, chosen)}
+                    </Text>
+                  </span>
+                )}
+              </div>
             );
           })}
           <Switch isSelected={unionGroups} onChange={setUnionGroups}>
@@ -367,34 +399,45 @@ function MergeSummary({
   const moved = order
     .map((id, index) => ({ id, rank: index + 1 }))
     .filter((entry) => ownerOf(entry.id) !== keep);
-  return (
-    <div className={styles.stack} aria-live="polite">
-      <Text>
-        {[
-          t('admin.live.merge.stays', { name: keptName }),
-          ...moved.map((entry) =>
-            entry.rank === 1
-              ? t('admin.live.merge.becomesMain', { name: streamName(entry.id) })
-              : t('admin.live.merge.becomesBackup', {
-                  name: streamName(entry.id),
-                  rank: entry.rank,
-                }),
-          ),
-          t('admin.live.merge.favoritesMoved', {
-            count: favoritesMoved,
-            number: number.format(favoritesMoved),
-            name: keptName,
+  const sentences = [
+    t('admin.live.merge.stays', { name: keptName }),
+    ...moved.map((entry) =>
+      entry.rank === 1
+        ? t('admin.live.merge.becomesMain', { name: streamName(entry.id) })
+        : t('admin.live.merge.becomesBackup', { name: streamName(entry.id), rank: entry.rank }),
+    ),
+    t('admin.live.merge.favoritesMoved', {
+      count: favoritesMoved,
+      number: number.format(favoritesMoved),
+      name: keptName,
+    }),
+    ...(duplicatesDropped > 0
+      ? [
+          t('admin.live.merge.duplicatesDropped', {
+            count: duplicatesDropped,
+            number: number.format(duplicatesDropped),
           }),
-          ...(duplicatesDropped > 0
-            ? [
-                t('admin.live.merge.duplicatesDropped', {
-                  count: duplicatesDropped,
-                  number: number.format(duplicatesDropped),
-                }),
-              ]
-            : []),
-        ].join(' ')}
-      </Text>
+        ]
+      : []),
+    ...(viewers > 0
+      ? [t('admin.live.merge.viewers', { count: viewers, number: number.format(viewers) })]
+      : []),
+  ];
+  // A change in steps 1 to 3 announces only the sentences of the summary that changed, not the
+  // whole paragraph again.
+  const [message, say] = useStatusMessage();
+  const said = useRef<readonly string[]>([]);
+  const key = sentences.join('\n');
+  useEffect(() => {
+    const now = key.split('\n');
+    const changed = now.filter((sentence) => !said.current.includes(sentence));
+    said.current = now;
+    if (changed.length > 0) say(changed.join(' '));
+  }, [key, say]);
+  return (
+    <div className={styles.stack}>
+      <StatusRegion message={message} />
+      <Text>{sentences.slice(0, viewers > 0 ? -1 : undefined).join(' ')}</Text>
       {viewers > 0 && (
         <Notice
           tone="warning"

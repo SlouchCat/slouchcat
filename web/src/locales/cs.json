@@ -3039,7 +3039,8 @@
           "duplicate": "Možné duplicity",
           "faulty": "Chybné položky",
           "unchanged": "Beze změny",
-          "blockedLocal": "Cíl v domácí síti není povolen"
+          "blockedLocal": "Cíl v domácí síti není povolen",
+          "wouldMiss": "Zmizely by"
         },
         "keptAlways": "Vždy zůstává: vlastní názvy, vlastní loga, skupiny, čísla kanálů, oblíbené diváků a přiřazení.",
         "missingNote": "Zmizelé kanály jsou před diváky skryté; jejich údaje zůstávají uložené.",
@@ -3102,18 +3103,41 @@
         "blockedLocal_other": "{{number}} položek odkazuje na cíle v domácí síti mimo povolené.",
         "blockedLocalBody": "Slouchcat je nevolal a nikdy se k nim nepřipojí, dokud jejich cíl pro tento zdroj nepovolíte.",
         "held": {
-          "missing": "Nový seznam má o {{percent}} kanálů méně než dosud. Slouchcat ho zadržel a žádný kanál neskryl.",
           "renamed_one": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
           "renamed_few": "V novém seznamu mají {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
           "renamed_many": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
           "renamed_other": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
-          "body": "Pokud ho přesto převezmete, Slouchcat použije přesně tento seznam. Pokud ho necháte být, zůstane vše jako dosud až do další aktualizace.",
-          "apply": "Přesto převzít seznam",
           "keep": "Nechat být",
           "applying": "Seznam zdroje „{{name}}“ se přebírá.",
           "applied": "Seznam se přebírá. Průběh uvidíte u zdroje.",
-          "toSource": "Ke zdroji"
-        }
+          "toSource": "Ke zdroji",
+          "missing": "Nový seznam má o {{share}} % méně kanálů než dosud. Slouchcat ho zadržel a žádné kanály neskryl.",
+          "applyMissing_one": "Přesto převzít a skrýt {{number}} kanál…",
+          "applyMissing_few": "Přesto převzít a skrýt {{number}} kanály…",
+          "applyMissing_many": "Přesto převzít a skrýt {{number}} kanálu…",
+          "applyMissing_other": "Přesto převzít a skrýt {{number}} kanálů…",
+          "applyRenamed_one": "Přesto převzít a změnit {{number}} název…",
+          "applyRenamed_few": "Přesto převzít a změnit {{number}} názvy…",
+          "applyRenamed_many": "Přesto převzít a změnit {{number}} názvu…",
+          "applyRenamed_other": "Přesto převzít a změnit {{number}} názvů…",
+          "bodyMissing": "Pokud seznam přesto převezmete, tyto kanály pro diváky zmizí; jejich údaje zůstanou uložené. Pokud ho necháte být, zůstane vše jako dosud až do další aktualizace.",
+          "bodyRenamed": "Pokud seznam přesto převezmete, dostanou tyto kanály název z nového seznamu; vlastní názvy zůstanou. Pokud ho necháte být, zůstane vše jako dosud až do další aktualizace.",
+          "confirmTitle": "Přesto převzít seznam zdroje „{{name}}“ takto?",
+          "confirmMissing_one": "{{number}} kanál v novém seznamu chybí a pro diváky zmizí. Oblíbené, číslo a skupiny zůstanou uložené a začnou znovu platit, až se kanál vrátí.",
+          "confirmMissing_few": "{{number}} kanály v novém seznamu chybí a pro diváky zmizí. Oblíbené, čísla a skupiny zůstanou uložené a začnou znovu platit, až se kanály vrátí.",
+          "confirmMissing_many": "{{number}} kanálu v novém seznamu chybí a pro diváky zmizí. Oblíbené, čísla a skupiny zůstanou uložené a začnou znovu platit, až se kanály vrátí.",
+          "confirmMissing_other": "{{number}} kanálů v novém seznamu chybí a pro diváky zmizí. Oblíbené, čísla a skupiny zůstanou uložené a začnou znovu platit, až se kanály vrátí.",
+          "confirmRenamed_one": "{{number}} kanál dostane název z nového seznamu. Vlastní názvy zůstanou.",
+          "confirmRenamed_few": "{{number}} kanály dostanou název z nového seznamu. Vlastní názvy zůstanou.",
+          "confirmRenamed_many": "{{number}} kanálu dostane název z nového seznamu. Vlastní názvy zůstanou.",
+          "confirmRenamed_other": "{{number}} kanálů dostane název z nového seznamu. Vlastní názvy zůstanou.",
+          "confirmAction": "Převzít"
+        },
+        "wouldMissNote": "Tyto kanály v novém seznamu chybí. Dokud je seznam zadržený, zůstanou pro diváky viditelné.",
+        "groupsSkipped_one": "{{number}} nová skupina nebyla vytvořena (nejvýše {{max}} na jeden běh). Přijde na řadu při dalším běhu.",
+        "groupsSkipped_few": "{{number}} nové skupiny nebyly vytvořeny (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
+        "groupsSkipped_many": "{{number}} nové skupiny nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
+        "groupsSkipped_other": "{{number}} nových skupin nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu."
       },
       "channels": {
         "title": "Kanály",
@@ -3199,7 +3223,8 @@
           "groups": "Skupiny",
           "duplicates": "Duplicity"
         },
-        "chooseLabel": "Vybrat {{name}}"
+        "chooseLabel": "Vybrat {{name}}",
+        "chooseLoaded": "Vybrat všechny kanály seznamu"
       },
       "editor": {
         "close": "Zavřít kanál",
@@ -3728,7 +3753,6 @@
         "appliesToMatches_other": "Platí pro {{number}} kanálů (všechny výsledky filtrů).",
         "apply": "Použít",
         "assign": "Přidělit čísla",
-        "close": "Zavřít",
         "enableBody": "Kanály se zobrazí divákům; kanály bez zdroje zůstanou vypnuté.",
         "disableBody": "Deaktivace kanály hned skryje pro vše nové a nic běžícího neukončí: přehrávání pokračuje, dokud divák neodejde, nejvýše 12 hodin. Okamžitě ukončit můžete u jednotlivého kanálu.",
         "group": "Skupina",
@@ -3752,20 +3776,24 @@
         "numbered_few": "{{number}} čísla přidělena.",
         "numbered_many": "{{number}} čísla přiděleno.",
         "numbered_other": "{{number}} čísel přiděleno.",
-        "partial_one": "{{number}} kanál zůstal beze změny:",
-        "partial_few": "{{number}} kanály zůstaly beze změny:",
-        "partial_many": "{{number}} kanálu zůstalo beze změny:",
-        "partial_other": "{{number}} kanálů zůstalo beze změny:",
-        "numberTaken": "{{name}}: číslo {{number}} už má {{other}}.",
-        "otherError": "{{name}}: nezměněno ({{code}}).",
-        "more": "… a {{number}} dalších."
+        "more": "… a {{number}} dalších.",
+        "numberTaken": "{{name}}: číslo už má {{other}}.",
+        "menu": "Akce…",
+        "numbersAll": "Přidělit všechna čísla…",
+        "refused_one": "Nic nepřiděleno: u {{number}} kanálu číslo nesedí.",
+        "refused_few": "Nic nepřiděleno: u {{number}} kanálů čísla nesedí.",
+        "refused_many": "Nic nepřiděleno: u {{number}} kanálu čísla nesedí.",
+        "refused_other": "Nic nepřiděleno: u {{number}} kanálů čísla nesedí.",
+        "outOfRange": "{{name}}: číslo mimo rozsah (nejvýše {{max}}).",
+        "rowError": "{{name}}: číslo není možné.",
+        "numberMin": "Alespoň 1.",
+        "tooMany": "Filtrům odpovídá více než {{max}} kanálů. Zužte je a zkuste to znovu."
       },
       "groups": {
         "intro": "Skupiny řadí kanály pro diváky. Nejsou to oprávnění: kdo smí sledovat živé TV, vidí všechny aktivní kanály.",
         "add": "Přidat skupinu",
         "addTitle": "Přidat skupinu",
         "editTitle": "Upravit skupinu „{{name}}“",
-        "close": "Zavřít skupinu",
         "caption": "Skupiny kanálů",
         "empty": "Žádné skupiny.",
         "columns": {
@@ -3811,7 +3839,14 @@
         "unpick": "Odebrat {{name}} ze skupiny",
         "sourceChannels": "Kanály této skupiny dodává zdroj „{{name}}“. Skupinu můžete přejmenovat a skrýt.",
         "save": "Uložit",
-        "saved": "Skupina „{{name}}“ je uložena."
+        "saved": "Skupina „{{name}}“ je uložena.",
+        "close": "Zavřít úpravy skupiny",
+        "strip": "Skupiny v číslech",
+        "countAll": "Skupiny",
+        "countVisible": "Viditelné pro diváky",
+        "countOwn": "Vlastní",
+        "hide": "Skrýt před diváky",
+        "show": "Zobrazit divákům"
       },
       "duplicates": {
         "intro": "Slouchcat rozpozná kanály, které nejspíš vysílají totéž. O tom, co patří k sobě, rozhodujete vy.",
@@ -3835,7 +3870,11 @@
         "dismissLabel": "{{names}}: není duplicita",
         "dismissed": "Slouchcat si pamatuje: {{names}} nejsou duplicity.",
         "firstOnly": "Prvních {{shown}} z {{total}} návrhů.",
-        "byHand": "Další kanály sloučíte ručně: na kartě „Kanály“ vyberte dva nebo více a klikněte na „Sloučit…“. Vrácení zpět: v kanálu v části „Zdroje“ → „Oddělit jako samostatný kanál“."
+        "byHand": "Další kanály sloučíte ručně: na kartě „Kanály“ vyberte dva nebo více a klikněte na „Sloučit…“. Vrácení zpět: v kanálu v části „Zdroje“ → „Oddělit jako samostatný kanál“.",
+        "strip": "Duplicity v číslech",
+        "suggestions": "Návrhy",
+        "dismissTitle": "Zapamatovat si {{names}} jako „Není duplicita“?",
+        "dismissBody": "Slouchcat pak tyto kanály už nebude navrhovat ke sloučení. Nelze to vrátit zpět; ručně je můžete sloučit i nadále."
       },
       "merge": {
         "title": "Sloučit kanály",

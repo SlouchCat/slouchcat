@@ -2948,7 +2948,8 @@
           "duplicate": "Possíveis duplicados",
           "faulty": "Entradas com erros",
           "unchanged": "Sem alterações",
-          "blockedLocal": "Destino na rede doméstica não permitido"
+          "blockedLocal": "Destino na rede doméstica não permitido",
+          "wouldMiss": "Desapareceriam"
         },
         "keptAlways": "Mantêm-se sempre: nomes próprios, logótipos próprios, grupos, números de canal, os favoritos dos espectadores e as atribuições.",
         "missingNote": "Os canais desaparecidos ficam ocultos para os espectadores; os seus dados continuam guardados.",
@@ -3008,17 +3009,35 @@
         "blockedLocal_other": "{{number}} entradas apontam para destinos na rede doméstica fora dos permitidos.",
         "blockedLocalBody": "O Slouchcat não as contactou e nunca se liga a elas enquanto não permitir o respetivo destino para esta fonte.",
         "held": {
-          "missing": "A nova lista tem menos {{percent}} de canais do que antes. O Slouchcat reteve-a e não ocultou nenhum canal.",
           "renamed_one": "Na nova lista, {{after}} de {{before}} canais mudou de nome ao mesmo tempo. O Slouchcat reteve-a e não alterou nada.",
           "renamed_many": "Na nova lista, {{after}} de {{before}} canais mudaram de nome ao mesmo tempo. O Slouchcat reteve-a e não alterou nada.",
           "renamed_other": "Na nova lista, {{after}} de {{before}} canais mudaram de nome ao mesmo tempo. O Slouchcat reteve-a e não alterou nada.",
-          "body": "Se a incorporar mesmo assim, o Slouchcat aplica exatamente esta lista. Se a deixar como está, tudo fica como estava até à próxima atualização.",
-          "apply": "Incorporar a lista mesmo assim",
           "keep": "Manter assim",
           "applying": "A lista da fonte «{{name}}» está a ser incorporada.",
           "applied": "A lista está a ser incorporada. O progresso aparece na fonte.",
-          "toSource": "Ir para a fonte"
-        }
+          "toSource": "Ir para a fonte",
+          "missing": "A nova lista tem menos {{share}}% de canais do que antes. O Slouchcat reteve-a e não ocultou nenhum canal.",
+          "applyMissing_one": "Incorporar mesmo assim e ocultar {{number}} canal…",
+          "applyMissing_many": "Incorporar mesmo assim e ocultar {{number}} de canais…",
+          "applyMissing_other": "Incorporar mesmo assim e ocultar {{number}} canais…",
+          "applyRenamed_one": "Incorporar mesmo assim e alterar {{number}} nome…",
+          "applyRenamed_many": "Incorporar mesmo assim e alterar {{number}} de nomes…",
+          "applyRenamed_other": "Incorporar mesmo assim e alterar {{number}} nomes…",
+          "bodyMissing": "Se a incorporar mesmo assim, estes canais desaparecem para os espectadores; os seus dados continuam guardados. Se a deixar assim, tudo fica como antes até à próxima atualização.",
+          "bodyRenamed": "Se a incorporar mesmo assim, estes canais recebem o nome da nova lista; os nomes próprios mantêm-se. Se a deixar assim, tudo fica como antes até à próxima atualização.",
+          "confirmTitle": "Incorporar mesmo assim a lista da fonte «{{name}}»?",
+          "confirmMissing_one": "{{number}} canal não consta da nova lista e desaparece para os espectadores. Os favoritos, o número e os grupos continuam guardados e voltam a aplicar-se quando o canal regressar.",
+          "confirmMissing_many": "{{number}} de canais não constam da nova lista e desaparecem para os espectadores. Os favoritos, os números e os grupos continuam guardados e voltam a aplicar-se quando os canais regressarem.",
+          "confirmMissing_other": "{{number}} canais não constam da nova lista e desaparecem para os espectadores. Os favoritos, os números e os grupos continuam guardados e voltam a aplicar-se quando os canais regressarem.",
+          "confirmRenamed_one": "{{number}} canal recebe o nome da nova lista. Os nomes próprios mantêm-se.",
+          "confirmRenamed_many": "{{number}} de canais recebem o nome da nova lista. Os nomes próprios mantêm-se.",
+          "confirmRenamed_other": "{{number}} canais recebem o nome da nova lista. Os nomes próprios mantêm-se.",
+          "confirmAction": "Incorporar"
+        },
+        "wouldMissNote": "Estes canais não constam da nova lista. Enquanto a lista estiver retida, continuam visíveis para os espectadores.",
+        "groupsSkipped_one": "{{number}} grupo novo não criado (no máximo {{max}} por importação). Será criado na próxima importação.",
+        "groupsSkipped_many": "{{number}} de grupos novos não criados (no máximo {{max}} por execução). Serão criados na próxima execução.",
+        "groupsSkipped_other": "{{number}} grupos novos não criados (no máximo {{max}} por importação). Serão criados na próxima importação."
       },
       "channels": {
         "title": "Canais",
@@ -3100,7 +3119,8 @@
           "groups": "Grupos",
           "duplicates": "Duplicados"
         },
-        "chooseLabel": "Selecionar {{name}}"
+        "chooseLabel": "Selecionar {{name}}",
+        "chooseLoaded": "Selecionar todos os canais da lista"
       },
       "editor": {
         "close": "Fechar canal",
@@ -3596,7 +3616,6 @@
         "appliesToMatches_other": "Aplica-se a {{number}} canais (todos os resultados dos filtros).",
         "apply": "Aplicar",
         "assign": "Atribuir números",
-        "close": "Fechar",
         "enableBody": "Os canais ficam visíveis para os espectadores; os canais sem fonte continuam desativados.",
         "disableBody": "Desativar oculta de imediato os canais para tudo o que for novo e não termina nada do que está em curso: as reproduções continuam até o espectador sair, no máximo durante 12 horas. Para terminar de imediato, use o canal individual.",
         "group": "Grupo",
@@ -3618,19 +3637,23 @@
         "numbered_one": "{{number}} número atribuído.",
         "numbered_many": "{{number}} de números atribuídos.",
         "numbered_other": "{{number}} números atribuídos.",
-        "partial_one": "{{number}} canal ficou sem alterações:",
-        "partial_many": "{{number}} de canais ficaram sem alterações:",
-        "partial_other": "{{number}} canais ficaram sem alterações:",
-        "numberTaken": "{{name}}: {{other}} já tem o número {{number}}.",
-        "otherError": "{{name}}: não alterado ({{code}}).",
-        "more": "… e mais {{number}}."
+        "more": "… e mais {{number}}.",
+        "numberTaken": "{{name}}: número já atribuído a {{other}}.",
+        "menu": "Ações…",
+        "numbersAll": "Atribuir todos os números…",
+        "refused_one": "Nada atribuído: o número não serve para {{number}} canal.",
+        "refused_many": "Nada atribuído: os números não servem para {{number}} de canais.",
+        "refused_other": "Nada atribuído: os números não servem para {{number}} canais.",
+        "outOfRange": "{{name}}: número fora do intervalo (no máximo {{max}}).",
+        "rowError": "{{name}}: número impossível.",
+        "numberMin": "No mínimo 1.",
+        "tooMany": "Os filtros encontram mais de {{max}} canais. Restrinja-os e tente novamente."
       },
       "groups": {
         "intro": "Os grupos organizam os canais para os espectadores. Não são permissões: quem pode ver TV em direto vê todos os canais ativos.",
         "add": "Adicionar grupo",
         "addTitle": "Adicionar grupo",
         "editTitle": "Editar o grupo «{{name}}»",
-        "close": "Fechar grupo",
         "caption": "Grupos de canais",
         "empty": "Não há grupos.",
         "columns": {
@@ -3673,7 +3696,14 @@
         "unpick": "Tirar {{name}} do grupo",
         "sourceChannels": "A fonte «{{name}}» fornece os canais deste grupo. Pode mudar o nome do grupo e ocultá-lo.",
         "save": "Guardar",
-        "saved": "Grupo «{{name}}» guardado."
+        "saved": "Grupo «{{name}}» guardado.",
+        "close": "Fechar a edição do grupo",
+        "strip": "Grupos em números",
+        "countAll": "Grupos",
+        "countVisible": "Visíveis aos espectadores",
+        "countOwn": "Próprios",
+        "hide": "Ocultar aos espectadores",
+        "show": "Mostrar aos espectadores"
       },
       "duplicates": {
         "intro": "O Slouchcat deteta canais que provavelmente transmitem o mesmo. A decisão sobre o que vai junto é sua.",
@@ -3697,7 +3727,11 @@
         "dismissLabel": "{{names}}: não é duplicado",
         "dismissed": "O Slouchcat fica a saber: {{names}} não são duplicados.",
         "firstOnly": "As primeiras {{shown}} de {{total}} sugestões.",
-        "byHand": "Os outros canais unem-se manualmente: no separador «Canais», selecione dois ou mais e prima «Unir…». Para anular: no canal, em «Fontes» → «Separar como canal próprio»."
+        "byHand": "Os outros canais unem-se manualmente: no separador «Canais», selecione dois ou mais e prima «Unir…». Para anular: no canal, em «Fontes» → «Separar como canal próprio».",
+        "strip": "Duplicados em números",
+        "suggestions": "Sugestões",
+        "dismissTitle": "Marcar {{names}} como «Não é duplicado»?",
+        "dismissBody": "O Slouchcat deixa de sugerir a união destes canais. Isto não pode ser anulado; pode continuar a uni-los manualmente."
       },
       "merge": {
         "title": "Unir canais",

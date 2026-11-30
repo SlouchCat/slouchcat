@@ -9,6 +9,7 @@ import type {
   LiveCategory,
   LiveChannelUpdate,
   LiveBulkRequest,
+  LiveBulkResult,
   LiveGroupWrite,
   LiveImportItemKind,
   LiveMergeRequest,
@@ -246,9 +247,20 @@ export const stopLiveIngest = (channelId: number) =>
 export const applyHeldLiveImport = (importId: number) =>
   request(api.POST('/admin/live/imports/{importId}/apply', { params: { path: { importId } } }));
 
-/** One action of the BulkBar (LA-05) on chosen ids or on every channel of a filter. */
-export const bulkUpdateLiveChannels = (body: LiveBulkRequest) =>
-  request(api.POST('/admin/live/channels/bulk', { body }));
+/**
+ * One action of the BulkBar (LA-05) on chosen ids or on every channel of a filter. «Nummern
+ * vergeben» is all or nothing: a 409 carries the refused rows as a `LiveBulkResult` (no problem
+ * body), returned here with `refused` so the dialog lists them; nothing changed then.
+ */
+export async function bulkUpdateLiveChannels(
+  body: LiveBulkRequest,
+): Promise<LiveBulkResult & { refused?: true }> {
+  const result = await api.POST('/admin/live/channels/bulk', { body });
+  const refused = result.error as Partial<LiveBulkResult> | undefined;
+  if (result.response.status === 409 && Array.isArray(refused?.errors))
+    return { changed: 0, errors: refused.errors, refused: true };
+  return request(Promise.resolve(result));
+}
 
 /** The channel groups (LA-08), from the lists and own ones, in their order; hidden ones too. */
 export const liveGroupsQuery = queryOptions({

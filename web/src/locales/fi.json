@@ -2857,7 +2857,8 @@
           "duplicate": "Mahdolliset kaksoiskappaleet",
           "faulty": "Virheelliset merkinnät",
           "unchanged": "Ennallaan",
-          "blockedLocal": "Kotiverkon kohde ei ole sallittu"
+          "blockedLocal": "Kotiverkon kohde ei ole sallittu",
+          "wouldMiss": "Katoaisivat"
         },
         "keptAlways": "Aina säilyvät: omat nimet, omat logot, ryhmät, kanavanumerot, katsojien suosikit ja kohdistukset.",
         "missingNote": "Kadonneet kanavat on piilotettu katsojilta; niiden tiedot pysyvät tallessa.",
@@ -2914,16 +2915,29 @@
         "blockedLocal_other": "{{number}} merkintää osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
         "blockedLocalBody": "Slouchcat ei ole kutsunut niitä eikä koskaan yhdistä niihin, ennen kuin niiden kohde sallitaan tälle lähteelle.",
         "held": {
-          "missing": "Uudessa listassa on {{percent}} vähemmän kanavia kuin ennen. Slouchcat pidätti sen eikä piilottanut yhtään kanavaa.",
           "renamed_one": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
           "renamed_other": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
-          "body": "Jos lista tuodaan silti, Slouchcat ottaa käyttöön juuri tämän listan. Jos listaa ei tuoda, kaikki pysyy ennallaan seuraavaan päivitykseen asti.",
-          "apply": "Tuo lista silti",
           "keep": "Jätä ennalleen",
           "applying": "Lähteen ”{{name}}” listaa tuodaan.",
           "applied": "Listaa tuodaan. Edistyminen näkyy lähteen kohdalla.",
-          "toSource": "Lähteeseen"
-        }
+          "toSource": "Lähteeseen",
+          "missing": "Uudessa listassa on {{share}} % vähemmän kanavia kuin aiemmin. Slouchcat pidätti listan eikä piilottanut yhtään kanavaa.",
+          "applyMissing_one": "Tuo silti ja piilota {{number}} kanava…",
+          "applyMissing_other": "Tuo silti ja piilota {{number}} kanavaa…",
+          "applyRenamed_one": "Tuo silti ja muuta {{number}} nimi…",
+          "applyRenamed_other": "Tuo silti ja muuta {{number}} nimeä…",
+          "bodyMissing": "Jos lista tuodaan silti, nämä kanavat katoavat katsojilta; niiden tiedot pysyvät tallessa. Jos lista jätetään ennalleen, kaikki pysyy entisellään seuraavaan päivitykseen asti.",
+          "bodyRenamed": "Jos lista tuodaan silti, nämä kanavat saavat nimen uudesta listasta; omat nimet säilyvät. Jos lista jätetään ennalleen, kaikki pysyy entisellään seuraavaan päivitykseen asti.",
+          "confirmTitle": "Tuodaanko lähteen ”{{name}}” lista silti tällaisenaan?",
+          "confirmMissing_one": "{{number}} kanava puuttuu uudesta listasta ja katoaa katsojilta. Suosikit, numero ja ryhmät pysyvät tallessa ja ovat taas voimassa, kun kanava palaa.",
+          "confirmMissing_other": "{{number}} kanavaa puuttuu uudesta listasta ja katoaa katsojilta. Suosikit, numerot ja ryhmät pysyvät tallessa ja ovat taas voimassa, kun kanavat palaavat.",
+          "confirmRenamed_one": "{{number}} kanava saa nimen uudesta listasta. Omat nimet säilyvät.",
+          "confirmRenamed_other": "{{number}} kanavaa saa nimen uudesta listasta. Omat nimet säilyvät.",
+          "confirmAction": "Tuo"
+        },
+        "wouldMissNote": "Nämä kanavat puuttuvat uudesta listasta. Niin kauan kuin lista on pidätetty, ne näkyvät yhä katsojille.",
+        "groupsSkipped_one": "{{number}} uusi ryhmä jäi luomatta (enintään {{max}} kerralla). Se luodaan seuraavalla kerralla.",
+        "groupsSkipped_other": "{{number}} uutta ryhmää jäi luomatta (enintään {{max}} kerralla). Ne luodaan seuraavalla kerralla."
       },
       "channels": {
         "title": "Kanavat",
@@ -3001,7 +3015,8 @@
           "groups": "Ryhmät",
           "duplicates": "Kaksoiskappaleet"
         },
-        "chooseLabel": "Valitse {{name}}"
+        "chooseLabel": "Valitse {{name}}",
+        "chooseLoaded": "Valitse kaikki listan kanavat"
       },
       "editor": {
         "close": "Sulje kanava",
@@ -3464,7 +3479,6 @@
         "appliesToMatches_other": "Koskee {{number}} kanavaa (kaikki suodattimien osumat).",
         "apply": "Käytä",
         "assign": "Anna numerot",
-        "close": "Sulje",
         "enableBody": "Kanavat tulevat katsojien näkyviin; kanavat, joilla ei ole lähdettä, pysyvät pois käytöstä.",
         "disableBody": "Käytöstä poistaminen piilottaa kanavat heti uusilta katselukerroilta eikä lopeta mitään käynnissä olevaa: toistot jatkuvat, kunnes katsoja lopettaa, enintään 12 tuntia. Heti lopettaa voi yksittäisen kanavan kohdalla.",
         "group": "Ryhmä",
@@ -3484,18 +3498,22 @@
         "changed_other": "{{number}} kanavaa muutettu.",
         "numbered_one": "{{number}} numero annettu.",
         "numbered_other": "{{number}} numeroa annettu.",
-        "partial_one": "{{number}} kanava jäi ennalleen:",
-        "partial_other": "{{number}} kanavaa jäi ennalleen:",
-        "numberTaken": "{{name}}: numero {{number}} on jo kanavalla {{other}}.",
-        "otherError": "{{name}}: ei muutettu ({{code}}).",
-        "more": "… ja {{number}} muuta."
+        "more": "… ja {{number}} muuta.",
+        "numberTaken": "{{name}}: numero on jo käytössä ({{other}}).",
+        "menu": "Toiminnot…",
+        "numbersAll": "Anna kaikki numerot…",
+        "refused_one": "Mitään ei annettu: numero ei sovi {{number}} kanavalle.",
+        "refused_other": "Mitään ei annettu: numerot eivät sovi {{number}} kanavalle.",
+        "outOfRange": "{{name}}: numero sallitun alueen ulkopuolella (enintään {{max}}).",
+        "rowError": "{{name}}: numero ei ole mahdollinen.",
+        "numberMin": "Vähintään 1.",
+        "tooMany": "Suodattimet osuvat yli {{max}} kanavaan. Rajaa niitä ja yritä uudelleen."
       },
       "groups": {
         "intro": "Ryhmät järjestävät kanavat katsojille. Ne eivät ole oikeuksia: jokainen, jolla on Live-TV:n oikeus, näkee kaikki käytössä olevat kanavat.",
         "add": "Lisää ryhmä",
         "addTitle": "Lisää ryhmä",
         "editTitle": "Muokkaa ryhmää ”{{name}}”",
-        "close": "Sulje ryhmä",
         "caption": "Kanavaryhmät",
         "empty": "Ei ryhmiä.",
         "columns": {
@@ -3535,7 +3553,14 @@
         "unpick": "Poista {{name}} ryhmästä",
         "sourceChannels": "Tämän ryhmän kanavat tulevat lähteestä ”{{name}}”. Ryhmän voi nimetä uudelleen ja piilottaa.",
         "save": "Tallenna",
-        "saved": "Ryhmä ”{{name}}” on tallennettu."
+        "saved": "Ryhmä ”{{name}}” on tallennettu.",
+        "close": "Sulje ryhmän muokkaus",
+        "strip": "Ryhmät lukuina",
+        "countAll": "Ryhmät",
+        "countVisible": "Näkyy katsojille",
+        "countOwn": "Omat",
+        "hide": "Piilota katsojilta",
+        "show": "Näytä katsojille"
       },
       "duplicates": {
         "intro": "Slouchcat tunnistaa kanavat, jotka luultavasti näyttävät samaa. Päätä itse, mitkä kuuluvat yhteen.",
@@ -3559,7 +3584,11 @@
         "dismissLabel": "{{names}}: ei kaksoiskappale",
         "dismissed": "Slouchcat muistaa: {{names}} eivät ole kaksoiskappaleita.",
         "firstOnly": "Ensimmäiset {{shown}}/{{total}} ehdotusta.",
-        "byHand": "Muut kanavat yhdistetään käsin: valitse välilehdellä ”Kanavat” kaksi tai useampia ja paina ”Yhdistä…”. Kumoaminen: kanavan kohdassa ”Lähteet” → ”Erota omaksi kanavaksi”."
+        "byHand": "Muut kanavat yhdistetään käsin: valitse välilehdellä ”Kanavat” kaksi tai useampia ja paina ”Yhdistä…”. Kumoaminen: kanavan kohdassa ”Lähteet” → ”Erota omaksi kanavaksi”.",
+        "strip": "Kaksoiskappaleet lukuina",
+        "suggestions": "Ehdotukset",
+        "dismissTitle": "Muistetaanko {{names}} merkinnällä ”Ei kaksoiskappale”?",
+        "dismissBody": "Slouchcat ei sen jälkeen enää ehdota näiden kanavien yhdistämistä. Tätä ei voi kumota; käsin ne voi yhä yhdistää."
       },
       "merge": {
         "title": "Yhdistä kanavat",

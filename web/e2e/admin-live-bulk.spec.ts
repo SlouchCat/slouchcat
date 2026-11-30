@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { channelRow, groups, sources, stubLive } from './admin-live-stubs';
+import { assignRefused, channelRow, groups, sources, stubLive } from './admin-live-stubs';
 import {
   expectFocusOn,
   expectNoFocusTrap,
@@ -21,7 +21,7 @@ const TOTAL = 10_000;
 test('BulkBar: choose rows, widen to every match, one dialog per action @keyboard', async ({
   page,
 }) => {
-  const calls = await stubLive(page, (method, path, url) => {
+  const calls = await stubLive(page, async (method, path, url, route) => {
     if (method === 'GET' && path === '/sources') return sources;
     if (method === 'GET' && path === '/groups') return groups;
     if (method === 'GET' && path === '/duplicates') return { items: [], total: 0, offset: 0 };
@@ -46,11 +46,11 @@ test('BulkBar: choose rows, widen to every match, one dialog per action @keyboar
     }
     if (method === 'POST' && path === '/channels/bulk') {
       const body = (calls.at(-1)?.body ?? {}) as { action?: string };
-      if (body.action === 'assign_numbers')
-        return {
-          changed: 1,
-          errors: [{ channelId: 3, code: 'number_taken', otherChannelId: 40 }],
-        };
+      // All or nothing: a number another channel holds refuses the whole numbering (409).
+      if (body.action === 'assign_numbers') {
+        await route.fulfill({ status: 409, json: assignRefused });
+        return 'handled';
+      }
       return { changed: 3, errors: [] };
     }
     return undefined;
@@ -74,6 +74,8 @@ test('BulkBar: choose rows, widen to every match, one dialog per action @keyboar
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   await expect(bar).toContainText('3 ausgewählt');
+  // Every match only once every row read so far is chosen (15 section 3.5).
+  await expect(bar.getByRole('button', { name: /Treffer auswählen/ })).toHaveCount(0);
 
   // «Zu Gruppe hinzufügen …»: the dialog names its group and how many channels it touches.
   await bar.getByRole('button', { name: 'Zu Gruppe hinzufügen …' }).press('Enter');
@@ -98,17 +100,32 @@ test('BulkBar: choose rows, widen to every match, one dialog per action @keyboar
   await page.keyboard.type('101');
   await expect(numbers.getByRole('radio', { name: 'überschreiben' })).toBeChecked();
   await numbers.getByRole('button', { name: 'Nummern vergeben' }).press('Enter');
-  await expect(numbers).toContainText('1 Sender blieb unverändert:');
-  await expect(numbers).toContainText('Testkanal 3: Nummer 40 hat schon Testkanal 40.');
+  // Nothing changed; the dialog stays open and names every row with its reason.
+  await expect(numbers).toContainText('Nichts vergeben: Für 2 Sender passen die Nummern nicht.');
+  await expect(numbers).toContainText('Testkanal 3: Nummer schon vergeben an Testkanal 40.');
+  await expect(numbers).toContainText('Testkanal 2: Nummer ausserhalb des Bereichs');
+  await expect(page.getByText(/Nummern? vergeben\.$/)).toHaveCount(0);
+  // A start of 0 is an error at the field, before anything is sent.
+  await numbers.getByRole('textbox', { name: 'Nummern ab' }).fill('0');
+  await numbers.getByRole('button', { name: 'Nummern vergeben' }).press('Enter');
+  await expect(numbers).toContainText('Mindestens 1.');
   const assign = calls.filter((call) => call.url === '/channels/bulk').at(-1);
   expect(assign?.body).toMatchObject({
     ids: [1, 2, 3],
     action: 'assign_numbers',
     numbers: { start: 101, step: 1, overwrite: true },
   });
-  await numbers.getByRole('button', { name: 'Schliessen' }).press('Enter');
+  expect(calls.filter((call) => call.url === '/channels/bulk')).toHaveLength(2);
+  await numbers.getByRole('button', { name: 'Abbrechen' }).press('Enter');
   await expect(numbers).toHaveCount(0);
 
+  // The box in the header chooses every row read so far; then «Alle 10'000 Treffer auswählen».
+  const all = table.getByRole('checkbox', { name: 'Alle Sender der Liste auswählen' });
+  await all.focus();
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Space');
+  await expect(all).toBeChecked();
+  await expect(bar).not.toContainText('3 ausgewählt');
   // «Alle 10'000 Treffer auswählen»: the boxes stay ticked, the action goes to the filter.
   await bar.getByRole('button', { name: /^Alle 10.000 Treffer auswählen$/ }).press('Enter');
   await expect(bar).toContainText(/Alle 10.000 Treffer ausgewählt/);
@@ -125,7 +142,8 @@ test('BulkBar: choose rows, widen to every match, one dialog per action @keyboar
   expect(calls.filter((call) => call.url === '/channels/bulk')).toHaveLength(2);
   await bar.getByRole('button', { name: 'Aktivieren', exact: true }).press('Enter');
   const on = page.getByRole('dialog', { name: 'Sender aktivieren' });
-  await on.getByRole('button', { name: 'Anwenden' }).press('Enter');
+  // The button says what it does.
+  await on.getByRole('button', { name: 'Aktivieren' }).press('Enter');
   // The dialog closes once the server answered.
   await expect(on).toHaveCount(0);
   expect(calls.filter((call) => call.url === '/channels/bulk').at(-1)?.body).toEqual({
@@ -166,7 +184,10 @@ test('«Nummern vergeben …» in the head numbers every match of the filters @k
     return undefined;
   });
   await page.goto('/admin/live/channels?sort=name');
-  await page.getByRole('button', { name: 'Nummern vergeben …' }).press('Enter');
+  // The button waits for the list: without channels there is nothing to number.
+  const numbersAll = page.getByRole('button', { name: 'Alle Nummern vergeben …' });
+  await expect(numbersAll).toBeEnabled();
+  await numbersAll.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Nummern vergeben' });
   await expect(dialog).toContainText('In der aktuellen Sortierung (Name).');
   await expect(dialog).toContainText('Gilt für 3 Sender (alle Treffer der Filter).');
@@ -184,6 +205,41 @@ test('«Nummern vergeben …» in the head numbers every match of the filters @k
     action: 'assign_numbers',
     numbers: { start: 1, step: 10, overwrite: false },
   });
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+});
+
+test('on a phone the BulkBar holds its actions in one menu @keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubLive(page, (method, path, url) => {
+    if (method === 'GET' && path === '/sources') return sources;
+    if (method === 'GET' && path === '/groups') return groups;
+    if (method === 'GET' && path === '/duplicates') return { items: [], total: 0, offset: 0 };
+    if (method === 'GET' && path === '/channels')
+      return {
+        items: [1, 2, 3].map(channelRow),
+        total: 3,
+        offset: Number(url.searchParams.get('offset') ?? 0),
+        counts: { active: 3, total: 3, byStatus: {} },
+      };
+    return undefined;
+  });
+  await page.goto('/admin/live/channels');
+  const table = page.getByRole('table', { name: 'Sender von Live-TV' });
+  await table.getByRole('checkbox', { name: 'Testkanal 1 auswählen' }).focus();
+  await page.keyboard.press('Space');
+  const bar = page.getByRole('region', { name: 'Massenbearbeitung' });
+  await expect(bar).toContainText('1 ausgewählt');
+  // The buttons give way to «Aktionen …»; the bar stays low.
+  await expect(bar.getByRole('button', { name: 'Deaktivieren' })).toBeHidden();
+  const box = await bar.boundingBox();
+  expect(box?.height ?? 0).toBeLessThan(140);
+  await bar.getByRole('button', { name: 'Aktionen …' }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Deaktivieren' }).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Sender deaktivieren' })).toContainText(
+    'Gilt für 1 Sender.',
+  );
+  await page.keyboard.press('Escape');
   await resetFocus(page);
   await expectNoFocusTrap(page);
 });

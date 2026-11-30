@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { ButtonLink, Notice, Skeleton, TextLink } from '@/ui';
-import { AdminPage, AriaButton, StatusRegion, afterRender, useStatusMessage } from '@/ui/aria';
+import {
+  AdminPage,
+  AriaButton,
+  ConfirmDialog,
+  StatusRegion,
+  afterRender,
+  useStatusMessage,
+} from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
 import { clockText, codeText, liveProblem } from './format';
 import { ImportView } from './ImportView';
@@ -40,7 +47,6 @@ function ImportContent() {
   const now = useNow();
   const locale = intlLocale(i18n.language);
   const number = new Intl.NumberFormat(locale);
-  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   const params = route.useParams();
   const sourceId = Number(params.sourceId);
   const importId = Number(params.importId);
@@ -69,6 +75,17 @@ function ImportContent() {
   });
   const data = run.data;
   const held = data?.outcome === 'held' ? data.heldReason : undefined;
+  // What taking over the held list changes: the channels that would go, or the new names.
+  const affected = held ? (held.kind === 'renamed' ? held.after : held.before - held.after) : 0;
+  const [confirming, setConfirming] = useState(false);
+  const applyNow = () =>
+    apply.mutate(undefined, {
+      // The button gives way to «Zur Quelle»; the focus follows it.
+      onSuccess: () =>
+        void afterRender().then(() =>
+          heldActions.current?.querySelector<HTMLElement>('a[href]')?.focus(),
+        ),
+    });
   const title = t('admin.live.import.heading', {
     name: source.data?.name ?? '',
     time: data ? clockText(data.startedAt, now, locale) : '',
@@ -98,9 +115,9 @@ function ImportContent() {
                     before: number.format(held.before),
                   })
                 : t('admin.live.import.held.missing', {
-                    percent:
+                    share:
                       held && held.before > 0
-                        ? percent.format((held.before - held.after) / held.before)
+                        ? number.format(Math.round((affected / held.before) * 100))
                         : '–',
                   })
             }
@@ -112,27 +129,25 @@ function ImportContent() {
                   </TextLink>
                 ) : (
                   <>
-                    <AriaButton
-                      variant="primary"
-                      isPending={apply.isPending}
-                      onPress={() =>
-                        apply.mutate(undefined, {
-                          // The button gives way to «Zur Quelle»; the focus follows it.
-                          onSuccess: () =>
-                            void afterRender().then(() =>
-                              heldActions.current?.querySelector<HTMLElement>('a[href]')?.focus(),
-                            ),
-                        })
-                      }
-                    >
-                      {t('admin.live.import.held.apply')}
-                    </AriaButton>
+                    {/* Leaving it as it is changes nothing: the main button. */}
                     <ButtonLink
                       href={`${paths.adminLiveSources}?open=${sourceId}`}
-                      variant="secondary"
+                      variant="primary"
                     >
                       {t('admin.live.import.held.keep')}
                     </ButtonLink>
+                    <AriaButton
+                      variant="secondary"
+                      isPending={apply.isPending}
+                      onPress={() => setConfirming(true)}
+                    >
+                      {t(
+                        held?.kind === 'renamed'
+                          ? 'admin.live.import.held.applyRenamed'
+                          : 'admin.live.import.held.applyMissing',
+                        { count: affected, number: number.format(affected) },
+                      )}
+                    </AriaButton>
                   </>
                 )}
               </span>
@@ -140,9 +155,28 @@ function ImportContent() {
           >
             {apply.isSuccess
               ? t('admin.live.import.held.applied')
-              : t('admin.live.import.held.body')}
+              : t(
+                  held?.kind === 'renamed'
+                    ? 'admin.live.import.held.bodyRenamed'
+                    : 'admin.live.import.held.bodyMissing',
+                )}
           </Notice>
         )}
+        <ConfirmDialog
+          isOpen={confirming}
+          onOpenChange={setConfirming}
+          tone="danger"
+          title={t('admin.live.import.held.confirmTitle', { name: source.data?.name ?? '' })}
+          body={t(
+            held?.kind === 'renamed'
+              ? 'admin.live.import.held.confirmRenamed'
+              : 'admin.live.import.held.confirmMissing',
+            { count: affected, number: number.format(affected) },
+          )}
+          confirmLabel={t('admin.live.import.held.confirmAction')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={applyNow}
+        />
         {apply.error && <Notice tone="danger" title={liveProblem(t, apply.error)} />}
         {run.isPending && <Skeleton shape="block" />}
         {data?.outcome === 'failed' && (
