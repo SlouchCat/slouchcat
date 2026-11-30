@@ -19,19 +19,18 @@ func (noLocationStorage) SetReserve(context.Context, model.LiveStorageReserveUpd
 // LTV-019.13, 15 LA-16 «Mindestens frei lassen: Timeshift»: updateLiveStorageLocation takes only the
 // sent fields of the reserve and answers the location with it, a value out of range is 422 on its
 // field, another role 404, a location without a row 409 no_location; getLiveStorage carries the
-// reserve that is set beside the one in force.
+// reserve that is set beside the one in force. Through the location of the fixture (storage.Manager,
+// test free space of 1000 GB): the factory reserve is the larger of 5 GB and 5 %.
 func TestLiveTimeshiftStorageReserve(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
-	fake := newLiveTimeshiftFake()
-	opts := pf.opts
-	fake.wire(&opts)
-	h := NewHandler(opts)
+	h := pf.h
 	path := BasePath + "/admin/live/storage/timeshift"
 
 	var st gen.LiveStorage
 	decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/storage", "p18", "", nil), &st)
-	if r := st.Locations[0].Reserve; r == nil || *r != (gen.LiveStorageReserve{Bytes: 5 << 30, Pct: 5}) || st.Locations[0].ReserveBytes != 25<<30 {
+	if r := st.Locations[0].Reserve; r == nil || *r != (gen.LiveStorageReserve{Bytes: 5_000_000_000, Pct: 5}) ||
+		st.Locations[0].ReserveBytes != liveStorageTotal/20 {
 		t.Fatalf("factory reserve %+v, in force %d", r, st.Locations[0].ReserveBytes)
 	}
 
@@ -65,8 +64,9 @@ func TestLiveTimeshiftStorageReserve(t *testing.T) {
 			t.Errorf("%s: %d %s, want 422 %s out_of_range", body, rec.Code, rec.Body.String(), field)
 		}
 	}
-	if fake.reserve != (model.LiveStorageReserve{Bytes: 100 << 30}) {
-		t.Errorf("a refused change was stored: %+v", fake.reserve)
+	decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/storage", "p18", "", nil), &st)
+	if r := st.Locations[0].Reserve; r == nil || *r != (gen.LiveStorageReserve{Bytes: 100 << 30}) {
+		t.Errorf("a refused change was stored: %+v", r)
 	}
 
 	for _, role := range []string{"recordings", "startbuffer"} {
@@ -76,7 +76,8 @@ func TestLiveTimeshiftStorageReserve(t *testing.T) {
 		}
 	}
 
-	opts.LiveStorage = noLocationStorage{fake}
+	opts := pf.opts
+	opts.LiveStorage = noLocationStorage{pf.live.storage}
 	rec = send(t, NewHandler(opts), http.MethodPatch, path, "p18", `{"reserve":{"pct":5}}`, nil)
 	var p gen.Problem
 	decode(t, rec, &p)

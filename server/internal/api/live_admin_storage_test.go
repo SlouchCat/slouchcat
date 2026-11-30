@@ -16,13 +16,16 @@ type hangingStorage struct{ LiveStorageService }
 
 const storageConfirmation = "0123456789abcdef0123456789abcdef"
 
+// storageHangingPath is the folder of hangingStorage (no folder of the machine is read).
+const storageHangingPath = "/mnt/fiktiv-ssd/timeshift"
+
 func (hangingStorage) Storage(context.Context) (model.LiveStorage, error) {
-	return model.LiveStorage{Locations: []model.LiveStorageLocation{{Role: model.LiveStorageRoleTimeshift, Path: liveFakeOtherPath,
+	return model.LiveStorage{Locations: []model.LiveStorageLocation{{Role: model.LiveStorageRoleTimeshift, Path: storageHangingPath,
 		Health: model.LiveStorageMissing, CapReached: true, NotResponding: true}}}, nil
 }
 
 func (hangingStorage) Candidates(context.Context) ([]model.LiveStorageCandidate, error) {
-	return []model.LiveStorageCandidate{{Path: liveFakeOtherPath, NotResponding: true}}, nil
+	return []model.LiveStorageCandidate{{Path: storageHangingPath, NotResponding: true}}, nil
 }
 
 func (hangingStorage) Validate(context.Context, string) (model.LiveStorageValidation, error) {
@@ -54,7 +57,7 @@ func TestLiveTimeshiftStorageRenewal(t *testing.T) {
 	h := NewHandler(opts)
 
 	var v gen.LiveStorageValidation
-	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/storage/timeshift/validate", "p18", `{"path":"`+liveFakeOtherPath+`"}`, nil)
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/storage/timeshift/validate", "p18", `{"path":"`+storageHangingPath+`"}`, nil)
 	decode(t, rec, &v)
 	if r := v.Renewal; rec.Code != http.StatusOK || r == nil || r.Reason != "other_file_system" || deref(r.FsType) != "ext4" ||
 		deref(r.PreviousFsType) != "nfs" || r.Confirmation != storageConfirmation {
@@ -64,9 +67,9 @@ func TestLiveTimeshiftStorageRenewal(t *testing.T) {
 		body, code string
 		status     int
 	}{
-		{`{"path":"` + liveFakeOtherPath + `"}`, "required", http.StatusUnprocessableEntity},
-		{`{"path":"` + liveFakeOtherPath + `","confirmation":"true"}`, "changed", http.StatusUnprocessableEntity},
-		{`{"path":"` + liveFakeOtherPath + `","confirmation":"` + storageConfirmation + `"}`, "", http.StatusOK},
+		{`{"path":"` + storageHangingPath + `"}`, "required", http.StatusUnprocessableEntity},
+		{`{"path":"` + storageHangingPath + `","confirmation":"true"}`, "changed", http.StatusUnprocessableEntity},
+		{`{"path":"` + storageHangingPath + `","confirmation":"` + storageConfirmation + `"}`, "", http.StatusOK},
 	} {
 		rec = send(t, h, http.MethodPut, BasePath+"/admin/live/storage/timeshift", "p18", c.body, nil)
 		named := strings.Contains(rec.Body.String(), `"confirmation"`) && strings.Contains(rec.Body.String(), c.code)

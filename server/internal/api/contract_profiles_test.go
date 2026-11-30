@@ -29,6 +29,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/integrations"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/notify"
@@ -1368,7 +1369,10 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	// Concept 28 stage 1a: the real live services on the fixture's database, with one imported
 	// list (contract_live_fixture_test.go).
 	pf.live = newLiveServices(t, f, ring, pf.queue, pf.pb, adm, a, liveOptions{fetcher: listFetcher{body: liveFixtureList},
-		lookup: liveFixtureLookup, notify: pf.notifySvc, images: imageFetcher{}})
+		lookup: liveFixtureLookup, notify: pf.notifySvc, images: imageFetcher{},
+		// Stage 4: the location and the pool as in main. The orphan sweep of this pool waits an hour,
+		// so a second set of services of a simulator test on the same location keeps its buffers.
+		timeshift: &timeshift.Options{OrphanTick: time.Hour}})
 	seedLive(t, f, pf.live)
 	// The favourite of P18 that liveProfileRegistry's setLiveFavoriteOrder leaves out (422).
 	if _, err := f.DB.Write.Exec(`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (?, ?, 0, 1)`,
@@ -1418,7 +1422,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	pf.live.wireManage(&pf.opts)            // stage 1b: the catalogue manages groups, duplicates, logos and held lists
 	pf.live.wireEPG(&pf.opts, pf.notifySvc) // stage 2: the programme guide, reminders, EPG sources and mappings
 	pf.live.wireReception(&pf.opts)         // stage 3: the reception schedules and the switch to the next source
-	newLiveTimeshiftFake().wire(&pf.opts)   // stage 4: the fake until the storage and the session buffers serve it (P9 replaces it)
+	pf.live.wireTimeshift(&pf.opts)         // stage 4: the seek of the sessions and the location «Timeshift»
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

@@ -7118,9 +7118,11 @@ export interface paths {
          * Play a live session from a time of its session buffer (contract 1.51.0)
          * @description Since contract 1.51.0 (concept 28 stage 4, 05 4.5, 10 6). «Spiele ab Uhrzeit»: the session plays
          *     on from `positionDateTime` of its own session buffer. On the original path the answer names the
-         *     new `startPosition` in the same playlist; with a transcode the server starts ffmpeg again from
-         *     the keyframe before that time as a new output generation with a discontinuity, and the client
-         *     loads the playlist again (fallback of 05 4.5, W-1). A time before `timeshift.windowStart` plays
+         *     new `startPosition` in the same playlist, counted from the start of the next playlist the client
+         *     loads (the client loads it again also when the URL stays the same); with a transcode the server
+         *     starts ffmpeg again from the keyframe before that time as a new output generation with a
+         *     discontinuity, the client loads the playlist again (fallback of 05 4.5, W-1), and
+         *     `startPosition` stays 0 (the segment of the entry before the time starts the new playlist). A time before `timeshift.windowStart` plays
          *     from the window start, a time after the live edge from the live edge. Needs the right
          *     «Timeshift» and a session buffer: without them, for an unknown session and for one of another
          *     profile the answer is the same 404. At most 2 in 10 seconds per session (429 `live_too_fast`).
@@ -7188,11 +7190,20 @@ export interface paths {
         };
         /**
          * HLS media playlist of a live session (binary, contract 1.46.0)
-         * @description Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`. The three newest
-         *     MPEG-TS segments of the session from the ring (no time shift in stage 1a), with
+         * @description Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`. Without a session
+         *     buffer the three newest MPEG-TS segments of the session from the ring, with
          *     `EXT-X-DISCONTINUITY-SEQUENCE` (also without a break) and `EXT-X-PROGRAM-DATE-TIME` on every
          *     segment. Segment URIs are relative and carry the token. `Cache-Control: no-store`; gzip when
          *     `Accept-Encoding` lists it. Errors as `getLivePlayMaster`.
+         *
+         *     Since contract 1.51.0 (concept 28 stage 4, 10 11): with a session buffer the playlist lists the
+         *     window of the buffer from its rewind limit to the live edge, without `EXT-X-PLAYLIST-TYPE`,
+         *     with `EXT-X-START` at the last seek or the last fetched segment and
+         *     `EXT-X-SERVER-CONTROL:CAN-SKIP-UNTIL` (the larger of 36 s and six target durations, HLS version
+         *     9). The sequence numbers only rise within a tune, also when the playlist changes between the
+         *     ring and a buffer (with a discontinuity) and when the oldest piece of the window is dropped;
+         *     a dropped segment answers 404. `_HLS_skip` asks for a delta playlist; the full playlist stays
+         *     valid. Playlist requests do not count as segment activity.
          */
         get: operations["getLivePlayMedia"];
         put?: never;
@@ -32890,6 +32901,11 @@ export interface operations {
             query: {
                 /** @description Live token from `LiveSession.playlistUrl`. Redacted in all logs. */
                 lt: components["parameters"]["LiveToken"];
+                /**
+                 * @description Since contract 1.51.0. Delta playlist request of the client (RFC 8216bis), honoured only for
+                 *     the playlist of a session buffer; `v2` is taken like `YES` (the playlist has no date ranges).
+                 */
+                _HLS_skip?: "YES" | "v2";
             };
             header?: never;
             path: {
@@ -32927,7 +32943,12 @@ export interface operations {
                 sessionId: components["parameters"]["LiveSessionID"];
                 /** @description Tune number from `LiveSession.tune`; part of the token. */
                 tune: components["parameters"]["LiveTune"];
-                /** @description Output generation, from 0. */
+                /**
+                 * @description Output generation, from 0. Since contract 1.51.0 the segments of a session buffer carry
+                 *     2^30 + k (the k-th buffer of the tune, from 0) and `n` is the number in that buffer; the
+                 *     server answers them only after the playlist named the buffer. A segment of the buffer is
+                 *     sent as a byte range of its piece with PAT and PMT in front.
+                 */
                 gen: number;
                 /** @description Segment number. */
                 n: number;

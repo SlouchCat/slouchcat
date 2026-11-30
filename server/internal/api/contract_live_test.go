@@ -226,15 +226,16 @@ var liveAdminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	"switchLiveIngestSource": {contract: "POST /admin/live/ingests/{channelId}/next-source", path: "/admin/live/ingests/9999/next-source",
 		ownerStatus: http.StatusNotFound},
-	// Stage 4 (contract 1.51.0) through the fake of livetimeshiftfake_test.go until the storage
-	// package and the live service serve it (P9): the location in use fails the check not_same, so
-	// setting it again is 422 and changes nothing.
+	// Stage 4 (contract 1.51.0) through the location «Timeshift» (storage.Manager) and the pool of
+	// session buffers of the fixture, as in main: a folder outside the candidates is 422 at the
+	// check and at the move, and nothing changes (rule 4: no free typing); the checks of a candidate
+	// are TestLiveTimeshiftStorageRoles.
 	"getLiveStorage":            {contract: "GET /admin/live/storage", path: "/admin/live/storage", ownerStatus: http.StatusOK},
 	"listLiveStorageCandidates": {contract: "GET /admin/live/storage/candidates", path: "/admin/live/storage/candidates", ownerStatus: http.StatusOK},
 	"validateLiveStorageLocation": {contract: "POST /admin/live/storage/{role}/validate", path: "/admin/live/storage/timeshift/validate",
-		body: `{"path":"` + liveFakeOtherPath + `"}`, ownerStatus: http.StatusOK},
+		body: `{"path":"/mnt/fiktiv-nirgends/timeshift"}`, ownerStatus: http.StatusUnprocessableEntity},
 	"setLiveStorageLocation": {contract: "PUT /admin/live/storage/{role}", path: "/admin/live/storage/timeshift",
-		body: `{"path":"` + liveFakeTimeshiftPath + `"}`, ownerStatus: http.StatusUnprocessableEntity},
+		body: `{"path":"/mnt/fiktiv-nirgends/timeshift"}`, ownerStatus: http.StatusUnprocessableEntity},
 	"updateLiveStorageLocation": {contract: "PATCH /admin/live/storage/{role}", path: "/admin/live/storage/timeshift",
 		body: `{"reserve":{"pct":5}}`, ownerStatus: http.StatusOK},
 	"checkLiveStorageLocation": {contract: "POST /admin/live/storage/{role}/check", path: "/admin/live/storage/timeshift/check",

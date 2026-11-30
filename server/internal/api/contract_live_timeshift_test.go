@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,8 +21,9 @@ import (
 // LiveSession.timeshift too, W-5), no operation that shares, invites or opens a buffer by an id
 // (contract part of AK-L-172), the storage role timeshift only (W-6) with 404 for every other role,
 // 409 sandbox for another folder in sandbox mode (W-3), 501 without the services, and the mapping
-// of the stage 4 fields. The answers come from the fake of livetimeshiftfake_test.go until P9 wires
-// the real services.
+// of the stage 4 fields. The answers come from the real services as main wires them: the location
+// «Timeshift» (storage.Manager) below the cache of the fixture with a test free space and a further
+// mounted folder, and the pool of session buffers (contract_live_fixture_test.go).
 
 func TestLiveTimeshiftContractShape(t *testing.T) {
 	t.Parallel()
@@ -127,11 +131,12 @@ func TestLiveTimeshiftContractShape(t *testing.T) {
 func TestLiveTimeshiftStorageRoles(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
+	other := pf.live.storageOther
 	for _, role := range []string{"recordings", "startbuffer", "Timeshift", "x"} {
 		var bodies []string
 		for _, call := range []struct{ method, path, body string }{
-			{http.MethodPost, "/admin/live/storage/" + role + "/validate", `{"path":"` + liveFakeOtherPath + `"}`},
-			{http.MethodPut, "/admin/live/storage/" + role, `{"path":"` + liveFakeOtherPath + `"}`},
+			{http.MethodPost, "/admin/live/storage/" + role + "/validate", `{"path":"` + other + `"}`},
+			{http.MethodPut, "/admin/live/storage/" + role, `{"path":"` + other + `"}`},
 			{http.MethodPost, "/admin/live/storage/" + role + "/check", ""},
 		} {
 			rec := send(t, pf.h, call.method, BasePath+call.path, "p18", call.body, nil)
@@ -149,9 +154,9 @@ func TestLiveTimeshiftStorageRoles(t *testing.T) {
 		}
 	}
 	var v gen.LiveStorageValidation
-	rec := send(t, pf.h, http.MethodPost, BasePath+"/admin/live/storage/timeshift/validate", "p18", `{"path":"`+liveFakeOtherPath+`"}`, nil)
+	rec := send(t, pf.h, http.MethodPost, BasePath+"/admin/live/storage/timeshift/validate", "p18", `{"path":"`+other+`"}`, nil)
 	decode(t, rec, &v)
-	if rec.Code != http.StatusOK || !v.Ok || len(v.Checks) != 6 {
+	if rec.Code != http.StatusOK || !v.Ok || len(v.Checks) != 6 || v.Renewal != nil {
 		t.Fatalf("validate: %d %s", rec.Code, rec.Body.String())
 	}
 	// Rule 4: only a path of the candidates.
@@ -160,10 +165,15 @@ func TestLiveTimeshiftStorageRoles(t *testing.T) {
 		t.Errorf("validate outside the candidates: %d %s, want 422 not_candidate", rec.Code, rec.Body.String())
 	}
 	var loc gen.LiveStorageLocation
-	rec = send(t, pf.h, http.MethodPut, BasePath+"/admin/live/storage/timeshift", "p18", `{"path":"`+liveFakeOtherPath+`"}`, nil)
+	rec = send(t, pf.h, http.MethodPut, BasePath+"/admin/live/storage/timeshift", "p18", `{"path":"`+other+`"}`, nil)
 	decode(t, rec, &loc)
-	if rec.Code != http.StatusOK || loc.Path != liveFakeOtherPath || loc.Role != gen.LiveStorageRoleTimeshift || loc.Health != gen.LiveStorageHealthReady {
+	if rec.Code != http.StatusOK || loc.Path != other || loc.Role != gen.LiveStorageRoleTimeshift || loc.Health != gen.LiveStorageHealthReady {
 		t.Errorf("set: %d %s", rec.Code, rec.Body.String())
+	}
+	// The location in use fails the check not_same, so moving it there again is 422 (P3).
+	rec = send(t, pf.h, http.MethodPut, BasePath+"/admin/live/storage/timeshift", "p18", `{"path":"`+other+`"}`, nil)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "not_same") {
+		t.Errorf("set again: %d %s, want 422 not_same", rec.Code, rec.Body.String())
 	}
 }
 
@@ -172,31 +182,42 @@ func TestLiveTimeshiftStorageRoles(t *testing.T) {
 func TestLiveTimeshiftStorageSandbox(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
-	fake := newLiveTimeshiftFake()
-	fake.sandbox = true
+	// A server start in sandbox mode on the same database and folders (W-3, ADR 0057).
+	free := &atomic.Int64{}
+	free.Store(liveStorageFree)
+	m := newLiveStorage(t, pf.f, pf.live.storageBase, free, true)
+	if err := m.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	factory := filepath.Join(pf.live.storageBase, "cache", "live", "timeshift")
 	opts := pf.opts
-	fake.wire(&opts)
+	opts.LiveStorage = m
 	h := NewHandler(opts)
 	for _, call := range []struct{ method, path string }{
 		{http.MethodPost, "/admin/live/storage/timeshift/validate"},
 		{http.MethodPut, "/admin/live/storage/timeshift"},
 	} {
-		rec := send(t, h, call.method, BasePath+call.path, "p18", `{"path":"`+liveFakeOtherPath+`"}`, nil)
+		rec := send(t, h, call.method, BasePath+call.path, "p18", `{"path":"`+pf.live.storageOther+`"}`, nil)
 		if rec.Code != http.StatusConflict || problemCode(t, rec) != "sandbox" {
 			t.Errorf("%s %s: %d %s, want 409 sandbox", call.method, call.path, rec.Code, rec.Body.String())
 		}
 	}
-	if fake.current != liveFakeTimeshiftPath {
-		t.Errorf("sandbox moved the location to %s", fake.current)
+	var st gen.LiveStorage
+	decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/storage", "p18", "", nil), &st)
+	if len(st.Locations) != 1 || st.Locations[0].Path != factory {
+		t.Errorf("sandbox moved the location: %+v", st.Locations)
 	}
-	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/storage/timeshift/validate", "p18", `{"path":"`+liveFakeTimeshiftPath+`"}`, nil)
+	if entries, err := os.ReadDir(pf.live.storageOther); err != nil || len(entries) != 0 {
+		t.Errorf("sandbox wrote into the other folder: %v %v", entries, err)
+	}
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/storage/timeshift/validate", "p18", `{"path":"`+factory+`"}`, nil)
 	if rec.Code != http.StatusOK {
 		t.Errorf("validate below the cache: %d %s", rec.Code, rec.Body.String())
 	}
 	var list []gen.LiveStorageCandidate
 	rec = send(t, h, http.MethodGet, BasePath+"/admin/live/storage/candidates", "p18", "", nil)
 	decode(t, rec, &list)
-	if len(list) != 1 || list[0].Path != liveFakeTimeshiftPath || !list[0].Current {
+	if len(list) != 1 || list[0].Path != factory || !list[0].Current {
 		t.Errorf("candidates in sandbox mode %+v", list)
 	}
 }
