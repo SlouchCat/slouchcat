@@ -154,3 +154,110 @@ func TestSwitchOffDuringAttempt(t *testing.T) {
 		t.Fatalf("preloaded through source %d, want 22", got)
 	}
 }
+
+// stateOf returns the state of the stream of the channel, "" without one that does not end.
+func (e *rcpEnv) stateOf(id int64) string {
+	e.s.mu.Lock()
+	defer e.s.mu.Unlock()
+	if st := e.s.streams[id]; st != nil && !st.ending {
+		return st.state
+	}
+	return ""
+}
+
+// TestGraceOutlivesRefusedPrecaution (second review of stage 3, finding 5; 04 5.3 «Freigabe»): a
+// viewer left a channel on a source with the switch off, its stream stays in grace. A preload or
+// «automatisch» that is refused (the switch is off, the other source rests, a deferred channel
+// waits, no room) ends nothing. One that may start through the other source takes its place.
+func TestGraceOutlivesRefusedPrecaution(t *testing.T) {
+	for name, c := range map[string]struct {
+		secondOn bool
+		prepare  func(e *rcpEnv)
+		moves    bool
+	}{
+		"the switch is off everywhere": {},
+		"the other source rests": {secondOn: true, prepare: func(e *rcpEnv) {
+			e.s.mu.Lock()
+			defer e.s.mu.Unlock()
+			e.s.sourceLocked(22).restingUntil = e.now().Add(time.Hour)
+		}},
+		"a deferred channel waits": {secondOn: true, prepare: func(e *rcpEnv) {
+			e.s.mu.Lock()
+			defer e.s.mu.Unlock()
+			e.s.rcp.deferLocked(2, holdPermanent, DeferCapacity, 0, 0, e.now())
+		}},
+		"no room": {secondOn: true, prepare: func(e *rcpEnv) {
+			e.res.setConfig(func(c *model.LiveConfig) { c.MaxIngests = 1 })
+			e.viewer(3, "other")
+		}},
+		"allowed": {secondOn: true, moves: true},
+	} {
+		for _, kind := range []holdKind{holdPreload, holdAutomatic} {
+			t.Run(name+", "+string(kind), func(t *testing.T) {
+				e := rcpNew(t, 3, 8)
+				e.twoSources(1, false, c.secondOn)
+				v := e.viewer(1, "v")
+				v.Release(EndByViewer)
+				if c.prepare != nil {
+					c.prepare(e)
+				}
+				h, err := e.s.acquireKind(t.Context(), 1, kind, "p")
+				if !c.moves {
+					if err == nil || e.stateOf(1) != StateGrace {
+						t.Fatalf("after a refused %s (%v): state %q, want %q", kind, err, e.stateOf(1), StateGrace)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				rcpEventually(t, "it runs through the other source", func() bool { return e.sourceOf(1) == 22 })
+				h.Release(EndOther)
+			})
+		}
+	}
+}
+
+// TestPausedAutomaticLeavesTheGrace (finding 5): while «automatisch» pauses (a deferred channel
+// waits for a place) or its source rests, it does not hang itself on the stream of a viewer again
+// and again: when the viewer leaves, the stream stays in grace.
+func TestPausedAutomaticLeavesTheGrace(t *testing.T) {
+	for name, pause := range map[string]func(e *rcpEnv){
+		"a deferred channel waits": func(e *rcpEnv) {
+			e.s.rcp.deferLocked(2, holdPermanent, DeferCapacity, 0, 0, e.now())
+		},
+		"the source rests": func(e *rcpEnv) {
+			e.s.sourceLocked(1).restingUntil = e.now().Add(time.Hour)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := rcpNew(t, 3, 8)
+			release, err := e.s.AdmitSession(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
+			e.store.strategy(1, StrategyAutomatic, 0)
+			if name == "a deferred channel waits" {
+				e.store.strategy(2, StrategyPermanent, 0)
+			}
+			e.s.mu.Lock()
+			pause(e)
+			e.s.mu.Unlock()
+			v := e.viewer(1, "v")
+			for range 5 {
+				e.tick(time.Second)
+				if got := e.running()[1]; !slices.Equal(got, []string{ReasonViewer}) {
+					t.Fatalf("with the viewer: %v", got)
+				}
+			}
+			v.Release(EndByViewer)
+			for range 5 {
+				e.tick(time.Second)
+				if got := e.stateOf(1); got != StateGrace {
+					t.Fatalf("after the viewer left: state %q, want %q", got, StateGrace)
+				}
+			}
+		})
+	}
+}

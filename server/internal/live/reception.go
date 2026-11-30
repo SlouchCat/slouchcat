@@ -310,7 +310,7 @@ func (r *reception) compareLocked(now time.Time) []startReq {
 			delete(r.held, ch)
 			h.gone = true
 			s.dropHoldLocked(h, EndOther)
-		case kind == holdAutomatic && (r.restingLocked(h.st) || s.deferralWaitsLocked(h.st.cur.SourceID)):
+		case kind == holdAutomatic && s.precautionPausedLocked(h.st):
 			// Precautionary reception of the source rests, or a deferred channel waits: the
 			// automatic hold ends at once and comes back by its own rule.
 			delete(r.held, ch)
@@ -375,19 +375,16 @@ func (r *reception) compareLocked(now time.Time) []startReq {
 	return append(append(resume, durable...), auto...)
 }
 
-// restingLocked reports whether precautionary reception of the source of st rests (5.3).
-func (r *reception) restingLocked(st *stream) bool {
-	src := r.s.sources[st.cur.SourceID]
-	return src != nil && r.s.now().Before(src.restingUntil)
-}
-
 // attachLocked hangs the wanted hold of the channel on its stream when one runs anyway (a viewer
 // started it): no second connection, and a deferred channel runs again (5.3 restart rule 4).
-// «Automatisch» hangs itself only on a stream it may keep (switchedAllowedLocked).
+// «Automatisch» hangs itself only on a stream it may keep (switchedAllowedLocked), and not while it
+// pauses (precautionPausedLocked): otherwise it would end the grace of 5.3 «Freigabe» when the viewer
+// leaves (second review of stage 3, finding 5).
 func (r *reception) attachLocked(channelID int64, kind holdKind) bool {
 	s := r.s
 	st := s.streams[channelID]
-	if st == nil || st.ending || st.hidden || (kind.switched() && !st.switchedAllowedLocked()) {
+	if st == nil || st.ending || st.hidden ||
+		(kind.switched() && (!st.switchedAllowedLocked() || s.precautionPausedLocked(st))) {
 		return false
 	}
 	r.held[channelID] = s.addHoldLocked(st, kind, receptionOwner)

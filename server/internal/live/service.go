@@ -348,6 +348,19 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 		return nil, model.ErrNotFound
 	}
 	var entries []Entry
+	read := func() error {
+		if _, err := s.config(ctx); err != nil { // the caps of the admission
+			return err
+		}
+		var err error
+		if entries, err = s.res.Entries(ctx, channelID); err != nil {
+			return err
+		}
+		if entries == nil {
+			entries = []Entry{}
+		}
+		return nil
+	}
 	waited := false // for the rings of streams that end (admitStreamLocked, roomPending)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -372,16 +385,37 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			if kind.switched() && !st.switchedAllowedLocked() {
 				// The stream receives from a source with the switch off (a viewer started it):
 				// a preload or «automatisch» does not hang itself on it. Without a hold (grace)
-				// it ends, and the new stream takes an entry of a source with the switch on.
+				// it ends, and the new stream takes an entry of a source with the switch on, but
+				// only when that stream may start: what is refused ends no grace (5.3 «Freigabe»;
+				// second review of stage 3, finding 5).
 				if len(st.holds) > 0 {
 					s.mu.Unlock()
 					return nil, ErrPrecautionRefused
+				}
+				if entries == nil {
+					s.mu.Unlock()
+					if err := read(); err != nil {
+						return nil, err
+					}
+					continue
+				}
+				if s.precautionRefusedLocked(kind, entries) {
+					s.mu.Unlock()
+					return nil, ErrPrecautionRefused
+				}
+				if _, ring := ringFor(entries); !s.fitsLocked(s.limits, ring, level) {
+					s.mu.Unlock()
+					return nil, &model.LiveCapacityError{}
 				}
 				s.endLocked(st, nil, "precaution")
 				done := st.done
 				s.mu.Unlock()
 				waitDone(ctx, done, s.k.endWait)
 				continue
+			}
+			if kind.switched() && s.precautionPausedLocked(st) {
+				s.mu.Unlock()
+				return nil, ErrPrecautionRefused
 			}
 			h := s.addHoldLocked(st, kind, owner)
 			if kind == holdViewer {
@@ -392,14 +426,8 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 		}
 		s.mu.Unlock()
 		if entries == nil {
-			if _, err := s.config(ctx); err != nil { // the caps of the admission
+			if err := read(); err != nil {
 				return nil, err
-			}
-			if entries, err = s.res.Entries(ctx, channelID); err != nil {
-				return nil, err
-			}
-			if entries == nil {
-				entries = []Entry{}
 			}
 		}
 		s.mu.Lock()
@@ -407,8 +435,7 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			s.mu.Unlock()
 			continue
 		}
-		if (kind.switched() && !s.precautionEntryLocked(entries)) ||
-			(kind.precautionary() && s.deferralWaitsLocked(s.entrySourceLocked(kind, entries))) {
+		if s.precautionRefusedLocked(kind, entries) {
 			s.mu.Unlock()
 			return nil, ErrPrecautionRefused
 		}
@@ -434,6 +461,23 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 		s.mu.Unlock()
 		return h, nil
 	}
+}
+
+// precautionRefusedLocked reports whether a new stream of kind on entries is refused silently: no
+// entry of a source with the switch on that does not rest, or a deferred channel waits. Never for a
+// viewer or a durable channel.
+func (s *Service) precautionRefusedLocked(kind holdKind, entries []Entry) bool {
+	return (kind.switched() && !s.precautionEntryLocked(entries)) ||
+		(kind.precautionary() && s.deferralWaitsLocked(s.entrySourceLocked(kind, entries)))
+}
+
+// precautionPausedLocked reports whether preloads and «automatisch» leave the stream alone now, also
+// when somebody else holds it: precautionary reception of its source rests (patterns A and B, 5.3),
+// or a deferred channel waits. On the stream of a viewer they would be dropped a second later, again
+// and again, and take the grace after him.
+func (s *Service) precautionPausedLocked(st *stream) bool {
+	src := s.sources[st.cur.SourceID]
+	return (src != nil && s.now().Before(src.restingUntil)) || s.deferralWaitsLocked(st.cur.SourceID)
 }
 
 // entrySourceLocked is the source a new precautionary stream of kind would connect to, 0 without
