@@ -511,6 +511,11 @@ describe('live TV guide (concept 28, 14 section 6.12)', () => {
     expect(failing(rows, 8)).toEqual([]);
   });
 
+  it('draws the stripes of «Keine Programmdaten» at 3:1 against their ground', () => {
+    const rows = [measure('live.cell.gap / surface.1', live.cell.gap, tokens.color.surface['1'])];
+    expect(failing(rows, 3)).toEqual([]);
+  });
+
   it('draws the line of the current time at 3:1 against every cell ground', () => {
     const grounds = {
       ...surfaces,

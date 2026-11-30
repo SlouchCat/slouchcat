@@ -173,6 +173,10 @@
           "$value": "#2a2f3d",
           "$description": "A programme that runs now: one step lighter than surface.2."
         },
+        "gap": {
+          "$value": "#6e7488",
+          "$description": "The stripes of «Keine Programmdaten»: at least 3:1 against surface.1, under a plate that carries the text."
+        },
         "past": {
           "$value": "#14161c",
           "$description": "A programme that is over: between bg.base and surface.1, the text stays bright."
