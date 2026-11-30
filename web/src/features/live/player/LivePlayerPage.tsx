@@ -24,6 +24,7 @@ import {
   Button,
   ChannelNumberEntry,
   ChannelZapList,
+  Chip,
   Icon,
   LiveIndicator,
   NowNextBanner,
@@ -54,7 +55,8 @@ import { LiveController, type LiveSnapshot, type LiveStartingReason } from './co
 import { createLiveEngine } from './engine';
 import { liveKeyAction, LIVE_KEY_HELP } from './keymap';
 import { ProgrammeOverlay } from './ProgrammeOverlay';
-import { byNumber, entryComplete, neighbour } from './zapping';
+import type { LiveTuneDirection } from './measure';
+import { byNumber, entryComplete, neighbour, serverZapList } from './zapping';
 import styles from './LivePlayer.module.css';
 
 const route = getRouteApi('/_authed/_active/live/watch/$channelId');
@@ -65,6 +67,8 @@ const BANNER_MS = 5_000;
 const NUMBER_MS = 2_000;
 /** «Kein Sender mit Nummer …» and «Wieder am Anfang» stay this long. */
 const NOTE_MS = 2_000;
+/** The toast «Auf eine Ersatzquelle umgeschaltet.» stays as long as the banner it comes with. */
+const FALLBACK_NOTE_MS = BANNER_MS;
 /** From here a start shows the loading picture, from `SLOW_MS` «Dauert länger» (4.11). */
 const LOADING_MS = 500;
 const SLOW_MS = 3_000;
@@ -112,6 +116,9 @@ export function LivePlayerPage() {
         url: apiUrl,
       }),
   );
+  // The list the server preloads the neighbours in (contract 1.50.0), named with each tune. The
+  // first session is created in the effect below this one, so it carries the list as well.
+  useEffect(() => controller.setZapList(serverZapList(searchOfList(list))), [controller, list]);
   const pendingEnd = useRef<number | undefined>(undefined);
   const { stop: stopRadio } = radio;
   useEffect(() => {
@@ -259,6 +266,8 @@ export function LivePlayerPage() {
   const bannerShown = now < banner.until || phase !== 'live';
 
   const [overlay, setOverlay] = useState<Overlay>('none');
+  // While the channel list is open the server preloads again (contract 1.50.0 `zapUiOpen`).
+  useEffect(() => controller.setZapUiOpen(overlay === 'list'), [controller, overlay]);
   const listButton = useRef<HTMLButtonElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
   const guideButton = useRef<HTMLButtonElement>(null);
@@ -276,19 +285,30 @@ export function LivePlayerPage() {
   };
   const [note, setNote] = useState<{ text: string; until: number } | null>(null);
   const say = useCallback(
-    (text: string) => setNote({ text, until: performance.now() + NOTE_MS }),
+    (text: string, ms = NOTE_MS) => setNote({ text, until: performance.now() + ms }),
     [],
   );
+  // A fallback source (heartbeat notice `source_switched`, LS-07): the toast once per session,
+  // with the banner and its sign «Ersatzquelle» (14 section 4.12).
+  const [fallbackToasts, setFallbackToasts] = useState(snapshot.fallbackToasts);
+  if (fallbackToasts !== snapshot.fallbackToasts) {
+    setFallbackToasts(snapshot.fallbackToasts);
+    setNote({ text: t('live.player.fallback'), until: now + FALLBACK_NOTE_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+  }
 
   const tune = useCallback(
-    (id: number) => {
+    (id: number, direction: LiveTuneDirection = 'direct') => {
+      // The command's time is the switch's t0 (05 section 8.5): the controller hears it now,
+      // the address follows.
+      controller.watch(id, direction);
       void navigate({
         params: { channelId: String(id) },
         search: list ? { list } : {},
         replace: true,
       });
     },
-    [list, navigate],
+    [controller, list, navigate],
   );
   const zapStep = useCallback(
     (step: -1 | 1) => {
@@ -297,7 +317,7 @@ export function LivePlayerPage() {
       if (next.wrapped) {
         say(t('live.player.wrapped', { channel: channelTitle(next.channel) }));
       }
-      tune(next.channel.id);
+      tune(next.channel.id, step > 0 ? 'next' : 'previous');
     },
     [say, snapshot.channelId, t, tune, zapList],
   );
@@ -735,6 +755,11 @@ export function LivePlayerPage() {
               logoUrl={channelLogo(channel, 'w256')}
               lines={bannerLines}
               notes={notes}
+              badges={
+                snapshot.onFallback ? (
+                  <Chip tone="info">{t('live.player.fallbackBadge')}</Chip>
+                ) : undefined
+              }
             />
           </div>
         )}

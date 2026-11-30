@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import type { LiveEngine, LiveEngineEvents } from './engine';
-import { LiveController, type LiveApi, type LiveHeartbeat, type LiveSession } from './controller';
+import {
+  LiveController,
+  type LiveApi,
+  type LiveHeartbeat,
+  type LiveAnswer,
+  type LiveSession,
+} from './controller';
 
 // The live session of the player against a fake server and a fake engine (concept 28, T-9,
 // AK-L-088, AK-L-192): one engine over every switch, the playlist only once the server reports
@@ -45,8 +51,13 @@ function fakes() {
   const loads: string[] = [];
   let events: LiveEngineEvents | undefined;
   const api = {
-    create: vi.fn((channelId: number) => Promise.resolve(session(channelId, ++tune))),
-    tune: vi.fn((_id: string, channelId: number) => Promise.resolve(session(channelId, ++tune))),
+    create: vi.fn((channelId: number) => Promise.resolve({ session: session(channelId, ++tune) })),
+    tune: vi.fn((_id: string, channelId: number): Promise<LiveAnswer> =>
+      Promise.resolve({
+        session: session(channelId, ++tune),
+        serverTiming: 'admit;dur=1.5, receive;dur=40, total;dur=60',
+      }),
+    ),
     heartbeat: vi.fn(() => Promise.resolve<LiveHeartbeat>({ state: 'live', expiresInSeconds: 60 })),
     output: vi.fn(() => Promise.resolve(session(1, tune))),
     end: vi.fn(),
@@ -56,6 +67,7 @@ function fakes() {
     events = e;
     const destroy = vi.fn();
     const made: LiveEngine = {
+      reportsLoads: false,
       load: vi.fn((url: string) => void loads.push(url)),
       swap: vi.fn(),
       stop: vi.fn(),
@@ -107,7 +119,7 @@ describe('LiveController', () => {
     expect(f.controller.getSnapshot()).toMatchObject({ channelId: 9, phase: 'switching' });
     await vi.advanceTimersByTimeAsync(400);
     expect(f.api.tune).toHaveBeenCalledTimes(51);
-    expect(f.api.tune).toHaveBeenLastCalledWith(SESSION, 9);
+    expect(f.api.tune).toHaveBeenLastCalledWith(SESSION, 9, { direction: 'direct' });
     f.controller.onPlaying();
     expect(f.controller.getSnapshot().phase).toBe('live');
   });
@@ -115,8 +127,7 @@ describe('LiveController', () => {
   it('loads the playlist only once the server reports the channel live', async () => {
     const f = fakes();
     f.api.create.mockResolvedValueOnce({
-      ...session(1, 1, 'starting'),
-      startingReason: 'connecting',
+      session: { ...session(1, 1, 'starting'), startingReason: 'connecting' },
     });
     f.api.heartbeat.mockResolvedValueOnce({
       state: 'starting',
@@ -183,8 +194,7 @@ describe('LiveController', () => {
   it('shows the error pictures of the server', async () => {
     const f = fakes();
     f.api.create.mockResolvedValueOnce({
-      ...session(1, 1, 'start_failed'),
-      startError: { code: 'live_source_rejected' },
+      session: { ...session(1, 1, 'start_failed'), startError: { code: 'live_source_rejected' } },
     });
     f.controller.attach(document.createElement('video'));
     f.controller.start();
@@ -192,9 +202,11 @@ describe('LiveController', () => {
     expect(f.controller.getSnapshot().error).toEqual({ kind: 'sourceRefused' });
 
     f.api.tune.mockResolvedValueOnce({
-      ...session(2, 2, 'start_failed'),
-      decision: { path: 'audio_transcode', reason: 'containment_unavailable' },
-      startError: { code: 'transcode_busy' },
+      session: {
+        ...session(2, 2, 'start_failed'),
+        decision: { path: 'audio_transcode', reason: 'containment_unavailable' },
+        startError: { code: 'transcode_busy' },
+      },
     });
     f.controller.watch(2);
     await vi.advanceTimersByTimeAsync(400);
@@ -236,5 +248,124 @@ describe('LiveController', () => {
     f.controller.destroy();
     expect(f.api.end).toHaveBeenCalledWith(SESSION);
     expect(f.destroyed[0]).toHaveBeenCalled();
+  });
+  it('names the list and the direction of a switch for the preload (contract 1.50.0)', async () => {
+    const f = fakes();
+    const controller = f.controller;
+    controller.setZapList({ kind: 'favorites' });
+    controller.attach(document.createElement('video'));
+    controller.start();
+    await flush();
+    expect(f.api.create).toHaveBeenCalledWith(1, expect.anything(), { kind: 'favorites' });
+    controller.watch(2, 'next');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(f.api.tune).toHaveBeenLastCalledWith(SESSION, 2, {
+      direction: 'next',
+      zapList: { kind: 'favorites' },
+    });
+    controller.setZapList({ kind: 'group', groupId: 4 });
+    controller.watch(1, 'previous');
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(f.api.tune).toHaveBeenLastCalledWith(SESSION, 1, {
+      direction: 'previous',
+      zapList: { kind: 'group', groupId: 4 },
+    });
+    // A number or the channel list tunes directly.
+    controller.watch(3);
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(f.api.tune).toHaveBeenLastCalledWith(SESSION, 3, {
+      direction: 'direct',
+      zapList: { kind: 'group', groupId: 4 },
+    });
+    controller.destroy();
+  });
+
+  it('says zapUiOpen at once when the channel list opens, and in every heartbeat while open', async () => {
+    const f = fakes();
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.api.heartbeat).toHaveBeenLastCalledWith(SESSION, true, false);
+    // Opened 1 s after a heartbeat: the next one comes 2 s after the last, not 10 s.
+    await vi.advanceTimersByTimeAsync(1_000);
+    f.controller.setZapUiOpen(true);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(f.api.heartbeat).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.api.heartbeat).toHaveBeenCalledTimes(2);
+    expect(f.api.heartbeat).toHaveBeenLastCalledWith(SESSION, true, true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.api.heartbeat).toHaveBeenLastCalledWith(SESSION, true, true);
+    f.controller.setZapUiOpen(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.api.heartbeat).toHaveBeenLastCalledWith(SESSION, true, false);
+    expect(f.api.heartbeat).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows the fallback source while the notice lasts, the toast once per session', async () => {
+    const f = fakes();
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    f.controller.onPlaying();
+    const beat = (notices: LiveHeartbeat['notices']) =>
+      f.api.heartbeat.mockResolvedValueOnce({ state: 'live', expiresInSeconds: 60, notices });
+    beat(['source_switched']);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.controller.getSnapshot()).toMatchObject({ onFallback: true, fallbackToasts: 1 });
+    // The session plays on: no new tune, no new session.
+    expect(f.api.create).toHaveBeenCalledTimes(1);
+    expect(f.api.tune).not.toHaveBeenCalled();
+    beat(['source_switched']);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.controller.getSnapshot()).toMatchObject({ onFallback: true, fallbackToasts: 1 });
+    // A notice the player does not know changes nothing; without the notice the sign goes.
+    beat(['some_future_notice' as never]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.controller.getSnapshot()).toMatchObject({ onFallback: false, fallbackToasts: 1 });
+    // Another channel of the same session on a fallback: the sign again, no second toast.
+    f.controller.watch(2);
+    expect(f.controller.getSnapshot().onFallback).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(400);
+    f.controller.onPlaying();
+    beat(['source_switched']);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.controller.getSnapshot()).toMatchObject({ onFallback: true, fallbackToasts: 1 });
+  });
+
+  it('writes the measuring hooks only when a measuring run listens', async () => {
+    const f = fakes();
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    f.controller.watch(2, 'next');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(window.__slouchcatLiveTimings).toBeUndefined();
+
+    window.__slouchcatLiveTimings = [];
+    try {
+      f.controller.watch(3, 'next');
+      await vi.advanceTimersByTimeAsync(1_100);
+      f.events().onLoaded?.('list');
+      f.events().onLoaded?.('segment');
+      f.events().onLoaded?.('segment');
+      f.controller.onPlaying();
+      const [entry, ...rest] = window.__slouchcatLiveTimings;
+      expect(rest).toEqual([]);
+      expect(entry).toMatchObject({
+        channelId: 3,
+        direction: 'next',
+        tune: 3,
+        server: { admit: 1.5, receive: 40, total: 60 },
+        t1Source: 'playing',
+      });
+      expect(entry!.answered).toBeGreaterThanOrEqual(entry!.t0);
+      expect(entry!.listLoaded).toBeGreaterThanOrEqual(entry!.answered!);
+      expect(entry!.firstSegment).toBeGreaterThanOrEqual(entry!.listLoaded!);
+      expect(entry!.t1).toBeGreaterThanOrEqual(entry!.firstSegment!);
+    } finally {
+      delete window.__slouchcatLiveTimings;
+    }
   });
 });

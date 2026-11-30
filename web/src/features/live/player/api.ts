@@ -1,22 +1,37 @@
 import { api, request } from '@/api/client';
-import type { LiveApi } from './controller';
+import type { LiveApi, LiveSession } from './controller';
 
-/** The live session calls of the contract (1.46.0) for the controller. */
+/** The answer with the header `Server-Timing` of the server (contract 1.50.0) for the hooks. */
+async function timed(
+  call: Promise<{ data?: LiveSession; error?: unknown; response: Response }>,
+): Promise<{ session: LiveSession; serverTiming?: string }> {
+  let serverTiming: string | undefined;
+  const session = await request(
+    call.then((result) => {
+      serverTiming = result.response.headers.get('Server-Timing') ?? undefined;
+      return result;
+    }),
+  );
+  return { session, serverTiming };
+}
+
+/** The live session calls of the contract (1.46.0, the zap list and direction 1.50.0). */
 export const liveApi: LiveApi = {
-  create: (channelId, capabilities) =>
-    request(api.POST('/live/sessions', { body: { channelId, capabilities } })),
-  tune: (sessionId, channelId) =>
-    request(
+  create: (channelId, capabilities, zapList) =>
+    timed(api.POST('/live/sessions', { body: { channelId, capabilities, zapList } })),
+  tune: (sessionId, channelId, how) =>
+    timed(
       api.POST('/live/sessions/{sessionId}/tune', {
         params: { path: { sessionId } },
-        body: { channelId },
+        body: { channelId, direction: how.direction, zapList: how.zapList },
       }),
     ),
-  heartbeat: (sessionId, playing) =>
+  heartbeat: (sessionId, playing, zapUiOpen) =>
     request(
       api.POST('/live/sessions/{sessionId}/heartbeat', {
         params: { path: { sessionId } },
-        body: { playing },
+        // Absent = closed (contract 1.50.0); an older server reads only `playing`.
+        body: zapUiOpen ? { playing, zapUiOpen } : { playing },
       }),
     ),
   output: (sessionId, output) =>

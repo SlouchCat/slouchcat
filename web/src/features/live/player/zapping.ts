@@ -45,3 +45,19 @@ export function entryComplete(list: readonly ZapEntry[], digits: string): boolea
       String(entry.number).startsWith(digits),
   );
 }
+
+/**
+ * The list of the contract (1.50.0, `LiveZapList`) the server preloads the neighbours in: «Meine
+ * Sender» are the favourites, a group its group, every other list every channel by number. A
+ * filtered list (country, language, search) has no list of the server; it is named by its
+ * favourites or group when it holds one, else as all channels (05 section 6: «ohne Angabe gilt
+ * die Kanalnummer»).
+ */
+export function serverZapList(search: { fav?: true; group?: number }): {
+  kind: 'all' | 'favorites' | 'group';
+  groupId?: number;
+} {
+  if (search.fav) return { kind: 'favorites' };
+  if (search.group !== undefined) return { kind: 'group', groupId: search.group };
+  return { kind: 'all' };
+}

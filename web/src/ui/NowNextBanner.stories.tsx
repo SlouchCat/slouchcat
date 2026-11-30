@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Chip } from './Chip';
 import { NowNextBanner } from './NowNextBanner';
 
 const meta = {
@@ -29,3 +30,14 @@ export const NowAndNext: Story = {
 
 /** A channel without sound says so. */
 export const WithNote: Story = { args: { notes: ['Dieser Sender hat keinen Ton.'] } };
+
+/** The channel plays from a fallback source (stage 3, LS-07): the sign after the name. */
+export const OnFallbackSource: Story = {
+  args: {
+    lines: [
+      { label: 'Jetzt', text: '19:00–21:45 Testspiel: Beispiel A – Beispiel B' },
+      { label: 'Danach', text: '21:45 Sport kompakt' },
+    ],
+    badges: <Chip tone="info">Ersatzquelle</Chip>,
+  },
+};

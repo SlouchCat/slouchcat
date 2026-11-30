@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { liveKeyAction } from './keymap';
-import { byNumber, entryComplete, neighbour } from './zapping';
+import { parseServerTiming } from './measure';
+import { byNumber, entryComplete, neighbour, serverZapList } from './zapping';
 
 const list = [
   { id: 1, number: 1, name: 'Testkanal Eins' },
@@ -76,5 +77,23 @@ describe('liveKeyAction', () => {
   it('leaves the browser its shortcuts', () => {
     expect(key('c', { ctrlKey: true })).toBeNull();
     expect(key('ArrowUp', { altKey: true })).toBeNull();
+  });
+});
+
+// Contract 1.50.0: the list the server preloads in, and the partial times of `Server-Timing`.
+describe('reception of stage 3', () => {
+  it('names the server list of a zapping list', () => {
+    expect(serverZapList({})).toEqual({ kind: 'all' });
+    expect(serverZapList({ fav: true })).toEqual({ kind: 'favorites' });
+    expect(serverZapList({ group: 4 })).toEqual({ kind: 'group', groupId: 4 });
+  });
+
+  it('reads the partial times of Server-Timing', () => {
+    expect(
+      parseServerTiming('admit;dur=1.2, receive;dur=30,params;desc="x";dur=4, segment;dur="7.5"'),
+    ).toEqual({ admit: 1.2, receive: 30, params: 4, segment: 7.5 });
+    expect(parseServerTiming('total')).toEqual({});
+    expect(parseServerTiming('bad name;dur=1, total;dur=-1, ok;dur=abc')).toEqual({});
+    expect(parseServerTiming(null)).toEqual({});
   });
 });

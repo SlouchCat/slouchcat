@@ -30,6 +30,13 @@
   white-space: nowrap;
 }
 
+.badges {
+  display: flex;
+  flex: none;
+  gap: var(--sc-space-2);
+  margin-inline-start: auto;
+}
+
 .line {
   display: flex;
   gap: var(--sc-space-3);
