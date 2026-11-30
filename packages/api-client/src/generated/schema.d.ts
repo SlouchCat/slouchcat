@@ -16530,10 +16530,13 @@ export interface components {
         /**
          * @description «grace» = the last viewer left, the receiver runs on for the grace time. Since contract 1.50.0
          *     `deferred` («zurückgestellt»): a permanent or scheduled channel that could not start, or one
-         *     without a consumer that gave way to a viewer; it comes back by itself (`LiveIngest.deferred`).
+         *     without a consumer that gave way to a viewer; it comes back by itself (`LiveIngest.deferred`);
+         *     and `not_permitted` («Ziel im Heimnetz nicht freigegeben»): a permanent or scheduled channel
+         *     that waits for the confirmation of its targets in the home network, with the error
+         *     `live_channel_not_permitted`. It has no receiver and is no outage.
          * @enum {string}
          */
-        LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace" | "deferred";
+        LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace" | "deferred" | "not_permitted";
         /**
          * @description Since contract 1.50.0 (04 5.3, 8.2, E-28-30 (a), SM-58). Why a permanent or scheduled channel is
          *     «zurückgestellt»: `capacity` (the cap of receivers or the byte budget is reached), `source_rejected`
@@ -17177,8 +17180,16 @@ export interface components {
             /** Format: int64 */
             jobId: number;
         };
-        /** @enum {string} */
-        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new";
+        /**
+         * @description The state of LA-05, its filter and the key of `AdminLiveChannelPage.counts.byStatus`. Since
+         *     contract 1.50.0 `not_permitted` («Ziel im Heimnetz nicht freigegeben»): every present stream of
+         *     an enabled channel is `local_not_allowed`. That is a missing confirmation, not an outage, as
+         *     for the viewers (`LiveChannelState`). With a further stream that is not blocked, that one
+         *     decides the state, and `AdminLiveChannelRow.notPermittedStreams` and
+         *     `AdminLiveChannel.streams[].state` show the blocked ones.
+         * @enum {string}
+         */
+        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new" | "not_permitted";
         /** @description One row of `listAdminLiveChannels`, only the columns of LA-05 (RD-28). */
         AdminLiveChannelRow: {
             /** Format: int64 */
@@ -17195,7 +17206,14 @@ export interface components {
             language?: string;
             categories?: components["schemas"]["LiveCategory"][];
             streamCount: number;
+            /** @description The source of the first present stream that is not blocked (`local_not_allowed`); absent without one. */
             activeSourceName?: string;
+            /**
+             * @description Since contract 1.50.0. Present streams that are `local_not_allowed` («Ziel im Heimnetz
+             *     nicht freigegeben»), whatever the status; absent without one. With `status` `available`
+             *     the channel runs on another stream and is no outage.
+             */
+            notPermittedStreams?: number;
             enabled: boolean;
             status: components["schemas"]["AdminLiveChannelStatus"];
             /** Format: int64 */
@@ -18249,9 +18267,12 @@ export interface components {
              * @description Since contract 1.50.0 also `frozen`: the transport stands still (no data, the clock of the
              *     stream stands or an HLS list does not move on, 05 9.1). A still picture with moving data is
              *     not detected (stage E). `no_audio` since 1.50.0 also for announced sound without data.
+             *     `not_permitted` since 1.50.0 («Ziel im Heimnetz nicht freigegeben»): a permanent or
+             *     scheduled channel waits for the confirmation of its targets. It is no outage, was never
+             *     connected and has no retry that helps (`nextAttempt` is absent).
              * @enum {string}
              */
-            kind: "unreachable" | "frozen" | "no_audio" | "reconnecting";
+            kind: "unreachable" | "frozen" | "no_audio" | "reconnecting" | "not_permitted";
             /** Format: int64 */
             since: number;
             /** Format: int64 */

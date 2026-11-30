@@ -632,10 +632,12 @@ type AdminLiveChannelRow struct {
 	Categories       []string
 	StreamCount      int
 	ActiveSourceName string
-	Enabled          bool
-	Status           string
-	StatusSince      time.Time
-	GroupIDs         []int64 // stage 1b: all groups of the channel; nil = absent
+	// NotPermittedStreams counts the present entries that are LiveStreamBlocked (contract 1.50.0).
+	NotPermittedStreams int
+	Enabled             bool
+	Status              string
+	StatusSince         time.Time
+	GroupIDs            []int64 // stage 1b: all groups of the channel; nil = absent
 	// Stage 3: the strategy (LiveStrategyDefault or an exception; empty = absent) and the schedule
 	// of the strategy scheduled.
 	Strategy   string

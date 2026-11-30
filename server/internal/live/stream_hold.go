@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // Hold reasons of a stream (T-17, architecture 5.2): viewers, and since stage 3 the reasons in
@@ -20,6 +21,9 @@ const (
 	StateReconnecting = "reconnecting"
 	StateDisturbed    = "disturbed"
 	StateGrace        = "grace"
+	// StateNotPermitted: a durable channel without a receiver that waits for the confirmation of
+	// its targets in the home network (CodeNotPermitted, contract 1.50.0), no outage.
+	StateNotPermitted = model.LiveHealthNotPermitted
 )
 
 // Codes with which a hold ends (StreamError.Code). The first five are the codes of

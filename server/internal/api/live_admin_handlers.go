@@ -317,7 +317,8 @@ func toAdminLiveChannelRow(r model.AdminLiveChannelRow) gen.AdminLiveChannelRow 
 		Logo: &logo, GroupNames: optStrings(r.GroupNames), Country: optString(r.Country), Language: optString(r.Language),
 		Categories: toLiveCategories(r.Categories), StreamCount: r.StreamCount, ActiveSourceName: optString(r.ActiveSourceName),
 		Enabled: r.Enabled, Status: gen.AdminLiveChannelStatus(r.Status), StatusSince: optMs(r.StatusSince), GroupIds: optIDs(r.GroupIDs),
-		Strategy: toLiveChannelStrategy(r.Strategy), ScheduleId: optInt64(r.ScheduleID)}
+		Strategy: toLiveChannelStrategy(r.Strategy), ScheduleId: optInt64(r.ScheduleID),
+		NotPermittedStreams: optPositive(r.NotPermittedStreams)}
 }
 
 func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {

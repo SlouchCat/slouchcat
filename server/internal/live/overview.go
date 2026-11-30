@@ -187,8 +187,6 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 	now := a.Service.now() // the clock of the deferrals
 	for _, in := range ingests {
 		switch {
-		case in.State == StateDisturbed && in.Error == CodeNotPermitted:
-			// A missing confirmation is no disturbance: source_not_permitted names the source.
 		case in.State == StateDisturbed:
 			out.Disturbed++
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "channel_disturbed", ChannelID: in.ChannelID,

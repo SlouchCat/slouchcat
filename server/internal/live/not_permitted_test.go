@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // TestNotPermittedIsNoOutage: a permanent and a scheduled channel whose targets in the home network
@@ -49,6 +51,23 @@ func TestNotPermittedIsNoOutage(t *testing.T) {
 	}
 	if code(1) != CodeNotPermitted || code(2) != CodeNotPermitted || reports() != 0 {
 		t.Fatalf("codes %q and %q, %d outage reports", code(1), code(2), reports())
+	}
+	// LA-12 and LA-13 name the missing confirmation instead of an outage.
+	ins, err := e.s.Ingests(t.Context(), model.LiveIngestQuery{States: []string{StateNotPermitted}})
+	if err != nil || len(ins) != 2 || ins[0].Error != CodeNotPermitted {
+		t.Fatalf("ingests not_permitted: %+v, %v", ins, err)
+	}
+	if ins, _ := e.s.Ingests(t.Context(), model.LiveIngestQuery{States: []string{StateDisturbed}}); len(ins) != 0 {
+		t.Fatalf("disturbed: %+v", ins)
+	}
+	d, err := e.s.Diagnostics(t.Context())
+	if err != nil || len(d.Now) != 2 {
+		t.Fatalf("diagnosis: %+v, %v", d.Now, err)
+	}
+	for _, x := range d.Now {
+		if x.Kind != model.LiveHealthNotPermitted || !x.NextAttempt.IsZero() {
+			t.Fatalf("diagnosis: %+v, want not_permitted without a next attempt", x)
+		}
 	}
 	// Confirmed, but the source gives nothing: an outage from now on, after its 10 minutes.
 	e.setMode(1, "reject")

@@ -824,7 +824,7 @@ func (s *Service) reconcile() {
 //
 // Since stage 3 the list also has the durable channels without a receiver: the deferred ones
 // (state deferred with the deferral) and those that wait on their extended ladder after an
-// outage (state disturbed), and the name of the schedule of a channel held by its window.
+// outage (state disturbed) or for the confirmation of their targets (state not_permitted), and the name of the schedule of a channel held by its window.
 func (s *Service) Ingests(ctx context.Context, q model.LiveIngestQuery) ([]model.LiveIngest, error) {
 	type row struct {
 		in     model.LiveIngest

@@ -224,7 +224,7 @@ func (s *Service) Deferrals() []Deferral {
 
 // waitingLocked returns the durable channels without a receiver as rows of listLiveIngests: the
 // deferred ones (state deferred) and those on their extended ladder after an outage (state
-// disturbed); the caller adds names and numbers.
+// disturbed) or without a confirmed target (state not_permitted); the caller adds names and numbers.
 func (s *Service) waitingLocked() []model.LiveIngest {
 	r := s.rcp
 	if r == nil {
@@ -244,7 +244,11 @@ func (s *Service) waitingLocked() []model.LiveIngest {
 			continue
 		}
 		kind := r.want[ch]
-		out = append(out, model.LiveIngest{ChannelID: ch, State: StateDisturbed, Reasons: []string{string(kind)},
+		state := StateDisturbed
+		if o.code == CodeNotPermitted {
+			state = StateNotPermitted
+		}
+		out = append(out, model.LiveIngest{ChannelID: ch, State: state, Reasons: []string{string(kind)},
 			Since: o.since, Error: o.code, Attempt: o.attempts, ScheduleName: s.scheduleNameLocked(ch)})
 	}
 	return out

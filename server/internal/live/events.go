@@ -314,7 +314,11 @@ func (s *Service) Diagnostics(ctx context.Context) (model.LiveDiagnostics, error
 	if r := s.rcp; r != nil {
 		for ch, o := range r.outage {
 			if s.streams[ch] == nil {
-				d.Now = append(d.Now, model.LiveDisturbance{ChannelID: ch, Kind: disturbUnreachable, Since: o.since, NextAttempt: o.next})
+				x := model.LiveDisturbance{ChannelID: ch, Kind: disturbUnreachable, Since: o.since, NextAttempt: o.next}
+				if o.code == CodeNotPermitted { // a missing confirmation, no outage (15 LA-13)
+					x.Kind, x.NextAttempt = model.LiveHealthNotPermitted, time.Time{}
+				}
+				d.Now = append(d.Now, x)
 			}
 		}
 	}

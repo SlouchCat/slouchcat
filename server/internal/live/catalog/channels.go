@@ -28,9 +28,6 @@ const (
 var Categories = []string{"general", "news", "sports", "movies_series", "documentary", "kids", "music", "culture",
 	"regional", "entertainment", "other"}
 
-// disturbedStates are the states of a first source entry that make a channel "gestört".
-var disturbedStates = []string{"failing", "drm", "encrypted", "unsupported", "local_not_allowed"}
-
 type channelView struct {
 	row        liveq.ListAdminLiveChannelRowsRow
 	streams    []liveq.ListAdminLiveChannelStreamsRow
@@ -38,6 +35,31 @@ type channelView struct {
 	groupIDs   []int64 // every group of the channel in the order of the groups
 	status     string
 	since      time.Time
+	health     string // of its entries (model.LiveHealthOf), whatever the status
+	blocked    int    // the present entries that are model.LiveStreamBlocked
+}
+
+// decides is the source entry that decides the health of the channel: the first present one that
+// is not blocked, else the first (model.LiveHealthOf). It sets health and blocked.
+func (v *channelView) decides() *liveq.ListAdminLiveChannelStreamsRow {
+	var present []*liveq.ListAdminLiveChannelStreamsRow
+	for i := range v.streams {
+		if !v.streams[i].MissingSince.Valid {
+			present = append(present, &v.streams[i])
+		}
+	}
+	if f := v.first(); len(present) == 0 && f != nil {
+		present = append(present, f)
+	}
+	states := make([]string, len(present))
+	for i, st := range present {
+		states[i] = st.State
+	}
+	i := 0
+	if v.health, i, v.blocked = model.LiveHealthOf(states); i < 0 {
+		return nil
+	}
+	return present[i]
 }
 
 // first is the first present source entry, else the first one.
@@ -66,7 +88,7 @@ func (v *channelView) groups() []string {
 // classify sets the status of LA-05 (contract AdminLiveChannelStatus).
 func (v *channelView) classify() {
 	r := v.row
-	f := v.first()
+	f := v.decides()
 	switch {
 	case r.MissingSince.Valid:
 		v.status, v.since = "missing", msTime(r.MissingSince)
@@ -76,8 +98,8 @@ func (v *channelView) classify() {
 		v.status, v.since = "new", msTime(r.DisabledAt) // came disabled from the import (new_enabled off)
 	case r.Enabled == 0:
 		v.status, v.since = "inactive", msTime(r.DisabledAt)
-	case f != nil && slices.Contains(disturbedStates, f.State):
-		v.status, v.since = "disturbed", time.UnixMilli(f.StateSince)
+	case v.health == model.LiveHealthDisturbed || v.health == model.LiveHealthNotPermitted:
+		v.status, v.since = v.health, time.UnixMilli(f.StateSince)
 	default:
 		v.status = "available"
 	}
@@ -247,12 +269,14 @@ func rowModel(v *channelView) model.AdminLiveChannelRow {
 	m := model.AdminLiveChannelRow{ID: r.ID, Number: int(r.Number.Int64), Name: r.Name, LogoHash: logoHash(r.LogoState, r.LogoHash),
 		GroupNames: v.groups(), Country: r.Country.String, Language: r.Language.String, Categories: v.categories,
 		StreamCount: len(v.streams), Enabled: r.Enabled == 1, Status: v.status, StatusSince: v.since,
-		GroupIDs: nonNil(v.groupIDs), Strategy: strategyOf(r.Strategy), ScheduleID: r.ScheduleID.Int64}
+		GroupIDs: nonNil(v.groupIDs), Strategy: strategyOf(r.Strategy), ScheduleID: r.ScheduleID.Int64,
+		NotPermittedStreams: v.blocked}
 	if f := v.first(); f != nil {
 		m.SourceName = f.SourceName
-		if !f.MissingSince.Valid {
-			m.ActiveSourceName = f.SourceName
-		}
+	}
+	// A blocked entry is never connected, so its source is never the active one.
+	if f := v.decides(); f != nil && !f.MissingSince.Valid && f.State != model.LiveStreamBlocked {
+		m.ActiveSourceName = f.SourceName
 	}
 	return m
 }
@@ -319,12 +343,10 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 		Strategy: strategyOf(c.Strategy), ScheduleID: c.ScheduleID.Int64,
 	}
 	switch v.status {
-	case "disturbed":
-		out.State, out.DisturbedSince = "disturbed", v.since
-	case "available":
-		if first := v.first(); first != nil && first.State == "ok" {
-			out.State = "ok"
-		}
+	case model.LiveHealthDisturbed:
+		out.State, out.DisturbedSince = v.health, v.since
+	case model.LiveHealthNotPermitted, "available":
+		out.State = v.health
 	}
 	if first := v.first(); first != nil {
 		out.SourceName = first.SourceName

@@ -195,6 +195,41 @@ func TestLiveReceptionSwitchAndWithoutServices(t *testing.T) {
 	}
 }
 
+// The administration (LA-05, LA-06) over HTTP: every enabled channel of the fixture points to the
+// loopback address, which no target confirms. The filter status=not_permitted finds it and
+// status=disturbed does not, the counts have the value, and row and detail show it.
+func TestLiveAdminNotPermitted(t *testing.T) {
+	t.Parallel()
+	pf := liveFixture(t)
+	get := func(path string, out any) {
+		t.Helper()
+		rec := send(t, pf.h, http.MethodGet, BasePath+path, "p18", "", nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		decode(t, rec, out)
+	}
+	var page, disturbed gen.AdminLiveChannelPage
+	get("/admin/live/channels?status=not_permitted", &page)
+	get("/admin/live/channels?status=disturbed", &disturbed)
+	if len(page.Items) == 0 || len(page.Items) != page.Counts.ByStatus["not_permitted"] || len(disturbed.Items) != 0 {
+		t.Fatalf("not_permitted %d, disturbed %d, counts %v", len(page.Items), len(disturbed.Items), page.Counts.ByStatus)
+	}
+	for _, r := range page.Items {
+		if r.Status != gen.AdminLiveChannelStatusNotPermitted || deref(r.NotPermittedStreams) != r.StreamCount || r.ActiveSourceName != nil {
+			t.Errorf("row %+v", r)
+		}
+		var d gen.AdminLiveChannel
+		get(fmt.Sprintf("/admin/live/channels/%d", r.Id), &d)
+		if d.Status != gen.AdminLiveChannelStatusNotPermitted || d.State != gen.LiveChannelStateNotPermitted || d.DisturbedSince != nil {
+			t.Errorf("detail %s, %s, disturbed since %v", d.Status, d.State, d.DisturbedSince)
+		}
+	}
+	if !gen.LiveIngestState("not_permitted").Valid() || !gen.LiveDisturbanceKind("not_permitted").Valid() {
+		t.Error("not_permitted is missing in LiveIngestState or LiveDisturbance.kind")
+	}
+}
+
 // The partial times render as Server-Timing with fixed names and milliseconds only (rule 10).
 func TestLiveServerTiming(t *testing.T) {
 	t.Parallel()
