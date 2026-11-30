@@ -72,6 +72,7 @@ const JUMPS = [
   { time: '00:00', key: 'night' },
 ] as const;
 const NOW_KEY = 'live-guide-now';
+const TIME_KEY = 'live-guide-time';
 const OTHER = 'other';
 
 /** The start of a window: half hours, so the axis starts on a label. */
@@ -370,8 +371,12 @@ export function LiveGuidePage() {
 
   const days = Array.from({ length: DAYS }, (_, index) => addDays(today, index));
   const timeValue = search.time ?? '';
+  // On a computer «Jetzt» is a button beside the choice, which holds only fixed times (4.1); on a
+  // phone the choice starts with «Jetzt» (4.2).
   const timeOptions = [
-    { value: '', label: t('live.guide.jumpNow') },
+    wide
+      ? { value: '', label: t('live.guide.chooseTime'), disabled: true }
+      : { value: '', label: t('live.guide.jumpNow') },
     ...JUMPS.map((jump) => ({
       value: jump.time,
       label: `${t(`live.guide.${jump.key}`)} ${jump.time}`,
@@ -435,7 +440,7 @@ export function LiveGuidePage() {
   };
 
   return (
-    <SpatialPage defaultFocusKey={NOW_KEY}>
+    <SpatialPage defaultFocusKey={wide ? NOW_KEY : TIME_KEY}>
       <main className={styles.page} aria-busy={guide.isPending || undefined}>
         <div className={styles.head}>
           <LiveTabs current="guide" />
@@ -455,36 +460,40 @@ export function LiveGuidePage() {
         </div>
 
         <section className={styles.toolbar} aria-label={t('live.guide.tools')}>
-          <ChoiceChips
-            label={t('live.guide.day')}
-            focusKey="live-guide-day"
-            value={day}
-            onChange={(next) =>
-              update({
-                ...search,
-                day: next === today ? undefined : next,
-                time: next === today && !search.time ? undefined : timeOfDay(from),
-              })
-            }
-            options={days.map((entry) => ({
-              value: entry,
-              label: dayLabel(t, entry, today, language),
-            }))}
-          />
+          <div className={styles.dayBar}>
+            <ChoiceChips
+              label={t('live.guide.day')}
+              focusKey="live-guide-day"
+              value={day}
+              onChange={(next) =>
+                update({
+                  ...search,
+                  day: next === today ? undefined : next,
+                  time: next === today && !search.time ? undefined : timeOfDay(from),
+                })
+              }
+              options={days.map((entry) => ({
+                value: entry,
+                label: dayLabel(t, entry, today, language),
+              }))}
+            />
+          </div>
           <SpatialGroup className={styles.tools} ordered>
-            <SpatialButton
-              focusKey={NOW_KEY}
-              variant="secondary"
-              icon="clock"
-              onPress={() => onCommand({ kind: 'now' })}
-            >
-              {t('live.guide.jumpNow')}
-            </SpatialButton>
+            {wide && (
+              <SpatialButton
+                focusKey={NOW_KEY}
+                variant="secondary"
+                icon="clock"
+                onPress={() => onCommand({ kind: 'now' })}
+              >
+                {t('live.guide.jumpNow')}
+              </SpatialButton>
+            )}
             <SelectField<string>
               label={t('live.guide.time')}
               value={timeValue}
               options={timeOptions}
-              focusKey="live-guide-time"
+              focusKey={TIME_KEY}
               onChange={(value) => {
                 if (value === OTHER) {
                   setOtherTime(timeOfDay(from));

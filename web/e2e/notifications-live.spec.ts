@@ -230,8 +230,12 @@ test('LS-13: a reminder that fires shows a band at the top until a button is pre
     return route.fulfill({ status: 204 });
   });
   await page.goto('/');
-  const band = page.getByRole('status', { name: 'Erinnerung an eine Sendung' });
-  await expect(band).toContainText('Beispielkrimi beginnt in 5 Min. auf Testkanal 2');
+  const band = page.getByTestId('reminder-band');
+  // The text is the live region; the buttons stand beside it, outside the region.
+  await expect(band.getByRole('status')).toHaveText(
+    'Beispielkrimi beginnt in 5 Min. auf Testkanal 2',
+  );
+  await expect(band.getByRole('status').getByRole('link')).toHaveCount(0);
   // It takes no focus; Tab reaches «Einschalten», Enter tunes the channel and the entry is read.
   await expect(band.getByRole('link', { name: 'Einschalten' })).not.toBeFocused();
   await resetFocus(page);

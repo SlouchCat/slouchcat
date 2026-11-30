@@ -23,7 +23,7 @@ function closedIds(): number[] {
 /**
  * «Tatort beginnt in 5 Min. auf SRF 1» (concept 28, 14 section 3.13): when a reminder fires while
  * the app is open, a band at the top with «Einschalten» and «Schliessen»; it stays until one is
- * pressed (`role="status"`, it takes no focus). It reads the newest entry of the bell, which the
+ * pressed (its text is a live region; the band takes no focus). It reads the newest entry of the bell, which the
  * header asks for every 30 s anyway (`notificationsQuery`): no request of its own, no new server
  * operation. Either button marks the entry read; the bell keeps it.
  */
@@ -61,9 +61,12 @@ export function ReminderBand() {
     minutes > 0 ? t('live.reminder.startsIn', values) : t('live.reminder.startsNow', values);
 
   return (
-    <div className={styles.band} role="status" aria-label={t('notifications.live_reminder')}>
+    // The text alone is the live region (read once when it comes); the buttons stand beside it.
+    <div className={styles.band} data-testid="reminder-band">
       <Icon name="reminder" />
-      <p className={styles.text}>{text}</p>
+      <p className={styles.text} role="status">
+        {text}
+      </p>
       <div className={styles.actions}>
         {live.channelId !== undefined && (
           <ButtonLink

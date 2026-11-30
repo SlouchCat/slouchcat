@@ -19,6 +19,7 @@
 .areaBar {
   display: flex;
   flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: var(--sc-space-2) var(--sc-space-4);
 }
@@ -35,10 +36,20 @@
 }
 
 /* The current tab is the light pill of a primary button; the others are quiet. */
+
+/* The bar of the area: on a narrow screen the tabs scroll sideways instead of wrapping. */
+.areaNav {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--sc-space-1);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: var(--sc-space-1);
   border: 1px solid var(--sc-color-border-frame);
   border-radius: var(--sc-radius-full);
@@ -451,4 +462,29 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+/* LS-04 on a phone (14 section 4.2): the day bar scrolls sideways, time and group share a row. */
+.dayBar {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dayBar > div > div {
+  flex-wrap: nowrap;
+}
+
+@media (width < 768px) {
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+
+  .tools select {
+    min-width: 0;
+    max-width: 100%;
+  }
 }

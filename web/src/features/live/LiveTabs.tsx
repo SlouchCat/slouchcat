@@ -27,7 +27,7 @@ export function LiveTabs({ current }: { current: LiveTab }) {
         <Icon name="live" size="sm" />
         {t('live.nav.title')}
       </p>
-      <nav aria-label={t('live.tabs.label')}>
+      <nav aria-label={t('live.tabs.label')} className={styles.areaNav}>
         <SpatialGroup focusKey="live-tabs" className={styles.tabs}>
           {TABS.map(({ tab, href }) => (
             <SpatialButtonLink

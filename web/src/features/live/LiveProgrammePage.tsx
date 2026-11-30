@@ -23,6 +23,7 @@ import {
   StationLogo,
 } from '@/ui';
 import { channelLogo, channelProgress } from './labels';
+import { LiveTabs } from './LiveTabs';
 import { programmeImage, programmeQuery, remindersQuery, type LiveProgramme } from './programmes';
 import { clockOf, dayLabel, localDay, MINUTE, rangeOf } from './time';
 import { leadLabel, useReminderDialog } from './useReminderDialog';
@@ -73,6 +74,7 @@ export function LiveProgrammePage() {
     return (
       <SpatialPage defaultFocusKey={BACK_KEY}>
         <main className={styles.page}>
+          <LiveTabs current="guide" />
           <Notice
             title={t('live.programme.gone')}
             actions={
@@ -126,6 +128,7 @@ export function LiveProgrammePage() {
   return (
     <SpatialPage defaultFocusKey={BACK_KEY}>
       <main className={styles.page} aria-busy={programme.isPending || undefined}>
+        <LiveTabs current="guide" />
         <SpatialGroup>
           <SpatialButton focusKey={BACK_KEY} variant="ghost" icon="back" onPress={goBack}>
             {t('common.back')}

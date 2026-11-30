@@ -8,6 +8,7 @@ import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
+import { useGoBack } from '@/lib/useGoBack';
 import {
   ChoiceChips,
   GenreChip,
@@ -73,6 +74,7 @@ export function LiveProgrammeSearchPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const now = useNow();
+  const goBack = useGoBack(paths.liveGuide);
   const today = localDay(now);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -205,12 +207,12 @@ export function LiveProgrammeSearchPage() {
       <main className={styles.page}>
         <div className={styles.head}>
           <LiveTabs current="guide" />
-          <h1 className={styles.title}>{t('live.search.title')}</h1>
           <SpatialGroup>
-            <SpatialButtonLink variant="ghost" icon="back" href={paths.liveGuide}>
-              {t('live.programme.toGuide')}
-            </SpatialButtonLink>
+            <SpatialButton variant="ghost" icon="back" onPress={goBack}>
+              {t('common.back')}
+            </SpatialButton>
           </SpatialGroup>
+          <h1 className={styles.title}>{t('live.search.title')}</h1>
         </div>
 
         <section className={styles.controls} aria-label={t('live.search.filters')}>

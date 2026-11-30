@@ -52,7 +52,7 @@
 .fill {
   display: block;
   height: 100%;
-  background-color: var(--sc-color-text-primary);
+  background-color: var(--sc-accent);
 }
 
 .channel {
