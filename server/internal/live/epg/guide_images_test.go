@@ -332,13 +332,6 @@ func TestGuideProgrammeImageNeedsVisibleProgramme(t *testing.T) {
 	}
 }
 
-// guideFetchFn adapts a function to catalog.Fetcher.
-type guideFetchFn func(ctx context.Context, r catalog.Request) (*catalog.Response, error)
-
-func (f guideFetchFn) Get(ctx context.Context, r catalog.Request) (*catalog.Response, error) {
-	return f(ctx, r)
-}
-
 // guideRecorder keeps the log records of the image store.
 type guideRecorder struct {
 	mu   sync.Mutex
@@ -362,7 +355,7 @@ func TestGuideImagePanicIsRecovered(t *testing.T) {
 	h := newGuideHarness(t, guideNow)
 	rec := &guideRecorder{}
 	const address = "https://bilder.example.invalid/boese.png"
-	s := newImageStore(guideFetchFn(func(context.Context, catalog.Request) (*catalog.Response, error) {
+	s := newImageStore(guideFetchFunc(func(context.Context, catalog.Request) (*catalog.Response, error) {
 		panic("decoder on a hostile image")
 	}), h.cache, slog.New(rec), func() time.Time { return guideNow })
 	t.Cleanup(s.close)
@@ -390,7 +383,7 @@ func TestGuideImagesCloseWaits(t *testing.T) {
 	t.Parallel()
 	h := newGuideHarness(t, guideNow)
 	started, finished := make(chan struct{}), atomic.Bool{}
-	s := newImageStore(guideFetchFn(func(ctx context.Context, _ catalog.Request) (*catalog.Response, error) {
+	s := newImageStore(guideFetchFunc(func(ctx context.Context, _ catalog.Request) (*catalog.Response, error) {
 		close(started)
 		<-ctx.Done()
 		time.Sleep(50 * time.Millisecond) // a fetch that takes a moment to give up
