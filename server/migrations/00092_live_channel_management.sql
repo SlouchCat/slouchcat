@@ -23,7 +23,8 @@
 --
 -- Carry-over: every source with take_groups = 1 gets one group per distinct group_in_source of its
 -- source entries, with the memberships of its channels (origin 'source'). The groups are ordered by
--- name (interpretation B-11). A deleted channel (a tombstone) joins no group.
+-- name (interpretation B-11). The name is the group-title without the spaces around it, like the
+-- import (source_key stays as in the list). A deleted channel (a tombstone) joins no group.
 --
 -- Every child column of a foreign key leads an index without a condition on another column
 -- (RD-04). Times are Unix milliseconds (UTC).
@@ -79,7 +80,7 @@ CREATE INDEX live_sources_due ON live_sources (next_refresh_at)
     WHERE enabled = 1 AND refresh_minutes IS NOT NULL;
 
 INSERT INTO live_groups (name, source_id, source_key, position, created_at, updated_at)
-SELECT substr(g.source_key, 1, 200), g.source_id, g.source_key,
+SELECT substr(trim(g.source_key), 1, 200), g.source_id, g.source_key,
        row_number() OVER (ORDER BY g.source_key COLLATE NOCASE, g.source_key, g.source_id) - 1,
        CAST(unixepoch('subsec') * 1000 AS INTEGER), CAST(unixepoch('subsec') * 1000 AS INTEGER)
 FROM (SELECT DISTINCT s.source_id, s.group_in_source AS source_key

@@ -245,6 +245,7 @@ func toLiveImport(im model.LiveImport) gen.LiveImport {
 	c := &out.Counts
 	c.New, c.Changed, c.Missing, c.Duplicates = count("new"), count("changed"), count("missing"), count("duplicates")
 	c.Faulty, c.Unchanged, c.BlockedLocal, c.Drm = count("faulty"), count("unchanged"), count("blockedLocal"), count("drm")
+	c.GroupsSkipped = count("groupsSkipped")
 	if h := im.HeldReason; h != nil {
 		out.HeldReason = &struct {
 			After  int                          `json:"after"`

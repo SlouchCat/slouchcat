@@ -137,6 +137,8 @@ type counters struct {
 	BlockedLocal int `json:"blocked_local"`
 	DRM          int `json:"drm"`
 	VODSkipped   int `json:"vod_skipped"`
+	// GroupsSkipped are the new group names beyond maxNewGroups (stage 1b, S2).
+	GroupsSkipped int `json:"groups_skipped,omitempty"`
 }
 
 // plan is the result of the comparison: what the write transaction does.
@@ -545,9 +547,11 @@ func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSourc
 		if err := q.ClearLiveSourceChannelsMissing(ctx, liveq.ClearLiveSourceChannelsMissingParams{SourceID: sourceID, Now: now}); err != nil {
 			return fmt.Errorf("live channels back: %w", err)
 		}
-		if err := s.syncSourceGroups(ctx, q, sourceID, src.TakeGroups == 1, now); err != nil {
+		skipped, err := s.syncSourceGroups(ctx, q, sourceID, src.TakeGroups == 1, now)
+		if err != nil {
 			return err
 		}
+		pl.counts.GroupsSkipped = skipped
 		if err := s.writeRun(ctx, q, run, pl, "", 0); err != nil {
 			return err
 		}

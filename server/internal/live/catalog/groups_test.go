@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -241,5 +242,61 @@ func TestGroupAdministration(t *testing.T) {
 	}
 	if n := h.count(`SELECT count(*) FROM pragma_foreign_key_check`); n != 0 {
 		t.Errorf("%d foreign key violations", n)
+	}
+}
+
+// TestTakeGroupsLater: turning take_groups on builds the groups of the stored entries in the same
+// write, although the list stays the same (304 or the same checksum skips the import); the next
+// unchanged run keeps them (review of stage 1b, finding 1).
+func TestTakeGroupsLater(t *testing.T) {
+	h := newHarness(t)
+	u := h.put("/l.m3u", m3u(streamBase, 15, nil))
+	src, err := h.svc.CreateSource(h.ctx, model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("L"), URL: ptr(u), TakeGroups: ptr(false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.runImport(src.ID)
+	if n := h.count(`SELECT count(*) FROM live_groups`); n != 0 {
+		t.Fatalf("take_groups off made %d groups", n)
+	}
+	if _, err := h.svc.UpdateSource(h.ctx, src.ID, model.LiveSourceWrite{TakeGroups: ptr(true)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	ids := h.channelIDs(src.ID)
+	g1, g2 := h.groupByName("Gruppe 1"), h.groupByName("Gruppe 2")
+	if len(h.groupMembers(g1.ID)) != 10 || !slices.Equal(h.groupMembers(g2.ID), []int64{ids["s011.invalid"], ids["s012.invalid"],
+		ids["s013.invalid"], ids["s014.invalid"], ids["s015.invalid"]}) || g1.SourceID != src.ID {
+		t.Fatalf("groups after take_groups on: %v %v", h.groupMembers(g1.ID), h.groupMembers(g2.ID))
+	}
+	if im := h.runImport(src.ID); im.Outcome != "unchanged" || h.count(`SELECT count(*) FROM live_group_channels`) != 15 {
+		t.Errorf("the unchanged run: %s, %d memberships", im.Outcome, h.count(`SELECT count(*) FROM live_group_channels`))
+	}
+}
+
+// TestNewGroupsCapped: one import creates at most maxNewGroups groups for its source and counts
+// the rest in the run (security review of stage 1b, S2); the next run adds the rest.
+func TestNewGroupsCapped(t *testing.T) {
+	h := newHarness(t)
+	const n = maxNewGroups + 3
+	var b strings.Builder
+	b.WriteString("#EXTM3U\n")
+	for i := 1; i <= n; i++ {
+		fmt.Fprintf(&b, "#EXTINF:-1 tvg-id=\"g%04d.invalid\" group-title=\"G %04d\",Sender %04d\n%s/live/%d.ts\n", i, i, i, streamBase, i)
+	}
+	src := h.createURLSource("L", h.put("/l.m3u", b.String()))
+	im := h.runImport(src.ID)
+	if got := h.count(`SELECT count(*) FROM live_groups`); got != maxNewGroups || im.Counts["groupsSkipped"] != 3 {
+		t.Fatalf("%d groups, counts %v", got, im.Counts)
+	}
+	if h.count(`SELECT count(*) FROM live_groups WHERE name IN ('G 1001', 'G 1002', 'G 1003')`) != 0 {
+		t.Error("the groups beyond the cap are not the last by name")
+	}
+	h.exec(`UPDATE live_sources SET etag = NULL, last_modified = NULL, content_sha256 = NULL WHERE id = ?`, src.ID)
+	im = h.runImport(src.ID)
+	if got := h.count(`SELECT count(*) FROM live_groups`); got != n || im.Counts["groupsSkipped"] != 0 {
+		t.Errorf("next run: %d groups, counts %v", got, im.Counts)
+	}
+	if _, ok := im.Counts["groupsSkipped"]; ok {
+		t.Error("groupsSkipped without a skipped group")
 	}
 }

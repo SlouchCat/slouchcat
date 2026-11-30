@@ -16302,6 +16302,12 @@ export interface components {
                 unchanged?: number;
                 blockedLocal?: number;
                 drm?: number;
+                /**
+                 * @description Since contract 1.48.0 (stage 1b). New group names of the list beyond the 1000 groups one
+                 *     run creates for its source; they got no group in this run, the next run adds them.
+                 *     Absent when none.
+                 */
+                groupsSkipped?: number;
             };
             error?: string;
             errorLine?: number;

@@ -832,11 +832,14 @@ func importModel(r liveq.LiveSourceImport) model.LiveImport {
 	if r.Outcome == "held" && h.Kind != "" {
 		held = &model.LiveHeldReason{Kind: h.Kind, Before: h.Before, After: h.After}
 	}
+	counts := map[string]int{"new": c.New, "changed": c.Changed, "missing": c.Missing, "duplicates": c.Duplicates,
+		"faulty": c.Faulty, "unchanged": c.Unchanged, "blockedLocal": c.BlockedLocal, "drm": c.DRM}
+	if c.GroupsSkipped > 0 {
+		counts["groupsSkipped"] = c.GroupsSkipped
+	}
 	return model.LiveImport{
 		ID: r.ID, Trigger: r.Trigger, Outcome: r.Outcome, StartedAt: time.UnixMilli(r.StartedAt), FinishedAt: msTime(r.FinishedAt),
-		Counts: map[string]int{"new": c.New, "changed": c.Changed, "missing": c.Missing, "duplicates": c.Duplicates,
-			"faulty": c.Faulty, "unchanged": c.Unchanged, "blockedLocal": c.BlockedLocal, "drm": c.DRM},
-		Error: r.Error.String, ErrorLine: int(r.ErrorLine.Int64), HeldReason: held,
+		Counts: counts, Error: r.Error.String, ErrorLine: int(r.ErrorLine.Int64), HeldReason: held,
 	}
 }
 

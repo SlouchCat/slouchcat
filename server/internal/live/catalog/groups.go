@@ -23,6 +23,10 @@ const (
 	// (bulkUpdateLiveChannels «in Stapeln zu 500», 07 8.1); every batch of a request runs in the
 	// same transaction.
 	batchSize = 500
+	// maxNewGroups is the most groups one import creates for its source (security review of stage
+	// 1b, S2): a list with more group names gets the rest at its next runs, the run counts them
+	// (counts.groupsSkipped).
+	maxNewGroups = 1000
 )
 
 func groupModel(r liveq.ListLiveGroupsRow) model.LiveGroup {
@@ -96,32 +100,36 @@ func (s *Service) CreateGroup(ctx context.Context, w model.LiveGroupWrite) (mode
 }
 
 // UpdateGroup changes a group (updateLiveGroup): a new name of a group from a source locks the
-// name (imports keep it), ChannelIDs replaces the members and locks the groups of every channel
-// that joins or leaves.
+// name, ChannelIDs replaces the members and locks the groups of every channel that joins or
+// leaves. The group is read in the write transaction, so a change in between is never undone.
+//
+// name_locked only records that the administrator renamed a group of a source (LiveGroup
+// nameLocked). No import reads it: an import never rewrites the name of a group, because the name
+// in the list is the key of the group (a renamed group-title or Xtream category is a new group).
 func (s *Service) UpdateGroup(ctx context.Context, groupID int64, w model.LiveGroupWrite) (model.LiveGroup, error) {
-	g, err := s.read.GetLiveGroup(ctx, groupID)
-	if err != nil {
-		return model.LiveGroup{}, notFound(err)
-	}
-	p := liveq.UpdateLiveGroupParams{ID: groupID, Name: g.Name, NameLocked: g.NameLocked, Visible: g.Visible}
 	var verr *model.ValidationError
+	var name string
 	if w.Name != nil {
-		var name string
-		if name, verr = groupName(w.Name, verr); verr == nil && name != g.Name {
+		name, verr = groupName(w.Name, verr)
+	}
+	if verr != nil {
+		return model.LiveGroup{}, verr
+	}
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
+		g, err := q.GetLiveGroup(ctx, groupID)
+		if err != nil {
+			return notFound(err)
+		}
+		p := liveq.UpdateLiveGroupParams{ID: groupID, Name: g.Name, NameLocked: g.NameLocked, Visible: g.Visible, Now: s.nowMs()}
+		if w.Name != nil && name != g.Name {
 			p.Name = name
 			if g.SourceID.Valid {
 				p.NameLocked = 1
 			}
 		}
-	}
-	if w.Visible != nil {
-		p.Visible = boolInt(*w.Visible)
-	}
-	if verr != nil {
-		return model.LiveGroup{}, verr
-	}
-	err = s.inTx(ctx, func(q *liveq.Queries) error {
-		p.Now = s.nowMs()
+		if w.Visible != nil {
+			p.Visible = boolInt(*w.Visible)
+		}
 		if err := q.UpdateLiveGroup(ctx, p); err != nil {
 			return fmt.Errorf("update live group: %w", err)
 		}
@@ -276,31 +284,35 @@ func setChannelGroups(ctx context.Context, q *liveq.Queries, channelID int64, gr
 	return nil
 }
 
-// syncSourceGroups maintains the groups of a list in the write transaction of an import (RD-03):
-// with take_groups a group per new group name of the source's entries (at the end of the order,
-// by name), then the memberships of origin source follow the entries. Own groups, memberships by
-// hand and channels with the lock groups stay as they are (07 3.4, LTV-018.09); the lock is read
-// in the statements.
-func (s *Service) syncSourceGroups(ctx context.Context, q *liveq.Queries, sourceID int64, takeGroups bool, now int64) error {
+// syncSourceGroups maintains the groups of a list in a write transaction (RD-03): of an import,
+// and of a change of the source that turns take_groups on. With take_groups a group per new group
+// name of the source's entries (at the end of the order, by name, at most maxNewGroups per call;
+// skipped counts the rest), then the memberships of origin source follow the entries. Own groups,
+// memberships by hand and channels with the lock groups stay as they are (07 3.4, LTV-018.09); the
+// lock is read in the statements.
+func (s *Service) syncSourceGroups(ctx context.Context, q *liveq.Queries, sourceID int64, takeGroups bool, now int64) (skipped int, err error) {
 	if takeGroups {
 		keys, err := q.ListLiveSourceNewGroupKeys(ctx, sourceID)
 		if err != nil {
-			return fmt.Errorf("list new live groups: %w", err)
+			return 0, fmt.Errorf("list new live groups: %w", err)
+		}
+		if len(keys) > maxNewGroups {
+			skipped, keys = len(keys)-maxNewGroups, keys[:maxNewGroups]
 		}
 		for _, k := range keys {
 			if _, err := q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: truncateRunes(strings.TrimSpace(k), maxGroupName),
 				SourceID: sql.NullInt64{Int64: sourceID, Valid: true}, SourceKey: nullString(k), Visible: 1, Now: now}); err != nil {
-				return fmt.Errorf("insert live group: %w", err)
+				return 0, fmt.Errorf("insert live group: %w", err)
 			}
 		}
 	}
 	if err := q.DeleteStaleLiveSourceMemberships(ctx, sql.NullInt64{Int64: sourceID, Valid: true}); err != nil {
-		return fmt.Errorf("live group memberships: %w", err)
+		return 0, fmt.Errorf("live group memberships: %w", err)
 	}
 	if err := q.InsertLiveSourceMemberships(ctx, sourceID); err != nil {
-		return fmt.Errorf("live group memberships: %w", err)
+		return 0, fmt.Errorf("live group memberships: %w", err)
 	}
-	return nil
+	return skipped, nil
 }
 
 // detachSourceGroups turns the groups of a source into own groups before the source is deleted,

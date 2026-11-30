@@ -757,6 +757,13 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 			NewEnabled: boolInt(in.newEnabled), TakeGroups: boolInt(in.takeGroups), TakeNumbers: boolInt(in.takeNums), Now: now}); err != nil {
 			return fmt.Errorf("update live source: %w", err)
 		}
+		if in.takeGroups && cur.TakeGroups == 0 {
+			// The groups come from the stored entries: a list that stays the same (304, the same
+			// checksum, an uploaded file) never reaches the import that would build them.
+			if _, err := s.syncSourceGroups(ctx, q, id, true, now); err != nil {
+				return err
+			}
+		}
 		if in.secretsChanged() {
 			if err := s.writeSecrets(ctx, q, id, in); err != nil {
 				return err

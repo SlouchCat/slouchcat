@@ -52,6 +52,8 @@ func TestMigration00092LiveChannelManagement(t *testing.T) {
 		`(3, 1, 2, 'v2:s5', 'Drei B', 'drei b|', '', 'http', 1, 1, 1, 1)`,
 		`(3, 1, 3, 'v2:s6', 'Drei C', 'drei c|', '   ', 'http', 1, 1, 1, 1)`,
 		`(4, 1, 1, 'v2:s7', 'Vier', 'vier|', '` + long + `', 'http', 1, 1, 1, 1)`,
+		// The name of a group is its group-title without the spaces around it (like the import).
+		`(6, 1, 3, 'v2:s13', 'Sechs B', 'sechs b|', '  Kultur ', 'http', 1, 1, 1, 1)`,
 		// A tombstone keeps its entry but joins no group.
 		`(5, 1, 1, 'v2:s8', 'Grab', 'grab|', 'sport', 'http', 1, 1, 1, 1)`,
 		// Source 2: the same name «Nachrichten» is a group of its own; «Ausland» sorts first.
@@ -95,14 +97,15 @@ func TestMigration00092LiveChannelManagement(t *testing.T) {
 		`SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('live_groups_order',
 			'live_group_channels_channel', 'live_duplicate_dismissals_b')`: 3,
 		// Groups only from sources that take them, only with a name, never twice per source.
-		`SELECT count(*) FROM live_groups`:                                                          6,
-		`SELECT count(*) FROM live_groups WHERE source_id IN (3, 5)`:                                0,
-		`SELECT count(*) FROM live_groups WHERE trim(source_key) = ''`:                              0,
-		`SELECT count(*) FROM live_groups WHERE name_locked = 0 AND visible = 1 AND created_at > 0`: 6,
+		`SELECT count(*) FROM live_groups`:                                                                      7,
+		`SELECT count(*) FROM live_groups WHERE source_id IN (3, 5)`:                                            0,
+		`SELECT count(*) FROM live_groups WHERE trim(source_key) = ''`:                                          0,
+		`SELECT count(*) FROM live_groups WHERE name_locked = 0 AND visible = 1 AND created_at > 0`:             7,
+		`SELECT count(*) FROM live_groups WHERE source_id = 1 AND source_key = '  Kultur ' AND name = 'Kultur'`: 1,
 		`SELECT count(*) FROM live_groups WHERE source_id = 1 AND source_key = '` + long + `'
 			AND name = '` + long[:200] + `'`: 1,
 		// Memberships: channel 1 once in «Nachrichten», no tombstone, no entry without a group.
-		`SELECT count(*) FROM live_group_channels`:                            6,
+		`SELECT count(*) FROM live_group_channels`:                            7,
 		`SELECT count(*) FROM live_group_channels WHERE origin <> 'source'`:   0,
 		`SELECT count(*) FROM live_group_channels WHERE channel_id IN (3, 5)`: 0,
 		`SELECT count(*) FROM live_group_channels gc JOIN live_groups g ON g.id = gc.group_id
@@ -118,7 +121,7 @@ func TestMigration00092LiveChannelManagement(t *testing.T) {
 	}
 	// Ordered by name without regard to case, from position 0 (B-11).
 	if got := queryText(t, db, `SELECT group_concat(source_id || ':' || substr(name, 1, 12) || ':' || position, ',')
-		FROM (SELECT * FROM live_groups ORDER BY position, id)`); got != "2:Ausland:0,4:Einzel:1,1:gggggggggggg:2,1:Nachrichten:3,2:Nachrichten:4,1:sport:5" {
+		FROM (SELECT * FROM live_groups ORDER BY position, id)`); got != "1:Kultur:0,2:Ausland:1,4:Einzel:2,1:gggggggggggg:3,1:Nachrichten:4,2:Nachrichten:5,1:sport:6" {
 		t.Errorf("groups in order %q", got)
 	}
 
@@ -183,7 +186,7 @@ func TestMigration00092LiveChannelManagement(t *testing.T) {
 	mustExec(t, w, `DELETE FROM live_sources WHERE id = 1`)
 	mustExec(t, w, `DELETE FROM live_groups WHERE id = 100`)
 	for query, want := range map[string]int64{
-		`SELECT count(*) FROM live_groups WHERE source_id IS NULL`:      4,
+		`SELECT count(*) FROM live_groups WHERE source_id IS NULL`:      5,
 		`SELECT count(*) FROM live_group_channels WHERE group_id = 100`: 0,
 		`SELECT count(*) FROM live_group_channels WHERE channel_id = 1`: 2,
 		`SELECT count(*) FROM live_channels`:                            6,
