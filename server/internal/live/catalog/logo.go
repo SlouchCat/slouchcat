@@ -131,6 +131,9 @@ func (s *Service) setQueuedLogo(ctx context.Context, wq *liveq.Queries, r liveq.
 		Now: sql.NullInt64{Int64: s.nowMs(), Valid: true}}); err != nil {
 		return fmt.Errorf("store live logo state: %w", err)
 	}
+	if hash != "" {
+		s.pruneLogos(r.ID, hash)
+	}
 	return nil
 }
 
@@ -174,6 +177,11 @@ func (s *Service) fetchLogo(ctx context.Context, raw string) (image.Image, error
 	if err != nil {
 		return nil, err
 	}
+	release, err := s.decodeSlot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	return decodeLogo(data)
 }
 
@@ -203,8 +211,10 @@ func decodeLogo(data []byte) (image.Image, error) {
 	return img, nil
 }
 
-// storeLogo writes the PNG widths and removes older logos of the channel. The largest width is
-// scaled from the decoded image itself, without a full copy of it; the smaller ones from that.
+// storeLogo writes the PNG widths of the logo; the older logos of the channel stay until
+// pruneLogos after the commit that names the new hash, so a failed write keeps the logo the row
+// still names. The largest width is scaled from the decoded image itself, without a full copy of
+// it; the smaller ones from that.
 func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
 	src := largestLogo(img, LogoSizes[len(LogoSizes)-1])
 	var full bytes.Buffer
@@ -217,7 +227,6 @@ func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	old, _ := os.ReadDir(dir)
 	for _, w := range LogoSizes {
 		var b bytes.Buffer
 		if err := png.Encode(&b, scaleBox(src, w)); err != nil {
@@ -231,12 +240,36 @@ func (s *Service) storeLogo(channelID int64, img image.Image) (string, error) {
 			return "", fmt.Errorf("store live logo: %w", err)
 		}
 	}
+	return hash, nil
+}
+
+// pruneLogos removes every logo file of the channel but those of hash, after the commit that
+// stored hash (review of stage 1b, finding 4).
+func (s *Service) pruneLogos(channelID int64, hash string) {
+	dir, err := s.cachePath(filepath.Join("logos", strconv.FormatInt(channelID, 10)), "")
+	if err != nil {
+		return
+	}
+	old, _ := os.ReadDir(dir)
 	for _, e := range old {
 		if len(e.Name()) < 16 || e.Name()[:16] != hash {
 			_ = os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
-	return hash, nil
+}
+
+// decodeSlots bounds the logos decoded and encoded at once (uploads and the logo job): each may
+// take up to 16 megapixels in memory (security review of stage 1b, finding 4).
+const decodeSlots = 2
+
+// decodeSlot waits for a free slot of logoSem; release frees it.
+func (s *Service) decodeSlot(ctx context.Context) (release func(), err error) {
+	select {
+	case s.logoSem <- struct{}{}:
+		return func() { <-s.logoSem }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // largestLogo returns img as NRGBA within a square of w pixels: a small image is copied (at most

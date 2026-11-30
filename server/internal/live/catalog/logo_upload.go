@@ -43,13 +43,19 @@ func (s *Service) UploadLogo(ctx context.Context, channelID int64, r io.Reader) 
 	if err != nil {
 		return model.AdminLiveChannel{}, verr.Add("file", uploadInvalid)
 	}
+	release, err := s.decodeSlot(ctx)
+	if err != nil {
+		return model.AdminLiveChannel{}, err
+	}
 	img, code := decodeUploadedLogo(data)
 	if code != "" {
+		release()
 		return model.AdminLiveChannel{}, verr.Add("file", code)
 	}
 	s.logoMu.Lock()
 	defer s.logoMu.Unlock()
 	hash, err := s.storeLogo(channelID, img)
+	release()
 	if err != nil {
 		return model.AdminLiveChannel{}, fmt.Errorf("store live logo: %w", err)
 	}
@@ -68,6 +74,7 @@ func (s *Service) UploadLogo(ctx context.Context, channelID int64, r io.Reader) 
 	if err != nil {
 		return model.AdminLiveChannel{}, err
 	}
+	s.pruneLogos(channelID, hash)
 	return s.AdminChannel(ctx, channelID)
 }
 

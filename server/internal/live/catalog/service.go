@@ -135,8 +135,10 @@ type Service struct {
 	imports   map[int64]context.CancelCauseFunc
 	testScope int64
 
-	// logoMu keeps an uploaded logo and the logo job of the same channel apart (logo_upload.go).
-	logoMu sync.Mutex
+	// logoMu keeps an uploaded logo and the logo job of the same channel apart (logo_upload.go);
+	// logoSem holds the decodeSlots of logos decoded at once (logo.go).
+	logoMu  sync.Mutex
+	logoSem chan struct{}
 
 	// lastApply is the duration of the last write transaction of an import (AK-L-049, -324).
 	lastApply time.Duration
@@ -162,6 +164,7 @@ func New(db *store.DB, keys *secrets.Keyring, o Options) *Service {
 		memTotal: o.MemTotal, now: o.Now, log: o.Logger, progress: map[int64]model.LiveProgress{},
 		netKey: keys.Derive(netTargetKeyLabel), hostNet: o.HostNetwork, gateways: o.Gateways, lookup: o.LookupHost,
 		interfaces: o.Interfaces, resolves: map[int64][]time.Time{}, spent: map[[sha256.Size]byte]time.Time{}, imports: map[int64]context.CancelCauseFunc{},
+		logoSem: make(chan struct{}, decodeSlots),
 	}
 	if s.gateways == nil {
 		s.gateways = netguard.Gateways

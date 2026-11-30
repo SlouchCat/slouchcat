@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -148,6 +150,61 @@ func TestUploadNotReplacedByFetch(t *testing.T) {
 	if c, _ := h.svc.AdminChannel(h.ctx, ch); c.LogoHash != up.LogoHash {
 		t.Errorf("the fetch replaced the upload: %q, want %q", c.LogoHash, up.LogoHash)
 	}
+}
+
+// TestUploadKeepsTheOldLogoOnAFailedWrite: the files of the logo the row names stay until the
+// write that names the new one committed, and a full set of decoding slots makes an upload wait
+// for its context instead of decoding a third image at once (review of stage 1b, finding 4).
+func TestUploadKeepsTheOldLogoOnAFailedWrite(t *testing.T) {
+	h := newHarness(t)
+	src := h.createURLSource("L", h.put("/l.m3u", m3u(streamBase, 1, nil)))
+	h.runImport(src.ID)
+	ch := h.channelIDs(src.ID)["s001.invalid"]
+	first, err := h.svc.UploadLogo(h.ctx, ch, bytes.NewReader(testPNG(t, 40, 40)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.exec(`CREATE TRIGGER fail_logo BEFORE UPDATE OF logo_hash ON live_channels BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	if _, err := h.svc.UploadLogo(h.ctx, ch, bytes.NewReader(testPNG(t, 60, 30))); err == nil {
+		t.Fatal("the write did not fail")
+	}
+	if c, _ := h.svc.AdminChannel(h.ctx, ch); c.LogoHash != first.LogoHash {
+		t.Fatalf("hash %q, want %q", c.LogoHash, first.LogoHash)
+	}
+	for _, w := range LogoSizes {
+		p, err := h.svc.LogoFile(ch, first.LogoHash, w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("width %d of the logo the row names: %v", w, err)
+		}
+	}
+	h.exec(`DROP TRIGGER fail_logo`)
+	second, err := h.svc.UploadLogo(h.ctx, ch, bytes.NewReader(testPNG(t, 60, 30)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := h.svc.LogoFile(ch, first.LogoHash, LogoSizes[0]); second.LogoHash == first.LogoHash || fileExists(p) {
+		t.Errorf("the old logo stayed after the commit: %q", second.LogoHash)
+	}
+
+	for range decodeSlots {
+		h.svc.logoSem <- struct{}{}
+	}
+	ctx, cancel := context.WithTimeout(h.ctx, 50*time.Millisecond)
+	defer cancel()
+	if _, err := h.svc.UploadLogo(ctx, ch, bytes.NewReader(testPNG(t, 20, 20))); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("with every slot taken: %v", err)
+	}
+	for range decodeSlots {
+		<-h.svc.logoSem
+	}
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }
 
 func encodePNG(t testing.TB, img image.Image) []byte {
