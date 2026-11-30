@@ -17,6 +17,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
+	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg/xmltv"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
@@ -152,7 +153,7 @@ func seedLiveEPG(t testing.TB, pf profileFixture, registry *jobs.Registry) {
 	if src.ID != liveEPGSource {
 		t.Fatalf("live epg fixture: source %d, want %d", src.ID, liveEPGSource)
 	}
-	runLiveEPGImport(t, pf, registry, liveEPGSource)
+	runLiveEPGImport(t, pf.queue, registry, l.epg, liveEPGSource)
 	m, err := l.mapping.EPGMappings(ctx, model.LiveEPGMappingQuery{})
 	if err != nil {
 		t.Fatal(err)
@@ -180,12 +181,12 @@ func seedLiveEPG(t testing.TB, pf profileFixture, registry *jobs.Registry) {
 	}
 }
 
-// runLiveEPGImport runs the queued import of an EPG source on a worker of the pool epg and waits
-// until the source left the states new and running.
-func runLiveEPGImport(t testing.TB, pf profileFixture, registry *jobs.Registry, id int64) model.LiveEPGSource {
+// runLiveEPGImport runs the queued import of the EPG source id of svc on a worker of the pool epg
+// of registry and waits until the source left the states new and running.
+func runLiveEPGImport(t testing.TB, queue *jobs.Queue, registry *jobs.Registry, svc *epg.Service, id int64) model.LiveEPGSource {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	w := jobs.NewWorker(pf.queue, "epg-1", vistest.Logger())
+	w := jobs.NewWorker(queue, "epg-1", vistest.Logger())
 	registry.Attach(w, jobs.PoolEPG)
 	done := make(chan struct{})
 	go func() {
@@ -198,7 +199,7 @@ func runLiveEPGImport(t testing.TB, pf profileFixture, registry *jobs.Registry, 
 	}()
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		list, err := pf.live.epg.EPGSources(context.Background())
+		list, err := svc.EPGSources(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}
