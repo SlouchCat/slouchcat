@@ -631,7 +631,7 @@ SELECT s.source_id,
        count(DISTINCT s.channel_id) AS channels,
        count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL THEN c.id END) AS active,
        count(DISTINCT CASE WHEN c.missing_since IS NOT NULL THEN c.id END) AS missing,
-       count(DISTINCT s.group_in_source) AS group_count
+       (SELECT count(*) FROM live_groups g WHERE g.source_id = s.source_id) AS group_count
 FROM live_channel_streams s
 JOIN live_channels c ON c.id = s.channel_id
 WHERE c.deleted_at IS NULL
@@ -646,7 +646,8 @@ type LiveSourceChannelCountsRow struct {
 	GroupCount int64
 }
 
-// Numbers of LA-02 per source: channels, active, missing, groups of the list.
+// Numbers of LA-02 per source: channels, active, missing, groups of the list (the groups the source
+// delivers, live_groups, stage 1b).
 func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChannelCountsRow, error) {
 	rows, err := q.db.QueryContext(ctx, liveSourceChannelCounts)
 	if err != nil {
