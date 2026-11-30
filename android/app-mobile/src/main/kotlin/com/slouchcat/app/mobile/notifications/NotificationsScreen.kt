@@ -64,6 +64,8 @@ import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.design.gutter
 import com.slouchcat.core.design.isWideLayout
 import com.slouchcat.core.media.ImageSet
+import com.slouchcat.core.media.InboxKind
+import com.slouchcat.core.media.inboxKind
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.MoreState
 import com.slouchcat.core.media.ServerImages
@@ -208,11 +210,29 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, o
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val picture = entry.parent ?: entry.item
-        MediaImage(
-            if (images != null && picture != null) images.posters(picture.images) else ImageSet.NONE,
-            title,
-            Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
-        )
+        val kind = entry.inboxKind
+        if (kind == InboxKind.Episode || kind == InboxKind.Wish) {
+            MediaImage(
+                if (images != null && picture != null) images.posters(picture.images) else ImageSet.NONE,
+                title,
+                Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
+            )
+        } else {
+            // Live TV and kinds of a newer server have no poster: the sign of the kind on a calm plate.
+            Box(Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(c.s2), contentAlignment = Alignment.Center) {
+                SlouchcatIconImage(
+                    when (kind) {
+                        InboxKind.LiveReminder -> SlouchcatIcon.Bell
+                        InboxKind.LiveScheduleMoved -> SlouchcatIcon.Clock
+                        InboxKind.LiveReminderDropped -> SlouchcatIcon.Close
+                        else -> SlouchcatIcon.Info
+                    },
+                    contentDescription = null,
+                    size = 22.dp,
+                    tint = c.tx2,
+                )
+            }
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(context, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(title, style = SlouchcatType.bodySmall, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -222,9 +242,18 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, o
     }
 }
 
-/** «S01E03 · Pilot» for an episode, the title of a podcast episode; a wish's title when the profile does not see it. */
+/**
+ * «S01E03 · Pilot» for an episode, the title of a podcast episode; a wish's title when the profile
+ * does not see it; since stage 2 the programme of a reminder as the entry was written; for a kind
+ * this app does not know, «Diese Fassung der App kennt diese Art noch nicht.».
+ */
 @Composable
 private fun entryTitle(entry: Notification): String {
+    when (entry.inboxKind) {
+        InboxKind.LiveReminder, InboxKind.LiveReminderDropped, InboxKind.LiveScheduleMoved -> return liveTitle(entry)
+        InboxKind.Other -> return stringResource(R.string.notifications_otherBody)
+        InboxKind.Episode, InboxKind.Wish -> Unit
+    }
     val item = entry.item ?: return entry.wish?.title.orEmpty()
     val code = episodeCode(item.seasonNumber, item.episodeNumber, null)
     return if (code != null) code + stringResource(R.string.format_separator) + item.title else item.title
@@ -233,6 +262,13 @@ private fun entryTitle(entry: Notification): String {
 /** What happened: a new episode of a series, or what became of a wish (web `entryContext`). */
 @Composable
 private fun entryContext(entry: Notification): String {
+    when (entry.inboxKind) {
+        InboxKind.LiveReminder -> return stringResource(R.string.notifications_live_reminder)
+        InboxKind.LiveReminderDropped -> return stringResource(R.string.notifications_live_reminder_dropped)
+        InboxKind.LiveScheduleMoved -> return stringResource(R.string.notifications_live_schedule_moved)
+        InboxKind.Other -> return stringResource(R.string.notifications_other)
+        InboxKind.Episode, InboxKind.Wish -> Unit
+    }
     if (entry.aboutWish) {
         return stringResource(
             when (entry.kind) {
@@ -246,4 +282,23 @@ private fun entryContext(entry: Notification): String {
     }
     val parent = entry.parent?.title ?: entry.item?.seriesTitle
     return if (parent != null) stringResource(R.string.notifications_newEpisode, parent) else stringResource(R.string.notifications_newEpisodeAlone)
+}
+
+/** «Testsendung um 20:05 auf Testsender 1», «… beginnt neu um …», «… steht nicht mehr im Programm.» (what the entry names). */
+@Composable
+private fun liveTitle(entry: Notification): String {
+    val live = entry.live
+    val title = live?.title ?: stringResource(R.string.notifications_live_programme)
+    val at = live?.at
+    val channel = live?.channelName
+    return when {
+        entry.inboxKind == InboxKind.LiveReminderDropped -> stringResource(R.string.notifications_live_gone, title)
+        at != null && channel != null -> stringResource(
+            if (entry.inboxKind == InboxKind.LiveScheduleMoved) R.string.notifications_live_movedTo else R.string.notifications_live_startsAt,
+            title,
+            com.slouchcat.app.mobile.live.clockText(at),
+            channel,
+        )
+        else -> title
+    }
 }
