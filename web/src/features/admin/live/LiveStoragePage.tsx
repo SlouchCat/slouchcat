@@ -68,6 +68,8 @@ function StorageContent() {
     timeshiftDirty(config.data?.timeshift, draft) || reserveDirty(location?.reserve, reserveDraft),
   );
   const problem = location && location.health !== 'ready' ? location.health : undefined;
+  // A share that hangs: the health stays until 75 s, the page says it at once (contract 1.51.0).
+  const silent = location?.notResponding === true && problem !== 'missing';
   const failed = config.error ?? storage.error;
 
   return (
@@ -109,6 +111,21 @@ function StorageContent() {
             }
           >
             {t(`admin.live.storage.problem.${problem}.body`)}
+          </Notice>
+        )}
+        {silent && (
+          <Notice
+            tone="warning"
+            title={t('admin.live.storage.problem.notResponding.title')}
+            actions={
+              tab === 'storage' ? undefined : (
+                <TextLink href={`${paths.adminLiveStorage}?tab=storage`}>
+                  {t('admin.live.storage.toStorage')}
+                </TextLink>
+              )
+            }
+          >
+            {t('admin.live.storage.problem.notResponding.body')}
           </Notice>
         )}
         <Tabs

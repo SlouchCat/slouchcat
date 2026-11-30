@@ -10,6 +10,7 @@ import type {
   LiveStorageHealth,
   LiveStorageLocation,
   LiveStorageLocationUpdate,
+  LiveStorageRenewal,
   LiveStorageReserve,
   LiveTimeshiftConfigUpdate,
   LiveTimeshiftMinutes,
@@ -33,6 +34,36 @@ export const minutesOn = (bytes: number) => Math.floor(bytes / BYTES_PER_MINUTE)
 /** How many full buffers lie below the cap. */
 export const buffersWithin = (capBytes: number, minutes: number) =>
   Math.floor(Math.max(0, capBytes) / fullBufferBytes(minutes));
+
+/**
+ * How many full buffers fit: below the cap and in the room of the volume, whichever is smaller;
+ * unknown without either (a missing location has no room to read).
+ */
+export const buffersFit = (
+  capBytes: number | undefined,
+  roomBytes: number | undefined,
+  minutes: number,
+): number | undefined =>
+  capBytes === undefined || roomBytes === undefined
+    ? undefined
+    : buffersWithin(Math.min(capBytes, roomBytes), minutes);
+
+/** The factory cap of a location (04 14.6, W-7): 20 % of the space free at its set-up, at most 50 GB. */
+const factoryCapOf = (freeBytes: number) =>
+  Math.max(1, Math.min(Math.floor(freeBytes / 100) * 20, 50_000_000_000));
+
+/**
+ * What a RAM disk holds for Timeshift (10 10.1): the space above the reserve and the cap that will
+ * apply there (an own cap as it is, else the factory cap of the new location), the smaller counts.
+ */
+export function ramDiskFit(
+  space: { freeBytes: number; reserveBytes: number },
+  ownCapBytes: number,
+): { room: number; cap: number; minutes: number } {
+  const room = Math.max(0, space.freeBytes - space.reserveBytes);
+  const cap = ownCapBytes > 0 ? ownCapBytes : factoryCapOf(space.freeBytes);
+  return { room, cap, minutes: minutesOn(Math.min(room, cap)) };
+}
 
 /** «1 Stunde», «15 Minuten». */
 export const minutesText = (t: TFunction, minutes: number) =>
@@ -169,6 +200,22 @@ export const timeshiftLocation = (
 export const roomFor = (location: LiveStorageLocation) =>
   Math.max(0, location.freeBytes + location.usedBytes - location.reserveBytes);
 
+/** The volume can be read: not missing, writable and answering; else its free space is unknown. */
+export const readable = (location: LiveStorageLocation | undefined) =>
+  location !== undefined &&
+  location.health !== 'missing' &&
+  location.health !== 'unwritable' &&
+  location.notResponding !== true;
+
+/**
+ * The cap or the space presses (review 19): the server reports that the cap left no room in the
+ * last two minutes (`capReached`; `usedBytes` lies below the cap again after each shortening), or
+ * the volume is almost full or full.
+ */
+export const capPressure = (location: LiveStorageLocation | undefined) =>
+  location !== undefined &&
+  (location.capReached === true || location.health === 'low' || location.health === 'full');
+
 export const HEALTH_DOT = {
   ready: 'success',
   low: 'warning',
@@ -192,7 +239,7 @@ export function fsText(t: TFunction, fsType: string | undefined): string {
     return t('admin.live.storage.location.kinds.network', { type: 'NFS' });
   if (fsType === 'cifs' || fsType.startsWith('smb'))
     return t('admin.live.storage.location.kinds.network', { type: 'SMB' });
-  return fsType;
+  return t('admin.live.storage.location.kinds.local', { type: fsType });
 }
 
 /**
@@ -223,23 +270,7 @@ export const checkTitle = (t: TFunction, name: string) =>
     ? t(`admin.live.storage.move.check.${name}` as 'admin.live.storage.move.check.space')
     : t('admin.live.storage.move.check.other', { name });
 
-/** What a check found besides its result: the free space with the reserve, the file system. */
-export function checkDetail(
-  t: TFunction,
-  check: LiveStorageCheck,
-  locale: string,
-): string | undefined {
-  if (checkResult(check) === 'skipped') return t('admin.live.storage.move.skippedDetail');
-  if (check.name === 'kind' && check.ok) return fsText(t, check.fsType);
-  if (check.name === 'space' && check.freeBytes !== undefined && check.reserveBytes !== undefined)
-    return t('admin.live.storage.move.spaceDetail', {
-      free: formatBytes(check.freeBytes, locale),
-      reserve: formatBytes(check.reserveBytes, locale),
-    });
-  return undefined;
-}
-
-const FAILURES = new Set([
+const FAILURE_CODES = [
   'missing',
   'unwritable',
   'below_reserve',
@@ -247,36 +278,116 @@ const FAILURES = new Set([
   'media',
   'config',
   'same',
-]);
+  'other_server',
+  'not_responding',
+] as const;
+type FailureCode = (typeof FAILURE_CODES)[number];
+const FAILURES = new Set<string>(FAILURE_CODES);
 
-/** Why the checks failed, each reason once (a missing folder fails several checks). */
-export const failureTexts = (t: TFunction, checks: readonly LiveStorageCheck[]): string[] => [
+/** The code of a failed check as the texts know it; a code of a later server is «other». */
+const failureOf = (check: LiveStorageCheck) =>
+  check.code && FAILURES.has(check.code) ? (check.code as FailureCode) : undefined;
+
+/**
+ * What a check found besides its result, one sentence in its row (15 3.16): why it failed, the
+ * free space with the reserve, the file system.
+ */
+export function checkDetail(
+  t: TFunction,
+  check: LiveStorageCheck,
+  locale: string,
+): string | undefined {
+  const result = checkResult(check);
+  if (result === 'skipped') return t('admin.live.storage.move.skippedDetail');
+  const numbers =
+    check.name === 'space' && check.freeBytes !== undefined && check.reserveBytes !== undefined
+      ? {
+          free: formatBytes(check.freeBytes, locale),
+          reserve: formatBytes(check.reserveBytes, locale),
+        }
+      : undefined;
+  if (result === 'failed') {
+    if (numbers && check.code === 'below_reserve')
+      return t('admin.live.storage.move.code.belowReserveNumbers', numbers);
+    const code = failureOf(check);
+    return code
+      ? t(`admin.live.storage.move.code.${code}`)
+      : t('admin.live.storage.move.code.other', { code: check.code ?? check.name });
+  }
+  if (check.name === 'kind') return fsText(t, check.fsType);
+  if (numbers) return t('admin.live.storage.move.spaceDetail', numbers);
+  return undefined;
+}
+
+/** What to do about the failed checks, each step once (a missing folder fails several checks). */
+export const fixTexts = (t: TFunction, checks: readonly LiveStorageCheck[]): string[] => [
   ...new Set(
     checks
       .filter((check) => checkResult(check) === 'failed')
-      .map((check) =>
-        check.code && FAILURES.has(check.code)
-          ? t(`admin.live.storage.move.code.${check.code}` as 'admin.live.storage.move.code.media')
-          : t('admin.live.storage.move.code.other', { code: check.code ?? check.name }),
-      ),
+      .map((check) => {
+        const code = failureOf(check);
+        return code
+          ? t(`admin.live.storage.move.fix.${code}`)
+          : t('admin.live.storage.move.fix.other');
+      }),
   ),
 ];
 
+const RENEWALS = new Set<string>([
+  'no_proof',
+  'other_device',
+  'other_file_system',
+  'other_marker',
+] satisfies LiveStorageRenewal['reason'][]);
+
+/**
+ * Why a folder needs a confirmation (`renewal`, contract 1.51.0): it was the location and is not
+ * proven to be the same folder, or it carries the marker of another location. The dialog shows
+ * the file systems now and at the set-up beside it.
+ */
+export const renewalReason = (t: TFunction, renewal: LiveStorageRenewal): string =>
+  RENEWALS.has(renewal.reason)
+    ? t(`admin.live.storage.move.renewal.reason.${renewal.reason}`)
+    : t('admin.live.storage.move.renewal.reason.other');
+
+/** The first field error of a failed request about the location, if the server named one. */
+const fieldError = (error: unknown, field: string) =>
+  isApiError(error) ? error.problem?.errors?.find((entry) => entry.field === field) : undefined;
+
 /**
  * The message of a failed request about the location: the sandbox mode keeps it in the cache (409
- * `sandbox`, W-3), a folder that left the candidates, one that fails its checks by now (422
- * `path`); every other problem as the live pages say it.
+ * `sandbox`, W-3), a folder that left the candidates, does not answer or fails its checks by now
+ * (422 `path`), a renewal without its confirmation or for another state of the folder (422
+ * `confirmation` `required` or `changed`); every other problem as the live pages say it.
  */
 export function storageProblem(t: TFunction, error: unknown): string {
-  if (isApiError(error)) {
-    if (error.code === 'sandbox') return t('admin.live.storage.move.sandbox');
-    const path = error.problem?.errors?.find((entry) => entry.field === 'path');
-    if (path)
-      return t(
-        path.code === 'not_candidate'
-          ? 'admin.live.storage.move.notCandidate'
+  if (isApiError(error) && error.code === 'sandbox') return t('admin.live.storage.move.sandbox');
+  const confirmation = fieldError(error, 'confirmation');
+  if (confirmation)
+    return t(
+      confirmation.code === 'required'
+        ? 'admin.live.storage.move.renewal.required'
+        : 'admin.live.storage.move.renewal.changed',
+    );
+  const path = fieldError(error, 'path');
+  if (path)
+    return t(
+      path.code === 'not_candidate'
+        ? 'admin.live.storage.move.notCandidate'
+        : path.code === 'not_responding'
+          ? 'admin.live.storage.move.notResponding'
           : 'admin.live.storage.move.changed',
-      );
-  }
+    );
   return liveProblem(t, error);
 }
+
+/**
+ * The folder has to be checked again before it can be set: it changed since its check, or fails
+ * one by now. A missing confirmation only needs the box ticked.
+ */
+export const recheckAfter = (error: unknown): boolean => {
+  const confirmation = fieldError(error, 'confirmation');
+  if (confirmation) return confirmation.code !== 'required';
+  const path = fieldError(error, 'path');
+  return path !== undefined && path.code !== 'not_candidate';
+};

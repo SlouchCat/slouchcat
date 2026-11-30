@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, type RefObject } from 'react';
+import { useMemo, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { paths } from '@/app/paths';
@@ -18,13 +18,15 @@ import { accountsQuery } from '../queries';
 import { liveProblem } from './format';
 import { liveAdminKeys, liveConfigQuery, updateLiveConfig } from './queries';
 import {
-  buffersWithin,
+  buffersFit,
   CAP_MIN_GB,
+  capPressure,
   FACTORY_MINUTES,
   fullBufferBytes,
   MAX_MINUTES,
   minutesText,
   parseGb,
+  readable,
   roomFor,
   timeshiftChanges,
   timeshiftDirty,
@@ -49,9 +51,10 @@ interface TimeshiftTabProps {
 
 /**
  * LA-15 «Timeshift» (15 section 3.15): the longest time shift per viewer, the cap over all
- * buffers (the factory cap or an own number of GB) with what a full buffer takes and how many fit,
- * what happens at the cap, and who may use Timeshift. One form, one save bar; a change takes
- * effect at once.
+ * buffers (the factory cap or an own number of GB) with what a full buffer takes and how many fit
+ * below the cap and in the room of the volume, what happens at the cap (open while the cap or the
+ * space presses), and who may use Timeshift. One form, one save bar; a change takes effect at once,
+ * and a change that shortens running buffers says so before it is saved.
  */
 export function TimeshiftTab({ config, ...rest }: TimeshiftTabProps) {
   const { t } = useTranslation();
@@ -100,12 +103,22 @@ function TimeshiftForm({
   const factoryCap = stored.capBytes === 0 ? stored.effectiveCapBytes : undefined;
   const cap = draft.cap === 'own' ? parseGb(draft.capGb) : factoryCap;
   const full = fullBufferBytes(draft.maxMinutes);
-  const fits = cap === undefined ? undefined : buffersWithin(cap, draft.maxMinutes);
-  // A missing or unwritable location has no free space to compare with.
-  const readable =
-    location !== undefined && location.health !== 'missing' && location.health !== 'unwritable';
-  const room = readable ? roomFor(location) : undefined;
+  // A missing, unwritable or silent location has no free space to compare with.
+  const room = location && readable(location) ? roomFor(location) : undefined;
+  // Below the cap and in the room of the volume, whichever is smaller (review 16).
+  const fits = buffersFit(cap, room, draft.maxMinutes);
   const above = draft.cap === 'own' && cap !== undefined && room !== undefined && cap > room;
+  // What a save takes away from running buffers (review 17): a shorter duration, a cap below use.
+  const running = location?.buffers ?? 0;
+  const shorter = running > 0 && draft.maxMinutes < stored.maxMinutes;
+  const below =
+    running > 0 &&
+    draft.cap === 'own' &&
+    cap !== undefined &&
+    location !== undefined &&
+    cap < location.usedBytes &&
+    cap !== stored.capBytes;
+  const pressure = capPressure(location);
   const refusedCap =
     isApiError(save.error) &&
     save.error.problem?.errors?.some((entry) => entry.field.endsWith('capBytes'));
@@ -114,9 +127,16 @@ function TimeshiftForm({
 
   return (
     <div className={styles.page}>
-      <Notice live={false} title={t('admin.live.storage.timeshift.principleTitle')}>
-        {t('admin.live.storage.timeshift.principle')}
-      </Notice>
+      <BandPanel
+        collapsible
+        icon="info"
+        title={t('admin.live.storage.timeshift.principleTitle')}
+        meta={t('admin.live.storage.timeshift.principleSummary')}
+      >
+        <Text variant="caption" tone="secondary">
+          {t('admin.live.storage.timeshift.principle')}
+        </Text>
+      </BandPanel>
       <StatusStrip
         label={t('admin.live.storage.timeshift.figures')}
         tiles={[
@@ -133,10 +153,8 @@ function TimeshiftForm({
             note: t('admin.live.storage.timeshift.usedNote', {
               cap: size(stored.effectiveCapBytes),
             }),
-            tone:
-              location && location.usedBytes >= stored.effectiveCapBytes
-                ? ('warning' as const)
-                : undefined,
+            // `usedBytes` lies below the cap again after each shortening: the server says it.
+            tone: location?.capReached ? ('warning' as const) : undefined,
           },
           {
             key: 'full',
@@ -237,6 +255,18 @@ function TimeshiftForm({
             {t('admin.live.storage.timeshift.capAbove', { room: size(room) })}
           </Notice>
         )}
+        {below && location && (
+          <Notice tone="warning" title={t('admin.live.storage.timeshift.capBelowTitle')}>
+            {t('admin.live.storage.timeshift.capBelow', { used: size(location.usedBytes) })}
+          </Notice>
+        )}
+        {shorter && (
+          <Notice tone="warning" title={t('admin.live.storage.timeshift.shorterTitle')}>
+            {t('admin.live.storage.timeshift.shorter', {
+              duration: minutesText(t, draft.maxMinutes),
+            })}
+          </Notice>
+        )}
         <SettingRow
           label={t('admin.live.storage.timeshift.rights')}
           help={t('admin.live.storage.timeshift.rightsHelp')}
@@ -256,16 +286,7 @@ function TimeshiftForm({
           </span>
         </SettingRow>
       </BandPanel>
-      <BandPanel
-        collapsible
-        icon="info"
-        title={t('admin.live.storage.timeshift.reached')}
-        meta={t('admin.live.storage.timeshift.reachedSummary')}
-      >
-        <Text variant="caption" tone="secondary">
-          {t('admin.live.storage.timeshift.reachedHelp')}
-        </Text>
-      </BandPanel>
+      <ReachedPanel pressure={pressure} />
 
       <SaveBar
         dirty={dirty}
@@ -284,5 +305,42 @@ function TimeshiftForm({
         <Notice tone="danger" title={refusedCap ? range : liveProblem(t, save.error)} />
       )}
     </div>
+  );
+}
+
+const REACHED_TEXTS = [
+  'reachedShorten',
+  'reachedEnd',
+  'reachedWait',
+  'reachedNew',
+  'reachedLive',
+] as const;
+
+/**
+ * «Wenn der Deckel erreicht ist» (15 3.15, 10 9) as the server acts now, folded; it opens itself
+ * while the cap or the space presses (review 19), until the administrator closes it.
+ */
+function ReachedPanel({ pressure }: { pressure: boolean }) {
+  const { t } = useTranslation();
+  // The choice of the administrator holds while the pressure stays as it was.
+  const [choice, setChoice] = useState<{ pressure: boolean; open: boolean } | null>(null);
+  const open = choice?.pressure === pressure ? choice.open : pressure;
+  return (
+    <BandPanel
+      collapsible
+      isExpanded={open}
+      onExpandedChange={(next) => setChoice({ pressure, open: next })}
+      icon={pressure ? 'warning' : 'info'}
+      title={t('admin.live.storage.timeshift.reached')}
+      meta={t('admin.live.storage.timeshift.reachedSummary')}
+    >
+      <div className={styles.stack}>
+        {REACHED_TEXTS.map((key) => (
+          <Text variant="caption" tone="secondary" key={key}>
+            {t(`admin.live.storage.timeshift.${key}`)}
+          </Text>
+        ))}
+      </div>
+    </BandPanel>
   );
 }

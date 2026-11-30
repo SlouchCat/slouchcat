@@ -16,7 +16,13 @@ import {
   liveOverviewQuery,
   liveStorageQuery,
 } from './queries';
-import { fsText, HEALTH_DOT, timeshiftLocation, type ReserveDraft } from './storageFormat';
+import {
+  fsText,
+  HEALTH_DOT,
+  readable,
+  timeshiftLocation,
+  type ReserveDraft,
+} from './storageFormat';
 import type { LiveConfig, LiveStorage, LiveStorageLocation, LiveStorageOrphans } from './types';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
@@ -85,6 +91,7 @@ export function StorageTab({
       {moving && (
         <MoveStorageDialog
           location={location}
+          ownCapBytes={config?.timeshift?.capBytes ?? 0}
           onClose={() => onMovingChange(false)}
           onMessage={onMessage}
         />
@@ -168,8 +175,9 @@ function TimeshiftCard({
       used: size(location.usedBytes),
       max: size(location.capBytes),
     });
-  // A missing location has no volume to read: its free space is unknown, not 0.
-  const readable = location !== undefined && location.health !== 'missing';
+  // A missing or silent location has no volume to read: its free space is unknown, not 0.
+  const known = readable(location) || location?.health === 'unwritable';
+  const silent = location?.notResponding === true;
   const state = location && t(`admin.live.storage.health.${location.health}`);
   return (
     <DashCard
@@ -212,6 +220,12 @@ function TimeshiftCard({
                   })}
             </Text>
           </span>
+          {silent && (
+            <span className={styles.state}>
+              <StatusDot state="warning" />
+              <Text variant="caption">{t('admin.live.storage.location.notResponding')}</Text>
+            </span>
+          )}
           <StorageMeter
             label={t('admin.live.storage.location.timeshiftUsage')}
             valueText={usage ?? ''}
@@ -229,7 +243,7 @@ function TimeshiftCard({
               [t('admin.live.storage.location.kind'), fsText(t, location.fsType)],
               [
                 t('admin.live.storage.location.free'),
-                !readable
+                !known
                   ? '–'
                   : location.totalBytes === undefined
                     ? size(location.freeBytes)
@@ -262,7 +276,10 @@ function TimeshiftCard({
 
 const LIMIT_TEXTS = ['reserve', 'warn', 'fallback'] as const;
 
-/** The fixed rules of the reserve and what happens on a full or missing volume (W-8), folded. */
+/**
+ * The rules of the reserve and what happens on a full or missing volume (W-8), folded; it opens
+ * itself while the volume is almost full or full (review 19), until the administrator closes it.
+ */
 function LimitsPanel({
   location,
   locale,
@@ -271,10 +288,16 @@ function LimitsPanel({
   locale: string;
 }) {
   const { t } = useTranslation();
+  const pressure = location?.health === 'low' || location?.health === 'full';
+  // The choice of the administrator holds while the pressure stays as it was.
+  const [choice, setChoice] = useState<{ pressure: boolean; open: boolean } | null>(null);
+  const open = choice?.pressure === pressure ? choice.open : pressure;
   return (
     <BandPanel
       collapsible
-      icon="info"
+      isExpanded={open}
+      onExpandedChange={(next) => setChoice({ pressure, open: next })}
+      icon={pressure ? 'warning' : 'info'}
       title={t('admin.live.storage.limits.title')}
       meta={
         location &&
@@ -313,14 +336,17 @@ function CleanupPanel({
     mutationFn: cleanupLiveStorage,
     onError: () => setOpen(true),
     onSuccess: async (done) => {
-      onMessage(
+      const result =
         done.buffers === 0
           ? t('admin.live.storage.cleanup.doneNone')
           : t('admin.live.storage.cleanup.done', {
               count: done.buffers,
               number: number.format(done.buffers),
               size: formatBytes(done.bytes, locale),
-            }),
+            });
+      // A location that did not answer leaves files behind: the cleanup is not complete.
+      onMessage(
+        done.notResponding ? `${result} ${t('admin.live.storage.cleanup.notResponding')}` : result,
       );
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.storage });
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.overview });

@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { formatBytes } from '@/lib/format';
 import { FactList, Icon, Notice, Skeleton, Text, VisuallyHidden } from '@/ui';
-import { afterRender, AriaButton, BandPanel, FormDialog, PathList } from '@/ui/aria';
+import { afterRender, AriaButton, BandPanel, CheckboxGroup, FormDialog, PathList } from '@/ui/aria';
 import { useInstance } from '../../system/useHealth';
 import {
   liveAdminKeys,
@@ -18,12 +18,19 @@ import {
   checkDetail,
   checkResult,
   checkTitle,
-  failureTexts,
+  fixTexts,
   fsText,
-  minutesOn,
+  ramDiskFit,
+  recheckAfter,
+  renewalReason,
   storageProblem,
 } from './storageFormat';
-import type { LiveStorageCandidate, LiveStorageCheck, LiveStorageLocation } from './types';
+import type {
+  LiveStorageCandidate,
+  LiveStorageCheck,
+  LiveStorageLocation,
+  LiveStorageRenewal,
+} from './types';
 import styles from './Live.module.css';
 
 const STEPS = ['folder', 'checks', 'contents', 'confirm'] as const;
@@ -32,6 +39,8 @@ type Step = (typeof STEPS)[number];
 interface MoveStorageDialogProps {
   /** The location in use; none while its set-up failed. */
   location: LiveStorageLocation | undefined;
+  /** The own cap of LA-15 in bytes; 0 = the factory cap, which the server computes anew. */
+  ownCapBytes: number;
   onClose: () => void;
   onMessage: (text: string) => void;
 }
@@ -39,11 +48,19 @@ interface MoveStorageDialogProps {
 /**
  * «Speicherort wechseln» (LA-16, 15 section 3.16) in four steps: the folder out of the writable
  * mounted ones (no free typing, rule 4), its checks, what happens to the running buffers, and the
- * confirmation. Choosing a folder checks it at once; a failed check locks «Weiter» and opens the
- * explanation. The server decides every check and runs them again before it moves anything.
- * While the location in use is missing, its own folder is offered too: «Hier neu einrichten».
+ * confirmation. Choosing a folder checks it at once; a failed check locks «Weiter» and opens what
+ * to do. The server decides every check and runs them again before it moves anything.
+ * While the location in use is missing, its own folder is offered too, «Hier neu einrichten», with
+ * a title and steps of its own. A folder the server cannot prove to be the one of before (or that
+ * carries the marker of another location, `renewal`) may be the disk below a missing drive: the
+ * dialog says why and asks for an explicit confirmation, which goes along with the move.
  */
-export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageDialogProps) {
+export function MoveStorageDialog({
+  location,
+  ownCapBytes,
+  onClose,
+  onMessage,
+}: MoveStorageDialogProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const queryClient = useQueryClient();
@@ -51,11 +68,15 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
   const heading = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState<Step>('folder');
   const [folder, setFolder] = useState<LiveStorageCandidate | null>(null);
+  // The confirmation the administrator ticked; it holds only for the folder as the check saw it.
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const [showUnconfirmed, setShowUnconfirmed] = useState(false);
   // Free space changes: every opening of the dialog reads the folders anew.
   const candidates = useQuery({ ...liveStorageCandidatesQuery, staleTime: 0, gcTime: 0 });
   // The chosen folder is the missing one in use: it is set up again, nothing moves.
   const renew = folder?.current === true;
   const validate = useMutation({ mutationFn: validateLiveStorage });
+  const renewal = validate.isPending ? undefined : validate.data?.renewal;
   const move = useMutation({
     mutationFn: setLiveStorage,
     onSuccess: async (moved) => {
@@ -84,24 +105,56 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
     setStep(next);
     if (next !== 'folder') void afterRender().then(() => heading.current?.focus());
   };
+  const check = (path: string) => {
+    setConfirmed(null);
+    setShowUnconfirmed(false);
+    validate.mutate(path);
+  };
   const choose = (path: string) => {
     const chosen = candidates.data?.find((entry) => entry.path === path);
     if (!chosen || !canChoose(chosen, location)) return;
     setFolder(chosen);
-    validate.mutate(chosen.path);
+    check(chosen.path);
     go('checks');
   };
   const position = STEPS.indexOf(step);
   const path = folder?.path ?? '';
   const passed = validate.data?.ok === true && !validate.isPending;
+  const isConfirmed = renewal !== undefined && confirmed === renewal.confirmation;
+  const submit = () => {
+    if (renewal && !isConfirmed) {
+      setShowUnconfirmed(true);
+      return;
+    }
+    move.mutate(renewal ? { path, confirmation: renewal.confirmation } : { path });
+  };
+  const stepName = (entry: Step) =>
+    t(
+      renew
+        ? `admin.live.storage.move.renew.steps.${entry}`
+        : `admin.live.storage.move.steps.${entry}`,
+    );
+
+  // «Hier neu einrichten» never takes the first focus (review 13): it comes after the other
+  // folders, and when it is the only one, the heading of the step has the focus instead.
+  const folders = candidates.data && [
+    ...candidates.data.filter((entry) => !(entry.current && canChoose(entry, location))),
+    ...candidates.data.filter((entry) => entry.current && canChoose(entry, location)),
+  ];
+  const first = folders?.[0];
+  const renewFirst = first !== undefined && first.current && canChoose(first, location);
+  useEffect(() => {
+    if (step === 'folder' && renewFirst) void afterRender().then(() => heading.current?.focus());
+  }, [step, renewFirst]);
 
   return (
     <FormDialog
       isOpen
       onOpenChange={(open) => {
-        if (!open) onClose();
+        // A move on its way finishes first: it may already have happened on the server.
+        if (!open && !move.isPending) onClose();
       }}
-      title={t('admin.live.storage.move.title')}
+      title={t(renew ? 'admin.live.storage.move.renew.title' : 'admin.live.storage.move.title')}
       initialFocus='[role="option"]'
     >
       <div className={styles.wizard}>
@@ -115,7 +168,7 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
               <span className={styles.stepMark} aria-hidden="true">
                 {index < position ? <Icon name="check" size="sm" /> : index + 1}
               </span>
-              {t(`admin.live.storage.move.steps.${entry}`)}
+              {stepName(entry)}
             </li>
           ))}
         </ol>
@@ -123,7 +176,7 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
           {t('admin.live.storage.move.heading', {
             n: position + 1,
             total: STEPS.length,
-            step: t(`admin.live.storage.move.steps.${step}`),
+            step: stepName(step),
           })}
         </h3>
 
@@ -147,13 +200,13 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
                   </AriaButton>
                 }
               />
-            ) : !candidates.data ? (
+            ) : !folders ? (
               <Skeleton shape="block" />
             ) : (
               <>
                 <PathList
                   label={t('admin.live.storage.move.folders')}
-                  items={candidates.data.map((entry) => ({
+                  items={folders.map((entry) => ({
                     id: entry.path,
                     name: entry.path,
                     note: [
@@ -166,9 +219,13 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
                             ),
                           ]
                         : []),
-                      fsText(t, entry.fsType),
+                      // A folder that does not answer has neither a known type nor free space.
+                      ...(entry.notResponding
+                        ? [t('admin.live.storage.move.notRespondingNote')]
+                        : [fsText(t, entry.fsType)]),
                       // A missing folder has no volume to read: no «0 Byte frei».
-                      ...(entry.freeBytes === 0 && entry.totalBytes === undefined
+                      ...(entry.notResponding ||
+                      (entry.freeBytes === 0 && entry.totalBytes === undefined)
                         ? []
                         : [
                             t('admin.live.storage.move.freeOn', {
@@ -180,9 +237,9 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
                   }))}
                   onAction={choose}
                   emptyText={t('admin.live.storage.move.empty')}
-                  autoFocus
+                  autoFocus={!renewFirst}
                 />
-                {!sandbox && !candidates.data.some((entry) => canChoose(entry, location)) && (
+                {!sandbox && !folders.some((entry) => canChoose(entry, location)) && (
                   <Notice live={false}>{t('admin.live.storage.move.onlyCurrent')}</Notice>
                 )}
               </>
@@ -199,25 +256,29 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
             <p role="status" className={styles.checkSummary}>
               {validate.isPending
                 ? t('admin.live.storage.move.checking')
-                : validate.data && <Summary checks={validate.data.checks} />}
+                : validate.data && (
+                    <Summary checks={validate.data.checks} confirm={renewal !== undefined} />
+                  )}
             </p>
             {!validate.isPending && validate.data && (
               <CheckResults
                 checks={validate.data.checks}
                 folder={folder}
                 renew={renew}
+                ownCapBytes={ownCapBytes}
                 locale={locale}
               />
             )}
+            {renewal && <RenewalNotice renewal={renewal} />}
             {validate.error && <Notice tone="danger" title={storageProblem(t, validate.error)} />}
-            {!validate.isPending && !passed && (
+            {!validate.isPending && (!passed || renewal) && (
               <span>
                 <AriaButton
                   variant="secondary"
                   size="sm"
                   icon="refresh"
                   onPress={() => {
-                    validate.mutate(path);
+                    check(path);
                     // The button goes while the checks run.
                     void afterRender().then(() => heading.current?.focus());
                   }}
@@ -277,12 +338,59 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
             <Text variant="caption">
               <span className={styles.path}>{path}</span>
             </Text>
-            {move.error && <Notice tone="danger" title={storageProblem(t, move.error)} />}
+            {renewal && (
+              <>
+                <Notice
+                  tone="warning"
+                  live={false}
+                  title={t(`admin.live.storage.move.renewal.${warningOf(renewal)}Title`)}
+                >
+                  {t(`admin.live.storage.move.renewal.${warningOf(renewal)}`)}
+                </Notice>
+                <CheckboxGroup
+                  label={t('admin.live.storage.move.renewal.confirmLabel')}
+                  value={isConfirmed ? ['confirmed'] : []}
+                  onChange={(value) => {
+                    setConfirmed(value.includes('confirmed') ? renewal.confirmation : null);
+                    if (value.includes('confirmed')) setShowUnconfirmed(false);
+                  }}
+                  isInvalid={showUnconfirmed && !isConfirmed}
+                  isDisabled={move.isPending}
+                  options={[
+                    { value: 'confirmed', label: t('admin.live.storage.move.renewal.confirm') },
+                  ]}
+                />
+                {showUnconfirmed && !isConfirmed && (
+                  <Notice tone="danger">{t('admin.live.storage.move.renewal.required')}</Notice>
+                )}
+              </>
+            )}
+            {move.error && (
+              <Notice
+                tone="danger"
+                title={storageProblem(t, move.error)}
+                actions={
+                  recheckAfter(move.error) ? (
+                    <AriaButton
+                      variant="secondary"
+                      size="sm"
+                      icon="refresh"
+                      onPress={() => {
+                        check(path);
+                        go('checks');
+                      }}
+                    >
+                      {t('admin.live.storage.move.again')}
+                    </AriaButton>
+                  ) : undefined
+                }
+              />
+            )}
           </>
         )}
 
         <span className={styles.footer}>
-          <AriaButton variant="ghost" onPress={onClose}>
+          <AriaButton variant="ghost" isDisabled={move.isPending} onPress={onClose}>
             {t('common.cancel')}
           </AriaButton>
           {step !== 'folder' && (
@@ -295,11 +403,7 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
                 {t('common.back')}
               </AriaButton>
               {step === 'confirm' ? (
-                <AriaButton
-                  variant="primary"
-                  isPending={move.isPending}
-                  onPress={() => move.mutate(path)}
-                >
+                <AriaButton variant="primary" isPending={move.isPending} onPress={submit}>
                   {move.isPending
                     ? t(
                         renew
@@ -329,8 +433,8 @@ export function MoveStorageDialog({ location, onClose, onMessage }: MoveStorageD
   );
 }
 
-/** «Alle Prüfungen bestanden.» or how many failed. */
-function Summary({ checks }: { checks: readonly LiveStorageCheck[] }) {
+/** «Alle Prüfungen bestanden.», how many failed, or that the folder waits for a confirmation. */
+function Summary({ checks, confirm }: { checks: readonly LiveStorageCheck[]; confirm: boolean }) {
   const { t, i18n } = useTranslation();
   const failed = checks.filter((check) => checkResult(check) === 'failed').length;
   if (failed > 0)
@@ -338,9 +442,60 @@ function Summary({ checks }: { checks: readonly LiveStorageCheck[] }) {
       count: failed,
       number: new Intl.NumberFormat(intlLocale(i18n.language)).format(failed),
     });
+  if (confirm) return t('admin.live.storage.move.needsConfirmation');
   return checks.some((check) => check.warning)
     ? t('admin.live.storage.move.passedWithHint')
     : t('admin.live.storage.move.allPassed');
+}
+
+/**
+ * The way that is right instead of a confirmation: mount a missing drive first, or leave the folder
+ * of another server alone.
+ */
+const warningOf = (renewal: LiveStorageRenewal) =>
+  renewal.reason === 'other_marker' ? ('markerWarn' as const) : ('warn' as const);
+
+/**
+ * Why the folder needs a confirmation (`renewal`): the reason, the file systems now and at the
+ * set-up, and «Laufwerk fehlt? Zuerst einhängen, nicht neu einrichten.» (for the marker of another
+ * location: whether another server still uses it).
+ */
+function RenewalNotice({ renewal }: { renewal: LiveStorageRenewal }) {
+  const { t } = useTranslation();
+  const warning = warningOf(renewal);
+  const facts: [string, string][] = [
+    ...(renewal.fsType
+      ? [[t('admin.live.storage.move.renewal.now'), fsText(t, renewal.fsType)] as [string, string]]
+      : []),
+    ...(renewal.previousFsType
+      ? [
+          [t('admin.live.storage.move.renewal.before'), fsText(t, renewal.previousFsType)] as [
+            string,
+            string,
+          ],
+        ]
+      : []),
+  ];
+  return (
+    <Notice
+      tone="warning"
+      live={false}
+      title={t(
+        renewal.reason === 'other_marker'
+          ? 'admin.live.storage.move.renewal.titleMarker'
+          : 'admin.live.storage.move.renewal.titleDrive',
+      )}
+    >
+      <div className={styles.stack}>
+        <span>{renewalReason(t, renewal)}</span>
+        {facts.length > 0 && <FactList facts={facts} />}
+        <span>
+          <strong>{t(`admin.live.storage.move.renewal.${warning}Title`)}</strong>{' '}
+          {t(`admin.live.storage.move.renewal.${warning}`)}
+        </span>
+      </div>
+    </Notice>
+  );
 }
 
 const RESULT_ICON = {
@@ -350,27 +505,34 @@ const RESULT_ICON = {
   skipped: 'info',
 } as const;
 
-/** The checks with ✓, ✗, a note or «nicht geprüft»; the reasons of the failed ones in a fold that opens itself. */
+/**
+ * The checks with ✓, ✗, a note or «nicht geprüft», each with its sentence (15 3.16); what to do
+ * about the failed ones in a fold that opens itself.
+ */
 function CheckResults({
   checks,
   folder,
   renew,
+  ownCapBytes,
   locale,
 }: {
   checks: readonly LiveStorageCheck[];
   folder: LiveStorageCandidate | null;
   renew: boolean;
+  ownCapBytes: number;
   locale: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
-  const failures = failureTexts(t, checks);
+  const fixes = fixTexts(t, checks);
   // «Möglich, aber …» only for a folder that can be chosen.
   const hints =
-    failures.length > 0
+    fixes.length > 0
       ? []
       : checks.filter((check) => check.ok && check.warning).map((check) => check.code);
-  const capacity = folder?.totalBytes ?? folder?.freeBytes ?? 0;
+  const space = checks.find((check) => check.name === 'space');
+  const free = space?.freeBytes ?? folder?.freeBytes ?? 0;
+  const ram = ramDiskFit({ freeBytes: free, reserveBytes: space?.reserveBytes ?? 0 }, ownCapBytes);
   return (
     <>
       <ul className={styles.checks} aria-label={t('admin.live.storage.move.steps.checks')}>
@@ -393,7 +555,7 @@ function CheckResults({
           );
         })}
       </ul>
-      {failures.length > 0 && (
+      {fixes.length > 0 && (
         <BandPanel
           collapsible
           isExpanded={open}
@@ -402,22 +564,21 @@ function CheckResults({
           title={t('admin.live.storage.move.whyTitle')}
         >
           <div className={styles.stack}>
-            {failures.map((text) => (
+            {fixes.map((text) => (
               <Text variant="caption" key={text}>
                 {text}
               </Text>
             ))}
-            <Text variant="caption" tone="secondary">
-              {t('admin.live.storage.move.whyNext')}
-            </Text>
           </div>
         </BandPanel>
       )}
       {hints.includes('tmpfs') && (
         <Notice tone="warning" live={false} title={t('admin.live.storage.move.tmpfsTitle')}>
           {t('admin.live.storage.move.tmpfs', {
-            size: formatBytes(capacity, locale),
-            minutes: new Intl.NumberFormat(locale).format(minutesOn(capacity)),
+            size: formatBytes(folder?.totalBytes ?? free, locale),
+            room: formatBytes(ram.room, locale),
+            cap: formatBytes(ram.cap, locale),
+            minutes: new Intl.NumberFormat(locale).format(ram.minutes),
           })}
         </Notice>
       )}

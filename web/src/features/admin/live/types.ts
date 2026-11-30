@@ -103,6 +103,7 @@ export type LiveStorageOrphans = Schemas['LiveStorageOrphans'];
 export type LiveStorageCandidate = Schemas['LiveStorageCandidate'];
 export type LiveStorageCheck = Schemas['LiveStorageCheck'];
 export type LiveStorageValidation = Schemas['LiveStorageValidation'];
+export type LiveStorageRenewal = Schemas['LiveStorageRenewal'];
 export type LiveStorageReserve = Schemas['LiveStorageReserve'];
 export type LiveStorageLocationUpdate = Schemas['LiveStorageLocationUpdate'];
 

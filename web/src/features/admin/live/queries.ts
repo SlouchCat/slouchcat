@@ -565,9 +565,17 @@ const TIMESHIFT_ROLE = { params: { path: { role: 'timeshift' } } } as const;
 export const validateLiveStorage = (path: string) =>
   request(api.POST('/admin/live/storage/{role}/validate', { ...TIMESHIFT_ROLE, body: { path } }));
 
-/** Moves the location: new buffers go there, running ones stay at the old place. */
-export const setLiveStorage = (path: string) =>
-  request(api.PUT('/admin/live/storage/{role}', { ...TIMESHIFT_ROLE, body: { path } }));
+/**
+ * Moves the location: new buffers go there, running ones stay at the old place. A folder the check
+ * answered with a `renewal` goes only with its `confirmation`, after the administrator confirmed it.
+ */
+export const setLiveStorage = ({ path, confirmation }: { path: string; confirmation?: string }) =>
+  request(
+    api.PUT('/admin/live/storage/{role}', {
+      ...TIMESHIFT_ROLE,
+      body: confirmation === undefined ? { path } : { path, confirmation },
+    }),
+  );
 
 /** Changes the reserve of the location (LTV-019.13); only the sent fields change. */
 export const updateLiveStorageReserve = (

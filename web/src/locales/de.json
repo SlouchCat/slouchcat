@@ -4285,15 +4285,19 @@
           },
           "full": {
             "title": "Der Speicherort «Timeshift» ist voll",
-            "body": "Der freie Platz hat die Reserve erreicht. Slouchcat schreibt nicht weiter in die Puffer; neue Zuschauer schauen ohne Zeitversatz. Live läuft weiter. Gib Platz frei: Nach 60 Sekunden beginnen neue Puffer von selbst."
+            "body": "Der freie Platz hat die Reserve erreicht. Slouchcat kürzt die grössten Puffer, nie unter 5 Minuten. Reicht der Platz nicht für 5 Minuten je Puffer, enden einzelne Puffer, und wer dort zurückliegt oder pausiert hat, springt zu Live. Neue Zuschauer schauen ohne Zeitversatz. Live läuft weiter. Gib Platz frei: Ist 60 Sekunden lang genug Platz, beginnen neue Puffer von selbst."
           },
           "missing": {
             "title": "Der Speicherort «Timeshift» fehlt",
-            "body": "Slouchcat findet den Ordner, seine Markerdatei oder den bisherigen Datenträger nicht. Vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt nicht auf die Platte darunter und in keinen anderen Ordner. Alle schauen ohne Zeitversatz live weiter. Ist das Laufwerk wieder da, beginnen nach 60 Sekunden neue Puffer von selbst. Fehlt nur die Markerdatei, zum Beispiel nach dem Leeren des Caches, richte den Ort mit «Ort ändern …» neu ein."
+            "body": "Slouchcat findet den Ordner, seine Markerdatei (an ihr erkennt Slouchcat den Ordner wieder) oder den bisherigen Datenträger nicht. Vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt nicht auf die Platte darunter und in keinen anderen Ordner. Alle schauen ohne Zeitversatz live weiter. Ist das Laufwerk wieder da, beginnen nach 60 Sekunden neue Puffer von selbst. Fehlt ein Laufwerk, hänge es zuerst ein. Fehlt nur die Markerdatei, zum Beispiel nach dem Leeren des Caches, richte den Ort mit «Ort ändern …» neu ein."
           },
           "unwritable": {
             "title": "Der Speicherort «Timeshift» ist nicht beschreibbar",
             "body": "Slouchcat kann im Ordner keine Dateien anlegen und weicht in keinen anderen Ordner aus. Alle schauen ohne Zeitversatz live weiter. Prüfe die Rechte des Ordners. Ist der Ort 60 Sekunden lang wieder in Ordnung, beginnen neue Puffer von selbst."
+          },
+          "notResponding": {
+            "title": "Der Speicherort «Timeshift» antwortet nicht",
+            "body": "Der Datenträger antwortet seit über 20 Sekunden nicht, zum Beispiel eine hängende Netzfreigabe. Solange entstehen keine neuen Pufferteile und keine neuen Puffer. Live läuft weiter. Antwortet er länger als 75 Sekunden nicht, gilt der Ort als fehlend, und seine Puffer enden."
           }
         },
         "minutes_one": "{{count}} Minute",
@@ -4314,7 +4318,7 @@
           "fits": "Platz für",
           "fitsValue_one": "{{number}} vollen Puffer",
           "fitsValue_other": "{{number}} volle Puffer",
-          "fitsNote": "innerhalb des Deckels",
+          "fitsNote": "innerhalb von Deckel und freiem Platz",
           "card": "Einstellungen",
           "maxMinutes": "Höchstdauer je Zuschauer",
           "maxMinutesHelp": "So weit kann ein Zuschauer höchstens zurückspulen, nie vor sein Einschalten. Eine Änderung wirkt sofort, auch auf laufende Puffer.",
@@ -4330,7 +4334,6 @@
           "capAboveTitle": "Der Deckel ist grösser als der Platz",
           "capAbove": "Für Puffer ist nur Platz bis {{room}}. Du kannst den Deckel trotzdem speichern. Vorher greift die Reserve: Slouchcat schreibt nie in den Platz, der frei bleiben muss.",
           "reached": "Wenn der Deckel erreicht ist",
-          "reachedHelp": "Slouchcat kürzt zuerst den ältesten Teil des grössten Puffers, nie unter 5 Minuten. Die betroffenen Zuschauer sehen die kürzere Rückspulgrenze. Reicht das nicht, schauen neue Zuschauer ohne Zeitversatz. Live läuft weiter.",
           "rights": "Wer Timeshift nutzen darf",
           "rightsHelp": "Das legst du je Konto fest; das Hauptprofil entscheidet für seine Profile.",
           "rightsValue_one": "{{number}} von {{count}} Konto mit Live-TV",
@@ -4338,7 +4341,17 @@
           "toAccounts": "Zu den Konten",
           "saved": "Timeshift gespeichert.",
           "missing": "Dieser Server liefert keine Einstellungen für Timeshift.",
-          "reachedSummary": "der grösste Puffer wird zuerst kürzer"
+          "reachedSummary": "nie unter 5 Minuten, der grösste Puffer zuerst",
+          "principleSummary": "ein Puffer je Zuschauer, kein Archiv",
+          "reachedShorten": "Slouchcat kürzt zuerst den ältesten Teil des grössten Puffers, dann wieder den des grössten, nie unter 5 Minuten. Die betroffenen Zuschauer sehen die kürzere Rückspulgrenze.",
+          "reachedEnd": "Reicht der Platz nicht für 5 Minuten je Puffer, beendet Slouchcat einzelne Puffer, den grössten zuerst. Wer dort zurückliegt oder pausiert hat, springt zu Live.",
+          "reachedWait": "Reicht der Platz für 5 Minuten je Puffer, aber nicht für den nächsten Teil, schreibt Slouchcat keinen neuen Teil, bis wieder Platz frei ist. Gekürzt wird der Puffer dafür nicht.",
+          "reachedNew": "Neue Zuschauer bekommen nur einen Puffer, wenn für jeden Puffer 5 Minuten und etwas Spielraum Platz haben. Sonst schauen sie ohne Zeitversatz; dafür endet nie ein laufender Puffer.",
+          "reachedLive": "Live läuft in jedem Fall weiter.",
+          "shorterTitle": "Laufende Puffer werden kürzer",
+          "shorter": "Beim Speichern löscht Slouchcat in laufenden Puffern alles, was älter ist als {{duration}}.",
+          "capBelowTitle": "Der Deckel liegt unter dem, was die Puffer jetzt belegen",
+          "capBelow": "Die Puffer belegen {{used}}. Beim Speichern löscht Slouchcat ihre ältesten Teile, den grössten Puffer zuerst und nie unter 5 Minuten. Reicht das nicht, enden einzelne Puffer. Live läuft weiter."
         },
         "location": {
           "startBuffer": "Startpuffer",
@@ -4355,11 +4368,12 @@
           "kinds": {
             "memory": "RAM-Disk (tmpfs)",
             "network": "Netzlaufwerk ({{type}})",
-            "unknown": "unbekannt"
+            "unknown": "unbekannt",
+            "local": "Lokaler Datenträger ({{type}})"
           },
           "free": "Frei auf dem Datenträger",
           "freeOf": "{{free}} von {{total}}",
-          "reserve": "Bleibt immer frei",
+          "reserve": "Reserve (bleibt immer frei)",
           "buffers": "Laufende Puffer",
           "lastCheck": "Zuletzt geprüft",
           "check": "Prüfen",
@@ -4367,12 +4381,13 @@
           "checked": "Speicherort «Timeshift» geprüft: {{state}}.",
           "change": "Ort ändern …",
           "changeCap": "Deckel ändern",
-          "none": "Für Timeshift ist kein Speicherort eingerichtet. Neue Zuschauer schauen ohne Zeitversatz. Wähle einen Ordner."
+          "none": "Für Timeshift ist kein Speicherort eingerichtet. Neue Zuschauer schauen ohne Zeitversatz. Wähle einen Ordner.",
+          "notResponding": "Antwortet nicht"
         },
         "limits": {
           "title": "Reserve und volle Datenträger",
           "summary": "{{reserve}} bleiben frei",
-          "reserve": "Frei bleibt immer die Reserve aus «Grenzen», ab Werk der grössere Wert aus 5 GB und 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile.",
+          "reserve": "Die Reserve ist der Platz, der auf dem Datenträger immer frei bleibt, damit der Server und andere Programme weiterarbeiten. Du stellst sie unter «Grenzen» ein, ab Werk der grössere Wert aus 5 GB und 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile: Es kürzt die grössten Puffer, nie unter 5 Minuten, und reicht das nicht, enden einzelne Puffer.",
           "warn": "Slouchcat warnt, sobald weniger frei ist als die Reserve und weitere 10 % des Datenträgers. Diese Schwelle ist fest.",
           "fallback": "Slouchcat schreibt nur in den Ordner, den du gewählt hast. Ist er voll oder fehlt er, weicht es nicht aus: Live läuft ohne Zeitversatz weiter, und Administratoren bekommen eine Meldung."
         },
@@ -4400,7 +4415,8 @@
           "running": "Wird aufgeräumt …",
           "done_one": "{{number}} verwaister Puffer gelöscht ({{size}}).",
           "done_other": "{{number}} verwaiste Puffer gelöscht ({{size}}).",
-          "doneNone": "Es gab nichts aufzuräumen."
+          "doneNone": "Es gab nichts aufzuräumen.",
+          "notResponding": "Ein Speicherort hat nicht geantwortet. Dort können noch Dateien liegen; Slouchcat räumt sie auf, sobald er wieder antwortet."
         },
         "move": {
           "title": "Speicherort «Timeshift» ändern",
@@ -4441,21 +4457,23 @@
             "other": "Weitere Prüfung ({{name}})"
           },
           "spaceDetail": "{{free}} frei, davon bleiben {{reserve}} immer frei",
-          "whyTitle": "Warum geht der Wechsel nicht?",
-          "whyNext": "Behebe das auf dem Server und prüfe noch einmal, oder wähle einen anderen Ordner.",
+          "whyTitle": "Was du tun kannst",
           "again": "Noch einmal prüfen",
           "code": {
             "missing": "Slouchcat findet den Ordner nicht oder kann ihn nicht öffnen.",
-            "unwritable": "Slouchcat kann im Ordner keine Datei anlegen. Prüfe seine Rechte und ob er schreibgeschützt eingebunden ist.",
+            "unwritable": "Slouchcat kann im Ordner keine Datei anlegen.",
             "below_reserve": "Der freie Platz reicht nicht über die Reserve hinaus.",
             "not_mounted": "Hier ist kein Datenträger eingehängt. Slouchcat schreibt nie auf die Platte darunter.",
             "media": "Der Ordner überschneidet sich mit dem Ordner einer Bibliothek.",
             "config": "Der Ordner überschneidet sich mit /config.",
-            "same": "Timeshift liegt schon in diesem Ordner.",
-            "other": "Die Prüfung ist nicht bestanden ({{code}})."
+            "same": "Timeshift liegt schon in diesem Ordner, auch unter einem anderen Pfad.",
+            "other": "Die Prüfung ist nicht bestanden ({{code}}).",
+            "other_server": "Im Ordner liegen Puffer eines anderen Speicherorts, vermutlich eines anderen Servers.",
+            "not_responding": "Der Datenträger antwortet seit 20 Sekunden nicht.",
+            "belowReserveNumbers": "Nur {{free}} frei, aber {{reserve}} müssen immer frei bleiben."
           },
           "tmpfsTitle": "RAM-Disk: nur für kurze Puffer und wenige Zuschauer",
-          "tmpfs": "Der Inhalt zählt zum Arbeitsspeicher des Containers. {{size}} fassen bei 8 Mbit/s rund {{minutes}} Minuten, für alle Zuschauer zusammen.",
+          "tmpfs": "Der Inhalt zählt zum Arbeitsspeicher des Containers. Von {{size}} bleiben über der Reserve {{room}}, und der Deckel erlaubt {{cap}}. Das fasst bei 8 Mbit/s rund {{minutes}} Minuten, für alle Zuschauer zusammen.",
           "networkTitle": "Netzlaufwerk: möglich, aber nicht empfohlen",
           "network": "Bricht die Verbindung kurz ab, hat der Puffer eine Lücke. Empfohlen ist eine SSD im Server.",
           "contents": "Laufende Puffer bleiben am alten Ort, bis sie enden. Neue entstehen am neuen Ort.",
@@ -4473,11 +4491,54 @@
           "renew": {
             "label": "Hier neu einrichten",
             "check": "Der Ort fehlt und lässt sich neu einrichten",
-            "contents": "Slouchcat legt in diesem Ordner eine neue Markerdatei an. Am fehlenden Ort läuft kein Puffer mehr. Ist der Ort 60 Sekunden lang in Ordnung, beginnen neue Puffer von selbst.",
+            "contents": "Slouchcat legt in diesem Ordner eine neue Markerdatei an, eine kleine Datei, an der es den Ordner wiedererkennt. Am fehlenden Ort läuft schon kein Puffer mehr. Ist der Ort 60 Sekunden lang in Ordnung, beginnen neue Puffer von selbst.",
             "confirm": "Slouchcat richtet Timeshift in diesem Ordner neu ein:",
             "submit": "Neu einrichten",
             "submitting": "Wird eingerichtet …",
-            "done": "Timeshift ist in {{path}} neu eingerichtet."
+            "done": "Timeshift ist in {{path}} neu eingerichtet.",
+            "title": "Speicherort «Timeshift» neu einrichten",
+            "steps": {
+              "folder": "Ordner",
+              "checks": "Prüfungen",
+              "contents": "Was geschieht",
+              "confirm": "Neu einrichten"
+            }
+          },
+          "fix": {
+            "missing": "Lege den Ordner an oder binde ihn im Container ein, dann prüfe noch einmal.",
+            "unwritable": "Prüfe die Rechte des Ordners und ob er schreibgeschützt eingebunden ist.",
+            "below_reserve": "Gib auf dem Datenträger Platz frei, senke die Reserve unter «Grenzen» oder wähle einen grösseren Datenträger.",
+            "not_mounted": "Hänge das Laufwerk ein und binde es im Container ein, dann prüfe noch einmal.",
+            "media": "Wähle einen Ordner ausserhalb der Bibliotheken.",
+            "config": "Wähle einen Ordner ausserhalb von /config.",
+            "same": "Hier ändert sich nichts. Wähle einen anderen Ordner.",
+            "other_server": "Wähle einen anderen Ordner. Einen Ordner mit fremden Puffern übernimmt Slouchcat nie, auch nicht mit Bestätigung.",
+            "not_responding": "Prüfe die Verbindung zum Laufwerk oder zur Netzfreigabe, dann prüfe noch einmal.",
+            "other": "Behebe das auf dem Server und prüfe noch einmal, oder wähle einen anderen Ordner."
+          },
+          "notResponding": "Der Datenträger antwortet nicht. Prüfe die Verbindung und dann den Ordner noch einmal.",
+          "notRespondingNote": "antwortet nicht",
+          "needsConfirmation": "Alle Prüfungen bestanden. Der Ordner braucht deine Bestätigung.",
+          "renewal": {
+            "titleDrive": "Ist das richtige Laufwerk eingehängt?",
+            "titleMarker": "Der Ordner gehört zu einem anderen Speicherort",
+            "reason": {
+              "no_proof": "Die Markerdatei fehlt, an der Slouchcat den Ordner wiedererkennt. Art und Gerätenummer des Datenträgers passen, das beweist aber nichts: Auch eine andere Platte kann diese Nummer bekommen haben.",
+              "other_device": "Die Markerdatei fehlt, und der Datenträger hat eine andere Gerätenummer als beim Einrichten. Das kann eine andere Platte sein oder dieselbe nach erneutem Einhängen.",
+              "other_file_system": "Das Dateisystem ist ein anderes als beim Einrichten. So sieht es meist aus, wenn ein Netzlaufwerk fehlt und darunter die lokale Platte liegt.",
+              "other_marker": "Im Ordner liegt die Markerdatei eines anderen Speicherorts, vermutlich eines anderen Servers. Puffer liegen keine darin.",
+              "other": "Der Ordner ist nicht sicher derselbe wie beim Einrichten."
+            },
+            "now": "Dateisystem jetzt",
+            "before": "Dateisystem beim Einrichten",
+            "warnTitle": "Laufwerk fehlt? Zuerst einhängen, nicht neu einrichten.",
+            "warn": "Fehlt ein Laufwerk, ist dieser Ordner die Platte darunter. Hänge es ein und prüfe noch einmal. Bestätige nur, wenn genau dieser Ordner der richtige ist.",
+            "confirmLabel": "Bestätigung",
+            "confirm": "Das ist der richtige Ordner auf dem richtigen Laufwerk. Slouchcat darf ihn für Timeshift einrichten.",
+            "required": "Bestätige zuerst, dass das richtige Laufwerk eingehängt ist.",
+            "changed": "Der Ordner hat sich seit der Prüfung verändert, zum Beispiel weil ein Laufwerk eingehängt wurde. Prüfe ihn noch einmal.",
+            "markerWarnTitle": "Nutzt ein anderer Server den Ordner noch?",
+            "markerWarn": "Dann wähle einen anderen Ordner. Bestätige nur, wenn ihn niemand mehr braucht."
           }
         }
       }
