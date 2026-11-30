@@ -21,6 +21,8 @@ dependencies {
     testImplementation(project(":core:player-testing"))
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    // The live session against a fake server (contract 1.50.0 and a server before it).
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
 }

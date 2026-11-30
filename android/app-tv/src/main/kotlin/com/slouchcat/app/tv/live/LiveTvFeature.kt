@@ -381,6 +381,8 @@ class LiveTvFeature(
                     when (message) {
                         is LiveMessage.Wrapped -> graph.toasts.show(R.string.live_player_wrapped, listOfNotNull(message.channel.number?.toString(), message.channel.name).joinToString(" "))
                         LiveMessage.Retuned -> graph.toasts.show(R.string.live_player_retuned)
+                        // Stage 3: the stream plays from a fallback source (once per session, `14` 4.12).
+                        LiveMessage.SourceSwitched -> graph.toasts.show(R.string.live_player_fallback)
                     }
                 }
             }

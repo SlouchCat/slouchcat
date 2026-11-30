@@ -462,6 +462,8 @@ class LiveTvFeature(
                 val text = when (message) {
                     is LiveMessage.Wrapped -> resources.getString(R.string.live_player_wrapped, listOfNotNull(message.channel.number?.toString(), message.channel.name).joinToString(" "))
                     LiveMessage.Retuned -> resources.getString(R.string.live_player_retuned)
+                    // Contract 1.50.0: the stream plays from a fallback source (once per session, `14` 4.12).
+                    LiveMessage.SourceSwitched -> resources.getString(R.string.live_player_fallback)
                 }
                 snackbar.showSnackbar(text)
             }
