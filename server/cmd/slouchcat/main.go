@@ -341,8 +341,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if !cfg.Dev && cfg.TelegramBaseURL != "" {
 		log.Warn("SLOUCHCAT_TELEGRAM_BASE_URL is ignored without --dev")
 	}
+	// The zone of the watch-time grid and of the job windows, resolved once by name (concept 12);
+	// the times of the live TV reminders outside the bell are written in it (stage 2, Z-8).
+	zone, zoneName := admin.ResolveZone(os.Getenv)
 	notifySvc := notify.New(db, visibility.New(db, log), log, notify.WithQueue(queue), notify.WithDevPush(cfg.Dev),
-		notify.WithSandbox(cfg.Sandbox),
+		notify.WithSandbox(cfg.Sandbox), notify.WithLocation(zone),
 		notify.WithPushRelay(cfg.PushRelay),
 		notify.WithSenders(notify.Senders{Telegram: &telegram.Client{BaseURL: cfg.TelegramAPIBase()}}),
 		notify.WithAttemptLimit(authSvc.AllowAttempt))
@@ -436,8 +439,6 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		library.WithRootMetadataCheck(metadata.ValidateRootMetadata))
 	authSvc.WithMetadataLanguages(metaSvc.AvailableMetadataLanguages)
 	adminSvc := admin.New(db, authSvc, libSvc, keyring, metaSvc, os.Getenv, log)
-	// The zone of the watch-time grid, resolved once by name (concept 12).
-	zone, zoneName := admin.ResolveZone(os.Getenv)
 	adminSvc.WithLocation(zone)
 	log.Info("time zone of the statistics", "zone", zoneName)
 	adminSvc.WithTrickplay(libSvc).WithPodcastStorage(libSvc).WithImageRemoval(metaSvc.RemoveItemImages)
@@ -525,10 +526,17 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		}))
 	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
 	liveSvc, err := newLiveTV(ctx, liveDeps{cfg: cfg, db: db, keyring: keyring, queue: queue, registry: registry,
-		playback: playbackSvc, mgr: mgr, caps: caps, auth: authSvc, admin: adminSvc, log: log}, <-containment)
+		playback: playbackSvc, mgr: mgr, caps: caps, auth: authSvc, admin: adminSvc, notify: notifySvc,
+		language: serverLanguage(ctx, metaSvc), log: log}, <-containment)
 	if err != nil {
 		return fmt.Errorf("start live tv: %w", err)
 	}
+	// epg.db closes after the workers (registered before their defer, so it runs after it).
+	defer func() {
+		if err := liveSvc.close(); err != nil {
+			log.Error("close live epg", "err", err)
+		}
+	}()
 	libSvc.RegisterTypes(registry)
 	metaSvc.RegisterTypes(registry)
 	adminSvc.RegisterTypes(registry)
@@ -662,6 +670,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			// merge and split, the own logo, the held back list).
 			LiveGroups: liveSvc.manage, LiveBulk: liveSvc.manage, LiveMerge: liveSvc.manage,
 			LiveLogoUpload: liveSvc.manage, LiveHeldImports: liveSvc.manage,
+			// Stage 2: the programme guide, the reminders, the switch liveTitles of a profile, the
+			// EPG sources and the mappings.
+			LiveProgrammes: liveSvc.programmes, LiveReminders: liveSvc.reminders, LiveNotifyTitle: notifySvc,
+			LiveEPGSources: liveSvc.epgSources, LiveEPGMappings: liveSvc.mappings,
 
 			Integrations: integrationSvc,
 		}),
@@ -686,10 +698,21 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 
 // poolWorkers returns the workers per pool: general workers from SLOUCHCAT_WORKERS, one each for
 // downloads, notifications, the keyframe index and trickplay (concept 09 F-9, concept 14 F-2,
-// concept 18 O-1; not adjustable), five for the stored podcast episodes (concept 19 part A, 6.2).
+// concept 18 O-1; not adjustable), five for the stored podcast episodes (concept 19 part A, 6.2)
+// and one for the imports of the EPG sources (concept 28 stage 2, 09 11).
 func poolWorkers(general int) map[jobs.Pool]int {
 	return map[jobs.Pool]int{jobs.PoolGeneral: general, jobs.PoolDownload: 1, jobs.PoolNotify: 1, jobs.PoolIndex: 1, jobs.PoolTrickplay: 1,
-		jobs.PoolPodcast: 5}
+		jobs.PoolPodcast: 5, jobs.PoolEPG: 1}
+}
+
+// serverLanguage is the language of the server for the EPG sources without a preferred language:
+// the first metadata language, read once at the start ("" when none is set).
+func serverLanguage(ctx context.Context, meta *metadata.Service) string {
+	langs, err := meta.AvailableMetadataLanguages(ctx)
+	if err != nil || len(langs) == 0 {
+		return ""
+	}
+	return langs[0]
 }
 
 // startWorkers starts the workers of counts (poolWorkers) on wg, each claiming only the job types
@@ -702,7 +725,8 @@ func startWorkers(ctx context.Context, wg *sync.WaitGroup, queue *jobs.Queue, re
 	// hold up scans and probes), for notification deliveries (M8: a slow mail server never holds
 	// up scans) and for the full keyframe reads (concept 14, 6.3: a read of minutes never holds
 	// up a general worker, and two never run at once) and for the preview tiles (concept 18).
-	for _, pool := range []jobs.Pool{jobs.PoolGeneral, jobs.PoolDownload, jobs.PoolNotify, jobs.PoolIndex, jobs.PoolTrickplay, jobs.PoolPodcast} {
+	for _, pool := range []jobs.Pool{jobs.PoolGeneral, jobs.PoolDownload, jobs.PoolNotify, jobs.PoolIndex, jobs.PoolTrickplay, jobs.PoolPodcast,
+		jobs.PoolEPG} {
 		prefix := string(pool)
 		if pool == jobs.PoolGeneral {
 			prefix = "worker"

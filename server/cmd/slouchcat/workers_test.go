@@ -54,6 +54,10 @@ func TestIndexWorker(t *testing.T) {
 	if counts[jobs.PoolIndex] != 1 || counts[jobs.PoolGeneral] != 3 {
 		t.Fatalf("workers per pool = %v, want one index worker next to three general ones", counts)
 	}
+	// Live TV stage 2: exactly one worker imports the EPG sources, one source at a time (09 11).
+	if counts[jobs.PoolEPG] != 1 {
+		t.Fatalf("workers per pool = %v, want one epg worker", counts)
+	}
 	failed := make(chan jobs.Job, 4)
 	var wg sync.WaitGroup
 	startWorkers(ctx, &wg, queue, registry, counts, log, func(_ context.Context, j jobs.Job, err error) {
