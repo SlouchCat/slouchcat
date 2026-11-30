@@ -87,6 +87,17 @@ linters:
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/liveq
               desc: the live TV tables are read and written only by the packages below internal/live (concept 28, architecture T-24)
+        epgq:
+          # The programme data in epg.db (concept 28, 07-datenmodell.md 3.7, E-28-24 (a), ADR 0049):
+          # only the live packages read and write it, package live/epg above all; the others ask
+          # the services of package live. Like liveq, itemsaccess confines store/epgq.
+          files:
+            - $all
+            - "!**/internal/live/**"
+            - "!**/internal/store/**"
+          deny:
+            - pkg: github.com/slouchcat/slouchcat/server/internal/store/epgq
+              desc: the programme data in epg.db is read and written only by the packages below internal/live (concept 28, ADR 0049)
         arr:
           # Radarr and Sonarr (concept 25 section 2.6, CLAUDE.md rule 11): only package wishes sets
           # the profile tag and reads the download progress; nothing else of the server calls them.

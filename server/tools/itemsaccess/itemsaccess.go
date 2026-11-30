@@ -11,8 +11,9 @@
 // A package is allowed when its import path contains /internal/<name> for one of the names in
 // the -allowed flag, including subpackages (store/systemq holds the generated system queries).
 // The packages in Confined are checked even below an allowed package: store/liveq holds the
-// generated queries of the live TV tables (server/queries/live), and no live query may touch the
-// title tables (concept 28, architecture T-24).
+// generated queries of the live TV tables (server/queries/live), store/epgq those of the programme
+// data in epg.db (server/queries/epg), and no live query may touch the title tables (concept 28,
+// architecture T-24, ADR 0049).
 package itemsaccess
 
 import (
@@ -39,7 +40,7 @@ var Analyzer = &analysis.Analyzer{
 }
 
 // Confined lists the packages below internal/ that are checked although a parent is allowed.
-var Confined = []string{"store/liveq"}
+var Confined = []string{"store/liveq", "store/epgq"}
 
 var allowed string
 
