@@ -4069,7 +4069,7 @@
           "label": "Vétel",
           "strategy": "Stratégia",
           "schedules": "Ütemezések",
-          "exceptions": "Csatornánkénti kivételek"
+          "exceptions": "Kivételek"
         },
         "strategy": {
           "on_demand": "Igény szerint",
@@ -4090,12 +4090,13 @@
           "permanent": "A Slouchcat éjjel-nappal veszi a csatornát, nézők nélkül is.",
           "automatic": "Amíg a háztartásban valaki élő TV-t néz, a kiszolgáló készenlétben tartja az elmúlt 14 nap legnézettebb csatornáit, és utána még 10 percig.",
           "on_demand": "Vétel csak akkor, ha valaki néz.",
-          "scheduled": "Vétel rögzített időpontokban."
+          "scheduled": "Vétel egy ütemezés időablakaiban („Ütemezések” lap), nézők nélkül is; azokon kívül úgy, mint „Igény szerint”.",
+          "permanentDefault": "A Slouchcat minden saját stratégia nélküli aktív csatornát éjjel-nappal vesz, nézők nélkül is; mindegyik lefoglal egy bemenetet és egy kapcsolatot a forrásához."
         },
         "settings": {
-          "cardDefault": "Alapértelmezés minden csatornához",
+          "cardDefault": "Vételi stratégia",
           "default": "Alapértelmezés minden csatornához",
-          "defaultHelp": "Minden saját stratégia nélküli csatornára vonatkozik („Csatornánkénti kivételek” lap).",
+          "defaultHelp": "Minden saját stratégia nélküli csatornára vonatkozik („Kivételek” lap).",
           "defaultSchedule": "Alapértelmezett ütemezés",
           "noSchedule": "Még nincs ütemezés. Előbb hozzon létre egyet.",
           "toSchedules": "Ütemezésekhez",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "Még nincs forrás.",
           "sourceSwitch": "Csatornák előtöltése: „{{name}}”",
           "toDiagnostics": "Diagnosztika",
-          "saved": "A vétel beállításai mentve."
+          "saved": "A vétel beállításai mentve.",
+          "sourcesMeta": "Előtöltés: {{number}} / {{max}} forrás",
+          "sourcesMetaNone": "Előtöltés: egy forrásnál sem"
         },
         "overHalfTitle": "Az állandóan és ütemezés szerint vett csatornák a bemenetek több mint felét foglalják le.",
         "overHalfBody": "Ha közülük egy néző nélkül fut, átadja a helyét az új nézőknek; az állandó vételben ilyenkor hézagok vannak.",
@@ -4179,7 +4182,7 @@
           "weekdays": "A hét napjai",
           "from": "Ettől",
           "to": "Eddig",
-          "toHelp": "A 00:00 végidő éjfélt jelent. Ha egy időablak a kezdete előtt ér véget, éjfélen át a következő napba nyúlik.",
+          "toHelp": "Ha egy időablak a kezdete előtt ér véget, éjfélen át a következő napba nyúlik.",
           "addWindow": "Időablak hozzáadása",
           "removeWindow": "{{n}}. időablak eltávolítása",
           "timeZone": "Időzóna: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "Ütemezés mentve: „{{name}}”.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "éjfélig (24:00)"
         },
         "exceptions": {
           "strip": "Kivételek számokban",
@@ -4203,7 +4207,7 @@
           "deferred": "Félretéve",
           "channels_one": "{{number}} csatorna",
           "channels_other": "{{number}} csatorna",
-          "permanentNote": "állandóan lefoglalnak {{count}} / {{max}} bemenetet",
+          "permanentNote": "az „Ütemezés szerint” csatornákkal együtt {{count}} / {{max}} bemenet",
           "caption": "Saját stratégiájú csatornák",
           "columns": {
             "channel": "Csatorna",

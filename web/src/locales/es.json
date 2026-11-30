@@ -4250,7 +4250,7 @@
           "label": "Recepción",
           "strategy": "Estrategia",
           "schedules": "Programaciones",
-          "exceptions": "Excepciones por canal"
+          "exceptions": "Excepciones"
         },
         "strategy": {
           "on_demand": "Bajo demanda",
@@ -4271,12 +4271,13 @@
           "permanent": "Slouchcat recibe el canal las 24 horas, incluso sin espectadores.",
           "automatic": "Mientras alguien del hogar ve la TV en directo, el servidor mantiene listos los canales más vistos de los últimos 14 días, y hasta 10 minutos después.",
           "on_demand": "Recepción solo cuando alguien lo ve.",
-          "scheduled": "Recepción en horarios fijos."
+          "scheduled": "Recepción en las franjas horarias de una programación (pestaña «Programaciones»), incluso sin espectadores; fuera de ellas, como «Bajo demanda».",
+          "permanentDefault": "Cada canal activo sin estrategia propia se recibe las 24 horas, incluso sin espectadores, y ocupa una entrada y una conexión a su fuente."
         },
         "settings": {
-          "cardDefault": "Ajuste predeterminado para todos los canales",
+          "cardDefault": "Estrategia de recepción",
           "default": "Ajuste predeterminado para todos los canales",
-          "defaultHelp": "Se aplica a cada canal sin estrategia propia (pestaña «Excepciones por canal»).",
+          "defaultHelp": "Se aplica a cada canal sin estrategia propia (pestaña «Excepciones»).",
           "defaultSchedule": "Programación del ajuste predeterminado",
           "noSchedule": "Aún no hay ninguna programación. Crea una primero.",
           "toSchedules": "Ir a las programaciones",
@@ -4329,7 +4330,9 @@
           "sourcesNone": "Aún no hay ninguna fuente.",
           "sourceSwitch": "Precargar los canales de «{{name}}»",
           "toDiagnostics": "Diagnóstico",
-          "saved": "Ajustes de recepción guardados."
+          "saved": "Ajustes de recepción guardados.",
+          "sourcesMeta": "Precarga en {{number}} de {{max}} fuentes",
+          "sourcesMetaNone": "Precarga en ninguna fuente"
         },
         "overHalfTitle": "Los canales recibidos de forma permanente y según una programación ocupan más de la mitad de las entradas.",
         "overHalfBody": "Si uno de ellos funciona sin espectadores, cede el sitio a nuevos espectadores; la recepción permanente tiene entonces huecos.",
@@ -4365,7 +4368,7 @@
           "weekdays": "Días de la semana",
           "from": "Desde",
           "to": "Hasta",
-          "toHelp": "Hasta las 00:00 significa hasta medianoche. Una franja que termina antes de empezar pasa la medianoche y continúa al día siguiente.",
+          "toHelp": "Una franja que termina antes de empezar pasa la medianoche y continúa al día siguiente.",
           "addWindow": "Añadir franja horaria",
           "removeWindow": "Quitar franja horaria {{n}}",
           "timeZone": "Zona horaria: {{zone}}",
@@ -4380,7 +4383,8 @@
           "saved": "Programación «{{name}}» guardada.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "hasta medianoche (24:00)"
         },
         "exceptions": {
           "strip": "Excepciones en cifras",
@@ -4390,7 +4394,7 @@
           "channels_one": "{{number}} canal",
           "channels_many": "{{number}} de canales",
           "channels_other": "{{number}} canales",
-          "permanentNote": "ocupan de forma permanente {{count}} de {{max}} entradas",
+          "permanentNote": "con «Programada», {{count}} de {{max}} entradas",
           "caption": "Canales con estrategia propia",
           "columns": {
             "channel": "Canal",

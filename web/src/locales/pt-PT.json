@@ -4250,7 +4250,7 @@
           "label": "Receção",
           "strategy": "Estratégia",
           "schedules": "Agendamentos",
-          "exceptions": "Exceções por canal"
+          "exceptions": "Exceções"
         },
         "strategy": {
           "on_demand": "A pedido",
@@ -4271,12 +4271,13 @@
           "permanent": "O Slouchcat recebe o canal 24 horas por dia, mesmo sem espectadores.",
           "automatic": "Enquanto alguém do agregado familiar vê TV em direto, o servidor mantém prontos os canais mais vistos dos últimos 14 dias, e ainda durante 10 minutos depois.",
           "on_demand": "Receção só quando alguém está a ver.",
-          "scheduled": "Receção em horários fixos."
+          "scheduled": "Receção nas janelas horárias de um agendamento (separador «Agendamentos»), mesmo sem espectadores; fora delas, como «A pedido».",
+          "permanentDefault": "Cada canal ativo sem estratégia própria é recebido 24 horas por dia, mesmo sem espectadores, e ocupa um recetor e uma ligação à sua fonte."
         },
         "settings": {
-          "cardDefault": "Predefinição para todos os canais",
+          "cardDefault": "Estratégia de receção",
           "default": "Predefinição para todos os canais",
-          "defaultHelp": "Aplica-se a cada canal sem estratégia própria (separador «Exceções por canal»).",
+          "defaultHelp": "Aplica-se a cada canal sem estratégia própria (separador «Exceções»).",
           "defaultSchedule": "Agendamento da predefinição",
           "noSchedule": "Ainda não há agendamentos. Crie um primeiro.",
           "toSchedules": "Ir para os agendamentos",
@@ -4329,7 +4330,9 @@
           "sourcesNone": "Ainda não há fontes.",
           "sourceSwitch": "Pré-carregar canais de «{{name}}»",
           "toDiagnostics": "Diagnóstico",
-          "saved": "Definições de receção guardadas."
+          "saved": "Definições de receção guardadas.",
+          "sourcesMeta": "Pré-carga em {{number}} de {{max}} fontes",
+          "sourcesMetaNone": "Pré-carga em nenhuma fonte"
         },
         "overHalfTitle": "Os canais recebidos de forma permanente e por agendamento ocupam mais de metade dos recetores.",
         "overHalfBody": "Se um deles estiver em curso sem espectadores, dá lugar a novos espectadores; a receção permanente fica então com falhas.",
@@ -4365,7 +4368,7 @@
           "weekdays": "Dias da semana",
           "from": "De",
           "to": "Até",
-          "toHelp": "Até às 00:00 significa até à meia-noite. Uma janela que termina antes de começar passa a meia-noite e continua no dia seguinte.",
+          "toHelp": "Uma janela que termina antes de começar passa a meia-noite e continua no dia seguinte.",
           "addWindow": "Adicionar janela horária",
           "removeWindow": "Remover janela horária {{n}}",
           "timeZone": "Fuso horário: {{zone}}",
@@ -4380,7 +4383,8 @@
           "saved": "Agendamento «{{name}}» guardado.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "até à meia-noite (24:00)"
         },
         "exceptions": {
           "strip": "Exceções em números",
@@ -4390,7 +4394,7 @@
           "channels_one": "{{number}} canal",
           "channels_many": "{{number}} de canais",
           "channels_other": "{{number}} canais",
-          "permanentNote": "ocupam permanentemente {{count}} de {{max}} recetores",
+          "permanentNote": "com «Agendada», {{count}} de {{max}} recetores",
           "caption": "Canais com estratégia própria",
           "columns": {
             "channel": "Canal",

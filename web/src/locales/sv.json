@@ -4069,7 +4069,7 @@
           "label": "Mottagning",
           "strategy": "Strategi",
           "schedules": "Scheman",
-          "exceptions": "Undantag per kanal"
+          "exceptions": "Undantag"
         },
         "strategy": {
           "on_demand": "Vid behov",
@@ -4090,12 +4090,13 @@
           "permanent": "Slouchcat tar emot kanalen dygnet runt, även utan tittare.",
           "automatic": "Så länge någon i hushållet tittar på live-tv håller servern de mest sedda kanalerna från de senaste 14 dagarna redo, och i 10 minuter efteråt.",
           "on_demand": "Mottagning först när någon tittar.",
-          "scheduled": "Mottagning på fasta tider."
+          "scheduled": "Mottagning i tidsfönstren i ett schema (fliken ”Scheman”), även utan tittare; utanför dem som ”Vid behov”.",
+          "permanentDefault": "Varje aktiv kanal utan egen strategi tas emot dygnet runt, även utan tittare, och tar en mottagare och en anslutning till sin källa."
         },
         "settings": {
-          "cardDefault": "Standard för alla kanaler",
+          "cardDefault": "Mottagningsstrategi",
           "default": "Standard för alla kanaler",
-          "defaultHelp": "Gäller för varje kanal utan egen strategi (fliken ”Undantag per kanal”).",
+          "defaultHelp": "Gäller för varje kanal utan egen strategi (fliken ”Undantag”).",
           "defaultSchedule": "Standardens schema",
           "noSchedule": "Inget schema än. Lägg till ett först.",
           "toSchedules": "Till scheman",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "Ingen källa än.",
           "sourceSwitch": "Förladda kanaler från ”{{name}}”",
           "toDiagnostics": "Diagnos",
-          "saved": "Mottagningen har sparats."
+          "saved": "Mottagningen har sparats.",
+          "sourcesMeta": "Förladdning för {{number}} av {{max}} källor",
+          "sourcesMetaNone": "Förladdning för ingen källa"
         },
         "overHalfTitle": "Permanenta kanaler och kanaler enligt schema tar mer än hälften av mottagarna.",
         "overHalfBody": "Om en av dem körs utan tittare ger den plats åt nya tittare; den permanenta mottagningen får då luckor.",
@@ -4179,7 +4182,7 @@
           "weekdays": "Veckodagar",
           "from": "Från",
           "to": "Till",
-          "toHelp": "Till 00:00 betyder till midnatt. Ett fönster som slutar innan det börjar sträcker sig över midnatt in i nästa dag.",
+          "toHelp": "Ett fönster som slutar innan det börjar sträcker sig över midnatt in i nästa dag.",
           "addWindow": "Lägg till tidsfönster",
           "removeWindow": "Ta bort tidsfönster {{n}}",
           "timeZone": "Tidszon: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "Schemat ”{{name}}” har sparats.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "till midnatt (24:00)"
         },
         "exceptions": {
           "strip": "Undantag i siffror",
@@ -4203,7 +4207,7 @@
           "deferred": "Uppskjutna",
           "channels_one": "{{number}} kanal",
           "channels_other": "{{number}} kanaler",
-          "permanentNote": "tar permanent {{count}} av {{max}} mottagare",
+          "permanentNote": "med ”Enligt schema” {{count}} av {{max}} mottagare",
           "caption": "Kanaler med egen strategi",
           "columns": {
             "channel": "Kanal",

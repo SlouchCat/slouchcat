@@ -406,7 +406,7 @@
         "intro": "Wie Slouchcat Sender empfängt: dauerhaft, automatisch, bei Bedarf oder nach Zeitplan, dazu das Vorladen, die Zeitpläne und die Ausnahmen je Sender. Dauerhafter Empfang heißt nicht Aufzeichnung.",
         "scheduledWith": "Nach Zeitplan „{{name}}“",
         "settings": {
-          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter „Ausnahmen je Sender“).",
+          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter „Ausnahmen“).",
           "preloadHelp": "Aus: kein Vorladen und kein „automatisch“ für alle Quellen. An: nur für Quellen mit eingeschaltetem „Vorladen für Sender dieser Quelle“ (unten).",
           "switchOnly": "Vorladen und „automatisch“ wirken nur bei Quellen mit „Vorladen für Sender dieser Quelle: an“ (unten).",
           "automaticKeep": "Bei „automatisch“ bereitgehaltene Sender",
@@ -422,9 +422,14 @@
           "deleted_one": "Zeitplan „{{name}}“ gelöscht; {{number}} Sender folgt wieder dem Standard.",
           "deleted_other": "Zeitplan „{{name}}“ gelöscht; {{number}} Sender folgen wieder dem Standard.",
           "titleEdit": "Zeitplan „{{name}}“ ändern",
-          "toHelp": "Bis 00:00 heißt bis Mitternacht. Endet ein Fenster vor seinem Beginn, läuft es über Mitternacht in den nächsten Tag.",
           "created": "Zeitplan „{{name}}“ angelegt.",
           "saved": "Zeitplan „{{name}}“ gespeichert."
+        },
+        "explain": {
+          "scheduled": "Empfang in den Zeitfenstern eines Zeitplans (Reiter „Zeitpläne“), auch ohne Zuschauer; außerhalb davon wie „Bei Bedarf“."
+        },
+        "exceptions": {
+          "permanentNote": "mit „Nach Zeitplan“ zusammen {{count}} von {{max}} Eingängen"
         }
       },
       "precaution": {

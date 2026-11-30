@@ -4431,7 +4431,7 @@
           "label": "Příjem",
           "strategy": "Strategie",
           "schedules": "Plány",
-          "exceptions": "Výjimky pro kanály"
+          "exceptions": "Výjimky"
         },
         "strategy": {
           "on_demand": "Na vyžádání",
@@ -4452,12 +4452,13 @@
           "permanent": "Slouchcat přijímá kanál nepřetržitě, i bez diváků.",
           "automatic": "Dokud někdo v domácnosti sleduje živé TV, drží server připravené nejsledovanější kanály za posledních 14 dní, a ještě 10 minut potom.",
           "on_demand": "Příjem až ve chvíli, kdy někdo sleduje.",
-          "scheduled": "Příjem v pevně daných časech."
+          "scheduled": "Příjem v časových oknech plánu (karta „Plány“), i bez diváků; mimo ně jako „Na vyžádání“.",
+          "permanentDefault": "Každý aktivní kanál bez vlastní strategie se přijímá nepřetržitě, i bez diváků, a zabírá jeden vstup a jedno připojení ke svému zdroji."
         },
         "settings": {
-          "cardDefault": "Výchozí pro všechny kanály",
+          "cardDefault": "Strategie příjmu",
           "default": "Výchozí pro všechny kanály",
-          "defaultHelp": "Platí pro každý kanál bez vlastní strategie (karta „Výjimky pro kanály“).",
+          "defaultHelp": "Platí pro každý kanál bez vlastní strategie (karta „Výjimky“).",
           "defaultSchedule": "Výchozí plán",
           "noSchedule": "Zatím žádný plán. Nejprve nějaký vytvořte.",
           "toSchedules": "K plánům",
@@ -4513,7 +4514,9 @@
           "sourcesNone": "Zatím žádný zdroj.",
           "sourceSwitch": "Přednačítání kanálů zdroje „{{name}}“",
           "toDiagnostics": "Diagnostika",
-          "saved": "Nastavení příjmu uloženo."
+          "saved": "Nastavení příjmu uloženo.",
+          "sourcesMeta": "Přednačítání: {{number}} z {{max}} zdrojů",
+          "sourcesMetaNone": "Přednačítání: žádný zdroj"
         },
         "overHalfTitle": "Kanály přijímané trvale a podle plánu zabírají víc než polovinu vstupů.",
         "overHalfBody": "Když některý z nich běží bez diváka, uvolní místo novým divákům; trvalý příjem pak má mezery.",
@@ -4551,7 +4554,7 @@
           "weekdays": "Dny v týdnu",
           "from": "Od",
           "to": "Do",
-          "toHelp": "Do 00:00 znamená do půlnoci. Okno, které končí dřív, než začíná, přesahuje přes půlnoc do dalšího dne.",
+          "toHelp": "Okno, které končí dřív, než začíná, přesahuje přes půlnoc do dalšího dne.",
           "addWindow": "Přidat okno",
           "removeWindow": "Odebrat časové okno {{n}}",
           "timeZone": "Časové pásmo: {{zone}}",
@@ -4566,7 +4569,8 @@
           "saved": "Plán „{{name}}“ uložen.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "do půlnoci (24:00)"
         },
         "exceptions": {
           "strip": "Výjimky v číslech",
@@ -4577,7 +4581,7 @@
           "channels_few": "{{number}} kanály",
           "channels_many": "{{number}} kanálu",
           "channels_other": "{{number}} kanálů",
-          "permanentNote": "trvale zabírají {{count}} z {{max}} vstupů",
+          "permanentNote": "s „Podle plánu“ dohromady {{count}} z {{max}} vstupů",
           "caption": "Kanály s vlastní strategií",
           "columns": {
             "channel": "Kanál",

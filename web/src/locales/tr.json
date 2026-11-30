@@ -4069,7 +4069,7 @@
           "label": "Alım",
           "strategy": "Strateji",
           "schedules": "Zamanlamalar",
-          "exceptions": "Kanal bazında istisnalar"
+          "exceptions": "İstisnalar"
         },
         "strategy": {
           "on_demand": "İhtiyaç halinde",
@@ -4090,12 +4090,13 @@
           "permanent": "Slouchcat kanalı, izleyici olmasa da günün her saatinde alır.",
           "automatic": "Hanede biri Canlı TV izlediği sürece sunucu, son 14 günün en çok izlenen kanallarını hazır tutar; izleme bittikten sonra da 10 dakika daha.",
           "on_demand": "Alım ancak biri izlediğinde başlar.",
-          "scheduled": "Alım belirli saatlerde yapılır."
+          "scheduled": "Bir zamanlamanın zaman aralıklarında alım (“Zamanlamalar” sekmesi), izleyici olmasa da; bunların dışında “İhtiyaç halinde” gibi.",
+          "permanentDefault": "Kendi stratejisi olmayan her etkin kanal, izleyici olmasa da günün her saatinde alınır ve bir giriş ile kaynağına bir bağlantı kullanır."
         },
         "settings": {
-          "cardDefault": "Tüm kanallar için varsayılan",
+          "cardDefault": "Alım stratejisi",
           "default": "Tüm kanallar için varsayılan",
-          "defaultHelp": "Kendi stratejisi olmayan her kanal için geçerlidir (“Kanal bazında istisnalar” sekmesi).",
+          "defaultHelp": "Kendi stratejisi olmayan her kanal için geçerlidir (“İstisnalar” sekmesi).",
           "defaultSchedule": "Varsayılan zamanlama",
           "noSchedule": "Henüz zamanlama yok. Önce bir zamanlama oluşturun.",
           "toSchedules": "Zamanlamalara git",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "Henüz kaynak yok.",
           "sourceSwitch": "“{{name}}” kanalları için ön yükleme",
           "toDiagnostics": "Tanılama",
-          "saved": "Alım ayarları kaydedildi."
+          "saved": "Alım ayarları kaydedildi.",
+          "sourcesMeta": "Ön yükleme: {{max}} kaynaktan {{number}} tanesi",
+          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta"
         },
         "overHalfTitle": "Kalıcı olarak ve zamanlamaya göre alınan kanallar girişlerin yarısından fazlasını kullanıyor.",
         "overHalfBody": "Bunlardan biri izleyicisiz çalışırsa yeni izleyicilere yer açar; kalıcı alımda o zaman boşluklar oluşur.",
@@ -4179,7 +4182,7 @@
           "weekdays": "Haftanın günleri",
           "from": "Başlangıç",
           "to": "Bitiş",
-          "toHelp": "Bitiş 00:00, gece yarısına kadar demektir. Başlangıcından önce biten bir aralık gece yarısını aşarak ertesi güne uzanır.",
+          "toHelp": "Başlangıcından önce biten bir aralık gece yarısını aşarak ertesi güne uzanır.",
           "addWindow": "Aralık ekle",
           "removeWindow": "{{n}}. zaman aralığını kaldır",
           "timeZone": "Saat dilimi: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "“{{name}}” zamanlaması kaydedildi.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "gece yarısına kadar (24:00)"
         },
         "exceptions": {
           "strip": "Rakamlarla istisnalar",
@@ -4203,7 +4207,7 @@
           "deferred": "Ertelendi",
           "channels_one": "{{number}} kanal",
           "channels_other": "{{number}} kanal",
-          "permanentNote": "kalıcı olarak {{max}} girişin {{count}} tanesini kullanıyor",
+          "permanentNote": "“Zamanlamaya göre” ile birlikte {{max}} girişin {{count}} tanesi",
           "caption": "Kendi stratejisi olan kanallar",
           "columns": {
             "channel": "Kanal",

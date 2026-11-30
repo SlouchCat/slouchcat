@@ -4069,7 +4069,7 @@
           "label": "Ontvangst",
           "strategy": "Strategie",
           "schedules": "Schema’s",
-          "exceptions": "Uitzonderingen per zender"
+          "exceptions": "Uitzonderingen"
         },
         "strategy": {
           "on_demand": "Op aanvraag",
@@ -4090,12 +4090,13 @@
           "permanent": "Slouchcat ontvangt de zender de klok rond, ook zonder kijkers.",
           "automatic": "Zolang iemand in het huishouden live-tv kijkt, houdt de server de meest bekeken zenders van de afgelopen 14 dagen klaar, en nog 10 minuten daarna.",
           "on_demand": "Ontvangst pas als iemand kijkt.",
-          "scheduled": "Ontvangst op vaste tijden."
+          "scheduled": "Ontvangst in de tijdvensters van een schema (tabblad “Schema’s”), ook zonder kijkers; daarbuiten zoals “Op aanvraag”.",
+          "permanentDefault": "Elke actieve zender zonder eigen strategie wordt de klok rond ontvangen, ook zonder kijkers, en gebruikt een ingang en een verbinding met zijn bron."
         },
         "settings": {
-          "cardDefault": "Standaard voor alle zenders",
+          "cardDefault": "Ontvangststrategie",
           "default": "Standaard voor alle zenders",
-          "defaultHelp": "Geldt voor elke zender zonder eigen strategie (tabblad “Uitzonderingen per zender”).",
+          "defaultHelp": "Geldt voor elke zender zonder eigen strategie (tabblad “Uitzonderingen”).",
           "defaultSchedule": "Schema van de standaard",
           "noSchedule": "Nog geen schema. Maak er eerst een aan.",
           "toSchedules": "Naar de schema’s",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "Nog geen bron.",
           "sourceSwitch": "Vooraf laden voor zenders van “{{name}}”",
           "toDiagnostics": "Diagnose",
-          "saved": "Ontvangst opgeslagen."
+          "saved": "Ontvangst opgeslagen.",
+          "sourcesMeta": "Vooraf laden voor {{number}} van {{max}} bronnen",
+          "sourcesMetaNone": "Vooraf laden voor geen enkele bron"
         },
         "overHalfTitle": "Permanent en volgens schema ontvangen zenders gebruiken meer dan de helft van de ingangen.",
         "overHalfBody": "Loopt een ervan zonder kijker, dan maakt hij plaats voor nieuwe kijkers; de permanente ontvangst heeft dan gaten.",
@@ -4179,7 +4182,7 @@
           "weekdays": "Weekdagen",
           "from": "Van",
           "to": "Tot",
-          "toHelp": "Tot 00:00 betekent tot middernacht. Een venster dat eindigt voordat het begint, loopt over middernacht door naar de volgende dag.",
+          "toHelp": "Een venster dat eindigt voordat het begint, loopt over middernacht door naar de volgende dag.",
           "addWindow": "Tijdvenster toevoegen",
           "removeWindow": "Tijdvenster {{n}} verwijderen",
           "timeZone": "Tijdzone: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "Schema “{{name}}” opgeslagen.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "tot middernacht (24:00)"
         },
         "exceptions": {
           "strip": "Uitzonderingen in cijfers",
@@ -4203,7 +4207,7 @@
           "deferred": "Uitgesteld",
           "channels_one": "{{number}} zender",
           "channels_other": "{{number}} zenders",
-          "permanentNote": "gebruiken permanent {{count}} van {{max}} ingangen",
+          "permanentNote": "met “Volgens schema” {{count}} van {{max}} ingangen",
           "caption": "Zenders met een eigen strategie",
           "columns": {
             "channel": "Zender",

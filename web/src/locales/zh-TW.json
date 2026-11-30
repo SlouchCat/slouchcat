@@ -3888,7 +3888,7 @@
           "label": "接收",
           "strategy": "策略",
           "schedules": "排程",
-          "exceptions": "各頻道的例外"
+          "exceptions": "例外"
         },
         "strategy": {
           "on_demand": "依需求",
@@ -3909,12 +3909,13 @@
           "permanent": "即使沒有觀眾，Slouchcat 也會全天候接收這個頻道。",
           "automatic": "只要家庭中有人在看電視直播，伺服器就會讓過去 14 天最常收看的頻道保持就緒，並在之後繼續保留 10 分鐘。",
           "on_demand": "有人收看時才接收。",
-          "scheduled": "在固定時段接收。"
+          "scheduled": "在排程的時段內接收（「排程」分頁），即使沒有觀眾；時段之外與「依需求」相同。",
+          "permanentDefault": "每個沒有自訂策略的啟用頻道都會全天候接收，即使沒有觀眾；每個頻道占用一個接收端和一條到其來源的連線。"
         },
         "settings": {
-          "cardDefault": "所有頻道的預設",
+          "cardDefault": "接收策略",
           "default": "所有頻道的預設",
-          "defaultHelp": "適用於沒有自訂策略的所有頻道（「各頻道的例外」分頁）。",
+          "defaultHelp": "適用於沒有自訂策略的所有頻道（「例外」分頁）。",
           "defaultSchedule": "預設的排程",
           "noSchedule": "還沒有排程。請先新增一個。",
           "toSchedules": "前往排程",
@@ -3961,7 +3962,9 @@
           "sourcesNone": "還沒有來源。",
           "sourceSwitch": "預先載入「{{name}}」的頻道",
           "toDiagnostics": "診斷",
-          "saved": "已儲存接收設定。"
+          "saved": "已儲存接收設定。",
+          "sourcesMeta": "預先載入：{{max}} 個來源中的 {{number}} 個",
+          "sourcesMetaNone": "預先載入：無來源"
         },
         "overHalfTitle": "常駐和依排程接收的頻道占用了一半以上的接收端。",
         "overHalfBody": "其中沒有觀眾的頻道會讓位給新觀眾；常駐接收因此會出現中斷。",
@@ -3993,7 +3996,7 @@
           "weekdays": "星期",
           "from": "開始",
           "to": "結束",
-          "toHelp": "結束時間設為 00:00 表示到午夜為止。結束早於開始的時段會跨過午夜，延續到隔天。",
+          "toHelp": "結束早於開始的時段會跨過午夜，延續到隔天。",
           "addWindow": "新增時段",
           "removeWindow": "移除時段 {{n}}",
           "timeZone": "時區：{{zone}}",
@@ -4008,7 +4011,8 @@
           "saved": "已儲存排程「{{name}}」。",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "到午夜為止（24:00）"
         },
         "exceptions": {
           "strip": "例外數據",
@@ -4016,7 +4020,7 @@
           "scheduled": "依排程",
           "deferred": "已延後",
           "channels_other": "{{number}} 個頻道",
-          "permanentNote": "常駐占用 {{max}} 個接收端中的 {{count}} 個",
+          "permanentNote": "與「依排程」合計占用 {{max}} 個接收端中的 {{count}} 個",
           "caption": "使用自訂策略的頻道",
           "columns": {
             "channel": "頻道",

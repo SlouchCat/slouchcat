@@ -4431,7 +4431,7 @@
           "label": "Odbiór",
           "strategy": "Strategia",
           "schedules": "Harmonogramy",
-          "exceptions": "Wyjątki dla kanałów"
+          "exceptions": "Wyjątki"
         },
         "strategy": {
           "on_demand": "Na żądanie",
@@ -4452,12 +4452,13 @@
           "permanent": "Slouchcat odbiera kanał przez całą dobę, także bez widzów.",
           "automatic": "Dopóki ktoś w gospodarstwie domowym ogląda telewizję na żywo, serwer trzyma w gotowości najczęściej oglądane kanały z ostatnich 14 dni, a potem jeszcze przez 10 minut.",
           "on_demand": "Odbiór dopiero wtedy, gdy ktoś ogląda.",
-          "scheduled": "Odbiór w stałych godzinach."
+          "scheduled": "Odbiór w oknach czasowych harmonogramu (karta „Harmonogramy”), także bez widzów; poza nimi jak „Na żądanie”.",
+          "permanentDefault": "Każdy aktywny kanał bez własnej strategii jest odbierany przez całą dobę, także bez widzów, i zajmuje jeden odbiornik oraz jedno połączenie ze swoim źródłem."
         },
         "settings": {
-          "cardDefault": "Domyślnie dla wszystkich kanałów",
+          "cardDefault": "Strategia odbioru",
           "default": "Domyślnie dla wszystkich kanałów",
-          "defaultHelp": "Dotyczy każdego kanału bez własnej strategii (karta „Wyjątki dla kanałów”).",
+          "defaultHelp": "Dotyczy każdego kanału bez własnej strategii (karta „Wyjątki”).",
           "defaultSchedule": "Domyślny harmonogram",
           "noSchedule": "Nie ma jeszcze harmonogramu. Najpierw go utwórz.",
           "toSchedules": "Do harmonogramów",
@@ -4513,7 +4514,9 @@
           "sourcesNone": "Nie ma jeszcze źródeł.",
           "sourceSwitch": "Wstępne ładowanie kanałów źródła „{{name}}”",
           "toDiagnostics": "Diagnostyka",
-          "saved": "Zapisano ustawienia odbioru."
+          "saved": "Zapisano ustawienia odbioru.",
+          "sourcesMeta": "Wstępne ładowanie: {{number}} z {{max}} źródeł",
+          "sourcesMetaNone": "Wstępne ładowanie: żadne źródło"
         },
         "overHalfTitle": "Kanały odbierane stale i według harmonogramu zajmują ponad połowę odbiorników.",
         "overHalfBody": "Gdy jeden z nich działa bez widza, ustępuje miejsca nowym widzom; stały odbiór ma wtedy przerwy.",
@@ -4551,7 +4554,7 @@
           "weekdays": "Dni tygodnia",
           "from": "Od",
           "to": "Do",
-          "toHelp": "Do 00:00 oznacza do północy. Okno, które kończy się przed swoim początkiem, trwa przez północ do następnego dnia.",
+          "toHelp": "Okno, które kończy się przed swoim początkiem, trwa przez północ do następnego dnia.",
           "addWindow": "Dodaj okno",
           "removeWindow": "Usuń okno czasowe {{n}}",
           "timeZone": "Strefa czasowa: {{zone}}",
@@ -4566,7 +4569,8 @@
           "saved": "Zapisano harmonogram „{{name}}”.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "do północy (24:00)"
         },
         "exceptions": {
           "strip": "Wyjątki w liczbach",
@@ -4577,7 +4581,7 @@
           "channels_few": "{{number}} kanały",
           "channels_many": "{{number}} kanałów",
           "channels_other": "{{number}} kanału",
-          "permanentNote": "zajmują stale {{count}} z {{max}} odbiorników",
+          "permanentNote": "razem z „Według harmonogramu”: {{count}} z {{max}} odbiorników",
           "caption": "Kanały z własną strategią",
           "columns": {
             "channel": "Kanał",

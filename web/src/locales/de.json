@@ -4069,7 +4069,7 @@
           "label": "Empfang",
           "strategy": "Strategie",
           "schedules": "Zeitpläne",
-          "exceptions": "Ausnahmen je Sender"
+          "exceptions": "Ausnahmen"
         },
         "strategy": {
           "on_demand": "Bei Bedarf",
@@ -4090,12 +4090,13 @@
           "permanent": "Slouchcat empfängt den Sender rund um die Uhr, auch ohne Zuschauer.",
           "automatic": "Solange jemand im Haushalt Live-TV schaut, hält der Server die meistgenutzten Sender der letzten 14 Tage bereit, und noch 10 Minuten danach.",
           "on_demand": "Empfang erst, wenn jemand schaut.",
-          "scheduled": "Empfang in festen Zeiten."
+          "scheduled": "Empfang in den Zeitfenstern eines Zeitplans (Reiter «Zeitpläne»), auch ohne Zuschauer; ausserhalb davon wie «Bei Bedarf».",
+          "permanentDefault": "Jeder aktive Sender ohne eigene Strategie läuft rund um die Uhr, auch ohne Zuschauer, und belegt dabei einen Eingang und eine Verbindung zur Quelle."
         },
         "settings": {
-          "cardDefault": "Standard für alle Sender",
+          "cardDefault": "Empfangsstrategie",
           "default": "Standard für alle Sender",
-          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter «Ausnahmen je Sender»).",
+          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter «Ausnahmen»).",
           "defaultSchedule": "Zeitplan des Standards",
           "noSchedule": "Noch kein Zeitplan. Lege zuerst einen an.",
           "toSchedules": "Zu den Zeitplänen",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "Noch keine Quelle.",
           "sourceSwitch": "Vorladen für Sender von «{{name}}»",
           "toDiagnostics": "Diagnose",
-          "saved": "Empfang gespeichert."
+          "saved": "Empfang gespeichert.",
+          "sourcesMeta": "Vorladen für {{number}} von {{max}} Quellen",
+          "sourcesMetaNone": "Vorladen für keine Quelle"
         },
         "overHalfTitle": "Dauerhaft und nach Zeitplan empfangene Sender belegen mehr als die Hälfte der Eingänge.",
         "overHalfBody": "Läuft einer davon ohne Zuschauer, macht er neuen Zuschauern Platz; der Dauerempfang hat dann Lücken.",
@@ -4179,7 +4182,7 @@
           "weekdays": "Wochentage",
           "from": "Von",
           "to": "Bis",
-          "toHelp": "Bis 00:00 heisst bis Mitternacht. Endet ein Fenster vor seinem Beginn, läuft es über Mitternacht in den nächsten Tag.",
+          "toHelp": "Endet ein Fenster vor seinem Beginn, läuft es über Mitternacht in den nächsten Tag.",
           "addWindow": "Zeitfenster hinzufügen",
           "removeWindow": "Zeitfenster {{n}} entfernen",
           "timeZone": "Zeitzone: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "Zeitplan «{{name}}» gespeichert.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "bis Mitternacht (24:00)"
         },
         "exceptions": {
           "strip": "Ausnahmen in Zahlen",
@@ -4203,7 +4207,7 @@
           "deferred": "Zurückgestellt",
           "channels_one": "{{number}} Sender",
           "channels_other": "{{number}} Sender",
-          "permanentNote": "belegen dauerhaft {{count}} von {{max}} Eingängen",
+          "permanentNote": "mit «Nach Zeitplan» zusammen {{count}} von {{max}} Eingängen",
           "caption": "Sender mit eigener Strategie",
           "columns": {
             "channel": "Sender",

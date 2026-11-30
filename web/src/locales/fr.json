@@ -4250,7 +4250,7 @@
           "label": "Réception",
           "strategy": "Stratégie",
           "schedules": "Planifications",
-          "exceptions": "Exceptions par chaîne"
+          "exceptions": "Exceptions"
         },
         "strategy": {
           "on_demand": "À la demande",
@@ -4271,12 +4271,13 @@
           "permanent": "Slouchcat reçoit la chaîne 24 h/24, même sans spectateurs.",
           "automatic": "Tant que quelqu’un du foyer regarde la TV en direct, le serveur garde prêtes les chaînes les plus regardées des 14 derniers jours, et ce jusqu’à 10 minutes après.",
           "on_demand": "Réception uniquement lorsque quelqu’un regarde.",
-          "scheduled": "Réception à des heures fixes."
+          "scheduled": "Réception dans les plages horaires d’une planification (onglet « Planifications »), même sans spectateurs ; en dehors, comme « À la demande ».",
+          "permanentDefault": "Chaque chaîne active sans stratégie propre est reçue 24 h/24, même sans spectateurs, et occupe une entrée et une connexion à sa source."
         },
         "settings": {
-          "cardDefault": "Réglage par défaut pour toutes les chaînes",
+          "cardDefault": "Stratégie de réception",
           "default": "Réglage par défaut pour toutes les chaînes",
-          "defaultHelp": "S’applique à chaque chaîne sans stratégie propre (onglet « Exceptions par chaîne »).",
+          "defaultHelp": "S’applique à chaque chaîne sans stratégie propre (onglet « Exceptions »).",
           "defaultSchedule": "Planification du réglage par défaut",
           "noSchedule": "Aucune planification pour le moment. Créez-en d’abord une.",
           "toSchedules": "Vers les planifications",
@@ -4329,7 +4330,9 @@
           "sourcesNone": "Aucune source pour le moment.",
           "sourceSwitch": "Précharger les chaînes de la source « {{name}} »",
           "toDiagnostics": "Diagnostic",
-          "saved": "Réglages de réception enregistrés."
+          "saved": "Réglages de réception enregistrés.",
+          "sourcesMeta": "Préchargement pour {{number}} sur {{max}} sources",
+          "sourcesMetaNone": "Préchargement pour aucune source"
         },
         "overHalfTitle": "Les chaînes reçues en permanence et selon une planification occupent plus de la moitié des entrées.",
         "overHalfBody": "Si l’une d’elles fonctionne sans spectateur, elle cède la place aux nouveaux spectateurs ; la réception permanente présente alors des interruptions.",
@@ -4365,7 +4368,7 @@
           "weekdays": "Jours de la semaine",
           "from": "De",
           "to": "À",
-          "toHelp": "À 00:00 signifie jusqu’à minuit. Une plage qui se termine avant de commencer passe minuit et se poursuit le jour suivant.",
+          "toHelp": "Une plage qui se termine avant de commencer passe minuit et se poursuit le jour suivant.",
           "addWindow": "Ajouter une plage horaire",
           "removeWindow": "Retirer la plage horaire {{n}}",
           "timeZone": "Fuseau horaire : {{zone}}",
@@ -4380,7 +4383,8 @@
           "saved": "Planification « {{name}} » enregistrée.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "jusqu’à minuit (24:00)"
         },
         "exceptions": {
           "strip": "Exceptions en chiffres",
@@ -4390,7 +4394,7 @@
           "channels_one": "{{number}} chaîne",
           "channels_many": "{{number}} de chaînes",
           "channels_other": "{{number}} chaînes",
-          "permanentNote": "occupent en permanence {{count}} des {{max}} entrées",
+          "permanentNote": "avec « Planifié », {{count}} entrées sur {{max}}",
           "caption": "Chaînes avec une stratégie propre",
           "columns": {
             "channel": "Chaîne",

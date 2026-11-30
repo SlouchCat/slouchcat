@@ -4250,7 +4250,7 @@
           "label": "Ricezione",
           "strategy": "Strategia",
           "schedules": "Pianificazioni",
-          "exceptions": "Eccezioni per canale"
+          "exceptions": "Eccezioni"
         },
         "strategy": {
           "on_demand": "Su richiesta",
@@ -4271,12 +4271,13 @@
           "permanent": "Slouchcat riceve il canale 24 ore su 24, anche senza spettatori.",
           "automatic": "Finché qualcuno del nucleo domestico guarda la TV in diretta, il server tiene pronti i canali più guardati degli ultimi 14 giorni, e ancora per 10 minuti dopo.",
           "on_demand": "Ricezione solo quando qualcuno guarda.",
-          "scheduled": "Ricezione in orari fissi."
+          "scheduled": "Ricezione nelle fasce orarie di una pianificazione (scheda «Pianificazioni»), anche senza spettatori; al di fuori, come «Su richiesta».",
+          "permanentDefault": "Ogni canale attivo senza una strategia propria viene ricevuto 24 ore su 24, anche senza spettatori, e occupa un ingresso e una connessione alla sua sorgente."
         },
         "settings": {
-          "cardDefault": "Predefinita per tutti i canali",
+          "cardDefault": "Strategia di ricezione",
           "default": "Predefinita per tutti i canali",
-          "defaultHelp": "Vale per ogni canale senza una strategia propria (scheda «Eccezioni per canale»).",
+          "defaultHelp": "Vale per ogni canale senza una strategia propria (scheda «Eccezioni»).",
           "defaultSchedule": "Pianificazione dell’impostazione predefinita",
           "noSchedule": "Ancora nessuna pianificazione. Creane prima una.",
           "toSchedules": "Vai alle pianificazioni",
@@ -4329,7 +4330,9 @@
           "sourcesNone": "Ancora nessuna sorgente.",
           "sourceSwitch": "Precarica i canali di «{{name}}»",
           "toDiagnostics": "Diagnosi",
-          "saved": "Impostazioni di ricezione salvate."
+          "saved": "Impostazioni di ricezione salvate.",
+          "sourcesMeta": "Precarica per {{number}} di {{max}} sorgenti",
+          "sourcesMetaNone": "Precarica per nessuna sorgente"
         },
         "overHalfTitle": "I canali ricevuti in modo permanente e secondo una pianificazione occupano più della metà degli ingressi.",
         "overHalfBody": "Se uno di essi è in corso senza spettatori, lascia il posto ai nuovi spettatori; la ricezione permanente ha allora delle interruzioni.",
@@ -4365,7 +4368,7 @@
           "weekdays": "Giorni della settimana",
           "from": "Dalle",
           "to": "Alle",
-          "toHelp": "Alle 00:00 significa fino a mezzanotte. Una fascia che finisce prima di iniziare supera la mezzanotte e prosegue nel giorno successivo.",
+          "toHelp": "Una fascia che finisce prima di iniziare supera la mezzanotte e prosegue nel giorno successivo.",
           "addWindow": "Aggiungi fascia oraria",
           "removeWindow": "Rimuovi fascia oraria {{n}}",
           "timeZone": "Fuso orario: {{zone}}",
@@ -4380,7 +4383,8 @@
           "saved": "Pianificazione «{{name}}» salvata.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "fino a mezzanotte (24:00)"
         },
         "exceptions": {
           "strip": "Eccezioni in cifre",
@@ -4390,7 +4394,7 @@
           "channels_one": "{{number}} canale",
           "channels_many": "{{number}} di canali",
           "channels_other": "{{number}} canali",
-          "permanentNote": "occupano in modo permanente {{count}} su {{max}} ingressi",
+          "permanentNote": "con «Pianificata», {{count}} su {{max}} ingressi",
           "caption": "Canali con strategia propria",
           "columns": {
             "channel": "Canale",

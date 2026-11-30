@@ -4069,7 +4069,7 @@
           "label": "Vastaanotto",
           "strategy": "Strategia",
           "schedules": "Aikataulut",
-          "exceptions": "Kanavakohtaiset poikkeukset"
+          "exceptions": "Poikkeukset"
         },
         "strategy": {
           "on_demand": "Tarvittaessa",
@@ -4090,12 +4090,13 @@
           "permanent": "Slouchcat vastaanottaa kanavaa ympäri vuorokauden, myös ilman katsojia.",
           "automatic": "Kun joku kotitaloudessa katsoo live-TV:tä, palvelin pitää valmiina viimeisten 14 päivän katsotuimmat kanavat ja vielä 10 minuuttia sen jälkeen.",
           "on_demand": "Vastaanotto vasta, kun joku katsoo.",
-          "scheduled": "Vastaanotto kiinteinä aikoina."
+          "scheduled": "Vastaanotto aikataulun aikaikkunoissa (välilehti ”Aikataulut”) myös ilman katsojia; niiden ulkopuolella kuten ”Tarvittaessa”.",
+          "permanentDefault": "Jokaista aktiivista kanavaa, jolla ei ole omaa strategiaa, vastaanotetaan ympäri vuorokauden myös ilman katsojia, ja kukin varaa yhden vastaanoton ja yhden yhteyden lähteeseensä."
         },
         "settings": {
-          "cardDefault": "Oletus kaikille kanaville",
+          "cardDefault": "Vastaanottostrategia",
           "default": "Oletus kaikille kanaville",
-          "defaultHelp": "Koskee jokaista kanavaa, jolla ei ole omaa strategiaa (välilehti ”Kanavakohtaiset poikkeukset”).",
+          "defaultHelp": "Koskee jokaista kanavaa, jolla ei ole omaa strategiaa (välilehti ”Poikkeukset”).",
           "defaultSchedule": "Oletuksen aikataulu",
           "noSchedule": "Ei vielä aikataulua. Lisää ensin aikataulu.",
           "toSchedules": "Aikatauluihin",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "Ei vielä lähdettä.",
           "sourceSwitch": "Lähteen ”{{name}}” kanavien esilataus",
           "toDiagnostics": "Diagnostiikka",
-          "saved": "Vastaanotto tallennettu."
+          "saved": "Vastaanotto tallennettu.",
+          "sourcesMeta": "Esilataus: {{number}} / {{max}} lähdettä",
+          "sourcesMetaNone": "Esilataus: ei yhtään lähdettä"
         },
         "overHalfTitle": "Pysyvästi ja aikataulun mukaan vastaanotettavat kanavat varaavat yli puolet vastaanotoista.",
         "overHalfBody": "Jos jokin niistä on käynnissä ilman katsojaa, se väistyy uusien katsojien tieltä; pysyvään vastaanottoon tulee silloin katkoja.",
@@ -4179,7 +4182,7 @@
           "weekdays": "Viikonpäivät",
           "from": "Alkaa",
           "to": "Päättyy",
-          "toHelp": "Päättyminen klo 00:00 tarkoittaa keskiyötä. Jos ikkuna päättyy ennen alkuaan, se jatkuu keskiyön yli seuraavaan päivään.",
+          "toHelp": "Jos ikkuna päättyy ennen alkuaan, se jatkuu keskiyön yli seuraavaan päivään.",
           "addWindow": "Lisää aikaikkuna",
           "removeWindow": "Poista aikaikkuna {{n}}",
           "timeZone": "Aikavyöhyke: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "Aikataulu ”{{name}}” tallennettu.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "keskiyöhön asti (24:00)"
         },
         "exceptions": {
           "strip": "Poikkeukset lukuina",
@@ -4203,7 +4207,7 @@
           "deferred": "Lykätyt",
           "channels_one": "{{number}} kanava",
           "channels_other": "{{number}} kanavaa",
-          "permanentNote": "varaavat pysyvästi {{count}}/{{max}} vastaanottoa",
+          "permanentNote": "yhdessä ”Aikataulun mukaan” -kanavien kanssa {{count}} / {{max}} vastaanottoa",
           "caption": "Kanavat, joilla on oma strategia",
           "columns": {
             "channel": "Kanava",

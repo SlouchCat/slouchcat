@@ -4069,7 +4069,7 @@
           "label": "Reception",
           "strategy": "Strategy",
           "schedules": "Schedules",
-          "exceptions": "Exceptions per channel"
+          "exceptions": "Exceptions"
         },
         "strategy": {
           "on_demand": "On demand",
@@ -4090,12 +4090,13 @@
           "permanent": "Slouchcat receives the channel around the clock, also without viewers.",
           "automatic": "While somebody in the household watches live TV, the server keeps the most watched channels of the last 14 days ready, and for 10 minutes after.",
           "on_demand": "Reception only once somebody watches.",
-          "scheduled": "Reception at fixed times."
+          "scheduled": "Reception in the windows of a schedule (tab “Schedules”), also without viewers; outside them as “On demand”.",
+          "permanentDefault": "Every active channel without a strategy of its own runs around the clock, also without viewers, and takes a receiver and a connection to its source."
         },
         "settings": {
-          "cardDefault": "Default for every channel",
+          "cardDefault": "Reception strategy",
           "default": "Default for every channel",
-          "defaultHelp": "Applies to every channel without a strategy of its own (tab “Exceptions per channel”).",
+          "defaultHelp": "Applies to every channel without a strategy of its own (tab “Exceptions”).",
           "defaultSchedule": "Schedule of the default",
           "noSchedule": "No schedule yet. Add one first.",
           "toSchedules": "To the schedules",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "No source yet.",
           "sourceSwitch": "Preload channels of “{{name}}”",
           "toDiagnostics": "Diagnosis",
-          "saved": "Reception saved."
+          "saved": "Reception saved.",
+          "sourcesMeta": "Preload for {{number}} of {{max}} sources",
+          "sourcesMetaNone": "Preload for no source"
         },
         "overHalfTitle": "Permanent and scheduled channels take more than half of the receivers.",
         "overHalfBody": "When one of them runs without a viewer, it gives way to new viewers; the permanent reception then has gaps.",
@@ -4179,7 +4182,7 @@
           "weekdays": "Weekdays",
           "from": "From",
           "to": "To",
-          "toHelp": "To 00:00 means until midnight. A window that ends before it begins runs over midnight into the next day.",
+          "toHelp": "A window that ends before it begins runs over midnight into the next day.",
           "addWindow": "Add window",
           "removeWindow": "Remove window {{n}}",
           "timeZone": "Time zone: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "Schedule “{{name}}” saved.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "until midnight (24:00)"
         },
         "exceptions": {
           "strip": "Exceptions in numbers",
@@ -4203,7 +4207,7 @@
           "deferred": "Deferred",
           "channels_one": "{{number}} channel",
           "channels_other": "{{number}} channels",
-          "permanentNote": "take {{count}} of {{max}} receivers permanently",
+          "permanentNote": "with “On a schedule” {{count}} of {{max}} receivers",
           "caption": "Channels with a strategy of their own",
           "columns": {
             "channel": "Channel",

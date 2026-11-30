@@ -3888,7 +3888,7 @@
           "label": "接收",
           "strategy": "策略",
           "schedules": "计划",
-          "exceptions": "各频道的例外"
+          "exceptions": "例外"
         },
         "strategy": {
           "on_demand": "按需",
@@ -3909,12 +3909,13 @@
           "permanent": "即使没有观众，Slouchcat 也会全天候接收该频道。",
           "automatic": "只要家庭中有人在看电视直播，服务器就会让过去 14 天最常观看的频道保持就绪，并在之后继续保留 10 分钟。",
           "on_demand": "有人观看时才接收。",
-          "scheduled": "在固定时间接收。"
+          "scheduled": "在计划的时间窗口内接收（“计划”选项卡），即使没有观众；窗口之外与“按需”相同。",
+          "permanentDefault": "每个没有自定义策略的已启用频道都会全天候接收，即使没有观众；每个频道占用一个接收端和一个到其源的连接。"
         },
         "settings": {
-          "cardDefault": "所有频道的默认设置",
+          "cardDefault": "接收策略",
           "default": "所有频道的默认设置",
-          "defaultHelp": "适用于没有自定义策略的所有频道（“各频道的例外”选项卡）。",
+          "defaultHelp": "适用于没有自定义策略的所有频道（“例外”选项卡）。",
           "defaultSchedule": "默认设置的计划",
           "noSchedule": "还没有计划。请先添加一个。",
           "toSchedules": "前往计划",
@@ -3961,7 +3962,9 @@
           "sourcesNone": "还没有源。",
           "sourceSwitch": "预加载“{{name}}”的频道",
           "toDiagnostics": "诊断",
-          "saved": "已保存接收设置。"
+          "saved": "已保存接收设置。",
+          "sourcesMeta": "预加载：{{max}} 个源中的 {{number}} 个",
+          "sourcesMetaNone": "预加载：无源"
         },
         "overHalfTitle": "常驻和按计划接收的频道占用了一半以上的接收端。",
         "overHalfBody": "其中没有观众的频道会为新观众让出位置；常驻接收因此会出现中断。",
@@ -3993,7 +3996,7 @@
           "weekdays": "星期",
           "from": "开始",
           "to": "结束",
-          "toHelp": "结束时间为 00:00 表示到午夜为止。结束早于开始的时间窗口会跨过午夜，持续到第二天。",
+          "toHelp": "结束早于开始的时间窗口会跨过午夜，持续到第二天。",
           "addWindow": "添加时间窗口",
           "removeWindow": "移除时间窗口 {{n}}",
           "timeZone": "时区：{{zone}}",
@@ -4008,7 +4011,8 @@
           "saved": "已保存计划“{{name}}”。",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "到午夜为止（24:00）"
         },
         "exceptions": {
           "strip": "例外数据",
@@ -4016,7 +4020,7 @@
           "scheduled": "按计划",
           "deferred": "已推迟",
           "channels_other": "{{number}} 个频道",
-          "permanentNote": "常驻占用 {{max}} 个接收端中的 {{count}} 个",
+          "permanentNote": "与“按计划”合计占用 {{max}} 个接收端中的 {{count}} 个",
           "caption": "使用自定义策略的频道",
           "columns": {
             "channel": "频道",

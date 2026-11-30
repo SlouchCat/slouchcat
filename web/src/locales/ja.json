@@ -3888,7 +3888,7 @@
           "label": "受信",
           "strategy": "方式",
           "schedules": "スケジュール",
-          "exceptions": "チャンネルごとの例外"
+          "exceptions": "例外"
         },
         "strategy": {
           "on_demand": "必要時",
@@ -3909,12 +3909,13 @@
           "permanent": "視聴者がいなくても、Slouchcatがチャンネルを24時間受信します。",
           "automatic": "世帯の誰かがライブTVを視聴している間とその後10分間、サーバーは過去14日間で最も視聴されたチャンネルを準備しておきます。",
           "on_demand": "誰かが視聴を始めたときだけ受信します。",
-          "scheduled": "決まった時間帯に受信します。"
+          "scheduled": "スケジュールの時間枠内で受信します（「スケジュール」タブ）。視聴者がいなくても受信し、時間枠外は「必要時」と同じです。",
+          "permanentDefault": "個別の方式がない有効なチャンネルはすべて、視聴者がいなくても24時間受信され、それぞれ受信1件とソースへの接続1本を使います。"
         },
         "settings": {
-          "cardDefault": "全チャンネルの既定",
+          "cardDefault": "受信方式",
           "default": "全チャンネルの既定",
-          "defaultHelp": "個別の方式がないすべてのチャンネルに適用されます（「チャンネルごとの例外」タブ）。",
+          "defaultHelp": "個別の方式がないすべてのチャンネルに適用されます（「例外」タブ）。",
           "defaultSchedule": "既定のスケジュール",
           "noSchedule": "スケジュールはまだありません。先に作成してください。",
           "toSchedules": "スケジュールへ",
@@ -3961,7 +3962,9 @@
           "sourcesNone": "ソースはまだありません。",
           "sourceSwitch": "「{{name}}」のチャンネルを先読み",
           "toDiagnostics": "診断",
-          "saved": "受信の設定を保存しました。"
+          "saved": "受信の設定を保存しました。",
+          "sourcesMeta": "先読み：{{max}}件中{{number}}件のソース",
+          "sourcesMetaNone": "先読み：対象のソースなし"
         },
         "overHalfTitle": "常時受信とスケジュール受信のチャンネルが、受信の半分以上を使っています。",
         "overHalfBody": "そのうち視聴者のいないチャンネルは新しい視聴者に枠を譲るため、常時受信に途切れが生じます。",
@@ -3993,7 +3996,7 @@
           "weekdays": "曜日",
           "from": "開始",
           "to": "終了",
-          "toHelp": "終了を00:00にすると深夜0時までになります。開始より前に終わる時間枠は、深夜0時をまたいで翌日まで続きます。",
+          "toHelp": "開始より前に終わる時間枠は、深夜0時をまたいで翌日まで続きます。",
           "addWindow": "時間枠を追加",
           "removeWindow": "時間枠{{n}}を外す",
           "timeZone": "タイムゾーン：{{zone}}",
@@ -4008,7 +4011,8 @@
           "saved": "スケジュール「{{name}}」を保存しました。",
           "dayRange": "{{from}}～{{to}}",
           "timeRange": "{{from}}～{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "深夜0時まで（24:00）"
         },
         "exceptions": {
           "strip": "例外の数値",
@@ -4016,7 +4020,7 @@
           "scheduled": "スケジュール指定",
           "deferred": "延期中",
           "channels_other": "{{number}}チャンネル",
-          "permanentNote": "受信{{max}}件中{{count}}件を常時使用",
+          "permanentNote": "「スケジュール指定」と合わせて受信{{max}}件中{{count}}件",
           "caption": "個別の方式を持つチャンネル",
           "columns": {
             "channel": "チャンネル",

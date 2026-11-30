@@ -4069,7 +4069,7 @@
           "label": "Modtagelse",
           "strategy": "Strategi",
           "schedules": "Tidsplaner",
-          "exceptions": "Undtagelser pr. kanal"
+          "exceptions": "Undtagelser"
         },
         "strategy": {
           "on_demand": "Efter behov",
@@ -4090,12 +4090,13 @@
           "permanent": "Slouchcat modtager kanalen døgnet rundt, også uden seere.",
           "automatic": "Så længe nogen i husstanden ser Live-tv, holder serveren de mest sete kanaler fra de seneste 14 dage klar, og i 10 minutter derefter.",
           "on_demand": "Modtagelse først, når nogen ser.",
-          "scheduled": "Modtagelse på faste tidspunkter."
+          "scheduled": "Modtagelse i tidsvinduerne i en tidsplan (fanen »Tidsplaner«), også uden seere; uden for dem som »Efter behov«.",
+          "permanentDefault": "Hver aktiv kanal uden egen strategi modtages døgnet rundt, også uden seere, og optager en indgang og en forbindelse til sin kilde."
         },
         "settings": {
-          "cardDefault": "Standard for alle kanaler",
+          "cardDefault": "Modtagelsesstrategi",
           "default": "Standard for alle kanaler",
-          "defaultHelp": "Gælder for hver kanal uden egen strategi (fanen »Undtagelser pr. kanal«).",
+          "defaultHelp": "Gælder for hver kanal uden egen strategi (fanen »Undtagelser«).",
           "defaultSchedule": "Standardens tidsplan",
           "noSchedule": "Ingen tidsplan endnu. Opret først en.",
           "toSchedules": "Til tidsplanerne",
@@ -4145,7 +4146,9 @@
           "sourcesNone": "Ingen kilde endnu.",
           "sourceSwitch": "Forhåndsindlæs kanaler fra »{{name}}«",
           "toDiagnostics": "Diagnose",
-          "saved": "Modtagelsen er gemt."
+          "saved": "Modtagelsen er gemt.",
+          "sourcesMeta": "Forhåndsindlæsning for {{number}} af {{max}} kilder",
+          "sourcesMetaNone": "Forhåndsindlæsning for ingen kilde"
         },
         "overHalfTitle": "Permanente kanaler og kanaler efter tidsplan optager mere end halvdelen af indgangene.",
         "overHalfBody": "Kører en af dem uden seer, giver den plads til nye seere; den permanente modtagelse får så huller.",
@@ -4179,7 +4182,7 @@
           "weekdays": "Ugedage",
           "from": "Fra",
           "to": "Til",
-          "toHelp": "Til 00:00 betyder til midnat. Et vindue, der slutter, før det begynder, går over midnat ind i næste dag.",
+          "toHelp": "Et vindue, der slutter, før det begynder, går over midnat ind i næste dag.",
           "addWindow": "Tilføj tidsvindue",
           "removeWindow": "Fjern tidsvindue {{n}}",
           "timeZone": "Tidszone: {{zone}}",
@@ -4194,7 +4197,8 @@
           "saved": "Tidsplanen »{{name}}« er gemt.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "til midnat (24:00)"
         },
         "exceptions": {
           "strip": "Undtagelser i tal",
@@ -4203,7 +4207,7 @@
           "deferred": "Udsatte",
           "channels_one": "{{number}} kanal",
           "channels_other": "{{number}} kanaler",
-          "permanentNote": "optager permanent {{count}} af {{max}} indgange",
+          "permanentNote": "med »Efter tidsplan« {{count}} af {{max}} indgange",
           "caption": "Kanaler med egen strategi",
           "columns": {
             "channel": "Kanal",
