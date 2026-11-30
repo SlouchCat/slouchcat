@@ -39,8 +39,12 @@ func (l tspLive) AuthorizePlay(ctx context.Context, id string, tune int, token s
 	return l.s.AuthorizePlay(ctx, id, tune, token, playlist)
 }
 
-func (l tspLive) Master(ctx context.Context, g model.LiveGrant) ([]byte, error) { return l.s.Master(ctx, g) }
-func (l tspLive) Media(ctx context.Context, g model.LiveGrant) ([]byte, error)  { return l.s.Media(ctx, g) }
+func (l tspLive) Master(ctx context.Context, g model.LiveGrant) ([]byte, error) {
+	return l.s.Master(ctx, g)
+}
+func (l tspLive) Media(ctx context.Context, g model.LiveGrant) ([]byte, error) {
+	return l.s.Media(ctx, g)
+}
 func (l tspLive) Segment(ctx context.Context, g model.LiveGrant, gen int, n int64) ([]byte, <-chan struct{}, error) {
 	return l.s.Segment(ctx, g, gen, n)
 }
