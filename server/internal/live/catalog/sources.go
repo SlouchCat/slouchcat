@@ -225,9 +225,13 @@ func (s *Service) Sources(ctx context.Context) ([]model.LiveSource, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list live sources: %w", err)
 	}
+	counts, err := s.sourceCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]model.LiveSource, 0, len(rows))
 	for _, row := range rows {
-		m, err := s.Source(ctx, row.ID)
+		m, err := s.sourceModel(ctx, row.ID, counts)
 		if err != nil {
 			return nil, err
 		}
@@ -253,6 +257,39 @@ func (s *Service) hintOf() func(int64) string {
 
 // Source returns one source without secrets (getLiveSource).
 func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error) {
+	counts, err := s.sourceCounts(ctx)
+	if err != nil {
+		return model.LiveSource{}, err
+	}
+	return s.sourceModel(ctx, id, counts)
+}
+
+// sourceCounts are the numbers of every source that read all its channels, read once for a list.
+type sourceCounts struct {
+	channels     map[int64]liveq.LiveSourceChannelCountsRow
+	notPermitted map[int64]int
+}
+
+func (s *Service) sourceCounts(ctx context.Context) (sourceCounts, error) {
+	out := sourceCounts{channels: map[int64]liveq.LiveSourceChannelCountsRow{}, notPermitted: map[int64]int{}}
+	rows, err := s.read.LiveSourceChannelCounts(ctx)
+	if err != nil {
+		return out, fmt.Errorf("count live source channels: %w", err)
+	}
+	for _, c := range rows {
+		out.channels[c.SourceID] = c
+	}
+	blocked, err := s.NotPermitted(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, b := range blocked {
+		out.notPermitted[b.SourceID]++
+	}
+	return out, nil
+}
+
+func (s *Service) sourceModel(ctx context.Context, id int64, counts sourceCounts) (model.LiveSource, error) {
 	r, err := s.loadSource(ctx, s.read, id)
 	if err != nil {
 		return model.LiveSource{}, err
@@ -302,25 +339,9 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 		v := s.running.SourceViewers(id)
 		m.RunningViewers = &v
 	}
-	counts, err := s.read.LiveSourceChannelCounts(ctx)
-	if err != nil {
-		return model.LiveSource{}, fmt.Errorf("count live source channels: %w", err)
-	}
-	for _, c := range counts {
-		if c.SourceID == id {
-			m.Channels, m.Active, m.Missing, m.Groups = int(c.Channels), int(c.Active), int(c.Missing), int(c.GroupCount)
-			m.Offered = int(c.Offered)
-		}
-	}
-	blocked, err := s.NotPermitted(ctx)
-	if err != nil {
-		return model.LiveSource{}, err
-	}
-	for _, b := range blocked {
-		if b.SourceID == id {
-			m.NotPermitted++
-		}
-	}
+	c := counts.channels[id]
+	m.Channels, m.Active, m.Missing, m.Groups = int(c.Channels), int(c.Active), int(c.Missing), int(c.GroupCount)
+	m.Offered, m.NotPermitted = int(c.Offered), counts.notPermitted[id]
 	orphans, err := s.read.ListLiveSourceOrphans(ctx, id)
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("list live source orphans: %w", err)
