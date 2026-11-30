@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { DataTable, type DataColumn } from './DataTable';
+import { SelectCheck } from './SelectCheck';
 
 interface Stream {
   id: string;
@@ -108,4 +109,31 @@ export const FixedNarrow: Story = {
       </div>
     ),
   ],
+};
+
+/** A column of row boxes with «Alle auswählen» in its header cell (LA-05, stage 1b). */
+export const WithChoice: Story = {
+  args: {
+    columns: [
+      {
+        key: 'choose',
+        header: 'Auswahl',
+        headerContent: (
+          <SelectCheck
+            label="Alle Streams auswählen"
+            isSelected={false}
+            onChange={() => undefined}
+          />
+        ),
+        cell: (row: Stream) => (
+          <SelectCheck
+            label={`${row.profile} auswählen`}
+            isSelected={row.id === 'ps-1'}
+            onChange={() => undefined}
+          />
+        ),
+      },
+      ...columns,
+    ],
+  },
 };

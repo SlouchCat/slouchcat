@@ -12,6 +12,7 @@
   border: 1px solid var(--sc-color-border-frame);
   border-radius: var(--sc-radius-lg);
   background-color: var(--sc-color-bg-elevated);
+  container: bulk-bar / inline-size;
 }
 
 .count {
@@ -32,4 +33,36 @@
   flex-wrap: wrap;
   gap: var(--sc-space-2);
   align-items: center;
+}
+
+.wide,
+.narrow {
+  display: contents;
+}
+
+/* Where the bar is narrower than 48 rem (a phone, a tablet beside the sidebar) the buttons give
+   way to one menu; on a wider bar the menu gives way to the buttons. */
+@container bulk-bar (width < 48rem) {
+  .wide {
+    display: none;
+  }
+}
+
+@container bulk-bar (width >= 48rem) {
+  .narrow {
+    display: none;
+  }
+}
+
+/* The live region of the count, for screen readers only (like VisuallyHidden). */
+.live {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

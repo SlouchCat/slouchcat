@@ -4,6 +4,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { AriaButton } from './AriaButton';
 import { BulkBar } from './BulkBar';
 
+const props = {
+  label: 'Massenbearbeitung',
+  actions: [
+    { id: 'enable', label: 'Aktivieren' },
+    { id: 'merge', label: 'Zusammenführen …', disabled: true },
+  ],
+  menuLabel: 'Aktionen …',
+  clearLabel: 'Auswahl aufheben',
+};
+
 describe('BulkBar (concept 28, LA-05)', () => {
   it('names the choice, holds the actions and clears the choice', async () => {
     const user = userEvent.setup();
@@ -11,28 +21,35 @@ describe('BulkBar (concept 28, LA-05)', () => {
     const onAction = vi.fn();
     render(
       <BulkBar
-        label="Massenbearbeitung"
+        {...props}
         count="23 ausgewählt"
         scope={<AriaButton size="sm">Alle 412 Treffer auswählen</AriaButton>}
-        clearLabel="Auswahl aufheben"
+        onAction={onAction}
         onClear={onClear}
-      >
-        <AriaButton size="sm" onPress={onAction}>
-          Aktivieren
-        </AriaButton>
-      </BulkBar>,
+      />,
     );
     const bar = screen.getByRole('region', { name: 'Massenbearbeitung' });
     expect(bar).toHaveTextContent('23 ausgewählt');
-    // The count is announced when the choice changes.
-    expect(screen.getByText('23 ausgewählt')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByRole('button', { name: 'Alle 412 Treffer auswählen' })).toBeVisible();
+    // jsdom knows no container queries: buttons and menu are both in the document.
     await user.click(screen.getByRole('button', { name: 'Aktivieren' }));
-    expect(onAction).toHaveBeenCalledOnce();
-    // «Auswahl aufheben» comes last, after the actions.
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Auswahl aufheben' })).toHaveFocus();
-    await user.keyboard('{Enter}');
+    expect(onAction).toHaveBeenCalledWith('enable');
+    expect(screen.getByRole('button', { name: 'Zusammenführen …' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Aktionen …' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
     expect(onClear).toHaveBeenCalledOnce();
+  });
+
+  it('keeps its live region while nothing is chosen, so the first choice is announced', () => {
+    const { container, rerender } = render(
+      <BulkBar {...props} onAction={vi.fn()} onClear={vi.fn()} />,
+    );
+    expect(screen.queryByRole('region')).toBeNull();
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).toBeEmptyDOMElement();
+    rerender(<BulkBar {...props} count="1 ausgewählt" onAction={vi.fn()} onClear={vi.fn()} />);
+    // The same element, now with the count: screen readers announce the change.
+    expect(container.querySelector('[aria-live="polite"]')).toBe(live);
+    expect(live).toHaveTextContent('1 ausgewählt');
   });
 });

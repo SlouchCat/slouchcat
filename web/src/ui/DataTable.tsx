@@ -20,6 +20,11 @@ export interface DataColumn<T> {
   rowHeader?: boolean;
   /** Keep the header for screen readers only (an actions column). */
   hideHeader?: boolean;
+  /**
+   * A control in the header cell instead of the text (the box «Alle auswählen» of a column of
+   * row boxes); `header` stays the column's name for screen readers.
+   */
+  headerContent?: ReactNode;
   /** Right-aligned content (actions, numbers). */
   align?: 'start' | 'end';
   /**
@@ -211,7 +216,12 @@ export function DataTable<T>({
                 scope="col"
                 className={`${styles.head} ${column.align === 'end' ? styles.end : ''}`}
               >
-                {column.hideHeader ? (
+                {column.headerContent !== undefined ? (
+                  <>
+                    <span className={styles.caption}>{column.header}</span>
+                    {column.headerContent}
+                  </>
+                ) : column.hideHeader ? (
                   <span className={styles.caption}>{column.header}</span>
                 ) : (
                   column.header
