@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
@@ -145,6 +146,12 @@ type Service struct {
 	// beforeSourceWrite is a seam for tests: called in UpdateSource after the write was checked
 	// and before its transaction (C6, another save in between).
 	beforeSourceWrite func()
+
+	// writes counts the committed write transactions (inTx); the cached number of duplicate
+	// suggestions of the overview holds while it stays (DuplicateCount).
+	writes   atomic.Uint64
+	dupMu    sync.Mutex
+	dupCount dupCount
 }
 
 // New returns the catalogue on db with the key ring of the server.
@@ -249,6 +256,7 @@ func (s *Service) inTx(ctx context.Context, fn func(q *liveq.Queries) error) err
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit live transaction: %w", err)
 	}
+	s.writes.Add(1)
 	return nil
 }
 

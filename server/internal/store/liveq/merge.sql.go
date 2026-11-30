@@ -270,6 +270,28 @@ func (q *Queries) SetLiveChannelUploadedLogo(ctx context.Context, arg SetLiveCha
 	return result.RowsAffected()
 }
 
+const setLiveSplitOldMissing = `-- name: SetLiveSplitOldMissing :exec
+UPDATE live_channels
+SET missing_since = CASE WHEN EXISTS (SELECT 1 FROM live_channel_streams s
+                                      WHERE s.channel_id = live_channels.id AND s.missing_since IS NULL)
+                         THEN NULL ELSE COALESCE(missing_since, ?1) END,
+    updated_at = ?1
+WHERE live_channels.id = ?2 AND live_channels.deleted_at IS NULL
+`
+
+type SetLiveSplitOldMissingParams struct {
+	Now int64
+	ID  int64
+}
+
+// The old channel after a split: missing once none of its remaining source entries is present
+// (03 DR-16, like MarkLiveSourceChannelsMissing), no longer missing while one is (like
+// UpdateLiveMergeKeep).
+func (q *Queries) SetLiveSplitOldMissing(ctx context.Context, arg SetLiveSplitOldMissingParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveSplitOldMissing, arg.Now, arg.ID)
+	return err
+}
+
 const uniteLiveMergeGroups = `-- name: UniteLiveMergeGroups :exec
 INSERT OR IGNORE INTO live_group_channels (group_id, channel_id, origin)
 SELECT g.group_id, ?1, g.origin FROM live_group_channels g WHERE g.channel_id = ?2

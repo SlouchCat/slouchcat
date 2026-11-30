@@ -61,6 +61,17 @@ VALUES (@name, @name_norm, @sort_key, sqlc.narg('country'), sqlc.narg('language'
         sqlc.narg('missing_since'), @logo_state, @now, @now)
 RETURNING id;
 
+-- name: SetLiveSplitOldMissing :exec
+-- The old channel after a split: missing once none of its remaining source entries is present
+-- (03 DR-16, like MarkLiveSourceChannelsMissing), no longer missing while one is (like
+-- UpdateLiveMergeKeep).
+UPDATE live_channels
+SET missing_since = CASE WHEN EXISTS (SELECT 1 FROM live_channel_streams s
+                                      WHERE s.channel_id = live_channels.id AND s.missing_since IS NULL)
+                         THEN NULL ELSE COALESCE(missing_since, @now) END,
+    updated_at = @now
+WHERE live_channels.id = @id AND live_channels.deleted_at IS NULL;
+
 -- name: AddLiveSplitSourceGroup :exec
 -- The new channel joins the group of its source entry, when the source delivers one.
 INSERT OR IGNORE INTO live_group_channels (group_id, channel_id, origin)

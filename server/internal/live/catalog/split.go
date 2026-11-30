@@ -74,6 +74,9 @@ func (s *Service) SplitStream(ctx context.Context, channelID, streamID int64, co
 				return fmt.Errorf("copy live categories: %w", err)
 			}
 		}
+		if err := q.SetLiveSplitOldMissing(ctx, liveq.SetLiveSplitOldMissingParams{ID: channelID, Now: now}); err != nil {
+			return fmt.Errorf("live channel missing: %w", err)
+		}
 		if st.GroupInSource.Valid && st.GroupInSource.String != "" {
 			if err := q.AddLiveSplitSourceGroup(ctx, liveq.AddLiveSplitSourceGroupParams{ChannelID: newID,
 				SourceID: sql.NullInt64{Int64: st.SourceID, Valid: true}, SourceKey: st.GroupInSource}); err != nil {

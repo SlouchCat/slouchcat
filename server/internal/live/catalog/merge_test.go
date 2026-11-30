@@ -410,3 +410,92 @@ func TestSplitStream(t *testing.T) {
 		t.Errorf("last stream of the new channel: %v", err)
 	}
 }
+
+// TestDuplicatesAroundADismissedPair: three channels of one name with A–B marked «Kein Duplikat»
+// give A with C and B with C; neither B–C nor A–C is lost (review of stage 1b, finding 2).
+func TestDuplicatesAroundADismissedPair(t *testing.T) {
+	h := newHarness(t)
+	list := "#EXTM3U\n"
+	for i := 1; i <= 3; i++ {
+		list += fmt.Sprintf("#EXTINF:-1 tvg-id=\"d%d.invalid\" tvg-chno=\"%d\",Gleich\n%s/d/%d.ts\n", i, i, streamBase, i)
+	}
+	src := h.createURLSource("D", h.put("/d.m3u", list))
+	h.runImport(src.ID)
+	ids := h.channelIDs(src.ID)
+	a, b, c := ids["d1.invalid"], ids["d2.invalid"], ids["d3.invalid"]
+	if a == 0 || b == 0 || c == 0 {
+		t.Fatalf("channels %v", ids)
+	}
+	if p, _ := h.svc.Duplicates(h.ctx, model.LiveDuplicateQuery{Limit: 50}); p.Total != 1 || len(p.Items[0].Channels) != 3 {
+		t.Fatalf("before dismissing: %+v", p)
+	}
+	if err := h.svc.DismissDuplicate(h.ctx, []int64{a, b}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := h.svc.Duplicates(h.ctx, model.LiveDuplicateQuery{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got [][]int64
+	for _, d := range p.Items {
+		var one []int64
+		for _, ch := range d.Channels {
+			one = append(one, ch.ID)
+		}
+		got = append(got, one)
+	}
+	if want := [][]int64{{a, c}, {b, c}}; p.Total != 2 || !slices.EqualFunc(got, want, slices.Equal[[]int64]) {
+		t.Errorf("suggestions %v, want %v", got, want)
+	}
+}
+
+// TestSplitLeavesTheOldChannelMissing: splitting the only present entry off leaves the old
+// channel with missing entries only, so it is missing in the same write (review of stage 1b,
+// finding 3).
+func TestSplitLeavesTheOldChannelMissing(t *testing.T) {
+	h := newHarness(t)
+	a, b, _, _ := twoSources(h)
+	keep, gone := a["s001.invalid"], b["s001.invalid"]
+	if _, err := h.svc.MergeChannels(h.ctx, model.LiveMergeRequest{KeepID: keep, MergeIDs: []int64{gone}}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	var sa, sb int64
+	_ = h.db.Read.QueryRow(`SELECT id FROM live_channel_streams WHERE channel_id = ? ORDER BY rank LIMIT 1`, keep).Scan(&sa)
+	_ = h.db.Read.QueryRow(`SELECT id FROM live_channel_streams WHERE channel_id = ? ORDER BY rank DESC LIMIT 1`, keep).Scan(&sb)
+	h.exec(`UPDATE live_channel_streams SET missing_since = 5 WHERE id = ?`, sa)
+	nc, err := h.svc.SplitStream(h.ctx, keep, sb, ptr(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := h.count(`SELECT count(*) FROM live_channels WHERE id = ? AND missing_since IS NOT NULL`, keep); n != 1 {
+		t.Error("the old channel with missing entries only is not missing")
+	}
+	if n := h.count(`SELECT count(*) FROM live_channels WHERE id = ? AND missing_since IS NULL`, nc.ID); n != 1 {
+		t.Error("the new channel with a present entry is missing")
+	}
+}
+
+// TestDuplicateCountCached: the overview number of suggestions is kept until the next write of
+// the catalogue, not computed on every request (review of stage 1b, finding 11).
+func TestDuplicateCountCached(t *testing.T) {
+	h := newHarness(t)
+	a, b, _, _ := twoSources(h)
+	if n, err := h.svc.DuplicateCount(h.ctx); err != nil || n != 4 {
+		t.Fatalf("count %d %v", n, err)
+	}
+	// A row behind the back of the catalogue: the cached number stays.
+	h.exec(`UPDATE live_channels SET name = 'Sender 005', name_norm = ? WHERE id = ?`, nameNorm("Sender 005"), b["x5.invalid"])
+	if n, _ := h.svc.DuplicateCount(h.ctx); n != 4 {
+		t.Errorf("computed again without a write: %d", n)
+	}
+	if p, _ := h.svc.Duplicates(h.ctx, model.LiveDuplicateQuery{Limit: 1}); p.Total != 5 {
+		t.Errorf("the list itself is computed per request: %d", p.Total)
+	}
+	// A write of the catalogue invalidates it.
+	if err := h.svc.DismissDuplicate(h.ctx, []int64{a["s001.invalid"], b["s001.invalid"]}); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := h.svc.DuplicateCount(h.ctx); n != 4 {
+		t.Errorf("after a write: %d, want 4 (5 less the dismissed pair)", n)
+	}
+}

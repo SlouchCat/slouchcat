@@ -129,12 +129,13 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		out.LocalTargets = int(n)
 	}
 	if a.Catalog != nil {
-		// The suggestions are computed per request (07 7.4); one item is enough for the total.
-		dup, err := a.Duplicates(ctx, model.LiveDuplicateQuery{Limit: 1})
+		// The suggestions are computed per request (07 7.4); the overview takes the number the
+		// catalogue keeps until its next write.
+		n, err := a.DuplicateCount(ctx)
 		if err != nil {
 			return model.LiveOverview{}, err
 		}
-		out.Duplicates = &dup.Total
+		out.Duplicates = &n
 	}
 	for _, src := range sources {
 		if len(src.LocalTargets) > 0 {
