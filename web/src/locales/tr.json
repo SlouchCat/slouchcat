@@ -2959,10 +2959,6 @@
         "deleteBody_one": "{{count}} profilde favori olarak kayıtlı; favori kaybolur.",
         "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
         "deleted": "“{{name}}” silindi.",
-        "blockedLocal_one": "{{number}} kayıt, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor.",
-        "blockedLocal_other": "{{number}} kayıt, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
-        "blockedLocalBody_one": "Bu liste kaydı ancak hedefine izin verildiğinde izlenebilir.",
-        "blockedLocalBody_other": "Bu liste kayıtları ancak hedeflerine izin verildiğinde izlenebilir.",
         "held": {
           "missing": "Yeni listede öncekine göre %{{share}} daha az kanal var. Slouchcat listeyi bekletti ve hiçbir kanalı gizlemedi.",
           "renamed_one": "Yeni listede {{before}} kanaldan {{after}} tanesinin adı aynı anda değişti. Slouchcat listeyi bekletti ve hiçbir şeyi değiştirmedi.",
@@ -2988,8 +2984,12 @@
         "groupsSkipped_one": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
         "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
         "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir.",
-        "blockedLocalPast_one": "Bu içe aktarmada {{number}} kayıt, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyordu.",
-        "blockedLocalPast_other": "Bu içe aktarmada {{number}} kayıt, ev ağında izin verilenlerin dışındaki hedefleri gösteriyordu."
+        "blockedLocal_one": "{{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor.",
+        "blockedLocal_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
+        "blockedLocalBody_one": "Bu kanal ancak hedefine izin verildikten sonra izlenebilir.",
+        "blockedLocalBody_other": "Bu kanallar ancak hedeflerine izin verildikten sonra izlenebilir.",
+        "blockedLocalPast_one": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyordu.",
+        "blockedLocalPast_other": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyordu."
       },
       "channels": {
         "title": "Kanallar",
@@ -3396,7 +3396,6 @@
       "netTargets": {
         "step": "2a · Ev ağındaki sabit hedefler",
         "panel": "Ev ağındaki hedefler",
-        "intro": "Bu kaynağın erişebileceği ev ağındaki her hedefe tek tek izin verin: her hedef için bir adres ve bir bağlantı noktası, örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
         "none": "Henüz izin verilen hedef yok.",
         "label": "Ev ağındaki sabit hedefler",
         "fromHostname": "çözümlenen ad: {{hostname}}",
@@ -3498,8 +3497,8 @@
           "badUrl": "Geçersiz adres. UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
           "protocol": "Slouchcat’in hedefe nasıl ulaşacağını seçin: HTTP üzerinden çekme veya UDP ya da RTP üzerinden alım.",
           "privilegedPort": "UDP ve RTP yalnızca 1024 ve üzeri bağlantı noktalarını dinler.",
-          "tooFast_one": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Eklediğiniz hedefler korunur.",
-          "tooFast_other": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Eklediğiniz hedefler korunur."
+          "tooFast_one": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Daha önce aldığınız hedefler listede kalır.",
+          "tooFast_other": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. {{count}} saniye daha bekleyin, ardından yeniden “{{check}}” seçeneğini seçin. Daha önce aldığınız hedefler listede kalır."
         },
         "toStep": "2. adıma dön: hedefi onayla",
         "open": "Ev ağındaki hedefleri aç",
@@ -3547,9 +3546,14 @@
           "sender": "Bu ağlardan birinden yayının geldiği gönderen adresini girin.",
           "port": "Aynı satırdaki bağlantı noktasını ve UDP veya RTP üzerinden alımı kullanın.",
           "checkWide": "“{{check}}” seçeneğini seçin. Bir ağ için ardından ikinci onayı verin. Sonra “{{take}}” seçeneğini seçin.",
-          "several": "Her yeni hedef için yeniden girişle başlayın. Birden çok hedefi birlikte kaydedebilirsiniz; bunu en geç ilk “{{check}}” işleminden {{minutes}} dakika sonra yapın.",
           "revokeFirst": "Aşağıda önce ihtiyacınız olmayan bir hedefin iznini kaldırın. Ardından “{{add}}” yeniden görünür.",
-          "widen": "Liste kayıtları başka bir bağlantı noktasında bekliyorsa onu bir hedefe ekleyin: hedefin iznini kaldırın ve hedefi her iki bağlantı noktasını kapsayan bir bağlantı noktası aralığıyla yeniden girin. Bu, en küçükten en büyüğe en fazla {{ports}} bağlantı noktası varsa mümkündür."
+          "several": "Sonraki her hedefi aynı şekilde girin.",
+          "together": "Birden çok hedefi, ilk “{{check}}” işleminden en geç {{minutes}} dakika sonrasına kadar birlikte kaydedebilirsiniz.",
+          "saveWizard": "İzni onaylayın ve “{{next}}” seçeneğini seçin. Hedefler ancak “{{apply}}” ile kaydedilir; bunu ilk “{{check}}” işleminden en geç {{minutes}} dakika sonra yapın.",
+          "widenRange_one": "{{port}} numaralı bağlantı noktasındaki kanallar hâlâ bekliyor. Bunlar {{network}} içindeki, {{port}} numaralı bağlantı noktasını içermeyen hedefinizin ağındaysa bu hedefin iznini kaldırın ve hedefi {{from}}–{{to}} aralığıyla yeniden girin.",
+          "widenRange_other": "{{port}} numaralı bağlantı noktasındaki kanallar hâlâ bekliyor. {{network}} içindeki hedeflerinizden, ağında bu kanalların bulunduğu her birinin iznini kaldırın ve {{from}}–{{to}} aralığıyla yeniden girin. Slouchcat bunların hangi hedefler olduğunu göstermez: Emin değilseniz {{port}} numaralı bağlantı noktasını içermeyen {{count}} hedefin tümü.",
+          "widenFar": "{{port}} numaralı bağlantı noktası, {{network}} içindeki hedeflerinizin bağlantı noktalarından çok uzak: Hepsini kapsayan bir aralık {{ports}} bağlantı noktasından fazlasını içerirdi. Bu kanallara ancak ihtiyacınız olmayan hedeflerin iznini kaldırdığınızda yer açılır.",
+          "afterRevoke": "İzni kaldırdıktan sonra “{{add}}” yeniden görünür ve bir hedef girme adımlarını gösterir."
         },
         "progress": "Onaylanan hedefler: {{confirmed}} / en fazla {{max}}",
         "unsavedCount": "henüz kaydedilmedi: {{number}}",
@@ -3568,13 +3572,17 @@
           "v6": "IPv6’da Slouchcat /64 ağlarını gösterir. Bir hedef en fazla bir /124 ağını, yani 16 adresi kapsar. Bu yüzden {{max}} hedef bile hiçbir zaman bütün bir /64 ağını kapsamaz. Yalnızca gerçekten ihtiyacınız olan grupları veya küçük ağları kullanın."
         },
         "limitTitle": "Bu kaynağın {{max}} hedefinin tümü kullanımda",
-        "limitBody_one": "{{number}} liste kaydı hâlâ bunların dışında ve engelli kalıyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitBody_other": "{{number}} liste kaydı hâlâ bunların dışında ve engelli kalıyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra bekleyen liste kaydı olup olmadığını görürsünüz.",
         "maxNext": "Başka bir hedef eklemek için önce birinin iznini kaldırın veya birini kaldırın.",
         "interfaceMissing": "Arabirim seçilmedi",
         "interfaceMissingBody": "Arabirim olmadan Slouchcat bu kaynak için UDP, RTP veya multicast üzerinden hiçbir şey almaz, onaylanmış hedeflerden bile.",
-        "summaryNoInterface": "arabirim eksik"
+        "summaryNoInterface": "arabirim eksik",
+        "intro": "Bu kaynağın ulaşabileceği, ev ağındaki her hedefe izin verin. Bir hedef, tek bağlantı noktasıyla tek bir adrestir; örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. “{{wide}}” ile küçük bir ağ veya bir bağlantı noktası aralığı da olabilir. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
+        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz."
       },
       "refresh": {
         "byHand": "yalnızca elle",
@@ -4190,7 +4198,6 @@
           "cardChecks": "Duran kanalların denetimi",
           "idleCheck": "Duran kanalları denetle",
           "idleCheckHelp": "Favori kanallar ve zamanlaması olan kanallar, zaman aralıklarından önce; aynı anda tek denetim, o anda alım yapılan bir kaynakta asla.",
-          "idleCheckSix": "6 saat ayarında favori bir kanal günde en fazla dört kez denetlenir.",
           "idleCheckEvery_one": "saatte bir",
           "idleCheckEvery_other": "{{count}} saatte bir",
           "idleCheckOff": "kapalı",
@@ -4203,7 +4210,8 @@
           "toDiagnostics": "Tanılama",
           "saved": "Alım ayarları kaydedildi.",
           "sourcesMeta": "Ön yükleme: {{max}} kaynaktan {{number}} tanesi",
-          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta"
+          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta",
+          "idleCheckSix": "6 saatte bir: Slouchcat bir favori kanalı günde en fazla dört kez denetler."
         },
         "overHalfTitle": "Kalıcı olarak ve zamanlamaya göre alınan kanallar girişlerin yarısından fazlasını kullanıyor.",
         "overHalfBody": "Bunlardan biri izleyicisiz çalışırsa yeni izleyicilere yer açar; kalıcı alımda o zaman boşluklar oluşur.",
@@ -4318,10 +4326,10 @@
         "stillBlocked_other": "{{number}} kanala henüz izin verilmedi.",
         "waiting_one": "{{number}} kanal bekliyor",
         "waiting_other": "{{number}} kanal bekliyor",
-        "waitingEntries_one": "{{number}} liste kaydı bekliyor",
-        "waitingEntries_other": "{{number}} liste kaydı bekliyor",
-        "stillWaiting_one": "{{number}} liste kaydı hâlâ izin bekliyor.",
-        "stillWaiting_other": "{{number}} liste kaydı hâlâ izin bekliyor."
+        "stillWaiting_one": "{{number}} kanal hâlâ izin bekliyor.",
+        "stillWaiting_other": "{{number}} kanal hâlâ izin bekliyor.",
+        "stillWaitingAll_one": "Kapalı olanlarla birlikte: {{number}}.",
+        "stillWaitingAll_other": "Kapalı olanlarla birlikte: {{number}}."
       }
     },
     "editor": {

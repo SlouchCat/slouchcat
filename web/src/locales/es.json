@@ -3056,12 +3056,6 @@
         "deleteBody_many": "{{count}} de perfiles lo tienen como favorito; los favoritos se perderán.",
         "deleteBody_other": "{{count}} perfiles lo tienen como favorito; los favoritos se perderán.",
         "deleted": "Canal «{{name}}» eliminado.",
-        "blockedLocal_one": "{{number}} entrada apunta a un destino de la red doméstica fuera de los permitidos.",
-        "blockedLocal_many": "{{number}} de entradas apuntan a destinos de la red doméstica fuera de los permitidos.",
-        "blockedLocal_other": "{{number}} entradas apuntan a destinos de la red doméstica fuera de los permitidos.",
-        "blockedLocalBody_one": "Esta entrada solo se podrá ver cuando se permita su destino.",
-        "blockedLocalBody_many": "Estas entradas solo se podrán ver cuando se permitan sus destinos.",
-        "blockedLocalBody_other": "Estas entradas solo se podrán ver cuando se permitan sus destinos.",
         "held": {
           "missing": "La nueva lista tiene un {{share}} % menos de canales que antes. Slouchcat la ha retenido y no ha ocultado ningún canal.",
           "renamed_one": "En la nueva lista, {{after}} de {{before}} canales cambia de nombre a la vez. Slouchcat la ha retenido y no ha cambiado nada.",
@@ -3093,9 +3087,15 @@
         "groupsSkipped_many": "{{number}} de grupos nuevos no creados (como máximo {{max}} por pasada). Se crearán en la próxima pasada.",
         "groupsSkipped_other": "{{number}} grupos nuevos no creados (como máximo {{max}} por importación). Se crearán en la próxima importación.",
         "blockedLocalWhere": "Después de guardar, la fuente muestra las redes y los puertos en «{{panel}}».",
-        "blockedLocalPast_one": "En esta importación, {{number}} entrada apuntaba a un destino de la red doméstica fuera de los permitidos.",
-        "blockedLocalPast_many": "En esta importación, {{number}} de entradas apuntaban a destinos de la red doméstica fuera de los permitidos.",
-        "blockedLocalPast_other": "En esta importación, {{number}} entradas apuntaban a destinos de la red doméstica fuera de los permitidos."
+        "blockedLocal_one": "{{number}} canal apunta a un destino de la red doméstica fuera de los permitidos.",
+        "blockedLocal_many": "{{number}} de canales apuntan a destinos de la red doméstica fuera de los permitidos.",
+        "blockedLocal_other": "{{number}} canales apuntan a destinos de la red doméstica fuera de los permitidos.",
+        "blockedLocalBody_one": "Este canal solo se podrá ver cuando su destino esté permitido.",
+        "blockedLocalBody_many": "Estos canales solo se podrán ver cuando sus destinos estén permitidos.",
+        "blockedLocalBody_other": "Estos canales solo se podrán ver cuando sus destinos estén permitidos.",
+        "blockedLocalPast_one": "En esta importación, {{number}} canal apuntaba a un destino de la red doméstica fuera de los permitidos.",
+        "blockedLocalPast_many": "En esta importación, {{number}} de canales apuntaban a destinos de la red doméstica fuera de los permitidos.",
+        "blockedLocalPast_other": "En esta importación, {{number}} canales apuntaban a destinos de la red doméstica fuera de los permitidos."
       },
       "channels": {
         "title": "Canales",
@@ -3524,7 +3524,6 @@
       "netTargets": {
         "step": "2a · Destinos fijos en la red doméstica",
         "panel": "Destinos en la red doméstica",
-        "intro": "Permite uno a uno cada destino de la red doméstica al que esta fuente pueda acceder: una dirección y un puerto por destino, por ejemplo 192.168.1.20 y 9981 o el grupo multicast 239.10.0.1 y 5000. Si introduces un nombre de host, Slouchcat lo resuelve al comprobarlo y guarda las direcciones encontradas.",
         "none": "Aún no hay destinos permitidos.",
         "label": "Destinos fijos en la red doméstica",
         "fromHostname": "de {{hostname}}",
@@ -3631,9 +3630,9 @@
           "badUrl": "Dirección no válida. UDP y RTP solo escuchan en puertos a partir del 1024.",
           "protocol": "Elige cómo llega Slouchcat al destino: obtención por HTTP o recepción por UDP o RTP.",
           "privilegedPort": "UDP y RTP solo escuchan en puertos a partir del 1024.",
-          "tooFast_one": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} segundo más y vuelve a elegir «{{check}}». Los destinos que ya has añadido se mantienen.",
-          "tooFast_many": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} de segundos más y vuelve a elegir «{{check}}». Los destinos que ya has añadido se mantienen.",
-          "tooFast_other": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} segundos más y vuelve a elegir «{{check}}». Los destinos que ya has añadido se mantienen."
+          "tooFast_one": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} segundo más y luego vuelve a elegir «{{check}}». Los destinos que ya has añadido se quedan en la lista.",
+          "tooFast_many": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} de segundos más y luego vuelve a elegir «{{check}}». Los destinos que ya has añadido se quedan en la lista.",
+          "tooFast_other": "«{{check}}» funciona como máximo {{max}} veces por minuto. Espera {{count}} segundos más y luego vuelve a elegir «{{check}}». Los destinos que ya has añadido se quedan en la lista."
         },
         "toStep": "Volver al paso 2: confirmar destino",
         "open": "Abrir destinos en la red doméstica",
@@ -3687,9 +3686,15 @@
           "sender": "Introduce, de una de estas redes, la dirección del emisor desde la que llega la transmisión.",
           "port": "Usa el puerto de la misma fila y la recepción por UDP o RTP.",
           "checkWide": "Elige «{{check}}». Si es una red, da después la segunda confirmación. Luego elige «{{take}}».",
-          "several": "Para cada destino adicional, vuelve a empezar introduciendo la dirección. Puedes guardar varios destinos juntos, como muy tarde {{minutes}} minutos después del primer «{{check}}».",
           "revokeFirst": "Más abajo, revoca primero un destino que no necesites. Después vuelve a aparecer «{{add}}».",
-          "widen": "Si hay entradas esperando en otro puerto, inclúyelo en un destino: revoca el destino y vuelve a introducirlo con un rango de puertos que abarque ambos puertos. Esto funciona si del puerto más bajo al más alto hay como máximo {{ports}} puertos."
+          "several": "Introduce cada destino adicional de la misma manera.",
+          "together": "Puedes guardar varios destinos a la vez, como muy tarde {{minutes}} minutos después del primer «{{check}}».",
+          "saveWizard": "Confirma el permiso y elige «{{next}}». Los destinos solo se guardan con «{{apply}}», como muy tarde {{minutes}} minutos después del primer «{{check}}».",
+          "widenRange_one": "Todavía hay canales esperando en el puerto {{port}}. Si están en la red de tu destino en {{network}} sin el puerto {{port}}, revoca ese destino y vuelve a introducirlo con el rango {{from}}–{{to}}.",
+          "widenRange_many": "Todavía hay canales esperando en el puerto {{port}}. Revoca cada uno de tus destinos en {{network}} en cuya red se encuentren y vuelve a introducirlo con el rango {{from}}–{{to}}. Slouchcat no muestra qué destinos son: en caso de duda, los {{count}} de destinos sin el puerto {{port}}.",
+          "widenRange_other": "Todavía hay canales esperando en el puerto {{port}}. Revoca cada uno de tus destinos en {{network}} en cuya red se encuentren y vuelve a introducirlo con el rango {{from}}–{{to}}. Slouchcat no muestra qué destinos son: en caso de duda, los {{count}} destinos sin el puerto {{port}}.",
+          "widenFar": "El puerto {{port}} está demasiado lejos de los puertos de tus destinos en {{network}}: un rango que los incluyera a todos tendría más de {{ports}} puertos. Estos canales solo tendrán sitio cuando revoques destinos que no necesites.",
+          "afterRevoke": "Después de revocar, vuelve a aparecer «{{add}}», con los pasos para introducir un destino."
         },
         "progress": "Destinos confirmados: {{confirmed}} de un máximo de {{max}}",
         "unsavedCount": "aún sin guardar: {{number}}",
@@ -3708,14 +3713,19 @@
           "v6": "En IPv6, Slouchcat muestra redes /64. Un destino abarca como máximo una red /124, es decir, 16 direcciones. Por eso ni siquiera {{max}} destinos abarcan nunca una red /64 entera. Usa solo los grupos o las redes pequeñas que de verdad necesites."
         },
         "limitTitle": "Los {{max}} destinos de esta fuente están en uso",
-        "limitBody_one": "{{number}} entrada sigue fuera de ellos y permanece bloqueada. Slouchcat no admite más destinos para una fuente.",
-        "limitBody_many": "{{number}} de entradas siguen fuera de ellos y permanecen bloqueadas. Slouchcat no admite más destinos para una fuente.",
-        "limitBody_other": "{{number}} entradas siguen fuera de ellos y permanecen bloqueadas. Slouchcat no admite más destinos para una fuente.",
-        "limitUnsaved": "Los {{max}} destinos están en uso. Después de guardar verás si aún hay entradas esperando.",
         "maxNext": "Para añadir otro destino, primero revoca o quita uno.",
         "interfaceMissing": "Ninguna interfaz elegida",
         "interfaceMissingBody": "Sin interfaz, Slouchcat no recibe nada por UDP, RTP o multicast para esta fuente, ni siquiera de destinos confirmados.",
-        "summaryNoInterface": "falta la interfaz"
+        "summaryNoInterface": "falta la interfaz",
+        "intro": "Permite cada destino de la red doméstica al que puede acceder esta fuente. Un destino es una dirección con un puerto, por ejemplo 192.168.1.20 y 9981 o el grupo multicast 239.10.0.1 y 5000; con «{{wide}}», también una red pequeña o un rango de puertos. Slouchcat resuelve los nombres de host al comprobarlos y guarda las direcciones que encuentra.",
+        "own": "Tus destinos en {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} con {{ports}}",
+        "ownGroup_many": "{{count}} con {{ports}}",
+        "ownGroup_other": "{{count}} con {{ports}}",
+        "limitBody_one": "{{number}} canal sigue fuera de ellos y permanece bloqueado. Slouchcat no permite más destinos por fuente.",
+        "limitBody_many": "{{number}} de canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
+        "limitBody_other": "{{number}} canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
+        "limitUnsaved": "Los {{max}} destinos están en uso. Después de guardar verás si aún hay canales esperando."
       },
       "refresh": {
         "byHand": "solo a mano",
@@ -4380,7 +4390,6 @@
           "cardChecks": "Comprobación de canales en reposo",
           "idleCheck": "Comprobar canales en reposo",
           "idleCheckHelp": "Canales favoritos y canales con programación antes de su franja horaria; una comprobación a la vez, nunca en una fuente que se está recibiendo.",
-          "idleCheckSix": "Con un intervalo de 6 horas, un canal favorito se comprueba hasta cuatro veces al día.",
           "idleCheckEvery_one": "cada hora",
           "idleCheckEvery_many": "cada {{count}} de horas",
           "idleCheckEvery_other": "cada {{count}} horas",
@@ -4394,7 +4403,8 @@
           "toDiagnostics": "Diagnóstico",
           "saved": "Ajustes de recepción guardados.",
           "sourcesMeta": "Precarga en {{number}} de {{max}} fuentes",
-          "sourcesMetaNone": "Precarga en ninguna fuente"
+          "sourcesMetaNone": "Precarga en ninguna fuente",
+          "idleCheckSix": "Cada 6 horas: Slouchcat comprueba un canal favorito hasta cuatro veces al día."
         },
         "overHalfTitle": "Los canales recibidos de forma permanente y según una programación ocupan más de la mitad de las entradas.",
         "overHalfBody": "Si uno de ellos funciona sin espectadores, cede el sitio a nuevos espectadores; la recepción permanente tiene entonces huecos.",
@@ -4518,12 +4528,12 @@
         "waiting_one": "{{number}} canal en espera",
         "waiting_many": "{{number}} de canales en espera",
         "waiting_other": "{{number}} canales en espera",
-        "waitingEntries_one": "{{number}} entrada en espera",
-        "waitingEntries_many": "{{number}} de entradas en espera",
-        "waitingEntries_other": "{{number}} entradas en espera",
-        "stillWaiting_one": "{{number}} entrada sigue esperando el permiso.",
-        "stillWaiting_many": "{{number}} de entradas siguen esperando el permiso.",
-        "stillWaiting_other": "{{number}} entradas siguen esperando el permiso."
+        "stillWaiting_one": "{{number}} canal sigue esperando el permiso.",
+        "stillWaiting_many": "{{number}} de canales siguen esperando el permiso.",
+        "stillWaiting_other": "{{number}} canales siguen esperando el permiso.",
+        "stillWaitingAll_one": "Contando los desactivados: {{number}}.",
+        "stillWaitingAll_many": "Contando los desactivados: {{number}}.",
+        "stillWaitingAll_other": "Contando los desactivados: {{number}}."
       }
     },
     "editor": {

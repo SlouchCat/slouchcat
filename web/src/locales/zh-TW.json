@@ -2862,8 +2862,6 @@
         "deleteTitle": "要刪除頻道「{{name}}」嗎？",
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
         "deleted": "已刪除「{{name}}」。",
-        "blockedLocal_other": "{{number}} 個項目指向家用網路中未獲允許的目標。",
-        "blockedLocalBody_other": "相關項目在其目標獲得允許後才能觀看。",
         "held": {
           "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
           "renamed_other": "新清單中 {{before}} 個頻道裡有 {{after}} 個同時改了名稱。Slouchcat 已暫緩這份清單，沒有做任何變更。",
@@ -2883,7 +2881,9 @@
         "wouldMissNote": "這些頻道不在新清單中。只要清單仍在暫緩中，觀眾就仍看得到它們。",
         "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。",
         "blockedLocalWhere": "儲存後，來源會在「{{panel}}」中顯示網路和連接埠。",
-        "blockedLocalPast_other": "這次匯入時，{{number}} 個項目指向家用網路中當時未獲允許的目標。"
+        "blockedLocal_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。",
+        "blockedLocalBody_other": "目標獲得允許後，才能觀看相關頻道。",
+        "blockedLocalPast_other": "這次匯入中，有 {{number}} 個頻道指向家用網路中未獲允許的目標。"
       },
       "channels": {
         "title": "頻道",
@@ -3268,7 +3268,6 @@
       "netTargets": {
         "step": "2a · 家用網路中的固定目標",
         "panel": "家用網路中的目標",
-        "intro": "請逐一允許這個來源可以存取的家用網路目標：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000。對於主機名稱，Slouchcat 會在檢查時解析，並儲存找到的位址。",
         "none": "尚未允許任何目標。",
         "label": "家用網路中的固定目標",
         "fromHostname": "來自 {{hostname}}",
@@ -3365,7 +3364,7 @@
           "badUrl": "位址無效。UDP 和 RTP 只會在 1024 以上的連接埠監聽。",
           "protocol": "請選擇 Slouchcat 存取目標的方式：透過 HTTP 擷取，或透過 UDP 或 RTP 接收。",
           "privilegedPort": "UDP 和 RTP 只會在 1024 以上的連接埠監聽。",
-          "tooFast_other": "「{{check}}」每分鐘最多可用 {{max}} 次。請再等 {{count}} 秒，然後再次選擇「{{check}}」。已新增的目標會保留。"
+          "tooFast_other": "「{{check}}」每分鐘最多可用 {{max}} 次。請再等待 {{count}} 秒，然後再次選擇「{{check}}」。已新增的目標會保留在清單中。"
         },
         "toStep": "返回步驟 2：確認目標",
         "open": "開啟家用網路中的目標",
@@ -3407,9 +3406,13 @@
           "sender": "輸入串流來源的傳送端位址，該位址須位於這些網段之一。",
           "port": "使用同一列中的連接埠，並透過 UDP 或 RTP 接收。",
           "checkWide": "選擇「{{check}}」。如果是網段，接著進行第二次確認。然後選擇「{{take}}」。",
-          "several": "每新增一個目標，都從輸入位址重新開始。你可以一起儲存多個目標，但最晚須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
           "revokeFirst": "請先在下方撤銷一個不需要的目標。之後「{{add}}」會再次出現。",
-          "widen": "如果有項目在另一個連接埠上等待，請將該連接埠納入目標：撤銷該目標，然後用涵蓋兩個連接埠的連接埠範圍重新輸入。前提是從最小到最大的連接埠最多 {{ports}} 個。"
+          "several": "其餘每個目標都依同樣方式輸入。",
+          "together": "多個目標可以一起儲存，但最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
+          "saveWizard": "確認許可，然後選擇「{{next}}」。目標要到選擇「{{apply}}」時才會儲存，最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內完成。",
+          "widenRange_other": "連接埠 {{port}} 上的頻道仍在等待。請撤銷你在 {{network}} 中網段包含這些頻道的每個目標，然後用範圍 {{from}}–{{to}} 重新輸入。Slouchcat 不會顯示是哪些目標：如有疑問，就撤銷全部 {{count}} 個不含連接埠 {{port}} 的目標。",
+          "widenFar": "連接埠 {{port}} 與你在 {{network}} 中目標的連接埠相距太遠：涵蓋所有這些連接埠的範圍會超過 {{ports}} 個連接埠。只有撤銷不需要的目標後，這些頻道才有空間。",
+          "afterRevoke": "撤銷後，「{{add}}」會再次出現，並附上輸入目標的步驟。"
         },
         "progress": "已確認的目標：{{confirmed}} 個，最多 {{max}} 個",
         "unsavedCount": "尚未儲存：{{number}}",
@@ -3428,12 +3431,15 @@
           "v6": "對於 IPv6，Slouchcat 會顯示 /64 網段。一個目標最多涵蓋一個 /124 網段，即 16 個位址。因此，即使 {{max}} 個目標也無法涵蓋整個 /64 網段。只使用真正需要的群播群組或小網段。"
         },
         "limitTitle": "這個來源的 {{max}} 個目標已全部占用",
-        "limitBody_other": "仍有 {{number}} 個項目位於這些目標之外，繼續遭到封鎖。Slouchcat 不允許一個來源有更多目標。",
-        "limitUnsaved": "{{max}} 個目標已全部占用。儲存後可以看到是否仍有項目在等待。",
         "maxNext": "若要新增目標，請先撤銷或移除一個目標。",
         "interfaceMissing": "未選擇網路介面",
         "interfaceMissingBody": "沒有網路介面時，Slouchcat 不會為這個來源透過 UDP、RTP 或群播接收任何內容，即使來自已確認的目標也是如此。",
-        "summaryNoInterface": "缺少網路介面"
+        "summaryNoInterface": "缺少網路介面",
+        "intro": "請逐一允許這個來源可以存取的家用網路目標。一個目標是一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000；透過「{{wide}}」，也可以是一個小網段或一個連接埠範圍。Slouchcat 會在檢查時解析主機名稱，並儲存找到的位址。",
+        "own": "你在 {{network}} 中的目標：{{groups}}。",
+        "ownGroup_other": "{{count}} 個使用{{ports}}",
+        "limitBody_other": "還有 {{number}} 個頻道不在這些目標範圍內，仍未獲允許。Slouchcat 不允許一個來源有更多目標。",
+        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。"
       },
       "refresh": {
         "byHand": "僅限手動",
@@ -4000,7 +4006,6 @@
           "cardChecks": "檢查閒置頻道",
           "idleCheck": "檢查閒置頻道",
           "idleCheckHelp": "收藏的頻道，以及處於時段之前的依排程頻道；一次只檢查一個，絕不檢查正在接收的來源。",
-          "idleCheckSix": "設為 6 小時時，收藏的頻道每天最多檢查四次。",
           "idleCheckEvery_other": "每 {{count}} 小時",
           "idleCheckOff": "關",
           "checkOthers": "檢查其餘閒置頻道",
@@ -4012,7 +4017,8 @@
           "toDiagnostics": "診斷",
           "saved": "已儲存接收設定。",
           "sourcesMeta": "預先載入：{{max}} 個來源中的 {{number}} 個",
-          "sourcesMetaNone": "預先載入：無來源"
+          "sourcesMetaNone": "預先載入：無來源",
+          "idleCheckSix": "每 6 小時：Slouchcat 每天最多檢查一個收藏頻道四次。"
         },
         "overHalfTitle": "常駐和依排程接收的頻道占用了一半以上的接收端。",
         "overHalfBody": "其中沒有觀眾的頻道會讓位給新觀眾；常駐接收因此會出現中斷。",
@@ -4118,8 +4124,8 @@
         "label": "未獲允許",
         "stillBlocked_other": "{{number}} 個頻道尚未獲得允許。",
         "waiting_other": "{{number}} 個頻道正在等待",
-        "waitingEntries_other": "{{number}} 個項目正在等待",
-        "stillWaiting_other": "仍有 {{number}} 個項目在等待允許。"
+        "stillWaiting_other": "仍有 {{number}} 個頻道在等待許可。",
+        "stillWaitingAll_other": "包括已關閉的頻道：{{number}} 個。"
       }
     },
     "editor": {

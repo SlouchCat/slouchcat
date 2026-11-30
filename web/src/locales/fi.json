@@ -2959,10 +2959,6 @@
         "deleteBody_one": "{{count}} profiililla se on suosikkina; suosikki menetetään.",
         "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
         "deleted": "”{{name}}” on poistettu.",
-        "blockedLocal_one": "{{number}} merkintä osoittaa kotiverkon kohteeseen, jota ei ole sallittu.",
-        "blockedLocal_other": "{{number}} merkintää osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
-        "blockedLocalBody_one": "Tätä merkintää voi katsoa vasta, kun sen kohde on sallittu.",
-        "blockedLocalBody_other": "Näitä merkintöjä voi katsoa vasta, kun niiden kohteet on sallittu.",
         "held": {
           "missing": "Uudessa listassa on {{share}} % vähemmän kanavia kuin aiemmin. Slouchcat pidätti listan eikä piilottanut yhtään kanavaa.",
           "renamed_one": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
@@ -2988,8 +2984,12 @@
         "groupsSkipped_one": "{{number}} uusi ryhmä jäi luomatta (enintään {{max}} kerralla). Se luodaan seuraavalla kerralla.",
         "groupsSkipped_other": "{{number}} uutta ryhmää jäi luomatta (enintään {{max}} kerralla). Ne luodaan seuraavalla kerralla.",
         "blockedLocalWhere": "Tallennuksen jälkeen lähde näyttää verkot ja portit kohdassa ”{{panel}}”.",
-        "blockedLocalPast_one": "Tässä tuonnissa {{number}} merkintä osoitti kotiverkon kohteeseen, jota ei ollut sallittu.",
-        "blockedLocalPast_other": "Tässä tuonnissa {{number}} merkintää osoitti kotiverkon kohteisiin, joita ei ollut sallittu."
+        "blockedLocal_one": "{{number}} kanava osoittaa kotiverkon kohteeseen, jota ei ole sallittu.",
+        "blockedLocal_other": "{{number}} kanavaa osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
+        "blockedLocalBody_one": "Tätä kanavaa voi katsoa vasta, kun sen kohde on sallittu.",
+        "blockedLocalBody_other": "Näitä kanavia voi katsoa vasta, kun niiden kohteet on sallittu.",
+        "blockedLocalPast_one": "Tässä tuonnissa {{number}} kanava osoitti kotiverkon kohteeseen, jota ei ollut sallittu.",
+        "blockedLocalPast_other": "Tässä tuonnissa {{number}} kanavaa osoitti kotiverkon kohteisiin, joita ei ollut sallittu."
       },
       "channels": {
         "title": "Kanavat",
@@ -3396,7 +3396,6 @@
       "netTargets": {
         "step": "2a · Kiinteät kohteet kotiverkossa",
         "panel": "Kotiverkon kohteet",
-        "intro": "Salli yksitellen jokainen kotiverkon kohde, johon tämä lähde saa ottaa yhteyden: kohdetta kohden yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000. Isäntänimen Slouchcat selvittää tarkistuksen yhteydessä ja tallentaa löytyneet osoitteet.",
         "none": "Kohteita ei ole vielä sallittu.",
         "label": "Kiinteät kohteet kotiverkossa",
         "fromHostname": "isäntänimestä {{hostname}}",
@@ -3498,8 +3497,8 @@
           "badUrl": "Virheellinen osoite. UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen.",
           "protocol": "Valitse, miten Slouchcat tavoittaa kohteen: haku HTTP:llä tai vastaanotto UDP:llä tai RTP:llä.",
           "privilegedPort": "UDP ja RTP kuuntelevat vain portteja 1024:stä alkaen.",
-          "tooFast_one": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Odota vielä {{count}} sekunti ja valitse sitten uudelleen ”{{check}}”. Jo lisätyt kohteet säilyvät.",
-          "tooFast_other": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Odota vielä {{count}} sekuntia ja valitse sitten uudelleen ”{{check}}”. Jo lisätyt kohteet säilyvät."
+          "tooFast_one": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Odota vielä {{count}} sekunti ja valitse sitten uudelleen ”{{check}}”. Kohteiksi jo otetut osoitteet pysyvät luettelossa.",
+          "tooFast_other": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Odota vielä {{count}} sekuntia ja valitse sitten uudelleen ”{{check}}”. Kohteiksi jo otetut osoitteet pysyvät luettelossa."
         },
         "toStep": "Takaisin vaiheeseen 2: vahvista kohde",
         "open": "Avaa kotiverkon kohteet",
@@ -3547,9 +3546,14 @@
           "sender": "Anna jostakin näistä verkoista lähettäjän osoite, josta lähetysvirta tulee.",
           "port": "Käytä saman rivin porttia ja vastaanottoa UDP:n tai RTP:n kautta.",
           "checkWide": "Valitse ”{{check}}”. Anna verkolle sen jälkeen toinen vahvistus. Valitse sitten ”{{take}}”.",
-          "several": "Aloita jokaisen uuden kohteen kohdalla taas syöttämisestä. Useita kohteita voi tallentaa yhdessä viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
           "revokeFirst": "Peru alempana ensin tarpeettoman kohteen lupa. Sen jälkeen ”{{add}}” näkyy taas.",
-          "widen": "Jos merkinnät odottavat toisessa portissa, lisää se johonkin kohteeseen: peru kohteen lupa ja anna kohde uudelleen porttialueella, joka kattaa molemmat portit. Tämä onnistuu, jos pienimmästä suurimpaan porttiin on enintään {{ports}} porttia."
+          "several": "Anna jokainen seuraava kohde samalla tavalla.",
+          "together": "Useita kohteita voi tallentaa yhdessä, viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
+          "saveWizard": "Vahvista lupa ja valitse ”{{next}}”. Kohteet tallennetaan vasta valinnalla ”{{apply}}”, viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
+          "widenRange_one": "Portin {{port}} kanavat odottavat vielä. Jos ne kuuluvat verkossa {{network}} olevan kohteen verkkoon ja kohteelta puuttuu portti {{port}}, peru tämän kohteen lupa ja anna se uudelleen porttialueella {{from}}–{{to}}.",
+          "widenRange_other": "Portin {{port}} kanavat odottavat vielä. Peru jokaisen verkossa {{network}} olevan oman kohteen lupa, jonka verkkoon ne kuuluvat, ja anna kohde uudelleen porttialueella {{from}}–{{to}}. Slouchcat ei näytä, mitkä kohteet ovat kyseessä: epävarmassa tapauksessa kaikki {{count}} kohdetta, joilta portti {{port}} puuttuu.",
+          "widenFar": "Portti {{port}} on liian kaukana verkon {{network}} omien kohteiden porteista: kaikki ne kattavassa alueessa olisi yli {{ports}} porttia. Näille kanaville vapautuu tilaa vasta, kun tarpeettomien kohteiden lupa perutaan.",
+          "afterRevoke": "Kun lupa on peruttu, ”{{add}}” näkyy taas ja sen mukana vaiheet kohteen antamiseen."
         },
         "progress": "Vahvistetut kohteet: {{confirmed}}, enintään {{max}}",
         "unsavedCount": "tallentamatta: {{number}}",
@@ -3568,13 +3572,17 @@
           "v6": "IPv6:ssa Slouchcat näyttää /64-verkkoja. Kohde kattaa enintään yhden /124-verkon eli 16 osoitetta. Siksi edes {{max}} kohdetta ei koskaan kata kokonaista /64-verkkoa. Käytä vain ryhmiä tai pieniä verkkoja, joita todella tarvitaan."
         },
         "limitTitle": "Tämän lähteen kaikki {{max}} kohdetta ovat käytössä",
-        "limitBody_one": "{{number}} merkintä on yhä niiden ulkopuolella ja pysyy estettynä. Slouchcat ei salli lähteelle enempää kohteita.",
-        "limitBody_other": "{{number}} merkintää on yhä niiden ulkopuolella ja pysyy estettyinä. Slouchcat ei salli lähteelle enempää kohteita.",
-        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako merkintöjä vielä.",
         "maxNext": "Uutta kohdetta varten peru ensin jonkin kohteen lupa tai poista kohde.",
         "interfaceMissing": "Liitäntää ei ole valittu",
         "interfaceMissingBody": "Ilman liitäntää Slouchcat ei vastaanota tälle lähteelle mitään UDP:n, RTP:n tai multicastin kautta, ei edes vahvistetuista kohteista.",
-        "summaryNoInterface": "liitäntä puuttuu"
+        "summaryNoInterface": "liitäntä puuttuu",
+        "intro": "Salli jokainen kotiverkon kohde, johon tämä lähde saa ottaa yhteyden. Kohde on yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000; valinnalla ”{{wide}}” myös pieni verkko tai porttialue. Slouchcat selvittää isäntänimen tarkistuksen yhteydessä ja tallentaa löytämänsä osoitteet.",
+        "own": "Omat kohteet verkossa {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} kanava on edelleen kohteiden ulkopuolella, joten se pysyy estettynä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
+        "limitBody_other": "{{number}} kanavaa on edelleen kohteiden ulkopuolella, joten ne pysyvät estettyinä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
+        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako vielä kanavia."
       },
       "refresh": {
         "byHand": "vain käsin",
@@ -4190,7 +4198,6 @@
           "cardChecks": "Lepäävien kanavien tarkistus",
           "idleCheck": "Tarkista lepäävät kanavat",
           "idleCheckHelp": "Suosikkikanavat ja aikataulun mukaiset kanavat ennen aikaikkunaansa; yksi tarkistus kerrallaan, ei koskaan lähteessä, josta parhaillaan vastaanotetaan.",
-          "idleCheckSix": "6 tunnin välein suosikkikanava tarkistetaan enintään neljä kertaa päivässä.",
           "idleCheckEvery_one": "kerran tunnissa",
           "idleCheckEvery_other": "{{count}} tunnin välein",
           "idleCheckOff": "pois",
@@ -4203,7 +4210,8 @@
           "toDiagnostics": "Diagnostiikka",
           "saved": "Vastaanotto tallennettu.",
           "sourcesMeta": "Esilataus: {{number}} / {{max}} lähdettä",
-          "sourcesMetaNone": "Esilataus: ei yhtään lähdettä"
+          "sourcesMetaNone": "Esilataus: ei yhtään lähdettä",
+          "idleCheckSix": "6 tunnin välein: Slouchcat tarkistaa suosikkikanavan enintään neljä kertaa päivässä."
         },
         "overHalfTitle": "Pysyvästi ja aikataulun mukaan vastaanotettavat kanavat varaavat yli puolet vastaanotoista.",
         "overHalfBody": "Jos jokin niistä on käynnissä ilman katsojaa, se väistyy uusien katsojien tieltä; pysyvään vastaanottoon tulee silloin katkoja.",
@@ -4318,10 +4326,10 @@
         "stillBlocked_other": "{{number}} kanavaa ei ole vielä sallittu.",
         "waiting_one": "{{number}} kanava odottaa",
         "waiting_other": "{{number}} kanavaa odottaa",
-        "waitingEntries_one": "{{number}} merkintä odottaa",
-        "waitingEntries_other": "{{number}} merkintää odottaa",
-        "stillWaiting_one": "{{number}} merkintä odottaa vielä lupaa.",
-        "stillWaiting_other": "{{number}} merkintää odottaa vielä lupaa."
+        "stillWaiting_one": "{{number}} kanava odottaa vielä lupaa.",
+        "stillWaiting_other": "{{number}} kanavaa odottaa vielä lupaa.",
+        "stillWaitingAll_one": "Pois päältä olevat mukaan lukien: {{number}}.",
+        "stillWaitingAll_other": "Pois päältä olevat mukaan lukien: {{number}}."
       }
     },
     "editor": {

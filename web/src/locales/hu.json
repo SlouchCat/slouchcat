@@ -2959,10 +2959,6 @@
         "deleteBody_one": "{{count}} profil kedvencként jelölte; a kedvenc elvész.",
         "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
         "deleted": "„{{name}}” törölve.",
-        "blockedLocal_one": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célra mutat.",
-        "blockedLocal_other": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
-        "blockedLocalBody_one": "Ez a bejegyzés csak a célja engedélyezése után nézhető.",
-        "blockedLocalBody_other": "Ezek a bejegyzések csak a céljaik engedélyezése után nézhetők.",
         "held": {
           "missing": "Az új listában kevesebb a csatorna, mint eddig (csökkenés: {{share}}%). A Slouchcat visszatartotta a listát, és egyetlen csatornát sem rejtett el.",
           "renamed_one": "Az új listában {{before}} csatornából {{after}} egyszerre más nevet kapott. A Slouchcat visszatartotta a listát, és semmit sem módosított.",
@@ -2988,8 +2984,12 @@
         "groupsSkipped_one": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jön létre.",
         "groupsSkipped_other": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jönnek létre.",
         "blockedLocalWhere": "Mentés után a forrás a hálózatokat és a portokat itt mutatja: „{{panel}}”.",
-        "blockedLocalPast_one": "Ennél az importálásnál {{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célra mutatott.",
-        "blockedLocalPast_other": "Ennél az importálásnál {{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célokra mutatott."
+        "blockedLocal_one": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutat.",
+        "blockedLocal_other": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
+        "blockedLocalBody_one": "Ez a csatorna csak akkor nézhető, ha a célja engedélyezve van.",
+        "blockedLocalBody_other": "Ezek a csatornák csak akkor nézhetők, ha a céljaik engedélyezve vannak.",
+        "blockedLocalPast_one": "Ennél az importálásnál {{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutatott.",
+        "blockedLocalPast_other": "Ennél az importálásnál {{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutatott."
       },
       "channels": {
         "title": "Csatornák",
@@ -3396,7 +3396,6 @@
       "netTargets": {
         "step": "2a · Rögzített célok az otthoni hálózatban",
         "panel": "Célok az otthoni hálózatban",
-        "intro": "Egyenként engedélyezze az otthoni hálózat minden olyan célját, amelyet ez a forrás elérhet: célonként egy címet és egy portot, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicastcsoport és 5000. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és a talált címeket tárolja.",
         "none": "Még nincs engedélyezett cél.",
         "label": "Rögzített célok az otthoni hálózatban",
         "fromHostname": "feloldva innen: {{hostname}}",
@@ -3498,8 +3497,8 @@
           "badUrl": "Érvénytelen cím. Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
           "protocol": "Válassza ki, hogyan éri el a Slouchcat a célt: lekérés HTTP-n keresztül vagy vétel UDP-n vagy RTP-n keresztül.",
           "privilegedPort": "Az UDP és az RTP csak 1024-től kezdődő portokon figyel.",
-          "tooFast_one": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már hozzáadott célok megmaradnak.",
-          "tooFast_other": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már hozzáadott célok megmaradnak."
+          "tooFast_one": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már átvett célok a listában maradnak.",
+          "tooFast_other": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Várjon még {{count}} másodpercet, majd válassza újra a következőt: „{{check}}”. A már átvett célok a listában maradnak."
         },
         "toStep": "Vissza a 2. lépéshez: cél megerősítése",
         "open": "Otthoni hálózati célok megnyitása",
@@ -3547,9 +3546,14 @@
           "sender": "Adja meg ezen hálózatok egyikéből a küldő címét, ahonnan a stream érkezik.",
           "port": "Használja ugyanannak a sornak a portját és az UDP-n vagy RTP-n keresztüli vételt.",
           "checkWide": "Válassza a következőt: „{{check}}”. Hálózat esetén ezután adja meg a második megerősítést. Majd válassza a következőt: „{{take}}”.",
-          "several": "Minden további célnál kezdje újra a megadással. Több célt együtt is menthet, legkésőbb {{minutes}} perccel az első „{{check}}” után.",
           "revokeFirst": "Lent először vonjon vissza egy célt, amelyre nincs szüksége. Ezután újra megjelenik a következő: „{{add}}”.",
-          "widen": "Ha bejegyzések egy másik porton várnak, vegye fel azt egy célba: vonja vissza a célt, és adja meg újra egy olyan porttartománnyal, amely mindkét portot lefedi. Ez akkor működik, ha a legkisebbtől a legnagyobb portig legfeljebb {{ports}} port van."
+          "several": "Minden további célt ugyanígy adjon meg.",
+          "together": "Több célt együtt is menthet, legkésőbb {{minutes}} perccel az első ellenőrzés („{{check}}”) után.",
+          "saveWizard": "Erősítse meg az engedélyt, és válassza a következőt: „{{next}}”. A célokat csak ez menti: „{{apply}}”, legkésőbb {{minutes}} perccel az első ellenőrzés („{{check}}”) után.",
+          "widenRange_one": "Csatornák várnak még ezen a porton: {{port}}. Ha a hálózatban ({{network}}) lévő célja hálózatába esnek, és ennél a célnál nincs meg ez a port ({{port}}), vonja vissza a célt, és adja meg újra ezzel a tartománnyal: {{from}}–{{to}}.",
+          "widenRange_other": "Csatornák várnak még ezen a porton: {{port}}. Vonja vissza a hálózatban ({{network}}) lévő minden olyan célját, amelynek hálózatába esnek, és adja meg újra ezzel a tartománnyal: {{from}}–{{to}}. A Slouchcat nem mutatja, mely célokról van szó: kétség esetén az összes olyan célt ({{count}}), amelynél nincs meg ez a port ({{port}}).",
+          "widenFar": "Ez a port ({{port}}) túl messze van a hálózatban ({{network}}) lévő céljai portjaitól: egy mindet tartalmazó tartomány több mint {{ports}} portból állna. Ezeknek a csatornáknak csak akkor lesz hely, ha visszavon olyan célokat, amelyekre nincs szüksége.",
+          "afterRevoke": "A visszavonás után újra megjelenik a következő: „{{add}}”, a cél megadásának lépéseivel."
         },
         "progress": "Megerősített célok: {{confirmed}} / legfeljebb {{max}}",
         "unsavedCount": "még nincs mentve: {{number}}",
@@ -3568,13 +3572,17 @@
           "v6": "IPv6 esetén a Slouchcat /64-es hálózatokat mutat. Egy cél legfeljebb egy /124-es hálózatot fed le, azaz 16 címet. Ezért még {{max}} cél sem fed le soha egy teljes /64-es hálózatot. Csak azokat a csoportokat vagy kis hálózatokat használja, amelyekre valóban szüksége van."
         },
         "limitTitle": "A forrás mind a {{max}} célja foglalt",
-        "limitBody_one": "{{number}} bejegyzés még kívül esik rajtuk, és zárolva marad. A Slouchcat egy forráshoz nem enged több célt.",
-        "limitBody_other": "{{number}} bejegyzés még kívül esik rajtuk, és zárolva marad. A Slouchcat egy forráshoz nem enged több célt.",
-        "limitUnsaved": "Mind a {{max}} cél foglalt. Mentés után látja, hogy várnak-e még bejegyzések.",
         "maxNext": "Új cél hozzáadásához előbb vonjon vissza vagy távolítson el egyet.",
         "interfaceMissing": "Nincs kiválasztott interfész",
         "interfaceMissingBody": "Interfész nélkül a Slouchcat ehhez a forráshoz semmit sem fogad UDP-n, RTP-n vagy multicaston keresztül, még a megerősített célokból sem.",
-        "summaryNoInterface": "hiányzik az interfész"
+        "summaryNoInterface": "hiányzik az interfész",
+        "intro": "Engedélyezze az otthoni hálózat minden olyan célját, amelyet ez a forrás elérhet. Egy cél egy cím egy porttal, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicastcsoport és 5000; a „{{wide}}” lehetőséggel egy kis hálózat vagy egy porttartomány is. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és menti a talált címeket.",
+        "own": "Céljai a hálózatban ({{network}}): {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitBody_other": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitUnsaved": "Mind a {{max}} cél foglalt. Mentés után látja, hogy várnak-e még csatornák."
       },
       "refresh": {
         "byHand": "csak kézzel",
@@ -4190,7 +4198,6 @@
           "cardChecks": "Szünetelő csatornák ellenőrzése",
           "idleCheck": "Szünetelő csatornák ellenőrzése",
           "idleCheckHelp": "Kedvenc csatornák és ütemezéssel rendelkező csatornák az időablakuk előtt; egyszerre egy ellenőrzés, soha nem olyan forrásnál, amelyből éppen vétel folyik.",
-          "idleCheckSix": "6 órás beállításnál a Slouchcat egy kedvenc csatornát naponta legfeljebb négyszer ellenőriz.",
           "idleCheckEvery_one": "óránként",
           "idleCheckEvery_other": "{{count}} óránként",
           "idleCheckOff": "ki",
@@ -4203,7 +4210,8 @@
           "toDiagnostics": "Diagnosztika",
           "saved": "A vétel beállításai mentve.",
           "sourcesMeta": "Előtöltés: {{number}} / {{max}} forrás",
-          "sourcesMetaNone": "Előtöltés: egy forrásnál sem"
+          "sourcesMetaNone": "Előtöltés: egy forrásnál sem",
+          "idleCheckSix": "6 óránként: a Slouchcat egy kedvenc csatornát naponta legfeljebb négyszer ellenőriz."
         },
         "overHalfTitle": "Az állandóan és ütemezés szerint vett csatornák a bemenetek több mint felét foglalják le.",
         "overHalfBody": "Ha közülük egy néző nélkül fut, átadja a helyét az új nézőknek; az állandó vételben ilyenkor hézagok vannak.",
@@ -4318,10 +4326,10 @@
         "stillBlocked_other": "{{number}} csatorna még nem engedélyezett.",
         "waiting_one": "{{number}} csatorna vár",
         "waiting_other": "{{number}} csatorna vár",
-        "waitingEntries_one": "{{number}} bejegyzés vár",
-        "waitingEntries_other": "{{number}} bejegyzés vár",
-        "stillWaiting_one": "{{number}} bejegyzés még engedélyre vár.",
-        "stillWaiting_other": "{{number}} bejegyzés még engedélyre vár."
+        "stillWaiting_one": "{{number}} csatorna még engedélyre vár.",
+        "stillWaiting_other": "{{number}} csatorna még engedélyre vár.",
+        "stillWaitingAll_one": "A kikapcsoltakkal együtt: {{number}}.",
+        "stillWaitingAll_other": "A kikapcsoltakkal együtt: {{number}}."
       }
     },
     "editor": {

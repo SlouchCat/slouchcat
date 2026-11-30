@@ -2959,10 +2959,6 @@
         "deleteBody_one": "{{count}} profil har den som favorit; favoriten försvinner.",
         "deleteBody_other": "{{count}} profiler har den som favorit; favoriterna försvinner.",
         "deleted": "”{{name}}” har tagits bort.",
-        "blockedLocal_one": "{{number}} post pekar på ett mål i hemnätverket utanför de tillåtna.",
-        "blockedLocal_other": "{{number}} poster pekar på mål i hemnätverket utanför de tillåtna.",
-        "blockedLocalBody_one": "Den här posten går inte att titta på förrän dess mål är tillåtet.",
-        "blockedLocalBody_other": "De här posterna går inte att titta på förrän deras mål är tillåtna.",
         "held": {
           "missing": "Den nya listan har {{share}} % färre kanaler än tidigare. Slouchcat har hållit tillbaka den och inte dolt någon kanal.",
           "renamed_one": "I den nya listan har {{after}} av {{before}} kanaler bytt namn samtidigt. Slouchcat har hållit tillbaka den och inte ändrat något.",
@@ -2988,8 +2984,12 @@
         "groupsSkipped_one": "{{number}} ny grupp har inte skapats (högst {{max}} per import). Den skapas vid nästa import.",
         "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import.",
         "blockedLocalWhere": "När du har sparat visar källan nätverken och portarna under ”{{panel}}”.",
-        "blockedLocalPast_one": "Vid den här importen pekade {{number}} post på ett mål i hemnätverket utanför de tillåtna.",
-        "blockedLocalPast_other": "Vid den här importen pekade {{number}} poster på mål i hemnätverket utanför de tillåtna."
+        "blockedLocal_one": "{{number}} kanal pekar på ett mål i hemnätverket utanför de tillåtna.",
+        "blockedLocal_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna.",
+        "blockedLocalBody_one": "Den här kanalen går att titta på först när dess mål har tillåtits.",
+        "blockedLocalBody_other": "De här kanalerna går att titta på först när deras mål har tillåtits.",
+        "blockedLocalPast_one": "I den här importen pekade {{number}} kanal på ett mål i hemnätverket utanför de tillåtna.",
+        "blockedLocalPast_other": "I den här importen pekade {{number}} kanaler på mål i hemnätverket utanför de tillåtna."
       },
       "channels": {
         "title": "Kanaler",
@@ -3396,7 +3396,6 @@
       "netTargets": {
         "step": "2a · Fasta mål i hemnätverket",
         "panel": "Mål i hemnätverket",
-        "intro": "Tillåt varje mål i hemnätverket som den här källan får nå, ett i taget: per mål en adress och en port, till exempel 192.168.1.20 och 9981 eller multicastgruppen 239.10.0.1 och 5000. Slouchcat slår upp ett värdnamn när du kontrollerar det och sparar de adresser som hittas.",
         "none": "Inga mål tillåtna än.",
         "label": "Fasta mål i hemnätverket",
         "fromHostname": "från {{hostname}}",
@@ -3498,8 +3497,8 @@
           "badUrl": "Ogiltig adress. UDP och RTP lyssnar bara på portar från 1024.",
           "protocol": "Välj hur Slouchcat når målet: hämtning via HTTP eller mottagning via UDP eller RTP.",
           "privilegedPort": "UDP och RTP lyssnar bara på portar från 1024.",
-          "tooFast_one": "”{{check}}” fungerar högst {{max}} gånger per minut. Vänta {{count}} sekund till och välj sedan ”{{check}}” igen. Mål som du redan har lagt till finns kvar.",
-          "tooFast_other": "”{{check}}” fungerar högst {{max}} gånger per minut. Vänta {{count}} sekunder till och välj sedan ”{{check}}” igen. Mål som du redan har lagt till finns kvar."
+          "tooFast_one": "”{{check}}” fungerar högst {{max}} gånger per minut. Vänta {{count}} sekund till och välj sedan ”{{check}}” igen. Mål som du redan har lagt till finns kvar i listan.",
+          "tooFast_other": "”{{check}}” fungerar högst {{max}} gånger per minut. Vänta {{count}} sekunder till och välj sedan ”{{check}}” igen. Mål som du redan har lagt till finns kvar i listan."
         },
         "toStep": "Tillbaka till steg 2: bekräfta mål",
         "open": "Öppna mål i hemnätverket",
@@ -3547,9 +3546,14 @@
           "sender": "Ange avsändaradressen som strömmen kommer från, ur ett av de här nätverken.",
           "port": "Använd porten på samma rad och mottagning via UDP eller RTP.",
           "checkWide": "Välj ”{{check}}”. För ett nätverk ger du sedan den andra bekräftelsen. Välj därefter ”{{take}}”.",
-          "several": "För varje ytterligare mål börjar du om med att ange det. Du kan spara flera mål tillsammans, senast {{minutes}} minuter efter första gången du valde ”{{check}}”.",
           "revokeFirst": "Återkalla först ett mål nedan som du inte behöver. Därefter visas ”{{add}}” igen.",
-          "widen": "Om poster väntar på en annan port tar du med den i ett mål: återkalla målet och ange det på nytt med ett portintervall som omfattar båda portarna. Det går om det finns högst {{ports}} portar från den lägsta till den högsta."
+          "several": "Ange varje ytterligare mål på samma sätt.",
+          "together": "Du kan spara flera mål tillsammans, senast {{minutes}} minuter efter första ”{{check}}”.",
+          "saveWizard": "Bekräfta tillståndet och välj ”{{next}}”. Målen sparas först med ”{{apply}}”, senast {{minutes}} minuter efter första ”{{check}}”.",
+          "widenRange_one": "Kanaler på port {{port}} väntar fortfarande. Om de ligger i nätverket för ditt mål i {{network}} utan port {{port}}, återkalla det målet och ange det igen med intervallet {{from}}–{{to}}.",
+          "widenRange_other": "Kanaler på port {{port}} väntar fortfarande. Återkalla vart och ett av dina mål i {{network}} vars nätverk de ligger i, och ange det igen med intervallet {{from}}–{{to}}. Slouchcat visar inte vilka mål det är: om du är osäker, alla {{count}} utan port {{port}}.",
+          "widenFar": "Port {{port}} ligger för långt från portarna för dina mål i {{network}}: ett intervall med alla skulle ha fler än {{ports}} portar. De här kanalerna får plats först när du återkallar mål som du inte behöver.",
+          "afterRevoke": "När du har återkallat visas ”{{add}}” igen, med stegen för att ange ett mål."
         },
         "progress": "Bekräftade mål: {{confirmed}} av högst {{max}}",
         "unsavedCount": "inte sparade än: {{number}}",
@@ -3568,13 +3572,17 @@
           "v6": "För IPv6 visar Slouchcat /64-nätverk. Ett mål omfattar högst ett /124-nätverk, alltså 16 adresser. Därför täcker inte ens {{max}} mål någonsin ett helt /64-nätverk. Använd bara de grupper eller små nätverk som du verkligen behöver."
         },
         "limitTitle": "Alla {{max}} mål för den här källan används",
-        "limitBody_one": "{{number}} post ligger fortfarande utanför dem och förblir blockerad. Slouchcat tillåter inte fler mål för en källa.",
-        "limitBody_other": "{{number}} poster ligger fortfarande utanför dem och förblir blockerade. Slouchcat tillåter inte fler mål för en källa.",
-        "limitUnsaved": "Alla {{max}} mål används. När du har sparat ser du om några poster fortfarande väntar.",
         "maxNext": "Återkalla eller ta bort ett mål först om du vill lägga till ett till.",
         "interfaceMissing": "Inget gränssnitt valt",
         "interfaceMissingBody": "Utan gränssnitt tar Slouchcat inte emot något via UDP, RTP eller multicast för den här källan, inte ens från bekräftade mål.",
-        "summaryNoInterface": "gränssnitt saknas"
+        "summaryNoInterface": "gränssnitt saknas",
+        "intro": "Tillåt varje mål i hemnätverket som den här källan får nå. Ett mål är en adress med en port, till exempel 192.168.1.20 och 9981 eller multicastgruppen 239.10.0.1 och 5000; med ”{{wide}}” även ett litet nätverk eller ett intervall av portar. Ett värdnamn slår Slouchcat upp när du kontrollerar det, och de adresser som hittas sparas.",
+        "own": "Dina mål i {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} med {{ports}}",
+        "ownGroup_other": "{{count}} med {{ports}}",
+        "limitBody_one": "{{number}} kanal ligger fortfarande utanför dem och förblir blockerad. Slouchcat tillåter inte fler mål för en källa.",
+        "limitBody_other": "{{number}} kanaler ligger fortfarande utanför dem och förblir blockerade. Slouchcat tillåter inte fler mål för en källa.",
+        "limitUnsaved": "Alla {{max}} mål används. När du har sparat ser du om några kanaler fortfarande väntar."
       },
       "refresh": {
         "byHand": "bara manuellt",
@@ -4190,7 +4198,6 @@
           "cardChecks": "Kontroll av vilande kanaler",
           "idleCheck": "Kontrollera vilande kanaler",
           "idleCheckHelp": "Favoritkanaler och kanaler med schema före sitt tidsfönster; en kontroll i taget, aldrig hos en källa som det just tas emot från.",
-          "idleCheckSix": "Med 6 timmars intervall kontrolleras en favoritkanal upp till fyra gånger om dagen.",
           "idleCheckEvery_one": "varje timme",
           "idleCheckEvery_other": "med {{count}} timmars mellanrum",
           "idleCheckOff": "av",
@@ -4203,7 +4210,8 @@
           "toDiagnostics": "Diagnos",
           "saved": "Mottagningen har sparats.",
           "sourcesMeta": "Förladdning för {{number}} av {{max}} källor",
-          "sourcesMetaNone": "Förladdning för ingen källa"
+          "sourcesMetaNone": "Förladdning för ingen källa",
+          "idleCheckSix": "Med 6 timmars mellanrum: Slouchcat kontrollerar en favoritkanal upp till fyra gånger om dagen."
         },
         "overHalfTitle": "Permanenta kanaler och kanaler enligt schema tar mer än hälften av mottagarna.",
         "overHalfBody": "Om en av dem körs utan tittare ger den plats åt nya tittare; den permanenta mottagningen får då luckor.",
@@ -4318,10 +4326,10 @@
         "stillBlocked_other": "{{number}} kanaler är inte tillåtna än.",
         "waiting_one": "{{number}} kanal väntar",
         "waiting_other": "{{number}} kanaler väntar",
-        "waitingEntries_one": "{{number}} post väntar",
-        "waitingEntries_other": "{{number}} poster väntar",
-        "stillWaiting_one": "{{number}} post väntar fortfarande på tillstånd.",
-        "stillWaiting_other": "{{number}} poster väntar fortfarande på tillstånd."
+        "stillWaiting_one": "{{number}} kanal väntar fortfarande på tillstånd.",
+        "stillWaiting_other": "{{number}} kanaler väntar fortfarande på tillstånd.",
+        "stillWaitingAll_one": "Med de avstängda: {{number}}.",
+        "stillWaitingAll_other": "Med de avstängda: {{number}}."
       }
     },
     "editor": {

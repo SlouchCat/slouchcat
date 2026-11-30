@@ -2862,8 +2862,6 @@
         "deleteTitle": "채널 “{{name}}”을(를) 삭제할까요?",
         "deleteBody_other": "프로필 {{count}}개가 즐겨찾기에 추가했어요. 즐겨찾기가 사라져요.",
         "deleted": "“{{name}}”을(를) 삭제했어요.",
-        "blockedLocal_other": "항목 {{number}}개가 허용되지 않은 홈 네트워크 안의 대상을 가리켜요.",
-        "blockedLocalBody_other": "이 항목은 대상을 허용해야 시청할 수 있어요.",
         "held": {
           "missing": "새 목록의 채널이 이전보다 {{share}}% 적어요. Slouchcat이 목록을 보류했고 어떤 채널도 숨기지 않았어요.",
           "renamed_other": "새 목록에서 채널 {{before}}개 중 {{after}}개의 이름이 한꺼번에 바뀌었어요. Slouchcat이 목록을 보류했고 아무것도 바꾸지 않았어요.",
@@ -2883,7 +2881,9 @@
         "wouldMissNote": "이 채널들은 새 목록에 없어요. 목록이 보류된 동안에는 시청자에게 계속 보여요.",
         "groupsSkipped_other": "새 그룹 {{number}}개를 만들지 않았어요(한 번 실행에 최대 {{max}}개). 다음 실행 때 만들어져요.",
         "blockedLocalWhere": "저장하면 소스의 “{{panel}}”에 네트워크와 포트가 표시돼요.",
-        "blockedLocalPast_other": "이 가져오기에서 항목 {{number}}개가 허용되지 않은 홈 네트워크 안의 대상을 가리켰어요."
+        "blockedLocal_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요.",
+        "blockedLocalBody_other": "이 채널들은 대상이 허용되어야 시청할 수 있어요.",
+        "blockedLocalPast_other": "이 가져오기에서는 채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켰어요."
       },
       "channels": {
         "title": "채널",
@@ -3268,7 +3268,6 @@
       "netTargets": {
         "step": "2a · 홈 네트워크의 고정 대상",
         "panel": "홈 네트워크의 대상",
-        "intro": "이 소스가 접근해도 되는 홈 네트워크의 대상을 하나씩 허용하세요. 대상마다 주소와 포트를 하나씩 정해요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
         "none": "아직 허용한 대상이 없어요.",
         "label": "홈 네트워크의 고정 대상",
         "fromHostname": "{{hostname}}에서",
@@ -3365,7 +3364,7 @@
           "badUrl": "주소가 올바르지 않아요. UDP와 RTP는 1024번 이상의 포트에서만 수신 대기해요.",
           "protocol": "Slouchcat이 대상에 접근하는 방식을 고르세요: HTTP로 가져오기 또는 UDP나 RTP로 수신.",
           "privilegedPort": "UDP와 RTP는 1024번 이상의 포트에서만 수신 대기해요.",
-          "tooFast_other": "“{{check}}”은(는) 1분에 최대 {{max}}번까지 할 수 있어요. {{count}}초 더 기다린 다음 “{{check}}”을(를) 다시 선택하세요. 추가한 대상은 그대로 남아요."
+          "tooFast_other": "“{{check}}”은(는) 1분에 최대 {{max}}번까지 할 수 있어요. {{count}}초 더 기다린 다음 “{{check}}”을(를) 다시 선택하세요. 이미 추가한 대상은 목록에 그대로 남아요."
         },
         "toStep": "2단계로 돌아가기: 대상 확정",
         "open": "홈 네트워크의 대상 열기",
@@ -3407,9 +3406,13 @@
           "sender": "이 네트워크 중 하나에서 스트림이 오는 발신 주소를 입력하세요.",
           "port": "같은 행의 포트와 UDP 또는 RTP 수신을 사용하세요.",
           "checkWide": "“{{check}}”을(를) 선택하세요. 네트워크라면 이어서 두 번째 확인을 하세요. 그런 다음 “{{take}}”을(를) 선택하세요.",
-          "several": "대상을 더 추가할 때마다 입력부터 다시 시작하세요. 여러 대상을 한꺼번에 저장할 수 있지만, 첫 “{{check}}” 후 {{minutes}}분 안에 저장해야 해요.",
           "revokeFirst": "먼저 아래에서 필요 없는 대상을 철회하세요. 그러면 “{{add}}”이(가) 다시 나타나요.",
-          "widen": "다른 포트에서 기다리는 항목이 있으면 그 포트를 대상에 포함하세요. 대상을 철회하고 두 포트를 모두 포함하는 포트 범위로 다시 입력하면 돼요. 가장 낮은 포트부터 가장 높은 포트까지 최대 {{ports}}개일 때 가능해요."
+          "several": "다른 대상도 같은 방법으로 입력하세요.",
+          "together": "여러 대상을 한꺼번에 저장할 수 있어요. 단, 처음 “{{check}}”을(를) 선택한 뒤 {{minutes}}분 안에 저장해야 해요.",
+          "saveWizard": "허용을 확정하고 “{{next}}”을(를) 선택하세요. 대상은 “{{apply}}”을(를) 선택해야 저장되며, 처음 “{{check}}”을(를) 선택한 뒤 {{minutes}}분 안에 해야 해요.",
+          "widenRange_other": "포트 {{port}}의 채널이 아직 기다리고 있어요. {{network}}에 있는 대상 중 그 네트워크에 이 채널들이 속한 대상을 각각 철회하고, {{from}}–{{to}} 범위로 다시 입력하세요. 어떤 대상인지는 Slouchcat이 보여 주지 않아요. 확실하지 않으면 포트 {{port}} 없이 설정된 대상 {{count}}개 모두예요.",
+          "widenFar": "포트 {{port}}은(는) {{network}}에 있는 대상의 포트들과 너무 멀리 떨어져 있어요. 모두 포함하는 범위는 포트가 {{ports}}개를 넘게 돼요. 필요 없는 대상을 철회해야 이 채널들을 위한 자리가 생겨요.",
+          "afterRevoke": "철회하면 “{{add}}”이(가) 대상을 입력하는 단계와 함께 다시 나타나요."
         },
         "progress": "확인된 대상: {{confirmed}}개 / 최대 {{max}}개",
         "unsavedCount": "아직 저장 안 됨: {{number}}",
@@ -3428,12 +3431,15 @@
           "v6": "IPv6에서는 Slouchcat이 /64 네트워크를 보여 줘요. 대상 하나는 최대 /124 네트워크 하나, 즉 주소 16개를 포함해요. 그래서 대상 {{max}}개로도 /64 네트워크 전체를 포함할 수는 없어요. 정말 필요한 그룹이나 작은 네트워크만 사용하세요."
         },
         "limitTitle": "이 소스의 대상 {{max}}개를 모두 사용 중이에요",
-        "limitBody_other": "항목 {{number}}개가 아직 대상 범위 밖에 있어 계속 차단돼요. 소스 하나에 대상을 더 추가할 수 없어요.",
-        "limitUnsaved": "대상 {{max}}개를 모두 사용 중이에요. 저장한 뒤에 아직 기다리는 항목이 있는지 볼 수 있어요.",
         "maxNext": "대상을 더 추가하려면 먼저 하나를 철회하거나 제거하세요.",
         "interfaceMissing": "선택한 인터페이스 없음",
         "interfaceMissingBody": "인터페이스가 없으면 Slouchcat은 이 소스에 대해 UDP, RTP, 멀티캐스트로 아무것도 수신하지 않아요. 확인된 대상에서도 마찬가지예요.",
-        "summaryNoInterface": "인터페이스 없음"
+        "summaryNoInterface": "인터페이스 없음",
+        "intro": "이 소스가 접근해도 되는 홈 네트워크의 대상을 하나씩 허용하세요. 대상은 주소 하나와 포트 하나로 이루어져요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. “{{wide}}”을(를) 사용하면 작은 네트워크나 포트 범위도 지정할 수 있어요. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
+        "own": "{{network}}의 대상: {{groups}}.",
+        "ownGroup_other": "{{ports}}에 {{count}}개",
+        "limitBody_other": "채널 {{number}}개가 아직 대상 밖에 있어 차단된 상태로 남아요. Slouchcat은 소스 하나에 이보다 많은 대상을 허용하지 않아요.",
+        "limitUnsaved": "대상 {{max}}개를 모두 사용 중이에요. 저장하면 아직 기다리는 채널이 있는지 볼 수 있어요."
       },
       "refresh": {
         "byHand": "직접만",
@@ -4000,7 +4006,6 @@
           "cardChecks": "쉬고 있는 채널 확인",
           "idleCheck": "쉬고 있는 채널 확인",
           "idleCheckHelp": "즐겨찾는 채널과, 시간 범위 전인 일정 채널이에요. 확인은 한 번에 하나씩이며, 수신 중인 소스에서는 하지 않아요.",
-          "idleCheckSix": "6시간으로 하면 즐겨찾는 채널을 하루에 최대 네 번 확인해요.",
           "idleCheckEvery_other": "{{count}}시간마다",
           "idleCheckOff": "끔",
           "checkOthers": "나머지 쉬고 있는 채널 확인",
@@ -4012,7 +4017,8 @@
           "toDiagnostics": "진단",
           "saved": "수신 설정을 저장했어요.",
           "sourcesMeta": "미리 불러오기: 소스 {{max}}개 중 {{number}}개",
-          "sourcesMetaNone": "미리 불러오기: 해당 소스 없음"
+          "sourcesMetaNone": "미리 불러오기: 해당 소스 없음",
+          "idleCheckSix": "6시간마다: Slouchcat이 즐겨찾는 채널을 하루 최대 네 번 확인해요."
         },
         "overHalfTitle": "상시 수신과 일정 수신 채널이 수신의 절반 넘게 사용하고 있어요.",
         "overHalfBody": "그중 시청자 없이 실행되는 채널은 새 시청자에게 자리를 내주므로 상시 수신이 끊기게 돼요.",
@@ -4118,8 +4124,8 @@
         "label": "허용되지 않음",
         "stillBlocked_other": "채널 {{number}}개가 아직 허용되지 않았어요.",
         "waiting_other": "채널 {{number}}개 대기 중",
-        "waitingEntries_other": "항목 {{number}}개 대기 중",
-        "stillWaiting_other": "항목 {{number}}개가 아직 허용을 기다리고 있어요."
+        "stillWaiting_other": "채널 {{number}}개가 아직 허용을 기다리고 있어요.",
+        "stillWaitingAll_other": "꺼진 채널을 포함하면 {{number}}개예요."
       }
     },
     "editor": {

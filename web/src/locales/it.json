@@ -3056,12 +3056,6 @@
         "deleteBody_many": "{{count}} di profili lo hanno tra i preferiti; i preferiti vanno persi.",
         "deleteBody_other": "{{count}} profili lo hanno tra i preferiti; i preferiti vanno persi.",
         "deleted": "«{{name}}» è stato eliminato.",
-        "blockedLocal_one": "{{number}} voce punta a una destinazione della rete domestica non consentita.",
-        "blockedLocal_many": "{{number}} di voci puntano a destinazioni della rete domestica non consentite.",
-        "blockedLocal_other": "{{number}} voci puntano a destinazioni della rete domestica non consentite.",
-        "blockedLocalBody_one": "Questa voce si potrà guardare solo dopo aver consentito la sua destinazione.",
-        "blockedLocalBody_many": "Queste voci si potranno guardare solo dopo aver consentito le loro destinazioni.",
-        "blockedLocalBody_other": "Queste voci si potranno guardare solo dopo aver consentito le loro destinazioni.",
         "held": {
           "missing": "Il nuovo elenco ha il {{share}}% di canali in meno rispetto a prima. Slouchcat l’ha trattenuto e non ha nascosto alcun canale.",
           "renamed_one": "Nel nuovo elenco {{after}} canale su {{before}} cambia nome contemporaneamente. Slouchcat l’ha trattenuto e non ha cambiato nulla.",
@@ -3093,9 +3087,15 @@
         "groupsSkipped_many": "{{number}} di nuovi gruppi non creati (al massimo {{max}} per esecuzione). Arriveranno alla prossima esecuzione.",
         "groupsSkipped_other": "{{number}} nuovi gruppi non creati (al massimo {{max}} per importazione). Verranno creati alla prossima importazione.",
         "blockedLocalWhere": "Dopo il salvataggio, la sorgente mostra le reti e le porte in «{{panel}}».",
-        "blockedLocalPast_one": "In questa importazione, {{number}} voce puntava a una destinazione della rete domestica non consentita.",
-        "blockedLocalPast_many": "In questa importazione, {{number}} di voci puntavano a destinazioni della rete domestica non consentite.",
-        "blockedLocalPast_other": "In questa importazione, {{number}} voci puntavano a destinazioni della rete domestica non consentite."
+        "blockedLocal_one": "{{number}} canale punta a una destinazione della rete domestica non consentita.",
+        "blockedLocal_many": "{{number}} di canali puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocal_other": "{{number}} canali puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocalBody_one": "Questo canale si potrà guardare solo quando la sua destinazione sarà consentita.",
+        "blockedLocalBody_many": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
+        "blockedLocalBody_other": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
+        "blockedLocalPast_one": "In questa importazione, {{number}} canale puntava a una destinazione della rete domestica non consentita.",
+        "blockedLocalPast_many": "In questa importazione, {{number}} di canali puntavano a destinazioni della rete domestica non consentite.",
+        "blockedLocalPast_other": "In questa importazione, {{number}} canali puntavano a destinazioni della rete domestica non consentite."
       },
       "channels": {
         "title": "Canali",
@@ -3524,7 +3524,6 @@
       "netTargets": {
         "step": "2a · Destinazioni fisse nella rete domestica",
         "panel": "Destinazioni nella rete domestica",
-        "intro": "Consenti una per una ogni destinazione della rete domestica che questa sorgente può raggiungere: per ogni destinazione un indirizzo e una porta, per esempio 192.168.1.20 e 9981 oppure il gruppo multicast 239.10.0.1 e 5000. Se inserisci un nome host, Slouchcat lo risolve durante la verifica e salva gli indirizzi trovati.",
         "none": "Ancora nessuna destinazione consentita.",
         "label": "Destinazioni fisse nella rete domestica",
         "fromHostname": "da {{hostname}}",
@@ -3631,9 +3630,9 @@
           "badUrl": "Indirizzo non valido. UDP e RTP sono in ascolto solo su porte da 1024 in su.",
           "protocol": "Scegli come Slouchcat raggiunge la destinazione: recupero via HTTP o ricezione via UDP o RTP.",
           "privilegedPort": "UDP e RTP sono in ascolto solo su porte da 1024 in su.",
-          "tooFast_one": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} secondo, poi scegli di nuovo «{{check}}». Le destinazioni già aggiunte restano.",
-          "tooFast_many": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} di secondi, poi scegli di nuovo «{{check}}». Le destinazioni già aggiunte restano.",
-          "tooFast_other": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} secondi, poi scegli di nuovo «{{check}}». Le destinazioni già aggiunte restano."
+          "tooFast_one": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} secondo, poi scegli di nuovo «{{check}}». Le destinazioni che hai già aggiunto restano nella lista.",
+          "tooFast_many": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} di secondi, poi scegli di nuovo «{{check}}». Le destinazioni che hai già aggiunto restano nella lista.",
+          "tooFast_other": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} secondi, poi scegli di nuovo «{{check}}». Le destinazioni che hai già aggiunto restano nella lista."
         },
         "toStep": "Torna al passaggio 2: conferma destinazione",
         "open": "Apri destinazioni nella rete domestica",
@@ -3687,9 +3686,15 @@
           "sender": "Inserisci l’indirizzo del mittente da cui arriva lo stream, preso da una di queste reti.",
           "port": "Usa la porta della stessa riga e la ricezione tramite UDP o RTP.",
           "checkWide": "Scegli «{{check}}». Per una rete dai poi la seconda conferma. Quindi scegli «{{take}}».",
-          "several": "Per ogni altra destinazione ricomincia dall’inserimento. Puoi salvare più destinazioni insieme, al più tardi {{minutes}} minuti dopo la prima «{{check}}».",
           "revokeFirst": "Più sotto, revoca prima una destinazione che non ti serve. Poi «{{add}}» ricompare.",
-          "widen": "Se ci sono voci in attesa su un’altra porta, includila in una destinazione: revoca la destinazione e inseriscila di nuovo con un intervallo di porte che comprenda entrambe le porte. Funziona se dalla porta più bassa alla più alta ci sono al massimo {{ports}} porte."
+          "several": "Inserisci ogni altra destinazione allo stesso modo.",
+          "together": "Puoi salvare più destinazioni insieme, al più tardi {{minutes}} minuti dopo il primo «{{check}}».",
+          "saveWizard": "Conferma l’autorizzazione e scegli «{{next}}». Le destinazioni vengono salvate solo con «{{apply}}», al più tardi {{minutes}} minuti dopo il primo «{{check}}».",
+          "widenRange_one": "Ci sono ancora canali in attesa sulla porta {{port}}. Se si trovano nella rete della tua destinazione in {{network}} senza la porta {{port}}, revoca quella destinazione e inseriscila di nuovo con l’intervallo {{from}}–{{to}}.",
+          "widenRange_many": "Ci sono ancora canali in attesa sulla porta {{port}}. Revoca ciascuna delle tue destinazioni in {{network}} nella cui rete si trovano e inseriscila di nuovo con l’intervallo {{from}}–{{to}}. Slouchcat non mostra quali destinazioni siano: nel dubbio, tutte le {{count}} di destinazioni senza la porta {{port}}.",
+          "widenRange_other": "Ci sono ancora canali in attesa sulla porta {{port}}. Revoca ciascuna delle tue destinazioni in {{network}} nella cui rete si trovano e inseriscila di nuovo con l’intervallo {{from}}–{{to}}. Slouchcat non mostra quali destinazioni siano: nel dubbio, tutte le {{count}} destinazioni senza la porta {{port}}.",
+          "widenFar": "La porta {{port}} è troppo lontana dalle porte delle tue destinazioni in {{network}}: un intervallo che le comprenda tutte avrebbe più di {{ports}} porte. Per questi canali ci sarà posto solo se revochi destinazioni che non ti servono.",
+          "afterRevoke": "Dopo la revoca, «{{add}}» ricompare con i passaggi per inserire una destinazione."
         },
         "progress": "Destinazioni confermate: {{confirmed}} su un massimo di {{max}}",
         "unsavedCount": "non ancora salvate: {{number}}",
@@ -3708,14 +3713,19 @@
           "v6": "Con IPv6 Slouchcat mostra reti /64. Una destinazione comprende al massimo una rete /124, cioè 16 indirizzi. Per questo nemmeno {{max}} destinazioni coprono mai un’intera rete /64. Usa solo i gruppi o le piccole reti che ti servono davvero."
         },
         "limitTitle": "Tutte le {{max}} destinazioni di questa sorgente sono occupate",
-        "limitBody_one": "{{number}} voce resta ancora fuori e rimane bloccata. Slouchcat non consente altre destinazioni per una sorgente.",
-        "limitBody_many": "{{number}} di voci restano ancora fuori e rimangono bloccate. Slouchcat non consente altre destinazioni per una sorgente.",
-        "limitBody_other": "{{number}} voci restano ancora fuori e rimangono bloccate. Slouchcat non consente altre destinazioni per una sorgente.",
-        "limitUnsaved": "Tutte le {{max}} destinazioni sono occupate. Dopo il salvataggio vedrai se ci sono ancora voci in attesa.",
         "maxNext": "Per un’altra destinazione, prima revocane o rimuovine una.",
         "interfaceMissing": "Nessuna interfaccia scelta",
         "interfaceMissingBody": "Senza interfaccia Slouchcat non riceve nulla tramite UDP, RTP o multicast per questa sorgente, nemmeno dalle destinazioni confermate.",
-        "summaryNoInterface": "interfaccia mancante"
+        "summaryNoInterface": "interfaccia mancante",
+        "intro": "Consenti ogni destinazione della rete domestica che questa sorgente può raggiungere. Una destinazione è un indirizzo con una porta, per esempio 192.168.1.20 e 9981 oppure il gruppo multicast 239.10.0.1 e 5000; con «{{wide}}» anche una piccola rete o un intervallo di porte. Slouchcat risolve un nome host durante la verifica e salva gli indirizzi trovati.",
+        "own": "Le tue destinazioni in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} con {{ports}}",
+        "ownGroup_many": "{{count}} con {{ports}}",
+        "ownGroup_other": "{{count}} con {{ports}}",
+        "limitBody_one": "{{number}} canale è ancora fuori da queste destinazioni e resta bloccato. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitBody_many": "{{number}} di canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitBody_other": "{{number}} canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitUnsaved": "Tutte le {{max}} destinazioni sono occupate. Dopo il salvataggio vedrai se ci sono ancora canali in attesa."
       },
       "refresh": {
         "byHand": "solo a mano",
@@ -4380,7 +4390,6 @@
           "cardChecks": "Controllo dei canali inattivi",
           "idleCheck": "Controlla i canali inattivi",
           "idleCheckHelp": "Canali preferiti e canali con pianificazione prima della loro fascia oraria; un controllo alla volta, mai su una sorgente da cui si sta ricevendo.",
-          "idleCheckSix": "Con un intervallo di 6 ore, un canale preferito viene controllato fino a quattro volte al giorno.",
           "idleCheckEvery_one": "ogni ora",
           "idleCheckEvery_many": "ogni {{count}} di ore",
           "idleCheckEvery_other": "ogni {{count}} ore",
@@ -4394,7 +4403,8 @@
           "toDiagnostics": "Diagnosi",
           "saved": "Impostazioni di ricezione salvate.",
           "sourcesMeta": "Precarica per {{number}} di {{max}} sorgenti",
-          "sourcesMetaNone": "Precarica per nessuna sorgente"
+          "sourcesMetaNone": "Precarica per nessuna sorgente",
+          "idleCheckSix": "Ogni 6 ore: Slouchcat controlla un canale preferito fino a quattro volte al giorno."
         },
         "overHalfTitle": "I canali ricevuti in modo permanente e secondo una pianificazione occupano più della metà degli ingressi.",
         "overHalfBody": "Se uno di essi è in corso senza spettatori, lascia il posto ai nuovi spettatori; la ricezione permanente ha allora delle interruzioni.",
@@ -4518,12 +4528,12 @@
         "waiting_one": "{{number}} canale in attesa",
         "waiting_many": "{{number}} di canali in attesa",
         "waiting_other": "{{number}} canali in attesa",
-        "waitingEntries_one": "{{number}} voce in attesa",
-        "waitingEntries_many": "{{number}} di voci in attesa",
-        "waitingEntries_other": "{{number}} voci in attesa",
-        "stillWaiting_one": "{{number}} voce è ancora in attesa dell’autorizzazione.",
-        "stillWaiting_many": "{{number}} di voci sono ancora in attesa dell’autorizzazione.",
-        "stillWaiting_other": "{{number}} voci sono ancora in attesa dell’autorizzazione."
+        "stillWaiting_one": "{{number}} canale è ancora in attesa di autorizzazione.",
+        "stillWaiting_many": "{{number}} di canali sono ancora in attesa di autorizzazione.",
+        "stillWaiting_other": "{{number}} canali sono ancora in attesa di autorizzazione.",
+        "stillWaitingAll_one": "Contando quelli disattivati: {{number}}.",
+        "stillWaitingAll_many": "Contando quelli disattivati: {{number}}.",
+        "stillWaitingAll_other": "Contando quelli disattivati: {{number}}."
       }
     },
     "editor": {
