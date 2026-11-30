@@ -1,3 +1,4 @@
+import type { components } from '@slouchcat/api-client';
 import { expect, test } from './fixtures';
 import {
   channel,
@@ -13,6 +14,8 @@ import {
   stubLive,
 } from './admin-live-stubs';
 import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
+
+type Schemas = components['schemas'];
 
 // LA-11, the mapping of channels to EPG channels (concept 28, 15 section 3.11, 09 5; AK-L-211):
 // the counts per kind as a filter in the address, «Bestätigen», «Alle sicheren übernehmen» after a
@@ -36,12 +39,20 @@ test('LA-11: filter, confirm, apply all sure ones, change, without and auto @key
     if (method === 'GET' && path === '/epg/channels') return epgChannels;
     if (method === 'POST' && path === '/epg/mappings/accept-suggestions') {
       const body = calls.at(-1)?.body as { allRank?: number };
-      return { accepted: body.allRank === 90 ? 3 : 1 };
+      return {
+        accepted: body.allRank === 90 ? 3 : 1,
+      } satisfies Schemas['LiveEpgSuggestionAccepted'];
     }
     if (method === 'PUT' && path === '/epg/mappings/1')
-      return { ...epgMapping(1), mode: 'manual', reason: 'admin' };
-    if (method === 'PUT' && path === '/epg/mappings/3') return { ...epgMapping(3), mode: 'none' };
-    if (method === 'POST' && path === '/epg/mappings/auto') return { mapped: 9, remaining: 3 };
+      return {
+        ...epgMapping(1),
+        mode: 'manual',
+        reason: 'admin',
+      } satisfies Schemas['LiveEpgMapping'];
+    if (method === 'PUT' && path === '/epg/mappings/3')
+      return { ...epgMapping(3), mode: 'none' } satisfies Schemas['LiveEpgMapping'];
+    if (method === 'POST' && path === '/epg/mappings/auto')
+      return { mapped: 9, remaining: 3 } satisfies Schemas['LiveEpgAutoMappingResult'];
     return undefined;
   });
   await page.goto('/admin/live/epg?tab=mapping');
@@ -182,7 +193,7 @@ test('LA-06 «Programmdaten» and the merge «Programmdaten von» @keyboard', as
         body.mode === 'none'
           ? { mode: 'none' }
           : { ...epg, mode: 'manual', reason: 'admin', epgSourceId: 2, xmltvId: 'eins.hd.invalid' };
-      return { ...epgMapping(1), ...epg };
+      return { ...epgMapping(1), ...epg } satisfies Schemas['LiveEpgMapping'];
     }
     return undefined;
   });

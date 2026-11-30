@@ -45,8 +45,10 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
       return epgMappingPage(url.searchParams.getAll('mode'));
     if (method === 'GET' && /^\/epg\/sources\/\d+\/imports$/.test(path))
       return path === '/epg/sources/3/imports' ? [epgHeldImport] : epgImports;
-    if (method === 'POST' && path === '/epg/sources/3/accept-held') return { jobId: 51 };
-    if (method === 'POST' && path === '/epg/sources/1/refresh') return { jobId: 52 };
+    if (method === 'POST' && path === '/epg/sources/3/accept-held')
+      return { jobId: 51 } satisfies components['schemas']['LiveJobAccepted'];
+    if (method === 'POST' && path === '/epg/sources/1/refresh')
+      return { jobId: 52 } satisfies components['schemas']['LiveJobAccepted'];
     if (method === 'POST' && path === '/epg/source-tests') {
       const body = calls.at(-1)?.body as { localTargets?: unknown[]; epgSourceId?: number };
       return body.epgSourceId === undefined && !body.localTargets ? epgTestLocal : epgTestOk;
@@ -370,7 +372,7 @@ test('LA-10: no EPG source yet, and LA-01 «Programmdaten» with its attention @
           { kind: 'channels_without_epg', count: 12, since: Date.now() - 120 * 60_000 },
           { kind: 'reminders_paused', since: Date.now() - 10 * 60_000 },
         ],
-      };
+      } satisfies components['schemas']['LiveOverview'];
     return undefined;
   });
   await page.goto('/admin/live/epg');

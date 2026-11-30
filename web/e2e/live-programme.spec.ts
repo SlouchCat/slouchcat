@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { components } from '@slouchcat/api-client';
 import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
 import {
@@ -65,7 +66,7 @@ async function stubProgrammes(page: Page, options: { reminders?: boolean } = {})
           { name: 'Krimi', count: 2 },
           { name: 'Show', count: 1 },
         ],
-      };
+      } satisfies components['schemas']['LiveHome'];
     }
     if (method === 'GET' && path === '/reminders') return reminderPage(reminders);
     if (method === 'POST' && path === '/reminders') {
@@ -101,7 +102,7 @@ async function stubProgrammes(page: Page, options: { reminders?: boolean } = {})
         offset: 0,
         genres: [{ name: 'Krimi', count: hits.length }],
         missingEpgChannels: 1,
-      };
+      } satisfies components['schemas']['LiveProgrammeSearchPage'];
     }
     const details = /^\/programmes\/(.+)$/.exec(path);
     if (method === 'GET' && details) {

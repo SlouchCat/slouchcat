@@ -24,7 +24,11 @@ export const containmentUnavailable = {
  * The network of the container (stage H, `LiveOverview.network`): bridge mode, two interfaces of
  * the test range, the second without multicast. Addresses are test values, never chosen (`17`).
  */
-export function network(options: { mode?: string; multicastSuspectMissing?: boolean } = {}) {
+type Network = NonNullable<Schemas['LiveOverview']['network']>;
+
+export function network(
+  options: { mode?: Network['mode']; multicastSuspectMissing?: boolean } = {},
+) {
   return {
     mode: options.mode ?? 'bridge',
     interfaces: [
@@ -32,14 +36,14 @@ export function network(options: { mode?: string; multicastSuspectMissing?: bool
       { name: 'eth1', addresses: ['10.0.0.5'], multicast: false },
     ],
     multicastSuspectMissing: options.multicastSuspectMissing ?? false,
-  };
+  } satisfies Network;
 }
 
 export function overview(
   options: {
     hasSource?: boolean;
-    containment?: object;
-    network?: object;
+    containment?: Schemas['LiveOverview']['containment'];
+    network?: Schemas['LiveOverview']['network'];
     localTargets?: number;
     localTargetSources?: number;
   } = {},
@@ -84,7 +88,7 @@ export function overview(
     setup: { hasSource, hasChannels: hasSource, accountsEnabled: hasSource ? 1 : 0 },
     containment: options.containment ?? { state: 'available' },
     ...(options.network ? { network: options.network } : {}),
-  };
+  } satisfies Schemas['LiveOverview'];
 }
 
 export const config = {
