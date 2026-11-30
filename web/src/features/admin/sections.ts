@@ -49,6 +49,7 @@ export interface AdminSection {
     | 'liveReception'
     | 'liveStreams'
     | 'liveDiagnostics'
+    | 'liveStorage'
     | 'accounts'
     | 'devices'
     | 'streams'
@@ -89,7 +90,7 @@ export const adminSections: readonly AdminSection[] = [
   { key: 'radio', href: paths.adminRadio, icon: 'radio', area: 'media' },
   // A page of its own in the area since the redesign; «Metadaten» keeps its link to it.
   { key: 'audiobookSources', href: paths.adminAudiobookSources, icon: 'book', area: 'media' },
-  // Live TV (concept 28, 15 section 1.1): the pages of stages 1a to 3; a page of a later stage
+  // Live TV (concept 28, 15 section 1.1): the pages of stages 1a to 4; a page of a later stage
   // is missing until it is built (no empty tab).
   { key: 'liveOverview', href: paths.adminLive, icon: 'grid', area: 'livetv' },
   { key: 'liveSources', href: paths.adminLiveSources, icon: 'list', area: 'livetv' },
@@ -98,6 +99,8 @@ export const adminSections: readonly AdminSection[] = [
   { key: 'liveReception', href: paths.adminLiveReception, icon: 'sliders', area: 'livetv' },
   { key: 'liveStreams', href: paths.adminLiveStreams, icon: 'play', area: 'livetv' },
   { key: 'liveDiagnostics', href: paths.adminLiveDiagnostics, icon: 'activity', area: 'livetv' },
+  // Timeshift (stage 4); the recordings join this page with their stage.
+  { key: 'liveStorage', href: paths.adminLiveStorage, icon: 'disk', area: 'livetv' },
   { key: 'accounts', href: paths.adminAccounts, icon: 'users', area: 'people' },
   { key: 'devices', href: paths.adminDevices, icon: 'monitor', area: 'people' },
   { key: 'streams', href: paths.adminStreams, icon: 'play', area: 'people' },

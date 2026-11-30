@@ -1,6 +1,6 @@
 import type { components } from '@slouchcat/api-client';
 
-// The schemas of live TV in the administration (contract 1.50.0), named once for the pages.
+// The schemas of live TV in the administration (contract 1.51.0), named once for the pages.
 type Schemas = components['schemas'];
 
 export type LiveOverview = Schemas['LiveOverview'];
@@ -92,6 +92,17 @@ export type LiveDeferral = Schemas['LiveDeferral'];
 export type LiveDeferralCause = Schemas['LiveDeferralCause'];
 export type LiveDeferredChannel = Schemas['LiveDeferredChannel'];
 export type LiveSourceHint = Schemas['LiveSourceHint'];
+// Timeshift and its storage location (stage 4, contract 1.51.0).
+export type LiveTimeshiftConfig = Schemas['LiveTimeshiftConfig'];
+export type LiveTimeshiftConfigUpdate = Schemas['LiveTimeshiftConfigUpdate'];
+export type LiveTimeshiftMinutes = Schemas['LiveTimeshiftMinutes'];
+export type LiveStorage = Schemas['LiveStorage'];
+export type LiveStorageLocation = Schemas['LiveStorageLocation'];
+export type LiveStorageHealth = Schemas['LiveStorageHealth'];
+export type LiveStorageOrphans = Schemas['LiveStorageOrphans'];
+export type LiveStorageCandidate = Schemas['LiveStorageCandidate'];
+export type LiveStorageCheck = Schemas['LiveStorageCheck'];
+export type LiveStorageValidation = Schemas['LiveStorageValidation'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

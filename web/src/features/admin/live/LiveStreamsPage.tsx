@@ -406,6 +406,8 @@ function IngestDetails({ ingest }: { ingest: LiveIngest }) {
                 {[
                   viewer.deviceName ?? t('admin.streams.unknownDevice'),
                   t(`admin.live.streams.mode.${viewer.mode}`),
+                  // Behind the live edge, from the viewer's own buffer (stage 4).
+                  ...(viewer.shifted ? [t('admin.live.streams.shifted')] : []),
                   // The picture plays without its sound, and why (contract 1.46.0).
                   ...(viewer.audioOmitted
                     ? [t(`admin.live.streams.audioOmitted.${viewer.audioOmitted}`)]

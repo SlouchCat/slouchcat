@@ -47,6 +47,7 @@ export const liveAdminKeys = {
   epgSources: ['admin', 'live', 'epg', 'sources'] as const,
   epgMappings: ['admin', 'live', 'epg', 'mappings'] as const,
   schedules: ['admin', 'live', 'schedules'] as const,
+  storage: ['admin', 'live', 'storage'] as const,
 };
 
 export const liveOverviewQuery = queryOptions({
@@ -544,3 +545,32 @@ export const liveStrategyCountQuery = (strategy: LiveStrategyFilter) =>
         )
       ).total,
   });
+
+/** The storage location «Timeshift» with its sums and the orphans (LA-16, stage 4): no buffer. */
+export const liveStorageQuery = queryOptions({
+  queryKey: liveAdminKeys.storage,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/storage', { signal })),
+});
+
+/** The writable mounted folders the location may move to; only these are accepted (rule 4). */
+export const liveStorageCandidatesQuery = queryOptions({
+  queryKey: [...liveAdminKeys.storage, 'candidates'] as const,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/storage/candidates', { signal })),
+});
+
+const TIMESHIFT_ROLE = { params: { path: { role: 'timeshift' } } } as const;
+
+/** Checks a candidate without changing anything (step 2 of «Ort ändern …»). */
+export const validateLiveStorage = (path: string) =>
+  request(api.POST('/admin/live/storage/{role}/validate', { ...TIMESHIFT_ROLE, body: { path } }));
+
+/** Moves the location: new buffers go there, running ones stay at the old place. */
+export const setLiveStorage = (path: string) =>
+  request(api.PUT('/admin/live/storage/{role}', { ...TIMESHIFT_ROLE, body: { path } }));
+
+/** Checks the location in use now, like the server does every minute. */
+export const checkLiveStorage = () =>
+  request(api.POST('/admin/live/storage/{role}/check', TIMESHIFT_ROLE));
+
+/** Deletes the files of ended buffers now; never a running buffer. */
+export const cleanupLiveStorage = () => request(api.POST('/admin/live/storage/cleanup'));

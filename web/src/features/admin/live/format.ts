@@ -262,14 +262,28 @@ const ATTENTION_KINDS = new Set([
   'reminders_paused',
   // Reception (stage 3, contract 1.50.0): a permanent or scheduled channel deferred > 10 min.
   'channel_deferred',
+  // The storage location «Timeshift» (stage 4, contract 1.51.0); its health is the code.
+  'storage_problem',
 ]);
+
+/** The healths of a location with a sentence of their own (`LiveStorageHealth` but `ready`). */
+const STORAGE_PROBLEMS = new Set(['low', 'full', 'missing', 'unwritable']);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
 export const attentionTone = (entry: LiveAttention): 'danger' | 'warning' =>
-  entry.kind === 'channel_disturbed' || entry.kind === 'source_access_check' ? 'danger' : 'warning';
+  entry.kind === 'channel_disturbed' ||
+  entry.kind === 'source_access_check' ||
+  // Almost full still works; every other problem of the location ends the buffers.
+  (entry.kind === 'storage_problem' && entry.code !== 'low')
+    ? 'danger'
+    : 'warning';
 
 /** The sentence of an attention entry, built from its kind and fields. */
 export function attentionText(t: TFunction, entry: LiveAttention, time: string): string {
+  if (entry.kind === 'storage_problem' && entry.code && STORAGE_PROBLEMS.has(entry.code))
+    return t(`admin.live.attention.storage.${entry.code}` as 'admin.live.attention.storage.full', {
+      time,
+    });
   const values = {
     channel: entry.channelName ?? '',
     source: entry.sourceName ?? entry.epgSourceName ?? '',

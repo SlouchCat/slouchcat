@@ -534,3 +534,61 @@
   letter-spacing: var(--sc-font-letter-spacing-caps);
   text-transform: uppercase;
 }
+
+/* A folder inside the container (LA-16): its path breaks anywhere instead of leaving its card. */
+.path {
+  font-family: var(--sc-font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+/* The steps of «Ort ändern …» fill the width of their dialog. */
+.wizard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  min-width: 0;
+}
+
+/* The checks of a new folder («Ort ändern …»): the icon in its state, the text in full contrast. */
+.checkSummary {
+  margin: 0;
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+}
+
+.check > svg {
+  flex: none;
+  margin-block-start: var(--sc-space-1);
+}
+
+.check[data-result='ok'] > svg {
+  color: var(--sc-color-state-success);
+}
+
+.check[data-result='warning'] > svg {
+  color: var(--sc-color-state-warning);
+}
+
+.check[data-result='failed'] > svg {
+  color: var(--sc-color-state-danger);
+}
+
+.checkText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

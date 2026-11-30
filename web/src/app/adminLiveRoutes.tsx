@@ -4,13 +4,14 @@ import {
   liveDiagnosticsSearch,
   liveEpgSearch,
   liveReceptionSearch,
+  liveStorageSearch,
 } from '@/features/admin/live/search';
 
 /**
  * The pages of live TV in the administration (concept 28, 15 section 1.1, stage 1a), below the
  * administration's layout: the overview, the sources with their form and import, the channels
- * with the editor in `?edit=`, the programme data (stage 2), the reception (stage 3), the receivers
- * and the diagnosis. The router only mounts them.
+ * with the editor in `?edit=`, the programme data (stage 2), the reception (stage 3), the receivers,
+ * the diagnosis, and Timeshift with its storage (stage 4). The router only mounts them.
  */
 export function adminLiveRoutes<TParent extends AnyRoute>(parent: TParent) {
   const overview = createRoute({
@@ -98,6 +99,15 @@ export function adminLiveRoutes<TParent extends AnyRoute>(parent: TParent) {
       'LiveDiagnosticsPage',
     ),
   });
+  const storage = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/storage',
+    validateSearch: liveStorageSearch,
+    component: lazyRouteComponent(
+      () => import('@/features/admin/live/LiveStoragePage'),
+      'LiveStoragePage',
+    ),
+  });
   return [
     overview,
     sources,
@@ -109,5 +119,6 @@ export function adminLiveRoutes<TParent extends AnyRoute>(parent: TParent) {
     reception,
     streams,
     diagnostics,
+    storage,
   ] as const;
 }
