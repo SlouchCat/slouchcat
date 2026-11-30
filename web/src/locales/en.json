@@ -10967,13 +10967,31 @@
         "quality": "Quality",
         "help": "This help",
         "back": "Close the menu, otherwise leave the player",
-        "guide": "Guide over the picture"
+        "guide": "Guide over the picture",
+        "pause": "Pause or resume, also with the space bar",
+        "seek": "Back or forward 10 seconds, 60 seconds with Shift",
+        "toLive": "Back to live, also with the End key"
       },
       "listFiltered": "Filtered list",
       "audioButton": "Audio: {{track}}",
       "qualityButton": "Quality: {{quality}}",
       "audioOmitted": "The sound of this channel needs a conversion, and the containment for it is not available on this server. The picture plays without sound.",
-      "guide": "Guide"
+      "guide": "Guide",
+      "seekBar": "Time shift",
+      "position": "{{time}}, {{offset}} behind live",
+      "positionLive": "{{time}}, live",
+      "positionPaused": "{{time}}, paused",
+      "shiftedPill": "−{{offset}} · Back to live",
+      "shiftedLabel": "{{offset}} behind live, back to live",
+      "pausedPill": "Paused · −{{offset}}",
+      "pausedLabel": "Paused, {{offset}} behind live, back to live",
+      "sinceMax": "from {{time}} (at most {{duration}})",
+      "liveEdge": "Live {{time}}",
+      "programmeFrom": "from {{time}} {{title}}",
+      "programmeLater": "{{title}} {{time}} (later)",
+      "programmeProgress": "Programme progress",
+      "seeking": "Jumping to {{time}} …",
+      "shortened": "The time shift was shortened: back to {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} is not reachable right now. Slouchcat keeps trying.",
@@ -11003,7 +11021,10 @@
       "pressAgain": "Press again to switch",
       "switch": "Switch",
       "stay": "Stay",
-      "dontAsk": "Don’t ask again"
+      "dontAsk": "Don’t ask again",
+      "title": "Switch to {{channel}}?",
+      "confirmPaused": "Playback is paused, {{offset}} behind live. Switching channels discards it.",
+      "thisDevice": "Applies only on this device."
     },
     "rec": {
       "record": "Record",
@@ -11096,7 +11117,8 @@
         "body": "{{name}} will then see all channels and programmes without an age check.",
         "action": "Turn on",
         "cancel": "Cancel"
-      }
+      },
+      "summaryTimeshift": "Timeshift: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK picks up a row. Move it with ↑ and ↓, OK puts it down, Back cancels.",

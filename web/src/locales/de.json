@@ -10967,13 +10967,31 @@
         "quality": "Qualität",
         "help": "Diese Hilfe",
         "back": "Menü schliessen, sonst Player verlassen",
-        "guide": "Programm über dem Bild"
+        "guide": "Programm über dem Bild",
+        "pause": "Anhalten oder weiter, auch mit der Leertaste",
+        "seek": "10 Sekunden zurück oder vor, mit Umschalttaste 60 Sekunden",
+        "toLive": "Zurück zu Live, auch mit der Taste Ende"
       },
       "listFiltered": "Gefilterte Liste",
       "audioButton": "Ton: {{track}}",
       "qualityButton": "Qualität: {{quality}}",
       "audioOmitted": "Der Ton dieses Senders braucht eine Umwandlung, und die Sperre dafür ist auf diesem Server nicht verfügbar. Das Bild läuft ohne Ton.",
-      "guide": "Programm"
+      "guide": "Programm",
+      "seekBar": "Zeitversatz",
+      "position": "{{time}}, {{offset}} zeitversetzt",
+      "positionLive": "{{time}}, live",
+      "positionPaused": "{{time}}, pausiert",
+      "shiftedPill": "−{{offset}} · Zurück zu Live",
+      "shiftedLabel": "{{offset}} zeitversetzt, zurück zu Live",
+      "pausedPill": "Pausiert · −{{offset}}",
+      "pausedLabel": "Pausiert, {{offset}} zeitversetzt, zurück zu Live",
+      "sinceMax": "ab {{time}} (höchstens {{duration}})",
+      "liveEdge": "Live {{time}}",
+      "programmeFrom": "ab {{time}} {{title}}",
+      "programmeLater": "{{title}} {{time}} (später)",
+      "programmeProgress": "Fortschritt der Sendung",
+      "seeking": "Springe zu {{time}} …",
+      "shortened": "Der Zeitversatz wurde gekürzt: zurück bis {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} ist gerade nicht erreichbar. Slouchcat versucht es weiter.",
@@ -11003,7 +11021,10 @@
       "pressAgain": "Nochmals drücken zum Wechseln",
       "switch": "Wechseln",
       "stay": "Bleiben",
-      "dontAsk": "Nicht mehr fragen"
+      "dontAsk": "Nicht mehr fragen",
+      "title": "Zu {{channel}} wechseln?",
+      "confirmPaused": "Die Wiedergabe ist angehalten, {{offset}} hinter Live. Beim Senderwechsel geht das verloren.",
+      "thisDevice": "Gilt nur auf diesem Gerät."
     },
     "rec": {
       "record": "Aufnehmen",
@@ -11096,7 +11117,8 @@
         "body": "{{name}} sieht dann alle Sender und Sendungen ohne Altersprüfung.",
         "action": "Einschalten",
         "cancel": "Abbrechen"
-      }
+      },
+      "summaryTimeshift": "Timeshift: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK nimmt eine Zeile auf. Mit ↑ und ↓ verschieben, OK legt ab, Zurück bricht ab.",
