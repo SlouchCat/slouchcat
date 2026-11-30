@@ -17581,7 +17581,8 @@ export interface components {
                 alertUsedOnly: boolean;
                 /**
                  * @description Since contract 1.50.0 (05 9.5). How often idle favourites and channels with a schedule
-                 *     before their window are checked, in hours; 0 = no checks (default 6).
+                 *     before their window are checked, in hours; 0 = no checks (default 24). A channel is never
+                 *     checked again before this time passed.
                  * @enum {integer}
                  */
                 idleCheckHours?: 0 | 6 | 24;
@@ -17641,7 +17642,8 @@ export interface components {
                 alertUsedOnly?: boolean;
                 /**
                  * @description Since contract 1.50.0 (05 9.5). How often idle favourites and channels with a schedule
-                 *     before their window are checked, in hours; 0 = no checks (default 6).
+                 *     before their window are checked, in hours; 0 = no checks (default 24). A channel is never
+                 *     checked again before this time passed.
                  * @enum {integer}
                  */
                 idleCheckHours?: 0 | 6 | 24;

@@ -154,8 +154,8 @@ func TestLiveForeignKeysHaveIndexes(t *testing.T) {
 	for _, r := range textRows(t, db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'live_*' AND name <> 'live_config' ORDER BY name`) {
 		tables = append(tables, r[0])
 	}
-	if len(tables) != 25 {
-		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b, the 4 of stage 2 and the 2 of stage 3 besides live_config", tables)
+	if len(tables) != 26 {
+		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b, the 4 of stage 2 and the 3 of stage 3 besides live_config", tables)
 	}
 	partial := regexp.MustCompile(`(?is)\bWHERE\s+(\w+)\s+IS\s+NOT\s+NULL\s*$`)
 	for _, table := range tables {

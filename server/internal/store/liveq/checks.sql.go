@@ -9,6 +9,16 @@ import (
 	"context"
 )
 
+const deleteLiveChannelCheck = `-- name: DeleteLiveChannelCheck :exec
+DELETE FROM live_channel_checks WHERE channel_id = ?1
+`
+
+// A first check that made no connection after all.
+func (q *Queries) DeleteLiveChannelCheck(ctx context.Context, channelID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteLiveChannelCheck, channelID)
+	return err
+}
+
 const getLiveChannelTrackFlags = `-- name: GetLiveChannelTrackFlags :one
 
 SELECT no_audio, no_video FROM live_channels WHERE id = ?
@@ -20,8 +30,8 @@ type GetLiveChannelTrackFlagsRow struct {
 }
 
 // The reads of the monitoring and of the checks of resting channels (concept 28 stage 3, streaming
-// 9.3 and 9.5, package live monitor.go and checks.go). Reads only. No address, credential or
-// programme title.
+// 9.3 and 9.5, package live monitor.go and checks.go), and the last check of each channel. No
+// address, credential or programme title.
 // What the administrator set for a channel: it has no sound or no picture although a source
 // announces one (streaming 9.3); the monitoring then expects no data on that track.
 func (q *Queries) GetLiveChannelTrackFlags(ctx context.Context, id int64) (GetLiveChannelTrackFlagsRow, error) {
@@ -31,25 +41,64 @@ func (q *Queries) GetLiveChannelTrackFlags(ctx context.Context, id int64) (GetLi
 	return i, err
 }
 
-const listLiveCheckChannels = `-- name: ListLiveCheckChannels :many
-SELECT id FROM live_visible_channels ORDER BY coalesce(number, 2147483647), id
+const listLiveChannelChecks = `-- name: ListLiveChannelChecks :many
+SELECT channel_id, checked_at, reason FROM live_channel_checks
 `
 
-// Every visible channel in channel number order: the other channels of the night check, only when
-// the administrator turned it on (idle_check_others, interpretation Z-7).
-func (q *Queries) ListLiveCheckChannels(ctx context.Context) ([]int64, error) {
+// The last check of every channel (migration 00097), read once at the start of the server.
+func (q *Queries) ListLiveChannelChecks(ctx context.Context) ([]LiveChannelCheck, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelChecks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveChannelCheck{}
+	for rows.Next() {
+		var i LiveChannelCheck
+		if err := rows.Scan(&i.ChannelID, &i.CheckedAt, &i.Reason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveCheckChannels = `-- name: ListLiveCheckChannels :many
+SELECT c.id,
+       CAST(coalesce((SELECT s.source_id FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+                      WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1
+                        AND s.state NOT IN ('local_not_allowed', 'drm', 'encrypted', 'unsupported')
+                      ORDER BY s.rank, s.id LIMIT 1), 0) AS INTEGER) AS source_id
+FROM live_visible_channels c
+ORDER BY coalesce(c.number, 2147483647), c.id
+`
+
+type ListLiveCheckChannelsRow struct {
+	ID       int64
+	SourceID int64
+}
+
+// Every visible channel with that source in channel number order: the other channels of the night
+// check, only when the administrator turned it on (idle_check_others, interpretation Z-7).
+func (q *Queries) ListLiveCheckChannels(ctx context.Context) ([]ListLiveCheckChannelsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveCheckChannels)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []ListLiveCheckChannelsRow{}
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var i ListLiveCheckChannelsRow
+		if err := rows.Scan(&i.ID, &i.SourceID); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -61,25 +110,37 @@ func (q *Queries) ListLiveCheckChannels(ctx context.Context) ([]int64, error) {
 }
 
 const listLiveCheckFavorites = `-- name: ListLiveCheckFavorites :many
-SELECT DISTINCT f.channel_id FROM live_favorites f
-JOIN live_visible_channels c ON c.id = f.channel_id
-ORDER BY f.channel_id
+SELECT c.id,
+       CAST(coalesce((SELECT s.source_id FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+                      WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1
+                        AND s.state NOT IN ('local_not_allowed', 'drm', 'encrypted', 'unsupported')
+                      ORDER BY s.rank, s.id LIMIT 1), 0) AS INTEGER) AS source_id
+FROM live_visible_channels c
+WHERE c.id IN (SELECT f.channel_id FROM live_favorites f)
+ORDER BY c.id
 `
 
-// The visible channels that are a favourite of any profile (streaming 9.5 rule 1).
-func (q *Queries) ListLiveCheckFavorites(ctx context.Context) ([]int64, error) {
+type ListLiveCheckFavoritesRow struct {
+	ID       int64
+	SourceID int64
+}
+
+// The visible channels that are a favourite of any profile (streaming 9.5 rule 1), each with the
+// source a check would most likely connect to: the one of its first present entry of an enabled
+// source that is not barred by its state; 0 without one. The check itself asks the resolver.
+func (q *Queries) ListLiveCheckFavorites(ctx context.Context) ([]ListLiveCheckFavoritesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveCheckFavorites)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []ListLiveCheckFavoritesRow{}
 	for rows.Next() {
-		var channel_id int64
-		if err := rows.Scan(&channel_id); err != nil {
+		var i ListLiveCheckFavoritesRow
+		if err := rows.Scan(&i.ID, &i.SourceID); err != nil {
 			return nil, err
 		}
-		items = append(items, channel_id)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -88,4 +149,21 @@ func (q *Queries) ListLiveCheckFavorites(ctx context.Context) ([]int64, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveLiveChannelCheck = `-- name: SaveLiveChannelCheck :exec
+INSERT INTO live_channel_checks (channel_id, checked_at, reason) VALUES (?1, ?2, ?3)
+ON CONFLICT (channel_id) DO UPDATE SET checked_at = excluded.checked_at, reason = excluded.reason
+`
+
+type SaveLiveChannelCheckParams struct {
+	ChannelID int64
+	CheckedAt int64
+	Reason    string
+}
+
+// Written before the check connects (AK-L-092 holds over a restart).
+func (q *Queries) SaveLiveChannelCheck(ctx context.Context, arg SaveLiveChannelCheckParams) error {
+	_, err := q.db.ExecContext(ctx, saveLiveChannelCheck, arg.ChannelID, arg.CheckedAt, arg.Reason)
+	return err
 }

@@ -526,15 +526,18 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   (Stichtag 30. November 2026, 18:00 UTC). Entstanden mit `store.Dump` nach den Zeilen (der Push-Kanal als
   Zeile im Stand nachgetragen). `TestFrozenStatesMigrate` prüft mit `frozenLiveTVProgrammCoversTheStage`,
   dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.
-- `livetv-empfang.sql`: Stand nach Stufe 3 von Konzept 28 (Migration 00096): `livetv-programm.sql` bis 00096
-  migriert, dazu erfundene Zeilen des Empfangs: zwei Zeitpläne («Fiktiv-Abends» in `Europe/Zurich` mit einem
+- `livetv-empfang.sql`: Stand nach Stufe 3 von Konzept 28 (Migrationen 00096 und 00097): `livetv-programm.sql` bis
+  00097 migriert (am 30. November 2026 von 00096 nachgezogen, solange keine Version die Stufe 3 enthielt, wie beim
+  Stand der Stufe H; neu sind nur der Eintrag 97 und `live_channel_checks`. Den Schritt von 00096 auf 00097, wie ihn
+  dev macht, prüft `TestMigration00097LiveCheckInterval`), dazu erfundene Zeilen des Empfangs: zwei Zeitpläne («Fiktiv-Abends» in `Europe/Zurich` mit einem
   Fenster über Mitternacht am Wochenende, «Fiktiv-Nacht» in UTC bis 24:00), je ein Sender jeder Strategie
   (dauerhaft, zeitgesteuert auf «Fiktiv-Abends», automatisch, «bei Bedarf» als Ausnahme), der Schalter
   «Vorladen für Sender dieser Quelle» einer Quelle an, die Einstellungen weg vom Werkszustand (Vorgabe
   zeitgesteuert auf «Fiktiv-Nacht», Vorladen global aus, 2 je Richtung, höchstens 6, «automatisch» 5 ohne
   Favoriten, Prüfungen alle 24 Stunden und der übrigen Sender), das Protokoll jeder Ereignisart der Stufe 3,
   die ein Lauf schreibt (`deferred`, `resume_failed`, `resumed`, `quarantine`, `source_switched` als Ersatz und
-  Rückkehr nur mit dem Host, `frozen`, `no_audio`, `still_picture`, `check_ok`, `check_failed`), und die drei
+  Rückkehr nur mit dem Host, `frozen`, `no_audio`, `still_picture`, `check_ok`, `check_failed`), die letzte Prüfung
+  von drei Sendern mit je einem der drei Gründe (`live_channel_checks`) und die drei
   Meldungen des Empfangs als Zustellungen des Ereignisses `errors` (Ausfall, zurückgestellt, nach dem Start).
   Zurückgestellt, Quarantäne und Ruhen sind flüchtig (Z-9): Nur das Protokoll hält sie fest. Stichtag 1. Dezember 2026,
   06:00 UTC. Entstanden mit `store.Dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit

@@ -12,17 +12,16 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
-// TestCheckRestingChannels proves these parts of AK-L-092: at most one check at a time with the
-// pause (5 s, scaled) between two; 0 check connections to a source a stream receives from and to one
-// whose precautionary reception rests; a favourite is checked, a channel that deserves no check is
-// not, and with the other channels turned on one of them once.
+// TestCheckRestingChannels proves these parts of AK-L-092 against the simulator: at most one check at
+// a time with the pause (5 s, scaled) between two; 0 check connections to a source a stream receives
+// from and to one whose precautionary reception rests; a favourite is checked, a channel that
+// deserves no check is not, and with the other channels turned on one of them once.
 //
-// It does not prove all of AK-L-092. «Zahl der Prüfungen in 24 h ≤ Zahl der berechtigten Sender» is
-// not met with the factory value idle_check_hours = 6 (07): a favourite is checked up to four times a
-// day. The two contradict each other, Marco decides. The duration (10 s there) follows the deadlines
-// of the start (04 5.3); TestCheckFailure checks the one of a failed check. Not here either: the
-// channel before its window (TestCheckBeforeWindow), channels with a recording (stage 5) and that an
-// import checks nothing.
+// The numbers of a whole day, also over restarts, with a list of 10'000 channels and after an import
+// are TestCheckWholeDay; the channel before its window is TestCheckBeforeWindow. Two parts of the
+// criterion have no proof, so it is not fulfilled as a whole: «jede höchstens 10 s» contradicts
+// streaming 9.5 and architecture 5.3 (the deadlines of the start instead, TestCheckFailure), and
+// channels with a recording come with stage 5.
 func TestCheckRestingChannels(t *testing.T) {
 	obs := &monObs{}
 	st := &monStore{favs: []int64{1, 2, 3}, all: []int64{1, 2, 3, 4, 5}}

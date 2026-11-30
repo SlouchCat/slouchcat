@@ -588,6 +588,12 @@ type LiveChannelCategory struct {
 	Category  string
 }
 
+type LiveChannelCheck struct {
+	ChannelID int64
+	CheckedAt int64
+	Reason    string
+}
+
 type LiveChannelEpg struct {
 	ChannelID     int64
 	Mode          string

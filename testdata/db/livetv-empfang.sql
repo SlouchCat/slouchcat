@@ -100,6 +100,7 @@ INSERT INTO "goose_db_version" VALUES (93, 93, 1, '2026-11-30 05:00:01 +0000 UTC
 INSERT INTO "goose_db_version" VALUES (94, 94, 1, '2026-11-30 05:00:01 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (95, 95, 1, '2026-11-30 05:00:01 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (96, 96, 1, '2026-11-30 09:21:16 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (97, 97, 1, '2026-11-30 13:09:26 +0000 UTC');
 CREATE TABLE jobs (
     id              INTEGER PRIMARY KEY,
     type            TEXT    NOT NULL,
@@ -3290,6 +3291,14 @@ CREATE TABLE live_reception_windows (
 INSERT INTO "live_reception_windows" VALUES (1, 1, 31, 1080, 1410);
 INSERT INTO "live_reception_windows" VALUES (2, 1, 96, 1320, 120);
 INSERT INTO "live_reception_windows" VALUES (3, 2, 127, 1200, 1440);
+CREATE TABLE live_channel_checks (
+    channel_id INTEGER NOT NULL PRIMARY KEY REFERENCES live_channels (id),
+    checked_at INTEGER NOT NULL,
+    reason     TEXT    NOT NULL CHECK (reason IN ('favorite', 'other', 'schedule'))
+) STRICT, WITHOUT ROWID;
+INSERT INTO "live_channel_checks" VALUES (1, 1796095800000, 'schedule');
+INSERT INTO "live_channel_checks" VALUES (2, 1796101500000, 'favorite');
+INSERT INTO "live_channel_checks" VALUES (6, 1796101600000, 'other');
 INSERT INTO "search_index"("search_index") VALUES ('rebuild');
 CREATE UNIQUE INDEX jobs_active_idempotency_key ON jobs (idempotency_key)
     WHERE state IN ('queued', 'running');

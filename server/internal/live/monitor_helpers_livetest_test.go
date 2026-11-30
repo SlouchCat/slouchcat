@@ -31,6 +31,10 @@ func monScale(k *monKnobs, f float64) {
 	k.lowWindow, k.ccWindow, k.stillWindow = d(k.lowWindow), d(k.ccWindow), d(k.stillWindow)
 	k.outageAfter, k.outageEvery = d(k.outageAfter), d(k.outageEvery)
 	k.checkPause, k.checkPlan = d(k.checkPause), d(k.checkPlan)
+	// These tests check soon after the start; the waits after it and the gap of a source have tests
+	// with a set clock (checks_test.go). The gap stays above 0: a channel that could not be checked
+	// waits for it.
+	k.checkStart, k.checkSourceGap = 0, k.checkPause
 }
 
 // monWith scales the knobs of the part by f, records its events in obs and lets fn set more.
@@ -105,6 +109,7 @@ type monStore struct {
 	noAudio map[int64]bool
 	favs    []int64
 	all     []int64
+	marks   checkMarks
 }
 
 func (f *monStore) trackFlags(_ context.Context, id int64) (bool, bool, error) {
@@ -113,16 +118,22 @@ func (f *monStore) trackFlags(_ context.Context, id int64) (bool, bool, error) {
 	return f.noAudio[id], false, nil
 }
 
-func (f *monStore) favorites(context.Context) ([]int64, error) {
+func (f *monStore) favorites(context.Context) ([]checkChannel, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Clone(f.favs), nil
+	return checkChannels(f.favs), nil
 }
 
-func (f *monStore) channels(context.Context) ([]int64, error) {
+func (f *monStore) channels(context.Context) ([]checkChannel, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Clone(f.all), nil
+	return checkChannels(f.all), nil
+}
+
+func (f *monStore) checks(context.Context) ([]checkMark, error)    { return f.marks.list(), nil }
+func (f *monStore) saveCheck(_ context.Context, m checkMark) error { return f.marks.save(m) }
+func (f *monStore) dropCheck(_ context.Context, channelID int64) error {
+	return f.marks.drop(channelID)
 }
 
 // monAlerts records the outage reports.

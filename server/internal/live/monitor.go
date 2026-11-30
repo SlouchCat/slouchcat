@@ -43,12 +43,17 @@ type monitorStore interface {
 	// trackFlags: the administrator marked the channel without sound or without picture.
 	trackFlags(ctx context.Context, channelID int64) (noAudio, noVideo bool, err error)
 	// favorites: the visible channels that are a favourite of any profile.
-	favorites(ctx context.Context) ([]int64, error)
+	favorites(ctx context.Context) ([]checkChannel, error)
 	// channels: every visible channel in number order.
-	channels(ctx context.Context) ([]int64, error)
+	channels(ctx context.Context) ([]checkChannel, error)
+	// checks: the last check of every channel; saveCheck stores one, dropCheck forgets it.
+	checks(ctx context.Context) ([]checkMark, error)
+	saveCheck(ctx context.Context, m checkMark) error
+	dropCheck(ctx context.Context, channelID int64) error
 }
 
-type sqlMonitorStore struct{ q *liveq.Queries }
+// sqlMonitorStore is the monitorStore over the database; q reads, w writes.
+type sqlMonitorStore struct{ q, w *liveq.Queries }
 
 func (st sqlMonitorStore) trackFlags(ctx context.Context, channelID int64) (bool, bool, error) {
 	r, err := st.q.GetLiveChannelTrackFlags(ctx, channelID)
@@ -58,12 +63,44 @@ func (st sqlMonitorStore) trackFlags(ctx context.Context, channelID int64) (bool
 	return r.NoAudio == 1, r.NoVideo == 1, err
 }
 
-func (st sqlMonitorStore) favorites(ctx context.Context) ([]int64, error) {
-	return st.q.ListLiveCheckFavorites(ctx)
+// A channel without a source (0) has nothing to check.
+func (st sqlMonitorStore) favorites(ctx context.Context) ([]checkChannel, error) {
+	rows, err := st.q.ListLiveCheckFavorites(ctx)
+	out := make([]checkChannel, 0, len(rows))
+	for _, r := range rows {
+		if r.SourceID != 0 {
+			out = append(out, checkChannel{id: r.ID, source: r.SourceID})
+		}
+	}
+	return out, err
 }
 
-func (st sqlMonitorStore) channels(ctx context.Context) ([]int64, error) {
-	return st.q.ListLiveCheckChannels(ctx)
+func (st sqlMonitorStore) channels(ctx context.Context) ([]checkChannel, error) {
+	rows, err := st.q.ListLiveCheckChannels(ctx)
+	out := make([]checkChannel, 0, len(rows))
+	for _, r := range rows {
+		if r.SourceID != 0 {
+			out = append(out, checkChannel{id: r.ID, source: r.SourceID})
+		}
+	}
+	return out, err
+}
+
+func (st sqlMonitorStore) checks(ctx context.Context) ([]checkMark, error) {
+	rows, err := st.q.ListLiveChannelChecks(ctx)
+	out := make([]checkMark, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, checkMark{id: r.ChannelID, at: time.UnixMilli(r.CheckedAt), why: r.Reason})
+	}
+	return out, err
+}
+
+func (st sqlMonitorStore) saveCheck(ctx context.Context, m checkMark) error {
+	return st.w.SaveLiveChannelCheck(ctx, liveq.SaveLiveChannelCheckParams{ChannelID: m.id, CheckedAt: m.at.UnixMilli(), Reason: m.why})
+}
+
+func (st sqlMonitorStore) dropCheck(ctx context.Context, channelID int64) error {
+	return st.w.DeleteLiveChannelCheck(ctx, channelID)
 }
 
 // monEvent writes an event of the fallback, the monitoring or the checks (under Service.mu).
@@ -120,7 +157,7 @@ type downMark struct {
 
 func newMonitor(s *Service) *monitor {
 	if s.k.mon.store == nil && s.db != nil {
-		s.k.mon.store = sqlMonitorStore{q: liveq.New(s.db.Read)}
+		s.k.mon.store = sqlMonitorStore{q: liveq.New(s.db.Read), w: liveq.New(s.db.Write)}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &monitor{s: s, ctx: ctx, cancel: cancel, down: map[int64]downMark{}, alerted: map[int64]time.Time{}}
