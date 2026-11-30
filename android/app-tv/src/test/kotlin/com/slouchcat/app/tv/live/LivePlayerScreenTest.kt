@@ -12,6 +12,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.tv.testing.Dpad
 import com.slouchcat.app.tv.testing.TV
@@ -276,5 +278,73 @@ class LivePlayerScreenTest {
         remote.ok()
         remote.assertFocused(s(R.string.live_player_channelList))
         remote.assertEveryControlReachable(hasAnyAncestor(hasTestTag(LivePlayerKeys.CONTROLS)))
+    }
+
+    /**
+     * Stage 2 (`14` 4.9, 4.10): the banner says what runs now and next; GUIDE and «Programm» open the
+     * guide over the picture, Back from it gives the picture the focus again. On a server without the
+     * guide ([LivePlayerScreen] `guide` null) neither the key nor the button does anything.
+     */
+    @Test
+    fun theBannerNamesNowAndNextAndGuideOpensTheProgrammeOverThePicture() {
+        val start = System.currentTimeMillis() - 10 * 60_000L
+        val running = com.slouchcat.core.browse.testing.testProgramme(2, start, 30, "Sendung jetzt")
+        val following = com.slouchcat.core.browse.testing.testProgramme(2, start + 30 * 60_000L, 30, "Sendung danach")
+        var opened = 0
+        remote.show {
+            LivePlayerScreen(
+                playing,
+                ui.copy(nowNext = channels[1].copy(now = running, next = following)),
+                null,
+                Events(),
+                autoHide = false,
+                now = { clock },
+                guide = { close ->
+                    androidx.compose.runtime.LaunchedEffect(Unit) { opened++ }
+                    com.slouchcat.app.tv.ui.TvButton(s(R.string.common_close), onClick = close, modifier = androidx.compose.ui.Modifier.testTag("guide-close"))
+                },
+            )
+        }
+        compose.onNodeWithText("Sendung jetzt", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Sendung danach", useUnmergedTree = true).assertIsDisplayed()
+        remote.press(Key.Guide)
+        assertEquals(1, opened)
+        compose.onNodeWithTag(LivePlayerKeys.GUIDE_OVERLAY).assertIsDisplayed()
+        compose.onNodeWithTag("guide-close").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        remote.settle()
+        compose.onNodeWithTag(LivePlayerKeys.GUIDE_OVERLAY).assertDoesNotExist()
+        // OK shows the controls with «Programm».
+        remote.ok()
+        remote.right()
+        remote.assertFocused(s(R.string.live_tabs_guide))
+        remote.ok()
+        assertEquals(2, opened)
+    }
+
+    @Test
+    fun withoutTheGuideTheKeyDoesNothing() {
+        val events = Events()
+        remote.show { LivePlayerScreen(playing, ui, null, events, autoHide = false, now = { clock }) }
+        remote.press(Key.Guide)
+        compose.onNodeWithTag(LivePlayerKeys.GUIDE_OVERLAY).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.live_epg_none), useUnmergedTree = true).assertIsDisplayed()
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.GUIDE).assertDoesNotExist()
+    }
+
+    /** A reminder notice shows (`14` 3.13): OK on the picture switches to its channel, not the controls. */
+    @Test
+    fun okWithAReminderNoticeSwitchesToItsChannel() {
+        var switched = 0
+        var notice by mutableStateOf(true)
+        remote.show { LivePlayerScreen(playing, ui, null, Events(), autoHide = false, now = { clock }, onReminder = if (notice) ({ switched++ }) else null) }
+        remote.ok()
+        assertEquals(1, switched)
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertDoesNotExist()
+        notice = false
+        remote.settle()
+        remote.ok()
+        assertEquals(1, switched)
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
     }
 }

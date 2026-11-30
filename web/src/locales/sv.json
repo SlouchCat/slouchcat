@@ -2463,7 +2463,14 @@
         "drm": "Kopieringsskyddad ström (DRM).",
         "url_missing": "Adress saknas.",
         "bad_url": "Ogiltig adress.",
-        "name_missing": "Namn saknas."
+        "name_missing": "Namn saknas.",
+        "format_unknown": "Formatet känns inte igen.",
+        "nested_compression": "Filen är packad mer än en gång. Slouchcat packar bara upp ett lager.",
+        "zip_entries": "Zip-arkivet måste innehålla exakt en fil.",
+        "charset_unknown": "Okänd teckenuppsättning.",
+        "not_xmltv": "Filen är ingen XMLTV-fil.",
+        "epgTooLarge": "Filen med programdata är för stor.",
+        "disk_reserve": "Det finns inte tillräckligt med plats i lagringsutrymmet för den här filen."
       },
       "duration": {
         "days": "{{days}} d {{hours}} tim",
@@ -2522,7 +2529,8 @@
         "steps": {
           "source": "Lägg till en källa",
           "channels": "Kontrollera kanalerna",
-          "accounts": "Ge konton åtkomst"
+          "accounts": "Ge konton åtkomst",
+          "epg": "Lägg till programdata"
         }
       },
       "attention": {
@@ -2537,12 +2545,20 @@
           "source_host_mismatch": "Källan ”{{source}}” nämner värdar utanför sina ursprung; inga inloggningsuppgifter skickas dit.",
           "other": "Live-tv rapporterar något sedan {{time}}.",
           "multicast_no_packets": "{{channel}} har inte tagit emot några multicastpaket sedan {{time}}. Nätverket för multicast saknas troligen. Se installationsguiden.",
-          "source_held": "Den nya listan från ”{{source}}” hålls tillbaka: för mycket ändrades på en gång. De tidigare kanalerna finns kvar."
+          "source_held": "Den nya listan från ”{{source}}” hålls tillbaka: för mycket ändrades på en gång. De tidigare kanalerna finns kvar.",
+          "epg_import_failed": "Programdata ”{{source}}” kunde inte läsas in: {{reason}} Tidigare programdata finns kvar.",
+          "epg_held": "Den nya filen från ”{{source}}” hålls tillbaka: den har mycket färre program än tidigare. Tidigare programdata finns kvar.",
+          "channels_without_epg_one": "{{count}} aktiv kanal utan programdata.",
+          "channels_without_epg_other": "{{count}} aktiva kanaler utan programdata.",
+          "reminders_paused": "Påminnelser väntar: jobbtypen ”Leverera påminnelse” är pausad."
         },
         "link": {
           "diagnostics": "Öppna diagnos",
           "source": "Visa källan",
-          "edit": "Redigera källan"
+          "edit": "Redigera källan",
+          "epgSource": "Öppna programdata",
+          "mapping": "Öppna kopplingar",
+          "jobs": "Öppna bakgrundsjobb"
         },
         "all": "Alla i live-tv"
       },
@@ -2586,6 +2602,16 @@
           "ring": "Startbuffertar i minnet",
           "ringOf": "{{used}} av {{budget}}",
           "missing": "– (inte tillgängligt på det här systemet)"
+        },
+        "epg": {
+          "title": "Programdata",
+          "open": "Öppna EPG",
+          "none": "Inga programdata än. Tv fungerar ändå.",
+          "asOf": "Uppdaterad",
+          "until": "Räcker till",
+          "sources": "Källor",
+          "warnings": "Varningar",
+          "without": "Aktiva kanaler utan programdata"
         }
       },
       "sources": {
@@ -3030,7 +3056,8 @@
           "streams": "Källor",
           "technical": "Teknik",
           "availability": "Tillgänglighet",
-          "usage": "Användning"
+          "usage": "Användning",
+          "epg": "Programdata"
         },
         "name": "Namn",
         "resetName": "Tillbaka till källans namn",
@@ -3431,8 +3458,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Bara hämtning via HTTP eller HTTPS: så hämtar en EPG-källa sin fil."
+        },
+        "epgIntro": "Tillåt varje enhet i hemnätverket som den här EPG-källan hämtar sin fil från, en i taget: en adress och en port per mål, till exempel 192.168.1.20 och 8080. Ett värdnamn slår Slouchcat upp vid kontrollen. Loopback och själva servern är aldrig tillåtna."
       },
       "refresh": {
         "byHand": "bara manuellt",
@@ -3601,7 +3630,8 @@
           "name": "Namn",
           "logo": "Logotyp",
           "number": "Nummer",
-          "countryLanguageCategories": "Land, språk, kategori"
+          "countryLanguageCategories": "Land, språk, kategori",
+          "epg": "Programdata från"
         },
         "from": "från ”{{name}}”",
         "logoOf": "Logotyp från ”{{name}}”",
@@ -3620,6 +3650,353 @@
         "action": "Slå ihop",
         "done_one": "”{{name}}” har nu {{number}} källa.",
         "done_other": "”{{name}}” har nu {{number}} källor i den här ordningen."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Programdata för tablån, påminnelser och programsökningen. Ett avbrott stör inte tv:n.",
+        "tabs": {
+          "label": "Källor och kopplingar för programdata",
+          "sources": "Källor",
+          "mapping": "Kopplingar"
+        },
+        "kind": {
+          "url": "XMLTV-adress",
+          "file": "XMLTV-fil",
+          "xtream": "från Xtream-åtkomsten"
+        },
+        "state": {
+          "new": "aldrig inläst",
+          "ok": "lyckades",
+          "unchanged": "oförändrad",
+          "failed": "misslyckades",
+          "held": "tillbakahållen",
+          "running": "läser in…"
+        },
+        "outcome": {
+          "running": "pågår",
+          "ok": "lyckades",
+          "unchanged": "oförändrad",
+          "failed": "misslyckades",
+          "held": "tillbakahållen"
+        },
+        "fileMissing": "Filen saknas, ladda upp den igen",
+        "shift": {
+          "none": "ingen",
+          "minutes_one": "{{count}} min",
+          "minutes_other": "{{count}} min",
+          "hours_one": "{{count}} tim",
+          "hours_other": "{{count}} tim",
+          "hoursMinutes": "{{hours}} tim {{minutes}} min",
+          "later": "{{duration}} senare",
+          "earlier": "{{duration}} tidigare"
+        },
+        "sources": {
+          "add": "Lägg till EPG-källa",
+          "caption": "EPG-källor",
+          "columns": {
+            "name": "Namn",
+            "kind": "Typ",
+            "every": "Intervall",
+            "state": "Senaste import",
+            "channels": "Kanaler",
+            "programmes": "Program",
+            "until": "Räcker till",
+            "order": "Ordning",
+            "actions": "Åtgärder"
+          },
+          "byUpload": "bara genom ny uppladdning",
+          "load": "Läs in nu",
+          "loadLabel": "Läs in ”{{name}}” nu",
+          "test": "Testa",
+          "testLabel": "Testa ”{{name}}”",
+          "edit": "Redigera",
+          "remove": "Ta bort…",
+          "loading": "”{{name}}”: Slouchcat läser in programdata nu.",
+          "accepting": "”{{name}}”: Slouchcat använder den tillbakahållna filen.",
+          "ordered": "Ordningen har sparats.",
+          "removed": "EPG-källan ”{{name}}” har tagits bort.",
+          "created": "”{{name}}” har lagts till. Slouchcat läser in programdata för första gången nu.",
+          "saved": "”{{name}}” har sparats.",
+          "failedTitle": "Importen ”{{name}}” misslyckades: {{reason}}",
+          "failedBody": "Tidigare programdata förblir aktiva och räcker till {{until}}. Tv:n fungerar ostört.",
+          "failedBodyEmpty": "Det finns inga programdata från den här källan än. Tv:n fungerar ostört.",
+          "retry": "Läs in igen nu",
+          "showRuns": "Visa körningar",
+          "heldTitle": "”{{name}}”: ny fil tillbakahållen",
+          "heldBody": "Den nya filen har mycket färre program än tidigare. Slouchcat behåller tidigare programdata tills du bestämmer dig. Om du använder filen ändå ersätter den tidigare programdata.",
+          "acceptHeld": "Använd ändå",
+          "testOf": "Test av ”{{name}}”",
+          "empty": "Inga programdata än. Tv fungerar utan dem, men tablån, påminnelser och programsökningen saknas.",
+          "orderHelp": "Ordningen gäller bara den automatiska kopplingen: Slouchcat letar först efter en kanals id i den översta källan.",
+          "stale": "Programdata från {{time}}",
+          "removeTitle": "Ta bort EPG-källan ”{{name}}”?",
+          "removeData": "{{channels}} kanaler och {{programmes}} program från den här källan försvinner ur tablån.",
+          "removeMapped_one": "{{number}} kanal är kopplad till den. Kanalen står sedan utan koppling, och den automatiska kopplingen söker på nytt för den.",
+          "removeMapped_other": "{{number}} kanaler är kopplade till den. De står sedan utan koppling, och den automatiska kopplingen söker på nytt för dem.",
+          "removeTv": "Själva tv:n fortsätter att fungera.",
+          "removeAction": "Ta bort",
+          "keptOld": "Tidigare programdata finns kvar.",
+          "runCounts": "{{channels}} kanaler · {{programmes}} program inlästa",
+          "details": {
+            "site": "Adress",
+            "file": "uppladdad fil",
+            "xtream": "via källan ”{{name}}”",
+            "times": "Tider",
+            "next": "Nästa hämtning",
+            "asOf": "Senaste lyckade import",
+            "mapped": "Kopplade kanaler",
+            "runs": "Senaste körningar",
+            "noRuns": "Inga körningar än."
+          },
+          "hints_one": "{{count, number}} meddelande",
+          "hints_other": "{{count, number}} meddelanden",
+          "hintFailed_one": "{{number}} import misslyckades",
+          "hintFailed_other": "{{number}} importer misslyckades",
+          "hintHeld_one": "{{number}} fil tillbakahållen",
+          "hintHeld_other": "{{number}} filer tillbakahållna",
+          "hintOffer_one": "{{number}} förslag från en lista",
+          "hintOffer_other": "{{number}} förslag från listor"
+        },
+        "offer": {
+          "title": "Listan ”{{name}}” anger programdata",
+          "body": "Adress till programdata: {{site}}. Slouchcat hämtar den aldrig på egen hand, bara när du lägger till den som EPG-källa, och bara från internet, aldrig i hemnätverket.",
+          "action": "Lägg till som EPG-källa"
+        },
+        "form": {
+          "addTitle": "Lägg till EPG-källa",
+          "addSubtitle": "Programdata i XMLTV-format",
+          "editTitle": "Ändra EPG-källan ”{{name}}”",
+          "close": "Stäng",
+          "name": "Namn",
+          "nameHelp": "Under det här namnet visas källan i administrationen.",
+          "nameMissing": "Ge källan ett namn.",
+          "kind": "Var kommer programdata ifrån?",
+          "kindHelp": {
+            "url": "Slouchcat hämtar filen regelbundet från den här adressen.",
+            "file": "En fil som du laddar upp. Den ändras först med en ny uppladdning.",
+            "xtream": "Slouchcat hämtar programdata via samma Xtream-åtkomst som kanallistan. Inloggningsuppgifterna finns bara där."
+          },
+          "offerName": "Programdata från ”{{name}}”",
+          "offerLabel": "Adress från listan ”{{name}}”",
+          "offerChip": "från listan",
+          "offerHelp": "Bara adresser på internet. Slouchcat hämtar den först när du lägger till källan.",
+          "offerOther": "Ange en annan adress",
+          "url": "Adress till XMLTV-filen",
+          "urlHelp": "http eller https. Packade filer (gzip, zip, bzip2) läser Slouchcat själv. När du har sparat visas bara schema, värd och port.",
+          "urlMissing": "Ange adressen till XMLTV-filen.",
+          "file": "XMLTV-fil",
+          "fileStored": "En fil är sparad.",
+          "fileHelp": "Högst 1 GB, även packad (gzip, zip med exakt en fil, bzip2). Slouchcat känner igen formatet på innehållet.",
+          "fileTooLarge": "Filen är större än 1 GB.",
+          "xtream": "Xtream-åtkomst",
+          "xtreamHelp": "Programdata hämtas med den här källans inloggningsuppgifter; källans fasta mål i hemnätverket gäller även här.",
+          "xtreamPick": "Välj åtkomst",
+          "xtreamMissing": "Välj Xtream-åtkomsten.",
+          "noXtream": "Det finns ingen Xtream-källa än. Lägg först till den under ”Källor”.",
+          "panels": {
+            "times": "Hämtning och tider"
+          },
+          "noInterval": "bara genom ny uppladdning",
+          "zoneSummary": "Filens tidszon: {{zone}}",
+          "shiftSummary": "Förskjutning: {{shift}}",
+          "every": "Uppdatera",
+          "everyHelp": "Standard: var 24:e timme. De flesta källor förnyar sina data en gång om dagen.",
+          "zone": "Tidszon när filen inte anger någon",
+          "zoneHelp": "Gäller bara tider utan UTC-förskjutning. XMLTV kräver då UTC; Slouchcat gissar aldrig tidszonen.",
+          "zoneUtc": "UTC (standard)",
+          "shift": "Förskjutning",
+          "shiftHelp": "Bara för källor med fel tider. Gäller alla tider i den här källan. Kontrollera resultatet med ”Testa källan”.",
+          "testTitle": "Testa källan",
+          "testHelp": "Slouchcat läser högst de första 5 MB, sparar ingenting och visar vad som sänds nu enligt den här källan.",
+          "save": "Spara",
+          "create": "Lägg till källa",
+          "revokeImport": "En pågående import av den här källan avbryts."
+        },
+        "test": {
+          "action": "Testa källan",
+          "failed": "Testet misslyckades",
+          "ok": "Programdata identifierade",
+          "offset": "Felet finns vid byte {{offset}} i den uppackade filen.",
+          "compression": "Komprimering",
+          "packed": {
+            "none": "inte packad",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Läst",
+          "truncated": "bara början av filen",
+          "channels": "Kanaler",
+          "programmes": "Program",
+          "span": "Tidsperiod",
+          "spanValue": "{{from}} till {{to}}",
+          "offsets": "UTC-förskjutning i filen",
+          "noOffsets": "ingen; tider räknas som {{zone}}",
+          "nowTitle": "Enligt den här källan sänds nu",
+          "nowNone": "I den lästa delen sänds ingenting just nu.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "ingenting just nu"
+        },
+        "held": {
+          "noProgrammes": "Tillbakahållen: inga program för kopplade kanaler",
+          "shrunk": "Tillbakahållen: bara {{after}} i stället för {{before}} program"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} program utan titel hoppades över",
+          "title_missing_other": "{{number}} program utan titel hoppades över",
+          "start_invalid_one": "{{number}} program med oläslig starttid hoppades över",
+          "start_invalid_other": "{{number}} program med oläslig starttid hoppades över",
+          "stop_before_start_one": "{{number}} program som slutar före starten hoppades över",
+          "stop_before_start_other": "{{number}} program som slutar före starten hoppades över",
+          "too_long_one": "{{number}} program över 24 timmar hoppades över",
+          "too_long_other": "{{number}} program över 24 timmar hoppades över",
+          "very_short_one": "{{number}} program kortare än 1 minut",
+          "very_short_other": "{{number}} program kortare än 1 minut",
+          "end_derived_one": "{{number}} program utan sluttid: sluttiden togs från nästa program",
+          "end_derived_other": "{{number}} program utan sluttid: sluttiden togs från nästa program",
+          "end_unknown_one": "{{number}} program med okänd sluttid",
+          "end_unknown_other": "{{number}} program med okänd sluttid",
+          "time_derived_one": "{{number}} tid låg i timmen som hoppas över när sommartiden börjar och flyttades ({{zone}})",
+          "time_derived_other": "{{number}} tider låg i timmen som hoppas över när sommartiden börjar och flyttades ({{zone}})",
+          "time_ambiguous_one": "{{number}} tid låg i timmen som kommer två gånger när sommartiden slutar ({{zone}})",
+          "time_ambiguous_other": "{{number}} tider låg i timmen som kommer två gånger när sommartiden slutar ({{zone}})",
+          "overlap_one": "{{number}} överlappning",
+          "overlap_other": "{{number}} överlappningar",
+          "duplicate_one": "{{number}} dubblettprogram togs bort",
+          "duplicate_other": "{{number}} dubblettprogram togs bort",
+          "unknown_channel_one": "{{number}} program för en okänd kanal hoppades över",
+          "unknown_channel_other": "{{number}} program för okända kanaler hoppades över",
+          "control_chars_one": "{{number}} otillåtet styrtecken togs bort",
+          "control_chars_other": "{{number}} otillåtna styrtecken togs bort",
+          "truncated_one": "{{number}} för långt värde kortades",
+          "truncated_other": "{{number}} för långa värden kortades",
+          "over_daily_cap_one": "{{number}} program över 500 per kanal och dag hoppades över",
+          "over_daily_cap_other": "{{number}} program över 500 per kanal och dag hoppades över",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "Sök EPG-kanal",
+          "placeholder": "till exempel ”ZDFinfo”",
+          "min": "Ange minst två tecken.",
+          "none": "Ingen EPG-kanal hittades.",
+          "results": "Träffar",
+          "noNext": "inga program de närmaste timmarna",
+          "pick": "Koppla",
+          "pickLabel": "Koppla {{channel}} från ”{{source}}” till ”{{name}}”",
+          "help": "Exakt en källa gäller per kanal. Valet räknas som ”manuell” och finns kvar vid varje uppdatering.",
+          "title": "Välj EPG-kanal för ”{{name}}”",
+          "subtitle": "Sök bland alla kanaler i alla EPG-källor"
+        },
+        "mapping": {
+          "intro": "Vilka programdata som hör till vilken kanal. Exakt en EPG-kanal per kanal.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "samma Xtream-id",
+            "tvg_id": "samma id (tvg-id)",
+            "suggestion": "förslaget bekräftat",
+            "admin": "valt manuellt",
+            "rank": "liknande namn (rang {{rank}})",
+            "none": "medvetet utan programdata",
+            "missing": "ingen passande kanal hittades"
+          },
+          "columns": {
+            "channel": "Kanal",
+            "target": "Koppling",
+            "mode": "Typ",
+            "reason": "Orsak",
+            "preview": "Härnäst",
+            "actions": "Åtgärder"
+          },
+          "mode": {
+            "auto": "automatisk",
+            "suggested": "osäker",
+            "manual": "manuell",
+            "missing": "saknas",
+            "none": "medvetet utan",
+            "orphaned": "föräldralös"
+          },
+          "filter": {
+            "label": "Filtrera kopplingar",
+            "all": "Alla",
+            "auto": "Automatisk, säker",
+            "suggested": "Osäker",
+            "manual": "Manuell",
+            "missing": "Saknas",
+            "none": "Medvetet utan",
+            "orphaned": "Föräldralös"
+          },
+          "inactive": "inaktiv",
+          "suggestion": "Förslag: {{target}}",
+          "noTarget": "inte kopplad",
+          "orphanedSince": "saknas i källan sedan {{time}}",
+          "noPreview": "inga program de närmaste timmarna",
+          "confirm": "Bekräfta",
+          "confirmLabel": "Bekräfta förslaget för ”{{name}}”",
+          "change": "Ändra…",
+          "changeLabel": "Ändra kopplingen för ”{{name}}”",
+          "remove": "Ta bort koppling",
+          "without": "Utan programdata",
+          "confirmed": "Kopplingen för ”{{name}}” har bekräftats; den räknas nu som ”manuell”.",
+          "acceptedAll_one": "{{number}} förslag har godtagits.",
+          "acceptedAll_other": "{{number}} förslag har godtagits.",
+          "removed": "Kopplingen för ”{{name}}” har tagits bort.",
+          "withoutDone": "”{{name}}” förblir medvetet utan programdata.",
+          "saved": "”{{name}}” är nu kopplad till ”{{target}}”.",
+          "waiting_one": "{{number}} förslag väntar på din granskning",
+          "waiting_other": "{{number}} förslag väntar på din granskning",
+          "waitingBody": "Vid ett förslag stämmer bara namnet. Slouchcat kopplar aldrig på egen hand efter namn, så att ingen kanal i tysthet får fel programdata. Bekräfta ett i taget eller godta alla entydiga.",
+          "showSuggested": "Visa förslag",
+          "acceptAll": "Godta alla säkra",
+          "acceptAllTitle": "Godta alla entydiga förslag?",
+          "acceptAllBody": "Varje förslag där exakt en EPG-kanal har samma namn (rang 90) blir en ”manuell” koppling. Den finns kvar vid varje uppdatering. Granska förslagen i listan först.",
+          "acceptAllAction": "Godta",
+          "search": "Sök kanaler",
+          "searchPlaceholder": "Kanalens namn",
+          "noMatch": "Ingen koppling matchar filtret och sökningen.",
+          "empty": "Inga kanaler än. Lägg till en källa först.",
+          "showAll": "Visa alla",
+          "count_one": "{{number}} kanal",
+          "count_other": "{{number}} kanaler",
+          "caption": "Kanalernas kopplingar",
+          "oneSource": "Exakt en källa gäller per kanal. Manuella kopplingar finns kvar vid varje uppdatering av källor och programdata.",
+          "auto": "Koppla automatiskt",
+          "autoDone_one": "Kopplade kanaler: {{mapped}}; {{remaining}} förblir utan koppling.",
+          "autoDone_other": "Kopplade kanaler: {{mapped}}; {{remaining}} förblir utan koppling.",
+          "more": "Visa mer"
+        },
+        "editor": {
+          "suggestion": "Förslag",
+          "until": "Programdata till",
+          "none": "Den här kanalen har medvetet inga programdata.",
+          "next": "Nästa program",
+          "noNext": "Inga programdata för den här tiden.",
+          "confirm": "Godta förslaget",
+          "change": "Välj en annan EPG-kanal"
+        },
+        "settings": {
+          "title": "Inställningar",
+          "daysMeta_one": "{{count}} dag framåt",
+          "daysMeta_other": "{{count}} dagar framåt",
+          "lookbackMeta_one": "{{count}} tim bakåt",
+          "lookbackMeta_other": "{{count}} tim bakåt",
+          "daysValue_one": "{{count}} dag",
+          "daysValue_other": "{{count}} dagar",
+          "lookbackValue_one": "{{count}} timme",
+          "lookbackValue_other": "{{count}} timmar",
+          "imagesOn": "programbilder på",
+          "imagesOff": "programbilder av",
+          "days": "Dagar framåt",
+          "daysHelp": "Så långt fram i tiden visar tablån. Program som börjar senare tar Slouchcat inte med.",
+          "lookback": "Timmar bakåt",
+          "lookbackHelp": "Så länge syns tidigare program, till exempel som ”sändes kl. …”.",
+          "images": "Läs in programbilder",
+          "imagesHelp": "Slouchcat hämtar själv bilder till program, bara från internet, och skickar dem vidare via servern. Av: inga programbilder, färre hämtningar.",
+          "tvRuns": "Ett avbrott i programdata påverkar inte tv:n. Bara tablån, påminnelser och programsökningen kan då vara inaktuella.",
+          "backup": "Programdata ligger i en egen fil och ingår inte i säkerhetskopian. Efter en återställning läser Slouchcat in dem igen; uppladdade filer laddar du upp igen.",
+          "save": "Spara inställningar",
+          "saved": "Inställningarna har sparats."
+        }
       }
     },
     "editor": {
@@ -5548,6 +5925,9 @@
       },
       "wishes": {
         "title": "Önskemål"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6636,7 +7016,8 @@
         "title": "Live-tv i säkerhetskopian",
         "summary": "Källor och kanaler, inga buffertar",
         "holds": "Inspelningar och buffertar ingår inte i säkerhetskopian. Källor, kanaler, kopplingar och schemaläggningar säkerhetskopieras.",
-        "secrets": "En säkerhetskopia utan hemligheter tömmer källornas inloggningsuppgifter. Efter en återställning anger du källornas åtkomst igen."
+        "secrets": "En säkerhetskopia utan hemligheter tömmer källornas inloggningsuppgifter. Efter en återställning anger du källornas åtkomst igen.",
+        "epg": "Programdata ligger i en egen fil och läses in igen efter en återställning."
       }
     },
     "restart": {
@@ -6824,7 +7205,8 @@
         "backlog": "kö på cirka {{duration}}",
         "free": "ledig",
         "noEstimate": "ingen uppskattning",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Programdata"
       },
       "pausedBanner": {
         "title_one": "{{count}} jobb pausat",
@@ -7321,6 +7703,26 @@
           "name": "Kanallistor enligt schema",
           "description": "Kontrollerar varje minut vilka källor som ska uppdateras och startar en uppdatering för var och en av dem.",
           "trigger": "Schema varje minut: källor med ”Uppdatera automatiskt”"
+        },
+        "livetv_epg_poll": {
+          "name": "Programdata enligt schema",
+          "description": "Kontrollerar vilka EPG-källor som ska uppdateras och startar en import för var och en av dem.",
+          "trigger": "schema var 15:e minut: EPG-källor med intervall"
+        },
+        "livetv_epg_import": {
+          "name": "Läs in programdata",
+          "description": "Hämtar filen från en EPG-källa, läser den bit för bit och ersätter programmen kanal för kanal. Vid ett fel ligger tidigare programdata kvar.",
+          "trigger": "EPG-källans intervall, ”Läs in nu”, när en källa läggs till och ”Använd ändå”"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Anpassa påminnelser till ändringar i tablån",
+          "description": "Stämmer av påminnelserna mot de nya programdata efter en import: flyttade program tar med sig sin påminnelse, för försvunna program kommer ett meddelande.",
+          "trigger": "efter varje import av programdata"
+        },
+        "livetv_reminder_fire": {
+          "name": "Leverera påminnelse",
+          "description": "Aviserar om ett program innan det börjar, i aviseringarna och via kontots aviseringskanaler.",
+          "trigger": "per påminnelse vid den valda tidpunkten"
         }
       },
       "tabs": {
@@ -7354,7 +7756,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Uppdateringarna är pausade",
-      "livetvPause": "Paus stoppar importer och kontroller, aldrig mottagningen.",
+      "livetvPause": "Paus stoppar importer, kontroller och påminnelser, aldrig mottagningen.",
       "filter": {
         "label": "Filtrera jobbtyper efter tillstånd",
         "all": "Alla",
@@ -8740,7 +9142,18 @@
     "wish_season_available": "En säsong av ditt önskemål är här",
     "wish_approved": "Ditt önskemål är godkänt",
     "wish_declined": "Ditt önskemål har avvisats",
-    "wish_failed": "Ditt önskemål misslyckades"
+    "wish_failed": "Ditt önskemål misslyckades",
+    "live_reminder": "Påminnelse om ett program",
+    "live_reminder_dropped": "Påminnelsen utgår",
+    "live_schedule_moved": "Program flyttat",
+    "live": {
+      "startsAt": "{{title}} kl. {{time}} på {{channel}}",
+      "movedTo": "{{title}} börjar nu kl. {{time}} på {{channel}}",
+      "gone": "{{title}} finns inte längre i tablån.",
+      "programme": "Ett program"
+    },
+    "other": "Avisering",
+    "otherBody": "Den här versionen av appen känner inte till den här typen än."
   },
   "settings": {
     "devices": {
@@ -8862,7 +9275,8 @@
         "wish_status": "Önskemål: godkända, avvisade, misslyckade",
         "wish_review": "Önskemål: godkännande krävs",
         "help": "Vad ett meddelande skickas för.",
-        "helpAdmin": "Vad ett meddelande skickas för. ”Fel” är bara för administratörer."
+        "helpAdmin": "Vad ett meddelande skickas för. ”Fel” är bara för administratörer.",
+        "live_reminder": "Live-tv: påminnelser"
       },
       "unavailable": {
         "body": "Ägaren konfigurerar den här kanalen i administrationen under Integrationer.",
@@ -8926,7 +9340,12 @@
       "testSent": "Testmeddelande skickat.",
       "unsaved": "Osparade ändringar",
       "enabledHelp": "Gäller hela kontot med alla dess profiler.",
-      "noEvents": "Inga"
+      "noEvents": "Inga",
+      "liveTitles": {
+        "label": "Visa titel och kanal i meddelanden utanför Slouchcat",
+        "help": "Gäller bara den här profilen. När reglaget är på visar e-post, push och Telegram titel och kanal i påminnelser, annars bara tiden. Aviseringarna i Slouchcat visar dem alltid.",
+        "pinLocked": "Den här profilen har en pinkod: meddelanden utanför Slouchcat visar aldrig titel och kanal."
+      }
     }
   },
   "announcements": {
@@ -9815,7 +10234,9 @@
       "empty": {
         "title": "Inga kanaler än",
         "body": "Kanalerna visas här så fort serveradministratören har ställt in dem."
-      }
+      },
+      "guideHint": "Vad som går nu och sedan",
+      "remindersHint": "Program som Slouchcat påminner dig om"
     },
     "channels": {
       "title": "Kanaler",
@@ -9929,14 +10350,58 @@
       "next": "Nästa",
       "from": "från {{time}}",
       "remaining": "{{minutes}} min kvar",
-      "past": "Det här har tagit slut. Slouchcat erbjuder inga missade program."
+      "past": "Det här har tagit slut. Slouchcat erbjuder inga missade program.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Sluttid okänd",
+      "running": "Pågår nu",
+      "ended": "Slut",
+      "duration": "{{minutes}} min",
+      "new": "Ny",
+      "asOf": "Programdata från {{date}}",
+      "stale": "Programdata kunde inte uppdateras. Det som visas är från {{date}}.",
+      "rebuilding": "Programdata byggs om just nu. Du kan fortfarande titta."
     },
     "guide": {
       "jumpNow": "Nu",
       "today": "Idag",
       "tomorrow": "Imorgon",
       "primeTime": "Bästa sändningstid",
-      "searchProgram": "Sök i tablån"
+      "searchProgram": "Sök i tablån",
+      "day": "Dag",
+      "time": "Tid",
+      "morning": "Morgon",
+      "noon": "Mitt på dagen",
+      "evening": "Tidig kväll",
+      "late": "Sen kväll",
+      "night": "Natt",
+      "otherTime": "Annan tid…",
+      "earlier": "− 2 tim",
+      "later": "+ 2 tim",
+      "earlierLabel": "2 timmar bakåt",
+      "laterLabel": "2 timmar framåt",
+      "noEarlier": "Det finns inget längre bakåt.",
+      "noLater": "Tablån sträcker sig inte längre.",
+      "page": "Kanaler {{from}}–{{to}} av {{count}}",
+      "noChannels": {
+        "title": "Inga kanaler i den här gruppen",
+        "body": "Välj en annan grupp."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, pågår nu",
+      "notInGroup": "{{channel}} ingår inte i den valda gruppen.",
+      "timeChange": "Tidsomställning",
+      "withReminder": "{{cell}}, påminnelse {{reminder}}",
+      "previousPage": "Föregående kanaler",
+      "nextPage": "Fler kanaler",
+      "tools": "Dag, tid och grupp",
+      "keys": "I rutnätet: piltangenterna från program till program · Enter detaljer · Mellanslag titta · E påminn · Shift+F10 meny · Home nu · Ctrl+←/→ 2 timmar · Alt+Page Up/Down en dag · Tab lämnar rutnätet",
+      "otherTimeTitle": "Välj tid",
+      "jump": "Hoppa",
+      "at": "Kl. {{time}}",
+      "actions": "Åtgärder för {{title}}",
+      "preview": "Förhandsvisning",
+      "chooseTime": "Välj tid"
     },
     "player": {
       "label": "Live-spelare",
@@ -10015,12 +10480,14 @@
         "audio": "Ljud",
         "quality": "Kvalitet",
         "help": "Den här hjälpen",
-        "back": "Stäng menyn, annars lämna spelaren"
+        "back": "Stäng menyn, annars lämna spelaren",
+        "guide": "Tablå över bilden"
       },
       "listFiltered": "Filtrerad lista",
       "audioButton": "Ljud: {{track}}",
       "qualityButton": "Kvalitet: {{quality}}",
-      "audioOmitted": "Ljudet i den här kanalen behöver en konvertering, och isoleringen för den är inte tillgänglig på den här servern. Bilden spelas upp utan ljud."
+      "audioOmitted": "Ljudet i den här kanalen behöver en konvertering, och isoleringen för den är inte tillgänglig på den här servern. Bilden spelas upp utan ljud.",
+      "guide": "Tablå"
     },
     "errors": {
       "unreachable": "{{channel}} kan inte nås just nu. Slouchcat fortsätter försöka.",
@@ -10104,7 +10571,25 @@
     "reminder": {
       "set": "Påminn mig",
       "startsIn": "{{title}} börjar om {{minutes}} min på {{channel}}",
-      "switchOn": "Titta nu"
+      "switchOn": "Titta nu",
+      "at": "Påminnelse kl. {{time}}",
+      "edit": "Ändra påminnelse",
+      "remove": "Ta bort påminnelse",
+      "leadStart": "vid start",
+      "leadMinutes": "{{minutes}} min före",
+      "leadDefault": "{{lead}} (standard)",
+      "way": "Du får påminnelsen i Slouchcat och via kontots aviseringskanaler.",
+      "saved": "Påminnelse sparad",
+      "removed": "Påminnelse borttagen",
+      "past": "Programmet har redan börjat. Påminnelser finns bara för kommande program.",
+      "noEpg": "Kanaler utan programdata har inga påminnelser.",
+      "limit": "Du har redan 200 aktiva påminnelser. Ta bort en först.",
+      "failed": "Påminnelsen kunde inte sparas. Försök igen.",
+      "dialogTitle": "Påminn om ”{{title}}”",
+      "lead": "Tidpunkt",
+      "undo": "Ångra",
+      "setLabel": "Påminn mig om {{title}}",
+      "startsNow": "{{title}} börjar nu på {{channel}}"
     },
     "profile": {
       "block": "Live-tv",
@@ -10130,7 +10615,60 @@
     "tv": {
       "arrangeHint": "OK plockar upp en rad. Flytta med ↑ och ↓, OK lägger ner, Tillbaka avbryter.",
       "channelsHint": "OK tittar · → hjärta · Kanal +/− en sida · Siffror: kanal efter nummer",
-      "playerHint": "↑ ↓ byt kanal · ← kanallista · → info · OK reglage"
+      "playerHint": "↑ ↓ byt kanal · ← kanallista · → info · OK reglage",
+      "guideHint": "OK visar programmet · OK på kanalen tittar · Kanal +/− en sida · Siffror: kanal efter nummer",
+      "guideOverlayHint": "OK: titta på ett pågående program, ett kommande visar detaljer · Tillbaka eller Guide stänger"
+    },
+    "programme": {
+      "channelProgramme": "Kanalens tablå",
+      "more": "Fler sändningar",
+      "gone": "Programmet finns inte längre i tablån.",
+      "toGuide": "Till tablån",
+      "episode": "Avsnitt",
+      "year": "År",
+      "seasonEpisode": "Säsong {{season}}, avsnitt {{episode}}",
+      "episodeOnly": "Avsnitt {{episode}}",
+      "details": "Detaljer om {{title}}",
+      "watchLabel": "Titta på {{title}} på {{channel}}",
+      "open": "Detaljer"
+    },
+    "reminders": {
+      "title": "Påminnelser",
+      "count_one": "{{count, number}} påminnelse",
+      "count_other": "{{count, number}} påminnelser",
+      "reminds": "Påminnelse {{lead}}",
+      "moved": "Tiden har ändrats",
+      "ambiguous": "Enligt den tidigare tablån",
+      "editLabel": "Ändra påminnelsen om {{title}}",
+      "removeLabel": "Ta bort påminnelsen om {{title}}",
+      "empty": {
+        "title": "Inga påminnelser",
+        "body": "Öppna ett program och välj ”Påminn mig”."
+      },
+      "edit": "Ändra",
+      "remove": "Ta bort",
+      "hint": "När det är dags för påminnelsen visas en avisering i Slouchcat, och ett meddelande skickas via kontots aviseringskanaler. Gamla påminnelser försvinner när programmet har börjat."
+    },
+    "search": {
+      "title": "Sök i tablån",
+      "field": "Sök program",
+      "placeholder": "Titel eller avsnittstitel",
+      "when": "När",
+      "week": "Nästa 7 dagar",
+      "genre": "Genre",
+      "allGenres": "Alla genrer",
+      "start": "Ange en titel eller välj en genre.",
+      "none": "Inga program hittades.",
+      "missing_one": "{{count, number}} kanal saknar programdata.",
+      "missing_other": "{{count, number}} kanaler saknar programdata.",
+      "inGuide": "Sök i tv-tablån: ”{{q}}”",
+      "filters": "Sökning och filter",
+      "count_one": "{{count, number}} program",
+      "count_other": "{{count, number}} program"
+    },
+    "channelProgramme": {
+      "noEpg": "Den här kanalen har inga programdata.",
+      "noDay": "Inga programdata för den här dagen."
     }
   }
 }

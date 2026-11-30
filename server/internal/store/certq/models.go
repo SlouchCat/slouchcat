@@ -586,6 +586,18 @@ type LiveChannelCategory struct {
 	Category  string
 }
 
+type LiveChannelEpg struct {
+	ChannelID     int64
+	Mode          string
+	Reason        sql.NullString
+	SourceID      sql.NullInt64
+	XmltvID       sql.NullString
+	ShiftMinutes  int64
+	ShiftOrigin   string
+	OrphanedSince sql.NullInt64
+	UpdatedAt     int64
+}
+
 type LiveChannelLock struct {
 	ChannelID int64
 	Field     string
@@ -634,12 +646,56 @@ type LiveConfig struct {
 	AlertAfterMinutes int64
 	AlertUsedOnly     int64
 	UpdatedAt         int64
+	EpgDays           int64
+	EpgLookbackHours  int64
+	EpgImages         int64
 }
 
 type LiveDuplicateDismissal struct {
 	ChannelA  int64
 	ChannelB  int64
 	CreatedAt int64
+}
+
+type LiveEpgImport struct {
+	ID             int64
+	SourceID       int64
+	StartedAt      int64
+	FinishedAt     sql.NullInt64
+	Outcome        string
+	BytesPacked    sql.NullInt64
+	BytesUnpacked  sql.NullInt64
+	ChannelsSeen   sql.NullInt64
+	ProgrammesKept sql.NullInt64
+	Counters       string
+	Error          sql.NullString
+	ErrorOffset    sql.NullInt64
+}
+
+type LiveEpgSource struct {
+	ID            int64
+	Kind          string
+	Name          string
+	Position      int64
+	Enabled       int64
+	UrlEnc        sql.NullString
+	Site          sql.NullString
+	InputSourceID sql.NullInt64
+	FileSha256    sql.NullString
+	NaiveTz       string
+	ShiftMinutes  int64
+	PreferredLang sql.NullString
+	EveryMinutes  sql.NullInt64
+	NextFetchAt   sql.NullInt64
+	Etag          sql.NullString
+	LastModified  sql.NullString
+	ContentSha256 sql.NullString
+	LastSuccessAt sql.NullInt64
+	LastAttemptAt sql.NullInt64
+	State         string
+	StateReason   sql.NullString
+	CreatedAt     int64
+	UpdatedAt     int64
 }
 
 type LiveFavorite struct {
@@ -669,7 +725,8 @@ type LiveGroupChannel struct {
 
 type LiveNetTarget struct {
 	ID              int64
-	SourceID        int64
+	SourceID        sql.NullInt64
+	EpgSourceID     sql.NullInt64
 	Proto           string
 	Family          int64
 	Address         string
@@ -686,6 +743,29 @@ type LiveRecentChannel struct {
 	ProfileID int64
 	ChannelID int64
 	WatchedAt int64
+}
+
+type LiveReminder struct {
+	ID                  string
+	ProfileID           int64
+	AccountID           int64
+	LeadMinutes         int64
+	RemindAt            int64
+	State               string
+	ChannelID           int64
+	EpgSourceID         sql.NullInt64
+	EpgXmltvID          sql.NullString
+	ProgStartUtc        int64
+	ProgStopUtc         sql.NullInt64
+	ProgTitle           string
+	ProgTitleNorm       string
+	ProgSubtitle        sql.NullString
+	ProgEpisodeNs       sql.NullString
+	ProgEpisodeOnscreen sql.NullString
+	ProgExtID           sql.NullString
+	ProgMatchState      string
+	CreatedAt           int64
+	UpdatedAt           int64
 }
 
 type LiveSession struct {
@@ -744,6 +824,7 @@ type LiveSource struct {
 	RefreshAtMinute sql.NullInt64
 	NextRefreshAt   sql.NullInt64
 	GuardIncomplete int64
+	EpgOfferSite    sql.NullString
 }
 
 type LiveSourceHeader struct {
@@ -870,15 +951,17 @@ type MyMedium struct {
 }
 
 type Notification struct {
-	ID        int64
-	ProfileID int64
-	Kind      string
-	ItemID    sql.NullString
-	ParentID  sql.NullString
-	WishID    sql.NullInt64
-	DedupeKey string
-	CreatedAt int64
-	ReadAt    sql.NullInt64
+	ID         int64
+	ProfileID  int64
+	Kind       string
+	ItemID     sql.NullString
+	ParentID   sql.NullString
+	WishID     sql.NullInt64
+	LiveRef    sql.NullString
+	LiveDetail sql.NullString
+	DedupeKey  string
+	CreatedAt  int64
+	ReadAt     sql.NullInt64
 }
 
 type PairingVoucher struct {
@@ -1008,6 +1091,7 @@ type Profile struct {
 	SubtitleLanguages string
 	CanRequest        int64
 	CanLiveTv         int64
+	LiveNotifyTitles  int64
 }
 
 type ProfileLibrary struct {

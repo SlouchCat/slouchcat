@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
@@ -35,6 +37,8 @@ data class LivePlayerUi(
     val all: List<LiveChannel> = emptyList(),
     /** The chosen channel is not (or no longer) offered: «Diesen Sender gibt es nicht mehr». */
     val missing: Boolean = false,
+    /** The channel that plays with what runs on it now and next (stage 2, the banner); absent on an older server. */
+    val nowNext: LiveChannel? = null,
 )
 
 /**
@@ -65,12 +69,27 @@ class LivePlayerViewModel(
 
     init {
         load()
+        // The banner of every channel with what runs on it (`14` 4.10); again when the banner asks.
+        viewModelScope.launch {
+            state.map { it.channel?.id }.distinctUntilChanged().collect { id -> if (id != null) refreshNow(id) }
+        }
+    }
+
+    /** Reads now and next of the channel that plays (the banner shows them); a failure keeps what was there. */
+    fun refreshNow(channelId: Long? = state.value.channel?.id) {
+        val base = server() ?: return
+        val id = channelId ?: return
+        viewModelScope.launch {
+            val channel = (repository.nowNext(base, listOf(id)) as? ApiResult.Ok)?.value?.firstOrNull { it.id == id } ?: return@launch
+            if (state.value.channel?.id == id) _ui.update { it.copy(nowNext = channel) }
+        }
     }
 
     private fun load() {
         val base = server() ?: return
         viewModelScope.launch {
-            val zap = (repository.zapList(base, route.zapList) as? ApiResult.Ok)?.value.orEmpty()
+            // With now and next for the channel list (stage 2); an older server sends neither.
+            val zap = (repository.zapList(base, route.zapList, now = true) as? ApiResult.Ok)?.value.orEmpty()
             val all = if (route.zapList == LiveZapList.All) zap else (repository.all(base, LiveQuery()) as? ApiResult.Ok)?.value.orEmpty()
             val list = zap.ifEmpty { all }
             _ui.update { it.copy(zap = list, all = all, missing = false) }
@@ -117,7 +136,7 @@ class LivePlayerViewModel(
         val next = lists[(lists.indexOf(_ui.value.list) + 1) % lists.size]
         _ui.update { it.copy(list = next) }
         viewModelScope.launch {
-            val channels = (repository.zapList(base, next) as? ApiResult.Ok)?.value ?: return@launch
+            val channels = (repository.zapList(base, next, now = true) as? ApiResult.Ok)?.value ?: return@launch
             if (_ui.value.list != next) return@launch
             _ui.update { it.copy(zap = channels) }
             live.setList(channels)

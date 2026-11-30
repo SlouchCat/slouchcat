@@ -513,3 +513,16 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Senderquellen mit der Quelle im Zustand `held` (Stichtag 30. November 2026, 12:00 UTC). Entstanden mit
   `slouchcat dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit `frozenLiveTVGruppenCoversTheStage`,
   dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.
+- `livetv-programm.sql`: Stand nach Stufe 2 von Konzept 28 (Migrationen 00093 bis 00095): `livetv-gruppen.sql`
+  bis 00095 migriert, dazu erfundene Zeilen der Programmzeitschrift in `slouchcat.db` (`epg.db` wird nie
+  eingefroren, sie wird neu aufgebaut, ADR 0049): drei EPG-Quellen (`url` mit dem Platzhalter `v0:` und einem
+  festen Ziel im Heimnetz, `file` zurückgehalten, `xtream` des ausgeschalteten Panels fehlgeschlagen), fünf
+  Läufe (`ok`, `unchanged`, `held`, `failed`), die Zuordnungen über `tvg-id`, von Hand mit Verschiebung, über
+  die Xtream-Kennung mit Verschiebung aus der Liste und verwaist sowie «bewusst ohne», die Einstellungen des
+  Programms (3 Tage, 48 Stunden, ohne Sendungsbilder), das Angebot einer Liste (`epg_offer_site`), vier
+  Erinnerungen (offen, gesendet, verworfen, einer verschobenen Sendung gefolgt), die drei Glocken-Arten der
+  Stufe 2 mit ihrem Block `live`, zwei Zustellungen des Ereignisses `live_reminder` (eine mit `pushed_to`),
+  der Schalter `live_notify_titles` eines Profils und ein Push-Kanal des Gastkontos mit `live_reminder`
+  (Stichtag 30. November 2026, 18:00 UTC). Entstanden mit `store.Dump` nach den Zeilen (der Push-Kanal als
+  Zeile im Stand nachgetragen). `TestFrozenStatesMigrate` prüft mit `frozenLiveTVProgrammCoversTheStage`,
+  dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.

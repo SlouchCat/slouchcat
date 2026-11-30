@@ -17,7 +17,10 @@ FROM notifications AS n
 WHERE n.profile_id = ?1
   AND (EXISTS (SELECT 1 FROM visible_items AS v WHERE v.profile_id = n.profile_id AND v.item_id = n.item_id)
        OR (n.item_id IS NULL
-           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id)))
+           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
+       OR (n.kind GLOB 'live_*'
+           AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
+                       WHERE p.id = n.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
 `
 
 type NotifyCountRow struct {
@@ -123,7 +126,9 @@ SELECT EXISTS (
 // In-app notifications (M7, E-8, plan 5.5), package notify. An entry with an item is read through
 // visible_items, so an entry whose title the profile may no longer see is neither listed nor
 // counted. An entry without an item belongs to a wish (concept 25, 06-benachrichtigungen.md
-// section 8) and is read when the profile is a requester of that wish (wish_requesters).
+// section 8) and is read when the profile is a requester of that wish (wish_requesters). A live TV
+// entry (kind live_*, concept 28 stage 2) is read while the profile and its account have the
+// right "Live-TV".
 // Whether any profile has a series or podcast on its watchlist (concept 20 P-2: the watchlist took
 // over from the favourite); without one a batch of new episodes needs no further read.
 func (q *Queries) NotifyHasFollowed(ctx context.Context) (bool, error) {
@@ -159,12 +164,15 @@ func (q *Queries) NotifyInsert(ctx context.Context, arg NotifyInsertParams) (sql
 }
 
 const notifyList = `-- name: NotifyList :many
-SELECT n.id, n.kind, n.item_id, n.parent_id, n.wish_id, n.created_at, n.read_at
+SELECT n.id, n.kind, n.item_id, n.parent_id, n.wish_id, n.live_ref, n.live_detail, n.created_at, n.read_at
 FROM notifications AS n
 WHERE n.profile_id = ?1
   AND (EXISTS (SELECT 1 FROM visible_items AS v WHERE v.profile_id = n.profile_id AND v.item_id = n.item_id)
        OR (n.item_id IS NULL
-           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id)))
+           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
+       OR (n.kind GLOB 'live_*'
+           AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
+                       WHERE p.id = n.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT ?3 OFFSET ?2
 `
@@ -176,17 +184,20 @@ type NotifyListParams struct {
 }
 
 type NotifyListRow struct {
-	ID        int64
-	Kind      string
-	ItemID    sql.NullString
-	ParentID  sql.NullString
-	WishID    sql.NullInt64
-	CreatedAt int64
-	ReadAt    sql.NullInt64
+	ID         int64
+	Kind       string
+	ItemID     sql.NullString
+	ParentID   sql.NullString
+	WishID     sql.NullInt64
+	LiveRef    sql.NullString
+	LiveDetail sql.NullString
+	CreatedAt  int64
+	ReadAt     sql.NullInt64
 }
 
-// One page of the profile's inbox, newest first: entries whose title the profile sees and entries
-// without a title of a wish the profile requested or joined.
+// One page of the profile's inbox, newest first: entries whose title the profile sees, entries
+// without a title of a wish the profile requested or joined, and the live TV entries while the
+// profile has the right "Live-TV" (concept 28 stage 2; they come back when it gets it again).
 func (q *Queries) NotifyList(ctx context.Context, arg NotifyListParams) ([]NotifyListRow, error) {
 	rows, err := q.db.QueryContext(ctx, notifyList, arg.ProfileID, arg.OffsetCount, arg.LimitCount)
 	if err != nil {
@@ -202,6 +213,8 @@ func (q *Queries) NotifyList(ctx context.Context, arg NotifyListParams) ([]Notif
 			&i.ItemID,
 			&i.ParentID,
 			&i.WishID,
+			&i.LiveRef,
+			&i.LiveDetail,
 			&i.CreatedAt,
 			&i.ReadAt,
 		); err != nil {
@@ -225,7 +238,10 @@ WHERE notifications.profile_id = ?2 AND notifications.read_at IS NULL
                                                   AND v.item_id = notifications.item_id)
        OR (notifications.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
-                                                            AND r.profile_id = notifications.profile_id)))
+                                                            AND r.profile_id = notifications.profile_id))
+       OR (notifications.kind GLOB 'live_*'
+           AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
+                       WHERE p.id = notifications.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
 `
 
 type NotifyMarkAllReadParams struct {
@@ -247,7 +263,10 @@ WHERE notifications.id = ?2 AND notifications.profile_id = ?3
                                                   AND v.item_id = notifications.item_id)
        OR (notifications.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
-                                                            AND r.profile_id = notifications.profile_id)))
+                                                            AND r.profile_id = notifications.profile_id))
+       OR (notifications.kind GLOB 'live_*'
+           AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
+                       WHERE p.id = notifications.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
 `
 
 type NotifyMarkReadParams struct {

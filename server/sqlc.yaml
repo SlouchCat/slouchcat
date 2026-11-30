@@ -85,3 +85,18 @@ sql:
         package: liveq
         out: internal/store/liveq
         emit_empty_slices: true
+
+  # Live TV programme data in the own file epg.db (package store/epgq, concept 28,
+  # 07-datenmodell.md 3.7, E-28-24 (a), ADR 0049): EPG channels, programmes, titles with their
+  # FTS5 index, the import stage, image states and mapping proposals. The schema is not a
+  # migration set: epg.db is rebuilt from epgschema/epg.sql when its version differs. Importing it
+  # is allowed only below internal/live (depguard rule "epgq"); itemsaccess confines store/epgq,
+  # so no programme query touches items, media_files or tracks (CLAUDE.md rule 2).
+  - engine: sqlite
+    schema: epgschema
+    queries: queries/epg
+    gen:
+      go:
+        package: epgq
+        out: internal/store/epgq
+        emit_empty_slices: true

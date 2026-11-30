@@ -18,6 +18,7 @@ import {
 import { StatusRegion, useStatusMessage } from '@/ui/aria';
 import {
   channelCaption,
+  channelProgress,
   channelDisturbed,
   channelLogo,
   channelTitle,
@@ -194,6 +195,7 @@ export function LiveFavoritesPage() {
                   name={channel.name}
                   logoUrl={channelLogo(channel)}
                   caption={channelCaption(t, channel)}
+                  progress={channelProgress(t, channel.now)}
                   disturbed={channelDisturbed(t, channel)}
                   actionLabel={channelWatchAction(t)}
                   href={paths.liveWatch(channel.id, 'fav')}

@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} diziyi istiyor. Dizi Seerr’de onay bekliyor.",
   "device_linked_subject": "Yeni cihaz bağlandı",
   "device_linked_body": "{{time}} tarihinde hesabınıza bir {{kind}} bağlandı. Cihaz kendini “{{name}}” ({{system}}) olarak tanıtıyor; bu bilgiler cihazın kendisinden geliyor. Bu siz değilseniz cihazın oturumunu “Cihazlarım” bölümünden kapatın ve şifrenizi değiştirin.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "live_reminder_subject": "Hatırlatma: {{title}}",
+  "live_reminder_body": "{{title}} yakında başlıyor (saat {{time}}, kanal: {{channel}}).",
+  "live_reminder_now": "{{title}} şimdi başlıyor (saat {{time}}, kanal: {{channel}}).",
+  "live_reminder_started": "{{title}} {{minutes}} dakika önce başladı (saat {{time}}, kanal: {{channel}}).",
+  "live_reminder_hidden_subject": "Program hatırlatması",
+  "live_reminder_hidden_body": "Hatırlatıcılarınızdaki bir program yakında başlıyor (saat {{time}}).",
+  "live_reminder_hidden_now": "Hatırlatıcılarınızdaki bir program şimdi başlıyor (saat {{time}}).",
+  "live_reminder_hidden_started": "Hatırlatıcılarınızdaki bir program {{minutes}} dakika önce başladı (saat {{time}}).",
+  "live_reminder_earlier": "Önceki yayın akışına göre: program güncel yayın akışında artık açıkça bulunamıyor.",
+  "live_epg_failed_subject": "Yayın akışı verileri yüklenemedi: {{source}}",
+  "live_epg_failed_body": "{{source}} kaynağının yayın akışı verileri yüklenemedi (neden: {{code}}). Önceki veriler korunuyor.",
+  "live_epg_held_body": "{{source}} kaynağının yeni dosyası bekletildi (neden: {{code}}): hiç program içermiyor veya öncekinden çok daha az program içeriyor. Önceki veriler korunuyor. Yönetim › Canlı TV bölümünden yine de uygulayabilirsiniz."
 }

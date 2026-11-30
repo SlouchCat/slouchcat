@@ -13,6 +13,9 @@
 #   5. stage 1b (channel management: groups, bulk changes, duplicates, merge and split, own logos,
 #      the refresh on a schedule and the held list; plan of stage 1b, section 3): the same for its
 #      acceptance criteria, and the test fake of the contract (livegroupsfake_test.go) is gone.
+#   6. stage 2 (programme guide: EPG sources, XMLTV, epg.db, mapping, guide, reminders, EPG in the
+#      home network; plan of stage 2, section 3): the same for its acceptance criteria and the
+#      cross tests of P10, and the test fake of the contract (liveepgfake_test.go) is gone.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -164,9 +167,77 @@ done
 [ ! -e "$root/server/internal/api/livegroupsfake_test.go" ] ||
   fail "stage 1b: the test fake livegroupsfake_test.go still stands in for the catalogue (plan of stage 1b, R-7)"
 
+# 6. Stage 2: AK-L | file below the repository | test function. The parts without CI (the numbers
+#    of AK-L-118, -304, the CT part of -023 and -367, the run time of -114 to a device, the
+#    recording, timeshift and series parts of stages 4 to 6, the device parts of -296 and -297)
+#    stand under «Not covered» in docs/dev/CURRENT_STATUS.md.
+stage_2=(
+  "AK-L-019|server/internal/live/viewer_test.go|TestViewerNoAgeFilter"
+  "AK-L-023|server/internal/live/epg/import_run_test.go|TestImpReadersSeeOldOrNew"
+  "AK-L-104|server/internal/live/epg/xmltv/unpack_test.go|TestFormatsGiveSameProgrammes"
+  "AK-L-104|server/internal/live/epg/import_livetest_test.go|TestImpSimPackings"
+  "AK-L-105|server/internal/live/epg/mapping_test.go|TestMapAutoByID"
+  "AK-L-106|server/internal/live/epg/mapping_test.go|TestMapManual"
+  "AK-L-106|server/internal/live/epg/mapping_livetest_test.go|TestMapSim"
+  "AK-L-106|server/internal/live/catalog/epgmap_test.go|TestMapMergeTakeEPG"
+  "AK-L-107|server/internal/live/epg/xmltv/times_test.go|TestTimesTable"
+  "AK-L-108|server/internal/live/epg/xmltv/times_test.go|TestClockChangeDays"
+  "AK-L-109|server/internal/live/epg/xmltv/rules_test.go|TestDataQualityRules"
+  "AK-L-110|server/internal/live/epg/guide_programme_test.go|TestGuideProgrammeDetails"
+  "AK-L-110|server/internal/live/epg/guide_test.go|TestGuideNowNextOnTheChannelList"
+  "AK-L-111|server/internal/live/epg/guide_test.go|TestGuideDayProgrammeAcrossClockChanges"
+  "AK-L-112|server/internal/live/epg/import_run_test.go|TestImpPreviewAndLookback"
+  "AK-L-113|server/internal/live/epg/guide_test.go|TestGuideUnreadableKeepsTheChannels"
+  "AK-L-113|server/internal/live/epg/import_run_test.go|TestImpStaleAfterOutage"
+  "AK-L-114|server/internal/live/reminder/service_test.go|TestRemFiresAtItsMoment"
+  "AK-L-114|server/internal/live/reminder/service_test.go|TestRemSilentWithoutChannelOrRight"
+  "AK-L-116|server/internal/live/epg/import_run_test.go|TestImpSchedule"
+  "AK-L-116|server/internal/live/epg/import_run_test.go|TestImpRestartIdempotent"
+  "AK-L-117|server/internal/live/reminder/identity_test.go|TestIdentityMatch"
+  "AK-L-118|server/internal/store/epg_test.go|TestOpenEPGWrongVersion"
+  "AK-L-118|server/internal/store/epg_test.go|TestEPGSeparateFromMainDatabase"
+  "AK-L-119|server/internal/live/epg/guide_images_test.go|TestGuideImagesNeverLocal"
+  "AK-L-179|server/internal/live/epg/guide_test.go|TestGuideStaleAndNoAgeFilter"
+  "AK-L-224|server/internal/live/epg/import_run_test.go|TestImpJobTypes"
+  "AK-L-224|server/internal/api/live_cross_test.go|TestLiveJobTypes"
+  "AK-L-254|server/internal/live/epg/xmltv/fuzz_test.go|FuzzXMLTV"
+  "AK-L-257|server/internal/live/epg/xmltv/hostile_test.go|TestEntitiesAreNeverExpanded"
+  "AK-L-258|server/internal/live/epg/xmltv/unpack_test.go|TestGzipBombStopsAtTheRatio"
+  "AK-L-259|server/internal/live/epg/guide_programme_test.go|TestGuideSearch"
+  "AK-L-266|server/internal/api/live_epg_cross_test.go|TestLiveEPG404Matrix"
+  "AK-L-266|server/internal/api/live_epg_cross_test.go|TestLiveEPGHiddenChannelNeverLeaks"
+  "AK-L-266|server/internal/live/reminder/service_test.go|TestRemPrivateToTheProfile"
+  "AK-L-279|server/internal/store/migration00093_test.go|TestMigration00093KeepsNotificationsAndDeliveries"
+  "AK-L-279|server/internal/store/migration00094_test.go|TestMigration00094LiveEPG"
+  "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
+  "AK-L-290|server/internal/notify/texts_test.go|TestServerTexts"
+  "AK-L-347|server/internal/live/epg/xmltv/rules_test.go|TestProgrammesPerChannelAndDay"
+  "AK-L-350|server/internal/notify/live_test.go|TestLiveReminderMessages"
+  "AK-L-367|server/internal/live/catalog/epgdialer_livetest_test.go|TestEPGSourceInHomeNetwork"
+  "AK-L-367|server/internal/live/catalog/epgdialer_test.go|TestEPGTargets"
+  "Ende zu Ende 2|server/internal/api/live_epg_sim_livetest_test.go|TestLiveEPGSimEndToEnd"
+  "Querschnitt 2|server/internal/api/live_epg_cross_test.go|TestLiveEPGAnswersCarryNoAddress"
+  "Querschnitt 2|server/internal/api/live_epg_cross_test.go|TestLiveEPGOverview"
+  "Querschnitt 2|server/internal/api/live_epg_cross_test.go|TestLiveEPGNotifyTitles"
+  "RD-08|server/internal/admin/backup_live_test.go|TestBackupWithoutSecretsEPGSource"
+  "Regel 13|server/internal/notify/sandbox_test.go|TestSandboxDeliveriesSkipped"
+  "Regel 13|server/internal/sandboxguard/sites_test.go|TestSandboxCoversEveryOutwardSite"
+  "Regression 2|server/internal/store/frozen_livetv_programm_test.go|frozenLiveTVProgrammCoversTheStage"
+)
+for row in "${stage_2[@]}"; do
+  IFS='|' read -r ak file fn <<<"$row"
+  if [ ! -f "$root/$file" ]; then
+    fail "$ak: $file is missing"
+  elif ! grep -qE "^func $fn\(" "$root/$file"; then
+    fail "$ak: $file has no func $fn"
+  fi
+done
+[ ! -e "$root/server/internal/api/liveepgfake_test.go" ] ||
+  fail "stage 2: the test fake liveepgfake_test.go still stands in for the programme guide (plan of stage 2, R-10)"
+
 if [ "$failures" -gt 0 ]; then
   echo "live-selfcheck: $failures finding(s)" >&2
   exit 1
 fi
 echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described," \
-  "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b"
+  "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b, ${#stage_2[@]} tests of stage 2"

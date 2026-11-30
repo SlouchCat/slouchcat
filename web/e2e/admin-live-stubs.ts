@@ -24,7 +24,11 @@ export const containmentUnavailable = {
  * The network of the container (stage H, `LiveOverview.network`): bridge mode, two interfaces of
  * the test range, the second without multicast. Addresses are test values, never chosen (`17`).
  */
-export function network(options: { mode?: string; multicastSuspectMissing?: boolean } = {}) {
+type Network = NonNullable<Schemas['LiveOverview']['network']>;
+
+export function network(
+  options: { mode?: Network['mode']; multicastSuspectMissing?: boolean } = {},
+) {
   return {
     mode: options.mode ?? 'bridge',
     interfaces: [
@@ -32,14 +36,14 @@ export function network(options: { mode?: string; multicastSuspectMissing?: bool
       { name: 'eth1', addresses: ['10.0.0.5'], multicast: false },
     ],
     multicastSuspectMissing: options.multicastSuspectMissing ?? false,
-  };
+  } satisfies Network;
 }
 
 export function overview(
   options: {
     hasSource?: boolean;
-    containment?: object;
-    network?: object;
+    containment?: Schemas['LiveOverview']['containment'];
+    network?: Schemas['LiveOverview']['network'];
     localTargets?: number;
     localTargetSources?: number;
   } = {},
@@ -84,7 +88,7 @@ export function overview(
     setup: { hasSource, hasChannels: hasSource, accountsEnabled: hasSource ? 1 : 0 },
     containment: options.containment ?? { state: 'available' },
     ...(options.network ? { network: options.network } : {}),
-  };
+  } satisfies Schemas['LiveOverview'];
 }
 
 export const config = {
@@ -97,7 +101,9 @@ export const config = {
     transcodeSharePct: 50,
   },
   monitoring: { alertAfterMinutes: 10, alertUsedOnly: true },
-};
+  // Programme data (stage 2, contract 1.49.0): the defaults of 09 2.6, 2.7 and 9.
+  epg: { days: 7, lookbackHours: 24, programmeImages: true },
+} satisfies Schemas['LiveConfig'];
 
 export const ingests = [
   {
@@ -633,3 +639,235 @@ export const heldImport = {
   },
   heldReason: { kind: 'missing', before: 412, after: 161 },
 } satisfies Schemas['LiveImport'];
+
+// Stage 2 (contract 1.49.0): EPG sources, their runs, the mapping and the EPG channel search. The
+// sources are made up (`.invalid`), the file content is never shown; P10 checks the same pages
+// against the real server and the simulator later.
+
+/** Three EPG sources of LA-10: an address that is fine, an Xtream source that failed, a held file. */
+export const epgSources = [
+  {
+    id: 1,
+    kind: 'url',
+    name: 'XMLTV Beispiel',
+    position: 0,
+    enabled: true,
+    site: 'https://epg.example.invalid',
+    naiveTimeZone: 'UTC',
+    shiftMinutes: 0,
+    everyMinutes: 1440,
+    state: 'ok',
+    lastSuccessAt: minutesAgo(400),
+    lastAttemptAt: minutesAgo(400),
+    nextFetchAt: minutesAgo(-1040),
+    until: minutesAgo(-7 * 1440),
+    counts: { channels: 214, programmes: 48312, mapped: 9 },
+  },
+  {
+    id: 2,
+    kind: 'xtream',
+    name: 'Programmdaten Xtream',
+    position: 1,
+    enabled: true,
+    site: 'http://xtream.example.invalid:8080',
+    inputSourceId: 2,
+    inputSourceName: 'Beispielanbieter Xtream',
+    naiveTimeZone: 'Europe/Zurich',
+    shiftMinutes: 0,
+    everyMinutes: 720,
+    state: 'failed',
+    stateReason: 'timeout',
+    lastSuccessAt: minutesAgo(4000),
+    lastAttemptAt: minutesAgo(30),
+    stale: true,
+    until: minutesAgo(-1440),
+    counts: { channels: 120, programmes: 9100, mapped: 3 },
+  },
+  {
+    id: 3,
+    kind: 'file',
+    name: 'Datei Beispiel',
+    position: 2,
+    enabled: true,
+    naiveTimeZone: 'UTC',
+    shiftMinutes: 0,
+    state: 'held',
+    stateReason: 'shrunk',
+    lastSuccessAt: minutesAgo(3000),
+    lastAttemptAt: minutesAgo(20),
+    until: minutesAgo(-2 * 1440),
+    counts: { channels: 12, programmes: 4800, mapped: 0 },
+  },
+] satisfies Schemas['LiveEpgSource'][];
+
+/** The runs of an EPG source: the newest held back, one with warnings of 09 4, one failed. */
+export const epgImports = [
+  {
+    id: 33,
+    epgSourceId: 1,
+    outcome: 'ok',
+    startedAt: minutesAgo(400),
+    finishedAt: minutesAgo(399),
+    channelsSeen: 214,
+    programmesKept: 48312,
+    counters: { stop_before_start: 41, time_derived: 2, overlap: 0 },
+  },
+  {
+    id: 32,
+    epgSourceId: 1,
+    outcome: 'failed',
+    startedAt: minutesAgo(1840),
+    finishedAt: minutesAgo(1839),
+    counters: {},
+    error: 'too_large',
+    errorOffset: 18_000_000,
+  },
+] satisfies Schemas['LiveEpgImport'][];
+
+export const epgHeldImport = {
+  id: 40,
+  epgSourceId: 3,
+  outcome: 'held',
+  startedAt: minutesAgo(20),
+  finishedAt: minutesAgo(19),
+  channelsSeen: 12,
+  programmesKept: 0,
+  counters: {},
+  heldReason: { kind: 'shrunk', before: 4800, after: 120 },
+} satisfies Schemas['LiveEpgImport'];
+
+/** «Quelle testen» of an address in the home network without a target (nothing connected). */
+export const epgTestLocal = {
+  result: 'error',
+  error: 'local_not_allowed',
+  localHint: { address: '192.168.1.20', port: 8080, scheme: 'http' },
+} satisfies Schemas['LiveEpgSourceTest'];
+
+/** «Quelle testen» that read the first 5 MiB: offsets, a time span, what runs now. */
+export const epgTestOk = {
+  result: 'ok',
+  compression: 'gzip',
+  bytesRead: 5_242_880,
+  truncated: true,
+  channels: 214,
+  programmes: 3120,
+  from: minutesAgo(120),
+  to: minutesAgo(-3 * 1440),
+  offsets: ['+0100'],
+  nowSamples: [
+    {
+      xmltvId: 'eins.invalid',
+      displayName: 'Testkanal Eins',
+      now: { title: 'Testsendung am Abend', start: minutesAgo(25), stop: minutesAgo(-35) },
+    },
+    { xmltvId: 'zwei.invalid', displayName: 'Testkanal Zwei' },
+  ],
+} satisfies Schemas['LiveEpgSourceTest'];
+
+/** One row of LA-11 per channel: automatic, unsure, missing, by hand, without, orphaned. */
+export function epgMapping(id: number) {
+  const base = {
+    channelId: id,
+    channelNumber: id,
+    channelName: `Testkanal ${id}`,
+    enabled: true,
+    logo: { url: `/api/v1/live/channels/${id}/logo/w256` },
+  };
+  const preview = [
+    { title: 'Testsendung A', start: minutesAgo(10), stop: minutesAgo(-50) },
+    { title: 'Testsendung B', start: minutesAgo(-50), stop: minutesAgo(-110) },
+  ];
+  switch (id) {
+    case 1:
+      return {
+        ...base,
+        mode: 'auto',
+        reason: 'tvg_id',
+        epgSourceId: 1,
+        sourceName: 'XMLTV Beispiel',
+        xmltvId: 'eins.invalid',
+        displayName: 'Testkanal Eins',
+        until: minutesAgo(-7 * 1440),
+        preview,
+      } satisfies Schemas['LiveEpgMapping'];
+    case 2:
+      return {
+        ...base,
+        mode: 'suggested',
+        suggestions: [
+          {
+            epgSourceId: 1,
+            sourceName: 'XMLTV Beispiel',
+            xmltvId: 'zwei.invalid',
+            displayName: 'Testkanal 2',
+            rank: 90,
+          },
+        ],
+      } satisfies Schemas['LiveEpgMapping'];
+    case 3:
+      return { ...base, mode: 'missing' } satisfies Schemas['LiveEpgMapping'];
+    case 4:
+      return {
+        ...base,
+        mode: 'orphaned',
+        reason: 'admin',
+        epgSourceId: 2,
+        sourceName: 'Programmdaten Xtream',
+        xmltvId: 'vier.invalid',
+        orphanedSince: minutesAgo(600),
+      } satisfies Schemas['LiveEpgMapping'];
+    default:
+      return { ...base, mode: 'none', enabled: false } satisfies Schemas['LiveEpgMapping'];
+  }
+}
+
+export const epgMappingCounts = {
+  all: 5,
+  auto: 1,
+  suggested: 3,
+  manual: 0,
+  missing: 1,
+  none: 1,
+  orphaned: 1,
+} satisfies Schemas['LiveEpgMappingPage']['counts'];
+
+/** The answer of `listLiveEpgMappings` for the modes asked (several combine with OR). */
+export function epgMappingPage(modes: string[], q?: string) {
+  const items = [1, 2, 3, 4, 5]
+    .map(epgMapping)
+    .filter((row) => modes.length === 0 || modes.includes(row.mode))
+    .filter((row) => !q || row.channelName.toLowerCase().includes(q.toLowerCase()));
+  return {
+    items,
+    total: items.length,
+    offset: 0,
+    counts: epgMappingCounts,
+  } satisfies Schemas['LiveEpgMappingPage'];
+}
+
+/** Hits of the EPG channel search, each with its source and the next two programmes. */
+export const epgChannels = [
+  {
+    epgSourceId: 1,
+    sourceName: 'XMLTV Beispiel',
+    xmltvId: 'eins.invalid',
+    displayName: 'Testkanal Eins',
+    next: [
+      { title: 'Testsendung A', start: minutesAgo(10) },
+      { title: 'Testsendung B', start: minutesAgo(-50) },
+    ],
+  },
+  {
+    epgSourceId: 2,
+    sourceName: 'Programmdaten Xtream',
+    xmltvId: 'eins.hd.invalid',
+    displayName: 'Testkanal Eins HD',
+    next: [],
+  },
+] satisfies Schemas['LiveEpgChannel'][];
+
+/** «Kabel Beispiel» whose list names an XMLTV address (`url-tvg`): the offer of Z-6. */
+export const offerSource = {
+  ...sources[0],
+  epgOffer: { site: 'https://epg.example.invalid' },
+} satisfies Schemas['LiveSource'];

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,6 +40,7 @@ import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.browse.live.LiveListMessage
+import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.design.SlouchcatChip
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
@@ -61,8 +63,11 @@ import java.util.Locale
  * heart, the card of LS-01, the texts of the short messages.
  */
 
-/** The tabs of the area in stage 1a (`14` 1.1: Programm, Aufnahmen, Erinnerungen come with their stages). */
-enum class LiveTab { Start, Channels }
+/**
+ * The tabs of the area (`14` 1.1): Start and Sender; since stage 2 Programm and Erinnerungen on a
+ * server with the programme guide (Aufnahmen come with stage 5).
+ */
+enum class LiveTab { Start, Channels, Guide, Reminders }
 
 /** The logo of [channel] on its own server; empty without a stored logo (the initials stand in). */
 fun channelLogo(server: HttpUrl?, channel: LiveChannel): ImageSet {
@@ -83,16 +88,19 @@ fun watchLabel(channel: LiveChannel): String =
         ?: stringResource(R.string.live_channels_watch, channel.name)
 
 /**
- * The second line of a channel without programme data (stage 1a has none), as a screen reader says
- * it: «Gestört · Gerade nicht erreichbar», or «Keine Programmdaten».
+ * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar»;
+ * since stage 2 what runs now («Tagesschau, 20:00–20:15»), else «Keine Programmdaten».
  */
 @Composable
-fun channelLine(channel: LiveChannel): String =
-    if (channel.state == LiveChannelState.DISTURBED) {
-        stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
-    } else {
-        stringResource(R.string.live_epg_none)
+fun channelLine(channel: LiveChannel): String {
+    val now = channel.now
+    return when {
+        channel.state == LiveChannelState.DISTURBED ->
+            stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
+        now != null -> listOf(now.title, programmeRange(now)).joinToString(", ")
+        else -> stringResource(R.string.live_epg_none)
     }
+}
 
 /** Up to two initials of a name («Testsender Nord» → «TN»). */
 fun initials(name: String): String =
@@ -127,10 +135,11 @@ fun Resources.liveListText(message: LiveListMessage): String? = when (message) {
 
 /**
  * The chip row of the area under the bar (`14` 1.1 Handy-App: `SlouchcatChip` row, scrolls
- * sideways): Start and Sender in stage 1a. The chosen tab is marked and says so.
+ * sideways): Start and Sender; [guide] (a server with the programme guide) adds Programm and
+ * Erinnerungen. The chosen tab is marked and says so.
  */
 @Composable
-fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier) {
+fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false) {
     val label = stringResource(R.string.live_tabs_label)
     Row(
         modifier
@@ -141,11 +150,15 @@ fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modif
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for ((value, text) in listOf(LiveTab.Start to R.string.live_tabs_start, LiveTab.Channels to R.string.live_tabs_channels)) {
+        // With their icons (as on the TV): the tabs never look like the day or filter chips of a page.
+        val tabs = listOf(Triple(LiveTab.Start, R.string.live_tabs_start, SlouchcatIcon.Home), Triple(LiveTab.Channels, R.string.live_tabs_channels, SlouchcatIcon.List)) +
+            if (guide) listOf(Triple(LiveTab.Guide, R.string.live_tabs_guide, SlouchcatIcon.Grid), Triple(LiveTab.Reminders, R.string.live_tabs_reminders, SlouchcatIcon.Bell)) else emptyList()
+        for ((value, text, icon) in tabs) {
             SlouchcatChip(
                 stringResource(text),
                 selected = value == tab,
                 onClick = { onTab(value) },
+                icon = icon,
                 modifier = Modifier.heightIn(min = 48.dp).semantics { selected = value == tab },
             )
         }
@@ -199,6 +212,8 @@ fun ChannelRow(
     onFavorite: (() -> Unit)? = null,
     busy: Boolean = false,
     current: Boolean = false,
+    /** Since stage 2 (`14` LS-02 «Menü ⋯»): the sheet of the channel. */
+    onMenu: (() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val line = channelLine(channel)
@@ -246,17 +261,32 @@ fun ChannelRow(
                 modifier = Modifier.semantics { selected = channel.favorite },
             )
         }
+        if (onMenu != null) {
+            SlouchcatIconButton(SlouchcatIcon.Dots, stringResource(R.string.live_guide_actions, channel.name), onClick = onMenu, tint = c.tx2, modifier = Modifier.testTag(LiveChannelsKeys.menu(channel.id)))
+        }
     }
 }
 
 /**
  * The line under a channel name, the same on card, row, banner and info card (`14` 3.2): a
  * disturbed channel shows the sign and the word «Gestört», then «Gerade nicht erreichbar», all in
- * the warning colour; else «Keine Programmdaten» (muted).
+ * the warning colour; since stage 2 what runs now (title, «20:10–22:00», the progress, `14` 4.2
+ * Handy: «Danach» is left out); else «Keine Programmdaten» (muted).
  */
 @Composable
-fun ChannelStateLine(channel: LiveChannel) {
+fun ChannelStateLine(channel: LiveChannel, now: Long = rememberNow()) {
     val c = SlouchcatTheme.colors
+    val running = channel.now
+    if (channel.state != LiveChannelState.DISTURBED && running != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(running.title, style = SlouchcatType.caption, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(programmeRange(running), style = SlouchcatType.caption, color = c.tx2, maxLines = 1)
+            }
+            running.progressAt(now)?.let { ProgrammeProgress(it, Modifier.widthIn(max = 220.dp)) }
+        }
+        return
+    }
     if (channel.state != LiveChannelState.DISTURBED) {
         Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         return

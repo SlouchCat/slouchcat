@@ -55,3 +55,5 @@ output-options:
     - getLivePlaySegment
     - uploadLiveFile
     - uploadLiveChannelLogo
+    # The image of a programme (contract 1.49.0, stage 2).
+    - getLiveProgrammeImage

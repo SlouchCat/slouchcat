@@ -93,7 +93,8 @@ type LiveMergeRequest struct {
 	MergeIDs                       []int64
 	TakeName, TakeLogo, TakeNumber int64
 	TakeCountryLanguageCategories  int64
-	UnionGroups                    bool // absent in the request = true
+	TakeEPG                        int64 // stage 2 (contract 1.49.0): the channel whose EPG mapping the one that stays takes
+	UnionGroups                    bool  // absent in the request = true
 	StreamOrder                    []int64
 }
 

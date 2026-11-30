@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -540,5 +541,41 @@ func TestChannelManagementIsLogged(t *testing.T) {
 	}
 	if strings.Contains(out, "NAME-MARKER") || strings.Contains(out, "Sender 0") {
 		t.Errorf("a name in the log:\n%s", out)
+	}
+}
+
+// Open question (b) of the review of live TV stage 2: the open reminders of a channel given up go
+// to the channel that stays (the reconcile run after the merge checks them there); one whose
+// profile has the same reminder on that channel is dropped; sent ones stay where they were.
+func TestMergeMovesReminders(t *testing.T) {
+	h := newHarness(t)
+	a, b, _, _ := twoSources(h)
+	keep, gone := a["s001.invalid"], b["s001.invalid"]
+	p1, p2 := h.profile(1), h.profile(2)
+	var told []int64
+	h.svc.OnEPGMapping(func(_ context.Context, id int64) { told = append(told, id) })
+	rem := func(id string, profile, channel int64, start int64, state string) {
+		h.exec(`INSERT INTO live_reminders (id, profile_id, account_id, remind_at, state, channel_id, prog_start_utc, prog_title,
+			prog_title_norm, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'Sendung', 'sendung', 1, 1)`,
+			id, profile, profile, start-300_000, state, channel, start)
+	}
+	rem("01KREM0000000000000000MOVE", p1, gone, 10_000_000, "planned")
+	rem("01KREM0000000000000000TWIN", p2, gone, 20_000_000, "planned")
+	rem("01KREM0000000000000000KEPT", p2, keep, 20_000_000, "planned")
+	rem("01KREM0000000000000000SENT", p1, gone, 5_000_000, "sent")
+	if _, err := h.svc.MergeChannels(h.ctx, model.LiveMergeRequest{KeepID: keep, MergeIDs: []int64{gone}}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{
+		"01KREM0000000000000000MOVE": fmt.Sprintf("%d|planned", keep), "01KREM0000000000000000TWIN": fmt.Sprintf("%d|dropped", gone),
+		"01KREM0000000000000000KEPT": fmt.Sprintf("%d|planned", keep), "01KREM0000000000000000SENT": fmt.Sprintf("%d|sent", gone),
+	} {
+		var got string
+		if err := h.db.Read.QueryRow(`SELECT channel_id || '|' || state FROM live_reminders WHERE id = ?`, id).Scan(&got); err != nil || got != want {
+			t.Errorf("%s = %s (%v), want %s", id, got, err, want)
+		}
+	}
+	if len(told) != 1 {
+		t.Errorf("the merge told the mapping %d times", len(told))
 	}
 }

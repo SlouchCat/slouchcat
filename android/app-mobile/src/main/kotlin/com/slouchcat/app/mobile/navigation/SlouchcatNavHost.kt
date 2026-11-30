@@ -1,5 +1,13 @@
 package com.slouchcat.app.mobile.navigation
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -135,12 +143,30 @@ fun SlouchcatNavHost(graph: AppGraph) {
                 },
                 accessory = graph.registry.accessory?.let { accessory -> { if (profile != null) accessory(app) } },
             ) {
-                NavHost(navController = nav, startDestination = start, modifier = Modifier.fillMaxSize().background(SlouchcatTheme.colors.bg)) {
-                    setupDestination(graph, navigator)
-                    signInDestination(graph, navigator)
-                    profilesDestination(graph, navigator)
-                    for (feature in graph.registry.features) {
-                        with(feature) { register(app) }
+                // Bands above every page (a live TV reminder that is due), only with a chosen profile: the
+                // page moves down below them and does not keep the status bar's room twice.
+                var band by remember { mutableIntStateOf(0) }
+                Column(Modifier.fillMaxSize().background(SlouchcatTheme.colors.bg)) {
+                    if (profile != null) {
+                        Column(Modifier.fillMaxWidth().onSizeChanged { band = it.height }) {
+                            graph.registry.banners.forEach { banner -> banner(app) }
+                        }
+                    }
+                    NavHost(
+                        navController = nav,
+                        startDestination = start,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .then(if (band > 0) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)
+                            .background(SlouchcatTheme.colors.bg),
+                    ) {
+                        setupDestination(graph, navigator)
+                        signInDestination(graph, navigator)
+                        profilesDestination(graph, navigator)
+                        for (feature in graph.registry.features) {
+                            with(feature) { register(app) }
+                        }
                     }
                 }
             }

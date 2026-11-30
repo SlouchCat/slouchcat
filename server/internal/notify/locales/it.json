@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} desidera la serie. In Seerr è in attesa di approvazione.",
   "device_linked_subject": "Nuovo dispositivo collegato",
   "device_linked_body": "Il {{time}} un {{kind}} è stato collegato al tuo account. Il dispositivo si chiama «{{name}}» ({{system}}); questi dati provengono dal dispositivo stesso. Se non eri tu, disconnetti il dispositivo in «I miei dispositivi» e cambia la password.",
-  "device_kind_tv": "televisore"
+  "device_kind_tv": "televisore",
+  "live_reminder_subject": "Promemoria: {{title}}",
+  "live_reminder_body": "{{title}} inizia alle {{time}} su {{channel}}.",
+  "live_reminder_now": "{{title}} inizia ora su {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} su {{channel}} è iniziato {{minutes}} min fa ({{time}}).",
+  "live_reminder_hidden_subject": "Promemoria di un programma",
+  "live_reminder_hidden_body": "Un programma dei tuoi promemoria inizia alle {{time}}.",
+  "live_reminder_hidden_now": "Un programma dei tuoi promemoria inizia ora ({{time}}).",
+  "live_reminder_hidden_started": "Un programma dei tuoi promemoria è iniziato {{minutes}} min fa ({{time}}).",
+  "live_reminder_earlier": "Secondo la programmazione precedente: il programma non è più individuabile con certezza nella guida attuale.",
+  "live_epg_failed_subject": "Dati della guida non caricati: {{source}}",
+  "live_epg_failed_body": "Non è stato possibile caricare i dati della guida della fonte {{source}} (motivo: {{code}}). Restano i dati precedenti.",
+  "live_epg_held_body": "Il nuovo file della fonte {{source}} è stato trattenuto (motivo: {{code}}): non contiene programmi o ne contiene molti meno di prima. Restano i dati precedenti. In Amministrazione › TV in diretta puoi applicarlo comunque."
 }

@@ -31,4 +31,13 @@ export const Unread: Story = {};
 export const Read: Story = { args: { unread: false } };
 
 /** Focus ring and the lighter surface. */
+/** A reminder of live TV with its sign (concept 28, LS-23). */
+export const Reminder: Story = {
+  args: {
+    icon: 'reminder',
+    title: 'Beispielkrimi um 20:15 auf Testkanal Zwei',
+    context: 'Erinnerung an eine Sendung',
+  },
+};
+
 export const Focused: Story = { tags: ['press:Tab'] };

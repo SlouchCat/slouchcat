@@ -2541,7 +2541,14 @@
         "drm": "Flux protégé contre la copie (DRM).",
         "url_missing": "Adresse manquante.",
         "bad_url": "Adresse non valide.",
-        "name_missing": "Nom manquant."
+        "name_missing": "Nom manquant.",
+        "format_unknown": "Format non reconnu.",
+        "nested_compression": "Le fichier est compressé plusieurs fois. Slouchcat ne décompresse qu’une seule couche.",
+        "zip_entries": "L’archive zip doit contenir exactement un fichier.",
+        "charset_unknown": "Jeu de caractères inconnu.",
+        "not_xmltv": "Le fichier n’est pas un fichier XMLTV.",
+        "epgTooLarge": "Le fichier de données de programme est trop volumineux.",
+        "disk_reserve": "Il n’y a pas assez d’espace de stockage pour ce fichier."
       },
       "duration": {
         "days": "{{days}} j {{hours}} h",
@@ -2601,7 +2608,8 @@
         "steps": {
           "source": "Ajouter une source",
           "channels": "Vérifier les chaînes",
-          "accounts": "Autoriser des comptes"
+          "accounts": "Autoriser des comptes",
+          "epg": "Ajouter des données de programme"
         }
       },
       "attention": {
@@ -2617,12 +2625,21 @@
           "source_host_mismatch": "La source « {{source}} » cite des hôtes hors de ses origines ; aucun identifiant n’y est envoyé.",
           "other": "La TV en direct signale un problème depuis {{time}}.",
           "multicast_no_packets": "{{channel}} ne reçoit plus de paquets multicast depuis {{time}}. Il manque probablement le réseau pour le multicast. Consultez le guide d’installation.",
-          "source_held": "La nouvelle liste de la source « {{source}} » est retenue : trop de choses ont changé à la fois. Les chaînes actuelles restent."
+          "source_held": "La nouvelle liste de la source « {{source}} » est retenue : trop de choses ont changé à la fois. Les chaînes actuelles restent.",
+          "epg_import_failed": "Les données de programme « {{source}} » n’ont pas pu être chargées : {{reason}} Les données de programme précédentes restent.",
+          "epg_held": "Le nouveau fichier de la source « {{source}} » est retenu : il contient beaucoup moins d’émissions qu’avant. Les données de programme précédentes restent.",
+          "channels_without_epg_one": "{{count}} chaîne active sans données de programme.",
+          "channels_without_epg_many": "{{count}} de chaînes actives sans données de programme.",
+          "channels_without_epg_other": "{{count}} chaînes actives sans données de programme.",
+          "reminders_paused": "Des rappels sont en attente : le type de tâche « Envoyer un rappel » est en pause."
         },
         "link": {
           "diagnostics": "Ouvrir le diagnostic",
           "source": "Voir la source",
-          "edit": "Modifier la source"
+          "edit": "Modifier la source",
+          "epgSource": "Ouvrir les données de programme",
+          "mapping": "Ouvrir les correspondances",
+          "jobs": "Ouvrir les tâches en arrière-plan"
         },
         "all": "Tout voir"
       },
@@ -2669,6 +2686,16 @@
           "ring": "Tampons de démarrage en mémoire",
           "ringOf": "{{used}} sur {{budget}}",
           "missing": "– (non disponible sur ce système)"
+        },
+        "epg": {
+          "title": "Données de programme",
+          "open": "Ouvrir l’EPG",
+          "none": "Pas encore de données de programme. La TV fonctionne quand même.",
+          "asOf": "État au",
+          "until": "Jusqu’au",
+          "sources": "Sources",
+          "warnings": "Avertissements",
+          "without": "Chaînes actives sans données de programme"
         }
       },
       "sources": {
@@ -3134,7 +3161,8 @@
           "streams": "Sources",
           "technical": "Technique",
           "availability": "Disponibilité",
-          "usage": "Utilisation"
+          "usage": "Utilisation",
+          "epg": "Données de programme"
         },
         "name": "Nom",
         "resetName": "Revenir au nom de la source",
@@ -3561,8 +3589,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Récupération via HTTP ou HTTPS uniquement : c’est ainsi qu’une source EPG obtient son fichier."
+        },
+        "epgIntro": "Autorisez un à un chaque appareil du réseau local depuis lequel cette source EPG récupère son fichier : pour chaque cible, une adresse et un port, par exemple 192.168.1.20 et 8080. Lors de la vérification, Slouchcat résout un nom d’hôte. Le loopback et le serveur lui-même ne sont jamais autorisés."
       },
       "refresh": {
         "byHand": "manuellement",
@@ -3744,7 +3774,8 @@
           "name": "Nom",
           "logo": "Logo",
           "number": "Numéro",
-          "countryLanguageCategories": "Pays, langue, catégorie"
+          "countryLanguageCategories": "Pays, langue, catégorie",
+          "epg": "Données de programme de"
         },
         "from": "de « {{name}} »",
         "logoOf": "Logo de « {{name}} »",
@@ -3767,6 +3798,383 @@
         "done_one": "« {{name}} » a désormais {{number}} source.",
         "done_many": "« {{name}} » a désormais {{number}} de sources, dans cet ordre.",
         "done_other": "« {{name}} » a désormais {{number}} sources, dans cet ordre."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Données de programme pour le guide, les rappels et la recherche d’émissions. Une panne ne perturbe pas la TV.",
+        "tabs": {
+          "label": "Sources et correspondances des données de programme",
+          "sources": "Sources",
+          "mapping": "Correspondances"
+        },
+        "kind": {
+          "url": "Adresse XMLTV",
+          "file": "Fichier XMLTV",
+          "xtream": "de l’accès Xtream"
+        },
+        "state": {
+          "new": "jamais chargée",
+          "ok": "réussie",
+          "unchanged": "inchangée",
+          "failed": "en échec",
+          "held": "retenue",
+          "running": "chargement…"
+        },
+        "outcome": {
+          "running": "en cours",
+          "ok": "réussie",
+          "unchanged": "inchangée",
+          "failed": "en échec",
+          "held": "retenue"
+        },
+        "fileMissing": "Fichier manquant, veuillez l’envoyer à nouveau",
+        "shift": {
+          "none": "aucune",
+          "minutes_one": "{{count}} min",
+          "minutes_many": "{{count}} min",
+          "minutes_other": "{{count}} min",
+          "hours_one": "{{count}} h",
+          "hours_many": "{{count}} h",
+          "hours_other": "{{count}} h",
+          "hoursMinutes": "{{hours}} h {{minutes}} min",
+          "later": "{{duration}} plus tard",
+          "earlier": "{{duration}} plus tôt"
+        },
+        "sources": {
+          "add": "Ajouter une source EPG",
+          "caption": "Sources EPG",
+          "columns": {
+            "name": "Nom",
+            "kind": "Type",
+            "every": "Intervalle",
+            "state": "Dernière importation",
+            "channels": "Chaînes",
+            "programmes": "Émissions",
+            "until": "Jusqu’au",
+            "order": "Ordre",
+            "actions": "Actions"
+          },
+          "byUpload": "uniquement par un nouvel envoi",
+          "load": "Charger",
+          "loadLabel": "Charger « {{name}} » maintenant",
+          "test": "Tester",
+          "testLabel": "Tester « {{name}} »",
+          "edit": "Modifier",
+          "remove": "Retirer…",
+          "loading": "« {{name}} » : Slouchcat charge maintenant les données de programme.",
+          "accepting": "« {{name}} » : Slouchcat reprend le fichier retenu.",
+          "ordered": "Ordre enregistré.",
+          "removed": "Source EPG « {{name}} » retirée.",
+          "created": "Source « {{name}} » ajoutée. Slouchcat charge maintenant les données de programme pour la première fois.",
+          "saved": "Source « {{name}} » enregistrée.",
+          "failedTitle": "Échec de l’importation « {{name}} » : {{reason}}",
+          "failedBody": "Les données de programme précédentes restent actives ; elles vont jusqu’au {{until}}. La TV fonctionne normalement.",
+          "failedBodyEmpty": "Cette source n’a pas encore fourni de données de programme. La TV fonctionne normalement.",
+          "retry": "Recharger maintenant",
+          "showRuns": "Voir les exécutions",
+          "heldTitle": "« {{name}} » : nouveau fichier retenu",
+          "heldBody": "Le nouveau fichier contient beaucoup moins d’émissions qu’avant. Slouchcat conserve les données de programme précédentes jusqu’à ce que vous décidiez. Si vous reprenez quand même le fichier, il remplace les précédentes.",
+          "acceptHeld": "Reprendre quand même",
+          "testOf": "Test de « {{name}} »",
+          "empty": "Pas encore de données de programme. La TV fonctionne sans elles, mais le guide, les rappels et la recherche d’émissions manquent.",
+          "orderHelp": "L’ordre ne compte que pour la correspondance automatique : Slouchcat cherche l’identifiant d’une chaîne d’abord dans la source du haut.",
+          "stale": "Données de programme du {{time}}",
+          "removeTitle": "Retirer la source EPG « {{name}} » ?",
+          "removeData": "{{channels}} chaînes et {{programmes}} émissions de cette source disparaissent du guide.",
+          "removeMapped_one": "{{number}} chaîne lui est associée. Elle reste ensuite sans correspondance, et la correspondance automatique lui en cherche une nouvelle.",
+          "removeMapped_many": "{{number}} de chaînes lui sont associées. Elles restent ensuite sans correspondance, et la correspondance automatique leur en cherche une nouvelle.",
+          "removeMapped_other": "{{number}} chaînes lui sont associées. Elles restent ensuite sans correspondance, et la correspondance automatique leur en cherche une nouvelle.",
+          "removeTv": "La TV elle-même continue de fonctionner.",
+          "removeAction": "Retirer",
+          "keptOld": "Les données de programme précédentes restent.",
+          "runCounts": "{{channels}} chaînes · {{programmes}} émissions reprises",
+          "details": {
+            "site": "Adresse",
+            "file": "fichier envoyé",
+            "xtream": "via la source « {{name}} »",
+            "times": "Heures",
+            "next": "Prochaine récupération",
+            "asOf": "Dernière importation réussie",
+            "mapped": "Chaînes associées",
+            "runs": "Dernières exécutions",
+            "noRuns": "Aucune exécution pour le moment."
+          },
+          "hints_one": "{{count, number}} signalement",
+          "hints_many": "{{count, number}} de signalements",
+          "hints_other": "{{count, number}} signalements",
+          "hintFailed_one": "{{number}} importation échouée",
+          "hintFailed_many": "{{number}} d’importations échouées",
+          "hintFailed_other": "{{number}} importations échouées",
+          "hintHeld_one": "{{number}} fichier retenu",
+          "hintHeld_many": "{{number}} de fichiers retenus",
+          "hintHeld_other": "{{number}} fichiers retenus",
+          "hintOffer_one": "{{number}} proposition d’une liste",
+          "hintOffer_many": "{{number}} de propositions de listes",
+          "hintOffer_other": "{{number}} propositions de listes"
+        },
+        "offer": {
+          "title": "La liste « {{name}} » indique des données de programme",
+          "body": "Adresse des données de programme : {{site}}. Slouchcat ne la récupère jamais de lui-même, seulement si vous l’ajoutez comme source EPG, et uniquement sur Internet, jamais dans le réseau local.",
+          "action": "Ajouter comme source EPG"
+        },
+        "form": {
+          "addTitle": "Ajouter une source EPG",
+          "addSubtitle": "Données de programme au format XMLTV",
+          "editTitle": "Modifier la source EPG « {{name}} »",
+          "close": "Fermer",
+          "name": "Nom",
+          "nameHelp": "La source apparaît sous ce nom dans l’administration.",
+          "nameMissing": "Donnez un nom à la source.",
+          "kind": "D’où viennent les données de programme ?",
+          "kindHelp": {
+            "url": "Slouchcat récupère régulièrement le fichier à cette adresse.",
+            "file": "Un fichier que vous envoyez. Il ne change qu’avec un nouvel envoi.",
+            "xtream": "Slouchcat récupère les données de programme via le même accès Xtream que la liste de chaînes. Les identifiants ne sont conservés que là."
+          },
+          "offerName": "Données de programme de la liste « {{name}} »",
+          "offerLabel": "Adresse issue de la liste « {{name}} »",
+          "offerChip": "de la liste",
+          "offerHelp": "Adresses Internet uniquement. Slouchcat ne la récupère qu’une fois la source ajoutée.",
+          "offerOther": "Saisir une autre adresse",
+          "url": "Adresse du fichier XMLTV",
+          "urlHelp": "http ou https. Slouchcat lit lui-même les fichiers compressés (gzip, zip, bzip2). Après l’enregistrement, seuls le schéma, l’hôte et le port restent affichés.",
+          "urlMissing": "Saisissez l’adresse du fichier XMLTV.",
+          "file": "Fichier XMLTV",
+          "fileStored": "Un fichier est enregistré.",
+          "fileHelp": "1 Go au maximum, compressé aussi (gzip, zip avec exactement un fichier, bzip2). Slouchcat reconnaît le format à son contenu.",
+          "fileTooLarge": "Le fichier dépasse 1 Go.",
+          "xtream": "Accès Xtream",
+          "xtreamHelp": "Les données de programme passent par les identifiants de cette source ; ses cibles fixes dans le réseau local s’appliquent ici aussi.",
+          "xtreamPick": "Choisir un accès",
+          "xtreamMissing": "Choisissez l’accès Xtream.",
+          "noXtream": "Il n’y a pas encore de source Xtream. Ajoutez-la d’abord sous « Sources ».",
+          "panels": {
+            "times": "Récupération et heures"
+          },
+          "noInterval": "uniquement par un nouvel envoi",
+          "zoneSummary": "Fuseau horaire du fichier : {{zone}}",
+          "shiftSummary": "Correction horaire : {{shift}}",
+          "every": "Actualiser",
+          "everyHelp": "Par défaut : toutes les 24 heures. La plupart des sources renouvellent leurs données une fois par jour.",
+          "zone": "Fuseau horaire si le fichier n’en indique aucun",
+          "zoneHelp": "Ne s’applique qu’aux heures sans décalage UTC. XMLTV exige alors l’UTC ; Slouchcat ne devine jamais le fuseau.",
+          "zoneUtc": "UTC (par défaut)",
+          "shift": "Correction horaire",
+          "shiftHelp": "Uniquement pour les sources aux heures erronées. S’applique à toutes les heures de cette source. Vérifiez le résultat avec « Tester la source ».",
+          "testTitle": "Tester la source",
+          "testHelp": "Slouchcat lit au maximum les 5 premiers Mo, n’enregistre rien et montre ce qui passe maintenant selon cette source.",
+          "save": "Enregistrer",
+          "create": "Ajouter la source",
+          "revokeImport": "Une importation en cours de cette source s’arrête."
+        },
+        "test": {
+          "action": "Tester la source",
+          "failed": "Échec du test",
+          "ok": "Données de programme reconnues",
+          "offset": "Erreur à l’octet {{offset}} du fichier décompressé.",
+          "compression": "Compression",
+          "packed": {
+            "none": "non compressé",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Lu",
+          "truncated": "seulement le début du fichier",
+          "channels": "Chaînes",
+          "programmes": "Émissions",
+          "span": "Période",
+          "spanValue": "du {{from}} au {{to}}",
+          "offsets": "Décalages UTC dans le fichier",
+          "noOffsets": "aucun ; les heures sont considérées comme {{zone}}",
+          "nowTitle": "Actuellement selon cette source",
+          "nowNone": "Rien ne passe en ce moment dans la partie lue.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "rien en ce moment"
+        },
+        "held": {
+          "noProgrammes": "Retenu : aucune émission pour les chaînes associées",
+          "shrunk": "Retenu : seulement {{after}} émissions au lieu de {{before}}"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} émission sans titre ignorée",
+          "title_missing_many": "{{number}} d’émissions sans titre ignorées",
+          "title_missing_other": "{{number}} émissions sans titre ignorées",
+          "start_invalid_one": "{{number}} émission au début illisible ignorée",
+          "start_invalid_many": "{{number}} d’émissions au début illisible ignorées",
+          "start_invalid_other": "{{number}} émissions au début illisible ignorées",
+          "stop_before_start_one": "{{number}} émission finissant avant son début ignorée",
+          "stop_before_start_many": "{{number}} d’émissions finissant avant leur début ignorées",
+          "stop_before_start_other": "{{number}} émissions finissant avant leur début ignorées",
+          "too_long_one": "{{number}} émission de plus de 24 heures ignorée",
+          "too_long_many": "{{number}} d’émissions de plus de 24 heures ignorées",
+          "too_long_other": "{{number}} émissions de plus de 24 heures ignorées",
+          "very_short_one": "{{number}} émission de moins d’une minute",
+          "very_short_many": "{{number}} d’émissions de moins d’une minute",
+          "very_short_other": "{{number}} émissions de moins d’une minute",
+          "end_derived_one": "{{number}} émission sans fin : fin déduite de l’émission suivante",
+          "end_derived_many": "{{number}} d’émissions sans fin : fin déduite de l’émission suivante",
+          "end_derived_other": "{{number}} émissions sans fin : fin déduite de l’émission suivante",
+          "end_unknown_one": "{{number}} émission à la fin inconnue",
+          "end_unknown_many": "{{number}} d’émissions à la fin inconnue",
+          "end_unknown_other": "{{number}} émissions à la fin inconnue",
+          "time_derived_one": "{{number}} horaire tombait dans l’heure sautée au passage à l’heure d’été et a été décalé ({{zone}})",
+          "time_derived_many": "{{number}} d’horaires tombaient dans l’heure sautée au passage à l’heure d’été et ont été décalés ({{zone}})",
+          "time_derived_other": "{{number}} horaires tombaient dans l’heure sautée au passage à l’heure d’été et ont été décalés ({{zone}})",
+          "time_ambiguous_one": "{{number}} horaire tombait dans l’heure qui se répète au passage à l’heure d’hiver ({{zone}})",
+          "time_ambiguous_many": "{{number}} d’horaires tombaient dans l’heure qui se répète au passage à l’heure d’hiver ({{zone}})",
+          "time_ambiguous_other": "{{number}} horaires tombaient dans l’heure qui se répète au passage à l’heure d’hiver ({{zone}})",
+          "overlap_one": "{{number}} chevauchement",
+          "overlap_many": "{{number}} de chevauchements",
+          "overlap_other": "{{number}} chevauchements",
+          "duplicate_one": "{{number}} émission en double supprimée",
+          "duplicate_many": "{{number}} d’émissions en double supprimées",
+          "duplicate_other": "{{number}} émissions en double supprimées",
+          "unknown_channel_one": "{{number}} émission pour une chaîne inconnue ignorée",
+          "unknown_channel_many": "{{number}} d’émissions pour des chaînes inconnues ignorées",
+          "unknown_channel_other": "{{number}} émissions pour des chaînes inconnues ignorées",
+          "control_chars_one": "{{number}} caractère de contrôle non autorisé supprimé",
+          "control_chars_many": "{{number}} de caractères de contrôle non autorisés supprimés",
+          "control_chars_other": "{{number}} caractères de contrôle non autorisés supprimés",
+          "truncated_one": "{{number}} valeur trop longue raccourcie",
+          "truncated_many": "{{number}} de valeurs trop longues raccourcies",
+          "truncated_other": "{{number}} valeurs trop longues raccourcies",
+          "over_daily_cap_one": "{{number}} émission au-delà de 500 par chaîne et par jour ignorée",
+          "over_daily_cap_many": "{{number}} d’émissions au-delà de 500 par chaîne et par jour ignorées",
+          "over_daily_cap_other": "{{number}} émissions au-delà de 500 par chaîne et par jour ignorées",
+          "other": "{{rule}} : {{number}}"
+        },
+        "search": {
+          "label": "Rechercher une chaîne EPG",
+          "placeholder": "par exemple « ZDFinfo »",
+          "min": "Saisissez au moins deux caractères.",
+          "none": "Aucune chaîne EPG trouvée.",
+          "results": "Résultats",
+          "noNext": "aucune émission dans les prochaines heures",
+          "pick": "Associer",
+          "pickLabel": "Associer {{channel}} de « {{source}} » à « {{name}} »",
+          "help": "Une seule source s’applique par chaîne. Ce choix devient une correspondance « manuelle », qui résiste à chaque actualisation.",
+          "title": "Choisir la chaîne EPG pour « {{name}} »",
+          "subtitle": "Recherche dans toutes les chaînes de toutes les sources EPG"
+        },
+        "mapping": {
+          "intro": "Quelles données de programme vont avec quelle chaîne. Exactement une chaîne EPG par chaîne.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "même identifiant Xtream",
+            "tvg_id": "même identifiant (tvg-id)",
+            "suggestion": "suggestion confirmée",
+            "admin": "choisie manuellement",
+            "rank": "nom similaire (rang {{rank}})",
+            "none": "volontairement sans données de programme",
+            "missing": "aucune chaîne correspondante trouvée"
+          },
+          "columns": {
+            "channel": "Chaîne",
+            "target": "Correspondance",
+            "mode": "Type",
+            "reason": "Motif",
+            "preview": "Aperçu",
+            "actions": "Actions"
+          },
+          "mode": {
+            "auto": "automatique",
+            "suggested": "incertaine",
+            "manual": "manuelle",
+            "missing": "manquante",
+            "none": "aucune, volontairement",
+            "orphaned": "orpheline"
+          },
+          "filter": {
+            "label": "Filtrer les correspondances",
+            "all": "Toutes",
+            "auto": "Automatique, sûre",
+            "suggested": "Incertaine",
+            "manual": "Manuelle",
+            "missing": "Manquante",
+            "none": "Aucune, volontairement",
+            "orphaned": "Orpheline"
+          },
+          "inactive": "désactivée",
+          "suggestion": "Suggestion : {{target}}",
+          "noTarget": "non associée",
+          "orphanedSince": "absente de la source depuis le {{time}}",
+          "noPreview": "aucune émission dans les prochaines heures",
+          "confirm": "Confirmer",
+          "confirmLabel": "Confirmer la suggestion pour « {{name}} »",
+          "change": "Modifier…",
+          "changeLabel": "Modifier la correspondance de « {{name}} »",
+          "remove": "Retirer la correspondance",
+          "without": "Sans données de programme",
+          "confirmed": "Correspondance de « {{name}} » confirmée ; elle compte désormais comme « manuelle ».",
+          "acceptedAll_one": "{{number}} suggestion acceptée.",
+          "acceptedAll_many": "{{number}} de suggestions acceptées.",
+          "acceptedAll_other": "{{number}} suggestions acceptées.",
+          "removed": "Correspondance de « {{name}} » retirée.",
+          "withoutDone": "« {{name}} » reste volontairement sans données de programme.",
+          "saved": "« {{name}} » est désormais associée à « {{target}} ».",
+          "waiting_one": "{{number}} suggestion attend votre vérification",
+          "waiting_many": "{{number}} de suggestions attendent votre vérification",
+          "waiting_other": "{{number}} suggestions attendent votre vérification",
+          "waitingBody": "Pour une suggestion, seul le nom correspond. Slouchcat n’associe jamais de lui-même d’après le nom, afin qu’aucune chaîne ne reçoive en silence de mauvaises données de programme. Confirmez-les une à une ou acceptez toutes celles qui sont univoques.",
+          "showSuggested": "Voir les suggestions",
+          "acceptAll": "Accepter toutes les sûres",
+          "acceptAllTitle": "Accepter toutes les suggestions univoques ?",
+          "acceptAllBody": "Chaque suggestion pour laquelle exactement une chaîne EPG porte le même nom (rang 90) devient une correspondance « manuelle ». Elle résiste à chaque actualisation. Vérifiez d’abord les suggestions dans la liste.",
+          "acceptAllAction": "Accepter",
+          "search": "Rechercher des chaînes",
+          "searchPlaceholder": "Nom de la chaîne",
+          "noMatch": "Aucune correspondance ne répond au filtre et à la recherche.",
+          "empty": "Aucune chaîne pour le moment. Ajoutez d’abord une source.",
+          "showAll": "Tout afficher",
+          "count_one": "{{number}} chaîne",
+          "count_many": "{{number}} de chaînes",
+          "count_other": "{{number}} chaînes",
+          "caption": "Correspondances des chaînes",
+          "oneSource": "Une seule source s’applique par chaîne. Les correspondances manuelles résistent à chaque actualisation des sources et des données de programme.",
+          "auto": "Associer automatiquement",
+          "autoDone_one": "Chaînes associées : {{mapped}} ; sans correspondance : {{remaining}}.",
+          "autoDone_many": "Chaînes associées : {{mapped}} ; sans correspondance : {{remaining}}.",
+          "autoDone_other": "Chaînes associées : {{mapped}} ; sans correspondance : {{remaining}}.",
+          "more": "Afficher plus"
+        },
+        "editor": {
+          "suggestion": "Suggestion",
+          "until": "Données de programme jusqu’au",
+          "none": "Cette chaîne n’a volontairement aucune donnée de programme.",
+          "next": "Les prochaines émissions",
+          "noNext": "Aucune donnée de programme sur cette période.",
+          "confirm": "Accepter la suggestion",
+          "change": "Choisir une autre chaîne EPG"
+        },
+        "settings": {
+          "title": "Réglages",
+          "daysMeta_one": "Aperçu sur {{count}} jour",
+          "daysMeta_many": "Aperçu sur {{count}} de jours",
+          "daysMeta_other": "Aperçu sur {{count}} jours",
+          "lookbackMeta_one": "Historique {{count}} h",
+          "lookbackMeta_many": "Historique {{count}} h",
+          "lookbackMeta_other": "Historique {{count}} h",
+          "daysValue_one": "{{count}} jour",
+          "daysValue_many": "{{count}} de jours",
+          "daysValue_other": "{{count}} jours",
+          "lookbackValue_one": "{{count}} heure",
+          "lookbackValue_many": "{{count}} d’heures",
+          "lookbackValue_other": "{{count}} heures",
+          "imagesOn": "images des émissions activées",
+          "imagesOff": "images des émissions désactivées",
+          "days": "Période d’aperçu",
+          "daysHelp": "Jusqu’où le guide s’étend dans le futur. Slouchcat ne reprend pas les émissions qui commencent plus tard.",
+          "lookback": "Historique",
+          "lookbackHelp": "Durée pendant laquelle les émissions passées restent visibles, par exemple comme « diffusée à … ».",
+          "images": "Charger les images des émissions",
+          "imagesHelp": "Slouchcat récupère lui-même les images des émissions, uniquement sur Internet, et les transmet via le serveur. Désactivé : pas d’images d’émissions, moins de récupérations.",
+          "tvRuns": "Une panne des données de programme n’affecte pas la TV. Seuls le guide, les rappels et la recherche d’émissions peuvent alors être obsolètes.",
+          "backup": "Les données de programme se trouvent dans un fichier distinct et ne font pas partie de la sauvegarde. Après une restauration, Slouchcat les recharge ; les fichiers envoyés sont à envoyer de nouveau.",
+          "save": "Enregistrer les réglages",
+          "saved": "Réglages enregistrés."
+        }
       }
     },
     "editor": {
@@ -5786,6 +6194,9 @@
       },
       "wishes": {
         "title": "Souhaits"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6908,7 +7319,8 @@
         "title": "La TV en direct dans la sauvegarde",
         "summary": "Sources et chaînes, sans tampons",
         "holds": "Les enregistrements et les tampons ne font pas partie de la sauvegarde. Les sources, les chaînes, les correspondances et les programmations sont sauvegardées.",
-        "secrets": "Une sauvegarde sans secrets vide les identifiants des sources. Après une restauration, saisissez à nouveau les accès des sources."
+        "secrets": "Une sauvegarde sans secrets vide les identifiants des sources. Après une restauration, saisissez à nouveau les accès des sources.",
+        "epg": "Les données de programme se trouvent dans un fichier distinct et sont rechargées après une restauration."
       }
     },
     "restart": {
@@ -7103,7 +7515,8 @@
         "backlog": "retard d’environ {{duration}}",
         "free": "libre",
         "noEstimate": "sans estimation",
-        "line": "{{pool}} : {{workers}} · {{state}}"
+        "line": "{{pool}} : {{workers}} · {{state}}",
+        "epg": "Données de programme"
       },
       "pausedBanner": {
         "title_one": "{{count}} tâche en pause",
@@ -7613,6 +8026,26 @@
           "name": "Listes de chaînes planifiées",
           "description": "Vérifie chaque minute quelles sources doivent être actualisées et lance une actualisation pour chacune d’elles.",
           "trigger": "Planification chaque minute : sources avec « Actualiser automatiquement »"
+        },
+        "livetv_epg_poll": {
+          "name": "Données de programme planifiées",
+          "description": "Vérifie quelles sources EPG doivent être chargées et lance une importation pour chacune d’elles.",
+          "trigger": "Planification toutes les 15 minutes : sources EPG avec un intervalle"
+        },
+        "livetv_epg_import": {
+          "name": "Charger les données de programme",
+          "description": "Récupère le fichier d’une source EPG, le lit morceau par morceau et remplace les émissions chaîne par chaîne. Une erreur laisse en place les données de programme précédentes.",
+          "trigger": "intervalle de la source EPG, « Charger », l’ajout d’une source et « Reprendre quand même »"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Adapter les rappels aux changements de programme",
+          "description": "Après une importation, met en accord les rappels avec les nouvelles données de programme : les émissions déplacées emportent leur rappel, celles qui ont disparu le signalent.",
+          "trigger": "après chaque importation de données de programme"
+        },
+        "livetv_reminder_fire": {
+          "name": "Envoyer un rappel",
+          "description": "Signale une émission avant son début dans la cloche des notifications et sur les canaux du compte.",
+          "trigger": "pour chaque rappel, à l’heure choisie"
         }
       },
       "tabs": {
@@ -7648,7 +8081,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Actualisation en pause",
-      "livetvPause": "La mise en pause arrête les importations et les vérifications, jamais la réception.",
+      "livetvPause": "La mise en pause arrête les importations, les vérifications et les rappels, jamais la réception.",
       "filter": {
         "label": "Filtrer les types de tâches par état",
         "all": "Tous",
@@ -9079,7 +9512,18 @@
     "wish_season_available": "Une saison de votre souhait est disponible",
     "wish_approved": "Votre souhait est approuvé",
     "wish_declined": "Votre souhait a été refusé",
-    "wish_failed": "Votre souhait a échoué"
+    "wish_failed": "Votre souhait a échoué",
+    "live_reminder": "Rappel d’émission",
+    "live_reminder_dropped": "Rappel annulé",
+    "live_schedule_moved": "Émission déplacée",
+    "live": {
+      "startsAt": "{{title}} à {{time}} sur {{channel}}",
+      "movedTo": "{{title}} commence désormais à {{time}} sur {{channel}}",
+      "gone": "{{title}} ne figure plus au programme.",
+      "programme": "Une émission"
+    },
+    "other": "Notification",
+    "otherBody": "Cette version de l’app ne connaît pas encore ce type de notification."
   },
   "settings": {
     "devices": {
@@ -9203,7 +9647,8 @@
         "wish_status": "Souhaits : approuvés, refusés, échoués",
         "wish_review": "Souhaits : approbation requise",
         "help": "Ce pour quoi un message est envoyé.",
-        "helpAdmin": "Ce pour quoi un message est envoyé. Les « Erreurs » sont réservées aux administrateurs."
+        "helpAdmin": "Ce pour quoi un message est envoyé. Les « Erreurs » sont réservées aux administrateurs.",
+        "live_reminder": "TV en direct : rappels"
       },
       "unavailable": {
         "body": "L’utilisateur principal configure ce canal dans l’administration, sous Intégrations.",
@@ -9269,7 +9714,12 @@
       "testSent": "Message de test envoyé.",
       "unsaved": "Modifications non enregistrées",
       "enabledHelp": "S’applique à l’ensemble du compte et à tous ses profils.",
-      "noEvents": "Aucun"
+      "noEvents": "Aucun",
+      "liveTitles": {
+        "label": "Indiquer le titre et la chaîne dans les messages hors de Slouchcat",
+        "help": "S’applique uniquement à ce profil. Réglage activé, l’e-mail, les notifications push et Telegram indiquent le titre et la chaîne dans les rappels ; sinon, seulement l’heure. La cloche de Slouchcat les indique toujours.",
+        "pinLocked": "Ce profil a un code PIN : les messages hors de Slouchcat n’indiquent jamais le titre ni la chaîne."
+      }
     }
   },
   "announcements": {
@@ -10191,7 +10641,9 @@
       "empty": {
         "title": "Aucune chaîne",
         "body": "Les chaînes apparaissent ici dès que l’administrateur du serveur les a configurées."
-      }
+      },
+      "guideHint": "En ce moment et à suivre",
+      "remindersHint": "Les émissions que Slouchcat vous rappellera"
     },
     "channels": {
       "title": "Chaînes",
@@ -10310,14 +10762,58 @@
       "next": "Ensuite",
       "from": "dès {{time}}",
       "remaining": "{{minutes}} min restantes",
-      "past": "Terminée. Slouchcat ne propose pas les émissions manquées."
+      "past": "Terminée. Slouchcat ne propose pas les émissions manquées.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Fin inconnue",
+      "running": "En cours",
+      "ended": "Terminée",
+      "duration": "{{minutes}} min",
+      "new": "Inédit",
+      "asOf": "Données de programme du {{date}}",
+      "stale": "Les données de programme n’ont pas pu être mises à jour. Affichage des données du {{date}}.",
+      "rebuilding": "Les données de programme sont en cours de reconstruction. Vous pouvez quand même regarder la TV."
     },
     "guide": {
       "jumpNow": "Maintenant",
       "today": "Aujourd’hui",
       "tomorrow": "Demain",
       "primeTime": "Prime time",
-      "searchProgram": "Rechercher dans le guide"
+      "searchProgram": "Rechercher dans le guide",
+      "day": "Jour",
+      "time": "Heure",
+      "morning": "Matin",
+      "noon": "Midi",
+      "evening": "Début de soirée",
+      "late": "Fin de soirée",
+      "night": "Nuit",
+      "otherTime": "Autre heure…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "2 heures en arrière",
+      "laterLabel": "2 heures en avant",
+      "noEarlier": "Il n’y a rien plus tôt.",
+      "noLater": "Le guide ne va pas plus loin.",
+      "page": "Chaînes {{from}}–{{to}} sur {{count}}",
+      "noChannels": {
+        "title": "Aucune chaîne dans ce groupe",
+        "body": "Choisissez un autre groupe."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, en cours",
+      "notInGroup": "La chaîne {{channel}} ne fait pas partie du groupe choisi.",
+      "timeChange": "Changement d’heure",
+      "withReminder": "{{cell}}, rappel {{reminder}}",
+      "previousPage": "Chaînes précédentes",
+      "nextPage": "Chaînes suivantes",
+      "tools": "Jour, heure et groupe",
+      "keys": "Dans la grille : flèches d’une émission à l’autre · Entrée détails · Espace regarder · E rappel · Maj+F10 menu · Début maintenant · Ctrl+←/→ 2 heures · Alt+Pg préc./Pg suiv. un jour · Tab quitte la grille",
+      "otherTimeTitle": "Choisir une heure",
+      "jump": "Aller",
+      "at": "À {{time}}",
+      "actions": "Actions pour {{title}}",
+      "preview": "Aperçu",
+      "chooseTime": "Choisir une heure"
     },
     "player": {
       "label": "Lecteur TV en direct",
@@ -10396,12 +10892,14 @@
         "audio": "Audio",
         "quality": "Qualité",
         "help": "Cette aide",
-        "back": "Fermer le menu, sinon quitter le lecteur"
+        "back": "Fermer le menu, sinon quitter le lecteur",
+        "guide": "Guide sur l’image"
       },
       "listFiltered": "Liste filtrée",
       "audioButton": "Audio : {{track}}",
       "qualityButton": "Qualité : {{quality}}",
-      "audioOmitted": "Le son de cette chaîne nécessite une conversion, et le confinement prévu pour celle-ci n’est pas disponible sur ce serveur. L’image est lue sans son."
+      "audioOmitted": "Le son de cette chaîne nécessite une conversion, et le confinement prévu pour celle-ci n’est pas disponible sur ce serveur. L’image est lue sans son.",
+      "guide": "Guide"
     },
     "errors": {
       "unreachable": "{{channel}} est injoignable pour le moment. Slouchcat continue d’essayer.",
@@ -10488,7 +10986,25 @@
     "reminder": {
       "set": "Me le rappeler",
       "startsIn": "{{title}} commence dans {{minutes}} min sur {{channel}}",
-      "switchOn": "Regarder maintenant"
+      "switchOn": "Regarder maintenant",
+      "at": "Rappel à {{time}}",
+      "edit": "Modifier le rappel",
+      "remove": "Supprimer le rappel",
+      "leadStart": "au début",
+      "leadMinutes": "{{minutes}} min avant",
+      "leadDefault": "{{lead}} (par défaut)",
+      "way": "Vous recevez le rappel dans Slouchcat et sur les canaux de notification de votre compte.",
+      "saved": "Rappel enregistré",
+      "removed": "Rappel supprimé",
+      "past": "Cette émission a déjà commencé. Les rappels ne concernent que les émissions à venir.",
+      "noEpg": "Pas de rappels pour les chaînes sans données de programme.",
+      "limit": "Vous avez déjà 200 rappels en attente. Supprimez-en d’abord un.",
+      "failed": "Le rappel n’a pas pu être enregistré. Veuillez réessayer.",
+      "dialogTitle": "Rappel pour « {{title}} »",
+      "lead": "Quand",
+      "undo": "Annuler",
+      "setLabel": "Créer un rappel pour {{title}}",
+      "startsNow": "{{title}} commence maintenant sur {{channel}}"
     },
     "profile": {
       "block": "TV en direct",
@@ -10514,7 +11030,63 @@
     "tv": {
       "arrangeHint": "OK saisit une ligne. Déplacez-la avec ↑ et ↓, OK la dépose, Retour annule.",
       "channelsHint": "OK regarde · → cœur · Chaîne +/− une page · Chiffres : chaîne par numéro",
-      "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes"
+      "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes",
+      "guideHint": "OK affiche l’émission · OK sur la chaîne regarde · Chaîne +/− une page · Chiffres : chaîne par numéro",
+      "guideOverlayHint": "OK : regarder une émission en cours, ou voir les détails d’une émission à venir · Retour ou Guide ferme"
+    },
+    "programme": {
+      "channelProgramme": "Programme de la chaîne",
+      "more": "Autres diffusions",
+      "gone": "Cette émission ne figure plus au programme.",
+      "toGuide": "Aller au guide",
+      "episode": "Épisode",
+      "year": "Année",
+      "seasonEpisode": "Saison {{season}}, épisode {{episode}}",
+      "episodeOnly": "Épisode {{episode}}",
+      "details": "Détails : {{title}}",
+      "watchLabel": "Regarder {{title}} sur {{channel}}",
+      "open": "Détails"
+    },
+    "reminders": {
+      "title": "Rappels",
+      "count_one": "{{count, number}} rappel",
+      "count_many": "{{count, number}} de rappels",
+      "count_other": "{{count, number}} rappels",
+      "reminds": "Rappel {{lead}}",
+      "moved": "Horaire modifié",
+      "ambiguous": "Selon l’ancien programme",
+      "editLabel": "Modifier le rappel pour {{title}}",
+      "removeLabel": "Supprimer le rappel pour {{title}}",
+      "empty": {
+        "title": "Aucun rappel",
+        "body": "Ouvrez une émission et choisissez « Me le rappeler »."
+      },
+      "edit": "Modifier",
+      "remove": "Supprimer",
+      "hint": "À l’heure du rappel, une entrée apparaît dans la cloche et un message part sur les canaux de notification de votre compte. Les rappels passés disparaissent une fois l’émission commencée."
+    },
+    "search": {
+      "title": "Rechercher dans le guide",
+      "field": "Rechercher des émissions",
+      "placeholder": "Titre ou titre d’épisode",
+      "when": "Quand",
+      "week": "7 prochains jours",
+      "genre": "Genre",
+      "allGenres": "Tous les genres",
+      "start": "Saisissez un titre ou choisissez un genre.",
+      "none": "Aucune émission trouvée.",
+      "missing_one": "Aucune donnée de programme pour {{count, number}} chaîne.",
+      "missing_many": "Aucune donnée de programme pour {{count, number}} de chaînes.",
+      "missing_other": "Aucune donnée de programme pour {{count, number}} chaînes.",
+      "inGuide": "Rechercher dans le guide TV : « {{q}} »",
+      "filters": "Recherche et filtres",
+      "count_one": "{{count, number}} émission",
+      "count_many": "{{count, number}} d’émissions",
+      "count_other": "{{count, number}} émissions"
+    },
+    "channelProgramme": {
+      "noEpg": "Aucune donnée de programme pour cette chaîne.",
+      "noDay": "Aucune donnée de programme pour ce jour."
     }
   }
 }

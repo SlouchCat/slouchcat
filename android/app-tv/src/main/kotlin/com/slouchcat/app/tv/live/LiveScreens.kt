@@ -88,6 +88,7 @@ import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.api.generated.models.LiveProgrammeCard
 import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
 import com.slouchcat.core.browse.live.LiveStart
@@ -109,6 +110,9 @@ interface LiveStartEvents {
     fun onClearRecent()
     fun onFavorites()
     fun onRetry()
+
+    /** An entry of «Nach Genre» (stage 2): the programme search with the genre, running now. */
+    fun onGenre(genre: String) = Unit
 }
 
 /** A card of a row of LS-01: a channel, or one of the cards that act («Liste leeren», «Alle», a shortcut). */
@@ -120,6 +124,11 @@ private sealed interface StartCard {
     }
 
     data class Action(override val key: String) : StartCard
+
+    /** «Jetzt im Fernsehen» and «Gleich im Fernsehen» (stage 2). */
+    data class Programme(val card: LiveProgrammeCard) : StartCard {
+        override val key = "p-${card.channel.id}"
+    }
 }
 
 /**
@@ -129,9 +138,16 @@ private sealed interface StartCard {
  * row has the start focus; each row keeps its last card.
  */
 @Composable
-fun LiveStartScreen(state: Loadable<LiveStart>, server: HttpUrl?, events: LiveStartEvents) {
+fun LiveStartScreen(
+    state: Loadable<LiveStart>,
+    server: HttpUrl?,
+    events: LiveStartEvents,
+    details: @Composable (ref: String, onClose: () -> Unit) -> Unit = { _, _ -> },
+    now: Long = rememberNow(),
+) {
     val focus = rememberFocusMemory()
     val ready = (state as? Loadable.Ready)?.value
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = TvDimens.safeY, bottom = TvDimens.safeY)) {
         LiveHead(
             title = stringResource(R.string.live_home_title),
@@ -139,9 +155,10 @@ fun LiveStartScreen(state: Loadable<LiveStart>, server: HttpUrl?, events: LiveSt
             tab = LiveTab.Start,
             focus = focus,
             onTab = events::onTab,
+            guide = ready?.guide == true,
         )
         when (state) {
-            is Loadable.Ready -> StartRows(state.value, server, focus, events)
+            is Loadable.Ready -> StartRows(state.value, server, focus, events, now, onDetails = { open = it })
             Loadable.Empty -> EmptyState(
                 SlouchcatIcon.Tv.vector,
                 stringResource(R.string.live_home_empty_title),
@@ -156,8 +173,16 @@ fun LiveStartScreen(state: Loadable<LiveStart>, server: HttpUrl?, events: LiveSt
             ) {}
         }
     }
+    open?.let { ref ->
+        details(ref) {
+            open = null
+            focus.restore()
+        }
+    }
     val first = ready?.let { start ->
-        start.home.recent.firstOrNull()?.let { "${LiveKeys.RECENT_ROW}-c-${it.id}" }
+        start.home.now?.firstOrNull()?.let { "${LiveKeys.NOW_ROW}-p-${it.channel.id}" }
+            ?: start.home.soon?.firstOrNull()?.let { "${LiveKeys.SOON_ROW}-p-${it.channel.id}" }
+            ?: start.home.recent.firstOrNull()?.let { "${LiveKeys.RECENT_ROW}-c-${it.id}" }
             ?: start.home.favorites.firstOrNull()?.let { "${LiveKeys.FAVORITES_ROW}-c-${it.id}" }
             ?: "links-${LiveKeys.LINK_CHANNELS}"
     }
@@ -173,9 +198,44 @@ fun LiveStartScreen(state: Loadable<LiveStart>, server: HttpUrl?, events: LiveSt
 }
 
 @Composable
-private fun StartRows(start: LiveStart, server: HttpUrl?, focus: FocusMemory, events: LiveStartEvents) {
+private fun StartRows(start: LiveStart, server: HttpUrl?, focus: FocusMemory, events: LiveStartEvents, now: Long, onDetails: (String) -> Unit) {
     val recent = start.home.recent
     val favorites = start.home.favorites
+    // A server with the guide, but without programme data for any channel: the note instead of the rows (`14` 3.1).
+    if (start.noProgrammeData) {
+        TvNote(stringResource(R.string.live_home_noEpg), small = true, modifier = Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l))
+    }
+    val favoriteIds = favorites.map { it.id }.toSet()
+    val running = start.home.now.orEmpty()
+    if (running.isNotEmpty()) {
+        TvCardRow(
+            title = stringResource(R.string.live_home_now),
+            items = running.map { StartCard.Programme(it) },
+            key = { it.key },
+            focus = focus,
+            rowKey = LiveKeys.NOW_ROW,
+            modifier = Modifier.padding(top = TvDimens.l),
+        ) { card, modifier ->
+            val p = (card as StartCard.Programme).card
+            // OK switches on, through «Meine Sender» for a favourite (`14` 3.1).
+            ProgrammeCard(p, server, now, onClick = { events.onWatch(p.channel, if (p.channel.id in favoriteIds) LiveZapList.Favorites else LiveZapList.All) }, modifier = modifier)
+        }
+    }
+    val soon = start.home.soon.orEmpty()
+    if (soon.isNotEmpty()) {
+        TvCardRow(
+            title = stringResource(R.string.live_home_soon),
+            items = soon.map { StartCard.Programme(it) },
+            key = { it.key },
+            focus = focus,
+            rowKey = LiveKeys.SOON_ROW,
+            modifier = Modifier.padding(top = TvDimens.l),
+        ) { card, modifier ->
+            val p = (card as StartCard.Programme).card
+            // OK opens the details (the TV has no menu key, `14` 3.1).
+            ProgrammeCard(p, server, now, onClick = { onDetails(p.ref) }, modifier = modifier)
+        }
+    }
     if (recent.isNotEmpty()) {
         TvCardRow(
             title = stringResource(R.string.live_home_recent),
@@ -188,6 +248,7 @@ private fun StartRows(start: LiveStart, server: HttpUrl?, focus: FocusMemory, ev
             when (card) {
                 is StartCard.Channel -> ChannelCard(card.channel, server, onClick = { events.onWatch(card.channel, LiveZapList.Recent) }, modifier = modifier)
                 is StartCard.Action -> ActionCard(stringResource(R.string.live_home_clearRecent), null, SlouchcatIcon.Trash, events::onClearRecent, modifier.testTag(LiveKeys.CLEAR_RECENT))
+                is StartCard.Programme -> Unit
             }
         }
     }
@@ -203,21 +264,36 @@ private fun StartRows(start: LiveStart, server: HttpUrl?, focus: FocusMemory, ev
             when (card) {
                 is StartCard.Channel -> ChannelCard(card.channel, server, onClick = { events.onWatch(card.channel, LiveZapList.Favorites) }, modifier = modifier)
                 is StartCard.Action -> ActionCard(stringResource(R.string.live_home_all), stringResource(R.string.live_home_allFavorites), SlouchcatIcon.Right, events::onFavorites, modifier.testTag(LiveKeys.ALL_FAVORITES))
+                is StartCard.Programme -> Unit
             }
+        }
+    }
+    val genres = start.home.genres.orEmpty()
+    if (genres.isNotEmpty()) {
+        TvCardRow(
+            title = stringResource(R.string.live_home_genres),
+            items = genres.map { it.name },
+            key = { it },
+            focus = focus,
+            rowKey = LiveKeys.GENRE_ROW,
+            modifier = Modifier.padding(top = TvDimens.l),
+        ) { genre, modifier ->
+            ControlChip(genre, SlouchcatIcon.Filter.vector, onClick = { events.onGenre(genre) }, modifier = modifier.testTag(LiveKeys.genre(genre)))
         }
     }
     TvCardRow(
         title = stringResource(R.string.live_home_entries),
-        items = listOf(LiveKeys.LINK_CHANNELS, LiveKeys.LINK_FAVORITES),
+        items = listOfNotNull(LiveKeys.LINK_GUIDE.takeIf { start.guide }, LiveKeys.LINK_CHANNELS, LiveKeys.LINK_FAVORITES, LiveKeys.LINK_REMINDERS.takeIf { start.guide }),
         key = { it },
         focus = focus,
         rowKey = "links",
         modifier = Modifier.padding(top = TvDimens.l),
     ) { link, modifier ->
-        if (link == LiveKeys.LINK_CHANNELS) {
-            ActionCard(stringResource(R.string.live_home_allChannels), stringResource(R.string.live_home_allChannelsHint), SlouchcatIcon.List, { events.onTab(LiveTab.Channels) }, modifier.testTag(link))
-        } else {
-            ActionCard(stringResource(R.string.live_home_favorites), stringResource(R.string.live_home_myChannelsHint), SlouchcatIcon.Heart, events::onFavorites, modifier.testTag(link))
+        when (link) {
+            LiveKeys.LINK_GUIDE -> ActionCard(stringResource(R.string.live_home_guide), stringResource(R.string.live_home_guideHint), SlouchcatIcon.Grid, { events.onTab(LiveTab.Guide) }, modifier.testTag(link))
+            LiveKeys.LINK_CHANNELS -> ActionCard(stringResource(R.string.live_home_allChannels), stringResource(R.string.live_home_allChannelsHint), SlouchcatIcon.List, { events.onTab(LiveTab.Channels) }, modifier.testTag(link))
+            LiveKeys.LINK_REMINDERS -> ActionCard(stringResource(R.string.live_reminders_title), stringResource(R.string.live_home_remindersHint), SlouchcatIcon.Bell, { events.onTab(LiveTab.Reminders) }, modifier.testTag(link))
+            else -> ActionCard(stringResource(R.string.live_home_favorites), stringResource(R.string.live_home_myChannelsHint), SlouchcatIcon.Heart, events::onFavorites, modifier.testTag(link))
         }
     }
 }
@@ -280,7 +356,7 @@ private enum class ChannelsMenu { Filters, Group, Country, Language, Search }
  * Back closes a menu first.
  */
 @Composable
-fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server: HttpUrl?, events: LiveChannelsEvents) {
+fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server: HttpUrl?, events: LiveChannelsEvents, guide: Boolean = false) {
     val focus = rememberFocusMemory()
     var menu by rememberSaveable { mutableStateOf<ChannelsMenu?>(null) }
     // The choice the filters come back from: its entry has the focus again.
@@ -312,7 +388,7 @@ fun LiveChannelsScreen(ui: LiveChannelsUi, channels: Paged<LiveChannel>, server:
                 query.unfiltered || all == null -> pluralCount(R.plurals.live_channels_count, channels.total)
                 else -> pluralCount(R.plurals.live_channels_countOf, all, channels.total.toString())
             }
-            LiveHead(stringResource(R.string.live_channels_title), count, LiveTab.Channels, focus, events::onTab)
+            LiveHead(stringResource(R.string.live_channels_title), count, LiveTab.Channels, focus, events::onTab, guide = guide)
             // A row that wraps: «Filter entfernen» goes below when the three chips do not fit beside the preview.
             FlowRow(
                 Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l),
@@ -659,7 +735,19 @@ private fun ChannelPreview(channel: LiveChannel, server: HttpUrl?, modifier: Mod
             TvNote(stringResource(R.string.live_errors_unreachable, channel.name), tone = NoteTone.Warn, small = true)
         }
         Text(stringResource(R.string.live_epg_now).uppercase(), style = TvType.section, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
-        Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
+        val running = channel.now
+        if (running == null) {
+            Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
+        } else {
+            // Since stage 2: now and next (`14` LS-02 «Jetzt · Danach»).
+            Text(running.title, style = TvType.largeStrong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(programmeRange(running), style = TvType.body, color = c.tx2)
+            channel.next?.let { next ->
+                Text(stringResource(R.string.live_epg_next).uppercase(), style = TvType.section, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
+                Text(next.title, style = TvType.large, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.live_epg_from, clockText(next.start)), style = TvType.body, color = c.tx2)
+            }
+        }
     }
 }
 
@@ -804,7 +892,7 @@ interface LiveFavoritesEvents {
  * without a hanging row ends arranging. The position is said («SRF 1, Platz 2 von 5»).
  */
 @Composable
-fun LiveFavoritesScreen(state: Loadable<List<LiveChannel>>, arrange: LiveArrange?, server: HttpUrl?, events: LiveFavoritesEvents) {
+fun LiveFavoritesScreen(state: Loadable<List<LiveChannel>>, arrange: LiveArrange?, server: HttpUrl?, events: LiveFavoritesEvents, guide: Boolean = false) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
     val list = rememberLazyListState()
@@ -836,6 +924,7 @@ fun LiveFavoritesScreen(state: Loadable<List<LiveChannel>>, arrange: LiveArrange
             LiveTab.Channels,
             focus,
             events::onTab,
+            guide = guide,
         )
         when (state) {
             is Loadable.Ready -> {

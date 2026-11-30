@@ -2,11 +2,17 @@ import type { TFunction } from 'i18next';
 import { paths } from '@/app/paths';
 import { TextLink } from '@/ui';
 import type { Hint } from '../server/parts';
+import { epgMappingHref, epgSourceHref } from './epgFormat';
 import { attentionText, attentionTone, clockText } from './format';
 import type { LiveAttention } from './types';
 
 /** Where an entry of «Braucht Aufmerksamkeit» leads (15 section 3.1). */
 function attentionHref(entry: LiveAttention): string {
+  // Programme data (stage 2): the EPG source with its runs, the channels without a mapping, jobs.
+  if (entry.kind === 'epg_import_failed' || entry.kind === 'epg_held')
+    return entry.epgSourceId === undefined ? paths.adminLiveEpg : epgSourceHref(entry.epgSourceId);
+  if (entry.kind === 'channels_without_epg') return epgMappingHref('missing');
+  if (entry.kind === 'reminders_paused') return `${paths.adminJobs}?tab=livetv`;
   if (
     (entry.kind === 'channel_disturbed' || entry.kind === 'multicast_no_packets') &&
     entry.channelId !== undefined
@@ -28,6 +34,10 @@ const LINK_KEY = {
   source_host_mismatch: 'admin.live.attention.link.edit',
   multicast_no_packets: 'admin.live.attention.link.diagnostics',
   source_held: 'admin.live.attention.link.source',
+  epg_import_failed: 'admin.live.attention.link.epgSource',
+  epg_held: 'admin.live.attention.link.epgSource',
+  channels_without_epg: 'admin.live.attention.link.mapping',
+  reminders_paused: 'admin.live.attention.link.jobs',
 } as const;
 
 /**
@@ -48,7 +58,7 @@ export function liveHints(
         b.since - a.since,
     )
     .map((entry, index) => ({
-      key: `${entry.kind}:${entry.channelId ?? entry.sourceId ?? index}`,
+      key: `${entry.kind}:${entry.channelId ?? entry.sourceId ?? entry.epgSourceId ?? index}`,
       place: 'overview',
       tone: attentionTone(entry),
       title: attentionText(t, entry, clockText(entry.since, now, locale)),

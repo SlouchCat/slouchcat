@@ -151,6 +151,7 @@ file  internal/offline  (*Service).fetchSource  inside  fetches an enclosure (fe
 file  internal/offline  *  inside  the offline packages below the cache root (copies, trickplay copies, fetched enclosures, removal of evicted packages)
 file  internal/radio  *  inside  radio buffers in the radio directory and logos and covers below <cache>/images/radio
 file  internal/live/catalog  *  inside  live TV catalogue below <cache>/live only: uploaded lists, the fetched list of a source (source-<id>.bin), previews and channel logos; never a media folder, fetches are GET only (concept 28)
+file  internal/live/epg  *  inside  live TV programme data below <cache>/live only: epg.db (or <config>/live-epg.db with the cache on a network share), rebuilt on another schema version, the cached and held files of the EPG sources (source-<id>.bin, .bin.part, .held), XMLTV uploads taken over, and the programme images below <cache>/images/live/epg; never a media folder, fetches are GET only (concept 28 stage 2)
 file  internal/updater  WriteJSONOwned  helper  writes a JSON file atomically at the path its caller passes
 file  internal/updater  WriteJSON  helper  writes a JSON file atomically at the path its caller passes (WriteJSONOwned)
 file  internal/updater  (*Recorder).write  inside  writes server.json into the folder shared with the updater companion (the recorder's own path, paper 8.2)

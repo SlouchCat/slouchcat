@@ -51,6 +51,17 @@ func (s *server) GetMyChannels(ctx context.Context, _ gen.GetMyChannelsRequestOb
 	for _, c := range list {
 		out.Channels = append(out.Channels, toChannelSetting(c))
 	}
+	// The switch of the active profile for titles in reminders (concept 28 stage 2, contract
+	// 1.49.0); absent without the service, an active profile or the right «Live-TV».
+	if s.opts.LiveNotifyTitle != nil {
+		t, ok, err := s.opts.LiveNotifyTitle.LiveTitles(ctx, session)
+		if err != nil {
+			return s.problem(ctx, err), nil
+		}
+		if ok {
+			out.LiveTitles = &gen.LiveNotifyTitles{Enabled: t.Enabled, PinLocked: t.PINLocked}
+		}
+	}
 	return gen.GetMyChannels200JSONResponse(out), nil
 }
 
@@ -63,7 +74,7 @@ func (s *server) UpdateMyChannel(ctx context.Context, req gen.UpdateMyChannelReq
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
 	b := deref(req.Body)
-	upd := model.ChannelSettingUpdate{Enabled: b.Enabled, Events: make([]string, 0, len(b.Events))}
+	upd := model.ChannelSettingUpdate{Enabled: b.Enabled, Events: make([]string, 0, len(b.Events)), LiveTitles: b.LiveTitles}
 	for _, e := range b.Events {
 		upd.Events = append(upd.Events, string(e))
 	}

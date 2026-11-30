@@ -2385,7 +2385,14 @@
         "drm": "コピー保護されたストリーム（DRM）です。",
         "url_missing": "アドレスがありません。",
         "bad_url": "アドレスが無効です。",
-        "name_missing": "名前がありません。"
+        "name_missing": "名前がありません。",
+        "format_unknown": "形式を認識できません。",
+        "nested_compression": "ファイルが多重に圧縮されています。Slouchcatが展開するのは1層だけです。",
+        "zip_entries": "zipアーカイブには、ファイルを1つだけ含める必要があります。",
+        "charset_unknown": "不明な文字コードです。",
+        "not_xmltv": "このファイルはXMLTVファイルではありません。",
+        "epgTooLarge": "番組情報のファイルが大きすぎます。",
+        "disk_reserve": "ストレージの空き容量が足りないため、このファイルを保存できません。"
       },
       "duration": {
         "days": "{{days}}日{{hours}}時間",
@@ -2443,7 +2450,8 @@
         "steps": {
           "source": "ソースを追加",
           "channels": "チャンネルを確認",
-          "accounts": "アカウントを許可"
+          "accounts": "アカウントを許可",
+          "epg": "番組情報を追加"
         }
       },
       "attention": {
@@ -2457,12 +2465,19 @@
           "source_host_mismatch": "ソース「{{source}}」がオリジン外のホストを指定しています。そこへは認証情報を送りません。",
           "other": "ライブTVから{{time}}以降のお知らせがあります。",
           "multicast_no_packets": "{{channel}}は{{time}}以降、マルチキャストのパケットを受信していません。マルチキャスト用のネットワークがない可能性があります。インストールガイドを参照してください。",
-          "source_held": "「{{source}}」の新しいリストを保留しています。一度に変更された内容が多すぎます。これまでのチャンネルはそのまま残ります。"
+          "source_held": "「{{source}}」の新しいリストを保留しています。一度に変更された内容が多すぎます。これまでのチャンネルはそのまま残ります。",
+          "epg_import_failed": "番組情報「{{source}}」を読み込めませんでした：{{reason}}これまでの番組情報はそのまま残ります。",
+          "epg_held": "「{{source}}」の新しいファイルを保留しています。番組数が以前より大幅に少なくなっています。これまでの番組情報はそのまま残ります。",
+          "channels_without_epg_other": "有効なチャンネルのうち{{count}}チャンネルに番組情報がありません。",
+          "reminders_paused": "リマインダーが待機中です。ジョブの種類「リマインダーを送信」が一時停止しています。"
         },
         "link": {
           "diagnostics": "診断を開く",
           "source": "ソースを表示",
-          "edit": "ソースを編集"
+          "edit": "ソースを編集",
+          "epgSource": "番組情報を開く",
+          "mapping": "割り当てを開く",
+          "jobs": "バックグラウンドジョブを開く"
         },
         "all": "ライブTVのすべて"
       },
@@ -2503,6 +2518,16 @@
           "ring": "メモリー内の開始バッファー",
           "ringOf": "{{budget}}中{{used}}",
           "missing": "–（このシステムでは利用できません）"
+        },
+        "epg": {
+          "title": "番組情報",
+          "open": "EPGを開く",
+          "none": "番組情報はまだありません。テレビはそのまま視聴できます。",
+          "asOf": "更新日時",
+          "until": "番組表の終了日時",
+          "sources": "ソース",
+          "warnings": "警告",
+          "without": "番組情報のない有効なチャンネル"
         }
       },
       "sources": {
@@ -2926,7 +2951,8 @@
           "streams": "ソース",
           "technical": "技術情報",
           "availability": "可用性",
-          "usage": "利用状況"
+          "usage": "利用状況",
+          "epg": "番組情報"
         },
         "name": "名前",
         "resetName": "ソースの名前に戻す",
@@ -3301,8 +3327,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "HTTPまたはHTTPSでの取得のみ：EPGソースはこの方法でファイルを取得します。"
+        },
+        "epgIntro": "このEPGソースがファイルを取得するホームネットワーク内のデバイスを、1台ずつ許可してください。接続先ごとにアドレスとポートを1つずつ指定します（例：192.168.1.20と8080）。ホスト名は確認時にSlouchcatが名前解決します。Loopbackとサーバー自体は常に許可されません。"
       },
       "refresh": {
         "byHand": "手動のみ",
@@ -3458,7 +3486,8 @@
           "name": "名前",
           "logo": "ロゴ",
           "number": "番号",
-          "countryLanguageCategories": "国、言語、カテゴリー"
+          "countryLanguageCategories": "国、言語、カテゴリー",
+          "epg": "番組情報の取得元"
         },
         "from": "「{{name}}」から",
         "logoOf": "「{{name}}」のロゴ",
@@ -3473,6 +3502,323 @@
         "viewers_other": "現在{{number}}人の視聴者が、なくなるチャンネルのいずれかを視聴しています。統合すると、再生は5秒以内に終了します。",
         "action": "統合",
         "done_other": "「{{name}}」のソースは{{number}}件になりました（この順序）。"
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "番組表、リマインダー、番組検索に使う番組情報です。取得に失敗しても、テレビの視聴には影響しません。",
+        "tabs": {
+          "label": "番組情報のソースと割り当て",
+          "sources": "ソース",
+          "mapping": "割り当て"
+        },
+        "kind": {
+          "url": "XMLTVアドレス",
+          "file": "XMLTVファイル",
+          "xtream": "Xtreamのアクセスから"
+        },
+        "state": {
+          "new": "未取得",
+          "ok": "成功",
+          "unchanged": "変更なし",
+          "failed": "失敗",
+          "held": "保留中",
+          "running": "読み込み中…"
+        },
+        "outcome": {
+          "running": "実行中",
+          "ok": "成功",
+          "unchanged": "変更なし",
+          "failed": "失敗",
+          "held": "保留中"
+        },
+        "fileMissing": "ファイルがありません。もう一度アップロードしてください",
+        "shift": {
+          "none": "なし",
+          "minutes_other": "{{count}}分",
+          "hours_other": "{{count}}時間",
+          "hoursMinutes": "{{hours}}時間{{minutes}}分",
+          "later": "{{duration}}遅く",
+          "earlier": "{{duration}}早く"
+        },
+        "sources": {
+          "add": "EPGソースを追加",
+          "caption": "EPGソース",
+          "columns": {
+            "name": "名前",
+            "kind": "種類",
+            "every": "間隔",
+            "state": "最終インポート",
+            "channels": "チャンネル",
+            "programmes": "番組",
+            "until": "番組表の終了日時",
+            "order": "順序",
+            "actions": "操作"
+          },
+          "byUpload": "新しいアップロード時のみ",
+          "load": "今すぐ読み込む",
+          "loadLabel": "「{{name}}」を今すぐ読み込む",
+          "test": "テスト",
+          "testLabel": "「{{name}}」をテスト",
+          "edit": "編集",
+          "remove": "外す…",
+          "loading": "「{{name}}」：Slouchcatが番組情報を読み込んでいます。",
+          "accepting": "「{{name}}」：Slouchcatが保留中のファイルを取り込んでいます。",
+          "ordered": "順序を保存しました。",
+          "removed": "EPGソース「{{name}}」を外しました。",
+          "created": "「{{name}}」を追加しました。Slouchcatが初めて番組情報を読み込んでいます。",
+          "saved": "「{{name}}」を保存しました。",
+          "failedTitle": "「{{name}}」のインポートに失敗しました：{{reason}}",
+          "failedBody": "これまでの番組情報が引き続き有効で、{{until}}までの番組があります。テレビは問題なく視聴できます。",
+          "failedBodyEmpty": "このソースの番組情報はまだありません。テレビは問題なく視聴できます。",
+          "retry": "今すぐ再読み込み",
+          "showRuns": "実行履歴を表示",
+          "heldTitle": "「{{name}}」：新しいファイルを保留中",
+          "heldBody": "新しいファイルの番組数が以前より大幅に少なくなっています。判断するまで、Slouchcatはこれまでの番組情報を保持します。それでもファイルを取り込むと、これまでの番組情報が置き換えられます。",
+          "acceptHeld": "それでも取り込む",
+          "testOf": "「{{name}}」のテスト",
+          "empty": "番組情報はまだありません。番組情報がなくてもテレビは視聴できますが、番組表、リマインダー、番組検索は使えません。",
+          "orderHelp": "順序が関係するのは自動割り当てだけです。SlouchcatはチャンネルのIDを、まず一番上のソースで探します。",
+          "stale": "{{time}}時点の番組情報",
+          "removeTitle": "EPGソース「{{name}}」を外しますか？",
+          "removeData": "このソースのチャンネル{{channels}}件と番組{{programmes}}件が番組表から消えます。",
+          "removeMapped_other": "このソースには{{number}}チャンネルが割り当てられています。外すとこれらのチャンネルは割り当てなしになり、自動割り当てで改めて割り当て先を探します。",
+          "removeTv": "テレビの視聴はそのまま続きます。",
+          "removeAction": "外す",
+          "keptOld": "これまでの番組情報はそのまま残ります。",
+          "runCounts": "チャンネル{{channels}}件 · 番組{{programmes}}件を取り込みました",
+          "details": {
+            "site": "アドレス",
+            "file": "アップロードしたファイル",
+            "xtream": "ソース「{{name}}」経由",
+            "times": "時刻",
+            "next": "次回の取得",
+            "asOf": "最後に成功したインポート",
+            "mapped": "割り当て済みチャンネル",
+            "runs": "最近の実行",
+            "noRuns": "実行履歴はまだありません。"
+          },
+          "hints_other": "{{count, number}}件のお知らせ",
+          "hintFailed_other": "インポート失敗{{number}}件",
+          "hintHeld_other": "保留中のファイル{{number}}件",
+          "hintOffer_other": "リストからの提案{{number}}件"
+        },
+        "offer": {
+          "title": "リスト「{{name}}」に番組情報の指定があります",
+          "body": "番組情報のアドレス：{{site}}。Slouchcatがこのアドレスに自動でアクセスすることはありません。EPGソースとして追加した場合にのみ、インターネット上で取得し、ホームネットワーク内では取得しません。",
+          "action": "EPGソースとして追加"
+        },
+        "form": {
+          "addTitle": "EPGソースを追加",
+          "addSubtitle": "XMLTV形式の番組情報",
+          "editTitle": "EPGソース「{{name}}」を変更",
+          "close": "閉じる",
+          "name": "名前",
+          "nameHelp": "管理画面では、この名前でソースが表示されます。",
+          "nameMissing": "ソースの名前を入力してください。",
+          "kind": "番組情報の取得元は？",
+          "kindHelp": {
+            "url": "Slouchcatがこのアドレスから定期的にファイルを取得します。",
+            "file": "アップロードするファイルです。新しいファイルをアップロードするまで変わりません。",
+            "xtream": "Slouchcatは、チャンネルリストと同じXtreamのアクセスで番組情報を取得します。認証情報はそちらにだけ保存されます。"
+          },
+          "offerName": "「{{name}}」の番組情報",
+          "offerLabel": "リスト「{{name}}」のアドレス",
+          "offerChip": "リストから",
+          "offerHelp": "インターネット上のアドレスのみです。Slouchcatがアクセスするのは、ソースを追加してからです。",
+          "offerOther": "別のアドレスを入力",
+          "url": "XMLTVファイルのアドレス",
+          "urlHelp": "httpまたはhttps。圧縮ファイル（gzip、zip、bzip2）もSlouchcatが自分で読み込みます。保存後は、スキーム、ホスト、ポートのみ表示されます。",
+          "urlMissing": "XMLTVファイルのアドレスを入力してください。",
+          "file": "XMLTVファイル",
+          "fileStored": "ファイルが保存されています。",
+          "fileHelp": "最大1 GB。圧縮ファイル（gzip、ファイルが1つだけのzip、bzip2）も使えます。Slouchcatは内容から形式を判別します。",
+          "fileTooLarge": "ファイルが1 GBを超えています。",
+          "xtream": "Xtreamのアクセス",
+          "xtreamHelp": "番組情報は、このソースの認証情報で取得されます。このソースのホームネットワーク内の固定接続先もここで適用されます。",
+          "xtreamPick": "アクセスを選択",
+          "xtreamMissing": "Xtreamのアクセスを選択してください。",
+          "noXtream": "Xtreamのソースはまだありません。先に「ソース」で追加してください。",
+          "panels": {
+            "times": "取得と時刻"
+          },
+          "noInterval": "新しいアップロード時のみ",
+          "zoneSummary": "ファイルのタイムゾーン：{{zone}}",
+          "shiftSummary": "時刻補正：{{shift}}",
+          "every": "更新",
+          "everyHelp": "既定：24時間ごと。ほとんどのソースは1日1回データを更新します。",
+          "zone": "ファイルに指定がない場合のタイムゾーン",
+          "zoneHelp": "オフセットのない時刻にのみ適用されます。その場合、XMLTVではUTCが必須です。Slouchcatがタイムゾーンを推測することはありません。",
+          "zoneUtc": "UTC（既定）",
+          "shift": "時刻補正",
+          "shiftHelp": "時刻が正しくないソースにのみ使います。このソースのすべての時刻に適用されます。「ソースをテスト」で結果を確認してください。",
+          "testTitle": "ソースをテスト",
+          "testHelp": "Slouchcatは最初の5 MBまでを読み込み、何も保存せずに、このソースによると今何が放送中かを表示します。",
+          "save": "保存",
+          "create": "ソースを追加",
+          "revokeImport": "このソースの実行中のインポートは中止されます。"
+        },
+        "test": {
+          "action": "ソースをテスト",
+          "failed": "テスト失敗",
+          "ok": "番組情報を認識しました",
+          "offset": "エラーの位置：展開後のファイルの{{offset}}バイト目。",
+          "compression": "圧縮",
+          "packed": {
+            "none": "圧縮なし",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "読み込み量",
+          "truncated": "ファイルの先頭のみ",
+          "channels": "チャンネル",
+          "programmes": "番組",
+          "span": "期間",
+          "spanValue": "{{from}}〜{{to}}",
+          "offsets": "ファイル内のオフセット",
+          "noOffsets": "なし。時刻は{{zone}}として扱います",
+          "nowTitle": "このソースによると現在放送中",
+          "nowNone": "読み込んだ範囲には、現在放送中の番組がありません。",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "現在放送中の番組なし"
+        },
+        "held": {
+          "noProgrammes": "保留：割り当て済みチャンネルの番組がありません",
+          "shrunk": "保留：番組が{{before}}件ではなく{{after}}件のみ"
+        },
+        "counters": {
+          "title_missing_other": "タイトルのない番組{{number}}件をスキップ",
+          "start_invalid_other": "開始時刻を読み取れない番組{{number}}件をスキップ",
+          "stop_before_start_other": "終了が開始より前の番組{{number}}件をスキップ",
+          "too_long_other": "24時間を超える番組{{number}}件をスキップ",
+          "very_short_other": "1分未満の番組{{number}}件",
+          "end_derived_other": "終了時刻のない番組{{number}}件：終了時刻を次の番組から補完",
+          "end_unknown_other": "終了時刻が不明な番組{{number}}件",
+          "time_derived_other": "夏時間の開始で飛ばされる1時間に入っていた時刻{{number}}件をずらしました（{{zone}}）",
+          "time_ambiguous_other": "夏時間の終了で2回ある1時間に入っていた時刻{{number}}件（{{zone}}）",
+          "overlap_other": "重なり{{number}}件",
+          "duplicate_other": "重複した番組{{number}}件を削除",
+          "unknown_channel_other": "不明なチャンネルの番組{{number}}件をスキップ",
+          "control_chars_other": "無効な制御文字{{number}}個を削除",
+          "truncated_other": "長すぎる値{{number}}件を短縮",
+          "over_daily_cap_other": "1チャンネル1日あたり500件を超える番組{{number}}件をスキップ",
+          "other": "{{rule}}：{{number}}"
+        },
+        "search": {
+          "label": "EPGチャンネルを検索",
+          "placeholder": "例：「ZDFinfo」",
+          "min": "2文字以上入力してください。",
+          "none": "EPGチャンネルが見つかりません。",
+          "results": "結果",
+          "noNext": "今後数時間の番組なし",
+          "pick": "割り当て",
+          "pickLabel": "「{{source}}」の{{channel}}を「{{name}}」に割り当て",
+          "help": "チャンネルごとに有効なソースは1つだけです。この選択は「手動」として扱われ、更新しても維持されます。",
+          "title": "「{{name}}」のEPGチャンネルを選択",
+          "subtitle": "すべてのEPGソースの全チャンネルを検索"
+        },
+        "mapping": {
+          "intro": "どの番組情報がどのチャンネルのものかを示します。チャンネルごとにEPGチャンネルは1つだけです。",
+          "channelWithId": "{{name}}（{{id}}）",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "同じXtream ID",
+            "tvg_id": "同じID（tvg-id）",
+            "suggestion": "提案を確定済み",
+            "admin": "手動で選択",
+            "rank": "名前が類似（ランク{{rank}}）",
+            "none": "意図的に番組情報なし",
+            "missing": "一致するチャンネルが見つかりません"
+          },
+          "columns": {
+            "channel": "チャンネル",
+            "target": "割り当て",
+            "mode": "種類",
+            "reason": "理由",
+            "preview": "プレビュー",
+            "actions": "操作"
+          },
+          "mode": {
+            "auto": "自動",
+            "suggested": "不確実",
+            "manual": "手動",
+            "missing": "未割り当て",
+            "none": "意図的になし",
+            "orphaned": "孤立"
+          },
+          "filter": {
+            "label": "割り当てを絞り込む",
+            "all": "すべて",
+            "auto": "自動（確実）",
+            "suggested": "不確実",
+            "manual": "手動",
+            "missing": "未割り当て",
+            "none": "意図的になし",
+            "orphaned": "孤立"
+          },
+          "inactive": "無効",
+          "suggestion": "提案：{{target}}",
+          "noTarget": "未割り当て",
+          "orphanedSince": "{{time}}からソースにありません",
+          "noPreview": "今後数時間の番組なし",
+          "confirm": "確定",
+          "confirmLabel": "「{{name}}」の提案を確定",
+          "change": "変更…",
+          "changeLabel": "「{{name}}」の割り当てを変更",
+          "remove": "割り当てを解除",
+          "without": "番組情報なし",
+          "confirmed": "「{{name}}」の割り当てを確定しました。今後は「手動」として扱われます。",
+          "acceptedAll_other": "{{number}}件の提案を適用しました。",
+          "removed": "「{{name}}」の割り当てを解除しました。",
+          "withoutDone": "「{{name}}」は意図的に番組情報なしのままにします。",
+          "saved": "「{{name}}」を「{{target}}」に割り当てました。",
+          "waiting_other": "確認待ちの提案が{{number}}件あります",
+          "waitingBody": "提案では名前だけが一致しています。チャンネルが知らないうちに誤った番組情報を受け取らないよう、Slouchcatが名前だけで自動的に割り当てることはありません。1件ずつ確定するか、一意な提案をすべて適用してください。",
+          "showSuggested": "提案を表示",
+          "acceptAll": "確実な提案をすべて適用",
+          "acceptAllTitle": "一意な提案をすべて適用しますか？",
+          "acceptAllBody": "同じ名前のEPGチャンネルがちょうど1つだけある提案（ランク90）は、すべて「手動」の割り当てになります。更新しても維持されます。先にリストで提案を確認してください。",
+          "acceptAllAction": "適用",
+          "search": "チャンネルを検索",
+          "searchPlaceholder": "チャンネル名",
+          "noMatch": "フィルターと検索に一致する割り当てはありません。",
+          "empty": "チャンネルはまだありません。先にソースを追加してください。",
+          "showAll": "すべて表示",
+          "count_other": "{{number}}チャンネル",
+          "caption": "チャンネルの割り当て",
+          "oneSource": "チャンネルごとに有効なソースは1つだけです。手動の割り当ては、ソースや番組情報を更新しても維持されます。",
+          "auto": "自動で割り当て",
+          "autoDone_other": "{{mapped}}チャンネルを割り当てました。{{remaining}}チャンネルは割り当てなしのままです。",
+          "more": "もっと見る"
+        },
+        "editor": {
+          "suggestion": "提案",
+          "until": "番組情報の終了日時",
+          "none": "このチャンネルは、意図的に番組情報なしにしています。",
+          "next": "この後の番組",
+          "noNext": "この時間帯の番組情報はありません。",
+          "confirm": "提案を適用",
+          "change": "別のEPGチャンネルを選択"
+        },
+        "settings": {
+          "title": "設定",
+          "daysMeta_other": "表示期間{{count}}日",
+          "lookbackMeta_other": "過去{{count}}時間を表示",
+          "daysValue_other": "{{count}}日",
+          "lookbackValue_other": "{{count}}時間",
+          "imagesOn": "番組画像オン",
+          "imagesOff": "番組画像オフ",
+          "days": "表示期間",
+          "daysHelp": "番組表に表示する先の期間です。これより後に始まる番組は、Slouchcatは取り込みません。",
+          "lookback": "過去の表示",
+          "lookbackHelp": "終了した番組を表示しておく期間です（例：「…に放送」）。",
+          "images": "番組画像を読み込む",
+          "imagesHelp": "Slouchcatが番組の画像をインターネットからのみ自ら取得し、サーバー経由で配信します。オフ：番組画像なし、取得回数が減ります。",
+          "tvRuns": "番組情報の取得に失敗しても、テレビの視聴には影響しません。その場合、番組表、リマインダー、番組検索の情報が古くなることがあるだけです。",
+          "backup": "番組情報は専用のファイルに保存され、バックアップには含まれません。復元後はSlouchcatが再度読み込みます。アップロードしたファイルは、もう一度アップロードしてください。",
+          "save": "設定を保存",
+          "saved": "設定を保存しました。"
+        }
       }
     },
     "editor": {
@@ -5310,6 +5656,9 @@
       },
       "wishes": {
         "title": "リクエスト"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6364,7 +6713,8 @@
         "title": "バックアップのライブTV",
         "summary": "ソースとチャンネル、バッファーは含まない",
         "holds": "録画とバッファーはバックアップに含まれません。ソース、チャンネル、割り当て、予約はバックアップされます。",
-        "secrets": "シークレットなしのバックアップでは、ソースの認証情報は空になります。復元後に、ソースのアクセス情報を再入力してください。"
+        "secrets": "シークレットなしのバックアップでは、ソースの認証情報は空になります。復元後に、ソースのアクセス情報を再入力してください。",
+        "epg": "番組情報は専用のファイルに保存され、復元後に再度読み込まれます。"
       }
     },
     "restart": {
@@ -6545,7 +6895,8 @@
         "backlog": "滞留 約{{duration}}",
         "free": "空き",
         "noEstimate": "見積もりなし",
-        "line": "{{pool}}：{{workers}} · {{state}}"
+        "line": "{{pool}}：{{workers}} · {{state}}",
+        "epg": "番組情報"
       },
       "pausedBanner": {
         "title_other": "{{count}}件のジョブが一時停止中",
@@ -7029,6 +7380,26 @@
           "name": "スケジュールによるチャンネルリスト",
           "description": "毎分、更新時期になったソースを確認し、それぞれの更新を開始します。",
           "trigger": "毎分のスケジュール：「自動で更新」が設定されたソース"
+        },
+        "livetv_epg_poll": {
+          "name": "スケジュールによる番組情報",
+          "description": "更新時期になったEPGソースを確認し、それぞれのインポートを開始します。",
+          "trigger": "15分ごとのスケジュール：間隔が設定されたEPGソース"
+        },
+        "livetv_epg_import": {
+          "name": "番組情報を読み込む",
+          "description": "EPGソースのファイルを取得して少しずつ読み込み、チャンネルごとに番組を置き換えます。エラーが起きても、これまでの番組情報はそのまま残ります。",
+          "trigger": "EPGソースの間隔、「今すぐ読み込む」、ソースの追加、「それでも取り込む」"
+        },
+        "livetv_epg_reconcile": {
+          "name": "番組変更に合わせてリマインダーを調整",
+          "description": "インポート後に、リマインダーを新しい番組情報と照合します。時間が変わった番組はリマインダーを引き継ぎ、なくなった番組はその旨を通知します。",
+          "trigger": "番組情報のインポート後に毎回"
+        },
+        "livetv_reminder_fire": {
+          "name": "リマインダーを送信",
+          "description": "番組の開始前に、ベルとアカウントの通知チャンネルでお知らせします。",
+          "trigger": "リマインダーごとに、選択した時刻"
         }
       },
       "tabs": {
@@ -7060,7 +7431,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "更新を一時停止中",
-      "livetvPause": "一時停止するとインポートと確認は止まりますが、受信は止まりません。",
+      "livetvPause": "一時停止するとインポート、確認、リマインダーは止まりますが、受信は止まりません。",
       "filter": {
         "label": "ジョブの種類を状態で絞り込む",
         "all": "すべて",
@@ -8401,7 +8772,18 @@
     "wish_season_available": "リクエストしたシーズンが届きました",
     "wish_approved": "リクエストが承認されました",
     "wish_declined": "リクエストが却下されました",
-    "wish_failed": "リクエストが失敗しました"
+    "wish_failed": "リクエストが失敗しました",
+    "live_reminder": "番組のリマインダー",
+    "live_reminder_dropped": "リマインダーの取り消し",
+    "live_schedule_moved": "放送時間の変更",
+    "live": {
+      "startsAt": "{{channel}}で{{time}}から{{title}}",
+      "movedTo": "{{title}}は{{channel}}で{{time}}からに変更されました",
+      "gone": "{{title}}は番組表から削除されました。",
+      "programme": "ある番組"
+    },
+    "other": "通知",
+    "otherBody": "このバージョンのアプリは、この種類の通知にまだ対応していません。"
   },
   "settings": {
     "devices": {
@@ -8521,7 +8903,8 @@
         "wish_status": "リクエスト：承認、却下、失敗",
         "wish_review": "リクエスト：承認が必要",
         "help": "メッセージを送信するイベントです。",
-        "helpAdmin": "メッセージを送信するイベントです。「エラー」は管理者のみが対象です。"
+        "helpAdmin": "メッセージを送信するイベントです。「エラー」は管理者のみが対象です。",
+        "live_reminder": "ライブTV：リマインダー"
       },
       "unavailable": {
         "body": "このチャンネルは、メインユーザーが管理画面の「連携」でセットアップします。",
@@ -8583,7 +8966,12 @@
       "testSent": "テストメッセージを送信しました。",
       "unsaved": "未保存の変更があります",
       "enabledHelp": "アカウント全体（すべてのプロフィール）に適用されます。",
-      "noEvents": "なし"
+      "noEvents": "なし",
+      "liveTitles": {
+        "label": "Slouchcat外へのメッセージに番組名とチャンネルを含める",
+        "help": "このプロフィールにのみ適用されます。オンにすると、メール、プッシュ通知、Telegramのリマインダーに番組名とチャンネルが含まれます。オフの場合は時刻だけです。Slouchcat内のベルには常に表示されます。",
+        "pinLocked": "このプロフィールにはPINが設定されているため、Slouchcat外へのメッセージに番組名とチャンネルは含まれません。"
+      }
     }
   },
   "announcements": {
@@ -9439,7 +9827,9 @@
       "empty": {
         "title": "チャンネルはまだありません",
         "body": "サーバー管理者が設定すると、チャンネルがここに表示されます。"
-      }
+      },
+      "guideHint": "放送中とこれからの番組",
+      "remindersHint": "Slouchcatが通知する番組"
     },
     "channels": {
       "title": "チャンネル",
@@ -9548,14 +9938,58 @@
       "next": "次",
       "from": "{{time}}から",
       "remaining": "残り{{minutes}}分",
-      "past": "この番組は終了しました。Slouchcatは見逃し配信を提供していません。"
+      "past": "この番組は終了しました。Slouchcatは見逃し配信を提供していません。",
+      "range": "{{from}}〜{{to}}",
+      "when": "{{day}} {{range}}",
+      "endUnknown": "終了時刻不明",
+      "running": "放送中",
+      "ended": "終了",
+      "duration": "{{minutes}}分",
+      "new": "初回",
+      "asOf": "{{date}}時点の番組情報",
+      "stale": "番組情報を更新できませんでした。{{date}}時点の情報を表示しています。",
+      "rebuilding": "番組情報を再構築しています。視聴はできます。"
     },
     "guide": {
       "jumpNow": "現在",
       "today": "今日",
       "tomorrow": "明日",
       "primeTime": "プライムタイム",
-      "searchProgram": "番組表を検索"
+      "searchProgram": "番組表を検索",
+      "day": "日付",
+      "time": "時刻",
+      "morning": "朝",
+      "noon": "昼",
+      "evening": "夕方",
+      "late": "夜",
+      "night": "深夜",
+      "otherTime": "別の時刻…",
+      "earlier": "− 2時間",
+      "later": "+ 2時間",
+      "earlierLabel": "2時間前へ",
+      "laterLabel": "2時間後へ",
+      "noEarlier": "これより前の番組はありません。",
+      "noLater": "これより先の番組表はありません。",
+      "page": "{{count}}チャンネル中{{from}}〜{{to}}",
+      "noChannels": {
+        "title": "このグループにはチャンネルがありません",
+        "body": "別のグループを選択してください。"
+      },
+      "cell": "{{channel}}、{{title}}、{{time}}",
+      "cellNow": "{{channel}}、{{title}}、{{time}}、放送中",
+      "notInGroup": "{{channel}}は選択したグループに含まれていません。",
+      "timeChange": "夏時間の切り替え",
+      "withReminder": "{{cell}}、リマインダー：{{reminder}}",
+      "previousPage": "前のチャンネル",
+      "nextPage": "ほかのチャンネル",
+      "tools": "日付、時刻、グループ",
+      "keys": "番組表内：矢印キーで番組間を移動・Enterで詳細・スペースで視聴・Eで通知・Shift+F10でメニュー・Homeで現在・Ctrl+←/→で2時間・Alt+Page Up/Downで1日・Tabで番組表から出る",
+      "otherTimeTitle": "時刻を選択",
+      "jump": "移動",
+      "at": "{{time}}の番組",
+      "actions": "{{title}}の操作",
+      "preview": "プレビュー",
+      "chooseTime": "時刻を選択"
     },
     "player": {
       "label": "ライブプレーヤー",
@@ -9634,12 +10068,14 @@
         "audio": "音声",
         "quality": "画質",
         "help": "このヘルプ",
-        "back": "メニューを閉じる。メニューがなければプレーヤーを終了"
+        "back": "メニューを閉じる。メニューがなければプレーヤーを終了",
+        "guide": "映像の上に番組表を表示"
       },
       "listFiltered": "絞り込んだリスト",
       "audioButton": "音声：{{track}}",
       "qualityButton": "画質：{{quality}}",
-      "audioOmitted": "このチャンネルの音声には変換が必要ですが、このサーバーでは変換用の隔離環境を利用できません。映像は音声なしで再生されます。"
+      "audioOmitted": "このチャンネルの音声には変換が必要ですが、このサーバーでは変換用の隔離環境を利用できません。映像は音声なしで再生されます。",
+      "guide": "番組表"
     },
     "errors": {
       "unreachable": "{{channel}}に現在接続できません。Slouchcatは接続を試み続けます。",
@@ -9720,7 +10156,25 @@
     "reminder": {
       "set": "通知する",
       "startsIn": "{{channel}}で「{{title}}」が{{minutes}}分後に始まります",
-      "switchOn": "今すぐ見る"
+      "switchOn": "今すぐ見る",
+      "at": "{{time}}に通知",
+      "edit": "リマインダーを変更",
+      "remove": "リマインダーを解除",
+      "leadStart": "開始時",
+      "leadMinutes": "{{minutes}}分前",
+      "leadDefault": "{{lead}}（既定）",
+      "way": "リマインダーはSlouchcat内と、アカウントの通知チャンネルに届きます。",
+      "saved": "リマインダーを保存しました",
+      "removed": "リマインダーを解除しました",
+      "past": "この番組はすでに始まっています。リマインダーはこれから放送される番組にのみ設定できます。",
+      "noEpg": "番組情報のないチャンネルにはリマインダーを設定できません。",
+      "limit": "未通知のリマインダーがすでに200件あります。先に1件解除してください。",
+      "failed": "リマインダーを保存できませんでした。もう一度お試しください。",
+      "dialogTitle": "「{{title}}」のリマインダー",
+      "lead": "タイミング",
+      "undo": "元に戻す",
+      "setLabel": "{{title}}を通知する",
+      "startsNow": "{{channel}}で「{{title}}」が今から始まります"
     },
     "profile": {
       "block": "ライブTV",
@@ -9746,7 +10200,57 @@
     "tv": {
       "arrangeHint": "OKで行をつかみます。↑と↓で移動し、OKで置き、戻るでキャンセルします。",
       "channelsHint": "OK視聴・→ハート・チャンネル +/− 1ページ・数字：番号でチャンネル選択",
-      "playerHint": "↑ ↓ チャンネル切替・← チャンネル一覧・→ 情報・OK 操作"
+      "playerHint": "↑ ↓ チャンネル切替・← チャンネル一覧・→ 情報・OK 操作",
+      "guideHint": "OKで番組を表示・チャンネル上でOKで視聴・チャンネル +/− 1ページ・数字：番号でチャンネル選択",
+      "guideOverlayHint": "OK：放送中の番組は視聴、これからの番組は詳細を表示・戻るまたはGuideで閉じる"
+    },
+    "programme": {
+      "channelProgramme": "チャンネルの番組表",
+      "more": "ほかの放送日時",
+      "gone": "この番組は番組表から削除されました。",
+      "toGuide": "番組表へ",
+      "episode": "エピソード",
+      "year": "年",
+      "seasonEpisode": "シーズン{{season}} 第{{episode}}話",
+      "episodeOnly": "第{{episode}}話",
+      "details": "{{title}}の詳細",
+      "watchLabel": "{{channel}}で{{title}}を見る",
+      "open": "詳細"
+    },
+    "reminders": {
+      "title": "リマインダー",
+      "count_other": "{{count, number}}件のリマインダー",
+      "reminds": "{{lead}}に通知",
+      "moved": "時間変更",
+      "ambiguous": "以前の番組表による",
+      "editLabel": "{{title}}のリマインダーを変更",
+      "removeLabel": "{{title}}のリマインダーを解除",
+      "empty": {
+        "title": "リマインダーはありません",
+        "body": "番組を開いて「通知する」を選択してください。"
+      },
+      "edit": "変更",
+      "remove": "解除",
+      "hint": "リマインダーの時刻になると、ベルに通知が表示され、アカウントの通知チャンネルにもメッセージが届きます。過去のリマインダーは番組の開始後に消えます。"
+    },
+    "search": {
+      "title": "番組表を検索",
+      "field": "番組を検索",
+      "placeholder": "番組名またはエピソード名",
+      "when": "日時",
+      "week": "今後7日間",
+      "genre": "ジャンル",
+      "allGenres": "すべてのジャンル",
+      "start": "タイトルを入力するか、ジャンルを選択してください。",
+      "none": "番組が見つかりません。",
+      "missing_other": "{{count, number}}チャンネルには番組情報がありません。",
+      "inGuide": "番組表で検索：「{{q}}」",
+      "filters": "検索とフィルター",
+      "count_other": "{{count, number}}件の番組"
+    },
+    "channelProgramme": {
+      "noEpg": "このチャンネルには番組情報がありません。",
+      "noDay": "この日の番組情報はありません。"
     }
   }
 }

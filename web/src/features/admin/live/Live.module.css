@@ -469,3 +469,68 @@
 .keepChoice label + label {
   margin-top: var(--sc-space-2);
 }
+
+/* A hit of the EPG channel search (LA-11 «Ändern …», LA-06): name, source and the next two
+   programmes, «Zuordnen» at the end; on a phone the button goes below. */
+.hit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sc-space-3);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+}
+
+/* The warnings of an import run in plain words (LA-10, 09 4). */
+.warnings {
+  margin: 0;
+  padding-inline-start: var(--sc-space-4);
+  color: var(--sc-color-text-muted);
+  font-size: var(--sc-font-size-xs);
+}
+
+/* LA-11: six columns with two buttons; below this width the table scrolls sideways instead of
+   squeezing the preview of the next programmes to a word per line. */
+.mappingTable {
+  --sc-table-fixed-min-width: 72rem;
+}
+
+/* LA-11 on a phone: each mapping as a card, the table's columns one under the other. */
+.mappingCards {
+  display: grid;
+  gap: var(--sc-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mappingCard {
+  display: grid;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+  font-size: var(--sc-font-size-sm);
+}
+
+.mappingCardHead {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.mappingCardField {
+  display: grid;
+  gap: var(--sc-space-0);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mappingCardTerm {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+  letter-spacing: var(--sc-font-letter-spacing-caps);
+  text-transform: uppercase;
+}

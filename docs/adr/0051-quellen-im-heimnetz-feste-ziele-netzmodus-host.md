@@ -178,3 +178,25 @@ eigene Zeile.
 - **`refresh.sh` um das Netz von dev erweitern:** Das Auffrischen ist Infrastruktur und schreibt `COMPOSE_FILE`
   bewusst aus produktiv; die Wahl gehört zum Einspielen eines Zweigs.
 - **DASH-Hinweis «im Netzmodus host nicht verfügbar»** (AK-L-240, SM-11): DASH ist Stufe W ohne Baufreigabe.
+
+## Nachtrag: feste Ziele der EPG-Quellen, gebaut in Stufe 2 (30. November 2026)
+
+Weil Stufe H vor Stufe 2 kam, gab es `live_epg_sources` in H noch nicht; die EPG-Teile wanderten nach Stufe 2
+(Auslegung der Bau-Session A-1, A-2, `18` 4.6 Nachtrag). So gebaut:
+
+- **Schema (Migration 00094):** `live_net_targets` neu gebaut mit `source_id` nullbar und `epg_source_id`
+  (`REFERENCES live_epg_sources ON DELETE CASCADE`), CHECK «genau ein Besitzer»; ein Ziel einer EPG-Quelle ist nur
+  `tcp` (Stufe-2-Auslegung Z-5: XMLTV kommt über HTTP). Alle Zeilen der Stufe H sind mit ihrer Senderquelle
+  kopiert.
+- **Regeln wie bei Senderquellen:** Einzeladresse mit Port, ein Netz bis /28 und ein Portbereich bis 16 nur mit
+  zweiter Bestätigung, nie Gateway, Loopback oder der Server selbst; höchstens 16 Ziele je Quelle; das Bestätigungs-
+  zeichen ist an die EPG-Quelle gebunden, das Protokoll der Verwaltung nennt `epg_source_id`. Das Bestätigen erhöht
+  keinen `rules_rev` einer Senderquelle, beendet aber einen laufenden Import der EPG-Quelle (`interrupted`).
+- **Wer welche Ziele nutzt:** Eine EPG-Quelle der Art `url` ruft nur über ihre eigenen Ziele auf (eigener Transport
+  je Quelle und Regelstand); die Ziele einer Senderquelle gelten für sie nie. Eine Quelle der Art `xtream` holt
+  `xmltv.php` über den Transport und die Ziele ihrer Eingangsquelle. `url-tvg` aus einer Liste wird nur angeboten,
+  nie still abgerufen (Z-6), und Sendungsbilder kommen nur von öffentlichen Adressen (SM-13).
+- **API:** `localTargets` an den Operationen der EPG-Quellen, der Besitzer `epg_source` in `resolveLiveNetTarget`;
+  die Übersicht LA-01 zählt die Ziele der EPG-Quellen in «Ziele im Heimnetz» mit.
+- **Abnahme:** `AK-L-367` gegen den Simulator mit dem Ziel-Sensor (`TestEPGSourceInHomeNetwork`, `TestEPGTargets`);
+  Punkt (4) der Prüfliste der Stufe H prüft Marco auf dev.

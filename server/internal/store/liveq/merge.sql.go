@@ -27,6 +27,23 @@ func (q *Queries) AddLiveSplitSourceGroup(ctx context.Context, arg AddLiveSplitS
 	return err
 }
 
+const dropLiveMergeReminders = `-- name: DropLiveMergeReminders :exec
+UPDATE live_reminders SET state = 'dropped', prog_match_state = 'missing', updated_at = ?1
+WHERE channel_id = ?2 AND state = 'planned'
+`
+
+type DropLiveMergeRemindersParams struct {
+	Now         int64
+	FromChannel int64
+}
+
+// The open reminders left on a channel given up: the profile has the same one on the channel that
+// stays, so this one is dropped without a message.
+func (q *Queries) DropLiveMergeReminders(ctx context.Context, arg DropLiveMergeRemindersParams) error {
+	_, err := q.db.ExecContext(ctx, dropLiveMergeReminders, arg.Now, arg.FromChannel)
+	return err
+}
+
 const getLiveSplitStream = `-- name: GetLiveSplitStream :one
 SELECT id, channel_id, source_id, name_in_source, group_in_source, logo_url_enc, missing_since
 FROM live_channel_streams WHERE id = ?1 AND channel_id = ?2
@@ -230,6 +247,25 @@ type MoveLiveMergeRecentParams struct {
 
 func (q *Queries) MoveLiveMergeRecent(ctx context.Context, arg MoveLiveMergeRecentParams) error {
 	_, err := q.db.ExecContext(ctx, moveLiveMergeRecent, arg.ToChannel, arg.FromChannel)
+	return err
+}
+
+const moveLiveMergeReminders = `-- name: MoveLiveMergeReminders :exec
+UPDATE OR IGNORE live_reminders SET channel_id = ?1, updated_at = ?2
+WHERE channel_id = ?3 AND state = 'planned'
+`
+
+type MoveLiveMergeRemindersParams struct {
+	ToChannel   int64
+	Now         int64
+	FromChannel int64
+}
+
+// Stage 2: the open reminders of a channel given up go to the channel that stays; the reconcile
+// run the merge queues checks them against its programmes (moved or dropped with a message in the
+// bell). One the profile has there for the same programme already stays behind (live_reminders_once).
+func (q *Queries) MoveLiveMergeReminders(ctx context.Context, arg MoveLiveMergeRemindersParams) error {
+	_, err := q.db.ExecContext(ctx, moveLiveMergeReminders, arg.ToChannel, arg.Now, arg.FromChannel)
 	return err
 }
 

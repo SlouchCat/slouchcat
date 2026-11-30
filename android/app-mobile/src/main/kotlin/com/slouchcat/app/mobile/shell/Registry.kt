@@ -141,6 +141,13 @@ interface Feature {
      */
     val accessory: (@Composable (AppScope) -> Unit)? get() = null
 
+    /**
+     * What the shell draws over every page at the top, with a chosen profile: the band of a live TV
+     * reminder that is due (concept 28 `14` 3.13). It draws nothing when it has nothing to show
+     * and leaves the rest of the page to the touch.
+     */
+    val banner: (@Composable (AppScope) -> Unit)? get() = null
+
     /** Turns an in-app address (`item/42` of a notification) into a jump; `null` when it is not this feature's. */
     fun link(address: String): AppLink? = null
 
@@ -156,7 +163,8 @@ class ShellRegistry(val features: List<Feature>) {
     val media: List<MediaEntries> = features.flatMap { it.media }
     val more: List<MoreEntry> = features.flatMap { it.more }.sortedWith(compareBy({ it.section }, { it.order }))
     val fullScreen: Set<KClass<*>> = features.flatMapTo(mutableSetOf()) { it.fullScreen }
-    val accessory: (@Composable (AppScope) -> Unit)? = features.mapNotNull { it.accessory }.let {
+    val banners: List<@Composable (AppScope) -> Unit> = features.mapNotNull { it.banner }
+        val accessory: (@Composable (AppScope) -> Unit)? = features.mapNotNull { it.accessory }.let {
         require(it.size <= 1) { "two features bring an accessory" }
         it.firstOrNull()
     }

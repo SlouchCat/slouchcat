@@ -4,9 +4,12 @@ import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
+import { intlLocale } from '@/i18n';
 import {
   ChannelCard,
+  GenreChip,
   Notice,
+  ProgrammeCard,
   RowList,
   Skeleton,
   SpatialButton,
@@ -19,6 +22,7 @@ import {
   channelCaption,
   channelDisturbed,
   channelLogo,
+  channelProgress,
   channelWatchAction,
   favoriteOf,
 } from './labels';
@@ -30,9 +34,16 @@ import {
   useClearLiveRecent,
   type LiveChannel,
 } from './queries';
+import { programmeImage, type LiveProgrammeCard } from './programmes';
+import { clockOf, rangeOf } from './time';
 import { useFavoriteToggle } from './useFavoriteToggle';
+import { useNow } from './useNow';
 import styles from './Live.module.css';
 
+const NOW_KEY = 'live-row-now';
+const NOW_ID = 'live-now';
+const SOON_ID = 'live-soon';
+const SOON_KEY = 'live-row-soon';
 const RECENT_KEY = 'live-row-recent';
 const FAVORITES_KEY = 'live-row-favorites';
 /** The zapping lists of the rows (14 section 4.8): every channel, the favourites. */
@@ -40,45 +51,112 @@ const ALL_LIST = 'all';
 const FAVORITES_LIST = 'fav';
 
 /**
- * LS-01, the start of live TV (concept 28, 14 section 3.1) in stage 1a: the rows «Zuletzt
- * gesehen» and «Meine Sender» and the shortcuts. The rows of the programme guide («Jetzt»,
- * «Gleich», «Nach Genre») come with stage 2. A tile tunes its channel; the player zaps through
- * every channel from «Zuletzt gesehen» and through the favourites from «Meine Sender».
+ * LS-01, the start of live TV (concept 28, 14 section 3.1): «Jetzt im Fernsehen» and «Gleich im
+ * Fernsehen» (stage 2; a running programme tunes its channel, a coming one opens its details),
+ * «Zuletzt gesehen» and «Meine Sender» with what runs on them, «Nach Genre» (genres of the next
+ * 3 hours, to the search) and the shortcuts. Without programme data the rows of the guide are
+ * missing and a notice says the channels play all the same; the channels stay. The player zaps
+ * through every channel from «Jetzt» and «Zuletzt gesehen», through the favourites from «Meine
+ * Sender». The shortcuts to the recordings come with stage 5.
  */
 export function LiveHomePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   useDocumentTitle(t('live.home.title'));
   const home = useQuery(liveHomeQuery);
   // The size of the offer: the empty state and the count beside the title.
   const offer = useQuery(liveChannelListQuery({}, 1));
   const clear = useClearLiveRecent();
   const { toggle, status } = useFavoriteToggle();
+  const language = intlLocale(i18n.language);
+  const now = useNow();
 
   if (isApiError(home.error, 404) || isApiError(offer.error, 404)) return <LiveNotFound />;
 
   const total = offer.data?.total;
   const recent = home.data?.recent ?? [];
   const favorites = home.data?.favorites ?? [];
-  const firstKey = recent[0]
-    ? `${RECENT_KEY}-${recent[0].id}`
-    : favorites[0]
-      ? `${FAVORITES_KEY}-${favorites[0].id}`
-      : 'live-tab-start';
+  const nowRow = home.data?.now ?? [];
+  const soonRow = home.data?.soon ?? [];
+  const genres = home.data?.genres ?? [];
+  // What runs on a channel, from «Jetzt im Fernsehen» (the rows of channels carry no programme).
+  const running = new Map(nowRow.map((card) => [card.channel.id, card]));
+  const noEpg = home.data?.epgAvailable === false;
+  const firstKey = nowRow[0]
+    ? `${NOW_KEY}-${nowRow[0].ref}`
+    : recent[0]
+      ? `${RECENT_KEY}-${recent[0].id}`
+      : favorites[0]
+        ? `${FAVORITES_KEY}-${favorites[0].id}`
+        : 'live-tab-start';
 
-  const card = (channel: LiveChannel, prefix: string, list: string) => (
-    <ChannelCard
-      key={channel.id}
-      number={channel.number}
-      name={channel.name}
-      logoUrl={channelLogo(channel, 'w256')}
-      caption={channelCaption(t, channel)}
-      disturbed={channelDisturbed(t, channel)}
-      actionLabel={channelWatchAction(t)}
-      href={paths.liveWatch(channel.id, list)}
-      favorite={favoriteOf(t, channel, toggle)}
-      focusKey={`${prefix}-${channel.id}`}
+  const card = (channel: LiveChannel, prefix: string, list: string) => {
+    const on = running.get(channel.id);
+    return (
+      <ChannelCard
+        key={channel.id}
+        number={channel.number}
+        name={channel.name}
+        logoUrl={channelLogo(channel, 'w256')}
+        caption={on ? on.title : channelCaption(t, channel)}
+        progress={on ? channelProgress(t, on, now) : undefined}
+        disturbed={channelDisturbed(t, channel)}
+        actionLabel={channelWatchAction(t)}
+        href={paths.liveWatch(channel.id, list)}
+        favorite={favoriteOf(t, channel, toggle)}
+        focusKey={`${prefix}-${channel.id}`}
+      />
+    );
+  };
+  const programmeCard = (programme: LiveProgrammeCard, prefix: string, soon: boolean) => (
+    <ProgrammeCard
+      key={programme.ref}
+      title={programme.title}
+      channel={{
+        name: programme.channel.name,
+        number: programme.channel.number,
+        logoUrl: channelLogo(programme.channel, 'w256'),
+      }}
+      time={
+        soon
+          ? t('live.epg.from', { time: clockOf(programme.start, language) })
+          : rangeOf(t, programme.start, programme.stop, language)
+      }
+      imageUrl={programmeImage(programme.image, 'w640')}
+      progress={soon ? undefined : channelProgress(t, programme, now)?.value}
+      actionLabel={soon ? t('live.programme.open') : channelWatchAction(t)}
+      href={
+        soon ? paths.liveProgramme(programme.ref) : paths.liveWatch(programme.channel.id, ALL_LIST)
+      }
+      focusKey={`${prefix}-${programme.ref}`}
     />
   );
+  const programmeRow = (
+    id: string,
+    title: string,
+    key: string,
+    items: readonly LiveProgrammeCard[],
+    soon: boolean,
+  ) =>
+    items.length > 0 && (
+      <section className={styles.section} aria-labelledby={id}>
+        <div className={styles.bleed}>
+          <RowList
+            focusKey={key}
+            variant="landscape"
+            arrows="hover"
+            header={
+              <div className={styles.sectionHead}>
+                <h2 id={id} className={styles.sectionTitle}>
+                  {title}
+                </h2>
+              </div>
+            }
+          >
+            {items.map((programme) => programmeCard(programme, key, soon))}
+          </RowList>
+        </div>
+      </section>
+    );
 
   // The row titles with their action; with cards the row's paging buttons close them on the right.
   // The action is a ghost button: its text lines up with the title's when the head wraps.
@@ -159,6 +237,9 @@ export function LiveHomePage() {
           <Notice title={t('live.home.empty.title')}>{t('live.home.empty.body')}</Notice>
         ) : (
           <>
+            {noEpg && <Notice title={t('live.home.noEpg')} />}
+            {programmeRow(NOW_ID, t('live.home.now'), NOW_KEY, nowRow, false)}
+            {programmeRow(SOON_ID, t('live.home.soon'), SOON_KEY, soonRow, true)}
             <section className={styles.section} aria-labelledby="live-recent">
               {home.isPending || recent.length === 0 ? (
                 <>
@@ -209,6 +290,25 @@ export function LiveHomePage() {
               )}
             </section>
 
+            {genres.length > 0 && (
+              <section className={styles.section} aria-labelledby="live-genres">
+                <h2 id="live-genres" className={styles.sectionTitle}>
+                  {t('live.home.genres')}
+                </h2>
+                <SpatialGroup focusKey="live-row-genres" className={styles.chips} ordered>
+                  {genres.map((genre) => (
+                    <GenreChip
+                      key={genre.name}
+                      name={genre.name}
+                      count={genre.count}
+                      href={paths.liveGuideSearch({ genre: genre.name, when: 'now' })}
+                      focusKey={`live-genre-${genre.name}`}
+                    />
+                  ))}
+                </SpatialGroup>
+              </section>
+            )}
+
             <section className={styles.section} aria-labelledby="live-entries">
               <h2 id="live-entries" className={styles.sectionTitle}>
                 {t('live.home.entries')}
@@ -225,6 +325,18 @@ export function LiveHomePage() {
                   title={t('live.home.favorites')}
                   description={t('live.home.myChannelsHint')}
                   icon="heart"
+                />
+                <LinkCard
+                  href={paths.liveGuide}
+                  title={t('live.home.guide')}
+                  description={t('live.home.guideHint')}
+                  icon="grid"
+                />
+                <LinkCard
+                  href={paths.liveReminders}
+                  title={t('live.tabs.reminders')}
+                  description={t('live.home.remindersHint')}
+                  icon="reminder"
                 />
               </div>
             </section>

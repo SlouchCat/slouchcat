@@ -115,6 +115,18 @@ func TestWriteCorpora(t *testing.T) {
 			t.Errorf("%s: %.200s", c, b)
 		}
 	}
+	for _, g := range []livetest.Guide{livetest.GuideSmall, livetest.GuideGzipBomb, livetest.GuideZipTwo, livetest.GuideEmpty} {
+		b, err := os.ReadFile(filepath.Join(dir, g.FileName()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g == livetest.GuideSmall && !strings.Contains(string(b), `<icon src="http://127.0.0.1:8190/logo/1.png"/>`) {
+			t.Errorf("%s: %.200s", g, b)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, livetest.GuideLarge.FileName())); err == nil {
+		t.Error("the large guide was written as a file")
+	}
 	if err := run(t.Context(), []string{"-synthetic=false", "-write-corpora", dir}, io.Discard); err == nil {
 		t.Error("no channel accepted")
 	}

@@ -10,7 +10,8 @@ import { AdminPage, AriaButton, DashCard, StatusStrip } from '@/ui/aria';
 import { HintList } from '../server/parts';
 import { AdminOnly } from './AdminOnly';
 import { liveHints } from './attention';
-import { channelLabel, kbpsText, liveProblem } from './format';
+import { dayText } from './epgFormat';
+import { channelLabel, clockText, kbpsText, liveProblem } from './format';
 import { ContainmentNotice, containmentTile } from './containment';
 import { NetworkHints } from './NetTargetList';
 import { LIVE_POLL_MS, liveConfigQuery, liveIngestsQuery, liveOverviewQuery } from './queries';
@@ -134,6 +135,7 @@ function OverviewContent() {
           <div className={styles.panels}>
             <AttentionCard overview={data} now={overview.dataUpdatedAt} />
             <IngestsCard ingests={ingests.data} failed={ingests.isError} />
+            <EpgCard overview={data} now={overview.dataUpdatedAt} />
             <ResourcesCard
               overview={data}
               budgetMb={config.data?.reception.effectiveRingBudgetMb}
@@ -210,13 +212,14 @@ function targetsTile(
 
 /**
  * «Live-TV einrichten», only while no source exists (15 section 3.1, item 2): each step a link,
- * the done ones ticked. Programme data come with stage 2 and are no step yet.
+ * the done ones ticked; «Programmdaten hinzufügen» since stage 2.
  */
 function SetupBand({ setup }: { setup: LiveOverview['setup'] }) {
   const { t } = useTranslation();
   const steps = [
     { key: 'source', href: paths.adminLiveSourceNew, done: setup.hasSource },
     { key: 'channels', href: paths.adminLiveChannels, done: setup.hasChannels },
+    { key: 'epg', href: paths.adminLiveEpg, done: setup.hasEpg === true },
     { key: 'accounts', href: paths.adminAccounts, done: setup.accountsEnabled > 0 },
   ] as const;
   return (
@@ -257,6 +260,52 @@ function AttentionCard({ overview, now }: { overview: LiveOverview; now: number 
         </Text>
       ) : (
         <HintList hints={hints} label={t('admin.live.attention.title')} />
+      )}
+    </DashCard>
+  );
+}
+
+/**
+ * «Programmdaten» (LA-01 item 8, stage 2): «Stand heute 04:10 · reicht bis Sa 5.12. · 2 Quellen ·
+ * 1 Warnung», the way to LA-10; without an EPG source the sentence that TV runs without them.
+ */
+function EpgCard({ overview, now }: { overview: LiveOverview; now: number }) {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const number = new Intl.NumberFormat(locale);
+  const epg = overview.epg;
+  const sources = epg?.sources ?? overview.counts.epgSources ?? 0;
+  const without = overview.counts.channelsWithoutEpg ?? 0;
+  return (
+    <DashCard
+      icon="book"
+      title={t('admin.live.overview.epg.title')}
+      footer={
+        <TextLink href={paths.adminLiveEpg}>
+          {sources === 0 ? t('admin.live.epg.sources.add') : t('admin.live.overview.epg.open')}
+        </TextLink>
+      }
+    >
+      {sources === 0 ? (
+        <Text tone="secondary" variant="caption">
+          {t('admin.live.overview.epg.none')}
+        </Text>
+      ) : (
+        <FactList
+          facts={[
+            [
+              t('admin.live.overview.epg.asOf'),
+              epg?.asOf === undefined ? '–' : clockText(epg.asOf, now, locale),
+            ],
+            [
+              t('admin.live.overview.epg.until'),
+              epg?.until === undefined ? '–' : dayText(epg.until, locale),
+            ],
+            [t('admin.live.overview.epg.sources'), number.format(sources)],
+            [t('admin.live.overview.epg.warnings'), number.format(epg?.warnings ?? 0)],
+            [t('admin.live.overview.epg.without'), number.format(without)],
+          ]}
+        />
       )}
     </DashCard>
   );

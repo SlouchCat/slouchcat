@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
@@ -35,6 +37,8 @@ data class LivePlayerUi(
     val loading: Boolean = true,
     /** The chosen channel is not (or no longer) offered: «Diesen Sender gibt es nicht mehr». */
     val missing: Boolean = false,
+    /** The channel that plays with what runs on it now and next (stage 2, the card under the picture); absent on an older server. */
+    val nowNext: LiveChannel? = null,
 )
 
 /**
@@ -51,6 +55,8 @@ class LivePlayerViewModel(
     private val route: LiveWatchRoute,
     private val repository: LiveRepository,
     private val server: () -> HttpUrl?,
+    /** The server has the programme guide (`LiveAccess.guide`): only then now and next are asked for. */
+    private val guide: () -> Boolean = { false },
     controller: (CoroutineScope) -> LiveController,
 ) : ViewModel() {
     val live: LiveController = controller(viewModelScope)
@@ -66,13 +72,29 @@ class LivePlayerViewModel(
 
     init {
         load()
+        // The card of every channel with what runs on it (`14` 4.5, 4.10), on a server with the guide.
+        viewModelScope.launch {
+            state.map { it.channel?.id }.distinctUntilChanged().collect { id -> if (id != null) refreshNow(id) }
+        }
+    }
+
+    /** Reads now and next of the channel that plays; a failure keeps what was there. */
+    fun refreshNow(channelId: Long? = state.value.channel?.id) {
+        val base = server() ?: return
+        val id = channelId ?: return
+        if (!guide()) return
+        viewModelScope.launch {
+            val channel = (repository.nowNext(base, listOf(id)) as? ApiResult.Ok)?.value?.firstOrNull { it.id == id } ?: return@launch
+            if (state.value.channel?.id == id) _ui.update { it.copy(nowNext = channel) }
+        }
     }
 
     private fun load() {
         val base = server() ?: return
         _ui.update { it.copy(loading = true) }
         viewModelScope.launch {
-            val zap = (repository.zapList(base, route.zapList) as? ApiResult.Ok)?.value.orEmpty()
+            // With now and next for the channel list on a server with the guide; an older one is asked as before.
+            val zap = (repository.zapList(base, route.zapList, now = guide()) as? ApiResult.Ok)?.value.orEmpty()
             // An empty list of the origin (all favourites removed meanwhile): every channel.
             val list = zap.ifEmpty { (repository.all(base, LiveQuery()) as? ApiResult.Ok)?.value.orEmpty() }
             _ui.update { it.copy(zap = list, loading = false, missing = false) }
@@ -108,7 +130,7 @@ class LivePlayerViewModel(
         if (list == _ui.value.list) return
         _ui.update { it.copy(list = list) }
         viewModelScope.launch {
-            val channels = (repository.zapList(base, list) as? ApiResult.Ok)?.value ?: return@launch
+            val channels = (repository.zapList(base, list, now = guide()) as? ApiResult.Ok)?.value ?: return@launch
             if (_ui.value.list != list) return@launch
             _ui.update { it.copy(zap = channels) }
             live.setList(channels)

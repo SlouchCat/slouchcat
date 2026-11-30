@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} pede a série. Aguarda aprovação no Seerr.",
   "device_linked_subject": "Novo dispositivo ligado",
   "device_linked_body": "A {{time}}, foi ligado um {{kind}} à sua conta. O dispositivo identifica-se como «{{name}}» ({{system}}); estas informações vêm do próprio dispositivo. Se não reconhece esta ligação, termine a sessão do dispositivo em «Os meus dispositivos» e altere a sua palavra-passe.",
-  "device_kind_tv": "televisor"
+  "device_kind_tv": "televisor",
+  "live_reminder_subject": "Lembrete: {{title}}",
+  "live_reminder_body": "{{title}} começa às {{time}} em {{channel}}.",
+  "live_reminder_now": "{{title}} começa agora em {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} em {{channel}} começou há {{minutes}} min ({{time}}).",
+  "live_reminder_hidden_subject": "Lembrete de programa",
+  "live_reminder_hidden_body": "Um programa dos seus lembretes começa às {{time}}.",
+  "live_reminder_hidden_now": "Um programa dos seus lembretes começa agora ({{time}}).",
+  "live_reminder_hidden_started": "Um programa dos seus lembretes começou há {{minutes}} min ({{time}}).",
+  "live_reminder_earlier": "Segundo a programação anterior: o programa já não aparece de forma inequívoca no guia atual.",
+  "live_epg_failed_subject": "Dados da programação não carregados: {{source}}",
+  "live_epg_failed_body": "Não foi possível carregar os dados da programação da fonte {{source}} (motivo: {{code}}). Os dados anteriores mantêm-se.",
+  "live_epg_held_body": "O novo ficheiro da fonte {{source}} foi retido (motivo: {{code}}): não tem programas ou tem muito menos do que antes. Os dados anteriores mantêm-se. Em Administração › TV em direto pode aplicá-lo mesmo assim."
 }

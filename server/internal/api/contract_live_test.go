@@ -96,6 +96,24 @@ var liveProfileRegistry = map[string]profileCall{
 		want: radioStatus(http.StatusNotFound)},
 	"getLivePlaySegment": {contract: "GET /live/play/{sessionId}/{tune}/seg/{gen}/{n}", path: livePlayBase + "seg/0/0" + livePlayLT,
 		want: radioStatus(http.StatusNotFound)},
+	// Stage 2 (contract 1.49.0) on the real programme guide of the fixture
+	// (contract_live_epg_fixture_test.go): the guide, the day of channel 1, the running fixture
+	// programme, a search, its image; a reminder of the next programme (201 per profile, reminders
+	// are private to a profile), update and delete of an unknown reminder (404 for everybody).
+	"getLiveGuide": {contract: "GET /live/guide", path: liveGuidePath, want: liveStatus(http.StatusOK)},
+	"listLiveChannelProgrammes": {contract: "GET /live/channels/{channelId}/programmes",
+		path: "/live/channels/" + liveCh1 + "/programmes?day=" + liveEPGDay + "&tz=Europe%2FZurich", want: liveStatus(http.StatusOK)},
+	"getLiveProgramme":     {contract: "GET /live/programmes/{programmeRef}", path: "/live/programmes/" + liveRunningRef, want: liveStatus(http.StatusOK)},
+	"searchLiveProgrammes": {contract: "GET /live/programmes", path: "/live/programmes?q=Fi&when=week&limit=20", want: liveStatus(http.StatusOK)},
+	"getLiveProgrammeImage": {contract: "GET /live/images/programme/{id}/{size}", path: "/live/images/programme/" + liveEPGImageKey + "/w640",
+		want: liveStatus(http.StatusOK)},
+	"listLiveReminders": {contract: "GET /live/reminders", path: "/live/reminders?limit=50", want: liveStatus(http.StatusOK)},
+	"createLiveReminder": {contract: "POST /live/reminders", path: "/live/reminders", body: `{"programmeRef":"` + liveNextRef + `","leadMinutes":15}`,
+		want: liveStatus(http.StatusCreated)},
+	"updateLiveReminder": {contract: "PATCH /live/reminders/{reminderId}", path: "/live/reminders/" + liveUnknownReminder, body: `{"leadMinutes":5}`,
+		want: radioStatus(http.StatusNotFound)},
+	"deleteLiveReminder": {contract: "DELETE /live/reminders/{reminderId}", path: "/live/reminders/" + liveUnknownReminder,
+		want: radioStatus(http.StatusNotFound)},
 }
 
 // liveAdminRegistry covers the live administration with calls that change nothing the other
@@ -164,6 +182,34 @@ var liveAdminRegistry = map[string]adminCall{
 	"setLiveGroupOrder": {contract: "PUT /admin/live/groups/order", path: "/admin/live/groups/order", body: `{"groupIds":[]}`,
 		ownerStatus: http.StatusUnprocessableEntity},
 	"updateLiveConfig": {contract: "PATCH /admin/live/config", path: "/admin/live/config", body: `{"reception":{"graceSeconds":5}}`, ownerStatus: http.StatusUnprocessableEntity},
+	// Stage 2 (contract 1.49.0) on the real EPG services of the fixture: unknown EPG sources and
+	// channels answer 404, the fixture source is not held, an order of another set and an
+	// acceptance without channels or rank are refused.
+	"listLiveEpgSources": {contract: "GET /admin/live/epg/sources", path: "/admin/live/epg/sources", ownerStatus: http.StatusOK},
+	"testLiveEpgSource": {contract: "POST /admin/live/epg/source-tests", path: "/admin/live/epg/source-tests",
+		body: `{"kind":"url","name":"Test","url":"https://epg.invalid/guide.xml.gz"}`, ownerStatus: http.StatusOK},
+	"createLiveEpgSource": {contract: "POST /admin/live/epg/sources", path: "/admin/live/epg/sources", body: `{"kind":"url"}`,
+		ownerStatus: http.StatusUnprocessableEntity},
+	"updateLiveEpgSource": {contract: "PATCH /admin/live/epg/sources/{epgSourceId}", path: "/admin/live/epg/sources/9999", body: `{"name":"Neu"}`,
+		ownerStatus: http.StatusNotFound},
+	"deleteLiveEpgSource":  {contract: "DELETE /admin/live/epg/sources/{epgSourceId}", path: "/admin/live/epg/sources/9999", ownerStatus: http.StatusNotFound},
+	"refreshLiveEpgSource": {contract: "POST /admin/live/epg/sources/{epgSourceId}/refresh", path: "/admin/live/epg/sources/9999/refresh", ownerStatus: http.StatusNotFound},
+	"acceptHeldLiveEpgImport": {contract: "POST /admin/live/epg/sources/{epgSourceId}/accept-held",
+		path: fmt.Sprint("/admin/live/epg/sources/", liveEPGSource, "/accept-held"), ownerStatus: http.StatusConflict},
+	"setLiveEpgSourceOrder": {contract: "PUT /admin/live/epg/sources/order", path: "/admin/live/epg/sources/order", body: `{"epgSourceIds":[]}`,
+		ownerStatus: http.StatusUnprocessableEntity},
+	"listLiveEpgImports": {contract: "GET /admin/live/epg/sources/{epgSourceId}/imports",
+		path: fmt.Sprint("/admin/live/epg/sources/", liveEPGSource, "/imports"), ownerStatus: http.StatusOK},
+	"listLiveEpgMappings": {contract: "GET /admin/live/epg/mappings", path: "/admin/live/epg/mappings?mode=missing&mode=orphaned&limit=50",
+		ownerStatus: http.StatusOK},
+	"setLiveEpgMapping": {contract: "PUT /admin/live/epg/mappings/{channelId}", path: "/admin/live/epg/mappings/9999", body: `{"mode":"none"}`,
+		ownerStatus: http.StatusNotFound},
+	"removeLiveEpgMapping": {contract: "DELETE /admin/live/epg/mappings/{channelId}", path: "/admin/live/epg/mappings/9999",
+		ownerStatus: http.StatusNotFound},
+	"acceptLiveEpgSuggestions": {contract: "POST /admin/live/epg/mappings/accept-suggestions", path: "/admin/live/epg/mappings/accept-suggestions",
+		body: `{}`, ownerStatus: http.StatusUnprocessableEntity},
+	"runLiveEpgAutoMapping": {contract: "POST /admin/live/epg/mappings/auto", path: "/admin/live/epg/mappings/auto", ownerStatus: http.StatusOK},
+	"searchLiveEpgChannels": {contract: "GET /admin/live/epg/channels", path: "/admin/live/epg/channels?q=fiktiv&limit=10", ownerStatus: http.StatusOK},
 }
 
 // liveContract returns the parsed contract and its live operations (paths below /live and
@@ -265,18 +311,19 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 }
 
 // The live operations of stage 1a: exactly 45 (08 2.13), five of them binary routes in
-// binaryRoutes, resolveLiveNetTarget of stage H (contract 1.47.0, 18 4.6) and the 13 of stage 1b
-// (contract 1.48.0, 18 4.3), uploadLiveChannelLogo a binary route too; viewers scoped with
-// x-clients [app, tv] and 426, the administration admin without x-clients; tags live and
-// live-admin; contract version 1.48.0.
+// binaryRoutes, resolveLiveNetTarget of stage H (contract 1.47.0, 18 4.6), the 13 of stage 1b
+// (contract 1.48.0, 18 4.3), uploadLiveChannelLogo a binary route too, and the 24 of stage 2
+// (contract 1.49.0, 18 4.4: programme 5 with the binary route getLiveProgrammeImage, reminders 4,
+// EPG administration 15); viewers scoped with x-clients [app, tv] and 426, the administration
+// admin without x-clients; tags live and live-admin; contract version 1.49.0.
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.48.0" {
-		t.Errorf("info.version %s, want 1.48.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.49.0" {
+		t.Errorf("info.version %s, want 1.49.0", v)
 	}
-	if len(ops) != 59 {
-		t.Errorf("%d live operations, want 59 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b)", len(ops))
+	if len(ops) != 83 {
+		t.Errorf("%d live operations, want 83 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
@@ -284,8 +331,8 @@ func TestLiveContractOperations(t *testing.T) {
 			binary++
 		}
 	}
-	if binary != 6 {
-		t.Errorf("%d live binary routes, want 6", binary)
+	if binary != 7 {
+		t.Errorf("%d live binary routes, want 7", binary)
 	}
 	for id, op := range ops {
 		path := fmt.Sprint(op["x-path"])
@@ -303,10 +350,10 @@ func TestLiveContractOperations(t *testing.T) {
 			}
 		}
 	}
-	// ADR 0009: no operation of a later stage (2, 3, 4, 5, 6) is described before its producer.
-	for _, later := range []string{"seekLiveSession", "switchLiveIngestSource", "getLiveGuide", "listLiveChannelProgrammes",
-		"getLiveProgramme", "searchLiveProgrammes", "getLiveProgrammeImage", "listLiveRecordings", "createLiveRecording",
-		"listLiveRecordingRules", "listLiveReminders", "listLiveSchedules", "listLiveEpgSources", "getLiveStorage", "getProfileLiveUsage"} {
+	// ADR 0009: no operation of a later stage (3, 4, 5, 6) is described before its producer.
+	for _, later := range []string{"seekLiveSession", "switchLiveIngestSource", "listLiveRecordings", "createLiveRecording",
+		"listLiveRecordingRules", "listLiveSchedules", "getLiveStorage", "getProfileLiveUsage", "getLiveRecordingUsage",
+		"listLiveRecordingWarnings", "listProfileLiveRecordings"} {
 		if _, ok := ops[later]; ok {
 			t.Errorf("operation %s belongs to a later stage", later)
 		}
@@ -466,7 +513,7 @@ func TestLiveContractSecretsWriteOnly(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
 	secret := regexp.MustCompile(`^(url|username|password|userAgent|value)$`)
-	for _, name := range []string{"LiveSourceWrite", "LiveSourceHeaderWrite", "LiveChannelUpdate"} {
+	for _, name := range []string{"LiveSourceWrite", "LiveSourceHeaderWrite", "LiveChannelUpdate", "LiveEpgSourceWrite"} {
 		var check func(node any, path string)
 		check = func(node any, path string) {
 			m, _ := node.(map[string]any)
@@ -483,7 +530,7 @@ func TestLiveContractSecretsWriteOnly(t *testing.T) {
 	}
 	// LiveBulkRequest.value is a country, language or category of a bulk change, no secret.
 	write := map[string]bool{"LiveSourceWrite": true, "LiveSourceHeaderWrite": true, "LiveChannelUpdate": true, "LiveSourceTestRequest": true,
-		"LiveBulkRequest": true}
+		"LiveBulkRequest": true, "LiveEpgSourceWrite": true, "LiveEpgSourceTestRequest": true}
 	for _, name := range liveSchemas(doc, ops) {
 		if write[name] {
 			continue
@@ -678,8 +725,8 @@ func TestLiveAdminProblems(t *testing.T) {
 	if rec = send(t, h, http.MethodPut, upload, "p18", "no list", map[string]string{"Content-Type": "application/octet-stream"}); rec.Code != http.StatusCreated {
 		t.Errorf("upload of no list: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec = send(t, h, http.MethodPut, BasePath+"/admin/live/uploads/xmltv", "p18", "#EXTM3U", nil); rec.Code != http.StatusNotFound {
-		t.Errorf("upload of a later kind: %d, want 404", rec.Code)
+	if rec = send(t, h, http.MethodPut, BasePath+"/admin/live/uploads/csv", "p18", "#EXTM3U", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("upload of an unknown kind: %d, want 404", rec.Code)
 	}
 	// AK-L-175: an address with a tuner scheme is «Protokoll nicht unterstützt», no source.
 	for i, scheme := range []string{"hdhomerun://tuner.invalid/1", "satip://tuner.invalid/", "dvb://0"} {

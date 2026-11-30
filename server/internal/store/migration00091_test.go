@@ -45,7 +45,11 @@ func TestMigration00091LiveNetTargets(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err = Open(ctx, testOptions(t, dir))
+	// Up to 00093: 00094 rebuilds the table with the second owner epg_source_id (stage 2), tested in
+	// migration00094_test.go.
+	opts = testOptions(t, dir)
+	opts.migrations = migrationsBefore(t, "00094")
+	db, err = Open(ctx, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

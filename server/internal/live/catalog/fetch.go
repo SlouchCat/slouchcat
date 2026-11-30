@@ -53,10 +53,26 @@ func (c Credentials) empty() bool {
 
 // Scope is the source and rule revision a request is made for (SM-02): each source has its own
 // transport with a guard of its Rules, replaced when RulesRev rises, so no source dials over a
-// connection another source or an older revision opened.
+// connection another source or an older revision opened. With EPGSourceID (stage 2) the scope is
+// that EPG source instead, with transports of its own apart from the live sources (the same
+// number may be a live source and an EPG source); its RulesRev counts in memory (epgdialer.go).
 type Scope struct {
 	SourceID, RulesRev int64
+	EPGSourceID        int64
 	Rules              netguard.Rules
+}
+
+// scopeKey is the owner of a transport: a live source or an EPG source.
+type scopeKey struct {
+	epg bool
+	id  int64
+}
+
+func (s Scope) key() scopeKey {
+	if s.EPGSourceID != 0 {
+		return scopeKey{epg: true, id: s.EPGSourceID}
+	}
+	return scopeKey{id: s.SourceID}
 }
 
 // Request is one GET.
@@ -73,6 +89,9 @@ type Request struct {
 	ETag, LastModified string
 	Accept             string
 	MaxBytes           int64
+	// Identity asks for the body as it is stored (Accept-Encoding: identity, after redirects
+	// too): no transparent decompression, the EPG import reads the packing itself (stage 2).
+	Identity bool
 }
 
 // Response is the answer of a GET. NotModified: 304, Body nil.
@@ -139,7 +158,7 @@ type HTTPFetcher struct {
 	ua      string
 
 	mu      sync.Mutex
-	sources map[int64]*sourceClient
+	sources map[scopeKey]*sourceClient
 }
 
 // sourceClient is the client of a source at one rule revision.
@@ -162,7 +181,7 @@ func NewHTTPFetcher(o FetcherOptions) *HTTPFetcher {
 	if ua == "" {
 		ua = defaultUserAgent
 	}
-	f := &HTTPFetcher{o: o, refused: refused, ua: ua, sources: map[int64]*sourceClient{}}
+	f := &HTTPFetcher{o: o, refused: refused, ua: ua, sources: map[scopeKey]*sourceClient{}}
 	f.public, _ = f.newClient(f.publicRules())
 	return f
 }
@@ -199,12 +218,13 @@ func (f *HTTPFetcher) newClient(rules netguard.Rules) (*http.Client, *http.Trans
 // when the revision rose. A request of an older revision than the current one is refused with
 // codeInterrupted: the rules it was prepared with no longer hold.
 func (f *HTTPFetcher) clientFor(s Scope) (*http.Client, error) {
-	if s.SourceID == 0 {
+	k := s.key()
+	if k.id == 0 {
 		return f.public, nil
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	cur := f.sources[s.SourceID]
+	cur := f.sources[k]
 	switch {
 	case cur != nil && cur.rev == s.RulesRev:
 		return cur.client, nil
@@ -214,24 +234,30 @@ func (f *HTTPFetcher) clientFor(s Scope) (*http.Client, error) {
 		cur.tr.CloseIdleConnections()
 	}
 	c, tr := f.newClient(s.Rules)
-	f.sources[s.SourceID] = &sourceClient{rev: s.RulesRev, client: c, tr: tr}
+	f.sources[k] = &sourceClient{rev: s.RulesRev, client: c, tr: tr}
 	return c, nil
 }
 
 // Forget drops the client of a removed source and closes its idle connections.
-func (f *HTTPFetcher) Forget(sourceID int64) {
+func (f *HTTPFetcher) Forget(sourceID int64) { f.forget(scopeKey{id: sourceID}) }
+
+// ForgetEPG drops the client of an EPG source whose targets changed or that was removed.
+func (f *HTTPFetcher) ForgetEPG(epgSourceID int64) { f.forget(scopeKey{epg: true, id: epgSourceID}) }
+
+func (f *HTTPFetcher) forget(k scopeKey) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if cur := f.sources[sourceID]; cur != nil {
+	if cur := f.sources[k]; cur != nil {
 		cur.tr.CloseIdleConnections()
-		delete(f.sources, sourceID)
+		delete(f.sources, k)
 	}
 }
 
 type fetchContext struct {
-	origins []string
-	cred    Credentials
-	accept  string
+	origins  []string
+	cred     Credentials
+	accept   string
+	identity bool
 }
 
 func (f *HTTPFetcher) checkRedirect(req *http.Request, via []*http.Request) error {
@@ -264,6 +290,9 @@ func (f *HTTPFetcher) setHeaders(req *http.Request, fc fetchContext) {
 	if fc.accept != "" {
 		req.Header.Set("Accept", fc.accept)
 	}
+	if fc.identity {
+		req.Header.Set("Accept-Encoding", "identity")
+	}
 	if !slices.Contains(fc.origins, origin(req.URL)) || fc.cred.empty() {
 		return
 	}
@@ -295,7 +324,7 @@ func (f *HTTPFetcher) Get(ctx context.Context, r Request) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	fc := fetchContext{origins: r.Origins, cred: r.Credentials, accept: r.Accept}
+	fc := fetchContext{origins: r.Origins, cred: r.Credentials, accept: r.Accept, identity: r.Identity}
 	req, err := http.NewRequestWithContext(context.WithValue(ctx, originsKey{}, fc), http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, &FetchError{Code: codeUnsupportedScheme}

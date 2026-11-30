@@ -32,7 +32,8 @@ import (
 
 // Backup and restore (A-4; plan 3.8 point 3; design 3.4). A manual backup is a tar.gz archive in
 // <config>/backups with exactly three entries: manifest.json, slouchcat.db (a consistent copy) and,
-// with secrets, secret.key – never a media file. Without secrets the copy loses the encrypted
+// with secrets, secret.key – never a media file, and never the programme data of live TV (epg.db
+// or <config>/live-epg.db, ADR 0049: they come again from their sources). Without secrets the copy loses the encrypted
 // settings with the VAPID public key, the push subscriptions (bound to the VAPID pair), the
 // Telegram link codes, the sessions and the PIN attempts, and every encrypted value of live TV
 // becomes the placeholder v0: (liveStrip). With secrets the whole archive is encrypted with a
@@ -336,6 +337,8 @@ var liveStrip = []string{
 	   list_referer_enc = CASE WHEN list_referer_enc IS NULL THEN NULL ELSE 'v0:' END,
 	   logo_url_enc = CASE WHEN logo_url_enc IS NULL THEN NULL ELSE 'v0:' END`,
 	`UPDATE live_channels SET logo_url_enc = CASE WHEN logo_url_enc IS NULL THEN NULL ELSE 'v0:' END`,
+	// Stage 2: the address of an EPG source of kind url (the CHECK keeps url_enc for url only).
+	`UPDATE live_epg_sources SET url_enc = CASE WHEN url_enc IS NULL THEN NULL ELSE 'v0:' END`,
 }
 
 // prepareCopy removes the secrets from the copy unless includeSecrets, checks its integrity and

@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} toivoo sarjaa. Se odottaa hyväksyntää Seerrissä.",
   "device_linked_subject": "Uusi laite yhdistetty",
   "device_linked_body": "{{time}} tiliisi yhdistettiin {{kind}}. Laite kutsuu itseään nimellä ”{{name}}” ({{system}}); tiedot ovat peräisin laitteelta itseltään. Jos et tehnyt tätä itse, kirjaa laite ulos kohdassa ”Omat laitteet” ja vaihda salasanasi.",
-  "device_kind_tv": "televisio"
+  "device_kind_tv": "televisio",
+  "live_reminder_subject": "Muistutus: {{title}}",
+  "live_reminder_body": "{{title}} alkaa klo {{time}}, kanava: {{channel}}.",
+  "live_reminder_now": "{{title}} alkaa nyt, kanava: {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} alkoi {{minutes}} min sitten, kanava: {{channel}} ({{time}}).",
+  "live_reminder_hidden_subject": "Ohjelmamuistutus",
+  "live_reminder_hidden_body": "Muistutuksissa oleva ohjelma alkaa klo {{time}}.",
+  "live_reminder_hidden_now": "Muistutuksissa oleva ohjelma alkaa nyt ({{time}}).",
+  "live_reminder_hidden_started": "Muistutuksissa oleva ohjelma alkoi {{minutes}} min sitten ({{time}}).",
+  "live_reminder_earlier": "Aiempien ohjelmatietojen mukaan: ohjelmaa ei enää löydy yksiselitteisesti nykyisestä ohjelmaoppaasta.",
+  "live_epg_failed_subject": "Ohjelmatietoja ei ladattu: {{source}}",
+  "live_epg_failed_body": "Lähteen {{source}} ohjelmatietoja ei voitu ladata (syy: {{code}}). Aiemmat ohjelmatiedot säilyvät.",
+  "live_epg_held_body": "Lähteen {{source}} uusi tiedosto pidätettiin (syy: {{code}}): siinä ei ole ohjelmia tai niitä on paljon aiempaa vähemmän. Aiemmat ohjelmatiedot säilyvät. Kohdassa Hallinta › Live-TV tiedoston voi silti ottaa käyttöön."
 }

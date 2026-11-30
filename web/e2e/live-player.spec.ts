@@ -11,7 +11,11 @@ import {
   channel,
   channelPage,
   facets,
+  guidePage,
   liveRight,
+  MINUTE,
+  programme,
+  reminderPage,
   liveSession,
   SESSION,
   stubViewer,
@@ -43,6 +47,8 @@ async function stubPlayer(
     tuneAnswer?: (channelId: number, tune: number) => Record<string, unknown>;
     channels?: StubChannel[];
     groups?: StubGroup[];
+    /** Answers before the player's own stubs (the guide of stage 2). */
+    extra?: (method: string, path: string, url: URL, body: unknown) => unknown;
   } = {},
 ): Promise<Stub> {
   const channels = options.channels ?? defaultChannels;
@@ -50,6 +56,8 @@ async function stubPlayer(
   let tune = 0;
   const tuned: number[] = [];
   const calls = await stubViewer(page, (method, path, url, body) => {
+    const extra = options.extra?.(method, path, url, body);
+    if (extra !== undefined) return extra;
     if (method === 'GET' && path === '/channels') return channelPage(channels, url);
     if (method === 'GET' && path === '/channels/facets') return facets(channels, options.groups);
     if (method === 'GET' && path === '/home') return { recent: [], favorites: [] };
@@ -413,4 +421,88 @@ test('the live player ends the radio and leaves no mini player', async ({ page, 
   await expect(page).toHaveURL(/\/live\/channels/);
   await expect(miniPlayer(page)).toHaveCount(0);
   await stopRadio(owner);
+});
+
+/**
+ * Stage 2 in the player (14 sections 4.9 and 4.10, AK-L-192 part «aktuelle und kommende Sendung»):
+ * the banner names now and next; G and «Programm» open the guide over the picture on the running
+ * programme of the running channel; a running programme of another channel tunes it in this
+ * player, a coming one shows its details beside the grid; Esc closes it and gives the focus back
+ * to «Programm».
+ */
+// The times of this test are written in Europe/Zurich; the runner's browser may run in UTC.
+test.describe('in Europe/Zurich', () => {
+  test.use({ timezoneId: 'Europe/Zurich' });
+
+  test('the banner with now and next, the guide over the picture @keyboard', async ({ page }) => {
+    const now = new Date('2026-11-28T20:41:00+01:00').getTime();
+    const at = (hours: number, minutes = 0) =>
+      new Date('2026-11-28T00:00:00+01:00').getTime() + (hours * 60 + minutes) * MINUTE;
+    await page.clock.setFixedTime(now);
+    const show = programme(2, 'Beispielshow', at(20, 10), at(22));
+    const next = programme(2, 'Spätnachrichten', at(22), at(22, 15));
+    const film = programme(3, 'Der Beispielfilm', at(20), at(21, 30));
+    const channels = [
+      channel(2, { hasEpg: true, now: show, next }),
+      channel(3, { hasEpg: true, now: film }),
+      channel(11, { hasEpg: false }),
+    ];
+    const schedule = new Map([
+      [2, [show, next]],
+      [3, [film, programme(3, 'Nachtkino', at(21, 30), at(23))]],
+    ]);
+    const stub = await stubPlayer(page, {
+      channels,
+      extra: (method, path, url) => {
+        if (method === 'GET' && path === '/guide') return guidePage(channels, schedule, url);
+        if (method === 'GET' && path === '/reminders') return reminderPage([]);
+        return undefined;
+      },
+    });
+    await page.goto('/live/watch/2');
+    const banner = page.getByTestId('live-banner');
+    await expect(banner).toContainText('Jetzt');
+    await expect(banner).toContainText('20:10–22:00 Beispielshow');
+    await expect(banner).toContainText('Danach');
+    await expect(banner).toContainText('22:00 Spätnachrichten');
+
+    // G opens the guide over the picture, the focus on the running programme of this channel.
+    await page.keyboard.press('g');
+    const overlay = page.getByRole('dialog', { name: 'Programm' });
+    await expect(overlay).toBeVisible();
+    const grid = overlay.getByRole('grid', { name: 'Programm' });
+    await expectFocusOn(page, grid.getByRole('gridcell', { name: /^2 Testkanal 2, Beispielshow/ }));
+    // ↓ to the next channel, → to its coming programme: Enter shows its details beside the grid.
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(
+      page,
+      grid.getByRole('gridcell', { name: /^3 Testkanal 3, Der Beispielfilm/ }),
+    );
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(overlay.getByRole('complementary')).toContainText(
+      'Diese Sendung steht nicht mehr',
+    );
+    // Esc closes the details first, then the guide; the focus is back on «Programm».
+    await page.keyboard.press('Escape');
+    await expect(overlay.getByRole('complementary')).toHaveCount(0);
+    // ← and Enter on the running programme of channel 3: it tunes in this player.
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await expect(overlay).toHaveCount(0);
+    await expect(page).toHaveURL(/\/live\/watch\/3$/);
+    await expect.poll(() => stub.tunes()).toEqual([2, 3]);
+    await expect(page.locator('video')).toHaveCount(1);
+
+    // The button opens it as well; Esc gives the focus back to it.
+    const guideButton = page.getByRole('button', { name: 'Programm' });
+    await guideButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(overlay).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(overlay).toHaveCount(0);
+    await expectFocusOn(page, guideButton);
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+  });
 });

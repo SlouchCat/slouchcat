@@ -81,8 +81,8 @@ tasks:
     desc: >-
       Fuzz the parsers of live TV (concept 28 AK-L-254) for FUZZTIME per target (default 60s): MPEG-TS
       (aligner, analyzer, sections, PES header, picture), the ring, the segmenter, HLS playlists, RTP headers
-      (stage H), M3U lists and Xtream answers, all with -race (AK-L-254). The weekly CI run calls it; a found crash
-      stays in testdata/fuzz of the package
+      (stage H), M3U lists, Xtream answers and XMLTV guides with their times (stage 2), all with -race (AK-L-254).
+      The weekly CI run calls it; a found crash stays in testdata/fuzz of the package
     vars:
       FUZZTIME: '{{.FUZZTIME | default "60s"}}'
     cmds:
@@ -102,6 +102,8 @@ tasks:
         ./internal/live/ingest FuzzRTP
         ./internal/live/catalog FuzzParseM3U
         ./internal/live/catalog FuzzReadObjects
+        ./internal/live/epg/xmltv FuzzXMLTV
+        ./internal/live/epg/xmltv FuzzTime
         EOF
 
   test:livetest:

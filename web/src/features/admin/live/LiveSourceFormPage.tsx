@@ -20,6 +20,7 @@ import {
   useUnsavedChanges,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
+import { EpgOfferNotice } from './EpgOfferNotice';
 import { conflictViewers, liveProblem, refreshText, siteText } from './format';
 import { ImportView, type Excluded } from './ImportView';
 import {
@@ -732,6 +733,7 @@ function EditSource({ source }: { source: LiveSource }) {
       <div className={styles.page}>
         <BackLink />
         <StatusRegion message={message} />
+        <EpgOfferNotice source={source} />
         {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
         {test.data && (
           <SourceTestResult

@@ -35,6 +35,8 @@ func (s *Service) configModel(c liveq.LiveConfig) model.LiveConfig {
 		GraceSeconds: int(c.GraceSeconds), MaxIngests: int(c.MaxIngests), MaxSessions: int(c.MaxSessions),
 		TranscodeSharePct: int(c.TranscodeSharePct), AlertAfterMinutes: int(c.AlertAfterMinutes),
 		AlertUsedOnly: c.AlertUsedOnly == 1,
+		// Stage 2 (contract 1.49.0, 09 2.6, 2.7, 9): the guide window and the programme images.
+		EPGDays: int(c.EpgDays), EPGLookbackHours: int(c.EpgLookbackHours), EPGImages: c.EpgImages == 1,
 	}
 	if c.RingBudgetMb.Valid {
 		out.RingBudgetMB = int(c.RingBudgetMb.Int64)
@@ -61,7 +63,8 @@ func (s *Service) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (m
 	p := liveq.UpdateLiveConfigParams{
 		MaxIngests: cur.MaxIngests, RingBudgetMb: cur.RingBudgetMb, GraceSeconds: cur.GraceSeconds,
 		MaxSessions: cur.MaxSessions, TranscodeSharePct: cur.TranscodeSharePct,
-		AlertAfterMinutes: cur.AlertAfterMinutes, AlertUsedOnly: cur.AlertUsedOnly, Now: s.nowMs(),
+		AlertAfterMinutes: cur.AlertAfterMinutes, AlertUsedOnly: cur.AlertUsedOnly, EpgDays: cur.EpgDays,
+		EpgLookbackHours: cur.EpgLookbackHours, EpgImages: cur.EpgImages, Now: s.nowMs(),
 	}
 	var verr *model.ValidationError
 	set := func(field string, v *int, lo, hi int, dst *int64) {
@@ -78,6 +81,11 @@ func (s *Service) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (m
 	set("maxIngests", u.MaxIngests, 1, 200, &p.MaxIngests)
 	set("maxSessions", u.MaxSessions, 1, 200, &p.MaxSessions)
 	set("transcodeSharePct", u.TranscodeSharePct, 0, 100, &p.TranscodeSharePct)
+	set("epg.days", u.EPGDays, 1, 14, &p.EpgDays)
+	set("epg.lookbackHours", u.EPGLookbackHours, 6, 72, &p.EpgLookbackHours)
+	if u.EPGImages != nil {
+		p.EpgImages = boolInt(*u.EPGImages)
+	}
 	if u.AlertAfterMinutes != nil {
 		if !slices.Contains(alertMinutes, *u.AlertAfterMinutes) {
 			verr = verr.Add("alertAfterMinutes", "out_of_range")

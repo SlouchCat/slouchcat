@@ -40,4 +40,9 @@ export const Disturbed: Story = {
   args: { disturbed: { label: 'Gestört', text: 'Gerade nicht erreichbar' } },
 };
 
+/** Stage 2: the title running now with its progress (LS-01 «Zuletzt gesehen»). */
+export const WithProgramme: Story = {
+  args: { caption: 'Beispielshow', progress: { value: 40, label: 'Läuft, 40 %' } },
+};
+
 export const Focused: Story = { tags: ['press:Tab'] };

@@ -28,7 +28,7 @@ Flags: `-listen` (Standard `127.0.0.1:8190`), `-tls-listen` (HTTPS mit selbst si
 `-segment` (HLS-Segmentlänge, Standard 2 s), `-window` (Segmente je Liste, Standard 6), `-burst`
 (HTTP-TS beginnt beim letzten Keyframe), `-synthetic=false`, `-dns-answers 203.0.113.10,10.0.0.1`
 (startet den Rebinding-Resolver auf 127.0.0.1 und meldet seine Adresse), `-write-corpora <ordner>`
-mit `-base <url>` (schreibt die M3U-Korpora und endet). Beim Start meldet `livesim` eine Zeile
+mit `-base <url>` (schreibt die M3U-Korpora und die XMLTV-Programme ausser `large` und endet). Beim Start meldet `livesim` eine Zeile
 `msg=listening addr=http://… channels=…`.
 
 UDP-Sender (Stufe H, Abschnitt «UDP, RTP und Multicast» unten): `-udp 127.0.0.1:5000` (MPEG-TS in
@@ -65,6 +65,8 @@ zulässt. Das ist eine offene Frage für den Abnahmeaufbau der Stufe 1a, nicht f
 | `/player_api.php?username=…&password=…[&action=…]` | Xtream: Anmeldung (`user_info`, `server_info`), `get_live_categories`, `get_live_streams[&category_id=]`; VOD- und Serienaktionen antworten mit einer VOD-Kategorie |
 | `/live/<user>/<pass>/<id>.ts` und `.m3u8` | Xtream-Strom als HTTP-TS oder HLS; falsches Passwort 401 |
 | `/get.php?username=…&password=…&type=m3u_plus&output=ts` | Senderliste des Panels |
+| `/xmltv.php?username=…&password=…` | XMLTV des Panels: die Sender des Simulators (`<name>.livetest` wie `epg_channel_id`), zwei Tage, eine Sendung je Stunde; falsches Passwort 401; folgt dem Alias `xtream` |
+| `/epg/<programm>.<endung>` | XMLTV-Programme (unten); Endung `.xml` roh, `.xml.gz` gzip, `.zip` zip (ein Eintrag `guide.xml`), `.xml.bz2` bzip2; `?pack=raw\|gzip\|zip\|bzip2` packt anders als die Endung, `?ce=gzip` setzt eine falsche `Content-Encoding`; `ETag` und `Last-Modified`, `If-None-Match`/`If-Modified-Since` geben 304; `/epg/<alias>.<endung>` nach `POST /_sim/epg/<alias>` |
 | `/m3u/<korpus>.m3u` | M3U-Korpora (unten); `/m3u/<alias>.m3u` nach `POST /_sim/list/<alias>` |
 | `/logo/<n>.png` | 64×64-PNG |
 | `/redirect/<n>/<pfad>` | n Weiterleitungen (302), dann `<pfad>` |
@@ -87,6 +89,24 @@ Attribute, `#EXTVLCOPT`, `|User-Agent=`, `#EXTHTTP`, `#EXTGRP`, Dauer 0, ohne UR
 und Ziele, Logos aus Dateien und dem Heimnetz, 5-KiB-Attribut, 1000 Attribute, Steuerzeichen,
 ungültiges UTF-8, Skript-Text, Kopfzeilen ins Heimnetz).
 
+**XMLTV-Programme** (Stufe 2, Testplan `17` 2.3; alles erfunden, Bilder nur als Verweis auf
+`/logo/`): `small` (5 Sender `testsender-001.livetest` bis `-005` wie die `tvg-id` der M3U-Korpora,
+zwei Tage ab Basis, rund 240 Sendungen mit allen Angaben: Titel de/en, Untertitel, Beschreibung,
+Kategorien, `xmltv_ns`, `onscreen`, `dd_progid`, `new`, `previously-shown`, `date`, ein Bild; der
+fünfte Sender schreibt dieselben Zeiten mit `+0100`), `shrunk` (40 % davon, unter der Schwelle von
+50 %), `zones` (feste Daten: `+0100`, `-0500`, `Z`, ohne Versatz, Nacht der Umstellung am 29. März und
+am 25. Oktober 2026 in Zürich, Mitternacht), `large` (5'000 Sender, 7 Tage, rund 2,4 Mio. Sendungen,
+nur als Strom, `?channels=&days=` verkleinern); je Regel aus `09` Abschnitt 4 eine Datei: `no-title`,
+`no-start`, `no-stop`, `stop-before-start`, `over-24h`, `overlap`, `duplicate`, `unknown-channel`,
+`control-chars`, `nbsp`, `charset-utf-8`, `charset-utf-16` (mit BOM), `charset-iso-8859-1`,
+`charset-windows-1252`, `charset-unknown`, `long-fields`, `truncated`, `empty`, `unmapped`,
+`day-10000` (10'000 Sendungen an einem Tag); feindlich, immer so gepackt, wie sie sind: `xxe`
+(`<!DOCTYPE>` mit Systemkennung, internen Entitäten und `&xxe;` auf `/status/500`), `huge-desc`
+(`<desc>` von 2 GB als 2'048 gzip-Glieder, rund 2 MB), `gzip-bomb` (rund 1:1000, 200 MiB entpackt),
+`zip-two-entries`, `zip-bzip2` (Methode 12), `double-packed` (gzip in gzip), `deep` (Tiefe 40),
+`fts-operators` (Titel mit FTS5-Zeichen), `xz`. Die Basis ist heute 00:00 UTC, ausser ein Alias setzt
+sie. bzip2 schreibt ein kleiner Kodierer im Paket (`xmltv_bzip2.go`, nur für die kleinen Programme).
+
 ## Steuerung über HTTP (`/_sim/`)
 
 Jeder Befehl ist ein `POST` mit Abfrageparametern; ein Störungsbefehl ersetzt den ganzen
@@ -103,6 +123,8 @@ Störungszustand des Senders, ohne Parameter heilt er ihn. Die Pfade unter `/_si
 | `POST /_sim/access/<g>?mode=reject\|drop\|none&max=1&code=403&release=3s&foreign=1&maxconns=1` | Zugang: Muster A (`reject`, `code=-1` schliesst vor dem ersten Byte), Muster B (`drop`: die ältere Verbindung bricht ab), verzögerte Freigabe, Fremdnutzung; nur HTTP-TS belegt einen Platz |
 | `POST /_sim/xtream?access=<g>&stringnumbers=1&authzero=1&wrongpass=401&html=1&foreign=1` | Xtream-Varianten |
 | `POST /_sim/list/<alias>?corpus=<korpus>` | `/m3u/<alias>.m3u` liefert diesen Korpus |
+| `POST /_sim/epg/<alias>?guide=<programm>&base=2026-12-01T00:00:00Z&pack=gzip&cut=4000&status=503&channels=50&days=1` | `/epg/<alias>.<endung>` liefert dieses Programm als neue Fassung (neues `Last-Modified`, also «Schrumpfen auf Befehl» mit `guide=shrunk`); `cut` bricht nach so vielen Bytes ab, `status` antwortet stattdessen damit; Alias `xtream` gilt für `xmltv.php` |
+| `GET /_sim/guides` | Namen der XMLTV-Programme |
 | `GET /_sim/stats` | Zähler je Pfad, je Sender, je Zugang, TCP |
 | `GET /_sim/requests?path=<pfad>` | letzte 200 Anfragen des Pfads mit Kopfzeilen |
 | `GET /_sim/channels` | Sender mit Adressen, Schleifenlänge, Spuren, Störung |
@@ -155,5 +177,10 @@ Steuerbefehle über `/_sim/` gibt es für die UDP-Sender nicht; `livesim` nimmt 
 Selbsttests: `task server:test:livetest` (mit `-race`); `task server:check:fast` prüft das Paket,
 wenn sich eine seiner Dateien geändert hat.
 
+In Go-Tests: `s.SetGuide("mine", livetest.GuideConfig{Guide: livetest.GuideSmall, Base: …})`,
+`livetest.WriteGuide(w, g, livetest.GuideOptions{…})`, `livetest.Pack(w, livetest.PackBzip2, raw)`.
+Der Parser `internal/live/epg/xmltv` prüft sich mit Tag `livetest` gegen diese Programme
+(`sim_livetest_test.go`).
+
 Nicht gebaut (spätere Stufen, Regel 11): RTSP und RTMP (Stufe L), DASH, HLS mit fMP4 und AES-128
-(Stufe W), XMLTV und EPG (Stufe 2).
+(Stufe W).

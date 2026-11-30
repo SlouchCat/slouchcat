@@ -61,6 +61,7 @@ type Service struct {
 	dispatch Dispatcher
 	log      *slog.Logger
 	now      func() time.Time
+	loc      *time.Location // zone of the times in messages outside the bell (WithLocation)
 
 	// Channels (M8). cfg is set once by SetConfig before the service runs; nil = no channel.
 	cfg      Config
@@ -109,7 +110,7 @@ func WithClock(now func() time.Time) Option {
 
 // New returns the service. Without WithQueue and SetConfig it keeps the inbox only.
 func New(db *store.DB, vis *visibility.Reader, log *slog.Logger, opts ...Option) *Service {
-	s := &Service{db: db.Write, write: systemq.New(db.Write), read: systemq.New(db.Read), vis: vis, log: log, now: time.Now,
+	s := &Service{db: db.Write, write: systemq.New(db.Write), read: systemq.New(db.Read), vis: vis, log: log, now: time.Now, loc: time.Local,
 		linkPoll: linkPollInterval, relay: push.DefaultRelayOrigin}
 	s.dispatch = s
 	for _, o := range opts {
@@ -280,6 +281,11 @@ func (s *Service) entry(ctx context.Context, scope visibility.Scope, r systemq.N
 		}
 		n.Wish = &model.NotificationWish{ID: w.ID, Media: w.Media, Title: w.Title, State: w.State}
 	}
+	live, err := liveEntryOf(r)
+	if err != nil {
+		return model.Notification{}, err
+	}
+	n.Live = live
 	if r.ReadAt.Valid {
 		t := time.UnixMilli(r.ReadAt.Int64).UTC()
 		n.ReadAt = &t

@@ -80,6 +80,8 @@ const (
 	liveLogoPath        = "/live/images/channel/{id}/{size}"
 	liveUploadPath      = "/admin/live/uploads/{kind}"
 	liveChannelLogoPath = "/admin/live/channels/{channelId}/logo"
+	// The image of a programme (stage 2, contract 1.49.0, live_programme.go).
+	liveProgrammeImagePath = "/live/images/programme/{id}/{size}"
 )
 
 // binaryRoute is the x-visibility and the x-clients of a binary route.
@@ -128,12 +130,13 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + adminExternalImagePath: {"admin", nil},
 	"GET " + BasePath + genreBackdropPath:      {"scoped", appAndTV},
 
-	"GET " + BasePath + livePlayMasterPath:  {"scoped", appAndTV},
-	"GET " + BasePath + livePlayMediaPath:   {"scoped", appAndTV},
-	"GET " + BasePath + livePlaySegmentPath: {"scoped", appAndTV},
-	"GET " + BasePath + liveLogoPath:        {"scoped", appAndTV},
-	"PUT " + BasePath + liveUploadPath:      {"admin", nil},
-	"PUT " + BasePath + liveChannelLogoPath: {"admin", nil},
+	"GET " + BasePath + livePlayMasterPath:     {"scoped", appAndTV},
+	"GET " + BasePath + livePlayMediaPath:      {"scoped", appAndTV},
+	"GET " + BasePath + livePlaySegmentPath:    {"scoped", appAndTV},
+	"GET " + BasePath + liveLogoPath:           {"scoped", appAndTV},
+	"PUT " + BasePath + liveUploadPath:         {"admin", nil},
+	"PUT " + BasePath + liveChannelLogoPath:    {"admin", nil},
+	"GET " + BasePath + liveProgrammeImagePath: {"scoped", appAndTV},
 }
 
 // Options configure NewHandler.
@@ -183,6 +186,14 @@ type Options struct {
 	LiveMerge       LiveMergeService
 	LiveLogoUpload  LiveLogoUploadService
 	LiveHeldImports LiveHeldImportService
+	// The programme guide of stage 2 (contract 1.49.0): programmes and reminders for the viewers,
+	// the switch for titles in reminders, EPG sources and mappings for the administration; a nil
+	// service answers 501 on its operations (liveTitles is then left out of getMyChannels).
+	LiveProgrammes  LiveProgrammeService
+	LiveReminders   LiveReminderService
+	LiveNotifyTitle LiveNotifyTitlesService
+	LiveEPGSources  LiveEPGSourceService
+	LiveEPGMappings LiveEPGMappingService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.
@@ -276,6 +287,7 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(liveLogoPath, s.getLiveChannelLogo)
 		r.With(authorize).Put(liveUploadPath, s.uploadLiveFile)
 		r.With(authorize).Put(liveChannelLogoPath, s.uploadLiveChannelLogo)
+		r.With(authorize).Get(liveProgrammeImagePath, s.getLiveProgrammeImage)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a

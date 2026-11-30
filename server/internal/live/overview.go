@@ -31,6 +31,8 @@ type Admin struct {
 	*Service
 	sess        *Sessions
 	read        *liveq.Queries
+	epg         AdminEPG
+	paused      func(ctx context.Context) (bool, error)
 	containment model.LiveContainment
 	share       func(pct int) error
 	now         func() time.Time
@@ -52,6 +54,19 @@ type AdminOptions struct {
 	// Network is the network mode of the container (SLOUCHCAT_LIVE_NETWORK): NetworkBridge,
 	// NetworkHost or NetworkOwn; empty is NetworkBridge.
 	Network string
+	// EPG is the programme data of stage 2 (package live/epg); nil without them.
+	EPG AdminEPG
+	// RemindersPaused reports whether the job type livetv.reminder.fire is paused (the warning
+	// reminders_paused of LA-01); nil reports nothing.
+	RemindersPaused func(ctx context.Context) (bool, error)
+}
+
+// AdminEPG is the part of the EPG sources the administration needs (epg.Service): the sources
+// for the overview of LA-01, and a new read of every source after a change of the guide window.
+type AdminEPG interface {
+	EPGSources(ctx context.Context) ([]model.LiveEPGSource, error)
+	// Reimport reads the cached file of every enabled source again (epgSourceID 0).
+	Reimport(ctx context.Context, epgSourceID int64) error
 }
 
 // Network modes of LiveOverview.network (stage H, A-5).
@@ -64,7 +79,7 @@ const (
 // NewAdmin returns the administration of live TV.
 func NewAdmin(o AdminOptions) *Admin {
 	a := &Admin{Catalog: o.Catalog, Service: o.Streams, sess: o.Sessions, containment: o.Containment, share: o.Share, now: o.Now,
-		network: o.Network}
+		network: o.Network, epg: o.EPG, paused: o.RemindersPaused}
 	if a.network == "" {
 		a.network = NetworkBridge
 	}
@@ -89,11 +104,29 @@ func (a *Admin) ApplyShare(ctx context.Context) error {
 	return a.share(cfg.TranscodeSharePct)
 }
 
-// UpdateConfig changes the settings and applies the transcode share at once.
+// UpdateConfig changes the settings and applies the transcode share at once. A change of the
+// guide window (days ahead, hours back) reads every EPG source again (09 2.3: the cached file,
+// the source is not asked).
 func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error) {
+	window := a.epg != nil && (u.EPGDays != nil || u.EPGLookbackHours != nil)
+	var before model.LiveConfig
+	if window {
+		var err error
+		if before, err = a.Config(ctx); err != nil {
+			return model.LiveConfig{}, err
+		}
+	}
 	cfg, err := a.Catalog.UpdateConfig(ctx, u)
-	if err != nil || a.share == nil || u.TranscodeSharePct == nil {
+	if err != nil {
 		return cfg, err
+	}
+	if window && (cfg.EPGDays != before.EPGDays || cfg.EPGLookbackHours != before.EPGLookbackHours) {
+		if err := a.epg.Reimport(ctx, 0); err != nil {
+			return model.LiveConfig{}, fmt.Errorf("read the epg sources again: %w", err)
+		}
+	}
+	if a.share == nil || u.TranscodeSharePct == nil {
+		return cfg, nil
 	}
 	if err := a.share(cfg.TranscodeSharePct); err != nil {
 		return model.LiveConfig{}, fmt.Errorf("apply live transcode share: %w", err)
@@ -178,6 +211,9 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 				SourceName: src.Name, Since: since})
 		}
 	}
+	if err := a.epgOverview(ctx, &out); err != nil {
+		return model.LiveOverview{}, err
+	}
 	noPackets := a.NoPackets()
 	out.Attention = append(out.Attention, noPackets...)
 	out.Network = a.networkState(len(noPackets) > 0)
@@ -195,6 +231,79 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		out.RAMBytes = &rss
 	}
 	return out, nil
+}
+
+// epgOverview adds the programme data of stage 2 to the overview (LA-01, contract 1.49.0): the
+// number of EPG sources and of enabled channels without programme data, the card
+// «Programmdaten», and the warnings epg_import_failed, epg_held (the last run of a source),
+// channels_without_epg (only while an EPG source exists) and reminders_paused. The fixed targets
+// of the EPG sources are part of localTargets and localTargetSources («Ziele im Heimnetz» of all
+// sources).
+func (a *Admin) epgOverview(ctx context.Context, out *model.LiveOverview) error {
+	if a.epg == nil {
+		return nil
+	}
+	sources, err := a.epg.EPGSources(ctx)
+	if err != nil {
+		return err
+	}
+	n := len(sources)
+	out.EPGSources, out.HasEPG = &n, n > 0
+	card := &model.LiveOverviewEPG{Sources: n}
+	for _, src := range sources {
+		if src.LastSuccessAt.After(card.AsOf) {
+			card.AsOf = src.LastSuccessAt
+		}
+		if src.Until.After(card.Until) {
+			card.Until = src.Until
+		}
+		// localTargets counts the fixed targets of the EPG sources too (CountAllLiveNetTargets,
+		// stage 2 P9), so the sources with one count them as well.
+		if len(src.LocalTargets) > 0 {
+			out.LocalTargetSources++
+		}
+		kind := ""
+		switch src.State {
+		case "failed":
+			kind = "epg_import_failed"
+		case "held":
+			kind = "epg_held"
+		}
+		if kind == "" {
+			continue
+		}
+		card.Warnings++
+		since := src.LastAttemptAt
+		if since.IsZero() {
+			since = a.now()
+		}
+		out.Attention = append(out.Attention, model.LiveAttention{Kind: kind, EPGSourceID: src.ID, EPGSourceName: src.Name,
+			Code: src.StateReason, Since: since})
+	}
+	if n > 0 {
+		out.EPG = card
+	}
+	if a.read != nil {
+		c, err := a.read.CountLiveChannelsWithoutEPG(ctx)
+		if err != nil {
+			return fmt.Errorf("count live channels without epg: %w", err)
+		}
+		without := int(c)
+		out.ChannelsWithoutEPG = &without
+		if n > 0 && without > 0 {
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "channels_without_epg", Count: &without, Since: a.now()})
+		}
+	}
+	if a.paused != nil {
+		paused, err := a.paused(ctx)
+		if err != nil {
+			return fmt.Errorf("live reminders paused: %w", err)
+		}
+		if paused {
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "reminders_paused", Since: a.now()})
+		}
+	}
+	return nil
 }
 
 // Most interfaces and addresses of LiveOverview.network (contract maxItems).

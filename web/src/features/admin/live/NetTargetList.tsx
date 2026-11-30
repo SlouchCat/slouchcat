@@ -58,6 +58,11 @@ interface NetTargetListProps {
    * resolution marks them «Neue Adresse bestätigen» (12 4.5). Only for a stored source.
    */
   recheck?: boolean;
+  /**
+   * The targets belong to an EPG source (stage 2, E-28-25 (a)): resolved with `owner:
+   * epg_source`, only HTTP (`tcp`, Z-5), so the list has no choice of protocol.
+   */
+  epgSource?: { id?: number };
 }
 
 /** What the adder holds: one address or hostname and one port, or a network and a range. */
@@ -70,7 +75,7 @@ interface Entry {
 }
 
 /** What `parse` makes of the fields; the protocol and the source come from the list. */
-type Request = Omit<LiveNetTargetResolveRequest, 'protocol' | 'sourceId'>;
+type Request = Omit<LiveNetTargetResolveRequest, 'protocol' | 'sourceId' | 'owner' | 'epgSourceId'>;
 
 const PORT = /^\d{1,5}$/;
 const RANGE = /^(\d{1,5})\s*[-–]\s*(\d{1,5})$/;
@@ -140,6 +145,7 @@ export function NetTargetList({
   prefill,
   sourceId,
   recheck = false,
+  epgSource,
 }: NetTargetListProps) {
   const { t } = useTranslation();
   const hostField = useRef<HTMLInputElement>(null);
@@ -150,8 +156,10 @@ export function NetTargetList({
     protocol: prefill?.protocol ?? null,
   }));
   // Preselected from the context: UDP for a multicast group or a source with UDP entries.
-  const protocol: LiveNetProtocol =
-    entry.protocol ?? (udp || isMulticast(entry.host.trim().replace(/\/\d*$/, '')) ? 'udp' : 'tcp');
+  const protocol: LiveNetProtocol = epgSource
+    ? 'tcp'
+    : (entry.protocol ??
+      (udp || isMulticast(entry.host.trim().replace(/\/\d*$/, '')) ? 'udp' : 'tcp'));
   const [problem, setProblem] = useState<Problem | null>(null);
   const [resolution, setResolution] = useState<LiveNetTargetResolution | null>(null);
   const [wideConfirmed, setWideConfirmed] = useState(false);
@@ -172,11 +180,19 @@ export function NetTargetList({
     setReplacing(null);
     resolve.reset();
   };
-  const bound = (request: Request, chosen: LiveNetProtocol): LiveNetTargetResolveRequest => ({
-    ...request,
-    protocol: chosen,
-    ...(sourceId !== undefined ? { sourceId } : {}),
-  });
+  const bound = (request: Request, chosen: LiveNetProtocol): LiveNetTargetResolveRequest =>
+    epgSource
+      ? {
+          ...request,
+          protocol: 'tcp',
+          owner: 'epg_source',
+          ...(epgSource.id !== undefined ? { epgSourceId: epgSource.id } : {}),
+        }
+      : {
+          ...request,
+          protocol: chosen,
+          ...(sourceId !== undefined ? { sourceId } : {}),
+        };
   const check = (again?: { request: Request; protocol: LiveNetProtocol }) => {
     if (again) {
       resolve.mutate(bound(again.request, again.protocol));
@@ -289,8 +305,9 @@ export function NetTargetList({
   };
 
   const multicast =
-    udp ||
-    targets.some((draft) => protocolOf(draft) === 'udp' || isMulticast(shapeOf(draft).address));
+    !epgSource &&
+    (udp ||
+      targets.some((draft) => protocolOf(draft) === 'udp' || isMulticast(shapeOf(draft).address)));
   // An error of the adder stands at its field (host or port); one of no field below the buttons.
   const remoteField = resolve.error ? netTargetField(resolve.error) : undefined;
   const remote = resolve.error ? netTargetProblem(t, resolve.error) : null;
@@ -305,7 +322,9 @@ export function NetTargetList({
 
   return (
     <div className={styles.stack}>
-      <Text tone="secondary">{t('admin.live.netTargets.intro')}</Text>
+      <Text tone="secondary">
+        {t(epgSource ? 'admin.live.netTargets.epgIntro' : 'admin.live.netTargets.intro')}
+      </Text>
       {targets.length === 0 ? (
         <Text tone="secondary">{t('admin.live.netTargets.none')}</Text>
       ) : (
@@ -387,11 +406,14 @@ export function NetTargetList({
               description={
                 <FieldHelp
                   error={hostError}
-                  help={t(
+                  help={
                     entry.wide
-                      ? 'admin.live.netTargets.networkHelp'
-                      : 'admin.live.netTargets.targetHelp',
-                  )}
+                      ? t('admin.live.netTargets.networkHelp')
+                      : // An EPG source has no multicast group: its intro gives the example.
+                        epgSource
+                        ? ''
+                        : t('admin.live.netTargets.targetHelp')
+                  }
                 />
               }
               value={entry.host}
@@ -413,11 +435,16 @@ export function NetTargetList({
               description={
                 <FieldHelp
                   error={portError}
-                  help={t(
-                    entry.wide
-                      ? 'admin.live.netTargets.portRangeHelp'
-                      : 'admin.live.netTargets.portHelp',
-                  )}
+                  help={
+                    // The help speaks of UDP and RTP, which an EPG source never uses (Z-5).
+                    epgSource
+                      ? ''
+                      : t(
+                          entry.wide
+                            ? 'admin.live.netTargets.portRangeHelp'
+                            : 'admin.live.netTargets.portHelp',
+                        )
+                  }
                 />
               }
               value={entry.port}
@@ -430,17 +457,24 @@ export function NetTargetList({
             />
           </span>
         </div>
-        <RadioGroup
-          label={t('admin.live.netTargets.protocol.label')}
-          description={t('admin.live.netTargets.protocol.help')}
-          orientation="vertical"
-          value={protocol}
-          onChange={(value) => edit({ protocol: value === 'udp' ? 'udp' : 'tcp' })}
-          options={[
-            { value: 'tcp', label: t('admin.live.netTargets.protocol.tcp') },
-            { value: 'udp', label: t('admin.live.netTargets.protocol.udp') },
-          ]}
-        />
+        {epgSource ? (
+          // An EPG source reads its file over HTTP only (Z-5): no choice of protocol.
+          <Text tone="secondary" variant="caption">
+            {t('admin.live.netTargets.protocol.epgOnly')}
+          </Text>
+        ) : (
+          <RadioGroup
+            label={t('admin.live.netTargets.protocol.label')}
+            description={t('admin.live.netTargets.protocol.help')}
+            orientation="vertical"
+            value={protocol}
+            onChange={(value) => edit({ protocol: value === 'udp' ? 'udp' : 'tcp' })}
+            options={[
+              { value: 'tcp', label: t('admin.live.netTargets.protocol.tcp') },
+              { value: 'udp', label: t('admin.live.netTargets.protocol.udp') },
+            ]}
+          />
+        )}
         <span className={styles.actions}>
           <AriaButton
             icon="search"

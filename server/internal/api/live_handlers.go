@@ -70,6 +70,13 @@ func (p problems) mapLiveError(w http.ResponseWriter, r *http.Request, err error
 		}
 		w.Header().Set("Retry-After", strconv.Itoa(secs))
 		p.write(w, r, http.StatusTooManyRequests, "live_too_fast", "Too many requests of this kind; wait and try again.")
+	case errors.Is(err, model.ErrLiveNoEPG):
+		p.write(w, r, http.StatusUnprocessableEntity, "live_no_epg", "The channel has no programme data.")
+	case errors.Is(err, model.ErrLiveProgrammePast):
+		p.write(w, r, http.StatusUnprocessableEntity, "live_programme_past", "The programme is over.")
+	case errors.Is(err, model.ErrLiveEPGRebuilding):
+		w.Header().Set("Retry-After", "30")
+		p.write(w, r, http.StatusServiceUnavailable, "live_epg_rebuilding", "The programme data are being rebuilt; the channels keep playing.")
 	case errors.Is(err, model.ErrLiveCapacity):
 		ext := map[string]int{}
 		if errors.As(err, &capacity) {
@@ -152,7 +159,7 @@ func toLiveChannel(c model.LiveChannel) gen.LiveChannel {
 	return gen.LiveChannel{Id: c.ID, Number: optPositive(c.Number), Name: c.Name, Country: optString(c.Country),
 		Language: optString(c.Language), Categories: toLiveCategories(c.Categories), State: gen.LiveChannelState(state),
 		NoAudio: optTrue(c.NoAudio), NoVideo: optTrue(c.NoVideo), Favorite: c.Favorite, Logo: liveLogo(c.ID, c.LogoHash),
-		GroupIds: optIDs(c.GroupIDs)}
+		GroupIds: optIDs(c.GroupIDs), HasEpg: &c.HasEPG, Now: optLiveProgrammeBrief(c.Now), Next: optLiveProgrammeBrief(c.Next)}
 }
 
 func toLiveChannels(list []model.LiveChannel) []gen.LiveChannel {
@@ -283,7 +290,13 @@ func (s *server) GetLiveHome(ctx context.Context, _ gen.GetLiveHomeRequestObject
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	return gen.GetLiveHome200JSONResponse{Recent: toLiveChannels(h.Recent), Favorites: toLiveChannels(h.Favorites)}, nil
+	out := gen.GetLiveHome200JSONResponse{Recent: toLiveChannels(h.Recent), Favorites: toLiveChannels(h.Favorites),
+		EpgAvailable: &h.EPGAvailable}
+	if h.EPGAvailable { // without programme data the rows of stage 2 are absent (contract 1.49.0)
+		now, soon, genres := toLiveProgrammeCards(h.Now), toLiveProgrammeCards(h.Soon), toLiveGenreCounts(h.Genres)
+		out.Now, out.Soon, out.Genres = &now, &soon, &genres
+	}
+	return out, nil
 }
 
 func (s *server) ListLiveChannels(ctx context.Context, req gen.ListLiveChannelsRequestObject) (gen.ListLiveChannelsResponseObject, error) {
@@ -308,7 +321,7 @@ func (s *server) ListLiveChannels(ctx context.Context, req gen.ListLiveChannelsR
 		return s.liveProblem(ctx, err), nil
 	}
 	q := liveChannelQuery(pr.Q, pr.Country, pr.Language, pr.Category, pr.Favorites, pr.Group)
-	q.IDs, q.Offset, q.Limit = deref(pr.Ids), offset, limit
+	q.IDs, q.Offset, q.Limit, q.Now = deref(pr.Ids), offset, limit, deref(pr.Now)
 	if pr.Sort != nil {
 		q.Sort = string(*pr.Sort)
 	}

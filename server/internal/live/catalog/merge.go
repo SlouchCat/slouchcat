@@ -109,7 +109,7 @@ func (s *Service) planMerge(ctx context.Context, q *liveq.Queries, req model.Liv
 		in[id] = true
 	}
 	for field, id := range map[string]int64{"take.name": req.TakeName, "take.logo": req.TakeLogo, "take.number": req.TakeNumber,
-		"take.countryLanguageCategories": req.TakeCountryLanguageCategories} {
+		"take.countryLanguageCategories": req.TakeCountryLanguageCategories, "take.epg": req.TakeEPG} {
 		if id != 0 && !in[id] {
 			verr = verr.Add(field, "invalid")
 		}
@@ -239,6 +239,16 @@ func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest,
 				return fmt.Errorf("list live categories: %w", err)
 			}
 		}
+		// take.epg (stage 2, 09 5): the channel that stays takes the EPG mapping of another one,
+		// or none when that one has none; before the tombstones delete the mappings of the others.
+		if t := req.TakeEPG; t != 0 && t != keep.ID {
+			if err := q.DeleteLiveChannelEPG(ctx, keep.ID); err != nil {
+				return fmt.Errorf("replace live epg mapping: %w", err)
+			}
+			if err := q.CopyLiveChannelEPG(ctx, liveq.CopyLiveChannelEPGParams{ToChannel: keep.ID, Now: now, FromChannel: t}); err != nil {
+				return fmt.Errorf("replace live epg mapping: %w", err)
+			}
+		}
 		for i, id := range p.order {
 			if _, err := q.MoveLiveChannelStream(ctx, liveq.MoveLiveChannelStreamParams{ID: id, ChannelID: keep.ID, Rank: int64(i + 1), Now: now}); err != nil {
 				return fmt.Errorf("move live stream: %w", err)
@@ -284,6 +294,13 @@ func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest,
 	if upd.LogoState == "queued" {
 		s.queueLogos(ctx)
 	}
+	// The entries moved: the automatic mapping runs; the source of the mapping that stays reads its
+	// file again, the channel may be newly wanted (09 3.4).
+	epgSource := int64(0)
+	if e, err := s.read.GetLiveChannelEPG(ctx, keep.ID); err == nil && e.SourceID.Valid {
+		epgSource = e.SourceID.Int64
+	}
+	s.tellEPGMapping(ctx, epgSource)
 	return s.AdminChannel(ctx, keep.ID)
 }
 
@@ -298,6 +315,15 @@ func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64
 	}
 	if err := q.MoveLiveMergeFavorites(ctx, liveq.MoveLiveMergeFavoritesParams{FromChannel: id, ToChannel: keep}); err != nil {
 		return fmt.Errorf("merge live favourites: %w", err)
+	}
+	// Open question (b) of the review of stage 2: a reminder on a tombstone would never fire and
+	// never tell its profile. It moves to the channel that stays, where the reconcile run after the
+	// merge (tellEPGMapping) keeps, moves or drops it with a message in the bell.
+	if err := q.MoveLiveMergeReminders(ctx, liveq.MoveLiveMergeRemindersParams{FromChannel: id, ToChannel: keep, Now: now}); err != nil {
+		return fmt.Errorf("merge live reminders: %w", err)
+	}
+	if err := q.DropLiveMergeReminders(ctx, liveq.DropLiveMergeRemindersParams{FromChannel: id, Now: now}); err != nil {
+		return fmt.Errorf("merge live reminders: %w", err)
 	}
 	if union {
 		if err := q.UniteLiveMergeGroups(ctx, liveq.UniteLiveMergeGroupsParams{FromChannel: id, ToChannel: keep}); err != nil {

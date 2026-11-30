@@ -163,14 +163,42 @@ func (s *Service) rules(list []netTarget) netguard.Rules {
 
 // sourceTargets reads the stored targets of a source.
 func (s *Service) sourceTargets(ctx context.Context, q *liveq.Queries, sourceID int64) ([]liveq.LiveNetTarget, error) {
-	if sourceID == 0 {
+	return s.ownerTargets(ctx, q, Owner{ID: sourceID})
+}
+
+// ownerTargets reads the stored targets of a live source or an EPG source (none for a new one).
+func (s *Service) ownerTargets(ctx context.Context, q *liveq.Queries, o Owner) ([]liveq.LiveNetTarget, error) {
+	if o.ID == 0 {
 		return nil, nil
 	}
-	rows, err := q.ListLiveNetTargets(ctx, sourceID)
+	var rows []liveq.LiveNetTarget
+	var err error
+	if o.EPG {
+		rows, err = q.ListLiveEPGNetTargets(ctx, nullInt(o.ID))
+	} else {
+		rows, err = q.ListLiveNetTargets(ctx, nullInt(o.ID))
+	}
 	if err != nil {
 		return nil, fmt.Errorf("list live net targets: %w", err)
 	}
 	return rows, nil
+}
+
+// tag is the owner in a tag of a confirmToken: the id of a live source as before stage 2, e and
+// the id for an EPG source, so a token of the one never confirms a target of the other.
+func (o Owner) tag() string {
+	if o.EPG {
+		return "e" + strconv.FormatInt(o.ID, 10)
+	}
+	return strconv.FormatInt(o.ID, 10)
+}
+
+// logKey is the key of the owner in a log line.
+func (o Owner) logKey() string {
+	if o.EPG {
+		return "epg_source_id"
+	}
+	return "source_id"
 }
 
 // SourceRules returns the rules of a source and their revision (the guard of its receivers,
@@ -384,7 +412,8 @@ func wideConfirmation(t netTarget) string {
 // (an address is taken as it is) and returns the addresses that may be confirmed with their ports
 // and the refused ones with the reason of netguard.Confirmable (loopback, unspecified, reserved,
 // link_local, multicast, public, too_wide, own_address, own_network, gateway, invalid). Nothing
-// connects to a target. The token is bound to the protocol and to req.SourceID (0: a new source).
+// connects to a target. The token is bound to the protocol and to req.SourceID (0: a new source),
+// with req.Owner epg_source to req.EPGSourceID instead (stage 2), for which only tcp holds (Z-5).
 // A udp target listens on a port from 1024 (portFrom privileged_port); a multicast group over tcp
 // is refused as multicast. 10 calls per minute per administrator.
 func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error) {
@@ -399,8 +428,22 @@ func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetT
 	case !ok:
 		verr = verr.Add("protocol", "invalid")
 	}
-	if req.SourceID < 0 {
-		verr = verr.Add("sourceId", "invalid")
+	owner := Owner{ID: req.SourceID}
+	switch req.Owner {
+	case "", model.LiveNetOwnerSource:
+		if req.SourceID < 0 {
+			verr = verr.Add("sourceId", "invalid")
+		}
+	case model.LiveNetOwnerEPGSource:
+		owner = Owner{EPG: true, ID: req.EPGSourceID}
+		if req.EPGSourceID < 0 {
+			verr = verr.Add("epgSourceId", "invalid")
+		}
+		if ok && proto != netguard.ProtoTCP {
+			verr = verr.Add("protocol", "invalid") // an EPG file comes over HTTP (Z-5)
+		}
+	default:
+		verr = verr.Add("owner", "invalid")
 	}
 	ports, code := targetPorts(req.PortFrom, req.PortTo)
 	if code != "" {
@@ -468,7 +511,7 @@ func (s *Service) Resolve(ctx context.Context, adminID int64, req model.LiveNetT
 	}
 	if len(cands) > 0 {
 		exp := s.now().Add(confirmTTL).Truncate(time.Second)
-		res.ConfirmToken, res.ExpiresAt = s.confirmToken(adminID, req.SourceID, exp, hostname, cands), exp
+		res.ConfirmToken, res.ExpiresAt = s.confirmToken(adminID, owner, exp, hostname, cands), exp
 	}
 	return res, nil
 }
@@ -509,11 +552,11 @@ func (s *Service) resolveSlot(adminID int64) error {
 }
 
 // confirmToken binds the candidates with their ports and protocol and the hostname to the
-// administrator and the source (0: a new source; S6 of the security review of stage H) until exp:
+// administrator and the owner (ID 0: a new one; S6 of the security review of stage H) until exp:
 // version, expiry (Unix seconds), a random nonce (each resolution its own token, so a save can
 // spend it, spendTokens), the hostname and a tag per candidate, base64url. The source is in the
 // tags only, so a save names it from its own path, never from the token.
-func (s *Service) confirmToken(adminID, sourceID int64, exp time.Time, hostname string, cands []netTarget) string {
+func (s *Service) confirmToken(adminID int64, o Owner, exp time.Time, hostname string, cands []netTarget) string {
 	b := []byte{tokenVersion}
 	b = binary.BigEndian.AppendUint32(b, uint32(exp.Unix())) //nolint:gosec // G115: Unix seconds of now + 10 min fit until 2106
 	b = append(b, rand.Text()[:tokenNonceLen]...)
@@ -521,27 +564,27 @@ func (s *Service) confirmToken(adminID, sourceID int64, exp time.Time, hostname 
 	b = append(b, hostname...)
 	nonce := b[5 : 5+tokenNonceLen]
 	for _, c := range cands {
-		b = append(b, s.tokenTag(adminID, sourceID, exp, nonce, hostname, c)...)
+		b = append(b, s.tokenTag(adminID, o, exp, nonce, hostname, c)...)
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-func (s *Service) tokenTag(adminID, sourceID int64, exp time.Time, nonce []byte, hostname string, t netTarget) []byte {
+func (s *Service) tokenTag(adminID int64, o Owner, exp time.Time, nonce []byte, hostname string, t netTarget) []byte {
 	m := hmac.New(sha256.New, s.netKey)
 	var n [8]byte
 	binary.BigEndian.PutUint64(n[:], uint64(adminID)) //nolint:gosec // G115: the bits of the id, its sign does not matter
 	m.Write(n[:])
-	fmt.Fprintf(m, "|%d|%d|%s|%s|%s|%s|%d|%d", sourceID, exp.Unix(), nonce, hostname, t.proto, t.prefix.String(), t.ports.First, t.ports.Last)
+	fmt.Fprintf(m, "|%s|%d|%s|%s|%s|%s|%d|%d", o.tag(), exp.Unix(), nonce, hostname, t.proto, t.prefix.String(), t.ports.First, t.ports.Last)
 	return m.Sum(nil)[:tokenTagLen]
 }
 
-// errToken: a confirmToken that is malformed, expired, of another administrator or source or for
+// errToken: a confirmToken that is malformed, expired, of another administrator or owner or for
 // another address, port or protocol.
 var errToken = errors.New("live catalog: confirm token does not hold the target")
 
-// checkToken verifies that token binds t to the administrator and the source (0: a new source)
+// checkToken verifies that token binds t to the administrator and the owner (ID 0: a new one)
 // and returns its hostname and the key under which a save spends it (spendTokens).
-func (s *Service) checkToken(token string, adminID, sourceID int64, t netTarget) (string, tokenUse, error) {
+func (s *Service) checkToken(token string, adminID int64, o Owner, t netTarget) (string, tokenUse, error) {
 	b, err := base64.RawURLEncoding.DecodeString(token)
 	const head = 5 + tokenNonceLen + 1 // version, expiry, nonce, length of the hostname
 	if err != nil || len(b) < head || b[0] != tokenVersion {
@@ -555,7 +598,7 @@ func (s *Service) checkToken(token string, adminID, sourceID int64, t netTarget)
 		return "", tokenUse{}, errToken
 	}
 	hostname, tags := string(rest[:hl]), rest[hl:]
-	want := s.tokenTag(adminID, sourceID, exp, nonce, hostname, t)
+	want := s.tokenTag(adminID, o, exp, nonce, hostname, t)
 	for i := 0; i < len(tags); i += tokenTagLen {
 		if subtle.ConstantTimeCompare(tags[i:i+tokenTagLen], want) == 1 {
 			key := sha256.Sum256(append(b[:head-1:head-1], want...)) // version, expiry, nonce, the target's tag
@@ -615,6 +658,13 @@ func (s *Service) spendTokens(uses []tokenUse) error {
 // (spendTokens) when the list is stored. sourceID is the source saved (0: a new one); a token
 // resolved for another source is confirmToken invalid. A new entry names its protocol.
 func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID, sourceID int64, cur []netTarget, verr *model.ValidationError) ([]netTarget, bool, []tokenUse, *model.ValidationError) {
+	return s.resolveOwnerTargets(list, adminID, Owner{ID: sourceID}, cur, verr)
+}
+
+// resolveOwnerTargets is resolveTargets for a live source or an EPG source: the same rules, and
+// an EPG source holds tcp targets only (stage 2, Z-5); a token resolved for another owner, of
+// either kind, is confirmToken invalid.
+func (s *Service) resolveOwnerTargets(list []model.LiveNetTargetWrite, adminID int64, o Owner, cur []netTarget, verr *model.ValidationError) ([]netTarget, bool, []tokenUse, *model.ValidationError) {
 	if len(list) > maxNetTargets {
 		return nil, false, nil, verr.Add("localTargets", "too_many")
 	}
@@ -643,7 +693,7 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID, sourc
 			continue
 		}
 		proto, ok := parseProto(*w.Protocol)
-		if !ok {
+		if !ok || (o.EPG && proto != netguard.ProtoTCP) {
 			verr = verr.Add(field+".protocol", "invalid")
 			continue
 		}
@@ -665,7 +715,7 @@ func (s *Service) resolveTargets(list []model.LiveNetTargetWrite, adminID, sourc
 		t := netTarget{proto: proto, prefix: p, ports: ports}
 		a1, n1 := countOf(t)
 		t.wide = a1 > 1 || n1 > 1
-		hostname, use, err := s.checkToken(*w.ConfirmToken, adminID, sourceID, t)
+		hostname, use, err := s.checkToken(*w.ConfirmToken, adminID, o, t)
 		if err != nil {
 			verr = verr.Add(field+".confirmToken", "invalid")
 			continue
@@ -741,17 +791,34 @@ type netTargetEvent struct {
 // new ones inserted, kept ones untouched), writes an event per change and sets local_not_allowed
 // of its entries anew. It returns the events for the warning lines after the commit.
 func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID int64, in *sourceInput, now int64) ([]netTargetEvent, error) {
+	events, err := s.writeOwnerTargets(ctx, q, Owner{ID: sourceID}, in.curTargets, in.targets, in.adminID, now)
+	if err != nil || len(events) == 0 {
+		return nil, err
+	}
+	return events, s.relocal(ctx, q, sourceID, guardTargets(in.targets), now)
+}
+
+// writeOwnerTargets stores the list targets of a live source or an EPG source in place of cur in
+// the caller's transaction (removed ones deleted, new ones inserted and given their id, kept ones
+// untouched) and writes an event per change.
+func (s *Service) writeOwnerTargets(ctx context.Context, q *liveq.Queries, o Owner, cur, targets []netTarget, adminID, now int64) ([]netTargetEvent, error) {
 	var events []netTargetEvent
-	for _, c := range in.curTargets {
-		if slices.ContainsFunc(in.targets, func(t netTarget) bool { return t.id == c.id }) {
+	for _, c := range cur {
+		if slices.ContainsFunc(targets, func(t netTarget) bool { return t.id == c.id }) {
 			continue
 		}
-		if _, err := q.DeleteLiveNetTarget(ctx, liveq.DeleteLiveNetTargetParams{ID: c.id, SourceID: sourceID}); err != nil {
+		var err error
+		if o.EPG {
+			_, err = q.DeleteLiveEPGNetTarget(ctx, liveq.DeleteLiveEPGNetTargetParams{ID: c.id, EpgSourceID: nullInt(o.ID)})
+		} else {
+			_, err = q.DeleteLiveNetTarget(ctx, liveq.DeleteLiveNetTargetParams{ID: c.id, SourceID: nullInt(o.ID)})
+		}
+		if err != nil {
 			return nil, fmt.Errorf("delete live net target: %w", err)
 		}
 		events = append(events, netTargetEvent{kind: eventNetRevoked, t: c})
 	}
-	for i, t := range in.targets {
+	for i, t := range targets {
 		if t.id != 0 {
 			continue
 		}
@@ -759,9 +826,14 @@ func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID i
 		if t.prefix.Addr().Is4() {
 			family = 4
 		}
-		p := liveq.InsertLiveNetTargetParams{SourceID: sourceID, Proto: string(t.proto), Family: family, Address: t.prefix.Addr().String(),
+		p := liveq.InsertLiveNetTargetParams{Proto: string(t.proto), Family: family, Address: t.prefix.Addr().String(),
 			PrefixLen: int64(t.prefix.Bits()), PortFrom: int64(t.ports.First), PortTo: int64(t.ports.Last),
-			Hostname: nullString(t.hostname), ConfirmedBy: nullInt(in.adminID), ConfirmedAt: now}
+			Hostname: nullString(t.hostname), ConfirmedBy: nullInt(adminID), ConfirmedAt: now}
+		if o.EPG {
+			p.EpgSourceID = nullInt(o.ID)
+		} else {
+			p.SourceID = nullInt(o.ID)
+		}
 		if t.wide {
 			p.WideConfirmedAt = sql.NullInt64{Int64: now, Valid: true}
 		}
@@ -769,28 +841,38 @@ func (s *Service) writeTargets(ctx context.Context, q *liveq.Queries, sourceID i
 		if err != nil {
 			return nil, fmt.Errorf("insert live net target: %w", err)
 		}
-		in.targets[i].id = id
-		events = append(events, netTargetEvent{kind: eventNetConfirmed, t: in.targets[i]})
+		targets[i].id = id
+		events = append(events, netTargetEvent{kind: eventNetConfirmed, t: targets[i]})
 	}
 	if len(events) == 0 {
 		return nil, nil
 	}
 	email := ""
-	if in.adminID != 0 {
-		email, _ = q.GetLiveAccountEmail(ctx, in.adminID) // an account deleted meanwhile: no email
+	if adminID != 0 {
+		email, _ = q.GetLiveAccountEmail(ctx, adminID) // an account deleted meanwhile: no email
 	}
 	for _, e := range events {
-		if err := s.netEvent(ctx, q, sourceID, e, in.adminID, email, now); err != nil {
+		if err := s.netOwnerEvent(ctx, q, o, e, adminID, email, now); err != nil {
 			return nil, err
 		}
 	}
-	return events, s.relocal(ctx, q, sourceID, guardTargets(in.targets), now)
+	return events, nil
 }
 
 // netEvent writes an event of the log of the administration (LA-12, SM-41, AK-L-270): host is the
 // address or network, port the first port; administrator, no password, no address of a source.
 func (s *Service) netEvent(ctx context.Context, q *liveq.Queries, sourceID int64, e netTargetEvent, adminID int64, email string, now int64) error {
+	return s.netOwnerEvent(ctx, q, Owner{ID: sourceID}, e, adminID, email, now)
+}
+
+// netOwnerEvent is netEvent for a live source or an EPG source: the event of an EPG source has no
+// source_id and names its owner in the detail (epg_source_id).
+func (s *Service) netOwnerEvent(ctx context.Context, q *liveq.Queries, o Owner, e netTargetEvent, adminID int64, email string, now int64) error {
 	detail := map[string]any{"host": e.t.display(), "port": int(e.t.ports.First), "protocol": string(e.t.proto)}
+	sourceID := o.ID
+	if o.EPG {
+		detail["epg_source_id"], sourceID = o.ID, 0
+	}
 	if e.t.ports.Last != e.t.ports.First {
 		detail["port_to"] = int(e.t.ports.Last)
 	}
@@ -816,12 +898,16 @@ func (s *Service) netEvent(ctx context.Context, q *liveq.Queries, sourceID int64
 
 // logTargets writes the warning lines of the changes (the trace of the administration, SM-41).
 func (s *Service) logTargets(ctx context.Context, sourceID, adminID int64, events []netTargetEvent) {
+	s.logOwnerTargets(ctx, Owner{ID: sourceID}, adminID, events)
+}
+
+func (s *Service) logOwnerTargets(ctx context.Context, o Owner, adminID int64, events []netTargetEvent) {
 	for _, e := range events {
 		msg := "live net target confirmed"
 		if e.kind == eventNetRevoked {
 			msg = "live net target revoked"
 		}
-		s.log.WarnContext(ctx, msg, "source_id", sourceID, "account_id", adminID, "protocol", string(e.t.proto),
+		s.log.WarnContext(ctx, msg, o.logKey(), o.ID, "account_id", adminID, "protocol", string(e.t.proto),
 			"address", e.t.display(), "port", int(e.t.ports.First), "port_last", int(e.t.ports.Last), "wide", e.t.wide)
 	}
 }

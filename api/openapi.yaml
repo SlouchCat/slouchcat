@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.48.0
+  version: 1.49.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -194,6 +194,21 @@ info:
     (`applyHeldLiveSourceImport`). Viewers filter by the visible groups (`listLiveChannels` and
     `getLiveChannelFacets` parameter `group`, `LiveChannelFacets.group`). Groups only order the
     channels for the viewers; they are no rights.
+
+    Live TV programme guide (concept 28 stage 2, contract 1.49.0, ADR 0049; additive): EPG sources of
+    the administration (`/admin/live/epg/sources`: an uploaded XMLTV file, an address or the
+    `xmltv.php` of an Xtream source, with fixed targets in the home network like a channel source),
+    their imports and the mapping of each channel to exactly one EPG channel (`/admin/live/epg/mappings`,
+    automatic only by an id, by name only as a suggestion). Viewers read the guide (`getLiveGuide`),
+    the programme of a channel per day, the details of a programme with further airings and a search
+    over titles and episode titles (`searchLiveProgrammes`), now and next with the channels
+    (`listLiveChannels` parameter `now`) and the rows «Läuft jetzt», «Demnächst» and the genres of the
+    start page; they set reminders (`/live/reminders`) that arrive in the bell (kinds `live_reminder`,
+    `live_reminder_dropped`, `live_schedule_moved`) and, with the event `live_reminder`, on the channels
+    of the account, outside the bell without title and channel unless the profile switches on
+    `liveTitles`. Programme images come only through the server and only from public addresses. No
+    age filter applies to programmes. A programme is addressed by `LiveProgrammeRef`, never by a row
+    of the programme data, which live in a file of their own outside the backup.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -6488,6 +6503,9 @@ paths:
       description: |
         Newest first, read and unread, with the unread count. A notification whose episode is no longer
         visible to the profile is omitted (5.5). Channels (e-mail, push, Telegram) follow in M8.
+        Since contract 1.49.0 (concept 28 stage 2, LS-23) also the live TV kinds of reminders with the
+        block `live`, only while the profile has the right «Live-TV»; a client shows an unknown kind as
+        a general entry.
       tags: [discover]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -9022,6 +9040,8 @@ paths:
         channel here. `available` tells whether the server has the channel configured. Works without an
         active profile (`account`). Every profile may read the channels; only a session without an
         active profile or with the account's primary profile may change them (ADR 0005).
+        Since contract 1.49.0 `liveTitles` is the switch of the active profile for titles in reminders
+        outside the bell (SM-56).
       tags: [notify]
       x-visibility: account
       x-clients: [app]
@@ -9080,7 +9100,8 @@ paths:
           description: |
             `channel_unavailable` (the server has the channel not configured; switching it off is always
             allowed), `event_not_allowed` (`errors` or `wish_review` on an account that is no administrator), `validation_failed`
-            (`email.address` `invalid_email`, an unknown event).
+            (`email.address` `invalid_email`, an unknown event; since contract 1.49.0 `liveTitles` `profile_required`
+            without an active profile and `liveTitles` `not_allowed` for a profile without the right «Live-TV»).
           content:
             application/problem+json:
               schema:
@@ -12941,6 +12962,9 @@ paths:
         Since contract 1.46.0 (concept 28 stage 1a, LS-01). The channels the profile watched last
         (`listLiveRecentChannels`, at most 24 here) and its favourites (at most 24), each in its order.
         Without the right «Live-TV» of the active profile and its account the answer is 404, never 403.
+        Since contract 1.49.0 (stage 2, LS-01) also the rows `now` («Läuft jetzt»), `soon` (start in the
+        next 60 minutes) and `genres` (genres with programmes in the next 3 hours), at most 24 each, and
+        `epgAvailable`; without programme data the three rows are absent and `epgAvailable` is false.
       tags: [live]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -12973,6 +12997,10 @@ paths:
         keeps the channels of these groups (several values combine with OR); an unknown or hidden
         group matches no channel and answers an empty page, never 404 or 422. `LiveChannel.groupIds`
         names the visible groups of a channel.
+        Since contract 1.49.0 (stage 2, the zap list and the banner of LS-07, LS-04 of the phone) the
+        parameter `now` adds the programme running now and the next one (`LiveChannel.now`, `next`);
+        a channel without programme data has neither, and the channel plays all the same. Every
+        channel carries `hasEpg`.
       tags: [live]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -12983,6 +13011,12 @@ paths:
         - $ref: "#/components/parameters/LiveCategoryFilter"
         - $ref: "#/components/parameters/LiveFavorites"
         - $ref: "#/components/parameters/LiveGroupFilter"
+        - name: now
+          in: query
+          required: false
+          description: Since contract 1.49.0. true = with the programme running now and the next one.
+          schema:
+            type: boolean
         - name: ids
           in: query
           required: false
@@ -13273,6 +13307,433 @@ paths:
               schema:
                 type: string
                 format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/guide:
+    get:
+      operationId: getLiveGuide
+      summary: The programme guide of a time window for one page of channels (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (concept 28 stage 2, LS-04, the overlay of the player, 09 8.1). The
+        visible channels of the filter (`group`, `favorites`) in the order of `listLiveChannels`, one
+        page of them (`offset`, `limit`), each with its programmes between `from` and `to`; a programme
+        that starts before `from` and ends after it is included. `to` is at most 6 hours after `from`;
+        `from` lies neither before now minus the look-back (`LiveConfig.epg.lookbackHours`) nor after the
+        end of the preview (`LiveConfig.epg.days`), otherwise 422. A channel without programme data has
+        an empty `programmes` («Keine Programmdaten») and stays watchable. Programme images are not part
+        of the guide. There is no age filter on programmes (LTV-015). Without the right «Live-TV» the
+        answer is 404; while the programme data are rebuilt after a version change 503
+        `live_epg_rebuilding` (the channels keep playing).
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Start of the window, Unix milliseconds.
+          schema:
+            type: integer
+            format: int64
+        - name: to
+          in: query
+          required: true
+          description: End of the window, Unix milliseconds; at most 6 hours after `from`.
+          schema:
+            type: integer
+            format: int64
+        - $ref: "#/components/parameters/LiveFavorites"
+        - $ref: "#/components/parameters/LiveGroupFilter"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          description: Channels per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: One page of the guide.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGuide"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "503":
+          $ref: "#/components/responses/LiveEpgRebuilding"
+
+  /live/channels/{channelId}/programmes:
+    get:
+      operationId: listLiveChannelProgrammes
+      summary: The programme of one channel on one day (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LS-15, the guide of the phone). The server cuts the day `day` in
+        the time zone `tz` of the device and answers the programmes of that day in their order and the
+        gaps between them as entries of their own («keine Daten»); nothing is filled in (09 4). A
+        channel without programme data answers `hasEpg: false` and no entries. An invisible or unknown
+        channel and every channel without the right answer 404; an unknown time zone or a day outside
+        the look-back and the preview 422; 503 `live_epg_rebuilding` while the programme data are
+        rebuilt.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+        - name: day
+          in: query
+          required: true
+          description: The day in the time zone `tz`.
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/LiveTimeZone"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The programme of the day.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveDayProgramme"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "503":
+          $ref: "#/components/responses/LiveEpgRebuilding"
+
+  /live/programmes:
+    get:
+      operationId: searchLiveProgrammes
+      summary: Search the programmes of all visible channels, or list them by genre (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LS-05, the row «Nach Genre» of LS-01, 09 8.4). `q` (at least 2
+        characters) is a prefix search over the title and the episode title, never the description
+        (E-28-23 (a), Z-4); every word of `q` is a plain string, so no input changes the search
+        syntax, and an input that matches nothing answers an empty page, never an error. Without `q`,
+        `genre` lists the programmes of these genres (the entry «Nach Genre»); without both the answer
+        is 422 (`q` `required`). `when` limits the start: `now` running now, `today` and `tomorrow` in
+        the time zone `tz`, `week` (the default) the next 7 days. At most 100 hits in all. `genres` counts
+        the genres of all hits, `missingEpgChannels` the visible channels of the filter without
+        programme data. There is no age filter (LTV-015.06). 404 without the right, 503
+        `live_epg_rebuilding` while the programme data are rebuilt.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: genre
+          in: query
+          required: false
+          description: Several values combine with OR.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 10
+            items:
+              type: string
+              minLength: 1
+              maxLength: 100
+        - name: when
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [now, today, tomorrow, week]
+            default: week
+        - name: tz
+          in: query
+          required: false
+          description: IANA time zone of the device for `today` and `tomorrow`; absent = the zone of the server.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - $ref: "#/components/parameters/LiveFavorites"
+        - $ref: "#/components/parameters/LiveGroupFilter"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 99
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: One page of hits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveProgrammeSearchPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+        "503":
+          $ref: "#/components/responses/LiveEpgRebuilding"
+
+  /live/programmes/{programmeRef}:
+    get:
+      operationId: getLiveProgramme
+      summary: The details of one programme with the own reminder and further airings (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LS-06). `programmeRef` is resolved again on every request
+        (channel, start and title, 09 6.2); a programme no longer in the programme data, on an
+        invisible channel or without the right answers the same 404 (the client says «nicht mehr im
+        Programm»). `actions` is the server's decision (rule 12): the client shows a button only when
+        it is true. `mine.reminderId` is the open reminder of the active profile for it. 503
+        `live_epg_rebuilding` while the programme data are rebuilt.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveProgrammeRefParam"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The programme.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveProgramme"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "503":
+          $ref: "#/components/responses/LiveEpgRebuilding"
+
+  /live/images/programme/{id}/{size}:
+    get:
+      operationId: getLiveProgrammeImage
+      summary: The image of a programme through the server (binary, contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LS-06, LS-01, 09 9). Implemented as an `http.Handler` behind the
+        session middleware (CLAUDE.md rule 6); `id` is the content key from `LiveImageRef.url` of a programme.
+        Only the server fetches the image, only from public addresses and never at a fixed target in
+        the home network (SM-13); the client never loads it from the foreign host. Scaled to the width
+        `size` (16:9); always JPEG, also when `Accept` lists `image/webp` (the server has no WebP encoder;
+        `Vary: Accept` stays so a later WebP is no break);
+        `Cache-Control: private, max-age=31536000, immutable`. Without the right, for an unknown key,
+        with programme images switched off (`LiveConfig.epg.programmeImages`) or an image that failed the
+        answer is 404 (the client shows no image).
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Content key of the image (`LiveImageRef.hash`).
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{16,64}$"
+        - name: size
+          in: path
+          required: true
+          description: Width in pixels.
+          schema:
+            type: string
+            enum: [w320, w640, w1280]
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The image (JPEG).
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /live/reminders:
+    get:
+      operationId: listLiveReminders
+      summary: The open reminders of the active profile (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LS-13, 09 10). The reminders of programmes that have not ended,
+        by the start of the programme; past ones do not appear. Private per profile. 404 without the
+        right.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: One page of reminders.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveReminderPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+    post:
+      operationId: createLiveReminder
+      summary: Remind the active profile of a future programme (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LD-05, LS-04, DR-08, 09 10.1). The reminder fires `leadMinutes`
+        before the start (0, 5, 15 or 30; default 5) in the bell of the profile and on the channels of
+        the account with the profile name (E-28-22 (a)); outside the bell without title and channel
+        unless the profile switched on `liveTitles`, and never for a profile with a PIN (SM-56).
+        Idempotent for open reminders: the same programme again answers 200 with the open reminder. A
+        programme that is over is 422 `live_programme_past`, a channel without programme data 422
+        `live_no_epg`, more than 200 open reminders 422 `validation_failed` (`programmeRef` `limit`). An
+        unknown programme, an invisible channel and every request without the right answer 404.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveReminderCreate"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "201":
+          description: The new reminder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveReminder"
+        "200":
+          description: The open reminder of this programme that exists already.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveReminder"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveProgrammeRefused"
+        "503":
+          $ref: "#/components/responses/LiveEpgRebuilding"
+
+  /live/reminders/{reminderId}:
+    patch:
+      operationId: updateLiveReminder
+      summary: Change the lead time of a reminder (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LD-05). Sets a new lead time and queues the reminder for the new
+        time. A reminder of another profile, an unknown one and every request without the right answer
+        the same 404; a reminder that is no longer open or whose programme is over 422
+        `live_programme_past`.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveReminderID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveReminderUpdate"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The changed reminder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveReminder"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveProgrammeRefused"
+    delete:
+      operationId: deleteLiveReminder
+      summary: Remove a reminder (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (stage 2, LD-05, LS-13). Deletes the reminder (RD-20); whoever sets the same
+        reminder again gets a new one. A reminder of another profile, an unknown one and every request
+        without the right answer the same 404.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveReminderID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Removed.
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
@@ -13924,7 +14385,7 @@ paths:
         of a source, each with the ports, and the ones that can never be confirmed with their reason.
         Nothing connects to the target. `confirmToken` binds the shown resolution (host, addresses,
         ports, `protocol`) to the calling administrator and to the source `sourceId` (absent: a new
-        source) for 10 minutes; `LiveNetTargetWrite` needs it, so a later change of the resolution
+        source; since contract 1.49.0 with `owner: epg_source` the EPG source `epgSourceId`) for 10 minutes; `LiveNetTargetWrite` needs it, so a later change of the resolution
         needs a new confirmation, and a token of another source is `confirmToken: invalid`. A network
         (`prefixLength` below 32 or 128) or a port range is `wide` and needs `wideConfirm` with the
         counts shown. Rejected as 422 `validation_failed`: a network wider than /28 (IPv4) or /124
@@ -14215,12 +14676,15 @@ paths:
   /admin/live/uploads/{kind}:
     put:
       operationId: uploadLiveFile
-      summary: Upload an M3U file for a source (binary, contract 1.46.0)
+      summary: Upload an M3U or XMLTV file for a source (binary, contract 1.46.0)
       description: |
         Since contract 1.46.0. Implemented as an `http.Handler` (CLAUDE.md rule 6). The raw body, at most
         200 MiB (a body limit of its own); the server keeps the file 1 hour until a source takes it
         (`LiveSourceWrite.uploadId`). The kind of the content is recognised by the content, not by the
         name. Two uploads per administrator at a time.
+        Since contract 1.49.0 (stage 2, LA-10) also the kind `xmltv`: an XMLTV file as it is, raw or
+        packed (gzip, zip with exactly one entry, bzip2; recognised by its first bytes), at most 1 GiB,
+        for `LiveEpgSourceWrite.uploadId`.
       tags: [live-admin]
       x-visibility: admin
       parameters:
@@ -14229,7 +14693,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [m3u]
+            enum: [m3u, xmltv]
       requestBody:
         required: true
         content:
@@ -14251,7 +14715,7 @@ paths:
         "404":
           $ref: "#/components/responses/LiveNotFound"
         "413":
-          description: The file is larger than 200 MiB (`body_too_large`).
+          description: The file is larger than 200 MiB, an XMLTV file larger than 1 GiB (`body_too_large`).
           content:
             application/problem+json:
               schema:
@@ -14964,6 +15428,485 @@ paths:
         "409":
           $ref: "#/components/responses/LiveConflict"
 
+  /admin/live/epg/sources:
+    get:
+      operationId: listLiveEpgSources
+      summary: The EPG sources with their state (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (concept 28 stage 2, LA-10, LA-01, 09 2). In the order of the automatic
+        mapping (`setLiveEpgSourceOrder`). No answer carries the address of a source (T-28): `site` is
+        scheme, host and port only. `localTargets` are the fixed targets in the home network of the
+        source (E-28-25 (a), A-1).
+      tags: [live-admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The sources.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items:
+                  $ref: "#/components/schemas/LiveEpgSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+    post:
+      operationId: createLiveEpgSource
+      summary: Add an EPG source (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-10, the offer of LA-03). `kind` `file` takes an upload
+        (`uploadLiveFile` kind `xmltv`, `uploadId`), `url` an address (write-only), `xtream` the
+        `xmltv.php` of an Xtream source (`inputSourceId`); `offerSourceId` takes the XMLTV address a list
+        names (`LiveSource.epgOffer`), only with public targets (Z-6). The first import starts at once
+        as a job. An address in the home network needs a fixed target of this EPG source
+        (`localTargets`), otherwise 422 (`url` `local_not_allowed`).
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveEpgSourceWrite"
+      responses:
+        "201":
+          description: The new source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/epg/source-tests:
+    post:
+      operationId: testLiveEpgSource
+      summary: Test a new or an existing EPG source (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-10, 09 2.4). Reads at most the first 5 MiB and reports format,
+        compression, channels, time span, the offsets found and, per channel, what runs now
+        according to this source («laut dieser Quelle läuft jetzt …»), with the time zone and the
+        shift of the request. Stores nothing. An address in the home network without a fixed target
+        of this EPG source answers `error: local_not_allowed` with `localHint` and no connection. Six
+        tests per minute per administrator (429 `live_too_fast`). Only reads (GET), so the sandbox
+        (ADR 0057) does not stop it.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveEpgSourceTestRequest"
+      responses:
+        "200":
+          description: The result of the test.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgSourceTest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/epg/sources/order:
+    put:
+      operationId: setLiveEpgSourceOrder
+      summary: Set the order of the EPG sources for the automatic mapping (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-10, 09 2.1). `epgSourceIds` is the complete order of every EPG source,
+        first = tried first; another set answers 422 (`epgSourceIds`). The order counts only for the
+        automatic mapping, never for merging. The answer is the sources in the new order.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveEpgSourceOrder"
+      responses:
+        "200":
+          description: The sources in their order.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items:
+                  $ref: "#/components/schemas/LiveEpgSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/epg/sources/{epgSourceId}:
+    patch:
+      operationId: updateLiveEpgSource
+      summary: Change an EPG source (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-10). Absent fields stay unchanged; the address is write-only. A changed
+        time zone, shift, look-back or mapping reads the stored file again without asking the provider
+        (09 2.3). A change of `localTargets` ends a running import of this source (`18` 4.6).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveEpgSourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveEpgSourceWrite"
+      responses:
+        "200":
+          description: The changed source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+    delete:
+      operationId: deleteLiveEpgSource
+      summary: Remove an EPG source with its programme data (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-10, 09 5.4). Removes the source, its fixed targets, its import runs,
+        its channels and programmes in the programme data and the mappings to it; these channels are
+        «ohne Zuordnung» afterwards and the automatic mapping runs for them. The question names
+        `LiveEpgSource.counts.mapped`. 409 `live_import_running` while an import of the source runs.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveEpgSourceID"
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
+  /admin/live/epg/sources/{epgSourceId}/refresh:
+    post:
+      operationId: refreshLiveEpgSource
+      summary: Load the programme data of an EPG source now (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-10 «Jetzt laden»). Queues the job `livetv.epg.import` with manual
+        priority; an uploaded file is read again from the cache (a missing file is 422 `uploadId`
+        `file_missing`: upload it again). 409 `live_import_running` while an import of the source runs;
+        six per minute (429 `live_too_fast`). The fetch is a GET, so the sandbox (ADR 0057) does not
+        stop it.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveEpgSourceID"
+      responses:
+        "202":
+          description: The import job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveJobAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+        "429":
+          $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/epg/sources/{epgSourceId}/accept-held:
+    post:
+      operationId: acceptHeldLiveEpgImport
+      summary: Apply the held back file of an EPG source anyway (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-10 «Trotzdem übernehmen», 09 3.6). Imports the file of the newest held
+        run (no programmes for mapped channels, or fewer than half of today's) without the check, as
+        the job `livetv.epg.import`. A source whose newest run is not held answers 409 `live_conflict`
+        (`not_held`); 409 `live_import_running` while an import runs.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveEpgSourceID"
+      responses:
+        "202":
+          description: The import job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveJobAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
+  /admin/live/epg/sources/{epgSourceId}/imports:
+    get:
+      operationId: listLiveEpgImports
+      summary: The last import runs of an EPG source (contract 1.49.0)
+      description: Since contract 1.49.0 (LA-10). The newest 10, newest first, with the counters of every rule of 09 4.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveEpgSourceID"
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: "#/components/schemas/LiveEpgImport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /admin/live/epg/mappings:
+    get:
+      operationId: listLiveEpgMappings
+      summary: The mapping of channels to EPG channels with counts and preview (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-11, LA-01, 09 5). One row per channel (disabled ones too), by number
+        and name. `mode` filters (several combine with OR): `auto` (by an id, sure), `suggested` (only
+        suggestions by name, «unsicher»), `manual`, `missing` (no mapping, no suggestion), `none`
+        («bewusst ohne»), `orphaned` (the EPG channel was missing in the last import). `q` searches the
+        folded channel name. `counts` are the numbers per mode without the filter `mode`.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - name: mode
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 6
+            items:
+              $ref: "#/components/schemas/LiveEpgMappingMode"
+        - $ref: "#/components/parameters/LiveQ"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        "200":
+          description: One page of mappings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgMappingPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/epg/mappings/accept-suggestions:
+    post:
+      operationId: acceptLiveEpgSuggestions
+      summary: Accept suggestions by name as manual mappings (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-11 «Bestätigen», «Alle sicheren übernehmen», E-28-26 (a)). Either
+        `channelIds` (the best suggestion of each) or `allRank: 90` (every unique suggestion by name);
+        exactly one of both, otherwise 422. Each accepted suggestion becomes a manual mapping.
+      tags: [live-admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveEpgSuggestionAccept"
+      responses:
+        "200":
+          description: How many were accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgSuggestionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
+  /admin/live/epg/mappings/auto:
+    post:
+      operationId: runLiveEpgAutoMapping
+      summary: Map the channels without a mapping automatically (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-11 «Automatisch zuordnen», 09 5.1, 5.2). Only channels without a mapping
+        or with an orphaned automatic one, only by an id (Xtream id, `tvg-id`); a manual mapping and
+        «bewusst ohne» stay. Answers «9 Sender zugeordnet, 3 bleiben ohne».
+      tags: [live-admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgAutoMappingResult"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+
+  /admin/live/epg/mappings/{channelId}:
+    put:
+      operationId: setLiveEpgMapping
+      summary: Map a channel by hand or mark it as without programme data (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-11, LA-06, 09 5.3). `mode: manual` with `epgSourceId` and `xmltvId` of an
+        EPG channel (`searchLiveEpgChannels`), or `mode: none` («bewusst ohne», ends the suggestions).
+        Exactly one mapping per channel (DR-19): a new one replaces the old. Stays across every import of
+        sources and programme data (LTV-018). An unknown channel is 404, an unknown EPG channel 422
+        (`xmltvId` `not_found`).
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveEpgMappingWrite"
+      responses:
+        "200":
+          description: The mapping.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgMapping"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+    delete:
+      operationId: removeLiveEpgMapping
+      summary: Remove the mapping of a channel (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-11 «Entfernen»). The channel is «ohne Zuordnung» afterwards; the
+        automatic mapping may map it again. Idempotent; an unknown channel is 404.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /admin/live/epg/channels:
+    get:
+      operationId: searchLiveEpgChannels
+      summary: Search the EPG channels of all EPG sources with their next two programmes (contract 1.49.0)
+      description: |
+        Since contract 1.49.0 (LA-11 «Ändern …», LA-06). `q` (at least 2 characters) searches the id and
+        the display names, folded («ZDFinfo» finds «ZDFinfo.de» and «zdf.info.de»). Each hit names its
+        source and the next two programmes as a check.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: The hits.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: "#/components/schemas/LiveEpgChannel"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
+
   /admin/live/config:
     get:
       operationId: getLiveConfig
@@ -15195,6 +16138,28 @@ components:
         Retry-After:
           schema:
             type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveEpgRebuilding:
+      description: |
+        The programme data are rebuilt after a change of their version (`live_epg_rebuilding`, since
+        contract 1.49.0); the client shows «Keine Programmdaten», the channels keep playing.
+        `Retry-After` names the pause in seconds.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveProgrammeRefused:
+      description: |
+        Since contract 1.49.0: `live_programme_past` (the programme is over), `live_no_epg` (the channel
+        has no programme data, DR-09) or `validation_failed` with `errors` (more than 200 open reminders:
+        `programmeRef` `limit`).
       content:
         application/problem+json:
           schema:
@@ -15629,6 +16594,38 @@ components:
       in: path
       required: true
       description: Channel id (`LiveChannel.id`), stable across imports.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    LiveTimeZone:
+      name: tz
+      in: query
+      required: true
+      description: IANA time zone of the device (`Europe/Zurich`); the server cuts the day in it.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    LiveProgrammeRefParam:
+      name: programmeRef
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/LiveProgrammeRef"
+    LiveReminderID:
+      name: reminderId
+      in: path
+      required: true
+      description: Reminder id (`LiveReminder.id`, ULID).
+      schema:
+        type: string
+        pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
+    LiveEpgSourceID:
+      name: epgSourceId
+      in: path
+      required: true
+      description: EPG source id (`LiveEpgSource.id`).
       schema:
         type: integer
         format: int64
@@ -22202,6 +23199,10 @@ components:
         `wish_available` names the film or series in `item`, `wish_season_available` the season;
         `wish_approved`, `wish_declined` and `wish_failed` have `item` only while the library has the
         title and the profile sees it; every wish entry carries `wish`.
+        Since contract 1.49.0 (concept 28 stage 2, additive): `live_reminder` (a programme starts soon),
+        `live_reminder_dropped` (the programme of a reminder left the programme data) and
+        `live_schedule_moved` (the programme of a reminder moved; the reminder followed, Z-3), each with
+        `live` and without `item`.
       required: [id, kind, createdAt]
       properties:
         id:
@@ -22209,7 +23210,8 @@ components:
           format: int64
         kind:
           type: string
-          enum: [new_episode, wish_available, wish_season_available, wish_approved, wish_declined, wish_failed]
+          enum: [new_episode, wish_available, wish_season_available, wish_approved, wish_declined, wish_failed,
+            live_reminder, live_reminder_dropped, live_schedule_moved]
         createdAt:
           type: string
           format: date-time
@@ -22224,6 +23226,8 @@ components:
         parent:
           $ref: "#/components/schemas/ItemRef"
           description: The series or podcast on the watchlist, when still visible.
+        live:
+          $ref: "#/components/schemas/NotificationLive"
 
     NotificationPage:
       type: object
@@ -23395,7 +24399,10 @@ components:
         Name of a job type, `<package>.<name>` (`scan.library`, `metadata.vote_backfill`, `jobs.prune`);
         since contract 1.46.0 also with a further part (`livetv.sources.refresh`, `livetv.logo.fetch`).
         No enum, so a new type breaks no client. Since contract 1.48.0 also `livetv.sources.poll` (the
-        planner of the refresh of sources on a schedule).
+        planner of the refresh of sources on a schedule). Since contract 1.49.0 also `livetv.epg.poll`
+        (the planner of the EPG sources that are due), `livetv.epg.import` (one import of an EPG source),
+        `livetv.epg.reconcile` (reminders follow the changed programme data) and
+        `livetv.reminder.fire` (one reminder).
       pattern: "^[a-z]+(\\.[a-z_]+){1,2}$"
       examples: ["scan.library"]
 
@@ -23599,7 +24606,8 @@ components:
           enum: [schedule, event, manual]
         pool:
           type: string
-          enum: [general, download, notify, index, trickplay]
+          enum: [general, download, notify, index, trickplay, podcast, epg]
+          description: Since contract 1.49.0 also `podcast` (concept 19 part A) and `epg` (concept 28 stage 2).
         paused:
           type: boolean
         pausedAt:
@@ -23682,11 +24690,13 @@ components:
       properties:
         pool:
           type: string
-          enum: [general, download, notify, index, trickplay, podcast]
+          enum: [general, download, notify, index, trickplay, podcast, epg]
           description: |
             `index` has one worker: the full keyframe reads (concept 14; since contract 1.13.0). `trickplay` has
             one worker: the preview tiles of the seek bar (concept 18; since contract 1.23.0). `podcast` has five
-            workers: the stored podcast episodes (concept 19 part A; since contract 1.27.0).
+            workers: the stored podcast episodes (concept 19 part A; since contract 1.27.0). `epg` has one
+            worker: the imports of the EPG sources of live TV, one at a time (concept 28 stage 2; since
+            contract 1.49.0).
         workers:
           type: integer
           minimum: 0
@@ -26273,7 +27283,7 @@ components:
 
     EventType:
       type: string
-      enum: [new_content, errors, invitations, announcements, wish_available, wish_status, wish_review]
+      enum: [new_content, errors, invitations, announcements, wish_available, wish_status, wish_review, live_reminder]
       description: |
         `new_content`: a new episode of a series or podcast on a profile's watchlist (per profile,
         prefixed with the profile name);
@@ -26283,6 +27293,10 @@ components:
         played (per profile, on by default), `wish_status` Seerr approved or declined a wish or it
         failed (per profile, off by default), `wish_review` a wish waits for an approval in Seerr
         (administrators only, like `errors`; `event_not_allowed` for others).
+        Since contract 1.49.0 (concept 28 stage 2, additive): `live_reminder` a reminder of a profile
+        is due (per profile, prefixed with the profile name; title and channel only with the profile's
+        `liveTitles`, never for a profile with a PIN). Accounts that had push on get it on push;
+        e-mail and Telegram stay off until chosen (Z-9).
 
     ChannelSettings:
       type: object
@@ -26293,6 +27307,9 @@ components:
           description: email, push and telegram, in this order.
           items:
             $ref: "#/components/schemas/ChannelSetting"
+        liveTitles:
+          $ref: "#/components/schemas/LiveNotifyTitles"
+          description: Since contract 1.49.0. Only with an active profile that has the right «Live-TV».
 
     ChannelSetting:
       type: object
@@ -26364,12 +27381,22 @@ components:
         events:
           type: array
           uniqueItems: true
-          maxItems: 5
+          maxItems: 8
+          description: Since contract 1.49.0 at most 8 (every event of `EventType`), before 5.
           items:
             $ref: "#/components/schemas/EventType"
         email:
           $ref: "#/components/schemas/EmailChannel"
           description: E-mail channel only; absent uses the account's e-mail.
+        liveTitles:
+          type: boolean
+          description: |
+            Since contract 1.49.0 (SM-56). The switch `LiveNotifyTitles.enabled` of the active profile;
+            absent = unchanged. Every profile with the right «Live-TV» sets its own switch: a profile that
+            is not the primary one may send it only with `enabled` and `events` as stored (otherwise
+            403 `primary_profile_required`), a session without an active profile gets 422
+            (`liveTitles` `profile_required`) and a profile without the right «Live-TV» 422 (`liveTitles`
+            `not_allowed`).
 
     PushSubscriptionSummary:
       type: object
@@ -28184,6 +29211,17 @@ components:
           items:
             type: integer
             format: int64
+        hasEpg:
+          type: boolean
+          description: |
+            Since contract 1.49.0 (stage 2). The channel has programme data; false shows «Keine
+            Programmdaten» and offers no reminder. Absent on a server before 1.49.0.
+        now:
+          $ref: "#/components/schemas/LiveProgrammeBrief"
+          description: Since contract 1.49.0. The programme running now; only with `listLiveChannels` `now=true`.
+        next:
+          $ref: "#/components/schemas/LiveProgrammeBrief"
+          description: Since contract 1.49.0. The next programme; only with `listLiveChannels` `now=true`.
 
     LiveChannelPage:
       type: object
@@ -28265,6 +29303,29 @@ components:
           maxItems: 24
           items:
             $ref: "#/components/schemas/LiveChannel"
+        epgAvailable:
+          type: boolean
+          description: Since contract 1.49.0. Programme data exist for at least one visible channel; absent on a server before 1.49.0.
+        now:
+          type: array
+          maxItems: 24
+          description: Since contract 1.49.0. «Läuft jetzt» on the visible channels; absent without programme data.
+          items:
+            $ref: "#/components/schemas/LiveProgrammeCard"
+        soon:
+          type: array
+          maxItems: 24
+          description: Since contract 1.49.0. «Demnächst», the start in the next 60 minutes; absent without programme data.
+          items:
+            $ref: "#/components/schemas/LiveProgrammeCard"
+        genres:
+          type: array
+          maxItems: 24
+          description: |
+            Since contract 1.49.0. Genres with programmes in the next 3 hours, the most hits first;
+            `searchLiveProgrammes` with `genre` lists them. Absent without programme data.
+          items:
+            $ref: "#/components/schemas/LiveGenreCount"
 
     LiveFavoriteOrder:
       type: object
@@ -28563,6 +29624,14 @@ components:
               type: integer
               minimum: 0
               description: Since contract 1.48.0. Suggestions of `listLiveDuplicates` («Duplikate 7»).
+            epgSources:
+              type: integer
+              minimum: 0
+              description: Since contract 1.49.0. EPG sources.
+            channelsWithoutEpg:
+              type: integer
+              minimum: 0
+              description: Since contract 1.49.0. Enabled channels without programme data («12 aktive Sender ohne Programmdaten»).
         attention:
           type: array
           maxItems: 50
@@ -28583,10 +29652,15 @@ components:
               type: integer
               minimum: 0
               description: Accounts with the switch «Live-TV» on.
+            hasEpg:
+              type: boolean
+              description: Since contract 1.49.0. At least one EPG source exists.
         containment:
           $ref: "#/components/schemas/LiveContainmentState"
         network:
           $ref: "#/components/schemas/LiveNetwork"
+        epg:
+          $ref: "#/components/schemas/LiveOverviewEpg"
 
     LiveNetwork:
       type: object
@@ -28637,7 +29711,21 @@ components:
             `source_import_failed`, `source_access_check`, `source_host_mismatch`; since contract 1.47.0
             `multicast_no_packets` (a multicast channel received no packet for 10 s; the network for
             multicast is probably missing); since contract 1.48.0 `source_held` (the last import of the
-            source was held back, `applyHeldLiveSourceImport`).
+            source was held back, `applyHeldLiveSourceImport`); since contract 1.49.0
+            `epg_import_failed` and `epg_held` (the last run of an EPG source, `epgSourceId`),
+            `channels_without_epg` (enabled channels without programme data, `count`) and
+            `reminders_paused` (the job type `livetv.reminder.fire` is paused: reminders wait).
+        epgSourceId:
+          type: integer
+          format: int64
+          description: Since contract 1.49.0.
+        epgSourceName:
+          type: string
+          description: Since contract 1.49.0.
+        count:
+          type: integer
+          minimum: 0
+          description: Since contract 1.49.0. The number the entry names.
         channelId:
           type: integer
           format: int64
@@ -29051,6 +30139,9 @@ components:
             Since contract 1.48.0 (stage 1b, LA-03 «Schutz … immer an»). Always true: an import whose list
             lost more than a third of the streams, or renames more than 10 % of the matched channels
             at once, is held back (`importState: held`). Not a setting.
+        epgOffer:
+          $ref: "#/components/schemas/LiveEpgOffer"
+          description: Since contract 1.49.0. Absent when the list names no XMLTV address or an EPG source takes it already.
 
     LiveSourceRefresh:
       type: object
@@ -29207,6 +30298,18 @@ components:
           format: int64
           minimum: 1
           description: The source the target is for; the token is valid for it only. Absent = a new source.
+        owner:
+          type: string
+          enum: [source, epg_source]
+          description: |
+            Since contract 1.49.0 (stage 2, E-28-25 (a)). Whom the target is for: a channel source
+            (`sourceId`, also when absent) or an EPG source (`epgSourceId`; only `tcp`, Z-5). A token of
+            one owner is `confirmToken: invalid` for every other.
+        epgSourceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: "Since contract 1.49.0. The EPG source with `owner: epg_source`; absent = a new EPG source."
         protocol:
           $ref: "#/components/schemas/LiveNetProtocol"
         host:
@@ -29836,6 +30939,9 @@ components:
               $ref: "#/components/schemas/LiveAvailability"
             usage:
               $ref: "#/components/schemas/LiveChannelUsage"
+            epg:
+              $ref: "#/components/schemas/LiveEpgMappingState"
+              description: Since contract 1.49.0 (LA-06 «Programmdaten»). Absent without a mapping.
 
     LiveChannelUpdate:
       type: object
@@ -30118,7 +31224,8 @@ components:
       type: object
       description: |
         LA-07: `keepId` stays, `mergeIds` are given up. `take` names per field the channel whose value
-        the one that stays takes over (absent = its own); the EPG mapping follows in stage 2.
+        the one that stays takes over (absent = its own); since contract 1.49.0 also `epg`, the channel
+        whose EPG mapping the one that stays takes over («Programmdaten von», B-10 of stage 1b).
       required: [keepId, mergeIds]
       properties:
         keepId:
@@ -30148,6 +31255,10 @@ components:
             countryLanguageCategories:
               type: integer
               format: int64
+            epg:
+              type: integer
+              format: int64
+              description: Since contract 1.49.0.
         unionGroups:
           type: boolean
           default: true
@@ -30283,8 +31394,8 @@ components:
 
     LiveConfig:
       type: object
-      description: The settings of stage 1a (contract 1.46.0); sections of later stages come with them.
-      required: [reception, monitoring]
+      description: The settings of stage 1a (contract 1.46.0); sections of later stages come with them (`epg` since 1.49.0).
+      required: [reception, monitoring, epg]
       properties:
         reception:
           type: object
@@ -30327,6 +31438,24 @@ components:
             alertUsedOnly:
               type: boolean
               description: Report only disturbed channels that somebody watches.
+        epg:
+          type: object
+          description: |
+            Since contract 1.49.0 (stage 2, LA-10, 09 2.6, 2.7, 9). `days` the preview (1 to 14, default 7),
+            `lookbackHours` how long past programmes stay (6 to 72, default 24), `programmeImages` whether the
+            server loads programme images (default on).
+          required: [days, lookbackHours, programmeImages]
+          properties:
+            days:
+              type: integer
+              minimum: 1
+              maximum: 14
+            lookbackHours:
+              type: integer
+              minimum: 6
+              maximum: 72
+            programmeImages:
+              type: boolean
 
     LiveConfigUpdate:
       type: object
@@ -30363,6 +31492,966 @@ components:
               enum: [5, 10, 15, 30, 60]
             alertUsedOnly:
               type: boolean
+        epg:
+          type: object
+          description: Since contract 1.49.0.
+          properties:
+            days:
+              type: integer
+              minimum: 1
+              maximum: 14
+            lookbackHours:
+              type: integer
+              minimum: 6
+              maximum: 72
+            programmeImages:
+              type: boolean
+
+    LiveProgrammeRef:
+      type: string
+      pattern: "^[0-9]+-[0-9]+-[0-9a-f]{8}$"
+      description: |
+        Since contract 1.49.0 (stage 2, 09 6.2, OT-28-31). `<channelId>-<startMs>-<titleHash>`: the channel,
+        the start in Unix milliseconds and 8 hex digits of the normalised title. Stable across imports
+        while the programme keeps channel, start and title; resolved again on every request. Two equal
+        programmes at the same time on one channel are one (Z-12). A programme no longer found answers
+        404.
+
+    LiveProgrammeFlag:
+      type: string
+      description: |
+        What the server derived or noticed (09 4): `end_derived` (end = start of the next programme),
+        `end_unknown` (no end, «Ende unbekannt»), `time_derived` (a local time in the gap of the change
+        to summer time), `time_ambiguous` (a local time in the doubled hour), `shifted` (the source or
+        the mapping shifts the times), `overlap` (overlaps another programme), `new` («Neu», only when
+        the source says so).
+      enum: [end_derived, end_unknown, time_derived, time_ambiguous, shifted, overlap, new]
+
+    LiveProgrammeBrief:
+      type: object
+      description: A programme in a list (contract 1.49.0); nothing is filled in that the source does not deliver (09 4).
+      required: [ref, title, start]
+      properties:
+        ref:
+          $ref: "#/components/schemas/LiveProgrammeRef"
+        title:
+          type: string
+        subtitle:
+          type: string
+          description: The episode title.
+        start:
+          type: integer
+          format: int64
+        stop:
+          type: integer
+          format: int64
+          description: Absent when the end is unknown (`end_unknown`).
+        flags:
+          type: array
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/LiveProgrammeFlag"
+
+    LiveProgrammeCard:
+      description: A programme with its channel, for the rows of the start page and the hits of the search (contract 1.49.0).
+      allOf:
+        - $ref: "#/components/schemas/LiveProgrammeBrief"
+        - type: object
+          required: [channel]
+          properties:
+            channel:
+              $ref: "#/components/schemas/LiveChannel"
+            genres:
+              type: array
+              maxItems: 10
+              items:
+                type: string
+            image:
+              $ref: "#/components/schemas/LiveImageRef"
+
+    LiveProgramme:
+      description: |
+        The details of a programme (contract 1.49.0, LS-06). No age rating: the programme data carry none
+        that the server shows or filters (E-28-28 (A), LTV-015).
+      allOf:
+        - $ref: "#/components/schemas/LiveProgrammeBrief"
+        - type: object
+          required: [channel, state, actions]
+          properties:
+            channel:
+              $ref: "#/components/schemas/LiveChannel"
+            description:
+              type: string
+            genres:
+              type: array
+              maxItems: 10
+              items:
+                type: string
+            episode:
+              type: object
+              description: Season and episode as the source names them (09 7.1); absent when it names none.
+              properties:
+                season:
+                  type: integer
+                  minimum: 1
+                number:
+                  type: integer
+                  minimum: 1
+                onscreen:
+                  type: string
+                reliable:
+                  type: boolean
+                  description: The numbers come from `xmltv_ns` or a clear onscreen form (09 7.1 A or B).
+            year:
+              type: integer
+              description: The production year (XMLTV `date`), not the day of the airing.
+            image:
+              $ref: "#/components/schemas/LiveImageRef"
+            epgAsOf:
+              type: integer
+              format: int64
+              description: The last successful import of its source; the client shows «Programmdaten vom …» when `epgStale`.
+            epgStale:
+              type: boolean
+              description: The last successful import is older than twice the interval of the source.
+            state:
+              type: string
+              enum: [past, live, upcoming]
+            actions:
+              type: object
+              description: The server decides (rule 12); the client shows a button only when it is true.
+              required: [watch, remind]
+              properties:
+                watch:
+                  type: boolean
+                  description: The channel may be tuned now (the programme runs).
+                remind:
+                  type: boolean
+                  description: A reminder may be set (a future programme on a channel with programme data).
+            mine:
+              type: object
+              description: What the active profile planned for this programme.
+              properties:
+                reminderId:
+                  type: string
+                  description: The open reminder of the active profile.
+            moreAirings:
+              type: array
+              maxItems: 20
+              description: Further airings of the same title on visible channels in the preview.
+              items:
+                $ref: "#/components/schemas/LiveProgrammeCard"
+
+    LiveGuideRow:
+      type: object
+      required: [channel, programmes]
+      properties:
+        channel:
+          $ref: "#/components/schemas/LiveChannel"
+        programmes:
+          type: array
+          description: Empty for a channel without programme data in the window («Keine Programmdaten»).
+          items:
+            $ref: "#/components/schemas/LiveProgrammeBrief"
+        epgAsOf:
+          type: integer
+          format: int64
+          description: The last successful import of the source of the channel.
+        epgStale:
+          type: boolean
+          description: "«Programmdaten vom …»: the last successful import is older than twice the interval of the source."
+
+    LiveGuide:
+      type: object
+      description: One page of the programme guide (contract 1.49.0, LS-04).
+      required: [from, to, rows, total, offset]
+      properties:
+        from:
+          type: integer
+          format: int64
+        to:
+          type: integer
+          format: int64
+        rows:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/LiveGuideRow"
+        total:
+          type: integer
+          minimum: 0
+          description: Number of channels of the filter (all pages).
+        offset:
+          type: integer
+          minimum: 0
+
+    LiveDayEntry:
+      type: object
+      description: A programme of the day, or a gap between two (`gapFrom`, `gapTo`) when the programme data have none.
+      properties:
+        programme:
+          $ref: "#/components/schemas/LiveProgrammeBrief"
+        gapFrom:
+          type: integer
+          format: int64
+        gapTo:
+          type: integer
+          format: int64
+
+    LiveDayProgramme:
+      type: object
+      description: The programme of one channel on one day (contract 1.49.0, LS-15).
+      required: [channel, day, tz, hasEpg, entries]
+      properties:
+        channel:
+          $ref: "#/components/schemas/LiveChannel"
+        day:
+          type: string
+          format: date
+        tz:
+          type: string
+        hasEpg:
+          type: boolean
+          description: False for a channel without programme data («Keine Programmdaten»); `entries` is empty then.
+        entries:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/LiveDayEntry"
+        epgAsOf:
+          type: integer
+          format: int64
+        epgStale:
+          type: boolean
+
+    LiveGenreCount:
+      type: object
+      required: [name, count]
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+
+    LiveProgrammeSearchPage:
+      type: object
+      description: One page of `searchLiveProgrammes` (contract 1.49.0).
+      required: [items, total, offset, genres, missingEpgChannels]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/LiveProgrammeCard"
+        total:
+          type: integer
+          minimum: 0
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+        genres:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/LiveGenreCount"
+        missingEpgChannels:
+          type: integer
+          minimum: 0
+          description: Visible channels of the filter without programme data («12 Sender ohne Programmdaten»).
+
+    LiveReminderLead:
+      type: integer
+      description: Minutes before the start (03 DR-08); 0 = at the start.
+      enum: [0, 5, 15, 30]
+
+    LiveReminderState:
+      type: string
+      description: |
+        `planned` waits, `sent` was delivered, `missed` the server was off longer than 10 minutes into the
+        programme, `cancelled` the channel was deleted, `dropped` the programme left the programme data.
+      enum: [planned, sent, missed, cancelled, dropped]
+
+    LiveReminder:
+      type: object
+      description: A reminder of the active profile (contract 1.49.0, 07 3.6).
+      required: [id, leadMinutes, remindAt, state, matchState, programme, channel]
+      properties:
+        id:
+          type: string
+          description: ULID.
+        leadMinutes:
+          $ref: "#/components/schemas/LiveReminderLead"
+        remindAt:
+          type: integer
+          format: int64
+        state:
+          $ref: "#/components/schemas/LiveReminderState"
+        matchState:
+          type: string
+          description: |
+            How the last import found the programme again (09 6.3): `exact`, `moved_auto` (it moved; the
+            reminder followed, «Sendung verschoben»), `ambiguous` (not clear; the reminder stays on the
+            old time, «laut früherem Programm»), `missing` (gone; the reminder is `dropped`).
+          enum: [exact, moved_auto, ambiguous, missing]
+        programme:
+          $ref: "#/components/schemas/LiveProgrammeBrief"
+        channel:
+          $ref: "#/components/schemas/LiveChannel"
+
+    LiveReminderPage:
+      type: object
+      required: [items, total, offset]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/LiveReminder"
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+
+    LiveReminderCreate:
+      type: object
+      required: [programmeRef]
+      properties:
+        programmeRef:
+          $ref: "#/components/schemas/LiveProgrammeRef"
+        leadMinutes:
+          $ref: "#/components/schemas/LiveReminderLead"
+
+    LiveReminderUpdate:
+      type: object
+      required: [leadMinutes]
+      properties:
+        leadMinutes:
+          $ref: "#/components/schemas/LiveReminderLead"
+
+    LiveNotifyTitles:
+      type: object
+      description: |
+        Since contract 1.49.0 (stage 2, SM-56, LS-22). The switch of the active profile «Titel und Sender in
+        Meldungen nach aussen nennen»: e-mail, push and Telegram about reminders name title and channel
+        only with it. `enabled` is the stored switch (default false); `pinLocked` is true for a profile
+        with a PIN, for which it never takes effect (03 DR-05). The bell is not affected.
+      required: [enabled, pinLocked]
+      properties:
+        enabled:
+          type: boolean
+        pinLocked:
+          type: boolean
+
+    NotificationLive:
+      type: object
+      description: |
+        Since contract 1.49.0 (stage 2, 07 3.11). The live TV part of an entry of the kinds `live_*`: the
+        reminder (`ref`, its id), the programme with title, channel and start, as the entry was written.
+        The target may be gone; the client then says «nicht mehr vorhanden». `live_schedule_moved`
+        («Sendung verschoben», Z-3) names the new start in `at` and the former one in `previousAt`;
+        `live_reminder_dropped` («nicht mehr im Programm») has `reason: missing`.
+      required: [ref]
+      properties:
+        ref:
+          type: string
+          description: The id of the reminder.
+        title:
+          type: string
+        channelId:
+          type: integer
+          format: int64
+        channelName:
+          type: string
+        at:
+          type: integer
+          format: int64
+          description: The start of the programme, Unix milliseconds.
+        previousAt:
+          type: integer
+          format: int64
+        leadMinutes:
+          $ref: "#/components/schemas/LiveReminderLead"
+        reason:
+          type: string
+          description: Stable code, translated by the client (`missing`, `moved`).
+
+    LiveEpgSourceKind:
+      type: string
+      description: "`file` an uploaded XMLTV file, `url` an address, `xtream` the `xmltv.php` of an Xtream source (09 2.1)."
+      enum: [file, url, xtream]
+
+    LiveEpgSourceState:
+      type: string
+      description: |
+        `new` never loaded, `ok` the last run applied, `unchanged` the file was the same, `failed` the last
+        run failed (the data before stay), `held` the last run was held back (`acceptHeldLiveEpgImport`),
+        `running` a run is busy.
+      enum: [new, ok, unchanged, failed, held, running]
+
+    LiveEpgSource:
+      type: object
+      description: |
+        An EPG source without its address (contract 1.49.0, T-28): `site` is scheme, host and port only.
+        There are no headers and no user agent for EPG sources (Z-13).
+      required: [id, kind, name, position, enabled, naiveTimeZone, shiftMinutes, state, counts]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          $ref: "#/components/schemas/LiveEpgSourceKind"
+        name:
+          type: string
+        position:
+          type: integer
+          minimum: 0
+          description: Place in the order of the automatic mapping, 0 = first.
+        enabled:
+          type: boolean
+        site:
+          type: string
+          description: Scheme, host and port of the address (`url`) or of the Xtream host (`xtream`); absent for a file.
+        inputSourceId:
+          type: integer
+          format: int64
+          description: The Xtream source (`xtream`).
+        inputSourceName:
+          type: string
+        fileMissing:
+          type: boolean
+          description: The uploaded file is gone from the cache («Datei fehlt, bitte neu hochladen», `file`).
+        naiveTimeZone:
+          type: string
+          description: The zone of times without an offset, `UTC` by default (09 2.4).
+        shiftMinutes:
+          type: integer
+          minimum: -720
+          maximum: 720
+        preferredLanguage:
+          type: string
+          description: Language of the titles when the source has several; absent = the language of the server.
+        everyMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+          description: The interval of `url` and `xtream`, 60 to 10080 (default 1440); 0 = only by hand; absent for a file.
+        state:
+          $ref: "#/components/schemas/LiveEpgSourceState"
+        stateReason:
+          type: string
+          description: Stable code of a failed or held run, translated by the client.
+        lastSuccessAt:
+          type: integer
+          format: int64
+          description: The last successful import («Programmdaten vom …»).
+        lastAttemptAt:
+          type: integer
+          format: int64
+        nextFetchAt:
+          type: integer
+          format: int64
+        stale:
+          type: boolean
+          description: The last successful import is older than twice the interval.
+        until:
+          type: integer
+          format: int64
+          description: The end of the last programme («Reicht bis»).
+        counts:
+          type: object
+          required: [channels, programmes, mapped]
+          properties:
+            channels:
+              type: integer
+              minimum: 0
+              description: EPG channels of the source.
+            programmes:
+              type: integer
+              minimum: 0
+            mapped:
+              type: integer
+              minimum: 0
+              description: Channels mapped to this source (the question before deleting it).
+        localTargets:
+          type: array
+          maxItems: 16
+          description: |
+            The fixed targets in the home network confirmed for this EPG source (E-28-25 (a), stage H
+            part of stage 2, A-1): an `url` source may reach these and no other local address, never the
+            targets of a channel source. Only `tcp` (Z-5). Absent or empty = none. An `xtream` source uses
+            the targets of its Xtream source.
+          items:
+            $ref: "#/components/schemas/LiveNetTarget"
+
+    LiveEpgSourceWrite:
+      type: object
+      description: |
+        Create and update of an EPG source (contract 1.49.0). Absent fields stay unchanged; on create
+        `kind` and `name` are required, and per kind `uploadId` (`file`), `url` or `offerSourceId`
+        (`url`) or `inputSourceId` (`xtream`). The address is write-only and never returned (T-28).
+      properties:
+        kind:
+          $ref: "#/components/schemas/LiveEpgSourceKind"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        enabled:
+          type: boolean
+        url:
+          type: string
+          maxLength: 2048
+          writeOnly: true
+          description: The XMLTV address, `http` or `https` (`url`).
+        offerSourceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Take the XMLTV address the list of this source names (`LiveSource.epgOffer`, `url`); only public targets (Z-6).
+        uploadId:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+          description: An upload of kind `xmltv` (`file`); a new one replaces the file.
+        inputSourceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The Xtream source (`xtream`).
+        naiveTimeZone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: "`UTC` or an IANA zone; an unknown zone is 422."
+        shiftMinutes:
+          type: integer
+          minimum: -720
+          maximum: 720
+        preferredLanguage:
+          type: string
+          minLength: 2
+          maxLength: 3
+        everyMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+          description: 0 = only by hand, else 60 to 10080; not for a file.
+        localTargets:
+          type: array
+          maxItems: 16
+          description: "Replaces the fixed targets of the EPG source (`LiveNetTargetWrite`, resolved with `owner: epg_source`); only `tcp`."
+          items:
+            $ref: "#/components/schemas/LiveNetTargetWrite"
+
+    LiveEpgSourceTestRequest:
+      description: A new EPG source (fields of `LiveEpgSourceWrite`) or an existing one (`epgSourceId`; given fields override).
+      allOf:
+        - $ref: "#/components/schemas/LiveEpgSourceWrite"
+        - type: object
+          properties:
+            epgSourceId:
+              type: integer
+              format: int64
+              minimum: 1
+
+    LiveEpgProgrammePreview:
+      type: object
+      description: A programme as a check in the administration (no reference, no image).
+      required: [title, start]
+      properties:
+        title:
+          type: string
+        start:
+          type: integer
+          format: int64
+        stop:
+          type: integer
+          format: int64
+
+    LiveEpgSourceTest:
+      type: object
+      description: The result of `testLiveEpgSource` (contract 1.49.0); at most the first 5 MiB were read.
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [ok, error]
+        error:
+          type: string
+          description: Stable code, translated by the client.
+          enum: [unreachable, timeout, too_large, local_not_allowed, unsupported_scheme, redirect_downgrade, too_many_redirects,
+            format_unknown, nested_compression, zip_entries, charset_unknown, not_xmltv, file_missing, access_missing]
+        errorOffset:
+          type: integer
+          format: int64
+          description: Byte position of an error in the unpacked file.
+        compression:
+          type: string
+          enum: [none, gzip, zip, bzip2]
+        bytesRead:
+          type: integer
+          format: int64
+          minimum: 0
+        truncated:
+          type: boolean
+          description: The file is longer than the 5 MiB read; counts and time span are of the part read.
+        channels:
+          type: integer
+          minimum: 0
+        programmes:
+          type: integer
+          minimum: 0
+        from:
+          type: integer
+          format: int64
+        to:
+          type: integer
+          format: int64
+        offsets:
+          type: array
+          maxItems: 10
+          description: The UTC offsets the file writes (`+0100`, `+0000`); empty when it writes none.
+          items:
+            type: string
+        nowSamples:
+          type: array
+          maxItems: 5
+          description: «Laut dieser Quelle läuft jetzt auf …», with the time zone and the shift of the request.
+          items:
+            type: object
+            required: [xmltvId, displayName]
+            properties:
+              xmltvId:
+                type: string
+              displayName:
+                type: string
+              now:
+                $ref: "#/components/schemas/LiveEpgProgrammePreview"
+        localHint:
+          $ref: "#/components/schemas/LiveLocalHint"
+
+    LiveEpgSourceOrder:
+      type: object
+      required: [epgSourceIds]
+      properties:
+        epgSourceIds:
+          type: array
+          maxItems: 100
+          items:
+            type: integer
+            format: int64
+
+    LiveEpgImport:
+      type: object
+      description: One import run of an EPG source (contract 1.49.0, 07 3.5).
+      required: [id, epgSourceId, outcome, startedAt, counters]
+      properties:
+        id:
+          type: integer
+          format: int64
+        epgSourceId:
+          type: integer
+          format: int64
+        outcome:
+          type: string
+          enum: [running, ok, unchanged, failed, held]
+        startedAt:
+          type: integer
+          format: int64
+        finishedAt:
+          type: integer
+          format: int64
+        bytesPacked:
+          type: integer
+          format: int64
+        bytesUnpacked:
+          type: integer
+          format: int64
+        channelsSeen:
+          type: integer
+          minimum: 0
+        programmesKept:
+          type: integer
+          minimum: 0
+        counters:
+          type: object
+          description: |
+            The count per rule of 09 4 (`title_missing`, `start_invalid`, `stop_before_start`,
+            `too_long`, `very_short`, `end_derived`, `end_unknown`, `time_derived`, `time_ambiguous`,
+            `overlap`, `duplicate`, `unknown_channel`, `control_chars`, `truncated`, `over_daily_cap`,
+            …). No enum, so a new rule breaks no client.
+          additionalProperties:
+            type: integer
+            minimum: 0
+        error:
+          type: string
+          description: Stable code of a failed run, translated by the client.
+        errorOffset:
+          type: integer
+          format: int64
+          description: Byte position of the error (09 3.6).
+        heldReason:
+          type: object
+          description: "Why the run was held back (09 3.6): `no_programmes` for the mapped channels, or `shrunk` (`after` instead of `before` programmes)."
+          required: [kind]
+          properties:
+            kind:
+              type: string
+              enum: [no_programmes, shrunk]
+            before:
+              type: integer
+              minimum: 0
+            after:
+              type: integer
+              minimum: 0
+
+    LiveEpgMappingMode:
+      type: string
+      description: |
+        The state of a mapping in LA-11: `auto` (by an id), `suggested` (only suggestions by name),
+        `manual`, `missing` (none, no suggestion), `none` («bewusst ohne»), `orphaned` (the EPG channel
+        was missing in the last import).
+      enum: [auto, suggested, manual, missing, none, orphaned]
+
+    LiveEpgSuggestion:
+      type: object
+      required: [epgSourceId, sourceName, xmltvId, displayName, rank]
+      properties:
+        epgSourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        xmltvId:
+          type: string
+        displayName:
+          type: string
+        rank:
+          type: integer
+          minimum: 50
+          maximum: 90
+          description: 90 = the only one with the same name, 70 = one of several, 50–69 = a similar name (09 5.1).
+
+    LiveEpgMappingState:
+      type: object
+      description: The mapping of a channel to an EPG channel (contract 1.49.0, 09 5); one source per channel (DR-19).
+      required: [mode]
+      properties:
+        mode:
+          $ref: "#/components/schemas/LiveEpgMappingMode"
+        reason:
+          type: string
+          enum: [xtream_id, tvg_id, suggestion, admin]
+        epgSourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        xmltvId:
+          type: string
+        displayName:
+          type: string
+        shiftMinutes:
+          type: integer
+          minimum: -720
+          maximum: 720
+          description: The shift of this mapping on top of the one of the source.
+        shiftOrigin:
+          type: string
+          description: "`list` from `tvg-shift` of the channel list (Z-11), `admin` set by hand."
+          enum: [none, list, admin]
+        orphanedSince:
+          type: integer
+          format: int64
+        until:
+          type: integer
+          format: int64
+          description: «Programmdaten bis …» of the channel.
+        preview:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/LiveEpgProgrammePreview"
+        suggestions:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/LiveEpgSuggestion"
+
+    LiveEpgMapping:
+      description: One row of LA-11 (contract 1.49.0).
+      allOf:
+        - type: object
+          required: [channelId, channelName, enabled]
+          properties:
+            channelId:
+              type: integer
+              format: int64
+            channelNumber:
+              type: integer
+            channelName:
+              type: string
+            enabled:
+              type: boolean
+            logo:
+              $ref: "#/components/schemas/LiveImageRef"
+        - $ref: "#/components/schemas/LiveEpgMappingState"
+
+    LiveEpgMappingPage:
+      type: object
+      required: [items, total, offset, counts]
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/LiveEpgMapping"
+        total:
+          type: integer
+          minimum: 0
+        offset:
+          type: integer
+          minimum: 0
+        counts:
+          type: object
+          description: The number per mode without the filter `mode` («Alle 584 · Automatisch sicher 531 · …»).
+          required: [all, auto, suggested, manual, missing, none, orphaned]
+          properties:
+            all:
+              type: integer
+              minimum: 0
+            auto:
+              type: integer
+              minimum: 0
+            suggested:
+              type: integer
+              minimum: 0
+            manual:
+              type: integer
+              minimum: 0
+            missing:
+              type: integer
+              minimum: 0
+            none:
+              type: integer
+              minimum: 0
+            orphaned:
+              type: integer
+              minimum: 0
+
+    LiveEpgMappingWrite:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [manual, none]
+        epgSourceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: With `manual`.
+        xmltvId:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: With `manual`.
+        shiftMinutes:
+          type: integer
+          minimum: -720
+          maximum: 720
+          description: With `manual`; absent keeps the shift of the mapping.
+
+    LiveEpgSuggestionAccept:
+      type: object
+      description: Exactly one of `channelIds` and `allRank`.
+      properties:
+        channelIds:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: integer
+            format: int64
+        allRank:
+          type: integer
+          enum: [90]
+
+    LiveEpgSuggestionAccepted:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: integer
+          minimum: 0
+
+    LiveEpgAutoMappingResult:
+      type: object
+      required: [mapped, remaining]
+      properties:
+        mapped:
+          type: integer
+          minimum: 0
+        remaining:
+          type: integer
+          minimum: 0
+          description: Channels still without a mapping.
+
+    LiveEpgChannel:
+      type: object
+      description: An EPG channel of a source (LA-11 «Ändern …»).
+      required: [epgSourceId, sourceName, xmltvId, displayName, next]
+      properties:
+        epgSourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        xmltvId:
+          type: string
+        displayName:
+          type: string
+        next:
+          type: array
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/LiveEpgProgrammePreview"
+
+    LiveEpgOffer:
+      type: object
+      description: |
+        Since contract 1.49.0 (Z-6, 09 2.1). The list of the source names an XMLTV address (`url-tvg`);
+        offered as «EPG-Quelle anlegen», never fetched on its own and only with public targets.
+        `site` is scheme, host and port only (T-28).
+      required: [site]
+      properties:
+        site:
+          type: string
+
+    LiveOverviewEpg:
+      type: object
+      description: |
+        Since contract 1.49.0. The card «Programmdaten» of LA-01: «Stand heute 04:10 · reicht bis Sa 5.12. ·
+        2 Quellen · 1 Warnung».
+      required: [sources, warnings]
+      properties:
+        asOf:
+          type: integer
+          format: int64
+          description: The newest successful import of all EPG sources.
+        until:
+          type: integer
+          format: int64
+        sources:
+          type: integer
+          minimum: 0
+        warnings:
+          type: integer
+          minimum: 0
+          description: EPG sources whose last run failed or was held back.
 
     LiveDisturbance:
       type: object

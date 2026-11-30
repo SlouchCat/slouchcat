@@ -2463,7 +2463,14 @@
         "drm": "Kopiosuojattu lähetysvirta (DRM).",
         "url_missing": "Osoite puuttuu.",
         "bad_url": "Virheellinen osoite.",
-        "name_missing": "Nimi puuttuu."
+        "name_missing": "Nimi puuttuu.",
+        "format_unknown": "Muotoa ei tunnistettu.",
+        "nested_compression": "Tiedosto on pakattu useaan kertaan. Slouchcat purkaa vain yhden kerroksen.",
+        "zip_entries": "Zip-arkistossa on oltava täsmälleen yksi tiedosto.",
+        "charset_unknown": "Tuntematon merkistö.",
+        "not_xmltv": "Tiedosto ei ole XMLTV-tiedosto.",
+        "epgTooLarge": "Ohjelmatietotiedosto on liian suuri.",
+        "disk_reserve": "Tallennustilassa ei ole tarpeeksi tilaa tälle tiedostolle."
       },
       "duration": {
         "days": "{{days}} pv {{hours}} h",
@@ -2522,7 +2529,8 @@
         "steps": {
           "source": "Lisää lähde",
           "channels": "Tarkista kanavat",
-          "accounts": "Salli tileille"
+          "accounts": "Salli tileille",
+          "epg": "Lisää ohjelmatiedot"
         }
       },
       "attention": {
@@ -2537,12 +2545,20 @@
           "source_host_mismatch": "Lähde ”{{source}}” mainitsee isäntiä alkuperiensä ulkopuolelta; niihin ei lähetetä tunnuksia.",
           "other": "Live-TV:llä on ilmoitus {{time}} alkaen.",
           "multicast_no_packets": "Kanava {{channel}} ei ole saanut multicast-paketteja {{time}} jälkeen. Multicast-verkko todennäköisesti puuttuu. Katso asennusohje.",
-          "source_held": "Lähteen ”{{source}}” uusi lista on pidätetty: liian moni asia muuttui kerralla. Aiemmat kanavat säilyvät."
+          "source_held": "Lähteen ”{{source}}” uusi lista on pidätetty: liian moni asia muuttui kerralla. Aiemmat kanavat säilyvät.",
+          "epg_import_failed": "Ohjelmatietoja ”{{source}}” ei voitu ladata: {{reason}} Aiemmat ohjelmatiedot säilyvät.",
+          "epg_held": "Lähteen ”{{source}}” uusi tiedosto on pidätetty: siinä on paljon vähemmän ohjelmia kuin ennen. Aiemmat ohjelmatiedot säilyvät.",
+          "channels_without_epg_one": "{{count}} käytössä oleva kanava ilman ohjelmatietoja.",
+          "channels_without_epg_other": "{{count}} käytössä olevaa kanavaa ilman ohjelmatietoja.",
+          "reminders_paused": "Muistutukset odottavat: työn tyyppi ”Toimita muistutus” on keskeytetty."
         },
         "link": {
           "diagnostics": "Avaa diagnostiikka",
           "source": "Näytä lähde",
-          "edit": "Muokkaa lähdettä"
+          "edit": "Muokkaa lähdettä",
+          "epgSource": "Avaa ohjelmatiedot",
+          "mapping": "Avaa kohdistukset",
+          "jobs": "Avaa taustatyöt"
         },
         "all": "Kaikki live-TV:ssä"
       },
@@ -2586,6 +2602,16 @@
           "ring": "Käynnistyspuskurit muistissa",
           "ringOf": "{{used}} / {{budget}}",
           "missing": "– (ei käytettävissä tässä järjestelmässä)"
+        },
+        "epg": {
+          "title": "Ohjelmatiedot",
+          "open": "Avaa EPG",
+          "none": "Ei vielä ohjelmatietoja. Televisio toimii silti.",
+          "asOf": "Päivitetty",
+          "until": "Päättyy",
+          "sources": "Lähteet",
+          "warnings": "Varoitukset",
+          "without": "Käytössä olevat kanavat ilman ohjelmatietoja"
         }
       },
       "sources": {
@@ -3030,7 +3056,8 @@
           "streams": "Lähteet",
           "technical": "Tekniikka",
           "availability": "Saatavuus",
-          "usage": "Käyttö"
+          "usage": "Käyttö",
+          "epg": "Ohjelmatiedot"
         },
         "name": "Nimi",
         "resetName": "Palauta lähteen nimi",
@@ -3431,8 +3458,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Vain haku HTTP:llä tai HTTPS:llä: näin EPG-lähde hakee tiedostonsa."
+        },
+        "epgIntro": "Salli erikseen jokainen kotiverkon laite, jolta tämä EPG-lähde hakee tiedostonsa: yksi osoite ja yksi portti kohdetta kohden, esimerkiksi 192.168.1.20 ja 8080. Slouchcat selvittää isäntänimen tarkistuksen yhteydessä. Loopback ja itse palvelin eivät ole koskaan sallittuja."
       },
       "refresh": {
         "byHand": "vain käsin",
@@ -3601,7 +3630,8 @@
           "name": "Nimi",
           "logo": "Logo",
           "number": "Numero",
-          "countryLanguageCategories": "Maa, kieli, luokka"
+          "countryLanguageCategories": "Maa, kieli, luokka",
+          "epg": "Ohjelmatietojen lähde"
         },
         "from": "kanavalta ”{{name}}”",
         "logoOf": "Kanavan ”{{name}}” logo",
@@ -3620,6 +3650,353 @@
         "action": "Yhdistä",
         "done_one": "Kanavalla ”{{name}}” on nyt {{number}} lähde.",
         "done_other": "Kanavalla ”{{name}}” on nyt {{number}} lähdettä tässä järjestyksessä."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Ohjelmatiedot opasta, muistutuksia ja ohjelmahakua varten. Katkos ei häiritse television katselua.",
+        "tabs": {
+          "label": "Ohjelmatietojen lähteet ja kohdistukset",
+          "sources": "Lähteet",
+          "mapping": "Kohdistukset"
+        },
+        "kind": {
+          "url": "XMLTV-osoite",
+          "file": "XMLTV-tiedosto",
+          "xtream": "Xtream-tunnuksista"
+        },
+        "state": {
+          "new": "ei koskaan ladattu",
+          "ok": "onnistui",
+          "unchanged": "ennallaan",
+          "failed": "epäonnistui",
+          "held": "pidätetty",
+          "running": "ladataan…"
+        },
+        "outcome": {
+          "running": "käynnissä",
+          "ok": "onnistui",
+          "unchanged": "ennallaan",
+          "failed": "epäonnistui",
+          "held": "pidätetty"
+        },
+        "fileMissing": "Tiedosto puuttuu, lataa se uudelleen",
+        "shift": {
+          "none": "ei siirtoa",
+          "minutes_one": "{{count}} min",
+          "minutes_other": "{{count}} min",
+          "hours_one": "{{count}} h",
+          "hours_other": "{{count}} h",
+          "hoursMinutes": "{{hours}} h {{minutes}} min",
+          "later": "{{duration}} myöhemmin",
+          "earlier": "{{duration}} aiemmin"
+        },
+        "sources": {
+          "add": "Lisää EPG-lähde",
+          "caption": "EPG-lähteet",
+          "columns": {
+            "name": "Nimi",
+            "kind": "Tyyppi",
+            "every": "Aikaväli",
+            "state": "Viimeisin tuonti",
+            "channels": "Kanavat",
+            "programmes": "Ohjelmat",
+            "until": "Päättyy",
+            "order": "Järjestys",
+            "actions": "Toiminnot"
+          },
+          "byUpload": "vain lataamalla uusi tiedosto",
+          "load": "Lataa nyt",
+          "loadLabel": "Lataa ”{{name}}” nyt",
+          "test": "Testaa",
+          "testLabel": "Testaa ”{{name}}”",
+          "edit": "Muokkaa",
+          "remove": "Poista…",
+          "loading": "”{{name}}”: Slouchcat lataa ohjelmatietoja nyt.",
+          "accepting": "”{{name}}”: Slouchcat tuo pidätetyn tiedoston.",
+          "ordered": "Järjestys tallennettu.",
+          "removed": "EPG-lähde ”{{name}}” poistettu.",
+          "created": "”{{name}}” lisätty. Slouchcat lataa ohjelmatietoja nyt ensimmäistä kertaa.",
+          "saved": "”{{name}}” tallennettu.",
+          "failedTitle": "Tuonti ”{{name}}” epäonnistui: {{reason}}",
+          "failedBody": "Aiemmat ohjelmatiedot pysyvät käytössä; ne ulottuvat {{until}} asti. Televisio toimii häiriöttä.",
+          "failedBodyEmpty": "Tästä lähteestä ei ole vielä ohjelmatietoja. Televisio toimii häiriöttä.",
+          "retry": "Lataa uudelleen nyt",
+          "showRuns": "Näytä ajot",
+          "heldTitle": "”{{name}}”: uusi tiedosto pidätetty",
+          "heldBody": "Uudessa tiedostossa on paljon vähemmän ohjelmia kuin ennen. Slouchcat säilyttää aiemmat ohjelmatiedot, kunnes asiasta päätetään. Jos tiedosto tuodaan silti, se korvaa aiemmat.",
+          "acceptHeld": "Tuo silti",
+          "testOf": "Testi: ”{{name}}”",
+          "empty": "Ei vielä ohjelmatietoja. Televisio toimii ilman niitäkin, mutta opas, muistutukset ja ohjelmahaku puuttuvat.",
+          "orderHelp": "Järjestys vaikuttaa vain automaattiseen kohdistukseen: Slouchcat etsii kanavan tunnistetta ensin ylimmästä lähteestä.",
+          "stale": "Ohjelmatiedot, päivitetty {{time}}",
+          "removeTitle": "Poistetaanko EPG-lähde ”{{name}}”?",
+          "removeData": "Tämän lähteen kanavat ({{channels}}) ja ohjelmat ({{programmes}}) poistuvat oppaasta.",
+          "removeMapped_one": "Siihen on kohdistettu {{number}} kanava. Sen jälkeen kanava on ilman kohdistusta, ja automaattinen kohdistus etsii sille uuden.",
+          "removeMapped_other": "Siihen on kohdistettu {{number}} kanavaa. Sen jälkeen ne ovat ilman kohdistusta, ja automaattinen kohdistus etsii niille uudet.",
+          "removeTv": "Television katselu jatkuu silti.",
+          "removeAction": "Poista",
+          "keptOld": "Aiemmat ohjelmatiedot säilyvät.",
+          "runCounts": "Tuotu: kanavat {{channels}} · ohjelmat {{programmes}}",
+          "details": {
+            "site": "Osoite",
+            "file": "ladattu tiedosto",
+            "xtream": "lähteen ”{{name}}” kautta",
+            "times": "Ajat",
+            "next": "Seuraava haku",
+            "asOf": "Viimeisin onnistunut tuonti",
+            "mapped": "Kohdistetut kanavat",
+            "runs": "Viimeisimmät ajot",
+            "noRuns": "Ei vielä ajoja."
+          },
+          "hints_one": "{{count, number}} ilmoitus",
+          "hints_other": "{{count, number}} ilmoitusta",
+          "hintFailed_one": "{{number}} tuonti epäonnistui",
+          "hintFailed_other": "{{number}} tuontia epäonnistui",
+          "hintHeld_one": "{{number}} tiedosto pidätetty",
+          "hintHeld_other": "{{number}} tiedostoa pidätetty",
+          "hintOffer_one": "{{number}} ehdotus listasta",
+          "hintOffer_other": "{{number}} ehdotusta listoista"
+        },
+        "offer": {
+          "title": "Lista ”{{name}}” mainitsee ohjelmatiedot",
+          "body": "Ohjelmatietojen osoite: {{site}}. Slouchcat ei koskaan hae sitä itsestään, vain kun se lisätään EPG-lähteeksi, ja vain internetistä, ei koskaan kotiverkosta.",
+          "action": "Lisää EPG-lähteeksi"
+        },
+        "form": {
+          "addTitle": "Lisää EPG-lähde",
+          "addSubtitle": "Ohjelmatiedot XMLTV-muodossa",
+          "editTitle": "Muokkaa EPG-lähdettä ”{{name}}”",
+          "close": "Sulje",
+          "name": "Nimi",
+          "nameHelp": "Lähde näkyy hallinnassa tällä nimellä.",
+          "nameMissing": "Anna lähteelle nimi.",
+          "kind": "Mistä ohjelmatiedot tulevat?",
+          "kindHelp": {
+            "url": "Slouchcat hakee tiedoston säännöllisesti tästä osoitteesta.",
+            "file": "Palvelimelle ladattava tiedosto. Se muuttuu vasta, kun ladataan uusi tiedosto.",
+            "xtream": "Slouchcat hakee ohjelmatiedot samoilla Xtream-tunnuksilla kuin kanavalistan. Tunnukset ovat tallessa vain siellä."
+          },
+          "offerName": "Ohjelmatiedot listasta ”{{name}}”",
+          "offerLabel": "Osoite listasta ”{{name}}”",
+          "offerChip": "listasta",
+          "offerHelp": "Vain internetosoitteet. Slouchcat hakee sen vasta, kun lähde lisätään.",
+          "offerOther": "Syötä toinen osoite",
+          "url": "XMLTV-tiedoston osoite",
+          "urlHelp": "http tai https. Slouchcat lukee pakatut tiedostot (gzip, zip, bzip2) itse. Tallennuksen jälkeen näkyvät vain skeema, isäntä ja portti.",
+          "urlMissing": "Syötä XMLTV-tiedoston osoite.",
+          "file": "XMLTV-tiedosto",
+          "fileStored": "Tiedosto on tallennettu.",
+          "fileHelp": "Enintään 1 Gt, myös pakattuna (gzip, zip, jossa täsmälleen yksi tiedosto, bzip2). Slouchcat tunnistaa muodon sisällöstä.",
+          "fileTooLarge": "Tiedosto on suurempi kuin 1 Gt.",
+          "xtream": "Xtream-tunnukset",
+          "xtreamHelp": "Ohjelmatiedot haetaan tämän lähteen tunnuksilla; lähteen kiinteät kohteet kotiverkossa ovat voimassa myös tässä.",
+          "xtreamPick": "Valitse tunnukset",
+          "xtreamMissing": "Valitse Xtream-tunnukset.",
+          "noXtream": "Xtream-lähdettä ei ole vielä. Lisää se ensin kohdassa ”Lähteet”.",
+          "panels": {
+            "times": "Haku ja ajat"
+          },
+          "noInterval": "vain lataamalla uusi tiedosto",
+          "zoneSummary": "Tiedoston aikavyöhyke: {{zone}}",
+          "shiftSummary": "Siirto: {{shift}}",
+          "every": "Päivitä",
+          "everyHelp": "Oletus: 24 tunnin välein. Useimmat lähteet uusivat tietonsa kerran päivässä.",
+          "zone": "Aikavyöhyke, jos tiedostossa ei ole sitä",
+          "zoneHelp": "Koskee vain aikoja ilman UTC-siirtymää. XMLTV edellyttää silloin UTC:tä; Slouchcat ei koskaan arvaa aikavyöhykettä.",
+          "zoneUtc": "UTC (oletus)",
+          "shift": "Siirto",
+          "shiftHelp": "Vain lähteille, joiden ajat ovat väärin. Koskee kaikkia tämän lähteen aikoja. Tarkista tulos toiminnolla ”Testaa lähde”.",
+          "testTitle": "Testaa lähde",
+          "testHelp": "Slouchcat lukee enintään ensimmäiset 5 Mt, ei tallenna mitään ja näyttää, mitä tämän lähteen mukaan on nyt menossa.",
+          "save": "Tallenna",
+          "create": "Lisää lähde",
+          "revokeImport": "Tämän lähteen käynnissä oleva tuonti keskeytetään."
+        },
+        "test": {
+          "action": "Testaa lähde",
+          "failed": "Testi epäonnistui",
+          "ok": "Ohjelmatiedot tunnistettu",
+          "offset": "Virhe puretun tiedoston tavussa {{offset}}.",
+          "compression": "Pakkaus",
+          "packed": {
+            "none": "ei pakattu",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Luettu",
+          "truncated": "vain tiedoston alku",
+          "channels": "Kanavat",
+          "programmes": "Ohjelmat",
+          "span": "Ajanjakso",
+          "spanValue": "{{from}}–{{to}}",
+          "offsets": "UTC-siirtymä tiedostossa",
+          "noOffsets": "ei ole; ajat tulkitaan: {{zone}}",
+          "nowTitle": "Tämän lähteen mukaan nyt menossa",
+          "nowNone": "Luetussa osassa ei ole juuri nyt mitään menossa.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "ei mitään juuri nyt"
+        },
+        "held": {
+          "noProgrammes": "Pidätetty: ei ohjelmia kohdistetuille kanaville",
+          "shrunk": "Pidätetty: ohjelmia vain {{after}} aiemman {{before}} sijaan"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} ohjelma ohitettu: ei nimeä",
+          "title_missing_other": "{{number}} ohjelmaa ohitettu: ei nimeä",
+          "start_invalid_one": "{{number}} ohjelma ohitettu: lukukelvoton alkuaika",
+          "start_invalid_other": "{{number}} ohjelmaa ohitettu: lukukelvoton alkuaika",
+          "stop_before_start_one": "{{number}} ohjelma ohitettu: loppu ennen alkua",
+          "stop_before_start_other": "{{number}} ohjelmaa ohitettu: loppu ennen alkua",
+          "too_long_one": "{{number}} ohjelma ohitettu: yli 24 tuntia",
+          "too_long_other": "{{number}} ohjelmaa ohitettu: yli 24 tuntia",
+          "very_short_one": "{{number}} ohjelma, kesto alle 1 minuutti",
+          "very_short_other": "{{number}} ohjelmaa, kesto alle 1 minuutti",
+          "end_derived_one": "{{number}} ohjelma ilman loppuaikaa: loppu johdettu seuraavasta ohjelmasta",
+          "end_derived_other": "{{number}} ohjelmaa ilman loppuaikaa: loppu johdettu seuraavasta ohjelmasta",
+          "end_unknown_one": "{{number}} ohjelma, loppuaika tuntematon",
+          "end_unknown_other": "{{number}} ohjelmaa, loppuaika tuntematon",
+          "time_derived_one": "{{number}} ajankohta osui tuntiin, joka jää pois kesäaikaan siirryttäessä, ja se siirrettiin ({{zone}})",
+          "time_derived_other": "{{number}} ajankohtaa osui tuntiin, joka jää pois kesäaikaan siirryttäessä, ja ne siirrettiin ({{zone}})",
+          "time_ambiguous_one": "{{number}} ajankohta osui tuntiin, joka toistuu kesäajan päättyessä ({{zone}})",
+          "time_ambiguous_other": "{{number}} ajankohtaa osui tuntiin, joka toistuu kesäajan päättyessä ({{zone}})",
+          "overlap_one": "{{number}} päällekkäisyys",
+          "overlap_other": "{{number}} päällekkäisyyttä",
+          "duplicate_one": "{{number}} kaksinkertainen ohjelma poistettu",
+          "duplicate_other": "{{number}} kaksinkertaista ohjelmaa poistettu",
+          "unknown_channel_one": "{{number}} ohjelma ohitettu: tuntematon kanava",
+          "unknown_channel_other": "{{number}} ohjelmaa ohitettu: tuntematon kanava",
+          "control_chars_one": "{{number}} kielletty ohjausmerkki poistettu",
+          "control_chars_other": "{{number}} kiellettyä ohjausmerkkiä poistettu",
+          "truncated_one": "{{number}} liian pitkä arvo lyhennetty",
+          "truncated_other": "{{number}} liian pitkää arvoa lyhennetty",
+          "over_daily_cap_one": "{{number}} ohjelma ohitettu: yli 500 ohjelmaa kanavaa kohden päivässä",
+          "over_daily_cap_other": "{{number}} ohjelmaa ohitettu: yli 500 ohjelmaa kanavaa kohden päivässä",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "Hae EPG-kanavaa",
+          "placeholder": "esimerkiksi ”ZDFinfo”",
+          "min": "Syötä vähintään kaksi merkkiä.",
+          "none": "EPG-kanavaa ei löytynyt.",
+          "results": "Osumat",
+          "noNext": "ei ohjelmia lähituntien aikana",
+          "pick": "Kohdista",
+          "pickLabel": "Kohdista {{channel}} lähteestä ”{{source}}” kanavalle ”{{name}}”",
+          "help": "Kullekin kanavalle on voimassa täsmälleen yksi lähde. Valinta saa tilan ”käsin” ja säilyy jokaisessa päivityksessä.",
+          "title": "Valitse EPG-kanava kanavalle ”{{name}}”",
+          "subtitle": "Haku kaikkien EPG-lähteiden kaikista kanavista"
+        },
+        "mapping": {
+          "intro": "Mitkä ohjelmatiedot kuuluvat millekin kanavalle. Kullekin kanavalle täsmälleen yksi EPG-kanava.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "sama Xtream-tunniste",
+            "tvg_id": "sama tunniste (tvg-id)",
+            "suggestion": "ehdotus vahvistettu",
+            "admin": "valittu käsin",
+            "rank": "samankaltainen nimi (sija {{rank}})",
+            "none": "tarkoituksella ilman ohjelmatietoja",
+            "missing": "sopivaa kanavaa ei löytynyt"
+          },
+          "columns": {
+            "channel": "Kanava",
+            "target": "Kohdistus",
+            "mode": "Tyyppi",
+            "reason": "Syy",
+            "preview": "Tulossa",
+            "actions": "Toiminnot"
+          },
+          "mode": {
+            "auto": "automaattinen",
+            "suggested": "epävarma",
+            "manual": "käsin",
+            "missing": "puuttuu",
+            "none": "tarkoituksella ilman",
+            "orphaned": "orpo"
+          },
+          "filter": {
+            "label": "Suodata kohdistuksia",
+            "all": "Kaikki",
+            "auto": "Automaattinen, varma",
+            "suggested": "Epävarma",
+            "manual": "Käsin",
+            "missing": "Puuttuu",
+            "none": "Tarkoituksella ilman",
+            "orphaned": "Orpo"
+          },
+          "inactive": "ei käytössä",
+          "suggestion": "Ehdotus: {{target}}",
+          "noTarget": "ei kohdistettu",
+          "orphanedSince": "puuttunut lähteestä {{time}} lähtien",
+          "noPreview": "ei ohjelmia lähituntien aikana",
+          "confirm": "Vahvista",
+          "confirmLabel": "Vahvista kanavan ”{{name}}” ehdotus",
+          "change": "Muuta…",
+          "changeLabel": "Muuta kanavan ”{{name}}” kohdistusta",
+          "remove": "Poista kohdistus",
+          "without": "Ilman ohjelmatietoja",
+          "confirmed": "Kanavan ”{{name}}” kohdistus vahvistettu; sen tila on nyt ”käsin”.",
+          "acceptedAll_one": "{{number}} ehdotus otettu käyttöön.",
+          "acceptedAll_other": "{{number}} ehdotusta otettu käyttöön.",
+          "removed": "Kanavan ”{{name}}” kohdistus poistettu.",
+          "withoutDone": "”{{name}}” jätetään tarkoituksella ilman ohjelmatietoja.",
+          "saved": "”{{name}}” on nyt kohdistettu kohteeseen ”{{target}}”.",
+          "waiting_one": "{{number}} ehdotus odottaa tarkistusta",
+          "waiting_other": "{{number}} ehdotusta odottaa tarkistusta",
+          "waitingBody": "Ehdotuksessa vain nimi täsmää. Slouchcat ei koskaan kohdista nimen perusteella itsestään, jottei mikään kanava saa huomaamatta vääriä ohjelmatietoja. Vahvista yksi kerrallaan tai ota kaikki yksiselitteiset käyttöön.",
+          "showSuggested": "Näytä ehdotukset",
+          "acceptAll": "Ota kaikki varmat käyttöön",
+          "acceptAllTitle": "Otetaanko kaikki yksiselitteiset ehdotukset käyttöön?",
+          "acceptAllBody": "Jokaisesta ehdotuksesta, jossa täsmälleen yhdellä EPG-kanavalla on sama nimi (sija 90), tulee kohdistus tilassa ”käsin”. Se säilyy jokaisessa päivityksessä. Tarkista ehdotukset ensin listasta.",
+          "acceptAllAction": "Ota käyttöön",
+          "search": "Hae kanavia",
+          "searchPlaceholder": "Kanavan nimi",
+          "noMatch": "Mikään kohdistus ei vastaa suodatinta ja hakua.",
+          "empty": "Ei vielä kanavia. Lisää ensin lähde.",
+          "showAll": "Näytä kaikki",
+          "count_one": "{{number}} kanava",
+          "count_other": "{{number}} kanavaa",
+          "caption": "Kanavien kohdistukset",
+          "oneSource": "Kullekin kanavalle on voimassa täsmälleen yksi lähde. Käsin tehdyt kohdistukset säilyvät jokaisessa lähteiden ja ohjelmatietojen päivityksessä.",
+          "auto": "Kohdista automaattisesti",
+          "autoDone_one": "Kanavia kohdistettu: {{mapped}}, ilman jää: {{remaining}}.",
+          "autoDone_other": "Kanavia kohdistettu: {{mapped}}, ilman jää: {{remaining}}.",
+          "more": "Näytä lisää"
+        },
+        "editor": {
+          "suggestion": "Ehdotus",
+          "until": "Ohjelmatiedot päättyvät",
+          "none": "Tällä kanavalla ei tarkoituksella ole ohjelmatietoja.",
+          "next": "Seuraavat ohjelmat",
+          "noNext": "Ei ohjelmatietoja tälle ajalle.",
+          "confirm": "Ota ehdotus käyttöön",
+          "change": "Valitse toinen EPG-kanava"
+        },
+        "settings": {
+          "title": "Asetukset",
+          "daysMeta_one": "{{count}} päivä eteenpäin",
+          "daysMeta_other": "{{count}} päivää eteenpäin",
+          "lookbackMeta_one": "{{count}} h taaksepäin",
+          "lookbackMeta_other": "{{count}} h taaksepäin",
+          "daysValue_one": "{{count}} päivä",
+          "daysValue_other": "{{count}} päivää",
+          "lookbackValue_one": "{{count}} tunti",
+          "lookbackValue_other": "{{count}} tuntia",
+          "imagesOn": "ohjelmakuvat käytössä",
+          "imagesOff": "ohjelmakuvat pois",
+          "days": "Päiviä eteenpäin",
+          "daysHelp": "Näin pitkälle tulevaisuuteen opas ulottuu. Myöhemmin alkavia ohjelmia Slouchcat ei tuo.",
+          "lookback": "Tunteja taaksepäin",
+          "lookbackHelp": "Näin kauan menneet ohjelmat pysyvät näkyvissä, esimerkiksi muodossa ”esitettiin klo …”.",
+          "images": "Lataa ohjelmakuvat",
+          "imagesHelp": "Slouchcat hakee ohjelmien kuvat itse, vain internetistä, ja välittää ne palvelimen kautta. Pois: ei ohjelmakuvia, vähemmän hakuja.",
+          "tvRuns": "Ohjelmatietojen katkos ei vaikuta television katseluun. Vain opas, muistutukset ja ohjelmahaku voivat silloin olla vanhentuneita.",
+          "backup": "Ohjelmatiedot ovat omassa tiedostossaan eivätkä kuulu varmuuskopioon. Palautuksen jälkeen Slouchcat lataa ne uudelleen; itse ladatut tiedostot on ladattava uudelleen.",
+          "save": "Tallenna asetukset",
+          "saved": "Asetukset tallennettu."
+        }
       }
     },
     "editor": {
@@ -5548,6 +5925,9 @@
       },
       "wishes": {
         "title": "Toiveet"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6636,7 +7016,8 @@
         "title": "Live-TV varmuuskopiossa",
         "summary": "Lähteet ja kanavat, ei puskureita",
         "holds": "Tallenteet ja puskurit eivät kuulu varmuuskopioon. Lähteet, kanavat, kohdistukset ja ajastukset varmuuskopioidaan.",
-        "secrets": "Varmuuskopio ilman salaisuuksia tyhjentää lähteiden tunnukset. Palautuksen jälkeen lähteiden tunnukset syötetään uudelleen."
+        "secrets": "Varmuuskopio ilman salaisuuksia tyhjentää lähteiden tunnukset. Palautuksen jälkeen lähteiden tunnukset syötetään uudelleen.",
+        "epg": "Ohjelmatiedot ovat omassa tiedostossaan, ja ne ladataan uudelleen palautuksen jälkeen."
       }
     },
     "restart": {
@@ -6824,7 +7205,8 @@
         "backlog": "jonoa noin {{duration}}",
         "free": "vapaa",
         "noEstimate": "ei arviota",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Ohjelmatiedot"
       },
       "pausedBanner": {
         "title_one": "{{count}} työ tauolla",
@@ -7321,6 +7703,26 @@
           "name": "Kanavalistat aikataulun mukaan",
           "description": "Tarkistaa joka minuutti, mitkä lähteet ovat vuorossa, ja käynnistää päivityksen jokaiselle niistä.",
           "trigger": "Aikataulu joka minuutti: lähteet, joissa on ”Päivitä automaattisesti”"
+        },
+        "livetv_epg_poll": {
+          "name": "Ohjelmatiedot aikataulun mukaan",
+          "description": "Tarkistaa, mitkä EPG-lähteet ovat vuorossa, ja käynnistää tuonnin jokaiselle niistä.",
+          "trigger": "aikataulu 15 minuutin välein: EPG-lähteet, joilla on aikaväli"
+        },
+        "livetv_epg_import": {
+          "name": "Lataa ohjelmatiedot",
+          "description": "Hakee EPG-lähteen tiedoston, lukee sen pala kerrallaan ja korvaa ohjelmat kanava kerrallaan. Virhe jättää aiemmat ohjelmatiedot ennalleen.",
+          "trigger": "EPG-lähteen aikaväli, ”Lataa nyt”, lähteen lisääminen ja ”Tuo silti”"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Mukauta muistutukset ohjelmamuutoksiin",
+          "description": "Täsmäyttää tuonnin jälkeen muistutukset uusiin ohjelmatietoihin: siirtyneet ohjelmat vievät muistutuksensa mukanaan, kadonneista ilmoitetaan.",
+          "trigger": "jokaisen ohjelmatietojen tuonnin jälkeen"
+        },
+        "livetv_reminder_fire": {
+          "name": "Toimita muistutus",
+          "description": "Ilmoittaa ohjelmasta ennen sen alkua ilmoituksissa ja tilin ilmoituskanavissa.",
+          "trigger": "muistutuskohtaisesti valittuna ajankohtana"
         }
       },
       "tabs": {
@@ -7354,7 +7756,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Päivitykset tauolla",
-      "livetvPause": "Keskeyttäminen pysäyttää tuonnit ja tarkistukset, ei koskaan vastaanottoa.",
+      "livetvPause": "Keskeyttäminen pysäyttää tuonnit, tarkistukset ja muistutukset, ei koskaan vastaanottoa.",
       "filter": {
         "label": "Suodata työtyypit tilan mukaan",
         "all": "Kaikki",
@@ -8740,7 +9142,18 @@
     "wish_season_available": "Toiveen kausi on nyt saatavilla",
     "wish_approved": "Toive on hyväksytty",
     "wish_declined": "Toive on hylätty",
-    "wish_failed": "Toive epäonnistui"
+    "wish_failed": "Toive epäonnistui",
+    "live_reminder": "Ohjelmamuistutus",
+    "live_reminder_dropped": "Muistutus peruttu",
+    "live_schedule_moved": "Ohjelma siirtyi",
+    "live": {
+      "startsAt": "{{title}} klo {{time}} kanavalla {{channel}}",
+      "movedTo": "{{title}} alkaa nyt klo {{time}} kanavalla {{channel}}",
+      "gone": "{{title}} ei ole enää ohjelmistossa.",
+      "programme": "Ohjelma"
+    },
+    "other": "Ilmoitus",
+    "otherBody": "Tämä sovellusversio ei vielä tunne tätä tyyppiä."
   },
   "settings": {
     "devices": {
@@ -8862,7 +9275,8 @@
         "wish_status": "Toiveet: hyväksytty, hylätty, epäonnistunut",
         "wish_review": "Toiveet: hyväksyntää tarvitaan",
         "help": "Mistä viesti lähetetään.",
-        "helpAdmin": "Mistä viesti lähetetään. ”Virheet” on tarkoitettu vain ylläpitäjille."
+        "helpAdmin": "Mistä viesti lähetetään. ”Virheet” on tarkoitettu vain ylläpitäjille.",
+        "live_reminder": "Live-TV: muistutukset"
       },
       "unavailable": {
         "body": "Pääkäyttäjä ottaa tämän kanavan käyttöön hallinnassa kohdassa Integraatiot.",
@@ -8926,7 +9340,12 @@
       "testSent": "Testiviesti lähetetty.",
       "unsaved": "Tallentamattomia muutoksia",
       "enabledHelp": "Koskee koko tiliä kaikkine profiileineen.",
-      "noEvents": "Ei yhtään"
+      "noEvents": "Ei yhtään",
+      "liveTitles": {
+        "label": "Näytä nimi ja kanava Slouchcatin ulkopuolisissa viesteissä",
+        "help": "Koskee vain tätä profiilia. Kun kytkin on päällä, sähköposti, push ja Telegram näyttävät muistutuksissa nimen ja kanavan, muuten vain kellonajan. Slouchcatin ilmoitukset näyttävät ne aina.",
+        "pinLocked": "Tällä profiililla on PIN-koodi: Slouchcatin ulkopuoliset viestit eivät koskaan näytä nimeä ja kanavaa."
+      }
     }
   },
   "announcements": {
@@ -9815,7 +10234,9 @@
       "empty": {
         "title": "Ei vielä kanavia",
         "body": "Kanavat näkyvät tässä heti, kun palvelimen ylläpitäjä on ottanut ne käyttöön."
-      }
+      },
+      "guideHint": "Mitä nyt ja seuraavaksi",
+      "remindersHint": "Ohjelmat, joista Slouchcat muistuttaa"
     },
     "channels": {
       "title": "Kanavat",
@@ -9929,14 +10350,58 @@
       "next": "Seuraavaksi",
       "from": "alkaen {{time}}",
       "remaining": "{{minutes}} min jäljellä",
-      "past": "Tämä on päättynyt. Slouchcat ei tarjoa missattuja ohjelmia."
+      "past": "Tämä on päättynyt. Slouchcat ei tarjoa missattuja ohjelmia.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Päättymisaika tuntematon",
+      "running": "Nyt ohjelmassa",
+      "ended": "Päättynyt",
+      "duration": "{{minutes}} min",
+      "new": "Uusi",
+      "asOf": "Ohjelmatiedot päivältä {{date}}",
+      "stale": "Ohjelmatietoja ei voitu päivittää. Näytetään tiedot päivältä {{date}}.",
+      "rebuilding": "Ohjelmatietoja rakennetaan parhaillaan uudelleen. Voit silti katsoa."
     },
     "guide": {
       "jumpNow": "Nyt",
       "today": "Tänään",
       "tomorrow": "Huomenna",
       "primeTime": "Parhaaseen katseluaikaan",
-      "searchProgram": "Hae oppaasta"
+      "searchProgram": "Hae oppaasta",
+      "day": "Päivä",
+      "time": "Kellonaika",
+      "morning": "Aamu",
+      "noon": "Keskipäivä",
+      "evening": "Alkuilta",
+      "late": "Myöhäisilta",
+      "night": "Yö",
+      "otherTime": "Muu aika…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "2 tuntia taaksepäin",
+      "laterLabel": "2 tuntia eteenpäin",
+      "noEarlier": "Aiempia ohjelmatietoja ei ole.",
+      "noLater": "Opas ei ulotu pidemmälle.",
+      "page": "Kanavat {{from}}–{{to}}/{{count}}",
+      "noChannels": {
+        "title": "Tässä ryhmässä ei ole kanavia",
+        "body": "Valitse toinen ryhmä."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, nyt ohjelmassa",
+      "notInGroup": "{{channel}} ei kuulu valittuun ryhmään.",
+      "timeChange": "Kellojen siirto",
+      "withReminder": "{{cell}}, muistutus {{reminder}}",
+      "previousPage": "Edelliset kanavat",
+      "nextPage": "Lisää kanavia",
+      "tools": "Päivä, kellonaika ja ryhmä",
+      "keys": "Ruudukossa: nuolinäppäimet ohjelmasta toiseen · Enter tiedot · Välilyönti katso · E muistuta · Vaihto+F10 valikko · Home nyt · Ctrl+←/→ 2 tuntia · Alt+Page Up/Down yksi päivä · Sarkain poistuu ruudukosta",
+      "otherTimeTitle": "Valitse kellonaika",
+      "jump": "Siirry",
+      "at": "Klo {{time}}",
+      "actions": "Toiminnot: {{title}}",
+      "preview": "Esikatselu",
+      "chooseTime": "Valitse kellonaika"
     },
     "player": {
       "label": "Live-soitin",
@@ -10015,12 +10480,14 @@
         "audio": "Ääni",
         "quality": "Laatu",
         "help": "Tämä ohje",
-        "back": "Sulje valikko, muuten poistu soittimesta"
+        "back": "Sulje valikko, muuten poistu soittimesta",
+        "guide": "Opas kuvan päällä"
       },
       "listFiltered": "Suodatettu lista",
       "audioButton": "Ääni: {{track}}",
       "qualityButton": "Laatu: {{quality}}",
-      "audioOmitted": "Tämän kanavan ääni vaatii muunnoksen, eikä sen eristys ole käytettävissä tällä palvelimella. Kuva toistetaan ilman ääntä."
+      "audioOmitted": "Tämän kanavan ääni vaatii muunnoksen, eikä sen eristys ole käytettävissä tällä palvelimella. Kuva toistetaan ilman ääntä.",
+      "guide": "Opas"
     },
     "errors": {
       "unreachable": "{{channel}} ei ole tavoitettavissa juuri nyt. Slouchcat yrittää edelleen.",
@@ -10104,7 +10571,25 @@
     "reminder": {
       "set": "Muistuta minua",
       "startsIn": "{{title}} alkaa {{minutes}} min kuluttua kanavalla {{channel}}",
-      "switchOn": "Katso nyt"
+      "switchOn": "Katso nyt",
+      "at": "Muistutus klo {{time}}",
+      "edit": "Muuta muistutusta",
+      "remove": "Poista muistutus",
+      "leadStart": "ohjelman alkaessa",
+      "leadMinutes": "{{minutes}} min ennen alkua",
+      "leadDefault": "{{lead}} (oletus)",
+      "way": "Muistutus näkyy Slouchcatissa ja tulee tilin ilmoituskanavien kautta.",
+      "saved": "Muistutus tallennettu",
+      "removed": "Muistutus poistettu",
+      "past": "Ohjelma on jo alkanut. Muistutuksia voi asettaa vain tuleville ohjelmille.",
+      "noEpg": "Kanaville, joilla ei ole ohjelmatietoja, ei voi asettaa muistutuksia.",
+      "limit": "Avoimia muistutuksia on jo 200. Poista ensin yksi.",
+      "failed": "Muistutusta ei voitu tallentaa. Yritä uudelleen.",
+      "dialogTitle": "Muistutus: ”{{title}}”",
+      "lead": "Ajankohta",
+      "undo": "Kumoa",
+      "setLabel": "Muistuta ohjelmasta {{title}}",
+      "startsNow": "{{title}} alkaa nyt kanavalla {{channel}}"
     },
     "profile": {
       "block": "Live-TV",
@@ -10130,7 +10615,60 @@
     "tv": {
       "arrangeHint": "OK nostaa rivin. Siirrä ↑ ja ↓ -painikkeilla, OK laskee sen alas, Takaisin peruu.",
       "channelsHint": "OK katsoo · → sydän · Kanava +/− yksi sivu · Numerot: kanava numerolla",
-      "playerHint": "↑ ↓ vaihda kanavaa · ← kanavalista · → tiedot · OK ohjaimet"
+      "playerHint": "↑ ↓ vaihda kanavaa · ← kanavalista · → tiedot · OK ohjaimet",
+      "guideHint": "OK näyttää ohjelman · OK kanavan kohdalla katsoo · Kanava +/− yksi sivu · Numerot: kanava numerolla",
+      "guideOverlayHint": "OK: katso käynnissä oleva ohjelma, tulevasta näytetään tiedot · Takaisin tai Guide sulkee"
+    },
+    "programme": {
+      "channelProgramme": "Kanavan ohjelmisto",
+      "more": "Muut esitysajat",
+      "gone": "Ohjelma ei ole enää ohjelmistossa.",
+      "toGuide": "Oppaaseen",
+      "episode": "Jakso",
+      "year": "Vuosi",
+      "seasonEpisode": "Kausi {{season}}, jakso {{episode}}",
+      "episodeOnly": "Jakso {{episode}}",
+      "details": "Tiedot: {{title}}",
+      "watchLabel": "Katso {{title}} kanavalla {{channel}}",
+      "open": "Tiedot"
+    },
+    "reminders": {
+      "title": "Muistutukset",
+      "count_one": "{{count, number}} muistutus",
+      "count_other": "{{count, number}} muistutusta",
+      "reminds": "Muistutus {{lead}}",
+      "moved": "Aika muuttui",
+      "ambiguous": "Aiemman ohjelmiston mukaan",
+      "editLabel": "Muuta muistutusta: {{title}}",
+      "removeLabel": "Poista muistutus: {{title}}",
+      "empty": {
+        "title": "Ei muistutuksia",
+        "body": "Avaa ohjelma ja valitse ”Muistuta minua”."
+      },
+      "edit": "Muuta",
+      "remove": "Poista",
+      "hint": "Muistutuksen aikaan Slouchcatiin tulee ilmoitus, ja tilin ilmoituskanaviin lähtee viesti. Menneet muistutukset katoavat, kun ohjelma on alkanut."
+    },
+    "search": {
+      "title": "Hae oppaasta",
+      "field": "Hae ohjelmia",
+      "placeholder": "Nimi tai jakson nimi",
+      "when": "Milloin",
+      "week": "Seuraavat 7 päivää",
+      "genre": "Lajityyppi",
+      "allGenres": "Kaikki lajityypit",
+      "start": "Kirjoita nimi tai valitse lajityyppi.",
+      "none": "Ohjelmia ei löytynyt.",
+      "missing_one": "{{count, number}} kanavalla ei ole ohjelmatietoja.",
+      "missing_other": "{{count, number}} kanavalla ei ole ohjelmatietoja.",
+      "inGuide": "Hae TV-oppaasta: ”{{q}}”",
+      "filters": "Haku ja suodattimet",
+      "count_one": "{{count, number}} ohjelma",
+      "count_other": "{{count, number}} ohjelmaa"
+    },
+    "channelProgramme": {
+      "noEpg": "Tällä kanavalla ei ole ohjelmatietoja.",
+      "noDay": "Tälle päivälle ei ole ohjelmatietoja."
     }
   }
 }

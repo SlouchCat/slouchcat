@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} 想看这部剧集。它正在 Seerr 中等待批准。",
   "device_linked_subject": "新设备已连接",
   "device_linked_body": "{{time}}，一台{{kind}}连接到了你的账户。该设备自称“{{name}}”（{{system}}）；这些信息来自设备本身。如果这不是你本人的操作，请在“我的设备”中将该设备退出登录，并更改密码。",
-  "device_kind_tv": "电视"
+  "device_kind_tv": "电视",
+  "live_reminder_subject": "提醒：{{title}}",
+  "live_reminder_body": "{{title}} 将于 {{time}} 在 {{channel}} 开始。",
+  "live_reminder_now": "{{title}} 现在在 {{channel}} 开始（{{time}}）。",
+  "live_reminder_started": "{{title}} 已于 {{minutes}} 分钟前在 {{channel}} 开始（{{time}}）。",
+  "live_reminder_hidden_subject": "节目提醒",
+  "live_reminder_hidden_body": "提醒列表中的一个节目将于 {{time}} 开始。",
+  "live_reminder_hidden_now": "提醒列表中的一个节目现在开始（{{time}}）。",
+  "live_reminder_hidden_started": "提醒列表中的一个节目已于 {{minutes}} 分钟前开始（{{time}}）。",
+  "live_reminder_earlier": "根据之前的节目单：当前节目单中已无法明确找到该节目。",
+  "live_epg_failed_subject": "节目单数据未加载：{{source}}",
+  "live_epg_failed_body": "无法加载来源 {{source}} 的节目单数据（原因：{{code}}）。之前的节目单数据保持不变。",
+  "live_epg_held_body": "来源 {{source}} 的新文件已被暂缓（原因：{{code}}）：其中没有节目，或节目比之前少得多。之前的节目单数据保持不变。仍可在“管理 › 电视直播”中应用。"
 }

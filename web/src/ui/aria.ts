@@ -112,6 +112,7 @@ export {
 export { BOOST_MAX, clampVolume, VOLUME_STEP, VolumeControl } from './VolumeControl';
 // Building blocks of the administration pages (concept 12, 11.2).
 export { ActionMenu, type ActionMenuItem } from './ActionMenu';
+export { ContextMenu } from './ContextMenu';
 export { AdminDensityScope, useDensityPortalProps } from './adminDensity';
 export { AdminPage } from './AdminPage';
 export { BandPanel } from './BandPanel';

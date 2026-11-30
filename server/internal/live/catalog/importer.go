@@ -1,16 +1,19 @@
 package catalog
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/netip"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -157,6 +160,8 @@ type plan struct {
 	// those of them whose name in the list changed: the guard of 07 7.3 step 3 (b) holds a run
 	// when more than 10 % of the stage 1 hits are renamed at once (RD-02).
 	stage1, stage1Renamed int
+	// epgOffer is the site of the XMLTV address the list names (url-tvg, stage 2, Z-6); "" none.
+	epgOffer string
 }
 
 // readState reads the entries of the source, the locks and favourites of its channels.
@@ -203,7 +208,7 @@ func (s *Service) readState(ctx context.Context, sourceID int64) ([]*existing, m
 // the list and in the source, only with a second matching feature (RD-02); stage 2 the
 // fingerprint of the address (M3U); stage 3 the name with group when unique; otherwise new.
 func (s *Service) compare(list *List, acct *xtreamAccount, tg []netguard.Target, ex []*existing, locks map[int64]map[string]bool, favs map[int64]int) *plan {
-	pl := &plan{}
+	pl := &plan{epgOffer: offerSite(list.EPGAddress)}
 	byX := map[int64]*existing{}
 	byTvg := map[string][]*existing{}
 	byFP := map[string][]*existing{}
@@ -552,6 +557,14 @@ func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSourc
 			return err
 		}
 		pl.counts.GroupsSkipped = skipped
+		// Stage 2: the mappings follow tvg-shift of the list (Z-11), and the list offers its
+		// XMLTV address (Z-6).
+		if _, err := q.SyncLiveChannelEPGShift(ctx, liveq.SyncLiveChannelEPGShiftParams{Now: now, SourceID: sourceID}); err != nil {
+			return fmt.Errorf("live epg shift: %w", err)
+		}
+		if err := q.SetLiveSourceEPGOffer(ctx, liveq.SetLiveSourceEPGOfferParams{Site: nullString(pl.epgOffer), ID: sourceID}); err != nil {
+			return fmt.Errorf("live epg offer: %w", err)
+		}
 		if err := s.writeRun(ctx, q, run, pl, "", 0); err != nil {
 			return err
 		}
@@ -568,7 +581,76 @@ func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSourc
 	s.mu.Lock()
 	s.lastApply = time.Since(start)
 	s.mu.Unlock()
+	if err == nil {
+		s.tellEPGMapping(ctx, 0) // new channels and changed ids get mapped (09 5.2)
+	}
 	return err
+}
+
+// OnEPGMapping adds a listener that runs the automatic EPG mapping (package live/epg, stage 2,
+// 09 5.2): after every applied import of a list (epgSourceID 0) and after a merge (the EPG source
+// of the mapping the channel that stays has then, or 0). Listeners run after the commit on the
+// calling goroutine; package catalog never imports live/epg.
+func (s *Service) OnEPGMapping(fn func(ctx context.Context, epgSourceID int64)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.epgFns = append(s.epgFns, fn)
+}
+
+func (s *Service) tellEPGMapping(ctx context.Context, epgSourceID int64) {
+	s.mu.Lock()
+	fns := slices.Clone(s.epgFns)
+	s.mu.Unlock()
+	for _, fn := range fns {
+		fn(ctx, epgSourceID)
+	}
+}
+
+// offerSite is scheme, host and port of an XMLTV address a list names; "" for none or one that is
+// no http or https address.
+func offerSite(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if raw == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return ""
+	}
+	if site := u.Scheme + "://" + u.Host; len(site) <= maxOfferSite {
+		return site
+	}
+	return ""
+}
+
+// maxOfferSite is the bound of live_sources.epg_offer_site.
+const maxOfferSite = 300
+
+// EPGOfferURL returns the XMLTV address the list of a source names (Options.EPGOffer of package
+// live/epg, createLiveEpgSource with offerSourceId): read again from the kept list, because the
+// address may carry a token and is not stored (Z-6). model.ErrNotFound when the source offers
+// none or its kept list is gone.
+func (s *Service) EPGOfferURL(ctx context.Context, sourceID int64) (string, error) {
+	r, err := s.read.GetLiveSource(ctx, sourceID)
+	if err != nil || !r.EpgOfferSite.Valid || (r.Kind != kindURL && r.Kind != kindFile) {
+		return "", model.ErrNotFound
+	}
+	p, err := s.cachePath("sources", sourceFile(sourceID))
+	if err != nil {
+		return "", model.ErrNotFound
+	}
+	b, err := os.ReadFile(p) //nolint:gosec // G304: below <cache>/live
+	if err != nil {
+		return "", model.ErrNotFound
+	}
+	if r.Kind == kindURL {
+		plain, err := s.keys.DecryptBound(string(b), sourceListBinding(sourceID))
+		if err != nil {
+			return "", model.ErrNotFound
+		}
+		b = []byte(plain)
+	}
+	l, err := ParseM3U(bytes.NewReader(b))
+	if err != nil || offerSite(l.EPGAddress) != r.EpgOfferSite.String {
+		return "", model.ErrNotFound
+	}
+	return l.EPGAddress, nil
 }
 
 func (s *Service) fault() error {
@@ -711,6 +793,7 @@ func (s *Service) tombstone(ctx context.Context, q *liveq.Queries, channelID, no
 	for _, del := range []func(context.Context, int64) error{
 		q.DeleteLiveChannelFavorites, q.DeleteLiveChannelRecent, q.DeleteLiveChannelCategories,
 		q.DeleteLiveChannelLocks, q.DeleteLiveChannelGroups, q.DeleteLiveChannelDismissals, q.DeleteLiveChannelStreams,
+		q.DeleteLiveChannelEPG, // stage 2: a tombstone has no EPG mapping (07 3.5)
 	} {
 		if err := del(ctx, channelID); err != nil {
 			return fmt.Errorf("delete live channel data: %w", err)

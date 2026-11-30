@@ -873,6 +873,13 @@ einer EPG-Quelle stehen in `live_net_targets.epg_source_id` (3.2; E-28-25 (a)). 
 die Funktion und ihre Abnahme kommen in Stufe H, mit ihr auch die Tabelle (11.2). Die Tabelle hier braucht dafür
 keine Spalte. Löschen einer EPG-Quelle nimmt ihre Ziele mit.
 
+**So gebaut (Stufe 2, 30. November 2026):** Migration 00094 legt die vier Tabellen nach diesem Entwurf an und baut
+`live_net_targets` mit `epg_source_id` neu (die EPG-Teile der Stufe H kamen nach Stufe 2, `18` 4.6 Nachtrag).
+Dazu kam mit Migration **00095** die Spalte `live_sources.epg_offer_site` (Text, nur Schema, Host und Port, höchstens
+300 Zeichen): der Ort der XMLTV-Adresse, die eine Liste mit `url-tvg` nennt (Stufe-2-Auslegung Z-6, nur ein Angebot).
+Jeder übernommene Import schreibt sie; die ganze Adresse liest der Server beim Übernehmen des Angebots erneut aus
+der aufbewahrten Liste, darum gibt es dafür keine verschlüsselte Spalte.
+
 ```sql
 -- Entwurf, keine Migration
 CREATE TABLE live_epg_sources (
@@ -1636,6 +1643,11 @@ weil sie hinter der PIN liegt. `deliveries` muss beim Neubau `device_linked` aus
 gebaut in `00070_wishes_notifications.sql:57-86` und `00084_device_linked_deliveries.sql:16-30`, Stufe 2. Die
 Kanallisten der Konten (`account_channels.events`) ändern sich im Schema nicht; ihr Nachtrag kommt mit dem
 Erzeuger (Muster 00070, Kopfkommentar).
+
+**So gebaut (Stufe 2, Migration 00093, 30. November 2026):** Der Entwurf oben vergisst die Spalte
+`deliveries.pushed_to` aus `00085` (die Push-Abos, die eine Zustellung erreicht hat, JSON). Der Neubau nimmt sie als
+letzte Spalte mit und kopiert sie mit jeder Zeile. `live_reminder` steht nachträglich nur in den eingeschalteten
+Push-Kanälen bestehender Konten, E-Mail und Telegram bleiben ohne (Stufe-2-Auslegung Z-9).
 
 **Titel in Meldungen nach aussen (SM-56, RT-07):** E-Mail, Push und Telegram zu Aufnahmen und Erinnerungen nennen
 **ab Werk keinen Titel und keinen Sender**, nur die Art und den Profilnamen («Eine Aufnahme ist fertig»); die

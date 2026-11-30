@@ -2619,7 +2619,14 @@
         "drm": "Stream chráněný proti kopírování (DRM).",
         "url_missing": "Chybí adresa.",
         "bad_url": "Neplatná adresa.",
-        "name_missing": "Chybí název."
+        "name_missing": "Chybí název.",
+        "format_unknown": "Formát nebyl rozpoznán.",
+        "nested_compression": "Soubor je zabalen vícekrát. Slouchcat rozbalí jen jednu vrstvu.",
+        "zip_entries": "Archiv zip musí obsahovat právě jeden soubor.",
+        "charset_unknown": "Neznámá znaková sada.",
+        "not_xmltv": "Soubor není ve formátu XMLTV.",
+        "epgTooLarge": "Soubor s daty o programu je příliš velký.",
+        "disk_reserve": "V úložišti není pro tento soubor dost místa."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -2680,7 +2687,8 @@
         "steps": {
           "source": "Přidat zdroj",
           "channels": "Zkontrolovat kanály",
-          "accounts": "Povolit účtům"
+          "accounts": "Povolit účtům",
+          "epg": "Přidat data o programu"
         }
       },
       "attention": {
@@ -2697,12 +2705,22 @@
           "source_host_mismatch": "Zdroj „{{source}}“ uvádí hostitele mimo své původy; přístupové údaje tam neodcházejí.",
           "other": "Živé TV hlásí problém od {{time}}.",
           "multicast_no_packets": "Kanál {{channel}} od {{time}} nepřijímá žádné multicastové pakety. Pravděpodobně chybí síť pro multicast. Viz návod k instalaci.",
-          "source_held": "Nový seznam zdroje „{{source}}“ je zadržen: najednou se změnilo příliš mnoho. Dosavadní kanály zůstávají."
+          "source_held": "Nový seznam zdroje „{{source}}“ je zadržen: najednou se změnilo příliš mnoho. Dosavadní kanály zůstávají.",
+          "epg_import_failed": "Data o programu ze zdroje „{{source}}“ se nepodařilo načíst: {{reason}} Dosavadní data o programu zůstávají.",
+          "epg_held": "Nový soubor zdroje „{{source}}“ je zadržen: obsahuje mnohem méně pořadů než dosud. Dosavadní data o programu zůstávají.",
+          "channels_without_epg_one": "{{count}} aktivní kanál bez dat o programu.",
+          "channels_without_epg_few": "{{count}} aktivní kanály bez dat o programu.",
+          "channels_without_epg_many": "{{count}} aktivního kanálu bez dat o programu.",
+          "channels_without_epg_other": "{{count}} aktivních kanálů bez dat o programu.",
+          "reminders_paused": "Připomínky čekají: typ úlohy „Doručit připomínku“ je pozastaven."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
           "source": "Zobrazit zdroj",
-          "edit": "Upravit zdroj"
+          "edit": "Upravit zdroj",
+          "epgSource": "Otevřít data o programu",
+          "mapping": "Otevřít přiřazení",
+          "jobs": "Otevřít úlohy na pozadí"
         },
         "all": "Vše v živé TV"
       },
@@ -2752,6 +2770,16 @@
           "ring": "Startovací vyrovnávací paměti v RAM",
           "ringOf": "{{used}} z {{budget}}",
           "missing": "– (v tomto systému nedostupné)"
+        },
+        "epg": {
+          "title": "Data o programu",
+          "open": "Otevřít EPG",
+          "none": "Zatím žádná data o programu. Televize přesto funguje.",
+          "asOf": "Stav k",
+          "until": "Sahají do",
+          "sources": "Zdroje",
+          "warnings": "Varování",
+          "without": "Aktivní kanály bez dat o programu"
         }
       },
       "sources": {
@@ -3238,7 +3266,8 @@
           "streams": "Zdroje",
           "technical": "Technika",
           "availability": "Dostupnost",
-          "usage": "Využití"
+          "usage": "Využití",
+          "epg": "Data o programu"
         },
         "name": "Název",
         "resetName": "Vrátit název ze zdroje",
@@ -3691,8 +3720,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Jen stahování přes HTTP nebo HTTPS: tak si zdroj EPG stahuje svůj soubor."
+        },
+        "epgIntro": "Povolte jednotlivě každé zařízení v domácí síti, ze kterého tento zdroj EPG stahuje svůj soubor: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 8080. Název hostitele Slouchcat při kontrole přeloží. Loopback a samotný server nejsou povoleny nikdy."
       },
       "refresh": {
         "byHand": "jen ručně",
@@ -3887,7 +3918,8 @@
           "name": "Název",
           "logo": "Logo",
           "number": "Číslo",
-          "countryLanguageCategories": "Země, jazyk, kategorie"
+          "countryLanguageCategories": "Země, jazyk, kategorie",
+          "epg": "Data o programu z"
         },
         "from": "z kanálu „{{name}}“",
         "logoOf": "Logo kanálu „{{name}}“",
@@ -3914,6 +3946,413 @@
         "done_few": "„{{name}}“ má teď {{number}} zdroje v tomto pořadí.",
         "done_many": "„{{name}}“ má teď {{number}} zdroje v tomto pořadí.",
         "done_other": "„{{name}}“ má teď {{number}} zdrojů v tomto pořadí."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Data o programu pro průvodce, připomínky a vyhledávání v průvodci. Výpadek televizi nenaruší.",
+        "tabs": {
+          "label": "Zdroje a přiřazení dat o programu",
+          "sources": "Zdroje",
+          "mapping": "Přiřazení"
+        },
+        "kind": {
+          "url": "Adresa XMLTV",
+          "file": "Soubor XMLTV",
+          "xtream": "z přístupu Xtream"
+        },
+        "state": {
+          "new": "zatím nenačteno",
+          "ok": "úspěšně",
+          "unchanged": "beze změny",
+          "failed": "selhalo",
+          "held": "zadrženo",
+          "running": "načítá se…"
+        },
+        "outcome": {
+          "running": "probíhá",
+          "ok": "úspěšně",
+          "unchanged": "beze změny",
+          "failed": "selhalo",
+          "held": "zadrženo"
+        },
+        "fileMissing": "Soubor chybí, nahrajte ho znovu",
+        "shift": {
+          "none": "žádná",
+          "minutes_one": "{{count}} min",
+          "minutes_few": "{{count}} min",
+          "minutes_many": "{{count}} min",
+          "minutes_other": "{{count}} min",
+          "hours_one": "{{count}} h",
+          "hours_few": "{{count}} h",
+          "hours_many": "{{count}} h",
+          "hours_other": "{{count}} h",
+          "hoursMinutes": "{{hours}} h {{minutes}} min",
+          "later": "o {{duration}} později",
+          "earlier": "o {{duration}} dříve"
+        },
+        "sources": {
+          "add": "Přidat zdroj EPG",
+          "caption": "Zdroje EPG",
+          "columns": {
+            "name": "Název",
+            "kind": "Typ",
+            "every": "Interval",
+            "state": "Poslední import",
+            "channels": "Kanály",
+            "programmes": "Pořady",
+            "until": "Sahají do",
+            "order": "Pořadí",
+            "actions": "Akce"
+          },
+          "byUpload": "jen novým nahráním",
+          "load": "Načíst teď",
+          "loadLabel": "Načíst „{{name}}“ teď",
+          "test": "Otestovat",
+          "testLabel": "Otestovat „{{name}}“",
+          "edit": "Upravit",
+          "remove": "Odebrat…",
+          "loading": "„{{name}}“: Slouchcat teď načítá data o programu.",
+          "accepting": "„{{name}}“: Slouchcat přebírá zadržený soubor.",
+          "ordered": "Pořadí uloženo.",
+          "removed": "Zdroj EPG „{{name}}“ odebrán.",
+          "created": "Zdroj „{{name}}“ přidán. Slouchcat teď poprvé načítá data o programu.",
+          "saved": "Zdroj „{{name}}“ uložen.",
+          "failedTitle": "Import „{{name}}“ selhal: {{reason}}",
+          "failedBody": "Dosavadní data o programu zůstávají aktivní, sahají do {{until}}. Televize běží bez přerušení.",
+          "failedBodyEmpty": "Z tohoto zdroje zatím nejsou žádná data o programu. Televize běží bez přerušení.",
+          "retry": "Načíst znovu teď",
+          "showRuns": "Zobrazit spuštění",
+          "heldTitle": "„{{name}}“: nový soubor zadržen",
+          "heldBody": "Nový soubor obsahuje mnohem méně pořadů než dosud. Slouchcat ponechá dosavadní data o programu, dokud nerozhodnete. Pokud soubor přesto převezmete, nahradí dosavadní data.",
+          "acceptHeld": "Přesto převzít",
+          "testOf": "Test „{{name}}“",
+          "empty": "Zatím žádná data o programu. Televize funguje i bez nich, ale chybí průvodce, připomínky a vyhledávání v průvodci.",
+          "orderHelp": "Pořadí platí jen pro automatické přiřazení: Slouchcat hledá ID kanálu nejdřív ve zdroji, který je v seznamu nejvýše.",
+          "stale": "Data o programu z {{time}}",
+          "removeTitle": "Odebrat zdroj EPG „{{name}}“?",
+          "removeData": "Kanály ({{channels}}) a pořady ({{programmes}}) tohoto zdroje zmizí z průvodce.",
+          "removeMapped_one": "Je k němu přiřazen {{number}} kanál. Poté zůstane bez přiřazení a automatické přiřazení pro něj bude hledat znovu.",
+          "removeMapped_few": "Jsou k němu přiřazeny {{number}} kanály. Poté zůstanou bez přiřazení a automatické přiřazení pro ně bude hledat znovu.",
+          "removeMapped_many": "Je k němu přiřazeno {{number}} kanálu. Poté zůstanou bez přiřazení a automatické přiřazení pro ně bude hledat znovu.",
+          "removeMapped_other": "Je k němu přiřazeno {{number}} kanálů. Poté zůstanou bez přiřazení a automatické přiřazení pro ně bude hledat znovu.",
+          "removeTv": "Samotná televize běží dál.",
+          "removeAction": "Odebrat",
+          "keptOld": "Dosavadní data o programu zůstávají.",
+          "runCounts": "Převzato kanálů: {{channels}} · pořadů: {{programmes}}",
+          "details": {
+            "site": "Adresa",
+            "file": "nahraný soubor",
+            "xtream": "přes zdroj „{{name}}“",
+            "times": "Časy",
+            "next": "Příští stažení",
+            "asOf": "Poslední úspěšný import",
+            "mapped": "Přiřazené kanály",
+            "runs": "Poslední spuštění",
+            "noRuns": "Zatím žádná spuštění."
+          },
+          "hints_one": "{{count, number}} upozornění",
+          "hints_few": "{{count, number}} upozornění",
+          "hints_many": "{{count, number}} upozornění",
+          "hints_other": "{{count, number}} upozornění",
+          "hintFailed_one": "{{number}} import selhal",
+          "hintFailed_few": "{{number}} importy selhaly",
+          "hintFailed_many": "{{number}} importu selhalo",
+          "hintFailed_other": "{{number}} importů selhalo",
+          "hintHeld_one": "{{number}} soubor zadržen",
+          "hintHeld_few": "{{number}} soubory zadrženy",
+          "hintHeld_many": "{{number}} souboru zadrženo",
+          "hintHeld_other": "{{number}} souborů zadrženo",
+          "hintOffer_one": "{{number}} nabídka ze seznamu",
+          "hintOffer_few": "{{number}} nabídky ze seznamů",
+          "hintOffer_many": "{{number}} nabídky ze seznamů",
+          "hintOffer_other": "{{number}} nabídek ze seznamů"
+        },
+        "offer": {
+          "title": "Seznam „{{name}}“ uvádí data o programu",
+          "body": "Adresa dat o programu: {{site}}. Slouchcat ji nikdy nestahuje sám, jen když ji přidáte jako zdroj EPG, a jen z internetu, nikdy z domácí sítě.",
+          "action": "Přidat jako zdroj EPG"
+        },
+        "form": {
+          "addTitle": "Přidat zdroj EPG",
+          "addSubtitle": "Data o programu ve formátu XMLTV",
+          "editTitle": "Změnit zdroj EPG „{{name}}“",
+          "close": "Zavřít",
+          "name": "Název",
+          "nameHelp": "Pod tímto názvem se zdroj zobrazí ve správě.",
+          "nameMissing": "Zadejte název zdroje.",
+          "kind": "Odkud data o programu pocházejí?",
+          "kindHelp": {
+            "url": "Slouchcat pravidelně stahuje soubor z této adresy.",
+            "file": "Soubor, který nahrajete. Změní se až novým nahráním.",
+            "xtream": "Slouchcat stahuje data o programu přes stejný přístup Xtream jako seznam kanálů. Přístupové údaje jsou uloženy jen tam."
+          },
+          "offerName": "Data o programu z „{{name}}“",
+          "offerLabel": "Adresa ze seznamu „{{name}}“",
+          "offerChip": "ze seznamu",
+          "offerHelp": "Jen adresy na internetu. Slouchcat soubor stáhne, až když zdroj přidáte.",
+          "offerOther": "Zadat jinou adresu",
+          "url": "Adresa souboru XMLTV",
+          "urlHelp": "http nebo https. Zabalené soubory (gzip, zip, bzip2) Slouchcat přečte sám. Po uložení se zobrazí jen schéma, hostitel a port.",
+          "urlMissing": "Zadejte adresu souboru XMLTV.",
+          "file": "Soubor XMLTV",
+          "fileStored": "Soubor je uložen.",
+          "fileHelp": "Nejvýše 1 GB, i zabalený (gzip, zip s právě jedním souborem, bzip2). Slouchcat rozpozná formát podle obsahu.",
+          "fileTooLarge": "Soubor je větší než 1 GB.",
+          "xtream": "Přístup Xtream",
+          "xtreamHelp": "Data o programu přicházejí přes přístupové údaje tohoto zdroje; jeho pevné cíle v domácí síti platí i zde.",
+          "xtreamPick": "Vybrat přístup",
+          "xtreamMissing": "Vyberte přístup Xtream.",
+          "noXtream": "Zatím neexistuje žádný zdroj Xtream. Nejdřív ho přidejte v části „Zdroje“.",
+          "panels": {
+            "times": "Stahování a časy"
+          },
+          "noInterval": "jen novým nahráním",
+          "zoneSummary": "Časové pásmo souboru: {{zone}}",
+          "shiftSummary": "Korekce času: {{shift}}",
+          "every": "Aktualizace",
+          "everyHelp": "Výchozí: každých 24 hodin. Většina zdrojů obnovuje data jednou denně.",
+          "zone": "Časové pásmo, když ho soubor neuvádí",
+          "zoneHelp": "Platí jen pro časy bez posunu vůči UTC. XMLTV pak vyžaduje UTC; Slouchcat pásmo nikdy nehádá.",
+          "zoneUtc": "UTC (výchozí)",
+          "shift": "Korekce času",
+          "shiftHelp": "Jen pro zdroje se špatnými časy. Působí na všechny časy tohoto zdroje. Výsledek ověřte pomocí „Otestovat zdroj“.",
+          "testTitle": "Otestovat zdroj",
+          "testHelp": "Slouchcat přečte nejvýše prvních 5 MB, nic neuloží a ukáže, co podle tohoto zdroje právě běží.",
+          "save": "Uložit",
+          "create": "Přidat zdroj",
+          "revokeImport": "Probíhající import tohoto zdroje se přeruší."
+        },
+        "test": {
+          "action": "Otestovat zdroj",
+          "failed": "Test selhal",
+          "ok": "Data o programu rozpoznána",
+          "offset": "Místo chyby: bajt {{offset}} rozbaleného souboru.",
+          "compression": "Komprese",
+          "packed": {
+            "none": "nezabaleno",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Přečteno",
+          "truncated": "jen začátek souboru",
+          "channels": "Kanály",
+          "programmes": "Pořady",
+          "span": "Období",
+          "spanValue": "{{from}} až {{to}}",
+          "offsets": "Posun vůči UTC v souboru",
+          "noOffsets": "žádný; časy se berou jako {{zone}}",
+          "nowTitle": "Podle tohoto zdroje teď běží",
+          "nowNone": "V přečtené části teď nic neběží.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "teď nic"
+        },
+        "held": {
+          "noProgrammes": "Zadrženo: žádné pořady pro přiřazené kanály",
+          "shrunk": "Zadrženo: počet pořadů jen {{after}} místo {{before}}"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} pořad bez názvu přeskočen",
+          "title_missing_few": "{{number}} pořady bez názvu přeskočeny",
+          "title_missing_many": "{{number}} pořadu bez názvu přeskočeno",
+          "title_missing_other": "{{number}} pořadů bez názvu přeskočeno",
+          "start_invalid_one": "{{number}} pořad s nečitelným začátkem přeskočen",
+          "start_invalid_few": "{{number}} pořady s nečitelným začátkem přeskočeny",
+          "start_invalid_many": "{{number}} pořadu s nečitelným začátkem přeskočeno",
+          "start_invalid_other": "{{number}} pořadů s nečitelným začátkem přeskočeno",
+          "stop_before_start_one": "{{number}} pořad s koncem před začátkem přeskočen",
+          "stop_before_start_few": "{{number}} pořady s koncem před začátkem přeskočeny",
+          "stop_before_start_many": "{{number}} pořadu s koncem před začátkem přeskočeno",
+          "stop_before_start_other": "{{number}} pořadů s koncem před začátkem přeskočeno",
+          "too_long_one": "{{number}} pořad delší než 24 hodin přeskočen",
+          "too_long_few": "{{number}} pořady delší než 24 hodin přeskočeny",
+          "too_long_many": "{{number}} pořadu delšího než 24 hodin přeskočeno",
+          "too_long_other": "{{number}} pořadů delších než 24 hodin přeskočeno",
+          "very_short_one": "{{number}} pořad kratší než 1 minuta",
+          "very_short_few": "{{number}} pořady kratší než 1 minuta",
+          "very_short_many": "{{number}} pořadu kratšího než 1 minuta",
+          "very_short_other": "{{number}} pořadů kratších než 1 minuta",
+          "end_derived_one": "{{number}} pořad bez konce: konec odvozen z následujícího pořadu",
+          "end_derived_few": "{{number}} pořady bez konce: konec odvozen z následujícího pořadu",
+          "end_derived_many": "{{number}} pořadu bez konce: konec odvozen z následujícího pořadu",
+          "end_derived_other": "{{number}} pořadů bez konce: konec odvozen z následujícího pořadu",
+          "end_unknown_one": "{{number}} pořad s neznámým koncem",
+          "end_unknown_few": "{{number}} pořady s neznámým koncem",
+          "end_unknown_many": "{{number}} pořadu s neznámým koncem",
+          "end_unknown_other": "{{number}} pořadů s neznámým koncem",
+          "time_derived_one": "{{number}} čas spadal do hodiny, která při přechodu na letní čas vypadne, a byl posunut ({{zone}})",
+          "time_derived_few": "{{number}} časy spadaly do hodiny, která při přechodu na letní čas vypadne, a byly posunuty ({{zone}})",
+          "time_derived_many": "{{number}} času spadalo do hodiny, která při přechodu na letní čas vypadne, a bylo posunuto ({{zone}})",
+          "time_derived_other": "{{number}} časů spadalo do hodiny, která při přechodu na letní čas vypadne, a bylo posunuto ({{zone}})",
+          "time_ambiguous_one": "{{number}} čas spadal do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
+          "time_ambiguous_few": "{{number}} časy spadaly do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
+          "time_ambiguous_many": "{{number}} času spadalo do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
+          "time_ambiguous_other": "{{number}} časů spadalo do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
+          "overlap_one": "{{number}} překryv",
+          "overlap_few": "{{number}} překryvy",
+          "overlap_many": "{{number}} překryvu",
+          "overlap_other": "{{number}} překryvů",
+          "duplicate_one": "{{number}} duplicitní pořad odstraněn",
+          "duplicate_few": "{{number}} duplicitní pořady odstraněny",
+          "duplicate_many": "{{number}} duplicitního pořadu odstraněno",
+          "duplicate_other": "{{number}} duplicitních pořadů odstraněno",
+          "unknown_channel_one": "{{number}} pořad pro neznámý kanál přeskočen",
+          "unknown_channel_few": "{{number}} pořady pro neznámé kanály přeskočeny",
+          "unknown_channel_many": "{{number}} pořadu pro neznámé kanály přeskočeno",
+          "unknown_channel_other": "{{number}} pořadů pro neznámé kanály přeskočeno",
+          "control_chars_one": "{{number}} nepovolený řídicí znak odstraněn",
+          "control_chars_few": "{{number}} nepovolené řídicí znaky odstraněny",
+          "control_chars_many": "{{number}} nepovoleného řídicího znaku odstraněno",
+          "control_chars_other": "{{number}} nepovolených řídicích znaků odstraněno",
+          "truncated_one": "{{number}} příliš dlouhý údaj zkrácen",
+          "truncated_few": "{{number}} příliš dlouhé údaje zkráceny",
+          "truncated_many": "{{number}} příliš dlouhého údaje zkráceno",
+          "truncated_other": "{{number}} příliš dlouhých údajů zkráceno",
+          "over_daily_cap_one": "{{number}} pořad nad 500 na kanál a den přeskočen",
+          "over_daily_cap_few": "{{number}} pořady nad 500 na kanál a den přeskočeny",
+          "over_daily_cap_many": "{{number}} pořadu nad 500 na kanál a den přeskočeno",
+          "over_daily_cap_other": "{{number}} pořadů nad 500 na kanál a den přeskočeno",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "Hledat kanál EPG",
+          "placeholder": "například „ZDFinfo“",
+          "min": "Zadejte alespoň dva znaky.",
+          "none": "Žádný kanál EPG nebyl nalezen.",
+          "results": "Výsledky",
+          "noNext": "v příštích hodinách žádné pořady",
+          "pick": "Přiřadit",
+          "pickLabel": "Přiřadit {{channel}} ze zdroje „{{source}}“ ke kanálu „{{name}}“",
+          "help": "Pro každý kanál platí právě jeden zdroj. Volba se počítá jako „ručně“ a přetrvá každou aktualizaci.",
+          "title": "Vybrat kanál EPG pro „{{name}}“",
+          "subtitle": "Hledání ve všech kanálech všech zdrojů EPG"
+        },
+        "mapping": {
+          "intro": "Která data o programu patří ke kterému kanálu. Ke každému kanálu právě jeden kanál EPG.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "stejné ID Xtream",
+            "tvg_id": "stejné ID (tvg-id)",
+            "suggestion": "návrh potvrzen",
+            "admin": "vybráno ručně",
+            "rank": "podobný název (skóre {{rank}})",
+            "none": "záměrně bez dat o programu",
+            "missing": "nenalezen žádný odpovídající kanál"
+          },
+          "columns": {
+            "channel": "Kanál",
+            "target": "Přiřazení",
+            "mode": "Typ",
+            "reason": "Důvod",
+            "preview": "Náhled",
+            "actions": "Akce"
+          },
+          "mode": {
+            "auto": "automaticky",
+            "suggested": "nejisté",
+            "manual": "ručně",
+            "missing": "chybí",
+            "none": "záměrně bez",
+            "orphaned": "osiřelé"
+          },
+          "filter": {
+            "label": "Filtrovat přiřazení",
+            "all": "Vše",
+            "auto": "Automaticky, jisté",
+            "suggested": "Nejisté",
+            "manual": "Ručně",
+            "missing": "Chybí",
+            "none": "Záměrně bez",
+            "orphaned": "Osiřelé"
+          },
+          "inactive": "neaktivní",
+          "suggestion": "Návrh: {{target}}",
+          "noTarget": "nepřiřazeno",
+          "orphanedSince": "chybí ve zdroji od {{time}}",
+          "noPreview": "v příštích hodinách žádné pořady",
+          "confirm": "Potvrdit",
+          "confirmLabel": "Potvrdit návrh pro „{{name}}“",
+          "change": "Změnit…",
+          "changeLabel": "Změnit přiřazení kanálu „{{name}}“",
+          "remove": "Odebrat přiřazení",
+          "without": "Bez dat o programu",
+          "confirmed": "Přiřazení pro „{{name}}“ potvrzeno; nyní se počítá jako „ručně“.",
+          "acceptedAll_one": "Přijat {{number}} návrh.",
+          "acceptedAll_few": "Přijaty {{number}} návrhy.",
+          "acceptedAll_many": "Přijato {{number}} návrhu.",
+          "acceptedAll_other": "Přijato {{number}} návrhů.",
+          "removed": "Přiřazení kanálu „{{name}}“ odebráno.",
+          "withoutDone": "Kanál „{{name}}“ zůstává záměrně bez dat o programu.",
+          "saved": "Kanál „{{name}}“ je teď přiřazen k „{{target}}“.",
+          "waiting_one": "{{number}} návrh čeká na vaši kontrolu",
+          "waiting_few": "{{number}} návrhy čekají na vaši kontrolu",
+          "waiting_many": "{{number}} návrhu čeká na vaši kontrolu",
+          "waiting_other": "{{number}} návrhů čeká na vaši kontrolu",
+          "waitingBody": "U návrhu souhlasí jen název. Slouchcat podle názvu nikdy nepřiřazuje sám, aby žádný kanál potichu nedostal chybná data o programu. Potvrzujte jednotlivě, nebo přijměte všechny jednoznačné.",
+          "showSuggested": "Zobrazit návrhy",
+          "acceptAll": "Přijmout všechny jisté",
+          "acceptAllTitle": "Přijmout všechny jednoznačné návrhy?",
+          "acceptAllBody": "Každý návrh, u kterého má stejný název právě jeden kanál EPG (skóre 90), se stane přiřazením „ručně“. Přetrvá každou aktualizaci. Návrhy nejdřív zkontrolujte v seznamu.",
+          "acceptAllAction": "Přijmout",
+          "search": "Hledat kanály",
+          "searchPlaceholder": "Název kanálu",
+          "noMatch": "Filtru a hledání neodpovídá žádné přiřazení.",
+          "empty": "Zatím žádné kanály. Nejdřív přidejte zdroj.",
+          "showAll": "Zobrazit vše",
+          "count_one": "{{number}} kanál",
+          "count_few": "{{number}} kanály",
+          "count_many": "{{number}} kanálu",
+          "count_other": "{{number}} kanálů",
+          "caption": "Přiřazení kanálů",
+          "oneSource": "Pro každý kanál platí právě jeden zdroj. Ruční přiřazení přetrvají každou aktualizaci zdrojů a dat o programu.",
+          "auto": "Přiřadit automaticky",
+          "autoDone_one": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstává {{remaining}} kanál.",
+          "autoDone_few": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstávají {{remaining}} kanály.",
+          "autoDone_many": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstává {{remaining}} kanálu.",
+          "autoDone_other": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstává {{remaining}} kanálů.",
+          "more": "Zobrazit více"
+        },
+        "editor": {
+          "suggestion": "Návrh",
+          "until": "Data o programu do",
+          "none": "Tento kanál záměrně nemá data o programu.",
+          "next": "Nejbližší pořady",
+          "noNext": "V této době žádná data o programu.",
+          "confirm": "Přijmout návrh",
+          "change": "Vybrat jiný kanál EPG"
+        },
+        "settings": {
+          "title": "Nastavení",
+          "daysMeta_one": "Dopředu {{count}} den",
+          "daysMeta_few": "Dopředu {{count}} dny",
+          "daysMeta_many": "Dopředu {{count}} dne",
+          "daysMeta_other": "Dopředu {{count}} dní",
+          "lookbackMeta_one": "Zpět {{count}} h",
+          "lookbackMeta_few": "Zpět {{count}} h",
+          "lookbackMeta_many": "Zpět {{count}} h",
+          "lookbackMeta_other": "Zpět {{count}} h",
+          "daysValue_one": "{{count}} den",
+          "daysValue_few": "{{count}} dny",
+          "daysValue_many": "{{count}} dne",
+          "daysValue_other": "{{count}} dní",
+          "lookbackValue_one": "{{count}} hodina",
+          "lookbackValue_few": "{{count}} hodiny",
+          "lookbackValue_many": "{{count}} hodiny",
+          "lookbackValue_other": "{{count}} hodin",
+          "imagesOn": "obrázky pořadů zapnuty",
+          "imagesOff": "obrázky pořadů vypnuty",
+          "days": "Rozsah dopředu",
+          "daysHelp": "Tak daleko do budoucnosti sahá průvodce. Pořady, které začínají později, Slouchcat nepřevezme.",
+          "lookback": "Rozsah zpět",
+          "lookbackHelp": "Tak dlouho zůstanou minulé pořady viditelné, například jako „běželo v …“.",
+          "images": "Načítat obrázky pořadů",
+          "imagesHelp": "Slouchcat stahuje obrázky k pořadům sám, jen z internetu, a předává je přes server. Vypnuto: žádné obrázky pořadů, méně stahování.",
+          "tvRuns": "Výpadek dat o programu televizi neovlivní. Jen průvodce, připomínky a vyhledávání v průvodci pak mohou být zastaralé.",
+          "backup": "Data o programu jsou ve vlastním souboru a nejsou součástí zálohy. Po obnově je Slouchcat načte znovu; nahrané soubory nahrajete znovu.",
+          "save": "Uložit nastavení",
+          "saved": "Nastavení uloženo."
+        }
       }
     },
     "editor": {
@@ -6024,6 +6463,9 @@
       },
       "wishes": {
         "title": "Přání"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -7180,7 +7622,8 @@
         "title": "Živé TV v záloze",
         "summary": "Zdroje a kanály, žádné vyrovnávací paměti",
         "holds": "Nahrávky a vyrovnávací paměti nejsou součástí zálohy. Zálohují se zdroje, kanály, přiřazení a plány.",
-        "secrets": "Záloha bez tajných údajů vymaže přístupové údaje zdrojů. Po obnově zadáte přístupy ke zdrojům znovu."
+        "secrets": "Záloha bez tajných údajů vymaže přístupové údaje zdrojů. Po obnově zadáte přístupy ke zdrojům znovu.",
+        "epg": "Data o programu jsou ve vlastním souboru a po obnově se načtou znovu."
       }
     },
     "restart": {
@@ -7382,7 +7825,8 @@
         "backlog": "fronta asi {{duration}}",
         "free": "volný",
         "noEstimate": "bez odhadu",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Data o programu"
       },
       "pausedBanner": {
         "title_one": "{{count}} úloha pozastavena",
@@ -7905,6 +8349,26 @@
           "name": "Seznamy kanálů podle plánu",
           "description": "Každou minutu zkontroluje, které zdroje jsou na řadě, a pro každý z nich spustí aktualizaci.",
           "trigger": "Plán každou minutu: zdroje s „Automaticky aktualizovat“"
+        },
+        "livetv_epg_poll": {
+          "name": "Data o programu podle plánu",
+          "description": "Zkontroluje, které zdroje EPG jsou na řadě, a pro každý z nich spustí import.",
+          "trigger": "Plán každých 15 minut: zdroje EPG s intervalem"
+        },
+        "livetv_epg_import": {
+          "name": "Načíst data o programu",
+          "description": "Stáhne soubor zdroje EPG, čte ho po částech a nahrazuje pořady kanál po kanálu. Chyba ponechá dosavadní data o programu.",
+          "trigger": "interval zdroje EPG, „Načíst teď“, přidání zdroje a „Přesto převzít“"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Přizpůsobit připomínky změnám programu",
+          "description": "Po importu porovná připomínky s novými daty o programu: přesunuté pořady si připomínku vezmou s sebou, zmizelé to ohlásí.",
+          "trigger": "po každém importu dat o programu"
+        },
+        "livetv_reminder_fire": {
+          "name": "Doručit připomínku",
+          "description": "Ohlásí pořad před jeho začátkem ve zvonečku a v kanálech upozornění účtu.",
+          "trigger": "u každé připomínky ve zvolený čas"
         }
       },
       "tabs": {
@@ -7942,7 +8406,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualizace pozastaveny",
-      "livetvPause": "Pozastavení zastaví importy a kontroly, nikdy příjem.",
+      "livetvPause": "Pozastavení zastaví importy, kontroly a připomínky, nikdy příjem.",
       "filter": {
         "label": "Filtrovat typy úloh podle stavu",
         "all": "Vše",
@@ -9418,7 +9882,18 @@
     "wish_season_available": "Řada z vašeho přání je k dispozici",
     "wish_approved": "Vaše přání je schváleno",
     "wish_declined": "Vaše přání bylo zamítnuto",
-    "wish_failed": "Vaše přání selhalo"
+    "wish_failed": "Vaše přání selhalo",
+    "live_reminder": "Připomínka pořadu",
+    "live_reminder_dropped": "Připomínka zrušena",
+    "live_schedule_moved": "Pořad přesunut",
+    "live": {
+      "startsAt": "{{title}} v {{time}} na kanálu {{channel}}",
+      "movedTo": "{{title}} nově začíná v {{time}} na kanálu {{channel}}",
+      "gone": "{{title}} už není v programu.",
+      "programme": "Pořad"
+    },
+    "other": "Upozornění",
+    "otherBody": "Tato verze aplikace tento druh upozornění zatím nezná."
   },
   "settings": {
     "devices": {
@@ -9544,7 +10019,8 @@
         "wish_status": "Přání: schválena, zamítnuta, selhala",
         "wish_review": "Přání: nutné schválení",
         "help": "Pro které události se zpráva posílá.",
-        "helpAdmin": "Pro které události se zpráva posílá. „Chyby“ jsou jen pro správce."
+        "helpAdmin": "Pro které události se zpráva posílá. „Chyby“ jsou jen pro správce.",
+        "live_reminder": "Živé TV: připomínky"
       },
       "unavailable": {
         "body": "Hlavní uživatel tento kanál nastavuje ve správě v části Integrace.",
@@ -9612,7 +10088,12 @@
       "testSent": "Zkušební zpráva odeslána.",
       "unsaved": "Neuložené změny",
       "enabledHelp": "Platí pro celý účet se všemi profily.",
-      "noEvents": "Žádné"
+      "noEvents": "Žádné",
+      "liveTitles": {
+        "label": "Uvádět název a kanál ve zprávách mimo Slouchcat",
+        "help": "Platí jen pro tento profil. Se zapnutým přepínačem uvádějí e-mail, push a Telegram v připomínkách název a kanál, bez něj jen čas. Zvonek ve Slouchcatu je uvádí vždy.",
+        "pinLocked": "Tento profil má PIN: zprávy mimo Slouchcat nikdy neuvádějí název a kanál."
+      }
     }
   },
   "announcements": {
@@ -10567,7 +11048,9 @@
       "empty": {
         "title": "Zatím žádné kanály",
         "body": "Kanály se zde zobrazí, jakmile je správce serveru nastaví."
-      }
+      },
+      "guideHint": "Co běží a co následuje",
+      "remindersHint": "Pořady, které vám Slouchcat připomene"
     },
     "channels": {
       "title": "Kanály",
@@ -10691,14 +11174,58 @@
       "next": "Potom",
       "from": "od {{time}}",
       "remaining": "zbývá {{minutes}} min",
-      "past": "Pořad skončil. Slouchcat nenabízí zmeškané pořady."
+      "past": "Pořad skončil. Slouchcat nenabízí zmeškané pořady.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Konec neznámý",
+      "running": "Právě běží",
+      "ended": "Skončilo",
+      "duration": "{{minutes}} min",
+      "new": "Nové",
+      "asOf": "Data o programu ze dne {{date}}",
+      "stale": "Data o programu se nepodařilo aktualizovat. Zobrazuje se stav ze dne {{date}}.",
+      "rebuilding": "Data o programu se právě znovu sestavují. Sledovat televizi můžete i tak."
     },
     "guide": {
       "jumpNow": "Teď",
       "today": "Dnes",
       "tomorrow": "Zítra",
       "primeTime": "Hlavní vysílací čas",
-      "searchProgram": "Hledat v průvodci"
+      "searchProgram": "Hledat v průvodci",
+      "day": "Den",
+      "time": "Čas",
+      "morning": "Ráno",
+      "noon": "Poledne",
+      "evening": "Podvečer",
+      "late": "Pozdní večer",
+      "night": "Noc",
+      "otherTime": "Jiný čas…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "O 2 hodiny zpět",
+      "laterLabel": "O 2 hodiny dopředu",
+      "noEarlier": "Dál zpět už nic není.",
+      "noLater": "Průvodce dál nesahá.",
+      "page": "Kanály {{from}}–{{to}} z {{count}}",
+      "noChannels": {
+        "title": "V této skupině nejsou žádné kanály",
+        "body": "Vyberte jinou skupinu."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, právě běží",
+      "notInGroup": "Kanál {{channel}} nepatří do vybrané skupiny.",
+      "timeChange": "Změna času",
+      "withReminder": "{{cell}}, připomínka {{reminder}}",
+      "previousPage": "Předchozí kanály",
+      "nextPage": "Další kanály",
+      "tools": "Den, čas a skupina",
+      "keys": "V mřížce: šipky z pořadu na pořad · Enter podrobnosti · mezerník sledovat · E připomenout · Shift+F10 nabídka · Home teď · Ctrl+←/→ 2 hodiny · Alt+Page Up/Down o den · Tab opustí mřížku",
+      "otherTimeTitle": "Vyberte čas",
+      "jump": "Přejít",
+      "at": "V {{time}}",
+      "actions": "Akce pro {{title}}",
+      "preview": "Náhled",
+      "chooseTime": "Vyberte čas"
     },
     "player": {
       "label": "Přehrávač živé TV",
@@ -10777,12 +11304,14 @@
         "audio": "Zvuk",
         "quality": "Kvalita",
         "help": "Tato nápověda",
-        "back": "Zavře nabídku, jinak opustí přehrávač"
+        "back": "Zavře nabídku, jinak opustí přehrávač",
+        "guide": "Průvodce přes obraz"
       },
       "listFiltered": "Filtrovaný seznam",
       "audioButton": "Zvuk: {{track}}",
       "qualityButton": "Kvalita: {{quality}}",
-      "audioOmitted": "Zvuk této stanice vyžaduje převod a izolace pro něj není na tomto serveru k dispozici. Obraz běží bez zvuku."
+      "audioOmitted": "Zvuk této stanice vyžaduje převod a izolace pro něj není na tomto serveru k dispozici. Obraz běží bez zvuku.",
+      "guide": "Průvodce"
     },
     "errors": {
       "unreachable": "Kanál {{channel}} teď není dostupný. Slouchcat to zkouší dál.",
@@ -10872,7 +11401,25 @@
     "reminder": {
       "set": "Připomenout",
       "startsIn": "{{title}} začíná za {{minutes}} min na kanálu {{channel}}",
-      "switchOn": "Sledovat teď"
+      "switchOn": "Sledovat teď",
+      "at": "Připomínka v {{time}}",
+      "edit": "Změnit připomínku",
+      "remove": "Odebrat připomínku",
+      "leadStart": "na začátku",
+      "leadMinutes": "{{minutes}} min předem",
+      "leadDefault": "{{lead}} (výchozí)",
+      "way": "Připomínku dostanete ve Slouchcatu a přes kanály upozornění vašeho účtu.",
+      "saved": "Připomínka uložena",
+      "removed": "Připomínka odebrána",
+      "past": "Tento pořad už začal. Připomínky jsou jen pro budoucí pořady.",
+      "noEpg": "Pro kanály bez dat o programu připomínky nejsou.",
+      "limit": "Už máte 200 otevřených připomínek. Nejdřív jednu odeberte.",
+      "failed": "Připomínku se nepodařilo uložit. Zkuste to znovu.",
+      "dialogTitle": "Připomenout „{{title}}“",
+      "lead": "Kdy",
+      "undo": "Vrátit zpět",
+      "setLabel": "Připomenout {{title}}",
+      "startsNow": "{{title}} začíná teď na kanálu {{channel}}"
     },
     "profile": {
       "block": "Živá TV",
@@ -10898,7 +11445,66 @@
     "tv": {
       "arrangeHint": "OK zvedne řádek. Posuňte ho pomocí ↑ a ↓, OK ho položí, Zpět zruší.",
       "channelsHint": "OK přehraje · → srdce · Kanál +/− o stránku · Číslice: kanál podle čísla",
-      "playerHint": "↑ ↓ změna kanálu · ← seznam kanálů · → info · OK ovládání"
+      "playerHint": "↑ ↓ změna kanálu · ← seznam kanálů · → info · OK ovládání",
+      "guideHint": "OK zobrazí pořad · OK na kanálu přehraje · Kanál +/− o stránku · Číslice: kanál podle čísla",
+      "guideOverlayHint": "OK: běžící pořad přehraje, u budoucího ukáže podrobnosti · Zpět nebo Guide zavře"
+    },
+    "programme": {
+      "channelProgramme": "Program kanálu",
+      "more": "Další vysílání",
+      "gone": "Tento pořad už není v programu.",
+      "toGuide": "Do průvodce",
+      "episode": "Díl",
+      "year": "Rok",
+      "seasonEpisode": "Řada {{season}}, díl {{episode}}",
+      "episodeOnly": "Díl {{episode}}",
+      "details": "Podrobnosti: {{title}}",
+      "watchLabel": "Sledovat {{title}} na kanálu {{channel}}",
+      "open": "Podrobnosti"
+    },
+    "reminders": {
+      "title": "Připomínky",
+      "count_one": "{{count, number}} připomínka",
+      "count_few": "{{count, number}} připomínky",
+      "count_many": "{{count, number}} připomínky",
+      "count_other": "{{count, number}} připomínek",
+      "reminds": "Připomene {{lead}}",
+      "moved": "Čas změněn",
+      "ambiguous": "Podle dřívějšího programu",
+      "editLabel": "Změnit připomínku pořadu {{title}}",
+      "removeLabel": "Odebrat připomínku pořadu {{title}}",
+      "empty": {
+        "title": "Žádné připomínky",
+        "body": "Otevřete pořad a zvolte „Připomenout“."
+      },
+      "edit": "Změnit",
+      "remove": "Odebrat",
+      "hint": "V čase připomínky se ve zvonku objeví záznam a k tomu zpráva přes kanály upozornění vašeho účtu. Minulé připomínky po začátku pořadu zmizí."
+    },
+    "search": {
+      "title": "Hledat v průvodci",
+      "field": "Hledat pořady",
+      "placeholder": "Název nebo název dílu",
+      "when": "Kdy",
+      "week": "Příštích 7 dní",
+      "genre": "Žánr",
+      "allGenres": "Všechny žánry",
+      "start": "Zadejte název nebo vyberte žánr.",
+      "none": "Nenalezen žádný pořad.",
+      "missing_one": "Pro {{count, number}} kanál nejsou data o programu.",
+      "missing_few": "Pro {{count, number}} kanály nejsou data o programu.",
+      "missing_many": "Pro {{count, number}} kanálu nejsou data o programu.",
+      "missing_other": "Pro {{count, number}} kanálů nejsou data o programu.",
+      "inGuide": "Hledat v TV programu: „{{q}}“",
+      "filters": "Hledání a filtry",
+      "count_one": "{{count, number}} pořad",
+      "count_few": "{{count, number}} pořady",
+      "count_many": "{{count, number}} pořadu",
+      "count_other": "{{count, number}} pořadů"
+    },
+    "channelProgramme": {
+      "noEpg": "Pro tento kanál nejsou data o programu.",
+      "noDay": "Pro tento den nejsou data o programu."
     }
   }
 }

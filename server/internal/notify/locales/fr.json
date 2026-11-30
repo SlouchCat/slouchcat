@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} souhaite cette série. Elle attend l’approbation dans Seerr.",
   "device_linked_subject": "Nouvel appareil connecté",
   "device_linked_body": "Le {{time}}, un {{kind}} a été connecté à votre compte. L’appareil s’appelle « {{name}} » ({{system}}) ; ces informations proviennent de l’appareil lui-même. Si ce n’était pas vous, déconnectez l’appareil dans « Mes appareils » et changez votre mot de passe.",
-  "device_kind_tv": "téléviseur"
+  "device_kind_tv": "téléviseur",
+  "live_reminder_subject": "Rappel : {{title}}",
+  "live_reminder_body": "{{title}} commence à {{time}} sur {{channel}}.",
+  "live_reminder_now": "{{title}} commence maintenant sur {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} sur {{channel}} a commencé il y a {{minutes}} min ({{time}}).",
+  "live_reminder_hidden_subject": "Rappel d’émission",
+  "live_reminder_hidden_body": "Une émission de vos rappels commence à {{time}}.",
+  "live_reminder_hidden_now": "Une émission de vos rappels commence maintenant ({{time}}).",
+  "live_reminder_hidden_started": "Une émission de vos rappels a commencé il y a {{minutes}} min ({{time}}).",
+  "live_reminder_earlier": "Selon l’ancien programme : l’émission n’apparaît plus de façon univoque dans le programme actuel.",
+  "live_epg_failed_subject": "Données de programme non chargées : {{source}}",
+  "live_epg_failed_body": "Les données de programme de la source {{source}} n’ont pas pu être chargées (motif : {{code}}). Les données précédentes sont conservées.",
+  "live_epg_held_body": "Le nouveau fichier de la source {{source}} a été retenu (motif : {{code}}) : il ne contient aucune émission ou beaucoup moins qu’avant. Les données précédentes sont conservées. Vous pouvez tout de même l’appliquer dans Administration › TV en direct."
 }

@@ -55,8 +55,8 @@ test('Live-TV in the navigation only with the right, both entries open the area 
   await expect(band).toBeVisible();
   // Keyboard: Tab reaches both, Enter opens the area.
   await resetFocus(page);
-  await tabTo(page, top, 30);
-  await tabTo(page, band, 30);
+  await tabTo(page, top, 40);
+  await tabTo(page, band, 40);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/live$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Live-TV' })).toBeVisible();
@@ -191,9 +191,9 @@ test('LS-02: 10’000 channels, search and filters in the address, Back restores
   // Keyboard: the search first, then down into the list, ↓ moves, → reaches the heart.
   await resetFocus(page);
   const search = page.getByRole('searchbox', { name: 'Sender suchen' });
-  await tabTo(page, search, 30);
+  await tabTo(page, search, 40);
   const first = list.getByRole('link', { name: '1 Testkanal 1 einschalten' });
-  await tabTo(page, first, 30);
+  await tabTo(page, first, 40);
   await page.keyboard.press('ArrowDown');
   await expectFocusOn(page, list.getByRole('link', { name: '2 Testkanal 2 einschalten' }));
   await page.keyboard.press('ArrowRight');
@@ -286,7 +286,7 @@ test('LS-02: the facet «Gruppe» with all, my channels and the groups, by keybo
 
   // Tab reaches «Gruppe» after the search; Enter opens the entries with their counts.
   await resetFocus(page);
-  await tabTo(page, page.getByRole('searchbox', { name: 'Sender suchen' }), 30);
+  await tabTo(page, page.getByRole('searchbox', { name: 'Sender suchen' }), 40);
   await tabTo(page, trigger, 5);
   await page.keyboard.press('Enter');
   const entries = page.getByRole('group', { name: 'Gruppe' });
@@ -435,7 +435,7 @@ test('LS-03: favourites ordered with the keyboard and stored at once @keyboard',
   );
   await resetFocus(page);
   const order = page.getByRole('button', { name: 'Ordnen' });
-  await tabTo(page, order, 30);
+  await tabTo(page, order, 40);
   await page.keyboard.press('Enter');
   const list = page.getByRole('list', { name: 'Reihenfolge von Meine Sender' });
   await expect(list).toBeVisible();

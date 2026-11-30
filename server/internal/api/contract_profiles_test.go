@@ -1368,7 +1368,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	// Concept 28 stage 1a: the real live services on the fixture's database, with one imported
 	// list (contract_live_fixture_test.go).
 	pf.live = newLiveServices(t, f, ring, pf.queue, pf.pb, adm, a, liveOptions{fetcher: listFetcher{body: liveFixtureList},
-		lookup: liveFixtureLookup})
+		lookup: liveFixtureLookup, notify: pf.notifySvc, images: imageFetcher{}})
 	seedLive(t, f, pf.live)
 	// The favourite of P18 that liveProfileRegistry's setLiveFavoriteOrder leaves out (422).
 	if _, err := f.DB.Write.Exec(`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (?, ?, 0, 1)`,
@@ -1377,6 +1377,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	}
 	registry := jobs.NewRegistry(pf.queue, log)
 	pf.live.cat.RegisterJobs(registry) // livetv.sources.refresh, livetv.logo.fetch
+	pf.live.registerEPGJobs(registry)  // stage 2: livetv.epg.*, livetv.reminder.fire
 	pf.off.RegisterTypes(registry)
 	pf.notifySvc.RegisterTypes(registry)
 	pods.RegisterTypes(registry)
@@ -1392,6 +1393,9 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		t.Fatal(err)
 	}
 	adm.WithJobControl(registry, scheduler, map[jobs.Pool]int{jobs.PoolGeneral: 2, jobs.PoolDownload: 1, jobs.PoolNotify: 1, jobs.PoolIndex: 1})
+	// Stage 2: the fixture EPG source, imported on a worker of the pool epg after the job types
+	// have their rows (contract_live_epg_fixture_test.go).
+	seedLiveEPG(t, pf, registry)
 	// M9: the webhook receiver; the fixture has no integration, so every token is unknown (401).
 	pf.integrations = integrations.New(f.DB, contractPathScanner{}, log)
 	adm.WithIntegrations(pf.integrations)
@@ -1410,8 +1414,9 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Wishes:       pf.wishes,
 	}
 	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
-	pf.opts.LiveNetTargets = pf.live.cat // stage H: the catalogue resolves fixed targets
-	pf.live.wireManage(&pf.opts)         // stage 1b: the catalogue manages groups, duplicates, logos and held lists
+	pf.opts.LiveNetTargets = pf.live.cat    // stage H: the catalogue resolves fixed targets
+	pf.live.wireManage(&pf.opts)            // stage 1b: the catalogue manages groups, duplicates, logos and held lists
+	pf.live.wireEPG(&pf.opts, pf.notifySvc) // stage 2: the programme guide, reminders, EPG sources and mappings
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

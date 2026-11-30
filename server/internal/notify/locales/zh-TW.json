@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} 許願想看這部影集。它正在 Seerr 中等待核准。",
   "device_linked_subject": "新裝置已連線",
   "device_linked_body": "{{time}}，有一台{{kind}}連線到你的帳戶。這部裝置自稱「{{name}}」（{{system}}）；這些資訊來自裝置本身。如果這不是你本人的操作，請在「我的裝置」中登出這部裝置，並變更密碼。",
-  "device_kind_tv": "電視"
+  "device_kind_tv": "電視",
+  "live_reminder_subject": "提醒：{{title}}",
+  "live_reminder_body": "{{title}} 將於 {{time}} 在 {{channel}} 開始。",
+  "live_reminder_now": "{{title}} 現在在 {{channel}} 開始（{{time}}）。",
+  "live_reminder_started": "{{title}} 已於 {{minutes}} 分鐘前在 {{channel}} 開始（{{time}}）。",
+  "live_reminder_hidden_subject": "節目提醒",
+  "live_reminder_hidden_body": "提醒清單中的一個節目將於 {{time}} 開始。",
+  "live_reminder_hidden_now": "提醒清單中的一個節目現在開始（{{time}}）。",
+  "live_reminder_hidden_started": "提醒清單中的一個節目已於 {{minutes}} 分鐘前開始（{{time}}）。",
+  "live_reminder_earlier": "根據先前的節目表：目前的節目表中已無法明確找到這個節目。",
+  "live_epg_failed_subject": "節目表資料未載入：{{source}}",
+  "live_epg_failed_body": "無法載入來源 {{source}} 的節目表資料（原因：{{code}}）。先前的節目表資料維持不變。",
+  "live_epg_held_body": "來源 {{source}} 的新檔案已被暫緩（原因：{{code}}）：其中沒有節目，或節目比先前少很多。先前的節目表資料維持不變。仍可在「管理 › 電視直播」中套用。"
 }

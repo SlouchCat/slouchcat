@@ -924,3 +924,99 @@ type LiveHeldImportService interface {
 	// its source, (changed) when the rules of the source changed since; model.ErrLiveImportRunning.
 	ApplyHeldImport(ctx context.Context, importID int64) (int64, error)
 }
+
+// LiveProgrammeService is the programme guide for the viewers (concept 28 stage 2, contract
+// 1.49.0, 09 8). Every method checks the right «Live-TV» first and then the visibility of the
+// channel (RT-12): without it model.ErrNotFound, never a 403; only then model.ErrLiveEPGRebuilding
+// while the programme data are rebuilt and a *model.ValidationError for values. Programmes never
+// pass an age check (LTV-015).
+type LiveProgrammeService interface {
+	// Guide answers one page of the visible channels of the filter with their programmes in the
+	// window; a *model.ValidationError (to, from) for a window longer than 6 hours or outside the
+	// look-back and the preview.
+	Guide(ctx context.Context, session model.Session, q model.LiveGuideQuery) (model.LiveGuide, error)
+	// ChannelProgrammes answers the programme of a channel on day (YYYY-MM-DD) in the IANA zone tz,
+	// with the gaps; a *model.ValidationError (tz, day).
+	ChannelProgrammes(ctx context.Context, session model.Session, channelID int64, day, tz string) (model.LiveDayProgramme, error)
+	// Programme resolves a LiveProgrammeRef again; a programme no longer found is model.ErrNotFound.
+	Programme(ctx context.Context, session model.Session, ref string) (model.LiveProgramme, error)
+	// SearchProgrammes searches titles and episode titles (each word a plain string, never a
+	// search syntax) or lists genres; *model.LiveTooFastError for a search too often.
+	SearchProgrammes(ctx context.Context, session model.Session, q model.LiveProgrammeSearch) (model.LiveProgrammeSearchPage, error)
+	// ProgrammeImage opens a stored programme image of key in width size (w320, w640, w1280) as
+	// WebP or JPEG; model.ErrNotFound without the right, for an unknown key, with images off or
+	// after a failed fetch.
+	ProgrammeImage(ctx context.Context, session model.Session, key, size string, webp bool) (model.StreamSource, error)
+}
+
+// LiveReminderService manages the reminders of the active profile (stage 2, 09 10). The right and
+// the ownership come first (RT-12): a reminder of another profile is model.ErrNotFound like an
+// unknown one.
+type LiveReminderService interface {
+	// Reminders answers the reminders of programmes that have not ended, by start.
+	Reminders(ctx context.Context, session model.Session, offset, limit int) (model.LiveReminderPage, error)
+	// CreateReminder sets a reminder lead minutes before the programme ref; created is false when
+	// the open one of this programme exists already (it is returned). model.ErrLiveProgrammePast,
+	// model.ErrLiveNoEPG, a *model.ValidationError (programmeRef limit) over
+	// model.MaxLiveOpenReminders open ones.
+	CreateReminder(ctx context.Context, session model.Session, ref string, lead int) (r model.LiveReminder, created bool, err error)
+	// UpdateReminder sets a new lead time; model.ErrLiveProgrammePast for a reminder that is no
+	// longer open or whose programme is over.
+	UpdateReminder(ctx context.Context, session model.Session, reminderID string, lead int) (model.LiveReminder, error)
+	// DeleteReminder deletes the reminder (RD-20).
+	DeleteReminder(ctx context.Context, session model.Session, reminderID string) error
+}
+
+// LiveNotifyTitlesService reads the switch of the active profile for titles in reminders outside
+// the bell (stage 2, SM-56, getMyChannels). The switch is written through
+// model.ChannelSettingUpdate.LiveTitles (NotifyService.UpdateChannel).
+type LiveNotifyTitlesService interface {
+	// LiveTitles answers the switch; ok is false without an active profile or without the right
+	// «Live-TV» (the answer leaves liveTitles out).
+	LiveTitles(ctx context.Context, session model.Session) (t model.LiveNotifyTitles, ok bool, err error)
+}
+
+// LiveEPGSourceService manages the EPG sources of the administration (stage 2, LA-10, 09 2, 3).
+// No answer carries the address of a source (T-28).
+type LiveEPGSourceService interface {
+	EPGSources(ctx context.Context) ([]model.LiveEPGSource, error)
+	// TestEPGSource reads at most the first 5 MiB of a new (epgSourceID 0) or an existing source
+	// and stores nothing; *model.LiveTooFastError, *model.ValidationError.
+	TestEPGSource(ctx context.Context, epgSourceID int64, w model.LiveEPGSourceWrite) (model.LiveEPGSourceTest, error)
+	// CreateEPGSource adds a source and queues its first import; *model.ValidationError.
+	CreateEPGSource(ctx context.Context, w model.LiveEPGSourceWrite) (model.LiveEPGSource, error)
+	// UpdateEPGSource changes a source; a change of its fixed targets ends a running import.
+	UpdateEPGSource(ctx context.Context, epgSourceID int64, w model.LiveEPGSourceWrite) (model.LiveEPGSource, error)
+	// DeleteEPGSource removes a source with its targets, runs, programme data and mappings;
+	// model.ErrLiveImportRunning.
+	DeleteEPGSource(ctx context.Context, epgSourceID int64) error
+	// RefreshEPGSource queues an import and returns its job id; model.ErrLiveImportRunning,
+	// *model.LiveTooFastError, *model.ValidationError (uploadId file_missing).
+	RefreshEPGSource(ctx context.Context, epgSourceID int64) (int64, error)
+	// AcceptHeldEPGImport imports the file of the newest held run without the check and returns
+	// the job id; a *model.LiveConflictError (not_held), model.ErrLiveImportRunning.
+	AcceptHeldEPGImport(ctx context.Context, epgSourceID int64) (int64, error)
+	// SetEPGSourceOrder sets the complete order; another set is a *model.ValidationError
+	// (epgSourceIds).
+	SetEPGSourceOrder(ctx context.Context, epgSourceIDs []int64) ([]model.LiveEPGSource, error)
+	// EPGImports answers the newest 10 runs of a source.
+	EPGImports(ctx context.Context, epgSourceID int64) ([]model.LiveEPGImport, error)
+}
+
+// LiveEPGMappingService maps channels to EPG channels (stage 2, LA-11, 09 5): exactly one mapping
+// per channel (DR-19), automatic only by an id (E-28-26 (a)).
+type LiveEPGMappingService interface {
+	EPGMappings(ctx context.Context, q model.LiveEPGMappingQuery) (model.LiveEPGMappingPage, error)
+	// SetEPGMapping maps a channel by hand or marks it «bewusst ohne»; model.ErrNotFound for an
+	// unknown channel, a *model.ValidationError (xmltvId not_found) for an unknown EPG channel.
+	SetEPGMapping(ctx context.Context, channelID int64, w model.LiveEPGMappingWrite) (model.LiveEPGMapping, error)
+	// RemoveEPGMapping removes the mapping (idempotent); model.ErrNotFound for an unknown channel.
+	RemoveEPGMapping(ctx context.Context, channelID int64) error
+	// AcceptEPGSuggestions turns suggestions into manual mappings and returns their number.
+	AcceptEPGSuggestions(ctx context.Context, a model.LiveEPGSuggestionAccept) (int, error)
+	// RunEPGAutoMapping maps the channels without a mapping by an id; model.ErrLiveImportRunning
+	// while an EPG import runs.
+	RunEPGAutoMapping(ctx context.Context) (model.LiveEPGAutoMappingResult, error)
+	// SearchEPGChannels searches the EPG channels of all sources (q at least 2 characters).
+	SearchEPGChannels(ctx context.Context, q string, limit int) ([]model.LiveEPGChannel, error)
+}

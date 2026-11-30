@@ -60,4 +60,12 @@ export const CurrentCompact: Story = {
   },
 };
 
+/** Stage 2: what runs now and next, with the progress of the running programme. */
+export const WithProgramme: Story = {
+  args: {
+    caption: 'Jetzt 20:10–22:00 Beispielshow · Danach 22:00 Nachrichten',
+    progress: { value: 40, label: 'Läuft, 40 %' },
+  },
+};
+
 export const Focused: Story = { tags: ['press:Tab'] };

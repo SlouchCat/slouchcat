@@ -2463,7 +2463,14 @@
         "drm": "Kopibeskyttet stream (DRM).",
         "url_missing": "Adressen mangler.",
         "bad_url": "Ugyldig adresse.",
-        "name_missing": "Navnet mangler."
+        "name_missing": "Navnet mangler.",
+        "format_unknown": "Formatet blev ikke genkendt.",
+        "nested_compression": "Filen er pakket mere end én gang. Slouchcat udpakker kun ét lag.",
+        "zip_entries": "Zip-arkivet skal indeholde præcis én fil.",
+        "charset_unknown": "Ukendt tegnsæt.",
+        "not_xmltv": "Filen er ikke en XMLTV-fil.",
+        "epgTooLarge": "Filen med programdata er for stor.",
+        "disk_reserve": "Der er ikke nok plads på lageret til denne fil."
       },
       "duration": {
         "days": "{{days}} d. {{hours}} t",
@@ -2522,7 +2529,8 @@
         "steps": {
           "source": "Tilføj en kilde",
           "channels": "Kontrollér kanalerne",
-          "accounts": "Giv konti adgang"
+          "accounts": "Giv konti adgang",
+          "epg": "Tilføj programdata"
         }
       },
       "attention": {
@@ -2537,12 +2545,20 @@
           "source_host_mismatch": "Kilden »{{source}}« nævner værter uden for sine oprindelser; der sendes ingen loginoplysninger dertil.",
           "other": "Live-tv har meldt noget siden {{time}}.",
           "multicast_no_packets": "{{channel}} har ikke modtaget multicastpakker siden {{time}}. Netværket til multicast mangler sandsynligvis. Se installationsvejledningen.",
-          "source_held": "Den nye liste fra »{{source}}« er tilbageholdt: for meget har ændret sig på én gang. De hidtidige kanaler bliver."
+          "source_held": "Den nye liste fra »{{source}}« er tilbageholdt: for meget har ændret sig på én gang. De hidtidige kanaler bliver.",
+          "epg_import_failed": "Programdata »{{source}}« kunne ikke indlæses: {{reason}} De hidtidige programdata bliver.",
+          "epg_held": "Den nye fil fra »{{source}}« er tilbageholdt: den har langt færre programmer end hidtil. De hidtidige programdata bliver.",
+          "channels_without_epg_one": "{{count}} aktiv kanal uden programdata.",
+          "channels_without_epg_other": "{{count}} aktive kanaler uden programdata.",
+          "reminders_paused": "Påmindelser venter: jobtypen »Lever påmindelse« er sat på pause."
         },
         "link": {
           "diagnostics": "Åbn diagnose",
           "source": "Vis kilde",
-          "edit": "Rediger kilde"
+          "edit": "Rediger kilde",
+          "epgSource": "Åbn programdata",
+          "mapping": "Åbn tildelinger",
+          "jobs": "Åbn baggrundsjob"
         },
         "all": "Alle i Live-tv"
       },
@@ -2586,6 +2602,16 @@
           "ring": "Startbuffere i hukommelsen",
           "ringOf": "{{used}} af {{budget}}",
           "missing": "– (ikke tilgængelig på dette system)"
+        },
+        "epg": {
+          "title": "Programdata",
+          "open": "Åbn EPG",
+          "none": "Ingen programdata endnu. Tv virker alligevel.",
+          "asOf": "Opdateret",
+          "until": "Rækker til",
+          "sources": "Kilder",
+          "warnings": "Advarsler",
+          "without": "Aktive kanaler uden programdata"
         }
       },
       "sources": {
@@ -3030,7 +3056,8 @@
           "streams": "Kilder",
           "technical": "Teknik",
           "availability": "Tilgængelighed",
-          "usage": "Brug"
+          "usage": "Brug",
+          "epg": "Programdata"
         },
         "name": "Navn",
         "resetName": "Tilbage til kildens navn",
@@ -3431,8 +3458,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Kun hentning via HTTP eller HTTPS: sådan henter en EPG-kilde sin fil."
+        },
+        "epgIntro": "Tillad hver enhed på hjemmenetværket, som denne EPG-kilde henter sin fil fra, enkeltvis: én adresse og én port pr. mål, for eksempel 192.168.1.20 og 8080. Et værtsnavn slår Slouchcat op ved kontrollen. Loopback og selve serveren er aldrig tilladt."
       },
       "refresh": {
         "byHand": "kun manuelt",
@@ -3601,7 +3630,8 @@
           "name": "Navn",
           "logo": "Logo",
           "number": "Nummer",
-          "countryLanguageCategories": "Land, sprog, kategori"
+          "countryLanguageCategories": "Land, sprog, kategori",
+          "epg": "Programdata fra"
         },
         "from": "fra »{{name}}«",
         "logoOf": "Logo fra »{{name}}«",
@@ -3620,6 +3650,353 @@
         "action": "Slå sammen",
         "done_one": "»{{name}}« har nu {{number}} kilde.",
         "done_other": "»{{name}}« har nu {{number}} kilder i denne rækkefølge."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Programdata til programoversigten, påmindelser og programsøgningen. Et udfald forstyrrer ikke tv.",
+        "tabs": {
+          "label": "Kilder og tildelinger for programdataene",
+          "sources": "Kilder",
+          "mapping": "Tildelinger"
+        },
+        "kind": {
+          "url": "XMLTV-adresse",
+          "file": "XMLTV-fil",
+          "xtream": "fra Xtream-adgangen"
+        },
+        "state": {
+          "new": "aldrig indlæst",
+          "ok": "lykkedes",
+          "unchanged": "uændret",
+          "failed": "mislykkedes",
+          "held": "tilbageholdt",
+          "running": "indlæser…"
+        },
+        "outcome": {
+          "running": "kører",
+          "ok": "lykkedes",
+          "unchanged": "uændret",
+          "failed": "mislykkedes",
+          "held": "tilbageholdt"
+        },
+        "fileMissing": "Filen mangler, upload den igen",
+        "shift": {
+          "none": "ingen",
+          "minutes_one": "{{count}} min",
+          "minutes_other": "{{count}} min",
+          "hours_one": "{{count}} t",
+          "hours_other": "{{count}} t",
+          "hoursMinutes": "{{hours}} t {{minutes}} min",
+          "later": "{{duration}} senere",
+          "earlier": "{{duration}} tidligere"
+        },
+        "sources": {
+          "add": "Tilføj EPG-kilde",
+          "caption": "EPG-kilder",
+          "columns": {
+            "name": "Navn",
+            "kind": "Type",
+            "every": "Interval",
+            "state": "Seneste import",
+            "channels": "Kanaler",
+            "programmes": "Programmer",
+            "until": "Rækker til",
+            "order": "Rækkefølge",
+            "actions": "Handlinger"
+          },
+          "byUpload": "kun ved ny upload",
+          "load": "Indlæs nu",
+          "loadLabel": "Indlæs »{{name}}« nu",
+          "test": "Test",
+          "testLabel": "Test »{{name}}«",
+          "edit": "Rediger",
+          "remove": "Fjern…",
+          "loading": "»{{name}}«: Slouchcat indlæser programdataene nu.",
+          "accepting": "»{{name}}«: Slouchcat overtager den tilbageholdte fil.",
+          "ordered": "Rækkefølgen er gemt.",
+          "removed": "EPG-kilden »{{name}}« er fjernet.",
+          "created": "»{{name}}« er tilføjet. Slouchcat indlæser programdataene for første gang nu.",
+          "saved": "»{{name}}« er gemt.",
+          "failedTitle": "Importen af »{{name}}« mislykkedes: {{reason}}",
+          "failedBody": "De hidtidige programdata forbliver aktive; de rækker til {{until}}. Tv kører uforstyrret.",
+          "failedBodyEmpty": "Der er endnu ingen programdata fra denne kilde. Tv kører uforstyrret.",
+          "retry": "Indlæs igen nu",
+          "showRuns": "Vis kørsler",
+          "heldTitle": "»{{name}}«: ny fil tilbageholdt",
+          "heldBody": "Den nye fil har langt færre programmer end hidtil. Slouchcat beholder de hidtidige programdata, indtil du beslutter dig. Overtager du filen alligevel, erstatter den de hidtidige.",
+          "acceptHeld": "Overtag alligevel",
+          "testOf": "Test af »{{name}}«",
+          "empty": "Ingen programdata endnu. Tv virker også uden, men programoversigten, påmindelser og programsøgningen mangler.",
+          "orderHelp": "Rækkefølgen gælder kun for den automatiske tildeling: Slouchcat søger først efter en kanals id i den øverste kilde.",
+          "stale": "Programdata fra {{time}}",
+          "removeTitle": "Fjern EPG-kilden »{{name}}«?",
+          "removeData": "{{channels}} kanaler og {{programmes}} programmer fra denne kilde forsvinder fra programoversigten.",
+          "removeMapped_one": "{{number}} kanal er tildelt den. Kanalen står derefter uden tildeling, og den automatiske tildeling søger på ny for den.",
+          "removeMapped_other": "{{number}} kanaler er tildelt den. De står derefter uden tildeling, og den automatiske tildeling søger på ny for dem.",
+          "removeTv": "Selve tv kører videre.",
+          "removeAction": "Fjern",
+          "keptOld": "De hidtidige programdata bliver.",
+          "runCounts": "{{channels}} kanaler · {{programmes}} programmer indlæst",
+          "details": {
+            "site": "Adresse",
+            "file": "uploadet fil",
+            "xtream": "via kilden »{{name}}«",
+            "times": "Tider",
+            "next": "Næste hentning",
+            "asOf": "Seneste vellykkede import",
+            "mapped": "Tildelte kanaler",
+            "runs": "Seneste kørsler",
+            "noRuns": "Ingen kørsler endnu."
+          },
+          "hints_one": "{{count, number}} bemærkning",
+          "hints_other": "{{count, number}} bemærkninger",
+          "hintFailed_one": "{{number}} import mislykkedes",
+          "hintFailed_other": "{{number}} importer mislykkedes",
+          "hintHeld_one": "{{number}} fil tilbageholdt",
+          "hintHeld_other": "{{number}} filer tilbageholdt",
+          "hintOffer_one": "{{number}} forslag fra en liste",
+          "hintOffer_other": "{{number}} forslag fra lister"
+        },
+        "offer": {
+          "title": "Listen »{{name}}« angiver programdata",
+          "body": "Adresse på programdataene: {{site}}. Slouchcat henter den aldrig af sig selv, kun når du tilføjer den som EPG-kilde, og kun fra internettet, aldrig på hjemmenetværket.",
+          "action": "Tilføj som EPG-kilde"
+        },
+        "form": {
+          "addTitle": "Tilføj EPG-kilde",
+          "addSubtitle": "Programdata i XMLTV-format",
+          "editTitle": "Rediger EPG-kilden »{{name}}«",
+          "close": "Luk",
+          "name": "Navn",
+          "nameHelp": "Kilden vises under dette navn i administrationen.",
+          "nameMissing": "Giv kilden et navn.",
+          "kind": "Hvor kommer programdataene fra?",
+          "kindHelp": {
+            "url": "Slouchcat henter jævnligt filen fra denne adresse.",
+            "file": "En fil, som du uploader. Den ændres først med en ny upload.",
+            "xtream": "Slouchcat henter programdataene via den samme Xtream-adgang som kanallisten. Loginoplysningerne står kun der."
+          },
+          "offerName": "Programdata fra »{{name}}«",
+          "offerLabel": "Adresse fra listen »{{name}}«",
+          "offerChip": "fra listen",
+          "offerHelp": "Kun adresser på internettet. Slouchcat henter den først, når du tilføjer kilden.",
+          "offerOther": "Indtast en anden adresse",
+          "url": "Adresse på XMLTV-filen",
+          "urlHelp": "http eller https. Pakkede filer (gzip, zip, bzip2) læser Slouchcat selv. Efter lagring vises kun skema, vært og port.",
+          "urlMissing": "Indtast adressen på XMLTV-filen.",
+          "file": "XMLTV-fil",
+          "fileStored": "Der er gemt en fil.",
+          "fileHelp": "Højst 1 GB, også pakket (gzip, zip med præcis én fil, bzip2). Slouchcat genkender formatet på indholdet.",
+          "fileTooLarge": "Filen er større end 1 GB.",
+          "xtream": "Xtream-adgang",
+          "xtreamHelp": "Programdataene kommer via denne kildes loginoplysninger; kildens faste mål på hjemmenetværket gælder også her.",
+          "xtreamPick": "Vælg adgang",
+          "xtreamMissing": "Vælg Xtream-adgangen.",
+          "noXtream": "Der er endnu ingen Xtream-kilde. Tilføj den først under »Kilder«.",
+          "panels": {
+            "times": "Hentning og tider"
+          },
+          "noInterval": "kun ved ny upload",
+          "zoneSummary": "Filens tidszone: {{zone}}",
+          "shiftSummary": "Forskydning: {{shift}}",
+          "every": "Opdater",
+          "everyHelp": "Standard: hver 24. time. De fleste kilder fornyer deres data én gang om dagen.",
+          "zone": "Tidszone, når filen ikke angiver nogen",
+          "zoneHelp": "Gælder kun for tider uden UTC-forskydning. XMLTV kræver så UTC; Slouchcat gætter aldrig tidszonen.",
+          "zoneUtc": "UTC (standard)",
+          "shift": "Forskydning",
+          "shiftHelp": "Kun for kilder med forkerte tider. Gælder for alle tider fra denne kilde. Kontrollér resultatet med »Test kilden«.",
+          "testTitle": "Test kilden",
+          "testHelp": "Slouchcat læser højst de første 5 MB, gemmer intet og viser, hvad der ifølge denne kilde sendes nu.",
+          "save": "Gem",
+          "create": "Tilføj kilde",
+          "revokeImport": "En igangværende import af denne kilde afbrydes."
+        },
+        "test": {
+          "action": "Test kilden",
+          "failed": "Testen mislykkedes",
+          "ok": "Programdata genkendt",
+          "offset": "Fejlen er ved byte {{offset}} i den udpakkede fil.",
+          "compression": "Komprimering",
+          "packed": {
+            "none": "ikke pakket",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Læst",
+          "truncated": "kun starten af filen",
+          "channels": "Kanaler",
+          "programmes": "Programmer",
+          "span": "Tidsrum",
+          "spanValue": "{{from}} til {{to}}",
+          "offsets": "UTC-forskydning i filen",
+          "noOffsets": "ingen; tider gælder som {{zone}}",
+          "nowTitle": "Ifølge denne kilde sendes nu",
+          "nowNone": "I den læste del sendes der intet lige nu.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "intet lige nu"
+        },
+        "held": {
+          "noProgrammes": "Tilbageholdt: ingen programmer til tildelte kanaler",
+          "shrunk": "Tilbageholdt: kun {{after}} i stedet for {{before}} programmer"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} program uden titel sprunget over",
+          "title_missing_other": "{{number}} programmer uden titel sprunget over",
+          "start_invalid_one": "{{number}} program med ulæselig starttid sprunget over",
+          "start_invalid_other": "{{number}} programmer med ulæselig starttid sprunget over",
+          "stop_before_start_one": "{{number}} program med slut før start sprunget over",
+          "stop_before_start_other": "{{number}} programmer med slut før start sprunget over",
+          "too_long_one": "{{number}} program over 24 timer sprunget over",
+          "too_long_other": "{{number}} programmer over 24 timer sprunget over",
+          "very_short_one": "{{number}} program kortere end 1 minut",
+          "very_short_other": "{{number}} programmer kortere end 1 minut",
+          "end_derived_one": "{{number}} program uden sluttid: sluttiden udledt af det næste program",
+          "end_derived_other": "{{number}} programmer uden sluttid: sluttiden udledt af det næste program",
+          "end_unknown_one": "{{number}} program med ukendt sluttid",
+          "end_unknown_other": "{{number}} programmer med ukendt sluttid",
+          "time_derived_one": "{{number}} tidspunkt lå i den time, der springes over, når sommertiden begynder, og blev flyttet ({{zone}})",
+          "time_derived_other": "{{number}} tidspunkter lå i den time, der springes over, når sommertiden begynder, og blev flyttet ({{zone}})",
+          "time_ambiguous_one": "{{number}} tidspunkt lå i den time, der kommer to gange, når sommertiden slutter ({{zone}})",
+          "time_ambiguous_other": "{{number}} tidspunkter lå i den time, der kommer to gange, når sommertiden slutter ({{zone}})",
+          "overlap_one": "{{number}} overlapning",
+          "overlap_other": "{{number}} overlapninger",
+          "duplicate_one": "{{number}} dubletprogram fjernet",
+          "duplicate_other": "{{number}} dubletprogrammer fjernet",
+          "unknown_channel_one": "{{number}} program til en ukendt kanal sprunget over",
+          "unknown_channel_other": "{{number}} programmer til ukendte kanaler sprunget over",
+          "control_chars_one": "{{number}} ugyldigt kontroltegn fjernet",
+          "control_chars_other": "{{number}} ugyldige kontroltegn fjernet",
+          "truncated_one": "{{number}} for lang værdi forkortet",
+          "truncated_other": "{{number}} for lange værdier forkortet",
+          "over_daily_cap_one": "{{number}} program over 500 pr. kanal og dag sprunget over",
+          "over_daily_cap_other": "{{number}} programmer over 500 pr. kanal og dag sprunget over",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "Søg efter EPG-kanal",
+          "placeholder": "for eksempel »ZDFinfo«",
+          "min": "Indtast mindst to tegn.",
+          "none": "Ingen EPG-kanal fundet.",
+          "results": "Resultater",
+          "noNext": "ingen programmer i de næste timer",
+          "pick": "Tildel",
+          "pickLabel": "Tildel {{channel}} fra »{{source}}« til »{{name}}«",
+          "help": "Der gælder præcis én kilde pr. kanal. Valget tæller som »manuel« og bevares ved hver opdatering.",
+          "title": "Vælg EPG-kanal til »{{name}}«",
+          "subtitle": "Søg i alle kanaler i alle EPG-kilder"
+        },
+        "mapping": {
+          "intro": "Hvilke programdata der hører til hvilken kanal. Præcis én EPG-kanal pr. kanal.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "samme Xtream-id",
+            "tvg_id": "samme id (tvg-id)",
+            "suggestion": "forslag bekræftet",
+            "admin": "valgt manuelt",
+            "rank": "lignende navn (rang {{rank}})",
+            "none": "bevidst uden programdata",
+            "missing": "ingen passende kanal fundet"
+          },
+          "columns": {
+            "channel": "Kanal",
+            "target": "Tildeling",
+            "mode": "Type",
+            "reason": "Årsag",
+            "preview": "Kommende",
+            "actions": "Handlinger"
+          },
+          "mode": {
+            "auto": "automatisk",
+            "suggested": "usikker",
+            "manual": "manuel",
+            "missing": "mangler",
+            "none": "bevidst uden",
+            "orphaned": "forældreløs"
+          },
+          "filter": {
+            "label": "Filtrér tildelinger",
+            "all": "Alle",
+            "auto": "Automatisk, sikker",
+            "suggested": "Usikker",
+            "manual": "Manuel",
+            "missing": "Mangler",
+            "none": "Bevidst uden",
+            "orphaned": "Forældreløs"
+          },
+          "inactive": "inaktiv",
+          "suggestion": "Forslag: {{target}}",
+          "noTarget": "ikke tildelt",
+          "orphanedSince": "mangler i kilden siden {{time}}",
+          "noPreview": "ingen programmer i de næste timer",
+          "confirm": "Bekræft",
+          "confirmLabel": "Bekræft forslaget for »{{name}}«",
+          "change": "Skift…",
+          "changeLabel": "Skift tildelingen for »{{name}}«",
+          "remove": "Fjern tildeling",
+          "without": "Uden programdata",
+          "confirmed": "Tildelingen for »{{name}}« er bekræftet; den tæller nu som »manuel«.",
+          "acceptedAll_one": "{{number}} forslag accepteret.",
+          "acceptedAll_other": "{{number}} forslag accepteret.",
+          "removed": "Tildelingen for »{{name}}« er fjernet.",
+          "withoutDone": "»{{name}}« forbliver bevidst uden programdata.",
+          "saved": "»{{name}}« er nu tildelt »{{target}}«.",
+          "waiting_one": "{{number}} forslag venter på din gennemgang",
+          "waiting_other": "{{number}} forslag venter på din gennemgang",
+          "waitingBody": "Ved et forslag passer kun navnet. Slouchcat tildeler aldrig selv efter navn, så ingen kanal i det stille får forkerte programdata. Bekræft dem enkeltvis, eller acceptér alle entydige.",
+          "showSuggested": "Vis forslag",
+          "acceptAll": "Acceptér alle sikre",
+          "acceptAllTitle": "Acceptér alle entydige forslag?",
+          "acceptAllBody": "Hvert forslag, hvor præcis én EPG-kanal har samme navn (rang 90), bliver til en »manuel« tildeling. Den bevares ved hver opdatering. Gennemgå forslagene i listen først.",
+          "acceptAllAction": "Acceptér",
+          "search": "Søg efter kanaler",
+          "searchPlaceholder": "Kanalens navn",
+          "noMatch": "Ingen tildeling passer til filteret og søgningen.",
+          "empty": "Ingen kanaler endnu. Tilføj først en kilde.",
+          "showAll": "Vis alle",
+          "count_one": "{{number}} kanal",
+          "count_other": "{{number}} kanaler",
+          "caption": "Kanalernes tildelinger",
+          "oneSource": "Der gælder præcis én kilde pr. kanal. Manuelle tildelinger bevares ved hver opdatering af kilder og programdata.",
+          "auto": "Tildel automatisk",
+          "autoDone_one": "Tildelte kanaler: {{mapped}}; {{remaining}} forbliver uden tildeling.",
+          "autoDone_other": "Tildelte kanaler: {{mapped}}; {{remaining}} forbliver uden tildeling.",
+          "more": "Vis mere"
+        },
+        "editor": {
+          "suggestion": "Forslag",
+          "until": "Programdata til",
+          "none": "Denne kanal har bevidst ingen programdata.",
+          "next": "De næste programmer",
+          "noNext": "Ingen programdata i dette tidsrum.",
+          "confirm": "Acceptér forslaget",
+          "change": "Vælg en anden EPG-kanal"
+        },
+        "settings": {
+          "title": "Indstillinger",
+          "daysMeta_one": "{{count}} dag frem",
+          "daysMeta_other": "{{count}} dage frem",
+          "lookbackMeta_one": "{{count}} t tilbage",
+          "lookbackMeta_other": "{{count}} t tilbage",
+          "daysValue_one": "{{count}} dag",
+          "daysValue_other": "{{count}} dage",
+          "lookbackValue_one": "{{count}} time",
+          "lookbackValue_other": "{{count}} timer",
+          "imagesOn": "programbilleder til",
+          "imagesOff": "programbilleder fra",
+          "days": "Dage frem",
+          "daysHelp": "Så langt frem i tiden viser programoversigten. Programmer, der starter senere, tager Slouchcat ikke med.",
+          "lookback": "Timer tilbage",
+          "lookbackHelp": "Så længe forbliver tidligere programmer synlige, for eksempel som »blev sendt kl. …«.",
+          "images": "Indlæs programbilleder",
+          "imagesHelp": "Slouchcat henter selv billeder til programmer, kun fra internettet, og videregiver dem via serveren. Fra: ingen programbilleder, færre hentninger.",
+          "tvRuns": "Et udfald af programdataene påvirker ikke tv. Kun programoversigten, påmindelser og programsøgningen kan så være forældede.",
+          "backup": "Programdataene ligger i en separat fil og er ikke en del af sikkerhedskopien. Efter en gendannelse indlæser Slouchcat dem igen; uploadede filer uploader du igen.",
+          "save": "Gem indstillinger",
+          "saved": "Indstillingerne er gemt."
+        }
       }
     },
     "editor": {
@@ -5548,6 +5925,9 @@
       },
       "wishes": {
         "title": "Ønsker"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6636,7 +7016,8 @@
         "title": "Live-tv i sikkerhedskopien",
         "summary": "Kilder og kanaler, ingen buffere",
         "holds": "Optagelser og buffere er ikke en del af sikkerhedskopien. Kilder, kanaler, tildelinger og planlægninger sikkerhedskopieres.",
-        "secrets": "En sikkerhedskopi uden hemmeligheder tømmer kildernes loginoplysninger. Efter en gendannelse skal du indtaste kildernes adgange igen."
+        "secrets": "En sikkerhedskopi uden hemmeligheder tømmer kildernes loginoplysninger. Efter en gendannelse skal du indtaste kildernes adgange igen.",
+        "epg": "Programdata ligger i en separat fil og indlæses igen efter en gendannelse."
       }
     },
     "restart": {
@@ -6824,7 +7205,8 @@
         "backlog": "bagud ca. {{duration}}",
         "free": "ledig",
         "noEstimate": "uden skøn",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Programdata"
       },
       "pausedBanner": {
         "title_one": "{{count}} job på pause",
@@ -7321,6 +7703,26 @@
           "name": "Kanallister efter tidsplan",
           "description": "Tjekker hvert minut, hvilke kilder der skal opdateres, og starter en opdatering for hver af dem.",
           "trigger": "Tidsplan hvert minut: kilder med »Opdater automatisk«"
+        },
+        "livetv_epg_poll": {
+          "name": "Programdata efter tidsplan",
+          "description": "Tjekker, hvilke EPG-kilder der skal opdateres, og starter en import for hver af dem.",
+          "trigger": "tidsplan hvert 15. minut: EPG-kilder med interval"
+        },
+        "livetv_epg_import": {
+          "name": "Indlæs programdata",
+          "description": "Henter filen fra en EPG-kilde, læser den stykke for stykke og erstatter programmerne kanal for kanal. Ved en fejl bliver de hidtidige programdata stående.",
+          "trigger": "EPG-kildens interval, »Indlæs nu«, tilføjelse af en kilde og »Overtag alligevel«"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Tilpas påmindelser til programændringer",
+          "description": "Afstemmer efter en import påmindelserne med de nye programdata: flyttede programmer tager deres påmindelse med, forsvundne programmer giver besked.",
+          "trigger": "efter hver import af programdata"
+        },
+        "livetv_reminder_fire": {
+          "name": "Lever påmindelse",
+          "description": "Giver besked om et program, før det starter, i notifikationerne og via kontoens notifikationskanaler.",
+          "trigger": "pr. påmindelse på det valgte tidspunkt"
         }
       },
       "tabs": {
@@ -7354,7 +7756,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Opdatering sat på pause",
-      "livetvPause": "At sætte på pause stopper importer og kontroller, men aldrig modtagelsen.",
+      "livetvPause": "At sætte på pause stopper importer, kontroller og påmindelser, men aldrig modtagelsen.",
       "filter": {
         "label": "Filtrer jobtyper efter tilstand",
         "all": "Alle",
@@ -8740,7 +9142,18 @@
     "wish_season_available": "En sæson af dit ønske er her",
     "wish_approved": "Dit ønske er godkendt",
     "wish_declined": "Dit ønske blev afvist",
-    "wish_failed": "Dit ønske mislykkedes"
+    "wish_failed": "Dit ønske mislykkedes",
+    "live_reminder": "Påmindelse om et program",
+    "live_reminder_dropped": "Påmindelsen bortfalder",
+    "live_schedule_moved": "Programmet er flyttet",
+    "live": {
+      "startsAt": "{{title}} kl. {{time}} på {{channel}}",
+      "movedTo": "{{title}} starter nu kl. {{time}} på {{channel}}",
+      "gone": "{{title}} er ikke længere i programoversigten.",
+      "programme": "Et program"
+    },
+    "other": "Notifikation",
+    "otherBody": "Denne version af appen kender ikke denne type endnu."
   },
   "settings": {
     "devices": {
@@ -8862,7 +9275,8 @@
         "wish_status": "Ønsker: godkendt, afvist, mislykkedes",
         "wish_review": "Ønsker: godkendelse påkrævet",
         "help": "Hvad der udløser en besked.",
-        "helpAdmin": "Hvad der udløser en besked. »Fejl« findes kun for administratorer."
+        "helpAdmin": "Hvad der udløser en besked. »Fejl« findes kun for administratorer.",
+        "live_reminder": "Live-tv: påmindelser"
       },
       "unavailable": {
         "body": "Hovedbrugeren sætter denne kanal op i administrationen under Integrationer.",
@@ -8926,7 +9340,12 @@
       "testSent": "Testbesked sendt.",
       "unsaved": "Ugemte ændringer",
       "enabledHelp": "Gælder for hele kontoen med alle profiler.",
-      "noEvents": "Ingen"
+      "noEvents": "Ingen",
+      "liveTitles": {
+        "label": "Vis titel og kanal i beskeder uden for Slouchcat",
+        "help": "Gælder kun denne profil. Når kontakten er slået til, viser e-mail, push og Telegram titel og kanal i påmindelser, ellers kun tidspunktet. Notifikationerne i Slouchcat viser dem altid.",
+        "pinLocked": "Denne profil har en pinkode: beskeder uden for Slouchcat viser aldrig titel og kanal."
+      }
     }
   },
   "announcements": {
@@ -9815,7 +10234,9 @@
       "empty": {
         "title": "Ingen kanaler endnu",
         "body": "Kanalerne vises her, så snart serveradministratoren har sat dem op."
-      }
+      },
+      "guideHint": "Hvad der vises nu og senere",
+      "remindersHint": "Programmer, som Slouchcat minder dig om"
     },
     "channels": {
       "title": "Kanaler",
@@ -9929,14 +10350,58 @@
       "next": "Næste",
       "from": "fra {{time}}",
       "remaining": "{{minutes}} min tilbage",
-      "past": "Det er slut. Slouchcat tilbyder ikke programmer, du er gået glip af."
+      "past": "Det er slut. Slouchcat tilbyder ikke programmer, du er gået glip af.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Sluttid ukendt",
+      "running": "Lige nu",
+      "ended": "Slut",
+      "duration": "{{minutes}} min",
+      "new": "Ny",
+      "asOf": "Programdata fra {{date}}",
+      "stale": "Programdata kunne ikke opdateres. Der vises data fra {{date}}.",
+      "rebuilding": "Programdata bygges op igen lige nu. Du kan stadig se tv."
     },
     "guide": {
       "jumpNow": "Nu",
       "today": "I dag",
       "tomorrow": "I morgen",
       "primeTime": "Bedste sendetid",
-      "searchProgram": "Søg i programoversigten"
+      "searchProgram": "Søg i programoversigten",
+      "day": "Dag",
+      "time": "Tidspunkt",
+      "morning": "Morgen",
+      "noon": "Midt på dagen",
+      "evening": "Tidlig aften",
+      "late": "Sen aften",
+      "night": "Nat",
+      "otherTime": "Andet tidspunkt…",
+      "earlier": "− 2 t",
+      "later": "+ 2 t",
+      "earlierLabel": "2 timer tilbage",
+      "laterLabel": "2 timer frem",
+      "noEarlier": "Der er intet længere tilbage.",
+      "noLater": "Programoversigten rækker ikke længere.",
+      "page": "Kanaler {{from}}–{{to}} af {{count}}",
+      "noChannels": {
+        "title": "Ingen kanaler i denne gruppe",
+        "body": "Vælg en anden gruppe."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, lige nu",
+      "notInGroup": "{{channel}} er ikke i den valgte gruppe.",
+      "timeChange": "Tidsomstilling",
+      "withReminder": "{{cell}}, påmindelse {{reminder}}",
+      "previousPage": "Forrige kanaler",
+      "nextPage": "Flere kanaler",
+      "tools": "Dag, tidspunkt og gruppe",
+      "keys": "I gitteret: piletasterne fra program til program · Enter detaljer · Mellemrum se · E påmind · Shift+F10 menu · Home nu · Ctrl+←/→ 2 timer · Alt+Page Up/Down en dag · Tab forlader gitteret",
+      "otherTimeTitle": "Vælg tidspunkt",
+      "jump": "Gå",
+      "at": "Kl. {{time}}",
+      "actions": "Handlinger for {{title}}",
+      "preview": "Forhåndsvisning",
+      "chooseTime": "Vælg tidspunkt"
     },
     "player": {
       "label": "Live-afspiller",
@@ -10015,12 +10480,14 @@
         "audio": "Lyd",
         "quality": "Kvalitet",
         "help": "Denne hjælp",
-        "back": "Luk menuen, ellers forlad afspilleren"
+        "back": "Luk menuen, ellers forlad afspilleren",
+        "guide": "Tv-guide over billedet"
       },
       "listFiltered": "Filtreret liste",
       "audioButton": "Lyd: {{track}}",
       "qualityButton": "Kvalitet: {{quality}}",
-      "audioOmitted": "Lyden på denne kanal kræver en konvertering, og indkapslingen til den er ikke tilgængelig på denne server. Billedet afspilles uden lyd."
+      "audioOmitted": "Lyden på denne kanal kræver en konvertering, og indkapslingen til den er ikke tilgængelig på denne server. Billedet afspilles uden lyd.",
+      "guide": "Tv-guide"
     },
     "errors": {
       "unreachable": "{{channel}} kan ikke nås lige nu. Slouchcat bliver ved med at prøve.",
@@ -10104,7 +10571,25 @@
     "reminder": {
       "set": "Påmind mig",
       "startsIn": "{{title}} starter om {{minutes}} min på {{channel}}",
-      "switchOn": "Se nu"
+      "switchOn": "Se nu",
+      "at": "Påmindelse kl. {{time}}",
+      "edit": "Ændr påmindelse",
+      "remove": "Fjern påmindelse",
+      "leadStart": "ved start",
+      "leadMinutes": "{{minutes}} min før",
+      "leadDefault": "{{lead}} (standard)",
+      "way": "Du får påmindelsen i Slouchcat og via kontoens notifikationskanaler.",
+      "saved": "Påmindelsen er gemt",
+      "removed": "Påmindelsen er fjernet",
+      "past": "Programmet er allerede begyndt. Påmindelser findes kun for kommende programmer.",
+      "noEpg": "Der er ingen påmindelser for kanaler uden programdata.",
+      "limit": "Du har allerede 200 aktive påmindelser. Fjern en først.",
+      "failed": "Påmindelsen kunne ikke gemmes. Prøv igen.",
+      "dialogTitle": "Påmind om »{{title}}«",
+      "lead": "Tidspunkt",
+      "undo": "Fortryd",
+      "setLabel": "Påmind mig om {{title}}",
+      "startsNow": "{{title}} starter nu på {{channel}}"
     },
     "profile": {
       "block": "Live-tv",
@@ -10130,7 +10615,60 @@
     "tv": {
       "arrangeHint": "OK samler en række op. Flyt med ↑ og ↓, OK lægger ned, Tilbage annullerer.",
       "channelsHint": "OK ser · → hjerte · Kanal +/− en side · Cifre: kanal efter nummer",
-      "playerHint": "↑ ↓ skift kanal · ← kanalliste · → info · OK betjening"
+      "playerHint": "↑ ↓ skift kanal · ← kanalliste · → info · OK betjening",
+      "guideHint": "OK viser programmet · OK på kanalen ser · Kanal +/− en side · Cifre: kanal efter nummer",
+      "guideOverlayHint": "OK: se et program, der vises nu, et kommende viser detaljer · Tilbage eller Guide lukker"
+    },
+    "programme": {
+      "channelProgramme": "Kanalens program",
+      "more": "Flere udsendelser",
+      "gone": "Programmet er ikke længere i programoversigten.",
+      "toGuide": "Til tv-guiden",
+      "episode": "Afsnit",
+      "year": "År",
+      "seasonEpisode": "Sæson {{season}}, afsnit {{episode}}",
+      "episodeOnly": "Afsnit {{episode}}",
+      "details": "Detaljer om {{title}}",
+      "watchLabel": "Se {{title}} på {{channel}}",
+      "open": "Detaljer"
+    },
+    "reminders": {
+      "title": "Påmindelser",
+      "count_one": "{{count, number}} påmindelse",
+      "count_other": "{{count, number}} påmindelser",
+      "reminds": "Påmindelse {{lead}}",
+      "moved": "Tidspunkt ændret",
+      "ambiguous": "Ifølge den tidligere programoversigt",
+      "editLabel": "Ændr påmindelsen om {{title}}",
+      "removeLabel": "Fjern påmindelsen om {{title}}",
+      "empty": {
+        "title": "Ingen påmindelser",
+        "body": "Åbn et program, og vælg »Påmind mig«."
+      },
+      "edit": "Ændr",
+      "remove": "Fjern",
+      "hint": "Når det er tid til påmindelsen, vises en notifikation i Slouchcat, og der sendes en besked via kontoens notifikationskanaler. Tidligere påmindelser forsvinder, når programmet er begyndt."
+    },
+    "search": {
+      "title": "Søg i programoversigten",
+      "field": "Søg efter programmer",
+      "placeholder": "Titel eller afsnitstitel",
+      "when": "Hvornår",
+      "week": "De næste 7 dage",
+      "genre": "Genre",
+      "allGenres": "Alle genrer",
+      "start": "Indtast en titel, eller vælg en genre.",
+      "none": "Ingen programmer fundet.",
+      "missing_one": "{{count, number}} kanal har ingen programdata.",
+      "missing_other": "{{count, number}} kanaler har ingen programdata.",
+      "inGuide": "Søg i tv-guiden: »{{q}}«",
+      "filters": "Søgning og filtre",
+      "count_one": "{{count, number}} program",
+      "count_other": "{{count, number}} programmer"
+    },
+    "channelProgramme": {
+      "noEpg": "Der er ingen programdata for denne kanal.",
+      "noDay": "Ingen programdata for denne dag."
     }
   }
 }

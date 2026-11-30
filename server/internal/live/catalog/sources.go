@@ -202,6 +202,15 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 		at := int(r.RefreshAtMinute.Int64)
 		m.RefreshAtMinute = &at
 	}
+	if r.EpgOfferSite.Valid { // stage 2 (Z-6): offered until a url EPG source has that site
+		n, err := s.read.CountLiveEPGSourcesAtSite(ctx, r.EpgOfferSite)
+		if err != nil {
+			return model.LiveSource{}, fmt.Errorf("count live epg sources: %w", err)
+		}
+		if n == 0 {
+			m.EPGOffer = r.EpgOfferSite.String
+		}
+	}
 	if r.RefreshMinutes.Valid {
 		m.NextRefreshAt = msTime(r.NextRefreshAt)
 	}

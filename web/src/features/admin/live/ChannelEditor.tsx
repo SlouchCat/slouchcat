@@ -29,6 +29,7 @@ import {
   focusTitleIfLost,
   useStatusMessage,
 } from '@/ui/aria';
+import { ChannelEpgPanel } from './ChannelEpgPanel';
 import { DisableDialog, useDisableChannel } from './DisableDialog';
 import {
   STATUS_DOT,
@@ -95,6 +96,7 @@ export function ChannelEditor({
       }
       imageUrl={data?.logo.hash ? imageUrl(data.logo) : undefined}
       imageShape="square"
+      imageFallback={data && <StationLogo name={data.name} size="fill" />}
       closeLabel={t('admin.live.editor.close')}
     >
       {channel.isError ? (
@@ -533,6 +535,8 @@ function EditorForm({
             </div>
           )}
         </BandPanel>
+
+        <ChannelEpgPanel channel={channel} onMessage={setMessage} />
 
         <BandPanel
           collapsible

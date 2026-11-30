@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next';
 import { imageUrl } from '@/api/client';
+import { currentLanguage, intlLocale } from '@/i18n';
 import type { LiveChannel } from './queries';
+import { clockOf, MINUTE, progressOf, rangeOf } from './time';
 
 // Texts of a channel for the UI. The categories come from the locale files (E-28-18 (a)); the
 // countries and languages of the filters from the browser (LiveChannelsPage, Intl.DisplayNames).
@@ -9,18 +11,47 @@ export const categoryName = (t: TFunction, category: string) =>
   t(`live.category.${category}`, { defaultValue: category });
 
 /**
- * The line under a channel's name in rows, tiles and the player's list: «Keine Programmdaten»
- * (muted, 14 section 3.2; the programme comes with stage 2, as in the apps) and what the channel
- * lacks («Nur Ton», «Ohne Ton»). Country, language and category stay with the filters: the
- * mockups show none of them in a row.
+ * The line under a channel's name in rows, tiles and the player's list: what runs now («Beispielshow
+ * · 20:10–22:00») and next («Danach 22:00 Nachrichten», stage 2, 14 section 3.2), or «Keine
+ * Programmdaten» (muted) without programme data, and what the channel lacks («Nur Ton», «Ohne
+ * Ton»). `now` and `next` come only from `listLiveChannels` with `now=true`. Country, language and
+ * category stay with the filters: the mockups show none of them in a row.
  */
-export function channelCaption(t: TFunction, channel: LiveChannel): string {
+export function channelCaption(
+  t: TFunction,
+  channel: LiveChannel,
+  language = intlLocale(currentLanguage()),
+): string {
+  const programme = [
+    channel.now
+      ? `${channel.now.title} · ${rangeOf(t, channel.now.start, channel.now.stop, language)}`
+      : undefined,
+    channel.next
+      ? `${t('live.epg.next')} ${clockOf(channel.next.start, language)} ${channel.next.title}`
+      : undefined,
+  ].filter(Boolean);
   const parts = [
-    t('live.epg.none'),
+    ...(programme.length > 0 ? programme : [t('live.epg.none')]),
     channel.noVideo ? t('live.channels.noVideo') : undefined,
     channel.noAudio ? t('live.channels.noAudio') : undefined,
   ];
   return parts.filter(Boolean).join(' · ');
+}
+
+/**
+ * The progress of the programme running now on a channel (`listLiveChannels` with `now=true`):
+ * the bar and its spoken text («noch 64 Min.»); none without an end or without programme data.
+ */
+export function channelProgress(
+  t: TFunction,
+  programme: { start: number; stop?: number } | undefined,
+  now = Date.now(),
+): { value: number; label: string } | undefined {
+  if (!programme) return undefined;
+  const value = progressOf(programme.start, programme.stop, now);
+  if (value === undefined || programme.stop === undefined) return undefined;
+  const minutes = Math.max(1, Math.ceil((programme.stop - now) / MINUTE));
+  return { value, label: t('live.epg.remaining', { minutes }) };
 }
 
 /** A disturbed channel: the word «Gestört» and «Gerade nicht erreichbar» (14 section 3.2). */

@@ -112,6 +112,9 @@ interface LivePlayerEvents {
 
     /** «Zur Startseite» after the right was taken away. */
     fun onHome()
+
+    /** «Details» of the programme running now: leaves the player (`14` 4.9, Grundsatz 6). */
+    fun onDetails(ref: String) = Unit
 }
 
 /** Test tags of the live player. */
@@ -124,6 +127,9 @@ object LivePlayerKeys {
     const val PANEL = "live-panel"
     const val LIST = "live-list"
     const val AUDIO_OMITTED = "live-audio-omitted"
+    const val INFO = "live-info"
+    const val DETAILS = "live-info-details"
+    const val GUIDE = "live-info-guide"
 }
 
 /** Whether TalkBack explores by touch: then the controls never hide. */
@@ -165,14 +171,17 @@ fun LivePlayerScreen(
     now: () -> Long = System::currentTimeMillis,
     initialControls: Boolean = true,
     screenReader: Boolean = touchExploration(),
+    /** Since stage 2 on a server with the guide: «Programm» opens it as a sheet from below (`14` 4.9 Handy-App). */
+    guide: (@Composable (close: () -> Unit) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     var controls by rememberSaveable { mutableStateOf(initialControls) }
     var wake by remember { mutableIntStateOf(0) }
     var panel by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var guiding by rememberSaveable { mutableStateOf(false) }
     val failed = state.error != null || ui.missing
-    val idle = !screenReader && state.playing && !failed && !panel && !choosing
+    val idle = !screenReader && state.playing && !failed && !panel && !choosing && !guiding
     LaunchedEffect(controls, wake, idle) {
         if (controls && idle) {
             delay(CONTROLS_HIDE_MS)
@@ -219,12 +228,13 @@ fun LivePlayerScreen(
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 stage(Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO))
-                Below(state, ui, server, events, listState, onChoose = { choosing = true }, modifier = Modifier.weight(1f))
+                Below(state, ui, server, events, listState, onChoose = { choosing = true }, onGuide = if (guide != null) ({ guiding = true }) else null, modifier = Modifier.weight(1f))
             }
         }
         SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     if (choosing) ListSheet(ui, events, onClose = { choosing = false })
+    if (guiding && guide != null) guide { guiding = false }
 }
 
 /**
@@ -269,10 +279,10 @@ private fun Stage(
         )
         if (!failed) Loading(state, now, Modifier.align(Alignment.Center))
         AnimatedVisibility(visible = shown && !failed, enter = fadeIn(), exit = fadeOut()) {
-            Controls(state, events, across, onPanel, poke)
+            Controls(state, ui.nowNext, events, across, onPanel, poke)
         }
         // Upright the card under the picture names the channel at once; across the banner does, over the controls.
-        if (across && state.channel != null && !failed) Banner(state, server, Modifier.align(Alignment.BottomStart))
+        if (across && state.channel != null && !failed) Banner(state, ui.nowNext, server, Modifier.align(Alignment.BottomStart))
         if (failed) {
             ErrorPicture(state, ui, server, events, onOther, Modifier.align(Alignment.Center))
             // Back stays reachable over an error.
@@ -283,7 +293,7 @@ private fun Stage(
 
 /** The controls on the picture (`hp-ctl` without timeshift and recording): top back, channel, list; middle ◂ ▸; bottom LIVE. */
 @Composable
-private fun Controls(state: LiveState, events: LivePlayerEvents, across: Boolean, onPanel: () -> Unit, poke: () -> Unit) {
+private fun Controls(state: LiveState, nowNext: LiveChannel?, events: LivePlayerEvents, across: Boolean, onPanel: () -> Unit, poke: () -> Unit) {
     val c = SlouchcatTheme.colors
     val shade = SlouchcatTokens.Color.Scrim.Solid
     Box(
@@ -299,7 +309,7 @@ private fun Controls(state: LiveState, events: LivePlayerEvents, across: Boolean
         ) {
             SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack)
             Column(Modifier.weight(1f)) {
-                state.channel?.let { channel ->
+                state.channel?.let { playing -> nowNext?.takeIf { it.id == playing.id } ?: playing }?.let { channel ->
                     Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                     ChannelStateLine(channel)
                     // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
@@ -427,8 +437,8 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
 
 /** The banner of the channel after each switch (`NowNextBanner`, `14` 4.10), for [LiveRules.BANNER_MS]. */
 @Composable
-private fun Banner(state: LiveState, server: HttpUrl?, modifier: Modifier) {
-    val channel = state.channel ?: return
+private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, modifier: Modifier) {
+    val channel = state.channel?.let { playing -> nowNext?.takeIf { it.id == playing.id } ?: playing } ?: return
     var shown by remember(state.since) { mutableStateOf(true) }
     LaunchedEffect(state.since) {
         delay(LiveRules.BANNER_MS)
@@ -537,11 +547,16 @@ private fun Below(
     events: LivePlayerEvents,
     listState: LazyListState,
     onChoose: () -> Unit,
+    onGuide: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
     LazyColumn(modifier.fillMaxWidth().testTag(LivePlayerKeys.LIST), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item("info") { state.channel?.let { InfoCard(it, server, state.audioOmitted) } }
+        item("info") {
+            state.channel?.let { playing ->
+                InfoCard(ui.nowNext?.takeIf { it.id == playing.id } ?: playing, server, state.audioOmitted, onDetails = events::onDetails, onGuide = onGuide)
+            }
+        }
         item("head") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 6.dp),
@@ -569,22 +584,48 @@ private fun Below(
 }
 
 /**
- * The card of the channel under the picture (`hp-info`): number, logo, name; «Jetzt» without
- * programme data in stage 1a; the quiet notes «Dieser Sender hat keinen Ton.» and, when the sound
- * needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders braucht eine Umwandlung …».
+ * The card of the channel under the picture (`hp-info`, `14` 4.5): number, logo, name; «Jetzt»
+ * with title, time and progress, «Danach» with its start (stage 2; without programme data «Keine
+ * Programmdaten»); «Details» of what runs (leaves the player) and «Programm» (the sheet of the
+ * guide, [onGuide] on a server with the guide); the quiet notes «Dieser Sender hat keinen Ton.» and,
+ * when the sound needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders
+ * braucht eine Umwandlung …».
  */
 @Composable
-private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean) {
+private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, onDetails: (String) -> Unit, onGuide: (() -> Unit)?) {
     val c = SlouchcatTheme.colors
-    Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 14.dp).testTag(LivePlayerKeys.INFO), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             channel.number?.let { Text(it.toString(), style = SlouchcatType.strong, color = c.tx2) }
             ChannelLogo(channel, server)
             Text(channel.name, style = SlouchcatType.strong.copy(fontSize = 19.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+            Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
             ChannelStateLine(channel)
+        }
+        val next = channel.next
+        if (next != null && channel.state != com.slouchcat.core.api.generated.models.LiveChannelState.DISTURBED) {
+            Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.live_epg_next), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
+                Text(clockText(next.start), style = SlouchcatType.caption, color = c.tx2)
+                Text(next.title, style = SlouchcatType.caption, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val running = channel.now
+        if (running != null || onGuide != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (running != null) {
+                    Box(Modifier.testTag(LivePlayerKeys.DETAILS)) {
+                        SlouchcatButton(stringResource(R.string.live_programme_open), onClick = { onDetails(running.ref) }, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Info)
+                    }
+                }
+                if (onGuide != null) {
+                    Box(Modifier.testTag(LivePlayerKeys.GUIDE)) {
+                        SlouchcatButton(stringResource(R.string.live_player_guide), onClick = onGuide, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Clock)
+                    }
+                }
+            }
         }
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = SlouchcatType.caption, color = c.tx2)
         if (audioOmitted) AudioOmitted()

@@ -5,7 +5,10 @@ import { channelsQuery } from '../queries';
 // The parts the blocks of the notification channels page share: the events, the draft of a
 // channel, the page's confirmation, the outcome line and the focus helpers.
 
-/** Events in the order of the checkboxes; `errors` is for the main account only. */
+/**
+ * Events in the order of the checkboxes; `errors` is for the main account only, `live_reminder`
+ * (contract 1.49.0, LS-22) shows where live TV is enabled or the event is chosen already.
+ */
 export const EVENTS: readonly EventType[] = [
   'new_content',
   'errors',
@@ -14,6 +17,7 @@ export const EVENTS: readonly EventType[] = [
   'wish_available',
   'wish_status',
   'wish_review',
+  'live_reminder',
 ];
 
 /** The icon in each channel's band, as on the integrations page. */

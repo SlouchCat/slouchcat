@@ -1,5 +1,6 @@
 import { AppLink } from './AppLink';
 import { Icon } from './Icon';
+import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
 import { StationLogo } from './StationLogo';
 import { StatusDot } from './StatusDot';
@@ -21,6 +22,8 @@ interface ChannelCardProps {
    * «Gerade nicht erreichbar» (14 section 3.2) take the place of the caption.
    */
   disturbed?: { label: string; text: string };
+  /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */
+  progress?: { value: number; label: string };
   /**
    * What a press does («Einschalten»), for screen readers only. The tile's name is its visible
    * text (number, name, line) with this word after the name, so the name holds what shows (WCAG
@@ -66,6 +69,7 @@ export function ChannelCard({
   logoUrl,
   caption,
   disturbed,
+  progress,
   actionLabel,
   href,
   favorite,
@@ -93,6 +97,7 @@ export function ChannelCard({
         <span className={styles.name}>{name}</span>
         <VisuallyHidden>{` ${actionLabel} `}</VisuallyHidden>
         {line}
+        {progress && !disturbed && <ProgressBar value={progress.value} label={progress.label} />}
       </AppLink>
       {favorite && (
         <FavoriteButton {...favorite} focusKey={focusKey ? `${focusKey}-favorite` : undefined} />

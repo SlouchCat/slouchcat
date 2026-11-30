@@ -127,6 +127,8 @@ test('without a source only «Live-TV einrichten» with its steps @keyboard', as
   await expect(setup.getByRole('link')).toHaveText([
     'Quelle hinzufügen',
     'Sender prüfen',
+    // Programme data are a step since stage 2 (15 section 3.1, item 2).
+    'Programmdaten hinzufügen',
     'Konten freischalten',
   ]);
   // No numbers without a source, no attention card.

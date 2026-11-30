@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} si přeje tento seriál. V Seerr čeká na schválení.",
   "device_linked_subject": "Připojeno nové zařízení",
   "device_linked_body": "Dne {{time}} byla k vašemu účtu připojena {{kind}}. Zařízení se představuje jako „{{name}}“ ({{system}}); tyto údaje pocházejí přímo ze zařízení. Pokud jste to nebyli vy, odhlaste zařízení v části „Moje zařízení“ a změňte si heslo.",
-  "device_kind_tv": "televize"
+  "device_kind_tv": "televize",
+  "live_reminder_subject": "Připomenutí: {{title}}",
+  "live_reminder_body": "Pořad {{title}} začíná v {{time}}, kanál: {{channel}}.",
+  "live_reminder_now": "Pořad {{title}} právě začíná, kanál: {{channel}} ({{time}}).",
+  "live_reminder_started": "Pořad {{title}} začal před {{minutes}} min, kanál: {{channel}} ({{time}}).",
+  "live_reminder_hidden_subject": "Připomenutí pořadu",
+  "live_reminder_hidden_body": "Pořad z vašich připomínek začíná v {{time}}.",
+  "live_reminder_hidden_now": "Pořad z vašich připomínek právě začíná ({{time}}).",
+  "live_reminder_hidden_started": "Pořad z vašich připomínek začal před {{minutes}} min ({{time}}).",
+  "live_reminder_earlier": "Podle dřívějšího programu: pořad už v aktuálním programu nelze jednoznačně najít.",
+  "live_epg_failed_subject": "Programová data nenačtena: {{source}}",
+  "live_epg_failed_body": "Programová data ze zdroje {{source}} se nepodařilo načíst (důvod: {{code}}). Dosavadní programová data zůstávají.",
+  "live_epg_held_body": "Nový soubor ze zdroje {{source}} byl zadržen (důvod: {{code}}): neobsahuje žádné pořady nebo jich obsahuje mnohem méně než dosud. Dosavadní programová data zůstávají. V části Správa › Živé TV ho můžete přesto použít."
 }

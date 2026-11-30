@@ -128,7 +128,15 @@ test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ pa
     const response = await route.fetch();
     const json = (await response.json()) as { types: Record<string, unknown>[] };
     const base = json.types[0] ?? {};
-    const types = ['livetv.sources.refresh', 'livetv.logo.fetch'].map((type) => ({
+    // Since stage 2 also the job types of the programme data and the reminders (LA-23).
+    const types = [
+      'livetv.sources.refresh',
+      'livetv.logo.fetch',
+      'livetv.epg.poll',
+      'livetv.epg.import',
+      'livetv.epg.reconcile',
+      'livetv.reminder.fire',
+    ].map((type) => ({
       ...base,
       type,
       group: 'livetv',
@@ -142,11 +150,17 @@ test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ pa
   const tab = page.getByRole('tab', { name: /^Live-TV/ });
   await tab.click();
   await expect(
-    page.getByText('Pausieren hält Importe und Prüfungen an, nie den Empfang.'),
+    page.getByText('Pausieren hält Importe, Prüfungen und Erinnerungen an, nie den Empfang.'),
   ).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Jobs der Gruppe Live-TV' })).toContainText(
-    'Senderliste aktualisieren',
-  );
+  const jobs = page.getByRole('table', { name: 'Jobs der Gruppe Live-TV' });
+  await expect(jobs).toContainText('Senderliste aktualisieren');
+  for (const name of [
+    'Programmdaten nach Zeitplan',
+    'Programmdaten laden',
+    'Erinnerungen an Programmänderungen anpassen',
+    'Erinnerung zustellen',
+  ])
+    await expect(jobs).toContainText(name);
 
   await page.route('**/api/v1/admin/my-media', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -182,6 +196,12 @@ test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ pa
   await expect(
     page.getByText(
       'Aufnahmen und Puffer sind nicht Teil der Sicherung. Gesichert werden Quellen, Sender, Zuordnungen und Planungen.',
+    ),
+  ).toBeVisible();
+  // Stage 2: the programme data are a file of their own (LA-28, E-28-24 (a)).
+  await expect(
+    page.getByText(
+      'Programmdaten liegen in einer eigenen Datei und werden nach einer Wiederherstellung neu geladen.',
     ),
   ).toBeVisible();
 });

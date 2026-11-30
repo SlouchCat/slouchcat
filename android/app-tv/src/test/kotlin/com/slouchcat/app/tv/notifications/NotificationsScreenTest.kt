@@ -171,6 +171,39 @@ class NotificationsScreenTest {
         remote.assertFocused(pages.s(R.string.announcements_acknowledge))
     }
 
+    /**
+     * Contract 1.49.0: the entries about live TV say what the entry names (title, time, channel),
+     * and a kind of a newer server is a general entry that leads nowhere (`08` O-1, AK-L-292).
+     */
+    @Test
+    fun liveEntriesAndAnUnknownKindHaveTheirOwnText() {
+        notes.open.clear()
+        notes.entries.clear()
+        notes.entries += notification(1, Notification.Kind.LIVE_REMINDER, item = null).copy(
+            live = com.slouchcat.core.api.generated.models.NotificationLive(ref = "r1", title = "Testsendung Eins", channelId = 5, channelName = "Testsender 5", at = 1_000_000),
+        )
+        notes.entries += notification(2, Notification.Kind.LIVE_REMINDER_DROPPED, item = null).copy(
+            live = com.slouchcat.core.api.generated.models.NotificationLive(ref = "r2", title = "Testsendung Zwei", reason = "missing"),
+        )
+        notes.entries += notification(3, Notification.Kind.UNKNOWN_DEFAULT_OPEN_API, item = null)
+        show()
+        open()
+        pages.waitFor(pages.s(R.string.notifications_live_reminder))
+        remote.assertFocused("Testsendung Eins")
+        remote.assertFocused("Testsender 5")
+        remote.down()
+        remote.assertFocused(pages.s(R.string.notifications_live_gone, "Testsendung Zwei"))
+        remote.assertFocused(pages.s(R.string.notifications_live_reminder_dropped))
+        remote.down()
+        remote.assertFocused(pages.s(R.string.notifications_other))
+        remote.assertFocused(pages.s(R.string.notifications_otherBody))
+        // A general entry is read when opened and stays on the page.
+        remote.ok()
+        compose.waitUntil(5_000) { notes.calls.contains("read:3") }
+        remote.assertFocused(pages.s(R.string.notifications_other))
+        remote.assertEveryControlReachable(pages.page)
+    }
+
     private companion object {
         const val MAX_ROWS = 8
     }

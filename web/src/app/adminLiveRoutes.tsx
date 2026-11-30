@@ -1,5 +1,9 @@
 import { createRoute, lazyRouteComponent, type AnyRoute } from '@tanstack/react-router';
-import { liveChannelsSearch, liveDiagnosticsSearch } from '@/features/admin/live/search';
+import {
+  liveChannelsSearch,
+  liveDiagnosticsSearch,
+  liveEpgSearch,
+} from '@/features/admin/live/search';
 
 /**
  * The pages of live TV in the administration (concept 28, 15 section 1.1, stage 1a), below the
@@ -60,6 +64,12 @@ export function adminLiveRoutes<TParent extends AnyRoute>(parent: TParent) {
       'LiveChannelsPage',
     ),
   });
+  const epg = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/epg',
+    validateSearch: liveEpgSearch,
+    component: lazyRouteComponent(() => import('@/features/admin/live/LiveEpgPage'), 'LiveEpgPage'),
+  });
   const streams = createRoute({
     getParentRoute: () => parent,
     path: '/live/streams',
@@ -77,5 +87,15 @@ export function adminLiveRoutes<TParent extends AnyRoute>(parent: TParent) {
       'LiveDiagnosticsPage',
     ),
   });
-  return [overview, sources, sourceNew, source, importRun, channels, streams, diagnostics] as const;
+  return [
+    overview,
+    sources,
+    sourceNew,
+    source,
+    importRun,
+    channels,
+    epg,
+    streams,
+    diagnostics,
+  ] as const;
 }

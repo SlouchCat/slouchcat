@@ -16,6 +16,19 @@ SELECT profile_id FROM live_recent_channels WHERE channel_id = @channel_id;
 -- A profile that has the channel that stays already keeps its own favourite (and its position).
 UPDATE OR IGNORE live_favorites SET channel_id = @to_channel WHERE channel_id = @from_channel;
 
+-- name: MoveLiveMergeReminders :exec
+-- Stage 2: the open reminders of a channel given up go to the channel that stays; the reconcile
+-- run the merge queues checks them against its programmes (moved or dropped with a message in the
+-- bell). One the profile has there for the same programme already stays behind (live_reminders_once).
+UPDATE OR IGNORE live_reminders SET channel_id = @to_channel, updated_at = @now
+WHERE channel_id = @from_channel AND state = 'planned';
+
+-- name: DropLiveMergeReminders :exec
+-- The open reminders left on a channel given up: the profile has the same one on the channel that
+-- stays, so this one is dropped without a message.
+UPDATE live_reminders SET state = 'dropped', prog_match_state = 'missing', updated_at = @now
+WHERE channel_id = @from_channel AND state = 'planned';
+
 -- name: KeepLatestLiveMergeRecent :exec
 -- Before the move: a profile that watched both channels keeps the later time.
 UPDATE live_recent_channels

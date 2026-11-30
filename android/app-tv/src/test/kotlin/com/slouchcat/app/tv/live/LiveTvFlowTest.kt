@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import com.slouchcat.app.tv.shell.ShellTags
 import com.slouchcat.app.tv.testing.Pages
 import com.slouchcat.app.tv.testing.TV
@@ -13,6 +14,7 @@ import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeLive
 import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.browse.testing.testProgramme
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.testing.FakeEngine
 import com.slouchcat.core.player.testing.FakeLiveServer
@@ -119,6 +121,106 @@ class LiveTvFlowTest {
         // Through the group: after 2 comes 4, not 3.
         remote.up()
         until { "tune:4" in server.calls }
+        remote.back()
+        until { engine.released }
+    }
+
+    /**
+     * Stage 2 (contract 1.49.0): on a server with the guide the start has «Jetzt im Fernsehen», the
+     * tab «Programm» opens the grid, OK on a future programme its details, «Erinnern» sets the
+     * reminder with the default lead, and the tab «Erinnerungen» lists it.
+     */
+    @Test
+    fun aReminderFromTheGuideIsInTheReminders() {
+        val now = System.currentTimeMillis()
+        val half = 30 * 60_000L
+        live.guideKnown = true
+        live.now = now
+        val from = (now / half) * half
+        live.programmes = (1L..8L).associateWith { id -> (0..5).map { testProgramme(id, from + it * half, 30, "Sendung $id-$it") } }.toMutableMap()
+        pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))
+        pages.waitFor(s(R.string.live_nav_title))
+        pages.openRail(s(R.string.live_nav_title))
+        pages.waitFor(s(R.string.live_home_now))
+        remote.assertFocused("Sendung 1-0")
+        // ↑ into the tab row, to «Programm».
+        remote.up()
+        repeat(4) { if (!remote.focusedLabel().contains(s(R.string.live_tabs_guide))) remote.right() }
+        remote.assertFocused(s(R.string.live_tabs_guide))
+        remote.ok()
+        pages.waitFor(s(R.string.live_guide_searchProgram))
+        until { live.calls.any { it.startsWith("guide:") } }
+        remote.settle()
+        remote.assertFocused("Sendung 1-0")
+        remote.right()
+        remote.assertFocused("Sendung 1-1")
+        remote.ok()
+        until { live.calls.any { it.startsWith("programme:") } }
+        pages.waitFor(s(R.string.live_reminder_set))
+        remote.assertFocused(s(R.string.live_reminder_set))
+        remote.ok()
+        remote.down()
+        remote.right()
+        remote.assertFocused(s(R.string.live_reminder_set))
+        remote.ok()
+        until { live.reminders.isNotEmpty() }
+        assertEquals(com.slouchcat.core.api.generated.models.LiveReminderLead._5, live.reminders.single().leadMinutes)
+        pages.waitFor(s(R.string.live_reminder_saved))
+        // Back closes the details, Back again leaves the grid for the tab row; → to «Erinnerungen».
+        remote.back()
+        remote.back()
+        remote.assertFocused(s(R.string.live_tabs_guide))
+        remote.right()
+        remote.assertFocused(s(R.string.live_tabs_reminders))
+        remote.ok()
+        until { "reminders" in live.calls }
+        pages.waitFor("Sendung 1-1")
+    }
+
+    /** LS-24: the search of the app leads into the programme search, only on a server with the guide. */
+    @Test
+    fun theSearchOfTheAppLeadsIntoTheProgrammeSearch() {
+        live.guideKnown = true
+        live.now = System.currentTimeMillis()
+        live.programmes = mutableMapOf(1L to listOf(testProgramme(1, live.now + 60 * 60_000L, 30, "Nachtzug")))
+        pages.show({ it.copy(home = FakeHome(), search = com.slouchcat.core.browse.testing.FakeSearch(titles = emptyList())) }, features = features(tv = true))
+        pages.waitFor(s(R.string.live_nav_title))
+        pages.openRail(s(R.string.nav_search))
+        pages.waitFor(s(R.string.tv_search_space))
+        for (ch in "na") {
+            compose.onNode(androidx.compose.ui.test.hasContentDescription(ch.toString()) and androidx.compose.ui.test.hasClickAction())
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            remote.settle()
+        }
+        pages.waitFor(s(R.string.live_search_inGuide, "na"))
+        compose.onNodeWithTag(com.slouchcat.app.tv.search.LIVE_GUIDE).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        until { live.calls.any { it.startsWith("search:na") } }
+        pages.waitFor("Nachtzug")
+    }
+
+    /** `14` 3.13: a due reminder shows over the page; «Einschalten» opens the player on its channel. */
+    @Test
+    fun aDueReminderShowsOverThePageAndSwitchesOn() {
+        val now = System.currentTimeMillis()
+        live.guideKnown = true
+        live.now = now
+        val programme = testProgramme(3, now + 3 * 60_000L, 30, "Sendung bald")
+        live.programmes = mutableMapOf(3L to listOf(programme))
+        live.reminders += com.slouchcat.core.api.generated.models.LiveReminder(
+            id = "r1", leadMinutes = com.slouchcat.core.api.generated.models.LiveReminderLead._5, remindAt = now - 2 * 60_000L,
+            state = com.slouchcat.core.api.generated.models.LiveReminderState.PLANNED, matchState = com.slouchcat.core.api.generated.models.LiveReminder.MatchState.EXACT,
+            programme = programme, channel = live.channels[2],
+        )
+        pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))
+        pages.waitFor(s(R.string.live_reminder_switchOn))
+        until { "reminders" in live.calls }
+        compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertIsDisplayed()
+        // The page keeps its focus; the notice is reached on purpose.
+        assertTrue(!remote.focusedLabel().contains(s(R.string.live_reminder_switchOn)))
+        compose.onNodeWithTag(ReminderNoticeKeys.WATCH).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        until { server.calls.isNotEmpty() && engine.loads.isNotEmpty() }
+        assertEquals("create:3", server.calls.first())
+        compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertDoesNotExist()
         remote.back()
         until { engine.released }
     }
