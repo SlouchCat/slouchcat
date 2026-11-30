@@ -134,7 +134,7 @@ fun channelTitle(channel: LiveChannel): String =
 
 /** The word of a status: «Gestört», «Noch nicht freigegeben». */
 @Composable
-private fun statusWord(status: LiveChannelStatus): String = stringResource(
+fun statusWord(status: LiveChannelStatus): String = stringResource(
     when (status) {
         LiveChannelStatus.Disturbed -> R.string.live_channels_disturbed
         LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermitted
@@ -143,7 +143,7 @@ private fun statusWord(status: LiveChannelStatus): String = stringResource(
 
 /** What a status means: «Gerade nicht erreichbar», «Gilt für alle Profile. …». */
 @Composable
-private fun statusText(status: LiveChannelStatus): String = stringResource(
+fun statusText(status: LiveChannelStatus): String = stringResource(
     when (status) {
         LiveChannelStatus.Disturbed -> R.string.live_channels_unavailable
         LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermittedText
@@ -152,7 +152,7 @@ private fun statusText(status: LiveChannelStatus): String = stringResource(
 
 /** The status of a channel as a screen reader says it: the word, then what it means. */
 @Composable
-private fun statusLine(status: LiveChannelStatus): String = statusWord(status) + stringResource(R.string.format_separator) + statusText(status)
+fun statusLine(status: LiveChannelStatus): String = statusWord(status) + stringResource(R.string.format_separator) + statusText(status)
 
 /** A status in a few words, where a line has no room for both: «Gerade nicht erreichbar», «Noch nicht freigegeben». */
 @Composable
@@ -370,7 +370,8 @@ fun StateLine(channel: LiveChannel, modifier: Modifier = Modifier, ink: Color? =
 /**
  * «Noch nicht freigegeben · Gilt für alle Profile. …» with a lock (contract 1.50.0): a missing
  * confirmation, no outage, so never the warning colour. One running text that keeps all its words
- * (on a card over several lines), the lock beside the first line. [ink] as in [StateLine].
+ * (on a card over several lines), the lock beside the first line; no line starts with the dot.
+ * [ink] as in [StateLine].
  */
 @Composable
 fun NotPermittedLine(modifier: Modifier = Modifier, ink: Color? = null) {
@@ -380,10 +381,11 @@ fun NotPermittedLine(modifier: Modifier = Modifier, ink: Color? = null) {
             TvIcon(LiveChannelStatus.NotPermitted.icon, TvDimens.Browse.Icon, tint = ink ?: c.tx2)
         }
         val word = statusWord(LiveChannelStatus.NotPermitted)
+        val rest = stringResource(R.string.format_separator).replaceFirst(' ', NO_BREAK_SPACE) + statusText(LiveChannelStatus.NotPermitted)
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = ink ?: c.tx, fontWeight = FontWeight.SemiBold)) { append(word) }
-                append(statusLine(LiveChannelStatus.NotPermitted).removePrefix(word))
+                append(rest)
             },
             style = TvType.small,
             color = ink ?: c.tx2,
@@ -391,12 +393,28 @@ fun NotPermittedLine(modifier: Modifier = Modifier, ink: Color? = null) {
     }
 }
 
-/** The note of a channel that does not play, in its preview and the details of what runs there; without a status nothing. */
+/** Only the sign and the word of a status, in a row among many (the web's `ChannelStatusMark`). [ink] as in [StateLine]. */
 @Composable
-fun StatusNote(channel: LiveChannel, modifier: Modifier = Modifier) {
-    when (val status = channel.status) {
+fun StatusMark(status: LiveChannelStatus, modifier: Modifier = Modifier, ink: Color? = null) {
+    val c = SlouchcatTheme.colors
+    val disturbed = status == LiveChannelStatus.Disturbed
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+        Box(Modifier.height(with(LocalDensity.current) { TvType.label.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
+            TvIcon(status.icon, TvDimens.Browse.Icon, tint = ink ?: if (disturbed) c.warn else c.tx2)
+        }
+        Text(statusWord(status), style = TvType.label, color = ink ?: if (disturbed) c.warn else c.tx)
+    }
+}
+
+/**
+ * The note of a channel that does not play, in its preview, on its day page and in the details of a
+ * programme ([status] for the time of that programme, [statusAt]); without a status nothing.
+ */
+@Composable
+fun StatusNote(channel: LiveChannel, modifier: Modifier = Modifier, status: LiveChannelStatus? = channel.status) {
+    when (status) {
         LiveChannelStatus.Disturbed -> TvNote(stringResource(R.string.live_errors_unreachable, channel.name), modifier, tone = NoteTone.Warn, small = true)
-        LiveChannelStatus.NotPermitted -> TvNote(stringResource(R.string.live_errors_notPermitted), modifier, icon = status.icon.vector, small = true)
+        LiveChannelStatus.NotPermitted -> TvNote(stringResource(R.string.live_errors_notPermitted), modifier, icon = status.icon.vector, small = true, iconSize = TvDimens.Browse.Icon)
         null -> Unit
     }
 }
@@ -590,6 +608,9 @@ fun programmeState(p: LiveProgrammeBrief, now: Long): String {
 }
 
 private const val MINUTE_MS = 60_000L
+
+/** Before the dot between a status and what it means: the dot stays with the word before it, as on the web. */
+private const val NO_BREAK_SPACE = '\u00A0'
 
 /** Focus keys and test tags of the live TV pages. */
 object LiveKeys {

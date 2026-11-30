@@ -35,6 +35,7 @@ import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveReminder
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.strings.R
@@ -97,12 +98,13 @@ fun LiveReminderNotice(reminder: LiveReminder, now: Long, onWatch: () -> Unit, o
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (reminder.channel.notPermitted) NotPermittedLine()
                 Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
                     TvButton(
                         stringResource(R.string.live_reminder_switchOn),
                         onClick = onWatch,
                         icon = SlouchcatIcon.Play.vector,
-                        kind = TvButtonKind.Primary,
+                        kind = if (reminder.channel.notPermitted) TvButtonKind.Standard else TvButtonKind.Primary,
                         small = true,
                         modifier = Modifier.testTag(ReminderNoticeKeys.WATCH),
                     )

@@ -173,8 +173,10 @@ fun LivePlayerScreen(
     var guideOpen by remember { mutableStateOf(false) }
     // Every key is a sign of life: the controls and the banner stay a while after the last one.
     var touched by remember { mutableIntStateOf(0) }
-    val channel = state.channel
+    val channel = state.channel?.let { state.shown(it) }
     val error = state.error ?: LiveError.Gone.takeIf { ui.missing }
+    // The channel list or the guide is open over the picture: an error waits behind it, the focus stays.
+    val covered = panel || guideOpen
     // Where the focus belongs while nothing is open: the picture, or the first button of the error picture.
     val start = when {
         error == null -> LivePlayerKeys.SURFACE
@@ -288,7 +290,7 @@ fun LivePlayerScreen(
                 .focusable(),
         )
         if (error == null && channel != null) Loading(state, now, Modifier.align(Alignment.Center))
-        if (error != null) {
+        if (error != null && !covered) {
             ErrorPicture(channel, error, state.retryInSeconds, server, focus, events, onOther = ::openPanel, modifier = Modifier.align(Alignment.Center))
         }
         if (info && error == null && channel != null && !panel) {
@@ -298,7 +300,7 @@ fun LivePlayerScreen(
             Controls(focus, events, onPanel = ::openPanel, onInfo = { info = !info }, onGuide = if (guide != null) ::openGuide else null, modifier = Modifier.align(Alignment.BottomCenter))
         }
         if (panel) {
-            ZapPanel(list, channel, ui.list, server, focus, events, onClose = ::hide, modifier = Modifier.align(Alignment.CenterStart))
+            ZapPanel(list, state, ui.list, server, focus, events, onClose = ::hide, modifier = Modifier.align(Alignment.CenterStart))
         }
         NumberBox(numbers, ui.all.ifEmpty { list }, server, Modifier.align(Alignment.TopEnd).padding(top = TvDimens.safeY, end = TvDimens.safeX).testTag(LiveKeys.NUMBER))
         if (guideOpen && guide != null) {
@@ -311,14 +313,15 @@ fun LivePlayerScreen(
         }
     }
     // A new error picture: its first button, not the button the last picture had. It takes the place
-    // of the controls, so the first Back leaves the player.
+    // of the controls, so the first Back leaves the player. Behind the channel list or the guide it
+    // waits: closing them leads to its button ([hide]).
     LaunchedEffect(error) {
         if (error != null) {
             controls = false
-            focus.focus(start)
+            if (!covered) focus.focus(start)
         }
     }
-    focus.StartFocus(start, error)
+    focus.StartFocus(start, error.takeUnless { covered })
 }
 
 /** A key of the player (mockup `tvpKey`): `true` when taken. */
@@ -568,7 +571,7 @@ private fun LivePill(modifier: Modifier = Modifier) {
 @Composable
 private fun ZapPanel(
     channels: List<LiveChannel>,
-    current: LiveChannel?,
+    player: LiveState,
     list: LiveZapList,
     server: HttpUrl?,
     focus: com.slouchcat.app.tv.ui.FocusMemory,
@@ -577,6 +580,7 @@ private fun ZapPanel(
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
+    val current = player.channel
     val state = rememberLazyListState(initialFirstVisibleItemIndex = channels.indexOfFirst { it.id == current?.id }.coerceAtLeast(0))
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.live_player_channelList)
@@ -617,10 +621,11 @@ private fun ZapPanel(
             Text(stringResource(R.string.live_player_listEmpty), style = TvType.body, color = c.tx2)
         } else {
             LazyColumn(state = state, contentPadding = PaddingValues(bottom = TvDimens.safeY), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
-                itemsIndexed(channels, key = { _, channel -> channel.id }) { _, channel ->
+                itemsIndexed(channels, key = { _, entry -> entry.id }) { _, entry ->
+                    // The chosen channel as the session knows it; after a failed start it does not play.
+                    val channel = player.shown(entry)
                     val chosen = channel.id == current?.id
-                    // A channel without its confirmation is chosen, but it does not play: no «Läuft gerade».
-                    val playing = chosen && channel.status != LiveChannelStatus.NotPermitted
+                    val playing = player.plays(entry)
                     val label = listOfNotNull(
                         channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name),
                         stringResource(R.string.live_player_current).takeIf { playing },
@@ -689,6 +694,7 @@ private fun ErrorPicture(
             else -> null
         }
         if (title != null) Text(title, style = TvType.largeStrong, color = c.tx)
+        if (error == LiveError.NotPermitted) TvIcon(LiveChannelStatus.NotPermitted.icon, TvDimens.Browse.Icon, tint = c.tx2)
         Text(text, style = TvType.large, color = c.tx2, textAlign = TextAlign.Center)
         if (retryIn != null && error == LiveError.Unreachable) Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = TvType.body, color = c.tx2)
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {

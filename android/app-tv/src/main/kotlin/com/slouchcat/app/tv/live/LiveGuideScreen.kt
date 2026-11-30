@@ -90,7 +90,9 @@ import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveGuideUi
 import com.slouchcat.core.browse.live.ProgrammeTime
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.browse.live.status
+import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -299,7 +301,7 @@ fun LiveGuideScreen(
         ) {
             // The tab row without the title: the grid needs the height (`14` 4.3: seven rows).
             if (!overlay) LiveTabs(LiveTab.Guide, focus, events::onTab, guide = true)
-            Preview(rows, segmentsOf, focused, now, ui.previewText.takeIf { ui.previewRef != null }, Modifier.padding(start = if (overlay) TvDimens.safeX else LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.m))
+            Preview(rows, segmentsOf, focused, now, if (ui.previewRef == null) "" else ui.previewText, Modifier.padding(start = if (overlay) TvDimens.safeX else LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.m))
             Tools(ui, overlay, focus, events, onMenu = { menu = it }, onShift = ::shift, onNow = {
                 pending = focused?.let { Pending(it.first, now) }
                 events.onNow()
@@ -416,8 +418,10 @@ fun LiveGuideScreen(
 
 /**
  * The preview of the focused piece (`tvg-pv`, `14` 4.3): title «episode» with the clock on the right,
- * channel · time · state, two lines of description (read once the focus rests); a gap says «Keine
- * Programmdaten». Its height stays the same, so the grid does not jump.
+ * channel · time · state, two lines of description (read once the focus rests; `null` while it is
+ * read); a gap says «Keine Programmdaten». The status of the channel comes first, where a long line
+ * is not cut; without a description the one of a missing confirmation says who can change it. Its
+ * height stays the same, so the grid does not jump.
  */
 @Composable
 private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment>>, focused: Pair<Long, String>?, now: Long, description: String?, modifier: Modifier) {
@@ -439,20 +443,27 @@ private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment
             // The clock of the guide (`tvg-pv-h span`).
             Text(clockText(now), style = TvType.large, color = c.tx3, maxLines = 1)
         }
+        val time = p?.timeAt(now)
+        // A gap counts as what is to come: only a missing confirmation says something there.
+        val status = row?.channel?.statusAt(time ?: ProgrammeTime.Future)
+        val notPermitted = status == LiveChannelStatus.NotPermitted
         val meta = when {
             row == null -> ""
-            // A channel without its confirmation does not run: not «Sender läuft trotzdem».
-            p == null && row.channel.status == LiveChannelStatus.NotPermitted ->
-                stringResource(R.string.live_epg_none) + stringResource(R.string.format_separator) + statusShort(LiveChannelStatus.NotPermitted)
-            p == null -> stringResource(R.string.live_epg_noneButPlays)
-            else -> {
-                val status = row.channel.status?.takeIf { p.timeAt(now) == ProgrammeTime.Running }
-                listOfNotNull(row.channel.name, programmeRange(p), programmeState(p, now), status?.let { statusShort(it) })
-                    .joinToString(stringResource(R.string.format_separator))
-            }
+            // A channel without its confirmation does not run: neither «läuft» nor «Sender läuft trotzdem».
+            p == null -> listOfNotNull(
+                status?.let { statusShort(it) },
+                stringResource(if (notPermitted) R.string.live_epg_none else R.string.live_epg_noneButPlays),
+            ).joinToString(stringResource(R.string.format_separator))
+            else -> listOfNotNull(
+                status?.let { statusShort(it) },
+                row.channel.name,
+                programmeRange(p),
+                programmeState(p, now).takeUnless { notPermitted && time == ProgrammeTime.Running },
+            ).joinToString(stringResource(R.string.format_separator))
         }
         Text(meta, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(description.orEmpty(), style = TvType.small, color = c.tx3, minLines = PREVIEW_LINES, maxLines = PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
+        val text = if (notPermitted && (p == null || description?.isEmpty() == true)) statusText(LiveChannelStatus.NotPermitted) else description.orEmpty()
+        Text(text, style = TvType.small, color = c.tx3, minLines = PREVIEW_LINES, maxLines = PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -645,14 +656,18 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowA
     val p = segment.programme
     val time = p?.timeAt(now)
     val none = stringResource(R.string.live_epg_none)
+    // What is on by the clock does not «run» on a channel that waits for its confirmation: it looks
+    // like one to come. The label says the status the channel column shows (an outage only of what runs).
+    val runs = time == ProgrammeTime.Running && !row.channel.notPermitted
+    val name = listOfNotNull(row.channel.name, row.channel.statusAt(time ?: ProgrammeTime.Future)?.let { statusWord(it) }).joinToString(", ")
     val said = when {
-        p == null -> "${row.channel.name}, $none"
-        time == ProgrammeTime.Running -> stringResource(R.string.live_guide_cellNow, row.channel.name, p.title, programmeRange(p))
-        else -> stringResource(R.string.live_guide_cell, row.channel.name, p.title, programmeRange(p))
+        p == null -> "$name, $none"
+        runs -> stringResource(R.string.live_guide_cellNow, name, p.title, programmeRange(p))
+        else -> stringResource(R.string.live_guide_cell, name, p.title, programmeRange(p))
     }
     var focused by remember { mutableStateOf(false) }
     val stripe = GAP_STRIPE
-    val progress = if (time == ProgrammeTime.Running) p.progressAt(now) else null
+    val progress = if (runs) p.progressAt(now) else null
     val accent = c.accent
     Surface(
         onClick = onClick,
@@ -662,7 +677,7 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowA
             containerColor = when {
                 p == null -> c.s1
                 time == ProgrammeTime.Past -> SlouchcatTokens.Color.Live.Cell.Past
-                time == ProgrammeTime.Running -> SlouchcatTokens.Color.Live.Cell.Current
+                runs -> SlouchcatTokens.Color.Live.Cell.Current
                 else -> c.s1
             },
             contentColor = c.tx,
@@ -672,7 +687,7 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowA
             pressedContentColor = c.bg,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(TvDimens.borderThin, if (time == ProgrammeTime.Running) accent else c.frame), shape = shape),
+            border = Border(BorderStroke(TvDimens.borderThin, if (runs) accent else c.frame), shape = shape),
             focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
