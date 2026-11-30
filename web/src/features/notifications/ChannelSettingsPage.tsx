@@ -20,6 +20,7 @@ import {
 } from '@/ui/aria';
 import { ChannelPanel } from './channels/ChannelPanel';
 import { ChannelSummary } from './channels/ChannelSummary';
+import { LiveTitlesSwitch } from './channels/LiveTitlesSwitch';
 import {
   CHANNEL_ICON,
   CHANNEL_ORDER,
@@ -204,6 +205,7 @@ export function ChannelSettingsPage({ inAdmin = false }: { inAdmin?: boolean } =
                     <ChannelPanel
                       setting={setting}
                       isAdmin={isAdmin}
+                      live={session.live?.tv === true}
                       values={drafts.valueOf(channel) ?? channelDraftOf(setting, accountEmail)}
                       dirty={drafts.isDirty(channel)}
                       onChange={(next) => drafts.set(channel, next)}
@@ -230,6 +232,12 @@ export function ChannelSettingsPage({ inAdmin = false }: { inAdmin?: boolean } =
             );
           })}
         </ul>
+      )}
+      {channels.data?.liveTitles && (
+        <LiveTitlesSwitch
+          titles={channels.data.liveTitles}
+          channel={channels.data.channels.find((entry) => entry.channel !== 'email')}
+        />
       )}
       {confirmation && (
         <ConfirmDialog

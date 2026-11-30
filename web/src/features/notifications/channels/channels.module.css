@@ -105,3 +105,14 @@
   padding-top: var(--sc-space-3);
   border-top: 1px solid var(--sc-color-border-subtle);
 }
+
+/* The switch of live TV titles under the channels (concept 28 LS-22): a framed block of its own. */
+.live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-4) var(--sc-space-5);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+}
