@@ -247,9 +247,10 @@ func (st *stream) entryAllowedLocked(e Entry) bool {
 // may be on the stream: its current entry comes from a source with the switch «Vorladen für Sender
 // dieser Quelle» on, or another hold (a viewer, a durable channel) keeps the stream anyway
 // (E-28-02 (b); review of stage 3, M4). They never keep a connection to a source with the switch
-// off by themselves.
+// off by themselves. A stream that has not picked its first entry yet takes them: held only by them
+// it picks an entry of a source with the switch on (entryAllowedLocked).
 func (st *stream) switchedAllowedLocked() bool {
-	if st.cur.PreloadEnabled {
+	if st.cur.StreamID == 0 || st.cur.PreloadEnabled {
 		return true
 	}
 	for h := range st.holds {

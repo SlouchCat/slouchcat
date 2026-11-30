@@ -1120,6 +1120,28 @@ func TestEventPerTrack(t *testing.T) {
 	}
 }
 
+// TestSwitchedHoldBeforeFirstEntry (review of stage 3, M4): a stream that has not picked its first
+// entry yet takes a preload beside «automatisch», and the end of one leaves the other: it will pick
+// only an entry of a source with the switch on.
+func TestSwitchedHoldBeforeFirstEntry(t *testing.T) {
+	s := New(Options{Resolver: newFakeRes()})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	st := &stream{s: s, channelID: 1, ctx: ctx, cancel: cancel, holds: map[*Hold]struct{}{}, state: StateConnecting}
+	a := s.addHoldLocked(st, holdAutomatic, receptionOwner)
+	if !st.switchedAllowedLocked() {
+		t.Fatal("a preload is refused before the first entry is picked")
+	}
+	p := s.addHoldLocked(st, holdPreload, "s1")
+	a.gone = true
+	s.dropHoldLocked(a, EndOther)
+	if p.gone || st.ending {
+		t.Fatal("the end of «automatisch» ended the preload before the first entry was picked")
+	}
+}
+
 // TestReceptionStaggeredStart is the CI part of AK-L-280 and AK-L-065 (without recordings): 20
 // permanent channels on 2 sources start by themselves after the start of the server, at most
 // 2 starts a second and never two at once on the same source; those the caps do not carry are

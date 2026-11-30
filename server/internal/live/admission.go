@@ -187,7 +187,7 @@ func (s *Service) freeableLocked(except *stream, level int) []*stream {
 // hold stays and it comes back by itself.
 func (s *Service) freeLocked(st *stream) {
 	if st.stepLocked() == stepDurable {
-		s.yieldLocked(st)
+		s.yieldLocked(st, 0)
 	}
 	s.endLocked(st, &StreamError{Code: CodeCapacity}, "place")
 }

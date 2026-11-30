@@ -48,6 +48,36 @@ func TestReceptionPermanentSim(t *testing.T) {
 	}
 }
 
+// TestReceptionYieldsOnOneConnection (review of stage 3, H1): a permanent channel gives the one
+// connection of its source to a viewer (pattern A) and is deferred. While the viewer watches it
+// never tries the source again, however much room the server has; it comes back by itself once the
+// connection was free for 60 s.
+func TestReceptionYieldsOnOneConnection(t *testing.T) {
+	e := newEnv(t, speed, rcpWith(rcpPermanent(1), speed))
+	e.sim.SetAccess("acc", livetest.Access{Mode: livetest.RejectNext, Max: 1})
+	for i, n := range []string{"a", "b"} {
+		e.channel(int64(i+1), n, 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
+	}
+	eventually(t, 10*time.Second, "the permanent channel runs", func() bool { return e.rcpReasons(1) != nil })
+	h := e.acquire(2, "s2")
+	if d := e.rcpDeferral(1); d == nil || d.Cause != DeferYielded {
+		t.Fatalf("deferral %+v, want yielded", d)
+	}
+	attempts, rejected := len(e.attemptsOf(1)), e.sim.AccessStats("acc").Rejected
+	// What must not happen within the time of three restart criteria has no condition to wait for.
+	time.Sleep(3 * e.svc.rcp.k.resumeFit)
+	if n, r := len(e.attemptsOf(1)), e.sim.AccessStats("acc").Rejected; n != attempts || r != rejected {
+		t.Fatalf("%d attempts and %d refusals while the viewer watches", n-attempts, r-rejected)
+	}
+	if h.Err() != nil {
+		t.Fatalf("the viewer was ended: %v", h.Err())
+	}
+	h.Release(EndOther)
+	eventually(t, 10*time.Second, "the permanent channel comes back", func() bool {
+		return e.rcpReasons(1) != nil && e.rcpDeferral(1) == nil
+	})
+}
+
 // TestReceptionSingleStreamYields is the single-stream part of AK-L-359 (pattern B, a provider
 // that cuts the older connection): a permanent channel without a consumer gives the one
 // connection to a viewer of another channel of the same access and is deferred (source

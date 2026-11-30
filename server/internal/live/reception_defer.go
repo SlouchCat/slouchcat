@@ -17,7 +17,7 @@ import (
 //   - capacity, memory, yielded: when the admission would have succeeded for 60 s without a break
 //     (checked at every tick of the clock, so at every release and at least once a minute);
 //   - source_rejected: when no connection of a viewer or another durable channel to its source
-//     was open for 60 s;
+//     was open for 60 s; yielded for the one connection of a source: both;
 //   - the longest deferred first, at most two starts a second;
 //   - a restart frees only what a durable channel may free, preloads, «automatisch» and checks
 //     (steps 0 to 3 of 8.2, the dry run of the criterion at the same level; review of stage 3,
@@ -38,7 +38,7 @@ type Deferral struct {
 	Attempts    int       // failed restarts
 	NextAttempt time.Time // the earliest restart; zero: as soon as the criterion holds 60 s
 
-	sourceID  int64     // the source that refused (source_rejected)
+	sourceID  int64     // the source that refused, or whose one connection it gave up; 0: none
 	ring      int64     // the ring it had, for the criterion (0: the least ring)
 	fitSince  time.Time // since when the criterion holds; zero: it does not
 	resuming  bool      // a restart runs
@@ -73,8 +73,9 @@ func (r *reception) resumedLocked(ch int64, d *Deferral) {
 	r.event(ch, EventResumed, d.Cause, map[string]any{"attempts": d.Attempts})
 }
 
-// yieldLocked defers the durable channel of st, which gives way to a viewer (8.2 step 5).
-func (s *Service) yieldLocked(st *stream) {
+// yieldLocked defers the durable channel of st, which gives way to a viewer (8.2 step 5). sourceID
+// is the source whose one connection it gives up (giveWayLocked), 0 when it gives up its place.
+func (s *Service) yieldLocked(st *stream, sourceID int64) {
 	r := s.rcp
 	if r == nil {
 		return
@@ -85,7 +86,7 @@ func (s *Service) yieldLocked(st *stream) {
 				d.resuming = false // a restart that runs and yields is a new deferral
 				delete(r.deferred, st.channelID)
 			}
-			r.deferLocked(st.channelID, h.kind, DeferYielded, 0, st.ring, s.now())
+			r.deferLocked(st.channelID, h.kind, DeferYielded, sourceID, st.ring, s.now())
 			return
 		}
 	}
@@ -97,17 +98,15 @@ func (r *reception) resumeDueLocked(d *Deferral, now time.Time) bool {
 		return false
 	}
 	s := r.s
-	var holds bool
-	if d.Cause == DeferSourceRejected {
-		holds = true
-		if src := s.sources[d.sourceID]; src != nil {
-			for o := range src.open {
-				if o.stepLocked() >= stepDurable { // precautionary connections give way to it
-					holds = false
-				}
+	holds := true
+	if src := s.sources[d.sourceID]; d.sourceID != 0 && src != nil {
+		for o := range src.open {
+			if o.stepLocked() >= stepDurable { // precautionary connections give way to it
+				holds = false
 			}
 		}
-	} else {
+	}
+	if holds && d.Cause != DeferSourceRejected {
 		ring := d.ring
 		if ring <= 0 {
 			ring = hub.Reservation(0, hub.MinLength)

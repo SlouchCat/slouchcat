@@ -350,6 +350,7 @@ func TestPatternViewerTakesTheConnection(t *testing.T) {
 			e.sim.SetAccess("acc", livetest.Access{Mode: c.mode, Max: 1})
 			e.channel(1, "a", 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
 			e.channel(2, "b", 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
+			e.switchOn(1) // a check follows the switch of its source (S1)
 			low, err := e.svc.acquireKind(t.Context(), 1, c.kind, "low")
 			if err != nil {
 				t.Fatal(err)

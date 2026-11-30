@@ -455,7 +455,7 @@ func (s *Service) giveWayLocked(st *stream, sourceID int64) (waits []<-chan stru
 		}
 		if !o.ending && o.stepLocked() < below {
 			if o.stepLocked() == stepDurable {
-				s.yieldLocked(o)
+				s.yieldLocked(o, sourceID)
 			}
 			s.endLocked(o, &StreamError{Code: CodeRejected}, "yielded")
 			ended = true
