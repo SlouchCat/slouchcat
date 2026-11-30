@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
@@ -82,6 +83,7 @@ type Hold struct {
 	at    time.Time
 	done  chan struct{} // closed when the server ended the hold
 	err   error         // *StreamError, set before done closes
+	moved bool          // ended because the switch of its source is off, no failure; set before done closes
 	gone  bool          // released or ended, under Service.mu
 }
 
@@ -262,6 +264,67 @@ func (st *stream) switchedAllowedLocked() bool {
 		}
 	}
 	return false
+}
+
+// moveSwitchedLocked ends the holds of a stream that only preloads and «automatisch» hold while the
+// switch of its source is off. They are no failures: the preloading and the reception start them
+// again on an entry of a source with the switch on, if the channel has one (6.1).
+func (st *stream) moveSwitchedLocked() {
+	for o := range st.holds {
+		o.gone, o.moved = true, true
+		o.err = &StreamError{Code: CodeUnavailable}
+		close(o.done)
+	}
+	clear(st.holds)
+}
+
+// refreshSwitches reads the switches of the sources again for every stream after Reconcile. A
+// stream keeps the switch it read with its entry until then: without this a stream held only by
+// preloads and «automatisch» would stay on a source whose switch went off (E-28-02 (b), NF-2, 5.3
+// and 6.1; second review of stage 3, finding 2). Such a stream ends. An attempt that read its entries
+// before the change reads them again (pick). On the clock goroutine.
+func (s *Service) refreshSwitches(ctx context.Context) {
+	rev := s.switchRev.Load()
+	if rev == s.switchSeen {
+		return
+	}
+	s.switchSeen = rev
+	s.mu.Lock()
+	streams := make([]*stream, 0, len(s.streams))
+	for _, st := range s.streams {
+		if !st.ending {
+			streams = append(streams, st)
+		}
+	}
+	s.mu.Unlock()
+	for _, st := range streams {
+		entries, err := s.res.Entries(ctx, st.channelID)
+		if err != nil {
+			if ctx.Err() == nil && !errors.Is(err, model.ErrNotFound) {
+				s.log.Warn("live switches", "channel_id", st.channelID, "err", err)
+				s.switchSeen = rev - 1 // again at the next tick
+			}
+			continue
+		}
+		on := map[int64]bool{}
+		for _, e := range entries {
+			on[e.SourceID] = e.PreloadEnabled
+		}
+		s.mu.Lock()
+		if v, ok := on[st.cur.SourceID]; ok {
+			st.cur.PreloadEnabled = v
+		}
+		for i, e := range st.known {
+			if v, ok := on[e.SourceID]; ok {
+				st.known[i].PreloadEnabled = v
+			}
+		}
+		if !st.ending && len(st.holds) > 0 && !st.switchedAllowedLocked() {
+			st.moveSwitchedLocked()
+			s.endLocked(st, nil, "precaution")
+		}
+		s.mu.Unlock()
+	}
 }
 
 // keepsAgainstLocked decides pattern B (architecture 5.3): st broke right after other built a

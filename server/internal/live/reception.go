@@ -152,6 +152,7 @@ func (s *Service) runClock(stop <-chan struct{}) {
 
 // clockTick is one tick of the reception clock.
 func (s *Service) clockTick(ctx context.Context, now time.Time) {
+	s.refreshSwitches(ctx)
 	if s.rcp != nil {
 		s.rcp.tick(ctx, now)
 	}
@@ -164,6 +165,7 @@ func (s *Service) clockTick(ctx context.Context, now time.Time) {
 // monitoring (P6). nil means every channel. The change takes effect within 5 s (the next tick of
 // the clock); Reconcile does not block.
 func (s *Service) Reconcile(channelIDs []int64) {
+	s.switchRev.Add(1)
 	if s.rcp != nil {
 		s.rcp.dirty.Store(true)
 	}

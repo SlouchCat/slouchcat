@@ -361,6 +361,7 @@ func (st *stream) loop() *StreamError {
 // its source).
 func (st *stream) pick() (Entry, bool, *StreamError) {
 	s := st.s
+	rev := s.switchRev.Load()
 	entries, err := s.res.Entries(st.ctx, st.channelID)
 	if err != nil {
 		if st.ctx.Err() != nil {
@@ -372,6 +373,9 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.switchRev.Load() != rev {
+		return Entry{}, false, nil // the switch of a source may have changed since the read
+	}
 	local, other := false, false // entries that are local_not_allowed, and all others
 	var usable []Entry
 	known := make([]Entry, 0, len(entries))

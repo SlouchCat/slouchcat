@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
@@ -139,6 +140,10 @@ type Service struct {
 	mon watcher
 	// rcp is the reception core (reception.go); nil without a store.
 	rcp *reception
+	// switchRev counts the changes after which the switches of the sources are read again
+	// (Reconcile); switchSeen is the last one refreshSwitches applied, on the clock goroutine only.
+	switchRev  atomic.Int64
+	switchSeen int64
 
 	mu      sync.Mutex
 	streams map[int64]*stream // by channel
@@ -548,12 +553,7 @@ func (s *Service) dropHoldLocked(h *Hold, e End) {
 		// Only preloads and «automatisch» are left on a source with the switch off: they end
 		// (E-28-02 (b); review of stage 3, M4). The reception and the preloading start them again
 		// on an entry of a source with the switch on, if the channel has one.
-		for o := range st.holds {
-			o.gone = true
-			o.err = &StreamError{Code: CodeUnavailable}
-			close(o.done)
-		}
-		clear(st.holds)
+		st.moveSwitchedLocked()
 	}
 	if len(st.holds) > 0 || st.ending {
 		return

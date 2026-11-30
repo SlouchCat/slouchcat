@@ -30,6 +30,8 @@ type fakeRes struct {
 	fail  map[int64]error
 	// gate holds a read of Channel back until it is closed (the preloading tests).
 	gate map[int64]chan struct{}
+	// read is called after a read of Entries, before the caller gets what it read.
+	read func(id int64)
 }
 
 type fakeChan struct {
@@ -63,12 +65,17 @@ func (r *fakeRes) Channel(_ context.Context, id int64) (Channel, error) {
 
 func (r *fakeRes) Entries(_ context.Context, id int64) ([]Entry, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	c := r.chans[id]
+	c, read := r.chans[id], r.read
 	if c == nil {
+		r.mu.Unlock()
 		return nil, model.ErrNotFound
 	}
-	return slices.Clone(c.entries), nil
+	out := slices.Clone(c.entries)
+	r.mu.Unlock()
+	if read != nil {
+		read(id)
+	}
+	return out, nil
 }
 
 func (r *fakeRes) Config(ctx context.Context) (model.LiveConfig, error) {

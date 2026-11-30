@@ -303,8 +303,13 @@ func (p *preloader) tick(now time.Time) {
 		for ch, h := range st.holds {
 			select {
 			case <-h.Done():
-				// Ended by the server: the stream failed, gave way or its channel went. No retry.
 				delete(st.holds, ch)
+				if h.moved {
+					// The switch of its source went off: no failure, the neighbours are planned again.
+					st.planned = -1
+					continue
+				}
+				// Ended by the server: the stream failed, gave way or its channel went. No retry.
 				st.failed[ch] = now
 			default:
 			}
