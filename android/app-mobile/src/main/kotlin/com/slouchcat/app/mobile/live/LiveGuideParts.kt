@@ -61,8 +61,9 @@ import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.ReminderFailure
 import com.slouchcat.core.browse.live.brief
 import com.slouchcat.core.browse.live.minutesLeft
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.browse.live.progressAt
-import com.slouchcat.core.browse.live.status
+import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.ListRow
@@ -238,9 +239,17 @@ fun ProgrammeRow(
     genres: List<String> = emptyList(),
     note: String? = null,
     now: Long = rememberNow(),
+    /**
+     * The channel waits for its confirmation (on its own programme [channel] is `null`): the times
+     * stay, but nothing «runs» there. A row that names its channel has the mark of its status
+     * ([statusAt]: an outage only of what runs).
+     */
+    notPermitted: Boolean = channel?.notPermitted == true,
 ) {
     val c = SlouchcatTheme.colors
     val time = programme.timeAt(now)
+    val runs = time == ProgrammeTime.Running && !notPermitted
+    val status = channel?.statusAt(time)
     val range = programmeRange(programme)
     val sep = stringResource(R.string.format_separator)
     val said = listOfNotNull(
@@ -249,7 +258,8 @@ fun ProgrammeRow(
         programme.subtitle,
         range,
         note,
-        programmeState(programme, now).takeIf { time != ProgrammeTime.Future },
+        programmeState(programme, now).takeIf { runs || time == ProgrammeTime.Past },
+        status?.let { statusWord(it) },
     ).joinToString(", ")
     val menuLabel = stringResource(R.string.live_guide_actions, programme.title)
     Row(
@@ -289,7 +299,8 @@ fun ProgrammeRow(
                 Text(programme.title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val second = listOfNotNull(programme.subtitle, note).joinToString(sep)
                 if (second.isNotEmpty()) Text(second, style = SlouchcatType.caption, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (time == ProgrammeTime.Running) programme.progressAt(now)?.let { ProgrammeProgress(it, Modifier.padding(top = 4.dp)) }
+                if (status != null) StatusMark(status)
+                if (runs) programme.progressAt(now)?.let { ProgrammeProgress(it, Modifier.padding(top = 4.dp)) }
                 val meta = listOfNotNull(
                     stringResource(R.string.live_epg_ended).takeIf { time == ProgrammeTime.Past },
                     stringResource(R.string.live_epg_new).takeIf { programme.flags.orEmpty().contains(LiveProgrammeFlag.NEW) },
@@ -315,9 +326,10 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, onClick: () -> Unit
     val now = rememberNow()
     val shape = RoundedCornerShape(14.dp)
     val p = card.brief()
-    val running = p.timeAt(now) == ProgrammeTime.Running
+    val time = p.timeAt(now)
+    val running = time == ProgrammeTime.Running
     val sep = stringResource(R.string.format_separator)
-    val status = card.channel.status
+    val status = card.channel.statusAt(time)
     val line = listOfNotNull(
         listOfNotNull(card.channel.number?.toString(), card.channel.name).joinToString(" "),
         if (running) programmeRange(p) else stringResource(R.string.live_epg_from, clockText(p.start)),
@@ -337,7 +349,7 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, onClick: () -> Unit
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(c.s2), contentAlignment = Alignment.Center) {
             val image = programmeImage(server, card.image)
             if (!image.isEmpty) MediaImage(image, card.title, Modifier.fillMaxSize()) else ChannelLogo(card.channel, server, width = 72.dp)
-            // As on the web: no progress on a channel that waits for its confirmation.
+            // Nothing «runs» on a channel that waits for its confirmation: its times stay, below.
             if (running && !notPermitted) p.progressAt(now)?.let { ProgrammeProgress(it, Modifier.align(Alignment.BottomStart).padding(8.dp)) }
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -404,6 +416,8 @@ fun ProgrammeSheet(
             programme != null -> {
                 val p = programme.brief()
                 SheetText(listOf(programme.channel.name, programmeWhen(p)).joinToString(stringResource(R.string.format_separator)))
+                // The grid has room for the sign alone: here the words (an outage only of what runs).
+                programme.channel.statusAt(p.timeAt(rememberNow()))?.let { Box(Modifier.padding(horizontal = gutter()).padding(bottom = 8.dp).testTag(ProgrammeKeys.STATUS)) { StatusLine(it) } }
                 if (programme.actions.watch) {
                     ListRow(stringResource(R.string.live_reminder_switchOn), icon = SlouchcatIcon.Play, subtitle = programme.channel.name, onClick = {
                         onClose()
@@ -487,6 +501,7 @@ fun ReminderSheet(programme: LiveProgramme, lead: LiveReminderLead?, onSave: (Li
 
 /** Test tags of the programme sheet, the details and the reminder sheet. */
 object ProgrammeKeys {
+    const val STATUS = "programme-status"
     const val WATCH = "programme-watch"
     const val DETAILS = "programme-details"
     const val REMIND = "programme-remind"

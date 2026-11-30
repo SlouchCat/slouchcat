@@ -6,6 +6,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,6 +80,7 @@ import com.slouchcat.app.mobile.player.CONTROLS_HIDE_MS
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveStartingReason
 import com.slouchcat.core.browse.live.LiveChannelStatus
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.ListRow
@@ -229,6 +231,8 @@ fun LivePlayerScreen(
 
     BoxWithConstraints(modifier.fillMaxSize().background(c.bg)) {
         val across = maxWidth > maxHeight
+        // Back closes the channel list over the picture first, then leaves the player.
+        BackHandler(enabled = across && panel) { panel = false }
         val stageHeight = maxWidth / PICTURE_RATIO
         val other: () -> Unit = {
             if (across) {
@@ -251,6 +255,8 @@ fun LivePlayerScreen(
                 },
                 onOther = other,
                 poke = poke,
+                // The open list is the answer to an error, which waits behind it.
+                covered = across && panel,
                 modifier = stageModifier,
             )
         }
@@ -292,6 +298,7 @@ private fun Stage(
     onPanel: () -> Unit,
     onOther: () -> Unit,
     poke: () -> Unit,
+    covered: Boolean,
     modifier: Modifier,
 ) {
     val failed = state.error != null || ui.missing
@@ -322,12 +329,16 @@ private fun Stage(
         // Upright the card under the picture names the channel at once; across the banner does, over the controls.
         if (across && state.channel != null && !failed) Banner(state, ui.nowNext, server, Modifier.align(Alignment.BottomStart))
         if (failed) {
-            ErrorPicture(state, ui, server, events, onOther, Modifier.align(Alignment.Center))
+            if (!covered) ErrorPicture(state, ui, server, events, onOther, Modifier.align(Alignment.Center))
             // Back stays reachable over an error.
             SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack, modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
         }
     }
 }
+
+/** The chosen channel with its now and next ([nowNext], read apart) and the state the session knows. */
+private fun LiveState.chosen(nowNext: LiveChannel?): LiveChannel? =
+    channel?.let { playing -> shown(nowNext?.takeIf { it.id == playing.id } ?: playing) }
 
 /** The controls on the picture (`hp-ctl` without timeshift and recording): top back, channel, list; middle ◂ ▸; bottom LIVE. */
 @Composable
@@ -347,7 +358,7 @@ private fun Controls(state: LiveState, nowNext: LiveChannel?, events: LivePlayer
         ) {
             SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack)
             Column(Modifier.weight(1f)) {
-                state.channel?.let { playing -> nowNext?.takeIf { it.id == playing.id } ?: playing }?.let { channel ->
+                state.chosen(nowNext)?.let { channel ->
                     Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                     ChannelStateLine(channel)
                     // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
@@ -477,7 +488,7 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, modifier: Modifier) {
-    val channel = state.channel?.let { playing -> nowNext?.takeIf { it.id == playing.id } ?: playing } ?: return
+    val channel = state.chosen(nowNext) ?: return
     var shown by remember(state.since) { mutableStateOf(true) }
     LaunchedEffect(state.since, state.fallback) {
         // A switch to a fallback source shows the banner again with its sign (stage 3).
@@ -556,6 +567,7 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
             Text(channel.name, style = SlouchcatType.strong, color = c.tx, modifier = Modifier.semantics { heading() })
         }
         if (title != null) Text(title, style = SlouchcatType.strong, color = c.tx, textAlign = TextAlign.Center)
+        if (error == LiveError.NotPermitted && !ui.missing) StatusSign(LiveChannelStatus.NotPermitted, size = 20.sp)
         Text(text, style = SlouchcatType.bodySmall, color = c.tx2, textAlign = TextAlign.Center)
         val retryIn = state.retryInSeconds
         if (retryIn != null && error == LiveError.Unreachable && !ui.missing) {
@@ -600,8 +612,9 @@ private fun Below(
     val c = SlouchcatTheme.colors
     LazyColumn(modifier.fillMaxWidth().testTag(LivePlayerKeys.LIST), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item("info") {
-            state.channel?.let { playing ->
-                InfoCard(ui.nowNext?.takeIf { it.id == playing.id } ?: playing, server, state.audioOmitted, state.fallback, onDetails = events::onDetails, onGuide = onGuide)
+            state.chosen(ui.nowNext)?.let { info ->
+                // The error picture above and the row below say it already.
+                InfoCard(info, server, state.audioOmitted, state.fallback, said = state.error == LiveError.NotPermitted, onDetails = events::onDetails, onGuide = onGuide)
             }
         }
         item("head") {
@@ -624,7 +637,7 @@ private fun Below(
         }
         items(ui.zap, key = { it.id }) { channel ->
             val current = channel.id == state.channel?.id
-            ChannelRow(channel, server, onWatch = { if (!current || state.error != null) events.onSelect(channel) }, current = current)
+            ChannelRow(state.shown(channel), server, onWatch = { if (!current || state.error != null) events.onSelect(channel) }, current = current, playing = state.plays(channel))
             HorizontalDivider(color = c.line)
         }
     }
@@ -637,10 +650,11 @@ private fun Below(
  * guide, [onGuide] on a server with the guide); the quiet notes «Dieser Sender hat keinen Ton.» and,
  * when the sound needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders
  * braucht eine Umwandlung …»; since stage 3 the sign «Ersatzquelle» beside the name ([fallback]).
+ * [said]: the error picture already says that the channel waits for its confirmation.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, onDetails: (String) -> Unit, onGuide: (() -> Unit)?) {
+private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, said: Boolean, onDetails: (String) -> Unit, onGuide: (() -> Unit)?) {
     val c = SlouchcatTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 14.dp).testTag(LivePlayerKeys.INFO), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -655,12 +669,14 @@ private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boole
                 if (fallback) FallbackSign(Modifier.testTag(LivePlayerKeys.FALLBACK))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            // «Jetzt» says what runs: a channel without its confirmation does not run.
-            if (channel.status != LiveChannelStatus.NotPermitted) {
-                Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
+        if (!said) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                // «Jetzt» says what runs: a channel without its confirmation does not run.
+                if (!channel.notPermitted) {
+                    Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
+                }
+                ChannelStateLine(channel)
             }
-            ChannelStateLine(channel)
         }
         val next = channel.next
         if (next != null && channel.status == null) {
@@ -745,13 +761,14 @@ private fun SidePanel(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, even
             items(ui.zap, key = { it.id }) { channel ->
                 val current = channel.id == state.channel?.id
                 ChannelRow(
-                    channel,
+                    state.shown(channel),
                     server,
                     onWatch = {
                         onClose()
                         if (!current || state.error != null) events.onSelect(channel)
                     },
                     current = current,
+                    playing = state.plays(channel),
                 )
                 HorizontalDivider(color = c.line)
             }

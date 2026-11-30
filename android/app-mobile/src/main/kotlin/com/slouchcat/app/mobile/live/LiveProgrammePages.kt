@@ -64,8 +64,10 @@ import com.slouchcat.core.browse.live.LiveDayUi
 import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.status
+import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.Note
@@ -408,8 +410,11 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
         }
         item("state") {
             Column(Modifier.fillMaxWidth().padding(horizontal = gutter()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // A missing confirmation first, also of what is to come; the times above stay, but nothing «runs» there.
+                val status = programme.channel.statusAt(time)
+                if (status == LiveChannelStatus.NotPermitted) Note(stringResource(R.string.live_errors_notPermitted), icon = SlouchcatIcon.Lock)
                 when (time) {
-                    ProgrammeTime.Running -> {
+                    ProgrammeTime.Running -> if (status != LiveChannelStatus.NotPermitted) {
                         p.progressAt(now)?.let { ProgrammeProgress(it) }
                         Text(programmeState(p, now), style = SlouchcatType.label, color = c.tx)
                     }
@@ -418,13 +423,7 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                     ProgrammeTime.Future -> Unit
                 }
                 if (programme.epgStale == true) programme.epgAsOf?.let { Note(stringResource(R.string.live_epg_asOf, dayName(dayOf(it)) + " " + clockText(it))) }
-                if (time == ProgrammeTime.Running) {
-                    when (programme.channel.status) {
-                        LiveChannelStatus.Disturbed -> Note(stringResource(R.string.live_errors_unreachable, programme.channel.name), warning = true)
-                        LiveChannelStatus.NotPermitted -> Note(stringResource(R.string.live_errors_notPermitted), icon = SlouchcatIcon.Lock)
-                        null -> Unit
-                    }
-                }
+                if (status == LiveChannelStatus.Disturbed) Note(stringResource(R.string.live_errors_unreachable, programme.channel.name), warning = true)
             }
         }
         item("actions") {
@@ -576,7 +575,7 @@ fun LiveDayScreen(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents, snackb
                                 val to = entry.gapTo
                                 item("entry-$index") {
                                     if (programme != null) {
-                                        ProgrammeRow(programme, null, server, onOpen = { events.onOpen(programme.ref) }, onMenu = { events.onMenu(programme.ref) }, onWatch = { ui.channel?.let(events::onWatch) }, now = now)
+                                        ProgrammeRow(programme, null, server, onOpen = { events.onOpen(programme.ref) }, onMenu = { events.onMenu(programme.ref) }, onWatch = { ui.channel?.let(events::onWatch) }, now = now, notPermitted = ui.channel?.notPermitted == true)
                                     } else if (from != null && to != null) {
                                         GapRow(from, to)
                                     }
@@ -617,7 +616,13 @@ private fun DayHead(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents) {
             )
         }
         Box(Modifier.testTag(LiveDayKeys.WATCH)) {
-            SlouchcatButton(stringResource(R.string.live_reminder_switchOn), onClick = { events.onWatch(channel) }, leadingIcon = SlouchcatIcon.Play, small = true)
+            SlouchcatButton(
+                stringResource(R.string.live_reminder_switchOn),
+                onClick = { events.onWatch(channel) },
+                kind = if (channel.notPermitted) ButtonKind.Secondary else ButtonKind.Primary,
+                leadingIcon = SlouchcatIcon.Play,
+                small = true,
+            )
         }
     }
 }
