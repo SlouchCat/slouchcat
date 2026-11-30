@@ -14,6 +14,7 @@
 - Harte Regeln: 2 (Zeitpläne und Strategien in `store/liveq`, nur `internal/live`), 3 (keine neue FFmpeg-Stelle),
   10 (Logzeilen nur mit Sender, Quelle und Host), 11 (keine Zahl je Quelle, kein Archiv, kein Dekodieren), 13
   (Meldungen nur über `notify`)
+- Nachtrag: 30. November 2026, nach den Reviews der Stufe 3 (Abschnitt «Nachtrag» am Schluss)
 
 ## Kontext
 
@@ -116,3 +117,55 @@ Benachrichtigungssystem (E-28-32 (A)), Gelerntes wird nicht über einen Neustart
 - **Zurückgestellt in der Datenbank merken:** nach einem Neustart wäre der Stand ohnehin neu zu berechnen
   (E-28-69 (a)).
 - **Rückkehr zur Hauptquelle mit Zuschauer von selbst:** ein zweiter Bildsprung ohne Not; nur auf Befehl.
+- **Prüfungen an den Schalter «Vorladen für Sender dieser Quelle» binden** (Review S1): widerspricht NF-1, DR-29 und
+  LTV-017.04, von Marco am 29. November 2026 bestätigt. Der Schalter gilt nie für Prüfungen.
+- **Ein Wiederanlauf, der Vorsorgliches freimacht** (Review M3, erste Variante): widerspricht `04` 5.3 Regel 2 und
+  `AK-L-337`. Ein Wiederanlauf zählt als vorsorglicher Versuch und gibt nichts frei.
+
+## Nachtrag nach den Reviews der Stufe 3 (30. November 2026)
+
+Was Konzept und Abnahmekriterien schon festlegen:
+
+- **Eine Quelle gibt keine weitere Verbindung** (Muster A, Ein-Strom-Betrieb; NF-3, `AK-L-334`, `AK-L-335`): Für einen
+  Zuschauer oder einen startenden Dauersender weicht zuerst alles Vorsorgliche dieser Quelle. Erst wenn davon nichts
+  da ist und nur für einen Zuschauer weicht der zuletzt gestartete Dauersender ohne Zuschauer, einer je Versuch. Er ist
+  danach zurückgestellt mit der Ursache «Quelle» (`04` 5.3). Höchstens drei Versuche.
+- **Wiederanlauf** (`04` 5.3 Regel 2, `AK-L-337`): Er gibt nichts frei, und eine abgelehnte Verbindung ist genau ein
+  Versuch, ohne «Zugang prüfen». Jeder Fehlschlag wartet die Leiter von 60 s, 5 und 15 Minuten ab, und der Server
+  merkt sich die echte Grösse des Rings.
+- **Vorladen und «automatisch»** (E-28-02 (b)) halten nie allein eine Verbindung zu einer Quelle mit ausgeschaltetem
+  Schalter. `preload_max` gilt auch, wenn zwei Sitzungen gleichzeitig planen. 0 je Richtung lädt nichts vor.
+
+Auslegungen der Bau-Session (nicht Marcos Wort):
+
+- **Auslegung der Bau-Session, M3:** Solange ein zurückgestellter Dauersender auf einen Platz wartet, den er neben den
+  anderen Dauersendern bekommen kann, beginnt kein Vorladen, kein «automatisch» und keine Prüfung, und «automatisch»
+  pausiert. Bei der Ursache «Quelle» gilt das nur für diese Quelle. Ein Dauersender, der nie passt, sperrt nichts.
+- **Auslegung der Bau-Session, Bremsen der Prüfungen (S1):** Geprüft werden nur Favoriten von Profilen mit einer
+  Live-Sitzung in den letzten 14 Tagen. Das ist enger als «Favoriten irgendeines Profils» in `05` 9.5 Regel 1 und
+  `15` LA-13; eine von Marco einzeln bestätigte Festlegung oder ein `AK-L` dazu gibt es nicht. Je Durchgang von
+  `idle_check_hours` laufen höchstens 20 Prüfungen von Favoriten und übrigen Sendern. Sind die übrigen eingeschaltet,
+  bekommt jede der beiden Gruppen die Hälfte. Bei mehr Favoriten dauert eine Runde deshalb länger als ein Durchgang.
+  Vor einer solchen Prüfung vergehen mindestens 10 Minuten seit der letzten an derselben Quelle. Das ist eine Zeit,
+  keine Zahl von Verbindungen (Regel 11).
+- **Auslegung der Bau-Session, Prüfung vor einem Fenster:** Für sie gelten Deckel und Abstand nicht, weil sonst nur
+  etwa drei Sender je Quelle in die 30 Minuten davor passen (`05` 9.5 Regel 1). Eine zugleich und 5 s Pause gelten.
+- **Auslegung der Bau-Session, Reihenfolge der Prüfungen:** Der am längsten nicht geprüfte Sender kommt zuerst. Nie
+  geprüfte kommen nach jedem Start des Servers in anderer Reihenfolge, weil der Stand nur im Speicher liegt (Z-9). Eine
+  Prüfung, die nicht laufen konnte oder einem Zuschauer wich, ist kein Ergebnis, und der Sender behält seinen Platz.
+- **Auslegung der Bau-Session, `not_permitted`** (`12` 4.5, Fund von Marco auf dev): Sind alle vorhandenen Ströme
+  eines Senders `local_not_allowed`, sehen Zuschauer den Zustand `not_permitted` statt «gestört», und der Start endet
+  mit `live_channel_not_permitted`. «Braucht Aufmerksamkeit» nennt mit `source_not_permitted` eine eingeschaltete
+  Quelle, sobald mindestens die Hälfte ihrer nicht verschwundenen Sender betroffen ist; dazu kommen die Zahlen
+  `notPermitted` je Quelle und `channelsNotPermitted` in der Übersicht. Alles liest der Server bei jeder Abfrage aus
+  der Datenbank. Eine fehlende Bestätigung ist kein Ausfall: keine Ausfallmeldung, kein «gestört» in der Übersicht.
+  Fällt die Quelle danach wirklich aus, zählen die 10 Minuten ab diesem Ausfall.
+- **Auslegung der Bau-Session, Meldungen (S3, L11):** Eine Meldung gilt erst als gemacht, wenn `NotifyAlerts` sie
+  angenommen hat; sonst kommt sie beim nächsten Tick wieder. Die Zurückstellungen eines Ticks gehen zusammen weiter,
+  mit weiterhin einer Meldung je Sender. Sender ohne bekannte Quelle teilen sich keine Ausfallmeldung.
+- **Auslegung der Bau-Session, `zapUiOpen` (S4):** Es verlängert das Vorladen höchstens bis 10 Minuten nach dem
+  letzten Wechsel.
+- **Auslegung der Bau-Session, `Server-Timing` (S2):** Die Kopfzeile bekommen nur Administratoren, weil die Zeiten
+  verraten, ob schon jemand anders den Sender empfängt.
+- **Auslegung der Bau-Session, Zeitzone (L6):** Das Nachtfenster und ein Zeitplan mit unbekannter Zone richten sich
+  nach der Zone der Jobfenster.

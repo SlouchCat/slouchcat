@@ -466,7 +466,8 @@ ein Nicht-Ziel.
     Stand nach «Jetzt laden» zeigen (nicht geprüft, nicht geändert).
 - **Stufe 3 «Empfang und Umschalten»: Server, Web, TV-App und Handy-App gebaut, der Server verdrahtet
   (30. November 2026, Zweig `claude/live-tv-empfang`, gestapelt auf Stufe 2 (PR #256); Vertrag 1.50.0 additiv, noch
-  ohne Versionscommit; Migration 00096), nur gegen den Simulator geprüft; Reviews stehen noch aus:** Strategien je
+  ohne Versionscommit; Migration 00096), nur gegen den Simulator geprüft; Befunde der Reviews des Servers behoben:**
+  Strategien je
   Sender und als Vorgabe («bei Bedarf», «dauerhaft», «zeitgesteuert» mit benannten Zeitplänen, «automatisch»),
   Zurückstellen ungeschauter Dauersender mit Wiederanlauf, Neustart-Staffel, Vorladen der Nachbarn (global an, je
   Quelle der Schalter «Vorladen für Sender dieser Quelle» ab Werk aus), Ersatzquellen mit Quarantäne und Hinweis
@@ -552,6 +553,27 @@ ein Nicht-Ziel.
     Vorladen erst nach 2 s Verweilen und wenn der Sender läuft; die sicheren Vorgaben W-1 bis W-7 oben; «Übrige
     ruhende Sender prüfen» ab Werk aus; nirgends eine Zahl je Quelle (Regel 11); bis Stufe 5 zählen nur Zuschauer als
     Verbraucher.
+  - **Review-Fixes des Servers (30. November 2026):** H1, M2 bis M5, L6 bis L13 und S1 bis S5 sind behoben, dazu
+    Marcos Fund auf dev (`ee07b978`, `f052c46f`, `d2f051e8`, `ef794051`, `3a37f273`, `6a5003ad`, `98d6c5be`,
+    `3b853979`, `54acc15c`, `2f6f0c76`, `4bfc0df7`, `fa375d1e`, `0e466e4f`). `4bfc0df7` korrigiert drei eigene Fixes,
+    die dem Konzept widersprachen: Prüfungen hingen am Schalter der Quelle (NF-1, DR-29, LTV-017.04), ein Wiederanlauf
+    machte Vorsorgliches frei (`04` 5.3 Regel 2, `AK-L-337`), und Dauersender wichen zugleich mit Vorsorglichem (NF-3,
+    `AK-L-334`, `AK-L-335`). Einzelheiten und Begründungen stehen im Nachtrag von ADR 0050.
+    - **Auslegung der Bau-Session, Bremsen der Prüfungen:** nur Favoriten von Profilen mit einer Live-Sitzung in den
+      letzten 14 Tagen (enger als `05` 9.5 Regel 1 und `15` LA-13); höchstens 20 Prüfungen je Durchgang, je zur Hälfte,
+      wenn die übrigen Sender eingeschaltet sind; 10 Minuten Abstand je Quelle. Für die Prüfung vor einem Fenster
+      gelten Deckel und Abstand nicht. Der am längsten nicht geprüfte Sender kommt zuerst.
+    - **Auslegung der Bau-Session, Wiederanlauf (M3):** Solange ein zurückgestellter Dauersender auf einen möglichen
+      Platz oder seine Quelle wartet, beginnt dort nichts Vorsorgliches; «automatisch» pausiert.
+    - **Auslegung der Bau-Session, `not_permitted`:** Vertrag 1.50.0 additiv: `LiveChannelState` `not_permitted`,
+      Startfehler `live_channel_not_permitted`, `LiveSource.counts.notPermitted`,
+      `LiveOverview.counts.channelsNotPermitted` und `source_not_permitted` in «Braucht Aufmerksamkeit» (ab der Hälfte
+      der nicht verschwundenen Sender einer eingeschalteten Quelle); keine Ausfallmeldung und kein «gestört».
+    - **Auslegung der Bau-Session, Rest:** `Server-Timing` nur für Administratoren; `zapUiOpen` verlängert das Vorladen
+      höchstens bis 10 Minuten nach dem letzten Wechsel; Meldungen gelten erst, wenn sie angenommen sind; Nachtfenster
+      und unbekannte Zonen richten sich nach der Zone der Jobfenster.
+    - **Offen:** `AK-L-092` verlangt «Zahl der Prüfungen in 24 h ≤ Zahl der berechtigten Sender». Im Werkszustand
+      (`idle_check_hours` 6) wird ein Favorit aber bis zu viermal am Tag geprüft. Das galt schon vor den Fixes.
   - **Not covered (Stufe 3):** V-8 und die Messungen `05` M-1, M-12, M-13, M-15, M-17, `13` M-1, M-2, M-6, M-7; das
     Benchmark-Protokoll mit Median und Streuung (`AK-L-082` bis `-085`, Prüfliste (4)); `AK-L-103` (24 Stunden ohne
     Fehlalarm), `-301`, `-302` (1'000 Wechsel auf CT; der CI-Kurzlauf mit 100 Wechseln ist `TestPreloadManySwitches`),
@@ -559,7 +581,7 @@ ein Nicht-Ziel.
     `-171`, `-201`, `-280`; die Geräteteile von `-086`, `-102`, `-296`, `-297`; alle Aufnahmeteile (`-024`, `-065`,
     `-212`, `-307` Teile 4 und 5, `-315`, `-359` (b), `-360`; Stufe 5); das stehende Bild (Stufe E, `-094` (d));
     echte Anbieter mit nur einer Verbindung; Safari, iPhone, iPad (E-28-12 (b)); die App-Ausgaben bis zum
-    gebündelten App-Release. Noch offen: Code-, Sicherheits- und Design-Reviews, P8 Teil 2 (e2e gegen den echten
+    gebündelten App-Release. Noch offen: Nachprüfung der Review-Fixes, P8 Teil 2 (e2e gegen den echten
     Server `web/e2e/live-reception-server.spec.ts`), Versionscommit 1.50.0, `task ci`, Pull Request, dev-deploy und
     Marcos Prüfliste auf dev.
 - **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev; Stufe 1b
