@@ -409,3 +409,46 @@
   align-items: center;
   gap: var(--sc-space-3);
 }
+
+/* LS-04: the focus preview under the toolbar, folded with its summary in the head (4.1, 6). */
+.preview {
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+}
+
+.previewHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sc-space-1) var(--sc-space-3);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border-radius: var(--sc-radius-lg);
+  cursor: pointer;
+}
+
+.previewTitle {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.previewSummary {
+  min-width: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.previewBody {
+  display: grid;
+  gap: var(--sc-space-3);
+  padding: 0 var(--sc-space-4) var(--sc-space-4);
+}
+
+/* Two lines of the description (14 section 4.1). */
+.previewText {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 60rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

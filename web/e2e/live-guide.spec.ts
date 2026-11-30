@@ -216,13 +216,77 @@ test('LS-04: the grid by keyboard, details, watch, remind, time and day @keyboar
 
   // Tab leaves the grid: no trap, the page ends.
   await page.goto('/live/guide');
-  // Shift+Tab leaves it backwards to the toolbar; Tab runs to the end of the page (the grid is
+  // Shift+Tab leaves it backwards to the preview; Tab runs to the end of the page (the grid is
   // its last stop here, where headless Firefox stays).
   await show.focus();
   await page.keyboard.press('Shift+Tab');
-  await expect(page.getByRole('link', { name: 'Im Programm suchen' })).toBeFocused();
+  await expect(page.locator('summary')).toBeFocused();
   await expectNoFocusTrap(page, 80);
   expect([...origins]).toEqual([new URL(page.url()).origin]);
+});
+
+test('LS-04: the focus preview and the context menu of a cell @keyboard', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  const calls = await stubGuide(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/live/guide');
+  await expect(grid(page)).toBeVisible();
+
+  // The preview is folded, its head names the cell of the grid's Tab stop (14 section 4.1, 6).
+  const preview = page.locator('details');
+  const head = preview.locator('summary');
+  await expect(preview).not.toHaveAttribute('open');
+  await expect(head).toContainText('Vorschau');
+  await expect(head).toContainText('Beispielshow · 1 Testkanal 1 · 20:10–22:00');
+  // It follows the focus; Enter on the head opens it with the buttons of the programme.
+  const show = cell(page, '1 Testkanal 1, Beispielshow, 20:10–22:00, läuft');
+  await resetFocus(page);
+  await tabTo(page, show, 70);
+  await page.keyboard.press('ArrowRight');
+  await expect(head).toContainText('Spätnachrichten · 1 Testkanal 1 · 22:00–22:15');
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusOn(page, head);
+  await page.keyboard.press('Enter');
+  await expect(preview).toHaveAttribute('open', '');
+  await expect(preview.getByRole('link', { name: 'Details' })).toHaveAttribute(
+    'href',
+    `/live/programs/${schedule.get(1)![2].ref}`,
+  );
+  await expect(preview.getByRole('link', { name: 'Einschalten' })).toHaveCount(0);
+
+  // Shift+F10 opens the menu of the cell: the actions of the phone's sheet, the first focused.
+  await page.keyboard.press('Shift+Tab');
+  await tabTo(page, cell(page, /^1 Testkanal 1, Spätnachrichten/), 20);
+  await page.keyboard.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Aktionen für Spätnachrichten' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem')).toHaveText(['Details', 'Erinnern', 'Senderprogramm']);
+  await expect(menu.getByRole('menuitem', { name: 'Details' })).toBeFocused();
+  // Esc closes it and the focus is back on the cell.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expectFocusOn(page, cell(page, /^1 Testkanal 1, Spätnachrichten/));
+  // The Menu key opens it too; ↓ and Enter pick «Erinnern»: LD-05 opens.
+  await page.keyboard.press('ContextMenu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Erinnern an «Spätnachrichten»' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(calls.some((call) => call.method === 'POST')).toBe(false);
+
+  // A right click on a running programme offers «Einschalten» first; it tunes the channel.
+  await show.click({ button: 'right' });
+  const running = page.getByRole('menu', { name: 'Aktionen für Beispielshow' });
+  await expect(running.getByRole('menuitem')).toHaveText([
+    'Einschalten',
+    'Details',
+    'Senderprogramm',
+  ]);
+  await running.getByRole('menuitem', { name: 'Einschalten' }).click();
+  await expect(page).toHaveURL(/\/live\/watch\/1\?list=all$/);
 });
 
 test('LS-04: «Jetzt», «Uhrzeit», the day bar and the gap open the day of a channel @keyboard', async ({

@@ -10388,11 +10388,12 @@
       "previousPage": "Previous channels",
       "nextPage": "More channels",
       "tools": "Day, time and group",
-      "keys": "In the grid: arrow keys from programme to programme · Enter details · Space watch · E remind me · Home now · Ctrl+←/→ 2 hours · Alt+Page Up/Down one day · Tab leaves the grid",
+      "keys": "In the grid: arrow keys from programme to programme · Enter details · Space watch · E remind me · Shift+F10 menu · Home now · Ctrl+←/→ 2 hours · Alt+Page Up/Down one day · Tab leaves the grid",
       "otherTimeTitle": "Choose a time",
       "jump": "Jump",
       "at": "At {{time}}",
-      "actions": "Actions for {{title}}"
+      "actions": "Actions for {{title}}",
+      "preview": "Preview"
     },
     "player": {
       "label": "Live player",
@@ -10579,7 +10580,8 @@
       "dialogTitle": "Remind me of “{{title}}”",
       "lead": "When",
       "undo": "Undo",
-      "setLabel": "Remind me of {{title}}"
+      "setLabel": "Remind me of {{title}}",
+      "startsNow": "{{title}} is starting now on {{channel}}"
     },
     "profile": {
       "block": "Live TV",

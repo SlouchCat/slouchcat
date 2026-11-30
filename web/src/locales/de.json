@@ -10388,11 +10388,12 @@
       "previousPage": "Vorherige Sender",
       "nextPage": "Weitere Sender",
       "tools": "Tag, Uhrzeit und Gruppe",
-      "keys": "Im Raster: Pfeiltasten von Sendung zu Sendung · Enter Details · Leertaste einschalten · E erinnern · Pos1 jetzt · Strg+←/→ 2 Stunden · Alt+Bild↑/↓ ein Tag · Tab verlässt das Raster",
+      "keys": "Im Raster: Pfeiltasten von Sendung zu Sendung · Enter Details · Leertaste einschalten · E erinnern · Shift+F10 Menü · Pos1 jetzt · Strg+←/→ 2 Stunden · Alt+Bild↑/↓ ein Tag · Tab verlässt das Raster",
       "otherTimeTitle": "Uhrzeit wählen",
       "jump": "Springen",
       "at": "Um {{time}}",
-      "actions": "Aktionen für {{title}}"
+      "actions": "Aktionen für {{title}}",
+      "preview": "Vorschau"
     },
     "player": {
       "label": "Live-Player",
@@ -10579,7 +10580,8 @@
       "dialogTitle": "Erinnern an «{{title}}»",
       "lead": "Zeitpunkt",
       "undo": "Rückgängig",
-      "setLabel": "An {{title}} erinnern"
+      "setLabel": "An {{title}} erinnern",
+      "startsNow": "{{title}} beginnt jetzt auf {{channel}}"
     },
     "profile": {
       "block": "Live-TV",

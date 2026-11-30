@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -10,6 +10,7 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useWideScreen } from '@/lib/useWideScreen';
 import {
+  cellAt,
   ChoiceChips,
   GuideGrid,
   Notice,
@@ -27,7 +28,8 @@ import {
   type GuideFocus,
   type GuideRow,
 } from '@/ui';
-import { AriaButton, FormDialog } from '@/ui/aria';
+import { AriaButton, ContextMenu, FormDialog, type ActionMenuItem } from '@/ui/aria';
+import { GuidePreview } from './GuidePreview';
 import { groupParams, groupValue, withGroup, type LiveGuideSearch } from './guideSearch';
 import { channelLogo, channelProgress, channelTitle } from './labels';
 import { LiveNotFound } from './LiveNotFound';
@@ -197,6 +199,11 @@ export function LiveGuidePage() {
   );
   const facets = useQuery(liveFacetsQuery({}));
   const reminder = useReminderDialog();
+  // The context menu of a cell (right click, Shift+F10, the Menu key; 14 section 4.1).
+  const menuAnchor = useRef<HTMLElement | null>(null);
+  const [menu, setMenu] = useState<{ row: string; cell: GuideCell } | null>(null);
+  // The cell of the last menu: the action comes after the menu closed.
+  const menuFor = useRef<{ row: string; cell: GuideCell } | null>(null);
 
   const update = (next: LiveGuideSearch, replace = false) => {
     setNote(null);
@@ -298,6 +305,11 @@ export function LiveGuidePage() {
         if (target) reminder.toggle(target);
         break;
       }
+      case 'menu':
+        menuAnchor.current = command.element;
+        menuFor.current = { row: command.row, cell: command.cell };
+        setMenu(menuFor.current);
+        break;
       case 'escape':
         setSpatialFocus(NOW_KEY);
         break;
@@ -310,6 +322,51 @@ export function LiveGuidePage() {
     } else void go({ href: paths.liveProgramme(cell.key) });
   };
   const watch = (row: GuideRow) => void go({ href: paths.liveWatch(Number(row.key), list) });
+  const whenOf = (start: number) =>
+    `${dayLabel(t, localDay(start), today, language)}, ${clockOf(start, language)}`;
+
+  // The actions of the cell of the context menu, as the phone's sheet has them (14 section 4.2).
+  const menuItems: ActionMenuItem[] = [];
+  if (menu) {
+    const { cell } = menu;
+    if (cell.start <= now && now < cell.stop) {
+      menuItems.push({ id: 'watch', label: t('live.reminder.switchOn'), icon: 'play' });
+    }
+    if (cell.state !== 'gap') {
+      menuItems.push({ id: 'details', label: t('live.programme.open'), icon: 'info' });
+    }
+    if (cell.state === 'upcoming' && rowOf(menu.row)?.channel.hasEpg !== false) {
+      menuItems.push({
+        id: 'remind',
+        label: reminders.has(cell.key) ? t('live.reminder.remove') : t('live.reminder.set'),
+        icon: 'reminder',
+      });
+    }
+    menuItems.push({ id: 'channel', label: t('live.programme.channelProgramme'), icon: 'list' });
+  }
+  const onMenu = (id: string) => {
+    const picked = menuFor.current;
+    const pickedRow = picked && gridRows.find((row) => row.key === picked.row);
+    if (!picked || !pickedRow) return;
+    const { cell } = picked;
+    if (id === 'watch') watch(pickedRow);
+    else if (id === 'details') open(pickedRow, cell);
+    else if (id === 'channel') {
+      void go({ href: paths.liveChannelProgramme(Number(pickedRow.key), localDay(cell.start)) });
+    } else if (id === 'remind') {
+      const row = rowOf(picked.row);
+      const target = row && targetOf(row, cell);
+      if (target) reminder.toggle(target);
+    }
+  };
+
+  // What the preview shows: the cell the focus stands on, else the grid's Tab stop.
+  const previewGridRow =
+    gridRows.find((row) => row.key === rowFocus?.row) ?? gridRows.find((row) => row.cells?.length);
+  const previewCell = previewGridRow?.cells?.length
+    ? cellAt(previewGridRow.cells, rowFocus?.row === previewGridRow.key ? rowFocus.at : now)
+    : undefined;
+  const previewRow = previewGridRow && rowOf(previewGridRow.key);
 
   const days = Array.from({ length: DAYS }, (_, index) => addDays(today, index));
   const timeValue = search.time ?? '';
@@ -489,6 +546,16 @@ export function LiveGuidePage() {
         {rows.length > 0 &&
           (wide ? (
             <>
+              <GuidePreview
+                row={previewRow}
+                cell={previewCell}
+                now={now}
+                language={language}
+                list={list}
+                reminder={previewCell ? reminders.get(previewCell.key) : undefined}
+                onRemind={reminder.edit}
+                whenOf={whenOf}
+              />
               <GuideGrid
                 label={t('live.tabs.guide')}
                 channelsLabel={t('live.channels.title')}
@@ -506,6 +573,16 @@ export function LiveGuidePage() {
                 busy={guide.isPlaceholderData || guide.isFetching}
               />
               <p className={styles.hint}>{t('live.guide.keys')}</p>
+              <ContextMenu
+                anchor={menuAnchor}
+                isOpen={menu !== null}
+                onOpenChange={(isOpen) => {
+                  if (!isOpen) setMenu(null);
+                }}
+                label={t('live.guide.actions', { title: menu?.cell.title ?? '' })}
+                items={menuItems}
+                onAction={onMenu}
+              />
             </>
           ) : (
             <PhoneGuide

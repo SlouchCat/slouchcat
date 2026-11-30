@@ -17,8 +17,9 @@ import styles from './GuideGrid.module.css';
 // the moment of the focus (also across narrow cells), Tab leaves the grid. The page owns the
 // window, the day and the paging: what the grid cannot do itself it hands up as a command (Pos1 =
 // now, Strg+←/→ two hours, Alt+Bild↑/↓ a day, the edges of the window and of the page, E remind,
-// Esc to the toolbar). No pictures in the cells (E-28-27 (A)). The line of the current time is
-// decoration; a running programme says so in its own name and ground.
+// the context menu on a right click, Shift+F10 or the Menu key, Esc to the toolbar). No pictures
+// in the cells (E-28-27 (A)). The line of the current time is decoration; a running programme
+// says so in its own name and ground.
 
 const MINUTE = 60_000;
 
@@ -72,6 +73,8 @@ export type GuideCommand =
   /** The focus wants to leave the page of rows. */
   | { kind: 'page'; step: -1 | 1; at: number }
   | { kind: 'remind'; row: string; cell: GuideCell }
+  /** The context menu of a cell (right click, Shift+F10, the Menu key), at the cell's element. */
+  | { kind: 'menu'; row: string; cell: GuideCell; element: HTMLElement }
   | { kind: 'escape' };
 
 interface GuideGridProps {
@@ -191,7 +194,9 @@ export function GuideGrid({
 
   // A command that changes the window, the day or the page brings the focus along.
   const command = (next: GuideCommand) => {
-    if (next.kind !== 'remind' && next.kind !== 'escape') pending.current = true;
+    if (next.kind !== 'remind' && next.kind !== 'escape' && next.kind !== 'menu') {
+      pending.current = true;
+    }
     onCommand(next);
   };
 
@@ -282,6 +287,13 @@ export function GuideGrid({
         break;
       case 'Escape':
         command({ kind: 'escape' });
+        break;
+      case 'ContextMenu':
+        command({ kind: 'menu', row: rowKey, cell, element: target });
+        break;
+      case 'F10':
+        if (event.shiftKey) command({ kind: 'menu', row: rowKey, cell, element: target });
+        else handled = false;
         break;
       default:
         handled = false;
@@ -396,6 +408,16 @@ export function GuideGrid({
                           }
                         }}
                         onClick={() => onOpen(row, cell)}
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          event.currentTarget.focus();
+                          onCommand({
+                            kind: 'menu',
+                            row: row.key,
+                            cell,
+                            element: event.currentTarget,
+                          });
+                        }}
                       >
                         <span className={styles.content} aria-hidden="true">
                           <span className={styles.title}>{cell.title}</span>

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { myMediaQuery } from '@/features/catalog/queries';
 import { notificationsQuery, notificationsSource } from '@/features/discover/queries';
 import { Announcements } from '@/features/notifications/Announcements';
+import { ReminderBand } from '@/features/notifications/ReminderBand';
 import type { AdminFinder as AdminFinderType } from '@/features/admin/AdminFinder';
 import type { AdminShellNav as AdminShellNavType } from '@/features/admin/AdminShellNav';
 import { currentSection, firstSectionOf } from '@/features/admin/sections';
@@ -563,6 +564,8 @@ export function AppLayout() {
           className={styles.content}
           data-radio={radioShown ? '' : undefined}
         >
+          {/* A reminder of live TV that fires (concept 28 LS-13): first in the content's order. */}
+          {session.live?.tv && <ReminderBand />}
           <SpatialGroup focusKey="content">
             <Outlet />
           </SpatialGroup>

@@ -203,3 +203,61 @@ test('LS-24: the search of the library only points to the guide, with the right 
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /Im TV-Programm suchen/ })).toHaveCount(0);
 });
+
+test('LS-13: a reminder that fires shows a band at the top until a button is pressed @keyboard', async ({
+  page,
+}) => {
+  const now = new Date('2026-11-28T20:00:00+01:00').getTime();
+  await page.clock.setFixedTime(now);
+  await liveRight(page, true);
+  const reads: string[] = [];
+  const fired = {
+    id: 9901,
+    kind: 'live_reminder',
+    createdAt: '2026-11-28T19:00:00Z',
+    live: {
+      ref: '01JD0000000000000000000009',
+      title: 'Beispielkrimi',
+      channelId: 2,
+      channelName: 'Testkanal 2',
+      at: now + 5 * 60_000,
+      leadMinutes: 5,
+    },
+  } satisfies Notification;
+  await stubBell(page, [fired]);
+  await page.route(/\/api\/v1\/notifications\/\d+\/read$/, (route) => {
+    reads.push(route.request().url());
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/');
+  const band = page.getByRole('status', { name: 'Erinnerung an eine Sendung' });
+  await expect(band).toContainText('Beispielkrimi beginnt in 5 Min. auf Testkanal 2');
+  // It takes no focus; Tab reaches «Einschalten», Enter tunes the channel and the entry is read.
+  await expect(band.getByRole('link', { name: 'Einschalten' })).not.toBeFocused();
+  await resetFocus(page);
+  await tabTo(page, band.getByRole('link', { name: 'Einschalten' }), 80);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/live\/watch\/2$/);
+  await expect.poll(() => reads.length).toBe(1);
+
+  // «Schliessen» on another page: the band goes and stays gone in this tab.
+  await page.goto('/notifications');
+  await expect(band).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto('/');
+  await band.getByRole('button', { name: 'Schliessen' }).click();
+  await expect(band).toHaveCount(0);
+  await page.goto('/watchlist');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(band).toHaveCount(0);
+
+  // At the start of the programme it says so; ten minutes after it no band any more.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.clock.setFixedTime(now + 5 * 60_000);
+  await page.goto('/');
+  await expect(band).toContainText('Beispielkrimi beginnt jetzt auf Testkanal 2');
+  await page.clock.setFixedTime(now + 16 * 60_000);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(band).toHaveCount(0);
+});
