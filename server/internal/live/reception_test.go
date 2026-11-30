@@ -852,11 +852,18 @@ func TestReceptionResumeRetry(t *testing.T) {
 			t.Fatalf("failure %d: %+v", i+1, d)
 		}
 	}
-	// The criterion of the cause source: 60 s without another connection to the source.
+	// The criterion of the cause source: 60 s without a connection of a viewer or a durable
+	// channel to the source; a precautionary connection gives way to the restart (M3).
 	d := r.deferred[1]
 	d.NextAttempt = time.Time{}
 	src := e.s.sourceLocked(9)
-	src.open[&stream{}] = now
+	pre := &stream{holds: map[*Hold]struct{}{{kind: holdPreload}: {}}}
+	src.open[pre] = now
+	if !r.resumeDueLocked(d, now) && d.fitSince.IsZero() {
+		t.Fatal("a preload holds the criterion off")
+	}
+	d.fitSince = time.Time{}
+	src.open[&stream{holds: map[*Hold]struct{}{{kind: holdViewer}: {}}}] = now
 	if r.resumeDueLocked(d, now) || !d.fitSince.IsZero() {
 		t.Fatal("criterion with another connection open")
 	}
@@ -864,6 +871,85 @@ func TestReceptionResumeRetry(t *testing.T) {
 	r.resumeDueLocked(d, now)
 	if r.resumeDueLocked(d, now.Add(59*time.Second)) || !r.resumeDueLocked(d, now.Add(time.Minute)) {
 		t.Fatal("criterion of 60 s without a connection")
+	}
+}
+
+// TestReceptionResumeBackoff (review of stage 3, M2): a restart that fails waits for its backoff
+// (60 s, 5 min, 15 min) whatever made it fail, never the next tick; and a durable channel that
+// cannot start keeps the reservation of its real ring, so that the criterion of its restart does
+// not hold while that ring does not fit.
+func TestReceptionResumeBackoff(t *testing.T) {
+	t.Run("read error", func(t *testing.T) {
+		e := rcpNew(t, 6, 4)
+		e.rcpFill(1, 2, 3, 4)
+		h := e.viewer(5, "s5")
+		e.gone(4)
+		h.Release(EndOther)
+		e.gone(5)
+		e.res.setFail(4, errors.New("database busy"))
+		e.ticks(62) // the criterion holds 60 s, then the restart fails
+		d := e.deferral(4)
+		if d == nil || d.Attempts != 1 || d.NextAttempt.Sub(e.now()) <= 55*time.Second {
+			t.Fatalf("after the failed restart: %+v", d)
+		}
+		calls := e.res.channelCalls(4)
+		e.ticks(55)
+		if n := e.res.channelCalls(4) - calls; n != 0 {
+			t.Fatalf("%d restarts within the backoff of 60 s", n)
+		}
+		e.res.setFail(4, nil)
+		e.ticks(10)
+		e.settle()
+		if got := e.running()[4]; !slices.Equal(got, []string{ReasonPermanent}) {
+			t.Fatalf("channel 4 after the backoff: %v", got)
+		}
+	})
+	t.Run("real ring", func(t *testing.T) {
+		e := rcpNew(t, 1, 4)
+		e.res.chans[1].entries[0].BitrateKbps = 40_000 // a ring above three quarters of 96 MiB
+		_, want := ringFor(e.res.chans[1].entries)
+		e.store.strategy(1, StrategyPermanent, 0)
+		e.s.Reconcile(nil)
+		e.tick(time.Second)
+		e.s.mu.Lock()
+		d := e.s.rcp.deferred[1]
+		var ring int64
+		if d != nil {
+			ring = d.ring
+		}
+		e.s.mu.Unlock()
+		if d == nil || d.Cause != DeferCapacity || ring != want {
+			t.Fatalf("deferral %+v with ring %d, want %d", d, ring, want)
+		}
+		calls := e.res.channelCalls(1)
+		e.ticks(150)
+		if n := e.res.channelCalls(1) - calls; n != 0 || e.connects.Load() != 0 {
+			t.Fatalf("%d restarts, %d connections of a ring that never fits", n, e.connects.Load())
+		}
+	})
+}
+
+// TestReceptionResumeBeforePrecaution (review of stage 3, M3): preloads, «automatisch» and checks
+// do not keep a deferred durable channel away; its restart frees them (steps 1 to 3 of 8.2) once
+// the criterion held 60 s, as the admission of a durable channel would.
+func TestReceptionResumeBeforePrecaution(t *testing.T) {
+	e := rcpNew(t, 7, 4)
+	e.rcpFill(1, 2, 3, 4)
+	h := e.viewer(5, "s5")
+	e.gone(4)
+	h.Release(EndOther)
+	e.gone(5)
+	p := e.preload(6, "p6") // the free place goes to a preload
+	if e.deferral(4) == nil {
+		t.Fatal("no deferral")
+	}
+	e.ticks(62)
+	e.settle()
+	if got := e.running()[4]; !slices.Equal(got, []string{ReasonPermanent}) {
+		t.Fatalf("channel 4 beside a preload: %v, deferrals %+v", got, e.s.Deferrals())
+	}
+	if p.Err() == nil {
+		t.Fatal("the preload kept its place")
 	}
 }
 

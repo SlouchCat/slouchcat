@@ -350,7 +350,7 @@ func (r *reception) compareLocked(now time.Time) []startReq {
 			if !r.resumeDueLocked(d, now) {
 				continue
 			}
-			req.level, req.resume = levelPrecaution, true
+			req.resume = true
 			resume = append(resume, req)
 			continue
 		}
@@ -507,6 +507,14 @@ func (r *reception) startingSources() map[int64]bool {
 func (r *reception) start(ctx context.Context, req startReq, now time.Time) {
 	s := r.s
 	h, err := s.acquireAs(ctx, req.channelID, req.kind, receptionOwner, req.level)
+	// A durable channel that cannot start keeps the reservation of its real ring for the criterion
+	// of its restart, not the least ring (review of stage 3, M2).
+	var ring int64
+	if err != nil && req.kind.durable() && ctx.Err() == nil {
+		if es, rerr := s.res.Entries(ctx, req.channelID); rerr == nil {
+			_, ring = ringFor(es)
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err == nil {
@@ -529,14 +537,30 @@ func (r *reception) start(ctx context.Context, req startReq, now time.Time) {
 		return
 	}
 	var ce *model.LiveCapacityError
-	switch {
-	case errors.As(err, &ce):
-		cause := DeferCapacity
-		var me *ringMemoryError
-		if errors.As(err, &me) {
-			cause = DeferMemory
+	capacity := errors.As(err, &ce)
+	cause := DeferCapacity
+	var me *ringMemoryError
+	if errors.As(err, &me) {
+		cause = DeferMemory
+	}
+	if d := r.deferred[req.channelID]; req.resume && d != nil && !errors.Is(err, ErrShuttingDown) && ctx.Err() == nil {
+		// A restart that failed, for whatever reason, stays deferred and waits for the next step
+		// of its backoff, never for the next tick (review of stage 3, M2).
+		if !capacity {
+			cause = d.Cause
 		}
-		r.deferLocked(req.channelID, req.kind, cause, 0, 0, now)
+		if errors.Is(err, model.ErrNotFound) {
+			r.dirty.Store(true)
+		} else if !capacity {
+			s.log.Warn("live reception restart", "channel_id", req.channelID, "err", err)
+		}
+		d.resuming = true
+		r.deferLocked(req.channelID, req.kind, cause, d.sourceID, ring, now)
+		return
+	}
+	switch {
+	case capacity:
+		r.deferLocked(req.channelID, req.kind, cause, 0, ring, now)
 	case errors.Is(err, model.ErrNotFound):
 		r.dirty.Store(true) // the channel went away: the plan is stale
 	case errors.Is(err, ErrShuttingDown) || ctx.Err() != nil:

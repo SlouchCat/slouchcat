@@ -425,22 +425,24 @@ type ringMemoryError struct{ capErr *model.LiveCapacityError }
 func (e *ringMemoryError) Error() string { return e.capErr.Error() }
 func (e *ringMemoryError) Unwrap() error { return e.capErr }
 
-// startLocked admits and starts the stream of a channel for a request of level (admission.go).
-func (s *Service) startLocked(ch Channel, entries []Entry, level int) (*stream, error) {
-	var first *Entry
-	for i := range entries {
-		if entries[i].Skip == "" {
-			first = &entries[i]
+// ringFor returns the length and the reservation of the ring of a new stream on entries: from the
+// parameters stored with the first usable entry, the least ring without one.
+func ringFor(entries []Entry) (length time.Duration, ring int64) {
+	length = hub.MinLength
+	bitrate := int64(0)
+	for _, e := range entries {
+		if e.Skip == "" {
+			length = hub.RingLength(e.Segment)
+			bitrate = int64(e.BitrateKbps) * 1000
 			break
 		}
 	}
-	length := hub.MinLength
-	bitrate := int64(0)
-	if first != nil {
-		length = hub.RingLength(first.Segment)
-		bitrate = int64(first.BitrateKbps) * 1000
-	}
-	ring := hub.Reservation(bitrate, length)
+	return length, hub.Reservation(bitrate, length)
+}
+
+// startLocked admits and starts the stream of a channel for a request of level (admission.go).
+func (s *Service) startLocked(ch Channel, entries []Entry, level int) (*stream, error) {
+	length, ring := ringFor(entries)
 	if err := s.admitStreamLocked(s.limits, ring, level); err != nil {
 		return nil, err
 	}

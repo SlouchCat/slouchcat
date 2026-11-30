@@ -16,11 +16,14 @@ import (
 //
 //   - capacity, memory, yielded: when the admission would have succeeded for 60 s without a break
 //     (checked at every tick of the clock, so at every release and at least once a minute);
-//   - source_rejected: when no other connection to its source was open for 60 s;
+//   - source_rejected: when no connection of a viewer or another durable channel to its source
+//     was open for 60 s;
 //   - the longest deferred first, at most two starts a second;
-//   - a restart counts like a precautionary attempt: it frees nothing, does not retry at once and
-//     opens no second connection in single-stream operation, so it never disturbs a viewer;
-//   - after a failed restart it stays deferred, the next try after 60 s, 5 min, then every 15 min;
+//   - a restart frees only what a durable channel may free, preloads, «automatisch» and checks
+//     (steps 0 to 3 of 8.2, the dry run of the criterion at the same level; review of stage 3,
+//     M3), never a viewer or another durable channel, so it never disturbs a viewer;
+//   - after a failed restart it stays deferred, the next try after 60 s, 5 min, then every 15 min,
+//     whatever made it fail (review of stage 3, M2);
 //   - a viewer who tunes to the channel starts it as for any viewer, and the durable hold hangs
 //     itself on that stream (attachLocked).
 //
@@ -96,14 +99,20 @@ func (r *reception) resumeDueLocked(d *Deferral, now time.Time) bool {
 	s := r.s
 	var holds bool
 	if d.Cause == DeferSourceRejected {
-		src := s.sources[d.sourceID]
-		holds = src == nil || len(src.open) == 0
+		holds = true
+		if src := s.sources[d.sourceID]; src != nil {
+			for o := range src.open {
+				if o.stepLocked() >= stepDurable { // precautionary connections give way to it
+					holds = false
+				}
+			}
+		}
 	} else {
 		ring := d.ring
 		if ring <= 0 {
 			ring = hub.Reservation(0, hub.MinLength)
 		}
-		holds = s.fitsLocked(s.limits, ring)
+		holds = s.fitsLocked(s.limits, ring, levelDurable)
 	}
 	switch {
 	case !holds:

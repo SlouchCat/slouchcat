@@ -25,6 +25,9 @@ type fakeRes struct {
 	mu    sync.Mutex
 	chans map[int64]*fakeChan
 	cfg   model.LiveConfig
+	// calls counts the reads of Channel, fail makes them fail (the reception tests).
+	calls map[int64]int
+	fail  map[int64]error
 }
 
 type fakeChan struct {
@@ -33,13 +36,17 @@ type fakeChan struct {
 }
 
 func newFakeRes() *fakeRes {
-	return &fakeRes{chans: map[int64]*fakeChan{}, cfg: model.LiveConfig{MaxIngests: 8, MaxSessions: 20,
+	return &fakeRes{chans: map[int64]*fakeChan{}, calls: map[int64]int{}, fail: map[int64]error{}, cfg: model.LiveConfig{MaxIngests: 8, MaxSessions: 20,
 		EffectiveRingBudgetMB: 512, GraceSeconds: 30, TranscodeSharePct: 50}}
 }
 
 func (r *fakeRes) Channel(_ context.Context, id int64) (Channel, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.calls[id]++
+	if err := r.fail[id]; err != nil {
+		return Channel{}, err
+	}
 	c := r.chans[id]
 	if c == nil {
 		return Channel{}, model.ErrNotFound
@@ -76,6 +83,20 @@ func (r *fakeRes) setVisible(id int64, v bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.chans[id].ch.Visible = v
+}
+
+// setFail makes the reads of a channel fail with err (nil: they work again).
+func (r *fakeRes) setFail(id int64, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fail[id] = err
+}
+
+// channelCalls returns how often Channel read the channel.
+func (r *fakeRes) channelCalls(id int64) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.calls[id]
 }
 
 // setEntries replaces the entries of a channel.
