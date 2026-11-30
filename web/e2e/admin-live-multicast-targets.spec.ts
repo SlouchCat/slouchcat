@@ -96,6 +96,9 @@ const save = (page: Page) => page.getByRole('button', { name: 'Speichern' });
 const v3 = (page: Page) => page.getByRole('checkbox', { name: /Mit dieser Freigabe darf/ });
 const host = (page: Page) => page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
 
+/** «Viele Gruppen»: folded once the source has a target (Marco's rule «zugeklappt»). */
+const manyGroups = (page: Page) => page.getByRole('button', { name: 'Viele Gruppen' });
+
 /** Nothing is wider than the page. */
 const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -104,7 +107,7 @@ const GROUP_STEPS = [
   'Trage eine Gruppe aus einem dieser Netze ein. Über «Netz statt Adresse …» umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens /28, und bei Bedarf einen Bereich von höchstens 16 nebeneinanderliegenden Ports.',
   'Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.',
   'Wähle «Prüfen». Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann «Als Ziel übernehmen».',
-  'Für jedes weitere Ziel beginnst du wieder mit dem Eintragen. Du kannst mehrere Ziele zusammen speichern, spätestens 10 Minuten nach dem ersten «Prüfen».',
+  'Jedes weitere Ziel trägst du auf dieselbe Weise ein. Mehrere Ziele speicherst du zusammen, spätestens 10 Minuten nach dem ersten «Prüfen».',
   'Bestätige die Freigabe und wähle «Speichern».',
 ];
 const RATE =
@@ -125,18 +128,38 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
     page.getByText('1 bestätigt · 230 Sender warten · Schnittstelle eth0'),
   ).toBeVisible();
   await expect(
-    waiting.getByText('Bestätigte Ziele: 1 von höchstens 16 · 230 Einträge warten', {
+    waiting.getByText('Bestätigte Ziele: 1 von höchstens 16 · 230 Sender warten', {
       exact: true,
     }),
   ).toBeVisible();
-  // Only the network of the list, never a smaller one of it, never an address, never a device.
+  // Only the network of the list, never a smaller one of it, never an address, never a device;
+  // the reader's own target in it with its port. «Viele Gruppen» opens on demand.
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 5510230 Sender$/,
+    ...GROUP_STEPS,
+  ]);
+  await expect(
+    waiting.getByText('Deine Ziele in 233.252.0.0/24: 1 mit Port 5510.', { exact: true }),
+  ).toBeVisible();
+  await expect(manyGroups(page)).toHaveAttribute('aria-expanded', 'false');
+  await manyGroups(page).focus();
+  await page.keyboard.press('Enter');
   await expect(waiting.getByRole('listitem')).toHaveText([
     /^udp · 233\.252\.0\.0\/24 · Port 5510230 Sender$/,
     ...GROUP_STEPS,
     ...MANY_GROUPS,
   ]);
+  await page.keyboard.press('Enter');
+  await expect(manyGroups(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(waiting).not.toContainText('Gerät');
   await expect(waiting).not.toContainText('233.252.0.16');
+  // The introduction of the targets says what the steps above say: a network over its button.
+  await expect(
+    page.getByText(
+      'Gib jedes Ziel im Heimnetz frei, das diese Quelle erreichen darf. Ein Ziel ist eine Adresse mit einem Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000; über «Netz statt Adresse …» auch ein kleines Netz oder ein Bereich von Ports. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.',
+      { exact: true },
+    ),
+  ).toBeVisible();
   for (const size of [
     { width: 390, height: 844 },
     { width: 768, height: 1024 },
@@ -173,7 +196,7 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
   await expectFocusOn(page, host(page));
   await expect(
     waiting.getByText(
-      'Bestätigte Ziele: 1 von höchstens 16 · 230 Einträge warten · noch nicht gespeichert: 1',
+      'Bestätigte Ziele: 1 von höchstens 16 · 230 Sender warten · noch nicht gespeichert: 1',
       { exact: true },
     ),
   ).toBeVisible();
@@ -189,14 +212,17 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
     }),
   ).toBeVisible();
   await expect(
-    waiting.getByText('Bestätigte Ziele: 2 von höchstens 16 · 214 Einträge warten', {
+    waiting.getByText('Bestätigte Ziele: 2 von höchstens 16 · 214 Sender warten', {
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     page.getByText('2 bestätigt · 214 Sender warten · Schnittstelle eth0'),
   ).toBeVisible();
-  await expect(waiting.getByRole('listitem')).toHaveCount(1 + 5 + 5);
+  await expect(waiting.getByRole('listitem')).toHaveCount(1 + 5);
+  await expect(
+    waiting.getByText('Deine Ziele in 233.252.0.0/24: 2 mit Port 5510.', { exact: true }),
+  ).toBeVisible();
   expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
     localTargets: [
       { id: 100 },
@@ -228,12 +254,11 @@ test('the other 15 networks one after the other, saved together, then nothing wa
     await net.press('Enter');
     if (index === 11) {
       // How long to wait, from Retry-After; what was taken stays, the network stays typed.
-      await expect(
-        page.getByText(
-          '«Prüfen» geht höchstens 10-mal je Minute. Warte noch 42 Sekunden und wähle dann wieder «Prüfen». Übernommene Ziele bleiben.',
-          { exact: true },
-        ),
-      ).toBeVisible();
+      // A wait, not a fault: said politely, not as an alert in red.
+      const wait =
+        '«Prüfen» geht höchstens 10-mal je Minute. Warte noch 42 Sekunden und wähle dann wieder «Prüfen». Ziele, die du schon übernommen hast, bleiben in der Liste.';
+      await expect(page.getByRole('status').filter({ hasText: wait })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: wait })).toHaveCount(0);
       await expect(list(page).getByRole('listitem')).toHaveCount(11);
       await expect(net).toHaveValue('233.252.0.176/28');
       await expectFocusOn(page, net);
@@ -255,8 +280,17 @@ test('the other 15 networks one after the other, saved together, then nothing wa
   await expect(page.getByRole('button', { name: 'Prüfen' })).toHaveCount(0);
   await expect(
     waiting.getByText(
-      'Alle 16 Ziele sind vergeben. Nach dem Speichern siehst du, ob noch Einträge warten.',
+      'Alle 16 Ziele sind vergeben. Nach dem Speichern siehst du, ob noch Sender warten.',
     ),
+  ).toBeVisible();
+  // 16 targets in the form, 15 of them new: saving is the one step, nothing to revoke yet.
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 5510230 Sender$/,
+    'Bestätige die Freigabe und wähle «Speichern».',
+  ]);
+  await expect(waiting).not.toContainText('Entziehe');
+  await expect(
+    waiting.getByText('Deine Ziele in 233.252.0.0/24: 16 mit Port 5510.', { exact: true }),
   ).toBeVisible();
   await tabTo(page, v3(page), 4);
   await page.keyboard.press('Space');
@@ -302,23 +336,28 @@ test('the limit is reached and entries still wait: said clearly, one target make
   } satisfies Schemas['LiveSource'];
   const { waiting } = await open(page, source);
   await expect(
-    waiting.getByText('Bestätigte Ziele: 16 von höchstens 16 · 12 Einträge warten', {
+    waiting.getByText('Bestätigte Ziele: 16 von höchstens 16 · 12 Sender warten', {
       exact: true,
     }),
   ).toBeVisible();
   await expect(waiting.getByText('Alle 16 Ziele dieser Quelle sind vergeben')).toBeVisible();
   await expect(
     waiting.getByText(
-      '12 Einträge liegen noch ausserhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.',
+      '12 Sender liegen noch ausserhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.',
     ),
   ).toBeVisible();
-  await expect(waiting.getByRole('listitem').nth(1)).toHaveText(
-    'Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «Ziel hinzufügen» wieder.',
-  );
-  // A further port next to the one of a target needs no further place (12 4.5).
-  await expect(waiting.getByRole('listitem').nth(2)).toHaveText(
-    'Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum grössten Port höchstens 16 Ports liegen.',
-  );
+  // The own targets of the network with their port; a further port next to theirs needs no
+  // further place (12 4.5), but which targets hold the waiting groups is not shown: all of them,
+  // if in doubt. No steps to enter a target while there is no field for it.
+  await expect(
+    waiting.getByText('Deine Ziele in 233.252.0.0/24: 16 mit Port 5510.', { exact: true }),
+  ).toBeVisible();
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
+    'Sender auf Port 5520 warten noch. Entziehe jedes deiner Ziele in 233.252.0.0/24, in dessen Netz sie liegen, und trage es mit dem Bereich 5510–5520 neu ein. Welche Ziele das sind, zeigt Slouchcat nicht: im Zweifel alle 16 ohne Port 5520.',
+    'Nach dem Entziehen erscheint «Ziel hinzufügen» wieder, mit den Schritten zum Eintragen.',
+  ]);
+  await expect(manyGroups(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('button', { name: 'Prüfen' })).toHaveCount(0);
   await expect(host(page)).toHaveCount(0);
   for (const width of [390, 768]) {

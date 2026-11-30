@@ -48,9 +48,11 @@ const LINK_KEY = {
 } as const;
 
 /**
- * The entries of «Braucht Aufmerksamkeit» as hints of the overview (HintList): errors first, then
- * warnings, newest first within each; each with its sentence and the link to its page. The
- * administration's overview (LA-20) shows the first few of them.
+ * The entries of «Braucht Aufmerksamkeit» as hints of the overview (HintList): sources whose
+ * channels wait for «Ziele im Heimnetz» first (`source_not_permitted`, which the server keeps beyond
+ * its 50 entries: so it never ends below them), then errors, then warnings, newest first within
+ * each; each with its sentence and the link to its page. The administration's overview (LA-20)
+ * shows the first few of them.
  */
 export function liveHints(
   t: TFunction,
@@ -61,6 +63,7 @@ export function liveHints(
   return [...attention]
     .sort(
       (a, b) =>
+        Number(a.kind !== 'source_not_permitted') - Number(b.kind !== 'source_not_permitted') ||
         Number(attentionTone(a) !== 'danger') - Number(attentionTone(b) !== 'danger') ||
         b.since - a.since,
     )

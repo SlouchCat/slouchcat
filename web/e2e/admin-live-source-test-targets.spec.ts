@@ -35,8 +35,8 @@ const tested = {
   localNotAllowed: rows,
 } satisfies Schemas['LiveSourceTest'];
 
-const NOTICE = /^250 Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe\./;
-const ENTRIES = 'Diese Einträge lassen sich erst nach der Freigabe schauen.';
+const NOTICE = /^250 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe\./;
+const ENTRIES = 'Diese Sender lassen sich erst nach der Freigabe schauen.';
 
 /** The networks and ports of the test, in its order, never a single address. */
 async function expectTestRows(page: Page) {

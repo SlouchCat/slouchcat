@@ -2959,13 +2959,13 @@
         "deleteBody_one": "{{count}} Profil hat ihn als Favoriten; der Favorit geht verloren.",
         "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
         "deleted": "«{{name}}» ist gelöscht.",
-        "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
-        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
-        "blockedLocalBody_one": "Dieser Eintrag lässt sich erst nach der Freigabe schauen.",
-        "blockedLocalBody_other": "Diese Einträge lassen sich erst nach der Freigabe schauen.",
+        "blockedLocal_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocal_other": "{{number}} Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocalBody_one": "Dieser Sender lässt sich erst nach der Freigabe schauen.",
+        "blockedLocalBody_other": "Diese Sender lassen sich erst nach der Freigabe schauen.",
         "blockedLocalWhere": "Welche Netze und Ports es sind, siehst du nach dem Speichern bei der Quelle unter «{{panel}}».",
-        "blockedLocalPast_one": "Bei diesem Import zeigte {{number}} Eintrag auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
-        "blockedLocalPast_other": "Bei diesem Import zeigten {{number}} Einträge auf Ziele im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocalPast_one": "Bei diesem Import zeigte {{number}} Sender auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocalPast_other": "Bei diesem Import zeigten {{number}} Sender auf Ziele im Heimnetz ausserhalb der Freigabe.",
         "held": {
           "missing": "Die neue Liste hat {{share}} % weniger Sender als bisher. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet.",
           "renamed_one": "In der neuen Liste hat {{after}} von {{before}} Sendern zugleich einen anderen Namen. Slouchcat hat sie zurückgehalten und nichts geändert.",
@@ -3396,7 +3396,7 @@
       "netTargets": {
         "step": "2a · Feste Ziele im Heimnetz",
         "panel": "Ziele im Heimnetz",
-        "intro": "Gib jedes Ziel im Heimnetz einzeln frei, das diese Quelle erreichen darf: je eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
+        "intro": "Gib jedes Ziel im Heimnetz frei, das diese Quelle erreichen darf. Ein Ziel ist eine Adresse mit einem Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000; über «{{wide}}» auch ein kleines Netz oder ein Bereich von Ports. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
         "none": "Noch keine Ziele freigegeben.",
         "label": "Feste Ziele im Heimnetz",
         "fromHostname": "aus {{hostname}}",
@@ -3498,8 +3498,8 @@
           "badUrl": "Ungültige Adresse. UDP und RTP lauschen nur an Ports ab 1024.",
           "protocol": "Wähle, wie Slouchcat das Ziel erreicht: Abruf über HTTP oder Empfang über UDP oder RTP.",
           "privilegedPort": "UDP und RTP lauschen nur an Ports ab 1024.",
-          "tooFast_one": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunde und wähle dann wieder «{{check}}». Übernommene Ziele bleiben.",
-          "tooFast_other": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunden und wähle dann wieder «{{check}}». Übernommene Ziele bleiben."
+          "tooFast_one": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunde und wähle dann wieder «{{check}}». Ziele, die du schon übernommen hast, bleiben in der Liste.",
+          "tooFast_other": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunden und wähle dann wieder «{{check}}». Ziele, die du schon übernommen hast, bleiben in der Liste."
         },
         "toStep": "Zurück zu Schritt 2: Ziel bestätigen",
         "open": "Ziele im Heimnetz öffnen",
@@ -3547,9 +3547,14 @@
           "sender": "Trage aus einem dieser Netze die Adresse ein, von der der Stream kommt.",
           "port": "Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.",
           "checkWide": "Wähle «{{check}}». Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann «{{take}}».",
-          "several": "Für jedes weitere Ziel beginnst du wieder mit dem Eintragen. Du kannst mehrere Ziele zusammen speichern, spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
+          "several": "Jedes weitere Ziel trägst du auf dieselbe Weise ein.",
           "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «{{add}}» wieder.",
-          "widen": "Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum grössten Port höchstens {{ports}} Ports liegen."
+          "saveWizard": "Bestätige die Freigabe und wähle «{{next}}». Gespeichert werden die Ziele erst mit «{{apply}}», spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
+          "widenRange_one": "Sender auf Port {{port}} warten noch. Liegen sie im Netz deines Ziels in {{network}} ohne Port {{port}}, entziehe dieses Ziel und trage es mit dem Bereich {{from}}–{{to}} neu ein.",
+          "widenRange_other": "Sender auf Port {{port}} warten noch. Entziehe jedes deiner Ziele in {{network}}, in dessen Netz sie liegen, und trage es mit dem Bereich {{from}}–{{to}} neu ein. Welche Ziele das sind, zeigt Slouchcat nicht: im Zweifel alle {{count}} ohne Port {{port}}.",
+          "widenFar": "Port {{port}} liegt zu weit von den Ports deiner Ziele in {{network}}: Ein Bereich mit allen hätte mehr als {{ports}} Ports. Platz für diese Sender gibt es erst, wenn du Ziele entziehst, die du nicht brauchst.",
+          "afterRevoke": "Nach dem Entziehen erscheint «{{add}}» wieder, mit den Schritten zum Eintragen.",
+          "together": "Mehrere Ziele speicherst du zusammen, spätestens {{minutes}} Minuten nach dem ersten «{{check}}»."
         },
         "progress": "Bestätigte Ziele: {{confirmed}} von höchstens {{max}}",
         "unsavedCount": "noch nicht gespeichert: {{number}}",
@@ -3568,13 +3573,16 @@
           "v6": "Bei IPv6 zeigt Slouchcat Netze /64. Ein Ziel umfasst höchstens ein Netz /124, also 16 Adressen. Auch {{max}} Ziele decken darum nie ein ganzes Netz /64. Nimm nur die Gruppen oder kleinen Netze, die du wirklich brauchst."
         },
         "limitTitle": "Alle {{max}} Ziele dieser Quelle sind vergeben",
-        "limitBody_one": "{{number}} Eintrag liegt noch ausserhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
-        "limitBody_other": "{{number}} Einträge liegen noch ausserhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
-        "limitUnsaved": "Alle {{max}} Ziele sind vergeben. Nach dem Speichern siehst du, ob noch Einträge warten.",
+        "limitBody_one": "{{number}} Sender liegt noch ausserhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitBody_other": "{{number}} Sender liegen noch ausserhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitUnsaved": "Alle {{max}} Ziele sind vergeben. Nach dem Speichern siehst du, ob noch Sender warten.",
         "maxNext": "Für ein weiteres Ziel entziehe oder entferne zuerst eines.",
         "interfaceMissing": "Keine Schnittstelle gewählt",
         "interfaceMissingBody": "Ohne Schnittstelle empfängt Slouchcat für diese Quelle nichts über UDP, RTP oder Multicast, auch nicht von bestätigten Zielen.",
-        "summaryNoInterface": "Schnittstelle fehlt"
+        "summaryNoInterface": "Schnittstelle fehlt",
+        "own": "Deine Ziele in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} mit {{ports}}",
+        "ownGroup_other": "{{count}} mit {{ports}}"
       },
       "refresh": {
         "byHand": "nur von Hand",
@@ -4190,7 +4198,7 @@
           "cardChecks": "Prüfung ruhender Sender",
           "idleCheck": "Ruhende Sender prüfen",
           "idleCheckHelp": "Lieblingssender und Sender mit Zeitplan vor ihrem Fenster; eine Prüfung zugleich, nie bei einer Quelle, von der gerade empfangen wird.",
-          "idleCheckSix": "Bei 6 Stunden wird ein Lieblingssender bis zu viermal am Tag geprüft.",
+          "idleCheckSix": "Alle 6 Stunden: Slouchcat prüft einen Lieblingssender bis zu viermal am Tag.",
           "idleCheckEvery_one": "jede Stunde",
           "idleCheckEvery_other": "alle {{count}} Stunden",
           "idleCheckOff": "aus",
@@ -4318,10 +4326,10 @@
         "stillBlocked_other": "{{number}} Sender sind noch nicht freigegeben.",
         "waiting_one": "{{number}} Sender wartet",
         "waiting_other": "{{number}} Sender warten",
-        "waitingEntries_one": "{{number}} Eintrag wartet",
-        "waitingEntries_other": "{{number}} Einträge warten",
-        "stillWaiting_one": "{{number}} Eintrag wartet noch auf die Freigabe.",
-        "stillWaiting_other": "{{number}} Einträge warten noch auf die Freigabe."
+        "stillWaiting_one": "{{number}} Sender wartet noch auf die Freigabe.",
+        "stillWaiting_other": "{{number}} Sender warten noch auf die Freigabe.",
+        "stillWaitingAll_one": "Mit den ausgeschalteten ist es {{number}}.",
+        "stillWaitingAll_other": "Mit den ausgeschalteten sind es {{number}}."
       }
     },
     "editor": {

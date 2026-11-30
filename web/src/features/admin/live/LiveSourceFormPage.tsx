@@ -37,7 +37,6 @@ import {
   hostOf,
   listFromInternet,
   localScheme,
-  MAX_TARGETS,
   missesInterface,
   needsTargets,
   netTargetProblem,
@@ -697,13 +696,15 @@ function EditSource({ source }: { source: LiveSource }) {
                 }),
               ]
             : []),
-          // More entries than channels: further ones, also of channels that are off.
+          // More entries than channels: also channels that are off (or a source that is off).
           ...(entries > waits
             ? [
-                t('admin.live.notPermitted.stillWaiting', {
-                  count: entries,
-                  number: number.format(entries),
-                }),
+                t(
+                  waits > 0
+                    ? 'admin.live.notPermitted.stillWaitingAll'
+                    : 'admin.live.notPermitted.stillWaiting',
+                  { count: entries, number: number.format(entries) },
+                ),
               ]
             : []),
         ].join(' '),
@@ -1039,10 +1040,7 @@ function targetsSummary(t: TFunction, source: LiveSource, number: Intl.NumberFor
     waits > 0
       ? t('admin.live.notPermitted.waiting', { count: waits, number: number.format(waits) })
       : entries > 0
-        ? t('admin.live.notPermitted.waitingEntries', {
-            count: entries,
-            number: number.format(entries),
-          })
+        ? t('admin.live.notPermitted.waiting', { count: entries, number: number.format(entries) })
         : undefined,
     source.listenInterface
       ? t('admin.live.netTargets.summaryInterface', { name: source.listenInterface })
@@ -1096,9 +1094,9 @@ function HomeNetworkFields({
         <WaitingTargets
           rows={rows}
           confirmed={source?.localTargets?.length ?? 0}
-          unsaved={draft.targets.filter((target) => target.kind === 'new').length}
-          full={draft.targets.length >= MAX_TARGETS}
+          targets={draft.targets}
           listenInterface={draft.listenInterface}
+          savedIn={source ? 'form' : 'wizard'}
         />
       )}
       <NetworkHints network={network} />

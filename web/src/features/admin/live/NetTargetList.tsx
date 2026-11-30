@@ -9,6 +9,7 @@ import {
   hasNewTargets,
   hostnameOf,
   isMulticast,
+  isTooFast,
   isWide,
   NET_GUIDE,
   netTargetField,
@@ -351,7 +352,9 @@ export function NetTargetList({
   return (
     <div className={styles.stack}>
       <Text tone="secondary">
-        {t(epgSource ? 'admin.live.netTargets.epgIntro' : 'admin.live.netTargets.intro')}
+        {epgSource
+          ? t('admin.live.netTargets.epgIntro')
+          : t('admin.live.netTargets.intro', { wide: t('admin.live.netTargets.toWide') })}
       </Text>
       {targets.length === 0 ? (
         <Text tone="secondary">{t('admin.live.netTargets.none')}</Text>
@@ -523,7 +526,8 @@ export function NetTargetList({
           </>
         )}
         {remote && (atLimit || remoteField === undefined) && (
-          <Notice tone="danger" title={remote} />
+          // Ten checks a minute are a wait, not a fault (08 8).
+          <Notice tone={isTooFast(resolve.error) ? 'info' : 'danger'} title={remote} />
         )}
         {resolution && (
           <Resolution

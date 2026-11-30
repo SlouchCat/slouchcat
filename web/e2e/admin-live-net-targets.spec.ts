@@ -332,9 +332,7 @@ test('«Quelle ändern»: a changed resolution asks again, revoking asks with th
   // Enter folds it and opens it again.
   const panel = page.getByRole('button', { name: /Ziele im Heimnetz/ });
   await expect(panel).toHaveAttribute('aria-expanded', 'true');
-  await expect(
-    page.getByText('2 bestätigt · 15 Einträge warten · Schnittstelle eth0'),
-  ).toBeVisible();
+  await expect(page.getByText('2 bestätigt · 15 Sender warten · Schnittstelle eth0')).toBeVisible();
   await resetFocus(page);
   await tabTo(page, panel, 40);
   await page.keyboard.press('Enter');
@@ -488,7 +486,7 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
   await expect(strip).toContainText('Ziel im Heimnetz nicht freigegeben');
   await expect(strip).toContainText('15');
   await expect(
-    page.getByText('15 Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.'),
+    page.getByText('15 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.'),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveAttribute(
     'href',

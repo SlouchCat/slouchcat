@@ -2959,13 +2959,13 @@
         "deleteBody_one": "{{count}} profile has it as a favourite; the favourite is lost.",
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
         "deleted": "«{{name}}» is deleted.",
-        "blockedLocal_one": "{{number}} entry points to a target in the home network outside the allowed ones.",
-        "blockedLocal_other": "{{number}} entries point to targets in the home network outside the allowed ones.",
-        "blockedLocalBody_one": "This entry can only be watched once its target is allowed.",
-        "blockedLocalBody_other": "These entries can only be watched once their targets are allowed.",
+        "blockedLocal_one": "{{number}} channel points to a target in the home network outside the allowed ones.",
+        "blockedLocal_other": "{{number}} channels point to targets in the home network outside the allowed ones.",
+        "blockedLocalBody_one": "This channel can only be watched once its target is allowed.",
+        "blockedLocalBody_other": "These channels can only be watched once their targets are allowed.",
         "blockedLocalWhere": "After saving, the source shows the networks and ports under “{{panel}}”.",
-        "blockedLocalPast_one": "In this import, {{number}} entry pointed to a target in the home network outside the allowed ones.",
-        "blockedLocalPast_other": "In this import, {{number}} entries pointed to targets in the home network outside the allowed ones.",
+        "blockedLocalPast_one": "In this import, {{number}} channel pointed to a target in the home network outside the allowed ones.",
+        "blockedLocalPast_other": "In this import, {{number}} channels pointed to targets in the home network outside the allowed ones.",
         "held": {
           "missing": "The new list has {{share}}% fewer channels than before. Slouchcat held it back and hid no channel.",
           "renamed_one": "{{after}} of {{before}} channels in the new list changed its name at once. Slouchcat held it back and changed nothing.",
@@ -3396,7 +3396,7 @@
       "netTargets": {
         "step": "2a · Fixed targets in the home network",
         "panel": "Targets in the home network",
-        "intro": "Allow each target in the home network that this source may reach one by one: one address and one port each, for example 192.168.1.20 and 9981 or the multicast group 239.10.0.1 and 5000. Slouchcat resolves a hostname when you check it and stores the addresses it finds.",
+        "intro": "Allow each target in the home network that this source may reach. A target is one address with one port, for example 192.168.1.20 and 9981 or the multicast group 239.10.0.1 and 5000; with “{{wide}}” also a small network or a range of ports. Slouchcat resolves a hostname when you check it and stores the addresses it finds.",
         "none": "No targets allowed yet.",
         "label": "Fixed targets in the home network",
         "fromHostname": "from {{hostname}}",
@@ -3498,8 +3498,8 @@
           "badUrl": "Invalid address. UDP and RTP only listen on ports from 1024.",
           "protocol": "Choose how Slouchcat reaches the target: fetch over HTTP or receive over UDP or RTP.",
           "privilegedPort": "UDP and RTP only listen on ports from 1024.",
-          "tooFast_one": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more second, then choose “{{check}}” again. Targets you have taken stay.",
-          "tooFast_other": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more seconds, then choose “{{check}}” again. Targets you have taken stay."
+          "tooFast_one": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more second, then choose “{{check}}” again. The targets you have already taken stay in the list.",
+          "tooFast_other": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more seconds, then choose “{{check}}” again. The targets you have already taken stay in the list."
         },
         "toStep": "Back to step 2: confirm target",
         "open": "Open targets in the home network",
@@ -3547,9 +3547,14 @@
           "sender": "From one of these networks, enter the address the stream comes from.",
           "port": "Use the port of the same row and reception over UDP or RTP.",
           "checkWide": "Choose “{{check}}”. For a network, then give the second confirmation. Then choose “{{take}}”.",
-          "several": "For each further target, start again with the address. You can save several targets together, at the latest {{minutes}} minutes after the first “{{check}}”.",
+          "several": "Enter each further target the same way.",
           "revokeFirst": "Below, first revoke a target you do not need. “{{add}}” then appears again.",
-          "widen": "If entries wait on another port, add it to a target: revoke the target and enter it again with a port range that covers both ports. This works if there are at most {{ports}} ports from the lowest to the highest."
+          "saveWizard": "Confirm the permission and choose “{{next}}”. The targets are only saved with “{{apply}}”, at the latest {{minutes}} minutes after the first “{{check}}”.",
+          "widenRange_one": "Channels on port {{port}} are still waiting. If they lie in the network of your target in {{network}} without port {{port}}, revoke that target and enter it again with the range {{from}}–{{to}}.",
+          "widenRange_other": "Channels on port {{port}} are still waiting. Revoke each of your targets in {{network}} whose network they lie in, and enter it again with the range {{from}}–{{to}}. Slouchcat does not show which targets these are: if in doubt, all {{count}} without port {{port}}.",
+          "widenFar": "Port {{port}} is too far from the ports of your targets in {{network}}: a range with all of them would have more than {{ports}} ports. These channels only get room once you revoke targets you do not need.",
+          "afterRevoke": "After revoking, “{{add}}” appears again, with the steps to enter a target.",
+          "together": "You can save several targets together, at the latest {{minutes}} minutes after the first “{{check}}”."
         },
         "progress": "Confirmed targets: {{confirmed}} of at most {{max}}",
         "unsavedCount": "not saved yet: {{number}}",
@@ -3568,13 +3573,16 @@
           "v6": "For IPv6, Slouchcat shows /64 networks. A target covers at most one /124 network, which is 16 addresses. So even {{max}} targets never cover a whole /64 network. Use only the groups or small networks you really need."
         },
         "limitTitle": "All {{max}} targets of this source are in use",
-        "limitBody_one": "{{number}} entry is still outside them and stays blocked. Slouchcat does not allow more targets for one source.",
-        "limitBody_other": "{{number}} entries are still outside them and stay blocked. Slouchcat does not allow more targets for one source.",
-        "limitUnsaved": "All {{max}} targets are in use. After saving you see whether entries are still waiting.",
+        "limitBody_one": "{{number}} channel is still outside them and stays blocked. Slouchcat does not allow more targets for one source.",
+        "limitBody_other": "{{number}} channels are still outside them and stay blocked. Slouchcat does not allow more targets for one source.",
+        "limitUnsaved": "All {{max}} targets are in use. After saving you see whether channels are still waiting.",
         "maxNext": "To add another target, first revoke or remove one.",
         "interfaceMissing": "No interface chosen",
         "interfaceMissingBody": "Without an interface, Slouchcat receives nothing over UDP, RTP or multicast for this source, not even from confirmed targets.",
-        "summaryNoInterface": "interface missing"
+        "summaryNoInterface": "interface missing",
+        "own": "Your targets in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} with {{ports}}",
+        "ownGroup_other": "{{count}} with {{ports}}"
       },
       "refresh": {
         "byHand": "by hand only",
@@ -4190,7 +4198,7 @@
           "cardChecks": "Check of resting channels",
           "idleCheck": "Check resting channels",
           "idleCheckHelp": "Favourite channels and channels with a schedule before their window; one check at a time, never at a source that is being received.",
-          "idleCheckSix": "Every 6 hours means a favourite channel is checked up to four times a day.",
+          "idleCheckSix": "Every 6 hours: Slouchcat checks a favourite channel up to four times a day.",
           "idleCheckEvery_one": "every hour",
           "idleCheckEvery_other": "every {{count}} hours",
           "idleCheckOff": "off",
@@ -4318,10 +4326,10 @@
         "stillBlocked_other": "{{number}} channels are not allowed yet.",
         "waiting_one": "{{number}} channel waiting",
         "waiting_other": "{{number}} channels waiting",
-        "waitingEntries_one": "{{number}} entry waiting",
-        "waitingEntries_other": "{{number}} entries waiting",
-        "stillWaiting_one": "{{number}} entry is still waiting for permission.",
-        "stillWaiting_other": "{{number}} entries are still waiting for permission."
+        "stillWaiting_one": "{{number}} channel is still waiting for permission.",
+        "stillWaiting_other": "{{number}} channels are still waiting for permission.",
+        "stillWaitingAll_one": "Counting the ones that are off: {{number}}.",
+        "stillWaitingAll_other": "Counting the ones that are off: {{number}}."
       }
     },
     "editor": {

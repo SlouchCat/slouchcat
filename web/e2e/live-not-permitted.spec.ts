@@ -350,6 +350,53 @@ test('more than 50 newer entries: LA-01, LA-02 and LA-03 keep the hint and the w
   await expectNoFocusTrap(page, 120);
 });
 
+test('LA-01 with 55 newer entries: the source that waits for targets stands first, on a desktop in the first screen', async ({
+  page,
+}) => {
+  // The server sorts «Braucht Aufmerksamkeit» by time; the page keeps `source_not_permitted` ahead
+  // of every other entry, whose order stays.
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/overview')
+      return {
+        ...blockedOverview,
+        attention: [
+          ...failedImports,
+          ...blockedOverview.attention.map((entry) => ({ ...entry, since: minutesAgo(90) })),
+        ],
+      } satisfies Schemas['LiveOverview'];
+    if (path === '/ingests') return ingests;
+    if (path === '/config') return config;
+    if (path === '/sources') return [blockedSource];
+    return undefined;
+  });
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto('/admin/live');
+    const items = page.getByRole('list', { name: 'Braucht Aufmerksamkeit' }).getByRole('listitem');
+    await expect(items).toHaveCount(56);
+    await expect(items.first()).toContainText('«Heimliste Beispiel» sind nicht freigegeben');
+    await expect(items.nth(1)).toContainText('Fehlimport 1');
+    await expect(items.last()).toContainText('Fehlimport 55');
+    // At the top of the card: on a desktop in the first screen without scrolling; on a phone the
+    // card itself starts below the head of the page, and the hint is the first thing in it.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const list = await page.getByRole('list', { name: 'Braucht Aufmerksamkeit' }).boundingBox();
+    const link = await items
+      .first()
+      .getByRole('link', { name: 'Diese Ziele freigeben' })
+      .boundingBox();
+    expect(list).not.toBeNull();
+    expect(link).not.toBeNull();
+    const bottom = (link?.y ?? Infinity) + (link?.height ?? 0);
+    expect(bottom - (list?.y ?? 0)).toBeLessThanOrEqual(200);
+    if (size.width >= 1024) expect(bottom).toBeLessThanOrEqual(size.height);
+  }
+});
+
 test('LA-01 on a phone: «Diese Ziele freigeben» is a target of 44 px', async ({ page }) => {
   await stubLive(page, (method, path) => {
     if (method !== 'GET') return undefined;
@@ -611,10 +658,10 @@ test('one blocked channel, and an old import whose targets are allowed now', asy
   // LA-04 says what is blocked now (one entry), not what the run had (15).
   await page.goto('/admin/live/sources/5/import/9');
   await expect(
-    page.getByText('1 Eintrag zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.'),
+    page.getByText('1 Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.'),
   ).toBeVisible();
   await expect(
-    page.getByText('Dieser Eintrag lässt sich erst nach der Freigabe schauen.'),
+    page.getByText('Dieser Sender lässt sich erst nach der Freigabe schauen.'),
   ).toBeVisible();
   // Once allowed, the run only says what it was: nothing to do, no warning.
   current = {
@@ -625,14 +672,14 @@ test('one blocked channel, and an old import whose targets are allowed now', asy
   await page.reload();
   await expect(
     page.getByText(
-      'Bei diesem Import zeigten 15 Einträge auf Ziele im Heimnetz ausserhalb der Freigabe.',
+      'Bei diesem Import zeigten 15 Sender auf Ziele im Heimnetz ausserhalb der Freigabe.',
     ),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveCount(0);
   await expect(page.getByText(/erst nach der Freigabe/)).toHaveCount(0);
 });
 
-const ENTRIES = 'Diese Einträge lassen sich erst nach der Freigabe schauen.';
+const ENTRIES = 'Diese Sender lassen sich erst nach der Freigabe schauen.';
 
 test('a new source and its import: the notice stands where the administrator lands @keyboard', async ({
   page,
@@ -676,7 +723,7 @@ test('a new source and its import: the notice stands where the administrator lan
   await expect(next).toBeEnabled();
   await next.press('Enter');
   // The preview says it before anything is stored (LA-04, with the way back to step 2a).
-  await expect(page.getByText(/^1.204 Einträge zeigen auf Ziele im Heimnetz/)).toBeVisible();
+  await expect(page.getByText(/^1.204 Sender zeigen auf Ziele im Heimnetz/)).toBeVisible();
   await expect(page.getByText(ENTRIES)).toBeVisible();
   // The preview knows no networks yet (contract): it says where they stand.
   await expect(
@@ -755,7 +802,7 @@ test('a new list: the preview and step 2a name the networks and ports before sav
   await next.press('Enter');
 
   // The preview: the network and the port with their number, never an address.
-  await expect(page.getByText(/^242 Einträge zeigen auf Ziele im Heimnetz/)).toBeVisible();
+  await expect(page.getByText(/^242 Sender zeigen auf Ziele im Heimnetz/)).toBeVisible();
   const outside = page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
   await expect(outside.getByRole('listitem')).toHaveText([/^udp · 233\.252\.0\.0\/24 · Port 5510/]);
   await expect(page.getByText(/siehst du nach dem Speichern/)).toHaveCount(0);
@@ -768,7 +815,7 @@ test('a new list: the preview and step 2a name the networks and ports before sav
   await expectFocusOn(page, heading);
   const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
   await expect(
-    waiting.getByText('Bestätigte Ziele: 0 von höchstens 16 · 242 Einträge warten', {
+    waiting.getByText('Bestätigte Ziele: 0 von höchstens 16 · 242 Sender warten', {
       exact: true,
     }),
   ).toBeVisible();
@@ -777,6 +824,18 @@ test('a new list: the preview and step 2a name the networks and ports before sav
   );
   await expect(waiting).toContainText('Wähle unten bei «Schnittstelle für UDP, RTP und Multicast»');
   await expect(waiting).not.toContainText('Gerät');
+  // The wizard has no «Speichern»: «Weiter», and the targets are saved with the last button.
+  await expect(
+    waiting.getByText(
+      'Bestätige die Freigabe und wähle «Weiter». Gespeichert werden die Ziele erst mit «Quelle speichern und Sender übernehmen», spätestens 10 Minuten nach dem ersten «Prüfen».',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(waiting).not.toContainText('«Speichern»');
+  // The ten minutes stand once, in that last step.
+  await expect(
+    waiting.getByText('Jedes weitere Ziel trägst du auf dieselbe Weise ein.', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Port', exact: true })).toHaveValue('5510');
   const host = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
   await tabTo(page, host, 60);
@@ -795,7 +854,7 @@ test('a new list: the preview and step 2a name the networks and ports before sav
   await page.keyboard.press('Enter');
   await expect(
     waiting.getByText(
-      'Bestätigte Ziele: 0 von höchstens 16 · 242 Einträge warten · noch nicht gespeichert: 1',
+      'Bestätigte Ziele: 0 von höchstens 16 · 242 Sender warten · noch nicht gespeichert: 1',
       { exact: true },
     ),
   ).toBeVisible();
@@ -853,7 +912,7 @@ test('channels imported but off: no count, but the fold and LA-04 say what to do
   await expect(
     page.getByRole('button', { name: 'Ziele im Heimnetz', exact: true }),
   ).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByText(/^keine · 1.204 Einträge warten$/)).toBeVisible();
+  await expect(page.getByText(/^keine · 1.204 Sender warten$/)).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' }),
   ).toContainText('192.168.1.0/24');

@@ -4,7 +4,9 @@ import { ApiError } from '@/api/client';
 import {
   draftsOfTargets,
   hostOf,
+  inNetwork,
   isMulticast,
+  isTooFast,
   listFromInternet,
   localScheme,
   missesInterface,
@@ -15,10 +17,11 @@ import {
   waitingChannels,
   waitingRowsByKind,
   waitingSuggestion,
+  widenFor,
   writeOfTargets,
   type NetTargetDraft,
 } from './netTargets';
-import type { LiveNetTarget, LiveSource } from './types';
+import type { LiveLocalNotAllowed, LiveNetTarget, LiveSource } from './types';
 
 const nas: LiveNetTarget = {
   id: 7,
@@ -274,5 +277,65 @@ describe('netTargetProblem (422 of the resolution and of a save)', () => {
     // Without Retry-After the window is a minute.
     expect(netTargetProblem(tv, tooFast(null))).toBe('admin.live.netTargets.errors.tooFast:10:60');
     expect(netTargetProblem(tv, tooFast(1))).toBe('admin.live.netTargets.errors.tooFast:10:1');
+  });
+});
+
+describe('own targets in a waiting network (12 4.5, LA-03 step 2a)', () => {
+  it('knows whether an address lies in a /24 or a /64', () => {
+    expect(inNetwork('233.252.0.240', '233.252.0.0/24')).toBe(true);
+    expect(inNetwork('233.252.1.0', '233.252.0.0/24')).toBe(false);
+    expect(inNetwork('ff0e::db8:0:10', 'ff0e::/64')).toBe(true);
+    expect(inNetwork('ff0e:0:0:1::10', 'ff0e::/64')).toBe(false);
+    expect(inNetwork('ff0e::10', '233.252.0.0/24')).toBe(false);
+    expect(inNetwork('not an address', 'ff0e::/64')).toBe(false);
+  });
+
+  const row: LiveLocalNotAllowed = {
+    network: '233.252.0.0/24',
+    port: 5520,
+    scheme: 'udp',
+    entries: 12,
+  };
+  const stored = (index: number, portFrom: number, portTo = portFrom): NetTargetDraft => ({
+    key: `stored:${index}`,
+    kind: 'stored',
+    target: {
+      id: index,
+      protocol: 'udp',
+      address: `233.252.0.${index * 16}`,
+      prefixLength: 28,
+      portFrom,
+      portTo,
+      wide: true,
+      confirmedAt: 1,
+    },
+  });
+
+  it('names the range that holds the waiting port and the ports of the targets lacking it', () => {
+    const all = Array.from({ length: 16 }, (_, index) => stored(index, 5510));
+    expect(widenFor(row, all)).toEqual({ kind: 'range', from: 5510, to: 5520, count: 16 });
+    // A target that holds the port already is not one to replace.
+    expect(widenFor(row, [stored(0, 5510, 5520), stored(1, 5510)])).toEqual({
+      kind: 'range',
+      from: 5510,
+      to: 5520,
+      count: 1,
+    });
+  });
+
+  it('says when no range of 16 ports holds them, and nothing when every target has the port', () => {
+    expect(widenFor({ ...row, port: 6000 }, [stored(0, 5510)])).toEqual({ kind: 'far' });
+    expect(widenFor(row, [stored(0, 5510, 5525)])).toBeUndefined();
+    // Targets of another network or over HTTP are not the row's.
+    expect(widenFor({ ...row, network: '233.252.1.0/24' }, [stored(0, 5510)])).toBeUndefined();
+    expect(widenFor({ ...row, scheme: 'http' }, [stored(0, 5510)])).toBeUndefined();
+  });
+
+  it('tells the wait of ten checks a minute from a fault', () => {
+    const answer = (status: number, code: string) =>
+      new ApiError(status, { type: 'about:blank', title: 'x', status, code });
+    expect(isTooFast(answer(429, 'live_too_fast'))).toBe(true);
+    expect(isTooFast(answer(429, 'rate_limited'))).toBe(false);
+    expect(isTooFast(new Error('x'))).toBe(false);
   });
 });

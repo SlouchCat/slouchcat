@@ -249,14 +249,14 @@
         "heading": "Import „{{name}}“ · {{time}}",
         "deleteTitle": "Sender „{{name}}“ löschen?",
         "deleted": "„{{name}}“ ist gelöscht.",
-        "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe.",
-        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz außerhalb der Freigabe.",
+        "blockedLocal_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe.",
+        "blockedLocal_other": "{{number}} Sender zeigen auf Ziele im Heimnetz außerhalb der Freigabe.",
         "held": {
           "applying": "Die Liste von „{{name}}“ wird übernommen.",
           "confirmTitle": "Liste von „{{name}}“ trotzdem so übernehmen?"
         },
-        "blockedLocalPast_one": "Bei diesem Import zeigte {{number}} Eintrag auf ein Ziel im Heimnetz außerhalb der Freigabe.",
-        "blockedLocalPast_other": "Bei diesem Import zeigten {{number}} Einträge auf Ziele im Heimnetz außerhalb der Freigabe.",
+        "blockedLocalPast_one": "Bei diesem Import zeigte {{number}} Sender auf ein Ziel im Heimnetz außerhalb der Freigabe.",
+        "blockedLocalPast_other": "Bei diesem Import zeigten {{number}} Sender auf Ziele im Heimnetz außerhalb der Freigabe.",
         "blockedLocalWhere": "Welche Netze und Ports es sind, siehst du nach dem Speichern bei der Quelle unter „{{panel}}“."
       },
       "channels": {
@@ -309,8 +309,8 @@
         "errors": {
           "tooWide": "Zu groß: höchstens 16 Adressen (/28 bei IPv4, /124 bei IPv6) und 16 Ports.",
           "invalidTarget": "Netz oder Ports sind ungültig. Ein Netz beginnt an seiner ersten Adresse, zum Beispiel 192.168.1.16/28; ein Bereich geht von klein nach groß.",
-          "tooFast_one": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunde und wähle dann wieder „{{check}}“. Übernommene Ziele bleiben.",
-          "tooFast_other": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunden und wähle dann wieder „{{check}}“. Übernommene Ziele bleiben."
+          "tooFast_one": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunde und wähle dann wieder „{{check}}“. Ziele, die du schon übernommen hast, bleiben in der Liste.",
+          "tooFast_other": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunden und wähle dann wieder „{{check}}“. Ziele, die du schon übernommen hast, bleiben in der Liste."
         },
         "outsideTitle": "Ziele im Heimnetz außerhalb der Freigabe",
         "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
@@ -323,17 +323,19 @@
           "check": "Wähle „{{check}}“ und danach „{{take}}“.",
           "save": "Bestätige die Freigabe und wähle „{{save}}“.",
           "group": "Trage eine Gruppe aus einem dieser Netze ein. Über „{{wide}}“ umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens {{prefix}}, und bei Bedarf einen Bereich von höchstens {{ports}} nebeneinanderliegenden Ports.",
-          "widen": "Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum größten Port höchstens {{ports}} Ports liegen.",
           "interface": "Wähle unten bei „{{field}}“ die Schnittstelle, an der der Stream ankommt.",
           "checkWide": "Wähle „{{check}}“. Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann „{{take}}“.",
-          "several": "Für jedes weitere Ziel beginnst du wieder mit dem Eintragen. Du kannst mehrere Ziele zusammen speichern, spätestens {{minutes}} Minuten nach dem ersten „{{check}}“.",
-          "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint „{{add}}“ wieder."
+          "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint „{{add}}“ wieder.",
+          "saveWizard": "Bestätige die Freigabe und wähle „{{next}}“. Gespeichert werden die Ziele erst mit „{{apply}}“, spätestens {{minutes}} Minuten nach dem ersten „{{check}}“.",
+          "afterRevoke": "Nach dem Entziehen erscheint „{{add}}“ wieder, mit den Schritten zum Eintragen.",
+          "together": "Mehrere Ziele speicherst du zusammen, spätestens {{minutes}} Minuten nach dem ersten „{{check}}“."
         },
         "many": {
           "rate": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst."
         },
-        "limitBody_one": "{{number}} Eintrag liegt noch außerhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
-        "limitBody_other": "{{number}} Einträge liegen noch außerhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu."
+        "limitBody_one": "{{number}} Sender liegt noch außerhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitBody_other": "{{number}} Sender liegen noch außerhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "intro": "Gib jedes Ziel im Heimnetz frei, das diese Quelle erreichen darf. Ein Ziel ist eine Adresse mit einem Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000; über „{{wide}}“ auch ein kleines Netz oder ein Bereich von Ports. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen."
       },
       "bulk": {
         "noGroups": "Noch keine Gruppen. Lege im Reiter „Gruppen“ eine an.",

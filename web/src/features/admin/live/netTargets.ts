@@ -174,12 +174,14 @@ export function targetText(t: TFunction, shape: TargetShape): string {
     shape.prefixLength === fullLength(shape.address)
       ? shape.address
       : `${shape.address}/${shape.prefixLength}`;
-  const ports =
-    shape.portFrom === shape.portTo
-      ? t('admin.live.netTargets.port', { port: shape.portFrom })
-      : t('admin.live.netTargets.ports', { from: shape.portFrom, to: shape.portTo });
-  return [address, ports].join(t('format.separator'));
+  return [address, portsText(t, shape)].join(t('format.separator'));
 }
+
+/** «Port 9981» or «Ports 5000–5015». */
+export const portsText = (t: TFunction, shape: Pick<TargetShape, 'portFrom' | 'portTo'>) =>
+  shape.portFrom === shape.portTo
+    ? t('admin.live.netTargets.port', { port: shape.portFrom })
+    : t('admin.live.netTargets.ports', { from: shape.portFrom, to: shape.portTo });
 
 /** A network or a port range: it needs the second confirmation («16,1», RT-05). */
 export const isWide = (shape: TargetShape) =>
@@ -257,6 +259,80 @@ const ipv4 = (address: string): number | undefined => {
   }
   return value;
 };
+
+/** The 128 bits of an IPv6 address; undefined for anything else (also with an IPv4 tail). */
+const ipv6 = (address: string): bigint | undefined => {
+  const halves = address.toLowerCase().split('::');
+  if (halves.length > 2) return undefined;
+  const groups = (part: string | undefined) => (part ? part.split(':') : []);
+  const head = groups(halves[0]);
+  const tail = groups(halves[1]);
+  const missing = 8 - head.length - tail.length;
+  // «::» stands for at least one group of zeros; without it there are exactly eight.
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return undefined;
+  let value = 0n;
+  for (const group of [...head, ...Array<string>(missing).fill('0'), ...tail]) {
+    if (!/^[0-9a-f]{1,4}$/.test(group)) return undefined;
+    value = (value << 16n) | BigInt(Number.parseInt(group, 16));
+  }
+  return value;
+};
+
+/** `address` lies in `network` («233.252.0.0/24», «ff0e::/64»), the network of a waiting row. */
+export function inNetwork(address: string, network: string): boolean {
+  const [base = '', length = ''] = network.split('/');
+  const prefix = Number(length);
+  if (!/^\d{1,3}$/.test(length)) return false;
+  if (isV6(base) !== isV6(address)) return false;
+  if (isV6(base)) {
+    const from = ipv6(base);
+    const value = ipv6(address);
+    if (from === undefined || value === undefined || prefix > 128) return false;
+    const shift = BigInt(128 - prefix);
+    return from >> shift === value >> shift;
+  }
+  const from = ipv4(base);
+  const value = ipv4(address);
+  if (from === undefined || value === undefined || prefix > 32) return false;
+  const size = 2 ** (32 - prefix);
+  return Math.floor(from / size) === Math.floor(value / size);
+}
+
+/**
+ * The targets of the form in the network of a waiting row with the row's protocol: the reader's
+ * own targets, which a page may show one by one (12 4.5). Nothing of the list beyond the row.
+ */
+export const ownTargetsIn = (
+  row: LiveLocalNotAllowed,
+  drafts: readonly NetTargetDraft[],
+): NetTargetDraft[] =>
+  drafts.filter(
+    (draft) =>
+      protocolOf(draft) === protocolOfScheme(row.scheme) &&
+      inNetwork(shapeOf(draft).address, row.network),
+  );
+
+/**
+ * At the limit of 16 targets, how the port of a waiting row fits into the own targets of its
+ * network (12 4.5): which of them lack the port and the one range of at most 16 ports that holds
+ * it and all of theirs (`range`), or that no such range exists (`far`). Undefined when no own
+ * target of the network lacks the port: then only a target the reader does not need makes room.
+ * Which targets the waiting channels lie in, the page does not know (only the /24 or /64).
+ */
+export function widenFor(
+  row: LiveLocalNotAllowed,
+  drafts: readonly NetTargetDraft[],
+): { kind: 'range'; from: number; to: number; count: number } | { kind: 'far' } | undefined {
+  const lacking = ownTargetsIn(row, drafts)
+    .map(shapeOf)
+    .filter((shape) => row.port < shape.portFrom || row.port > shape.portTo);
+  if (lacking.length === 0) return undefined;
+  const from = Math.min(row.port, ...lacking.map((shape) => shape.portFrom));
+  const to = Math.max(row.port, ...lacking.map((shape) => shape.portTo));
+  return to - from + 1 > MAX_SPAN
+    ? { kind: 'far' }
+    : { kind: 'range', from, to, count: lacking.length };
+}
 
 /** `host` lies in the target's address or network (IPv4 by numbers, IPv6 only as itself). */
 function covers(shape: TargetShape, host: string): boolean {
@@ -371,13 +447,17 @@ export function netTargetField(error: unknown): 'host' | 'port' | undefined {
   return undefined;
 }
 
+/** The server took ten checks this minute (429 `live_too_fast`, 08 8): a wait, not a fault. */
+export const isTooFast = (error: unknown): boolean =>
+  isApiError(error) && error.status === 429 && error.code === 'live_too_fast';
+
 /**
  * The message of a failed resolution or of a save that the server refused for a target: a field
  * error of a target in the words of step 2a, every other problem as the live pages say it.
  */
 export function netTargetProblem(t: TFunction, error: unknown): string {
   // Ten checks a minute (08 8): how long to wait, from `Retry-After`, else the whole minute.
-  if (isApiError(error) && error.status === 429 && error.code === 'live_too_fast')
+  if (isApiError(error) && isTooFast(error))
     return t('admin.live.netTargets.errors.tooFast', {
       check: t('admin.live.netTargets.check'),
       max: CHECKS_PER_MINUTE,
