@@ -4,14 +4,17 @@ package live
 
 import (
 	"context"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
 
 // The playlist and the seek of a tune with a session buffer against the simulator (concept 28
@@ -136,4 +139,52 @@ func tspWaitSegments(t *testing.T, b *timeshift.Buffer, n int, within time.Durat
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+// tspGated is the location of tssSpace whose Room for a new buffer or piece waits until gate
+// closes: a buffer that opens late, after the playlist listed the ring. The checks without a need
+// (the clock, the sums) do not wait.
+type tspGated struct {
+	*tssSpace
+	gate chan struct{}
+}
+
+func (g *tspGated) Room(p timeshift.Place, need int64) (int64, error) {
+	if need > 0 {
+		<-g.gate
+	}
+	return g.tssSpace.Room(p, need)
+}
+
+// newTspGatedEnv is newTssEnv with a location whose buffers open once release is called.
+func newTspGatedEnv(t *testing.T, o sessOpt) (te *tssEnv, release func()) {
+	t.Helper()
+	se := newSessEnv(t, o)
+	dir := t.TempDir()
+	root, err := paths.NewRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pc := &offClock{}
+	sp := &tssSpace{root: root, clock: pc, state: model.LiveStorageReady}
+	g := &tspGated{tssSpace: sp, gate: make(chan struct{})}
+	pool := timeshift.NewPool(timeshift.Options{Space: g, Budget: se.svc, Logger: slog.New(slog.DiscardHandler), Now: pc.now,
+		Alive: se.sess.BufferAlive, OnRecover: se.sess.RecoverBuffers, PieceDuration: 2 * time.Second,
+		Tick: 20 * time.Millisecond, OrphanTick: time.Hour})
+	se.sess.WithTimeshift(pool)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		_ = pool.Run(ctx)
+		close(done)
+	}()
+	var once sync.Once
+	release = func() { once.Do(func() { close(g.gate) }) }
+	t.Cleanup(func() {
+		release()
+		cancel()
+		<-done
+		pool.Close()
+	})
+	return &tssEnv{sessEnv: se, space: sp, pool: pool, pc: pc, dir: dir}, release
 }
