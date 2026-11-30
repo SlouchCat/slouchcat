@@ -2463,7 +2463,12 @@
         "drm": "Kopieerbeveiligde stream (DRM).",
         "url_missing": "Adres ontbreekt.",
         "bad_url": "Ongeldig adres.",
-        "name_missing": "Naam ontbreekt."
+        "name_missing": "Naam ontbreekt.",
+        "format_unknown": "Formaat niet herkend.",
+        "nested_compression": "Het bestand is meer dan eens ingepakt. Slouchcat pakt maar één laag uit.",
+        "zip_entries": "Het zip-archief moet precies één bestand bevatten.",
+        "charset_unknown": "Onbekende tekenset.",
+        "not_xmltv": "Het bestand is geen XMLTV-bestand."
       },
       "duration": {
         "days": "{{days}} d {{hours}} u",
@@ -2522,7 +2527,8 @@
         "steps": {
           "source": "Bron toevoegen",
           "channels": "Zenders controleren",
-          "accounts": "Accounts toegang geven"
+          "accounts": "Accounts toegang geven",
+          "epg": "Programmagegevens toevoegen"
         }
       },
       "attention": {
@@ -2537,12 +2543,20 @@
           "source_host_mismatch": "Bron “{{source}}” noemt hosts buiten zijn oorsprongen; daar gaan geen inloggegevens heen.",
           "other": "Live-tv meldt iets sinds {{time}}.",
           "multicast_no_packets": "{{channel}} ontvangt sinds {{time}} geen multicastpakketten. Waarschijnlijk ontbreekt het netwerk voor multicast. Zie de installatiehandleiding.",
-          "source_held": "De nieuwe lijst van “{{source}}” is tegengehouden: er is te veel tegelijk veranderd. De bestaande zenders blijven."
+          "source_held": "De nieuwe lijst van “{{source}}” is tegengehouden: er is te veel tegelijk veranderd. De bestaande zenders blijven.",
+          "epg_import_failed": "Programmagegevens “{{source}}” konden niet worden geladen: {{reason}} De bestaande programmagegevens blijven.",
+          "epg_held": "Het nieuwe bestand van “{{source}}” is tegengehouden: het bevat veel minder programma’s dan voorheen. De bestaande programmagegevens blijven.",
+          "channels_without_epg_one": "{{count}} actieve zender zonder programmagegevens.",
+          "channels_without_epg_other": "{{count}} actieve zenders zonder programmagegevens.",
+          "reminders_paused": "Herinneringen wachten: het taaktype “Herinnering bezorgen” is gepauzeerd."
         },
         "link": {
           "diagnostics": "Diagnose openen",
           "source": "Bron bekijken",
-          "edit": "Bron bewerken"
+          "edit": "Bron bewerken",
+          "epgSource": "Programmagegevens openen",
+          "mapping": "Koppelingen openen",
+          "jobs": "Achtergrondtaken openen"
         },
         "all": "Alles in live-tv"
       },
@@ -2586,6 +2600,16 @@
           "ring": "Startbuffers in het geheugen",
           "ringOf": "{{used}} van {{budget}}",
           "missing": "– (niet beschikbaar op dit systeem)"
+        },
+        "epg": {
+          "title": "Programmagegevens",
+          "open": "EPG openen",
+          "none": "Nog geen programmagegevens. Tv-kijken werkt gewoon.",
+          "asOf": "Bijgewerkt",
+          "until": "Loopt tot",
+          "sources": "Bronnen",
+          "warnings": "Waarschuwingen",
+          "without": "Actieve zenders zonder programmagegevens"
         }
       },
       "sources": {
@@ -3030,7 +3054,8 @@
           "streams": "Bronnen",
           "technical": "Techniek",
           "availability": "Beschikbaarheid",
-          "usage": "Gebruik"
+          "usage": "Gebruik",
+          "epg": "Programmagegevens"
         },
         "name": "Naam",
         "resetName": "Terug naar de naam van de bron",
@@ -3431,8 +3456,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Alleen ophalen via HTTP of HTTPS: zo haalt een EPG-bron zijn bestand op."
+        },
+        "epgIntro": "Sta elk apparaat in het thuisnetwerk waarvan deze EPG-bron zijn bestand ophaalt, afzonderlijk toe: per doel één adres en één poort, bijvoorbeeld 192.168.1.20 en 8080. Een hostnaam zet Slouchcat bij het controleren om. Loopback en de server zelf zijn nooit toegestaan."
       },
       "refresh": {
         "byHand": "alleen met de hand",
@@ -3601,7 +3628,8 @@
           "name": "Naam",
           "logo": "Logo",
           "number": "Nummer",
-          "countryLanguageCategories": "Land, taal, categorie"
+          "countryLanguageCategories": "Land, taal, categorie",
+          "epg": "Programmagegevens van"
         },
         "from": "van “{{name}}”",
         "logoOf": "Logo van “{{name}}”",
@@ -3620,6 +3648,344 @@
         "action": "Samenvoegen",
         "done_one": "“{{name}}” heeft nu {{number}} bron.",
         "done_other": "“{{name}}” heeft nu {{number}} bronnen in deze volgorde."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Programmagegevens voor de gids, herinneringen en het zoeken in programma’s. Een storing heeft geen invloed op tv-kijken.",
+        "tabs": {
+          "label": "Bronnen en koppelingen van de programmagegevens",
+          "sources": "Bronnen",
+          "mapping": "Koppelingen"
+        },
+        "kind": {
+          "url": "XMLTV-adres",
+          "file": "XMLTV-bestand",
+          "xtream": "via de Xtream-toegang"
+        },
+        "state": {
+          "new": "nog nooit geladen",
+          "ok": "geslaagd",
+          "unchanged": "ongewijzigd",
+          "failed": "mislukt",
+          "held": "tegengehouden",
+          "running": "laden…"
+        },
+        "outcome": {
+          "running": "bezig",
+          "ok": "geslaagd",
+          "unchanged": "ongewijzigd",
+          "failed": "mislukt",
+          "held": "tegengehouden"
+        },
+        "fileMissing": "Bestand ontbreekt, upload het opnieuw",
+        "shift": {
+          "none": "geen",
+          "minutes_one": "{{count}} min",
+          "minutes_other": "{{count}} min",
+          "hours_one": "{{count}} u",
+          "hours_other": "{{count}} u",
+          "hoursMinutes": "{{hours}} u {{minutes}} min",
+          "later": "{{duration}} later",
+          "earlier": "{{duration}} eerder"
+        },
+        "sources": {
+          "add": "EPG-bron toevoegen",
+          "caption": "EPG-bronnen",
+          "columns": {
+            "name": "Naam",
+            "kind": "Soort",
+            "every": "Interval",
+            "state": "Laatste import",
+            "channels": "Kanalen",
+            "programmes": "Programma’s",
+            "until": "Loopt tot",
+            "order": "Volgorde",
+            "actions": "Acties"
+          },
+          "byUpload": "alleen via een nieuwe upload",
+          "load": "Nu laden",
+          "loadLabel": "“{{name}}” nu laden",
+          "test": "Testen",
+          "testLabel": "“{{name}}” testen",
+          "edit": "Bewerken",
+          "remove": "Weghalen…",
+          "loading": "“{{name}}”: Slouchcat laadt nu de programmagegevens.",
+          "accepting": "“{{name}}”: Slouchcat neemt het tegengehouden bestand over.",
+          "ordered": "Volgorde opgeslagen.",
+          "removed": "EPG-bron “{{name}}” weggehaald.",
+          "created": "“{{name}}” toegevoegd. Slouchcat laadt de programmagegevens nu voor het eerst.",
+          "saved": "“{{name}}” opgeslagen.",
+          "failedTitle": "Import “{{name}}” mislukt: {{reason}}",
+          "failedBody": "De bestaande programmagegevens blijven actief; ze lopen tot {{until}}. Tv-kijken werkt ongestoord door.",
+          "failedBodyEmpty": "Van deze bron zijn er nog geen programmagegevens. Tv-kijken werkt ongestoord door.",
+          "retry": "Nu opnieuw laden",
+          "showRuns": "Runs bekijken",
+          "heldTitle": "“{{name}}”: nieuw bestand tegengehouden",
+          "heldBody": "Het nieuwe bestand bevat veel minder programma’s dan voorheen. Slouchcat houdt de bestaande programmagegevens aan tot je beslist. Neem je het bestand toch over, dan vervangt het de bestaande.",
+          "acceptHeld": "Toch overnemen",
+          "testOf": "Test “{{name}}”",
+          "empty": "Nog geen programmagegevens. Tv-kijken werkt ook zonder, maar de gids, herinneringen en het zoeken in programma’s ontbreken.",
+          "orderHelp": "De volgorde telt alleen voor het automatisch koppelen: Slouchcat zoekt de ID van een zender eerst in de bovenste bron.",
+          "stale": "Programmagegevens van {{time}}",
+          "removeTitle": "EPG-bron “{{name}}” weghalen?",
+          "removeData": "{{channels}} kanalen en {{programmes}} programma’s van deze bron verdwijnen uit de gids.",
+          "removeMapped_one": "{{number}} zender is eraan gekoppeld. Die staat daarna zonder koppeling, en het automatisch koppelen zoekt opnieuw voor hem.",
+          "removeMapped_other": "{{number}} zenders zijn eraan gekoppeld. Die staan daarna zonder koppeling, en het automatisch koppelen zoekt opnieuw voor ze.",
+          "removeTv": "Tv-kijken zelf gaat gewoon door.",
+          "removeAction": "Weghalen",
+          "keptOld": "De bestaande programmagegevens blijven.",
+          "runCounts": "{{channels}} kanalen · {{programmes}} programma’s overgenomen",
+          "details": {
+            "site": "Adres",
+            "file": "geüpload bestand",
+            "xtream": "via de bron “{{name}}”",
+            "times": "Tijden",
+            "next": "Volgende keer ophalen",
+            "asOf": "Laatste geslaagde import",
+            "mapped": "Gekoppelde zenders",
+            "runs": "Laatste runs",
+            "noRuns": "Nog geen runs."
+          }
+        },
+        "offer": {
+          "title": "De lijst “{{name}}” noemt programmagegevens",
+          "body": "Adres van de programmagegevens: {{site}}. Slouchcat haalt het nooit uit zichzelf op, alleen als je het als EPG-bron toevoegt, en alleen op internet, nooit in het thuisnetwerk.",
+          "action": "Als EPG-bron toevoegen"
+        },
+        "form": {
+          "addTitle": "EPG-bron toevoegen",
+          "addSubtitle": "Programmagegevens in XMLTV-indeling",
+          "editTitle": "EPG-bron “{{name}}” wijzigen",
+          "close": "Sluiten",
+          "name": "Naam",
+          "nameHelp": "Onder deze naam verschijnt de bron in het beheer.",
+          "nameMissing": "Geef de bron een naam.",
+          "kind": "Waar komen de programmagegevens vandaan?",
+          "kindHelp": {
+            "url": "Slouchcat haalt het bestand regelmatig op van dit adres.",
+            "file": "Een bestand dat je uploadt. Het verandert pas met een nieuwe upload.",
+            "xtream": "Slouchcat haalt de programmagegevens op via dezelfde Xtream-toegang als de zenderlijst. De inloggegevens staan alleen daar."
+          },
+          "offerName": "Programmagegevens uit “{{name}}”",
+          "offerLabel": "Adres uit de lijst “{{name}}”",
+          "offerChip": "uit de lijst",
+          "offerHelp": "Alleen adressen op internet. Slouchcat haalt het pas op als je de bron toevoegt.",
+          "offerOther": "Ander adres invoeren",
+          "url": "Adres van het XMLTV-bestand",
+          "urlHelp": "http of https. Ingepakte bestanden (gzip, zip, bzip2) leest Slouchcat zelf. Na het opslaan zijn alleen schema, host en poort nog zichtbaar.",
+          "urlMissing": "Voer het adres van het XMLTV-bestand in.",
+          "file": "XMLTV-bestand",
+          "fileStored": "Er is een bestand opgeslagen.",
+          "fileHelp": "Maximaal 1 GB, ook ingepakt (gzip, zip met precies één bestand, bzip2). Slouchcat herkent de indeling aan de inhoud.",
+          "fileTooLarge": "Het bestand is groter dan 1 GB.",
+          "xtream": "Xtream-toegang",
+          "xtreamHelp": "De programmagegevens komen via de inloggegevens van deze bron; de vaste doelen van die bron in het thuisnetwerk gelden ook hier.",
+          "xtreamPick": "Toegang kiezen",
+          "xtreamMissing": "Kies de Xtream-toegang.",
+          "noXtream": "Er is nog geen Xtream-bron. Voeg die eerst toe onder “Bronnen”.",
+          "panels": {
+            "times": "Ophalen en tijden"
+          },
+          "noInterval": "alleen via een nieuwe upload",
+          "zoneSummary": "Tijden zonder tijdzone: {{zone}}",
+          "shiftSummary": "Verschuiving: {{shift}}",
+          "every": "Vernieuwen",
+          "everyHelp": "Standaard: elke 24 uur. De meeste bronnen vernieuwen hun gegevens één keer per dag.",
+          "zone": "Tijden zonder tijdzone gelden als",
+          "zoneHelp": "Geldt alleen voor tijden zonder UTC-afwijking. XMLTV schrijft dan UTC voor; Slouchcat raadt de tijdzone nooit.",
+          "zoneUtc": "UTC (standaard)",
+          "shift": "Verschuiving",
+          "shiftHelp": "Alleen voor bronnen met verkeerde tijden. Geldt voor alle tijden van deze bron. Controleer het resultaat met “Bron testen”.",
+          "testTitle": "Bron testen",
+          "testHelp": "Slouchcat leest hoogstens de eerste 5 MB, slaat niets op en toont wat er volgens deze bron nu wordt uitgezonden.",
+          "save": "Opslaan",
+          "create": "Bron toevoegen",
+          "revokeImport": "Een lopende import van deze bron wordt afgebroken."
+        },
+        "test": {
+          "action": "Bron testen",
+          "failed": "Test mislukt",
+          "ok": "Programmagegevens herkend",
+          "offset": "(bij byte {{offset}} van het uitgepakte bestand)",
+          "compression": "Compressie",
+          "packed": {
+            "none": "niet ingepakt",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Gelezen",
+          "truncated": "alleen het begin van het bestand",
+          "channels": "Kanalen",
+          "programmes": "Programma’s",
+          "span": "Periode",
+          "spanValue": "{{from}} tot {{to}}",
+          "offsets": "UTC-afwijking in het bestand",
+          "noOffsets": "geen; tijden gelden als {{zone}}",
+          "nowTitle": "Volgens deze bron nu te zien",
+          "nowNone": "In het gelezen deel wordt nu niets uitgezonden.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "nu niets"
+        },
+        "held": {
+          "noProgrammes": "Tegengehouden: geen programma’s voor gekoppelde zenders",
+          "shrunk": "Tegengehouden: slechts {{after}} in plaats van {{before}} programma’s"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} programma zonder titel overgeslagen",
+          "title_missing_other": "{{number}} programma’s zonder titel overgeslagen",
+          "start_invalid_one": "{{number}} programma met onleesbare begintijd overgeslagen",
+          "start_invalid_other": "{{number}} programma’s met onleesbare begintijd overgeslagen",
+          "stop_before_start_one": "{{number}} programma met einde vóór het begin overgeslagen",
+          "stop_before_start_other": "{{number}} programma’s met einde vóór het begin overgeslagen",
+          "too_long_one": "{{number}} programma van meer dan 24 uur overgeslagen",
+          "too_long_other": "{{number}} programma’s van meer dan 24 uur overgeslagen",
+          "very_short_one": "{{number}} programma korter dan 1 minuut",
+          "very_short_other": "{{number}} programma’s korter dan 1 minuut",
+          "end_derived_one": "{{number}} programma zonder einde: einde afgeleid van het volgende programma",
+          "end_derived_other": "{{number}} programma’s zonder einde: einde afgeleid van het volgende programma",
+          "end_unknown_one": "{{number}} programma met onbekend einde",
+          "end_unknown_other": "{{number}} programma’s met onbekend einde",
+          "time_derived_one": "{{number}} tijd in het overgeslagen uur van de zomertijd verschoven ({{zone}})",
+          "time_derived_other": "{{number}} tijden in het overgeslagen uur van de zomertijd verschoven ({{zone}})",
+          "time_ambiguous_one": "{{number}} tijd in het dubbele uur van de klokwisseling geïnterpreteerd ({{zone}})",
+          "time_ambiguous_other": "{{number}} tijden in het dubbele uur van de klokwisseling geïnterpreteerd ({{zone}})",
+          "overlap_one": "{{number}} overlapping",
+          "overlap_other": "{{number}} overlappingen",
+          "duplicate_one": "{{number}} dubbel programma verwijderd",
+          "duplicate_other": "{{number}} dubbele programma’s verwijderd",
+          "unknown_channel_one": "{{number}} programma voor een onbekend kanaal overgeslagen",
+          "unknown_channel_other": "{{number}} programma’s voor onbekende kanalen overgeslagen",
+          "control_chars_one": "{{number}} ongeldig stuurteken verwijderd",
+          "control_chars_other": "{{number}} ongeldige stuurtekens verwijderd",
+          "truncated_one": "{{number}} te lange waarde ingekort",
+          "truncated_other": "{{number}} te lange waarden ingekort",
+          "over_daily_cap_one": "{{number}} programma boven 500 per zender per dag overgeslagen",
+          "over_daily_cap_other": "{{number}} programma’s boven 500 per zender per dag overgeslagen",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "EPG-kanaal zoeken",
+          "placeholder": "bijvoorbeeld “ZDFinfo”",
+          "min": "Voer minstens twee tekens in.",
+          "none": "Geen EPG-kanaal gevonden.",
+          "results": "Resultaten",
+          "noNext": "geen programma’s in de komende uren",
+          "pick": "Koppelen",
+          "pickLabel": "{{channel}} uit “{{source}}” aan “{{name}}” koppelen",
+          "help": "Per zender geldt precies één bron. De keuze telt als “handmatig” en blijft bij elke vernieuwing behouden.",
+          "title": "EPG-kanaal voor “{{name}}” kiezen",
+          "subtitle": "Zoeken in alle kanalen van alle EPG-bronnen"
+        },
+        "mapping": {
+          "intro": "Welke programmagegevens bij welke zender horen. Per zender precies één EPG-kanaal.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "zelfde Xtream-ID",
+            "tvg_id": "zelfde ID (tvg-id)",
+            "suggestion": "voorstel bevestigd",
+            "admin": "handmatig gekozen",
+            "rank": "vergelijkbare naam (rang {{rank}})",
+            "none": "bewust zonder programmagegevens",
+            "missing": "geen passend kanaal gevonden"
+          },
+          "columns": {
+            "channel": "Zender",
+            "target": "Koppeling",
+            "mode": "Soort",
+            "reason": "Reden",
+            "preview": "Hierna",
+            "actions": "Acties"
+          },
+          "mode": {
+            "auto": "automatisch",
+            "suggested": "onzeker",
+            "manual": "handmatig",
+            "missing": "ontbreekt",
+            "none": "bewust zonder",
+            "orphaned": "verweesd"
+          },
+          "filter": {
+            "label": "Koppelingen filteren",
+            "all": "Alle",
+            "auto": "Automatisch, zeker",
+            "suggested": "Onzeker",
+            "manual": "Handmatig",
+            "missing": "Ontbreekt",
+            "none": "Bewust zonder",
+            "orphaned": "Verweesd"
+          },
+          "inactive": "inactief",
+          "suggestion": "Voorstel: {{target}}",
+          "noTarget": "niet gekoppeld",
+          "orphanedSince": "ontbreekt sinds {{time}} in de bron",
+          "noPreview": "geen programma’s in de komende uren",
+          "confirm": "Bevestigen",
+          "confirmLabel": "Voorstel voor “{{name}}” bevestigen",
+          "change": "Wijzigen…",
+          "changeLabel": "Koppeling van “{{name}}” wijzigen",
+          "remove": "Koppeling weghalen",
+          "without": "Zonder programmagegevens",
+          "confirmed": "Koppeling voor “{{name}}” bevestigd; die telt nu als “handmatig”.",
+          "acceptedAll_one": "{{number}} voorstel overgenomen.",
+          "acceptedAll_other": "{{number}} voorstellen overgenomen.",
+          "removed": "Koppeling van “{{name}}” weggehaald.",
+          "withoutDone": "“{{name}}” blijft bewust zonder programmagegevens.",
+          "saved": "“{{name}}” is nu gekoppeld aan “{{target}}”.",
+          "waiting_one": "{{number}} voorstel wacht op je controle",
+          "waiting_other": "{{number}} voorstellen wachten op je controle",
+          "waitingBody": "Bij een voorstel klopt alleen de naam. Slouchcat koppelt nooit uit zichzelf op naam, zodat geen zender ongemerkt verkeerde programmagegevens krijgt. Bevestig ze een voor een of neem alle eenduidige over.",
+          "showSuggested": "Voorstellen bekijken",
+          "acceptAll": "Alle zekere overnemen",
+          "acceptAllTitle": "Alle eenduidige voorstellen overnemen?",
+          "acceptAllBody": "Elk voorstel waarbij precies één EPG-kanaal dezelfde naam draagt (rang 90), wordt een “handmatige” koppeling. Die blijft bij elke vernieuwing behouden. Controleer de voorstellen eerst in de lijst.",
+          "acceptAllAction": "Overnemen",
+          "search": "Zenders zoeken",
+          "searchPlaceholder": "Naam van de zender",
+          "noMatch": "Geen koppeling past bij het filter en de zoekopdracht.",
+          "empty": "Nog geen zenders. Voeg eerst een bron toe.",
+          "showAll": "Alles tonen",
+          "count_one": "{{number}} zender",
+          "count_other": "{{number}} zenders",
+          "caption": "Koppelingen van de zenders",
+          "oneSource": "Per zender geldt precies één bron. Handmatige koppelingen blijven bij elke vernieuwing van bronnen en programmagegevens behouden.",
+          "auto": "Automatisch koppelen",
+          "autoDone_one": "Gekoppelde zenders: {{mapped}}; {{remaining}} blijft zonder koppeling.",
+          "autoDone_other": "Gekoppelde zenders: {{mapped}}; {{remaining}} blijven zonder koppeling."
+        },
+        "editor": {
+          "suggestion": "Voorstel",
+          "until": "Programmagegevens tot",
+          "none": "Deze zender heeft bewust geen programmagegevens.",
+          "next": "De volgende programma’s",
+          "noNext": "Geen programmagegevens in deze periode.",
+          "confirm": "Voorstel overnemen",
+          "change": "Ander EPG-kanaal kiezen"
+        },
+        "settings": {
+          "title": "Instellingen",
+          "daysMeta_one": "{{count}} dag vooruit",
+          "daysMeta_other": "{{count}} dagen vooruit",
+          "lookbackMeta_one": "{{count}} u terug",
+          "lookbackMeta_other": "{{count}} u terug",
+          "daysValue_one": "{{count}} dag",
+          "daysValue_other": "{{count}} dagen",
+          "lookbackValue_one": "{{count}} uur",
+          "lookbackValue_other": "{{count}} uur",
+          "imagesOn": "programma-afbeeldingen aan",
+          "imagesOff": "programma-afbeeldingen uit",
+          "days": "Dagen vooruit",
+          "daysHelp": "Zo ver vooruit reikt de gids. Programma’s die later beginnen, neemt Slouchcat niet over.",
+          "lookback": "Uren terug",
+          "lookbackHelp": "Zo lang blijven afgelopen programma’s zichtbaar, bijvoorbeeld als “was om …”.",
+          "images": "Programma-afbeeldingen laden",
+          "imagesHelp": "Slouchcat haalt afbeeldingen van programma’s zelf op, alleen van internet, en geeft ze via de server door. Uit: geen programma-afbeeldingen, minder ophaalacties.",
+          "tvRuns": "Een storing in de programmagegevens heeft geen invloed op tv-kijken. Alleen de gids, herinneringen en het zoeken in programma’s kunnen dan verouderd zijn.",
+          "backup": "De programmagegevens staan in een eigen bestand en maken geen deel uit van de back-up. Na het herstellen laadt Slouchcat ze opnieuw; geüploade bestanden upload je opnieuw.",
+          "save": "Instellingen opslaan",
+          "saved": "Instellingen opgeslagen."
+        }
       }
     },
     "editor": {
@@ -5548,6 +5914,9 @@
       },
       "wishes": {
         "title": "Wensen"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6636,7 +7005,8 @@
         "title": "Live-tv in de back-up",
         "summary": "Bronnen en zenders, geen buffers",
         "holds": "Opnamen en buffers maken geen deel uit van de back-up. Bronnen, zenders, koppelingen en planningen worden wel geback-upt.",
-        "secrets": "Een back-up zonder geheimen maakt de inloggegevens van de bronnen leeg. Na het herstellen voer je de toegang tot de bronnen opnieuw in."
+        "secrets": "Een back-up zonder geheimen maakt de inloggegevens van de bronnen leeg. Na het herstellen voer je de toegang tot de bronnen opnieuw in.",
+        "epg": "Programmagegevens staan in een eigen bestand en worden na het herstellen opnieuw geladen."
       }
     },
     "restart": {
@@ -7321,6 +7691,26 @@
           "name": "Zenderlijsten volgens schema",
           "description": "Controleert elke minuut welke bronnen aan de beurt zijn en start voor elk daarvan een vernieuwing.",
           "trigger": "Schema elke minuut: bronnen met “Automatisch vernieuwen”"
+        },
+        "livetv_epg_poll": {
+          "name": "Programmagegevens volgens schema",
+          "description": "Controleert welke EPG-bronnen aan de beurt zijn en start voor elk daarvan een import.",
+          "trigger": "schema elke 15 minuten: EPG-bronnen met een interval"
+        },
+        "livetv_epg_import": {
+          "name": "Programmagegevens laden",
+          "description": "Haalt het bestand van een EPG-bron op, leest het stukje voor stukje en vervangt de programma’s per zender. Bij een fout blijven de bestaande programmagegevens staan.",
+          "trigger": "interval van de EPG-bron, “Nu laden”, het toevoegen van een bron en “Toch overnemen”"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Herinneringen aan programmawijzigingen aanpassen",
+          "description": "Stemt na een import de herinneringen af op de nieuwe programmagegevens: verschoven programma’s nemen hun herinnering mee, voor verdwenen programma’s volgt een melding.",
+          "trigger": "na elke import van programmagegevens"
+        },
+        "livetv_reminder_fire": {
+          "name": "Herinnering bezorgen",
+          "description": "Meldt een programma vóór de start in de meldingen en via de meldingskanalen van het account.",
+          "trigger": "per herinnering op het gekozen tijdstip"
         }
       },
       "tabs": {
@@ -7354,7 +7744,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates gepauzeerd",
-      "livetvPause": "Pauzeren stopt imports en controles, nooit de ontvangst.",
+      "livetvPause": "Pauzeren stopt imports, controles en herinneringen, nooit de ontvangst.",
       "filter": {
         "label": "Taaktypen filteren op status",
         "all": "Alle",
@@ -8862,7 +9252,8 @@
         "wish_status": "Wensen: goedgekeurd, afgewezen, mislukt",
         "wish_review": "Wensen: goedkeuring nodig",
         "help": "Waarvoor een bericht wordt verstuurd.",
-        "helpAdmin": "Waarvoor een bericht wordt verstuurd. “Fouten” is alleen voor beheerders."
+        "helpAdmin": "Waarvoor een bericht wordt verstuurd. “Fouten” is alleen voor beheerders.",
+        "live_reminder": "Live-tv: herinneringen"
       },
       "unavailable": {
         "body": "De hoofdgebruiker stelt dit kanaal in bij Beheer onder Integraties.",

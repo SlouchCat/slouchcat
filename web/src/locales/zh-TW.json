@@ -2385,7 +2385,12 @@
         "drm": "受防拷保護的串流（DRM）。",
         "url_missing": "缺少網址。",
         "bad_url": "網址無效。",
-        "name_missing": "缺少名稱。"
+        "name_missing": "缺少名稱。",
+        "format_unknown": "無法辨識格式。",
+        "nested_compression": "檔案經過多重壓縮。Slouchcat 只會解壓縮一層。",
+        "zip_entries": "zip 壓縮檔必須只包含一個檔案。",
+        "charset_unknown": "未知的字元集。",
+        "not_xmltv": "這個檔案不是 XMLTV 檔案。"
       },
       "duration": {
         "days": "{{days}} 天 {{hours}} 小時",
@@ -2443,7 +2448,8 @@
         "steps": {
           "source": "新增來源",
           "channels": "檢查頻道",
-          "accounts": "為帳戶開通"
+          "accounts": "為帳戶開通",
+          "epg": "新增節目資料"
         }
       },
       "attention": {
@@ -2457,12 +2463,19 @@
           "source_host_mismatch": "來源「{{source}}」指向原始站點以外的主機；登入資訊不會傳送到這些主機。",
           "other": "電視直播自 {{time}} 起有提示。",
           "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到群播封包。可能缺少用於群播的網路。請參閱安裝指南。",
-          "source_held": "來源「{{source}}」的新清單已暫緩：一次變動太多。先前的頻道保持不變。"
+          "source_held": "來源「{{source}}」的新清單已暫緩：一次變動太多。先前的頻道保持不變。",
+          "epg_import_failed": "無法載入節目資料「{{source}}」：{{reason}}先前的節目資料仍然保留。",
+          "epg_held": "「{{source}}」的新檔案已暫緩：其中的節目比之前少很多。先前的節目資料仍然保留。",
+          "channels_without_epg_other": "{{count}} 個已啟用的頻道沒有節目資料。",
+          "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。"
         },
         "link": {
           "diagnostics": "開啟診斷",
           "source": "查看來源",
-          "edit": "編輯來源"
+          "edit": "編輯來源",
+          "epgSource": "開啟節目資料",
+          "mapping": "開啟對應關係",
+          "jobs": "開啟背景工作"
         },
         "all": "電視直播中的全部"
       },
@@ -2503,6 +2516,16 @@
           "ring": "記憶體中的啟動緩衝",
           "ringOf": "{{used}} / {{budget}}",
           "missing": "–（這個系統上無法使用）"
+        },
+        "epg": {
+          "title": "節目資料",
+          "open": "開啟 EPG",
+          "none": "還沒有節目資料。電視照常播放。",
+          "asOf": "資料時間",
+          "until": "涵蓋至",
+          "sources": "來源",
+          "warnings": "警告",
+          "without": "沒有節目資料的已啟用頻道"
         }
       },
       "sources": {
@@ -2926,7 +2949,8 @@
           "streams": "來源",
           "technical": "技術資訊",
           "availability": "可用性",
-          "usage": "使用情形"
+          "usage": "使用情形",
+          "epg": "節目資料"
         },
         "name": "名稱",
         "resetName": "恢復為來源中的名稱",
@@ -3301,8 +3325,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "僅透過 HTTP 或 HTTPS 擷取：EPG 來源以這種方式擷取檔案。"
+        },
+        "epgIntro": "請逐一允許這個 EPG 來源從中擷取檔案的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 8080。對於主機名稱，Slouchcat 會在檢查時解析。Loopback 和伺服器本身一律不允許。"
       },
       "refresh": {
         "byHand": "僅限手動",
@@ -3458,7 +3484,8 @@
           "name": "名稱",
           "logo": "標誌",
           "number": "編號",
-          "countryLanguageCategories": "國家/地區、語言、分類"
+          "countryLanguageCategories": "國家/地區、語言、分類",
+          "epg": "節目資料來自"
         },
         "from": "來自「{{name}}」",
         "logoOf": "「{{name}}」的標誌",
@@ -3473,6 +3500,318 @@
         "viewers_other": "目前有 {{number}} 位觀眾正在收看將被合併掉的其中一個頻道。合併後，播放會在 5 秒內結束。",
         "action": "合併",
         "done_other": "「{{name}}」現在依此順序有 {{number}} 個來源。"
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "用於節目表、提醒和節目搜尋的節目資料。即使發生故障，也不會影響電視播放。",
+        "tabs": {
+          "label": "節目資料的來源和對應關係",
+          "sources": "來源",
+          "mapping": "對應關係"
+        },
+        "kind": {
+          "url": "XMLTV 網址",
+          "file": "XMLTV 檔案",
+          "xtream": "來自 Xtream 存取"
+        },
+        "state": {
+          "new": "從未載入",
+          "ok": "成功",
+          "unchanged": "沒有變更",
+          "failed": "失敗",
+          "held": "已暫緩",
+          "running": "載入中…"
+        },
+        "outcome": {
+          "running": "進行中",
+          "ok": "成功",
+          "unchanged": "沒有變更",
+          "failed": "失敗",
+          "held": "已暫緩"
+        },
+        "fileMissing": "檔案遺失，請重新上傳",
+        "shift": {
+          "none": "無",
+          "minutes_other": "{{count}} 分鐘",
+          "hours_other": "{{count}} 小時",
+          "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘",
+          "later": "延後 {{duration}}",
+          "earlier": "提前 {{duration}}"
+        },
+        "sources": {
+          "add": "新增 EPG 來源",
+          "caption": "EPG 來源",
+          "columns": {
+            "name": "名稱",
+            "kind": "類型",
+            "every": "間隔",
+            "state": "上次匯入",
+            "channels": "頻道",
+            "programmes": "節目",
+            "until": "涵蓋至",
+            "order": "順序",
+            "actions": "動作"
+          },
+          "byUpload": "僅限重新上傳時",
+          "load": "立即載入",
+          "loadLabel": "立即載入「{{name}}」",
+          "test": "測試",
+          "testLabel": "測試「{{name}}」",
+          "edit": "編輯",
+          "remove": "移除…",
+          "loading": "「{{name}}」：Slouchcat 正在載入節目資料。",
+          "accepting": "「{{name}}」：Slouchcat 正在套用已暫緩的檔案。",
+          "ordered": "已儲存順序。",
+          "removed": "已移除 EPG 來源「{{name}}」。",
+          "created": "已新增「{{name}}」。Slouchcat 正在首次載入節目資料。",
+          "saved": "已儲存「{{name}}」。",
+          "failedTitle": "匯入「{{name}}」失敗：{{reason}}",
+          "failedBody": "先前的節目資料仍然有效，涵蓋至 {{until}}。電視照常播放。",
+          "failedBodyEmpty": "這個來源還沒有節目資料。電視照常播放。",
+          "retry": "立即重新載入",
+          "showRuns": "查看執行紀錄",
+          "heldTitle": "「{{name}}」：新檔案已暫緩",
+          "heldBody": "新檔案中的節目比之前少很多。在你做出決定之前，Slouchcat 會保留先前的節目資料。如果仍要套用這個檔案，它將取代先前的資料。",
+          "acceptHeld": "仍要套用",
+          "testOf": "測試「{{name}}」",
+          "empty": "還沒有節目資料。沒有節目資料也能看電視，但節目表、提醒和節目搜尋將無法使用。",
+          "orderHelp": "順序只影響自動對應：Slouchcat 會先在最上方的來源中尋找頻道的 ID。",
+          "stale": "{{time}} 的節目資料",
+          "removeTitle": "要移除 EPG 來源「{{name}}」嗎？",
+          "removeData": "這個來源的 {{channels}} 個頻道和 {{programmes}} 個節目將從節目表中消失。",
+          "removeMapped_other": "有 {{number}} 個頻道對應到這個來源。移除後這些頻道將沒有對應，自動對應會重新為它們尋找。",
+          "removeTv": "電視本身會繼續播放。",
+          "removeAction": "移除",
+          "keptOld": "先前的節目資料仍然保留。",
+          "runCounts": "已套用 {{channels}} 個頻道 · {{programmes}} 個節目",
+          "details": {
+            "site": "網址",
+            "file": "上傳的檔案",
+            "xtream": "透過來源「{{name}}」",
+            "times": "時間",
+            "next": "下次擷取",
+            "asOf": "上次成功匯入",
+            "mapped": "已對應的頻道",
+            "runs": "最近的執行",
+            "noRuns": "還沒有執行紀錄。"
+          }
+        },
+        "offer": {
+          "title": "清單「{{name}}」指定了節目資料",
+          "body": "節目資料網址：{{site}}。Slouchcat 絕不會自行擷取，只有在你將它新增為 EPG 來源時才會擷取，而且只從網際網路擷取，絕不存取家用網路。",
+          "action": "新增為 EPG 來源"
+        },
+        "form": {
+          "addTitle": "新增 EPG 來源",
+          "addSubtitle": "XMLTV 格式的節目資料",
+          "editTitle": "變更 EPG 來源「{{name}}」",
+          "close": "關閉",
+          "name": "名稱",
+          "nameHelp": "這個來源會以此名稱顯示在管理頁面中。",
+          "nameMissing": "請為來源命名。",
+          "kind": "節目資料從哪裡來？",
+          "kindHelp": {
+            "url": "Slouchcat 會定期從這個網址擷取檔案。",
+            "file": "由你上傳的檔案。只有重新上傳後才會變更。",
+            "xtream": "Slouchcat 透過與頻道清單相同的 Xtream 存取擷取節目資料。登入資訊只儲存在那裡。"
+          },
+          "offerName": "來自「{{name}}」的節目資料",
+          "offerLabel": "來自清單「{{name}}」的網址",
+          "offerChip": "來自清單",
+          "offerHelp": "僅限網際網路上的網址。新增來源之後，Slouchcat 才會存取這個網址。",
+          "offerOther": "輸入其他網址",
+          "url": "XMLTV 檔案網址",
+          "urlHelp": "http 或 https。壓縮檔（gzip、zip、bzip2）由 Slouchcat 自行讀取。儲存後只會顯示通訊協定、主機和連接埠。",
+          "urlMissing": "請輸入 XMLTV 檔案的網址。",
+          "file": "XMLTV 檔案",
+          "fileStored": "已儲存一個檔案。",
+          "fileHelp": "最大 1 GB，也可以是壓縮檔（gzip、只含一個檔案的 zip、bzip2）。Slouchcat 會依內容辨識格式。",
+          "fileTooLarge": "檔案超過 1 GB。",
+          "xtream": "Xtream 存取",
+          "xtreamHelp": "節目資料透過這個來源的登入資訊擷取；其家用網路中的固定目標在此同樣適用。",
+          "xtreamPick": "選擇存取",
+          "xtreamMissing": "請選擇 Xtream 存取。",
+          "noXtream": "還沒有 Xtream 來源。請先在「來源」中新增。",
+          "panels": {
+            "times": "擷取和時間"
+          },
+          "noInterval": "僅限重新上傳時",
+          "zoneSummary": "無偏移的時間：{{zone}}",
+          "shiftSummary": "時間調整：{{shift}}",
+          "every": "更新",
+          "everyHelp": "預設：每 24 小時。大多數來源每天更新一次資料。",
+          "zone": "無偏移的時間所用時區",
+          "zoneHelp": "僅適用於沒有偏移的時間。此時 XMLTV 要求使用 UTC；Slouchcat 絕不猜測時區。",
+          "zoneUtc": "UTC（預設）",
+          "shift": "時間調整",
+          "shiftHelp": "僅用於時間錯誤的來源。會套用到這個來源的所有時間。請用「測試來源」檢查結果。",
+          "testTitle": "測試來源",
+          "testHelp": "Slouchcat 最多讀取前 5 MB，不儲存任何內容，並依這個來源顯示現在正在播出的節目。",
+          "save": "儲存",
+          "create": "新增來源",
+          "revokeImport": "這個來源正在進行的匯入將會中止。"
+        },
+        "test": {
+          "action": "測試來源",
+          "failed": "測試失敗",
+          "ok": "已辨識節目資料",
+          "offset": "（位於解壓縮後檔案的第 {{offset}} 位元組）",
+          "compression": "壓縮",
+          "packed": {
+            "none": "未壓縮",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "已讀取",
+          "truncated": "僅檔案開頭",
+          "channels": "頻道",
+          "programmes": "節目",
+          "span": "時間範圍",
+          "spanValue": "{{from}} 至 {{to}}",
+          "offsets": "檔案中的偏移",
+          "noOffsets": "無；時間視為 {{zone}}",
+          "nowTitle": "根據這個來源，現在正在播出",
+          "nowNone": "已讀取的部分中現在沒有節目播出。",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "現在沒有節目"
+        },
+        "held": {
+          "noProgrammes": "已暫緩：已對應的頻道沒有節目",
+          "shrunk": "已暫緩：只有 {{after}} 個節目，先前為 {{before}} 個"
+        },
+        "counters": {
+          "title_missing_other": "已略過 {{number}} 個沒有標題的節目",
+          "start_invalid_other": "已略過 {{number}} 個開始時間無法讀取的節目",
+          "stop_before_start_other": "已略過 {{number}} 個結束早於開始的節目",
+          "too_long_other": "已略過 {{number}} 個超過 24 小時的節目",
+          "very_short_other": "{{number}} 個短於 1 分鐘的節目",
+          "end_derived_other": "{{number}} 個節目沒有結束時間：結束時間取自下一個節目",
+          "end_unknown_other": "{{number}} 個節目結束時間不明",
+          "time_derived_other": "已調整 {{number}} 個落在日光節約時間空檔中的時間（{{zone}}）",
+          "time_ambiguous_other": "已判讀 {{number}} 個落在時間調回時重複一小時內的時間（{{zone}}）",
+          "overlap_other": "{{number}} 處重疊",
+          "duplicate_other": "已移除 {{number}} 個重複的節目",
+          "unknown_channel_other": "已略過 {{number}} 個屬於不明頻道的節目",
+          "control_chars_other": "已移除 {{number}} 個不允許的控制字元",
+          "truncated_other": "已縮短 {{number}} 個過長的值",
+          "over_daily_cap_other": "已略過 {{number}} 個超出每頻道每天 500 個上限的節目",
+          "other": "{{rule}}：{{number}}"
+        },
+        "search": {
+          "label": "搜尋 EPG 頻道",
+          "placeholder": "例如「ZDFinfo」",
+          "min": "請至少輸入兩個字元。",
+          "none": "找不到 EPG 頻道。",
+          "results": "結果",
+          "noNext": "接下來幾小時沒有節目",
+          "pick": "對應",
+          "pickLabel": "將「{{source}}」中的 {{channel}} 對應到「{{name}}」",
+          "help": "每個頻道只使用一個來源。這個選擇視為「手動」，每次更新後都會保留。",
+          "title": "為「{{name}}」選擇 EPG 頻道",
+          "subtitle": "在所有 EPG 來源的全部頻道中搜尋"
+        },
+        "mapping": {
+          "intro": "哪些節目資料屬於哪個頻道。每個頻道只對應一個 EPG 頻道。",
+          "channelWithId": "{{name}}（{{id}}）",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "相同的 Xtream ID",
+            "tvg_id": "相同的 ID（tvg-id）",
+            "suggestion": "已確認建議",
+            "admin": "手動選擇",
+            "rank": "名稱相似（等級 {{rank}}）",
+            "none": "刻意不設節目資料",
+            "missing": "找不到相符的頻道"
+          },
+          "columns": {
+            "channel": "頻道",
+            "target": "對應",
+            "mode": "類型",
+            "reason": "原因",
+            "preview": "預覽",
+            "actions": "動作"
+          },
+          "mode": {
+            "auto": "自動",
+            "suggested": "不確定",
+            "manual": "手動",
+            "missing": "缺少",
+            "none": "刻意不設",
+            "orphaned": "孤立"
+          },
+          "filter": {
+            "label": "篩選對應關係",
+            "all": "全部",
+            "auto": "自動（可靠）",
+            "suggested": "不確定",
+            "manual": "手動",
+            "missing": "缺少",
+            "none": "刻意不設",
+            "orphaned": "孤立"
+          },
+          "inactive": "未啟用",
+          "suggestion": "建議：{{target}}",
+          "noTarget": "未對應",
+          "orphanedSince": "自 {{time}} 起已不在來源中",
+          "noPreview": "接下來幾小時沒有節目",
+          "confirm": "確認",
+          "confirmLabel": "確認「{{name}}」的建議",
+          "change": "變更…",
+          "changeLabel": "變更「{{name}}」的對應",
+          "remove": "移除對應",
+          "without": "不設節目資料",
+          "confirmed": "已確認「{{name}}」的對應；現在視為「手動」。",
+          "acceptedAll_other": "已套用 {{number}} 項建議。",
+          "removed": "已移除「{{name}}」的對應。",
+          "withoutDone": "「{{name}}」將刻意不設節目資料。",
+          "saved": "「{{name}}」現在對應到「{{target}}」。",
+          "waiting_other": "{{number}} 項建議等待你審核",
+          "waitingBody": "建議只是名稱相同。Slouchcat 絕不只憑名稱自行對應，以免頻道在不知不覺中得到錯誤的節目資料。請逐項確認，或套用所有唯一的建議。",
+          "showSuggested": "查看建議",
+          "acceptAll": "套用所有可靠建議",
+          "acceptAllTitle": "要套用所有唯一的建議嗎？",
+          "acceptAllBody": "凡是恰好有一個同名 EPG 頻道的建議（等級 90），都會成為「手動」對應。每次更新後都會保留。請先在清單中檢查這些建議。",
+          "acceptAllAction": "套用",
+          "search": "搜尋頻道",
+          "searchPlaceholder": "頻道名稱",
+          "noMatch": "沒有符合篩選和搜尋條件的對應。",
+          "empty": "還沒有頻道。請先新增來源。",
+          "showAll": "顯示全部",
+          "count_other": "{{number}} 個頻道",
+          "caption": "頻道的對應關係",
+          "oneSource": "每個頻道只使用一個來源。手動對應在來源和節目資料每次更新後都會保留。",
+          "auto": "自動對應",
+          "autoDone_other": "已對應 {{mapped}} 個頻道，{{remaining}} 個仍未對應。"
+        },
+        "editor": {
+          "suggestion": "建議",
+          "until": "節目資料涵蓋至",
+          "none": "這個頻道刻意不設節目資料。",
+          "next": "接下來的節目",
+          "noNext": "這段時間沒有節目資料。",
+          "confirm": "套用建議",
+          "change": "選擇其他 EPG 頻道"
+        },
+        "settings": {
+          "title": "設定",
+          "daysMeta_other": "預覽 {{count}} 天",
+          "lookbackMeta_other": "過往 {{count}} 小時",
+          "daysValue_other": "{{count}} 天",
+          "lookbackValue_other": "{{count}} 小時",
+          "imagesOn": "節目圖片已開啟",
+          "imagesOff": "節目圖片已關閉",
+          "days": "預覽範圍",
+          "daysHelp": "節目表最遠顯示到未來的這個時間。開始時間更晚的節目，Slouchcat 不會匯入。",
+          "lookback": "過往節目顯示",
+          "lookbackHelp": "已結束的節目保持可見的時間長度，例如顯示為「曾於…播出」。",
+          "images": "載入節目圖片",
+          "imagesHelp": "Slouchcat 自行擷取節目圖片，僅從網際網路擷取，並透過伺服器轉送。關閉：沒有節目圖片，擷取次數更少。",
+          "tvRuns": "節目資料發生故障不會影響電視播放。屆時只有節目表、提醒和節目搜尋可能過時。",
+          "backup": "節目資料儲存在獨立的檔案中，不包含在備份內。還原後 Slouchcat 會重新載入；上傳的檔案需要你重新上傳。",
+          "save": "儲存設定",
+          "saved": "已儲存設定。"
+        }
       }
     },
     "editor": {
@@ -5310,6 +5649,9 @@
       },
       "wishes": {
         "title": "心願"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6364,7 +6706,8 @@
         "title": "備份中的電視直播",
         "summary": "來源和頻道，不含緩衝",
         "holds": "錄製內容和緩衝不包含在備份中。備份包括來源、頻道、對應關係和排程。",
-        "secrets": "不含機密的備份會清空來源的登入資訊。還原後，你需要重新輸入來源的存取資訊。"
+        "secrets": "不含機密的備份會清空來源的登入資訊。還原後，你需要重新輸入來源的存取資訊。",
+        "epg": "節目資料儲存在獨立的檔案中，還原後會重新載入。"
       }
     },
     "restart": {
@@ -7029,6 +7372,26 @@
           "name": "依排程更新頻道清單",
           "description": "每分鐘檢查哪些來源到了更新時間，並為每個到期的來源啟動一次更新。",
           "trigger": "每分鐘的排程：開啟「自動更新」的來源"
+        },
+        "livetv_epg_poll": {
+          "name": "依排程載入節目資料",
+          "description": "檢查哪些 EPG 來源到了更新時間，並為每個到期的來源啟動一次匯入。",
+          "trigger": "每 15 分鐘的排程：設定了間隔的 EPG 來源"
+        },
+        "livetv_epg_import": {
+          "name": "載入節目資料",
+          "description": "擷取 EPG 來源的檔案，逐段讀取，並逐一頻道取代節目。發生錯誤時，先前的節目資料維持不變。",
+          "trigger": "EPG 來源的間隔、「立即載入」、新增來源以及「仍要套用」"
+        },
+        "livetv_epg_reconcile": {
+          "name": "依節目變動調整提醒",
+          "description": "匯入後將提醒與新的節目資料比對：時間變動的節目會帶走其提醒，消失的節目會發出通知。",
+          "trigger": "每次匯入節目資料後"
+        },
+        "livetv_reminder_fire": {
+          "name": "傳送提醒",
+          "description": "在節目開始前透過鈴鐺和帳戶的通知管道發出提醒。",
+          "trigger": "每個提醒於所選時間"
         }
       },
       "tabs": {
@@ -7060,7 +7423,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "已暫停更新",
-      "livetvPause": "暫停會停止匯入和檢查，但絕不會停止接收。",
+      "livetvPause": "暫停會停止匯入、檢查和提醒，但絕不會停止接收。",
       "filter": {
         "label": "依狀態篩選工作類型",
         "all": "全部",
@@ -8521,7 +8884,8 @@
         "wish_status": "心願：已核准、已拒絕、失敗",
         "wish_review": "心願：需要核准",
         "help": "要針對哪些事件傳送訊息。",
-        "helpAdmin": "要針對哪些事件傳送訊息。「錯誤」僅限管理員。"
+        "helpAdmin": "要針對哪些事件傳送訊息。「錯誤」僅限管理員。",
+        "live_reminder": "電視直播：提醒"
       },
       "unavailable": {
         "body": "主要使用者需在管理的「整合」中設定這個管道。",

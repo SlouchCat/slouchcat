@@ -170,6 +170,19 @@ Die fünf Begriffe der Senderverwaltung von Live-TV (Konzept 28, Stufe 1b) stehe
 `live.player`. «Ersatzquelle» heisst im Englischen «fallback source», nie «backup source»: «Backup» ist
 die Sicherung (oben); im Japanischen ebenso «予備ソース», nicht «バックアップ».
 
+Die Programmdaten der Verwaltung von Live-TV (Konzept 28, Stufe 2, `admin.live.epg`); «Verschiebung» ist die
+Korrektur der Zeiten einer Quelle, nicht der Versatz zu UTC, den eine Datei schreibt.
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Programmdaten (EPG) | Programme data | Données de programme | Datos de programación | Dati di programmazione | Programmagegevens | Dados de programação | Dados de programação | Dane programowe | Programdata | Programdata | Programdata | Ohjelmatiedot | Data o programu | Műsoradat | Program verisi | Данные о программе | Дані про програму | 番組情報 | 프로그램 정보 | 节目数据 | 節目資料 |
+| EPG-Quellen | EPG sources | Sources EPG | Fuentes EPG | Sorgenti EPG | EPG-bronnen | Fontes de EPG | Fontes de EPG | Źródła EPG | EPG-källor | EPG-kilder | EPG-kilder | EPG-lähteet | Zdroje EPG | EPG-források | EPG kaynakları | Источники EPG | Джерела EPG | EPGソース | EPG 소스 | EPG 源 | EPG 來源 |
+| Zuordnungen (Sender zu EPG-Kanal) | Mappings | Correspondances | Asignaciones | Associazioni | Koppelingen | Atribuições | Atribuições | Przypisania | Kopplingar | Tildelinger | Tilordninger | Kohdistukset | Přiřazení | Hozzárendelések | Eşleştirmeler | Сопоставления | Призначення | 割り当て | 매핑 | 对应关系 | 對應關係 |
+| unsicher (nur Namensvorschlag) | unsure | incertaine | dudosa | incerta | onzeker | incerta | incerta | niepewne | osäker | usikker | usikker | epävarma | nejisté | bizonytalan | belirsiz | под вопросом | непевне | 不確実 | 불확실 | 不确定 | 不確定 |
+| verwaist (EPG-Kanal fehlt) | orphaned | orpheline | huérfana | orfana | verweesd | órfã | órfã | osierocone | föräldralös | forældreløs | foreldreløs | orpo | osiřelé | árva | sahipsiz | осиротевшее | осиротіле | 孤立 | 사라짐 | 孤立 | 孤立 |
+| bewusst ohne (Programmdaten) | deliberately without | aucune, volontairement | ninguna, a propósito | nessuna, di proposito | bewust zonder | nenhuma, de propósito | nenhuma, de propósito | celowo bez | medvetet utan | bevidst uden | bevisst uten | tarkoituksella ilman | záměrně bez | szándékosan nincs | bilerek yok | намеренно без | свідомо без | 意図的になし | 의도적으로 없음 | 刻意不设 | 刻意不設 |
+| Verschiebung (Zeit einer Quelle) | Shift | Correction horaire | Ajuste horario | Spostamento | Verschuiving | Ajuste de horário | Ajuste de hora | Korekta czasu | Förskjutning | Forskydning | Forskyvning | Siirto | Korekce času | Időkorrekció | Zaman düzeltmesi | Коррекция времени | Зсув | 時刻補正 | 시간 보정 | 时间调整 | 時間調整 |
+
 ## 7. Allgemeine Aktionen und Zustände
 
 | de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |

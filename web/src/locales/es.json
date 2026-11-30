@@ -2541,7 +2541,12 @@
         "drm": "Transmisión protegida contra copia (DRM).",
         "url_missing": "Falta la dirección.",
         "bad_url": "Dirección no válida.",
-        "name_missing": "Falta el nombre."
+        "name_missing": "Falta el nombre.",
+        "format_unknown": "Formato no reconocido.",
+        "nested_compression": "El archivo está comprimido más de una vez. Slouchcat solo descomprime una capa.",
+        "zip_entries": "El archivo zip debe contener exactamente un archivo.",
+        "charset_unknown": "Juego de caracteres desconocido.",
+        "not_xmltv": "El archivo no es un archivo XMLTV."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -2601,7 +2606,8 @@
         "steps": {
           "source": "Añadir una fuente",
           "channels": "Revisar los canales",
-          "accounts": "Habilitar cuentas"
+          "accounts": "Habilitar cuentas",
+          "epg": "Añadir datos de programación"
         }
       },
       "attention": {
@@ -2617,12 +2623,21 @@
           "source_host_mismatch": "La fuente «{{source}}» menciona hosts fuera de sus orígenes; allí no se envían credenciales.",
           "other": "La TV en directo informa de algo desde {{time}}.",
           "multicast_no_packets": "{{channel}} no recibe paquetes multicast desde {{time}}. Probablemente falta la red para multicast. Consulta la guía de instalación.",
-          "source_held": "La nueva lista de la fuente «{{source}}» está retenida: han cambiado demasiadas cosas a la vez. Los canales anteriores se mantienen."
+          "source_held": "La nueva lista de la fuente «{{source}}» está retenida: han cambiado demasiadas cosas a la vez. Los canales anteriores se mantienen.",
+          "epg_import_failed": "No se han podido cargar los datos de programación «{{source}}»: {{reason}} Se mantienen los datos de programación anteriores.",
+          "epg_held": "El nuevo archivo de «{{source}}» está retenido: tiene muchos menos programas que antes. Se mantienen los datos de programación anteriores.",
+          "channels_without_epg_one": "{{count}} canal activo sin datos de programación.",
+          "channels_without_epg_many": "{{count}} de canales activos sin datos de programación.",
+          "channels_without_epg_other": "{{count}} canales activos sin datos de programación.",
+          "reminders_paused": "Hay recordatorios en espera: el tipo de tarea «Enviar un recordatorio» está en pausa."
         },
         "link": {
           "diagnostics": "Abrir diagnóstico",
           "source": "Ver fuente",
-          "edit": "Editar fuente"
+          "edit": "Editar fuente",
+          "epgSource": "Abrir datos de programación",
+          "mapping": "Abrir asignaciones",
+          "jobs": "Abrir tareas en segundo plano"
         },
         "all": "Ver todo"
       },
@@ -2669,6 +2684,16 @@
           "ring": "Búferes de inicio en memoria",
           "ringOf": "{{used}} de {{budget}}",
           "missing": "– (no disponible en este sistema)"
+        },
+        "epg": {
+          "title": "Datos de programación",
+          "open": "Abrir EPG",
+          "none": "Aún no hay datos de programación. La TV funciona igualmente.",
+          "asOf": "Actualizado",
+          "until": "Llega hasta",
+          "sources": "Fuentes",
+          "warnings": "Advertencias",
+          "without": "Canales activos sin datos de programación"
         }
       },
       "sources": {
@@ -3134,7 +3159,8 @@
           "streams": "Fuentes",
           "technical": "Técnica",
           "availability": "Disponibilidad",
-          "usage": "Uso"
+          "usage": "Uso",
+          "epg": "Datos de programación"
         },
         "name": "Nombre",
         "resetName": "Volver al nombre de la fuente",
@@ -3561,8 +3587,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Solo obtención por HTTP o HTTPS: así es como una fuente EPG obtiene su archivo."
+        },
+        "epgIntro": "Permite uno a uno cada dispositivo de la red doméstica del que esta fuente EPG obtiene su archivo: para cada destino, una dirección y un puerto, por ejemplo 192.168.1.20 y 8080. Si introduces un nombre de host, Slouchcat lo resuelve al comprobarlo. El loopback y el propio servidor nunca están permitidos."
       },
       "refresh": {
         "byHand": "solo a mano",
@@ -3744,7 +3772,8 @@
           "name": "Nombre",
           "logo": "Logotipo",
           "number": "Número",
-          "countryLanguageCategories": "País, idioma, categoría"
+          "countryLanguageCategories": "País, idioma, categoría",
+          "epg": "Datos de programación de"
         },
         "from": "de «{{name}}»",
         "logoOf": "Logotipo de «{{name}}»",
@@ -3767,6 +3796,370 @@
         "done_one": "«{{name}}» tiene ahora {{number}} fuente.",
         "done_many": "«{{name}}» tiene ahora {{number}} de fuentes en este orden.",
         "done_other": "«{{name}}» tiene ahora {{number}} fuentes en este orden."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Datos de programación para la guía, los recordatorios y la búsqueda de programas. Un fallo no afecta a la TV.",
+        "tabs": {
+          "label": "Fuentes y asignaciones de los datos de programación",
+          "sources": "Fuentes",
+          "mapping": "Asignaciones"
+        },
+        "kind": {
+          "url": "Dirección XMLTV",
+          "file": "Archivo XMLTV",
+          "xtream": "del acceso Xtream"
+        },
+        "state": {
+          "new": "nunca cargada",
+          "ok": "correcta",
+          "unchanged": "sin cambios",
+          "failed": "fallida",
+          "held": "retenida",
+          "running": "cargando…"
+        },
+        "outcome": {
+          "running": "en curso",
+          "ok": "correcta",
+          "unchanged": "sin cambios",
+          "failed": "fallida",
+          "held": "retenida"
+        },
+        "fileMissing": "Falta el archivo, vuelve a subirlo",
+        "shift": {
+          "none": "ninguno",
+          "minutes_one": "{{count}} min",
+          "minutes_many": "{{count}} min",
+          "minutes_other": "{{count}} min",
+          "hours_one": "{{count}} h",
+          "hours_many": "{{count}} h",
+          "hours_other": "{{count}} h",
+          "hoursMinutes": "{{hours}} h {{minutes}} min",
+          "later": "{{duration}} más tarde",
+          "earlier": "{{duration}} antes"
+        },
+        "sources": {
+          "add": "Añadir fuente EPG",
+          "caption": "Fuentes EPG",
+          "columns": {
+            "name": "Nombre",
+            "kind": "Tipo",
+            "every": "Intervalo",
+            "state": "Última importación",
+            "channels": "Canales",
+            "programmes": "Programas",
+            "until": "Llega hasta",
+            "order": "Orden",
+            "actions": "Acciones"
+          },
+          "byUpload": "solo con una nueva subida",
+          "load": "Cargar ahora",
+          "loadLabel": "Cargar «{{name}}» ahora",
+          "test": "Probar",
+          "testLabel": "Probar «{{name}}»",
+          "edit": "Editar",
+          "remove": "Quitar…",
+          "loading": "«{{name}}»: Slouchcat está cargando los datos de programación.",
+          "accepting": "«{{name}}»: Slouchcat incorpora el archivo retenido.",
+          "ordered": "Orden guardado.",
+          "removed": "Fuente EPG «{{name}}» quitada.",
+          "created": "Fuente «{{name}}» añadida. Slouchcat está cargando los datos de programación por primera vez.",
+          "saved": "Fuente «{{name}}» guardada.",
+          "failedTitle": "Importación «{{name}}» fallida: {{reason}}",
+          "failedBody": "Los datos de programación anteriores siguen activos y llegan hasta el {{until}}. La TV funciona con normalidad.",
+          "failedBodyEmpty": "Esta fuente aún no tiene datos de programación. La TV funciona con normalidad.",
+          "retry": "Volver a cargar ahora",
+          "showRuns": "Ver ejecuciones",
+          "heldTitle": "«{{name}}»: nuevo archivo retenido",
+          "heldBody": "El nuevo archivo tiene muchos menos programas que antes. Slouchcat conserva los datos de programación anteriores hasta que decidas. Si incorporas el archivo de todos modos, sustituye a los anteriores.",
+          "acceptHeld": "Incorporar de todos modos",
+          "testOf": "Prueba de «{{name}}»",
+          "empty": "Aún no hay datos de programación. La TV funciona sin ellos, pero faltan la guía, los recordatorios y la búsqueda de programas.",
+          "orderHelp": "El orden solo cuenta para la asignación automática: Slouchcat busca el identificador de un canal primero en la fuente de arriba.",
+          "stale": "Datos de programación del {{time}}",
+          "removeTitle": "¿Quitar la fuente EPG «{{name}}»?",
+          "removeData": "{{channels}} canales y {{programmes}} programas de esta fuente desaparecen de la guía.",
+          "removeMapped_one": "{{number}} canal está asignado a ella. Después se queda sin asignación, y la asignación automática vuelve a buscarle una.",
+          "removeMapped_many": "{{number}} de canales están asignados a ella. Después se quedan sin asignación, y la asignación automática vuelve a buscarles una.",
+          "removeMapped_other": "{{number}} canales están asignados a ella. Después se quedan sin asignación, y la asignación automática vuelve a buscarles una.",
+          "removeTv": "La TV en sí sigue funcionando.",
+          "removeAction": "Quitar",
+          "keptOld": "Se mantienen los datos de programación anteriores.",
+          "runCounts": "{{channels}} canales · {{programmes}} programas incorporados",
+          "details": {
+            "site": "Dirección",
+            "file": "archivo subido",
+            "xtream": "a través de la fuente «{{name}}»",
+            "times": "Horas",
+            "next": "Próxima obtención",
+            "asOf": "Última importación correcta",
+            "mapped": "Canales asignados",
+            "runs": "Últimas ejecuciones",
+            "noRuns": "Aún no hay ejecuciones."
+          }
+        },
+        "offer": {
+          "title": "La lista «{{name}}» indica datos de programación",
+          "body": "Dirección de los datos de programación: {{site}}. Slouchcat nunca la consulta por su cuenta, solo cuando la añades como fuente EPG, y solo en internet, nunca en la red doméstica.",
+          "action": "Añadir como fuente EPG"
+        },
+        "form": {
+          "addTitle": "Añadir fuente EPG",
+          "addSubtitle": "Datos de programación en formato XMLTV",
+          "editTitle": "Cambiar la fuente EPG «{{name}}»",
+          "close": "Cerrar",
+          "name": "Nombre",
+          "nameHelp": "La fuente aparece con este nombre en la administración.",
+          "nameMissing": "Ponle un nombre a la fuente.",
+          "kind": "¿De dónde vienen los datos de programación?",
+          "kindHelp": {
+            "url": "Slouchcat obtiene el archivo de esta dirección con regularidad.",
+            "file": "Un archivo que subes tú. Solo cambia con una nueva subida.",
+            "xtream": "Slouchcat obtiene los datos de programación a través del mismo acceso Xtream que la lista de canales. Las credenciales solo se guardan allí."
+          },
+          "offerName": "Datos de programación de «{{name}}»",
+          "offerLabel": "Dirección de la lista «{{name}}»",
+          "offerChip": "de la lista",
+          "offerHelp": "Solo direcciones de internet. Slouchcat no la consulta hasta que añades la fuente.",
+          "offerOther": "Introducir otra dirección",
+          "url": "Dirección del archivo XMLTV",
+          "urlHelp": "http o https. Slouchcat lee por sí mismo los archivos comprimidos (gzip, zip, bzip2). Después de guardar, solo se muestran el esquema, el host y el puerto.",
+          "urlMissing": "Introduce la dirección del archivo XMLTV.",
+          "file": "Archivo XMLTV",
+          "fileStored": "Hay un archivo guardado.",
+          "fileHelp": "1 GB como máximo, también comprimido (gzip, zip con exactamente un archivo, bzip2). Slouchcat reconoce el formato por su contenido.",
+          "fileTooLarge": "El archivo supera 1 GB.",
+          "xtream": "Acceso Xtream",
+          "xtreamHelp": "Los datos de programación llegan con las credenciales de esta fuente; sus destinos fijos en la red doméstica también se aplican aquí.",
+          "xtreamPick": "Elegir un acceso",
+          "xtreamMissing": "Elige el acceso Xtream.",
+          "noXtream": "Aún no hay ninguna fuente Xtream. Añádela primero en «Fuentes».",
+          "panels": {
+            "times": "Obtención y horas"
+          },
+          "noInterval": "solo con una nueva subida",
+          "zoneSummary": "Horas sin zona: {{zone}}",
+          "shiftSummary": "Ajuste horario: {{shift}}",
+          "every": "Actualizar",
+          "everyHelp": "Valor predeterminado: cada 24 horas. La mayoría de las fuentes renuevan sus datos una vez al día.",
+          "zone": "Las horas sin zona se interpretan como",
+          "zoneHelp": "Solo se aplica a horas sin desfase UTC. En ese caso, XMLTV exige UTC; Slouchcat nunca adivina la zona.",
+          "zoneUtc": "UTC (predeterminado)",
+          "shift": "Ajuste horario",
+          "shiftHelp": "Solo para fuentes con horas incorrectas. Se aplica a todas las horas de esta fuente. Comprueba el resultado con «Probar fuente».",
+          "testTitle": "Probar fuente",
+          "testHelp": "Slouchcat lee como máximo los primeros 5 MB, no guarda nada y muestra lo que se emite ahora según esta fuente.",
+          "save": "Guardar",
+          "create": "Añadir fuente",
+          "revokeImport": "Se interrumpe una importación en curso de esta fuente."
+        },
+        "test": {
+          "action": "Probar fuente",
+          "failed": "Prueba fallida",
+          "ok": "Datos de programación reconocidos",
+          "offset": "(en el byte {{offset}} del archivo descomprimido)",
+          "compression": "Compresión",
+          "packed": {
+            "none": "sin comprimir",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Leído",
+          "truncated": "solo el principio del archivo",
+          "channels": "Canales",
+          "programmes": "Programas",
+          "span": "Periodo",
+          "spanValue": "del {{from}} al {{to}}",
+          "offsets": "Desfase UTC en el archivo",
+          "noOffsets": "ninguno; las horas se interpretan como {{zone}}",
+          "nowTitle": "Ahora, según esta fuente",
+          "nowNone": "En la parte leída no se emite nada en este momento.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "nada en este momento"
+        },
+        "held": {
+          "noProgrammes": "Retenido: ningún programa para los canales asignados",
+          "shrunk": "Retenido: solo {{after}} programas en lugar de {{before}}"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} programa sin título omitido",
+          "title_missing_many": "{{number}} de programas sin título omitidos",
+          "title_missing_other": "{{number}} programas sin título omitidos",
+          "start_invalid_one": "{{number}} programa con un inicio ilegible omitido",
+          "start_invalid_many": "{{number}} de programas con un inicio ilegible omitidos",
+          "start_invalid_other": "{{number}} programas con un inicio ilegible omitidos",
+          "stop_before_start_one": "{{number}} programa que termina antes de empezar omitido",
+          "stop_before_start_many": "{{number}} de programas que terminan antes de empezar omitidos",
+          "stop_before_start_other": "{{number}} programas que terminan antes de empezar omitidos",
+          "too_long_one": "{{number}} programa de más de 24 horas omitido",
+          "too_long_many": "{{number}} de programas de más de 24 horas omitidos",
+          "too_long_other": "{{number}} programas de más de 24 horas omitidos",
+          "very_short_one": "{{number}} programa de menos de 1 minuto",
+          "very_short_many": "{{number}} de programas de menos de 1 minuto",
+          "very_short_other": "{{number}} programas de menos de 1 minuto",
+          "end_derived_one": "{{number}} programa sin final: final tomado del programa siguiente",
+          "end_derived_many": "{{number}} de programas sin final: final tomado del programa siguiente",
+          "end_derived_other": "{{number}} programas sin final: final tomado del programa siguiente",
+          "end_unknown_one": "{{number}} programa con un final desconocido",
+          "end_unknown_many": "{{number}} de programas con un final desconocido",
+          "end_unknown_other": "{{number}} programas con un final desconocido",
+          "time_derived_one": "{{number}} hora en el salto del horario de verano desplazada ({{zone}})",
+          "time_derived_many": "{{number}} de horas en el salto del horario de verano desplazadas ({{zone}})",
+          "time_derived_other": "{{number}} horas en el salto del horario de verano desplazadas ({{zone}})",
+          "time_ambiguous_one": "{{number}} hora en la hora repetida del cambio de hora interpretada ({{zone}})",
+          "time_ambiguous_many": "{{number}} de horas en la hora repetida del cambio de hora interpretadas ({{zone}})",
+          "time_ambiguous_other": "{{number}} horas en la hora repetida del cambio de hora interpretadas ({{zone}})",
+          "overlap_one": "{{number}} solapamiento",
+          "overlap_many": "{{number}} de solapamientos",
+          "overlap_other": "{{number}} solapamientos",
+          "duplicate_one": "{{number}} programa duplicado eliminado",
+          "duplicate_many": "{{number}} de programas duplicados eliminados",
+          "duplicate_other": "{{number}} programas duplicados eliminados",
+          "unknown_channel_one": "{{number}} programa de un canal desconocido omitido",
+          "unknown_channel_many": "{{number}} de programas de canales desconocidos omitidos",
+          "unknown_channel_other": "{{number}} programas de canales desconocidos omitidos",
+          "control_chars_one": "{{number}} carácter de control no permitido eliminado",
+          "control_chars_many": "{{number}} de caracteres de control no permitidos eliminados",
+          "control_chars_other": "{{number}} caracteres de control no permitidos eliminados",
+          "truncated_one": "{{number}} valor demasiado largo acortado",
+          "truncated_many": "{{number}} de valores demasiado largos acortados",
+          "truncated_other": "{{number}} valores demasiado largos acortados",
+          "over_daily_cap_one": "{{number}} programa por encima de 500 por canal y día omitido",
+          "over_daily_cap_many": "{{number}} de programas por encima de 500 por canal y día omitidos",
+          "over_daily_cap_other": "{{number}} programas por encima de 500 por canal y día omitidos",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "Buscar canal EPG",
+          "placeholder": "por ejemplo, «ZDFinfo»",
+          "min": "Introduce al menos dos caracteres.",
+          "none": "No se ha encontrado ningún canal EPG.",
+          "results": "Resultados",
+          "noNext": "ningún programa en las próximas horas",
+          "pick": "Asignar",
+          "pickLabel": "Asignar {{channel}} de «{{source}}» a «{{name}}»",
+          "help": "Cada canal usa exactamente una fuente. La elección cuenta como «manual» y se mantiene en cada actualización.",
+          "title": "Elegir canal EPG para «{{name}}»",
+          "subtitle": "Búsqueda en todos los canales de todas las fuentes EPG"
+        },
+        "mapping": {
+          "intro": "Qué datos de programación corresponden a qué canal. Exactamente un canal EPG por canal.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "mismo identificador Xtream",
+            "tvg_id": "mismo identificador (tvg-id)",
+            "suggestion": "propuesta confirmada",
+            "admin": "elegida a mano",
+            "rank": "nombre parecido (rango {{rank}})",
+            "none": "sin datos de programación, a propósito",
+            "missing": "ningún canal coincidente"
+          },
+          "columns": {
+            "channel": "Canal",
+            "target": "Asignación",
+            "mode": "Tipo",
+            "reason": "Motivo",
+            "preview": "Vista previa",
+            "actions": "Acciones"
+          },
+          "mode": {
+            "auto": "automática",
+            "suggested": "dudosa",
+            "manual": "manual",
+            "missing": "falta",
+            "none": "ninguna, a propósito",
+            "orphaned": "huérfana"
+          },
+          "filter": {
+            "label": "Filtrar asignaciones",
+            "all": "Todas",
+            "auto": "Automática, segura",
+            "suggested": "Dudosa",
+            "manual": "Manual",
+            "missing": "Falta",
+            "none": "Ninguna, a propósito",
+            "orphaned": "Huérfana"
+          },
+          "inactive": "inactivo",
+          "suggestion": "Propuesta: {{target}}",
+          "noTarget": "sin asignar",
+          "orphanedSince": "falta en la fuente desde {{time}}",
+          "noPreview": "ningún programa en las próximas horas",
+          "confirm": "Confirmar",
+          "confirmLabel": "Confirmar la propuesta para «{{name}}»",
+          "change": "Cambiar…",
+          "changeLabel": "Cambiar la asignación de «{{name}}»",
+          "remove": "Quitar asignación",
+          "without": "Sin datos de programación",
+          "confirmed": "Asignación de «{{name}}» confirmada; ahora cuenta como «manual».",
+          "acceptedAll_one": "{{number}} propuesta aceptada.",
+          "acceptedAll_many": "{{number}} de propuestas aceptadas.",
+          "acceptedAll_other": "{{number}} propuestas aceptadas.",
+          "removed": "Asignación de «{{name}}» quitada.",
+          "withoutDone": "«{{name}}» se queda sin datos de programación a propósito.",
+          "saved": "«{{name}}» está ahora asignado a «{{target}}».",
+          "waiting_one": "{{number}} propuesta espera tu revisión",
+          "waiting_many": "{{number}} de propuestas esperan tu revisión",
+          "waiting_other": "{{number}} propuestas esperan tu revisión",
+          "waitingBody": "En una propuesta solo coincide el nombre. Slouchcat nunca asigna por su cuenta según el nombre, para que ningún canal reciba sin avisar datos de programación erróneos. Confírmalas una a una o acepta todas las inequívocas.",
+          "showSuggested": "Ver propuestas",
+          "acceptAll": "Aceptar todas las seguras",
+          "acceptAllTitle": "¿Aceptar todas las propuestas inequívocas?",
+          "acceptAllBody": "Cada propuesta en la que exactamente un canal EPG tiene el mismo nombre (rango 90) pasa a ser una asignación «manual». Se mantiene en cada actualización. Revisa antes las propuestas en la lista.",
+          "acceptAllAction": "Aceptar",
+          "search": "Buscar canales",
+          "searchPlaceholder": "Nombre del canal",
+          "noMatch": "Ninguna asignación coincide con el filtro y la búsqueda.",
+          "empty": "Aún no hay canales. Añade primero una fuente.",
+          "showAll": "Ver todo",
+          "count_one": "{{number}} canal",
+          "count_many": "{{number}} de canales",
+          "count_other": "{{number}} canales",
+          "caption": "Asignaciones de los canales",
+          "oneSource": "Cada canal usa exactamente una fuente. Las asignaciones manuales se mantienen en cada actualización de fuentes y datos de programación.",
+          "auto": "Asignar automáticamente",
+          "autoDone_one": "Canales asignados: {{mapped}}; sin asignación: {{remaining}}.",
+          "autoDone_many": "Canales asignados: {{mapped}}; sin asignación: {{remaining}}.",
+          "autoDone_other": "Canales asignados: {{mapped}}; sin asignación: {{remaining}}."
+        },
+        "editor": {
+          "suggestion": "Propuesta",
+          "until": "Datos de programación hasta",
+          "none": "Este canal no tiene datos de programación a propósito.",
+          "next": "Próximos programas",
+          "noNext": "No hay datos de programación para este periodo.",
+          "confirm": "Aceptar propuesta",
+          "change": "Elegir otro canal EPG"
+        },
+        "settings": {
+          "title": "Ajustes",
+          "daysMeta_one": "Previsión de {{count}} día",
+          "daysMeta_many": "Previsión de {{count}} de días",
+          "daysMeta_other": "Previsión de {{count}} días",
+          "lookbackMeta_one": "Historial de {{count}} h",
+          "lookbackMeta_many": "Historial de {{count}} h",
+          "lookbackMeta_other": "Historial de {{count}} h",
+          "daysValue_one": "{{count}} día",
+          "daysValue_many": "{{count}} de días",
+          "daysValue_other": "{{count}} días",
+          "lookbackValue_one": "{{count}} hora",
+          "lookbackValue_many": "{{count}} de horas",
+          "lookbackValue_other": "{{count}} horas",
+          "imagesOn": "imágenes de programas activadas",
+          "imagesOff": "imágenes de programas desactivadas",
+          "days": "Periodo de previsión",
+          "daysHelp": "Hasta dónde llega la guía en el futuro. Slouchcat no incorpora los programas que empiezan más tarde.",
+          "lookback": "Historial",
+          "lookbackHelp": "Tiempo durante el que los programas pasados siguen visibles, por ejemplo como «se emitió a las …».",
+          "images": "Cargar imágenes de programas",
+          "imagesHelp": "Slouchcat obtiene por sí mismo las imágenes de los programas, solo de internet, y las entrega a través del servidor. Desactivado: sin imágenes de programas y menos consultas.",
+          "tvRuns": "Un fallo de los datos de programación no afecta a la TV. Solo la guía, los recordatorios y la búsqueda de programas pueden quedar desactualizados.",
+          "backup": "Los datos de programación están en un archivo propio y no forman parte de la copia de seguridad. Tras una restauración, Slouchcat los vuelve a cargar; los archivos subidos tienes que volver a subirlos.",
+          "save": "Guardar ajustes",
+          "saved": "Ajustes guardados."
+        }
       }
     },
     "editor": {
@@ -5786,6 +6179,9 @@
       },
       "wishes": {
         "title": "Peticiones"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6908,7 +7304,8 @@
         "title": "La TV en directo en la copia de seguridad",
         "summary": "Fuentes y canales, sin búferes",
         "holds": "Las grabaciones y los búferes no forman parte de la copia de seguridad. Se guardan las fuentes, los canales, las asignaciones y las programaciones.",
-        "secrets": "Una copia de seguridad sin secretos vacía las credenciales de las fuentes. Tras una restauración, vuelve a introducir los accesos de las fuentes."
+        "secrets": "Una copia de seguridad sin secretos vacía las credenciales de las fuentes. Tras una restauración, vuelve a introducir los accesos de las fuentes.",
+        "epg": "Los datos de programación están en un archivo propio y se vuelven a cargar tras una restauración."
       }
     },
     "restart": {
@@ -7613,6 +8010,26 @@
           "name": "Listas de canales programadas",
           "description": "Comprueba cada minuto qué fuentes toca actualizar y lanza una actualización para cada una de ellas.",
           "trigger": "Programación cada minuto: fuentes con «Actualizar automáticamente»"
+        },
+        "livetv_epg_poll": {
+          "name": "Datos de programación periódicos",
+          "description": "Comprueba qué fuentes EPG toca cargar e inicia una importación para cada una de ellas.",
+          "trigger": "Programación cada 15 minutos: fuentes EPG con intervalo"
+        },
+        "livetv_epg_import": {
+          "name": "Cargar datos de programación",
+          "description": "Obtiene el archivo de una fuente EPG, lo lee por partes y sustituye los programas canal por canal. Un error deja en su sitio los datos de programación anteriores.",
+          "trigger": "intervalo de la fuente EPG, «Cargar ahora», añadir una fuente e «Incorporar de todos modos»"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Ajustar recordatorios a cambios de programación",
+          "description": "Tras una importación, cuadra los recordatorios con los nuevos datos de programación: los programas que cambian de hora se llevan su recordatorio y los que desaparecen lo avisan.",
+          "trigger": "tras cada importación de datos de programación"
+        },
+        "livetv_reminder_fire": {
+          "name": "Enviar un recordatorio",
+          "description": "Avisa de un programa en la campana de notificaciones y en los canales de la cuenta antes de que empiece.",
+          "trigger": "por cada recordatorio, a la hora elegida"
         }
       },
       "tabs": {
@@ -7648,7 +8065,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Actualización en pausa",
-      "livetvPause": "Pausar detiene las importaciones y las comprobaciones, nunca la recepción.",
+      "livetvPause": "Pausar detiene las importaciones, las comprobaciones y los recordatorios, nunca la recepción.",
       "filter": {
         "label": "Filtrar los tipos de tarea por estado",
         "all": "Todas",
@@ -9203,7 +9620,8 @@
         "wish_status": "Peticiones: aprobada, rechazada, fallida",
         "wish_review": "Peticiones: requiere aprobación",
         "help": "Por qué se envía un mensaje.",
-        "helpAdmin": "Por qué se envía un mensaje. «Errores» solo existe para administradores."
+        "helpAdmin": "Por qué se envía un mensaje. «Errores» solo existe para administradores.",
+        "live_reminder": "TV en directo: recordatorios"
       },
       "unavailable": {
         "body": "El usuario principal configura este canal en Administración, en Integraciones.",

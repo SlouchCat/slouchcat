@@ -2463,7 +2463,12 @@
         "drm": "Másolásvédett stream (DRM).",
         "url_missing": "Hiányzik a cím.",
         "bad_url": "Érvénytelen cím.",
-        "name_missing": "Hiányzik a név."
+        "name_missing": "Hiányzik a név.",
+        "format_unknown": "A formátum nem ismerhető fel.",
+        "nested_compression": "A fájl többszörösen van tömörítve. A Slouchcat csak egy réteget bont ki.",
+        "zip_entries": "A zip-archívumnak pontosan egy fájlt kell tartalmaznia.",
+        "charset_unknown": "Ismeretlen karakterkészlet.",
+        "not_xmltv": "A fájl nem XMLTV-fájl."
       },
       "duration": {
         "days": "{{days}} nap {{hours}} óra",
@@ -2522,7 +2527,8 @@
         "steps": {
           "source": "Forrás hozzáadása",
           "channels": "Csatornák ellenőrzése",
-          "accounts": "Fiókok engedélyezése"
+          "accounts": "Fiókok engedélyezése",
+          "epg": "Műsoradat hozzáadása"
         }
       },
       "attention": {
@@ -2537,12 +2543,20 @@
           "source_host_mismatch": "„{{source}}” forrás az eredetein kívüli gazdagépeket nevez meg; oda nem kerülnek hozzáférési adatok.",
           "other": "Az Élő TV {{time}} óta jelez valamit.",
           "multicast_no_packets": "{{channel}} csatorna {{time}} óta nem kap multicastcsomagokat. Valószínűleg hiányzik a multicasthoz szükséges hálózat. Lásd a telepítési útmutatót.",
-          "source_held": "„{{source}}” forrás új listája visszatartva: egyszerre túl sok minden változott. Az eddigi csatornák maradnak."
+          "source_held": "„{{source}}” forrás új listája visszatartva: egyszerre túl sok minden változott. Az eddigi csatornák maradnak.",
+          "epg_import_failed": "Nem sikerült betölteni a műsoradatot („{{source}}”): {{reason}} Az eddigi műsoradat megmarad.",
+          "epg_held": "„{{source}}” forrás új fájlja visszatartva: sokkal kevesebb műsort tartalmaz, mint eddig. Az eddigi műsoradat megmarad.",
+          "channels_without_epg_one": "{{count}} aktív csatorna műsoradat nélkül.",
+          "channels_without_epg_other": "{{count}} aktív csatorna műsoradat nélkül.",
+          "reminders_paused": "Az emlékeztetők várakoznak: az „Emlékeztető kézbesítése” feladattípus szünetel."
         },
         "link": {
           "diagnostics": "Diagnosztika megnyitása",
           "source": "Forrás megtekintése",
-          "edit": "Forrás szerkesztése"
+          "edit": "Forrás szerkesztése",
+          "epgSource": "Műsoradat megnyitása",
+          "mapping": "Hozzárendelések megnyitása",
+          "jobs": "Háttérfeladatok megnyitása"
         },
         "all": "Mind az Élő TV-ben"
       },
@@ -2586,6 +2600,16 @@
           "ring": "Indítási pufferek a memóriában",
           "ringOf": "{{used}} / {{budget}}",
           "missing": "– (ezen a rendszeren nem érhető el)"
+        },
+        "epg": {
+          "title": "Műsoradat",
+          "open": "EPG megnyitása",
+          "none": "Még nincs műsoradat. A tévézés így is működik.",
+          "asOf": "Frissítve",
+          "until": "Érvényes eddig",
+          "sources": "Források",
+          "warnings": "Figyelmeztetések",
+          "without": "Aktív csatornák műsoradat nélkül"
         }
       },
       "sources": {
@@ -3030,7 +3054,8 @@
           "streams": "Források",
           "technical": "Technika",
           "availability": "Elérhetőség",
-          "usage": "Használat"
+          "usage": "Használat",
+          "epg": "Műsoradat"
         },
         "name": "Név",
         "resetName": "Vissza a forrásban szereplő névhez",
@@ -3431,8 +3456,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "Csak lekérés HTTP-n vagy HTTPS-en keresztül: így kéri le az EPG-forrás a fájlját."
+        },
+        "epgIntro": "Egyenként engedélyezze az otthoni hálózat minden olyan eszközét, amelyről ez az EPG-forrás a fájlját lekéri: célonként egy címet és egy portot, például 192.168.1.20 és 8080. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja. A loopback és maga a kiszolgáló soha nem engedélyezett."
       },
       "refresh": {
         "byHand": "csak kézzel",
@@ -3601,7 +3628,8 @@
           "name": "Név",
           "logo": "Logó",
           "number": "Szám",
-          "countryLanguageCategories": "Ország, nyelv, kategória"
+          "countryLanguageCategories": "Ország, nyelv, kategória",
+          "epg": "Műsoradat forrása"
         },
         "from": "innen: „{{name}}”",
         "logoOf": "Logó innen: „{{name}}”",
@@ -3620,6 +3648,344 @@
         "action": "Egyesítés",
         "done_one": "„{{name}}” csatornának most {{number}} forrása van.",
         "done_other": "„{{name}}” csatornának most {{number}} forrása van ebben a sorrendben."
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "Műsoradat a műsorfüzethez, az emlékeztetőkhöz és a műsorkereséshez. Egy kiesés nem zavarja a tévézést.",
+        "tabs": {
+          "label": "A műsoradat forrásai és hozzárendelései",
+          "sources": "Források",
+          "mapping": "Hozzárendelések"
+        },
+        "kind": {
+          "url": "XMLTV-cím",
+          "file": "XMLTV-fájl",
+          "xtream": "az Xtream-hozzáférésből"
+        },
+        "state": {
+          "new": "még nincs betöltve",
+          "ok": "sikeres",
+          "unchanged": "változatlan",
+          "failed": "sikertelen",
+          "held": "visszatartva",
+          "running": "betöltés…"
+        },
+        "outcome": {
+          "running": "fut",
+          "ok": "sikeres",
+          "unchanged": "változatlan",
+          "failed": "sikertelen",
+          "held": "visszatartva"
+        },
+        "fileMissing": "A fájl hiányzik, töltse fel újra",
+        "shift": {
+          "none": "nincs",
+          "minutes_one": "{{count}} perc",
+          "minutes_other": "{{count}} perc",
+          "hours_one": "{{count}} óra",
+          "hours_other": "{{count}} óra",
+          "hoursMinutes": "{{hours}} óra {{minutes}} perc",
+          "later": "később ({{duration}})",
+          "earlier": "korábban ({{duration}})"
+        },
+        "sources": {
+          "add": "EPG-forrás hozzáadása",
+          "caption": "EPG-források",
+          "columns": {
+            "name": "Név",
+            "kind": "Típus",
+            "every": "Időköz",
+            "state": "Utolsó importálás",
+            "channels": "Csatornák",
+            "programmes": "Műsorok",
+            "until": "Érvényes eddig",
+            "order": "Sorrend",
+            "actions": "Műveletek"
+          },
+          "byUpload": "csak új feltöltéssel",
+          "load": "Betöltés most",
+          "loadLabel": "„{{name}}” betöltése most",
+          "test": "Tesztelés",
+          "testLabel": "„{{name}}” tesztelése",
+          "edit": "Szerkesztés",
+          "remove": "Eltávolítás…",
+          "loading": "„{{name}}”: a Slouchcat most tölti be a műsoradatot.",
+          "accepting": "„{{name}}”: a Slouchcat átveszi a visszatartott fájlt.",
+          "ordered": "Sorrend mentve.",
+          "removed": "EPG-forrás eltávolítva: „{{name}}”.",
+          "created": "„{{name}}” hozzáadva. A Slouchcat most tölti be először a műsoradatot.",
+          "saved": "„{{name}}” mentve.",
+          "failedTitle": "Sikertelen importálás („{{name}}”): {{reason}}",
+          "failedBody": "Az eddigi műsoradat aktív marad, és eddig tart: {{until}}. A tévézés zavartalanul működik.",
+          "failedBodyEmpty": "Ebből a forrásból még nincs műsoradat. A tévézés zavartalanul működik.",
+          "retry": "Újratöltés most",
+          "showRuns": "Futások megtekintése",
+          "heldTitle": "„{{name}}”: új fájl visszatartva",
+          "heldBody": "Az új fájl sokkal kevesebb műsort tartalmaz, mint eddig. A Slouchcat megtartja az eddigi műsoradatot, amíg nem dönt. Ha mégis átveszi a fájlt, az lecseréli az eddigit.",
+          "acceptHeld": "Átvétel mégis",
+          "testOf": "Teszt: „{{name}}”",
+          "empty": "Még nincs műsoradat. Nélküle is lehet tévézni, de nincs műsorfüzet, emlékeztető és műsorkeresés.",
+          "orderHelp": "A sorrend csak az automatikus hozzárendelésnél számít: a Slouchcat egy csatorna azonosítóját először a legfelső forrásban keresi.",
+          "stale": "Műsoradat időpontja: {{time}}",
+          "removeTitle": "Eltávolítja az EPG-forrást: „{{name}}”?",
+          "removeData": "Ennek a forrásnak a csatornái ({{channels}}) és műsorai ({{programmes}}) eltűnnek a műsorfüzetből.",
+          "removeMapped_one": "{{number}} csatorna van hozzárendelve. Ezután hozzárendelés nélkül marad, és az automatikus hozzárendelés újra keres neki párt.",
+          "removeMapped_other": "{{number}} csatorna van hozzárendelve. Ezután hozzárendelés nélkül maradnak, és az automatikus hozzárendelés újra keres nekik párt.",
+          "removeTv": "Maga a tévézés tovább működik.",
+          "removeAction": "Eltávolítás",
+          "keptOld": "Az eddigi műsoradat megmarad.",
+          "runCounts": "{{channels}} csatorna · {{programmes}} műsor átvéve",
+          "details": {
+            "site": "Cím",
+            "file": "feltöltött fájl",
+            "xtream": "a forráson keresztül: „{{name}}”",
+            "times": "Időpontok",
+            "next": "Következő lekérés",
+            "asOf": "Utolsó sikeres importálás",
+            "mapped": "Hozzárendelt csatornák",
+            "runs": "Legutóbbi futások",
+            "noRuns": "Még nem volt futás."
+          }
+        },
+        "offer": {
+          "title": "A lista műsoradatot nevez meg: „{{name}}”",
+          "body": "A műsoradat címe: {{site}}. A Slouchcat soha nem kéri le magától, csak ha EPG-forrásként hozzáadja, és csak az internetről, soha nem az otthoni hálózatból.",
+          "action": "Hozzáadás EPG-forrásként"
+        },
+        "form": {
+          "addTitle": "EPG-forrás hozzáadása",
+          "addSubtitle": "Műsoradat XMLTV formátumban",
+          "editTitle": "EPG-forrás módosítása: „{{name}}”",
+          "close": "Bezárás",
+          "name": "Név",
+          "nameHelp": "Ezen a néven jelenik meg a forrás az adminisztrációban.",
+          "nameMissing": "Adjon nevet a forrásnak.",
+          "kind": "Honnan származik a műsoradat?",
+          "kindHelp": {
+            "url": "A Slouchcat rendszeresen lekéri a fájlt erről a címről.",
+            "file": "Egy feltöltött fájl. Csak új feltöltéssel változik.",
+            "xtream": "A Slouchcat ugyanazon az Xtream-hozzáférésen keresztül kéri le a műsoradatot, mint a csatornalistát. A hozzáférési adatok csak ott vannak tárolva."
+          },
+          "offerName": "Műsoradat innen: „{{name}}”",
+          "offerLabel": "Cím a listából: „{{name}}”",
+          "offerChip": "a listából",
+          "offerHelp": "Csak internetes címek. A Slouchcat csak a forrás hozzáadása után kéri le.",
+          "offerOther": "Másik cím megadása",
+          "url": "Az XMLTV-fájl címe",
+          "urlHelp": "http vagy https. A tömörített fájlokat (gzip, zip, bzip2) a Slouchcat maga olvassa be. Mentés után csak a séma, a gazdagép és a port látszik.",
+          "urlMissing": "Adja meg az XMLTV-fájl címét.",
+          "file": "XMLTV-fájl",
+          "fileStored": "Egy fájl el van tárolva.",
+          "fileHelp": "Legfeljebb 1 GB, tömörítve is (gzip, pontosan egy fájlt tartalmazó zip, bzip2). A Slouchcat a tartalom alapján ismeri fel a formátumot.",
+          "fileTooLarge": "A fájl nagyobb 1 GB-nál.",
+          "xtream": "Xtream-hozzáférés",
+          "xtreamHelp": "A műsoradat ennek a forrásnak a hozzáférési adataival érkezik; a forrás rögzített céljai az otthoni hálózatban itt is érvényesek.",
+          "xtreamPick": "Hozzáférés kiválasztása",
+          "xtreamMissing": "Válassza ki az Xtream-hozzáférést.",
+          "noXtream": "Még nincs Xtream-forrás. Először adja hozzá a „Források” alatt.",
+          "panels": {
+            "times": "Lekérés és időpontok"
+          },
+          "noInterval": "csak új feltöltéssel",
+          "zoneSummary": "Időzóna nélküli időpontok: {{zone}}",
+          "shiftSummary": "Időkorrekció: {{shift}}",
+          "every": "Frissítés",
+          "everyHelp": "Alapértelmezés: 24 óránként. A legtöbb forrás naponta egyszer újítja meg az adatait.",
+          "zone": "Az időzóna nélküli időpontok értelmezése",
+          "zoneHelp": "Csak az UTC-eltolás nélküli időpontokra vonatkozik. Az XMLTV ilyenkor UTC-t ír elő; a Slouchcat soha nem találgatja az időzónát.",
+          "zoneUtc": "UTC (alapértelmezett)",
+          "shift": "Időkorrekció",
+          "shiftHelp": "Csak hibás időpontokat adó forrásokhoz. A forrás minden időpontjára hat. Az eredményt a „Forrás tesztelése” gombbal ellenőrizze.",
+          "testTitle": "Forrás tesztelése",
+          "testHelp": "A Slouchcat legfeljebb az első 5 MB-ot olvassa be, semmit nem tárol, és megmutatja, mi megy most e forrás szerint.",
+          "save": "Mentés",
+          "create": "Forrás hozzáadása",
+          "revokeImport": "A forrás folyamatban lévő importálása megszakad."
+        },
+        "test": {
+          "action": "Forrás tesztelése",
+          "failed": "Sikertelen teszt",
+          "ok": "Műsoradat felismerve",
+          "offset": "(a kibontott fájl {{offset}}. bájtjánál)",
+          "compression": "Tömörítés",
+          "packed": {
+            "none": "nincs tömörítve",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "Beolvasva",
+          "truncated": "csak a fájl eleje",
+          "channels": "Csatornák",
+          "programmes": "Műsorok",
+          "span": "Időszak",
+          "spanValue": "{{from}} – {{to}}",
+          "offsets": "UTC-eltolás a fájlban",
+          "noOffsets": "nincs; az időpontok értelmezése: {{zone}}",
+          "nowTitle": "E forrás szerint most megy",
+          "nowNone": "A beolvasott részben most nem megy semmi.",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "most semmi"
+        },
+        "held": {
+          "noProgrammes": "Visszatartva: nincs műsor a hozzárendelt csatornákhoz",
+          "shrunk": "Visszatartva: csak {{after}} műsor a korábbi {{before}} helyett"
+        },
+        "counters": {
+          "title_missing_one": "{{number}} cím nélküli műsor kihagyva",
+          "title_missing_other": "{{number}} cím nélküli műsor kihagyva",
+          "start_invalid_one": "{{number}} olvashatatlan kezdetű műsor kihagyva",
+          "start_invalid_other": "{{number}} olvashatatlan kezdetű műsor kihagyva",
+          "stop_before_start_one": "{{number}} műsor kihagyva, mert a vége a kezdete előtt van",
+          "stop_before_start_other": "{{number}} műsor kihagyva, mert a vége a kezdete előtt van",
+          "too_long_one": "{{number}} 24 óránál hosszabb műsor kihagyva",
+          "too_long_other": "{{number}} 24 óránál hosszabb műsor kihagyva",
+          "very_short_one": "{{number}} 1 percnél rövidebb műsor",
+          "very_short_other": "{{number}} 1 percnél rövidebb műsor",
+          "end_derived_one": "{{number}} vég nélküli műsor: a vége a következő műsorból számítva",
+          "end_derived_other": "{{number}} vég nélküli műsor: a vége a következő műsorból számítva",
+          "end_unknown_one": "{{number}} ismeretlen végű műsor",
+          "end_unknown_other": "{{number}} ismeretlen végű műsor",
+          "time_derived_one": "{{number}} időpont áthelyezve a nyári időszámítás hézagában ({{zone}})",
+          "time_derived_other": "{{number}} időpont áthelyezve a nyári időszámítás hézagában ({{zone}})",
+          "time_ambiguous_one": "{{number}} időpont értelmezve az óraátállítás kétszer előforduló órájában ({{zone}})",
+          "time_ambiguous_other": "{{number}} időpont értelmezve az óraátállítás kétszer előforduló órájában ({{zone}})",
+          "overlap_one": "{{number}} átfedés",
+          "overlap_other": "{{number}} átfedés",
+          "duplicate_one": "{{number}} ismétlődő műsor eltávolítva",
+          "duplicate_other": "{{number}} ismétlődő műsor eltávolítva",
+          "unknown_channel_one": "{{number}} ismeretlen csatornához tartozó műsor kihagyva",
+          "unknown_channel_other": "{{number}} ismeretlen csatornákhoz tartozó műsor kihagyva",
+          "control_chars_one": "{{number}} nem megengedett vezérlőkarakter eltávolítva",
+          "control_chars_other": "{{number}} nem megengedett vezérlőkarakter eltávolítva",
+          "truncated_one": "{{number}} túl hosszú érték lerövidítve",
+          "truncated_other": "{{number}} túl hosszú érték lerövidítve",
+          "over_daily_cap_one": "{{number}} műsor kihagyva a csatornánkénti napi 500 felett",
+          "over_daily_cap_other": "{{number}} műsor kihagyva a csatornánkénti napi 500 felett",
+          "other": "{{rule}}: {{number}}"
+        },
+        "search": {
+          "label": "EPG-csatorna keresése",
+          "placeholder": "például „ZDFinfo”",
+          "min": "Adjon meg legalább két karaktert.",
+          "none": "Nem található EPG-csatorna.",
+          "results": "Találatok",
+          "noNext": "nincs műsor a következő órákban",
+          "pick": "Hozzárendelés",
+          "pickLabel": "„{{name}}”: {{channel}} hozzárendelése innen: „{{source}}”",
+          "help": "Csatornánként pontosan egy forrás érvényes. A választás „kézzel” hozzárendelésnek számít, és minden frissítés után megmarad.",
+          "title": "EPG-csatorna kiválasztása: „{{name}}”",
+          "subtitle": "Keresés az összes EPG-forrás összes csatornájában"
+        },
+        "mapping": {
+          "intro": "Melyik műsoradat melyik csatornához tartozik. Csatornánként pontosan egy EPG-csatorna.",
+          "channelWithId": "{{name}} ({{id}})",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "azonos Xtream-azonosító",
+            "tvg_id": "azonos azonosító (tvg-id)",
+            "suggestion": "javaslat megerősítve",
+            "admin": "kézzel kiválasztva",
+            "rank": "hasonló név (pontszám: {{rank}})",
+            "none": "szándékosan műsoradat nélkül",
+            "missing": "nem található megfelelő csatorna"
+          },
+          "columns": {
+            "channel": "Csatorna",
+            "target": "Hozzárendelés",
+            "mode": "Típus",
+            "reason": "Ok",
+            "preview": "Előnézet",
+            "actions": "Műveletek"
+          },
+          "mode": {
+            "auto": "automatikus",
+            "suggested": "bizonytalan",
+            "manual": "kézzel",
+            "missing": "hiányzik",
+            "none": "szándékosan nincs",
+            "orphaned": "árva"
+          },
+          "filter": {
+            "label": "Hozzárendelések szűrése",
+            "all": "Mind",
+            "auto": "Automatikus, biztos",
+            "suggested": "Bizonytalan",
+            "manual": "Kézzel",
+            "missing": "Hiányzik",
+            "none": "Szándékosan nincs",
+            "orphaned": "Árva"
+          },
+          "inactive": "inaktív",
+          "suggestion": "Javaslat: {{target}}",
+          "noTarget": "nincs hozzárendelve",
+          "orphanedSince": "{{time}} óta hiányzik a forrásból",
+          "noPreview": "nincs műsor a következő órákban",
+          "confirm": "Megerősítés",
+          "confirmLabel": "Javaslat megerősítése: „{{name}}”",
+          "change": "Módosítás…",
+          "changeLabel": "Hozzárendelés módosítása: „{{name}}”",
+          "remove": "Hozzárendelés eltávolítása",
+          "without": "Műsoradat nélkül",
+          "confirmed": "Hozzárendelés megerősítve: „{{name}}”; mostantól „kézzel” hozzárendelésnek számít.",
+          "acceptedAll_one": "{{number}} javaslat elfogadva.",
+          "acceptedAll_other": "{{number}} javaslat elfogadva.",
+          "removed": "Hozzárendelés eltávolítva: „{{name}}”.",
+          "withoutDone": "„{{name}}” szándékosan műsoradat nélkül marad.",
+          "saved": "„{{name}}” mostantól ehhez van hozzárendelve: „{{target}}”.",
+          "waiting_one": "{{number}} javaslat ellenőrzésre vár",
+          "waiting_other": "{{number}} javaslat ellenőrzésre vár",
+          "waitingBody": "Javaslatnál csak a név egyezik. A Slouchcat név alapján soha nem rendel hozzá magától, hogy egyetlen csatorna se kapjon csendben hibás műsoradatot. Erősítse meg egyenként, vagy fogadja el az összes egyértelműt.",
+          "showSuggested": "Javaslatok megtekintése",
+          "acceptAll": "Összes biztos elfogadása",
+          "acceptAllTitle": "Elfogadja az összes egyértelmű javaslatot?",
+          "acceptAllBody": "Minden olyan javaslat, amelynél pontosan egy EPG-csatorna viseli ugyanazt a nevet (pontszám: 90), „kézzel” hozzárendeléssé válik. Ez minden frissítés után megmarad. Előbb ellenőrizze a javaslatokat a listában.",
+          "acceptAllAction": "Elfogadás",
+          "search": "Csatornák keresése",
+          "searchPlaceholder": "A csatorna neve",
+          "noMatch": "Egy hozzárendelés sem felel meg a szűrőnek és a keresésnek.",
+          "empty": "Még nincsenek csatornák. Először adjon hozzá egy forrást.",
+          "showAll": "Összes megjelenítése",
+          "count_one": "{{number}} csatorna",
+          "count_other": "{{number}} csatorna",
+          "caption": "A csatornák hozzárendelései",
+          "oneSource": "Csatornánként pontosan egy forrás érvényes. A kézi hozzárendelések a források és a műsoradat minden frissítése után megmaradnak.",
+          "auto": "Automatikus hozzárendelés",
+          "autoDone_one": "{{mapped}} csatorna hozzárendelve, {{remaining}} hozzárendelés nélkül marad.",
+          "autoDone_other": "{{mapped}} csatorna hozzárendelve, {{remaining}} hozzárendelés nélkül marad."
+        },
+        "editor": {
+          "suggestion": "Javaslat",
+          "until": "Műsoradat vége",
+          "none": "Ennek a csatornának szándékosan nincs műsoradata.",
+          "next": "A következő műsorok",
+          "noNext": "Ebben az időszakban nincs műsoradat.",
+          "confirm": "Javaslat elfogadása",
+          "change": "Másik EPG-csatorna kiválasztása"
+        },
+        "settings": {
+          "title": "Beállítások",
+          "daysMeta_one": "Előretekintés: {{count}} nap",
+          "daysMeta_other": "Előretekintés: {{count}} nap",
+          "lookbackMeta_one": "Visszatekintés: {{count}} óra",
+          "lookbackMeta_other": "Visszatekintés: {{count}} óra",
+          "daysValue_one": "{{count}} nap",
+          "daysValue_other": "{{count}} nap",
+          "lookbackValue_one": "{{count}} óra",
+          "lookbackValue_other": "{{count}} óra",
+          "imagesOn": "műsorképek bekapcsolva",
+          "imagesOff": "műsorképek kikapcsolva",
+          "days": "Előretekintés",
+          "daysHelp": "Ilyen messzire mutat előre a műsorfüzet. A később kezdődő műsorokat a Slouchcat nem veszi át.",
+          "lookback": "Visszatekintés",
+          "lookbackHelp": "Ennyi ideig maradnak láthatók a lejárt műsorok, például „ekkor ment: …” formában.",
+          "images": "Műsorképek betöltése",
+          "imagesHelp": "A Slouchcat maga kéri le a műsorok képeit, csak az internetről, és a kiszolgálón keresztül adja tovább őket. Kikapcsolva: nincsenek műsorképek, kevesebb a lekérés.",
+          "tvRuns": "A műsoradat kiesése nem érinti a tévézést. Ilyenkor csak a műsorfüzet, az emlékeztetők és a műsorkeresés lehet elavult.",
+          "backup": "A műsoradat külön fájlban van, és nem része a biztonsági mentésnek. Visszaállítás után a Slouchcat újra betölti; a feltöltött fájlokat újra fel kell tölteni.",
+          "save": "Beállítások mentése",
+          "saved": "Beállítások mentve."
+        }
       }
     },
     "editor": {
@@ -5548,6 +5914,9 @@
       },
       "wishes": {
         "title": "Kívánságok"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6636,7 +7005,8 @@
         "title": "Élő TV a biztonsági mentésben",
         "summary": "Források és csatornák, pufferek nélkül",
         "holds": "A felvételek és a pufferek nem részei a biztonsági mentésnek. A források, a csatornák, a hozzárendelések és az ütemezések mentésre kerülnek.",
-        "secrets": "A titkos adatok nélküli biztonsági mentés kiüríti a források hozzáférési adatait. Visszaállítás után a források hozzáférését újra meg kell adnia."
+        "secrets": "A titkos adatok nélküli biztonsági mentés kiüríti a források hozzáférési adatait. Visszaállítás után a források hozzáférését újra meg kell adnia.",
+        "epg": "A műsoradat külön fájlban van, és visszaállítás után újra betöltődik."
       }
     },
     "restart": {
@@ -7321,6 +7691,26 @@
           "name": "Csatornalisták ütemezés szerint",
           "description": "Percenként ellenőrzi, mely források esedékesek, és mindegyikhez elindít egy frissítést.",
           "trigger": "Ütemezés percenként: „Automatikus frissítés” beállítású források"
+        },
+        "livetv_epg_poll": {
+          "name": "Műsoradat ütemezés szerint",
+          "description": "Ellenőrzi, mely EPG-források esedékesek, és mindegyikhez elindít egy importálást.",
+          "trigger": "Ütemezés 15 percenként: időközzel rendelkező EPG-források"
+        },
+        "livetv_epg_import": {
+          "name": "Műsoradat betöltése",
+          "description": "Lekéri egy EPG-forrás fájlját, darabonként beolvassa, és csatornánként lecseréli a műsorokat. Hiba esetén az eddigi műsoradat megmarad.",
+          "trigger": "az EPG-forrás időköze, „Betöltés most”, egy forrás hozzáadása és „Átvétel mégis”"
+        },
+        "livetv_epg_reconcile": {
+          "name": "Emlékeztetők igazítása a műsorváltozásokhoz",
+          "description": "Importálás után összeveti az emlékeztetőket az új műsoradattal: az áthelyezett műsorok magukkal viszik az emlékeztetőjüket, az eltűntek jelzik ezt.",
+          "trigger": "a műsoradat minden importálása után"
+        },
+        "livetv_reminder_fire": {
+          "name": "Emlékeztető kézbesítése",
+          "description": "A kezdés előtt jelzi a műsort a csengőnél és a fiók értesítési csatornáin.",
+          "trigger": "emlékeztetőnként a választott időpontban"
         }
       },
       "tabs": {
@@ -7354,7 +7744,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "A frissítés szünetel",
-      "livetvPause": "A szüneteltetés leállítja az importálásokat és az ellenőrzéseket, a vételt soha.",
+      "livetvPause": "A szüneteltetés leállítja az importálásokat, az ellenőrzéseket és az emlékeztetőket, a vételt soha.",
       "filter": {
         "label": "Feladattípusok szűrése állapot szerint",
         "all": "Mind",
@@ -8862,7 +9252,8 @@
         "wish_status": "Kívánságok: jóváhagyva, elutasítva, sikertelen",
         "wish_review": "Kívánságok: jóváhagyás szükséges",
         "help": "Mikor küldjön üzenetet.",
-        "helpAdmin": "Mikor küldjön üzenetet. A „Hibák” csak a rendszergazdáknak szól."
+        "helpAdmin": "Mikor küldjön üzenetet. A „Hibák” csak a rendszergazdáknak szól.",
+        "live_reminder": "Élő TV: emlékeztetők"
       },
       "unavailable": {
         "body": "A fő felhasználó ezt a csatornát az adminisztrációban, az Integrációk alatt állítja be.",

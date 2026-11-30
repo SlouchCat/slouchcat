@@ -2385,7 +2385,12 @@
         "drm": "受复制保护的串流（DRM）。",
         "url_missing": "缺少地址。",
         "bad_url": "地址无效。",
-        "name_missing": "缺少名称。"
+        "name_missing": "缺少名称。",
+        "format_unknown": "无法识别格式。",
+        "nested_compression": "文件经过多重压缩。Slouchcat 只解压一层。",
+        "zip_entries": "zip 压缩包必须只包含一个文件。",
+        "charset_unknown": "未知的字符集。",
+        "not_xmltv": "该文件不是 XMLTV 文件。"
       },
       "duration": {
         "days": "{{days}} 天 {{hours}} 小时",
@@ -2443,7 +2448,8 @@
         "steps": {
           "source": "添加源",
           "channels": "检查频道",
-          "accounts": "为账户开通"
+          "accounts": "为账户开通",
+          "epg": "添加节目数据"
         }
       },
       "attention": {
@@ -2457,12 +2463,19 @@
           "source_host_mismatch": "源“{{source}}”指向来源地址之外的主机；不会向这些主机发送登录凭据。",
           "other": "电视直播自 {{time}} 起有提示。",
           "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到组播数据包。可能缺少用于组播的网络。请参阅安装指南。",
-          "source_held": "源“{{source}}”的新列表已暂缓：一次变化太多。原有频道保持不变。"
+          "source_held": "源“{{source}}”的新列表已暂缓：一次变化太多。原有频道保持不变。",
+          "epg_import_failed": "无法加载节目数据“{{source}}”：{{reason}}之前的节目数据仍然保留。",
+          "epg_held": "“{{source}}”的新文件已暂缓：其中的节目比之前少很多。之前的节目数据仍然保留。",
+          "channels_without_epg_other": "{{count}} 个已启用的频道没有节目数据。",
+          "reminders_paused": "提醒正在等待：任务类型“发送提醒”已暂停。"
         },
         "link": {
           "diagnostics": "打开诊断",
           "source": "查看源",
-          "edit": "编辑源"
+          "edit": "编辑源",
+          "epgSource": "打开节目数据",
+          "mapping": "打开对应关系",
+          "jobs": "打开后台任务"
         },
         "all": "电视直播中的全部"
       },
@@ -2503,6 +2516,16 @@
           "ring": "内存中的启动缓冲",
           "ringOf": "{{used}} / {{budget}}",
           "missing": "–（此系统上不可用）"
+        },
+        "epg": {
+          "title": "节目数据",
+          "open": "打开 EPG",
+          "none": "还没有节目数据。电视照常播放。",
+          "asOf": "数据时间",
+          "until": "覆盖至",
+          "sources": "源",
+          "warnings": "警告",
+          "without": "没有节目数据的已启用频道"
         }
       },
       "sources": {
@@ -2926,7 +2949,8 @@
           "streams": "源",
           "technical": "技术信息",
           "availability": "可用性",
-          "usage": "使用情况"
+          "usage": "使用情况",
+          "epg": "节目数据"
         },
         "name": "名称",
         "resetName": "恢复为源中的名称",
@@ -3301,8 +3325,10 @@
           "short": {
             "tcp": "HTTP",
             "udp": "UDP/RTP"
-          }
-        }
+          },
+          "epgOnly": "仅通过 HTTP 或 HTTPS 获取：EPG 源以这种方式获取文件。"
+        },
+        "epgIntro": "请逐个允许此 EPG 源从中获取文件的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 8080。对于主机名，Slouchcat 会在检查时解析。Loopback 和服务器本身始终不允许。"
       },
       "refresh": {
         "byHand": "仅手动",
@@ -3458,7 +3484,8 @@
           "name": "名称",
           "logo": "台标",
           "number": "编号",
-          "countryLanguageCategories": "国家/地区、语言、分类"
+          "countryLanguageCategories": "国家/地区、语言、分类",
+          "epg": "节目数据来自"
         },
         "from": "来自“{{name}}”",
         "logoOf": "“{{name}}”的台标",
@@ -3473,6 +3500,318 @@
         "viewers_other": "当前有 {{number}} 位观众正在观看将被合并掉的频道之一。合并后，播放会在 5 秒内结束。",
         "action": "合并",
         "done_other": "“{{name}}”现在按此顺序有 {{number}} 个源。"
+      },
+      "epg": {
+        "title": "EPG",
+        "intro": "用于节目指南、提醒和节目搜索的节目数据。即使出现故障，也不会影响电视播放。",
+        "tabs": {
+          "label": "节目数据的源和对应关系",
+          "sources": "源",
+          "mapping": "对应关系"
+        },
+        "kind": {
+          "url": "XMLTV 地址",
+          "file": "XMLTV 文件",
+          "xtream": "来自 Xtream 访问"
+        },
+        "state": {
+          "new": "从未加载",
+          "ok": "成功",
+          "unchanged": "无变化",
+          "failed": "失败",
+          "held": "已暂缓",
+          "running": "正在加载…"
+        },
+        "outcome": {
+          "running": "进行中",
+          "ok": "成功",
+          "unchanged": "无变化",
+          "failed": "失败",
+          "held": "已暂缓"
+        },
+        "fileMissing": "文件缺失，请重新上传",
+        "shift": {
+          "none": "无",
+          "minutes_other": "{{count}} 分钟",
+          "hours_other": "{{count}} 小时",
+          "hoursMinutes": "{{hours}} 小时 {{minutes}} 分钟",
+          "later": "延后 {{duration}}",
+          "earlier": "提前 {{duration}}"
+        },
+        "sources": {
+          "add": "添加 EPG 源",
+          "caption": "EPG 源",
+          "columns": {
+            "name": "名称",
+            "kind": "类型",
+            "every": "间隔",
+            "state": "上次导入",
+            "channels": "频道",
+            "programmes": "节目",
+            "until": "覆盖至",
+            "order": "顺序",
+            "actions": "操作"
+          },
+          "byUpload": "仅在重新上传时",
+          "load": "立即加载",
+          "loadLabel": "立即加载“{{name}}”",
+          "test": "测试",
+          "testLabel": "测试“{{name}}”",
+          "edit": "编辑",
+          "remove": "移除…",
+          "loading": "“{{name}}”：Slouchcat 正在加载节目数据。",
+          "accepting": "“{{name}}”：Slouchcat 正在采用已暂缓的文件。",
+          "ordered": "已保存顺序。",
+          "removed": "已移除 EPG 源“{{name}}”。",
+          "created": "已添加“{{name}}”。Slouchcat 正在首次加载节目数据。",
+          "saved": "已保存“{{name}}”。",
+          "failedTitle": "导入“{{name}}”失败：{{reason}}",
+          "failedBody": "之前的节目数据仍然有效，覆盖至 {{until}}。电视照常播放。",
+          "failedBodyEmpty": "此源还没有节目数据。电视照常播放。",
+          "retry": "立即重新加载",
+          "showRuns": "查看运行记录",
+          "heldTitle": "“{{name}}”：新文件已暂缓",
+          "heldBody": "新文件中的节目比之前少很多。在你作出决定之前，Slouchcat 会保留之前的节目数据。如果仍然采用该文件，它将替换之前的数据。",
+          "acceptHeld": "仍然采用",
+          "testOf": "测试“{{name}}”",
+          "empty": "还没有节目数据。没有节目数据也能看电视，但节目指南、提醒和节目搜索将无法使用。",
+          "orderHelp": "顺序只影响自动对应：Slouchcat 会先在最上面的源中查找频道的 ID。",
+          "stale": "{{time}} 的节目数据",
+          "removeTitle": "要移除 EPG 源“{{name}}”吗？",
+          "removeData": "此源的 {{channels}} 个频道和 {{programmes}} 个节目将从节目指南中消失。",
+          "removeMapped_other": "有 {{number}} 个频道对应到此源。移除后这些频道将没有对应，自动对应会重新为它们查找。",
+          "removeTv": "电视本身会继续播放。",
+          "removeAction": "移除",
+          "keptOld": "之前的节目数据仍然保留。",
+          "runCounts": "已采用 {{channels}} 个频道 · {{programmes}} 个节目",
+          "details": {
+            "site": "地址",
+            "file": "上传的文件",
+            "xtream": "通过源“{{name}}”",
+            "times": "时间",
+            "next": "下次获取",
+            "asOf": "上次成功导入",
+            "mapped": "已对应的频道",
+            "runs": "最近的运行",
+            "noRuns": "还没有运行记录。"
+          }
+        },
+        "offer": {
+          "title": "列表“{{name}}”指定了节目数据",
+          "body": "节目数据地址：{{site}}。Slouchcat 从不自行获取，只有在你将其添加为 EPG 源时才会获取，而且只从互联网获取，从不访问家庭网络。",
+          "action": "添加为 EPG 源"
+        },
+        "form": {
+          "addTitle": "添加 EPG 源",
+          "addSubtitle": "XMLTV 格式的节目数据",
+          "editTitle": "更改 EPG 源“{{name}}”",
+          "close": "关闭",
+          "name": "名称",
+          "nameHelp": "该源在管理页面中以此名称显示。",
+          "nameMissing": "请为源命名。",
+          "kind": "节目数据从哪里来？",
+          "kindHelp": {
+            "url": "Slouchcat 会定期从此地址获取文件。",
+            "file": "由你上传的文件。只有重新上传后才会更改。",
+            "xtream": "Slouchcat 通过与频道列表相同的 Xtream 访问获取节目数据。登录凭据只保存在那里。"
+          },
+          "offerName": "来自“{{name}}”的节目数据",
+          "offerLabel": "来自列表“{{name}}”的地址",
+          "offerChip": "来自列表",
+          "offerHelp": "仅限互联网地址。添加源之后，Slouchcat 才会访问该地址。",
+          "offerOther": "输入其他地址",
+          "url": "XMLTV 文件地址",
+          "urlHelp": "http 或 https。压缩文件（gzip、zip、bzip2）由 Slouchcat 自行读取。保存后只显示协议、主机和端口。",
+          "urlMissing": "请输入 XMLTV 文件的地址。",
+          "file": "XMLTV 文件",
+          "fileStored": "已保存一个文件。",
+          "fileHelp": "最大 1 GB，也可以是压缩文件（gzip、只含一个文件的 zip、bzip2）。Slouchcat 根据内容识别格式。",
+          "fileTooLarge": "文件超过 1 GB。",
+          "xtream": "Xtream 访问",
+          "xtreamHelp": "节目数据通过此源的登录凭据获取；其家庭网络中的固定目标在此同样适用。",
+          "xtreamPick": "选择访问",
+          "xtreamMissing": "请选择 Xtream 访问。",
+          "noXtream": "还没有 Xtream 源。请先在“源”中添加。",
+          "panels": {
+            "times": "获取和时间"
+          },
+          "noInterval": "仅在重新上传时",
+          "zoneSummary": "无偏移的时间：{{zone}}",
+          "shiftSummary": "时间调整：{{shift}}",
+          "every": "更新",
+          "everyHelp": "默认：每 24 小时。大多数源每天更新一次数据。",
+          "zone": "无偏移的时间所用时区",
+          "zoneHelp": "仅适用于没有偏移的时间。此时 XMLTV 要求使用 UTC；Slouchcat 从不猜测时区。",
+          "zoneUtc": "UTC（默认）",
+          "shift": "时间调整",
+          "shiftHelp": "仅用于时间错误的源。会作用于此源的所有时间。请用“测试源”检查结果。",
+          "testTitle": "测试源",
+          "testHelp": "Slouchcat 最多读取前 5 MB，不保存任何内容，并按此源显示现在正在播出的节目。",
+          "save": "保存",
+          "create": "添加源",
+          "revokeImport": "此源正在进行的导入将中止。"
+        },
+        "test": {
+          "action": "测试源",
+          "failed": "测试失败",
+          "ok": "已识别节目数据",
+          "offset": "（位于解压后文件的第 {{offset}} 字节）",
+          "compression": "压缩",
+          "packed": {
+            "none": "未压缩",
+            "gzip": "gzip",
+            "zip": "zip",
+            "bzip2": "bzip2"
+          },
+          "read": "已读取",
+          "truncated": "仅文件开头",
+          "channels": "频道",
+          "programmes": "节目",
+          "span": "时间范围",
+          "spanValue": "{{from}} 至 {{to}}",
+          "offsets": "文件中的偏移",
+          "noOffsets": "无；时间按 {{zone}} 处理",
+          "nowTitle": "根据此源，现在正在播出",
+          "nowNone": "已读取的部分中现在没有节目播出。",
+          "nowValue": "{{time}} {{title}}",
+          "nowNothing": "现在没有节目"
+        },
+        "held": {
+          "noProgrammes": "已暂缓：已对应的频道没有节目",
+          "shrunk": "已暂缓：只有 {{after}} 个节目，之前为 {{before}} 个"
+        },
+        "counters": {
+          "title_missing_other": "已跳过 {{number}} 个无标题的节目",
+          "start_invalid_other": "已跳过 {{number}} 个开始时间无法读取的节目",
+          "stop_before_start_other": "已跳过 {{number}} 个结束早于开始的节目",
+          "too_long_other": "已跳过 {{number}} 个超过 24 小时的节目",
+          "very_short_other": "{{number}} 个短于 1 分钟的节目",
+          "end_derived_other": "{{number}} 个节目没有结束时间：结束时间取自下一个节目",
+          "end_unknown_other": "{{number}} 个节目结束时间未知",
+          "time_derived_other": "已调整 {{number}} 个落在夏令时空档中的时间（{{zone}}）",
+          "time_ambiguous_other": "已解读 {{number}} 个落在时钟回拨重复一小时内的时间（{{zone}}）",
+          "overlap_other": "{{number}} 处重叠",
+          "duplicate_other": "已移除 {{number}} 个重复的节目",
+          "unknown_channel_other": "已跳过 {{number}} 个属于未知频道的节目",
+          "control_chars_other": "已移除 {{number}} 个不允许的控制字符",
+          "truncated_other": "已缩短 {{number}} 个过长的值",
+          "over_daily_cap_other": "已跳过 {{number}} 个超出每频道每天 500 个上限的节目",
+          "other": "{{rule}}：{{number}}"
+        },
+        "search": {
+          "label": "搜索 EPG 频道",
+          "placeholder": "例如“ZDFinfo”",
+          "min": "请至少输入两个字符。",
+          "none": "未找到 EPG 频道。",
+          "results": "结果",
+          "noNext": "接下来几小时没有节目",
+          "pick": "对应",
+          "pickLabel": "将“{{source}}”中的 {{channel}} 对应到“{{name}}”",
+          "help": "每个频道只使用一个源。此选择视为“手动”，每次更新后都会保留。",
+          "title": "为“{{name}}”选择 EPG 频道",
+          "subtitle": "在所有 EPG 源的全部频道中搜索"
+        },
+        "mapping": {
+          "intro": "哪些节目数据属于哪个频道。每个频道只对应一个 EPG 频道。",
+          "channelWithId": "{{name}}（{{id}}）",
+          "target": "{{source}} › {{channel}}",
+          "reason": {
+            "xtream_id": "相同的 Xtream ID",
+            "tvg_id": "相同的 ID（tvg-id）",
+            "suggestion": "已确认建议",
+            "admin": "手动选择",
+            "rank": "名称相似（等级 {{rank}}）",
+            "none": "刻意不设节目数据",
+            "missing": "未找到匹配的频道"
+          },
+          "columns": {
+            "channel": "频道",
+            "target": "对应",
+            "mode": "类型",
+            "reason": "原因",
+            "preview": "预览",
+            "actions": "操作"
+          },
+          "mode": {
+            "auto": "自动",
+            "suggested": "不确定",
+            "manual": "手动",
+            "missing": "缺失",
+            "none": "刻意不设",
+            "orphaned": "孤立"
+          },
+          "filter": {
+            "label": "筛选对应关系",
+            "all": "全部",
+            "auto": "自动（可靠）",
+            "suggested": "不确定",
+            "manual": "手动",
+            "missing": "缺失",
+            "none": "刻意不设",
+            "orphaned": "孤立"
+          },
+          "inactive": "未启用",
+          "suggestion": "建议：{{target}}",
+          "noTarget": "未对应",
+          "orphanedSince": "自 {{time}} 起已不在源中",
+          "noPreview": "接下来几小时没有节目",
+          "confirm": "确认",
+          "confirmLabel": "确认“{{name}}”的建议",
+          "change": "更改…",
+          "changeLabel": "更改“{{name}}”的对应",
+          "remove": "移除对应",
+          "without": "不设节目数据",
+          "confirmed": "已确认“{{name}}”的对应；现在视为“手动”。",
+          "acceptedAll_other": "已采用 {{number}} 条建议。",
+          "removed": "已移除“{{name}}”的对应。",
+          "withoutDone": "“{{name}}”将刻意不设节目数据。",
+          "saved": "“{{name}}”现在对应到“{{target}}”。",
+          "waiting_other": "{{number}} 条建议等待你审核",
+          "waitingBody": "建议只是名称相同。Slouchcat 从不仅凭名称自行对应，以免频道在不知不觉中得到错误的节目数据。请逐条确认，或采用所有唯一的建议。",
+          "showSuggested": "查看建议",
+          "acceptAll": "采用所有可靠建议",
+          "acceptAllTitle": "要采用所有唯一的建议吗？",
+          "acceptAllBody": "凡是恰好有一个同名 EPG 频道的建议（等级 90），都会成为“手动”对应。每次更新后都会保留。请先在列表中检查这些建议。",
+          "acceptAllAction": "采用",
+          "search": "搜索频道",
+          "searchPlaceholder": "频道名称",
+          "noMatch": "没有符合筛选和搜索条件的对应。",
+          "empty": "还没有频道。请先添加源。",
+          "showAll": "显示全部",
+          "count_other": "{{number}} 个频道",
+          "caption": "频道的对应关系",
+          "oneSource": "每个频道只使用一个源。手动对应在源和节目数据每次更新后都会保留。",
+          "auto": "自动对应",
+          "autoDone_other": "已对应 {{mapped}} 个频道，{{remaining}} 个仍未对应。"
+        },
+        "editor": {
+          "suggestion": "建议",
+          "until": "节目数据覆盖至",
+          "none": "此频道刻意不设节目数据。",
+          "next": "接下来的节目",
+          "noNext": "这段时间没有节目数据。",
+          "confirm": "采用建议",
+          "change": "选择其他 EPG 频道"
+        },
+        "settings": {
+          "title": "设置",
+          "daysMeta_other": "预览 {{count}} 天",
+          "lookbackMeta_other": "过往 {{count}} 小时",
+          "daysValue_other": "{{count}} 天",
+          "lookbackValue_other": "{{count}} 小时",
+          "imagesOn": "节目图片已开启",
+          "imagesOff": "节目图片已关闭",
+          "days": "预览范围",
+          "daysHelp": "节目指南最远显示到未来的这个时间。开始时间更晚的节目，Slouchcat 不会导入。",
+          "lookback": "过往节目显示",
+          "lookbackHelp": "已结束的节目保持可见的时长，例如显示为“曾于…播出”。",
+          "images": "加载节目图片",
+          "imagesHelp": "Slouchcat 自行获取节目图片，仅从互联网获取，并通过服务器转发。关闭：没有节目图片，获取次数更少。",
+          "tvRuns": "节目数据出现故障不会影响电视播放。届时只有节目指南、提醒和节目搜索可能过时。",
+          "backup": "节目数据保存在单独的文件中，不包含在备份内。恢复后 Slouchcat 会重新加载；上传的文件需要你重新上传。",
+          "save": "保存设置",
+          "saved": "已保存设置。"
+        }
       }
     },
     "editor": {
@@ -5310,6 +5649,9 @@
       },
       "wishes": {
         "title": "心愿"
+      },
+      "liveEpg": {
+        "title": "EPG"
       }
     },
     "server": {
@@ -6364,7 +6706,8 @@
         "title": "备份中的电视直播",
         "summary": "源和频道，不含缓冲",
         "holds": "录制内容和缓冲不包含在备份中。备份包括源、频道、对应关系和计划。",
-        "secrets": "不含机密的备份会清空源的登录凭据。恢复后，你需要重新输入源的访问信息。"
+        "secrets": "不含机密的备份会清空源的登录凭据。恢复后，你需要重新输入源的访问信息。",
+        "epg": "节目数据保存在单独的文件中，恢复后会重新加载。"
       }
     },
     "restart": {
@@ -7029,6 +7372,26 @@
           "name": "按计划更新频道列表",
           "description": "每分钟检查哪些源到了更新时间，并为每个到期的源启动一次更新。",
           "trigger": "每分钟的计划：开启了“自动更新”的源"
+        },
+        "livetv_epg_poll": {
+          "name": "按计划加载节目数据",
+          "description": "检查哪些 EPG 源到了更新时间，并为每个到期的源启动一次导入。",
+          "trigger": "每 15 分钟的计划：设置了间隔的 EPG 源"
+        },
+        "livetv_epg_import": {
+          "name": "加载节目数据",
+          "description": "获取 EPG 源的文件，逐段读取，并逐个频道替换节目。出错时，之前的节目数据保持不变。",
+          "trigger": "EPG 源的间隔、“立即加载”、添加源以及“仍然采用”"
+        },
+        "livetv_epg_reconcile": {
+          "name": "根据节目变更调整提醒",
+          "description": "导入后将提醒与新的节目数据比对：时间变动的节目会带走其提醒，消失的节目会发出通知。",
+          "trigger": "每次导入节目数据后"
+        },
+        "livetv_reminder_fire": {
+          "name": "发送提醒",
+          "description": "在节目开始前通过铃铛和账户的通知渠道发出提醒。",
+          "trigger": "每个提醒在所选时间"
         }
       },
       "tabs": {
@@ -7060,7 +7423,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "实时更新已暂停",
-      "livetvPause": "暂停会停止导入和检查，但绝不会停止接收。",
+      "livetvPause": "暂停会停止导入、检查和提醒，但绝不会停止接收。",
       "filter": {
         "label": "按状态筛选任务类型",
         "all": "全部",
@@ -8521,7 +8884,8 @@
         "wish_status": "心愿：已批准、已拒绝、失败",
         "wish_review": "心愿：待批准",
         "help": "在哪些情况下发送消息。",
-        "helpAdmin": "在哪些情况下发送消息。“错误”仅适用于管理员。"
+        "helpAdmin": "在哪些情况下发送消息。“错误”仅适用于管理员。",
+        "live_reminder": "电视直播：提醒"
       },
       "unavailable": {
         "body": "此渠道由主用户在管理中的“集成”下设置。",
