@@ -10957,6 +10957,8 @@
       "keys": {
         "title": "Tasten im Live-Player",
         "zap": "Nächster oder vorheriger Sender, auch Bild↑ und Bild↓",
+        "pageUp": "Bild↑",
+        "pageDown": "Bild↓",
         "number": "Sender mit dieser Nummer",
         "list": "Senderliste",
         "info": "Info Jetzt und Danach",
@@ -10980,7 +10982,7 @@
       "seekBar": "Zeitversatz",
       "position": "{{time}}, {{offset}} zeitversetzt",
       "positionLive": "{{time}}, live",
-      "positionPaused": "{{time}}, pausiert",
+      "positionPaused": "{{time}}, pausiert, {{offset}} zeitversetzt",
       "shiftedPill": "−{{offset}} · Zurück zu Live",
       "shiftedLabel": "{{offset}} zeitversetzt, zurück zu Live",
       "pausedPill": "Pausiert · −{{offset}}",
@@ -10988,7 +10990,7 @@
       "sinceMax": "ab {{time}} (höchstens {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "ab {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (später)",
+      "later": "{{time}} (später)",
       "programmeProgress": "Fortschritt der Sendung",
       "seeking": "Springe zu {{time}} …",
       "shortened": "Der Zeitversatz wurde gekürzt: zurück bis {{time}}."
@@ -11019,6 +11021,7 @@
     "zap": {
       "confirm": "Du schaust {{offset}} zeitversetzt. Beim Senderwechsel geht das verloren.",
       "pressAgain": "Nochmals drücken zum Wechseln",
+      "pressKeyAgain": "Nochmals drücken zum Wechseln: {{key}}",
       "switch": "Wechseln",
       "stay": "Bleiben",
       "dontAsk": "Nicht mehr fragen",

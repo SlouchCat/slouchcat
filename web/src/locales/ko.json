@@ -10524,6 +10524,8 @@
       "keys": {
         "title": "실시간 플레이어 키",
         "zap": "다음 또는 이전 채널 (Page Up, Page Down도 가능)",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "해당 번호의 채널",
         "list": "채널 목록",
         "info": "지금과 다음 방송 정보",
@@ -10547,7 +10549,7 @@
       "seekBar": "타임시프트",
       "position": "{{time}}, 라이브보다 {{offset}} 늦음",
       "positionLive": "{{time}}, 라이브",
-      "positionPaused": "{{time}}, 일시정지됨",
+      "positionPaused": "{{time}}, 일시정지됨, 라이브보다 {{offset}} 늦음",
       "shiftedPill": "−{{offset}} · 라이브로 돌아가기",
       "shiftedLabel": "라이브보다 {{offset}} 늦음, 라이브로 돌아가기",
       "pausedPill": "일시정지 · −{{offset}}",
@@ -10555,7 +10557,7 @@
       "sinceMax": "{{time}}부터(최대 {{duration}})",
       "liveEdge": "라이브 {{time}}",
       "programmeFrom": "{{time}}부터 {{title}}",
-      "programmeLater": "{{title}} {{time}} (이후)",
+      "later": "{{time}} (이후)",
       "programmeProgress": "프로그램 진행 상황",
       "seeking": "{{time}}(으)로 이동하는 중…",
       "shortened": "타임시프트가 짧아졌어요. {{time}}까지만 되감을 수 있어요."
@@ -10586,6 +10588,7 @@
     "zap": {
       "confirm": "라이브보다 {{offset}} 늦은 상태예요. 채널을 바꾸면 사라져요.",
       "pressAgain": "한 번 더 누르면 전환돼요",
+      "pressKeyAgain": "한 번 더 누르면 전환돼요: {{key}}",
       "switch": "전환",
       "stay": "그대로 두기",
       "dontAsk": "다시 묻지 않기",

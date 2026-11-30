@@ -10954,6 +10954,8 @@
       "keys": {
         "title": "Taster i direktespilleren",
         "zap": "Neste eller forrige kanal, også Page Up og Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanal med dette nummeret",
         "list": "Kanalliste",
         "info": "Info om nå og neste",
@@ -10977,7 +10979,7 @@
       "seekBar": "Tidsforskyvning",
       "position": "{{time}}, {{offset}} bak direkte",
       "positionLive": "{{time}}, direkte",
-      "positionPaused": "{{time}}, på pause",
+      "positionPaused": "{{time}}, på pause, {{offset}} bak direkte",
       "shiftedPill": "−{{offset}} · Tilbake til direkte",
       "shiftedLabel": "{{offset}} bak direkte, tilbake til direkte",
       "pausedPill": "På pause · −{{offset}}",
@@ -10985,7 +10987,7 @@
       "sinceMax": "fra {{time}} (høyst {{duration}})",
       "liveEdge": "Direkte {{time}}",
       "programmeFrom": "fra {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (senere)",
+      "later": "{{time}} (senere)",
       "programmeProgress": "Programmets framdrift",
       "seeking": "Hopper til {{time}}…",
       "shortened": "Tidsforskyvningen ble kortet ned: den går nå tilbake til {{time}}."
@@ -11016,6 +11018,7 @@
     "zap": {
       "confirm": "Du er {{offset}} bak direkte. Hvis du bytter kanal, går det tapt.",
       "pressAgain": "Trykk igjen for å bytte",
+      "pressKeyAgain": "Trykk igjen for å bytte: {{key}}",
       "switch": "Bytt",
       "stay": "Bli",
       "dontAsk": "Ikke spør igjen",

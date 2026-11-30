@@ -10954,6 +10954,8 @@
       "keys": {
         "title": "Toetsen in de live-tv-speler",
         "zap": "Volgende of vorige zender, ook Page Up en Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Zender met dit nummer",
         "list": "Zenderlijst",
         "info": "Info over nu en straks",
@@ -10977,7 +10979,7 @@
       "seekBar": "Timeshift",
       "position": "{{time}}, {{offset}} achter op live",
       "positionLive": "{{time}}, live",
-      "positionPaused": "{{time}}, gepauzeerd",
+      "positionPaused": "{{time}}, gepauzeerd, {{offset}} achter op live",
       "shiftedPill": "−{{offset}} · Terug naar live",
       "shiftedLabel": "{{offset}} achter op live, terug naar live",
       "pausedPill": "Gepauzeerd · −{{offset}}",
@@ -10985,7 +10987,7 @@
       "sinceMax": "vanaf {{time}} (maximaal {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "vanaf {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (later)",
+      "later": "{{time}} (later)",
       "programmeProgress": "Voortgang van het programma",
       "seeking": "Springen naar {{time}}…",
       "shortened": "De timeshift is ingekort: terug tot {{time}}."
@@ -11016,6 +11018,7 @@
     "zap": {
       "confirm": "Je loopt {{offset}} achter op live. Van zender wisselen gooit dat weg.",
       "pressAgain": "Druk nogmaals om te wisselen",
+      "pressKeyAgain": "Druk nogmaals om te wisselen: {{key}}",
       "switch": "Wisselen",
       "stay": "Blijven",
       "dontAsk": "Niet meer vragen",

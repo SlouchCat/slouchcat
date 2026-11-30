@@ -11384,6 +11384,8 @@
       "keys": {
         "title": "Teclas del reproductor en directo",
         "zap": "Canal siguiente o anterior, también Re Pág y Av Pág",
+        "pageUp": "Re Pág",
+        "pageDown": "Av Pág",
         "number": "Canal con este número",
         "list": "Lista de canales",
         "info": "Información de ahora y después",
@@ -11407,7 +11409,7 @@
       "seekBar": "Desfase temporal",
       "position": "{{time}}, {{offset}} por detrás del directo",
       "positionLive": "{{time}}, en directo",
-      "positionPaused": "{{time}}, en pausa",
+      "positionPaused": "{{time}}, en pausa, {{offset}} por detrás del directo",
       "shiftedPill": "−{{offset}} · Volver al directo",
       "shiftedLabel": "{{offset}} por detrás del directo, volver al directo",
       "pausedPill": "En pausa · −{{offset}}",
@@ -11415,7 +11417,7 @@
       "sinceMax": "desde las {{time}} (como máximo {{duration}})",
       "liveEdge": "Directo {{time}}",
       "programmeFrom": "desde las {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (más tarde)",
+      "later": "{{time}} (más tarde)",
       "programmeProgress": "Progreso del programa",
       "seeking": "Saltando a las {{time}}…",
       "shortened": "El desfase temporal se ha acortado: puedes retroceder hasta las {{time}}."
@@ -11446,6 +11448,7 @@
     "zap": {
       "confirm": "Vas {{offset}} por detrás del directo. Cambiar de canal lo descarta.",
       "pressAgain": "Pulsa de nuevo para cambiar",
+      "pressKeyAgain": "Pulsa de nuevo para cambiar: {{key}}",
       "switch": "Cambiar",
       "stay": "Quedarme",
       "dontAsk": "No volver a preguntar",

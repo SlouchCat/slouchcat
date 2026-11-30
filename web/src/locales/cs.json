@@ -11814,6 +11814,8 @@
       "keys": {
         "title": "Klávesy v přehrávači živé TV",
         "zap": "Další nebo předchozí kanál, také Page Up a Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanál s tímto číslem",
         "list": "Seznam kanálů",
         "info": "Info o aktuálním a dalším pořadu",
@@ -11837,7 +11839,7 @@
       "seekBar": "Časový posun",
       "position": "{{time}}, {{offset}} za živým vysíláním",
       "positionLive": "{{time}}, živě",
-      "positionPaused": "{{time}}, pozastaveno",
+      "positionPaused": "{{time}}, pozastaveno, {{offset}} za živým vysíláním",
       "shiftedPill": "−{{offset}} · Zpět na živé vysílání",
       "shiftedLabel": "{{offset}} za živým vysíláním, zpět na živé vysílání",
       "pausedPill": "Pozastaveno · −{{offset}}",
@@ -11845,7 +11847,7 @@
       "sinceMax": "od {{time}} (nejvýše {{duration}})",
       "liveEdge": "Živě {{time}}",
       "programmeFrom": "od {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (později)",
+      "later": "{{time}} (později)",
       "programmeProgress": "Průběh pořadu",
       "seeking": "Přeskakuje se na {{time}}…",
       "shortened": "Časový posun byl zkrácen: zpět jen do {{time}}."
@@ -11876,6 +11878,7 @@
     "zap": {
       "confirm": "Jste {{offset}} za živým vysíláním. Přepnutím kanálu o to přijdete.",
       "pressAgain": "Stiskněte znovu pro přepnutí",
+      "pressKeyAgain": "Stiskněte znovu pro přepnutí: {{key}}",
       "switch": "Přepnout",
       "stay": "Zůstat",
       "dontAsk": "Už se neptat",

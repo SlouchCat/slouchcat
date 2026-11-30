@@ -29,6 +29,15 @@ export const roughOffset = (t: TFunction, ms: number): string =>
     ? spokenOffset(t, ms)
     : t('radio.player.shift.minutes', { count: Math.floor(nearest(ms) / 60) });
 
+/**
+ * The distance of a pause, which grows by itself: tens of seconds, then whole minutes, so a screen
+ * reader on the bar does not speak every second of it.
+ */
+export function growingOffset(t: TFunction, ms: number): string {
+  const step = nearest(ms) < 60 ? 10 : 60;
+  return spokenOffset(t, Math.floor(nearest(ms) / step) * step * 1000);
+}
+
 /** The longest time shift in a few letters: «30 Min.», «2 Std.». */
 export function shortDuration(minutes: number, language: string): string {
   const hours = minutes % 60 === 0;

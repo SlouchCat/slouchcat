@@ -18,7 +18,7 @@
 }
 
 .shifted {
-  min-height: var(--sc-space-8);
+  min-height: var(--sc-control-height);
   border: 1px solid var(--sc-color-border-control);
   background-color: transparent;
   font-family: inherit;

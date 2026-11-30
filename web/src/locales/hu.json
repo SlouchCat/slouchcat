@@ -10954,6 +10954,8 @@
       "keys": {
         "title": "Billentyűk az élő lejátszóban",
         "zap": "Következő vagy előző csatorna, Page Up és Page Down is",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Csatorna ezzel a számmal",
         "list": "Csatornalista",
         "info": "Infó a mostani és a következő műsorról",
@@ -10977,7 +10979,7 @@
       "seekBar": "Időeltolás",
       "position": "{{time}}, {{offset}} az élőadás mögött",
       "positionLive": "{{time}}, élő",
-      "positionPaused": "{{time}}, szüneteltetve",
+      "positionPaused": "{{time}}, szüneteltetve, {{offset}} az élőadás mögött",
       "shiftedPill": "−{{offset}} · Vissza az élőhöz",
       "shiftedLabel": "{{offset}} az élőadás mögött, vissza az élőhöz",
       "pausedPill": "Szüneteltetve · −{{offset}}",
@@ -10985,7 +10987,7 @@
       "sinceMax": "innen: {{time}} (legfeljebb {{duration}})",
       "liveEdge": "Élő {{time}}",
       "programmeFrom": "Kezdete: {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (később)",
+      "later": "{{time}} (később)",
       "programmeProgress": "A műsor előrehaladása",
       "seeking": "Ugrás ide: {{time}}…",
       "shortened": "Az időeltolás rövidebb lett: visszatekerés legfeljebb eddig: {{time}}."
@@ -11016,6 +11018,7 @@
     "zap": {
       "confirm": "{{offset}} van lemaradva az élőtől. A csatornaváltás elveti ezt.",
       "pressAgain": "Nyomja meg újra a váltáshoz",
+      "pressKeyAgain": "Nyomja meg újra a váltáshoz: {{key}}",
       "switch": "Váltás",
       "stay": "Maradás",
       "dontAsk": "Ne kérdezze újra",

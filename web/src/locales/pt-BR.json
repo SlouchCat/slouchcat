@@ -11384,6 +11384,8 @@
       "keys": {
         "title": "Teclas do player ao vivo",
         "zap": "Próximo canal ou canal anterior, também Page Up e Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Canal com este número",
         "list": "Lista de canais",
         "info": "Informações sobre agora e depois",
@@ -11407,7 +11409,7 @@
       "seekBar": "Retrocesso",
       "position": "{{time}}, {{offset}} atrás do ao vivo",
       "positionLive": "{{time}}, ao vivo",
-      "positionPaused": "{{time}}, pausado",
+      "positionPaused": "{{time}}, pausado, {{offset}} atrás do ao vivo",
       "shiftedPill": "−{{offset}} · Voltar ao vivo",
       "shiftedLabel": "{{offset}} atrás do ao vivo, voltar ao vivo",
       "pausedPill": "Pausado · −{{offset}}",
@@ -11415,7 +11417,7 @@
       "sinceMax": "a partir de {{time}} (no máximo {{duration}})",
       "liveEdge": "Ao vivo {{time}}",
       "programmeFrom": "a partir de {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (mais tarde)",
+      "later": "{{time}} (mais tarde)",
       "programmeProgress": "Progresso do programa",
       "seeking": "Indo para {{time}}…",
       "shortened": "O retrocesso foi encurtado: só é possível voltar até {{time}}."
@@ -11446,6 +11448,7 @@
     "zap": {
       "confirm": "Você está {{offset}} atrás do ao vivo. Trocar de canal descarta isso.",
       "pressAgain": "Pressione de novo para trocar",
+      "pressKeyAgain": "Pressione de novo para trocar: {{key}}",
       "switch": "Trocar",
       "stay": "Ficar",
       "dontAsk": "Não perguntar de novo",

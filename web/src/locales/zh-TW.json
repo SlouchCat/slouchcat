@@ -10524,6 +10524,8 @@
       "keys": {
         "title": "直播播放器中的按鍵",
         "zap": "下一個或上一個頻道，也可用 Page Up 和 Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "此編號的頻道",
         "list": "頻道清單",
         "info": "目前和接下來的節目資訊",
@@ -10547,7 +10549,7 @@
       "seekBar": "時移",
       "position": "{{time}}，落後直播 {{offset}}",
       "positionLive": "{{time}}，直播",
-      "positionPaused": "{{time}}，已暫停",
+      "positionPaused": "{{time}}，已暫停，落後直播 {{offset}}",
       "shiftedPill": "−{{offset}} · 回到直播",
       "shiftedLabel": "落後直播 {{offset}}，回到直播",
       "pausedPill": "已暫停 · −{{offset}}",
@@ -10555,7 +10557,7 @@
       "sinceMax": "自 {{time}} 起（最長 {{duration}}）",
       "liveEdge": "直播 {{time}}",
       "programmeFrom": "{{time}} 起 {{title}}",
-      "programmeLater": "{{title}} {{time}}（稍後）",
+      "later": "{{time}}（稍後）",
       "programmeProgress": "節目進度",
       "seeking": "正在跳到 {{time}}…",
       "shortened": "時移已縮短：現在最多可倒轉到 {{time}}。"
@@ -10586,6 +10588,7 @@
     "zap": {
       "confirm": "你落後直播 {{offset}}。切換頻道會失去這段時間。",
       "pressAgain": "再按一次即可切換",
+      "pressKeyAgain": "再按一次即可切換：{{key}}",
       "switch": "切換",
       "stay": "留在此處",
       "dontAsk": "不再詢問",

@@ -11814,6 +11814,8 @@
       "keys": {
         "title": "Клавіші в програвачі прямого ефіру",
         "zap": "Наступний або попередній канал, також Page Up і Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Канал із цим номером",
         "list": "Список каналів",
         "info": "Інформація «Зараз і далі»",
@@ -11837,7 +11839,7 @@
       "seekBar": "Зсув у часі",
       "position": "{{time}}, відставання від ефіру: {{offset}}",
       "positionLive": "{{time}}, наживо",
-      "positionPaused": "{{time}}, на паузі",
+      "positionPaused": "{{time}}, на паузі, відставання від ефіру: {{offset}}",
       "shiftedPill": "−{{offset}} · Повернутися в ефір",
       "shiftedLabel": "Відставання від ефіру: {{offset}}, повернутися в ефір",
       "pausedPill": "Пауза · −{{offset}}",
@@ -11845,7 +11847,7 @@
       "sinceMax": "з {{time}} (щонайбільше {{duration}})",
       "liveEdge": "Наживо {{time}}",
       "programmeFrom": "з {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (пізніше)",
+      "later": "{{time}} (пізніше)",
       "programmeProgress": "Перебіг передачі",
       "seeking": "Перехід до {{time}}…",
       "shortened": "Зсув у часі скорочено: назад лише до {{time}}."
@@ -11876,6 +11878,7 @@
     "zap": {
       "confirm": "Відставання від ефіру: {{offset}}. Перемикання каналу скасує це.",
       "pressAgain": "Натисніть ще раз, щоб перемкнути",
+      "pressKeyAgain": "Натисніть ще раз, щоб перемкнути: {{key}}",
       "switch": "Перемкнути",
       "stay": "Залишитися",
       "dontAsk": "Більше не питати",

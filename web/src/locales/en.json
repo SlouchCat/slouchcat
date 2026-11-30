@@ -10957,6 +10957,8 @@
       "keys": {
         "title": "Keys in the live player",
         "zap": "Next or previous channel, also Page Up and Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Channel with this number",
         "list": "Channel list",
         "info": "Now and next info",
@@ -10980,7 +10982,7 @@
       "seekBar": "Time shift",
       "position": "{{time}}, {{offset}} behind live",
       "positionLive": "{{time}}, live",
-      "positionPaused": "{{time}}, paused",
+      "positionPaused": "{{time}}, paused, {{offset}} behind live",
       "shiftedPill": "−{{offset}} · Back to live",
       "shiftedLabel": "{{offset}} behind live, back to live",
       "pausedPill": "Paused · −{{offset}}",
@@ -10988,7 +10990,7 @@
       "sinceMax": "from {{time}} (at most {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "from {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (later)",
+      "later": "{{time}} (later)",
       "programmeProgress": "Programme progress",
       "seeking": "Jumping to {{time}} …",
       "shortened": "The time shift was shortened: back to {{time}}."
@@ -11019,6 +11021,7 @@
     "zap": {
       "confirm": "You are {{offset}} behind live. Switching channels discards it.",
       "pressAgain": "Press again to switch",
+      "pressKeyAgain": "Press again to switch: {{key}}",
       "switch": "Switch",
       "stay": "Stay",
       "dontAsk": "Don’t ask again",

@@ -10954,6 +10954,8 @@
       "keys": {
         "title": "Canlı oynatıcıdaki tuşlar",
         "zap": "Sonraki veya önceki kanal, ayrıca Page Up ve Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Bu numaralı kanal",
         "list": "Kanal listesi",
         "info": "Şimdi ve sıradaki bilgisi",
@@ -10977,7 +10979,7 @@
       "seekBar": "Zaman kaydırma",
       "position": "{{time}}, canlının {{offset}} gerisinde",
       "positionLive": "{{time}}, canlı",
-      "positionPaused": "{{time}}, duraklatıldı",
+      "positionPaused": "{{time}}, duraklatıldı, canlının {{offset}} gerisinde",
       "shiftedPill": "−{{offset}} · Canlıya dön",
       "shiftedLabel": "Canlının {{offset}} gerisinde, canlıya dön",
       "pausedPill": "Duraklatıldı · −{{offset}}",
@@ -10985,7 +10987,7 @@
       "sinceMax": "{{time}} itibarıyla (en fazla {{duration}})",
       "liveEdge": "Canlı {{time}}",
       "programmeFrom": "{{time}} başlangıçlı {{title}}",
-      "programmeLater": "{{title}} {{time}} (daha sonra)",
+      "later": "{{time}} (daha sonra)",
       "programmeProgress": "Programın ilerlemesi",
       "seeking": "{{time}} konumuna atlanıyor…",
       "shortened": "Zaman kaydırma kısaltıldı: artık {{time}} konumuna kadar geri gidilebilir."
@@ -11016,6 +11018,7 @@
     "zap": {
       "confirm": "Canlının {{offset}} gerisindesiniz. Kanal değiştirmek bunu siler.",
       "pressAgain": "Değiştirmek için tekrar basın",
+      "pressKeyAgain": "Değiştirmek için tekrar basın: {{key}}",
       "switch": "Değiştir",
       "stay": "Kal",
       "dontAsk": "Bir daha sorma",

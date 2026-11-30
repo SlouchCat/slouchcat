@@ -88,6 +88,33 @@ describe('LiveSeekBar', () => {
     expect(onSeek).not.toHaveBeenCalled();
   });
 
+  it('keeps the focus and its keys without a window, and shows and seeks nothing', async () => {
+    const user = userEvent.setup();
+    const { slider, onSeek, onStep, onLive } = renderBar({
+      isDisabled: true,
+      valueText: 'Testkanal wird geladen',
+      start: 0,
+      live: 0,
+      position: 0,
+      marks: [{ at: 0, label: 'ab 20:10 Beispielshow' }],
+      programme: { title: 'Beispielshow', time: '20:10' },
+    });
+    expect(slider).toHaveAttribute('aria-disabled', 'true');
+    expect(slider).toHaveAttribute('aria-valuetext', 'Testkanal wird geladen');
+    expect(slider.closest('[data-live-seek-bar]')?.textContent.trim()).toBe('');
+    expect(document.querySelector('[data-live-seek-played], [data-live-seek-thumb]')).toBeNull();
+    // The page says why nothing happens; the pointer does nothing.
+    await user.tab();
+    expect(slider).toHaveFocus();
+    await user.keyboard('{ArrowLeft}{End}');
+    expect(onStep).toHaveBeenCalledExactlyOnceWith(-10);
+    expect(onLive).toHaveBeenCalledOnce();
+    fireEvent.pointerDown(slider, { clientX: 20, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(slider, { clientX: 20, pointerId: 1 });
+    expect(onSeek).not.toHaveBeenCalled();
+    expect(slider.querySelector('[data-live-seek-field]')).toBeNull();
+  });
+
   it('marks only the programmes that began inside the window', () => {
     renderBar({
       marks: [

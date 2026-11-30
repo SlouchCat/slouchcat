@@ -458,6 +458,9 @@ Diese Namen und Zeichenfolgen bleiben in jeder Sprache genau so, wie sie in `en.
 - **Tastenkürzel** in `player.help.rows.*.keys` («M», «T», «U», «← →», «⇧← ⇧→», «0–9», «?» …): Das sind
   die echten Tasten. Nur «Escape, Backspace» darf man durch die in der Sprache üblichen Tastennamen
   ersetzen, wenn es sie gibt.
+- **Bild↑ und Bild↓** (`live.player.keys.pageUp` und `pageDown`) heissen wie in `live.player.keys.zap`
+  derselben Sprache. Sie stehen allein hinter dem Doppelpunkt von `live.zap.pressKeyAgain`, wie ein
+  Buchstabe oder eine Sendernummer, und werden nicht gebeugt.
 - **Format-Kürzel:** 4K, 1080p, 720p, SD, `{{height}}p`.
 - **Namen in Seerr, Radarr und Sonarr:** der Sammelbenutzer `slouchcat-gaeste` und das Präfix `sc-` der
   Profil-Tags (Beispiel `sc-noah`). Sie sind Kennungen in den Diensten.

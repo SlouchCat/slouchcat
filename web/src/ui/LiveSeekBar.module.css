@@ -1,55 +1,94 @@
 /* The time shift bar: the track of `SeekBar` between the rewind limit and live, with the words
-   of the programmes over it and of its limits under it. */
+   of the programmes over it and of its limits under it: each limit where its part begins, so the
+   parts of both lines share the columns stub, track and live. */
 .bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-space-1);
+  grid-template-columns: [stub track] minmax(0, 1fr) [edge] auto [end];
+  gap: var(--sc-space-1) var(--sc-space-3);
+  align-items: center;
   min-inline-size: 0;
   font-size: var(--sc-font-size-xs);
 }
 
-.programmes,
-.limits {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 var(--sc-space-4);
-  color: var(--sc-color-text-secondary);
-  font-variant-numeric: tabular-nums;
+.bar[data-stub] {
+  grid-template-columns: [stub] 8% [track] minmax(0, 1fr) [edge] auto [end];
 }
 
+.row,
+.limits {
+  display: contents;
+}
+
+/* One line: the titles give way, the times beside them stay whole. */
 .programmes {
-  flex-wrap: nowrap;
+  display: flex;
+  grid-column: stub / end;
+  gap: 0 var(--sc-space-1);
+  color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .programme,
 .next {
-  overflow: hidden;
-  min-inline-size: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: contents;
 }
 
 .programme {
   color: var(--sc-color-text-primary);
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-space-3);
+.title {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
 }
 
-/* Before the own tuning there is nothing: hatched as a gap of the guide, never a target. */
+.next > .title {
+  margin-inline-start: auto;
+  padding-inline-start: var(--sc-space-3);
+}
+
+.time {
+  flex: none;
+}
+
+.start,
+.unavailable {
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.start {
+  grid-column: track / end;
+}
+
+/* The reason leads up to the stub over it. */
+.unavailable {
+  display: flex;
+  grid-column: stub / end;
+  gap: var(--sc-space-1);
+}
+
+.unavailable::before {
+  flex: none;
+  inline-size: var(--sc-space-2);
+  block-size: var(--sc-space-10);
+  margin-block-start: calc(-1 * var(--sc-space-8));
+  border: solid var(--sc-color-border-control);
+  border-width: 0 0 1px 1px;
+  content: '';
+}
+
+/* Before the own tuning there is nothing: the rest of the track as hatching, never a target. */
 .stub {
-  flex: 0 0 8%;
+  grid-column: stub;
   block-size: var(--sc-space-2);
   border-radius: var(--sc-radius-sm);
-  background-color: var(--sc-color-surface-1);
   background-image: repeating-linear-gradient(
     135deg,
-    var(--sc-color-live-cell-gap) 0 2px,
+    var(--sc-color-state-buffered) 0 2px,
     transparent 2px 6px
   );
 }
@@ -57,7 +96,7 @@
 .seek {
   position: relative;
   display: flex;
-  flex: 1;
+  grid-column: track;
   align-items: center;
   min-inline-size: 0;
   block-size: var(--sc-space-6);
@@ -71,7 +110,7 @@
   inline-size: 100%;
   block-size: var(--sc-space-1);
   border-radius: var(--sc-radius-full);
-  background-color: var(--sc-color-state-track);
+  background-color: var(--sc-color-state-buffered);
   transition: block-size var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
 }
 
@@ -79,6 +118,10 @@
 .seek:focus-visible .track,
 .seek[data-dragging] .track {
   block-size: var(--sc-space-2);
+}
+
+.bar[data-disabled] .track {
+  block-size: var(--sc-space-1);
 }
 
 .played {
@@ -89,14 +132,34 @@
   background-color: var(--sc-accent);
 }
 
+/* Both sides of the marks and the thumb are dark: white alone is less than 3:1 against the accent
+   of the played part and against the track over a bright picture. */
+.mark,
+.end,
+.thumb {
+  background-color: var(--sc-color-text-primary);
+  outline: 2px solid var(--sc-color-bg-base);
+}
+
+/* Until the first picture: an empty track, which nothing happens on. */
+.bar[data-disabled] .seek {
+  cursor: default;
+}
+
 /* The start of a programme: a notch through the track, as a chapter of the video player. */
-.mark {
+.mark,
+.end {
   position: absolute;
   inset-block: calc(-1 * var(--sc-space-1));
   inline-size: 2px;
   border-radius: var(--sc-radius-full);
-  background-color: var(--sc-color-text-primary);
   transform: translateX(-50%);
+}
+
+/* Live: the line the track ends at, higher than the starts of the programmes. */
+.end {
+  inset-block: calc(-1 * var(--sc-space-2));
+  inset-inline-start: 100%;
 }
 
 /* Always visible: on a touch screen the thumb is what one takes hold of. */
@@ -106,7 +169,6 @@
   inline-size: var(--sc-space-3);
   block-size: var(--sc-space-3);
   border-radius: var(--sc-radius-full);
-  background-color: var(--sc-color-text-primary);
   transform: translate(-50%, -50%);
   transition: scale var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
 }
@@ -156,6 +218,7 @@
 }
 
 .edge {
+  grid-column: edge;
   color: var(--sc-color-text-primary);
   font-size: var(--sc-font-size-sm);
   font-weight: var(--sc-font-weight-semibold);

@@ -19,6 +19,13 @@ export interface LiveSeekBarMark {
   label: string;
 }
 
+/** A programme over the bar: a long title gives way, its time never does. */
+export interface LiveSeekBarProgramme {
+  title: string;
+  /** «20:10», «22:00 (später)». */
+  time?: string;
+}
+
 interface LiveSeekBarProps {
   /** Accessible name of the slider («Zeitversatz»). */
   label: string;
@@ -34,19 +41,37 @@ interface LiveSeekBarProps {
   programmeAt?: (ms: number) => string | undefined;
   marks?: readonly LiveSeekBarMark[];
   /** Over the bar: the programme of the position, and what comes after live. */
-  programmeText?: string;
-  nextText?: string;
-  /** Under the left end («seit 20:03», «ab 18:41 (höchstens 2 Std.)»). */
+  programme?: LiveSeekBarProgramme;
+  next?: LiveSeekBarProgramme;
+  /** Under the beginning of the track («seit 20:03», «ab 18:41 (höchstens 2 Std.)»). */
   startText: string;
   /** Right of the bar («Live 20:41»). */
   liveText: string;
   /** Shows the hatched stub («Vor 20:03 nicht verfügbar»): the programme began before the window. */
   unavailableText?: string;
+  /**
+   * There is no window yet (until the first picture): an empty track in the same place and of the
+   * same height, without any time. It keeps the focus and its keys, so the page can say why
+   * nothing happens.
+   */
+  isDisabled?: boolean;
   onSeek: (ms: number) => void;
   /** ←/→ (±10 s, with Shift ±60 s). */
   onStep: (seconds: number) => void;
   /** End: back to live. */
   onLive: () => void;
+}
+
+/** A line without words is as high as one with them. */
+const EMPTY_LINE = '\u00a0';
+
+function Programme({ title, time, isNext }: LiveSeekBarProgramme & { isNext?: boolean }) {
+  return (
+    <span className={isNext ? styles.next : styles.programme}>
+      <span className={styles.title}>{title}</span>{' '}
+      {time && <span className={styles.time}>{time}</span>}
+    </span>
+  );
 }
 
 export function LiveSeekBar({
@@ -58,11 +83,12 @@ export function LiveSeekBar({
   clock,
   programmeAt,
   marks = [],
-  programmeText,
-  nextText,
+  programme,
+  next,
   startText,
   liveText,
   unavailableText,
+  isDisabled = false,
   onSeek,
   onStep,
   onLive,
@@ -86,17 +112,23 @@ export function LiveSeekBar({
     if (!rect || rect.width === 0 || span <= 0) return null;
     return start + Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * span;
   };
-  const fieldAt = drag ?? hover ?? (keyFocus ? position : null);
+  const fieldAt = isDisabled ? null : (drag ?? hover ?? (keyFocus ? position : null));
   const fieldProgramme = fieldAt === null ? undefined : programmeAt?.(fieldAt);
   const field: CSSProperties | undefined =
     fieldAt === null ? undefined : { left: `clamp(5rem, ${percent(fieldAt)}, calc(100% - 5rem))` };
 
   return (
-    <div className={styles.bar}>
-      {(programmeText || nextText) && (
+    <div
+      className={styles.bar}
+      data-disabled={isDisabled || undefined}
+      data-live-seek-bar=""
+      data-stub={unavailableText ? '' : undefined}
+    >
+      {(isDisabled || programme || next) && (
         <div className={styles.programmes}>
-          <span className={styles.programme}>{programmeText}</span>
-          <span className={styles.next}>{nextText}</span>
+          {isDisabled && EMPTY_LINE}
+          {!isDisabled && programme && <Programme {...programme} />}
+          {!isDisabled && next && <Programme {...next} isNext />}
         </div>
       )}
       <div className={styles.row}>
@@ -109,6 +141,7 @@ export function LiveSeekBar({
           role="slider"
           tabIndex={0}
           aria-label={label}
+          aria-disabled={isDisabled || undefined}
           aria-orientation="horizontal"
           aria-valuemin={0}
           aria-valuemax={Math.round(span / 1000)}
@@ -151,20 +184,33 @@ export function LiveSeekBar({
           onLostPointerCapture={() => setDrag(null)}
           onPointerLeave={() => setHover(null)}
         >
-          <div className={styles.track}>
-            <span className={styles.played} style={{ width: percent(shown) }} />
-            {marks
-              .filter((mark) => mark.at > start && mark.at < live)
-              .map((mark) => (
+          <div className={styles.track} data-live-seek-track="">
+            {!isDisabled && (
+              <>
                 <span
-                  key={mark.at}
-                  className={styles.mark}
-                  style={{ left: percent(mark.at) }}
-                  title={mark.label}
-                  data-live-seek-mark=""
+                  className={styles.played}
+                  style={{ width: percent(shown) }}
+                  data-live-seek-played=""
                 />
-              ))}
-            <span className={styles.thumb} style={{ left: percent(shown) }} />
+                {marks
+                  .filter((mark) => mark.at > start && mark.at < live)
+                  .map((mark) => (
+                    <span
+                      key={mark.at}
+                      className={styles.mark}
+                      style={{ left: percent(mark.at) }}
+                      title={mark.label}
+                      data-live-seek-mark=""
+                    />
+                  ))}
+                <span className={styles.end} data-live-seek-end="" />
+                <span
+                  className={styles.thumb}
+                  style={{ left: percent(shown) }}
+                  data-live-seek-thumb=""
+                />
+              </>
+            )}
           </div>
           {fieldAt !== null && (
             // The slider speaks its value; the field is for the eyes only.
@@ -174,11 +220,15 @@ export function LiveSeekBar({
             </div>
           )}
         </div>
-        <span className={styles.edge}>{liveText}</span>
+        {!isDisabled && <span className={styles.edge}>{liveText}</span>}
       </div>
       <div className={styles.limits}>
-        <span>{startText}</span>
-        {unavailableText && <span id={unavailableId}>{unavailableText}</span>}
+        <span className={styles.start}>{isDisabled ? EMPTY_LINE : startText}</span>
+        {unavailableText && (
+          <span id={unavailableId} className={styles.unavailable}>
+            {unavailableText}
+          </span>
+        )}
       </div>
     </div>
   );

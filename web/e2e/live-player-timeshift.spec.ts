@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@slouchcat/api-client';
+import { contrastsIn, PICTURES, showPicture, type Part } from './contrast';
 import { expect, test } from './fixtures';
 import {
   expectFocusOn,
@@ -14,6 +15,7 @@ import {
   channelPage,
   dayProgramme,
   facets,
+  guidePage,
   liveRight,
   liveSession,
   MINUTE,
@@ -75,6 +77,8 @@ class Server {
   buffer = true;
   /** The next jump is answered «too fast» once. */
   tooFast = false;
+  /** The lists wait for this: until then a tune brings no picture. */
+  listsAfter: Promise<void> = Promise.resolve();
   private tune = 0;
   private readonly began = Date.now();
   /** A converted session: its list begins here, and it made this many lists before. */
@@ -136,6 +140,7 @@ class Server {
       if (method === 'GET' && path === '/channels/facets') return facets(channels);
       const one = /^\/channels\/(\d+)$/.exec(path);
       if (method === 'GET' && one) return channels.find((entry) => entry.id === Number(one[1]));
+      if (method === 'GET' && path === '/guide') return guidePage(channels, new Map(), url);
       const day = /^\/channels\/(\d+)\/programmes$/.exec(path);
       if (method === 'GET' && day) {
         const of = channels.find((entry) => entry.id === Number(day[1]))!;
@@ -178,6 +183,7 @@ class Server {
       if (method === 'DELETE' && path === `/sessions/${SESSION}`) return 204;
       const play = /^\/play\/[^/]+\/\d+\/(.+)$/.exec(path)?.[1];
       if (play === 'index.m3u8' || play === 'list.m3u8') {
+        await this.listsAfter;
         await route.fulfill({
           contentType: 'application/vnd.apple.mpegurl',
           body:
@@ -241,8 +247,9 @@ test('pause, the time shift bar and back to live by keyboard @keyboard', async (
   expect(Number(await bar.getAttribute('aria-valuemax'))).toBeGreaterThan(37 * 60);
   await expect(page.getByText('seit 20:03', { exact: true })).toBeVisible();
   await expect(page.getByText('Live 20:41', { exact: true })).toBeVisible();
-  await expect(page.getByText('Beispielshow 20:10', { exact: true })).toBeVisible();
-  await expect(page.getByText('Spätnachrichten 22:00 (später)')).toBeVisible();
+  const words = page.locator('[data-live-seek-bar]');
+  await expect(words).toContainText('Beispielshow 20:10');
+  await expect(words).toContainText('Spätnachrichten 22:00 (später)');
   // The running programme began inside the window: a mark, no stub.
   await expect(page.getByTitle('ab 20:10 Beispielshow')).toHaveCount(1);
   await expect(page.getByText('Vor 20:03 nicht verfügbar')).toHaveCount(0);
@@ -251,7 +258,10 @@ test('pause, the time shift bar and back to live by keyboard @keyboard', async (
   await page.keyboard.press('Space');
   await expect.poll(() => paused(page)).toBe(true);
   await expect(pill).toHaveAccessibleName(/^Pausiert, \d Sekunden? zeitversetzt, zurück zu Live$/);
-  await expect(bar).toHaveAttribute('aria-valuetext', '20:41, pausiert');
+  await expect(bar).toHaveAttribute(
+    'aria-valuetext',
+    /^20:41, pausiert, \d+ Sekunden? zeitversetzt$/,
+  );
   await expect(page.getByRole('button', { name: 'Abspielen' })).toBeVisible();
   await expect.poll(() => behind(pill), { timeout: 15_000 }).toBeGreaterThanOrEqual(4);
   await expect(page.getByTestId('live-player')).toHaveAttribute('data-controls', 'shown');
@@ -289,7 +299,7 @@ test('pause, the time shift bar and back to live by keyboard @keyboard', async (
   // Home: the own tuning, never before it. The film there began earlier: the stub says so.
   await page.keyboard.press('Home');
   await expect(bar).toHaveAttribute('aria-valuetext', /^20:03, 38 Minuten/);
-  await expect(page.getByText('Der lange Beispielfilm 19:30', { exact: true })).toBeVisible();
+  await expect(words).toContainText('Der lange Beispielfilm 19:30');
   await expect(bar).toHaveAccessibleDescription('Vor 20:03 nicht verfügbar');
   await page.keyboard.press('Shift+ArrowLeft');
   await expect(
@@ -439,8 +449,6 @@ test('a switch asks before it discards the position (LD-10) @keyboard', async ({
   await expect(question).toContainText(/Die Wiedergabe ist angehalten, \d+ Sekunden? hinter Live/);
   await expect(question).not.toContainText('Nochmals drücken');
   const go = question.getByRole('button', { name: 'Wechseln' });
-  await expectFocusOn(page, go);
-  await page.keyboard.press('Tab');
   await expectFocusOn(page, stay);
   await page.keyboard.press('Enter');
   await expect(question).toHaveCount(0);
@@ -468,6 +476,329 @@ test('a switch asks before it discards the position (LD-10) @keyboard', async ({
   // Nothing of it went to the server.
   expect(server.calls.some((call) => /ask|confirm/i.test(JSON.stringify(call.body)))).toBe(false);
 });
+
+/** A key held down: one press and its repeats, as a keyboard sends them; `up` lets it go. */
+async function hold(page: Page, key: string): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(30);
+  }
+}
+
+// Every key that switches: the two pairs of neighbours and a number no longer one begins with.
+for (const [key, id, shown] of [
+  ['n', 3, 'N'],
+  ['p', 1, 'P'],
+  ['PageUp', 3, 'Bild↑'],
+  ['PageDown', 1, 'Bild↓'],
+  ['3', 3, '3'],
+] as const) {
+  test(`held, ${shown} asks and only a new press switches, once (LD-10) @keyboard`, async ({
+    page,
+  }) => {
+    const { server } = await open(page);
+    const question = page.getByTestId('live-switch-question');
+    await page.keyboard.press('k');
+    await expect.poll(() => paused(page)).toBe(true);
+    await hold(page, key);
+    await expect(question).toContainText(`Zu ${id} Testkanal ${id} wechseln?`);
+    await page.keyboard.up(key);
+    expect(server.tunes).toEqual([2]);
+    expect(await paused(page)).toBe(true);
+    // The new press, held again: to the channel it named and no further.
+    await hold(page, key);
+    await page.keyboard.up(key);
+    await expect.poll(() => server.tunes).toEqual([2, id]);
+    await expect(page.getByTestId('live-player')).toHaveAttribute('data-phase', 'live');
+    await expect(page).toHaveURL(new RegExp(`/live/watch/${id}$`));
+    expect(server.tunes).toEqual([2, id]);
+  });
+}
+
+test('a number asks again only with a new Enter (LD-10) @keyboard', async ({ page }) => {
+  const { server } = await open(page);
+  const question = page.getByTestId('live-switch-question');
+  await page.keyboard.press('k');
+  await expect.poll(() => paused(page)).toBe(true);
+  // 11 begins with 1, so the number waits for Enter.
+  await page.keyboard.press('1');
+  await hold(page, 'Enter');
+  await expect(question).toContainText('Zu 1 Testkanal 1 wechseln?');
+  // The repeats are no Enter on the picture either: it stays paused.
+  await page.keyboard.up('Enter');
+  expect(await paused(page)).toBe(true);
+  expect(server.tunes).toEqual([2]);
+  // A held digit types once: it is no second 1, and no answer.
+  await hold(page, '1');
+  await expect(page.getByText('Zu 1 Testkanal 1 wechseln?')).toBeVisible();
+  await page.keyboard.up('1');
+  expect(server.tunes).toEqual([2]);
+  await hold(page, 'Enter');
+  await page.keyboard.up('Enter');
+  await expect.poll(() => server.tunes).toEqual([2, 1]);
+  await expect(page.getByTestId('live-player')).toHaveAttribute('data-phase', 'live');
+  expect(await paused(page)).toBe(false);
+  expect(server.tunes).toEqual([2, 1]);
+});
+
+test('held Enter on a button, in the list and in the guide answers nothing (LD-10) @keyboard', async ({
+  page,
+}) => {
+  const { server } = await open(page);
+  const question = page.getByTestId('live-switch-question');
+  const go = question.getByRole('button', { name: 'Wechseln' });
+  const stay = question.getByRole('button', { name: 'Bleiben' });
+  const next = page.getByRole('button', { name: /^Nächster Sender/ });
+  await page.keyboard.press('k');
+  await expect.poll(() => paused(page)).toBe(true);
+
+  // The button: Enter and Space. The safe answer is the one that stands out and has the focus.
+  for (const key of ['Enter', 'Space']) {
+    await resetFocus(page);
+    await tabTo(page, next, 12);
+    await hold(page, key);
+    await page.keyboard.up(key);
+    await expect(question).toContainText('Zu 3 Testkanal 3 wechseln?');
+    await expectFocusOn(page, stay);
+    await expect(stay).toHaveClass(/primary/);
+    await expect(go).not.toHaveClass(/primary/);
+    expect(server.tunes).toEqual([2]);
+    await page.keyboard.press('Enter');
+    await expect(question).toHaveCount(0);
+    await expectFocusOn(page, next);
+    expect(server.tunes).toEqual([2]);
+  }
+
+  // A row of the channel list.
+  await page.keyboard.press('c');
+  const list = page.getByRole('region', { name: 'Senderliste' });
+  await expectFocusOn(page, list.getByRole('button', { name: '2 Testkanal 2 einschalten' }));
+  await page.keyboard.press('ArrowDown');
+  await hold(page, 'Enter');
+  await page.keyboard.up('Enter');
+  await expect(list).toHaveCount(0);
+  await expectFocusOn(page, stay);
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+  expect(server.tunes).toEqual([2]);
+
+  // A cell of the guide over the picture.
+  await page.keyboard.press('g');
+  const guide = page.getByTestId('live-guide-overlay');
+  await expect(guide.getByRole('gridcell').first()).toBeVisible();
+  await expect(guide.locator('[role="gridcell"]:focus')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await hold(page, 'Enter');
+  await page.keyboard.up('Enter');
+  await expect(guide).toHaveCount(0);
+  await expect(question).toContainText('Zu 3 Testkanal 3 wechseln?');
+  await expectFocusOn(page, stay);
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expectFocusOn(page, page.getByRole('button', { name: 'Programm', exact: true }));
+  expect(server.tunes).toEqual([2]);
+
+  // «Wechseln», held: one switch, although the focus goes back to a button that switches.
+  await resetFocus(page);
+  await tabTo(page, next, 12);
+  await page.keyboard.press('Enter');
+  await expectFocusOn(page, stay);
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusOn(page, go);
+  await hold(page, 'Enter');
+  await page.keyboard.up('Enter');
+  await expect.poll(() => server.tunes).toEqual([2, 3]);
+  await expect(page.getByTestId('live-player')).toHaveAttribute('data-phase', 'live');
+  await expectFocusOn(page, next);
+  await expect(page).toHaveURL(/\/live\/watch\/3$/);
+  expect(server.tunes).toEqual([2, 3]);
+  await expectNoFocusTrap(page);
+});
+
+test('Esc stays from «Nicht mehr fragen» as well (LD-10) @keyboard', async ({ page }) => {
+  const { server } = await open(page);
+  const question = page.getByTestId('live-switch-question');
+  const never = question.getByRole('checkbox', { name: 'Nicht mehr fragen' });
+  await page.keyboard.press('k');
+  await expect.poll(() => paused(page)).toBe(true);
+  for (const key of ['Escape', 'Backspace']) {
+    await page.keyboard.press('n');
+    await resetFocus(page);
+    await tabTo(page, never, 6);
+    await page.keyboard.press(key);
+    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(/\/live\/watch\/2$/);
+  }
+  expect(server.tunes).toEqual([2]);
+});
+
+test('the second press is announced with its key, each time it counts (LD-10)', async ({
+  page,
+}) => {
+  const { server } = await open(page);
+  const alert = page.getByTestId('live-switch-question').getByRole('alert');
+  await page.keyboard.press('k');
+  await expect.poll(() => paused(page)).toBe(true);
+  for (const [key, shown] of [
+    ['n', 'N'],
+    ['p', 'P'],
+    ['PageUp', 'Bild↑'],
+    ['PageDown', 'Bild↓'],
+    ['3', '3'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(alert).toContainText(/Die Wiedergabe ist angehalten, \d+ Sekunden? hinter Live/);
+    await expect(alert).toContainText(`Nochmals drücken zum Wechseln: ${shown}`);
+  }
+  // It is said once: the distance of the question does not count on with the pause.
+  const said = await alert.textContent();
+  await page.waitForTimeout(1_500);
+  expect(await alert.textContent()).toBe(said);
+  // Three seconds later the same key asks anew, as a new announcement.
+  await expect(alert).not.toContainText('Nochmals drücken');
+  await alert.evaluate((element) => element.setAttribute('data-said', ''));
+  await page.keyboard.press('3');
+  await expect(alert).toContainText('Nochmals drücken zum Wechseln: 3');
+  await expect(alert).not.toHaveAttribute('data-said');
+  expect(server.tunes).toEqual([2]);
+});
+
+test('until the first picture the bar is empty and its keys say so @keyboard', async ({ page }) => {
+  const server = new Server({});
+  let release = () => undefined as void;
+  server.listsAfter = new Promise((resolve) => (release = resolve));
+  await server.start(page);
+  await page.goto('/live/watch/2');
+  const bar = page.getByRole('slider', { name: 'Zeitversatz' });
+  await expect(bar).toHaveAttribute('aria-disabled', 'true');
+  // No time, no thumb, no mark, no stub: nothing that looks like live.
+  const region = page.locator('[data-live-seek-bar]');
+  await expect(region).toHaveText(/^\s*$/);
+  await expect(bar).toHaveAttribute('aria-valuetext', 'Testkanal 2 wird geladen');
+  await expect(region.locator('[data-live-seek-stub], [data-live-seek-mark]')).toHaveCount(0);
+  await expect(region.locator('[data-live-seek-end], [data-live-seek-thumb]')).toHaveCount(0);
+  const before = await region.boundingBox();
+
+  const sentence = page
+    .getByRole('status')
+    .filter({ hasText: 'Zurückspulen ist gerade nicht möglich.' });
+  // It keeps its place in the Tab order, so a switch never takes the focus away.
+  await resetFocus(page);
+  await tabTo(page, bar, 8);
+  for (const key of ['ArrowLeft', 'Shift+ArrowRight', 'Home', 'End', 'l']) {
+    await page.keyboard.press(key);
+    await expect(sentence).toBeVisible();
+    await expect(sentence).toHaveCount(0);
+  }
+  await expectFocusOn(page, bar);
+
+  release();
+  await expect(page.getByTestId('live-player')).toHaveAttribute('data-phase', 'live');
+  await expect(bar).not.toHaveAttribute('aria-disabled');
+  await expect(bar).toHaveAttribute('aria-valuetext', '20:41, live');
+  await expect(page.getByText('seit 20:03', { exact: true })).toBeVisible();
+  await expectFocusOn(page, bar);
+  // The picture moves nothing.
+  expect((await region.boundingBox())?.height).toBe(before?.height);
+});
+
+/** The parts of the time shift bar; the frame of the pill is drawn in the same place. */
+const PARTS: Part[] = [
+  { name: 'track', selector: '[data-live-seek-track]', property: 'background-color' },
+  { name: 'played', selector: '[data-live-seek-played]', property: 'background-color' },
+  {
+    name: 'mark',
+    selector: '[data-live-seek-mark]',
+    property: 'background-color',
+    touches: ['track', 'played'],
+  },
+  {
+    name: 'end',
+    selector: '[data-live-seek-end]',
+    property: 'background-color',
+    touches: ['track', 'played'],
+  },
+  {
+    name: 'thumb',
+    selector: '[data-live-seek-thumb]',
+    property: 'background-color',
+    touches: ['track', 'played'],
+  },
+  { name: 'stub', selector: '[data-live-seek-stub]', property: 'background-image' },
+  { name: 'pill', selector: '[data-live-pill] button', property: 'border-top-color' },
+];
+
+for (const [width, height] of [
+  [1440, 900],
+  [768, 1024],
+  [844, 390],
+  [390, 844],
+]) {
+  test(`the bar stays readable over every picture, its limits in place (${width} × ${height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const { bar, pill } = await open(page);
+    // Between the own tuning and the next programme: the stub, a mark, a played part.
+    await page.keyboard.press('k');
+    await expect.poll(() => paused(page)).toBe(true);
+    await expect.poll(() => behind(pill)).toBeGreaterThanOrEqual(1);
+    await bar.press('Home');
+    await expect(bar).toHaveAttribute('aria-valuetext', /^20:03, /);
+    for (let i = 0; i < 3; i++) await bar.press('Shift+ArrowRight');
+    await expect(bar).toHaveAttribute('aria-valuetext', /^20:06, /);
+    await expect(bar).toHaveAccessibleDescription('Vor 20:03 nicht verfügbar');
+
+    for (const picture of Object.keys(PICTURES) as (keyof typeof PICTURES)[]) {
+      await showPicture(page, picture);
+      const measured = await contrastsIn(page, '[data-live-bar]', PARTS);
+      const names = measured.map(({ name }) => name);
+      expect(names).toEqual(
+        expect.arrayContaining(['Der lange Beispielfilm', '19:30', 'seit 20:03', 'Live 20:41']),
+      );
+      expect(measured.filter(({ kind }) => kind === 'part').length).toBeGreaterThan(8);
+      // Text at least 4.5:1 (concept 24, Z-6), what is drawn at least 3:1.
+      expect(
+        measured.filter(({ kind, ratio }) => ratio < (kind === 'text' ? 4.5 : 3)),
+        picture,
+      ).toEqual([]);
+    }
+
+    // The sketch of 4.7: the reason at the stub, «seit» at the beginning of the track, a line at
+    // its end for live.
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+    const track = await box(page.locator('[data-live-seek-track]'));
+    const stub = await box(page.locator('[data-live-seek-stub]'));
+    const since = await box(page.getByText('seit 20:03', { exact: true }));
+    const reason = await box(page.getByText('Vor 20:03 nicht verfügbar', { exact: true }));
+    const end = await box(page.locator('[data-live-seek-end]'));
+    expect(Math.abs(since.x - track.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(reason.x - stub.x)).toBeLessThanOrEqual(1);
+    expect(reason.y).toBeGreaterThanOrEqual(since.y + since.height - 1);
+    expect(Math.abs(end.x + end.width / 2 - (track.x + track.width))).toBeLessThanOrEqual(1);
+    expect(end.height).toBeGreaterThan(track.height);
+
+    // Nothing the bar says about time is cut off, the pill is a target for a thumb.
+    for (const text of ['19:30', '22:00 (später)']) {
+      const part = page.getByText(text, { exact: true });
+      expect(await part.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+    }
+    expect((await box(pill)).height).toBeGreaterThanOrEqual(44);
+
+    // The question hides the field it would cut, and is on the screen as a whole.
+    await expect(bar.locator('[data-live-seek-field]')).toBeVisible();
+    await page.keyboard.press('n');
+    const question = page.getByTestId('live-switch-question');
+    await expect(question).toBeInViewport({ ratio: 1 });
+    await expect(bar.locator('[data-live-seek-field]')).toBeHidden();
+    const field = await box(page.locator('[data-live-seek-bar]'));
+    const asked = await box(question);
+    expect(asked.y + asked.height).toBeLessThanOrEqual(field.y);
+    await page.keyboard.press('Escape');
+    await expect(bar.locator('[data-live-seek-field]')).toBeVisible();
+  });
+}
 
 test('the window moves on: a shortened buffer, the oldest part, its end @keyboard', async ({
   page,

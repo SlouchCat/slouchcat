@@ -11384,6 +11384,8 @@
       "keys": {
         "title": "Teclas no leitor em direto",
         "zap": "Canal seguinte ou anterior, também com Page Up e Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Canal com este número",
         "list": "Lista de canais",
         "info": "Informações sobre o programa atual e o seguinte",
@@ -11407,7 +11409,7 @@
       "seekBar": "Retrocesso",
       "position": "{{time}}, {{offset}} atrás do direto",
       "positionLive": "{{time}}, em direto",
-      "positionPaused": "{{time}}, em pausa",
+      "positionPaused": "{{time}}, em pausa, {{offset}} atrás do direto",
       "shiftedPill": "−{{offset}} · Voltar ao direto",
       "shiftedLabel": "{{offset}} atrás do direto, voltar ao direto",
       "pausedPill": "Em pausa · −{{offset}}",
@@ -11415,7 +11417,7 @@
       "sinceMax": "a partir das {{time}} (no máximo {{duration}})",
       "liveEdge": "Direto {{time}}",
       "programmeFrom": "a partir das {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (mais tarde)",
+      "later": "{{time}} (mais tarde)",
       "programmeProgress": "Progresso do programa",
       "seeking": "A saltar para as {{time}}…",
       "shortened": "O retrocesso foi encurtado: só é possível recuar até às {{time}}."
@@ -11446,6 +11448,7 @@
     "zap": {
       "confirm": "Está {{offset}} atrás do direto. Ao mudar de canal, isso perde-se.",
       "pressAgain": "Prima de novo para mudar",
+      "pressKeyAgain": "Prima de novo para mudar: {{key}}",
       "switch": "Mudar",
       "stay": "Ficar",
       "dontAsk": "Não voltar a perguntar",

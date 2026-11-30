@@ -10954,6 +10954,8 @@
       "keys": {
         "title": "Taster i live-afspilleren",
         "zap": "Næste eller forrige kanal, også Page Up og Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanal med dette nummer",
         "list": "Kanalliste",
         "info": "Info om nu og næste",
@@ -10977,7 +10979,7 @@
       "seekBar": "Tidsforskydning",
       "position": "{{time}}, {{offset}} efter live",
       "positionLive": "{{time}}, live",
-      "positionPaused": "{{time}}, på pause",
+      "positionPaused": "{{time}}, på pause, {{offset}} efter live",
       "shiftedPill": "−{{offset}} · Tilbage til live",
       "shiftedLabel": "{{offset}} efter live, tilbage til live",
       "pausedPill": "På pause · −{{offset}}",
@@ -10985,7 +10987,7 @@
       "sinceMax": "fra {{time}} (højst {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "fra {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (senere)",
+      "later": "{{time}} (senere)",
       "programmeProgress": "Programmets forløb",
       "seeking": "Springer til {{time}}…",
       "shortened": "Tidsforskydningen er blevet afkortet: den går nu tilbage til {{time}}."
@@ -11016,6 +11018,7 @@
     "zap": {
       "confirm": "Du er {{offset}} efter live. Hvis du skifter kanal, går det tabt.",
       "pressAgain": "Tryk igen for at skifte",
+      "pressKeyAgain": "Tryk igen for at skifte: {{key}}",
       "switch": "Skift",
       "stay": "Bliv",
       "dontAsk": "Spørg ikke igen",

@@ -46,8 +46,8 @@ export const Shifted: Story = {
     valueText: '20:28, 12 Minuten 30 Sekunden zeitversetzt',
     position: at('20:28:30'),
     marks: [{ at: at('20:10:00'), label: 'ab 20:10 Beispielshow' }],
-    programmeText: 'Beispielshow 20:10',
-    nextText: 'Spätnachrichten 22:00 (später)',
+    programme: { title: 'Beispielshow', time: '20:10' },
+    next: { title: 'Spätnachrichten', time: '22:00 (später)' },
   },
 };
 
@@ -56,8 +56,8 @@ export const ProgrammeBeforeStart: Story = {
   args: {
     position: at('20:20:00'),
     valueText: '20:20, 21 Minuten zeitversetzt',
-    programmeText: 'Der lange Beispielfilm 19:30',
-    nextText: 'Spätnachrichten 22:00 (später)',
+    programme: { title: 'Der lange Beispielfilm', time: '19:30' },
+    next: { title: 'Spätnachrichten', time: '22:00 (später)' },
     unavailableText: 'Vor 20:03 nicht verfügbar',
   },
 };
@@ -72,6 +72,11 @@ export const Shortened: Story = {
   },
 };
 
+/** Until the first picture: an empty track of the same height, without any time. */
+export const Waiting: Story = {
+  args: { isDisabled: true, start: 0, live: 0, position: 0, valueText: 'Testkanal wird geladen' },
+};
+
 /** The first second after tuning: no window yet, the thumb is at live. */
 export const JustTuned: Story = {
   args: { start: at('20:41:00'), startText: 'seit 20:41' },
@@ -83,7 +88,7 @@ export const Focused: Story = {
   args: { ...Shifted.args, programmeAt: () => 'Beispielshow' },
 };
 
-/** On a phone the words give way, the bar keeps its length. */
+/** On a phone the titles give way, the times and the length of the bar do not. */
 export const Phone: Story = {
   args: { ...Shifted.args, ...ProgrammeBeforeStart.args },
   decorators: [

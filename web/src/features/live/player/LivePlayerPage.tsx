@@ -92,9 +92,12 @@ type Overlay = 'none' | 'list' | 'help' | 'guide';
 interface Question {
   id: number;
   direction: LiveTuneDirection;
-  /** Chosen by key: the same choice again within PRESS_AGAIN_MS switches. */
-  byKey: boolean;
+  /** The key it was chosen by, as it is written: the same choice by key again within
+      PRESS_AGAIN_MS switches. Undefined for a choice with a button, a list or the guide. */
+  key?: string;
   since: number;
+  /** How far behind live: the question says it once, it does not count on with a pause. */
+  behind: number;
 }
 
 /** The phase as the picture shows it, with the times of 14 section 4.11. */
@@ -364,7 +367,23 @@ export function LivePlayerPage() {
   // it switched at once.
   const [question, setQuestion] = useState<Question | null>(null);
   const beforeQuestion = useRef<HTMLElement | null>(null);
+  // The press that opened or answered the question, held: its repeats (a press always begins with
+  // a new one) answer nothing, whatever has the focus now, and do not switch on from the channel
+  // the viewer said yes to. First of all listeners, so no button clicks for them either.
+  const spentPress = useRef(false);
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      if (!event.repeat) spentPress.current = false;
+      else if (spentPress.current) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', listener, true);
+    return () => window.removeEventListener('keydown', listener, true);
+  }, []);
   const answerQuestion = (switchTo: Question | null) => {
+    spentPress.current = true;
     setQuestion(null);
     if (switchTo) tune(switchTo.id, switchTo.direction);
     requestAnimationFrame(() => {
@@ -373,7 +392,7 @@ export function LivePlayerPage() {
     });
   };
   const switchTo = useCallback(
-    (id: number, direction: LiveTuneDirection = 'direct', byKey = false): boolean => {
+    (id: number, direction: LiveTuneDirection = 'direct', key?: string): boolean => {
       const at = shift.position();
       const ask =
         id !== snapshot.channelId &&
@@ -382,13 +401,14 @@ export function LivePlayerPage() {
         askBeforeSwitch();
       const since = performance.now();
       const again =
-        byKey &&
-        question?.byKey === true &&
+        key !== undefined &&
+        question?.key !== undefined &&
         question.id === id &&
         since - question.since <= PRESS_AGAIN_MS;
+      if (ask) spentPress.current = true;
       if (ask && !again) {
         if (!question) beforeQuestion.current = document.activeElement as HTMLElement | null;
-        setQuestion({ id, direction, byKey, since });
+        setQuestion({ id, direction, key, since, behind: at.behind });
         return false;
       }
       setQuestion(null);
@@ -398,10 +418,10 @@ export function LivePlayerPage() {
     [paused, question, shift, snapshot.channelId, tune],
   );
   const zapStep = useCallback(
-    (step: -1 | 1, byKey = false) => {
+    (step: -1 | 1, key?: string) => {
       const next = neighbour(zapList, snapshot.channelId, step);
       if (!next) return;
-      const switched = switchTo(next.channel.id, step > 0 ? 'next' : 'previous', byKey);
+      const switched = switchTo(next.channel.id, step > 0 ? 'next' : 'previous', key);
       if (switched && next.wrapped) {
         say(t('live.player.wrapped', { channel: channelTitle(next.channel) }));
       }
@@ -424,7 +444,7 @@ export function LivePlayerPage() {
         ).catch(() => undefined);
         match = page ? byNumber(page.items, typed) : undefined;
       }
-      if (match) switchTo(match.id, 'direct', true);
+      if (match) switchTo(match.id, 'direct', typed);
       else say(t('live.player.noChannelNumber', { number: typed }));
     },
     [all.data, numberList, say, switchTo, t],
@@ -481,8 +501,15 @@ export function LivePlayerPage() {
     tick();
   };
   const togglePause = () => shiftKey(() => shift.toggle());
-  const seekBy = (seconds: number) =>
+  // Until the first picture there is no window to seek in: the keys say so (4.7).
+  const seekKey = (action: () => void) =>
     shiftKey(() => {
+      if (shift.position()) action();
+      // Not over «wird geladen» in the middle.
+      else say(t('live.errors.timeshiftUnavailable'));
+    });
+  const seekBy = (seconds: number) =>
+    seekKey(() => {
       const end = shift.seekBy(seconds);
       const start = shift.position()?.start;
       if (end === 'live') showOsd(t('live.player.live'));
@@ -492,12 +519,20 @@ export function LivePlayerPage() {
     });
   const playButton = useRef<HTMLButtonElement>(null);
   const toLive = () =>
-    shiftKey(() => {
+    seekKey(() => {
       // The pill is a button only behind live: its focus goes to pause.
       const onPill = document.activeElement?.closest('[data-live-pill]');
       shift.toLive();
       if (onPill) playButton.current?.focus();
     });
+
+  /** A key that switches, as the question names it. */
+  const keyName = ({ key }: KeyboardEvent) =>
+    key === 'PageUp'
+      ? t('live.player.keys.pageUp')
+      : key === 'PageDown'
+        ? t('live.player.keys.pageDown')
+        : key.toUpperCase();
 
   // Keys of the whole player (4.8); the channel list, menus and the number field keep their own.
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -513,12 +548,16 @@ export function LivePlayerPage() {
     wake();
     switch (action.kind) {
       case 'zap':
-        zapStep(action.step, true);
+        // Only a new press answers the question; a held one may walk on where nothing is asked.
+        if (event.repeat && question) break;
+        zapStep(action.step, keyName(event));
         break;
       case 'digit':
-        typeDigit(action.digit);
+        // A held digit types once.
+        if (!event.repeat) typeDigit(action.digit);
         break;
       case 'commit':
+        if (event.repeat) return;
         if (digits) void commitNumber(digits);
         else if (target?.closest('button, a') || !shiftable) return;
         else togglePause();
@@ -883,8 +922,10 @@ export function LivePlayerPage() {
           group={guideGroup}
           channelId={snapshot.channelId}
           onTune={(id) => {
-            closeOverlay();
-            switchTo(id);
+            setOverlay('none');
+            const switched = switchTo(id);
+            beforeQuestion.current = guideButton.current;
+            if (switched) requestAnimationFrame(() => guideButton.current?.focus());
           }}
           onClose={closeOverlay}
         />
@@ -895,10 +936,11 @@ export function LivePlayerPage() {
           <SwitchQuestion
             key={question.id}
             channel={asked ? channelTitle(asked) : ''}
-            behind={position?.behind ?? 0}
+            behind={question.behind}
             paused={paused}
-            pressAgain={question.byKey && now - question.since <= PRESS_AGAIN_MS}
-            takesFocus={!question.byKey}
+            askedAt={question.since}
+            pressAgain={now - question.since <= PRESS_AGAIN_MS ? question.key : undefined}
+            takesFocus={question.key === undefined}
             onSwitch={(askAgain) => {
               if (!askAgain) stopAskingBeforeSwitch();
               answerQuestion(question);
@@ -922,20 +964,18 @@ export function LivePlayerPage() {
             />
           </div>
         )}
-        <div className={styles.bar} data-shown={controlsShown ? '' : undefined}>
+        <div className={styles.bar} data-shown={controlsShown ? '' : undefined} data-live-bar="">
           {shiftable && (
             <TimeShiftBar
               channelId={snapshot.channelId}
-              // Until the first picture an empty window, so the bar moves nothing when it comes.
-              position={
-                position ?? { start: wall, live: wall, position: wall, behind: 0, moved: false }
-              }
+              position={position}
+              waitingText={t('live.player.loading', { channel: name })}
               paused={paused}
               maxMinutes={timeshift?.maxMinutes}
               now={airing?.now}
               next={airing?.next}
               language={language}
-              onSeek={(date) => shiftKey(() => shift.seekTo(date))}
+              onSeek={(date) => seekKey(() => shift.seekTo(date))}
               onStep={seekBy}
               onLive={toLive}
             />

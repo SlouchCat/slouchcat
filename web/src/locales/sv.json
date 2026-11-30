@@ -10954,6 +10954,8 @@
       "keys": {
         "title": "Tangenter i live-spelaren",
         "zap": "Nästa eller föregående kanal, även Page Up och Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanal med det här numret",
         "list": "Kanallista",
         "info": "Info om nu och nästa",
@@ -10977,7 +10979,7 @@
       "seekBar": "Tidsförskjutning",
       "position": "{{time}}, {{offset}} efter live",
       "positionLive": "{{time}}, live",
-      "positionPaused": "{{time}}, pausad",
+      "positionPaused": "{{time}}, pausad, {{offset}} efter live",
       "shiftedPill": "−{{offset}} · Tillbaka till live",
       "shiftedLabel": "{{offset}} efter live, tillbaka till live",
       "pausedPill": "Pausad · −{{offset}}",
@@ -10985,7 +10987,7 @@
       "sinceMax": "från {{time}} (högst {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "från {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (senare)",
+      "later": "{{time}} (senare)",
       "programmeProgress": "Programmets förlopp",
       "seeking": "Hoppar till {{time}}…",
       "shortened": "Tidsförskjutningen har kortats: den går nu tillbaka till {{time}}."
@@ -11016,6 +11018,7 @@
     "zap": {
       "confirm": "Du ligger {{offset}} efter live. Om du byter kanal går det förlorat.",
       "pressAgain": "Tryck igen för att byta",
+      "pressKeyAgain": "Tryck igen för att byta: {{key}}",
       "switch": "Byt",
       "stay": "Stanna",
       "dontAsk": "Fråga inte igen",

@@ -10954,6 +10954,8 @@
       "keys": {
         "title": "Live-soittimen näppäimet",
         "zap": "Seuraava tai edellinen kanava, myös Page Up ja Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanava tällä numerolla",
         "list": "Kanavalista",
         "info": "Nyt ja seuraavaksi -tiedot",
@@ -10977,7 +10979,7 @@
       "seekBar": "Aikasiirto",
       "position": "{{time}}, {{offset}} livestä jäljessä",
       "positionLive": "{{time}}, live",
-      "positionPaused": "{{time}}, tauolla",
+      "positionPaused": "{{time}}, tauolla, {{offset}} livestä jäljessä",
       "shiftedPill": "−{{offset}} · Takaisin liveen",
       "shiftedLabel": "{{offset}} livestä jäljessä, takaisin liveen",
       "pausedPill": "Tauolla · −{{offset}}",
@@ -10985,7 +10987,7 @@
       "sinceMax": "alkaen {{time}} (enintään {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "{{time}} alkaen {{title}}",
-      "programmeLater": "{{title}} {{time}} (myöhemmin)",
+      "later": "{{time}} (myöhemmin)",
       "programmeProgress": "Ohjelman eteneminen",
       "seeking": "Siirrytään kohtaan {{time}}…",
       "shortened": "Aikasiirtoa lyhennettiin: se ulottuu nyt kohtaan {{time}}."
@@ -11016,6 +11018,7 @@
     "zap": {
       "confirm": "Olet {{offset}} livestä jäljessä. Kanavan vaihto hylkää sen.",
       "pressAgain": "Vaihda painamalla uudelleen",
+      "pressKeyAgain": "Vaihda painamalla uudelleen: {{key}}",
       "switch": "Vaihda",
       "stay": "Pysy",
       "dontAsk": "Älä kysy uudelleen",

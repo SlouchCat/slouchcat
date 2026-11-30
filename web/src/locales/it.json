@@ -11384,6 +11384,8 @@
       "keys": {
         "title": "Tasti del lettore in diretta",
         "zap": "Canale successivo o precedente, anche Pag↑ e Pag↓",
+        "pageUp": "Pag↑",
+        "pageDown": "Pag↓",
         "number": "Canale con questo numero",
         "list": "Elenco dei canali",
         "info": "Info su ora e dopo",
@@ -11407,7 +11409,7 @@
       "seekBar": "Time shift",
       "position": "{{time}}, {{offset}} indietro rispetto alla diretta",
       "positionLive": "{{time}}, in diretta",
-      "positionPaused": "{{time}}, in pausa",
+      "positionPaused": "{{time}}, in pausa, {{offset}} indietro rispetto alla diretta",
       "shiftedPill": "−{{offset}} · Torna alla diretta",
       "shiftedLabel": "{{offset}} indietro rispetto alla diretta, torna alla diretta",
       "pausedPill": "In pausa · −{{offset}}",
@@ -11415,7 +11417,7 @@
       "sinceMax": "dalle {{time}} (al massimo {{duration}})",
       "liveEdge": "Diretta {{time}}",
       "programmeFrom": "dalle {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (più tardi)",
+      "later": "{{time}} (più tardi)",
       "programmeProgress": "Avanzamento del programma",
       "seeking": "Salto alle {{time}}…",
       "shortened": "Il time shift è stato accorciato: si torna indietro solo fino alle {{time}}."
@@ -11446,6 +11448,7 @@
     "zap": {
       "confirm": "Sei {{offset}} indietro rispetto alla diretta. Cambiando canale lo perdi.",
       "pressAgain": "Premi di nuovo per cambiare",
+      "pressKeyAgain": "Premi di nuovo per cambiare: {{key}}",
       "switch": "Cambia",
       "stay": "Resta",
       "dontAsk": "Non chiedere più",

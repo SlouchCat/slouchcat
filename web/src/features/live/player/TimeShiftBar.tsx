@@ -1,10 +1,10 @@
 import { useQueries } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LiveSeekBar } from '@/ui/aria';
 import { dayProgrammeQuery, type LiveProgrammeBrief } from '../programmes';
 import { clockOf, deviceTimeZone, isRunning, localDay } from '../time';
-import { shortDuration, spokenOffset } from './shiftText';
+import { growingOffset, shortDuration, spokenOffset } from './shiftText';
 import type { LivePosition } from './timeShift';
 
 /** A window this much shorter than the longest time shift still counts as full (one piece, 60 s). */
@@ -12,7 +12,10 @@ const FULL_SLACK_MS = 2 * 60_000;
 
 interface TimeShiftBarProps {
   channelId: number;
-  position: LivePosition;
+  /** Null until the first picture: an empty bar, without a time. */
+  position: LivePosition | null;
+  /** What the empty bar waits for. */
+  waitingText: string;
   paused: boolean;
   maxMinutes?: number;
   /** What runs now and next on the channel: before the day's programme is there, or without it. */
@@ -31,7 +34,8 @@ interface TimeShiftBarProps {
  */
 export function TimeShiftBar({
   channelId,
-  position: at,
+  position,
+  waitingText,
   paused,
   maxMinutes,
   now,
@@ -43,6 +47,8 @@ export function TimeShiftBar({
 }: TimeShiftBarProps) {
   const { t } = useTranslation();
   const clock = (ms: number) => clockOf(ms, language);
+  const [opened] = useState(() => Date.now());
+  const at = position ?? { start: opened, live: opened, position: opened, behind: 0, moved: false };
 
   // The window may reach over midnight: the programme of both days then.
   const firstDay = localDay(at.start);
@@ -80,15 +86,21 @@ export function TimeShiftBar({
   return (
     <LiveSeekBar
       label={t('live.player.seekBar')}
+      isDisabled={!position}
       valueText={
-        paused
-          ? t('live.player.positionPaused', { time: clock(at.position) })
-          : at.behind > 0
-            ? t('live.player.position', {
+        !position
+          ? waitingText
+          : paused
+            ? t('live.player.positionPaused', {
                 time: clock(at.position),
-                offset: spokenOffset(t, at.behind),
+                offset: growingOffset(t, at.behind),
               })
-            : t('live.player.positionLive', { time: clock(at.position) })
+            : at.behind > 0
+              ? t('live.player.position', {
+                  time: clock(at.position),
+                  offset: spokenOffset(t, at.behind),
+                })
+              : t('live.player.positionLive', { time: clock(at.position) })
       }
       start={at.start}
       live={at.live}
@@ -99,18 +111,20 @@ export function TimeShiftBar({
         at: item.start,
         label: t('live.player.programmeFrom', { time: clock(item.start), title: item.title }),
       }))}
-      programmeText={
-        programme ? `${programme.title} ${clock(programme.start)}` : t('live.epg.none')
+      programme={
+        programme
+          ? { title: programme.title, time: clock(programme.start) }
+          : { title: t('live.epg.none') }
       }
-      nextText={
+      next={
         next && next.start > at.live
-          ? t('live.player.programmeLater', { title: next.title, time: clock(next.start) })
+          ? { title: next.title, time: t('live.player.later', { time: clock(next.start) }) }
           : undefined
       }
       startText={startText}
       liveText={t('live.player.liveEdge', { time: clock(at.live) })}
       unavailableText={
-        programme && programme.start < at.start
+        position && programme && programme.start < at.start
           ? t('live.player.notBeforeJoin', { time: clock(at.start) })
           : undefined
       }

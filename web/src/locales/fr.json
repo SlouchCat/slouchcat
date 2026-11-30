@@ -11384,6 +11384,8 @@
       "keys": {
         "title": "Touches du lecteur TV en direct",
         "zap": "Chaîne suivante ou précédente, aussi Page précédente et Page suivante",
+        "pageUp": "Page précédente",
+        "pageDown": "Page suivante",
         "number": "Chaîne portant ce numéro",
         "list": "Liste des chaînes",
         "info": "Infos maintenant et ensuite",
@@ -11407,7 +11409,7 @@
       "seekBar": "Décalage temporel",
       "position": "{{time}}, {{offset}} de retard sur le direct",
       "positionLive": "{{time}}, en direct",
-      "positionPaused": "{{time}}, en pause",
+      "positionPaused": "{{time}}, en pause, {{offset}} de retard sur le direct",
       "shiftedPill": "−{{offset}} · Retour au direct",
       "shiftedLabel": "{{offset}} de retard sur le direct, retour au direct",
       "pausedPill": "En pause · −{{offset}}",
@@ -11415,7 +11417,7 @@
       "sinceMax": "dès {{time}} (au plus {{duration}})",
       "liveEdge": "Direct {{time}}",
       "programmeFrom": "dès {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (plus tard)",
+      "later": "{{time}} (plus tard)",
       "programmeProgress": "Progression de l’émission",
       "seeking": "Saut à {{time}}…",
       "shortened": "Le décalage temporel a été raccourci : retour possible jusqu’à {{time}}."
@@ -11446,6 +11448,7 @@
     "zap": {
       "confirm": "Vous avez {{offset}} de retard sur le direct. Changer de chaîne l’annule.",
       "pressAgain": "Appuyez à nouveau pour changer",
+      "pressKeyAgain": "Appuyez à nouveau pour changer : {{key}}",
       "switch": "Changer",
       "stay": "Rester",
       "dontAsk": "Ne plus demander",

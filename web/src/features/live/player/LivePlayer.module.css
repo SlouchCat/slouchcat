@@ -67,7 +67,12 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--sc-space-3);
+  max-height: 100%;
   pointer-events: none;
+}
+
+.bottom > * {
+  flex: none;
 }
 
 .bar {
@@ -75,8 +80,18 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-space-2);
   align-self: stretch;
-  padding: var(--sc-space-6) var(--sc-space-6) var(--sc-space-4);
-  background: linear-gradient(var(--sc-color-scrim-clear), var(--sc-color-scrim-strong));
+
+  /* As in the video player, the content lies on scrim.strong and the scrim fades out only in the
+     padding over it (concept 24 Z-6). The banner and the question have a ground of their own, so
+     they may lie on the fade: it takes no more room from them than a padding of space-6. */
+  margin-top: calc(-1 * var(--sc-space-10));
+  padding: var(--sc-space-16) var(--sc-space-6) var(--sc-space-4);
+  background-image: linear-gradient(
+    to top,
+    var(--sc-color-scrim-strong) 0%,
+    var(--sc-color-scrim-strong) calc(100% - var(--sc-space-16)),
+    var(--sc-color-scrim-clear) 100%
+  );
 }
 
 .top[data-shown],
@@ -224,6 +239,8 @@
 }
 
 .banner {
+  position: relative;
+  z-index: var(--sc-z-raised);
   max-width: calc(100% - var(--sc-space-6) * 2);
   margin-inline-start: var(--sc-space-6);
   pointer-events: auto;
@@ -246,7 +263,10 @@
   z-index: var(--sc-z-overlay);
   display: grid;
   gap: var(--sc-space-3);
+  flex: 0 1 auto;
   align-self: flex-end;
+  min-height: 0;
+  overflow-y: auto;
   width: min(26rem, calc(100% - var(--sc-space-3) * 2));
   margin-inline: var(--sc-space-3);
   padding: var(--sc-space-4);
@@ -254,6 +274,16 @@
   border-radius: var(--sc-radius-lg);
   background-color: var(--sc-color-bg-overlay);
   pointer-events: auto;
+}
+
+/* The field of the time shift bar would lie half under the question. */
+.question ~ .bar [data-live-seek-field] {
+  visibility: hidden;
+}
+
+.asked {
+  display: grid;
+  gap: var(--sc-space-3);
 }
 
 .never {
@@ -373,6 +403,33 @@
     gap: 0;
     min-width: var(--sc-control-height);
     padding-inline: 0;
+  }
+}
+
+/*
+ * A phone on its side: the question takes the width instead of the height (the answers beside
+ * «Nicht mehr fragen») and the place of the banner, so all of it is on the screen over the bar.
+ */
+@media (height < 30rem) {
+  .question {
+    grid-template-columns: 1fr auto;
+    gap: var(--sc-space-2) var(--sc-space-4);
+    align-items: center;
+    width: min(44rem, calc(100% - var(--sc-space-3) * 2));
+    padding: var(--sc-space-3) var(--sc-space-4);
+  }
+
+  .asked {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  .asked > p {
+    display: inline;
+  }
+
+  .question ~ .banner {
+    display: none;
   }
 }
 

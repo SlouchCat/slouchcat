@@ -11814,6 +11814,8 @@
       "keys": {
         "title": "Klawisze w odtwarzaczu na żywo",
         "zap": "Następny lub poprzedni kanał, także Page Up i Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanał o tym numerze",
         "list": "Lista kanałów",
         "info": "Informacje o bieżącym i następnym programie",
@@ -11837,7 +11839,7 @@
       "seekBar": "Przesunięcie czasowe",
       "position": "{{time}}, {{offset}} za transmisją",
       "positionLive": "{{time}}, na żywo",
-      "positionPaused": "{{time}}, wstrzymano",
+      "positionPaused": "{{time}}, wstrzymano, {{offset}} za transmisją",
       "shiftedPill": "−{{offset}} · Wróć do transmisji",
       "shiftedLabel": "{{offset}} za transmisją, wróć do transmisji",
       "pausedPill": "Wstrzymano · −{{offset}}",
@@ -11845,7 +11847,7 @@
       "sinceMax": "od {{time}} (najwyżej {{duration}})",
       "liveEdge": "Na żywo {{time}}",
       "programmeFrom": "od {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (później)",
+      "later": "{{time}} (później)",
       "programmeProgress": "Postęp programu",
       "seeking": "Przechodzenie do {{time}}…",
       "shortened": "Przesunięcie czasowe zostało skrócone: wstecz tylko do {{time}}."
@@ -11876,6 +11878,7 @@
     "zap": {
       "confirm": "Jesteś {{offset}} za transmisją. Zmiana kanału to odrzuci.",
       "pressAgain": "Naciśnij ponownie, aby zmienić",
+      "pressKeyAgain": "Naciśnij ponownie, aby zmienić: {{key}}",
       "switch": "Zmień",
       "stay": "Zostań",
       "dontAsk": "Nie pytaj ponownie",

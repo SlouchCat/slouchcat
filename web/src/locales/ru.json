@@ -11814,6 +11814,8 @@
       "keys": {
         "title": "Клавиши в плеере прямого эфира",
         "zap": "Следующий или предыдущий канал, также Page Up и Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Канал с этим номером",
         "list": "Список каналов",
         "info": "Сейчас и далее",
@@ -11837,7 +11839,7 @@
       "seekBar": "Сдвиг по времени",
       "position": "{{time}}, отставание от эфира на {{offset}}",
       "positionLive": "{{time}}, в эфире",
-      "positionPaused": "{{time}}, на паузе",
+      "positionPaused": "{{time}}, на паузе, отставание от эфира на {{offset}}",
       "shiftedPill": "−{{offset}} · Вернуться в эфир",
       "shiftedLabel": "Отставание от эфира на {{offset}}, вернуться в эфир",
       "pausedPill": "Пауза · −{{offset}}",
@@ -11845,7 +11847,7 @@
       "sinceMax": "с {{time}} (не более {{duration}})",
       "liveEdge": "В эфире {{time}}",
       "programmeFrom": "с {{time}} {{title}}",
-      "programmeLater": "{{title}} {{time}} (позже)",
+      "later": "{{time}} (позже)",
       "programmeProgress": "Ход передачи",
       "seeking": "Переход к {{time}}…",
       "shortened": "Сдвиг по времени сокращен: назад только до {{time}}."
@@ -11876,6 +11878,7 @@
     "zap": {
       "confirm": "Вы отстаете от эфира на {{offset}}. При смене канала это будет потеряно.",
       "pressAgain": "Нажмите еще раз, чтобы переключить",
+      "pressKeyAgain": "Нажмите еще раз, чтобы переключить: {{key}}",
       "switch": "Переключить",
       "stay": "Остаться",
       "dontAsk": "Больше не спрашивать",
