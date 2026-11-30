@@ -542,3 +542,20 @@ func TestCheckZone(t *testing.T) {
 		t.Fatalf("zone of the night window %v, want the zone of the job windows", got)
 	}
 }
+
+// TestCheckNotBesideReceivedSource (third review of stage 3, N8; AK-L-092): a check decides that its
+// source is not received from, then writes its mark. A viewer who starts on that source meanwhile
+// keeps the check away: the start of the check asks once more under the lock, and nothing of the
+// check connects.
+func TestCheckNotBesideReceivedSource(t *testing.T) {
+	e := rcpNew(t, 2, 8)
+	e.res.chans[2].entries[0].SourceID = 1
+	v := e.viewer(1, "v")
+	defer v.Release(EndOther)
+	if _, err := e.s.acquireKind(t.Context(), 2, holdCheck, checkOwner); !errors.Is(err, ErrPrecautionRefused) {
+		t.Fatalf("a check beside the viewer of its source: %v, want it refused", err)
+	}
+	if got := e.running(); got[2] != nil {
+		t.Fatalf("channel 2 runs: %v", got)
+	}
+}

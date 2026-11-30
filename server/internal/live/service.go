@@ -435,7 +435,7 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			s.mu.Unlock()
 			continue
 		}
-		if s.precautionRefusedLocked(kind, entries) {
+		if s.precautionRefusedLocked(kind, entries) || (kind == holdCheck && s.receivedLocked(s.entrySourceLocked(kind, entries))) {
 			s.mu.Unlock()
 			return nil, ErrPrecautionRefused
 		}
@@ -469,6 +469,18 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 func (s *Service) precautionRefusedLocked(kind holdKind, entries []Entry) bool {
 	return (kind.switched() && !s.precautionEntryLocked(entries)) ||
 		(kind.precautionary() && s.deferralWaitsLocked(s.entrySourceLocked(kind, entries)))
+}
+
+// receivedLocked reports whether a stream receives from the source now. A check decides it before
+// it writes its mark (checker.allowedLocked) and its start asks again: a viewer may have started on
+// the source in between (AK-L-092; third review of stage 3, N8).
+func (s *Service) receivedLocked(sourceID int64) bool {
+	for _, st := range s.streams {
+		if !st.ending && sourceID != 0 && st.cur.SourceID == sourceID {
+			return true
+		}
+	}
+	return false
 }
 
 // precautionPausedLocked reports whether preloads and «automatisch» leave the stream alone now, also
