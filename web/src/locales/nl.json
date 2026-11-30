@@ -2560,8 +2560,8 @@
           "channels_without_epg_other": "{{count}} actieve zenders zonder programmagegevens.",
           "reminders_paused": "Herinneringen wachten: het taaktype “Herinnering bezorgen” is gepauzeerd.",
           "channel_deferred": "{{channel}} is sinds {{time}} uitgesteld: {{reason}} Slouchcat start hem vanzelf zodra er plaats is.",
-          "source_not_permitted_one": "{{count, number}} zender van “{{source}}” is niet toegestaan en kan niet worden bekeken totdat je het doel in het thuisnetwerk toestaat.",
-          "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan en kunnen niet worden bekeken totdat je de doelen in het thuisnetwerk toestaat."
+          "source_not_permitted_one": "{{count, number}} zender van “{{source}}” is niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
+          "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat."
         },
         "link": {
           "diagnostics": "Diagnose openen",
@@ -2602,8 +2602,7 @@
           "limited": "Beperkt",
           "limitedNote_one": "{{number}} zender gestoord",
           "limitedNote_other": "{{number}} zenders gestoord",
-          "notPermittedNote_one": "{{number}} zender niet toegestaan",
-          "notPermittedNote_other": "{{number}} zenders niet toegestaan",
+          "notPermittedNote": "Zenders niet toegestaan",
           "noSource": "Geen bron"
         },
         "ingests": {
@@ -2962,7 +2961,8 @@
         "deleted": "“{{name}}” is verwijderd.",
         "blockedLocal_one": "{{number}} item verwijst naar een doel in het thuisnetwerk buiten de toestemming.",
         "blockedLocal_other": "{{number}} items verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
-        "blockedLocalBody": "Slouchcat heeft ze niet aangeroepen en maakt er nooit verbinding mee, totdat je hun doel voor deze bron toestaat.",
+        "blockedLocalBody_one": "Dit item kan pas worden bekeken als het doel is toegestaan.",
+        "blockedLocalBody_other": "Deze items kunnen pas worden bekeken als de doelen zijn toegestaan.",
         "held": {
           "missing": "De nieuwe lijst heeft {{share}}% minder zenders dan voorheen. Slouchcat heeft hem tegengehouden en geen zender verborgen.",
           "renamed_one": "In de nieuwe lijst heeft {{after}} van de {{before}} zenders tegelijk een andere naam. Slouchcat heeft hem tegengehouden en niets gewijzigd.",
@@ -2986,7 +2986,10 @@
         },
         "wouldMissNote": "Deze zenders ontbreken in de nieuwe lijst. Zolang de lijst is tegengehouden, blijven ze zichtbaar voor kijkers.",
         "groupsSkipped_one": "{{number}} nieuwe groep niet aangemaakt (hoogstens {{max}} per import). Die volgt bij de volgende import.",
-        "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import."
+        "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import.",
+        "blockedLocalWhere": "Na het opslaan toont de bron de netwerken en poorten onder “{{panel}}”.",
+        "blockedLocalPast_one": "Bij deze import verwees {{number}} item naar een doel in het thuisnetwerk buiten de toestemming.",
+        "blockedLocalPast_other": "Bij deze import verwezen {{number}} items naar doelen in het thuisnetwerk buiten de toestemming."
       },
       "channels": {
         "title": "Zenders",
@@ -3041,13 +3044,16 @@
         "inSource": "Bron: {{name}}",
         "sourcesValue_one": "{{number}} (actief: {{name}})",
         "sourcesValue_other": "{{number}} (actief: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream niet toegestaan",
+        "notPermittedStreams_other": "{{number}} streams niet toegestaan",
         "status": {
           "available": "Beschikbaar",
           "disturbed": "Gestoord",
           "missing": "Verdwenen",
           "no_source": "Zonder bron",
           "inactive": "Inactief",
-          "new": "Nieuw"
+          "new": "Nieuw",
+          "not_permitted": "Doel in het thuisnetwerk niet toegestaan"
         },
         "statusSince": {
           "disturbed": "Gestoord sinds {{time}}",
@@ -3108,6 +3114,8 @@
         "groupsHelp": "Eigen groepen en groepen uit bronnen. Wat je hier kiest, houdt de zender ook bij vernieuwingen.",
         "streamsSummary_one": "{{number}} bron, actief: {{name}}",
         "streamsSummary_other": "{{number}} bronnen, actief: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} bron, niet toegestaan",
+        "streamsSummaryBlocked_other": "{{number}} bronnen, geen enkele toegestaan",
         "streamsHelp": "Valt de eerste bron uit, dan schakelt Slouchcat over naar de volgende.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3201,7 +3209,8 @@
           "reconnecting": "Wacht",
           "disturbed": "Gestoord",
           "grace": "Uitloop",
-          "deferred": "Uitgesteld"
+          "deferred": "Uitgesteld",
+          "not_permitted": "Doel in het thuisnetwerk niet toegestaan"
         },
         "attempt": "Poging {{n}} van {{of}}",
         "reason": {
@@ -3284,7 +3293,8 @@
           "unreachable": "Niet bereikbaar",
           "no_audio": "Geen geluid",
           "reconnecting": "Herverbinding",
-          "frozen": "Stilstand"
+          "frozen": "Stilstand",
+          "not_permitted": "Doel in het thuisnetwerk niet toegestaan"
         },
         "since": "sinds {{time}}",
         "next": "volgende poging {{time}}",
@@ -3505,11 +3515,12 @@
         "revokeIdle": "Er loopt nu niets via deze bron.",
         "revokeAction": "Intrekken",
         "outsideTitle": "Doelen in het thuisnetwerk buiten de toestemming",
-        "outside_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming. Slouchcat maakt er nooit verbinding mee.",
-        "outside_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming. Slouchcat maakt er nooit verbinding mee.",
+        "outside_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming. Zonder toestemming maakt Slouchcat geen verbinding.",
+        "outside_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming. Zonder toestemming maakt Slouchcat geen verbinding.",
         "outsideLabel": "Netwerken en poorten buiten de toestemming",
         "outsideEntries_one": "{{number}} zender",
         "outsideEntries_other": "{{number}} zenders",
+        "noNetwork": "Slouchcat kent voor deze zenders geen netwerk. Het adres en de poort staan in de zenderlijst.",
         "udpTitle": "Een apparaat in het thuisnetwerk kan deze zender vervalsen",
         "multicastMissingBody": "Voor multicast heeft de container het netwerk van de host nodig (extra bestand compose.live-hostnet.yaml) of een eigen netwerk. De installatiehandleiding beschrijft beide.",
         "guide": "Installatiehandleiding: live-tv uit het thuisnetwerk",
@@ -3524,7 +3535,12 @@
           },
           "epgOnly": "Alleen ophalen via HTTP of HTTPS: zo haalt een EPG-bron zijn bestand op."
         },
-        "epgIntro": "Sta elk apparaat in het thuisnetwerk waarvan deze EPG-bron zijn bestand ophaalt, afzonderlijk toe: per doel één adres en één poort, bijvoorbeeld 192.168.1.20 en 8080. Een hostnaam zet Slouchcat bij het controleren om. Loopback en de server zelf zijn nooit toegestaan."
+        "epgIntro": "Sta elk apparaat in het thuisnetwerk waarvan deze EPG-bron zijn bestand ophaalt, afzonderlijk toe: per doel één adres en één poort, bijvoorbeeld 192.168.1.20 en 8080. Een hostnaam zet Slouchcat bij het controleren om. Loopback en de server zelf zijn nooit toegestaan.",
+        "steps": {
+          "device": "Voer het apparaat uit dit netwerk met deze poort in; bij meerdere regels elk apart.",
+          "check": "Kies “{{check}}” en daarna “{{take}}”.",
+          "save": "Bevestig de toestemming en kies “{{save}}”."
+        }
       },
       "refresh": {
         "byHand": "alleen met de hand",
@@ -4257,11 +4273,18 @@
         "comesBack": "Slouchcat start hem vanzelf zodra hij 60 seconden aan één stuk zou kunnen starten."
       },
       "notPermitted": {
-        "body": "Dit is geen storing: de adressen liggen in het thuisnetwerk en je hebt ze nog niet toegestaan. Kijken kan pas als je de doelen toestaat. Tot die tijd zien kijkers “Niet toegestaan”.",
+        "body": "Dit is geen storing. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
         "title_one": "{{number}} zender van “{{name}}” is niet toegestaan.",
         "title_other": "{{number}} zenders van “{{name}}” zijn niet toegestaan.",
         "badge_one": "{{number}} niet toegestaan",
-        "badge_other": "{{number}} niet toegestaan"
+        "badge_other": "{{number}} niet toegestaan",
+        "label": "Niet toegestaan",
+        "stillBlocked_one": "{{number}} zender is nog niet toegestaan.",
+        "stillBlocked_other": "{{number}} zenders zijn nog niet toegestaan.",
+        "waiting_one": "{{number}} zender wacht",
+        "waiting_other": "{{number}} zenders wachten",
+        "waitingEntries_one": "{{number}} item wacht",
+        "waitingEntries_other": "{{number}} items wachten"
       }
     },
     "editor": {
@@ -10565,8 +10588,8 @@
       },
       "unavailable": "Momenteel niet beschikbaar",
       "disturbed": "Gestoord",
-      "notPermitted": "Niet toegestaan",
-      "notPermittedText": "De serverbeheerder moet de bron toestaan",
+      "notPermitted": "Nog niet toegestaan",
+      "notPermittedText": "Geldt voor alle profielen. De serverbeheerder kan dit wijzigen.",
       "noAudio": "Geen geluid",
       "noVideo": "Alleen geluid",
       "groupHead_one": "{{group}} · {{count, number}} zender",
@@ -10769,13 +10792,14 @@
       "transcodeOff": "Deze zender kan op dit apparaat alleen met omzetting worden afgespeeld, en omzetting staat op deze server nu uit.",
       "gone": "Deze zender bestaat niet meer.",
       "unavailable": "Deze zender is niet meer beschikbaar.",
-      "notPermitted": "Deze zender is nog niet toegestaan. De serverbeheerder moet eerst de bron toestaan.",
+      "notPermitted": "Deze zender is nog niet toegestaan. Dit geldt voor alle profielen. De serverbeheerder kan dit wijzigen.",
       "busy": "De server is druk bezig. Probeer het zo opnieuw.",
       "sourceRefused": "Er is nu geen verdere verbinding mogelijk voor deze zender. Probeer een andere zender.",
       "failed": "Er ging iets mis. Probeer het opnieuw.",
       "title": "Kan niet afspelen",
       "retry": "Opnieuw proberen",
       "otherChannel": "Andere zender",
+      "manageSources": "Bronnen beheren",
       "toStart": "Naar de startpagina",
       "back": "Terug"
     },

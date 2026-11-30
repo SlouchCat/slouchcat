@@ -2479,7 +2479,7 @@
           "channels_without_epg_other": "{{count}} 个已启用的频道没有节目数据。",
           "reminders_paused": "提醒正在等待：任务类型“发送提醒”已暂停。",
           "channel_deferred": "{{channel}} 自 {{time}} 起已推迟：{{reason}}一有空位，Slouchcat 就会自动启动它。",
-          "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许，在你允许其位于家庭网络中的目标之前无法观看。"
+          "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许。只有在你允许访问家庭网络中的目标后才能观看。"
         },
         "link": {
           "diagnostics": "打开诊断",
@@ -2516,7 +2516,7 @@
           "ready": "就绪",
           "limited": "受限",
           "limitedNote_other": "{{number}} 个频道信号不稳",
-          "notPermittedNote_other": "{{number}} 个频道未获允许",
+          "notPermittedNote": "有频道未获允许",
           "noSource": "没有源"
         },
         "ingests": {
@@ -2863,7 +2863,7 @@
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
         "deleted": "已删除“{{name}}”。",
         "blockedLocal_other": "{{number}} 个条目指向家庭网络中未获允许的目标。",
-        "blockedLocalBody": "Slouchcat 未访问这些条目；在你为此源允许其目标之前，也绝不会连接它们。",
+        "blockedLocalBody_other": "相关条目在其目标获得允许后才能观看。",
         "held": {
           "missing": "新列表的频道比之前少 {{share}}%。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
           "renamed_other": "新列表中 {{before}} 个频道里有 {{after}} 个同时改了名称。Slouchcat 已暂缓该列表，没有做任何更改。",
@@ -2881,7 +2881,9 @@
           "confirmAction": "采用"
         },
         "wouldMissNote": "这些频道不在新列表中。只要列表处于暂缓状态，观众仍能看到它们。",
-        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。"
+        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。",
+        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。",
+        "blockedLocalPast_other": "此次导入时，{{number}} 个条目指向家庭网络中当时未获允许的目标。"
       },
       "channels": {
         "title": "频道",
@@ -2934,13 +2936,15 @@
         },
         "inSource": "源：{{name}}",
         "sourcesValue_other": "{{number}}（当前：{{name}}）",
+        "notPermittedStreams_other": "{{number}} 个串流未获允许",
         "status": {
           "available": "可用",
           "disturbed": "信号不稳",
           "missing": "已消失",
           "no_source": "没有源",
           "inactive": "已停用",
-          "new": "新"
+          "new": "新",
+          "not_permitted": "家庭网络中的目标未获允许"
         },
         "statusSince": {
           "disturbed": "自 {{time}} 起信号不稳",
@@ -2998,6 +3002,7 @@
         "noGroups": "没有分组",
         "groupsHelp": "自定义分组和来自源的分组。在这里选择的分组，频道在更新后也会保留。",
         "streamsSummary_other": "{{number}} 个源，当前：{{name}}",
+        "streamsSummaryBlocked_other": "{{number}} 个源，未获允许",
         "streamsHelp": "如果第一个源出现故障，Slouchcat 会切换到下一个源。",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3006,7 +3011,7 @@
           "failing": "故障",
           "drm": "受复制保护",
           "encrypted": "已加密",
-          "local_not_allowed": "不允许访问家庭网络中的目标",
+          "local_not_allowed": "家庭网络中的目标未获允许",
           "unsupported": "不支持"
         },
         "testLabel": "测试 {{name}}",
@@ -3086,7 +3091,8 @@
           "reconnecting": "等待中",
           "disturbed": "信号不稳",
           "grace": "宽限期",
-          "deferred": "已推迟"
+          "deferred": "已推迟",
+          "not_permitted": "家庭网络中的目标未获允许"
         },
         "attempt": "第 {{n}} 次尝试，共 {{of}} 次",
         "reason": {
@@ -3162,7 +3168,8 @@
           "unreachable": "无法连接",
           "no_audio": "没有声音",
           "reconnecting": "重新连接",
-          "frozen": "停滞"
+          "frozen": "停滞",
+          "not_permitted": "家庭网络中的目标未获允许"
         },
         "since": "自 {{time}} 起",
         "next": "下次尝试 {{time}}",
@@ -3371,9 +3378,10 @@
         "revokeIdle": "目前没有内容通过此源播放。",
         "revokeAction": "撤销",
         "outsideTitle": "家庭网络中未获允许的目标",
-        "outside_other": "{{number}} 个频道指向家庭网络中未获允许的目标。Slouchcat 绝不会连接它们。",
+        "outside_other": "{{number}} 个频道指向家庭网络中未获允许的目标。未经允许，Slouchcat 不会连接。",
         "outsideLabel": "未获允许的网段和端口",
         "outsideEntries_other": "{{number}} 个频道",
+        "noNetwork": "Slouchcat 不知道这些频道所在的网络。地址和端口在频道列表中。",
         "udpTitle": "家庭网络中的设备可以伪造此频道",
         "multicastMissingBody": "要使用组播，容器需要使用主机的网络（附加文件 compose.live-hostnet.yaml）或独立的网络。安装指南介绍了这两种方式。",
         "guide": "安装指南：来自家庭网络的电视直播",
@@ -3388,7 +3396,12 @@
           },
           "epgOnly": "仅通过 HTTP 或 HTTPS 获取：EPG 源以这种方式获取文件。"
         },
-        "epgIntro": "请逐个允许此 EPG 源从中获取文件的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 8080。对于主机名，Slouchcat 会在检查时解析。Loopback 和服务器本身始终不允许。"
+        "epgIntro": "请逐个允许此 EPG 源从中获取文件的家庭网络设备：每个目标一个地址加一个端口，例如 192.168.1.20 和 8080。对于主机名，Slouchcat 会在检查时解析。Loopback 和服务器本身始终不允许。",
+        "steps": {
+          "device": "输入此网络中的设备和此端口；如有多行，请逐一输入各个设备。",
+          "check": "选择“{{check}}”，然后选择“{{take}}”。",
+          "save": "确认许可，然后选择“{{save}}”。"
+        }
       },
       "refresh": {
         "byHand": "仅手动",
@@ -4066,9 +4079,13 @@
         "comesBack": "一旦连续 60 秒都能成功启动，Slouchcat 就会自动启动它。"
       },
       "notPermitted": {
-        "body": "这不是故障：这些地址位于家庭网络中，而你尚未允许它们。允许这些目标后才能观看。在此之前，观众会看到“未获允许”。",
+        "body": "这不是故障。只有在你允许访问家庭网络中的目标后才能观看。",
         "title_other": "“{{name}}”的 {{number}} 个频道未获允许。",
-        "badge_other": "{{number}} 个未获允许"
+        "badge_other": "{{number}} 个未获允许",
+        "label": "未获允许",
+        "stillBlocked_other": "{{number}} 个频道尚未获得允许。",
+        "waiting_other": "{{number}} 个频道正在等待",
+        "waitingEntries_other": "{{number}} 个条目正在等待"
       }
     },
     "editor": {
@@ -10139,8 +10156,8 @@
       },
       "unavailable": "暂时无法使用",
       "disturbed": "信号不稳",
-      "notPermitted": "未获允许",
-      "notPermittedText": "需要服务器管理员允许该源",
+      "notPermitted": "尚未获允许",
+      "notPermittedText": "这适用于所有个人资料。服务器管理员可以更改。",
       "noAudio": "无声音",
       "noVideo": "仅声音",
       "groupHead_other": "{{group}} · {{count, number}} 个频道",
@@ -10342,13 +10359,14 @@
       "transcodeOff": "此频道只有经过转换才能在此设备上播放，而此服务器目前已关闭转换。",
       "gone": "此频道已不存在。",
       "unavailable": "此频道已不可用。",
-      "notPermitted": "此频道尚未获得允许。服务器管理员需要先允许该源。",
+      "notPermitted": "此频道尚未获得允许。这适用于所有个人资料。服务器管理员可以更改。",
       "busy": "服务器繁忙。请稍后重试。",
       "sourceRefused": "此频道目前无法再建立连接。请尝试其他频道。",
       "failed": "出了点问题。请重试。",
       "title": "无法播放",
       "retry": "重试",
       "otherChannel": "其他频道",
+      "manageSources": "管理源",
       "toStart": "前往首页",
       "back": "返回"
     },

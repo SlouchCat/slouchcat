@@ -208,7 +208,7 @@ function ImportContent() {
         {data && data.outcome !== 'failed' && (
           <ImportView
             run={data}
-            localNotAllowed={source.data?.localNotAllowed}
+            source={source.data}
             freeTargets={
               <ButtonLink href={targetsHref(sourceId)} variant="secondary" icon="home">
                 {t('admin.live.netTargets.free')}

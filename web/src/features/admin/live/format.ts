@@ -5,6 +5,7 @@ import { formatBitrate } from '@/lib/format';
 import type {
   AdminLiveChannelStatus,
   LiveAttention,
+  LiveIngest,
   LiveIngestState,
   LiveSourceRefresh,
   LiveEvent,
@@ -20,6 +21,8 @@ export const STATUS_DOT = {
   no_source: 'warning',
   inactive: 'pending',
   new: 'active',
+  // Waits for «Ziele im Heimnetz», no outage (contract 1.50.0).
+  not_permitted: 'warning',
 } as const satisfies Record<AdminLiveChannelStatus, string>;
 
 /** The dot of a receiver's state (LA-12 «Empfang»; «zurückgestellt» since stage 3). */
@@ -30,7 +33,14 @@ export const INGEST_DOT = {
   grace: 'pending',
   disturbed: 'danger',
   deferred: 'warning',
+  not_permitted: 'warning',
 } as const satisfies Record<LiveIngestState, string>;
+
+/**
+ * A channel that waits for a confirmation stands in the list of the receivers but has none and
+ * takes no place (contract 1.50.0).
+ */
+export const hasReceiver = (ingest: Pick<LiveIngest, 'state'>) => ingest.state !== 'not_permitted';
 
 /**
  * Scheme, host and port of an address as the administration shows it (15 Grundsatz 5): «https ·

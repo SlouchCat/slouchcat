@@ -2560,8 +2560,8 @@
           "channels_without_epg_other": "{{count}} active channels without programme data.",
           "reminders_paused": "Reminders are waiting: the job type «Deliver a reminder» is paused.",
           "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room.",
-          "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed and cannot be watched until you allow its target in the home network.",
-          "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed and cannot be watched until you allow their targets in the home network."
+          "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed. Watching is only possible once you allow access in the home network.",
+          "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed. Watching is only possible once you allow access in the home network."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2602,8 +2602,7 @@
           "limited": "Limited",
           "limitedNote_one": "{{number}} channel disturbed",
           "limitedNote_other": "{{number}} channels disturbed",
-          "notPermittedNote_one": "{{number}} channel not allowed",
-          "notPermittedNote_other": "{{number}} channels not allowed",
+          "notPermittedNote": "Channels not allowed",
           "noSource": "No source"
         },
         "ingests": {
@@ -2962,7 +2961,11 @@
         "deleted": "«{{name}}» is deleted.",
         "blockedLocal_one": "{{number}} entry points to a target in the home network outside the allowed ones.",
         "blockedLocal_other": "{{number}} entries point to targets in the home network outside the allowed ones.",
-        "blockedLocalBody": "Slouchcat did not call them and never connects to them until you allow their target for this source.",
+        "blockedLocalBody_one": "This entry can only be watched once its target is allowed.",
+        "blockedLocalBody_other": "These entries can only be watched once their targets are allowed.",
+        "blockedLocalWhere": "After saving, the source shows the networks and ports under “{{panel}}”.",
+        "blockedLocalPast_one": "In this import, {{number}} entry pointed to a target in the home network outside the allowed ones.",
+        "blockedLocalPast_other": "In this import, {{number}} entries pointed to targets in the home network outside the allowed ones.",
         "held": {
           "missing": "The new list has {{share}}% fewer channels than before. Slouchcat held it back and hid no channel.",
           "renamed_one": "{{after}} of {{before}} channels in the new list changed its name at once. Slouchcat held it back and changed nothing.",
@@ -3041,13 +3044,16 @@
         "inSource": "Source: {{name}}",
         "sourcesValue_one": "{{number}} (active: {{name}})",
         "sourcesValue_other": "{{number}} (active: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream not allowed",
+        "notPermittedStreams_other": "{{number}} streams not allowed",
         "status": {
           "available": "Available",
           "disturbed": "Disturbed",
           "missing": "Missing",
           "no_source": "Without source",
           "inactive": "Disabled",
-          "new": "New"
+          "new": "New",
+          "not_permitted": "Target in the home network not allowed"
         },
         "statusSince": {
           "disturbed": "Disturbed since {{time}}",
@@ -3108,6 +3114,8 @@
         "groupsHelp": "Own groups and groups from sources. What you choose here the channel keeps at refreshes too.",
         "streamsSummary_one": "{{number}} source, active: {{name}}",
         "streamsSummary_other": "{{number}} sources, active: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} source, none allowed",
+        "streamsSummaryBlocked_other": "{{number}} sources, none allowed",
         "streamsHelp": "When the first source fails, Slouchcat switches to the next one.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3201,7 +3209,8 @@
           "reconnecting": "Waiting",
           "disturbed": "Disturbed",
           "grace": "Grace",
-          "deferred": "Deferred"
+          "deferred": "Deferred",
+          "not_permitted": "Target in the home network not allowed"
         },
         "attempt": "Attempt {{n}} of {{of}}",
         "reason": {
@@ -3284,7 +3293,8 @@
           "unreachable": "Unreachable",
           "no_audio": "No sound",
           "reconnecting": "Reconnecting",
-          "frozen": "Stall"
+          "frozen": "Stall",
+          "not_permitted": "Target in the home network not allowed"
         },
         "since": "since {{time}}",
         "next": "next attempt {{time}}",
@@ -3505,11 +3515,12 @@
         "revokeIdle": "Nothing runs through this source right now.",
         "revokeAction": "Revoke",
         "outsideTitle": "Targets in the home network outside the allowed ones",
-        "outside_one": "{{number}} channel points to a target in the home network outside the allowed ones. Slouchcat never opens a connection to it.",
-        "outside_other": "{{number}} channels point to targets in the home network outside the allowed ones. Slouchcat never opens a connection to them.",
+        "outside_one": "{{number}} channel points to a target in the home network outside the allowed ones. Slouchcat does not connect without your permission.",
+        "outside_other": "{{number}} channels point to targets in the home network outside the allowed ones. Slouchcat does not connect without your permission.",
         "outsideLabel": "Networks and ports outside the allowed ones",
         "outsideEntries_one": "{{number}} channel",
         "outsideEntries_other": "{{number}} channels",
+        "noNetwork": "Slouchcat knows no network for these channels. Their address and port are in the channel list.",
         "udpTitle": "A device in the home network can fake this channel",
         "multicastMissingBody": "For multicast the container needs the network of the host (extra file compose.live-hostnet.yaml) or a network of its own. The installation guide shows both.",
         "guide": "Installation guide: live TV from the home network",
@@ -3524,7 +3535,12 @@
           },
           "epgOnly": "Only fetching over HTTP or HTTPS: that is how an EPG source gets its file."
         },
-        "epgIntro": "Allow each device in the home network on its own that this EPG source fetches its file from: one address and one port per target, for example 192.168.1.20 and 8080. Slouchcat resolves a hostname when checking. Loopback and the server itself are never allowed."
+        "epgIntro": "Allow each device in the home network on its own that this EPG source fetches its file from: one address and one port per target, for example 192.168.1.20 and 8080. Slouchcat resolves a hostname when checking. Loopback and the server itself are never allowed.",
+        "steps": {
+          "device": "Enter the device from this network with this port; with several rows, each one separately.",
+          "check": "Choose “{{check}}”, then “{{take}}”.",
+          "save": "Confirm the permission and choose “{{save}}”."
+        }
       },
       "refresh": {
         "byHand": "by hand only",
@@ -4259,9 +4275,16 @@
       "notPermitted": {
         "title_one": "{{number}} channel of “{{name}}” is not allowed.",
         "title_other": "{{number}} channels of “{{name}}” are not allowed.",
-        "body": "This is not an outage: the addresses are in the home network, and you have not allowed them yet. Watching is only possible once you allow the targets. Until then, viewers see “Not allowed”.",
+        "body": "This is not an outage. Watching is only possible once you allow access in the home network.",
         "badge_one": "{{number}} not allowed",
-        "badge_other": "{{number}} not allowed"
+        "badge_other": "{{number}} not allowed",
+        "label": "Not allowed",
+        "stillBlocked_one": "{{number}} channel is not allowed yet.",
+        "stillBlocked_other": "{{number}} channels are not allowed yet.",
+        "waiting_one": "{{number}} channel waiting",
+        "waiting_other": "{{number}} channels waiting",
+        "waitingEntries_one": "{{number}} entry waiting",
+        "waitingEntries_other": "{{number}} entries waiting"
       }
     },
     "editor": {

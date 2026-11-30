@@ -22,7 +22,14 @@ import {
   liveImportItemsQuery,
 } from './queries';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import type { LiveImport, LiveImportItem, LiveImportItemKind, LiveLocalNotAllowed } from './types';
+import { anythingWaits, waitingEntries } from './netTargets';
+import type {
+  LiveImport,
+  LiveImportItem,
+  LiveImportItemKind,
+  LiveLocalNotAllowed,
+  LiveSource,
+} from './types';
 import styles from './Live.module.css';
 
 /** The groups of an import in the order of the concept (15 section 3.4); «zurückgehalten» is 1b. */
@@ -57,15 +64,15 @@ export function ImportView({
   run,
   excluded,
   onExcludedChange,
-  localNotAllowed,
+  source,
   freeTargets,
 }: {
   run: LiveImport;
   /** A preview: the new entries the reader does not take over. */
   excluded?: Excluded;
   onExcludedChange?: (next: Excluded) => void;
-  /** The entries outside the fixed targets per network and port (stage H, source's last import). */
-  localNotAllowed?: readonly LiveLocalNotAllowed[];
+  /** The stored source of the run: what is blocked now; none for a preview. */
+  source?: LiveSource;
   /** «Diese Ziele freigeben»: the way to step 2a of the source. */
   freeTargets?: ReactNode;
 }) {
@@ -200,6 +207,11 @@ export function ImportView({
 
   const total = items.data?.total ?? 0;
   const blocked = run.counts.blockedLocal ?? 0;
+  // A preview has no source yet. A stored run names what is blocked now: an old run stays what it
+  // was, and the targets may be allowed since.
+  const rows = source?.localNotAllowed ?? [];
+  const entries = source ? waitingEntries(source) : 0;
+  const now = preview || (source !== undefined && anythingWaits(source));
   return (
     <div className={styles.stack}>
       <StatusRegion message={message} />
@@ -216,7 +228,7 @@ export function ImportView({
             key: 'blockedLocal',
             label: t('admin.live.import.group.blockedLocal'),
             value: number.format(blocked),
-            tone: blocked > 0 ? ('warning' as const) : undefined,
+            tone: blocked > 0 && now ? ('warning' as const) : undefined,
           },
           {
             key: 'unchanged',
@@ -225,25 +237,13 @@ export function ImportView({
           },
         ]}
       />
-      {blocked > 0 && (
-        <Notice
-          tone="warning"
-          live={false}
-          title={t('admin.live.import.blockedLocal', {
-            count: blocked,
-            number: number.format(blocked),
-          })}
-          actions={freeTargets}
-        >
-          <div className={styles.stack}>
-            <span>{t('admin.live.notPermitted.body')}</span>
-            {localNotAllowed && localNotAllowed.length > 0 ? (
-              <LocalNotAllowedRows rows={localNotAllowed} />
-            ) : (
-              <span>{t('admin.live.import.blockedLocalBody')}</span>
-            )}
-          </div>
-        </Notice>
+      {blocked > 0 && (preview || source) && (
+        <BlockedNotice
+          count={now ? entries || blocked : blocked}
+          rows={rows}
+          state={preview ? 'preview' : now ? 'now' : 'past'}
+          action={freeTargets}
+        />
       )}
       {(run.counts.groupsSkipped ?? 0) > 0 && (
         // At most 1000 new groups a run (server); the rest waits for the next run.
@@ -315,5 +315,49 @@ export function ImportView({
         }}
       />
     </div>
+  );
+}
+
+/**
+ * Entries of a run outside the fixed targets (12 4.5): in a preview and while they are blocked
+ * with the way to allow them, networks and ports when the source knows them. A run whose entries
+ * are allowed by now only says what it was.
+ */
+function BlockedNotice({
+  count,
+  rows,
+  state,
+  action,
+}: {
+  count: number;
+  rows: readonly LiveLocalNotAllowed[];
+  state: 'preview' | 'now' | 'past';
+  action?: ReactNode;
+}) {
+  const { t, i18n } = useTranslation();
+  const values = { count, number: new Intl.NumberFormat(intlLocale(i18n.language)).format(count) };
+  if (state === 'past')
+    return (
+      <Notice tone="info" live={false} title={t('admin.live.import.blockedLocalPast', values)} />
+    );
+  return (
+    <Notice
+      tone="warning"
+      live={false}
+      title={t('admin.live.import.blockedLocal', values)}
+      actions={action}
+    >
+      <div className={styles.stack}>
+        <span>{t('admin.live.import.blockedLocalBody', values)}</span>
+        {state === 'preview' && (
+          <span>
+            {t('admin.live.import.blockedLocalWhere', {
+              panel: t('admin.live.netTargets.panel'),
+            })}
+          </span>
+        )}
+        {rows.length > 0 && <LocalNotAllowedRows rows={rows} />}
+      </div>
+    </Notice>
   );
 }

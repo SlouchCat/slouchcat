@@ -3,6 +3,8 @@ import { isApiError } from '@/api/client';
 import { paths } from '@/app/paths';
 import { liveProblem } from './format';
 import type {
+  LiveAttention,
+  LiveLocalNotAllowed,
   LiveNetTarget,
   LiveNetTargetCandidate,
   LiveNetProtocol,
@@ -30,14 +32,40 @@ export function focusFold(id: string): void {
   fold?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
 }
 
+/** The channels of an enabled source the viewers see as `not_permitted` (contract 1.50.0). */
+export const waitingChannels = ({ enabled, counts }: LiveSource): number =>
+  enabled ? (counts.notPermitted ?? 0) : 0;
+
+/** The entries of a source outside its targets, also of channels that are off (12 4.5). */
+export const waitingEntries = ({ localNotAllowed }: LiveSource): number =>
+  (localNotAllowed ?? []).reduce((sum, row) => sum + row.entries, 0);
+
+/** Something of the source waits for «Ziele im Heimnetz»: a channel, or only its entries. */
+export const anythingWaits = (source: LiveSource): boolean =>
+  waitingChannels(source) > 0 || waitingEntries(source) > 0;
+
 /**
- * All or most channels of an enabled source wait for «Ziele im Heimnetz»: the rule of the server's
- * attention `source_not_permitted` (at least half of the channels that are not missing). A server
- * before contract 1.50.0 sends no count.
+ * The sources the server names in `source_not_permitted`: at least half of their channels wait.
+ * The server decides it (rule 12): the half is of channels no count of a source tells.
  */
-export function mostlyNotPermitted({ enabled, counts }: LiveSource): boolean {
-  const blocked = counts.notPermitted ?? 0;
-  return enabled && blocked > 0 && 2 * blocked >= counts.channels - counts.missing;
+export const mostlyWaiting = (attention: readonly LiveAttention[]): ReadonlySet<number> =>
+  new Set(
+    attention.flatMap((entry) =>
+      entry.kind === 'source_not_permitted' && entry.sourceId !== undefined ? [entry.sourceId] : [],
+    ),
+  );
+
+/**
+ * The port and protocol of the adder when the source waits for exactly one network and port;
+ * never an address (12 4.5: rows name networks, and only the administrator enters a device).
+ */
+export function waitingSuggestion(
+  rows: readonly LiveLocalNotAllowed[],
+): { port: number; protocol: LiveNetProtocol } | undefined {
+  const [only, ...more] = rows;
+  return only && more.length === 0
+    ? { port: only.port, protocol: protocolOfScheme(only.scheme) }
+    : undefined;
 }
 
 /** The installation guide on the home network: the compose files and the consequences of «host». */

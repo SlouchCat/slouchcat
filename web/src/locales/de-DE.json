@@ -217,8 +217,8 @@
           "epg_import_failed": "Programmdaten „{{source}}“ konnten nicht geladen werden: {{reason}} Die bisherigen Programmdaten bleiben.",
           "epg_held": "Die neue Datei von „{{source}}“ ist zurückgehalten: Sie hat viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben.",
           "reminders_paused": "Erinnerungen warten: Die Jobart „Erinnerung zustellen“ ist pausiert.",
-          "source_not_permitted_one": "{{count, number}} Sender von „{{source}}“ ist nicht freigegeben und lässt sich nicht schauen, bis du das Ziel im Heimnetz freigibst.",
-          "source_not_permitted_other": "{{count, number}} Sender von „{{source}}“ sind nicht freigegeben und lassen sich nicht schauen, bis du die Ziele im Heimnetz freigibst."
+          "source_not_permitted_one": "{{count, number}} Sender von „{{source}}“ ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
+          "source_not_permitted_other": "{{count, number}} Sender von „{{source}}“ sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst."
         }
       },
       "sources": {
@@ -254,7 +254,10 @@
         "held": {
           "applying": "Die Liste von „{{name}}“ wird übernommen.",
           "confirmTitle": "Liste von „{{name}}“ trotzdem so übernehmen?"
-        }
+        },
+        "blockedLocalPast_one": "Bei diesem Import zeigte {{number}} Eintrag auf ein Ziel im Heimnetz außerhalb der Freigabe.",
+        "blockedLocalPast_other": "Bei diesem Import zeigten {{number}} Einträge auf Ziele im Heimnetz außerhalb der Freigabe.",
+        "blockedLocalWhere": "Welche Netze und Ports es sind, siehst du nach dem Speichern bei der Quelle unter „{{panel}}“."
       },
       "channels": {
         "enabled": "„{{name}}“ ist wieder für Zuschauer sichtbar.",
@@ -308,12 +311,16 @@
           "invalidTarget": "Netz oder Ports sind ungültig. Ein Netz beginnt an seiner ersten Adresse, zum Beispiel 192.168.1.16/28; ein Bereich geht von klein nach groß."
         },
         "outsideTitle": "Ziele im Heimnetz außerhalb der Freigabe",
-        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe. Slouchcat baut zu ihm nie eine Verbindung auf.",
-        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz außerhalb der Freigabe. Slouchcat baut zu ihnen nie eine Verbindung auf.",
+        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
+        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz außerhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
         "outsideLabel": "Netze und Ports außerhalb der Freigabe",
         "hostModeBody": "Slouchcat teilt das Netz des Hosts. Dienste, die dort nur an 127.0.0.1 lauschen, und die Adressen des Hosts erreicht der Server dann; als feste Ziele gibt Slouchcat sie nie frei. Schütze solche Dienste mit einer Anmeldung, prüfe SLOUCHCAT_TRUSTED_PROXIES und nimm, wo es geht, ein eigenes Netz des Containers statt „host“.",
         "revokeRunning_one": "Gerade schaut {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden.",
-        "revokeRunning_other": "Gerade schauen {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden."
+        "revokeRunning_other": "Gerade schauen {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden.",
+        "steps": {
+          "check": "Wähle „{{check}}“ und danach „{{take}}“.",
+          "save": "Bestätige die Freigabe und wähle „{{save}}“."
+        }
       },
       "bulk": {
         "noGroups": "Noch keine Gruppen. Lege im Reiter „Gruppen“ eine an.",
@@ -448,8 +455,7 @@
       },
       "notPermitted": {
         "title_one": "{{number}} Sender von „{{name}}“ ist nicht freigegeben.",
-        "title_other": "{{number}} Sender von „{{name}}“ sind nicht freigegeben.",
-        "body": "Das ist keine Störung: Die Adressen liegen im Heimnetz, und dafür fehlt deine Freigabe. Schauen ist erst möglich, wenn du die Ziele freigibst. Bis dahin steht bei den Zuschauern „Nicht freigegeben“."
+        "title_other": "{{number}} Sender von „{{name}}“ sind nicht freigegeben."
       }
     },
     "editor": {

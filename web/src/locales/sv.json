@@ -2560,8 +2560,8 @@
           "channels_without_epg_other": "{{count}} aktiva kanaler utan programdata.",
           "reminders_paused": "Påminnelser väntar: jobbtypen ”Leverera påminnelse” är pausad.",
           "channel_deferred": "{{channel}} är uppskjuten sedan {{time}}: {{reason}} Slouchcat startar den av sig själv så snart det finns plats.",
-          "source_not_permitted_one": "{{count, number}} kanal från ”{{source}}” är inte tillåten och går inte att titta på förrän du tillåter dess mål i hemnätverket.",
-          "source_not_permitted_other": "{{count, number}} kanaler från ”{{source}}” är inte tillåtna och går inte att titta på förrän du tillåter deras mål i hemnätverket."
+          "source_not_permitted_one": "{{count, number}} kanal från ”{{source}}” är inte tillåten. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
+          "source_not_permitted_other": "{{count, number}} kanaler från ”{{source}}” är inte tillåtna. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket."
         },
         "link": {
           "diagnostics": "Öppna diagnos",
@@ -2602,8 +2602,7 @@
           "limited": "Begränsat",
           "limitedNote_one": "{{number}} kanal störd",
           "limitedNote_other": "{{number}} kanaler störda",
-          "notPermittedNote_one": "{{number}} kanal inte tillåten",
-          "notPermittedNote_other": "{{number}} kanaler inte tillåtna",
+          "notPermittedNote": "Kanaler inte tillåtna",
           "noSource": "Ingen källa"
         },
         "ingests": {
@@ -2962,7 +2961,8 @@
         "deleted": "”{{name}}” har tagits bort.",
         "blockedLocal_one": "{{number}} post pekar på ett mål i hemnätverket utanför de tillåtna.",
         "blockedLocal_other": "{{number}} poster pekar på mål i hemnätverket utanför de tillåtna.",
-        "blockedLocalBody": "Slouchcat har inte anropat dem och ansluter aldrig till dem förrän du tillåter deras mål för den här källan.",
+        "blockedLocalBody_one": "Den här posten går inte att titta på förrän dess mål är tillåtet.",
+        "blockedLocalBody_other": "De här posterna går inte att titta på förrän deras mål är tillåtna.",
         "held": {
           "missing": "Den nya listan har {{share}} % färre kanaler än tidigare. Slouchcat har hållit tillbaka den och inte dolt någon kanal.",
           "renamed_one": "I den nya listan har {{after}} av {{before}} kanaler bytt namn samtidigt. Slouchcat har hållit tillbaka den och inte ändrat något.",
@@ -2986,7 +2986,10 @@
         },
         "wouldMissNote": "De här kanalerna saknas i den nya listan. Så länge listan hålls tillbaka ser tittarna dem fortfarande.",
         "groupsSkipped_one": "{{number}} ny grupp har inte skapats (högst {{max}} per import). Den skapas vid nästa import.",
-        "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import."
+        "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import.",
+        "blockedLocalWhere": "När du har sparat visar källan nätverken och portarna under ”{{panel}}”.",
+        "blockedLocalPast_one": "Vid den här importen pekade {{number}} post på ett mål i hemnätverket utanför de tillåtna.",
+        "blockedLocalPast_other": "Vid den här importen pekade {{number}} poster på mål i hemnätverket utanför de tillåtna."
       },
       "channels": {
         "title": "Kanaler",
@@ -3041,13 +3044,16 @@
         "inSource": "Källa: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
         "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "notPermittedStreams_one": "{{number}} ström inte tillåten",
+        "notPermittedStreams_other": "{{number}} strömmar inte tillåtna",
         "status": {
           "available": "Tillgänglig",
           "disturbed": "Störd",
           "missing": "Försvunnen",
           "no_source": "Utan källa",
           "inactive": "Avaktiverad",
-          "new": "Ny"
+          "new": "Ny",
+          "not_permitted": "Mål i hemnätverket är inte tillåtet"
         },
         "statusSince": {
           "disturbed": "Störd sedan {{time}}",
@@ -3108,6 +3114,8 @@
         "groupsHelp": "Egna grupper och grupper från källor. Det du väljer här behåller kanalen även vid uppdateringar.",
         "streamsSummary_one": "{{number}} källa, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} källor, aktiv: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} källa, inte tillåten",
+        "streamsSummaryBlocked_other": "{{number}} källor, ingen tillåten",
         "streamsHelp": "Om den första källan slutar fungera byter Slouchcat till nästa.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3201,7 +3209,8 @@
           "reconnecting": "Väntar",
           "disturbed": "Störd",
           "grace": "Respit",
-          "deferred": "Uppskjuten"
+          "deferred": "Uppskjuten",
+          "not_permitted": "Mål i hemnätverket är inte tillåtet"
         },
         "attempt": "Försök {{n}} av {{of}}",
         "reason": {
@@ -3284,7 +3293,8 @@
           "unreachable": "Kan inte nås",
           "no_audio": "Inget ljud",
           "reconnecting": "Återansluter",
-          "frozen": "Stopp"
+          "frozen": "Stopp",
+          "not_permitted": "Mål i hemnätverket är inte tillåtet"
         },
         "since": "sedan {{time}}",
         "next": "nästa försök {{time}}",
@@ -3505,11 +3515,12 @@
         "revokeIdle": "Inget går via den här källan just nu.",
         "revokeAction": "Återkalla",
         "outsideTitle": "Mål i hemnätverket utanför de tillåtna",
-        "outside_one": "{{number}} kanal pekar på ett mål i hemnätverket utanför de tillåtna. Slouchcat ansluter aldrig till det.",
-        "outside_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna. Slouchcat ansluter aldrig till dem.",
+        "outside_one": "{{number}} kanal pekar på ett mål i hemnätverket utanför de tillåtna. Slouchcat ansluter inte utan tillstånd.",
+        "outside_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna. Slouchcat ansluter inte utan tillstånd.",
         "outsideLabel": "Nätverk och portar utanför de tillåtna",
         "outsideEntries_one": "{{number}} kanal",
         "outsideEntries_other": "{{number}} kanaler",
+        "noNetwork": "Slouchcat känner inte till något nätverk för de här kanalerna. Adressen och porten finns i kanallistan.",
         "udpTitle": "En enhet i hemnätverket kan förfalska den här kanalen",
         "multicastMissingBody": "För multicast behöver containern värdens nätverk (tilläggsfilen compose.live-hostnet.yaml) eller ett eget nätverk. Installationsguiden visar båda.",
         "guide": "Installationsguide: live-tv från hemnätverket",
@@ -3524,7 +3535,12 @@
           },
           "epgOnly": "Bara hämtning via HTTP eller HTTPS: så hämtar en EPG-källa sin fil."
         },
-        "epgIntro": "Tillåt varje enhet i hemnätverket som den här EPG-källan hämtar sin fil från, en i taget: en adress och en port per mål, till exempel 192.168.1.20 och 8080. Ett värdnamn slår Slouchcat upp vid kontrollen. Loopback och själva servern är aldrig tillåtna."
+        "epgIntro": "Tillåt varje enhet i hemnätverket som den här EPG-källan hämtar sin fil från, en i taget: en adress och en port per mål, till exempel 192.168.1.20 och 8080. Ett värdnamn slår Slouchcat upp vid kontrollen. Loopback och själva servern är aldrig tillåtna.",
+        "steps": {
+          "device": "Ange enheten från det här nätverket med den här porten; vid flera rader var och en för sig.",
+          "check": "Välj ”{{check}}” och sedan ”{{take}}”.",
+          "save": "Bekräfta tillståndet och välj ”{{save}}”."
+        }
       },
       "refresh": {
         "byHand": "bara manuellt",
@@ -4257,11 +4273,18 @@
         "comesBack": "Slouchcat startar den av sig själv när en start har varit möjlig i 60 sekunder i sträck."
       },
       "notPermitted": {
-        "body": "Det är inget avbrott: adresserna finns i hemnätverket och du har inte tillåtit dem än. Det går inte att titta förrän du tillåter målen. Till dess ser tittarna ”Inte tillåten”.",
+        "body": "Det är inget avbrott. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
         "title_one": "{{number}} kanal från ”{{name}}” är inte tillåten.",
         "title_other": "{{number}} kanaler från ”{{name}}” är inte tillåtna.",
         "badge_one": "{{number}} inte tillåten",
-        "badge_other": "{{number}} inte tillåtna"
+        "badge_other": "{{number}} inte tillåtna",
+        "label": "Inte tillåtna",
+        "stillBlocked_one": "{{number}} kanal är inte tillåten än.",
+        "stillBlocked_other": "{{number}} kanaler är inte tillåtna än.",
+        "waiting_one": "{{number}} kanal väntar",
+        "waiting_other": "{{number}} kanaler väntar",
+        "waitingEntries_one": "{{number}} post väntar",
+        "waitingEntries_other": "{{number}} poster väntar"
       }
     },
     "editor": {
@@ -10565,8 +10588,8 @@
       },
       "unavailable": "Inte tillgänglig just nu",
       "disturbed": "Störd",
-      "notPermitted": "Inte tillåten",
-      "notPermittedText": "Serveradministratören måste tillåta källan",
+      "notPermitted": "Inte tillåten än",
+      "notPermittedText": "Gäller alla profiler. Serveradministratören kan ändra det.",
       "noAudio": "Inget ljud",
       "noVideo": "Bara ljud",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
@@ -10769,13 +10792,14 @@
       "transcodeOff": "Den här kanalen kan bara spelas upp på den här enheten med konvertering, och konvertering är avstängd på den här servern just nu.",
       "gone": "Den här kanalen finns inte längre.",
       "unavailable": "Den här kanalen är inte längre tillgänglig.",
-      "notPermitted": "Den här kanalen är inte tillåten än. Serveradministratören måste först tillåta källan.",
+      "notPermitted": "Den här kanalen är inte tillåten än. Det gäller alla profiler. Serveradministratören kan ändra det.",
       "busy": "Servern är upptagen. Försök igen om en stund.",
       "sourceRefused": "Ingen ytterligare anslutning är möjlig för den här kanalen just nu. Prova en annan kanal.",
       "failed": "Något gick fel. Försök igen.",
       "title": "Kan inte spelas upp",
       "retry": "Försök igen",
       "otherChannel": "Annan kanal",
+      "manageSources": "Hantera källor",
       "toStart": "Gå till startsidan",
       "back": "Tillbaka"
     },

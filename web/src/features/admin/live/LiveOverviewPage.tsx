@@ -11,7 +11,7 @@ import { HintList } from '../server/parts';
 import { AdminOnly } from './AdminOnly';
 import { liveHints } from './attention';
 import { dayText } from './epgFormat';
-import { channelLabel, clockText, kbpsText, liveProblem } from './format';
+import { channelLabel, clockText, hasReceiver, kbpsText, liveProblem } from './format';
 import { ContainmentNotice, containmentTile } from './containment';
 import { NetworkHints } from './NetTargetList';
 import { LIVE_POLL_MS, liveConfigQuery, liveIngestsQuery, liveOverviewQuery } from './queries';
@@ -155,7 +155,7 @@ function OverviewContent() {
         {data && data.setup.hasSource && (
           <div className={styles.panels}>
             <AttentionCard overview={data} now={overview.dataUpdatedAt} />
-            <IngestsCard ingests={ingests.data} failed={ingests.isError} />
+            <IngestsCard ingests={ingests.data?.filter(hasReceiver)} failed={ingests.isError} />
             <EpgCard overview={data} now={overview.dataUpdatedAt} />
             <ResourcesCard
               overview={data}
@@ -196,12 +196,8 @@ function stateTile(
             ]
           : []),
         ...(notPermitted > 0
-          ? [
-              t('admin.live.overview.state.notPermittedNote', {
-                count: notPermitted,
-                number: number.format(notPermitted),
-              }),
-            ]
+          ? // Without its number: «Sender» names it.
+            [t('admin.live.overview.state.notPermittedNote')]
           : []),
       ].join(t('format.separator')),
       tone: 'warning' as const,
@@ -285,6 +281,27 @@ function AttentionCard({ overview, now }: { overview: LiveOverview; now: number 
   const { t, i18n } = useTranslation();
   const hints = [
     ...liveHints(t, overview.attention, now, intlLocale(i18n.language)),
+    // Fewer than half of a source's channels: no entry of the server, but not «Alles in Ordnung»
+    // beside «Eingeschränkt» either.
+    ...((overview.counts.channelsNotPermitted ?? 0) > 0 &&
+    !overview.attention.some((entry) => entry.kind === 'source_not_permitted')
+      ? [
+          {
+            key: 'not_permitted',
+            place: 'overview' as const,
+            tone: 'warning' as const,
+            title: t('admin.live.notPermitted.stillBlocked', {
+              count: overview.counts.channelsNotPermitted ?? 0,
+              number: new Intl.NumberFormat(intlLocale(i18n.language)).format(
+                overview.counts.channelsNotPermitted ?? 0,
+              ),
+            }),
+            action: (
+              <TextLink href={paths.adminLiveSources}>{t('live.errors.manageSources')}</TextLink>
+            ),
+          },
+        ]
+      : []),
     // Permanent and scheduled channels take more than half of the receivers (stage 3, 04 8.2).
     ...(overview.deferredPermanent?.overHalf
       ? [

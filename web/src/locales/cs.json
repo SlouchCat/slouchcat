@@ -2722,10 +2722,10 @@
           "channels_without_epg_other": "{{count}} aktivních kanálů bez dat o programu.",
           "reminders_paused": "Připomínky čekají: typ úlohy „Doručit připomínku“ je pozastaven.",
           "channel_deferred": "Kanál {{channel}} je od {{time}} odsunut: {{reason}} Slouchcat ho spustí sám, jakmile bude místo.",
-          "source_not_permitted_one": "{{count, number}} kanál ze zdroje „{{source}}“ není povolen a nelze ho sledovat, dokud nepovolíte jeho cíl v domácí síti.",
-          "source_not_permitted_few": "{{count, number}} kanály ze zdroje „{{source}}“ nejsou povoleny a nelze je sledovat, dokud nepovolíte jejich cíle v domácí síti.",
-          "source_not_permitted_many": "{{count, number}} kanálu ze zdroje „{{source}}“ není povoleno a nelze je sledovat, dokud nepovolíte jejich cíle v domácí síti.",
-          "source_not_permitted_other": "{{count, number}} kanálů ze zdroje „{{source}}“ není povoleno a nelze je sledovat, dokud nepovolíte jejich cíle v domácí síti."
+          "source_not_permitted_one": "{{count, number}} kanál ze zdroje „{{source}}“ není povolen. Sledování bude možné, až povolíte přístup v domácí síti.",
+          "source_not_permitted_few": "{{count, number}} kanály ze zdroje „{{source}}“ nejsou povoleny. Sledování bude možné, až povolíte přístup v domácí síti.",
+          "source_not_permitted_many": "{{count, number}} kanálu ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti.",
+          "source_not_permitted_other": "{{count, number}} kanálů ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
@@ -2774,10 +2774,7 @@
           "limitedNote_few": "{{number}} kanály s poruchou",
           "limitedNote_many": "{{number}} kanálu s poruchou",
           "limitedNote_other": "{{number}} kanálů s poruchou",
-          "notPermittedNote_one": "{{number}} nepovolený kanál",
-          "notPermittedNote_few": "{{number}} nepovolené kanály",
-          "notPermittedNote_many": "{{number}} nepovoleného kanálu",
-          "notPermittedNote_other": "{{number}} nepovolených kanálů",
+          "notPermittedNote": "Nepovolené kanály",
           "noSource": "Žádný zdroj"
         },
         "ingests": {
@@ -3160,7 +3157,10 @@
         "blockedLocal_few": "{{number}} položky odkazují na cíle v domácí síti mimo povolené.",
         "blockedLocal_many": "{{number}} položky odkazuje na cíle v domácí síti mimo povolené.",
         "blockedLocal_other": "{{number}} položek odkazuje na cíle v domácí síti mimo povolené.",
-        "blockedLocalBody": "Slouchcat je nevolal a nikdy se k nim nepřipojí, dokud jejich cíl pro tento zdroj nepovolíte.",
+        "blockedLocalBody_one": "Tuto položku bude možné sledovat až po povolení jejího cíle.",
+        "blockedLocalBody_few": "Tyto položky bude možné sledovat až po povolení jejich cílů.",
+        "blockedLocalBody_many": "Tyto položky bude možné sledovat až po povolení jejich cílů.",
+        "blockedLocalBody_other": "Tyto položky bude možné sledovat až po povolení jejich cílů.",
         "held": {
           "missing": "Nový seznam má o {{share}} % méně kanálů než dosud. Slouchcat ho zadržel a žádné kanály neskryl.",
           "renamed_one": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
@@ -3196,7 +3196,12 @@
         "groupsSkipped_one": "{{number}} nová skupina nebyla vytvořena (nejvýše {{max}} na jeden běh). Přijde na řadu při dalším běhu.",
         "groupsSkipped_few": "{{number}} nové skupiny nebyly vytvořeny (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
         "groupsSkipped_many": "{{number}} nové skupiny nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
-        "groupsSkipped_other": "{{number}} nových skupin nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu."
+        "groupsSkipped_other": "{{number}} nových skupin nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
+        "blockedLocalWhere": "Po uložení zobrazí zdroj sítě a porty v části „{{panel}}“.",
+        "blockedLocalPast_one": "Při tomto importu odkazovala {{number}} položka na cíl v domácí síti mimo povolené.",
+        "blockedLocalPast_few": "Při tomto importu odkazovaly {{number}} položky na cíle v domácí síti mimo povolené.",
+        "blockedLocalPast_many": "Při tomto importu odkazovalo {{number}} položky na cíle v domácí síti mimo povolené.",
+        "blockedLocalPast_other": "Při tomto importu odkazovalo {{number}} položek na cíle v domácí síti mimo povolené."
       },
       "channels": {
         "title": "Kanály",
@@ -3255,13 +3260,18 @@
         "sourcesValue_few": "{{number}} (aktivní: {{name}})",
         "sourcesValue_many": "{{number}} (aktivní: {{name}})",
         "sourcesValue_other": "{{number}} (aktivní: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream není povolen",
+        "notPermittedStreams_few": "{{number}} streamy nejsou povoleny",
+        "notPermittedStreams_many": "{{number}} streamu není povoleno",
+        "notPermittedStreams_other": "{{number}} streamů není povoleno",
         "status": {
           "available": "Dostupný",
           "disturbed": "Porucha",
           "missing": "Zmizelý",
           "no_source": "Bez zdroje",
           "inactive": "Neaktivní",
-          "new": "Nový"
+          "new": "Nový",
+          "not_permitted": "Cíl v domácí síti není povolen"
         },
         "statusSince": {
           "disturbed": "Porucha od {{time}}",
@@ -3328,6 +3338,10 @@
         "streamsSummary_few": "{{number}} zdroje, aktivní: {{name}}",
         "streamsSummary_many": "{{number}} zdroje, aktivní: {{name}}",
         "streamsSummary_other": "{{number}} zdrojů, aktivní: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} zdroj, nepovolený",
+        "streamsSummaryBlocked_few": "{{number}} zdroje, žádný povolený",
+        "streamsSummaryBlocked_many": "{{number}} zdroje, žádný povolený",
+        "streamsSummaryBlocked_other": "{{number}} zdrojů, žádný povolený",
         "streamsHelp": "Když první zdroj selže, Slouchcat přepne na další.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3431,7 +3445,8 @@
           "reconnecting": "Čeká",
           "disturbed": "Porucha",
           "grace": "Odklad",
-          "deferred": "Odsunuto"
+          "deferred": "Odsunuto",
+          "not_permitted": "Cíl v domácí síti není povolen"
         },
         "attempt": "Pokus {{n}} z {{of}}",
         "reason": {
@@ -3528,7 +3543,8 @@
           "unreachable": "Nedostupný",
           "no_audio": "Bez zvuku",
           "reconnecting": "Opětovné připojení",
-          "frozen": "Zaseknutí"
+          "frozen": "Zaseknutí",
+          "not_permitted": "Cíl v domácí síti není povolen"
         },
         "since": "od {{time}}",
         "next": "další pokus {{time}}",
@@ -3773,15 +3789,16 @@
         "revokeIdle": "Přes tento zdroj teď nic neběží.",
         "revokeAction": "Odvolat",
         "outsideTitle": "Cíle v domácí síti mimo povolené",
-        "outside_one": "{{number}} kanál odkazuje na cíl v domácí síti mimo povolené. Slouchcat se k němu nikdy nepřipojí.",
-        "outside_few": "{{number}} kanály odkazují na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
-        "outside_many": "{{number}} kanálu odkazuje na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
-        "outside_other": "{{number}} kanálů odkazuje na cíle v domácí síti mimo povolené. Slouchcat se k nim nikdy nepřipojí.",
+        "outside_one": "{{number}} kanál odkazuje na cíl v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
+        "outside_few": "{{number}} kanály odkazují na cíle v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
+        "outside_many": "{{number}} kanálu odkazuje na cíle v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
+        "outside_other": "{{number}} kanálů odkazuje na cíle v domácí síti mimo povolené. Bez povolení se Slouchcat nepřipojí.",
         "outsideLabel": "Sítě a porty mimo povolené",
         "outsideEntries_one": "{{number}} kanál",
         "outsideEntries_few": "{{number}} kanály",
         "outsideEntries_many": "{{number}} kanálu",
         "outsideEntries_other": "{{number}} kanálů",
+        "noNetwork": "Slouchcat pro tyto kanály nezná žádnou síť. Adresa a port jsou v seznamu kanálů.",
         "udpTitle": "Zařízení v domácí síti může tento kanál podvrhnout",
         "multicastMissingBody": "Pro multicast potřebuje kontejner síť hostitele (doplňkový soubor compose.live-hostnet.yaml) nebo vlastní síť. Návod k instalaci ukazuje obojí.",
         "guide": "Návod k instalaci: živé TV z domácí sítě",
@@ -3796,7 +3813,12 @@
           },
           "epgOnly": "Jen stahování přes HTTP nebo HTTPS: tak si zdroj EPG stahuje svůj soubor."
         },
-        "epgIntro": "Povolte jednotlivě každé zařízení v domácí síti, ze kterého tento zdroj EPG stahuje svůj soubor: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 8080. Název hostitele Slouchcat při kontrole přeloží. Loopback a samotný server nejsou povoleny nikdy."
+        "epgIntro": "Povolte jednotlivě každé zařízení v domácí síti, ze kterého tento zdroj EPG stahuje svůj soubor: u každého cíle jednu adresu a jeden port, například 192.168.1.20 a 8080. Název hostitele Slouchcat při kontrole přeloží. Loopback a samotný server nejsou povoleny nikdy.",
+        "steps": {
+          "device": "Zadejte zařízení z této sítě s tímto portem; u více řádků každé zvlášť.",
+          "check": "Zvolte „{{check}}“ a potom „{{take}}“.",
+          "save": "Potvrďte povolení a zvolte „{{save}}“."
+        }
       },
       "refresh": {
         "byHand": "jen ručně",
@@ -4639,7 +4661,7 @@
         "comesBack": "Slouchcat ho spustí sám, jakmile by spuštění bylo možné 60 sekund v kuse."
       },
       "notPermitted": {
-        "body": "Nejde o poruchu: adresy jsou v domácí síti a vaše povolení pro ně zatím chybí. Sledování bude možné, až cíle povolíte. Do té doby se divákům zobrazuje „Nepovoleno“.",
+        "body": "Nejde o poruchu. Sledování bude možné, až povolíte přístup v domácí síti.",
         "title_one": "{{number}} kanál ze zdroje „{{name}}“ není povolen.",
         "title_few": "{{number}} kanály ze zdroje „{{name}}“ nejsou povoleny.",
         "title_many": "{{number}} kanálu ze zdroje „{{name}}“ není povoleno.",
@@ -4647,7 +4669,20 @@
         "badge_one": "{{number}} nepovolený",
         "badge_few": "{{number}} nepovolené",
         "badge_many": "{{number}} nepovoleného",
-        "badge_other": "{{number}} nepovolených"
+        "badge_other": "{{number}} nepovolených",
+        "label": "Nepovoleno",
+        "stillBlocked_one": "{{number}} kanál zatím není povolen.",
+        "stillBlocked_few": "{{number}} kanály zatím nejsou povoleny.",
+        "stillBlocked_many": "{{number}} kanálu zatím není povoleno.",
+        "stillBlocked_other": "{{number}} kanálů zatím není povoleno.",
+        "waiting_one": "{{number}} kanál čeká",
+        "waiting_few": "{{number}} kanály čekají",
+        "waiting_many": "{{number}} kanálu čeká",
+        "waiting_other": "{{number}} kanálů čeká",
+        "waitingEntries_one": "{{number}} položka čeká",
+        "waitingEntries_few": "{{number}} položky čekají",
+        "waitingEntries_many": "{{number}} položky čeká",
+        "waitingEntries_other": "{{number}} položek čeká"
       }
     },
     "editor": {
@@ -11417,8 +11452,8 @@
       },
       "unavailable": "Teď nedostupný",
       "disturbed": "Rušený signál",
-      "notPermitted": "Nepovoleno",
-      "notPermittedText": "Správce serveru musí povolit zdroj",
+      "notPermitted": "Zatím nepovoleno",
+      "notPermittedText": "Platí pro všechny profily. Správce serveru to může změnit.",
       "noAudio": "Bez zvuku",
       "noVideo": "Jen zvuk",
       "groupHead_one": "{{group}} · {{count, number}} kanál",
@@ -11623,13 +11658,14 @@
       "transcodeOff": "Tento kanál lze na tomto zařízení přehrát jen s převodem a převod je na tomto serveru právě vypnutý.",
       "gone": "Tento kanál už neexistuje.",
       "unavailable": "Tento kanál už není dostupný.",
-      "notPermitted": "Tento kanál zatím není povolen. Správce serveru musí nejdřív povolit zdroj.",
+      "notPermitted": "Tento kanál zatím není povolen. Platí to pro všechny profily. Správce serveru to může změnit.",
       "busy": "Server je zaneprázdněný. Zkuste to za chvíli znovu.",
       "sourceRefused": "Pro tento kanál teď není možné další připojení. Zkuste jiný kanál.",
       "failed": "Něco se pokazilo. Zkuste to prosím znovu.",
       "title": "Nelze přehrát",
       "retry": "Zkusit znovu",
       "otherChannel": "Jiný kanál",
+      "manageSources": "Spravovat zdroje",
       "toStart": "Přejít na úvod",
       "back": "Zpět"
     },

@@ -2722,10 +2722,10 @@
           "channels_without_epg_other": "{{count}} aktywnego kanału bez danych programowych.",
           "reminders_paused": "Przypomnienia czekają: typ zadania „Dostarcz przypomnienie” jest wstrzymany.",
           "channel_deferred": "Kanał {{channel}} jest odłożony od {{time}}: {{reason}} Slouchcat uruchomi go sam, gdy zwolni się miejsce.",
-          "source_not_permitted_one": "{{count, number}} kanał źródła „{{source}}” jest niedozwolony i nie można go oglądać, dopóki nie zezwolisz na jego cel w sieci domowej.",
-          "source_not_permitted_few": "{{count, number}} kanały źródła „{{source}}” są niedozwolone i nie można ich oglądać, dopóki nie zezwolisz na ich cele w sieci domowej.",
-          "source_not_permitted_many": "{{count, number}} kanałów źródła „{{source}}” jest niedozwolonych i nie można ich oglądać, dopóki nie zezwolisz na ich cele w sieci domowej.",
-          "source_not_permitted_other": "{{count, number}} kanału źródła „{{source}}” jest niedozwolone i nie można ich oglądać, dopóki nie zezwolisz na ich cele w sieci domowej."
+          "source_not_permitted_one": "{{count, number}} kanał źródła „{{source}}” jest niedozwolony. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
+          "source_not_permitted_few": "{{count, number}} kanały źródła „{{source}}” są niedozwolone. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
+          "source_not_permitted_many": "{{count, number}} kanałów źródła „{{source}}” jest niedozwolonych. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
+          "source_not_permitted_other": "{{count, number}} kanału źródła „{{source}}” jest niedozwolone. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej."
         },
         "link": {
           "diagnostics": "Otwórz diagnostykę",
@@ -2774,10 +2774,7 @@
           "limitedNote_few": "{{number}} kanały zakłócone",
           "limitedNote_many": "{{number}} kanałów zakłóconych",
           "limitedNote_other": "{{number}} kanału zakłóconego",
-          "notPermittedNote_one": "{{number}} kanał niedozwolony",
-          "notPermittedNote_few": "{{number}} kanały niedozwolone",
-          "notPermittedNote_many": "{{number}} kanałów niedozwolonych",
-          "notPermittedNote_other": "{{number}} kanału niedozwolonego",
+          "notPermittedNote": "Niedozwolone kanały",
           "noSource": "Brak źródła"
         },
         "ingests": {
@@ -3160,7 +3157,10 @@
         "blockedLocal_few": "{{number}} pozycje wskazują cele w sieci domowej spoza dozwolonych.",
         "blockedLocal_many": "{{number}} pozycji wskazuje cele w sieci domowej spoza dozwolonych.",
         "blockedLocal_other": "{{number}} pozycji wskazuje cele w sieci domowej spoza dozwolonych.",
-        "blockedLocalBody": "Slouchcat ich nie wywołał i nigdy się z nimi nie połączy, dopóki nie zezwolisz na ich cel dla tego źródła.",
+        "blockedLocalBody_one": "Tę pozycję będzie można oglądać dopiero po zezwoleniu na jej cel.",
+        "blockedLocalBody_few": "Te pozycje będzie można oglądać dopiero po zezwoleniu na ich cele.",
+        "blockedLocalBody_many": "Te pozycje będzie można oglądać dopiero po zezwoleniu na ich cele.",
+        "blockedLocalBody_other": "Te pozycje będzie można oglądać dopiero po zezwoleniu na ich cele.",
         "held": {
           "missing": "Nowa lista ma o {{share}}% mniej kanałów niż dotąd. Slouchcat ją wstrzymał i nie ukrył żadnego kanału.",
           "renamed_one": "W nowej liście {{after}} z {{before}} kanałów ma naraz inną nazwę. Slouchcat ją wstrzymał i niczego nie zmienił.",
@@ -3196,7 +3196,12 @@
         "groupsSkipped_one": "Nie utworzono {{number}} nowej grupy (najwyżej {{max}} na import). Zostanie utworzona przy następnym imporcie.",
         "groupsSkipped_few": "Nie utworzono {{number}} nowych grup (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie.",
         "groupsSkipped_many": "Nie utworzono {{number}} nowych grup (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie.",
-        "groupsSkipped_other": "Nie utworzono {{number}} nowej grupy (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie."
+        "groupsSkipped_other": "Nie utworzono {{number}} nowej grupy (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie.",
+        "blockedLocalWhere": "Po zapisaniu źródło pokazuje sieci i porty w sekcji „{{panel}}”.",
+        "blockedLocalPast_one": "Podczas tego importu {{number}} pozycja wskazywała cel w sieci domowej spoza dozwolonych.",
+        "blockedLocalPast_few": "Podczas tego importu {{number}} pozycje wskazywały cele w sieci domowej spoza dozwolonych.",
+        "blockedLocalPast_many": "Podczas tego importu {{number}} pozycji wskazywało cele w sieci domowej spoza dozwolonych.",
+        "blockedLocalPast_other": "Podczas tego importu {{number}} pozycji wskazywało cele w sieci domowej spoza dozwolonych."
       },
       "channels": {
         "title": "Kanały",
@@ -3255,13 +3260,18 @@
         "sourcesValue_few": "{{number}} (aktywne: {{name}})",
         "sourcesValue_many": "{{number}} (aktywne: {{name}})",
         "sourcesValue_other": "{{number}} (aktywne: {{name}})",
+        "notPermittedStreams_one": "{{number}} strumień niedozwolony",
+        "notPermittedStreams_few": "{{number}} strumienie niedozwolone",
+        "notPermittedStreams_many": "{{number}} strumieni niedozwolonych",
+        "notPermittedStreams_other": "{{number}} strumienia niedozwolonego",
         "status": {
           "available": "Dostępny",
           "disturbed": "Zakłócony",
           "missing": "Zniknął",
           "no_source": "Bez źródła",
           "inactive": "Wyłączony",
-          "new": "Nowy"
+          "new": "Nowy",
+          "not_permitted": "Cel w sieci domowej jest niedozwolony"
         },
         "statusSince": {
           "disturbed": "Zakłócony od {{time}}",
@@ -3328,6 +3338,10 @@
         "streamsSummary_few": "{{number}} źródła, aktywne: {{name}}",
         "streamsSummary_many": "{{number}} źródeł, aktywne: {{name}}",
         "streamsSummary_other": "{{number}} źródła, aktywne: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} źródło, niedozwolone",
+        "streamsSummaryBlocked_few": "{{number}} źródła, żadne nie jest dozwolone",
+        "streamsSummaryBlocked_many": "{{number}} źródeł, żadne nie jest dozwolone",
+        "streamsSummaryBlocked_other": "{{number}} źródła, żadne nie jest dozwolone",
         "streamsHelp": "Gdy pierwsze źródło zawiedzie, Slouchcat przełączy na następne.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3431,7 +3445,8 @@
           "reconnecting": "Oczekiwanie",
           "disturbed": "Zakłócony",
           "grace": "Karencja",
-          "deferred": "Odłożony"
+          "deferred": "Odłożony",
+          "not_permitted": "Cel w sieci domowej jest niedozwolony"
         },
         "attempt": "Próba {{n}} z {{of}}",
         "reason": {
@@ -3528,7 +3543,8 @@
           "unreachable": "Nieosiągalny",
           "no_audio": "Brak dźwięku",
           "reconnecting": "Ponowne łączenie",
-          "frozen": "Zastój"
+          "frozen": "Zastój",
+          "not_permitted": "Cel w sieci domowej jest niedozwolony"
         },
         "since": "od {{time}}",
         "next": "następna próba {{time}}",
@@ -3773,15 +3789,16 @@
         "revokeIdle": "Przez to źródło nic teraz nie jest odtwarzane.",
         "revokeAction": "Wycofaj",
         "outsideTitle": "Cele w sieci domowej spoza dozwolonych",
-        "outside_one": "{{number}} kanał wskazuje cel w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nim nie łączy.",
-        "outside_few": "{{number}} kanały wskazują cele w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nimi nie łączy.",
-        "outside_many": "{{number}} kanałów wskazuje cele w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nimi nie łączy.",
-        "outside_other": "{{number}} kanału wskazuje cele w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nimi nie łączy.",
+        "outside_one": "{{number}} kanał wskazuje cel w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
+        "outside_few": "{{number}} kanały wskazują cele w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
+        "outside_many": "{{number}} kanałów wskazuje cele w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
+        "outside_other": "{{number}} kanału wskazuje cele w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
         "outsideLabel": "Sieci i porty spoza dozwolonych",
         "outsideEntries_one": "{{number}} kanał",
         "outsideEntries_few": "{{number}} kanały",
         "outsideEntries_many": "{{number}} kanałów",
         "outsideEntries_other": "{{number}} kanału",
+        "noNetwork": "Slouchcat nie zna sieci dla tych kanałów. Adres i port znajdują się na liście kanałów.",
         "udpTitle": "Urządzenie w sieci domowej może podrobić ten kanał",
         "multicastMissingBody": "Dla multicastu kontener potrzebuje sieci hosta (dodatkowy plik compose.live-hostnet.yaml) albo własnej sieci. Instrukcja instalacji opisuje oba warianty.",
         "guide": "Instrukcja instalacji: telewizja na żywo z sieci domowej",
@@ -3796,7 +3813,12 @@
           },
           "epgOnly": "Tylko pobieranie przez HTTP lub HTTPS: w ten sposób źródło EPG pobiera swój plik."
         },
-        "epgIntro": "Zezwól pojedynczo na każde urządzenie w sieci domowej, z którego to źródło EPG pobiera swój plik: dla każdego celu adres i port, na przykład 192.168.1.20 i 8080. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania. Loopback i sam serwer nigdy nie są dozwolone."
+        "epgIntro": "Zezwól pojedynczo na każde urządzenie w sieci domowej, z którego to źródło EPG pobiera swój plik: dla każdego celu adres i port, na przykład 192.168.1.20 i 8080. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania. Loopback i sam serwer nigdy nie są dozwolone.",
+        "steps": {
+          "device": "Wpisz urządzenie z tej sieci z tym portem; przy kilku wierszach każde osobno.",
+          "check": "Wybierz „{{check}}”, a potem „{{take}}”.",
+          "save": "Potwierdź zezwolenie i wybierz „{{save}}”."
+        }
       },
       "refresh": {
         "byHand": "tylko ręcznie",
@@ -4639,7 +4661,7 @@
         "comesBack": "Slouchcat uruchomi go sam, gdy przez 60 sekund uruchomienie byłoby możliwe."
       },
       "notPermitted": {
-        "body": "To nie jest awaria: adresy znajdują się w sieci domowej i brakuje jeszcze Twojego zezwolenia na nie. Oglądanie będzie możliwe, dopiero gdy zezwolisz na cele. Do tego czasu widzowie widzą „Niedozwolony”.",
+        "body": "To nie jest awaria. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
         "title_one": "{{number}} kanał źródła „{{name}}” jest niedozwolony.",
         "title_few": "{{number}} kanały źródła „{{name}}” są niedozwolone.",
         "title_many": "{{number}} kanałów źródła „{{name}}” jest niedozwolonych.",
@@ -4647,7 +4669,20 @@
         "badge_one": "{{number}} niedozwolony",
         "badge_few": "{{number}} niedozwolone",
         "badge_many": "{{number}} niedozwolonych",
-        "badge_other": "{{number}} niedozwolonego"
+        "badge_other": "{{number}} niedozwolonego",
+        "label": "Niedozwolone",
+        "stillBlocked_one": "{{number}} kanał nie jest jeszcze dozwolony.",
+        "stillBlocked_few": "{{number}} kanały nie są jeszcze dozwolone.",
+        "stillBlocked_many": "{{number}} kanałów nie jest jeszcze dozwolonych.",
+        "stillBlocked_other": "{{number}} kanału nie jest jeszcze dozwolone.",
+        "waiting_one": "{{number}} kanał czeka",
+        "waiting_few": "{{number}} kanały czekają",
+        "waiting_many": "{{number}} kanałów czeka",
+        "waiting_other": "{{number}} kanału czeka",
+        "waitingEntries_one": "{{number}} pozycja czeka",
+        "waitingEntries_few": "{{number}} pozycje czekają",
+        "waitingEntries_many": "{{number}} pozycji czeka",
+        "waitingEntries_other": "{{number}} pozycji czeka"
       }
     },
     "editor": {
@@ -11417,8 +11452,8 @@
       },
       "unavailable": "Chwilowo niedostępny",
       "disturbed": "Zakłócenia",
-      "notPermitted": "Niedozwolony",
-      "notPermittedText": "Administrator serwera musi zezwolić na źródło",
+      "notPermitted": "Jeszcze niedozwolony",
+      "notPermittedText": "Dotyczy wszystkich profili. Administrator serwera może to zmienić.",
       "noAudio": "Brak dźwięku",
       "noVideo": "Tylko dźwięk",
       "groupHead_one": "{{group}} · {{count, number}} kanał",
@@ -11623,13 +11658,14 @@
       "transcodeOff": "Ten kanał można odtworzyć na tym urządzeniu tylko z konwersją, a konwersja jest teraz wyłączona na tym serwerze.",
       "gone": "Ten kanał już nie istnieje.",
       "unavailable": "Ten kanał nie jest już dostępny.",
-      "notPermitted": "Ten kanał nie jest jeszcze dozwolony. Administrator serwera musi najpierw zezwolić na źródło.",
+      "notPermitted": "Ten kanał nie jest jeszcze dozwolony. Dotyczy to wszystkich profili. Administrator serwera może to zmienić.",
       "busy": "Serwer jest zajęty. Spróbuj za chwilę.",
       "sourceRefused": "Dla tego kanału nie jest teraz możliwe kolejne połączenie. Spróbuj innego kanału.",
       "failed": "Coś poszło nie tak. Spróbuj ponownie.",
       "title": "Nie można odtworzyć",
       "retry": "Spróbuj ponownie",
       "otherChannel": "Inny kanał",
+      "manageSources": "Zarządzaj źródłami",
       "toStart": "Przejdź do strony głównej",
       "back": "Wstecz"
     },

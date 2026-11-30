@@ -51,6 +51,8 @@ interface NetTargetListProps {
   /** «Weiter» or «Speichern» was pressed with new targets not confirmed. */
   showUnconfirmed: boolean;
   prefill?: TargetPrefill;
+  /** The one port and protocol the source waits for, until the reader enters others (12 4.5). */
+  suggestion?: { port: number; protocol: LiveNetProtocol };
   /** The stored source the targets are for: its resolutions are bound to it. */
   sourceId?: number;
   /**
@@ -68,7 +70,8 @@ interface NetTargetListProps {
 /** What the adder holds: one address or hostname and one port, or a network and a range. */
 interface Entry {
   host: string;
-  port: string;
+  /** null until the reader enters one: the port the source waits for, else empty. */
+  port: string | null;
   wide: boolean;
   /** The protocol the reader chose; null follows the context (a multicast group, a UDP source). */
   protocol: LiveNetProtocol | null;
@@ -95,7 +98,7 @@ const PROBLEM_FIELD: Record<Problem, 'host' | 'port'> = {
 };
 
 /** The adder's fields as a request of `resolveLiveNetTarget`, or what is wrong with them. */
-function parse(entry: Entry): Parsed {
+function parse(entry: Entry & { port: string }): Parsed {
   const host = entry.host.trim();
   const port = entry.port.trim();
   if (host === '') return { problem: 'hostMissing' };
@@ -143,6 +146,7 @@ export function NetTargetList({
   fromInternet,
   showUnconfirmed,
   prefill,
+  suggestion,
   sourceId,
   recheck = false,
   epgSource,
@@ -151,14 +155,17 @@ export function NetTargetList({
   const hostField = useRef<HTMLInputElement>(null);
   const [entry, setEntry] = useState<Entry>(() => ({
     host: prefill?.host ?? '',
-    port: prefill?.port === undefined ? '' : String(prefill.port),
+    port: prefill?.port === undefined ? null : String(prefill.port),
     wide: false,
     protocol: prefill?.protocol ?? null,
   }));
-  // Preselected from the context: UDP for a multicast group or a source with UDP entries.
+  const port = entry.port ?? (suggestion ? String(suggestion.port) : '');
+  // Preselected from the context: what the source waits for, UDP for a multicast group or a
+  // source with UDP entries.
   const protocol: LiveNetProtocol = epgSource
     ? 'tcp'
     : (entry.protocol ??
+      suggestion?.protocol ??
       (udp || isMulticast(entry.host.trim().replace(/\/\d*$/, '')) ? 'udp' : 'tcp'));
   const [problem, setProblem] = useState<Problem | null>(null);
   const [resolution, setResolution] = useState<LiveNetTargetResolution | null>(null);
@@ -198,7 +205,7 @@ export function NetTargetList({
       resolve.mutate(bound(again.request, again.protocol));
       return;
     }
-    const parsed = parse(entry);
+    const parsed = parse({ ...entry, port });
     if ('problem' in parsed) {
       setProblem(parsed.problem);
       return;
@@ -274,7 +281,7 @@ export function NetTargetList({
       })),
     ]);
     onConfirmedChange(false);
-    setEntry((was) => ({ host: '', port: '', wide: false, protocol: was.protocol }));
+    setEntry((was) => ({ host: '', port: null, wide: false, protocol: was.protocol }));
     setResolution(null);
     setReplacing(null);
     // The button that was pressed goes away with the resolution: the focus goes to the field.
@@ -447,7 +454,7 @@ export function NetTargetList({
                   }
                 />
               }
-              value={entry.port}
+              value={port}
               onChange={(port) => edit({ port })}
               onKeyDown={onEnter}
               isInvalid={portError !== null}

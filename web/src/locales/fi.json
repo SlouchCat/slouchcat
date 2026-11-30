@@ -2560,8 +2560,8 @@
           "channels_without_epg_other": "{{count}} käytössä olevaa kanavaa ilman ohjelmatietoja.",
           "reminders_paused": "Muistutukset odottavat: työn tyyppi ”Toimita muistutus” on keskeytetty.",
           "channel_deferred": "Kanava {{channel}} on ollut lykättynä {{time}} alkaen: {{reason}} Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
-          "source_not_permitted_one": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu, eikä sitä voi katsoa, ennen kuin sallit sen kohteen kotiverkossa.",
-          "source_not_permitted_other": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu, eikä niitä voi katsoa, ennen kuin sallit niiden kohteet kotiverkossa."
+          "source_not_permitted_one": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
+          "source_not_permitted_other": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa."
         },
         "link": {
           "diagnostics": "Avaa diagnostiikka",
@@ -2602,8 +2602,7 @@
           "limited": "Rajoitettu",
           "limitedNote_one": "{{number}} kanava häiriössä",
           "limitedNote_other": "{{number}} kanavaa häiriössä",
-          "notPermittedNote_one": "{{number}} kanava ei ole sallittu",
-          "notPermittedNote_other": "{{number}} kanavaa ei ole sallittu",
+          "notPermittedNote": "Ei-sallittuja kanavia",
           "noSource": "Ei lähdettä"
         },
         "ingests": {
@@ -2962,7 +2961,8 @@
         "deleted": "”{{name}}” on poistettu.",
         "blockedLocal_one": "{{number}} merkintä osoittaa kotiverkon kohteeseen, jota ei ole sallittu.",
         "blockedLocal_other": "{{number}} merkintää osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
-        "blockedLocalBody": "Slouchcat ei ole kutsunut niitä eikä koskaan yhdistä niihin, ennen kuin niiden kohde sallitaan tälle lähteelle.",
+        "blockedLocalBody_one": "Tätä merkintää voi katsoa vasta, kun sen kohde on sallittu.",
+        "blockedLocalBody_other": "Näitä merkintöjä voi katsoa vasta, kun niiden kohteet on sallittu.",
         "held": {
           "missing": "Uudessa listassa on {{share}} % vähemmän kanavia kuin aiemmin. Slouchcat pidätti listan eikä piilottanut yhtään kanavaa.",
           "renamed_one": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
@@ -2986,7 +2986,10 @@
         },
         "wouldMissNote": "Nämä kanavat puuttuvat uudesta listasta. Niin kauan kuin lista on pidätetty, ne näkyvät yhä katsojille.",
         "groupsSkipped_one": "{{number}} uusi ryhmä jäi luomatta (enintään {{max}} kerralla). Se luodaan seuraavalla kerralla.",
-        "groupsSkipped_other": "{{number}} uutta ryhmää jäi luomatta (enintään {{max}} kerralla). Ne luodaan seuraavalla kerralla."
+        "groupsSkipped_other": "{{number}} uutta ryhmää jäi luomatta (enintään {{max}} kerralla). Ne luodaan seuraavalla kerralla.",
+        "blockedLocalWhere": "Tallennuksen jälkeen lähde näyttää verkot ja portit kohdassa ”{{panel}}”.",
+        "blockedLocalPast_one": "Tässä tuonnissa {{number}} merkintä osoitti kotiverkon kohteeseen, jota ei ollut sallittu.",
+        "blockedLocalPast_other": "Tässä tuonnissa {{number}} merkintää osoitti kotiverkon kohteisiin, joita ei ollut sallittu."
       },
       "channels": {
         "title": "Kanavat",
@@ -3041,13 +3044,16 @@
         "inSource": "Lähde: {{name}}",
         "sourcesValue_one": "{{number}} (aktiivinen: {{name}})",
         "sourcesValue_other": "{{number}} (aktiivinen: {{name}})",
+        "notPermittedStreams_one": "{{number}} lähetysvirta ei ole sallittu",
+        "notPermittedStreams_other": "{{number}} lähetysvirtaa ei ole sallittu",
         "status": {
           "available": "Saatavilla",
           "disturbed": "Häiriö",
           "missing": "Kadonnut",
           "no_source": "Ilman lähdettä",
           "inactive": "Pois käytöstä",
-          "new": "Uusi"
+          "new": "Uusi",
+          "not_permitted": "Kotiverkon kohde ei ole sallittu"
         },
         "statusSince": {
           "disturbed": "Häiriö {{time}} alkaen",
@@ -3108,6 +3114,8 @@
         "groupsHelp": "Omat ryhmät ja lähteiden ryhmät. Tässä valitut ryhmät säilyvät kanavalla myös päivityksissä.",
         "streamsSummary_one": "{{number}} lähde, aktiivinen: {{name}}",
         "streamsSummary_other": "{{number}} lähdettä, aktiivinen: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} lähde, ei sallittu",
+        "streamsSummaryBlocked_other": "{{number}} lähdettä, yhtään ei ole sallittu",
         "streamsHelp": "Jos ensimmäinen lähde ei toimi, Slouchcat vaihtaa seuraavaan.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3201,7 +3209,8 @@
           "reconnecting": "Odottaa",
           "disturbed": "Häiriö",
           "grace": "Lisäaika",
-          "deferred": "Lykätty"
+          "deferred": "Lykätty",
+          "not_permitted": "Kotiverkon kohde ei ole sallittu"
         },
         "attempt": "Yritys {{n}}/{{of}}",
         "reason": {
@@ -3284,7 +3293,8 @@
           "unreachable": "Ei tavoitettavissa",
           "no_audio": "Ei ääntä",
           "reconnecting": "Uudelleenyhdistäminen",
-          "frozen": "Pysähtyminen"
+          "frozen": "Pysähtyminen",
+          "not_permitted": "Kotiverkon kohde ei ole sallittu"
         },
         "since": "{{time}} alkaen",
         "next": "seuraava yritys {{time}}",
@@ -3505,11 +3515,12 @@
         "revokeIdle": "Tämän lähteen kautta ei juuri nyt kulje mitään.",
         "revokeAction": "Peru lupa",
         "outsideTitle": "Kotiverkon kohteet sallittujen ulkopuolella",
-        "outside_one": "{{number}} kanava osoittaa kotiverkon kohteeseen, jota ei ole sallittu. Slouchcat ei koskaan yhdistä siihen.",
-        "outside_other": "{{number}} kanavaa osoittaa kotiverkon kohteisiin, joita ei ole sallittu. Slouchcat ei koskaan yhdistä niihin.",
+        "outside_one": "{{number}} kanava osoittaa kotiverkon kohteeseen, jota ei ole sallittu. Ilman lupaa Slouchcat ei muodosta yhteyttä.",
+        "outside_other": "{{number}} kanavaa osoittaa kotiverkon kohteisiin, joita ei ole sallittu. Ilman lupaa Slouchcat ei muodosta yhteyttä.",
         "outsideLabel": "Verkot ja portit sallittujen ulkopuolella",
         "outsideEntries_one": "{{number}} kanava",
         "outsideEntries_other": "{{number}} kanavaa",
+        "noNetwork": "Slouchcat ei tiedä näiden kanavien verkkoa. Osoite ja portti ovat kanavalistassa.",
         "udpTitle": "Kotiverkon laite voi väärentää tämän kanavan",
         "multicastMissingBody": "Multicastia varten kontti tarvitsee isäntäkoneen verkon (lisätiedosto compose.live-hostnet.yaml) tai oman verkon. Asennusohje näyttää molemmat.",
         "guide": "Asennusohje: Live-TV kotiverkosta",
@@ -3524,7 +3535,12 @@
           },
           "epgOnly": "Vain haku HTTP:llä tai HTTPS:llä: näin EPG-lähde hakee tiedostonsa."
         },
-        "epgIntro": "Salli erikseen jokainen kotiverkon laite, jolta tämä EPG-lähde hakee tiedostonsa: yksi osoite ja yksi portti kohdetta kohden, esimerkiksi 192.168.1.20 ja 8080. Slouchcat selvittää isäntänimen tarkistuksen yhteydessä. Loopback ja itse palvelin eivät ole koskaan sallittuja."
+        "epgIntro": "Salli erikseen jokainen kotiverkon laite, jolta tämä EPG-lähde hakee tiedostonsa: yksi osoite ja yksi portti kohdetta kohden, esimerkiksi 192.168.1.20 ja 8080. Slouchcat selvittää isäntänimen tarkistuksen yhteydessä. Loopback ja itse palvelin eivät ole koskaan sallittuja.",
+        "steps": {
+          "device": "Anna tämän verkon laite ja tämä portti; jos rivejä on useita, jokainen erikseen.",
+          "check": "Valitse ”{{check}}” ja sitten ”{{take}}”.",
+          "save": "Vahvista lupa ja valitse ”{{save}}”."
+        }
       },
       "refresh": {
         "byHand": "vain käsin",
@@ -4257,11 +4273,18 @@
         "comesBack": "Slouchcat käynnistää kanavan itsestään heti, kun käynnistys olisi ollut mahdollinen 60 sekuntia yhtäjaksoisesti."
       },
       "notPermitted": {
-        "body": "Tämä ei ole häiriö: osoitteet ovat kotiverkossa, eikä niitä ole vielä sallittu. Katselu onnistuu vasta, kun sallit kohteet. Siihen asti katsojat näkevät tekstin ”Ei sallittu”.",
+        "body": "Tämä ei ole häiriö. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
         "title_one": "Lähteen ”{{name}}” kanavista {{number}} ei ole sallittu.",
         "title_other": "Lähteen ”{{name}}” kanavista {{number}} ei ole sallittu.",
         "badge_one": "{{number}} ei sallittu",
-        "badge_other": "{{number}} ei sallittu"
+        "badge_other": "{{number}} ei sallittu",
+        "label": "Ei sallittu",
+        "stillBlocked_one": "{{number}} kanava ei ole vielä sallittu.",
+        "stillBlocked_other": "{{number}} kanavaa ei ole vielä sallittu.",
+        "waiting_one": "{{number}} kanava odottaa",
+        "waiting_other": "{{number}} kanavaa odottaa",
+        "waitingEntries_one": "{{number}} merkintä odottaa",
+        "waitingEntries_other": "{{number}} merkintää odottaa"
       }
     },
     "editor": {
@@ -10565,8 +10588,8 @@
       },
       "unavailable": "Ei käytettävissä juuri nyt",
       "disturbed": "Häiriö",
-      "notPermitted": "Ei sallittu",
-      "notPermittedText": "Palvelimen ylläpitäjän on sallittava lähde",
+      "notPermitted": "Ei vielä sallittu",
+      "notPermittedText": "Koskee kaikkia profiileja. Palvelimen ylläpitäjä voi muuttaa tätä.",
       "noAudio": "Ei ääntä",
       "noVideo": "Vain ääni",
       "groupHead_one": "{{group}} · {{count, number}} kanava",
@@ -10769,13 +10792,14 @@
       "transcodeOff": "Tämä kanava toistuu tällä laitteella vain muunnettuna, ja muunnos on tällä palvelimella nyt pois päältä.",
       "gone": "Tätä kanavaa ei ole enää.",
       "unavailable": "Tämä kanava ei ole enää saatavilla.",
-      "notPermitted": "Tätä kanavaa ei ole vielä sallittu. Palvelimen ylläpitäjän on ensin sallittava lähde.",
+      "notPermitted": "Tätä kanavaa ei ole vielä sallittu. Tämä koskee kaikkia profiileja. Palvelimen ylläpitäjä voi muuttaa tätä.",
       "busy": "Palvelin on kiireinen. Yritä hetken kuluttua uudelleen.",
       "sourceRefused": "Tälle kanavalle ei voi nyt avata uutta yhteyttä. Kokeile toista kanavaa.",
       "failed": "Jokin meni pieleen. Yritä uudelleen.",
       "title": "Ei voi toistaa",
       "retry": "Yritä uudelleen",
       "otherChannel": "Toinen kanava",
+      "manageSources": "Hallinnoi lähteitä",
       "toStart": "Siirry alkuun",
       "back": "Takaisin"
     },

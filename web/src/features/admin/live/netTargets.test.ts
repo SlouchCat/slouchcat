@@ -7,10 +7,12 @@ import {
   isMulticast,
   listFromInternet,
   localScheme,
-  mostlyNotPermitted,
+  mostlyWaiting,
   netTargetProblem,
   protocolOfScheme,
   revokedTargets,
+  waitingChannels,
+  waitingSuggestion,
   writeOfTargets,
   type NetTargetDraft,
 } from './netTargets';
@@ -44,8 +46,8 @@ const group: NetTargetDraft = {
   confirmToken: 'token-1',
 };
 
-describe('mostlyNotPermitted (the rule of source_not_permitted, contract 1.50.0)', () => {
-  const source = (counts: Partial<LiveSource['counts']>, enabled = true): LiveSource => ({
+describe('channels that wait for a confirmation (contract 1.50.0)', () => {
+  const source = (notPermitted: number | undefined, enabled = true): LiveSource => ({
     id: 1,
     kind: 'm3u_url',
     name: 'Testquelle',
@@ -65,21 +67,32 @@ describe('mostlyNotPermitted (the rule of source_not_permitted, contract 1.50.0)
       groups: 0,
       orphans: 0,
       orphanFavorites: 0,
-      ...counts,
+      ...(notPermitted === undefined ? {} : { notPermitted }),
     },
   });
 
-  it('counts from half of the channels that are not missing', () => {
-    expect(mostlyNotPermitted(source({ notPermitted: 10 }))).toBe(true);
-    expect(mostlyNotPermitted(source({ notPermitted: 5 }))).toBe(true);
-    expect(mostlyNotPermitted(source({ notPermitted: 4 }))).toBe(false);
-    expect(mostlyNotPermitted(source({ notPermitted: 4, missing: 2 }))).toBe(true);
+  it('counts none of a source that is off or of an older server', () => {
+    expect(waitingChannels(source(3))).toBe(3);
+    expect(waitingChannels(source(3, false))).toBe(0);
+    expect(waitingChannels(source(undefined))).toBe(0);
   });
 
-  it('is quiet without a blocked channel, for a source that is off and an older server', () => {
-    expect(mostlyNotPermitted(source({ notPermitted: 0, channels: 0, active: 0 }))).toBe(false);
-    expect(mostlyNotPermitted(source({ notPermitted: 10 }, false))).toBe(false);
-    expect(mostlyNotPermitted(source({}))).toBe(false);
+  it('takes «at least half» from the server, never from the counts of the source', () => {
+    expect([
+      ...mostlyWaiting([
+        { kind: 'source_not_permitted', sourceId: 4, since: 1, count: 2 },
+        { kind: 'source_import_failed', sourceId: 5, since: 1 },
+      ]),
+    ]).toEqual([4]);
+  });
+
+  it('suggests port and protocol only for exactly one row, never an address', () => {
+    const http = { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 } as const;
+    const udp = { network: '239.10.1.0/24', port: 5000, scheme: 'udp', entries: 3 } as const;
+    expect(waitingSuggestion([http])).toEqual({ port: 9981, protocol: 'tcp' });
+    expect(waitingSuggestion([udp])).toEqual({ port: 5000, protocol: 'udp' });
+    expect(waitingSuggestion([http, udp])).toBeUndefined();
+    expect(waitingSuggestion([])).toBeUndefined();
   });
 });
 

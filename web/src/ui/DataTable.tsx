@@ -190,8 +190,10 @@ export function DataTable<T>({
       className={styles.frame}
       // Firefox makes a box that scrolls sideways a Tab stop and brings it into view. A virtual
       // table is as tall as all its rows (480'000 px with 10'000), so Tab jumped to its middle and
-      // the first rows were gone. Its rows' controls scroll sideways by themselves; a table that
-      // is drawn whole keeps the stop, which may be the only way to scroll it by keyboard.
+      // the first rows were gone. Tab alone does not show every column (those after the last
+      // control of a row stay out of view), but ←/→ from any control of a row scroll to both
+      // ends, measured in Firefox and Chromium. A table drawn whole keeps the stop: without a
+      // control it may be the only way to scroll it by keyboard.
       tabIndex={virtual ? -1 : undefined}
     >
       <table

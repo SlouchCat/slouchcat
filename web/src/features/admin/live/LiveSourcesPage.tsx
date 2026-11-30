@@ -20,7 +20,7 @@ import { AdminOnly } from './AdminOnly';
 import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import { mostlyNotPermitted, PRELOAD_ID, protocolText, targetsHref } from './netTargets';
+import { PRELOAD_ID, protocolText, targetsHref, waitingChannels } from './netTargets';
 import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   liveAdminKeys,
@@ -34,6 +34,7 @@ import { RemoveSourceDialog } from './RemoveSourceDialog';
 import { Responsibility } from './Responsibility';
 import { SourceTestResult } from './TestResult';
 import type { LiveSource, LiveSourceTest } from './types';
+import { useMostlyWaiting } from './useMostlyWaiting';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
 
@@ -145,14 +146,14 @@ function SourcesContent() {
             active: number.format(source.counts.active),
             total: number.format(source.counts.channels),
           })}
-          {(source.counts.notPermitted ?? 0) > 0 && (
-            <span className={styles.badges}>
-              <Chip tone="warning">
-                {t('admin.live.notPermitted.badge', {
-                  count: source.counts.notPermitted ?? 0,
-                  number: number.format(source.counts.notPermitted ?? 0),
-                })}
-              </Chip>
+          {waitingChannels(source) > 0 && (
+            // Text, not a chip: it wraps in a narrow column.
+            <span className={styles.state}>
+              <StatusDot state="warning" />
+              {t('admin.live.notPermitted.badge', {
+                count: waitingChannels(source),
+                number: number.format(waitingChannels(source)),
+              })}
             </span>
           )}
         </span>
@@ -214,7 +215,8 @@ function SourcesContent() {
     },
   ];
 
-  const list = sources.data ?? [];
+  const list = useMemo(() => sources.data ?? [], [sources.data]);
+  const mostly = useMostlyWaiting(list);
   const failed = list.filter((source) => source.importState === 'failed');
   const held = list.filter((source) => source.importState === 'held');
   // Stage 3: a source with its switch on that refused a further connection (15 V-7).
@@ -269,17 +271,27 @@ function SourcesContent() {
             {t('admin.live.sources.heldBody')}
           </Notice>
         ))}
-        {list.filter(mostlyNotPermitted).map((source) => (
-          <NotPermittedNotice
-            key={`targets-${source.id}`}
-            source={source}
-            action={
-              <ButtonLink href={targetsHref(source.id)} variant="secondary" icon="home">
-                {t('admin.live.netTargets.open')}
-              </ButtonLink>
-            }
-          />
-        ))}
+        {/* A region of its own, always there: a notice that comes after an import is announced
+            without the other messages of the page. */}
+        <StatusRegion>
+          {mostly.size > 0 && (
+            <div className={styles.stack}>
+              {list
+                .filter((source) => mostly.has(source.id))
+                .map((source) => (
+                  <NotPermittedNotice
+                    key={source.id}
+                    source={source}
+                    action={
+                      <ButtonLink href={targetsHref(source.id)} variant="secondary" icon="home">
+                        {t('admin.live.netTargets.free')}
+                      </ButtonLink>
+                    }
+                  />
+                ))}
+            </div>
+          )}
+        </StatusRegion>
         {single.map((source) => (
           <Notice
             key={`single-${source.id}`}
@@ -329,7 +341,7 @@ function SourcesContent() {
             rows={list}
             rowKey={(source) => String(source.id)}
             expand={{
-              render: (source) => <SourceDetails source={source} />,
+              render: (source) => <SourceDetails source={source} noticed={mostly.has(source.id)} />,
               expandedKeys: open,
               onExpandedChange: (key, expanded) =>
                 setOpen((was) => {
@@ -442,7 +454,7 @@ function ImportState({ source }: { source: LiveSource }) {
  * The fold-out of a source: scheme, host and port of its address, what an import takes over,
  * its groups, missing channels, and the last five runs with the way to their result (LA-04).
  */
-function SourceDetails({ source }: { source: LiveSource }) {
+function SourceDetails({ source, noticed }: { source: LiveSource; noticed: boolean }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const locale = intlLocale(i18n.language);
@@ -495,7 +507,9 @@ function SourceDetails({ source }: { source: LiveSource }) {
       {source.hostMismatch && (
         <Text tone="secondary">{t('admin.live.sources.details.hostMismatch')}</Text>
       )}
-      {(source.localNotAllowed?.length ?? 0) > 0 && <OutsideTargets source={source} />}
+      {(source.localNotAllowed?.length ?? 0) > 0 && (
+        <OutsideTargets source={source} noticed={noticed} />
+      )}
       <EpgOfferNotice source={source} />
       <h3 className={styles.sectionTitle}>{t('admin.live.sources.details.runs')}</h3>
       {runs.isPending ? (
@@ -554,9 +568,10 @@ function SourceDetails({ source }: { source: LiveSource }) {
 
 /**
  * The summary row of entries outside the fixed targets (LA-02, 12 4.5): how many channels point to
- * the home network, per network and port, with the way to «Ziele im Heimnetz».
+ * the home network, per network and port, with the way to «Ziele im Heimnetz». The notice above
+ * the table (`noticed`) says the number and has the way already: then only networks and ports.
  */
-function OutsideTargets({ source }: { source: LiveSource }) {
+function OutsideTargets({ source, noticed }: { source: LiveSource; noticed: boolean }) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
   const rows = source.localNotAllowed ?? [];
@@ -569,15 +584,19 @@ function OutsideTargets({ source }: { source: LiveSource }) {
       <h3 id={`live-outside-${source.id}`} className={styles.sectionTitle}>
         {t('admin.live.netTargets.outsideTitle')}
       </h3>
-      <Text tone="secondary">
-        {t('admin.live.netTargets.outside', { count: entries, number: number.format(entries) })}
-      </Text>
+      {!noticed && (
+        <Text tone="secondary">
+          {t('admin.live.netTargets.outside', { count: entries, number: number.format(entries) })}
+        </Text>
+      )}
       <LocalNotAllowedRows rows={rows} />
-      <span className={styles.actions}>
-        <ButtonLink href={targetsHref(source.id)} variant="secondary" size="sm" icon="home">
-          {t('admin.live.netTargets.free')}
-        </ButtonLink>
-      </span>
+      {!noticed && (
+        <span className={styles.actions}>
+          <ButtonLink href={targetsHref(source.id)} variant="secondary" size="sm" icon="home">
+            {t('admin.live.netTargets.free')}
+          </ButtonLink>
+        </span>
+      )}
     </section>
   );
 }

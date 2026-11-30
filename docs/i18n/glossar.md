@@ -194,6 +194,14 @@ Spanischen, Italienischen und Portugiesischen in der Form von «estrategia» (we
 «Ziele freigeben» in `admin.live.netTargets`, nie «gestört» oder «nicht erreichbar» und nicht das Wort für
 «für dein Konto nicht freigeschaltet» (`live.profile.capped`). Ausnahme: Im Tschechischen und Ungarischen
 ist es dasselbe Verb (povolit, engedélyezni); dort geht das Verb von `admin.live.netTargets` vor.
+Für Zuschauer heisst der Zustand «noch nicht freigegeben»; dazu steht immer, dass er für alle Profile
+gilt und der Server-Admin ihn ändern kann. Dieser Satz darf sich nicht auf den Sender beziehen lassen
+(«gültig» oder «geeignet für alle Profile»): fr «S’applique à …», tr «Bu, …», ru «Это касается …»,
+uk «Це стосується …», zh-CN «这适用于 …», zh-TW «這適用於 …». «Zugriff im Heimnetz freigeben» meint nur die
+Ziele dort, nie das ganze Heimnetz. «Stream» heisst in `admin.live` wie im Abschnitt mit der Zeile
+«Stream», nur im Finnischen «lähetysvirta» statt «suoratoisto». Listeneinträge heissen dort, wo das Wort
+allein auch «Aufnahme» bedeutet und Zuschauen oder Warten gemeint ist, ru «записи списка», uk «записи
+списку», tr «liste kayıtları».
 
 | de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

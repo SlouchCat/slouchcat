@@ -2479,7 +2479,7 @@
           "channels_without_epg_other": "有効なチャンネルのうち{{count}}チャンネルに番組情報がありません。",
           "reminders_paused": "リマインダーが待機中です。ジョブの種類「リマインダーを送信」が一時停止しています。",
           "channel_deferred": "{{channel}}は{{time}}から延期中です：{{reason}}空きができると、Slouchcatが自動的に開始します。",
-          "source_not_permitted_other": "「{{source}}」の{{count, number}}チャンネルが許可されていません。ホームネットワーク内の接続先を許可するまで視聴できません。"
+          "source_not_permitted_other": "「{{source}}」の{{count, number}}チャンネルが許可されていません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。"
         },
         "link": {
           "diagnostics": "診断を開く",
@@ -2516,7 +2516,7 @@
           "ready": "準備完了",
           "limited": "制限あり",
           "limitedNote_other": "{{number}}チャンネルが受信不安定",
-          "notPermittedNote_other": "{{number}}チャンネルが未許可",
+          "notPermittedNote": "未許可のチャンネルあり",
           "noSource": "ソースなし"
         },
         "ingests": {
@@ -2863,7 +2863,7 @@
         "deleteBody_other": "{{count}}件のプロフィールがお気に入りに登録しています。お気に入りは失われます。",
         "deleted": "「{{name}}」を削除しました。",
         "blockedLocal_other": "{{number}}件の項目が、許可されていないホームネットワーク内の接続先を指しています。",
-        "blockedLocalBody": "Slouchcatはこれらにアクセスしておらず、このソースでその接続先を許可するまで接続することはありません。",
+        "blockedLocalBody_other": "該当する項目は、接続先を許可すると視聴できるようになります。",
         "held": {
           "missing": "新しいリストのチャンネル数は以前より{{share}}%少なくなっています。Slouchcatはリストを保留し、チャンネルを非表示にしていません。",
           "renamed_other": "新しいリストでは、{{before}}チャンネル中{{after}}チャンネルの名前が一度に変わっています。Slouchcatはリストを保留し、何も変更していません。",
@@ -2881,7 +2881,9 @@
           "confirmAction": "取り込む"
         },
         "wouldMissNote": "これらのチャンネルは新しいリストにありません。リストが保留中の間は、視聴者に引き続き表示されます。",
-        "groupsSkipped_other": "新しいグループ{{number}}件を作成していません（1回の実行につき最大{{max}}件）。次回の実行で作成されます。"
+        "groupsSkipped_other": "新しいグループ{{number}}件を作成していません（1回の実行につき最大{{max}}件）。次回の実行で作成されます。",
+        "blockedLocalWhere": "保存後、ソースの「{{panel}}」にネットワークとポートが表示されます。",
+        "blockedLocalPast_other": "このインポートでは、{{number}}件の項目が許可されていないホームネットワーク内の接続先を指していました。"
       },
       "channels": {
         "title": "チャンネル",
@@ -2934,13 +2936,15 @@
         },
         "inSource": "ソース：{{name}}",
         "sourcesValue_other": "{{number}}（使用中：{{name}}）",
+        "notPermittedStreams_other": "未許可のストリーム：{{number}}件",
         "status": {
           "available": "利用可能",
           "disturbed": "受信不安定",
           "missing": "消失",
           "no_source": "ソースなし",
           "inactive": "無効",
-          "new": "新規"
+          "new": "新規",
+          "not_permitted": "ホームネットワーク内の接続先は許可されていません"
         },
         "statusSince": {
           "disturbed": "{{time}}から受信不安定",
@@ -2998,6 +3002,7 @@
         "noGroups": "グループなし",
         "groupsHelp": "独自のグループとソースのグループです。ここで選んだグループは、更新後もチャンネルに残ります。",
         "streamsSummary_other": "{{number}}件のソース、使用中：{{name}}",
+        "streamsSummaryBlocked_other": "{{number}}件のソース、許可済みなし",
         "streamsHelp": "最初のソースが停止すると、Slouchcatは次のソースに切り替えます。",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3086,7 +3091,8 @@
           "reconnecting": "待機中",
           "disturbed": "受信不安定",
           "grace": "猶予中",
-          "deferred": "延期中"
+          "deferred": "延期中",
+          "not_permitted": "ホームネットワーク内の接続先は許可されていません"
         },
         "attempt": "試行{{n}}/{{of}}",
         "reason": {
@@ -3162,7 +3168,8 @@
           "unreachable": "接続不可",
           "no_audio": "音声なし",
           "reconnecting": "再接続",
-          "frozen": "停止"
+          "frozen": "停止",
+          "not_permitted": "ホームネットワーク内の接続先は許可されていません"
         },
         "since": "{{time}}から",
         "next": "次の試行 {{time}}",
@@ -3371,9 +3378,10 @@
         "revokeIdle": "現在、このソースでは何も再生されていません。",
         "revokeAction": "取り消す",
         "outsideTitle": "許可されていないホームネットワーク内の接続先",
-        "outside_other": "{{number}}件のチャンネルが、許可されていないホームネットワーク内の接続先を指しています。Slouchcatがそこへ接続することはありません。",
+        "outside_other": "{{number}}件のチャンネルが、許可されていないホームネットワーク内の接続先を指しています。許可なしにSlouchcatが接続することはありません。",
         "outsideLabel": "許可されていないネットワークとポート",
         "outsideEntries_other": "{{number}}件のチャンネル",
+        "noNetwork": "これらのチャンネルのネットワークは不明です。アドレスとポートはチャンネルリストに記載されています。",
         "udpTitle": "ホームネットワーク内のデバイスがこのチャンネルを偽装できます",
         "multicastMissingBody": "マルチキャストを使うには、コンテナーにホストのネットワーク（追加ファイルcompose.live-hostnet.yaml）か専用のネットワークが必要です。どちらの方法もインストールガイドで説明しています。",
         "guide": "インストールガイド：ホームネットワークからのライブTV",
@@ -3388,7 +3396,12 @@
           },
           "epgOnly": "HTTPまたはHTTPSでの取得のみ：EPGソースはこの方法でファイルを取得します。"
         },
-        "epgIntro": "このEPGソースがファイルを取得するホームネットワーク内のデバイスを、1台ずつ許可してください。接続先ごとにアドレスとポートを1つずつ指定します（例：192.168.1.20と8080）。ホスト名は確認時にSlouchcatが名前解決します。Loopbackとサーバー自体は常に許可されません。"
+        "epgIntro": "このEPGソースがファイルを取得するホームネットワーク内のデバイスを、1台ずつ許可してください。接続先ごとにアドレスとポートを1つずつ指定します（例：192.168.1.20と8080）。ホスト名は確認時にSlouchcatが名前解決します。Loopbackとサーバー自体は常に許可されません。",
+        "steps": {
+          "device": "このネットワークのデバイスをこのポートで入力してください。複数の行がある場合は、デバイスを1台ずつ入力してください。",
+          "check": "「{{check}}」、続いて「{{take}}」を選択してください。",
+          "save": "許可を確定し、「{{save}}」を選択してください。"
+        }
       },
       "refresh": {
         "byHand": "手動のみ",
@@ -4066,9 +4079,13 @@
         "comesBack": "60秒間続けて開始できる状態になると、Slouchcatが自動的に開始します。"
       },
       "notPermitted": {
-        "body": "これは障害ではありません。アドレスがホームネットワーク内にあり、まだ許可されていません。接続先を許可すると視聴できるようになります。それまで、視聴者には「未許可」と表示されます。",
+        "body": "これは障害ではありません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。",
         "title_other": "「{{name}}」の{{number}}チャンネルが許可されていません。",
-        "badge_other": "{{number}}件が未許可"
+        "badge_other": "{{number}}件が未許可",
+        "label": "未許可",
+        "stillBlocked_other": "{{number}}チャンネルがまだ許可されていません。",
+        "waiting_other": "{{number}}チャンネルが待機中",
+        "waitingEntries_other": "{{number}}件の項目が待機中"
       }
     },
     "editor": {
@@ -10140,7 +10157,7 @@
       "unavailable": "現在利用できません",
       "disturbed": "受信状態が不安定",
       "notPermitted": "未許可",
-      "notPermittedText": "サーバー管理者によるソースの許可が必要です",
+      "notPermittedText": "すべてのプロフィールに適用されます。サーバー管理者が変更できます。",
       "noAudio": "音声なし",
       "noVideo": "音声のみ",
       "groupHead_other": "{{group}}・{{count, number}}チャンネル",
@@ -10342,13 +10359,14 @@
       "transcodeOff": "このチャンネルをこのデバイスで再生するには変換が必要ですが、このサーバーでは現在変換がオフになっています。",
       "gone": "このチャンネルはもう存在しません。",
       "unavailable": "このチャンネルはもう利用できません。",
-      "notPermitted": "このチャンネルはまだ許可されていません。先にサーバー管理者がソースを許可する必要があります。",
+      "notPermitted": "このチャンネルはまだ許可されていません。これはすべてのプロフィールに適用されます。サーバー管理者が変更できます。",
       "busy": "サーバーが混み合っています。しばらくしてからもう一度お試しください。",
       "sourceRefused": "このチャンネルには現在これ以上接続できません。別のチャンネルをお試しください。",
       "failed": "問題が発生しました。もう一度お試しください。",
       "title": "再生できません",
       "retry": "もう一度試す",
       "otherChannel": "別のチャンネル",
+      "manageSources": "ソースを管理",
       "toStart": "ホームへ",
       "back": "戻る"
     },

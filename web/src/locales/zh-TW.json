@@ -2479,7 +2479,7 @@
           "channels_without_epg_other": "{{count}} 個已啟用的頻道沒有節目資料。",
           "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。",
           "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。",
-          "source_not_permitted_other": "「{{source}}」的 {{count, number}} 個頻道未獲允許，在你允許其位於家用網路中的目標之前無法觀看。"
+          "source_not_permitted_other": "「{{source}}」的 {{count, number}} 個頻道未獲允許。只有在你允許存取家用網路中的目標後才能觀看。"
         },
         "link": {
           "diagnostics": "開啟診斷",
@@ -2516,7 +2516,7 @@
           "ready": "就緒",
           "limited": "受限",
           "limitedNote_other": "{{number}} 個頻道訊號不穩",
-          "notPermittedNote_other": "{{number}} 個頻道未獲允許",
+          "notPermittedNote": "有頻道未獲允許",
           "noSource": "沒有來源"
         },
         "ingests": {
@@ -2863,7 +2863,7 @@
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
         "deleted": "已刪除「{{name}}」。",
         "blockedLocal_other": "{{number}} 個項目指向家用網路中未獲允許的目標。",
-        "blockedLocalBody": "Slouchcat 沒有存取這些項目；在你為這個來源允許其目標之前，也絕不會連線到它們。",
+        "blockedLocalBody_other": "相關項目在其目標獲得允許後才能觀看。",
         "held": {
           "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
           "renamed_other": "新清單中 {{before}} 個頻道裡有 {{after}} 個同時改了名稱。Slouchcat 已暫緩這份清單，沒有做任何變更。",
@@ -2881,7 +2881,9 @@
           "confirmAction": "套用"
         },
         "wouldMissNote": "這些頻道不在新清單中。只要清單仍在暫緩中，觀眾就仍看得到它們。",
-        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。"
+        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。",
+        "blockedLocalWhere": "儲存後，來源會在「{{panel}}」中顯示網路和連接埠。",
+        "blockedLocalPast_other": "這次匯入時，{{number}} 個項目指向家用網路中當時未獲允許的目標。"
       },
       "channels": {
         "title": "頻道",
@@ -2934,13 +2936,15 @@
         },
         "inSource": "來源：{{name}}",
         "sourcesValue_other": "{{number}}（目前：{{name}}）",
+        "notPermittedStreams_other": "{{number}} 個串流未獲允許",
         "status": {
           "available": "可用",
           "disturbed": "訊號不穩",
           "missing": "已消失",
           "no_source": "沒有來源",
           "inactive": "已停用",
-          "new": "新"
+          "new": "新",
+          "not_permitted": "家用網路中的目標未獲允許"
         },
         "statusSince": {
           "disturbed": "自 {{time}} 起訊號不穩",
@@ -2998,6 +3002,7 @@
         "noGroups": "沒有群組",
         "groupsHelp": "自訂群組和來自來源的群組。在這裡選擇的群組，頻道在更新後也會保留。",
         "streamsSummary_other": "{{number}} 個來源，目前：{{name}}",
+        "streamsSummaryBlocked_other": "{{number}} 個來源，未獲允許",
         "streamsHelp": "如果第一個來源發生故障，Slouchcat 會切換到下一個來源。",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3006,7 +3011,7 @@
           "failing": "故障",
           "drm": "受防拷保護",
           "encrypted": "已加密",
-          "local_not_allowed": "不允許連線到家用網路中的目標",
+          "local_not_allowed": "家用網路中的目標未獲允許",
           "unsupported": "不支援"
         },
         "testLabel": "測試 {{name}}",
@@ -3086,7 +3091,8 @@
           "reconnecting": "等待中",
           "disturbed": "訊號不穩",
           "grace": "寬限期",
-          "deferred": "已延後"
+          "deferred": "已延後",
+          "not_permitted": "家用網路中的目標未獲允許"
         },
         "attempt": "第 {{n}} 次嘗試，共 {{of}} 次",
         "reason": {
@@ -3162,7 +3168,8 @@
           "unreachable": "無法連線",
           "no_audio": "沒有聲音",
           "reconnecting": "重新連線",
-          "frozen": "停滯"
+          "frozen": "停滯",
+          "not_permitted": "家用網路中的目標未獲允許"
         },
         "since": "自 {{time}} 起",
         "next": "下次嘗試 {{time}}",
@@ -3371,9 +3378,10 @@
         "revokeIdle": "目前沒有內容透過這個來源播放。",
         "revokeAction": "撤銷",
         "outsideTitle": "家用網路中未獲允許的目標",
-        "outside_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。Slouchcat 絕不會連線到它們。",
+        "outside_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。未經允許，Slouchcat 不會連線。",
         "outsideLabel": "未獲允許的網段和連接埠",
         "outsideEntries_other": "{{number}} 個頻道",
+        "noNetwork": "Slouchcat 不知道這些頻道所在的網路。位址和連接埠在頻道清單中。",
         "udpTitle": "家用網路中的裝置可以偽造這個頻道",
         "multicastMissingBody": "若要使用群播，容器需要使用主機的網路（附加檔案 compose.live-hostnet.yaml）或獨立的網路。安裝指南說明了這兩種方式。",
         "guide": "安裝指南：來自家用網路的電視直播",
@@ -3388,7 +3396,12 @@
           },
           "epgOnly": "僅透過 HTTP 或 HTTPS 擷取：EPG 來源以這種方式擷取檔案。"
         },
-        "epgIntro": "請逐一允許這個 EPG 來源從中擷取檔案的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 8080。對於主機名稱，Slouchcat 會在檢查時解析。Loopback 和伺服器本身一律不允許。"
+        "epgIntro": "請逐一允許這個 EPG 來源從中擷取檔案的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 8080。對於主機名稱，Slouchcat 會在檢查時解析。Loopback 和伺服器本身一律不允許。",
+        "steps": {
+          "device": "輸入這個網路中的裝置和這個連接埠；如有多列，請逐一輸入各個裝置。",
+          "check": "選擇「{{check}}」，然後選擇「{{take}}」。",
+          "save": "確認許可，然後選擇「{{save}}」。"
+        }
       },
       "refresh": {
         "byHand": "僅限手動",
@@ -4066,9 +4079,13 @@
         "comesBack": "一旦能連續 60 秒成功啟動，Slouchcat 就會自動啟動它。"
       },
       "notPermitted": {
-        "body": "這不是故障：這些位址位於家用網路中，而你尚未允許它們。允許這些目標後才能觀看。在此之前，觀眾會看到「未獲允許」。",
+        "body": "這不是故障。只有在你允許存取家用網路中的目標後才能觀看。",
         "title_other": "「{{name}}」的 {{number}} 個頻道未獲允許。",
-        "badge_other": "{{number}} 個未獲允許"
+        "badge_other": "{{number}} 個未獲允許",
+        "label": "未獲允許",
+        "stillBlocked_other": "{{number}} 個頻道尚未獲得允許。",
+        "waiting_other": "{{number}} 個頻道正在等待",
+        "waitingEntries_other": "{{number}} 個項目正在等待"
       }
     },
     "editor": {
@@ -10139,8 +10156,8 @@
       },
       "unavailable": "目前無法使用",
       "disturbed": "訊號不穩",
-      "notPermitted": "未獲允許",
-      "notPermittedText": "需要伺服器管理員允許這個來源",
+      "notPermitted": "尚未獲允許",
+      "notPermittedText": "這適用於所有個人資料。伺服器管理員可以變更。",
       "noAudio": "無聲音",
       "noVideo": "僅聲音",
       "groupHead_other": "{{group}} · {{count, number}} 個頻道",
@@ -10342,13 +10359,14 @@
       "transcodeOff": "這個頻道必須經過轉換才能在這部裝置上播放，而這部伺服器目前已關閉轉換。",
       "gone": "這個頻道已不存在。",
       "unavailable": "這個頻道已無法使用。",
-      "notPermitted": "這個頻道尚未獲得允許。伺服器管理員需要先允許這個來源。",
+      "notPermitted": "這個頻道尚未獲得允許。這適用於所有個人資料。伺服器管理員可以變更。",
       "busy": "伺服器忙碌中。請稍後再試。",
       "sourceRefused": "這個頻道目前無法再建立連線。請試試其他頻道。",
       "failed": "發生問題。請再試一次。",
       "title": "無法播放",
       "retry": "再試一次",
       "otherChannel": "其他頻道",
+      "manageSources": "管理來源",
       "toStart": "前往首頁",
       "back": "返回"
     },

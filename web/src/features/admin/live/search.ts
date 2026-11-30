@@ -9,6 +9,7 @@ import type {
 export const CHANNEL_STATUSES = [
   'available',
   'disturbed',
+  'not_permitted',
   'inactive',
   'new',
   'missing',

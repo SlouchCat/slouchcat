@@ -2560,8 +2560,8 @@
           "channels_without_epg_other": "{{count}} aktive Sender ohne Programmdaten.",
           "reminders_paused": "Erinnerungen warten: Die Jobart «Erinnerung zustellen» ist pausiert.",
           "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist.",
-          "source_not_permitted_one": "{{count, number}} Sender von «{{source}}» ist nicht freigegeben und lässt sich nicht schauen, bis du das Ziel im Heimnetz freigibst.",
-          "source_not_permitted_other": "{{count, number}} Sender von «{{source}}» sind nicht freigegeben und lassen sich nicht schauen, bis du die Ziele im Heimnetz freigibst."
+          "source_not_permitted_one": "{{count, number}} Sender von «{{source}}» ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
+          "source_not_permitted_other": "{{count, number}} Sender von «{{source}}» sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2602,8 +2602,7 @@
           "limited": "Eingeschränkt",
           "limitedNote_one": "{{number}} Sender gestört",
           "limitedNote_other": "{{number}} Sender gestört",
-          "notPermittedNote_one": "{{number}} Sender nicht freigegeben",
-          "notPermittedNote_other": "{{number}} Sender nicht freigegeben",
+          "notPermittedNote": "Sender nicht freigegeben",
           "noSource": "Keine Quelle"
         },
         "ingests": {
@@ -2962,7 +2961,11 @@
         "deleted": "«{{name}}» ist gelöscht.",
         "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
         "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
-        "blockedLocalBody": "Slouchcat hat sie nicht aufgerufen und verbindet sie nie, bis du ihr Ziel für diese Quelle freigibst.",
+        "blockedLocalBody_one": "Dieser Eintrag lässt sich erst nach der Freigabe schauen.",
+        "blockedLocalBody_other": "Diese Einträge lassen sich erst nach der Freigabe schauen.",
+        "blockedLocalWhere": "Welche Netze und Ports es sind, siehst du nach dem Speichern bei der Quelle unter «{{panel}}».",
+        "blockedLocalPast_one": "Bei diesem Import zeigte {{number}} Eintrag auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocalPast_other": "Bei diesem Import zeigten {{number}} Einträge auf Ziele im Heimnetz ausserhalb der Freigabe.",
         "held": {
           "missing": "Die neue Liste hat {{share}} % weniger Sender als bisher. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet.",
           "renamed_one": "In der neuen Liste hat {{after}} von {{before}} Sendern zugleich einen anderen Namen. Slouchcat hat sie zurückgehalten und nichts geändert.",
@@ -3041,13 +3044,16 @@
         "inSource": "Quelle: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
         "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "notPermittedStreams_one": "{{number}} Stream nicht freigegeben",
+        "notPermittedStreams_other": "{{number}} Streams nicht freigegeben",
         "status": {
           "available": "Verfügbar",
           "disturbed": "Gestört",
           "missing": "Verschwunden",
           "no_source": "Ohne Quelle",
           "inactive": "Inaktiv",
-          "new": "Neu"
+          "new": "Neu",
+          "not_permitted": "Ziel im Heimnetz nicht freigegeben"
         },
         "statusSince": {
           "disturbed": "Gestört seit {{time}}",
@@ -3108,6 +3114,8 @@
         "groupsHelp": "Eigene Gruppen und Gruppen aus Quellen. Was du hier wählst, behält der Sender auch bei Aktualisierungen.",
         "streamsSummary_one": "{{number}} Quelle, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} Quellen, aktiv: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} Quelle, keine freigegeben",
+        "streamsSummaryBlocked_other": "{{number}} Quellen, keine freigegeben",
         "streamsHelp": "Fällt die erste Quelle aus, wechselt Slouchcat zur nächsten.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3201,7 +3209,8 @@
           "reconnecting": "Wartet",
           "disturbed": "Gestört",
           "grace": "Karenz",
-          "deferred": "Zurückgestellt"
+          "deferred": "Zurückgestellt",
+          "not_permitted": "Ziel im Heimnetz nicht freigegeben"
         },
         "attempt": "Versuch {{n}} von {{of}}",
         "reason": {
@@ -3284,7 +3293,8 @@
           "unreachable": "Nicht erreichbar",
           "no_audio": "Kein Ton",
           "reconnecting": "Wiederverbindung",
-          "frozen": "Stillstand"
+          "frozen": "Stillstand",
+          "not_permitted": "Ziel im Heimnetz nicht freigegeben"
         },
         "since": "seit {{time}}",
         "next": "nächster Versuch {{time}}",
@@ -3505,11 +3515,12 @@
         "revokeIdle": "Gerade läuft nichts über diese Quelle.",
         "revokeAction": "Entziehen",
         "outsideTitle": "Ziele im Heimnetz ausserhalb der Freigabe",
-        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe. Slouchcat baut zu ihm nie eine Verbindung auf.",
-        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Slouchcat baut zu ihnen nie eine Verbindung auf.",
+        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
+        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
         "outsideLabel": "Netze und Ports ausserhalb der Freigabe",
         "outsideEntries_one": "{{number}} Sender",
         "outsideEntries_other": "{{number}} Sender",
+        "noNetwork": "Für diese Sender kennt Slouchcat kein Netz. Adresse und Port stehen in der Senderliste.",
         "udpTitle": "Ein Gerät im Heimnetz kann diesen Sender fälschen",
         "multicastMissingBody": "Für Multicast braucht der Container das Netz des Hosts (Zusatzdatei compose.live-hostnet.yaml) oder ein eigenes Netz. Die Installationsanleitung zeigt beides.",
         "guide": "Installationsanleitung: Live-TV aus dem Heimnetz",
@@ -3524,7 +3535,12 @@
           },
           "epgOnly": "Nur Abruf über HTTP oder HTTPS: So holt eine EPG-Quelle ihre Datei."
         },
-        "epgIntro": "Gib jedes Gerät im Heimnetz einzeln frei, von dem diese EPG-Quelle ihre Datei holt: je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 8080. Einen Hostnamen löst Slouchcat beim Prüfen auf. Nie erlaubt sind Loopback und der Server selbst."
+        "epgIntro": "Gib jedes Gerät im Heimnetz einzeln frei, von dem diese EPG-Quelle ihre Datei holt: je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 8080. Einen Hostnamen löst Slouchcat beim Prüfen auf. Nie erlaubt sind Loopback und der Server selbst.",
+        "steps": {
+          "device": "Trage das Gerät aus diesem Netz mit diesem Port ein, bei mehreren Zeilen jedes einzeln.",
+          "check": "Wähle «{{check}}» und danach «{{take}}».",
+          "save": "Bestätige die Freigabe und wähle «{{save}}»."
+        }
       },
       "refresh": {
         "byHand": "nur von Hand",
@@ -4259,9 +4275,16 @@
       "notPermitted": {
         "title_one": "{{number}} Sender von «{{name}}» ist nicht freigegeben.",
         "title_other": "{{number}} Sender von «{{name}}» sind nicht freigegeben.",
-        "body": "Das ist keine Störung: Die Adressen liegen im Heimnetz, und dafür fehlt deine Freigabe. Schauen ist erst möglich, wenn du die Ziele freigibst. Bis dahin steht bei den Zuschauern «Nicht freigegeben».",
+        "body": "Das ist keine Störung. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
         "badge_one": "{{number}} nicht freigegeben",
-        "badge_other": "{{number}} nicht freigegeben"
+        "badge_other": "{{number}} nicht freigegeben",
+        "label": "Nicht freigegeben",
+        "stillBlocked_one": "{{number}} Sender ist noch nicht freigegeben.",
+        "stillBlocked_other": "{{number}} Sender sind noch nicht freigegeben.",
+        "waiting_one": "{{number}} Sender wartet",
+        "waiting_other": "{{number}} Sender warten",
+        "waitingEntries_one": "{{number}} Eintrag wartet",
+        "waitingEntries_other": "{{number}} Einträge warten"
       }
     },
     "editor": {

@@ -51,6 +51,8 @@ const SEVERITY = {
   frozen: 1,
   no_audio: 2,
   reconnecting: 3,
+  // No outage (contract 1.50.0): a table of its own.
+  not_permitted: 4,
 } as const satisfies Record<LiveDisturbance['kind'], number>;
 
 /** The kinds of the log's filter (`LiveEvent.kind`, the known ones). */
@@ -160,6 +162,9 @@ function DiagnosticsContent() {
     },
   ];
 
+  // Channels that wait for a confirmation are no outage: not under «Jetzt gestört».
+  const disturbed = (data?.now ?? []).filter((entry) => entry.kind !== 'not_permitted');
+  const waiting = (data?.now ?? []).filter((entry) => entry.kind === 'not_permitted');
   const now7 = data?.days7;
   return (
     <AdminPage
@@ -173,8 +178,8 @@ function DiagnosticsContent() {
             {
               key: 'now',
               label: t('admin.live.diagnostics.now'),
-              value: data ? number.format(data.now.length) : '–',
-              tone: data && data.now.length > 0 ? 'danger' : undefined,
+              value: data ? number.format(disturbed.length) : '–',
+              tone: disturbed.length > 0 ? 'danger' : undefined,
             },
             {
               key: 'days7',
@@ -247,17 +252,28 @@ function DiagnosticsContent() {
             <h2 id="live-now" className={styles.sectionTitle}>
               {t('admin.live.diagnostics.now')}
             </h2>
-            {data.now.length === 0 ? (
+            {disturbed.length === 0 ? (
               <Text tone="secondary">{t('admin.live.diagnostics.nothingNow')}</Text>
             ) : (
               <DataTable
                 caption={t('admin.live.diagnostics.now')}
                 columns={columns}
-                rows={[...data.now].sort(
+                rows={[...disturbed].sort(
                   (a, b) => SEVERITY[a.kind] - SEVERITY[b.kind] || a.since - b.since,
                 )}
                 rowKey={(entry) => String(entry.channelId)}
               />
+            )}
+            {waiting.length > 0 && (
+              <>
+                <h3 className={styles.sectionTitle}>{t('admin.live.notPermitted.label')}</h3>
+                <DataTable
+                  caption={t('admin.live.notPermitted.label')}
+                  columns={columns}
+                  rows={[...waiting].sort((a, b) => a.since - b.since)}
+                  rowKey={(entry) => String(entry.channelId)}
+                />
+              </>
             )}
             {(data.deferred?.length ?? 0) > 0 && (
               <DeferredNow channels={data.deferred ?? []} now={now} />

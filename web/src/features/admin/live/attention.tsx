@@ -44,7 +44,7 @@ const LINK_KEY = {
   channels_without_epg: 'admin.live.attention.link.mapping',
   reminders_paused: 'admin.live.attention.link.jobs',
   channel_deferred: 'admin.live.attention.link.streams',
-  source_not_permitted: 'admin.live.netTargets.open',
+  source_not_permitted: 'admin.live.netTargets.free',
 } as const;
 
 /**
