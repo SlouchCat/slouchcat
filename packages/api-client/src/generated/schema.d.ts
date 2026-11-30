@@ -7596,10 +7596,11 @@ export interface paths {
         /**
          * Upload an own logo for a channel (binary, contract 1.48.0)
          * @description Since contract 1.48.0 (concept 28 stage 1b, LA-06, 12 SM-13). Implemented as an `http.Handler`
-         *     (CLAUDE.md rule 6). The raw body, at most 10 MiB (a body limit of its own). PNG, JPEG or WebP,
-         *     recognised by the content, never by the name or `Content-Type`; no SVG. At most 4096 pixels a
-         *     side and 16 megapixels, 8 bits per channel; the server checks the size before it decodes and
-         *     stores the logo as PNG. The logo becomes the channel's logo (`logoMode: upload`) and the field
+         *     (CLAUDE.md rule 6). The raw body, at most 10 MiB (a body limit of its own). PNG only (like the
+         *     logos of stage 1a), recognised by the content, never by the name or `Content-Type`; JPEG, WebP,
+         *     SVG and every other format answer 422 `unsupported_format`. At most 4096 pixels a side and 16
+         *     megapixels, 8 bits per channel; the server checks the size in the header before it decodes and
+         *     stores the logo encoded anew as PNG. The logo becomes the channel's logo (`logoMode: upload`) and the field
          *     `logo` is locked; `updateLiveChannel` with `logo.mode: source` goes back to the logo of the
          *     source. The answer is the channel.
          */
@@ -31288,8 +31289,6 @@ export interface operations {
             content: {
                 "application/octet-stream": string;
                 "image/png": string;
-                "image/jpeg": string;
-                "image/webp": string;
             };
         };
         responses: {
@@ -31316,8 +31315,8 @@ export interface operations {
             };
             /**
              * @description Validation failed (`validation_failed`), field `file`: `required` (empty body),
-             *     `unsupported_format` (no PNG, JPEG or WebP), `too_many_pixels` (over 4096 pixels a side or
-             *     16 megapixels) or `invalid_value` (the image does not decode).
+             *     `unsupported_format` (no PNG), `too_many_pixels` (over 4096 pixels a side or 16 megapixels)
+             *     or `invalid_value` (the image does not decode).
              */
             422: {
                 headers: {

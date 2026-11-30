@@ -909,10 +909,11 @@ type LiveMergeService interface {
 
 // LiveLogoUploadService stores an own logo of a channel (LA-06, 12 SM-13).
 type LiveLogoUploadService interface {
-	// UploadLogo recognises PNG, JPEG or WebP by the content (at most model.MaxLiveLogoBytes, the
-	// handler limits the body), checks the size before it decodes, stores the logo as PNG, sets
-	// the logo mode upload with the lock logo and returns the channel. A *model.ValidationError on
-	// field file (required, unsupported_format, too_many_pixels, invalid_value).
+	// UploadLogo takes PNG only, recognised by the content (at most model.MaxLiveLogoBytes, the
+	// handler limits the body; any other format is unsupported_format), checks the size before it
+	// decodes, stores the logo encoded anew as PNG, sets the logo mode upload with the lock logo and
+	// returns the channel. A *model.ValidationError on field file (required, unsupported_format,
+	// too_many_pixels, invalid_value).
 	UploadLogo(ctx context.Context, channelID int64, r io.Reader) (model.AdminLiveChannel, error)
 }
 
