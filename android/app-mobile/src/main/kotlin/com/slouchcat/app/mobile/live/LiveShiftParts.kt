@@ -51,6 +51,10 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.Text
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.design.ButtonKind
@@ -62,7 +66,6 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatSheet
 import com.slouchcat.core.design.SlouchcatTheme
-import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.SwitchRow
 import com.slouchcat.core.player.LivePosition
@@ -133,8 +136,9 @@ private fun shortDuration(minutes: Int): String {
  * the track from the rewind limit to the live edge, the part played, the starts of programmes as
  * marks, a hatched stub before the limit when the running programme began earlier, the knob;
  * dragging shows the target and seeks when the finger lifts, a tap seeks at once ([onSeekTo] in
- * Unix ms). Under it «seit 20:03» (or «ab 18:41 (höchstens 2 Std.)», with «Vor 20:03 nicht
- * verfügbar» beside a stub) and «Live 20:41»; the times wrap at a large font, never cut. A slider
+ * Unix ms); the track takes the whole width but the stub and is 48 dp high. Under the whole
+ * track «Vor 20:03 nicht verfügbar» beside a stub, «seit 20:03» (or «ab 18:41 (höchstens 2
+ * Std.)») and «Live 20:41»; at a large font they wrap as a whole, never cut. A slider
  * «Zeitversatz» for a screen reader with the time and the distance in words.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -168,27 +172,23 @@ fun LiveSeekBar(
     }
     val at = { fraction: Float -> start + (fraction.coerceIn(0f, 1f) * span).toLong() }
     val since = if (position.moved && maxMinutes != null) {
-        stringResource(R.string.live_player_sinceMax, clockText(start), shortDuration(maxMinutes))
+        stringResource(R.string.live_player_sinceMax, unbroken(clockText(start)), unbroken(shortDuration(maxMinutes)))
     } else {
-        stringResource(R.string.live_player_since, clockText(start))
+        // Short: one piece («seit 9:00»).
+        unbroken(stringResource(R.string.live_player_since, clockText(start)))
     }
-    val lead = if (stub) stringResource(R.string.live_player_notBeforeJoin, clockText(start)) + stringResource(R.string.format_separator) + since else since
-    val sinceText = @Composable { Text(lead, style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.testTag(LivePlayerKeys.SINCE)) }
-    val edgeText = @Composable { Text(stringResource(R.string.live_player_liveEdge, clockText(position.liveMs)), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.testTag(LivePlayerKeys.LIVE_EDGE)) }
-    // The times beside the track as in the video player, so the bar fits a picture of 16:9 upright;
-    // with a large font under it, where they wrap instead of squeezing the track.
-    val beside = LocalDensity.current.fontScale <= BESIDE_UP_TO_FONT_SCALE
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (beside) 10.dp else 0.dp)) {
-            if (beside) sinceText()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (stub) {
+                // Hatched like a gap of the guide (`14` 4.7 «schraffierter Stummel»).
                 Box(
                     Modifier
                         .padding(end = MARK)
                         .width(STUB_WIDTH)
-                        .height(TRACK)
-                        .clip(RoundedCornerShape(TRACK / 2))
-                        .background(SlouchcatTokens.Color.Live.Cell.Gap)
+                        .height(STUB_HEIGHT)
+                        .clip(RoundedCornerShape(STUB_HEIGHT / 2))
+                        .background(c.s1)
+                        .drawBehind { stripes(GAP_STRIPE) }
                         .testTag(LivePlayerKeys.STUB),
                 )
             }
@@ -244,23 +244,54 @@ fun LiveSeekBar(
                 val size = if (dragging != null) KNOB_DRAGGING else KNOB
                 Box(Modifier.offset(x = knob - size / 2).size(size).clip(CircleShape).background(c.accent))
             }
-            if (beside) edgeText()
         }
-        if (!beside) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                sinceText()
-                edgeText()
-            }
+        // Under the whole track as in the mockup (`hp-lbls`); each time wraps as a whole, never inside.
+        // The limit on the left (with the reason of the stub), the live edge on the right, under it
+        // when both do not fit on one line.
+        StartAndEnd(
+            start = {
+                FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (stub) TimeText(stringResource(R.string.live_player_notBeforeJoin, unbroken(clockText(start))), LivePlayerKeys.STUB_TEXT)
+                    TimeText(since, LivePlayerKeys.SINCE)
+                }
+            },
+            end = { TimeText(unbroken(stringResource(R.string.live_player_liveEdge, clockText(position.liveMs))), LivePlayerKeys.LIVE_EDGE, end = 0.dp) },
+        )
+    }
+}
+
+/** [start] on the left and [end] on the right of one line; [end] under [start], still on the right, when both do not fit. */
+@Composable
+private fun StartAndEnd(start: @Composable () -> Unit, end: @Composable () -> Unit) {
+    Layout(contents = listOf(start, end), modifier = Modifier.fillMaxWidth()) { (starts, ends), constraints ->
+        val width = constraints.maxWidth
+        val free = Constraints(maxWidth = width)
+        val right = ends.first().measure(free)
+        val left = starts.first().measure(free)
+        val oneLine = left.width + right.width <= width
+        val height = if (oneLine) maxOf(left.height, right.height) else left.height + right.height
+        layout(width, height) {
+            left.place(0, 0)
+            right.place(width - right.width, if (oneLine) 0 else left.height)
         }
     }
 }
 
+/** A time under the bar, light enough on its dark ground; it wraps at its words, never inside a time. */
+@Composable
+private fun TimeText(text: String, tag: String, end: Dp = 12.dp) {
+    Text(text, style = SlouchcatType.caption, color = SlouchcatTheme.colors.tx2, modifier = Modifier.padding(end = end).testTag(tag))
+}
+
+/** A time or a duration that never breaks inside («9:00 AM», «2 Std.»): its spaces do not break. */
+private fun unbroken(text: String): String = text.replace(' ', NO_BREAK_SPACE)
+
 /**
  * The sign of the live position and the time of the position (`LiveIndicator`, `14` 4.6, mockup
  * `hp-brow`): at the live edge the pill «● LIVE»; behind it a button «−12:30 · Zurück zu Live»,
- * paused «Pausiert · −3:10», both lead back to live, told with the distance in words; beside it the
- * wall-clock time of the position («20:28»), while dragging the target, while the server answers a
- * jump «Springe zu 20:10 …».
+ * paused «Pausiert · −3:10», both lead back to live and are named what they show; beside it the
+ * wall-clock time of the position («Position 20:28»), while dragging the target, while the server
+ * answers a jump «Springe zu 20:10 …».
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -270,33 +301,28 @@ fun ShiftRow(position: LivePosition?, paused: Boolean, dragging: Long?, seekingM
         if (position == null || position.atLive && !paused) {
             LivePill(Modifier.testTag(LivePlayerKeys.LIVE))
         } else {
-            val resources = LocalResources.current
             val offset = shownOffset(position.behindMs)
             val text = if (paused) stringResource(R.string.live_player_pausedPill, offset) else stringResource(R.string.live_player_shiftedPill, offset)
-            val spoken = spokenOffset(resources, position.behindMs)
-            val label = if (paused) stringResource(R.string.live_player_pausedLabel, text, spoken) else stringResource(R.string.live_player_shiftedLabel, text, spoken)
-            SlouchcatButton(
-                text,
-                onClick = onLive,
-                kind = ButtonKind.Ghost,
-                small = true,
-                // The distance in words for a screen reader («3 Minuten 10 Sekunden»), not «−3:10».
-                modifier = Modifier.testTag(LivePlayerKeys.TO_LIVE).semantics { contentDescription = label },
-            )
+            // Its name is what it shows: the distance once («−12:30 · Zurück zu Live»).
+            SlouchcatButton(text, onClick = onLive, kind = ButtonKind.Ghost, small = true, modifier = Modifier.testTag(LivePlayerKeys.TO_LIVE))
         }
         val time = when {
-            dragging != null -> clockText(dragging)
+            dragging != null -> stringResource(R.string.live_player_positionAt, clockText(dragging))
             seekingMs != null -> stringResource(R.string.live_player_seeking, clockText(seekingMs))
-            position != null -> clockText(position.positionMs)
+            position != null -> stringResource(R.string.live_player_positionAt, clockText(position.positionMs))
             else -> null
         }
         if (time != null) Text(time, style = SlouchcatType.label, color = c.tx, modifier = Modifier.testTag(LivePlayerKeys.POSITION))
     }
 }
 
-/** A round button in the middle of the picture (`hp-bigb`): ◂, −10 s, pause, +10 s, ▸. */
+/**
+ * A round button in the middle of the picture (`hp-bigb`): ◂, −10 s, pause, +10 s, ▸; −10 and +10
+ * carry their [number] inside the arrow like the video player's (`JumpButton`), silent for a screen
+ * reader, which hears [label].
+ */
 @Composable
-fun RoundButton(icon: SlouchcatIcon, label: String, size: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RoundButton(icon: SlouchcatIcon, label: String, size: Dp, onClick: () -> Unit, modifier: Modifier = Modifier, number: String? = null) {
     val c = SlouchcatTheme.colors
     Box(
         modifier
@@ -308,6 +334,14 @@ fun RoundButton(icon: SlouchcatIcon, label: String, size: Dp, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         SlouchcatIconImage(icon, contentDescription = label, size = size * ICON_SHARE, tint = c.tx)
+        if (number != null) {
+            Text(
+                number,
+                style = SlouchcatType.badge.copy(fontSize = with(LocalDensity.current) { JUMP_NUMBER_SIZE.toSp() }, fontWeight = FontWeight.ExtraBold),
+                color = c.tx,
+                modifier = Modifier.padding(top = 4.dp).testTag(LivePlayerKeys.JUMP_NUMBER).clearAndSetSemantics {},
+            )
+        }
     }
 }
 
@@ -344,21 +378,25 @@ fun SwitchQuestion(channel: LiveChannel, paused: Boolean, behindMs: Long, onAnsw
 
 /** The track's line, its touch height, the knob. */
 private val TRACK = 4.dp
-private val TOUCH = 44.dp
+private val TOUCH = 48.dp
 private val KNOB = 14.dp
 private val KNOB_DRAGGING = 20.dp
 private val MARK = 2.dp
 
-/** Up to this font scale the times stand beside the track; above it under it. */
-private const val BESIDE_UP_TO_FONT_SCALE = 1.3f
+private const val NO_BREAK_SPACE = '\u00A0'
+
+/** The number inside the arrows of −10 and +10: a part of the picture of the icon, as large at every font size. */
+private val JUMP_NUMBER_SIZE = 11.dp
 
 /** The hatched stub before the limit. */
 private val STUB_WIDTH = 28.dp
+private val STUB_HEIGHT = 10.dp
 
 /** The share of the icon in a round button; the ground of the round buttons over the picture. */
 private const val ICON_SHARE = 0.47f
 private const val ROUND_ALPHA = 0.55f
-private const val RAIL_ALPHA = 0.28f
+/** The rail on the dark ground of the bar: at least 3:1 (M1). */
+private const val RAIL_ALPHA = 0.38f
 
 private const val MS_PER_S = 1_000L
 private const val SECONDS_PER_MINUTE = 60L

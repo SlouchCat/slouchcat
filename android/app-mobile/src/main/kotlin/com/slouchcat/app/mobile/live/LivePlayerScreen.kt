@@ -77,7 +77,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slouchcat.app.mobile.player.CONTROLS_HIDE_MS
@@ -96,6 +95,7 @@ import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatSheet
 import com.slouchcat.core.design.SlouchcatSnackbarHost
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.gutter
@@ -202,6 +202,8 @@ object LivePlayerKeys {
     const val STAY = "live-stay"
     const val SWITCH = "live-switch"
     const val SHIFT_UNAVAILABLE = "live-shift-unavailable"
+    const val SHIFT_PANEL = "live-shift-panel"
+    const val JUMP_NUMBER = "live-jump-number"
 }
 
 /** Whether TalkBack explores by touch: then the controls never hide. */
@@ -287,9 +289,9 @@ fun LivePlayerScreen(
     // where it is drawn, so the list below does not compose four times a second. A sheet over the
     // page (LD-10, «Liste wählen», «Programm») holds it: the position is read again when it closes.
     val sheet = ui.question != null || choosing || guiding
-    // Upright with a large font the bar does not fit on a picture of 16:9: it stands under it, always.
-    val upright = LocalWindowInfo.current.containerSize.let { it.width <= it.height }
-    val barBelow = upright && LocalDensity.current.fontScale > LARGE_FONT_SCALE && shift.enabled
+    // Upright the bar fits on a picture of 16:9 only on a large screen (a tablet): else it stands
+    // right under it, always shown.
+    val barBelow = shift.enabled && !barFitsOnPicture()
     val position = produceState<LivePosition?>(null, shown, barBelow, sheet, shift.enabled, shift.paused, shift.seekingMs, state.picture) {
         value = if (shift.enabled) events.position() else null
         while ((shown || barBelow) && !sheet && shift.enabled) {
@@ -350,13 +352,10 @@ fun LivePlayerScreen(
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 // An error picture may need more than 16:9 with a large font: the stage grows, the button stays in reach.
-                // An error picture may need more than 16:9 with a large font: the stage grows, the button stays in reach.
                 stage(if (failed) Modifier.fillMaxWidth().heightIn(min = stageHeight) else Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO))
-                Below(
-                    state, ui, server, events, listState, onChoose = { choosing = true }, onGuide = if (guide != null) ({ guiding = true }) else null,
-                    bar = if (barBelow && shiftUi != null && !failed) ({ ShiftBar(state, ui.nowNext, events, poke, shiftUi, Modifier.background(SlouchcatTokens.Color.Media.Backdrop).padding(top = 6.dp)) }) else null,
-                    modifier = Modifier.weight(1f),
-                )
+                // The bar of the time shift does not fit on the picture: right under it, always shown.
+                if (barBelow && shiftUi != null && !failed) ShiftBar(state, ui.nowNext, events, poke, shiftUi, Modifier.background(SlouchcatTokens.Color.Media.Backdrop).padding(top = 6.dp))
+                Below(state, ui, server, events, listState, onChoose = { choosing = true }, onGuide = if (guide != null) ({ guiding = true }) else null, modifier = Modifier.weight(1f))
             }
         }
         SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -428,7 +427,9 @@ private fun Stage(
         }
         // Upright the card under the picture names the channel at once; across the banner does, over the controls
         // (with the bar of the time shift above it).
-        if (across && state.channel != null && !failed) Banner(state, ui.nowNext, server, Modifier.align(Alignment.BottomStart), lift = if (shift != null && shown) BANNER_OVER_BAR else BANNER_OVER_PILL)
+        // While the controls of the time shift show, their top names the channel (and says a switch):
+        // the banner would lie on their buttons (review M3).
+        if (across && state.channel != null && !failed && !(shift != null && shown)) Banner(state, ui.nowNext, server, Modifier.align(Alignment.BottomStart))
         if (failed) {
             if (!covered) ErrorPicture(state, ui, server, events, onOther, Modifier.align(Alignment.Center))
             // Back stays reachable over an error.
@@ -474,7 +475,7 @@ private fun Controls(state: LiveState, nowNext: LiveChannel?, events: LivePlayer
 
 /** The top of the controls: back, the channel with what runs, across «Senderliste». */
 @Composable
-private fun ControlsTop(state: LiveState, nowNext: LiveChannel?, events: LivePlayerEvents, across: Boolean, onPanel: () -> Unit, modifier: Modifier = Modifier) {
+private fun ControlsTop(state: LiveState, nowNext: LiveChannel?, events: LivePlayerEvents, across: Boolean, onPanel: () -> Unit, modifier: Modifier = Modifier, inBannerPlace: Boolean = false) {
     val c = SlouchcatTheme.colors
     Row(
         modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -484,7 +485,19 @@ private fun ControlsTop(state: LiveState, nowNext: LiveChannel?, events: LivePla
         SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack)
         Column(Modifier.weight(1f)) {
             state.chosen(nowNext)?.let { channel ->
-                Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                Text(
+                    channelTitle(channel),
+                    style = SlouchcatType.strong.copy(fontSize = 17.sp),
+                    color = c.tx,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics {
+                        heading()
+                        // In the banner's place a switch is said as the banner says it.
+                        if (inBannerPlace) liveRegion = LiveRegionMode.Polite
+                    },
+                )
+                if (inBannerPlace && state.fallback) FallbackSign()
                 ChannelStateLine(channel)
                 // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
                 if (across && state.audioOmitted) AudioOmitted()
@@ -514,7 +527,7 @@ private fun ShiftControls(state: LiveState, nowNext: LiveChannel?, events: LiveP
             .testTag(LivePlayerKeys.CONTROLS),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        ControlsTop(state, nowNext, events, across, onPanel)
+        ControlsTop(state, nowNext, events, across, onPanel, inBannerPlace = across)
         Row(
             if (state.picture) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = if (state.picture) Arrangement.spacedBy(if (across) 32.dp else 12.dp, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
@@ -525,10 +538,11 @@ private fun ShiftControls(state: LiveState, nowNext: LiveChannel?, events: LiveP
                 poke()
             })
             if (state.picture) {
+                val number = stringResource(R.string.app_player_jumpSeconds, SPOOL_S.toString())
                 RoundButton(SlouchcatIcon.Rew, stringResource(R.string.player_chrome_back10), small, onClick = {
                     events.onSeekBy(-SPOOL_S)
                     poke()
-                }, modifier = Modifier.testTag(LivePlayerKeys.BACK10))
+                }, modifier = Modifier.testTag(LivePlayerKeys.BACK10), number = number)
                 RoundButton(
                     if (shift.paused) SlouchcatIcon.Play else SlouchcatIcon.Pause,
                     stringResource(if (shift.paused) R.string.player_play else R.string.player_pause),
@@ -542,7 +556,7 @@ private fun ShiftControls(state: LiveState, nowNext: LiveChannel?, events: LiveP
                 RoundButton(SlouchcatIcon.Fwd, stringResource(R.string.player_chrome_forward10), small, onClick = {
                     events.onSeekBy(SPOOL_S)
                     poke()
-                }, modifier = Modifier.testTag(LivePlayerKeys.FORWARD10))
+                }, modifier = Modifier.testTag(LivePlayerKeys.FORWARD10), number = number)
             }
             RoundButton(SlouchcatIcon.Next, stringResource(R.string.live_player_nextChannel), small, onClick = {
                 events.onZap(1)
@@ -553,11 +567,22 @@ private fun ShiftControls(state: LiveState, nowNext: LiveChannel?, events: LiveP
     }
 }
 
-/** The bar «Zeitversatz» with «seit …» and «Live …», under it the sign of the position with its time. */
+/**
+ * The bar «Zeitversatz» with «seit …» and «Live …», under it the sign of the position with its
+ * time, on a dark ground of its own like the video player's bar: readable on a light picture (M1).
+ */
 @Composable
 private fun ShiftBar(state: LiveState, nowNext: LiveChannel?, events: LivePlayerEvents, poke: () -> Unit, shift: ShiftUi, modifier: Modifier = Modifier) {
     val position = shift.position.value
-    Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 4.dp)) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(PANEL_RADIUS))
+            .background(SlouchcatTokens.Color.Scrim.Solid)
+            .padding(start = 12.dp, end = 12.dp, bottom = 4.dp)
+            .testTag(LivePlayerKeys.SHIFT_PANEL),
+    ) {
         if (position != null) {
             LiveSeekBar(position, shift.paused, shift.maxMinutes, nowNext?.takeIf { it.id == state.channel?.id }, shift.dragging, shift.onDrag, onSeekTo = events::onSeekTo)
         }
@@ -680,7 +705,7 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
 /** The banner of the channel after each switch (`NowNextBanner`, `14` 4.10), for [LiveRules.BANNER_MS]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, modifier: Modifier, lift: Dp = BANNER_OVER_PILL) {
+private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, modifier: Modifier) {
     val channel = state.chosen(nowNext) ?: return
     var shown by remember(state.since) { mutableStateOf(true) }
     LaunchedEffect(state.since, state.fallback) {
@@ -693,7 +718,7 @@ private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, mo
     val c = SlouchcatTheme.colors
     Row(
         modifier
-            .padding(start = 12.dp, end = 12.dp, bottom = lift)
+            .padding(start = 12.dp, end = 12.dp, bottom = 44.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(c.scrim)
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -800,14 +825,11 @@ private fun Below(
     listState: LazyListState,
     onChoose: () -> Unit,
     onGuide: (() -> Unit)?,
-    /** Upright with a large font the bar of the time shift, over the card (stage 4). */
-    bar: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
     LazyColumn(modifier.fillMaxWidth().testTag(LivePlayerKeys.LIST), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item("info") {
-            bar?.invoke()
             state.chosen(ui.nowNext)?.let { info ->
                 // The error picture above and the row below say it already.
                 InfoCard(info, server, state.audioOmitted, state.fallback, said = state.error == LiveError.NotPermitted, onDetails = events::onDetails, onGuide = onGuide, shiftUnavailable = state.shift.refusal == LiveShiftRefusal.Unavailable)
@@ -1019,9 +1041,23 @@ private val PAUSE_ACROSS = 72.dp
 /** −10 s and +10 s (`14` 4.7). */
 private const val SPOOL_S = 10
 
-/** From this font scale the bar of the time shift stands under the picture upright. */
-private const val LARGE_FONT_SCALE = 1.3f
+private val PANEL_RADIUS = 14.dp
 
-/** How high the banner across stands: over the pill «LIVE», or over the bar of the time shift. */
-private val BANNER_OVER_PILL = 44.dp
-private val BANNER_OVER_BAR = 124.dp
+/**
+ * Whether the controls of the time shift with the bar fit on the picture upright (16:9 of the
+ * width): the top, the round buttons, the bar of 48 dp, a line of times, the sign of 48 dp. On a
+ * phone they do not (412 dp: 232 dp of picture), on a tablet they do.
+ */
+@Composable
+private fun barFitsOnPicture(): Boolean {
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    if (window.width > window.height) return true
+    return with(density) {
+        val line = { style: androidx.compose.ui.text.TextStyle -> style.lineHeight.toDp() }
+        val top = maxOf(SlouchcatDimens.touch, line(SlouchcatType.strong) + line(SlouchcatType.caption)) + 8.dp
+        val bar = 48.dp + line(SlouchcatType.caption) + maxOf(SlouchcatDimens.touch, line(SlouchcatType.buttonSmall) + 16.dp) + 12.dp
+        window.width.toDp() / PICTURE_RATIO >= top + PAUSE_UPRIGHT + bar
+    }
+}
+

@@ -1,6 +1,16 @@
 package com.slouchcat.app.mobile.live
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -45,8 +55,12 @@ import kotlin.math.abs
 /** A phone on its side and a tablet upright, beside [PHONE] and [TABLET]. */
 private const val PHONE_ACROSS = "w915dp-h412dp-land"
 private const val TABLET_UPRIGHT = "w800dp-h1280dp"
+private const val SMALL_PHONE = "w360dp-h780dp"
 
 private const val MINUTE = 60_000L
+
+/** How close (sum over red, green, blue) a pixel is to the stripe colour of a gap. */
+private const val STRIPE_NEAR = 60
 
 /** Tuned in 30 minutes before live (an invented instant). */
 private const val START = 1_800_000_000_000L
@@ -118,7 +132,7 @@ class LivePlayerTimeShiftTest {
     }
 
     /** Every control of the time shift: reachable, labelled, at least 48 dp, and each does its one thing. */
-    private fun controls(barBelow: Boolean = false) {
+    private fun controls() {
         show()
         compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
         compose.assertEveryControlLabelledAndTappable()
@@ -144,8 +158,9 @@ class LivePlayerTimeShiftTest {
         val bar = bounds(tag(LivePlayerKeys.SEEK))
         val pill = bounds(tag(LivePlayerKeys.TO_LIVE))
         for (part in listOf(back, pause)) assertTrue("$part outside $stage", part.top >= stage.top - 0.5f && part.bottom <= stage.bottom + 0.5f)
+        // On the picture when they fit, else under it: never across its edge.
         for (part in listOf(bar, pill)) {
-            if (barBelow) assertTrue("$part not under $stage", part.top >= stage.bottom - 0.5f) else assertTrue("$part outside $stage", part.top >= stage.top - 0.5f && part.bottom <= stage.bottom + 0.5f)
+            assertTrue("$part across the edge of $stage", part.top >= stage.bottom - 0.5f || part.bottom <= stage.bottom + 0.5f)
         }
         assertTrue("pause $pause under back $back", pause.top >= back.bottom - 0.5f)
         assertTrue("bar $bar under pause $pause", bar.top >= pause.bottom - 0.5f)
@@ -169,7 +184,7 @@ class LivePlayerTimeShiftTest {
     fun acrossTablet() = controls()
 
     @Test @Config(qualifiers = PHONE, fontScale = 2f)
-    fun uprightPhoneLargeFont() = controls(barBelow = true)
+    fun uprightPhoneLargeFont() = controls()
 
     @Test @Config(qualifiers = PHONE_ACROSS, fontScale = 2f)
     fun acrossPhoneLargeFont() = controls()
@@ -284,4 +299,147 @@ class LivePlayerTimeShiftTest {
 
     @Test @Config(qualifiers = PHONE, fontScale = 2f)
     fun theQuestionLargeFont() = question()
+
+    // ---- Round 2 of the design review (H1, M1 to M3, N1, N2, N6 to N8) ----------------------------
+
+    /** The programme ran before the tuning (a stub), the limit moved after two hours («ab … (höchstens 2 Std.)»). */
+    private val programme = CHANNELS[1].copy(
+        now = LiveProgrammeBrief(ref = "p-now", title = "Testsendung", start = START - 20 * MINUTE, stop = LIVE + 30 * MINUTE),
+        next = LiveProgrammeBrief(ref = "p-next", title = "Spaetere Testsendung", start = LIVE + 30 * MINUTE),
+    )
+
+    /**
+     * H1: the times stand under the full track, as in the mockup (`hpSeekHtml`); the track takes the
+     * whole width but the stub, is at least 48 dp high (N1), every time is whole and «Position …»
+     * names the time (N6); the dark ground of the bar holds the times (M1).
+     */
+    private fun fullTrack() {
+        events.position = LivePosition(startMs = START, liveMs = LIVE, positionMs = LIVE - 12 * MINUTE, behindMs = 12 * MINUTE, moved = true)
+        compose.setContent {
+            SlouchcatTheme { LivePlayerScreen(playing.copy(shift = LiveShift(enabled = true, maxMinutes = 120)), ui.copy(nowNext = programme), null, events, now = { 0L }, screenReader = true) }
+        }
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val seek = bounds(tag(LivePlayerKeys.SEEK))
+        with(compose.density) {
+            assertTrue("the track is ${seek.width.toDp()} of ${root.width.toDp()}", seek.width >= root.width - 80.dp.toPx())
+            assertTrue("the track is ${seek.height.toDp()} high", seek.height >= 48.dp.toPx() - 0.5f)
+        }
+        tag(LivePlayerKeys.STUB).assertExists()
+        for (key in listOf(LivePlayerKeys.SINCE, LivePlayerKeys.LIVE_EDGE, LivePlayerKeys.STUB_TEXT)) {
+            val part = bounds(tag(key))
+            assertTrue("$key $part is not under the track $seek", part.top >= seek.bottom - 0.5f)
+            assertWhole(tag(key))
+        }
+        assertWhole(tag(LivePlayerKeys.POSITION))
+        // «Live 9:30 AM» is never broken.
+        assertEquals(1, lines(LivePlayerKeys.LIVE_EDGE))
+        val time = tag(LivePlayerKeys.POSITION).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+        assertTrue("«$time»", time.startsWith(s(R.string.live_player_positionAt, "").trim()))
+        // The dark ground holds the track, the times and the sign.
+        val panel = bounds(tag(LivePlayerKeys.SHIFT_PANEL))
+        for (key in listOf(LivePlayerKeys.SEEK, LivePlayerKeys.SINCE, LivePlayerKeys.LIVE_EDGE, LivePlayerKeys.TO_LIVE)) {
+            val part = bounds(tag(key))
+            assertTrue("$key $part outside the ground $panel", part.top >= panel.top - 0.5f && part.bottom <= panel.bottom + 0.5f)
+        }
+        // Nothing lies on the round buttons.
+        assertTrue(seek.top >= bounds(tag(LivePlayerKeys.PAUSE)).bottom - 0.5f)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun fullTrack412() = fullTrack()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun fullTrack412At130() = fullTrack()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun fullTrack412At200() = fullTrack()
+
+    @Test @Config(qualifiers = SMALL_PHONE)
+    fun fullTrack360() = fullTrack()
+
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 1.3f)
+    fun fullTrack360At130() = fullTrack()
+
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun fullTrack360At200() = fullTrack()
+
+    @Test @Config(qualifiers = PHONE_ACROSS, fontScale = 2f)
+    fun fullTrackAcrossAt200() = fullTrack()
+
+    /** N8: «seit 9:00» stays on one line on a small phone, at 130 % and at 200 %. */
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 1.3f)
+    fun sinceStaysOnOneLineAt130() = sinceOnOneLine()
+
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun sinceStaysOnOneLineAt200() = sinceOnOneLine()
+
+    private fun sinceOnOneLine() {
+        show()
+        assertEquals(1, lines(LivePlayerKeys.SINCE))
+        assertEquals(1, lines(LivePlayerKeys.LIVE_EDGE))
+    }
+
+    private fun lines(key: String): Int {
+        val layout = mutableListOf<TextLayoutResult>()
+        tag(key).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        return layout.single().lineCount
+    }
+
+    /** M2: −10 and +10 carry the number in the arrow like the video player's; it says nothing twice. */
+    @Test @Config(qualifiers = PHONE)
+    fun theJumpButtonsCarryTheirNumber() {
+        show()
+        compose.onAllNodesWithTag(LivePlayerKeys.JUMP_NUMBER, useUnmergedTree = true).assertCountEquals(2)
+        assertEquals(listOf(s(R.string.player_chrome_back10)), tag(LivePlayerKeys.BACK10).fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
+    }
+
+    /**
+     * M3: across with a large font the banner of a switch lies on no round button, nor on the bar;
+     * the controls name the channel instead while they show. The clock stands still, so the banner
+     * of the switch is still due.
+     */
+    private fun bannerClear() {
+        compose.mainClock.autoAdvance = false
+        show(ui = ui.copy(nowNext = programme))
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNode(hasText(s(R.string.live_player_title, CHANNELS[1].number.toString(), CHANNELS[1].name)) and isHeading()).assertExists()
+        val banner = compose.onAllNodesWithTag(LivePlayerKeys.BANNER).fetchSemanticsNodes().map { it.boundsInRoot }
+        for (key in listOf(LivePlayerKeys.BACK10, LivePlayerKeys.PAUSE, LivePlayerKeys.FORWARD10, LivePlayerKeys.SEEK, LivePlayerKeys.TO_LIVE)) {
+            val part = bounds(tag(key))
+            for (b in banner) assertFalse("the banner $b lies on $key $part", b.overlaps(part))
+        }
+        for (label in listOf(R.string.live_player_previousChannel, R.string.live_player_nextChannel)) {
+            val part = bounds(compose.onNode(hasContentDescription(s(label)) and hasClickAction()))
+            for (b in banner) assertFalse("the banner $b lies on $part", b.overlaps(part))
+        }
+    }
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun theBannerLiesOnNoButtonAcross() = bannerClear()
+
+    @Test @Config(qualifiers = PHONE_ACROSS, fontScale = 2f)
+    fun theBannerLiesOnNoButtonAcrossAt200() = bannerClear()
+
+    /** N7: the sign says the distance once: its name is what it shows. */
+    @Test @Config(qualifiers = PHONE)
+    fun theSignSaysTheDistanceOnce() {
+        show()
+        val config = tag(LivePlayerKeys.TO_LIVE).fetchSemanticsNode().config
+        val said = (config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ")
+        assertEquals(s(R.string.live_player_shiftedPill, "12:30"), said)
+    }
+
+    /** N2: the stub before the limit is hatched like a gap of the guide. */
+    @Test @Config(qualifiers = PHONE)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theStubIsHatched() {
+        show(ui = ui.copy(nowNext = programme))
+        val bitmap = tag(LivePlayerKeys.STUB).captureToImage().asAndroidBitmap()
+        val pixels = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+        val stripe = GAP_STRIPE.toArgb()
+        fun near(a: Int, b: Int) = abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) + abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) + abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b)) < STRIPE_NEAR
+        val striped = pixels.count { near(it, stripe) }
+        // Lines of the stripe colour on a calm ground, not one filled bar.
+        assertTrue("$striped of ${pixels.size} pixels in the stripe colour", striped > 0 && striped < pixels.size / 2)
+    }
 }
