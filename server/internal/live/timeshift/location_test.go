@@ -234,3 +234,45 @@ func TestTimeshiftHangingLocation(t *testing.T) {
 		t.Fatalf("B has %s (%v)", content(b), b.Err())
 	}
 }
+
+// TestTimeshiftFolderLink: a symlink of the name of the tune's folder points at a folder inside
+// the location. Open neither deletes nor writes through it (SM-32), and the tune gets no buffer.
+func TestTimeshiftFolderLink(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	owner := Owner{Session: sessA, Tune: 1}
+	target := filepath.Join(r.dir, "kept")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	piece := filepath.Join(target, pieceName(1))
+	if err := os.WriteFile(piece, []byte("kept"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("kept", filepath.Join(r.dir, owner.Dir())); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.pool.Open(owner, r.h, r.now); !errors.Is(err, ErrStorageMissing) {
+		t.Fatalf("open: %v", err)
+	}
+	if data, err := os.ReadFile(piece); err != nil || string(data) != "kept" {
+		t.Fatalf("the piece behind the link: %q, %v", data, err)
+	}
+	if got := files(t, r.dir); len(got) != 2 {
+		t.Fatalf("files %v", got)
+	}
+}
+
+// TestTimeshiftFolderChecked: the folder of a new buffer is created only right after the marker was
+// checked: never in an empty mount point that the last look did not see yet (SM-33).
+func TestTimeshiftFolderChecked(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	r.space.set(func(s *fakeSpace) { s.markerGone = true })
+	if _, err := r.pool.Open(Owner{Session: sessA, Tune: 1}, r.h, r.now); !errors.Is(err, ErrStorageMissing) {
+		t.Fatalf("open: %v", err)
+	}
+	if got := files(t, r.dir); len(got) != 0 || exists(filepath.Join(r.dir, sessA+"-1")) {
+		t.Fatalf("written without the marker: %v", got)
+	}
+}

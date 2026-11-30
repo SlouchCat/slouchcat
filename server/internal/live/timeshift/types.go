@@ -106,6 +106,9 @@ func (o Owner) Dir() string { return fmt.Sprintf("%s-%d", o.Session, o.Tune) }
 // Valid reports whether the owner names a session identifier (ULID) and a tune number.
 func (o Owner) Valid() bool { return ownerPattern.MatchString(o.Dir()) }
 
+// IsBufferDir reports whether name is that of a buffer folder (the own pattern).
+func IsBufferDir(name string) bool { return ownerPattern.MatchString(name) }
+
 // Place is a storage location as a buffer uses it. A buffer keeps the place it started on for
 // its life; a switch of the location (another ID) leaves running buffers where they are.
 type Place struct {

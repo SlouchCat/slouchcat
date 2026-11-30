@@ -144,3 +144,113 @@ func TestStorageRenewalAfterDetour(t *testing.T) {
 		t.Fatalf("place %+v", p)
 	}
 }
+
+// Review of stage 4, H4: a folder that was never a location of this server but carries the marker
+// of another one belongs to someone else, another server above all. It is never taken over
+// without the confirmation, and with folders of buffers in it not at all: they are never deleted.
+func TestStorageForeignMarker(t *testing.T) {
+	foreign := ulid.Make().String()
+	for _, buffers := range []bool{false, true} {
+		t.Run(map[bool]string{false: "empty", true: "with buffers"}[buffers], func(t *testing.T) {
+			r := newRig(t).start()
+			must(t, os.WriteFile(filepath.Join(r.other, markerName), []byte(foreign+"\n"), 0o600))
+			piece := filepath.Join(r.other, "01JDZ8Q4A0AAAAAAAAAAAAAAAA-1", "000001.ts")
+			if buffers {
+				must(t, os.Mkdir(filepath.Dir(piece), 0o700))
+				must(t, os.WriteFile(piece, []byte("theirs"), 0o600))
+			}
+			before := files(t, r.other)
+			check := untouched(t, r.other)
+			v, err := r.m.Validate(t.Context(), r.other)
+			must(t, err)
+			c := checksOf(v)
+			if buffers {
+				if v.OK || c[model.LiveStorageCheckNotSame].Code != codeOtherServer || c[model.LiveStorageCheckWritable].Code != codeNotChecked {
+					t.Fatalf("validation %+v", v)
+				}
+			} else if !v.OK || v.Renewal == nil || v.Renewal.Reason != model.LiveStorageRenewalOtherMarker || v.Renewal.Confirmation == "" {
+				t.Fatalf("validation %+v, renewal %+v", v, v.Renewal)
+			}
+			_, err = r.m.SetLocation(t.Context(), r.other, "")
+			if buffers {
+				wantField(t, err, model.LiveStorageCheckNotSame)
+				_, err = r.m.prepare(r.other, v.Renewal.Confirmation)
+				wantErr(t, err, errForeign)
+			} else {
+				wantFieldOf(t, err, "confirmation", "required")
+			}
+			check()
+			if after := files(t, r.other); !slices.Equal(after, before) {
+				t.Fatalf("files %v, before %v", after, before)
+			}
+			if data, _ := os.ReadFile(filepath.Join(r.other, markerName)); string(data) != foreign+"\n" {
+				t.Fatalf("marker %q", data)
+			}
+			if p := r.place(); p.Root.Dir() == r.other {
+				t.Fatal("the folder became the location")
+			}
+			if buffers {
+				return
+			}
+			_, err = r.m.SetLocation(t.Context(), r.other, v.Renewal.Confirmation)
+			must(t, err)
+			if row := r.row(); row.Path != r.other || row.MarkerID == foreign {
+				t.Fatalf("row %+v", row)
+			}
+		})
+	}
+}
+
+// Review of stage 4, M4: the location in use under another path (a link here, a bind mount in a
+// container) is the same folder: no move, and its marker stays, so its buffers go on.
+func TestStorageSameFolderTwice(t *testing.T) {
+	r := newRig(t).start()
+	cur := r.row()
+	twin := filepath.Join(r.base, "twin")
+	must(t, os.Symlink(cur.Path, twin))
+	r.set(func() {
+		r.mounts = append(r.mounts, Mount{ID: r.mountID, Device: "8:4", Root: "/", Point: twin, FSType: "ext4"})
+	})
+	v, err := r.m.Validate(t.Context(), twin)
+	must(t, err)
+	if c := checksOf(v)[model.LiveStorageCheckNotSame]; v.OK || c.Code != codeSame {
+		t.Fatalf("validation %+v", v)
+	}
+	_, err = r.m.SetLocation(t.Context(), twin, "")
+	wantField(t, err, model.LiveStorageCheckNotSame)
+	_, err = r.m.prepare(twin, "")
+	wantErr(t, err, errSame)
+	if row := r.row(); row.ID != cur.ID || row.MarkerID != cur.MarkerID {
+		t.Fatalf("row %+v, was %+v", row, cur)
+	}
+	if l := r.check(); l.Health != HealthReady {
+		t.Fatalf("the location in use is %s", l.Health)
+	}
+}
+
+// The folder of the factory lies in the server's own cache: a marker there that the database does
+// not know (a database that was reset) is taken over only on the administrator's confirmation,
+// and the first start leaves the location missing until then.
+func TestStorageForeignMarkerInCache(t *testing.T) {
+	r := newRig(t)
+	factory := r.m.factoryDir()
+	must(t, os.MkdirAll(factory, 0o700))
+	foreign := ulid.Make().String()
+	must(t, os.WriteFile(filepath.Join(factory, markerName), []byte(foreign+"\n"), 0o600))
+	must(t, os.Mkdir(filepath.Join(factory, "01JDZ8Q4A0AAAAAAAAAAAAAAAA-1"), 0o700))
+	r.start()
+	r.wantHealth(HealthMissing)
+	if data, _ := os.ReadFile(filepath.Join(factory, markerName)); string(data) != foreign+"\n" {
+		t.Fatalf("marker %q", data)
+	}
+	v, err := r.m.Validate(t.Context(), factory)
+	must(t, err)
+	if !v.OK || v.Renewal == nil || v.Renewal.Reason != model.LiveStorageRenewalOtherMarker {
+		t.Fatalf("validation %+v, renewal %+v", v, v.Renewal)
+	}
+	_, err = r.m.SetLocation(t.Context(), factory, v.Renewal.Confirmation)
+	must(t, err)
+	if row := r.row(); row.Path != factory || row.MarkerID == foreign || row.Health != HealthReady {
+		t.Fatalf("row %+v", row)
+	}
+}

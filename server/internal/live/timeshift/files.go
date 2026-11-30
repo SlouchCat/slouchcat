@@ -35,19 +35,20 @@ func piecePath(dir string, n int) string { return path.Join(dir, pieceName(n)) }
 // does not let go). It says nothing about the location.
 var errOccupied = errors.New("timeshift: the folder of the tune is taken")
 
-// newDir creates the folder of a new buffer. When the tune had a buffer before whose folder could
-// not be deleted (the share was away), its leftover goes first: a buffer never writes into a
-// folder that it did not create. The caller holds the name (Pool.take).
+// newDir creates the folder of a new buffer, right after the marker and the file system of the
+// location were checked (Space.DoChecked): never in an empty mount point (SM-33). When the tune had
+// a buffer before whose folder could not be deleted (the share was away), its leftover goes first:
+// a buffer never writes into a folder that it did not create. The caller holds the name (Pool.take).
 func newDir(s Space, p Place, dir string) error {
 	create := func() error { return makeDir(p, dir) }
-	err := s.Do(p, create)
+	err := s.DoChecked(p, create)
 	if !errors.Is(err, fs.ErrExist) {
 		return err
 	}
 	if _, _, err = removeDir(s.DoChecked, p, dir); errors.Is(err, ErrNotResponding) {
 		return err
 	}
-	if err = s.Do(p, create); errors.Is(err, fs.ErrExist) {
+	if err = s.DoChecked(p, create); errors.Is(err, fs.ErrExist) {
 		return errors.Join(errOccupied, err)
 	}
 	return err
@@ -140,24 +141,33 @@ func removeFile(p Place, rel string) (int64, error) {
 var errForeign = errors.New("timeshift: the folder holds something foreign")
 
 // removeDir deletes the pieces of a buffer folder one by one and then the folder when it is
-// empty. A file of another name or a symlink stays, and with it the folder (SM-32). Each file is
-// a step of its own, so a long deletion does not hold up the checks of the location.
+// empty. The folder is opened once and its pieces are deleted through that descriptor: a symlink
+// of its name is no folder of a buffer, and one put in its place later is never followed (SM-32).
+// A file of another name or a symlink in it stays, and with it the folder. Each file is a step of
+// its own, so a long deletion does not hold up the checks of the location.
 func removeDir(do steps, p Place, dir string) (files int, bytes int64, err error) {
-	names, err := listNames(do, p, dir, piecePattern)
+	d, err := step(do, p, func() (*paths.Dir, error) { return paths.OpenDir(p.Root, dir) })
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return 0, 0, nil
 		}
+		if errors.Is(err, paths.ErrNotDir) {
+			err = errors.Join(errForeign, err)
+		}
 		return 0, 0, err
 	}
-	var first error
+	names, err := readNames(do, p, d.Names, piecePattern)
+	if errors.Is(err, ErrNotResponding) {
+		return 0, 0, err // the step still holds d
+	}
+	first := err
 	for _, name := range names {
-		n, err := step(do, p, func() (int64, error) { return removeFile(p, path.Join(dir, name)) })
+		n, err := step(do, p, func() (int64, error) { return d.Remove(name) })
 		if errors.Is(err, ErrNotResponding) {
 			return files, bytes, err
 		}
 		if err != nil {
-			if first == nil && !errors.Is(err, paths.ErrNotRegular) {
+			if first == nil && !errors.Is(err, paths.ErrNotRegular) && !errors.Is(err, fs.ErrNotExist) {
 				first = err
 			}
 			continue
@@ -165,14 +175,20 @@ func removeDir(do steps, p Place, dir string) (files int, bytes int64, err error
 		files++
 		bytes += n
 	}
-	err = do(p, func() error { return paths.RemoveEmptyDir(p.Root, dir) })
-	if err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
-		first = err
-		if errors.Is(err, syscall.ENOTEMPTY) || errors.Is(err, syscall.EEXIST) {
-			first = errors.Join(errForeign, err)
-		}
+	if err := do(p, d.Close); errors.Is(err, ErrNotResponding) {
+		return files, bytes, err
 	}
-	return files, bytes, first
+	if first != nil {
+		return files, bytes, first
+	}
+	err = do(p, func() error { return paths.RemoveEmptyDir(p.Root, dir) })
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, syscall.ENOTEMPTY) || errors.Is(err, syscall.EEXIST) {
+			err = errors.Join(errForeign, err)
+		}
+		return files, bytes, err
+	}
+	return files, bytes, nil
 }
 
 // listStep is how many entries one step reads. Only the steps are bounded in time, not a listing
@@ -192,11 +208,20 @@ func listNames(do steps, p Place, rel string, match *regexp.Regexp) ([]string, e
 	if err != nil {
 		return nil, err
 	}
+	out, err := readNames(do, p, d.Readdirnames, match)
+	if errors.Is(err, ErrNotResponding) {
+		return nil, err // the step still holds d
+	}
+	return out, errors.Join(err, do(p, d.Close))
+}
+
+// readNames reads the names of an open folder that match, listStep at a time, each read a step.
+func readNames(do steps, p Place, read func(n int) ([]string, error), match *regexp.Regexp) ([]string, error) {
 	var out []string
 	for {
-		names, err := step(do, p, func() ([]string, error) { return d.Readdirnames(listStep) })
+		names, err := step(do, p, func() ([]string, error) { return read(listStep) })
 		if errors.Is(err, ErrNotResponding) {
-			return nil, err // the step still holds d
+			return nil, err
 		}
 		for _, n := range names {
 			if match.MatchString(n) {
@@ -207,7 +232,7 @@ func listNames(do steps, p Place, rel string, match *regexp.Regexp) ([]string, e
 			if errors.Is(err, io.EOF) {
 				err = nil
 			}
-			return out, errors.Join(err, do(p, d.Close))
+			return out, err
 		}
 	}
 }

@@ -57,6 +57,7 @@ type fakeSpace struct {
 	onRoomOf    map[int64]func() // the same for single places, by ID
 	onDo        func()           // runs after every step
 	hang        bool
+	markerGone  bool // the checked steps fail, the others not: a mount that went since the last look
 }
 
 func (s *fakeSpace) Place() (Place, error) {
@@ -120,7 +121,7 @@ func (s *fakeSpace) Do(_ Place, fn func() error) error {
 // DoChecked answers like Do, and only for a place that is there.
 func (s *fakeSpace) DoChecked(p Place, fn func() error) error {
 	s.mu.Lock()
-	gone, hook := s.missing, s.onCheckedOf[p.ID]
+	gone, hook := s.missing || s.markerGone, s.onCheckedOf[p.ID]
 	s.mu.Unlock()
 	if hook != nil {
 		hook()

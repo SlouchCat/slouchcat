@@ -30,6 +30,7 @@ const (
 	codeSame         = "same"          // not_same
 
 	codeNotResponding = "not_responding" // writable, space, kind, mounted: the file system does not answer
+	codeOtherServer   = "other_server"   // not_same: folders of buffers under a marker this server never had
 )
 
 const (
@@ -254,6 +255,12 @@ func (m *Manager) validate(path string, media []string, mounts []Mount) model.Li
 			fail(c, codeNotResponding)
 		}
 	}
+	switch {
+	case errors.Is(s.owned, errSame):
+		fail(&notSame, codeSame)
+	case s.owned != nil:
+		fail(&notSame, codeOtherServer)
+	}
 	out := model.LiveStorageValidation{Renewal: s.renewal,
 		Checks: []model.LiveStorageCheck{s.writable, s.space, s.kind, s.mounted, notMedia, notSame}}
 	out.OK = !slices.ContainsFunc(out.Checks, func(c model.LiveStorageCheck) bool { return !c.OK })
@@ -266,6 +273,7 @@ func fail(c *model.LiveStorageCheck, code string) { c.OK, c.Code = false, code }
 type folderChecks struct {
 	writable, space, kind, mounted model.LiveStorageCheck
 	renewal                        *model.LiveStorageRenewal
+	owned                          error // errSame or errForeign (owned)
 }
 
 func newFolderChecks() folderChecks {
@@ -281,6 +289,12 @@ func (m *Manager) checkFolder(ctx context.Context, path string, mayWrite bool) f
 	f, err := m.look(path)
 	if err == nil {
 		defer func() { f.close() }()
+		if f.path == path {
+			if id, err := readMarker(f.r); err == nil {
+				s.owned = m.owned(path, id, f)
+				mayWrite = mayWrite && s.owned == nil
+			}
+		}
 		if s.renewal = m.renewal(path, f); s.renewal == nil && f.path != path && mayWrite && ctx.Err() == nil {
 			var made folder
 			if err = m.makeFactoryDir(); err == nil {
@@ -356,6 +370,8 @@ func (m *Manager) SetLocation(ctx context.Context, path, confirmation string) (m
 	switch {
 	case errors.As(err, &confirm):
 		return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("confirmation", confirm.code)
+	case errors.Is(err, errSame), errors.Is(err, errForeign): // since the checks
+		return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("path", model.LiveStorageCheckNotSame)
 	case hangs(err):
 		return model.LiveStorageLocation{}, (*model.ValidationError)(nil).Add("path", codeNotResponding)
 	case err != nil: // the folder changed since the checks

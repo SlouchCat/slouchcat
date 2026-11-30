@@ -194,10 +194,13 @@ func (m *Manager) setupFactory(ctx context.Context) error {
 	}
 	m.o.Logger.WarnContext(ctx, "live storage set-up", "err", err)
 	health := HealthUnwritable
+	var confirm confirmError
 	switch {
 	case noSpace(err):
 		health = HealthFull
-	case hangs(err):
+	case hangs(err), errors.As(err, &confirm):
+		// The marker of another location lies there: only the administrator takes it over
+		// («Hier neu einrichten», renewal).
 		health = HealthMissing
 	}
 	m.mu.Lock()

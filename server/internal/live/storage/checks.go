@@ -16,6 +16,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
@@ -36,6 +37,12 @@ var (
 	errNotMounted = errors.New("not mounted")
 	errMarker     = errors.New("another marker")
 	errFSType     = errors.New("another file system than at the set-up")
+	// errSame: the folder carries the marker of the location in use: it is that folder under
+	// another path (a link, a bind mount). Its marker stays, so the buffers there go on.
+	errSame = errors.New("the location in use under another path")
+	// errForeign: the folder carries a marker this server never had, and folders of buffers lie in
+	// it: another server uses it. Its buffers are never deleted, so it is no location.
+	errForeign = errors.New("buffers under the marker of another server")
 )
 
 // folderInfo is what the checks know of an open folder.
@@ -233,24 +240,31 @@ func (m *Manager) previous(path string) (prev Location, ok bool) {
 }
 
 // renewal compares the folder f, opened with look for path, with what the location at path was. It
-// returns nil for a folder that never was one and for one that still carries its marker on its
-// type of file system. Everything else may be the disk below a missing drive («nie auf die Platte
+// returns nil for a folder that never was one and carries no marker or one of this server, and for
+// one that still carries its marker on its type of file system. A folder that never was one here
+// but carries the marker of another location asks too (other_marker). Everything else may be the disk below a missing drive («nie auf die Platte
 // darunter», 15 LA-16, SM-33), because a container shows that as a mount too. Type and device
 // number cannot prove the opposite: without the missing disk the next one may take its number
 // (sda, dm-0). They cannot disprove it either: the number of btrfs, ZFS, NFS or tmpfs changes with
 // every mount. So the administrator decides, and the reason says what differs. The confirmation
 // holds only for the folder as it is now.
 func (m *Manager) renewal(path string, f folder) *model.LiveStorageRenewal {
-	prev, ok := m.previous(path)
-	if !ok {
-		return nil
-	}
 	id, err := "", fs.ErrNotExist
 	if f.path == path {
 		id, err = readMarker(f.r)
 	}
+	prev, ok := m.previous(path)
+	if !ok {
+		// A folder that never was a location here but carries the marker of another one belongs to
+		// someone else, another server above all: it is never taken over silently (T-25, SM-33).
+		if err != nil || m.knownMarker(id) {
+			return nil
+		}
+	}
 	out := &model.LiveStorageRenewal{FSType: f.info.fsType, PreviousFSType: prev.FSType}
 	switch {
+	case !ok:
+		out.Reason = model.LiveStorageRenewalOtherMarker
 	case f.info.fsType != prev.FSType:
 		out.Reason = model.LiveStorageRenewalOtherFS
 	case err == nil && id == prev.MarkerID:
@@ -297,6 +311,13 @@ func (m *Manager) setUp(ctx context.Context, path, confirmation string) (Locatio
 		}
 		return Location{}, confirmError{"changed"}
 	}
+	if f.path == path {
+		if id, err := readMarker(f.r); err == nil {
+			if err := m.owned(path, id, f); err != nil {
+				return Location{}, err
+			}
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		return Location{}, err
 	}
@@ -323,7 +344,7 @@ func (m *Manager) setUp(ctx context.Context, path, confirmation string) (Locatio
 		return Location{}, err
 	}
 	id, err := readMarker(f.r)
-	if err != nil || !m.knownMarker(path, id) {
+	if err != nil || !m.knownMarker(id) {
 		if err := ctx.Err(); err != nil {
 			return Location{}, err
 		}
@@ -341,19 +362,60 @@ func (m *Manager) setUp(ctx context.Context, path, confirmation string) (Locatio
 	return loc, nil
 }
 
-// knownMarker reports whether id is the marker of a location this server used at path.
-func (m *Manager) knownMarker(path, id string) bool {
+// knownMarker reports whether id is the marker of a location of this server, at any path: a
+// folder that carries it is one of its own (also under another path, a link or a bind mount).
+func (m *Manager) knownMarker(id string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.cur.ID != 0 && m.cur.Path == path && m.cur.MarkerID == id {
+	if m.cur.ID != 0 && m.cur.MarkerID == id {
 		return true
 	}
 	for _, l := range m.old {
-		if l.Path == path && l.MarkerID == id {
+		if l.MarkerID == id {
 			return true
 		}
 	}
 	return false
+}
+
+// owned checks the folder f at path, whose marker is id, before it becomes a location: errSame
+// when it is the location in use under another path, errForeign when it holds folders of buffers
+// under a marker this server never had. The folder of the factory lies in the server's own cache;
+// a marker there comes from an earlier database of the same server, and what lies below it is its
+// own (after the confirmation, renewal).
+func (m *Manager) owned(path, id string, f folder) error {
+	cur := m.snapshot()
+	if cur.ID != 0 && cur.MarkerID == id && cur.Path != path && cur.Health != HealthMissing {
+		return errSame
+	}
+	if m.knownMarker(id) || path == m.factoryDir() {
+		return nil
+	}
+	if found, err := holdsBuffers(f); found || err != nil {
+		return errors.Join(errForeign, err)
+	}
+	return nil
+}
+
+// holdsBuffers reports whether a folder of the buffer pattern lies in f.
+func holdsBuffers(f folder) (bool, error) {
+	d, err := f.r.Open(".")
+	if err != nil {
+		return false, err
+	}
+	defer d.Close()
+	for {
+		names, err := d.Readdirnames(256)
+		if slices.ContainsFunc(names, timeshift.IsBufferDir) {
+			return true, nil
+		}
+		if errors.Is(err, io.EOF) || err == nil && len(names) == 0 {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
 }
 
 // noSpace reports whether a write error means a full disk or quota.
