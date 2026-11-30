@@ -2536,7 +2536,8 @@
           "source_access_check": "Quelle «{{source}}»: Zugang prüfen. {{reason}}",
           "source_host_mismatch": "Quelle «{{source}}» nennt Hosts ausserhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten.",
           "other": "Live-TV meldet etwas seit {{time}}.",
-          "multicast_no_packets": "{{channel}} empfängt seit {{time}} keine Pakete über Multicast. Vermutlich fehlt das Netz für Multicast. Siehe Installationsanleitung."
+          "multicast_no_packets": "{{channel}} empfängt seit {{time}} keine Pakete über Multicast. Vermutlich fehlt das Netz für Multicast. Siehe Installationsanleitung.",
+          "source_held": "Die neue Liste von «{{source}}» ist zurückgehalten: Zu viel hat sich auf einmal geändert. Die bisherigen Sender bleiben."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2614,7 +2615,8 @@
           "running": "läuft …",
           "ok": "in Ordnung",
           "unchanged": "unverändert",
-          "failed": "fehlgeschlagen"
+          "failed": "fehlgeschlagen",
+          "held": "zurückgehalten"
         },
         "progress": "läuft … {{done}} von {{total}} Einträgen",
         "singleStream": "Ein-Strom-Betrieb",
@@ -2657,10 +2659,14 @@
           "runs": "Letzte Importe",
           "noRuns": "Noch kein Import.",
           "targets": "Feste Ziele im Heimnetz",
-          "interface": "Schnittstelle"
+          "interface": "Schnittstelle",
+          "refresh": "Aktualisierung"
         },
         "targets_one": "{{number}} festes Ziel im Heimnetz",
-        "targets_other": "{{number}} feste Ziele im Heimnetz"
+        "targets_other": "{{number}} feste Ziele im Heimnetz",
+        "nextUnknown": "wird berechnet",
+        "heldTitle": "Die neue Liste von «{{name}}» ist zurückgehalten.",
+        "heldBody": "Zu viel hat sich auf einmal geändert. Slouchcat hat nichts übernommen; die bisherigen Sender bleiben. Im letzten Import entscheidest du."
       },
       "test": {
         "failed": "Test fehlgeschlagen",
@@ -2785,7 +2791,7 @@
           "groups": "Gruppen der Quelle übernehmen",
           "numbers": "Kanalnummern der Quelle übernehmen",
           "numbersHelp": "Gilt nur für neue Sender; eigene Nummern bleiben.",
-          "refresh": "Die Quelle wird von Hand aktualisiert («Jetzt aktualisieren»)."
+          "guard": "Schutz vor unvollständigen Listen ist immer an: Fehlt mehr als ein Drittel der Sender oder ändert mehr als ein Zehntel zugleich den Namen, hält Slouchcat die Liste zurück und fragt."
         },
         "test": {
           "help": "Slouchcat ruft die Adresse einmal ab und ändert dabei keinen Sender.",
@@ -2812,7 +2818,8 @@
           "address": "Adresse und Zugang",
           "headers": "Kopfzeilen und User-Agent",
           "origins": "Ursprünge",
-          "takeover": "Übernahme"
+          "takeover": "Übernahme",
+          "refresh": "Aktualisierung"
         },
         "summary": {
           "access": "Benutzer und Passwort gesetzt",
@@ -2828,7 +2835,13 @@
         "confirmBody_one": "Über diese Quelle läuft gerade {{count}} Zuschauer. Mit der Änderung endet die Wiedergabe innert 5 Sekunden und verbindet neu.",
         "confirmBody_other": "Über diese Quelle laufen gerade {{count}} Zuschauer. Mit der Änderung enden die Wiedergaben innert 5 Sekunden und verbinden neu.",
         "confirmAction": "Ändern",
-        "remove": "Quelle entfernen"
+        "remove": "Quelle entfernen",
+        "refresh": {
+          "every": "Automatisch aktualisieren",
+          "suggestion": "Vorschlag: alle 24 Stunden, bei Xtream alle 12 Stunden.",
+          "at": "Uhrzeit",
+          "atHelp": "Leer: zu jeder Zeit. Es gilt die Uhrzeit des Servers."
+        }
       },
       "import": {
         "title": "Import",
@@ -2875,14 +2888,16 @@
         "kept": {
           "own_name": "Dein Name bleibt",
           "own_logo": "Dein Logo bleibt",
-          "own_number": "Deine Nummer bleibt"
+          "own_number": "Deine Nummer bleibt",
+          "own_groups": "Deine Gruppen bleiben"
         },
         "outcome": {
           "running": "läuft",
           "ok": "in Ordnung",
           "unchanged": "unverändert",
           "failed": "fehlgeschlagen",
-          "preview": "Vorschau"
+          "preview": "Vorschau",
+          "held": "zurückgehalten"
         },
         "countsLine": "{{new}} neu · {{changed}} geändert · {{missing}} verschwunden",
         "failedTitle": "Die Liste konnte nicht gelesen werden: {{reason}}",
@@ -2897,7 +2912,18 @@
         "deleted": "«{{name}}» ist gelöscht.",
         "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
         "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
-        "blockedLocalBody": "Slouchcat hat sie nicht aufgerufen und verbindet sie nie, bis du ihr Ziel für diese Quelle freigibst."
+        "blockedLocalBody": "Slouchcat hat sie nicht aufgerufen und verbindet sie nie, bis du ihr Ziel für diese Quelle freigibst.",
+        "held": {
+          "missing": "Die neue Liste hat {{percent}} weniger Sender als bisher. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet.",
+          "renamed_one": "In der neuen Liste hat {{after}} von {{before}} Sendern zugleich einen anderen Namen. Slouchcat hat sie zurückgehalten und nichts geändert.",
+          "renamed_other": "In der neuen Liste haben {{after}} von {{before}} Sendern zugleich einen anderen Namen. Slouchcat hat sie zurückgehalten und nichts geändert.",
+          "body": "Übernimmst du sie trotzdem, wendet Slouchcat genau diese Liste an. Lässt du es so, bleibt alles wie bisher, bis zur nächsten Aktualisierung.",
+          "apply": "Liste trotzdem so übernehmen",
+          "keep": "So lassen",
+          "applying": "Die Liste von «{{name}}» wird übernommen.",
+          "applied": "Die Liste wird übernommen. Den Fortschritt siehst du bei der Quelle.",
+          "toSource": "Zur Quelle"
+        }
       },
       "channels": {
         "title": "Sender",
@@ -2917,7 +2943,9 @@
           "sort": "Sortieren",
           "all": "Alle",
           "allSources": "Alle Quellen",
-          "allCategories": "Alle Kategorien"
+          "allCategories": "Alle Kategorien",
+          "group": "Gruppe",
+          "allGroups": "Alle Gruppen"
         },
         "sort": {
           "number": "Nummer",
@@ -2939,7 +2967,8 @@
           "category": "Kategorie",
           "sources": "Quellen",
           "status": "Zustand",
-          "enabled": "Aktiv"
+          "enabled": "Aktiv",
+          "choose": "Auswahl"
         },
         "inSource": "Quelle: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
@@ -2965,7 +2994,14 @@
         "disableBody_one": "{{count}} Zuschauer läuft weiter, höchstens 12 Stunden. Ausblenden ist kein Sicherheitsmittel.",
         "disableBody_other": "{{count}} Zuschauer laufen weiter, höchstens 12 Stunden. Ausblenden ist kein Sicherheitsmittel.",
         "disable": "Ausblenden",
-        "disableAndEnd": "Ausblenden und sofort beenden"
+        "disableAndEnd": "Ausblenden und sofort beenden",
+        "tabs": {
+          "label": "Sender, Gruppen und Duplikate",
+          "channels": "Sender",
+          "groups": "Gruppen",
+          "duplicates": "Duplikate"
+        },
+        "chooseLabel": "{{name}} auswählen"
       },
       "editor": {
         "close": "Sender schliessen",
@@ -2998,7 +3034,7 @@
         "logoUrlHelp": "Nur öffentliche Adressen; der Server holt das Bild.",
         "logoAfterSave": "Eine eigene Adresse zeigt sich nach dem Speichern.",
         "noGroups": "Keine Gruppen",
-        "groupsHelp": "Gruppen kommen aus den Quellen; eigene Gruppen folgen später.",
+        "groupsHelp": "Eigene Gruppen und Gruppen aus Quellen. Was du hier wählst, behält der Sender auch bei Aktualisierungen.",
         "streamsSummary_one": "{{number}} Quelle, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} Quellen, aktiv: {{name}}",
         "streamsHelp": "Fällt die erste Quelle aus, nimmt Slouchcat beim nächsten Einschalten die nächste.",
@@ -3036,7 +3072,28 @@
         "deleteTitle": "Sender «{{name}}» löschen?",
         "deleteBody_one": "{{count}} Profil hat ihn als Favoriten; der Favorit geht verloren.",
         "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
-        "deleted": "«{{name}}» ist gelöscht."
+        "deleted": "«{{name}}» ist gelöscht.",
+        "groups": "Gruppen des Senders",
+        "groupHidden": "für Zuschauer ausgeblendet",
+        "noGroupsYet": "Noch keine Gruppen.",
+        "toGroups": "Gruppen anlegen",
+        "logoUpload": "Datei hochladen",
+        "logoUploaded": "hochgeladene Datei",
+        "logoPick": "Datei wählen",
+        "logoReplace": "Andere Datei wählen",
+        "logoPicked": "Gewählt: {{name}}. Sie wird mit «Speichern» hochgeladen.",
+        "logoStored": "Ein hochgeladenes Logo ist gespeichert.",
+        "logoNone": "Noch keine Datei gewählt.",
+        "logoUploadHelp": "Nur PNG, höchstens 10 MB und 4096 Pixel je Seite. Slouchcat prüft das Bild, bevor es gilt.",
+        "logoTooLarge": "Die Datei ist grösser als 10 MB.",
+        "split": "Als eigenen Sender abtrennen",
+        "splitLabel": "{{name}} als eigenen Sender abtrennen",
+        "splitTitle": "«{{name}}» als eigenen Sender abtrennen?",
+        "splitBody": "Die Quelle wird zu einem neuen Sender mit ihrem Namen aus der Liste. Favoriten bleiben bei «{{name}}».",
+        "splitViewers_one": "Läuft der Sender gerade über diese Quelle, endet {{count}} Wiedergabe innert 5 Sekunden.",
+        "splitViewers_other": "Läuft der Sender gerade über diese Quelle, enden {{count}} Wiedergaben innert 5 Sekunden.",
+        "splitAction": "Abtrennen",
+        "splitDone": "«{{name}}» ist jetzt ein eigener Sender."
       },
       "streams": {
         "title": "Aktive Streams",
@@ -3361,6 +3418,179 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "nur von Hand",
+        "weekly": "wöchentlich",
+        "hours_one": "jede Stunde",
+        "hours_other": "alle {{count}} Stunden",
+        "minutes_one": "jede Minute",
+        "minutes_other": "alle {{count}} Minuten",
+        "at": "{{every}} um {{time}}"
+      },
+      "bulk": {
+        "label": "Massenbearbeitung",
+        "chosen_one": "{{number}} ausgewählt",
+        "chosen_other": "{{number}} ausgewählt",
+        "allChosen_one": "Alle {{number}} Treffer ausgewählt",
+        "allChosen_other": "Alle {{number}} Treffer ausgewählt",
+        "chooseAll_one": "{{number}} Treffer auswählen",
+        "chooseAll_other": "Alle {{number}} Treffer auswählen",
+        "clear": "Auswahl aufheben",
+        "button": {
+          "enable": "Aktivieren",
+          "disable": "Deaktivieren",
+          "add_group": "Zu Gruppe hinzufügen …",
+          "remove_group": "Aus Gruppe entfernen …",
+          "country": "Land …",
+          "language": "Sprache …",
+          "category": "Kategorie …",
+          "numbers": "Nummern vergeben …",
+          "merge": "Zusammenführen …"
+        },
+        "title": {
+          "enable": "Sender aktivieren",
+          "disable": "Sender deaktivieren",
+          "add_group": "Zu Gruppe hinzufügen",
+          "remove_group": "Aus Gruppe entfernen",
+          "country": "Land setzen",
+          "language": "Sprache setzen",
+          "category": "Kategorie",
+          "numbers": "Nummern vergeben"
+        },
+        "appliesTo_one": "Gilt für {{number}} Sender.",
+        "appliesTo_other": "Gilt für {{number}} Sender.",
+        "appliesToMatches_one": "Gilt für {{number}} Sender (alle Treffer der Filter).",
+        "appliesToMatches_other": "Gilt für {{number}} Sender (alle Treffer der Filter).",
+        "apply": "Anwenden",
+        "assign": "Nummern vergeben",
+        "close": "Schliessen",
+        "enableBody": "Die Sender werden für Zuschauer sichtbar; Sender ohne Quelle bleiben aus.",
+        "disableBody": "Deaktivieren macht die Sender sofort für alles Neue unsichtbar und beendet nichts Laufendes: Wiedergaben laufen weiter, bis der Zuschauer geht, höchstens 12 Stunden. Sofort beenden kannst du im einzelnen Sender.",
+        "group": "Gruppe",
+        "noGroups": "Noch keine Gruppen. Lege im Reiter «Gruppen» eine an.",
+        "countryHelp": "Zwei Buchstaben, zum Beispiel CH. Leer entfernt das Land.",
+        "languageHelp": "Sprachcode, zum Beispiel de. Leer entfernt die Sprache.",
+        "categoryMode": "Was geschieht",
+        "categoryAdd": "Kategorie hinzufügen",
+        "categoryRemove": "Kategorie entfernen",
+        "start": "Nummern ab",
+        "step": "Schritt",
+        "existing": "Bestehende Nummern",
+        "overwrite": "überschreiben",
+        "fill": "nur leere füllen",
+        "order": "In der aktuellen Sortierung ({{sort}}). Die Nummer bestimmt die Reihenfolge; ohne Nummer folgen die Sender alphabetisch.",
+        "changed_one": "{{number}} Sender geändert.",
+        "changed_other": "{{number}} Sender geändert.",
+        "numbered_one": "{{number}} Nummer vergeben.",
+        "numbered_other": "{{number}} Nummern vergeben.",
+        "partial_one": "{{number}} Sender blieb unverändert:",
+        "partial_other": "{{number}} Sender blieben unverändert:",
+        "numberTaken": "{{name}}: Nummer {{number}} hat schon {{other}}.",
+        "otherError": "{{name}}: nicht geändert ({{code}}).",
+        "more": "… und {{number}} weitere."
+      },
+      "groups": {
+        "intro": "Gruppen ordnen Sender für die Zuschauer. Sie sind keine Rechte: Wer Live-TV darf, sieht alle aktiven Sender.",
+        "add": "Gruppe hinzufügen",
+        "addTitle": "Gruppe hinzufügen",
+        "editTitle": "Gruppe «{{name}}» bearbeiten",
+        "close": "Gruppe schliessen",
+        "caption": "Sendergruppen",
+        "empty": "Keine Gruppen.",
+        "columns": {
+          "name": "Name",
+          "origin": "Herkunft",
+          "channels": "Sender",
+          "visible": "Für Zuschauer sichtbar",
+          "order": "Reihenfolge",
+          "actions": "Aktionen"
+        },
+        "own": "eigene",
+        "fromSource": "aus Quelle «{{name}}»",
+        "sourceKey": "Kategorie «{{key}}»",
+        "visibleLabel": "{{name}} für Zuschauer sichtbar",
+        "shown": "«{{name}}» ist für Zuschauer sichtbar.",
+        "hidden": "«{{name}}» ist für Zuschauer ausgeblendet.",
+        "edit": "Bearbeiten",
+        "editLabel": "{{name}} bearbeiten",
+        "delete": "Löschen",
+        "deleteLabel": "{{name}} löschen",
+        "deleteTitle": "Gruppe «{{name}}» löschen?",
+        "deleteBody_one": "Der {{number}} Sender bleibt; nur die Gruppe verschwindet.",
+        "deleteBody_other": "Die {{number}} Sender bleiben; nur die Gruppe verschwindet.",
+        "deleted": "Gruppe «{{name}}» ist gelöscht.",
+        "sourceNote": "Gruppen aus Quellen lassen sich umbenennen (der eigene Name bleibt bei Aktualisierungen) und ausblenden, aber nicht löschen, solange die Quelle sie liefert.",
+        "name": "Name",
+        "nameKept": "Der eigene Name bleibt bei Aktualisierungen erhalten.",
+        "nameMissing": "Gib der Gruppe einen Namen.",
+        "visible": "Für Zuschauer sichtbar",
+        "channels": "Sender der Gruppe",
+        "search": "Sender suchen",
+        "results_one": "{{number}} Treffer",
+        "results_other": "{{number}} Treffer",
+        "chosen_one": "Gewählt: {{number}} Sender",
+        "chosen_other": "Gewählt: {{number}} Sender",
+        "noneChosen": "Noch keine Sender gewählt.",
+        "unpick": "{{name}} aus der Gruppe nehmen",
+        "sourceChannels": "Die Sender dieser Gruppe liefert die Quelle «{{name}}». Du kannst die Gruppe umbenennen und ausblenden.",
+        "save": "Speichern",
+        "saved": "Gruppe «{{name}}» ist gespeichert."
+      },
+      "duplicates": {
+        "intro": "Slouchcat erkennt Sender, die vermutlich dasselbe zeigen. Du entscheidest, was zusammengehört.",
+        "caption": "Mögliche Duplikate",
+        "empty": "Keine möglichen Duplikate.",
+        "columns": {
+          "channels": "Sender",
+          "reason": "Grund",
+          "keep": "Vorschlag",
+          "actions": "Aktionen"
+        },
+        "reason": {
+          "epg_id": "gleiche EPG-Kennung «{{id}}»",
+          "name": "Name gleich nach Bereinigung",
+          "stream": "gleiche Stream-Adresse"
+        },
+        "stays": "«{{name}}» bleibt",
+        "merge": "Zusammenführen …",
+        "mergeLabel": "{{names}} zusammenführen",
+        "dismiss": "Kein Duplikat",
+        "dismissLabel": "{{names}}: kein Duplikat",
+        "dismissed": "Slouchcat merkt sich: {{names}} sind keine Duplikate.",
+        "firstOnly": "Die ersten {{shown}} von {{total}} Vorschlägen.",
+        "byHand": "Weitere Sender führst du von Hand zusammen: im Reiter «Sender» zwei oder mehr wählen und «Zusammenführen …» drücken. Rückgängig: im Sender unter «Quellen» → «Als eigenen Sender abtrennen»."
+      },
+      "merge": {
+        "title": "Sender zusammenführen",
+        "step1": "1 · Welcher Sender bleibt?",
+        "step2": "2 · Was übernimmt der bleibende Sender?",
+        "step3": "3 · Quellen in dieser Reihenfolge",
+        "step4": "4 · Zusammenfassung",
+        "noNumber": "ohne Nummer",
+        "field": {
+          "name": "Name",
+          "logo": "Logo",
+          "number": "Nummer",
+          "countryLanguageCategories": "Land, Sprache, Kategorie"
+        },
+        "from": "von «{{name}}»",
+        "logoOf": "Logo von «{{name}}»",
+        "unionGroups": "Gruppen vereinigen",
+        "unionGroupsOn": "Der bleibende Sender kommt in alle Gruppen der zusammengeführten Sender.",
+        "unionGroupsOff": "Der bleibende Sender behält nur die Gruppen von «{{name}}».",
+        "stays": "«{{name}}» bleibt.",
+        "becomesMain": "«{{name}}» wird zur Hauptquelle.",
+        "becomesBackup": "«{{name}}» wird zur Ersatzquelle {{rank}}.",
+        "favoritesMoved_one": "{{number}} Favorit geht auf «{{name}}» über.",
+        "favoritesMoved_other": "{{number}} Favoriten gehen auf «{{name}}» über.",
+        "duplicatesDropped_one": "{{number}} doppelter Eintrag entfällt, weil das Profil den bleibenden Sender schon hat.",
+        "duplicatesDropped_other": "{{number}} doppelte Einträge entfallen, weil die Profile den bleibenden Sender schon haben.",
+        "viewers_one": "Gerade schaut {{number}} Zuschauer einen der aufgegebenen Sender. Mit dem Zusammenführen endet die Wiedergabe innert 5 Sekunden.",
+        "viewers_other": "Gerade schauen {{number}} Zuschauer einen der aufgegebenen Sender. Mit dem Zusammenführen enden die Wiedergaben innert 5 Sekunden.",
+        "action": "Zusammenführen",
+        "done_one": "«{{name}}» hat jetzt {{number}} Quelle.",
+        "done_other": "«{{name}}» hat jetzt {{number}} Quellen in dieser Rangfolge."
       }
     },
     "editor": {
@@ -7051,12 +7281,17 @@
         "livetv_sources_refresh": {
           "name": "Senderliste aktualisieren",
           "description": "Liest die Senderliste einer Quelle neu und gleicht ihre Sender ab; eigene Namen, Logos, Nummern und Favoriten bleiben.",
-          "trigger": "«Jetzt aktualisieren» und das Anlegen einer Quelle"
+          "trigger": "«Jetzt aktualisieren», das Anlegen einer Quelle, ihr Zeitplan und «Liste trotzdem so übernehmen»"
         },
         "livetv_logo_fetch": {
           "name": "Senderlogos holen",
           "description": "Holt die Logos der Sender gedrosselt über den Server und legt sie ab.",
           "trigger": "ein Import mit neuen oder geänderten Logos"
+        },
+        "livetv_sources_poll": {
+          "name": "Senderlisten nach Zeitplan",
+          "description": "Prüft jede Minute, welche Quellen fällig sind, und startet für jede fällige Quelle eine Aktualisierung.",
+          "trigger": "Zeitplan jede Minute: Quellen mit «Automatisch aktualisieren»"
         }
       },
       "tabs": {

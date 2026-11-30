@@ -39,6 +39,13 @@ export interface SourceDraft {
   newChannelsEnabled: boolean;
   takeGroups: boolean;
   takeNumbers: boolean;
+  /**
+   * The refresh interval in minutes (stage 1b), 0 = only by hand; absent on a new source = the
+   * server's default (24 hours, Xtream 12 hours), so a change of kind keeps its default.
+   */
+  refreshEvery?: number;
+  /** The time of day of the refresh as typed («06:00»); empty = any time. */
+  refreshAt: string;
   /** The fixed targets in the home network (stage H, LA-03 step 2a): stored and new ones. */
   targets: NetTargetDraft[];
   /** V-3 is ticked for the new targets; without it nothing is saved. */
@@ -63,6 +70,7 @@ export const emptyDraft = (): SourceDraft => ({
   newChannelsEnabled: true,
   takeGroups: true,
   takeNumbers: true,
+  refreshAt: '',
   targets: [],
   targetsConfirmed: false,
   listenInterface: '',
@@ -90,6 +98,8 @@ export const draftOfSource = (source: LiveSource): SourceDraft => ({
   newChannelsEnabled: source.newChannelsEnabled,
   takeGroups: source.takeGroups,
   takeNumbers: source.takeNumbers,
+  refreshEvery: source.refresh?.everyMinutes ?? 0,
+  refreshAt: source.refresh?.atMinute === undefined ? '' : timeOfMinute(source.refresh.atMinute),
   targets: draftsOfTargets(source.localTargets),
   targetsConfirmed: false,
   listenInterface: source.listenInterface ?? '',
@@ -98,6 +108,24 @@ export const draftOfSource = (source: LiveSource): SourceDraft => ({
 /** Addresses, access and headers belong to these kinds; a file has none (15 section 3.3). */
 export const hasAddress = (kind: LiveSourceKind) => kind !== 'm3u_file';
 export const takesChannels = (kind: LiveSourceKind) => kind !== 'single';
+/** Only a list by address and Xtream refresh on a schedule; a file and a single stream do not. */
+export const refreshes = (kind: LiveSourceKind) => kind === 'm3u_url' || kind === 'xtream';
+
+/** The server's default interval of a new source (contract 1.48.0): Xtream 12 h, a list 24 h. */
+export const defaultRefresh = (kind: LiveSourceKind) => (kind === 'xtream' ? 720 : 1440);
+
+/** «06:00» of a minute of the day, as an `<input type="time">` holds it. */
+export const timeOfMinute = (minute: number) =>
+  `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+/** The minute of the day of «06:00»; -1 for an empty or broken time (any time). */
+export function minuteOfTime(text: string): number {
+  const match = /^(\d{2}):(\d{2})$/.exec(text.trim());
+  if (!match) return -1;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : -1;
+}
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((entry, index) => entry === b[index]);
@@ -152,6 +180,14 @@ export function writeOf(draft: SourceDraft, source?: LiveSource): LiveSourceWrit
       body.newChannelsEnabled = draft.newChannelsEnabled;
     if (!source || draft.takeGroups !== source.takeGroups) body.takeGroups = draft.takeGroups;
     if (!source || draft.takeNumbers !== source.takeNumbers) body.takeNumbers = draft.takeNumbers;
+  }
+  if (refreshes(draft.kind)) {
+    const every = draft.refreshEvery;
+    if (every !== undefined && every !== (source ? (source.refresh?.everyMinutes ?? 0) : -1))
+      body.refreshEveryMinutes = every;
+    const at =
+      (draft.refreshEvery ?? defaultRefresh(draft.kind)) === 0 ? -1 : minuteOfTime(draft.refreshAt);
+    if (at !== (source?.refresh?.atMinute ?? -1)) body.refreshAtMinute = at;
   }
   return body;
 }

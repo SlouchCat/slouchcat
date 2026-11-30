@@ -211,7 +211,8 @@
         "kind": {
           "source_import_failed": "Import „{{source}}“ fehlgeschlagen: {{reason}} Die bisherige Liste bleibt aktiv.",
           "source_access_check": "Quelle „{{source}}“: Zugang prüfen. {{reason}}",
-          "source_host_mismatch": "Quelle „{{source}}“ nennt Hosts außerhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten."
+          "source_host_mismatch": "Quelle „{{source}}“ nennt Hosts außerhalb ihrer Ursprünge; dorthin gehen keine Zugangsdaten.",
+          "source_held": "Die neue Liste von „{{source}}“ ist zurückgehalten: Zu viel hat sich auf einmal geändert. Die bisherigen Sender bleiben."
         }
       },
       "sources": {
@@ -222,7 +223,8 @@
         "removeTitle": "Quelle „{{name}}“ entfernen?",
         "details": {
           "hostMismatch": "Die Liste nennt Hosts außerhalb der Ursprünge; dorthin gehen keine Zugangsdaten und Kopfzeilen."
-        }
+        },
+        "heldTitle": "Die neue Liste von „{{name}}“ ist zurückgehalten."
       },
       "form": {
         "nameHelp": "Zum Beispiel „Kabelanbieter Schweiz“.",
@@ -230,8 +232,7 @@
           "tooLarge": "Die Datei ist größer als 200 MiB."
         },
         "takeover": {
-          "newChannelsHelp": "Aus: Neue Sender kommen inaktiv in die Senderliste, Filter „Neu“.",
-          "refresh": "Die Quelle wird von Hand aktualisiert („Jetzt aktualisieren“)."
+          "newChannelsHelp": "Aus: Neue Sender kommen inaktiv in die Senderliste, Filter „Neu“."
         },
         "test": {
           "fix": "Geh mit „Zurück“ zur Adresse und versuch es noch einmal."
@@ -243,7 +244,10 @@
         "deleteTitle": "Sender „{{name}}“ löschen?",
         "deleted": "„{{name}}“ ist gelöscht.",
         "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz außerhalb der Freigabe.",
-        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz außerhalb der Freigabe."
+        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz außerhalb der Freigabe.",
+        "held": {
+          "applying": "Die Liste von „{{name}}“ wird übernommen."
+        }
       },
       "channels": {
         "enabled": "„{{name}}“ ist wieder für Zuschauer sichtbar.",
@@ -257,7 +261,12 @@
         "endNowBody_one": "{{count}} Zuschauer sieht „Sender nicht verfügbar“. Der Sender wird dabei ausgeblendet.",
         "endNowBody_other": "{{count}} Zuschauer sehen „Sender nicht verfügbar“. Der Sender wird dabei ausgeblendet.",
         "deleteTitle": "Sender „{{name}}“ löschen?",
-        "deleted": "„{{name}}“ ist gelöscht."
+        "deleted": "„{{name}}“ ist gelöscht.",
+        "logoPicked": "Gewählt: {{name}}. Sie wird mit „Speichern“ hochgeladen.",
+        "logoTooLarge": "Die Datei ist größer als 10 MB.",
+        "splitTitle": "„{{name}}“ als eigenen Sender abtrennen?",
+        "splitBody": "Die Quelle wird zu einem neuen Sender mit ihrem Namen aus der Liste. Favoriten bleiben bei „{{name}}“.",
+        "splitDone": "„{{name}}“ ist jetzt ein eigener Sender."
       },
       "diagnostics": {
         "rules": {
@@ -294,6 +303,41 @@
         "hostModeBody": "Slouchcat teilt das Netz des Hosts. Dienste, die dort nur an 127.0.0.1 lauschen, und die Adressen des Hosts erreicht der Server dann; als feste Ziele gibt Slouchcat sie nie frei. Schütze solche Dienste mit einer Anmeldung, prüfe SLOUCHCAT_TRUSTED_PROXIES und nimm, wo es geht, ein eigenes Netz des Containers statt „host“.",
         "revokeRunning_one": "Gerade schaut {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden.",
         "revokeRunning_other": "Gerade schauen {{count}} Zuschauer über diese Quelle. Verbindungen zu den entzogenen Zielen enden innerhalb von 5 Sekunden."
+      },
+      "bulk": {
+        "close": "Schließen",
+        "noGroups": "Noch keine Gruppen. Lege im Reiter „Gruppen“ eine an."
+      },
+      "groups": {
+        "editTitle": "Gruppe „{{name}}“ bearbeiten",
+        "close": "Gruppe schließen",
+        "fromSource": "aus Quelle „{{name}}“",
+        "sourceKey": "Kategorie „{{key}}“",
+        "shown": "„{{name}}“ ist für Zuschauer sichtbar.",
+        "hidden": "„{{name}}“ ist für Zuschauer ausgeblendet.",
+        "deleteTitle": "Gruppe „{{name}}“ löschen?",
+        "deleted": "Gruppe „{{name}}“ ist gelöscht.",
+        "sourceChannels": "Die Sender dieser Gruppe liefert die Quelle „{{name}}“. Du kannst die Gruppe umbenennen und ausblenden.",
+        "saved": "Gruppe „{{name}}“ ist gespeichert."
+      },
+      "duplicates": {
+        "reason": {
+          "epg_id": "gleiche EPG-Kennung „{{id}}“"
+        },
+        "stays": "„{{name}}“ bleibt",
+        "byHand": "Weitere Sender führst du von Hand zusammen: im Reiter „Sender“ zwei oder mehr wählen und „Zusammenführen …“ drücken. Rückgängig: im Sender unter „Quellen“ → „Als eigenen Sender abtrennen“."
+      },
+      "merge": {
+        "from": "von „{{name}}“",
+        "logoOf": "Logo von „{{name}}“",
+        "unionGroupsOff": "Der bleibende Sender behält nur die Gruppen von „{{name}}“.",
+        "stays": "„{{name}}“ bleibt.",
+        "becomesMain": "„{{name}}“ wird zur Hauptquelle.",
+        "becomesBackup": "„{{name}}“ wird zur Ersatzquelle {{rank}}.",
+        "favoritesMoved_one": "{{number}} Favorit geht auf „{{name}}“ über.",
+        "favoritesMoved_other": "{{number}} Favoriten gehen auf „{{name}}“ über.",
+        "done_one": "„{{name}}“ hat jetzt {{number}} Quelle.",
+        "done_other": "„{{name}}“ hat jetzt {{number}} Quellen in dieser Rangfolge."
       }
     },
     "editor": {
@@ -690,7 +734,10 @@
           "trigger": "„Bibliothek löschen …“ in der Verwaltung; schlägt der Lauf fehl, ist die Bibliothek wieder da"
         },
         "livetv_sources_refresh": {
-          "trigger": "„Jetzt aktualisieren“ und das Anlegen einer Quelle"
+          "trigger": "„Jetzt aktualisieren“, das Anlegen einer Quelle, ihr Zeitplan und „Liste trotzdem so übernehmen“"
+        },
+        "livetv_sources_poll": {
+          "trigger": "Zeitplan jede Minute: Quellen mit „Automatisch aktualisieren“"
         }
       }
     },

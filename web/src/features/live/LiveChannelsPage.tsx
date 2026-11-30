@@ -69,7 +69,7 @@ const VIEWS = ['list', 'tiles'] as const;
 const TILE_TEXT_HEIGHT = 52;
 
 /** The facet of the contract behind a filter of the URL. */
-const FACET_OF: Record<LiveFacetKey, keyof LiveChannelFacets> = {
+const FACET_OF: Record<LiveFacetKey, Exclude<keyof LiveChannelFacets, 'group'>> = {
   country: 'country',
   lang: 'language',
   category: 'category',

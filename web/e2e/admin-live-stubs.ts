@@ -489,3 +489,120 @@ export async function stubLive(
   await page.route('**/api/v1/live/channels/*/logo/**', (route) => route.fulfill({ status: 404 }));
   return calls;
 }
+
+// Stage 1b (contract 1.48.0): groups, duplicates, merging, the schedule and the held list. Made up
+// names only; P6 checks the same pages against the real server later.
+
+/** The groups of LA-08: two from the list of «Kabel Beispiel», one own, one hidden. */
+export const groups = [
+  {
+    id: 1,
+    name: 'Schweiz',
+    origin: 'source',
+    sourceId: 1,
+    sourceName: 'Kabel Beispiel',
+    sourceKey: 'CH | Allgemein',
+    visible: true,
+    position: 0,
+    channelCount: 6,
+  },
+  {
+    id: 2,
+    name: 'Nachrichten',
+    origin: 'source',
+    sourceId: 1,
+    sourceName: 'Kabel Beispiel',
+    sourceKey: 'News',
+    visible: true,
+    position: 1,
+    channelCount: 4,
+  },
+  { id: 3, name: 'Abends', origin: 'own', visible: true, position: 2, channelCount: 2 },
+  { id: 4, name: 'Archiv', origin: 'own', visible: false, position: 3, channelCount: 0 },
+];
+
+/** Two suggestions of LA-07: the same EPG id across two sources, and the same name. */
+export const duplicates = {
+  items: [
+    {
+      channels: [
+        {
+          id: 1,
+          number: 1,
+          name: 'Testkanal 1',
+          sourceName: 'Kabel Beispiel',
+          enabled: true,
+          favorites: 12,
+          logo: { hash: 'logo1', url: '/api/v1/live/channels/1/logo/w256' },
+        },
+        {
+          id: 2,
+          name: 'Testkanal 1 HD',
+          sourceName: 'Beispielanbieter Xtream',
+          enabled: true,
+          favorites: 4,
+          logo: {},
+        },
+      ],
+      reasons: ['epg_id'],
+      epgId: 'Testkanal1.invalid',
+      keepId: 1,
+    },
+    {
+      channels: [
+        {
+          id: 3,
+          number: 3,
+          name: 'Testkanal 3',
+          sourceName: 'Kabel Beispiel',
+          enabled: true,
+          favorites: 0,
+          logo: {},
+        },
+        {
+          id: 4,
+          name: 'Testkanal Drei',
+          sourceName: 'Beispielanbieter Xtream',
+          enabled: false,
+          favorites: 0,
+          logo: {},
+        },
+      ],
+      reasons: ['name', 'stream'],
+      keepId: 3,
+    },
+  ],
+  total: 2,
+  offset: 0,
+};
+
+/** A channel of a merge with one stream of its own (`id` 100 + channel id). */
+export function mergeChannel(id: number, options: { number?: number; favorites?: number } = {}) {
+  const base = channel(id, id === 2 ? 2 : 0);
+  return {
+    ...base,
+    number: options.number,
+    name: id === 2 ? 'Testkanal 1 HD' : `Testkanal ${id}`,
+    usage: { favorites: options.favorites ?? 0 },
+    groupIds: id === 1 ? [1] : [2],
+    streams: [
+      {
+        ...base.streams[id === 2 ? 1 : 0],
+        id: 100 + id,
+        rank: 1,
+        nameInSource: id === 2 ? 'Testkanal 1 HD Xtream' : `Testkanal ${id} CH`,
+      },
+    ],
+  };
+}
+
+/** A held run of LA-04 (stage 1b): 61 % of the streams missing. */
+export const heldImport = {
+  id: 12,
+  trigger: 'schedule',
+  outcome: 'held',
+  startedAt: minutesAgo(30),
+  finishedAt: minutesAgo(29),
+  counts: { new: 0, changed: 0, missing: 251, duplicates: 0, faulty: 0, unchanged: 161 },
+  heldReason: { kind: 'missing', before: 412, after: 161 },
+};

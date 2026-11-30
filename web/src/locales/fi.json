@@ -2536,7 +2536,8 @@
           "source_access_check": "Lähde ”{{source}}”: tarkista tunnukset. {{reason}}",
           "source_host_mismatch": "Lähde ”{{source}}” mainitsee isäntiä alkuperiensä ulkopuolelta; niihin ei lähetetä tunnuksia.",
           "other": "Live-TV:llä on ilmoitus {{time}} alkaen.",
-          "multicast_no_packets": "Kanava {{channel}} ei ole saanut multicast-paketteja {{time}} jälkeen. Multicast-verkko todennäköisesti puuttuu. Katso asennusohje."
+          "multicast_no_packets": "Kanava {{channel}} ei ole saanut multicast-paketteja {{time}} jälkeen. Multicast-verkko todennäköisesti puuttuu. Katso asennusohje.",
+          "source_held": "Lähteen ”{{source}}” uusi lista on pidätetty: liian moni asia muuttui kerralla. Aiemmat kanavat säilyvät."
         },
         "link": {
           "diagnostics": "Avaa diagnostiikka",
@@ -2614,7 +2615,8 @@
           "running": "käynnissä…",
           "ok": "kunnossa",
           "unchanged": "ennallaan",
-          "failed": "epäonnistui"
+          "failed": "epäonnistui",
+          "held": "pidätetty"
         },
         "progress": "käynnissä… {{done}} / {{total}} merkintää",
         "singleStream": "Yhden yhteyden tila",
@@ -2657,10 +2659,14 @@
           "runs": "Viimeisimmät tuonnit",
           "noRuns": "Ei vielä tuontia.",
           "targets": "Kiinteät kohteet kotiverkossa",
-          "interface": "Verkkoliitäntä"
+          "interface": "Verkkoliitäntä",
+          "refresh": "Päivitys"
         },
         "targets_one": "{{number}} kiinteä kohde kotiverkossa",
-        "targets_other": "{{number}} kiinteää kohdetta kotiverkossa"
+        "targets_other": "{{number}} kiinteää kohdetta kotiverkossa",
+        "nextUnknown": "lasketaan",
+        "heldTitle": "Lähteen ”{{name}}” uusi lista on pidätetty.",
+        "heldBody": "Liian moni asia muuttui kerralla. Slouchcat ei tuonut mitään; aiemmat kanavat säilyvät. Päätä asiasta viimeisimmässä tuonnissa."
       },
       "test": {
         "failed": "Testi epäonnistui",
@@ -2785,7 +2791,7 @@
           "groups": "Tuo lähteen ryhmät",
           "numbers": "Tuo lähteen kanavanumerot",
           "numbersHelp": "Koskee vain uusia kanavia; omat numerot säilyvät.",
-          "refresh": "Lähde päivitetään käsin (”Päivitä nyt”)."
+          "guard": "Suoja vajaita listoja vastaan on aina päällä: jos yli kolmannes kanavista puuttuu tai yli kymmenesosa vaihtaa nimeä samalla kertaa, Slouchcat pidättää listan ja kysyy."
         },
         "test": {
           "help": "Slouchcat hakee osoitteen kerran eikä muuta yhtään kanavaa.",
@@ -2812,7 +2818,8 @@
           "address": "Osoite ja tunnukset",
           "headers": "Otsakkeet ja user agent",
           "origins": "Alkuperät",
-          "takeover": "Tuonti"
+          "takeover": "Tuonti",
+          "refresh": "Päivitys"
         },
         "summary": {
           "access": "käyttäjä ja salasana asetettu",
@@ -2828,7 +2835,13 @@
         "confirmBody_one": "Tämän lähteen kautta katsoo nyt {{count}} katsoja. Muutoksen myötä toisto päättyy 5 sekunnin kuluessa ja yhdistää uudelleen.",
         "confirmBody_other": "Tämän lähteen kautta katsoo nyt {{count}} katsojaa. Muutoksen myötä toistot päättyvät 5 sekunnin kuluessa ja yhdistävät uudelleen.",
         "confirmAction": "Muuta",
-        "remove": "Poista lähde"
+        "remove": "Poista lähde",
+        "refresh": {
+          "every": "Päivitä automaattisesti",
+          "suggestion": "Ehdotus: 24 tunnin välein, Xtreamissa 12 tunnin välein.",
+          "at": "Kellonaika",
+          "atHelp": "Tyhjä: mihin aikaan tahansa. Käytössä on palvelimen aika."
+        }
       },
       "import": {
         "title": "Tuonti",
@@ -2875,14 +2888,16 @@
         "kept": {
           "own_name": "Oma nimi säilyy",
           "own_logo": "Oma logo säilyy",
-          "own_number": "Oma numero säilyy"
+          "own_number": "Oma numero säilyy",
+          "own_groups": "Omat ryhmät säilyvät"
         },
         "outcome": {
           "running": "käynnissä",
           "ok": "kunnossa",
           "unchanged": "ennallaan",
           "failed": "epäonnistui",
-          "preview": "esikatselu"
+          "preview": "esikatselu",
+          "held": "pidätetty"
         },
         "countsLine": "{{new}} uutta · {{changed}} muuttunutta · {{missing}} kadonnutta",
         "failedTitle": "Listaa ei voitu lukea: {{reason}}",
@@ -2897,7 +2912,18 @@
         "deleted": "”{{name}}” on poistettu.",
         "blockedLocal_one": "{{number}} merkintä osoittaa kotiverkon kohteeseen, jota ei ole sallittu.",
         "blockedLocal_other": "{{number}} merkintää osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
-        "blockedLocalBody": "Slouchcat ei ole kutsunut niitä eikä koskaan yhdistä niihin, ennen kuin niiden kohde sallitaan tälle lähteelle."
+        "blockedLocalBody": "Slouchcat ei ole kutsunut niitä eikä koskaan yhdistä niihin, ennen kuin niiden kohde sallitaan tälle lähteelle.",
+        "held": {
+          "missing": "Uudessa listassa on {{percent}} vähemmän kanavia kuin ennen. Slouchcat pidätti sen eikä piilottanut yhtään kanavaa.",
+          "renamed_one": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
+          "renamed_other": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
+          "body": "Jos lista tuodaan silti, Slouchcat ottaa käyttöön juuri tämän listan. Jos listaa ei tuoda, kaikki pysyy ennallaan seuraavaan päivitykseen asti.",
+          "apply": "Tuo lista silti",
+          "keep": "Jätä ennalleen",
+          "applying": "Lähteen ”{{name}}” listaa tuodaan.",
+          "applied": "Listaa tuodaan. Edistyminen näkyy lähteen kohdalla.",
+          "toSource": "Lähteeseen"
+        }
       },
       "channels": {
         "title": "Kanavat",
@@ -2917,7 +2943,9 @@
           "sort": "Lajittele",
           "all": "Kaikki",
           "allSources": "Kaikki lähteet",
-          "allCategories": "Kaikki luokat"
+          "allCategories": "Kaikki luokat",
+          "group": "Ryhmä",
+          "allGroups": "Kaikki ryhmät"
         },
         "sort": {
           "number": "Numero",
@@ -2939,7 +2967,8 @@
           "category": "Luokka",
           "sources": "Lähteet",
           "status": "Tila",
-          "enabled": "Käytössä"
+          "enabled": "Käytössä",
+          "choose": "Valinta"
         },
         "inSource": "Lähde: {{name}}",
         "sourcesValue_one": "{{number}} (aktiivinen: {{name}})",
@@ -2965,7 +2994,14 @@
         "disableBody_one": "{{count}} katsoja jatkaa enintään 12 tuntia. Piilottaminen ei ole suojaustoimi.",
         "disableBody_other": "{{count}} katsojaa jatkaa enintään 12 tuntia. Piilottaminen ei ole suojaustoimi.",
         "disable": "Piilota",
-        "disableAndEnd": "Piilota ja lopeta heti"
+        "disableAndEnd": "Piilota ja lopeta heti",
+        "tabs": {
+          "label": "Kanavat, ryhmät ja kaksoiskappaleet",
+          "channels": "Kanavat",
+          "groups": "Ryhmät",
+          "duplicates": "Kaksoiskappaleet"
+        },
+        "chooseLabel": "Valitse {{name}}"
       },
       "editor": {
         "close": "Sulje kanava",
@@ -2998,7 +3034,7 @@
         "logoUrlHelp": "Vain julkiset osoitteet; palvelin hakee kuvan.",
         "logoAfterSave": "Oma osoite näkyy tallennuksen jälkeen.",
         "noGroups": "Ei ryhmiä",
-        "groupsHelp": "Ryhmät tulevat lähteistä; omat ryhmät tulevat myöhemmin.",
+        "groupsHelp": "Omat ryhmät ja lähteiden ryhmät. Tässä valitut ryhmät säilyvät kanavalla myös päivityksissä.",
         "streamsSummary_one": "{{number}} lähde, aktiivinen: {{name}}",
         "streamsSummary_other": "{{number}} lähdettä, aktiivinen: {{name}}",
         "streamsHelp": "Jos ensimmäinen lähde ei toimi, Slouchcat käyttää seuraavalla avauskerralla seuraavaa.",
@@ -3036,7 +3072,28 @@
         "deleteTitle": "Poistetaanko kanava ”{{name}}”?",
         "deleteBody_one": "{{count}} profiililla se on suosikkina; suosikki menetetään.",
         "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
-        "deleted": "”{{name}}” on poistettu."
+        "deleted": "”{{name}}” on poistettu.",
+        "groups": "Kanavan ryhmät",
+        "groupHidden": "piilotettu katsojilta",
+        "noGroupsYet": "Ei vielä ryhmiä.",
+        "toGroups": "Luo ryhmiä",
+        "logoUpload": "Lataa tiedosto",
+        "logoUploaded": "ladattu tiedosto",
+        "logoPick": "Valitse tiedosto",
+        "logoReplace": "Valitse toinen tiedosto",
+        "logoPicked": "Valittu: {{name}}. Tiedosto ladataan ”Tallenna”-painikkeella.",
+        "logoStored": "Ladattu logo on tallennettu.",
+        "logoNone": "Tiedostoa ei ole vielä valittu.",
+        "logoUploadHelp": "Vain PNG, enintään 10 Mt ja 4096 pikseliä sivua kohden. Slouchcat tarkistaa kuvan ennen käyttöönottoa.",
+        "logoTooLarge": "Tiedosto on suurempi kuin 10 Mt.",
+        "split": "Erota omaksi kanavaksi",
+        "splitLabel": "Erota {{name}} omaksi kanavaksi",
+        "splitTitle": "Erotetaanko ”{{name}}” omaksi kanavaksi?",
+        "splitBody": "Lähteestä tulee uusi kanava, jolla on listan mukainen nimi. Suosikit jäävät kanavalle ”{{name}}”.",
+        "splitViewers_one": "Jos kanava toistuu nyt tämän lähteen kautta, {{count}} toisto päättyy 5 sekunnin kuluessa.",
+        "splitViewers_other": "Jos kanava toistuu nyt tämän lähteen kautta, {{count}} toistoa päättyy 5 sekunnin kuluessa.",
+        "splitAction": "Erota",
+        "splitDone": "”{{name}}” on nyt oma kanavansa."
       },
       "streams": {
         "title": "Aktiiviset lähetysvirrat",
@@ -3361,6 +3418,179 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "vain käsin",
+        "weekly": "viikoittain",
+        "hours_one": "tunnin välein",
+        "hours_other": "{{count}} tunnin välein",
+        "minutes_one": "minuutin välein",
+        "minutes_other": "{{count}} minuutin välein",
+        "at": "{{every}} klo {{time}}"
+      },
+      "bulk": {
+        "label": "Joukkomuokkaus",
+        "chosen_one": "{{number}} valittu",
+        "chosen_other": "{{number}} valittu",
+        "allChosen_one": "Kaikki {{number}} osumaa valittu",
+        "allChosen_other": "Kaikki {{number}} osumaa valittu",
+        "chooseAll_one": "Valitse {{number}} osuma",
+        "chooseAll_other": "Valitse kaikki {{number}} osumaa",
+        "clear": "Tyhjennä valinta",
+        "button": {
+          "enable": "Ota käyttöön",
+          "disable": "Poista käytöstä",
+          "add_group": "Lisää ryhmään…",
+          "remove_group": "Poista ryhmästä…",
+          "country": "Maa…",
+          "language": "Kieli…",
+          "category": "Luokka…",
+          "numbers": "Anna numerot…",
+          "merge": "Yhdistä…"
+        },
+        "title": {
+          "enable": "Ota kanavat käyttöön",
+          "disable": "Poista kanavat käytöstä",
+          "add_group": "Lisää ryhmään",
+          "remove_group": "Poista ryhmästä",
+          "country": "Aseta maa",
+          "language": "Aseta kieli",
+          "category": "Luokka",
+          "numbers": "Anna numerot"
+        },
+        "appliesTo_one": "Koskee {{number}} kanavaa.",
+        "appliesTo_other": "Koskee {{number}} kanavaa.",
+        "appliesToMatches_one": "Koskee {{number}} kanavaa (kaikki suodattimien osumat).",
+        "appliesToMatches_other": "Koskee {{number}} kanavaa (kaikki suodattimien osumat).",
+        "apply": "Käytä",
+        "assign": "Anna numerot",
+        "close": "Sulje",
+        "enableBody": "Kanavat tulevat katsojien näkyviin; kanavat, joilla ei ole lähdettä, pysyvät pois käytöstä.",
+        "disableBody": "Käytöstä poistaminen piilottaa kanavat heti uusilta katselukerroilta eikä lopeta mitään käynnissä olevaa: toistot jatkuvat, kunnes katsoja lopettaa, enintään 12 tuntia. Heti lopettaa voi yksittäisen kanavan kohdalla.",
+        "group": "Ryhmä",
+        "noGroups": "Ei vielä ryhmiä. Luo ryhmä välilehdellä ”Ryhmät”.",
+        "countryHelp": "Kaksi kirjainta, esimerkiksi FI. Tyhjä poistaa maan.",
+        "languageHelp": "Kielikoodi, esimerkiksi fi. Tyhjä poistaa kielen.",
+        "categoryMode": "Toiminto",
+        "categoryAdd": "Lisää luokka",
+        "categoryRemove": "Poista luokka",
+        "start": "Ensimmäinen numero",
+        "step": "Askel",
+        "existing": "Nykyiset numerot",
+        "overwrite": "korvaa",
+        "fill": "täytä vain tyhjät",
+        "order": "Nykyisessä järjestyksessä ({{sort}}). Numero määrää järjestyksen; kanavat ilman numeroa tulevat aakkosjärjestyksessä perään.",
+        "changed_one": "{{number}} kanava muutettu.",
+        "changed_other": "{{number}} kanavaa muutettu.",
+        "numbered_one": "{{number}} numero annettu.",
+        "numbered_other": "{{number}} numeroa annettu.",
+        "partial_one": "{{number}} kanava jäi ennalleen:",
+        "partial_other": "{{number}} kanavaa jäi ennalleen:",
+        "numberTaken": "{{name}}: numero {{number}} on jo kanavalla {{other}}.",
+        "otherError": "{{name}}: ei muutettu ({{code}}).",
+        "more": "… ja {{number}} muuta."
+      },
+      "groups": {
+        "intro": "Ryhmät järjestävät kanavat katsojille. Ne eivät ole oikeuksia: jokainen, jolla on Live-TV:n oikeus, näkee kaikki käytössä olevat kanavat.",
+        "add": "Lisää ryhmä",
+        "addTitle": "Lisää ryhmä",
+        "editTitle": "Muokkaa ryhmää ”{{name}}”",
+        "close": "Sulje ryhmä",
+        "caption": "Kanavaryhmät",
+        "empty": "Ei ryhmiä.",
+        "columns": {
+          "name": "Nimi",
+          "origin": "Alkuperä",
+          "channels": "Kanavat",
+          "visible": "Näkyy katsojille",
+          "order": "Järjestys",
+          "actions": "Toiminnot"
+        },
+        "own": "oma",
+        "fromSource": "lähteestä ”{{name}}”",
+        "sourceKey": "luokka ”{{key}}”",
+        "visibleLabel": "{{name}} näkyy katsojille",
+        "shown": "”{{name}}” näkyy katsojille.",
+        "hidden": "”{{name}}” on piilotettu katsojilta.",
+        "edit": "Muokkaa",
+        "editLabel": "Muokkaa {{name}}",
+        "delete": "Poista",
+        "deleteLabel": "Poista {{name}}",
+        "deleteTitle": "Poistetaanko ryhmä ”{{name}}”?",
+        "deleteBody_one": "{{number}} kanava säilyy; vain ryhmä poistuu.",
+        "deleteBody_other": "{{number}} kanavaa säilyy; vain ryhmä poistuu.",
+        "deleted": "Ryhmä ”{{name}}” on poistettu.",
+        "sourceNote": "Lähteiden ryhmät voi nimetä uudelleen (oma nimi säilyy päivityksissä) ja piilottaa, mutta niitä ei voi poistaa niin kauan kuin lähde toimittaa ne.",
+        "name": "Nimi",
+        "nameKept": "Oma nimi säilyy päivityksissä.",
+        "nameMissing": "Anna ryhmälle nimi.",
+        "visible": "Näkyy katsojille",
+        "channels": "Ryhmän kanavat",
+        "search": "Hae kanavia",
+        "results_one": "{{number}} osuma",
+        "results_other": "{{number}} osumaa",
+        "chosen_one": "Valittu: {{number}} kanava",
+        "chosen_other": "Valittu: {{number}} kanavaa",
+        "noneChosen": "Kanavia ei ole vielä valittu.",
+        "unpick": "Poista {{name}} ryhmästä",
+        "sourceChannels": "Tämän ryhmän kanavat tulevat lähteestä ”{{name}}”. Ryhmän voi nimetä uudelleen ja piilottaa.",
+        "save": "Tallenna",
+        "saved": "Ryhmä ”{{name}}” on tallennettu."
+      },
+      "duplicates": {
+        "intro": "Slouchcat tunnistaa kanavat, jotka luultavasti näyttävät samaa. Päätä itse, mitkä kuuluvat yhteen.",
+        "caption": "Mahdolliset kaksoiskappaleet",
+        "empty": "Ei mahdollisia kaksoiskappaleita.",
+        "columns": {
+          "channels": "Kanavat",
+          "reason": "Syy",
+          "keep": "Ehdotus",
+          "actions": "Toiminnot"
+        },
+        "reason": {
+          "epg_id": "sama EPG-tunniste ”{{id}}”",
+          "name": "sama nimi siistimisen jälkeen",
+          "stream": "sama virran osoite"
+        },
+        "stays": "”{{name}}” säilyy",
+        "merge": "Yhdistä…",
+        "mergeLabel": "Yhdistä {{names}}",
+        "dismiss": "Ei kaksoiskappale",
+        "dismissLabel": "{{names}}: ei kaksoiskappale",
+        "dismissed": "Slouchcat muistaa: {{names}} eivät ole kaksoiskappaleita.",
+        "firstOnly": "Ensimmäiset {{shown}}/{{total}} ehdotusta.",
+        "byHand": "Muut kanavat yhdistetään käsin: valitse välilehdellä ”Kanavat” kaksi tai useampia ja paina ”Yhdistä…”. Kumoaminen: kanavan kohdassa ”Lähteet” → ”Erota omaksi kanavaksi”."
+      },
+      "merge": {
+        "title": "Yhdistä kanavat",
+        "step1": "1 · Mikä kanava säilyy?",
+        "step2": "2 · Mitä säilyvä kanava ottaa muilta?",
+        "step3": "3 · Lähteet tässä järjestyksessä",
+        "step4": "4 · Yhteenveto",
+        "noNumber": "ei numeroa",
+        "field": {
+          "name": "Nimi",
+          "logo": "Logo",
+          "number": "Numero",
+          "countryLanguageCategories": "Maa, kieli, luokka"
+        },
+        "from": "kanavalta ”{{name}}”",
+        "logoOf": "Kanavan ”{{name}}” logo",
+        "unionGroups": "Yhdistä ryhmät",
+        "unionGroupsOn": "Säilyvä kanava tulee kaikkiin yhdistettyjen kanavien ryhmiin.",
+        "unionGroupsOff": "Säilyvällä kanavalla on vain kanavan ”{{name}}” ryhmät.",
+        "stays": "”{{name}}” säilyy.",
+        "becomesMain": "”{{name}}” tulee päälähteeksi.",
+        "becomesBackup": "”{{name}}” tulee varalähteeksi {{rank}}.",
+        "favoritesMoved_one": "{{number}} suosikki siirtyy kanavalle ”{{name}}”.",
+        "favoritesMoved_other": "{{number}} suosikkia siirtyy kanavalle ”{{name}}”.",
+        "duplicatesDropped_one": "{{number}} päällekkäinen merkintä poistuu, koska profiililla on jo säilyvä kanava.",
+        "duplicatesDropped_other": "{{number}} päällekkäistä merkintää poistuu, koska profiileilla on jo säilyvä kanava.",
+        "viewers_one": "{{number}} katsoja katsoo nyt jotakin poistuvista kanavista. Yhdistämisen jälkeen toisto päättyy 5 sekunnin kuluessa.",
+        "viewers_other": "{{number}} katsojaa katsoo nyt jotakin poistuvista kanavista. Yhdistämisen jälkeen toistot päättyvät 5 sekunnin kuluessa.",
+        "action": "Yhdistä",
+        "done_one": "Kanavalla ”{{name}}” on nyt {{number}} lähde.",
+        "done_other": "Kanavalla ”{{name}}” on nyt {{number}} lähdettä tässä järjestyksessä."
       }
     },
     "editor": {
@@ -7051,12 +7281,17 @@
         "livetv_sources_refresh": {
           "name": "Päivitä kanavalista",
           "description": "Lukee lähteen kanavalistan uudelleen ja täsmäyttää sen kanavat; omat nimet, logot, numerot ja suosikit säilyvät.",
-          "trigger": "”Päivitä nyt” ja lähteen lisääminen"
+          "trigger": "”Päivitä nyt”, lähteen lisääminen, sen aikataulu ja ”Tuo lista silti”"
         },
         "livetv_logo_fetch": {
           "name": "Hae kanavalogot",
           "description": "Hakee kanavien logot rajoitetulla nopeudella palvelimen kautta ja tallentaa ne.",
           "trigger": "tuonti, jossa on uusia tai muuttuneita logoja"
+        },
+        "livetv_sources_poll": {
+          "name": "Kanavalistat aikataulun mukaan",
+          "description": "Tarkistaa joka minuutti, mitkä lähteet ovat vuorossa, ja käynnistää päivityksen jokaiselle niistä.",
+          "trigger": "Aikataulu joka minuutti: lähteet, joissa on ”Päivitä automaattisesti”"
         }
       },
       "tabs": {

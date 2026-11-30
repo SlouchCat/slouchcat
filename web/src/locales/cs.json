@@ -2696,7 +2696,8 @@
           "source_access_check": "Zdroj „{{source}}“: zkontrolujte přístup. {{reason}}",
           "source_host_mismatch": "Zdroj „{{source}}“ uvádí hostitele mimo své původy; přístupové údaje tam neodcházejí.",
           "other": "Živé TV hlásí problém od {{time}}.",
-          "multicast_no_packets": "Kanál {{channel}} od {{time}} nepřijímá žádné multicastové pakety. Pravděpodobně chybí síť pro multicast. Viz návod k instalaci."
+          "multicast_no_packets": "Kanál {{channel}} od {{time}} nepřijímá žádné multicastové pakety. Pravděpodobně chybí síť pro multicast. Viz návod k instalaci.",
+          "source_held": "Nový seznam zdroje „{{source}}“ je zadržen: najednou se změnilo příliš mnoho. Dosavadní kanály zůstávají."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
@@ -2780,7 +2781,8 @@
           "running": "probíhá…",
           "ok": "v pořádku",
           "unchanged": "beze změny",
-          "failed": "selhalo"
+          "failed": "selhalo",
+          "held": "zadrženo"
         },
         "progress": "probíhá… {{done}} z {{total}} položek",
         "singleStream": "Režim jednoho spojení",
@@ -2831,12 +2833,16 @@
           "runs": "Poslední importy",
           "noRuns": "Zatím žádný import.",
           "targets": "Pevné cíle v domácí síti",
-          "interface": "Rozhraní"
+          "interface": "Rozhraní",
+          "refresh": "Aktualizace"
         },
         "targets_one": "{{number}} pevný cíl v domácí síti",
         "targets_few": "{{number}} pevné cíle v domácí síti",
         "targets_many": "{{number}} pevného cíle v domácí síti",
-        "targets_other": "{{number}} pevných cílů v domácí síti"
+        "targets_other": "{{number}} pevných cílů v domácí síti",
+        "nextUnknown": "počítá se",
+        "heldTitle": "Nový seznam zdroje „{{name}}“ je zadržen.",
+        "heldBody": "Najednou se změnilo příliš mnoho. Slouchcat nic nepřevzal; dosavadní kanály zůstávají. Rozhodnete v posledním importu."
       },
       "test": {
         "failed": "Test selhal",
@@ -2961,7 +2967,7 @@
           "groups": "Převzít skupiny zdroje",
           "numbers": "Převzít čísla kanálů zdroje",
           "numbersHelp": "Platí jen pro nové kanály; vlastní čísla zůstanou.",
-          "refresh": "Zdroj se aktualizuje ručně („Aktualizovat teď“)."
+          "guard": "Ochrana před neúplnými seznamy je vždy zapnutá: když chybí víc než třetina kanálů nebo víc než desetina najednou změní název, Slouchcat seznam zadrží a zeptá se."
         },
         "test": {
           "help": "Slouchcat adresu jednou načte a nezmění přitom žádný kanál.",
@@ -2988,7 +2994,8 @@
           "address": "Adresa a přístup",
           "headers": "Hlavičky a user agent",
           "origins": "Původy",
-          "takeover": "Převzetí"
+          "takeover": "Převzetí",
+          "refresh": "Aktualizace"
         },
         "summary": {
           "access": "uživatel a heslo nastaveny",
@@ -3010,7 +3017,13 @@
         "confirmBody_many": "Přes tento zdroj teď sleduje {{count}} diváka. Po změně přehrávání do 5 sekund skončí a znovu se připojí.",
         "confirmBody_other": "Přes tento zdroj teď sleduje {{count}} diváků. Po změně přehrávání do 5 sekund skončí a znovu se připojí.",
         "confirmAction": "Změnit",
-        "remove": "Odebrat zdroj"
+        "remove": "Odebrat zdroj",
+        "refresh": {
+          "every": "Automaticky aktualizovat",
+          "suggestion": "Návrh: každých 24 hodin, u Xtream každých 12 hodin.",
+          "at": "Čas",
+          "atHelp": "Prázdné: kdykoli. Platí čas serveru."
+        }
       },
       "import": {
         "title": "Import",
@@ -3057,14 +3070,16 @@
         "kept": {
           "own_name": "Váš název zůstává",
           "own_logo": "Vaše logo zůstává",
-          "own_number": "Vaše číslo zůstává"
+          "own_number": "Vaše číslo zůstává",
+          "own_groups": "Vaše skupiny zůstávají"
         },
         "outcome": {
           "running": "probíhá",
           "ok": "v pořádku",
           "unchanged": "beze změny",
           "failed": "selhalo",
-          "preview": "náhled"
+          "preview": "náhled",
+          "held": "zadrženo"
         },
         "countsLine": "nové: {{new}} · změněné: {{changed}} · zmizelé: {{missing}}",
         "failedTitle": "Seznam nebylo možné přečíst: {{reason}}",
@@ -3085,7 +3100,20 @@
         "blockedLocal_few": "{{number}} položky odkazují na cíle v domácí síti mimo povolené.",
         "blockedLocal_many": "{{number}} položky odkazuje na cíle v domácí síti mimo povolené.",
         "blockedLocal_other": "{{number}} položek odkazuje na cíle v domácí síti mimo povolené.",
-        "blockedLocalBody": "Slouchcat je nevolal a nikdy se k nim nepřipojí, dokud jejich cíl pro tento zdroj nepovolíte."
+        "blockedLocalBody": "Slouchcat je nevolal a nikdy se k nim nepřipojí, dokud jejich cíl pro tento zdroj nepovolíte.",
+        "held": {
+          "missing": "Nový seznam má o {{percent}} kanálů méně než dosud. Slouchcat ho zadržel a žádný kanál neskryl.",
+          "renamed_one": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
+          "renamed_few": "V novém seznamu mají {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
+          "renamed_many": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
+          "renamed_other": "V novém seznamu má {{after}} z {{before}} kanálů najednou jiný název. Slouchcat seznam zadržel a nic nezměnil.",
+          "body": "Pokud ho přesto převezmete, Slouchcat použije přesně tento seznam. Pokud ho necháte být, zůstane vše jako dosud až do další aktualizace.",
+          "apply": "Přesto převzít seznam",
+          "keep": "Nechat být",
+          "applying": "Seznam zdroje „{{name}}“ se přebírá.",
+          "applied": "Seznam se přebírá. Průběh uvidíte u zdroje.",
+          "toSource": "Ke zdroji"
+        }
       },
       "channels": {
         "title": "Kanály",
@@ -3105,7 +3133,9 @@
           "sort": "Řadit",
           "all": "Vše",
           "allSources": "Všechny zdroje",
-          "allCategories": "Všechny kategorie"
+          "allCategories": "Všechny kategorie",
+          "group": "Skupina",
+          "allGroups": "Všechny skupiny"
         },
         "sort": {
           "number": "Číslo",
@@ -3129,7 +3159,8 @@
           "category": "Kategorie",
           "sources": "Zdroje",
           "status": "Stav",
-          "enabled": "Aktivní"
+          "enabled": "Aktivní",
+          "choose": "Výběr"
         },
         "inSource": "Zdroj: {{name}}",
         "sourcesValue_one": "{{number}} (aktivní: {{name}})",
@@ -3161,7 +3192,14 @@
         "disableBody_many": "{{count}} diváka sleduje dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
         "disableBody_other": "{{count}} diváků sleduje dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
         "disable": "Skrýt",
-        "disableAndEnd": "Skrýt a hned ukončit"
+        "disableAndEnd": "Skrýt a hned ukončit",
+        "tabs": {
+          "label": "Kanály, skupiny a duplicity",
+          "channels": "Kanály",
+          "groups": "Skupiny",
+          "duplicates": "Duplicity"
+        },
+        "chooseLabel": "Vybrat {{name}}"
       },
       "editor": {
         "close": "Zavřít kanál",
@@ -3194,10 +3232,8 @@
         "logoUrlHelp": "Jen veřejné adresy; obrázek stáhne server.",
         "logoAfterSave": "Vlastní adresa se zobrazí po uložení.",
         "noGroups": "Žádné skupiny",
-        "groupsHelp": "Skupiny pocházejí ze zdrojů; vlastní skupiny přijdou později.",
+        "groupsHelp": "Vlastní skupiny a skupiny ze zdrojů. Co zde vyberete, si kanál ponechá i při aktualizacích.",
         "streamsSummary_one": "{{number}} zdroj, aktivní: {{name}}",
-        "streamsSummary_few": "{{number}} zdroje, aktivní: {{name}}",
-        "streamsSummary_many": "{{number}} zdroje, aktivní: {{name}}",
         "streamsSummary_other": "{{number}} zdrojů, aktivní: {{name}}",
         "streamsHelp": "Když první zdroj selže, Slouchcat při dalším zapnutí použije další.",
         "rank": "{{rank}}. {{name}}",
@@ -3219,30 +3255,55 @@
         "noAudio": "Kanál nemá zvuk",
         "noVideo": "Kanál nemá obraz",
         "availabilitySummary_one": "{{state}}, {{count}} výpadek za 7 dní",
-        "availabilitySummary_few": "{{state}}, {{count}} výpadky za 7 dní",
-        "availabilitySummary_many": "{{state}}, {{count}} výpadku za 7 dní",
         "availabilitySummary_other": "{{state}}, {{count}} výpadků za 7 dní",
         "openDiagnostics": "Otevřít diagnostiku",
         "favorites_one": "{{number}}× v oblíbených",
-        "favorites_few": "{{number}}× v oblíbených",
-        "favorites_many": "{{number}}× v oblíbených",
         "favorites_other": "{{number}}× v oblíbených",
         "save": "Uložit",
         "saved": "„{{name}}“ je uložen.",
         "endNow": "Ukončit hned…",
         "endNowTitle": "Hned ukončit vše, co běží na kanálu {{name}}?",
         "endNowBody_one": "{{count}} divák uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
-        "endNowBody_few": "{{count}} diváci uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
-        "endNowBody_many": "{{count}} diváka uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
         "endNowBody_other": "{{count}} diváků uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
         "endNowAction": "Ukončit hned",
         "delete": "Smazat kanál",
         "deleteTitle": "Smazat kanál „{{name}}“?",
         "deleteBody_one": "{{count}} profil ho má v oblíbených; tato položka se ztratí.",
+        "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
+        "deleted": "„{{name}}“ je smazán.",
+        "groups": "Skupiny kanálu",
+        "groupHidden": "skryto před diváky",
+        "noGroupsYet": "Zatím žádné skupiny.",
+        "toGroups": "Vytvořit skupiny",
+        "logoUpload": "Nahrát soubor",
+        "logoUploaded": "nahraný soubor",
+        "logoPick": "Vybrat soubor",
+        "logoReplace": "Vybrat jiný soubor",
+        "logoPicked": "Vybráno: {{name}}. Soubor se nahraje po kliknutí na „Uložit“.",
+        "logoStored": "Nahrané logo je uložené.",
+        "logoNone": "Zatím není vybrán žádný soubor.",
+        "logoUploadHelp": "Pouze PNG, nejvýše 10 MB a 4096 pixelů na stranu. Slouchcat obrázek před použitím zkontroluje.",
+        "logoTooLarge": "Soubor je větší než 10 MB.",
+        "split": "Oddělit jako samostatný kanál",
+        "splitLabel": "Oddělit {{name}} jako samostatný kanál",
+        "splitTitle": "Oddělit „{{name}}“ jako samostatný kanál?",
+        "splitBody": "Ze zdroje se stane nový kanál s názvem ze seznamu. Oblíbené zůstanou u „{{name}}“.",
+        "splitViewers_one": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
+        "splitViewers_other": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
+        "splitAction": "Oddělit",
+        "splitDone": "„{{name}}“ je teď samostatný kanál.",
+        "streamsSummary_few": "{{number}} zdroje, aktivní: {{name}}",
+        "streamsSummary_many": "{{number}} zdroje, aktivní: {{name}}",
+        "availabilitySummary_few": "{{state}}, {{count}} výpadky za 7 dní",
+        "availabilitySummary_many": "{{state}}, {{count}} výpadku za 7 dní",
+        "favorites_few": "{{number}}× v oblíbených",
+        "favorites_many": "{{number}}× v oblíbených",
+        "endNowBody_few": "{{count}} diváci uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
+        "endNowBody_many": "{{count}} diváka uvidí „Kanál není dostupný“. Kanál se přitom skryje.",
         "deleteBody_few": "{{count}} profily ho mají v oblíbených; tyto položky se ztratí.",
         "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
-        "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
-        "deleted": "„{{name}}“ je smazán."
+        "splitViewers_few": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund.",
+        "splitViewers_many": "Pokud kanál právě běží přes tento zdroj, skončí {{count}} přehrávání do 5 sekund."
       },
       "streams": {
         "title": "Aktivní streamy",
@@ -3607,6 +3668,213 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "jen ručně",
+        "weekly": "týdně",
+        "hours_one": "každou hodinu",
+        "hours_few": "každé {{count}} hodiny",
+        "hours_many": "každých {{count}} hodiny",
+        "hours_other": "každých {{count}} hodin",
+        "minutes_one": "každou minutu",
+        "minutes_few": "každé {{count}} minuty",
+        "minutes_many": "každých {{count}} minuty",
+        "minutes_other": "každých {{count}} minut",
+        "at": "{{every}} v {{time}}"
+      },
+      "bulk": {
+        "label": "Hromadné úpravy",
+        "chosen_one": "Vybráno: {{number}}",
+        "chosen_few": "Vybráno: {{number}}",
+        "chosen_many": "Vybráno: {{number}}",
+        "chosen_other": "Vybráno: {{number}}",
+        "allChosen_one": "Vybrán {{number}} výsledek",
+        "allChosen_few": "Vybrány všechny {{number}} výsledky",
+        "allChosen_many": "Vybráno všech {{number}} výsledku",
+        "allChosen_other": "Vybráno všech {{number}} výsledků",
+        "chooseAll_one": "Vybrat {{number}} výsledek",
+        "chooseAll_few": "Vybrat všechny {{number}} výsledky",
+        "chooseAll_many": "Vybrat všech {{number}} výsledku",
+        "chooseAll_other": "Vybrat všech {{number}} výsledků",
+        "clear": "Zrušit výběr",
+        "button": {
+          "enable": "Aktivovat",
+          "disable": "Deaktivovat",
+          "add_group": "Přidat do skupiny…",
+          "remove_group": "Odebrat ze skupiny…",
+          "country": "Země…",
+          "language": "Jazyk…",
+          "category": "Kategorie…",
+          "numbers": "Přidělit čísla…",
+          "merge": "Sloučit…"
+        },
+        "title": {
+          "enable": "Aktivovat kanály",
+          "disable": "Deaktivovat kanály",
+          "add_group": "Přidat do skupiny",
+          "remove_group": "Odebrat ze skupiny",
+          "country": "Nastavit zemi",
+          "language": "Nastavit jazyk",
+          "category": "Kategorie",
+          "numbers": "Přidělit čísla"
+        },
+        "appliesTo_one": "Platí pro {{number}} kanál.",
+        "appliesTo_few": "Platí pro {{number}} kanály.",
+        "appliesTo_many": "Platí pro {{number}} kanálu.",
+        "appliesTo_other": "Platí pro {{number}} kanálů.",
+        "appliesToMatches_one": "Platí pro {{number}} kanál (všechny výsledky filtrů).",
+        "appliesToMatches_few": "Platí pro {{number}} kanály (všechny výsledky filtrů).",
+        "appliesToMatches_many": "Platí pro {{number}} kanálu (všechny výsledky filtrů).",
+        "appliesToMatches_other": "Platí pro {{number}} kanálů (všechny výsledky filtrů).",
+        "apply": "Použít",
+        "assign": "Přidělit čísla",
+        "close": "Zavřít",
+        "enableBody": "Kanály se zobrazí divákům; kanály bez zdroje zůstanou vypnuté.",
+        "disableBody": "Deaktivace kanály hned skryje pro vše nové a nic běžícího neukončí: přehrávání pokračuje, dokud divák neodejde, nejvýše 12 hodin. Okamžitě ukončit můžete u jednotlivého kanálu.",
+        "group": "Skupina",
+        "noGroups": "Zatím žádné skupiny. Vytvořte nějakou na kartě „Skupiny“.",
+        "countryHelp": "Dvě písmena, například CZ. Prázdné pole zemi odebere.",
+        "languageHelp": "Kód jazyka, například cs. Prázdné pole jazyk odebere.",
+        "categoryMode": "Co se stane",
+        "categoryAdd": "Přidat kategorii",
+        "categoryRemove": "Odebrat kategorii",
+        "start": "Čísla od",
+        "step": "Krok",
+        "existing": "Stávající čísla",
+        "overwrite": "přepsat",
+        "fill": "doplnit jen prázdná",
+        "order": "V aktuálním řazení ({{sort}}). Číslo určuje pořadí; kanály bez čísla následují abecedně.",
+        "changed_one": "{{number}} kanál změněn.",
+        "changed_few": "{{number}} kanály změněny.",
+        "changed_many": "{{number}} kanálu změněno.",
+        "changed_other": "{{number}} kanálů změněno.",
+        "numbered_one": "{{number}} číslo přiděleno.",
+        "numbered_few": "{{number}} čísla přidělena.",
+        "numbered_many": "{{number}} čísla přiděleno.",
+        "numbered_other": "{{number}} čísel přiděleno.",
+        "partial_one": "{{number}} kanál zůstal beze změny:",
+        "partial_few": "{{number}} kanály zůstaly beze změny:",
+        "partial_many": "{{number}} kanálu zůstalo beze změny:",
+        "partial_other": "{{number}} kanálů zůstalo beze změny:",
+        "numberTaken": "{{name}}: číslo {{number}} už má {{other}}.",
+        "otherError": "{{name}}: nezměněno ({{code}}).",
+        "more": "… a {{number}} dalších."
+      },
+      "groups": {
+        "intro": "Skupiny řadí kanály pro diváky. Nejsou to oprávnění: kdo smí sledovat živé TV, vidí všechny aktivní kanály.",
+        "add": "Přidat skupinu",
+        "addTitle": "Přidat skupinu",
+        "editTitle": "Upravit skupinu „{{name}}“",
+        "close": "Zavřít skupinu",
+        "caption": "Skupiny kanálů",
+        "empty": "Žádné skupiny.",
+        "columns": {
+          "name": "Název",
+          "origin": "Původ",
+          "channels": "Kanály",
+          "visible": "Viditelná pro diváky",
+          "order": "Pořadí",
+          "actions": "Akce"
+        },
+        "own": "vlastní",
+        "fromSource": "ze zdroje „{{name}}“",
+        "sourceKey": "kategorie „{{key}}“",
+        "visibleLabel": "{{name}} viditelná pro diváky",
+        "shown": "„{{name}}“ je pro diváky viditelná.",
+        "hidden": "„{{name}}“ je před diváky skrytá.",
+        "edit": "Upravit",
+        "editLabel": "Upravit {{name}}",
+        "delete": "Smazat",
+        "deleteLabel": "Smazat {{name}}",
+        "deleteTitle": "Smazat skupinu „{{name}}“?",
+        "deleteBody_one": "{{number}} kanál zůstane; zmizí jen skupina.",
+        "deleteBody_few": "{{number}} kanály zůstanou; zmizí jen skupina.",
+        "deleteBody_many": "{{number}} kanálu zůstane; zmizí jen skupina.",
+        "deleteBody_other": "{{number}} kanálů zůstane; zmizí jen skupina.",
+        "deleted": "Skupina „{{name}}“ je smazána.",
+        "sourceNote": "Skupiny ze zdrojů lze přejmenovat (vlastní název při aktualizacích zůstane) a skrýt, ale ne smazat, dokud je zdroj dodává.",
+        "name": "Název",
+        "nameKept": "Vlastní název při aktualizacích zůstane.",
+        "nameMissing": "Zadejte název skupiny.",
+        "visible": "Viditelná pro diváky",
+        "channels": "Kanály skupiny",
+        "search": "Hledat kanály",
+        "results_one": "{{number}} výsledek",
+        "results_few": "{{number}} výsledky",
+        "results_many": "{{number}} výsledku",
+        "results_other": "{{number}} výsledků",
+        "chosen_one": "Vybráno: {{number}} kanál",
+        "chosen_few": "Vybráno: {{number}} kanály",
+        "chosen_many": "Vybráno: {{number}} kanálu",
+        "chosen_other": "Vybráno: {{number}} kanálů",
+        "noneChosen": "Zatím nejsou vybrány žádné kanály.",
+        "unpick": "Odebrat {{name}} ze skupiny",
+        "sourceChannels": "Kanály této skupiny dodává zdroj „{{name}}“. Skupinu můžete přejmenovat a skrýt.",
+        "save": "Uložit",
+        "saved": "Skupina „{{name}}“ je uložena."
+      },
+      "duplicates": {
+        "intro": "Slouchcat rozpozná kanály, které nejspíš vysílají totéž. O tom, co patří k sobě, rozhodujete vy.",
+        "caption": "Možné duplicity",
+        "empty": "Žádné možné duplicity.",
+        "columns": {
+          "channels": "Kanály",
+          "reason": "Důvod",
+          "keep": "Návrh",
+          "actions": "Akce"
+        },
+        "reason": {
+          "epg_id": "stejné ID EPG „{{id}}“",
+          "name": "stejný název po očištění",
+          "stream": "stejná adresa streamu"
+        },
+        "stays": "„{{name}}“ zůstane",
+        "merge": "Sloučit…",
+        "mergeLabel": "Sloučit {{names}}",
+        "dismiss": "Není duplicita",
+        "dismissLabel": "{{names}}: není duplicita",
+        "dismissed": "Slouchcat si pamatuje: {{names}} nejsou duplicity.",
+        "firstOnly": "Prvních {{shown}} z {{total}} návrhů.",
+        "byHand": "Další kanály sloučíte ručně: na kartě „Kanály“ vyberte dva nebo více a klikněte na „Sloučit…“. Vrácení zpět: v kanálu v části „Zdroje“ → „Oddělit jako samostatný kanál“."
+      },
+      "merge": {
+        "title": "Sloučit kanály",
+        "step1": "1 · Který kanál zůstane?",
+        "step2": "2 · Co převezme kanál, který zůstane?",
+        "step3": "3 · Zdroje v tomto pořadí",
+        "step4": "4 · Shrnutí",
+        "noNumber": "bez čísla",
+        "field": {
+          "name": "Název",
+          "logo": "Logo",
+          "number": "Číslo",
+          "countryLanguageCategories": "Země, jazyk, kategorie"
+        },
+        "from": "z kanálu „{{name}}“",
+        "logoOf": "Logo kanálu „{{name}}“",
+        "unionGroups": "Spojit skupiny",
+        "unionGroupsOn": "Kanál, který zůstane, bude ve všech skupinách sloučených kanálů.",
+        "unionGroupsOff": "Kanál, který zůstane, si ponechá jen skupiny kanálu „{{name}}“.",
+        "stays": "„{{name}}“ zůstane.",
+        "becomesMain": "„{{name}}“ bude hlavním zdrojem.",
+        "becomesBackup": "„{{name}}“ bude záložním zdrojem {{rank}}.",
+        "favoritesMoved_one": "{{number}} oblíbená položka přejde na „{{name}}“.",
+        "favoritesMoved_few": "{{number}} oblíbené položky přejdou na „{{name}}“.",
+        "favoritesMoved_many": "{{number}} oblíbené položky přejde na „{{name}}“.",
+        "favoritesMoved_other": "{{number}} oblíbených položek přejde na „{{name}}“.",
+        "duplicatesDropped_one": "{{number}} zdvojená položka odpadne, protože profil už kanál, který zůstane, má.",
+        "duplicatesDropped_few": "{{number}} zdvojené položky odpadnou, protože profily už kanál, který zůstane, mají.",
+        "duplicatesDropped_many": "{{number}} zdvojené položky odpadne, protože profily už kanál, který zůstane, mají.",
+        "duplicatesDropped_other": "{{number}} zdvojených položek odpadne, protože profily už kanál, který zůstane, mají.",
+        "viewers_one": "Právě {{number}} divák sleduje jeden z rušených kanálů. Se sloučením skončí přehrávání do 5 sekund.",
+        "viewers_few": "Právě {{number}} diváci sledují jeden z rušených kanálů. Se sloučením skončí přehrávání do 5 sekund.",
+        "viewers_many": "Právě {{number}} diváka sleduje jeden z rušených kanálů. Se sloučením skončí přehrávání do 5 sekund.",
+        "viewers_other": "Právě {{number}} diváků sleduje jeden z rušených kanálů. Se sloučením skončí přehrávání do 5 sekund.",
+        "action": "Sloučit",
+        "done_one": "„{{name}}“ má teď {{number}} zdroj.",
+        "done_few": "„{{name}}“ má teď {{number}} zdroje v tomto pořadí.",
+        "done_many": "„{{name}}“ má teď {{number}} zdroje v tomto pořadí.",
+        "done_other": "„{{name}}“ má teď {{number}} zdrojů v tomto pořadí."
       }
     },
     "editor": {
@@ -7587,12 +7855,17 @@
         "livetv_sources_refresh": {
           "name": "Aktualizovat seznam kanálů",
           "description": "Znovu načte seznam kanálů zdroje a porovná jeho kanály; vlastní názvy, loga, čísla a oblíbené zůstanou.",
-          "trigger": "„Aktualizovat teď“ a přidání zdroje"
+          "trigger": "„Aktualizovat teď“, přidání zdroje, jeho plán a „Přesto převzít seznam“"
         },
         "livetv_logo_fetch": {
           "name": "Stáhnout loga kanálů",
           "description": "Stahuje loga kanálů se zpomalením přes server a ukládá je.",
           "trigger": "import s novými nebo změněnými logy"
+        },
+        "livetv_sources_poll": {
+          "name": "Seznamy kanálů podle plánu",
+          "description": "Každou minutu zkontroluje, které zdroje jsou na řadě, a pro každý z nich spustí aktualizaci.",
+          "trigger": "Plán každou minutu: zdroje s „Automaticky aktualizovat“"
         }
       },
       "tabs": {

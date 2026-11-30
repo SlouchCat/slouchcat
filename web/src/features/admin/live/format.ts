@@ -5,6 +5,7 @@ import { formatBitrate } from '@/lib/format';
 import type {
   AdminLiveChannelStatus,
   LiveAttention,
+  LiveSourceRefresh,
   LiveEvent,
   LiveStreamParams,
   LiveUdpCounters,
@@ -203,6 +204,7 @@ const ATTENTION_KINDS = new Set([
   'source_access_check',
   'source_host_mismatch',
   'multicast_no_packets',
+  'source_held',
 ]);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
@@ -294,3 +296,33 @@ export const channelLabel = (ingest: {
   [ingest.number, ingest.channelName ?? `#${ingest.channelId}`]
     .filter((part) => part !== undefined)
     .join(' ');
+
+/** The intervals of «Automatisch aktualisieren» in minutes (LA-03 step 5, stage 1b); 0 = by hand. */
+export const REFRESH_INTERVALS = [360, 720, 1440, 10080, 0] as const;
+
+/** «06:00» of a minute of the day. */
+export function minuteText(minute: number, locale: string): string {
+  const date = new Date(2000, 0, 1, Math.floor(minute / 60), minute % 60);
+  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(date);
+}
+
+/** «alle 6 Stunden», «wöchentlich», «alle 90 Minuten»: an interval of the refresh. */
+export function intervalText(t: TFunction, minutes: number): string {
+  if (minutes === 0) return t('admin.live.refresh.byHand');
+  if (minutes === 10080) return t('admin.live.refresh.weekly');
+  if (minutes % 60 === 0) return t('admin.live.refresh.hours', { count: minutes / 60 });
+  return t('admin.live.refresh.minutes', { count: minutes });
+}
+
+/** «alle 24 Stunden um 06:00» or «nur von Hand» (LA-02, LA-03 «Aktualisierung · …»). */
+export function refreshText(
+  t: TFunction,
+  refresh: LiveSourceRefresh | undefined,
+  locale: string,
+): string {
+  if (!refresh) return t('admin.live.refresh.byHand');
+  const every = intervalText(t, refresh.everyMinutes);
+  return refresh.atMinute === undefined
+    ? every
+    : t('admin.live.refresh.at', { every, time: minuteText(refresh.atMinute, locale) });
+}

@@ -2456,7 +2456,8 @@
           "source_access_check": "來源「{{source}}」：請檢查存取資訊。{{reason}}",
           "source_host_mismatch": "來源「{{source}}」指向原始站點以外的主機；登入資訊不會傳送到這些主機。",
           "other": "電視直播自 {{time}} 起有提示。",
-          "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到群播封包。可能缺少用於群播的網路。請參閱安裝指南。"
+          "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到群播封包。可能缺少用於群播的網路。請參閱安裝指南。",
+          "source_held": "來源「{{source}}」的新清單已暫緩：一次變動太多。先前的頻道保持不變。"
         },
         "link": {
           "diagnostics": "開啟診斷",
@@ -2531,7 +2532,8 @@
           "running": "進行中…",
           "ok": "正常",
           "unchanged": "沒有變更",
-          "failed": "失敗"
+          "failed": "失敗",
+          "held": "已暫緩"
         },
         "progress": "進行中… {{done}} / {{total}} 個項目",
         "singleStream": "單一連線模式",
@@ -2570,9 +2572,13 @@
           "runs": "最近的匯入",
           "noRuns": "還沒有匯入。",
           "targets": "家用網路中的固定目標",
-          "interface": "網路介面"
+          "interface": "網路介面",
+          "refresh": "更新"
         },
-        "targets_other": "家用網路中的 {{number}} 個固定目標"
+        "targets_other": "家用網路中的 {{number}} 個固定目標",
+        "nextUnknown": "計算中",
+        "heldTitle": "來源「{{name}}」的新清單已暫緩。",
+        "heldBody": "一次變動太多。Slouchcat 沒有套用任何內容；先前的頻道保持不變。請在最近的匯入中決定如何處理。"
       },
       "test": {
         "failed": "測試失敗",
@@ -2697,7 +2703,7 @@
           "groups": "套用來源的群組",
           "numbers": "套用來源的頻道編號",
           "numbersHelp": "僅適用於新頻道；自訂編號保持不變。",
-          "refresh": "這個來源需手動更新（「立即更新」）。"
+          "guard": "防止清單不完整的保護一律開啟：如果超過三分之一的頻道遺失，或超過十分之一的頻道同時改名，Slouchcat 會暫緩這份清單並詢問你。"
         },
         "test": {
           "help": "Slouchcat 會擷取一次這個網址，不會變更任何頻道。",
@@ -2724,7 +2730,8 @@
           "address": "網址和存取",
           "headers": "標頭和 User-Agent",
           "origins": "原始站點",
-          "takeover": "套用"
+          "takeover": "套用",
+          "refresh": "更新"
         },
         "summary": {
           "access": "已設定使用者名稱和密碼",
@@ -2737,7 +2744,13 @@
         "confirmTitle": "要重新建立這個來源的接收嗎？",
         "confirmBody_other": "目前有 {{count}} 位觀眾正透過這個來源收看。變更後，播放將在 5 秒內結束並重新連線。",
         "confirmAction": "變更",
-        "remove": "移除來源"
+        "remove": "移除來源",
+        "refresh": {
+          "every": "自動更新",
+          "suggestion": "建議：每 24 小時，Xtream 每 12 小時。",
+          "at": "時間",
+          "atHelp": "留空：任何時間。以伺服器時間為準。"
+        }
       },
       "import": {
         "title": "匯入",
@@ -2784,14 +2797,16 @@
         "kept": {
           "own_name": "保留你的名稱",
           "own_logo": "保留你的標誌",
-          "own_number": "保留你的編號"
+          "own_number": "保留你的編號",
+          "own_groups": "保留你的群組"
         },
         "outcome": {
           "running": "進行中",
           "ok": "正常",
           "unchanged": "沒有變更",
           "failed": "失敗",
-          "preview": "預覽"
+          "preview": "預覽",
+          "held": "已暫緩"
         },
         "countsLine": "{{new}} 個新增 · {{changed}} 個已變更 · {{missing}} 個已消失",
         "failedTitle": "無法讀取清單：{{reason}}",
@@ -2803,7 +2818,17 @@
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
         "deleted": "已刪除「{{name}}」。",
         "blockedLocal_other": "{{number}} 個項目指向家用網路中未獲允許的目標。",
-        "blockedLocalBody": "Slouchcat 沒有存取這些項目；在你為這個來源允許其目標之前，也絕不會連線到它們。"
+        "blockedLocalBody": "Slouchcat 沒有存取這些項目；在你為這個來源允許其目標之前，也絕不會連線到它們。",
+        "held": {
+          "missing": "新清單的頻道比先前少了 {{percent}}。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
+          "renamed_other": "新清單中 {{before}} 個頻道裡有 {{after}} 個同時改了名稱。Slouchcat 已暫緩這份清單，沒有做任何變更。",
+          "body": "如果仍要套用，Slouchcat 會完全依照這份清單執行。如果維持現狀，在下次更新之前一切照舊。",
+          "apply": "仍然套用此清單",
+          "keep": "維持現狀",
+          "applying": "正在套用「{{name}}」的清單。",
+          "applied": "正在套用清單。可在來源中查看進度。",
+          "toSource": "前往來源"
+        }
       },
       "channels": {
         "title": "頻道",
@@ -2823,7 +2848,9 @@
           "sort": "排序",
           "all": "全部",
           "allSources": "所有來源",
-          "allCategories": "所有分類"
+          "allCategories": "所有分類",
+          "group": "群組",
+          "allGroups": "所有群組"
         },
         "sort": {
           "number": "編號",
@@ -2844,7 +2871,8 @@
           "category": "分類",
           "sources": "來源",
           "status": "狀態",
-          "enabled": "已啟用"
+          "enabled": "已啟用",
+          "choose": "選取"
         },
         "inSource": "來源：{{name}}",
         "sourcesValue_other": "{{number}}（目前：{{name}}）",
@@ -2867,7 +2895,14 @@
         "disableTitle": "要隱藏 {{name}} 嗎？",
         "disableBody_other": "{{count}} 位觀眾會繼續收看，最長 12 小時。隱藏並不是安全措施。",
         "disable": "隱藏",
-        "disableAndEnd": "隱藏並立即結束"
+        "disableAndEnd": "隱藏並立即結束",
+        "tabs": {
+          "label": "頻道、群組和重複項目",
+          "channels": "頻道",
+          "groups": "群組",
+          "duplicates": "重複項目"
+        },
+        "chooseLabel": "選取 {{name}}"
       },
       "editor": {
         "close": "關閉頻道",
@@ -2900,7 +2935,7 @@
         "logoUrlHelp": "僅限公開網址；伺服器會擷取圖片。",
         "logoAfterSave": "自訂網址會在儲存後顯示。",
         "noGroups": "沒有群組",
-        "groupsHelp": "群組來自來源；自訂群組將於日後提供。",
+        "groupsHelp": "自訂群組和來自來源的群組。在這裡選擇的群組，頻道在更新後也會保留。",
         "streamsSummary_other": "{{number}} 個來源，目前：{{name}}",
         "streamsHelp": "如果第一個來源發生故障，Slouchcat 會在下次開啟頻道時改用下一個來源。",
         "rank": "{{rank}}. {{name}}",
@@ -2933,7 +2968,27 @@
         "delete": "刪除頻道",
         "deleteTitle": "要刪除頻道「{{name}}」嗎？",
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
-        "deleted": "已刪除「{{name}}」。"
+        "deleted": "已刪除「{{name}}」。",
+        "groups": "頻道的群組",
+        "groupHidden": "對觀眾隱藏",
+        "noGroupsYet": "還沒有群組。",
+        "toGroups": "建立群組",
+        "logoUpload": "上傳檔案",
+        "logoUploaded": "上傳的檔案",
+        "logoPick": "選擇檔案",
+        "logoReplace": "選擇其他檔案",
+        "logoPicked": "已選擇：{{name}}。按下「儲存」後上傳。",
+        "logoStored": "已儲存上傳的標誌。",
+        "logoNone": "尚未選擇檔案。",
+        "logoUploadHelp": "僅限 PNG，最大 10 MB，每邊最多 4096 像素。Slouchcat 會在套用前檢查圖片。",
+        "logoTooLarge": "檔案超過 10 MB。",
+        "split": "分離為獨立頻道",
+        "splitLabel": "將 {{name}} 分離為獨立頻道",
+        "splitTitle": "要將「{{name}}」分離為獨立頻道嗎？",
+        "splitBody": "這個來源會成為新頻道，並使用清單中的名稱。收藏會保留在「{{name}}」。",
+        "splitViewers_other": "如果頻道目前透過這個來源播放，{{count}} 個播放會在 5 秒內結束。",
+        "splitAction": "分離",
+        "splitDone": "「{{name}}」現在是獨立頻道。"
       },
       "streams": {
         "title": "使用中的串流",
@@ -3238,6 +3293,162 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "僅限手動",
+        "weekly": "每週",
+        "hours_other": "每 {{count}} 小時",
+        "minutes_other": "每 {{count}} 分鐘",
+        "at": "{{every}}，於 {{time}}"
+      },
+      "bulk": {
+        "label": "批次編輯",
+        "chosen_other": "已選取 {{number}} 個",
+        "allChosen_other": "已選取全部 {{number}} 個結果",
+        "chooseAll_other": "選取全部 {{number}} 個結果",
+        "clear": "取消選取",
+        "button": {
+          "enable": "啟用",
+          "disable": "停用",
+          "add_group": "加入群組…",
+          "remove_group": "從群組移除…",
+          "country": "國家/地區…",
+          "language": "語言…",
+          "category": "分類…",
+          "numbers": "指派編號…",
+          "merge": "合併…"
+        },
+        "title": {
+          "enable": "啟用頻道",
+          "disable": "停用頻道",
+          "add_group": "加入群組",
+          "remove_group": "從群組移除",
+          "country": "設定國家/地區",
+          "language": "設定語言",
+          "category": "分類",
+          "numbers": "指派編號"
+        },
+        "appliesTo_other": "適用於 {{number}} 個頻道。",
+        "appliesToMatches_other": "適用於 {{number}} 個頻道（篩選條件的所有結果）。",
+        "apply": "套用",
+        "assign": "指派編號",
+        "close": "關閉",
+        "enableBody": "這些頻道會對觀眾顯示；沒有來源的頻道維持停用。",
+        "disableBody": "停用會立即對所有新的播放隱藏這些頻道，但不會結束進行中的播放：播放會持續到觀眾離開，最長 12 小時。如需立即結束，請在個別頻道中操作。",
+        "group": "群組",
+        "noGroups": "還沒有群組。請在「群組」分頁中建立一個。",
+        "countryHelp": "兩個字母，例如 CH。留空則移除國家/地區。",
+        "languageHelp": "語言代碼，例如 de。留空則移除語言。",
+        "categoryMode": "執行方式",
+        "categoryAdd": "新增分類",
+        "categoryRemove": "移除分類",
+        "start": "起始編號",
+        "step": "間隔",
+        "existing": "現有編號",
+        "overwrite": "覆寫",
+        "fill": "只填入空白的",
+        "order": "依目前的排序（{{sort}}）。編號決定順序；沒有編號的頻道依字母順序排在後面。",
+        "changed_other": "已變更 {{number}} 個頻道。",
+        "numbered_other": "已指派 {{number}} 個編號。",
+        "partial_other": "{{number}} 個頻道未變更：",
+        "numberTaken": "{{name}}：編號 {{number}} 已由 {{other}} 使用。",
+        "otherError": "{{name}}：未變更（{{code}}）。",
+        "more": "… 以及另外 {{number}} 個。"
+      },
+      "groups": {
+        "intro": "群組用來為觀眾整理頻道。群組不是權限：凡是可以收看電視直播的人，都能看到所有已啟用的頻道。",
+        "add": "新增群組",
+        "addTitle": "新增群組",
+        "editTitle": "編輯群組「{{name}}」",
+        "close": "關閉群組",
+        "caption": "頻道群組",
+        "empty": "沒有群組。",
+        "columns": {
+          "name": "名稱",
+          "origin": "出處",
+          "channels": "頻道",
+          "visible": "對觀眾顯示",
+          "order": "順序",
+          "actions": "動作"
+        },
+        "own": "自訂",
+        "fromSource": "來自來源「{{name}}」",
+        "sourceKey": "分類「{{key}}」",
+        "visibleLabel": "{{name}} 對觀眾顯示",
+        "shown": "「{{name}}」已對觀眾顯示。",
+        "hidden": "「{{name}}」已對觀眾隱藏。",
+        "edit": "編輯",
+        "editLabel": "編輯 {{name}}",
+        "delete": "刪除",
+        "deleteLabel": "刪除 {{name}}",
+        "deleteTitle": "要刪除群組「{{name}}」嗎？",
+        "deleteBody_other": "{{number}} 個頻道會保留；只刪除群組。",
+        "deleted": "已刪除群組「{{name}}」。",
+        "sourceNote": "來自來源的群組可以重新命名（自訂名稱在更新後保留）和隱藏，但只要來源仍提供，就無法刪除。",
+        "name": "名稱",
+        "nameKept": "自訂名稱在更新後保留。",
+        "nameMissing": "請為群組命名。",
+        "visible": "對觀眾顯示",
+        "channels": "群組中的頻道",
+        "search": "搜尋頻道",
+        "results_other": "{{number}} 個結果",
+        "chosen_other": "已選擇：{{number}} 個頻道",
+        "noneChosen": "尚未選擇頻道。",
+        "unpick": "將 {{name}} 移出群組",
+        "sourceChannels": "這個群組的頻道由來源「{{name}}」提供。你可以重新命名和隱藏這個群組。",
+        "save": "儲存",
+        "saved": "已儲存群組「{{name}}」。"
+      },
+      "duplicates": {
+        "intro": "Slouchcat 會找出可能播放相同內容的頻道。由你決定哪些屬於同一個頻道。",
+        "caption": "可能的重複項目",
+        "empty": "沒有可能的重複項目。",
+        "columns": {
+          "channels": "頻道",
+          "reason": "原因",
+          "keep": "建議",
+          "actions": "動作"
+        },
+        "reason": {
+          "epg_id": "相同的 EPG ID「{{id}}」",
+          "name": "整理後名稱相同",
+          "stream": "相同的串流網址"
+        },
+        "stays": "保留「{{name}}」",
+        "merge": "合併…",
+        "mergeLabel": "合併 {{names}}",
+        "dismiss": "不是重複項目",
+        "dismissLabel": "{{names}}：不是重複項目",
+        "dismissed": "Slouchcat 已記住：{{names}} 不是重複項目。",
+        "firstOnly": "前 {{shown}} 個建議，共 {{total}} 個。",
+        "byHand": "其他頻道請手動合併：在「頻道」分頁中選取兩個以上的頻道，然後按下「合併…」。如需復原：在頻道的「來源」下 → 「分離為獨立頻道」。"
+      },
+      "merge": {
+        "title": "合併頻道",
+        "step1": "1 · 要保留哪個頻道？",
+        "step2": "2 · 保留的頻道要沿用哪些內容？",
+        "step3": "3 · 依此順序排列的來源",
+        "step4": "4 · 摘要",
+        "noNumber": "沒有編號",
+        "field": {
+          "name": "名稱",
+          "logo": "標誌",
+          "number": "編號",
+          "countryLanguageCategories": "國家/地區、語言、分類"
+        },
+        "from": "來自「{{name}}」",
+        "logoOf": "「{{name}}」的標誌",
+        "unionGroups": "合併群組",
+        "unionGroupsOn": "保留的頻道會加入所有被合併頻道的群組。",
+        "unionGroupsOff": "保留的頻道只保留「{{name}}」的群組。",
+        "stays": "保留「{{name}}」。",
+        "becomesMain": "「{{name}}」成為主要來源。",
+        "becomesBackup": "「{{name}}」成為備用來源 {{rank}}。",
+        "favoritesMoved_other": "{{number}} 個收藏移轉到「{{name}}」。",
+        "duplicatesDropped_other": "由於個人資料中已有保留的頻道，{{number}} 個重複項目將會移除。",
+        "viewers_other": "目前有 {{number}} 位觀眾正在收看將被合併掉的其中一個頻道。合併後，播放會在 5 秒內結束。",
+        "action": "合併",
+        "done_other": "「{{name}}」現在依此順序有 {{number}} 個來源。"
       }
     },
     "editor": {
@@ -6783,12 +6994,17 @@
         "livetv_sources_refresh": {
           "name": "更新頻道清單",
           "description": "重新讀取來源的頻道清單並比對其中的頻道；自訂名稱、標誌、編號和收藏保持不變。",
-          "trigger": "「立即更新」和新增來源時"
+          "trigger": "「立即更新」、新增來源、來源的排程以及「仍然套用此清單」"
         },
         "livetv_logo_fetch": {
           "name": "擷取頻道標誌",
           "description": "透過伺服器限速擷取頻道標誌並儲存。",
           "trigger": "匯入中有新的或已變更的標誌時"
+        },
+        "livetv_sources_poll": {
+          "name": "依排程更新頻道清單",
+          "description": "每分鐘檢查哪些來源到了更新時間，並為每個到期的來源啟動一次更新。",
+          "trigger": "每分鐘的排程：開啟「自動更新」的來源"
         }
       },
       "tabs": {

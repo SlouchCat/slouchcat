@@ -2456,7 +2456,8 @@
           "source_access_check": "源“{{source}}”：请检查访问信息。{{reason}}",
           "source_host_mismatch": "源“{{source}}”指向来源地址之外的主机；不会向这些主机发送登录凭据。",
           "other": "电视直播自 {{time}} 起有提示。",
-          "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到组播数据包。可能缺少用于组播的网络。请参阅安装指南。"
+          "multicast_no_packets": "{{channel}} 自 {{time}} 起未收到组播数据包。可能缺少用于组播的网络。请参阅安装指南。",
+          "source_held": "源“{{source}}”的新列表已暂缓：一次变化太多。原有频道保持不变。"
         },
         "link": {
           "diagnostics": "打开诊断",
@@ -2531,7 +2532,8 @@
           "running": "进行中…",
           "ok": "正常",
           "unchanged": "无变化",
-          "failed": "失败"
+          "failed": "失败",
+          "held": "已暂缓"
         },
         "progress": "进行中… {{done}} / {{total}} 个条目",
         "singleStream": "单连接模式",
@@ -2570,9 +2572,13 @@
           "runs": "最近的导入",
           "noRuns": "还没有导入。",
           "targets": "家庭网络中的固定目标",
-          "interface": "网络接口"
+          "interface": "网络接口",
+          "refresh": "更新"
         },
-        "targets_other": "家庭网络中的 {{number}} 个固定目标"
+        "targets_other": "家庭网络中的 {{number}} 个固定目标",
+        "nextUnknown": "正在计算",
+        "heldTitle": "源“{{name}}”的新列表已暂缓。",
+        "heldBody": "一次变化太多。Slouchcat 没有采用任何内容；原有频道保持不变。请在最近的导入中决定如何处理。"
       },
       "test": {
         "failed": "测试失败",
@@ -2697,7 +2703,7 @@
           "groups": "采用源的分组",
           "numbers": "采用源的频道编号",
           "numbersHelp": "仅适用于新频道；自定义编号保持不变。",
-          "refresh": "此源需手动更新（“立即更新”）。"
+          "guard": "防止列表不完整的保护始终开启：如果超过三分之一的频道缺失，或超过十分之一的频道同时改名，Slouchcat 会暂缓该列表并询问你。"
         },
         "test": {
           "help": "Slouchcat 会获取一次该地址，不会更改任何频道。",
@@ -2724,7 +2730,8 @@
           "address": "地址和访问",
           "headers": "请求头和 User-Agent",
           "origins": "来源地址",
-          "takeover": "采用"
+          "takeover": "采用",
+          "refresh": "更新"
         },
         "summary": {
           "access": "已设置用户名和密码",
@@ -2737,7 +2744,13 @@
         "confirmTitle": "要重新建立此源的接收吗？",
         "confirmBody_other": "目前有 {{count}} 位观众正在通过此源观看。更改后，播放将在 5 秒内结束并重新连接。",
         "confirmAction": "更改",
-        "remove": "移除源"
+        "remove": "移除源",
+        "refresh": {
+          "every": "自动更新",
+          "suggestion": "建议：每 24 小时，Xtream 每 12 小时。",
+          "at": "时间",
+          "atHelp": "留空：任意时间。以服务器时间为准。"
+        }
       },
       "import": {
         "title": "导入",
@@ -2784,14 +2797,16 @@
         "kept": {
           "own_name": "保留你的名称",
           "own_logo": "保留你的台标",
-          "own_number": "保留你的编号"
+          "own_number": "保留你的编号",
+          "own_groups": "保留你的分组"
         },
         "outcome": {
           "running": "进行中",
           "ok": "正常",
           "unchanged": "无变化",
           "failed": "失败",
-          "preview": "预览"
+          "preview": "预览",
+          "held": "已暂缓"
         },
         "countsLine": "{{new}} 个新增 · {{changed}} 个已更改 · {{missing}} 个已消失",
         "failedTitle": "无法读取列表：{{reason}}",
@@ -2803,7 +2818,17 @@
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
         "deleted": "已删除“{{name}}”。",
         "blockedLocal_other": "{{number}} 个条目指向家庭网络中未获允许的目标。",
-        "blockedLocalBody": "Slouchcat 未访问这些条目；在你为此源允许其目标之前，也绝不会连接它们。"
+        "blockedLocalBody": "Slouchcat 未访问这些条目；在你为此源允许其目标之前，也绝不会连接它们。",
+        "held": {
+          "missing": "新列表的频道比之前少了 {{percent}}。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
+          "renamed_other": "新列表中 {{before}} 个频道里有 {{after}} 个同时改了名称。Slouchcat 已暂缓该列表，没有做任何更改。",
+          "body": "如果仍然采用，Slouchcat 会完全按照此列表执行。如果保持不变，在下次更新之前一切照旧。",
+          "apply": "仍然采用此列表",
+          "keep": "保持不变",
+          "applying": "正在采用“{{name}}”的列表。",
+          "applied": "正在采用列表。可在源中查看进度。",
+          "toSource": "前往源"
+        }
       },
       "channels": {
         "title": "频道",
@@ -2823,7 +2848,9 @@
           "sort": "排序",
           "all": "全部",
           "allSources": "所有源",
-          "allCategories": "所有分类"
+          "allCategories": "所有分类",
+          "group": "分组",
+          "allGroups": "所有分组"
         },
         "sort": {
           "number": "编号",
@@ -2844,7 +2871,8 @@
           "category": "分类",
           "sources": "源",
           "status": "状态",
-          "enabled": "已启用"
+          "enabled": "已启用",
+          "choose": "选择"
         },
         "inSource": "源：{{name}}",
         "sourcesValue_other": "{{number}}（当前：{{name}}）",
@@ -2867,7 +2895,14 @@
         "disableTitle": "要隐藏 {{name}} 吗？",
         "disableBody_other": "{{count}} 位观众会继续观看，最长 12 小时。隐藏不是安全措施。",
         "disable": "隐藏",
-        "disableAndEnd": "隐藏并立即结束"
+        "disableAndEnd": "隐藏并立即结束",
+        "tabs": {
+          "label": "频道、分组和重复项",
+          "channels": "频道",
+          "groups": "分组",
+          "duplicates": "重复项"
+        },
+        "chooseLabel": "选择 {{name}}"
       },
       "editor": {
         "close": "关闭频道",
@@ -2900,7 +2935,7 @@
         "logoUrlHelp": "仅限公开地址；服务器会获取图片。",
         "logoAfterSave": "自定义地址会在保存后显示。",
         "noGroups": "没有分组",
-        "groupsHelp": "分组来自源；自定义分组将在以后提供。",
+        "groupsHelp": "自定义分组和来自源的分组。在这里选择的分组，频道在更新后也会保留。",
         "streamsSummary_other": "{{number}} 个源，当前：{{name}}",
         "streamsHelp": "如果第一个源出现故障，Slouchcat 会在下次打开频道时使用下一个源。",
         "rank": "{{rank}}. {{name}}",
@@ -2933,7 +2968,27 @@
         "delete": "删除频道",
         "deleteTitle": "要删除频道“{{name}}”吗？",
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
-        "deleted": "已删除“{{name}}”。"
+        "deleted": "已删除“{{name}}”。",
+        "groups": "频道的分组",
+        "groupHidden": "对观众隐藏",
+        "noGroupsYet": "还没有分组。",
+        "toGroups": "创建分组",
+        "logoUpload": "上传文件",
+        "logoUploaded": "上传的文件",
+        "logoPick": "选择文件",
+        "logoReplace": "选择其他文件",
+        "logoPicked": "已选择：{{name}}。点击“保存”后上传。",
+        "logoStored": "已保存上传的台标。",
+        "logoNone": "尚未选择文件。",
+        "logoUploadHelp": "仅限 PNG，最大 10 MB，每边最多 4096 像素。Slouchcat 会在生效前检查图片。",
+        "logoTooLarge": "文件超过 10 MB。",
+        "split": "拆分为独立频道",
+        "splitLabel": "将 {{name}} 拆分为独立频道",
+        "splitTitle": "将“{{name}}”拆分为独立频道？",
+        "splitBody": "该源会成为一个新频道，使用列表中的名称。收藏保留在“{{name}}”。",
+        "splitViewers_other": "如果频道当前通过此源播放，{{count}} 个播放会在 5 秒内结束。",
+        "splitAction": "拆分",
+        "splitDone": "“{{name}}”现在是独立频道。"
       },
       "streams": {
         "title": "活动串流",
@@ -3238,6 +3293,162 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "仅手动",
+        "weekly": "每周",
+        "hours_other": "每 {{count}} 小时",
+        "minutes_other": "每 {{count}} 分钟",
+        "at": "{{every}}，于 {{time}}"
+      },
+      "bulk": {
+        "label": "批量编辑",
+        "chosen_other": "已选择 {{number}} 个",
+        "allChosen_other": "已选择全部 {{number}} 个结果",
+        "chooseAll_other": "选择全部 {{number}} 个结果",
+        "clear": "取消选择",
+        "button": {
+          "enable": "启用",
+          "disable": "停用",
+          "add_group": "添加到分组…",
+          "remove_group": "从分组移除…",
+          "country": "国家/地区…",
+          "language": "语言…",
+          "category": "分类…",
+          "numbers": "分配编号…",
+          "merge": "合并…"
+        },
+        "title": {
+          "enable": "启用频道",
+          "disable": "停用频道",
+          "add_group": "添加到分组",
+          "remove_group": "从分组移除",
+          "country": "设置国家/地区",
+          "language": "设置语言",
+          "category": "分类",
+          "numbers": "分配编号"
+        },
+        "appliesTo_other": "适用于 {{number}} 个频道。",
+        "appliesToMatches_other": "适用于 {{number}} 个频道（筛选条件的全部结果）。",
+        "apply": "应用",
+        "assign": "分配编号",
+        "close": "关闭",
+        "enableBody": "这些频道将对观众可见；没有源的频道保持停用。",
+        "disableBody": "停用会立即对所有新播放隐藏这些频道，但不会结束正在进行的播放：播放会持续到观众离开，最长 12 小时。如需立即结束，请在单个频道中操作。",
+        "group": "分组",
+        "noGroups": "还没有分组。请在“分组”选项卡中创建一个。",
+        "countryHelp": "两个字母，例如 CH。留空则移除国家/地区。",
+        "languageHelp": "语言代码，例如 de。留空则移除语言。",
+        "categoryMode": "操作方式",
+        "categoryAdd": "添加分类",
+        "categoryRemove": "移除分类",
+        "start": "起始编号",
+        "step": "步长",
+        "existing": "现有编号",
+        "overwrite": "覆盖",
+        "fill": "仅填充空缺",
+        "order": "按当前排序（{{sort}}）。编号决定顺序；没有编号的频道按字母顺序排在后面。",
+        "changed_other": "已更改 {{number}} 个频道。",
+        "numbered_other": "已分配 {{number}} 个编号。",
+        "partial_other": "{{number}} 个频道未更改：",
+        "numberTaken": "{{name}}：编号 {{number}} 已被 {{other}} 使用。",
+        "otherError": "{{name}}：未更改（{{code}}）。",
+        "more": "… 以及另外 {{number}} 个。"
+      },
+      "groups": {
+        "intro": "分组用于为观众整理频道。分组不是权限：凡是可以观看电视直播的人，都能看到所有已启用的频道。",
+        "add": "添加分组",
+        "addTitle": "添加分组",
+        "editTitle": "编辑分组“{{name}}”",
+        "close": "关闭分组",
+        "caption": "频道分组",
+        "empty": "没有分组。",
+        "columns": {
+          "name": "名称",
+          "origin": "来源",
+          "channels": "频道",
+          "visible": "对观众可见",
+          "order": "顺序",
+          "actions": "操作"
+        },
+        "own": "自定义",
+        "fromSource": "来自源“{{name}}”",
+        "sourceKey": "分类“{{key}}”",
+        "visibleLabel": "{{name}} 对观众可见",
+        "shown": "“{{name}}”已对观众可见。",
+        "hidden": "“{{name}}”已对观众隐藏。",
+        "edit": "编辑",
+        "editLabel": "编辑 {{name}}",
+        "delete": "删除",
+        "deleteLabel": "删除 {{name}}",
+        "deleteTitle": "删除分组“{{name}}”？",
+        "deleteBody_other": "{{number}} 个频道会保留；只删除分组。",
+        "deleted": "已删除分组“{{name}}”。",
+        "sourceNote": "来自源的分组可以重命名（自定义名称在更新后保留）和隐藏，但只要源仍提供它们，就不能删除。",
+        "name": "名称",
+        "nameKept": "自定义名称在更新后保留。",
+        "nameMissing": "请为分组命名。",
+        "visible": "对观众可见",
+        "channels": "分组中的频道",
+        "search": "搜索频道",
+        "results_other": "{{number}} 个结果",
+        "chosen_other": "已选择：{{number}} 个频道",
+        "noneChosen": "尚未选择频道。",
+        "unpick": "将 {{name}} 移出分组",
+        "sourceChannels": "此分组的频道由源“{{name}}”提供。你可以重命名和隐藏该分组。",
+        "save": "保存",
+        "saved": "已保存分组“{{name}}”。"
+      },
+      "duplicates": {
+        "intro": "Slouchcat 会找出可能播放相同内容的频道。由你决定哪些属于同一个频道。",
+        "caption": "可能的重复项",
+        "empty": "没有可能的重复项。",
+        "columns": {
+          "channels": "频道",
+          "reason": "原因",
+          "keep": "建议",
+          "actions": "操作"
+        },
+        "reason": {
+          "epg_id": "相同的 EPG ID“{{id}}”",
+          "name": "整理后名称相同",
+          "stream": "相同的串流地址"
+        },
+        "stays": "保留“{{name}}”",
+        "merge": "合并…",
+        "mergeLabel": "合并 {{names}}",
+        "dismiss": "不是重复项",
+        "dismissLabel": "{{names}}：不是重复项",
+        "dismissed": "Slouchcat 已记住：{{names}} 不是重复项。",
+        "firstOnly": "前 {{shown}} 条建议，共 {{total}} 条。",
+        "byHand": "其他频道请手动合并：在“频道”选项卡中选择两个或更多频道，然后点击“合并…”。如需撤销：在频道的“源”下 → “拆分为独立频道”。"
+      },
+      "merge": {
+        "title": "合并频道",
+        "step1": "1 · 保留哪个频道？",
+        "step2": "2 · 保留的频道沿用哪些内容？",
+        "step3": "3 · 按此顺序排列的源",
+        "step4": "4 · 摘要",
+        "noNumber": "无编号",
+        "field": {
+          "name": "名称",
+          "logo": "台标",
+          "number": "编号",
+          "countryLanguageCategories": "国家/地区、语言、分类"
+        },
+        "from": "来自“{{name}}”",
+        "logoOf": "“{{name}}”的台标",
+        "unionGroups": "合并分组",
+        "unionGroupsOn": "保留的频道会加入被合并频道的所有分组。",
+        "unionGroupsOff": "保留的频道只保留“{{name}}”的分组。",
+        "stays": "保留“{{name}}”。",
+        "becomesMain": "“{{name}}”成为主源。",
+        "becomesBackup": "“{{name}}”成为备用源 {{rank}}。",
+        "favoritesMoved_other": "{{number}} 个收藏转到“{{name}}”。",
+        "duplicatesDropped_other": "由于个人资料中已有保留的频道，{{number}} 个重复条目将被移除。",
+        "viewers_other": "当前有 {{number}} 位观众正在观看将被合并掉的频道之一。合并后，播放会在 5 秒内结束。",
+        "action": "合并",
+        "done_other": "“{{name}}”现在按此顺序有 {{number}} 个源。"
       }
     },
     "editor": {
@@ -6783,12 +6994,17 @@
         "livetv_sources_refresh": {
           "name": "更新频道列表",
           "description": "重新读取源的频道列表并比对其中的频道；自定义名称、台标、编号和收藏保持不变。",
-          "trigger": "“立即更新”和添加源时"
+          "trigger": "“立即更新”、添加源、源的计划以及“仍然采用此列表”"
         },
         "livetv_logo_fetch": {
           "name": "获取频道台标",
           "description": "通过服务器限速获取频道台标并保存。",
           "trigger": "导入中有新的或已更改的台标时"
+        },
+        "livetv_sources_poll": {
+          "name": "按计划更新频道列表",
+          "description": "每分钟检查哪些源到了更新时间，并为每个到期的源启动一次更新。",
+          "trigger": "每分钟的计划：开启了“自动更新”的源"
         }
       },
       "tabs": {

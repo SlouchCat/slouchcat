@@ -2536,7 +2536,8 @@
           "source_access_check": "„{{source}}” forrás: ellenőrizze a hozzáférést. {{reason}}",
           "source_host_mismatch": "„{{source}}” forrás az eredetein kívüli gazdagépeket nevez meg; oda nem kerülnek hozzáférési adatok.",
           "other": "Az Élő TV {{time}} óta jelez valamit.",
-          "multicast_no_packets": "{{channel}} csatorna {{time}} óta nem kap multicastcsomagokat. Valószínűleg hiányzik a multicasthoz szükséges hálózat. Lásd a telepítési útmutatót."
+          "multicast_no_packets": "{{channel}} csatorna {{time}} óta nem kap multicastcsomagokat. Valószínűleg hiányzik a multicasthoz szükséges hálózat. Lásd a telepítési útmutatót.",
+          "source_held": "„{{source}}” forrás új listája visszatartva: egyszerre túl sok minden változott. Az eddigi csatornák maradnak."
         },
         "link": {
           "diagnostics": "Diagnosztika megnyitása",
@@ -2614,7 +2615,8 @@
           "running": "fut…",
           "ok": "rendben",
           "unchanged": "változatlan",
-          "failed": "sikertelen"
+          "failed": "sikertelen",
+          "held": "visszatartva"
         },
         "progress": "fut… {{done}} / {{total}} bejegyzés",
         "singleStream": "Egykapcsolatos mód",
@@ -2657,10 +2659,14 @@
           "runs": "Legutóbbi importálások",
           "noRuns": "Még nem volt importálás.",
           "targets": "Rögzített célok az otthoni hálózatban",
-          "interface": "Interfész"
+          "interface": "Interfész",
+          "refresh": "Frissítés"
         },
         "targets_one": "{{number}} rögzített cél az otthoni hálózatban",
-        "targets_other": "{{number}} rögzített cél az otthoni hálózatban"
+        "targets_other": "{{number}} rögzített cél az otthoni hálózatban",
+        "nextUnknown": "számítás alatt",
+        "heldTitle": "„{{name}}” forrás új listája visszatartva.",
+        "heldBody": "Egyszerre túl sok minden változott. A Slouchcat semmit sem vett át; az eddigi csatornák maradnak. A döntést a legutóbbi importálásnál hozhatja meg."
       },
       "test": {
         "failed": "Sikertelen teszt",
@@ -2785,7 +2791,7 @@
           "groups": "A forrás csoportjainak átvétele",
           "numbers": "A forrás csatornaszámainak átvétele",
           "numbersHelp": "Csak új csatornákra vonatkozik; a saját számok megmaradnak.",
-          "refresh": "A forrás kézzel frissül („Frissítés most”)."
+          "guard": "A hiányos listák elleni védelem mindig be van kapcsolva: ha a csatornák több mint harmada hiányzik, vagy több mint tizede egyszerre nevet vált, a Slouchcat visszatartja a listát, és rákérdez."
         },
         "test": {
           "help": "A Slouchcat egyszer lekéri a címet, és közben egyetlen csatornát sem módosít.",
@@ -2812,7 +2818,8 @@
           "address": "Cím és hozzáférés",
           "headers": "Fejlécek és User-Agent",
           "origins": "Eredetek",
-          "takeover": "Átvétel"
+          "takeover": "Átvétel",
+          "refresh": "Frissítés"
         },
         "summary": {
           "access": "felhasználó és jelszó beállítva",
@@ -2828,7 +2835,13 @@
         "confirmBody_one": "Most {{count}} néző használja ezt a forrást. A módosítással a lejátszás 5 másodpercen belül véget ér, majd újracsatlakozik.",
         "confirmBody_other": "Most {{count}} néző használja ezt a forrást. A módosítással a lejátszások 5 másodpercen belül véget érnek, majd újracsatlakoznak.",
         "confirmAction": "Módosítás",
-        "remove": "Forrás eltávolítása"
+        "remove": "Forrás eltávolítása",
+        "refresh": {
+          "every": "Automatikus frissítés",
+          "suggestion": "Javaslat: 24 óránként, Xtream esetén 12 óránként.",
+          "at": "Időpont",
+          "atHelp": "Üresen: bármikor. A kiszolgáló ideje érvényes."
+        }
       },
       "import": {
         "title": "Importálás",
@@ -2875,14 +2888,16 @@
         "kept": {
           "own_name": "Az Ön által adott név marad",
           "own_logo": "Az Ön logója marad",
-          "own_number": "Az Ön által adott szám marad"
+          "own_number": "Az Ön által adott szám marad",
+          "own_groups": "Az Ön csoportjai maradnak"
         },
         "outcome": {
           "running": "fut",
           "ok": "rendben",
           "unchanged": "változatlan",
           "failed": "sikertelen",
-          "preview": "előnézet"
+          "preview": "előnézet",
+          "held": "visszatartva"
         },
         "countsLine": "új: {{new}} · módosult: {{changed}} · eltűnt: {{missing}}",
         "failedTitle": "A listát nem sikerült beolvasni: {{reason}}",
@@ -2897,7 +2912,18 @@
         "deleted": "„{{name}}” törölve.",
         "blockedLocal_one": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célra mutat.",
         "blockedLocal_other": "{{number}} bejegyzés az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
-        "blockedLocalBody": "A Slouchcat nem hívta meg őket, és addig soha nem kapcsolódik hozzájuk, amíg nem engedélyezi a céljukat ennél a forrásnál."
+        "blockedLocalBody": "A Slouchcat nem hívta meg őket, és addig soha nem kapcsolódik hozzájuk, amíg nem engedélyezi a céljukat ennél a forrásnál.",
+        "held": {
+          "missing": "Az új listában kevesebb csatorna van, mint eddig (hiány: {{percent}}). A Slouchcat visszatartotta, és egy csatornát sem rejtett el.",
+          "renamed_one": "Az új listában {{before}} csatornából {{after}} egyszerre más nevet kapott. A Slouchcat visszatartotta a listát, és semmit sem módosított.",
+          "renamed_other": "Az új listában {{before}} csatornából {{after}} egyszerre más nevet kapott. A Slouchcat visszatartotta a listát, és semmit sem módosított.",
+          "body": "Ha mégis átveszi, a Slouchcat pontosan ezt a listát alkalmazza. Ha így hagyja, minden marad a régiben a következő frissítésig.",
+          "apply": "Lista átvétele mégis",
+          "keep": "Eddigi megtartása",
+          "applying": "„{{name}}” forrás listájának átvétele folyamatban.",
+          "applied": "A lista átvétele folyamatban. Az előrehaladás a forrásnál látható.",
+          "toSource": "Ugrás a forráshoz"
+        }
       },
       "channels": {
         "title": "Csatornák",
@@ -2917,7 +2943,9 @@
           "sort": "Rendezés",
           "all": "Mind",
           "allSources": "Összes forrás",
-          "allCategories": "Összes kategória"
+          "allCategories": "Összes kategória",
+          "group": "Csoport",
+          "allGroups": "Összes csoport"
         },
         "sort": {
           "number": "Szám",
@@ -2939,7 +2967,8 @@
           "category": "Kategória",
           "sources": "Források",
           "status": "Állapot",
-          "enabled": "Engedélyezve"
+          "enabled": "Engedélyezve",
+          "choose": "Kijelölés"
         },
         "inSource": "Forrás: {{name}}",
         "sourcesValue_one": "{{number}} (aktív: {{name}})",
@@ -2965,7 +2994,14 @@
         "disableBody_one": "{{count}} néző folytathatja, legfeljebb 12 óráig. Az elrejtés nem biztonsági intézkedés.",
         "disableBody_other": "{{count}} néző folytathatja, legfeljebb 12 óráig. Az elrejtés nem biztonsági intézkedés.",
         "disable": "Elrejtés",
-        "disableAndEnd": "Elrejtés és azonnali leállítás"
+        "disableAndEnd": "Elrejtés és azonnali leállítás",
+        "tabs": {
+          "label": "Csatornák, csoportok és ismétlődések",
+          "channels": "Csatornák",
+          "groups": "Csoportok",
+          "duplicates": "Ismétlődések"
+        },
+        "chooseLabel": "{{name}} kijelölése"
       },
       "editor": {
         "close": "Csatorna bezárása",
@@ -2998,7 +3034,7 @@
         "logoUrlHelp": "Csak nyilvános címek; a képet a kiszolgáló tölti le.",
         "logoAfterSave": "A saját cím mentés után jelenik meg.",
         "noGroups": "Nincsenek csoportok",
-        "groupsHelp": "A csoportok a forrásokból származnak; saját csoportok később következnek.",
+        "groupsHelp": "Saját csoportok és a forrásokból származó csoportok. Amit itt kiválaszt, azt a csatorna a frissítések során is megtartja.",
         "streamsSummary_one": "{{number}} forrás, aktív: {{name}}",
         "streamsSummary_other": "{{number}} forrás, aktív: {{name}}",
         "streamsHelp": "Ha az első forrás kiesik, a Slouchcat a következő behangoláskor a következőt használja.",
@@ -3036,7 +3072,28 @@
         "deleteTitle": "Törli a csatornát: „{{name}}”?",
         "deleteBody_one": "{{count}} profil kedvencként jelölte; a kedvenc elvész.",
         "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
-        "deleted": "„{{name}}” törölve."
+        "deleted": "„{{name}}” törölve.",
+        "groups": "A csatorna csoportjai",
+        "groupHidden": "rejtve a nézők elől",
+        "noGroupsYet": "Még nincsenek csoportok.",
+        "toGroups": "Csoportok létrehozása",
+        "logoUpload": "Fájl feltöltése",
+        "logoUploaded": "feltöltött fájl",
+        "logoPick": "Fájl kiválasztása",
+        "logoReplace": "Másik fájl kiválasztása",
+        "logoPicked": "Kiválasztva: {{name}}. A fájl a „Mentés” gombbal töltődik fel.",
+        "logoStored": "Feltöltött logó van tárolva.",
+        "logoNone": "Még nincs kiválasztott fájl.",
+        "logoUploadHelp": "Csak PNG, legfeljebb 10 MB és oldalanként 4096 képpont. A Slouchcat ellenőrzi a képet, mielőtt használatba venné.",
+        "logoTooLarge": "A fájl nagyobb 10 MB-nál.",
+        "split": "Leválasztás önálló csatornaként",
+        "splitLabel": "{{name}} leválasztása önálló csatornaként",
+        "splitTitle": "Leválasztja önálló csatornaként: „{{name}}”?",
+        "splitBody": "A forrásból új csatorna lesz a listában szereplő nevével. A kedvencek ennél a csatornánál maradnak: „{{name}}”.",
+        "splitViewers_one": "Ha a csatorna most ezen a forráson keresztül fut, {{count}} lejátszás 5 másodpercen belül véget ér.",
+        "splitViewers_other": "Ha a csatorna most ezen a forráson keresztül fut, {{count}} lejátszás 5 másodpercen belül véget ér.",
+        "splitAction": "Leválasztás",
+        "splitDone": "„{{name}}” mostantól önálló csatorna."
       },
       "streams": {
         "title": "Aktív streamek",
@@ -3361,6 +3418,179 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "csak kézzel",
+        "weekly": "hetente",
+        "hours_one": "óránként",
+        "hours_other": "{{count}} óránként",
+        "minutes_one": "percenként",
+        "minutes_other": "{{count}} percenként",
+        "at": "{{every}}, {{time}} órakor"
+      },
+      "bulk": {
+        "label": "Tömeges szerkesztés",
+        "chosen_one": "{{number}} kijelölve",
+        "chosen_other": "{{number}} kijelölve",
+        "allChosen_one": "{{number}} találat kijelölve",
+        "allChosen_other": "Az összes találat kijelölve ({{number}})",
+        "chooseAll_one": "{{number}} találat kijelölése",
+        "chooseAll_other": "Az összes találat kijelölése ({{number}})",
+        "clear": "Kijelölés törlése",
+        "button": {
+          "enable": "Engedélyezés",
+          "disable": "Letiltás",
+          "add_group": "Hozzáadás csoporthoz…",
+          "remove_group": "Eltávolítás csoportból…",
+          "country": "Ország…",
+          "language": "Nyelv…",
+          "category": "Kategória…",
+          "numbers": "Számok kiosztása…",
+          "merge": "Egyesítés…"
+        },
+        "title": {
+          "enable": "Csatornák engedélyezése",
+          "disable": "Csatornák letiltása",
+          "add_group": "Hozzáadás csoporthoz",
+          "remove_group": "Eltávolítás csoportból",
+          "country": "Ország beállítása",
+          "language": "Nyelv beállítása",
+          "category": "Kategória",
+          "numbers": "Számok kiosztása"
+        },
+        "appliesTo_one": "{{number}} csatornára vonatkozik.",
+        "appliesTo_other": "{{number}} csatornára vonatkozik.",
+        "appliesToMatches_one": "{{number}} csatornára vonatkozik (a szűrők összes találata).",
+        "appliesToMatches_other": "{{number}} csatornára vonatkozik (a szűrők összes találata).",
+        "apply": "Alkalmazás",
+        "assign": "Számok kiosztása",
+        "close": "Bezárás",
+        "enableBody": "A csatornák láthatóvá válnak a nézők számára; a forrás nélküli csatornák kikapcsolva maradnak.",
+        "disableBody": "A letiltás azonnal elrejti a csatornákat minden új megtekintés elől, és semmi futót nem állít le: a lejátszás addig folytatódik, amíg a néző ki nem lép, legfeljebb 12 óráig. Azonnal leállítani az egyes csatornánál lehet.",
+        "group": "Csoport",
+        "noGroups": "Még nincsenek csoportok. Hozzon létre egyet a „Csoportok” lapon.",
+        "countryHelp": "Két betű, például HU. Üresen az ország törlődik.",
+        "languageHelp": "Nyelvkód, például hu. Üresen a nyelv törlődik.",
+        "categoryMode": "Mi történjen",
+        "categoryAdd": "Kategória hozzáadása",
+        "categoryRemove": "Kategória eltávolítása",
+        "start": "Első szám",
+        "step": "Lépésköz",
+        "existing": "Meglévő számok",
+        "overwrite": "felülírás",
+        "fill": "csak az üresek kitöltése",
+        "order": "A jelenlegi rendezés szerint ({{sort}}). A szám határozza meg a sorrendet; a szám nélküli csatornák ábécérendben következnek.",
+        "changed_one": "{{number}} csatorna módosítva.",
+        "changed_other": "{{number}} csatorna módosítva.",
+        "numbered_one": "{{number}} szám kiosztva.",
+        "numbered_other": "{{number}} szám kiosztva.",
+        "partial_one": "{{number}} csatorna változatlan maradt:",
+        "partial_other": "{{number}} csatorna változatlan maradt:",
+        "numberTaken": "{{name}}: ezt a számot már {{other}} használja: {{number}}.",
+        "otherError": "{{name}}: nem módosult ({{code}}).",
+        "more": "… és még {{number}}."
+      },
+      "groups": {
+        "intro": "A csoportok a nézők számára rendezik a csatornákat. Nem jogosultságok: aki nézhet élő TV-t, minden aktív csatornát lát.",
+        "add": "Csoport hozzáadása",
+        "addTitle": "Csoport hozzáadása",
+        "editTitle": "„{{name}}” csoport szerkesztése",
+        "close": "Csoport bezárása",
+        "caption": "Csatornacsoportok",
+        "empty": "Nincsenek csoportok.",
+        "columns": {
+          "name": "Név",
+          "origin": "Eredet",
+          "channels": "Csatornák",
+          "visible": "Látható a nézőknek",
+          "order": "Sorrend",
+          "actions": "Műveletek"
+        },
+        "own": "saját",
+        "fromSource": "forrás: „{{name}}”",
+        "sourceKey": "kategória: „{{key}}”",
+        "visibleLabel": "{{name}} látható a nézőknek",
+        "shown": "„{{name}}” látható a nézők számára.",
+        "hidden": "„{{name}}” rejtve van a nézők elől.",
+        "edit": "Szerkesztés",
+        "editLabel": "{{name}} szerkesztése",
+        "delete": "Törlés",
+        "deleteLabel": "{{name}} törlése",
+        "deleteTitle": "Törli a csoportot: „{{name}}”?",
+        "deleteBody_one": "A csoport {{number}} csatornája megmarad; csak a csoport tűnik el.",
+        "deleteBody_other": "A csoport {{number}} csatornája megmarad; csak a csoport tűnik el.",
+        "deleted": "„{{name}}” csoport törölve.",
+        "sourceNote": "A forrásokból származó csoportok átnevezhetők (a saját név a frissítések során megmarad) és elrejthetők, de nem törölhetők, amíg a forrás szolgáltatja őket.",
+        "name": "Név",
+        "nameKept": "A saját név a frissítések során megmarad.",
+        "nameMissing": "Adjon nevet a csoportnak.",
+        "visible": "Látható a nézőknek",
+        "channels": "A csoport csatornái",
+        "search": "Csatornák keresése",
+        "results_one": "{{number}} találat",
+        "results_other": "{{number}} találat",
+        "chosen_one": "Kiválasztva: {{number}} csatorna",
+        "chosen_other": "Kiválasztva: {{number}} csatorna",
+        "noneChosen": "Még nincs kiválasztott csatorna.",
+        "unpick": "{{name}} kivétele a csoportból",
+        "sourceChannels": "A csoport csatornáit „{{name}}” forrás szolgáltatja. A csoportot átnevezheti és elrejtheti.",
+        "save": "Mentés",
+        "saved": "„{{name}}” csoport mentve."
+      },
+      "duplicates": {
+        "intro": "A Slouchcat felismeri azokat a csatornákat, amelyek valószínűleg ugyanazt mutatják. Ön dönti el, mi tartozik össze.",
+        "caption": "Lehetséges ismétlődések",
+        "empty": "Nincsenek lehetséges ismétlődések.",
+        "columns": {
+          "channels": "Csatornák",
+          "reason": "Ok",
+          "keep": "Javaslat",
+          "actions": "Műveletek"
+        },
+        "reason": {
+          "epg_id": "azonos EPG-azonosító: „{{id}}”",
+          "name": "azonos név tisztítás után",
+          "stream": "azonos streamcím"
+        },
+        "stays": "„{{name}}” marad",
+        "merge": "Egyesítés…",
+        "mergeLabel": "{{names}} egyesítése",
+        "dismiss": "Nem ismétlődés",
+        "dismissLabel": "{{names}}: nem ismétlődés",
+        "dismissed": "A Slouchcat megjegyzi: {{names}} nem ismétlődések.",
+        "firstOnly": "Az első {{shown}} javaslat (összesen {{total}}).",
+        "byHand": "További csatornákat kézzel egyesíthet: a „Csatornák” lapon jelöljön ki kettőt vagy többet, és válassza az „Egyesítés…” lehetőséget. Visszavonás: a csatornánál a „Források” résznél → „Leválasztás önálló csatornaként”."
+      },
+      "merge": {
+        "title": "Csatornák egyesítése",
+        "step1": "1 · Melyik csatorna marad?",
+        "step2": "2 · Mit vesz át a megmaradó csatorna?",
+        "step3": "3 · Források ebben a sorrendben",
+        "step4": "4 · Összegzés",
+        "noNumber": "szám nélkül",
+        "field": {
+          "name": "Név",
+          "logo": "Logó",
+          "number": "Szám",
+          "countryLanguageCategories": "Ország, nyelv, kategória"
+        },
+        "from": "innen: „{{name}}”",
+        "logoOf": "Logó innen: „{{name}}”",
+        "unionGroups": "Csoportok összevonása",
+        "unionGroupsOn": "A megmaradó csatorna az egyesített csatornák összes csoportjába bekerül.",
+        "unionGroupsOff": "A megmaradó csatorna csak „{{name}}” csoportjait tartja meg.",
+        "stays": "„{{name}}” marad.",
+        "becomesMain": "„{{name}}” lesz a fő forrás.",
+        "becomesBackup": "„{{name}}” tartalék forrás lesz, sorszáma: {{rank}}.",
+        "favoritesMoved_one": "{{number}} kedvenc átkerül ide: „{{name}}”.",
+        "favoritesMoved_other": "{{number}} kedvenc átkerül ide: „{{name}}”.",
+        "duplicatesDropped_one": "{{number}} kettőzött bejegyzés megszűnik, mert a profilban már szerepel a megmaradó csatorna.",
+        "duplicatesDropped_other": "{{number}} kettőzött bejegyzés megszűnik, mert a profilokban már szerepel a megmaradó csatorna.",
+        "viewers_one": "Jelenleg {{number}} néző nézi valamelyik megszűnő csatornát. Az egyesítéssel a lejátszás 5 másodpercen belül véget ér.",
+        "viewers_other": "Jelenleg {{number}} néző nézi valamelyik megszűnő csatornát. Az egyesítéssel a lejátszások 5 másodpercen belül véget érnek.",
+        "action": "Egyesítés",
+        "done_one": "„{{name}}” csatornának most {{number}} forrása van.",
+        "done_other": "„{{name}}” csatornának most {{number}} forrása van ebben a sorrendben."
       }
     },
     "editor": {
@@ -7051,12 +7281,17 @@
         "livetv_sources_refresh": {
           "name": "Csatornalista frissítése",
           "description": "Újra beolvassa egy forrás csatornalistáját, és egyezteti a csatornáit; a saját nevek, logók, számok és kedvencek megmaradnak.",
-          "trigger": "„Frissítés most” és egy forrás hozzáadása"
+          "trigger": "„Frissítés most”, egy forrás hozzáadása, annak ütemezése és „Lista átvétele mégis”"
         },
         "livetv_logo_fetch": {
           "name": "Csatornalogók letöltése",
           "description": "Fojtott ütemben, a kiszolgálón keresztül letölti és eltárolja a csatornák logóit.",
           "trigger": "új vagy módosult logókat tartalmazó importálás"
+        },
+        "livetv_sources_poll": {
+          "name": "Csatornalisták ütemezés szerint",
+          "description": "Percenként ellenőrzi, mely források esedékesek, és mindegyikhez elindít egy frissítést.",
+          "trigger": "Ütemezés percenként: „Automatikus frissítés” beállítású források"
         }
       },
       "tabs": {

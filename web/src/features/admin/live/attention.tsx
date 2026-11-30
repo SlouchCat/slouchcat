@@ -13,7 +13,8 @@ function attentionHref(entry: LiveAttention): string {
   )
     return `${paths.adminLiveDiagnostics}?channel=${entry.channelId}`;
   if (entry.sourceId !== undefined) {
-    return entry.kind === 'source_import_failed'
+    // A failed or held back import opens the source's last runs (LA-02), the way to LA-04.
+    return entry.kind === 'source_import_failed' || entry.kind === 'source_held'
       ? `${paths.adminLiveSources}?open=${entry.sourceId}`
       : paths.adminLiveSource(entry.sourceId);
   }
@@ -26,6 +27,7 @@ const LINK_KEY = {
   source_access_check: 'admin.live.attention.link.edit',
   source_host_mismatch: 'admin.live.attention.link.edit',
   multicast_no_packets: 'admin.live.attention.link.diagnostics',
+  source_held: 'admin.live.attention.link.source',
 } as const;
 
 /**

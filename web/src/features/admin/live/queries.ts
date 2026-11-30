@@ -8,7 +8,10 @@ import type {
   AdminLiveChannelStatus,
   LiveCategory,
   LiveChannelUpdate,
+  LiveBulkRequest,
+  LiveGroupWrite,
   LiveImportItemKind,
+  LiveMergeRequest,
   LiveNetTargetResolveRequest,
   LiveSourceTestRequest,
   LiveSourceWrite,
@@ -28,6 +31,8 @@ export const liveAdminKeys = {
   diagnostics: ['admin', 'live', 'diagnostics'] as const,
   sources: ['admin', 'live', 'sources'] as const,
   channels: ['admin', 'live', 'channels'] as const,
+  groups: ['admin', 'live', 'groups'] as const,
+  duplicates: ['admin', 'live', 'duplicates'] as const,
 };
 
 export const liveOverviewQuery = queryOptions({
@@ -168,6 +173,8 @@ export interface LiveChannelFilter {
   status?: AdminLiveChannelStatus[];
   source?: number[];
   group?: string;
+  /** The groups by id (stage 1b); several combine with OR. */
+  groupId?: number[];
   country?: string[];
   language?: string[];
   category?: LiveCategory[];
@@ -231,3 +238,121 @@ export const reconnectLiveIngest = (channelId: number) =>
 
 export const stopLiveIngest = (channelId: number) =>
   request(api.DELETE('/admin/live/ingests/{channelId}', { params: { path: { channelId } } }));
+
+/**
+ * Takes over a held back list anyway (LA-04, stage 1b): the same list that run read, as a new run
+ * (`trigger: apply_held`). Only the newest held run of a source; else 409 `not_held` or `changed`.
+ */
+export const applyHeldLiveImport = (importId: number) =>
+  request(api.POST('/admin/live/imports/{importId}/apply', { params: { path: { importId } } }));
+
+/** One action of the BulkBar (LA-05) on chosen ids or on every channel of a filter. */
+export const bulkUpdateLiveChannels = (body: LiveBulkRequest) =>
+  request(api.POST('/admin/live/channels/bulk', { body }));
+
+/** The channel groups (LA-08), from the lists and own ones, in their order; hidden ones too. */
+export const liveGroupsQuery = queryOptions({
+  queryKey: liveAdminKeys.groups,
+  queryFn: ({ signal }) => request(api.GET('/admin/live/groups', { signal })),
+});
+
+export const createLiveGroup = (body: LiveGroupWrite) =>
+  request(api.POST('/admin/live/groups', { body }));
+
+export const updateLiveGroup = (groupId: number, body: LiveGroupWrite) =>
+  request(api.PATCH('/admin/live/groups/{groupId}', { params: { path: { groupId } }, body }));
+
+export const deleteLiveGroup = (groupId: number) =>
+  request(api.DELETE('/admin/live/groups/{groupId}', { params: { path: { groupId } } }));
+
+/** The whole order of the groups, first = top. */
+export const setLiveGroupOrder = (groupIds: number[]) =>
+  request(api.PUT('/admin/live/groups/order', { body: { groupIds } }));
+
+/** Suggestions of LA-07, at most 200 a page; computed per request by the server. */
+export const DUPLICATES_LIMIT = 200;
+
+export const liveDuplicatesQuery = queryOptions({
+  queryKey: liveAdminKeys.duplicates,
+  queryFn: ({ signal }) =>
+    request(
+      api.GET('/admin/live/duplicates', { params: { query: { limit: DUPLICATES_LIMIT } }, signal }),
+    ),
+});
+
+/** «Kein Duplikat»: the server remembers every pair of these channels. */
+export const dismissLiveDuplicate = (channelIds: number[]) =>
+  request(api.POST('/admin/live/duplicates/dismiss', { body: { channelIds } }));
+
+/** What a merge would do (LA-07 step 4); changes nothing. */
+export const previewLiveChannelMerge = (body: LiveMergeRequest) =>
+  request(api.POST('/admin/live/channels/merge/preview', { body }));
+
+/** `confirm` is the number of viewers the preview named; 409 `confirm_running` when it changed. */
+export const mergeLiveChannels = (body: LiveMergeRequest, confirm: number) =>
+  request(api.POST('/admin/live/channels/merge', { params: { query: { confirm } }, body }));
+
+/** «Als eigenen Sender abtrennen» (LA-06): the stream becomes a channel of its own. */
+export const splitLiveChannelStream = (channelId: number, streamId: number, confirm: number) =>
+  request(
+    api.POST('/admin/live/channels/{channelId}/streams/{streamId}/split', {
+      params: { path: { channelId, streamId }, query: { confirm } },
+    }),
+  );
+
+/** An own logo (LA-06, 12 SM-13): PNG only, at most 10 MiB; the server checks the content. */
+export const LIVE_LOGO_MAX_BYTES = 10 * 1024 * 1024;
+
+export const uploadLiveChannelLogo = (channelId: number, file: File) =>
+  request(
+    api.PUT('/admin/live/channels/{channelId}/logo', {
+      params: { path: { channelId } },
+      // openapi-fetch sends a Blob as it is; its type knows the binary body only as a string.
+      body: file as unknown as string,
+      bodySerializer: (body: unknown) => body as Blob,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  );
+
+/** The largest page of the channel table (contract). */
+const CHANNELS_PAGE_MAX = 500;
+
+/**
+ * Every channel of a group as the group editor lists it (LA-08), read page by page; at most
+ * 10'000 channels, so at most 20 pages.
+ */
+export const liveGroupMembersQuery = (groupId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.groups, groupId, 'members'] as const,
+    queryFn: async ({ signal }) => {
+      const members: { id: number; label: string }[] = [];
+      for (let offset = 0; ; offset += CHANNELS_PAGE_MAX) {
+        const page = await request(
+          api.GET('/admin/live/channels', {
+            params: { query: { groupId: [groupId], offset, limit: CHANNELS_PAGE_MAX } },
+            signal,
+          }),
+        );
+        for (const row of page.items)
+          members.push({
+            id: row.id,
+            label: row.number === undefined ? row.name : `${row.number} · ${row.name}`,
+          });
+        if (page.items.length === 0 || offset + page.items.length >= page.total) return members;
+      }
+    },
+    staleTime: 0,
+  });
+
+/** The channels the group editor offers for a search: the first 50 matches by number. */
+export const liveChannelPickQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.channels, 'pick', q] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/channels', {
+          params: { query: { ...(q === '' ? {} : { q }), limit: 50 } },
+          signal,
+        }),
+      ),
+  });

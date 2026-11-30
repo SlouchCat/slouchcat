@@ -1,6 +1,6 @@
 import type { components } from '@slouchcat/api-client';
 
-// The schemas of live TV in the administration (contract 1.47.0), named once for the pages.
+// The schemas of live TV in the administration (contract 1.48.0), named once for the pages.
 type Schemas = components['schemas'];
 
 export type LiveOverview = Schemas['LiveOverview'];
@@ -49,6 +49,18 @@ export type LiveNetwork = Schemas['LiveNetwork'];
 export type LiveNetInterface = Schemas['LiveNetInterface'];
 export type LiveUdpCounters = Schemas['LiveUdpCounters'];
 export type LiveNetProtocol = Schemas['LiveNetProtocol'];
+// Groups, bulk changes, duplicates and merging (stage 1b, contract 1.48.0).
+export type LiveGroup = Schemas['LiveGroup'];
+export type LiveGroupWrite = Schemas['LiveGroupWrite'];
+export type LiveBulkRequest = Schemas['LiveBulkRequest'];
+export type LiveBulkResult = Schemas['LiveBulkResult'];
+export type LiveBulkFilter = Schemas['LiveBulkFilter'];
+export type LiveMergeRequest = Schemas['LiveMergeRequest'];
+export type LiveMergePreview = Schemas['LiveMergePreview'];
+export type LiveDuplicate = Schemas['LiveDuplicate'];
+export type LiveDuplicateChannel = Schemas['LiveDuplicateChannel'];
+export type LiveDuplicatePage = Schemas['LiveDuplicatePage'];
+export type LiveSourceRefresh = Schemas['LiveSourceRefresh'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

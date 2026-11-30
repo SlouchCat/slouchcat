@@ -3,12 +3,12 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { formatBytes } from '@/lib/format';
-import { Chip, Notice, Text } from '@/ui';
+import { Chip, Notice, SelectField, Text } from '@/ui';
 import { AriaButton, RadioGroup, Switch, TextField } from '@/ui/aria';
-import { liveProblem, siteText } from './format';
+import { REFRESH_INTERVALS, intervalText, liveProblem, siteText } from './format';
 import { HeaderNameList } from './HeaderNameList';
 import { LIVE_UPLOAD_MAX_BYTES, uploadLiveFile } from './queries';
-import { originOf, type SourceDraft } from './sourceDraft';
+import { defaultRefresh, originOf, type SourceDraft } from './sourceDraft';
 import type { LiveSource } from './types';
 import styles from './Live.module.css';
 
@@ -328,8 +328,50 @@ export function TakeoverFields({ draft, set }: FieldsProps) {
         {t('admin.live.form.takeover.numbersHelp')}
       </Text>
       <Text tone="secondary" variant="caption">
-        {t('admin.live.form.takeover.refresh')}
+        {t('admin.live.form.takeover.guard')}
       </Text>
+    </div>
+  );
+}
+
+/**
+ * «Automatisch aktualisieren» (LA-03 step 5, stage 1b): every 6, 12 or 24 hours, weekly or only
+ * by hand, at a time of day if wished; a list by address and Xtream only. A new source starts
+ * with the server's suggestion (24 hours, Xtream 12 hours).
+ */
+export function RefreshFields({ draft, set }: FieldsProps) {
+  const { t } = useTranslation();
+  const every = draft.refreshEvery ?? defaultRefresh(draft.kind);
+  // An interval set elsewhere (an older version, the API) stays choosable as it is.
+  const values: readonly number[] = REFRESH_INTERVALS.includes(
+    every as (typeof REFRESH_INTERVALS)[number],
+  )
+    ? REFRESH_INTERVALS
+    : [every, ...REFRESH_INTERVALS];
+  return (
+    <div className={styles.stack}>
+      <SelectField
+        label={t('admin.live.form.refresh.every')}
+        description={t('admin.live.form.refresh.suggestion')}
+        value={String(every)}
+        options={values.map((minutes) => ({
+          value: String(minutes),
+          label: intervalText(t, minutes),
+        }))}
+        onChange={(value) => set('refreshEvery', Number(value))}
+      />
+      {every > 0 && (
+        <span className={styles.timeField}>
+          <TextField
+            name="refreshAt"
+            type="time"
+            label={t('admin.live.form.refresh.at')}
+            description={t('admin.live.form.refresh.atHelp')}
+            value={draft.refreshAt}
+            onChange={(value) => set('refreshAt', value)}
+          />
+        </span>
+      )}
     </div>
   );
 }

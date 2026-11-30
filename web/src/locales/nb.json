@@ -2536,7 +2536,8 @@
           "source_access_check": "Kilden «{{source}}»: sjekk tilgangen. {{reason}}",
           "source_host_mismatch": "Kilden «{{source}}» nevner verter utenfor sine opprinnelser; ingen påloggingsinformasjon sendes dit.",
           "other": "Direkte-TV har meldt noe siden {{time}}.",
-          "multicast_no_packets": "{{channel}} har ikke mottatt multicastpakker siden {{time}}. Nettverket for multicast mangler sannsynligvis. Se installasjonsveiledningen."
+          "multicast_no_packets": "{{channel}} har ikke mottatt multicastpakker siden {{time}}. Nettverket for multicast mangler sannsynligvis. Se installasjonsveiledningen.",
+          "source_held": "Den nye listen fra «{{source}}» er holdt tilbake: for mye endret seg på én gang. De tidligere kanalene blir værende."
         },
         "link": {
           "diagnostics": "Åpne diagnose",
@@ -2614,7 +2615,8 @@
           "running": "pågår…",
           "ok": "i orden",
           "unchanged": "uendret",
-          "failed": "mislyktes"
+          "failed": "mislyktes",
+          "held": "holdt tilbake"
         },
         "progress": "pågår… {{done}} av {{total}} oppføringer",
         "singleStream": "Modus med én tilkobling",
@@ -2657,10 +2659,14 @@
           "runs": "Siste importer",
           "noRuns": "Ingen import ennå.",
           "targets": "Faste mål i hjemmenettverket",
-          "interface": "Grensesnitt"
+          "interface": "Grensesnitt",
+          "refresh": "Oppdatering"
         },
         "targets_one": "{{number}} fast mål i hjemmenettverket",
-        "targets_other": "{{number}} faste mål i hjemmenettverket"
+        "targets_other": "{{number}} faste mål i hjemmenettverket",
+        "nextUnknown": "beregnes",
+        "heldTitle": "Den nye listen fra «{{name}}» er holdt tilbake.",
+        "heldBody": "For mye endret seg på én gang. Slouchcat har ikke overtatt noe; de tidligere kanalene blir værende. Du bestemmer i den siste importen."
       },
       "test": {
         "failed": "Testen mislyktes",
@@ -2785,7 +2791,7 @@
           "groups": "Overta kildens grupper",
           "numbers": "Overta kildens kanalnumre",
           "numbersHelp": "Gjelder bare nye kanaler; egne numre beholdes.",
-          "refresh": "Kilden oppdateres manuelt («Oppdater nå»)."
+          "guard": "Beskyttelsen mot ufullstendige lister er alltid på: Mangler mer enn en tredjedel av kanalene, eller bytter mer enn en tidel navn på én gang, holder Slouchcat listen tilbake og spør."
         },
         "test": {
           "help": "Slouchcat henter adressen én gang og endrer ingen kanaler.",
@@ -2812,7 +2818,8 @@
           "address": "Adresse og tilgang",
           "headers": "Headere og user agent",
           "origins": "Opprinnelser",
-          "takeover": "Overtakelse"
+          "takeover": "Overtakelse",
+          "refresh": "Oppdatering"
         },
         "summary": {
           "access": "bruker og passord angitt",
@@ -2828,7 +2835,13 @@
         "confirmBody_one": "{{count}} seer bruker denne kilden nå. Med endringen stopper avspillingen innen 5 sekunder og kobler til på nytt.",
         "confirmBody_other": "{{count}} seere bruker denne kilden nå. Med endringen stopper avspillingene innen 5 sekunder og kobler til på nytt.",
         "confirmAction": "Endre",
-        "remove": "Fjern kilde"
+        "remove": "Fjern kilde",
+        "refresh": {
+          "every": "Oppdater automatisk",
+          "suggestion": "Forslag: hver 24. time, for Xtream hver 12. time.",
+          "at": "Klokkeslett",
+          "atHelp": "Tomt: når som helst. Serverens klokkeslett gjelder."
+        }
       },
       "import": {
         "title": "Import",
@@ -2875,14 +2888,16 @@
         "kept": {
           "own_name": "Navnet ditt beholdes",
           "own_logo": "Logoen din beholdes",
-          "own_number": "Nummeret ditt beholdes"
+          "own_number": "Nummeret ditt beholdes",
+          "own_groups": "Gruppene dine beholdes"
         },
         "outcome": {
           "running": "pågår",
           "ok": "i orden",
           "unchanged": "uendret",
           "failed": "mislyktes",
-          "preview": "forhåndsvisning"
+          "preview": "forhåndsvisning",
+          "held": "holdt tilbake"
         },
         "countsLine": "{{new}} nye · {{changed}} endret · {{missing}} forsvunnet",
         "failedTitle": "Listen kunne ikke leses: {{reason}}",
@@ -2897,7 +2912,18 @@
         "deleted": "«{{name}}» er slettet.",
         "blockedLocal_one": "{{number}} oppføring peker på et mål i hjemmenettverket utenfor de tillatte.",
         "blockedLocal_other": "{{number}} oppføringer peker på mål i hjemmenettverket utenfor de tillatte.",
-        "blockedLocalBody": "Slouchcat har ikke kalt dem og kobler seg aldri til dem før du tillater målet deres for denne kilden."
+        "blockedLocalBody": "Slouchcat har ikke kalt dem og kobler seg aldri til dem før du tillater målet deres for denne kilden.",
+        "held": {
+          "missing": "Den nye listen har {{percent}} færre kanaler enn før. Slouchcat har holdt den tilbake og ikke skjult noen kanaler.",
+          "renamed_one": "I den nye listen har {{after}} av {{before}} kanaler byttet navn samtidig. Slouchcat har holdt den tilbake og ikke endret noe.",
+          "renamed_other": "I den nye listen har {{after}} av {{before}} kanaler byttet navn samtidig. Slouchcat har holdt den tilbake og ikke endret noe.",
+          "body": "Overtar du den likevel, bruker Slouchcat nøyaktig denne listen. Lar du den være, blir alt som før til neste oppdatering.",
+          "apply": "Overta listen likevel",
+          "keep": "La være",
+          "applying": "Listen fra «{{name}}» overtas.",
+          "applied": "Listen overtas. Fremdriften ser du ved kilden.",
+          "toSource": "Til kilden"
+        }
       },
       "channels": {
         "title": "Kanaler",
@@ -2917,7 +2943,9 @@
           "sort": "Sorter",
           "all": "Alle",
           "allSources": "Alle kilder",
-          "allCategories": "Alle kategorier"
+          "allCategories": "Alle kategorier",
+          "group": "Gruppe",
+          "allGroups": "Alle grupper"
         },
         "sort": {
           "number": "Nummer",
@@ -2939,7 +2967,8 @@
           "category": "Kategori",
           "sources": "Kilder",
           "status": "Status",
-          "enabled": "Slått på"
+          "enabled": "Slått på",
+          "choose": "Valg"
         },
         "inSource": "Kilde: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
@@ -2965,7 +2994,14 @@
         "disableBody_one": "{{count}} seer fortsetter, maks. 12 timer. Å skjule er ikke et sikkerhetstiltak.",
         "disableBody_other": "{{count}} seere fortsetter, maks. 12 timer. Å skjule er ikke et sikkerhetstiltak.",
         "disable": "Skjul",
-        "disableAndEnd": "Skjul og stopp straks"
+        "disableAndEnd": "Skjul og stopp straks",
+        "tabs": {
+          "label": "Kanaler, grupper og duplikater",
+          "channels": "Kanaler",
+          "groups": "Grupper",
+          "duplicates": "Duplikater"
+        },
+        "chooseLabel": "Velg {{name}}"
       },
       "editor": {
         "close": "Lukk kanal",
@@ -2998,7 +3034,7 @@
         "logoUrlHelp": "Bare offentlige adresser; serveren henter bildet.",
         "logoAfterSave": "En egen adresse vises etter at du har lagret.",
         "noGroups": "Ingen grupper",
-        "groupsHelp": "Gruppene kommer fra kildene; egne grupper kommer senere.",
+        "groupsHelp": "Egne grupper og grupper fra kilder. Det du velger her, beholder kanalen også ved oppdateringer.",
         "streamsSummary_one": "{{number}} kilde, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} kilder, aktiv: {{name}}",
         "streamsHelp": "Hvis den første kilden svikter, bruker Slouchcat den neste neste gang kanalen slås på.",
@@ -3036,7 +3072,28 @@
         "deleteTitle": "Slette kanalen «{{name}}»?",
         "deleteBody_one": "{{count}} profil har den som favoritt; favoritten går tapt.",
         "deleteBody_other": "{{count}} profiler har den som favoritt; favorittene går tapt.",
-        "deleted": "«{{name}}» er slettet."
+        "deleted": "«{{name}}» er slettet.",
+        "groups": "Kanalens grupper",
+        "groupHidden": "skjult for seerne",
+        "noGroupsYet": "Ingen grupper ennå.",
+        "toGroups": "Opprett grupper",
+        "logoUpload": "Last opp fil",
+        "logoUploaded": "opplastet fil",
+        "logoPick": "Velg fil",
+        "logoReplace": "Velg en annen fil",
+        "logoPicked": "Valgt: {{name}}. Filen lastes opp med «Lagre».",
+        "logoStored": "En opplastet logo er lagret.",
+        "logoNone": "Ingen fil valgt ennå.",
+        "logoUploadHelp": "Bare PNG, maks. 10 MB og 4096 piksler per side. Slouchcat kontrollerer bildet før det tas i bruk.",
+        "logoTooLarge": "Filen er større enn 10 MB.",
+        "split": "Skill ut som egen kanal",
+        "splitLabel": "Skill ut {{name}} som egen kanal",
+        "splitTitle": "Skille ut «{{name}}» som egen kanal?",
+        "splitBody": "Kilden blir en ny kanal med navnet sitt fra listen. Favorittene blir værende hos «{{name}}».",
+        "splitViewers_one": "Går kanalen akkurat nå via denne kilden, stopper {{count}} avspilling innen 5 sekunder.",
+        "splitViewers_other": "Går kanalen akkurat nå via denne kilden, stopper {{count}} avspillinger innen 5 sekunder.",
+        "splitAction": "Skill ut",
+        "splitDone": "«{{name}}» er nå en egen kanal."
       },
       "streams": {
         "title": "Aktive strømmer",
@@ -3361,6 +3418,179 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "bare manuelt",
+        "weekly": "ukentlig",
+        "hours_one": "hver time",
+        "hours_other": "hver {{count}}. time",
+        "minutes_one": "hvert minutt",
+        "minutes_other": "hvert {{count}}. minutt",
+        "at": "{{every}} kl. {{time}}"
+      },
+      "bulk": {
+        "label": "Masseredigering",
+        "chosen_one": "{{number}} valgt",
+        "chosen_other": "{{number}} valgt",
+        "allChosen_one": "{{number}} treff valgt",
+        "allChosen_other": "Alle {{number}} treff valgt",
+        "chooseAll_one": "Velg {{number}} treff",
+        "chooseAll_other": "Velg alle {{number}} treff",
+        "clear": "Fjern utvalget",
+        "button": {
+          "enable": "Slå på",
+          "disable": "Slå av",
+          "add_group": "Legg til i gruppe…",
+          "remove_group": "Fjern fra gruppe…",
+          "country": "Land…",
+          "language": "Språk…",
+          "category": "Kategori…",
+          "numbers": "Tildel numre…",
+          "merge": "Slå sammen…"
+        },
+        "title": {
+          "enable": "Slå på kanaler",
+          "disable": "Slå av kanaler",
+          "add_group": "Legg til i gruppe",
+          "remove_group": "Fjern fra gruppe",
+          "country": "Angi land",
+          "language": "Angi språk",
+          "category": "Kategori",
+          "numbers": "Tildel numre"
+        },
+        "appliesTo_one": "Gjelder {{number}} kanal.",
+        "appliesTo_other": "Gjelder {{number}} kanaler.",
+        "appliesToMatches_one": "Gjelder {{number}} kanal (alle treff for filtrene).",
+        "appliesToMatches_other": "Gjelder {{number}} kanaler (alle treff for filtrene).",
+        "apply": "Bruk",
+        "assign": "Tildel numre",
+        "close": "Lukk",
+        "enableBody": "Kanalene blir synlige for seerne; kanaler uten kilde forblir slått av.",
+        "disableBody": "Å slå av skjuler kanalene straks for alt nytt og stopper ikke noe som pågår: avspillinger fortsetter til seeren går, maks. 12 timer. Du kan stoppe straks i den enkelte kanalen.",
+        "group": "Gruppe",
+        "noGroups": "Ingen grupper ennå. Opprett en i fanen «Grupper».",
+        "countryHelp": "To bokstaver, for eksempel NO. Tomt fjerner landet.",
+        "languageHelp": "Språkkode, for eksempel nb. Tomt fjerner språket.",
+        "categoryMode": "Hva som skjer",
+        "categoryAdd": "Legg til kategori",
+        "categoryRemove": "Fjern kategori",
+        "start": "Numre fra",
+        "step": "Trinn",
+        "existing": "Eksisterende numre",
+        "overwrite": "overskriv",
+        "fill": "fyll bare inn tomme",
+        "order": "I gjeldende sortering ({{sort}}). Nummeret bestemmer rekkefølgen; kanaler uten nummer følger alfabetisk.",
+        "changed_one": "{{number}} kanal endret.",
+        "changed_other": "{{number}} kanaler endret.",
+        "numbered_one": "{{number}} nummer tildelt.",
+        "numbered_other": "{{number}} numre tildelt.",
+        "partial_one": "{{number}} kanal ble ikke endret:",
+        "partial_other": "{{number}} kanaler ble ikke endret:",
+        "numberTaken": "{{name}}: {{other}} har allerede nummer {{number}}.",
+        "otherError": "{{name}}: ikke endret ({{code}}).",
+        "more": "… og {{number}} til."
+      },
+      "groups": {
+        "intro": "Grupper ordner kanalene for seerne. De er ikke tilganger: Den som har lov til å se direkte-TV, ser alle aktive kanaler.",
+        "add": "Legg til gruppe",
+        "addTitle": "Legg til gruppe",
+        "editTitle": "Rediger gruppen «{{name}}»",
+        "close": "Lukk gruppe",
+        "caption": "Kanalgrupper",
+        "empty": "Ingen grupper.",
+        "columns": {
+          "name": "Navn",
+          "origin": "Opprinnelse",
+          "channels": "Kanaler",
+          "visible": "Synlig for seerne",
+          "order": "Rekkefølge",
+          "actions": "Handlinger"
+        },
+        "own": "egen",
+        "fromSource": "fra kilden «{{name}}»",
+        "sourceKey": "kategori «{{key}}»",
+        "visibleLabel": "{{name}} synlig for seerne",
+        "shown": "«{{name}}» er synlig for seerne.",
+        "hidden": "«{{name}}» er skjult for seerne.",
+        "edit": "Rediger",
+        "editLabel": "Rediger {{name}}",
+        "delete": "Slett",
+        "deleteLabel": "Slett {{name}}",
+        "deleteTitle": "Slette gruppen «{{name}}»?",
+        "deleteBody_one": "Gruppens {{number}} kanal blir værende; bare gruppen forsvinner.",
+        "deleteBody_other": "Gruppens {{number}} kanaler blir værende; bare gruppen forsvinner.",
+        "deleted": "Gruppen «{{name}}» er slettet.",
+        "sourceNote": "Grupper fra kilder kan få nytt navn (det egne navnet beholdes ved oppdateringer) og skjules, men ikke slettes så lenge kilden leverer dem.",
+        "name": "Navn",
+        "nameKept": "Det egne navnet beholdes ved oppdateringer.",
+        "nameMissing": "Gi gruppen et navn.",
+        "visible": "Synlig for seerne",
+        "channels": "Kanalene i gruppen",
+        "search": "Søk etter kanaler",
+        "results_one": "{{number}} treff",
+        "results_other": "{{number}} treff",
+        "chosen_one": "Valgt: {{number}} kanal",
+        "chosen_other": "Valgt: {{number}} kanaler",
+        "noneChosen": "Ingen kanaler valgt ennå.",
+        "unpick": "Ta {{name}} ut av gruppen",
+        "sourceChannels": "Kilden «{{name}}» leverer kanalene i denne gruppen. Du kan gi gruppen nytt navn og skjule den.",
+        "save": "Lagre",
+        "saved": "Gruppen «{{name}}» er lagret."
+      },
+      "duplicates": {
+        "intro": "Slouchcat finner kanaler som trolig viser det samme. Du bestemmer hva som hører sammen.",
+        "caption": "Mulige duplikater",
+        "empty": "Ingen mulige duplikater.",
+        "columns": {
+          "channels": "Kanaler",
+          "reason": "Årsak",
+          "keep": "Forslag",
+          "actions": "Handlinger"
+        },
+        "reason": {
+          "epg_id": "samme EPG-ID «{{id}}»",
+          "name": "samme navn etter rensing",
+          "stream": "samme strømadresse"
+        },
+        "stays": "«{{name}}» blir værende",
+        "merge": "Slå sammen…",
+        "mergeLabel": "Slå sammen {{names}}",
+        "dismiss": "Ikke duplikat",
+        "dismissLabel": "{{names}}: ikke duplikat",
+        "dismissed": "Slouchcat husker: {{names}} er ikke duplikater.",
+        "firstOnly": "De første {{shown}} av {{total}} forslag.",
+        "byHand": "Andre kanaler slår du sammen for hånd: velg to eller flere i fanen «Kanaler» og trykk på «Slå sammen…». Angre: i kanalen under «Kilder» → «Skill ut som egen kanal»."
+      },
+      "merge": {
+        "title": "Slå sammen kanaler",
+        "step1": "1 · Hvilken kanal blir værende?",
+        "step2": "2 · Hva overtar kanalen som blir værende?",
+        "step3": "3 · Kilder i denne rekkefølgen",
+        "step4": "4 · Sammendrag",
+        "noNumber": "uten nummer",
+        "field": {
+          "name": "Navn",
+          "logo": "Logo",
+          "number": "Nummer",
+          "countryLanguageCategories": "Land, språk, kategori"
+        },
+        "from": "fra «{{name}}»",
+        "logoOf": "Logo fra «{{name}}»",
+        "unionGroups": "Slå sammen gruppene",
+        "unionGroupsOn": "Kanalen som blir værende, kommer med i alle gruppene til de sammenslåtte kanalene.",
+        "unionGroupsOff": "Kanalen som blir værende, beholder bare gruppene fra «{{name}}».",
+        "stays": "«{{name}}» blir værende.",
+        "becomesMain": "«{{name}}» blir hovedkilde.",
+        "becomesBackup": "«{{name}}» blir reservekilde {{rank}}.",
+        "favoritesMoved_one": "{{number}} favoritt flyttes til «{{name}}».",
+        "favoritesMoved_other": "{{number}} favoritter flyttes til «{{name}}».",
+        "duplicatesDropped_one": "{{number}} dobbeltoppføring faller bort fordi profilen allerede har kanalen som blir værende.",
+        "duplicatesDropped_other": "{{number}} dobbeltoppføringer faller bort fordi profilene allerede har kanalen som blir værende.",
+        "viewers_one": "Akkurat nå ser {{number}} seer på en av kanalene som forsvinner. Ved sammenslåingen stopper avspillingen innen 5 sekunder.",
+        "viewers_other": "Akkurat nå ser {{number}} seere på en av kanalene som forsvinner. Ved sammenslåingen stopper avspillingene innen 5 sekunder.",
+        "action": "Slå sammen",
+        "done_one": "«{{name}}» har nå {{number}} kilde.",
+        "done_other": "«{{name}}» har nå {{number}} kilder i denne rekkefølgen."
       }
     },
     "editor": {
@@ -7051,12 +7281,17 @@
         "livetv_sources_refresh": {
           "name": "Oppdater kanalliste",
           "description": "Leser kanallisten til en kilde på nytt og avstemmer kanalene; egne navn, logoer, numre og favoritter beholdes.",
-          "trigger": "«Oppdater nå» og når en kilde legges til"
+          "trigger": "«Oppdater nå», når en kilde legges til, tidsplanen dens og «Overta listen likevel»"
         },
         "livetv_logo_fetch": {
           "name": "Hent kanallogoer",
           "description": "Henter logoene til kanalene, med begrenset tempo, via serveren og lagrer dem.",
           "trigger": "en import med nye eller endrede logoer"
+        },
+        "livetv_sources_poll": {
+          "name": "Kanallister etter tidsplan",
+          "description": "Sjekker hvert minutt hvilke kilder som skal oppdateres, og starter en oppdatering for hver av dem.",
+          "trigger": "Tidsplan hvert minutt: kilder med «Oppdater automatisk»"
         }
       },
       "tabs": {

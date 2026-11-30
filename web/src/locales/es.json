@@ -2616,7 +2616,8 @@
           "source_access_check": "Fuente «{{source}}»: comprueba el acceso. {{reason}}",
           "source_host_mismatch": "La fuente «{{source}}» menciona hosts fuera de sus orígenes; allí no se envían credenciales.",
           "other": "La TV en directo informa de algo desde {{time}}.",
-          "multicast_no_packets": "{{channel}} no recibe paquetes multicast desde {{time}}. Probablemente falta la red para multicast. Consulta la guía de instalación."
+          "multicast_no_packets": "{{channel}} no recibe paquetes multicast desde {{time}}. Probablemente falta la red para multicast. Consulta la guía de instalación.",
+          "source_held": "La nueva lista de la fuente «{{source}}» está retenida: han cambiado demasiadas cosas a la vez. Los canales anteriores se mantienen."
         },
         "link": {
           "diagnostics": "Abrir diagnóstico",
@@ -2697,7 +2698,8 @@
           "running": "en curso…",
           "ok": "correcta",
           "unchanged": "sin cambios",
-          "failed": "fallida"
+          "failed": "fallida",
+          "held": "retenida"
         },
         "progress": "en curso… {{done}} de {{total}} entradas",
         "singleStream": "Modo de conexión única",
@@ -2744,11 +2746,15 @@
           "runs": "Últimas importaciones",
           "noRuns": "Aún no hay importaciones.",
           "targets": "Destinos fijos en la red doméstica",
-          "interface": "Interfaz"
+          "interface": "Interfaz",
+          "refresh": "Actualización"
         },
         "targets_one": "{{number}} destino fijo en la red doméstica",
         "targets_many": "{{number}} de destinos fijos en la red doméstica",
-        "targets_other": "{{number}} destinos fijos en la red doméstica"
+        "targets_other": "{{number}} destinos fijos en la red doméstica",
+        "nextUnknown": "calculándose",
+        "heldTitle": "La nueva lista de la fuente «{{name}}» está retenida.",
+        "heldBody": "Han cambiado demasiadas cosas a la vez. Slouchcat no ha incorporado nada; los canales anteriores se mantienen. Tú decides en la última importación."
       },
       "test": {
         "failed": "Prueba fallida",
@@ -2873,7 +2879,7 @@
           "groups": "Incorporar los grupos de la fuente",
           "numbers": "Incorporar los números de canal de la fuente",
           "numbersHelp": "Solo se aplica a canales nuevos; los números propios se mantienen.",
-          "refresh": "La fuente se actualiza manualmente («Actualizar»)."
+          "guard": "La protección contra listas incompletas siempre está activa: si falta más de un tercio de los canales o más de una décima parte cambia de nombre a la vez, Slouchcat retiene la lista y te pregunta."
         },
         "test": {
           "help": "Slouchcat consulta la dirección una vez y no cambia ningún canal.",
@@ -2900,7 +2906,8 @@
           "address": "Dirección y acceso",
           "headers": "Cabeceras y User-Agent",
           "origins": "Orígenes",
-          "takeover": "Incorporación"
+          "takeover": "Incorporación",
+          "refresh": "Actualización"
         },
         "summary": {
           "access": "usuario y contraseña configurados",
@@ -2919,7 +2926,13 @@
         "confirmBody_many": "Ahora hay {{count}} de espectadores usando esta fuente. Con el cambio, las reproducciones terminan en 5 segundos como máximo y vuelven a conectarse.",
         "confirmBody_other": "Ahora hay {{count}} espectadores usando esta fuente. Con el cambio, las reproducciones terminan en 5 segundos como máximo y vuelven a conectarse.",
         "confirmAction": "Cambiar",
-        "remove": "Quitar fuente"
+        "remove": "Quitar fuente",
+        "refresh": {
+          "every": "Actualizar automáticamente",
+          "suggestion": "Propuesta: cada 24 horas; con Xtream, cada 12 horas.",
+          "at": "Hora",
+          "atHelp": "Vacío: a cualquier hora. Se usa la hora del servidor."
+        }
       },
       "import": {
         "title": "Importación",
@@ -2966,14 +2979,16 @@
         "kept": {
           "own_name": "Se mantiene tu nombre",
           "own_logo": "Se mantiene tu logotipo",
-          "own_number": "Se mantiene tu número"
+          "own_number": "Se mantiene tu número",
+          "own_groups": "Se mantienen tus grupos"
         },
         "outcome": {
           "running": "en curso",
           "ok": "correcta",
           "unchanged": "sin cambios",
           "failed": "fallida",
-          "preview": "vista previa"
+          "preview": "vista previa",
+          "held": "retenida"
         },
         "countsLine": "{{new}} nuevos · {{changed}} cambiados · {{missing}} desaparecidos",
         "failedTitle": "No se ha podido leer la lista: {{reason}}",
@@ -2991,7 +3006,19 @@
         "blockedLocal_one": "{{number}} entrada apunta a un destino de la red doméstica fuera de los permitidos.",
         "blockedLocal_many": "{{number}} de entradas apuntan a destinos de la red doméstica fuera de los permitidos.",
         "blockedLocal_other": "{{number}} entradas apuntan a destinos de la red doméstica fuera de los permitidos.",
-        "blockedLocalBody": "Slouchcat no ha accedido a ellas y no se conectará nunca a ellas mientras no permitas su destino para esta fuente."
+        "blockedLocalBody": "Slouchcat no ha accedido a ellas y no se conectará nunca a ellas mientras no permitas su destino para esta fuente.",
+        "held": {
+          "missing": "La nueva lista tiene un {{percent}} menos de canales que antes. Slouchcat la ha retenido y no ha ocultado ningún canal.",
+          "renamed_one": "En la nueva lista, {{after}} de {{before}} canales cambia de nombre a la vez. Slouchcat la ha retenido y no ha cambiado nada.",
+          "renamed_many": "En la nueva lista, {{after}} de {{before}} canales cambian de nombre a la vez. Slouchcat la ha retenido y no ha cambiado nada.",
+          "renamed_other": "En la nueva lista, {{after}} de {{before}} canales cambian de nombre a la vez. Slouchcat la ha retenido y no ha cambiado nada.",
+          "body": "Si la incorporas de todos modos, Slouchcat aplica exactamente esta lista. Si la dejas así, todo sigue como estaba hasta la próxima actualización.",
+          "apply": "Incorporar la lista de todos modos",
+          "keep": "Dejar así",
+          "applying": "Se está incorporando la lista de la fuente «{{name}}».",
+          "applied": "Se está incorporando la lista. El progreso aparece en la fuente.",
+          "toSource": "Ir a la fuente"
+        }
       },
       "channels": {
         "title": "Canales",
@@ -3011,7 +3038,9 @@
           "sort": "Ordenar",
           "all": "Todos",
           "allSources": "Todas las fuentes",
-          "allCategories": "Todas las categorías"
+          "allCategories": "Todas las categorías",
+          "group": "Grupo",
+          "allGroups": "Todos los grupos"
         },
         "sort": {
           "number": "Número",
@@ -3034,7 +3063,8 @@
           "category": "Categoría",
           "sources": "Fuentes",
           "status": "Estado",
-          "enabled": "Activado"
+          "enabled": "Activado",
+          "choose": "Selección"
         },
         "inSource": "Fuente: {{name}}",
         "sourcesValue_one": "{{number}} (activa: {{name}})",
@@ -3063,7 +3093,14 @@
         "disableBody_many": "{{count}} de espectadores siguen viéndolo, 12 horas como máximo. Ocultar no es una medida de seguridad.",
         "disableBody_other": "{{count}} espectadores siguen viéndolo, 12 horas como máximo. Ocultar no es una medida de seguridad.",
         "disable": "Ocultar",
-        "disableAndEnd": "Ocultar y terminar ya"
+        "disableAndEnd": "Ocultar y terminar ya",
+        "tabs": {
+          "label": "Canales, grupos y duplicados",
+          "channels": "Canales",
+          "groups": "Grupos",
+          "duplicates": "Duplicados"
+        },
+        "chooseLabel": "Seleccionar {{name}}"
       },
       "editor": {
         "close": "Cerrar canal",
@@ -3096,7 +3133,7 @@
         "logoUrlHelp": "Solo direcciones públicas; el servidor descarga la imagen.",
         "logoAfterSave": "Una dirección propia se muestra después de guardar.",
         "noGroups": "Sin grupos",
-        "groupsHelp": "Los grupos proceden de las fuentes; los grupos propios llegarán más adelante.",
+        "groupsHelp": "Grupos propios y grupos de las fuentes. Lo que elijas aquí, el canal lo conserva también en las actualizaciones.",
         "streamsSummary_one": "{{number}} fuente, activa: {{name}}",
         "streamsSummary_many": "{{number}} de fuentes, activa: {{name}}",
         "streamsSummary_other": "{{number}} fuentes, activa: {{name}}",
@@ -3139,7 +3176,29 @@
         "deleteBody_one": "{{count}} perfil lo tiene como favorito; el favorito se perderá.",
         "deleteBody_many": "{{count}} de perfiles lo tienen como favorito; los favoritos se perderán.",
         "deleteBody_other": "{{count}} perfiles lo tienen como favorito; los favoritos se perderán.",
-        "deleted": "Canal «{{name}}» eliminado."
+        "deleted": "Canal «{{name}}» eliminado.",
+        "groups": "Grupos del canal",
+        "groupHidden": "oculto para los espectadores",
+        "noGroupsYet": "Aún no hay grupos.",
+        "toGroups": "Crear grupos",
+        "logoUpload": "Subir archivo",
+        "logoUploaded": "archivo subido",
+        "logoPick": "Elegir archivo",
+        "logoReplace": "Elegir otro archivo",
+        "logoPicked": "Elegido: {{name}}. Se sube al pulsar «Guardar».",
+        "logoStored": "Hay un logotipo subido guardado.",
+        "logoNone": "Aún no has elegido ningún archivo.",
+        "logoUploadHelp": "Solo PNG, como máximo 10 MB y 4096 píxeles por lado. Slouchcat comprueba la imagen antes de aplicarla.",
+        "logoTooLarge": "El archivo ocupa más de 10 MB.",
+        "split": "Separar como canal propio",
+        "splitLabel": "Separar {{name}} como canal propio",
+        "splitTitle": "¿Separar «{{name}}» como canal propio?",
+        "splitBody": "La fuente pasa a ser un canal nuevo con el nombre que tiene en la lista. Los favoritos se quedan en «{{name}}».",
+        "splitViewers_one": "Si el canal se emite ahora desde esta fuente, {{count}} reproducción termina en menos de 5 segundos.",
+        "splitViewers_many": "Si el canal se emite ahora desde esta fuente, {{count}} de reproducciones terminan en menos de 5 segundos.",
+        "splitViewers_other": "Si el canal se emite ahora desde esta fuente, {{count}} reproducciones terminan en menos de 5 segundos.",
+        "splitAction": "Separar",
+        "splitDone": "«{{name}}» es ahora un canal propio."
       },
       "streams": {
         "title": "Transmisiones activas",
@@ -3484,6 +3543,196 @@
             "udp": "UDP/RTP"
           }
         }
+      },
+      "refresh": {
+        "byHand": "solo a mano",
+        "weekly": "cada semana",
+        "hours_one": "cada hora",
+        "hours_many": "cada {{count}} de horas",
+        "hours_other": "cada {{count}} horas",
+        "minutes_one": "cada minuto",
+        "minutes_many": "cada {{count}} de minutos",
+        "minutes_other": "cada {{count}} minutos",
+        "at": "{{every}} a las {{time}}"
+      },
+      "bulk": {
+        "label": "Edición en bloque",
+        "chosen_one": "{{number}} seleccionado",
+        "chosen_many": "{{number}} seleccionados",
+        "chosen_other": "{{number}} seleccionados",
+        "allChosen_one": "{{number}} resultado seleccionado",
+        "allChosen_many": "Los {{number}} de resultados seleccionados",
+        "allChosen_other": "Los {{number}} resultados seleccionados",
+        "chooseAll_one": "Seleccionar {{number}} resultado",
+        "chooseAll_many": "Seleccionar los {{number}} de resultados",
+        "chooseAll_other": "Seleccionar los {{number}} resultados",
+        "clear": "Borrar selección",
+        "button": {
+          "enable": "Activar",
+          "disable": "Desactivar",
+          "add_group": "Añadir al grupo…",
+          "remove_group": "Quitar del grupo…",
+          "country": "País…",
+          "language": "Idioma…",
+          "category": "Categoría…",
+          "numbers": "Asignar números…",
+          "merge": "Fusionar…"
+        },
+        "title": {
+          "enable": "Activar canales",
+          "disable": "Desactivar canales",
+          "add_group": "Añadir al grupo",
+          "remove_group": "Quitar del grupo",
+          "country": "Definir país",
+          "language": "Definir idioma",
+          "category": "Categoría",
+          "numbers": "Asignar números"
+        },
+        "appliesTo_one": "Se aplica a {{number}} canal.",
+        "appliesTo_many": "Se aplica a {{number}} de canales.",
+        "appliesTo_other": "Se aplica a {{number}} canales.",
+        "appliesToMatches_one": "Se aplica a {{number}} canal (todos los resultados de los filtros).",
+        "appliesToMatches_many": "Se aplica a {{number}} de canales (todos los resultados de los filtros).",
+        "appliesToMatches_other": "Se aplica a {{number}} canales (todos los resultados de los filtros).",
+        "apply": "Aplicar",
+        "assign": "Asignar números",
+        "close": "Cerrar",
+        "enableBody": "Los canales pasan a ser visibles para los espectadores; los canales sin fuente siguen desactivados.",
+        "disableBody": "Al desactivarlos, los canales dejan de verse al instante para todo lo nuevo, sin terminar nada de lo que está en curso: las reproducciones siguen hasta que el espectador se va, 12 horas como máximo. Para terminarlas al instante, entra en el propio canal.",
+        "group": "Grupo",
+        "noGroups": "Aún no hay grupos. Crea uno en la pestaña «Grupos».",
+        "countryHelp": "Dos letras, por ejemplo ES. Si lo dejas vacío, se quita el país.",
+        "languageHelp": "Código de idioma, por ejemplo es. Si lo dejas vacío, se quita el idioma.",
+        "categoryMode": "Qué ocurre",
+        "categoryAdd": "Añadir categoría",
+        "categoryRemove": "Quitar categoría",
+        "start": "Números desde",
+        "step": "Paso",
+        "existing": "Números existentes",
+        "overwrite": "sobrescribir",
+        "fill": "rellenar solo los vacíos",
+        "order": "En el orden actual ({{sort}}). El número fija el orden; los canales sin número van después, por orden alfabético.",
+        "changed_one": "{{number}} canal modificado.",
+        "changed_many": "{{number}} de canales modificados.",
+        "changed_other": "{{number}} canales modificados.",
+        "numbered_one": "{{number}} número asignado.",
+        "numbered_many": "{{number}} de números asignados.",
+        "numbered_other": "{{number}} números asignados.",
+        "partial_one": "{{number}} canal se quedó sin cambios:",
+        "partial_many": "{{number}} de canales se quedaron sin cambios:",
+        "partial_other": "{{number}} canales se quedaron sin cambios:",
+        "numberTaken": "{{name}}: {{other}} ya tiene el número {{number}}.",
+        "otherError": "{{name}}: sin cambios ({{code}}).",
+        "more": "… y {{number}} más."
+      },
+      "groups": {
+        "intro": "Los grupos ordenan los canales para los espectadores. No son permisos: quien puede ver la TV en directo ve todos los canales activos.",
+        "add": "Añadir grupo",
+        "addTitle": "Añadir grupo",
+        "editTitle": "Editar el grupo «{{name}}»",
+        "close": "Cerrar grupo",
+        "caption": "Grupos de canales",
+        "empty": "No hay grupos.",
+        "columns": {
+          "name": "Nombre",
+          "origin": "Origen",
+          "channels": "Canales",
+          "visible": "Visible para los espectadores",
+          "order": "Orden",
+          "actions": "Acciones"
+        },
+        "own": "propio",
+        "fromSource": "de la fuente «{{name}}»",
+        "sourceKey": "categoría «{{key}}»",
+        "visibleLabel": "{{name}} visible para los espectadores",
+        "shown": "El grupo «{{name}}» está visible para los espectadores.",
+        "hidden": "El grupo «{{name}}» está oculto para los espectadores.",
+        "edit": "Editar",
+        "editLabel": "Editar {{name}}",
+        "delete": "Eliminar",
+        "deleteLabel": "Eliminar {{name}}",
+        "deleteTitle": "¿Eliminar el grupo «{{name}}»?",
+        "deleteBody_one": "Se mantiene {{number}} canal; solo desaparece el grupo.",
+        "deleteBody_many": "Se mantienen {{number}} de canales; solo desaparece el grupo.",
+        "deleteBody_other": "Se mantienen los {{number}} canales; solo desaparece el grupo.",
+        "deleted": "Grupo «{{name}}» eliminado.",
+        "sourceNote": "Los grupos de las fuentes se pueden renombrar (el nombre propio se mantiene en las actualizaciones) y ocultar, pero no eliminar mientras la fuente los aporte.",
+        "name": "Nombre",
+        "nameKept": "El nombre propio se mantiene en las actualizaciones.",
+        "nameMissing": "Ponle un nombre al grupo.",
+        "visible": "Visible para los espectadores",
+        "channels": "Canales del grupo",
+        "search": "Buscar canales",
+        "results_one": "{{number}} resultado",
+        "results_many": "{{number}} de resultados",
+        "results_other": "{{number}} resultados",
+        "chosen_one": "Seleccionado: {{number}} canal",
+        "chosen_many": "Seleccionados: {{number}} de canales",
+        "chosen_other": "Seleccionados: {{number}} canales",
+        "noneChosen": "Aún no has seleccionado ningún canal.",
+        "unpick": "Quitar {{name}} del grupo",
+        "sourceChannels": "La fuente «{{name}}» aporta los canales de este grupo. Puedes renombrar y ocultar el grupo.",
+        "save": "Guardar",
+        "saved": "Grupo «{{name}}» guardado."
+      },
+      "duplicates": {
+        "intro": "Slouchcat detecta canales que probablemente emiten lo mismo. Tú decides qué va junto.",
+        "caption": "Posibles duplicados",
+        "empty": "No hay posibles duplicados.",
+        "columns": {
+          "channels": "Canales",
+          "reason": "Motivo",
+          "keep": "Propuesta",
+          "actions": "Acciones"
+        },
+        "reason": {
+          "epg_id": "mismo identificador EPG «{{id}}»",
+          "name": "mismo nombre tras la limpieza",
+          "stream": "misma dirección de transmisión"
+        },
+        "stays": "Se queda «{{name}}»",
+        "merge": "Fusionar…",
+        "mergeLabel": "Fusionar {{names}}",
+        "dismiss": "No es duplicado",
+        "dismissLabel": "{{names}}: no es duplicado",
+        "dismissed": "Slouchcat lo recordará: {{names}} no son duplicados.",
+        "firstOnly": "Las primeras {{shown}} de {{total}} propuestas.",
+        "byHand": "Los demás canales los fusionas a mano: en la pestaña «Canales», selecciona dos o más y pulsa «Fusionar…». Para deshacerlo: en el canal, en «Fuentes» → «Separar como canal propio»."
+      },
+      "merge": {
+        "title": "Fusionar canales",
+        "step1": "1 · ¿Qué canal se queda?",
+        "step2": "2 · ¿Qué adopta el canal que se queda?",
+        "step3": "3 · Fuentes en este orden",
+        "step4": "4 · Resumen",
+        "noNumber": "sin número",
+        "field": {
+          "name": "Nombre",
+          "logo": "Logotipo",
+          "number": "Número",
+          "countryLanguageCategories": "País, idioma, categoría"
+        },
+        "from": "de «{{name}}»",
+        "logoOf": "Logotipo de «{{name}}»",
+        "unionGroups": "Unir los grupos",
+        "unionGroupsOn": "El canal que se queda pasa a todos los grupos de los canales fusionados.",
+        "unionGroupsOff": "El canal que se queda conserva solo los grupos de «{{name}}».",
+        "stays": "Se queda «{{name}}».",
+        "becomesMain": "«{{name}}» pasa a ser la fuente principal.",
+        "becomesBackup": "«{{name}}» pasa a ser la fuente de respaldo {{rank}}.",
+        "favoritesMoved_one": "{{number}} favorito pasa a «{{name}}».",
+        "favoritesMoved_many": "{{number}} de favoritos pasan a «{{name}}».",
+        "favoritesMoved_other": "{{number}} favoritos pasan a «{{name}}».",
+        "duplicatesDropped_one": "Se descarta {{number}} entrada duplicada porque el perfil ya tiene el canal que se queda.",
+        "duplicatesDropped_many": "Se descartan {{number}} de entradas duplicadas porque los perfiles ya tienen el canal que se queda.",
+        "duplicatesDropped_other": "Se descartan {{number}} entradas duplicadas porque los perfiles ya tienen el canal que se queda.",
+        "viewers_one": "Ahora mismo {{number}} espectador está viendo uno de los canales que desaparecen. Al fusionar, la reproducción termina en menos de 5 segundos.",
+        "viewers_many": "Ahora mismo {{number}} de espectadores están viendo uno de los canales que desaparecen. Al fusionar, las reproducciones terminan en menos de 5 segundos.",
+        "viewers_other": "Ahora mismo {{number}} espectadores están viendo uno de los canales que desaparecen. Al fusionar, las reproducciones terminan en menos de 5 segundos.",
+        "action": "Fusionar",
+        "done_one": "«{{name}}» tiene ahora {{number}} fuente.",
+        "done_many": "«{{name}}» tiene ahora {{number}} de fuentes en este orden.",
+        "done_other": "«{{name}}» tiene ahora {{number}} fuentes en este orden."
       }
     },
     "editor": {
@@ -7319,12 +7568,17 @@
         "livetv_sources_refresh": {
           "name": "Actualizar lista de canales",
           "description": "Vuelve a leer la lista de canales de una fuente y sincroniza sus canales; se mantienen los nombres, logotipos, números y favoritos propios.",
-          "trigger": "«Actualizar» y al añadir una fuente"
+          "trigger": "«Actualizar», añadir una fuente, su programación y «Incorporar la lista de todos modos»"
         },
         "livetv_logo_fetch": {
           "name": "Descargar logotipos de canales",
           "description": "Descarga los logotipos de los canales a través del servidor, con velocidad limitada, y los guarda.",
           "trigger": "una importación con logotipos nuevos o cambiados"
+        },
+        "livetv_sources_poll": {
+          "name": "Listas de canales programadas",
+          "description": "Comprueba cada minuto qué fuentes toca actualizar y lanza una actualización para cada una de ellas.",
+          "trigger": "Programación cada minuto: fuentes con «Actualizar automáticamente»"
         }
       },
       "tabs": {
