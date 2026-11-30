@@ -87,6 +87,8 @@ func TestChannelAdministration(t *testing.T) {
 		t.Error("a category outside the list was accepted")
 	}
 	// Only the names change: with name and address both new the identity would be unsure (RD-02).
+	// Every name changes: the guard of stage 1b would hold the run (TestHeldListChangesNothing).
+	h.exec(`UPDATE live_sources SET guard_incomplete = 0 WHERE id = ?`, src.ID)
 	h.put("/l.m3u", m3u(streamBase, 25, func(_ int, name, _, _ *string) bool {
 		*name += " HD"
 		return true

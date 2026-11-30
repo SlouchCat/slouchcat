@@ -26,7 +26,6 @@ const (
 	codeLineTooLong       = "line_too_long"
 	codeTooManyEntries    = "too_many_entries"
 	codeTruncated         = "truncated"
-	codeListIncomplete    = "list_incomplete"
 	codeUnreachable       = "unreachable"
 	codeTimeout           = "timeout"
 	codeAuthRejected      = "auth_rejected"
