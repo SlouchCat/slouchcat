@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useMemo, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import {
@@ -50,6 +50,8 @@ import styles from './Live.module.css';
 
 /** While an import runs, the list asks again this often for its state. */
 const IMPORT_POLL_MS = 2000;
+/** How long the list waits at most for a run asked for here to begin (the pool epg may be busy). */
+const AWAIT_RUN_MS = 10 * 60_000;
 
 /** «Vorschauzeitraum» 1 to 14 days, «Rückschau» 6 to 72 hours (09 2.6, 2.7). */
 const PREVIEW_DAYS = Array.from({ length: 14 }, (_, index) => index + 1);
@@ -86,10 +88,35 @@ export function EpgSourcesTab({
   const locale = intlLocale(i18n.language);
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const queryClient = useQueryClient();
+  // A run asked for here («Jetzt laden», «Trotzdem übernehmen») is a job that the worker of the
+  // pool epg starts a moment later, and a new source waits for its first import: until the source
+  // shows a new attempt the list asks again, so the result shows without a reload. By source: its
+  // last attempt when the run was asked for, and until when to wait.
+  const [awaiting, setAwaiting] = useState<
+    ReadonlyMap<number, { lastAttemptAt: number; until: number }>
+  >(() => new Map());
+  const awaitRun = (source: LiveEpgSource) =>
+    setAwaiting((was) =>
+      new Map(was).set(source.id, {
+        lastAttemptAt: source.lastAttemptAt ?? 0,
+        until: Date.now() + AWAIT_RUN_MS,
+      }),
+    );
   const sources = useQuery({
     ...liveEpgSourcesQuery,
     refetchInterval: (query) =>
-      query.state.data?.some((source) => source.state === 'running') ? IMPORT_POLL_MS : false,
+      query.state.data?.some((source) => {
+        const asked = awaiting.get(source.id);
+        return (
+          source.state === 'running' ||
+          (source.state === 'new' && source.enabled) ||
+          (asked !== undefined &&
+            (source.lastAttemptAt ?? 0) === asked.lastAttemptAt &&
+            Date.now() < asked.until)
+        );
+      })
+        ? IMPORT_POLL_MS
+        : false,
   });
   const channelSources = useQuery(liveSourcesQuery);
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -116,6 +143,7 @@ export function EpgSourcesTab({
   const refresh = useMutation({
     mutationFn: (source: LiveEpgSource) => refreshLiveEpgSource(source.id),
     onSuccess: async (_job, source) => {
+      awaitRun(source);
       onMessage(t('admin.live.epg.sources.loading', { name: source.name }));
       await refreshAll();
     },
@@ -123,6 +151,7 @@ export function EpgSourcesTab({
   const accept = useMutation({
     mutationFn: (source: LiveEpgSource) => acceptHeldLiveEpgImport(source.id),
     onSuccess: async (_job, source) => {
+      awaitRun(source);
       onMessage(t('admin.live.epg.sources.accepting', { name: source.name }));
       await refreshAll();
     },
@@ -567,6 +596,18 @@ function SourceDetails({
   const locale = intlLocale(i18n.language);
   const number = new Intl.NumberFormat(locale);
   const runs = useQuery(liveEpgImportsQuery(source.id));
+  // A new attempt of the source (the list asks again while a run is awaited) brings its runs anew.
+  const queryClient = useQueryClient();
+  const attempt = `${source.state}:${source.lastAttemptAt ?? 0}`;
+  const shownAttempt = useRef(attempt);
+  useEffect(() => {
+    if (shownAttempt.current === attempt) return;
+    shownAttempt.current = attempt;
+    void queryClient.invalidateQueries({
+      queryKey: liveEpgImportsQuery(source.id).queryKey,
+      exact: true,
+    });
+  }, [attempt, queryClient, source.id]);
   const site =
     source.kind === 'file'
       ? source.fileMissing
