@@ -353,9 +353,9 @@ func (m *Manager) setUp(ctx context.Context, path, confirmation string) (Locatio
 			return Location{}, err
 		}
 	}
-	now := m.o.Now()
+	now, reserve := m.o.Now(), m.reserve()
 	loc := Location{Role: model.LiveStorageRoleTimeshift, Path: path, MarkerID: id, FSType: f.info.fsType,
-		DeviceNo: f.info.dev, ReserveBytes: defaultReserveBytes, ReservePct: defaultReservePct,
+		DeviceNo: f.info.dev, ReserveBytes: reserve.ReserveBytes, ReservePct: reserve.ReservePct,
 		CapBytes:    max(1, min(toInt64(free/100*factoryCapPct), factoryCapMax)),
 		HealthSince: now, CheckedAt: now, CreatedAt: now}
 	loc.Health = spaceHealth(loc, free, total)

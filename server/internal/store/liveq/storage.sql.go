@@ -226,3 +226,22 @@ func (q *Queries) UpdateLiveStorageCheck(ctx context.Context, arg UpdateLiveStor
 	)
 	return err
 }
+
+const updateLiveStorageReserve = `-- name: UpdateLiveStorageReserve :exec
+UPDATE live_storage
+SET reserve_bytes = ?1, reserve_pct = ?2
+WHERE id = ?3
+`
+
+type UpdateLiveStorageReserveParams struct {
+	ReserveBytes int64
+	ReservePct   sql.NullInt64
+	ID           int64
+}
+
+// The reserve the administrator set (LTV-019.13, 15 LA-16): the larger of reserve_bytes and
+// reserve_pct of the volume stays free.
+func (q *Queries) UpdateLiveStorageReserve(ctx context.Context, arg UpdateLiveStorageReserveParams) error {
+	_, err := q.db.ExecContext(ctx, updateLiveStorageReserve, arg.ReserveBytes, arg.ReservePct, arg.ID)
+	return err
+}

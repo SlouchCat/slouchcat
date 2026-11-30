@@ -1077,6 +1077,10 @@ type LiveStorageService interface {
 	// Validate. A folder with a renewal needs its confirmation: *model.ValidationError
 	// (confirmation required or changed), before anything is written.
 	SetLocation(ctx context.Context, path, confirmation string) (model.LiveStorageLocation, error)
+	// SetReserve changes the reserve of the location (LTV-019.13); nil fields keep their value.
+	// *model.ValidationError (reserve.bytes, reserve.pct out_of_range); a location that is not set
+	// up is *model.LiveConflictError no_location.
+	SetReserve(ctx context.Context, u model.LiveStorageReserveUpdate) (model.LiveStorageLocation, error)
 	// Check checks the location now and answers it with its health.
 	Check(ctx context.Context) (model.LiveStorageLocation, error)
 	// Cleanup removes the files of ended session buffers now and answers what it removed.

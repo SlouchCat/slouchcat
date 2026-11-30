@@ -71,6 +71,9 @@ func (m *Manager) location() model.LiveStorageLocation {
 	out := model.LiveStorageLocation{Role: model.LiveStorageRoleTimeshift, Path: loc.Path, FSType: loc.FSType,
 		Health: loc.Health, HealthSince: loc.HealthSince, LastCheck: loc.CheckedAt, ReserveBytes: loc.ReserveBytes,
 		CapBytes: loc.CapBytes}
+	if loc.ID != 0 {
+		out.Reserve = &model.LiveStorageReserve{Bytes: loc.ReserveBytes, Pct: loc.ReservePct}
+	}
 	if loc.ID != 0 && loc.Health != HealthMissing && m.allowed(loc.Path) == nil {
 		if free, total, err := m.free(loc.Path); err == nil {
 			out.FreeBytes, out.TotalBytes, out.ReserveBytes = toInt64(free), toInt64(total), reserveOf(loc, total)
@@ -335,7 +338,7 @@ func (m *Manager) checkFolder(ctx context.Context, path string, mayWrite bool) f
 		if err != nil { // the folder does not exist yet
 			free, total, err = m.o.Free(f.path)
 		}
-		fb, reserve := toInt64(free), reserveOf(Location{ReserveBytes: defaultReserveBytes, ReservePct: defaultReservePct}, total)
+		fb, reserve := toInt64(free), reserveOf(m.reserve(), total)
 		s.space.FreeBytes, s.space.ReserveBytes = &fb, &reserve
 		if err != nil || fb <= reserve {
 			fail(&s.space, codeBelowReserve)

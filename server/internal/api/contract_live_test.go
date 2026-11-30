@@ -235,6 +235,8 @@ var liveAdminRegistry = map[string]adminCall{
 		body: `{"path":"` + liveFakeOtherPath + `"}`, ownerStatus: http.StatusOK},
 	"setLiveStorageLocation": {contract: "PUT /admin/live/storage/{role}", path: "/admin/live/storage/timeshift",
 		body: `{"path":"` + liveFakeTimeshiftPath + `"}`, ownerStatus: http.StatusUnprocessableEntity},
+	"updateLiveStorageLocation": {contract: "PATCH /admin/live/storage/{role}", path: "/admin/live/storage/timeshift",
+		body: `{"reserve":{"pct":5}}`, ownerStatus: http.StatusOK},
 	"checkLiveStorageLocation": {contract: "POST /admin/live/storage/{role}/check", path: "/admin/live/storage/timeshift/check",
 		ownerStatus: http.StatusOK},
 	"cleanupLiveStorage": {contract: "POST /admin/live/storage/cleanup", path: "/admin/live/storage/cleanup", ownerStatus: http.StatusOK},

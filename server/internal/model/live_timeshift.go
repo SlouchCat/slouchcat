@@ -46,6 +46,10 @@ type LiveSessionActions struct {
 // The one storage role of the API (W-6): another role (recordings, startbuffer) is not found.
 const LiveStorageRoleTimeshift = "timeshift"
 
+// LiveConflictNoLocation: updateLiveStorageLocation while the location has no row, because its
+// set-up failed; the administrator chooses a folder first.
+const LiveConflictNoLocation = "no_location"
+
 // Health of a storage location (live_storage.health, 10 10.2).
 const (
 	LiveStorageReady      = "ready"
@@ -66,14 +70,30 @@ type LiveStorageLocation struct {
 	FreeBytes    int64
 	TotalBytes   int64
 	UsedBytes    int64 // the session buffers on this location
-	ReserveBytes int64
-	CapBytes     int64 // the cap in force over all session buffers
-	Buffers      int   // running session buffers
+	ReserveBytes int64 // the reserve in force on the volume
+	// Reserve is the reserve the administrator set (LTV-019.13); nil while the location is not set
+	// up.
+	Reserve  *LiveStorageReserve
+	CapBytes int64 // the cap in force over all session buffers
+	Buffers  int   // running session buffers
 	// CapReached: in the last two minutes the cap left no room for a piece or a new buffer.
 	CapReached bool
 	// NotResponding: the file system does not answer (a network share that hangs). The numbers are
 	// then not known, and a check in that time answers «missing».
 	NotResponding bool
+}
+
+// LiveStorageReserve is the free space a location always keeps (LTV-019.13, 04 10.10): the larger
+// of Bytes and Pct percent of its volume. The factory sets 5 GB and 5 %.
+type LiveStorageReserve struct {
+	Bytes int64
+	Pct   int // 0 to 50
+}
+
+// LiveStorageReserveUpdate changes the reserve; nil fields are unchanged.
+type LiveStorageReserveUpdate struct {
+	Bytes *int64
+	Pct   *int
 }
 
 // LiveStorageOrphans are files of ended buffers that are still on the location.

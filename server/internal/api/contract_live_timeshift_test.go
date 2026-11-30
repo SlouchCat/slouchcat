@@ -37,7 +37,7 @@ func TestLiveTimeshiftContractShape(t *testing.T) {
 		"LiveRights": {"timeshift"}, "Profile": {"canLiveTimeshift"}, "ProfileRequest": {"canLiveTimeshift"},
 		"ProfileUpdate": {"canLiveTimeshift"}, "AccountLiveRights": {"timeshift"}, "AccountLiveRightsUpdate": {"timeshift"},
 		"LiveIngestViewer": {"shifted"}, "LiveOverview": {"timeshiftStorage"}, "LiveConfig": {"timeshift"},
-		"LiveConfigUpdate": {"timeshift"}} {
+		"LiveConfigUpdate": {"timeshift"}, "LiveStorageLocation": {"reserve"}} {
 		s := schema(name)
 		props, _ := s["properties"].(map[string]any)
 		for _, field := range fields {
@@ -91,7 +91,7 @@ func TestLiveTimeshiftContractShape(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"getLiveStorage", "listLiveStorageCandidates", "validateLiveStorageLocation", "setLiveStorageLocation",
-		"checkLiveStorageLocation", "cleanupLiveStorage"} {
+		"updateLiveStorageLocation", "checkLiveStorageLocation", "cleanupLiveStorage"} {
 		if r := status(id, "403"); r == nil || r["$ref"] != "#/components/responses/AdminOnly" {
 			t.Errorf("%s 403 %v, want AdminOnly", id, r)
 		}
@@ -211,6 +211,7 @@ func TestLiveTimeshiftWithoutServices(t *testing.T) {
 	for _, call := range []struct{ method, path, token, body string }{
 		{http.MethodGet, "/admin/live/storage", "p18", ""},
 		{http.MethodPost, "/admin/live/storage/cleanup", "p18", ""},
+		{http.MethodPatch, "/admin/live/storage/timeshift", "p18", `{"reserve":{"pct":5}}`},
 		{http.MethodPost, "/live/sessions/" + liveUnknownSession + "/seek", "p18", `{"positionDateTime":1764500000000}`},
 	} {
 		if rec := send(t, h, call.method, BasePath+call.path, call.token, call.body, nil); rec.Code != http.StatusNotImplemented {

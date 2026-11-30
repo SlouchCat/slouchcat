@@ -28,6 +28,13 @@ UPDATE live_storage
 SET device_no = sqlc.narg('device_no'), health = @health, health_since = @health_since, checked_at = @checked_at
 WHERE id = @id;
 
+-- name: UpdateLiveStorageReserve :exec
+-- The reserve the administrator set (LTV-019.13, 15 LA-16): the larger of reserve_bytes and
+-- reserve_pct of the volume stays free.
+UPDATE live_storage
+SET reserve_bytes = @reserve_bytes, reserve_pct = sqlc.narg('reserve_pct')
+WHERE id = @id;
+
 -- name: KeepLiveStorageForCleanup :exec
 -- Before the row of timeshift goes: its folder is cleaned up later, unless it is the new location.
 INSERT INTO live_storage_cleanup (id, path, marker_id, fs_type, device_no, left_at)

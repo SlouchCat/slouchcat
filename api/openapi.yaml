@@ -231,7 +231,7 @@ info:
     right «Timeshift» on account, profile and invitation (`timeshift` of `AccountLiveRights`,
     `Profile.canLiveTimeshift`, `LiveRights.timeshift`) is effective only with «Live-TV». The storage
     location «Timeshift» of the administration (`/admin/live/storage`: state, candidates, checks,
-    change, check now, clean up); the API knows only the role `timeshift`, every other role is 404.
+    change, its reserve, check now, clean up); the API knows only the role `timeshift`, every other role is 404.
     Only personal timeshift: no shared buffer, no archive, no catch-up.
   license:
     name: AGPL-3.0-only
@@ -16345,6 +16345,45 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/LiveValidationFailed"
+    patch:
+      operationId: updateLiveStorageLocation
+      summary: Set the reserve of the location of a role (contract 1.51.0)
+      description: |
+        Since contract 1.51.0 (LTV-019.13, 04 10.10, 15 LA-16 «Mindestens frei lassen: Timeshift»). The
+        larger of `reserve.bytes` and `reserve.pct` percent of the volume always stays free: below it no
+        new piece of a session buffer is written. Only sent fields change. A change takes effect at
+        once, also for the buffers that still run at an earlier location, and the next move keeps it.
+        Out of range is 422
+        (`reserve.bytes` or `reserve.pct` `out_of_range`); while the location is not set up (its set-up
+        failed) 409 `live_conflict` with `reason` `no_location`. Only the role `timeshift`; any other
+        role is 404.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveStorageRole"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveStorageLocationUpdate"
+      responses:
+        "200":
+          description: The location.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveStorageLocation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
 
   /admin/live/storage/{role}/check:
     post:
@@ -16564,7 +16603,8 @@ components:
         `session_kind`: the session cannot be tuned; since contract 1.48.0 `from_source`: the group
         comes from a source that still delivers it, `not_held`: the import run is not the newest held
         one, `last_stream`: the only stream of a channel; since contract 1.50.0 `default_schedule`: the
-        schedule is the default, `no_other_source`: the channel has no further source to switch to),
+        schedule is the default, `no_other_source`: the channel has no further source to switch to; since contract 1.51.0
+        `no_location`: the storage location is not set up),
         `live_superseded` (a newer tune of the same session
         overtook this waiting answer) or `live_import_running` (an import of the source runs).
       content:
@@ -33719,7 +33759,9 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: The free space that always stays (the larger of 5 GB and 5 %).
+          description: The free space that always stays on the volume, from `reserve` (the larger of its two values).
+        reserve:
+          $ref: "#/components/schemas/LiveStorageReserve"
         capBytes:
           type: integer
           format: int64
@@ -33741,6 +33783,42 @@ components:
             The file system has not answered for 20 seconds (a network share that hangs). `freeBytes`
             and `totalBytes` are then not known, and a check in that time answers `missing`. Absent
             means false.
+
+    LiveStorageReserve:
+      type: object
+      description: |
+        Since contract 1.51.0 (LTV-019.13, 04 10.10, 07 3.1 `live_storage.reserve_bytes` and
+        `reserve_pct`). The reserve the administrator set: the larger of `bytes` and `pct` percent of the
+        volume always stays free (factory 5 GB and 5 %). Absent in `LiveStorageLocation` while the
+        location is not set up.
+      required: [bytes, pct]
+      properties:
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        pct:
+          type: integer
+          minimum: 0
+          maximum: 50
+
+    LiveStorageLocationUpdate:
+      type: object
+      description: |
+        Since contract 1.51.0 (updateLiveStorageLocation). Only sent fields change: `reserve.bytes`
+        and `reserve.pct` of `LiveStorageReserve`, each on its own.
+      properties:
+        reserve:
+          type: object
+          properties:
+            bytes:
+              type: integer
+              format: int64
+              minimum: 0
+            pct:
+              type: integer
+              minimum: 0
+              maximum: 50
 
     LiveStorage:
       type: object

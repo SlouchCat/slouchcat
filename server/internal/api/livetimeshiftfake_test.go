@@ -21,6 +21,7 @@ type liveTimeshiftFake struct {
 	mu      sync.Mutex
 	sandbox bool
 	current string
+	reserve model.LiveStorageReserve
 	now     func() time.Time
 }
 
@@ -31,7 +32,7 @@ const (
 )
 
 func newLiveTimeshiftFake() *liveTimeshiftFake {
-	return &liveTimeshiftFake{current: liveFakeTimeshiftPath, now: time.Now}
+	return &liveTimeshiftFake{current: liveFakeTimeshiftPath, reserve: model.LiveStorageReserve{Bytes: 5 << 30, Pct: 5}, now: time.Now}
 }
 
 // wire sets the fake as the services of stage 4 in o.
@@ -44,9 +45,11 @@ func (f *liveTimeshiftFake) Seek(context.Context, model.Session, string, time.Ti
 }
 
 func (f *liveTimeshiftFake) location() model.LiveStorageLocation {
+	const total = 500 << 30
+	reserve := f.reserve
 	return model.LiveStorageLocation{Role: model.LiveStorageRoleTimeshift, Path: f.current, FSType: "ext4", Health: model.LiveStorageReady,
-		HealthSince: f.now().Add(-time.Hour), LastCheck: f.now(), FreeBytes: 200 << 30, TotalBytes: 500 << 30, ReserveBytes: 25 << 30,
-		CapBytes: 40 << 30}
+		HealthSince: f.now().Add(-time.Hour), LastCheck: f.now(), FreeBytes: 200 << 30, TotalBytes: total,
+		ReserveBytes: max(reserve.Bytes, total/100*int64(reserve.Pct)), Reserve: &reserve, CapBytes: 40 << 30}
 }
 
 func (f *liveTimeshiftFake) Storage(context.Context) (model.LiveStorage, error) {
@@ -112,6 +115,29 @@ func (f *liveTimeshiftFake) SetLocation(_ context.Context, path, _ string) (mode
 		}
 	}
 	f.current = path
+	return f.location(), nil
+}
+
+// SetReserve takes the sent fields in the ranges of the storage package.
+func (f *liveTimeshiftFake) SetReserve(_ context.Context, u model.LiveStorageReserveUpdate) (model.LiveStorageLocation, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var verr *model.ValidationError
+	if u.Bytes != nil && *u.Bytes < 0 {
+		verr = verr.Add("reserve.bytes", "out_of_range")
+	}
+	if u.Pct != nil && (*u.Pct < 0 || *u.Pct > 50) {
+		verr = verr.Add("reserve.pct", "out_of_range")
+	}
+	if verr != nil {
+		return model.LiveStorageLocation{}, verr
+	}
+	if u.Bytes != nil {
+		f.reserve.Bytes = *u.Bytes
+	}
+	if u.Pct != nil {
+		f.reserve.Pct = *u.Pct
+	}
 	return f.location(), nil
 }
 

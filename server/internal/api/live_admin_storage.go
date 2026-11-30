@@ -28,10 +28,14 @@ func (s *server) liveStorage(role *gen.LiveStorageRole) (LiveStorageService, err
 }
 
 func toLiveStorageLocation(l model.LiveStorageLocation) gen.LiveStorageLocation {
-	return gen.LiveStorageLocation{Role: gen.LiveStorageRole(l.Role), Path: l.Path, FsType: optString(l.FSType),
+	out := gen.LiveStorageLocation{Role: gen.LiveStorageRole(l.Role), Path: l.Path, FsType: optString(l.FSType),
 		Health: gen.LiveStorageHealth(l.Health), HealthSince: optMs(l.HealthSince), LastCheck: optMs(l.LastCheck),
 		FreeBytes: l.FreeBytes, TotalBytes: optInt64(l.TotalBytes), UsedBytes: l.UsedBytes, ReserveBytes: l.ReserveBytes,
 		CapBytes: l.CapBytes, Buffers: l.Buffers, CapReached: optTrue(l.CapReached), NotResponding: optTrue(l.NotResponding)}
+	if r := l.Reserve; r != nil {
+		out.Reserve = &gen.LiveStorageReserve{Bytes: r.Bytes, Pct: r.Pct}
+	}
+	return out
 }
 
 func toLiveStorage(st model.LiveStorage) gen.LiveStorage {
@@ -148,6 +152,22 @@ func (s *server) SetLiveStorageLocation(ctx context.Context, req gen.SetLiveStor
 	return gen.SetLiveStorageLocation200JSONResponse(toLiveStorageLocation(l)), nil
 }
 
+func (s *server) UpdateLiveStorageLocation(ctx context.Context, req gen.UpdateLiveStorageLocationRequestObject) (gen.UpdateLiveStorageLocationResponseObject, error) {
+	svc, err := s.liveStorage(&req.Role)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	var u model.LiveStorageReserveUpdate
+	if r := deref(req.Body).Reserve; r != nil {
+		u.Bytes, u.Pct = r.Bytes, r.Pct
+	}
+	l, err := svc.SetReserve(ctx, u)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.UpdateLiveStorageLocation200JSONResponse(toLiveStorageLocation(l)), nil
+}
+
 func (s *server) CheckLiveStorageLocation(ctx context.Context, req gen.CheckLiveStorageLocationRequestObject) (gen.CheckLiveStorageLocationResponseObject, error) {
 	svc, err := s.liveStorage(&req.Role)
 	if err != nil {
@@ -181,6 +201,9 @@ func (e liveProblem) VisitValidateLiveStorageLocationResponse(w http.ResponseWri
 	return e.visit(w)
 }
 func (e liveProblem) VisitSetLiveStorageLocationResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e liveProblem) VisitUpdateLiveStorageLocationResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
 func (e liveProblem) VisitCheckLiveStorageLocationResponse(w http.ResponseWriter) error {

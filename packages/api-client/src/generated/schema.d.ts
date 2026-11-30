@@ -8512,7 +8512,18 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set the reserve of the location of a role (contract 1.51.0)
+         * @description Since contract 1.51.0 (LTV-019.13, 04 10.10, 15 LA-16 «Mindestens frei lassen: Timeshift»). The
+         *     larger of `reserve.bytes` and `reserve.pct` percent of the volume always stays free: below it no
+         *     new piece of a session buffer is written. Only sent fields change. A change takes effect at
+         *     once, also for the buffers that still run at an earlier location, and the next move keeps it.
+         *     Out of range is 422
+         *     (`reserve.bytes` or `reserve.pct` `out_of_range`); while the location is not set up (its set-up
+         *     failed) 409 `live_conflict` with `reason` `no_location`. Only the role `timeshift`; any other
+         *     role is 404.
+         */
+        patch: operations["updateLiveStorageLocation"];
         trace?: never;
     };
     "/admin/live/storage/{role}/check": {
@@ -18688,9 +18699,10 @@ export interface components {
             usedBytes: number;
             /**
              * Format: int64
-             * @description The free space that always stays (the larger of 5 GB and 5 %).
+             * @description The free space that always stays on the volume, from `reserve` (the larger of its two values).
              */
             reserveBytes: number;
+            reserve?: components["schemas"]["LiveStorageReserve"];
             /**
              * Format: int64
              * @description The cap over all session buffers in force.
@@ -18710,6 +18722,28 @@ export interface components {
              *     means false.
              */
             notResponding?: boolean;
+        };
+        /**
+         * @description Since contract 1.51.0 (LTV-019.13, 04 10.10, 07 3.1 `live_storage.reserve_bytes` and
+         *     `reserve_pct`). The reserve the administrator set: the larger of `bytes` and `pct` percent of the
+         *     volume always stays free (factory 5 GB and 5 %). Absent in `LiveStorageLocation` while the
+         *     location is not set up.
+         */
+        LiveStorageReserve: {
+            /** Format: int64 */
+            bytes: number;
+            pct: number;
+        };
+        /**
+         * @description Since contract 1.51.0 (updateLiveStorageLocation). Only sent fields change: `reserve.bytes`
+         *     and `reserve.pct` of `LiveStorageReserve`, each on its own.
+         */
+        LiveStorageLocationUpdate: {
+            reserve?: {
+                /** Format: int64 */
+                bytes?: number;
+                pct?: number;
+            };
         };
         /**
          * @description Since contract 1.51.0 (getLiveStorage, LA-16). Sums only: no buffer per profile, account or
@@ -19064,7 +19098,8 @@ export interface components {
          *     `session_kind`: the session cannot be tuned; since contract 1.48.0 `from_source`: the group
          *     comes from a source that still delivers it, `not_held`: the import run is not the newest held
          *     one, `last_stream`: the only stream of a channel; since contract 1.50.0 `default_schedule`: the
-         *     schedule is the default, `no_other_source`: the channel has no further source to switch to),
+         *     schedule is the default, `no_other_source`: the channel has no further source to switch to; since contract 1.51.0
+         *     `no_location`: the storage location is not set up),
          *     `live_superseded` (a newer tune of the same session
          *     overtook this waiting answer) or `live_import_running` (an import of the source runs).
          */
@@ -34670,6 +34705,41 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    updateLiveStorageLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
+                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 */
+                role: components["parameters"]["LiveStorageRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveStorageLocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description The location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorageLocation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
             422: components["responses"]["LiveValidationFailed"];
         };
     };
