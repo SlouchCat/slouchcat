@@ -49,6 +49,9 @@ const (
 	// podcast episodes, so that loading a thousand episodes never holds up the one download worker
 	// of the devices; two counters in package library bound what loads at once.
 	PoolPodcast Pool = "podcast"
+	// PoolEPG has exactly one worker (concept 28 stage 2, 09 11): one import of an EPG source at a
+	// time, with its own writer of epg.db, never holding up a general worker.
+	PoolEPG Pool = "epg"
 )
 
 // Trigger says what starts a run of the type: the scheduler, an event in the server (a scan, a
