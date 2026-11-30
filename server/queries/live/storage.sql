@@ -8,8 +8,9 @@
 SELECT * FROM live_storage WHERE role = @role AND status = 'active';
 
 -- name: NextLiveStorageID :one
--- Read before the old row goes, so the new id differs from it.
-SELECT CAST(coalesce(max(id), 0) + 1 AS INTEGER) AS id FROM live_storage;
+-- Read before the old row goes, so the new id differs from it and from every earlier location.
+SELECT CAST(coalesce(max(id), 0) + 1 AS INTEGER) AS id
+FROM (SELECT id FROM live_storage UNION ALL SELECT id FROM live_storage_cleanup);
 
 -- name: DeleteLiveStorageActive :exec
 DELETE FROM live_storage WHERE role = @role AND status = 'active';
@@ -26,3 +27,20 @@ RETURNING *;
 UPDATE live_storage
 SET device_no = sqlc.narg('device_no'), health = @health, health_since = @health_since, checked_at = @checked_at
 WHERE id = @id;
+
+-- name: KeepLiveStorageForCleanup :exec
+-- Before the row of timeshift goes: its folder is cleaned up later, unless it is the new location.
+INSERT INTO live_storage_cleanup (id, path, marker_id, fs_type, device_no, left_at)
+SELECT s.id, s.path, s.marker_id, s.fs_type, s.device_no, @left_at
+FROM live_storage AS s
+WHERE s.role = 'timeshift' AND s.status = 'active' AND NOT (s.path = @path AND s.marker_id = @marker_id);
+
+-- name: DeleteLiveStorageCleanupOf :exec
+-- An earlier location is in use again: the sweep of the location in use covers it.
+DELETE FROM live_storage_cleanup WHERE path = @path AND marker_id = @marker_id;
+
+-- name: ListLiveStorageCleanup :many
+SELECT * FROM live_storage_cleanup ORDER BY id;
+
+-- name: DeleteLiveStorageCleanup :exec
+DELETE FROM live_storage_cleanup WHERE id = @id;

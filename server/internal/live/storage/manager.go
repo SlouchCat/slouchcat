@@ -103,7 +103,8 @@ type Manager struct {
 
 	mu       sync.Mutex
 	cur      Location           // the location in use; ID 0: the set-up of the factory failed
-	old      map[int64]Location // earlier locations, which running buffers may still use
+	old      map[int64]Location // earlier locations, which running buffers may still use or that are left to clean up
+	left     map[int64]bool     // the ids of old with a row in live_storage_cleanup
 	buffers  Buffers
 	notified map[string]bool // what was reported in this event
 
@@ -124,7 +125,7 @@ func New(db *store.DB, o Options) *Manager {
 	if o.Logger == nil {
 		o.Logger = slog.Default()
 	}
-	return &Manager{db: db, read: liveq.New(db.Read), o: o, info: dirInfo, old: map[int64]Location{},
+	return &Manager{db: db, read: liveq.New(db.Read), o: o, info: dirInfo, old: map[int64]Location{}, left: map[int64]bool{},
 		stepTimeout: stepTimeout, workers: map[string]*worker{},
 		notified: map[string]bool{}, dirty: make(chan struct{}, 1)}
 }
@@ -153,6 +154,11 @@ func (m *Manager) Start(ctx context.Context) error {
 		m.cur = fromRow(row)
 		m.mu.Unlock()
 	}
+	rows, err := m.read.ListLiveStorageCleanup(ctx)
+	if err != nil {
+		return fmt.Errorf("live storage: %w", err)
+	}
+	m.setLeft(rows)
 	return m.check(ctx)
 }
 
@@ -221,13 +227,14 @@ func (m *Manager) makeFactoryDir() error {
 }
 
 // use makes loc the location in use. Its row replaces the old one under a higher id; running
-// buffers keep the old location. Called under setMu.
+// buffers keep the old location, which is cleaned up once they ended. Called under setMu.
 func (m *Manager) use(ctx context.Context, loc Location) error {
-	loc, err := m.insert(ctx, loc)
+	loc, rows, err := m.insert(ctx, loc)
 	if err != nil {
 		return fmt.Errorf("live storage: save location: %w", err)
 	}
 	free, total, _ := m.free(loc.Path)
+	defer m.setLeft(rows)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.cur.ID != 0 {
@@ -239,28 +246,56 @@ func (m *Manager) use(ctx context.Context, loc Location) error {
 	return nil
 }
 
-func (m *Manager) insert(ctx context.Context, loc Location) (Location, error) {
+// insert replaces the row in use by loc. In the same transaction it notes the location before for
+// the clean-up, so a crash cannot lose it, and returns all that are noted now.
+func (m *Manager) insert(ctx context.Context, loc Location) (Location, []liveq.LiveStorageCleanup, error) {
 	tx, err := m.db.Write.BeginTx(ctx, nil)
 	if err != nil {
-		return Location{}, err
+		return Location{}, nil, err
 	}
 	defer func() { _ = tx.Rollback() }() // without effect after the commit
 	q := liveq.New(tx)
 	id, err := q.NextLiveStorageID(ctx)
 	if err != nil {
-		return Location{}, err
+		return Location{}, nil, err
+	}
+	if err := q.KeepLiveStorageForCleanup(ctx, liveq.KeepLiveStorageForCleanupParams{
+		LeftAt: loc.CreatedAt.UnixMilli(), Path: loc.Path, MarkerID: loc.MarkerID}); err != nil {
+		return Location{}, nil, err
+	}
+	if err := q.DeleteLiveStorageCleanupOf(ctx, liveq.DeleteLiveStorageCleanupOfParams{Path: loc.Path, MarkerID: loc.MarkerID}); err != nil {
+		return Location{}, nil, err
 	}
 	if err := q.DeleteLiveStorageActive(ctx, loc.Role); err != nil {
-		return Location{}, err
+		return Location{}, nil, err
 	}
 	row, err := q.InsertLiveStorage(ctx, liveq.InsertLiveStorageParams{ID: id, Role: loc.Role, Path: loc.Path,
 		MarkerID: loc.MarkerID, FsType: loc.FSType, DeviceNo: nullInt(loc.DeviceNo), ReserveBytes: loc.ReserveBytes,
 		ReservePct: nullInt(int64(loc.ReservePct)), CapBytes: nullInt(loc.CapBytes), Health: loc.Health,
 		HealthSince: loc.HealthSince.UnixMilli(), CheckedAt: loc.CheckedAt.UnixMilli(), CreatedAt: loc.CreatedAt.UnixMilli()})
 	if err != nil {
-		return Location{}, err
+		return Location{}, nil, err
 	}
-	return fromRow(row), tx.Commit()
+	rows, err := q.ListLiveStorageCleanup(ctx)
+	if err != nil {
+		return Location{}, nil, err
+	}
+	return fromRow(row), rows, tx.Commit()
+}
+
+// setLeft takes the earlier locations that are left to clean up. After a restart they are the only
+// earlier ones the server knows; no buffer runs there any more.
+func (m *Manager) setLeft(rows []liveq.LiveStorageCleanup) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	clear(m.left)
+	for _, r := range rows {
+		m.left[r.ID] = true
+		if _, ok := m.old[r.ID]; !ok {
+			m.old[r.ID] = Location{ID: r.ID, Role: model.LiveStorageRoleTimeshift, Path: r.Path, MarkerID: r.MarkerID,
+				FSType: r.FsType, DeviceNo: r.DeviceNo.Int64, ReserveBytes: defaultReserveBytes, ReservePct: defaultReservePct}
+		}
+	}
 }
 
 func nullInt(v int64) sql.NullInt64 { return sql.NullInt64{Int64: v, Valid: v != 0} }

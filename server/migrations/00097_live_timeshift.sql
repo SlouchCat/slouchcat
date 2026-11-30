@@ -21,6 +21,12 @@
 --                       reserve is the larger of reserve_bytes and reserve_pct of the volume. Only a
 --                       recordings location may be read_only (E-28-51 (A)). No foreign key, so no
 --                       index for RD-04.
+--   live_storage_cleanup  earlier locations of timeshift, only for the clean-up (T-10, LTV-019.19):
+--                       after a move running buffers stay at the old folder until they end (15 3.16),
+--                       and after a crash only this row still knows it. Written with the move in one
+--                       transaction, gone once the folder was checked and holds nothing of its own.
+--                       It is no location: never written to, never shown, no choice, no contract, and
+--                       never a recordings location. id is the id the row had in live_storage.
 
 -- +goose Up
 -- +goose NO TRANSACTION
@@ -65,6 +71,18 @@ CREATE TABLE live_storage (
     CHECK (status = 'active' OR role = 'recordings')
 ) STRICT;
 CREATE UNIQUE INDEX live_storage_active ON live_storage (role) WHERE status = 'active';
+
+CREATE TABLE live_storage_cleanup (
+    id        INTEGER PRIMARY KEY,
+    path      TEXT    NOT NULL CHECK (path GLOB '/*' AND length(path) <= 1024),
+    marker_id TEXT    NOT NULL CHECK (length(marker_id) = 26),
+    fs_type   TEXT    NOT NULL CHECK (length(fs_type) BETWEEN 1 AND 64),
+    device_no INTEGER,
+    -- when another location came into use
+    left_at   INTEGER NOT NULL,
+    -- a folder set up again has another marker and is another location
+    UNIQUE (path, marker_id)
+) STRICT;
 
 COMMIT;
 PRAGMA foreign_key_check;

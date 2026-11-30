@@ -915,6 +915,15 @@ type LiveStorage struct {
 	CreatedAt    int64
 }
 
+type LiveStorageCleanup struct {
+	ID       int64
+	Path     string
+	MarkerID string
+	FsType   string
+	DeviceNo sql.NullInt64
+	LeftAt   int64
+}
+
 type LiveStreamEvent struct {
 	ID        int64
 	At        int64

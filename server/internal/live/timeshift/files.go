@@ -9,6 +9,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"syscall"
 
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
@@ -43,7 +44,7 @@ func newDir(s Space, p Place, dir string) error {
 	if !errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	if _, _, err = removeDir(s, p, dir); errors.Is(err, ErrNotResponding) {
+	if _, _, err = removeDir(s.DoChecked, p, dir); errors.Is(err, ErrNotResponding) {
 		return err
 	}
 	if err = s.Do(p, create); errors.Is(err, fs.ErrExist) {
@@ -96,16 +97,19 @@ func openPiece(p Place, dir string, n int) (*os.File, error) {
 }
 
 // removePiece deletes one piece and returns its size; a missing piece is no error.
-func removePiece(s Space, p Place, dir string, n int) (int64, error) {
-	return step(s, p, func() (int64, error) { return removeFile(p, piecePath(dir, n)) })
+func removePiece(do steps, p Place, dir string, n int) (int64, error) {
+	return step(do, p, func() (int64, error) { return removeFile(p, piecePath(dir, n)) })
 }
 
-// step runs fn as one step on the file system of p (Space.Do) and returns its result. The result
-// of a step that did not return in time is never read.
-func step[T any](s Space, p Place, fn func() (T, error)) (T, error) {
+// steps runs the steps on the file system of a place: Space.Do, or Space.DoChecked for a sweep.
+type steps func(p Place, fn func() error) error
+
+// step runs fn as one step on p and returns its result. The result of a step that did not return
+// in time is never read.
+func step[T any](do steps, p Place, fn func() (T, error)) (T, error) {
 	var zero T
 	res := new(T)
-	err := s.Do(p, func() (err error) {
+	err := do(p, func() (err error) {
 		*res, err = fn()
 		return err
 	})
@@ -132,11 +136,14 @@ func removeFile(p Place, rel string) (int64, error) {
 	return size, nil
 }
 
+// errForeign: every piece of the folder is gone, and it stays for something that is none.
+var errForeign = errors.New("timeshift: the folder holds something foreign")
+
 // removeDir deletes the pieces of a buffer folder one by one and then the folder when it is
 // empty. A file of another name or a symlink stays, and with it the folder (SM-32). Each file is
 // a step of its own, so a long deletion does not hold up the checks of the location.
-func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error) {
-	names, err := listNames(s, p, dir, piecePattern)
+func removeDir(do steps, p Place, dir string) (files int, bytes int64, err error) {
+	names, err := listNames(do, p, dir, piecePattern)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return 0, 0, nil
@@ -145,7 +152,7 @@ func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error)
 	}
 	var first error
 	for _, name := range names {
-		n, err := step(s, p, func() (int64, error) { return removeFile(p, path.Join(dir, name)) })
+		n, err := step(do, p, func() (int64, error) { return removeFile(p, path.Join(dir, name)) })
 		if errors.Is(err, ErrNotResponding) {
 			return files, bytes, err
 		}
@@ -158,9 +165,12 @@ func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error)
 		files++
 		bytes += n
 	}
-	err = s.Do(p, func() error { return paths.RemoveEmptyDir(p.Root, dir) })
+	err = do(p, func() error { return paths.RemoveEmptyDir(p.Root, dir) })
 	if err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
 		first = err
+		if errors.Is(err, syscall.ENOTEMPTY) || errors.Is(err, syscall.EEXIST) {
+			first = errors.Join(errForeign, err)
+		}
 	}
 	return files, bytes, first
 }
@@ -170,8 +180,8 @@ func removeDir(s Space, p Place, dir string) (files int, bytes int64, err error)
 const listStep = 256
 
 // listNames lists the entries of the folder rel whose names match, in steps.
-func listNames(s Space, p Place, rel string, match *regexp.Regexp) ([]string, error) {
-	d, err := step(s, p, func() (*os.File, error) {
+func listNames(do steps, p Place, rel string, match *regexp.Regexp) ([]string, error) {
+	d, err := step(do, p, func() (*os.File, error) {
 		r, err := paths.Open(p.Root)
 		if err != nil {
 			return nil, err
@@ -184,7 +194,7 @@ func listNames(s Space, p Place, rel string, match *regexp.Regexp) ([]string, er
 	}
 	var out []string
 	for {
-		names, err := step(s, p, func() ([]string, error) { return d.Readdirnames(listStep) })
+		names, err := step(do, p, func() ([]string, error) { return d.Readdirnames(listStep) })
 		if errors.Is(err, ErrNotResponding) {
 			return nil, err // the step still holds d
 		}
@@ -197,16 +207,16 @@ func listNames(s Space, p Place, rel string, match *regexp.Regexp) ([]string, er
 			if errors.Is(err, io.EOF) {
 				err = nil
 			}
-			return out, errors.Join(err, s.Do(p, d.Close))
+			return out, errors.Join(err, do(p, d.Close))
 		}
 	}
 }
 
 // lstatAll looks at the entries names of the folder rel in steps, without following a symlink.
-func lstatAll(s Space, p Place, rel string, names []string) ([]fs.DirEntry, error) {
+func lstatAll(do steps, p Place, rel string, names []string) ([]fs.DirEntry, error) {
 	var out []fs.DirEntry
 	for part := range slices.Chunk(names, listStep) {
-		entries, err := step(s, p, func() ([]fs.DirEntry, error) { return paths.LstatAll(p.Root, rel, part) })
+		entries, err := step(do, p, func() ([]fs.DirEntry, error) { return paths.LstatAll(p.Root, rel, part) })
 		if err != nil {
 			return nil, err
 		}
@@ -216,12 +226,12 @@ func lstatAll(s Space, p Place, rel string, names []string) ([]fs.DirEntry, erro
 }
 
 // dirSize sums the pieces of a buffer folder; 0 when it cannot be read.
-func dirSize(s Space, p Place, dir string) int64 {
-	names, err := listNames(s, p, dir, piecePattern)
+func dirSize(do steps, p Place, dir string) int64 {
+	names, err := listNames(do, p, dir, piecePattern)
 	if err != nil {
 		return 0
 	}
-	entries, _ := lstatAll(s, p, dir, names)
+	entries, _ := lstatAll(do, p, dir, names)
 	var sum int64
 	for _, e := range entries {
 		if fi, err := e.Info(); err == nil && fi.Mode().IsRegular() {
@@ -233,12 +243,12 @@ func dirSize(s Space, p Place, dir string) int64 {
 
 // bufferDirs lists the folders of the own pattern below the place: real directories only, never a
 // symlink of that name.
-func bufferDirs(s Space, p Place) ([]string, error) {
-	names, err := listNames(s, p, ".", ownerPattern)
+func bufferDirs(do steps, p Place) ([]string, error) {
+	names, err := listNames(do, p, ".", ownerPattern)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := lstatAll(s, p, ".", names)
+	entries, err := lstatAll(do, p, ".", names)
 	if err != nil {
 		return nil, err
 	}

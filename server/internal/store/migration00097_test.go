@@ -17,6 +17,7 @@ import (
 // max_rating. live_config gets timeshift_max_minutes 60 and no cap of its own (NULL, W-7).
 // live_storage starts empty (the server creates the row timeshift), knows the roles timeshift and
 // recordings (W-6), holds one active row per role, and only a recordings location may be read only.
+// live_storage_cleanup starts empty and holds each earlier location of timeshift once.
 func TestMigration00097LiveTimeshift(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -71,6 +72,9 @@ func TestMigration00097LiveTimeshift(t *testing.T) {
 		"reserve_bytes", "reserve_pct", "cap_bytes", "health", "health_since", "checked_at", "created_at"}; !slices.Equal(got, want) {
 		t.Errorf("live_storage columns:\n got  %v\n want %v", got, want)
 	}
+	if got, want := columns("live_storage_cleanup"), []string{"id", "path", "marker_id", "fs_type", "device_no", "left_at"}; !slices.Equal(got, want) {
+		t.Errorf("live_storage_cleanup columns:\n got  %v\n want %v", got, want)
+	}
 	text := func(query string) string {
 		t.Helper()
 		var s string
@@ -91,7 +95,8 @@ func TestMigration00097LiveTimeshift(t *testing.T) {
 		// The same function as «Live-TV»: computed on its own, not copied from can_live_tv.
 		`SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%can_live_timeshift%'`:     "0",
 		`SELECT count(*) FROM live_config WHERE timeshift_max_minutes = 60 AND timeshift_cap_bytes IS NULL`: "1",
-		`SELECT count(*) FROM live_storage`: "0",
+		`SELECT count(*) FROM live_storage`:         "0",
+		`SELECT count(*) FROM live_storage_cleanup`: "0",
 		`SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'live_storage_active'
 			AND sql LIKE '%UNIQUE%(role) WHERE status = ''active'''`: "1",
 		// No column of stage 5 (07 3.11; CLAUDE.md rule 11, interpretation Z-9).
@@ -139,6 +144,16 @@ func TestMigration00097LiveTimeshift(t *testing.T) {
 		}
 	}
 
+	for _, q := range []string{
+		`INSERT INTO live_storage_cleanup (id, path, marker_id, fs_type, device_no, left_at)
+			VALUES (7, '/mnt/a', '01JDZ0000000000000000000AA', 'nfs', NULL, 1)`,
+		// Set up again: another marker at the same folder is another location.
+		`INSERT INTO live_storage_cleanup (id, path, marker_id, fs_type, device_no, left_at)
+			VALUES (8, '/mnt/a', '01JDZ0000000000000000000BB', 'ext4', 2049, 2)`,
+	} {
+		mustExec(t, w, q)
+	}
+	cleanup := `INSERT INTO live_storage_cleanup (path, marker_id, fs_type, device_no, left_at) VALUES `
 	insert := `INSERT INTO live_storage (role, status, path, marker_id, fs_type, reserve_bytes, reserve_pct, cap_bytes, health, health_since, checked_at, created_at) VALUES `
 	for what, q := range map[string]string{
 		"a switch of 2 on an account":         `UPDATE accounts SET can_live_timeshift = 2 WHERE id = 1`,
@@ -163,10 +178,18 @@ func TestMigration00097LiveTimeshift(t *testing.T) {
 		"an unknown health":                   insert + `('recordings', 'read_only', '/k', '01JDZ0000000000000000000RR', 'ext4', 0, NULL, NULL, 'broken', 1, 1, 1)`,
 		"no health_since":                     insert + `('recordings', 'read_only', '/l', '01JDZ0000000000000000000SS', 'ext4', 0, NULL, NULL, 'ready', NULL, 1, 1)`,
 		"a text as reserve (STRICT)":          insert + `('recordings', 'read_only', '/m', '01JDZ0000000000000000000TT', 'ext4', 'viel', NULL, NULL, 'ready', 1, 1, 1)`,
+		"the same earlier location twice":     cleanup + `('/mnt/a', '01JDZ0000000000000000000AA', 'nfs', NULL, 3)`,
+		"a relative earlier path":             cleanup + `('mnt/b', '01JDZ0000000000000000000AA', 'nfs', NULL, 3)`,
+		"an earlier location without marker":  cleanup + `('/mnt/b', '', 'nfs', NULL, 3)`,
+		"an earlier location without type":    cleanup + `('/mnt/b', '01JDZ0000000000000000000AA', '', NULL, 3)`,
+		"an earlier location without time":    cleanup + `('/mnt/b', '01JDZ0000000000000000000AA', 'nfs', NULL, NULL)`,
 	} {
 		if _, err := w.ExecContext(ctx, q); err == nil {
 			t.Errorf("%s was accepted", what)
 		}
+	}
+	if got := text(`SELECT count(*) FROM live_storage_cleanup`); got != "2" {
+		t.Errorf("live_storage_cleanup holds %s rows after the refused writes, want 2", got)
 	}
 	if got := text(`SELECT count(*) FROM live_storage`); got != "3" {
 		t.Errorf("live_storage holds %s rows after the refused writes, want 3", got)

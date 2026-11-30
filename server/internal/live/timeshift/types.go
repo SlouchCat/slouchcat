@@ -1,6 +1,7 @@
 package timeshift
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -131,6 +132,16 @@ type Space interface {
 	// the caller must not read what it writes. Until it returns, every further step on that
 	// location is refused at once, so at most one is ever stuck.
 	Do(p Place, fn func() error) error
+	// DoChecked is Do right after marker, file system and mount of p were checked in the same
+	// step; else fn does not run and the error wraps ErrStorageMissing. Sweeps delete through it.
+	DoChecked(p Place, fn func() error) error
+	// Earlier returns the locations before the one in use that may still hold folders of ended
+	// buffers, also from before a crash. Each is a place of its own; its folder may be missing,
+	// hang, or be in use again under another marker.
+	Earlier(ctx context.Context) []Place
+	// Cleaned says that the earlier location p was checked, that it holds no folder of a buffer
+	// any more and that no buffer uses it: Earlier leaves it out from now on.
+	Cleaned(ctx context.Context, p Place)
 	// Failed reports a write error on p: the location takes its health (full on ENOSPC,
 	// unwritable otherwise) and the administrators get the notice «Speicher».
 	Failed(p Place, err error)

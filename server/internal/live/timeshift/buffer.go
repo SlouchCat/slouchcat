@@ -296,7 +296,7 @@ func appendNotice(list []Notice, n Notice) []Notice {
 // ErrNotResponding or nil.
 func (b *Buffer) removePieces(list []*piece) (stuck error) {
 	for _, p := range list {
-		_, err := removePiece(b.p.o.Space, b.place, b.dir, p.n)
+		_, err := removePiece(b.p.o.Space.Do, b.place, b.dir, p.n)
 		if err != nil {
 			b.p.log().Warn("live timeshift: piece not deleted", "buffer", b.dir, "piece", p.n, "error", err)
 			if errors.Is(err, ErrNotResponding) {
@@ -340,7 +340,7 @@ func (b *Buffer) end(err error) {
 	b.p.ended(b, err)
 	go func() {
 		<-b.finished
-		_, n, derr := removeDir(b.p.o.Space, b.place, b.dir)
+		_, n, derr := removeDir(b.p.o.Space.Do, b.place, b.dir)
 		b.mu.Lock()
 		size := b.left
 		b.counted = true

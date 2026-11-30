@@ -1,6 +1,7 @@
 package timeshift
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -35,26 +36,27 @@ var t0 = time.Date(2026, 11, 30, 20, 0, 0, 0, zurich)
 // fakeSpace is the location «Timeshift» with a test free space: free = base − the pool's bytes,
 // and the reserve is a fixed number (the formula of the location is P3's).
 type fakeSpace struct {
-	mu       sync.Mutex
-	place    Place
-	missing  bool
-	base     int64                  // 0 = unlimited
-	fixed    int64                  // >0: the free space regardless of the pool
-	free     func() int64           // the free space, instead of base and fixed
-	freeOf   map[int64]func() int64 // the free space of single places, by ID
-	volume   int64                  // one volume for every place
-	others   []Place                // earlier places, which running buffers still use
-	reserve  int64
-	cap      int64
-	health   string
-	since    time.Time
-	failed   []error
-	poolSize func() int64
-	rooms    int
-	onRoom   func()           // runs before every room check
-	onRoomOf map[int64]func() // the same for single places, by ID
-	onDo     func()           // runs after every step
-	hang     bool
+	mu          sync.Mutex
+	place       Place
+	missing     bool
+	base        int64                  // 0 = unlimited
+	fixed       int64                  // >0: the free space regardless of the pool
+	free        func() int64           // the free space, instead of base and fixed
+	freeOf      map[int64]func() int64 // the free space of single places, by ID
+	volume      int64                  // one volume for every place
+	others      []Place                // earlier places, which running buffers still use
+	reserve     int64
+	cap         int64
+	health      string
+	since       time.Time
+	failed      []error
+	poolSize    func() int64
+	rooms       int
+	onRoom      func()           // runs before every room check
+	onCheckedOf map[int64]func() // runs before every checked step on single places, by ID
+	onRoomOf    map[int64]func() // the same for single places, by ID
+	onDo        func()           // runs after every step
+	hang        bool
 }
 
 func (s *fakeSpace) Place() (Place, error) {
@@ -113,6 +115,32 @@ func (s *fakeSpace) Do(_ Place, fn func() error) error {
 		defer hook()
 	}
 	return fn()
+}
+
+// DoChecked answers like Do, and only for a place that is there.
+func (s *fakeSpace) DoChecked(p Place, fn func() error) error {
+	s.mu.Lock()
+	gone, hook := s.missing, s.onCheckedOf[p.ID]
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	if gone {
+		return fmt.Errorf("fake: %w", ErrStorageMissing)
+	}
+	return s.Do(p, fn)
+}
+
+func (s *fakeSpace) Earlier(context.Context) []Place {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.others)
+}
+
+func (s *fakeSpace) Cleaned(_ context.Context, p Place) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.others = slices.DeleteFunc(s.others, func(o Place) bool { return o.ID == p.ID })
 }
 
 func (s *fakeSpace) Failed(_ Place, err error) {

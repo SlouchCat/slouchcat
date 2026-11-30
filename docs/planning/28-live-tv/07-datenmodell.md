@@ -390,6 +390,41 @@ CREATE UNIQUE INDEX live_storage_active ON live_storage (role) WHERE status = 'a
 - Löschen: nie automatisch. Ein Ort «nur lesen» wird entfernt, wenn kein Teil mehr auf ihn zeigt
   (`live_recording_parts.storage_id` ohne Löschweitergabe verhindert vorher das Löschen).
 
+**So gebaut (Stufe 4, 30. November 2026; Migration der Stufe 4, `00097`):** `live_storage` wie oben; `fs_type` hat
+zusätzlich 1 bis 64 Zeichen. `cap_bytes` der Zeile `timeshift` ist der beim Einrichten berechnete Werksdeckel
+(Auslegung W-7). Dazu kommt **`live_storage_cleanup`** (Festlegung der Bau-Session, nicht Marcos Wort; kein
+Speicherort, keine Anzeige, keine Wahl, kein Vertrag, nie für Aufnahmen): die früheren Orte «Timeshift», nur zum
+Aufräumen. Nach einem Wechsel bleiben laufende Puffer bis zu ihrem Ende am alten Ort (`15` 3.16). Stürzt der Server
+vorher ab, kennt nur noch diese Zeile den Ort (T-10, LTV-019.19). `live_storage` behält CHECK und eindeutigen Index,
+es gibt also weiter genau einen Ort je Art.
+
+```sql
+CREATE TABLE live_storage_cleanup (
+    id        INTEGER PRIMARY KEY,                                -- die id, die der Ort in live_storage hatte
+    path      TEXT    NOT NULL CHECK (path GLOB '/*' AND length(path) <= 1024),
+    marker_id TEXT    NOT NULL CHECK (length(marker_id) = 26),
+    fs_type   TEXT    NOT NULL CHECK (length(fs_type) BETWEEN 1 AND 64),
+    device_no INTEGER,
+    left_at   INTEGER NOT NULL,                                   -- Zeitpunkt des Wechsels
+    UNIQUE (path, marker_id)
+) STRICT;
+```
+
+- Die Zeile entsteht in derselben Transaktion wie der Wechsel. Kommt der Ort mit seinem Marker wieder in Gebrauch
+  (A→B→A), entfernt dieselbe Transaktion sie; dann räumt der gewöhnliche Durchgang dort auf.
+- Aufgeräumt wird beim Start und danach jede Minute im Hintergrund. Der Start wartet nicht darauf, und jeder Ort hat
+  seinen eigenen Durchgang. Jeder einzelne Schritt prüft zuerst Marker, Dateisystemtyp und, bei anderer
+  Gerätenummer, ob der Ort eingehängt ist. Gelöscht werden nur Dateien und Ordner mit eigenem Namensmuster, Datei für
+  Datei über `paths`. Symlinks, Fremdes und laufende Puffer bleiben. Ein Ordner, der inzwischen Medienordner oder
+  `/config` ist, bleibt unberührt, im Testbetrieb auch jeder Ort ausserhalb des Caches.
+- Die Zeile geht, wenn der Ort geprüft ist, keine eigenen Reste mehr enthält und ihn kein Puffer benutzt. Fehlt er,
+  antwortet er nicht oder trägt er einen anderen Marker, bleibt sie, und der nächste Durchgang versucht es wieder.
+- «Hier neu einrichten» mit neuem Marker am selben Pfad ist ein anderer Ort: Die Zeile des alten Markers gilt erst
+  wieder, wenn dieser Marker dort liegt (der alte Datenträger ist zurück). Im neu eingerichteten Ordner gelten `04`
+  10.10 und `12` «Marker»: Dort liegt jetzt der eigene Marker, und alles mit eigenem Namensmuster wird aufgeräumt.
+- Auslegung der Bau-Session: Solange eine Zeile besteht, gilt ihr Ort bei einem erneuten Wechsel dorthin als früherer
+  Ort, auch nach einem Neustart. Der Marker bleibt erhalten, und ein verlorener Marker verlangt die Bestätigung.
+
 ### 3.2 Quellen
 
 **`live_sources`** · eine Quelle des Administrators (LA-02, LA-03): M3U-Adresse, M3U-Datei, Xtream oder
@@ -2215,7 +2250,7 @@ nichts vorziehen); einzige Ausnahme sind geschlossene Wertelisten in Tabellen, d
 | 2 | `live_epg_sources`, `live_epg_imports`, `live_channel_epg`, `live_reminders`; `epg.db` (vom Server angelegt, keine Migration) | `live_config`: EPG-Spalten; `profiles.live_notify_titles` (SM-56) | `notifications`, `deliveries` (alle Live-Arten) |
 | 3 | `live_reception_schedules`, `live_reception_windows` | `live_channels.strategy`, `.schedule_id`; `live_sources.preload_enabled` (E-28-02 (b)); `live_config`: Empfang, Überwachung | – |
 | H | `live_net_targets` (Besitzer Senderquelle oder EPG-Quelle, E-28-25 (a); die Form steht in Stufe 2 fest, 3.2) | `live_sources.listen_interface` | – |
-| 4 | `live_storage` (Rollen `timeshift`, `recordings`) | `can_live_timeshift` auf `accounts`, `profiles`, `invitations` mit Werkseinstellung; `live_config`: Timeshift (kein Ort des Startpuffers, E-28-10 (b)) | – |
+| 4 | `live_storage` (Rollen `timeshift`, `recordings`); so gebaut dazu `live_storage_cleanup` (nur Aufräumen, 3.1) | `can_live_timeshift` auf `accounts`, `profiles`, `invitations` mit Werkseinstellung; `live_config`: Timeshift (kein Ort des Startpuffers, E-28-10 (b)) | – |
 | 5 | `live_recordings` (ohne `rule_id`, `rule_key`), `live_recording_parts`, `live_recording_gaps` | `can_live_record` auf allen drei mit Werkseinstellung; `accounts.live_quota_bytes`, `invitations.live_quota_bytes`; `live_sessions.recording_id`; `live_config`: Aufnahmen samt `dvr_max_concurrent` (E-28-49 (B)) | – |
 | 6 | `live_recording_rules` (samt Filtern der Serie, E-28-53 (B)), `live_rule_episodes` | `live_recordings.rule_id`, `.rule_key` mit Indizes; in `epg.db` `is_rerun` (neue `user_version`, Neuaufbau ohne Migration) | – |
 | L, W, E, Apps | – (Werte `rtsp`, `rtmp`, `dash` stehen schon in den Listen, 1.4) | – | – |

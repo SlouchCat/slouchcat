@@ -31,5 +31,7 @@
 //     pattern below the location in use. A write error ends the buffers on the location, and
 //     the server never falls back to another folder (T-25, 10 10.3).
 //   - Orphans (folders of the own pattern without an active tune) go after 60 seconds, by the
-//     clock of the live service (Run), not by a job (interpretation Z-2).
+//     clock of the live service (Run), not by a job (interpretation Z-2): at the location in use
+//     and, in the background, at every earlier one until it is empty, also after a crash. Each
+//     step checks the marker and the file system first.
 package timeshift

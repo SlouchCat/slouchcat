@@ -19,6 +19,30 @@ func (q *Queries) DeleteLiveStorageActive(ctx context.Context, role string) erro
 	return err
 }
 
+const deleteLiveStorageCleanup = `-- name: DeleteLiveStorageCleanup :exec
+DELETE FROM live_storage_cleanup WHERE id = ?1
+`
+
+func (q *Queries) DeleteLiveStorageCleanup(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteLiveStorageCleanup, id)
+	return err
+}
+
+const deleteLiveStorageCleanupOf = `-- name: DeleteLiveStorageCleanupOf :exec
+DELETE FROM live_storage_cleanup WHERE path = ?1 AND marker_id = ?2
+`
+
+type DeleteLiveStorageCleanupOfParams struct {
+	Path     string
+	MarkerID string
+}
+
+// An earlier location is in use again: the sweep of the location in use covers it.
+func (q *Queries) DeleteLiveStorageCleanupOf(ctx context.Context, arg DeleteLiveStorageCleanupOfParams) error {
+	_, err := q.db.ExecContext(ctx, deleteLiveStorageCleanupOf, arg.Path, arg.MarkerID)
+	return err
+}
+
 const getLiveStorageActive = `-- name: GetLiveStorageActive :one
 
 SELECT id, role, status, path, marker_id, fs_type, device_no, reserve_bytes, reserve_pct, cap_bytes, health, health_since, checked_at, created_at FROM live_storage WHERE role = ?1 AND status = 'active'
@@ -111,11 +135,65 @@ func (q *Queries) InsertLiveStorage(ctx context.Context, arg InsertLiveStoragePa
 	return i, err
 }
 
-const nextLiveStorageID = `-- name: NextLiveStorageID :one
-SELECT CAST(coalesce(max(id), 0) + 1 AS INTEGER) AS id FROM live_storage
+const keepLiveStorageForCleanup = `-- name: KeepLiveStorageForCleanup :exec
+INSERT INTO live_storage_cleanup (id, path, marker_id, fs_type, device_no, left_at)
+SELECT s.id, s.path, s.marker_id, s.fs_type, s.device_no, ?1
+FROM live_storage AS s
+WHERE s.role = 'timeshift' AND s.status = 'active' AND NOT (s.path = ?2 AND s.marker_id = ?3)
 `
 
-// Read before the old row goes, so the new id differs from it.
+type KeepLiveStorageForCleanupParams struct {
+	LeftAt   int64
+	Path     string
+	MarkerID string
+}
+
+// Before the row of timeshift goes: its folder is cleaned up later, unless it is the new location.
+func (q *Queries) KeepLiveStorageForCleanup(ctx context.Context, arg KeepLiveStorageForCleanupParams) error {
+	_, err := q.db.ExecContext(ctx, keepLiveStorageForCleanup, arg.LeftAt, arg.Path, arg.MarkerID)
+	return err
+}
+
+const listLiveStorageCleanup = `-- name: ListLiveStorageCleanup :many
+SELECT id, path, marker_id, fs_type, device_no, left_at FROM live_storage_cleanup ORDER BY id
+`
+
+func (q *Queries) ListLiveStorageCleanup(ctx context.Context) ([]LiveStorageCleanup, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveStorageCleanup)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveStorageCleanup{}
+	for rows.Next() {
+		var i LiveStorageCleanup
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.MarkerID,
+			&i.FsType,
+			&i.DeviceNo,
+			&i.LeftAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nextLiveStorageID = `-- name: NextLiveStorageID :one
+SELECT CAST(coalesce(max(id), 0) + 1 AS INTEGER) AS id
+FROM (SELECT id FROM live_storage UNION ALL SELECT id FROM live_storage_cleanup)
+`
+
+// Read before the old row goes, so the new id differs from it and from every earlier location.
 func (q *Queries) NextLiveStorageID(ctx context.Context) (int64, error) {
 	row := q.db.QueryRowContext(ctx, nextLiveStorageID)
 	var id int64
