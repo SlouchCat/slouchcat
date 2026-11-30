@@ -132,6 +132,12 @@ fun listKey(list: LiveZapList): String = when (list) {
 fun channelTitle(channel: LiveChannel): String =
     channel.number?.let { stringResource(R.string.live_player_title, it.toString(), channel.name) } ?: channel.name
 
+/** What OK on [channel] does, as its label says it («12 SRF 1 einschalten»). */
+@Composable
+fun watchLabel(channel: LiveChannel): String =
+    channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) }
+        ?: stringResource(R.string.live_channels_watch, channel.name)
+
 /** The word of a status: «Gestört», «Noch nicht freigegeben». */
 @Composable
 fun statusWord(status: LiveChannelStatus): String = stringResource(
@@ -393,7 +399,11 @@ fun NotPermittedLine(modifier: Modifier = Modifier, ink: Color? = null) {
     }
 }
 
-/** Only the sign and the word of a status, in a row among many (the web's `ChannelStatusMark`). [ink] as in [StateLine]. */
+/**
+ * Only the sign and the word of a status, in a row among many, whose label says the whole line
+ * ([statusLine]). The web shows that line in such a row and keeps the short sign for the column of
+ * its guide; here the column of the title has no room for it. [ink] as in [StateLine].
+ */
 @Composable
 fun StatusMark(status: LiveChannelStatus, modifier: Modifier = Modifier, ink: Color? = null) {
     val c = SlouchcatTheme.colors

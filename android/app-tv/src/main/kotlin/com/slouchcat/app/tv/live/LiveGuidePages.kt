@@ -301,8 +301,9 @@ interface LiveDayEvents {
 /**
  * LS-15 «Senderprogramm» on the TV (`14` 3.15, mockup `#/live/guide/channel/:id`): logo, number and
  * name, «Einschalten» and the heart; the days (today and the next six) as buttons; the programmes
- * of the day from 00:00, the running one marked and with the start focus, past ones on a quieter
- * ground, gaps as rows of their own («20:00–24:00 · Keine Programmdaten»). Without programme data:
+ * of the day from 00:00, the running one marked and with the start focus (which scrolls the head
+ * away: the rows say the status of the channel themselves), past ones on a quieter ground, gaps
+ * as rows of their own («20:00–24:00 · Keine Programmdaten»). Without programme data:
  * «Für diesen Sender gibt es keine Programmdaten.» and «Einschalten». OK on a programme opens its
  * details ([details]).
  */
@@ -385,7 +386,7 @@ fun LiveDayScreen(
                         )
                     }
                 } else {
-                    dayEntries(value.propertyEntries, server, now, focus, notPermitted) { open = it }
+                    dayEntries(value.propertyEntries, channel, server, now, focus) { open = it }
                 }
             }
             else -> item(key = "state") {
@@ -410,16 +411,16 @@ fun LiveDayScreen(
 
 private fun LazyListScope.dayEntries(
     entries: List<com.slouchcat.core.api.generated.models.LiveDayEntry>,
+    channel: LiveChannel?,
     server: HttpUrl?,
     now: Long,
     focus: FocusMemory,
-    notPermitted: Boolean,
     onOpen: (String) -> Unit,
 ) {
     items(entries, key = { it.programme?.ref ?: "gap-${it.gapFrom}" }) { entry ->
         val p = entry.programme
         if (p != null) {
-            ProgrammeRow(p, null, server, now, onClick = { onOpen(p.ref) }, modifier = Modifier.focusKey(focus, DayKeys.row(p.ref)).testTag(DayKeys.row(p.ref)), notPermitted = notPermitted, outer = Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX))
+            ProgrammeRow(p, null, server, now, onClick = { onOpen(p.ref) }, modifier = Modifier.focusKey(focus, DayKeys.row(p.ref)).testTag(DayKeys.row(p.ref)), of = channel, outer = Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX))
         } else {
             val from = entry.gapFrom
             val to = entry.gapTo

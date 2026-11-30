@@ -83,6 +83,8 @@ class LivePlayerViewModel(
         viewModelScope.launch {
             val channel = (repository.nowNext(base, listOf(id)) as? ApiResult.Ok)?.value?.firstOrNull { it.id == id } ?: return@launch
             if (state.value.channel?.id == id) _ui.update { it.copy(nowNext = channel) }
+            // Its state is newer than the one the session answered with.
+            live.onRead(listOf(channel))
         }
     }
 

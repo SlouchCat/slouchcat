@@ -173,8 +173,9 @@ private data class Pending(val channelId: Long, val at: Long)
  *
  * [overlay]: the same grid over the running picture of the player (`14` 4.9): no tabs, no tool row
  * besides day and time, the start focus on [current]; OK on a running programme switches the
- * channel ([LiveGuideEvents.onWatch]), on a future one opens the details; Back or GUIDE closes it
- * ([onClose]).
+ * channel ([LiveGuideEvents.onWatch]), also where it waits for its confirmation (`14` 4.9; there
+ * the cell looks like one to come, so its label and the hint say it), on a future one opens the
+ * details; Back or GUIDE closes it ([onClose]).
  */
 @Composable
 fun LiveGuideScreen(
@@ -200,6 +201,10 @@ fun LiveGuideScreen(
     var inGrid by remember { mutableStateOf(false) }
     val rows = ui.loaded
     val segmentsOf = remember(ui.from, ui.to, rows) { rows.associate { it.channel.id to segments(it, ui.from, ui.to) } }
+
+    /** OK on [segment] switches to its channel: over the picture on a gap and on what is on now. */
+    fun switches(segment: Segment): Boolean =
+        overlay && (segment.programme == null || segment.programme.timeAt(now) == ProgrammeTime.Running)
 
     /** The anchor of the focus: the start of the focused piece (at least the window's start). */
     fun anchor(): Long {
@@ -319,6 +324,7 @@ fun LiveGuideScreen(
                     focus = focus,
                     list = list,
                     current = current,
+                    switches = ::switches,
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = if (overlay) TvDimens.safeX else LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.m, bottom = TvDimens.safeY)
@@ -342,8 +348,8 @@ fun LiveGuideScreen(
                     onSegment = { row, segment ->
                         val p = segment.programme
                         when {
-                            p == null -> if (overlay) events.onWatch(row.channel) else events.onChannelProgramme(row.channel)
-                            overlay && p.timeAt(now) == ProgrammeTime.Running -> events.onWatch(row.channel)
+                            switches(segment) -> events.onWatch(row.channel)
+                            p == null -> events.onChannelProgramme(row.channel)
                             else -> open = p.ref
                         }
                     },
@@ -362,7 +368,9 @@ fun LiveGuideScreen(
                 ) {}
             }
             if (overlay) {
-                Text(stringResource(R.string.live_tv_guideOverlayHint), style = TvType.small, color = c.tx2, modifier = Modifier.padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
+                val (id, key) = focused ?: (null to "")
+                val switching = key.isEmpty() || segmentsOf[id]?.firstOrNull { it.key == key }?.let(::switches) == true
+                OverlayHint(rows.firstOrNull { it.channel.id == id }?.channel?.takeIf { inGrid && switching && it.notPermitted })
             }
         }
         NumberBox(numbers, rows.map { it.channel }, server, Modifier.align(Alignment.TopEnd).padding(top = TvDimens.safeY, end = TvDimens.safeX).testTag(LiveKeys.NUMBER))
@@ -467,6 +475,23 @@ private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment
     }
 }
 
+/**
+ * What OK does over the picture. On a channel that waits for its confirmation ([locked]) nothing
+ * shows what is on now, so where OK switches to it the hint says that alone; else the general one.
+ */
+@Composable
+private fun OverlayHint(locked: LiveChannel?) {
+    val c = SlouchcatTheme.colors
+    Row(
+        Modifier.padding(start = TvDimens.safeX, bottom = TvDimens.safeY),
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (locked != null) com.slouchcat.app.tv.ui.TvIcon(SlouchcatIcon.Play, with(LocalDensity.current) { TvType.small.fontSize.toDp() }, tint = c.tx2)
+        Text(if (locked == null) stringResource(R.string.live_tv_guideOverlayHint) else watchLabel(locked), style = TvType.small, color = c.tx2)
+    }
+}
+
 /** The tool row (`tvg-tools`): day, time, group, ± 2 hours, «Jetzt», «Suche» (not in the overlay). */
 @Composable
 private fun Tools(ui: LiveGuideUi, overlay: Boolean, focus: FocusMemory, events: LiveGuideEvents, onMenu: (GuideMenu) -> Unit, onShift: (Int) -> Unit, onNow: () -> Unit) {
@@ -506,6 +531,7 @@ private fun Grid(
     focus: FocusMemory,
     list: LazyListState,
     current: Long?,
+    switches: (Segment) -> Boolean,
     modifier: Modifier,
     onFocused: (channelId: Long, key: String, index: Int) -> Unit,
     onEdge: (channelId: Long, right: Boolean) -> Unit,
@@ -576,6 +602,7 @@ private fun Grid(
                                     width = width,
                                     nowAt = nowAt,
                                     twoLines = twoLines,
+                                    switches = switches(segment),
                                     onClick = { onSegment(row, segment) },
                                     modifier = Modifier
                                         .offset(x = x(segment.from))
@@ -613,9 +640,10 @@ private object CellType {
 private fun ChannelCell(channel: LiveChannel, server: HttpUrl?, current: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
-    val said = channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name)
+    val said = watchLabel(channel)
     val status = channel.status
-    val statusSaid = status?.let { statusShort(it) }
+    // The column has room for the sign alone: the label says the whole line, as on the web.
+    val statusSaid = status?.let { statusLine(it) }
     Surface(
         onClick = onClick,
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = listOfNotNull(said, statusSaid).joinToString(", ") },
@@ -650,7 +678,7 @@ private fun ChannelCell(channel: LiveChannel, server: HttpUrl?, current: Boolean
  * says its text only where it has room.
  */
 @Composable
-private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowAt: Float?, twoLines: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowAt: Float?, twoLines: Boolean, switches: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     val p = segment.programme
@@ -660,11 +688,13 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowA
     // like one to come. The label says the status the channel column shows (an outage only of what runs).
     val runs = time == ProgrammeTime.Running && !row.channel.notPermitted
     val name = listOfNotNull(row.channel.name, row.channel.statusAt(time ?: ProgrammeTime.Future)?.let { statusWord(it) }).joinToString(", ")
-    val said = when {
+    val piece = when {
         p == null -> "$name, $none"
         runs -> stringResource(R.string.live_guide_cellNow, name, p.title, programmeRange(p))
         else -> stringResource(R.string.live_guide_cell, name, p.title, programmeRange(p))
     }
+    // Like one to come it would promise its details: where OK switches, it says so.
+    val said = if (switches && row.channel.notPermitted) listOf(piece, watchLabel(row.channel)).joinToString(", ") else piece
     var focused by remember { mutableStateOf(false) }
     val stripe = GAP_STRIPE
     val progress = if (runs) p.progressAt(now) else null

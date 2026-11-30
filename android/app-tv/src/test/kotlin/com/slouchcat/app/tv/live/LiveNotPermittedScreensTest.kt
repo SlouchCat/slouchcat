@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,11 +19,13 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.tv.testing.Dpad
@@ -47,6 +50,7 @@ import com.slouchcat.core.browse.live.LiveGuideUi
 import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.LiveStart
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.browse.testing.testDay
 import com.slouchcat.core.browse.testing.testProgramme
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
@@ -92,6 +96,8 @@ class LiveNotPermittedScreensTest {
 
     /** The line as a label says it, and as it shows: the dot stays with the word before it. */
     private val line get() = s(R.string.live_channels_notPermitted) + s(R.string.format_separator) + s(R.string.live_channels_notPermittedText)
+    private val disturbed = testChannel(4, state = LiveChannelState.DISTURBED)
+    private val outage get() = s(R.string.live_channels_disturbed) + s(R.string.format_separator) + s(R.string.live_channels_unavailable)
     private val shown get() = s(R.string.live_channels_notPermitted) + "\u00A0" + s(R.string.format_separator).drop(1) + s(R.string.live_channels_notPermittedText)
 
     private fun backLeaves(): Boolean = !compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()
@@ -196,10 +202,25 @@ class LiveNotPermittedScreensTest {
         assertCalm()
     }
 
+    /** A card of what runs on a disturbed channel shows the outage in place of «Läuft · noch … Min.»: its label says the times. */
+    @Test
+    fun theCardOfADisturbedChannelSaysItsTimes() {
+        val p = testProgramme(4, now - 10 * MINUTE, 30, "Sendung 4")
+        val home = LiveHome(recent = emptyList(), favorites = emptyList(), now = listOf(LiveProgrammeCard(ref = p.ref, title = p.title, start = p.start, channel = disturbed, stop = p.stop)))
+        show { LiveStartScreen(Loadable.Ready(LiveStart(home, total = 6)), null, StartEvents()) }
+        remote.assertFocused("Sendung 4")
+        assertFocusedWithout(R.string.live_epg_running)
+        // The channel, the title, the times, the outage; nothing else.
+        val said = compose.onNode(isFocused()).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single().split(", ")
+        assertEquals(said.toString(), 4, said.size)
+        assertEquals(outage, said.last())
+        compose.onNodeWithText(s(R.string.live_channels_disturbed), useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithText(s(R.string.live_epg_remaining, "20"), substring = true, useUnmergedTree = true).assertCountEquals(0)
+    }
+
     /** «Gleich im Fernsehen»: the missing confirmation as well, with «ab 21:45»; an outage only of what runs now. */
     @Test
     fun theCardsOfWhatIsToComeSayItButNoOutage() {
-        val disturbed = testChannel(4, state = LiveChannelState.DISTURBED)
         fun card(channel: LiveChannel) = testProgramme(channel.id, now + 10 * MINUTE, 30, "Sendung ${channel.id}")
             .let { LiveProgrammeCard(ref = it.ref, title = it.title, start = it.start, channel = channel, stop = it.stop) }
         val home = LiveHome(recent = emptyList(), favorites = emptyList(), soon = listOf(card(refused), card(disturbed)))
@@ -321,9 +342,9 @@ class LiveNotPermittedScreensTest {
         compose.onNodeWithText(s(R.string.live_channels_notPermitted) + s(R.string.format_separator) + s(R.string.live_epg_none)).assertIsDisplayed()
         compose.onNodeWithText(s(R.string.live_channels_notPermittedText), useUnmergedTree = true).assertExists()
         compose.onNodeWithText(s(R.string.live_epg_noneButPlays)).assertDoesNotExist()
-        // The channel column says it, also to a screen reader; a newer state says nothing.
+        // The channel column has the sign, its label the whole line; a newer state says nothing.
         remote.left()
-        remote.assertFocused(s(R.string.live_channels_notPermitted))
+        remote.assertFocused(line)
         assertCalm()
         remote.ok()
         assertEquals("watch:7", events.calls.last())
@@ -348,6 +369,69 @@ class LiveNotPermittedScreensTest {
         assertEquals(0, accent("Sendung 2"))
         // Its label says the status beside the channel.
         compose.onNode(hasContentDescription("${refused.name}, ${s(R.string.live_channels_notPermitted)}, Sendung 2", substring = true)).assertExists()
+    }
+
+    /**
+     * Over the picture OK on what is on now switches (`14` 4.9). The cell of a channel that is not
+     * allowed looks like one to come, whose hint promises the details: there its label and the hint
+     * say what OK does.
+     */
+    @Test
+    fun overThePictureALockedChannelSaysThatOkSwitches() {
+        val from = now - now % (30 * MINUTE)
+        val first = testChannel(1)
+        val rows = listOf(
+            LiveGuideRow(first, listOf(testProgramme(1, from, 60, "Sendung 1"), testProgramme(1, from + 60 * MINUTE, 90, "Danach 1"))),
+            LiveGuideRow(refused, listOf(testProgramme(2, from, 60, "Sendung 2"), testProgramme(2, from + 60 * MINUTE, 60, "Danach 2"))),
+        )
+        val events = GuideEvents()
+        show {
+            LiveGuideScreen(
+                LiveGuideUi(from = from, to = from + 150 * MINUTE, rows = Loadable.Ready(rows), total = 2), null, events,
+                { ref, _ -> events.calls += "details:$ref" }, overlay = true, current = 1, now = now,
+            )
+        }
+        val hint = compose.onNodeWithText(s(R.string.live_tv_guideOverlayHint))
+        val switches = s(R.string.live_channels_watchNumber, "2", refused.name)
+        remote.assertFocused("Sendung 1")
+        hint.assertIsDisplayed()
+        remote.down()
+        remote.assertFocused("Sendung 2")
+        remote.assertFocused(switches)
+        hint.assertDoesNotExist()
+        compose.onNodeWithText(switches).assertIsDisplayed()
+        assertCalm()
+        remote.ok()
+        assertEquals(listOf("watch:2"), events.calls)
+        // What is to come opens its details: the hint is true there, and nothing says «einschalten».
+        remote.right()
+        remote.assertFocused("Danach 2")
+        assertFalse(remote.focusedLabel(), remote.focusedLabel().contains(switches))
+        hint.assertIsDisplayed()
+        compose.onNodeWithText(switches).assertDoesNotExist()
+        // A gap switches as well.
+        remote.right()
+        remote.assertFocused(s(R.string.live_epg_none))
+        remote.assertFocused(switches)
+        compose.onNodeWithText(switches).assertIsDisplayed()
+        remote.ok()
+        assertEquals(listOf("watch:2", "watch:2"), events.calls)
+        remote.left()
+        remote.ok()
+        assertEquals("details:${rows[1].programmes[1].ref}", events.calls.last())
+    }
+
+    /** On the page itself OK on that cell opens the details: nothing else is promised. */
+    @Test
+    fun onThePageOkOnALockedCellStaysTheDetails() {
+        val from = now - now % (30 * MINUTE)
+        val rows = listOf(LiveGuideRow(refused, listOf(testProgramme(2, from, 60, "Sendung 2"))))
+        val opened = mutableListOf<String>()
+        show { LiveGuideScreen(LiveGuideUi(from = from, to = from + 150 * MINUTE, rows = Loadable.Ready(rows), total = 1), null, GuideEvents(), { ref, _ -> opened += ref }, now = now) }
+        remote.assertFocused("Sendung 2")
+        assertFalse(remote.focusedLabel(), remote.focusedLabel().contains(s(R.string.live_channels_watchNumber, "2", refused.name)))
+        remote.ok()
+        assertEquals(listOf(rows[0].programmes[0].ref), opened.distinct())
     }
 
     /** While the description is read, the preview shows nothing yet; one that is there takes the place of the sentence. */
@@ -432,7 +516,6 @@ class LiveNotPermittedScreensTest {
     /** An outage is only of what runs: nothing about it in the details of a later programme. */
     @Test
     fun theDetailsOfWhatIsToComeSayNothingOfAnOutage() {
-        val disturbed = testChannel(4, state = LiveChannelState.DISTURBED)
         show { ProgrammeMenu(Loadable.Ready(programme(disturbed, now + 30 * MINUTE, watch = false)), null, false, null, MenuEvents(), now = now) }
         compose.onNodeWithText(s(R.string.live_errors_unreachable, disturbed.name), useUnmergedTree = true).assertDoesNotExist()
         assertCalm()
@@ -470,6 +553,71 @@ class LiveNotPermittedScreensTest {
         assertTrue(backLeaves())
     }
 
+    /** 20:41 today: a whole day of half hours, so the page opens far below its head (`14` 3.15). */
+    private val evening = java.time.LocalDate.now().atTime(20, 41).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val wholeDay = testDay(2, java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+
+    private fun showEvening(channel: LiveChannel) {
+        val ui = day(wholeDay.map { LiveDayEntry(programme = it) }).copy(channel = channel)
+        show { LiveDayScreen(ui, null, DayEvents(), { _, _ -> }, now = evening) }
+        // The head with the note and «Einschalten» is out of the picture.
+        compose.onAllNodes(hasTestTag(DayKeys.WATCH)).assertCountEquals(0)
+        compose.onAllNodesWithText(s(R.string.live_errors_notPermitted), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    private fun rowOf(start: Int) = wholeDay.single { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime() == java.time.LocalTime.of(start / 100, start % 100) }
+
+    /**
+     * LS-15 opens on what is on now, with the head scrolled away: what is on and what is to come say
+     * the missing confirmation themselves. What is on stays marked (`14` 3.15): by the frame and, also
+     * in focus, by «Jetzt»; never by «Läuft» or the progress.
+     */
+    @Test
+    fun theRowsOfAFullEveningSayItWithoutTheHead() {
+        showEvening(refused)
+        val (past, on, next) = listOf(rowOf(2000), rowOf(2030), rowOf(2100))
+        val marked = compose.onNodeWithTag(DayKeys.row(on.ref))
+        val word = s(R.string.live_channels_notPermitted)
+        fun inRow(ref: String, text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(DayKeys.row(ref))), useUnmergedTree = true)
+        remote.assertFocused(on.title)
+        remote.assertFocused(line)
+        remote.assertFocused(s(R.string.live_epg_now))
+        assertFocusedWithout(R.string.live_epg_running)
+        inRow(on.ref, word).assertIsDisplayed()
+        inRow(on.ref, s(R.string.live_epg_now)).assertIsDisplayed()
+        // The next one: the sign and the line as well, but no mark.
+        remote.down()
+        remote.assertFocused(next.title)
+        remote.assertFocused(line)
+        assertFocusedWithout(R.string.live_epg_now, R.string.live_epg_running)
+        inRow(next.ref, word).assertIsDisplayed()
+        inRow(next.ref, s(R.string.live_epg_now)).assertDoesNotExist()
+        // Out of focus the frame of the running one has the accent, a progress bar it has not.
+        assertTrue("no mark", has(marked, accent))
+        assertEquals("a frame on the next one", 0, count(compose.onNodeWithTag(DayKeys.row(next.ref)), accent))
+        assertTrue("a progress bar", compose.onAllNodesWithText(s(R.string.live_epg_remaining, "19"), substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        // A past one says nothing of it.
+        remote.up(2)
+        remote.assertFocused(past.title)
+        assertFocusedWithout(R.string.live_channels_notPermitted, R.string.live_epg_now)
+        inRow(past.ref, word).assertDoesNotExist()
+        assertCalm()
+        assertTrue(backLeaves())
+    }
+
+    /** The same with an outage: only what runs says it, and it still says «Läuft». */
+    @Test
+    fun theRowsOfAFullEveningSayAnOutageOnlyOfWhatRuns() {
+        showEvening(disturbed)
+        remote.assertFocused(rowOf(2030).title)
+        remote.assertFocused(outage)
+        remote.assertFocused(s(R.string.live_epg_running))
+        compose.onAllNodesWithText(s(R.string.live_channels_disturbed), useUnmergedTree = true).assertCountEquals(1)
+        remote.down()
+        remote.assertFocused(rowOf(2100).title)
+        assertFocusedWithout(R.string.live_channels_disturbed)
+    }
+
     /** Without programme data the focus starts on the day, not on «Einschalten». */
     @Test
     fun theDayWithoutProgrammesDoesNotStartOnSwitchOn() {
@@ -486,7 +634,6 @@ class LiveNotPermittedScreensTest {
     fun theRowsOfTheSearchSayTheWord() {
         fun hit(channel: LiveChannel, start: Long) = testProgramme(channel.id, start, 30, "Sendung ${channel.id}-$start")
             .let { LiveProgrammeCard(ref = it.ref, title = it.title, start = it.start, channel = channel, stop = it.stop) }
-        val disturbed = testChannel(4, state = LiveChannelState.DISTURBED)
         val hits = listOf(hit(refused, now - 10 * MINUTE), hit(refused, now + 60 * MINUTE), hit(newer, now + 60 * MINUTE), hit(disturbed, now + 60 * MINUTE))
         val ui = LiveSearchUi(
             query = LiveProgrammeQuery(text = "sendung"),
@@ -503,11 +650,12 @@ class LiveNotPermittedScreensTest {
         }
         show { LiveSearchScreen(ui, null, events, { _, _ -> }, now = now) }
         remote.assertFocused(hits[0].title)
-        remote.assertFocused(s(R.string.live_channels_notPermitted))
+        // The row shows the sign and the word, its label the whole line.
+        remote.assertFocused(line)
         assertFocusedWithout(R.string.live_epg_running)
         compose.onAllNodesWithText(s(R.string.live_channels_notPermitted), useUnmergedTree = true).assertCountEquals(2)
         remote.down()
-        remote.assertFocused(s(R.string.live_channels_notPermitted))
+        remote.assertFocused(line)
         remote.down()
         remote.assertFocused(hits[2].title)
         assertFocusedWithout(R.string.live_channels_notPermitted)
@@ -533,10 +681,21 @@ class LiveNotPermittedScreensTest {
         }
         show { LiveRemindersScreen(Loadable.Ready(listOf(reminder)), null, events, { _, _ -> }, now = now) }
         remote.assertFocused("Sendung 2")
-        remote.assertFocused(s(R.string.live_channels_notPermitted))
+        remote.assertFocused(line)
         assertCalm()
         remote.assertEveryControlReachable()
         assertTrue(backLeaves())
+    }
+
+    /** An outage of what runs, in the rows of the search and of the reminders: the sign, and the whole line in the label. */
+    @Test
+    fun aRowOfWhatRunsSaysTheWholeOutage() {
+        val p = testProgramme(4, now - 10 * MINUTE, 30, "Sendung 4")
+        show { ProgrammeRow(p, disturbed, null, now, onClick = {}) }
+        remote.down()
+        remote.assertFocused("Sendung 4")
+        remote.assertFocused(outage)
+        compose.onNodeWithText(s(R.string.live_channels_disturbed), useUnmergedTree = true).assertIsDisplayed()
     }
 
     /** The notice of a due reminder: the line, and «Einschalten» stays but is no main button. */
@@ -546,6 +705,37 @@ class LiveNotPermittedScreensTest {
         assertWhole(compose.onNodeWithText(shown, useUnmergedTree = true))
         assertFalse(has(compose.onNodeWithTag(ReminderNoticeKeys.WATCH), accent))
         assertCalm()
+    }
+
+    /** Over the picture OK belongs to the notice (`14` 3.13): the picture says what it does, only while it does. */
+    @Test
+    fun thePictureSaysWhatOkDoesWhileAReminderShows() {
+        val done = mutableListOf<String>()
+        var due by mutableStateOf(true)
+        val plays = LiveState(channel = channels[0], list = channels, since = 0, picture = true, playing = true)
+        show {
+            LivePlayerScreen(
+                plays, ui, null, PlayerEvents(), autoHide = false, now = { 0L },
+                onReminder = { done += "switch" }.takeIf { due }, reminderChannel = refused.takeIf { due },
+            )
+        }
+        val picture = compose.onNodeWithTag(LivePlayerKeys.SURFACE)
+        remote.assertFocused(channels[0].name)
+        assertEquals(s(R.string.live_channels_watchNumber, "2", refused.name), picture.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        picture.performSemanticsAction(SemanticsActions.OnClick)
+        remote.ok()
+        assertEquals(listOf("switch", "switch"), done)
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertDoesNotExist()
+        // With the channel list open, and without a notice, OK does something else: nothing is promised.
+        remote.left()
+        assertFalse(picture.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        remote.back()
+        due = false
+        remote.settle()
+        assertFalse(picture.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+        assertEquals(2, done.size)
     }
 
     private class PlayerEvents : LivePlayerEvents {
@@ -612,6 +802,42 @@ class LiveNotPermittedScreensTest {
         state = LiveState(channel = channels[0], list = channels, since = 0, picture = true, playing = true)
         remote.settle()
         remote.assertFocused(channels[0].name)
+    }
+
+    /**
+     * The channel list without the chosen channel, or without any: the focus goes to «Liste: …», with
+     * the error picture behind it and from the picture alike; Back leads to where it came from.
+     */
+    @Test
+    fun aListWithoutTheChosenChannelStartsOnItsChoice() {
+        val choice = s(R.string.live_player_listOf, s(R.string.live_channels_allChannels))
+        val plays = LiveState(channel = refused.copy(state = LiveChannelState.OK), since = 0, picture = true, playing = true)
+        var state by mutableStateOf(failed)
+        var zap by mutableStateOf(ui)
+        show { LivePlayerScreen(state, zap, null, PlayerEvents(), autoHide = false, now = { 0L }) }
+        for (list in listOf(channels - refused, emptyList())) {
+            zap = ui.copy(zap = list)
+            state = failed.copy(list = list)
+            remote.settle()
+            remote.assertFocused(s(R.string.live_errors_otherChannel))
+            remote.ok()
+            compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+            remote.assertFocused(choice)
+            // ↓ to its first channel and back; without one the focus stays (← and → close the list).
+            remote.down()
+            remote.assertFocused(list.firstOrNull()?.name ?: choice)
+            remote.up()
+            remote.assertFocused(choice)
+            remote.back()
+            remote.assertFocused(s(R.string.live_errors_otherChannel))
+            state = plays.copy(list = list)
+            remote.settle()
+            remote.left()
+            remote.assertFocused(choice)
+            remote.back()
+            remote.assertFocused(refused.name)
+        }
+        assertTrue(backLeaves())
     }
 
     /** An error that comes while the channel list is open waits behind it: the focus stays, Back goes step by step. */

@@ -105,6 +105,11 @@ fun programmeImage(server: HttpUrl?, image: com.slouchcat.core.api.generated.mod
  * A row of a programme (`tvp-prw`): the time with the progress or «Vorbei», the channel (not on
  * the channel's own programme, [channel] `null`), title and episode title; OK opens the details.
  * [end]: the actions after the row (a running one: «Einschalten»).
+ *
+ * The status of [of] ([statusAt]: an outage only of what runs, a missing confirmation also of what is
+ * to come): the sign and the word, the label says the whole line. Without its confirmation the times
+ * stay, but nothing «runs». On the channel's own programme what is on by the clock stays marked all
+ * the same (`14` 3.15): by the frame and, as the focus covers that, by «Jetzt».
  */
 @Composable
 fun ProgrammeRow(
@@ -115,12 +120,8 @@ fun ProgrammeRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     note: String? = null,
-    /**
-     * The channel waits for its confirmation (on its own programme [channel] is `null`): the times
-     * stay, but nothing «runs» there. A row that names its channel has the mark of its status
-     * ([statusAt]: an outage only of what runs).
-     */
-    notPermitted: Boolean = channel?.notPermitted == true,
+    /** Whose status the row says, also where it does not name the channel: its head may be scrolled away. */
+    of: LiveChannel? = channel,
     /** Around the row and its actions (the page's margins). */
     outer: Modifier = Modifier,
     end: @Composable () -> Unit = {},
@@ -130,16 +131,19 @@ fun ProgrammeRow(
     val time = programme.timeAt(now)
     val range = programmeRange(programme)
     var focused by remember { mutableStateOf(false) }
+    val notPermitted = of?.notPermitted == true
     val runs = time == ProgrammeTime.Running && !notPermitted
-    val status = channel?.statusAt(time)
+    val onWithoutRunning = time == ProgrammeTime.Running && notPermitted && channel == null
+    val status = of?.statusAt(time)
     val said = listOfNotNull(
         range,
+        stringResource(R.string.live_epg_now).takeIf { onWithoutRunning },
         channel?.name,
         programme.title,
         programme.subtitle,
         note,
         programmeState(programme, now).takeIf { runs || time == ProgrammeTime.Past },
-        status?.let { statusWord(it) },
+        status?.let { statusLine(it) },
     ).joinToString(", ")
     Row(outer.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
         Surface(
@@ -160,7 +164,7 @@ fun ProgrammeRow(
                 pressedContentColor = c.bg,
             ),
             border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(TvDimens.borderThin, if (runs) c.accent else c.frame), shape = shape),
+                border = Border(BorderStroke(TvDimens.borderThin, if (runs || onWithoutRunning) c.accent else c.frame), shape = shape),
                 focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape),
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
@@ -174,7 +178,10 @@ fun ProgrammeRow(
                 Column(Modifier.width(TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
                     Text(range, style = TvType.bodyStrong, maxLines = 1)
                     when (time) {
-                        ProgrammeTime.Running -> if (runs) programme.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Progress * PROGRESS_WIDTH) }
+                        ProgrammeTime.Running -> when {
+                            runs -> programme.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Progress * PROGRESS_WIDTH) }
+                            onWithoutRunning -> Text(stringResource(R.string.live_epg_now), style = TvType.label, color = ink ?: c.tx)
+                        }
                         ProgrammeTime.Past -> Text(stringResource(R.string.live_epg_ended), style = TvType.small, color = ink ?: c.tx2)
                         ProgrammeTime.Future -> Unit
                     }
@@ -202,7 +209,8 @@ fun ProgrammeRow(
  * A card of «Jetzt im Fernsehen» and «Gleich im Fernsehen» (`tvpCard`): the image of the programme
  * if there is one, else the logo large on a calm plate; number and name, title, «20:10–22:00 · noch
  * 12 Min.» with the progress, or «ab 21:45». A channel that waits for its confirmation keeps the
- * times («20:10–22:00», «ab 21:45») without the rest, then says so; the label says what shows.
+ * times («20:10–22:00», «ab 21:45») without the rest, then says so; an outage of what runs takes
+ * the place of that line. The label always says the times, and never «Läuft» beside a status.
  */
 @Composable
 fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -216,7 +224,7 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
     val range = programmeRange(p)
     val line = when {
         !running -> stringResource(R.string.live_epg_from, clockText(p.start))
-        status == LiveChannelStatus.NotPermitted -> range
+        status != null -> range
         else -> programmeState(p, now)
     }
     val said = listOfNotNull(channelTitle(card.channel), card.title, range, line.takeIf { it != range }, status?.let { statusLine(it) }).joinToString(", ")

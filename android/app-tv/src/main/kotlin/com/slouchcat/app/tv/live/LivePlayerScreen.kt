@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -164,6 +166,8 @@ fun LivePlayerScreen(
     guide: (@Composable (onClose: () -> Unit) -> Unit)? = null,
     /** A reminder notice shows (`14` 3.13): OK on the picture switches to its channel instead of showing the controls. */
     onReminder: (() -> Unit)? = null,
+    /** The channel of that notice: on the picture a screen reader says what OK does. */
+    reminderChannel: LiveChannel? = null,
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -185,7 +189,13 @@ fun LivePlayerScreen(
         // Not allowed, source refused, gone, not playable: «Anderer Sender» first.
         else -> LivePlayerKeys.OTHER
     }
+    // While nothing else is open, OK on the picture belongs to the notice of a reminder: it says so.
+    val reminderSwitches = reminderChannel?.let { watchLabel(it) }.takeIf { !controls && !panel && !guideOpen && error == null }
     val list = state.list.ifEmpty { ui.zap }
+    // Where the channel list starts: on the chosen channel; it may not be in this list, or the list
+    // is empty, then on «Liste: …». Read when it opens: a button that did not recompose since holds
+    // an older [openPanel].
+    val listStart by rememberUpdatedState(list.firstOrNull { it.id == channel?.id }?.let { LivePlayerKeys.zap(it.id) } ?: LivePlayerKeys.LIST_CHOICE)
     val numbers = rememberNumberInput({ ui.all.ifEmpty { list } }) { events.onSelect(it) }
 
     // The banner of the new channel at every switch (`14` 4.10: 5 s).
@@ -235,7 +245,7 @@ fun LivePlayerScreen(
         panel = true
         controls = false
         info = false
-        channel?.let { focus.focus(LivePlayerKeys.zap(it.id)) }
+        focus.focus(listStart)
     }
 
     if (remoteKeys != null) {
@@ -286,7 +296,15 @@ fun LivePlayerScreen(
                 .focusProperties { canFocus = error == null && !controls && !panel && !guideOpen }
                 .focusKey(focus, LivePlayerKeys.SURFACE)
                 .testTag(LivePlayerKeys.SURFACE)
-                .semantics { contentDescription = channel?.name.orEmpty() }
+                .semantics {
+                    contentDescription = channel?.name.orEmpty()
+                    if (onReminder != null && reminderSwitches != null) {
+                        onClick(label = reminderSwitches) {
+                            onReminder()
+                            true
+                        }
+                    }
+                }
                 .focusable(),
         )
         if (error == null && channel != null) Loading(state, now, Modifier.align(Alignment.Center))
@@ -627,7 +645,7 @@ private fun ZapPanel(
                     val chosen = channel.id == current?.id
                     val playing = player.plays(entry)
                     val label = listOfNotNull(
-                        channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name),
+                        watchLabel(channel),
                         stringResource(R.string.live_player_current).takeIf { playing },
                         stringResource(R.string.live_channels_myChannels).takeIf { channel.favorite },
                     ).joinToString(", ")
