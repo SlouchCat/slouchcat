@@ -2350,7 +2350,9 @@
         "v1": "등록한 소스를 이용하고 가구 안에서 공유할 권리가 있는지는 직접 책임져야 해요. Slouchcat은 이용 권리를 확인하지 않아요.",
         "v2": "Slouchcat은 제공자별 접속 수를 세지 않고 구독 정보도 알지 못해요. 제공자가 동시 접속을 몇 개까지 허용하는지는 직접 확인하세요. 누군가 시청하는 채널마다 접속을 하나씩 사용해요. 같은 채널을 여러 시청자가 보면 접속 하나를 함께 써요.",
         "v5": "Slouchcat은 복제 방지된 스트림을 재생하지 않으며 보호 장치를 우회하지 않아요.",
-        "v6": "Xtream 계정에서 Slouchcat이 가져오는 것은 실시간 TV뿐이에요. 제공자의 영화와 시리즈는 가져오지 않아요."
+        "v6": "Xtream 계정에서 Slouchcat이 가져오는 것은 실시간 TV뿐이에요. 제공자의 영화와 시리즈는 가져오지 않아요.",
+        "v4": "상시, 미리 불러오기 또는 일정에 따라 수신하는 채널은 시청자가 없어도 소스 접속을 하나씩 사용해요.",
+        "v7": "접속이 하나뿐인 계정인가요? 그럼 “이 소스의 채널 미리 불러오기”를 끈 채로 두세요. 기본 설정이 이 상태예요. 그러면 Slouchcat은 이 소스의 채널을 미리 불러오지 않아요. Slouchcat은 접속 수를 세지 않고 제공자 한도도 알지 못해요."
       },
       "errors": {
         "importRunning": "이 소스를 가져오는 중이에요. 끝난 뒤 다시 시도하세요.",
@@ -2358,7 +2360,9 @@
         "changed": "그사이 이 소스나 채널에서 다른 재생이 시작됐어요. 숫자를 확인하고 다시 확정하세요.",
         "hasSource": "이 채널에는 아직 소스가 있어요. 소스가 없거나 사라진 채널만 삭제할 수 있어요.",
         "active": "이 채널은 활성 상태예요. 먼저 끄세요.",
-        "conflict": "지금 상태에서는 할 수 없어요."
+        "conflict": "지금 상태에서는 할 수 없어요.",
+        "noOtherSource": "이 채널에는 지금 Slouchcat이 전환할 수 있는 다른 소스가 없어요.",
+        "defaultSchedule": "기본값에서 쓰는 일정은 삭제할 수 없어요. 먼저 다른 기본값을 선택하세요."
       },
       "code": {
         "unknown": "오류({{code}})",
@@ -2392,7 +2396,11 @@
         "charset_unknown": "알 수 없는 문자 집합이에요.",
         "not_xmltv": "이 파일은 XMLTV 파일이 아니에요.",
         "epgTooLarge": "프로그램 정보 파일이 너무 커요.",
-        "disk_reserve": "저장 공간이 부족해서 이 파일을 저장할 수 없어요."
+        "disk_reserve": "저장 공간이 부족해서 이 파일을 저장할 수 없어요.",
+        "capacity": "상한에 도달했어요.",
+        "source_rejected": "소스가 추가 접속을 거부해요.",
+        "memory": "메모리가 부족해요.",
+        "yielded": "시청자에게 자리를 내줬어요."
       },
       "duration": {
         "days": "{{days}}일 {{hours}}시간",
@@ -2469,7 +2477,8 @@
           "epg_import_failed": "“{{source}}” 프로그램 정보를 불러오지 못했어요: {{reason}} 기존 프로그램 정보는 그대로 남아요.",
           "epg_held": "소스 “{{source}}”의 새 파일을 보류했어요. 이전보다 프로그램이 훨씬 적어요. 기존 프로그램 정보는 그대로 남아요.",
           "channels_without_epg_other": "활성 채널 {{count}}개에 프로그램 정보가 없어요.",
-          "reminders_paused": "알림이 대기 중이에요. 작업 유형 “알림 보내기”가 일시정지됐어요."
+          "reminders_paused": "알림이 대기 중이에요. 작업 유형 “알림 보내기”가 일시정지됐어요.",
+          "channel_deferred": "{{channel}} 채널이 {{time}}부터 연기됐어요: {{reason}} 자리가 나면 Slouchcat이 자동으로 시작해요."
         },
         "link": {
           "diagnostics": "진단 열기",
@@ -2477,7 +2486,9 @@
           "edit": "소스 편집",
           "epgSource": "프로그램 정보 열기",
           "mapping": "매핑 열기",
-          "jobs": "백그라운드 작업 열기"
+          "jobs": "백그라운드 작업 열기",
+          "streams": "스트림 열기",
+          "reception": "수신 열기"
         },
         "all": "실시간 TV 전체"
       },
@@ -2497,7 +2508,8 @@
           "viewers": "시청자",
           "transcodes_other": "트랜스코딩 {{number}}개",
           "targets": "홈 네트워크의 고정 대상",
-          "targetsNote_other": "소스 {{number}}개"
+          "targetsNote_other": "소스 {{number}}개",
+          "ingestsDeferred_other": "그중 {{number}}개 연기됨"
         },
         "state": {
           "ready": "준비됨",
@@ -2517,7 +2529,9 @@
           "ram": "Slouchcat의 RAM",
           "ring": "메모리의 시작 버퍼",
           "ringOf": "{{budget}} 중 {{used}}",
-          "missing": "– (이 시스템에서는 사용할 수 없음)"
+          "missing": "– (이 시스템에서는 사용할 수 없음)",
+          "precaution": "사전 수신",
+          "precautionValue_other": "시청자 없는 수신 {{number}}개"
         },
         "epg": {
           "title": "프로그램 정보",
@@ -2542,7 +2556,8 @@
           "channels": "채널",
           "import": "마지막 새로 고침",
           "next": "다음",
-          "actions": "작업"
+          "actions": "작업",
+          "preload": "미리 불러오기"
         },
         "kind": {
           "m3u_url": "M3U URL",
@@ -2598,7 +2613,8 @@
           "noRuns": "아직 가져오기가 없어요.",
           "targets": "홈 네트워크의 고정 대상",
           "interface": "인터페이스",
-          "refresh": "새로 고침"
+          "refresh": "새로 고침",
+          "preload": "이 소스의 채널 미리 불러오기"
         },
         "targets_other": "홈 네트워크의 고정 대상 {{number}}개",
         "nextUnknown": "계산 중",
@@ -2756,7 +2772,8 @@
           "headers": "헤더와 사용자 에이전트",
           "origins": "오리진",
           "takeover": "적용",
-          "refresh": "새로 고침"
+          "refresh": "새로 고침",
+          "preload": "미리 불러오기"
         },
         "summary": {
           "access": "사용자와 비밀번호 설정됨",
@@ -2846,12 +2863,12 @@
         "blockedLocal_other": "항목 {{number}}개가 허용되지 않은 홈 네트워크 안의 대상을 가리켜요.",
         "blockedLocalBody": "Slouchcat은 이 항목에 접속한 적이 없고, 이 소스에서 해당 대상을 허용하기 전까지는 절대 접속하지 않아요.",
         "held": {
+          "missing": "새 목록의 채널이 이전보다 {{share}}% 적어요. Slouchcat이 목록을 보류했고 어떤 채널도 숨기지 않았어요.",
           "renamed_other": "새 목록에서 채널 {{before}}개 중 {{after}}개의 이름이 한꺼번에 바뀌었어요. Slouchcat이 목록을 보류했고 아무것도 바꾸지 않았어요.",
           "keep": "그대로 두기",
           "applying": "“{{name}}”의 목록을 적용하는 중이에요.",
           "applied": "목록을 적용하는 중이에요. 진행 상황은 소스에서 볼 수 있어요.",
           "toSource": "소스로 이동",
-          "missing": "새 목록의 채널이 이전보다 {{share}}% 적어요. Slouchcat이 목록을 보류했고 어떤 채널도 숨기지 않았어요.",
           "applyMissing_other": "그래도 적용하고 채널 {{number}}개 숨기기…",
           "applyRenamed_other": "그래도 적용하고 이름 {{number}}개 바꾸기…",
           "bodyMissing": "그래도 적용하면 이 채널들이 시청자에게서 사라져요. 정보는 그대로 저장돼요. 그대로 두면 다음 새로 고침까지 모든 것이 지금처럼 유지돼요.",
@@ -2884,7 +2901,11 @@
           "allSources": "모든 소스",
           "allCategories": "모든 카테고리",
           "group": "그룹",
-          "allGroups": "모든 그룹"
+          "allGroups": "모든 그룹",
+          "strategy": "수신",
+          "allStrategies": "전체",
+          "default": "기본값",
+          "custom": "개별 방식"
         },
         "sort": {
           "number": "번호",
@@ -2906,7 +2927,8 @@
           "sources": "소스",
           "status": "상태",
           "enabled": "활성",
-          "choose": "선택"
+          "choose": "선택",
+          "strategy": "수신"
         },
         "inSource": "소스: {{name}}",
         "sourcesValue_other": "{{number}}(사용 중: {{name}})",
@@ -2952,7 +2974,8 @@
           "technical": "기술 정보",
           "availability": "가용성",
           "usage": "이용 현황",
-          "epg": "프로그램 정보"
+          "epg": "프로그램 정보",
+          "reception": "수신"
         },
         "name": "이름",
         "resetName": "소스의 이름으로 되돌리기",
@@ -2973,7 +2996,7 @@
         "noGroups": "그룹 없음",
         "groupsHelp": "직접 만든 그룹과 소스의 그룹이에요. 여기서 고른 그룹은 새로 고침 후에도 채널에 남아요.",
         "streamsSummary_other": "소스 {{number}}개, 사용 중: {{name}}",
-        "streamsHelp": "첫 번째 소스가 중단되면 Slouchcat은 다음에 채널을 켤 때 그다음 소스를 사용해요.",
+        "streamsHelp": "첫 번째 소스가 중단되면 Slouchcat이 다음 소스로 전환해요.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "아직 확인 안 됨",
@@ -3024,7 +3047,12 @@
         "splitBody": "이 소스는 목록에 있는 이름으로 새 채널이 돼요. 즐겨찾기는 “{{name}}”에 남아요.",
         "splitViewers_other": "채널이 지금 이 소스로 재생 중이면 재생 {{count}}개가 5초 안에 끝나요.",
         "splitAction": "분리",
-        "splitDone": "“{{name}}”은(는) 이제 별도 채널이에요."
+        "splitDone": "“{{name}}”은(는) 이제 별도 채널이에요.",
+        "reception": "방식",
+        "receptionHelp": "미리 불러오기는 수신 설정과 “이 소스의 채널 미리 불러오기” 스위치로 정해요. 이 스위치는 “자동”에 적용되고 “상시”와 “일정에 따라”에는 적용되지 않아요.",
+        "receptionYield": "시청자 없이 실행 중인 상시 채널은 새 시청자에게 자리를 내주고 “연기됨” 상태가 돼요. 시청자가 있으면 절대 자리를 내주지 않아요.",
+        "schedule": "일정",
+        "toReception": "수신의 일정"
       },
       "streams": {
         "title": "활성 스트림",
@@ -3055,11 +3083,18 @@
           "running": "진행 중",
           "reconnecting": "대기 중",
           "disturbed": "수신 불안정",
-          "grace": "유예 중"
+          "grace": "유예 중",
+          "deferred": "연기됨"
         },
         "attempt": "{{of}}회 중 {{n}}회째 시도",
         "reason": {
-          "viewer": "시청자"
+          "viewer": "시청자",
+          "permanent": "상시",
+          "scheduled": "일정",
+          "scheduledNamed": "일정 “{{name}}”",
+          "automatic": "자동",
+          "preload": "미리 불러옴",
+          "check": "확인"
         },
         "viewers_other": "시청자 {{count}}명",
         "reconnect": "다시 접속",
@@ -3097,7 +3132,10 @@
           "buffer": "확보된 수신 버퍼",
           "bufferValue": "{{asked}} 중 {{granted}}",
           "bufferLimited": "호스트의 net.core.rmem_max로 제한됨. 트래픽이 몰릴 때 패킷이 손실돼요"
-        }
+        },
+        "nextSource": "소스 전환",
+        "nextSourceLabel": "{{name}}: 다음 소스로 전환",
+        "switching": "{{name}}: 다음 소스로 전환해요."
       },
       "diagnostics": {
         "title": "모니터링 및 진단",
@@ -3121,7 +3159,8 @@
         "kind": {
           "unreachable": "연결할 수 없음",
           "no_audio": "소리 없음",
-          "reconnecting": "재접속"
+          "reconnecting": "재접속",
+          "frozen": "멈춤"
         },
         "since": "{{time}}부터",
         "next": "다음 시도 {{time}}",
@@ -3168,7 +3207,7 @@
           },
           "checks": {
             "label": "쉬고 있는 채널 확인",
-            "value": "어느 프로필이든 즐겨찾는 채널만. 확인은 한 번에 하나씩이며, 수신 중인 소스에서는 하지 않음"
+            "value": "즐겨찾는 채널과 시간 범위 전인 일정 채널, 나머지는 수신에서 켠 경우에만. 확인은 한 번에 하나씩 5초 간격이며, 수신 중이거나 사전 수신이 쉬고 있는 소스에서는 하지 않음"
           },
           "noRoundRobin": "채널 10,000개짜리 목록을 차례로 확인하지는 않아요."
         },
@@ -3177,7 +3216,10 @@
         "checkHelp": "각 소스에 차례로 한 번씩 접속해 스트림이 재생될 때까지 읽어요. 최대 시작 기한까지예요.",
         "copy": "기술 정보 복사",
         "copied": "기술 정보를 복사했어요.",
-        "copyFailed": "복사하지 못했어요."
+        "copyFailed": "복사하지 못했어요.",
+        "deferred": "연기됨",
+        "switchesValue_other": "소스 전환 {{number}}회",
+        "switches": "소스 전환"
       },
       "events": {
         "kind": {
@@ -3192,7 +3234,21 @@
           "import_done": "가져오기 완료",
           "import_failed": "가져오기 실패",
           "net_target_confirmed": "고정 대상 확정",
-          "net_target_revoked": "고정 대상 철회"
+          "net_target_revoked": "고정 대상 철회",
+          "deferred": "연기됨",
+          "resumed": "다시 실행 중",
+          "resume_failed": "다시 시작 실패",
+          "source_switched": "소스 전환됨",
+          "quarantine": "소스 일시 차단",
+          "frozen": "멈춤",
+          "no_audio": "소리 없음",
+          "no_video": "영상 없음",
+          "low_bitrate": "비트레이트 급감",
+          "cc_errors": "스트림 연속성 오류",
+          "params_changed": "새 스트림 매개변수",
+          "still_picture": "정지 화면 의심",
+          "check_ok": "확인 성공",
+          "check_failed": "확인 실패"
         },
         "target": "{{host}} · 포트 {{port}}",
         "by": "작업자: {{account}}",
@@ -3354,7 +3410,8 @@
           "language": "언어…",
           "category": "카테고리…",
           "numbers": "번호 지정…",
-          "merge": "합치기…"
+          "merge": "합치기…",
+          "strategy": "수신…"
         },
         "title": {
           "enable": "채널 활성화",
@@ -3364,7 +3421,8 @@
           "country": "국가 설정",
           "language": "언어 설정",
           "category": "카테고리",
-          "numbers": "번호 지정"
+          "numbers": "번호 지정",
+          "strategy": "수신"
         },
         "appliesTo_other": "채널 {{number}}개에 적용돼요.",
         "appliesToMatches_other": "채널 {{number}}개에 적용돼요(필터에 맞는 모든 결과).",
@@ -3387,21 +3445,25 @@
         "order": "현재 정렬 순서({{sort}})대로 지정해요. 번호가 순서를 정하고, 번호가 없는 채널은 그 뒤에 가나다순으로 와요.",
         "changed_other": "채널 {{number}}개를 변경했어요.",
         "numbered_other": "번호 {{number}}개를 지정했어요.",
-        "more": "… 외 {{number}}개.",
         "numberTaken": "{{name}}: 번호가 이미 {{other}}에 지정되어 있어요.",
+        "more": "… 외 {{number}}개.",
         "menu": "작업…",
         "numbersAll": "모든 번호 지정…",
         "refused_other": "아무것도 지정하지 않았어요: 채널 {{number}}개의 번호가 맞지 않아요.",
         "outOfRange": "{{name}}: 번호가 범위를 벗어났어요(최대 {{max}}).",
         "rowError": "{{name}}: 이 번호는 쓸 수 없어요.",
         "numberMin": "1 이상이어야 해요.",
-        "tooMany": "필터에 맞는 채널이 {{max}}개를 넘어요. 필터를 좁혀서 다시 시도하세요."
+        "tooMany": "필터에 맞는 채널이 {{max}}개를 넘어요. 필터를 좁혀서 다시 시도하세요.",
+        "strategy": "방식",
+        "schedule": "일정",
+        "noSchedules": "아직 일정이 없어요. 수신 › 일정에서 만드세요."
       },
       "groups": {
         "intro": "그룹은 시청자를 위해 채널을 정리해요. 권한이 아니에요. 실시간 TV를 볼 수 있는 사람은 모든 활성 채널을 봐요.",
         "add": "그룹 추가",
         "addTitle": "그룹 추가",
         "editTitle": "“{{name}}” 그룹 편집",
+        "close": "그룹 편집 닫기",
         "caption": "채널 그룹",
         "empty": "그룹이 없어요.",
         "columns": {
@@ -3439,7 +3501,6 @@
         "sourceChannels": "이 그룹의 채널은 소스 “{{name}}”에서 제공해요. 그룹 이름을 바꾸거나 숨길 수 있어요.",
         "save": "저장",
         "saved": "“{{name}}” 그룹을 저장했어요.",
-        "close": "그룹 편집 닫기",
         "strip": "그룹 지표",
         "countAll": "그룹",
         "countVisible": "시청자에게 보임",
@@ -3819,6 +3880,184 @@
           "save": "설정 저장",
           "saved": "설정을 저장했어요."
         }
+      },
+      "reception": {
+        "title": "수신",
+        "intro": "Slouchcat이 채널을 수신하는 방식이에요. 상시, 자동, 필요할 때, 일정에 따라 중에서 고르고, 미리 불러오기, 일정, 채널별 예외도 여기서 정해요. 상시 수신은 녹화가 아니에요.",
+        "tabs": {
+          "label": "수신",
+          "strategy": "방식",
+          "schedules": "일정",
+          "exceptions": "채널별 예외"
+        },
+        "strategy": {
+          "on_demand": "필요할 때",
+          "permanent": "상시",
+          "automatic": "자동",
+          "scheduled": "일정에 따라",
+          "default": "서버 기본값"
+        },
+        "lower": {
+          "on_demand": "필요할 때",
+          "permanent": "상시",
+          "automatic": "자동",
+          "scheduled": "일정에 따라"
+        },
+        "defaultOf": "기본값({{strategy}})",
+        "scheduledWith": "일정 “{{name}}”에 따라",
+        "explain": {
+          "permanent": "시청자가 없어도 Slouchcat이 채널을 24시간 수신해요.",
+          "automatic": "가구의 누군가가 실시간 TV를 보는 동안과 그 후 10분 동안, 서버가 지난 14일 동안 가장 많이 본 채널을 준비해 둬요.",
+          "on_demand": "누군가 볼 때만 수신해요.",
+          "scheduled": "정해진 시간에 수신해요."
+        },
+        "settings": {
+          "cardDefault": "모든 채널의 기본값",
+          "default": "모든 채널의 기본값",
+          "defaultHelp": "개별 방식이 없는 모든 채널에 적용돼요(“채널별 예외” 탭).",
+          "defaultSchedule": "기본값의 일정",
+          "noSchedule": "아직 일정이 없어요. 먼저 일정을 만드세요.",
+          "toSchedules": "일정으로",
+          "scheduleRequired": "일정을 선택하세요.",
+          "cardPreload": "미리 불러오기",
+          "preload": "미리 불러오기(전체)",
+          "preloadHelp": "끔: 모든 소스에서 미리 불러오기와 “자동”을 하지 않아요. 켬: “이 소스의 채널 미리 불러오기”가 켜진 소스에만 적용돼요(아래).",
+          "perDirection": "인접 채널 미리 불러오기",
+          "perDirectionHelp": "채널 목록을 넘기는 방향마다 적용돼요.",
+          "perDirectionNone": "없음",
+          "perDirectionValue": "앞으로 {{count}}개, 뒤로 {{count}}개",
+          "preloadMax": "미리 불러오는 채널 합계",
+          "preloadMaxHelp": "0~16, 모든 시청자 합계예요.",
+          "noTranscode": "미리 불러오기는 수신만 열어요. 기기용 트랜스코딩은 누군가 볼 때 시작돼요.",
+          "switchOnly": "미리 불러오기와 “자동”은 “이 소스의 채널 미리 불러오기: 켬”인 소스에서만 작동해요(아래).",
+          "resting": "소스가 추가 접속을 거부하면 그 소스의 사전 수신은 자동으로 쉬어요(30분, 반복되면 더 길게). 진단에서 확인할 수 있어요.",
+          "cardAutomatic": "자동",
+          "automaticKeep": "“자동”으로 준비해 두는 채널",
+          "automaticKeepHelp": "0~10: 지난 14일 동안 가장 많이 본 채널.",
+          "automaticFavorites": "시청 중인 프로필의 즐겨찾는 채널 우선",
+          "automaticFavoritesHelp": "지금 시청 중인 프로필의 즐겨찾는 채널이 가장 많이 본 채널보다 먼저 와요.",
+          "cardIngests": "수신과 시작 버퍼",
+          "grace": "마지막 시청자가 떠난 뒤 수신 유지",
+          "graceHelp": "시청자가 스스로 떠날 때만 적용돼요(정지, 앱 닫기, 60초 동안 응답 없음). 채널을 바꾸거나 시간 범위가 끝나면 수신이 바로 끝나요.",
+          "seconds_other": "{{count}}초",
+          "minutes_other": "{{count}}분",
+          "maxIngests": "전체 수신 수",
+          "maxIngestsHelp": "1~200. 수신하는 채널마다 수신 하나를 사용해요.",
+          "maxIngestsRange": "1~200 사이의 숫자를 입력하세요.",
+          "ringBudget": "시작 버퍼용 메모리",
+          "ringBudgetHelp": "시작 버퍼는 항상 메모리에 있어요. 설정할 수 있는 건 크기뿐이에요.",
+          "ringAuto": "자동: 메모리의 8분의 1, 최대 512MB(현재 {{size}})",
+          "restart": "다시 시작한 뒤 서버는 상시 수신과 일정 수신 채널을 자동으로 다시 수신해요. 시작은 초당 최대 두 번이에요.",
+          "noEnd": "설정을 바꿔도 진행 중인 재생은 끝나지 않아요.",
+          "cardChecks": "쉬고 있는 채널 확인",
+          "idleCheck": "쉬고 있는 채널 확인",
+          "idleCheckHelp": "즐겨찾는 채널과, 시간 범위 전인 일정 채널이에요. 확인은 한 번에 하나씩이며, 수신 중인 소스에서는 하지 않아요.",
+          "idleCheckEvery_other": "{{count}}시간마다",
+          "idleCheckOff": "끔",
+          "checkOthers": "나머지 쉬고 있는 채널 확인",
+          "checkOthersHelp": "채널마다 하루 최대 한 번, 야간 시간 범위에 확인해요. 채널 10,000개짜리 목록을 차례로 확인하지는 않아요.",
+          "cardSources": "소스",
+          "sourcesHelp": "미리 불러오기 설정이며 제공자 한도가 아니에요. 소스를 바꾸거나 테스트하면 그 소스의 사전 수신이 다시 최대 30분 동안 쉬어요.",
+          "sourcesNone": "아직 소스가 없어요.",
+          "sourceSwitch": "“{{name}}”의 채널 미리 불러오기",
+          "toDiagnostics": "진단",
+          "saved": "수신 설정을 저장했어요."
+        },
+        "overHalfTitle": "상시 수신과 일정 수신 채널이 수신의 절반 넘게 사용하고 있어요.",
+        "overHalfBody": "그중 시청자 없이 실행되는 채널은 새 시청자에게 자리를 내주므로 상시 수신이 끊기게 돼요.",
+        "schedules": {
+          "add": "일정 만들기",
+          "caption": "일정",
+          "columns": {
+            "name": "이름",
+            "times": "시간",
+            "channels": "채널",
+            "actions": "작업"
+          },
+          "empty": "아직 일정이 없어요. 일정은 “일정에 따라”로 설정한 채널을 Slouchcat이 언제 수신할지 정해요.",
+          "isDefault": "기본값",
+          "edit": "편집",
+          "editLabel": "{{name}} 편집",
+          "delete": "삭제",
+          "deleteLabel": "{{name}} 삭제",
+          "deleteTitle": "“{{name}}” 일정을 삭제할까요?",
+          "deleteBody_other": "“{{name}}” 일정을 사용하는 채널이 {{number}}개 있어요. 이 채널들은 기본값으로 돌아가요.",
+          "deleteBodyNone": "“{{name}}” 일정을 사용하는 채널이 없어요.",
+          "deleted_other": "“{{name}}” 일정을 삭제했어요. 채널 {{number}}개가 다시 기본값을 따라요.",
+          "defaultLocked": "기본값에서 쓰는 일정은 삭제할 수 없어요. 먼저 다른 기본값을 선택하세요.",
+          "independent": "일정은 소스의 스위치와 상관없어요. 채널을 일정에 따라 수신한다면 일부러 그렇게 설정한 거예요.",
+          "titleNew": "일정 만들기",
+          "titleEdit": "“{{name}}” 일정 변경",
+          "name": "이름",
+          "window": "시간 범위 {{n}}",
+          "weekdays": "요일",
+          "from": "시작",
+          "to": "종료",
+          "toHelp": "종료를 00:00으로 하면 자정까지예요. 시작보다 먼저 끝나는 시간 범위는 자정을 넘어 다음 날까지 이어져요.",
+          "addWindow": "시간 범위 추가",
+          "removeWindow": "시간 범위 {{n}} 제거",
+          "timeZone": "시간대: {{zone}}",
+          "timeZoneServer": "시간대: 서버 시간대",
+          "noDay": "요일을 하나 이상 선택하세요.",
+          "sameTime": "시작과 종료가 같아요.",
+          "badTime": "시각을 입력하세요.",
+          "windowsInvalid": "올바르지 않은 시간 범위가 있어요.",
+          "create": "만들기",
+          "save": "저장",
+          "created": "“{{name}}” 일정을 만들었어요.",
+          "saved": "“{{name}}” 일정을 저장했어요.",
+          "dayRange": "{{from}}~{{to}}",
+          "timeRange": "{{from}}~{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "예외 지표",
+          "permanent": "상시",
+          "scheduled": "일정에 따라",
+          "deferred": "연기됨",
+          "channels_other": "채널 {{number}}개",
+          "permanentNote": "수신 {{max}}개 중 {{count}}개를 상시 사용",
+          "caption": "개별 방식이 있는 채널",
+          "columns": {
+            "channel": "채널",
+            "strategy": "방식",
+            "state": "상태",
+            "actions": "작업"
+          },
+          "empty": "모든 채널이 기본값을 따라요.",
+          "count_other": "개별 방식이 있는 채널 {{number}}개",
+          "reset": "기본값으로 되돌리기",
+          "resetLabel": "{{name}} 기본값으로 되돌리기",
+          "resetDone": "{{name}} 채널이 다시 기본값을 따라요.",
+          "notReceived": "지금 수신하지 않음",
+          "toChannels": "채널 목록에서 변경"
+        }
+      },
+      "precaution": {
+        "off": "끔",
+        "running": "켬 · 실행 중",
+        "restingA": "켬 · {{time}}까지 쉼 · 패턴 A: 소스가 추가 접속을 거부함",
+        "restingB": "켬 · {{time}}까지 쉼 · 패턴 B: 소스가 이전 접속을 끊음, 단일 접속 모드",
+        "summaryOff": "끔",
+        "summaryRunning": "켬, 실행 중",
+        "summaryRestingA": "켬, {{time}}까지 쉼(패턴 A)",
+        "summaryRestingB": "켬, {{time}}까지 쉼(패턴 B)",
+        "restingBadge": "사전 수신이 {{time}}까지 쉼",
+        "hintChip": "접속이 하나뿐인가요?",
+        "hint": "접속이 하나뿐인 계정: “{{name}}”의 미리 불러오기를 끄세요. 소스가 추가 접속을 거부했거나 이전 접속을 끊었어요.",
+        "label": "이 소스의 채널 미리 불러오기",
+        "help": "켬: 아무도 보지 않아도 Slouchcat이 이 소스의 채널을 미리 수신할 수 있어요(인접 채널 미리 불러오기, “자동” 방식). 이 스위치는 “상시”와 “일정에 따라”, 시청자, 확인에는 영향을 주지 않아요. 여러 소스의 스트림이 있는 채널은 스위치가 켜진 소스에 속한 첫 번째 스트림으로 미리 불러와요.",
+        "notLimit": "미리 불러오기 설정이며 제공자 한도가 아니에요. Slouchcat은 접속 수를 세지 않아요. 계정에서 동시 접속을 여러 개 허용할 때만 켜세요.",
+        "global": "모든 소스의 미리 불러오기: 수신"
+      },
+      "deferral": {
+        "yielded": "{{time}}부터 연기됨: 시청자에게 자리를 내줌",
+        "capacity": "{{time}}부터 연기됨: 상한에 도달해 시작하지 못함",
+        "source_rejected": "{{time}}부터 연기됨: 소스가 거부해 시작하지 못함",
+        "memory": "{{time}}부터 연기됨: 메모리가 부족해 시작하지 못함",
+        "attempts_other": "{{count}}회 시도",
+        "next": "다음 시도 {{time}}",
+        "comesBack": "60초 동안 계속 시작할 수 있는 상태가 되면 Slouchcat이 자동으로 시작해요."
       }
     },
     "editor": {
@@ -5659,6 +5898,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "수신"
       }
     },
     "server": {
@@ -10020,6 +10262,7 @@
       "reconnecting": "다시 연결하는 중 …",
       "retryIn": "{{seconds}}초 후 다시 시도",
       "fallback": "예비 소스로 전환했어요.",
+      "fallbackBadge": "예비 소스",
       "retuned": "채널을 다시 맞췄어요",
       "oldestGone": "가장 오래된 1분이 삭제되었어요. {{time}}부터 이어서 재생해요.",
       "pausedTooLong": "일시정지가 너무 길어 재생을 다시 시작했어요.",

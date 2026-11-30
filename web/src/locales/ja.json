@@ -2350,7 +2350,9 @@
         "v1": "登録したソースを利用し、世帯内で共有する権利があることは、ご自身の責任で確認してください。Slouchcatは利用権を確認しません。",
         "v2": "Slouchcatはプロバイダーごとの接続数を数えず、契約内容も把握しません。プロバイダーが同時に何件の接続を許可しているかは、ご自身で管理してください。視聴中のチャンネルは1件ずつ接続を使います。同じチャンネルを複数の視聴者が見る場合は、1件の接続を共有します。",
         "v5": "Slouchcatはコピー保護されたストリームを再生せず、保護を回避することもありません。",
-        "v6": "XtreamのアクセスからSlouchcatが取り込むのはライブTVのみです。プロバイダーの映画やTV番組は取り込みません。"
+        "v6": "XtreamのアクセスからSlouchcatが取り込むのはライブTVのみです。プロバイダーの映画やTV番組は取り込みません。",
+        "v4": "常時、先読み、またはスケジュールで受信するチャンネルは、視聴者がいなくても1つずつソースへの接続を使います。",
+        "v7": "同時接続が1つだけのアクセスですか？その場合は「このソースのチャンネルを先読み」をオフのままにしてください。これが初期設定です。このソースのチャンネルについて、Slouchcatは何も事前に読み込みません。Slouchcatは接続数を数えず、プロバイダーの上限も把握しません。"
       },
       "errors": {
         "importRunning": "このソースのインポートを実行中です。完了してからもう一度お試しください。",
@@ -2358,7 +2360,9 @@
         "changed": "その間に、このソースまたはチャンネルで別の再生が始まりました。数を確認して、もう一度確定してください。",
         "hasSource": "このチャンネルにはまだソースがあります。削除できるのは、ソースのないチャンネルか消失したチャンネルだけです。",
         "active": "このチャンネルは有効です。先に無効にしてください。",
-        "conflict": "現在の状態ではこの操作はできません。"
+        "conflict": "現在の状態ではこの操作はできません。",
+        "noOtherSource": "このチャンネルには、Slouchcatが今切り替えられる別のソースがありません。",
+        "defaultSchedule": "既定で使用中のスケジュールは削除できません。先に別の既定を選択してください。"
       },
       "code": {
         "unknown": "エラー（{{code}}）",
@@ -2392,7 +2396,11 @@
         "charset_unknown": "不明な文字コードです。",
         "not_xmltv": "このファイルはXMLTVファイルではありません。",
         "epgTooLarge": "番組情報のファイルが大きすぎます。",
-        "disk_reserve": "ストレージの空き容量が足りないため、このファイルを保存できません。"
+        "disk_reserve": "ストレージの空き容量が足りないため、このファイルを保存できません。",
+        "capacity": "上限に達しました。",
+        "source_rejected": "ソースが追加の接続を拒否しています。",
+        "memory": "メモリーが不足しています。",
+        "yielded": "視聴者に枠を譲りました。"
       },
       "duration": {
         "days": "{{days}}日{{hours}}時間",
@@ -2469,7 +2477,8 @@
           "epg_import_failed": "番組情報「{{source}}」を読み込めませんでした：{{reason}}これまでの番組情報はそのまま残ります。",
           "epg_held": "「{{source}}」の新しいファイルを保留しています。番組数が以前より大幅に少なくなっています。これまでの番組情報はそのまま残ります。",
           "channels_without_epg_other": "有効なチャンネルのうち{{count}}チャンネルに番組情報がありません。",
-          "reminders_paused": "リマインダーが待機中です。ジョブの種類「リマインダーを送信」が一時停止しています。"
+          "reminders_paused": "リマインダーが待機中です。ジョブの種類「リマインダーを送信」が一時停止しています。",
+          "channel_deferred": "{{channel}}は{{time}}から延期中です：{{reason}}空きができると、Slouchcatが自動的に開始します。"
         },
         "link": {
           "diagnostics": "診断を開く",
@@ -2477,7 +2486,9 @@
           "edit": "ソースを編集",
           "epgSource": "番組情報を開く",
           "mapping": "割り当てを開く",
-          "jobs": "バックグラウンドジョブを開く"
+          "jobs": "バックグラウンドジョブを開く",
+          "streams": "ストリームを開く",
+          "reception": "受信を開く"
         },
         "all": "ライブTVのすべて"
       },
@@ -2497,7 +2508,8 @@
           "viewers": "視聴者",
           "transcodes_other": "{{number}}件のトランスコード",
           "targets": "ホームネットワーク内の固定接続先",
-          "targetsNote_other": "{{number}}件のソース"
+          "targetsNote_other": "{{number}}件のソース",
+          "ingestsDeferred_other": "うち{{number}}件が延期中"
         },
         "state": {
           "ready": "準備完了",
@@ -2517,7 +2529,9 @@
           "ram": "SlouchcatのRAM",
           "ring": "メモリー内の開始バッファー",
           "ringOf": "{{budget}}中{{used}}",
-          "missing": "–（このシステムでは利用できません）"
+          "missing": "–（このシステムでは利用できません）",
+          "precaution": "事前受信",
+          "precautionValue_other": "視聴者なしの受信{{number}}件"
         },
         "epg": {
           "title": "番組情報",
@@ -2542,7 +2556,8 @@
           "channels": "チャンネル",
           "import": "最終更新",
           "next": "次回",
-          "actions": "操作"
+          "actions": "操作",
+          "preload": "先読み"
         },
         "kind": {
           "m3u_url": "M3U URL",
@@ -2598,7 +2613,8 @@
           "noRuns": "インポートはまだありません。",
           "targets": "ホームネットワーク内の固定接続先",
           "interface": "インターフェイス",
-          "refresh": "更新"
+          "refresh": "更新",
+          "preload": "このソースのチャンネルを先読み"
         },
         "targets_other": "ホームネットワーク内の固定接続先{{number}}件",
         "nextUnknown": "計算中",
@@ -2756,7 +2772,8 @@
           "headers": "ヘッダーとユーザーエージェント",
           "origins": "オリジン",
           "takeover": "取り込み",
-          "refresh": "更新"
+          "refresh": "更新",
+          "preload": "先読み"
         },
         "summary": {
           "access": "ユーザーとパスワードを設定済み",
@@ -2846,12 +2863,12 @@
         "blockedLocal_other": "{{number}}件の項目が、許可されていないホームネットワーク内の接続先を指しています。",
         "blockedLocalBody": "Slouchcatはこれらにアクセスしておらず、このソースでその接続先を許可するまで接続することはありません。",
         "held": {
+          "missing": "新しいリストのチャンネル数は以前より{{share}}%少なくなっています。Slouchcatはリストを保留し、チャンネルを非表示にしていません。",
           "renamed_other": "新しいリストでは、{{before}}チャンネル中{{after}}チャンネルの名前が一度に変わっています。Slouchcatはリストを保留し、何も変更していません。",
           "keep": "このままにする",
           "applying": "「{{name}}」のリストを取り込んでいます。",
           "applied": "リストを取り込んでいます。進行状況はソースで確認できます。",
           "toSource": "ソースへ",
-          "missing": "新しいリストのチャンネル数は以前より{{share}}%少なくなっています。Slouchcatはリストを保留し、チャンネルを非表示にしていません。",
           "applyMissing_other": "それでも取り込み、{{number}}チャンネルを非表示にする…",
           "applyRenamed_other": "それでも取り込み、{{number}}件の名前を変更する…",
           "bodyMissing": "それでも取り込むと、これらのチャンネルは視聴者に表示されなくなります。情報は保存されたままです。このままにすると、次回の更新まで何も変わりません。",
@@ -2884,7 +2901,11 @@
           "allSources": "すべてのソース",
           "allCategories": "すべてのカテゴリー",
           "group": "グループ",
-          "allGroups": "すべてのグループ"
+          "allGroups": "すべてのグループ",
+          "strategy": "受信",
+          "allStrategies": "すべて",
+          "default": "既定",
+          "custom": "個別の方式"
         },
         "sort": {
           "number": "番号",
@@ -2906,7 +2927,8 @@
           "sources": "ソース",
           "status": "状態",
           "enabled": "有効",
-          "choose": "選択"
+          "choose": "選択",
+          "strategy": "受信"
         },
         "inSource": "ソース：{{name}}",
         "sourcesValue_other": "{{number}}（使用中：{{name}}）",
@@ -2952,7 +2974,8 @@
           "technical": "技術情報",
           "availability": "可用性",
           "usage": "利用状況",
-          "epg": "番組情報"
+          "epg": "番組情報",
+          "reception": "受信"
         },
         "name": "名前",
         "resetName": "ソースの名前に戻す",
@@ -2973,7 +2996,7 @@
         "noGroups": "グループなし",
         "groupsHelp": "独自のグループとソースのグループです。ここで選んだグループは、更新後もチャンネルに残ります。",
         "streamsSummary_other": "{{number}}件のソース、使用中：{{name}}",
-        "streamsHelp": "最初のソースが停止すると、Slouchcatは次回の選局時に次のソースを使います。",
+        "streamsHelp": "最初のソースが停止すると、Slouchcatは次のソースに切り替えます。",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "未確認",
@@ -3024,7 +3047,12 @@
         "splitBody": "このソースは、リスト上の名前で新しいチャンネルになります。お気に入りは「{{name}}」に残ります。",
         "splitViewers_other": "チャンネルが現在このソースで再生されている場合、{{count}}件の再生が5秒以内に終了します。",
         "splitAction": "分離",
-        "splitDone": "「{{name}}」は別のチャンネルになりました。"
+        "splitDone": "「{{name}}」は別のチャンネルになりました。",
+        "reception": "方式",
+        "receptionHelp": "先読みは「受信」の設定と「このソースのチャンネルを先読み」スイッチで決まります。このスイッチは「自動」に適用され、「常時」と「スケジュール指定」には適用されません。",
+        "receptionYield": "視聴者のいない常時受信チャンネルは、新しい視聴者に枠を譲り、「延期中」になります。視聴者がいる場合は譲りません。",
+        "schedule": "スケジュール",
+        "toReception": "「受信」のスケジュール"
       },
       "streams": {
         "title": "アクティブなストリーム",
@@ -3055,11 +3083,18 @@
           "running": "実行中",
           "reconnecting": "待機中",
           "disturbed": "受信不安定",
-          "grace": "猶予中"
+          "grace": "猶予中",
+          "deferred": "延期中"
         },
         "attempt": "試行{{n}}/{{of}}",
         "reason": {
-          "viewer": "視聴者"
+          "viewer": "視聴者",
+          "permanent": "常時",
+          "scheduled": "スケジュール",
+          "scheduledNamed": "スケジュール「{{name}}」",
+          "automatic": "自動",
+          "preload": "先読み",
+          "check": "確認"
         },
         "viewers_other": "視聴者{{count}}人",
         "reconnect": "再接続",
@@ -3097,7 +3132,10 @@
           "buffer": "確保された受信バッファー",
           "bufferValue": "{{asked}}中{{granted}}",
           "bufferLimited": "ホストのnet.core.rmem_maxにより制限されています。ピーク時にパケットが失われます"
-        }
+        },
+        "nextSource": "ソースを切り替え",
+        "nextSourceLabel": "{{name}}：次のソースに切り替え",
+        "switching": "{{name}}は次のソースに切り替わります。"
       },
       "diagnostics": {
         "title": "監視と診断",
@@ -3121,7 +3159,8 @@
         "kind": {
           "unreachable": "接続不可",
           "no_audio": "音声なし",
-          "reconnecting": "再接続"
+          "reconnecting": "再接続",
+          "frozen": "停止"
         },
         "since": "{{time}}から",
         "next": "次の試行 {{time}}",
@@ -3168,7 +3207,7 @@
           },
           "checks": {
             "label": "休止中のチャンネルの確認",
-            "value": "いずれかのプロフィールのお気に入りチャンネルのみ。確認は一度に1件で、受信中のソースでは行いません"
+            "value": "お気に入りのチャンネルと、時間枠の前のスケジュール付きチャンネル。その他は「受信」でオンにした場合のみ。確認は一度に1件で5秒間隔、受信中のソースや事前受信が休止中のソースでは行いません"
           },
           "noRoundRobin": "10,000チャンネルのリストを順番に確認することはありません。"
         },
@@ -3177,7 +3216,10 @@
         "checkHelp": "各ソースに順番に1回ずつ接続し、ストリームが再生されるまで読み込みます。最長で開始の期限までです。",
         "copy": "技術情報をコピー",
         "copied": "技術情報をコピーしました。",
-        "copyFailed": "コピーできませんでした。"
+        "copyFailed": "コピーできませんでした。",
+        "deferred": "延期中",
+        "switchesValue_other": "ソース切り替え{{number}}回",
+        "switches": "ソース切り替え"
       },
       "events": {
         "kind": {
@@ -3192,7 +3234,21 @@
           "import_done": "インポート完了",
           "import_failed": "インポート失敗",
           "net_target_confirmed": "固定接続先を確定",
-          "net_target_revoked": "固定接続先を取り消し"
+          "net_target_revoked": "固定接続先を取り消し",
+          "deferred": "延期",
+          "resumed": "再開",
+          "resume_failed": "再起動に失敗",
+          "source_switched": "ソースを切り替え",
+          "quarantine": "ソースを一時的にブロック",
+          "frozen": "停止",
+          "no_audio": "音声なし",
+          "no_video": "映像なし",
+          "low_bitrate": "ビットレート低下",
+          "cc_errors": "ストリームの連続性エラー",
+          "params_changed": "ストリームのパラメーター変更",
+          "still_picture": "静止画の疑い",
+          "check_ok": "確認成功",
+          "check_failed": "確認失敗"
         },
         "target": "{{host}} · ポート{{port}}",
         "by": "操作者：{{account}}",
@@ -3354,7 +3410,8 @@
           "language": "言語…",
           "category": "カテゴリー…",
           "numbers": "番号を割り当て…",
-          "merge": "統合…"
+          "merge": "統合…",
+          "strategy": "受信…"
         },
         "title": {
           "enable": "チャンネルを有効化",
@@ -3364,7 +3421,8 @@
           "country": "国を設定",
           "language": "言語を設定",
           "category": "カテゴリー",
-          "numbers": "番号を割り当て"
+          "numbers": "番号を割り当て",
+          "strategy": "受信"
         },
         "appliesTo_other": "{{number}}チャンネルに適用されます。",
         "appliesToMatches_other": "{{number}}チャンネルに適用されます（フィルターに該当するすべて）。",
@@ -3387,21 +3445,25 @@
         "order": "現在の並び順（{{sort}}）で割り当てます。番号で順序が決まり、番号のないチャンネルはその後に名前順で並びます。",
         "changed_other": "{{number}}チャンネルを変更しました。",
         "numbered_other": "{{number}}件の番号を割り当てました。",
-        "more": "…ほか{{number}}件。",
         "numberTaken": "{{name}}：番号はすでに{{other}}に割り当てられています。",
+        "more": "…ほか{{number}}件。",
         "menu": "操作…",
         "numbersAll": "すべての番号を割り当て…",
         "refused_other": "何も割り当てていません：{{number}}チャンネルで番号が合いません。",
         "outOfRange": "{{name}}：番号が範囲外です（最大{{max}}）。",
         "rowError": "{{name}}：この番号は使えません。",
         "numberMin": "1以上にしてください。",
-        "tooMany": "フィルターに一致するチャンネルが{{max}}件を超えています。条件を絞り込んで、もう一度お試しください。"
+        "tooMany": "フィルターに一致するチャンネルが{{max}}件を超えています。条件を絞り込んで、もう一度お試しください。",
+        "strategy": "方式",
+        "schedule": "スケジュール",
+        "noSchedules": "スケジュールはまだありません。「受信」›「スケジュール」で作成してください。"
       },
       "groups": {
         "intro": "グループは視聴者向けにチャンネルを整理するものです。権限ではありません。ライブTVを視聴できる人には、有効なチャンネルがすべて表示されます。",
         "add": "グループを追加",
         "addTitle": "グループを追加",
         "editTitle": "グループ「{{name}}」を編集",
+        "close": "グループの編集を閉じる",
         "caption": "チャンネルグループ",
         "empty": "グループはありません。",
         "columns": {
@@ -3439,7 +3501,6 @@
         "sourceChannels": "このグループのチャンネルはソース「{{name}}」から提供されています。グループの名前変更と非表示ができます。",
         "save": "保存",
         "saved": "グループ「{{name}}」を保存しました。",
-        "close": "グループの編集を閉じる",
         "strip": "グループの数値",
         "countAll": "グループ",
         "countVisible": "視聴者に表示中",
@@ -3819,6 +3880,184 @@
           "save": "設定を保存",
           "saved": "設定を保存しました。"
         }
+      },
+      "reception": {
+        "title": "受信",
+        "intro": "Slouchcatがチャンネルを受信する方法です。常時、自動、必要時、スケジュール指定から選び、先読み、スケジュール、チャンネルごとの例外も設定します。常時受信は録画ではありません。",
+        "tabs": {
+          "label": "受信",
+          "strategy": "方式",
+          "schedules": "スケジュール",
+          "exceptions": "チャンネルごとの例外"
+        },
+        "strategy": {
+          "on_demand": "必要時",
+          "permanent": "常時",
+          "automatic": "自動",
+          "scheduled": "スケジュール指定",
+          "default": "サーバーの既定"
+        },
+        "lower": {
+          "on_demand": "必要時",
+          "permanent": "常時",
+          "automatic": "自動",
+          "scheduled": "スケジュール指定"
+        },
+        "defaultOf": "既定（{{strategy}}）",
+        "scheduledWith": "スケジュール「{{name}}」に従う",
+        "explain": {
+          "permanent": "視聴者がいなくても、Slouchcatがチャンネルを24時間受信します。",
+          "automatic": "世帯の誰かがライブTVを視聴している間とその後10分間、サーバーは過去14日間で最も視聴されたチャンネルを準備しておきます。",
+          "on_demand": "誰かが視聴を始めたときだけ受信します。",
+          "scheduled": "決まった時間帯に受信します。"
+        },
+        "settings": {
+          "cardDefault": "全チャンネルの既定",
+          "default": "全チャンネルの既定",
+          "defaultHelp": "個別の方式がないすべてのチャンネルに適用されます（「チャンネルごとの例外」タブ）。",
+          "defaultSchedule": "既定のスケジュール",
+          "noSchedule": "スケジュールはまだありません。先に作成してください。",
+          "toSchedules": "スケジュールへ",
+          "scheduleRequired": "スケジュールを選択してください。",
+          "cardPreload": "先読み",
+          "preload": "先読み（全体）",
+          "preloadHelp": "オフ：どのソースでも先読みと「自動」を行いません。オン：「このソースのチャンネルを先読み」がオンのソースのみ（下記）。",
+          "perDirection": "隣のチャンネルを先読み",
+          "perDirectionHelp": "チャンネルリストを切り替える方向ごとの数です。",
+          "perDirectionNone": "なし",
+          "perDirectionValue": "前に{{count}}、後に{{count}}",
+          "preloadMax": "先読みするチャンネルの合計",
+          "preloadMaxHelp": "0～16。全視聴者の合計です。",
+          "noTranscode": "先読みで開くのは受信だけです。デバイス向けのトランスコードは、誰かが視聴を始めたときに開始します。",
+          "switchOnly": "先読みと「自動」が働くのは、「このソースのチャンネルを先読み：オン」のソースだけです（下記）。",
+          "resting": "ソースが追加の接続を拒否すると、そのソースの事前受信は自動的に休止します（30分、繰り返すとさらに長く）。診断で確認できます。",
+          "cardAutomatic": "自動",
+          "automaticKeep": "「自動」で準備しておくチャンネル",
+          "automaticKeepHelp": "0～10：過去14日間で最も視聴されたチャンネル。",
+          "automaticFavorites": "視聴中のプロフィールのお気に入りのチャンネルを優先",
+          "automaticFavoritesHelp": "現在視聴しているプロフィールのお気に入りのチャンネルを、最も視聴されたチャンネルより優先します。",
+          "cardIngests": "受信と開始バッファー",
+          "grace": "最後の視聴者が離れた後の受信維持",
+          "graceHelp": "視聴者が自分から離れた場合（停止、アプリを閉じる、60秒間応答なし）にのみ適用されます。チャンネルの切り替え後や時間枠の終了後は、受信がすぐに終了します。",
+          "seconds_other": "{{count}}秒",
+          "minutes_other": "{{count}}分",
+          "maxIngests": "受信数の上限",
+          "maxIngestsHelp": "1～200。受信中のチャンネルは1つにつき受信を1件使います。",
+          "maxIngestsRange": "1～200の数値を入力してください。",
+          "ringBudget": "開始バッファー用のメモリー",
+          "ringBudgetHelp": "開始バッファーは常にメモリー上に置かれます。設定できるのはサイズだけです。",
+          "ringAuto": "自動：メモリーの8分の1、最大512 MB（現在{{size}}）",
+          "restart": "再起動後、サーバーは常時受信とスケジュール受信のチャンネルを自動的に再開します。開始は1秒あたり最大2件です。",
+          "noEnd": "設定を変更しても、再生中の視聴は終了しません。",
+          "cardChecks": "休止中のチャンネルの確認",
+          "idleCheck": "休止中のチャンネルを確認",
+          "idleCheckHelp": "お気に入りのチャンネルと、時間枠の前のスケジュール付きチャンネル。確認は一度に1件で、受信中のソースでは行いません。",
+          "idleCheckEvery_other": "{{count}}時間ごと",
+          "idleCheckOff": "オフ",
+          "checkOthers": "その他の休止中のチャンネルを確認",
+          "checkOthersHelp": "チャンネルごとに1日1回まで、夜間の時間枠に行います。10,000チャンネルのリストを順番に確認することはありません。",
+          "cardSources": "ソース",
+          "sourcesHelp": "先読みの設定であり、プロバイダーの上限ではありません。ソースを変更またはテストした後は、そのソースの事前受信が再び最大30分間休止します。",
+          "sourcesNone": "ソースはまだありません。",
+          "sourceSwitch": "「{{name}}」のチャンネルを先読み",
+          "toDiagnostics": "診断",
+          "saved": "受信の設定を保存しました。"
+        },
+        "overHalfTitle": "常時受信とスケジュール受信のチャンネルが、受信の半分以上を使っています。",
+        "overHalfBody": "そのうち視聴者のいないチャンネルは新しい視聴者に枠を譲るため、常時受信に途切れが生じます。",
+        "schedules": {
+          "add": "スケジュールを作成",
+          "caption": "スケジュール",
+          "columns": {
+            "name": "名前",
+            "times": "時間",
+            "channels": "チャンネル",
+            "actions": "操作"
+          },
+          "empty": "スケジュールはまだありません。スケジュールでは、「スケジュール指定」のチャンネルをSlouchcatがいつ受信するかを決めます。",
+          "isDefault": "既定",
+          "edit": "編集",
+          "editLabel": "{{name}}を編集",
+          "delete": "削除",
+          "deleteLabel": "{{name}}を削除",
+          "deleteTitle": "スケジュール「{{name}}」を削除しますか？",
+          "deleteBody_other": "{{number}}チャンネルが「{{name}}」を使用しています。これらのチャンネルは既定に戻ります。",
+          "deleteBodyNone": "「{{name}}」を使用しているチャンネルはありません。",
+          "deleted_other": "スケジュール「{{name}}」を削除しました。{{number}}チャンネルが再び既定に従います。",
+          "defaultLocked": "既定で使用中のスケジュールは削除できません。先に別の既定を選択してください。",
+          "independent": "スケジュールはソースのスイッチに左右されません。スケジュールで受信するチャンネルは、意図的にそう設定されたものです。",
+          "titleNew": "スケジュールを作成",
+          "titleEdit": "スケジュール「{{name}}」を変更",
+          "name": "名前",
+          "window": "時間枠{{n}}",
+          "weekdays": "曜日",
+          "from": "開始",
+          "to": "終了",
+          "toHelp": "終了を00:00にすると深夜0時までになります。開始より前に終わる時間枠は、深夜0時をまたいで翌日まで続きます。",
+          "addWindow": "時間枠を追加",
+          "removeWindow": "時間枠{{n}}を外す",
+          "timeZone": "タイムゾーン：{{zone}}",
+          "timeZoneServer": "タイムゾーン：サーバーと同じ",
+          "noDay": "曜日を1つ以上選択してください。",
+          "sameTime": "開始と終了が同じです。",
+          "badTime": "時刻を入力してください。",
+          "windowsInvalid": "無効な時間枠があります。",
+          "create": "作成",
+          "save": "保存",
+          "created": "スケジュール「{{name}}」を作成しました。",
+          "saved": "スケジュール「{{name}}」を保存しました。",
+          "dayRange": "{{from}}～{{to}}",
+          "timeRange": "{{from}}～{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "例外の数値",
+          "permanent": "常時",
+          "scheduled": "スケジュール指定",
+          "deferred": "延期中",
+          "channels_other": "{{number}}チャンネル",
+          "permanentNote": "受信{{max}}件中{{count}}件を常時使用",
+          "caption": "個別の方式を持つチャンネル",
+          "columns": {
+            "channel": "チャンネル",
+            "strategy": "方式",
+            "state": "状態",
+            "actions": "操作"
+          },
+          "empty": "すべてのチャンネルが既定に従っています。",
+          "count_other": "個別の方式を持つチャンネル：{{number}}件",
+          "reset": "既定に戻す",
+          "resetLabel": "{{name}}を既定に戻す",
+          "resetDone": "{{name}}は再び既定に従います。",
+          "notReceived": "現在受信していません",
+          "toChannels": "チャンネルリストで変更"
+        }
+      },
+      "precaution": {
+        "off": "オフ",
+        "running": "オン · 実行中",
+        "restingA": "オン · {{time}}まで休止 · パターンA：ソースが追加の接続を拒否",
+        "restingB": "オン · {{time}}まで休止 · パターンB：ソースが古い接続を切断、単一接続モード",
+        "summaryOff": "オフ",
+        "summaryRunning": "オン、実行中",
+        "summaryRestingA": "オン、{{time}}まで休止（パターンA）",
+        "summaryRestingB": "オン、{{time}}まで休止（パターンB）",
+        "restingBadge": "事前受信は{{time}}まで休止中",
+        "hintChip": "同時接続は1つだけ？",
+        "hint": "同時接続が1つだけのアクセスの場合：「{{name}}」の先読みをオフにしてください。ソースが追加の接続を拒否したか、古い接続を切断しました。",
+        "label": "このソースのチャンネルを先読み",
+        "help": "オン：誰も視聴していなくても、Slouchcatはこのソースのチャンネルを事前に受信できます（隣のチャンネルの先読み、方式「自動」）。このスイッチは「常時」と「スケジュール指定」、視聴者、確認には影響しません。複数のソースのストリームを持つチャンネルは、スイッチがオンのソースに属する最初のストリームで先読みされます。",
+        "notLimit": "これは先読みの設定であり、プロバイダーの上限ではありません。Slouchcatは接続数を数えません。同時に複数の接続が許可されている場合にのみオンにしてください。",
+        "global": "全ソースの先読み：受信"
+      },
+      "deferral": {
+        "yielded": "{{time}}から延期中：視聴者に枠を譲りました",
+        "capacity": "{{time}}から延期中：上限に達したため開始できませんでした",
+        "source_rejected": "{{time}}から延期中：ソースが拒否したため開始できませんでした",
+        "memory": "{{time}}から延期中：メモリー不足のため開始できませんでした",
+        "attempts_other": "{{count}}回試行",
+        "next": "次の試行：{{time}}",
+        "comesBack": "60秒間続けて開始できる状態になると、Slouchcatが自動的に開始します。"
       }
     },
     "editor": {
@@ -5659,6 +5898,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "受信"
       }
     },
     "server": {
@@ -10020,6 +10262,7 @@
       "reconnecting": "再接続中…",
       "retryIn": "次の試行まで{{seconds}}秒",
       "fallback": "予備ソースに切り替えました。",
+      "fallbackBadge": "予備ソース",
       "retuned": "再度選局しました",
       "oldestGone": "最も古い1分間が破棄されました。{{time}}から再開します。",
       "pausedTooLong": "一時停止が長すぎたため、再生をやり直しました。",

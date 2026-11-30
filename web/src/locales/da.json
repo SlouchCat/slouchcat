@@ -2428,7 +2428,9 @@
         "v1": "Du er ansvarlig for, at du må bruge de kilder, du indtaster, og dele dem i din husstand. Slouchcat kontrollerer ingen brugsrettigheder.",
         "v2": "Slouchcat tæller ikke forbindelser pr. udbyder og kender ingen abonnementer. Du skal selv holde øje med, hvor mange samtidige forbindelser din udbyder tillader. Hver kanal, som nogen ser, optager én forbindelse; flere seere af samme kanal deler den.",
         "v5": "Slouchcat afspiller ikke kopibeskyttede streams og omgår ingen beskyttelse.",
-        "v6": "Fra Xtream-adgange henter Slouchcat kun Live-tv. Udbyderens film og serier overtages ikke."
+        "v6": "Fra Xtream-adgange henter Slouchcat kun Live-tv. Udbyderens film og serier overtages ikke.",
+        "v4": "Hver kanal, der modtages permanent, forhåndsindlæst eller efter tidsplan, optager en forbindelse til kilden, også uden seere.",
+        "v7": "Adgang med kun én forbindelse? Så lad »Forhåndsindlæs kanaler fra denne kilde« være slået fra; det er fabriksindstillingen. Slouchcat indlæser så intet forebyggende for kanaler fra denne kilde. Slouchcat tæller ingen forbindelser og kender ingen udbydergrænser."
       },
       "errors": {
         "importRunning": "En import af denne kilde kører lige nu. Prøv igen, når den er færdig.",
@@ -2436,7 +2438,9 @@
         "changed": "I mellemtiden kører noget andet via denne kilde eller kanal. Kontrollér tallet, og bekræft igen.",
         "hasSource": "Kanalen har stadig en kilde. Kun kanaler uden kilde eller forsvundne kanaler kan slettes.",
         "active": "Kanalen er aktiveret. Slå den fra først.",
-        "conflict": "Det er ikke muligt i den nuværende tilstand."
+        "conflict": "Det er ikke muligt i den nuværende tilstand.",
+        "noOtherSource": "Denne kanal har ingen anden kilde, som Slouchcat kan skifte til lige nu.",
+        "defaultSchedule": "Standardens tidsplan kan ikke slettes. Vælg først en anden standard."
       },
       "code": {
         "unknown": "Fejl ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Ukendt tegnsæt.",
         "not_xmltv": "Filen er ikke en XMLTV-fil.",
         "epgTooLarge": "Filen med programdata er for stor.",
-        "disk_reserve": "Der er ikke nok plads på lageret til denne fil."
+        "disk_reserve": "Der er ikke nok plads på lageret til denne fil.",
+        "capacity": "Grænsen er nået.",
+        "source_rejected": "Kilden afviser en yderligere forbindelse.",
+        "memory": "For lidt hukommelse.",
+        "yielded": "Gav plads til en seer."
       },
       "duration": {
         "days": "{{days}} d. {{hours}} t",
@@ -2550,7 +2558,8 @@
           "epg_held": "Den nye fil fra »{{source}}« er tilbageholdt: den har langt færre programmer end hidtil. De hidtidige programdata bliver.",
           "channels_without_epg_one": "{{count}} aktiv kanal uden programdata.",
           "channels_without_epg_other": "{{count}} aktive kanaler uden programdata.",
-          "reminders_paused": "Påmindelser venter: jobtypen »Lever påmindelse« er sat på pause."
+          "reminders_paused": "Påmindelser venter: jobtypen »Lever påmindelse« er sat på pause.",
+          "channel_deferred": "{{channel}} har været udsat siden {{time}}: {{reason}} Slouchcat starter den af sig selv, så snart der er plads."
         },
         "link": {
           "diagnostics": "Åbn diagnose",
@@ -2558,7 +2567,9 @@
           "edit": "Rediger kilde",
           "epgSource": "Åbn programdata",
           "mapping": "Åbn tildelinger",
-          "jobs": "Åbn baggrundsjob"
+          "jobs": "Åbn baggrundsjob",
+          "streams": "Åbn streams",
+          "reception": "Åbn modtagelse"
         },
         "all": "Alle i Live-tv"
       },
@@ -2580,7 +2591,9 @@
           "transcodes_other": "{{number}} konverteringer",
           "targets": "Faste mål på hjemmenetværket",
           "targetsNote_one": "for {{number}} kilde",
-          "targetsNote_other": "for {{number}} kilder"
+          "targetsNote_other": "for {{number}} kilder",
+          "ingestsDeferred_one": "heraf {{number}} udsat",
+          "ingestsDeferred_other": "heraf {{number}} udsatte"
         },
         "state": {
           "ready": "Klar",
@@ -2601,7 +2614,10 @@
           "ram": "RAM brugt af Slouchcat",
           "ring": "Startbuffere i hukommelsen",
           "ringOf": "{{used}} af {{budget}}",
-          "missing": "– (ikke tilgængelig på dette system)"
+          "missing": "– (ikke tilgængelig på dette system)",
+          "precaution": "Forebyggende modtagelse",
+          "precautionValue_one": "{{number}} indgang uden seere",
+          "precautionValue_other": "{{number}} indgange uden seere"
         },
         "epg": {
           "title": "Programdata",
@@ -2626,7 +2642,8 @@
           "channels": "Kanaler",
           "import": "Seneste opdatering",
           "next": "Næste",
-          "actions": "Handlinger"
+          "actions": "Handlinger",
+          "preload": "Forhåndsindlæsning"
         },
         "kind": {
           "m3u_url": "M3U-URL",
@@ -2686,7 +2703,8 @@
           "noRuns": "Ingen import endnu.",
           "targets": "Faste mål på hjemmenetværket",
           "interface": "Netværksinterface",
-          "refresh": "Opdatering"
+          "refresh": "Opdatering",
+          "preload": "Forhåndsindlæs kanaler fra denne kilde"
         },
         "targets_one": "{{number}} fast mål på hjemmenetværket",
         "targets_other": "{{number}} faste mål på hjemmenetværket",
@@ -2845,7 +2863,8 @@
           "headers": "Headere og user agent",
           "origins": "Oprindelser",
           "takeover": "Overtagelse",
-          "refresh": "Opdatering"
+          "refresh": "Opdatering",
+          "preload": "Forhåndsindlæsning"
         },
         "summary": {
           "access": "bruger og adgangskode angivet",
@@ -2941,13 +2960,13 @@
         "blockedLocal_other": "{{number}} poster peger på mål på hjemmenetværket uden for de tilladte.",
         "blockedLocalBody": "Slouchcat har ikke kaldt dem og forbinder aldrig til dem, før du tillader deres mål for denne kilde.",
         "held": {
+          "missing": "Den nye liste har {{share}} % færre kanaler end før. Slouchcat har tilbageholdt den og ikke skjult nogen kanal.",
           "renamed_one": "I den nye liste har {{after}} af {{before}} kanaler skiftet navn på én gang. Slouchcat har tilbageholdt den og intet ændret.",
           "renamed_other": "I den nye liste har {{after}} af {{before}} kanaler skiftet navn på én gang. Slouchcat har tilbageholdt den og intet ændret.",
           "keep": "Lad være",
           "applying": "Listen fra »{{name}}« overtages.",
           "applied": "Listen overtages. Du kan se fremskridtet ved kilden.",
           "toSource": "Til kilden",
-          "missing": "Den nye liste har {{share}} % færre kanaler end før. Slouchcat har tilbageholdt den og ikke skjult nogen kanal.",
           "applyMissing_one": "Overtag alligevel, og skjul {{number}} kanal…",
           "applyMissing_other": "Overtag alligevel, og skjul {{number}} kanaler…",
           "applyRenamed_one": "Overtag alligevel, og skift {{number}} navn…",
@@ -2985,7 +3004,11 @@
           "allSources": "Alle kilder",
           "allCategories": "Alle kategorier",
           "group": "Gruppe",
-          "allGroups": "Alle grupper"
+          "allGroups": "Alle grupper",
+          "strategy": "Modtagelse",
+          "allStrategies": "Alle",
+          "default": "Standard",
+          "custom": "Egen strategi"
         },
         "sort": {
           "number": "Nummer",
@@ -3008,7 +3031,8 @@
           "sources": "Kilder",
           "status": "Status",
           "enabled": "Aktiveret",
-          "choose": "Valg"
+          "choose": "Valg",
+          "strategy": "Modtagelse"
         },
         "inSource": "Kilde: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
@@ -3057,7 +3081,8 @@
           "technical": "Teknik",
           "availability": "Tilgængelighed",
           "usage": "Brug",
-          "epg": "Programdata"
+          "epg": "Programdata",
+          "reception": "Modtagelse"
         },
         "name": "Navn",
         "resetName": "Tilbage til kildens navn",
@@ -3079,7 +3104,7 @@
         "groupsHelp": "Egne grupper og grupper fra kilder. Det, du vælger her, beholder kanalen også ved opdateringer.",
         "streamsSummary_one": "{{number}} kilde, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} kilder, aktiv: {{name}}",
-        "streamsHelp": "Hvis den første kilde svigter, bruger Slouchcat den næste, næste gang der tændes for kanalen.",
+        "streamsHelp": "Hvis den første kilde svigter, skifter Slouchcat til den næste.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "ikke kontrolleret endnu",
@@ -3135,7 +3160,12 @@
         "splitViewers_one": "Kører kanalen lige nu via denne kilde, stopper {{count}} afspilning inden for 5 sekunder.",
         "splitViewers_other": "Kører kanalen lige nu via denne kilde, stopper {{count}} afspilninger inden for 5 sekunder.",
         "splitAction": "Udskil",
-        "splitDone": "»{{name}}« er nu en selvstændig kanal."
+        "splitDone": "»{{name}}« er nu en selvstændig kanal.",
+        "reception": "Strategi",
+        "receptionHelp": "Forhåndsindlæsning styres af indstillingerne under Modtagelse og kontakten »Forhåndsindlæs kanaler fra denne kilde«; den gælder for »Automatisk«, ikke for »Permanent« og »Efter tidsplan«.",
+        "receptionYield": "En kørende permanent kanal uden seere giver plads til en ny seer og hedder så »udsat«; med en seer viger den aldrig.",
+        "schedule": "Tidsplan",
+        "toReception": "Tidsplaner under Modtagelse"
       },
       "streams": {
         "title": "Aktive streams",
@@ -3166,11 +3196,18 @@
           "running": "Kører",
           "reconnecting": "Venter",
           "disturbed": "Forstyrret",
-          "grace": "Henstand"
+          "grace": "Henstand",
+          "deferred": "Udsat"
         },
         "attempt": "Forsøg {{n}} af {{of}}",
         "reason": {
-          "viewer": "Seer"
+          "viewer": "Seer",
+          "permanent": "Permanent",
+          "scheduled": "Tidsplan",
+          "scheduledNamed": "Tidsplan »{{name}}«",
+          "automatic": "Automatisk",
+          "preload": "Forhåndsindlæst",
+          "check": "Kontrol"
         },
         "viewers_one": "{{count}} seer",
         "viewers_other": "{{count}} seere",
@@ -3212,7 +3249,10 @@
           "buffer": "Tildelt modtagebuffer",
           "bufferValue": "{{granted}} af {{asked}}",
           "bufferLimited": "begrænset af værtens net.core.rmem_max; ved spidsbelastning går pakker tabt"
-        }
+        },
+        "nextSource": "Skift kilde",
+        "nextSourceLabel": "{{name}}: skift til den næste kilde",
+        "switching": "{{name}} skifter til den næste kilde."
       },
       "diagnostics": {
         "title": "Overvågning og diagnose",
@@ -3239,7 +3279,8 @@
         "kind": {
           "unreachable": "Kan ikke nås",
           "no_audio": "Ingen lyd",
-          "reconnecting": "Genforbinder"
+          "reconnecting": "Genforbinder",
+          "frozen": "Stilstand"
         },
         "since": "siden {{time}}",
         "next": "næste forsøg {{time}}",
@@ -3288,7 +3329,7 @@
           },
           "checks": {
             "label": "Kontrol af hvilende kanaler",
-            "value": "kun favoritkanaler for en hvilken som helst profil; én kontrol ad gangen, aldrig på en kilde, der modtages fra lige nu"
+            "value": "favoritkanaler og kanaler med tidsplan før deres tidsvindue, de øvrige kun når det er slået til under Modtagelse; én kontrol ad gangen, 5 sekunders pause, aldrig på en kilde, der modtages fra lige nu, eller hvis forebyggende modtagelse er sat i bero"
           },
           "noRoundRobin": "En liste med 10.000 kanaler kontrolleres ikke på skift."
         },
@@ -3297,7 +3338,11 @@
         "checkHelp": "Forbinder én gang til hver kilde efter tur og læser, indtil streamen kører, højst indtil startfristerne.",
         "copy": "Kopiér tekniske oplysninger",
         "copied": "Tekniske oplysninger er kopieret.",
-        "copyFailed": "Kopieringen mislykkedes."
+        "copyFailed": "Kopieringen mislykkedes.",
+        "deferred": "Udsatte",
+        "switchesValue_one": "{{number}} kildeskift",
+        "switchesValue_other": "{{number}} kildeskift",
+        "switches": "Kildeskift"
       },
       "events": {
         "kind": {
@@ -3312,7 +3357,21 @@
           "import_done": "import færdig",
           "import_failed": "import mislykkedes",
           "net_target_confirmed": "fast mål bekræftet",
-          "net_target_revoked": "fast mål tilbagekaldt"
+          "net_target_revoked": "fast mål tilbagekaldt",
+          "deferred": "udsat",
+          "resumed": "kører igen",
+          "resume_failed": "genstart mislykkedes",
+          "source_switched": "kilde skiftet",
+          "quarantine": "kilde midlertidigt spærret",
+          "frozen": "stilstand",
+          "no_audio": "ingen lyd",
+          "no_video": "intet billede",
+          "low_bitrate": "bitrate faldet kraftigt",
+          "cc_errors": "tællerfejl i streamen",
+          "params_changed": "nye streamparametre",
+          "still_picture": "mistanke om stillbillede",
+          "check_ok": "kontrol lykkedes",
+          "check_failed": "kontrol mislykkedes"
         },
         "target": "{{host}} · port {{port}}",
         "by": "af {{account}}",
@@ -3490,7 +3549,8 @@
           "language": "Sprog…",
           "category": "Kategori…",
           "numbers": "Tildel numre…",
-          "merge": "Slå sammen…"
+          "merge": "Slå sammen…",
+          "strategy": "Modtagelse…"
         },
         "title": {
           "enable": "Aktivér kanaler",
@@ -3500,7 +3560,8 @@
           "country": "Angiv land",
           "language": "Angiv sprog",
           "category": "Kategori",
-          "numbers": "Tildel numre"
+          "numbers": "Tildel numre",
+          "strategy": "Modtagelse"
         },
         "appliesTo_one": "Gælder for {{number}} kanal.",
         "appliesTo_other": "Gælder for {{number}} kanaler.",
@@ -3527,8 +3588,8 @@
         "changed_other": "{{number}} kanaler ændret.",
         "numbered_one": "{{number}} nummer tildelt.",
         "numbered_other": "{{number}} numre tildelt.",
-        "more": "… og {{number}} mere.",
         "numberTaken": "{{name}}: nummeret er allerede givet til {{other}}.",
+        "more": "… og {{number}} mere.",
         "menu": "Handlinger…",
         "numbersAll": "Tildel alle numre…",
         "refused_one": "Intet tildelt: nummeret passer ikke for {{number}} kanal.",
@@ -3536,13 +3597,17 @@
         "outOfRange": "{{name}}: nummeret er uden for området (højst {{max}}).",
         "rowError": "{{name}}: nummeret er ikke muligt.",
         "numberMin": "Mindst 1.",
-        "tooMany": "Filtrene rammer mere end {{max}} kanaler. Indsnævr dem, og prøv igen."
+        "tooMany": "Filtrene rammer mere end {{max}} kanaler. Indsnævr dem, og prøv igen.",
+        "strategy": "Strategi",
+        "schedule": "Tidsplan",
+        "noSchedules": "Ingen tidsplan endnu. Opret en under Modtagelse › Tidsplaner."
       },
       "groups": {
         "intro": "Grupper ordner kanalerne for seerne. De er ikke rettigheder: Den, der må se live-tv, ser alle aktive kanaler.",
         "add": "Tilføj gruppe",
         "addTitle": "Tilføj gruppe",
         "editTitle": "Rediger gruppen »{{name}}«",
+        "close": "Luk redigering af gruppen",
         "caption": "Kanalgrupper",
         "empty": "Ingen grupper.",
         "columns": {
@@ -3583,7 +3648,6 @@
         "sourceChannels": "Kilden »{{name}}« leverer kanalerne i denne gruppe. Du kan omdøbe og skjule gruppen.",
         "save": "Gem",
         "saved": "Gruppen »{{name}}« er gemt.",
-        "close": "Luk redigering af gruppen",
         "strip": "Grupper i tal",
         "countAll": "Grupper",
         "countVisible": "Synlige for seerne",
@@ -3997,6 +4061,192 @@
           "save": "Gem indstillinger",
           "saved": "Indstillingerne er gemt."
         }
+      },
+      "reception": {
+        "title": "Modtagelse",
+        "intro": "Sådan modtager Slouchcat kanaler: permanent, automatisk, efter behov eller efter tidsplan, plus forhåndsindlæsning, tidsplaner og undtagelser pr. kanal. Permanent modtagelse er ikke en optagelse.",
+        "tabs": {
+          "label": "Modtagelse",
+          "strategy": "Strategi",
+          "schedules": "Tidsplaner",
+          "exceptions": "Undtagelser pr. kanal"
+        },
+        "strategy": {
+          "on_demand": "Efter behov",
+          "permanent": "Permanent",
+          "automatic": "Automatisk",
+          "scheduled": "Efter tidsplan",
+          "default": "Serverens standard"
+        },
+        "lower": {
+          "on_demand": "efter behov",
+          "permanent": "permanent",
+          "automatic": "automatisk",
+          "scheduled": "efter tidsplan"
+        },
+        "defaultOf": "Standard ({{strategy}})",
+        "scheduledWith": "Efter tidsplanen »{{name}}«",
+        "explain": {
+          "permanent": "Slouchcat modtager kanalen døgnet rundt, også uden seere.",
+          "automatic": "Så længe nogen i husstanden ser Live-tv, holder serveren de mest sete kanaler fra de seneste 14 dage klar, og i 10 minutter derefter.",
+          "on_demand": "Modtagelse først, når nogen ser.",
+          "scheduled": "Modtagelse på faste tidspunkter."
+        },
+        "settings": {
+          "cardDefault": "Standard for alle kanaler",
+          "default": "Standard for alle kanaler",
+          "defaultHelp": "Gælder for hver kanal uden egen strategi (fanen »Undtagelser pr. kanal«).",
+          "defaultSchedule": "Standardens tidsplan",
+          "noSchedule": "Ingen tidsplan endnu. Opret først en.",
+          "toSchedules": "Til tidsplanerne",
+          "scheduleRequired": "Vælg en tidsplan.",
+          "cardPreload": "Forhåndsindlæsning",
+          "preload": "Forhåndsindlæsning (globalt)",
+          "preloadHelp": "Fra: ingen forhåndsindlæsning og ingen »automatisk« for nogen kilde. Til: kun for kilder, hvor »Forhåndsindlæs kanaler fra denne kilde« er slået til (nedenfor).",
+          "perDirection": "Forhåndsindlæs nabokanaler",
+          "perDirectionHelp": "Pr. retning i kanallisten, som nogen zapper igennem.",
+          "perDirectionNone": "ingen",
+          "perDirectionValue": "{{count}} før og {{count}} efter",
+          "preloadMax": "Forhåndsindlæste kanaler i alt",
+          "preloadMaxHelp": "0 til 16, for alle seere tilsammen.",
+          "noTranscode": "Forhåndsindlæsning åbner kun modtagelsen. En konvertering til en enhed starter først, når nogen ser.",
+          "switchOnly": "Forhåndsindlæsning og »automatisk« virker kun for kilder med »Forhåndsindlæs kanaler fra denne kilde: til« (nedenfor).",
+          "resting": "Afviser en kilde en yderligere forbindelse, sættes den forebyggende modtagelse fra kilden af sig selv i bero (30 minutter, længere ved gentagelse); diagnosen viser det.",
+          "cardAutomatic": "Automatisk",
+          "automaticKeep": "Kanaler, der holdes klar ved »automatisk«",
+          "automaticKeepHelp": "0 til 10: de mest sete kanaler fra de seneste 14 dage.",
+          "automaticFavorites": "Først favoritkanalerne for de profiler, der ser",
+          "automaticFavoritesHelp": "Favoritkanalerne for de profiler, der ser lige nu, kommer før de mest sete.",
+          "cardIngests": "Indgange og startbuffer",
+          "grace": "Behold modtagelsen, når den sidste seer er gået",
+          "graceHelp": "Gælder kun, når en seer selv går (stop, app lukket, 60 sekunder uden livstegn). Efter et kanalskift eller når et tidsvindue slutter, stopper modtagelsen med det samme.",
+          "seconds_one": "{{count}} sekund",
+          "seconds_other": "{{count}} sekunder",
+          "minutes_one": "{{count}} minut",
+          "minutes_other": "{{count}} minutter",
+          "maxIngests": "Indgange i alt",
+          "maxIngestsHelp": "1 til 200. Hver modtaget kanal optager én indgang.",
+          "maxIngestsRange": "Indtast et tal fra 1 til 200.",
+          "ringBudget": "Hukommelse til startbuffere",
+          "ringBudgetHelp": "Startbufferen ligger altid i hukommelsen; kun størrelsen kan indstilles.",
+          "ringAuto": "Automatisk: en ottendedel af hukommelsen, højst 512 MB (nu {{size}})",
+          "restart": "Efter en genstart genoptager serveren selv permanente kanaler og kanaler efter tidsplan, højst to starter pr. sekund.",
+          "noEnd": "En ændret indstilling afslutter aldrig en igangværende afspilning.",
+          "cardChecks": "Kontrol af hvilende kanaler",
+          "idleCheck": "Kontrollér hvilende kanaler",
+          "idleCheckHelp": "Favoritkanaler og kanaler med tidsplan før deres tidsvindue; én kontrol ad gangen, aldrig på en kilde, der modtages fra lige nu.",
+          "idleCheckEvery_one": "hver time",
+          "idleCheckEvery_other": "hver {{count}}. time",
+          "idleCheckOff": "fra",
+          "checkOthers": "Kontrollér øvrige hvilende kanaler",
+          "checkOthersHelp": "Højst én gang om dagen pr. kanal, i et natvindue. En liste med 10.000 kanaler kontrolleres ikke på skift.",
+          "cardSources": "Kilder",
+          "sourcesHelp": "En indstilling for forhåndsindlæsning, ingen udbydergrænse. Når en kilde er ændret eller testet, er dens forebyggende modtagelse igen sat i bero i højst 30 minutter.",
+          "sourcesNone": "Ingen kilde endnu.",
+          "sourceSwitch": "Forhåndsindlæs kanaler fra »{{name}}«",
+          "toDiagnostics": "Diagnose",
+          "saved": "Modtagelsen er gemt."
+        },
+        "overHalfTitle": "Permanente kanaler og kanaler efter tidsplan optager mere end halvdelen af indgangene.",
+        "overHalfBody": "Kører en af dem uden seer, giver den plads til nye seere; den permanente modtagelse får så huller.",
+        "schedules": {
+          "add": "Opret tidsplan",
+          "caption": "Tidsplaner",
+          "columns": {
+            "name": "Navn",
+            "times": "Tider",
+            "channels": "Kanaler",
+            "actions": "Handlinger"
+          },
+          "empty": "Ingen tidsplan endnu. En tidsplan bestemmer, hvornår Slouchcat modtager kanaler med »Efter tidsplan«.",
+          "isDefault": "Standard",
+          "edit": "Rediger",
+          "editLabel": "Rediger {{name}}",
+          "delete": "Slet",
+          "deleteLabel": "Slet {{name}}",
+          "deleteTitle": "Slet tidsplanen »{{name}}«?",
+          "deleteBody_one": "{{number}} kanal bruger »{{name}}«. Den falder tilbage til standarden.",
+          "deleteBody_other": "{{number}} kanaler bruger »{{name}}«. De falder tilbage til standarden.",
+          "deleteBodyNone": "Ingen kanal bruger »{{name}}«.",
+          "deleted_one": "Tidsplanen »{{name}}« er slettet; {{number}} kanal følger igen standarden.",
+          "deleted_other": "Tidsplanen »{{name}}« er slettet; {{number}} kanaler følger igen standarden.",
+          "defaultLocked": "Standardens tidsplan kan ikke slettes. Vælg først en anden standard.",
+          "independent": "Tidsplaner afhænger ikke af kildens kontakt: Den, der modtager en kanal efter tidsplan, har bevidst indstillet det sådan.",
+          "titleNew": "Opret tidsplan",
+          "titleEdit": "Rediger tidsplanen »{{name}}«",
+          "name": "Navn",
+          "window": "Tidsvindue {{n}}",
+          "weekdays": "Ugedage",
+          "from": "Fra",
+          "to": "Til",
+          "toHelp": "Til 00:00 betyder til midnat. Et vindue, der slutter, før det begynder, går over midnat ind i næste dag.",
+          "addWindow": "Tilføj tidsvindue",
+          "removeWindow": "Fjern tidsvindue {{n}}",
+          "timeZone": "Tidszone: {{zone}}",
+          "timeZoneServer": "Tidszone: serverens",
+          "noDay": "Vælg mindst én dag.",
+          "sameTime": "Start og slut er ens.",
+          "badTime": "Indtast et klokkeslæt.",
+          "windowsInvalid": "Et tidsvindue er ugyldigt.",
+          "create": "Opret",
+          "save": "Gem",
+          "created": "Tidsplanen »{{name}}« er oprettet.",
+          "saved": "Tidsplanen »{{name}}« er gemt.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "Undtagelser i tal",
+          "permanent": "Permanent",
+          "scheduled": "Efter tidsplan",
+          "deferred": "Udsatte",
+          "channels_one": "{{number}} kanal",
+          "channels_other": "{{number}} kanaler",
+          "permanentNote": "optager permanent {{count}} af {{max}} indgange",
+          "caption": "Kanaler med egen strategi",
+          "columns": {
+            "channel": "Kanal",
+            "strategy": "Strategi",
+            "state": "Status",
+            "actions": "Handlinger"
+          },
+          "empty": "Alle kanaler følger standarden.",
+          "count_one": "{{number}} kanal med egen strategi",
+          "count_other": "{{number}} kanaler med egen strategi",
+          "reset": "Tilbage til standard",
+          "resetLabel": "{{name}} tilbage til standard",
+          "resetDone": "{{name}} følger igen standarden.",
+          "notReceived": "modtages ikke lige nu",
+          "toChannels": "Ret i kanallisten"
+        }
+      },
+      "precaution": {
+        "off": "fra",
+        "running": "til · kører",
+        "restingA": "til · sat i bero indtil {{time}} · mønster A: kilden afviste en yderligere forbindelse",
+        "restingB": "til · sat i bero indtil {{time}} · mønster B: kilden afbrød den ældre forbindelse; tilstand med én forbindelse",
+        "summaryOff": "fra",
+        "summaryRunning": "til, kører",
+        "summaryRestingA": "til, sat i bero indtil {{time}} (mønster A)",
+        "summaryRestingB": "til, sat i bero indtil {{time}} (mønster B)",
+        "restingBadge": "forebyggende modtagelse er sat i bero indtil {{time}}",
+        "hintChip": "Kun én forbindelse?",
+        "hint": "Adgang med kun én forbindelse: slå forhåndsindlæsning fra for »{{name}}«. Kilden har afvist en yderligere forbindelse eller afbrudt den ældre.",
+        "label": "Forhåndsindlæs kanaler fra denne kilde",
+        "help": "Til: Slouchcat må modtage kanaler fra denne kilde forebyggende, uden at nogen ser (forhåndsindlæsning af nabokanaler, strategien »automatisk«). Kontakten påvirker ikke »Permanent« og »Efter tidsplan«, seere og kontroller. Har en kanal streams fra flere kilder, forhåndsindlæser Slouchcat den via den første stream, hvis kilde har kontakten slået til.",
+        "notLimit": "Dette er en indstilling for forhåndsindlæsning, ingen udbydergrænse. Slouchcat tæller ingen forbindelser. Slå det kun til, hvis din adgang tillader flere samtidige forbindelser.",
+        "global": "Forhåndsindlæsning for alle kilder: Modtagelse"
+      },
+      "deferral": {
+        "yielded": "udsat siden {{time}}: gav plads til en seer",
+        "capacity": "udsat siden {{time}}: kunne ikke starte, grænsen er nået",
+        "source_rejected": "udsat siden {{time}}: kunne ikke starte, kilden afviser",
+        "memory": "udsat siden {{time}}: kunne ikke starte, for lidt hukommelse",
+        "attempts_one": "{{count}} forsøg",
+        "attempts_other": "{{count}} forsøg",
+        "next": "næste forsøg {{time}}",
+        "comesBack": "Slouchcat starter den af sig selv, så snart en start har været mulig i 60 sekunder i træk."
       }
     },
     "editor": {
@@ -5928,6 +6178,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Modtagelse"
       }
     },
     "server": {
@@ -10432,6 +10685,7 @@
       "reconnecting": "Opretter forbindelse igen …",
       "retryIn": "Næste forsøg om {{seconds}} s",
       "fallback": "Skiftede til en reservekilde.",
+      "fallbackBadge": "Reservekilde",
       "retuned": "Indstillet igen",
       "oldestGone": "Det ældste minut er droppet. Fortsætter fra {{time}}.",
       "pausedTooLong": "Afspilningen var sat på pause for længe og er startet forfra.",

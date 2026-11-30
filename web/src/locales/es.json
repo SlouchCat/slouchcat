@@ -2506,7 +2506,9 @@
         "v1": "Eres responsable de tener permiso para usar las fuentes que introduces y compartirlas en tu hogar. Slouchcat no comprueba ningún derecho de uso.",
         "v2": "Slouchcat no cuenta las conexiones por proveedor ni conoce ninguna suscripción. Tú mismo debes vigilar cuántas conexiones simultáneas permite tu proveedor. Cada canal que alguien ve ocupa una conexión; varios espectadores del mismo canal la comparten.",
         "v5": "Slouchcat no reproduce transmisiones protegidas contra copia ni elude ninguna protección.",
-        "v6": "De los accesos Xtream, Slouchcat solo incorpora la TV en directo. Las películas y series del proveedor no se incorporan."
+        "v6": "De los accesos Xtream, Slouchcat solo incorpora la TV en directo. Las películas y series del proveedor no se incorporan.",
+        "v4": "Cada canal recibido de forma permanente, precargado o según una programación ocupa una conexión con la fuente, incluso sin espectadores.",
+        "v7": "¿Acceso con una sola conexión? Entonces deja desactivado «Precargar los canales de esta fuente»; es el ajuste de fábrica. Así, Slouchcat no carga nada de forma preventiva para los canales de esta fuente. Slouchcat no cuenta conexiones ni conoce límites de proveedor."
       },
       "errors": {
         "importRunning": "Hay una importación de esta fuente en curso. Inténtalo de nuevo cuando termine.",
@@ -2514,7 +2516,9 @@
         "changed": "Mientras tanto, otra cosa pasa por esta fuente o este canal. Comprueba el número y vuelve a confirmar.",
         "hasSource": "El canal aún tiene una fuente. Solo se pueden eliminar canales sin fuente o desaparecidos.",
         "active": "El canal está activado. Desactívalo primero.",
-        "conflict": "No es posible en el estado actual."
+        "conflict": "No es posible en el estado actual.",
+        "noOtherSource": "Este canal no tiene otra fuente a la que Slouchcat pueda cambiar ahora.",
+        "defaultSchedule": "La programación del ajuste predeterminado no se puede eliminar. Elige primero otro ajuste predeterminado."
       },
       "code": {
         "unknown": "Error ({{code}})",
@@ -2548,7 +2552,11 @@
         "charset_unknown": "Juego de caracteres desconocido.",
         "not_xmltv": "El archivo no es un archivo XMLTV.",
         "epgTooLarge": "El archivo de datos de programación es demasiado grande.",
-        "disk_reserve": "No hay suficiente espacio en el almacenamiento para este archivo."
+        "disk_reserve": "No hay suficiente espacio en el almacenamiento para este archivo.",
+        "capacity": "Se ha alcanzado el límite.",
+        "source_rejected": "La fuente rechaza otra conexión.",
+        "memory": "Memoria insuficiente.",
+        "yielded": "Ha cedido el sitio a un espectador."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -2631,7 +2639,8 @@
           "channels_without_epg_one": "{{count}} canal activo sin datos de programación.",
           "channels_without_epg_many": "{{count}} de canales activos sin datos de programación.",
           "channels_without_epg_other": "{{count}} canales activos sin datos de programación.",
-          "reminders_paused": "Hay recordatorios en espera: el tipo de tarea «Enviar un recordatorio» está en pausa."
+          "reminders_paused": "Hay recordatorios en espera: el tipo de tarea «Enviar un recordatorio» está en pausa.",
+          "channel_deferred": "El canal {{channel}} está aplazado desde las {{time}}: {{reason}} Slouchcat lo reinicia por sí solo en cuanto haya sitio."
         },
         "link": {
           "diagnostics": "Abrir diagnóstico",
@@ -2639,7 +2648,9 @@
           "edit": "Editar fuente",
           "epgSource": "Abrir datos de programación",
           "mapping": "Abrir asignaciones",
-          "jobs": "Abrir tareas en segundo plano"
+          "jobs": "Abrir tareas en segundo plano",
+          "streams": "Abrir transmisiones",
+          "reception": "Abrir recepción"
         },
         "all": "Ver todo"
       },
@@ -2663,7 +2674,10 @@
           "targets": "Destinos fijos en la red doméstica",
           "targetsNote_one": "en {{number}} fuente",
           "targetsNote_many": "en {{number}} de fuentes",
-          "targetsNote_other": "en {{number}} fuentes"
+          "targetsNote_other": "en {{number}} fuentes",
+          "ingestsDeferred_one": "{{number}} de ellas aplazada",
+          "ingestsDeferred_many": "{{number}} de ellas aplazadas",
+          "ingestsDeferred_other": "{{number}} de ellas aplazadas"
         },
         "state": {
           "ready": "Listo",
@@ -2685,7 +2699,11 @@
           "ram": "RAM de Slouchcat",
           "ring": "Búferes de inicio en memoria",
           "ringOf": "{{used}} de {{budget}}",
-          "missing": "– (no disponible en este sistema)"
+          "missing": "– (no disponible en este sistema)",
+          "precaution": "Recepción preventiva",
+          "precautionValue_one": "{{number}} entrada sin espectadores",
+          "precautionValue_many": "{{number}} de entradas sin espectadores",
+          "precautionValue_other": "{{number}} entradas sin espectadores"
         },
         "epg": {
           "title": "Datos de programación",
@@ -2710,7 +2728,8 @@
           "channels": "Canales",
           "import": "Última actualización",
           "next": "Próxima",
-          "actions": "Acciones"
+          "actions": "Acciones",
+          "preload": "Precarga"
         },
         "kind": {
           "m3u_url": "URL M3U",
@@ -2774,7 +2793,8 @@
           "noRuns": "Aún no hay importaciones.",
           "targets": "Destinos fijos en la red doméstica",
           "interface": "Interfaz",
-          "refresh": "Actualización"
+          "refresh": "Actualización",
+          "preload": "Precargar los canales de esta fuente"
         },
         "targets_one": "{{number}} destino fijo en la red doméstica",
         "targets_many": "{{number}} de destinos fijos en la red doméstica",
@@ -2934,7 +2954,8 @@
           "headers": "Cabeceras y User-Agent",
           "origins": "Orígenes",
           "takeover": "Incorporación",
-          "refresh": "Actualización"
+          "refresh": "Actualización",
+          "preload": "Precarga"
         },
         "summary": {
           "access": "usuario y contraseña configurados",
@@ -3036,6 +3057,7 @@
         "blockedLocal_other": "{{number}} entradas apuntan a destinos de la red doméstica fuera de los permitidos.",
         "blockedLocalBody": "Slouchcat no ha accedido a ellas y no se conectará nunca a ellas mientras no permitas su destino para esta fuente.",
         "held": {
+          "missing": "La nueva lista tiene un {{share}} % menos de canales que antes. Slouchcat la ha retenido y no ha ocultado ningún canal.",
           "renamed_one": "En la nueva lista, {{after}} de {{before}} canales cambia de nombre a la vez. Slouchcat la ha retenido y no ha cambiado nada.",
           "renamed_many": "En la nueva lista, {{after}} de {{before}} canales cambian de nombre a la vez. Slouchcat la ha retenido y no ha cambiado nada.",
           "renamed_other": "En la nueva lista, {{after}} de {{before}} canales cambian de nombre a la vez. Slouchcat la ha retenido y no ha cambiado nada.",
@@ -3043,7 +3065,6 @@
           "applying": "Se está incorporando la lista de la fuente «{{name}}».",
           "applied": "Se está incorporando la lista. El progreso aparece en la fuente.",
           "toSource": "Ir a la fuente",
-          "missing": "La nueva lista tiene un {{share}} % menos de canales que antes. Slouchcat la ha retenido y no ha ocultado ningún canal.",
           "applyMissing_one": "Incorporar de todos modos y ocultar {{number}} canal…",
           "applyMissing_many": "Incorporar de todos modos y ocultar {{number}} de canales…",
           "applyMissing_other": "Incorporar de todos modos y ocultar {{number}} canales…",
@@ -3086,7 +3107,11 @@
           "allSources": "Todas las fuentes",
           "allCategories": "Todas las categorías",
           "group": "Grupo",
-          "allGroups": "Todos los grupos"
+          "allGroups": "Todos los grupos",
+          "strategy": "Recepción",
+          "allStrategies": "Todas",
+          "default": "Predeterminada",
+          "custom": "Estrategia propia"
         },
         "sort": {
           "number": "Número",
@@ -3110,7 +3135,8 @@
           "sources": "Fuentes",
           "status": "Estado",
           "enabled": "Activado",
-          "choose": "Selección"
+          "choose": "Selección",
+          "strategy": "Recepción"
         },
         "inSource": "Fuente: {{name}}",
         "sourcesValue_one": "{{number}} (activa: {{name}})",
@@ -3162,7 +3188,8 @@
           "technical": "Técnica",
           "availability": "Disponibilidad",
           "usage": "Uso",
-          "epg": "Datos de programación"
+          "epg": "Datos de programación",
+          "reception": "Recepción"
         },
         "name": "Nombre",
         "resetName": "Volver al nombre de la fuente",
@@ -3185,7 +3212,7 @@
         "streamsSummary_one": "{{number}} fuente, activa: {{name}}",
         "streamsSummary_many": "{{number}} de fuentes, activa: {{name}}",
         "streamsSummary_other": "{{number}} fuentes, activa: {{name}}",
-        "streamsHelp": "Si falla la primera fuente, Slouchcat usa la siguiente la próxima vez que se sintonice el canal.",
+        "streamsHelp": "Si falla la primera fuente, Slouchcat cambia a la siguiente.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "aún sin comprobar",
@@ -3246,7 +3273,12 @@
         "splitViewers_many": "Si el canal se emite ahora desde esta fuente, {{count}} de reproducciones terminan en menos de 5 segundos.",
         "splitViewers_other": "Si el canal se emite ahora desde esta fuente, {{count}} reproducciones terminan en menos de 5 segundos.",
         "splitAction": "Separar",
-        "splitDone": "«{{name}}» es ahora un canal propio."
+        "splitDone": "«{{name}}» es ahora un canal propio.",
+        "reception": "Estrategia",
+        "receptionHelp": "La precarga se regula en Recepción y con el interruptor «Precargar los canales de esta fuente»; se aplica a «Automática», no a «Permanente» ni a «Programada».",
+        "receptionYield": "Un canal permanente en curso sin espectadores cede el sitio a un nuevo espectador y pasa a estar «aplazado»; con un espectador nunca cede.",
+        "schedule": "Programación",
+        "toReception": "Programaciones en Recepción"
       },
       "streams": {
         "title": "Transmisiones activas",
@@ -3277,11 +3309,18 @@
           "running": "En curso",
           "reconnecting": "En espera",
           "disturbed": "Con interferencias",
-          "grace": "Prórroga"
+          "grace": "Prórroga",
+          "deferred": "Aplazado"
         },
         "attempt": "Intento {{n}} de {{of}}",
         "reason": {
-          "viewer": "Espectador"
+          "viewer": "Espectador",
+          "permanent": "Permanente",
+          "scheduled": "Programación",
+          "scheduledNamed": "Programación «{{name}}»",
+          "automatic": "Automática",
+          "preload": "Precargado",
+          "check": "Comprobación"
         },
         "viewers_one": "{{count}} espectador",
         "viewers_many": "{{count}} de espectadores",
@@ -3327,7 +3366,10 @@
           "buffer": "Búfer de recepción obtenido",
           "bufferValue": "{{granted}} de {{asked}}",
           "bufferLimited": "limitado por net.core.rmem_max del host; en los picos se pierden paquetes"
-        }
+        },
+        "nextSource": "Cambiar de fuente",
+        "nextSourceLabel": "{{name}}: cambiar a la siguiente fuente",
+        "switching": "{{name}} cambia a la siguiente fuente."
       },
       "diagnostics": {
         "title": "Supervisión y diagnóstico",
@@ -3357,7 +3399,8 @@
         "kind": {
           "unreachable": "Inaccesible",
           "no_audio": "Sin sonido",
-          "reconnecting": "Reconexión"
+          "reconnecting": "Reconexión",
+          "frozen": "Bloqueo"
         },
         "since": "desde {{time}}",
         "next": "próximo intento a las {{time}}",
@@ -3408,7 +3451,7 @@
           },
           "checks": {
             "label": "Comprobación de canales en reposo",
-            "value": "solo canales favoritos de algún perfil; una comprobación a la vez, nunca en una fuente que se está recibiendo"
+            "value": "canales favoritos y canales con programación antes de su franja horaria, los demás solo si está activado en Recepción; una comprobación a la vez, 5 segundos de pausa, nunca en una fuente que se está recibiendo o cuya recepción preventiva está en pausa"
           },
           "noRoundRobin": "Una lista de 10.000 canales no se comprueba por turnos."
         },
@@ -3417,7 +3460,12 @@
         "checkHelp": "Se conecta una vez a cada fuente, una tras otra, y lee hasta que la transmisión funciona, como máximo hasta los plazos de inicio.",
         "copy": "Copiar datos técnicos",
         "copied": "Datos técnicos copiados.",
-        "copyFailed": "No se ha podido copiar."
+        "copyFailed": "No se ha podido copiar.",
+        "deferred": "Aplazados",
+        "switchesValue_one": "{{number}} cambio de fuente",
+        "switchesValue_many": "{{number}} de cambios de fuente",
+        "switchesValue_other": "{{number}} cambios de fuente",
+        "switches": "Cambios de fuente"
       },
       "events": {
         "kind": {
@@ -3432,7 +3480,21 @@
           "import_done": "importación terminada",
           "import_failed": "importación fallida",
           "net_target_confirmed": "destino fijo confirmado",
-          "net_target_revoked": "destino fijo revocado"
+          "net_target_revoked": "destino fijo revocado",
+          "deferred": "aplazado",
+          "resumed": "funciona de nuevo",
+          "resume_failed": "reinicio fallido",
+          "source_switched": "fuente cambiada",
+          "quarantine": "fuente bloqueada temporalmente",
+          "frozen": "bloqueo",
+          "no_audio": "sin sonido",
+          "no_video": "sin imagen",
+          "low_bitrate": "caída de la tasa de bits",
+          "cc_errors": "errores de continuidad en la transmisión",
+          "params_changed": "nuevos parámetros de la transmisión",
+          "still_picture": "posible imagen congelada",
+          "check_ok": "comprobación correcta",
+          "check_failed": "comprobación fallida"
         },
         "target": "{{host}} · puerto {{port}}",
         "by": "por {{account}}",
@@ -3626,7 +3688,8 @@
           "language": "Idioma…",
           "category": "Categoría…",
           "numbers": "Asignar números…",
-          "merge": "Fusionar…"
+          "merge": "Fusionar…",
+          "strategy": "Recepción…"
         },
         "title": {
           "enable": "Activar canales",
@@ -3636,7 +3699,8 @@
           "country": "Definir país",
           "language": "Definir idioma",
           "category": "Categoría",
-          "numbers": "Asignar números"
+          "numbers": "Asignar números",
+          "strategy": "Recepción"
         },
         "appliesTo_one": "Se aplica a {{number}} canal.",
         "appliesTo_many": "Se aplica a {{number}} de canales.",
@@ -3667,8 +3731,8 @@
         "numbered_one": "{{number}} número asignado.",
         "numbered_many": "{{number}} de números asignados.",
         "numbered_other": "{{number}} números asignados.",
-        "more": "… y {{number}} más.",
         "numberTaken": "{{name}}: número ya asignado a {{other}}.",
+        "more": "… y {{number}} más.",
         "menu": "Acciones…",
         "numbersAll": "Asignar todos los números…",
         "refused_one": "No se ha asignado nada: el número no encaja para {{number}} canal.",
@@ -3677,13 +3741,17 @@
         "outOfRange": "{{name}}: número fuera de rango (como máximo {{max}}).",
         "rowError": "{{name}}: número imposible.",
         "numberMin": "Como mínimo 1.",
-        "tooMany": "Los filtros encuentran más de {{max}} canales. Acótalos y vuelve a intentarlo."
+        "tooMany": "Los filtros encuentran más de {{max}} canales. Acótalos y vuelve a intentarlo.",
+        "strategy": "Estrategia",
+        "schedule": "Programación",
+        "noSchedules": "Aún no hay ninguna programación. Créala en Recepción › Programaciones."
       },
       "groups": {
         "intro": "Los grupos ordenan los canales para los espectadores. No son permisos: quien puede ver la TV en directo ve todos los canales activos.",
         "add": "Añadir grupo",
         "addTitle": "Añadir grupo",
         "editTitle": "Editar el grupo «{{name}}»",
+        "close": "Cerrar la edición del grupo",
         "caption": "Grupos de canales",
         "empty": "No hay grupos.",
         "columns": {
@@ -3727,7 +3795,6 @@
         "sourceChannels": "La fuente «{{name}}» aporta los canales de este grupo. Puedes renombrar y ocultar el grupo.",
         "save": "Guardar",
         "saved": "Grupo «{{name}}» guardado.",
-        "close": "Cerrar la edición del grupo",
         "strip": "Los grupos en cifras",
         "countAll": "Grupos",
         "countVisible": "Visibles para espectadores",
@@ -4175,6 +4242,200 @@
           "save": "Guardar ajustes",
           "saved": "Ajustes guardados."
         }
+      },
+      "reception": {
+        "title": "Recepción",
+        "intro": "Cómo recibe Slouchcat los canales: de forma permanente, automática, bajo demanda o según una programación, además de la precarga, las programaciones y las excepciones por canal. La recepción permanente no es una grabación.",
+        "tabs": {
+          "label": "Recepción",
+          "strategy": "Estrategia",
+          "schedules": "Programaciones",
+          "exceptions": "Excepciones por canal"
+        },
+        "strategy": {
+          "on_demand": "Bajo demanda",
+          "permanent": "Permanente",
+          "automatic": "Automática",
+          "scheduled": "Programada",
+          "default": "Predeterminada del servidor"
+        },
+        "lower": {
+          "on_demand": "bajo demanda",
+          "permanent": "permanente",
+          "automatic": "automática",
+          "scheduled": "programada"
+        },
+        "defaultOf": "Predeterminada ({{strategy}})",
+        "scheduledWith": "Según la programación «{{name}}»",
+        "explain": {
+          "permanent": "Slouchcat recibe el canal las 24 horas, incluso sin espectadores.",
+          "automatic": "Mientras alguien del hogar ve la TV en directo, el servidor mantiene listos los canales más vistos de los últimos 14 días, y hasta 10 minutos después.",
+          "on_demand": "Recepción solo cuando alguien lo ve.",
+          "scheduled": "Recepción en horarios fijos."
+        },
+        "settings": {
+          "cardDefault": "Ajuste predeterminado para todos los canales",
+          "default": "Ajuste predeterminado para todos los canales",
+          "defaultHelp": "Se aplica a cada canal sin estrategia propia (pestaña «Excepciones por canal»).",
+          "defaultSchedule": "Programación del ajuste predeterminado",
+          "noSchedule": "Aún no hay ninguna programación. Crea una primero.",
+          "toSchedules": "Ir a las programaciones",
+          "scheduleRequired": "Elige una programación.",
+          "cardPreload": "Precarga",
+          "preload": "Precarga (global)",
+          "preloadHelp": "Desactivada: ni precarga ni «automática» para ninguna fuente. Activada: solo para las fuentes con «Precargar los canales de esta fuente» activado (abajo).",
+          "perDirection": "Precargar canales vecinos",
+          "perDirectionHelp": "Por cada sentido de la lista de canales por la que alguien va pasando.",
+          "perDirectionNone": "ninguno",
+          "perDirectionValue": "{{count}} antes y {{count}} después",
+          "preloadMax": "Canales precargados en total",
+          "preloadMaxHelp": "De 0 a 16, para todos los espectadores en conjunto.",
+          "noTranscode": "La precarga solo abre la recepción. La transcodificación para un dispositivo empieza solo cuando alguien lo ve.",
+          "switchOnly": "La precarga y «automática» solo actúan en las fuentes con «Precargar los canales de esta fuente: activado» (abajo).",
+          "resting": "Si una fuente rechaza otra conexión, la recepción preventiva de esa fuente se pone en pausa por sí sola (30 minutos, más si se repite); el diagnóstico lo muestra.",
+          "cardAutomatic": "Automática",
+          "automaticKeep": "Canales que «automática» mantiene listos",
+          "automaticKeepHelp": "De 0 a 10: los canales más vistos de los últimos 14 días.",
+          "automaticFavorites": "Primero los canales favoritos de los perfiles que están viendo",
+          "automaticFavoritesHelp": "Los canales favoritos de los perfiles que están viendo ahora van antes que los más vistos.",
+          "cardIngests": "Entradas y búfer de inicio",
+          "grace": "Mantener la recepción cuando se va el último espectador",
+          "graceHelp": "Solo se aplica cuando un espectador se va por su cuenta (parada, app cerrada, 60 segundos sin señal de vida). Tras un cambio de canal o el final de una franja horaria, la recepción termina en el acto.",
+          "seconds_one": "{{count}} segundo",
+          "seconds_many": "{{count}} de segundos",
+          "seconds_other": "{{count}} segundos",
+          "minutes_one": "{{count}} minuto",
+          "minutes_many": "{{count}} de minutos",
+          "minutes_other": "{{count}} minutos",
+          "maxIngests": "Entradas en total",
+          "maxIngestsHelp": "De 1 a 200. Cada canal recibido ocupa una entrada.",
+          "maxIngestsRange": "Introduce un número del 1 al 200.",
+          "ringBudget": "Memoria para los búferes de inicio",
+          "ringBudgetHelp": "El búfer de inicio siempre está en la memoria; solo se puede ajustar su tamaño.",
+          "ringAuto": "Automático: un octavo de la memoria, 512 MB como máximo (ahora {{size}})",
+          "restart": "Tras un reinicio, el servidor retoma por sí solo los canales recibidos de forma permanente y según una programación, como máximo dos inicios por segundo.",
+          "noEnd": "Ningún cambio de ajuste termina una reproducción en curso.",
+          "cardChecks": "Comprobación de canales en reposo",
+          "idleCheck": "Comprobar canales en reposo",
+          "idleCheckHelp": "Canales favoritos y canales con programación antes de su franja horaria; una comprobación a la vez, nunca en una fuente que se está recibiendo.",
+          "idleCheckEvery_one": "cada hora",
+          "idleCheckEvery_many": "cada {{count}} de horas",
+          "idleCheckEvery_other": "cada {{count}} horas",
+          "idleCheckOff": "desactivada",
+          "checkOthers": "Comprobar los demás canales en reposo",
+          "checkOthersHelp": "Como máximo una vez al día por canal, en una franja nocturna. Una lista de 10.000 canales no se comprueba por turnos.",
+          "cardSources": "Fuentes",
+          "sourcesHelp": "Un ajuste de la precarga, no un límite del proveedor. Tras modificar o probar una fuente, su recepción preventiva vuelve a quedar en pausa como máximo 30 minutos.",
+          "sourcesNone": "Aún no hay ninguna fuente.",
+          "sourceSwitch": "Precargar los canales de «{{name}}»",
+          "toDiagnostics": "Diagnóstico",
+          "saved": "Ajustes de recepción guardados."
+        },
+        "overHalfTitle": "Los canales recibidos de forma permanente y según una programación ocupan más de la mitad de las entradas.",
+        "overHalfBody": "Si uno de ellos funciona sin espectadores, cede el sitio a nuevos espectadores; la recepción permanente tiene entonces huecos.",
+        "schedules": {
+          "add": "Crear programación",
+          "caption": "Programaciones",
+          "columns": {
+            "name": "Nombre",
+            "times": "Horarios",
+            "channels": "Canales",
+            "actions": "Acciones"
+          },
+          "empty": "Aún no hay ninguna programación. Una programación define cuándo recibe Slouchcat los canales con «Programada».",
+          "isDefault": "Predeterminada",
+          "edit": "Editar",
+          "editLabel": "Editar {{name}}",
+          "delete": "Eliminar",
+          "deleteLabel": "Eliminar {{name}}",
+          "deleteTitle": "¿Eliminar la programación «{{name}}»?",
+          "deleteBody_one": "{{number}} canal usa «{{name}}». Vuelve al ajuste predeterminado.",
+          "deleteBody_many": "{{number}} de canales usan «{{name}}». Vuelven al ajuste predeterminado.",
+          "deleteBody_other": "{{number}} canales usan «{{name}}». Vuelven al ajuste predeterminado.",
+          "deleteBodyNone": "Ningún canal usa «{{name}}».",
+          "deleted_one": "Programación «{{name}}» eliminada; {{number}} canal vuelve a seguir el ajuste predeterminado.",
+          "deleted_many": "Programación «{{name}}» eliminada; {{number}} de canales vuelven a seguir el ajuste predeterminado.",
+          "deleted_other": "Programación «{{name}}» eliminada; {{number}} canales vuelven a seguir el ajuste predeterminado.",
+          "defaultLocked": "La programación del ajuste predeterminado no se puede eliminar. Elige primero otro ajuste predeterminado.",
+          "independent": "Las programaciones no dependen del interruptor de la fuente: quien recibe un canal según una programación lo ha configurado así a propósito.",
+          "titleNew": "Crear programación",
+          "titleEdit": "Cambiar la programación «{{name}}»",
+          "name": "Nombre",
+          "window": "Franja horaria {{n}}",
+          "weekdays": "Días de la semana",
+          "from": "Desde",
+          "to": "Hasta",
+          "toHelp": "Hasta las 00:00 significa hasta medianoche. Una franja que termina antes de empezar pasa la medianoche y continúa al día siguiente.",
+          "addWindow": "Añadir franja horaria",
+          "removeWindow": "Quitar franja horaria {{n}}",
+          "timeZone": "Zona horaria: {{zone}}",
+          "timeZoneServer": "Zona horaria: la del servidor",
+          "noDay": "Elige al menos un día.",
+          "sameTime": "El inicio y el final son iguales.",
+          "badTime": "Introduce una hora.",
+          "windowsInvalid": "Una franja horaria no es válida.",
+          "create": "Crear",
+          "save": "Guardar",
+          "created": "Programación «{{name}}» creada.",
+          "saved": "Programación «{{name}}» guardada.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "Excepciones en cifras",
+          "permanent": "Permanente",
+          "scheduled": "Programada",
+          "deferred": "Aplazados",
+          "channels_one": "{{number}} canal",
+          "channels_many": "{{number}} de canales",
+          "channels_other": "{{number}} canales",
+          "permanentNote": "ocupan de forma permanente {{count}} de {{max}} entradas",
+          "caption": "Canales con estrategia propia",
+          "columns": {
+            "channel": "Canal",
+            "strategy": "Estrategia",
+            "state": "Estado",
+            "actions": "Acciones"
+          },
+          "empty": "Todos los canales siguen el ajuste predeterminado.",
+          "count_one": "{{number}} canal con estrategia propia",
+          "count_many": "{{number}} de canales con estrategia propia",
+          "count_other": "{{number}} canales con estrategia propia",
+          "reset": "Restablecer",
+          "resetLabel": "Restablecer {{name}} al ajuste predeterminado",
+          "resetDone": "{{name}} vuelve a seguir el ajuste predeterminado.",
+          "notReceived": "no se recibe ahora",
+          "toChannels": "Cambiar en la lista de canales"
+        }
+      },
+      "precaution": {
+        "off": "desactivada",
+        "running": "activada · en curso",
+        "restingA": "activada · en pausa hasta las {{time}} · patrón A: la fuente rechazó otra conexión",
+        "restingB": "activada · en pausa hasta las {{time}} · patrón B: la fuente cortó la conexión anterior; modo de conexión única",
+        "summaryOff": "desactivada",
+        "summaryRunning": "activada, en curso",
+        "summaryRestingA": "activada, en pausa hasta las {{time}} (patrón A)",
+        "summaryRestingB": "activada, en pausa hasta las {{time}} (patrón B)",
+        "restingBadge": "recepción preventiva en pausa hasta las {{time}}",
+        "hintChip": "¿Solo una conexión?",
+        "hint": "Acceso con una sola conexión: desactiva la precarga para «{{name}}». La fuente ha rechazado otra conexión o ha cortado la anterior.",
+        "label": "Precargar los canales de esta fuente",
+        "help": "Activado: Slouchcat puede recibir canales de esta fuente de forma preventiva, sin que nadie los vea (precarga de los canales vecinos, estrategia «automática»). El interruptor no afecta a «Permanente» ni a «Programada», ni a los espectadores ni a las comprobaciones. Si un canal tiene transmisiones de varias fuentes, Slouchcat lo precarga mediante la primera transmisión cuya fuente tenga el interruptor activado.",
+        "notLimit": "Es un ajuste de la precarga, no un límite del proveedor. Slouchcat no cuenta conexiones. Actívalo solo si tu acceso permite varias conexiones simultáneas.",
+        "global": "Precarga para todas las fuentes: Recepción"
+      },
+      "deferral": {
+        "yielded": "aplazado desde las {{time}}: cedió el sitio a un espectador",
+        "capacity": "aplazado desde las {{time}}: no pudo iniciarse, se alcanzó el límite",
+        "source_rejected": "aplazado desde las {{time}}: no pudo iniciarse, la fuente lo rechaza",
+        "memory": "aplazado desde las {{time}}: no pudo iniciarse, memoria insuficiente",
+        "attempts_one": "{{count}} intento",
+        "attempts_many": "{{count}} de intentos",
+        "attempts_other": "{{count}} intentos",
+        "next": "próximo intento: {{time}}",
+        "comesBack": "Slouchcat lo reinicia por sí solo en cuanto la admisión sea posible durante 60 segundos seguidos."
       }
     },
     "editor": {
@@ -6197,6 +6458,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Recepción"
       }
     },
     "server": {
@@ -10844,6 +11108,7 @@
       "reconnecting": "Reconectando …",
       "retryIn": "Próximo intento en {{seconds}} s",
       "fallback": "Se ha cambiado a una fuente de respaldo.",
+      "fallbackBadge": "Fuente de respaldo",
       "retuned": "Sintonizado de nuevo",
       "oldestGone": "Se ha descartado el minuto más antiguo. Continúa desde las {{time}}.",
       "pausedTooLong": "La reproducción estuvo en pausa demasiado tiempo y se ha reiniciado.",

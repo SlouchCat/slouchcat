@@ -2350,7 +2350,9 @@
         "v1": "你必須確認自己有權使用所新增的來源，並在家庭內分享。Slouchcat 不會檢查使用權。",
         "v2": "Slouchcat 不會計算每個提供者的連線數，也不知道你的訂閱內容。提供者允許同時使用多少個連線，需要你自己留意。每個有人收看的頻道會占用一個連線；多位觀眾收看同一個頻道時會共用這個連線。",
         "v5": "Slouchcat 不會播放受防拷保護的串流，也不會規避任何保護機制。",
-        "v6": "對於 Xtream 存取，Slouchcat 只會接收電視直播。提供者的電影和影集不會被匯入。"
+        "v6": "對於 Xtream 存取，Slouchcat 只會接收電視直播。提供者的電影和影集不會被匯入。",
+        "v4": "常駐接收、預先載入或依排程接收的每個頻道，都會占用一個與來源的連線，即使沒有觀眾也一樣。",
+        "v7": "存取只允許一個連線？那就讓「預先載入這個來源的頻道」保持關閉；這是原廠設定。如此一來，Slouchcat 不會為這個來源的頻道預先載入任何內容。Slouchcat 不會計算連線數，也不知道提供者的限制。"
       },
       "errors": {
         "importRunning": "這個來源正在匯入。請在匯入完成後再試一次。",
@@ -2358,7 +2360,9 @@
         "changed": "這個來源或頻道的狀況已有變動。請檢查數量後再確認一次。",
         "hasSource": "這個頻道仍有來源。只能刪除沒有來源或已消失的頻道。",
         "active": "這個頻道已啟用。請先將它關閉。",
-        "conflict": "目前的狀態無法執行這項操作。"
+        "conflict": "目前的狀態無法執行這項操作。",
+        "noOtherSource": "這個頻道目前沒有可供 Slouchcat 切換的其他來源。",
+        "defaultSchedule": "預設所用的排程無法刪除。請先選擇其他預設。"
       },
       "code": {
         "unknown": "錯誤（{{code}}）",
@@ -2392,7 +2396,11 @@
         "charset_unknown": "未知的字元集。",
         "not_xmltv": "這個檔案不是 XMLTV 檔案。",
         "epgTooLarge": "節目資料檔案太大。",
-        "disk_reserve": "儲存空間不足，無法存放這個檔案。"
+        "disk_reserve": "儲存空間不足，無法存放這個檔案。",
+        "capacity": "已達上限。",
+        "source_rejected": "來源拒絕新的連線。",
+        "memory": "記憶體不足。",
+        "yielded": "已讓位給一位觀眾。"
       },
       "duration": {
         "days": "{{days}} 天 {{hours}} 小時",
@@ -2469,7 +2477,8 @@
           "epg_import_failed": "無法載入節目資料「{{source}}」：{{reason}}先前的節目資料仍然保留。",
           "epg_held": "「{{source}}」的新檔案已暫緩：其中的節目比之前少很多。先前的節目資料仍然保留。",
           "channels_without_epg_other": "{{count}} 個已啟用的頻道沒有節目資料。",
-          "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。"
+          "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。",
+          "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。"
         },
         "link": {
           "diagnostics": "開啟診斷",
@@ -2477,7 +2486,9 @@
           "edit": "編輯來源",
           "epgSource": "開啟節目資料",
           "mapping": "開啟對應關係",
-          "jobs": "開啟背景工作"
+          "jobs": "開啟背景工作",
+          "streams": "開啟串流",
+          "reception": "開啟接收"
         },
         "all": "電視直播中的全部"
       },
@@ -2497,7 +2508,8 @@
           "viewers": "觀眾",
           "transcodes_other": "{{number}} 個轉換",
           "targets": "家用網路中的固定目標",
-          "targetsNote_other": "涉及 {{number}} 個來源"
+          "targetsNote_other": "涉及 {{number}} 個來源",
+          "ingestsDeferred_other": "其中 {{number}} 個已延後"
         },
         "state": {
           "ready": "就緒",
@@ -2517,7 +2529,9 @@
           "ram": "Slouchcat 的記憶體",
           "ring": "記憶體中的啟動緩衝",
           "ringOf": "{{used}} / {{budget}}",
-          "missing": "–（這個系統上無法使用）"
+          "missing": "–（這個系統上無法使用）",
+          "precaution": "預防性接收",
+          "precautionValue_other": "{{number}} 個沒有觀眾的接收端"
         },
         "epg": {
           "title": "節目資料",
@@ -2542,7 +2556,8 @@
           "channels": "頻道",
           "import": "上次更新",
           "next": "下次",
-          "actions": "動作"
+          "actions": "動作",
+          "preload": "預先載入"
         },
         "kind": {
           "m3u_url": "M3U URL",
@@ -2598,7 +2613,8 @@
           "noRuns": "還沒有匯入。",
           "targets": "家用網路中的固定目標",
           "interface": "網路介面",
-          "refresh": "更新"
+          "refresh": "更新",
+          "preload": "預先載入這個來源的頻道"
         },
         "targets_other": "家用網路中的 {{number}} 個固定目標",
         "nextUnknown": "計算中",
@@ -2756,7 +2772,8 @@
           "headers": "標頭和 User-Agent",
           "origins": "原始站點",
           "takeover": "套用",
-          "refresh": "更新"
+          "refresh": "更新",
+          "preload": "預先載入"
         },
         "summary": {
           "access": "已設定使用者名稱和密碼",
@@ -2846,12 +2863,12 @@
         "blockedLocal_other": "{{number}} 個項目指向家用網路中未獲允許的目標。",
         "blockedLocalBody": "Slouchcat 沒有存取這些項目；在你為這個來源允許其目標之前，也絕不會連線到它們。",
         "held": {
+          "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
           "renamed_other": "新清單中 {{before}} 個頻道裡有 {{after}} 個同時改了名稱。Slouchcat 已暫緩這份清單，沒有做任何變更。",
           "keep": "維持現狀",
           "applying": "正在套用「{{name}}」的清單。",
           "applied": "正在套用清單。可在來源中查看進度。",
           "toSource": "前往來源",
-          "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
           "applyMissing_other": "仍要套用並隱藏 {{number}} 個頻道…",
           "applyRenamed_other": "仍要套用並變更 {{number}} 個名稱…",
           "bodyMissing": "如果仍要套用，這些頻道將不再對觀眾顯示；其資訊仍會保存。如果維持現狀，在下次更新前一切照舊。",
@@ -2884,7 +2901,11 @@
           "allSources": "所有來源",
           "allCategories": "所有分類",
           "group": "群組",
-          "allGroups": "所有群組"
+          "allGroups": "所有群組",
+          "strategy": "接收",
+          "allStrategies": "全部",
+          "default": "預設",
+          "custom": "自訂策略"
         },
         "sort": {
           "number": "編號",
@@ -2906,7 +2927,8 @@
           "sources": "來源",
           "status": "狀態",
           "enabled": "已啟用",
-          "choose": "選取"
+          "choose": "選取",
+          "strategy": "接收"
         },
         "inSource": "來源：{{name}}",
         "sourcesValue_other": "{{number}}（目前：{{name}}）",
@@ -2952,7 +2974,8 @@
           "technical": "技術資訊",
           "availability": "可用性",
           "usage": "使用情形",
-          "epg": "節目資料"
+          "epg": "節目資料",
+          "reception": "接收"
         },
         "name": "名稱",
         "resetName": "恢復為來源中的名稱",
@@ -2973,7 +2996,7 @@
         "noGroups": "沒有群組",
         "groupsHelp": "自訂群組和來自來源的群組。在這裡選擇的群組，頻道在更新後也會保留。",
         "streamsSummary_other": "{{number}} 個來源，目前：{{name}}",
-        "streamsHelp": "如果第一個來源發生故障，Slouchcat 會在下次開啟頻道時改用下一個來源。",
+        "streamsHelp": "如果第一個來源發生故障，Slouchcat 會切換到下一個來源。",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "尚未檢查",
@@ -3024,7 +3047,12 @@
         "splitBody": "這個來源會成為新頻道，並使用清單中的名稱。收藏會保留在「{{name}}」。",
         "splitViewers_other": "如果頻道目前透過這個來源播放，{{count}} 個播放會在 5 秒內結束。",
         "splitAction": "分離",
-        "splitDone": "「{{name}}」現在是獨立頻道。"
+        "splitDone": "「{{name}}」現在是獨立頻道。",
+        "reception": "策略",
+        "receptionHelp": "預先載入由「接收」下的設定和「預先載入這個來源的頻道」開關決定；它適用於「自動」，不適用於「常駐」和「依排程」。",
+        "receptionYield": "正在執行但沒有觀眾的常駐頻道，會讓位給新觀眾，並顯示為「已延後」；有觀眾時絕不會讓位。",
+        "schedule": "排程",
+        "toReception": "「接收」下的排程"
       },
       "streams": {
         "title": "使用中的串流",
@@ -3055,11 +3083,18 @@
           "running": "執行中",
           "reconnecting": "等待中",
           "disturbed": "訊號不穩",
-          "grace": "寬限期"
+          "grace": "寬限期",
+          "deferred": "已延後"
         },
         "attempt": "第 {{n}} 次嘗試，共 {{of}} 次",
         "reason": {
-          "viewer": "觀眾"
+          "viewer": "觀眾",
+          "permanent": "常駐",
+          "scheduled": "排程",
+          "scheduledNamed": "排程「{{name}}」",
+          "automatic": "自動",
+          "preload": "已預先載入",
+          "check": "檢查"
         },
         "viewers_other": "{{count}} 位觀眾",
         "reconnect": "重新連線",
@@ -3097,7 +3132,10 @@
           "buffer": "已取得的接收緩衝區",
           "bufferValue": "{{granted}} / {{asked}}",
           "bufferLimited": "受主機的 net.core.rmem_max 限制；流量尖峰時會遺失封包"
-        }
+        },
+        "nextSource": "切換來源",
+        "nextSourceLabel": "{{name}}：切換到下一個來源",
+        "switching": "{{name}} 正在切換到下一個來源。"
       },
       "diagnostics": {
         "title": "監控和診斷",
@@ -3121,7 +3159,8 @@
         "kind": {
           "unreachable": "無法連線",
           "no_audio": "沒有聲音",
-          "reconnecting": "重新連線"
+          "reconnecting": "重新連線",
+          "frozen": "停滯"
         },
         "since": "自 {{time}} 起",
         "next": "下次嘗試 {{time}}",
@@ -3168,7 +3207,7 @@
           },
           "checks": {
             "label": "檢查閒置頻道",
-            "value": "僅限任一個人資料收藏的頻道；一次只檢查一個，絕不檢查正在接收的來源"
+            "value": "收藏的頻道，以及處於時段之前的依排程頻道；其餘頻道只在「接收」中開啟時檢查；一次只檢查一個，間隔 5 秒，絕不檢查正在接收或預防性接收已暫停的來源"
           },
           "noRoundRobin": "包含 10,000 個頻道的清單不會被逐一輪流檢查。"
         },
@@ -3177,7 +3216,10 @@
         "checkHelp": "依序連線到每個來源一次，並讀取資料直到串流開始執行，最長不超過啟動時限。",
         "copy": "複製技術資訊",
         "copied": "已複製技術資訊。",
-        "copyFailed": "複製失敗。"
+        "copyFailed": "複製失敗。",
+        "deferred": "已延後",
+        "switchesValue_other": "{{number}} 次來源切換",
+        "switches": "來源切換"
       },
       "events": {
         "kind": {
@@ -3192,7 +3234,21 @@
           "import_done": "匯入完成",
           "import_failed": "匯入失敗",
           "net_target_confirmed": "已確認固定目標",
-          "net_target_revoked": "已撤銷固定目標"
+          "net_target_revoked": "已撤銷固定目標",
+          "deferred": "已延後",
+          "resumed": "已恢復執行",
+          "resume_failed": "重新啟動失敗",
+          "source_switched": "已切換來源",
+          "quarantine": "來源暫時遭封鎖",
+          "frozen": "停滯",
+          "no_audio": "沒有聲音",
+          "no_video": "沒有畫面",
+          "low_bitrate": "位元率驟降",
+          "cc_errors": "串流中出現連續性錯誤",
+          "params_changed": "新的串流參數",
+          "still_picture": "疑似靜止畫面",
+          "check_ok": "檢查成功",
+          "check_failed": "檢查失敗"
         },
         "target": "{{host}} · 連接埠 {{port}}",
         "by": "操作者：{{account}}",
@@ -3354,7 +3410,8 @@
           "language": "語言…",
           "category": "分類…",
           "numbers": "指派編號…",
-          "merge": "合併…"
+          "merge": "合併…",
+          "strategy": "接收…"
         },
         "title": {
           "enable": "啟用頻道",
@@ -3364,7 +3421,8 @@
           "country": "設定國家/地區",
           "language": "設定語言",
           "category": "分類",
-          "numbers": "指派編號"
+          "numbers": "指派編號",
+          "strategy": "接收"
         },
         "appliesTo_other": "適用於 {{number}} 個頻道。",
         "appliesToMatches_other": "適用於 {{number}} 個頻道（篩選條件的所有結果）。",
@@ -3387,21 +3445,25 @@
         "order": "依目前的排序（{{sort}}）。編號決定順序；沒有編號的頻道依字母順序排在後面。",
         "changed_other": "已變更 {{number}} 個頻道。",
         "numbered_other": "已指派 {{number}} 個編號。",
-        "more": "… 以及另外 {{number}} 個。",
         "numberTaken": "{{name}}：編號已指派給 {{other}}。",
+        "more": "… 以及另外 {{number}} 個。",
         "menu": "動作…",
         "numbersAll": "指派所有編號…",
         "refused_other": "未指派任何編號：{{number}} 個頻道的編號不合適。",
         "outOfRange": "{{name}}：編號超出範圍（最多 {{max}}）。",
         "rowError": "{{name}}：無法使用這個編號。",
         "numberMin": "至少為 1。",
-        "tooMany": "篩選條件符合的頻道超過 {{max}} 個。請縮小範圍後再試一次。"
+        "tooMany": "篩選條件符合的頻道超過 {{max}} 個。請縮小範圍後再試一次。",
+        "strategy": "策略",
+        "schedule": "排程",
+        "noSchedules": "還沒有排程。請在「接收」›「排程」中新增。"
       },
       "groups": {
         "intro": "群組用來為觀眾整理頻道。群組不是權限：凡是可以收看電視直播的人，都能看到所有已啟用的頻道。",
         "add": "新增群組",
         "addTitle": "新增群組",
         "editTitle": "編輯群組「{{name}}」",
+        "close": "關閉群組編輯",
         "caption": "頻道群組",
         "empty": "沒有群組。",
         "columns": {
@@ -3439,7 +3501,6 @@
         "sourceChannels": "這個群組的頻道由來源「{{name}}」提供。你可以重新命名和隱藏這個群組。",
         "save": "儲存",
         "saved": "已儲存群組「{{name}}」。",
-        "close": "關閉群組編輯",
         "strip": "群組數據",
         "countAll": "群組",
         "countVisible": "對觀眾可見",
@@ -3819,6 +3880,184 @@
           "save": "儲存設定",
           "saved": "已儲存設定。"
         }
+      },
+      "reception": {
+        "title": "接收",
+        "intro": "Slouchcat 接收頻道的方式：常駐、自動、依需求或依排程，另外還有預先載入、排程和各頻道的例外。常駐接收不等於錄影。",
+        "tabs": {
+          "label": "接收",
+          "strategy": "策略",
+          "schedules": "排程",
+          "exceptions": "各頻道的例外"
+        },
+        "strategy": {
+          "on_demand": "依需求",
+          "permanent": "常駐",
+          "automatic": "自動",
+          "scheduled": "依排程",
+          "default": "伺服器預設"
+        },
+        "lower": {
+          "on_demand": "依需求",
+          "permanent": "常駐",
+          "automatic": "自動",
+          "scheduled": "依排程"
+        },
+        "defaultOf": "預設（{{strategy}}）",
+        "scheduledWith": "依排程「{{name}}」",
+        "explain": {
+          "permanent": "即使沒有觀眾，Slouchcat 也會全天候接收這個頻道。",
+          "automatic": "只要家庭中有人在看電視直播，伺服器就會讓過去 14 天最常收看的頻道保持就緒，並在之後繼續保留 10 分鐘。",
+          "on_demand": "有人收看時才接收。",
+          "scheduled": "在固定時段接收。"
+        },
+        "settings": {
+          "cardDefault": "所有頻道的預設",
+          "default": "所有頻道的預設",
+          "defaultHelp": "適用於沒有自訂策略的所有頻道（「各頻道的例外」分頁）。",
+          "defaultSchedule": "預設的排程",
+          "noSchedule": "還沒有排程。請先新增一個。",
+          "toSchedules": "前往排程",
+          "scheduleRequired": "請選擇一個排程。",
+          "cardPreload": "預先載入",
+          "preload": "預先載入（全域）",
+          "preloadHelp": "關：所有來源都不預先載入，也不使用「自動」。開：僅限已開啟「預先載入這個來源的頻道」的來源（見下方）。",
+          "perDirection": "預先載入相鄰頻道",
+          "perDirectionHelp": "依切換頻道清單的每個方向分別計算。",
+          "perDirectionNone": "無",
+          "perDirectionValue": "前 {{count}} 個，後 {{count}} 個",
+          "preloadMax": "預先載入的頻道總數",
+          "preloadMaxHelp": "0 到 16，所有觀眾合計。",
+          "noTranscode": "預先載入只會開啟接收。為裝置進行的轉換要等有人收看時才會開始。",
+          "switchOnly": "預先載入和「自動」只對「預先載入這個來源的頻道：開」的來源生效（見下方）。",
+          "resting": "如果某個來源拒絕新的連線，這個來源的預防性接收會自動暫停（30 分鐘，重複發生時更久）；診斷中會顯示。",
+          "cardAutomatic": "自動",
+          "automaticKeep": "「自動」保持就緒的頻道",
+          "automaticKeepHelp": "0 到 10：過去 14 天最常收看的頻道。",
+          "automaticFavorites": "優先收看中個人資料收藏的頻道",
+          "automaticFavoritesHelp": "正在收看的個人資料所收藏的頻道，會排在最常收看的頻道之前。",
+          "cardIngests": "接收端和啟動緩衝",
+          "grace": "最後一位觀眾離開後保持接收",
+          "graceHelp": "只在觀眾主動離開時適用（停止、關閉應用程式、60 秒沒有回應）。切換頻道或時段結束後，接收會立即結束。",
+          "seconds_other": "{{count}} 秒",
+          "minutes_other": "{{count}} 分鐘",
+          "maxIngests": "接收端總數",
+          "maxIngestsHelp": "1 到 200。每個接收中的頻道占用一個接收端。",
+          "maxIngestsRange": "請輸入 1 到 200 之間的數字。",
+          "ringBudget": "啟動緩衝的記憶體",
+          "ringBudgetHelp": "啟動緩衝一律存放在記憶體中；只能設定大小。",
+          "ringAuto": "自動：記憶體的八分之一，最多 512 MB（目前 {{size}}）",
+          "restart": "重新啟動後，伺服器會自動重新接收常駐和依排程接收的頻道，每秒最多啟動兩個。",
+          "noEnd": "變更設定不會結束進行中的播放。",
+          "cardChecks": "檢查閒置頻道",
+          "idleCheck": "檢查閒置頻道",
+          "idleCheckHelp": "收藏的頻道，以及處於時段之前的依排程頻道；一次只檢查一個，絕不檢查正在接收的來源。",
+          "idleCheckEvery_other": "每 {{count}} 小時",
+          "idleCheckOff": "關",
+          "checkOthers": "檢查其餘閒置頻道",
+          "checkOthersHelp": "每個頻道每天最多一次，在夜間時段進行。包含 10,000 個頻道的清單不會被逐一輪流檢查。",
+          "cardSources": "來源",
+          "sourcesHelp": "這是預先載入的設定，不是提供者限制。變更或測試某個來源後，它的預防性接收會再次暫停最多 30 分鐘。",
+          "sourcesNone": "還沒有來源。",
+          "sourceSwitch": "預先載入「{{name}}」的頻道",
+          "toDiagnostics": "診斷",
+          "saved": "已儲存接收設定。"
+        },
+        "overHalfTitle": "常駐和依排程接收的頻道占用了一半以上的接收端。",
+        "overHalfBody": "其中沒有觀眾的頻道會讓位給新觀眾；常駐接收因此會出現中斷。",
+        "schedules": {
+          "add": "新增排程",
+          "caption": "排程",
+          "columns": {
+            "name": "名稱",
+            "times": "時間",
+            "channels": "頻道",
+            "actions": "動作"
+          },
+          "empty": "還沒有排程。排程決定 Slouchcat 何時接收設為「依排程」的頻道。",
+          "isDefault": "預設",
+          "edit": "編輯",
+          "editLabel": "編輯 {{name}}",
+          "delete": "刪除",
+          "deleteLabel": "刪除 {{name}}",
+          "deleteTitle": "要刪除排程「{{name}}」嗎？",
+          "deleteBody_other": "{{number}} 個頻道使用「{{name}}」。它們會改回預設。",
+          "deleteBodyNone": "沒有頻道使用「{{name}}」。",
+          "deleted_other": "已刪除排程「{{name}}」；{{number}} 個頻道重新採用預設。",
+          "defaultLocked": "預設所用的排程無法刪除。請先選擇其他預設。",
+          "independent": "排程不受來源的開關影響：依排程接收的頻道是特意這樣設定的。",
+          "titleNew": "新增排程",
+          "titleEdit": "變更排程「{{name}}」",
+          "name": "名稱",
+          "window": "時段 {{n}}",
+          "weekdays": "星期",
+          "from": "開始",
+          "to": "結束",
+          "toHelp": "結束時間設為 00:00 表示到午夜為止。結束早於開始的時段會跨過午夜，延續到隔天。",
+          "addWindow": "新增時段",
+          "removeWindow": "移除時段 {{n}}",
+          "timeZone": "時區：{{zone}}",
+          "timeZoneServer": "時區：伺服器時區",
+          "noDay": "請至少選擇一天。",
+          "sameTime": "開始和結束時間相同。",
+          "badTime": "請輸入時間。",
+          "windowsInvalid": "有一個時段無效。",
+          "create": "新增",
+          "save": "儲存",
+          "created": "已新增排程「{{name}}」。",
+          "saved": "已儲存排程「{{name}}」。",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "例外數據",
+          "permanent": "常駐",
+          "scheduled": "依排程",
+          "deferred": "已延後",
+          "channels_other": "{{number}} 個頻道",
+          "permanentNote": "常駐占用 {{max}} 個接收端中的 {{count}} 個",
+          "caption": "使用自訂策略的頻道",
+          "columns": {
+            "channel": "頻道",
+            "strategy": "策略",
+            "state": "狀態",
+            "actions": "動作"
+          },
+          "empty": "所有頻道都採用預設。",
+          "count_other": "{{number}} 個頻道使用自訂策略",
+          "reset": "恢復預設",
+          "resetLabel": "將 {{name}} 恢復預設",
+          "resetDone": "{{name}} 已重新採用預設。",
+          "notReceived": "目前未接收",
+          "toChannels": "在頻道清單中變更"
+        }
+      },
+      "precaution": {
+        "off": "關",
+        "running": "開 · 執行中",
+        "restingA": "開 · 暫停至 {{time}} · 模式 A：來源拒絕了新的連線",
+        "restingB": "開 · 暫停至 {{time}} · 模式 B：來源中斷了較早的連線；單一連線模式",
+        "summaryOff": "關",
+        "summaryRunning": "開，執行中",
+        "summaryRestingA": "開，暫停至 {{time}}（模式 A）",
+        "summaryRestingB": "開，暫停至 {{time}}（模式 B）",
+        "restingBadge": "預防性接收暫停至 {{time}}",
+        "hintChip": "只有一個連線？",
+        "hint": "存取只允許一個連線：請關閉「{{name}}」的預先載入。這個來源拒絕了新的連線，或中斷了較早的連線。",
+        "label": "預先載入這個來源的頻道",
+        "help": "開：即使沒人收看，Slouchcat 也可以預防性地接收這個來源的頻道（預先載入相鄰頻道、「自動」策略）。這個開關不影響「常駐」和「依排程」、觀眾和檢查。如果一個頻道有來自多個來源的串流，Slouchcat 會透過第一個所屬來源已開啟此開關的串流來預先載入它。",
+        "notLimit": "這是預先載入的設定，不是提供者限制。Slouchcat 不會計算連線數。只有在你的存取允許同時使用多個連線時才開啟。",
+        "global": "所有來源的預先載入：接收"
+      },
+      "deferral": {
+        "yielded": "自 {{time}} 起已延後：已讓位給一位觀眾",
+        "capacity": "自 {{time}} 起已延後：無法啟動，已達上限",
+        "source_rejected": "自 {{time}} 起已延後：無法啟動，來源拒絕連線",
+        "memory": "自 {{time}} 起已延後：無法啟動，記憶體不足",
+        "attempts_other": "{{count}} 次嘗試",
+        "next": "下次嘗試 {{time}}",
+        "comesBack": "一旦能連續 60 秒成功啟動，Slouchcat 就會自動啟動它。"
       }
     },
     "editor": {
@@ -5659,6 +5898,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "接收"
       }
     },
     "server": {
@@ -10020,6 +10262,7 @@
       "reconnecting": "正在重新連線……",
       "retryIn": "{{seconds}} 秒後重試",
       "fallback": "已切換到備用來源。",
+      "fallbackBadge": "備用來源",
       "retuned": "已重新選台",
       "oldestGone": "最早的一分鐘已被捨棄。將從 {{time}} 繼續。",
       "pausedTooLong": "播放暫停過久，已重新開始。",

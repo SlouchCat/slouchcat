@@ -2428,7 +2428,9 @@
         "v1": "Je bent er zelf verantwoordelijk voor dat je de ingevoerde bronnen mag gebruiken en in je huishouden mag delen. Slouchcat controleert geen gebruiksrechten.",
         "v2": "Slouchcat telt geen verbindingen per aanbieder en kent geen abonnementen. Hoeveel verbindingen je aanbieder tegelijk toestaat, moet je zelf in de gaten houden. Elke zender waar iemand naar kijkt, gebruikt één verbinding; meerdere kijkers van dezelfde zender delen die.",
         "v5": "Slouchcat speelt geen kopieerbeveiligde streams af en omzeilt geen beveiliging.",
-        "v6": "Van Xtream-toegangen neemt Slouchcat alleen live-tv over. Films en series van de aanbieder worden niet overgenomen."
+        "v6": "Van Xtream-toegangen neemt Slouchcat alleen live-tv over. Films en series van de aanbieder worden niet overgenomen.",
+        "v4": "Elke zender die permanent, vooraf geladen of volgens schema wordt ontvangen, gebruikt een verbinding met de bron, ook zonder kijkers.",
+        "v7": "Toegang met maar één verbinding? Laat dan “Vooraf laden voor zenders van deze bron” uitgeschakeld; dat is de fabrieksinstelling. Slouchcat laadt dan niets preventief voor zenders van deze bron. Slouchcat telt geen verbindingen en kent geen limieten van aanbieders."
       },
       "errors": {
         "importRunning": "Er loopt een import van deze bron. Probeer het opnieuw zodra die klaar is.",
@@ -2436,7 +2438,9 @@
         "changed": "Intussen loopt er iets anders via deze bron of zender. Controleer het aantal en bevestig opnieuw.",
         "hasSource": "De zender heeft nog een bron. Alleen zenders zonder bron of verdwenen zenders kunnen worden verwijderd.",
         "active": "De zender is actief. Schakel hem eerst uit.",
-        "conflict": "Dat kan niet in de huidige toestand."
+        "conflict": "Dat kan niet in de huidige toestand.",
+        "noOtherSource": "Deze zender heeft geen andere bron waarnaar Slouchcat nu kan overschakelen.",
+        "defaultSchedule": "Het schema van de standaard kan niet worden verwijderd. Kies eerst een andere standaard."
       },
       "code": {
         "unknown": "Fout ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Onbekende tekenset.",
         "not_xmltv": "Het bestand is geen XMLTV-bestand.",
         "epgTooLarge": "Het bestand met programmagegevens is te groot.",
-        "disk_reserve": "Er is niet genoeg ruimte in de opslag voor dit bestand."
+        "disk_reserve": "Er is niet genoeg ruimte in de opslag voor dit bestand.",
+        "capacity": "De limiet is bereikt.",
+        "source_rejected": "De bron weigert een extra verbinding.",
+        "memory": "Te weinig geheugen.",
+        "yielded": "Heeft plaatsgemaakt voor een kijker."
       },
       "duration": {
         "days": "{{days}} d {{hours}} u",
@@ -2550,7 +2558,8 @@
           "epg_held": "Het nieuwe bestand van “{{source}}” is tegengehouden: het bevat veel minder programma’s dan voorheen. De bestaande programmagegevens blijven.",
           "channels_without_epg_one": "{{count}} actieve zender zonder programmagegevens.",
           "channels_without_epg_other": "{{count}} actieve zenders zonder programmagegevens.",
-          "reminders_paused": "Herinneringen wachten: het taaktype “Herinnering bezorgen” is gepauzeerd."
+          "reminders_paused": "Herinneringen wachten: het taaktype “Herinnering bezorgen” is gepauzeerd.",
+          "channel_deferred": "{{channel}} is sinds {{time}} uitgesteld: {{reason}} Slouchcat start hem vanzelf zodra er plaats is."
         },
         "link": {
           "diagnostics": "Diagnose openen",
@@ -2558,7 +2567,9 @@
           "edit": "Bron bewerken",
           "epgSource": "Programmagegevens openen",
           "mapping": "Koppelingen openen",
-          "jobs": "Achtergrondtaken openen"
+          "jobs": "Achtergrondtaken openen",
+          "streams": "Streams openen",
+          "reception": "Ontvangst openen"
         },
         "all": "Alles in live-tv"
       },
@@ -2580,7 +2591,9 @@
           "transcodes_other": "{{number}} transcoderingen",
           "targets": "Vaste doelen in het thuisnetwerk",
           "targetsNote_one": "bij {{number}} bron",
-          "targetsNote_other": "bij {{number}} bronnen"
+          "targetsNote_other": "bij {{number}} bronnen",
+          "ingestsDeferred_one": "waarvan {{number}} uitgesteld",
+          "ingestsDeferred_other": "waarvan {{number}} uitgesteld"
         },
         "state": {
           "ready": "Gereed",
@@ -2601,7 +2614,10 @@
           "ram": "RAM van Slouchcat",
           "ring": "Startbuffers in het geheugen",
           "ringOf": "{{used}} van {{budget}}",
-          "missing": "– (niet beschikbaar op dit systeem)"
+          "missing": "– (niet beschikbaar op dit systeem)",
+          "precaution": "Preventieve ontvangst",
+          "precautionValue_one": "{{number}} ingang zonder kijkers",
+          "precautionValue_other": "{{number}} ingangen zonder kijkers"
         },
         "epg": {
           "title": "Programmagegevens",
@@ -2626,7 +2642,8 @@
           "channels": "Zenders",
           "import": "Laatst vernieuwd",
           "next": "Volgende",
-          "actions": "Acties"
+          "actions": "Acties",
+          "preload": "Vooraf laden"
         },
         "kind": {
           "m3u_url": "M3U-URL",
@@ -2686,7 +2703,8 @@
           "noRuns": "Nog geen import.",
           "targets": "Vaste doelen in het thuisnetwerk",
           "interface": "Interface",
-          "refresh": "Vernieuwen"
+          "refresh": "Vernieuwen",
+          "preload": "Vooraf laden voor zenders van deze bron"
         },
         "targets_one": "{{number}} vast doel in het thuisnetwerk",
         "targets_other": "{{number}} vaste doelen in het thuisnetwerk",
@@ -2845,7 +2863,8 @@
           "headers": "Headers en user-agent",
           "origins": "Oorsprongen",
           "takeover": "Overname",
-          "refresh": "Vernieuwen"
+          "refresh": "Vernieuwen",
+          "preload": "Vooraf laden"
         },
         "summary": {
           "access": "gebruiker en wachtwoord ingesteld",
@@ -2941,13 +2960,13 @@
         "blockedLocal_other": "{{number}} items verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
         "blockedLocalBody": "Slouchcat heeft ze niet aangeroepen en maakt er nooit verbinding mee, totdat je hun doel voor deze bron toestaat.",
         "held": {
+          "missing": "De nieuwe lijst heeft {{share}}% minder zenders dan voorheen. Slouchcat heeft hem tegengehouden en geen zender verborgen.",
           "renamed_one": "In de nieuwe lijst heeft {{after}} van de {{before}} zenders tegelijk een andere naam. Slouchcat heeft hem tegengehouden en niets gewijzigd.",
           "renamed_other": "In de nieuwe lijst hebben {{after}} van de {{before}} zenders tegelijk een andere naam. Slouchcat heeft hem tegengehouden en niets gewijzigd.",
           "keep": "Zo laten",
           "applying": "De lijst van “{{name}}” wordt overgenomen.",
           "applied": "De lijst wordt overgenomen. De voortgang zie je bij de bron.",
           "toSource": "Naar de bron",
-          "missing": "De nieuwe lijst heeft {{share}}% minder zenders dan voorheen. Slouchcat heeft hem tegengehouden en geen zender verborgen.",
           "applyMissing_one": "Toch overnemen en {{number}} zender verbergen…",
           "applyMissing_other": "Toch overnemen en {{number}} zenders verbergen…",
           "applyRenamed_one": "Toch overnemen en {{number}} naam wijzigen…",
@@ -2985,7 +3004,11 @@
           "allSources": "Alle bronnen",
           "allCategories": "Alle categorieën",
           "group": "Groep",
-          "allGroups": "Alle groepen"
+          "allGroups": "Alle groepen",
+          "strategy": "Ontvangst",
+          "allStrategies": "Alle",
+          "default": "Standaard",
+          "custom": "Eigen strategie"
         },
         "sort": {
           "number": "Nummer",
@@ -3008,7 +3031,8 @@
           "sources": "Bronnen",
           "status": "Toestand",
           "enabled": "Actief",
-          "choose": "Selectie"
+          "choose": "Selectie",
+          "strategy": "Ontvangst"
         },
         "inSource": "Bron: {{name}}",
         "sourcesValue_one": "{{number}} (actief: {{name}})",
@@ -3057,7 +3081,8 @@
           "technical": "Techniek",
           "availability": "Beschikbaarheid",
           "usage": "Gebruik",
-          "epg": "Programmagegevens"
+          "epg": "Programmagegevens",
+          "reception": "Ontvangst"
         },
         "name": "Naam",
         "resetName": "Terug naar de naam van de bron",
@@ -3079,7 +3104,7 @@
         "groupsHelp": "Eigen groepen en groepen uit bronnen. Wat je hier kiest, houdt de zender ook bij vernieuwingen.",
         "streamsSummary_one": "{{number}} bron, actief: {{name}}",
         "streamsSummary_other": "{{number}} bronnen, actief: {{name}}",
-        "streamsHelp": "Valt de eerste bron uit, dan neemt Slouchcat bij het volgende afstemmen de volgende.",
+        "streamsHelp": "Valt de eerste bron uit, dan schakelt Slouchcat over naar de volgende.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "nog niet gecontroleerd",
@@ -3135,7 +3160,12 @@
         "splitViewers_one": "Loopt de zender nu via deze bron, dan eindigt {{count}} afspeelsessie binnen 5 seconden.",
         "splitViewers_other": "Loopt de zender nu via deze bron, dan eindigen {{count}} afspeelsessies binnen 5 seconden.",
         "splitAction": "Afsplitsen",
-        "splitDone": "“{{name}}” is nu een eigen zender."
+        "splitDone": "“{{name}}” is nu een eigen zender.",
+        "reception": "Strategie",
+        "receptionHelp": "Vooraf laden regel je met de instellingen onder Ontvangst en de schakelaar “Vooraf laden voor zenders van deze bron”; die geldt voor “Automatisch”, niet voor “Permanent” en “Volgens schema”.",
+        "receptionYield": "Een lopende permanente zender zonder kijkers maakt plaats voor een nieuwe kijker en heet dan “uitgesteld”; met een kijker wijkt hij nooit.",
+        "schedule": "Schema",
+        "toReception": "Schema’s onder Ontvangst"
       },
       "streams": {
         "title": "Actieve streams",
@@ -3166,11 +3196,18 @@
           "running": "Loopt",
           "reconnecting": "Wacht",
           "disturbed": "Gestoord",
-          "grace": "Uitloop"
+          "grace": "Uitloop",
+          "deferred": "Uitgesteld"
         },
         "attempt": "Poging {{n}} van {{of}}",
         "reason": {
-          "viewer": "Kijker"
+          "viewer": "Kijker",
+          "permanent": "Permanent",
+          "scheduled": "Schema",
+          "scheduledNamed": "Schema “{{name}}”",
+          "automatic": "Automatisch",
+          "preload": "Vooraf geladen",
+          "check": "Controle"
         },
         "viewers_one": "{{count}} kijker",
         "viewers_other": "{{count}} kijkers",
@@ -3212,7 +3249,10 @@
           "buffer": "Ontvangstbuffer verkregen",
           "bufferValue": "{{granted}} van {{asked}}",
           "bufferLimited": "beperkt door net.core.rmem_max van de host; bij pieken gaan pakketten verloren"
-        }
+        },
+        "nextSource": "Bron wisselen",
+        "nextSourceLabel": "{{name}}: overschakelen naar de volgende bron",
+        "switching": "{{name}} schakelt over naar de volgende bron."
       },
       "diagnostics": {
         "title": "Bewaking en diagnose",
@@ -3239,7 +3279,8 @@
         "kind": {
           "unreachable": "Niet bereikbaar",
           "no_audio": "Geen geluid",
-          "reconnecting": "Herverbinding"
+          "reconnecting": "Herverbinding",
+          "frozen": "Stilstand"
         },
         "since": "sinds {{time}}",
         "next": "volgende poging {{time}}",
@@ -3288,7 +3329,7 @@
           },
           "checks": {
             "label": "Controle van rustende zenders",
-            "value": "alleen favoriete zenders van een willekeurig profiel; één controle tegelijk, nooit bij een bron waarvan nu wordt ontvangen"
+            "value": "favoriete zenders en zenders met een schema vóór hun tijdvenster, de overige alleen als dat onder Ontvangst is ingeschakeld; één controle tegelijk, 5 seconden ertussen, nooit bij een bron waarvan nu wordt ontvangen of waarvan de preventieve ontvangst rust"
           },
           "noRoundRobin": "Een lijst met 10.000 zenders wordt niet om de beurt gecontroleerd."
         },
@@ -3297,7 +3338,11 @@
         "checkHelp": "Maakt na elkaar één keer verbinding met elke bron en leest tot de stream loopt, hooguit tot aan de startlimieten.",
         "copy": "Technische gegevens kopiëren",
         "copied": "Technische gegevens gekopieerd.",
-        "copyFailed": "Kopiëren is mislukt."
+        "copyFailed": "Kopiëren is mislukt.",
+        "deferred": "Uitgesteld",
+        "switchesValue_one": "{{number}} bronwissel",
+        "switchesValue_other": "{{number}} bronwissels",
+        "switches": "Bronwissels"
       },
       "events": {
         "kind": {
@@ -3312,7 +3357,21 @@
           "import_done": "import klaar",
           "import_failed": "import mislukt",
           "net_target_confirmed": "vast doel bevestigd",
-          "net_target_revoked": "vast doel ingetrokken"
+          "net_target_revoked": "vast doel ingetrokken",
+          "deferred": "uitgesteld",
+          "resumed": "loopt weer",
+          "resume_failed": "herstart mislukt",
+          "source_switched": "bron gewisseld",
+          "quarantine": "bron tijdelijk geblokkeerd",
+          "frozen": "stilstand",
+          "no_audio": "geen geluid",
+          "no_video": "geen beeld",
+          "low_bitrate": "bitrate ingezakt",
+          "cc_errors": "tellerfouten in de stream",
+          "params_changed": "nieuwe streamparameters",
+          "still_picture": "vermoedelijk stilstaand beeld",
+          "check_ok": "controle geslaagd",
+          "check_failed": "controle mislukt"
         },
         "target": "{{host}} · poort {{port}}",
         "by": "door {{account}}",
@@ -3490,7 +3549,8 @@
           "language": "Taal…",
           "category": "Categorie…",
           "numbers": "Nummers toekennen…",
-          "merge": "Samenvoegen…"
+          "merge": "Samenvoegen…",
+          "strategy": "Ontvangst…"
         },
         "title": {
           "enable": "Zenders inschakelen",
@@ -3500,7 +3560,8 @@
           "country": "Land instellen",
           "language": "Taal instellen",
           "category": "Categorie",
-          "numbers": "Nummers toekennen"
+          "numbers": "Nummers toekennen",
+          "strategy": "Ontvangst"
         },
         "appliesTo_one": "Geldt voor {{number}} zender.",
         "appliesTo_other": "Geldt voor {{number}} zenders.",
@@ -3527,8 +3588,8 @@
         "changed_other": "{{number}} zenders gewijzigd.",
         "numbered_one": "{{number}} nummer toegekend.",
         "numbered_other": "{{number}} nummers toegekend.",
-        "more": "… en nog {{number}}.",
         "numberTaken": "{{name}}: nummer al toegekend aan {{other}}.",
+        "more": "… en nog {{number}}.",
         "menu": "Acties…",
         "numbersAll": "Alle nummers toekennen…",
         "refused_one": "Niets toegekend: voor {{number}} zender past het nummer niet.",
@@ -3536,13 +3597,17 @@
         "outOfRange": "{{name}}: nummer buiten bereik (hoogstens {{max}}).",
         "rowError": "{{name}}: nummer niet mogelijk.",
         "numberMin": "Minstens 1.",
-        "tooMany": "De filters vinden meer dan {{max}} zenders. Beperk ze en probeer het opnieuw."
+        "tooMany": "De filters vinden meer dan {{max}} zenders. Beperk ze en probeer het opnieuw.",
+        "strategy": "Strategie",
+        "schedule": "Schema",
+        "noSchedules": "Nog geen schema. Maak er een aan onder Ontvangst › Schema’s."
       },
       "groups": {
         "intro": "Groepen ordenen zenders voor de kijkers. Het zijn geen rechten: wie live-tv mag kijken, ziet alle actieve zenders.",
         "add": "Groep toevoegen",
         "addTitle": "Groep toevoegen",
         "editTitle": "Groep “{{name}}” bewerken",
+        "close": "Groepsbewerking sluiten",
         "caption": "Zendergroepen",
         "empty": "Geen groepen.",
         "columns": {
@@ -3583,7 +3648,6 @@
         "sourceChannels": "De zenders van deze groep komen uit de bron “{{name}}”. Je kunt de groep hernoemen en verbergen.",
         "save": "Opslaan",
         "saved": "Groep “{{name}}” is opgeslagen.",
-        "close": "Groepsbewerking sluiten",
         "strip": "Groepen in cijfers",
         "countAll": "Groepen",
         "countVisible": "Zichtbaar voor kijkers",
@@ -3997,6 +4061,192 @@
           "save": "Instellingen opslaan",
           "saved": "Instellingen opgeslagen."
         }
+      },
+      "reception": {
+        "title": "Ontvangst",
+        "intro": "Hoe Slouchcat zenders ontvangt: permanent, automatisch, op aanvraag of volgens schema, plus het vooraf laden, de schema’s en de uitzonderingen per zender. Permanente ontvangst is geen opname.",
+        "tabs": {
+          "label": "Ontvangst",
+          "strategy": "Strategie",
+          "schedules": "Schema’s",
+          "exceptions": "Uitzonderingen per zender"
+        },
+        "strategy": {
+          "on_demand": "Op aanvraag",
+          "permanent": "Permanent",
+          "automatic": "Automatisch",
+          "scheduled": "Volgens schema",
+          "default": "Standaard van de server"
+        },
+        "lower": {
+          "on_demand": "op aanvraag",
+          "permanent": "permanent",
+          "automatic": "automatisch",
+          "scheduled": "volgens schema"
+        },
+        "defaultOf": "Standaard ({{strategy}})",
+        "scheduledWith": "Volgens schema “{{name}}”",
+        "explain": {
+          "permanent": "Slouchcat ontvangt de zender de klok rond, ook zonder kijkers.",
+          "automatic": "Zolang iemand in het huishouden live-tv kijkt, houdt de server de meest bekeken zenders van de afgelopen 14 dagen klaar, en nog 10 minuten daarna.",
+          "on_demand": "Ontvangst pas als iemand kijkt.",
+          "scheduled": "Ontvangst op vaste tijden."
+        },
+        "settings": {
+          "cardDefault": "Standaard voor alle zenders",
+          "default": "Standaard voor alle zenders",
+          "defaultHelp": "Geldt voor elke zender zonder eigen strategie (tabblad “Uitzonderingen per zender”).",
+          "defaultSchedule": "Schema van de standaard",
+          "noSchedule": "Nog geen schema. Maak er eerst een aan.",
+          "toSchedules": "Naar de schema’s",
+          "scheduleRequired": "Kies een schema.",
+          "cardPreload": "Vooraf laden",
+          "preload": "Vooraf laden (globaal)",
+          "preloadHelp": "Uit: geen vooraf laden en geen “automatisch” voor alle bronnen. Aan: alleen voor bronnen met “Vooraf laden voor zenders van deze bron” ingeschakeld (hieronder).",
+          "perDirection": "Naburige zenders vooraf laden",
+          "perDirectionHelp": "Per richting van de zenderlijst waar iemand doorheen zapt.",
+          "perDirectionNone": "geen",
+          "perDirectionValue": "{{count}} ervoor en {{count}} erna",
+          "preloadMax": "Vooraf geladen zenders in totaal",
+          "preloadMaxHelp": "0 tot 16, voor alle kijkers samen.",
+          "noTranscode": "Vooraf laden opent alleen de ontvangst. Een transcodering voor een apparaat start pas als iemand kijkt.",
+          "switchOnly": "Vooraf laden en “automatisch” werken alleen bij bronnen met “Vooraf laden voor zenders van deze bron: aan” (hieronder).",
+          "resting": "Weigert een bron een extra verbinding, dan rust de preventieve ontvangst van die bron vanzelf (30 minuten, bij herhaling langer); de diagnose toont het.",
+          "cardAutomatic": "Automatisch",
+          "automaticKeep": "Bij “automatisch” klaargehouden zenders",
+          "automaticKeepHelp": "0 tot 10: de meest bekeken zenders van de afgelopen 14 dagen.",
+          "automaticFavorites": "Eerst de favoriete zenders van de kijkende profielen",
+          "automaticFavoritesHelp": "De favoriete zenders van de profielen die nu kijken, gaan voor de meest bekeken zenders.",
+          "cardIngests": "Ingangen en startbuffer",
+          "grace": "Ontvangst aanhouden nadat de laatste kijker is vertrokken",
+          "graceHelp": "Geldt alleen als een kijker zelf vertrekt (stop, app dicht, 60 seconden zonder teken van leven). Na een zenderwissel of het einde van een tijdvenster stopt de ontvangst meteen.",
+          "seconds_one": "{{count}} seconde",
+          "seconds_other": "{{count}} seconden",
+          "minutes_one": "{{count}} minuut",
+          "minutes_other": "{{count}} minuten",
+          "maxIngests": "Ingangen in totaal",
+          "maxIngestsHelp": "1 tot 200. Elke ontvangen zender gebruikt één ingang.",
+          "maxIngestsRange": "Voer een getal van 1 tot 200 in.",
+          "ringBudget": "Geheugen voor startbuffers",
+          "ringBudgetHelp": "De startbuffer staat altijd in het geheugen; alleen de grootte is in te stellen.",
+          "ringAuto": "Automatisch: een achtste van het geheugen, hooguit 512 MB (nu {{size}})",
+          "restart": "Na een herstart neemt de server permanent en volgens schema ontvangen zenders vanzelf weer op, hooguit twee starts per seconde.",
+          "noEnd": "Een gewijzigde instelling stopt nooit een lopende weergave.",
+          "cardChecks": "Controle van rustende zenders",
+          "idleCheck": "Rustende zenders controleren",
+          "idleCheckHelp": "Favoriete zenders en zenders met een schema vóór hun tijdvenster; één controle tegelijk, nooit bij een bron waarvan nu wordt ontvangen.",
+          "idleCheckEvery_one": "elk uur",
+          "idleCheckEvery_other": "elke {{count}} uur",
+          "idleCheckOff": "uit",
+          "checkOthers": "Overige rustende zenders controleren",
+          "checkOthersHelp": "Hooguit één keer per dag per zender, in een nachtvenster. Een lijst met 10.000 zenders wordt niet om de beurt gecontroleerd.",
+          "cardSources": "Bronnen",
+          "sourcesHelp": "Een instelling van het vooraf laden, geen limiet van de aanbieder. Na het wijzigen of testen van een bron rust de preventieve ontvangst ervan opnieuw hooguit 30 minuten.",
+          "sourcesNone": "Nog geen bron.",
+          "sourceSwitch": "Vooraf laden voor zenders van “{{name}}”",
+          "toDiagnostics": "Diagnose",
+          "saved": "Ontvangst opgeslagen."
+        },
+        "overHalfTitle": "Permanent en volgens schema ontvangen zenders gebruiken meer dan de helft van de ingangen.",
+        "overHalfBody": "Loopt een ervan zonder kijker, dan maakt hij plaats voor nieuwe kijkers; de permanente ontvangst heeft dan gaten.",
+        "schedules": {
+          "add": "Schema toevoegen",
+          "caption": "Schema’s",
+          "columns": {
+            "name": "Naam",
+            "times": "Tijden",
+            "channels": "Zenders",
+            "actions": "Acties"
+          },
+          "empty": "Nog geen schema. Een schema bepaalt wanneer Slouchcat zenders met “Volgens schema” ontvangt.",
+          "isDefault": "Standaard",
+          "edit": "Bewerken",
+          "editLabel": "{{name}} bewerken",
+          "delete": "Verwijderen",
+          "deleteLabel": "{{name}} verwijderen",
+          "deleteTitle": "Schema “{{name}}” verwijderen?",
+          "deleteBody_one": "{{number}} zender gebruikt “{{name}}”. Die valt terug op de standaard.",
+          "deleteBody_other": "{{number}} zenders gebruiken “{{name}}”. Die vallen terug op de standaard.",
+          "deleteBodyNone": "Geen enkele zender gebruikt “{{name}}”.",
+          "deleted_one": "Schema “{{name}}” verwijderd; {{number}} zender volgt weer de standaard.",
+          "deleted_other": "Schema “{{name}}” verwijderd; {{number}} zenders volgen weer de standaard.",
+          "defaultLocked": "Het schema van de standaard kan niet worden verwijderd. Kies eerst een andere standaard.",
+          "independent": "Schema’s hangen niet af van de schakelaar van de bron: wie een zender volgens schema ontvangt, heeft dat bewust zo ingesteld.",
+          "titleNew": "Schema toevoegen",
+          "titleEdit": "Schema “{{name}}” wijzigen",
+          "name": "Naam",
+          "window": "Tijdvenster {{n}}",
+          "weekdays": "Weekdagen",
+          "from": "Van",
+          "to": "Tot",
+          "toHelp": "Tot 00:00 betekent tot middernacht. Een venster dat eindigt voordat het begint, loopt over middernacht door naar de volgende dag.",
+          "addWindow": "Tijdvenster toevoegen",
+          "removeWindow": "Tijdvenster {{n}} verwijderen",
+          "timeZone": "Tijdzone: {{zone}}",
+          "timeZoneServer": "Tijdzone: die van de server",
+          "noDay": "Kies minstens één dag.",
+          "sameTime": "Begin en einde zijn gelijk.",
+          "badTime": "Voer een tijd in.",
+          "windowsInvalid": "Een tijdvenster is niet geldig.",
+          "create": "Toevoegen",
+          "save": "Opslaan",
+          "created": "Schema “{{name}}” toegevoegd.",
+          "saved": "Schema “{{name}}” opgeslagen.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "Uitzonderingen in cijfers",
+          "permanent": "Permanent",
+          "scheduled": "Volgens schema",
+          "deferred": "Uitgesteld",
+          "channels_one": "{{number}} zender",
+          "channels_other": "{{number}} zenders",
+          "permanentNote": "gebruiken permanent {{count}} van {{max}} ingangen",
+          "caption": "Zenders met een eigen strategie",
+          "columns": {
+            "channel": "Zender",
+            "strategy": "Strategie",
+            "state": "Toestand",
+            "actions": "Acties"
+          },
+          "empty": "Alle zenders volgen de standaard.",
+          "count_one": "{{number}} zender met een eigen strategie",
+          "count_other": "{{number}} zenders met een eigen strategie",
+          "reset": "Terug naar standaard",
+          "resetLabel": "{{name}} terug naar standaard",
+          "resetDone": "{{name}} volgt weer de standaard.",
+          "notReceived": "wordt nu niet ontvangen",
+          "toChannels": "Wijzigen in de zenderlijst"
+        }
+      },
+      "precaution": {
+        "off": "uit",
+        "running": "aan · loopt",
+        "restingA": "aan · rust tot {{time}} · patroon A: de bron weigerde een extra verbinding",
+        "restingB": "aan · rust tot {{time}} · patroon B: de bron verbrak de oudere verbinding; modus met één verbinding",
+        "summaryOff": "uit",
+        "summaryRunning": "aan, loopt",
+        "summaryRestingA": "aan, rust tot {{time}} (patroon A)",
+        "summaryRestingB": "aan, rust tot {{time}} (patroon B)",
+        "restingBadge": "preventieve ontvangst rust tot {{time}}",
+        "hintChip": "Maar één verbinding?",
+        "hint": "Toegang met maar één verbinding: schakel vooraf laden voor “{{name}}” uit. De bron heeft een extra verbinding geweigerd of de oudere verbroken.",
+        "label": "Vooraf laden voor zenders van deze bron",
+        "help": "Aan: Slouchcat mag zenders van deze bron preventief ontvangen, zonder dat iemand kijkt (vooraf laden van naburige zenders, strategie “automatisch”). “Permanent” en “Volgens schema”, kijkers en controles raakt de schakelaar niet. Heeft een zender streams uit meerdere bronnen, dan laadt Slouchcat hem vooraf via de eerste stream waarvan de bron de schakelaar aan heeft.",
+        "notLimit": "Dit is een instelling van het vooraf laden, geen limiet van de aanbieder. Slouchcat telt geen verbindingen. Schakel het alleen in als je toegang meerdere verbindingen tegelijk toestaat.",
+        "global": "Vooraf laden voor alle bronnen: Ontvangst"
+      },
+      "deferral": {
+        "yielded": "uitgesteld sinds {{time}}: heeft plaatsgemaakt voor een kijker",
+        "capacity": "uitgesteld sinds {{time}}: kon niet starten, de limiet is bereikt",
+        "source_rejected": "uitgesteld sinds {{time}}: kon niet starten, de bron weigert",
+        "memory": "uitgesteld sinds {{time}}: kon niet starten, te weinig geheugen",
+        "attempts_one": "{{count}} poging",
+        "attempts_other": "{{count}} pogingen",
+        "next": "volgende poging {{time}}",
+        "comesBack": "Slouchcat start hem vanzelf zodra hij 60 seconden aan één stuk zou kunnen starten."
       }
     },
     "editor": {
@@ -5928,6 +6178,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Ontvangst"
       }
     },
     "server": {
@@ -10432,6 +10685,7 @@
       "reconnecting": "Opnieuw verbinden …",
       "retryIn": "Volgende poging over {{seconds}} s",
       "fallback": "Overgeschakeld naar een reservebron.",
+      "fallbackBadge": "Reservebron",
       "retuned": "Opnieuw afgestemd",
       "oldestGone": "De oudste minuut is weggevallen. Verder vanaf {{time}}.",
       "pausedTooLong": "Het afspelen stond te lang op pauze en is opnieuw gestart.",

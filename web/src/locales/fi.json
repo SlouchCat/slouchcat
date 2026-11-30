@@ -2428,7 +2428,9 @@
         "v1": "Lisättyjen lähteiden käyttö ja jakaminen kotitaloudessa on ylläpitäjän vastuulla. Slouchcat ei tarkista käyttöoikeuksia.",
         "v2": "Slouchcat ei laske yhteyksiä palveluntarjoajittain eikä tunne tilauksia. Palveluntarjoajan sallimien samanaikaisten yhteyksien määrää on seurattava itse. Jokainen katsottava kanava varaa yhden yhteyden; saman kanavan katsojat jakavat sen.",
         "v5": "Slouchcat ei toista kopiosuojattuja lähetysvirtoja eikä kierrä mitään suojausta.",
-        "v6": "Xtream-tunnuksista Slouchcat tuo vain live-TV:n. Palveluntarjoajan elokuvia ja sarjoja ei tuoda."
+        "v6": "Xtream-tunnuksista Slouchcat tuo vain live-TV:n. Palveluntarjoajan elokuvia ja sarjoja ei tuoda.",
+        "v4": "Jokainen pysyvästi, esiladattuna tai aikataulun mukaan vastaanotettava kanava varaa yhteyden lähteeseen, myös ilman katsojia.",
+        "v7": "Sallivatko tunnukset vain yhden yhteyden? Jätä silloin ”Tämän lähteen kanavien esilataus” pois päältä; se on tehdasasetus. Slouchcat ei silloin lataa mitään ennakoivasti tämän lähteen kanaville. Slouchcat ei laske yhteyksiä eikä tunne palveluntarjoajien rajoja."
       },
       "errors": {
         "importRunning": "Tämän lähteen tuonti on käynnissä. Yritä uudelleen, kun se on valmis.",
@@ -2436,7 +2438,9 @@
         "changed": "Tämän lähteen tai kanavan kautta on sillä välin käynnistynyt jotain muuta. Tarkista määrä ja vahvista uudelleen.",
         "hasSource": "Kanavalla on vielä lähde. Vain lähteettömät ja kadonneet kanavat voi poistaa.",
         "active": "Kanava on käytössä. Poista se ensin käytöstä.",
-        "conflict": "Tämä ei ole mahdollista nykyisessä tilassa."
+        "conflict": "Tämä ei ole mahdollista nykyisessä tilassa.",
+        "noOtherSource": "Tällä kanavalla ei ole muuta lähdettä, johon Slouchcat voisi nyt vaihtaa.",
+        "defaultSchedule": "Oletuksen aikataulua ei voi poistaa. Valitse ensin toinen oletus."
       },
       "code": {
         "unknown": "Virhe ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Tuntematon merkistö.",
         "not_xmltv": "Tiedosto ei ole XMLTV-tiedosto.",
         "epgTooLarge": "Ohjelmatietotiedosto on liian suuri.",
-        "disk_reserve": "Tallennustilassa ei ole tarpeeksi tilaa tälle tiedostolle."
+        "disk_reserve": "Tallennustilassa ei ole tarpeeksi tilaa tälle tiedostolle.",
+        "capacity": "Yläraja on saavutettu.",
+        "source_rejected": "Lähde hylkää lisäyhteyden.",
+        "memory": "Liian vähän muistia.",
+        "yielded": "Väistyi katsojan tieltä."
       },
       "duration": {
         "days": "{{days}} pv {{hours}} h",
@@ -2550,7 +2558,8 @@
           "epg_held": "Lähteen ”{{source}}” uusi tiedosto on pidätetty: siinä on paljon vähemmän ohjelmia kuin ennen. Aiemmat ohjelmatiedot säilyvät.",
           "channels_without_epg_one": "{{count}} käytössä oleva kanava ilman ohjelmatietoja.",
           "channels_without_epg_other": "{{count}} käytössä olevaa kanavaa ilman ohjelmatietoja.",
-          "reminders_paused": "Muistutukset odottavat: työn tyyppi ”Toimita muistutus” on keskeytetty."
+          "reminders_paused": "Muistutukset odottavat: työn tyyppi ”Toimita muistutus” on keskeytetty.",
+          "channel_deferred": "Kanava {{channel}} on ollut lykättynä {{time}} alkaen: {{reason}} Slouchcat käynnistää sen itsestään heti, kun tilaa on."
         },
         "link": {
           "diagnostics": "Avaa diagnostiikka",
@@ -2558,7 +2567,9 @@
           "edit": "Muokkaa lähdettä",
           "epgSource": "Avaa ohjelmatiedot",
           "mapping": "Avaa kohdistukset",
-          "jobs": "Avaa taustatyöt"
+          "jobs": "Avaa taustatyöt",
+          "streams": "Avaa lähetysvirrat",
+          "reception": "Avaa vastaanotto"
         },
         "all": "Kaikki live-TV:ssä"
       },
@@ -2580,7 +2591,9 @@
           "transcodes_other": "{{number}} muunnosta",
           "targets": "Kiinteät kohteet kotiverkossa",
           "targetsNote_one": "{{number}} lähteelle",
-          "targetsNote_other": "{{number}} lähteelle"
+          "targetsNote_other": "{{number}} lähteelle",
+          "ingestsDeferred_one": "joista {{number}} on lykätty",
+          "ingestsDeferred_other": "joista {{number}} on lykätty"
         },
         "state": {
           "ready": "Valmis",
@@ -2601,7 +2614,10 @@
           "ram": "Slouchcatin RAM",
           "ring": "Käynnistyspuskurit muistissa",
           "ringOf": "{{used}} / {{budget}}",
-          "missing": "– (ei käytettävissä tässä järjestelmässä)"
+          "missing": "– (ei käytettävissä tässä järjestelmässä)",
+          "precaution": "Ennakoiva vastaanotto",
+          "precautionValue_one": "{{number}} vastaanotto ilman katsojia",
+          "precautionValue_other": "{{number}} vastaanottoa ilman katsojia"
         },
         "epg": {
           "title": "Ohjelmatiedot",
@@ -2626,7 +2642,8 @@
           "channels": "Kanavat",
           "import": "Viimeisin päivitys",
           "next": "Seuraava",
-          "actions": "Toiminnot"
+          "actions": "Toiminnot",
+          "preload": "Esilataus"
         },
         "kind": {
           "m3u_url": "M3U-URL",
@@ -2686,7 +2703,8 @@
           "noRuns": "Ei vielä tuontia.",
           "targets": "Kiinteät kohteet kotiverkossa",
           "interface": "Verkkoliitäntä",
-          "refresh": "Päivitys"
+          "refresh": "Päivitys",
+          "preload": "Tämän lähteen kanavien esilataus"
         },
         "targets_one": "{{number}} kiinteä kohde kotiverkossa",
         "targets_other": "{{number}} kiinteää kohdetta kotiverkossa",
@@ -2845,7 +2863,8 @@
           "headers": "Otsakkeet ja user agent",
           "origins": "Alkuperät",
           "takeover": "Tuonti",
-          "refresh": "Päivitys"
+          "refresh": "Päivitys",
+          "preload": "Esilataus"
         },
         "summary": {
           "access": "käyttäjä ja salasana asetettu",
@@ -2941,13 +2960,13 @@
         "blockedLocal_other": "{{number}} merkintää osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
         "blockedLocalBody": "Slouchcat ei ole kutsunut niitä eikä koskaan yhdistä niihin, ennen kuin niiden kohde sallitaan tälle lähteelle.",
         "held": {
+          "missing": "Uudessa listassa on {{share}} % vähemmän kanavia kuin aiemmin. Slouchcat pidätti listan eikä piilottanut yhtään kanavaa.",
           "renamed_one": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
           "renamed_other": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
           "keep": "Jätä ennalleen",
           "applying": "Lähteen ”{{name}}” listaa tuodaan.",
           "applied": "Listaa tuodaan. Edistyminen näkyy lähteen kohdalla.",
           "toSource": "Lähteeseen",
-          "missing": "Uudessa listassa on {{share}} % vähemmän kanavia kuin aiemmin. Slouchcat pidätti listan eikä piilottanut yhtään kanavaa.",
           "applyMissing_one": "Tuo silti ja piilota {{number}} kanava…",
           "applyMissing_other": "Tuo silti ja piilota {{number}} kanavaa…",
           "applyRenamed_one": "Tuo silti ja muuta {{number}} nimi…",
@@ -2985,7 +3004,11 @@
           "allSources": "Kaikki lähteet",
           "allCategories": "Kaikki luokat",
           "group": "Ryhmä",
-          "allGroups": "Kaikki ryhmät"
+          "allGroups": "Kaikki ryhmät",
+          "strategy": "Vastaanotto",
+          "allStrategies": "Kaikki",
+          "default": "Oletus",
+          "custom": "Oma strategia"
         },
         "sort": {
           "number": "Numero",
@@ -3008,7 +3031,8 @@
           "sources": "Lähteet",
           "status": "Tila",
           "enabled": "Käytössä",
-          "choose": "Valinta"
+          "choose": "Valinta",
+          "strategy": "Vastaanotto"
         },
         "inSource": "Lähde: {{name}}",
         "sourcesValue_one": "{{number}} (aktiivinen: {{name}})",
@@ -3057,7 +3081,8 @@
           "technical": "Tekniikka",
           "availability": "Saatavuus",
           "usage": "Käyttö",
-          "epg": "Ohjelmatiedot"
+          "epg": "Ohjelmatiedot",
+          "reception": "Vastaanotto"
         },
         "name": "Nimi",
         "resetName": "Palauta lähteen nimi",
@@ -3079,7 +3104,7 @@
         "groupsHelp": "Omat ryhmät ja lähteiden ryhmät. Tässä valitut ryhmät säilyvät kanavalla myös päivityksissä.",
         "streamsSummary_one": "{{number}} lähde, aktiivinen: {{name}}",
         "streamsSummary_other": "{{number}} lähdettä, aktiivinen: {{name}}",
-        "streamsHelp": "Jos ensimmäinen lähde ei toimi, Slouchcat käyttää seuraavalla avauskerralla seuraavaa.",
+        "streamsHelp": "Jos ensimmäinen lähde ei toimi, Slouchcat vaihtaa seuraavaan.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "ei vielä tarkistettu",
@@ -3135,7 +3160,12 @@
         "splitViewers_one": "Jos kanava toistuu nyt tämän lähteen kautta, {{count}} toisto päättyy 5 sekunnin kuluessa.",
         "splitViewers_other": "Jos kanava toistuu nyt tämän lähteen kautta, {{count}} toistoa päättyy 5 sekunnin kuluessa.",
         "splitAction": "Erota",
-        "splitDone": "”{{name}}” on nyt oma kanavansa."
+        "splitDone": "”{{name}}” on nyt oma kanavansa.",
+        "reception": "Strategia",
+        "receptionHelp": "Esilatausta ohjaavat Vastaanotto-kohdan asetukset ja kytkin ”Tämän lähteen kanavien esilataus”; se koskee strategiaa ”Automaattinen”, ei strategioita ”Pysyvä” ja ”Aikataulun mukaan”.",
+        "receptionYield": "Käynnissä oleva pysyvä kanava ilman katsojia väistyy uuden katsojan tieltä, ja sen tila on silloin ”lykätty”; katsojan ollessa paikalla se ei väisty koskaan.",
+        "schedule": "Aikataulu",
+        "toReception": "Aikataulut kohdassa Vastaanotto"
       },
       "streams": {
         "title": "Aktiiviset lähetysvirrat",
@@ -3166,11 +3196,18 @@
           "running": "Käynnissä",
           "reconnecting": "Odottaa",
           "disturbed": "Häiriö",
-          "grace": "Lisäaika"
+          "grace": "Lisäaika",
+          "deferred": "Lykätty"
         },
         "attempt": "Yritys {{n}}/{{of}}",
         "reason": {
-          "viewer": "Katsoja"
+          "viewer": "Katsoja",
+          "permanent": "Pysyvä",
+          "scheduled": "Aikataulu",
+          "scheduledNamed": "Aikataulu ”{{name}}”",
+          "automatic": "Automaattinen",
+          "preload": "Esiladattu",
+          "check": "Tarkistus"
         },
         "viewers_one": "{{count}} katsoja",
         "viewers_other": "{{count}} katsojaa",
@@ -3212,7 +3249,10 @@
           "buffer": "Myönnetty vastaanottopuskuri",
           "bufferValue": "{{granted}} / {{asked}}",
           "bufferLimited": "isäntäkoneen net.core.rmem_max rajoittaa; huippujen aikana paketteja katoaa"
-        }
+        },
+        "nextSource": "Vaihda lähde",
+        "nextSourceLabel": "{{name}}: vaihda seuraavaan lähteeseen",
+        "switching": "{{name}}: vaihdetaan seuraavaan lähteeseen."
       },
       "diagnostics": {
         "title": "Valvonta ja diagnostiikka",
@@ -3239,7 +3279,8 @@
         "kind": {
           "unreachable": "Ei tavoitettavissa",
           "no_audio": "Ei ääntä",
-          "reconnecting": "Uudelleenyhdistäminen"
+          "reconnecting": "Uudelleenyhdistäminen",
+          "frozen": "Pysähtyminen"
         },
         "since": "{{time}} alkaen",
         "next": "seuraava yritys {{time}}",
@@ -3288,7 +3329,7 @@
           },
           "checks": {
             "label": "Lepäävien kanavien tarkistus",
-            "value": "vain jonkin profiilin suosikkikanavat; yksi tarkistus kerrallaan, ei koskaan lähteessä, josta parhaillaan vastaanotetaan"
+            "value": "suosikkikanavat ja aikataulun mukaiset kanavat ennen aikaikkunaansa, muut vain, jos se on otettu käyttöön kohdassa Vastaanotto; yksi tarkistus kerrallaan, 5 sekunnin tauko, ei koskaan lähteessä, josta parhaillaan vastaanotetaan tai jonka ennakoiva vastaanotto on tauolla"
           },
           "noRoundRobin": "10 000 kanavan listaa ei tarkisteta vuorotellen."
         },
@@ -3297,7 +3338,11 @@
         "checkHelp": "Yhdistää kerran kuhunkin lähteeseen vuorollaan ja lukee, kunnes lähetysvirta käynnistyy, enintään käynnistyksen aikarajojen verran.",
         "copy": "Kopioi tekniset tiedot",
         "copied": "Tekniset tiedot kopioitu.",
-        "copyFailed": "Kopiointi epäonnistui."
+        "copyFailed": "Kopiointi epäonnistui.",
+        "deferred": "Lykätyt",
+        "switchesValue_one": "{{number}} lähteen vaihto",
+        "switchesValue_other": "{{number}} lähteen vaihtoa",
+        "switches": "Lähteen vaihdot"
       },
       "events": {
         "kind": {
@@ -3312,7 +3357,21 @@
           "import_done": "tuonti valmis",
           "import_failed": "tuonti epäonnistui",
           "net_target_confirmed": "kiinteä kohde vahvistettu",
-          "net_target_revoked": "kiinteän kohteen lupa peruttu"
+          "net_target_revoked": "kiinteän kohteen lupa peruttu",
+          "deferred": "lykätty",
+          "resumed": "käynnissä taas",
+          "resume_failed": "uudelleenkäynnistys epäonnistui",
+          "source_switched": "lähde vaihdettu",
+          "quarantine": "lähde tilapäisesti estetty",
+          "frozen": "pysähtyminen",
+          "no_audio": "ei ääntä",
+          "no_video": "ei kuvaa",
+          "low_bitrate": "bittinopeus romahti",
+          "cc_errors": "laskurivirheitä lähetysvirrassa",
+          "params_changed": "uudet lähetysvirran parametrit",
+          "still_picture": "epäilty pysäytyskuva",
+          "check_ok": "tarkistus onnistui",
+          "check_failed": "tarkistus epäonnistui"
         },
         "target": "{{host}} · portti {{port}}",
         "by": "tekijä: {{account}}",
@@ -3490,7 +3549,8 @@
           "language": "Kieli…",
           "category": "Luokka…",
           "numbers": "Anna numerot…",
-          "merge": "Yhdistä…"
+          "merge": "Yhdistä…",
+          "strategy": "Vastaanotto…"
         },
         "title": {
           "enable": "Ota kanavat käyttöön",
@@ -3500,7 +3560,8 @@
           "country": "Aseta maa",
           "language": "Aseta kieli",
           "category": "Luokka",
-          "numbers": "Anna numerot"
+          "numbers": "Anna numerot",
+          "strategy": "Vastaanotto"
         },
         "appliesTo_one": "Koskee {{number}} kanavaa.",
         "appliesTo_other": "Koskee {{number}} kanavaa.",
@@ -3527,8 +3588,8 @@
         "changed_other": "{{number}} kanavaa muutettu.",
         "numbered_one": "{{number}} numero annettu.",
         "numbered_other": "{{number}} numeroa annettu.",
-        "more": "… ja {{number}} muuta.",
         "numberTaken": "{{name}}: numero on jo käytössä ({{other}}).",
+        "more": "… ja {{number}} muuta.",
         "menu": "Toiminnot…",
         "numbersAll": "Anna kaikki numerot…",
         "refused_one": "Mitään ei annettu: numero ei sovi {{number}} kanavalle.",
@@ -3536,13 +3597,17 @@
         "outOfRange": "{{name}}: numero sallitun alueen ulkopuolella (enintään {{max}}).",
         "rowError": "{{name}}: numero ei ole mahdollinen.",
         "numberMin": "Vähintään 1.",
-        "tooMany": "Suodattimet osuvat yli {{max}} kanavaan. Rajaa niitä ja yritä uudelleen."
+        "tooMany": "Suodattimet osuvat yli {{max}} kanavaan. Rajaa niitä ja yritä uudelleen.",
+        "strategy": "Strategia",
+        "schedule": "Aikataulu",
+        "noSchedules": "Ei vielä aikataulua. Lisää aikataulu kohdassa Vastaanotto › Aikataulut."
       },
       "groups": {
         "intro": "Ryhmät järjestävät kanavat katsojille. Ne eivät ole oikeuksia: jokainen, jolla on Live-TV:n oikeus, näkee kaikki käytössä olevat kanavat.",
         "add": "Lisää ryhmä",
         "addTitle": "Lisää ryhmä",
         "editTitle": "Muokkaa ryhmää ”{{name}}”",
+        "close": "Sulje ryhmän muokkaus",
         "caption": "Kanavaryhmät",
         "empty": "Ei ryhmiä.",
         "columns": {
@@ -3583,7 +3648,6 @@
         "sourceChannels": "Tämän ryhmän kanavat tulevat lähteestä ”{{name}}”. Ryhmän voi nimetä uudelleen ja piilottaa.",
         "save": "Tallenna",
         "saved": "Ryhmä ”{{name}}” on tallennettu.",
-        "close": "Sulje ryhmän muokkaus",
         "strip": "Ryhmät lukuina",
         "countAll": "Ryhmät",
         "countVisible": "Näkyy katsojille",
@@ -3997,6 +4061,192 @@
           "save": "Tallenna asetukset",
           "saved": "Asetukset tallennettu."
         }
+      },
+      "reception": {
+        "title": "Vastaanotto",
+        "intro": "Miten Slouchcat vastaanottaa kanavia: pysyvästi, automaattisesti, tarvittaessa tai aikataulun mukaan, lisäksi esilataus, aikataulut ja kanavakohtaiset poikkeukset. Pysyvä vastaanotto ei ole tallennusta.",
+        "tabs": {
+          "label": "Vastaanotto",
+          "strategy": "Strategia",
+          "schedules": "Aikataulut",
+          "exceptions": "Kanavakohtaiset poikkeukset"
+        },
+        "strategy": {
+          "on_demand": "Tarvittaessa",
+          "permanent": "Pysyvä",
+          "automatic": "Automaattinen",
+          "scheduled": "Aikataulun mukaan",
+          "default": "Palvelimen oletus"
+        },
+        "lower": {
+          "on_demand": "tarvittaessa",
+          "permanent": "pysyvä",
+          "automatic": "automaattinen",
+          "scheduled": "aikataulun mukaan"
+        },
+        "defaultOf": "Oletus ({{strategy}})",
+        "scheduledWith": "Aikataulun ”{{name}}” mukaan",
+        "explain": {
+          "permanent": "Slouchcat vastaanottaa kanavaa ympäri vuorokauden, myös ilman katsojia.",
+          "automatic": "Kun joku kotitaloudessa katsoo live-TV:tä, palvelin pitää valmiina viimeisten 14 päivän katsotuimmat kanavat ja vielä 10 minuuttia sen jälkeen.",
+          "on_demand": "Vastaanotto vasta, kun joku katsoo.",
+          "scheduled": "Vastaanotto kiinteinä aikoina."
+        },
+        "settings": {
+          "cardDefault": "Oletus kaikille kanaville",
+          "default": "Oletus kaikille kanaville",
+          "defaultHelp": "Koskee jokaista kanavaa, jolla ei ole omaa strategiaa (välilehti ”Kanavakohtaiset poikkeukset”).",
+          "defaultSchedule": "Oletuksen aikataulu",
+          "noSchedule": "Ei vielä aikataulua. Lisää ensin aikataulu.",
+          "toSchedules": "Aikatauluihin",
+          "scheduleRequired": "Valitse aikataulu.",
+          "cardPreload": "Esilataus",
+          "preload": "Esilataus (yleinen)",
+          "preloadHelp": "Pois: ei esilatausta eikä strategiaa ”automaattinen” millekään lähteelle. Päällä: vain lähteille, joilla ”Tämän lähteen kanavien esilataus” on päällä (alla).",
+          "perDirection": "Esilataa viereiset kanavat",
+          "perDirectionHelp": "Kumpaankin suuntaan erikseen, kun kanavalistaa selataan.",
+          "perDirectionNone": "ei yhtään",
+          "perDirectionValue": "{{count}} ennen ja {{count}} jälkeen",
+          "preloadMax": "Esiladattuja kanavia yhteensä",
+          "preloadMaxHelp": "0–16, kaikille katsojille yhteensä.",
+          "noTranscode": "Esilataus vain avaa vastaanoton. Laitekohtainen muunnos alkaa vasta, kun joku katsoo.",
+          "switchOnly": "Esilataus ja ”automaattinen” toimivat vain lähteillä, joilla on ”Tämän lähteen kanavien esilataus: päällä” (alla).",
+          "resting": "Jos lähde hylkää lisäyhteyden, lähteen ennakoiva vastaanotto jää itsestään tauolle (30 minuutiksi, toistuessa pidemmäksi aikaa); diagnostiikka näyttää sen.",
+          "cardAutomatic": "Automaattinen",
+          "automaticKeep": "Strategialla ”automaattinen” valmiina pidettävät kanavat",
+          "automaticKeepHelp": "0–10: viimeisten 14 päivän katsotuimmat kanavat.",
+          "automaticFavorites": "Katsovien profiilien suosikkikanavat ensin",
+          "automaticFavoritesHelp": "Parhaillaan katsovien profiilien suosikkikanavat tulevat ennen katsotuimpia.",
+          "cardIngests": "Vastaanotot ja käynnistyspuskuri",
+          "grace": "Jatka vastaanottoa viimeisen katsojan lähdettyä",
+          "graceHelp": "Koskee vain tilannetta, jossa katsoja lähtee itse (pysäytys, sovellus suljettu, 60 sekuntia ilman elonmerkkiä). Kanavan vaihdon tai aikaikkunan päättymisen jälkeen vastaanotto päättyy heti.",
+          "seconds_one": "{{count}} sekunti",
+          "seconds_other": "{{count}} sekuntia",
+          "minutes_one": "{{count}} minuutti",
+          "minutes_other": "{{count}} minuuttia",
+          "maxIngests": "Vastaanottoja yhteensä",
+          "maxIngestsHelp": "1–200. Jokainen vastaanotettu kanava varaa yhden vastaanoton.",
+          "maxIngestsRange": "Anna luku väliltä 1–200.",
+          "ringBudget": "Muisti käynnistyspuskureille",
+          "ringBudgetHelp": "Käynnistyspuskuri on aina muistissa; vain sen kokoa voi säätää.",
+          "ringAuto": "Automaattinen: kahdeksasosa muistista, enintään 512 MB (nyt {{size}})",
+          "restart": "Uudelleenkäynnistyksen jälkeen palvelin jatkaa itsestään pysyvästi ja aikataulun mukaan vastaanotettavien kanavien vastaanottoa, enintään kaksi käynnistystä sekunnissa.",
+          "noEnd": "Asetuksen muuttaminen ei koskaan lopeta käynnissä olevaa toistoa.",
+          "cardChecks": "Lepäävien kanavien tarkistus",
+          "idleCheck": "Tarkista lepäävät kanavat",
+          "idleCheckHelp": "Suosikkikanavat ja aikataulun mukaiset kanavat ennen aikaikkunaansa; yksi tarkistus kerrallaan, ei koskaan lähteessä, josta parhaillaan vastaanotetaan.",
+          "idleCheckEvery_one": "kerran tunnissa",
+          "idleCheckEvery_other": "{{count}} tunnin välein",
+          "idleCheckOff": "pois",
+          "checkOthers": "Tarkista muut lepäävät kanavat",
+          "checkOthersHelp": "Enintään kerran päivässä kanavaa kohden, yöllisessä aikaikkunassa. 10 000 kanavan listaa ei tarkisteta vuorotellen.",
+          "cardSources": "Lähteet",
+          "sourcesHelp": "Esilatauksen asetus, ei palveluntarjoajan raja. Kun lähdettä on muutettu tai testattu, sen ennakoiva vastaanotto on taas tauolla enintään 30 minuuttia.",
+          "sourcesNone": "Ei vielä lähdettä.",
+          "sourceSwitch": "Lähteen ”{{name}}” kanavien esilataus",
+          "toDiagnostics": "Diagnostiikka",
+          "saved": "Vastaanotto tallennettu."
+        },
+        "overHalfTitle": "Pysyvästi ja aikataulun mukaan vastaanotettavat kanavat varaavat yli puolet vastaanotoista.",
+        "overHalfBody": "Jos jokin niistä on käynnissä ilman katsojaa, se väistyy uusien katsojien tieltä; pysyvään vastaanottoon tulee silloin katkoja.",
+        "schedules": {
+          "add": "Lisää aikataulu",
+          "caption": "Aikataulut",
+          "columns": {
+            "name": "Nimi",
+            "times": "Ajat",
+            "channels": "Kanavat",
+            "actions": "Toiminnot"
+          },
+          "empty": "Ei vielä aikataulua. Aikataulu määrää, milloin Slouchcat vastaanottaa kanavia, joilla on strategia ”Aikataulun mukaan”.",
+          "isDefault": "Oletus",
+          "edit": "Muokkaa",
+          "editLabel": "Muokkaa: {{name}}",
+          "delete": "Poista",
+          "deleteLabel": "Poista: {{name}}",
+          "deleteTitle": "Poistetaanko aikataulu ”{{name}}”?",
+          "deleteBody_one": "{{number}} kanava käyttää aikataulua ”{{name}}”. Se palaa oletukseen.",
+          "deleteBody_other": "{{number}} kanavaa käyttää aikataulua ”{{name}}”. Ne palaavat oletukseen.",
+          "deleteBodyNone": "Mikään kanava ei käytä aikataulua ”{{name}}”.",
+          "deleted_one": "Aikataulu ”{{name}}” poistettu; {{number}} kanava noudattaa taas oletusta.",
+          "deleted_other": "Aikataulu ”{{name}}” poistettu; {{number}} kanavaa noudattaa taas oletusta.",
+          "defaultLocked": "Oletuksen aikataulua ei voi poistaa. Valitse ensin toinen oletus.",
+          "independent": "Aikataulut eivät riipu lähteen kytkimestä: aikataulun mukaan vastaanotettava kanava on asetettu niin tarkoituksella.",
+          "titleNew": "Lisää aikataulu",
+          "titleEdit": "Muuta aikataulua ”{{name}}”",
+          "name": "Nimi",
+          "window": "Aikaikkuna {{n}}",
+          "weekdays": "Viikonpäivät",
+          "from": "Alkaa",
+          "to": "Päättyy",
+          "toHelp": "Päättyminen klo 00:00 tarkoittaa keskiyötä. Jos ikkuna päättyy ennen alkuaan, se jatkuu keskiyön yli seuraavaan päivään.",
+          "addWindow": "Lisää aikaikkuna",
+          "removeWindow": "Poista aikaikkuna {{n}}",
+          "timeZone": "Aikavyöhyke: {{zone}}",
+          "timeZoneServer": "Aikavyöhyke: palvelimen",
+          "noDay": "Valitse vähintään yksi päivä.",
+          "sameTime": "Alku ja loppu ovat samat.",
+          "badTime": "Anna kellonaika.",
+          "windowsInvalid": "Jokin aikaikkuna ei kelpaa.",
+          "create": "Lisää",
+          "save": "Tallenna",
+          "created": "Aikataulu ”{{name}}” lisätty.",
+          "saved": "Aikataulu ”{{name}}” tallennettu.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "Poikkeukset lukuina",
+          "permanent": "Pysyvä",
+          "scheduled": "Aikataulun mukaan",
+          "deferred": "Lykätyt",
+          "channels_one": "{{number}} kanava",
+          "channels_other": "{{number}} kanavaa",
+          "permanentNote": "varaavat pysyvästi {{count}}/{{max}} vastaanottoa",
+          "caption": "Kanavat, joilla on oma strategia",
+          "columns": {
+            "channel": "Kanava",
+            "strategy": "Strategia",
+            "state": "Tila",
+            "actions": "Toiminnot"
+          },
+          "empty": "Kaikki kanavat noudattavat oletusta.",
+          "count_one": "{{number}} kanava, jolla on oma strategia",
+          "count_other": "{{number}} kanavaa, joilla on oma strategia",
+          "reset": "Palauta oletus",
+          "resetLabel": "Palauta oletus: {{name}}",
+          "resetDone": "{{name}} noudattaa taas oletusta.",
+          "notReceived": "ei vastaanoteta juuri nyt",
+          "toChannels": "Muuta kanavalistassa"
+        }
+      },
+      "precaution": {
+        "off": "pois",
+        "running": "päällä · käynnissä",
+        "restingA": "päällä · tauolla {{time}} asti · malli A: lähde hylkäsi lisäyhteyden",
+        "restingB": "päällä · tauolla {{time}} asti · malli B: lähde katkaisi vanhemman yhteyden; yhden yhteyden tila",
+        "summaryOff": "pois",
+        "summaryRunning": "päällä, käynnissä",
+        "summaryRestingA": "päällä, tauolla {{time}} asti (malli A)",
+        "summaryRestingB": "päällä, tauolla {{time}} asti (malli B)",
+        "restingBadge": "ennakoiva vastaanotto on tauolla {{time}} asti",
+        "hintChip": "Vain yksi yhteys?",
+        "hint": "Tunnukset sallivat vain yhden yhteyden: poista lähteen ”{{name}}” esilataus käytöstä. Lähde hylkäsi lisäyhteyden tai katkaisi vanhemman yhteyden.",
+        "label": "Tämän lähteen kanavien esilataus",
+        "help": "Päällä: Slouchcat saa vastaanottaa tämän lähteen kanavia ennakoivasti, vaikka kukaan ei katso (viereisten kanavien esilataus, strategia ”automaattinen”). Kytkin ei vaikuta strategioihin ”Pysyvä” ja ”Aikataulun mukaan”, katsojiin eikä tarkistuksiin. Jos kanavalla on lähetysvirtoja useasta lähteestä, Slouchcat esilataa sen ensimmäisen sellaisen lähetysvirran kautta, jonka lähteellä kytkin on päällä.",
+        "notLimit": "Tämä on esilatauksen asetus, ei palveluntarjoajan raja. Slouchcat ei laske yhteyksiä. Ota se käyttöön vain, jos tunnukset sallivat useita samanaikaisia yhteyksiä.",
+        "global": "Kaikkien lähteiden esilataus: Vastaanotto"
+      },
+      "deferral": {
+        "yielded": "lykätty {{time}} alkaen: väistyi katsojan tieltä",
+        "capacity": "lykätty {{time}} alkaen: ei voinut käynnistyä, yläraja saavutettu",
+        "source_rejected": "lykätty {{time}} alkaen: ei voinut käynnistyä, lähde hylkää",
+        "memory": "lykätty {{time}} alkaen: ei voinut käynnistyä, liian vähän muistia",
+        "attempts_one": "{{count}} yritys",
+        "attempts_other": "{{count}} yritystä",
+        "next": "seuraava yritys {{time}}",
+        "comesBack": "Slouchcat käynnistää kanavan itsestään heti, kun käynnistys olisi ollut mahdollinen 60 sekuntia yhtäjaksoisesti."
       }
     },
     "editor": {
@@ -5928,6 +6178,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Vastaanotto"
       }
     },
     "server": {
@@ -10432,6 +10685,7 @@
       "reconnecting": "Yhdistetään uudelleen …",
       "retryIn": "Seuraava yritys {{seconds}} s kuluttua",
       "fallback": "Vaihdettu varalähteeseen.",
+      "fallbackBadge": "Varalähde",
       "retuned": "Kanava viritetty uudelleen",
       "oldestGone": "Vanhin minuutti on poistettu. Jatketaan kohdasta {{time}}.",
       "pausedTooLong": "Toisto oli keskeytettynä liian kauan ja käynnistettiin uudelleen.",
