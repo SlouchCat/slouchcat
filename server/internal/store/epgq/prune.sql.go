@@ -60,6 +60,7 @@ DELETE FROM epg_titles WHERE id IN (
     WHERE t.id > ?1 AND t.id <= ?2
       AND NOT EXISTS (SELECT 1 FROM epg_programmes AS p WHERE p.title_id = t.id)
       AND NOT EXISTS (SELECT 1 FROM epg_programmes AS p WHERE p.subtitle_id = t.id)
+      AND NOT EXISTS (SELECT 1 FROM epg_stage)
 )
 `
 
@@ -68,7 +69,9 @@ type PruneEPGTitlesParams struct {
 	Upto  int64
 }
 
-// Titles and episode titles without a programme in the id range (@after, @upto].
+// Titles and episode titles without a programme in the id range (@after, @upto]. Nothing goes
+// while an import has staged rows: the stage refers to its titles by text, and an import may
+// start between the check of the running imports and this statement.
 func (q *Queries) PruneEPGTitles(ctx context.Context, arg PruneEPGTitlesParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, pruneEPGTitles, arg.After, arg.Upto)
 	if err != nil {

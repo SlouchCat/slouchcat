@@ -10,6 +10,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg/xmltv"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/epgq"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
@@ -411,5 +412,30 @@ func TestImpTargetsChangeEndsImport(t *testing.T) {
 	h.importNow(id, payload{Trigger: triggerManual})
 	if r := h.lastRun(id); r.Outcome != outcomeOK || h.programmeHash() == hash {
 		t.Errorf("after the interruption %+v", r)
+	}
+}
+
+// C5 of the review of stage 2: the cleanup of the title dictionary leaves every title alone while
+// an import has staged rows, also when the import started after the cleanup looked at the running
+// imports; the stage refers to its titles by text.
+func TestImpTitlePruneWaitsForTheStage(t *testing.T) {
+	h := newImpHarness(t)
+	w := h.svc.epg.Write
+	if _, err := w.ExecContext(h.ctx, `INSERT INTO epg_titles (kind, text, text_norm) VALUES ('title', 'Ohne Sendung', 'ohne sendung')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.ExecContext(h.ctx, `INSERT INTO epg_stage (source_id, epg_channel_id, start_utc, flags, title, title_norm, is_new, is_rerun)
+		VALUES (1, 1, 1, 0, 'Ohne Sendung', 'ohne sendung', 0, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	q := epgq.New(w)
+	if n, err := q.PruneEPGTitles(h.ctx, epgq.PruneEPGTitlesParams{After: 0, Upto: 1 << 40}); err != nil || n != 0 {
+		t.Fatalf("pruned %d titles with a stage, %v", n, err)
+	}
+	if _, err := w.ExecContext(h.ctx, `DELETE FROM epg_stage`); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := q.PruneEPGTitles(h.ctx, epgq.PruneEPGTitlesParams{After: 0, Upto: 1 << 40}); err != nil || n != 1 {
+		t.Fatalf("pruned %d titles without a stage, %v", n, err)
 	}
 }

@@ -17,10 +17,13 @@ DELETE FROM epg_programmes WHERE id IN (
 SELECT CAST(COALESCE(MAX(id), 0) AS INTEGER) FROM epg_titles;
 
 -- name: PruneEPGTitles :execrows
--- Titles and episode titles without a programme in the id range (@after, @upto].
+-- Titles and episode titles without a programme in the id range (@after, @upto]. Nothing goes
+-- while an import has staged rows: the stage refers to its titles by text, and an import may
+-- start between the check of the running imports and this statement.
 DELETE FROM epg_titles WHERE id IN (
     SELECT t.id FROM epg_titles AS t
     WHERE t.id > @after AND t.id <= @upto
       AND NOT EXISTS (SELECT 1 FROM epg_programmes AS p WHERE p.title_id = t.id)
       AND NOT EXISTS (SELECT 1 FROM epg_programmes AS p WHERE p.subtitle_id = t.id)
+      AND NOT EXISTS (SELECT 1 FROM epg_stage)
 );
