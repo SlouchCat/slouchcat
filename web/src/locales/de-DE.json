@@ -323,11 +323,17 @@
           "check": "Wähle „{{check}}“ und danach „{{take}}“.",
           "save": "Bestätige die Freigabe und wähle „{{save}}“.",
           "group": "Trage eine Gruppe aus einem dieser Netze ein. Über „{{wide}}“ umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens {{prefix}}, und bei Bedarf einen Bereich von höchstens {{ports}} nebeneinanderliegenden Ports.",
-          "widen": "Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum größten Port höchstens {{ports}} Ports liegen."
+          "widen": "Warten Einträge auf einem anderen Port, nimm ihn in ein Ziel auf: Entziehe das Ziel und trage es mit einem Portbereich neu ein, der beide Ports umfasst. Das geht, wenn vom kleinsten bis zum größten Port höchstens {{ports}} Ports liegen.",
+          "interface": "Wähle unten bei „{{field}}“ die Schnittstelle, an der der Stream ankommt.",
+          "checkWide": "Wähle „{{check}}“. Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann „{{take}}“.",
+          "several": "Für jedes weitere Ziel beginnst du wieder mit dem Eintragen. Du kannst mehrere Ziele zusammen speichern, spätestens {{minutes}} Minuten nach dem ersten „{{check}}“.",
+          "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint „{{add}}“ wieder."
         },
         "many": {
           "rate": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst."
-        }
+        },
+        "limitBody_one": "{{number}} Eintrag liegt noch außerhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitBody_other": "{{number}} Einträge liegen noch außerhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu."
       },
       "bulk": {
         "noGroups": "Noch keine Gruppen. Lege im Reiter „Gruppen“ eine an.",
@@ -1174,7 +1180,12 @@
       "inGuide": "Im TV-Programm suchen: „{{q}}“"
     },
     "tv": {
-      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schließt"
+      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schließt",
+      "guideOverlaySwitchHint": "OK schaltet {{channel}} ein · Zurück oder Guide schließt"
+    },
+    "guide": {
+      "overlayHint": "Enter: laufende Sendung einschalten, künftige zeigt Details · Esc oder G schließt",
+      "overlaySwitchHint": "Enter schaltet {{channel}} ein · Esc oder G schließt"
     }
   }
 }
