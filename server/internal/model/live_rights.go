@@ -7,8 +7,11 @@ import "slices"
 // effective only when both are on. No age check enters it (LTV-015.01, A-5): the age limit decides
 // only the factory setting of a new profile, through the one definition AgeLimited.
 
-// Values of Profile.LiveCapped (contract ProfileLiveCapped); stage 1a has only tv.
-const LiveCappedTV = "tv"
+// Values of Profile.LiveCapped (contract ProfileLiveCapped): tv since stage 1a, timeshift since stage 4.
+const (
+	LiveCappedTV        = "tv"
+	LiveCappedTimeshift = "timeshift"
+)
 
 // Reasons of LiveRights without TV (contract LiveRightsReason).
 const (

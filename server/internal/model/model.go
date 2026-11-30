@@ -230,6 +230,9 @@ type Account struct {
 	Limits       PlaybackLimits // W-8 caps of the account (WatchLimitMinutes unused)
 	CanRequest   bool           // may request titles through Seerr: the cap of its profiles (concept 25)
 	CanLiveTV    bool           // the switch «Live-TV», set by an administrator: the cap of its profiles (concept 28)
+	// CanLiveTimeshift is the switch «Timeshift» of the account, the cap of its profiles (concept 28
+	// stage 4, contract 1.51.0); effective only together with CanLiveTV.
+	CanLiveTimeshift bool
 }
 
 // Role values of Account.Role. The owner is not a third value: it is an administrator with
@@ -258,6 +261,9 @@ type Profile struct {
 	IsPrimary        bool // the account's primary profile: manages profiles, cannot be deleted
 	CanRequest       bool // the request right of the profile; effective only with the account's (concept 25)
 	CanLiveTV        bool // the switch «Live-TV» of the profile; effective only with the account's (concept 28)
+	// CanLiveTimeshift is the switch «Timeshift» of the profile (stage 4, contract 1.51.0); effective only
+	// with its «Live-TV» and the account's two switches.
+	CanLiveTimeshift bool
 	// LiveCapped names the live switches the account does not allow (LiveCappedTV); the switch of
 	// the profile then has no effect (Profile.liveCapped).
 	LiveCapped []string
@@ -372,6 +378,9 @@ type ProfileInput struct {
 	Limits           *PlaybackLimits // replaces all limits at once; nil keeps them
 	CanRequest       *bool           // the request right (concept 25); never above the account's
 	CanLiveTV        *bool           // the switch «Live-TV» (concept 28); nil on creation: LiveTVDefault
+	// CanLiveTimeshift is the switch «Timeshift» (stage 4, contract 1.51.0); nil on creation: the factory
+	// setting of «Live-TV».
+	CanLiveTimeshift *bool
 	// The playback preferences (concept 13); each nil field keeps its value (update) or takes the
 	// column default (create).
 	AudioLanguages    *[]string
@@ -388,6 +397,8 @@ type AccountAccessUpdate struct {
 	Limits       *PlaybackLimits // replaces the three W-8 caps at once; nil keeps them
 	CanRequest   *bool           // the request right (concept 25); an administrator account takes it and LiveTV
 	LiveTV       *bool           // the switch «Live-TV» of the account (concept 28, AccountAccessUpdate.live.tv)
+	// LiveTimeshift is the switch «Timeshift» of the account (stage 4, AccountAccessUpdate.live.timeshift).
+	LiveTimeshift *bool
 }
 
 // InvitationRequest creates an invitation link.
@@ -399,6 +410,8 @@ type InvitationRequest struct {
 	CanRequest   *bool                // nil: the setting «Neue Konten dürfen anfordern» (concept 25)
 	WishLimit    *InvitationWishLimit // nil: the default limit
 	LiveTV       bool                 // the switch «Live-TV» of the new account (concept 28; absent = off)
+	// LiveTimeshift is the switch «Timeshift» of the new account (stage 4; absent = off).
+	LiveTimeshift bool
 }
 
 // InvitationWishLimit is the wish limit an invitation hands to its account: mode default, custom
@@ -425,6 +438,8 @@ type Invitation struct {
 	CanRequest   bool
 	WishLimit    InvitationWishLimit
 	LiveTV       bool // the switch «Live-TV» the new account gets (concept 28)
+	// LiveTimeshift is the switch «Timeshift» the new account gets (stage 4).
+	LiveTimeshift bool
 }
 
 // InvitationPreview is what the invited person sees before accepting.

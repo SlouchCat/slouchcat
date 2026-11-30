@@ -73,6 +73,9 @@ var LiveCategories = []string{"general", "news", "sports", "movies_series", "doc
 type LiveRights struct {
 	TV     bool
 	Reason string // account_not_allowed, profile_not_allowed; empty with TV
+	// Timeshift is the effective right «Timeshift» (stage 4, contract 1.51.0): «Live-TV» and the switch
+	// «Timeshift» of account and profile.
+	Timeshift bool
 }
 
 // LiveChannel is a channel as the viewers see it.
@@ -203,6 +206,10 @@ type LiveSession struct {
 	// Timing are the partial times of this tune for the header Server-Timing of createLiveSession
 	// and tuneLiveSession (stage 3, contract 1.50.0); nil = none.
 	Timing []LiveTiming
+	// Timeshift is the session buffer of this tune and Actions what the player may offer (stage 4,
+	// contract 1.51.0); nil = absent (no timeshift, W-5).
+	Timeshift *LiveTimeshift
+	Actions   *LiveSessionActions
 }
 
 // LiveHeartbeatRequest is what the player reports.
@@ -226,6 +233,9 @@ type LiveHeartbeat struct {
 	// Token is a new live token lt for Tune after 11 hours; empty = unchanged.
 	Token string
 	Tune  int
+	// WindowStart is the program date-time of the rewind limit with a session buffer (stage 4); zero =
+	// absent.
+	WindowStart time.Time
 }
 
 // LiveGrant is what a valid live token lt authorises: one tune of one live session.
@@ -286,6 +296,11 @@ type LiveOverview struct {
 	// and the card of the deferred permanent channels; nil = not reported.
 	PrecautionIngests *int
 	DeferredPermanent *LiveDeferredPermanent
+	// Stage 4 (contract 1.51.0): the bytes and the number of the session buffers (nil = not reported)
+	// and the health of the location «Timeshift» (empty = not reported).
+	TimeshiftBytes   *int64
+	TimeshiftBuffers *int
+	TimeshiftStorage string
 }
 
 // LiveStreamParams are the stored parameters of a stream.
@@ -317,6 +332,8 @@ type LiveIngestViewer struct {
 	AccountEmail, ProfileName, DeviceName string
 	Mode                                  string // original, audio_transcode, video_transcode
 	AudioOmitted                          string // as LiveDecision.AudioOmitted
+	// Shifted says the viewer watches behind the live edge from the session buffer (stage 4).
+	Shifted bool
 }
 
 // LiveIngest is a running receiver of a channel.
@@ -733,6 +750,12 @@ type LiveConfig struct {
 	AutomaticFavorites              bool
 	IdleCheckHours                  int
 	CheckOthers                     bool
+	// Stage 4 (contract 1.51.0, 07 3.1): the longest time shift in minutes (0 = a server without stage
+	// 4, the section is left out), the cap over all session buffers (0 = the factory cap of the
+	// location, W-7) and the cap in force.
+	TimeshiftMaxMinutes        int
+	TimeshiftCapBytes          int64
+	EffectiveTimeshiftCapBytes int64
 }
 
 // LiveConfigUpdate changes the settings; nil fields are unchanged.
@@ -746,4 +769,7 @@ type LiveConfigUpdate struct {
 	DefaultScheduleID                                              *int64
 	Preload, AutomaticFavorites, CheckOthers                       *bool
 	PreloadPerDirection, PreloadMax, AutomaticKeep, IdleCheckHours *int
+	// Stage 4: TimeshiftCapBytes 0 = the factory cap of the location.
+	TimeshiftMaxMinutes *int
+	TimeshiftCapBytes   *int64
 }

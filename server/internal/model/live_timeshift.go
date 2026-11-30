@@ -1,0 +1,129 @@
+package model
+
+import "time"
+
+// Personal timeshift of live TV (concept 28 stage 4, contract 1.51.0, 10-timeshift.md): a session
+// buffer per tune of one profile, never shared, and the storage location «Timeshift» of the
+// administration. The API knows only the role timeshift (W-6); recordings come with stage 5.
+
+// States of a live session with a session buffer (LiveSessionState since stage 4, 10 13).
+const (
+	LiveStateShifted = "shifted" // the player is behind the live edge
+	LiveStatePaused  = "paused"  // the player reported a pause
+)
+
+// Reasons of LiveTimeshift without a buffer (10 5, 10.3).
+const (
+	LiveTimeshiftNoRight        = "no_right"        // the effective right «Timeshift» is missing
+	LiveTimeshiftDisabled       = "disabled"        // the buffer ended (write error, revocation of «Timeshift»)
+	LiveTimeshiftStorageFull    = "storage_full"    // the cap or the reserve leaves no room (W-10)
+	LiveTimeshiftStorageMissing = "storage_missing" // the location is missing, unwritable or another file system
+)
+
+// Heartbeat notices of stage 4 (LiveHeartbeat.notices). The client recognises «älteste Minute
+// weggefallen» by windowStart (Z-3).
+const (
+	LiveNoticeTimeshiftShortened   = "timeshift_shortened"   // the cap shortened the own buffer
+	LiveNoticeTimeshiftUnavailable = "timeshift_unavailable" // the buffer ended; the session plays on from the ring
+)
+
+// LiveTimeshift is the session buffer of a tune as the session reports it (LiveSession.timeshift).
+type LiveTimeshift struct {
+	Enabled bool
+	// Reason says why Enabled is false (LiveTimeshiftNoRight …); empty with Enabled.
+	Reason string
+	// MaxMinutes is the longest time shift of the settings; 0 = absent.
+	MaxMinutes int
+	// WindowStart is the program date-time of the rewind limit (the tune, E-28-35 (a)); zero = absent.
+	WindowStart time.Time
+}
+
+// LiveSessionActions are the controls the player may offer (rule 12).
+type LiveSessionActions struct {
+	Pause bool // pause and seek: only with a session buffer
+}
+
+// The one storage role of the API (W-6): another role (recordings, startbuffer) is not found.
+const LiveStorageRoleTimeshift = "timeshift"
+
+// Health of a storage location (live_storage.health, 10 10.2).
+const (
+	LiveStorageReady      = "ready"
+	LiveStorageLow        = "low"  // free space below reserve plus 10 % (W-8)
+	LiveStorageFull       = "full" // free space at the reserve: no new piece
+	LiveStorageMissing    = "missing"
+	LiveStorageUnwritable = "unwritable"
+)
+
+// LiveStorageLocation is the location of a role with its health and its use (LA-16).
+type LiveStorageLocation struct {
+	Role         string
+	Path         string
+	FSType       string // statfs type name (ext4, xfs, btrfs, tmpfs …); empty = unknown
+	Health       string
+	HealthSince  time.Time
+	LastCheck    time.Time // zero = not checked yet
+	FreeBytes    int64
+	TotalBytes   int64
+	UsedBytes    int64 // the session buffers on this location
+	ReserveBytes int64
+	CapBytes     int64 // the cap in force over all session buffers
+	Buffers      int   // running session buffers
+}
+
+// LiveStorageOrphans are files of ended buffers that are still on the location.
+type LiveStorageOrphans struct {
+	TimeshiftBytes   int64
+	TimeshiftBuffers int
+	LastCleanup      time.Time // zero = never
+}
+
+// LiveStorage is the answer of getLiveStorage: sums only, no buffer per profile or channel.
+type LiveStorage struct {
+	Locations []LiveStorageLocation
+	Orphans   LiveStorageOrphans
+}
+
+// LiveStorageCandidate is a writable mounted folder the location may move to (rule 4: no free
+// typing of a path).
+type LiveStorageCandidate struct {
+	Path       string
+	FSType     string
+	FreeBytes  int64
+	TotalBytes int64
+	Current    bool // the location in use
+}
+
+// Names of the checks of validateLiveStorageLocation (15 LA-16).
+const (
+	LiveStorageCheckWritable = "writable"  // exists and a write probe succeeds
+	LiveStorageCheckSpace    = "space"     // free space above the reserve
+	LiveStorageCheckKind     = "kind"      // file system kind (tmpfs with a warning, Z-7)
+	LiveStorageCheckMounted  = "mounted"   // not an empty mount point
+	LiveStorageCheckNotMedia = "not_media" // not inside a media root, not /config
+	LiveStorageCheckNotSame  = "not_same"  // not the location in use
+)
+
+// LiveStorageCheck is one check of a folder; Warning marks a passed check the client explains
+// (tmpfs counts against the memory of the container).
+type LiveStorageCheck struct {
+	Name                    string
+	OK                      bool
+	Warning                 bool
+	Code                    string // stable code of the result, translated by the client; empty without one
+	FreeBytes, ReserveBytes *int64
+	FSType                  string
+}
+
+// LiveStorageValidation is the answer of validateLiveStorageLocation.
+type LiveStorageValidation struct {
+	OK     bool // every check passed; setLiveStorageLocation accepts the path
+	Checks []LiveStorageCheck
+}
+
+// LiveStorageCleanup is what cleanupLiveStorage removed.
+type LiveStorageCleanup struct {
+	Buffers int
+	Bytes   int64
+	At      time.Time
+}
