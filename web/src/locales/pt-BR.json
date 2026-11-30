@@ -4475,15 +4475,19 @@
           },
           "full": {
             "title": "O local de armazenamento “Timeshift” está cheio",
-            "body": "O espaço livre chegou à reserva. O Slouchcat para de gravar nos buffers; novos espectadores assistem sem retrocesso. A transmissão ao vivo continua. Libere espaço: depois de 60 segundos, novos buffers começam sozinhos."
+            "body": "O espaço livre chegou à reserva. O Slouchcat encurta os maiores buffers, nunca para menos de 5 minutos. Se não houver espaço para 5 minutos por buffer, alguns buffers terminam, e quem estava atrasado ou tinha pausado neles volta para o ao vivo. Novos espectadores assistem sem retrocesso. A transmissão ao vivo continua. Libere espaço: quando houver espaço suficiente por 60 segundos, novos buffers começam sozinhos."
           },
           "missing": {
             "title": "O local de armazenamento “Timeshift” não foi encontrado",
-            "body": "O Slouchcat não encontra a pasta, o arquivo marcador dela nem a unidade em que ela foi configurada. Talvez um disco não esteja montado. O Slouchcat não grava no disco que fica por baixo nem em nenhuma outra pasta. Todos continuam ao vivo, sem retrocesso. Quando o disco voltar, novos buffers começam sozinhos depois de 60 segundos. Se faltar só o arquivo marcador, por exemplo depois de esvaziar o cache, configure o local de novo em “Alterar local…”."
+            "body": "O Slouchcat não encontra a pasta, o arquivo marcador dela (é por ele que o Slouchcat reconhece a pasta) nem a unidade em que ela foi configurada. Talvez um disco não esteja montado. O Slouchcat não grava no disco que fica por baixo nem em nenhuma outra pasta. Todos continuam ao vivo, sem retrocesso. Quando o disco voltar, novos buffers começam sozinhos depois de 60 segundos. Se faltar um disco, monte-o primeiro. Se faltar só o arquivo marcador, por exemplo depois de esvaziar o cache, configure o local de novo em “Alterar local…”."
           },
           "unwritable": {
             "title": "O local de armazenamento “Timeshift” não é gravável",
             "body": "O Slouchcat não consegue criar arquivos na pasta e não usa outra. Todos continuam ao vivo, sem retrocesso. Confira as permissões da pasta. Quando o local ficar em ordem por 60 segundos, novos buffers começam sozinhos."
+          },
+          "notResponding": {
+            "title": "O local de armazenamento “Timeshift” não responde",
+            "body": "A unidade não responde há mais de 20 segundos, por exemplo um compartilhamento de rede travado. Enquanto isso, não são criadas novas partes de buffer nem novos buffers. A transmissão ao vivo continua. Se a unidade não responder por mais de 75 segundos, o local passa a contar como não encontrado, e os buffers dele terminam."
           }
         },
         "minutes_one": "{{count}} minuto",
@@ -4505,9 +4509,8 @@
           "fullNote": "{{duration}} a 8 Mbit/s",
           "fits": "Espaço para",
           "fitsValue_one": "{{number}} buffer cheio",
-          "fitsValue_many": "{{number}} de buffers cheios",
           "fitsValue_other": "{{number}} buffers cheios",
-          "fitsNote": "dentro do limite total",
+          "fitsNote": "dentro do limite total e do espaço livre",
           "card": "Configurações",
           "maxMinutes": "Duração máxima por espectador",
           "maxMinutesHelp": "É até onde um espectador pode retroceder, no máximo, nunca antes do momento em que sintonizou. Uma alteração vale na hora, também para os buffers em execução.",
@@ -4523,16 +4526,26 @@
           "capAboveTitle": "O limite é maior que o espaço",
           "capAbove": "Só há espaço para até {{room}} de buffers no total. Mesmo assim, você pode salvar o limite. Antes disso vale a reserva: o Slouchcat nunca grava no espaço que precisa ficar livre.",
           "reached": "Quando o limite é atingido",
-          "reachedHelp": "O Slouchcat encurta primeiro a parte mais antiga do maior buffer, nunca abaixo de 5 minutos. Os espectadores afetados veem o limite de retrocesso menor. Se isso não bastar, novos espectadores assistem sem retrocesso. A transmissão ao vivo continua.",
           "rights": "Quem pode usar o Timeshift",
           "rightsHelp": "Você define isso por conta; o perfil principal decide pelos seus perfis.",
           "rightsValue_one": "{{number}} de {{count}} conta com TV ao vivo",
-          "rightsValue_many": "{{number}} de {{count}} de contas com TV ao vivo",
           "rightsValue_other": "{{number}} de {{count}} contas com TV ao vivo",
           "toAccounts": "Ir para as contas",
           "saved": "Timeshift salvo.",
           "missing": "Este servidor não fornece configurações do Timeshift.",
-          "reachedSummary": "o maior buffer é encurtado primeiro"
+          "reachedSummary": "nunca abaixo de 5 minutos, o maior buffer primeiro",
+          "principleSummary": "um buffer por espectador, sem acervo",
+          "reachedShorten": "O Slouchcat encurta primeiro a parte mais antiga do maior buffer, depois de novo a do maior, nunca para menos de 5 minutos. Os espectadores afetados veem um limite de retrocesso mais curto.",
+          "reachedEnd": "Se não houver espaço para 5 minutos por buffer, o Slouchcat encerra alguns buffers, começando pelo maior. Quem estava atrasado ou tinha pausado neles volta para o ao vivo.",
+          "reachedWait": "Se houver espaço para 5 minutos por buffer, mas não para a próxima parte, o Slouchcat não grava nenhuma parte nova até haver espaço livre de novo. O buffer não é encurtado por isso.",
+          "reachedNew": "Novos espectadores só recebem um buffer se houver espaço para 5 minutos e alguma folga para cada buffer. Caso contrário, assistem sem retrocesso; em troca, nenhum buffer em execução termina por causa deles.",
+          "reachedLive": "A transmissão ao vivo continua em qualquer caso.",
+          "shorterTitle": "Os buffers em execução ficam mais curtos",
+          "shorter": "Ao salvar, o Slouchcat exclui dos buffers em execução tudo o que for mais antigo que {{duration}}.",
+          "capBelowTitle": "O limite total está abaixo do que os buffers ocupam agora",
+          "capBelow": "Os buffers ocupam {{used}}. Ao salvar, o Slouchcat exclui as partes mais antigas deles, começando pelo maior buffer e nunca para menos de 5 minutos. Se isso não bastar, alguns buffers terminam. A transmissão ao vivo continua.",
+          "fitsValue_many": "{{number}} de buffers cheios",
+          "rightsValue_many": "{{number}} de {{count}} de contas com TV ao vivo"
         },
         "location": {
           "startBuffer": "Buffer de início",
@@ -4549,11 +4562,12 @@
           "kinds": {
             "memory": "Disco RAM (tmpfs)",
             "network": "Compartilhamento de rede ({{type}})",
-            "unknown": "desconhecido"
+            "unknown": "desconhecido",
+            "local": "Unidade local ({{type}})"
           },
           "free": "Livre na unidade",
           "freeOf": "{{free}} de {{total}}",
-          "reserve": "Sempre fica livre",
+          "reserve": "Reserva (sempre fica livre)",
           "buffers": "Buffers em execução",
           "lastCheck": "Última verificação",
           "check": "Verificar",
@@ -4561,12 +4575,13 @@
           "checked": "Local de armazenamento “Timeshift” verificado: {{state}}.",
           "change": "Alterar local…",
           "changeCap": "Alterar o limite",
-          "none": "Nenhum local de armazenamento está configurado para o Timeshift. Novos espectadores assistem sem retrocesso. Escolha uma pasta."
+          "none": "Nenhum local de armazenamento está configurado para o Timeshift. Novos espectadores assistem sem retrocesso. Escolha uma pasta.",
+          "notResponding": "Não responde"
         },
         "limits": {
           "title": "Reserva e unidades cheias",
           "summary": "{{reserve}} ficam livres",
-          "reserve": "A reserva definida em “Limites” fica sempre livre; por padrão, o maior valor entre 5 GB e 5% da unidade. Abaixo disso, o Slouchcat não grava novas partes de buffer.",
+          "reserve": "A reserva é o espaço que sempre fica livre na unidade, para que o servidor e outros programas continuem funcionando. Você a define em “Limites”; por padrão, é o maior valor entre 5 GB e 5% da unidade. Abaixo dela, o Slouchcat não grava novas partes de buffer: encurta os maiores buffers, nunca para menos de 5 minutos, e, se isso não bastar, alguns buffers terminam.",
           "warn": "O Slouchcat avisa assim que houver menos espaço livre que a reserva mais outros 10% da unidade. Esse limiar é fixo.",
           "fallback": "O Slouchcat grava só na pasta que você escolheu. Se ela estiver cheia ou não for encontrada, ele não usa outra: a transmissão ao vivo continua sem retrocesso, e os administradores recebem um aviso."
         },
@@ -4593,9 +4608,10 @@
           "run": "Limpar agora",
           "running": "Limpando…",
           "done_one": "{{number}} buffer órfão excluído ({{size}}).",
-          "done_many": "{{number}} de buffers órfãos excluídos ({{size}}).",
           "done_other": "{{number}} buffers órfãos excluídos ({{size}}).",
-          "doneNone": "Não havia nada para limpar."
+          "doneNone": "Não havia nada para limpar.",
+          "notResponding": "Um local de armazenamento não respondeu. Ainda pode haver arquivos lá; o Slouchcat os remove assim que o local voltar a responder.",
+          "done_many": "{{number}} de buffers órfãos excluídos ({{size}})."
         },
         "move": {
           "title": "Alterar o local de armazenamento “Timeshift”",
@@ -4619,7 +4635,6 @@
           "allPassed": "Todas as verificações passaram.",
           "passedWithHint": "Todas as verificações passaram, com um aviso.",
           "failed_one": "{{number}} verificação falhou.",
-          "failed_many": "{{number}} de verificações falharam.",
           "failed_other": "{{number}} verificações falharam.",
           "result": {
             "ok": "Passou:",
@@ -4637,21 +4652,23 @@
             "other": "Outra verificação ({{name}})"
           },
           "spaceDetail": "{{free}} livres, dos quais {{reserve}} ficam sempre livres",
-          "whyTitle": "Por que não é possível alterar?",
-          "whyNext": "Corrija isso no servidor e verifique de novo, ou escolha outra pasta.",
+          "whyTitle": "O que você pode fazer",
           "again": "Verificar de novo",
           "code": {
             "missing": "O Slouchcat não encontra a pasta ou não consegue abri-la.",
-            "unwritable": "O Slouchcat não consegue criar um arquivo na pasta. Confira as permissões e se ela está montada como somente leitura.",
+            "unwritable": "O Slouchcat não consegue criar um arquivo na pasta.",
             "below_reserve": "O espaço livre não passa da reserva.",
             "not_mounted": "Nenhuma unidade está montada aqui. O Slouchcat nunca grava no disco que fica por baixo.",
             "media": "A pasta se sobrepõe à pasta de uma biblioteca.",
             "config": "A pasta se sobrepõe a /config.",
-            "same": "O Timeshift já está nesta pasta.",
-            "other": "A verificação falhou ({{code}})."
+            "same": "O Timeshift já está nesta pasta, mesmo que por outro caminho.",
+            "other": "A verificação falhou ({{code}}).",
+            "other_server": "A pasta contém buffers de outro local de armazenamento, provavelmente de outro servidor.",
+            "not_responding": "A unidade não responde há 20 segundos.",
+            "belowReserveNumbers": "Só {{free}} livres, mas {{reserve}} precisam ficar sempre livres."
           },
           "tmpfsTitle": "Disco RAM: só para buffers curtos e poucos espectadores",
-          "tmpfs": "O conteúdo conta como memória do contêiner. A 8 Mbit/s, {{size}} comportam cerca de {{minutes}} minutos, para todos os espectadores juntos.",
+          "tmpfs": "O conteúdo conta como memória do contêiner. De {{size}}, sobram {{room}} acima da reserva, e o limite total permite {{cap}}. A 8 Mbit/s, isso comporta cerca de {{minutes}} minutos, para todos os espectadores juntos.",
           "networkTitle": "Compartilhamento de rede: possível, mas não recomendado",
           "network": "Se a conexão cair por um instante, o buffer fica com uma lacuna. Recomenda-se um SSD no servidor.",
           "contents": "Os buffers em execução ficam no local antigo até terminarem. Os novos são criados no local novo.",
@@ -4669,12 +4686,56 @@
           "renew": {
             "label": "Configurar de novo aqui",
             "check": "O local não foi encontrado e pode ser configurado de novo",
-            "contents": "O Slouchcat cria um novo arquivo marcador nesta pasta. No local que não foi encontrado, não há mais nenhum buffer em execução. Quando o local ficar em ordem por 60 segundos, novos buffers começam sozinhos.",
+            "contents": "O Slouchcat cria um novo arquivo marcador nesta pasta, um arquivo pequeno pelo qual ele reconhece a pasta. No local que não foi encontrado, já não há nenhum buffer em execução. Quando o local ficar em ordem por 60 segundos, novos buffers começam sozinhos.",
             "confirm": "O Slouchcat configura o Timeshift de novo nesta pasta:",
             "submit": "Configurar de novo",
             "submitting": "Configurando…",
-            "done": "O Timeshift foi configurado de novo em {{path}}."
-          }
+            "done": "O Timeshift foi configurado de novo em {{path}}.",
+            "title": "Configurar de novo o local de armazenamento “Timeshift”",
+            "steps": {
+              "folder": "Pasta",
+              "checks": "Verificações",
+              "contents": "O que acontece",
+              "confirm": "Configurar de novo"
+            }
+          },
+          "fix": {
+            "missing": "Crie a pasta ou monte-a no contêiner e depois verifique de novo.",
+            "unwritable": "Confira as permissões da pasta e se ela está montada como somente leitura.",
+            "below_reserve": "Libere espaço na unidade, reduza a reserva em “Limites” ou escolha uma unidade maior.",
+            "not_mounted": "Monte o disco e disponibilize-o no contêiner, depois verifique de novo.",
+            "media": "Escolha uma pasta fora das bibliotecas.",
+            "config": "Escolha uma pasta fora de /config.",
+            "same": "Nada muda aqui. Escolha outra pasta.",
+            "other_server": "Escolha outra pasta. O Slouchcat nunca assume uma pasta com buffers de outro local, nem com confirmação.",
+            "not_responding": "Confira a conexão com o disco ou o compartilhamento de rede e depois verifique de novo.",
+            "other": "Corrija isso no servidor e verifique de novo, ou escolha outra pasta."
+          },
+          "notResponding": "A unidade não responde. Confira a conexão e depois verifique a pasta de novo.",
+          "notRespondingNote": "não responde",
+          "needsConfirmation": "Todas as verificações foram aprovadas. A pasta precisa da sua confirmação.",
+          "renewal": {
+            "titleDrive": "O disco certo está montado?",
+            "titleMarker": "A pasta pertence a outro local de armazenamento",
+            "reason": {
+              "no_proof": "Falta o arquivo marcador pelo qual o Slouchcat reconhece a pasta. O tipo e o número de dispositivo da unidade coincidem, mas isso não prova nada: outro disco também pode ter recebido esse número.",
+              "other_device": "Falta o arquivo marcador, e a unidade tem um número de dispositivo diferente do da configuração. Pode ser outro disco ou o mesmo depois de ser montado de novo.",
+              "other_file_system": "O sistema de arquivos é diferente do da configuração. Geralmente é o que acontece quando falta uma unidade de rede e o disco local aparece por baixo.",
+              "other_marker": "A pasta contém o arquivo marcador de outro local de armazenamento, provavelmente de outro servidor. Não há buffers nela.",
+              "other": "Não há certeza de que a pasta seja a mesma da configuração."
+            },
+            "now": "Sistema de arquivos agora",
+            "before": "Sistema de arquivos na configuração",
+            "warnTitle": "Falta um disco? Monte-o primeiro, não configure de novo.",
+            "warn": "Se faltar um disco, esta pasta é o disco que fica por baixo. Monte o disco e verifique de novo. Só confirme se for exatamente esta a pasta certa.",
+            "confirmLabel": "Confirmação",
+            "confirm": "Esta é a pasta certa no disco certo. O Slouchcat pode configurá-la para o Timeshift.",
+            "required": "Primeiro confirme que o disco certo está montado.",
+            "changed": "A pasta mudou desde a verificação, por exemplo porque um disco foi montado. Verifique-a de novo.",
+            "markerWarnTitle": "Outro servidor ainda usa a pasta?",
+            "markerWarn": "Então escolha outra pasta. Só confirme se ninguém mais precisar dela."
+          },
+          "failed_many": "{{number}} de verificações falharam."
         }
       }
     },

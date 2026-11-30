@@ -4475,15 +4475,19 @@
           },
           "full": {
             "title": "La ubicación de almacenamiento «Timeshift» está llena",
-            "body": "El espacio libre ha llegado a la reserva. Slouchcat deja de escribir en los búferes; los espectadores nuevos ven la TV sin desfase temporal. El directo continúa. Libera espacio: pasados 60 segundos, los búferes nuevos empiezan por sí solos."
+            "body": "El espacio libre ha llegado a la reserva. Slouchcat acorta los búferes más grandes, nunca por debajo de 5 minutos. Si no hay espacio para 5 minutos por búfer, algunos búferes terminan, y quien iba por detrás o tenía la pausa puesta en ellos salta al directo. Los espectadores nuevos ven la TV sin desfase temporal. El directo continúa. Libera espacio: cuando haya espacio suficiente durante 60 segundos, los búferes nuevos empiezan por sí solos."
           },
           "missing": {
             "title": "No se encuentra la ubicación de almacenamiento «Timeshift»",
-            "body": "Slouchcat no encuentra la carpeta, su archivo marcador ni la unidad en la que se configuró. Quizá falte montar un disco. Slouchcat no escribe en el disco de debajo ni en ninguna otra carpeta. Todos siguen en directo sin desfase temporal. Cuando el disco vuelva, los búferes nuevos empiezan por sí solos pasados 60 segundos. Si solo falta el archivo marcador, por ejemplo tras vaciar la caché, vuelve a configurar la ubicación con «Cambiar ubicación…»."
+            "body": "Slouchcat no encuentra la carpeta, su archivo marcador (con el que Slouchcat reconoce la carpeta) ni la unidad en la que se configuró. Quizá falte montar un disco. Slouchcat no escribe en el disco de debajo ni en ninguna otra carpeta. Todos siguen en directo sin desfase temporal. Cuando el disco vuelva, los búferes nuevos empiezan por sí solos pasados 60 segundos. Si falta un disco, móntalo primero. Si solo falta el archivo marcador, por ejemplo tras vaciar la caché, vuelve a configurar la ubicación con «Cambiar ubicación…»."
           },
           "unwritable": {
             "title": "La ubicación de almacenamiento «Timeshift» no admite escritura",
             "body": "Slouchcat no puede crear archivos en la carpeta y no cambia a otra. Todos siguen en directo sin desfase temporal. Revisa los permisos de la carpeta. Cuando la ubicación lleve 60 segundos en buen estado, los búferes nuevos empiezan por sí solos."
+          },
+          "notResponding": {
+            "title": "La ubicación de almacenamiento «Timeshift» no responde",
+            "body": "La unidad lleva más de 20 segundos sin responder, por ejemplo un recurso de red que se ha quedado colgado. Mientras tanto no se crean partes de búfer nuevas ni búferes nuevos. El directo continúa. Si pasa más de 75 segundos sin responder, la ubicación se considera no encontrada y sus búferes terminan."
           }
         },
         "minutes_one": "{{count}} minuto",
@@ -4507,7 +4511,7 @@
           "fitsValue_one": "{{number}} búfer lleno",
           "fitsValue_many": "{{number}} de búferes llenos",
           "fitsValue_other": "{{number}} búferes llenos",
-          "fitsNote": "dentro del tope",
+          "fitsNote": "dentro del tope y del espacio libre",
           "card": "Ajustes",
           "maxMinutes": "Duración máxima por espectador",
           "maxMinutesHelp": "Es lo máximo que puede retroceder un espectador, nunca más allá del momento en que sintonizó. Un cambio surte efecto al instante, también en los búferes activos.",
@@ -4523,7 +4527,6 @@
           "capAboveTitle": "El tope es mayor que el espacio",
           "capAbove": "Solo caben hasta {{room}} de búferes en total. Aun así puedes guardar el tope. Antes actúa la reserva: Slouchcat nunca escribe en el espacio que debe quedar libre.",
           "reached": "Al alcanzar el tope",
-          "reachedHelp": "Slouchcat acorta primero la parte más antigua del búfer más grande, nunca por debajo de 5 minutos. Los espectadores afectados ven el límite de retroceso más corto. Si no basta, los espectadores nuevos ven la TV sin desfase temporal. El directo continúa.",
           "rights": "Quién puede usar Timeshift",
           "rightsHelp": "Lo defines por cuenta; el perfil principal decide por sus perfiles.",
           "rightsValue_one": "{{number}} de {{count}} cuenta con TV en directo",
@@ -4532,7 +4535,17 @@
           "toAccounts": "Ir a las cuentas",
           "saved": "Timeshift guardado.",
           "missing": "Este servidor no ofrece ajustes de Timeshift.",
-          "reachedSummary": "primero se acorta el búfer más grande"
+          "reachedSummary": "nunca por debajo de 5 minutos, primero el búfer más grande",
+          "principleSummary": "un búfer por espectador, sin archivo",
+          "reachedShorten": "Slouchcat acorta primero la parte más antigua del búfer más grande, luego otra vez la del más grande, nunca por debajo de 5 minutos. Los espectadores afectados pueden retroceder menos.",
+          "reachedEnd": "Si no hay espacio para 5 minutos por búfer, Slouchcat termina algunos búferes, primero el más grande. Quien iba por detrás o tenía la pausa puesta en ellos salta al directo.",
+          "reachedWait": "Si hay espacio para 5 minutos por búfer, pero no para la siguiente parte, Slouchcat no escribe ninguna parte nueva hasta que vuelva a haber espacio libre. El búfer no se acorta por ello.",
+          "reachedNew": "Los espectadores nuevos solo reciben un búfer si hay espacio para 5 minutos y algo de margen para cada búfer. Si no, ven la TV sin desfase temporal; a cambio, ningún búfer activo termina nunca por su causa.",
+          "reachedLive": "El directo continúa en cualquier caso.",
+          "shorterTitle": "Los búferes activos se acortan",
+          "shorter": "Al guardar, Slouchcat borra de los búferes activos todo lo que tenga más de {{duration}}.",
+          "capBelowTitle": "El tope está por debajo de lo que ocupan ahora los búferes",
+          "capBelow": "Los búferes ocupan {{used}}. Al guardar, Slouchcat borra sus partes más antiguas, primero el búfer más grande y nunca por debajo de 5 minutos. Si no basta, algunos búferes terminan. El directo continúa."
         },
         "location": {
           "startBuffer": "Búfer de inicio",
@@ -4549,11 +4562,12 @@
           "kinds": {
             "memory": "Disco RAM (tmpfs)",
             "network": "Recurso de red ({{type}})",
-            "unknown": "desconocido"
+            "unknown": "desconocido",
+            "local": "Disco local ({{type}})"
           },
           "free": "Libre en la unidad",
           "freeOf": "{{free}} de {{total}}",
-          "reserve": "Siempre queda libre",
+          "reserve": "Reserva (siempre queda libre)",
           "buffers": "Búferes activos",
           "lastCheck": "Última comprobación",
           "check": "Comprobar",
@@ -4561,12 +4575,13 @@
           "checked": "Ubicación de almacenamiento «Timeshift» comprobada. Estado: {{state}}.",
           "change": "Cambiar ubicación…",
           "changeCap": "Cambiar el tope",
-          "none": "No hay ninguna ubicación de almacenamiento configurada para Timeshift. Los espectadores nuevos ven la TV sin desfase temporal. Elige una carpeta."
+          "none": "No hay ninguna ubicación de almacenamiento configurada para Timeshift. Los espectadores nuevos ven la TV sin desfase temporal. Elige una carpeta.",
+          "notResponding": "No responde"
         },
         "limits": {
           "title": "Reserva y unidades llenas",
           "summary": "Quedan libres {{reserve}}",
-          "reserve": "Siempre queda libre la reserva de «Límites»; de forma predeterminada, el mayor valor entre 5 GB y el 5 % de la unidad. Por debajo, Slouchcat no escribe partes nuevas de búfer.",
+          "reserve": "La reserva es el espacio que siempre queda libre en la unidad para que el servidor y otros programas sigan funcionando. La ajustas en «Límites»; de forma predeterminada es el mayor valor entre 5 GB y el 5 % de la unidad. Por debajo, Slouchcat no escribe partes nuevas de búfer: acorta los búferes más grandes, nunca por debajo de 5 minutos, y si no basta, algunos búferes terminan.",
           "warn": "Slouchcat avisa en cuanto queda menos espacio libre que la reserva más otro 10 % de la unidad. Este umbral es fijo.",
           "fallback": "Slouchcat solo escribe en la carpeta que has elegido. Si está llena o no se encuentra, no cambia a otra: el directo continúa sin desfase temporal y los administradores reciben un aviso."
         },
@@ -4595,7 +4610,8 @@
           "done_one": "{{number}} búfer huérfano eliminado ({{size}}).",
           "done_many": "{{number}} de búferes huérfanos eliminados ({{size}}).",
           "done_other": "{{number}} búferes huérfanos eliminados ({{size}}).",
-          "doneNone": "No había nada que limpiar."
+          "doneNone": "No había nada que limpiar.",
+          "notResponding": "Una ubicación de almacenamiento no ha respondido. Puede que aún queden archivos allí; Slouchcat los limpia en cuanto vuelva a responder."
         },
         "move": {
           "title": "Cambiar la ubicación de almacenamiento «Timeshift»",
@@ -4637,21 +4653,23 @@
             "other": "Otra comprobación ({{name}})"
           },
           "spaceDetail": "{{free}} libres, de los que {{reserve}} siempre quedan libres",
-          "whyTitle": "¿Por qué no se puede cambiar?",
-          "whyNext": "Corrígelo en el servidor y vuelve a comprobar, o elige otra carpeta.",
+          "whyTitle": "Qué puedes hacer",
           "again": "Volver a comprobar",
           "code": {
             "missing": "Slouchcat no encuentra la carpeta o no puede abrirla.",
-            "unwritable": "Slouchcat no puede crear un archivo en la carpeta. Revisa sus permisos y si está montada como solo lectura.",
+            "unwritable": "Slouchcat no puede crear un archivo en la carpeta.",
             "below_reserve": "El espacio libre no supera la reserva.",
             "not_mounted": "Aquí no hay ninguna unidad montada. Slouchcat nunca escribe en el disco de debajo.",
             "media": "La carpeta se solapa con la carpeta de una biblioteca.",
             "config": "La carpeta se solapa con /config.",
-            "same": "Timeshift ya está en esta carpeta.",
-            "other": "La comprobación no se ha superado ({{code}})."
+            "same": "Timeshift ya está en esta carpeta, aunque sea con otra ruta.",
+            "other": "La comprobación no se ha superado ({{code}}).",
+            "other_server": "La carpeta contiene búferes de otra ubicación de almacenamiento, probablemente de otro servidor.",
+            "not_responding": "La unidad lleva 20 segundos sin responder.",
+            "belowReserveNumbers": "Solo quedan {{free}} libres, pero {{reserve}} deben quedar siempre libres."
           },
           "tmpfsTitle": "Disco RAM: solo para búferes cortos y pocos espectadores",
-          "tmpfs": "Su contenido cuenta como memoria del contenedor. A 8 Mbit/s, en {{size}} caben unos {{minutes}} minutos, para todos los espectadores juntos.",
+          "tmpfs": "Su contenido cuenta como memoria del contenedor. De {{size}}, quedan {{room}} por encima de la reserva, y el tope permite {{cap}}. A 8 Mbit/s, eso son unos {{minutes}} minutos, para todos los espectadores juntos.",
           "networkTitle": "Recurso de red: posible, pero no recomendado",
           "network": "Si la conexión se corta un momento, el búfer tiene un hueco. Se recomienda una SSD en el servidor.",
           "contents": "Los búferes activos se quedan en la ubicación antigua hasta que terminan. Los nuevos se crean en la ubicación nueva.",
@@ -4669,11 +4687,54 @@
           "renew": {
             "label": "Volver a configurar aquí",
             "check": "La ubicación no se encuentra y se puede volver a configurar",
-            "contents": "Slouchcat crea un archivo marcador nuevo en esta carpeta. En la ubicación que falta ya no hay ningún búfer activo. Cuando la ubicación lleve 60 segundos en buen estado, los búferes nuevos empiezan por sí solos.",
+            "contents": "Slouchcat crea un archivo marcador nuevo en esta carpeta, un archivo pequeño con el que reconoce la carpeta. En la ubicación que falta ya no hay ningún búfer activo. Cuando la ubicación lleve 60 segundos en buen estado, los búferes nuevos empiezan por sí solos.",
             "confirm": "Slouchcat vuelve a configurar Timeshift en esta carpeta:",
             "submit": "Volver a configurar",
             "submitting": "Configurando…",
-            "done": "Timeshift se ha vuelto a configurar en {{path}}."
+            "done": "Timeshift se ha vuelto a configurar en {{path}}.",
+            "title": "Volver a configurar la ubicación de almacenamiento «Timeshift»",
+            "steps": {
+              "folder": "Carpeta",
+              "checks": "Comprobaciones",
+              "contents": "Qué ocurre",
+              "confirm": "Reconfigurar"
+            }
+          },
+          "fix": {
+            "missing": "Crea la carpeta o móntala en el contenedor y vuelve a comprobarla.",
+            "unwritable": "Revisa los permisos de la carpeta y si está montada como solo lectura.",
+            "below_reserve": "Libera espacio en la unidad, reduce la reserva en «Límites» o elige una unidad más grande.",
+            "not_mounted": "Monta el disco y hazlo accesible en el contenedor; después vuelve a comprobar.",
+            "media": "Elige una carpeta fuera de las bibliotecas.",
+            "config": "Elige una carpeta fuera de /config.",
+            "same": "Aquí no cambia nada. Elige otra carpeta.",
+            "other_server": "Elige otra carpeta. Slouchcat nunca adopta una carpeta con búferes de otra ubicación, ni siquiera con confirmación.",
+            "not_responding": "Revisa la conexión con el disco o con el recurso de red y vuelve a comprobar.",
+            "other": "Soluciónalo en el servidor y vuelve a comprobar, o elige otra carpeta."
+          },
+          "notResponding": "La unidad no responde. Revisa la conexión y vuelve a comprobar la carpeta.",
+          "notRespondingNote": "no responde",
+          "needsConfirmation": "Todas las comprobaciones superadas. La carpeta necesita tu confirmación.",
+          "renewal": {
+            "titleDrive": "¿Está montado el disco correcto?",
+            "titleMarker": "La carpeta pertenece a otra ubicación de almacenamiento",
+            "reason": {
+              "no_proof": "Falta el archivo marcador con el que Slouchcat reconoce la carpeta. El tipo y el número de dispositivo de la unidad coinciden, pero eso no demuestra nada: otro disco puede haber recibido el mismo número.",
+              "other_device": "Falta el archivo marcador y la unidad tiene un número de dispositivo distinto del que tenía al configurar la ubicación. Puede ser otro disco, o el mismo después de volver a montarlo.",
+              "other_file_system": "El sistema de archivos no es el mismo que al configurar la ubicación. Suele pasar cuando falta un disco de red y debajo está el disco local.",
+              "other_marker": "La carpeta contiene el archivo marcador de otra ubicación de almacenamiento, probablemente de otro servidor. No contiene ningún búfer.",
+              "other": "No es seguro que la carpeta sea la misma que al configurar la ubicación."
+            },
+            "now": "Sistema de archivos actual",
+            "before": "Sistema de archivos inicial",
+            "warnTitle": "¿Falta un disco? Móntalo primero; no vuelvas a configurar.",
+            "warn": "Si falta un disco, esta carpeta es el disco de debajo. Monta el disco y vuelve a comprobar. Confirma solo si exactamente esta carpeta es la correcta.",
+            "markerWarnTitle": "¿Otro servidor sigue usando la carpeta?",
+            "markerWarn": "En ese caso, elige otra carpeta. Confirma solo si ya nadie la necesita.",
+            "confirmLabel": "Confirmación",
+            "confirm": "Esta es la carpeta correcta en el disco correcto. Slouchcat puede configurarla para Timeshift.",
+            "required": "Confirma primero que está montado el disco correcto.",
+            "changed": "La carpeta ha cambiado desde la comprobación, por ejemplo porque se ha montado un disco. Vuelve a comprobarla."
           }
         }
       }

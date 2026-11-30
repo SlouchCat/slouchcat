@@ -4285,15 +4285,19 @@
           },
           "full": {
             "title": "“Zaman kaydırma” depolama konumu dolu",
-            "body": "Boş alan rezerve ulaştı. Slouchcat ara belleklere yazmayı durdurur; yeni izleyiciler zaman kaydırması olmadan izler. Canlı yayın sürer. Yer açın: yeni ara bellekler 60 saniye sonra kendiliğinden başlar."
+            "body": "Boş alan rezerve ulaştı. Slouchcat en büyük ara bellekleri kısaltır, ancak asla 5 dakikanın altına indirmez. Her ara bellek için 5 dakikalık yer yoksa bazı ara bellekler sona erer ve bunlarda geride kalmış ya da duraklatmış olanlar canlı yayına geçer. Yeni izleyiciler zaman kaydırması olmadan izler. Canlı yayın sürer. Yer açın: 60 saniye boyunca yeterli yer olduğunda yeni ara bellekler kendiliğinden başlar."
           },
           "missing": {
             "title": "“Zaman kaydırma” depolama konumu bulunamıyor",
-            "body": "Slouchcat klasörü, işaret dosyasını ya da kurulumun yapıldığı sürücüyü bulamıyor. Bir sürücü bağlı olmayabilir. Slouchcat ne alttaki diske ne de başka bir klasöre yazar. Herkes zaman kaydırması olmadan canlı izlemeye devam eder. Sürücü geri geldiğinde yeni ara bellekler 60 saniye sonra kendiliğinden başlar. Yalnızca işaret dosyası eksikse, örneğin önbellek boşaltıldıktan sonra, konumu “Konumu değiştir…” ile yeniden kurun."
+            "body": "Slouchcat klasörü, işaret dosyasını (Slouchcat klasörü bu dosyadan tanır) ya da kurulumun yapıldığı sürücüyü bulamıyor. Bir sürücü bağlı olmayabilir. Slouchcat ne alttaki diske ne de başka bir klasöre yazar. Herkes zaman kaydırması olmadan canlı izlemeye devam eder. Sürücü geri geldiğinde yeni ara bellekler 60 saniye sonra kendiliğinden başlar. Bir sürücü eksikse önce onu bağlayın. Yalnızca işaret dosyası eksikse, örneğin önbellek boşaltıldıktan sonra, konumu “Konumu değiştir…” ile yeniden kurun."
           },
           "unwritable": {
             "title": "“Zaman kaydırma” depolama konumuna yazılamıyor",
             "body": "Slouchcat klasörde dosya oluşturamıyor ve başka bir klasöre geçmiyor. Herkes zaman kaydırması olmadan canlı izlemeye devam eder. Klasörün izinlerini kontrol edin. Konum 60 saniye boyunca sorunsuz olduktan sonra yeni ara bellekler kendiliğinden başlar."
+          },
+          "notResponding": {
+            "title": "“Zaman kaydırma” depolama konumu yanıt vermiyor",
+            "body": "Sürücü 20 saniyeden uzun süredir yanıt vermiyor; örneğin takılan bir ağ paylaşımı. Bu sürede yeni ara bellek parçaları ve yeni ara bellekler oluşmaz. Canlı yayın sürer. Sürücü 75 saniyeden uzun süre yanıt vermezse konum eksik sayılır ve ara bellekleri sona erer."
           }
         },
         "minutes_one": "{{count}} dakika",
@@ -4314,7 +4318,7 @@
           "fits": "Kapasite",
           "fitsValue_one": "{{number}} dolu ara bellek",
           "fitsValue_other": "{{number}} dolu ara bellek",
-          "fitsNote": "üst sınır içinde",
+          "fitsNote": "üst sınır ve boş alan içinde",
           "card": "Ayarlar",
           "maxMinutes": "İzleyici başına en uzun zaman kaydırma",
           "maxMinutesHelp": "Bir izleyici en fazla bu kadar geri sarabilir; kanala girdiği andan öncesine asla gidemez. Değişiklik hemen, çalışan ara belleklerde de geçerli olur.",
@@ -4330,7 +4334,6 @@
           "capAboveTitle": "Üst sınır, mevcut alandan büyük",
           "capAbove": "Ara bellekler için yalnızca {{room}} yer var. Üst sınırı yine de kaydedebilirsiniz. Önce rezerv devreye girer: Slouchcat, boş kalması gereken alana asla yazmaz.",
           "reached": "Üst sınıra ulaşıldığında",
-          "reachedHelp": "Slouchcat önce en büyük ara belleğin en eski bölümünü kısaltır, ama ara belleği asla 5 dakikanın altına indirmez. Etkilenen izleyiciler daha kısa geri sarma sınırını görür. Bu yetmezse yeni izleyiciler zaman kaydırması olmadan izler. Canlı yayın sürer.",
           "rights": "Zaman kaydırmayı kimler kullanabilir",
           "rightsHelp": "Bunu hesap başına belirlersiniz; ana profil kendi profilleri adına karar verir.",
           "rightsValue_one": "Canlı TV’li {{count}} hesaptan {{number}} tanesi",
@@ -4338,7 +4341,17 @@
           "toAccounts": "Hesaplara git",
           "saved": "Zaman kaydırma kaydedildi.",
           "missing": "Bu sunucu zaman kaydırma ayarlarını sunmuyor.",
-          "reachedSummary": "önce en büyük ara bellek kısaltılır"
+          "reachedSummary": "asla 5 dakikanın altına inmez, önce en büyük ara bellek",
+          "principleSummary": "izleyici başına bir ara bellek, arşiv yok",
+          "reachedShorten": "Slouchcat önce en büyük ara belleğin en eski parçasını siler, ardından yine o an en büyük olanınkini; hiçbir ara bellek 5 dakikanın altına inmez. Etkilenen izleyiciler daha kısa bir geri sarma sınırı görür.",
+          "reachedEnd": "Her ara bellek için 5 dakikalık yer yoksa Slouchcat bazı ara bellekleri en büyüğünden başlayarak sonlandırır. Bunlarda geride kalmış ya da duraklatmış olanlar canlı yayına geçer.",
+          "reachedWait": "Her ara bellek için 5 dakikalık yer var ama sonraki parça için yoksa Slouchcat yeniden yer açılana kadar yeni parça yazmaz. Ara bellek bunun için kısaltılmaz.",
+          "reachedNew": "Yeni izleyiciler yalnızca her ara bellek için 5 dakikalık yer ve biraz pay varsa ara bellek alır. Aksi halde zaman kaydırması olmadan izlerler; buna karşılık çalışan hiçbir ara bellek onlar yüzünden sona ermez.",
+          "reachedLive": "Canlı yayın her durumda sürer.",
+          "shorterTitle": "Çalışan ara bellekler kısalır",
+          "shorter": "Kaydettiğinizde Slouchcat çalışan ara belleklerde {{duration}} süresinden eski olan her şeyi siler.",
+          "capBelowTitle": "Üst sınır, ara belleklerin şu an kapladığı alanın altında",
+          "capBelow": "Ara bellekler {{used}} yer kaplıyor. Kaydettiğinizde Slouchcat en büyük ara bellekten başlayarak en eski parçaları siler; hiçbir ara bellek 5 dakikanın altına inmez. Bu yetmezse bazı ara bellekler sona erer. Canlı yayın sürer."
         },
         "location": {
           "startBuffer": "Başlatma ara belleği",
@@ -4355,11 +4368,12 @@
           "kinds": {
             "memory": "RAM diski (tmpfs)",
             "network": "Ağ sürücüsü ({{type}})",
-            "unknown": "bilinmiyor"
+            "unknown": "bilinmiyor",
+            "local": "Yerel sürücü ({{type}})"
           },
           "free": "Sürücüde boş",
           "freeOf": "{{total}} içinden {{free}}",
-          "reserve": "Her zaman boş kalır",
+          "reserve": "Rezerv (her zaman boş kalır)",
           "buffers": "Çalışan ara bellekler",
           "lastCheck": "Son denetim",
           "check": "Denetle",
@@ -4367,12 +4381,13 @@
           "checked": "“Zaman kaydırma” depolama konumu denetlendi: {{state}}.",
           "change": "Konumu değiştir…",
           "changeCap": "Üst sınırı değiştir",
-          "none": "Zaman kaydırma için bir depolama konumu kurulmamış. Yeni izleyiciler zaman kaydırması olmadan izler. Bir klasör seçin."
+          "none": "Zaman kaydırma için bir depolama konumu kurulmamış. Yeni izleyiciler zaman kaydırması olmadan izler. Bir klasör seçin.",
+          "notResponding": "Yanıt vermiyor"
         },
         "limits": {
           "title": "Rezerv ve dolu sürücüler",
           "summary": "{{reserve}} boş kalır",
-          "reserve": "“Sınırlar” altında ayarlanan rezerv her zaman boş kalır; varsayılan olarak 5 GB ile sürücünün %5’inden büyük olanıdır. Bunun altında Slouchcat yeni ara bellek parçaları yazmaz.",
+          "reserve": "Rezerv, sunucunun ve diğer programların çalışmaya devam edebilmesi için sürücüde her zaman boş kalan alandır. Bunu “Sınırlar” altında ayarlarsınız; varsayılan olarak 5 GB ile sürücünün %5’inden büyük olanıdır. Bunun altında Slouchcat yeni ara bellek parçaları yazmaz: en büyük ara bellekleri kısaltır, asla 5 dakikanın altına indirmez; bu da yetmezse bazı ara bellekler sona erer.",
           "warn": "Slouchcat, boş alan rezerv ile sürücünün ek %10’unun toplamının altına düştüğünde uyarır. Bu eşik sabittir.",
           "fallback": "Slouchcat yalnızca seçtiğiniz klasöre yazar. Klasör doluysa ya da yoksa başka bir yere geçmez: canlı yayın zaman kaydırması olmadan sürer ve yöneticilere bir bildirim gider."
         },
@@ -4400,7 +4415,8 @@
           "running": "Temizleniyor…",
           "done_one": "{{number}} sahipsiz ara bellek silindi ({{size}}).",
           "done_other": "{{number}} sahipsiz ara bellek silindi ({{size}}).",
-          "doneNone": "Temizlenecek bir şey yoktu."
+          "doneNone": "Temizlenecek bir şey yoktu.",
+          "notResponding": "Bir depolama konumu yanıt vermedi. Orada hâlâ dosyalar olabilir; Slouchcat konum yeniden yanıt verir vermez bunları temizler."
         },
         "move": {
           "title": "“Zaman kaydırma” depolama konumunu değiştir",
@@ -4441,21 +4457,23 @@
             "other": "Başka denetim ({{name}})"
           },
           "spaceDetail": "{{free}} boş, bunun {{reserve}} kadarı her zaman boş kalır",
-          "whyTitle": "Değişiklik neden yapılamıyor?",
-          "whyNext": "Bunu sunucuda düzeltip yeniden denetleyin ya da başka bir klasör seçin.",
+          "whyTitle": "Neler yapabilirsiniz",
           "again": "Yeniden denetle",
           "code": {
             "missing": "Slouchcat klasörü bulamıyor ya da açamıyor.",
-            "unwritable": "Slouchcat klasörde dosya oluşturamıyor. İzinlerini ve salt okunur bağlanıp bağlanmadığını kontrol edin.",
+            "unwritable": "Slouchcat klasörde dosya oluşturamıyor.",
             "below_reserve": "Boş alan rezervi aşmıyor.",
             "not_mounted": "Burada bağlı bir sürücü yok. Slouchcat alttaki diske asla yazmaz.",
             "media": "Klasör, bir kitaplığın klasörüyle çakışıyor.",
             "config": "Klasör /config ile çakışıyor.",
-            "same": "Zaman kaydırma zaten bu klasörü kullanıyor.",
-            "other": "Denetim başarısız ({{code}})."
+            "same": "Zaman kaydırma zaten bu klasörü kullanıyor, başka bir yol üzerinden de olsa.",
+            "other": "Denetim başarısız ({{code}}).",
+            "other_server": "Klasörde başka bir depolama konumuna, büyük olasılıkla başka bir sunucuya ait ara bellekler var.",
+            "not_responding": "Sürücü 20 saniyedir yanıt vermiyor.",
+            "belowReserveNumbers": "Yalnızca {{free}} boş, ancak {{reserve}} her zaman boş kalmalı."
           },
           "tmpfsTitle": "RAM diski: yalnızca kısa ara bellekler ve az izleyici için",
-          "tmpfs": "İçeriği kapsayıcının bellek kullanımına dahildir. 8 Mbit/sn hızında {{size}}, tüm izleyiciler için toplam yaklaşık {{minutes}} dakika alır.",
+          "tmpfs": "İçeriği kapsayıcının bellek kullanımına dahildir. {{size}} alanın {{room}} kadarı rezervin üstünde kalır ve üst sınır {{cap}} kadarına izin verir. Bu, 8 Mbit/sn hızında tüm izleyiciler için toplam yaklaşık {{minutes}} dakikaya yeter.",
           "networkTitle": "Ağ sürücüsü: mümkün, ama önerilmez",
           "network": "Bağlantı bir an kesilirse ara bellekte boşluk oluşur. Sunucuda bir SSD önerilir.",
           "contents": "Çalışan ara bellekler bitene kadar eski konumda kalır. Yenileri yeni konumda oluşur.",
@@ -4473,11 +4491,54 @@
           "renew": {
             "label": "Burada yeniden kur",
             "check": "Konum bulunamıyor ve yeniden kurulabilir",
-            "contents": "Slouchcat bu klasörde yeni bir işaret dosyası oluşturur. Bulunamayan konumda artık çalışan ara bellek yok. Konum 60 saniye boyunca sorunsuz olduktan sonra yeni ara bellekler kendiliğinden başlar.",
+            "contents": "Slouchcat bu klasörde yeni bir işaret dosyası, yani klasörü tanımasını sağlayan küçük bir dosya oluşturur. Eksik konumda zaten hiçbir ara bellek çalışmıyor. Konum 60 saniye boyunca sorunsuz olduktan sonra yeni ara bellekler kendiliğinden başlar.",
             "confirm": "Slouchcat zaman kaydırmayı şu klasörde yeniden kurar:",
             "submit": "Yeniden kur",
             "submitting": "Kuruluyor…",
-            "done": "Zaman kaydırma {{path}} içinde yeniden kuruldu."
+            "done": "Zaman kaydırma {{path}} içinde yeniden kuruldu.",
+            "title": "“Zaman kaydırma” depolama konumunu yeniden kur",
+            "steps": {
+              "folder": "Klasör",
+              "checks": "Denetimler",
+              "contents": "Ne olacak",
+              "confirm": "Yeniden kur"
+            }
+          },
+          "fix": {
+            "missing": "Klasörü oluşturun ya da kapsayıcıya bağlayın, sonra yeniden denetleyin.",
+            "unwritable": "Klasörün izinlerini ve salt okunur bağlanıp bağlanmadığını kontrol edin.",
+            "below_reserve": "Sürücüde yer açın, rezervi “Sınırlar” altında düşürün ya da daha büyük bir sürücü seçin.",
+            "not_mounted": "Sürücüyü bağlayın ve kapsayıcıda kullanılabilir yapın, sonra yeniden denetleyin.",
+            "media": "Kitaplıkların dışında bir klasör seçin.",
+            "config": "/config dışında bir klasör seçin.",
+            "same": "Burada hiçbir şey değişmez. Başka bir klasör seçin.",
+            "other_server": "Başka bir klasör seçin. Slouchcat, başka bir konuma ait ara bellekler içeren bir klasörü onayla bile asla devralmaz.",
+            "not_responding": "Sürücüye ya da ağ paylaşımına olan bağlantıyı kontrol edin, sonra yeniden denetleyin.",
+            "other": "Sorunu sunucuda giderip yeniden denetleyin ya da başka bir klasör seçin."
+          },
+          "notResponding": "Sürücü yanıt vermiyor. Bağlantıyı, ardından klasörü yeniden denetleyin.",
+          "notRespondingNote": "yanıt vermiyor",
+          "needsConfirmation": "Tüm denetimler geçildi. Klasör için onayınız gerekiyor.",
+          "renewal": {
+            "titleDrive": "Doğru sürücü bağlı mı?",
+            "titleMarker": "Klasör başka bir depolama konumuna ait",
+            "reason": {
+              "no_proof": "Slouchcat’in klasörü tanıdığı işaret dosyası eksik. Sürücünün türü ve aygıt numarası eşleşiyor, ancak bu hiçbir şey kanıtlamaz: başka bir disk de bu numarayı almış olabilir.",
+              "other_device": "İşaret dosyası eksik ve sürücünün aygıt numarası kurulumdakinden farklı. Bu başka bir disk ya da yeniden bağlanmış aynı disk olabilir.",
+              "other_file_system": "Dosya sistemi kurulumdakinden farklı. Bir ağ sürücüsü eksik olduğunda ve altındaki yerel disk göründüğünde genellikle böyle olur.",
+              "other_marker": "Klasörde başka bir depolama konumunun, büyük olasılıkla başka bir sunucunun işaret dosyası var. İçinde ara bellek yok.",
+              "other": "Klasörün kurulumdakiyle aynı olduğu kesin değil."
+            },
+            "now": "Şu anki dosya sistemi",
+            "before": "Kurulumdaki dosya sistemi",
+            "warnTitle": "Sürücü mü eksik? Önce bağlayın, yeniden kurmayın.",
+            "warn": "Bir sürücü eksikse bu klasör, altındaki disktir. Sürücüyü bağlayıp yeniden denetleyin. Yalnızca doğru klasör tam olarak buysa onaylayın.",
+            "confirmLabel": "Onay",
+            "confirm": "Bu, doğru sürücüdeki doğru klasör. Slouchcat onu zaman kaydırma için kurabilir.",
+            "required": "Önce doğru sürücünün bağlı olduğunu onaylayın.",
+            "changed": "Klasör denetimden bu yana değişti; örneğin bir sürücü bağlandı. Klasörü yeniden denetleyin.",
+            "markerWarnTitle": "Klasörü başka bir sunucu hâlâ kullanıyor mu?",
+            "markerWarn": "Öyleyse başka bir klasör seçin. Yalnızca artık kimse ona ihtiyaç duymuyorsa onaylayın."
           }
         }
       }

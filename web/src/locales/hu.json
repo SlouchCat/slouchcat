@@ -4285,15 +4285,19 @@
           },
           "full": {
             "title": "Az „Időeltolás” tárolási hely tele van",
-            "body": "A szabad hely elérte a tartalékot. A Slouchcat nem ír tovább a pufferekbe; az új nézők időeltolás nélkül nézik az adást. Az élő adás megy tovább. Szabadítson fel helyet: az új pufferek 60 másodperc után maguktól elindulnak."
+            "body": "A szabad hely elérte a tartalékot. A Slouchcat lerövidíti a legnagyobb puffereket, de soha nem 5 perc alá. Ha a hely pufferenként 5 percre sem elég, egyes pufferek leállnak, és aki bennük lemaradva nézett vagy szüneteltetett, az élő adásra ugrik. Az új nézők időeltolás nélkül néznek. Az élő adás megy tovább. Szabadítson fel helyet: ha 60 másodpercig elég hely van, az új pufferek maguktól elindulnak."
           },
           "missing": {
             "title": "Az „Időeltolás” tárolási hely hiányzik",
-            "body": "A Slouchcat nem találja a mappát, annak jelölőfájlját vagy az eddigi adathordozót. Lehet, hogy egy meghajtó nincs csatlakoztatva. A Slouchcat sem a csatlakoztatási pont alatti lemezre, sem más mappába nem ír. Mindenki élőben, időeltolás nélkül nézi tovább az adást. Ha a meghajtó visszatér, az új pufferek 60 másodperc után maguktól elindulnak. Ha csak a jelölőfájl hiányzik, például a gyorsítótár kiürítése után, állítsa be újra a helyet a „Hely módosítása…” gombbal."
+            "body": "A Slouchcat nem találja a mappát, annak jelölőfájlját (erről ismeri fel a Slouchcat a mappát) vagy az eddigi adathordozót. Lehet, hogy egy meghajtó nincs csatlakoztatva. A Slouchcat sem a csatlakoztatási pont alatti lemezre, sem más mappába nem ír. Mindenki élőben, időeltolás nélkül nézi tovább az adást. Ha a meghajtó visszatér, az új pufferek 60 másodperc után maguktól elindulnak. Ha hiányzik egy meghajtó, először azt csatlakoztassa. Ha csak a jelölőfájl hiányzik, például a gyorsítótár kiürítése után, állítsa be újra a helyet a „Hely módosítása…” gombbal."
           },
           "unwritable": {
             "title": "Az „Időeltolás” tárolási helyre nem lehet írni",
             "body": "A Slouchcat nem tud fájlokat létrehozni a mappában, és nem vált másik mappára. Mindenki élőben, időeltolás nélkül nézi tovább az adást. Ellenőrizze a mappa jogosultságait. Ha a hely 60 másodpercig rendben van, az új pufferek maguktól elindulnak."
+          },
+          "notResponding": {
+            "title": "Az „Időeltolás” tárolási hely nem válaszol",
+            "body": "Az adathordozó több mint 20 másodperce nem válaszol, például egy hálózati megosztás elakadt. Addig nem jönnek létre új pufferrészek és új pufferek. Az élő adás megy tovább. Ha 75 másodpercnél tovább nem válaszol, a hely hiányzónak számít, és a pufferei leállnak."
           }
         },
         "minutes_one": "{{count}} perc",
@@ -4314,7 +4318,7 @@
           "fits": "Ennyi fér el",
           "fitsValue_one": "{{number}} teli puffer",
           "fitsValue_other": "{{number}} teli puffer",
-          "fitsNote": "a korláton belül",
+          "fitsNote": "a korláton és a szabad helyen belül",
           "card": "Beállítások",
           "maxMinutes": "Legnagyobb időeltolás nézőnként",
           "maxMinutesHelp": "Egy néző legfeljebb ennyit tekerhet vissza, de soha nem a behangolása elé. A módosítás azonnal érvényes, a futó pufferekre is.",
@@ -4330,7 +4334,6 @@
           "capAboveTitle": "A korlát nagyobb, mint a rendelkezésre álló hely",
           "capAbove": "Pufferekre csak {{room}} hely van. A korlátot ennek ellenére elmentheti. Előbb a tartalék lép életbe: a Slouchcat soha nem ír abba a helybe, amelynek szabadnak kell maradnia.",
           "reached": "Ha a pufferek elérik a korlátot",
-          "reachedHelp": "A Slouchcat először a legnagyobb puffer legrégebbi részét rövidíti, de a puffert soha nem 5 perc alá. Az érintett nézők rövidebb visszatekerési határt látnak. Ha ez nem elég, az új nézők időeltolás nélkül nézik az adást. Az élő adás megy tovább.",
           "rights": "Ki használhatja az időeltolást",
           "rightsHelp": "Ezt fiókonként állítja be; a fő profil dönt a saját profiljairól.",
           "rightsValue_one": "{{number}} / {{count}} fiók Élő TV-vel",
@@ -4338,7 +4341,17 @@
           "toAccounts": "A fiókokhoz",
           "saved": "Az időeltolás beállításai mentve.",
           "missing": "Ez a kiszolgáló nem ad időeltolási beállításokat.",
-          "reachedSummary": "a legnagyobb puffer lesz rövidebb először"
+          "reachedSummary": "soha nem 5 perc alá, a legnagyobb puffer először",
+          "principleSummary": "nézőnként egy puffer, archívum nincs",
+          "reachedShorten": "A Slouchcat először a legnagyobb puffer legrégebbi részét rövidíti le, majd ismét a mindenkori legnagyobbét, de soha nem 5 perc alá. Az érintett nézők kevésbé tudnak visszatekerni.",
+          "reachedEnd": "Ha a hely pufferenként 5 percre sem elég, a Slouchcat leállít egyes puffereket, a legnagyobbat először. Aki bennük lemaradva nézett vagy szüneteltetett, az élő adásra ugrik.",
+          "reachedWait": "Ha a hely pufferenként 5 percre elég, de a következő részre már nem, a Slouchcat nem ír új részt, amíg ismét fel nem szabadul hely. A puffert emiatt nem rövidíti le.",
+          "reachedNew": "Az új nézők csak akkor kapnak puffert, ha minden pufferhez van hely 5 percre és egy kis ráhagyásra. Különben időeltolás nélkül néznek; cserébe miattuk soha nem áll le futó puffer.",
+          "reachedLive": "Az élő adás mindenképp megy tovább.",
+          "shorterTitle": "A futó pufferek rövidebbek lesznek",
+          "shorter": "Mentéskor a Slouchcat a futó pufferekből mindent töröl, ami régebbi, mint {{duration}}.",
+          "capBelowTitle": "A korlát kisebb, mint amennyit a pufferek most foglalnak",
+          "capBelow": "A pufferek {{used}} helyet foglalnak. Mentéskor a Slouchcat törli a legrégebbi részeiket, a legnagyobb puffert először, de soha nem 5 perc alá. Ha ez nem elég, egyes pufferek leállnak. Az élő adás megy tovább."
         },
         "location": {
           "startBuffer": "Indítási puffer",
@@ -4355,11 +4368,12 @@
           "kinds": {
             "memory": "RAM-lemez (tmpfs)",
             "network": "Hálózati meghajtó ({{type}})",
-            "unknown": "ismeretlen"
+            "unknown": "ismeretlen",
+            "local": "Helyi meghajtó ({{type}})"
           },
           "free": "Szabad az adathordozón",
           "freeOf": "{{free}} / {{total}}",
-          "reserve": "Mindig szabad marad",
+          "reserve": "Tartalék (mindig szabad marad)",
           "buffers": "Futó pufferek",
           "lastCheck": "Utolsó ellenőrzés",
           "check": "Ellenőrzés",
@@ -4367,12 +4381,13 @@
           "checked": "Az „Időeltolás” tárolási hely ellenőrizve: {{state}}.",
           "change": "Hely módosítása…",
           "changeCap": "Korlát módosítása",
-          "none": "Az időeltoláshoz nincs tárolási hely beállítva. Az új nézők időeltolás nélkül nézik az adást. Válasszon egy mappát."
+          "none": "Az időeltoláshoz nincs tárolási hely beállítva. Az új nézők időeltolás nélkül nézik az adást. Válasszon egy mappát.",
+          "notResponding": "Nem válaszol"
         },
         "limits": {
           "title": "Tartalék és teli adathordozók",
           "summary": "Szabadon marad: {{reserve}}",
-          "reserve": "Mindig szabadon marad a „Határok” alatt beállított tartalék, alapértelmezés szerint 5 GB és az adathordozó 5%-a közül a nagyobb. Ez alatt a Slouchcat nem ír új pufferrészeket.",
+          "reserve": "A tartalék az a hely, amely az adathordozón mindig szabadon marad, hogy a szerver és más programok tovább működhessenek. A „Határok” alatt állíthatja be; alapértelmezés szerint 5 GB és az adathordozó 5%-a közül a nagyobb. Ez alatt a Slouchcat nem ír új pufferrészeket: lerövidíti a legnagyobb puffereket, de soha nem 5 perc alá, és ha ez nem elég, egyes pufferek leállnak.",
           "warn": "A Slouchcat figyelmeztet, ha kevesebb a szabad hely, mint a tartalék plusz az adathordozó további 10%-a. Ez a küszöb rögzített.",
           "fallback": "A Slouchcat csak a kiválasztott mappába ír. Ha az tele van vagy hiányzik, nem vált másikra: az élő adás időeltolás nélkül megy tovább, az adminisztrátorok pedig értesítést kapnak."
         },
@@ -4400,7 +4415,8 @@
           "running": "Takarítás…",
           "done_one": "{{number}} árva puffer törölve ({{size}}).",
           "done_other": "{{number}} árva puffer törölve ({{size}}).",
-          "doneNone": "Nem volt mit takarítani."
+          "doneNone": "Nem volt mit takarítani.",
+          "notResponding": "Egy tárolási hely nem válaszolt. Ott még lehetnek fájlok; a Slouchcat eltakarítja őket, amint a hely ismét válaszol."
         },
         "move": {
           "title": "Az „Időeltolás” tárolási hely módosítása",
@@ -4441,21 +4457,23 @@
             "other": "További ellenőrzés ({{name}})"
           },
           "spaceDetail": "{{free}} szabad, ebből {{reserve}} mindig szabad marad",
-          "whyTitle": "Miért nem lehetséges a váltás?",
-          "whyNext": "Hárítsa el a kiszolgálón, és ellenőrizze újra, vagy válasszon másik mappát.",
+          "whyTitle": "Mit tehet",
           "again": "Ellenőrzés újra",
           "code": {
             "missing": "A Slouchcat nem találja a mappát, vagy nem tudja megnyitni.",
-            "unwritable": "A Slouchcat nem tud fájlt létrehozni a mappában. Ellenőrizze a jogosultságait, és hogy nincs-e csak olvashatóként csatlakoztatva.",
+            "unwritable": "A Slouchcat nem tud fájlt létrehozni a mappában.",
             "below_reserve": "A szabad hely nem haladja meg a tartalékot.",
             "not_mounted": "Itt nincs csatlakoztatva adathordozó. A Slouchcat soha nem ír a csatlakoztatási pont alatti lemezre.",
             "media": "A mappa átfedésben van egy könyvtár mappájával.",
             "config": "A mappa átfedésben van a /config mappával.",
-            "same": "Az időeltolás már ebben a mappában van.",
-            "other": "Az ellenőrzés sikertelen ({{code}})."
+            "same": "Az időeltolás már ebben a mappában van, akár más elérési úton is.",
+            "other": "Az ellenőrzés sikertelen ({{code}}).",
+            "other_server": "A mappában egy másik tárolási hely pufferei vannak, valószínűleg egy másik szerveréi.",
+            "not_responding": "Az adathordozó 20 másodperce nem válaszol.",
+            "belowReserveNumbers": "Csak {{free}} szabad, de mindig {{reserve}} helynek kell szabadon maradnia."
           },
           "tmpfsTitle": "RAM-lemez: csak rövid pufferekhez és kevés nézőhöz",
-          "tmpfs": "A tartalma beleszámít a tároló memóriájába. 8 Mbit/s mellett {{size}} kb. {{minutes}} percre elég, az összes nézőre együttvéve.",
+          "tmpfs": "A tartalma beleszámít a tároló memóriájába. A teljes {{size}} méretből a tartalék fölött {{room}} marad, a korlát pedig {{cap}} helyet enged. 8 Mbit/s mellett ez kb. {{minutes}} percre elég, az összes nézőre együttvéve.",
           "networkTitle": "Hálózati meghajtó: lehetséges, de nem ajánlott",
           "network": "Ha a kapcsolat egy pillanatra megszakad, a pufferben rés keletkezik. A kiszolgálóban lévő SSD ajánlott.",
           "contents": "A futó pufferek a régi helyen maradnak, amíg véget nem érnek. Az újak az új helyen jönnek létre.",
@@ -4473,11 +4491,54 @@
           "renew": {
             "label": "Újbóli beállítás itt",
             "check": "A hely hiányzik, és újra beállítható",
-            "contents": "A Slouchcat új jelölőfájlt hoz létre ebben a mappában. A hiányzó helyen már nem fut puffer. Ha a hely 60 másodpercig rendben van, az új pufferek maguktól elindulnak.",
+            "contents": "A Slouchcat új jelölőfájlt hoz létre ebben a mappában: egy kis fájlt, amelyről felismeri a mappát. A hiányzó helyen már nem fut puffer. Ha a hely 60 másodpercig rendben van, az új pufferek maguktól elindulnak.",
             "confirm": "A Slouchcat újra beállítja az időeltolást ebben a mappában:",
             "submit": "Újbóli beállítás",
             "submitting": "Beállítás…",
-            "done": "Az időeltolás újra be van állítva. Hely: {{path}}"
+            "done": "Az időeltolás újra be van állítva. Hely: {{path}}",
+            "title": "Az „Időeltolás” tárolási hely újbóli beállítása",
+            "steps": {
+              "folder": "Mappa",
+              "checks": "Ellenőrzések",
+              "contents": "Mi történik",
+              "confirm": "Újbóli beállítás"
+            }
+          },
+          "fix": {
+            "missing": "Hozza létre a mappát, vagy csatlakoztassa a tárolóba, majd ellenőrizze újra.",
+            "unwritable": "Ellenőrizze a mappa jogosultságait, és hogy nincs-e csak olvashatóként csatlakoztatva.",
+            "below_reserve": "Szabadítson fel helyet az adathordozón, csökkentse a tartalékot a „Határok” alatt, vagy válasszon nagyobb adathordozót.",
+            "not_mounted": "Csatlakoztassa a meghajtót, tegye elérhetővé a tárolóban, majd ellenőrizze újra.",
+            "media": "Válasszon a könyvtárakon kívüli mappát.",
+            "config": "Válasszon a /config mappán kívüli mappát.",
+            "same": "Itt semmi sem változik. Válasszon másik mappát.",
+            "other_server": "Válasszon másik mappát. Más hely puffereit tartalmazó mappát a Slouchcat soha nem vesz át, megerősítéssel sem.",
+            "not_responding": "Ellenőrizze a kapcsolatot a meghajtóval vagy a hálózati megosztással, majd ellenőrizze újra.",
+            "other": "Hárítsa el a hibát a szerveren, és ellenőrizze újra, vagy válasszon másik mappát."
+          },
+          "notResponding": "Az adathordozó nem válaszol. Ellenőrizze a kapcsolatot, majd ellenőrizze újra a mappát.",
+          "notRespondingNote": "nem válaszol",
+          "needsConfirmation": "Minden ellenőrzés sikeres. A mappához megerősítés szükséges.",
+          "renewal": {
+            "titleDrive": "A megfelelő meghajtó van csatlakoztatva?",
+            "titleMarker": "A mappa egy másik tárolási helyhez tartozik",
+            "reason": {
+              "no_proof": "Hiányzik a jelölőfájl, amelyről a Slouchcat felismeri a mappát. Az adathordozó típusa és eszközszáma egyezik, ez azonban semmit sem bizonyít: egy másik lemez is kaphatta ugyanezt a számot.",
+              "other_device": "A jelölőfájl hiányzik, és az adathordozó eszközszáma más, mint a beállításkor. Ez lehet egy másik lemez, vagy ugyanaz újracsatlakoztatás után.",
+              "other_file_system": "A fájlrendszer más, mint a beállításkor. Általában ez a helyzet, ha egy hálózati meghajtó hiányzik, és alatta a helyi lemez van.",
+              "other_marker": "A mappában egy másik tárolási hely jelölőfájlja van, valószínűleg egy másik szerveré. Puffer nincs benne.",
+              "other": "Nem biztos, hogy a mappa ugyanaz, mint a beállításkor."
+            },
+            "now": "Fájlrendszer most",
+            "before": "Fájlrendszer beállításkor",
+            "warnTitle": "Hiányzik egy meghajtó? Először csatlakoztassa, ne állítsa be újra.",
+            "warn": "Ha hiányzik egy meghajtó, ez a mappa a csatlakoztatási pont alatti lemez. Csatlakoztassa a meghajtót, és ellenőrizze újra. Csak akkor erősítse meg, ha pontosan ez a mappa a megfelelő.",
+            "markerWarnTitle": "Használja még egy másik szerver a mappát?",
+            "markerWarn": "Akkor válasszon másik mappát. Csak akkor erősítse meg, ha már senkinek sincs rá szüksége.",
+            "confirmLabel": "Megerősítés",
+            "confirm": "Ez a megfelelő mappa a megfelelő meghajtón. A Slouchcat beállíthatja az időeltoláshoz.",
+            "required": "Először erősítse meg, hogy a megfelelő meghajtó van csatlakoztatva.",
+            "changed": "A mappa az ellenőrzés óta megváltozott, például mert csatlakoztattak egy meghajtót. Ellenőrizze újra."
           }
         }
       }

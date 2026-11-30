@@ -4285,15 +4285,19 @@
           },
           "full": {
             "title": "Lagerplaceringen »Timeshift« er fuld",
-            "body": "Den ledige plads har nået reserven. Slouchcat skriver ikke længere til bufferne; nye seere ser uden tidsforskydning. Live-visningen fortsætter. Frigør plads: Efter 60 sekunder starter nye buffere af sig selv."
+            "body": "Den ledige plads har nået reserven. Slouchcat afkorter de største buffere, aldrig til under 5 minutter. Er der ikke plads til 5 minutter pr. buffer, stopper enkelte buffere, og den, der var bagud eller havde sat på pause i dem, springer til live. Nye seere ser uden tidsforskydning. Live-visningen fortsætter. Frigør plads: Når der har været nok plads i 60 sekunder, starter nye buffere af sig selv."
           },
           "missing": {
             "title": "Lagerplaceringen »Timeshift« mangler",
-            "body": "Slouchcat kan ikke finde mappen, dens markørfil eller det drev, den blev sat op på. Måske er et drev ikke monteret. Slouchcat skriver hverken til disken nedenunder eller til nogen anden mappe. Alle ser videre live uden tidsforskydning. Når drevet er tilbage, starter nye buffere af sig selv efter 60 sekunder. Mangler kun markørfilen, for eksempel efter at cachen er tømt, så sæt placeringen op igen med »Skift placering…«."
+            "body": "Slouchcat kan ikke finde mappen, dens markørfil (som Slouchcat genkender mappen på) eller det drev, den blev sat op på. Måske er et drev ikke monteret. Slouchcat skriver hverken til disken nedenunder eller til nogen anden mappe. Alle ser videre live uden tidsforskydning. Når drevet er tilbage, starter nye buffere af sig selv efter 60 sekunder. Mangler et drev, så montér det først. Mangler kun markørfilen, for eksempel efter at cachen er tømt, så sæt placeringen op igen med »Skift placering…«."
           },
           "unwritable": {
             "title": "Lagerplaceringen »Timeshift« er ikke skrivbar",
             "body": "Slouchcat kan ikke oprette filer i mappen og skifter ikke til en anden mappe. Alle ser videre live uden tidsforskydning. Kontrollér mappens rettigheder. Når placeringen har været i orden i 60 sekunder, starter nye buffere af sig selv."
+          },
+          "notResponding": {
+            "title": "Lagerplaceringen »Timeshift« svarer ikke",
+            "body": "Drevet har ikke svaret i over 20 sekunder, for eksempel en netværksdeling, der hænger. Imens opstår der hverken nye bufferdele eller nye buffere. Live-visningen fortsætter. Svarer det ikke i mere end 75 sekunder, regnes placeringen som manglende, og dens buffere stopper."
           }
         },
         "minutes_one": "{{count}} minut",
@@ -4314,7 +4318,7 @@
           "fits": "Plads til",
           "fitsValue_one": "{{number}} fuld buffer",
           "fitsValue_other": "{{number}} fulde buffere",
-          "fitsNote": "inden for loftet",
+          "fitsNote": "inden for loftet og den ledige plads",
           "card": "Indstillinger",
           "maxMinutes": "Længste timeshift pr. seer",
           "maxMinutesHelp": "Så langt kan en seer højst spole tilbage, aldrig længere end til det tidspunkt, hvor seeren tændte for kanalen. En ændring gælder med det samme, også for kørende buffere.",
@@ -4330,7 +4334,6 @@
           "capAboveTitle": "Loftet er større end pladsen",
           "capAbove": "Der er kun plads til buffere op til {{room}}. Du kan gemme loftet alligevel. Reserven træder i kraft allerede inden da: Slouchcat skriver aldrig på den plads, der skal forblive ledig.",
           "reached": "Når loftet nås",
-          "reachedHelp": "Slouchcat afkorter først den ældste del af den største buffer, aldrig til under 5 minutter. De berørte seere ser den kortere grænse for tilbagespoling. Er det ikke nok, ser nye seere uden tidsforskydning. Live-visningen fortsætter.",
           "rights": "Hvem der må bruge timeshift",
           "rightsHelp": "Det indstiller du pr. konto; hovedprofilen bestemmer for sine profiler.",
           "rightsValue_one": "{{number}} af {{count}} konto med live-tv",
@@ -4338,7 +4341,17 @@
           "toAccounts": "Til kontiene",
           "saved": "Timeshift er gemt.",
           "missing": "Denne server leverer ingen indstillinger til timeshift.",
-          "reachedSummary": "den største buffer afkortes først"
+          "reachedSummary": "aldrig under 5 minutter, den største buffer først",
+          "principleSummary": "én buffer pr. seer, intet arkiv",
+          "reachedShorten": "Slouchcat afkorter først den ældste del af den største buffer, derefter igen den ældste del af den største, aldrig til under 5 minutter. De berørte seere kan spole kortere tilbage.",
+          "reachedEnd": "Er der ikke plads til 5 minutter pr. buffer, stopper Slouchcat enkelte buffere, den største først. Den, der var bagud eller havde sat på pause i dem, springer til live.",
+          "reachedWait": "Er der plads til 5 minutter pr. buffer, men ikke til den næste del, skriver Slouchcat ingen ny del, før der igen er plads. Bufferen afkortes ikke af den grund.",
+          "reachedNew": "Nye seere får kun en buffer, hvis der er plads til 5 minutter og lidt ekstra til hver buffer. Ellers ser de uden tidsforskydning; til gengæld stopper en kørende buffer aldrig på grund af dem.",
+          "reachedLive": "Live-visningen fortsætter under alle omstændigheder.",
+          "shorterTitle": "Kørende buffere bliver kortere",
+          "shorter": "Når du gemmer, sletter Slouchcat alt i kørende buffere, der er ældre end {{duration}}.",
+          "capBelowTitle": "Loftet ligger under det, bufferne fylder nu",
+          "capBelow": "Bufferne fylder {{used}}. Når du gemmer, sletter Slouchcat deres ældste dele, den største buffer først og aldrig til under 5 minutter. Er det ikke nok, stopper enkelte buffere. Live-visningen fortsætter."
         },
         "location": {
           "startBuffer": "Startbuffer",
@@ -4355,11 +4368,12 @@
           "kinds": {
             "memory": "RAM-disk (tmpfs)",
             "network": "Netværksdrev ({{type}})",
-            "unknown": "ukendt"
+            "unknown": "ukendt",
+            "local": "Lokalt drev ({{type}})"
           },
           "free": "Ledigt på drevet",
           "freeOf": "{{free}} af {{total}}",
-          "reserve": "Forbliver altid ledigt",
+          "reserve": "Reserve (forbliver altid ledig)",
           "buffers": "Kørende buffere",
           "lastCheck": "Senest kontrolleret",
           "check": "Kontrollér",
@@ -4367,12 +4381,13 @@
           "checked": "Lagerplaceringen »Timeshift« kontrolleret: {{state}}.",
           "change": "Skift placering…",
           "changeCap": "Ændr loftet",
-          "none": "Der er ikke sat nogen lagerplacering op til timeshift. Nye seere ser uden tidsforskydning. Vælg en mappe."
+          "none": "Der er ikke sat nogen lagerplacering op til timeshift. Nye seere ser uden tidsforskydning. Vælg en mappe.",
+          "notResponding": "Svarer ikke"
         },
         "limits": {
           "title": "Reserve og fulde drev",
           "summary": "{{reserve}} forbliver ledige",
-          "reserve": "Reserven under »Grænser« forbliver altid ledig; som standard den største værdi af 5 GB og 5 % af drevet. Under den skriver Slouchcat ingen nye bufferdele.",
+          "reserve": "Reserven er den plads, der altid forbliver ledig på drevet, så serveren og andre programmer kan arbejde videre. Du indstiller den under »Grænser«; som standard er den den største værdi af 5 GB og 5 % af drevet. Under den skriver Slouchcat ingen nye bufferdele: Slouchcat afkorter de største buffere, aldrig til under 5 minutter, og er det ikke nok, stopper enkelte buffere.",
           "warn": "Slouchcat advarer, så snart der er mindre ledigt end reserven plus yderligere 10 % af drevet. Denne tærskel er fast.",
           "fallback": "Slouchcat skriver kun til den mappe, du har valgt. Er den fuld eller mangler den, skifter Slouchcat ikke til en anden: Live-visningen fortsætter uden tidsforskydning, og administratorer får en besked."
         },
@@ -4400,7 +4415,8 @@
           "running": "Rydder op…",
           "done_one": "{{number}} efterladt buffer slettet ({{size}}).",
           "done_other": "{{number}} efterladte buffere slettet ({{size}}).",
-          "doneNone": "Der var intet at rydde op."
+          "doneNone": "Der var intet at rydde op.",
+          "notResponding": "En lagerplacering svarede ikke. Der kan stadig ligge filer; Slouchcat rydder dem op, så snart den svarer igen."
         },
         "move": {
           "title": "Skift lagerplaceringen »Timeshift«",
@@ -4441,21 +4457,23 @@
             "other": "Yderligere kontrol ({{name}})"
           },
           "spaceDetail": "{{free}} ledigt, heraf forbliver {{reserve}} altid ledige",
-          "whyTitle": "Hvorfor kan skiftet ikke gennemføres?",
-          "whyNext": "Ret det på serveren, og kontrollér igen, eller vælg en anden mappe.",
+          "whyTitle": "Det kan du gøre",
           "again": "Kontrollér igen",
           "code": {
             "missing": "Slouchcat kan ikke finde mappen eller åbne den.",
-            "unwritable": "Slouchcat kan ikke oprette en fil i mappen. Kontrollér dens rettigheder, og om den er monteret skrivebeskyttet.",
+            "unwritable": "Slouchcat kan ikke oprette en fil i mappen.",
             "below_reserve": "Den ledige plads rækker ikke ud over reserven.",
             "not_mounted": "Her er intet drev monteret. Slouchcat skriver aldrig til disken nedenunder.",
             "media": "Mappen overlapper med et biblioteks mappe.",
             "config": "Mappen overlapper med /config.",
-            "same": "Timeshift ligger allerede i denne mappe.",
-            "other": "Kontrollen er ikke bestået ({{code}})."
+            "same": "Timeshift ligger allerede i denne mappe, også under en anden sti.",
+            "other": "Kontrollen er ikke bestået ({{code}}).",
+            "other_server": "Mappen indeholder buffere fra en anden lagerplacering, sandsynligvis fra en anden server.",
+            "not_responding": "Drevet har ikke svaret i 20 sekunder.",
+            "belowReserveNumbers": "Kun {{free}} ledigt, men {{reserve}} skal altid forblive ledigt."
           },
           "tmpfsTitle": "RAM-disk: kun til korte buffere og få seere",
-          "tmpfs": "Indholdet tæller med i containerens hukommelse. Ved 8 Mbit/s rummer {{size}} cirka {{minutes}} minutter, for alle seere tilsammen.",
+          "tmpfs": "Indholdet tæller med i containerens hukommelse. Af {{size}} er {{room}} tilbage over reserven, og loftet tillader {{cap}}. Ved 8 Mbit/s rummer det cirka {{minutes}} minutter, for alle seere tilsammen.",
           "networkTitle": "Netværksdrev: muligt, men ikke anbefalet",
           "network": "Hvis forbindelsen afbrydes et øjeblik, får bufferen et hul. Et SSD-drev i serveren anbefales.",
           "contents": "Kørende buffere bliver på den gamle placering, til de slutter. Nye oprettes på den nye placering.",
@@ -4473,11 +4491,54 @@
           "renew": {
             "label": "Sæt op igen her",
             "check": "Placeringen mangler og kan sættes op igen",
-            "contents": "Slouchcat opretter en ny markørfil i denne mappe. Ingen buffer kører længere på den manglende placering. Når placeringen har været i orden i 60 sekunder, starter nye buffere af sig selv.",
+            "contents": "Slouchcat opretter en ny markørfil i denne mappe, en lille fil, som Slouchcat genkender mappen på. Ingen buffer kører længere på den manglende placering. Når placeringen har været i orden i 60 sekunder, starter nye buffere af sig selv.",
             "confirm": "Slouchcat sætter timeshift op igen i denne mappe:",
             "submit": "Sæt op igen",
             "submitting": "Sætter op…",
-            "done": "Timeshift er sat op igen i {{path}}."
+            "done": "Timeshift er sat op igen i {{path}}.",
+            "title": "Sæt lagerplaceringen »Timeshift« op igen",
+            "steps": {
+              "folder": "Mappe",
+              "checks": "Kontroller",
+              "contents": "Hvad der sker",
+              "confirm": "Sæt op igen"
+            }
+          },
+          "fix": {
+            "missing": "Opret mappen, eller montér den i containeren, og kontrollér igen.",
+            "unwritable": "Kontrollér mappens rettigheder, og om den er monteret skrivebeskyttet.",
+            "below_reserve": "Frigør plads på drevet, sænk reserven under »Grænser«, eller vælg et større drev.",
+            "not_mounted": "Montér drevet, gør det tilgængeligt i containeren, og kontrollér igen.",
+            "media": "Vælg en mappe uden for bibliotekerne.",
+            "config": "Vælg en mappe uden for /config.",
+            "same": "Her ændres intet. Vælg en anden mappe.",
+            "other_server": "Vælg en anden mappe. Slouchcat overtager aldrig en mappe med buffere fra en anden placering, heller ikke med en bekræftelse.",
+            "not_responding": "Kontrollér forbindelsen til drevet eller netværksdelingen, og kontrollér igen.",
+            "other": "Ret det på serveren, og kontrollér igen, eller vælg en anden mappe."
+          },
+          "notResponding": "Drevet svarer ikke. Kontrollér forbindelsen, og kontrollér så mappen igen.",
+          "notRespondingNote": "svarer ikke",
+          "needsConfirmation": "Alle kontroller bestået. Mappen kræver din bekræftelse.",
+          "renewal": {
+            "titleDrive": "Er det rigtige drev monteret?",
+            "titleMarker": "Mappen hører til en anden lagerplacering",
+            "reason": {
+              "no_proof": "Markørfilen, som Slouchcat genkender mappen på, mangler. Drevets type og enhedsnummer passer, men det beviser intet: En anden disk kan også have fået det nummer.",
+              "other_device": "Markørfilen mangler, og drevet har et andet enhedsnummer end ved opsætningen. Det kan være en anden disk eller den samme efter en ny montering.",
+              "other_file_system": "Filsystemet er et andet end ved opsætningen. Sådan ser det oftest ud, når et netværksdrev mangler, og den lokale disk ligger nedenunder.",
+              "other_marker": "Mappen indeholder markørfilen fra en anden lagerplacering, sandsynligvis fra en anden server. Der ligger ingen buffere i den.",
+              "other": "Det er ikke sikkert, at mappen er den samme som ved opsætningen."
+            },
+            "now": "Filsystem nu",
+            "before": "Filsystem ved opsætning",
+            "warnTitle": "Mangler et drev? Montér det først, sæt ikke op igen.",
+            "warn": "Mangler et drev, er denne mappe disken nedenunder. Montér drevet, og kontrollér igen. Bekræft kun, hvis netop denne mappe er den rigtige.",
+            "markerWarnTitle": "Bruger en anden server stadig mappen?",
+            "markerWarn": "Så vælg en anden mappe. Bekræft kun, hvis ingen længere har brug for den.",
+            "confirmLabel": "Bekræftelse",
+            "confirm": "Det er den rigtige mappe på det rigtige drev. Slouchcat må sætte den op til Timeshift.",
+            "required": "Bekræft først, at det rigtige drev er monteret.",
+            "changed": "Mappen har ændret sig siden kontrollen, for eksempel fordi et drev er blevet monteret. Kontrollér den igen."
           }
         }
       }

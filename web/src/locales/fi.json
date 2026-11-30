@@ -4285,15 +4285,19 @@
           },
           "full": {
             "title": "Tallennuspaikka ”Aikasiirto” on täynnä",
-            "body": "Vapaa tila on saavuttanut varatilan. Slouchcat ei enää kirjoita puskureihin; uudet katsojat katsovat ilman aikasiirtoa. Live-katselu jatkuu. Vapauta tilaa: uudet puskurit käynnistyvät itsestään 60 sekunnin kuluttua."
+            "body": "Vapaa tila on saavuttanut varatilan. Slouchcat lyhentää suurimpia puskureita, ei koskaan alle 5 minuutin. Jos tila ei riitä 5 minuuttiin puskuria kohden, yksittäisiä puskureita päättyy, ja niissä jäljessä olleet tai tauolla olleet siirtyvät liveen. Uudet katsojat katsovat ilman aikasiirtoa. Live-katselu jatkuu. Vapauta tilaa: kun tilaa on ollut riittävästi 60 sekuntia, uudet puskurit käynnistyvät itsestään."
           },
           "missing": {
             "title": "Tallennuspaikka ”Aikasiirto” puuttuu",
-            "body": "Slouchcat ei löydä kansiota, sen merkkitiedostoa tai levyä, jolle paikka määritettiin. Asemaa ei ehkä ole liitetty. Slouchcat ei kirjoita sen alla olevalle levylle eikä mihinkään muuhun kansioon. Kaikki jatkavat katselua livenä ilman aikasiirtoa. Kun asema on taas käytettävissä, uudet puskurit käynnistyvät itsestään 60 sekunnin kuluttua. Jos vain merkkitiedosto puuttuu, esimerkiksi välimuistin tyhjentämisen jälkeen, määritä paikka uudelleen valinnalla ”Vaihda paikkaa…”."
+            "body": "Slouchcat ei löydä kansiota, sen merkkitiedostoa (josta Slouchcat tunnistaa kansion) tai levyä, jolle paikka määritettiin. Asemaa ei ehkä ole liitetty. Slouchcat ei kirjoita sen alla olevalle levylle eikä mihinkään muuhun kansioon. Kaikki jatkavat katselua livenä ilman aikasiirtoa. Kun asema on taas käytettävissä, uudet puskurit käynnistyvät itsestään 60 sekunnin kuluttua. Jos asema puuttuu, liitä se ensin. Jos vain merkkitiedosto puuttuu, esimerkiksi välimuistin tyhjentämisen jälkeen, määritä paikka uudelleen valinnalla ”Vaihda paikkaa…”."
           },
           "unwritable": {
             "title": "Tallennuspaikkaan ”Aikasiirto” ei voi kirjoittaa",
             "body": "Slouchcat ei voi luoda tiedostoja kansioon eikä siirry toiseen kansioon. Kaikki jatkavat katselua livenä ilman aikasiirtoa. Tarkista kansion oikeudet. Kun paikka on ollut kunnossa 60 sekuntia, uudet puskurit käynnistyvät itsestään."
+          },
+          "notResponding": {
+            "title": "Tallennuspaikka ”Aikasiirto” ei vastaa",
+            "body": "Levy ei ole vastannut yli 20 sekuntiin, esimerkiksi jumiutunut verkkojako. Sillä välin uusia puskurin osia tai uusia puskureita ei synny. Live-katselu jatkuu. Jos levy ei vastaa yli 75 sekuntiin, paikka katsotaan puuttuvaksi ja sen puskurit päättyvät."
           }
         },
         "minutes_one": "{{count}} minuutti",
@@ -4314,7 +4318,7 @@
           "fits": "Tilaa",
           "fitsValue_one": "{{number}} täydelle puskurille",
           "fitsValue_other": "{{number}} täydelle puskurille",
-          "fitsNote": "ylärajan puitteissa",
+          "fitsNote": "ylärajan ja vapaan tilan puitteissa",
           "card": "Asetukset",
           "maxMinutes": "Pisin aikasiirto katsojaa kohti",
           "maxMinutesHelp": "Näin pitkälle katsoja voi enintään kelata taaksepäin, ei koskaan virittäytymishetkeä kauemmas. Muutos vaikuttaa heti, myös käynnissä oleviin puskureihin.",
@@ -4330,7 +4334,6 @@
           "capAboveTitle": "Yläraja on suurempi kuin tila",
           "capAbove": "Puskureille on tilaa vain {{room}}. Voit silti tallentaa ylärajan. Varatila rajoittaa jo ennen sitä: Slouchcat ei koskaan kirjoita tilaan, jonka on pysyttävä vapaana.",
           "reached": "Kun yläraja saavutetaan",
-          "reachedHelp": "Slouchcat lyhentää ensin suurimman puskurin vanhinta osaa, ei koskaan alle 5 minuutin. Asianomaiset katsojat näkevät lyhyemmän kelausrajan. Jos se ei riitä, uudet katsojat katsovat ilman aikasiirtoa. Live-katselu jatkuu.",
           "rights": "Kuka saa käyttää aikasiirtoa",
           "rightsHelp": "Se asetetaan tilikohtaisesti; pääprofiili päättää profiileistaan.",
           "rightsValue_one": "{{number}} / {{count}} tili, jolla on Live-TV",
@@ -4338,7 +4341,17 @@
           "toAccounts": "Tileille",
           "saved": "Aikasiirto tallennettu.",
           "missing": "Tämä palvelin ei tarjoa aikasiirtoasetuksia.",
-          "reachedSummary": "suurin puskuri lyhennetään ensin"
+          "reachedSummary": "ei koskaan alle 5 minuutin, suurin puskuri ensin",
+          "principleSummary": "yksi puskuri katsojaa kohden, ei arkistoa",
+          "reachedShorten": "Slouchcat lyhentää ensin suurimman puskurin vanhinta osaa, sitten taas kulloinkin suurimman puskurin vanhinta osaa, ei koskaan alle 5 minuutin. Asianomaiset katsojat voivat kelata taaksepäin vähemmän.",
+          "reachedEnd": "Jos tila ei riitä 5 minuuttiin puskuria kohden, Slouchcat päättää yksittäisiä puskureita, suurimman ensin. Niissä jäljessä olleet tai tauolla olleet siirtyvät liveen.",
+          "reachedWait": "Jos tila riittää 5 minuuttiin puskuria kohden mutta ei seuraavaan osaan, Slouchcat ei kirjoita uutta osaa, ennen kuin tilaa vapautuu taas. Puskuria ei kuitenkaan lyhennetä tilan vapauttamiseksi.",
+          "reachedNew": "Uudet katsojat saavat puskurin vain, jos jokaiselle puskurille on tilaa 5 minuutille ja vähän pelivaraa. Muuten he katsovat ilman aikasiirtoa; käynnissä oleva puskuri ei sen sijaan koskaan pääty heidän vuokseen.",
+          "reachedLive": "Live-katselu jatkuu joka tapauksessa.",
+          "shorterTitle": "Käynnissä olevat puskurit lyhenevät",
+          "shorter": "Tallennettaessa Slouchcat poistaa käynnissä olevista puskureista kaiken, mikä on vanhempaa kuin {{duration}}.",
+          "capBelowTitle": "Yläraja on pienempi kuin puskurien nykyinen koko",
+          "capBelow": "Puskurit vievät {{used}}. Tallennettaessa Slouchcat poistaa niiden vanhimmat osat, suurimman puskurin ensin eikä koskaan alle 5 minuutin. Jos se ei riitä, yksittäisiä puskureita päättyy. Live-katselu jatkuu."
         },
         "location": {
           "startBuffer": "Käynnistyspuskuri",
@@ -4355,11 +4368,12 @@
           "kinds": {
             "memory": "RAM-levy (tmpfs)",
             "network": "Verkkolevy ({{type}})",
-            "unknown": "tuntematon"
+            "unknown": "tuntematon",
+            "local": "Paikallinen levy ({{type}})"
           },
           "free": "Vapaana levyllä",
           "freeOf": "{{free}} / {{total}}",
-          "reserve": "Pysyy aina vapaana",
+          "reserve": "Varatila (pysyy aina vapaana)",
           "buffers": "Käynnissä olevat puskurit",
           "lastCheck": "Viimeksi tarkistettu",
           "check": "Tarkista",
@@ -4367,12 +4381,13 @@
           "checked": "Tallennuspaikka ”Aikasiirto” tarkistettu: {{state}}.",
           "change": "Vaihda paikkaa…",
           "changeCap": "Muuta ylärajaa",
-          "none": "Aikasiirrolle ei ole määritetty tallennuspaikkaa. Uudet katsojat katsovat ilman aikasiirtoa. Valitse kansio."
+          "none": "Aikasiirrolle ei ole määritetty tallennuspaikkaa. Uudet katsojat katsovat ilman aikasiirtoa. Valitse kansio.",
+          "notResponding": "Ei vastaa"
         },
         "limits": {
           "title": "Varatila ja täydet levyt",
           "summary": "{{reserve}} pysyy vapaana",
-          "reserve": "Vapaana pysyy aina kohdan ”Rajat” varatila, oletuksena suurempi arvoista 5 Gt ja 5 % levystä. Jos vapaata on vähemmän, Slouchcat ei kirjoita uusia puskurin osia.",
+          "reserve": "Varatila on tila, joka pysyy levyllä aina vapaana, jotta palvelin ja muut ohjelmat voivat jatkaa toimintaansa. Sen voi asettaa kohdassa ”Rajat”, oletuksena suurempi arvoista 5 Gt ja 5 % levystä. Jos vapaata on vähemmän, Slouchcat ei kirjoita uusia puskurin osia: se lyhentää suurimpia puskureita, ei koskaan alle 5 minuutin, ja jos se ei riitä, yksittäisiä puskureita päättyy.",
           "warn": "Slouchcat varoittaa heti, kun vapaata on vähemmän kuin varatila ja lisäksi 10 % levystä. Tämä kynnys on kiinteä.",
           "fallback": "Slouchcat kirjoittaa vain valitsemaasi kansioon. Jos se on täynnä tai puuttuu, Slouchcat ei siirry toiseen: live-katselu jatkuu ilman aikasiirtoa, ja ylläpitäjät saavat ilmoituksen."
         },
@@ -4400,7 +4415,8 @@
           "running": "Siivotaan…",
           "done_one": "{{number}} orpo puskuri poistettu ({{size}}).",
           "done_other": "{{number}} orpoa puskuria poistettu ({{size}}).",
-          "doneNone": "Siivottavaa ei ollut."
+          "doneNone": "Siivottavaa ei ollut.",
+          "notResponding": "Yksi tallennuspaikka ei vastannut. Siellä voi vielä olla tiedostoja; Slouchcat siivoaa ne heti, kun paikka vastaa taas."
         },
         "move": {
           "title": "Vaihda tallennuspaikka ”Aikasiirto”",
@@ -4441,21 +4457,23 @@
             "other": "Lisätarkistus ({{name}})"
           },
           "spaceDetail": "{{free}} vapaana, josta {{reserve}} pysyy aina vapaana",
-          "whyTitle": "Miksi vaihto ei onnistu?",
-          "whyNext": "Korjaa tämä palvelimella ja tarkista uudelleen tai valitse toinen kansio.",
+          "whyTitle": "Mitä voi tehdä",
           "again": "Tarkista uudelleen",
           "code": {
             "missing": "Slouchcat ei löydä kansiota tai ei voi avata sitä.",
-            "unwritable": "Slouchcat ei voi luoda tiedostoa kansioon. Tarkista sen oikeudet ja onko se liitetty vain luku -tilassa.",
+            "unwritable": "Slouchcat ei voi luoda tiedostoa kansioon.",
             "below_reserve": "Vapaa tila ei ylitä varatilaa.",
             "not_mounted": "Tähän ei ole liitetty levyä. Slouchcat ei koskaan kirjoita alla olevalle levylle.",
             "media": "Kansio on päällekkäinen kirjaston kansion kanssa.",
             "config": "Kansio on päällekkäinen kansion /config kanssa.",
-            "same": "Aikasiirto sijaitsee jo tässä kansiossa.",
-            "other": "Tarkistus epäonnistui ({{code}})."
+            "same": "Aikasiirto sijaitsee jo tässä kansiossa, vaikka eri polun kautta.",
+            "other": "Tarkistus epäonnistui ({{code}}).",
+            "other_server": "Kansiossa on toisen tallennuspaikan puskureita, luultavasti toisen palvelimen.",
+            "not_responding": "Levy ei ole vastannut 20 sekuntiin.",
+            "belowReserveNumbers": "Vapaana vain {{free}}, mutta {{reserve}} on pidettävä aina vapaana."
           },
           "tmpfsTitle": "RAM-levy: vain lyhyille puskureille ja muutamalle katsojalle",
-          "tmpfs": "Sisältö lasketaan kontin muistiin. Nopeudella 8 Mbit/s {{size}} riittää noin {{minutes}} minuutiksi kaikille katsojille yhteensä.",
+          "tmpfs": "Sisältö lasketaan kontin muistiin. Koosta {{size}} jää varatilan yläpuolelle {{room}}, ja yläraja sallii {{cap}}. Nopeudella 8 Mbit/s siihen mahtuu noin {{minutes}} minuuttia kaikille katsojille yhteensä.",
           "networkTitle": "Verkkolevy: mahdollinen, mutta ei suositeltava",
           "network": "Jos yhteys katkeaa hetkeksi, puskuriin tulee aukko. Palvelimeen suositellaan SSD-levyä.",
           "contents": "Käynnissä olevat puskurit pysyvät vanhassa paikassa, kunnes ne päättyvät. Uudet syntyvät uuteen paikkaan.",
@@ -4473,11 +4491,54 @@
           "renew": {
             "label": "Määritä tähän uudelleen",
             "check": "Paikka puuttuu ja sen voi määrittää uudelleen",
-            "contents": "Slouchcat luo tähän kansioon uuden merkkitiedoston. Puuttuvassa paikassa ei ole enää käynnissä puskuria. Kun paikka on ollut kunnossa 60 sekuntia, uudet puskurit käynnistyvät itsestään.",
+            "contents": "Slouchcat luo tähän kansioon uuden merkkitiedoston, pienen tiedoston, josta se tunnistaa kansion. Puuttuvassa paikassa ei ole enää käynnissä puskuria. Kun paikka on ollut kunnossa 60 sekuntia, uudet puskurit käynnistyvät itsestään.",
             "confirm": "Slouchcat määrittää aikasiirron uudelleen tähän kansioon:",
             "submit": "Määritä uudelleen",
             "submitting": "Määritetään…",
-            "done": "Aikasiirto on määritetty uudelleen kansioon {{path}}."
+            "done": "Aikasiirto on määritetty uudelleen kansioon {{path}}.",
+            "title": "Määritä tallennuspaikka ”Aikasiirto” uudelleen",
+            "steps": {
+              "folder": "Kansio",
+              "checks": "Tarkistukset",
+              "contents": "Mitä tapahtuu",
+              "confirm": "Määritä uudelleen"
+            }
+          },
+          "fix": {
+            "missing": "Luo kansio tai liitä se konttiin ja tarkista sitten uudelleen.",
+            "unwritable": "Tarkista kansion oikeudet ja onko se liitetty vain luku -tilassa.",
+            "below_reserve": "Vapauta tilaa levyltä, pienennä varatilaa kohdassa ”Rajat” tai valitse suurempi levy.",
+            "not_mounted": "Liitä asema ja tuo se konttiin, tarkista sitten uudelleen.",
+            "media": "Valitse kansio kirjastojen ulkopuolelta.",
+            "config": "Valitse kansio /config-kansion ulkopuolelta.",
+            "same": "Tässä ei muutu mikään. Valitse toinen kansio.",
+            "other_server": "Valitse toinen kansio. Slouchcat ei koskaan ota käyttöön kansiota, jossa on toisen paikan puskureita, ei edes vahvistuksella.",
+            "not_responding": "Tarkista yhteys asemaan tai verkkojakoon ja tarkista sitten uudelleen.",
+            "other": "Korjaa asia palvelimella ja tarkista uudelleen, tai valitse toinen kansio."
+          },
+          "notResponding": "Levy ei vastaa. Tarkista yhteys ja sitten kansio uudelleen.",
+          "notRespondingNote": "ei vastaa",
+          "needsConfirmation": "Kaikki tarkistukset läpäisty. Kansio vaatii vahvistuksen.",
+          "renewal": {
+            "titleDrive": "Onko oikea asema liitetty?",
+            "titleMarker": "Kansio kuuluu toiseen tallennuspaikkaan",
+            "reason": {
+              "no_proof": "Merkkitiedosto, josta Slouchcat tunnistaa kansion, puuttuu. Levyn tyyppi ja laitenumero täsmäävät, mutta se ei todista mitään: myös toinen levy on voinut saada saman numeron.",
+              "other_device": "Merkkitiedosto puuttuu, ja levyllä on eri laitenumero kuin määritettäessä. Kyseessä voi olla toinen levy tai sama levy uudelleen liitettynä.",
+              "other_file_system": "Tiedostojärjestelmä on eri kuin määritettäessä. Näin käy yleensä, kun verkkolevy puuttuu ja sen alla on paikallinen levy.",
+              "other_marker": "Kansiossa on toisen tallennuspaikan merkkitiedosto, luultavasti toisen palvelimen. Puskureita siinä ei ole.",
+              "other": "Ei ole varmaa, että kansio on sama kuin määritettäessä."
+            },
+            "now": "Tiedostojärjestelmä nyt",
+            "before": "Tiedostojärjestelmä määritettäessä",
+            "warnTitle": "Puuttuuko asema? Liitä se ensin, älä määritä uudelleen.",
+            "warn": "Jos asema puuttuu, tämä kansio on sen alla oleva levy. Liitä asema ja tarkista uudelleen. Vahvista vain, jos juuri tämä kansio on oikea.",
+            "markerWarnTitle": "Käyttääkö toinen palvelin vielä kansiota?",
+            "markerWarn": "Valitse siinä tapauksessa toinen kansio. Vahvista vain, jos kukaan ei enää tarvitse sitä.",
+            "confirmLabel": "Vahvistus",
+            "confirm": "Tämä on oikea kansio oikealla asemalla. Slouchcat saa määrittää sen aikasiirtoa varten.",
+            "required": "Vahvista ensin, että oikea asema on liitetty.",
+            "changed": "Kansio on muuttunut tarkistuksen jälkeen, esimerkiksi koska asema on liitetty. Tarkista se uudelleen."
           }
         }
       }

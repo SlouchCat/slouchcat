@@ -4475,15 +4475,19 @@
           },
           "full": {
             "title": "L’emplacement de stockage « Timeshift » est plein",
-            "body": "L’espace libre a atteint la réserve. Slouchcat n’écrit plus dans les tampons ; les nouveaux spectateurs regardent sans décalage temporel. La lecture en direct continue. Libérez de la place : de nouveaux tampons démarrent d’eux-mêmes après 60 secondes."
+            "body": "L’espace libre a atteint la réserve. Slouchcat raccourcit les plus grands tampons, jamais sous 5 minutes. Si la place ne suffit pas pour 5 minutes par tampon, certains tampons s’arrêtent, et les spectateurs qui y étaient en retard ou en pause reviennent au direct. Les nouveaux spectateurs regardent sans décalage temporel. Le direct continue. Libérez de la place : dès qu’il y a assez de place pendant 60 secondes, de nouveaux tampons démarrent d’eux-mêmes."
           },
           "missing": {
             "title": "L’emplacement de stockage « Timeshift » est introuvable",
-            "body": "Slouchcat ne trouve ni le dossier, ni son fichier-marqueur, ni le volume sur lequel il avait été configuré. Un disque n’est peut-être pas monté. Slouchcat n’écrit ni sur le disque situé en dessous ni dans un autre dossier. Tout le monde continue en direct sans décalage temporel. Dès que le disque est de retour, de nouveaux tampons démarrent d’eux-mêmes après 60 secondes. Si seul le fichier-marqueur manque, par exemple après un vidage du cache, reconfigurez l’emplacement avec « Changer d’emplacement… »."
+            "body": "Slouchcat ne trouve ni le dossier, ni son fichier-marqueur (grâce auquel Slouchcat reconnaît le dossier), ni le volume sur lequel il avait été configuré. Un disque n’est peut-être pas monté. Slouchcat n’écrit ni sur le disque situé en dessous ni dans un autre dossier. Tout le monde continue en direct sans décalage temporel. Dès que le disque est de retour, de nouveaux tampons démarrent d’eux-mêmes après 60 secondes. S’il manque un disque, montez-le d’abord. Si seul le fichier-marqueur manque, par exemple après un vidage du cache, reconfigurez l’emplacement avec « Changer d’emplacement… »."
           },
           "unwritable": {
             "title": "L’emplacement de stockage « Timeshift » n’est pas accessible en écriture",
             "body": "Slouchcat ne peut pas créer de fichiers dans le dossier et ne bascule pas vers un autre. Tout le monde continue en direct sans décalage temporel. Vérifiez les droits du dossier. Une fois l’emplacement de nouveau en ordre pendant 60 secondes, de nouveaux tampons démarrent d’eux-mêmes."
+          },
+          "notResponding": {
+            "title": "L’emplacement de stockage « Timeshift » ne répond pas",
+            "body": "Le volume ne répond plus depuis plus de 20 secondes, par exemple un partage réseau bloqué. Pendant ce temps, aucune nouvelle partie de tampon ni aucun nouveau tampon n’est créé. Le direct continue. S’il ne répond pas pendant plus de 75 secondes, l’emplacement est considéré comme introuvable et ses tampons s’arrêtent."
           }
         },
         "minutes_one": "{{count}} minute",
@@ -4507,7 +4511,7 @@
           "fitsValue_one": "{{number}} tampon plein",
           "fitsValue_many": "{{number}} de tampons pleins",
           "fitsValue_other": "{{number}} tampons pleins",
-          "fitsNote": "dans le plafond",
+          "fitsNote": "dans la limite du plafond et de l’espace libre",
           "card": "Réglages",
           "maxMinutes": "Durée maximale par spectateur",
           "maxMinutesHelp": "C’est la durée maximale du retour en arrière pour un spectateur, jamais avant le moment où il a allumé. Une modification agit tout de suite, y compris sur les tampons actifs.",
@@ -4523,7 +4527,6 @@
           "capAboveTitle": "Le plafond dépasse l’espace disponible",
           "capAbove": "Il n’y a de place que pour {{room}} de tampons au total. Vous pouvez quand même enregistrer le plafond. La réserve s’applique en premier : Slouchcat n’écrit jamais dans l’espace qui doit rester libre.",
           "reached": "Quand le plafond est atteint",
-          "reachedHelp": "Slouchcat raccourcit d’abord la partie la plus ancienne du plus grand tampon, jamais en dessous de 5 minutes. Les spectateurs concernés voient la limite de retour en arrière réduite. Si cela ne suffit pas, les nouveaux spectateurs regardent sans décalage temporel. La lecture en direct continue.",
           "rights": "Qui peut utiliser Timeshift",
           "rightsHelp": "Vous le définissez par compte ; le profil principal décide pour ses profils.",
           "rightsValue_one": "{{number}} sur {{count}} compte avec la TV en direct",
@@ -4532,7 +4535,17 @@
           "toAccounts": "Vers les comptes",
           "saved": "Timeshift enregistré.",
           "missing": "Ce serveur ne fournit aucun réglage pour Timeshift.",
-          "reachedSummary": "le plus grand tampon est raccourci en premier"
+          "reachedSummary": "jamais sous 5 minutes, le plus grand tampon d’abord",
+          "principleSummary": "un tampon par spectateur, pas d’archive",
+          "reachedShorten": "Slouchcat supprime d’abord la partie la plus ancienne du plus grand tampon, puis de nouveau celle du plus grand, jamais sous 5 minutes. Pour les spectateurs concernés, le retour en arrière possible devient plus court.",
+          "reachedEnd": "Si la place ne suffit pas pour 5 minutes par tampon, Slouchcat arrête certains tampons, le plus grand d’abord. Les spectateurs qui y étaient en retard ou en pause reviennent au direct.",
+          "reachedWait": "Si la place suffit pour 5 minutes par tampon, mais pas pour la partie suivante, Slouchcat n’écrit aucune nouvelle partie tant que de la place ne s’est pas libérée. Le tampon n’est pas raccourci pour autant.",
+          "reachedNew": "Les nouveaux spectateurs n’obtiennent un tampon que s’il y a de la place pour 5 minutes et une petite marge pour chaque tampon. Sinon, ils regardent sans décalage temporel ; en contrepartie, aucun tampon actif ne s’arrête jamais à cause d’eux.",
+          "reachedLive": "Le direct continue dans tous les cas.",
+          "shorterTitle": "Les tampons actifs raccourcissent",
+          "shorter": "À l’enregistrement, Slouchcat supprime dans les tampons actifs tout ce qui date de plus de {{duration}}.",
+          "capBelowTitle": "Le plafond est inférieur à ce qu’occupent les tampons actuellement",
+          "capBelow": "Les tampons occupent {{used}}. À l’enregistrement, Slouchcat supprime leurs parties les plus anciennes, le plus grand tampon d’abord et jamais sous 5 minutes. Si cela ne suffit pas, certains tampons s’arrêtent. Le direct continue."
         },
         "location": {
           "startBuffer": "Tampon de démarrage",
@@ -4549,11 +4562,12 @@
           "kinds": {
             "memory": "Disque RAM (tmpfs)",
             "network": "Partage réseau ({{type}})",
-            "unknown": "inconnu"
+            "unknown": "inconnu",
+            "local": "Disque local ({{type}})"
           },
           "free": "Libre sur le volume",
           "freeOf": "{{free}} sur {{total}}",
-          "reserve": "Reste toujours libre",
+          "reserve": "Réserve (reste toujours libre)",
           "buffers": "Tampons actifs",
           "lastCheck": "Dernière vérification",
           "check": "Vérifier",
@@ -4561,12 +4575,13 @@
           "checked": "Emplacement de stockage « Timeshift » vérifié : {{state}}.",
           "change": "Changer d’emplacement…",
           "changeCap": "Modifier le plafond",
-          "none": "Aucun emplacement de stockage n’est configuré pour Timeshift. Les nouveaux spectateurs regardent sans décalage temporel. Choisissez un dossier."
+          "none": "Aucun emplacement de stockage n’est configuré pour Timeshift. Les nouveaux spectateurs regardent sans décalage temporel. Choisissez un dossier.",
+          "notResponding": "Ne répond pas"
         },
         "limits": {
           "title": "Réserve et volumes pleins",
           "summary": "{{reserve}} restent libres",
-          "reserve": "La réserve définie sous « Limites » reste toujours libre ; par défaut, la plus grande des deux valeurs : 5 Go ou 5 % du volume. En dessous, Slouchcat n’écrit plus de nouvelles parties de tampon.",
+          "reserve": "La réserve est l’espace qui reste toujours libre sur le volume, pour que le serveur et les autres programmes continuent de fonctionner. Vous la réglez sous « Limites » ; par défaut, c’est la plus grande des deux valeurs : 5 Go ou 5 % du volume. En dessous, Slouchcat n’écrit plus de nouvelles parties de tampon : il raccourcit les plus grands tampons, jamais sous 5 minutes, et si cela ne suffit pas, certains tampons s’arrêtent.",
           "warn": "Slouchcat prévient dès que l’espace libre est inférieur à la réserve plus 10 % supplémentaires du volume. Ce seuil est fixe.",
           "fallback": "Slouchcat n’écrit que dans le dossier que vous avez choisi. S’il est plein ou introuvable, il ne bascule pas ailleurs : la lecture en direct continue sans décalage temporel, et les administrateurs reçoivent un message."
         },
@@ -4595,7 +4610,8 @@
           "done_one": "{{number}} tampon orphelin supprimé ({{size}}).",
           "done_many": "{{number}} de tampons orphelins supprimés ({{size}}).",
           "done_other": "{{number}} tampons orphelins supprimés ({{size}}).",
-          "doneNone": "Il n’y avait rien à nettoyer."
+          "doneNone": "Il n’y avait rien à nettoyer.",
+          "notResponding": "Un emplacement de stockage n’a pas répondu. Des fichiers peuvent encore s’y trouver ; Slouchcat les nettoie dès qu’il répond de nouveau."
         },
         "move": {
           "title": "Changer l’emplacement de stockage « Timeshift »",
@@ -4637,21 +4653,23 @@
             "other": "Autre vérification ({{name}})"
           },
           "spaceDetail": "{{free}} libres, dont {{reserve}} restent toujours libres",
-          "whyTitle": "Pourquoi le changement est-il impossible ?",
-          "whyNext": "Corrigez cela sur le serveur et vérifiez de nouveau, ou choisissez un autre dossier.",
+          "whyTitle": "Ce que vous pouvez faire",
           "again": "Vérifier de nouveau",
           "code": {
             "missing": "Slouchcat ne trouve pas le dossier ou ne peut pas l’ouvrir.",
-            "unwritable": "Slouchcat ne peut pas créer de fichier dans le dossier. Vérifiez ses droits et s’il est monté en lecture seule.",
+            "unwritable": "Slouchcat ne peut pas créer de fichier dans le dossier.",
             "below_reserve": "L’espace libre ne dépasse pas la réserve.",
             "not_mounted": "Aucun volume n’est monté ici. Slouchcat n’écrit jamais sur le disque situé en dessous.",
             "media": "Le dossier chevauche le dossier d’une bibliothèque.",
             "config": "Le dossier chevauche /config.",
-            "same": "Timeshift est déjà stocké dans ce dossier.",
-            "other": "La vérification a échoué ({{code}})."
+            "same": "Timeshift est déjà stocké dans ce dossier, même si c’est sous un autre chemin.",
+            "other": "La vérification a échoué ({{code}}).",
+            "other_server": "Le dossier contient des tampons d’un autre emplacement de stockage, probablement d’un autre serveur.",
+            "not_responding": "Le volume ne répond plus depuis 20 secondes.",
+            "belowReserveNumbers": "Seulement {{free}} libres, alors que {{reserve}} doivent toujours rester libres."
           },
           "tmpfsTitle": "Disque RAM : seulement pour des tampons courts et peu de spectateurs",
-          "tmpfs": "Son contenu compte dans la mémoire du conteneur. À 8 Mbit/s, {{size}} contiennent environ {{minutes}} minutes, pour tous les spectateurs ensemble.",
+          "tmpfs": "Son contenu compte dans la mémoire du conteneur. Sur {{size}}, {{room}} restent au-dessus de la réserve, et le plafond autorise {{cap}}. À 8 Mbit/s, cela représente environ {{minutes}} minutes, pour tous les spectateurs ensemble.",
           "networkTitle": "Partage réseau : possible, mais déconseillé",
           "network": "Si la connexion tombe un instant, le tampon présente un trou. Un SSD dans le serveur est recommandé.",
           "contents": "Les tampons actifs restent à l’ancien emplacement jusqu’à leur fin. Les nouveaux sont créés au nouvel emplacement.",
@@ -4669,11 +4687,54 @@
           "renew": {
             "label": "Reconfigurer ici",
             "check": "L’emplacement est introuvable et peut être reconfiguré",
-            "contents": "Slouchcat crée un nouveau fichier-marqueur dans ce dossier. Plus aucun tampon n’est actif à l’emplacement introuvable. Une fois l’emplacement en ordre pendant 60 secondes, de nouveaux tampons démarrent d’eux-mêmes.",
+            "contents": "Slouchcat crée un nouveau fichier-marqueur dans ce dossier, un petit fichier grâce auquel il reconnaît le dossier. Plus aucun tampon n’est actif à l’emplacement introuvable. Une fois l’emplacement en ordre pendant 60 secondes, de nouveaux tampons démarrent d’eux-mêmes.",
             "confirm": "Slouchcat reconfigure Timeshift dans ce dossier :",
             "submit": "Reconfigurer",
             "submitting": "Configuration…",
-            "done": "Timeshift est reconfiguré dans {{path}}."
+            "done": "Timeshift est reconfiguré dans {{path}}.",
+            "title": "Reconfigurer l’emplacement de stockage « Timeshift »",
+            "steps": {
+              "folder": "Dossier",
+              "checks": "Vérifications",
+              "contents": "Ce qui se passe",
+              "confirm": "Reconfigurer"
+            }
+          },
+          "fix": {
+            "missing": "Créez le dossier ou montez-le dans le conteneur, puis vérifiez à nouveau.",
+            "unwritable": "Vérifiez les droits du dossier et s’il est monté en lecture seule.",
+            "below_reserve": "Libérez de la place sur le volume, baissez la réserve sous « Limites » ou choisissez un volume plus grand.",
+            "not_mounted": "Montez le disque et rendez-le accessible dans le conteneur, puis vérifiez à nouveau.",
+            "media": "Choisissez un dossier en dehors des bibliothèques.",
+            "config": "Choisissez un dossier en dehors de /config.",
+            "same": "Rien ne change ici. Choisissez un autre dossier.",
+            "other_server": "Choisissez un autre dossier. Slouchcat ne reprend jamais un dossier contenant les tampons d’un autre emplacement, même avec une confirmation.",
+            "not_responding": "Vérifiez la connexion au disque ou au partage réseau, puis vérifiez à nouveau.",
+            "other": "Corrigez le problème sur le serveur et vérifiez à nouveau, ou choisissez un autre dossier."
+          },
+          "notResponding": "Le volume ne répond pas. Vérifiez la connexion, puis vérifiez à nouveau le dossier.",
+          "notRespondingNote": "ne répond pas",
+          "needsConfirmation": "Toutes les vérifications sont réussies. Le dossier nécessite votre confirmation.",
+          "renewal": {
+            "titleDrive": "Le bon disque est-il monté ?",
+            "titleMarker": "Le dossier appartient à un autre emplacement de stockage",
+            "reason": {
+              "no_proof": "Le fichier-marqueur grâce auquel Slouchcat reconnaît le dossier est introuvable. Le type et le numéro de périphérique du volume correspondent, mais cela ne prouve rien : un autre disque peut avoir reçu le même numéro.",
+              "other_device": "Le fichier-marqueur est introuvable, et le volume n’a pas le même numéro de périphérique que lors de la configuration. Il peut s’agir d’un autre disque, ou du même après un nouveau montage.",
+              "other_file_system": "Le système de fichiers n’est pas le même que lors de la configuration. C’est généralement le cas quand un lecteur réseau manque et que le disque local se trouve en dessous.",
+              "other_marker": "Le dossier contient le fichier-marqueur d’un autre emplacement de stockage, probablement d’un autre serveur. Il ne contient aucun tampon.",
+              "other": "Rien ne garantit que le dossier soit le même que lors de la configuration."
+            },
+            "now": "Système de fichiers actuel",
+            "before": "Système de fichiers initial",
+            "warnTitle": "Disque manquant ? Montez-le d’abord au lieu de reconfigurer.",
+            "warn": "S’il manque un disque, ce dossier est le disque situé en dessous. Montez le disque et vérifiez à nouveau. Ne confirmez que si c’est exactement ce dossier qui convient.",
+            "markerWarnTitle": "Un autre serveur utilise-t-il encore le dossier ?",
+            "markerWarn": "Dans ce cas, choisissez un autre dossier. Ne confirmez que si plus personne n’en a besoin.",
+            "confirmLabel": "Confirmation",
+            "confirm": "C’est le bon dossier sur le bon disque. Slouchcat peut le configurer pour Timeshift.",
+            "required": "Confirmez d’abord que le bon disque est monté.",
+            "changed": "Le dossier a changé depuis la vérification, par exemple parce qu’un disque a été monté. Vérifiez-le à nouveau."
           }
         }
       }

@@ -4285,15 +4285,19 @@
           },
           "full": {
             "title": "De opslaglocatie “Timeshift” is vol",
-            "body": "De vrije ruimte heeft de reserve bereikt. Slouchcat schrijft niet verder naar de buffers; nieuwe kijkers kijken zonder timeshift. Live kijken gaat gewoon door. Maak ruimte vrij: na 60 seconden starten nieuwe buffers vanzelf."
+            "body": "De vrije ruimte heeft de reserve bereikt. Slouchcat kort de grootste buffers in, nooit tot onder 5 minuten. Is er niet genoeg ruimte voor 5 minuten per buffer, dan eindigen afzonderlijke buffers, en wie daar achterliep of had gepauzeerd, springt naar live. Nieuwe kijkers kijken zonder timeshift. Live kijken gaat gewoon door. Maak ruimte vrij: is er 60 seconden lang genoeg ruimte, dan starten nieuwe buffers vanzelf."
           },
           "missing": {
             "title": "De opslaglocatie “Timeshift” ontbreekt",
-            "body": "Slouchcat kan de map, het markeringsbestand of de oorspronkelijke schijf niet vinden. Misschien is een schijf niet gekoppeld. Slouchcat schrijft niet naar de schijf eronder en ook niet naar een andere map. Iedereen kijkt zonder timeshift live verder. Zodra de schijf er weer is, starten na 60 seconden nieuwe buffers vanzelf. Ontbreekt alleen het markeringsbestand, bijvoorbeeld nadat de cache is geleegd, stel de locatie dan opnieuw in met “Locatie wijzigen…”."
+            "body": "Slouchcat kan de map, het markeringsbestand ervan (daaraan herkent Slouchcat de map) of de oorspronkelijke schijf niet vinden. Misschien is een schijf niet gekoppeld. Slouchcat schrijft niet naar de schijf eronder en ook niet naar een andere map. Iedereen kijkt zonder timeshift live verder. Zodra de schijf er weer is, starten na 60 seconden nieuwe buffers vanzelf. Ontbreekt er een schijf, koppel die dan eerst. Ontbreekt alleen het markeringsbestand, bijvoorbeeld nadat de cache is geleegd, stel de locatie dan opnieuw in met “Locatie wijzigen…”."
           },
           "unwritable": {
             "title": "De opslaglocatie “Timeshift” is niet beschrijfbaar",
             "body": "Slouchcat kan in de map geen bestanden aanmaken en wijkt niet uit naar een andere map. Iedereen kijkt zonder timeshift live verder. Controleer de rechten van de map. Is de locatie 60 seconden lang weer in orde, dan starten nieuwe buffers vanzelf."
+          },
+          "notResponding": {
+            "title": "De opslaglocatie “Timeshift” reageert niet",
+            "body": "De schijf reageert al meer dan 20 seconden niet, bijvoorbeeld een netwerkshare die vastloopt. Zolang dat duurt, ontstaan er geen nieuwe bufferdelen en geen nieuwe buffers. Live kijken gaat gewoon door. Reageert de schijf langer dan 75 seconden niet, dan geldt de locatie als ontbrekend en eindigen de buffers ervan."
           }
         },
         "minutes_one": "{{count}} minuut",
@@ -4314,7 +4318,7 @@
           "fits": "Ruimte voor",
           "fitsValue_one": "{{number}} volle buffer",
           "fitsValue_other": "{{number}} volle buffers",
-          "fitsNote": "binnen de limiet",
+          "fitsNote": "binnen de limiet en de vrije ruimte",
           "card": "Instellingen",
           "maxMinutes": "Langste timeshift per kijker",
           "maxMinutesHelp": "Zo ver kan een kijker maximaal terugspoelen, nooit verder dan het moment van afstemmen. Een wijziging geldt direct, ook voor actieve buffers.",
@@ -4330,7 +4334,6 @@
           "capAboveTitle": "De limiet is groter dan de ruimte",
           "capAbove": "Er is maar ruimte voor buffers tot {{room}}. Je kunt de limiet toch opslaan. De reserve grijpt al eerder in: Slouchcat schrijft nooit in de ruimte die vrij moet blijven.",
           "reached": "Als de limiet is bereikt",
-          "reachedHelp": "Slouchcat kort eerst het oudste deel van de grootste buffer in, nooit tot minder dan 5 minuten. De betrokken kijkers zien de kortere terugspoelgrens. Is dat niet genoeg, dan kijken nieuwe kijkers zonder timeshift. Live kijken gaat gewoon door.",
           "rights": "Wie timeshift mag gebruiken",
           "rightsHelp": "Dat stel je per account in; het hoofdprofiel beslist voor zijn profielen.",
           "rightsValue_one": "{{number}} van {{count}} account met live-tv",
@@ -4338,7 +4341,17 @@
           "toAccounts": "Naar de accounts",
           "saved": "Timeshift opgeslagen.",
           "missing": "Deze server levert geen timeshiftinstellingen.",
-          "reachedSummary": "de grootste buffer wordt eerst ingekort"
+          "reachedSummary": "nooit onder 5 minuten, de grootste buffer eerst",
+          "principleSummary": "één buffer per kijker, geen archief",
+          "reachedShorten": "Slouchcat kort eerst het oudste deel van de grootste buffer in, daarna weer dat van de grootste, nooit tot onder 5 minuten. De betreffende kijkers zien een kortere terugspoelgrens.",
+          "reachedEnd": "Is er niet genoeg ruimte voor 5 minuten per buffer, dan beëindigt Slouchcat afzonderlijke buffers, de grootste eerst. Wie daar achterliep of had gepauzeerd, springt naar live.",
+          "reachedWait": "Is er wel ruimte voor 5 minuten per buffer, maar niet voor het volgende deel, dan schrijft Slouchcat geen nieuw deel tot er weer ruimte vrij is. De buffer wordt daarvoor niet ingekort.",
+          "reachedNew": "Nieuwe kijkers krijgen alleen een buffer als er voor elke buffer ruimte is voor 5 minuten plus wat speling. Anders kijken ze zonder timeshift; daardoor eindigt er nooit een lopende buffer.",
+          "reachedLive": "Live kijken gaat in elk geval door.",
+          "shorterTitle": "Lopende buffers worden korter",
+          "shorter": "Bij het opslaan verwijdert Slouchcat in lopende buffers alles wat ouder is dan {{duration}}.",
+          "capBelowTitle": "De limiet ligt onder wat de buffers nu innemen",
+          "capBelow": "De buffers nemen {{used}} in. Bij het opslaan verwijdert Slouchcat hun oudste delen, de grootste buffer eerst en nooit tot onder 5 minuten. Is dat niet genoeg, dan eindigen afzonderlijke buffers. Live kijken gaat gewoon door."
         },
         "location": {
           "startBuffer": "Startbuffer",
@@ -4355,11 +4368,12 @@
           "kinds": {
             "memory": "RAM-schijf (tmpfs)",
             "network": "Netwerkschijf ({{type}})",
-            "unknown": "onbekend"
+            "unknown": "onbekend",
+            "local": "Lokale schijf ({{type}})"
           },
           "free": "Vrij op de schijf",
           "freeOf": "{{free}} van {{total}}",
-          "reserve": "Blijft altijd vrij",
+          "reserve": "Reserve (blijft altijd vrij)",
           "buffers": "Actieve buffers",
           "lastCheck": "Laatst gecontroleerd",
           "check": "Controleren",
@@ -4367,12 +4381,13 @@
           "checked": "Opslaglocatie “Timeshift” gecontroleerd: {{state}}.",
           "change": "Locatie wijzigen…",
           "changeCap": "Limiet wijzigen",
-          "none": "Voor timeshift is geen opslaglocatie ingesteld. Nieuwe kijkers kijken zonder timeshift. Kies een map."
+          "none": "Voor timeshift is geen opslaglocatie ingesteld. Nieuwe kijkers kijken zonder timeshift. Kies een map.",
+          "notResponding": "Reageert niet"
         },
         "limits": {
           "title": "Reserve en volle schijven",
           "summary": "{{reserve}} blijft vrij",
-          "reserve": "De reserve onder “Grenzen” blijft altijd vrij; standaard de grootste waarde van 5 GB en 5% van de schijf. Daaronder schrijft Slouchcat geen nieuwe bufferdelen.",
+          "reserve": "De reserve is de ruimte die op de schijf altijd vrij blijft, zodat de server en andere programma’s blijven werken. Je stelt hem in onder “Grenzen”; standaard is het de grootste waarde van 5 GB en 5% van de schijf. Daaronder schrijft Slouchcat geen nieuwe bufferdelen: het kort de grootste buffers in, nooit tot onder 5 minuten, en is dat niet genoeg, dan eindigen afzonderlijke buffers.",
           "warn": "Slouchcat waarschuwt zodra er minder vrij is dan de reserve plus nog eens 10% van de schijf. Deze drempel ligt vast.",
           "fallback": "Slouchcat schrijft alleen naar de map die je hebt gekozen. Is die vol of ontbreekt hij, dan wijkt Slouchcat niet uit: live kijken gaat zonder timeshift door en beheerders krijgen een melding."
         },
@@ -4400,7 +4415,8 @@
           "running": "Bezig met opruimen…",
           "done_one": "{{number}} verweesde buffer verwijderd ({{size}}).",
           "done_other": "{{number}} verweesde buffers verwijderd ({{size}}).",
-          "doneNone": "Er was niets op te ruimen."
+          "doneNone": "Er was niets op te ruimen.",
+          "notResponding": "Een opslaglocatie heeft niet gereageerd. Daar kunnen nog bestanden staan; Slouchcat ruimt ze op zodra de locatie weer reageert."
         },
         "move": {
           "title": "Opslaglocatie “Timeshift” wijzigen",
@@ -4441,21 +4457,23 @@
             "other": "Andere controle ({{name}})"
           },
           "spaceDetail": "{{free}} vrij, waarvan {{reserve}} altijd vrij blijft",
-          "whyTitle": "Waarom kan de locatie niet worden gewijzigd?",
-          "whyNext": "Los dit op de server op en controleer opnieuw, of kies een andere map.",
+          "whyTitle": "Wat je kunt doen",
           "again": "Opnieuw controleren",
           "code": {
             "missing": "Slouchcat kan de map niet vinden of niet openen.",
-            "unwritable": "Slouchcat kan in de map geen bestand aanmaken. Controleer de rechten en of de map alleen-lezen is gekoppeld.",
+            "unwritable": "Slouchcat kan in de map geen bestand aanmaken.",
             "below_reserve": "De vrije ruimte komt niet boven de reserve uit.",
             "not_mounted": "Hier is geen schijf gekoppeld. Slouchcat schrijft nooit naar de schijf eronder.",
             "media": "De map overlapt met de map van een bibliotheek.",
             "config": "De map overlapt met /config.",
-            "same": "Timeshift staat al in deze map.",
-            "other": "De controle is mislukt ({{code}})."
+            "same": "Timeshift staat al in deze map, ook als het pad anders is.",
+            "other": "De controle is mislukt ({{code}}).",
+            "other_server": "In de map staan buffers van een andere opslaglocatie, waarschijnlijk van een andere server.",
+            "not_responding": "De schijf reageert al 20 seconden niet.",
+            "belowReserveNumbers": "Slechts {{free}} vrij, maar {{reserve}} moet altijd vrij blijven."
           },
           "tmpfsTitle": "RAM-schijf: alleen voor korte buffers en weinig kijkers",
-          "tmpfs": "De inhoud telt mee voor het geheugen van de container. Bij 8 Mbit/s passen in {{size}} ongeveer {{minutes}} minuten, voor alle kijkers samen.",
+          "tmpfs": "De inhoud telt mee voor het geheugen van de container. Van {{size}} blijft boven de reserve {{room}} over, en de limiet staat {{cap}} toe. Bij 8 Mbit/s past daarin ongeveer {{minutes}} minuten, voor alle kijkers samen.",
           "networkTitle": "Netwerkschijf: mogelijk, maar niet aanbevolen",
           "network": "Valt de verbinding even weg, dan zit er een gat in de buffer. Een SSD in de server wordt aanbevolen.",
           "contents": "Actieve buffers blijven op de oude locatie staan tot ze eindigen. Nieuwe komen op de nieuwe locatie.",
@@ -4473,11 +4491,54 @@
           "renew": {
             "label": "Hier opnieuw instellen",
             "check": "De locatie ontbreekt en kan opnieuw worden ingesteld",
-            "contents": "Slouchcat maakt in deze map een nieuw markeringsbestand aan. Op de ontbrekende locatie draait geen buffer meer. Is de locatie 60 seconden lang in orde, dan starten nieuwe buffers vanzelf.",
+            "contents": "Slouchcat maakt in deze map een nieuw markeringsbestand aan, een klein bestand waaraan het de map herkent. Op de ontbrekende locatie draait al geen buffer meer. Is de locatie 60 seconden lang in orde, dan starten nieuwe buffers vanzelf.",
             "confirm": "Slouchcat stelt timeshift in deze map opnieuw in:",
             "submit": "Opnieuw instellen",
             "submitting": "Bezig met instellen…",
-            "done": "Timeshift is opnieuw ingesteld in {{path}}."
+            "done": "Timeshift is opnieuw ingesteld in {{path}}.",
+            "title": "Opslaglocatie “Timeshift” opnieuw instellen",
+            "steps": {
+              "folder": "Map",
+              "checks": "Controles",
+              "contents": "Wat er gebeurt",
+              "confirm": "Opnieuw instellen"
+            }
+          },
+          "fix": {
+            "missing": "Maak de map aan of koppel hem in de container, en controleer dan opnieuw.",
+            "unwritable": "Controleer de rechten van de map en of hij alleen-lezen is gekoppeld.",
+            "below_reserve": "Maak ruimte vrij op de schijf, verlaag de reserve onder “Grenzen” of kies een grotere schijf.",
+            "not_mounted": "Koppel de schijf en maak hem beschikbaar in de container, en controleer dan opnieuw.",
+            "media": "Kies een map buiten de bibliotheken.",
+            "config": "Kies een map buiten /config.",
+            "same": "Hier verandert niets. Kies een andere map.",
+            "other_server": "Kies een andere map. Een map met buffers van een andere locatie neemt Slouchcat nooit over, ook niet na bevestiging.",
+            "not_responding": "Kijk de verbinding met de schijf of de netwerkshare na en controleer dan opnieuw.",
+            "other": "Los dit op de server op en controleer opnieuw, of kies een andere map."
+          },
+          "notResponding": "De schijf reageert niet. Controleer de verbinding en daarna de map opnieuw.",
+          "notRespondingNote": "reageert niet",
+          "needsConfirmation": "Alle controles geslaagd. De map heeft je bevestiging nodig.",
+          "renewal": {
+            "titleDrive": "Is de juiste schijf gekoppeld?",
+            "titleMarker": "De map hoort bij een andere opslaglocatie",
+            "reason": {
+              "no_proof": "Het markeringsbestand waaraan Slouchcat de map herkent, ontbreekt. Type en apparaatnummer van de schijf komen overeen, maar dat bewijst niets: ook een andere schijf kan dat nummer hebben gekregen.",
+              "other_device": "Het markeringsbestand ontbreekt en de schijf heeft een ander apparaatnummer dan bij het instellen. Dat kan een andere schijf zijn, of dezelfde nadat hij opnieuw is gekoppeld.",
+              "other_file_system": "Het bestandssysteem is anders dan bij het instellen. Zo ziet het er meestal uit als een netwerkschijf ontbreekt en de lokale schijf eronder ligt.",
+              "other_marker": "In de map staat het markeringsbestand van een andere opslaglocatie, waarschijnlijk van een andere server. Er staan geen buffers in.",
+              "other": "Het is niet zeker dat de map dezelfde is als bij het instellen."
+            },
+            "now": "Bestandssysteem nu",
+            "before": "Bestandssysteem bij instellen",
+            "warnTitle": "Schijf ontbreekt? Eerst koppelen, niet opnieuw instellen.",
+            "warn": "Ontbreekt er een schijf, dan is deze map de schijf eronder. Koppel de schijf en controleer opnieuw. Bevestig alleen als precies deze map de juiste is.",
+            "confirmLabel": "Bevestiging",
+            "confirm": "Dit is de juiste map op de juiste schijf. Slouchcat mag hem voor Timeshift instellen.",
+            "required": "Bevestig eerst dat de juiste schijf gekoppeld is.",
+            "changed": "De map is sinds de controle veranderd, bijvoorbeeld omdat er een schijf is gekoppeld. Controleer hem opnieuw.",
+            "markerWarnTitle": "Gebruikt een andere server de map nog?",
+            "markerWarn": "Kies dan een andere map. Bevestig alleen als niemand hem meer nodig heeft."
           }
         }
       }

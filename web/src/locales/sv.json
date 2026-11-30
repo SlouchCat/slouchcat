@@ -4285,15 +4285,19 @@
           },
           "full": {
             "title": "Lagringsplatsen ”Timeshift” är full",
-            "body": "Det lediga utrymmet har nått reserven. Slouchcat skriver inte längre till buffertarna; nya tittare tittar utan tidsförskjutning. Live-tittandet fortsätter. Frigör utrymme: efter 60 sekunder startar nya buffertar av sig själva."
+            "body": "Det lediga utrymmet har nått reserven. Slouchcat kortar de största buffertarna, aldrig under 5 minuter. Räcker utrymmet inte till 5 minuter per buffert avslutas enskilda buffertar, och den som låg efter eller hade pausat där hoppar till live. Nya tittare tittar utan tidsförskjutning. Live-tittandet fortsätter. Frigör utrymme: när det har funnits tillräckligt med utrymme i 60 sekunder startar nya buffertar av sig själva."
           },
           "missing": {
             "title": "Lagringsplatsen ”Timeshift” saknas",
-            "body": "Slouchcat hittar inte mappen, dess markeringsfil eller disken den ställdes in på. Kanske är en enhet inte monterad. Slouchcat skriver varken till den underliggande disken eller till någon annan mapp. Alla fortsätter att titta live utan tidsförskjutning. När enheten är tillbaka startar nya buffertar av sig själva efter 60 sekunder. Om bara markeringsfilen saknas, till exempel efter att cachen tömts, ställ in platsen igen med ”Ändra plats…”."
+            "body": "Slouchcat hittar inte mappen, dess markeringsfil (med den känner Slouchcat igen mappen) eller disken den ställdes in på. Kanske är en enhet inte monterad. Slouchcat skriver varken till den underliggande disken eller till någon annan mapp. Alla fortsätter att titta live utan tidsförskjutning. När enheten är tillbaka startar nya buffertar av sig själva efter 60 sekunder. Saknas en enhet, montera den först. Om bara markeringsfilen saknas, till exempel efter att cachen tömts, ställ in platsen igen med ”Ändra plats…”."
           },
           "unwritable": {
             "title": "Lagringsplatsen ”Timeshift” är inte skrivbar",
             "body": "Slouchcat kan inte skapa filer i mappen och byter inte till en annan mapp. Alla fortsätter att titta live utan tidsförskjutning. Kontrollera mappens behörigheter. När platsen har varit i ordning i 60 sekunder startar nya buffertar av sig själva."
+          },
+          "notResponding": {
+            "title": "Lagringsplatsen ”Timeshift” svarar inte",
+            "body": "Disken har inte svarat på över 20 sekunder, till exempel en nätverksresurs som hänger sig. Under tiden skapas inga nya buffertdelar och inga nya buffertar. Live-tittandet fortsätter. Svarar disken inte på mer än 75 sekunder räknas platsen som saknad, och dess buffertar avslutas."
           }
         },
         "minutes_one": "{{count}} minut",
@@ -4314,7 +4318,7 @@
           "fits": "Plats för",
           "fitsValue_one": "{{number}} full buffert",
           "fitsValue_other": "{{number}} fulla buffertar",
-          "fitsNote": "inom taket",
+          "fitsNote": "inom taket och det lediga utrymmet",
           "card": "Inställningar",
           "maxMinutes": "Längsta timeshift per tittare",
           "maxMinutesHelp": "Så långt kan en tittare spola tillbaka som mest, aldrig längre än till när tittaren satte på kanalen. En ändring gäller direkt, även för buffertar som redan körs.",
@@ -4330,7 +4334,6 @@
           "capAboveTitle": "Taket är större än utrymmet",
           "capAbove": "Det finns bara plats för buffertar upp till {{room}}. Du kan ändå spara taket. Reserven slår till redan innan dess: Slouchcat skriver aldrig i det utrymme som måste förbli ledigt.",
           "reached": "När taket nås",
-          "reachedHelp": "Slouchcat kortar först den äldsta delen av den största bufferten, aldrig under 5 minuter. De berörda tittarna ser den kortare gränsen för tillbakaspolning. Räcker inte det tittar nya tittare utan tidsförskjutning. Live-tittandet fortsätter.",
           "rights": "Vem som får använda timeshift",
           "rightsHelp": "Det ställer du in per konto; huvudprofilen avgör för sina profiler.",
           "rightsValue_one": "{{number}} av {{count}} konto med live-tv",
@@ -4338,7 +4341,17 @@
           "toAccounts": "Till kontona",
           "saved": "Timeshift har sparats.",
           "missing": "Den här servern tillhandahåller inga timeshiftinställningar.",
-          "reachedSummary": "den största bufferten kortas först"
+          "reachedSummary": "aldrig under 5 minuter, den största bufferten först",
+          "principleSummary": "en buffert per tittare, inget arkiv",
+          "reachedShorten": "Slouchcat kortar först den äldsta delen av den största bufferten, sedan på nytt den del som då hör till den största, aldrig under 5 minuter. De berörda tittarna ser en kortare gräns för hur långt de kan spola tillbaka.",
+          "reachedEnd": "Räcker utrymmet inte till 5 minuter per buffert avslutar Slouchcat enskilda buffertar, den största först. Den som låg efter eller hade pausat där hoppar till live.",
+          "reachedWait": "Räcker utrymmet till 5 minuter per buffert men inte till nästa del skriver Slouchcat ingen ny del förrän det finns ledigt utrymme igen. Bufferten kortas inte för det.",
+          "reachedNew": "Nya tittare får bara en buffert om det finns plats för 5 minuter och lite marginal för varje buffert. Annars tittar de utan tidsförskjutning; i gengäld avslutas aldrig en pågående buffert för deras skull.",
+          "reachedLive": "Live-tittandet fortsätter i alla lägen.",
+          "shorterTitle": "Pågående buffertar blir kortare",
+          "shorter": "När du sparar tar Slouchcat bort allt i pågående buffertar som är äldre än {{duration}}.",
+          "capBelowTitle": "Taket ligger under det som buffertarna tar nu",
+          "capBelow": "Buffertarna tar {{used}}. När du sparar tar Slouchcat bort deras äldsta delar, den största bufferten först och aldrig under 5 minuter. Räcker det inte avslutas enskilda buffertar. Live-tittandet fortsätter."
         },
         "location": {
           "startBuffer": "Startbuffert",
@@ -4355,11 +4368,12 @@
           "kinds": {
             "memory": "RAM-disk (tmpfs)",
             "network": "Nätverksdisk ({{type}})",
-            "unknown": "okänd"
+            "unknown": "okänd",
+            "local": "Lokal disk ({{type}})"
           },
           "free": "Ledigt på disken",
           "freeOf": "{{free}} av {{total}}",
-          "reserve": "Förblir alltid ledigt",
+          "reserve": "Reserv (förblir alltid ledig)",
           "buffers": "Buffertar som körs",
           "lastCheck": "Senast kontrollerad",
           "check": "Kontrollera",
@@ -4367,12 +4381,13 @@
           "checked": "Lagringsplatsen ”Timeshift” kontrollerad: {{state}}.",
           "change": "Ändra plats…",
           "changeCap": "Ändra taket",
-          "none": "Ingen lagringsplats är inställd för timeshift. Nya tittare tittar utan tidsförskjutning. Välj en mapp."
+          "none": "Ingen lagringsplats är inställd för timeshift. Nya tittare tittar utan tidsförskjutning. Välj en mapp.",
+          "notResponding": "Svarar inte"
         },
         "limits": {
           "title": "Reserv och fulla diskar",
           "summary": "{{reserve}} förblir lediga",
-          "reserve": "Reserven under ”Gränser” förblir alltid ledig; som standard det större värdet av 5 GB och 5 % av disken. Under den skriver Slouchcat inga nya buffertdelar.",
+          "reserve": "Reserven är utrymmet som alltid förblir ledigt på disken, så att servern och andra program kan fortsätta arbeta. Du ställer in den under ”Gränser”; som standard är det det större värdet av 5 GB och 5 % av disken. Under den skriver Slouchcat inga nya buffertdelar: den kortar de största buffertarna, aldrig under 5 minuter, och räcker det inte avslutas enskilda buffertar.",
           "warn": "Slouchcat varnar så fort mindre än reserven plus ytterligare 10 % av disken är ledigt. Den här tröskeln är fast.",
           "fallback": "Slouchcat skriver bara till mappen du har valt. Är den full eller saknas den byter Slouchcat inte till en annan: live-tittandet fortsätter utan tidsförskjutning och administratörer får ett meddelande."
         },
@@ -4400,7 +4415,8 @@
           "running": "Städar upp…",
           "done_one": "{{number}} överbliven buffert har tagits bort ({{size}}).",
           "done_other": "{{number}} överblivna buffertar har tagits bort ({{size}}).",
-          "doneNone": "Det fanns inget att städa upp."
+          "doneNone": "Det fanns inget att städa upp.",
+          "notResponding": "En lagringsplats svarade inte. Där kan det fortfarande finnas filer; Slouchcat städar upp dem så snart platsen svarar igen."
         },
         "move": {
           "title": "Ändra lagringsplatsen ”Timeshift”",
@@ -4441,21 +4457,23 @@
             "other": "Ytterligare kontroll ({{name}})"
           },
           "spaceDetail": "{{free}} ledigt, varav {{reserve}} alltid förblir lediga",
-          "whyTitle": "Varför går det inte att byta plats?",
-          "whyNext": "Åtgärda det på servern och kontrollera igen, eller välj en annan mapp.",
+          "whyTitle": "Det här kan du göra",
           "again": "Kontrollera igen",
           "code": {
             "missing": "Slouchcat hittar inte mappen eller kan inte öppna den.",
-            "unwritable": "Slouchcat kan inte skapa en fil i mappen. Kontrollera behörigheterna och om den är monterad som skrivskyddad.",
+            "unwritable": "Slouchcat kan inte skapa en fil i mappen.",
             "below_reserve": "Det lediga utrymmet är inte större än reserven.",
             "not_mounted": "Ingen disk är monterad här. Slouchcat skriver aldrig till den underliggande disken.",
             "media": "Mappen överlappar med mappen för ett bibliotek.",
             "config": "Mappen överlappar med /config.",
-            "same": "Timeshift ligger redan i den här mappen.",
-            "other": "Kontrollen misslyckades ({{code}})."
+            "same": "Timeshift ligger redan i den här mappen, om än under en annan sökväg.",
+            "other": "Kontrollen misslyckades ({{code}}).",
+            "other_server": "Mappen innehåller buffertar från en annan lagringsplats, troligen från en annan server.",
+            "not_responding": "Disken har inte svarat på 20 sekunder.",
+            "belowReserveNumbers": "Bara {{free}} ledigt, men {{reserve}} måste alltid förbli ledigt."
           },
           "tmpfsTitle": "RAM-disk: bara för korta buffertar och få tittare",
-          "tmpfs": "Innehållet räknas in i containerns minne. Vid 8 Mbit/s rymmer {{size}} cirka {{minutes}} minuter, för alla tittare tillsammans.",
+          "tmpfs": "Innehållet räknas in i containerns minne. Av {{size}} återstår {{room}} ovanför reserven, och taket tillåter {{cap}}. Vid 8 Mbit/s rymmer det cirka {{minutes}} minuter, för alla tittare tillsammans.",
           "networkTitle": "Nätverksdisk: möjlig, men rekommenderas inte",
           "network": "Om anslutningen bryts en kort stund får bufferten en lucka. En SSD i servern rekommenderas.",
           "contents": "Buffertar som körs ligger kvar på den gamla platsen tills de tar slut. Nya skapas på den nya platsen.",
@@ -4473,11 +4491,54 @@
           "renew": {
             "label": "Ställ in här igen",
             "check": "Platsen saknas och kan ställas in igen",
-            "contents": "Slouchcat skapar en ny markeringsfil i den här mappen. Ingen buffert körs längre på den saknade platsen. När platsen har varit i ordning i 60 sekunder startar nya buffertar av sig själva.",
+            "contents": "Slouchcat skapar en ny markeringsfil i den här mappen, en liten fil som den känner igen mappen med. På den saknade platsen körs redan ingen buffert längre. När platsen har varit i ordning i 60 sekunder startar nya buffertar av sig själva.",
             "confirm": "Slouchcat ställer in timeshift i den här mappen på nytt:",
             "submit": "Ställ in igen",
             "submitting": "Ställer in…",
-            "done": "Timeshift har ställts in på nytt i {{path}}."
+            "done": "Timeshift har ställts in på nytt i {{path}}.",
+            "title": "Ställ in lagringsplatsen ”Timeshift” igen",
+            "steps": {
+              "folder": "Mapp",
+              "checks": "Kontroller",
+              "contents": "Vad som händer",
+              "confirm": "Ställ in igen"
+            }
+          },
+          "fix": {
+            "missing": "Skapa mappen eller montera den i containern och kontrollera sedan igen.",
+            "unwritable": "Kontrollera mappens behörigheter och om den är monterad som skrivskyddad.",
+            "below_reserve": "Frigör utrymme på disken, sänk reserven under ”Gränser” eller välj en större disk.",
+            "not_mounted": "Montera enheten och gör den tillgänglig i containern, kontrollera sedan igen.",
+            "media": "Välj en mapp utanför biblioteken.",
+            "config": "Välj en mapp utanför /config.",
+            "same": "Här ändras ingenting. Välj en annan mapp.",
+            "other_server": "Välj en annan mapp. En mapp med buffertar från en annan plats tar Slouchcat aldrig över, inte ens med bekräftelse.",
+            "not_responding": "Kontrollera anslutningen till enheten eller nätverksresursen och kontrollera sedan igen.",
+            "other": "Åtgärda det på servern och kontrollera igen, eller välj en annan mapp."
+          },
+          "notResponding": "Disken svarar inte. Kontrollera anslutningen och sedan mappen igen.",
+          "notRespondingNote": "svarar inte",
+          "needsConfirmation": "Alla kontroller godkända. Mappen behöver din bekräftelse.",
+          "renewal": {
+            "titleDrive": "Är rätt enhet monterad?",
+            "titleMarker": "Mappen hör till en annan lagringsplats",
+            "reason": {
+              "no_proof": "Markeringsfilen som Slouchcat känner igen mappen med saknas. Typ och enhetsnummer för disken stämmer, men det bevisar ingenting: även en annan disk kan ha fått det numret.",
+              "other_device": "Markeringsfilen saknas, och disken har ett annat enhetsnummer än när den ställdes in. Det kan vara en annan disk eller samma disk efter att den monterats igen.",
+              "other_file_system": "Filsystemet är ett annat än när platsen ställdes in. Så ser det oftast ut när en nätverksenhet saknas och den lokala disken ligger under.",
+              "other_marker": "Mappen innehåller markeringsfilen från en annan lagringsplats, troligen från en annan server. Den innehåller inga buffertar.",
+              "other": "Det är inte säkert att mappen är densamma som vid inställningen."
+            },
+            "now": "Filsystem nu",
+            "before": "Filsystem vid inställningen",
+            "warnTitle": "Saknas en enhet? Montera den först, ställ inte in igen.",
+            "warn": "Saknas en enhet är den här mappen disken under den. Montera enheten och kontrollera igen. Bekräfta bara om just den här mappen är rätt.",
+            "confirmLabel": "Bekräftelse",
+            "confirm": "Det här är rätt mapp på rätt enhet. Slouchcat får ställa in den för Timeshift.",
+            "required": "Bekräfta först att rätt enhet är monterad.",
+            "changed": "Mappen har ändrats sedan kontrollen, till exempel för att en enhet har monterats. Kontrollera den igen.",
+            "markerWarnTitle": "Använder en annan server fortfarande mappen?",
+            "markerWarn": "Välj i så fall en annan mapp. Bekräfta bara om ingen behöver den längre."
           }
         }
       }
