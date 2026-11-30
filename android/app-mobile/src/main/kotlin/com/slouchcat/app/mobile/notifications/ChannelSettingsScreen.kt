@@ -255,8 +255,9 @@ private fun Telegram(setting: ChannelSetting, linking: Boolean, events: ChannelS
     }
 }
 
+/** The name of [event] in the sheet; an event of a newer server than the app knows is «Ereignisse» (never «Wünsche: Freigabe nötig»). */
 @Composable
-private fun eventName(event: EventType): String = stringResource(
+internal fun eventName(event: EventType): String = stringResource(
     when (event) {
         EventType.NEW_CONTENT -> R.string.settings_notifications_events_new_content
         EventType.WISH_AVAILABLE -> R.string.settings_notifications_events_wish_available
@@ -264,6 +265,8 @@ private fun eventName(event: EventType): String = stringResource(
         EventType.ANNOUNCEMENTS -> R.string.settings_notifications_events_announcements
         EventType.INVITATIONS -> R.string.settings_notifications_events_invitations
         EventType.ERRORS -> R.string.settings_notifications_events_errors
-        else -> R.string.settings_notifications_events_wish_review
+        EventType.WISH_REVIEW -> R.string.settings_notifications_events_wish_review
+        EventType.LIVE_REMINDER -> R.string.settings_notifications_events_live_reminder
+        EventType.UNKNOWN_DEFAULT_OPEN_API -> R.string.settings_notifications_events_label
     },
 )
