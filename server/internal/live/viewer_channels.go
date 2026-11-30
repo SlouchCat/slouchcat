@@ -19,8 +19,9 @@ import (
 // pattern of getRadioFacets).
 
 // disturbedStreamStates are the states of the first present source entry that make a channel
-// «gestört» for the viewers; the same list as the administration's (catalog, LA-05).
-var disturbedStreamStates = []string{"failing", "drm", "encrypted", "unsupported", "local_not_allowed"}
+// «gestört» for the viewers; the administration's list (catalog, LA-05) without
+// local_not_allowed, which is a state of its own: a missing confirmation, not an outage.
+var disturbedStreamStates = []string{"failing", "drm", "encrypted", "unsupported"}
 
 // Sort orders of listLiveChannels.
 const (
@@ -35,6 +36,8 @@ func viewerChannel(r liveq.ListLiveVisibleChannelsRow) model.LiveChannel {
 	switch {
 	case r.StreamState == "ok":
 		c.State = "ok"
+	case r.StreamState == "local_not_allowed": // every present entry is (the query)
+		c.State = "not_permitted"
 	case slices.Contains(disturbedStreamStates, r.StreamState):
 		c.State = "disturbed"
 	}

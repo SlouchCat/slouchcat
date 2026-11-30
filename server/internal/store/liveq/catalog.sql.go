@@ -638,6 +638,11 @@ SELECT s.source_id,
        count(DISTINCT s.channel_id) AS channels,
        count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL THEN c.id END) AS active,
        count(DISTINCT CASE WHEN c.missing_since IS NOT NULL THEN c.id END) AS missing,
+       count(DISTINCT CASE WHEN c.missing_since IS NULL AND s.missing_since IS NULL AND s.state = 'local_not_allowed'
+             AND NOT EXISTS (SELECT 1 FROM live_channel_streams o
+                             WHERE o.channel_id = s.channel_id AND o.source_id = s.source_id
+                               AND o.missing_since IS NULL AND o.state <> 'local_not_allowed')
+             THEN c.id END) AS not_permitted,
        (SELECT count(*) FROM live_groups g WHERE g.source_id = s.source_id) AS group_count
 FROM live_channel_streams s
 JOIN live_channels c ON c.id = s.channel_id
@@ -646,15 +651,17 @@ GROUP BY s.source_id
 `
 
 type LiveSourceChannelCountsRow struct {
-	SourceID   int64
-	Channels   int64
-	Active     int64
-	Missing    int64
-	GroupCount int64
+	SourceID     int64
+	Channels     int64
+	Active       int64
+	Missing      int64
+	NotPermitted int64
+	GroupCount   int64
 }
 
 // Numbers of LA-02 per source: channels, active, missing, groups of the list (the groups the source
-// delivers, live_groups, stage 1b).
+// delivers, live_groups, stage 1b); not_permitted: channels that are not missing and whose every
+// present entry of this source is local_not_allowed (stage 3, contract 1.50.0).
 func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChannelCountsRow, error) {
 	rows, err := q.db.QueryContext(ctx, liveSourceChannelCounts)
 	if err != nil {
@@ -669,6 +676,7 @@ func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChan
 			&i.Channels,
 			&i.Active,
 			&i.Missing,
+			&i.NotPermitted,
 			&i.GroupCount,
 		); err != nil {
 			return nil, err

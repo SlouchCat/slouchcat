@@ -359,7 +359,7 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	local := false
+	local, other := false, false // entries that are local_not_allowed, and all others
 	var usable []Entry
 	known := make([]Entry, 0, len(entries))
 	for _, e := range entries {
@@ -367,8 +367,10 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 			// «Ziel im Heimnetz nicht freigegeben» is never connected (12 4.5); the end of the
 			// stream names it in the log of the diagnosis (LA-12).
 			local = local || e.Skip == "local_not_allowed"
+			other = other || e.Skip != "local_not_allowed"
 			continue
 		}
+		other = true
 		k := e
 		k.Target = ingest.Target{} // only the goroutine keeps the secret values, for one attempt
 		known = append(known, k)
@@ -388,6 +390,9 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 			st.switchedLocked(prev.Rank, why, now)
 		}
 		return e, true, nil
+	}
+	if local && !other {
+		return Entry{}, false, &StreamError{Code: CodeNotPermitted, cause: "local_not_allowed"}
 	}
 	if local {
 		return Entry{}, false, &StreamError{Code: CodeUnavailable, cause: "local_not_allowed"}

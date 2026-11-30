@@ -286,6 +286,9 @@ type LiveOverview struct {
 	// and the card of the deferred permanent channels; nil = not reported.
 	PrecautionIngests *int
 	DeferredPermanent *LiveDeferredPermanent
+	// NotPermitted is the number of channels the viewers see as not_permitted (contract 1.50.0);
+	// nil = not reported.
+	NotPermitted *int
 }
 
 // LiveStreamParams are the stored parameters of a stream.
@@ -465,6 +468,9 @@ type LiveSource struct {
 	RunningViewers                                              *int // nil = not reported
 	Runtime                                                     *LiveSourceRuntime
 	Channels, Active, Missing, Groups, Orphans, OrphanFavorites int
+	// NotPermitted counts the channels whose every entry of the source is local_not_allowed
+	// (contract 1.50.0).
+	NotPermitted int
 	// Stage H (contract 1.47.0): the fixed targets in the home network, the interface UDP and RTP
 	// listen on, and the entries of the list outside the targets counted per network and port.
 	LocalTargets    []LiveNetTarget

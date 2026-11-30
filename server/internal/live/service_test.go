@@ -534,3 +534,50 @@ func TestAccessStateNeverDropped(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// TestNotPermitted (contract 1.50.0): a channel whose every entry is a target in the home network
+// that is not confirmed ends with a code of its own, without a connection, and the session passes it
+// on; with another entry that is not usable either it stays «nicht verfügbar», and an entry that is
+// usable is taken.
+func TestNotPermitted(t *testing.T) {
+	s, res := offline(t, 3, nil)
+	entry := func(id int64, skip string) Entry {
+		return Entry{StreamID: id, SourceID: id, Rank: int(id), RulesRev: 1, Skip: skip, Site: "http://a.invalid:80"}
+	}
+	for _, c := range []struct {
+		name    string
+		channel int64
+		entries []Entry
+		want    string // "" : it connects
+	}{
+		{"every entry", 1, []Entry{entry(1, "local_not_allowed"), entry(2, "local_not_allowed")}, CodeNotPermitted},
+		{"another reason too", 2, []Entry{entry(1, "local_not_allowed"), entry(2, "source_disabled")}, CodeUnavailable},
+		{"a usable entry", 3, []Entry{entry(1, "local_not_allowed"), entry(2, "")}, ""},
+	} {
+		res.setEntries(c.channel, c.entries)
+		h, err := s.Acquire(t.Context(), c.channel, "s")
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if c.want == "" {
+			rcpEventually(t, "the usable entry is taken", func() bool {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return h.st.cur.StreamID == 2
+			})
+			h.Release(EndOther)
+			continue
+		}
+		select {
+		case <-h.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: the hold did not end", c.name)
+		}
+		if got := codeOfErr(h.Err()); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := liveStartCode(CodeNotPermitted); got != "live_channel_not_permitted" {
+		t.Errorf("start error %q", got)
+	}
+}

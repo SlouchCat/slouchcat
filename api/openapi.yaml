@@ -220,7 +220,7 @@ info:
     viewer («zurückgestellt», `LiveIngest.deferred`), fallback sources (`switchLiveIngestSource`, the
     notice `source_switched`), the monitoring of the streams and the checks of idle channels
     (`LiveConfig.monitoring`). `createLiveSession` and `tuneLiveSession` name their partial times in
-    the header `Server-Timing`.
+    the header `Server-Timing` (only for an administrator).
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -13789,7 +13789,8 @@ paths:
                 the receiver runs), `params` (until the stream parameters are known), `segment` (until
                 the first segment of the session is ready) and `total`; a part that did not happen is
                 absent, for example `receive` of a channel already received. For the measuring hooks of
-                the clients, no target value.
+                the clients, no target value. Only for an administrator: the times tell whether
+                somebody else receives the channel already.
               schema:
                 type: string
           content:
@@ -13856,7 +13857,8 @@ paths:
                 the receiver runs), `params` (until the stream parameters are known), `segment` (until
                 the first segment of the session is ready) and `total`; a part that did not happen is
                 absent, for example `receive` of a channel already received. For the measuring hooks of
-                the clients, no target value.
+                the clients, no target value. Only for an administrator: the times tell whether
+                somebody else receives the channel already.
               schema:
                 type: string
           content:
@@ -29346,8 +29348,12 @@ components:
       type: string
       description: |
         Health of the channel on the server: `disturbed` when a stream fails longer than the threshold.
-        A disturbed channel stays visible and may be tuned (LS-02).
-      enum: [ok, disturbed, unknown]
+        A disturbed channel stays visible and may be tuned (LS-02). `not_permitted` since contract
+        1.50.0: every present stream of the channel points to the home network outside the fixed
+        targets the administrator confirmed («Ziel im Heimnetz nicht freigegeben», 12 4.5). That is a
+        missing confirmation, not an outage: the server never connects, and a tune ends with
+        `live_channel_not_permitted`. A client that does not know the value treats it like `unknown`.
+      enum: [ok, disturbed, unknown, not_permitted]
 
     LiveChannelSort:
       type: string
@@ -29636,12 +29642,14 @@ components:
       properties:
         code:
           type: string
-          enum: [live_source_unreachable, live_source_no_picture, live_start_timeout, live_source_rejected, transcode_busy, live_capacity]
+          enum: [live_source_unreachable, live_source_no_picture, live_start_timeout, live_source_rejected, transcode_busy, live_capacity, live_channel_not_permitted]
           description: |
             `live_source_unreachable`: no first byte within deadline 1 (15 s) on every stream.
             `live_source_no_picture`: no tables and keyframe within deadline 2. `live_start_timeout`: no
             first segment within deadline 3 or 90 s in total. `live_source_rejected`: the source refuses a
-            further connection (04 5.3).
+            further connection (04 5.3). `live_channel_not_permitted` (since contract 1.50.0): every
+            stream of the channel is a target in the home network the administrator has not confirmed
+            (`LiveChannelState` `not_permitted`); nothing was connected, and trying again does not help.
 
     LiveTrack:
       type: object
@@ -29879,6 +29887,13 @@ components:
               description: |
                 Since contract 1.50.0. Receivers that run without a viewer for preload, the strategy
                 `automatic` or a check («Vorsorglicher Empfang: 2 Eingänge ohne Zuschauer», LA-01).
+            channelsNotPermitted:
+              type: integer
+              minimum: 0
+              description: |
+                Since contract 1.50.0. Enabled channels the viewers see as `not_permitted`
+                (`LiveChannelState`): every present stream is a target in the home network that is not
+                confirmed.
         attention:
           type: array
           maxItems: 50
@@ -29981,7 +29996,10 @@ components:
             `reminders_paused` (the job type `livetv.reminder.fire` is paused: reminders wait); since
             contract 1.50.0 `channel_deferred` (a permanent or scheduled channel has been «zurückgestellt»
             for more than 10 minutes, `channelId`, `channelName`, `code` the cause of
-            `LiveDeferral.cause`).
+            `LiveDeferral.cause`) and `source_not_permitted` (at least half of the channels of an
+            enabled source are targets in the home network that are not confirmed, `sourceId`,
+            `sourceName`, `count` = `LiveSource.counts.notPermitted`; the fix is «Ziele im Heimnetz»
+            of that source).
         epgSourceId:
           type: integer
           format: int64
@@ -30431,6 +30449,13 @@ components:
             orphanFavorites:
               type: integer
               minimum: 0
+            notPermitted:
+              type: integer
+              minimum: 0
+              description: |
+                Since contract 1.50.0. Channels that are not missing and whose every present entry of
+                this source is `local_not_allowed` («Ziel im Heimnetz nicht freigegeben»); they need a
+                confirmed target in `localTargets`. `localNotAllowed` names the networks and ports.
         localTargets:
           type: array
           maxItems: 16

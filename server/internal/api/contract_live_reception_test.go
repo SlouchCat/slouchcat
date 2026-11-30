@@ -198,13 +198,20 @@ func TestLiveReceptionSwitchAndWithoutServices(t *testing.T) {
 // The partial times render as Server-Timing with fixed names and milliseconds only (rule 10).
 func TestLiveServerTiming(t *testing.T) {
 	t.Parallel()
-	if got := liveServerTiming(nil); got != nil {
+	admin := model.Session{Account: model.Account{Role: model.RoleAdmin}}
+	if got := liveServerTiming(admin, nil); got != nil {
 		t.Errorf("no parts: %q, want no header", *got)
 	}
-	got := liveServerTiming([]model.LiveTiming{{Name: model.LiveTimingAdmit, Duration: 1500 * time.Microsecond},
-		{Name: model.LiveTimingSegment, Duration: 412 * time.Millisecond}, {Name: model.LiveTimingTotal, Duration: 414 * time.Millisecond}})
+	parts := []model.LiveTiming{{Name: model.LiveTimingAdmit, Duration: 1500 * time.Microsecond},
+		{Name: model.LiveTimingSegment, Duration: 412 * time.Millisecond}, {Name: model.LiveTimingTotal, Duration: 414 * time.Millisecond}}
+	got := liveServerTiming(admin, parts)
 	if got == nil || *got != "admit;dur=1.5, segment;dur=412, total;dur=414" {
 		t.Errorf("Server-Timing %v", got)
+	}
+	// Only for an administrator: the times tell whether somebody else receives the channel
+	// already (review of stage 3, S2).
+	if got := liveServerTiming(model.Session{Account: model.Account{Role: model.RoleUser}}, parts); got != nil {
+		t.Errorf("Server-Timing for a user: %q", *got)
 	}
 }
 
@@ -213,6 +220,23 @@ func TestLiveServerTiming(t *testing.T) {
 // (absent before stage 3), the deferral of a receiver and the zap list of a session.
 func TestLiveReceptionMapping(t *testing.T) {
 	t.Parallel()
+	// «Ziel im Heimnetz nicht freigegeben»: the state of the channel, the start error, the counts
+	// and the entry of «Braucht Aufmerksamkeit».
+	if c := toLiveChannel(model.LiveChannel{ID: 1, State: "not_permitted"}); c.State != gen.LiveChannelStateNotPermitted {
+		t.Errorf("channel state %s", c.State)
+	}
+	if e := toLiveStartError("live_channel_not_permitted"); e == nil || !e.Code.Valid() {
+		t.Errorf("start error %+v is not in the contract", e)
+	}
+	blocked := 242
+	ov := toLiveOverview(model.LiveOverview{NotPermitted: &blocked, Attention: []model.LiveAttention{
+		{Kind: "source_not_permitted", SourceID: 3, SourceName: "Heimnetz", Count: &blocked}}})
+	if deref(ov.Counts.ChannelsNotPermitted) != 242 || deref(ov.Attention[0].SourceId) != 3 || deref(ov.Attention[0].Count) != 242 {
+		t.Errorf("overview %+v", ov)
+	}
+	if src := toLiveSource(model.LiveSource{ID: 3, NotPermitted: blocked}); deref(src.Counts.NotPermitted) != 242 {
+		t.Errorf("source counts %+v", src.Counts)
+	}
 	scheduled, sid := gen.LiveChannelStrategy(model.LiveStrategyScheduled), int64(4)
 	u := fromLiveChannelUpdate(gen.LiveChannelUpdate{Strategy: &scheduled, ScheduleId: &sid})
 	if u.Strategy == nil || *u.Strategy != model.LiveStrategyScheduled || u.ScheduleID == nil || *u.ScheduleID != 4 {

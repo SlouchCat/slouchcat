@@ -5,13 +5,14 @@
 -- are bound to the profile of the sign-in; the id never comes from the request.
 
 -- name: ListLiveVisibleChannels :many
--- Every visible channel with the state of its first present source entry (the viewer state ok,
--- disturbed or unknown is derived in Go). The list is filtered and paged in memory.
+-- Every visible channel with the state of its first present source entry the server may connect to
+-- (the viewer state ok, disturbed, unknown or not_permitted is derived in Go); local_not_allowed
+-- only when every present entry is. The list is filtered and paged in memory.
 SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c.no_audio, c.no_video,
        c.logo_state, c.logo_hash,
        CAST(COALESCE((SELECT s.state FROM live_channel_streams s
                       WHERE s.channel_id = c.id AND s.missing_since IS NULL
-                      ORDER BY s.rank, s.id LIMIT 1), 'unknown') AS TEXT) AS stream_state
+                      ORDER BY s.state = 'local_not_allowed', s.rank, s.id LIMIT 1), 'unknown') AS TEXT) AS stream_state
 FROM live_visible_channels c;
 
 -- name: CountLiveVisibleChannels :one
@@ -23,7 +24,7 @@ SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c
        c.logo_state, c.logo_hash,
        CAST(COALESCE((SELECT s.state FROM live_channel_streams s
                       WHERE s.channel_id = c.id AND s.missing_since IS NULL
-                      ORDER BY s.rank, s.id LIMIT 1), 'unknown') AS TEXT) AS stream_state
+                      ORDER BY s.state = 'local_not_allowed', s.rank, s.id LIMIT 1), 'unknown') AS TEXT) AS stream_state
 FROM live_visible_channels c
 WHERE c.id = @id;
 

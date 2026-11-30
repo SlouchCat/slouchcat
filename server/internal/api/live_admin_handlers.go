@@ -58,7 +58,7 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 	if o.CPUPct != nil || o.GPUPct != nil || o.RAMBytes != nil || o.RingBytes != nil {
 		out.Resources = &gen.LiveResources{CpuPct: o.CPUPct, GpuPct: o.GPUPct, RamBytes: o.RAMBytes, RingBytes: o.RingBytes}
 	}
-	out.Counts.PrecautionIngests = o.PrecautionIngests
+	out.Counts.PrecautionIngests, out.Counts.ChannelsNotPermitted = o.PrecautionIngests, o.NotPermitted
 	if d := o.DeferredPermanent; d != nil {
 		out.DeferredPermanent = &gen.LiveDeferredPermanent{Count: d.Count, OverHalf: d.OverHalf}
 	}
@@ -192,6 +192,7 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	}
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
+	out.Counts.NotPermitted = &src.NotPermitted
 	out.GuardIncomplete = optTrue(src.GuardIncomplete)
 	if src.EPGOffer != "" {
 		out.EpgOffer = &gen.LiveEpgOffer{Site: src.EPGOffer}

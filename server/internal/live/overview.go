@@ -160,6 +160,11 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			return model.LiveOverview{}, fmt.Errorf("count live net targets: %w", err)
 		}
 		out.LocalTargets = int(n)
+		if n, err = a.read.CountLiveChannelsNotPermitted(ctx); err != nil {
+			return model.LiveOverview{}, fmt.Errorf("count live channels not permitted: %w", err)
+		}
+		blocked := int(n)
+		out.NotPermitted = &blocked
 	}
 	if a.Catalog != nil {
 		// The suggestions are computed per request (07 7.4); the overview takes the number the
@@ -210,6 +215,13 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 			// so übernehmen» (applyHeldLiveSourceImport).
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_held", SourceID: src.ID,
 				SourceName: src.Name, Since: since})
+		}
+		if n := src.NotPermitted; src.Enabled && n > 0 && 2*n >= src.Channels-src.Missing {
+			// At least half of the channels wait for «Ziele im Heimnetz» of this source: a missing
+			// confirmation, not an outage. From the database at every read, so it shows right after
+			// the import and goes right after the confirmation.
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_not_permitted", SourceID: src.ID,
+				SourceName: src.Name, Count: &n, Since: since})
 		}
 		if src.HostMismatch {
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "source_host_mismatch", SourceID: src.ID,

@@ -22,6 +22,23 @@ func (q *Queries) CountLiveAccountsEnabled(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countLiveChannelsNotPermitted = `-- name: CountLiveChannelsNotPermitted :one
+SELECT count(*) FROM live_visible_channels c
+WHERE EXISTS (SELECT 1 FROM live_channel_streams s
+              WHERE s.channel_id = c.id AND s.missing_since IS NULL AND s.state = 'local_not_allowed')
+  AND NOT EXISTS (SELECT 1 FROM live_channel_streams s
+                  WHERE s.channel_id = c.id AND s.missing_since IS NULL AND s.state <> 'local_not_allowed')
+`
+
+// The channels the viewers see as not_permitted (contract 1.50.0): visible, with a present source
+// entry, and every present entry is a target in the home network that is not confirmed.
+func (q *Queries) CountLiveChannelsNotPermitted(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLiveChannelsNotPermitted)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countLiveChannelsOverview = `-- name: CountLiveChannelsOverview :one
 
 SELECT count(*) AS channels, CAST(coalesce(sum(enabled), 0) AS INTEGER) AS active

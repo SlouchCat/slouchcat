@@ -462,7 +462,7 @@ func liveStartCode(code string) string {
 	switch code {
 	case CodeNoPicture, CodeInvalidData:
 		return CodeNoPicture
-	case CodeRejected, CodeCapacity, startTimeout, transcodeBusy:
+	case CodeRejected, CodeCapacity, CodeNotPermitted, startTimeout, transcodeBusy:
 		return code
 	}
 	return CodeUnreachable

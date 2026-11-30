@@ -651,8 +651,20 @@ func TestLiveSessionStartFailed(t *testing.T) {
 		!strings.HasPrefix(ls.PlaylistUrl, BasePath+"/live/play/"+ls.Id+"/1/index.m3u8?lt=") {
 		t.Fatalf("session %+v", ls)
 	}
-	if ls.State != gen.LiveSessionStateStartFailed || ls.StartError == nil || ls.StartError.Code != gen.LiveSourceUnreachable {
-		t.Errorf("state %s, start error %+v; want start_failed with live_source_unreachable", ls.State, ls.StartError)
+	// A missing confirmation is not an outage (contract 1.50.0): a start error and a channel state of
+	// their own.
+	if ls.State != gen.LiveSessionStateStartFailed || ls.StartError == nil || ls.StartError.Code != gen.LiveChannelNotPermitted {
+		t.Errorf("state %s, start error %+v; want start_failed with live_channel_not_permitted", ls.State, ls.StartError)
+	}
+	var list gen.LiveChannelPage
+	decode(t, send(t, h, http.MethodGet, BasePath+"/live/channels", "p18", "", nil), &list)
+	if len(list.Items) == 0 {
+		t.Error("no channels in the list")
+	}
+	for _, c := range list.Items {
+		if c.State != gen.LiveChannelStateNotPermitted {
+			t.Errorf("channel %d: state %s, want not_permitted", c.Id, c.State)
+		}
 	}
 	if strings.Contains(rec.Body.String(), liveFixtureSecret) || strings.Contains(rec.Body.String(), "127.0.0.1") {
 		t.Errorf("session answer carries an address: %s", rec.Body.String())

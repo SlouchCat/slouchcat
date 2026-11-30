@@ -255,6 +255,7 @@ func (s *Service) Source(ctx context.Context, id int64) (model.LiveSource, error
 	for _, c := range counts {
 		if c.SourceID == id {
 			m.Channels, m.Active, m.Missing, m.Groups = int(c.Channels), int(c.Active), int(c.Missing), int(c.GroupCount)
+			m.NotPermitted = int(c.NotPermitted)
 		}
 	}
 	orphans, err := s.read.ListLiveSourceOrphans(ctx, id)

@@ -8,7 +8,79 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
+
+// TestOverviewNotPermitted (contract 1.50.0): a source whose channels are mostly targets in the home
+// network that are not confirmed is in «Braucht Aufmerksamkeit» with its id and the number, the
+// source and the overview count the channels, and the viewers see the channel as not_permitted, not
+// as disturbed. Another source that serves the channel changes what the viewers see, not the entry
+// of the source. Everything follows the database at the next read.
+func TestOverviewNotPermitted(t *testing.T) {
+	db := openDB(t)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Write.ExecContext(t.Context(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	exec(`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at) VALUES (1, 'single', 'Heimnetz', 'v1:x', 0, 0),
+		(2, 'single', 'Andere', 'v1:x', 0, 0)`)
+	for i := 1; i <= 4; i++ {
+		exec(fmt.Sprintf(`INSERT INTO live_channels (id, name, name_norm, sort_key, created_at, updated_at)
+			VALUES (%d, 'Testsender %d', 't%d', 't%d', 0, 0)`, i, i, i, i))
+		state := "local_not_allowed"
+		if i == 4 {
+			state = "unknown"
+		}
+		exec(fmt.Sprintf(`INSERT INTO live_channel_streams (channel_id, source_id, rank, name_in_source, name_key, scheme, url_enc,
+			state, state_since, seen_at, created_at, updated_at)
+			VALUES (%d, 1, 1, 'n%d', 'n%d', 'http', 'v1:x', '%s', 1, 1, 1, 1)`, i, i, i, state))
+	}
+	s, _ := offline(t, 4, db)
+	keys, err := secrets.Load(t.TempDir(), discardViewerLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewAdmin(AdminOptions{Catalog: catalog.New(db, keys, catalog.Options{Logger: discardViewerLog()}), Streams: s, DB: db})
+	// check compares the attention («source count», "" for none), the count of source 1, the count
+	// of the overview and the state of channel 1 for the viewers.
+	check := func(step, attention string, source, overview int, state string) {
+		t.Helper()
+		o, err := a.Overview(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, at := range o.Attention {
+			if at.Kind == "source_not_permitted" {
+				got += fmt.Sprintf("%d %s %d", at.SourceID, at.SourceName, *at.Count)
+			}
+		}
+		src, err := a.Source(t.Context(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := liveq.New(db.Read).GetLiveVisibleChannel(t.Context(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := viewerChannel(liveq.ListLiveVisibleChannelsRow(row)); got != attention || src.NotPermitted != source ||
+			o.NotPermitted == nil || *o.NotPermitted != overview || c.State != state {
+			t.Errorf("%s: attention %q, source %d, overview %v, channel %s; want %q, %d, %d, %s", step, got, src.NotPermitted,
+				o.NotPermitted, c.State, attention, source, overview, state)
+		}
+	}
+	check("after the import", "1 Heimnetz 3", 3, 3, "not_permitted")
+	exec(`INSERT INTO live_channel_streams (channel_id, source_id, rank, name_in_source, name_key, scheme, url_enc,
+		state, state_since, seen_at, created_at, updated_at) VALUES (1, 2, 2, 'n1', 'n1', 'http', 'v1:x', 'ok', 1, 1, 1, 1)`)
+	check("another source serves channel 1", "1 Heimnetz 3", 3, 2, "ok")
+	exec(`UPDATE live_sources SET enabled = 0 WHERE id = 1`)
+	check("the source is off", "", 3, 2, "ok")
+	exec(`UPDATE live_sources SET enabled = 1 WHERE id = 1`)
+	exec(`UPDATE live_channel_streams SET state = 'unknown' WHERE source_id = 1 AND channel_id <= 2`)
+	check("the minority is blocked", "", 1, 1, "unknown")
+}
 
 // The overview of stage 3 (concept 28, LA-01, AK-L-201 part, AK-L-212 part «Puffer»): the
 // receivers are counted, a deferred channel has none; «Vorsorglicher Empfang: n Eingänge ohne
@@ -24,7 +96,9 @@ func TestOverviewReception(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s, _ := offline(t, 5, db)
+	s, res := offline(t, 5, db)
+	// A check follows the switch «Vorladen für Sender dieser Quelle» (review of stage 3, S1).
+	res.setEntries(2, []Entry{{StreamID: 2, SourceID: 2, Rank: 1, RulesRev: 1, Site: "http://a.invalid:80", PreloadEnabled: true}})
 	keys, err := secrets.Load(t.TempDir(), discardViewerLog())
 	if err != nil {
 		t.Fatal(err)

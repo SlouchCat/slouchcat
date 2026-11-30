@@ -217,10 +217,15 @@ func TestLiveEPGOverview(t *testing.T) {
 		o.Epg.Sources != 1 || o.Epg.Warnings != 0 || o.Epg.AsOf == nil || o.Epg.Until == nil {
 		t.Errorf("overview with the fixture source: %+v %+v %+v", o.Counts, o.Setup, o.Epg)
 	}
-	if got := kinds(o); !slices.Equal(got, []string{"channels_without_epg"}) {
-		t.Errorf("attention %v, want [channels_without_epg]", got)
+	// Every channel of the fixture points to the loopback address, which no target confirms: the
+	// source is in the list too (contract 1.50.0), with its id, its name and its number.
+	if got := kinds(o); !slices.Equal(got, []string{"channels_without_epg", "source_not_permitted"}) {
+		t.Errorf("attention %v, want [channels_without_epg source_not_permitted]", got)
 	}
 	for _, a := range o.Attention {
+		if a.Kind == "source_not_permitted" && (deref(a.SourceId) == 0 || deref(a.SourceName) == "" || deref(a.Count) == 0) {
+			t.Errorf("source_not_permitted %+v, want the source and the number", a)
+		}
 		if a.Kind == "channels_without_epg" && deref(a.Count) != 1 {
 			t.Errorf("channels_without_epg count %v, want 1 (channel 2)", a.Count)
 		}
@@ -233,7 +238,7 @@ func TestLiveEPGOverview(t *testing.T) {
 		t.Fatalf("pause %s: %d %s", reminder.JobFire, rec.Code, rec.Body.String())
 	}
 	o = read()
-	if got := kinds(o); !slices.Equal(got, []string{"channels_without_epg", "epg_import_failed", "reminders_paused"}) {
+	if got := kinds(o); !slices.Equal(got, []string{"channels_without_epg", "epg_import_failed", "reminders_paused", "source_not_permitted"}) {
 		t.Errorf("attention %v", got)
 	}
 	for _, a := range o.Attention {

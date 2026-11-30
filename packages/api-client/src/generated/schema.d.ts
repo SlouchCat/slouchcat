@@ -16112,10 +16112,14 @@ export interface components {
         LiveCategory: "general" | "news" | "sports" | "movies_series" | "documentary" | "kids" | "music" | "culture" | "regional" | "entertainment" | "other";
         /**
          * @description Health of the channel on the server: `disturbed` when a stream fails longer than the threshold.
-         *     A disturbed channel stays visible and may be tuned (LS-02).
+         *     A disturbed channel stays visible and may be tuned (LS-02). `not_permitted` since contract
+         *     1.50.0: every present stream of the channel points to the home network outside the fixed
+         *     targets the administrator confirmed («Ziel im Heimnetz nicht freigegeben», 12 4.5). That is a
+         *     missing confirmation, not an outage: the server never connects, and a tune ends with
+         *     `live_channel_not_permitted`. A client that does not know the value treats it like `unknown`.
          * @enum {string}
          */
-        LiveChannelState: "ok" | "disturbed" | "unknown";
+        LiveChannelState: "ok" | "disturbed" | "unknown" | "not_permitted";
         /**
          * @default number
          * @enum {string}
@@ -16276,10 +16280,12 @@ export interface components {
              * @description `live_source_unreachable`: no first byte within deadline 1 (15 s) on every stream.
              *     `live_source_no_picture`: no tables and keyframe within deadline 2. `live_start_timeout`: no
              *     first segment within deadline 3 or 90 s in total. `live_source_rejected`: the source refuses a
-             *     further connection (04 5.3).
+             *     further connection (04 5.3). `live_channel_not_permitted` (since contract 1.50.0): every
+             *     stream of the channel is a target in the home network the administrator has not confirmed
+             *     (`LiveChannelState` `not_permitted`); nothing was connected, and trying again does not help.
              * @enum {string}
              */
-            code: "live_source_unreachable" | "live_source_no_picture" | "live_start_timeout" | "live_source_rejected" | "transcode_busy" | "live_capacity";
+            code: "live_source_unreachable" | "live_source_no_picture" | "live_start_timeout" | "live_source_rejected" | "transcode_busy" | "live_capacity" | "live_channel_not_permitted";
         };
         LiveTrack: {
             index: number;
@@ -16421,6 +16427,12 @@ export interface components {
                  *     `automatic` or a check («Vorsorglicher Empfang: 2 Eingänge ohne Zuschauer», LA-01).
                  */
                 precautionIngests?: number;
+                /**
+                 * @description Since contract 1.50.0. Enabled channels the viewers see as `not_permitted`
+                 *     (`LiveChannelState`): every present stream is a target in the home network that is not
+                 *     confirmed.
+                 */
+                channelsNotPermitted?: number;
             };
             /** @description «Braucht Aufmerksamkeit», newest first. */
             attention: components["schemas"]["LiveAttention"][];
@@ -16481,7 +16493,10 @@ export interface components {
              *     `reminders_paused` (the job type `livetv.reminder.fire` is paused: reminders wait); since
              *     contract 1.50.0 `channel_deferred` (a permanent or scheduled channel has been «zurückgestellt»
              *     for more than 10 minutes, `channelId`, `channelName`, `code` the cause of
-             *     `LiveDeferral.cause`).
+             *     `LiveDeferral.cause`) and `source_not_permitted` (at least half of the channels of an
+             *     enabled source are targets in the home network that are not confirmed, `sourceId`,
+             *     `sourceName`, `count` = `LiveSource.counts.notPermitted`; the fix is «Ziele im Heimnetz»
+             *     of that source).
              */
             kind: string;
             /**
@@ -16762,6 +16777,12 @@ export interface components {
                 groups: number;
                 orphans: number;
                 orphanFavorites: number;
+                /**
+                 * @description Since contract 1.50.0. Channels that are not missing and whose every present entry of
+                 *     this source is `local_not_allowed` («Ziel im Heimnetz nicht freigegeben»); they need a
+                 *     confirmed target in `localTargets`. `localNotAllowed` names the networks and ports.
+                 */
+                notPermitted?: number;
             };
             /**
              * @description Since contract 1.47.0 (stage H). The fixed targets in the home network confirmed for this
@@ -32044,7 +32065,8 @@ export interface operations {
                      *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
                      *     the first segment of the session is ready) and `total`; a part that did not happen is
                      *     absent, for example `receive` of a channel already received. For the measuring hooks of
-                     *     the clients, no target value.
+                     *     the clients, no target value. Only for an administrator: the times tell whether
+                     *     somebody else receives the channel already.
                      */
                     "Server-Timing"?: string;
                     [name: string]: unknown;
@@ -32107,7 +32129,8 @@ export interface operations {
                      *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
                      *     the first segment of the session is ready) and `total`; a part that did not happen is
                      *     absent, for example `receive` of a channel already received. For the measuring hooks of
-                     *     the clients, no target value.
+                     *     the clients, no target value. Only for an administrator: the times tell whether
+                     *     somebody else receives the channel already.
                      */
                     "Server-Timing"?: string;
                     [name: string]: unknown;

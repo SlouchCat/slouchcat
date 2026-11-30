@@ -30,9 +30,12 @@ const (
 	CodeNoPicture   = "live_source_no_picture"  // no tables and keyframe within deadline 2
 	CodeRejected    = "live_source_rejected"    // the source refuses a further connection (04 5.3)
 	CodeCapacity    = "live_capacity"           // a server cap is reached (T-19, 04 8.2 step 6)
-	// CodeUnavailable: the channel has no usable source entry (removed source, address in the
-	// home network, the access missing): «Sender nicht verfügbar».
+	// CodeUnavailable: the channel has no usable source entry (removed source, the access
+	// missing): «Sender nicht verfügbar».
 	CodeUnavailable = "live_channel_unavailable"
+	// CodeNotPermitted: every entry of the channel is a target in the home network the
+	// administrator has not confirmed (12 4.5): a missing confirmation, not an outage.
+	CodeNotPermitted = "live_channel_not_permitted"
 	// CodeInvalidData: the source made the analysis fail (a programming error caught at the root).
 	CodeInvalidData = "live_source_invalid_data"
 	CodeEndedNow    = "live_ended_now"  // endLiveChannelNow on a disabled or missing channel (T-29)
@@ -44,8 +47,8 @@ const (
 // StreamError is how a hold ended from the server's side. Its text is the code only.
 type StreamError struct {
 	Code string
-	// cause is the code of the end in the log when it says more than Code (local_not_allowed:
-	// every entry of the channel is a target in the home network that is not confirmed).
+	// cause is the code of the end in the log when it says more than Code (local_not_allowed: an
+	// entry of the channel is a target in the home network that is not confirmed).
 	cause string
 }
 
