@@ -316,6 +316,15 @@ func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64
 	if err := q.MoveLiveMergeFavorites(ctx, liveq.MoveLiveMergeFavoritesParams{FromChannel: id, ToChannel: keep}); err != nil {
 		return fmt.Errorf("merge live favourites: %w", err)
 	}
+	// Open question (b) of the review of stage 2: a reminder on a tombstone would never fire and
+	// never tell its profile. It moves to the channel that stays, where the reconcile run after the
+	// merge (tellEPGMapping) keeps, moves or drops it with a message in the bell.
+	if err := q.MoveLiveMergeReminders(ctx, liveq.MoveLiveMergeRemindersParams{FromChannel: id, ToChannel: keep, Now: now}); err != nil {
+		return fmt.Errorf("merge live reminders: %w", err)
+	}
+	if err := q.DropLiveMergeReminders(ctx, liveq.DropLiveMergeRemindersParams{FromChannel: id, Now: now}); err != nil {
+		return fmt.Errorf("merge live reminders: %w", err)
+	}
 	if union {
 		if err := q.UniteLiveMergeGroups(ctx, liveq.UniteLiveMergeGroupsParams{FromChannel: id, ToChannel: keep}); err != nil {
 			return fmt.Errorf("unite live groups: %w", err)
