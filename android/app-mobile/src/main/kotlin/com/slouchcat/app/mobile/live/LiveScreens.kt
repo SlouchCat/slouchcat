@@ -47,10 +47,12 @@ import com.slouchcat.app.mobile.media.RowHeader
 import com.slouchcat.app.mobile.media.pluralCount
 import com.slouchcat.app.mobile.shell.ShellTopBar
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveProgrammeCard
 import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
 import com.slouchcat.core.browse.live.LiveStart
 import com.slouchcat.core.design.ButtonKind
+import com.slouchcat.core.design.Note
 import com.slouchcat.core.design.SectionTitle
 import com.slouchcat.core.design.SheetActions
 import com.slouchcat.core.design.SheetTitle
@@ -78,6 +80,12 @@ interface LiveStartEvents {
     fun onClearRecent()
     fun onFavorites()
     fun onRetry()
+
+    /** A card of «Gleich im Fernsehen»: the details (stage 2). */
+    fun onOpen(ref: String) = Unit
+
+    /** A chip of «Nach Genre»: the programme search of the genre, «Wann: Jetzt» (stage 2). */
+    fun onGenre(genre: String) = Unit
 }
 
 /** What LS-02 can be asked to do. */
@@ -111,15 +119,19 @@ interface LiveFavoritesEvents {
     fun onRetry()
 }
 
-/** The frame of a page of the area: the bar of the shell with [title] and [end], the chip row, the content, the messages. */
+/**
+ * The frame of a page of the area: the bar of the shell with [title] and [end], the chip row (with
+ * Programm and Erinnerungen on a server with the guide, [guide]), the content, the messages.
+ */
 @Composable
-private fun LivePage(
+internal fun LivePage(
     title: String,
     tab: LiveTab?,
     onTab: (LiveTab) -> Unit,
     snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
     end: String? = null,
+    guide: Boolean = false,
     actions: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -130,7 +142,7 @@ private fun LivePage(
                 if (end != null) Text(end, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
                 actions()
             }
-            LiveTabs(tab, onTab, Modifier.padding(bottom = 8.dp))
+            LiveTabs(tab, onTab, Modifier.padding(bottom = 8.dp), guide = guide)
             content()
         }
         SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -138,10 +150,13 @@ private fun LivePage(
 }
 
 /**
- * LS-01 «Live-TV-Start» (concept 28 `14` 3.1, stage 1a without the rows of the programme guide;
- * mockup `handy` `#/live`): «Zuletzt gesehen» with «Liste leeren», «Meine Sender» with «Alle», the
- * shortcuts «Alle Sender» and «Meine Sender». A card switches its channel on; the zap list is the
- * row it came from. Without channels «Noch keine Sender».
+ * LS-01 «Live-TV-Start» (concept 28 `14` 3.1; mockup `handy` `#/live`): since stage 2 on a server
+ * with the programme guide «Jetzt im Fernsehen» (a card switches on) and «Gleich im Fernsehen» (a
+ * card opens the details), then «Zuletzt gesehen» with «Liste leeren», «Meine Sender» with «Alle»
+ * (both with what runs now), «Nach Genre» (the search of the genre, now), the shortcuts «Alle
+ * Sender», «Meine Sender», «Programmzeitschrift» and «Erinnerungen» as a 2 × 2 grid. A server
+ * whose channels have no programme data says so instead of the rows of the guide. A channel card
+ * switches on; the zap list is the row it came from. Without channels «Noch keine Sender».
  */
 @Composable
 fun LiveStartScreen(
@@ -157,6 +172,7 @@ fun LiveStartScreen(
         onTab = events::onTab,
         snackbar = snackbar,
         end = ready?.let { pluralCount(R.plurals.live_channels_count, it.total) },
+        guide = ready?.guide == true,
     ) {
         when (state) {
             is Loadable.Ready -> StartContent(state.value, server, events)
@@ -170,7 +186,30 @@ fun LiveStartScreen(
 private fun StartContent(start: LiveStart, server: HttpUrl?, events: LiveStartEvents) {
     val recent = start.home.recent
     val favorites = start.home.favorites
+    val guide = start.guide && !start.noProgrammeData
+    val running = start.home.now.orEmpty().takeIf { guide }.orEmpty()
+    val soon = start.home.soon.orEmpty().takeIf { guide }.orEmpty()
+    val genres = start.home.genres.orEmpty().takeIf { guide }.orEmpty().sortedByDescending { it.count }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (start.guide && start.noProgrammeData) {
+            item("noEpg") { Note(stringResource(R.string.live_home_noEpg), Modifier.padding(horizontal = gutter(), vertical = 8.dp)) }
+        }
+        if (running.isNotEmpty()) {
+            item("now") {
+                Column {
+                    RowHeader(stringResource(R.string.live_home_now), onShowAll = null)
+                    ProgrammeCardRow(running, server) { card -> events.onWatch(card.channel, LiveZapList.All) }
+                }
+            }
+        }
+        if (soon.isNotEmpty()) {
+            item("soon") {
+                Column {
+                    RowHeader(stringResource(R.string.live_home_soon), onShowAll = null)
+                    ProgrammeCardRow(soon, server) { card -> events.onOpen(card.ref) }
+                }
+            }
+        }
         if (recent.isNotEmpty()) {
             item("recent") {
                 Column {
@@ -198,10 +237,27 @@ private fun StartContent(start: LiveStart, server: HttpUrl?, events: LiveStartEv
                 }
             }
         }
+        if (genres.isNotEmpty()) {
+            item("genres") {
+                Column {
+                    RowHeader(stringResource(R.string.live_home_genres), onShowAll = null)
+                    val label = stringResource(R.string.live_home_genres)
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = gutter()).semantics { contentDescription = label },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (genre in genres) {
+                            SlouchcatChip(genre.name, selected = false, onClick = { events.onGenre(genre.name) }, modifier = Modifier.heightIn(min = 48.dp).testTag(LiveStartKeys.genre(genre.name)))
+                        }
+                    }
+                }
+            }
+        }
         item("entries") {
             Column {
                 RowHeader(stringResource(R.string.live_home_entries), onShowAll = null)
-                // `14` 3.1 Handy: the shortcuts as a 2 × 2 grid; stage 1a has two.
+                // `14` 3.1 Handy: the shortcuts as a 2 × 2 grid; Programmzeitschrift and Erinnerungen on a server with the guide.
                 Row(Modifier.fillMaxWidth().padding(horizontal = gutter()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LiveShortcut(
                         stringResource(R.string.live_home_allChannels),
@@ -218,8 +274,45 @@ private fun StartContent(start: LiveStart, server: HttpUrl?, events: LiveStartEv
                         modifier = Modifier.weight(1f),
                     )
                 }
+                if (start.guide) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = gutter()).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LiveShortcut(
+                            stringResource(R.string.live_home_guide),
+                            stringResource(R.string.live_home_guideHint),
+                            SlouchcatIcon.Clock,
+                            onClick = { events.onTab(LiveTab.Guide) },
+                            modifier = Modifier.weight(1f).testTag(LiveStartKeys.GUIDE),
+                        )
+                        LiveShortcut(
+                            stringResource(R.string.live_reminders_title),
+                            stringResource(R.string.live_home_remindersHint),
+                            SlouchcatIcon.Bell,
+                            onClick = { events.onTab(LiveTab.Reminders) },
+                            modifier = Modifier.weight(1f).testTag(LiveStartKeys.REMINDERS),
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+/** Test tags of LS-01. */
+object LiveStartKeys {
+    const val GUIDE = "live-start-guide"
+    const val REMINDERS = "live-start-reminders"
+
+    fun genre(name: String) = "live-start-genre-$name"
+}
+
+@Composable
+private fun ProgrammeCardRow(cards: List<LiveProgrammeCard>, server: HttpUrl?, onClick: (LiveProgrammeCard) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = gutter()),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+    ) {
+        items(cards, key = { it.ref }) { card -> ProgrammeCard(card, server, onClick = { onClick(card) }) }
     }
 }
 
@@ -250,6 +343,7 @@ fun LiveChannelsScreen(
     events: LiveChannelsEvents,
     snackbar: SnackbarHostState = SnackbarHostState(),
     initialFilterSheet: Boolean = false,
+    guide: Boolean = false,
 ) {
     var sheet by rememberSaveable { mutableStateOf(initialFilterSheet) }
     val query = ui.query
@@ -259,7 +353,7 @@ fun LiveChannelsScreen(
         query.unfiltered || all == null -> pluralCount(R.plurals.live_channels_count, channels.total)
         else -> pluralCount(R.plurals.live_channels_countOf, all, channels.total.toString())
     }
-    LivePage(stringResource(R.string.live_channels_title), LiveTab.Channels, events::onTab, snackbar, end = count) {
+    LivePage(stringResource(R.string.live_channels_title), LiveTab.Channels, events::onTab, snackbar, end = count, guide = guide) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item("tools") { ChannelTools(ui, events, onFilters = { sheet = true }) }
             if (query.group != null) {
@@ -446,6 +540,7 @@ fun LiveFavoritesScreen(
     server: HttpUrl?,
     events: LiveFavoritesEvents,
     snackbar: SnackbarHostState = SnackbarHostState(),
+    guide: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     val list = (state as? Loadable.Ready)?.value.orEmpty()
@@ -455,6 +550,7 @@ fun LiveFavoritesScreen(
         onTab = events::onTab,
         snackbar = snackbar,
         end = if (list.isEmpty()) null else pluralCount(R.plurals.live_channels_count, list.size),
+        guide = guide,
     ) {
         when (state) {
             is Loadable.Ready -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {

@@ -1,14 +1,18 @@
 package com.slouchcat.app.mobile.live
 
+import com.slouchcat.core.media.data.LiveProgrammeQuery
 import com.slouchcat.core.media.data.LiveQuery
+import com.slouchcat.core.media.data.LiveWhen
 import com.slouchcat.core.media.data.LiveZapList
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 
 /*
  * The routes of Live-TV in the phone app (concept 28 `14` 2: `live`, `live/channels`,
- * `live/favorites`, `live/watch/{id}`), stage 1a. Only `LiveTvFeature` registers them, and only
- * while the profile has the right does an entry lead there.
+ * `live/favorites`, `live/watch/{id}`), stage 1a; since stage 2 `live/guide`, `live/guide/search`,
+ * `live/program/{id}`, `live/guide/channel/{id}` and `live/reminders`. Only `LiveTvFeature`
+ * registers them, and only while the profile has the right does an entry lead there; the pages of
+ * the programme guide only on a server that has it (`LiveAccess.guide`).
  */
 
 /** LS-01 «Live-TV-Start» (`14` 3.1; mockup `#/live`). */
@@ -76,8 +80,31 @@ data class LiveWatchRoute(
     }
 }
 
+/** LS-04 «Programmzeitschrift» (`14` 4.2; mockup `#/live/guide`): «Jetzt und danach» as a list, from 700 dp the grid. */
+@Serializable
+data object LiveGuideRoute
+
+/** LS-05 «Programmsuche» (`14` 3.5; mockup `#/live/guide/search?q=&genre=&when=`); [now]: «Wann: Jetzt» (from «Nach Genre»). */
+@Serializable
+data class LiveSearchRoute(val q: String = "", val genre: String? = null, val now: Boolean = false) {
+    val query: LiveProgrammeQuery
+        get() = LiveProgrammeQuery(text = q, genres = listOfNotNull(genre), whenStarts = if (now) LiveWhen.Now else LiveWhen.Week)
+}
+
+/** LS-06 «Sendungsdetails» (`14` 3.6; mockup `#/live/programs/:id`) of the programme [ref] (`LiveProgrammeRef`). */
+@Serializable
+data class LiveProgrammeRoute(val ref: String)
+
+/** LS-15 «Senderprogramm» (`14` 3.15; mockup `#/live/guide/channel/:id`). */
+@Serializable
+data class LiveDayRoute(val channelId: Long)
+
+/** LS-13 «Erinnerungen» (`14` 3.13; mockup `#/live/reminders`). */
+@Serializable
+data object LiveRemindersRoute
+
 /** The pages of the area with the chip row: a tab replaces them ([com.slouchcat.app.mobile.shell.Navigator.openTab]). */
-val LIVE_AREA: Set<KClass<*>> = setOf(LiveStartRoute::class, LiveChannelsRoute::class, LiveFavoritesRoute::class)
+val LIVE_AREA: Set<KClass<*>> = setOf(LiveStartRoute::class, LiveChannelsRoute::class, LiveFavoritesRoute::class, LiveGuideRoute::class, LiveRemindersRoute::class)
 
 /** Every page of Live-TV: the media entry is marked on each of them. */
-val LIVE_ROUTES: Set<KClass<*>> = LIVE_AREA + LiveWatchRoute::class
+val LIVE_ROUTES: Set<KClass<*>> = LIVE_AREA + setOf(LiveWatchRoute::class, LiveSearchRoute::class, LiveProgrammeRoute::class, LiveDayRoute::class)
