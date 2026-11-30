@@ -40,7 +40,7 @@ test('groups: tabs by arrows, visibility, order, add and delete by keyboard @key
       const created = {
         id: 5,
         name: 'Sport am Abend',
-        origin: 'own',
+        origin: 'own' as const,
         visible: true,
         position: 4,
         channelCount: 2,

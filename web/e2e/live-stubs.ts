@@ -1,8 +1,11 @@
 import type { Page, Route } from '@playwright/test';
+import type { components } from '@slouchcat/api-client';
 
 // Stubs of live TV for viewers (concept 28, contract 1.46.0) for the live-* specs: the pages run
 // against Playwright routes until the viewer services are wired to the server (P10a, P10b). Every
-// channel is made up; no logo, no address, no provider.
+// channel is made up; no logo, no address, no provider. The pages of channels and the facets
+// (groups since contract 1.48.0) are checked against the contract's schemas (`satisfies`, tsc of
+// web:check:fast); live-groups-server.spec.ts runs the same pages against the real server.
 
 export interface StubChannel {
   id: number;
@@ -10,7 +13,7 @@ export interface StubChannel {
   name: string;
   country?: string;
   language?: string;
-  categories?: string[];
+  categories?: components['schemas']['LiveChannel']['categories'];
   state: 'ok' | 'disturbed' | 'unknown';
   favorite: boolean;
   logo: { url: string };
@@ -125,7 +128,11 @@ export function channelPage(all: readonly StubChannel[], url: URL) {
       (!favorites || entry.favorite) &&
       (groups.length === 0 || groups.some((id) => entry.groupIds?.includes(id))),
   );
-  return { items: matching.slice(offset, offset + limit), total: matching.length, offset };
+  return {
+    items: matching.slice(offset, offset + limit),
+    total: matching.length,
+    offset,
+  } satisfies components['schemas']['LiveChannelPage'];
 }
 
 /**
@@ -150,7 +157,7 @@ export function facets(all: readonly StubChannel[], groups?: readonly StubGroup[
         }))
         .filter((group) => group.count > 0),
     }),
-  };
+  } satisfies components['schemas']['LiveChannelFacets'];
 }
 
 export const SESSION = '01JC0000000000000000000000';

@@ -1,8 +1,15 @@
 import type { Page, Route } from '@playwright/test';
+import type { components } from '@slouchcat/api-client';
 
 // Stubs of the live TV administration (concept 28, contract 1.47.0) for the admin-live specs: the
 // pages run against Playwright routes until the services are wired to the server (P10a). Every
 // name and host is made up (`.invalid`, `example.*`); nothing here is a real channel or provider.
+// The sources, runs, rows, groups, duplicates and the 409 of «Nummern vergeben» are checked
+// against the contract's schemas (`satisfies`, tsc of web:check:fast), so they cannot drift from
+// the server; live-groups-server.spec.ts runs stage 1b against the real one.
+
+/** The contract's schemas: the stubs of stage 1b are checked against them (`satisfies`). */
+type Schemas = components['schemas'];
 
 const NOW = Date.now();
 export const minutesAgo = (minutes: number) => NOW - minutes * 60_000;
@@ -205,7 +212,7 @@ export const sources = [
     runtime: { singleStream: { since: minutesAgo(10), until: minutesAgo(-20) } },
     counts: { channels: 120, active: 120, missing: 0, groups: 4, orphans: 120, orphanFavorites: 0 },
   },
-];
+] satisfies Schemas['LiveSource'][];
 
 /**
  * A source in the home network (stage H): a multicast stream with two confirmed groups, one of
@@ -258,7 +265,7 @@ export const homeSource = {
     { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 },
     { network: '239.10.1.0/24', port: 5000, scheme: 'udp', entries: 3 },
   ],
-};
+} satisfies Schemas['LiveSource'];
 
 /** The answer of `resolveLiveNetTarget` for one address or network as the server forms it. */
 export function resolution(
@@ -304,7 +311,7 @@ export const imports = [
     finishedAt: minutesAgo(59),
     counts: { new: 3, changed: 12, missing: 1, duplicates: 2, faulty: 4, unchanged: 396 },
   },
-];
+] satisfies Schemas['LiveImport'][];
 
 export const importItems: Record<string, object[]> = {
   new: [
@@ -342,7 +349,7 @@ export function channelRow(id: number) {
     status: id === 15 ? 'disturbed' : 'available',
     ...(id === 15 ? { statusSince: minutesAgo(29) } : {}),
     logo: { hash: `logo${id}`, url: `/api/v1/live/channels/${id}/logo/w256` },
-  };
+  } satisfies Schemas['AdminLiveChannelRow'];
 }
 
 export function channel(id: number, running = 0) {
@@ -497,7 +504,7 @@ export async function stubLive(
 // names only; P6 checks the same pages against the real server later.
 
 /** The groups of LA-08: two from the list of «Kabel Beispiel», one own, one hidden. */
-export const groups = [
+export const groups: Schemas['LiveGroup'][] = [
   {
     id: 1,
     name: 'Schweiz',
@@ -544,7 +551,7 @@ export const duplicates = {
           sourceName: 'Beispielanbieter Xtream',
           enabled: true,
           favorites: 4,
-          logo: {},
+          logo: { url: '/api/v1/live/channels/2/logo/w256' },
         },
       ],
       reasons: ['epg_id'],
@@ -560,7 +567,7 @@ export const duplicates = {
           sourceName: 'Kabel Beispiel',
           enabled: true,
           favorites: 0,
-          logo: {},
+          logo: { url: '/api/v1/live/channels/3/logo/w256' },
         },
         {
           id: 4,
@@ -568,7 +575,7 @@ export const duplicates = {
           sourceName: 'Beispielanbieter Xtream',
           enabled: false,
           favorites: 0,
-          logo: {},
+          logo: { url: '/api/v1/live/channels/4/logo/w256' },
         },
       ],
       reasons: ['name', 'stream'],
@@ -577,7 +584,7 @@ export const duplicates = {
   ],
   total: 2,
   offset: 0,
-};
+} satisfies Schemas['LiveDuplicatePage'];
 
 /** A channel of a merge with one stream of its own (`id` 100 + channel id). */
 export function mergeChannel(id: number, options: { number?: number; favorites?: number } = {}) {
@@ -606,7 +613,7 @@ export const assignRefused = {
     { channelId: 3, code: 'number_taken', otherChannelId: 40 },
     { channelId: 2, code: 'out_of_range' },
   ],
-};
+} satisfies Schemas['LiveBulkResult'];
 
 /** A held run of LA-04 (stage 1b): 61 % of the streams missing. */
 export const heldImport = {
@@ -625,4 +632,4 @@ export const heldImport = {
     groupsSkipped: 3,
   },
   heldReason: { kind: 'missing', before: 412, after: 161 },
-};
+} satisfies Schemas['LiveImport'];
