@@ -591,8 +591,40 @@ ein Nicht-Ziel.
       verzögerter Freigabe weicht (Festlegung des Koordinators, gebaut);
       die Dauer 10 s in `AK-L-092`; der Zustand eines Senders, dessen einzige Quelle aus ist; der Zustand bei fehlender
       Schnittstelle (S-13).
-    - **Offen für das Web:** der Werkswert 6 in Vorgabe, Stubs und Test, dazu der Hinweis, dass ein Favorit bei
-      6 Stunden bis zu viermal am Tag geprüft wird.
+    - **Web:** Vorgabe 24 Stunden, 6 Stunden wählbar mit dem Satz, dass ein Lieblingssender dann bis zu viermal am
+      Tag geprüft wird (`7eb3e64f`).
+  - **Abschluss des Servers, drittes und viertes Review (30. November 2026):** `93caa8b0` bis `e0b8c41d`, dazu
+    `79c3b703`. Behoben: N1 (ein Platz, den eine andere Verbindung belegt, zählt für keinen wartenden Zuschauer
+    mehr), N4 (ein weichender Wiederanlauf steht als `deferred` im Protokoll), N8 (keine Prüfung neben einer
+    empfangenen Quelle, auch im Wettlauf), N3 (eingefrorener Stand mit 6 Stunden, nicht dem Werkswert). Regeln im
+    dritten Nachtrag von ADR 0050. Das vierte Review (APPROVE, kein Befund hoch oder mittel) hat jede der drei
+    Korrekturen mit einer Mutation rot gesehen. Seine niedrigen Befunde N-2 bis N-6 sind in `79c3b703` behoben
+    (Kommentare, zwei schärfere Prüfungen in `web/e2e/live-reception-server.spec.ts`, beide gegen eine Mutation rot
+    belegt). **Nicht gebaut:** N2 (die Übersicht zählt doppelt), N5 (Lesen der Datenbank auf der Uhr), N6 (stille
+    Typprüfung `AccessSource`) aus dem dritten Review, dazu die Fragen F-1 bis F-3.
+    - **Läufe (Bericht des Server-Agenten, Käfig):** `task server:test`: der Teil unter `-race` in allen Paketen
+      grün (store 1477 s, api 455 s, admin 150 s, jobs 44 s, live 140 s). `task server:test:livetest` auf `e0b8c41d`
+      zweimal Exit 0 (385 s und 392 s). `task server:lint` Exit 0.
+    - **Laufzeit von `internal/live` im livetest-Lauf:** 403 s → 256 s auf 4 Kernen (`docs/perf/28-live-tv.md`).
+      Ursachen: Der Lauf hatte `checkptr` für `modernc.org` nicht ausgeschaltet wie der Hauptlauf, und alles lief
+      nacheinander. Die Überwachungstests bleiben seriell (parallel einmal rot). Keine Frist verlängert.
+  - **Web, Runden 3 und 4, Sprachen und Apps (30. November 2026):** Multicast-Anleitung in LA-03 (`949e862d`,
+    `079c7883`), Zuschauer «Noch nicht freigegeben» nach der Nachprüfung (`0bc4dc9c`), LA-13 mit eigenem Bereich
+    (`85b7df39`), LA-05 bei 768 px (`ec67955b`), Hinweis aus `LiveSource.notPermittedAttention` und Netze der
+    Vorschau (`079c7883`), de-DE und Glossar (`b94943fa`), Tabelle und Hinweisknopf bei 200 % (`08c724e8`), zwei
+    Storybook-Bilder (`034e3eae`), 20 Sprachen mit Zweitlesung (`248ef952`), «Testen» einer bestehenden Quelle
+    nennt Netze und Ports (`234b7dc4`), zwei Hinweise der TV-App (`89f61ae2`). Was so gebaut ist, steht in `14`
+    Abschnitt 16 und in `15` LA-03, LA-04 und LA-05, jeweils als Auslegung der Bau-Session.
+    - **Belege (Berichte der Agenten):** `task web:check:fast BASE=857414a3` Exit 0 (2496 Tests); 28 Live- und
+      Verwaltungs-Specs Chromium 128/128 und Firefox 104/104 (Stand `08c724e8`, nur gegen nachgestellte Antworten);
+      neue Specs vorher rot; `task i18n:check` Exit 0 nach `248ef952`; TV-App 323 Tests und Lint ohne Fehler.
+    - **e2e gegen den echten Server (P8 Teil 2, `0735d469`, `79c3b703`):** `web/e2e/live-reception-server.spec.ts`
+      auf `79c3b703` Chromium 4/4 und Firefox 3/3 (LS-07 läuft im Firefox-Projekt nicht, Projektfilter). Grenze:
+      nur synthetische Sender, kein dekodierbares Bild.
+  - **Stand der Abnahmekriterien, ehrlich:** `AK-L-092` nicht ganz erfüllt (offen «jede höchstens 10 s», das `05` 9.5
+    und `04` 5.3 widerspricht, und Sender mit Aufnahme, Stufe 5). `AK-L-361` nur zum Teil (Zähler fehlt).
+    `AK-L-334` (b) und `AK-L-335` belegt, bei 335 ohne die Bytesuche nach `max_connections` (kein Test dafür
+    gefunden). `AK-L-128` und `AK-L-152` gehören zu Stufe 4 und sind dort noch nicht erfüllt.
   - **Not covered (Stufe 3):** V-8 und die Messungen `05` M-1, M-12, M-13, M-15, M-17, `13` M-1, M-2, M-6, M-7; das
     Benchmark-Protokoll mit Median und Streuung (`AK-L-082` bis `-085`, Prüfliste (4)); `AK-L-103` (24 Stunden ohne
     Fehlalarm), `-301`, `-302` (1'000 Wechsel auf CT; der CI-Kurzlauf mit 100 Wechseln ist `TestPreloadManySwitches`),
@@ -600,11 +632,12 @@ ein Nicht-Ziel.
     `-171`, `-201`, `-280`; die Geräteteile von `-086`, `-102`, `-296`, `-297`; alle Aufnahmeteile (`-024`, `-065`,
     `-212`, `-307` Teile 4 und 5, `-315`, `-359` (b), `-360`; Stufe 5); das stehende Bild (Stufe E, `-094` (d));
     echte Anbieter mit nur einer Verbindung; Safari, iPhone, iPad (E-28-12 (b)); die App-Ausgaben bis zum
-    gebündelten App-Release. Noch offen: Nachprüfung der Review-Fixes, P8 Teil 2 (e2e gegen den echten
-    Server `web/e2e/live-reception-server.spec.ts`), Versionscommit 1.50.0, `task ci`, Pull Request, dev-deploy und
-    Marcos Prüfliste auf dev.
-- **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev; Stufe 1b
-  gestapelt darauf (Versionscommit 1.48.0, `task ci`, Pull Request).
+    gebündelten App-Release; Multicast mit Bild und Ton beim Zuschauer (auf dev empfängt der Server laut Datenbank
+    drei Sender, gesehen hat das niemand). Noch offen: Web-Runde 5 (Befunde der dritten Design-Nachprüfung, lief beim
+    Schreiben), unabhängige Nachprüfung von Web und Apps, Versionscommit 1.50.0, `task ci`, Pull Request,
+    dev-deploy mit `--keep-data` und Marcos Prüfliste auf dev.
+- **Nächster Schritt:** Stufe 3 abschliessen (Web-Runde 5, Nachprüfung, main einmergen, Versionscommit 1.50.0,
+  `task ci`, Pull Request, Merge, Kandidat v1.50.0, dev mit `--keep-data`); danach Stufe 4 auf dieser Grundlage.
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.
