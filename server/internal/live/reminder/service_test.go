@@ -76,6 +76,36 @@ func TestRemShiftedMapping(t *testing.T) {
 	}
 }
 
+// C3 of the review of stage 2 (AK-L-114, a shifted mapping): the shift of a mapping changes from
+// +60 to +90 minutes; the reconcile run that the change of the mapping queues (Imported, the hook
+// of epg.Service.OnMappingChanged) moves the reminder to the start the guide shows now, with a new
+// moment and «Sendung verschoben»; mode none afterwards drops it.
+func TestRemFollowsAShiftChange(t *testing.T) {
+	t.Parallel()
+	h := newRemHarness(t, remNow)
+	source := remNow.Add(2 * time.Hour)
+	h.add(h.epgB, remProg{Start: source, Stop: source.Add(time.Hour), Title: "Verschoben gezeigt"})
+	r := h.create(h.adult, ref(h.b, source.Add(time.Hour), "Verschoben gezeigt"), 5)
+	remExec(t, h.db.Write, `UPDATE live_channel_epg SET shift_minutes = 90 WHERE channel_id = ?`, h.b)
+	h.s.Imported(h.ctx, h.source)
+	h.now = h.now.Add(3 * time.Second) // past the debounce of the reconcile job
+	if n := h.runJobs(); n != 1 {
+		t.Fatalf("%d runs of the reconcile job", n)
+	}
+	shown := source.Add(90 * time.Minute)
+	if state, match, s, at := h.row(r.ID); state != statePlanned || match != MatchMovedAuto || !s.Equal(shown) || !at.Equal(shown.Add(-5*time.Minute)) {
+		t.Fatalf("after the shift = %s %s %v %v", state, match, s, at)
+	}
+	if len(h.sent.moves) != 1 || !h.sent.moves[0].Start.Equal(shown) || !h.sent.moves[0].PreviousStart.Equal(source.Add(time.Hour)) {
+		t.Errorf("moves = %+v", h.sent.moves)
+	}
+	h.now = shown.Add(-5 * time.Minute)
+	h.runJobs()
+	if len(h.sent.reminders) != 1 || h.sent.reminders[0].ReminderID != r.ID || !h.sent.reminders[0].Start.Equal(shown) {
+		t.Errorf("sent = %+v", h.sent.reminders)
+	}
+}
+
 // Create (09 10.1): idempotent for the open one, a past programme, a channel without programme
 // data, an unknown ref, a profile without the right, an invalid lead time and the limit of 200.
 func TestRemCreateRules(t *testing.T) {

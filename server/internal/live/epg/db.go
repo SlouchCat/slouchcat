@@ -112,6 +112,7 @@ type Service struct {
 	lastTest time.Time
 	testing  bool
 	hooks    []func(ctx context.Context, epgSourceID int64)
+	mapHooks []func(ctx context.Context, epgSourceID int64) // OnMappingChanged
 	// importing counts the running imports: the cleanup leaves the title dictionary alone while
 	// one runs, because the stage refers to its titles by text.
 	importing atomic.Int64
@@ -216,6 +217,26 @@ func (s *Service) OnImported(fn func(ctx context.Context, epgSourceID int64)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hooks = append(s.hooks, fn)
+}
+
+// OnMappingChanged registers fn, called after the mappings of channels changed outside an import:
+// a shift (the administrator's or tvg-shift of a list), mode none, a removed mapping, a merge
+// that took a mapping, the automatic mapping by hand. The guide adds the shift when it reads, so
+// the reminders must reconcile (livetv.epg.reconcile, C3 of the review of stage 2, AK-L-114);
+// epgSourceID is the source of the change, or 0.
+func (s *Service) OnMappingChanged(fn func(ctx context.Context, epgSourceID int64)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mapHooks = append(s.mapHooks, fn)
+}
+
+func (s *Service) mappingChanged(ctx context.Context, epgSourceID int64) {
+	s.mu.Lock()
+	fns := append([]func(context.Context, int64){}, s.mapHooks...)
+	s.mu.Unlock()
+	for _, fn := range fns {
+		fn(ctx, epgSourceID)
+	}
 }
 
 // epgPath chooses the place of epg.db (09 8.7): the cache, or the config directory when the

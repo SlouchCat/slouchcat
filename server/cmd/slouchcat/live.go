@@ -193,6 +193,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	epgSvc.RegisterJobs(d.registry)
 	rem.RegisterJobs(d.registry)
 	epgSvc.OnImported(rem.Imported)
+	epgSvc.OnMappingChanged(rem.Imported) // a shift moves the reminders (C3 of the review of stage 2)
 	d.queue.AddPruneTask(func(ctx context.Context) (int64, error) {
 		n, err := guide.PruneImages(ctx)
 		return int64(n), err

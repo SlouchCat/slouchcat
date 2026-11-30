@@ -166,6 +166,7 @@ func (m *Mapping) RunEPGAutoMapping(ctx context.Context) (model.LiveEPGAutoMappi
 	if err != nil {
 		return model.LiveEPGAutoMappingResult{}, err
 	}
+	s.mappingChanged(ctx, 0)
 	return model.LiveEPGAutoMappingResult{Mapped: res.mapped, Remaining: res.remaining}, mapReimport(ctx, s, res.wanted)
 }
 
@@ -185,6 +186,8 @@ func (m *Mapping) afterCatalog(ctx context.Context, epgSourceID int64) error {
 	if epgSourceID != 0 {
 		res.wanted[epgSourceID] = true
 	}
+	// A list may have changed tvg-shift, a merge may have taken another mapping.
+	s.mappingChanged(ctx, epgSourceID)
 	return mapReimport(ctx, s, res.wanted)
 }
 
@@ -1017,6 +1020,7 @@ func (m *Mapping) SetEPGMapping(ctx context.Context, channelID int64, w model.Li
 		}
 	}
 	s.log.InfoContext(ctx, "live epg mapping set", "channel_id", channelID, "mode", w.Mode, "epg_source_id", p.SourceID.Int64)
+	s.mappingChanged(ctx, p.SourceID.Int64)
 	return m.mappingOf(ctx, s, channelID)
 }
 
@@ -1065,6 +1069,7 @@ func (m *Mapping) RemoveEPGMapping(ctx context.Context, channelID int64) error {
 		return fmt.Errorf("remove live epg mapping: %w", err)
 	}
 	s.log.InfoContext(ctx, "live epg mapping removed", "channel_id", channelID)
+	s.mappingChanged(ctx, 0)
 	return nil
 }
 
@@ -1165,6 +1170,9 @@ func (m *Mapping) AcceptEPGSuggestions(ctx context.Context, a model.LiveEPGSugge
 		return 0, err
 	}
 	s.log.InfoContext(ctx, "live epg suggestions accepted", "accepted", accepted, "all_rank", a.AllRank)
+	if accepted > 0 {
+		s.mappingChanged(ctx, 0)
+	}
 	return accepted, mapReimport(ctx, s, wanted)
 }
 

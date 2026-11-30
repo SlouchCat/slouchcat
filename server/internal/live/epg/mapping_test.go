@@ -1,6 +1,7 @@
 package epg
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -497,5 +498,45 @@ func TestMapNorm(t *testing.T) {
 	}
 	if mapCountryClash("de", "") || !mapCountryClash("de", "at") {
 		t.Error("country clash")
+	}
+}
+
+// C3 of the review of stage 2: every change of a mapping outside an import tells the listeners of
+// OnMappingChanged (the reconcile of the reminders): a new shift, mode none, a removed mapping and
+// the automatic mapping after the catalogue (tvg-shift of a list, a merge).
+func TestMapChangeTellsTheReminders(t *testing.T) {
+	h, m := newMapHarness(t)
+	list := h.mapLiveSource("m3u_url")
+	a := h.urlSource("A", h.put("/a.xml", mapGuide([2]string{"ch-001.invalid", "Eins"})))
+	c1 := h.mapChannel("Eins", list, "ch-001.invalid")
+	h.importNow(a, payload{Trigger: triggerManual})
+	var told []int64
+	h.svc.OnMappingChanged(func(_ context.Context, id int64) { told = append(told, id) })
+	steps := []struct {
+		name string
+		do   func() error
+	}{
+		{"shift", func() error {
+			_, err := m.SetEPGMapping(h.ctx, c1, model.LiveEPGMappingWrite{Mode: mapManual, EPGSourceID: &a, XMLTVID: impPtr("ch-001.invalid"),
+				ShiftMinutes: impPtr(30)})
+			return err
+		}},
+		{"none", func() error {
+			_, err := m.SetEPGMapping(h.ctx, c1, model.LiveEPGMappingWrite{Mode: mapNone})
+			return err
+		}},
+		{"removed", func() error { return m.RemoveEPGMapping(h.ctx, c1) }},
+		{"catalogue", func() error { return m.afterCatalog(h.ctx, 0) }},
+	}
+	for i, st := range steps {
+		if err := st.do(); err != nil {
+			t.Fatalf("%s: %v", st.name, err)
+		}
+		if len(told) != i+1 {
+			t.Fatalf("%s: told %v", st.name, told)
+		}
+	}
+	if told[0] != a {
+		t.Errorf("the shift named source %d, want %d", told[0], a)
 	}
 }
