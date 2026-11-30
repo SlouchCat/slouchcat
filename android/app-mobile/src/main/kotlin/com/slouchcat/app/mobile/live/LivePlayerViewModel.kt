@@ -11,9 +11,15 @@ import com.slouchcat.core.media.data.all
 import com.slouchcat.core.media.data.contract
 import com.slouchcat.core.media.data.zapList
 import com.slouchcat.core.media.data.zapLists
+import com.slouchcat.core.player.LiveAskStore
 import com.slouchcat.core.player.LiveController
 import com.slouchcat.core.player.LiveMessage
+import com.slouchcat.core.player.LivePosition
+import com.slouchcat.core.player.LiveRules
+import com.slouchcat.core.player.LiveSeekEnd
+import com.slouchcat.core.player.LiveShiftMessage
 import com.slouchcat.core.player.LiveState
+import com.slouchcat.core.player.MemoryLiveAskStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +46,10 @@ data class LivePlayerUi(
     val missing: Boolean = false,
     /** The channel that plays with what runs on it now and next (stage 2, the card under the picture); absent on an older server. */
     val nowNext: LiveChannel? = null,
+    /** The player asks before a switch away from a shifted position (LD-10; «Nicht mehr fragen» turns it off on this device). */
+    val ask: Boolean = true,
+    /** A switch waits for the answer of LD-10 (stage 4): the channel it would switch to. */
+    val question: LiveChannel? = null,
 )
 
 /**
@@ -51,6 +61,11 @@ data class LivePlayerUi(
  *
  * The same page model as the TV app's (`app-tv` `LivePlayerViewModel`) without the number entry and
  * LAST_CHANNEL: a phone has no digit keys (`14` 4.8).
+ *
+ * Since stage 4 the time shift of the controller and LD-10: from a paused position or one at least a
+ * minute behind live a switch ([zap], [pick]) waits for [answer]; a phone has no keys, so there is no
+ * second press, every switch asks with the sheet (`14` 4.8 «Handy»). «Nicht mehr fragen» is kept in
+ * [askStore], only on this device (W-11).
  */
 class LivePlayerViewModel(
     private val route: LiveWatchRoute,
@@ -58,14 +73,19 @@ class LivePlayerViewModel(
     private val server: () -> HttpUrl?,
     /** The server has the programme guide (`LiveAccess.guide`): only then now and next are asked for. */
     private val guide: () -> Boolean = { false },
+    private val askStore: LiveAskStore = MemoryLiveAskStore(),
     controller: (CoroutineScope) -> LiveController,
 ) : ViewModel() {
     val live: LiveController = controller(viewModelScope)
     val state: StateFlow<LiveState> = live.state
     val messages: Flow<LiveMessage> = live.messages
+    val shiftMessages: Flow<LiveShiftMessage> = live.shiftMessages
 
     private val _ui = MutableStateFlow(LivePlayerUi(list = route.zapList, lists = listOf(route.zapList, LiveZapList.All, LiveZapList.Favorites).distinct()))
     val ui: StateFlow<LivePlayerUi> = _ui.asStateFlow()
+
+    /** The direction of the switch LD-10 asks about: ◂ or ▸ switch as «previous» and «next»; `null` for a chosen channel. */
+    private var questionZap: Int? = null
 
     /** The session of this page ended for good (a profile change, a sign-out). */
     var ended = false
@@ -73,6 +93,7 @@ class LivePlayerViewModel(
 
     init {
         load()
+        viewModelScope.launch { askStore.ask.collect { ask -> _ui.update { it.copy(ask = ask) } } }
         // The card of every channel with what runs on it (`14` 4.5, 4.10), on a server with the guide.
         viewModelScope.launch {
             state.map { it.channel?.id }.distinctUntilChanged().collect { id -> if (id != null) refreshNow(id) }
@@ -122,8 +143,61 @@ class LivePlayerViewModel(
         live.select(channel)
     }
 
-    /** Next (+1) or previous (-1) channel of the zap list, as a ring. */
-    fun zap(direction: Int) = live.zap(direction)
+    /**
+     * Next (+1) or previous (-1) channel of the zap list, as a ring; from a shifted position it asks
+     * first (LD-10) and switches the same way on «Wechseln».
+     */
+    fun zap(direction: Int) {
+        val target = LiveRules.step(state.value.list, state.value.channel?.id, direction)?.channel
+        if (target != null && asks(target)) {
+            questionZap = direction
+            _ui.update { it.copy(question = target) }
+        } else {
+            live.zap(direction)
+        }
+    }
+
+    /**
+     * A channel of the list under the picture, of the list from the right or of the guide sheet:
+     * from a paused position or one at least a minute behind live it asks first (LD-10, `14` 4.8).
+     */
+    fun pick(channel: LiveChannel) {
+        if (asks(channel)) {
+            questionZap = null
+            _ui.update { it.copy(question = channel) }
+        } else {
+            select(channel)
+        }
+    }
+
+    /** The answer of LD-10: [switch] or stay; without [askAgain] the device never asks again. */
+    fun answer(switch: Boolean, askAgain: Boolean = true) {
+        val channel = _ui.value.question ?: return
+        val direction = questionZap
+        questionZap = null
+        _ui.update { it.copy(question = null) }
+        if (!switch) return
+        if (!askAgain) viewModelScope.launch { askStore.stopAsking() }
+        // ◂ and ▸ go on as «previous» and «next» while the list still leads there.
+        val step = direction?.let { LiveRules.step(state.value.list, state.value.channel?.id, it) }
+        if (direction != null && step?.channel?.id == channel.id) live.zap(direction) else select(channel)
+    }
+
+    /** Whether a switch to [channel] asks first: another channel, a shifted position, the device still asks. */
+    private fun asks(channel: LiveChannel): Boolean =
+        channel.id != state.value.channel?.id && state.value.error == null && _ui.value.ask && live.shifted()
+
+    fun togglePause() = live.togglePause()
+
+    fun seekBy(seconds: Int): LiveSeekEnd? = live.seekBy(seconds)
+
+    fun seekTo(dateMs: Long): LiveSeekEnd? = live.seekTo(dateMs)
+
+    fun toLive() = live.toLive()
+
+    fun position(): LivePosition? = live.position()
+
+    fun shifted(): Boolean = live.shifted()
 
     fun retry() {
         if (_ui.value.missing || state.value.channel == null) load() else live.retry()

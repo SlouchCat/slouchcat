@@ -45,6 +45,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,6 +61,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -74,6 +77,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slouchcat.app.mobile.player.CONTROLS_HIDE_MS
@@ -99,7 +103,9 @@ import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveError
 import com.slouchcat.core.player.LiveLoading
 import com.slouchcat.core.player.LiveMessage
+import com.slouchcat.core.player.LivePosition
 import com.slouchcat.core.player.LiveRules
+import com.slouchcat.core.player.LiveShiftRefusal
 import com.slouchcat.core.player.LiveState
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.delay
@@ -132,6 +138,24 @@ interface LivePlayerEvents {
      * ([open]) or all closed (stage 3, `zapUiOpen`, `05` 6): the server preloads again.
      */
     fun onZapUi(open: Boolean) = Unit
+
+    /** Pause or play on in the session's own buffer (stage 4); only shown with one. */
+    fun onTogglePause() = Unit
+
+    /** −10 s (negative) and +10 s (stage 4). */
+    fun onSeekBy(seconds: Int) = Unit
+
+    /** The bar was dragged or tapped to [dateMs] (stage 4). */
+    fun onSeekTo(dateMs: Long) = Unit
+
+    /** «Zurück zu Live» (stage 4). */
+    fun onToLive() = Unit
+
+    /** The answer of LD-10 (stage 4): [switch] or stay; without [askAgain] this device stops asking. */
+    fun onAnswer(switch: Boolean, askAgain: Boolean) = Unit
+
+    /** Where playback stands in the session buffer; `null` without one (stage 4). */
+    fun position(): LivePosition? = null
 }
 
 /**
@@ -159,6 +183,25 @@ object LivePlayerKeys {
     const val INFO = "live-info"
     const val DETAILS = "live-info-details"
     const val GUIDE = "live-info-guide"
+
+    // Stage 4, the time shift.
+    const val PAUSE = "live-pause"
+    const val BACK10 = "live-back10"
+    const val FORWARD10 = "live-forward10"
+    const val SEEK = "live-seek"
+    const val STUB = "live-seek-stub"
+    const val STUB_TEXT = "live-seek-stub-text"
+    const val MARK = "live-seek-mark"
+    const val SINCE = "live-seek-since"
+    const val LIVE_EDGE = "live-seek-edge"
+    const val POSITION = "live-position"
+    const val TO_LIVE = "live-to-live"
+    const val LIVE = "live-pill"
+    const val QUESTION = "live-question"
+    const val DONT_ASK = "live-dont-ask"
+    const val STAY = "live-stay"
+    const val SWITCH = "live-switch"
+    const val SHIFT_UNAVAILABLE = "live-shift-unavailable"
 }
 
 /** Whether TalkBack explores by touch: then the controls never hide. */
@@ -192,6 +235,14 @@ private fun touchExploration(): Boolean {
  * in the info (upright the card, across the banner, which shows again; `14` 4.12,
  * mockup `handy` `hp-info-h`), the toast comes once per session from the core. Whatever switches
  * channels says when it is open ([LivePlayerEvents.onZapUi]).
+ *
+ * Since stage 4 (`14` 4.5 to 4.8, mockup `handy` `hpSeekHtml`), with the session's own buffer: in
+ * the middle ◂ Sender · −10 · ❚❚ · +10 · Sender ▸, at the bottom the bar «Zeitversatz» to drag or
+ * tap with «seit …» and «Live …», the sign «−12:30 · Zurück zu Live» with the time of the position;
+ * paused the controls stay. Upright with a large font the bar and the sign stand under the picture
+ * (they do not fit on 16:9). From a paused position or one at least a minute behind live a switch
+ * asks with the sheet LD-10 ([LivePlayerUi.question]). Without a buffer nothing of it shows; a
+ * server before 1.51.0 sees the player of stage 3.
  */
 @Composable
 fun LivePlayerScreen(
@@ -214,8 +265,10 @@ fun LivePlayerScreen(
     var panel by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var guiding by rememberSaveable { mutableStateOf(false) }
+    // Stage 4: the time the finger holds on the bar while it drags.
+    var dragging by remember { mutableStateOf<Long?>(null) }
     val failed = state.error != null || ui.missing
-    val idle = !screenReader && state.playing && !failed && !panel && !choosing && !guiding
+    val idle = !screenReader && state.playing && !failed && !panel && !choosing && !guiding && dragging == null
     LaunchedEffect(controls, wake, idle) {
         if (controls && idle) {
             delay(CONTROLS_HIDE_MS)
@@ -228,6 +281,33 @@ fun LivePlayerScreen(
     LaunchedEffect(zapUi) { events.onZapUi(zapUi) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val shift = state.shift
+    val shown = controls || !state.playing || failed
+    // Where playback stands in the buffer, again and again while the controls show it; read only
+    // where it is drawn, so the list below does not compose four times a second. A sheet over the
+    // page (LD-10, «Liste wählen», «Programm») holds it: the position is read again when it closes.
+    val sheet = ui.question != null || choosing || guiding
+    // Upright with a large font the bar does not fit on a picture of 16:9: it stands under it, always.
+    val upright = LocalWindowInfo.current.containerSize.let { it.width <= it.height }
+    val barBelow = upright && LocalDensity.current.fontScale > LARGE_FONT_SCALE && shift.enabled
+    val position = produceState<LivePosition?>(null, shown, barBelow, sheet, shift.enabled, shift.paused, shift.seekingMs, state.picture) {
+        value = if (shift.enabled) events.position() else null
+        while ((shown || barBelow) && !sheet && shift.enabled) {
+            delay(TICK_MS)
+            value = events.position()
+        }
+    }
+    val shiftUi = if (shift.enabled) {
+        ShiftUi(
+            shift.paused, shift.maxMinutes, shift.seekingMs, position, dragging,
+            onDrag = { at ->
+                dragging = at
+                poke()
+            },
+        )
+    } else {
+        null
+    }
 
     BoxWithConstraints(modifier.fillMaxSize().background(c.bg)) {
         val across = maxWidth > maxHeight
@@ -244,7 +324,7 @@ fun LivePlayerScreen(
             }
         }
         val stage = @Composable { stageModifier: Modifier ->
-            Stage(state, ui, server, events, across, controls || !state.playing || failed, now, surface,
+            Stage(state, ui, server, events, across, shown, shiftUi, barBelow, now, surface,
                 onToggle = {
                     controls = !controls
                     poke()
@@ -270,15 +350,32 @@ fun LivePlayerScreen(
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 // An error picture may need more than 16:9 with a large font: the stage grows, the button stays in reach.
+                // An error picture may need more than 16:9 with a large font: the stage grows, the button stays in reach.
                 stage(if (failed) Modifier.fillMaxWidth().heightIn(min = stageHeight) else Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO))
-                Below(state, ui, server, events, listState, onChoose = { choosing = true }, onGuide = if (guide != null) ({ guiding = true }) else null, modifier = Modifier.weight(1f))
+                Below(
+                    state, ui, server, events, listState, onChoose = { choosing = true }, onGuide = if (guide != null) ({ guiding = true }) else null,
+                    bar = if (barBelow && shiftUi != null && !failed) ({ ShiftBar(state, ui.nowNext, events, poke, shiftUi, Modifier.background(SlouchcatTokens.Color.Media.Backdrop).padding(top = 6.dp)) }) else null,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
         SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     if (choosing) ListSheet(ui, events, onClose = { choosing = false })
     if (guiding && guide != null) guide { guiding = false }
+    // LD-10 (stage 4): a switch away from a shifted position waits for this answer.
+    ui.question?.let { asked -> SwitchQuestion(asked, shift.paused, events.position()?.behindMs ?: 0, events::onAnswer) }
 }
+
+/** What the controls show of the time shift (stage 4); `null` without a buffer. */
+private class ShiftUi(
+    val paused: Boolean,
+    val maxMinutes: Int?,
+    val seekingMs: Long?,
+    val position: State<LivePosition?>,
+    val dragging: Long?,
+    val onDrag: (Long?) -> Unit,
+)
 
 /**
  * The picture with what lies on it: the tap area, the loading sign, the banner after a switch,
@@ -292,6 +389,9 @@ private fun Stage(
     events: LivePlayerEvents,
     across: Boolean,
     shown: Boolean,
+    shift: ShiftUi?,
+    /** The bar of the time shift stands under the picture (upright, a large font). */
+    barBelow: Boolean,
     now: () -> Long,
     surface: @Composable () -> Unit,
     onToggle: () -> Unit,
@@ -324,10 +424,11 @@ private fun Stage(
         )
         if (!failed) Loading(state, now, Modifier.align(Alignment.Center))
         AnimatedVisibility(visible = shown && !failed, modifier = Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
-            Controls(state, ui.nowNext, events, across, onPanel, poke)
+            if (shift != null) ShiftControls(state, ui.nowNext, events, across, onPanel, poke, shift, withBar = !barBelow) else Controls(state, ui.nowNext, events, across, onPanel, poke)
         }
-        // Upright the card under the picture names the channel at once; across the banner does, over the controls.
-        if (across && state.channel != null && !failed) Banner(state, ui.nowNext, server, Modifier.align(Alignment.BottomStart))
+        // Upright the card under the picture names the channel at once; across the banner does, over the controls
+        // (with the bar of the time shift above it).
+        if (across && state.channel != null && !failed) Banner(state, ui.nowNext, server, Modifier.align(Alignment.BottomStart), lift = if (shift != null && shown) BANNER_OVER_BAR else BANNER_OVER_PILL)
         if (failed) {
             if (!covered) ErrorPicture(state, ui, server, events, onOther, Modifier.align(Alignment.Center))
             // Back stays reachable over an error.
@@ -351,22 +452,7 @@ private fun Controls(state: LiveState, nowNext: LiveChannel?, events: LivePlayer
             .background(Brush.verticalGradient(listOf(shade, shade.copy(alpha = 0f), shade)))
             .testTag(LivePlayerKeys.CONTROLS),
     ) {
-        Row(
-            Modifier.fillMaxWidth().align(Alignment.TopStart).padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack)
-            Column(Modifier.weight(1f)) {
-                state.chosen(nowNext)?.let { channel ->
-                    Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                    ChannelStateLine(channel)
-                    // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
-                    if (across && state.audioOmitted) AudioOmitted()
-                }
-            }
-            if (across) SlouchcatIconButton(SlouchcatIcon.List, stringResource(R.string.live_player_channelList), onClick = onPanel)
-        }
+        ControlsTop(state, nowNext, events, across, onPanel, Modifier.align(Alignment.TopStart))
         // Without a picture the loading sign takes the middle: ◂ and ▸ move to the sides (`hp-mid` of the mockup).
         Row(
             if (state.picture) Modifier.align(Alignment.Center) else Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 16.dp),
@@ -382,8 +468,115 @@ private fun Controls(state: LiveState, nowNext: LiveChannel?, events: LivePlayer
                 poke()
             }
         }
-        LivePill(Modifier.align(Alignment.BottomStart).padding(12.dp))
+        LivePill(Modifier.align(Alignment.BottomStart).padding(12.dp).testTag(LivePlayerKeys.LIVE))
     }
+}
+
+/** The top of the controls: back, the channel with what runs, across «Senderliste». */
+@Composable
+private fun ControlsTop(state: LiveState, nowNext: LiveChannel?, events: LivePlayerEvents, across: Boolean, onPanel: () -> Unit, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.live_player_back), onClick = events::onBack)
+        Column(Modifier.weight(1f)) {
+            state.chosen(nowNext)?.let { channel ->
+                Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                ChannelStateLine(channel)
+                // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
+                if (across && state.audioOmitted) AudioOmitted()
+                if (across && state.shift.refusal == LiveShiftRefusal.Unavailable) ShiftUnavailable()
+            }
+        }
+        if (across) SlouchcatIconButton(SlouchcatIcon.List, stringResource(R.string.live_player_channelList), onClick = onPanel)
+    }
+}
+
+/**
+ * The controls with the session's own buffer (stage 4, `14` 4.5 and 4.7, mockup `handy` `hp-ctl`):
+ * at the top as without; in the middle ◂ Sender · −10 · ❚❚ · +10 · Sender ▸ (without a picture yet
+ * only ◂ and ▸ at the sides, the loading sign between them); at the bottom the bar «Zeitversatz»
+ * with «seit …» and «Live …», under it the sign of the position with its time. Stacked, so the
+ * stage can measure how high they are (a large font).
+ */
+@Composable
+private fun ShiftControls(state: LiveState, nowNext: LiveChannel?, events: LivePlayerEvents, across: Boolean, onPanel: () -> Unit, poke: () -> Unit, shift: ShiftUi, withBar: Boolean) {
+    val shade = SlouchcatTokens.Color.Scrim.Solid
+    val small = if (across) ROUND_ACROSS else ROUND_UPRIGHT
+    val big = if (across) PAUSE_ACROSS else PAUSE_UPRIGHT
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(shade, shade.copy(alpha = 0f), shade)))
+            .testTag(LivePlayerKeys.CONTROLS),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        ControlsTop(state, nowNext, events, across, onPanel)
+        Row(
+            if (state.picture) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = if (state.picture) Arrangement.spacedBy(if (across) 32.dp else 12.dp, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoundButton(SlouchcatIcon.Prev, stringResource(R.string.live_player_previousChannel), small, onClick = {
+                events.onZap(-1)
+                poke()
+            })
+            if (state.picture) {
+                RoundButton(SlouchcatIcon.Rew, stringResource(R.string.player_chrome_back10), small, onClick = {
+                    events.onSeekBy(-SPOOL_S)
+                    poke()
+                }, modifier = Modifier.testTag(LivePlayerKeys.BACK10))
+                RoundButton(
+                    if (shift.paused) SlouchcatIcon.Play else SlouchcatIcon.Pause,
+                    stringResource(if (shift.paused) R.string.player_play else R.string.player_pause),
+                    big,
+                    onClick = {
+                        events.onTogglePause()
+                        poke()
+                    },
+                    modifier = Modifier.testTag(LivePlayerKeys.PAUSE),
+                )
+                RoundButton(SlouchcatIcon.Fwd, stringResource(R.string.player_chrome_forward10), small, onClick = {
+                    events.onSeekBy(SPOOL_S)
+                    poke()
+                }, modifier = Modifier.testTag(LivePlayerKeys.FORWARD10))
+            }
+            RoundButton(SlouchcatIcon.Next, stringResource(R.string.live_player_nextChannel), small, onClick = {
+                events.onZap(1)
+                poke()
+            })
+        }
+        if (withBar) ShiftBar(state, nowNext, events, poke, shift) else Box(Modifier)
+    }
+}
+
+/** The bar «Zeitversatz» with «seit …» and «Live …», under it the sign of the position with its time. */
+@Composable
+private fun ShiftBar(state: LiveState, nowNext: LiveChannel?, events: LivePlayerEvents, poke: () -> Unit, shift: ShiftUi, modifier: Modifier = Modifier) {
+    val position = shift.position.value
+    Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 4.dp)) {
+        if (position != null) {
+            LiveSeekBar(position, shift.paused, shift.maxMinutes, nowNext?.takeIf { it.id == state.channel?.id }, shift.dragging, shift.onDrag, onSeekTo = events::onSeekTo)
+        }
+        ShiftRow(position, shift.paused, shift.dragging, shift.seekingMs, onLive = {
+            events.onToLive()
+            poke()
+        })
+    }
+}
+
+/** «Zurückspulen ist gerade nicht möglich.»: the server has no room or no location for a buffer now (stage 4). */
+@Composable
+private fun ShiftUnavailable() {
+    Text(
+        stringResource(R.string.live_errors_timeshiftUnavailable),
+        style = SlouchcatType.caption,
+        color = SlouchcatTheme.colors.tx2,
+        modifier = Modifier.testTag(LivePlayerKeys.SHIFT_UNAVAILABLE),
+    )
 }
 
 /** ◂ Sender and Sender ▸ in the middle of the picture (Konzept 23 «Folgenknöpfe in der Mitte»). */
@@ -413,7 +606,7 @@ private fun ZapButton(previous: Boolean, onClick: () -> Unit) {
  * dark, the dot in `live.record.base`, the word in `text.primary`; the dot never alone.
  */
 @Composable
-private fun LivePill(modifier: Modifier = Modifier) {
+internal fun LivePill(modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     val label = stringResource(R.string.live_player_liveLabel)
     Row(
@@ -487,7 +680,7 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
 /** The banner of the channel after each switch (`NowNextBanner`, `14` 4.10), for [LiveRules.BANNER_MS]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, modifier: Modifier) {
+private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, modifier: Modifier, lift: Dp = BANNER_OVER_PILL) {
     val channel = state.chosen(nowNext) ?: return
     var shown by remember(state.since) { mutableStateOf(true) }
     LaunchedEffect(state.since, state.fallback) {
@@ -500,7 +693,7 @@ private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, mo
     val c = SlouchcatTheme.colors
     Row(
         modifier
-            .padding(start = 12.dp, end = 12.dp, bottom = 44.dp)
+            .padding(start = 12.dp, end = 12.dp, bottom = lift)
             .clip(RoundedCornerShape(12.dp))
             .background(c.scrim)
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -607,14 +800,17 @@ private fun Below(
     listState: LazyListState,
     onChoose: () -> Unit,
     onGuide: (() -> Unit)?,
+    /** Upright with a large font the bar of the time shift, over the card (stage 4). */
+    bar: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
     LazyColumn(modifier.fillMaxWidth().testTag(LivePlayerKeys.LIST), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item("info") {
+            bar?.invoke()
             state.chosen(ui.nowNext)?.let { info ->
                 // The error picture above and the row below say it already.
-                InfoCard(info, server, state.audioOmitted, state.fallback, said = state.error == LiveError.NotPermitted, onDetails = events::onDetails, onGuide = onGuide)
+                InfoCard(info, server, state.audioOmitted, state.fallback, said = state.error == LiveError.NotPermitted, onDetails = events::onDetails, onGuide = onGuide, shiftUnavailable = state.shift.refusal == LiveShiftRefusal.Unavailable)
             }
         }
         item("head") {
@@ -654,7 +850,7 @@ private fun Below(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, said: Boolean, onDetails: (String) -> Unit, onGuide: (() -> Unit)?) {
+private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, said: Boolean, onDetails: (String) -> Unit, onGuide: (() -> Unit)?, shiftUnavailable: Boolean = false) {
     val c = SlouchcatTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 14.dp).testTag(LivePlayerKeys.INFO), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -703,6 +899,8 @@ private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boole
         }
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = SlouchcatType.caption, color = c.tx2)
         if (audioOmitted) AudioOmitted()
+        // Stage 4: the server has no room or no location for a buffer now (`14` 4.7).
+        if (shiftUnavailable) ShiftUnavailable()
     }
 }
 
@@ -811,3 +1009,19 @@ private const val BELOW_HEAD = 2
 
 private val PANEL_WIDTH = 360.dp
 private const val TICK_MS = 250L
+
+/** The round buttons of the time shift in the middle of the picture (stage 4). */
+private val ROUND_UPRIGHT = 52.dp
+private val PAUSE_UPRIGHT = 56.dp
+private val ROUND_ACROSS = 60.dp
+private val PAUSE_ACROSS = 72.dp
+
+/** −10 s and +10 s (`14` 4.7). */
+private const val SPOOL_S = 10
+
+/** From this font scale the bar of the time shift stands under the picture upright. */
+private const val LARGE_FONT_SCALE = 1.3f
+
+/** How high the banner across stands: over the pill «LIVE», or over the bar of the time shift. */
+private val BANNER_OVER_PILL = 44.dp
+private val BANNER_OVER_BAR = 124.dp

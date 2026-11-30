@@ -69,7 +69,9 @@ import com.slouchcat.core.player.ApiLiveServer
 import com.slouchcat.core.player.DataStoreDeviceSettingsStore
 import com.slouchcat.core.player.DeviceFactsReader
 import com.slouchcat.core.player.DeviceType
+import com.slouchcat.core.player.DataStoreLiveAskStore
 import com.slouchcat.core.player.LiveController
+import com.slouchcat.core.player.LivePosition
 import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.LiveServer
 import com.slouchcat.core.player.Media3Engine
@@ -87,7 +89,10 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
+import android.text.format.DateFormat
 import java.util.Collections
+import java.util.Date
+import java.util.TimeZone
 import java.util.WeakHashMap
 
 /**
@@ -432,7 +437,7 @@ class LiveTvFeature(
         val vm = viewModel {
             // One sound at a time (LS-25): live TV ends the radio and an audiobook before it tunes.
             graph.stopSound()
-            LivePlayerViewModel(route, repository(graph), { graph.session.server }, guide = { access.guide.value }) { scope ->
+            LivePlayerViewModel(route, repository(graph), { graph.session.server }, guide = { access.guide.value }, askStore = DataStoreLiveAskStore(context)) { scope ->
                 LiveController(
                     scope = scope,
                     // The last end is a child of `finals`: a profile change and the sign-out wait for it.
@@ -459,6 +464,12 @@ class LiveTvFeature(
         LaunchedEffect(vm) {
             vm.messages.collect { message -> snackbar.showSnackbar(resources.livePlayerText(message)) }
         }
+        // Stage 4: the hints of the time shift (`14` 4.7), the times in the zone of the live pages.
+        val zone = LocalLiveClock.current.zone()
+        LaunchedEffect(vm, zone) {
+            val format = DateFormat.getTimeFormat(context).apply { timeZone = TimeZone.getTimeZone(zone) }
+            vm.shiftMessages.collect { message -> snackbar.showSnackbar(resources.liveShiftText(message) { format.format(Date(it)) }) }
+        }
         val across = LocalWindowInfo.current.containerSize.let { it.width > it.height }
         LiveWindow(across = across, playing = state.playing)
         val media3 = vm.live.engine as? Media3Engine
@@ -481,7 +492,8 @@ class LiveTvFeature(
                     onTab = {},
                     onWatch = {
                         close()
-                        vm.select(it)
+                        // From a shifted position it asks first (LD-10).
+                        vm.pick(it)
                     },
                     onOpen = {
                         close()
@@ -504,13 +516,23 @@ class LiveTvFeature(
             surface = { if (media3 != null) VideoSurface(media3) },
             events = object : LivePlayerEvents {
                 override fun onZap(direction: Int) = vm.zap(direction)
-                override fun onSelect(channel: LiveChannel) = vm.select(channel)
+                override fun onSelect(channel: LiveChannel) = vm.pick(channel)
                 override fun onRetry() = vm.retry()
                 override fun onChooseList(list: LiveZapList) = vm.chooseList(list)
                 override fun onBack() = navigator.back()
                 override fun onHome() = navigator.toHome()
                 override fun onDetails(ref: String) = leaveFor(ref)
                 override fun onZapUi(open: Boolean) = vm.setZapUiOpen(open)
+                override fun onTogglePause() = vm.togglePause()
+                override fun onSeekBy(seconds: Int) {
+                    vm.seekBy(seconds)
+                }
+                override fun onSeekTo(dateMs: Long) {
+                    vm.seekTo(dateMs)
+                }
+                override fun onToLive() = vm.toLive()
+                override fun onAnswer(switch: Boolean, askAgain: Boolean) = vm.answer(switch, askAgain)
+                override fun position(): LivePosition? = vm.position()
             },
             guide = guideSheet,
         )

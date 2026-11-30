@@ -17,7 +17,11 @@ import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveController
 import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.testing.FakeEngine
+import com.slouchcat.core.player.testing.FakeLiveEngine
 import com.slouchcat.core.player.testing.FakeLiveServer
+import com.slouchcat.core.player.MemoryLiveAskStore
+import com.slouchcat.core.player.LiveShiftMessage
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -234,6 +238,100 @@ class LivePlayerViewModelTest {
         vm.onForeground()
         runCurrent()
         assertEquals(listOf("create:3", "create:3"), server.calls.filter { it.startsWith("create:") })
+        vm.end()
+        runCurrent()
+    }
+
+    /**
+     * Stage 4, LD-10 on the phone: from a paused position ◂ ▸ and a channel of a list ask with the
+     * sheet (a phone has no second press); «Bleiben» keeps the channel and the position, «Wechseln»
+     * switches the way it was asked (▸ as «next»), «Nicht mehr fragen» stays on the device. At live
+     * nothing asks.
+     */
+    @Test
+    fun aSwitchFromAShiftedPositionAsksAndNotAskingAgainIsKept() = runTest(dispatcher) {
+        val store = MemoryLiveAskStore()
+        val engine = FakeLiveEngine { testScheduler.currentTime }
+        server.timeshift = FakeLiveServer.buffer(0)
+        val vm = LivePlayerViewModel(LiveWatchRoute(2), live, { HTTP_SERVER.address }, askStore = store) { scope: CoroutineScope ->
+            LiveController(scope, backgroundScope, server, engine, capabilities = { null }, clock = { testScheduler.currentTime })
+        }
+        runCurrent()
+        engine.ready()
+        runCurrent()
+        // At live ▸ switches at once.
+        vm.zap(1)
+        runCurrent()
+        assertEquals(3L, vm.state.value.channel?.id)
+        assertEquals(null, vm.ui.value.question)
+        engine.ready()
+        runCurrent()
+        // Paused: ▸ asks for the next channel; «Bleiben» keeps the channel and the pause.
+        vm.togglePause()
+        runCurrent()
+        assertTrue(vm.shifted())
+        vm.zap(1)
+        runCurrent()
+        assertEquals(4L, vm.ui.value.question?.id)
+        assertEquals(3L, vm.state.value.channel?.id)
+        vm.answer(switch = false)
+        runCurrent()
+        assertEquals(null, vm.ui.value.question)
+        assertEquals(3L, vm.state.value.channel?.id)
+        assertTrue(vm.state.value.shift.paused)
+        // ◂ asks for the channel before; «Wechseln» goes there as «previous».
+        vm.zap(-1)
+        assertEquals(2L, vm.ui.value.question?.id)
+        vm.answer(switch = true)
+        runCurrent()
+        assertEquals(2L, vm.state.value.channel?.id)
+        assertEquals(Direction.PREVIOUS, server.directions.last())
+        assertTrue(store.ask.first())
+        engine.ready()
+        runCurrent()
+        // A channel of the list asks too; «Wechseln» with «Nicht mehr fragen» never asks again here.
+        vm.togglePause()
+        runCurrent()
+        vm.pick(testChannel(5))
+        assertEquals(5L, vm.ui.value.question?.id)
+        vm.answer(switch = true, askAgain = false)
+        runCurrent()
+        assertEquals(5L, vm.state.value.channel?.id)
+        assertFalse(store.ask.first())
+        assertFalse(vm.ui.value.ask)
+        engine.ready()
+        runCurrent()
+        vm.togglePause()
+        runCurrent()
+        vm.zap(1)
+        runCurrent()
+        assertEquals(null, vm.ui.value.question)
+        assertEquals(6L, vm.state.value.channel?.id)
+        vm.end()
+        runCurrent()
+    }
+
+    /** Stage 4: the hints of the time shift come through the page (the toasts). */
+    @Test
+    fun thePauseWithoutABufferSaysWhy() = runTest(dispatcher) {
+        val engine = FakeLiveEngine { testScheduler.currentTime }
+        server.timeshift = com.slouchcat.core.api.generated.models.LiveTimeshift(enabled = false, reason = com.slouchcat.core.api.generated.models.LiveTimeshift.Reason.NO_RIGHT)
+        val vm = LivePlayerViewModel(LiveWatchRoute(2), live, { HTTP_SERVER.address }) { scope: CoroutineScope ->
+            LiveController(scope, backgroundScope, server, engine, capabilities = { null }, clock = { testScheduler.currentTime })
+        }
+        val heard = mutableListOf<LiveShiftMessage>()
+        backgroundScope.launch { vm.shiftMessages.collect { heard += it } }
+        runCurrent()
+        engine.ready()
+        runCurrent()
+        vm.togglePause()
+        runCurrent()
+        assertEquals(listOf<LiveShiftMessage>(LiveShiftMessage.Refused(com.slouchcat.core.player.LiveShiftRefusal.NoRight)), heard)
+        // Nothing asks without a buffer.
+        assertFalse(vm.shifted())
+        vm.zap(1)
+        runCurrent()
+        assertEquals(3L, vm.state.value.channel?.id)
         vm.end()
         runCurrent()
     }
