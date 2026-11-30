@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { components } from '@slouchcat/api-client';
 import { expect, test } from './fixtures';
 import {
@@ -323,8 +323,16 @@ test('LA-03: from the notice to the network and port, a target, and the notice i
   const fold = page.getByRole('button', { name: 'Ziele im Heimnetz', exact: true });
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText(/^keine · 1.204 Sender warten$/)).toBeVisible();
-  // On a phone the save bar does not cover the button before anything is scrolled.
+  // Where there is room the way back comes first, as in LA-04. On a phone the save bar does not
+  // cover the button before anything is scrolled.
   const jump = page.getByRole('button', { name: 'Diese Ziele freigeben' });
+  const back = page.getByRole('main').getByRole('link', { name: 'Quellen', exact: true }).last();
+  const y = async (locator: Locator) => (await locator.boundingBox())?.y ?? Number.NaN;
+  const backFirst = async () => (await y(back)) < (await y(jump));
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect.poll(backFirst).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(backFirst).toBe(false);
   expect(
     await jump.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -646,6 +654,7 @@ test('LA-01, LA-05, LA-06, LA-12 and LA-13 show the state and count no outage @k
     since: minutesAgo(12),
     viewers: 0,
   } satisfies Schemas['LiveIngest'];
+  let stubbed: Schemas['LiveSource'][] = [...sources];
   await stubLive(page, (method, path, url) => {
     if (method !== 'GET') return undefined;
     // Fewer than half of a source's channels: the server sends no entry.
@@ -676,7 +685,7 @@ test('LA-01, LA-05, LA-06, LA-12 and LA-13 show the state and count no outage @k
         ] satisfies Schemas['LiveDisturbance'][],
       };
     if (path === '/events') return { items: [], total: 0, offset: 0 };
-    if (path === '/sources') return sources;
+    if (path === '/sources') return stubbed;
     if (path === '/groups' || path === '/schedules') return [];
     if (path === '/duplicates') return { items: [], total: 0, offset: 0 };
     if (path === '/channels') {
@@ -749,8 +758,26 @@ test('LA-01, LA-05, LA-06, LA-12 and LA-13 show the state and count no outage @k
   await expect(numbers).toContainText(/Jetzt gestört1(?!\d)/);
   const disturbedNow = page.getByRole('table', { name: 'Jetzt gestört' });
   await expect(disturbedNow).not.toContainText('Testkanal 3');
-  await expect(page.getByRole('heading', { level: 3, name: 'Nicht freigegeben' })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Nicht freigegeben' })).toContainText('Testkanal 3');
+  const notAllowed = page.getByRole('region', { name: 'Nicht freigegeben' });
+  await expect(
+    notAllowed.getByRole('heading', { level: 2, name: 'Nicht freigegeben' }),
+  ).toBeVisible();
+  await expect(notAllowed.getByRole('table', { name: 'Nicht freigegeben' })).toContainText(
+    'Testkanal 3',
+  );
+  // A section of its own, with the way to the sources: more than one may wait.
+  await expect(
+    page.getByRole('region', { name: 'Jetzt gestört' }).getByText('Nicht freigegeben'),
+  ).toHaveCount(0);
+  await resetFocus(page);
+  await tabTo(page, notAllowed.getByRole('link', { name: 'Quellen verwalten' }), 120);
+  // Only one source waits: straight to its targets.
+  stubbed = [...sources, blockedSource];
+  await page.goto('/admin/live/diagnostics');
+  await expect(notAllowed.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveAttribute(
+    'href',
+    '/admin/live/sources/5#heimnetz',
+  );
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 });

@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { FactList, Notice, SelectField, Skeleton, Text, TextLink } from '@/ui';
 import {
   AdminPage,
@@ -657,6 +658,7 @@ function EditSource({ source }: { source: LiveSource }) {
   const queryClient = useQueryClient();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [message, setMessage] = useStatusMessage();
+  const phone = useMediaQuery('(width < 768px)');
   const [draft, setDraft] = useState<SourceDraft>(() => draftOfSource(source));
   const set: SetDraft = (key, value) => setDraft((previous) => ({ ...previous, [key]: value }));
   const body = writeOf(draft, source);
@@ -795,7 +797,9 @@ function EditSource({ source }: { source: LiveSource }) {
       }
     >
       <div className={styles.page}>
-        {/* First on the page: its button stands above the save bar on a phone. */}
+        {/* The way back first, as in LA-04. A phone has no room for it there: the button of the
+            notice must stand above the save bar before anything is scrolled. */}
+        {!phone && <BackLink />}
         {mostly.has(source.id) && (
           <NotPermittedNotice
             source={source}
@@ -812,7 +816,7 @@ function EditSource({ source }: { source: LiveSource }) {
             }
           />
         )}
-        <BackLink />
+        {phone && <BackLink />}
         <StatusRegion message={message} />
         <EpgOfferNotice source={source} />
         {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}

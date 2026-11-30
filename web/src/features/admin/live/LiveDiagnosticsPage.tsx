@@ -5,7 +5,16 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import { FactList, Notice, SelectField, Skeleton, StatusDot, Text, TextLink } from '@/ui';
+import {
+  ButtonLink,
+  FactList,
+  Notice,
+  SelectField,
+  Skeleton,
+  StatusDot,
+  Text,
+  TextLink,
+} from '@/ui';
 import {
   AdminPage,
   AriaButton,
@@ -19,12 +28,14 @@ import {
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
 import { STATUS_DOT, channelLabel, clockText, codeText, eventText, liveProblem } from './format';
+import { targetsHref, waitingChannels } from './netTargets';
 import {
   LIVE_POLL_MS,
   liveChannelQuery,
   liveConfigQuery,
   liveDiagnosticsQuery,
   liveEventsQuery,
+  liveSourcesQuery,
   testLiveChannelStream,
 } from './queries';
 import { deferralText } from './receptionFormat';
@@ -51,7 +62,7 @@ const SEVERITY = {
   frozen: 1,
   no_audio: 2,
   reconnecting: 3,
-  // No outage (contract 1.50.0): a table of its own.
+  // No outage (contract 1.50.0): a section of its own.
   not_permitted: 4,
 } as const satisfies Record<LiveDisturbance['kind'], number>;
 
@@ -165,6 +176,10 @@ function DiagnosticsContent() {
   // Channels that wait for a confirmation are no outage: not under «Jetzt gestört».
   const disturbed = (data?.now ?? []).filter((entry) => entry.kind !== 'not_permitted');
   const waiting = (data?.now ?? []).filter((entry) => entry.kind === 'not_permitted');
+  // The channels name no source: straight to its targets when only one source waits.
+  const sources = useQuery({ ...liveSourcesQuery, enabled: waiting.length > 0 });
+  const blockedSources = (sources.data ?? []).filter((source) => waitingChannels(source) > 0);
+  const onlyBlocked = blockedSources.length === 1 ? blockedSources[0] : undefined;
   const now7 = data?.days7;
   return (
     <AdminPage
@@ -264,21 +279,35 @@ function DiagnosticsContent() {
                 rowKey={(entry) => String(entry.channelId)}
               />
             )}
-            {waiting.length > 0 && (
-              <>
-                <h3 className={styles.sectionTitle}>{t('admin.live.notPermitted.label')}</h3>
-                <DataTable
-                  caption={t('admin.live.notPermitted.label')}
-                  columns={columns}
-                  rows={[...waiting].sort((a, b) => a.since - b.since)}
-                  rowKey={(entry) => String(entry.channelId)}
-                />
-              </>
-            )}
             {(data.deferred?.length ?? 0) > 0 && (
               <DeferredNow channels={data.deferred ?? []} now={now} />
             )}
             <SourcesNow sources={data.sources} now={now} />
+          </section>
+        )}
+        {waiting.length > 0 && (
+          // Waits for the administrator and is no outage: a section of its own with the way there.
+          <section className={styles.stack} aria-labelledby="live-not-permitted">
+            <h2 id="live-not-permitted" className={styles.sectionTitle}>
+              {t('admin.live.notPermitted.label')}
+            </h2>
+            <DataTable
+              caption={t('admin.live.notPermitted.label')}
+              columns={columns}
+              rows={[...waiting].sort((a, b) => a.since - b.since)}
+              rowKey={(entry) => String(entry.channelId)}
+            />
+            <span className={styles.actions}>
+              {onlyBlocked ? (
+                <ButtonLink href={targetsHref(onlyBlocked.id)} variant="secondary" icon="home">
+                  {t('admin.live.netTargets.free')}
+                </ButtonLink>
+              ) : (
+                <ButtonLink href={paths.adminLiveSources} variant="secondary" icon="settings">
+                  {t('live.errors.manageSources')}
+                </ButtonLink>
+              )}
+            </span>
           </section>
         )}
         {data && (
