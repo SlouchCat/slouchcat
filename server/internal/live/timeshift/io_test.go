@@ -195,6 +195,17 @@ func TestTimeshiftEdgeWaitsBounded(t *testing.T) {
 	r.write(5 * time.Second)
 	b := r.open(sessA, 1)
 	r.advance(30*time.Second, b)
+	// The writer must be done with what came, or a late flush brings the reader data after all.
+	flushed := func() int64 {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return b.pieces[len(b.pieces)-1].flushed
+	}
+	waitFor(t, "the writer to be done", func() bool {
+		n := flushed()
+		time.Sleep(50 * time.Millisecond)
+		return b.q.size() == 0 && flushed() == n
+	})
 	segs := b.Segments()
 	e, _ := b.Entry(segs[len(segs)-1].Seq)
 	c, err := b.Open(e)
