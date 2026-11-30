@@ -210,7 +210,7 @@ func (st *stream) loop() *StreamError {
 				s.markPatternLocked(src, st, patternDisplacement, now)
 			}
 			var wait <-chan struct{}
-			if other != nil && len(st.holds) > 0 {
+			if other != nil && st.keepsAgainstLocked(other) {
 				s.endLocked(other, &StreamError{Code: CodeRejected}, "displaced")
 				wait = other.done
 			}
@@ -224,6 +224,15 @@ func (st *stream) loop() *StreamError {
 
 		if ie != nil && ie.Rejection() {
 			s.mu.Lock()
+			if st.precautionOnlyLocked() {
+				// A precautionary attempt that is refused drops silently, without a retry and
+				// never with «Zugang prüfen»; with another connection open it is pattern A (5.3).
+				if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
+					s.markPatternLocked(src, st, patternRejection, now)
+				}
+				s.mu.Unlock()
+				return &StreamError{Code: CodeRejected}
+			}
 			if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
 				// Pattern A: the source refuses a further connection. Nothing of lower rank
 				// holds a connection in stage 1a (streams without a hold gave way before the
@@ -248,6 +257,14 @@ func (st *stream) loop() *StreamError {
 			s.mu.Unlock()
 		}
 		rejectTries = 0
+
+		// Preloads and checks have no ladder: one attempt, then the end (04 5.3).
+		s.mu.Lock()
+		once := st.oneAttemptLocked()
+		s.mu.Unlock()
+		if once {
+			return &StreamError{Code: startCode(code)}
+		}
 
 		// The ladder: 1, 2, 5, 10, 20 s, reset after 60 s of healthy running (04 5.3).
 		ladder++
@@ -296,7 +313,7 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 			continue
 		}
 		src := s.sourceLocked(e.SourceID)
-		if now.Before(src.accessUntil) || now.Before(e.AccessRetryAt) {
+		if now.Before(src.accessUntil) || now.Before(e.AccessRetryAt) || !st.entryAllowedLocked(e) {
 			continue
 		}
 		cur := e

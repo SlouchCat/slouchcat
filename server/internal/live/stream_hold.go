@@ -7,7 +7,8 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 )
 
-// Hold reasons of a stream (T-17, architecture 5.2). In stage 1a only viewers hold a stream.
+// Hold reasons of a stream (T-17, architecture 5.2): viewers, and since stage 3 the reasons in
+// reception_kinds.go.
 const (
 	ReasonViewer = "viewer"
 )
@@ -65,10 +66,11 @@ const (
 	EndOther
 )
 
-// Hold is one hold reason (viewer, owner) on the stream of a channel. A live session (P8)
-// gets it from Service.Acquire and lets go with Release.
+// Hold is one hold reason (kind, owner) on the stream of a channel. A live session gets a viewer
+// hold from Service.Acquire and lets go with Release; the other kinds come from acquireKind.
 type Hold struct {
 	st    *stream
+	kind  holdKind
 	owner string
 	at    time.Time
 	done  chan struct{} // closed when the server ended the hold
@@ -78,6 +80,9 @@ type Hold struct {
 
 // Hub is the distributor of the channel; it stays the same for the life of the stream.
 func (h *Hold) Hub() *hub.Hub { return h.st.hub }
+
+// Kind is the hold reason (ReasonViewer, ReasonPreload, …).
+func (h *Hold) Kind() string { return string(h.kind) }
 
 // ChannelID is the channel of the hold.
 func (h *Hold) ChannelID() int64 { return h.st.channelID }
@@ -156,4 +161,119 @@ func (h *Hold) Release(e End) {
 	}
 	h.gone = true
 	s.dropHoldLocked(h, e)
+}
+
+// The holds of a stream as the rules of stage 3 see them (architecture 5): «Abnehmer» are the
+// viewers (recordings from stage 5, interpretation Z-4), «Dauersender» a stream with a permanent
+// or scheduled hold, «vorsorglich» the kinds preload, automatic and check. All under Service.mu.
+
+// viewersLocked counts the viewer holds.
+func (st *stream) viewersLocked() int {
+	n := 0
+	for h := range st.holds {
+		if h.kind == holdViewer {
+			n++
+		}
+	}
+	return n
+}
+
+// consumersLocked counts the consumers («Abnehmer»): in stage 3 the viewers.
+func (st *stream) consumersLocked() int { return st.viewersLocked() }
+
+// durableLocked reports a permanent or scheduled hold on the stream.
+func (st *stream) durableLocked() bool {
+	for h := range st.holds {
+		if h.kind.durable() {
+			return true
+		}
+	}
+	return false
+}
+
+// precautionOnlyLocked reports a stream that is held, and only by precautionary holds.
+func (st *stream) precautionOnlyLocked() bool {
+	if len(st.holds) == 0 {
+		return false
+	}
+	for h := range st.holds {
+		if !h.kind.precautionary() {
+			return false
+		}
+	}
+	return true
+}
+
+// oneAttemptLocked reports a stream held only by preloads and checks: they get one connection
+// attempt and no ladder (architecture 5.3 «Für Vorladen und Prüfung gibt es keine Leiter»).
+func (st *stream) oneAttemptLocked() bool {
+	if len(st.holds) == 0 {
+		return false
+	}
+	for h := range st.holds {
+		if h.kind != holdPreload && h.kind != holdCheck {
+			return false
+		}
+	}
+	return true
+}
+
+// switchedOnlyLocked reports a stream held only by preloads and automatic holds: it connects only
+// to entries whose source has the switch «Vorladen für Sender dieser Quelle» on (architecture 6.1).
+func (st *stream) switchedOnlyLocked() bool {
+	if len(st.holds) == 0 {
+		return false
+	}
+	for h := range st.holds {
+		if !h.kind.switched() {
+			return false
+		}
+	}
+	return true
+}
+
+// entryAllowedLocked reports whether the stream may connect to e: a stream held only by preloads
+// and automatic holds takes the first entry of a source with the switch on; every other stream
+// takes any entry (the ranking and the quarantine decide, 5.3).
+func (st *stream) entryAllowedLocked(e Entry) bool {
+	return e.PreloadEnabled || !st.switchedOnlyLocked()
+}
+
+// keepsAgainstLocked decides pattern B (architecture 5.3): st broke right after other built a
+// connection to the same source. st keeps the one connection when it has a consumer, or when it is
+// a durable channel and other serves no consumer; otherwise the newer connection stays (a durable
+// channel without consumer is then deferred, E-28-30 (a)).
+func (st *stream) keepsAgainstLocked(other *stream) bool {
+	if st.consumersLocked() > 0 {
+		return true
+	}
+	return st.durableLocked() && other.consumersLocked() == 0
+}
+
+// holdKindOrder is the order of LiveIngest.reasons.
+var holdKindOrder = []holdKind{holdViewer, holdPermanent, holdScheduled, holdAutomatic, holdCheck, holdPreload}
+
+// reasonsLocked returns the hold reasons of the stream in a fixed order, each once.
+func (st *stream) reasonsLocked() []string {
+	have := map[holdKind]bool{}
+	for h := range st.holds {
+		have[h.kind] = true
+	}
+	out := []string{}
+	for _, k := range holdKindOrder {
+		if have[k] {
+			out = append(out, string(k))
+		}
+	}
+	return out
+}
+
+// holdOfLocked returns the hold of kind and owner on the stream, nil without one.
+func (st *stream) holdOfLocked(kind holdKind, owner string) *Hold {
+	for h := range st.holds {
+		if h.kind == kind && h.owner == owner {
+			return h
+		}
+	}
+	return nil
 }

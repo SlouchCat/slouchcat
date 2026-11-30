@@ -24,9 +24,10 @@ import (
 // (T-17; in stage 1a only viewers), admitted under the server caps (T-19), with the reconnect
 // ladder, the patterns A and B of sources that allow only one connection, «Zugang prüfen», grace
 // after the last viewer, the end of every receiver of a source within 5 s after the source was
-// removed or changed (T-29), the diagnosis log live_stream_events and its own shutdown. Not in
-// stage 1a: the strategies permanent, automatic and scheduled, preloading, checks of resting
-// channels, the switch to a fallback source and «zurückgestellt» (stage 3).
+// removed or changed (T-29), the diagnosis log live_stream_events and its own shutdown. Stage 3
+// adds the hold reasons of reception_kinds.go: the strategies permanent, scheduled and automatic
+// with «zurückgestellt» (reception*.go), preloading (preload*.go) and the fallback sources, the
+// monitoring and the checks of resting channels (fallback.go, monitor.go, checks.go).
 
 // Channel is what the stream management needs to know of a channel.
 type Channel struct {
@@ -36,6 +37,11 @@ type Channel struct {
 	// Visible: enabled, not missing and not deleted (live_visible_channels). A channel that is
 	// not visible takes no new holder; what runs on it runs on (T-29).
 	Visible bool
+	// Strategy and ScheduleID are the reception strategy in force for the channel: its own, or
+	// the default when it has none (architecture 6.1); ScheduleID only with StrategyScheduled.
+	// Empty: on demand.
+	Strategy   Strategy
+	ScheduleID int64
 }
 
 // Entry is one present source entry of a channel (live_channel_streams), ready for one
@@ -61,6 +67,10 @@ type Entry struct {
 	// the bitrate (ring reservation); zero when unknown.
 	GOP, Segment time.Duration
 	BitrateKbps  int
+	// PreloadEnabled is the switch «Vorladen für Sender dieser Quelle» of the entry's source
+	// (live_sources.preload_enabled, E-28-02 (b)): preloads and automatic holds connect only to
+	// such entries (architecture 6.1). It is a switch, never a number of connections.
+	PreloadEnabled bool
 }
 
 // Resolver gives the stream management the channels, their entries and the settings (package
@@ -89,6 +99,8 @@ type Options struct {
 	DB *store.DB
 	// Owners may be nil: then no reconciliation and no viewer details.
 	Owners Owners
+	// Alerts receives the reports to the administrator (P7); nil: none.
+	Alerts Alerts
 	Logger *slog.Logger
 	Now    func() time.Time
 
@@ -111,6 +123,10 @@ type Service struct {
 	newRec func(*ingest.Client, ingest.Target, ingest.Options) (ingest.Receiver, error)
 	ev     *eventLog
 	wg     sync.WaitGroup
+	alerts Alerts
+	// pre and mon are the parts of P4 and P5 (reception_kinds.go); never nil.
+	pre precaution
+	mon watcher
 
 	mu      sync.Mutex
 	streams map[int64]*stream // by channel
@@ -142,12 +158,18 @@ func New(o Options) *Service {
 	if s.now == nil {
 		s.now = time.Now
 	}
+	s.alerts = o.Alerts
+	if s.alerts == nil {
+		s.alerts = noAlerts{}
+	}
 	if s.newRec == nil {
 		s.newRec = func(c *ingest.Client, t ingest.Target, o ingest.Options) (ingest.Receiver, error) {
 			return ingest.New(c, t, o)
 		}
 	}
 	s.ev = newEventLog(s)
+	s.pre = newPrecaution(s)
+	s.mon = newWatcher(s)
 	return s
 }
 
@@ -158,18 +180,27 @@ func (s *Service) newReceiver(c *ingest.Client, t ingest.Target, o ingest.Option
 }
 
 // Run does the background work until ctx ends: the reconciliation of holds once a minute, the
-// writer and the pruning of the diagnosis log. When ctx ends it shuts the stream management down
-// (Shutdown) and returns; main starts that together with the wait for open requests and closes
-// the transcode manager and the database only after Run returned (04 5.3 «Herunterfahren»).
+// reception clock once a second (reception.go), the writer and the pruning of the diagnosis log.
+// When ctx ends it stops the clock, shuts the stream management down (Shutdown) and returns; main
+// starts that together with the wait for open requests and closes the transcode manager and the
+// database only after Run returned (04 5.3 «Herunterfahren»).
 func (s *Service) Run(ctx context.Context) error {
 	s.ev.start()
 	t := time.NewTicker(s.k.sweep)
 	defer t.Stop()
+	stopClock := make(chan struct{})
+	clockDone := make(chan struct{})
+	go func() {
+		defer close(clockDone)
+		s.runClock(stopClock)
+	}()
 	s.ev.prune(ctx)
 	lastPrune := s.now()
 	for {
 		select {
 		case <-ctx.Done():
+			close(stopClock) // no tick after the shutdown began
+			<-clockDone
 			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			defer cancel()
 			return s.Shutdown(sctx)
@@ -186,6 +217,8 @@ func (s *Service) Run(ctx context.Context) error {
 // Shutdown refuses new holds and sessions, ends every stream and waits until their connections
 // are closed or ctx ends. It is idempotent.
 func (s *Service) Shutdown(ctx context.Context) error {
+	s.pre.stop()
+	s.mon.stop()
 	s.mu.Lock()
 	s.closed = true
 	for _, st := range s.streams {
@@ -239,6 +272,21 @@ func (s *Service) config(ctx context.Context) (model.LiveConfig, error) {
 // deleted: no new viewer, T-29), a *model.LiveCapacityError when a cap is reached and nothing
 // without a hold can give way, ErrShuttingDown.
 func (s *Service) Acquire(ctx context.Context, channelID int64, owner string) (*Hold, error) {
+	return s.acquireKind(ctx, channelID, holdViewer, owner)
+}
+
+// ErrPrecautionRefused refuses a precautionary hold without a word (architecture 5.3, 6.1): the
+// channel has no usable entry of a source with the switch on, or precautionary reception of that
+// source rests. The caller drops it silently, never retries at once and never shows it.
+var ErrPrecautionRefused = errors.New("live: precaution refused")
+
+// acquireKind adds a hold of kind and owner on the stream of the channel and starts the stream if
+// none runs, like Acquire. A stream that runs takes any kind at once; a new stream for a
+// precautionary kind is admitted without freeing anything but streams without a hold (it gives
+// way, 8.2), and one for preload or automatic needs an entry of a source with the switch on whose
+// precautionary reception does not rest (ErrPrecautionRefused). A second hold of the same kind
+// and owner on a stream returns the one it has.
+func (s *Service) acquireKind(ctx context.Context, channelID int64, kind holdKind, owner string) (*Hold, error) {
 	ch, err := s.res.Channel(ctx, channelID)
 	if err != nil {
 		return nil, err
@@ -268,7 +316,7 @@ func (s *Service) Acquire(ctx context.Context, channelID int64, owner string) (*
 				s.mu.Unlock()
 				return nil, model.ErrNotFound
 			}
-			h := s.addHoldLocked(st, owner)
+			h := s.addHoldLocked(st, kind, owner)
 			s.mu.Unlock()
 			return h, nil
 		}
@@ -289,6 +337,10 @@ func (s *Service) Acquire(ctx context.Context, channelID int64, owner string) (*
 			s.mu.Unlock()
 			continue
 		}
+		if kind.switched() && !s.precautionEntryLocked(entries) {
+			s.mu.Unlock()
+			return nil, ErrPrecautionRefused
+		}
 		st, err := s.startLocked(ch, entries)
 		if err != nil {
 			s.mu.Unlock()
@@ -303,10 +355,28 @@ func (s *Service) Acquire(ctx context.Context, channelID int64, owner string) (*
 			}
 			return nil, err
 		}
-		h := s.addHoldLocked(st, owner)
+		h := s.addHoldLocked(st, kind, owner)
 		s.mu.Unlock()
 		return h, nil
 	}
+}
+
+// precautionEntryLocked reports whether a precautionary stream of the switched kinds may start on
+// entries: the first usable entry of a source with the switch on exists and that source does not
+// rest (patterns A and B, 5.3). The receiver takes that entry (entryAllowedLocked).
+func (s *Service) precautionEntryLocked(entries []Entry) bool {
+	now := s.now()
+	for _, e := range entries {
+		if e.Skip != "" || !e.PreloadEnabled {
+			continue
+		}
+		src := s.sourceLocked(e.SourceID)
+		if now.Before(src.accessUntil) || now.Before(e.AccessRetryAt) {
+			continue
+		}
+		return !now.Before(src.restingUntil)
+	}
+	return false
 }
 
 // startLocked admits and starts the stream of a channel.
@@ -347,10 +417,16 @@ func (s *Service) startLocked(ch Channel, entries []Entry) (*stream, error) {
 	return st, nil
 }
 
-// addHoldLocked adds a viewer hold to a stream that runs or starts. A stream in grace runs on
-// with it; one that waits on the ladder gets one attempt at once (at most one a minute).
-func (s *Service) addHoldLocked(st *stream, owner string) *Hold {
-	h := &Hold{st: st, owner: owner, at: s.now(), done: make(chan struct{})}
+// addHoldLocked adds a hold to a stream that runs or starts. A stream in grace runs on with it; one
+// that waits on the ladder gets one attempt at once for a viewer (at most one a minute, 5.3). A
+// hold of a kind other than viewer that the owner has on the stream already is returned again.
+func (s *Service) addHoldLocked(st *stream, kind holdKind, owner string) *Hold {
+	if kind != holdViewer {
+		if h := st.holdOfLocked(kind, owner); h != nil {
+			return h
+		}
+	}
+	h := &Hold{st: st, kind: kind, owner: owner, at: s.now(), done: make(chan struct{})}
 	st.holds[h] = struct{}{}
 	if st.grace != nil {
 		st.grace.Stop()
@@ -359,7 +435,8 @@ func (s *Service) addHoldLocked(st *stream, owner string) *Hold {
 			st.setStateLocked(StateRunning)
 		}
 	}
-	if (st.state == StateReconnecting || st.state == StateDisturbed) && s.now().Sub(st.lastKick) >= time.Minute {
+	if kind == holdViewer && (st.state == StateReconnecting || st.state == StateDisturbed) &&
+		s.now().Sub(st.lastKick) >= time.Minute {
 		st.lastKick = s.now()
 		st.poke()
 	}
@@ -379,7 +456,7 @@ func (s *Service) dropHoldLocked(h *Hold, e End) {
 		return
 	}
 	st.idleSince = s.now()
-	if e != EndByViewer || st.hidden || st.state != StateRunning || s.closed {
+	if e != EndByViewer || h.kind != holdViewer || st.hidden || st.state != StateRunning || s.closed {
 		s.endLocked(st, nil, "released")
 		return
 	}
@@ -486,7 +563,7 @@ func (s *Service) EndChannelNow(ctx context.Context, channelID int64, confirm *i
 	st := s.streams[channelID]
 	n := 0
 	if st != nil && !st.ending {
-		n = len(st.holds)
+		n = st.viewersLocked()
 	}
 	if confirm == nil || *confirm != n {
 		return 0, &model.LiveConflictError{Reason: model.LiveConflictChanged, Viewers: n}
@@ -537,7 +614,8 @@ func (s *Service) SourceChanged(sourceID, rulesRev int64, removed bool) {
 }
 
 // ChannelChanged is told by the catalogue after a channel was enabled, disabled or deleted. A
-// channel that is not visible takes no new holder, its stream in grace ends at once, and when its
+// channel that is not visible takes no new holder, its stream in grace ends at once, its holds
+// other than viewers (preload, automatic, permanent, scheduled, check) end at once, and when its
 // last hold goes the stream ends without grace; nothing with a viewer ends (T-29). It loses its
 // hint multicast_no_packets: it makes no attempt any more.
 func (s *Service) ChannelChanged(channelID int64, visible bool) {
@@ -551,9 +629,28 @@ func (s *Service) ChannelChanged(channelID int64, visible bool) {
 		return
 	}
 	st.hidden = !visible
+	if !visible {
+		for h := range st.holds {
+			if h.kind != holdViewer {
+				s.endHoldLocked(h, CodeUnavailable)
+			}
+		}
+	}
 	if !visible && len(st.holds) == 0 {
 		s.endLocked(st, nil, "channel_disabled")
 	}
+}
+
+// endHoldLocked ends one hold from the server's side with code and removes it from its stream,
+// without grace; the stream ends when it was its last hold.
+func (s *Service) endHoldLocked(h *Hold, code string) {
+	if h.gone {
+		return
+	}
+	h.gone = true
+	h.err = &StreamError{Code: code}
+	close(h.done)
+	s.dropHoldLocked(h, EndOther)
 }
 
 // SourceViewers counts the viewer holds on streams of the source (catalog.Running: the number of
@@ -564,7 +661,7 @@ func (s *Service) SourceViewers(sourceID int64) int {
 	n := 0
 	for _, st := range s.streams {
 		if st.cur.SourceID == sourceID && !st.ending {
-			n += len(st.holds)
+			n += st.viewersLocked()
 		}
 	}
 	return n
@@ -575,13 +672,14 @@ func (s *Service) ChannelViewers(channelID int64) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if st := s.streams[channelID]; st != nil && !st.ending {
-		return len(st.holds)
+		return st.viewersLocked()
 	}
 	return 0
 }
 
-// reconcile compares the holds with their owners (04 5.2): a hold whose owner is gone is removed
-// and logged as an error. A stream without a hold that is neither in grace nor ending is ended,
+// reconcile compares the holds with their owners (04 5.2): a hold of a live session (viewer,
+// preload) whose owner is gone is removed and logged as an error; the holds of the reception and
+// the checks have owners of their own. A stream without a hold that is neither in grace nor ending is ended,
 // so none stays without a hold longer than grace plus a minute.
 func (s *Service) reconcile() {
 	s.mu.Lock()
@@ -591,7 +689,9 @@ func (s *Service) reconcile() {
 			continue
 		}
 		for h := range st.holds {
-			check = append(check, h)
+			if h.kind == holdViewer || h.kind == holdPreload {
+				check = append(check, h)
+			}
 		}
 		if len(st.holds) == 0 && st.grace == nil {
 			s.endLocked(st, nil, "no_hold")
@@ -605,7 +705,7 @@ func (s *Service) reconcile() {
 		if s.owners.Alive(h.owner) {
 			continue
 		}
-		s.log.Error("live hold without owner removed", "channel_id", h.st.channelID, "reason", ReasonViewer)
+		s.log.Error("live hold without owner removed", "channel_id", h.st.channelID, "reason", string(h.kind))
 		s.mu.Lock()
 		if !h.gone {
 			h.gone = true
@@ -632,8 +732,8 @@ func (s *Service) Ingests(_ context.Context, q model.LiveIngestQuery) ([]model.L
 		in := model.LiveIngest{
 			ChannelID: st.channelID, ChannelName: st.ch.Name, Number: st.ch.Number,
 			SourceName: st.cur.SourceName, SourceRank: st.cur.Rank, SourceSite: st.cur.Site,
-			State: st.state, Since: st.since, Viewers: len(st.holds), RingBytes: st.ring, Error: st.lastErr,
-			Reasons: []string{}, UDP: st.udpIngest(),
+			State: st.state, Since: st.since, Viewers: st.viewersLocked(), RingBytes: st.ring, Error: st.lastErr,
+			Reasons: st.reasonsLocked(), UDP: st.udpIngest(),
 		}
 		if in.Since.IsZero() {
 			in.Since = st.stateSince
@@ -641,12 +741,11 @@ func (s *Service) Ingests(_ context.Context, q model.LiveIngestQuery) ([]model.L
 		if st.state == StateReconnecting || st.state == StateDisturbed {
 			in.Attempt, in.OfN = st.attempt, len(s.k.ladder)
 		}
-		if len(st.holds) > 0 {
-			in.Reasons = append(in.Reasons, ReasonViewer)
-		}
 		var owners []string
 		for h := range st.holds {
-			owners = append(owners, h.owner)
+			if h.kind == holdViewer {
+				owners = append(owners, h.owner)
+			}
 		}
 		rows = append(rows, row{in: in, owners: owners})
 	}

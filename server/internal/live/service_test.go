@@ -409,8 +409,8 @@ func TestStaleGraceTimerKeepsTheNewGrace(t *testing.T) {
 	s.grace = 20 * time.Millisecond
 	h.gone = true
 	s.dropHoldLocked(h, EndByViewer)
-	time.Sleep(60 * time.Millisecond) // the first timer fires and waits for the lock
-	h2 := s.addHoldLocked(st, "s1")   // the viewer comes back ...
+	time.Sleep(60 * time.Millisecond)           // the first timer fires and waits for the lock
+	h2 := s.addHoldLocked(st, holdViewer, "s1") // the viewer comes back ...
 	h2.gone = true
 	s.grace = time.Hour
 	s.dropHoldLocked(h2, EndByViewer) // ... and leaves again: a new grace of an hour

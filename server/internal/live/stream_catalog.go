@@ -201,7 +201,7 @@ func (s *Service) StreamViewers(channelID, streamID int64) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if st := s.streams[channelID]; st != nil && !st.ending && st.cur.StreamID == streamID {
-		return len(st.holds)
+		return st.viewersLocked()
 	}
 	return 0
 }
