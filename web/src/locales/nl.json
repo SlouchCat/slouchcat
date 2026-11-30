@@ -2469,7 +2469,8 @@
         "zip_entries": "Het zip-archief moet precies één bestand bevatten.",
         "charset_unknown": "Onbekende tekenset.",
         "not_xmltv": "Het bestand is geen XMLTV-bestand.",
-        "epgTooLarge": "Het bestand met programmagegevens is te groot."
+        "epgTooLarge": "Het bestand met programmagegevens is te groot.",
+        "disk_reserve": "Er is niet genoeg ruimte in de opslag voor dit bestand."
       },
       "duration": {
         "days": "{{days}} d {{hours}} u",
@@ -3746,7 +3747,15 @@
             "mapped": "Gekoppelde zenders",
             "runs": "Laatste runs",
             "noRuns": "Nog geen runs."
-          }
+          },
+          "hints_one": "{{count, number}} melding",
+          "hints_other": "{{count, number}} meldingen",
+          "hintFailed_one": "{{number}} import mislukt",
+          "hintFailed_other": "{{number}} imports mislukt",
+          "hintHeld_one": "{{number}} bestand tegengehouden",
+          "hintHeld_other": "{{number}} bestanden tegengehouden",
+          "hintOffer_one": "{{number}} voorstel uit een lijst",
+          "hintOffer_other": "{{number}} voorstellen uit lijsten"
         },
         "offer": {
           "title": "De lijst “{{name}}” noemt programmagegevens",
@@ -3788,11 +3797,11 @@
             "times": "Ophalen en tijden"
           },
           "noInterval": "alleen via een nieuwe upload",
-          "zoneSummary": "Tijden zonder tijdzone: {{zone}}",
+          "zoneSummary": "Tijdzone van het bestand: {{zone}}",
           "shiftSummary": "Verschuiving: {{shift}}",
           "every": "Vernieuwen",
           "everyHelp": "Standaard: elke 24 uur. De meeste bronnen vernieuwen hun gegevens één keer per dag.",
-          "zone": "Tijden zonder tijdzone gelden als",
+          "zone": "Tijdzone als het bestand er geen opgeeft",
           "zoneHelp": "Geldt alleen voor tijden zonder UTC-afwijking. XMLTV schrijft dan UTC voor; Slouchcat raadt de tijdzone nooit.",
           "zoneUtc": "UTC (standaard)",
           "shift": "Verschuiving",
@@ -3807,7 +3816,7 @@
           "action": "Bron testen",
           "failed": "Test mislukt",
           "ok": "Programmagegevens herkend",
-          "offset": "(bij byte {{offset}} van het uitgepakte bestand)",
+          "offset": "Fout bij byte {{offset}} van het uitgepakte bestand.",
           "compression": "Compressie",
           "packed": {
             "none": "niet ingepakt",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "{{number}} programma’s zonder einde: einde afgeleid van het volgende programma",
           "end_unknown_one": "{{number}} programma met onbekend einde",
           "end_unknown_other": "{{number}} programma’s met onbekend einde",
-          "time_derived_one": "{{number}} tijd in het overgeslagen uur van de zomertijd verschoven ({{zone}})",
-          "time_derived_other": "{{number}} tijden in het overgeslagen uur van de zomertijd verschoven ({{zone}})",
-          "time_ambiguous_one": "{{number}} tijd in het dubbele uur van de klokwisseling geïnterpreteerd ({{zone}})",
-          "time_ambiguous_other": "{{number}} tijden in het dubbele uur van de klokwisseling geïnterpreteerd ({{zone}})",
+          "time_derived_one": "{{number}} tijd viel in het uur dat wegvalt bij de overgang naar zomertijd en is verschoven ({{zone}})",
+          "time_derived_other": "{{number}} tijden vielen in het uur dat wegvalt bij de overgang naar zomertijd en zijn verschoven ({{zone}})",
+          "time_ambiguous_one": "{{number}} tijd viel in het uur dat dubbel voorkomt bij de overgang naar wintertijd ({{zone}})",
+          "time_ambiguous_other": "{{number}} tijden vielen in het uur dat dubbel voorkomt bij de overgang naar wintertijd ({{zone}})",
           "overlap_one": "{{number}} overlapping",
           "overlap_other": "{{number}} overlappingen",
           "duplicate_one": "{{number}} dubbel programma verwijderd",
@@ -3953,7 +3962,8 @@
           "oneSource": "Per zender geldt precies één bron. Handmatige koppelingen blijven bij elke vernieuwing van bronnen en programmagegevens behouden.",
           "auto": "Automatisch koppelen",
           "autoDone_one": "Gekoppelde zenders: {{mapped}}; {{remaining}} blijft zonder koppeling.",
-          "autoDone_other": "Gekoppelde zenders: {{mapped}}; {{remaining}} blijven zonder koppeling."
+          "autoDone_other": "Gekoppelde zenders: {{mapped}}; {{remaining}} blijven zonder koppeling.",
+          "more": "Meer tonen"
         },
         "editor": {
           "suggestion": "Voorstel",
@@ -10390,7 +10400,8 @@
       "jump": "Ga",
       "at": "Om {{time}}",
       "actions": "Acties voor {{title}}",
-      "preview": "Voorbeeld"
+      "preview": "Voorbeeld",
+      "chooseTime": "Kies een tijd"
     },
     "player": {
       "label": "Live-tv-speler",

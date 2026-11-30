@@ -2469,7 +2469,8 @@
         "zip_entries": "Zip-arkivet måste innehålla exakt en fil.",
         "charset_unknown": "Okänd teckenuppsättning.",
         "not_xmltv": "Filen är ingen XMLTV-fil.",
-        "epgTooLarge": "Filen med programdata är för stor."
+        "epgTooLarge": "Filen med programdata är för stor.",
+        "disk_reserve": "Det finns inte tillräckligt med plats i lagringsutrymmet för den här filen."
       },
       "duration": {
         "days": "{{days}} d {{hours}} tim",
@@ -3746,7 +3747,15 @@
             "mapped": "Kopplade kanaler",
             "runs": "Senaste körningar",
             "noRuns": "Inga körningar än."
-          }
+          },
+          "hints_one": "{{count, number}} meddelande",
+          "hints_other": "{{count, number}} meddelanden",
+          "hintFailed_one": "{{number}} import misslyckades",
+          "hintFailed_other": "{{number}} importer misslyckades",
+          "hintHeld_one": "{{number}} fil tillbakahållen",
+          "hintHeld_other": "{{number}} filer tillbakahållna",
+          "hintOffer_one": "{{number}} förslag från en lista",
+          "hintOffer_other": "{{number}} förslag från listor"
         },
         "offer": {
           "title": "Listan ”{{name}}” anger programdata",
@@ -3788,11 +3797,11 @@
             "times": "Hämtning och tider"
           },
           "noInterval": "bara genom ny uppladdning",
-          "zoneSummary": "Tider utan tidszon: {{zone}}",
+          "zoneSummary": "Filens tidszon: {{zone}}",
           "shiftSummary": "Förskjutning: {{shift}}",
           "every": "Uppdatera",
           "everyHelp": "Standard: var 24:e timme. De flesta källor förnyar sina data en gång om dagen.",
-          "zone": "Tider utan tidszon räknas som",
+          "zone": "Tidszon när filen inte anger någon",
           "zoneHelp": "Gäller bara tider utan UTC-förskjutning. XMLTV kräver då UTC; Slouchcat gissar aldrig tidszonen.",
           "zoneUtc": "UTC (standard)",
           "shift": "Förskjutning",
@@ -3807,7 +3816,7 @@
           "action": "Testa källan",
           "failed": "Testet misslyckades",
           "ok": "Programdata identifierade",
-          "offset": "(vid byte {{offset}} i den uppackade filen)",
+          "offset": "Felet finns vid byte {{offset}} i den uppackade filen.",
           "compression": "Komprimering",
           "packed": {
             "none": "inte packad",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "{{number}} program utan sluttid: sluttiden togs från nästa program",
           "end_unknown_one": "{{number}} program med okänd sluttid",
           "end_unknown_other": "{{number}} program med okänd sluttid",
-          "time_derived_one": "{{number}} tid i sommartidens lucka flyttades ({{zone}})",
-          "time_derived_other": "{{number}} tider i sommartidens lucka flyttades ({{zone}})",
-          "time_ambiguous_one": "{{number}} tid i den dubbla timmen vid tidsomställningen tolkades ({{zone}})",
-          "time_ambiguous_other": "{{number}} tider i den dubbla timmen vid tidsomställningen tolkades ({{zone}})",
+          "time_derived_one": "{{number}} tid låg i timmen som hoppas över när sommartiden börjar och flyttades ({{zone}})",
+          "time_derived_other": "{{number}} tider låg i timmen som hoppas över när sommartiden börjar och flyttades ({{zone}})",
+          "time_ambiguous_one": "{{number}} tid låg i timmen som kommer två gånger när sommartiden slutar ({{zone}})",
+          "time_ambiguous_other": "{{number}} tider låg i timmen som kommer två gånger när sommartiden slutar ({{zone}})",
           "overlap_one": "{{number}} överlappning",
           "overlap_other": "{{number}} överlappningar",
           "duplicate_one": "{{number}} dubblettprogram togs bort",
@@ -3953,7 +3962,8 @@
           "oneSource": "Exakt en källa gäller per kanal. Manuella kopplingar finns kvar vid varje uppdatering av källor och programdata.",
           "auto": "Koppla automatiskt",
           "autoDone_one": "Kopplade kanaler: {{mapped}}; {{remaining}} förblir utan koppling.",
-          "autoDone_other": "Kopplade kanaler: {{mapped}}; {{remaining}} förblir utan koppling."
+          "autoDone_other": "Kopplade kanaler: {{mapped}}; {{remaining}} förblir utan koppling.",
+          "more": "Visa mer"
         },
         "editor": {
           "suggestion": "Förslag",
@@ -10390,7 +10400,8 @@
       "jump": "Hoppa",
       "at": "Kl. {{time}}",
       "actions": "Åtgärder för {{title}}",
-      "preview": "Förhandsvisning"
+      "preview": "Förhandsvisning",
+      "chooseTime": "Välj tid"
     },
     "player": {
       "label": "Live-spelare",

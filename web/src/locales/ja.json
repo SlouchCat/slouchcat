@@ -2391,7 +2391,8 @@
         "zip_entries": "zipアーカイブには、ファイルを1つだけ含める必要があります。",
         "charset_unknown": "不明な文字コードです。",
         "not_xmltv": "このファイルはXMLTVファイルではありません。",
-        "epgTooLarge": "番組情報のファイルが大きすぎます。"
+        "epgTooLarge": "番組情報のファイルが大きすぎます。",
+        "disk_reserve": "ストレージの空き容量が足りないため、このファイルを保存できません。"
       },
       "duration": {
         "days": "{{days}}日{{hours}}時間",
@@ -3595,7 +3596,11 @@
             "mapped": "割り当て済みチャンネル",
             "runs": "最近の実行",
             "noRuns": "実行履歴はまだありません。"
-          }
+          },
+          "hints_other": "{{count, number}}件のお知らせ",
+          "hintFailed_other": "インポート失敗{{number}}件",
+          "hintHeld_other": "保留中のファイル{{number}}件",
+          "hintOffer_other": "リストからの提案{{number}}件"
         },
         "offer": {
           "title": "リスト「{{name}}」に番組情報の指定があります",
@@ -3637,11 +3642,11 @@
             "times": "取得と時刻"
           },
           "noInterval": "新しいアップロード時のみ",
-          "zoneSummary": "オフセットのない時刻：{{zone}}",
+          "zoneSummary": "ファイルのタイムゾーン：{{zone}}",
           "shiftSummary": "時刻補正：{{shift}}",
           "every": "更新",
           "everyHelp": "既定：24時間ごと。ほとんどのソースは1日1回データを更新します。",
-          "zone": "オフセットのない時刻のタイムゾーン",
+          "zone": "ファイルに指定がない場合のタイムゾーン",
           "zoneHelp": "オフセットのない時刻にのみ適用されます。その場合、XMLTVではUTCが必須です。Slouchcatがタイムゾーンを推測することはありません。",
           "zoneUtc": "UTC（既定）",
           "shift": "時刻補正",
@@ -3656,7 +3661,7 @@
           "action": "ソースをテスト",
           "failed": "テスト失敗",
           "ok": "番組情報を認識しました",
-          "offset": "（展開後のファイルの{{offset}}バイト目）",
+          "offset": "エラーの位置：展開後のファイルの{{offset}}バイト目。",
           "compression": "圧縮",
           "packed": {
             "none": "圧縮なし",
@@ -3689,8 +3694,8 @@
           "very_short_other": "1分未満の番組{{number}}件",
           "end_derived_other": "終了時刻のない番組{{number}}件：終了時刻を次の番組から補完",
           "end_unknown_other": "終了時刻が不明な番組{{number}}件",
-          "time_derived_other": "夏時間で存在しない時間帯の時刻{{number}}件をずらしました（{{zone}}）",
-          "time_ambiguous_other": "時刻の切り替えで重複する1時間の時刻{{number}}件を解釈しました（{{zone}}）",
+          "time_derived_other": "夏時間の開始で飛ばされる1時間に入っていた時刻{{number}}件をずらしました（{{zone}}）",
+          "time_ambiguous_other": "夏時間の終了で2回ある1時間に入っていた時刻{{number}}件（{{zone}}）",
           "overlap_other": "重なり{{number}}件",
           "duplicate_other": "重複した番組{{number}}件を削除",
           "unknown_channel_other": "不明なチャンネルの番組{{number}}件をスキップ",
@@ -3783,7 +3788,8 @@
           "caption": "チャンネルの割り当て",
           "oneSource": "チャンネルごとに有効なソースは1つだけです。手動の割り当ては、ソースや番組情報を更新しても維持されます。",
           "auto": "自動で割り当て",
-          "autoDone_other": "{{mapped}}チャンネルを割り当てました。{{remaining}}チャンネルは割り当てなしのままです。"
+          "autoDone_other": "{{mapped}}チャンネルを割り当てました。{{remaining}}チャンネルは割り当てなしのままです。",
+          "more": "もっと見る"
         },
         "editor": {
           "suggestion": "提案",
@@ -9982,7 +9988,8 @@
       "jump": "移動",
       "at": "{{time}}の番組",
       "actions": "{{title}}の操作",
-      "preview": "プレビュー"
+      "preview": "プレビュー",
+      "chooseTime": "時刻を選択"
     },
     "player": {
       "label": "ライブプレーヤー",

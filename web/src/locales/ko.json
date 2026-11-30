@@ -2391,7 +2391,8 @@
         "zip_entries": "zip 압축 파일에는 파일이 정확히 하나만 있어야 해요.",
         "charset_unknown": "알 수 없는 문자 집합이에요.",
         "not_xmltv": "이 파일은 XMLTV 파일이 아니에요.",
-        "epgTooLarge": "프로그램 정보 파일이 너무 커요."
+        "epgTooLarge": "프로그램 정보 파일이 너무 커요.",
+        "disk_reserve": "저장 공간이 부족해서 이 파일을 저장할 수 없어요."
       },
       "duration": {
         "days": "{{days}}일 {{hours}}시간",
@@ -3595,7 +3596,11 @@
             "mapped": "매핑된 채널",
             "runs": "최근 실행",
             "noRuns": "아직 실행 기록이 없어요."
-          }
+          },
+          "hints_other": "알림 {{count, number}}개",
+          "hintFailed_other": "가져오기 실패 {{number}}개",
+          "hintHeld_other": "보류된 파일 {{number}}개",
+          "hintOffer_other": "목록에서 온 제안 {{number}}개"
         },
         "offer": {
           "title": "“{{name}}” 목록에 프로그램 정보 주소가 있어요",
@@ -3637,11 +3642,11 @@
             "times": "가져오기와 시간"
           },
           "noInterval": "새로 업로드할 때만",
-          "zoneSummary": "오프셋 없는 시간: {{zone}}",
+          "zoneSummary": "파일의 시간대: {{zone}}",
           "shiftSummary": "시간 보정: {{shift}}",
           "every": "새로 고침",
           "everyHelp": "기본값: 24시간마다. 대부분의 소스는 하루에 한 번 데이터를 갱신해요.",
-          "zone": "오프셋 없는 시간의 시간대",
+          "zone": "파일에 시간대가 없을 때 쓸 시간대",
           "zoneHelp": "오프셋이 없는 시간에만 적용돼요. 이때 XMLTV는 UTC를 요구해요. Slouchcat은 시간대를 추측하지 않아요.",
           "zoneUtc": "UTC(기본값)",
           "shift": "시간 보정",
@@ -3656,7 +3661,7 @@
           "action": "소스 테스트",
           "failed": "테스트 실패",
           "ok": "프로그램 정보 인식됨",
-          "offset": "(압축을 푼 파일의 {{offset}}번째 바이트)",
+          "offset": "오류 위치: 압축을 푼 파일의 {{offset}}번째 바이트.",
           "compression": "압축",
           "packed": {
             "none": "압축 안 됨",
@@ -3689,8 +3694,8 @@
           "very_short_other": "1분보다 짧은 프로그램 {{number}}개",
           "end_derived_other": "종료 시간이 없는 프로그램 {{number}}개: 다음 프로그램으로 종료 시간 추정",
           "end_unknown_other": "종료 시간을 알 수 없는 프로그램 {{number}}개",
-          "time_derived_other": "서머타임으로 건너뛴 시간대의 시간 {{number}}개 이동({{zone}})",
-          "time_ambiguous_other": "시간 변경으로 반복되는 1시간 안의 시간 {{number}}개 해석({{zone}})",
+          "time_derived_other": "서머타임이 시작될 때 건너뛰는 1시간에 들어 있어서 옮긴 시간 {{number}}개({{zone}})",
+          "time_ambiguous_other": "서머타임이 끝날 때 두 번 있는 1시간에 들어 있던 시간 {{number}}개({{zone}})",
           "overlap_other": "겹침 {{number}}개",
           "duplicate_other": "중복 프로그램 {{number}}개 제거",
           "unknown_channel_other": "알 수 없는 채널의 프로그램 {{number}}개 건너뜀",
@@ -3783,7 +3788,8 @@
           "caption": "채널 매핑",
           "oneSource": "채널마다 소스는 정확히 하나만 적용돼요. 직접 정한 매핑은 소스와 프로그램 정보를 새로 고쳐도 유지돼요.",
           "auto": "자동 매핑",
-          "autoDone_other": "채널 {{mapped}}개를 매핑했고, {{remaining}}개는 매핑 없이 남아요."
+          "autoDone_other": "채널 {{mapped}}개를 매핑했고, {{remaining}}개는 매핑 없이 남아요.",
+          "more": "더 보기"
         },
         "editor": {
           "suggestion": "제안",
@@ -9982,7 +9988,8 @@
       "jump": "이동",
       "at": "{{time}} 방송",
       "actions": "{{title}} 작업",
-      "preview": "미리보기"
+      "preview": "미리보기",
+      "chooseTime": "시간 선택"
     },
     "player": {
       "label": "실시간 플레이어",

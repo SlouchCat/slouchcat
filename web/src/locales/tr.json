@@ -2469,7 +2469,8 @@
         "zip_entries": "Zip arşivi tam olarak bir dosya içermelidir.",
         "charset_unknown": "Bilinmeyen karakter kümesi.",
         "not_xmltv": "Dosya bir XMLTV dosyası değil.",
-        "epgTooLarge": "Program verisi dosyası çok büyük."
+        "epgTooLarge": "Program verisi dosyası çok büyük.",
+        "disk_reserve": "Depolama alanında bu dosya için yeterli yer yok."
       },
       "duration": {
         "days": "{{days}} gün {{hours}} sa",
@@ -3746,7 +3747,15 @@
             "mapped": "Eşleştirilen kanallar",
             "runs": "Son çalışmalar",
             "noRuns": "Henüz çalışma yok."
-          }
+          },
+          "hints_one": "{{count, number}} uyarı",
+          "hints_other": "{{count, number}} uyarı",
+          "hintFailed_one": "{{number}} içe aktarma başarısız",
+          "hintFailed_other": "{{number}} içe aktarma başarısız",
+          "hintHeld_one": "{{number}} dosya bekletiliyor",
+          "hintHeld_other": "{{number}} dosya bekletiliyor",
+          "hintOffer_one": "Listeden {{number}} öneri",
+          "hintOffer_other": "Listelerden {{number}} öneri"
         },
         "offer": {
           "title": "“{{name}}” listesi program verisi belirtiyor",
@@ -3788,11 +3797,11 @@
             "times": "Çekme ve zamanlar"
           },
           "noInterval": "yalnızca yeni bir yüklemeyle",
-          "zoneSummary": "Saat dilimi belirtilmemiş zamanlar: {{zone}}",
+          "zoneSummary": "Dosyanın saat dilimi: {{zone}}",
           "shiftSummary": "Zaman düzeltmesi: {{shift}}",
           "every": "Yenileme",
           "everyHelp": "Varsayılan: 24 saatte bir. Kaynakların çoğu verilerini günde bir kez yeniler.",
-          "zone": "Saat dilimi belirtilmemiş zamanlar için geçerli dilim",
+          "zone": "Dosya belirtmediğinde kullanılacak saat dilimi",
           "zoneHelp": "Yalnızca UTC farkı belirtilmemiş zamanlar için geçerlidir. XMLTV bu durumda UTC ister; Slouchcat saat dilimini asla tahmin etmez.",
           "zoneUtc": "UTC (varsayılan)",
           "shift": "Zaman düzeltmesi",
@@ -3807,7 +3816,7 @@
           "action": "Kaynağı test et",
           "failed": "Test başarısız",
           "ok": "Program verisi tanındı",
-          "offset": "(açılmış dosyanın {{offset}}. baytında)",
+          "offset": "Hata yeri: açılmış dosyanın {{offset}}. baytı.",
           "compression": "Sıkıştırma",
           "packed": {
             "none": "sıkıştırılmamış",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "Bitişi olmayan {{number}} program: bitiş sonraki programdan çıkarıldı",
           "end_unknown_one": "Bitişi bilinmeyen {{number}} program",
           "end_unknown_other": "Bitişi bilinmeyen {{number}} program",
-          "time_derived_one": "Yaz saati boşluğundaki {{number}} zaman kaydırıldı ({{zone}})",
-          "time_derived_other": "Yaz saati boşluğundaki {{number}} zaman kaydırıldı ({{zone}})",
-          "time_ambiguous_one": "Saat değişikliğinin tekrarlanan saatindeki {{number}} zaman yorumlandı ({{zone}})",
-          "time_ambiguous_other": "Saat değişikliğinin tekrarlanan saatindeki {{number}} zaman yorumlandı ({{zone}})",
+          "time_derived_one": "Yaz saatine geçişte atlanan saate denk gelen {{number}} zaman kaydırıldı ({{zone}})",
+          "time_derived_other": "Yaz saatine geçişte atlanan saate denk gelen {{number}} zaman kaydırıldı ({{zone}})",
+          "time_ambiguous_one": "Kış saatine geçişte iki kez yaşanan saate denk gelen {{number}} zaman ({{zone}})",
+          "time_ambiguous_other": "Kış saatine geçişte iki kez yaşanan saate denk gelen {{number}} zaman ({{zone}})",
           "overlap_one": "{{number}} çakışma",
           "overlap_other": "{{number}} çakışma",
           "duplicate_one": "{{number}} yinelenen program kaldırıldı",
@@ -3953,7 +3962,8 @@
           "oneSource": "Her kanal için tam olarak bir kaynak geçerlidir. Elle yapılan eşleştirmeler, kaynakların ve program verisinin her yenilenmesinden sonra korunur.",
           "auto": "Otomatik eşleştir",
           "autoDone_one": "{{mapped}} kanal eşleştirildi, {{remaining}} kanal eşleştirmesiz kaldı.",
-          "autoDone_other": "{{mapped}} kanal eşleştirildi, {{remaining}} kanal eşleştirmesiz kaldı."
+          "autoDone_other": "{{mapped}} kanal eşleştirildi, {{remaining}} kanal eşleştirmesiz kaldı.",
+          "more": "Daha fazla göster"
         },
         "editor": {
           "suggestion": "Öneri",
@@ -10390,7 +10400,8 @@
       "jump": "Git",
       "at": "Saat {{time}}",
       "actions": "{{title}} için işlemler",
-      "preview": "Önizleme"
+      "preview": "Önizleme",
+      "chooseTime": "Saat seçin"
     },
     "player": {
       "label": "Canlı oynatıcı",

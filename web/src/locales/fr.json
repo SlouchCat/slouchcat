@@ -2547,7 +2547,8 @@
         "zip_entries": "L’archive zip doit contenir exactement un fichier.",
         "charset_unknown": "Jeu de caractères inconnu.",
         "not_xmltv": "Le fichier n’est pas un fichier XMLTV.",
-        "epgTooLarge": "Le fichier de données de programme est trop volumineux."
+        "epgTooLarge": "Le fichier de données de programme est trop volumineux.",
+        "disk_reserve": "Il n’y a pas assez d’espace de stockage pour ce fichier."
       },
       "duration": {
         "days": "{{days}} j {{hours}} h",
@@ -3897,7 +3898,19 @@
             "mapped": "Chaînes associées",
             "runs": "Dernières exécutions",
             "noRuns": "Aucune exécution pour le moment."
-          }
+          },
+          "hints_one": "{{count, number}} signalement",
+          "hints_many": "{{count, number}} de signalements",
+          "hints_other": "{{count, number}} signalements",
+          "hintFailed_one": "{{number}} importation échouée",
+          "hintFailed_many": "{{number}} d’importations échouées",
+          "hintFailed_other": "{{number}} importations échouées",
+          "hintHeld_one": "{{number}} fichier retenu",
+          "hintHeld_many": "{{number}} de fichiers retenus",
+          "hintHeld_other": "{{number}} fichiers retenus",
+          "hintOffer_one": "{{number}} proposition d’une liste",
+          "hintOffer_many": "{{number}} de propositions de listes",
+          "hintOffer_other": "{{number}} propositions de listes"
         },
         "offer": {
           "title": "La liste « {{name}} » indique des données de programme",
@@ -3939,11 +3952,11 @@
             "times": "Récupération et heures"
           },
           "noInterval": "uniquement par un nouvel envoi",
-          "zoneSummary": "Heures sans fuseau : {{zone}}",
+          "zoneSummary": "Fuseau horaire du fichier : {{zone}}",
           "shiftSummary": "Correction horaire : {{shift}}",
           "every": "Actualiser",
           "everyHelp": "Par défaut : toutes les 24 heures. La plupart des sources renouvellent leurs données une fois par jour.",
-          "zone": "Les heures sans fuseau sont en",
+          "zone": "Fuseau horaire si le fichier n’en indique aucun",
           "zoneHelp": "Ne s’applique qu’aux heures sans décalage UTC. XMLTV exige alors l’UTC ; Slouchcat ne devine jamais le fuseau.",
           "zoneUtc": "UTC (par défaut)",
           "shift": "Correction horaire",
@@ -3958,7 +3971,7 @@
           "action": "Tester la source",
           "failed": "Échec du test",
           "ok": "Données de programme reconnues",
-          "offset": "(à l’octet {{offset}} du fichier décompressé)",
+          "offset": "Erreur à l’octet {{offset}} du fichier décompressé.",
           "compression": "Compression",
           "packed": {
             "none": "non compressé",
@@ -4005,12 +4018,12 @@
           "end_unknown_one": "{{number}} émission à la fin inconnue",
           "end_unknown_many": "{{number}} d’émissions à la fin inconnue",
           "end_unknown_other": "{{number}} émissions à la fin inconnue",
-          "time_derived_one": "{{number}} heure décalée dans le trou du passage à l’heure d’été ({{zone}})",
-          "time_derived_many": "{{number}} d’heures décalées dans le trou du passage à l’heure d’été ({{zone}})",
-          "time_derived_other": "{{number}} heures décalées dans le trou du passage à l’heure d’été ({{zone}})",
-          "time_ambiguous_one": "{{number}} heure interprétée dans l’heure répétée du changement d’heure ({{zone}})",
-          "time_ambiguous_many": "{{number}} d’heures interprétées dans l’heure répétée du changement d’heure ({{zone}})",
-          "time_ambiguous_other": "{{number}} heures interprétées dans l’heure répétée du changement d’heure ({{zone}})",
+          "time_derived_one": "{{number}} horaire tombait dans l’heure sautée au passage à l’heure d’été et a été décalé ({{zone}})",
+          "time_derived_many": "{{number}} d’horaires tombaient dans l’heure sautée au passage à l’heure d’été et ont été décalés ({{zone}})",
+          "time_derived_other": "{{number}} horaires tombaient dans l’heure sautée au passage à l’heure d’été et ont été décalés ({{zone}})",
+          "time_ambiguous_one": "{{number}} horaire tombait dans l’heure qui se répète au passage à l’heure d’hiver ({{zone}})",
+          "time_ambiguous_many": "{{number}} d’horaires tombaient dans l’heure qui se répète au passage à l’heure d’hiver ({{zone}})",
+          "time_ambiguous_other": "{{number}} horaires tombaient dans l’heure qui se répète au passage à l’heure d’hiver ({{zone}})",
           "overlap_one": "{{number}} chevauchement",
           "overlap_many": "{{number}} de chevauchements",
           "overlap_other": "{{number}} chevauchements",
@@ -4123,7 +4136,8 @@
           "auto": "Associer automatiquement",
           "autoDone_one": "Chaînes associées : {{mapped}} ; sans correspondance : {{remaining}}.",
           "autoDone_many": "Chaînes associées : {{mapped}} ; sans correspondance : {{remaining}}.",
-          "autoDone_other": "Chaînes associées : {{mapped}} ; sans correspondance : {{remaining}}."
+          "autoDone_other": "Chaînes associées : {{mapped}} ; sans correspondance : {{remaining}}.",
+          "more": "Afficher plus"
         },
         "editor": {
           "suggestion": "Suggestion",
@@ -10798,7 +10812,8 @@
       "jump": "Aller",
       "at": "À {{time}}",
       "actions": "Actions pour {{title}}",
-      "preview": "Aperçu"
+      "preview": "Aperçu",
+      "chooseTime": "Choisir une heure"
     },
     "player": {
       "label": "Lecteur TV en direct",

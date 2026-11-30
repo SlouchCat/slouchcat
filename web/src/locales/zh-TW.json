@@ -2391,7 +2391,8 @@
         "zip_entries": "zip 壓縮檔必須只包含一個檔案。",
         "charset_unknown": "未知的字元集。",
         "not_xmltv": "這個檔案不是 XMLTV 檔案。",
-        "epgTooLarge": "節目資料檔案太大。"
+        "epgTooLarge": "節目資料檔案太大。",
+        "disk_reserve": "儲存空間不足，無法存放這個檔案。"
       },
       "duration": {
         "days": "{{days}} 天 {{hours}} 小時",
@@ -3595,7 +3596,11 @@
             "mapped": "已對應的頻道",
             "runs": "最近的執行",
             "noRuns": "還沒有執行紀錄。"
-          }
+          },
+          "hints_other": "{{count, number}} 則提示",
+          "hintFailed_other": "{{number}} 次匯入失敗",
+          "hintHeld_other": "{{number}} 個檔案已暫緩",
+          "hintOffer_other": "{{number}} 個來自清單的建議"
         },
         "offer": {
           "title": "清單「{{name}}」指定了節目資料",
@@ -3637,11 +3642,11 @@
             "times": "擷取和時間"
           },
           "noInterval": "僅限重新上傳時",
-          "zoneSummary": "無偏移的時間：{{zone}}",
+          "zoneSummary": "檔案的時區：{{zone}}",
           "shiftSummary": "時間調整：{{shift}}",
           "every": "更新",
           "everyHelp": "預設：每 24 小時。大多數來源每天更新一次資料。",
-          "zone": "無偏移的時間所用時區",
+          "zone": "檔案未指定時區時使用的時區",
           "zoneHelp": "僅適用於沒有偏移的時間。此時 XMLTV 要求使用 UTC；Slouchcat 絕不猜測時區。",
           "zoneUtc": "UTC（預設）",
           "shift": "時間調整",
@@ -3656,7 +3661,7 @@
           "action": "測試來源",
           "failed": "測試失敗",
           "ok": "已辨識節目資料",
-          "offset": "（位於解壓縮後檔案的第 {{offset}} 位元組）",
+          "offset": "出錯位置：解壓縮後檔案的第 {{offset}} 位元組。",
           "compression": "壓縮",
           "packed": {
             "none": "未壓縮",
@@ -3689,8 +3694,8 @@
           "very_short_other": "{{number}} 個短於 1 分鐘的節目",
           "end_derived_other": "{{number}} 個節目沒有結束時間：結束時間取自下一個節目",
           "end_unknown_other": "{{number}} 個節目結束時間不明",
-          "time_derived_other": "已調整 {{number}} 個落在日光節約時間空檔中的時間（{{zone}}）",
-          "time_ambiguous_other": "已判讀 {{number}} 個落在時間調回時重複一小時內的時間（{{zone}}）",
+          "time_derived_other": "{{number}} 個時間落在日光節約時間開始時跳過的一小時內，已調整（{{zone}}）",
+          "time_ambiguous_other": "{{number}} 個時間落在日光節約時間結束時重複出現的一小時內（{{zone}}）",
           "overlap_other": "{{number}} 處重疊",
           "duplicate_other": "已移除 {{number}} 個重複的節目",
           "unknown_channel_other": "已略過 {{number}} 個屬於不明頻道的節目",
@@ -3783,7 +3788,8 @@
           "caption": "頻道的對應關係",
           "oneSource": "每個頻道只使用一個來源。手動對應在來源和節目資料每次更新後都會保留。",
           "auto": "自動對應",
-          "autoDone_other": "已對應 {{mapped}} 個頻道，{{remaining}} 個仍未對應。"
+          "autoDone_other": "已對應 {{mapped}} 個頻道，{{remaining}} 個仍未對應。",
+          "more": "顯示更多"
         },
         "editor": {
           "suggestion": "建議",
@@ -9982,7 +9988,8 @@
       "jump": "跳至",
       "at": "{{time}} 的節目",
       "actions": "{{title}} 的操作",
-      "preview": "預覽"
+      "preview": "預覽",
+      "chooseTime": "選擇時間"
     },
     "player": {
       "label": "直播播放器",

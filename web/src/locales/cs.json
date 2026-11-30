@@ -2625,7 +2625,8 @@
         "zip_entries": "Archiv zip musí obsahovat právě jeden soubor.",
         "charset_unknown": "Neznámá znaková sada.",
         "not_xmltv": "Soubor není ve formátu XMLTV.",
-        "epgTooLarge": "Soubor s daty o programu je příliš velký."
+        "epgTooLarge": "Soubor s daty o programu je příliš velký.",
+        "disk_reserve": "V úložišti není pro tento soubor dost místa."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -4048,7 +4049,23 @@
             "mapped": "Přiřazené kanály",
             "runs": "Poslední spuštění",
             "noRuns": "Zatím žádná spuštění."
-          }
+          },
+          "hints_one": "{{count, number}} upozornění",
+          "hints_few": "{{count, number}} upozornění",
+          "hints_many": "{{count, number}} upozornění",
+          "hints_other": "{{count, number}} upozornění",
+          "hintFailed_one": "{{number}} import selhal",
+          "hintFailed_few": "{{number}} importy selhaly",
+          "hintFailed_many": "{{number}} importu selhalo",
+          "hintFailed_other": "{{number}} importů selhalo",
+          "hintHeld_one": "{{number}} soubor zadržen",
+          "hintHeld_few": "{{number}} soubory zadrženy",
+          "hintHeld_many": "{{number}} souboru zadrženo",
+          "hintHeld_other": "{{number}} souborů zadrženo",
+          "hintOffer_one": "{{number}} nabídka ze seznamu",
+          "hintOffer_few": "{{number}} nabídky ze seznamů",
+          "hintOffer_many": "{{number}} nabídky ze seznamů",
+          "hintOffer_other": "{{number}} nabídek ze seznamů"
         },
         "offer": {
           "title": "Seznam „{{name}}“ uvádí data o programu",
@@ -4090,11 +4107,11 @@
             "times": "Stahování a časy"
           },
           "noInterval": "jen novým nahráním",
-          "zoneSummary": "Časy bez pásma: {{zone}}",
+          "zoneSummary": "Časové pásmo souboru: {{zone}}",
           "shiftSummary": "Korekce času: {{shift}}",
           "every": "Aktualizace",
           "everyHelp": "Výchozí: každých 24 hodin. Většina zdrojů obnovuje data jednou denně.",
-          "zone": "Časy bez pásma se berou jako",
+          "zone": "Časové pásmo, když ho soubor neuvádí",
           "zoneHelp": "Platí jen pro časy bez posunu vůči UTC. XMLTV pak vyžaduje UTC; Slouchcat pásmo nikdy nehádá.",
           "zoneUtc": "UTC (výchozí)",
           "shift": "Korekce času",
@@ -4109,7 +4126,7 @@
           "action": "Otestovat zdroj",
           "failed": "Test selhal",
           "ok": "Data o programu rozpoznána",
-          "offset": "(na bajtu {{offset}} rozbaleného souboru)",
+          "offset": "Místo chyby: bajt {{offset}} rozbaleného souboru.",
           "compression": "Komprese",
           "packed": {
             "none": "nezabaleno",
@@ -4163,14 +4180,14 @@
           "end_unknown_few": "{{number}} pořady s neznámým koncem",
           "end_unknown_many": "{{number}} pořadu s neznámým koncem",
           "end_unknown_other": "{{number}} pořadů s neznámým koncem",
-          "time_derived_one": "{{number}} čas v mezeře letního času posunut ({{zone}})",
-          "time_derived_few": "{{number}} časy v mezeře letního času posunuty ({{zone}})",
-          "time_derived_many": "{{number}} času v mezeře letního času posunuto ({{zone}})",
-          "time_derived_other": "{{number}} časů v mezeře letního času posunuto ({{zone}})",
-          "time_ambiguous_one": "{{number}} čas ve zdvojené hodině změny času určen ({{zone}})",
-          "time_ambiguous_few": "{{number}} časy ve zdvojené hodině změny času určeny ({{zone}})",
-          "time_ambiguous_many": "{{number}} času ve zdvojené hodině změny času určeno ({{zone}})",
-          "time_ambiguous_other": "{{number}} časů ve zdvojené hodině změny času určeno ({{zone}})",
+          "time_derived_one": "{{number}} čas spadal do hodiny, která při přechodu na letní čas vypadne, a byl posunut ({{zone}})",
+          "time_derived_few": "{{number}} časy spadaly do hodiny, která při přechodu na letní čas vypadne, a byly posunuty ({{zone}})",
+          "time_derived_many": "{{number}} času spadalo do hodiny, která při přechodu na letní čas vypadne, a bylo posunuto ({{zone}})",
+          "time_derived_other": "{{number}} časů spadalo do hodiny, která při přechodu na letní čas vypadne, a bylo posunuto ({{zone}})",
+          "time_ambiguous_one": "{{number}} čas spadal do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
+          "time_ambiguous_few": "{{number}} časy spadaly do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
+          "time_ambiguous_many": "{{number}} času spadalo do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
+          "time_ambiguous_other": "{{number}} časů spadalo do hodiny, která se při přechodu na zimní čas opakuje ({{zone}})",
           "overlap_one": "{{number}} překryv",
           "overlap_few": "{{number}} překryvy",
           "overlap_many": "{{number}} překryvu",
@@ -4293,7 +4310,8 @@
           "autoDone_one": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstává {{remaining}} kanál.",
           "autoDone_few": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstávají {{remaining}} kanály.",
           "autoDone_many": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstává {{remaining}} kanálu.",
-          "autoDone_other": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstává {{remaining}} kanálů."
+          "autoDone_other": "Přiřazeno kanálů: {{mapped}}, bez přiřazení zůstává {{remaining}} kanálů.",
+          "more": "Zobrazit více"
         },
         "editor": {
           "suggestion": "Návrh",
@@ -11206,7 +11224,8 @@
       "jump": "Přejít",
       "at": "V {{time}}",
       "actions": "Akce pro {{title}}",
-      "preview": "Náhled"
+      "preview": "Náhled",
+      "chooseTime": "Vyberte čas"
     },
     "player": {
       "label": "Přehrávač živé TV",

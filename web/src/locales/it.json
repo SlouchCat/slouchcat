@@ -2547,7 +2547,8 @@
         "zip_entries": "L’archivio zip deve contenere esattamente un file.",
         "charset_unknown": "Set di caratteri sconosciuto.",
         "not_xmltv": "Il file non è un file XMLTV.",
-        "epgTooLarge": "Il file dei dati di programmazione è troppo grande."
+        "epgTooLarge": "Il file dei dati di programmazione è troppo grande.",
+        "disk_reserve": "Nello spazio di archiviazione non c’è abbastanza posto per questo file."
       },
       "duration": {
         "days": "{{days}} g {{hours}} h",
@@ -3897,7 +3898,19 @@
             "mapped": "Canali associati",
             "runs": "Ultime esecuzioni",
             "noRuns": "Ancora nessuna esecuzione."
-          }
+          },
+          "hints_one": "{{count, number}} avviso",
+          "hints_many": "{{count, number}} di avvisi",
+          "hints_other": "{{count, number}} avvisi",
+          "hintFailed_one": "{{number}} importazione non riuscita",
+          "hintFailed_many": "{{number}} di importazioni non riuscite",
+          "hintFailed_other": "{{number}} importazioni non riuscite",
+          "hintHeld_one": "{{number}} file trattenuto",
+          "hintHeld_many": "{{number}} di file trattenuti",
+          "hintHeld_other": "{{number}} file trattenuti",
+          "hintOffer_one": "{{number}} proposta da un elenco",
+          "hintOffer_many": "{{number}} di proposte da elenchi",
+          "hintOffer_other": "{{number}} proposte da elenchi"
         },
         "offer": {
           "title": "L’elenco «{{name}}» indica dati di programmazione",
@@ -3939,11 +3952,11 @@
             "times": "Recupero e orari"
           },
           "noInterval": "solo con un nuovo caricamento",
-          "zoneSummary": "Orari senza fuso: {{zone}}",
+          "zoneSummary": "Fuso orario del file: {{zone}}",
           "shiftSummary": "Spostamento: {{shift}}",
           "every": "Aggiorna",
           "everyHelp": "Predefinito: ogni 24 ore. La maggior parte delle sorgenti rinnova i dati una volta al giorno.",
-          "zone": "Gli orari senza fuso valgono come",
+          "zone": "Fuso orario se il file non ne indica uno",
           "zoneHelp": "Vale solo per gli orari senza scostamento da UTC. In quel caso XMLTV richiede UTC; Slouchcat non indovina mai il fuso.",
           "zoneUtc": "UTC (predefinito)",
           "shift": "Spostamento",
@@ -3958,7 +3971,7 @@
           "action": "Verifica sorgente",
           "failed": "Verifica non riuscita",
           "ok": "Dati di programmazione riconosciuti",
-          "offset": "(al byte {{offset}} del file decompresso)",
+          "offset": "Errore al byte {{offset}} del file decompresso.",
           "compression": "Compressione",
           "packed": {
             "none": "non compresso",
@@ -4005,12 +4018,12 @@
           "end_unknown_one": "{{number}} programma con fine sconosciuta",
           "end_unknown_many": "{{number}} di programmi con fine sconosciuta",
           "end_unknown_other": "{{number}} programmi con fine sconosciuta",
-          "time_derived_one": "{{number}} orario nel salto dell’ora legale spostato ({{zone}})",
-          "time_derived_many": "{{number}} di orari nel salto dell’ora legale spostati ({{zone}})",
-          "time_derived_other": "{{number}} orari nel salto dell’ora legale spostati ({{zone}})",
-          "time_ambiguous_one": "{{number}} orario nell’ora ripetuta del cambio dell’ora interpretato ({{zone}})",
-          "time_ambiguous_many": "{{number}} di orari nell’ora ripetuta del cambio dell’ora interpretati ({{zone}})",
-          "time_ambiguous_other": "{{number}} orari nell’ora ripetuta del cambio dell’ora interpretati ({{zone}})",
+          "time_derived_one": "{{number}} orario cadeva nell’ora saltata all’inizio dell’ora legale ed è stato spostato ({{zone}})",
+          "time_derived_many": "{{number}} di orari cadevano nell’ora saltata all’inizio dell’ora legale e sono stati spostati ({{zone}})",
+          "time_derived_other": "{{number}} orari cadevano nell’ora saltata all’inizio dell’ora legale e sono stati spostati ({{zone}})",
+          "time_ambiguous_one": "{{number}} orario cadeva nell’ora che si ripete alla fine dell’ora legale ({{zone}})",
+          "time_ambiguous_many": "{{number}} di orari cadevano nell’ora che si ripete alla fine dell’ora legale ({{zone}})",
+          "time_ambiguous_other": "{{number}} orari cadevano nell’ora che si ripete alla fine dell’ora legale ({{zone}})",
           "overlap_one": "{{number}} sovrapposizione",
           "overlap_many": "{{number}} di sovrapposizioni",
           "overlap_other": "{{number}} sovrapposizioni",
@@ -4123,7 +4136,8 @@
           "auto": "Associa automaticamente",
           "autoDone_one": "Canali associati: {{mapped}}; senza associazione: {{remaining}}.",
           "autoDone_many": "Canali associati: {{mapped}}; senza associazione: {{remaining}}.",
-          "autoDone_other": "Canali associati: {{mapped}}; senza associazione: {{remaining}}."
+          "autoDone_other": "Canali associati: {{mapped}}; senza associazione: {{remaining}}.",
+          "more": "Mostra di più"
         },
         "editor": {
           "suggestion": "Proposta",
@@ -10798,7 +10812,8 @@
       "jump": "Vai",
       "at": "Alle {{time}}",
       "actions": "Azioni per {{title}}",
-      "preview": "Anteprima"
+      "preview": "Anteprima",
+      "chooseTime": "Scegli un orario"
     },
     "player": {
       "label": "Lettore TV in diretta",

@@ -2469,7 +2469,8 @@
         "zip_entries": "The zip archive must contain exactly one file.",
         "charset_unknown": "Unknown character set.",
         "not_xmltv": "The file is not an XMLTV file.",
-        "epgTooLarge": "The programme data file is too large."
+        "epgTooLarge": "The programme data file is too large.",
+        "disk_reserve": "There is not enough room in the storage for this file."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -3746,7 +3747,15 @@
             "mapped": "Mapped channels",
             "runs": "Last runs",
             "noRuns": "No runs yet."
-          }
+          },
+          "hints_one": "{{count, number}} notice",
+          "hints_other": "{{count, number}} notices",
+          "hintFailed_one": "{{number}} import failed",
+          "hintFailed_other": "{{number}} imports failed",
+          "hintHeld_one": "{{number}} file held back",
+          "hintHeld_other": "{{number}} files held back",
+          "hintOffer_one": "{{number}} offer from a list",
+          "hintOffer_other": "{{number}} offers from lists"
         },
         "offer": {
           "title": "The list «{{name}}» names programme data",
@@ -3788,11 +3797,11 @@
             "times": "Fetching and times"
           },
           "noInterval": "only by a new upload",
-          "zoneSummary": "Times without offset: {{zone}}",
+          "zoneSummary": "Time zone of the file: {{zone}}",
           "shiftSummary": "Shift: {{shift}}",
           "every": "Refresh",
           "everyHelp": "Default: every 24 hours. Most sources renew their data once a day.",
-          "zone": "Times without an offset count as",
+          "zone": "Time zone when the file gives none",
           "zoneHelp": "Only for times without an offset. XMLTV then requires UTC; Slouchcat never guesses the zone.",
           "zoneUtc": "UTC (default)",
           "shift": "Shift",
@@ -3807,7 +3816,7 @@
           "action": "Test source",
           "failed": "Test failed",
           "ok": "Programme data recognised",
-          "offset": "(at byte {{offset}} of the unpacked file)",
+          "offset": "Error at byte {{offset}} of the unpacked file.",
           "compression": "Compression",
           "packed": {
             "none": "not packed",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "{{number}} programmes without an end: end taken from the next programme",
           "end_unknown_one": "{{number}} programme with an unknown end",
           "end_unknown_other": "{{number}} programmes with an unknown end",
-          "time_derived_one": "{{number}} time in the daylight saving gap moved ({{zone}})",
-          "time_derived_other": "{{number}} times in the daylight saving gap moved ({{zone}})",
-          "time_ambiguous_one": "{{number}} time in the repeated hour of the clock change interpreted ({{zone}})",
-          "time_ambiguous_other": "{{number}} times in the repeated hour of the clock change interpreted ({{zone}})",
+          "time_derived_one": "{{number}} time fell in the hour skipped when summer time begins and was moved ({{zone}})",
+          "time_derived_other": "{{number}} times fell in the hour skipped when summer time begins and were moved ({{zone}})",
+          "time_ambiguous_one": "{{number}} time fell in the hour that occurs twice when summer time ends ({{zone}})",
+          "time_ambiguous_other": "{{number}} times fell in the hour that occurs twice when summer time ends ({{zone}})",
           "overlap_one": "{{number}} overlap",
           "overlap_other": "{{number}} overlaps",
           "duplicate_one": "{{number}} duplicate programme removed",
@@ -3953,7 +3962,8 @@
           "oneSource": "Exactly one source applies per channel. Mappings by hand survive every refresh of sources and programme data.",
           "auto": "Map automatically",
           "autoDone_one": "{{mapped}} channels mapped, {{remaining}} remains without.",
-          "autoDone_other": "{{mapped}} channels mapped, {{remaining}} remain without."
+          "autoDone_other": "{{mapped}} channels mapped, {{remaining}} remain without.",
+          "more": "Show more"
         },
         "editor": {
           "suggestion": "Suggestion",
@@ -10393,7 +10403,8 @@
       "jump": "Jump",
       "at": "At {{time}}",
       "actions": "Actions for {{title}}",
-      "preview": "Preview"
+      "preview": "Preview",
+      "chooseTime": "Choose a time"
     },
     "player": {
       "label": "Live player",

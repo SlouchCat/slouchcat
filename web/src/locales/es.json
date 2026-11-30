@@ -2547,7 +2547,8 @@
         "zip_entries": "El archivo zip debe contener exactamente un archivo.",
         "charset_unknown": "Juego de caracteres desconocido.",
         "not_xmltv": "El archivo no es un archivo XMLTV.",
-        "epgTooLarge": "El archivo de datos de programación es demasiado grande."
+        "epgTooLarge": "El archivo de datos de programación es demasiado grande.",
+        "disk_reserve": "No hay suficiente espacio en el almacenamiento para este archivo."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -3897,7 +3898,19 @@
             "mapped": "Canales asignados",
             "runs": "Últimas ejecuciones",
             "noRuns": "Aún no hay ejecuciones."
-          }
+          },
+          "hints_one": "{{count, number}} aviso",
+          "hints_many": "{{count, number}} de avisos",
+          "hints_other": "{{count, number}} avisos",
+          "hintFailed_one": "{{number}} importación fallida",
+          "hintFailed_many": "{{number}} de importaciones fallidas",
+          "hintFailed_other": "{{number}} importaciones fallidas",
+          "hintHeld_one": "{{number}} archivo retenido",
+          "hintHeld_many": "{{number}} de archivos retenidos",
+          "hintHeld_other": "{{number}} archivos retenidos",
+          "hintOffer_one": "{{number}} propuesta de una lista",
+          "hintOffer_many": "{{number}} de propuestas de listas",
+          "hintOffer_other": "{{number}} propuestas de listas"
         },
         "offer": {
           "title": "La lista «{{name}}» indica datos de programación",
@@ -3939,11 +3952,11 @@
             "times": "Obtención y horas"
           },
           "noInterval": "solo con una nueva subida",
-          "zoneSummary": "Horas sin zona: {{zone}}",
+          "zoneSummary": "Zona horaria del archivo: {{zone}}",
           "shiftSummary": "Ajuste horario: {{shift}}",
           "every": "Actualizar",
           "everyHelp": "Valor predeterminado: cada 24 horas. La mayoría de las fuentes renuevan sus datos una vez al día.",
-          "zone": "Las horas sin zona se interpretan como",
+          "zone": "Zona horaria si el archivo no indica ninguna",
           "zoneHelp": "Solo se aplica a horas sin desfase UTC. En ese caso, XMLTV exige UTC; Slouchcat nunca adivina la zona.",
           "zoneUtc": "UTC (predeterminado)",
           "shift": "Ajuste horario",
@@ -3958,7 +3971,7 @@
           "action": "Probar fuente",
           "failed": "Prueba fallida",
           "ok": "Datos de programación reconocidos",
-          "offset": "(en el byte {{offset}} del archivo descomprimido)",
+          "offset": "Error en el byte {{offset}} del archivo descomprimido.",
           "compression": "Compresión",
           "packed": {
             "none": "sin comprimir",
@@ -4005,12 +4018,12 @@
           "end_unknown_one": "{{number}} programa con un final desconocido",
           "end_unknown_many": "{{number}} de programas con un final desconocido",
           "end_unknown_other": "{{number}} programas con un final desconocido",
-          "time_derived_one": "{{number}} hora en el salto del horario de verano desplazada ({{zone}})",
-          "time_derived_many": "{{number}} de horas en el salto del horario de verano desplazadas ({{zone}})",
-          "time_derived_other": "{{number}} horas en el salto del horario de verano desplazadas ({{zone}})",
-          "time_ambiguous_one": "{{number}} hora en la hora repetida del cambio de hora interpretada ({{zone}})",
-          "time_ambiguous_many": "{{number}} de horas en la hora repetida del cambio de hora interpretadas ({{zone}})",
-          "time_ambiguous_other": "{{number}} horas en la hora repetida del cambio de hora interpretadas ({{zone}})",
+          "time_derived_one": "{{number}} hora indicada caía en la hora que se salta al empezar el horario de verano y se movió ({{zone}})",
+          "time_derived_many": "{{number}} de horas indicadas caían en la hora que se salta al empezar el horario de verano y se movieron ({{zone}})",
+          "time_derived_other": "{{number}} horas indicadas caían en la hora que se salta al empezar el horario de verano y se movieron ({{zone}})",
+          "time_ambiguous_one": "{{number}} hora indicada caía en la hora que se repite al terminar el horario de verano ({{zone}})",
+          "time_ambiguous_many": "{{number}} de horas indicadas caían en la hora que se repite al terminar el horario de verano ({{zone}})",
+          "time_ambiguous_other": "{{number}} horas indicadas caían en la hora que se repite al terminar el horario de verano ({{zone}})",
           "overlap_one": "{{number}} solapamiento",
           "overlap_many": "{{number}} de solapamientos",
           "overlap_other": "{{number}} solapamientos",
@@ -4123,7 +4136,8 @@
           "auto": "Asignar automáticamente",
           "autoDone_one": "Canales asignados: {{mapped}}; sin asignación: {{remaining}}.",
           "autoDone_many": "Canales asignados: {{mapped}}; sin asignación: {{remaining}}.",
-          "autoDone_other": "Canales asignados: {{mapped}}; sin asignación: {{remaining}}."
+          "autoDone_other": "Canales asignados: {{mapped}}; sin asignación: {{remaining}}.",
+          "more": "Mostrar más"
         },
         "editor": {
           "suggestion": "Propuesta",
@@ -10798,7 +10812,8 @@
       "jump": "Ir",
       "at": "A las {{time}}",
       "actions": "Acciones para {{title}}",
-      "preview": "Vista previa"
+      "preview": "Vista previa",
+      "chooseTime": "Elegir hora"
     },
     "player": {
       "label": "Reproductor de TV en directo",

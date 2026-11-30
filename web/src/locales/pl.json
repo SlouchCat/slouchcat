@@ -2625,7 +2625,8 @@
         "zip_entries": "Archiwum zip musi zawierać dokładnie jeden plik.",
         "charset_unknown": "Nieznane kodowanie znaków.",
         "not_xmltv": "To nie jest plik XMLTV.",
-        "epgTooLarge": "Plik z danymi programowymi jest za duży."
+        "epgTooLarge": "Plik z danymi programowymi jest za duży.",
+        "disk_reserve": "W pamięci jest za mało miejsca na ten plik."
       },
       "duration": {
         "days": "{{days}} d {{hours}} godz.",
@@ -4048,7 +4049,23 @@
             "mapped": "Przypisane kanały",
             "runs": "Ostatnie uruchomienia",
             "noRuns": "Nie było jeszcze uruchomień."
-          }
+          },
+          "hints_one": "{{count, number}} uwaga",
+          "hints_few": "{{count, number}} uwagi",
+          "hints_many": "{{count, number}} uwag",
+          "hints_other": "{{count, number}} uwagi",
+          "hintFailed_one": "{{number}} import nie powiódł się",
+          "hintFailed_few": "{{number}} importy nie powiodły się",
+          "hintFailed_many": "{{number}} importów nie powiodło się",
+          "hintFailed_other": "{{number}} importu nie powiodło się",
+          "hintHeld_one": "Wstrzymano {{number}} plik",
+          "hintHeld_few": "Wstrzymano {{number}} pliki",
+          "hintHeld_many": "Wstrzymano {{number}} plików",
+          "hintHeld_other": "Wstrzymano {{number}} pliku",
+          "hintOffer_one": "{{number}} propozycja z listy",
+          "hintOffer_few": "{{number}} propozycje z list",
+          "hintOffer_many": "{{number}} propozycji z list",
+          "hintOffer_other": "{{number}} propozycji z list"
         },
         "offer": {
           "title": "Lista „{{name}}” wskazuje dane programowe",
@@ -4090,11 +4107,11 @@
             "times": "Pobieranie i czasy"
           },
           "noInterval": "tylko przez nowe przesłanie",
-          "zoneSummary": "Czasy bez strefy: {{zone}}",
+          "zoneSummary": "Strefa czasowa pliku: {{zone}}",
           "shiftSummary": "Korekta czasu: {{shift}}",
           "every": "Odświeżanie",
           "everyHelp": "Domyślnie: co 24 godziny. Większość źródeł odnawia dane raz dziennie.",
-          "zone": "Czasy bez strefy są traktowane jako",
+          "zone": "Strefa czasowa, gdy plik jej nie podaje",
           "zoneHelp": "Dotyczy tylko czasów bez przesunięcia strefy. XMLTV wymaga wtedy UTC; Slouchcat nigdy nie zgaduje strefy.",
           "zoneUtc": "UTC (domyślnie)",
           "shift": "Korekta czasu",
@@ -4109,7 +4126,7 @@
           "action": "Testuj źródło",
           "failed": "Test nie powiódł się",
           "ok": "Rozpoznano dane programowe",
-          "offset": "(przy bajcie {{offset}} rozpakowanego pliku)",
+          "offset": "Miejsce błędu: bajt {{offset}} rozpakowanego pliku.",
           "compression": "Kompresja",
           "packed": {
             "none": "bez kompresji",
@@ -4163,14 +4180,14 @@
           "end_unknown_few": "{{number}} programy z nieznanym końcem",
           "end_unknown_many": "{{number}} programów z nieznanym końcem",
           "end_unknown_other": "{{number}} programu z nieznanym końcem",
-          "time_derived_one": "Przesunięto {{number}} znacznik czasu w luce czasu letniego ({{zone}})",
-          "time_derived_few": "Przesunięto {{number}} znaczniki czasu w luce czasu letniego ({{zone}})",
-          "time_derived_many": "Przesunięto {{number}} znaczników czasu w luce czasu letniego ({{zone}})",
-          "time_derived_other": "Przesunięto {{number}} znacznika czasu w luce czasu letniego ({{zone}})",
-          "time_ambiguous_one": "Zinterpretowano {{number}} znacznik czasu w powtórzonej godzinie zmiany czasu ({{zone}})",
-          "time_ambiguous_few": "Zinterpretowano {{number}} znaczniki czasu w powtórzonej godzinie zmiany czasu ({{zone}})",
-          "time_ambiguous_many": "Zinterpretowano {{number}} znaczników czasu w powtórzonej godzinie zmiany czasu ({{zone}})",
-          "time_ambiguous_other": "Zinterpretowano {{number}} znacznika czasu w powtórzonej godzinie zmiany czasu ({{zone}})",
+          "time_derived_one": "Przesunięto {{number}} znacznik czasu z godziny pomijanej przy przejściu na czas letni ({{zone}})",
+          "time_derived_few": "Przesunięto {{number}} znaczniki czasu z godziny pomijanej przy przejściu na czas letni ({{zone}})",
+          "time_derived_many": "Przesunięto {{number}} znaczników czasu z godziny pomijanej przy przejściu na czas letni ({{zone}})",
+          "time_derived_other": "Przesunięto {{number}} znacznika czasu z godziny pomijanej przy przejściu na czas letni ({{zone}})",
+          "time_ambiguous_one": "{{number}} znacznik czasu przypadał na godzinę, która przy przejściu na czas zimowy występuje dwa razy ({{zone}})",
+          "time_ambiguous_few": "{{number}} znaczniki czasu przypadały na godzinę, która przy przejściu na czas zimowy występuje dwa razy ({{zone}})",
+          "time_ambiguous_many": "{{number}} znaczników czasu przypadało na godzinę, która przy przejściu na czas zimowy występuje dwa razy ({{zone}})",
+          "time_ambiguous_other": "{{number}} znacznika czasu przypadało na godzinę, która przy przejściu na czas zimowy występuje dwa razy ({{zone}})",
           "overlap_one": "{{number}} kolizja czasowa",
           "overlap_few": "{{number}} kolizje czasowe",
           "overlap_many": "{{number}} kolizji czasowych",
@@ -4293,7 +4310,8 @@
           "autoDone_one": "Przypisano kanały: {{mapped}}. Bez przypisania pozostaje {{remaining}} kanał.",
           "autoDone_few": "Przypisano kanały: {{mapped}}. Bez przypisania pozostają {{remaining}} kanały.",
           "autoDone_many": "Przypisano kanały: {{mapped}}. Bez przypisania pozostaje {{remaining}} kanałów.",
-          "autoDone_other": "Przypisano kanały: {{mapped}}. Bez przypisania pozostaje {{remaining}} kanału."
+          "autoDone_other": "Przypisano kanały: {{mapped}}. Bez przypisania pozostaje {{remaining}} kanału.",
+          "more": "Pokaż więcej"
         },
         "editor": {
           "suggestion": "Propozycja",
@@ -11206,7 +11224,8 @@
       "jump": "Przejdź",
       "at": "O {{time}}",
       "actions": "Akcje: {{title}}",
-      "preview": "Podgląd"
+      "preview": "Podgląd",
+      "chooseTime": "Wybierz godzinę"
     },
     "player": {
       "label": "Odtwarzacz na żywo",

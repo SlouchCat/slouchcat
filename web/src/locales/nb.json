@@ -2469,7 +2469,8 @@
         "zip_entries": "Zip-arkivet må inneholde nøyaktig én fil.",
         "charset_unknown": "Ukjent tegnsett.",
         "not_xmltv": "Filen er ikke en XMLTV-fil.",
-        "epgTooLarge": "Filen med programdata er for stor."
+        "epgTooLarge": "Filen med programdata er for stor.",
+        "disk_reserve": "Det er ikke nok plass på lageret til denne filen."
       },
       "duration": {
         "days": "{{days}} d {{hours}} t",
@@ -3746,7 +3747,15 @@
             "mapped": "Tilordnede kanaler",
             "runs": "Siste kjøringer",
             "noRuns": "Ingen kjøringer ennå."
-          }
+          },
+          "hints_one": "{{count, number}} merknad",
+          "hints_other": "{{count, number}} merknader",
+          "hintFailed_one": "{{number}} import mislyktes",
+          "hintFailed_other": "{{number}} importer mislyktes",
+          "hintHeld_one": "{{number}} fil holdt tilbake",
+          "hintHeld_other": "{{number}} filer holdt tilbake",
+          "hintOffer_one": "{{number}} forslag fra en liste",
+          "hintOffer_other": "{{number}} forslag fra lister"
         },
         "offer": {
           "title": "Listen «{{name}}» oppgir programdata",
@@ -3788,11 +3797,11 @@
             "times": "Henting og tider"
           },
           "noInterval": "bare ved ny opplasting",
-          "zoneSummary": "Tider uten tidssone: {{zone}}",
+          "zoneSummary": "Tidssonen til filen: {{zone}}",
           "shiftSummary": "Forskyvning: {{shift}}",
           "every": "Oppdater",
           "everyHelp": "Standard: hver 24. time. De fleste kilder fornyer dataene sine én gang om dagen.",
-          "zone": "Tider uten tidssone regnes som",
+          "zone": "Tidssone når filen ikke oppgir noen",
           "zoneHelp": "Gjelder bare tider uten UTC-forskyvning. XMLTV krever da UTC; Slouchcat gjetter aldri tidssonen.",
           "zoneUtc": "UTC (standard)",
           "shift": "Forskyvning",
@@ -3807,7 +3816,7 @@
           "action": "Test kilden",
           "failed": "Testen mislyktes",
           "ok": "Programdata gjenkjent",
-          "offset": "(ved byte {{offset}} i den utpakkede filen)",
+          "offset": "Feilen er ved byte {{offset}} i den utpakkede filen.",
           "compression": "Komprimering",
           "packed": {
             "none": "ikke pakket",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "{{number}} programmer uten sluttid: sluttiden utledet fra neste program",
           "end_unknown_one": "{{number}} program med ukjent sluttid",
           "end_unknown_other": "{{number}} programmer med ukjent sluttid",
-          "time_derived_one": "{{number}} tidspunkt i sommertidens hull flyttet ({{zone}})",
-          "time_derived_other": "{{number}} tidspunkter i sommertidens hull flyttet ({{zone}})",
-          "time_ambiguous_one": "{{number}} tidspunkt i den doble timen ved tidsomleggingen tolket ({{zone}})",
-          "time_ambiguous_other": "{{number}} tidspunkter i den doble timen ved tidsomleggingen tolket ({{zone}})",
+          "time_derived_one": "{{number}} tidspunkt lå i timen som hoppes over når sommertiden begynner, og ble flyttet ({{zone}})",
+          "time_derived_other": "{{number}} tidspunkter lå i timen som hoppes over når sommertiden begynner, og ble flyttet ({{zone}})",
+          "time_ambiguous_one": "{{number}} tidspunkt lå i timen som kommer to ganger når sommertiden slutter ({{zone}})",
+          "time_ambiguous_other": "{{number}} tidspunkter lå i timen som kommer to ganger når sommertiden slutter ({{zone}})",
           "overlap_one": "{{number}} overlapping",
           "overlap_other": "{{number}} overlappinger",
           "duplicate_one": "{{number}} duplikatprogram fjernet",
@@ -3953,7 +3962,8 @@
           "oneSource": "Nøyaktig én kilde gjelder per kanal. Manuelle tilordninger beholdes ved hver oppdatering av kilder og programdata.",
           "auto": "Tilordne automatisk",
           "autoDone_one": "Tilordnede kanaler: {{mapped}}; {{remaining}} forblir uten tilordning.",
-          "autoDone_other": "Tilordnede kanaler: {{mapped}}; {{remaining}} forblir uten tilordning."
+          "autoDone_other": "Tilordnede kanaler: {{mapped}}; {{remaining}} forblir uten tilordning.",
+          "more": "Vis mer"
         },
         "editor": {
           "suggestion": "Forslag",
@@ -10390,7 +10400,8 @@
       "jump": "Gå",
       "at": "Kl. {{time}}",
       "actions": "Handlinger for {{title}}",
-      "preview": "Forhåndsvisning"
+      "preview": "Forhåndsvisning",
+      "chooseTime": "Velg tidspunkt"
     },
     "player": {
       "label": "Direktespiller",

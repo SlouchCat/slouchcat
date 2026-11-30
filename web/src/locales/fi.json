@@ -2469,7 +2469,8 @@
         "zip_entries": "Zip-arkistossa on oltava täsmälleen yksi tiedosto.",
         "charset_unknown": "Tuntematon merkistö.",
         "not_xmltv": "Tiedosto ei ole XMLTV-tiedosto.",
-        "epgTooLarge": "Ohjelmatietotiedosto on liian suuri."
+        "epgTooLarge": "Ohjelmatietotiedosto on liian suuri.",
+        "disk_reserve": "Tallennustilassa ei ole tarpeeksi tilaa tälle tiedostolle."
       },
       "duration": {
         "days": "{{days}} pv {{hours}} h",
@@ -3746,7 +3747,15 @@
             "mapped": "Kohdistetut kanavat",
             "runs": "Viimeisimmät ajot",
             "noRuns": "Ei vielä ajoja."
-          }
+          },
+          "hints_one": "{{count, number}} ilmoitus",
+          "hints_other": "{{count, number}} ilmoitusta",
+          "hintFailed_one": "{{number}} tuonti epäonnistui",
+          "hintFailed_other": "{{number}} tuontia epäonnistui",
+          "hintHeld_one": "{{number}} tiedosto pidätetty",
+          "hintHeld_other": "{{number}} tiedostoa pidätetty",
+          "hintOffer_one": "{{number}} ehdotus listasta",
+          "hintOffer_other": "{{number}} ehdotusta listoista"
         },
         "offer": {
           "title": "Lista ”{{name}}” mainitsee ohjelmatiedot",
@@ -3788,11 +3797,11 @@
             "times": "Haku ja ajat"
           },
           "noInterval": "vain lataamalla uusi tiedosto",
-          "zoneSummary": "Ajat ilman aikavyöhykettä: {{zone}}",
+          "zoneSummary": "Tiedoston aikavyöhyke: {{zone}}",
           "shiftSummary": "Siirto: {{shift}}",
           "every": "Päivitä",
           "everyHelp": "Oletus: 24 tunnin välein. Useimmat lähteet uusivat tietonsa kerran päivässä.",
-          "zone": "Aikavyöhyke ajoille, joissa sitä ei ole",
+          "zone": "Aikavyöhyke, jos tiedostossa ei ole sitä",
           "zoneHelp": "Koskee vain aikoja ilman UTC-siirtymää. XMLTV edellyttää silloin UTC:tä; Slouchcat ei koskaan arvaa aikavyöhykettä.",
           "zoneUtc": "UTC (oletus)",
           "shift": "Siirto",
@@ -3807,7 +3816,7 @@
           "action": "Testaa lähde",
           "failed": "Testi epäonnistui",
           "ok": "Ohjelmatiedot tunnistettu",
-          "offset": "(puretun tiedoston tavu {{offset}})",
+          "offset": "Virhe puretun tiedoston tavussa {{offset}}.",
           "compression": "Pakkaus",
           "packed": {
             "none": "ei pakattu",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "{{number}} ohjelmaa ilman loppuaikaa: loppu johdettu seuraavasta ohjelmasta",
           "end_unknown_one": "{{number}} ohjelma, loppuaika tuntematon",
           "end_unknown_other": "{{number}} ohjelmaa, loppuaika tuntematon",
-          "time_derived_one": "{{number}} ajankohta siirretty kesäajan puuttuvasta tunnista ({{zone}})",
-          "time_derived_other": "{{number}} ajankohtaa siirretty kesäajan puuttuvasta tunnista ({{zone}})",
-          "time_ambiguous_one": "{{number}} ajankohta tulkittu kellojen siirron toistuvassa tunnissa ({{zone}})",
-          "time_ambiguous_other": "{{number}} ajankohtaa tulkittu kellojen siirron toistuvassa tunnissa ({{zone}})",
+          "time_derived_one": "{{number}} ajankohta osui tuntiin, joka jää pois kesäaikaan siirryttäessä, ja se siirrettiin ({{zone}})",
+          "time_derived_other": "{{number}} ajankohtaa osui tuntiin, joka jää pois kesäaikaan siirryttäessä, ja ne siirrettiin ({{zone}})",
+          "time_ambiguous_one": "{{number}} ajankohta osui tuntiin, joka toistuu kesäajan päättyessä ({{zone}})",
+          "time_ambiguous_other": "{{number}} ajankohtaa osui tuntiin, joka toistuu kesäajan päättyessä ({{zone}})",
           "overlap_one": "{{number}} päällekkäisyys",
           "overlap_other": "{{number}} päällekkäisyyttä",
           "duplicate_one": "{{number}} kaksinkertainen ohjelma poistettu",
@@ -3953,7 +3962,8 @@
           "oneSource": "Kullekin kanavalle on voimassa täsmälleen yksi lähde. Käsin tehdyt kohdistukset säilyvät jokaisessa lähteiden ja ohjelmatietojen päivityksessä.",
           "auto": "Kohdista automaattisesti",
           "autoDone_one": "Kanavia kohdistettu: {{mapped}}, ilman jää: {{remaining}}.",
-          "autoDone_other": "Kanavia kohdistettu: {{mapped}}, ilman jää: {{remaining}}."
+          "autoDone_other": "Kanavia kohdistettu: {{mapped}}, ilman jää: {{remaining}}.",
+          "more": "Näytä lisää"
         },
         "editor": {
           "suggestion": "Ehdotus",
@@ -10390,7 +10400,8 @@
       "jump": "Siirry",
       "at": "Klo {{time}}",
       "actions": "Toiminnot: {{title}}",
-      "preview": "Esikatselu"
+      "preview": "Esikatselu",
+      "chooseTime": "Valitse kellonaika"
     },
     "player": {
       "label": "Live-soitin",

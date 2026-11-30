@@ -2469,7 +2469,8 @@
         "zip_entries": "Das Zip-Archiv muss genau eine Datei enthalten.",
         "charset_unknown": "Unbekannter Zeichensatz.",
         "not_xmltv": "Die Datei ist keine XMLTV-Datei.",
-        "epgTooLarge": "Die Programmdatei ist zu gross."
+        "epgTooLarge": "Die Programmdatei ist zu gross.",
+        "disk_reserve": "Auf dem Speicher ist zu wenig Platz für diese Datei."
       },
       "duration": {
         "days": "{{days}} Tage {{hours}} Std.",
@@ -3746,7 +3747,15 @@
             "mapped": "Zugeordnete Sender",
             "runs": "Letzte Läufe",
             "noRuns": "Noch keine Läufe."
-          }
+          },
+          "hints_one": "{{count, number}} Hinweis",
+          "hints_other": "{{count, number}} Hinweise",
+          "hintFailed_one": "{{number}} Import fehlgeschlagen",
+          "hintFailed_other": "{{number}} Importe fehlgeschlagen",
+          "hintHeld_one": "{{number}} Datei zurückgehalten",
+          "hintHeld_other": "{{number}} Dateien zurückgehalten",
+          "hintOffer_one": "{{number}} Angebot einer Liste",
+          "hintOffer_other": "{{number}} Angebote aus Listen"
         },
         "offer": {
           "title": "Die Liste «{{name}}» nennt Programmdaten",
@@ -3788,11 +3797,11 @@
             "times": "Abruf und Zeiten"
           },
           "noInterval": "nur durch neuen Upload",
-          "zoneSummary": "Zeiten ohne Angabe: {{zone}}",
+          "zoneSummary": "Zeitzone der Datei: {{zone}}",
           "shiftSummary": "Verschiebung: {{shift}}",
           "every": "Aktualisieren",
           "everyHelp": "Vorgabe: alle 24 Stunden. Die meisten Quellen erneuern ihre Daten einmal am Tag.",
-          "zone": "Zeiten ohne Angabe gelten als",
+          "zone": "Zeitzone, wenn die Datei keine angibt",
           "zoneHelp": "Gilt nur für Zeiten ohne Versatz. XMLTV verlangt dann UTC; Slouchcat errät die Zone nie.",
           "zoneUtc": "UTC (Vorgabe)",
           "shift": "Verschiebung",
@@ -3807,7 +3816,7 @@
           "action": "Quelle testen",
           "failed": "Test fehlgeschlagen",
           "ok": "Programmdaten erkannt",
-          "offset": "(bei Byte {{offset}} der entpackten Datei)",
+          "offset": "Fehlerstelle: Byte {{offset}} der entpackten Datei.",
           "compression": "Kompression",
           "packed": {
             "none": "nicht gepackt",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "{{number}} Sendungen ohne Ende: Ende aus der nächsten Sendung abgeleitet",
           "end_unknown_one": "{{number}} Sendung mit unbekanntem Ende",
           "end_unknown_other": "{{number}} Sendungen mit unbekanntem Ende",
-          "time_derived_one": "{{number}} Zeit in der Lücke der Sommerzeit verschoben ({{zone}})",
-          "time_derived_other": "{{number}} Zeiten in der Lücke der Sommerzeit verschoben ({{zone}})",
-          "time_ambiguous_one": "{{number}} Zeit in der doppelten Stunde der Zeitumstellung gedeutet ({{zone}})",
-          "time_ambiguous_other": "{{number}} Zeiten in der doppelten Stunde der Zeitumstellung gedeutet ({{zone}})",
+          "time_derived_one": "{{number}} Zeit lag in der Stunde, die bei der Umstellung auf Sommerzeit ausfällt, und wurde verschoben ({{zone}})",
+          "time_derived_other": "{{number}} Zeiten lagen in der Stunde, die bei der Umstellung auf Sommerzeit ausfällt, und wurden verschoben ({{zone}})",
+          "time_ambiguous_one": "{{number}} Zeit lag in der Stunde, die bei der Umstellung auf Winterzeit doppelt vorkommt ({{zone}})",
+          "time_ambiguous_other": "{{number}} Zeiten lagen in der Stunde, die bei der Umstellung auf Winterzeit doppelt vorkommt ({{zone}})",
           "overlap_one": "{{number}} Überschneidung",
           "overlap_other": "{{number}} Überschneidungen",
           "duplicate_one": "{{number}} doppelte Sendung entfernt",
@@ -3953,7 +3962,8 @@
           "oneSource": "Je Sender gilt genau eine Quelle. Zuordnungen von Hand überstehen jede Aktualisierung von Quellen und Programmdaten.",
           "auto": "Automatisch zuordnen",
           "autoDone_one": "{{mapped}} Sender zugeordnet, {{remaining}} bleibt ohne.",
-          "autoDone_other": "{{mapped}} Sender zugeordnet, {{remaining}} bleiben ohne."
+          "autoDone_other": "{{mapped}} Sender zugeordnet, {{remaining}} bleiben ohne.",
+          "more": "Weitere anzeigen"
         },
         "editor": {
           "suggestion": "Vorschlag",
@@ -10393,7 +10403,8 @@
       "jump": "Springen",
       "at": "Um {{time}}",
       "actions": "Aktionen für {{title}}",
-      "preview": "Vorschau"
+      "preview": "Vorschau",
+      "chooseTime": "Uhrzeit wählen"
     },
     "player": {
       "label": "Live-Player",

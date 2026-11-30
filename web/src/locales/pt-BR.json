@@ -2547,7 +2547,8 @@
         "zip_entries": "O arquivo zip precisa conter exatamente um arquivo.",
         "charset_unknown": "Conjunto de caracteres desconhecido.",
         "not_xmltv": "O arquivo não é um arquivo XMLTV.",
-        "epgTooLarge": "O arquivo de dados de programação é grande demais."
+        "epgTooLarge": "O arquivo de dados de programação é grande demais.",
+        "disk_reserve": "Não há espaço suficiente no armazenamento para este arquivo."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -3897,7 +3898,19 @@
             "mapped": "Canais atribuídos",
             "runs": "Últimas execuções",
             "noRuns": "Nenhuma execução ainda."
-          }
+          },
+          "hints_one": "{{count, number}} aviso",
+          "hints_many": "{{count, number}} de avisos",
+          "hints_other": "{{count, number}} avisos",
+          "hintFailed_one": "{{number}} importação falhou",
+          "hintFailed_many": "{{number}} de importações falharam",
+          "hintFailed_other": "{{number}} importações falharam",
+          "hintHeld_one": "{{number}} arquivo retido",
+          "hintHeld_many": "{{number}} de arquivos retidos",
+          "hintHeld_other": "{{number}} arquivos retidos",
+          "hintOffer_one": "{{number}} sugestão de uma lista",
+          "hintOffer_many": "{{number}} de sugestões de listas",
+          "hintOffer_other": "{{number}} sugestões de listas"
         },
         "offer": {
           "title": "A lista “{{name}}” indica dados de programação",
@@ -3939,11 +3952,11 @@
             "times": "Busca e horários"
           },
           "noInterval": "só com um novo envio",
-          "zoneSummary": "Horários sem fuso: {{zone}}",
+          "zoneSummary": "Fuso horário do arquivo: {{zone}}",
           "shiftSummary": "Ajuste de horário: {{shift}}",
           "every": "Atualizar",
           "everyHelp": "Padrão: a cada 24 horas. A maioria das fontes renova os dados uma vez por dia.",
-          "zone": "Horários sem fuso valem como",
+          "zone": "Fuso horário quando o arquivo não informa nenhum",
           "zoneHelp": "Vale só para horários sem deslocamento UTC. Nesse caso o XMLTV exige UTC; o Slouchcat nunca adivinha o fuso.",
           "zoneUtc": "UTC (padrão)",
           "shift": "Ajuste de horário",
@@ -3958,7 +3971,7 @@
           "action": "Testar fonte",
           "failed": "Teste falhou",
           "ok": "Dados de programação reconhecidos",
-          "offset": "(no byte {{offset}} do arquivo descompactado)",
+          "offset": "Erro no byte {{offset}} do arquivo descompactado.",
           "compression": "Compactação",
           "packed": {
             "none": "não compactado",
@@ -4005,12 +4018,12 @@
           "end_unknown_one": "{{number}} programa com fim desconhecido",
           "end_unknown_many": "{{number}} de programas com fim desconhecido",
           "end_unknown_other": "{{number}} programas com fim desconhecido",
-          "time_derived_one": "{{number}} horário no salto do horário de verão deslocado ({{zone}})",
-          "time_derived_many": "{{number}} de horários no salto do horário de verão deslocados ({{zone}})",
-          "time_derived_other": "{{number}} horários no salto do horário de verão deslocados ({{zone}})",
-          "time_ambiguous_one": "{{number}} horário na hora repetida da mudança de horário interpretado ({{zone}})",
-          "time_ambiguous_many": "{{number}} de horários na hora repetida da mudança de horário interpretados ({{zone}})",
-          "time_ambiguous_other": "{{number}} horários na hora repetida da mudança de horário interpretados ({{zone}})",
+          "time_derived_one": "{{number}} horário caía na hora pulada no início do horário de verão e foi deslocado ({{zone}})",
+          "time_derived_many": "{{number}} de horários caíam na hora pulada no início do horário de verão e foram deslocados ({{zone}})",
+          "time_derived_other": "{{number}} horários caíam na hora pulada no início do horário de verão e foram deslocados ({{zone}})",
+          "time_ambiguous_one": "{{number}} horário caía na hora que se repete no fim do horário de verão ({{zone}})",
+          "time_ambiguous_many": "{{number}} de horários caíam na hora que se repete no fim do horário de verão ({{zone}})",
+          "time_ambiguous_other": "{{number}} horários caíam na hora que se repete no fim do horário de verão ({{zone}})",
           "overlap_one": "{{number}} sobreposição",
           "overlap_many": "{{number}} de sobreposições",
           "overlap_other": "{{number}} sobreposições",
@@ -4123,7 +4136,8 @@
           "auto": "Atribuir automaticamente",
           "autoDone_one": "Canais atribuídos: {{mapped}}; sem atribuição: {{remaining}}.",
           "autoDone_many": "Canais atribuídos: {{mapped}}; sem atribuição: {{remaining}}.",
-          "autoDone_other": "Canais atribuídos: {{mapped}}; sem atribuição: {{remaining}}."
+          "autoDone_other": "Canais atribuídos: {{mapped}}; sem atribuição: {{remaining}}.",
+          "more": "Mostrar mais"
         },
         "editor": {
           "suggestion": "Sugestão",
@@ -10798,7 +10812,8 @@
       "jump": "Ir",
       "at": "Às {{time}}",
       "actions": "Ações para {{title}}",
-      "preview": "Prévia"
+      "preview": "Prévia",
+      "chooseTime": "Escolher horário"
     },
     "player": {
       "label": "Player de TV ao vivo",

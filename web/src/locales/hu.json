@@ -2469,7 +2469,8 @@
         "zip_entries": "A zip-archívumnak pontosan egy fájlt kell tartalmaznia.",
         "charset_unknown": "Ismeretlen karakterkészlet.",
         "not_xmltv": "A fájl nem XMLTV-fájl.",
-        "epgTooLarge": "A műsoradat-fájl túl nagy."
+        "epgTooLarge": "A műsoradat-fájl túl nagy.",
+        "disk_reserve": "A tárhelyen nincs elég hely ehhez a fájlhoz."
       },
       "duration": {
         "days": "{{days}} nap {{hours}} óra",
@@ -3746,7 +3747,15 @@
             "mapped": "Hozzárendelt csatornák",
             "runs": "Legutóbbi futások",
             "noRuns": "Még nem volt futás."
-          }
+          },
+          "hints_one": "{{count, number}} jelzés",
+          "hints_other": "{{count, number}} jelzés",
+          "hintFailed_one": "{{number}} sikertelen importálás",
+          "hintFailed_other": "{{number}} sikertelen importálás",
+          "hintHeld_one": "{{number}} fájl visszatartva",
+          "hintHeld_other": "{{number}} fájl visszatartva",
+          "hintOffer_one": "{{number}} javaslat egy listából",
+          "hintOffer_other": "{{number}} javaslat listákból"
         },
         "offer": {
           "title": "A lista műsoradatot nevez meg: „{{name}}”",
@@ -3788,11 +3797,11 @@
             "times": "Lekérés és időpontok"
           },
           "noInterval": "csak új feltöltéssel",
-          "zoneSummary": "Időzóna nélküli időpontok: {{zone}}",
+          "zoneSummary": "A fájl időzónája: {{zone}}",
           "shiftSummary": "Időkorrekció: {{shift}}",
           "every": "Frissítés",
           "everyHelp": "Alapértelmezés: 24 óránként. A legtöbb forrás naponta egyszer újítja meg az adatait.",
-          "zone": "Az időzóna nélküli időpontok értelmezése",
+          "zone": "Időzóna, ha a fájl nem ad meg ilyet",
           "zoneHelp": "Csak az UTC-eltolás nélküli időpontokra vonatkozik. Az XMLTV ilyenkor UTC-t ír elő; a Slouchcat soha nem találgatja az időzónát.",
           "zoneUtc": "UTC (alapértelmezett)",
           "shift": "Időkorrekció",
@@ -3807,7 +3816,7 @@
           "action": "Forrás tesztelése",
           "failed": "Sikertelen teszt",
           "ok": "Műsoradat felismerve",
-          "offset": "(a kibontott fájl {{offset}}. bájtjánál)",
+          "offset": "A hiba helye: a kibontott fájl {{offset}}. bájtja.",
           "compression": "Tömörítés",
           "packed": {
             "none": "nincs tömörítve",
@@ -3847,10 +3856,10 @@
           "end_derived_other": "{{number}} vég nélküli műsor: a vége a következő műsorból számítva",
           "end_unknown_one": "{{number}} ismeretlen végű műsor",
           "end_unknown_other": "{{number}} ismeretlen végű műsor",
-          "time_derived_one": "{{number}} időpont áthelyezve a nyári időszámítás hézagában ({{zone}})",
-          "time_derived_other": "{{number}} időpont áthelyezve a nyári időszámítás hézagában ({{zone}})",
-          "time_ambiguous_one": "{{number}} időpont értelmezve az óraátállítás kétszer előforduló órájában ({{zone}})",
-          "time_ambiguous_other": "{{number}} időpont értelmezve az óraátállítás kétszer előforduló órájában ({{zone}})",
+          "time_derived_one": "{{number}} időpont a nyári időszámítás kezdetekor kimaradó órába esett, ezért át lett helyezve ({{zone}})",
+          "time_derived_other": "{{number}} időpont a nyári időszámítás kezdetekor kimaradó órába esett, ezért át lett helyezve ({{zone}})",
+          "time_ambiguous_one": "{{number}} időpont a nyári időszámítás végén kétszer előforduló órába esett ({{zone}})",
+          "time_ambiguous_other": "{{number}} időpont a nyári időszámítás végén kétszer előforduló órába esett ({{zone}})",
           "overlap_one": "{{number}} átfedés",
           "overlap_other": "{{number}} átfedés",
           "duplicate_one": "{{number}} ismétlődő műsor eltávolítva",
@@ -3953,7 +3962,8 @@
           "oneSource": "Csatornánként pontosan egy forrás érvényes. A kézi hozzárendelések a források és a műsoradat minden frissítése után megmaradnak.",
           "auto": "Automatikus hozzárendelés",
           "autoDone_one": "{{mapped}} csatorna hozzárendelve, {{remaining}} hozzárendelés nélkül marad.",
-          "autoDone_other": "{{mapped}} csatorna hozzárendelve, {{remaining}} hozzárendelés nélkül marad."
+          "autoDone_other": "{{mapped}} csatorna hozzárendelve, {{remaining}} hozzárendelés nélkül marad.",
+          "more": "Több megjelenítése"
         },
         "editor": {
           "suggestion": "Javaslat",
@@ -10390,7 +10400,8 @@
       "jump": "Ugrás",
       "at": "{{time}} órakor",
       "actions": "Műveletek: {{title}}",
-      "preview": "Előnézet"
+      "preview": "Előnézet",
+      "chooseTime": "Időpont kiválasztása"
     },
     "player": {
       "label": "Élő lejátszó",

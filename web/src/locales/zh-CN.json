@@ -2391,7 +2391,8 @@
         "zip_entries": "zip 压缩包必须只包含一个文件。",
         "charset_unknown": "未知的字符集。",
         "not_xmltv": "该文件不是 XMLTV 文件。",
-        "epgTooLarge": "节目数据文件过大。"
+        "epgTooLarge": "节目数据文件过大。",
+        "disk_reserve": "存储空间不足，无法存放此文件。"
       },
       "duration": {
         "days": "{{days}} 天 {{hours}} 小时",
@@ -3595,7 +3596,11 @@
             "mapped": "已对应的频道",
             "runs": "最近的运行",
             "noRuns": "还没有运行记录。"
-          }
+          },
+          "hints_other": "{{count, number}} 条提示",
+          "hintFailed_other": "{{number}} 次导入失败",
+          "hintHeld_other": "{{number}} 个文件已暂缓",
+          "hintOffer_other": "{{number}} 个来自列表的建议"
         },
         "offer": {
           "title": "列表“{{name}}”指定了节目数据",
@@ -3637,11 +3642,11 @@
             "times": "获取和时间"
           },
           "noInterval": "仅在重新上传时",
-          "zoneSummary": "无偏移的时间：{{zone}}",
+          "zoneSummary": "文件的时区：{{zone}}",
           "shiftSummary": "时间调整：{{shift}}",
           "every": "更新",
           "everyHelp": "默认：每 24 小时。大多数源每天更新一次数据。",
-          "zone": "无偏移的时间所用时区",
+          "zone": "文件未指定时区时使用的时区",
           "zoneHelp": "仅适用于没有偏移的时间。此时 XMLTV 要求使用 UTC；Slouchcat 从不猜测时区。",
           "zoneUtc": "UTC（默认）",
           "shift": "时间调整",
@@ -3656,7 +3661,7 @@
           "action": "测试源",
           "failed": "测试失败",
           "ok": "已识别节目数据",
-          "offset": "（位于解压后文件的第 {{offset}} 字节）",
+          "offset": "出错位置：解压后文件的第 {{offset}} 字节。",
           "compression": "压缩",
           "packed": {
             "none": "未压缩",
@@ -3689,8 +3694,8 @@
           "very_short_other": "{{number}} 个短于 1 分钟的节目",
           "end_derived_other": "{{number}} 个节目没有结束时间：结束时间取自下一个节目",
           "end_unknown_other": "{{number}} 个节目结束时间未知",
-          "time_derived_other": "已调整 {{number}} 个落在夏令时空档中的时间（{{zone}}）",
-          "time_ambiguous_other": "已解读 {{number}} 个落在时钟回拨重复一小时内的时间（{{zone}}）",
+          "time_derived_other": "{{number}} 个时间落在夏令时开始时跳过的一小时内，已调整（{{zone}}）",
+          "time_ambiguous_other": "{{number}} 个时间落在夏令时结束时重复出现的一小时内（{{zone}}）",
           "overlap_other": "{{number}} 处重叠",
           "duplicate_other": "已移除 {{number}} 个重复的节目",
           "unknown_channel_other": "已跳过 {{number}} 个属于未知频道的节目",
@@ -3783,7 +3788,8 @@
           "caption": "频道的对应关系",
           "oneSource": "每个频道只使用一个源。手动对应在源和节目数据每次更新后都会保留。",
           "auto": "自动对应",
-          "autoDone_other": "已对应 {{mapped}} 个频道，{{remaining}} 个仍未对应。"
+          "autoDone_other": "已对应 {{mapped}} 个频道，{{remaining}} 个仍未对应。",
+          "more": "显示更多"
         },
         "editor": {
           "suggestion": "建议",
@@ -9982,7 +9988,8 @@
       "jump": "跳转",
       "at": "{{time}} 的节目",
       "actions": "{{title}} 的操作",
-      "preview": "预览"
+      "preview": "预览",
+      "chooseTime": "选择时间"
     },
     "player": {
       "label": "直播播放器",
