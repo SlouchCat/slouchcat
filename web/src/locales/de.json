@@ -2428,7 +2428,9 @@
         "v1": "Du bist dafür verantwortlich, dass du die eingetragenen Quellen nutzen und im Haushalt verteilen darfst. Slouchcat prüft keine Nutzungsrechte.",
         "v2": "Slouchcat zählt keine Verbindungen je Anbieter und kennt keine Abos. Wie viele gleichzeitige Verbindungen dein Anbieter erlaubt, musst du selbst im Blick behalten. Jeder Sender, den jemand schaut, belegt eine Verbindung; mehrere Zuschauer desselben Senders teilen sie.",
         "v5": "Kopiergeschützte Streams spielt Slouchcat nicht ab und umgeht keinen Schutz.",
-        "v6": "Von Xtream-Zugängen übernimmt Slouchcat nur Live-TV. Filme und Serien des Anbieters werden nicht übernommen."
+        "v6": "Von Xtream-Zugängen übernimmt Slouchcat nur Live-TV. Filme und Serien des Anbieters werden nicht übernommen.",
+        "v4": "Jeder dauerhaft, vorgeladen oder nach Zeitplan empfangene Sender belegt eine Verbindung zur Quelle, auch ohne Zuschauer.",
+        "v7": "Zugang mit nur einer Verbindung? Dann lass «Vorladen für Sender dieser Quelle» ausgeschaltet; das ist der Werkszustand. Für Sender dieser Quelle lädt Slouchcat dann nichts vorsorglich. Slouchcat zählt keine Verbindungen und kennt keine Anbieterlimits."
       },
       "errors": {
         "importRunning": "Ein Import dieser Quelle läuft gerade. Versuch es nach dem Import noch einmal.",
@@ -2436,7 +2438,9 @@
         "changed": "Inzwischen läuft etwas anderes über diese Quelle oder diesen Sender. Prüfe die Zahl und bestätige noch einmal.",
         "hasSource": "Der Sender hat noch eine Quelle. Löschen geht nur bei Sendern ohne Quelle oder verschwundenen Sendern.",
         "active": "Der Sender ist aktiv. Schalte ihn zuerst aus.",
-        "conflict": "Das geht im jetzigen Zustand nicht."
+        "conflict": "Das geht im jetzigen Zustand nicht.",
+        "noOtherSource": "Dieser Sender hat keine weitere Quelle, auf die Slouchcat gerade wechseln kann.",
+        "defaultSchedule": "Der Zeitplan des Standards lässt sich nicht löschen. Wähle zuerst einen anderen Standard."
       },
       "code": {
         "unknown": "Fehler ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Unbekannter Zeichensatz.",
         "not_xmltv": "Die Datei ist keine XMLTV-Datei.",
         "epgTooLarge": "Die Programmdatei ist zu gross.",
-        "disk_reserve": "Auf dem Speicher ist zu wenig Platz für diese Datei."
+        "disk_reserve": "Auf dem Speicher ist zu wenig Platz für diese Datei.",
+        "capacity": "Obergrenze erreicht.",
+        "source_rejected": "Die Quelle lehnt eine weitere Verbindung ab.",
+        "memory": "Zu wenig Arbeitsspeicher.",
+        "yielded": "Hat einem Zuschauer Platz gemacht."
       },
       "duration": {
         "days": "{{days}} Tage {{hours}} Std.",
@@ -2550,7 +2558,8 @@
           "epg_held": "Die neue Datei von «{{source}}» ist zurückgehalten: Sie hat viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben.",
           "channels_without_epg_one": "{{count}} aktiver Sender ohne Programmdaten.",
           "channels_without_epg_other": "{{count}} aktive Sender ohne Programmdaten.",
-          "reminders_paused": "Erinnerungen warten: Die Jobart «Erinnerung zustellen» ist pausiert."
+          "reminders_paused": "Erinnerungen warten: Die Jobart «Erinnerung zustellen» ist pausiert.",
+          "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2558,7 +2567,9 @@
           "edit": "Quelle bearbeiten",
           "epgSource": "Programmdaten öffnen",
           "mapping": "Zuordnungen öffnen",
-          "jobs": "Hintergrundjobs öffnen"
+          "jobs": "Hintergrundjobs öffnen",
+          "streams": "Streams öffnen",
+          "reception": "Empfang öffnen"
         },
         "all": "Alle in Live-TV"
       },
@@ -2580,7 +2591,9 @@
           "transcodes_other": "{{number}} Umwandlungen",
           "targets": "Feste Ziele im Heimnetz",
           "targetsNote_one": "bei {{number}} Quelle",
-          "targetsNote_other": "bei {{number}} Quellen"
+          "targetsNote_other": "bei {{number}} Quellen",
+          "ingestsDeferred_one": "davon {{number}} zurückgestellt",
+          "ingestsDeferred_other": "davon {{number}} zurückgestellt"
         },
         "state": {
           "ready": "Bereit",
@@ -2601,7 +2614,10 @@
           "ram": "RAM von Slouchcat",
           "ring": "Startpuffer im Arbeitsspeicher",
           "ringOf": "{{used}} von {{budget}}",
-          "missing": "– (nicht verfügbar auf diesem System)"
+          "missing": "– (nicht verfügbar auf diesem System)",
+          "precaution": "Vorsorglicher Empfang",
+          "precautionValue_one": "{{number}} Eingang ohne Zuschauer",
+          "precautionValue_other": "{{number}} Eingänge ohne Zuschauer"
         },
         "epg": {
           "title": "Programmdaten",
@@ -2626,7 +2642,8 @@
           "channels": "Sender",
           "import": "Letzte Aktualisierung",
           "next": "Nächste",
-          "actions": "Aktionen"
+          "actions": "Aktionen",
+          "preload": "Vorladen"
         },
         "kind": {
           "m3u_url": "M3U-URL",
@@ -2686,7 +2703,8 @@
           "noRuns": "Noch kein Import.",
           "targets": "Feste Ziele im Heimnetz",
           "interface": "Schnittstelle",
-          "refresh": "Aktualisierung"
+          "refresh": "Aktualisierung",
+          "preload": "Vorladen für Sender dieser Quelle"
         },
         "targets_one": "{{number}} festes Ziel im Heimnetz",
         "targets_other": "{{number}} feste Ziele im Heimnetz",
@@ -2845,7 +2863,8 @@
           "headers": "Kopfzeilen und User-Agent",
           "origins": "Ursprünge",
           "takeover": "Übernahme",
-          "refresh": "Aktualisierung"
+          "refresh": "Aktualisierung",
+          "preload": "Vorladen"
         },
         "summary": {
           "access": "Benutzer und Passwort gesetzt",
@@ -2985,7 +3004,11 @@
           "allSources": "Alle Quellen",
           "allCategories": "Alle Kategorien",
           "group": "Gruppe",
-          "allGroups": "Alle Gruppen"
+          "allGroups": "Alle Gruppen",
+          "strategy": "Empfang",
+          "allStrategies": "Alle",
+          "default": "Standard",
+          "custom": "Eigene Strategie"
         },
         "sort": {
           "number": "Nummer",
@@ -3008,7 +3031,8 @@
           "sources": "Quellen",
           "status": "Zustand",
           "enabled": "Aktiv",
-          "choose": "Auswahl"
+          "choose": "Auswahl",
+          "strategy": "Empfang"
         },
         "inSource": "Quelle: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
@@ -3057,7 +3081,8 @@
           "technical": "Technik",
           "availability": "Verfügbarkeit",
           "usage": "Nutzung",
-          "epg": "Programmdaten"
+          "epg": "Programmdaten",
+          "reception": "Empfang"
         },
         "name": "Name",
         "resetName": "Zurück zum Namen der Quelle",
@@ -3079,7 +3104,7 @@
         "groupsHelp": "Eigene Gruppen und Gruppen aus Quellen. Was du hier wählst, behält der Sender auch bei Aktualisierungen.",
         "streamsSummary_one": "{{number}} Quelle, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} Quellen, aktiv: {{name}}",
-        "streamsHelp": "Fällt die erste Quelle aus, nimmt Slouchcat beim nächsten Einschalten die nächste.",
+        "streamsHelp": "Fällt die erste Quelle aus, wechselt Slouchcat zur nächsten.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "noch nicht geprüft",
@@ -3135,7 +3160,12 @@
         "splitViewers_one": "Läuft der Sender gerade über diese Quelle, endet {{count}} Wiedergabe innert 5 Sekunden.",
         "splitViewers_other": "Läuft der Sender gerade über diese Quelle, enden {{count}} Wiedergaben innert 5 Sekunden.",
         "splitAction": "Abtrennen",
-        "splitDone": "«{{name}}» ist jetzt ein eigener Sender."
+        "splitDone": "«{{name}}» ist jetzt ein eigener Sender.",
+        "reception": "Strategie",
+        "receptionHelp": "Vorladen regeln die Einstellungen unter Empfang und der Schalter «Vorladen für Sender dieser Quelle»; er gilt für «Automatisch», nicht für «Dauerhaft» und «Nach Zeitplan».",
+        "receptionYield": "Ein laufender dauerhafter Sender ohne Zuschauer macht einem neuen Zuschauer Platz und heisst dann «zurückgestellt»; mit Zuschauer weicht er nie.",
+        "schedule": "Zeitplan",
+        "toReception": "Zeitpläne unter Empfang"
       },
       "streams": {
         "title": "Aktive Streams",
@@ -3166,11 +3196,18 @@
           "running": "Läuft",
           "reconnecting": "Wartet",
           "disturbed": "Gestört",
-          "grace": "Karenz"
+          "grace": "Karenz",
+          "deferred": "Zurückgestellt"
         },
         "attempt": "Versuch {{n}} von {{of}}",
         "reason": {
-          "viewer": "Zuschauer"
+          "viewer": "Zuschauer",
+          "permanent": "Dauerhaft",
+          "scheduled": "Zeitplan",
+          "scheduledNamed": "Zeitplan «{{name}}»",
+          "automatic": "Automatisch",
+          "preload": "Vorgeladen",
+          "check": "Prüfung"
         },
         "viewers_one": "{{count}} Zuschauer",
         "viewers_other": "{{count}} Zuschauer",
@@ -3212,7 +3249,10 @@
           "buffer": "Empfangspuffer erreicht",
           "bufferValue": "{{granted}} von {{asked}}",
           "bufferLimited": "begrenzt durch net.core.rmem_max des Hosts; bei Spitzen gehen Pakete verloren"
-        }
+        },
+        "nextSource": "Quelle wechseln",
+        "nextSourceLabel": "{{name}}: zur nächsten Quelle wechseln",
+        "switching": "{{name}} wechselt zur nächsten Quelle."
       },
       "diagnostics": {
         "title": "Überwachung und Diagnose",
@@ -3239,7 +3279,8 @@
         "kind": {
           "unreachable": "Nicht erreichbar",
           "no_audio": "Kein Ton",
-          "reconnecting": "Wiederverbindung"
+          "reconnecting": "Wiederverbindung",
+          "frozen": "Stillstand"
         },
         "since": "seit {{time}}",
         "next": "nächster Versuch {{time}}",
@@ -3288,7 +3329,7 @@
           },
           "checks": {
             "label": "Prüfung ruhender Sender",
-            "value": "nur Lieblingssender irgendeines Profils; eine Prüfung zugleich, nie bei einer Quelle, von der gerade empfangen wird"
+            "value": "Lieblingssender und Sender mit Zeitplan vor ihrem Fenster, übrige nur, wenn unter Empfang eingeschaltet; eine Prüfung zugleich, 5 Sekunden Pause, nie bei einer Quelle, von der gerade empfangen wird oder deren vorsorglicher Empfang ruht"
           },
           "noRoundRobin": "Eine Liste mit 10’000 Sendern wird nicht reihum geprüft."
         },
@@ -3297,7 +3338,11 @@
         "checkHelp": "Verbindet einmal mit jeder Quelle nacheinander und liest, bis der Strom läuft, höchstens bis zu den Startfristen.",
         "copy": "Technische Angaben kopieren",
         "copied": "Technische Angaben kopiert.",
-        "copyFailed": "Kopieren ging nicht."
+        "copyFailed": "Kopieren ging nicht.",
+        "deferred": "Zurückgestellt",
+        "switchesValue_one": "{{number}} Quellwechsel",
+        "switchesValue_other": "{{number}} Quellwechsel",
+        "switches": "Quellwechsel"
       },
       "events": {
         "kind": {
@@ -3312,7 +3357,21 @@
           "import_done": "Import fertig",
           "import_failed": "Import fehlgeschlagen",
           "net_target_confirmed": "festes Ziel bestätigt",
-          "net_target_revoked": "festes Ziel entzogen"
+          "net_target_revoked": "festes Ziel entzogen",
+          "deferred": "zurückgestellt",
+          "resumed": "läuft wieder",
+          "resume_failed": "Neustart fehlgeschlagen",
+          "source_switched": "Quelle gewechselt",
+          "quarantine": "Quelle vorübergehend gesperrt",
+          "frozen": "Stillstand",
+          "no_audio": "kein Ton",
+          "no_video": "kein Bild",
+          "low_bitrate": "Bitrate eingebrochen",
+          "cc_errors": "Zählerfehler im Strom",
+          "params_changed": "neue Stream-Parameter",
+          "still_picture": "Verdacht auf stehendes Bild",
+          "check_ok": "Prüfung erfolgreich",
+          "check_failed": "Prüfung fehlgeschlagen"
         },
         "target": "{{host}} · Port {{port}}",
         "by": "von {{account}}",
@@ -3490,7 +3549,8 @@
           "language": "Sprache …",
           "category": "Kategorie …",
           "numbers": "Nummern vergeben …",
-          "merge": "Zusammenführen …"
+          "merge": "Zusammenführen …",
+          "strategy": "Empfang …"
         },
         "title": {
           "enable": "Sender aktivieren",
@@ -3500,7 +3560,8 @@
           "country": "Land setzen",
           "language": "Sprache setzen",
           "category": "Kategorie",
-          "numbers": "Nummern vergeben"
+          "numbers": "Nummern vergeben",
+          "strategy": "Empfang"
         },
         "appliesTo_one": "Gilt für {{number}} Sender.",
         "appliesTo_other": "Gilt für {{number}} Sender.",
@@ -3536,7 +3597,10 @@
         "outOfRange": "{{name}}: Nummer ausserhalb des Bereichs (höchstens {{max}}).",
         "rowError": "{{name}}: Nummer nicht möglich.",
         "numberMin": "Mindestens 1.",
-        "tooMany": "Die Filter treffen mehr als {{max}} Sender. Grenze sie ein und versuche es noch einmal."
+        "tooMany": "Die Filter treffen mehr als {{max}} Sender. Grenze sie ein und versuche es noch einmal.",
+        "strategy": "Strategie",
+        "schedule": "Zeitplan",
+        "noSchedules": "Noch kein Zeitplan. Lege ihn unter Empfang › Zeitpläne an."
       },
       "groups": {
         "intro": "Gruppen ordnen Sender für die Zuschauer. Sie sind keine Rechte: Wer Live-TV darf, sieht alle aktiven Sender.",
@@ -3997,6 +4061,192 @@
           "save": "Einstellungen speichern",
           "saved": "Einstellungen gespeichert."
         }
+      },
+      "reception": {
+        "title": "Empfang",
+        "intro": "Wie Slouchcat Sender empfängt: dauerhaft, automatisch, bei Bedarf oder nach Zeitplan, dazu das Vorladen, die Zeitpläne und die Ausnahmen je Sender. Dauerhafter Empfang heisst nicht Aufzeichnung.",
+        "tabs": {
+          "label": "Empfang",
+          "strategy": "Strategie",
+          "schedules": "Zeitpläne",
+          "exceptions": "Ausnahmen je Sender"
+        },
+        "strategy": {
+          "on_demand": "Bei Bedarf",
+          "permanent": "Dauerhaft",
+          "automatic": "Automatisch",
+          "scheduled": "Nach Zeitplan",
+          "default": "Standard des Servers"
+        },
+        "lower": {
+          "on_demand": "bei Bedarf",
+          "permanent": "dauerhaft",
+          "automatic": "automatisch",
+          "scheduled": "nach Zeitplan"
+        },
+        "defaultOf": "Standard ({{strategy}})",
+        "scheduledWith": "Nach Zeitplan «{{name}}»",
+        "explain": {
+          "permanent": "Slouchcat empfängt den Sender rund um die Uhr, auch ohne Zuschauer.",
+          "automatic": "Solange jemand im Haushalt Live-TV schaut, hält der Server die meistgenutzten Sender der letzten 14 Tage bereit, und noch 10 Minuten danach.",
+          "on_demand": "Empfang erst, wenn jemand schaut.",
+          "scheduled": "Empfang in festen Zeiten."
+        },
+        "settings": {
+          "cardDefault": "Standard für alle Sender",
+          "default": "Standard für alle Sender",
+          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter «Ausnahmen je Sender»).",
+          "defaultSchedule": "Zeitplan des Standards",
+          "noSchedule": "Noch kein Zeitplan. Lege zuerst einen an.",
+          "toSchedules": "Zu den Zeitplänen",
+          "scheduleRequired": "Wähle einen Zeitplan.",
+          "cardPreload": "Vorladen",
+          "preload": "Vorladen (global)",
+          "preloadHelp": "Aus: kein Vorladen und kein «automatisch» für alle Quellen. An: nur für Quellen mit eingeschaltetem «Vorladen für Sender dieser Quelle» (unten).",
+          "perDirection": "Benachbarte Sender vorladen",
+          "perDirectionHelp": "Je Richtung der Senderliste, durch die jemand schaltet.",
+          "perDirectionNone": "keine",
+          "perDirectionValue": "{{count}} davor und {{count}} danach",
+          "preloadMax": "Vorgeladene Sender insgesamt",
+          "preloadMaxHelp": "0 bis 16, für alle Zuschauer zusammen.",
+          "noTranscode": "Vorladen öffnet nur den Empfang. Eine Umwandlung für ein Gerät startet erst, wenn jemand schaut.",
+          "switchOnly": "Vorladen und «automatisch» wirken nur bei Quellen mit «Vorladen für Sender dieser Quelle: an» (unten).",
+          "resting": "Lehnt eine Quelle eine weitere Verbindung ab, ruht der vorsorgliche Empfang dieser Quelle von selbst (30 Minuten, bei Wiederholung länger); die Diagnose zeigt es.",
+          "cardAutomatic": "Automatisch",
+          "automaticKeep": "Bei «automatisch» bereitgehaltene Sender",
+          "automaticKeepHelp": "0 bis 10: die meistgenutzten Sender der letzten 14 Tage.",
+          "automaticFavorites": "Lieblingssender der schauenden Profile zuerst",
+          "automaticFavoritesHelp": "Die Lieblingssender der Profile, die gerade schauen, kommen vor den meistgenutzten.",
+          "cardIngests": "Eingänge und Startpuffer",
+          "grace": "Empfang nach dem Weggehen des letzten Zuschauers halten",
+          "graceHelp": "Gilt nur, wenn ein Zuschauer von sich aus geht (Stopp, App zu, 60 Sekunden ohne Lebenszeichen). Nach einem Senderwechsel oder dem Ende eines Zeitfensters endet der Empfang sofort.",
+          "seconds_one": "{{count}} Sekunde",
+          "seconds_other": "{{count}} Sekunden",
+          "minutes_one": "{{count}} Minute",
+          "minutes_other": "{{count}} Minuten",
+          "maxIngests": "Eingangsströme insgesamt",
+          "maxIngestsHelp": "1 bis 200. Jeder empfangene Sender belegt einen Eingang.",
+          "maxIngestsRange": "Gib eine Zahl von 1 bis 200 ein.",
+          "ringBudget": "Arbeitsspeicher für Startpuffer",
+          "ringBudgetHelp": "Der Startpuffer liegt immer im Arbeitsspeicher; einstellbar ist nur die Grösse.",
+          "ringAuto": "Automatisch: ein Achtel des Arbeitsspeichers, höchstens 512 MB (jetzt {{size}})",
+          "restart": "Nach einem Neustart nimmt der Server dauerhaft und nach Zeitplan empfangene Sender von selbst wieder auf, höchstens zwei Starts je Sekunde.",
+          "noEnd": "Laufende Wiedergaben beendet kein Einstellungswechsel.",
+          "cardChecks": "Prüfung ruhender Sender",
+          "idleCheck": "Ruhende Sender prüfen",
+          "idleCheckHelp": "Lieblingssender und Sender mit Zeitplan vor ihrem Fenster; eine Prüfung zugleich, nie bei einer Quelle, von der gerade empfangen wird.",
+          "idleCheckEvery_one": "jede Stunde",
+          "idleCheckEvery_other": "alle {{count}} Stunden",
+          "idleCheckOff": "aus",
+          "checkOthers": "Übrige ruhende Sender prüfen",
+          "checkOthersHelp": "Höchstens einmal je Tag und Sender, in einem Nachtfenster. Eine Liste mit 10’000 Sendern wird nicht reihum geprüft.",
+          "cardSources": "Quellen",
+          "sourcesHelp": "Einstellung des Vorladens, kein Anbieterlimit. Nach Ändern oder Testen einer Quelle ruht ihr vorsorglicher Empfang wieder höchstens 30 Minuten.",
+          "sourcesNone": "Noch keine Quelle.",
+          "sourceSwitch": "Vorladen für Sender von «{{name}}»",
+          "toDiagnostics": "Diagnose",
+          "saved": "Empfang gespeichert."
+        },
+        "overHalfTitle": "Dauerhaft und nach Zeitplan empfangene Sender belegen mehr als die Hälfte der Eingänge.",
+        "overHalfBody": "Läuft einer davon ohne Zuschauer, macht er neuen Zuschauern Platz; der Dauerempfang hat dann Lücken.",
+        "schedules": {
+          "add": "Zeitplan anlegen",
+          "caption": "Zeitpläne",
+          "columns": {
+            "name": "Name",
+            "times": "Zeiten",
+            "channels": "Sender",
+            "actions": "Aktionen"
+          },
+          "empty": "Noch kein Zeitplan. Ein Zeitplan legt fest, wann Slouchcat Sender mit «Nach Zeitplan» empfängt.",
+          "isDefault": "Standard",
+          "edit": "Bearbeiten",
+          "editLabel": "{{name}} bearbeiten",
+          "delete": "Löschen",
+          "deleteLabel": "{{name}} löschen",
+          "deleteTitle": "Zeitplan «{{name}}» löschen?",
+          "deleteBody_one": "{{number}} Sender nutzt «{{name}}». Er fällt auf den Standard zurück.",
+          "deleteBody_other": "{{number}} Sender nutzen «{{name}}». Sie fallen auf den Standard zurück.",
+          "deleteBodyNone": "Kein Sender nutzt «{{name}}».",
+          "deleted_one": "Zeitplan «{{name}}» gelöscht; {{number}} Sender folgt wieder dem Standard.",
+          "deleted_other": "Zeitplan «{{name}}» gelöscht; {{number}} Sender folgen wieder dem Standard.",
+          "defaultLocked": "Der Zeitplan des Standards lässt sich nicht löschen. Wähle zuerst einen anderen Standard.",
+          "independent": "Zeitpläne hängen nicht am Schalter der Quelle: Wer einen Sender nach Zeitplan empfängt, hat ihn ausdrücklich so eingestellt.",
+          "titleNew": "Zeitplan anlegen",
+          "titleEdit": "Zeitplan «{{name}}» ändern",
+          "name": "Name",
+          "window": "Zeitfenster {{n}}",
+          "weekdays": "Wochentage",
+          "from": "Von",
+          "to": "Bis",
+          "toHelp": "Bis 00:00 heisst bis Mitternacht. Endet ein Fenster vor seinem Beginn, läuft es über Mitternacht in den nächsten Tag.",
+          "addWindow": "Zeitfenster hinzufügen",
+          "removeWindow": "Zeitfenster {{n}} entfernen",
+          "timeZone": "Zeitzone: {{zone}}",
+          "timeZoneServer": "Zeitzone: die des Servers",
+          "noDay": "Wähle mindestens einen Tag.",
+          "sameTime": "Beginn und Ende sind gleich.",
+          "badTime": "Gib eine Uhrzeit ein.",
+          "windowsInvalid": "Ein Zeitfenster ist nicht gültig.",
+          "create": "Anlegen",
+          "save": "Speichern",
+          "created": "Zeitplan «{{name}}» angelegt.",
+          "saved": "Zeitplan «{{name}}» gespeichert.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "Ausnahmen in Zahlen",
+          "permanent": "Dauerhaft",
+          "scheduled": "Nach Zeitplan",
+          "deferred": "Zurückgestellt",
+          "channels_one": "{{number}} Sender",
+          "channels_other": "{{number}} Sender",
+          "permanentNote": "belegen dauerhaft {{count}} von {{max}} Eingängen",
+          "caption": "Sender mit eigener Strategie",
+          "columns": {
+            "channel": "Sender",
+            "strategy": "Strategie",
+            "state": "Zustand",
+            "actions": "Aktionen"
+          },
+          "empty": "Alle Sender folgen dem Standard.",
+          "count_one": "{{number}} Sender mit eigener Strategie",
+          "count_other": "{{number}} Sender mit eigener Strategie",
+          "reset": "Auf Standard zurück",
+          "resetLabel": "{{name}} auf Standard zurück",
+          "resetDone": "{{name}} folgt wieder dem Standard.",
+          "notReceived": "wird gerade nicht empfangen",
+          "toChannels": "In der Senderliste ändern"
+        }
+      },
+      "precaution": {
+        "off": "aus",
+        "running": "an · läuft",
+        "restingA": "an · ruht bis {{time}} · Muster A: Quelle lehnte eine weitere Verbindung ab",
+        "restingB": "an · ruht bis {{time}} · Muster B: Quelle trennte die ältere Verbindung; Ein-Strom-Betrieb",
+        "summaryOff": "aus",
+        "summaryRunning": "an, läuft",
+        "summaryRestingA": "an, ruht bis {{time}} (Muster A)",
+        "summaryRestingB": "an, ruht bis {{time}} (Muster B)",
+        "restingBadge": "vorsorglicher Empfang ruht bis {{time}}",
+        "hintChip": "Nur eine Verbindung?",
+        "hint": "Zugang mit nur einer Verbindung: Vorladen für «{{name}}» ausschalten. Die Quelle hat eine weitere Verbindung abgelehnt oder die ältere getrennt.",
+        "label": "Vorladen für Sender dieser Quelle",
+        "help": "An: Slouchcat darf Sender dieser Quelle vorsorglich empfangen, ohne dass jemand schaut (Vorladen der Nachbarsender, Strategie «automatisch»). «Dauerhaft» und «Nach Zeitplan», Zuschauer und Prüfungen betrifft der Schalter nicht. Hat ein Sender Ströme aus mehreren Quellen, lädt Slouchcat ihn über den ersten Strom vor, dessen Quelle den Schalter an hat.",
+        "notLimit": "Das ist eine Einstellung des Vorladens, kein Anbieterlimit. Slouchcat zählt keine Verbindungen. Schalte es nur ein, wenn dein Zugang mehrere gleichzeitige Verbindungen erlaubt.",
+        "global": "Vorladen für alle Quellen: Empfang"
+      },
+      "deferral": {
+        "yielded": "zurückgestellt seit {{time}}: hat einem Zuschauer Platz gemacht",
+        "capacity": "zurückgestellt seit {{time}}: konnte nicht starten, Obergrenze erreicht",
+        "source_rejected": "zurückgestellt seit {{time}}: konnte nicht starten, die Quelle lehnt ab",
+        "memory": "zurückgestellt seit {{time}}: konnte nicht starten, zu wenig Arbeitsspeicher",
+        "attempts_one": "{{count}} Versuch",
+        "attempts_other": "{{count}} Versuche",
+        "next": "nächster Versuch {{time}}",
+        "comesBack": "Slouchcat startet ihn von selbst, sobald die Zulassung 60 Sekunden lang gelänge."
       }
     },
     "editor": {
@@ -5928,6 +6178,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Empfang"
       }
     },
     "server": {

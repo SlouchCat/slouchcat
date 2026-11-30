@@ -273,7 +273,9 @@
         "splitBody": "Die Quelle wird zu einem neuen Sender mit ihrem Namen aus der Liste. Favoriten bleiben bei „{{name}}“.",
         "splitDone": "„{{name}}“ ist jetzt ein eigener Sender.",
         "splitViewers_one": "Läuft der Sender gerade über diese Quelle, endet {{count}} Wiedergabe innerhalb von 5 Sekunden.",
-        "splitViewers_other": "Läuft der Sender gerade über diese Quelle, enden {{count}} Wiedergaben innerhalb von 5 Sekunden."
+        "splitViewers_other": "Läuft der Sender gerade über diese Quelle, enden {{count}} Wiedergaben innerhalb von 5 Sekunden.",
+        "receptionHelp": "Vorladen regeln die Einstellungen unter Empfang und der Schalter „Vorladen für Sender dieser Quelle“; er gilt für „Automatisch“, nicht für „Dauerhaft“ und „Nach Zeitplan“.",
+        "receptionYield": "Ein laufender dauerhafter Sender ohne Zuschauer macht einem neuen Zuschauer Platz und heißt dann „zurückgestellt“; mit Zuschauer weicht er nie."
       },
       "diagnostics": {
         "rules": {
@@ -398,6 +400,43 @@
         },
         "settings": {
           "lookbackHelp": "So lange bleiben vergangene Sendungen sichtbar, zum Beispiel als „lief um …“."
+        }
+      },
+      "reception": {
+        "intro": "Wie Slouchcat Sender empfängt: dauerhaft, automatisch, bei Bedarf oder nach Zeitplan, dazu das Vorladen, die Zeitpläne und die Ausnahmen je Sender. Dauerhafter Empfang heißt nicht Aufzeichnung.",
+        "scheduledWith": "Nach Zeitplan „{{name}}“",
+        "settings": {
+          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter „Ausnahmen je Sender“).",
+          "preloadHelp": "Aus: kein Vorladen und kein „automatisch“ für alle Quellen. An: nur für Quellen mit eingeschaltetem „Vorladen für Sender dieser Quelle“ (unten).",
+          "switchOnly": "Vorladen und „automatisch“ wirken nur bei Quellen mit „Vorladen für Sender dieser Quelle: an“ (unten).",
+          "automaticKeep": "Bei „automatisch“ bereitgehaltene Sender",
+          "ringBudgetHelp": "Der Startpuffer liegt immer im Arbeitsspeicher; einstellbar ist nur die Größe.",
+          "sourceSwitch": "Vorladen für Sender von „{{name}}“"
+        },
+        "schedules": {
+          "empty": "Noch kein Zeitplan. Ein Zeitplan legt fest, wann Slouchcat Sender mit „Nach Zeitplan“ empfängt.",
+          "deleteTitle": "Zeitplan „{{name}}“ löschen?",
+          "deleteBody_one": "{{number}} Sender nutzt „{{name}}“. Er fällt auf den Standard zurück.",
+          "deleteBody_other": "{{number}} Sender nutzen „{{name}}“. Sie fallen auf den Standard zurück.",
+          "deleteBodyNone": "Kein Sender nutzt „{{name}}“.",
+          "deleted_one": "Zeitplan „{{name}}“ gelöscht; {{number}} Sender folgt wieder dem Standard.",
+          "deleted_other": "Zeitplan „{{name}}“ gelöscht; {{number}} Sender folgen wieder dem Standard.",
+          "titleEdit": "Zeitplan „{{name}}“ ändern",
+          "toHelp": "Bis 00:00 heißt bis Mitternacht. Endet ein Fenster vor seinem Beginn, läuft es über Mitternacht in den nächsten Tag.",
+          "created": "Zeitplan „{{name}}“ angelegt.",
+          "saved": "Zeitplan „{{name}}“ gespeichert."
+        }
+      },
+      "precaution": {
+        "hint": "Zugang mit nur einer Verbindung: Vorladen für „{{name}}“ ausschalten. Die Quelle hat eine weitere Verbindung abgelehnt oder die ältere getrennt.",
+        "help": "An: Slouchcat darf Sender dieser Quelle vorsorglich empfangen, ohne dass jemand schaut (Vorladen der Nachbarsender, Strategie „automatisch“). „Dauerhaft“ und „Nach Zeitplan“, Zuschauer und Prüfungen betrifft der Schalter nicht. Hat ein Sender Ströme aus mehreren Quellen, lädt Slouchcat ihn über den ersten Strom vor, dessen Quelle den Schalter an hat."
+      },
+      "responsibility": {
+        "v7": "Zugang mit nur einer Verbindung? Dann lass „Vorladen für Sender dieser Quelle“ ausgeschaltet; das ist der Werkszustand. Für Sender dieser Quelle lädt Slouchcat dann nichts vorsorglich. Slouchcat zählt keine Verbindungen und kennt keine Anbieterlimits."
+      },
+      "streams": {
+        "reason": {
+          "scheduledNamed": "Zeitplan „{{name}}“"
         }
       }
     },

@@ -2428,7 +2428,9 @@
         "v1": "You are responsible for being allowed to use the sources you enter and to share them in your household. Slouchcat checks no rights of use.",
         "v2": "Slouchcat counts no connections per provider and knows no subscriptions. How many connections your provider allows at once is yours to keep in view. Every channel someone watches takes one connection; several viewers of the same channel share it.",
         "v5": "Slouchcat does not play copy-protected streams and circumvents no protection.",
-        "v6": "From Xtream access Slouchcat takes live TV only. The provider’s films and series are not taken over."
+        "v6": "From Xtream access Slouchcat takes live TV only. The provider’s films and series are not taken over.",
+        "v4": "Every channel received permanently, preloaded or on a schedule takes a connection to the source, also without viewers.",
+        "v7": "Access with only one connection? Then leave “Preload channels of this source” switched off; that is the factory setting. Slouchcat then loads nothing as a precaution for channels of this source. Slouchcat counts no connections and knows no provider limits."
       },
       "errors": {
         "importRunning": "An import of this source is running. Try again once it is done.",
@@ -2436,7 +2438,9 @@
         "changed": "Meanwhile something else runs over this source or channel. Check the number and confirm again.",
         "hasSource": "The channel still has a source. Only channels without a source or missing channels can be deleted.",
         "active": "The channel is enabled. Switch it off first.",
-        "conflict": "That is not possible in the current state."
+        "conflict": "That is not possible in the current state.",
+        "noOtherSource": "This channel has no further source Slouchcat can switch to right now.",
+        "defaultSchedule": "The schedule of the default cannot be deleted. Choose another default first."
       },
       "code": {
         "unknown": "Error ({{code}})",
@@ -2470,7 +2474,11 @@
         "charset_unknown": "Unknown character set.",
         "not_xmltv": "The file is not an XMLTV file.",
         "epgTooLarge": "The programme data file is too large.",
-        "disk_reserve": "There is not enough room in the storage for this file."
+        "disk_reserve": "There is not enough room in the storage for this file.",
+        "capacity": "The limit is reached.",
+        "source_rejected": "The source refuses a further connection.",
+        "memory": "Too little memory.",
+        "yielded": "Gave way to a viewer."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -2550,7 +2558,8 @@
           "epg_held": "The new file of «{{source}}» is held back: it has far fewer programmes than before. The previous programme data stay.",
           "channels_without_epg_one": "{{count}} active channel without programme data.",
           "channels_without_epg_other": "{{count}} active channels without programme data.",
-          "reminders_paused": "Reminders are waiting: the job type «Deliver a reminder» is paused."
+          "reminders_paused": "Reminders are waiting: the job type «Deliver a reminder» is paused.",
+          "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2558,7 +2567,9 @@
           "edit": "Edit source",
           "epgSource": "Open programme data",
           "mapping": "Open mappings",
-          "jobs": "Open background jobs"
+          "jobs": "Open background jobs",
+          "streams": "Open streams",
+          "reception": "Open reception"
         },
         "all": "All in live TV"
       },
@@ -2580,7 +2591,9 @@
           "transcodes_other": "{{number}} transcodes",
           "targets": "Fixed targets in the home network",
           "targetsNote_one": "for {{number}} source",
-          "targetsNote_other": "for {{number}} sources"
+          "targetsNote_other": "for {{number}} sources",
+          "ingestsDeferred_one": "{{number}} of them deferred",
+          "ingestsDeferred_other": "{{number}} of them deferred"
         },
         "state": {
           "ready": "Ready",
@@ -2601,7 +2614,10 @@
           "ram": "RAM of Slouchcat",
           "ring": "Start buffers in memory",
           "ringOf": "{{used}} of {{budget}}",
-          "missing": "– (not available on this system)"
+          "missing": "– (not available on this system)",
+          "precaution": "Precautionary reception",
+          "precautionValue_one": "{{number}} receiver without viewers",
+          "precautionValue_other": "{{number}} receivers without viewers"
         },
         "epg": {
           "title": "Programme data",
@@ -2626,7 +2642,8 @@
           "channels": "Channels",
           "import": "Last refresh",
           "next": "Next",
-          "actions": "Actions"
+          "actions": "Actions",
+          "preload": "Preload"
         },
         "kind": {
           "m3u_url": "M3U URL",
@@ -2686,7 +2703,8 @@
           "noRuns": "No import yet.",
           "targets": "Fixed targets in the home network",
           "interface": "Interface",
-          "refresh": "Refresh"
+          "refresh": "Refresh",
+          "preload": "Preload channels of this source"
         },
         "targets_one": "{{number}} fixed target in the home network",
         "targets_other": "{{number}} fixed targets in the home network",
@@ -2845,7 +2863,8 @@
           "headers": "Headers and user agent",
           "origins": "Origins",
           "takeover": "Takeover",
-          "refresh": "Refresh"
+          "refresh": "Refresh",
+          "preload": "Preload"
         },
         "summary": {
           "access": "user and password set",
@@ -2985,7 +3004,11 @@
           "allSources": "All sources",
           "allCategories": "All categories",
           "group": "Group",
-          "allGroups": "All groups"
+          "allGroups": "All groups",
+          "strategy": "Reception",
+          "allStrategies": "All",
+          "default": "Default",
+          "custom": "Own strategy"
         },
         "sort": {
           "number": "Number",
@@ -3008,7 +3031,8 @@
           "sources": "Sources",
           "status": "State",
           "enabled": "Enabled",
-          "choose": "Choice"
+          "choose": "Choice",
+          "strategy": "Reception"
         },
         "inSource": "Source: {{name}}",
         "sourcesValue_one": "{{number}} (active: {{name}})",
@@ -3057,7 +3081,8 @@
           "technical": "Technique",
           "availability": "Availability",
           "usage": "Usage",
-          "epg": "Programme data"
+          "epg": "Programme data",
+          "reception": "Reception"
         },
         "name": "Name",
         "resetName": "Back to the source’s name",
@@ -3079,7 +3104,7 @@
         "groupsHelp": "Own groups and groups from sources. What you choose here the channel keeps at refreshes too.",
         "streamsSummary_one": "{{number}} source, active: {{name}}",
         "streamsSummary_other": "{{number}} sources, active: {{name}}",
-        "streamsHelp": "When the first source fails, Slouchcat takes the next one at the next tune-in.",
+        "streamsHelp": "When the first source fails, Slouchcat switches to the next one.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
           "unknown": "not checked yet",
@@ -3135,7 +3160,12 @@
         "splitViewers_one": "If the channel runs over this source now, {{count}} playback ends within 5 seconds.",
         "splitViewers_other": "If the channel runs over this source now, {{count}} playbacks end within 5 seconds.",
         "splitAction": "Split off",
-        "splitDone": "«{{name}}» is now a channel of its own."
+        "splitDone": "«{{name}}» is now a channel of its own.",
+        "reception": "Strategy",
+        "receptionHelp": "Preloading is set under Reception and by the switch “Preload channels of this source”; it applies to “Automatic”, not to “Permanent” and “On a schedule”.",
+        "receptionYield": "A running permanent channel without viewers gives way to a new viewer and is then “deferred”; with a viewer it never gives way.",
+        "schedule": "Schedule",
+        "toReception": "Schedules under Reception"
       },
       "streams": {
         "title": "Active streams",
@@ -3166,11 +3196,18 @@
           "running": "Running",
           "reconnecting": "Waiting",
           "disturbed": "Disturbed",
-          "grace": "Grace"
+          "grace": "Grace",
+          "deferred": "Deferred"
         },
         "attempt": "Attempt {{n}} of {{of}}",
         "reason": {
-          "viewer": "Viewer"
+          "viewer": "Viewer",
+          "permanent": "Permanent",
+          "scheduled": "Schedule",
+          "scheduledNamed": "Schedule “{{name}}”",
+          "automatic": "Automatic",
+          "preload": "Preloaded",
+          "check": "Check"
         },
         "viewers_one": "{{count}} viewer",
         "viewers_other": "{{count}} viewers",
@@ -3212,7 +3249,10 @@
           "buffer": "Receive buffer granted",
           "bufferValue": "{{granted}} of {{asked}}",
           "bufferLimited": "limited by net.core.rmem_max of the host; packets get lost at peaks"
-        }
+        },
+        "nextSource": "Switch source",
+        "nextSourceLabel": "{{name}}: switch to the next source",
+        "switching": "{{name}} switches to the next source."
       },
       "diagnostics": {
         "title": "Monitoring and diagnosis",
@@ -3239,7 +3279,8 @@
         "kind": {
           "unreachable": "Unreachable",
           "no_audio": "No sound",
-          "reconnecting": "Reconnecting"
+          "reconnecting": "Reconnecting",
+          "frozen": "Stall"
         },
         "since": "since {{time}}",
         "next": "next attempt {{time}}",
@@ -3288,7 +3329,7 @@
           },
           "checks": {
             "label": "Check of resting channels",
-            "value": "only favourite channels of any profile; one check at a time, never at a source that is being received"
+            "value": "favourite channels and channels with a schedule before their window, the others only when switched on under Reception; one check at a time, 5 seconds apart, never at a source that is being received or whose precautionary reception rests"
           },
           "noRoundRobin": "A list of 10,000 channels is not checked in turn."
         },
@@ -3297,7 +3338,11 @@
         "checkHelp": "Connects once to each source in turn and reads until the stream runs, at most up to the start deadlines.",
         "copy": "Copy technical details",
         "copied": "Technical details copied.",
-        "copyFailed": "Copying failed."
+        "copyFailed": "Copying failed.",
+        "deferred": "Deferred",
+        "switchesValue_one": "{{number}} source switch",
+        "switchesValue_other": "{{number}} source switches",
+        "switches": "Source switches"
       },
       "events": {
         "kind": {
@@ -3312,7 +3357,21 @@
           "import_done": "import done",
           "import_failed": "import failed",
           "net_target_confirmed": "fixed target confirmed",
-          "net_target_revoked": "fixed target revoked"
+          "net_target_revoked": "fixed target revoked",
+          "deferred": "deferred",
+          "resumed": "runs again",
+          "resume_failed": "restart failed",
+          "source_switched": "source switched",
+          "quarantine": "source blocked for a while",
+          "frozen": "stall",
+          "no_audio": "no sound",
+          "no_video": "no picture",
+          "low_bitrate": "bit rate dropped",
+          "cc_errors": "continuity errors in the stream",
+          "params_changed": "new stream parameters",
+          "still_picture": "still picture suspected",
+          "check_ok": "check succeeded",
+          "check_failed": "check failed"
         },
         "target": "{{host}} · port {{port}}",
         "by": "by {{account}}",
@@ -3490,7 +3549,8 @@
           "language": "Language …",
           "category": "Category …",
           "numbers": "Assign numbers …",
-          "merge": "Merge …"
+          "merge": "Merge …",
+          "strategy": "Reception …"
         },
         "title": {
           "enable": "Enable channels",
@@ -3500,7 +3560,8 @@
           "country": "Set country",
           "language": "Set language",
           "category": "Category",
-          "numbers": "Assign numbers"
+          "numbers": "Assign numbers",
+          "strategy": "Reception"
         },
         "appliesTo_one": "Applies to {{number}} channel.",
         "appliesTo_other": "Applies to {{number}} channels.",
@@ -3536,7 +3597,10 @@
         "outOfRange": "{{name}}: number out of range (at most {{max}}).",
         "rowError": "{{name}}: number not possible.",
         "numberMin": "At least 1.",
-        "tooMany": "The filters match more than {{max}} channels. Narrow them and try again."
+        "tooMany": "The filters match more than {{max}} channels. Narrow them and try again.",
+        "strategy": "Strategy",
+        "schedule": "Schedule",
+        "noSchedules": "No schedule yet. Add one under Reception › Schedules."
       },
       "groups": {
         "intro": "Groups order channels for the viewers. They are no rights: whoever may watch live TV sees every active channel.",
@@ -3997,6 +4061,192 @@
           "save": "Save settings",
           "saved": "Settings saved."
         }
+      },
+      "reception": {
+        "title": "Reception",
+        "intro": "How Slouchcat receives channels: permanently, automatically, on demand or on a schedule, with preloading, the schedules and the exceptions per channel. Permanent reception is no recording.",
+        "tabs": {
+          "label": "Reception",
+          "strategy": "Strategy",
+          "schedules": "Schedules",
+          "exceptions": "Exceptions per channel"
+        },
+        "strategy": {
+          "on_demand": "On demand",
+          "permanent": "Permanent",
+          "automatic": "Automatic",
+          "scheduled": "On a schedule",
+          "default": "Server default"
+        },
+        "lower": {
+          "on_demand": "on demand",
+          "permanent": "permanent",
+          "automatic": "automatic",
+          "scheduled": "on a schedule"
+        },
+        "defaultOf": "Default ({{strategy}})",
+        "scheduledWith": "On the schedule “{{name}}”",
+        "explain": {
+          "permanent": "Slouchcat receives the channel around the clock, also without viewers.",
+          "automatic": "While somebody in the household watches live TV, the server keeps the most watched channels of the last 14 days ready, and for 10 minutes after.",
+          "on_demand": "Reception only once somebody watches.",
+          "scheduled": "Reception at fixed times."
+        },
+        "settings": {
+          "cardDefault": "Default for every channel",
+          "default": "Default for every channel",
+          "defaultHelp": "Applies to every channel without a strategy of its own (tab “Exceptions per channel”).",
+          "defaultSchedule": "Schedule of the default",
+          "noSchedule": "No schedule yet. Add one first.",
+          "toSchedules": "To the schedules",
+          "scheduleRequired": "Choose a schedule.",
+          "cardPreload": "Preload",
+          "preload": "Preload (global)",
+          "preloadHelp": "Off: no preload and no “automatic” for any source. On: only for sources with “Preload channels of this source” switched on (below).",
+          "perDirection": "Preload neighbouring channels",
+          "perDirectionHelp": "Per direction of the channel list somebody switches through.",
+          "perDirectionNone": "none",
+          "perDirectionValue": "{{count}} before and {{count}} after",
+          "preloadMax": "Preloaded channels together",
+          "preloadMaxHelp": "0 to 16, for all viewers together.",
+          "noTranscode": "Preloading only opens the reception. A transcode for a device starts only once somebody watches.",
+          "switchOnly": "Preload and “automatic” act only on sources with “Preload channels of this source: on” (below).",
+          "resting": "When a source refuses a further connection, the precautionary reception of that source rests by itself (30 minutes, longer on repetition); the diagnosis shows it.",
+          "cardAutomatic": "Automatic",
+          "automaticKeep": "Channels kept ready by “automatic”",
+          "automaticKeepHelp": "0 to 10: the most watched channels of the last 14 days.",
+          "automaticFavorites": "Favourite channels of the watching profiles first",
+          "automaticFavoritesHelp": "The favourite channels of the profiles watching now come before the most watched ones.",
+          "cardIngests": "Receivers and start buffer",
+          "grace": "Keep the reception after the last viewer left",
+          "graceHelp": "Applies only when a viewer leaves on his own (stop, app closed, 60 seconds without a sign of life). After a channel change or the end of a window the reception ends at once.",
+          "seconds_one": "{{count}} second",
+          "seconds_other": "{{count}} seconds",
+          "minutes_one": "{{count}} minute",
+          "minutes_other": "{{count}} minutes",
+          "maxIngests": "Receivers together",
+          "maxIngestsHelp": "1 to 200. Every channel received takes one receiver.",
+          "maxIngestsRange": "Enter a number from 1 to 200.",
+          "ringBudget": "Memory for start buffers",
+          "ringBudgetHelp": "The start buffer always lives in memory; only its size can be set.",
+          "ringAuto": "Automatic: an eighth of the memory, at most 512 MB (now {{size}})",
+          "restart": "After a restart the server takes up permanent and scheduled channels again by itself, at most two starts a second.",
+          "noEnd": "No change of a setting ends a running playback.",
+          "cardChecks": "Check of resting channels",
+          "idleCheck": "Check resting channels",
+          "idleCheckHelp": "Favourite channels and channels with a schedule before their window; one check at a time, never at a source that is being received.",
+          "idleCheckEvery_one": "every hour",
+          "idleCheckEvery_other": "every {{count}} hours",
+          "idleCheckOff": "off",
+          "checkOthers": "Check the other resting channels",
+          "checkOthersHelp": "At most once a day per channel, in a night window. A list of 10,000 channels is not checked in turn.",
+          "cardSources": "Sources",
+          "sourcesHelp": "A setting of the preload, no provider limit. After a source is changed or tested, its precautionary reception rests for at most 30 minutes again.",
+          "sourcesNone": "No source yet.",
+          "sourceSwitch": "Preload channels of “{{name}}”",
+          "toDiagnostics": "Diagnosis",
+          "saved": "Reception saved."
+        },
+        "overHalfTitle": "Permanent and scheduled channels take more than half of the receivers.",
+        "overHalfBody": "When one of them runs without a viewer, it gives way to new viewers; the permanent reception then has gaps.",
+        "schedules": {
+          "add": "Add schedule",
+          "caption": "Schedules",
+          "columns": {
+            "name": "Name",
+            "times": "Times",
+            "channels": "Channels",
+            "actions": "Actions"
+          },
+          "empty": "No schedule yet. A schedule sets when Slouchcat receives channels “On a schedule”.",
+          "isDefault": "Default",
+          "edit": "Edit",
+          "editLabel": "Edit {{name}}",
+          "delete": "Delete",
+          "deleteLabel": "Delete {{name}}",
+          "deleteTitle": "Delete the schedule “{{name}}”?",
+          "deleteBody_one": "{{number}} channel uses “{{name}}”. It falls back to the default.",
+          "deleteBody_other": "{{number}} channels use “{{name}}”. They fall back to the default.",
+          "deleteBodyNone": "No channel uses “{{name}}”.",
+          "deleted_one": "Schedule “{{name}}” deleted; {{number}} channel follows the default again.",
+          "deleted_other": "Schedule “{{name}}” deleted; {{number}} channels follow the default again.",
+          "defaultLocked": "The schedule of the default cannot be deleted. Choose another default first.",
+          "independent": "Schedules do not depend on the switch of the source: a channel on a schedule was set so on purpose.",
+          "titleNew": "Add schedule",
+          "titleEdit": "Change the schedule “{{name}}”",
+          "name": "Name",
+          "window": "Window {{n}}",
+          "weekdays": "Weekdays",
+          "from": "From",
+          "to": "To",
+          "toHelp": "To 00:00 means until midnight. A window that ends before it begins runs over midnight into the next day.",
+          "addWindow": "Add window",
+          "removeWindow": "Remove window {{n}}",
+          "timeZone": "Time zone: {{zone}}",
+          "timeZoneServer": "Time zone: the server’s",
+          "noDay": "Choose at least one day.",
+          "sameTime": "Start and end are the same.",
+          "badTime": "Enter a time.",
+          "windowsInvalid": "A window is not valid.",
+          "create": "Add",
+          "save": "Save",
+          "created": "Schedule “{{name}}” added.",
+          "saved": "Schedule “{{name}}” saved.",
+          "dayRange": "{{from}}–{{to}}",
+          "timeRange": "{{from}}–{{to}}",
+          "windowText": "{{days}} {{times}}"
+        },
+        "exceptions": {
+          "strip": "Exceptions in numbers",
+          "permanent": "Permanent",
+          "scheduled": "On a schedule",
+          "deferred": "Deferred",
+          "channels_one": "{{number}} channel",
+          "channels_other": "{{number}} channels",
+          "permanentNote": "take {{count}} of {{max}} receivers permanently",
+          "caption": "Channels with a strategy of their own",
+          "columns": {
+            "channel": "Channel",
+            "strategy": "Strategy",
+            "state": "State",
+            "actions": "Actions"
+          },
+          "empty": "Every channel follows the default.",
+          "count_one": "{{number}} channel with a strategy of its own",
+          "count_other": "{{number}} channels with a strategy of their own",
+          "reset": "Back to the default",
+          "resetLabel": "{{name}} back to the default",
+          "resetDone": "{{name}} follows the default again.",
+          "notReceived": "not received right now",
+          "toChannels": "Change in the channel list"
+        }
+      },
+      "precaution": {
+        "off": "off",
+        "running": "on · runs",
+        "restingA": "on · rests until {{time}} · pattern A: the source refused a further connection",
+        "restingB": "on · rests until {{time}} · pattern B: the source cut the older connection; single-connection mode",
+        "summaryOff": "off",
+        "summaryRunning": "on, runs",
+        "summaryRestingA": "on, rests until {{time}} (pattern A)",
+        "summaryRestingB": "on, rests until {{time}} (pattern B)",
+        "restingBadge": "precautionary reception rests until {{time}}",
+        "hintChip": "Only one connection?",
+        "hint": "Access with only one connection: switch the preload off for “{{name}}”. The source refused a further connection or cut the older one.",
+        "label": "Preload channels of this source",
+        "help": "On: Slouchcat may receive channels of this source as a precaution, without anybody watching (preload of the neighbours, strategy “automatic”). The switch does not touch “Permanent” and “On a schedule”, viewers and checks. A channel with streams from several sources is preloaded through the first stream whose source has the switch on.",
+        "notLimit": "This is a setting of the preload, no provider limit. Slouchcat counts no connections. Switch it on only if your access allows several connections at the same time.",
+        "global": "Preload for all sources: Reception"
+      },
+      "deferral": {
+        "yielded": "deferred since {{time}}: gave way to a viewer",
+        "capacity": "deferred since {{time}}: could not start, the limit is reached",
+        "source_rejected": "deferred since {{time}}: could not start, the source refuses",
+        "memory": "deferred since {{time}}: could not start, too little memory",
+        "attempts_one": "{{count}} attempt",
+        "attempts_other": "{{count}} attempts",
+        "next": "next attempt {{time}}",
+        "comesBack": "Slouchcat starts it by itself once admission would succeed for 60 seconds."
       }
     },
     "editor": {
@@ -5928,6 +6178,9 @@
       },
       "liveEpg": {
         "title": "EPG"
+      },
+      "liveReception": {
+        "title": "Reception"
       }
     },
     "server": {
