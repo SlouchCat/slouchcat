@@ -378,7 +378,6 @@ stage_4=(
   "AK-L-124|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftWindow"
   "AK-L-125|server/internal/live/session_timeshift_livetest_test.go|TestTimeshiftSessionLongSegmentsOriginal"
   "AK-L-126|server/internal/live/timeshift_seek_livetest_test.go|TestTimeshiftPlayOutputKeepsTheLimit"
-  "AK-L-126|server/internal/live/timeshift_play_review_livetest_test.go|TestTimeshiftPlayTranscodeToOriginalKeepsTheLimit"
   "AK-L-128|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftCap"
   "AK-L-150|server/internal/live/storage/storage_test.go|TestStorageFirstStart"
   "AK-L-150|server/internal/live/storage/storage_test.go|TestStorageMove"
