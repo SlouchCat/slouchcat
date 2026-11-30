@@ -273,6 +273,45 @@ export const homeSource = {
   ],
 } satisfies Schemas['LiveSource'];
 
+/**
+ * A list just added whose every channel points to the home network, with no confirmed target
+ * (contract 1.50.0): nobody can watch them, and nothing is broken.
+ */
+export const blockedSource = {
+  ...homeSource,
+  id: 5,
+  name: 'Heimliste Beispiel',
+  lastImportAt: minutesAgo(1),
+  running: { viewers: 0 },
+  counts: { ...homeSource.counts, channels: 1_204, active: 1_204, notPermitted: 1_204 },
+  listenInterface: undefined,
+  localTargets: [],
+  localNotAllowed: [{ network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 1_204 }],
+} satisfies Schemas['LiveSource'];
+
+/** LA-01 with the blocked source: the count and the entry of «Braucht Aufmerksamkeit». */
+export const blockedOverview = {
+  ...overview({ network: network() }),
+  counts: {
+    ...overview().counts,
+    channels: 1_616,
+    activeChannels: 1_602,
+    disturbed: 0,
+    channelsNotPermitted: 1_204,
+    localTargets: 0,
+    localTargetSources: 0,
+  },
+  attention: [
+    {
+      kind: 'source_not_permitted',
+      sourceId: 5,
+      sourceName: 'Heimliste Beispiel',
+      count: 1_204,
+      since: minutesAgo(1),
+    },
+  ],
+} satisfies Schemas['LiveOverview'];
+
 /** The answer of `resolveLiveNetTarget` for one address or network as the server forms it. */
 export function resolution(
   host: string,
