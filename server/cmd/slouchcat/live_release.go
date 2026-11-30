@@ -10,3 +10,6 @@ import "log/slog"
 func liveTestTargets(*slog.Logger) (local func(host string) bool, remove func()) {
 	return nil, func() {}
 }
+
+// liveTestFree is nil in every build but the test build: the location «Timeshift» asks statfs.
+func liveTestFree(*slog.Logger) func(dir string) (free, total uint64, err error) { return nil }

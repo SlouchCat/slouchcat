@@ -230,7 +230,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// every running tune with the right gets a new one (10 10.3). Its notice «Speicher» reaches the
 	// administrators over notify.
 	space := storage.New(d.db, storage.Options{CacheDir: d.cfg.CacheDir, ConfigDir: d.cfg.ConfigDir, Sandbox: d.cfg.Sandbox,
-		MediaRoots: liveMediaRoots(d.library, d.cfg.BrowseRoots), Notifier: d.notify, Logger: d.log})
+		MediaRoots: liveMediaRoots(d.library, d.cfg.BrowseRoots), Notifier: d.notify, Free: liveTestFree(d.log), Logger: d.log})
 	if err := space.Start(ctx); err != nil {
 		return nil, fmt.Errorf("start live storage: %w", err)
 	}
