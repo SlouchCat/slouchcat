@@ -333,6 +333,13 @@ CREATE TABLE live_config (
 INSERT INTO live_config (id, updated_at) VALUES (1, 0);   -- konstante Zeit wie radio_config (00038:183-185)
 ```
 
+- **So gebaut (Stufe 3, Migration 00096, 30. November 2026):** Die Spalten der Stufe 3 kommen wie oben mit
+  `ALTER TABLE`, dazu zwei, die der Entwurf nicht kennt (Auslegungen der Bau-Session): `preload_global` (0/1, ab
+  Werk 1; aus = kein Vorladen und kein «automatisch», `15` LA-09 verlangt den Schalter, `preload_max = 0` schaltete
+  «automatisch» nicht ab, Z-1) und `idle_check_others` (0/1, ab Werk 0; «Übrige ruhende Sender prüfen», einmal je
+  Tag im Nachtfenster, Z-7). Die Regel «`scheduled` braucht einen Zeitplan» prüft für die Vorgabe ebenfalls die
+  Datenbank (Spalten-CHECK an `default_schedule_id` wie an `live_channels.schedule_id`, Muster 00067). Die Sicht
+  `live_visible_channels` bleibt, wie sie ist (Z-2, 11.2).
 - `default_schedule_id` ohne Löschweitergabe: Ein Zeitplan, der Vorgabe ist, lässt sich nicht löschen (409,
   `08`). Die Regel «Strategie `scheduled` braucht einen Zeitplan» prüft der Dienst für die Vorgabe; für Sender
   prüft sie die Datenbank (`live_channels`).

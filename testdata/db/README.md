@@ -536,6 +536,6 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   die ein Lauf schreibt (`deferred`, `resume_failed`, `resumed`, `quarantine`, `source_switched` als Ersatz und
   Rückkehr nur mit dem Host, `frozen`, `no_audio`, `still_picture`, `check_ok`, `check_failed`), und die drei
   Meldungen des Empfangs als Zustellungen des Ereignisses `errors` (Ausfall, zurückgestellt, nach dem Start).
-  Zurückgestellt und Wechsel sind flüchtig (Z-9), darum keine Zeile dafür. Stichtag 1. Dezember 2026,
+  Zurückgestellt, Quarantäne und Ruhen sind flüchtig (Z-9): Nur das Protokoll hält sie fest. Stichtag 1. Dezember 2026,
   06:00 UTC. Entstanden mit `store.Dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit
   `frozenLiveTVEmpfangCoversTheStage`, dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.

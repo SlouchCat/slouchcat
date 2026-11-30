@@ -464,6 +464,104 @@ ein Nicht-Ziel.
     e2e-Lauf (keine Testuhr im Server). Noch offen: Versionscommit 1.49.0, `task ci`, Pull Request, dev-deploy;
     LA-02 (Quellen der Sender, Stufe 1a) fragt ebenfalls nur während `running` nach und könnte denselben alten
     Stand nach «Jetzt laden» zeigen (nicht geprüft, nicht geändert).
+- **Stufe 3 «Empfang und Umschalten»: Server, Web, TV-App und Handy-App gebaut, der Server verdrahtet
+  (30. November 2026, Zweig `claude/live-tv-empfang`, gestapelt auf Stufe 2 (PR #256); Vertrag 1.50.0 additiv, noch
+  ohne Versionscommit; Migration 00096), nur gegen den Simulator geprüft; Reviews stehen noch aus:** Strategien je
+  Sender und als Vorgabe («bei Bedarf», «dauerhaft», «zeitgesteuert» mit benannten Zeitplänen, «automatisch»),
+  Zurückstellen ungeschauter Dauersender mit Wiederanlauf, Neustart-Staffel, Vorladen der Nachbarn (global an, je
+  Quelle der Schalter «Vorladen für Sender dieser Quelle» ab Werk aus), Ersatzquellen mit Quarantäne und Hinweis
+  `source_switched`, Überwachung am Strom, Prüfungen ruhender Sender, Meldungen an die Administratoren, Messhaken
+  (`Server-Timing`, Web, Android). Fünf neue Verwaltungsoperationen (`switchLiveIngestSource` und vier für Zeitpläne),
+  dazu additive Felder; ADR 0050. Pakete und Commits: P1 Migration (`78ee9bf1`), P3 Empfangskern (`fa0d88bd`
+  Nahtstellen, `f8456db3`, `5d3bc6f0`, `f05b2d69`), P2 Vertrag (`99d71b6e`), P6 Katalog (`71ccb310`), P5 Ersatzquellen,
+  Überwachung, Prüfungen, Simulator (`02cd604c`, `fa52bf18`), P4 Vorladen und Sitzung (`66dbc0dd`, `25b034c1`,
+  `abb761b8`), P9 Web-Verwaltung (`c6bd08bb`, `436aac36`, `ecf13602`), P11 Kern der Apps und TV-App (`69868774`,
+  `53b786b3`, `fa0cd8c0`), P7 Übersicht, Diagnose, Meldungen (`8ad5d78b`, `dfd91315`), P12 Handy-App (`fae4b600`),
+  P10 Web-Zuschauer und 20 Sprachen (`e3a95941`, `3ab9aa8f`, `64e638e7`), Design-Review Android (`6c69dd59`), P8
+  Teil 1 Verdrahtung, Querschnitt, Abschluss (`0d74a0d7`, `5590faff`, `8f74bfd8`, `1fd2800a`, `64b05af2` und die
+  Dokumentation).
+  - **Verdrahtung (P8):** `cmd/slouchcat/live.go` gibt der Stromverwaltung die Meldungen über `notify`
+    (`live.NewNotifyAlerts`; sie geben jede Meldung in einer eigenen Goroutine weiter, die Uhr wartet nie), reicht
+    jede Empfangsänderung des Katalogs an `Reconcile` und `SourceTouched` weiter (`OnReceptionChange`), lässt den
+    Katalog den Hinweis `single_connection` einer Quelle aus der Stromverwaltung lesen (`SetSourceHints`) und gibt
+    die Zeitpläne des Katalogs und den Wechsel zur nächsten Quelle der Stromverwaltung an die API. Der Empfang
+    schaltet sich mit `Options.DB` selbst ein. Reihenfolge beim Herunterfahren: Die Uhr endet in `Service.Run` vor
+    `Shutdown`, danach wartet `live.go` auf die Meldungen unterwegs, dann enden die Arbeiter, `epg.db` und zuletzt
+    `slouchcat.db`. Die Attrappe aus P2 (`internal/api/livereceptionfake_test.go`) ist gelöscht (R-8; die
+    Selbstprüfung schlägt fehl, falls sie zurückkommt); die Fixture verdrahtet den Empfang wie `main`. Der Vertrag
+    nennt die Ereignisarten der Stufe 3 in der Beschreibung von `LiveEvent.kind` (Nachtrag P8, additiv).
+  - **Prüfwege:** die Pakettests von P1 bis P7; dazu `internal/api/live_reception_cross_test.go` (403 für
+    Nicht-Administratoren an den fünf neuen Operationen und an den Feldern der Stufe 3 der erweiterten Operationen,
+    ohne dass sich etwas ändert; dasselbe 404 wie für einen unbekannten Sender, wenn ein Profil ohne Recht
+    `zapList`, `direction` oder `zapUiOpen` schickt; ein Sender «dauerhaft» über die API läuft in höchstens 5 s und
+    lässt beim Zurück auf die Vorgabe los; kein Geheimnis der Quelle in Quellen, Empfängern, Diagnose, Übersicht,
+    Protokoll, Zeitplänen und Einstellungen), `contract_live_reception_test.go` gegen den echten Katalog (Vorgabe-
+    Zeitplan über die Einstellungen, 409 `default_schedule`, Löschen setzt den Sender auf die Vorgabe zurück),
+    `live_reception_sim_livetest_test.go` (Ende zu Ende gegen den Simulator auf der echten Uhr: Dauersender beim
+    Start und nach einem neuen Start, Zeitplan-Sender im Fenster und nach dem Fenster aus, «automatisch» für den
+    Favoriten eines schauenden Profils, Obergrenze 1 mit `capacity` und `yielded` und Wiederanlauf nach höherer
+    Obergrenze, Ersatzquelle mit `source_switched` im Herzschlag und nur dem Host im Protokoll, 409
+    `no_other_source` während der Quarantäne, Wechsel durch den Administrator mit Zuschauer, Vorladen eines Nachbarn
+    nur aus einer Quelle mit Schalter an), der eingefrorene Stand `testdata/db/livetv-empfang.sql`
+    (`frozenLiveTVEmpfangCoversTheStage`) und `scripts/live-selfcheck.sh` mit 73 Tests der Stufe 3 (die Testart
+    «Performance» nennt jetzt `TestPreloadTiming`). Regel 13: Empfang, Prüfungen und Ersatzquellen sind GET wie in
+    1a; Meldungen gehen nur über `notify.deliver` (`TestSandboxDeliveriesSkipped` mit Ausfall und «zurückgestellt»);
+    `TestSandboxCoversEveryOutwardSite` grün. Belegt mit `go test ./internal/api -run 'TestLiveReception|TestContract'`,
+    `go test -race -tags livetest ./internal/api -run 'TestLiveReception.*Sim'` (sieben Tests, 79 s),
+    `go test ./internal/sandboxguard/... ./cmd/slouchcat/... ./internal/notify/...`, `TestFrozenStatesMigrate`, der
+    Selbstprüfung und einem Start und Ende des Servers auf leeren Ordnern (00096 läuft, keine Warnung).
+  - **Auslegungen der Bau-Session (nicht Marcos Wort), aus dem Arbeitsplan Z-1 bis Z-12:** Z-1 globales Vorladen
+    als eigene Spalte `preload_global` (ab Werk an; aus heisst auch kein «automatisch»); Z-2 die Sicht
+    `live_visible_channels` wird nicht neu angelegt; Z-3 Zeitpläne, «automatisch», Wiederanlauf und Prüfungen als Uhr
+    im Live-Dienst statt als Jobarten; Z-4 «Abnehmer» sind bis Stufe 5 nur Zuschauer, alle Aufnahmeteile kommen mit
+    Stufe 5; Z-5 `LiveHoldReason` nur mit Erzeuger (`permanent`, `scheduled`, `automatic`, `preload`, `check`); Z-6
+    Stufe 4 der Rangfolge nur über die bestehende Verdrängung in `transcode.Manager`; Z-7 «Übrige ruhende Sender
+    prüfen» als `idle_check_others` (ab Werk aus), Nachtfenster 02:00 bis 05:00; Z-8 Meldungen nennen Sender und
+    Quelle, nie einen Programmtitel, Entprellung in `notify` über die Quelle `live:…`; Z-9 zurückgestellt, Quarantäne
+    und Ruhen flüchtig; Z-10 Messhaken ohne Benchmark-Protokoll und Zielwerte; Z-11 LA-02 «alter Stand nach Jetzt
+    laden» in P9 geprüft, bestätigt und behoben; Z-12 `deviceId` an der Anmeldung seit 1a, Stufe 3 belegt nur die
+    Drosselung mit Vorladen.
+  - **Weichen mit sicherer Vorgabe (W-1 bis W-7, Marco kann umentscheiden):** Rückkehr zur Hauptquelle ohne Zuschauer
+    frühestens nach 10 Minuten und ausserhalb der Quarantäne, mit Zuschauer nie von selbst; `switchLiveIngestSource`
+    ohne weitere Quelle 409 `no_other_source`; mehr Dauersender als Eingänge erlaubt, mit Warnung ab mehr als der
+    Hälfte, der Rest «zurückgestellt»; eine ruhende Quelle lädt nichts vor; Zeitplan ohne Fenster 422; den
+    Vorgabe-Zeitplan löschen 409 `default_schedule`; 403 statt 404 für Nicht-Administratoren wie in 1a, H, 1b und 2.
+  - **Weitere Auslegungen aus den Paketen:** P1: der Stufenriegel und die Tabellenzahl im Test von 00087 folgen
+    Stufe 3. P2: `tuneLiveSession` nimmt ein `model.LiveTuneRequest`; Parameternamen ohne Kotlin-Schlüsselwörter.
+    P3: Zuschauerzahlen zählen nur Zuschauer-Halte; Vorladen und Prüfungen bekommen einen Versuch, ein abgelehnter
+    vorsorglicher Versuch endet still; beim Neustart höchstens ein offener Start je Quelle; die Obergrenzen der
+    Zulassung liest die Uhr mit jedem Plan, eine höhere Obergrenze holt Zurückgestellte ohne weitere Anfrage zurück
+    (`f05b2d69`). P4: `preload_max` gilt für den ganzen Server; Vorladen erst nach 2 s Verweilen und wenn der Sender
+    läuft; ein Tune ohne Liste behält die zuletzt genannte; `heartbeat.go` (aus 1a) für `zapUiOpen` und den Hinweis
+    mit angefasst. P5: eine HLS-Uhr gilt nur als stehend, solange Segmente kommen; der Verteiler zählt Spurdaten nur
+    mit Nutzlast; `live_channels.no_audio` und `no_video` gelten auch für die Überwachung; ein Parameterwechsel
+    schreibt eine neue Probe und nennt `audio_removed`; ein stehendes Bild nur als Verdacht ab weniger als 5 %
+    Bildpaketen über 60 s. P6: `set_strategy` sperrt kein Feld (der Import schreibt die Strategie nie); Namen von
+    Zeitplänen ohne Rücksicht auf Gross- und Kleinschreibung; ohne Zone die Zeitzone des Servers. P7: Meldungen ohne
+    Glocke (nur Zustellungen des Ereignisses `errors`); `channel_deferred` in «Braucht Aufmerksamkeit» erst nach
+    10 Minuten; die Übersicht zählt Empfänger ohne die zurückgestellten. P8: `switchLiveIngestSource` ohne laufenden
+    Empfänger 404 (die Fixture verbindet nie, 409 prüft der Simulatortest); in den Simulatortests der API ist der
+    eigene Dienstsatz der Fixture heruntergefahren, damit genau ein Empfang auf der Datenbank läuft. P9: LA-02 fragt
+    nach «Jetzt aktualisieren» nach, bis die Quelle ein neueres Ende eines Imports zeigt (höchstens 10 Minuten).
+    P10: die Messhaken schreiben nur, wenn ein Messlauf `window.__slouchcatLiveTimings` angelegt hat, und zeigen
+    nichts an; der Hinweis «Ersatzquelle» als Toast einmal je Sitzung und als Zeichen in der Info, solange er gilt.
+    P11/P12: «Server ausgelastet» bleibt das bestehende Fehlerbild mit «Erneut versuchen»; das Zeichen im Banner ist
+    für Bildschirmleser stumm (der Toast sagt den Wechsel einmal, `6c69dd59`); ein Server vor 1.50.0 sendet weder
+    Kopfzeile noch Hinweis, die Apps verhalten sich dann wie bisher (`AK-L-292`).
+  - **Entscheide des Koordinators (Liste für Marco):** `preload_max` gilt für den ganzen Server, nicht je Sitzung;
+    Vorladen erst nach 2 s Verweilen und wenn der Sender läuft; die sicheren Vorgaben W-1 bis W-7 oben; «Übrige
+    ruhende Sender prüfen» ab Werk aus; nirgends eine Zahl je Quelle (Regel 11); bis Stufe 5 zählen nur Zuschauer als
+    Verbraucher.
+  - **Not covered (Stufe 3):** V-8 und die Messungen `05` M-1, M-12, M-13, M-15, M-17, `13` M-1, M-2, M-6, M-7; das
+    Benchmark-Protokoll mit Median und Streuung (`AK-L-082` bis `-085`, Prüfliste (4)); `AK-L-103` (24 Stunden ohne
+    Fehlalarm), `-301`, `-302` (1'000 Wechsel auf CT; der CI-Kurzlauf mit 100 Wechseln ist `TestPreloadManySwitches`),
+    `-305`, `-306` (72 Stunden, 7 Tage, Prüfliste (5)), `-307`; die CT-Teile von `-005`, `-008` (c), `-066`, `-087`,
+    `-171`, `-201`, `-280`; die Geräteteile von `-086`, `-102`, `-296`, `-297`; alle Aufnahmeteile (`-024`, `-065`,
+    `-212`, `-307` Teile 4 und 5, `-315`, `-359` (b), `-360`; Stufe 5); das stehende Bild (Stufe E, `-094` (d));
+    echte Anbieter mit nur einer Verbindung; Safari, iPhone, iPad (E-28-12 (b)); die App-Ausgaben bis zum
+    gebündelten App-Release. Noch offen: Code-, Sicherheits- und Design-Reviews, P8 Teil 2 (e2e gegen den echten
+    Server `web/e2e/live-reception-server.spec.ts`), Versionscommit 1.50.0, `task ci`, Pull Request, dev-deploy und
+    Marcos Prüfliste auf dev.
 - **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev; Stufe 1b
   gestapelt darauf (Versionscommit 1.48.0, `task ci`, Pull Request).
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
