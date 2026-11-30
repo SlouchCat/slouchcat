@@ -137,27 +137,30 @@ func (r *reception) event(ch int64, kind, code string, detail map[string]any) {
 }
 
 // alert reports the channels deferred for more than 10 minutes, each again after an hour while it
-// stays deferred (E-28-32 (A); notify debounces per channel and hour as well).
+// stays deferred (E-28-32 (A); notify debounces per channel and hour as well). The reports of one
+// tick go as one bundle, and a deferral counts as reported only once the bundle was taken (review
+// of stage 3, S3).
 func (r *reception) alert(ctx context.Context, now time.Time) {
 	s := r.s
-	type due struct {
-		ch    int64
-		cause string
-		since time.Time
-	}
-	var out []due
+	var out []DeferredReport
+	var ds []*Deferral
 	s.mu.Lock()
 	for ch, d := range r.deferred {
 		if now.Sub(d.Since) < r.k.alertAfter || (!d.alertedAt.IsZero() && now.Sub(d.alertedAt) < r.k.alertEvery) {
 			continue
 		}
-		d.alertedAt = now
-		out = append(out, due{ch, d.Cause, d.Since})
+		out = append(out, DeferredReport{ChannelID: ch, Cause: d.Cause, Since: d.Since})
+		ds = append(ds, d)
 	}
 	s.mu.Unlock()
-	for _, d := range out {
-		s.alerts.Deferred(ctx, d.ch, d.cause, d.since)
+	if len(out) == 0 || !s.alerts.Deferred(ctx, out) {
+		return
 	}
+	s.mu.Lock()
+	for _, d := range ds {
+		d.alertedAt = now
+	}
+	s.mu.Unlock()
 }
 
 // Deferrals returns the deferred channels (listLiveIngests, getLiveDiagnostics, getLiveOverview),

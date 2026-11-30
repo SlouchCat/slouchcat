@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -45,6 +46,7 @@ type eventLog struct {
 type eventKey struct {
 	channel int64
 	kind    string
+	pid     uint16 // the track the event names; 0: none
 }
 
 func newEventLog(s *Service) *eventLog {
@@ -145,6 +147,9 @@ func (l *eventLog) enqueue(fn func(context.Context, *liveq.Queries) error) {
 func (s *Service) event(st *stream, kind, code string, detail map[string]any) {
 	now := s.now()
 	k := eventKey{channel: st.channelID, kind: kind}
+	if pid, ok := detail["pid"].(uint16); ok {
+		k.pid = pid // the same kind on another track is another event (review of stage 3, L12)
+	}
 	if t, ok := s.ev.last[k]; ok && now.Sub(t) < time.Second {
 		return
 	}
@@ -513,8 +518,8 @@ func NewNotifyAlerts(db *store.DB, n AlertNotifier, log *slog.Logger) *NotifyAle
 }
 
 // Outage implements Alerts.
-func (a *NotifyAlerts) Outage(ctx context.Context, channelID, sourceID int64, since time.Time) {
-	a.run(ctx, func(ctx context.Context) {
+func (a *NotifyAlerts) Outage(ctx context.Context, channelID, sourceID int64, since time.Time) bool {
+	return a.run(ctx, func(ctx context.Context) {
 		channel, source, ok := a.names(ctx, channelID, sourceID)
 		if ok {
 			a.n.LiveOutage(ctx, channelID, channel, sourceID, source, since)
@@ -522,12 +527,16 @@ func (a *NotifyAlerts) Outage(ctx context.Context, channelID, sourceID int64, si
 	})
 }
 
-// Deferred implements Alerts.
-func (a *NotifyAlerts) Deferred(ctx context.Context, channelID int64, cause string, since time.Time) {
-	a.run(ctx, func(ctx context.Context) {
-		channel, _, ok := a.names(ctx, channelID, 0)
-		if ok {
-			a.n.LiveDeferred(ctx, channelID, channel, cause, since)
+// Deferred implements Alerts: the reports of one tick in one goroutine, one after the other, so a
+// burst of deferrals takes one place under way, not one each (review of stage 3, S3).
+func (a *NotifyAlerts) Deferred(ctx context.Context, reports []DeferredReport) bool {
+	reports = slices.Clone(reports)
+	return a.run(ctx, func(ctx context.Context) {
+		for _, r := range reports {
+			channel, _, ok := a.names(ctx, r.ChannelID, 0)
+			if ok {
+				a.n.LiveDeferred(ctx, r.ChannelID, channel, r.Cause, r.Since)
+			}
 		}
 	})
 }
@@ -540,13 +549,14 @@ func (a *NotifyAlerts) DeferredAtStart(ctx context.Context, n int) {
 // Wait waits until the reports under way are handed on (tests, the shutdown).
 func (a *NotifyAlerts) Wait() { a.wg.Wait() }
 
-// run hands fn to a goroutine of its own, detached from the cancel of ctx.
-func (a *NotifyAlerts) run(ctx context.Context, fn func(context.Context)) {
+// run hands fn to a goroutine of its own, detached from the cancel of ctx; false when too many are
+// under way (the report is not taken).
+func (a *NotifyAlerts) run(ctx context.Context, fn func(context.Context)) bool {
 	select {
 	case a.slots <- struct{}{}:
 	default:
 		a.log.WarnContext(ctx, "live alert dropped: too many under way")
-		return
+		return false
 	}
 	a.wg.Add(1)
 	ctx = context.WithoutCancel(ctx)
@@ -557,6 +567,7 @@ func (a *NotifyAlerts) run(ctx context.Context, fn func(context.Context)) {
 		defer cancel()
 		fn(ctx)
 	}()
+	return true
 }
 
 // names returns the name of the channel and of the source (sourceID 0: none); ok is false when the

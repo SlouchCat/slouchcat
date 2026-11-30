@@ -136,13 +136,14 @@ type monOutage struct {
 	since   time.Time
 }
 
-func (a *monAlerts) Outage(_ context.Context, ch, src int64, since time.Time) {
+func (a *monAlerts) Outage(_ context.Context, ch, src int64, since time.Time) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.outages = append(a.outages, monOutage{ch, src, since})
+	return true
 }
-func (a *monAlerts) Deferred(context.Context, int64, string, time.Time) {}
-func (a *monAlerts) DeferredAtStart(context.Context, int)               {}
+func (a *monAlerts) Deferred(context.Context, []DeferredReport) bool { return true }
+func (a *monAlerts) DeferredAtStart(context.Context, int)            {}
 
 func (a *monAlerts) list() []monOutage {
 	a.mu.Lock()

@@ -100,7 +100,17 @@ type monitor struct {
 
 	// under Service.mu
 	down    map[int64]downMark  // durable channels without reception, by channel
-	alerted map[int64]time.Time // the last outage report, by source
+	alerted map[int64]time.Time // the last outage report, by alertKey
+}
+
+// alertKey is the key of the last outage report: the source, or for a channel without a known
+// source the channel (as a negative number), so that two such channels do not share one report
+// (review of stage 3, L11).
+func alertKey(d downMark, channelID int64) int64 {
+	if d.src != 0 {
+		return d.src
+	}
+	return -channelID
 }
 
 // downMark is a durable channel without reception since since, on source src.
@@ -185,23 +195,35 @@ func (m *monitor) outages(now time.Time) {
 			m.noteDownLocked(id, o.since, firstSourceOf(r.plan, id))
 		}
 	}
+	for key, t := range m.alerted {
+		if now.Sub(t) >= k.outageEvery {
+			delete(m.alerted, key) // the hour is over: the mark goes (L11)
+		}
+	}
+	keys := map[int64]bool{}
 	for id, d := range m.down {
 		if !seen[id] {
 			delete(m.down, id)
 			continue
 		}
-		if now.Sub(d.since) < k.outageAfter {
+		key := alertKey(d, id)
+		if now.Sub(d.since) < k.outageAfter || keys[key] {
 			continue
 		}
-		if t, ok := m.alerted[d.src]; ok && now.Sub(t) < k.outageEvery {
+		if _, ok := m.alerted[key]; ok {
 			continue
 		}
-		m.alerted[d.src] = now
+		keys[key] = true
 		out = append(out, report{id, d.src, d.since})
 	}
 	s.mu.Unlock()
 	for _, r := range out {
-		s.alerts.Outage(m.ctx, r.ch, r.src, r.since)
+		// A report counts once it was taken; otherwise it comes again at the next tick (S3).
+		if s.alerts.Outage(m.ctx, r.ch, r.src, r.since) {
+			s.mu.Lock()
+			m.alerted[alertKey(downMark{src: r.src}, r.ch)] = now
+			s.mu.Unlock()
+		}
 	}
 }
 

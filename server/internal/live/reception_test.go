@@ -143,15 +143,42 @@ func (e *rcpEnv) release(id int64) chan struct{} {
 // rcpAlerts records the reports.
 type rcpAlerts struct {
 	mu       sync.Mutex
+	refuse   int // so many reports are not taken
 	deferred []int64
+	bundles  int // the calls of Deferred that were taken
+	outages  []int64
 	atStart  []int
 }
 
-func (a *rcpAlerts) Outage(context.Context, int64, int64, time.Time) {}
-func (a *rcpAlerts) Deferred(_ context.Context, ch int64, _ string, _ time.Time) {
+func (a *rcpAlerts) taken() bool {
+	if a.refuse > 0 {
+		a.refuse--
+		return false
+	}
+	return true
+}
+
+func (a *rcpAlerts) Outage(_ context.Context, ch, _ int64, _ time.Time) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.deferred = append(a.deferred, ch)
+	if !a.taken() {
+		return false
+	}
+	a.outages = append(a.outages, ch)
+	return true
+}
+
+func (a *rcpAlerts) Deferred(_ context.Context, reports []DeferredReport) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.taken() {
+		return false
+	}
+	a.bundles++
+	for _, r := range reports {
+		a.deferred = append(a.deferred, r.ChannelID)
+	}
+	return true
 }
 
 func (a *rcpAlerts) DeferredAtStart(_ context.Context, n int) {
@@ -1013,6 +1040,83 @@ func TestReceptionSwitchedHoldsFollowTheSwitch(t *testing.T) {
 	e.settle()
 	if got := e.running()[3]; !slices.Equal(got, []string{ReasonAutomatic}) || source() != 32 {
 		t.Fatalf("«automatisch» after the viewer: %v on source %d, want source 32", got, source())
+	}
+}
+
+// TestReceptionAlertsTaken (review of stage 3, S3 and L11): the deferrals of one tick are one
+// bundle; a report that is not taken comes again at the next tick, for a deferral and for an
+// outage; two channels without a known source do not share one outage report, and the mark of a
+// report goes after its hour.
+func TestReceptionAlertsTaken(t *testing.T) {
+	e := rcpNew(t, 5, 2)
+	e.rcpFill(1, 2)
+	for id := int64(3); id <= 5; id++ {
+		e.store.strategy(id, StrategyPermanent, 0)
+	}
+	e.s.Reconcile(nil)
+	e.ticks(3)
+	if n := len(e.s.Deferrals()); n != 3 {
+		t.Fatalf("%d deferred, want 3", n)
+	}
+	e.alerts.mu.Lock()
+	e.alerts.refuse = 1
+	e.alerts.mu.Unlock()
+	e.tick(11 * time.Minute)
+	e.tick(time.Second)
+	e.tick(time.Second)
+	e.alerts.mu.Lock()
+	got, bundles := slices.Sorted(slices.Values(e.alerts.deferred)), e.alerts.bundles
+	e.alerts.mu.Unlock()
+	if bundles != 1 || !slices.Equal(got, []int64{3, 4, 5}) {
+		t.Fatalf("reports %v in %d bundles, want 3, 4, 5 in one", got, bundles)
+	}
+
+	m := e.s.mon.(*monitor)
+	e.s.mu.Lock()
+	for _, ch := range []int64{3, 4} {
+		delete(e.s.rcp.deferred, ch)
+		e.s.rcp.outage[ch] = &outageMark{since: e.now(), next: e.now().Add(24 * time.Hour)}
+		for i := range e.s.rcp.plan.Channels {
+			e.s.rcp.plan.Channels[i].FirstSource = 0
+		}
+	}
+	e.s.mu.Unlock()
+	e.alerts.mu.Lock()
+	e.alerts.refuse = 2
+	e.alerts.mu.Unlock()
+	now := e.now().Add(11 * time.Minute)
+	m.outages(now) // both refused
+	m.outages(now.Add(time.Second))
+	m.outages(now.Add(2 * time.Second))
+	e.alerts.mu.Lock()
+	out := slices.Sorted(slices.Values(e.alerts.outages))
+	e.alerts.mu.Unlock()
+	if !slices.Equal(out, []int64{3, 4}) {
+		t.Fatalf("outages %v, want 3 and 4 once each", out)
+	}
+	e.s.mu.Lock()
+	clear(e.s.rcp.outage)
+	e.s.mu.Unlock()
+	m.outages(now.Add(2 * time.Hour))
+	e.s.mu.Lock()
+	marks := len(m.alerted)
+	e.s.mu.Unlock()
+	if marks != 0 {
+		t.Fatalf("%d marks of reports stay after their hour", marks)
+	}
+}
+
+// TestEventPerTrack (review of stage 3, L12): the same kind of event on another track within a
+// second is another event; on the same track it is dropped.
+func TestEventPerTrack(t *testing.T) {
+	s := New(Options{Resolver: newFakeRes()})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, pid := range []uint16{257, 258, 257} {
+		s.event(&stream{channelID: 1}, EventNoAudio, "warning", map[string]any{"pid": pid})
+	}
+	if n := len(s.ev.last); n != 2 {
+		t.Fatalf("%d events, want one per track", n)
 	}
 }
 
