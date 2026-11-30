@@ -295,8 +295,7 @@ func TestTimeshiftCap(t *testing.T) {
 		t.Fatal("A did not hear timeshift_shortened")
 	}
 
-	// Nothing shrinkable is left: a new tune gets no buffer, the running ones stay.
-	r.settings(60, 1)
+	// At its least window: a new tune gets no buffer, and none ends for it.
 	_, err := r.pool.Open(Owner{Session: sessC, Tune: 1}, r.h, r.now)
 	if !errors.Is(err, ErrStorageFull) || ReasonOf(err) != ReasonStorageFull {
 		t.Fatalf("open at the cap: %v", err)
@@ -305,13 +304,27 @@ func TestTimeshiftCap(t *testing.T) {
 		t.Fatal("a refused buffer left a folder")
 	}
 	if a.isEnded() || b.isEnded() {
-		t.Fatal("a running buffer ended at the cap")
+		t.Fatal("a running buffer ended for a new tune")
 	}
-	// The refused tune tries again once the location has been in order for 60 s.
-	r.pool.tick(t0.Add(59 * time.Second))
-	r.pool.tick(t0.Add(60 * time.Second))
+	// A cap without room for MinKeep of every buffer ends them (Marco, 30 November 2026).
+	r.settings(60, 1)
+	waitFor(t, "the buffers to end", func() bool { return a.isEnded() && b.isEnded() })
+	// The tunes try again only once the least windows have fitted for 60 s: not under this cap
+	// («kein Hin und Her», review M8), then 60 s after the cap is raised.
+	r.pool.tick(t0.Add(2 * time.Minute))
+	if retries != 0 {
+		t.Fatalf("OnRecover called %d times without room", retries)
+	}
+	raised := t0.Add(3 * time.Minute)
+	r.pool.tick(raised) // the last tick without room
+	r.settings(60, 0)
+	r.pool.tick(raised.Add(59 * time.Second))
+	if retries != 0 {
+		t.Fatal("recovered before 60 s of room")
+	}
+	r.pool.tick(raised.Add(60 * time.Second))
 	if retries != 1 {
-		t.Fatalf("OnRecover called %d times after a refusal at the cap, want 1", retries)
+		t.Fatalf("OnRecover called %d times after 60 s of room, want 1", retries)
 	}
 }
 
@@ -324,13 +337,14 @@ func hasNotice(list []Notice, n Notice) bool {
 	return false
 }
 
-// TestTimeshiftReserve: others fill the volume below the reserve: no new piece starts, and a new
-// tune gets no buffer; the free space returning for 60 s calls OnRecover once (parts of AK-L-025,
-// -157 and -260). That the running buffer gives up its own pieces and then ends with storage_full
-// is what squeeze does until it is decided, and not what AK-L-128 and 10 10.3 want.
+// TestTimeshiftReserve: others fill the volume down to the reserve: no new piece starts, and a new
+// tune gets no buffer; the running one keeps its window (it holds MinKeep above the reserve) and
+// goes on once there is room again. Others filling the volume deeper end it (Marco's decision of 30
+// November 2026); the free space returning for 60 s calls OnRecover once (parts of AK-L-025, -152,
+// -157 and -260).
 func TestTimeshiftReserve(t *testing.T) {
 	recovered := 0
-	r := newRig(t, func(o *Options) { o.OnRecover = func() { recovered++ } })
+	r := newRig(t, func(o *Options) { o.OnRecover = func() { recovered++ }; o.Tick = 5 * time.Millisecond })
 	r.write(5 * time.Second)
 	b := r.open(sessA, 1)
 	r.advance(40*time.Second, b)
@@ -344,33 +358,36 @@ func TestTimeshiftReserve(t *testing.T) {
 		}
 		return n
 	}
-	top := highest()
+	top, window := highest(), content(b)
 	r.space.set(func(s *fakeSpace) { s.fixed, s.reserve = 10<<20, 10<<20 })
-	for range 8 {
-		r.advance(4*time.Second, b)
-		if n := highest(); n > top {
-			t.Fatalf("piece %d started below the reserve (last before: %d)", n, top)
-		}
+	r.write(32 * time.Second)
+	waitFor(t, "the writer to wait for room", b.stalled)
+	if n := highest(); n > top+1 || b.isEnded() || content(b) < min(window, r.pool.o.MinKeep) {
+		t.Fatalf("piece %d (last before: %d), window %s, was %s, ended %v", n, top, content(b), window, b.Err())
 	}
-	waitFor(t, "buffer ends below the reserve", b.isEnded)
-	if !errors.Is(b.Err(), ErrStorageFull) || ReasonOf(b.Err()) != ReasonStorageFull {
+	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, r.h, r.now); !errors.Is(err, ErrStorageFull) {
+		t.Fatalf("open below the reserve: %v", err)
+	}
+	r.space.set(func(s *fakeSpace) { s.fixed = 0 })
+	waitFor(t, "the writer to go on", func() bool { return highest() > top+1 })
+
+	// Others take the volume below the reserve: no room for MinKeep any more.
+	r.space.set(func(s *fakeSpace) { s.fixed = 1 })
+	r.write(32 * time.Second)
+	waitFor(t, "buffer ends far below the reserve", b.isEnded)
+	if !errors.Is(b.Err(), ErrStorageFull) || ReasonOf(b.Err()) != ReasonStorageFull || !hasNotice(b.Notices(), NoticeUnavailable) {
 		t.Fatalf("err %v", b.Err())
-	}
-	if !hasNotice(b.Notices(), NoticeUnavailable) {
-		t.Fatal("no timeshift_unavailable")
 	}
 	<-b.Deleted()
 	if exists(filepath.Join(r.dir, b.dir)) {
 		t.Fatal("files of the ended buffer left")
-	}
-	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, r.h, r.now); !errors.Is(err, ErrStorageFull) {
-		t.Fatalf("open below the reserve: %v", err)
 	}
 
 	// The location is in order again: after 60 s (set clock) every running tune gets a new
 	// buffer through OnRecover, once.
 	back := t0.Add(time.Hour)
 	r.space.set(func(s *fakeSpace) { s.fixed = 0; s.health, s.since = model.LiveStorageReady, back })
+	r.pool.tick(back)
 	r.pool.tick(back.Add(59 * time.Second))
 	if recovered != 0 {
 		t.Fatal("recovered before 60 s")
@@ -606,7 +623,7 @@ func TestTimeshiftSweepWhileOpening(t *testing.T) {
 }
 
 // TestTimeshiftNotResponding: on a location that hangs, a lower cap drops one piece and not every
-// piece down to the least, the cleanup says that it could not look, and the bytes that could not
+// piece down to the least, ends nothing, the cleanup says that it could not look, and the bytes that could not
 // be deleted stay counted until the buffer ends.
 func TestTimeshiftNotResponding(t *testing.T) {
 	r := newRig(t, nil)
@@ -622,8 +639,8 @@ func TestTimeshiftNotResponding(t *testing.T) {
 	}
 	before := list()
 	r.space.set(func(s *fakeSpace) { s.hang = true })
-	r.settings(60, 1)
-	if got := list(); got != before-1 {
+	r.settings(60, bytes-1) // one piece too many, the least window fits
+	if got := list(); got != before-1 || b.isEnded() {
 		t.Fatalf("%d pieces, want %d", got, before-1)
 	}
 	if got := r.pool.Stats().Bytes; got != bytes {
@@ -667,8 +684,8 @@ func TestTimeshiftCapReached(t *testing.T) {
 		t.Fatal("reached after the cap was raised")
 	}
 	r.space.set(func(s *fakeSpace) { s.fixed, s.reserve = 1, 1 })
-	r.advance(30*time.Second, b)
-	r.quiet(b)
+	r.write(30 * time.Second)
+	waitFor(t, "the writer to wait for room above the reserve", b.stalled)
 	if r.pool.Stats().CapReached {
 		t.Fatal("the reserve counts as the cap")
 	}

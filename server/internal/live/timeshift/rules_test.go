@@ -14,9 +14,9 @@ import (
 // AK-L-128, AK-L-152): the largest buffer loses its oldest piece first, none falls below MinKeep,
 // none goes wholly, the bytes stay at most the cap, the free space at least the reserve, and live
 // runs. The streams are large enough (220 KB/s, pieces of 2 MB) that the rounding to blocks and
-// file sizes does not decide. What no set of rules can meet at once (a cap below what the least
-// windows need, a foreign use below the reserve, a bitrate that outgrows the cap) is reported and
-// has no test here; see room and squeeze in pool.go.
+// file sizes does not decide. Where the space does not hold MinKeep of every buffer, buffers end
+// (Marco's decision of 30 November 2026); where it holds MinKeep but not the next piece, the piece
+// waits. Both are in room.go and have tests at the end of this file.
 
 // rules checks every rule for bufs after each step.
 type rules struct {
@@ -199,9 +199,10 @@ func TestTimeshiftRulesCapLowered(t *testing.T) {
 	c.run("after", 90*time.Second)
 }
 
-// TestTimeshiftRulesCapBelowLeast: a cap below what the least windows need shortens every buffer
-// to its least window and not further, ends none, and no new buffer starts. (What the next piece
-// of these buffers does is squeeze, and not decided.)
+// TestTimeshiftRulesCapBelowLeast: a cap below MinKeep of every buffer (Marco's decision of 30
+// November 2026, «Puffer beenden»): the buffers are shortened by the rule first, then end one at
+// a time, the largest first, each only after the one before is deleted; each says so (storage_full,
+// timeshift_unavailable), and no new buffer starts.
 func TestTimeshiftRulesCapBelowLeast(t *testing.T) {
 	r := bigRig(t)
 	r.write(5 * time.Second)
@@ -212,15 +213,29 @@ func TestTimeshiftRulesCapBelowLeast(t *testing.T) {
 	young := r.open(sessC, 1)
 	r.advance(16*time.Second, a, b, young)
 	r.quiet(a, b, young)
-	had := content(young)
-	r.settings(60, 1)
-	for _, x := range []*Buffer{a, b} {
-		if w := content(x); x.isEnded() || w < 30*time.Second || w > 42*time.Second {
-			t.Fatalf("buffer %s has %s (%v)", x.dir, w, x.Err())
-		}
+	var mu sync.Mutex
+	var order []*Buffer
+	for _, x := range []*Buffer{a, b, young} {
+		go func() {
+			<-x.Done()
+			mu.Lock()
+			defer mu.Unlock()
+			order = append(order, x)
+		}()
 	}
-	if w := content(young); young.isEnded() || w != had {
-		t.Fatalf("the young buffer has %s, had %s", w, had)
+	r.settings(60, 1)
+	waitFor(t, "every buffer to end", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(order) == 3
+	})
+	if order[2] != young { // the young one is the smallest, and it was not shortened
+		t.Fatalf("ended in the order %s %s %s", order[0].dir, order[1].dir, order[2].dir)
+	}
+	for _, x := range order {
+		if !errors.Is(x.Err(), ErrStorageFull) || ReasonOf(x.Err()) != ReasonStorageFull || !hasNotice(x.Notices(), NoticeUnavailable) {
+			t.Fatalf("buffer %s: %v", x.dir, x.Err())
+		}
 	}
 	other := newRig(t, nil)
 	if _, err := r.pool.Open(Owner{Session: sessD, Tune: 1}, other.h, r.now); !errors.Is(err, errCap) {
@@ -243,10 +258,10 @@ func TestTimeshiftPromises(t *testing.T) {
 		"block":   func(n int64) { r.pool.at(a.place, func(u *usage) { u.block += n }) },
 	} {
 		count(spare - 100)
-		if err := r.pool.room(b, 101); !errors.Is(err, ErrStorageFull) || errors.Is(err, errCap) {
+		if err := r.pool.promise(b, 101); !errors.Is(err, ErrStorageFull) || errors.Is(err, errCap) {
 			t.Fatalf("%s: room beside %d of %d bytes: %v", name, spare-100, spare, err)
 		}
-		if err := r.pool.room(b, 100); err != nil {
+		if err := r.pool.promise(b, 100); err != nil {
 			t.Fatalf("%s: room for the rest: %v", name, err)
 		}
 		r.pool.settle(b)
@@ -255,7 +270,7 @@ func TestTimeshiftPromises(t *testing.T) {
 	r.space.set(func(s *fakeSpace) { s.fixed = 0 })
 	r.pool.capBytes = r.pool.Stats().Bytes + spare
 	r.pool.grant(a, spare-100)
-	if err := r.pool.room(b, 101); !errors.Is(err, errCap) {
+	if err := r.pool.promise(b, 101); !errors.Is(err, errCap) {
 		t.Fatalf("room below the cap beside a promise: %v", err)
 	}
 }
@@ -354,9 +369,6 @@ func TestTimeshiftRoomWaits(t *testing.T) {
 	r.quiet(a, b)
 	r.pool.capBytes = a.Bytes() + b.Bytes()
 	need := a.Bytes()
-	if err := r.pool.room(b, need); !errors.Is(err, errCap) {
-		t.Fatalf("room with nothing to wait for: %v", err)
-	}
 	gate := make(chan struct{})
 	open := sync.OnceFunc(func() { close(gate) })
 	t.Cleanup(open)
@@ -455,17 +467,21 @@ func TestTimeshiftDeleteFails(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 	before := content(a)
 	r.pool.capBytes = r.pool.Stats().Bytes
-	if err := r.pool.room(b, b.pieceNeed()); !errors.Is(err, errCap) {
+	res := make(chan error, 1)
+	go func() { res <- r.pool.room(b, b.pieceNeed()) }()
+	failed := func() int {
+		r.space.mu.Lock()
+		defer r.space.mu.Unlock()
+		return len(r.space.failed)
+	}
+	waitFor(t, "the location to hear of the failed deletion", func() bool { return failed() > 0 })
+	waitFor(t, "room to wait", b.stalled)
+	if got := content(a); got < before-12*time.Second || a.isEnded() {
+		t.Fatalf("A shortened from %s to %s without any space coming free (%v)", before, got, a.Err())
+	}
+	b.Close()
+	if err := <-res; !errors.Is(err, ErrClosed) {
 		t.Fatalf("room: %v", err)
-	}
-	if got := content(a); got < before-12*time.Second {
-		t.Fatalf("A shortened from %s to %s without any space coming free", before, got)
-	}
-	r.space.mu.Lock()
-	failed := len(r.space.failed)
-	r.space.mu.Unlock()
-	if failed == 0 {
-		t.Fatal("the location did not hear of the failed deletion")
 	}
 }
 
@@ -498,5 +514,135 @@ func TestTimeshiftSettingsDoNotWait(t *testing.T) {
 	r.idle()
 	if w := content(b); w > 42*time.Second {
 		t.Fatalf("the cap did not shorten the buffer: %s", w)
+	}
+}
+
+// TestTimeshiftRulesInBetween: the cap holds MinKeep of every buffer, but not the next piece on
+// top of each (the example of 1300 MB with four buffers, scaled down). That case is not Marco's
+// decision: no buffer ends, none falls below MinKeep, no piece passes the cap; a writer without
+// room waits, and its session plays live from the ring meanwhile (a question to Marco).
+func TestTimeshiftRulesInBetween(t *testing.T) {
+	r := bigRig(t)
+	r.write(5 * time.Second)
+	bufs := []*Buffer{r.open(sessA, 1), r.open(sessB, 1), r.open(sessC, 1), r.open(sessD, 1)}
+	c := newRules(r, bufs...)
+	c.run("grow", 20*time.Second)
+	// The cap holds the least windows (MinKeep 30 s and two pieces of 10 s) and some more; after
+	// the bitrate doubles it holds MinKeep of each, but not the next pieces.
+	c.cap = int64(4 * 65 * perSecond(bufs[0]))
+	r.settings(60, c.cap)
+	c.run("at the cap", 60*time.Second)
+	r.g.SetFrameBytes(120_000, 40_000)
+	waited := false
+	for range 60 {
+		r.write(2 * time.Second)
+		for _, b := range bufs {
+			waitFor(t, "the writer to keep up or to wait", func() bool {
+				b.mu.Lock()
+				up := !b.liveEndLocked().Before(r.now.Add(-8 * time.Second))
+				b.mu.Unlock()
+				return up || b.stalled()
+			})
+			waited = waited || b.stalled()
+		}
+		bytes, disk := r.pool.Stats().Bytes, diskBytes(t, r.dir)
+		if bytes > c.cap || disk > c.cap {
+			t.Fatalf("%d bytes (%d on disk) over the cap %d", bytes, disk, c.cap)
+		}
+		for _, b := range bufs {
+			if b.isEnded() {
+				t.Fatalf("buffer %s ended: %v", b.dir, b.Err())
+			}
+			if d := content(b); d < min(c.most[b], r.pool.o.MinKeep) {
+				t.Fatalf("buffer %s shortened to %s, had %s", b.dir, d, c.most[b])
+			}
+			c.most[b] = max(c.most[b], content(b))
+		}
+	}
+	if !waited {
+		t.Fatal("no writer waited: the cap was not tight")
+	}
+}
+
+// TestTimeshiftEndsTheLarger: of two buffers the larger ends, and only one: what is left holds
+// MinKeep under the cap (Marco's decision; the order of DR-07).
+func TestTimeshiftEndsTheLarger(t *testing.T) {
+	r := bigRig(t)
+	r.write(5 * time.Second)
+	a := r.open(sessA, 1)
+	r.advance(50*time.Second, a)
+	b := r.open(sessB, 1) // younger than MinKeep: never shortened, and smaller than A at its least
+	r.advance(20*time.Second, a, b)
+	r.quiet(a, b)
+	r.settings(60, int64(45*perSecond(a)))
+	r.idle()
+	if !a.isEnded() || b.isEnded() || !errors.Is(a.Err(), ErrStorageFull) {
+		t.Fatalf("A ended %v (%v), B ended %v (%v)", a.isEnded(), a.Err(), b.isEnded(), b.Err())
+	}
+	if w := content(b); w < 18*time.Second {
+		t.Fatalf("B has %s", w)
+	}
+}
+
+// TestTimeshiftVictimOrder: the largest first, of equal ones the one that began last.
+func TestTimeshiftVictimOrder(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	a, b, c := r.open(sessA, 1), r.open(sessB, 1), r.open(sessC, 1)
+	r.quiet(a, b, c)
+	set := func(x *Buffer, n int64) {
+		x.mu.Lock()
+		x.pieces = []*piece{{n: 1, size: n}}
+		x.mu.Unlock()
+	}
+	set(a, 100)
+	set(b, 100)
+	set(c, 50)
+	r.pool.capBytes = 1
+	if v := r.pool.victim(a.place, true); v != b {
+		t.Fatalf("victim %v, want B", v)
+	}
+}
+
+// TestTimeshiftEndsOneAtATime: a second buffer ends only once the first is deleted, so a deletion
+// that hangs ends no more than one.
+func TestTimeshiftEndsOneAtATime(t *testing.T) {
+	r := bigRig(t)
+	r.write(5 * time.Second)
+	bufs := []*Buffer{r.open(sessA, 1), r.open(sessB, 1), r.open(sessC, 1)}
+	r.advance(50*time.Second, bufs...)
+	r.quiet(bufs...)
+	gate := make(chan struct{})
+	open := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(open)
+	r.space.set(func(s *fakeSpace) {
+		s.onDo = func() {
+			for _, b := range bufs {
+				if b.isEnded() {
+					<-gate
+					return
+				}
+			}
+		}
+	})
+	r.pool.SetSettings(60, int64(40*perSecond(bufs[0]))) // room for MinKeep of one
+	ended := func() (n int) {
+		for _, b := range bufs {
+			if b.isEnded() {
+				n++
+			}
+		}
+		return n
+	}
+	waitFor(t, "the first to end", func() bool { return ended() == 1 })
+	time.Sleep(50 * time.Millisecond)
+	if n := ended(); n != 1 {
+		t.Fatalf("%d ended while the first one is not deleted", n)
+	}
+	open()
+	waitFor(t, "the second to end", func() bool { return ended() == 2 })
+	r.idle()
+	if n := ended(); n != 2 {
+		t.Fatalf("%d ended, want 2", n)
 	}
 }

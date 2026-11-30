@@ -202,15 +202,16 @@ func TestTimeshiftSharedVolume(t *testing.T) {
 		t.Fatal("the larger buffer on the same volume was not the one shortened")
 	}
 
-	// The cap is each location's own: B is over it, and only B could be shortened for it.
+	// The cap is each location's own: B is over it and holds no least window under it, so B ends
+	// for it, and A stays as it is.
 	startA = a.WindowStart()
 	r.space.set(func(s *fakeSpace) { s.free = nil })
 	r.pool.capBytes = b.Bytes()
-	if err := r.pool.room(b, need); !errors.Is(err, ErrStorageFull) {
-		t.Fatalf("room over the cap: %v", err)
+	if err := r.pool.room(b, need); !errors.Is(err, ErrClosed) || !errors.Is(b.Err(), ErrStorageFull) {
+		t.Fatalf("room over the cap: %v, B %v", err, b.Err())
 	}
-	if !a.WindowStart().Equal(startA) {
-		t.Fatal("A was shortened for the cap of B")
+	if !a.WindowStart().Equal(startA) || a.isEnded() {
+		t.Fatal("A was shortened or ended for the cap of B")
 	}
 }
 

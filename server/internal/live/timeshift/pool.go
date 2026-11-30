@@ -41,11 +41,14 @@ type Pool struct {
 	freed       chan struct{}     // closed and replaced when a folder name is free again
 	space       chan struct{}     // closed and replaced when space may have come free (freedSpace)
 	closed      bool
-	adjusting   bool      // adjust runs
-	adjustAgain bool      // the settings changed since adjust looked
-	lostAt      time.Time // buffers ended on the location; zero = none waiting for recovery
-	badAt       time.Time // the last tick that found the location missing, unwritable or not responding
-	lastPlace   string    // the path of the location in use at the last look
+	adjusting   bool               // adjust runs
+	adjustAgain bool               // the settings changed since adjust looked
+	lostAt      time.Time          // buffers ended on the location; zero = none waiting for recovery
+	lostNeed    int64              // the largest least window that found no room since; 0 = none
+	victims     map[string]lastEnd // the last buffer ended for want of space, by space (victim)
+	seq         int64              // counts the buffers opened
+	badAt       time.Time          // the last tick that found the location missing, unwritable or not responding
+	lastPlace   string             // the path of the location in use at the last look
 	notAlive    map[Owner]time.Time
 	orphanSeen  map[int64]map[string]time.Time // by place ID: folder without an active tune since
 	orphanBytes int64
@@ -90,7 +93,7 @@ func NewPool(o Options) *Pool {
 	}
 	p := &Pool{o: o, open: map[Owner]*Buffer{}, members: map[*Buffer]bool{}, running: map[string]bool{},
 		busy: map[string]string{}, freed: make(chan struct{}), space: make(chan struct{}), lateAt: map[string]int{},
-		rooms: map[string]*sync.Mutex{}, use: map[string]*usage{}, notAlive: map[Owner]time.Time{},
+		rooms: map[string]*sync.Mutex{}, use: map[string]*usage{}, victims: map[string]lastEnd{}, notAlive: map[Owner]time.Time{},
 		orphanSeen: map[int64]map[string]time.Time{}}
 	p.ctx, p.stop = context.WithCancel(context.Background())
 	p.after = func(d time.Duration, fn func()) func() bool { return time.AfterFunc(d, fn).Stop }
@@ -223,7 +226,7 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 	}
 	place, err := p.take(owner)
 	if err != nil {
-		p.lost(err)
+		p.lost(err, 0)
 		return nil, err
 	}
 	r, err := h.NewReader(hub.ReaderOptions{}) // before the disk: the ring keeps the run-up only briefly
@@ -245,18 +248,18 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		}
 	}()
 	if err := p.admit(b); err != nil {
-		p.lost(err)
+		p.lost(err, b.least())
 		return nil, err
 	}
 	err = newDir(p.o.Space, place, b.dir)
 	if errors.Is(err, errOccupied) { // the state of one folder, not of the location
 		err = errors.Join(ErrStorageMissing, err)
-		p.lost(err)
+		p.lost(err, 0)
 		return nil, err
 	}
 	if err != nil {
 		if errors.Is(err, ErrNotResponding) || errors.Is(err, ErrStorageMissing) {
-			p.lost(err)
+			p.lost(err, 0)
 			return nil, errors.Join(ErrStorageMissing, err) // the location knows it already
 		}
 		p.o.Space.Failed(place, err)
@@ -272,6 +275,8 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		return nil, ErrClosed
 	}
 	p.open[owner] = b
+	p.seq++
+	b.seq = p.seq
 	opened = true
 	p.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -341,6 +346,10 @@ func (p *Pool) take(owner Owner) (Place, error) {
 
 // ended takes an ended buffer out of the open ones; its folder stays busy until gone.
 func (p *Pool) ended(b *Buffer, err error) {
+	var need int64
+	if errors.Is(err, ErrStorageFull) {
+		need = b.least()
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.open[b.owner] == b {
@@ -350,22 +359,31 @@ func (p *Pool) ended(b *Buffer, err error) {
 	delete(p.notAlive, b.owner)
 	p.at(b.place, func(u *usage) { u.dying++ })
 	p.wg.Add(1)
-	if err != nil && (errors.Is(err, ErrStorageFull) || errors.Is(err, ErrStorageMissing)) && p.lostAt.IsZero() {
-		p.lostAt = p.o.Now()
+	if err != nil && (errors.Is(err, ErrStorageFull) || errors.Is(err, ErrStorageMissing)) {
+		p.lostLocked(need)
 	}
 }
 
-// lost notes a tune that got no buffer for want of storage: once the location has been in order
-// for RecoverAfter, OnRecover lets every running tune with the right try again.
-func (p *Pool) lost(err error) {
+// lost notes a tune that got no buffer for want of storage; need is the least window it asked for
+// when there was no room for it. Once the location has been in order for RecoverAfter, with room
+// for every least window and that one, OnRecover lets every running tune with the right try again.
+func (p *Pool) lost(err error, need int64) {
 	if !errors.Is(err, ErrStorageFull) && !errors.Is(err, ErrStorageMissing) {
 		return
 	}
-	p.mu.Lock()
-	if p.lostAt.IsZero() {
-		p.lostAt = p.o.Now()
+	if !errors.Is(err, ErrStorageFull) {
+		need = 0
 	}
-	p.mu.Unlock()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.lostLocked(need)
+}
+
+// lostLocked notes a loss now (under mu): every later loss starts the RecoverAfter anew (review M8),
+// so a tune whose buffer ended does not get one back while the next ones end.
+func (p *Pool) lostLocked(need int64) {
+	p.lostAt = p.o.Now()
+	p.lostNeed = max(p.lostNeed, need)
 }
 
 // gone is called when the files of an ended buffer are deleted.
@@ -424,6 +442,7 @@ func (p *Pool) Run(ctx context.Context) error {
 		}
 		now := p.o.Now()
 		p.tick(now)
+		p.guardReserve()
 		if now.Sub(last) >= p.o.OrphanTick {
 			last = now
 			p.background("current", func() { p.sweepOrphans(now) })
@@ -432,10 +451,17 @@ func (p *Pool) Run(ctx context.Context) error {
 	}
 }
 
-// tick checks the location and the owners at now.
+// tick checks the location and the owners at now. A loss for want of room ends only when the
+// least windows of every buffer and of the one that had no room have fitted for RecoverAfter: a
+// tune whose buffer ended for room does not get it back to end it again («kein Hin und Her»).
 func (p *Pool) tick(now time.Time) {
 	health, since := p.o.Space.Health()
 	bad := health == model.LiveStorageMissing || health == model.LiveStorageUnwritable
+	pl, perr := p.o.Space.Place()
+	p.mu.Lock()
+	need := p.lostNeed
+	p.mu.Unlock()
+	roomy := need == 0 || perr == nil && p.fits(pl, need) == nil
 	p.mu.Lock()
 	var fail, dead []*Buffer
 	for o, b := range p.open {
@@ -454,17 +480,16 @@ func (p *Pool) tick(now time.Time) {
 			delete(p.notAlive, o)
 		}
 	}
-	pl, perr := p.o.Space.Place()
 	if perr == nil {
 		p.lastPlace = pl.Root.Dir()
 	}
-	if bad || perr != nil { // missing, unwritable or not responding
+	if bad || perr != nil || !roomy { // missing, unwritable, not responding or no room
 		p.badAt = now
 	}
 	recovered := false
 	if !p.lostAt.IsZero() && perr == nil && (health == model.LiveStorageReady || health == model.LiveStorageLow) &&
 		now.Sub(later(later(since, p.lostAt), p.badAt)) >= RecoverAfter {
-		p.lostAt, recovered = time.Time{}, true
+		p.lostAt, p.lostNeed, recovered = time.Time{}, 0, true
 	}
 	p.mu.Unlock()
 	for _, b := range fail {

@@ -22,10 +22,11 @@
 //   - The window is never longer than the longest time shift of the settings; the oldest piece
 //     goes as soon as it is wholly older. The cap (per location) and the reserve (per volume)
 //     shorten the largest buffer that shares them by its oldest piece first, never one below 5
-//     minutes and never one wholly. A new buffer starts only when the least windows of all and
-//     their next pieces fit, else the tune gets none (W-10); each piece starts with a promise for
-//     all it needs. A growing bitrate, a lowered cap or others on the volume can make that
-//     impossible later: not decided, see squeeze (AK-L-128 and AK-L-152 are open).
+//     minutes. A new buffer starts only when the least windows of all and their next pieces fit,
+//     else the tune gets none (W-10); each piece starts with a promise for all it needs. When a
+//     growing bitrate, a lowered cap or others on the volume leave no room for 5 minutes of every
+//     buffer, buffers end one at a time, the largest first (Marco, 30 November 2026); when 5
+//     minutes of each fit but not the next piece, the piece waits for room (room.go).
 //   - Every file is deleted one by one through paths.Remove and paths.RemoveEmptyDir in a
 //     goroutine of its own, never recursively, never through a symlink, only names of the own
 //     pattern below the location in use. A write error ends the buffers on the location, and

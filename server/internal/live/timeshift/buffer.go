@@ -28,6 +28,7 @@ type Buffer struct {
 	owner  Owner
 	place  Place
 	dir    string
+	seq    int64     // the order of opening: of two equal buffers the later one ends first
 	at     time.Time // the key press: the first keyframe at or after it starts piece 1
 	cancel context.CancelFunc
 	q      *queue
@@ -54,8 +55,11 @@ type Buffer struct {
 	// waits for a step on the disk or for room.
 	readsLate   int
 	writerWaits bool
-	done        chan struct{}
-	drops       sync.WaitGroup // deletions of dropped pieces
+	// freedSize and freedAt: what the end deleted, and when
+	freedSize int64
+	freedAt   time.Time
+	done      chan struct{}
+	drops     sync.WaitGroup // deletions of dropped pieces
 }
 
 // Owner is the tune the buffer belongs to.
@@ -273,21 +277,6 @@ func (b *Buffer) shrink(keep time.Duration) bool {
 	return true
 }
 
-// roll drops the own oldest piece of a buffer also below the least window (only for squeeze). The
-// piece just finished stays, so the window never ends wholly.
-func (b *Buffer) roll() bool {
-	b.mu.Lock()
-	if b.ended || len(b.pieces) < 2 || b.pieces[0].n == 0 {
-		b.mu.Unlock()
-		return false
-	}
-	p := b.dropLocked()
-	b.notices = appendNotice(b.notices, NoticeShortened)
-	b.mu.Unlock()
-	b.removePieces([]*piece{p})
-	return true
-}
-
 // stuck reports whether a piece of b could not be deleted.
 func (b *Buffer) stuck() bool {
 	b.mu.Lock()
@@ -395,9 +384,19 @@ func (b *Buffer) deleteAll() {
 			u.left[b.dir] += kept
 		}
 	})
+	b.mu.Lock()
+	b.freedSize, b.freedAt = size-kept, p.o.Now()
+	b.mu.Unlock()
 	p.gone(b)
 	close(b.deleted)
 	p.freedSpace()
+}
+
+// deletion is what the end deleted and when; valid once Deleted is closed.
+func (b *Buffer) deletion() (int64, time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.freedSize, b.freedAt
 }
 
 // --- writing ---------------------------------------------------------------------------------
@@ -698,12 +697,8 @@ func (w *writer) startPiece(it item) error {
 	b := w.b
 	need := b.pieceNeed()
 	b.more = max(need/16, 1)
-	rerr := b.p.room(b, need)
-	if errors.Is(rerr, ErrStorageFull) {
-		rerr = b.p.squeeze(b, need, rerr)
-	}
-	if rerr != nil {
-		return rerr
+	if err := b.p.room(b, need); err != nil {
+		return err
 	}
 	var f *os.File
 	err := w.step("create", func() (err error) {
