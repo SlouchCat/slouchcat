@@ -32,6 +32,13 @@ enum class LiveError {
     /** No first byte, no picture or no first segment within the start deadlines (`live_source_*`, `live_start_timeout`). */
     Unreachable,
 
+    /**
+     * Every source of the channel waits for the confirmation of the administrator
+     * (`live_channel_not_permitted`, contract 1.50.0): no outage, the server connected to nothing, and
+     * trying again does not help. Only «Anderer Sender».
+     */
+    NotPermitted,
+
     /** The source refuses a further connection (`live_source_rejected`, `04` 5.3). */
     SourceRefused,
 
@@ -616,13 +623,16 @@ class LiveController(
         /**
          * The picture of a failed start (`LiveStartError.code`). A refused transcode whose [decision]
          * names [CONTAINMENT_UNAVAILABLE] is «Umwandlung nicht verfügbar» (`14` 4.12), not «ausgelastet».
+         * A code this app does not know (a newer server), or none, is the general error: never an
+         * outage of the channel (`docs/dev/VERTRAEGLICHKEIT.md`).
          */
         fun startError(error: LiveStartError?, decision: LiveDecision? = null): LiveError = when (error?.code) {
             LiveStartError.Code.TRANSCODE_BUSY if decision?.reason == CONTAINMENT_UNAVAILABLE -> LiveError.TranscodeOff
             LiveStartError.Code.LIVE_SOURCE_REJECTED -> LiveError.SourceRefused
             LiveStartError.Code.TRANSCODE_BUSY, LiveStartError.Code.LIVE_CAPACITY -> LiveError.Busy
             LiveStartError.Code.LIVE_SOURCE_UNREACHABLE, LiveStartError.Code.LIVE_SOURCE_NO_PICTURE, LiveStartError.Code.LIVE_START_TIMEOUT -> LiveError.Unreachable
-            else -> LiveError.Unreachable
+            LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED -> LiveError.NotPermitted
+            LiveStartError.Code.UNKNOWN_DEFAULT_OPEN_API, null -> LiveError.Failed
         }
     }
 }

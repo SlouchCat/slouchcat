@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.ControlChip
@@ -84,11 +85,12 @@ import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveGuideRow
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveGuideUi
 import com.slouchcat.core.browse.live.ProgrammeTime
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -439,10 +441,13 @@ private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment
         }
         val meta = when {
             row == null -> ""
+            // A channel without its confirmation does not run: not «Sender läuft trotzdem».
+            p == null && row.channel.status == LiveChannelStatus.NotPermitted ->
+                stringResource(R.string.live_epg_none) + stringResource(R.string.format_separator) + statusShort(LiveChannelStatus.NotPermitted)
             p == null -> stringResource(R.string.live_epg_noneButPlays)
             else -> {
-                val disturbed = row.channel.state == LiveChannelState.DISTURBED && p.timeAt(now) == ProgrammeTime.Running
-                listOfNotNull(row.channel.name, programmeRange(p), programmeState(p, now), stringResource(R.string.live_channels_unavailable).takeIf { disturbed })
+                val status = row.channel.status?.takeIf { p.timeAt(now) == ProgrammeTime.Running }
+                listOfNotNull(row.channel.name, programmeRange(p), programmeState(p, now), status?.let { statusShort(it) })
                     .joinToString(stringResource(R.string.format_separator))
             }
         }
@@ -598,11 +603,11 @@ private fun ChannelCell(channel: LiveChannel, server: HttpUrl?, current: Boolean
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     val said = channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) } ?: stringResource(R.string.live_channels_watch, channel.name)
-    val disturbed = channel.state == LiveChannelState.DISTURBED
-    val unavailable = stringResource(R.string.live_channels_unavailable)
+    val status = channel.status
+    val statusSaid = status?.let { statusShort(it) }
     Surface(
         onClick = onClick,
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = if (disturbed) "$said, $unavailable" else said },
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = listOfNotNull(said, statusSaid).joinToString(", ") },
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = if (current) c.s2 else c.s1, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
         border = ClickableSurfaceDefaults.border(
@@ -615,7 +620,14 @@ private fun ChannelCell(channel: LiveChannel, server: HttpUrl?, current: Boolean
             Text(channel.number?.toString().orEmpty(), style = TvType.bodyStrong, maxLines = 1, modifier = Modifier.width(TvDimens.Browse.HeadIcon))
             ChannelLogo(channel, server, TvDimens.Browse.HeadIcon)
             Text(channel.name, style = TvType.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (disturbed) com.slouchcat.app.tv.ui.TvIcon(SlouchcatIcon.Alert, TvDimens.Browse.Icon, tint = c.warn)
+            if (status != null) {
+                // An outage in the warning colour, a missing confirmation in the ink of the cell (also in focus).
+                val tint = when (status) {
+                    LiveChannelStatus.Disturbed -> c.warn
+                    LiveChannelStatus.NotPermitted -> LocalContentColor.current
+                }
+                com.slouchcat.app.tv.ui.TvIcon(status.icon, TvDimens.Browse.Icon, tint = tint)
+            }
         }
     }
 }

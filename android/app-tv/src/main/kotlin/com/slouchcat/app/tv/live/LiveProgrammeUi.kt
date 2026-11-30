@@ -46,7 +46,6 @@ import com.slouchcat.app.tv.browse.IconAction
 import com.slouchcat.app.tv.browse.ProgressBar
 import com.slouchcat.app.tv.common.LoadableContent
 import com.slouchcat.app.tv.ui.CardShape
-import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.TvActions
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
@@ -59,15 +58,16 @@ import com.slouchcat.app.tv.ui.TvSideMenu
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveProgrammeCard
 import com.slouchcat.core.api.generated.models.LiveProgrammeFlag
 import com.slouchcat.core.api.generated.models.LiveReminderLead
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -231,9 +231,10 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
             }
         }
         Text(card.title, style = TvType.bodyStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (card.channel.state == LiveChannelState.DISTURBED && running) StateLine(card.channel)
+        if (card.channel.status != null && running) StateLine(card.channel)
         else Text(line, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (running) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Wide) }
+        // As on the web: no progress under a channel that waits for its confirmation.
+        if (running && card.channel.status != LiveChannelStatus.NotPermitted) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Wide) }
     }
 }
 
@@ -295,9 +296,7 @@ fun ProgrammeMenu(
                 if (programme.epgStale == true) {
                     programme.epgAsOf?.let { TvNote(stringResource(R.string.live_epg_asOf, dayText(it) + " " + clockText(it)), small = true, modifier = Modifier.padding(top = TvDimens.s)) }
                 }
-                if (programme.channel.state == LiveChannelState.DISTURBED && time == ProgrammeTime.Running) {
-                    TvNote(stringResource(R.string.live_errors_unreachable, programme.channel.name), tone = NoteTone.Warn, small = true, modifier = Modifier.padding(top = TvDimens.s))
-                }
+                if (time == ProgrammeTime.Running) StatusNote(programme.channel, Modifier.padding(top = TvDimens.s))
                 val reminded = programme.mine?.reminderId != null
                 TvActions(vertical = true) {
                     var focusSet = false

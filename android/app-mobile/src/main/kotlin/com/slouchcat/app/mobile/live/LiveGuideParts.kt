@@ -48,13 +48,13 @@ import androidx.compose.ui.unit.dp
 import com.slouchcat.app.mobile.audio.Choice
 import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveProgrammeCard
 import com.slouchcat.core.api.generated.models.LiveImageRef
 import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveProgrammeFlag
 import com.slouchcat.core.api.generated.models.LiveReminderLead
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveClock
 import com.slouchcat.core.browse.live.LiveGuideMessage
 import com.slouchcat.core.browse.live.ProgrammeTime
@@ -62,6 +62,7 @@ import com.slouchcat.core.browse.live.ReminderFailure
 import com.slouchcat.core.browse.live.brief
 import com.slouchcat.core.browse.live.minutesLeft
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.ListRow
@@ -316,12 +317,14 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, onClick: () -> Unit
     val p = card.brief()
     val running = p.timeAt(now) == ProgrammeTime.Running
     val sep = stringResource(R.string.format_separator)
+    val status = card.channel.status
     val line = listOfNotNull(
         listOfNotNull(card.channel.number?.toString(), card.channel.name).joinToString(" "),
         if (running) programmeRange(p) else stringResource(R.string.live_epg_from, clockText(p.start)),
-        stringResource(R.string.live_channels_unavailable).takeIf { card.channel.state == LiveChannelState.DISTURBED },
+        stringResource(R.string.live_channels_unavailable).takeIf { status == LiveChannelStatus.Disturbed },
     ).joinToString(sep)
-    val said = listOf(card.title, line, if (running) watchLabel(card.channel) else stringResource(R.string.live_programme_details, card.title)).joinToString(", ")
+    val notPermitted = status == LiveChannelStatus.NotPermitted
+    val said = listOfNotNull(card.title, line, if (notPermitted) statusLine(LiveChannelStatus.NotPermitted) else null, if (running) watchLabel(card.channel) else stringResource(R.string.live_programme_details, card.title)).joinToString(", ")
     Column(
         modifier
             .width(CARD_WIDTH)
@@ -334,11 +337,14 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, onClick: () -> Unit
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(c.s2), contentAlignment = Alignment.Center) {
             val image = programmeImage(server, card.image)
             if (!image.isEmpty) MediaImage(image, card.title, Modifier.fillMaxSize()) else ChannelLogo(card.channel, server, width = 72.dp)
-            if (running) p.progressAt(now)?.let { ProgrammeProgress(it, Modifier.align(Alignment.BottomStart).padding(8.dp)) }
+            // As on the web: no progress on a channel that waits for its confirmation.
+            if (running && !notPermitted) p.progressAt(now)?.let { ProgrammeProgress(it, Modifier.align(Alignment.BottomStart).padding(8.dp)) }
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(card.title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(line, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Below: the end of the line above is the first thing to be cut off.
+            if (notPermitted) NotPermittedLine()
         }
     }
 }

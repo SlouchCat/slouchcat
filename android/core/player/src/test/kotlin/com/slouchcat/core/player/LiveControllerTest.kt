@@ -100,6 +100,46 @@ class LiveControllerTest {
         assertEquals(LiveError.Busy, LiveController.startError(LiveStartError(LiveStartError.Code.LIVE_CAPACITY)))
     }
 
+    /** Contract 1.50.0: a missing confirmation, in the answer of the start and in the heartbeat. */
+    @Test
+    fun aChannelWithoutItsConfirmationIsNoOutageAndTheNextOnePlays() = runTest {
+        val refused = LiveStartError(LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED)
+        val server = FakeLiveServer()
+        server.createAnswer = { channel -> ApiResult.Ok(FakeLiveServer.session("s-1", 1, channel, LiveSessionState.START_FAILED).copy(startError = refused)) }
+        val engine = FakeEngine { testScheduler.currentTime }
+        val live = controller(server, engine)
+        live.start(channels[0], channels)
+        runCurrent()
+        assertEquals(LiveError.NotPermitted, live.state.value.error)
+        assertEquals(channels[0].id, live.state.value.channel?.id)
+        assertTrue(engine.loads.isEmpty())
+        // «Anderer Sender»: the same session tunes on.
+        live.select(channels[1])
+        runCurrent()
+        assertNull(live.state.value.error)
+        assertEquals(1, engine.loads.size)
+        // The heartbeat while it starts says it too.
+        val starting = FakeLiveServer().apply { tuneState = LiveSessionState.STARTING }
+        starting.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.START_FAILED, expiresInSeconds = 60, startError = refused)) }
+        val later = controller(starting, FakeEngine { testScheduler.currentTime })
+        later.start(channels[0], channels)
+        advanceTimeBy(LiveRules.STARTING_POLL_MS + 1)
+        assertEquals(LiveError.NotPermitted, later.state.value.error)
+    }
+
+    /** Every code has its picture; one of a newer server (or none) is the general error, never an outage. */
+    @Test
+    fun anUnknownStartErrorIsTheGeneralOne() {
+        val pictures = LiveStartError.Code.entries.associateWith { LiveController.startError(LiveStartError(it)) }
+        assertEquals(LiveError.Failed, pictures[LiveStartError.Code.UNKNOWN_DEFAULT_OPEN_API])
+        assertEquals(LiveError.Failed, LiveController.startError(null))
+        assertEquals(
+            setOf(LiveStartError.Code.LIVE_SOURCE_UNREACHABLE, LiveStartError.Code.LIVE_SOURCE_NO_PICTURE, LiveStartError.Code.LIVE_START_TIMEOUT),
+            pictures.filterValues { it == LiveError.Unreachable }.keys,
+        )
+        assertEquals(setOf(LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED), pictures.filterValues { it == LiveError.NotPermitted }.keys)
+    }
+
     @Test
     fun aRefusedTranscodeWithoutContainmentIsTranscodeOff() = runTest {
         // The answer of the start already knows the decision: «Umwandlung nicht verfügbar», not «ausgelastet».

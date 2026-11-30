@@ -35,8 +35,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHostState
@@ -76,6 +78,8 @@ import androidx.compose.ui.unit.sp
 import com.slouchcat.app.mobile.player.CONTROLS_HIDE_MS
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveStartingReason
+import com.slouchcat.core.browse.live.LiveChannelStatus
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.ListRow
 import com.slouchcat.core.design.SheetTitle
@@ -225,6 +229,7 @@ fun LivePlayerScreen(
 
     BoxWithConstraints(modifier.fillMaxSize().background(c.bg)) {
         val across = maxWidth > maxHeight
+        val stageHeight = maxWidth / PICTURE_RATIO
         val other: () -> Unit = {
             if (across) {
                 panel = true
@@ -258,7 +263,8 @@ fun LivePlayerScreen(
             }
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                stage(Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO))
+                // An error picture may need more than 16:9 with a large font: the stage grows, the button stays in reach.
+                stage(if (failed) Modifier.fillMaxWidth().heightIn(min = stageHeight) else Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO))
                 Below(state, ui, server, events, listState, onChoose = { choosing = true }, onGuide = if (guide != null) ({ guiding = true }) else null, modifier = Modifier.weight(1f))
             }
         }
@@ -292,10 +298,11 @@ private fun Stage(
     val showLabel = stringResource(R.string.app_player_showControls)
     Box(modifier.background(SlouchcatTokens.Color.Media.Backdrop).testTag(LivePlayerKeys.STAGE)) {
         // The old picture goes at once on a switch (the engine stops it); the surface stays one view.
-        surface()
+        // It and the controls fill the stage and never make it taller (only an error picture may).
+        Box(Modifier.matchParentSize()) { surface() }
         Box(
             Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 // While the controls are hidden the picture is the one control: a screen reader finds it.
                 .semantics {
                     if (!shown && !failed) {
@@ -309,7 +316,7 @@ private fun Stage(
                 .pointerInput(Unit) { detectTapGestures(onTap = { onToggle() }) },
         )
         if (!failed) Loading(state, now, Modifier.align(Alignment.Center))
-        AnimatedVisibility(visible = shown && !failed, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = shown && !failed, modifier = Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
             Controls(state, ui.nowNext, events, across, onPanel, poke)
         }
         // Upright the card under the picture names the channel at once; across the banner does, over the controls.
@@ -515,6 +522,7 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
         ui.missing -> stringResource(R.string.live_errors_gone)
         else -> when (error) {
             LiveError.Unreachable -> stringResource(R.string.live_errors_unreachable, name)
+            LiveError.NotPermitted -> stringResource(R.string.live_errors_notPermitted)
             LiveError.SourceRefused -> stringResource(R.string.live_errors_sourceRefused)
             LiveError.Busy -> stringResource(R.string.live_errors_busy)
             LiveError.StreamLimit -> stringResource(R.string.player_streamLimit_bodyUnknown)
@@ -536,6 +544,7 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
     Column(
         modifier
             .widthIn(max = 480.dp)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 12.dp)
             .testTag(LivePlayerKeys.ERROR)
             .semantics { liveRegion = LiveRegionMode.Assertive },
@@ -555,21 +564,21 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val retry = @Composable { kind: ButtonKind -> SlouchcatButton(stringResource(R.string.live_errors_retry), onClick = events::onRetry, kind = kind, small = true) }
             val otherChannel = @Composable { kind: ButtonKind -> SlouchcatButton(stringResource(R.string.live_errors_otherChannel), onClick = onOther, kind = kind, small = true) }
-            when {
-                ui.missing -> otherChannel(ButtonKind.Secondary)
-                error == LiveError.Unreachable || error == LiveError.Failed -> {
+            if (ui.missing) otherChannel(ButtonKind.Secondary) else when (error) {
+                LiveError.Unreachable, LiveError.Failed -> {
                     retry(ButtonKind.Secondary)
                     otherChannel(ButtonKind.Ghost)
                 }
-                error == LiveError.SourceRefused -> {
+                LiveError.SourceRefused -> {
                     otherChannel(ButtonKind.Secondary)
                     retry(ButtonKind.Ghost)
                 }
-                error == LiveError.Busy || error == LiveError.Network -> retry(ButtonKind.Secondary)
-                error == LiveError.Gone || error == LiveError.NotPlayable || error == LiveError.TranscodeOff -> otherChannel(ButtonKind.Secondary)
-                error == LiveError.StreamLimit || error == LiveError.WatchLimit ->
+                LiveError.Busy, LiveError.Network -> retry(ButtonKind.Secondary)
+                // «Erneut versuchen» would never help: the administrator has to allow the source first.
+                LiveError.NotPermitted, LiveError.Gone, LiveError.NotPlayable, LiveError.TranscodeOff -> otherChannel(ButtonKind.Secondary)
+                LiveError.StreamLimit, LiveError.WatchLimit ->
                     SlouchcatButton(stringResource(R.string.live_errors_back), onClick = events::onBack, kind = ButtonKind.Secondary, small = true)
-                error == LiveError.RightRevoked ->
+                LiveError.RightRevoked ->
                     SlouchcatButton(stringResource(R.string.live_errors_toStart), onClick = events::onHome, kind = ButtonKind.Secondary, small = true)
             }
         }
@@ -647,11 +656,14 @@ private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boole
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
+            // «Jetzt» says what runs: a channel without its confirmation does not run.
+            if (channel.status != LiveChannelStatus.NotPermitted) {
+                Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
+            }
             ChannelStateLine(channel)
         }
         val next = channel.next
-        if (next != null && channel.state != com.slouchcat.core.api.generated.models.LiveChannelState.DISTURBED) {
+        if (next != null && channel.status == null) {
             Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.live_epg_next), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
                 Text(clockText(next.start), style = SlouchcatType.caption, color = c.tx2)

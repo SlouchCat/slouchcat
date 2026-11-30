@@ -55,16 +55,17 @@ import com.slouchcat.app.mobile.media.MediaEmpty
 import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.app.mobile.media.pluralCount
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveProgrammeFlag
 import com.slouchcat.core.api.generated.models.LiveReminder
 import com.slouchcat.core.api.generated.models.LiveReminderLead
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveDayUi
 import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.Note
@@ -417,8 +418,12 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                     ProgrammeTime.Future -> Unit
                 }
                 if (programme.epgStale == true) programme.epgAsOf?.let { Note(stringResource(R.string.live_epg_asOf, dayName(dayOf(it)) + " " + clockText(it))) }
-                if (programme.channel.state == LiveChannelState.DISTURBED && time == ProgrammeTime.Running) {
-                    Note(stringResource(R.string.live_errors_unreachable, programme.channel.name), warning = true)
+                if (time == ProgrammeTime.Running) {
+                    when (programme.channel.status) {
+                        LiveChannelStatus.Disturbed -> Note(stringResource(R.string.live_errors_unreachable, programme.channel.name), warning = true)
+                        LiveChannelStatus.NotPermitted -> Note(stringResource(R.string.live_errors_notPermitted), icon = SlouchcatIcon.Lock)
+                        null -> Unit
+                    }
                 }
             }
         }
@@ -596,7 +601,11 @@ private fun DayHead(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents) {
             ChannelLogo(channel, server, width = 56.dp)
             Column(Modifier.weight(1f)) {
                 Text(channelTitle(channel), style = SlouchcatType.strong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                if (channel.state == LiveChannelState.DISTURBED) Text(stringResource(R.string.live_channels_unavailable), style = SlouchcatType.caption, color = c.warn)
+                when (channel.status) {
+                    LiveChannelStatus.Disturbed -> Text(stringResource(R.string.live_channels_unavailable), style = SlouchcatType.caption, color = c.warn)
+                    LiveChannelStatus.NotPermitted -> NotPermittedLine()
+                    null -> Unit
+                }
             }
             SlouchcatIconButton(
                 if (channel.favorite) SlouchcatIcon.HeartOn else SlouchcatIcon.Heart,
