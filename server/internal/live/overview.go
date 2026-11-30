@@ -130,7 +130,7 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 	}
 	if a.Catalog != nil {
 		// The suggestions are computed per request (07 7.4); one item is enough for the total.
-		dup, err := a.Catalog.Duplicates(ctx, model.LiveDuplicateQuery{Limit: 1})
+		dup, err := a.Duplicates(ctx, model.LiveDuplicateQuery{Limit: 1})
 		if err != nil {
 			return model.LiveOverview{}, err
 		}
