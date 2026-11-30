@@ -88,6 +88,8 @@ func (r rcpReceiver) Run(ctx context.Context, _ *hub.Hub) error {
 	switch r.e.mode(r.id) {
 	case "reject":
 		return &ingest.Error{Code: ingest.CodeClosedEarly}
+	case "refuse":
+		return &ingest.Error{Code: ingest.CodeAuthRejected}
 	case "wait":
 		r.o.Events.Connect()
 		select {
@@ -962,6 +964,34 @@ func TestReceptionResumeBackoff(t *testing.T) {
 			t.Fatalf("%d restarts, %d connections of a ring that never fits", n, e.connects.Load())
 		}
 	})
+}
+
+// TestReceptionRestartOneAttempt (AK-L-337, 04 5.3 rule 2): the restart of a deferred channel that
+// the source refuses is one attempt, without a retry at once and without «Zugang prüfen»; the
+// channel stays deferred and waits for its backoff.
+func TestReceptionRestartOneAttempt(t *testing.T) {
+	e := rcpNew(t, 1, 4)
+	e.setMode(1, "refuse")
+	e.store.strategy(1, StrategyPermanent, 0)
+	e.s.mu.Lock()
+	e.s.rcp.deferLocked(1, holdPermanent, DeferCapacity, 0, 0, e.now())
+	e.s.mu.Unlock()
+	for range 70 {
+		e.tick(time.Second)
+		if e.connects.Load() > 0 {
+			break
+		}
+	}
+	rcpEventually(t, "the restart connects", func() bool { return e.connects.Load() > 0 })
+	e.gone(1)
+	e.tick(time.Second)
+	d := e.deferral(1)
+	e.s.mu.Lock()
+	checks := e.s.sourceLocked(1).accessChecks
+	e.s.mu.Unlock()
+	if n := e.connects.Load(); n != 1 || checks != 0 || d == nil || d.Attempts != 1 || d.Cause != DeferSourceRejected {
+		t.Fatalf("%d attempts, %d access checks, deferral %+v", n, checks, d)
+	}
 }
 
 // TestReceptionDeferredNotKeptAway (review of stage 3, M3; AK-L-337, 04 5.3 rule 2): the restart of
